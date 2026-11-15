@@ -1,4 +1,4 @@
-import type { Availability, Character, GuildBank, GuildData, GuildEvent, InGameRoster, KosMark, Member, Raid, Recipe, Signup } from '../types'
+import type { Availability, Character, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, Raid, Recipe, Signup } from '../types'
 import { roleFor } from '../wow'
 
 // Example guild for the demo: made-up players, mains and alts, availability and two events.
@@ -202,17 +202,25 @@ export function seedData(): GuildData {
   const hoursAgo = (h: number) => new Date(Date.now() - h * 3600000).toISOString()
   const kos: KosMark[] = [
     { id: 'k1', name: 'Itz Shifty', level: 32, race: 'nightelf', class_id: 'druid', guild: 'DYNASTY', zone: 'The Barrens, Crossroads',
-      reason: 'Ganks lowbies at the Crossroads flight master, then hides in cat form.', danger: 3,
+      reason: 'Ganks lowbies at the Crossroads flight master, then hides in cat form.', danger: 3, bounty: 25,
       created_by: 'm3', created_at: hoursAgo(5), updated_at: hoursAgo(5), cleared_at: null, cleared_by: null },
     { id: 'k2', name: 'Lord Bonkington', level: 60, race: 'human', class_id: 'warrior', guild: 'Stormwind Bonk Squad', zone: 'Blackrock Mountain',
-      reason: 'Camps the Molten Core entrance on raid nights.', danger: 2,
+      reason: 'Camps the Molten Core entrance on raid nights.', danger: 2, bounty: 0,
       created_by: 'm1', created_at: hoursAgo(50), updated_at: hoursAgo(50), cleared_at: null, cleared_by: null },
     { id: 'k3', name: 'Sneakypete', level: 41, race: 'gnome', class_id: 'rogue', guild: '', zone: 'Stranglethorn Vale',
-      reason: 'Saps people at the fishing contest.', danger: 1,
+      reason: 'Saps people at the fishing contest.', danger: 1, bounty: 5,
       created_by: 'm5', created_at: hoursAgo(120), updated_at: hoursAgo(120), cleared_at: null, cleared_by: null },
     { id: 'k4', name: 'Mooncrash', level: 58, race: 'dwarf', class_id: 'paladin', guild: 'Ironforge Irregulars', zone: 'Tarren Mill',
-      reason: 'Corpse camped Mira for an hour.', danger: 2,
+      reason: 'Corpse camped Mira for an hour.', danger: 2, bounty: 0,
       created_by: 'm2', created_at: hoursAgo(400), updated_at: hoursAgo(30), cleared_at: hoursAgo(30), cleared_by: 'm1' },
+  ]
+  const kill = (id: string, kos_id: string, killer_id: string, h: number, zone = '', note = ''): KosKill => ({ id, kos_id, killer_id, killed_at: hoursAgo(h), zone, note })
+  const kosKills: KosKill[] = [
+    kill('x1', 'k4', 'm1', 300, 'Hillsbrad Foothills'),
+    kill('x2', 'k4', 'm6', 120, 'Tarren Mill', 'Caught him alone at the inn.'),
+    kill('x3', 'k2', 'm4', 30, 'Blackrock Mountain'),
+    kill('x4', 'k1', 'm1', 4, 'The Barrens', 'Bear form did not save him.'),
+    kill('x5', 'k1', 'm7', 2, 'The Barrens, Crossroads'),
   ]
 
   return {
@@ -243,5 +251,6 @@ export function seedData(): GuildData {
     bank,
     raids,
     kos,
+    kosKills,
   }
 }

@@ -1,6 +1,6 @@
 # Discord bot: setup checklist
 
-Once this is done, every event posted on the site shows up in your Discord channel with **Tank**, **Healer**, **DPS** and **Can't make it** buttons, its sign-ups (who's going, by role) stay up to date, and an hour before it starts the bot replies with a reminder that pings everyone going. Every kill-on-sight mark made on the site's **Kill on sight** page is broadcast too, with a skull on it. It's free: no server, just Supabase and GitHub.
+Once this is done, every event posted on the site shows up in your Discord channel with **Tank**, **Healer**, **DPS** and **Can't make it** buttons, its sign-ups (who's going, by role) stay up to date, and an hour before it starts the bot replies with a reminder that pings everyone going. Every kill-on-sight mark made on the site's **Kill on sight** page is broadcast too, with a skull on it and an **I killed them** button; each kill is counted on the post and announced to whoever filed the contract. It's free: no server, just Supabase and GitHub.
 
 It uses the Discord app you already made for "Sign in with Discord", so there's one app for both.
 
@@ -41,6 +41,7 @@ It uses the Discord app you already made for "Sign in with Discord", so there's 
 - Change how long before the start the reminder goes out (in minutes) with this in the **SQL Editor**: `update public.discord_state set reminder_minutes = 30;`
 - Switch the bot off with: `update public.discord_state set functions_url = null;` (paste `discord-bot.sql` again to switch it back on).
 - Kill-on-sight posts follow their mark: a change on the site edits the post, **Clear** greys it out and strikes the name through, **Delete** removes it. Deleted in Discord by hand, the post comes back on the mark's next change.
+- Kills: **I killed them** on a post (or **Got 'em** on the site) logs a kill for whoever pressed it, once a minute at most. The bot updates the post's count and replies to it, pinging the member who filed the contract (they need to have signed in to the site with Discord) and saying what bounty they owe. Taking a kill back on the site lowers the count again.
 - The post pictures (the skull, the guild logo) come from the site, `public/discord/`, so they show once the site with them is deployed. `node tools/make-kos-icon.mjs` redraws the skull.
-- Updating an existing bot: paste `discord-bot.sql` again (it adds the kill-on-sight list and brings the event posts already up to the current look), and let the workflow deploy the functions.
+- Updating an existing bot: paste `discord-bot.sql` again (it adds the kill-on-sight list, its contracts and kills, and brings the posts already up to the current look), and let the workflow deploy the functions.
 - If posts stop appearing: Supabase **Edge Functions** > **discord-announce** > **Logs** says why (most often a missing secret, or the bot can't see the channel).

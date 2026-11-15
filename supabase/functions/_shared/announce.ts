@@ -1,11 +1,11 @@
 // discord-announce: the guild's own database calls it (a trigger through pg_net, and the reminder cron job)
-// whenever an event or its sign-ups change, or a kill-on-sight mark is made, changed or cleared. It keeps one
-// Discord post per event, and one per mark, in step with the site.
+// whenever an event or its sign-ups change, or a kill-on-sight mark is made, changed, cleared or killed. It keeps
+// one Discord post per event, and one per mark, in step with the site, and announces each kill of a mark.
 //
 // Bursts are coalesced in the database (public.discord_claim_sync): at most one post or edit per event every
 // few seconds; a change inside that gap makes one caller wait and then edit with everything, the rest skip.
 
-import { eventMessage, isOver, kosMessage, reminderMessage, type EventView, type KosView, type ReminderView } from './message.ts'
+import { eventMessage, isOver, kosKillMessage, kosMessage, reminderMessage, type EventView, type KosKillView, type KosView, type ReminderView } from './message.ts'
 import { DiscordError, type Db, type Discord } from './rest.ts'
 
 export type AnnounceBody =
@@ -15,6 +15,7 @@ export type AnnounceBody =
   | { kind: 'reminders' } // the cron job saw an event starting soon
   | { kind: 'kos'; kos_id: string } // a kill-on-sight mark made, changed or cleared on the site
   | { kind: 'kos_delete'; message_id: string } // a mark deleted on the site
+  | { kind: 'kos_kill'; kill_id: string } // a kill of a marked player logged (on the site or with the post's button)
 
 export interface AnnounceDeps {
   db: Db
@@ -43,6 +44,7 @@ export function parseAnnounceBody(x: unknown): AnnounceBody | null {
   if (b.kind === 'reminders') return { kind: 'reminders' }
   if (b.kind === 'kos' && str(b.kos_id)) return { kind: 'kos', kos_id: b.kos_id as string }
   if (b.kind === 'kos_delete' && str(b.message_id)) return { kind: 'kos_delete', message_id: b.message_id as string }
+  if (b.kind === 'kos_kill' && str(b.kill_id)) return { kind: 'kos_kill', kill_id: b.kill_id as string }
   return null
 }
 
@@ -61,7 +63,8 @@ export async function announceRequest(deps: AnnounceDeps, req: Request): Promise
 export async function handleAnnounce(deps: AnnounceDeps, body: AnnounceBody): Promise<void> {
   if (body.kind === 'delete') return remove(deps, deps.channelId, body.message_id)
   if (body.kind === 'reminders') return remind(deps)
-  if (body.kind === 'kos') return syncKos(deps, body.kos_id)
+  if (body.kind === 'kos') return void (await syncKos(deps, body.kos_id))
+  if (body.kind === 'kos_kill') return announceKill(deps, body.kill_id)
   if (body.kind === 'kos_delete') return remove(deps, deps.kosChannelId, body.message_id)
   return sync(deps, body.event_id, body.kind === 'event')
 }
@@ -129,26 +132,26 @@ async function remind(deps: AnnounceDeps): Promise<void> {
 /**
  * Make a mark's post match the site. Marks change rarely, so instead of the events' coalescing a post is claimed
  * (public.discord_claim_kos_post) so two quick changes can't post it twice; the one posting looks again after,
- * and edits in any change that came while it was posting.
+ * and edits in any change that came while it was posting. Gives back the post's id, when there is one.
  */
-async function syncKos(deps: AnnounceDeps, kosId: string): Promise<void> {
+async function syncKos(deps: AnnounceDeps, kosId: string): Promise<string | null> {
   const view = () => deps.db.rpc<KosView | null>('discord_kos_view', { p_kos: kosId })
   const k = await view()
-  if (!k) return
+  if (!k) return null
   const path = `/channels/${deps.kosChannelId}/messages`
   // post: false, so an edit pings nobody
   const edit = (x: KosView) => deps.discord.request('PATCH', `${path}/${x.discord_message_id}`, kosMessage(x, deps.siteUrl, { roleId: deps.kosRoleId, post: false }))
   if (k.discord_message_id) {
     try {
       await edit(k)
-      return
+      return k.discord_message_id
     } catch (err) {
       if (!gone(err)) throw err
       await deps.db.rpc('discord_set_kos_message', { p_kos: kosId, p_message: null }) // deleted in Discord: post it again
     }
   }
-  if (k.cleared_at) return // never posted, and no longer kill on sight: nothing to say
-  if (!(await deps.db.rpc<boolean>('discord_claim_kos_post', { p_kos: kosId }))) return
+  if (k.cleared_at) return null // never posted, and no longer kill on sight: nothing to say
+  if (!(await deps.db.rpc<boolean>('discord_claim_kos_post', { p_kos: kosId }))) return null
   let sent: { id: string }
   try {
     sent = await deps.discord.request<{ id: string }>('POST', path, kosMessage(k, deps.siteUrl, { roleId: deps.kosRoleId, post: true }))
@@ -158,5 +161,19 @@ async function syncKos(deps: AnnounceDeps, kosId: string): Promise<void> {
   }
   await deps.db.rpc('discord_set_kos_message', { p_kos: kosId, p_message: sent.id })
   const now = await view()
-  if (now && now.updated_at !== k.updated_at) await edit({ ...now, discord_message_id: sent.id })
+  if (now && (now.updated_at !== k.updated_at || now.kills !== k.kills)) await edit({ ...now, discord_message_id: sent.id })
+  return sent.id
+}
+
+/** A kill: bring the mark's post up to the new count, then reply to it with the news (pinging the contract's filer). */
+async function announceKill(deps: AnnounceDeps, killId: string): Promise<void> {
+  const v = await deps.db.rpc<KosKillView | null>('discord_kos_kill_view', { p_kill: killId })
+  if (!v) return // taken back already
+  let messageId = v.kos_message_id
+  try {
+    messageId = await syncKos(deps, v.kos_id)
+  } catch (err) {
+    deps.log('kill: the post could not be updated', v.kos_id, err) // the kill is still worth telling
+  }
+  await deps.discord.request('POST', `/channels/${deps.kosChannelId}/messages`, kosKillMessage({ ...v, kos_message_id: messageId }, deps.siteUrl))
 }

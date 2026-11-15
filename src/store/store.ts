@@ -58,7 +58,9 @@ export function mergeImport(existing: Character[], memberId: string, chars: Impo
 export type CharacterInput = Omit<Character, 'id'> & { id?: string }
 export type EventInput = Omit<GuildEvent, 'id' | 'created_by'> & { id?: string }
 /** What a member types for a kill-on-sight mark; who and when are the store's. */
-export type KosInput = Pick<KosMark, 'name' | 'level' | 'race' | 'class_id' | 'guild' | 'zone' | 'reason' | 'danger'> & { id?: string }
+export type KosInput = Pick<KosMark, 'name' | 'level' | 'race' | 'class_id' | 'guild' | 'zone' | 'reason' | 'danger' | 'bounty'> & { id?: string }
+/** A kill as a member logs it: where, and anything worth saying. */
+export type KillInput = { zone: string; note: string }
 
 /** The same name, however it's typed: "itz  shifty" is Itz Shifty. */
 export const kosKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -104,6 +106,10 @@ export interface Store {
   /** No longer kill on sight: the mark stays, greyed, and so does its Discord post. */
   clearKos(id: string): Promise<void>
   deleteKos(id: string): Promise<void>
+  /** A kill of someone kill on sight, by the viewer: counted on the mark, and announced to its contract's filer. */
+  logKill(kosId: string, k: KillInput): Promise<void>
+  /** Take a kill back (its killer, or an officer). */
+  deleteKill(id: string): Promise<void>
 
   saveOfficerNote(memberId: string, note: string): Promise<void>
   saveRank(r: Omit<Rank, 'id'> & { id?: number }): Promise<void>

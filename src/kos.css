@@ -76,6 +76,31 @@
 .wanted.cleared .wanted-threat { background: var(--panel-2); color: var(--muted); }
 .wanted.cleared .skull-row { filter: grayscale(1); opacity: 0.5; }
 
+/* ---------- Contracts: bounty, kills ---------- */
+.wanted-badge { position: relative; align-self: start; }
+.wanted-tally { position: absolute; right: -6px; bottom: -4px; min-width: 1.6rem; height: 1.6rem; padding: 0 0.35rem; box-sizing: border-box;
+  display: grid; place-items: center; border-radius: 999px; background: var(--blood); color: #fff; font-family: var(--display); font-weight: 600;
+  font-size: 0.85rem; box-shadow: 0 0 0 2px var(--panel), 0 2px 0 var(--blood-deep); }
+.wanted.cleared .wanted-tally { background: var(--muted); box-shadow: 0 0 0 2px var(--panel); }
+.wanted-contract { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+.wanted-contract span { font-weight: 700; font-size: 0.82rem; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); }
+.wanted-bounty { background: color-mix(in srgb, #e0b03a 20%, var(--panel)) !important; border-color: color-mix(in srgb, #e0b03a 55%, var(--line)) !important; }
+.kill-form { margin-top: 0.6rem; padding: 0.6rem 0.75rem; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--blood) 45%, var(--line));
+  background: color-mix(in srgb, var(--blood) 5%, var(--panel)); }
+.kill-form .row { align-items: center; gap: 0.5rem; }
+.kill-form .row + .row { margin-top: 0.5rem; }
+.kill-form label { flex: 1 1 10rem; display: grid; gap: 0.2rem; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.kill-form input { width: 100%; box-sizing: border-box; }
+.kill-log { margin-top: 0.55rem; font-size: 0.85rem; }
+.kill-log summary { cursor: pointer; color: var(--muted); font-weight: 700; }
+.kill-log ol { list-style: none; margin: 0.35rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
+.kill-log li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline; }
+.kill-log li .button { padding: 0.05rem 0.5rem; }
+.kill-n { font-family: var(--display); font-weight: 600; color: var(--blood); }
+.kos-bounty-input { display: flex; align-items: center; gap: 0.5rem; }
+.kos-bounty-input input { max-width: 8rem; }
+.kos-form [aria-invalid='true'] { border-color: var(--error-ink); }
+
 /* ---------- Discord preview ---------- */
 .dc { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 16px; padding: 14px 16px 16px; background: #313338; color: #dbdee1; border-radius: 12px;
   font-family: 'gg sans', 'Noto Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.375; text-align: left; }

@@ -122,6 +122,8 @@ create table if not exists public.kos (
   discord_posting_at timestamptz -- a post on its way (discord_claim_kos_post)
 );
 create unique index if not exists kos_one_active_mark on public.kos (lower(name)) where cleared_at is null;
+-- A mark is a contract filed by whoever made it, with a bounty if they offer one: gold for each kill, theirs to pay.
+alter table public.kos add column if not exists bounty int not null default 0 check (bounty between 0 and 100000);
 
 alter table public.kos enable row level security;
 drop policy if exists "members read kos" on public.kos;
@@ -134,8 +136,8 @@ drop policy if exists "marker or officer deletes kos" on public.kos;
 create policy "marker or officer deletes kos" on public.kos for delete using (created_by = auth.uid() or public.is_officer());
 -- The site writes only what a person types; who, when and the Discord columns are the database's.
 revoke insert, update on public.kos from anon, authenticated;
-grant insert (name, level, race, class_id, guild, zone, reason, danger) on public.kos to authenticated;
-grant update (name, level, race, class_id, guild, zone, reason, danger, cleared_at) on public.kos to authenticated;
+grant insert (name, level, race, class_id, guild, zone, reason, danger, bounty) on public.kos to authenticated;
+grant update (name, level, race, class_id, guild, zone, reason, danger, bounty, cleared_at) on public.kos to authenticated;
 
 -- Tidies the name, stamps a clear with who and when (a clear can't be undone: mark them again instead), and
 -- moves updated_at when anything the post shows changes, which is what sends the edit.
@@ -153,8 +155,8 @@ begin
   else
     new.cleared_by := null;
   end if;
-  if (old.name, old.level, old.race, old.class_id, old.guild, old.zone, old.reason, old.danger, old.cleared_at)
-     is distinct from (new.name, new.level, new.race, new.class_id, new.guild, new.zone, new.reason, new.danger, new.cleared_at) then
+  if (old.name, old.level, old.race, old.class_id, old.guild, old.zone, old.reason, old.danger, old.bounty, old.cleared_at)
+     is distinct from (new.name, new.level, new.race, new.class_id, new.guild, new.zone, new.reason, new.danger, new.bounty, new.cleared_at) then
     new.updated_at := now();
   else
     new.updated_at := old.updated_at;
@@ -183,6 +185,65 @@ create trigger discord_kos_marked_or_deleted after insert or delete on public.ko
 drop trigger if exists discord_kos_changed on public.kos;
 create trigger discord_kos_changed after update on public.kos for each row
   when (old.updated_at is distinct from new.updated_at) execute function public.discord_on_kos();
+
+-- Kills of a marked player, logged on the site or with the "I killed them" button on its post. The post keeps
+-- count, and the bot tells whoever filed the contract. A logged kill can be taken back by its killer or an officer.
+create table if not exists public.kos_kills (
+  id uuid primary key default gen_random_uuid(),
+  kos_id uuid not null references public.kos on delete cascade,
+  killer_id uuid default auth.uid() references public.members on delete set null,
+  killed_at timestamptz not null default now(),
+  zone text not null default '' check (char_length(zone) <= 80), -- where
+  note text not null default '' check (char_length(note) <= 200)
+);
+create index if not exists kos_kills_by_mark on public.kos_kills (kos_id, killed_at);
+
+alter table public.kos_kills enable row level security;
+drop policy if exists "members read kos kills" on public.kos_kills;
+create policy "members read kos kills" on public.kos_kills for select using (public.is_approved(auth.uid()));
+drop policy if exists "members log kos kills" on public.kos_kills;
+create policy "members log kos kills" on public.kos_kills for insert with check (public.is_approved(auth.uid()) and killer_id = auth.uid());
+drop policy if exists "killer or officer deletes kos kills" on public.kos_kills;
+create policy "killer or officer deletes kos kills" on public.kos_kills for delete using (killer_id = auth.uid() or public.is_officer());
+revoke insert, update on public.kos_kills from anon, authenticated;
+grant insert (kos_id, zone, note) on public.kos_kills to authenticated;
+
+-- Only on someone still kill on sight, once a minute per killer (a double click logs one kill), stamped now.
+-- Where it happened becomes where they were last seen.
+create or replace function public.kos_kill_stamp() returns trigger language plpgsql set search_path = public as $$
+begin
+  new.killed_at := now();
+  new.zone := btrim(regexp_replace(new.zone, '\s+', ' ', 'g'));
+  new.note := btrim(new.note);
+  if not exists (select 1 from public.kos k where k.id = new.kos_id and k.cleared_at is null) then
+    raise exception 'kos_kill_not_wanted: they are no longer kill on sight';
+  end if;
+  if exists (select 1 from public.kos_kills x where x.kos_id = new.kos_id and x.killer_id is not distinct from new.killer_id
+             and x.killed_at > now() - interval '1 minute') then
+    raise exception 'kos_kill_too_soon: that kill is logged already';
+  end if;
+  if new.zone <> '' then update public.kos set zone = new.zone where id = new.kos_id and zone is distinct from new.zone; end if;
+  return new;
+end $$;
+drop trigger if exists kos_kill_stamp on public.kos_kills;
+create trigger kos_kill_stamp before insert on public.kos_kills for each row execute function public.kos_kill_stamp();
+
+-- A kill logged: announce it (and count it on the post). Taken back: count again, unless the mark went with it.
+create or replace function public.discord_on_kos_kill() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then
+    if exists (select 1 from public.kos where id = old.kos_id) then
+      perform public.discord_call(jsonb_build_object('kind', 'kos', 'kos_id', old.kos_id));
+    end if;
+    return old;
+  end if;
+  perform public.discord_call(jsonb_build_object('kind', 'kos_kill', 'kill_id', new.id));
+  return new;
+end $$;
+drop trigger if exists discord_kos_kill on public.kos_kills;
+create trigger discord_kos_kill after insert or delete on public.kos_kills
+  for each row execute function public.discord_on_kos_kill();
 
 -- ----- What the functions call (service key only) -----
 
@@ -246,20 +307,78 @@ language sql security definer set search_path = public as $$
   update public.events set discord_message_id = p_message where id = p_event
 $$;
 
--- A mark as its post shows it. Who marked or cleared it: their main character, else their name.
+-- A member as the posts name them: their main character, else their name.
+create or replace function public.discord_who(p_member uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select c.name from public.characters c where c.member_id = p_member and c.is_main limit 1),
+                  (select m.display_name from public.members m where m.id = p_member))
+$$;
+
+-- A member's Discord user id (they signed in with Discord), to ping them.
+create or replace function public.discord_user_of(p_member uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce(i.provider_id, i.identity_data ->> 'sub') from auth.identities i
+  where i.user_id = p_member and i.provider = 'discord' limit 1
+$$;
+
+-- A mark as its post shows it, with its contract's bounty and kills.
 create or replace function public.discord_kos_view(p_kos uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'id', k.id, 'name', k.name, 'level', k.level, 'race', k.race, 'class_id', k.class_id, 'guild', k.guild,
     'zone', k.zone, 'reason', k.reason, 'danger', k.danger, 'created_at', k.created_at, 'updated_at', k.updated_at,
     'cleared_at', k.cleared_at, 'discord_message_id', k.discord_message_id,
-    'marked_by', coalesce((select c.name from public.characters c where c.member_id = k.created_by and c.is_main limit 1),
-                          (select m.display_name from public.members m where m.id = k.created_by), ''),
-    'cleared_by', coalesce((select c.name from public.characters c where c.member_id = k.cleared_by and c.is_main limit 1),
-                           (select m.display_name from public.members m where m.id = k.cleared_by)),
+    'marked_by', coalesce(public.discord_who(k.created_by), ''),
+    'cleared_by', public.discord_who(k.cleared_by),
+    'bounty', k.bounty,
+    'kills', (select count(*) from public.kos_kills x where x.kos_id = k.id),
+    'last_kill_at', (select max(x.killed_at) from public.kos_kills x where x.kos_id = k.id),
+    'last_killer', (select public.discord_who(x.killer_id) from public.kos_kills x where x.kos_id = k.id order by x.killed_at desc limit 1),
     'guild_name', (select g.name from public.guild g where g.id = 1))
   from public.kos k where k.id = p_kos
 $$;
+
+-- A kill as its announcement tells it: who, where, which kill of the contract, and who filed it (to ping them).
+create or replace function public.discord_kos_kill_view(p_kill uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'id', x.id, 'kos_id', k.id, 'name', k.name, 'level', k.level, 'race', k.race, 'class_id', k.class_id, 'danger', k.danger,
+    'killed_at', x.killed_at, 'zone', x.zone, 'note', x.note,
+    'killer', coalesce(public.discord_who(x.killer_id), 'Someone'),
+    'filer', coalesce(public.discord_who(k.created_by), ''),
+    'filer_discord_id', public.discord_user_of(k.created_by),
+    'own', x.killer_id is not distinct from k.created_by,
+    'kill_number', (select count(*) from public.kos_kills y where y.kos_id = k.id
+                    and (y.killed_at < x.killed_at or (y.killed_at = x.killed_at and y.id <= x.id))),
+    'bounty', k.bounty, 'kos_message_id', k.discord_message_id,
+    'guild_name', (select g.name from public.guild g where g.id = 1))
+  from public.kos_kills x join public.kos k on k.id = x.kos_id where x.id = p_kill
+$$;
+
+-- The "I killed them" button on a mark's post, pressed by a Discord user: log the kill as them, as the site would.
+create or replace function public.discord_kos_kill(p_discord_id text, p_kos uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  k public.kos;
+  uid uuid;
+  approved boolean;
+begin
+  select * into k from public.kos where id = p_kos;
+  if not found then return jsonb_build_object('result', 'no_kos'); end if;
+  if k.cleared_at is not null then return jsonb_build_object('result', 'cleared', 'name', k.name); end if;
+  select i.user_id into uid from auth.identities i
+    where i.provider = 'discord' and (i.provider_id = p_discord_id or i.identity_data ->> 'sub' = p_discord_id)
+    limit 1;
+  select m.rank_id is not null into approved from public.members m where m.id = uid;
+  if approved is null then return jsonb_build_object('result', 'not_member', 'name', k.name); end if;
+  if not approved then return jsonb_build_object('result', 'waiting', 'name', k.name); end if;
+  if exists (select 1 from public.kos_kills x where x.kos_id = p_kos and x.killer_id = uid and x.killed_at > now() - interval '1 minute') then
+    return jsonb_build_object('result', 'too_soon', 'name', k.name);
+  end if;
+  insert into public.kos_kills (kos_id, killer_id) values (p_kos, uid);
+  return jsonb_build_object('result', 'killed', 'name', k.name,
+                            'kills', (select count(*) from public.kos_kills where kos_id = p_kos));
+end $$;
 
 -- True for the one caller that may post the mark (no post yet, and none on its way in the last 30 seconds).
 create or replace function public.discord_claim_kos_post(p_kos uuid) returns boolean
@@ -369,11 +488,14 @@ revoke execute on function public.discord_call(jsonb), public.discord_hook_ok(te
   public.discord_sync_done(uuid), public.discord_event_view(uuid), public.discord_set_message(uuid, text),
   public.discord_button(text, uuid, text), public.discord_reminder_due(public.events), public.discord_claim_reminders(),
   public.discord_unclaim_reminder(uuid), public.discord_reminder_tick(), public.discord_on_kos(), public.discord_kos_view(uuid),
-  public.discord_claim_kos_post(uuid), public.discord_set_kos_message(uuid, text) from public, anon, authenticated;
+  public.discord_claim_kos_post(uuid), public.discord_set_kos_message(uuid, text), public.discord_on_kos_kill(),
+  public.discord_who(uuid), public.discord_user_of(uuid), public.discord_kos_kill_view(uuid), public.discord_kos_kill(text, uuid)
+  from public, anon, authenticated;
 grant execute on function public.discord_hook_ok(text), public.discord_claim_sync(uuid, boolean, boolean),
   public.discord_sync_done(uuid), public.discord_event_view(uuid), public.discord_set_message(uuid, text),
   public.discord_button(text, uuid, text), public.discord_claim_reminders(), public.discord_unclaim_reminder(uuid),
-  public.discord_kos_view(uuid), public.discord_claim_kos_post(uuid), public.discord_set_kos_message(uuid, text) to service_role;
+  public.discord_kos_view(uuid), public.discord_claim_kos_post(uuid), public.discord_set_kos_message(uuid, text),
+  public.discord_kos_kill_view(uuid), public.discord_kos_kill(text, uuid) to service_role;
 
 -- Every 5 minutes (Supabase: Integrations > Cron shows it as discord-reminders).
 select cron.schedule('discord-reminders', '*/5 * * * *', 'select public.discord_reminder_tick()');
@@ -389,3 +511,5 @@ select public.discord_call(jsonb_build_object('kind', 'event', 'event_id', id))
 from public.events where starts_at > now() and discord_message_id is null;
 select public.discord_call(jsonb_build_object('kind', 'counts', 'event_id', id))
 from public.events where starts_at + make_interval(mins => duration_minutes) > now() and discord_message_id is not null;
+select public.discord_call(jsonb_build_object('kind', 'kos', 'kos_id', id))
+from public.kos where discord_message_id is not null;

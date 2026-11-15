@@ -159,12 +159,23 @@ export interface KosMark {
   zone: string // where they were last seen
   reason: string
   danger: 1 | 2 | 3 // 1 pest, 2 menace, 3 public enemy
-  created_by: string | null
+  bounty: number // gold a kill offered by whoever filed the contract (created_by), 0 none
+  created_by: string | null // who filed the contract
   created_at: string
   updated_at: string
   cleared_at: string | null // cleared: no longer kill on sight, kept for the record
   cleared_by: string | null
   discord_message_id?: string | null // its post in Discord, once the bot has posted it (live site only)
+}
+
+/** A kill of a marked player, logged on the site or with the button on its Discord post. */
+export interface KosKill {
+  id: string
+  kos_id: string
+  killer_id: string | null
+  killed_at: string
+  zone: string // where
+  note: string
 }
 
 export interface GuildLink {
@@ -187,6 +198,7 @@ export interface GuildData {
   bank: GuildBank | null // members and officers only
   raids: Raid[] // members and officers only
   kos: KosMark[] // members and officers only, newest first
+  kosKills: KosKill[] // members and officers only, oldest first
 }
 
 export interface Viewer {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { kosCommand, kosMessage, kosWho, threat, THREATS, type KosView } from '../../supabase/functions/_shared/message'
+import { gold, killsText, kosCommand, kosMessage, kosWho, threat, THREATS, type KosView } from '../../supabase/functions/_shared/message'
 import { readAddonFile, type ImportedKos } from '../addonFile'
 import { useApp } from '../app'
 import { DiscordMark, memberName } from '../bits'
@@ -8,11 +8,13 @@ import { SAVED_FILE_READABLE } from '../SavedFileSync'
 import { allowed, recall, remember } from '../savedFile'
 import { store } from '../store'
 import { activeKos, type KosInput } from '../store/store'
-import type { GuildData, KosMark } from '../types'
+import type { GuildData, KosKill, KosMark } from '../types'
 import { classById, CLASSES, raceName, racesFor } from '../wow'
 
 // Kill on sight: the guild's list of enemy players to attack on sight. Marking one here broadcasts it to the
 // guild's Discord (supabase/functions, the kos kind); the post follows every change, and a clear greys it out.
+// Each mark is a contract filed by whoever made it, with a bounty if they offer one: kills are logged here or with
+// the post's button, counted on the post, and each one is announced to the filer.
 // The addon keeps its own list in game: each post and card gives the /ff kos line that adds the mark there.
 
 const SKULL = `${import.meta.env.BASE_URL}discord/kos.png`
@@ -40,15 +42,16 @@ interface Draft {
   zone: string
   reason: string
   danger: 1 | 2 | 3
+  bounty: string // gold a kill, as typed
 }
 
-const blank = (): Draft => ({ name: '', level: '', race: '', class_id: '', guild: '', zone: '', reason: '', danger: 2 })
+const blank = (): Draft => ({ name: '', level: '', race: '', class_id: '', guild: '', zone: '', reason: '', danger: 2, bounty: '' })
 const fromMark = (k: KosMark, keepId: boolean): Draft => ({
   ...(keepId ? { id: k.id } : {}), name: k.name, level: k.level ? String(k.level) : '', race: k.race, class_id: k.class_id,
-  guild: k.guild, zone: k.zone, reason: k.reason, danger: k.danger,
+  guild: k.guild, zone: k.zone, reason: k.reason, danger: k.danger, bounty: k.bounty ? String(k.bounty) : '',
 })
 const fromAddon = (k: ImportedKos): Draft => ({
-  name: k.name, level: k.level ? String(k.level) : '', race: k.race, class_id: k.class_id, guild: k.guild, zone: '', reason: k.reason, danger: 2,
+  name: k.name, level: k.level ? String(k.level) : '', race: k.race, class_id: k.class_id, guild: k.guild, zone: '', reason: k.reason, danger: 2, bounty: '',
 })
 
 function ago(iso: string): string {
@@ -103,7 +106,7 @@ export function Kos({ pick }: { pick?: string }) {
         <img className="kos-hero-skull" src={SKULL} alt="" width={96} height={96} />
         <div className="kos-hero-text">
           <h2>Kill on sight</h2>
-          <p>Enemy players the guild attacks on sight. Mark one and it goes out to the guild's Discord with a skull on it. The post updates when the mark changes, and greys out when it's cleared.</p>
+          <p>Enemy players the guild attacks on sight. Mark one and you've filed a contract: it goes out to the guild's Discord with a skull on it, and every kill is counted and reported back to you. Put a bounty on their head if you like.</p>
         </div>
         <button className="button kos-button" onClick={() => open(blank())}><Skulls n={1} size={18} /> Mark someone</button>
       </header>
@@ -126,6 +129,7 @@ export function Kos({ pick }: { pick?: string }) {
           <Wanted key={k.id} k={k} picked={k.id === pick} onEdit={() => open(fromMark(k, true))} onAgain={() => open(fromMark(k, false))} />
         ))}
       </div>
+      <datalist id="kos-zones">{ZONES.map((z) => <option key={z} value={z} />)}</datalist>
     </section>
   )
 }
@@ -194,19 +198,24 @@ function KosForm({ draft, done, switchTo }: { draft: Draft; done: () => void; sw
   const name = tidy(f.name)
   const level = f.level.trim() ? Number(f.level) : null
   const levelOk = level === null || (Number.isInteger(level) && level >= 1 && level <= 63)
+  const bounty = f.bounty.trim() ? Number(f.bounty) : 0
+  const bountyOk = Number.isInteger(bounty) && bounty >= 0 && bounty <= 100000
   const clash = name.length >= 2 ? activeKos(data.kos, name) : undefined
   const blocked = !!clash && clash.id !== f.id
-  const ok = name.length >= 2 && levelOk && !blocked
+  const ok = name.length >= 2 && levelOk && bountyOk && !blocked
 
   const input: KosInput = {
     ...(f.id ? { id: f.id } : {}),
     name, level: levelOk ? level : null, race: f.race, class_id: f.class_id,
-    guild: tidy(f.guild), zone: tidy(f.zone), reason: f.reason.trim(), danger: f.danger,
+    guild: tidy(f.guild), zone: tidy(f.zone), reason: f.reason.trim(), danger: f.danger, bounty: bountyOk ? bounty : 0,
   }
+  const kills = original ? data.kosKills.filter((x) => x.kos_id === original.id) : []
+  const last = kills[kills.length - 1]
   const view: KosView = {
     ...input, id: f.id ?? '00000000-0000-4000-8000-000000000000', name: name || 'Their name',
     created_at: original?.created_at ?? new Date().toISOString(), updated_at: '', cleared_at: null, cleared_by: null,
     marked_by: whoName(data, original?.created_by ?? viewer?.id ?? null), discord_message_id: null, guild_name: data.guild.name,
+    kills: kills.length, last_kill_at: last?.killed_at ?? null, last_killer: last ? whoName(data, last.killer_id) : null,
   }
   const save = async () => {
     if (ok && (await act(() => store.saveKos(input)))) done()
@@ -260,8 +269,14 @@ function KosForm({ draft, done, switchTo }: { draft: Draft; done: () => void; sw
           <label>Why
             <textarea rows={3} maxLength={500} value={f.reason} onChange={(e) => set('reason', e.target.value)} placeholder="Ganks lowbies at the Crossroads flight master" />
           </label>
+          <label className="kos-bounty">Bounty <span className="muted small">(optional: gold you'll pay for each kill)</span>
+            <span className="kos-bounty-input">
+              <input type="number" min={0} max={100000} step={1} value={f.bounty} onChange={(e) => set('bounty', e.target.value)} placeholder="None" aria-invalid={!bountyOk} />
+              <span>g a kill</span>
+            </span>
+          </label>
           <div className="row">
-            <button className="button kos-button" disabled={!ok} onClick={save}>{f.id ? 'Save and update the post' : <><Skulls n={1} size={18} /> Broadcast to Discord</>}</button>
+            <button className="button kos-button" disabled={!ok} onClick={save}>{f.id ? 'Save and update the post' : <><Skulls n={1} size={18} /> File the contract</>}</button>
             <button className="button ghost" onClick={done}>Cancel</button>
             {store.mode === 'demo' && <span className="muted small">Demo: kept in this browser, nothing goes to Discord.</span>}
           </div>
@@ -271,7 +286,6 @@ function KosForm({ draft, done, switchTo }: { draft: Draft; done: () => void; sw
           <DiscordMessage msg={kosMessage(view, previewSite(), { post: !f.id })} botName={data.guild.name} avatar={AVATAR} />
         </div>
       </div>
-      <datalist id="kos-zones">{ZONES.map((z) => <option key={z} value={z} />)}</datalist>
     </div>
   )
 }
@@ -279,9 +293,11 @@ function KosForm({ draft, done, switchTo }: { draft: Draft; done: () => void; sw
 function Wanted({ k, picked, onEdit, onAgain }: { k: KosMark; picked: boolean; onEdit: () => void; onAgain: () => void }) {
   const { data, viewer, act } = useApp()
   const [copied, setCopied] = useState(false)
+  const [killing, setKilling] = useState(false)
   const t = threat(k.danger)
   const cls = classById(k.class_id)
   const mayDelete = viewer?.isOfficer || (!!k.created_by && k.created_by === viewer?.id)
+  const kills = data.kosKills.filter((x) => x.kos_id === k.id)
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(kosCommand(k))
@@ -293,7 +309,10 @@ function Wanted({ k, picked, onEdit, onAgain }: { k: KosMark; picked: boolean; o
   return (
     <article id={`kos-${k.id}`} className={`wanted threat-${k.danger} ${k.cleared_at ? 'cleared' : ''} ${picked ? 'picked' : ''}`}
       style={{ '--cls': cls?.color ?? '#a08a98' } as React.CSSProperties}>
-      <div className="wanted-badge"><img src={SKULL} alt="" width={60} height={60} /></div>
+      <div className="wanted-badge">
+        <img src={SKULL} alt="" width={60} height={60} />
+        {kills.length > 0 && <span className="wanted-tally" title={killsText(kills.length)}>{kills.length}</span>}
+      </div>
       <div className="wanted-body">
         <div className="wanted-top">
           <h3 className="cls-name">{k.name}</h3>
@@ -304,13 +323,19 @@ function Wanted({ k, picked, onEdit, onAgain }: { k: KosMark; picked: boolean; o
           {k.guild && <span className="wanted-guild"> &lt;{k.guild}&gt;</span>}
         </div>
         {k.reason && <p className="wanted-reason">{k.reason}</p>}
+        <div className="wanted-contract">
+          {k.bounty > 0 && <span className="wanted-bounty">💰 {gold(k.bounty)} a kill</span>}
+          <span className="wanted-kills">💀 {kills.length ? killsText(kills.length) : 'No kills yet'}</span>
+        </div>
         <div className="wanted-meta">
           {k.zone && <span>📍 {k.zone}</span>}
-          <span>Marked by <b>{whoName(data, k.created_by)}</b> {ago(k.created_at)}</span>
+          <span>Contract by <b>{whoName(data, k.created_by)}</b> {ago(k.created_at)}</span>
           {k.cleared_at && <span>Cleared by <b>{whoName(data, k.cleared_by)}</b> {ago(k.cleared_at)}</span>}
           {store.mode === 'live' && <DiscordMark posted={!!k.discord_message_id} />}
         </div>
+        {killing && <KillForm k={k} done={() => setKilling(false)} />}
         <div className="wanted-actions">
+          {!k.cleared_at && !killing && <button className="button kos-button small" onClick={() => setKilling(true)}>💀 Got 'em</button>}
           {!k.cleared_at && <button className="button ghost small" onClick={onEdit}>Change</button>}
           {!k.cleared_at && (
             <button className="button ghost small" onClick={() => confirm(`Clear ${k.name}? They're no longer kill on sight, and the Discord post greys out.`) && act(() => store.clearKos(k.id))}>Clear</button>
@@ -322,10 +347,59 @@ function Wanted({ k, picked, onEdit, onAgain }: { k: KosMark; picked: boolean; o
             </button>
           )}
           {mayDelete && (
-            <button className="button ghost small" onClick={() => confirm(`Delete the mark on ${k.name}? Its Discord post is deleted too.`) && act(() => store.deleteKos(k.id))}>Delete</button>
+            <button className="button ghost small" onClick={() => confirm(`Delete the contract on ${k.name}, with its ${killsText(kills.length)}? Its Discord post is deleted too.`) && act(() => store.deleteKos(k.id))}>Delete</button>
           )}
         </div>
+        {kills.length > 0 && <KillLog kills={kills} />}
       </div>
     </article>
+  )
+}
+
+/** Logging a kill: where (it becomes where they were last seen) and a word about it, both optional. */
+function KillForm({ k, done }: { k: KosMark; done: () => void }) {
+  const { data, viewer, act } = useApp()
+  const [zone, setZone] = useState('')
+  const [note, setNote] = useState('')
+  const own = k.created_by === viewer?.id
+  const save = async () => {
+    if (await act(() => store.logKill(k.id, { zone: tidy(zone), note: note.trim() }))) done()
+  }
+  return (
+    <div className="kill-form">
+      <div className="row">
+        <label>Where <input autoFocus value={zone} maxLength={80} list="kos-zones" onChange={(e) => setZone(e.target.value)} placeholder={k.zone || 'Optional'} /></label>
+        <label>How it went <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Optional" onKeyDown={(e) => e.key === 'Enter' && void save()} /></label>
+      </div>
+      <div className="row">
+        <button className="button kos-button small" onClick={save}>Log the kill</button>
+        <button className="button ghost small" onClick={done}>Cancel</button>
+        <span className="muted small">
+          {own ? 'Your own contract: it counts, and goes in Discord.' : `${whoName(data, k.created_by)} gets a ping in Discord${k.bounty ? `, and owes you ${gold(k.bounty)}` : ''}.`}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** Who killed them, newest first; a kill can be taken back by its killer or an officer. */
+function KillLog({ kills }: { kills: KosKill[] }) {
+  const { data, viewer, act } = useApp()
+  const shown = [...kills].reverse()
+  return (
+    <details className="kill-log">
+      <summary>Kills ({kills.length})</summary>
+      <ol>
+        {shown.map((x, i) => (
+          <li key={x.id}>
+            <span className="kill-n">#{kills.length - i}</span>
+            <span><b>{whoName(data, x.killer_id)}</b> {ago(x.killed_at)}{x.zone && <> in {x.zone}</>}{x.note && <span className="muted">: {x.note}</span>}</span>
+            {(viewer?.isOfficer || (!!x.killer_id && x.killer_id === viewer?.id)) && (
+              <button className="button ghost small" onClick={() => confirm('Take this kill back? The count on the Discord post goes down.') && act(() => store.deleteKill(x.id))}>Take back</button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </details>
   )
 }

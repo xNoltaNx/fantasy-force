@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { handleInteraction, type InteractionDeps } from './interactions.ts'
-import { customId } from './message.ts'
+import { customId, kosKillCustomId } from './message.ts'
 import type { Db } from './rest.ts'
 import { testSigner } from './testSigner.ts'
 
@@ -80,5 +80,14 @@ describe('handleInteraction', () => {
     const body = JSON.stringify(press('dps'))
     const res = await handleInteraction(deps, new Request('https://x', { method: 'POST', body, headers: { 'X-Signature-Timestamp': '1', 'X-Signature-Ed25519': await signer.sign('1', body) } }))
     expect((await res.json()).data.content).toContain('Something went wrong')
+  })
+
+  it('logs a kill from the button on a kill-on-sight post', async () => {
+    const { send, calls } = await setup({ result: 'killed', name: 'Itz Shifty', kills: 2 })
+    const res = await send({ type: 3, application_id: 'app1', data: { custom_id: kosKillCustomId(ID), component_type: 2 }, member: { user: { id: '1234' } } })
+    expect(calls).toEqual([{ name: 'discord_kos_kill', args: { p_discord_id: '1234', p_kos: ID } }])
+    const body = await res.json() as { data: { content: string; flags: number } }
+    expect(body.data.content).toContain("Kill logged on Itz Shifty: that's 2 kills.")
+    expect(body.data.flags).toBe(64)
   })
 })

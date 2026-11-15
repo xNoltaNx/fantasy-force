@@ -1,8 +1,9 @@
 // discord-interactions: Discord's Interactions Endpoint URL. Checks Discord's signature, answers the PING,
-// and turns a button press into a sign-up (public.discord_button), answered with one line only the presser sees.
-// The post's counts then refresh through the sign-ups trigger, like a sign-up made on the site.
+// and turns a button press into a sign-up (public.discord_button) or a kill-on-sight kill (public.discord_kos_kill),
+// answered with one line only the presser sees. The post then refreshes through the database's triggers, as for
+// the same thing done on the site.
 
-import { buttonReply, parseCustomId, type ButtonResult } from './message.ts'
+import { buttonReply, killReply, parseCustomId, parseKosKillCustomId, type ButtonResult, type KillResult } from './message.ts'
 import type { Db } from './rest.ts'
 import { verifyDiscordSignature } from './verify.ts'
 
@@ -43,8 +44,17 @@ export async function handleInteraction(deps: InteractionDeps, req: Request): Pr
   if (i.type === PING) return json({ type: PONG })
   if (i.type !== MESSAGE_COMPONENT) return say('Use the buttons under an event.')
 
-  const press = parseCustomId(i.data?.custom_id ?? '')
   const discordId = i.member?.user?.id ?? i.user?.id
+  const kill = parseKosKillCustomId(i.data?.custom_id ?? '')
+  if (kill && discordId) {
+    try {
+      return say(killReply(await deps.db.rpc<KillResult>('discord_kos_kill', { p_discord_id: discordId, p_kos: kill.kosId }), deps.siteUrl))
+    } catch (e) {
+      deps.log('discord_kos_kill failed', kill, e)
+      return say('Something went wrong. Try again, or log the kill on the guild site.')
+    }
+  }
+  const press = parseCustomId(i.data?.custom_id ?? '')
   if (!press || !discordId) return say('That button no longer works.')
   try {
     const result = await deps.db.rpc<ButtonResult>('discord_button', { p_discord_id: discordId, p_event: press.eventId, p_choice: press.choice })

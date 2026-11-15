@@ -246,10 +246,44 @@ export interface KosView {
   created_at: string
   updated_at: string
   cleared_at: string | null
-  marked_by: string // the marker's main character, else their name
+  marked_by: string // the marker's main character, else their name: who filed the contract
   cleared_by: string | null
   discord_message_id: string | null
   guild_name?: string
+  // The contract (absent from a database older than contracts)
+  bounty?: number // gold a kill, 0 none
+  kills?: number
+  last_kill_at?: string | null
+  last_killer?: string | null
+}
+
+/** One kill of a marked player, as its announcement tells it (public.discord_kos_kill_view). */
+export interface KosKillView {
+  id: string
+  kos_id: string
+  name: string
+  level: number | null
+  race: string
+  class_id: string
+  danger: number
+  killed_at: string
+  zone: string
+  note: string
+  killer: string
+  filer: string // who filed the contract
+  filer_discord_id: string | null
+  own: boolean // the filer killed them
+  kill_number: number
+  bounty: number
+  kos_message_id: string | null
+  guild_name?: string
+}
+
+/** What public.discord_kos_kill did with a press of "I killed them". */
+export interface KillResult {
+  result: 'killed' | 'too_soon' | 'cleared' | 'no_kos' | 'not_member' | 'waiting'
+  name?: string
+  kills?: number
 }
 
 // The same as src/wow.ts (a test keeps them in step); the functions can't reach the site's files.
@@ -287,9 +321,26 @@ export function kosCommand(k: Pick<KosView, 'name' | 'reason'>): string {
   return `/ff kos ${k.name.replace(/`/g, '')}${why ? ` - ${why}` : ''}`
 }
 
+/** "25g". */
+export const gold = (n: number) => `${n.toLocaleString('en-US')}g`
+
+/** "3 kills", "1 kill". */
+export const killsText = (n: number) => `${n} ${n === 1 ? 'kill' : 'kills'}`
+
+/** "ffkos:<mark id>": the "I killed them" button. */
+export function kosKillCustomId(kosId: string): string {
+  return `ffkos:${kosId}`
+}
+
+export function parseKosKillCustomId(id: string): { kosId: string } | null {
+  const [tag, kosId, ...rest] = id.split(':')
+  if (tag !== 'ffkos' || rest.length || !kosId || !UUID.test(kosId)) return null
+  return { kosId: kosId.toLowerCase() }
+}
+
 /**
  * The broadcast. `post`: a new message (the role, when set, is pinged once; an edit never pings).
- * A cleared mark stays in the channel, greyed and struck through.
+ * A cleared mark stays in the channel, greyed and struck through, with its tally.
  */
 export function kosMessage(k: KosView, siteUrl: string, opts: { roleId?: string; post: boolean }) {
   const cleared = !!k.cleared_at
@@ -300,19 +351,28 @@ export function kosMessage(k: KosView, siteUrl: string, opts: { roleId?: string;
   const ping = opts.roleId && !cleared ? `<@&${opts.roleId}> ` : ''
   const headline = [who ? `**${who}**` : '', guild].filter(Boolean).join('  ')
   const reason = clip(k.reason.trim(), 1000)
+  const kills = k.kills ?? 0
+  const bounty = k.bounty ?? 0
+  const tally = kills
+    ? `**${kills}**${k.last_kill_at ? `\nLast <t:${unix(k.last_kill_at)}:R>${k.last_killer ? ` by ${plain(k.last_killer)}` : ''}` : ''}`
+    : '*None yet*'
 
   const fields = cleared
     ? [
         { name: 'Cleared by', value: plain(k.cleared_by || 'Someone'), inline: true },
         { name: 'Cleared', value: `<t:${unix(k.cleared_at!)}:R>`, inline: true },
-        { name: 'Was marked by', value: plain(k.marked_by || 'Someone'), inline: true },
+        { name: 'Contract by', value: plain(k.marked_by || 'Someone'), inline: true },
+        ...(kills ? [{ name: '💀 Kills', value: `**${kills}**`, inline: true }] : []),
       ]
     : [
         { name: 'Threat', value: `${t.skulls} **${t.name}**`, inline: true },
         { name: '📍 Last seen', value: k.zone.trim() ? plain(clip(k.zone.trim(), 80)) : '*Somewhere out there*', inline: true },
-        { name: '🎯 Marked by', value: plain(k.marked_by || 'Someone'), inline: true },
+        { name: '📜 Contract by', value: plain(k.marked_by || 'Someone'), inline: true },
+        ...(bounty ? [{ name: '💰 Bounty', value: `**${gold(bounty)}** a kill`, inline: true }] : []),
+        { name: '💀 Kills', value: tally, inline: true },
         { name: 'Mark it in your addon', value: `\`${kosCommand(k)}\``, inline: false },
       ]
+  const list = { type: 2, style: 5, label: 'Kill on sight list', emoji: { name: '☠️' }, url: kosUrl(siteUrl, k.id) }
 
   return {
     content: cleared
@@ -329,7 +389,61 @@ export function kosMessage(k: KosView, siteUrl: string, opts: { roleId?: string;
       footer: { text: `${k.guild_name || 'Guild'} · Kill on sight list`, icon_url: artUrl(siteUrl, 'icon') },
       timestamp: k.created_at,
     }],
-    components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Kill on sight list', emoji: { name: '☠️' }, url: kosUrl(siteUrl, k.id) }] }],
+    components: [{
+      type: 1,
+      components: cleared
+        ? [list]
+        : [{ type: 2, style: 4, label: 'I killed them', emoji: { name: '💀' }, custom_id: kosKillCustomId(k.id) }, list],
+    }],
     allowed_mentions: { parse: [] as string[], roles: opts.post && ping ? [opts.roleId!] : [] as string[] },
+  }
+}
+
+/**
+ * A kill, announced as a reply to the mark's post. It pings whoever filed the contract (not when they made the
+ * kill themselves), and says what bounty is owed.
+ */
+export function kosKillMessage(v: KosKillView, siteUrl: string) {
+  const t = threat(v.danger)
+  const name = plain(clip(v.name, 48))
+  const killer = plain(v.killer || 'Someone')
+  const filer = plain(v.filer || 'someone')
+  const tell = !v.own && v.filer_discord_id
+  const where = v.zone.trim() ? ` in **${plain(clip(v.zone.trim(), 80))}**` : ''
+  const note = clip(v.note.trim(), 200)
+  const content = v.own
+    ? `💀 **${name}** is down! ${killer} collected on their own contract.`
+    : `💀 **${name}** is down! ${tell ? `<@${v.filer_discord_id}>, your` : `${filer}'s`} contract just paid off.`
+  return {
+    content,
+    embeds: [{
+      author: { name: `CONTRACT KILL · ${killsText(v.kill_number).toUpperCase()}`, icon_url: artUrl(siteUrl, 'kos') },
+      title: `${clip(v.name, 48)} · kill #${v.kill_number}`,
+      url: kosUrl(siteUrl, v.kos_id),
+      color: t.colour,
+      description: [`⚔️ **${killer}** took them down${where}.`, ...(note ? [`>>> ${note}`] : [])].join('\n'),
+      fields: [
+        { name: '📜 Contract by', value: plain(v.filer || 'Someone'), inline: true },
+        ...(v.bounty && !v.own ? [{ name: '💰 Bounty', value: `**${gold(v.bounty)}** owed to ${killer}`, inline: true }] : []),
+      ],
+      footer: { text: `${v.guild_name || 'Guild'} · Kill on sight list`, icon_url: artUrl(siteUrl, 'icon') },
+      timestamp: v.killed_at,
+    }],
+    allowed_mentions: { parse: [] as string[], users: tell ? [v.filer_discord_id!] : [] as string[], replied_user: false },
+    ...(v.kos_message_id ? { message_reference: { message_id: v.kos_message_id, fail_if_not_exists: false } } : {}),
+  }
+}
+
+/** The one ephemeral line a press of "I killed them" gets back. */
+export function killReply(r: KillResult, siteUrl: string): string {
+  const site = siteUrl.replace(/#.*$/, '')
+  const name = r.name ?? 'them'
+  switch (r.result) {
+    case 'killed': return `💀 Kill logged on ${name}: that's ${killsText(r.kills ?? 1)}. Pressed by mistake? Take it back on the guild site: ${siteBase(siteUrl)}#/kos`
+    case 'too_soon': return `You logged a kill on ${name} a moment ago.`
+    case 'cleared': return `${name} is no longer kill on sight.`
+    case 'no_kos': return 'That mark is no longer on the guild site.'
+    case 'not_member': return `Sign in on the guild site with Discord first, then press the button again: ${site}`
+    case 'waiting': return `An officer still has to approve you on the guild site. Once they have, press the button again: ${site}`
   }
 }

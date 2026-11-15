@@ -33,6 +33,6 @@ describe('marks made in game, sent to Discord by themselves', () => {
     expect(send([mark({ name: 'Mooncrash' })])).toEqual(['Mooncrash'])
   })
   it('turns into a site mark with a middling threat', () => {
-    expect(kosInput(mark({}))).toEqual({ name: 'Gankalot', level: 44, race: 'human', class_id: 'rogue', guild: 'Bad Guys', zone: '', reason: 'Camped the flight master', danger: 2 })
+    expect(kosInput(mark({}))).toEqual({ name: 'Gankalot', level: 44, race: 'human', class_id: 'rogue', guild: 'Bad Guys', zone: '', reason: 'Camped the flight master', danger: 2, bounty: 0 })
   })
 })

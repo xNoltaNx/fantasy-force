@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { announceRequest, handleAnnounce, parseAnnounceBody, type AnnounceDeps } from './announce.ts'
-import type { EventView, KosView } from './message.ts'
+import type { EventView, KosKillView, KosView } from './message.ts'
 import { DiscordError } from './rest.ts'
 
 const ID = '0b6f8e2c-1d3a-4c5b-9e7f-112233445566'
@@ -210,6 +210,34 @@ describe('kill on sight', () => {
     expect(log).toEqual(['discord DELETE /channels/k1/messages/p1'])
     expect(parseAnnounceBody({ kind: 'kos', kos_id: KOS })).toEqual({ kind: 'kos', kos_id: KOS })
     expect(parseAnnounceBody({ kind: 'kos' })).toBeNull()
+  })
+
+  const kill = (o: Partial<KosKillView> = {}): KosKillView => ({
+    id: 'x1', kos_id: KOS, name: 'Itz Shifty', level: 32, race: 'nightelf', class_id: 'druid', danger: 2, killed_at: '2026-11-13T03:00:00Z',
+    zone: '', note: '', killer: 'Mira', filer: 'Azujin', filer_discord_id: '999', own: false, kill_number: 1, bounty: 0,
+    kos_message_id: 'p1', guild_name: 'Fantasy Force', ...o,
+  })
+
+  it('a kill: updates the post’s count, then replies to it', async () => {
+    const { deps, log } = fake({ discord_kos_kill_view: () => kill(), discord_kos_view: () => mark({ discord_message_id: 'p1', kills: 1 }) })
+    await handleAnnounce(deps, { kind: 'kos_kill', kill_id: 'x1' })
+    expect(log).toEqual([
+      'db discord_kos_kill_view {"p_kill":"x1"}',
+      `db discord_kos_view {"p_kos":"${KOS}"}`,
+      'discord PATCH /channels/k1/messages/p1',
+      'discord POST /channels/k1/messages',
+    ])
+    expect(parseAnnounceBody({ kind: 'kos_kill', kill_id: 'x1' })).toEqual({ kind: 'kos_kill', kill_id: 'x1' })
+  })
+
+  it('a kill is still told when the post can’t be updated, and not at all once taken back', async () => {
+    const broken = fake({ discord_kos_kill_view: () => kill(), discord_kos_view: () => mark({ discord_message_id: 'p1' }) },
+      (method) => (method === 'PATCH' ? new DiscordError(403, 'Missing Access') : { id: 'r1' }))
+    await handleAnnounce(broken.deps, { kind: 'kos_kill', kill_id: 'x1' })
+    expect(broken.log.at(-1)).toBe('discord POST /channels/k1/messages')
+    const gone = fake({})
+    await handleAnnounce(gone.deps, { kind: 'kos_kill', kill_id: 'x1' })
+    expect(gone.log).toEqual(['db discord_kos_kill_view {"p_kill":"x1"}'])
   })
 })
 

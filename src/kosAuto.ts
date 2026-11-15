@@ -24,5 +24,5 @@ export function marksToSend(marks: ImportedKos[], data: GuildData, memberId: str
 }
 
 export const kosInput = (k: ImportedKos): KosInput => ({
-  name: k.name, level: k.level, race: k.race, class_id: k.class_id, guild: k.guild, zone: '', reason: k.reason, danger: 2,
+  name: k.name, level: k.level, race: k.race, class_id: k.class_id, guild: k.guild, zone: '', reason: k.reason, danger: 2, bounty: 0,
 })

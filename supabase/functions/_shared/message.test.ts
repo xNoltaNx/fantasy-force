@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSES, RACES } from '../../../src/wow'
 import {
-  bar, buttonReply, CLASS_NAME, customId, eventMessage, eventUrl, kosCommand, kosMessage, kosWho, parseCustomId, plain, RACE_NAME,
-  reminderLines, reminderMessage, roleCounts, threat, type EventView, type KosView,
+  bar, buttonReply, CLASS_NAME, customId, eventMessage, eventUrl, killReply, kosCommand, kosKillCustomId, kosKillMessage, kosMessage, kosWho,
+  parseCustomId, parseKosKillCustomId, plain, RACE_NAME, reminderLines, reminderMessage, roleCounts, threat, type EventView, type KosKillView,
+  type KosView,
 } from './message.ts'
 
 const ID = '0b6f8e2c-1d3a-4c5b-9e7f-112233445566'
@@ -203,7 +204,7 @@ describe('kill on sight', () => {
     expect(e.color).toBe(threat(3).colour)
     expect(e.description).toBe('**Level 32 Night Elf Druid**  <DYNASTY>\n>>> ganks lowbies at the Crossroads')
     expect(e.thumbnail).toEqual({ url: `${SITE}discord/kos.png` })
-    expect(e.fields.map((f) => f.value)).toEqual(['☠️☠️☠️ **Public enemy**', 'The Barrens', 'Azujin', '`/ff kos Itz Shifty - ganks lowbies at the Crossroads`'])
+    expect(e.fields.map((f) => f.value)).toEqual(['☠️☠️☠️ **Public enemy**', 'The Barrens', 'Azujin', '*None yet*', '`/ff kos Itz Shifty - ganks lowbies at the Crossroads`'])
     expect(e.footer.text).toBe('Fantasy Force · Kill on sight list')
     expect(e.timestamp).toBe('2026-11-12T20:00:00Z')
     expect(m.allowed_mentions).toEqual({ parse: [], roles: [] })
@@ -224,6 +225,69 @@ describe('kill on sight', () => {
     expect(e.color).toBe(0x4f545c)
     expect(e).not.toHaveProperty('thumbnail')
     expect(e.fields[0]).toEqual({ name: 'Cleared by', value: 'Mira', inline: true })
+  })
+
+  it('is a contract: its bounty, its kills, and a button to log one', () => {
+    const m = kosMessage(mark({ bounty: 1500, kills: 3, last_kill_at: '2026-11-13T02:00:00Z', last_killer: 'Mira' }), SITE, { post: false })
+    const f = m.embeds[0]!.fields
+    expect(f.find((x) => x.name === '📜 Contract by')!.value).toBe('Azujin')
+    expect(f.find((x) => x.name === '💰 Bounty')!.value).toBe('**1,500g** a kill')
+    expect(f.find((x) => x.name === '💀 Kills')!.value).toBe(`**3**\nLast <t:${Date.parse('2026-11-13T02:00:00Z') / 1000}:R> by Mira`)
+    expect(m.components[0]!.components[0]).toEqual({ type: 2, style: 4, label: 'I killed them', emoji: { name: '💀' }, custom_id: `ffkos:${KOS}` })
+    expect(kosMessage(mark(), SITE, { post: true }).embeds[0]!.fields.some((x) => x.name === '💰 Bounty')).toBe(false)
+  })
+
+  it('keeps a cleared contract’s tally, without the kill button', () => {
+    const m = kosMessage(mark({ cleared_at: '2026-11-13T01:00:00Z', cleared_by: 'Mira', kills: 4 }), SITE, { post: false })
+    expect(m.embeds[0]!.fields.at(-1)).toEqual({ name: '💀 Kills', value: '**4**', inline: true })
+    expect(m.components[0]!.components.map((b) => b.style)).toEqual([5])
+  })
+
+  it('reads the kill button back, and nothing else', () => {
+    expect(parseKosKillCustomId(kosKillCustomId(KOS))).toEqual({ kosId: KOS })
+    expect(parseKosKillCustomId(customId(KOS, 'tank'))).toBeNull()
+    expect(parseKosKillCustomId('ffkos:nope')).toBeNull()
+    expect(parseCustomId(kosKillCustomId(KOS))).toBeNull()
+  })
+
+  const kill = (o: Partial<KosKillView> = {}): KosKillView => ({
+    id: 'x1', kos_id: KOS, name: 'Itz Shifty', level: 32, race: 'nightelf', class_id: 'druid', danger: 3,
+    killed_at: '2026-11-13T03:00:00Z', zone: 'Ashenvale', note: 'Bear form did not save him.', killer: 'Mira', filer: 'Azujin',
+    filer_discord_id: '999', own: false, kill_number: 3, bounty: 25, kos_message_id: 'p1', guild_name: 'Fantasy Force', ...o,
+  })
+
+  it('announces a kill as a reply to the post, pinging the contract’s filer with the bounty owed', () => {
+    const m = kosKillMessage(kill(), SITE)
+    const e = m.embeds[0]!
+    expect(m.content).toBe('💀 **Itz Shifty** is down! <@999>, your contract just paid off.')
+    expect(m.allowed_mentions).toEqual({ parse: [], users: ['999'], replied_user: false })
+    expect(m.message_reference).toEqual({ message_id: 'p1', fail_if_not_exists: false })
+    expect(e.title).toBe('Itz Shifty · kill #3')
+    expect(e.author.name).toBe('CONTRACT KILL · 3 KILLS')
+    expect(e.description).toBe('⚔️ **Mira** took them down in **Ashenvale**.\n>>> Bear form did not save him.')
+    expect(e.fields).toEqual([
+      { name: '📜 Contract by', value: 'Azujin', inline: true },
+      { name: '💰 Bounty', value: '**25g** owed to Mira', inline: true },
+    ])
+  })
+
+  it('pings nobody when the filer made the kill, or has no Discord sign-in', () => {
+    const own = kosKillMessage(kill({ own: true, killer: 'Azujin' }), SITE)
+    expect(own.content).toBe('💀 **Itz Shifty** is down! Azujin collected on their own contract.')
+    expect(own.allowed_mentions.users).toEqual([])
+    expect(own.embeds[0]!.fields).toHaveLength(1) // no bounty owed to yourself
+    const nameOnly = kosKillMessage(kill({ filer_discord_id: null, zone: '', note: '', kos_message_id: null }), SITE)
+    expect(nameOnly.content).toBe("💀 **Itz Shifty** is down! Azujin's contract just paid off.")
+    expect(nameOnly.allowed_mentions.users).toEqual([])
+    expect(nameOnly.embeds[0]!.description).toBe('⚔️ **Mira** took them down.')
+    expect(nameOnly).not.toHaveProperty('message_reference')
+  })
+
+  it('answers a press of the kill button', () => {
+    expect(killReply({ result: 'killed', name: 'Itz Shifty', kills: 1 }, SITE)).toBe(`💀 Kill logged on Itz Shifty: that's 1 kill. Pressed by mistake? Take it back on the guild site: ${SITE}#/kos`)
+    expect(killReply({ result: 'too_soon', name: 'Itz Shifty' }, SITE)).toBe('You logged a kill on Itz Shifty a moment ago.')
+    expect(killReply({ result: 'cleared', name: 'Itz Shifty' }, SITE)).toBe('Itz Shifty is no longer kill on sight.')
+    expect(killReply({ result: 'not_member' }, SITE)).toContain('Sign in on the guild site with Discord first')
   })
 
   it('copes with a mark that says almost nothing', () => {

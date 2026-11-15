@@ -1,6 +1,6 @@
 import type { GuildData, Viewer } from '../types'
 import { seedData } from './seed'
-import { activeKos, mergeImport, mergeRaid, viewerFrom, type Store } from './store'
+import { activeKos, mergeImport, mergeRaid, viewerFrom, type KillInput, type Store } from './store'
 
 // The demo: an example guild kept in this browser's storage. "Viewing as" picks who you are, so every
 // view (visitor, member, officer, someone waiting for approval) can be tried without Supabase. It hides
@@ -18,6 +18,11 @@ export class DemoStore implements Store {
     if (raw) {
       const d = JSON.parse(raw) as GuildData
       d.kos ??= seedData().kos // a demo saved before the kill-on-sight list
+      if (!d.kosKills) { // or before contracts
+        const seed = seedData()
+        d.kosKills = seed.kosKills.filter((x) => d.kos.some((k) => k.id === x.kos_id))
+        for (const k of d.kos) k.bounty ??= seed.kos.find((s) => s.id === k.id)?.bounty ?? 0
+      }
       return d
     }
     const fresh = seedData()
@@ -88,6 +93,7 @@ export class DemoStore implements Store {
       bank: v?.isApproved ? d.bank ?? null : null,
       raids: v?.isApproved ? d.raids ?? [] : [],
       kos: v?.isApproved ? d.kos : [],
+      kosKills: v?.isApproved ? d.kosKills : [],
     }
   }
 
@@ -218,7 +224,28 @@ export class DemoStore implements Store {
   }
 
   async deleteKos(id: string) {
-    this.change((d) => (d.kos = d.kos.filter((x) => x.id !== id)))
+    this.change((d) => {
+      d.kos = d.kos.filter((x) => x.id !== id)
+      d.kosKills = d.kosKills.filter((x) => x.kos_id !== id)
+    })
+  }
+
+  async logKill(kosId: string, k: KillInput) {
+    this.change((d) => {
+      const mark = d.kos.find((x) => x.id === kosId)
+      if (!mark || mark.cleared_at) throw new Error("They're no longer kill on sight.")
+      const me = this.me()
+      if (d.kosKills.some((x) => x.kos_id === kosId && x.killer_id === me && Date.now() - Date.parse(x.killed_at) < 60000)) {
+        throw new Error('You logged a kill on them a moment ago.')
+      }
+      const zone = k.zone.trim().replace(/\s+/g, ' ')
+      d.kosKills.push({ id: `x${Date.now()}`, kos_id: kosId, killer_id: me, killed_at: new Date().toISOString(), zone, note: k.note.trim() })
+      if (zone && mark.zone !== zone) Object.assign(mark, { zone, updated_at: new Date().toISOString() }) // last seen there
+    })
+  }
+
+  async deleteKill(id: string) {
+    this.change((d) => (d.kosKills = d.kosKills.filter((x) => x.id !== id)))
   }
 
   async saveOfficerNote(memberId: string, note: string) {

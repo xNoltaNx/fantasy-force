@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Availability, Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosMark, Member, OfficerNote, Raid, Rank, Signup, Viewer } from '../types'
-import { mergeImport, mergeRaid, viewerFrom, type Store } from './store'
+import type { Availability, Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, OfficerNote, Raid, Rank, Signup, Viewer } from '../types'
+import { mergeImport, mergeRaid, viewerFrom, type KillInput, type Store } from './store'
 
 // The live site: Supabase holds the data, Discord signs people in, and the row rules in
 // supabase/schema.sql decide who may read and change what. Nothing here is trusted for that.
@@ -57,13 +57,14 @@ export class SupabaseStore implements Store {
       console.warn('Kill on sight list unavailable (run supabase/discord-bot.sql):', e.message)
       return [] as KosMark[]
     })
-    const [guilds, ranks, members, characters, availability, events, signups, officerNotes, inGame, bank, raids, kos] = await Promise.all([
+    const killList = this.rows<KosKill>(this.db.from('kos_kills').select('*').order('killed_at')).catch(() => [] as KosKill[])
+    const [guilds, ranks, members, characters, availability, events, signups, officerNotes, inGame, bank, raids, kos, kosKills] = await Promise.all([
       t<Guild>('guild'), t<Rank>('ranks'), t<Member>('members'), t<Character>('characters'), t<Availability>('availability'),
       t<GuildEvent>('events'), t<Signup>('signups'), t<OfficerNote>('officer_notes'), t<InGameRoster>('ingame_roster'),
-      t<GuildBank>('guild_bank'), t<Raid>('raids'), kosList,
+      t<GuildBank>('guild_bank'), t<Raid>('raids'), kosList, killList,
     ])
     if (!guilds[0]) throw new Error('The guild table is empty: run supabase/schema.sql in your Supabase project.')
-    return { guild: guilds[0], ranks, members, characters, availability, events, signups, officerNotes, inGame: inGame[0] ?? null, bank: bank[0] ?? null, raids, kos }
+    return { guild: guilds[0], ranks, members, characters, availability, events, signups, officerNotes, inGame: inGame[0] ?? null, bank: bank[0] ?? null, raids, kos, kosKills }
   }
 
   async updateMember(memberId: string, patch: object) {
@@ -143,7 +144,11 @@ export class SupabaseStore implements Store {
     const { id, ...row } = k
     try {
       if (id) await this.ok(this.db.from('kos').update(row).eq('id', id))
-      else await this.ok(this.db.from('kos').insert(row))
+      // no bounty, no bounty column sent: marking still works on a database from before contracts
+      else {
+        const { bounty, ...rest } = row
+        await this.ok(this.db.from('kos').insert(bounty ? row : rest))
+      }
     } catch (e) {
       // kos_one_active_mark: one active mark per name
       if (e instanceof Error && /kos_one_active_mark/.test(e.message)) throw new Error(`${row.name.trim()} is already kill on sight.`)
@@ -158,6 +163,21 @@ export class SupabaseStore implements Store {
 
   async deleteKos(id: string) {
     await this.ok(this.db.from('kos').delete().eq('id', id))
+  }
+
+  async logKill(kosId: string, k: KillInput) {
+    try {
+      await this.ok(this.db.from('kos_kills').insert({ kos_id: kosId, zone: k.zone, note: k.note }))
+    } catch (e) {
+      // public.kos_kill_stamp's refusals
+      if (e instanceof Error && /kos_kill_too_soon/.test(e.message)) throw new Error('You logged a kill on them a moment ago.')
+      if (e instanceof Error && /kos_kill_not_wanted/.test(e.message)) throw new Error("They're no longer kill on sight.")
+      throw e
+    }
+  }
+
+  async deleteKill(id: string) {
+    await this.ok(this.db.from('kos_kills').delete().eq('id', id))
   }
 
   async saveOfficerNote(memberId: string, note: string) {
