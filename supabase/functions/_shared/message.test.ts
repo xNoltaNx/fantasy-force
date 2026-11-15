@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSES, RACES } from '../../../src/wow'
 import {
-  bar, buttonReply, CLASS_NAME, customId, eventMessage, eventUrl, killReply, kosCommand, kosKillCustomId, kosKillMessage, kosMessage, kosWho,
+  bar, buttonReply, CLASS_NAME, customId, eventMessage, eventUrl, killReply, kosCommand, kosKillCustomId, kosKillEdit, kosKillMessage, kosMessage, kosWho,
   parseCustomId, parseKosKillCustomId, plain, RACE_NAME, reminderLines, reminderMessage, roleCounts, threat, type EventView, type KosKillView,
   type KosView,
 } from './message.ts'
@@ -271,9 +271,22 @@ describe('kill on sight', () => {
     ])
   })
 
-  it('pings nobody when the filer made the kill, or has no Discord sign-in', () => {
+  it('names everyone in on a group kill, and splits the bounty', () => {
+    const m = kosKillMessage(kill({ party: ['Orla', 'Grukka'] }), SITE)
+    const e = m.embeds[0]!
+    expect(e.author.name).toBe('GROUP KILL · 3 KILLS')
+    expect(e.description.split('\n')[0]).toBe('⚔️ **Mira**, **Orla** and **Grukka** took them down in **Ashenvale**.')
+    expect(e.fields[1]).toEqual({ name: '💰 Bounty', value: '**25g** owed, to split 3 ways', inline: true })
+    const big = kosKillMessage(kill({ party: Array.from({ length: 14 }, (_, i) => `P${i}`) }), SITE).embeds[0]!
+    expect(big.description).toContain('**P10** and 3 more took them down')
+    const edit = kosKillEdit(kill({ party: ['Orla'] }), SITE)
+    expect(edit).not.toHaveProperty('message_reference')
+    expect(edit.embeds[0]!.description).toContain('**Mira** and **Orla** took them down')
+  })
+
+  it('pings nobody when the filer was in on the kill, or has no Discord sign-in', () => {
     const own = kosKillMessage(kill({ own: true, killer: 'Azujin' }), SITE)
-    expect(own.content).toBe('💀 **Itz Shifty** is down! Azujin collected on their own contract.')
+    expect(own.content).toBe('💀 **Itz Shifty** is down! Azujin was there to collect on their own contract.')
     expect(own.allowed_mentions.users).toEqual([])
     expect(own.embeds[0]!.fields).toHaveLength(1) // no bounty owed to yourself
     const nameOnly = kosKillMessage(kill({ filer_discord_id: null, zone: '', note: '', kos_message_id: null }), SITE)
@@ -286,6 +299,8 @@ describe('kill on sight', () => {
   it('answers a press of the kill button', () => {
     expect(killReply({ result: 'killed', name: 'Itz Shifty', kills: 1 }, SITE)).toBe(`💀 Kill logged on Itz Shifty: that's 1 kill. Pressed by mistake? Take it back on the guild site: ${SITE}#/kos`)
     expect(killReply({ result: 'too_soon', name: 'Itz Shifty' }, SITE)).toBe('You logged a kill on Itz Shifty a moment ago.')
+    expect(killReply({ result: 'joined', name: 'Itz Shifty', killer: 'Mira' }, SITE)).toBe(`💀 You're in on Mira's kill of Itz Shifty. Not you after all? Leave it on the guild site: ${SITE}#/kos`)
+    expect(killReply({ result: 'already', name: 'Itz Shifty' }, SITE)).toContain("You're in on the kill of Itz Shifty already.")
     expect(killReply({ result: 'cleared', name: 'Itz Shifty' }, SITE)).toBe('Itz Shifty is no longer kill on sight.')
     expect(killReply({ result: 'not_member' }, SITE)).toContain('Sign in on the guild site with Discord first')
   })

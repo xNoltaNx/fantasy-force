@@ -1,6 +1,6 @@
 import type { ImportedCharacter } from '../addonFile'
 import { classById } from '../wow'
-import type { Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosMark, Member, Raid, Rank, Signup, Viewer } from '../types'
+import type { Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, Raid, Rank, Signup, Viewer } from '../types'
 
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])]
 
@@ -59,8 +59,19 @@ export type CharacterInput = Omit<Character, 'id'> & { id?: string }
 export type EventInput = Omit<GuildEvent, 'id' | 'created_by'> & { id?: string }
 /** What a member types for a kill-on-sight mark; who and when are the store's. */
 export type KosInput = Pick<KosMark, 'name' | 'level' | 'race' | 'class_id' | 'guild' | 'zone' | 'reason' | 'danger' | 'bounty'> & { id?: string }
-/** A kill as a member logs it: where, and anything worth saying. */
-export type KillInput = { zone: string; note: string }
+/** A kill as a member logs it: where, anything worth saying, and who else was in on it (member ids). */
+export type KillInput = { zone: string; note: string; party: string[] }
+
+/** Within this long of a kill, guildmates may join it rather than log their own (public.kos_join_kill). */
+export const JOIN_MINUTES = 30
+
+/** The latest kill on a mark, if it's recent enough to join. */
+export function joinableKill(kills: KosKill[], kosId: string, nowMs = Date.now()): KosKill | undefined {
+  const last = kills.filter((x) => x.kos_id === kosId).reduce<KosKill | undefined>((a, x) => (!a || x.killed_at > a.killed_at ? x : a), undefined)
+  return last && nowMs - Date.parse(last.killed_at) < JOIN_MINUTES * 60000 ? last : undefined
+}
+
+export const inOnKill = (x: KosKill, memberId: string | null | undefined) => !!memberId && (x.killer_id === memberId || x.party.includes(memberId))
 
 /** The same name, however it's typed: "itz  shifty" is Itz Shifty. */
 export const kosKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -110,6 +121,10 @@ export interface Store {
   logKill(kosId: string, k: KillInput): Promise<void>
   /** Take a kill back (its killer, or an officer). */
   deleteKill(id: string): Promise<void>
+  /** In on someone else's kill: the viewer joins it, with anyone else who was there. */
+  joinKill(id: string, party: string[]): Promise<void>
+  /** Not in on it after all. */
+  leaveKill(id: string): Promise<void>
 
   saveOfficerNote(memberId: string, note: string): Promise<void>
   saveRank(r: Omit<Rank, 'id'> & { id?: number }): Promise<void>

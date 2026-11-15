@@ -95,7 +95,20 @@
 .kill-log summary { cursor: pointer; color: var(--muted); font-weight: 700; }
 .kill-log ol { list-style: none; margin: 0.35rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
 .kill-log li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: baseline; }
+.kill-log-actions { display: flex; gap: 0.3rem; flex-wrap: wrap; justify-content: flex-end; }
 .kill-log li .button { padding: 0.05rem 0.5rem; }
+.kill-join { display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; align-items: center; justify-content: space-between; margin-bottom: 0.6rem;
+  padding: 0.45rem 0.6rem; border-radius: 10px; background: color-mix(in srgb, var(--blood) 12%, var(--panel)); font-size: 0.88rem; }
+.party { margin-bottom: 0.5rem; }
+.party-label { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 0.2rem; }
+.party-box { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; padding: 0.3rem; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); }
+.party-box:focus-within { border-color: var(--blood); }
+.kill-form .party-box input { flex: 1 1 8rem; width: auto; min-width: 8rem; border: 0; background: transparent; padding: 0.25rem 0.3rem; box-shadow: none; outline: none; }
+.party-chip { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.1rem 0.2rem 0.1rem 0.6rem; border-radius: 999px; font-weight: 700; font-size: 0.85rem;
+  background: color-mix(in srgb, var(--blood) 16%, var(--panel)); }
+.party-chip button { all: unset; cursor: pointer; width: 1.2rem; height: 1.2rem; display: grid; place-items: center; border-radius: 999px; font-size: 1rem; line-height: 1; }
+.party-chip button:hover, .party-chip button:focus-visible { background: color-mix(in srgb, var(--blood) 35%, var(--panel)); }
+.button.party-last { margin-top: 0.35rem; width: auto; display: inline-flex; text-align: left; }
 .kill-n { font-family: var(--display); font-weight: 600; color: var(--blood); }
 .kos-bounty-input { display: flex; align-items: center; gap: 0.5rem; }
 .kos-bounty-input input { max-width: 8rem; }

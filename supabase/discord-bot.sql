@@ -188,6 +188,7 @@ create trigger discord_kos_changed after update on public.kos for each row
 
 -- Kills of a marked player, logged on the site or with the "I killed them" button on its post. The post keeps
 -- count, and the bot tells whoever filed the contract. A logged kill can be taken back by its killer or an officer.
+-- A group kill is one kill: whoever logs it names who else was there (party), and others join it themselves.
 create table if not exists public.kos_kills (
   id uuid primary key default gen_random_uuid(),
   kos_id uuid not null references public.kos on delete cascade,
@@ -197,6 +198,8 @@ create table if not exists public.kos_kills (
   note text not null default '' check (char_length(note) <= 200)
 );
 create index if not exists kos_kills_by_mark on public.kos_kills (kos_id, killed_at);
+alter table public.kos_kills add column if not exists party uuid[] not null default '{}'; -- who else was in on it (members)
+alter table public.kos_kills add column if not exists discord_message_id text; -- its announcement
 
 alter table public.kos_kills enable row level security;
 drop policy if exists "members read kos kills" on public.kos_kills;
@@ -206,21 +209,31 @@ create policy "members log kos kills" on public.kos_kills for insert with check 
 drop policy if exists "killer or officer deletes kos kills" on public.kos_kills;
 create policy "killer or officer deletes kos kills" on public.kos_kills for delete using (killer_id = auth.uid() or public.is_officer());
 revoke insert, update on public.kos_kills from anon, authenticated;
-grant insert (kos_id, zone, note) on public.kos_kills to authenticated;
+grant insert (kos_id, zone, note, party) on public.kos_kills to authenticated;
 
--- Only on someone still kill on sight, once a minute per killer (a double click logs one kill), stamped now.
--- Where it happened becomes where they were last seen.
+-- Who else was in on a kill: approved members, each once, not the one who logged it, at most 40.
+create or replace function public.kos_party_clean(p_party uuid[], p_killer uuid) returns uuid[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(s.p order by s.p), '{}') from (
+    select distinct u.p from unnest(p_party) as u(p)
+    join public.members m on m.id = u.p and m.rank_id is not null
+    where u.p is distinct from p_killer limit 40) s
+$$;
+
+-- Only on someone still kill on sight, and not within a minute of the last kill on them (that's the same kill:
+-- join it instead), stamped now. Where it happened becomes where they were last seen.
 create or replace function public.kos_kill_stamp() returns trigger language plpgsql set search_path = public as $$
 begin
   new.killed_at := now();
   new.zone := btrim(regexp_replace(new.zone, '\s+', ' ', 'g'));
   new.note := btrim(new.note);
+  new.party := public.kos_party_clean(new.party, new.killer_id);
+  new.discord_message_id := null;
   if not exists (select 1 from public.kos k where k.id = new.kos_id and k.cleared_at is null) then
     raise exception 'kos_kill_not_wanted: they are no longer kill on sight';
   end if;
-  if exists (select 1 from public.kos_kills x where x.kos_id = new.kos_id and x.killer_id is not distinct from new.killer_id
-             and x.killed_at > now() - interval '1 minute') then
-    raise exception 'kos_kill_too_soon: that kill is logged already';
+  if exists (select 1 from public.kos_kills x where x.kos_id = new.kos_id and x.killed_at > now() - interval '1 minute') then
+    raise exception 'kos_kill_too_soon: a kill on them was logged a moment ago';
   end if;
   if new.zone <> '' then update public.kos set zone = new.zone where id = new.kos_id and zone is distinct from new.zone; end if;
   return new;
@@ -228,7 +241,27 @@ end $$;
 drop trigger if exists kos_kill_stamp on public.kos_kills;
 create trigger kos_kill_stamp before insert on public.kos_kills for each row execute function public.kos_kill_stamp();
 
--- A kill logged: announce it (and count it on the post). Taken back: count again, unless the mark went with it.
+-- In on someone else's kill: add yourself (and anyone else who was there), within half an hour of it.
+create or replace function public.kos_join_kill(p_kill uuid, p_party uuid[] default '{}') returns void
+language plpgsql security definer set search_path = public as $$
+declare x public.kos_kills;
+begin
+  if not public.is_approved(auth.uid()) then raise exception 'kos_kill_members_only: members only'; end if;
+  select * into x from public.kos_kills where id = p_kill for update;
+  if not found then raise exception 'kos_kill_gone: that kill was taken back'; end if;
+  if x.killed_at < now() - interval '30 minutes' then raise exception 'kos_kill_too_late: that kill is too long ago to join'; end if;
+  update public.kos_kills set party = public.kos_party_clean(x.party || auth.uid() || coalesce(p_party, '{}'), x.killer_id)
+    where id = p_kill;
+end $$;
+
+-- Not in on it after all: off the kill's party.
+create or replace function public.kos_leave_kill(p_kill uuid) returns void
+language sql security definer set search_path = public as $$
+  update public.kos_kills set party = array_remove(party, auth.uid()) where id = p_kill and auth.uid() = any(party)
+$$;
+
+-- A kill logged: announce it (and count it on the post). Someone joined or left it: edit the announcement.
+-- Taken back: count again, unless the mark went with it.
 create or replace function public.discord_on_kos_kill() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -238,12 +271,16 @@ begin
     end if;
     return old;
   end if;
-  perform public.discord_call(jsonb_build_object('kind', 'kos_kill', 'kill_id', new.id));
+  perform public.discord_call(jsonb_build_object('kind', case when tg_op = 'UPDATE' then 'kos_kill_edit' else 'kos_kill' end,
+                                                 'kill_id', new.id));
   return new;
 end $$;
 drop trigger if exists discord_kos_kill on public.kos_kills;
 create trigger discord_kos_kill after insert or delete on public.kos_kills
   for each row execute function public.discord_on_kos_kill();
+drop trigger if exists discord_kos_kill_party on public.kos_kills;
+create trigger discord_kos_kill_party after update on public.kos_kills for each row
+  when (old.party is distinct from new.party) execute function public.discord_on_kos_kill();
 
 -- ----- What the functions call (service key only) -----
 
@@ -333,7 +370,8 @@ language sql stable security definer set search_path = public as $$
     'bounty', k.bounty,
     'kills', (select count(*) from public.kos_kills x where x.kos_id = k.id),
     'last_kill_at', (select max(x.killed_at) from public.kos_kills x where x.kos_id = k.id),
-    'last_killer', (select public.discord_who(x.killer_id) from public.kos_kills x where x.kos_id = k.id order by x.killed_at desc limit 1),
+    'last_killer', (select public.discord_who(x.killer_id) || case when cardinality(x.party) > 0 then ' +' || cardinality(x.party) else '' end
+                    from public.kos_kills x where x.kos_id = k.id order by x.killed_at desc limit 1),
     'guild_name', (select g.name from public.guild g where g.id = 1))
   from public.kos k where k.id = p_kos
 $$;
@@ -345,9 +383,12 @@ language sql stable security definer set search_path = public as $$
     'id', x.id, 'kos_id', k.id, 'name', k.name, 'level', k.level, 'race', k.race, 'class_id', k.class_id, 'danger', k.danger,
     'killed_at', x.killed_at, 'zone', x.zone, 'note', x.note,
     'killer', coalesce(public.discord_who(x.killer_id), 'Someone'),
+    'party', (select coalesce(jsonb_agg(n order by n), '[]'::jsonb) from (select public.discord_who(u.p) as n from unnest(x.party) as u(p)) s
+              where n is not null),
     'filer', coalesce(public.discord_who(k.created_by), ''),
     'filer_discord_id', public.discord_user_of(k.created_by),
-    'own', x.killer_id is not distinct from k.created_by,
+    'own', k.created_by is not null and (k.created_by = x.killer_id or k.created_by = any(x.party)),
+    'discord_message_id', x.discord_message_id,
     'kill_number', (select count(*) from public.kos_kills y where y.kos_id = k.id
                     and (y.killed_at < x.killed_at or (y.killed_at = x.killed_at and y.id <= x.id))),
     'bounty', k.bounty, 'kos_message_id', k.discord_message_id,
@@ -355,13 +396,21 @@ language sql stable security definer set search_path = public as $$
   from public.kos_kills x join public.kos k on k.id = x.kos_id where x.id = p_kill
 $$;
 
+-- The kill's announcement, once posted.
+create or replace function public.discord_set_kill_message(p_kill uuid, p_message text) returns void
+language sql security definer set search_path = public as $$
+  update public.kos_kills set discord_message_id = p_message where id = p_kill
+$$;
+
 -- The "I killed them" button on a mark's post, pressed by a Discord user: log the kill as them, as the site would.
+-- Pressed within a few minutes of someone else's kill on them, it's the same fight: they join that kill.
 create or replace function public.discord_kos_kill(p_discord_id text, p_kos uuid) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   k public.kos;
   uid uuid;
   approved boolean;
+  recent public.kos_kills;
 begin
   select * into k from public.kos where id = p_kos;
   if not found then return jsonb_build_object('result', 'no_kos'); end if;
@@ -372,8 +421,13 @@ begin
   select m.rank_id is not null into approved from public.members m where m.id = uid;
   if approved is null then return jsonb_build_object('result', 'not_member', 'name', k.name); end if;
   if not approved then return jsonb_build_object('result', 'waiting', 'name', k.name); end if;
-  if exists (select 1 from public.kos_kills x where x.kos_id = p_kos and x.killer_id = uid and x.killed_at > now() - interval '1 minute') then
-    return jsonb_build_object('result', 'too_soon', 'name', k.name);
+  select * into recent from public.kos_kills x where x.kos_id = p_kos and x.killed_at > now() - interval '3 minutes'
+    order by x.killed_at desc limit 1 for update;
+  if found then
+    if uid = recent.killer_id or uid = any(recent.party) then return jsonb_build_object('result', 'already', 'name', k.name); end if;
+    update public.kos_kills set party = public.kos_party_clean(recent.party || uid, recent.killer_id) where id = recent.id;
+    return jsonb_build_object('result', 'joined', 'name', k.name, 'killer', coalesce(public.discord_who(recent.killer_id), 'someone'),
+                              'kills', (select count(*) from public.kos_kills where kos_id = p_kos));
   end if;
   insert into public.kos_kills (kos_id, killer_id) values (p_kos, uid);
   return jsonb_build_object('result', 'killed', 'name', k.name,
@@ -489,13 +543,15 @@ revoke execute on function public.discord_call(jsonb), public.discord_hook_ok(te
   public.discord_button(text, uuid, text), public.discord_reminder_due(public.events), public.discord_claim_reminders(),
   public.discord_unclaim_reminder(uuid), public.discord_reminder_tick(), public.discord_on_kos(), public.discord_kos_view(uuid),
   public.discord_claim_kos_post(uuid), public.discord_set_kos_message(uuid, text), public.discord_on_kos_kill(),
-  public.discord_who(uuid), public.discord_user_of(uuid), public.discord_kos_kill_view(uuid), public.discord_kos_kill(text, uuid)
-  from public, anon, authenticated;
+  public.discord_who(uuid), public.discord_user_of(uuid), public.discord_kos_kill_view(uuid), public.discord_kos_kill(text, uuid),
+  public.discord_set_kill_message(uuid, text) from public, anon, authenticated;
+revoke execute on function public.kos_join_kill(uuid, uuid[]), public.kos_leave_kill(uuid) from public, anon;
+grant execute on function public.kos_join_kill(uuid, uuid[]), public.kos_leave_kill(uuid) to authenticated;
 grant execute on function public.discord_hook_ok(text), public.discord_claim_sync(uuid, boolean, boolean),
   public.discord_sync_done(uuid), public.discord_event_view(uuid), public.discord_set_message(uuid, text),
   public.discord_button(text, uuid, text), public.discord_claim_reminders(), public.discord_unclaim_reminder(uuid),
   public.discord_kos_view(uuid), public.discord_claim_kos_post(uuid), public.discord_set_kos_message(uuid, text),
-  public.discord_kos_kill_view(uuid), public.discord_kos_kill(text, uuid) to service_role;
+  public.discord_kos_kill_view(uuid), public.discord_kos_kill(text, uuid), public.discord_set_kill_message(uuid, text) to service_role;
 
 -- Every 5 minutes (Supabase: Integrations > Cron shows it as discord-reminders).
 select cron.schedule('discord-reminders', '*/5 * * * *', 'select public.discord_reminder_tick()');

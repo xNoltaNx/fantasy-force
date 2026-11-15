@@ -269,21 +269,29 @@ export interface KosKillView {
   killed_at: string
   zone: string
   note: string
-  killer: string
+  killer: string // who logged it
+  party?: string[] // who else was in on it
   filer: string // who filed the contract
   filer_discord_id: string | null
-  own: boolean // the filer killed them
+  own: boolean // the filer was in on the kill
   kill_number: number
   bounty: number
   kos_message_id: string | null
+  discord_message_id?: string | null // the announcement, once posted
   guild_name?: string
 }
 
 /** What public.discord_kos_kill did with a press of "I killed them". */
 export interface KillResult {
-  result: 'killed' | 'too_soon' | 'cleared' | 'no_kos' | 'not_member' | 'waiting'
+  result: 'killed' | 'joined' | 'already' | 'too_soon' | 'cleared' | 'no_kos' | 'not_member' | 'waiting'
   name?: string
   kills?: number
+  killer?: string // joined: whose kill
+}
+
+/** "Mira", "Mira and Orla", "Mira, Orla and Grukka". */
+export function namesList(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
 // The same as src/wow.ts (a test keeps them in step); the functions can't reach the site's files.
@@ -399,32 +407,38 @@ export function kosMessage(k: KosView, siteUrl: string, opts: { roleId?: string;
   }
 }
 
+const MAX_PARTY_NAMES = 12 // then "and 5 more"
+
 /**
- * A kill, announced as a reply to the mark's post. It pings whoever filed the contract (not when they made the
- * kill themselves), and says what bounty is owed.
+ * A kill, announced as a reply to the mark's post. It pings whoever filed the contract (not when they were in on
+ * the kill), and says what bounty is owed. A group kill names everyone in on it; joining edits it (kosKillEdit).
  */
 export function kosKillMessage(v: KosKillView, siteUrl: string) {
   const t = threat(v.danger)
   const name = plain(clip(v.name, 48))
-  const killer = plain(v.killer || 'Someone')
   const filer = plain(v.filer || 'someone')
   const tell = !v.own && v.filer_discord_id
   const where = v.zone.trim() ? ` in **${plain(clip(v.zone.trim(), 80))}**` : ''
   const note = clip(v.note.trim(), 200)
+  const everyone = [v.killer || 'Someone', ...(v.party ?? [])].map(plain)
+  const shown = everyone.slice(0, MAX_PARTY_NAMES).map((n) => `**${n}**`)
+  if (everyone.length > MAX_PARTY_NAMES) shown.push(`${everyone.length - MAX_PARTY_NAMES} more`)
+  const group = everyone.length > 1
   const content = v.own
-    ? `💀 **${name}** is down! ${killer} collected on their own contract.`
+    ? `💀 **${name}** is down! ${filer} was there to collect on their own contract.`
     : `💀 **${name}** is down! ${tell ? `<@${v.filer_discord_id}>, your` : `${filer}'s`} contract just paid off.`
+  const owed = group ? `**${gold(v.bounty)}** owed, to split ${everyone.length} ways` : `**${gold(v.bounty)}** owed to ${everyone[0]}`
   return {
     content,
     embeds: [{
-      author: { name: `CONTRACT KILL · ${killsText(v.kill_number).toUpperCase()}`, icon_url: artUrl(siteUrl, 'kos') },
+      author: { name: `${group ? 'GROUP KILL' : 'CONTRACT KILL'} · ${killsText(v.kill_number).toUpperCase()}`, icon_url: artUrl(siteUrl, 'kos') },
       title: `${clip(v.name, 48)} · kill #${v.kill_number}`,
       url: kosUrl(siteUrl, v.kos_id),
       color: t.colour,
-      description: [`⚔️ **${killer}** took them down${where}.`, ...(note ? [`>>> ${note}`] : [])].join('\n'),
+      description: [`⚔️ ${namesList(shown)} took them down${where}.`, ...(note ? [`>>> ${note}`] : [])].join('\n'),
       fields: [
         { name: '📜 Contract by', value: plain(v.filer || 'Someone'), inline: true },
-        ...(v.bounty && !v.own ? [{ name: '💰 Bounty', value: `**${gold(v.bounty)}** owed to ${killer}`, inline: true }] : []),
+        ...(v.bounty && !v.own ? [{ name: '💰 Bounty', value: owed, inline: true }] : []),
       ],
       footer: { text: `${v.guild_name || 'Guild'} · Kill on sight list`, icon_url: artUrl(siteUrl, 'icon') },
       timestamp: v.killed_at,
@@ -434,12 +448,20 @@ export function kosKillMessage(v: KosKillView, siteUrl: string) {
   }
 }
 
+/** The announcement as an edit, when someone joins or leaves the kill: the same, minus the reply link. */
+export function kosKillEdit(v: KosKillView, siteUrl: string) {
+  const { message_reference: _, ...rest } = kosKillMessage(v, siteUrl) as ReturnType<typeof kosKillMessage> & { message_reference?: unknown }
+  return rest
+}
+
 /** The one ephemeral line a press of "I killed them" gets back. */
 export function killReply(r: KillResult, siteUrl: string): string {
   const site = siteUrl.replace(/#.*$/, '')
   const name = r.name ?? 'them'
   switch (r.result) {
     case 'killed': return `💀 Kill logged on ${name}: that's ${killsText(r.kills ?? 1)}. Pressed by mistake? Take it back on the guild site: ${siteBase(siteUrl)}#/kos`
+    case 'joined': return `💀 You're in on ${r.killer ?? 'the'}${r.killer ? "'s" : ''} kill of ${name}. Not you after all? Leave it on the guild site: ${siteBase(siteUrl)}#/kos`
+    case 'already': return `You're in on the kill of ${name} already. Killed them again? Press the button again in a few minutes, or log it on the guild site.`
     case 'too_soon': return `You logged a kill on ${name} a moment ago.`
     case 'cleared': return `${name} is no longer kill on sight.`
     case 'no_kos': return 'That mark is no longer on the guild site.'

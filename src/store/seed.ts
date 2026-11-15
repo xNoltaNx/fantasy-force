@@ -214,12 +214,13 @@ export function seedData(): GuildData {
       reason: 'Corpse camped Mira for an hour.', danger: 2, bounty: 0,
       created_by: 'm2', created_at: hoursAgo(400), updated_at: hoursAgo(30), cleared_at: hoursAgo(30), cleared_by: 'm1' },
   ]
-  const kill = (id: string, kos_id: string, killer_id: string, h: number, zone = '', note = ''): KosKill => ({ id, kos_id, killer_id, killed_at: hoursAgo(h), zone, note })
+  const kill = (id: string, kos_id: string, killer_id: string, h: number, zone = '', note = '', party: string[] = []): KosKill =>
+    ({ id, kos_id, killer_id, party, killed_at: hoursAgo(h), zone, note })
   const kosKills: KosKill[] = [
     kill('x1', 'k4', 'm1', 300, 'Hillsbrad Foothills'),
-    kill('x2', 'k4', 'm6', 120, 'Tarren Mill', 'Caught him alone at the inn.'),
+    kill('x2', 'k4', 'm6', 120, 'Tarren Mill', 'Caught him alone at the inn.', ['m2', 'm5']),
     kill('x3', 'k2', 'm4', 30, 'Blackrock Mountain'),
-    kill('x4', 'k1', 'm1', 4, 'The Barrens', 'Bear form did not save him.'),
+    kill('x4', 'k1', 'm1', 4, 'The Barrens', 'Bear form did not save him.', ['m2', 'm6', 'm8']),
     kill('x5', 'k1', 'm7', 2, 'The Barrens, Crossroads'),
   ]
 

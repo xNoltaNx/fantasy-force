@@ -226,6 +226,8 @@ describe('kill on sight', () => {
       `db discord_kos_view {"p_kos":"${KOS}"}`,
       'discord PATCH /channels/k1/messages/p1',
       'discord POST /channels/k1/messages',
+      'db discord_set_kill_message {"p_kill":"x1","p_message":"m1"}',
+      'db discord_kos_kill_view {"p_kill":"x1"}',
     ])
     expect(parseAnnounceBody({ kind: 'kos_kill', kill_id: 'x1' })).toEqual({ kind: 'kos_kill', kill_id: 'x1' })
   })
@@ -234,10 +236,24 @@ describe('kill on sight', () => {
     const broken = fake({ discord_kos_kill_view: () => kill(), discord_kos_view: () => mark({ discord_message_id: 'p1' }) },
       (method) => (method === 'PATCH' ? new DiscordError(403, 'Missing Access') : { id: 'r1' }))
     await handleAnnounce(broken.deps, { kind: 'kos_kill', kill_id: 'x1' })
-    expect(broken.log.at(-1)).toBe('discord POST /channels/k1/messages')
+    expect(broken.log).toContain('discord POST /channels/k1/messages')
     const gone = fake({})
     await handleAnnounce(gone.deps, { kind: 'kos_kill', kill_id: 'x1' })
     expect(gone.log).toEqual(['db discord_kos_kill_view {"p_kill":"x1"}'])
+  })
+
+  it('a group kill: someone joining while it posts is edited in at once', async () => {
+    const views = [kill(), kill({ party: ['Orla'] })]
+    const { deps, log } = fake({ discord_kos_kill_view: () => views.shift(), discord_kos_view: () => mark({ discord_message_id: 'p1' }) }, () => ({ id: 'a1' }))
+    await handleAnnounce(deps, { kind: 'kos_kill', kill_id: 'x1' })
+    expect(log.at(-1)).toBe('discord PATCH /channels/k1/messages/a1')
+  })
+
+  it('someone joins a kill: its announcement and the post are edited', async () => {
+    const { deps, log } = fake({ discord_kos_kill_view: () => kill({ party: ['Orla'], discord_message_id: 'a1' }), discord_kos_view: () => mark({ discord_message_id: 'p1' }) })
+    await handleAnnounce(deps, { kind: 'kos_kill_edit', kill_id: 'x1' })
+    expect(log.filter((l) => l.startsWith('discord'))).toEqual(['discord PATCH /channels/k1/messages/p1', 'discord PATCH /channels/k1/messages/a1'])
+    expect(parseAnnounceBody({ kind: 'kos_kill_edit', kill_id: 'x1' })).toEqual({ kind: 'kos_kill_edit', kill_id: 'x1' })
   })
 })
 

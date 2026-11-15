@@ -7,7 +7,7 @@ import { DiscordMessage, previewSite } from '../discordPreview'
 import { SAVED_FILE_READABLE } from '../SavedFileSync'
 import { allowed, recall, remember } from '../savedFile'
 import { store } from '../store'
-import { activeKos, type KosInput } from '../store/store'
+import { activeKos, inOnKill, joinableKill, type KosInput } from '../store/store'
 import type { GuildData, KosKill, KosMark } from '../types'
 import { classById, CLASSES, raceName, racesFor } from '../wow'
 
@@ -357,35 +357,119 @@ function Wanted({ k, picked, onEdit, onAgain }: { k: KosMark; picked: boolean; o
 }
 
 /** Logging a kill: where (it becomes where they were last seen) and a word about it, both optional. */
+// The group last logged with, so the next kill with the same people is one click (this browser only).
+const PARTY_KEY = 'ff-kos-party'
+function lastParty(): string[] {
+  try { return JSON.parse(localStorage.getItem(PARTY_KEY) ?? '[]') as string[] } catch { return [] }
+}
+function keepParty(ids: string[]) {
+  try { localStorage.setItem(PARTY_KEY, JSON.stringify(ids)) } catch { /* private window: not remembered */ }
+}
+
+/** Guildmates for the party picker: approved members by the name the posts use, not the viewer. */
+function useMates() {
+  const { data, viewer } = useApp()
+  return data.members
+    .filter((m) => m.rank_id !== null && m.id !== viewer?.id)
+    .map((m) => ({ id: m.id, name: whoName(data, m.id) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Who else was there: chips, a name box offering guildmates, and the last group in one click. */
+function PartyPicker({ value, onChange, exclude = [] }: { value: string[]; onChange: (ids: string[]) => void; exclude?: string[] }) {
+  const mates = useMates().filter((m) => !exclude.includes(m.id))
+  const [typed, setTyped] = useState('')
+  const name = (id: string) => mates.find((m) => m.id === id)?.name ?? '?'
+  const add = (text: string) => {
+    const m = mates.find((x) => x.name.toLowerCase() === text.trim().toLowerCase())
+    if (!m) return false
+    if (!value.includes(m.id)) onChange([...value, m.id])
+    setTyped('')
+    return true
+  }
+  const last = lastParty().filter((id) => mates.some((m) => m.id === id))
+  const offerLast = last.length > 0 && last.some((id) => !value.includes(id))
+  return (
+    <div className="party">
+      <div className="party-label">With <span className="muted small">(a group kill counts once, and credits everyone)</span></div>
+      <div className="party-box">
+        {value.map((id) => (
+          <span key={id} className="party-chip">{name(id)}
+            <button type="button" aria-label={`Remove ${name(id)}`} onClick={() => onChange(value.filter((x) => x !== id))}>×</button>
+          </span>
+        ))}
+        <input value={typed} list="kos-mates" placeholder={value.length ? 'Anyone else?' : 'Type a guildmate'} aria-label="Add who was with you"
+          onChange={(e) => { if (!add(e.target.value)) setTyped(e.target.value) }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); add(typed) }
+            if (e.key === 'Backspace' && !typed && value.length) onChange(value.slice(0, -1))
+          }} />
+      </div>
+      {offerLast && (
+        <button type="button" className="button ghost small party-last" onClick={() => onChange([...new Set([...value, ...last])])}>
+          + Same group as last time: {last.map(name).join(', ')}
+        </button>
+      )}
+      <datalist id="kos-mates">{mates.filter((m) => !value.includes(m.id)).map((m) => <option key={m.id} value={m.name} />)}</datalist>
+    </div>
+  )
+}
+
+/** Logging a kill: who else was there, where (it becomes where they were last seen) and a word about it. A kill on
+ *  them logged in the last half hour by someone else is offered to join instead: the same fight counts once. */
 function KillForm({ k, done }: { k: KosMark; done: () => void }) {
   const { data, viewer, act } = useApp()
   const [zone, setZone] = useState('')
   const [note, setNote] = useState('')
-  const own = k.created_by === viewer?.id
+  const [party, setParty] = useState<string[]>([])
+  const recent = joinableKill(data.kosKills, k.id)
+  const joinable = recent && !inOnKill(recent, viewer?.id) ? recent : undefined
+  const own = k.created_by === viewer?.id || (!!k.created_by && party.includes(k.created_by))
+  const crew = party.length + 1
   const save = async () => {
-    if (await act(() => store.logKill(k.id, { zone: tidy(zone), note: note.trim() }))) done()
+    if (await act(() => store.logKill(k.id, { zone: tidy(zone), note: note.trim(), party }))) {
+      if (party.length) keepParty(party)
+      done()
+    }
+  }
+  const join = async () => {
+    if (joinable && (await act(() => store.joinKill(joinable.id, party)))) {
+      if (party.length) keepParty(party)
+      done()
+    }
   }
   return (
     <div className="kill-form">
+      {joinable && (
+        <div className="kill-join">
+          <span>💀 <b>{whoName(data, joinable.killer_id)}</b>{joinable.party.length > 0 && <> and {joinable.party.length} more</>} logged a kill on {k.name} {ago(joinable.killed_at)}. Same fight?</span>
+          <button className="button kos-button small" onClick={join}>I was in on it{party.length > 0 && ` (with ${party.length} more)`}</button>
+        </div>
+      )}
+      <PartyPicker value={party} onChange={setParty} />
       <div className="row">
-        <label>Where <input autoFocus value={zone} maxLength={80} list="kos-zones" onChange={(e) => setZone(e.target.value)} placeholder={k.zone || 'Optional'} /></label>
+        <label>Where <input value={zone} maxLength={80} list="kos-zones" onChange={(e) => setZone(e.target.value)} placeholder={k.zone || 'Optional'} /></label>
         <label>How it went <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Optional" onKeyDown={(e) => e.key === 'Enter' && void save()} /></label>
       </div>
       <div className="row">
-        <button className="button kos-button small" onClick={save}>Log the kill</button>
+        <button className="button kos-button small" onClick={save}>{joinable ? 'No, log a new kill' : crew > 1 ? `Log the kill for ${crew}` : 'Log the kill'}</button>
         <button className="button ghost small" onClick={done}>Cancel</button>
         <span className="muted small">
-          {own ? 'Your own contract: it counts, and goes in Discord.' : `${whoName(data, k.created_by)} gets a ping in Discord${k.bounty ? `, and owes you ${gold(k.bounty)}` : ''}.`}
+          {own
+            ? 'Your own contract: it counts, and goes in Discord.'
+            : `${whoName(data, k.created_by)} gets a ping in Discord${k.bounty ? `, and owes ${crew > 1 ? `${gold(k.bounty)}, to split ${crew} ways` : `you ${gold(k.bounty)}`}` : ''}.`}
         </span>
       </div>
     </div>
   )
 }
 
-/** Who killed them, newest first; a kill can be taken back by its killer or an officer. */
+/** Who killed them, newest first. A kill can be taken back by its killer or an officer; anyone in on it may leave
+ *  it, and anyone may join it for half an hour. */
 function KillLog({ kills }: { kills: KosKill[] }) {
   const { data, viewer, act } = useApp()
   const shown = [...kills].reverse()
+  const me = viewer?.id
   return (
     <details className="kill-log">
       <summary>Kills ({kills.length})</summary>
@@ -393,10 +477,22 @@ function KillLog({ kills }: { kills: KosKill[] }) {
         {shown.map((x, i) => (
           <li key={x.id}>
             <span className="kill-n">#{kills.length - i}</span>
-            <span><b>{whoName(data, x.killer_id)}</b> {ago(x.killed_at)}{x.zone && <> in {x.zone}</>}{x.note && <span className="muted">: {x.note}</span>}</span>
-            {(viewer?.isOfficer || (!!x.killer_id && x.killer_id === viewer?.id)) && (
-              <button className="button ghost small" onClick={() => confirm('Take this kill back? The count on the Discord post goes down.') && act(() => store.deleteKill(x.id))}>Take back</button>
-            )}
+            <span>
+              <b>{whoName(data, x.killer_id)}</b>
+              {x.party.length > 0 && <> with {x.party.map((p) => whoName(data, p)).join(', ')}</>}
+              {' '}{ago(x.killed_at)}{x.zone && <> in {x.zone}</>}{x.note && <span className="muted">: {x.note}</span>}
+            </span>
+            <span className="kill-log-actions">
+              {!inOnKill(x, me) && joinableKill(kills, x.kos_id)?.id === x.id && (
+                <button className="button ghost small" onClick={() => act(() => store.joinKill(x.id, []))}>I was in on it</button>
+              )}
+              {!!me && x.party.includes(me) && (
+                <button className="button ghost small" onClick={() => act(() => store.leaveKill(x.id))}>Not me</button>
+              )}
+              {(viewer?.isOfficer || (!!x.killer_id && x.killer_id === me)) && (
+                <button className="button ghost small" onClick={() => confirm('Take this kill back? The count on the Discord post goes down.') && act(() => store.deleteKill(x.id))}>Take back</button>
+              )}
+            </span>
           </li>
         ))}
       </ol>

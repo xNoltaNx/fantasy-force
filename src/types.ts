@@ -172,7 +172,8 @@ export interface KosMark {
 export interface KosKill {
   id: string
   kos_id: string
-  killer_id: string | null
+  killer_id: string | null // who logged it
+  party: string[] // who else was in on it (member ids): a group kill is one kill
   killed_at: string
   zone: string // where
   note: string

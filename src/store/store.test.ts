@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ImportedCharacter } from '../addonFile'
-import type { Character } from '../types'
-import { mergeImport, mergeRaid } from './store'
+import type { Character, KosKill } from '../types'
+import { inOnKill, joinableKill, mergeImport, mergeRaid } from './store'
 import type { Raid } from '../types'
 
 describe('mergeRaid', () => {
@@ -75,5 +75,23 @@ describe('mergeImport', () => {
   it('takes the main chosen in game with /ff main over the site\'s', () => {
     const rows = mergeImport([existing({})], 'm1', [imported({}), imported({ name: 'Alt', main: true })])
     expect(rows.map((r) => r.is_main)).toEqual([false, true])
+  })
+})
+
+describe('group kills', () => {
+  const NOW = Date.parse('2026-11-14T12:00:00Z')
+  const k = (id: string, minsAgo: number, killer: string, party: string[] = [], kos = 'k1'): KosKill =>
+    ({ id, kos_id: kos, killer_id: killer, party, killed_at: new Date(NOW - minsAgo * 60000).toISOString(), zone: '', note: '' })
+
+  it('offers the latest kill on a mark to join for half an hour', () => {
+    const kills = [k('a', 50, 'm1'), k('b', 10, 'm2'), k('c', 1, 'm3', [], 'k2')]
+    expect(joinableKill(kills, 'k1', NOW)?.id).toBe('b')
+    expect(joinableKill([k('a', 31, 'm1')], 'k1', NOW)).toBeUndefined()
+    expect(joinableKill([], 'k1', NOW)).toBeUndefined()
+  })
+
+  it('knows who was in on a kill', () => {
+    const x = k('a', 1, 'm1', ['m2'])
+    expect([inOnKill(x, 'm1'), inOnKill(x, 'm2'), inOnKill(x, 'm3'), inOnKill(x, null)]).toEqual([true, true, false, false])
   })
 })

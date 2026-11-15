@@ -5,7 +5,7 @@
 // Bursts are coalesced in the database (public.discord_claim_sync): at most one post or edit per event every
 // few seconds; a change inside that gap makes one caller wait and then edit with everything, the rest skip.
 
-import { eventMessage, isOver, kosKillMessage, kosMessage, reminderMessage, type EventView, type KosKillView, type KosView, type ReminderView } from './message.ts'
+import { eventMessage, isOver, kosKillEdit, kosKillMessage, kosMessage, reminderMessage, type EventView, type KosKillView, type KosView, type ReminderView } from './message.ts'
 import { DiscordError, type Db, type Discord } from './rest.ts'
 
 export type AnnounceBody =
@@ -16,6 +16,7 @@ export type AnnounceBody =
   | { kind: 'kos'; kos_id: string } // a kill-on-sight mark made, changed or cleared on the site
   | { kind: 'kos_delete'; message_id: string } // a mark deleted on the site
   | { kind: 'kos_kill'; kill_id: string } // a kill of a marked player logged (on the site or with the post's button)
+  | { kind: 'kos_kill_edit'; kill_id: string } // someone joined or left a kill
 
 export interface AnnounceDeps {
   db: Db
@@ -44,7 +45,7 @@ export function parseAnnounceBody(x: unknown): AnnounceBody | null {
   if (b.kind === 'reminders') return { kind: 'reminders' }
   if (b.kind === 'kos' && str(b.kos_id)) return { kind: 'kos', kos_id: b.kos_id as string }
   if (b.kind === 'kos_delete' && str(b.message_id)) return { kind: 'kos_delete', message_id: b.message_id as string }
-  if (b.kind === 'kos_kill' && str(b.kill_id)) return { kind: 'kos_kill', kill_id: b.kill_id as string }
+  if ((b.kind === 'kos_kill' || b.kind === 'kos_kill_edit') && str(b.kill_id)) return { kind: b.kind, kill_id: b.kill_id as string }
   return null
 }
 
@@ -65,6 +66,7 @@ export async function handleAnnounce(deps: AnnounceDeps, body: AnnounceBody): Pr
   if (body.kind === 'reminders') return remind(deps)
   if (body.kind === 'kos') return void (await syncKos(deps, body.kos_id))
   if (body.kind === 'kos_kill') return announceKill(deps, body.kill_id)
+  if (body.kind === 'kos_kill_edit') return editKill(deps, body.kill_id)
   if (body.kind === 'kos_delete') return remove(deps, deps.kosChannelId, body.message_id)
   return sync(deps, body.event_id, body.kind === 'event')
 }
@@ -165,15 +167,43 @@ async function syncKos(deps: AnnounceDeps, kosId: string): Promise<string | null
   return sent.id
 }
 
-/** A kill: bring the mark's post up to the new count, then reply to it with the news (pinging the contract's filer). */
-async function announceKill(deps: AnnounceDeps, killId: string): Promise<void> {
-  const v = await deps.db.rpc<KosKillView | null>('discord_kos_kill_view', { p_kill: killId })
-  if (!v) return // taken back already
-  let messageId = v.kos_message_id
+const killView = (deps: AnnounceDeps, killId: string) => deps.db.rpc<KosKillView | null>('discord_kos_kill_view', { p_kill: killId })
+const sameParty = (a: KosKillView, b: KosKillView) => (a.party ?? []).join('|') === (b.party ?? []).join('|')
+
+/** The mark's post, brought up to date; a failure there doesn't stop the kill being told. */
+async function syncKosQuietly(deps: AnnounceDeps, kosId: string, fallback: string | null): Promise<string | null> {
   try {
-    messageId = await syncKos(deps, v.kos_id)
+    return await syncKos(deps, kosId)
   } catch (err) {
-    deps.log('kill: the post could not be updated', v.kos_id, err) // the kill is still worth telling
+    deps.log('kill: the post could not be updated', kosId, err)
+    return fallback
   }
-  await deps.discord.request('POST', `/channels/${deps.kosChannelId}/messages`, kosKillMessage({ ...v, kos_message_id: messageId }, deps.siteUrl))
+}
+
+/**
+ * A kill: bring the mark's post up to the new count, then reply to it with the news (pinging the contract's filer).
+ * Anyone who joined the kill while it was being posted is edited in after.
+ */
+async function announceKill(deps: AnnounceDeps, killId: string): Promise<void> {
+  const v = await killView(deps, killId)
+  if (!v) return // taken back already
+  const postId = await syncKosQuietly(deps, v.kos_id, v.kos_message_id)
+  const path = `/channels/${deps.kosChannelId}/messages`
+  const sent = await deps.discord.request<{ id: string }>('POST', path, kosKillMessage({ ...v, kos_message_id: postId }, deps.siteUrl))
+  await deps.db.rpc('discord_set_kill_message', { p_kill: killId, p_message: sent.id })
+  const now = await killView(deps, killId)
+  if (now && !sameParty(now, v)) await deps.discord.request('PATCH', `${path}/${sent.id}`, kosKillEdit(now, deps.siteUrl))
+}
+
+/** Someone joined or left a kill: its announcement names who's in on it now, and the post who got the last kill. */
+async function editKill(deps: AnnounceDeps, killId: string): Promise<void> {
+  const v = await killView(deps, killId)
+  if (!v) return
+  await syncKosQuietly(deps, v.kos_id, null)
+  if (!v.discord_message_id) return // still being posted: that edits it in
+  try {
+    await deps.discord.request('PATCH', `/channels/${deps.kosChannelId}/messages/${v.discord_message_id}`, kosKillEdit(v, deps.siteUrl))
+  } catch (err) {
+    if (!gone(err)) throw err // deleted in Discord: nothing to edit
+  }
 }

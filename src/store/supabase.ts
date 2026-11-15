@@ -57,7 +57,9 @@ export class SupabaseStore implements Store {
       console.warn('Kill on sight list unavailable (run supabase/discord-bot.sql):', e.message)
       return [] as KosMark[]
     })
-    const killList = this.rows<KosKill>(this.db.from('kos_kills').select('*').order('killed_at')).catch(() => [] as KosKill[])
+    const killList = this.rows<KosKill>(this.db.from('kos_kills').select('*').order('killed_at'))
+      .then((rows) => rows.map((x) => ({ ...x, party: x.party ?? [] }))) // party: a database from before group kills
+      .catch(() => [] as KosKill[])
     const [guilds, ranks, members, characters, availability, events, signups, officerNotes, inGame, bank, raids, kos, kosKills] = await Promise.all([
       t<Guild>('guild'), t<Rank>('ranks'), t<Member>('members'), t<Character>('characters'), t<Availability>('availability'),
       t<GuildEvent>('events'), t<Signup>('signups'), t<OfficerNote>('officer_notes'), t<InGameRoster>('ingame_roster'),
@@ -167,10 +169,10 @@ export class SupabaseStore implements Store {
 
   async logKill(kosId: string, k: KillInput) {
     try {
-      await this.ok(this.db.from('kos_kills').insert({ kos_id: kosId, zone: k.zone, note: k.note }))
+      await this.ok(this.db.from('kos_kills').insert({ kos_id: kosId, zone: k.zone, note: k.note, ...(k.party.length ? { party: k.party } : {}) }))
     } catch (e) {
       // public.kos_kill_stamp's refusals
-      if (e instanceof Error && /kos_kill_too_soon/.test(e.message)) throw new Error('You logged a kill on them a moment ago.')
+      if (e instanceof Error && /kos_kill_too_soon/.test(e.message)) throw new Error('A kill on them was logged a moment ago: join that one instead.')
       if (e instanceof Error && /kos_kill_not_wanted/.test(e.message)) throw new Error("They're no longer kill on sight.")
       throw e
     }
@@ -178,6 +180,16 @@ export class SupabaseStore implements Store {
 
   async deleteKill(id: string) {
     await this.ok(this.db.from('kos_kills').delete().eq('id', id))
+  }
+
+  async joinKill(id: string, party: string[]) {
+    const { error } = await this.db.rpc('kos_join_kill', { p_kill: id, p_party: party })
+    if (error) throw new Error(/kos_kill_too_late/.test(error.message) ? 'That kill is too long ago to join.' : /kos_kill_gone/.test(error.message) ? 'That kill was taken back.' : error.message)
+  }
+
+  async leaveKill(id: string) {
+    const { error } = await this.db.rpc('kos_leave_kill', { p_kill: id })
+    if (error) throw new Error(error.message)
   }
 
   async saveOfficerNote(memberId: string, note: string) {

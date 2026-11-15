@@ -1,6 +1,6 @@
 import type { GuildData, Viewer } from '../types'
 import { seedData } from './seed'
-import { activeKos, mergeImport, mergeRaid, viewerFrom, type KillInput, type Store } from './store'
+import { activeKos, JOIN_MINUTES, mergeImport, mergeRaid, viewerFrom, type KillInput, type Store } from './store'
 
 // The demo: an example guild kept in this browser's storage. "Viewing as" picks who you are, so every
 // view (visitor, member, officer, someone waiting for approval) can be tried without Supabase. It hides
@@ -23,6 +23,7 @@ export class DemoStore implements Store {
         d.kosKills = seed.kosKills.filter((x) => d.kos.some((k) => k.id === x.kos_id))
         for (const k of d.kos) k.bounty ??= seed.kos.find((s) => s.id === k.id)?.bounty ?? 0
       }
+      for (const x of d.kosKills) x.party ??= [] // or before group kills
       return d
     }
     const fresh = seedData()
@@ -235,17 +236,38 @@ export class DemoStore implements Store {
       const mark = d.kos.find((x) => x.id === kosId)
       if (!mark || mark.cleared_at) throw new Error("They're no longer kill on sight.")
       const me = this.me()
-      if (d.kosKills.some((x) => x.kos_id === kosId && x.killer_id === me && Date.now() - Date.parse(x.killed_at) < 60000)) {
-        throw new Error('You logged a kill on them a moment ago.')
+      if (d.kosKills.some((x) => x.kos_id === kosId && Date.now() - Date.parse(x.killed_at) < 60000)) {
+        throw new Error('A kill on them was logged a moment ago: join that one instead.')
       }
       const zone = k.zone.trim().replace(/\s+/g, ' ')
-      d.kosKills.push({ id: `x${Date.now()}`, kos_id: kosId, killer_id: me, killed_at: new Date().toISOString(), zone, note: k.note.trim() })
+      d.kosKills.push({ id: `x${Date.now()}`, kos_id: kosId, killer_id: me, party: this.party(d, k.party, me), killed_at: new Date().toISOString(), zone, note: k.note.trim() })
       if (zone && mark.zone !== zone) Object.assign(mark, { zone, updated_at: new Date().toISOString() }) // last seen there
     })
   }
 
   async deleteKill(id: string) {
     this.change((d) => (d.kosKills = d.kosKills.filter((x) => x.id !== id)))
+  }
+
+  async joinKill(id: string, party: string[]) {
+    this.change((d) => {
+      const x = d.kosKills.find((k) => k.id === id)
+      if (!x) throw new Error('That kill was taken back.')
+      if (Date.now() - Date.parse(x.killed_at) > JOIN_MINUTES * 60000) throw new Error('That kill is too long ago to join.')
+      x.party = this.party(d, [...x.party, this.me()!, ...party], x.killer_id)
+    })
+  }
+
+  async leaveKill(id: string) {
+    this.change((d) => {
+      const x = d.kosKills.find((k) => k.id === id)
+      if (x) x.party = x.party.filter((p) => p !== this.me())
+    })
+  }
+
+  /** As public.kos_party_clean: approved members, each once, not the killer. */
+  private party(d: GuildData, ids: string[], killer: string | null): string[] {
+    return [...new Set(ids)].filter((p) => p && p !== killer && d.members.some((m) => m.id === p && m.rank_id !== null)).sort().slice(0, 40)
   }
 
   async saveOfficerNote(memberId: string, note: string) {
