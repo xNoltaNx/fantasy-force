@@ -23,6 +23,7 @@ export interface Profession { name: string; skill: number; max: number; recipes?
 
 /** A line of ingame_roster.members (src/types.ts InGameMember). */
 export interface RosterMember {
+  id?: number // Blizzard's character id (from the Battle.net sync)
   name: string
   rank: string
   rank_index: number
@@ -40,7 +41,7 @@ export interface RosterMember {
 export interface SyncState {
   guild: { name: string; region: string }
   ingame: RosterMember[] | null
-  characters: { id: string; name: string; level: number | null; race: string; professions: Profession[] }[]
+  characters: { id: string; name: string; level: number | null; race: string; professions: Profession[]; bnet_id?: number | null }[]
 }
 
 export interface CharacterUpdate { id: string; level: number | null; race: string; professions: Profession[] }
@@ -49,7 +50,7 @@ export interface CharacterUpdate { id: string; level: number | null; race: strin
 
 interface Ref { id: number }
 export interface ApiRosterMember {
-  character: { name: string; surname?: string; slug?: string; level: number; playable_class: Ref; playable_race: Ref; key?: { href: string } }
+  character: { id?: number; name: string; surname?: string; slug?: string; level: number; playable_class: Ref; playable_race: Ref; key?: { href: string } }
   rank: number
 }
 export interface ApiCharacter { level?: number; race?: Ref; character_class?: Ref; last_login_timestamp?: number }
@@ -116,6 +117,7 @@ export function rosterFrom(members: ApiRosterMember[], details: Map<string, Deta
     const portrait = d?.media?.assets?.find((a) => a.key === 'avatar' || /-avatar\.jpg$/.test(a.value))?.value
     const professions = professionsFrom(d?.professions ?? null) ?? was?.professions
     return {
+      ...(m.character.id ? { id: m.character.id } : {}),
       name,
       rank: rankNames.get(m.rank) || (m.rank === 0 ? 'Guild Master' : `Rank ${m.rank}`),
       rank_index: m.rank,
@@ -131,15 +133,15 @@ export function rosterFrom(members: ApiRosterMember[], details: Map<string, Deta
   })
 }
 
-/** The site's characters that Blizzard knows better, by full name: level, race and professions; only those that changed. */
+/** The site's characters that Blizzard knows better (by Blizzard id once linked, else by full name): level, race and professions; only those that changed. */
 export function characterUpdates(chars: SyncState['characters'], roster: RosterMember[], details: Map<string, Detail>): CharacterUpdate[] {
   const byName = new Map(roster.map((m) => [m.name.toLowerCase(), m]))
+  const byId = new Map(roster.filter((m) => m.id).map((m) => [m.id!, m]))
   const out: CharacterUpdate[] = []
   for (const c of chars) {
-    const key = c.name.trim().toLowerCase()
-    const m = byName.get(key)
+    const m = (c.bnet_id ? byId.get(c.bnet_id) : undefined) ?? byName.get(c.name.trim().toLowerCase())
     if (!m) continue
-    const fresh = professionsFrom(details.get(key)?.professions ?? null)
+    const fresh = professionsFrom(details.get(m.name.toLowerCase())?.professions ?? null)
     const u: CharacterUpdate = {
       id: c.id,
       level: m.level ?? c.level,
@@ -161,7 +163,7 @@ export class BlizzardError extends Error {
   }
 }
 
-async function token(deps: BlizzardDeps): Promise<string> {
+export async function token(deps: Pick<BlizzardDeps, 'fetch' | 'clientId' | 'clientSecret'>): Promise<string> {
   const res = await deps.fetch('https://oauth.battle.net/token', {
     method: 'POST',
     headers: { Authorization: `Basic ${btoa(`${deps.clientId}:${deps.clientSecret}`)}`, 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -174,7 +176,7 @@ async function token(deps: BlizzardDeps): Promise<string> {
   return body.access_token
 }
 
-function api(deps: BlizzardDeps, region: string, bearer: string) {
+export function api(deps: Pick<BlizzardDeps, 'fetch'>, region: string, bearer: string) {
   const host = `https://${region}.api.blizzard.com`
   const namespace = `profile-forever-${region}`
   /** The JSON, or null on a 404 (Blizzard has nothing there). */

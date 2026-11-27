@@ -1,4 +1,4 @@
-import type { Character, GuildData, Member, Profession } from './types'
+import type { Character, GuildData, InGameMember, Member, Profession } from './types'
 import { classById, MAX_LEVEL, raceName, ROLES, type Role } from './wow'
 
 export function RoleIcon({ role }: { role: Role }) {
@@ -27,13 +27,31 @@ export function Avatar({ m, size = 32 }: { m: Member; size?: number }) {
   return <span className="avatar avatar-letter" style={{ width: size, height: size }}>{m.display_name.slice(0, 1).toUpperCase()}</span>
 }
 
+/**
+ * Guild characters on the in-game list (from the Battle.net sync, or an officer's addon file) that nobody on the site
+ * has: by Blizzard id once linked, else by name. Only members and officers can read the list.
+ */
+export function unclaimed(data: GuildData): InGameMember[] {
+  const ids = new Set(data.characters.map((c) => c.bnet_id).filter(Boolean))
+  const names = new Set(data.characters.map((c) => c.name.trim().toLowerCase()))
+  return (data.inGame?.members ?? []).filter((m) => !(m.id && ids.has(m.id)) && !names.has(m.name.toLowerCase()))
+}
+
+/** An unclaimed guild character as a site character (member_id '': nobody's yet), for lists such as Professions. */
+export function asCharacter(m: InGameMember): Character {
+  return {
+    id: `game:${m.name}`, member_id: '', name: m.name, race: m.race ?? '', class_id: m.class_id, spec: '', role: 'dps',
+    is_main: false, level: m.level, professions: m.professions ?? [], note: '',
+  }
+}
+
 /** What hovering a character shows: who plays it, level, race, spec and class, and its professions (one in focus first). */
 export function charSummary(data: GuildData, c: Character, focus?: Profession): string {
   const cls = classById(c.class_id)?.name ?? ''
   const profs = [...(focus ? [focus] : []), ...c.professions.filter((p) => p.name !== focus?.name)]
     .map((p) => `${p.name} ${p.skill}${p.recipes?.length ? ` (${p.recipes.length} recipes)` : ''}`)
   return [
-    `${c.name}, played by ${memberName(data, c.member_id)}`,
+    c.member_id ? `${c.name}, played by ${memberName(data, c.member_id)}` : `${c.name}, in the guild (not on the site yet)`,
     [c.level ? `Level ${c.level}` : '', raceName(c.race), c.spec, cls].filter(Boolean).join(' '),
     ...profs,
   ].join('\n')
@@ -50,6 +68,7 @@ export function rankName(data: GuildData, rankId: number | null): string {
 }
 
 export function memberName(data: GuildData, id: string): string {
+  if (!id) return 'not on the site'
   return data.members.find((m) => m.id === id)?.display_name ?? 'Someone'
 }
 

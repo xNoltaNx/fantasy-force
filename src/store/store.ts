@@ -110,6 +110,8 @@ export interface Store {
   saveInGameRoster(r: InGameRoster): Promise<void>
   /** Ask the hourly Battle.net sync to run now (officers; at most once a minute). */
   syncBattleNet(): Promise<void>
+  /** Off to Blizzard's login, to prove which characters are the viewer's (they come back to #/me). */
+  linkBattleNet(): Promise<void>
   saveBank(b: GuildBank): Promise<void>
   /** Add raids from the addon; a night already on the site is joined with the new recording (mergeRaid). */
   importRaids(raids: Raid[]): Promise<void>

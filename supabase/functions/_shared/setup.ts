@@ -4,6 +4,7 @@
 
 import type { AnnounceDeps } from './announce.ts'
 import type { BlizzardDeps } from './blizzard.ts'
+import type { LinkDeps } from './bnetLink.ts'
 import type { InteractionDeps } from './interactions.ts'
 import { discordApi, serviceKey, supabaseDb, type Fetch } from './rest.ts'
 
@@ -58,5 +59,15 @@ export function blizzardDeps(env: Env, fetchFn: Fetch): BlizzardDeps {
     clientSecret: need(env, 'BLIZZARD_CLIENT_SECRET'),
     now: () => Date.now(),
     log,
+  }
+}
+
+export function linkDeps(env: Env, fetchFn: Fetch): LinkDeps {
+  const base = need(env, 'SUPABASE_URL').replace(/\/$/, '')
+  return {
+    ...blizzardDeps(env, fetchFn),
+    // Registered with Blizzard as the client's redirect URL.
+    selfUrl: env('BNET_REDIRECT_URL')?.trim() || `${base}/functions/v1/bnet-link`,
+    siteUrl: env('SITE_URL')?.trim() || DEFAULT_SITE_URL,
   }
 }

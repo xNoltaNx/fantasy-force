@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../app'
-import { Avatar, CharLine, charsOf, rankName } from '../bits'
+import { Avatar, CharLine, charsOf, rankName, unclaimed } from '../bits'
 import { localTimeIn } from '../week'
-import { CLASSES, ROLES } from '../wow'
+import { CLASSES, classById, raceName, ROLES } from '../wow'
 
 export function Roster() {
   const { data, viewer } = useApp()
@@ -103,6 +103,40 @@ export function Roster() {
           )
         })}
       </div>
+      <NotOnSite q={q} cls={cls} />
     </section>
+  )
+}
+
+const lastSeen = (d: number | null) => (d == null ? '' : d === 0 ? 'On today' : d === 1 ? 'On yesterday' : `On ${d} days ago`)
+
+/** Guildmates from the in-game list (the hourly Battle.net sync) who aren't on the site yet: members see them too. */
+function NotOnSite({ q, cls }: { q: string; cls: string }) {
+  const { data } = useApp()
+  const needle = q.trim().toLowerCase()
+  const all = unclaimed(data)
+  if (!all.length) return null
+  const shown = all
+    .filter((m) => (!cls || m.class_id === cls) && (!needle || m.name.toLowerCase().includes(needle)))
+    .sort((a, b) => a.rank_index - b.rank_index || (b.level ?? 0) - (a.level ?? 0) || a.name.localeCompare(b.name))
+  return (
+    <div className="card not-on-site">
+      <h2>In the guild, not on the site yet <span className="muted small">{shown.length === all.length ? all.length : `${shown.length} of ${all.length}`}</span></h2>
+      <p className="muted small">From Battle.net. They show up as members once they sign in with Discord and press <b>Link Battle.net</b> on My characters.</p>
+      <ul className="ingame-list">
+        {shown.map((m) => (
+          <li key={m.name}>
+            <b className="cls-name ingame-name" style={{ '--cls': classById(m.class_id)?.color } as React.CSSProperties}>
+              {m.portrait ? <img className="ingame-portrait" src={m.portrait} alt="" loading="lazy" /> : <span className="ingame-portrait" />}
+              {m.name}
+            </b>
+            <span className="muted small">Level {m.level} {raceName(m.race ?? '')} {classById(m.class_id)?.name}</span>
+            <span className="small">{m.rank}</span>
+            <span className="muted small">{lastSeen(m.last_online_days)}</span>
+            <span className="muted small">{(m.professions ?? []).map((p) => `${p.name} ${p.skill}`).join(' · ')}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

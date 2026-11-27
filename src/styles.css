@@ -231,6 +231,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 1.05rem; height: 1.
 .import.over { border-color: var(--accent); background: var(--panel-2); }
 .path { font-family: ui-monospace, Consolas, monospace; background: var(--panel-2); border-radius: 8px; padding: 0.35rem 0.6rem; overflow-wrap: anywhere; }
 .error-line { color: var(--error-ink); background: var(--error-bg); border-radius: 8px; padding: 0.4rem 0.7rem; }
+.notice-line { background: var(--notice-bg); border: 1px solid var(--tag-line); border-radius: 8px; padding: 0.4rem 0.7rem; }
 .done-line { color: var(--good); font-weight: 700; }
 .sync-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: -0.6rem auto 1rem; width: calc(100% - 2rem); max-width: calc(1100px - 2rem); box-sizing: border-box; padding: 0.5rem 0.9rem; background: var(--panel-2); border-radius: 12px; }
 .import .linked { align-items: center; flex-wrap: wrap; gap: 0.5rem; }

@@ -16,6 +16,7 @@ export interface Rank {
   name: string
   sort: number
   is_officer: boolean
+  game_rank?: number | null // the in-game rank (0 = Guild Master) members who linked Battle.net get this rank for
 }
 
 export interface Member {
@@ -41,6 +42,7 @@ export interface Character {
   level: number | null
   professions: Profession[]
   note: string
+  bnet_id?: number | null // Blizzard's id: its owner linked Battle.net, so it's proven theirs
 }
 
 export interface Profession {
@@ -59,6 +61,7 @@ export interface Recipe {
 
 /** One line of the guild's in-game roster, as the addon last saw it. */
 export interface InGameMember {
+  id?: number // Blizzard's character id, from Battle.net
   name: string
   rank: string
   rank_index: number

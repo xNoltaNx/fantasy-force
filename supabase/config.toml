@@ -11,3 +11,7 @@ verify_jwt = false
 # The database sends its own secret (the hourly Battle.net sync), so the JWT check is off here too.
 [functions.blizzard-sync]
 verify_jwt = false
+
+# Blizzard's login sends the member's browser here, with no Supabase sign-in.
+[functions.bnet-link]
+verify_jwt = false

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../app'
 import { CharLine, charsOf } from '../bits'
 import { store } from '../store'
@@ -27,6 +27,7 @@ export function MyCharacters({ memberId }: { memberId?: string }) {
       )}
       {!mine && <p className="muted">Editing {m.display_name} as an officer.</p>}
       <Profile key={m.id} memberId={m.id} />
+      {mine && <BattleNetLink chars={chars} />}
       <AddonImport memberId={m.id} />
 
       <div className="card">
@@ -40,6 +41,7 @@ export function MyCharacters({ memberId }: { memberId?: string }) {
           {chars.map((c) => (
             <li key={c.id} className="char-edit">
               <CharLine c={c} race />
+              {c.bnet_id ? <span className="tag" title="Battle.net says this character is yours">Battle.net ✓</span> : null}
               {c.is_main ? <span className="tag">Main</span> : <button className="button ghost small" onClick={() => act(() => store.setMain(m.id, c.id))}>Make main</button>}
               <button className="button ghost small" onClick={() => setEditing(c)}>Edit</button>
               <button className="button ghost small" onClick={() => confirm(`Remove ${c.name}?`) && act(() => store.deleteCharacter(c.id))}>Remove</button>
@@ -48,6 +50,57 @@ export function MyCharacters({ memberId }: { memberId?: string }) {
         </ul>
       </div>
     </section>
+  )
+}
+
+const LINK_OUTCOMES: Record<string, string> = {
+  linked: 'Linked. Your characters in the guild are here; their professions and your rank follow in a few seconds.',
+  none: 'Battle.net is linked, but none of your WoW Forever characters are in the guild yet. Once one joins, press Link Battle.net again.',
+  cancelled: 'The Battle.net login was cancelled.',
+  expired: 'That took too long: press Link Battle.net again.',
+  error: 'Something went wrong linking Battle.net. Try again in a minute.',
+}
+
+/** Back from Blizzard with ?bnet=<outcome>: what happened, once (the address is tidied). */
+function useLinkOutcome(): string | null {
+  const [outcome] = useState(() => new URLSearchParams(window.location.search).get('bnet'))
+  useEffect(() => {
+    if (outcome) window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+  }, [outcome])
+  return outcome
+}
+
+/** "Link Battle.net": Blizzard's login proves which guild characters are yours; they come in, and your rank follows the game. */
+function BattleNetLink({ chars }: { chars: Character[] }) {
+  const { act } = useApp()
+  const outcome = useLinkOutcome()
+  const linked = chars.filter((c) => c.bnet_id)
+  useEffect(() => {
+    // Professions and the rank come from a sync that finishes just after we're back: look again shortly.
+    if (outcome !== 'linked') return
+    const t = setTimeout(() => void act(async () => {}), 10_000)
+    return () => clearTimeout(t)
+  }, [outcome, act])
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2>Battle.net</h2>
+        <button className="button" onClick={() => void act(() => store.linkBattleNet())}>{linked.length ? 'Link again' : 'Link Battle.net'}</button>
+      </div>
+      {outcome && LINK_OUTCOMES[outcome] && <p className={outcome === 'linked' ? 'notice-line' : 'error-line'}>{LINK_OUTCOMES[outcome]}</p>}
+      {linked.length ? (
+        <p className="muted small">
+          Linked: {linked.map((c) => c.name).join(', ')}. Their level and professions stay up to date every hour, and your rank here
+          follows your rank in game. Made a new character? Press Link again.
+        </p>
+      ) : (
+        <p className="muted small">
+          Log in with Blizzard and your WoW Forever characters in the guild come in by themselves, with level, race, class and
+          professions, and your rank here follows your rank in game. The site only sees your character list: never your password,
+          and it doesn't keep your login.
+        </p>
+      )}
+    </div>
   )
 }
 

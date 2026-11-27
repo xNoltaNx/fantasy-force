@@ -163,16 +163,34 @@ function InGameCard() {
 function RanksCard({ ranks }: { ranks: Rank[] }) {
   const { data, act } = useApp()
   const [name, setName] = useState('')
+  // The in-game ranks seen on the guild list, with who holds them, so officers can tell which is which.
+  const game = new Map<number, string[]>()
+  for (const m of data.inGame?.members ?? []) game.set(m.rank_index, [...(game.get(m.rank_index) ?? []), m.name.split(' ')[0]!])
+  const gameRanks = [...new Set([...game.keys(), ...ranks.map((r) => r.game_rank).filter((g): g is number => g != null)])].sort((a, b) => a - b)
+  const gameLabel = (g: number) => {
+    const who = game.get(g) ?? []
+    const named = data.inGame?.members.find((m) => m.rank_index === g && !/^Rank \d+$/.test(m.rank))?.rank
+    return `${named ?? (g === 0 ? 'Guild Master' : `Rank ${g}`)} in game${who.length ? ` (${who.length}: ${who.slice(0, 3).join(', ')}${who.length > 3 ? '…' : ''})` : ''}`
+  }
   return (
     <div className="card">
       <h2>Ranks</h2>
       <p className="muted small">Top to bottom. Officer ranks can approve people, edit anyone, post events and read officer notes.</p>
+      <p className="muted small">
+        Pick the in-game rank each one stands for: members who link Battle.net get the matching rank here every hour, and someone
+        waiting for approval is let in. Leave it on "Set by hand" for ranks only the site has.
+      </p>
       {ranks.map((r, i) => {
         const used = data.members.filter((m) => m.rank_id === r.id).length
         return (
           <div className="rank-row" key={r.id}>
             <input defaultValue={r.name} onBlur={(e) => e.target.value.trim() && e.target.value !== r.name && act(() => store.saveRank({ ...r, name: e.target.value.trim() }))} aria-label="Rank name" />
             <label className="check"><input type="checkbox" checked={r.is_officer} onChange={(e) => act(() => store.saveRank({ ...r, is_officer: e.target.checked }))} /> Officer</label>
+            <select value={r.game_rank ?? ''} aria-label="In-game rank"
+              onChange={(e) => act(() => store.saveRank({ ...r, game_rank: e.target.value === '' ? null : Number(e.target.value) }))}>
+              <option value="">Set by hand</option>
+              {gameRanks.map((g) => <option key={g} value={g}>{gameLabel(g)}</option>)}
+            </select>
             <span className="muted small">{used} {used === 1 ? 'member' : 'members'}</span>
             <button className="button ghost small" disabled={i === 0} onClick={() => act(async () => {
               await store.saveRank({ ...r, sort: ranks[i - 1].sort })

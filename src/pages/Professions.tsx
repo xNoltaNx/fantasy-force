@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../app'
-import { charSummary, memberName } from '../bits'
+import { asCharacter, charSummary, memberName, unclaimed } from '../bits'
 import type { Character, Profession, Recipe } from '../types'
 import { GameLink } from '../wowhead'
 import { classById, PROFESSIONS } from '../wow'
@@ -15,7 +15,8 @@ export function Professions({ pick }: { pick?: string }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const approved = new Set(data.members.filter((m) => m.rank_id !== null).map((m) => m.id))
-  const chars = data.characters.filter((c) => approved.has(c.member_id) && (!mainsOnly || c.is_main))
+  // Plus guildmates not on the site yet, from the in-game list (Battle.net sync): their recipes count too.
+  const chars = [...data.characters.filter((c) => approved.has(c.member_id) && (!mainsOnly || c.is_main)), ...(mainsOnly ? [] : unclaimed(data).map(asCharacter))]
   const names = [...new Set([...PROFESSIONS, ...chars.flatMap((c) => c.professions.map((p) => p.name))])]
   const groups = names
     .map((name) => ({

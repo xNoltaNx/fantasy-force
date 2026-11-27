@@ -8,9 +8,11 @@ import { mergeImport, mergeRaid, viewerFrom, type KillInput, type Store } from '
 export class SupabaseStore implements Store {
   mode = 'live' as const
   private db: SupabaseClient
+  private url: string
 
   constructor(url: string, anonKey: string) {
     this.db = createClient(url, anonKey)
+    this.url = url.replace(/\/$/, '')
   }
 
   private async ok<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
@@ -126,6 +128,12 @@ export class SupabaseStore implements Store {
 
   async saveInGameRoster(r: Parameters<Store['saveInGameRoster']>[0]) {
     await this.ok(this.db.from('ingame_roster').upsert({ id: 1, ...r }))
+  }
+
+  async linkBattleNet() {
+    const { data, error } = await this.db.rpc('bnet_link_start')
+    if (error) throw new Error(error.message)
+    window.location.href = `${this.url}/functions/v1/bnet-link?start=${encodeURIComponent(String(data))}`
   }
 
   async syncBattleNet() {

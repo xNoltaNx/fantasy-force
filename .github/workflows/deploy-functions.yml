@@ -46,3 +46,4 @@ jobs:
           supabase functions deploy discord-interactions --project-ref "$ref" --no-verify-jwt --yes
           supabase functions deploy discord-announce --project-ref "$ref" --no-verify-jwt --yes
           supabase functions deploy blizzard-sync --project-ref "$ref" --no-verify-jwt --yes
+          supabase functions deploy bnet-link --project-ref "$ref" --no-verify-jwt --yes
