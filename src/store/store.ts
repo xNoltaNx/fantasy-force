@@ -1,6 +1,6 @@
 import type { ImportedCharacter } from '../addonFile'
 import { classById } from '../wow'
-import type { Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, Raid, Rank, Signup, Viewer } from '../types'
+import type { Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, Profession, Raid, Rank, Signup, Viewer } from '../types'
 
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])]
 
@@ -45,14 +45,38 @@ export function mergeImport(existing: Character[], memberId: string, chars: Impo
       role: keep ? old!.role : c.spec || c.rolePicked || !old ? c.role : old.role,
       is_main: chosen ? c === chosen : old ? old.is_main : !hasMain && i === highest,
       level: c.level,
-      // Recipes only refresh when a profession window is opened in game: keep the site's when the file has none.
-      professions: c.professions.map((p) => {
-        const before = old?.professions.find((x) => x.name === p.name)
-        return p.recipes?.length || !before?.recipes?.length ? p : { ...p, recipes: before.recipes }
-      }),
+      professions: mergeProfessions(old?.professions ?? [], c.professions),
       note: old?.note ?? '',
     }
   })
+}
+
+/**
+ * The addon file's professions over the site's (which may have come from the hourly Battle.net sync).
+ * - Skill: WoW Forever's addon can't read skill levels (it writes recipes only, so skill and max arrive as 0):
+ *   then the site's stay.
+ * - Recipes only refresh when a profession window is opened in game, and Battle.net knows some the file doesn't:
+ *   the file's and the site's together, by name, keeping every id either side had (Wowhead's and Blizzard's).
+ * - A profession the file doesn't name stays when the file knows no skills at all (it can't say it was dropped).
+ */
+export function mergeProfessions(before: Profession[], file: Profession[]): Profession[] {
+  const skillsKnown = file.some((p) => p.skill > 0 || p.max > 0)
+  const merged = file.map((p) => {
+    const was = before.find((x) => x.name.toLowerCase() === p.name.toLowerCase())
+    if (!was) return p
+    const unknown = p.skill === 0 && p.max === 0
+    const byName = new Map((was.recipes ?? []).map((r) => [r.name.toLowerCase(), r]))
+    for (const r of p.recipes ?? []) byName.set(r.name.toLowerCase(), { ...byName.get(r.name.toLowerCase()), ...r })
+    const recipes = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
+    return {
+      name: p.name,
+      skill: unknown ? was.skill : p.skill,
+      max: unknown ? was.max : p.max,
+      ...(recipes.length ? { recipes } : {}),
+    }
+  })
+  const kept = skillsKnown ? [] : before.filter((b) => !file.some((p) => p.name.toLowerCase() === b.name.toLowerCase()))
+  return [...merged, ...kept]
 }
 
 export type CharacterInput = Omit<Character, 'id'> & { id?: string }

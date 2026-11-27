@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ImportedCharacter } from '../addonFile'
 import type { Character, KosKill } from '../types'
-import { inOnKill, joinableKill, mergeImport, mergeRaid } from './store'
+import { inOnKill, joinableKill, mergeImport, mergeProfessions, mergeRaid } from './store'
 import type { Raid } from '../types'
 
 describe('mergeRaid', () => {
@@ -93,5 +93,30 @@ describe('group kills', () => {
   it('knows who was in on a kill', () => {
     const x = k('a', 1, 'm1', ['m2'])
     expect([inOnKill(x, 'm1'), inOnKill(x, 'm2'), inOnKill(x, 'm3'), inOnKill(x, null)]).toEqual([true, true, false, false])
+  })
+})
+
+describe('mergeProfessions (the addon file over the site)', () => {
+  // As the hourly Battle.net sync left Azujin: real skills, Blizzard's recipe ids.
+  const site = [
+    { name: 'Enchanting', skill: 251, max: 300, recipes: [{ name: 'Runed Copper Rod', recipe: 7421 }, { name: 'Enchant Bracer - Minor Health', recipe: 7418 }] },
+    { name: 'Cooking', skill: 289, max: 300 },
+  ]
+  // WoW Forever's addon writes recipes with Wowhead ids but no skill levels.
+  const file = [{ name: 'Enchanting', skill: 0, max: 0, recipes: [{ name: 'Runed Copper Rod', spell: 7421, item: 6218 }] }]
+
+  it('keeps the skills it knew when the file has none, and every recipe and id from both sides', () => {
+    const [ench, cooking] = mergeProfessions(site, file)
+    expect(ench).toEqual({
+      name: 'Enchanting', skill: 251, max: 300,
+      recipes: [{ name: 'Enchant Bracer - Minor Health', recipe: 7418 }, { name: 'Runed Copper Rod', recipe: 7421, spell: 7421, item: 6218 }],
+    })
+    expect(cooking).toEqual({ name: 'Cooking', skill: 289, max: 300 }) // the file didn't name it, and knows no skills
+  })
+
+  it('takes the file\'s skills when it has them, and then drops professions it no longer lists', () => {
+    expect(mergeProfessions(site, [{ name: 'Enchanting', skill: 260, max: 300 }])).toEqual([
+      { name: 'Enchanting', skill: 260, max: 300, recipes: [{ name: 'Enchant Bracer - Minor Health', recipe: 7418 }, { name: 'Runed Copper Rod', recipe: 7421 }] },
+    ])
   })
 })
