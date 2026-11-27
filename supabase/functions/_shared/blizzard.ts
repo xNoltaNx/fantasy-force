@@ -18,7 +18,7 @@ export interface BlizzardDeps {
   log: (...a: unknown[]) => void
 }
 
-export interface Recipe { name: string; spell?: number; item?: number }
+export interface Recipe { name: string; spell?: number; item?: number; recipe?: number }
 export interface Profession { name: string; skill: number; max: number; recipes?: Recipe[] }
 
 /** A line of ingame_roster.members (src/types.ts InGameMember). */
@@ -54,7 +54,7 @@ export interface ApiRosterMember {
   rank: number
 }
 export interface ApiCharacter { level?: number; race?: Ref; character_class?: Ref; last_login_timestamp?: number }
-interface ApiTier { skill_points?: number; max_skill_points?: number; known_recipes?: { name: string }[] }
+interface ApiTier { skill_points?: number; max_skill_points?: number; known_recipes?: { name: string; id?: number }[] }
 interface ApiProfession { profession: { name: string }; tiers?: ApiTier[]; skill_points?: number; max_skill_points?: number }
 export interface ApiProfessions { primaries?: ApiProfession[]; secondaries?: ApiProfession[] }
 export interface ApiMedia { assets?: { key?: string; value: string }[] }
@@ -76,29 +76,36 @@ export function slug(name: string): string {
 
 export const fullName = (c: { name: string; surname?: string }) => `${c.name} ${c.surname ?? ''}`.trim()
 
-/** A character's professions, recipes by name (Blizzard's recipe ids aren't Wowhead's spell ids). */
+/** A character's professions, recipes by name with Blizzard's recipe id: not Wowhead's spell id, but the key into the
+ *  site's recipe catalogue (public/data/recipes.json), which has each one's item, icon and reagents. */
 export function professionsFrom(p: ApiProfessions | null): Profession[] | null {
   if (!p) return null
   return [...(p.primaries ?? []), ...(p.secondaries ?? [])].map((x) => {
     const tiers = x.tiers ?? []
     const top = tiers.reduce<ApiTier | undefined>((a, t) => (!a || (t.max_skill_points ?? 0) > (a.max_skill_points ?? 0) ? t : a), undefined)
-    const names = [...new Set(tiers.flatMap((t) => (t.known_recipes ?? []).map((r) => r.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+    const known = new Map<string, Recipe>()
+    for (const r of tiers.flatMap((t) => t.known_recipes ?? [])) if (r.name && !known.has(r.name)) known.set(r.name, { name: r.name, ...(r.id ? { recipe: r.id } : {}) })
+    const recipes = [...known.values()].sort((a, b) => a.name.localeCompare(b.name))
     return {
       name: x.profession.name,
       skill: top?.skill_points ?? x.skill_points ?? 0,
       max: top?.max_skill_points ?? x.max_skill_points ?? 0,
-      ...(names.length ? { recipes: names.map((name) => ({ name })) } : {}),
+      ...(recipes.length ? { recipes } : {}),
     }
   })
 }
 
-/** Blizzard's professions over what the site had: Blizzard's skills and list; recipes the addon knew stay (with their Wowhead ids). */
+/** Blizzard's professions over what the site had: Blizzard's skills and list; recipes the addon knew stay (with their
+ *  Wowhead ids), and get Blizzard's recipe id when Blizzard lists them too. */
 export function mergeProfessions(old: Profession[], fresh: Profession[]): Profession[] {
   return fresh.map((f) => {
     const o = old.find((x) => x.name.toLowerCase() === f.name.toLowerCase())
     if (!o?.recipes?.length) return f
     const byName = new Map(o.recipes.map((r) => [r.name.toLowerCase(), r]))
-    for (const r of f.recipes ?? []) if (!byName.has(r.name.toLowerCase())) byName.set(r.name.toLowerCase(), r)
+    for (const r of f.recipes ?? []) {
+      const had = byName.get(r.name.toLowerCase())
+      byName.set(r.name.toLowerCase(), had ? { ...had, ...(r.recipe ? { recipe: r.recipe } : {}) } : r)
+    }
     return { ...f, recipes: [...byName.values()].sort((a, b) => a.name.localeCompare(b.name)) }
   })
 }

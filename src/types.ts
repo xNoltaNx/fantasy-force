@@ -52,11 +52,13 @@ export interface Profession {
   recipes?: Recipe[] // from the addon once the profession's window has been opened in game
 }
 
-/** A known recipe: its spell id and the item it makes, when the game gave them (for icons and Wowhead tooltips). */
+/** A known recipe: its spell id and the item it makes when the addon gave them, Blizzard's recipe id when the
+ *  Battle.net sync did (the key into the recipe catalogue, public/data/recipes.json, for icons, slots and reagents). */
 export interface Recipe {
   name: string
   spell?: number
   item?: number
+  recipe?: number
 }
 
 /** One line of the guild's in-game roster, as the addon last saw it. */

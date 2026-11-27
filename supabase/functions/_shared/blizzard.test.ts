@@ -15,7 +15,7 @@ const member = (name: string, surname: string, level: number, cls: number, race:
 const ROSTER = [member('Azujin', 'Rimetusk', 51, 8, 8, 0), member('Drogath', 'Stormhowl', 13, 7, 2, 4), member('Lucan', 'Harrowgate', 7, 9, 5, 4)]
 
 const PROFS: ApiProfessions = {
-  primaries: [{ profession: { name: 'Tailoring' }, tiers: [{ skill_points: 226, max_skill_points: 300, known_recipes: [{ name: 'Linen Cloak' }, { name: 'Bolt of Linen Cloth' }] }] }],
+  primaries: [{ profession: { name: 'Tailoring' }, tiers: [{ skill_points: 226, max_skill_points: 300, known_recipes: [{ name: 'Linen Cloak', id: 2360 }, { name: 'Bolt of Linen Cloth', id: 2359 }] }] }],
   secondaries: [{ profession: { name: 'Fishing' }, tiers: [{ skill_points: 226, max_skill_points: 300, known_recipes: [] }] }],
 }
 const azujin: Detail = {
@@ -32,11 +32,18 @@ describe('slug', () => {
 })
 
 describe('professionsFrom', () => {
-  it('reads skills and recipes from the tiers, sorted by name', () => {
+  it('reads skills and recipes, with their Blizzard recipe ids, from the tiers, sorted by name', () => {
     expect(professionsFrom(PROFS)).toEqual([
-      { name: 'Tailoring', skill: 226, max: 300, recipes: [{ name: 'Bolt of Linen Cloth' }, { name: 'Linen Cloak' }] },
+      { name: 'Tailoring', skill: 226, max: 300, recipes: [{ name: 'Bolt of Linen Cloth', recipe: 2359 }, { name: 'Linen Cloak', recipe: 2360 }] },
       { name: 'Fishing', skill: 226, max: 300 },
     ])
+  })
+  it('lists a recipe once when two tiers both have it, and copes without ids', () => {
+    const twice: ApiProfessions = { primaries: [{ profession: { name: 'Cooking' }, tiers: [
+      { skill_points: 75, max_skill_points: 75, known_recipes: [{ name: 'Herb Baked Egg', id: 3371 }] },
+      { skill_points: 10, max_skill_points: 150, known_recipes: [{ name: 'Herb Baked Egg', id: 3371 }, { name: 'Spiced Wolf Meat' }] },
+    ] }] }
+    expect(professionsFrom(twice)![0]!.recipes).toEqual([{ name: 'Herb Baked Egg', recipe: 3371 }, { name: 'Spiced Wolf Meat' }])
   })
   it('is null when Blizzard had nothing', () => {
     expect(professionsFrom(null)).toBeNull()
@@ -44,12 +51,12 @@ describe('professionsFrom', () => {
 })
 
 describe('mergeProfessions', () => {
-  it('takes Blizzard skills, keeps the addon recipes and their Wowhead ids, adds new ones', () => {
-    const old = [{ name: 'Tailoring', skill: 200, max: 225, recipes: [{ name: 'Linen Cloak', spell: 2387 }, { name: 'Red Linen Robe', spell: 2389 }] }]
-    const fresh = [{ name: 'Tailoring', skill: 226, max: 300, recipes: [{ name: 'Bolt of Linen Cloth' }, { name: 'Linen Cloak' }] }]
+  it('takes Blizzard skills, keeps the addon recipes and their Wowhead ids (now with the Blizzard recipe id), adds new ones', () => {
+    const old = [{ name: 'Tailoring', skill: 200, max: 225, recipes: [{ name: 'Linen Cloak', spell: 2387, item: 2569 }, { name: 'Red Linen Robe', spell: 2389 }] }]
+    const fresh = [{ name: 'Tailoring', skill: 226, max: 300, recipes: [{ name: 'Bolt of Linen Cloth', recipe: 2359 }, { name: 'Linen Cloak', recipe: 2360 }] }]
     expect(mergeProfessions(old, fresh)).toEqual([{
       name: 'Tailoring', skill: 226, max: 300,
-      recipes: [{ name: 'Bolt of Linen Cloth' }, { name: 'Linen Cloak', spell: 2387 }, { name: 'Red Linen Robe', spell: 2389 }],
+      recipes: [{ name: 'Bolt of Linen Cloth', recipe: 2359 }, { name: 'Linen Cloak', spell: 2387, item: 2569, recipe: 2360 }, { name: 'Red Linen Robe', spell: 2389 }],
     }])
   })
   it('drops professions the character no longer has', () => {

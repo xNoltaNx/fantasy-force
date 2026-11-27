@@ -56,27 +56,110 @@ const CHARS: [string, string, string, string, number, P[]][][] = [
 ]
 
 // Recipes for the example crafters, roughly low to high skill: a character knows the share their skill reaches.
-// [name, item it makes] for crafts (item ids from 2004); [name, 0, spell] for enchants.
-type R = [string, number, number?]
+// [Blizzard recipe id, name, item it makes], real ones from the recipe catalogue (public/data/recipes.json). They
+// come the three ways the site gets them: most as the Battle.net sync brings them (recipe id and name), Cooking and
+// First Aid as the addon does (name and item), Enchanting by name alone (as synced before the site kept the ids).
+type R = [number, string, number?]
 const RECIPES: Record<string, R[]> = {
-  Blacksmithing: [['Rough Sharpening Stone', 2862], ['Copper Chain Belt', 2851], ['Heavy Sharpening Stone', 2871], ['Mithril Spurs', 7969],
-    ['Dense Weightstone', 12643], ['Dark Iron Plate', 11604], ['Lionheart Helm', 12640], ['Arcanite Reaper', 12784]],
-  Alchemy: [['Minor Healing Potion', 118], ['Swiftness Potion', 2459], ['Elixir of Fortitude', 3825], ['Greater Fire Protection Potion', 13457],
-    ['Elixir of the Mongoose', 13452], ['Major Healing Potion', 13446], ['Major Mana Potion', 13444], ['Transmute: Arcanite', 12360], ['Flask of the Titans', 13510]],
-  Enchanting: [['Enchant Boots - Minor Speed', 0, 13890], ['Enchant Bracer - Superior Stamina', 0, 20011], ['Enchant Gloves - Greater Agility', 0, 20012],
-    ['Enchant Chest - Major Health', 0, 20026], ['Enchant Weapon - Crusader', 0, 20034]],
-  Tailoring: [['Linen Bag', 4238], ['Bolt of Runecloth', 14048], ['Runecloth Bag', 14046], ['Mooncloth Bag', 14155], ['Truefaith Vestments', 14154], ['Robe of the Archmage', 14152]],
-  Leatherworking: [['Light Armor Kit', 2304], ['Rugged Armor Kit', 15564], ['Devilsaur Gauntlets', 15063], ['Devilsaur Leggings', 15062], ['Core Armor Kit', 18251]],
-  Engineering: [['Rough Dynamite', 4358], ['Hi-Explosive Bomb', 10562], ['Thorium Grenade', 15993], ['Goblin Sapper Charge', 10646], ['Arcanite Dragonling', 16022]],
-  Cooking: [['Grilled Squid', 13928], ['Nightfin Soup', 13931], ['Smoked Desert Dumplings', 20452], ['Dragonbreath Chili', 12217]],
-  'First Aid': [['Linen Bandage', 1251], ['Heavy Mageweave Bandage', 8545], ['Heavy Runecloth Bandage', 14530]],
+  Tailoring: [[13422, 'Festival Dress', 21154], [4001, 'Linen Bag', 4238], [58753, 'Cloudy Stormsewn Handwraps', 277012], 
+    [2409, 'Brown Linen Shirt', 4344], [55427, 'Flame Boots', 253893], [4020, 'Red Woolen Bag', 5763], [55452, 'Filigreed Shadow Leggings', 253943], 
+    [2392, 'Spider Silk Slippers', 4321], [55475, 'Silky Leggings', 253989], [55481, 'Gilded Slippers', 254001], [55490, 'Earthen Silk Cuffs', 254019], 
+    [6596, 'Mageweave Bag', 10050], [6580, 'Black Mageweave Vest', 9998], [6587, 'White Bandit Mask', 10008], [55502, 'Black Cord', 254043], 
+    [6600, 'Cindercloth Robe', 10042], [6609, 'Red Mageweave Shoulders', 10029], [55524, 'Black Waistcord', 254087], [10400, 'Runecloth Robe', 13858], 
+    [10413, 'Cindercloth Cloak', 14044], [10401, 'Runecloth Bag', 14046], [55542, 'Runecloth Cuffs', 254123], [10426, 'Brightcloth Pants', 14104], 
+    [10396, 'Bolt of Runecloth', 14048], [10487, 'Mooncloth', 14342], [10433, 'Mooncloth Vest', 14138], [10432, 'Wizardweave Robe', 14128], 
+    [11856, 'Flarecore Mantle', 16980], [13398, 'Felcloth Bag', 21341], [10440, 'Gloves of Spell Mastery', 14146], 
+    [10443, 'Robe of the Archmage', 14152], [10442, 'Truefaith Vestments', 14154], [12818, 'Bloodvine Vest', 19682], [10431, 'Mooncloth Bag', 14155]],
+  Cooking: [[1674, 'Beer Basted Boar Ribs', 2888], [1544, 'Cooked Crab Claw', 2682], [4786, 'Herb Baked Egg', 6888], [1873, 'Murloc Fin Soup', 3663], 
+    [4569, 'Savory Deviate Delight', 6657], [1536, 'Spiced Wolf Meat', 2680], [3930, 'Strider Stew', 5477], [1872, 'Blood Sausage', 3220], 
+    [1543, 'Crab Cake', 2683], [3929, 'Fillet of Frenzy', 5476], [4391, 'Rainbow Fin Albacore', 5095], [54480, 'Slimy Smoothie', 249872], 
+    [13344, 'Smoked Sagefish', 21072], [1874, 'Crocolisk Gumbo', 3664], [1876, 'Gooey Spider Cake', 3666], [8622, 'Mystery Stew', 12214], 
+    [1904, 'Soothing Turtle Bisque', 3729], [54482, 'Calcified Smoothie', 249874], [8623, 'Dragonbreath Chili', 12217], 
+    [12905, 'Heavy Crocolisk Stew', 20074], [54498, 'Raging Raptor Ribs', 250073], [54476, 'Triage Tea', 249868], [10246, 'Grilled Squid', 13928], 
+    [8620, 'Jungle Stew', 12212], [8626, 'Monster Omelet', 12218], [10248, 'Nightfin Soup', 13931], [12304, 'Runn Tum Tuber Surprise', 18254], 
+    [54490, 'Savory Stag Sliders', 250065], [12236, 'Tender Wolf Steak', 18045], [11740, 'Undermine Clam Chowder', 16766], 
+    [54506, 'Clam Linguine', 250081], [54500, 'Prehistoric Pulled Raptor', 250075], [13056, 'Smoked Desert Dumplings', 20452], 
+    [54336, 'Spinefin Halibut', 8957]],
+  Leatherworking: [[12516, 'Heavy Leather Ball', 18662], [1356, 'Light Armor Kit', 2304], [4990, 'Small Leather Ammo Pouch', 7279], 
+    [1353, 'Handstitched Leather Boots', 2302], [4991, 'Rugged Leather Pants', 7280], [58735, 'Azure Gustwoven Trousers', 277026], 
+    [55198, "Wisdom's Leather Belt", 252433], [1370, 'Dark Leather Cloak', 2316], [4419, 'Deviate Scale Belt', 6468], 
+    [2177, "Hillman's Shoulders", 4251], [2180, 'Barbaric Gloves', 4254], [2181, 'Green Leather Armor', 4255], 
+    [55142, "Prowler's Leather Belt", 252459], [55130, "Stalker's Leather Gloves", 252526], [8056, 'Quickdraw Quiver', 8217], 
+    [10757, 'Rugged Armor Kit', 15564], [55123, "Warden's Leather Shoes", 252466], [55061, "Mender's Mail Bracers", 252573], 
+    [55053, 'Charged Scorpid Helm', 252581], [10769, 'Ironfeather Shoulders', 15067], [12298, 'Core Armor Kit', 18251], 
+    [55095, "Skulker's Leather Waistguard", 252474], [10777, 'Wicked Leather Headband', 15086], [10785, 'Stormshroud Armor', 15056], 
+    [10788, 'Black Dragonscale Breastplate', 15050], [10789, 'Devilsaur Gauntlets', 15063], [10790, 'Ironfeather Breastplate', 15066], 
+    [55034, 'Charged Scorpid Leggings', 252600], [10798, 'Devilsaur Leggings', 15062], [10800, 'Onyxia Scale Cloak', 15138], 
+    [55077, 'Living Crown', 252561], [12355, 'Hide of the Wild', 18510], [10805, 'Runic Leather Armor', 15090], 
+    [12820, 'Blood Tiger Shoulders', 19689]],
+  Skinning: [[52644, 'Camp Chair', 279979], [57017, 'Field Guide', 279969], [57029, "Trapper's Workbench", 279938]],
+  Enchanting: [[13845, 'Enchant 2H Weapon - Agility'], [7679, 'Enchant 2H Weapon - Greater Impact'], [4368, 'Enchant 2H Weapon - Minor Impact'], 
+    [11374, 'Enchant Boots - Greater Stamina'], [7669, 'Enchant Boots - Minor Speed'], [59890, 'Enchant Boots - Speed'], 
+    [4289, 'Enchant Bracer - Inferior Stamina'], [4293, 'Enchant Bracer - Minor Deflect'], [54448, 'Enchant Bracer - Superior Intellect'], 
+    [11393, 'Enchant Bracer - Superior Stamina'], [11395, 'Enchant Chest - Greater Stats'], [11384, 'Enchant Chest - Major Intellect'], 
+    [13131, 'Enchant Cloak - Dodge'], [4401, 'Enchant Cloak - Lesser Fire Resistance'], [7658, 'Enchant Cloak - Resistance'], 
+    [13123, 'Enchant Gloves - Frost Power'], [11378, 'Enchant Gloves - Greater Agility'], [7685, 'Enchant Gloves - Minor Haste'], 
+    [7668, 'Enchant Gloves - Strength'], [51806, 'Enchant Shield - Critical Strike'], [11376, 'Enchant Shield - Greater Stamina'], 
+    [11381, 'Enchant Shield - Superior Spirit'], [11394, 'Enchant Weapon - Crusader'], [7670, 'Enchant Weapon - Fiery Weapon'], 
+    [12721, 'Enchant Weapon - Mighty Spirit'], [54214, "Novice's Practice Wand", 247789], [7999, 'Lesser Magic Wand', 11287], 
+    [8000, 'Greater Magic Wand', 11288], [54412, 'Orb of Souls', 249395], [13141, 'Wizard Oil', 20750], [13143, 'Brilliant Mana Oil', 20748], 
+    [13142, 'Brilliant Wizard Oil', 20749], [9597, 'Enchanted Leather', 12810], [11385, 'Runed Arcanite Rod', 16207]],
+  Mining: [[52643, 'Lodestone', 279960], [3324, 'Smelt Copper', 2840], [1599, 'Smelt Silver', 2842], [1600, 'Smelt Bronze', 2841], 
+    [1848, 'Smelt Tin', 3576], [57016, 'Rock Garden', 279948], [1846, 'Smelt Gold', 3577], [1847, 'Smelt Iron', 3575], [2037, 'Smelt Steel', 3859], 
+    [5387, 'Smelt Mithril', 3860], [8016, 'Smelt Dark Iron', 11371], [8796, 'Smelt Thorium', 12359], [5386, 'Smelt Truesilver', 6037], 
+    [59104, 'Smelt Azerothium', 249726], [57040, 'Molten Foundry', 279952], [12382, 'Smelt Elementium', 17771], [58875, 'Smelt Heavy Thorium', 251291]],
+  Blacksmithing: [[1631, 'Rough Sharpening Stone', 2862], [1798, 'Rough Weightstone', 3239], [1652, 'Copper Shortsword', 2847], 
+    [1632, 'Copper Chain Belt', 2851], [58713, 'Azure Skyforged Legguards', 277020], [1635, 'Runed Copper Bracers', 2854], 
+    [1984, 'Big Bronze Knife', 3848], [1644, 'Heavy Sharpening Stone', 2871], [1650, 'Bronze Axe', 2849], 
+    [54740, "Veteran's Silvered Chain Helm", 250528], [3971, 'Iridescent Hammer', 5541], [54736, "Guard's Silvered Chain Leggings", 250524], 
+    [58717, 'Azure Skyforged Helm', 277048], [1991, 'Massive Iron Axe', 3855], [9157, 'Dense Weightstone', 12643], [5311, 'Steel Breastplate', 7963], 
+    [54759, "Sentinel's Boots", 250547], [5329, 'Mithril Coif', 7931], [54824, 'Charged Mithril Battleaxe', 250612], [5330, 'Mithril Spurs', 7969], 
+    [54798, 'Blessed Plate Pauldrons', 250586], [5352, 'Truesilver Champion', 7960], [9439, 'Ornate Thorium Handaxe', 12773], 
+    [9170, 'Thorium Helm', 12410], [58591, "Clutchlord's Support", 275626], [9446, 'Volcanic Hammer', 12792], [8216, 'Dark Iron Plate', 11604], 
+    [9181, 'Imperial Plate Chest', 12422], [9182, 'Runic Plate Shoulders', 12610], [9180, 'Thorium Leggings', 12414], [9331, 'Lionheart Helm', 12640], 
+    [9455, 'Arcanite Reaper', 12784], [13079, 'Darkrune Breastplate', 20550], [11866, 'Dark Iron Destroyer', 17016]],
+  Engineering: [[13430, 'Blue Rocket Cluster', 21571], [13437, 'Firework Cluster Launcher', 21570], [59506, 'Large White Rocket', 21593], 
+    [56775, 'SAF-T Disposable Parachute', 260810], [56774, 'Tru-Trigger Frag Bomb', 260809], [2414, 'Rough Dynamite', 4358], 
+    [2423, 'Copper Modulator', 4363], [12422, 'Blue Firework', 9312], [2441, 'Heavy Blasting Powder', 4377], [4571, 'Flash Bomb', 4852], 
+    [6867, 'Deadly Scope', 10546], [12423, 'EZ-Thro Dynamite II', 18588], [2453, 'Discombobulator Ray', 4388], [6860, 'Bright-Eye Goggles', 10499], 
+    [59091, 'Bent Goggles', 280311], [2465, 'Gnomish Cloaking Device', 4397], [6880, 'Mithril Mechanical Dragonling', 10576], 
+    [6877, 'Sniper Scope', 10548], [6939, 'Goblin Mortar', 10577], [6944, 'Goblin Sapper Charge', 10646], [7064, 'Gnomish Goggles', 10545], 
+    [6870, 'Catseye Ultra Goggles', 10501], [6878, 'Mithril Gyro-Shot', 10513], [7071, 'Gnomish Battle Chicken', 10725], 
+    [6951, 'Goblin Rocket Helmet', 10588], [6876, 'Hi-Explosive Bomb', 10562], [11230, 'Thorium Rifle', 15995], [6950, 'Gnomish Death Ray', 10645], 
+    [11242, 'Arcanite Dragonling', 16022], [11229, 'Thorium Grenade', 15993], [11239, 'Thorium Shells', 15997], 
+    [12617, 'Ultrasafe Transporter - Gadgetzan', 18986], [56785, 'SAF-T Emergency Ripper: Everlook', 260820], [12891, 'Bloodvine Lens', 19998]],
+  Fishing: [[52639, 'Fish Bowl', 279967], [57025, 'Fishing Rack', 279965], [57037, 'Fishing Hut', 279966]],
+  Alchemy: [[4178, 'Elixir of Minor Defense', 5997], [1382, 'Elixir of Minor Fortitude', 2458], [1379, 'Minor Mana Potion', 2455], 
+    [1383, 'Swiftness Potion', 2459], [4395, 'Swim Speed Potion', 6372], [54656, 'Lesser Spellblasting Potion', 250933], 
+    [4004, 'Free Action Potion', 5634], [54199, 'Greater Discolored Healing Potion', 247241], [54559, 'Elixir of Lesser Intellect', 250353], 
+    [54669, "Mender's Potion", 250946], [4212, 'Nature Protection Potion', 6052], [6000, 'Greater Mana Potion', 6149], 
+    [54664, 'Greater Frenzy Potion', 250941], [6010, 'Invisibility Potion', 9172], [6017, 'Elixir of Shadow Power', 9264], 
+    [54678, 'Potion of Beast Slaying', 250955], [54674, 'Caustic Smog Potion', 250951], [54541, 'Elixir of Fortitude', 250334], 
+    [11316, 'Limited Invulnerability Potion', 3387], [6007, "Philosopher's Stone", 9149], [9952, 'Elixir of the Mongoose', 13452], 
+    [9937, 'Mighty Rage Potion', 13442], [9954, 'Greater Arcane Elixir', 13454], [6015, 'Elixir of Greater Strength', 9206], 
+    [9955, 'Greater Fire Protection Potion', 13457], [9961, 'Major Mana Potion', 13444], [9979, 'Flask of Distilled Wisdom', 13511], 
+    [9978, 'Flask of the Titans', 13510], [12299, 'Major Rejuvenation Potion', 18253], [54557, 'Elixir of Ferocity', 250350], 
+    [54555, 'Elixir of the Whale', 250348], [54548, 'Greater Mageblood Elixir', 250341], [9840, 'Transmute: Arcanite', 12360], 
+    [9950, 'Transmute: Life to Earth', 7076]],
+  Herbalism: [[52642, 'Incense Candle', 279962], [57026, 'Greenhouse', 279964], [57038, 'Seed Hybridizer', 279947]],
+  'First Aid': [[1839, 'Heavy Linen Bandage', 2581], [5768, 'Heavy Mageweave Bandage', 8545], [4415, 'Heavy Silk Bandage', 6451], 
+    [1841, 'Heavy Wool Bandage', 3531], [1838, 'Linen Bandage', 1251], [5767, 'Mageweave Bandage', 8544], [54191, 'Minor Healing Potion', 118], 
+    [4414, 'Silk Bandage', 6450], [1840, 'Wool Bandage', 3530], [54192, 'Lesser Healing Potion', 858], [54193, 'Healing Potion', 929], 
+    [4417, 'Anti-Venom', 6452], [55747, 'Simple Poultice', 255716], [54194, 'Greater Healing Potion', 1710], [55743, 'Woolen Tourniquet', 255720], 
+    [55746, 'Clever Poultice', 255717], [4418, 'Strong Anti-Venom', 6453], [54195, 'Superior Healing Potion', 3928], 
+    [55742, 'Leather Tourniquet', 255721], [55748, 'Potent Anti-Venom', 255715], [55745, 'Superior Poultice', 255718], 
+    [54196, 'Major Healing Potion', 13446], [51728, 'Dense Runecloth Bandage', 232433], [10488, 'Runecloth Bandage', 14529], 
+    [10489, 'Heavy Runecloth Bandage', 14530], [12716, 'Powerful Anti-Venom', 19440], [55744, 'Powerful Poultice', 255719], 
+    [55741, 'Surgical Tourniquet', 255722], [14274, 'Crystal Infused Bandage', 23684]],
 }
+const AS_ADDON = new Set(['Cooking', 'First Aid'])
+const BY_NAME = new Set(['Enchanting'])
 
 function recipesAt(name: string, skill: number): Recipe[] | undefined {
   const all = RECIPES[name]
   if (!all) return undefined
   return all.slice(0, Math.max(1, Math.round((skill / 300) * all.length)))
-    .map(([n, item, spell]) => ({ name: n, ...(item ? { item } : {}), ...(spell ? { spell } : {}) }))
+    .map(([recipe, n, item]): Recipe => (BY_NAME.has(name) ? { name: n } : AS_ADDON.has(name) ? { name: n, ...(item ? { item } : {}) } : { name: n, recipe }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
@@ -139,8 +222,10 @@ export function seedData(): GuildData {
           level: c.level, class_id: c.class_id, note: c.is_main ? '' : `alt of ${characters.find((x) => x.member_id === c.member_id && x.is_main)!.name.split(' ')[0]}`,
           online: c.name.startsWith('Pip') || c.name.startsWith('Orla T'), last_online_days: c.is_main ? 0 : 2 }
       }),
-      { name: 'Zug Bramblehoof', rank: 'Member', rank_index: 3, level: 60, class_id: 'shaman', note: 'returning player', online: false, last_online_days: 1 },
-      { name: 'Krenn Saltfang', rank: 'Member', rank_index: 3, level: 45, class_id: 'mage', note: '', online: true, last_online_days: 0 },
+      { name: 'Zug Bramblehoof', rank: 'Member', rank_index: 3, level: 60, class_id: 'shaman', note: 'returning player', online: false, last_online_days: 1,
+        professions: [['Leatherworking', 300], ['Skinning', 300]].map(([n, skill]) => ({ name: n as string, skill: skill as number, max: 300, recipes: recipesAt(n as string, skill as number) })) },
+      { name: 'Krenn Saltfang', rank: 'Member', rank_index: 3, level: 45, class_id: 'mage', note: '', online: true, last_online_days: 0,
+        professions: [['Tailoring', 240], ['Enchanting', 225]].map(([n, skill]) => ({ name: n as string, skill: skill as number, max: 300, recipes: recipesAt(n as string, skill as number) })) },
       { name: 'Nyx Thistlewhip', rank: 'Trial', rank_index: 4, level: 33, class_id: 'warlock', note: 'from trade chat', online: false, last_online_days: 6 },
     ],
   }

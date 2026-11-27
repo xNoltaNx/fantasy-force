@@ -22,8 +22,10 @@ import '@fontsource/nunito/400.css'
 import '@fontsource/nunito/600.css'
 import '@fontsource/nunito/700.css'
 import '@fontsource/nunito/800.css'
+import '@fontsource/marcellus/400.css' // item and recipe names, close to the game's own lettering
 import './styles.css'
 import './kos.css'
+import './professions.css'
 import { applyTheme, ThemeButton } from './theme'
 
 applyTheme()

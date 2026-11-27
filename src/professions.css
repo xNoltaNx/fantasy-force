@@ -1,0 +1,246 @@
+/* Professions: the guild's recipe book. The site's soft pastel paper holds the game's own things: real icons in
+   framed slots rimmed by item quality, names in quality colours in lettering close to the game's, and the game's
+   tooltip, which stays the game's night blue in both themes. The character window's paper doll is the way in to
+   gear by slot. */
+.pf {
+  --item: 'Marcellus', Georgia, serif;
+  --wow-gold: #ffd100;
+  --tip-ink: #ffffff;
+  --tip-dim: #9aa3c2;
+  --tip-edge: #9ea6c2;
+  --brass: #c9a45a; /* profession icons wear the spellbook's brass frame */
+}
+.pf .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pf .linkish { all: unset; cursor: pointer; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.pf .linkish:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- Search ---------- */
+.pf-search { display: flex; gap: 0.9rem; align-items: center; margin-bottom: 1.3rem; }
+.pf-search-box { flex: 1; position: relative; display: flex; align-items: center; min-width: 0; }
+.pf-search-box input { width: 100%; padding: 0.8rem 3rem 0.8rem 2.9rem; font-size: 1.05rem; border-radius: 999px; border: 2px solid var(--line);
+  background: var(--panel); box-shadow: 0 3px 0 var(--shadow); }
+.pf-search-box input::placeholder { color: var(--muted); opacity: 0.85; }
+.pf-search-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), 0 3px 0 var(--shadow); }
+.pf-search-glass { position: absolute; left: 1.05rem; color: var(--muted); pointer-events: none; }
+.pf-kbd { position: absolute; right: 1rem; font: 700 0.78rem/1 var(--body); color: var(--muted); border: 1.5px solid var(--line); border-bottom-width: 3px;
+  border-radius: 6px; padding: 0.2rem 0.45rem; background: var(--panel-2); pointer-events: none; }
+.pf-search-box input:not(:placeholder-shown) ~ .pf-kbd, .pf-search-box input:focus ~ .pf-kbd { display: none; }
+.pf-mains { white-space: nowrap; font-weight: 600; }
+.pf-failed { margin: -0.4rem 0 1rem; }
+.pf-loading { min-height: 40vh; font-weight: 700; }
+
+/* ---------- Icons: the game's, framed ---------- */
+.pf-icon { --size: 38px; --ring: color-mix(in srgb, var(--q, #888) 85%, transparent); position: relative; flex: none; display: inline-block;
+  width: var(--size); height: var(--size); border-radius: calc(var(--size) / 6); background: #17111a; overflow: hidden;
+  box-shadow: 0 0 0 1.5px var(--ring), 0 2px 4px rgba(30, 10, 25, 0.25); }
+.pf-icon img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.1); } /* trims the dark edge Blizzard's icons have */
+.pf-icon::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 1px 0 1px rgba(255, 255, 255, 0.16); }
+.pf-icon.pq0, .pf-icon.pq1 { --ring: var(--outline); }
+.pf-icon-prof { --ring: var(--brass); box-shadow: 0 0 0 2px var(--brass), 0 0 0 3.5px color-mix(in srgb, var(--brass) 35%, transparent), 0 2px 4px rgba(30, 10, 25, 0.25); }
+.pf-icon.faded { --ring: var(--outline); }
+.pf-icon:empty { background: var(--panel-2); box-shadow: none; outline: 1.5px dashed var(--outline); outline-offset: -1.5px; }
+.pf-icon:empty::after { content: none; }
+.pf-icon.faded img { filter: grayscale(1) brightness(0.9); opacity: 0.5; }
+.pf-icon-count { position: absolute; right: 2px; bottom: 0; z-index: 1; font: 700 0.72rem/1.2 var(--body); color: #fff;
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000; }
+
+/* Quality colours (not Wowhead's .q0-.q5 names: its script styles those). */
+.pf .pq0 { --q: #9d9d9d; } .pf .pq1 { --q: var(--text); } .pf .pq2 { --q: #1eff00; } .pf .pq3 { --q: #0070dd; } .pf .pq4 { --q: #a335ee; } .pf .pq5 { --q: #ff8000; }
+
+/* Item names in quality colours, deepened toward the ink in light mode like class names, so green reads on white. */
+.pf-name { font-family: var(--item); font-size: 1.02rem; line-height: 1.25; color: color-mix(in srgb, var(--q, var(--text)) var(--cls-amount), var(--cls-ink)); }
+.pf-name.pq1 { color: var(--text); }
+.pf-name.pq0 { color: var(--muted); }
+
+/* ---------- Home ---------- */
+.pf-section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; margin-bottom: 0.7rem; }
+.pf-section-head h2 { margin: 0; font-size: 1.35rem; }
+.pf-section-head p { margin: 0; }
+.pf-prof-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); gap: 0.6rem; }
+.pf-prof { display: flex; gap: 0.85rem; align-items: center; padding: 0.7rem 0.9rem 0.7rem 0.8rem; background: var(--panel); border: 1.5px solid var(--line);
+  border-radius: var(--round); box-shadow: 0 3px 0 var(--shadow); color: var(--text); text-decoration: none; height: 100%; }
+.pf-prof:hover { border-color: var(--accent); }
+.pf-prof:hover .pf-prof-name { color: var(--accent); }
+.pf-prof.empty { background: transparent; box-shadow: none; border-style: dashed; }
+.pf-prof.empty .pf-icon img { filter: grayscale(0.7); opacity: 0.7; }
+.pf-prof-text { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 0.05rem; }
+.pf-prof-name { font-family: var(--display); font-weight: 600; font-size: 1.1rem; line-height: 1.2; }
+.pf-prof-top { display: grid; grid-template-columns: 1fr 2.2rem; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
+
+.pf-home-split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; margin-top: 1.6rem; align-items: start; }
+.pf-panel { background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--round); padding: 1.1rem 1.2rem 1.2rem; box-shadow: 0 3px 0 var(--shadow); }
+.pf-panel .pf-section-head { flex-direction: column; gap: 0.15rem; }
+.pf-home-side { display: flex; flex-direction: column; gap: 1rem; }
+.pf-note { margin: 0; padding: 0.8rem 1rem; border-radius: var(--round); border: 1.5px dashed var(--line); color: var(--muted); font-size: 0.9rem; }
+
+/* The paper doll: the character window's slots, each showing the best piece the guild can craft for it. */
+.pf-doll { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'left centre right' 'bottom bottom bottom'; gap: 0.6rem 0.7rem; }
+.pf-doll ul { list-style: none; margin: 0; padding: 0; }
+.pf-doll-left { grid-area: left; } .pf-doll-right { grid-area: right; } .pf-doll-center { grid-area: centre; }
+.pf-doll-side { display: flex; flex-direction: column; gap: 0.3rem; }
+.pf-doll-bottom { grid-area: bottom; display: flex; justify-content: center; gap: 0.3rem 0.6rem; padding-top: 0.7rem; border-top: 1.5px dashed var(--line); }
+.pf-doll-bottom .pf-slot { flex-direction: column; text-align: center; gap: 0.3rem; padding: 0.35rem 0.5rem 0.3rem; min-width: 6.4rem; }
+.pf-slot { display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0.45rem 0.2rem 0.2rem; border-radius: 12px; color: var(--text); text-decoration: none; }
+.pf-doll-right .pf-slot { flex-direction: row-reverse; text-align: right; padding: 0.2rem 0.2rem 0.2rem 0.45rem; }
+.pf-slot:hover, .pf-slot:focus-visible { background: var(--panel-2); }
+.pf-slot:hover .pf-icon, .pf-slot:focus-visible .pf-icon { box-shadow: 0 0 0 2px var(--accent), 0 2px 6px rgba(30, 10, 25, 0.3); }
+.pf-slot-text { display: flex; flex-direction: column; line-height: 1.2; }
+.pf-slot-name { font-weight: 800; font-size: 0.92rem; }
+.pf-slot-count { font-size: 0.76rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.pf-slot.empty .pf-slot-name { color: var(--muted); }
+.pf-doll-center { display: flex; align-items: center; justify-content: center; min-height: 15rem; border-radius: 50% / 42%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--lilac) 30%, transparent), color-mix(in srgb, var(--sky) 10%, transparent) 70%, transparent); }
+.pf-doll-idle { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; color: var(--muted); font-weight: 700; font-size: 0.85rem; text-align: center; }
+.pf-doll-idle img { width: 128px; height: 128px; border-radius: 50%; opacity: 0.92; box-shadow: 0 6px 0 var(--shadow); }
+.pf-doll-peek { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; text-align: center; max-width: 13rem; font-size: 0.85rem; color: var(--muted); }
+.pf-doll-peek .pf-name { font-size: 1.08rem; margin-top: 0.3rem; }
+.pf-peek-who { font-weight: 800; color: var(--text); }
+
+.pf-supplies { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 0.4rem; }
+.pf-supply { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 0.5rem; border-radius: 12px; color: var(--text); text-decoration: none; }
+.pf-supply:hover, .pf-supply:focus-visible { background: var(--panel-2); }
+.pf-supply:hover .pf-icon { box-shadow: 0 0 0 2px var(--accent); }
+.pf-supply-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.pf-supply-text b { font-weight: 800; font-size: 0.95rem; }
+.pf-supply.empty b { color: var(--muted); }
+
+/* ---------- A profession, slot or supply ---------- */
+.pf-head { display: flex; align-items: center; gap: 1.1rem; margin-bottom: 0.9rem; }
+.pf-head h2 { margin: 0; font-size: 1.75rem; line-height: 1.1; }
+.pf-head p { margin: 0.2rem 0 0; }
+.pf-head-text { min-width: 0; }
+.pf-back { font-size: 0.85rem; font-weight: 700; text-decoration: none; }
+.pf-back::before { content: '‹ '; }
+.pf-back:hover { text-decoration: underline; }
+
+.pf-strip { display: flex; gap: 0.25rem; overflow-x: auto; padding: 0.35rem 0.2rem 0.55rem; margin: 0 -0.2rem 0.9rem; scrollbar-width: thin; }
+.pf-strip a { flex: 1 0 3.7rem; max-width: 5.6rem; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.35rem 0.2rem 0.3rem;
+  border-radius: 12px; color: var(--muted); text-decoration: none; font-size: 0.74rem; font-weight: 700; text-align: center; line-height: 1.15; }
+.pf-strip a:hover { background: var(--panel-2); color: var(--text); }
+.pf-strip a[aria-current='page'] { background: var(--panel); color: var(--text); box-shadow: 0 0 0 1.5px var(--accent), 0 3px 0 var(--shadow); }
+.pf-strip a[aria-current='page'] .pf-icon:not(.pf-icon-prof) { box-shadow: 0 0 0 2px var(--accent); }
+
+.pf-sub-head { font-size: 1rem; margin: 0 0 0.45rem; display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
+.pf-sub-head .muted { font-family: var(--body); font-weight: 600; }
+.pf-crafters { list-style: none; margin: 0 0 1.1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.4rem 0.5rem; }
+.pf-crafter { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem;
+  grid-template-areas: 'name skill' 'who skill'; column-gap: 0.7rem; align-items: center; padding: 0.4rem 0.7rem; border-radius: 12px;
+  background: var(--panel); border: 1.5px solid var(--line); }
+.pf-crafter:hover:not(:disabled) { border-color: var(--accent); }
+.pf-crafter:disabled { cursor: default; }
+.pf-crafter[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.pf-crafter.mine { box-shadow: inset 3px 0 0 var(--accent); }
+.pf-crafter-name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--display); font-size: 1rem; }
+.pf-crafter-name b { font-weight: 600; }
+.pf-crafter-who { grid-area: who; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-crafter-skill { grid-area: skill; display: grid; grid-template-columns: 1fr 1.9rem; gap: 0.4rem; align-items: center; }
+
+.pf-tools { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin-bottom: 0.8rem; }
+.pf-heading-pick select { font-weight: 700; padding: 0.4rem 0.7rem; border-radius: 999px; max-width: 100%; }
+.pf-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.pf-chips button, .pf-clear { font: inherit; font-size: 0.88rem; font-weight: 700; padding: 0.25rem 0.8rem; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--line); background: var(--panel); color: var(--text); }
+.pf-chips button:hover, .pf-clear:hover { border-color: var(--accent); }
+.pf-chips button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pf-clear { background: var(--accent-soft); border-color: var(--accent); }
+.pf-unknown-toggle { margin-left: auto; font-weight: 600; color: var(--muted); }
+.pf-empty { background: var(--panel); border: 1.5px dashed var(--line); border-radius: var(--round); padding: 1rem 1.2rem; }
+.pf-empty p { margin: 0; }
+.pf-results-head { margin: -0.4rem 0 0.9rem; color: var(--muted); font-weight: 600; }
+
+/* ---------- The list (the trade skill window's, on the site's paper) and the tooltip beside it ---------- */
+.pf-browser { display: grid; grid-template-columns: minmax(0, 1fr) 23rem; gap: 1rem; align-items: start; }
+.pf-list { background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--round); box-shadow: 0 3px 0 var(--shadow); padding: 0.25rem 0.45rem 0.5rem; min-width: 0; }
+.pf-group ul { list-style: none; margin: 0; padding: 0; }
+.pf-group-head { position: sticky; top: 0; z-index: 2; margin: 0; padding: 0.6rem 0.55rem 0.35rem; background: var(--panel); font-size: 1rem;
+  display: flex; align-items: baseline; gap: 0.5rem; border-bottom: 1.5px dashed var(--line); margin-bottom: 0.2rem; }
+.pf-group-head a { color: inherit; text-decoration: none; }
+.pf-group-head a:hover { color: var(--accent); }
+.pf-group + .pf-group .pf-group-head { margin-top: 0.4rem; }
+.pf-group-count { font-family: var(--body); font-size: 0.8rem; font-weight: 800; color: var(--muted); background: var(--panel-2); border-radius: 999px; padding: 0 0.45rem; }
+
+.pf-row { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.75rem;
+  align-items: center; padding: 0.38rem 0.55rem; border-radius: 12px; }
+.pf-row:hover { background: var(--panel-2); }
+.pf-row:focus-visible { outline: 3px solid var(--sky); outline-offset: -2px; }
+.pf-row.on, .pf-row[aria-expanded='true'] { background: color-mix(in srgb, var(--q, var(--text)) 9%, var(--panel)); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--q, var(--text)) 70%, var(--panel)); }
+.pf-row.pq1.on, .pf-row.pq1[aria-expanded='true'], .pf-row.pq0.on { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--muted); }
+.pf-row-text { display: flex; flex-direction: column; min-width: 0; }
+.pf-row-text .pf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-row-sub { font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-row.unknown .pf-row-text { opacity: 0.62; }
+.pf-row.unknown:hover .pf-row-text, .pf-row.unknown.on .pf-row-text, .pf-row.unknown[aria-expanded='true'] .pf-row-text { opacity: 1; }
+.pf-row-who { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; max-width: 19rem; }
+.pf-who { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 700; padding: 0.05rem 0.5rem 0.05rem 0.4rem;
+  border-radius: 999px; background: var(--panel-2); white-space: nowrap; }
+.pf-who i { width: 8px; height: 8px; border-radius: 50%; background: var(--cls, var(--muted)); box-shadow: 0 0 0 1px var(--outline); }
+.pf-who.mine { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pf-who.guest { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.pf-who.more { color: var(--muted); padding: 0.05rem 0.45rem; }
+.pf-nobody { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+
+.pf-detail { position: sticky; top: 0.8rem; max-height: calc(100vh - 1.6rem); overflow-y: auto; scrollbar-width: thin; border-radius: 12px; }
+.pf-inline { padding: 0.35rem 0 0.7rem; }
+
+/* The game's tooltip: night blue, silver edge, everything in the game's lettering. The same in both themes. */
+.pf-tip { --q: #fff; position: relative; color: var(--tip-ink); font-family: var(--item); border-radius: 10px; padding: 0.85rem 1rem 0.9rem;
+  background: radial-gradient(130% 70% at 0% 0%, rgba(58, 74, 150, 0.32), transparent 62%), linear-gradient(180deg, #10163a 0%, #090c22 100%);
+  border: 1.5px solid var(--tip-edge); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 2.5px rgba(255, 255, 255, 0.06), 0 8px 22px rgba(20, 8, 30, 0.28); }
+.pf-tip .pq0 { --q: #9d9d9d; } .pf-tip .pq1, .pf-tip.pq1 { --q: #ffffff; } .pf-tip .pq2, .pf-tip.pq2 { --q: #1eff00; } .pf-tip .pq3, .pf-tip.pq3 { --q: #3b8eff; }
+.pf-tip .pq4, .pf-tip.pq4 { --q: #b55cf2; } .pf-tip .pq5, .pf-tip.pq5 { --q: #ff8000; }
+.pf-tip .pf-icon { background: #000; }
+.pf-tip .pf-icon.pq0, .pf-tip .pf-icon.pq1 { --ring: rgba(255, 255, 255, 0.28); }
+.pf-tip-head { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.5rem; }
+.pf-tip-name { margin: 0; font-family: var(--item); font-weight: 400; font-size: 1.2rem; line-height: 1.2; color: var(--q); }
+.pf-tip-from { color: var(--tip-dim); font-size: 0.82rem; margin-top: 0.1rem; }
+.pf-tip-lines { font-size: 0.93rem; line-height: 1.4; }
+.pf-tip-line.split { display: flex; justify-content: space-between; gap: 1rem; }
+.pf-tip-wait { color: var(--tip-dim); }
+.pf-tip-section { margin-top: 0.85rem; padding-top: 0.7rem; border-top: 1px solid rgba(158, 166, 194, 0.25); }
+.pf-tip-section h4 { margin: 0 0 0.45rem; font-family: var(--item); font-weight: 400; font-size: 0.95rem; color: var(--wow-gold); }
+.pf-reagents { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 0.6rem; }
+.pf-reagent { display: flex; align-items: center; gap: 0.5rem; color: inherit; text-decoration: none; font-size: 0.86rem; line-height: 1.2; border-radius: 8px; padding: 0.1rem; }
+a.pf-reagent:hover .pf-reagent-name { text-decoration: underline; }
+a.pf-reagent:focus-visible { outline: 2px solid var(--sky); }
+.pf-reagent-name { color: var(--q); min-width: 0; }
+.pf-reagent-name.pq1 { color: #fff; }
+.pf-makers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.pf-makers li { display: grid; grid-template-columns: minmax(0, 1fr) 2.2rem auto; gap: 0.5rem; align-items: baseline; font-size: 0.9rem; cursor: help; }
+.pf-maker-name { color: color-mix(in srgb, var(--cls, #fff) 78%, #fff); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-maker-skill { color: var(--wow-gold); text-align: right; font-variant-numeric: tabular-nums; }
+.pf-maker-player { color: var(--tip-dim); font-size: 0.8rem; white-space: nowrap; font-family: var(--body); font-weight: 600; }
+.pf-tip-none { margin: 0; color: var(--tip-dim); font-size: 0.9rem; }
+.pf-tip-wowhead { display: inline-block; margin-top: 0.9rem; font-family: var(--body); font-size: 0.82rem; font-weight: 700; color: #8fc6ff; }
+.pf-tip-wowhead .iconsmall { display: none; } /* Wowhead's script adds its own icon to links; this one doesn't need it */
+
+/* ---------- Narrower ---------- */
+@media (max-width: 959px) {
+  .pf-browser { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  .pf-home-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .pf-search { flex-wrap: wrap; gap: 0.5rem; }
+  .pf-search-box { flex-basis: 100%; }
+  .pf-search-box input { font-size: 1rem; padding: 0.7rem 1rem 0.7rem 2.7rem; }
+  .pf-kbd { display: none; }
+  .pf-prof-grid { grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+  .pf-prof { padding: 0.55rem 0.6rem; gap: 0.6rem; }
+  .pf-prof .pf-icon { width: 34px; height: 34px; }
+  .pf-prof-name { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-prof-known, .pf-prof-top { display: none; }
+  .pf-head { gap: 0.8rem; }
+  .pf-head h2 { font-size: 1.45rem; }
+  .pf-doll { grid-template-columns: 1fr 1fr; grid-template-areas: 'left right' 'bottom bottom'; }
+  .pf-doll-center { display: none; }
+  .pf-doll-bottom { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.2rem; }
+  .pf-doll-bottom .pf-slot { min-width: 0; padding: 0.3rem 0.1rem; }
+  .pf-doll-bottom .pf-slot-count { white-space: normal; }
+  .pf-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 0.25rem; }
+  .pf-row-who { grid-column: 2; justify-content: flex-start; max-width: none; }
+  .pf-unknown-toggle { margin-left: 0; }
+  .pf-panel { padding: 0.9rem 0.8rem 1rem; }
+  .pf-reagents { grid-template-columns: 1fr; }
+}
