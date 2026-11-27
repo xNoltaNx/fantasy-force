@@ -31,7 +31,21 @@ declare global {
  *  still filling in (Molten Core's tier sets weren't there on 8 Nov), so a link it found nothing for falls back to
  *  its Classic data, which has every 2004 item. */
 export function useWowheadRefresh(dep: unknown) {
-  useEffect(() => {
+  useEffect(() => refreshWowhead(), [dep])
+}
+
+let pending: (() => void) | undefined
+
+/** The same after a click or a typed letter (rows opening, searches), without a re-render: a re-render between a
+ *  field's input and change events puts a dropdown back to its old value. */
+export function refreshWowheadSoon() {
+  pending?.()
+  pending = refreshWowhead()
+}
+
+/** Refreshes Wowhead's links shortly, and later falls back to Classic data for links still empty; returns a cancel. */
+function refreshWowhead(): () => void {
+  {
     const t = setTimeout(() => window.$WowheadPower?.refreshLinks?.(), 50)
     const fallback = setTimeout(() => {
       const missing = [...document.querySelectorAll<HTMLAnchorElement>('a.game-link[data-wowhead*="domain=forever"]')]
@@ -45,5 +59,5 @@ export function useWowheadRefresh(dep: unknown) {
       window.$WowheadPower?.refreshLinks?.()
     }, 3500)
     return () => { clearTimeout(t); clearTimeout(fallback) }
-  }, [dep])
+  }
 }

@@ -1,5 +1,5 @@
-import { StrictMode, useEffect, useState } from 'react'
-import { useWowheadRefresh } from './wowhead'
+import { StrictMode, useEffect } from 'react'
+import { refreshWowheadSoon, useWowheadRefresh } from './wowhead'
 import { createRoot } from 'react-dom/client'
 import { AppProvider, useApp, useRoute } from './app'
 import { Avatar } from './bits'
@@ -49,8 +49,7 @@ function Shell() {
   const { data, viewer, act } = useApp()
   const [page = 'roster', arg] = useRoute()
   const pending = data.members.filter((m) => m.rank_id === null).length
-  const [clicks, setClicks] = useState(0)
-  useWowheadRefresh(`${page}/${arg}/${clicks}/${JSON.stringify(data).length}`)
+  useWowheadRefresh(`${page}/${arg}/${JSON.stringify(data).length}`)
   useEffect(() => { document.title = data.guild.name }, [data.guild.name])
 
   return (
@@ -84,8 +83,9 @@ function Shell() {
         ))}
       </nav>
       <SavedFileSync page={`${page}/${arg ?? ''}`} />
-      {/* any click or typing may reveal new item links (an opened list, a search); have Wowhead look again */}
-      <main onClick={() => setClicks((n) => n + 1)} onInput={() => setClicks((n) => n + 1)}>
+      {/* any click or typing may reveal new item links (an opened list, a search); have Wowhead look again, without
+          a re-render (one between a dropdown's input and change events put it back to its old value) */}
+      <main onClick={refreshWowheadSoon} onInput={refreshWowheadSoon}>
         {page === 'roster' && <Roster />}
         {page === 'events' && <Events pick={arg} />}
         {page === 'availability' && <Availability />}
