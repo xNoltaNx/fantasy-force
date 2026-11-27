@@ -80,6 +80,8 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+/* Room for the scrollbar on every page, so short pages (the bank, raids) don't sit further right than long ones. */
+html { scrollbar-gutter: stable; }
 body { margin: 0; min-height: 100vh; }
 a { color: var(--accent); }
 h1, h2, h3 { font-family: var(--display); font-weight: 600; }
