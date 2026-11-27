@@ -189,6 +189,10 @@ export class DemoStore implements Store {
     this.change((d) => (d.inGame = r))
   }
 
+  async syncBattleNet() {
+    throw new Error("The demo can't reach Battle.net: on the live site this brings the guild in from Blizzard.")
+  }
+
   async saveBank(b: Parameters<Store['saveBank']>[0]) {
     this.change((d) => (d.bank = b))
   }

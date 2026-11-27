@@ -67,12 +67,17 @@ export interface InGameMember {
   note: string
   online: boolean
   last_online_days: number | null
+  race?: string // from Battle.net
+  portrait?: string // Blizzard's avatar picture, from Battle.net
+  professions?: Profession[] // from Battle.net (level 10 and up)
 }
 
 export interface InGameRoster {
   updated_at: string // when the addon recorded it
-  recorded_by: string // the character it was recorded on
+  recorded_by: string // the character it was recorded on, or 'Battle.net' from the hourly sync
   members: InGameMember[]
+  sync_requested_at?: string | null // a Battle.net sync is on its way
+  sync_error?: string | null // why the last Battle.net sync failed
 }
 
 /** Hours of the week a member usually plays, as UTC hour-of-week (0 = Monday 00:00 UTC, 167 = Sunday 23:00 UTC). */

@@ -270,7 +270,10 @@ input[type='checkbox'] { accent-color: var(--accent); width: 1.05rem; height: 1.
 
 /* ---------- In-game guild ---------- */
 .ingame-list { list-style: none; padding: 0; margin: 0; }
-.ingame-list li { display: grid; grid-template-columns: minmax(12rem, 1.2fr) 9rem 6rem 7rem 1fr; gap: 0.6rem; align-items: baseline; padding: 0.3rem 0; border-bottom: 1.5px dashed var(--line); }
+.ingame-name { display: inline-flex; align-items: center; gap: 0.45rem; }
+.ingame-portrait { width: 24px; height: 24px; border-radius: 6px; flex: none; object-fit: cover; background: var(--line); }
+.bnet-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.4rem 0 0.8rem; }
+.ingame-list li { display: grid; grid-template-columns: minmax(13rem, 1.2fr) 11rem 6rem 7rem 1fr; gap: 0.6rem; align-items: baseline; padding: 0.3rem 0; border-bottom: 1.5px dashed var(--line); }
 
 section > .prof-card { margin-bottom: 1rem; }
 .alt-chip { white-space: nowrap; }

@@ -3,7 +3,7 @@ import { useApp } from '../app'
 import { Avatar, CharLine, charsOf } from '../bits'
 import { store } from '../store'
 import type { Guild, Member, Rank } from '../types'
-import { classById, RULESETS } from '../wow'
+import { classById, raceName, RULESETS } from '../wow'
 
 export function Officers() {
   const { data, viewer } = useApp()
@@ -86,23 +86,49 @@ function MemberRow({ m, ranks }: { m: Member; ranks: Rank[] }) {
   )
 }
 
-/** The in-game guild list from an officer's addon file, with who isn't on the site yet. */
+const at = (iso: string) => {
+  const d = new Date(iso)
+  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+}
+
+/** "Sync from Battle.net", and how the last one went. The sync itself runs every hour on its own. */
+function BattleNetSync() {
+  const { data, act } = useApp()
+  const g = data.inGame
+  const asked = g?.sync_requested_at ? new Date(g.sync_requested_at).getTime() : 0
+  const waiting = asked > 0 && Date.now() - asked < 3 * 60_000
+  const sync = async () => {
+    // The sync answers at once and works for a few seconds: look again shortly.
+    if (await act(() => store.syncBattleNet())) setTimeout(() => void act(async () => {}), 15_000)
+  }
+  return (
+    <div className="bnet-sync">
+      <button className="button ghost small" disabled={waiting} onClick={() => void sync()}>{waiting ? 'Syncing…' : 'Sync from Battle.net'}</button>
+      {g?.sync_error && <span className="error-line small">Last sync failed: {g.sync_error}</span>}
+      {asked > 0 && !waiting && !g?.sync_error && (
+        <span className="error-line small">Asked Battle.net {at(g!.sync_requested_at!)} and heard nothing back: is the blizzard-sync function deployed with its secrets?</span>
+      )}
+    </div>
+  )
+}
+
+/** The in-game guild list, from Battle.net every hour or an officer's addon file, with who isn't on the site yet. */
 function InGameCard() {
   const { data } = useApp()
   const [all, setAll] = useState(false)
   const g = data.inGame
-  if (!g) {
+  if (!g || g.members.length === 0) {
     return (
       <div className="card">
         <h2>In-game guild</h2>
-        <p className="muted">Not brought in yet. On My characters, drop your addon file and press "Update the in-game guild list".</p>
+        <p className="muted">Not brought in yet. It comes from Battle.net every hour once the sync is switched on, or on My characters drop your addon file and press "Update the in-game guild list".</p>
+        <BattleNetSync />
       </div>
     )
   }
   const onSite = new Set(data.characters.map((c) => c.name.toLowerCase()))
   const missing = g.members.filter((m) => !onSite.has(m.name.toLowerCase()))
   const shown = (all ? g.members : missing).slice().sort((a, b) => a.rank_index - b.rank_index || a.name.localeCompare(b.name))
-  const when = new Date(g.updated_at)
   return (
     <div className="card">
       <div className="card-head">
@@ -112,12 +138,18 @@ function InGameCard() {
           <button className={all ? 'on' : ''} onClick={() => setAll(true)}>Everyone</button>
         </div>
       </div>
-      <p className="muted small">Recorded by {g.recorded_by}, {when.toLocaleDateString([], { month: 'short', day: 'numeric' })} at {when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</p>
+      <p className="muted small">
+        {g.recorded_by === 'Battle.net' ? `From Battle.net, ${at(g.updated_at)}. It syncs every hour; Blizzard updates a character when its player logs out.` : `Recorded by ${g.recorded_by}, ${at(g.updated_at)}.`}
+      </p>
+      <BattleNetSync />
       <ul className="ingame-list">
         {shown.map((m) => (
           <li key={m.name}>
-            <b className="cls-name" style={{ '--cls': classById(m.class_id)?.color } as React.CSSProperties}>{m.name}</b>
-            <span className="muted small">Level {m.level} {classById(m.class_id)?.name}</span>
+            <b className="cls-name ingame-name" style={{ '--cls': classById(m.class_id)?.color } as React.CSSProperties}>
+              {m.portrait ? <img className="ingame-portrait" src={m.portrait} alt="" loading="lazy" /> : <span className="ingame-portrait" />}
+              {m.name}
+            </b>
+            <span className="muted small">Level {m.level} {raceName(m.race ?? '')} {classById(m.class_id)?.name}</span>
             <span className="small">{m.rank}</span>
             <span className="muted small">{m.online ? 'Online now' : m.last_online_days != null ? (m.last_online_days === 0 ? 'Today' : m.last_online_days === 1 ? 'Yesterday' : `${m.last_online_days} days ago`) : ''}</span>
             {m.note && <span className="muted small">“{m.note}”</span>}

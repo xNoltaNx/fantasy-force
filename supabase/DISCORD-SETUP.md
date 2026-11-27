@@ -26,7 +26,7 @@ It uses the Discord app you already made for "Sign in with Discord", so there's 
    Two more, only if you want them:
    - `DISCORD_KOS_CHANNEL_ID`: a channel of its own for kill-on-sight posts (its id, copied as in step 4; add the bot to it if it's private). Without it they go in the events' channel.
    - `DISCORD_KOS_ROLE_ID`: a role pinged once by each new kill-on-sight mark, say `@PvP` (**Server Settings** > **Roles**, right-click the role > **Copy Role ID**). Turn on **Allow anyone to @mention this role** in the role's settings, or the ping shows but notifies nobody.
-7. **Deploy it.** In the GitHub repo, open the **Actions** tab, pick **Deploy the Discord bot** on the left, press **Run workflow**, then the green **Run workflow**. Wait for the green tick (a couple of minutes).
+7. **Deploy it.** In the GitHub repo, open the **Actions** tab, pick **Deploy the Discord bot and Battle.net sync** on the left, press **Run workflow**, then the green **Run workflow**. Wait for the green tick (a couple of minutes).
 8. **Connect the buttons.** Back in the Developer Portal's **General Information** page, paste this into **Interactions Endpoint URL** and press **Save Changes**:
    `https://nwxgcmcgmsvbnvolthrd.supabase.co/functions/v1/discord-interactions`
    Discord checks it straight away. If it says it can't verify the URL, step 6 or 7 isn't finished yet.

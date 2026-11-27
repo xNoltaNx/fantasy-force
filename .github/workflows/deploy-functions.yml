@@ -1,4 +1,4 @@
-name: Deploy the Discord bot
+name: Deploy the Discord bot and Battle.net sync
 
 # Puts the Edge Functions in supabase/functions on Supabase whenever they change on master.
 # Needs the repository secret SUPABASE_ACCESS_TOKEN (Settings > Secrets and variables > Actions > Secrets)
@@ -45,3 +45,4 @@ jobs:
           # --yes: the CLI asks before deploying and a workflow can't answer.
           supabase functions deploy discord-interactions --project-ref "$ref" --no-verify-jwt --yes
           supabase functions deploy discord-announce --project-ref "$ref" --no-verify-jwt --yes
+          supabase functions deploy blizzard-sync --project-ref "$ref" --no-verify-jwt --yes

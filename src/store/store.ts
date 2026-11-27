@@ -108,6 +108,8 @@ export interface Store {
   /** Add or update a member's characters from the addon's file, matched by name; their main stays their main. */
   importCharacters(memberId: string, chars: ImportedCharacter[]): Promise<void>
   saveInGameRoster(r: InGameRoster): Promise<void>
+  /** Ask the hourly Battle.net sync to run now (officers; at most once a minute). */
+  syncBattleNet(): Promise<void>
   saveBank(b: GuildBank): Promise<void>
   /** Add raids from the addon; a night already on the site is joined with the new recording (mergeRaid). */
   importRaids(raids: Raid[]): Promise<void>

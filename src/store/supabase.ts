@@ -128,6 +128,10 @@ export class SupabaseStore implements Store {
     await this.ok(this.db.from('ingame_roster').upsert({ id: 1, ...r }))
   }
 
+  async syncBattleNet() {
+    await this.ok(this.db.rpc('blizzard_sync_now'))
+  }
+
   async saveBank(b: Parameters<Store['saveBank']>[0]) {
     await this.ok(this.db.from('guild_bank').upsert({ id: 1, ...b }))
   }

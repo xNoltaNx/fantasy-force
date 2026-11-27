@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest'
 
 const dir = dirname(fileURLToPath(import.meta.url))
 const read = (f: string) => readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n')
-const section = (sql: string) => sql.slice(sql.indexOf('-- ---------- Discord bot ----------'), sql.indexOf('-- ---------- End of Discord bot ----------'))
+const between = (sql: string, name: string) => sql.slice(sql.indexOf(`-- ---------- ${name} ----------`), sql.indexOf(`-- ---------- End of ${name} ----------`))
+const section = (sql: string) => between(sql, 'Discord bot')
+const syncSection = (sql: string) => between(sql, 'Battle.net sync')
 
 describe('the Discord SQL', () => {
   const bot = read('discord-bot.sql')
@@ -18,14 +20,20 @@ describe('the Discord SQL', () => {
     expect(section(schema)).toBe(section(bot))
   })
 
+  it('has the Battle.net sync the same in schema.sql and blizzard-sync.sql', () => {
+    expect(syncSection(read('blizzard-sync.sql')).length).toBeGreaterThan(1000)
+    expect(syncSection(schema)).toBe(syncSection(read('blizzard-sync.sql')))
+  })
+
   it('has, for every SQL function the Edge Functions call, a definition that only the service key may run', () => {
     const shared = join(dir, 'functions', '_shared')
     const ts = readdirSync(shared).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).map((f) => readFileSync(join(shared, f), 'utf8')).join('\n')
     const called = [...new Set([...ts.matchAll(/rpc(?:<[^>]*>)?\('(\w+)'/g)].map((m) => m[1]!))]
     expect(called.length).toBeGreaterThan(5)
-    const grant = /grant execute on function ([\s\S]*?) to service_role;/.exec(section(bot))?.[1] ?? ''
+    const sql = section(bot) + syncSection(read('blizzard-sync.sql'))
+    const grant = [...sql.matchAll(/grant execute on function ([\s\S]*?) to service_role;/g)].map((m) => m[1]).join(',')
     for (const name of called) {
-      expect(section(bot), name).toContain(`create or replace function public.${name}(`)
+      expect(sql, name).toContain(`create or replace function public.${name}(`)
       expect(grant, name).toContain(`public.${name}(`)
     }
   })

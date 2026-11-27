@@ -1,8 +1,9 @@
-// Both functions' wiring from the Edge Function's environment (Supabase dashboard: Edge Functions > Secrets).
-// SUPABASE_URL and the service key are there on their own; the DISCORD_* ones the Director adds
+// The functions' wiring from the Edge Function's environment (Supabase dashboard: Edge Functions > Secrets).
+// SUPABASE_URL and the service key are there on their own; the DISCORD_* and BLIZZARD_* ones the Director adds
 // (DISCORD_KOS_CHANNEL_ID and DISCORD_KOS_ROLE_ID only if wanted).
 
 import type { AnnounceDeps } from './announce.ts'
+import type { BlizzardDeps } from './blizzard.ts'
 import type { InteractionDeps } from './interactions.ts'
 import { discordApi, serviceKey, supabaseDb, type Fetch } from './rest.ts'
 
@@ -45,6 +46,17 @@ export function interactionDeps(env: Env, fetchFn: Fetch): InteractionDeps {
     applicationId: env('DISCORD_APPLICATION_ID')?.trim() || undefined,
     db: db(env, fetchFn),
     siteUrl: env('SITE_URL')?.trim() || DEFAULT_SITE_URL,
+    log,
+  }
+}
+
+export function blizzardDeps(env: Env, fetchFn: Fetch): BlizzardDeps {
+  return {
+    db: db(env, fetchFn),
+    fetch: fetchFn,
+    clientId: need(env, 'BLIZZARD_CLIENT_ID'),
+    clientSecret: need(env, 'BLIZZARD_CLIENT_SECRET'),
+    now: () => Date.now(),
     log,
   }
 }
