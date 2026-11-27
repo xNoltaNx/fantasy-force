@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Availability, Character, Guild, GuildBank, GuildData, GuildEvent, InGameRoster, KosKill, KosMark, Member, OfficerNote, Raid, Rank, Signup, Viewer } from '../types'
-import { mergeImport, mergeRaid, viewerFrom, type KillInput, type Store } from './store'
+import { mergeImport, mergeRaid, viewerFrom, type KillInput, type MemberPatch, type Store } from './store'
 
 // The live site: Supabase holds the data, Discord signs people in, and the row rules in
 // supabase/schema.sql decide who may read and change what. Nothing here is trusted for that.
@@ -71,8 +71,14 @@ export class SupabaseStore implements Store {
     return { guild: guilds[0], ranks, members, characters, availability, events, signups, officerNotes, inGame: inGame[0] ?? null, bank: bank[0] ?? null, raids, kos, kosKills }
   }
 
-  async updateMember(memberId: string, patch: object) {
-    await this.ok(this.db.from('members').update(patch).eq('id', memberId))
+  async updateMember(memberId: string, patch: MemberPatch) {
+    // Ask for the row back: the database's rules can quietly change nothing (or keep a rank), and then we say so.
+    const rows = await this.ok(this.db.from('members').update(patch).eq('id', memberId).select('id, rank_id'))
+    const row = (rows as { id: string; rank_id: number | null }[] | null)?.[0]
+    if (!row) throw new Error("That change wasn't saved: the database didn't let you edit this member. Try signing out and back in.")
+    if ('rank_id' in patch && row.rank_id !== patch.rank_id) {
+      throw new Error("The rank wasn't changed: the database kept the old one. Only officers can change ranks, and nobody their own.")
+    }
   }
 
   async removeMember(memberId: string) {
