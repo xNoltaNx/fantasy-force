@@ -17,6 +17,7 @@
   --peach: #ffb38a;
   --good: #2e9e6e;
   --discord: #5865f2;
+  --bnet: #1170d9; /* Battle.net blue, deep enough for white text */
   --rainbow: linear-gradient(90deg, #f27ba0, #ffb38a, #f4d06f, #8fd9b6, #7ec4ea, #b7a1e6);
   --on-accent: #ffffff;
   --shadow: rgba(74, 51, 64, 0.05);
@@ -124,6 +125,11 @@ textarea { resize: vertical; width: 100%; }
 .button.ghost:hover { border-color: var(--accent); filter: none; }
 .button.small { padding: 0.2rem 0.7rem; font-size: 0.88rem; }
 .button.discord { background: var(--discord); color: #fff; }
+.button.bnet { background: var(--bnet); color: #fff; }
+.button.bnet:disabled { opacity: 0.6; cursor: default; }
+.bnet-logo { flex: none; vertical-align: -2px; }
+.bnet-text { color: var(--bnet); white-space: nowrap; }
+.tag.bnet-tag { display: inline-flex; align-items: center; gap: 0.25rem; color: #fff; background: var(--bnet); border-color: var(--bnet); }
 .discord-mark { display: inline-flex; vertical-align: middle; margin-left: 0.5rem; color: var(--muted); opacity: 0.45; cursor: help; }
 .discord-mark.on { color: var(--discord); opacity: 1; }
 .button:disabled { opacity: 0.4; cursor: default; filter: none; }

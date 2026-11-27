@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../app'
-import { CharLine, charsOf } from '../bits'
+import { BattleNetLogo, CharLine, charsOf } from '../bits'
 import { store } from '../store'
 import type { Character, Profession } from '../types'
 import { myTimeZone, zoneChoices, zoneLabel } from '../week'
@@ -41,7 +41,7 @@ export function MyCharacters({ memberId }: { memberId?: string }) {
           {chars.map((c) => (
             <li key={c.id} className="char-edit">
               <CharLine c={c} race />
-              {c.bnet_id ? <span className="tag" title="Battle.net says this character is yours">Battle.net ✓</span> : null}
+              {c.bnet_id ? <span className="tag bnet-tag" title="Battle.net says this character is yours"><BattleNetLogo size={12} /> Linked</span> : null}
               {c.is_main ? <span className="tag">Main</span> : <button className="button ghost small" onClick={() => act(() => store.setMain(m.id, c.id))}>Make main</button>}
               <button className="button ghost small" onClick={() => setEditing(c)}>Edit</button>
               <button className="button ghost small" onClick={() => confirm(`Remove ${c.name}?`) && act(() => store.deleteCharacter(c.id))}>Remove</button>
@@ -84,8 +84,8 @@ function BattleNetLink({ chars }: { chars: Character[] }) {
   return (
     <div className="card">
       <div className="card-head">
-        <h2>Battle.net</h2>
-        <button className="button" onClick={() => void act(() => store.linkBattleNet())}>{linked.length ? 'Link again' : 'Link Battle.net'}</button>
+        <h2 className="row"><BattleNetLogo size={22} /> Battle.net</h2>
+        <button className="button bnet" onClick={() => void act(() => store.linkBattleNet())}><BattleNetLogo size={18} />{linked.length ? 'Link again' : 'Link Battle.net'}</button>
       </div>
       {outcome && LINK_OUTCOMES[outcome] && <p className={outcome === 'linked' ? 'notice-line' : 'error-line'}>{LINK_OUTCOMES[outcome]}</p>}
       {linked.length ? (

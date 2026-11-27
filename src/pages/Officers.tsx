@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../app'
-import { Avatar, CharLine, charsOf } from '../bits'
+import { Avatar, BattleNetLogo, CharLine, charsOf } from '../bits'
 import { store } from '../store'
 import type { Guild, Member, Rank } from '../types'
 import { classById, raceName, RULESETS } from '../wow'
@@ -103,7 +103,7 @@ function BattleNetSync() {
   }
   return (
     <div className="bnet-sync">
-      <button className="button ghost small" disabled={waiting} onClick={() => void sync()}>{waiting ? 'Syncing…' : 'Sync from Battle.net'}</button>
+      <button className="button bnet small" disabled={waiting} onClick={() => void sync()}><BattleNetLogo size={14} />{waiting ? 'Syncing…' : 'Sync from Battle.net'}</button>
       {g?.sync_error && <span className="error-line small">Last sync failed: {g.sync_error}</span>}
       {asked > 0 && !waiting && !g?.sync_error && (
         <span className="error-line small">Asked Battle.net {at(g!.sync_requested_at!)} and heard nothing back: is the blizzard-sync function deployed with its secrets?</span>

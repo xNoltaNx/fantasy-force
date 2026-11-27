@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../app'
-import { Avatar, CharLine, charsOf, rankName, unclaimed } from '../bits'
+import { Avatar, BattleNetLogo, CharLine, charsOf, rankName, unclaimed } from '../bits'
 import { localTimeIn } from '../week'
 import { CLASSES, classById, raceName, ROLES } from '../wow'
 
@@ -122,7 +122,7 @@ function NotOnSite({ q, cls }: { q: string; cls: string }) {
   return (
     <div className="card not-on-site">
       <h2>In the guild, not on the site yet <span className="muted small">{shown.length === all.length ? all.length : `${shown.length} of ${all.length}`}</span></h2>
-      <p className="muted small">From Battle.net. They show up as members once they sign in with Discord and press <b>Link Battle.net</b> on My characters.</p>
+      <p className="muted small">From Battle.net. They show up as members once they sign in with Discord and press <b className="bnet-text"><BattleNetLogo size={13} /> Link Battle.net</b> on My characters.</p>
       <ul className="ingame-list">
         {shown.map((m) => (
           <li key={m.name}>
