@@ -1371,13 +1371,28 @@ end
 
 function view.isEmpty() return next(T.all()) == nil end
 
+-- The whisper Whisper writes, for the player to edit before Enter: what they have, and what it's for.
+--   ask: "I have [Peacebloom] for your Alchemy ask"; use: "Do you need [Peacebloom] for your Alchemy?";
+--   stock: "I have [Major Healing Potion] for the raid supplies"; reagent: "I have [Golden Sansam] for the raid's
+--   [Major Healing Potion]"
+function T.whisperText(item, why)
+  why = why or {}
+  local it = ui.itemText(item, T.name(item))
+  local prof = str(why.prof)
+  if why.kind == "ask" then return "I have " .. it .. " for your " .. (prof ~= "" and (prof .. " ") or "") .. "ask" end
+  if why.kind == "stock" then return "I have " .. it .. " for the raid supplies" end
+  if why.kind == "reagent" and why.goal then return "I have " .. it .. " for the raid's " .. ui.itemText(why.goal, T.name(why.goal)) end
+  return "Do you need " .. it .. (prof ~= "" and (" for your " .. prof) or "") .. "?"
+end
+
 -- Whisper someone, or (mailbox open) mail them the item now: count of it (0: all you carry), why saying what for.
+-- Both are icons (a speech bubble, an envelope), named in their tooltips.
 function T.sendButton(name, item, count, why)
   local me = initDB().characters[name] ~= nil
   if T.mailOpen() then
     local carry = T.carrying(item)
     local n = count > 0 and math.min(count, carry) or carry
-    return { label = "Mail", enabled = not me and n > 0, width = 52,
+    return { label = "Mail", icon = ui.MAIL_ICON, enabled = not me and n > 0,
       tip = n > 0 and ("Mails " .. name .. " " .. n .. " " .. T.name(item) .. " now.") or "You carry none.",
       onClick = function()
         T.send(name, { { item = item, n = n, kind = why and why.kind or "use", prof = why and why.prof,
@@ -1387,9 +1402,10 @@ function T.sendButton(name, item, count, why)
       end }
   end
   local online = x.onlineNames()[name]
-  return { label = "Whisper", enabled = online and not me, width = 58,
-    tip = me and "That's you." or (online and "Whisper " .. name or name .. " is offline. Open a mailbox to mail it."),
-    onClick = function() x.whisper(name) end }
+  return { label = "Whisper", icon = ui.WHISPER_ICON, enabled = online and not me,
+    tip = me and "That's you." or (online and ("To " .. name .. ", already written: edit it, then press Enter.")
+      or (name .. " is offline. Open a mailbox to mail it.")),
+    onClick = function() x.whisper(name, T.whisperText(item, why)) end }
 end
 
 -- The picked item on the right: who's saving it, the raid supplies it goes into, the guild's crafters who use it,

@@ -64,7 +64,10 @@ local function mk(name, class, guid, extra)
 end
 
 local function shown(f) return f and f._shown and true or false end
-local function plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")) end
+-- text as the player reads it: no colours, inline icons or link codes
+local function plain(s)
+  return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|H.-|h", ""):gsub("|h", ""))
+end
 
 local A = mk("Azujin Rimetusk", "SHAMAN", "Player-1-A", { rankIndex = 1 })
 local B = mk("Grukka Bonesaw", "WARRIOR", "Player-1-B")
@@ -77,7 +80,9 @@ run(30)
 for _, c in ipairs(clients) do c.ns.titheData.supplies = {} end
 local ui = A.ns.ff.ui
 
--- Grukka carries 12 Peacebloom and asks for 40; Azujin (an officer) wants 10 Major Healing Potions for the raid
+-- Grukka (Alchemy) carries 12 Peacebloom and asks for 40; Azujin (an officer) wants 10 Major Healing Potions for
+-- the raid
+B.db().characters["Grukka Bonesaw"].professions = { { name = "Alchemy", skill = 100, max = 300 } }
 B.opts.bags = { [0] = { { id = 2447, count = 12 } } }
 B.fire("BAG_UPDATE_DELAYED")
 run(15)
@@ -200,3 +205,86 @@ for _, r in ipairs(bv.rows) do
   end
 end
 ui.sortBy(bv, "name")
+
+-- ---------------------------------------- the detail pane: icons, and whispers that start written --
+-- Whisper is a speech bubble and Mail an envelope (their tooltips say which), so a full name fits beside them;
+-- a whisper opens the chat line with a message and the item's link already in it, to edit before Enter.
+local BUBBLE, ENVELOPE = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", "Interface\\Icons\\INV_Letter_15"
+local function detailLine(w, text)
+  for _, l in ipairs(w.detail.lines) do
+    if shown(l.text) and plain(l.text._text):find(text, 1, true) then return l end
+  end
+end
+local function tipOf(f)
+  local tt = A.env.GameTooltip
+  tt._text = nil
+  f._scripts.OnEnter(f)
+  return tt._text, table.concat(tt._lines or {}, " ")
+end
+local function written() return plain(A.ns.AccentChat.describeLine()) end
+
+-- Tithe: Grukka (Alchemy) is saving Peacebloom
+A.slash("tithe")
+tv.master = tv.ASKS
+tv.pick = nil
+ui.render(tv)
+check(tv.detail.top and tv.detail.top.name == "Peacebloom", "Saving for shows Peacebloom")
+local saver = detailLine(tv, "Grukka Bonesaw")
+check(saver and not shown(saver.button) and shown(saver.iconButton) and saver.iconButton.icon._texture == BUBBLE,
+  "Whisper is a speech bubble: " .. tostring(saver and saver.iconButton and saver.iconButton.icon._texture))
+check(tipOf(saver.iconButton) == "Whisper", "its tooltip says Whisper")
+check(saver.text._w >= 130, "the name gets the room: " .. tostring(saver.text._w))
+FakeGame.click(A, saver.iconButton)
+check(written() == "/w Grukka Bonesaw I have [Peacebloom] for your Alchemy ask",
+  "the whisper starts written, the item linked: " .. tostring(written()))
+A.ns.AccentChat.line.close()
+A.openMail()
+run(1)
+ui.render(tv)
+saver = detailLine(tv, "Grukka Bonesaw")
+check(saver and shown(saver.iconButton) and saver.iconButton.icon._texture == ENVELOPE and tipOf(saver.iconButton) == "Mail",
+  "at a mailbox, Mail is an envelope")
+A.closeMail()
+ui.render(tv)
+
+-- Crafting: Grukka (online) and 24 others can make Major Healing Potions
+local POTION_KEY = A.ns.ff.asks.keyOf("Alchemy", { item = 13446 })
+local crafters = A.db().shared.crafters
+crafters["Grukka Bonesaw"] = { class = "WARRIOR", professions = { Alchemy = { skill = 300, recipes = { { item = 13446 } } } } }
+for i = 1, 24 do
+  crafters["Crafter " .. string.char(64 + i) .. "ardwell"] = { class = "MAGE",
+    professions = { Alchemy = { skill = 250 + i, recipes = { { item = 13446 } } } } }
+end
+ui.crafts = nil
+A.slash("crafts")
+local cv = A.ns.ff.panel.views.Crafts
+cv.master = "Alchemy"
+cv.pick = POTION_KEY
+ui.render(cv)
+check(cv.detail.top and cv.detail.top.name == "Major Healing Potion", "the potion is picked")
+local heading = detailLine(cv, "Crafters")
+check(heading and plain(heading.a._text) == "Level" and plain(heading.b._text) == "Skill" and not shown(heading.button),
+  "the crafters' heading: Level and Skill, nothing beside them")
+check(detailLine(cv, "Want it made?") and shown(detailLine(cv, "Want it made?").button)
+  and detailLine(cv, "Want it made?").button.spec.label == "Request", "Request has a line of its own, above the crafters")
+local grukka = detailLine(cv, "Grukka Bonesaw")
+check(grukka and shown(grukka.iconButton) and grukka.iconButton.icon._texture == BUBBLE and tipOf(grukka.iconButton) == "Whisper",
+  "a crafter's Whisper is the speech bubble")
+check(grukka.text._w >= 130, "and a full name fits: " .. tostring(grukka.text._w))
+FakeGame.click(A, grukka.iconButton)
+check(written() == "/w Grukka Bonesaw Could you make [Major Healing Potion]?", "asking them, written: " .. tostring(written()))
+A.ns.AccentChat.line.close()
+-- Grukka asks for 10; Azujin (who knows it too) sees the request and whispers him
+local ok =B.ns.ff.asks.create({ key = POTION_KEY, prof = "Alchemy", item = 13446 }, 10, true)
+check(ok, "Grukka asks for 10 Major Healing Potions")
+run(10)
+cv.master = A.ns.ff.asks.REQ
+ui.render(cv)
+local asker = detailLine(cv, "Grukka Bonesaw")
+check(asker and shown(asker.iconButton) and asker.iconButton.icon._texture == BUBBLE, "the asker's Whisper is the speech bubble")
+FakeGame.click(A, asker.iconButton)
+check(written() == "/w Grukka Bonesaw I can make [Major Healing Potion] x10 for you.", "offering to make it, written: "
+  .. tostring(written()))
+A.ns.AccentChat.line.close()
+cv.master = "Alchemy"
+ui.render(cv)

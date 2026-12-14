@@ -2130,8 +2130,15 @@ local function linkInChat(link)
   if type(link) == "string" and A and A.insertLink then pcall(A.insertLink, link) end
 end
 
-local function whisper(name)
-  if type(name) == "string" and name ~= "" then chatLine("WHISPER", name, "") end
+-- A whisper to name on the addon's chat line, text (a message, links in it) already written for the player to
+-- edit before Enter.
+local function whisper(name, text)
+  if type(name) == "string" and name ~= "" then chatLine("WHISPER", name, text or "") end
+end
+
+-- An item as it goes in a written message: its link, else its name in brackets.
+function ui.itemText(id, name)
+  return (id and itemLink(id)) or ("[" .. str(name or (id and itemName(id)) or "?") .. "]")
 end
 
 local function shiftDown()
@@ -3090,8 +3097,12 @@ end
 
 -- the detail pane: a big icon (the item's tooltip on hover, shift-click links it), the name in its quality
 -- colour, a grey line under it, then lines: headings, and lines with an icon, a name, two small right-hand
--- columns and a button. The wheel scrolls lines that don't fit.
+-- columns and a button (an icon alone for Whisper and Mail, the actions repeated on every row). The wheel
+-- scrolls lines that don't fit.
 ui.DETAIL_LINES = 16
+ui.DETAIL_ICON = 18 -- an icon button's size
+ui.WHISPER_ICON = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up" -- the chat menu's speech bubble
+ui.MAIL_ICON = "Interface\\Icons\\INV_Letter_15" -- the letter on the minimap's mail notice
 function ui.makeDetail(w, host)
   local d = { x = w.width - 238, offset = 0, lines = {} }
   w.detail = d
@@ -3146,6 +3157,10 @@ function ui.makeDetail(w, host)
       ui.tip(l.button, function() return l.button.spec and l.button.spec.label end,
         function() return l.button.spec and l.button.spec.tip end)
     end
+    -- a button with an icon (Whisper, Mail) is the icon alone, its label the tooltip's title
+    l.iconButton = ui.iconButton(host, QUESTION_ICON, ui.DETAIL_ICON, function() return l.iconButton.spec and l.iconButton.spec.label end,
+      function() return l.iconButton.spec and l.iconButton.spec.tip end,
+      function(self) if self.spec and self.spec.onClick and self:IsEnabled() then pcall(self.spec.onClick) end end)
     d.lines[i] = l
   end
   d.none = host:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -3153,7 +3168,8 @@ function ui.makeDetail(w, host)
 end
 
 -- top = { item, spell, icon, name, color = { r, g, b }, sub, link, lines = { { head, icon, text, a, b,
--- color = "GRAY", button = { label, onClick, tip, enabled } } } }, or nil (then none, e.g. "Pick a recipe.").
+-- color = "GRAY", button = { label, onClick, tip, enabled, width, icon (drawn as the icon alone) } } } }, or nil
+-- (then none, e.g. "Pick a recipe.").
 function ui.drawDetail(w, top, none)
   local d = w.detail
   if not d then return end
@@ -3180,14 +3196,18 @@ function ui.drawDetail(w, top, none)
     d.wheel:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, y)
     d.wheel:SetSize(232, room * 20)
   end
+  local R = x + 228 -- the right edge of the lines' buttons
   for i, l in ipairs(d.lines) do
     local spec = i <= room and lines[d.offset + i]
     local ly = y - (i - 1) * 20
+    local btn = spec and spec.button
+    local iconBtn = btn and btn.icon and l.iconButton
     show(l.icon, spec and spec.icon)
     show(l.text, spec)
     show(l.a, spec and spec.a)
     show(l.b, spec and spec.b)
-    show(l.button, spec and spec.button)
+    show(l.button, btn and not iconBtn)
+    show(l.iconButton, iconBtn)
     if spec then
       local tx = x + (spec.icon and 22 or 0)
       if spec.icon then
@@ -3197,25 +3217,38 @@ function ui.drawDetail(w, top, none)
       end
       l.text:ClearAllPoints()
       l.text:SetPoint("TOPLEFT", w.frame, "TOPLEFT", tx, ly - 4)
-      local bw = spec.button and (spec.button.width or 58) or 0
-      l.text:SetWidth((spec.a and 104 or spec.button and (224 - bw) or 230) - (tx - x))
+      local bw = btn and (iconBtn and ui.DETAIL_ICON or btn.width or 58) or 0
+      -- the text runs up to the first thing on its right: column a, else b, else the button
+      local textRight = spec.a and (R - 56 - 34) or spec.b and (R - 24 - 34) or btn and (R - bw - 4) or (R + 2)
+      l.text:SetWidth(textRight - tx)
       l.text:SetText(spec.text or "")
       l.text:SetTextColor(gameColor(spec.head and "NORMAL" or spec.color or "HIGHLIGHT"))
-      for _, col in ipairs({ { l.a, spec.a, 130 }, { l.b, spec.b, 162 } }) do
+      -- a and b right-aligned, leaving room on their right for an icon button
+      for _, col in ipairs({ { l.a, spec.a, R - 56 }, { l.b, spec.b, R - 24 } }) do
         if col[2] then
           col[1]:ClearAllPoints()
-          col[1]:SetPoint("TOPRIGHT", w.frame, "TOPLEFT", x + col[3], ly - 4)
+          col[1]:SetPoint("TOPRIGHT", w.frame, "TOPLEFT", col[3], ly - 4)
           col[1]:SetText(col[2])
           col[1]:SetTextColor(gameColor(spec.head and "GRAY" or "HIGHLIGHT"))
         end
       end
-      if l.button and spec.button then
-        l.button.spec = spec.button
-        l.button.text:SetText(spec.button.label)
+      if iconBtn then
+        iconBtn.spec = btn
+        iconBtn.icon:SetTexture(btn.icon)
+        iconBtn.hl:SetTexture(btn.icon)
+        iconBtn:ClearAllPoints()
+        iconBtn:SetPoint("TOPLEFT", w.frame, "TOPLEFT", R - bw, ly - 1)
+        local off = btn.enabled == false
+        if off then iconBtn:Disable() else iconBtn:Enable() end
+        try(iconBtn.icon.SetDesaturated, iconBtn.icon, off)
+        iconBtn.icon:SetAlpha(off and 0.4 or 1)
+      elseif l.button and btn then
+        l.button.spec = btn
+        l.button.text:SetText(btn.label)
         l.button:SetWidth(bw)
         l.button:ClearAllPoints()
-        l.button:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x + 228 - bw, ly)
-        if spec.button.enabled == false then l.button:Disable() else l.button:Enable() end
+        l.button:SetPoint("TOPLEFT", w.frame, "TOPLEFT", R - bw, ly)
+        if btn.enabled == false then l.button:Disable() else l.button:Enable() end
       end
     end
   end
@@ -3532,7 +3565,7 @@ end
 
 -- The prefilled whisper to the keeper: "Hi! Could I have [Runecloth] x1?"
 function bankWindow.askText(id, name)
-  return "Hi! Could I have " .. (itemLink(id) or ("[" .. str(name) .. "]")) .. " x1?"
+  return "Hi! Could I have " .. ui.itemText(id, name) .. " x1?"
 end
 
 -- The picked item on the right.
@@ -3917,18 +3950,23 @@ function craftsWindow.describe(w, e)
     lines[#lines + 1] = { text = gameColor("GREEN", true) .. "Requested|r" .. (num(mine.qty, 1) > 1 and (" x" .. mine.qty) or ""),
       button = { label = "Cancel", tip = "Take your request off everyone's list.", onClick = function() asks.set(id, "cancelled") end } }
     lines[#lines + 1] = { text = mine.claimer and (mine.claimer .. " will make it") or "Waiting for a crafter", color = "GRAY" }
+  elseif others then
+    -- Request where Cancel shows once asked, so the crafters' heading keeps its columns' place
+    lines[#lines + 1] = { text = "Want it made?", color = "GRAY", button = { label = "Request",
+      tip = "Ask the guild's crafters to make it for you.", onClick = function() craftsWindow.openForm(w, e) end } }
   end
-  lines[#lines + 1] = { head = true, text = "Crafters", a = "Lvl", b = "Skill",
-    button = (others and not asked) and { label = "Request", tip = "Ask the guild's crafters to make it for you.",
-      onClick = function() craftsWindow.openForm(w, e) end } or nil }
+  lines[#lines + 1] = { head = true, text = "Crafters", a = "Level", b = "Skill" }
+  -- the whisper Whisper writes: "Could you make [Thorium Grenade] x10?" (the count when you've asked for some)
+  local ask = "Could you make " .. (recipeLink(e) or ui.itemText(nil, recipeName(e)))
+    .. ((asked and num(mine.qty, 1) > 1) and (" x" .. mine.qty) or "")
   for _, c in ipairs(craftsWindow.who(e, onlineNames(), ui.crafts and ui.crafts.groups or {})) do
     local color = c.online and classHex(c.class) or gameColor(c.via and "HIGHLIGHT" or "GRAY", true)
     local lvl = craftsWindow.level(c.name)
     lines[#lines + 1] = { text = ((c.online or c.via) and ONLINE_ICON or "") .. color .. c.name .. "|r",
       a = lvl and tostring(lvl) or "", b = tostring(c.skill), crafter = c,
-      button = { label = "Whisper", enabled = (c.online or c.via) and c.name ~= readName() and true or false,
-        tip = c.via and ("On " .. c.via .. ", online") or (not c.online and "Offline" or nil),
-        onClick = function() whisper(c.via or c.name) end } }
+      button = { label = "Whisper", icon = ui.WHISPER_ICON, enabled = (c.online or c.via) and c.name ~= readName() and true or false,
+        tip = c.via and ("On " .. c.via .. ", online") or (not c.online and "Offline" or ("To " .. c.name .. ", already written: edit it, then press Enter.")),
+        onClick = function() whisper(c.via or c.name, ask .. (c.via and (" on " .. c.name) or "") .. "?") end } }
   end
   return { item = e.item, spell = e.id, icon = recipeIcon(e), name = recipeName(e), link = recipeLink(e),
     color = e.item and { itemQualityColor(e.item) } or nil, sub = e.prof .. ", " .. craftsWindow.category(e), lines = lines }
@@ -4078,9 +4116,16 @@ function craftsWindow.describeRequest(w, d)
   local facts = craftsWindow.requestFacts(r)
   local lines = {}
   local asker = (online[r.asker] and ONLINE_ICON or "") .. classHex(r.class) .. r.asker .. "|r"
+  -- the whisper Whisper writes: an offer when you can make it, else a start on a question
+  local it = (recipeLink(e) or ui.itemText(nil, d.name)) .. (num(r.qty, 1) > 1 and (" x" .. r.qty) or "")
+  local canMake = false
+  for _, c in ipairs(e.crafters or {}) do if c.own then canMake = true end end
+  local text = canMake and ("I can make " .. it .. " for you.") or ("About your request for " .. it .. ": ")
   lines[#lines + 1] = { text = d.mine and ("Asked by " .. asker) or asker,
-    button = not d.mine and { label = "Whisper", enabled = (online[r.asker] and r.asker ~= readName()) and true or false,
-      tip = not online[r.asker] and "Offline" or nil, onClick = function() whisper(r.asker) end } or nil }
+    button = not d.mine and { label = "Whisper", icon = ui.WHISPER_ICON,
+      enabled = (online[r.asker] and r.asker ~= readName()) and true or false,
+      tip = not online[r.asker] and "Offline" or ("To " .. r.asker .. ", already written: edit it, then press Enter."),
+      onClick = function() whisper(r.asker, text) end } or nil }
   lines[#lines + 1] = { text = facts[2] }
   if str(r.note) ~= "" then lines[#lines + 1] = { text = "\"" .. r.note .. "\"", color = "GRAY" } end
   if r.to and r.state == "open" then
@@ -5645,6 +5690,7 @@ function ui.iconButton(parent, texture, size, title, text, onClick)
   hl:SetAllPoints()
   hl:SetTexture(texture)
   try(hl.SetBlendMode, hl, "ADD")
+  b.hl = hl
   b:SetScript("OnClick", function(self) pcall(onClick, self) end)
   ui.tip(b, title, text)
   return b
