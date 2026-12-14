@@ -763,8 +763,11 @@ function T.send(name, items, done, tries)
   if type(pickup) ~= "function" or type(ClickSendMailItemButton) ~= "function" or type(SendMail) ~= "function" then
     return fail("this game doesn't let addons send mail.")
   end
-  -- the Send Mail page, so you see it go (the game's own code run only when it isn't showing already)
-  if type(MailFrameTab_OnClick) == "function" and not (type(SendMailFrame) == "table" and ui.visible(SendMailFrame)) then
+  -- the Send Mail page, so you see it go: the game's own code, run only when it isn't showing already, and never on
+  -- Forever's controller interface (the game's code run from ours leaves the controller tainted; ui.padClient)
+  local pad = type(ui.padClient) == "function" and ui.padClient()
+  if not pad and type(MailFrameTab_OnClick) == "function"
+    and not (type(SendMailFrame) == "table" and ui.visible(SendMailFrame)) then
     pcall(MailFrameTab_OnClick, nil, 2)
   end
   local max = num(ATTACHMENTS_MAX_SEND, 12)
@@ -810,40 +813,112 @@ function T.send(name, items, done, tries)
     if got > 0 then put[#put + 1] = { item = e.item, n = got, kind = e.kind, prof = e.prof, goal = e.goal, ask = e.ask } end
   end
   if #put == 0 then return fail("none of it is in your bags now.") end
-  local lines = {}
-  for _, e in ipairs(put) do lines[#lines + 1] = e.n .. " " .. T.name(e.item) .. ": " .. T.whyText(e) end
-  lines[#lines + 1] = "From " .. readName() .. ", by Fantasy Force's Tithe."
-  local subject = "Tithe: " .. T.name(put[1].item) .. (#put > 1 and (" and " .. (#put - 1) .. " more") or "")
-  T.sending = { name = name, put = put, done = done, capped = capped }
+  local p = { name = name, put = put, done = done, capped = capped }
+  T.sending = p
   -- the game takes a moment to put the items in
   after(0.3, function()
-    local p = T.sending
-    if not p or p.name ~= name then return end
-    try(SendMailNameEditBox.SetText, SendMailNameEditBox, name)
-    if type(SendMailSubjectEditBox) == "table" then try(SendMailSubjectEditBox.SetText, SendMailSubjectEditBox, subject) end
-    local ok = pcall(SendMail, name, subject, table.concat(lines, "\n"))
-    if not ok then
+    if T.sending ~= p then return end
+    local ok, why = pcall(T.sendNow, p)
+    if not ok or why then
+      T.unnoteSent(p)
       T.sending = nil
-      done(false, "the game wouldn't send it.")
+      done(false, ok and why or "the game wouldn't send it.")
+      T.drawMail()
     end
   end)
   return true
 end
 
--- The game's answer to a mail we sent.
-function T.mailSent(ok)
+-- What the send form holds: [item] = count. GetSendMailItem gives name, item id, icon, count (older clients: name,
+-- icon, count; matched to the item by name).
+function T.attached(put)
+  local out, max = {}, num(ATTACHMENTS_MAX_SEND, 12)
+  for i = 1, max do
+    local a, b, c, d = try(GetSendMailItem, i)
+    if a ~= nil then
+      local item, count = tonumber(b), num(d, 1)
+      if not item then
+        count = num(c, 1)
+        for _, e in ipairs(put) do if T.name(e.item) == a then item = e.item end end
+      end
+      if item then out[item] = (out[item] or 0) + floor(count) end
+    end
+  end
+  return out
+end
+
+-- Sends what went in (p from T.send): only what the form really holds, no money or COD, postage checked. Counted
+-- as on its way at once (a mailbox closed before the game answers mustn't bring the same items round again); a
+-- refusal takes that back. Returns why it didn't send, or nil.
+function T.sendNow(p)
+  local inForm, put = T.attached(p.put), {}
+  for _, e in ipairs(p.put) do
+    local n = math.min(e.n, inForm[e.item] or 0)
+    if n > 0 then
+      inForm[e.item] = inForm[e.item] - n
+      local c = {}
+      for k, v in pairs(e) do c[k] = v end
+      c.n = n
+      put[#put + 1] = c
+    end
+  end
+  if #put == 0 then return "nothing went into the mail (try again)." end
+  p.put = put
+  try(SetSendMailMoney, 0)
+  try(SetSendMailCOD, 0)
+  local price, money = tonumber(try(GetSendMailPrice)), tonumber(try(GetMoney))
+  if price and money and money < price then return "not enough money for the postage." end
+  local lines = {}
+  for _, e in ipairs(put) do lines[#lines + 1] = e.n .. " " .. T.name(e.item) .. ": " .. T.whyText(e) end
+  lines[#lines + 1] = "From " .. readName() .. ", by Fantasy Force's Tithe."
+  local subject = "Tithe: " .. T.name(put[1].item) .. (#put > 1 and (" and " .. (#put - 1) .. " more") or "")
+  try(SendMailNameEditBox.SetText, SendMailNameEditBox, p.name)
+  if type(SendMailSubjectEditBox) == "table" then try(SendMailSubjectEditBox.SetText, SendMailSubjectEditBox, subject) end
+  for _, e in ipairs(put) do T.noteSent(p.name, e.item, e.n, e.ask) end
+  p.noted = true
+  local ok = pcall(SendMail, p.name, subject, table.concat(lines, "\n"))
+  if not ok then
+    T.unnoteSent(p)
+    return "the game wouldn't send it."
+  end
+  -- no answer at all (some refusals send no event): the form still holding the items means it didn't go
+  after(T.ANSWER_WAIT, function()
+    if T.sending ~= p then return end
+    local stuck = next(T.attached(p.put)) ~= nil
+    T.mailSent(not stuck, stuck and "the game didn't send it (the mail window may say why)." or nil)
+  end)
+  return nil
+end
+
+T.ANSWER_WAIT = 8
+
+-- Takes back what T.sendNow counted as on its way.
+function T.unnoteSent(p)
+  if not p.noted then return end
+  p.noted = false
+  local log = sentLog()
+  for _, e in ipairs(p.put) do
+    local s = log[sentKey(p.name, e.item)]
+    if type(s) == "table" then
+      s.n = num(s.n, 0) - e.n
+      if s.n <= 0 then log[sentKey(p.name, e.item)] = nil end
+    end
+  end
+end
+
+-- The game's answer to a mail we sent (or the wait for one running out).
+function T.mailSent(ok, why)
   local p = T.sending
   if not p or p.waiting then return end
   T.sending = nil
   if ok then
     local parts = {}
-    for _, e in ipairs(p.put) do
-      T.noteSent(p.name, e.item, e.n, e.ask)
-      parts[#parts + 1] = e.n .. " " .. (itemLink(e.item) or T.name(e.item))
-    end
+    for _, e in ipairs(p.put) do parts[#parts + 1] = e.n .. " " .. (itemLink(e.item) or T.name(e.item)) end
     print_("sent " .. p.name .. " " .. table.concat(parts, ", ") .. ".")
+  else
+    T.unnoteSent(p)
   end
-  pcall(p.done, ok, ok and nil or "the mail didn't go (the game says why).", p.capped)
+  pcall(p.done, ok, ok and nil or (why or "the mail didn't go (the game says why)."), p.capped)
   T.drawMail()
 end
 

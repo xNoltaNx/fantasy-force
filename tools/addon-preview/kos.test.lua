@@ -653,6 +653,36 @@ run(2)
 check(mp.status._text:find("Not sent", 1, true) and TA.onWay("Mira Dawnfeather", 13446) == 0, "a failed mail says so")
 A.mailFails = nil
 A.mail.attach = {}
+-- no answer from the game at all: counted as on its way while it decides; the form still holding the items after
+-- the wait means it didn't go, so it says so, takes the count back, and Send works again
+local realSend, realClick = A.env.SendMail, A.env.ClickSendMailItemButton
+A.env.SendMail = function() end
+FakeGame.click(A, mp.rows[1].send)
+run(2)
+check(TA.sending and TA.onWay("Mira Dawnfeather", 13446) == 3, "counted as on its way while the game decides")
+run(TA.ANSWER_WAIT + 1)
+check(not TA.sending and mp.status._text:find("didn't send", 1, true) and TA.onWay("Mira Dawnfeather", 13446) == 0,
+  "no answer: it says so and takes the count back: " .. tostring(mp.status._text))
+A.env.SendMail = realSend
+A.mail.attach = {}
+-- nothing went into the form: nothing sent, nothing counted
+A.env.ClickSendMailItemButton = function(i, clear)
+  if not clear then A.cursor = nil return end
+  return realClick(i, clear)
+end
+FakeGame.click(A, mp.rows[1].send)
+run(2)
+check(#A.mail.sent == 2 and mp.status._text:find("nothing went into the mail", 1, true)
+  and TA.onWay("Mira Dawnfeather", 13446) == 0, "an attachment that didn't land isn't sent or counted: " .. tostring(mp.status._text))
+A.env.ClickSendMailItemButton = realClick
+-- the mailbox closed before the game's answer: the mail still counts, so it isn't offered again
+FakeGame.click(A, mp.rows[1].send)
+run(0.35)
+A.closeMail()
+run(1)
+check(#A.mail.sent == 3 and TA.onWay("Mira Dawnfeather", 13446) == 3, "closing before the answer still counts it")
+A.openMail()
+run(1)
 A.closeMail()
 check(not shown(mp), "it closes with the mailbox")
 A.opts.bags = nil
