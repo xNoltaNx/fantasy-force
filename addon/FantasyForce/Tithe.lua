@@ -1695,6 +1695,7 @@ function T.command(rest)
   if not text then text, count = body, nil end
   if verb == "tips" then
     if args:lower() == "off" then initDB().titheTips = false else initDB().titheTips = nil end
+    ns.onSettingChanged() -- the Options switch follows
     return T.tipsOn() and "item tooltips say who an item is for." or "item tooltips no longer show the Tithe."
   elseif verb == "list" then
     local asks = T.open("ask")
