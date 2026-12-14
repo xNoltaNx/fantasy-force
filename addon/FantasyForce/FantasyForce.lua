@@ -3228,8 +3228,9 @@ end
 -- The Bank: on the left two groups, Guild (the guild bank: All, then its tabs, or a bank alt's Bags and Bank) and
 -- Mine (All mine, then each of this account's characters); its items in the middle under their categories, as a
 -- list or as bag slots (Grid), and the picked item on the right: how many and where, when it was recorded, what
--- changed since the scan before, and Ask (a whisper to the bank alt for one). At the bottom of the left list, Set
--- bank alt (or Bank alt, ticked, on the one that is).
+-- changed since the scan before, and Ask (by mail from a bank alt: a Tithe ask of the guild bank; a whisper to a
+-- guild bank's keeper). At the bottom of the left list, for officers, Set bank alt (or Bank alt, ticked, on the one
+-- that is).
 local bankWindow = ui.md({ key = "Bank", nameWidth = 236, masterKey = "bankSource", pickKey = "bankPick" })
 bankWindow.ICONS = { All = "Interface\\Icons\\INV_Box_01", Bags = "Interface\\Icons\\INV_Misc_Bag_08",
   Bank = "Interface\\Icons\\INV_Box_02", Tab = "Interface\\Icons\\INV_Misc_Bag_10", Mine = "Interface\\Icons\\INV_Misc_Bag_07" }
@@ -3289,7 +3290,8 @@ function bankWindow.build(w)
   ui.loadState(w)
   w.grid = ui.state().bankGrid and true or false
   local out = { rows = {}, filters = {}, footer = "", masters = {},
-    empty = "No bank alt yet: on the character that keeps the guild's things, press Set bank alt (bottom left)." }
+    empty = ui.canSetBankAlt() and "No bank alt yet: on the character that keeps the guild's things, press Set bank alt (bottom left)."
+      or "No bank alt yet. Ask an officer to set the bank alt." }
   local bank, mine = bankData(), bankWindow.mine()
   w.bank, w.items_ = bank, {}
   local known = { [bankWindow.MINE] = true }
@@ -3575,15 +3577,16 @@ end
 
 function bankWindow.make(w, host)
   ui.makeMasterDetail(w, host)
-  -- Set bank alt, at the bottom of the left list: the same setting as Options > Bank alt and /ff bankalt
+  -- Set bank alt, at the bottom of the left list: the same setting as Options > Bank alt and /ff bankalt (officers,
+  -- and the bank alt itself; ui.askBankAlt asks first)
   w.altButton = ui.stockButton(host, 20)
   if w.altButton then
     w.altButton:SetWidth(150)
     w.altButton:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 6, 24)
-    w.altButton:SetScript("OnClick", function() pcall(ui.setBankAlt, not isBankAlt()) end)
+    w.altButton:SetScript("OnClick", function() pcall(ui.askBankAlt, not isBankAlt()) end)
     ui.tip(w.altButton, function() return isBankAlt() and "Bank alt" or "Set bank alt" end, function()
       if isBankAlt() then return readName() .. "'s bags and bank are shared as the guild bank. Click to stop sharing them." end
-      return "Share this character's bags and bank as the guild bank."
+      return "Share this character's bags, bank and gold as the guild bank (it asks first)."
     end)
   end
   w.view = ui.stockButton(host, 20)
@@ -3604,7 +3607,10 @@ end
 function bankWindow.after(w, data)
   ui.drawSortHeaders(w, true)
   ui.drawMaster(w, data.masters or {})
-  if w.altButton then w.altButton.text:SetText(isBankAlt() and ("Bank alt " .. ui.TICK) or "Set bank alt") end
+  if w.altButton then
+    w.altButton.text:SetText(isBankAlt() and ("Bank alt " .. ui.TICK) or "Set bank alt")
+    if ui.canSetBankAlt() then w.altButton:Show() else w.altButton:Hide() end
+  end
   if w.view then w.view.text:SetText(w.grid and "List" or "Grid") end
   local entry
   for _, e in ipairs(w.items_ or {}) do
@@ -5408,13 +5414,13 @@ local COMMANDS = {
   { "/ff options", "Options" },
   { "/ff main", "Make this character your main" },
   { "/ff tags off | on", "Mains in guild chat" },
-  { "/ff bankalt", "This character is the bank alt (or not)" },
+  { "/ff bankalt", "This character is the bank alt, or not (officers; it asks first)" },
   { "/ff loot rare | epic", "Raid loot to record" },
   { "/ff minimap off | on", "Minimap button" },
   { "/ff scale", "The window back to its usual size (the corner grip scales it)" },
   { "/ff status", "Summary in chat" },
   { "/ff help", "This list in chat" },
-  { "/ff reset", "Clear everything recorded" },
+  { "/ff reset", "Clear everything recorded (it asks first)" },
   { "/accent", "Accent on or off" },
   { "/accent troll | orc | tauren | undead | skyborne | auto | off", "Pick an accent" },
   { "/accent light | thick", "How strong" },
@@ -5467,11 +5473,33 @@ function ui.changed()
   if panel.frame and ui.visible(panel.frame) then pcall(panel.refresh) end
 end
 
+-- An officer: this character, or (by the guild roster) another of this account's, since a bank alt is seldom an
+-- officer itself.
+function ui.officerAccount()
+  if isOfficer() then return true end
+  local db = initDB()
+  local g = type(db.guild) == "table" and db.guild or nil
+  if not g or type(g.members) ~= "table" or str(g.name) ~= myGuild() then return false end
+  for _, m in ipairs(g.members) do
+    if type(m) == "table" and db.characters[str(m.name)] and num(m.rankIndex, 99) <= 1 then return true end
+  end
+  return false
+end
+
+-- Who has Set bank alt: officers, and the bank alt (to stop sharing).
+function ui.canSetBankAlt()
+  return isBankAlt() or ui.officerAccount()
+end
+
 function cmd.bankAlt(on)
   local db = initDB()
   if type(db.bankAlts) ~= "table" then db.bankAlts = {} end
   local me = readName()
   if on == nil then on = not db.bankAlts[me] end
+  if on and not db.bankAlts[me] and not ui.officerAccount() then
+    ui.changed()
+    return "only officers set the bank alt: ask an officer to set it."
+  end
   if on then
     db.bankAlts[me] = true
     recordAltBank(false)
@@ -5488,6 +5516,97 @@ function ui.setBankAlt(on)
   local said = cmd.bankAlt(on)
   if ui.windows.Bank then pcall(ui.render, ui.windows.Bank) end
   return said
+end
+
+-- Asks before something hard to take back: one sentence, Confirm and Cancel (its X cancels too). One at a time: a
+-- new ask takes the place of the one showing, which counts as cancelled.
+function ui.confirm(text, onConfirm, onCancel)
+  local p = ui.confirmPopup
+  if not p then
+    p = ui.popup(UIParent, 300, 100)
+    if not p then return false end
+    p:SetPoint("CENTER", UIParent, "CENTER", 0, 140)
+    p.title:SetText("Fantasy Force")
+    p.text = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    p.text:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -28)
+    p.text:SetWidth(276)
+    p.text:SetJustifyH("LEFT")
+    p.ok = ui.button(p, 40, -64, 104, "Confirm", function()
+      local fn = p.onConfirm
+      p.onConfirm, p.onCancel = nil, nil
+      p:Hide()
+      if fn then pcall(fn) end
+    end)
+    p.cancel = ui.button(p, 156, -64, 104, "Cancel", function() p:Hide() end)
+    p:SetScript("OnHide", function()
+      local fn = p.onCancel
+      p.onConfirm, p.onCancel = nil, nil
+      if fn then pcall(fn) end
+    end)
+    ui.confirmPopup = p
+  end
+  if p:IsShown() then p:Hide() end
+  p.text:SetText(text)
+  local y = -36 - num(try(p.text.GetStringHeight, p.text), 24)
+  for _, b in ipairs({ { p.ok, 40 }, { p.cancel, 156 } }) do
+    if b[1] then
+      b[1]:ClearAllPoints()
+      b[1]:SetPoint("TOPLEFT", p, "TOPLEFT", b[2], y)
+    end
+  end
+  p:SetHeight(-y + 32)
+  p.onConfirm, p.onCancel = onConfirm, onCancel
+  p:Show()
+  return true
+end
+
+-- A command that asks first (/ff reset, /ff bankalt) is confirmed by Confirm, or by typing it again within a minute.
+-- True when this was the confirm (onConfirm has run); else it asked.
+ui.typedAt, ui.TYPE_AGAIN = {}, 60
+function ui.confirmTyped(key, text, onConfirm, onCancel)
+  local at = ui.typedAt[key]
+  if at and time() - at <= ui.TYPE_AGAIN then
+    ui.typedAt[key] = nil
+    local p = ui.confirmPopup
+    if p and p:IsShown() then
+      p.onConfirm, p.onCancel = nil, nil
+      p:Hide()
+    end
+    onConfirm()
+    return true
+  end
+  ui.confirm(text, function()
+    ui.typedAt[key] = nil
+    onConfirm()
+  end, function()
+    ui.typedAt[key] = nil
+    if onCancel then onCancel() end
+  end)
+  ui.typedAt[key] = time()
+  return false
+end
+
+-- Set bank alt (the Bank tab's button, Options, /ff bankalt): stopping is at once; starting is for officers and asks
+-- first, since the newest bank alt's bags, bank and gold become the guild bank everyone sees. typed: from
+-- /ff bankalt. Returns the line to print, or nil.
+function ui.askBankAlt(on, typed)
+  if on == nil then on = not isBankAlt() end
+  if not on or isBankAlt() then return ui.setBankAlt(on) end
+  if not ui.officerAccount() then return cmd.bankAlt(true) end
+  local me, b = readName(), bankData()
+  local other = type(b) == "table" and b.source == "alt" and str(b.by) ~= "" and b.by ~= me and b.by or nil
+  local text = "Share " .. me .. "'s bags, bank and gold as the guild bank"
+    .. (other and (", in place of " .. other .. "'s") or "") .. "?"
+  local function yes()
+    local line = ui.setBankAlt(true)
+    if typed then print_(line) end
+  end
+  if not typed then
+    ui.confirm(text, yes, ui.changed)
+    return nil
+  end
+  if ui.confirmTyped("bankalt", text, yes, ui.changed) then return nil end
+  return "it asks first: press Confirm, or type /ff bankalt again within a minute."
 end
 
 function cmd.loot(rare)
@@ -5765,8 +5884,8 @@ function panel.makeOptions(page)
   o.altsHint:SetText("Your other characters are its alts.")
   o.setMain = ui.button(page, 220, -27, 90, "Set main", function() cmd.main() end,
     "Make this character your main in this guild.")
-  o.bankAlt = ui.check(page, 12, -60, "Bank alt", function(on) cmd.bankAlt(on) end,
-    "Share this character's bags and bank as the guild bank.")
+  o.bankAlt = ui.check(page, 12, -60, "Bank alt", function(on) ui.askBankAlt(on) end,
+    "Share this character's bags, bank and gold as the guild bank (officers; it asks first).")
   o.minimap = ui.check(page, 120, -60, "Minimap button", function(on) cmd.minimap(on) end,
     "A round button on the minimap that opens this window.")
   o.moreCharacter = ui.more(page, 270, -63, function(open) panel.refreshOptions() end)
@@ -5855,6 +5974,7 @@ function panel.refreshOptions()
     o.main:SetText("Main: " .. me .. " " .. ui.STAR)
   end
   setChecked(o.bankAlt, isBankAlt())
+  showIf(o.bankAlt, ui.canSetBankAlt())
   local roles = {}
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
@@ -8025,6 +8145,20 @@ end
 local TAB_COMMANDS = { bank = "Bank", crafts = "Crafts", craft = "Crafts", crafting = "Crafts", guild = "Guild",
   site = "Site", website = "Site", options = "Options", pvp = "Kos", marked = "Kos", tithe = "Tithe" }
 
+-- /ff reset, once confirmed: everything recorded on this account goes, and this character is recorded again.
+local function resetAll()
+  FantasyForceDB = nil
+  initDB()
+  kos.changed()
+  toxic.changed()
+  lastGuildRecord = 0
+  lastRosterRequest = 0
+  recordCharacter()
+  if refreshWindows then refreshWindows() end
+  ui.changed()
+  print_("data cleared (this character re-recorded).")
+end
+
 -- Registered the standard way: our own SLASH_ name and one new key in the game's SlashCmdList. Never assign
 -- the SlashCmdList global itself (SlashCmdList = SlashCmdList or {}): that taints every read of it by the
 -- game's chat box, and the game then blocks its own slash commands and blames this addon.
@@ -8053,18 +8187,12 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif msg == "help" then
       ui.printHelp("/ff", "/accent", "/troll", "Shift+Enter")
     elseif msg == "reset" then
-      FantasyForceDB = nil
-      initDB()
-      kos.changed()
-      toxic.changed()
-      lastGuildRecord = 0
-      lastRosterRequest = 0
-      recordCharacter()
-      if refreshWindows then refreshWindows() end
-      ui.changed()
-      print_("data cleared (this character re-recorded).")
+      if not ui.confirmTyped("reset", "Clear everything Fantasy Force has recorded on this account, settings too?", resetAll) then
+        print_("this clears everything recorded on this account: press Confirm, or type /ff reset again within a minute.")
+      end
     elseif msg == "bankalt" then
-      print_(cmd.bankAlt())
+      local line = ui.askBankAlt(nil, true)
+      if line then print_(line) end
     elseif msg == "scale" then
       if panel.frame then ui.setWindowScale(panel.frame, "Window", 1) end
       print_("the window is back to its usual size.")

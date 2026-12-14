@@ -271,3 +271,101 @@ check(B.db().tithes[runeId].state == "done", "the ask closes when he has them: "
 run(10)
 check(not M.ns.Sync.titheOpen(M.db().tithes[runeId], now), "for the bank alt too")
 B.opts.bags = nil
+
+-- ---------------------------------------------------------- set bank alt --
+-- Only officers see Set bank alt, and it asks first; the bank alt sees it too, to stop sharing.
+local function bankTab(c)
+  c.slash("bank")
+  local w = c.ns.ff.panel.views.Bank
+  c.ns.ff.ui.render(w)
+  return w
+end
+local function confirmShown(c) return shown(c.ns.ff.ui.confirmPopup) end
+bv = bankTab(B)
+check(bv.altButton and not shown(bv.altButton), "a member's Bank tab has no Set bank alt")
+local savedBank, savedShared = B.db().bank, B.db().shared.bank
+B.db().bank, B.db().shared.bank = nil, nil
+check(bv.build(bv).empty:find("Ask an officer to set the bank alt.", 1, true), "an empty Bank tab tells a member to ask an officer")
+B.db().bank, B.db().shared.bank = savedBank, savedShared
+B.slash("bankalt")
+check(not (B.db().bankAlts and B.db().bankAlts["Grukka Bonesaw"]) and said(B, "officer"),
+  "/ff bankalt won't make a member the bank alt")
+B.slash("bank")
+
+-- the bank alt (no officer) still has it, and stops sharing at once
+local mv = bankTab(M)
+check(shown(mv.altButton), "the bank alt sees it")
+FakeGame.click(M, mv.altButton)
+check(not M.db().bankAlts["Mira Dawnfeather"] and not confirmShown(M), "and stops sharing at once")
+M.ns.ff.ui.render(mv)
+check(not shown(mv.altButton), "then, no officer, it's gone")
+-- an officer's account: a low-rank alt of an officer's can be set (the officer is another character on it)
+M.db().characters["Mira Mainchar"] = { name = "Mira Mainchar", class = "PRIEST", level = 60, guild = "Fantasy Force" }
+table.insert(M.db().guild.members, { name = "Mira Mainchar", rank = "Officer", rankIndex = 1, class = "PRIEST", level = 60 })
+M.ns.ff.ui.render(mv)
+check(shown(mv.altButton), "on an officer's account, the alt sees Set bank alt")
+FakeGame.click(M, mv.altButton)
+local cp = M.ns.ff.ui.confirmPopup
+check(confirmShown(M) and cp.text._text:find("Mira Dawnfeather", 1, true) and not M.db().bankAlts["Mira Dawnfeather"],
+  "pressing it asks first, naming who: " .. tostring(cp and cp.text._text))
+FakeGame.click(M, cp.cancel)
+check(not confirmShown(M) and not M.db().bankAlts["Mira Dawnfeather"], "Cancel leaves it")
+FakeGame.click(M, mv.altButton)
+FakeGame.click(M, cp.ok)
+check(not confirmShown(M) and M.db().bankAlts["Mira Dawnfeather"] and mv.altButton.text._text:find("Bank alt", 1, true)
+  and not mv.altButton.text._text:find("Set", 1, true), "Confirm makes her the bank alt: " .. tostring(mv.altButton.text._text))
+M.slash("bank")
+-- /ff bankalt: an officer gets the same ask; typed again within a minute is the confirm
+A.slash("bankalt")
+check(confirmShown(A) and not (A.db().bankAlts and A.db().bankAlts["Azujin Rimetusk"]) and said(A, "again within a minute"),
+  "/ff bankalt asks an officer first")
+run(5)
+A.slash("bankalt")
+check(A.db().bankAlts["Azujin Rimetusk"] and not confirmShown(A), "typed again, it's done")
+A.slash("bankalt")
+check(not A.db().bankAlts["Azujin Rimetusk"], "and once more stops it, at once")
+-- Options: a member has no Bank alt box; an officer's asks first
+B.slash("options")
+check(B.ns.ff.panel.options and not shown(B.ns.ff.panel.options.bankAlt), "a member's Options has no Bank alt box")
+B.slash("options")
+A.slash("options")
+local box = A.ns.ff.panel.options.bankAlt
+check(shown(box), "an officer's has")
+FakeGame.click(A, box)
+check(confirmShown(A) and not A.db().bankAlts["Azujin Rimetusk"], "ticking it asks first")
+FakeGame.click(A, A.ns.ff.ui.confirmPopup.cancel)
+check(not box._checked, "and Cancel unticks it")
+A.slash("options")
+
+-- --------------------------------------------------------------- /ff reset --
+-- It asks first: a Confirm, or /ff reset typed again within a minute.
+local helpLine
+for _, c in ipairs(B.ns.ff.ui.COMMANDS) do if c[1] == "/ff reset" then helpLine = c[2] end end
+check(helpLine and helpLine:find("asks first", 1, true), "its help line says it asks first: " .. tostring(helpLine))
+B.slash("reset")
+check(next(B.db().tithes) ~= nil and confirmShown(B) and said(B, "/ff reset again within a minute"),
+  "/ff reset clears nothing yet, and asks")
+run(30)
+B.slash("reset")
+check(next(B.db().tithes) == nil and not confirmShown(B) and said(B, "data cleared"), "typed again within a minute, it clears")
+A.slash("reset")
+run(61)
+A.slash("reset")
+check(next(A.db().tithes) ~= nil and confirmShown(A), "typed again a minute later, it only asks again")
+FakeGame.click(A, A.ns.ff.ui.confirmPopup.ok)
+check(next(A.db().tithes) == nil and said(A, "data cleared"), "Confirm clears it")
+
+-- on Forever's controller interface the ask is the addon's own frame: nothing of the game's is touched
+local P = mk("Pad Player", "ROGUE", { gamepad = true, rankIndex = 1 })
+local blocked = {}
+local watch = P.env.CreateFrame("Frame")
+watch:RegisterEvent("ADDON_ACTION_BLOCKED")
+watch:SetScript("OnEvent", function(_, _, _, what) blocked[#blocked + 1] = what end)
+P.fire("PLAYER_LOGIN")
+P.slash("reset")
+FakeGame.click(P, P.ns.ff.ui.confirmPopup.cancel)
+P.slash("bankalt")
+FakeGame.click(P, P.ns.ff.ui.confirmPopup.ok)
+check(P.db().bankAlts["Pad Player"], "the controller client confirms too")
+check(#FakeGame.tainted(P) == 0 and #blocked == 0, "and taints nothing: "
+  .. table.concat(FakeGame.tainted(P), ", ") .. table.concat(blocked, ", "))
