@@ -829,7 +829,7 @@ local function recordGuildBank()
     local money = try(GetGuildBankMoney)
     if type(money) == "number" then bank.money = money end
     initDB().bank = keepPrevious(bank, initDB().bank)
-    if onDataChanged then onDataChanged() end
+    if onDataChanged then onDataChanged("bank") end
   end)
 end
 
@@ -911,7 +911,7 @@ local function recordAltBank(withBank)
   pcall(function()
     recordMine(withBank)
     if not isBankAlt() then
-      if onDataChanged then onDataChanged() end -- the windows redraw; nothing of this is shared
+      if onDataChanged then onDataChanged("bags") end -- the tabs that count yours redraw; nothing is shared
       return
     end
     local db = initDB()
@@ -928,7 +928,7 @@ local function recordAltBank(withBank)
     local money = try(GetMoney)
     if type(money) == "number" then bank.money = money end
     db.bank = keepPrevious(bank, db.bank)
-    if onDataChanged then onDataChanged() end
+    if onDataChanged then onDataChanged("bank") end
   end)
 end
 
@@ -1143,6 +1143,23 @@ local function after(sec, fn)
     end)
   end
   share.timers[#share.timers + 1] = { at = clock() + sec, fn = run }
+end
+
+-- A function that runs fn now, or once gap seconds have passed since it last ran: the calls in between fold into
+-- that one run. For what the game can say many times a second in a raid.
+function share.throttled(gap, fn)
+  local last, queued = -1e9, false
+  local function run()
+    last, queued = clock(), false
+    pcall(fn)
+  end
+  return function()
+    if queued then return end
+    local wait = last + gap - clock()
+    if wait <= 0 then return run() end
+    queued = true
+    after(wait, run)
+  end
 end
 
 local function rand(lo, hi)
@@ -1381,7 +1398,7 @@ function asks.view()
 end
 
 function asks.changed()
-  if refreshWindows then refreshWindows() end
+  if refreshWindows then refreshWindows("requests") end
 end
 
 -- Keeps a request as it is now (new, or in a new state) and sends it to the guild.
@@ -1511,10 +1528,11 @@ function kos.find(name, class, guid)
   return Sync.findKos(kos.index(), name, class, guid)
 end
 
-function kos.changed()
+-- later: the badges wait for the gathered redraw (marks arriving from the guild, many at once).
+function kos.changed(later)
   kos.idx = nil
-  if kos.refresh then pcall(kos.refresh) end
-  if refreshWindows then refreshWindows() end
+  if later then kos.stale = true elseif kos.refresh then pcall(kos.refresh) end
+  if refreshWindows then refreshWindows("marks") end
 end
 
 -- Keeps a mark as it is now (new, changed or cleared) and sends it to the guild.
@@ -1594,7 +1612,7 @@ function kos.arrived(p, who)
   local was = type(old) == "table" and Sync.killCount(old) or nil
   local stored, how = Sync.storeKos(kos.marks(), k, time(), who)
   if not stored then return end
-  kos.changed()
+  kos.changed(true)
   if how ~= "kills" and kos.announce then pcall(kos.announce, k) end
   if was and kos.dreadNotice then pcall(kos.dreadNotice, kos.marks()[key], was) end
 end
@@ -1625,10 +1643,10 @@ function toxic.find(name, class, guid)
   return Sync.findKos(toxic.index(), name, class, guid)
 end
 
-function toxic.changed()
+function toxic.changed(later)
   toxic.idx = nil
-  if kos.refresh then pcall(kos.refresh) end
-  if refreshWindows then refreshWindows() end
+  if later then kos.stale = true elseif kos.refresh then pcall(kos.refresh) end
+  if refreshWindows then refreshWindows("marks") end
 end
 
 -- Keeps a mark as it is now (new, changed or cleared) and sends it to the guild.
@@ -1678,7 +1696,7 @@ function toxic.arrived(p, who)
   if not k or (k.state ~= "toxic" and k.state ~= "cleared") then return end
   k.kills = nil
   if Sync.storeKos(toxic.marks(), k, time(), who) then
-    toxic.changed()
+    toxic.changed(true)
     if toxic.announce then pcall(toxic.announce, k) end
   end
 end
@@ -1851,7 +1869,7 @@ local function onPayload(p, who)
     if db.characters[p.subject] then return end -- this account's own: ours is the source
     local c = Sync.decodeCrafter(p.body)
     if c and Sync.storeCrafter(db.shared.crafters, p.subject, p.updated, c, who, time()) and refreshWindows then
-      refreshWindows()
+      refreshWindows("recipes")
     end
   elseif p.kind == "B" then
     if db.characters[p.subject] then return end
@@ -1859,14 +1877,14 @@ local function onPayload(p, who)
     local stored = b and Sync.storeBank(db.shared.bank, p.subject, p.updated, b, who)
     if stored then
       db.shared.bank = keepPrevious(stored, db.shared.bank)
-      if refreshWindows then refreshWindows() end
+      if refreshWindows then refreshWindows("bank") end
     end
   elseif p.kind == "A" then
     if p.subject == accountId() then return end
     local a = Sync.decodeAccount(p.body)
     if a and Sync.storeAccount(db.shared.accounts, p.subject, p.updated, a, who, time()) then
       alts.index = nil
-      if refreshWindows then refreshWindows() end
+      if refreshWindows then refreshWindows("accounts") end
     end
   elseif p.kind == "Q" then
     local r = Sync.decodeCraftRequest(p.subject, p.updated, p.body)
@@ -1904,14 +1922,19 @@ local function onAddonMessage(prefix, text, channel, sender)
   if p then onPayload(p, who) end
 end
 
-onDataChanged = function()
-  alts.index = nil
+-- kind: nil (anything), "bank" (the guild bank or bank alt), or "bags" (your own bags: nothing of the guild's).
+onDataChanged = function(kind)
+  if kind == "bags" then
+    if refreshWindows then refreshWindows(kind) end
+    return
+  end
+  if kind ~= "bank" then alts.index = nil end
   share.changeGen = share.changeGen + 1
   local gen = share.changeGen
   after(CHANGE_DELAY, function()
     if gen == share.changeGen and loggedIn then shareOwn() end
   end)
-  if refreshWindows then refreshWindows() end
+  if refreshWindows then refreshWindows(kind) end
 end
 
 local function onLogin()
@@ -3868,8 +3891,10 @@ end
 
 function craftsWindow.make(w, host)
   ui.makeMasterDetail(w, host)
+  w.onlineOnly = ui.state().craftOnline and true or false
   w.onlineBox = ui.check(host, 350, -2, "Online", function(on)
     w.onlineOnly, w.offset = on, 0
+    ui.state().craftOnline = on or nil
     pcall(ui.render, w)
   end, "Only recipes someone online can make (on Requests: whoever asked is online).")
   ui.makeSortHeaders(w, host, "Crafters", "Most crafters first; again for fewest first.", 418)
@@ -4449,14 +4474,29 @@ end
 -- The old name, for the recipe's Request button.
 craftsWindow.openForm = function(w, e) return craftsWindow.openWizard(w, e) end
 
-refreshWindows = function()
-  ui.crafts = nil -- the data changed: rebuild the recipe index
-  if asks.badges then pcall(asks.badges) end
-  if ui.redrawQueued then return end
-  ui.redrawQueued = true
-  after(0.5, function()
-    ui.redrawQueued = false
-    for _, w in pairs(ui.windows) do pcall(ui.render, w) end
+-- what says what changed, so only that is worked out again: "recipes" (or nothing said) the recipe index, "bank"
+-- the Tithe's plan, "bags" only the tabs that count your own bags; "marks", "requests", "tithes", "accounts" neither.
+-- The badges and the redraws are gathered, at most about once a second however many changes (and guild messages)
+-- come, and a shut window is left until it opens.
+ui.BAG_TABS = { Bank = true, Tithe = true }
+refreshWindows = function(what)
+  if what == nil or what == "recipes" then ui.crafts = nil
+  elseif what == "bank" and ui.planStale then ui.planStale() end
+  if what ~= "bags" then ui.dirtyAll = true end
+  if ui.flushQueued then return end
+  ui.flushQueued = true
+  after(math.max(0.5, (ui.flushedAt or -1e9) + 1 - clock()), function()
+    ui.flushQueued, ui.flushedAt = false, clock()
+    local all = ui.dirtyAll
+    ui.dirtyAll = false
+    if kos.stale then
+      kos.stale = false
+      pcall(kos.refresh)
+    end
+    if all and asks.badges then pcall(asks.badges) end
+    for key, w in pairs(ui.windows) do
+      if all or ui.BAG_TABS[key] then pcall(ui.render, w) end
+    end
   end)
 end
 
@@ -4795,10 +4835,30 @@ function guildView.less(s)
   end
 end
 
+-- Whether a character is found by the search: its name, its main's name (so a main's name shows the whole player),
+-- and what its tooltip says: professions, public note, and the zone while online.
+function guildView.matches(c, search)
+  local function has(text) return str(text):lower():find(search, 1, true) ~= nil end
+  if has(c.name) or has(c.main) or has(c.note) then return true end
+  if c.online and has(c.extra and c.extra.zone) then return true end
+  for _, p in ipairs(type(c.profs) == "table" and c.profs or {}) do
+    if has(p.name) then return true end
+  end
+  return false
+end
+
+-- Whether a row shows. With Alts off a row stands for the whole player: online when any of their characters is,
+-- and found by any of them; class, role and rank are the main's, the character shown.
 function guildView.passes(w, c, search)
-  if search ~= "" and not c.name:lower():find(search, 1, true) then return false end
-  if w.onlineOnly and not c.online then return false end
-  if not w.showAlts and not c.isMain then return false end
+  local whole = not w.showAlts and c.group.chars or { c }
+  local found, online = search == "", false
+  for _, o in ipairs(whole) do
+    if not found and guildView.matches(o, search) then found = true end
+    if o.online then online = true end
+  end
+  if not found then return false end
+  if w.onlineOnly and not online then return false end
+  if not w.showAlts and c ~= c.group.mainChar then return false end
   if next(w.classes) and not w.classes[c.class] then return false end
   if next(w.ranks) and not w.ranks[c.rankIndex] then return false end
   if next(w.roles) then
@@ -4894,6 +4954,15 @@ function guildView.build(w)
     end
   end
   table.sort(w.rankList, function(a, b) return a.index < b.index end)
+  -- a remembered rank nobody holds now has no button to turn it off: forget it
+  if #w.rankList > 0 then
+    for index in pairs(w.ranks) do
+      if not seenRank[index] then w.ranks[index] = nil end
+    end
+  end
+  -- the rank buttons first: how many rows they take says where the list starts
+  guildView.drawRanks(w)
+  guildView.layout(w)
   local s = guildView.sort()
   local less = guildView.less(s)
   for _, g in ipairs(list) do
@@ -4905,6 +4974,12 @@ function guildView.build(w)
   local filtered = search ~= "" or w.onlineOnly or not w.showAlts or next(w.classes) or next(w.roles) or next(w.ranks)
   for _, g in ipairs(list) do
     if g.online then playing = playing + 1 end
+    -- with Alts off, the main's row says which alt the player is on
+    if not w.showAlts and not g.mainChar.online then
+      for _, c in ipairs(g.chars) do
+        if c.online then g.mainChar.playing = c.name break end
+      end
+    end
     local mainShown = guildView.passes(w, g.mainChar, search)
     local any = false
     if mainShown then
@@ -4965,9 +5040,11 @@ function guildView.fill(w, row, c)
   row.icon:ClearAllPoints()
   row.icon:SetPoint("LEFT", row, "LEFT", 2 + indent, 0)
   ui.classTexture(row.icon, c.class)
-  local name = c.online and (classHex(c.class) .. c.name .. "|r") or (gameColor("GRAY", true) .. c.name .. "|r")
+  local here = c.online or c.playing
+  local name = here and (classHex(c.class) .. c.name .. "|r") or (gameColor("GRAY", true) .. c.name .. "|r")
   local note = (not c.isMain and not c.under) and (gameColor("GRAY", true) .. "  alt of " .. c.main .. "|r") or ""
-  row.label:SetText((c.online and ONLINE_ICON or "") .. name .. note)
+  if c.playing then note = gameColor("GRAY", true) .. "  on " .. c.playing:match("^%S+") .. "|r" end
+  row.label:SetText((here and ONLINE_ICON or "") .. name .. note)
   for i, t in ipairs(row.roleIcons) do
     local r = c.roles[i]
     if r then
@@ -5015,6 +5092,9 @@ function guildView.enter(w, row, c)
   if c.rank ~= "" then line(c.rank, hi) end
   local extra = c.extra or {}
   if c.online and str(extra.zone) ~= "" then line(extra.zone, hi)
+  elseif c.playing then
+    local zone = str(rosterLive[c.playing] and rosterLive[c.playing].zone)
+    line("Online on " .. c.playing .. (zone ~= "" and (", " .. zone) or ""), hi)
   elseif not c.online and guildView.lastSeen(c.lastOnline) then line(guildView.lastSeen(c.lastOnline), hi) end
   if c.note ~= "" then line("Note: " .. c.note, hi, true) end
   if str(extra.officerNote) ~= "" then line("Officer note: " .. extra.officerNote, hi, true) end
@@ -5022,7 +5102,7 @@ function guildView.enter(w, row, c)
   local profs = c.profs and profText(c) or ""
   if profs ~= "" then line(profs, hi, true) end
   if not c.addon then line("No addon: game info only", gray) end
-  if c.online and c.name ~= readName() then line("Click to whisper", gray) end
+  if (c.online and c.name ~= readName()) or (c.playing and c.playing ~= readName()) then line("Click to whisper", gray) end
   if c.own then line("Right-click for roles", gray) end
   try(tt.Show, tt)
 end
@@ -5135,9 +5215,30 @@ function ui.setRole(name, role, on)
   end
 end
 
+-- The filters are kept in FantasyForceDB.windows, as the sort is.
+function guildView.remember(w)
+  local st = ui.state()
+  local function set(t) return next(t) ~= nil and t or nil end
+  st.guildOnline = w.onlineOnly or nil
+  if w.showAlts then st.guildAlts = nil else st.guildAlts = false end
+  st.guildClasses, st.guildRoles, st.guildRanks = set(w.classes), set(w.roles), set(w.ranks)
+end
+
+function guildView.restore(w)
+  local st = ui.state()
+  local function copy(t)
+    local out = {}
+    for k, v in pairs(type(t) == "table" and t or {}) do out[k] = v end
+    return out
+  end
+  w.onlineOnly, w.showAlts = st.guildOnline and true or false, st.guildAlts ~= false
+  w.classes, w.roles, w.ranks = copy(st.guildClasses), copy(st.guildRoles), copy(st.guildRanks)
+end
+
 function guildView.make(w, host)
-  w.classes, w.roles, w.ranks, w.showAlts = {}, {}, {}, true
+  guildView.restore(w)
   local function changed()
+    guildView.remember(w)
     w.offset = 0
     pcall(ui.render, w)
   end
@@ -5195,12 +5296,18 @@ function guildView.make(w, host)
     x = x + w.cols[key]
   end
   if w.headers.rank then ui.tip(w.headers.rank, "Rank", "In the guild's rank order; again reverses.") end
+  -- remembered ranks: More open, so what's filtering is in sight
+  if next(w.ranks) and w.moreButton then
+    w.moreButton.open, w.moreOpen = true, true
+    ui.styleChoice(w.moreButton, true)
+    guildView.layout(w)
+  end
   host:HookScript("OnShow", function() if w.popup then w.popup:Hide() end end)
 end
 
--- With More open the ranks take a row above the column headers, and the list starts lower.
+-- With More open the ranks take rows above the column headers, and the list starts lower.
 function guildView.layout(w)
-  local shift = w.moreOpen and 24 or 0
+  local shift = w.moreOpen and 24 + ((w.rankRows or 1) - 1) * 22 or 0
   w.filterTop = -58 - shift
   for _, b in pairs(w.headers) do
     b:ClearAllPoints()
@@ -5210,7 +5317,7 @@ end
 
 -- The rank buttons (made as the roster's ranks are known), shown while More is open.
 function guildView.drawRanks(w)
-  local x = 6
+  local x, rows = 6, 1
   for i, r in ipairs(w.rankList or {}) do
     local b = w.rankButtons[i]
     if not b then
@@ -5218,6 +5325,7 @@ function guildView.drawRanks(w)
       if b then
         b:SetScript("OnClick", function(self)
           w.ranks[self.rankIndex] = not w.ranks[self.rankIndex] or nil
+          guildView.remember(w)
           w.offset = 0
           pcall(ui.render, w)
         end)
@@ -5229,14 +5337,16 @@ function guildView.drawRanks(w)
       b.text:SetText(r.name ~= "" and r.name or ("Rank " .. r.index))
       local bw = num(try(b.text.GetStringWidth, b.text), 40) + 20
       b:SetWidth(bw)
+      if x > 6 and x + bw > w.width - 6 then x, rows = 6, rows + 1 end
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, -30)
+      b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, -30 - (rows - 1) * 22)
       ui.styleChoice(b, w.ranks[r.index])
-      if w.moreOpen and x + bw <= w.width then b:Show() else b:Hide() end
+      if w.moreOpen then b:Show() else b:Hide() end
       x = x + bw + 4
     end
   end
   for i = #(w.rankList or {}) + 1, #w.rankButtons do w.rankButtons[i]:Hide() end
+  w.rankRows = rows
 end
 
 function guildView.after(w)
@@ -5248,7 +5358,6 @@ function guildView.after(w)
   for role, b in pairs(w.roleButtons) do ui.setToggle(b, w.roles[role], next(w.roles) ~= nil) end
   if w.onlineBox then w.onlineBox:SetChecked(w.onlineOnly and true or false) end
   if w.altsBox then w.altsBox:SetChecked(w.showAlts and true or false) end
-  guildView.drawRanks(w)
 end
 
 -- --------------------------------------------------------------- commands --
@@ -6633,8 +6742,11 @@ end
 -- While f is shown, it's drawn (and a button takes the mouse) only while host is on screen. Watched, not told: the
 -- game shows its unit frames from its own driver, a moment after the target changes.
 function kos.follow(f, host, mouse)
-  local drawn
-  f:SetScript("OnUpdate", function(self)
+  local drawn, wait = nil, 0
+  f:SetScript("OnUpdate", function(self, elapsed)
+    wait = wait - (elapsed or 1)
+    if wait > 0 then return end
+    wait = 0.1 -- ten looks a second, not one a frame
     local on = ui.visible(host)
     if on == drawn then return end
     drawn = on
@@ -6801,6 +6913,13 @@ end
 -- in view (falling, a mob without a nameplate) offer no one either.
 function kos.hurt()
   if kos.logWorks then return end
+  -- every hit on you asks: looking at every nameplate once a second is enough, and there's no enemy player to
+  -- find inside a dungeon or raid
+  local now = clock()
+  if now - (kos.hurtAt or -1e9) < 1 then return end
+  kos.hurtAt = now
+  local _, kind = try(IsInInstance)
+  if kind == "raid" or kind == "party" then return end
   local list = { "target", "focus", "mouseover" }
   for _, u in ipairs(kos.plateUnits()) do list[#list + 1] = u end
   local suspects, seen = {}, {}
@@ -7182,6 +7301,11 @@ end
 
 -- The group changed: a toxic player who wasn't in it before (or when you joined) is warned about once.
 function toxic.groupChanged()
+  -- nobody marked: nothing to look for among 40 raiders
+  if toxic.index().count == 0 then
+    toxic.inGroup = {}
+    return
+  end
   local units, now = {}, {}
   if try(IsInRaid) then
     for i = 1, num(try(GetNumGroupMembers), 0) do units[#units + 1] = "raid" .. i end
@@ -7458,6 +7582,7 @@ if kos.events then
   if not (ev.RegisterUnitEvent and pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "player")) then
     pcall(ev.RegisterEvent, ev, "UNIT_COMBAT")
   end
+  local groupSoon = share.throttled(3, toxic.groupChanged)
   ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "COMBAT_LOG_EVENT_UNFILTERED" then
       pcall(kos.combatLog)
@@ -7482,7 +7607,7 @@ if kos.events then
     elseif event == "PARTY_INVITE_REQUEST" then
       pcall(toxic.invited, arg1)
     elseif event == "GROUP_ROSTER_UPDATE" then
-      pcall(toxic.groupChanged)
+      groupSoon()
     elseif event == "PLAYER_LOGIN" then
       kos.guid = nil
       pcall(kos.hookMenus)
@@ -7505,6 +7630,23 @@ if frame then
     "CHAT_MSG_ADDON", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT",
     "PLAYER_REGEN_ENABLED",
   }
+  -- level and profession skills: what mains and alts share
+  local function sharedSkills()
+    local rec = initDB().characters[readName()]
+    local parts = { tostring(rec and rec.level) }
+    for _, p in ipairs(rec and rec.professions or {}) do parts[#parts + 1] = str(p.name) .. ":" .. tostring(p.skill) end
+    return table.concat(parts, ",")
+  end
+  -- weapon skills and talents change all the time in a fight: recorded at most every 5 s, and passed on only
+  -- when what's shared changed
+  local characterSoon = share.throttled(5, function()
+    local before = sharedSkills()
+    recordCharacter()
+    if sharedSkills() ~= before then onDataChanged() end
+  end)
+  local attendanceSoon = share.throttled(5, snapshotRaid)
+  local rosterRedrawSoon = share.throttled(3, redrawSoon)
+
   for ev in pairs(RECIPE_EVENTS) do events[#events + 1] = ev end
   for _, ev in ipairs(events) do
     -- An event unknown to this client must not break loading.
@@ -7552,7 +7694,7 @@ if frame then
           end)
         end
       elseif event == "ZONE_CHANGED_NEW_AREA" or event == "GROUP_ROSTER_UPDATE" or event == "RAID_ROSTER_UPDATE" then
-        if loggedIn then snapshotRaid() end
+        if loggedIn then attendanceSoon() end
       elseif event == "ENCOUNTER_END" then
         -- encounterID, encounterName, difficultyID, groupSize, success
         if arg5 == 1 or arg5 == true then recordBossKill(arg2) end
@@ -7568,9 +7710,9 @@ if frame then
         names.resolve(true) -- the roster may say our full name
         if loggedIn then recordGuild() end
         ui.online = nil -- who's online changed: the crafting window marks them
-        redrawSoon()
+        rosterRedrawSoon()
       elseif event == "PLAYER_GUILD_UPDATE" then
-        recordCharacter()
+        characterSoon()
         alts.index = nil
         requestRoster()
       elseif RECIPE_EVENTS[event] then
@@ -7581,9 +7723,12 @@ if frame then
         recordAltBank(false)
       else
         if loggedIn then
-          recordCharacter()
-          -- a level or a profession skill is in what mains and alts share
-          if event == "PLAYER_LEVEL_UP" or event == "SKILL_LINES_CHANGED" then onDataChanged() end
+          if event == "PLAYER_LEVEL_UP" then -- rare, and a level is in what mains and alts share
+            recordCharacter()
+            onDataChanged()
+          else
+            characterSoon()
+          end
         end
       end
     end)
@@ -7697,5 +7842,5 @@ if type(ns) == "table" then
     QUESTION_ICON = QUESTION_ICON, ONLINE_ICON = ONLINE_ICON, ROW_H = ROW_H,
     enqueue = enqueue, rand = rand, share = share, craftsIndex = craftsIndex, bankData = bankData, isBankAlt = isBankAlt,
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
-    refresh = function() if refreshWindows then refreshWindows() end end }
+    refresh = function(what) if refreshWindows then refreshWindows(what) end end }
 end

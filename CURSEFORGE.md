@@ -22,7 +22,7 @@ Open each of your professions once and the addon shares your recipes with the gu
 - **Craft requests:** ask the guild for something in three steps: pick the recipe, pick a crafter (or "anyone who can make it"), and set the quantity and whether you have the mats. Crafters who can make it get a small notice on screen ("Craft request: [Thorium Grenade] x10 from Grukka"). A crafter takes the job with **I'll make it**, and you're told when it's taken and when it's done. Requests reach crafters who log in later and expire after 7 days. Notices wait until you're out of combat.
 
 ### 👥 Guild roster with mains and alts
-- A full guild list grouped by **main with its alts underneath**, with columns for role (Tank, Healer, DPS), class, level and rank. Filter by online, class, role or rank.
+- A full guild list grouped by **main with its alts underneath**, with columns for role (Tank, Healer, DPS), class, level and rank. Filter by online, class, role or rank; your filters are remembered. Search by name, main, profession, zone or public note. With alts hidden, a player who's online on an alt still shows, under their main.
 - Hover a name for professions and skill, zone or last seen, public note, and officer note (if your rank can see it). Click to whisper.
 - **Mains in guild chat:** when a guildmate talks on an alt, your chat shows their main in front: `(Morwen) anyone up for Strat?`. Their message isn't changed for anyone else. Turn it off with `/ff tags off`.
 - Hover a guildmate in the world and the tooltip adds "Alt of Morwen", or "Alts: Bob (60), Jim (42)", plus their professions.
@@ -58,7 +58,7 @@ Talk like your race. Choose **Troll, Orc, Tauren, Forsaken** or **Skyborne**, in
 - The mail window gets an **Accent** button that rewrites your letter. `/troll <message>` sends a single message in troll.
 
 ### 📋 Raid records
-While you're in a raid, the addon records attendance, boss kills with who was present, and epic loot (or rares too, with `/ff loot rare`). It keeps the last 60 raids.
+While you're in a raid, the addon records attendance, boss kills with who was present, and epic loot (or rares too, with `/ff loot rare`). It keeps the last 60 raids. It stays out of your way while you fight: bag changes, guild messages and skill-ups are gathered and handled a few seconds apart, not each as it comes.
 
 ---
 
