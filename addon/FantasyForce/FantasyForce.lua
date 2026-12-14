@@ -7106,34 +7106,49 @@ function kos.makeMarkButton(host, unit, size)
   ring:SetSize(size + 4, size + 4)
   ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
   try(ring.SetVertexColor, ring, 0, 0, 0, 0.8)
+  b.ring = ring
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetAllPoints()
   b.icon:SetTexture(kos.ICON)
   try(b.icon.SetDesaturated, b.icon, true)
   try(b.icon.SetAlpha, b.icon, 0.75)
+  -- covered: a badge is in this spot, and the button lies over it unseen (Forever, where it opens the tag menu)
   b:SetScript("OnEnter", function(self)
-    try(self.icon.SetDesaturated, self.icon, false)
-    try(self.icon.SetAlpha, self.icon, 1)
+    if not self.covered then
+      try(self.icon.SetDesaturated, self.icon, false)
+      try(self.icon.SetAlpha, self.icon, 1)
+    end
     local tt = GameTooltip
     if not tt then return end
     local info = kos.unitInfo(unit)
     try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
-    try(tt.SetText, tt, "Mark kill on sight", 1, 0.19, 0.19)
-    try(tt.AddLine, tt, (info and info.name or "Them") .. " gets the skull for everyone in the guild with the addon.",
-      gameColor("HIGHLIGHT"))
+    if ui.padClient() then
+      try(tt.SetText, tt, "Fantasy Force", gameColor("NORMAL"))
+      try(tt.AddLine, tt, "Tag " .. (info and info.name or "them") .. " for the guild.", gameColor("HIGHLIGHT"))
+    else
+      try(tt.SetText, tt, "Mark kill on sight", 1, 0.19, 0.19)
+      try(tt.AddLine, tt, (info and info.name or "Them") .. " gets the skull for everyone in the guild with the addon.",
+        gameColor("HIGHLIGHT"))
+    end
     try(tt.Show, tt)
   end)
   b:SetScript("OnLeave", function(self)
-    try(self.icon.SetDesaturated, self.icon, true)
-    try(self.icon.SetAlpha, self.icon, 0.75)
+    if not self.covered then
+      try(self.icon.SetDesaturated, self.icon, true)
+      try(self.icon.SetAlpha, self.icon, 0.75)
+    end
     hideTooltip()
   end)
-  b:SetScript("OnClick", function()
+  b:SetScript("OnClick", function(self)
     pcall(function()
+      hideTooltip()
+      if ui.padClient() then
+        kos.toggleMenu(unit, self)
+        return
+      end
       local info = kos.unitInfo(unit)
       if info then print_(kos.markInfo(info)) end
     end)
-    hideTooltip()
   end)
   b:Hide()
   return b
@@ -7202,7 +7217,18 @@ function kos.updateUnit(unit)
     local mb = b.markButton
     if mb then
       kos.over(mb, b.host)
-      if not k and info and kos.enemy(info) and not kos.refuse(info) then mb:Show() else mb:Hide() end
+      try(mb.SetFrameLevel, mb, num(try(b.host.GetFrameLevel, b.host), 1) + 12) -- over the badge
+      local show
+      if ui.padClient() then
+        -- the tag menu: any player with something to set or clear
+        show = info and not info.me and #kos.menuEntries(info) > 0
+        mb.covered = show and k and true or false
+        try(mb.icon.SetAlpha, mb.icon, mb.covered and 0 or 0.75)
+        if mb.ring then if mb.covered then mb.ring:Hide() else mb.ring:Show() end end
+      else
+        show = not k and info and kos.enemy(info) and not kos.refuse(info)
+      end
+      if show then mb:Show() else mb:Hide() end
     end
   end
   if k then kos.spotted(k, info) end
@@ -7621,20 +7647,12 @@ function kos.hookMenus()
     pcall(Menu.ModifyMenu, tag, function(_, root, ctx)
       pcall(function()
         local info = type(ctx) == "table" and ctx.unit and kos.unitInfo(ctx.unit)
-        if not info or kos.refuse(info) then return end
-        local k = kos.find(info.name, info.class, info.guid)
+        if not info or info.me then return end
+        local entries = kos.menuEntries(info)
+        if #entries == 0 then return end
         root:CreateDivider()
-        if k then
-          root:CreateButton("Clear kill on sight", function() print_(kos.command("clear " .. k.name)) end)
-        elseif kos.enemy(info) then
-          root:CreateButton("Mark kill on sight", function() print_(kos.markInfo(info)) end)
-        end
-        local t = toxic.find(info.name, info.class, info.guid)
-        if t then
-          root:CreateButton("Clear toxic", function() print_(toxic.command("clear " .. t.name)) end)
-        else
-          root:CreateButton("Mark toxic", function() print_(toxic.markInfo(info)) end)
-        end
+        local sub = root:CreateButton("Fantasy Force")
+        for _, e in ipairs(entries) do sub:CreateButton(e.label, e.run) end
       end)
     end)
   end
@@ -7987,6 +8005,153 @@ function FantasyForce_MarkGoated()
 end
 BINDING_NAME_FANTASYFORCE_GOATED = "Mark target GOATED"
 
+-- ----------------------------------------------- the tag menu, "Fantasy Force" --
+-- Every mark for one player in one place, set or cleared: in the game's right-click menu where addons may add to it
+-- (kos.hookMenus), and on Forever, where they mustn't, in a small menu of our own opened from our button on the
+-- target's and focus's portraits (kos.makeMarkButton) or its key binding.
+kos.prefix, toxic.prefix, goat.prefix = "k:", "t:", "g:"
+
+-- The Marked tab on a player's mark, typing in its reason box.
+function kos.editReason(list, mark)
+  panel.open("Kos")
+  local w = kosView
+  if w.search then try(w.search.SetText, w.search, "") end
+  w.pick, w.keepPick = list.prefix .. Sync.kosKey(mark.name), true
+  if w.detail then w.detail.offset = 0 end
+  pcall(ui.render, w)
+  if w.reasonBox and w.reasonBox:IsShown() then w.reasonBox:SetFocus() end
+end
+
+-- What can be done for a player (kos.unitInfo's): { { label, run } }. A mark that's set offers Clear; a guildmate's
+-- or your own offers nothing to set.
+function kos.menuEntries(info)
+  local out = {}
+  local function add(label, fn)
+    out[#out + 1] = { label = label, run = function() pcall(fn) end }
+  end
+  local newest, newestList
+  local free = not kos.refuse(info)
+  for _, t in ipairs({ { kos, "kill on sight", free and kos.enemy(info) }, { toxic, "toxic", free },
+    { goat, "GOATED", not goat.refused(info) } }) do
+    local list, word, can = t[1], t[2], t[3]
+    local m = list.find(info.name, info.class, info.guid)
+    if m then
+      add("Clear " .. word, function() print_(list.command("clear " .. m.name)) end)
+      if not newest or num(m.added, 0) >= num(newest.added, 0) then newest, newestList = m, list end
+    elseif can then
+      add("Mark " .. word, function()
+        local copy = {}
+        for f, v in pairs(info) do copy[f] = v end
+        print_(list.markInfo(copy))
+      end)
+    end
+  end
+  if newest then add("Add a reason...", function() kos.editReason(newestList, newest) end) end
+  return out
+end
+
+kos.MENU_W, kos.MENU_ROW = 170, 20
+
+-- Our own menu (false where it can't be made): no UIDropDownMenu and no Menu API, so none of the game's menu code
+-- runs from ours. Escape closes it (ui.closeOnEscape).
+function kos.menuFrame()
+  if kos.menu ~= nil then return kos.menu or nil end
+  local f = newFrame("Frame", "FantasyForceTagMenu", UIParent)
+  kos.menu = f or false
+  if not f then return nil end
+  try(f.SetFrameStrata, f, "DIALOG")
+  try(f.SetClampedToScreen, f, true)
+  try(f.EnableMouse, f, true)
+  local edge = f:CreateTexture(nil, "BACKGROUND")
+  edge:SetAllPoints()
+  setColor(edge, 0.55, 0.45, 0.2, 1)
+  local bg = f:CreateTexture(nil, "BORDER")
+  bg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  setColor(bg, 0.06, 0.05, 0.04, 0.96)
+  f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -7)
+  f.title:SetText("Fantasy Force")
+  f.buttons = {}
+  f:SetScript("OnShow", function() end)
+  f:SetScript("OnHide", hideTooltip)
+  ui.closeOnEscape(f)
+  f:Hide()
+  return f
+end
+
+function kos.menuRow(f, i)
+  local b = f.buttons[i]
+  if b then return b end
+  b = newFrame("Button", nil, f)
+  if not b then return nil end
+  b:SetSize(kos.MENU_W - 4, kos.MENU_ROW)
+  b:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -22 - (i - 1) * kos.MENU_ROW)
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  setColor(hl, 1, 0.82, 0, 0.2)
+  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.text:SetPoint("LEFT", b, "LEFT", 6, 0)
+  b:SetScript("OnClick", function()
+    local run = b.run
+    f:Hide()
+    if run then run() end
+  end)
+  f.buttons[i] = b
+  return b
+end
+
+function kos.openMenu(unit, anchor)
+  local info = kos.unitInfo(unit)
+  local entries = info and kos.menuEntries(info) or {}
+  if #entries == 0 then return false end
+  local f = kos.menuFrame()
+  if not f then return false end
+  for i, e in ipairs(entries) do
+    local b = kos.menuRow(f, i)
+    if b then
+      b.run = e.run
+      b.text:SetText(e.label)
+      b:Show()
+    end
+  end
+  for i = #entries + 1, #f.buttons do f.buttons[i]:Hide() end
+  f:SetSize(kos.MENU_W, 24 + #entries * kos.MENU_ROW)
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", anchor or UIParent, anchor and "TOPRIGHT" or "CENTER", 4, 0)
+  f.unit = unit
+  hideTooltip()
+  f:Show()
+  return true
+end
+
+-- A second click (or key press) on what opened it closes it.
+function kos.toggleMenu(unit, anchor)
+  local f = kos.menu
+  if f and f:IsShown() and f.unit == unit then
+    f:Hide()
+    return true
+  end
+  return kos.openMenu(unit, anchor)
+end
+
+-- The target (or focus) changed: the menu was for whoever it was.
+function kos.targetMoved(unit)
+  local f = kos.menu
+  if f and f:IsShown() and f.unit == unit then f:Hide() end
+end
+
+-- The key binding: the tag menu for your target.
+function FantasyForce_TagMenu()
+  pcall(function()
+    local b = kos.frames.target
+    if not kos.toggleMenu("target", b and (b.markButton or b.host) or nil) then
+      print_("target a player outside the guild first.")
+    end
+  end)
+end
+BINDING_NAME_FANTASYFORCE_TAGMENU = "Tag menu for target"
+
 -- ---------------------------------------------------------- the Marked tab --
 -- Who attacked you this session and isn't marked, then everyone marked, newest first; the picked one on the right,
 -- with what can be done (all by plain clicks, so a controller can too).
@@ -8330,10 +8495,11 @@ if kos.events then
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
       pcall(goat.seeUnit, "mouseover")
     elseif event == "PLAYER_TARGET_CHANGED" then
-      pcall(kos.targetMoved)
+      pcall(kos.targetMoved, "target")
       pcall(kos.updateUnit, "target")
       if kosView.markButton then pcall(kosView.targetChanged) end
     elseif event == "PLAYER_FOCUS_CHANGED" then
+      pcall(kos.targetMoved, "focus")
       pcall(kos.updateUnit, "focus")
     elseif event == "NAME_PLATE_UNIT_ADDED" then
       pcall(kos.plateAdded, arg1)

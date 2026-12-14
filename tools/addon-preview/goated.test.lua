@@ -335,3 +335,122 @@ C.fire("PLAYER_LOGIN")
 run(120)
 check(C.db().goated["quin ash"] and C.db().goated["quin ash"].state == "goated", "a late login is sent the marks")
 check(C.db().goated["pip swiftwind"].state == "cleared", "and the clears")
+
+-- ------------------------------------------------ the tag menu: the game's own menu --
+-- Where addons may add to it: a "Fantasy Force" submenu.
+local function menuRoot()
+  local root = { items = {} }
+  function root:CreateDivider() end
+  function root:CreateButton(label, fn)
+    local e = menuRoot()
+    e.label, e.run = label, fn
+    self.items[#self.items + 1] = e
+    return e
+  end
+  return root
+end
+local function labels(items)
+  local out = {}
+  for _, e in ipairs(items) do out[#out + 1] = e.label end
+  return table.concat(out, ",")
+end
+local function choose(items, label)
+  for _, e in ipairs(items) do
+    if e.label == label then return e.run() end
+  end
+  error("no " .. label .. " in " .. labels(items), 2)
+end
+
+local M = mk("Mouse Player", "MAGE", "Player-1-X", { menus = true })
+M.fire("PLAYER_LOGIN")
+M.fire("GUILD_ROSTER_UPDATE")
+local function openMenu(t)
+  M.units.target = t
+  local root = menuRoot()
+  M.menus.MENU_UNIT_TARGET[1](nil, root, { unit = "target" })
+  return root.items
+end
+local ZED = { name = "Zed Vane", class = "ROGUE", level = 44, guid = "Player-1-Z" }
+local items = openMenu(ZED)
+check(#items == 1 and items[1].label == "Fantasy Force", "one Fantasy Force submenu: " .. labels(items))
+local sub = items[1].items
+check(labels(sub) == "Mark toxic,Mark GOATED", "a friendly player isn't offered kill on sight: " .. labels(sub))
+choose(sub, "Mark GOATED")
+check(M.db().goated["zed vane"].state == "goated", "Mark GOATED marks")
+sub = openMenu(ZED)[1].items
+check(labels(sub) == "Mark toxic,Clear GOATED,Add a reason...", "a tag that's set offers Clear: " .. labels(sub))
+M.slash("guild")
+choose(sub, "Add a reason...")
+local mview = M.ns.ff.views.Kos
+check(M.ns.ff.panel.current == "Kos" and shown(M.ns.ff.panel.frame), "Add a reason opens the Marked tab")
+check(mview.pick == "g:zed vane" and shown(mview.reasonBox) and mview.reasonBox:HasFocus(), "on them, typing in the reason box")
+mview.reasonBox:SetText("kind to lowbies")
+mview.reasonBox._scripts.OnEnterPressed(mview.reasonBox)
+check(M.db().goated["zed vane"].reason == "kind to lowbies", "which saves")
+choose(openMenu(ZED)[1].items, "Clear GOATED")
+check(M.db().goated["zed vane"].state == "cleared", "Clear GOATED clears")
+check(#openMenu({ name = "Mira Dawnfeather", guild = "Fantasy Force", guid = "Player-1-M" }) == 0, "none for a guildmate")
+M.env.UnitCanAttack = function() return true end
+check(labels(openMenu(ZED)[1].items):find("Mark kill on sight", 1, true), "an enemy is offered kill on sight")
+
+-- ------------------------------------------------ the tag menu: Forever's controller interface --
+local P = mk("Pad Player", "ROGUE", "Player-1-K", { menus = true, gamepad = true })
+P.fire("PLAYER_LOGIN")
+P.fire("GUILD_ROSTER_UPDATE")
+check(next(P.menus) == nil, "with it, no game menu gets a line")
+setTarget(P, { name = "Mira Dawnfeather", guild = "Fantasy Force", guid = "Player-1-M" })
+local portrait = P.ns.ff.kos.frames.target.markButton
+check(not shown(portrait), "no button on a guildmate")
+setTarget(P, ZED)
+check(shown(portrait) and portrait:GetParent() == P.env.UIParent, "our button on a friendly player's portrait")
+check(portrait._points[1].rel == P.env.TargetFrame.portrait and portrait:GetFrameLevel() > P.ns.ff.kos.frames.target:GetFrameLevel(),
+  "over the badge's spot")
+local function menu() return P.ns.ff.kos.menu end
+local function rows()
+  local out = {}
+  for _, b in ipairs(menu().buttons) do
+    if b._shown then out[#out + 1] = b.text._text end
+  end
+  return table.concat(out, ",")
+end
+local function row(label)
+  for _, b in ipairs(menu().buttons) do
+    if b._shown and b.text._text == label then return b end
+  end
+  error("no " .. label .. " in the menu: " .. rows(), 2)
+end
+FakeGame.click(P, portrait)
+check(shown(menu()) and rows() == "Mark toxic,Mark GOATED", "a click opens our own menu: " .. (menu() and rows() or "none"))
+check(menu():GetParent() == P.env.UIParent and next(P.db().goated, nil) ~= "zed vane", "nothing marked yet")
+FakeGame.click(P, portrait)
+check(not shown(menu()), "a second click closes it")
+FakeGame.click(P, portrait)
+FakeGame.pressEscape(P)
+check(not shown(menu()) and P.keyCommand("ESCAPE") == nil, "Escape closes it, and the key goes back to the game")
+FakeGame.click(P, portrait)
+FakeGame.click(P, row("Mark GOATED"))
+check(P.db().goated["zed vane"].state == "goated" and not shown(menu()), "choosing marks and closes")
+check(shown(portrait), "the button stays, to clear it")
+FakeGame.click(P, portrait)
+check(rows() == "Mark toxic,Clear GOATED,Add a reason...", "now with Clear: " .. rows())
+setTarget(P, nil)
+check(not shown(menu()) and not shown(portrait), "a changed target closes it")
+
+-- a kill-on-sight badge is in that spot: it opens the menu too
+setTarget(P, ZED)
+FakeGame.click(P, portrait)
+FakeGame.click(P, row("Clear GOATED"))
+P.env.UnitCanAttack = function() return true end -- now an enemy
+P.slash("kos Zed Vane")
+check(shown(P.ns.ff.kos.frames.target) and shown(portrait), "the skull badge, with the button over it")
+check(portrait.icon._alpha == 0, "unseen, so the badge shows")
+FakeGame.click(P, portrait)
+check(rows() == "Clear kill on sight,Mark toxic,Mark GOATED,Add a reason...", "and its menu: " .. rows())
+FakeGame.click(P, portrait)
+
+-- the key binding, for a controller
+check(P.env.BINDING_NAME_FANTASYFORCE_TAGMENU and BINDINGS_XML:find("FANTASYFORCE_TAGMENU", 1, true), "a key binding")
+P.env.FantasyForce_TagMenu()
+check(shown(menu()), "which opens the menu for the target")
+P.env.FantasyForce_TagMenu()
+check(not shown(menu()), "and closes it")
