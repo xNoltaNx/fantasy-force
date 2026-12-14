@@ -3868,8 +3868,10 @@ end
 
 function craftsWindow.make(w, host)
   ui.makeMasterDetail(w, host)
+  w.onlineOnly = ui.state().craftOnline and true or false
   w.onlineBox = ui.check(host, 350, -2, "Online", function(on)
     w.onlineOnly, w.offset = on, 0
+    ui.state().craftOnline = on or nil
     pcall(ui.render, w)
   end, "Only recipes someone online can make (on Requests: whoever asked is online).")
   ui.makeSortHeaders(w, host, "Crafters", "Most crafters first; again for fewest first.", 418)
@@ -4795,10 +4797,30 @@ function guildView.less(s)
   end
 end
 
+-- Whether a character is found by the search: its name, its main's name (so a main's name shows the whole player),
+-- and what its tooltip says: professions, public note, and the zone while online.
+function guildView.matches(c, search)
+  local function has(text) return str(text):lower():find(search, 1, true) ~= nil end
+  if has(c.name) or has(c.main) or has(c.note) then return true end
+  if c.online and has(c.extra and c.extra.zone) then return true end
+  for _, p in ipairs(type(c.profs) == "table" and c.profs or {}) do
+    if has(p.name) then return true end
+  end
+  return false
+end
+
+-- Whether a row shows. With Alts off a row stands for the whole player: online when any of their characters is,
+-- and found by any of them; class, role and rank are the main's, the character shown.
 function guildView.passes(w, c, search)
-  if search ~= "" and not c.name:lower():find(search, 1, true) then return false end
-  if w.onlineOnly and not c.online then return false end
-  if not w.showAlts and not c.isMain then return false end
+  local whole = not w.showAlts and c.group.chars or { c }
+  local found, online = search == "", false
+  for _, o in ipairs(whole) do
+    if not found and guildView.matches(o, search) then found = true end
+    if o.online then online = true end
+  end
+  if not found then return false end
+  if w.onlineOnly and not online then return false end
+  if not w.showAlts and c ~= c.group.mainChar then return false end
   if next(w.classes) and not w.classes[c.class] then return false end
   if next(w.ranks) and not w.ranks[c.rankIndex] then return false end
   if next(w.roles) then
@@ -4894,6 +4916,15 @@ function guildView.build(w)
     end
   end
   table.sort(w.rankList, function(a, b) return a.index < b.index end)
+  -- a remembered rank nobody holds now has no button to turn it off: forget it
+  if #w.rankList > 0 then
+    for index in pairs(w.ranks) do
+      if not seenRank[index] then w.ranks[index] = nil end
+    end
+  end
+  -- the rank buttons first: how many rows they take says where the list starts
+  guildView.drawRanks(w)
+  guildView.layout(w)
   local s = guildView.sort()
   local less = guildView.less(s)
   for _, g in ipairs(list) do
@@ -4905,6 +4936,12 @@ function guildView.build(w)
   local filtered = search ~= "" or w.onlineOnly or not w.showAlts or next(w.classes) or next(w.roles) or next(w.ranks)
   for _, g in ipairs(list) do
     if g.online then playing = playing + 1 end
+    -- with Alts off, the main's row says which alt the player is on
+    if not w.showAlts and not g.mainChar.online then
+      for _, c in ipairs(g.chars) do
+        if c.online then g.mainChar.playing = c.name break end
+      end
+    end
     local mainShown = guildView.passes(w, g.mainChar, search)
     local any = false
     if mainShown then
@@ -4965,9 +5002,11 @@ function guildView.fill(w, row, c)
   row.icon:ClearAllPoints()
   row.icon:SetPoint("LEFT", row, "LEFT", 2 + indent, 0)
   ui.classTexture(row.icon, c.class)
-  local name = c.online and (classHex(c.class) .. c.name .. "|r") or (gameColor("GRAY", true) .. c.name .. "|r")
+  local here = c.online or c.playing
+  local name = here and (classHex(c.class) .. c.name .. "|r") or (gameColor("GRAY", true) .. c.name .. "|r")
   local note = (not c.isMain and not c.under) and (gameColor("GRAY", true) .. "  alt of " .. c.main .. "|r") or ""
-  row.label:SetText((c.online and ONLINE_ICON or "") .. name .. note)
+  if c.playing then note = gameColor("GRAY", true) .. "  on " .. c.playing:match("^%S+") .. "|r" end
+  row.label:SetText((here and ONLINE_ICON or "") .. name .. note)
   for i, t in ipairs(row.roleIcons) do
     local r = c.roles[i]
     if r then
@@ -5015,6 +5054,9 @@ function guildView.enter(w, row, c)
   if c.rank ~= "" then line(c.rank, hi) end
   local extra = c.extra or {}
   if c.online and str(extra.zone) ~= "" then line(extra.zone, hi)
+  elseif c.playing then
+    local zone = str(rosterLive[c.playing] and rosterLive[c.playing].zone)
+    line("Online on " .. c.playing .. (zone ~= "" and (", " .. zone) or ""), hi)
   elseif not c.online and guildView.lastSeen(c.lastOnline) then line(guildView.lastSeen(c.lastOnline), hi) end
   if c.note ~= "" then line("Note: " .. c.note, hi, true) end
   if str(extra.officerNote) ~= "" then line("Officer note: " .. extra.officerNote, hi, true) end
@@ -5022,7 +5064,7 @@ function guildView.enter(w, row, c)
   local profs = c.profs and profText(c) or ""
   if profs ~= "" then line(profs, hi, true) end
   if not c.addon then line("No addon: game info only", gray) end
-  if c.online and c.name ~= readName() then line("Click to whisper", gray) end
+  if (c.online and c.name ~= readName()) or (c.playing and c.playing ~= readName()) then line("Click to whisper", gray) end
   if c.own then line("Right-click for roles", gray) end
   try(tt.Show, tt)
 end
@@ -5135,9 +5177,30 @@ function ui.setRole(name, role, on)
   end
 end
 
+-- The filters are kept in FantasyForceDB.windows, as the sort is.
+function guildView.remember(w)
+  local st = ui.state()
+  local function set(t) return next(t) ~= nil and t or nil end
+  st.guildOnline = w.onlineOnly or nil
+  if w.showAlts then st.guildAlts = nil else st.guildAlts = false end
+  st.guildClasses, st.guildRoles, st.guildRanks = set(w.classes), set(w.roles), set(w.ranks)
+end
+
+function guildView.restore(w)
+  local st = ui.state()
+  local function copy(t)
+    local out = {}
+    for k, v in pairs(type(t) == "table" and t or {}) do out[k] = v end
+    return out
+  end
+  w.onlineOnly, w.showAlts = st.guildOnline and true or false, st.guildAlts ~= false
+  w.classes, w.roles, w.ranks = copy(st.guildClasses), copy(st.guildRoles), copy(st.guildRanks)
+end
+
 function guildView.make(w, host)
-  w.classes, w.roles, w.ranks, w.showAlts = {}, {}, {}, true
+  guildView.restore(w)
   local function changed()
+    guildView.remember(w)
     w.offset = 0
     pcall(ui.render, w)
   end
@@ -5195,12 +5258,18 @@ function guildView.make(w, host)
     x = x + w.cols[key]
   end
   if w.headers.rank then ui.tip(w.headers.rank, "Rank", "In the guild's rank order; again reverses.") end
+  -- remembered ranks: More open, so what's filtering is in sight
+  if next(w.ranks) and w.moreButton then
+    w.moreButton.open, w.moreOpen = true, true
+    ui.styleChoice(w.moreButton, true)
+    guildView.layout(w)
+  end
   host:HookScript("OnShow", function() if w.popup then w.popup:Hide() end end)
 end
 
--- With More open the ranks take a row above the column headers, and the list starts lower.
+-- With More open the ranks take rows above the column headers, and the list starts lower.
 function guildView.layout(w)
-  local shift = w.moreOpen and 24 or 0
+  local shift = w.moreOpen and 24 + ((w.rankRows or 1) - 1) * 22 or 0
   w.filterTop = -58 - shift
   for _, b in pairs(w.headers) do
     b:ClearAllPoints()
@@ -5210,7 +5279,7 @@ end
 
 -- The rank buttons (made as the roster's ranks are known), shown while More is open.
 function guildView.drawRanks(w)
-  local x = 6
+  local x, rows = 6, 1
   for i, r in ipairs(w.rankList or {}) do
     local b = w.rankButtons[i]
     if not b then
@@ -5218,6 +5287,7 @@ function guildView.drawRanks(w)
       if b then
         b:SetScript("OnClick", function(self)
           w.ranks[self.rankIndex] = not w.ranks[self.rankIndex] or nil
+          guildView.remember(w)
           w.offset = 0
           pcall(ui.render, w)
         end)
@@ -5229,14 +5299,16 @@ function guildView.drawRanks(w)
       b.text:SetText(r.name ~= "" and r.name or ("Rank " .. r.index))
       local bw = num(try(b.text.GetStringWidth, b.text), 40) + 20
       b:SetWidth(bw)
+      if x > 6 and x + bw > w.width - 6 then x, rows = 6, rows + 1 end
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, -30)
+      b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, -30 - (rows - 1) * 22)
       ui.styleChoice(b, w.ranks[r.index])
-      if w.moreOpen and x + bw <= w.width then b:Show() else b:Hide() end
+      if w.moreOpen then b:Show() else b:Hide() end
       x = x + bw + 4
     end
   end
   for i = #(w.rankList or {}) + 1, #w.rankButtons do w.rankButtons[i]:Hide() end
+  w.rankRows = rows
 end
 
 function guildView.after(w)
@@ -5248,7 +5320,6 @@ function guildView.after(w)
   for role, b in pairs(w.roleButtons) do ui.setToggle(b, w.roles[role], next(w.roles) ~= nil) end
   if w.onlineBox then w.onlineBox:SetChecked(w.onlineOnly and true or false) end
   if w.altsBox then w.altsBox:SetChecked(w.showAlts and true or false) end
-  guildView.drawRanks(w)
 end
 
 -- --------------------------------------------------------------- commands --
