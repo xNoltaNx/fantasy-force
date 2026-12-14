@@ -150,6 +150,13 @@ check(#box == 0, "with no bank alt, nothing is offered for it: " .. FakeGame.ser
 text = detail(TB, 13446)
 check(text:find("No bank alt is set", 1, true), "and the goal's detail says why: " .. text)
 check(TB.plan().farm[13464].to[1].name == "the guild bank", "the Farm list still lists it, for the guild bank")
+-- a supply nothing makes (it's farmed itself, for the bank) says so too
+A.ns.tithe.goal(14047, 20)
+run(10)
+text = detail(TB, 14047)
+check(text:find("No bank alt is set to mail it to.", 1, true), "a farmed supply's detail says why too: " .. text)
+A.ns.tithe.close(S.titheId("goal", nil, 14047), "done")
+run(10)
 bankHolds({ { id = 13464, count = 4 } })
 
 -- On its way to the bank alt: counted once across the goals that share a reagent (both potions take a Crystal Vial
@@ -233,6 +240,7 @@ FakeGame.click(B, ask)
 local form = bv.askForm
 check(shown(form) and form.count:GetText() == "1", "Ask opens a form for how many, 1 to start")
 check(not B.said, "and whispers nobody")
+check(form.note._text == "", "with no ask of his on it, no note")
 form.count:SetText("3")
 FakeGame.click(B, form.ok)
 local runeId = S.titheId("ask", "Grukka Bonesaw", 14047)
@@ -241,6 +249,11 @@ check(not shown(form) and rec and rec.bank == true and rec.state == "open" and r
   "Ask asks the guild bank for 3: " .. FakeGame.serialize(rec))
 run(10)
 check(M.db().tithes[runeId] and M.db().tithes[runeId].bank == true, "the ask reaches the bank alt")
+-- on Peacebloom, which he asks the guild to save, the form says asking the bank replaces that
+B.ns.tithe.openBankAsk(bv, 2447)
+check(shown(form) and form.note._text:find("replaces", 1, true), "asking the bank for an item you ask the guild to save says it replaces that")
+FakeGame.click(B, form.cancel)
+check(not B.db().tithes[S.titheId("ask", "Grukka Bonesaw", 2447)].bank, "Cancel leaves the ask as it was")
 -- at the bank alt's mailbox: Grukka's 3 Runecloth, ready to send; his own ask for Peacebloom isn't the guild's to fill
 local mbox = TM.outbox()
 check(#mbox == 1 and mbox[1].name == "Grukka Bonesaw" and #mbox[1].items == 1 and mbox[1].items[1].item == 14047
@@ -259,6 +272,18 @@ local abox = TA.outbox()
 check(#abox == 0, "Azujin's Tithes to send doesn't offer it: " .. FakeGame.serialize(abox))
 check(TA.plan().asks[14047] == nil and TA.plan().farm[14047] == nil, "nor his Saving for or Farm list")
 A.opts.bags = nil
+local function newChat(c, from)
+  local out = {}
+  for i = from + 1, #c.chat do out[#out + 1] = tostring(c.chat[i]) end
+  return table.concat(out, "\n")
+end
+local seen = #A.chat
+A.slash("tithe list")
+check(not newChat(A, seen):find("Runecloth", 1, true), "nor /ff tithe list: " .. newChat(A, seen))
+seen = #B.chat
+B.slash("tithe list")
+check(newChat(B, seen):find("Runecloth", 1, true) and newChat(B, seen):find("guild bank", 1, true),
+  "Grukka's /ff tithe list has it, from the guild bank: " .. newChat(B, seen))
 -- Grukka's Tithe tab: his ask, of the guild bank
 local _, mine = detail(TB, 14047)
 check(lineWith(mine, "guild bank") and TB.plan().asks[14047], "Grukka's Tithe tab shows his ask of the guild bank: "

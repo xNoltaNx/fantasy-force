@@ -400,8 +400,8 @@ end
 --               maker named: the best guild crafter who knows it, only a suggestion), reagents = { {item, need} } }
 --   farm[item] = { item, need (all told), bank, left (need minus the bank's), to = { { name, need, why, prof } } }
 --   asks[item] = { { id, t } } (open asks by item)
--- Reagents for a goal with no maker named go to the bank alt, not to whoever is online: so they count as on their
--- way to one place, and the bank's stock counts them once they're there.
+-- Reagents for a goal with no maker named go to the bank alt, whoever is online: one place for them to be on their
+-- way to, and the bank's stock counts them once they're there.
 function T.plan()
   local idx = T.index()
   if idx.plan then return idx.plan end
@@ -559,7 +559,7 @@ function T.tooltipLines(item)
   local plan = T.plan()
   for _, a in ipairs(plan.asks[item] or {}) do
     local t = a.t
-    lines[#lines + 1] = { (t.bank and "Asked of the guild bank: " or "Saving for ") .. T.nameText(t.by)
+    lines[#lines + 1] = { (t.bank and "From the guild bank, for " or "Saving for ") .. T.nameText(t.by)
       .. (t.prof and (" (" .. t.prof .. ")") or ""), T.askLeft(t) }
   end
   for _, g in pairs(plan.goals) do
@@ -1435,7 +1435,8 @@ function T.sendButton(name, item, count, why)
   return T.whisperButton(name, " Open a mailbox to mail it.")
 end
 
--- Whisper someone (while they're online); offline adds `offline` to the tip.
+-- A detail line's Whisper button for someone: enabled while they're online and not you; offline, its tip says so,
+-- followed by `offline` (what else to do).
 function T.whisperButton(name, offline)
   local me = initDB().characters[name] ~= nil
   local online = x.onlineNames()[name]
@@ -1464,7 +1465,7 @@ function T.describe(w, d)
       local still = num(t.qty, 0) > 0 and math.max(0, t.qty - num(t.have, 0)) or carry
       lines[#lines + 1] = { text = T.nameText(t.by), a = tostring(num(t.have, 0)), b = num(t.qty, 0) > 0 and tostring(t.qty) or "any",
         button = T.sendButton(t.by, item, still, { kind = "ask", prof = t.prof, ask = t }) }
-      local why = t.bank and "Asked of the guild bank"
+      local why = t.bank and "From the guild bank"
         or (t.prof or "") .. ((t.prof and str(t.note) ~= "") and ": " or "") .. str(t.note)
       if why ~= "" then lines[#lines + 1] = { text = "  " .. why, color = "GRAY" } end
     end
@@ -1492,9 +1493,11 @@ function T.describe(w, d)
         if g.crafter then
           goalLines[#goalLines + 1] = { text = "Suggested maker: " .. T.nameText(g.crafter), button = T.whisperButton(g.crafter) }
         end
-        if g.recipe then
-          goalLines[#goalLines + 1] = g.to and { text = "Reagents go to " .. T.nameText(g.to), color = "GRAY" }
-            or { text = "No bank alt is set to mail reagents to.", color = "GRAY" }
+        if g.to and g.recipe then
+          goalLines[#goalLines + 1] = { text = "Reagents go to " .. T.nameText(g.to), color = "GRAY" }
+        elseif not g.to then
+          goalLines[#goalLines + 1] = { text = g.recipe and "No bank alt is set to mail reagents to."
+            or "No bank alt is set to mail it to.", color = "GRAY" }
         end
       end
       if str(g.t.note) ~= "" then goalLines[#goalLines + 1] = { text = "  " .. g.t.note, color = "GRAY" } end
@@ -1781,8 +1784,10 @@ function T.bankAskButton(w, item)
     onClick = function() T.openBankAsk(w, item) end }
 end
 
+-- The form: the item (icon and name), How many, Ask and Cancel; under them, when you already ask the guild to save
+-- this item, that this replaces it (one ask per item).
 function T.makeBankAsk(w)
-  local p = ui.popup(w.frame, 250, 106)
+  local p = ui.popup(w.frame, 250, 124)
   if not p then return nil end
   p.title:SetText("Ask the guild bank")
   p.icon = p:CreateTexture(nil, "ARTWORK")
@@ -1802,6 +1807,10 @@ function T.makeBankAsk(w)
   end
   p.ok = ui.button(p, 12, -78, 108, "Ask", function() T.saveBankAsk(w) end)
   p.cancel = ui.button(p, 128, -78, 108, "Cancel", function() p:Hide() end)
+  p.note = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  p.note:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -106)
+  p.note:SetWidth(226)
+  p.note:SetJustifyH("LEFT")
   return p
 end
 
@@ -1819,8 +1828,11 @@ function T.openBankAsk(w, item)
   p.name:SetText(T.name(item))
   p.name:SetTextColor(itemQualityColor(item))
   local open = T.all()[Sync.titheId("ask", readName(), item)]
-  local still = Sync.titheOpen(open, time()) and open.bank and math.max(1, num(open.qty, 0) - num(open.have, 0)) or 1
+  if not Sync.titheOpen(open, time()) then open = nil end
+  local still = open and open.bank and math.max(1, num(open.qty, 0) - num(open.have, 0)) or 1
   if p.count then p.count:SetText(tostring(still)) end
+  p.note:SetText(open and not open.bank and "This replaces your ask for the guild to save it." or "")
+  p:SetHeight(open and not open.bank and 124 or 106)
   p:Show()
   if p.count then
     try(p.count.SetFocus, p.count)
@@ -1828,6 +1840,7 @@ function T.openBankAsk(w, item)
   end
 end
 
+-- Ask on the form: asks the guild bank for that many (at least 1), and says so in chat.
 function T.saveBankAsk(w)
   local p = w.askForm
   local item = p and p.itemId
@@ -1876,11 +1889,15 @@ function T.command(rest)
     ns.onSettingChanged() -- the Options switch follows
     return T.tipsOn() and "item tooltips say who an item is for." or "item tooltips no longer show the Tithe."
   elseif verb == "list" then
-    local asks = T.open("ask")
+    local asks = {}
+    for _, a in ipairs(T.open("ask")) do
+      if T.seesAsk(a.t) then asks[#asks + 1] = a end
+    end
     if #asks == 0 then return "nobody is saving anything." end
     for i, a in ipairs(asks) do
       if i > 15 then return "  +" .. (#asks - 15) .. " more: /ff tithe" end
-      print_("  " .. a.t.by .. (a.t.prof and (" (" .. a.t.prof .. ")") or "") .. ": " .. (itemLink(a.t.item) or T.name(a.t.item))
+      local what = (a.t.bank and "from the guild bank") or a.t.prof
+      print_("  " .. a.t.by .. (what and (" (" .. what .. ")") or "") .. ": " .. (itemLink(a.t.item) or T.name(a.t.item))
         .. ", " .. T.askLeft(a.t))
     end
     return nil
