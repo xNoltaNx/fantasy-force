@@ -84,7 +84,7 @@ end
 
 function T.changed()
   T.cache = nil
-  x.refresh()
+  x.refresh("tithes")
   if T.mailPanel or T.mailOpen() then pcall(T.drawMail) end
 end
 
@@ -1742,6 +1742,27 @@ view.form = nil
 T.hookTooltips()
 T.hookLinks()
 
+-- the guild bank changed (refreshWindows): the plan counts against it
+ui.planStale = function() T.cache = nil end
+
+-- One timer however many bag changes come: what changed while it waited gets one more.
+function T.haveSoon()
+  if T.haveTimer then
+    T.haveAgain = true
+    return
+  end
+  T.haveTimer = true
+  -- after the main file's own record of the bags (it keeps them at most every 10 s)
+  after(12, function()
+    T.haveTimer = false
+    pcall(T.updateHave)
+    if T.haveAgain then
+      T.haveAgain = false
+      T.haveSoon()
+    end
+  end)
+end
+
 -- bags changed: your asks' counts (debounced), and Tithes to send; the mailbox: Tithes to send and the Mail buttons
 local ev = CreateFrame and CreateFrame("Frame") or nil
 if ev then
@@ -1751,8 +1772,7 @@ if ev then
   end
   ev:SetScript("OnEvent", function(_, event)
     if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_LOGIN" then
-      -- after the main file's own record of the bags (it keeps them at most every 10 s)
-      after(12, function() pcall(T.updateHave) end)
+      T.haveSoon()
       if T.mailOpen() then pcall(T.drawMail) end
     elseif event == "MAIL_SEND_SUCCESS" then
       pcall(T.mailSent, true)
@@ -1767,7 +1787,7 @@ if ev then
         T.skips, T.queue, T.sending, T.mailStatus = {}, nil, nil, nil
         pcall(T.drawMail)
       end
-      x.refresh()
+      x.refresh("view") -- nothing changed: the Tithe tab's Mail buttons come and go
     end
   end)
 end

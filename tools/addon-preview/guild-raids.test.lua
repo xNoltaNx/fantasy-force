@@ -159,6 +159,242 @@ do
   check(not w3.onlineOnly and w3.showAlts and not next(w3.ranks) and not w3.moreOpen, "off stays off")
 end
 
+-- ------------------------------------------------------------ lighter in raids --
+-- A raider with 100 recipes of their own, and counters on what costs: recipes walked (asks.keyOf: the recipe index
+-- and the request badges), badge recounts, redraws of a visible window, and the game calls behind each event.
+local function raider(extra)
+  local recipes = {}
+  for i = 1, 100 do recipes[i] = { name = "Thing " .. i, id = 1000 + i, item = 2000 + i } end
+  local db = { characters = { ["Azujin Rimetusk"] = { name = "Azujin Rimetusk", class = "SHAMAN", level = 60,
+    guild = "Fantasy Force", professions = { { name = "Tailoring", skill = 300, max = 300 } },
+    recipes = { Tailoring = recipes } } } }
+  for k, v in pairs(extra or {}) do db[k] = v end
+  local opts = { profs = { { name = "Tailoring", skill = 300, max = 300 } }, bags = { [0] = { { id = 2447, count = 20 } } } }
+  local c = mk(db, roster(), opts)
+  run(120)
+  c.n = {}
+  local function count(tbl, key, label)
+    local real = tbl[key]
+    tbl[key] = function(...) c.n[label] = (c.n[label] or 0) + 1 return real(...) end
+  end
+  c.count = count
+  count(c.ns.ff.asks, "keyOf", "walked")
+  count(c.ns.ff.asks, "badges", "badges")
+  local ui = c.ns.ff.ui
+  local render = ui.render
+  ui.render = function(w)
+    if w.frame and ui.visible(w.frame) then c.n.redraws = (c.n.redraws or 0) + 1 end
+    return render(w)
+  end
+  return c
+end
+local function counted(c, label) return c.n[label] or 0 end
+
+-- bag changes on a character that isn't the bank alt
+do
+  local c = raider()
+  c.fire("BAG_UPDATE_DELAYED")
+  run(30)
+  check(counted(c, "walked") == 0 and counted(c, "badges") == 0,
+    "your own bags rebuild no guild data: walked " .. counted(c, "walked") .. ", badges " .. counted(c, "badges"))
+  c.slash("crafts")
+  run(5)
+  c.n = {}
+  c.fire("BAG_UPDATE_DELAYED")
+  run(30)
+  check(counted(c, "walked") == 0 and counted(c, "redraws") == 0, "nor redraw a window that shows no bags: "
+    .. counted(c, "walked") .. " walked, " .. counted(c, "redraws") .. " redraws")
+  c.slash("bank")
+  run(5)
+  c.n = {}
+  c.opts.bags = { [0] = { { id = 2447, count = 7 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(30)
+  check(counted(c, "redraws") == 1 and counted(c, "walked") == 0, "the Bank tab, which counts yours, redraws: "
+    .. counted(c, "redraws"))
+  check(c.db().personal["Azujin Rimetusk"].bags[1].count == 7, "and the bags are still recorded")
+end
+
+-- the bank alt's bags are guild data: the Tithe's plan is worked out again, the recipes aren't
+do
+  local c = raider({ bankAlts = { ["Azujin Rimetusk"] = true } })
+  c.ns.titheData.supplies = {}
+  c.ns.tithe.goal(13446, 30)
+  run(30)
+  check(c.ns.tithe.plan().goals["g:13446"].left == 30, "nothing in the bank yet")
+  c.slash("crafts") -- builds the recipe index
+  run(5)
+  c.slash("crafts")
+  c.n = {}
+  c.opts.bags = { [0] = { { id = 13446, count = 12 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(30)
+  check(c.ns.tithe.plan().goals["g:13446"].left == 18, "the plan sees the bank alt's bags")
+end
+
+-- many guild messages at once
+do
+  local c = raider()
+  local S = c.ns.Sync
+  local stamp = 0
+  local function arrive(n)
+    for _ = 1, n do
+      stamp = stamp + 1
+      local who = "Crafter" .. stamp .. " Test"
+      local crafter = S.crafterFromCharacter({ class = "MAGE", professions = { { name = "Tailoring", skill = 300 } },
+        recipes = { Tailoring = { { name = "Thing " .. stamp, id = 5000 + stamp } } } })
+      for _, m in ipairs(S.chunk("C", who, now + stamp, S.encodeCrafter(crafter))) do
+        c.fire("CHAT_MSG_ADDON", "FantasyForce", m, "GUILD", who)
+      end
+      run(0.1)
+    end
+  end
+  c.slash("crafts")
+  run(5)
+  c.n = {}
+  arrive(40) -- over 4 seconds
+  run(5)
+  check(counted(c, "badges") <= 6 and counted(c, "redraws") <= 6, "40 messages make a few rebuilds, not 40: badges "
+    .. counted(c, "badges") .. ", redraws " .. counted(c, "redraws"))
+  local w = c.ns.ff.panel.views.Crafts
+  check(#w.items_ == 140, "and nothing is lost: " .. #w.items_)
+  c.slash("crafts") -- shut
+  c.n = {}
+  arrive(20)
+  run(5)
+  check(counted(c, "redraws") == 0 and counted(c, "walked") <= 500, "a shut window isn't rebuilt: walked "
+    .. counted(c, "walked"))
+  c.slash("crafts")
+  run(5)
+  check(#w.items_ == 160, "it catches up when it opens: " .. #w.items_)
+end
+
+-- skill-ups: a weapon skill changes nothing the addon shares, a profession's does
+do
+  local c = raider()
+  c.count(c.env, "GetProfessions", "records")
+  for _ = 1, 50 do c.fire("SKILL_LINES_CHANGED") run(0.2) end
+  run(30)
+  check(counted(c, "records") <= 4 and counted(c, "walked") == 0, "weapon skill-ups cost little: records "
+    .. counted(c, "records") .. ", walked " .. counted(c, "walked"))
+  c.opts.profs[1].skill = 301
+  c.fire("SKILL_LINES_CHANGED")
+  run(30)
+  check(c.db().characters["Azujin Rimetusk"].professions[1].skill == 301 and counted(c, "badges") >= 1,
+    "a profession skill-up is recorded and passed on")
+  c.n = {}
+  for _ = 1, 30 do c.fire("CHARACTER_POINTS_CHANGED") run(0.1) end
+  run(10)
+  check(counted(c, "records") <= 2, "talent events are throttled too: " .. counted(c, "records"))
+end
+
+-- the group changing in a raid
+do
+  local c = raider()
+  c.env.IsInRaid = function() return true end
+  c.env.GetNumGroupMembers = function() return 40 end
+  c.count(c.env, "UnitExists", "exists")
+  for _ = 1, 30 do c.fire("GROUP_ROSTER_UPDATE") run(0.3) end
+  run(10)
+  check(counted(c, "exists") == 0, "with nobody marked toxic the group isn't looked over: " .. counted(c, "exists"))
+  c.ns.ff.toxic.mark({ name = "Rude Dude" }, "rude")
+  run(10)
+  c.n = {}
+  for _ = 1, 30 do c.fire("GROUP_ROSTER_UPDATE") run(0.3) end
+  run(10)
+  check(counted(c, "exists") >= 40 and counted(c, "exists") <= 40 * 7,
+    "with a mark it's looked over every few seconds, not on every change: " .. counted(c, "exists"))
+end
+
+-- the last change of a burst is still seen
+do
+  local c = raider()
+  c.ns.ff.toxic.mark({ name = "Rude Dude" }, "rude")
+  run(10)
+  local joined = false
+  c.env.UnitExists = function(u) return u == "party1" and joined end
+  c.env.UnitIsPlayer = function() return true end
+  c.env.UnitName = function(u) if u == "party1" then return "Rude Dude" end return "Azujin Rimetusk" end
+  c.fire("GROUP_ROSTER_UPDATE")
+  run(0.2)
+  joined = true
+  c.fire("GROUP_ROSTER_UPDATE")
+  run(10)
+  local warned = false
+  for _, m in ipairs(c.chat) do if tostring(m):find("is in your group", 1, true) then warned = true end end
+  check(warned, "someone toxic joining right after another change is still warned about")
+end
+
+-- being hit
+do
+  local c = raider()
+  local hit = c.ns.ff.kos.events._scripts.OnEvent
+  c.env.C_NamePlate = { GetNamePlates = function() c.n.plates = (c.n.plates or 0) + 1 return {} end,
+    GetNamePlateForUnit = function() end }
+  for _ = 1, 100 do hit(nil, "UNIT_COMBAT", "player", "WOUND") run(0.1) end
+  check(counted(c, "plates") >= 5 and counted(c, "plates") <= 11, "attackers are looked for at most once a second: "
+    .. counted(c, "plates"))
+  c.n = {}
+  c.env.IsInInstance = function() return true, "raid" end
+  for _ = 1, 100 do hit(nil, "UNIT_COMBAT", "player", "WOUND") run(0.1) end
+  check(counted(c, "plates") == 0, "and not at all inside a raid, where no enemy player is: " .. counted(c, "plates"))
+end
+
+-- the target badge watching the game's target frame
+do
+  local c = raider()
+  c.env.TargetFrame = c.env.CreateFrame("Frame", "TargetFrame", c.env.UIParent)
+  c.env.TargetFrame.portrait = c.env.TargetFrame:CreateTexture(nil, "ARTWORK")
+  local kos = c.ns.ff.kos
+  kos.updateUnit("target")
+  local b = kos.frames.target
+  b:Show()
+  c.count(c.env.TargetFrame, "IsVisible", "looks")
+  for _ = 1, 600 do FakeGame.update(c, 1 / 60) end -- 10 seconds of frames
+  check(counted(c, "looks") >= 20 and counted(c, "looks") <= 110, "looked at ten times a second at most: "
+    .. counted(c, "looks"))
+  c.env.TargetFrame:Hide()
+  for _ = 1, 30 do FakeGame.update(c, 1 / 60) end
+  check(b:GetAlpha() == 0, "and still goes with the frame")
+end
+
+-- the guild roster coming in again and again
+do
+  local c = raider()
+  local w = guildTab(c)
+  run(5)
+  c.n = {}
+  for _ = 1, 30 do c.fire("GUILD_ROSTER_UPDATE") run(1) end
+  run(10)
+  check(counted(c, "redraws") >= 1 and counted(c, "redraws") <= 12, "the Guild tab redraws every few seconds at most: "
+    .. counted(c, "redraws"))
+end
+
+-- the Tithe's "how many you have" timer
+do
+  local c = raider()
+  local waiting = 0
+  local realAfter = c.env.C_Timer.After
+  c.env.C_Timer.After = function(sec, fn)
+    if sec == 12 then waiting = waiting + 1 end
+    return realAfter(sec, fn)
+  end
+  for _ = 1, 20 do c.fire("BAG_UPDATE_DELAYED") end
+  check(waiting == 1, "a run of bag changes starts one timer: " .. waiting)
+  run(60)
+  -- and a change while it waits is still counted
+  c.ns.tithe.ask(2447, 100)
+  run(30)
+  c.opts.bags = { [0] = { { id = 2447, count = 25 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(5)
+  c.opts.bags = { [0] = { { id = 2447, count = 31 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(200)
+  check(c.db().tithes["a:Azujin Rimetusk@2447"].have == 31, "the last count goes out: "
+    .. tostring(c.db().tithes["a:Azujin Rimetusk@2447"].have))
+end
+
 -- ----------------------------------------------------------- rank filters wrap --
 do
   local members = roster()

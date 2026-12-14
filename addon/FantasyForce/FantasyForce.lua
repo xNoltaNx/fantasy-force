@@ -829,7 +829,7 @@ local function recordGuildBank()
     local money = try(GetGuildBankMoney)
     if type(money) == "number" then bank.money = money end
     initDB().bank = keepPrevious(bank, initDB().bank)
-    if onDataChanged then onDataChanged() end
+    if onDataChanged then onDataChanged("bank") end
   end)
 end
 
@@ -911,7 +911,7 @@ local function recordAltBank(withBank)
   pcall(function()
     recordMine(withBank)
     if not isBankAlt() then
-      if onDataChanged then onDataChanged() end -- the windows redraw; nothing of this is shared
+      if onDataChanged then onDataChanged("bags") end -- the tabs that count yours redraw; nothing is shared
       return
     end
     local db = initDB()
@@ -928,7 +928,7 @@ local function recordAltBank(withBank)
     local money = try(GetMoney)
     if type(money) == "number" then bank.money = money end
     db.bank = keepPrevious(bank, db.bank)
-    if onDataChanged then onDataChanged() end
+    if onDataChanged then onDataChanged("bank") end
   end)
 end
 
@@ -1143,6 +1143,23 @@ local function after(sec, fn)
     end)
   end
   share.timers[#share.timers + 1] = { at = clock() + sec, fn = run }
+end
+
+-- A function that runs fn now, or once gap seconds have passed since it last ran: the calls in between fold into
+-- that one run. For what the game can say many times a second in a raid.
+function share.throttled(gap, fn)
+  local last, queued = -1e9, false
+  local function run()
+    last, queued = clock(), false
+    pcall(fn)
+  end
+  return function()
+    if queued then return end
+    local wait = last + gap - clock()
+    if wait <= 0 then return run() end
+    queued = true
+    after(wait, run)
+  end
 end
 
 local function rand(lo, hi)
@@ -1381,7 +1398,7 @@ function asks.view()
 end
 
 function asks.changed()
-  if refreshWindows then refreshWindows() end
+  if refreshWindows then refreshWindows("requests") end
 end
 
 -- Keeps a request as it is now (new, or in a new state) and sends it to the guild.
@@ -1511,10 +1528,11 @@ function kos.find(name, class, guid)
   return Sync.findKos(kos.index(), name, class, guid)
 end
 
-function kos.changed()
+-- later: the badges wait for the gathered redraw (marks arriving from the guild, many at once).
+function kos.changed(later)
   kos.idx = nil
-  if kos.refresh then pcall(kos.refresh) end
-  if refreshWindows then refreshWindows() end
+  if later then kos.stale = true elseif kos.refresh then pcall(kos.refresh) end
+  if refreshWindows then refreshWindows("marks") end
 end
 
 -- Keeps a mark as it is now (new, changed or cleared) and sends it to the guild.
@@ -1594,7 +1612,7 @@ function kos.arrived(p, who)
   local was = type(old) == "table" and Sync.killCount(old) or nil
   local stored, how = Sync.storeKos(kos.marks(), k, time(), who)
   if not stored then return end
-  kos.changed()
+  kos.changed(true)
   if how ~= "kills" and kos.announce then pcall(kos.announce, k) end
   if was and kos.dreadNotice then pcall(kos.dreadNotice, kos.marks()[key], was) end
 end
@@ -1625,10 +1643,10 @@ function toxic.find(name, class, guid)
   return Sync.findKos(toxic.index(), name, class, guid)
 end
 
-function toxic.changed()
+function toxic.changed(later)
   toxic.idx = nil
-  if kos.refresh then pcall(kos.refresh) end
-  if refreshWindows then refreshWindows() end
+  if later then kos.stale = true elseif kos.refresh then pcall(kos.refresh) end
+  if refreshWindows then refreshWindows("marks") end
 end
 
 -- Keeps a mark as it is now (new, changed or cleared) and sends it to the guild.
@@ -1678,7 +1696,7 @@ function toxic.arrived(p, who)
   if not k or (k.state ~= "toxic" and k.state ~= "cleared") then return end
   k.kills = nil
   if Sync.storeKos(toxic.marks(), k, time(), who) then
-    toxic.changed()
+    toxic.changed(true)
     if toxic.announce then pcall(toxic.announce, k) end
   end
 end
@@ -1851,7 +1869,7 @@ local function onPayload(p, who)
     if db.characters[p.subject] then return end -- this account's own: ours is the source
     local c = Sync.decodeCrafter(p.body)
     if c and Sync.storeCrafter(db.shared.crafters, p.subject, p.updated, c, who, time()) and refreshWindows then
-      refreshWindows()
+      refreshWindows("recipes")
     end
   elseif p.kind == "B" then
     if db.characters[p.subject] then return end
@@ -1859,14 +1877,14 @@ local function onPayload(p, who)
     local stored = b and Sync.storeBank(db.shared.bank, p.subject, p.updated, b, who)
     if stored then
       db.shared.bank = keepPrevious(stored, db.shared.bank)
-      if refreshWindows then refreshWindows() end
+      if refreshWindows then refreshWindows("bank") end
     end
   elseif p.kind == "A" then
     if p.subject == accountId() then return end
     local a = Sync.decodeAccount(p.body)
     if a and Sync.storeAccount(db.shared.accounts, p.subject, p.updated, a, who, time()) then
       alts.index = nil
-      if refreshWindows then refreshWindows() end
+      if refreshWindows then refreshWindows("accounts") end
     end
   elseif p.kind == "Q" then
     local r = Sync.decodeCraftRequest(p.subject, p.updated, p.body)
@@ -1904,14 +1922,19 @@ local function onAddonMessage(prefix, text, channel, sender)
   if p then onPayload(p, who) end
 end
 
-onDataChanged = function()
-  alts.index = nil
+-- kind: nil (anything), "bank" (the guild bank or bank alt), or "bags" (your own bags: nothing of the guild's).
+onDataChanged = function(kind)
+  if kind == "bags" then
+    if refreshWindows then refreshWindows(kind) end
+    return
+  end
+  if kind ~= "bank" then alts.index = nil end
   share.changeGen = share.changeGen + 1
   local gen = share.changeGen
   after(CHANGE_DELAY, function()
     if gen == share.changeGen and loggedIn then shareOwn() end
   end)
-  if refreshWindows then refreshWindows() end
+  if refreshWindows then refreshWindows(kind) end
 end
 
 local function onLogin()
@@ -4451,14 +4474,29 @@ end
 -- The old name, for the recipe's Request button.
 craftsWindow.openForm = function(w, e) return craftsWindow.openWizard(w, e) end
 
-refreshWindows = function()
-  ui.crafts = nil -- the data changed: rebuild the recipe index
-  if asks.badges then pcall(asks.badges) end
-  if ui.redrawQueued then return end
-  ui.redrawQueued = true
-  after(0.5, function()
-    ui.redrawQueued = false
-    for _, w in pairs(ui.windows) do pcall(ui.render, w) end
+-- what says what changed, so only that is worked out again: "recipes" (or nothing said) the recipe index, "bank"
+-- the Tithe's plan, "bags" only the tabs that count your own bags; "marks", "requests", "tithes", "accounts" neither.
+-- The badges and the redraws are gathered, at most about once a second however many changes (and guild messages)
+-- come, and a shut window is left until it opens.
+ui.BAG_TABS = { Bank = true, Tithe = true }
+refreshWindows = function(what)
+  if what == nil or what == "recipes" then ui.crafts = nil
+  elseif what == "bank" and ui.planStale then ui.planStale() end
+  if what ~= "bags" then ui.dirtyAll = true end
+  if ui.flushQueued then return end
+  ui.flushQueued = true
+  after(math.max(0.5, (ui.flushedAt or -1e9) + 1 - clock()), function()
+    ui.flushQueued, ui.flushedAt = false, clock()
+    local all = ui.dirtyAll
+    ui.dirtyAll = false
+    if kos.stale then
+      kos.stale = false
+      pcall(kos.refresh)
+    end
+    if all and asks.badges then pcall(asks.badges) end
+    for key, w in pairs(ui.windows) do
+      if all or ui.BAG_TABS[key] then pcall(ui.render, w) end
+    end
   end)
 end
 
@@ -6704,8 +6742,11 @@ end
 -- While f is shown, it's drawn (and a button takes the mouse) only while host is on screen. Watched, not told: the
 -- game shows its unit frames from its own driver, a moment after the target changes.
 function kos.follow(f, host, mouse)
-  local drawn
-  f:SetScript("OnUpdate", function(self)
+  local drawn, wait = nil, 0
+  f:SetScript("OnUpdate", function(self, elapsed)
+    wait = wait - (elapsed or 1)
+    if wait > 0 then return end
+    wait = 0.1 -- ten looks a second, not one a frame
     local on = ui.visible(host)
     if on == drawn then return end
     drawn = on
@@ -6872,6 +6913,13 @@ end
 -- in view (falling, a mob without a nameplate) offer no one either.
 function kos.hurt()
   if kos.logWorks then return end
+  -- every hit on you asks: looking at every nameplate once a second is enough, and there's no enemy player to
+  -- find inside a dungeon or raid
+  local now = clock()
+  if now - (kos.hurtAt or -1e9) < 1 then return end
+  kos.hurtAt = now
+  local _, kind = try(IsInInstance)
+  if kind == "raid" or kind == "party" then return end
   local list = { "target", "focus", "mouseover" }
   for _, u in ipairs(kos.plateUnits()) do list[#list + 1] = u end
   local suspects, seen = {}, {}
@@ -7253,6 +7301,11 @@ end
 
 -- The group changed: a toxic player who wasn't in it before (or when you joined) is warned about once.
 function toxic.groupChanged()
+  -- nobody marked: nothing to look for among 40 raiders
+  if toxic.index().count == 0 then
+    toxic.inGroup = {}
+    return
+  end
   local units, now = {}, {}
   if try(IsInRaid) then
     for i = 1, num(try(GetNumGroupMembers), 0) do units[#units + 1] = "raid" .. i end
@@ -7529,6 +7582,7 @@ if kos.events then
   if not (ev.RegisterUnitEvent and pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "player")) then
     pcall(ev.RegisterEvent, ev, "UNIT_COMBAT")
   end
+  local groupSoon = share.throttled(3, toxic.groupChanged)
   ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "COMBAT_LOG_EVENT_UNFILTERED" then
       pcall(kos.combatLog)
@@ -7553,7 +7607,7 @@ if kos.events then
     elseif event == "PARTY_INVITE_REQUEST" then
       pcall(toxic.invited, arg1)
     elseif event == "GROUP_ROSTER_UPDATE" then
-      pcall(toxic.groupChanged)
+      groupSoon()
     elseif event == "PLAYER_LOGIN" then
       kos.guid = nil
       pcall(kos.hookMenus)
@@ -7576,6 +7630,23 @@ if frame then
     "CHAT_MSG_ADDON", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT", "SPELL_DATA_LOAD_RESULT",
     "PLAYER_REGEN_ENABLED",
   }
+  -- level and profession skills: what mains and alts share
+  local function sharedSkills()
+    local rec = initDB().characters[readName()]
+    local parts = { tostring(rec and rec.level) }
+    for _, p in ipairs(rec and rec.professions or {}) do parts[#parts + 1] = str(p.name) .. ":" .. tostring(p.skill) end
+    return table.concat(parts, ",")
+  end
+  -- weapon skills and talents change all the time in a fight: recorded at most every 5 s, and passed on only
+  -- when what's shared changed
+  local characterSoon = share.throttled(5, function()
+    local before = sharedSkills()
+    recordCharacter()
+    if sharedSkills() ~= before then onDataChanged() end
+  end)
+  local attendanceSoon = share.throttled(5, snapshotRaid)
+  local rosterRedrawSoon = share.throttled(3, redrawSoon)
+
   for ev in pairs(RECIPE_EVENTS) do events[#events + 1] = ev end
   for _, ev in ipairs(events) do
     -- An event unknown to this client must not break loading.
@@ -7623,7 +7694,7 @@ if frame then
           end)
         end
       elseif event == "ZONE_CHANGED_NEW_AREA" or event == "GROUP_ROSTER_UPDATE" or event == "RAID_ROSTER_UPDATE" then
-        if loggedIn then snapshotRaid() end
+        if loggedIn then attendanceSoon() end
       elseif event == "ENCOUNTER_END" then
         -- encounterID, encounterName, difficultyID, groupSize, success
         if arg5 == 1 or arg5 == true then recordBossKill(arg2) end
@@ -7639,9 +7710,9 @@ if frame then
         names.resolve(true) -- the roster may say our full name
         if loggedIn then recordGuild() end
         ui.online = nil -- who's online changed: the crafting window marks them
-        redrawSoon()
+        rosterRedrawSoon()
       elseif event == "PLAYER_GUILD_UPDATE" then
-        recordCharacter()
+        characterSoon()
         alts.index = nil
         requestRoster()
       elseif RECIPE_EVENTS[event] then
@@ -7652,9 +7723,12 @@ if frame then
         recordAltBank(false)
       else
         if loggedIn then
-          recordCharacter()
-          -- a level or a profession skill is in what mains and alts share
-          if event == "PLAYER_LEVEL_UP" or event == "SKILL_LINES_CHANGED" then onDataChanged() end
+          if event == "PLAYER_LEVEL_UP" then -- rare, and a level is in what mains and alts share
+            recordCharacter()
+            onDataChanged()
+          else
+            characterSoon()
+          end
         end
       end
     end)
@@ -7768,5 +7842,5 @@ if type(ns) == "table" then
     QUESTION_ICON = QUESTION_ICON, ONLINE_ICON = ONLINE_ICON, ROW_H = ROW_H,
     enqueue = enqueue, rand = rand, share = share, craftsIndex = craftsIndex, bankData = bankData, isBankAlt = isBankAlt,
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
-    refresh = function() if refreshWindows then refreshWindows() end end }
+    refresh = function(what) if refreshWindows then refreshWindows(what) end end }
 end
