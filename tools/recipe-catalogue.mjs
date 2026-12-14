@@ -6,12 +6,15 @@
 //   public/data/recipe-tooltips.json  each recipe's tooltip lines (loaded when a recipe is first opened)
 //
 //   node tools/recipe-catalogue.mjs           (BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET from the
-//   node tools/recipe-catalogue.mjs --fresh    environment or .env.local; --fresh ignores the cache)
+//   node tools/recipe-catalogue.mjs --fresh    environment or .env.local; --fresh asks Blizzard again for
+//                                              everything not fetched in the last 12 hours, so a run that
+//                                              stopped partway picks up where it left off)
 //
 // Blizzard's answers are cached in node_modules/.cache/recipe-catalogue, so a re-run only fetches what's new.
-// About 10,500 requests the first time (a couple of minutes); Blizzard allows 100 a second.
+// About 10,500 requests the first time (a couple of minutes); Blizzard allows 100 a second and 36,000 an hour, and
+// says how long to wait when it's had too many.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,24 +53,40 @@ if (!token) { console.error(`Battle.net refused the credentials (${tokenRes.stat
 mkdirSync(cacheDir, { recursive: true });
 let fetched = 0;
 let cached = 0;
+const FRESH_FOR = 12 * 3600 * 1000; // --fresh: what was fetched this recently counts as fresh
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function api(path) {
   const file = join(cacheDir, `${createHash('sha1').update(path).digest('hex')}.json`);
-  if (!fresh && existsSync(file)) { cached++; return JSON.parse(readFileSync(file, 'utf8')); }
+  if (existsSync(file) && (!fresh || Date.now() - statSync(file).mtimeMs < FRESH_FOR)) {
+    cached++;
+    return JSON.parse(readFileSync(file, 'utf8'));
+  }
   for (let attempt = 1; ; attempt++) {
-    let res;
+    let res, body;
     try {
       res = await fetch(`https://us.api.blizzard.com${path}?namespace=${NAMESPACE}&locale=en_US`, { headers: { Authorization: `Bearer ${token}` } });
-    } catch (e) { // the network blinked: try again
-      if (attempt >= 5) throw e;
-      await new Promise((r) => setTimeout(r, 500 * attempt));
+      if (res.status === 429) {
+        // too many: wait as long as Blizzard says (else longer each time); the hour's allowance gone, stop and say so
+        const wait = Number(res.headers.get('retry-after')) || 2 ** attempt;
+        if (wait > 120 || attempt >= 8) {
+          const stop = new Error(`Blizzard says too many requests (wait ${wait} s). Run it again later with --fresh: it picks up where it stopped.`);
+          stop.stop = true;
+          throw stop;
+        }
+        await sleep(wait * 1000);
+        continue;
+      }
+      if (res.status >= 500) {
+        if (attempt >= 5) throw new Error(`${path}: ${res.status}`);
+        await sleep(500 * attempt);
+        continue;
+      }
+      body = res.status === 404 ? null : await res.json(); // 404: Blizzard has no such item (kept, so it isn't asked again)
+    } catch (e) { // the network blinked, or an answer was cut off partway (an HTTP/2 stream reset): try again
+      if (e.stop || attempt >= 5) throw e;
+      await sleep(500 * attempt);
       continue;
     }
-    if (res.status === 429 || res.status >= 500) {
-      if (attempt >= 5) throw new Error(`${path}: ${res.status}`);
-      await new Promise((r) => setTimeout(r, 500 * attempt));
-      continue;
-    }
-    const body = res.status === 404 ? null : await res.json(); // 404: Blizzard has no such item (kept, so it isn't asked again)
     if (res.status !== 404 && !res.ok) throw new Error(`${path}: ${res.status}`);
     writeFileSync(file, JSON.stringify(body));
     fetched++;
