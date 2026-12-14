@@ -159,9 +159,9 @@ function T.inBank(item)
   return n
 end
 
--- This character asks the guild to save an item: qty (0: as many as anyone can spare), for prof, with a note. Asking
--- again changes the open ask. Returns the id.
-function T.ask(item, qty, prof, note)
+-- This character asks the guild to save an item: qty (0: as many as anyone can spare), for prof, with a note; bank:
+-- asks the guild bank instead. Asking again changes the open ask. Returns the id.
+function T.ask(item, qty, prof, note, bank)
   item = tonumber(item)
   if not item then return nil end
   local me = readName()
@@ -169,8 +169,25 @@ function T.ask(item, qty, prof, note)
   local old = T.all()[id]
   local open = Sync.titheOpen(old, time())
   T.push(id, { kind = "ask", by = me, prof = (str(prof) ~= "" and prof) or nil, item = item, qty = Sync.titheQty(qty),
-    have = T.holding(item), state = "open", created = open and old.created or time(), note = Sync.cleanNote(note) })
+    have = T.holding(item), state = "open", created = open and old.created or time(), note = Sync.cleanNote(note),
+    bank = bank and true or nil })
   return id
+end
+
+-- This character asks the guild bank for `count` more of an item than it holds now: the bank alt's Tithes to send
+-- offers it, nobody else's. Returns the id.
+function T.bankAsk(item, count)
+  item, count = tonumber(item), Sync.titheQty(count)
+  if not item or count < 1 then return nil end
+  return T.ask(item, T.holding(item) + count, nil, nil, true)
+end
+
+-- Whether this character has a part in an ask: everyone in a guildmate's own ask; in an ask of the guild bank, only
+-- the bank alt and the one asking.
+function T.seesAsk(t)
+  if not t.bank then return true end
+  local bankAlt = T.bankAlt()
+  return T.mine(t) or (bankAlt ~= nil and bankAlt == readName())
 end
 
 -- An officer sets a raid supply goal: qty of item, made by `to` (nil: any crafter who knows it).
@@ -199,7 +216,8 @@ function T.close(id, state)
   return true
 end
 
--- Your open asks, with how many you have now: sent again when it changed (at most once a minute).
+-- Your open asks, with how many you have now: sent again when it changed (at most once a minute). An ask of the
+-- guild bank is done once you have what you asked for.
 function T.updateHave()
   local now = time()
   if T.haveAt and now - T.haveAt < T.HAVE_EVERY then
@@ -216,10 +234,12 @@ function T.updateHave()
   for id, t in pairs(T.all()) do
     if T.mine(t) and t.kind == "ask" and Sync.titheOpen(t, now) then
       local have = T.holding(t.item)
-      if have ~= num(t.have, 0) then
+      local got = t.bank and num(t.qty, 0) > 0 and have >= num(t.qty, 0)
+      if have ~= num(t.have, 0) or got then
         local c = {}
         for k, v in pairs(t) do c[k] = v end
         c.have = have
+        if got then c.state = "done" end
         T.push(id, c)
       end
     end
@@ -420,10 +440,13 @@ function T.plan()
   end
   for _, a in ipairs(T.open("ask")) do
     local t = a.t
-    p.asks[t.item] = p.asks[t.item] or {}
-    table.insert(p.asks[t.item], a)
-    local still = num(t.qty, 0) > 0 and math.max(0, num(t.qty, 0) - num(t.have, 0)) or 0
-    if still > 0 then want(t.item, still, t.by, "ask", t.prof) end
+    if T.seesAsk(t) then
+      p.asks[t.item] = p.asks[t.item] or {}
+      table.insert(p.asks[t.item], a)
+      -- an ask of the guild bank comes from the bank's stock: nothing to farm
+      local still = num(t.qty, 0) > 0 and math.max(0, num(t.qty, 0) - num(t.have, 0)) or 0
+      if still > 0 and not t.bank then want(t.item, still, t.by, "ask", t.prof) end
+    end
   end
   for item, f in pairs(p.farm) do
     f.bank = T.inBank(item)
@@ -536,7 +559,8 @@ function T.tooltipLines(item)
   local plan = T.plan()
   for _, a in ipairs(plan.asks[item] or {}) do
     local t = a.t
-    lines[#lines + 1] = { "Saving for " .. T.nameText(t.by) .. (t.prof and (" (" .. t.prof .. ")") or ""), T.askLeft(t) }
+    lines[#lines + 1] = { (t.bank and "Asked of the guild bank: " or "Saving for ") .. T.nameText(t.by)
+      .. (t.prof and (" (" .. t.prof .. ")") or ""), T.askLeft(t) }
   end
   for _, g in pairs(plan.goals) do
     for _, rg in ipairs(g.reagents) do
@@ -701,6 +725,7 @@ end
 -- Why someone gets an item, as the mail and the tooltip say it ("your Alchemy ask", "for Major Healing Potion,
 -- raid supplies"; kind "use": a crafter who uses it, unasked).
 function T.whyText(e)
+  if e.kind == "ask" and e.ask and e.ask.bank then return "your ask of the guild bank" end
   if e.kind == "ask" then return e.prof and ("your " .. e.prof .. " ask") or "your ask" end
   if e.kind == "use" then return e.prof and ("for your " .. e.prof) or "a gift" end
   if e.kind == "reagent" then return e.goal and ("for " .. T.name(e.goal) .. ", raid supplies") or "for raid supplies" end
@@ -708,7 +733,8 @@ function T.whyText(e)
 end
 
 -- Who gets what from your bags: { { name, items = { { item, n, kind, prof, goal, ask, skip } } } }. Asks first,
--- oldest first (what each still wants, less what's on its way; "any amount" takes all you carry), then each raid
+-- oldest first (what each still wants, less what's on its way; "any amount" takes all you carry; asks of the guild
+-- bank on the bank alt, and only there), then each raid
 -- supply: its reagents to its maker, else the bank alt (the guild bank's stock and what's on its way to it counted
 -- off, unless you're the bank alt, whose bags are that stock), and the finished item to the bank alt. A reagent
 -- two raid supplies share is one entry. Never to this account's own characters. An item clicked off (T.skips)
@@ -740,14 +766,17 @@ function T.outbox(bags)
     e.n, e.skip = n, skip
     r.items[#r.items + 1] = e
   end
+  local bankAlt = T.bankAlt()
+  local iAmBank = bankAlt ~= nil and bankAlt == me
+  -- the bank alt's bags are the guild's: they go to asks of the guild bank, and only theirs do
   local asks = T.open("ask")
   for i = #asks, 1, -1 do
     local t = asks[i].t
-    local want = num(t.qty, 0) > 0 and (t.qty - num(t.have, 0)) or math.huge
-    give(t.by, { item = t.item, kind = "ask", prof = t.prof, ask = t }, want - T.onWay(t.by, t.item, t))
+    if (t.bank and true or false) == iAmBank then
+      local want = num(t.qty, 0) > 0 and (t.qty - num(t.have, 0)) or math.huge
+      give(t.by, { item = t.item, kind = "ask", prof = t.prof, ask = t }, want - T.onWay(t.by, t.item, t))
+    end
   end
-  local bankAlt = T.bankAlt()
-  local iAmBank = bankAlt ~= nil and bankAlt == me
   -- counted off once across the goals: the guild bank's stock with what's on its way to it, and what's on its way
   -- to each maker
   local stock, toMaker = {}, {}
@@ -1241,7 +1270,8 @@ function view.listRows(w)
     for item, list in pairs(plan.asks) do
       for _, a in ipairs(list) do
         local t = a.t
-        out[#out + 1] = row(item, str(t.by) .. (t.prof and ("  ·  " .. t.prof) or ""), T.askLeft(t),
+        local what = (t.bank and "from the guild bank") or t.prof
+        out[#out + 1] = row(item, str(t.by) .. (what and ("  ·  " .. what) or ""), T.askLeft(t),
           num(t.qty, 0) - num(t.have, 0), { who = t.by, ask = a })
       end
     end
@@ -1434,7 +1464,8 @@ function T.describe(w, d)
       local still = num(t.qty, 0) > 0 and math.max(0, t.qty - num(t.have, 0)) or carry
       lines[#lines + 1] = { text = T.nameText(t.by), a = tostring(num(t.have, 0)), b = num(t.qty, 0) > 0 and tostring(t.qty) or "any",
         button = T.sendButton(t.by, item, still, { kind = "ask", prof = t.prof, ask = t }) }
-      local why = (t.prof or "") .. ((t.prof and str(t.note) ~= "") and ": " or "") .. str(t.note)
+      local why = t.bank and "Asked of the guild bank"
+        or (t.prof or "") .. ((t.prof and str(t.note) ~= "") and ": " or "") .. str(t.note)
       if why ~= "" then lines[#lines + 1] = { text = "  " .. why, color = "GRAY" } end
     end
   end
@@ -1483,7 +1514,13 @@ function T.describe(w, d)
   -- what you can do
   lines[#lines + 1] = { head = true, text = "You" }
   local mine = T.all()[Sync.titheId("ask", me, item)]
-  if Sync.titheOpen(mine, time()) then
+  if Sync.titheOpen(mine, time()) and mine.bank then
+    lines[#lines + 1] = { text = "Asked the guild bank: " .. T.askLeft(mine),
+      button = { label = "Done", width = 52, tip = "You have them, or don't need them now: take your ask back.",
+        onClick = function() T.close(Sync.titheId("ask", me, item), "done") end } }
+    lines[#lines + 1] = { text = "Change how many",
+      button = { label = "Edit", width = 52, onClick = function() T.openBankAsk(w, item) end } }
+  elseif Sync.titheOpen(mine, time()) then
     lines[#lines + 1] = { text = "You're saving these (" .. T.askLeft(mine) .. ")",
       button = { label = "Done", width = 52, tip = "You have enough: take your ask off everyone's list.",
         onClick = function() T.close(Sync.titheId("ask", me, item), "done") end } }
@@ -1721,6 +1758,94 @@ function T.saveForm(w)
   ui.state()[w.masterKey] = w.master
   w.keepPick = true
   pcall(ui.render, w)
+end
+
+-- ------------------------------------------------------------- bank asks --
+-- Ask on the Bank tab (and Edit on your ask of the guild bank): how many of an item you'd like from the guild bank.
+-- The bank alt finds it at their mailbox, in Tithes to send, ready to send.
+
+-- The Bank tab's Ask on one of the bank alt's items.
+function T.bankAskButton(w, item)
+  local bankAlt = T.bankAlt()
+  local ours = bankAlt and initDB().characters[bankAlt] ~= nil
+  local open = T.all()[Sync.titheId("ask", readName(), item)]
+  open = Sync.titheOpen(open, time()) and open.bank and open or nil
+  local tip = "No bank alt is set."
+  if ours then
+    tip = "The bank alt is one of your own characters."
+  elseif bankAlt then
+    tip = (open and ("You've asked for " .. T.askLeft(open) .. ". ") or "") .. "Asks " .. bankAlt
+      .. " to mail you some: it shows at their mailbox, ready to send."
+  end
+  return { label = "Ask", width = 52, enabled = bankAlt ~= nil and not ours, tip = tip,
+    onClick = function() T.openBankAsk(w, item) end }
+end
+
+function T.makeBankAsk(w)
+  local p = ui.popup(w.frame, 250, 106)
+  if not p then return nil end
+  p.title:SetText("Ask the guild bank")
+  p.icon = p:CreateTexture(nil, "ARTWORK")
+  p.icon:SetSize(16, 16)
+  p.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -28)
+  p.name = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.name:SetPoint("LEFT", p.icon, "RIGHT", 4, 0)
+  p.name:SetWidth(210)
+  p.name:SetJustifyH("LEFT")
+  local label = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  label:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -56)
+  label:SetText("How many")
+  p.count = ui.inputBox(p, 80, -52, 50, 4, "How many you'd like.", "How many")
+  if p.count then
+    try(p.count.SetNumeric, p.count, true)
+    p.count:SetScript("OnEnterPressed", function() pcall(T.saveBankAsk, w) end)
+  end
+  p.ok = ui.button(p, 12, -78, 108, "Ask", function() T.saveBankAsk(w) end)
+  p.cancel = ui.button(p, 128, -78, 108, "Cancel", function() p:Hide() end)
+  return p
+end
+
+-- Opens the form on an item: how many, 1 to start (your open ask of the bank: what it still wants).
+function T.openBankAsk(w, item)
+  item = tonumber(item)
+  if not item then return end
+  w.askForm = w.askForm or T.makeBankAsk(w)
+  local p = w.askForm
+  if not p then return end
+  p.itemId = item
+  p:ClearAllPoints()
+  p:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -10, -40)
+  p.icon:SetTexture(T.icon(item))
+  p.name:SetText(T.name(item))
+  p.name:SetTextColor(itemQualityColor(item))
+  local open = T.all()[Sync.titheId("ask", readName(), item)]
+  local still = Sync.titheOpen(open, time()) and open.bank and math.max(1, num(open.qty, 0) - num(open.have, 0)) or 1
+  if p.count then p.count:SetText(tostring(still)) end
+  p:Show()
+  if p.count then
+    try(p.count.SetFocus, p.count)
+    try(p.count.HighlightText, p.count)
+  end
+end
+
+function T.saveBankAsk(w)
+  local p = w.askForm
+  local item = p and p.itemId
+  if not item then return end
+  local count = tonumber(p.count and p.count:GetText() or "") or 0
+  if count < 1 then
+    print_("how many? At least 1.")
+    return
+  end
+  p:Hide()
+  local bankAlt = T.bankAlt()
+  if not bankAlt then
+    print_("no bank alt is set.")
+    return
+  end
+  T.bankAsk(item, count)
+  print_("asked the guild bank for " .. count .. " " .. (itemLink(item) or T.name(item)) .. ": " .. bankAlt
+    .. " sends them by mail.")
 end
 
 -- Shift-click on an item while a form box has the keyboard puts its link there (the game's own chat box first).

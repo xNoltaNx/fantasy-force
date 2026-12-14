@@ -27,7 +27,8 @@
 --   X  a toxic mark (subject = the marked player's name): as K, with state t (toxic) or x (cleared)
 --   T  a tithe (subject = its id): kind~by~to~prof~item~qty~have~state~created~note
 --        kind a (an ask: by saves up item for prof) or g (a raid supply goal an officer set: qty of item, made
---        by `to` or any crafter); state o (open), d (done), x (cancelled); the note last, cut to fit
+--        by `to` or any crafter); state o (open), d (done), x (cancelled); the note last, cut to fit; an ask's
+--        `to` is "@bank" when it asks the guild bank
 --   R  gained two more lists after kosKey:updated: toxic marks (~key:updated;...) and tithes (~id:updated;...)
 -- Numbers are base 36. Names are escaped (%XX) wherever they hold a separator, "%", "|" or a control
 -- character. Receivers ignore a protocol digit they don't know and fields past the ones they read.
@@ -862,10 +863,12 @@ end
 --          spare); have: how many their account holds (their addon keeps it current)
 --   a goal (id "g:<item>"): a raid supply an officer set: qty of <item> for the guild, made by `to` (else any guild
 --          crafter who knows it); have: how many the guild bank holds
+-- An ask with bank = true asks the guild bank (the bank alt mails it). It travels with "@bank" in the field a goal
+-- names its maker in, so an addon from before bank asks keeps it, passes it on as it is, and sees a plain ask.
 -- The newest `updated` wins. Done or cancelled ones go 7 days after; open ones 60 days after their last change (a
 -- guildmate who left the guild).
 -- tithe = { kind = "ask" | "goal", by, to, prof, item, qty, have, state = "open" | "done" | "cancelled", created,
---   note, updated }
+--   note, bank, updated }
 
 S.TITHE_CLOSED_KEEP = 7 * 86400
 S.TITHE_OPEN_KEEP = 60 * 86400
@@ -874,6 +877,7 @@ local TITHE_KIND = { ask = "a", goal = "g" }
 local KIND_TITHE = { a = "ask", g = "goal" }
 local TITHE_STATE = { open = "o", done = "d", cancelled = "x" }
 local STATE_TITHE = { o = "open", d = "done", x = "cancelled" }
+local TITHE_BANK = "@bank" -- an ask's `to` field when it asks the guild bank (never a character's name)
 
 function S.titheId(kind, by, item)
   if kind == "goal" then return "g:" .. tostring(tonumber(item) or 0) end
@@ -896,7 +900,8 @@ end
 
 -- The body of tithe id as of t.updated; the note is cut (by whole letters) so it all fits in one message.
 function S.encodeTithe(id, t)
-  local head = concat({ TITHE_KIND[t.kind] or "a", S.esc(t.by or ""), S.esc(t.to or ""), S.esc(t.prof or ""),
+  local to = (t.kind == "ask" and t.bank) and TITHE_BANK or t.to
+  local head = concat({ TITHE_KIND[t.kind] or "a", S.esc(t.by or ""), S.esc(to or ""), S.esc(t.prof or ""),
     S.b36(t.item), S.b36(S.titheQty(t.qty)), S.b36(S.titheQty(t.have)), TITHE_STATE[t.state] or "o", S.b36(t.created) },
     "~") .. "~"
   local room = S.MAX_MESSAGE - #header("T", id, t.updated, 1, 1)
@@ -921,9 +926,11 @@ function S.decodeTithe(id, updated, body)
     if not v or v == "" then return nil end
     return S.unesc(v)
   end
-  return { kind = kind, by = by, to = opt(f[3]), prof = opt(f[4]), item = item, qty = S.titheQty(S.unb36(f[6])),
+  local to, bank = opt(f[3]), nil
+  if kind == "ask" and to == TITHE_BANK then to, bank = nil, true end
+  return { kind = kind, by = by, to = to, prof = opt(f[4]), item = item, qty = S.titheQty(S.unb36(f[6])),
     have = S.titheQty(S.unb36(f[7])), state = state, created = created,
-    note = f[10] and S.cleanNote(S.unesc(f[10])) or "", updated = tonumber(updated) or created }
+    note = f[10] and S.cleanNote(S.unesc(f[10])) or "", bank = bank, updated = tonumber(updated) or created }
 end
 
 -- The raid supplies every guild starts with (Tithe.lua fills it from TitheData.lua: [item] = true). The guild's own

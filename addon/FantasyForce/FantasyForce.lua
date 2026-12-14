@@ -3564,8 +3564,11 @@ function bankWindow.describe(w, e)
     lines[#lines + 1] = { text = str(l.who) .. " " .. (l.kind == "withdraw" and "-" or "+") .. num(l.count, 1), color = "GRAY" }
   end
   local keeper = bankWindow.keeper(bank)
-  lines[#lines + 1] = { text = keeper, color = "GRAY", button = { label = "Ask", enabled = keeper ~= "" and keeper ~= readName(),
-    tip = "Whispers " .. keeper .. " for one.", onClick = function() chatLine("WHISPER", keeper, bankWindow.askText(e.id, e.name)) end } }
+  -- a bank alt is asked by mail (a Tithe ask of the guild bank, in their Tithes to send); a guild bank's keeper by whisper
+  local byMail = bank.source == "alt" and ns.tithe and ns.tithe.bankAskButton
+  lines[#lines + 1] = { text = keeper, color = "GRAY", button = byMail and ns.tithe.bankAskButton(w, e.id)
+    or { label = "Ask", enabled = keeper ~= "" and keeper ~= readName(), tip = "Whispers " .. keeper .. " for one.",
+      onClick = function() chatLine("WHISPER", keeper, bankWindow.askText(e.id, e.name)) end } }
   return { item = e.id, icon = itemIcon(e.id), name = e.name, color = { itemQualityColor(e.id) }, link = itemLink(e.id),
     sub = ui.category(e.id, e.name), lines = lines }
 end

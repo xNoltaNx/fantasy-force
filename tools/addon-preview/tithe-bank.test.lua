@@ -182,3 +182,92 @@ check(TB.onWay("Mira Dawnfeather", 8925) == 0, "once the bank shows them, they'r
 check(vials(TB.outbox()) == 10, "and still 10 more are offered, not counted twice: " .. vials(TB.outbox()))
 B.closeMail()
 B.opts.bags = nil
+
+-- ----------------------------------------------------- asks of the bank --
+-- An ask of the guild bank travels in a plain ask's fields ("@bank" where a goal names its maker), so an addon from
+-- before bank asks sees a normal ask and passes it on as it is.
+do
+  local t = { kind = "ask", by = "Grukka Bonesaw", item = 14047, qty = 5, have = 2, state = "open", created = now,
+    bank = true, updated = now }
+  local id = S.titheId("ask", t.by, t.item)
+  local body = S.encodeTithe(id, t)
+  local f = {}
+  for part in (body .. "~"):gmatch("([^~]*)~") do f[#f + 1] = part end
+  check(#f == 10 and f[1] == "a", "an ask of the bank is still ten fields: " .. body)
+  local d = S.decodeTithe(id, t.updated, body)
+  check(d and d.bank == true and d.to == nil and d.qty == 5 and d.have == 2, "it comes back an ask of the bank: "
+    .. FakeGame.serialize(d))
+  local older = { kind = "ask", by = t.by, to = S.unesc(f[3]), item = 14047, qty = 5, have = 2, state = "open",
+    created = now, updated = now }
+  check(S.decodeTithe(id, now, S.encodeTithe(id, older)).bank == true, "passed on by an older addon, it still is one")
+  older.to = nil
+  check(S.decodeTithe(id, now, S.encodeTithe(id, older)).bank == nil, "a plain ask isn't")
+end
+
+-- Mira is the bank alt on her own client: her bags are the guild bank (Runecloth and Peacebloom among them)
+M.db().bankAlts = { ["Mira Dawnfeather"] = true }
+M.opts.bags = { [0] = { { id = 14047, count = 20 }, { id = 2447, count = 40 } } }
+M.fire("BAG_UPDATE_DELAYED")
+run(15)
+check(TM.bankAlt() == "Mira Dawnfeather", "Mira's client knows she's the bank alt")
+bankHolds({ { id = 14047, count = 20 }, { id = 2447, count = 40 } })
+-- Grukka keeps a personal ask for Peacebloom, as before
+B.slash("tithe ask 2447 40")
+run(10)
+
+-- Grukka, on the Bank tab, asks for 3 Runecloth: a form for how many (1 to start), then Ask
+B.slash("bank")
+local bv = B.ns.ff.panel.views.Bank
+bv.pick = 14047
+B.ns.ff.ui.render(bv)
+local function detailButton(w, label)
+  for _, l in ipairs(w.detail.lines) do
+    if l.button and l.button._shown and l.button.spec and l.button.spec.label == label then return l.button end
+  end
+  return nil
+end
+local ask = detailButton(bv, "Ask")
+check(ask and ask.spec.enabled ~= false, "the Bank tab's Runecloth has Ask")
+B.said = nil
+FakeGame.click(B, ask)
+local form = bv.askForm
+check(shown(form) and form.count:GetText() == "1", "Ask opens a form for how many, 1 to start")
+check(not B.said, "and whispers nobody")
+form.count:SetText("3")
+FakeGame.click(B, form.ok)
+local runeId = S.titheId("ask", "Grukka Bonesaw", 14047)
+local rec = B.db().tithes[runeId]
+check(not shown(form) and rec and rec.bank == true and rec.state == "open" and rec.qty - rec.have == 3,
+  "Ask asks the guild bank for 3: " .. FakeGame.serialize(rec))
+run(10)
+check(M.db().tithes[runeId] and M.db().tithes[runeId].bank == true, "the ask reaches the bank alt")
+-- at the bank alt's mailbox: Grukka's 3 Runecloth, ready to send; his own ask for Peacebloom isn't the guild's to fill
+local mbox = TM.outbox()
+check(#mbox == 1 and mbox[1].name == "Grukka Bonesaw" and #mbox[1].items == 1 and mbox[1].items[1].item == 14047
+  and mbox[1].items[1].n == 3, "the bank alt's Tithes to send has a row for Grukka, 3 Runecloth: " .. FakeGame.serialize(mbox))
+M.openMail()
+run(1)
+FakeGame.click(M, TM.mailPanel.rows[1].send)
+run(2)
+check(M.mail.sent[1] and M.mail.sent[1].to == "Grukka Bonesaw" and M.mail.sent[1].items[1].count == 3
+  and M.mail.sent[1].body:find("guild bank", 1, true), "one click mails it, saying why: " .. FakeGame.serialize(M.mail.sent[1]))
+check(#TM.outbox() == 0, "and it isn't offered again")
+M.closeMail()
+-- everyone else: not theirs to fill, not on their lists
+A.opts.bags = { [0] = { { id = 14047, count = 10 } } }
+local abox = TA.outbox()
+check(#abox == 0, "Azujin's Tithes to send doesn't offer it: " .. FakeGame.serialize(abox))
+check(TA.plan().asks[14047] == nil and TA.plan().farm[14047] == nil, "nor his Saving for or Farm list")
+A.opts.bags = nil
+-- Grukka's Tithe tab: his ask, of the guild bank
+local _, mine = detail(TB, 14047)
+check(lineWith(mine, "guild bank") and TB.plan().asks[14047], "Grukka's Tithe tab shows his ask of the guild bank: "
+  .. (detail(TB, 14047)))
+-- it closes when the Runecloth reaches him
+B.opts.bags = { [0] = { { id = 14047, count = 3 } } }
+B.fire("BAG_UPDATE_DELAYED")
+run(75)
+check(B.db().tithes[runeId].state == "done", "the ask closes when he has them: " .. FakeGame.serialize(B.db().tithes[runeId]))
+run(10)
+check(not M.ns.Sync.titheOpen(M.db().tithes[runeId], now), "for the bank alt too")
+B.opts.bags = nil
