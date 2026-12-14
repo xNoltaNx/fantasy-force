@@ -594,7 +594,8 @@ tv.master = tv.BAGS
 A.ns.ff.ui.render(tv)
 local bagRow
 for _, d in ipairs(tv.items) do if d.item == 2447 then bagRow = d end end
-check(bagRow and tostring(bagRow.right):find("bank 40", 1, true), "Bags and bank counts your bank: " .. tostring(bagRow and bagRow.right))
+check(bagRow and bagRow.need == 40 and tostring(bagRow.where):find("bank 40", 1, true),
+  "Bags and bank counts your bank: " .. tostring(bagRow and bagRow.where))
 check(tv.detail.top and tostring(tv.detail.top.sub):find("your bank 40", 1, true), "and the item's detail says so")
 A.db().personal["Azujin Rimetusk"].bank = nil
 A.slash("tithe")

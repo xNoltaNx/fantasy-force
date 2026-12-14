@@ -2153,8 +2153,15 @@ local function linkInChat(link)
   if type(link) == "string" and A and A.insertLink then pcall(A.insertLink, link) end
 end
 
-local function whisper(name)
-  if type(name) == "string" and name ~= "" then chatLine("WHISPER", name, "") end
+-- A whisper to name on the addon's chat line, text (a message, links in it) already written for the player to
+-- edit before Enter.
+local function whisper(name, text)
+  if type(name) == "string" and name ~= "" then chatLine("WHISPER", name, text or "") end
+end
+
+-- An item as it goes in a written message: its link, else its name in brackets.
+function ui.itemText(id, name)
+  return (id and itemLink(id)) or ("[" .. str(name or (id and itemName(id)) or "?") .. "]")
 end
 
 local function shiftDown()
@@ -2348,7 +2355,7 @@ end
 
 -- A row's name never runs under the text on its right: it gets the room left of that text (at most its column's
 -- width), and the game ends it in "..." when it's longer. Text on the right too long to leave the name ROW_NAME_MIN
--- is cut the same way instead.
+-- is cut the same way instead. A row with cells (ui.fillCells) keeps its name in the Name column.
 local ROW_NAME_MIN = 110
 function ui.fitRow(w, row)
   local label, right = row.label, row.right
@@ -2361,6 +2368,7 @@ function ui.fitRow(w, row)
   local _, _, _, iconX = try(row.icon.GetPoint, row.icon, 1)
   local nameX = num(iconX, 2) + 16 + 6 -- the icon, then the gap before the name
   local room = rowW - 4 - nameX - (rightW > 0 and rightW + 10 or 0)
+  if row.celled then room = math.min(room, ui.columns(w)[1][3] - 4 - nameX) end
   local least = math.min(w.nameWidth, ROW_NAME_MIN)
   if room < least then
     try(right.SetWidth, right, math.max(40, rowW - 4 - nameX - least - 10))
@@ -2653,6 +2661,31 @@ function ui.closeOnEscape(f)
   bind()
 end
 
+-- A scroll bar in the game's slider art (the options sliders' track and the scroll bar knob), 12 wide, one step a
+-- line; onScroll(line) as it moves. Its place, and its range (SetMinMaxValues), are the caller's.
+function ui.scrollBar(host, onScroll)
+  local sl = newFrame("Slider", nil, host, "BackdropTemplate") or newFrame("Slider", nil, host)
+  if not sl then return nil end
+  sl:SetOrientation("VERTICAL")
+  sl:SetWidth(12)
+  if sl.SetBackdrop then
+    pcall(sl.SetBackdrop, sl, {
+      bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
+      edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
+      tile = true, tileSize = 8, edgeSize = 8,
+      insets = { left = 3, right = 3, top = 6, bottom = 6 },
+    })
+  end
+  sl:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+  local thumb = try(sl.GetThumbTexture, sl)
+  if thumb then thumb:SetSize(18, 24) end
+  sl:SetMinMaxValues(0, 0)
+  sl:SetValueStep(1)
+  try(sl.SetObeyStepOnDrag, sl, true)
+  sl:SetScript("OnValueChanged", function(_, v) onScroll(floor(num(v, 0) + 0.5)) end)
+  return sl
+end
+
 -- A searchable, filterable, scrolling list inside host (a tab page): the bank, crafting and guild
 -- views are each one of these, filled by their own build, fill, enter and click.
 function ui.makeView(w, host, width, height)
@@ -2690,34 +2723,15 @@ function ui.makeView(w, host, width, height)
   w.list = list
   try(list.EnableMouseWheel, list, true)
   list:SetScript("OnMouseWheel", function(_, delta) ui.scroll(w, w.offset - delta * 3) end)
-  -- a scroll bar in the game's slider art (the options sliders' track and the scroll bar knob)
-  local sl = newFrame("Slider", nil, host, "BackdropTemplate") or newFrame("Slider", nil, host)
+  local sl = ui.scrollBar(host, function(o)
+    if o ~= w.offset then
+      w.offset = o
+      ui.draw(w)
+    end
+  end)
   if sl then
-    sl:SetOrientation("VERTICAL")
-    sl:SetWidth(12)
     sl:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
     sl:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
-    if sl.SetBackdrop then
-      pcall(sl.SetBackdrop, sl, {
-        bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
-        edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
-        tile = true, tileSize = 8, edgeSize = 8,
-        insets = { left = 3, right = 3, top = 6, bottom = 6 },
-      })
-    end
-    sl:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
-    local thumb = try(sl.GetThumbTexture, sl)
-    if thumb then thumb:SetSize(18, 24) end
-    sl:SetMinMaxValues(0, 0)
-    sl:SetValueStep(1)
-    try(sl.SetObeyStepOnDrag, sl, true)
-    sl:SetScript("OnValueChanged", function(_, v)
-      local o = floor(num(v, 0) + 0.5)
-      if o ~= w.offset then
-        w.offset = o
-        ui.draw(w)
-      end
-    end)
     w.slider = sl
   end
 
@@ -2827,17 +2841,29 @@ function ui.group(items, catOf, less)
 end
 
 -- ------------------------------------------------------------------ sorting --
--- One sort for both lists: column headers over the list (Name, Rarity, Lvl, and Crafters or Count), click
--- to sort, again to reverse, remembered per tab; and Groups (on: within each category; off: one list).
+-- One sort for the lists: column headers over the list (Name, Rarity, Level, and Crafters or Count; a tab may
+-- name its own, as the Tithe's Name, For, Need), click to sort, again to reverse, remembered per tab; and Groups
+-- (on: within each category; off: one list). Each row shows its values in cells under the headers.
 -- Level is the item's required level, else its item level; what has no item (or isn't known yet) goes last.
 
-ui.SORT_COLUMNS = { { "name", "Name", 168 }, { "rarity", "Rarity", 54, "Best first; again for worst first." },
-  { "level", "Lvl", 40, "Required level (else item level), low first; again for high first." }, { "count", nil, 60 } }
+-- { key, label (nil: the tab's count label), width, tip, low = true when it sorts low first }
+ui.SORT_COLUMNS = { { "name", "Name", 168 }, { "rarity", "Rarity", 62, "Best first; again for worst first." },
+  { "level", "Level", 40, "Required level (else item level), low first; again for high first.", low = true },
+  { "count", nil, 52 } }
 
+function ui.columns(w)
+  return w.columns or ui.SORT_COLUMNS
+end
+
+-- The tab's sort { key, desc }, remembered; one by a column the tab no longer has goes back to its default.
 function ui.sortState(w)
   local st = ui.state()
   local s = st[w.key .. "Sort"]
-  if type(s) ~= "table" or not s.key then
+  local known = false
+  for _, c in ipairs(ui.columns(w)) do
+    if type(s) == "table" and c[1] == s.key then known = true end
+  end
+  if not known then
     s = { key = w.defaultSort or "name" }
     st[w.key .. "Sort"] = s
   end
@@ -2894,7 +2920,10 @@ function ui.sorter(w, items)
     return s.desc and function(a, b) return ui.byName(b, a) end or ui.byName
   end
   for _, d in ipairs(items) do d.sv = w.sortValue(d, s.key) end
-  local bigFirst = s.key ~= "level"
+  local bigFirst = true
+  for _, c in ipairs(ui.columns(w)) do
+    if c[1] == s.key and c.low then bigFirst = false end
+  end
   return function(a, b)
     local va, vb = a.sv, b.sv
     if (va == nil) ~= (vb == nil) then return va ~= nil end
@@ -2924,24 +2953,67 @@ function ui.arrange(w, items, catOf, out, emit)
   end
 end
 
--- The level, small and grey, in front of the row's count while the list is sorted by level.
-function ui.levelPrefix(w, d)
-  if ui.sortState(w).key ~= "level" then return "" end
-  return gameColor("GRAY", true) .. (d.sv and tostring(d.sv) or "-") .. "|r   "
+-- An item's quality as a word in its colour ("Rare" in blue), "" before the game knows it.
+ui.QUALITY_WORDS = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", "Artifact" }
+function ui.rarityText(id)
+  local f = id and ui.itemFacts(id)
+  local q = f and tonumber(f.q)
+  if not q then return "" end
+  local word = _G and _G["ITEM_QUALITY" .. q .. "_DESC"] or nil
+  word = type(word) == "string" and word ~= "" and word or ui.QUALITY_WORDS[q]
+  if not word then return "" end
+  local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+  if type(c) ~= "table" or not c.r then return word end
+  return string.format("|cff%02x%02x%02x", floor(c.r * 255), floor(c.g * 255), floor(c.b * 255)) .. word .. "|r"
 end
 
--- The header row and the Groups tick (x: where the tick goes on the search row).
+-- An item's cells under Rarity and Level, with count under the last column.
+function ui.itemCells(id, count)
+  local lvl = id and ui.itemSortValue(id, "level")
+  return { rarity = ui.rarityText(id), level = lvl and tostring(lvl) or "", count = count }
+end
+
+-- A row's cells, one under each header after Name ({ [key] = text }): each in its column, cut with "..." when it's
+-- too long. cells nil (a category header, or a list showing no headers): none.
+function ui.fillCells(w, row, cells)
+  row.cells = row.cells or {}
+  for _, c in ipairs(ui.columns(w)) do
+    local key = c[1]
+    local fs = row.cells[key]
+    if key ~= "name" and not fs and cells and w.colX then
+      fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      fs:SetPoint("LEFT", row, "LEFT", w.colX[key] + 8, 0) -- under the header's label, 8 in
+      fs:SetWidth(c[3] - 12)
+      fs:SetJustifyH("LEFT")
+      try(fs.SetWordWrap, fs, false)
+      row.cells[key] = fs
+    end
+    if fs then
+      local text = cells and cells[key]
+      fs:SetText(text or "")
+      if text and text ~= "" then fs:Show() else fs:Hide() end
+    end
+  end
+  row.celled = cells and true or false
+end
+
+-- The header row and the Groups tick (x: where the tick goes on the search row). A header's label is its column's,
+-- else w.columnLabel(w, key) (read at each redraw: a tab's count column may change name with the list), else
+-- countLabel.
 function ui.makeSortHeaders(w, host, countLabel, countTip, groupsX)
-  w.sortHeaders = {}
+  w.sortHeaders, w.colX = {}, {}
   local x = w.left
-  for _, c in ipairs(ui.SORT_COLUMNS) do
+  for _, c in ipairs(ui.columns(w)) do
     local key = c[1]
     local b = ui.columnHeader(host, "FantasyForce" .. w.key .. "Sort" .. key, x, -28, c[3], c[2] or countLabel,
       function() ui.sortBy(w, key) end)
     if b then
-      ui.tip(b, c[2] or countLabel, c[4] or (key == "name" and "A to Z; again for Z to A." or countTip))
+      b.label = c[2] or countLabel
+      ui.tip(b, function() return b.label end,
+        function() return c[4] or (key == "name" and "A to Z; again for Z to A." or (w.countTip and w.countTip(w)) or countTip) end)
       w.sortHeaders[key] = b
     end
+    w.colX[key] = x - w.left
     x = x + c[3]
   end
   w.groupsBox = ui.check(host, groupsX, -2, "Groups", function(on)
@@ -2955,6 +3027,11 @@ end
 function ui.drawSortHeaders(w, shown)
   local s = ui.sortState(w)
   for key, b in pairs(w.sortHeaders or {}) do
+    local label = w.columnLabel and w.columnLabel(w, key)
+    if label and label ~= b.label then
+      b.label = label
+      if b.text then b.text:SetText(label) else try(b.SetText, b, label) end
+    end
     if b.text then b.text:SetTextColor(gameColor(key == s.key and "NORMAL" or "HIGHLIGHT")) end
     if shown then b:Show() else b:Hide() end
   end
@@ -3074,8 +3151,13 @@ end
 
 -- the detail pane: a big icon (the item's tooltip on hover, shift-click links it), the name in its quality
 -- colour, a grey line under it, then lines: headings, and lines with an icon, a name, two small right-hand
--- columns and a button. The wheel scrolls lines that don't fit.
+-- columns and a button (an icon alone for Whisper and Mail, the actions repeated on every row). The wheel
+-- scrolls lines that don't fit.
 ui.DETAIL_LINES = 16
+ui.DETAIL_ICON = 18 -- an icon button's size
+-- the gossip window's speech bubble (the header's accent switch has the chat menu's)
+ui.WHISPER_ICON = "Interface\\GossipFrame\\GossipGossipIcon"
+ui.MAIL_ICON = "Interface\\Icons\\INV_Letter_15" -- the letter on the minimap's mail notice
 function ui.makeDetail(w, host)
   local d = { x = w.width - 238, offset = 0, lines = {} }
   w.detail = d
@@ -3113,7 +3195,16 @@ function ui.makeDetail(w, host)
       ui.drawDetail(w, d.top)
     end)
   end
-  for i = 1, ui.DETAIL_LINES do
+  -- the list's scroll bar, beside lines that don't fit: no wheel needed (a controller's cursor clicks its track)
+  d.scroll = ui.scrollBar(host, function(o)
+    if o ~= d.offset and not d.drawing then
+      d.offset = o
+      ui.drawDetail(w, d.top)
+    end
+  end)
+  if d.scroll then d.scroll:Hide() end
+  -- as many lines as the pane has room for
+  for i = 1, math.max(ui.DETAIL_LINES, floor((w.height - 80) / 20)) do
     local l = { icon = host:CreateTexture(nil, "ARTWORK"), text = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"),
       a = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), b = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"),
       button = ui.stockButton(host, 18) }
@@ -3130,6 +3221,10 @@ function ui.makeDetail(w, host)
       ui.tip(l.button, function() return l.button.spec and l.button.spec.label end,
         function() return l.button.spec and l.button.spec.tip end)
     end
+    -- a button with an icon (Whisper, Mail) is the icon alone, its label the tooltip's title
+    l.iconButton = ui.iconButton(host, QUESTION_ICON, ui.DETAIL_ICON, function() return l.iconButton.spec and l.iconButton.spec.label end,
+      function() return l.iconButton.spec and l.iconButton.spec.tip end,
+      function(self) if self.spec and self.spec.onClick and self:IsEnabled() then pcall(self.spec.onClick) end end)
     d.lines[i] = l
   end
   d.none = host:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -3137,7 +3232,8 @@ function ui.makeDetail(w, host)
 end
 
 -- top = { item, spell, icon, name, color = { r, g, b }, sub, link, lines = { { head, icon, text, a, b,
--- color = "GRAY", button = { label, onClick, tip, enabled } } } }, or nil (then none, e.g. "Pick a recipe.").
+-- color = "GRAY", button = { label, onClick, tip, enabled, width, icon (drawn as the icon alone) } } } }, or nil
+-- (then none, e.g. "Pick a recipe.").
 function ui.drawDetail(w, top, none)
   local d = w.detail
   if not d then return end
@@ -3164,14 +3260,34 @@ function ui.drawDetail(w, top, none)
     d.wheel:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, y)
     d.wheel:SetSize(232, room * 20)
   end
+  -- lines that don't fit: the scroll bar at the right, the lines narrower beside it
+  local over = #lines > room and d.scroll
+  if d.scroll then
+    d.drawing = true
+    d.scroll:SetMinMaxValues(0, math.max(0, #lines - room))
+    d.scroll:SetValue(d.offset)
+    d.drawing = false
+    if over then
+      d.scroll:ClearAllPoints()
+      d.scroll:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x + 218, y)
+      d.scroll:SetHeight(room * 20)
+      d.scroll:Show()
+    else
+      d.scroll:Hide()
+    end
+  end
+  local R = x + (over and 212 or 228) -- the right edge of the lines' buttons
   for i, l in ipairs(d.lines) do
     local spec = i <= room and lines[d.offset + i]
     local ly = y - (i - 1) * 20
+    local btn = spec and spec.button
+    local iconBtn = btn and btn.icon and l.iconButton
     show(l.icon, spec and spec.icon)
     show(l.text, spec)
     show(l.a, spec and spec.a)
     show(l.b, spec and spec.b)
-    show(l.button, spec and spec.button)
+    show(l.button, btn and not iconBtn)
+    show(l.iconButton, iconBtn)
     if spec then
       local tx = x + (spec.icon and 22 or 0)
       if spec.icon then
@@ -3181,25 +3297,38 @@ function ui.drawDetail(w, top, none)
       end
       l.text:ClearAllPoints()
       l.text:SetPoint("TOPLEFT", w.frame, "TOPLEFT", tx, ly - 4)
-      local bw = spec.button and (spec.button.width or 58) or 0
-      l.text:SetWidth((spec.a and 104 or spec.button and (224 - bw) or 230) - (tx - x))
+      local bw = btn and (iconBtn and ui.DETAIL_ICON or btn.width or 58) or 0
+      -- the text runs up to the first thing on its right: column a, else b, else the button
+      local textRight = spec.a and (R - 54 - 34) or spec.b and (R - 22 - 34) or btn and (R - bw - 4) or (R + 2)
+      l.text:SetWidth(textRight - tx)
       l.text:SetText(spec.text or "")
       l.text:SetTextColor(gameColor(spec.head and "NORMAL" or spec.color or "HIGHLIGHT"))
-      for _, col in ipairs({ { l.a, spec.a, 130 }, { l.b, spec.b, 162 } }) do
+      -- a and b right-aligned, leaving room on their right for an icon button
+      for _, col in ipairs({ { l.a, spec.a, R - 54 }, { l.b, spec.b, R - 22 } }) do
         if col[2] then
           col[1]:ClearAllPoints()
-          col[1]:SetPoint("TOPRIGHT", w.frame, "TOPLEFT", x + col[3], ly - 4)
+          col[1]:SetPoint("TOPRIGHT", w.frame, "TOPLEFT", col[3], ly - 4)
           col[1]:SetText(col[2])
           col[1]:SetTextColor(gameColor(spec.head and "GRAY" or "HIGHLIGHT"))
         end
       end
-      if l.button and spec.button then
-        l.button.spec = spec.button
-        l.button.text:SetText(spec.button.label)
+      if iconBtn then
+        iconBtn.spec = btn
+        iconBtn.icon:SetTexture(btn.icon)
+        iconBtn.hl:SetTexture(btn.icon)
+        iconBtn:ClearAllPoints()
+        iconBtn:SetPoint("TOPLEFT", w.frame, "TOPLEFT", R - bw, ly - 1)
+        local off = btn.enabled == false
+        if off then iconBtn:Disable() else iconBtn:Enable() end
+        try(iconBtn.icon.SetDesaturated, iconBtn.icon, off)
+        iconBtn.icon:SetAlpha(off and 0.4 or 1)
+      elseif l.button and btn then
+        l.button.spec = btn
+        l.button.text:SetText(btn.label)
         l.button:SetWidth(bw)
         l.button:ClearAllPoints()
-        l.button:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x + 228 - bw, ly)
-        if spec.button.enabled == false then l.button:Disable() else l.button:Enable() end
+        l.button:SetPoint("TOPLEFT", w.frame, "TOPLEFT", R - bw, ly)
+        if btn.enabled == false then l.button:Disable() else l.button:Enable() end
       end
     end
   end
@@ -3451,6 +3580,7 @@ function bankWindow.fill(w, row, d)
   if d.header then
     row.label:Show()
     row.icon:Show()
+    ui.fillCells(w, row, nil)
     ui.fillHeader(row, d)
     return
   end
@@ -3458,6 +3588,7 @@ function bankWindow.fill(w, row, d)
     row.icon:Hide()
     row.label:Hide()
     row.right:SetText("")
+    ui.fillCells(w, row, nil)
     row.sel:Hide()
     for i, e in ipairs(d.slots) do
       local b = bankWindow.slot(w, row, i)
@@ -3472,7 +3603,8 @@ function bankWindow.fill(w, row, d)
   row.icon:SetTexture(itemIcon(d.id) or QUESTION_ICON)
   row.label:SetText(d.name)
   row.label:SetTextColor(itemQualityColor(d.id))
-  row.right:SetText(ui.levelPrefix(w, d) .. tostring(d.count))
+  row.right:SetText("")
+  ui.fillCells(w, row, ui.itemCells(d.id, tostring(d.count)))
   if w.pick == d.key then row.sel:Show() else row.sel:Hide() end
 end
 
@@ -3515,7 +3647,7 @@ end
 
 -- The prefilled whisper to the keeper: "Hi! Could I have [Runecloth] x1?"
 function bankWindow.askText(id, name)
-  return "Hi! Could I have " .. (itemLink(id) or ("[" .. str(name) .. "]")) .. " x1?"
+  return "Hi! Could I have " .. ui.itemText(id, name) .. " x1?"
 end
 
 -- The picked item on the right.
@@ -3589,20 +3721,19 @@ function bankWindow.make(w, host)
       return "Share this character's bags, bank and gold as the guild bank (it asks first)."
     end)
   end
-  w.view = ui.stockButton(host, 20)
-  if w.view then
-    w.view:SetWidth(56)
-    w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350, -4)
-    w.view:SetScript("OnClick", function()
+  -- the view switch: an icon showing the view it switches to (the backpack: bag slots; a note: the list)
+  w.view = ui.iconButton(host, bankWindow.VIEW_ICONS.grid, 20, function() return w.grid and "List" or "Bag slots" end,
+    function() return w.grid and "Show the items as a list." or "Show the items as bag slots." end, function()
       local st = ui.state()
       st.bankGrid = not st.bankGrid or nil
       w.offset = 0
       pcall(ui.render, w)
     end)
-    ui.tip(w.view, "View", "A list, or bag slots.")
-  end
-  ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 412)
+  if w.view then w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350, -4) end
+  ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 378)
 end
+
+bankWindow.VIEW_ICONS = { grid = "Interface\\Buttons\\Button-Backpack-Up", list = "Interface\\Icons\\INV_Misc_Note_01" }
 
 function bankWindow.after(w, data)
   ui.drawSortHeaders(w, true)
@@ -3611,7 +3742,11 @@ function bankWindow.after(w, data)
     w.altButton.text:SetText(isBankAlt() and ("Bank alt " .. ui.TICK) or "Set bank alt")
     if ui.canSetBankAlt() then w.altButton:Show() else w.altButton:Hide() end
   end
-  if w.view then w.view.text:SetText(w.grid and "List" or "Grid") end
+  if w.view then
+    local icon = bankWindow.VIEW_ICONS[w.grid and "list" or "grid"]
+    w.view.icon:SetTexture(icon)
+    w.view.hl:SetTexture(icon)
+  end
   local entry
   for _, e in ipairs(w.items_ or {}) do
     if e.key == w.pick then entry = e break end
@@ -3822,17 +3957,23 @@ craftsWindow.decorate = ui.decorateRow
 function craftsWindow.fill(w, row, d)
   if d.header then
     row.label:SetWidth(w.nameWidth)
+    ui.fillCells(w, row, nil)
     return ui.fillHeader(row, d)
   end
   local e = d.e
   row.icon:ClearAllPoints()
   row.icon:SetPoint("LEFT", row, "LEFT", 14, 0)
   row.icon:SetTexture(recipeIcon(e))
-  if d.req then return craftsWindow.fillRequest(w, row, d) end
+  if d.req then
+    ui.fillCells(w, row, nil)
+    return craftsWindow.fillRequest(w, row, d)
+  end
   row.label:SetWidth(w.nameWidth)
   row.label:SetText(d.name)
   if e.item then row.label:SetTextColor(itemQualityColor(e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
-  row.right:SetText(ui.levelPrefix(w, d) .. (d.on and ONLINE_ICON or "") .. gameColor(d.on and "HIGHLIGHT" or "GRAY", true) .. #d.who .. "|r")
+  row.right:SetText("")
+  ui.fillCells(w, row, ui.itemCells(e.item,
+    (d.on and ONLINE_ICON or "") .. gameColor(d.on and "HIGHLIGHT" or "GRAY", true) .. #d.who .. "|r"))
   if w.pick == e.key then row.sel:Show() else row.sel:Hide() end
 end
 
@@ -3901,18 +4042,23 @@ function craftsWindow.describe(w, e)
     lines[#lines + 1] = { text = gameColor("GREEN", true) .. "Requested|r" .. (num(mine.qty, 1) > 1 and (" x" .. mine.qty) or ""),
       button = { label = "Cancel", tip = "Take your request off everyone's list.", onClick = function() asks.set(id, "cancelled") end } }
     lines[#lines + 1] = { text = mine.claimer and (mine.claimer .. " will make it") or "Waiting for a crafter", color = "GRAY" }
+  elseif others then
+    -- Request where Cancel shows once asked, so the crafters' heading keeps its columns' place
+    lines[#lines + 1] = { text = "Want it made?", color = "GRAY", button = { label = "Request",
+      tip = "Ask the guild's crafters to make it for you.", onClick = function() craftsWindow.openForm(w, e) end } }
   end
-  lines[#lines + 1] = { head = true, text = "Crafters", a = "Lvl", b = "Skill",
-    button = (others and not asked) and { label = "Request", tip = "Ask the guild's crafters to make it for you.",
-      onClick = function() craftsWindow.openForm(w, e) end } or nil }
+  lines[#lines + 1] = { head = true, text = "Crafters", a = "Level", b = "Skill" }
+  -- the whisper Whisper writes: "Could you make [Thorium Grenade] x10?" (the count when you've asked for some)
+  local ask = "Could you make " .. (recipeLink(e) or ui.itemText(nil, recipeName(e)))
+    .. ((asked and num(mine.qty, 1) > 1) and (" x" .. mine.qty) or "")
   for _, c in ipairs(craftsWindow.who(e, onlineNames(), ui.crafts and ui.crafts.groups or {})) do
     local color = c.online and classHex(c.class) or gameColor(c.via and "HIGHLIGHT" or "GRAY", true)
     local lvl = craftsWindow.level(c.name)
     lines[#lines + 1] = { text = ((c.online or c.via) and ONLINE_ICON or "") .. color .. c.name .. "|r",
       a = lvl and tostring(lvl) or "", b = tostring(c.skill), crafter = c,
-      button = { label = "Whisper", enabled = (c.online or c.via) and c.name ~= readName() and true or false,
-        tip = c.via and ("On " .. c.via .. ", online") or (not c.online and "Offline" or nil),
-        onClick = function() whisper(c.via or c.name) end } }
+      button = { label = "Whisper", icon = ui.WHISPER_ICON, enabled = (c.online or c.via) and c.name ~= readName() and true or false,
+        tip = c.via and ("On " .. c.via .. ", online") or (not c.online and "Offline" or ("To " .. c.name .. ", already written: edit it, then press Enter.")),
+        onClick = function() whisper(c.via or c.name, ask .. (c.via and (" on " .. c.name) or "") .. "?") end } }
   end
   return { item = e.item, spell = e.id, icon = recipeIcon(e), name = recipeName(e), link = recipeLink(e),
     color = e.item and { itemQualityColor(e.item) } or nil, sub = e.prof .. ", " .. craftsWindow.category(e), lines = lines }
@@ -4064,9 +4210,16 @@ function craftsWindow.describeRequest(w, d)
   local facts = craftsWindow.requestFacts(r)
   local lines = {}
   local asker = (online[r.asker] and ONLINE_ICON or "") .. classHex(r.class) .. r.asker .. "|r"
+  -- the whisper Whisper writes: an offer when you can make it, else a start on a question
+  local it = (recipeLink(e) or ui.itemText(nil, d.name)) .. (num(r.qty, 1) > 1 and (" x" .. r.qty) or "")
+  local canMake = false
+  for _, c in ipairs(e.crafters or {}) do if c.own then canMake = true end end
+  local text = canMake and ("I can make " .. it .. " for you.") or ("About your request for " .. it .. ": ")
   lines[#lines + 1] = { text = d.mine and ("Asked by " .. asker) or asker,
-    button = not d.mine and { label = "Whisper", enabled = (online[r.asker] and r.asker ~= readName()) and true or false,
-      tip = not online[r.asker] and "Offline" or nil, onClick = function() whisper(r.asker) end } or nil }
+    button = not d.mine and { label = "Whisper", icon = ui.WHISPER_ICON,
+      enabled = (online[r.asker] and r.asker ~= readName()) and true or false,
+      tip = not online[r.asker] and "Offline" or ("To " .. r.asker .. ", already written: edit it, then press Enter."),
+      onClick = function() whisper(r.asker, text) end } or nil }
   lines[#lines + 1] = { text = facts[2] }
   if str(r.note) ~= "" then lines[#lines + 1] = { text = "\"" .. r.note .. "\"", color = "GRAY" } end
   if r.to and r.state == "open" then
@@ -5403,6 +5556,7 @@ local COMMANDS = {
   { "/ff kos last", "Mark the last enemy player who attacked you" },
   { "/ff kos <name>", "Mark a player by name; add \" - why\" for a reason" },
   { "/ff kos clear <name>", "Clear a mark (no name: your target's)" },
+  { "/ff kos list", "Everyone marked kill on sight, in chat" },
   { "/ff kos alerts off | on", "Warnings when a marked player is near" },
   { "/ff toxic", "Mark your target toxic (no target: the Marked tab)" },
   { "/ff toxic <name>", "Mark a player toxic by name; add \" - why\" for a reason" },
@@ -5410,6 +5564,11 @@ local COMMANDS = {
   { "/ff toxic list", "Everyone marked toxic, in chat" },
   { "/ff tithe", "Who the guild is saving what for, and raid supplies" },
   { "/ff tithe ask <item> [count]", "Ask the guild to save an item for you (shift-click it in)" },
+  { "/ff tithe done <item>", "Got enough: your ask comes off the list" },
+  { "/ff tithe cancel <item>", "Take your ask off the list" },
+  { "/ff tithe goal <item> <count>", "Officers: a raid supply to stock" },
+  { "/ff tithe list", "Everyone's asks, in chat" },
+  { "/ff tithe tips off | on", "Who an item is for, on its tooltip" },
   { "/ff site", "Put your characters on the website" },
   { "/ff options", "Options" },
   { "/ff main", "Make this character your main" },
@@ -5434,18 +5593,36 @@ local COMMANDS = {
 }
 ui.COMMANDS = COMMANDS
 
+-- A command as a line: the command in gold, then what it does.
+function ui.commandLine(c)
+  return gameColor("NORMAL", true) .. c[1] .. "|r  " .. c[2]
+end
+
 -- The commands starting with any of the prefixes, as lines.
 function ui.commandLines(...)
   local prefixes, out = { ... }, {}
   for _, c in ipairs(COMMANDS) do
     for _, p in ipairs(prefixes) do
       if c[1] == p or c[1]:sub(1, #p + 1) == p .. " " then
-        out[#out + 1] = gameColor("NORMAL", true) .. c[1] .. "|r  " .. c[2]
+        out[#out + 1] = ui.commandLine(c)
         break
       end
     end
   end
   return out
+end
+
+-- Every command as two columns of lines, split where a group ends ("/ff kos ...", "/accent ...") nearest the middle.
+function ui.commandColumns()
+  local function group(c) return c[1]:match("^/ff %S+") or c[1]:match("^%S+") end
+  local split, best = #COMMANDS, math.huge
+  for i = 2, #COMMANDS do
+    local off = math.abs((i - 1) - #COMMANDS / 2)
+    if group(COMMANDS[i]) ~= group(COMMANDS[i - 1]) and off < best then split, best = i - 1, off end
+  end
+  local left, right = {}, {}
+  for i, c in ipairs(COMMANDS) do table.insert(i <= split and left or right, ui.commandLine(c)) end
+  return left, right
 end
 
 function ui.printHelp(...)
@@ -5828,6 +6005,7 @@ function ui.iconButton(parent, texture, size, title, text, onClick)
   hl:SetAllPoints()
   hl:SetTexture(texture)
   try(hl.SetBlendMode, hl, "ADD")
+  b.hl = hl
   b:SetScript("OnClick", function(self) pcall(onClick, self) end)
   ui.tip(b, title, text)
   return b
@@ -6164,12 +6342,18 @@ function panel.make()
     local h = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     h:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -8)
     h:SetText("Commands")
-    c.list = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    c.list:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -30)
-    c.list:SetWidth(panel.W - 40)
-    c.list:SetJustifyH("LEFT")
-    try(c.list.SetSpacing, c.list, 3)
-    c.list:SetText(table.concat(ui.commandLines("/ff", "/accent", "/troll", "Shift+Enter"), "\n"))
+    -- two columns side by side, so the whole list fits the window
+    local colW = floor((panel.W - 12 - 24 - 16) / 2)
+    c.columns = {}
+    for i, lines in ipairs({ ui.commandColumns() }) do
+      local col = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      col:SetPoint("TOPLEFT", c, "TOPLEFT", 12 + (i - 1) * (colW + 16), -30)
+      col:SetWidth(colW)
+      col:SetJustifyH("LEFT")
+      try(col.SetSpacing, col, 3)
+      col:SetText(table.concat(lines, "\n"))
+      c.columns[i] = col
+    end
     c:Hide()
     panel.commands = c
   end

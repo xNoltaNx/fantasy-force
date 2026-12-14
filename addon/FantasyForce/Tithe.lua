@@ -1059,7 +1059,27 @@ function T.makeMailPanel()
   p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 38)
   p.note:SetWidth(T.MAIL_W - 24)
   p.note:SetJustifyH("LEFT")
-  p:SetScript("OnHide", function() if not T.hidingMail then T.mailDismissed = true end end)
+  -- more rows than the mail window's height: the list's scroll bar at the right, a row a step, and the wheel
+  p.offset = 0
+  p.scroll = ui.scrollBar(p, function(o)
+    if o ~= p.offset and not p.drawing then
+      p.offset = o
+      T.drawMail()
+    end
+  end)
+  if p.scroll then
+    p.scroll:SetPoint("TOPRIGHT", p, "TOPRIGHT", -8, -30)
+    p.scroll:Hide()
+  end
+  try(p.EnableMouseWheel, p, true)
+  p:SetScript("OnMouseWheel", function(_, delta)
+    p.offset = math.max(0, p.offset - delta)
+    T.drawMail()
+  end)
+  p:SetScript("OnHide", function()
+    p.offset = 0
+    if not T.hidingMail then T.mailDismissed = true end
+  end)
   return p
 end
 
@@ -1145,8 +1165,43 @@ function T.drawMail()
   if not p then return end
   p:ClearAllPoints()
   p:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, -12)
+  -- never taller than the mail window (its top is 12 above ours): rows that don't fit scroll, Send all stays put
+  local bank = T.bankWanted()
+  local chrome = 30 + 52 + (bank > 0 and 12 or 0)
+  local room = math.max(80, num(try(MailFrame.GetHeight, MailFrame), 424) - 12 - chrome)
+  local heights, first = {}, #rows + 1
+  for i, row in ipairs(rows) do heights[i] = 22 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 4 end
+  local h = 0
+  for i = #rows, 1, -1 do
+    if h + heights[i] > room then break end
+    h, first = h + heights[i], i
+  end
+  local maxOffset = math.max(0, math.min(#rows - 1, first - 1))
+  p.offset = math.max(0, math.min(p.offset or 0, maxOffset))
+  local over = maxOffset > 0 and p.scroll
+  if p.scroll then
+    p.drawing = true
+    p.scroll:SetMinMaxValues(0, maxOffset)
+    p.scroll:SetValue(p.offset)
+    p.drawing = false
+    if over then
+      p.scroll:SetHeight(room)
+      p.scroll:Show()
+    else
+      p.scroll:Hide()
+    end
+  end
+  p:SetWidth(T.MAIL_W + (over and 16 or 0))
+  -- the rows shown: from the scroll's first, as many as fit
+  local last, used = p.offset, 0
+  for i = p.offset + 1, #rows do
+    if i > p.offset + 1 and used + heights[i] > room then break end
+    used, last = used + heights[i], i
+  end
+  for i, r in ipairs(p.rows) do if i <= p.offset or i > last then r:Hide() end end
   local y = -30
-  for i, row in ipairs(rows) do
+  for i = p.offset + 1, last do
+    local row = rows[i]
     local r = T.mailRow(p, i)
     if not r then break end
     r:ClearAllPoints()
@@ -1181,14 +1236,13 @@ function T.drawMail()
   if #rows == 0 then
     y = y - 4
   end
-  local bank = T.bankWanted()
   p.note:SetText(bank > 0 and ("Your bank has " .. bank .. (bank == 1 and " item" or " items")
     .. " guildmates want: take them out at a banker to send them too.") or "Click an item to leave it out.")
   p.status:SetText(T.mailStatus or "")
   if p.sendAll then
     if T.queue or T.sending or #rows == 0 then p.sendAll:Disable() else p.sendAll:Enable() end
   end
-  p:SetHeight(-y + 52 + (bank > 0 and 12 or 0))
+  p:SetHeight(over and (room + chrome) or (-y + 52 + (bank > 0 and 12 or 0)))
   p:Show()
 end
 
@@ -1229,16 +1283,17 @@ function T.kind(item)
   return ui.category(item, T.name(item))
 end
 
--- A row of the list: { key, item, name, cat, right, need, sub }.
-local function row(item, cat, right, need, extra)
-  local d = { key = tostring(item) .. ":" .. tostring(cat), item = item, name = T.name(item), cat = cat, right = right,
-    need = need, tie = cat }
+-- A row of the list: { key, item, name, cat, need, to (who it's for, under For), needText (under the count column
+-- when not need itself) }.
+local function row(item, cat, need, extra)
+  local d = { key = tostring(item) .. ":" .. tostring(cat), item = item, name = T.name(item), cat = cat, need = need,
+    tie = cat }
   for k, v in pairs(extra or {}) do d[k] = v end
   return d
 end
 
--- What this character carries or banks that someone asks for, a raid supply needs, or a guild crafter uses, with
--- how many where ("x12  bank 40") and who first.
+-- What this character carries or banks that someone asks for, a raid supply needs, or a guild crafter uses: how
+-- many in all (where, "x12  bank 40", is d.where) and who first.
 function T.bagRows()
   local plan, idx, out = T.plan(), T.index(), {}
   for item, h in pairs(T.yours()) do
@@ -1252,7 +1307,7 @@ function T.bagRows()
       end
       local where = (h.bags > 0 and ("x" .. h.bags) or "") .. ((h.bags > 0 and h.bank > 0) and "  " or "")
         .. (h.bank > 0 and ("bank " .. h.bank) or "")
-      out[#out + 1] = row(item, cat, where .. (who and (gameColor("GRAY", true) .. "  -> " .. who .. "|r") or ""), h.bags + h.bank)
+      out[#out + 1] = row(item, cat, h.bags + h.bank, { to = who, where = where })
     end
   end
   return out
@@ -1263,28 +1318,27 @@ function view.listRows(w)
   local out = {}
   if w.master == view.FOR then
     for _, f in ipairs(T.forYou()) do
-      out[#out + 1] = row(f.item, f.group, f.need .. " needed" .. gameColor("GRAY", true) .. "  -> " .. str(f.to) .. "|r",
-        f.need, { forYou = f })
+      out[#out + 1] = row(f.item, f.group, f.need, { forYou = f, to = f.to })
     end
   elseif w.master == view.ASKS then
     for item, list in pairs(plan.asks) do
       for _, a in ipairs(list) do
         local t = a.t
         local what = (t.bank and "from the guild bank") or t.prof
-        out[#out + 1] = row(item, str(t.by) .. (what and ("  ·  " .. what) or ""), T.askLeft(t),
-          num(t.qty, 0) - num(t.have, 0), { who = t.by, ask = a })
+        local still = math.max(0, num(t.qty, 0) - num(t.have, 0))
+        out[#out + 1] = row(item, str(t.by) .. (what and ("  ·  " .. what) or ""), still,
+          { who = t.by, ask = a, to = t.by, needText = num(t.qty, 0) == 0 and "any" or nil })
       end
     end
   elseif w.master == view.GOALS then
     for _, g in pairs(plan.goals) do
       local cat = g.recipe and g.recipe.prof or "For the bank"
-      out[#out + 1] = row(g.t.item, cat, g.made .. " / " .. g.t.qty, g.left, { goal = g })
+      out[#out + 1] = row(g.t.item, cat, g.left, { goal = g, to = str(g.t.note) ~= "" and g.t.note or "the guild bank" })
     end
   elseif w.master == view.FARM then
     for item, f in pairs(plan.farm) do
       if f.left > 0 then
-        local to = f.to[1] and f.to[1].name or ""
-        out[#out + 1] = row(item, T.kind(item), f.left .. gameColor("GRAY", true) .. "  -> " .. to .. "|r", f.left, { farm = f })
+        out[#out + 1] = row(item, T.kind(item), f.left, { farm = f, to = f.to[1] and f.to[1].name or nil })
       end
     end
   elseif w.master == view.BAGS then
@@ -1293,11 +1347,30 @@ function view.listRows(w)
     for item in pairs(idx.profs[w.master] or {}) do
       local n = 0
       for _, u in pairs(idx.uses[item] or {}) do if u.prof == w.master then n = n + 1 end end
-      local asked = plan.asks[item] and (gameColor("GREEN", true) .. "asked|r  ") or ""
-      out[#out + 1] = row(item, T.kind(item), asked .. n .. (n == 1 and " crafter" or " crafters"), n)
+      -- under For: who asked for it, when someone did
+      local asked = plan.asks[item] and plan.asks[item][1]
+      out[#out + 1] = row(item, T.kind(item), n, { to = asked and asked.t.by or nil })
     end
   end
   return out
+end
+
+-- The list's columns: Name, For (who it's for; reagents rarely differ in rarity or level), and how many, whose
+-- header follows the list: Have (Bags and bank), Crafters (a profession) or Need.
+view.columns = { { "name", "Name", 168 }, { "for", "For", 102, "Who it's for, A to Z; again for Z to A.", low = true },
+  { "count", nil, 52 } }
+
+function view.columnLabel(w, key)
+  if key ~= "count" then return nil end
+  if w.master == view.BAGS then return "Have" end
+  if w.master and w.master:sub(1, 1) ~= "@" then return "Crafters" end
+  return "Need"
+end
+
+view.COUNT_TIPS = { Have = "Most first; again for fewest first.", Crafters = "Most crafters first; again for fewest first.",
+  Need = "Most needed first; again for least first." }
+function view.countTip(w)
+  return view.COUNT_TIPS[view.columnLabel(w, "count")]
 end
 
 function view.build(w)
@@ -1341,7 +1414,7 @@ function view.build(w)
   local search = x.searchText(w)
   local shown = {}
   for _, d in ipairs(view.listRows(w)) do
-    local hay = (d.name .. " " .. str(d.who) .. " " .. str(d.cat)):lower()
+    local hay = (d.name .. " " .. str(d.who) .. " " .. str(d.cat) .. " " .. str(d.to)):lower()
     if search == "" or hay:find(search, 1, true) then shown[#shown + 1] = d end
   end
   ui.arrange(w, shown, function(d) return d.cat end, out, function(list)
@@ -1383,6 +1456,7 @@ view.decorate = ui.decorateRow
 function view.fill(w, r, d)
   if d.header then
     r.label:SetWidth(w.nameWidth)
+    ui.fillCells(w, r, nil)
     return ui.fillHeader(r, d)
   end
   r.icon:ClearAllPoints()
@@ -1391,12 +1465,14 @@ function view.fill(w, r, d)
   r.label:SetWidth(w.nameWidth)
   r.label:SetText(d.name)
   r.label:SetTextColor(itemQualityColor(d.item))
-  r.right:SetText(ui.levelPrefix(w, d) .. str(d.right))
+  r.right:SetText("")
+  ui.fillCells(w, r, { ["for"] = str(d.to) ~= "" and T.nameText(d.to) or "", count = d.needText or tostring(d.need) })
   if w.pick == d.key then r.sel:Show() else r.sel:Hide() end
 end
 
 function view.sortValue(d, key)
   if key == "count" then return d.need end
+  if key == "for" then return str(d.to) ~= "" and str(d.to):lower() or nil end
   return ui.itemSortValue(d.item, key)
 end
 
@@ -1417,13 +1493,28 @@ end
 
 function view.isEmpty() return next(T.all()) == nil end
 
+-- The whisper Whisper writes, for the player to edit before Enter: what they have, and what it's for.
+--   ask: "I have [Peacebloom] for your Alchemy ask"; use: "Do you need [Peacebloom] for your Alchemy?";
+--   stock: "I have [Major Healing Potion] for the raid supplies"; reagent: "I have [Golden Sansam] for the raid's
+--   [Major Healing Potion]"
+function T.whisperText(item, why)
+  why = why or {}
+  local it = ui.itemText(item, T.name(item))
+  local prof = str(why.prof)
+  if why.kind == "ask" then return "I have " .. it .. " for your " .. (prof ~= "" and (prof .. " ") or "") .. "ask" end
+  if why.kind == "stock" then return "I have " .. it .. " for the raid supplies" end
+  if why.kind == "reagent" and why.goal then return "I have " .. it .. " for the raid's " .. ui.itemText(why.goal, T.name(why.goal)) end
+  return "Do you need " .. it .. (prof ~= "" and (" for your " .. prof) or "") .. "?"
+end
+
 -- Whisper someone, or (mailbox open) mail them the item now: count of it (0: all you carry), why saying what for.
+-- Both are icons (a speech bubble, an envelope), named in their tooltips.
 function T.sendButton(name, item, count, why)
   local me = initDB().characters[name] ~= nil
   if T.mailOpen() then
     local carry = T.carrying(item)
     local n = count > 0 and math.min(count, carry) or carry
-    return { label = "Mail", enabled = not me and n > 0, width = 52,
+    return { label = "Mail", icon = ui.MAIL_ICON, enabled = not me and n > 0,
       tip = n > 0 and ("Mails " .. name .. " " .. n .. " " .. T.name(item) .. " now.") or "You carry none.",
       onClick = function()
         T.send(name, { { item = item, n = n, kind = why and why.kind or "use", prof = why and why.prof,
@@ -1432,17 +1523,18 @@ function T.sendButton(name, item, count, why)
         end)
       end }
   end
-  return T.whisperButton(name, " Open a mailbox to mail it.")
+  return T.whisperButton(name, " Open a mailbox to mail it.", T.whisperText(item, why))
 end
 
 -- A detail line's Whisper button for someone: enabled while they're online and not you; offline, its tip says so,
--- followed by `offline` (what else to do).
-function T.whisperButton(name, offline)
+-- followed by `offline` (what else to do). `text` is the whisper, already written, for the player to edit before Enter.
+function T.whisperButton(name, offline, text)
   local me = initDB().characters[name] ~= nil
   local online = x.onlineNames()[name]
-  return { label = "Whisper", enabled = online and not me, width = 58,
-    tip = me and "That's you." or (online and "Whisper " .. name or name .. " is offline." .. str(offline)),
-    onClick = function() x.whisper(name) end }
+  return { label = "Whisper", icon = ui.WHISPER_ICON, enabled = online and not me,
+    tip = me and "That's you." or (online and (text and ("To " .. name .. ", already written: edit it, then press Enter.")
+      or ("Whisper " .. name)) or (name .. " is offline." .. str(offline))),
+    onClick = function() x.whisper(name, text) end }
 end
 
 -- The picked item on the right: who's saving it, the raid supplies it goes into, the guild's crafters who use it,
@@ -1491,7 +1583,8 @@ function T.describe(w, d)
       else
         -- no maker named: the reagents go to the bank alt; who could make it is only a suggestion
         if g.crafter then
-          goalLines[#goalLines + 1] = { text = "Suggested maker: " .. T.nameText(g.crafter), button = T.whisperButton(g.crafter) }
+          goalLines[#goalLines + 1] = { text = "Suggested maker: " .. T.nameText(g.crafter), button = T.whisperButton(g.crafter, nil,
+            "Could you make " .. ui.itemText(item, T.name(item)) .. " for the raid supplies?") }
         end
         if g.to and g.recipe then
           goalLines[#goalLines + 1] = { text = "Reagents go to " .. T.nameText(g.to), color = "GRAY" }
