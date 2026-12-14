@@ -1729,6 +1729,7 @@ function kos.sideList(name, kind)
       if Sync then Sync.pruneKos(list.marks(), time(), name) end
       list.idx = nil
       if list.forget then list.forget() end
+      if list.pruned then list.pruned() end
     end,
   }
   return list
@@ -6952,9 +6953,12 @@ function kos.unitInfo(unit)
 end
 
 -- The mark for a unit (nil when it has none, or it's you) and what the game says of it.
-function kos.forUnit(unit)
-  local info = kos.unitInfo(unit)
-  if not info or info.me then return nil, info end
+-- info: the caller's kos.unitInfo(unit) when it has it (false for no player there), so one event reads a unit once
+-- for all three lists. With nothing marked the unit isn't read at all.
+function kos.forUnit(unit, info)
+  if kos.index().count == 0 then return nil, info or nil end
+  if info == nil then info = kos.unitInfo(unit) end
+  if not info or info.me then return nil, info or nil end
   return kos.find(info.name, info.class, info.guid), info
 end
 
@@ -7205,7 +7209,8 @@ function kos.updateUnit(unit)
     b = kos.makeUnitBadge(unit)
     kos.frames[unit] = b
   end
-  local k, info = kos.forUnit(unit)
+  local info = kos.unitInfo(unit) -- read even with nobody marked: the mark button needs it
+  local k = kos.forUnit(unit, info or false)
   if b then
     kos.over(b, b.host)
     if k then
@@ -7232,8 +7237,8 @@ function kos.updateUnit(unit)
     end
   end
   if k then kos.spotted(k, info) end
-  if toxic.updateUnit then pcall(toxic.updateUnit, unit) end
-  if goat.updateUnit then pcall(goat.updateUnit, unit) end
+  if toxic.updateUnit then pcall(toxic.updateUnit, unit, info or false) end
+  if goat.updateUnit then pcall(goat.updateUnit, unit, info or false) end
 end
 
 -- ---------------------------------------------------------------- nameplates --
@@ -7247,10 +7252,13 @@ end
 function kos.plateAdded(unit)
   local plate = kos.plateFor(unit)
   if not plate then return end
-  local k, info = kos.forUnit(unit)
+  local marked = kos.index().count + toxic.index().count + goat.index().count > 0
+  local info = marked and kos.unitInfo(unit) or false
+  local k = kos.forUnit(unit, info)
+  info = info or nil
   local ok, green = false, false
-  if toxic.plateAdded then ok, green = pcall(toxic.plateAdded, unit, plate, k ~= nil) end
-  if goat.plateAdded then pcall(goat.plateAdded, unit, plate, k ~= nil or (ok and green)) end
+  if toxic.plateAdded then ok, green = pcall(toxic.plateAdded, unit, plate, k ~= nil, info or false) end
+  if goat.plateAdded then pcall(goat.plateAdded, unit, plate, k ~= nil or (ok and green), info or false) end
   local b = kos.plates[plate]
   if not k then
     if b then b:Hide() end
@@ -7676,14 +7684,16 @@ function kos.sideUI(list, style)
   list.plates = setmetatable({}, { __mode = "k" })
 
   -- The list's mark for a unit (nil when it has none, or it's you) and what the game says of it.
-  function list.forUnit(unit)
-    local info = kos.unitInfo(unit)
-    if not info or info.me then return nil, info end
+  -- info as in kos.forUnit; a list with nothing marked doesn't read the unit
+  function list.forUnit(unit, info)
+    if list.index().count == 0 then return nil, info or nil end
+    if info == nil then info = kos.unitInfo(unit) end
+    if not info or info.me then return nil, info or nil end
     return list.find(info.name, info.class, info.guid), info
   end
 
   -- The target's or focus's badge, made the first time (false where the game has no such frame).
-  function list.updateUnit(unit)
+  function list.updateUnit(unit, info)
     local b = list.frames[unit]
     if b == nil then
       b = false
@@ -7698,7 +7708,8 @@ function kos.sideUI(list, style)
       end
       list.frames[unit] = b
     end
-    local k, info = list.forUnit(unit)
+    local k
+    k, info = list.forUnit(unit, info)
     if b then
       kos.over(b, b.host)
       if k then b:Show() else b:Hide() end
@@ -7708,8 +7719,9 @@ function kos.sideUI(list, style)
 
   -- A nameplate's badge: over the plate, moved aside (style.plateX) when another badge is there (shared). Returns
   -- true when it shows.
-  function list.plateAdded(unit, plate, shared)
-    local k, info = list.forUnit(unit)
+  function list.plateAdded(unit, plate, shared, info)
+    local k
+    k, info = list.forUnit(unit, info)
     local b = list.plates[plate]
     if not k then
       if b then b:Hide() end
@@ -7934,11 +7946,25 @@ function goat.refused(info)
   end
 end
 
+-- A time in goatSeen that still holds back the bleat: within the hour, and not ahead of a clock since set back.
+function goat.lately(at, now)
+  return type(at) == "number" and at <= now and now - at < goat.EVERY
+end
+
+-- The list was pruned (at login): goatSeen keeps only what still holds a bleat back.
+function goat.pruned()
+  if not Sync then return end
+  local seen, now, marked = initDB().goatSeen, time(), goat.index().byKey
+  for key, at in pairs(seen) do
+    if not marked[key] or not goat.lately(at, now) then seen[key] = nil end
+  end
+end
+
 function goat.spotted(k, info)
   kos.learn(k, info, goat)
   if not goat.alertsOn() then return end
   local seen, key, now = initDB().goatSeen, Sync.kosKey(k.name), time()
-  if seen[key] and now - seen[key] < goat.EVERY then return end
+  if goat.lately(seen[key], now) then return end
   if goat.refused(info or { name = k.name }) then return end -- joined the guild since
   seen[key] = now
   local why = str(k.reason):gsub("[%.%s]+$", "")
@@ -7969,7 +7995,7 @@ function goat.forget() goat.log = {} end
 
 -- Mouseover: nothing but a count while nobody is GOATED.
 function goat.seeUnit(unit)
-  if goat.index().count == 0 then return end
+  if goat.index().count == 0 or not try(UnitIsPlayer, unit) then return end
   local k, info = goat.forUnit(unit)
   if k then goat.spotted(k, info) end
 end
@@ -7981,11 +8007,12 @@ end
 -- The combat log names a source. It's asked many times a second in a raid: a table lookup by GUID, and only a
 -- player's GUID seen for the first time is looked up in the list.
 function goat.heard(guid, name)
-  if guid == nil or goat.index().count == 0 then return end
+  -- players only: creatures and pets would grow the table into the thousands in a raid (find allocates nothing)
+  if guid == nil or goat.index().count == 0 or not guid:find("^Player%-") then return end
   local hit = goat.log[guid]
   if hit == nil then
     hit = false
-    if guid:sub(1, 7) == "Player-" and guid ~= kos.myGuid() then
+    if guid ~= kos.myGuid() then
       local k = goat.find(stripRealm(str(name)), nil, guid)
       if k then hit = { k = k, after = 0 } end
     end
@@ -8050,10 +8077,26 @@ function kos.menuEntries(info)
   return out
 end
 
-kos.MENU_W, kos.MENU_ROW = 170, 20
+kos.MENU_W, kos.MENU_ROW, kos.MENU_IDLE = 170, 20, 10
+
+-- While the menu is open: it closes after MENU_IDLE seconds with the mouse off it, or on a click elsewhere. The
+-- mouse is only read (no hook on any frame of the game's), and a press on the button that opened it is left to that
+-- button's own click, which closes it.
+function kos.watchMenu(f, elapsed)
+  local down = try(IsMouseButtonDown) and true or false
+  local pressed = down and not f.down
+  f.down = down
+  if try(f.IsMouseOver, f) then
+    f.idle = 0
+    return
+  end
+  f.idle = f.idle + (elapsed or 0)
+  if f.idle >= kos.MENU_IDLE or pressed and not (f.opener and try(f.opener.IsMouseOver, f.opener)) then f:Hide() end
+end
 
 -- Our own menu (false where it can't be made): no UIDropDownMenu and no Menu API, so none of the game's menu code
--- runs from ours. Escape closes it (ui.closeOnEscape).
+-- runs from ours. Escape closes it (ui.closeOnEscape); so does a fight starting (with the controller interface Escape
+-- isn't ours in a fight), and kos.watchMenu.
 function kos.menuFrame()
   if kos.menu ~= nil then return kos.menu or nil end
   local f = newFrame("Frame", "FantasyForceTagMenu", UIParent)
@@ -8076,6 +8119,9 @@ function kos.menuFrame()
   f:SetScript("OnShow", function() end)
   f:SetScript("OnHide", hideTooltip)
   ui.closeOnEscape(f)
+  pcall(f.RegisterEvent, f, "PLAYER_REGEN_DISABLED")
+  f:SetScript("OnEvent", function(self) self:Hide() end)
+  f:SetScript("OnUpdate", kos.watchMenu) -- runs only while it's shown
   f:Hide()
   return f
 end
@@ -8119,7 +8165,8 @@ function kos.openMenu(unit, anchor)
   f:SetSize(kos.MENU_W, 24 + #entries * kos.MENU_ROW)
   f:ClearAllPoints()
   f:SetPoint("TOPLEFT", anchor or UIParent, anchor and "TOPRIGHT" or "CENTER", 4, 0)
-  f.unit = unit
+  f.unit, f.opener, f.idle = unit, anchor, 0
+  f.down = try(IsMouseButtonDown) and true or false -- a button already held is no click
   hideTooltip()
   f:Show()
   return true
@@ -8146,7 +8193,10 @@ function FantasyForce_TagMenu()
   pcall(function()
     local b = kos.frames.target
     if not kos.toggleMenu("target", b and (b.markButton or b.host) or nil) then
-      print_("target a player outside the guild first.")
+      -- why not: nobody there, or what kos.refuse says of them (you, a guildmate)
+      local info = kos.unitInfo("target")
+      print_(not info and "target a player outside the guild first." or kos.refuse(info)
+        or "the tag menu can't open here.")
     end
   end)
 end

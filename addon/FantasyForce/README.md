@@ -75,7 +75,7 @@ A list for quality players outside the guild: someone you grouped or quested wit
 One menu with every mark for a player: Mark or Clear kill on sight (enemies only), toxic and GOATED, and "Add a reason...", which opens the Marked tab on them with the reason box ready.
 
 - **Where the game allows it:** a "Fantasy Force" submenu in the right-click menu of the target, focus and players.
-- **On Forever** (the controller interface), where lines of ours in the game's menus blocked the controller's actions until /reload: our own button on the target and focus portraits, top left, over the badge when there is one. It opens a menu of our own; click it again or press Escape (outside a fight) to close. The "Tag menu for target" key in Key Bindings > Fantasy Force opens it too. The rest of the portrait stays the game's.
+- **On Forever** (the controller interface), where lines of ours in the game's menus blocked the controller's actions until /reload: our own button on the target and focus portraits, top left, over the badge when there is one. It opens a menu of our own; click it again or press Escape (outside a fight) to close. It also closes on a click elsewhere, when a fight starts, and after 10 seconds with the mouse off it. The "Tag menu for target" key in Key Bindings > Fantasy Force opens it too. The rest of the portrait stays the game's.
 
 ## Tithe
 

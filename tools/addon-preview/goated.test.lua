@@ -454,3 +454,169 @@ P.env.FantasyForce_TagMenu()
 check(shown(menu()), "which opens the menu for the target")
 P.env.FantasyForce_TagMenu()
 check(not shown(menu()), "and closes it")
+
+-- ------------------------------------------- the combat log keeps players only --
+do
+  for i = 1, 50 do log(A, "Creature-0-1-" .. i, "Some Wolf", 0xa48) end
+  log(A, "Pet-0-1-7", "Fang", 0x1112)
+  log(A, "Vehicle-0-1-9", "Siege Engine", 0x4248)
+  local kept = {}
+  for guid in pairs(goatA.log) do
+    if not guid:find("^Player%-") then kept[#kept + 1] = guid end
+  end
+  check(#kept == 0, "nothing but players is remembered from the combat log, not " .. #kept .. " others")
+end
+
+-- ------------------------------------------- a target or nameplate is read once --
+do
+  local R = mk("Reed Once", "MAGE", "Player-1-R")
+  R.fire("PLAYER_LOGIN")
+  R.fire("GUILD_ROSTER_UPDATE")
+  local reads, race = 0, R.env.UnitRace
+  R.env.UnitRace = function(u)
+    if u ~= "player" then reads = reads + 1 end
+    return race(u)
+  end
+  local plate = R.env.CreateFrame("Frame", nil, R.env.UIParent)
+  plate.namePlateUnitToken = "nameplate1"
+  R.env.C_NamePlate = { GetNamePlateForUnit = function() return plate end, GetNamePlates = function() return { plate } end }
+  R.units.nameplate1 = PIP
+  R.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(reads == 0, "nobody marked: a nameplate isn't read at all, not " .. reads .. " times")
+  R.slash("kos Pip Swiftwind")
+  R.slash("toxic Pip Swiftwind - loot")
+  R.slash("goat Pip Swiftwind - heals")
+  reads = 0
+  setTarget(R, PIP)
+  check(reads == 1, "a new target is read once for all three lists, not " .. reads .. " times")
+  local goatR, toxicR = R.ns.ff.goat, R.ns.ff.toxic
+  check(shown(goatR.frames.target) and shown(toxicR.frames.target) and shown(R.ns.ff.kos.frames.target), "with all three badges")
+  reads = 0
+  R.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(reads == 1, "and so is a nameplate, not " .. reads .. " times")
+  check(shown(goatR.plates[plate]) and shown(toxicR.plates[plate]) and shown(R.ns.ff.kos.plates[plate]), "wearing all three")
+  R.slash("goat clear Pip Swiftwind")
+  check(not shown(goatR.frames.target) and not shown(goatR.plates[plate]), "the last goat cleared, its badges go")
+
+  -- mouseover: a creature, pet or NPC is never asked about
+  R.slash("goat Pip Swiftwind - heals")
+  local infos, unitInfo, isPlayer = 0, R.ns.ff.kos.unitInfo, R.env.UnitIsPlayer
+  R.ns.ff.kos.unitInfo = function(u) infos = infos + 1 return unitInfo(u) end
+  R.env.UnitIsPlayer = function(u) return u ~= "mouseover" and isPlayer(u) end
+  R.units.mouseover = { name = "Some Wolf" }
+  R.fire("UPDATE_MOUSEOVER_UNIT")
+  check(infos == 0, "nothing is read of a mouseover that isn't a player")
+  R.ns.ff.kos.unitInfo, R.env.UnitIsPlayer = unitInfo, isPlayer
+end
+
+-- ------------------------------------------- what was seen is forgotten again --
+do
+  local H = mk("Hazel Wren", "DRUID", "Player-1-H")
+  H.fire("PLAYER_LOGIN")
+  H.fire("GUILD_ROSTER_UPDATE")
+  H.slash("goat Pip Swiftwind - heals")
+  H.slash("goat Nan Quill - tanked")
+  H.slash("goat Quin Ash - flags")
+  H.slash("goat Bo Reed - flags")
+  H.slash("goat clear Bo Reed")
+  local seen = H.db().goatSeen
+  seen["pip swiftwind"] = now - 10 -- within the hour, still marked
+  seen["nan quill"] = now - 3700 -- over an hour old
+  seen["quin ash"] = now + 5000 -- the clock has gone back since
+  seen["bo reed"] = now - 10 -- cleared
+  seen["long gone"] = now - 10 -- no mark at all
+  -- /reload: old entries are pruned a few seconds after login
+  local H2 = mk("Hazel Wren", "DRUID", "Player-1-H", { db = H.db(), sendAddon = function() return 0 end })
+  clients[#clients] = nil
+  H2.fire("PLAYER_LOGIN")
+  local at = now
+  run(30)
+  H, now = H2, at
+  seen = H.db().goatSeen
+  local left = {}
+  for key in pairs(seen) do left[#left + 1] = key end
+  check(#left == 1 and left[1] == "pip swiftwind", "only a mark seen this hour is kept, not: " .. table.concat(left, ", "))
+
+  -- a time in the future doesn't silence the bleat, pruned or not
+  seen["quin ash"] = now + 5000
+  H.files = {}
+  setTarget(H, { name = "Quin Ash", class = "MAGE", level = 55, guid = "Player-1-Q" })
+  check(#H.files == 1, "the clock went back: they still bleat")
+end
+
+-- ------------------------------------------- the tag menu doesn't stay open --
+do
+  setTarget(P, ZED)
+  local function open()
+    if not shown(menu()) then FakeGame.click(P, portrait) end
+    check(shown(menu()), "open")
+  end
+  local function wait(seconds)
+    for _ = 1, seconds * 10 do FakeGame.update(P, 0.1) end
+  end
+
+  open()
+  P.fire("PLAYER_REGEN_DISABLED")
+  check(not shown(menu()), "a fight starting closes it")
+
+  open()
+  wait(9)
+  check(shown(menu()), "still there after 9 s")
+  wait(2)
+  check(not shown(menu()), "gone after 10 s untouched")
+
+  open()
+  wait(6)
+  FakeGame.click(P, portrait)
+  open()
+  wait(6)
+  check(shown(menu()), "opening it again starts the 10 s over")
+
+  local over, onPortrait, down = false, false, false
+  rawset(menu(), "IsMouseOver", function() return over end)
+  rawset(portrait, "IsMouseOver", function() return onPortrait end)
+  P.env.IsMouseButtonDown = function() return down end
+  over = true
+  wait(30)
+  check(shown(menu()), "not while the mouse is on it")
+  down = true
+  wait(1)
+  check(shown(menu()), "nor for a click on it")
+  down = false
+  wait(1)
+  -- the press on the button that opened it: its own click closes it, on release
+  over, onPortrait, down = false, true, true
+  wait(1)
+  check(shown(menu()), "a press on its own button is left to that click")
+  down = false
+  wait(1)
+  onPortrait, down = false, true
+  wait(1)
+  check(not shown(menu()), "a click anywhere else closes it")
+  -- a button already held (turning the camera) when the key opens it
+  P.env.FantasyForce_TagMenu()
+  wait(1)
+  check(shown(menu()), "a button held since before it opened is no click")
+  down = false
+  wait(1)
+  down = true
+  wait(1)
+  check(not shown(menu()), "the next one is")
+  P.env.IsMouseButtonDown = nil
+end
+
+-- ------------------------------------------- why there's no tag menu --
+do
+  local function answer(t)
+    setTarget(P, t)
+    local from = #P.chat + 1
+    P.env.FantasyForce_TagMenu()
+    check(not menu() or not shown(menu()), "no menu")
+    return from
+  end
+  check(said(P, "target a player outside the guild first.", answer(nil)), "nobody targeted")
+  local from = answer({ name = "Pad Player", class = "ROGUE", level = 30, guid = "Player-1-K" })
+  check(said(P, "that's you.", from) and not said(P, "first", from), "yourself: that's you")
+  from = answer({ name = "Mira Dawnfeather", guild = "Fantasy Force", guid = "Player-1-M" })
+  check(said(P, "Mira Dawnfeather is in Fantasy Force.", from), "a guildmate: says so")
+end
