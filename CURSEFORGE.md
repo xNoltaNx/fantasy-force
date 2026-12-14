@@ -9,10 +9,10 @@ Fantasy Force was made for the Horde guild of the same name, but it works in **a
 ## What it does in game
 
 ### 🏦 Guild bank, from anywhere
-Forever has no guild bank, so most guilds keep a **bank alt**. Type `/ff bankalt` on that character and its bags and bank are shared with the whole guild.
+Forever has no guild bank, so most guilds keep a **bank alt**. An officer presses **Set bank alt** on that character (or types `/ff bankalt`), confirms, and its bags and bank are shared with the whole guild. It works on an officer's alt too, so the bank alt needn't be an officer itself.
 - Any guildmate can browse the bank at any time, even when the bank alt is offline. Items are sorted into categories (Consumables, Trade Goods, Armor, Weapons, Recipes...) and can be sorted by name, rarity, level or count, or shown as a grid of bag slots.
 - Each item shows how many there are, where they are (Bags 12, Bank 38) and what changed since the last scan ("+20 since 2 days ago").
-- **Ask** opens a whisper to the bank alt with the item already linked, so asking for gear takes one click.
+- **Ask** on any item asks the bank alt for it by mail: say how many, and it's waiting at their next mailbox visit, ready to send with one click, even if they were offline when you asked.
 - The **Mine** view adds up the bags and banks of every character on your account, so you can see which alt holds your Thorium Bars without logging in to each one. Mine is private and is never shared.
 
 ### 🔨 Crafting: who can make what
@@ -44,10 +44,10 @@ Mark the ninja looters, scammers and gold sellers, of either faction, with `/ff 
 The Tithe tab shows who in the guild is saving which reagents, and what the guild is farming for raids.
 - **Saving for:** guildmates ask the guild to save items for their professions ("Peacebloom x40, for my Alchemy"), and the count of what they still need keeps itself up to date.
 - **Raid supplies:** the usual consumables for Forever's raids (Barrow Deeps, Hyjal Summit, Onyxia) come built in: flasks, elixirs, food buffs, potions, protection potions, stones, oils, bandages and explosives, each with a count to stock. Officers change or close any of them, or add their own ("80 Major Healing Potions for Thursday"), all counted against the guild bank.
-- **Farm list:** every herb and reagent the goals and asks still need, minus the bank's stock, with who to send each one to.
+- **Farm list:** every herb and reagent the goals and asks still need, minus the bank's stock, with who to send each one to: the crafter an officer named, else the bank alt.
 - **For you:** what the guild needs that *you* can get: herbs and ores at your gathering skill, leather you can skin, cloth from mobs your level, and supplies your recipes make.
 - **Bags and bank:** what you carry or bank that a guildmate wants, and who it's for.
-- **Tithes to send:** at a mailbox, a list beside the mail window of who wants what you carry. One click mails each guildmate their items, exact counts, with a note saying what each is for; **Send all** mails everyone in turn.
+- **Tithes to send:** at a mailbox, a list beside the mail window of who wants what you carry. One click mails each guildmate their items, exact counts, with a note saying what each is for; **Send all** mails everyone in turn. On the bank alt, it lists what guildmates asked the bank for.
 - **Hover any item in your bags** and its tooltip says who it's for: who's saving it, which raid supply needs it, and the guild's crafters who use it by profession.
 
 ### 🗣️ Race accents (just for fun)
@@ -84,7 +84,7 @@ The addon also saves your characters (level, class, race, spec, professions, rec
 | `/ff toxic` · `/ff toxic <name> - <reason>` · `/ff toxic clear <name>` | Mark (or clear) a toxic player |
 | `/ff tithe ask <item> [count]` | Ask the guild to save an item for you |
 | `/ff main` | Make this character your main |
-| `/ff bankalt` | Make this character the guild bank alt |
+| `/ff bankalt` | Make this character the guild bank alt (officers; it asks first) |
 | `/ff tags off/on` | Hide or show mains in guild chat |
 | `/ff minimap off/on` | Hide or show the minimap button |
 | `/accent` · `/accent troll` · `/accent thick` | Turn on or set up your accent |
