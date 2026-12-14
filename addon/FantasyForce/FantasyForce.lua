@@ -83,6 +83,9 @@ local function initDB()
   if type(db.kos) ~= "table" then db.kos = {} end
   -- toxic marks (the same, a list of their own) and tithes (Tithe.lua), everyone's
   if type(db.toxic) ~= "table" then db.toxic = {} end
+  -- GOATED marks (the same again), and when each GOATED player was last announced here
+  if type(db.goated) ~= "table" then db.goated = {} end
+  if type(db.goatSeen) ~= "table" then db.goatSeen = {} end
   if type(db.tithes) ~= "table" then db.tithes = {} end
   return db
 end
@@ -1606,7 +1609,7 @@ end
 -- A mark (or clear) arrived from the guild.
 function kos.arrived(p, who)
   local k = Sync.decodeKos(p.subject, p.updated, p.body)
-  if not k or k.state == "toxic" then return end
+  if not k or (k.state ~= "kos" and k.state ~= "cleared") then return end
   local key = Sync.kosKey(k.name)
   local old = kos.marks()[key]
   local was = type(old) == "table" and Sync.killCount(old) or nil
@@ -1622,109 +1625,118 @@ function kos.prune()
   kos.idx = nil
 end
 
--- Toxic: guildmates mark players who are toxic (rude, ninja looters, scammers), of either faction, anyone outside
--- the guild. A list of its own, FantasyForceDB.toxic, shared like the kill-on-sight marks (X payloads: the same body
--- with state t; rules in Sync.lua), so a player can be both. What shows them (the green badge, the tooltip line, the
--- warnings when one whispers you, invites you or joins your group, the Marked tab's Toxic list) is in the toxic section
--- after kill on sight's.
-local toxic = { seen = {}, inGroup = {}, told = {} }
+-- Toxic and GOATED: two more lists beside kill on sight, each its own (FantasyForceDB.toxic and .goated) and shared
+-- like the kill-on-sight marks (X and G payloads: the same body with state t or g; rules in Sync.lua), so a player
+-- can be on several. Toxic: players who are rude, ninja looters, scammers. GOATED: quality players the guild has met.
+-- Both of either faction, anyone outside the guild. What shows them is in their sections after kill on sight's.
+-- A list's name is its marks' state, their FantasyForceDB field and their stamps' name in a request.
+function kos.sideList(name, kind)
+  local list = { told = {} }
 
-function toxic.marks() return initDB().toxic end
+  function list.marks() return initDB()[name] end
 
-function toxic.index()
-  if not toxic.idx then
-    toxic.idx = Sync and Sync.kosIndex(toxic.marks(), "toxic") or { byKey = {}, byGuid = {}, byFirst = {}, count = 0 }
-  end
-  return toxic.idx
-end
-
-function toxic.find(name, class, guid)
-  if not Sync then return nil end
-  return Sync.findKos(toxic.index(), name, class, guid)
-end
-
-function toxic.changed(later)
-  toxic.idx = nil
-  if later then kos.stale = true elseif kos.refresh then pcall(kos.refresh) end
-  if refreshWindows then refreshWindows("marks") end
-end
-
--- Keeps a mark as it is now (new, changed or cleared) and sends it to the guild.
-function toxic.push(k)
-  local marks, key = toxic.marks(), Sync.kosKey(k.name)
-  local old, stamp = marks[key], time()
-  if type(old) == "table" and num(old.updated, 0) >= stamp then stamp = old.updated + 1 end
-  k.updated, k.from, k.heard, k.kills = stamp, nil, nil, nil
-  marks[key] = k
-  enqueue("X", k.name, stamp, Sync.encodeKos(k), 0, false)
-  toxic.changed()
-end
-
--- Marks a player toxic, as kos.mark does: info = { name, class, race, level, guild, guid }, reason nil keeps the one
--- it had. Returns the mark and true when it's new; nil when there's no name.
-function toxic.mark(info, reason)
-  if not Sync or type(info) ~= "table" then return nil end
-  local name = Sync.cleanKosName(info.name)
-  if name == "" then return nil end
-  local old = toxic.marks()[Sync.kosKey(name)]
-  local active = type(old) == "table" and old.state == "toxic"
-  local k = { name = active and old.name or name, state = "toxic", by = active and old.by or readName(),
-    added = active and old.added or time(),
-    reason = reason ~= nil and Sync.cleanNote(reason) or (active and str(old.reason)) or "" }
-  for _, f in ipairs(kos.DETAILS) do
-    if info[f] ~= nil then k[f] = info[f] elseif type(old) == "table" then k[f] = old[f] end
-  end
-  toxic.push(k)
-  return k, not active
-end
-
--- Clears a toxic mark (by name, any case). Returns the cleared mark, or nil when that player isn't marked.
-function toxic.clear(name)
-  if not Sync then return nil end
-  local old = toxic.marks()[Sync.kosKey(name)]
-  if type(old) ~= "table" or old.state ~= "toxic" then return nil end
-  local k = {}
-  for f, v in pairs(old) do k[f] = v end
-  k.state, k.by = "cleared", readName()
-  toxic.push(k)
-  return k
-end
-
--- A mark (or clear) arrived from the guild.
-function toxic.arrived(p, who)
-  local k = Sync.decodeKos(p.subject, p.updated, p.body)
-  if not k or (k.state ~= "toxic" and k.state ~= "cleared") then return end
-  k.kills = nil
-  if Sync.storeKos(toxic.marks(), k, time(), who) then
-    toxic.changed(true)
-    if toxic.announce then pcall(toxic.announce, k) end
-  end
-end
-
-share.lists.X = {
-  field = "toxic",
-  stamps = function()
-    local out = {}
-    for key, k in pairs(toxic.marks()) do
-      if type(k) == "table" then out[key] = num(k.updated, 0) end
+  function list.index()
+    if not list.idx then
+      list.idx = Sync and Sync.kosIndex(list.marks(), name) or { byKey = {}, byGuid = {}, byFirst = {}, count = 0 }
     end
-    return out
-  end,
-  -- whoever marked it answers first
-  answer = function(have)
-    local own = initDB().characters
-    for key, k in pairs(toxic.marks()) do
-      if type(k) == "table" and num(k.updated, 0) > num(have[key], 0) then
-        enqueue("X", k.name, k.updated, Sync.encodeKos(k), own[str(k.by)] and rand(1, 3) or rand(4, 12), true)
+    return list.idx
+  end
+
+  function list.find(who, class, guid)
+    if not Sync then return nil end
+    return Sync.findKos(list.index(), who, class, guid)
+  end
+
+  function list.changed(later)
+    list.idx = nil
+    if list.forget then list.forget() end
+    if later then kos.stale = true elseif kos.refresh then pcall(kos.refresh) end
+    if refreshWindows then refreshWindows("marks") end
+  end
+
+  -- Keeps a mark as it is now (new, changed or cleared) and sends it to the guild.
+  function list.push(k)
+    local marks, key = list.marks(), Sync.kosKey(k.name)
+    local old, stamp = marks[key], time()
+    if type(old) == "table" and num(old.updated, 0) >= stamp then stamp = old.updated + 1 end
+    k.updated, k.from, k.heard, k.kills = stamp, nil, nil, nil
+    marks[key] = k
+    enqueue(kind, k.name, stamp, Sync.encodeKos(k), 0, false)
+    list.changed()
+  end
+
+  -- Marks a player, as kos.mark does: info = { name, class, race, level, guild, guid }, reason nil keeps the one it
+  -- had. Returns the mark and true when it's new; nil when there's no name.
+  function list.mark(info, reason)
+    if not Sync or type(info) ~= "table" then return nil end
+    local clean = Sync.cleanKosName(info.name)
+    if clean == "" then return nil end
+    local old = list.marks()[Sync.kosKey(clean)]
+    local active = type(old) == "table" and old.state == name
+    local k = { name = active and old.name or clean, state = name, by = active and old.by or readName(),
+      added = active and old.added or time(),
+      reason = reason ~= nil and Sync.cleanNote(reason) or (active and str(old.reason)) or "" }
+    for _, f in ipairs(kos.DETAILS) do
+      if info[f] ~= nil then k[f] = info[f] elseif type(old) == "table" then k[f] = old[f] end
+    end
+    list.push(k)
+    return k, not active
+  end
+
+  -- Clears a mark (by name, any case). Returns the cleared mark, or nil when that player isn't marked.
+  function list.clear(who)
+    if not Sync then return nil end
+    local old = list.marks()[Sync.kosKey(who)]
+    if type(old) ~= "table" or old.state ~= name then return nil end
+    local k = {}
+    for f, v in pairs(old) do k[f] = v end
+    k.state, k.by = "cleared", readName()
+    list.push(k)
+    return k
+  end
+
+  -- A mark (or clear) arrived from the guild.
+  function list.arrived(p, from)
+    local k = Sync.decodeKos(p.subject, p.updated, p.body)
+    if not k or (k.state ~= name and k.state ~= "cleared") then return end
+    k.kills = nil
+    if Sync.storeKos(list.marks(), k, time(), from) then
+      list.changed(true)
+      if list.announce then pcall(list.announce, k) end
+    end
+  end
+
+  share.lists[kind] = {
+    field = name,
+    stamps = function()
+      local out = {}
+      for key, k in pairs(list.marks()) do
+        if type(k) == "table" then out[key] = num(k.updated, 0) end
       end
-    end
-  end,
-  arrived = function(p, who) toxic.arrived(p, who) end,
-  prune = function()
-    if Sync then Sync.pruneKos(toxic.marks(), time(), "toxic") end
-    toxic.idx = nil
-  end,
-}
+      return out
+    end,
+    -- whoever marked it answers first
+    answer = function(have)
+      local own = initDB().characters
+      for key, k in pairs(list.marks()) do
+        if type(k) == "table" and num(k.updated, 0) > num(have[key], 0) then
+          enqueue(kind, k.name, k.updated, Sync.encodeKos(k), own[str(k.by)] and rand(1, 3) or rand(4, 12), true)
+        end
+      end
+    end,
+    arrived = function(p, from) list.arrived(p, from) end,
+    prune = function()
+      if Sync then Sync.pruneKos(list.marks(), time(), name) end
+      list.idx = nil
+      if list.forget then list.forget() end
+    end,
+  }
+  return list
+end
+
+local toxic = kos.sideList("toxic", "X")
+toxic.seen, toxic.inGroup = {}, {}
+local goat = kos.sideList("goated", "G")
 
 -- Sends what changed since it was last sent.
 local function shareOwn()
@@ -1853,7 +1865,7 @@ local function sendRequest()
   end
   st.lastRequest = time()
   enqueue("R", readName(), time(), Sync.encodeRequest(bankStamp, stamps, accounts, requests, marks, listStamps("X"),
-    listStamps("T")), 0, false)
+    listStamps("T"), listStamps("G")), 0, false)
 end
 
 -- A window opened: ask at most once an hour (every 5 minutes while there's nothing to show).
@@ -2051,6 +2063,7 @@ local function hookTooltips()
   local function both(tt)
     if kos.tooltip then pcall(kos.tooltip, tt) end
     if toxic.tooltip then pcall(toxic.tooltip, tt) end
+    if goat.tooltip then pcall(goat.tooltip, tt) end
     unitTooltip(tt)
   end
   if T and type(T.AddTooltipPostCall) == "function" and unitType ~= nil then
@@ -5562,6 +5575,7 @@ local COMMANDS = {
   { "/ff toxic <name>", "Mark a player toxic by name; add \" - why\" for a reason" },
   { "/ff toxic clear <name>", "Clear a toxic mark (no name: your target's)" },
   { "/ff toxic list", "Everyone marked toxic, in chat" },
+  { "/ff goat <name>", "Mark GOATED (also clear, list)" },
   { "/ff tithe", "Who the guild is saving what for, and raid supplies" },
   { "/ff tithe ask <item> [count]", "Ask the guild to save an item for you (shift-click it in)" },
   { "/ff tithe done <item>", "Got enough: your ask comes off the list" },
@@ -6083,20 +6097,23 @@ function panel.makeOptions(page)
   heading(-120, "Chat")
   o.tags = ui.check(page, 12, -142, "Mains in chat", function(on) cmd.tags(on) end,
     "Show a guildmate's main in front of what they say on an alt.")
-  o.alerts = ui.check(page, 160, -142, "Request alerts", function(on)
+  o.alerts = ui.check(page, 140, -142, "Request alerts", function(on)
     if on then initDB().requestAlerts = nil else initDB().requestAlerts = false end
     panel.refreshOptions()
   end, "A small notice at the top of the screen when someone asks for something you can make, and when yours is taken or made.")
-  o.alertSound = ui.check(page, 300, -142, "Alert sound", function(on)
+  o.alertSound = ui.check(page, 262, -142, "Alert sound", function(on)
     if on then initDB().alertSound = nil else initDB().alertSound = false end
   end, "A soft sound with the notice.")
-  o.kosAlerts = ui.check(page, 440, -142, "Kill-on-sight alerts", function(on)
+  o.kosAlerts = ui.check(page, 364, -142, "Kill-on-sight alerts", function(on)
     if on then initDB().kosAlerts = nil else initDB().kosAlerts = false end
   end, "A chat line and a warning sound when a marked player is near, and the chat line and notice when an enemy "
     .. "player attacks you. The skulls still show without them.")
-  o.titheTips = ui.check(page, 600, -142, "Tithe tooltips", function(on)
+  o.titheTips = ui.check(page, 508, -142, "Tithe tooltips", function(on)
     if on then initDB().titheTips = nil else initDB().titheTips = false end
   end, "Item tooltips say who the guild is saving an item for.")
+  o.goatAlerts = ui.check(page, 622, -142, "GOATED alerts", function(on)
+    if on then initDB().goatAlerts = nil else initDB().goatAlerts = false end
+  end, "A goat bleat and a chat line when a GOATED player is near, once an hour each. The goat still shows without them.")
 
   heading(-180, "Accent")
   o.accent = ui.choiceRow(page, 16, -202, { { "off", "Off" }, { "auto", "Auto", "Your race's accent." }, { "troll", "Troll" },
@@ -6166,6 +6183,7 @@ function panel.refreshOptions()
   setChecked(o.alertSound, db.alertSound ~= false)
   setChecked(o.kosAlerts, db.kosAlerts ~= false)
   setChecked(o.titheTips, db.titheTips ~= false)
+  setChecked(o.goatAlerts, db.goatAlerts ~= false)
   if o.alertSound then try(db.requestAlerts ~= false and o.alertSound.Enable or o.alertSound.Disable, o.alertSound) end
   local A = accentApi()
   local status = ""
@@ -6972,16 +6990,18 @@ function kos.describe(k, plain)
   return name .. (what ~= "" and (" (" .. what .. ")") or "")
 end
 
--- A typed mark gains the details the game shows once someone meets the player (once: then it has them).
-function kos.learn(k, info)
+-- A typed mark gains the details the game shows once someone meets the player (once: then it has them). list: the
+-- mark's list, kill on sight's when not said.
+function kos.learn(k, info, list)
+  list = list or kos
   if not info or (k.class or not info.class) and (k.guid or not info.guid) then return end
-  if kos.learning then return end
-  kos.learning = true
+  if list.learning then return end
+  list.learning = true
   after(1, function()
-    kos.learning = nil
-    local now = kos.marks()[Sync.kosKey(k.name)]
-    if type(now) ~= "table" or now.state ~= "kos" then return end
-    kos.mark({ name = now.name, class = info.class, race = info.race, level = info.level, guild = info.guild,
+    list.learning = nil
+    local now = list.marks()[Sync.kosKey(k.name)]
+    if type(now) ~= "table" or now.state ~= k.state then return end
+    list.mark({ name = now.name, class = info.class, race = info.race, level = info.level, guild = info.guild,
       guid = info.guid }, nil)
   end)
 end
@@ -7187,6 +7207,7 @@ function kos.updateUnit(unit)
   end
   if k then kos.spotted(k, info) end
   if toxic.updateUnit then pcall(toxic.updateUnit, unit) end
+  if goat.updateUnit then pcall(goat.updateUnit, unit) end
 end
 
 -- ---------------------------------------------------------------- nameplates --
@@ -7201,7 +7222,9 @@ function kos.plateAdded(unit)
   local plate = kos.plateFor(unit)
   if not plate then return end
   local k, info = kos.forUnit(unit)
-  if toxic.plateAdded then pcall(toxic.plateAdded, unit, plate, k ~= nil) end
+  local ok, green = false, false
+  if toxic.plateAdded then ok, green = pcall(toxic.plateAdded, unit, plate, k ~= nil) end
+  if goat.plateAdded then pcall(goat.plateAdded, unit, plate, k ~= nil or (ok and green)) end
   local b = kos.plates[plate]
   if not k then
     if b then b:Hide() end
@@ -7222,6 +7245,7 @@ function kos.plateRemoved(unit)
   local plate = kos.plateFor(unit)
   if plate and kos.plates[plate] then kos.plates[plate]:Hide() end
   if plate and toxic.plates and toxic.plates[plate] then toxic.plates[plate]:Hide() end
+  if plate and goat.plates and goat.plates[plate] then goat.plates[plate]:Hide() end
 end
 
 -- Every nameplate's unit token now shown.
@@ -7289,6 +7313,7 @@ function kos.combatLog()
   if not band or type(CombatLogGetCurrentEventInfo) ~= "function" then return end
   local _, sub, _, srcGUID, srcName, srcFlags, _, dstGUID = CombatLogGetCurrentEventInfo()
   kos.logWorks = true
+  if goat.heard then goat.heard(srcGUID, srcName) end
   if dstGUID == nil or dstGUID ~= kos.myGuid() or not kos.HARM[sub] then return end
   local flags = num(srcFlags, 0)
   if band(flags, kos.PLAYER_FLAG) == 0 or band(flags, kos.HOSTILE_FLAG) == 0 then return end
@@ -7621,75 +7646,216 @@ end
 -- kill-on-sight skull can show too) and over the nameplate, and as a green "Toxic" line on the tooltip. Chat warns
 -- when a toxic player whispers you (once every 5 minutes each; the whisper itself wears the badge, see
 -- registerChatFilters), invites you to a group, or is in yours; never only for being nearby.
-toxic.ICON = "Interface\\AddOns\\FantasyForce\\Media\\Toxic"
-toxic.ICON_TEXT = "|T" .. toxic.ICON .. ":14:14|t"
-toxic.TINT = { 0.35, 1, 0.1 }
-toxic.GREEN = "|cff8cff3a"
-toxic.WHISPER_EVERY = 300
-toxic.frames = {}
-toxic.plates = setmetatable({}, { __mode = "k" })
+-- What toxic and GOATED show alike, for a list made by kos.sideList. style: { icon, word ("toxic"), now ("is now
+-- marked toxic"), cmd ("toxic", as in /ff toxic), label, color, rgb, tint, size, point and x, y (the badge's place
+-- on the portrait), plateX (its place beside other badges on a nameplate), tooltip (tt, k), refused (info) -> the
+-- line that says why not, seen (k, info) when the player is met, marking (info) before a mark is made }.
+function kos.sideUI(list, style)
+  list.ICON = style.icon
+  list.ICON_TEXT = "|T" .. style.icon .. ":14:14|t"
+  list.color, list.label, list.rgb = style.color, style.label, style.rgb
+  list.frames = {}
+  list.plates = setmetatable({}, { __mode = "k" })
 
--- The toxic mark for a unit (nil when it has none, or it's you) and what the game says of it.
-function toxic.forUnit(unit)
-  local info = kos.unitInfo(unit)
-  if not info or info.me then return nil, info end
-  return toxic.find(info.name, info.class, info.guid), info
-end
+  -- The list's mark for a unit (nil when it has none, or it's you) and what the game says of it.
+  function list.forUnit(unit)
+    local info = kos.unitInfo(unit)
+    if not info or info.me then return nil, info end
+    return list.find(info.name, info.class, info.guid), info
+  end
 
--- "Marked by Grukka, 2 days ago: ninja looted the Lionheart Helm"
-function toxic.line(k)
-  return "Marked by " .. str(k.by) .. ", " .. ago(k.added) .. (str(k.reason) ~= "" and (": " .. k.reason) or "")
-end
+  -- The target's or focus's badge, made the first time (false where the game has no such frame).
+  function list.updateUnit(unit)
+    local b = list.frames[unit]
+    if b == nil then
+      b = false
+      local host = _G[kos.UNIT_FRAMES[unit] or ""]
+      if type(host) == "table" then
+        b = kos.makeBadge(UIParent, style.size, style.icon, style.tint) or false
+        if b then
+          b.host = host
+          b:SetPoint("CENTER", kos.portraitOf(host), style.point, style.x, style.y)
+          kos.follow(b, host)
+        end
+      end
+      list.frames[unit] = b
+    end
+    local k, info = list.forUnit(unit)
+    if b then
+      kos.over(b, b.host)
+      if k then b:Show() else b:Hide() end
+    end
+    if k and style.seen then style.seen(k, info) end
+  end
 
--- The target's or focus's badge, made the first time (false where the game has no such frame).
-function toxic.updateUnit(unit)
-  local b = toxic.frames[unit]
-  if b == nil then
-    b = false
-    local host = _G[kos.UNIT_FRAMES[unit] or ""]
-    if type(host) == "table" then
-      b = kos.makeBadge(UIParent, 24, toxic.ICON, toxic.TINT) or false
-      if b then
-        b.host = host
-        b:SetPoint("CENTER", kos.portraitOf(host), "BOTTOMLEFT", 6, 6)
-        kos.follow(b, host)
+  -- A nameplate's badge: over the plate, moved aside (style.plateX) when another badge is there (shared). Returns
+  -- true when it shows.
+  function list.plateAdded(unit, plate, shared)
+    local k, info = list.forUnit(unit)
+    local b = list.plates[plate]
+    if not k then
+      if b then b:Hide() end
+      return false
+    end
+    if not b then
+      b = kos.makeBadge(plate, style.size, style.icon, style.tint)
+      if not b then return false end
+      list.plates[plate] = b
+    end
+    b:ClearAllPoints()
+    b:SetPoint("BOTTOM", plate, "TOP", shared and style.plateX or 0, 0)
+    b:Show()
+    if style.seen then style.seen(k, info) end
+    return true
+  end
+
+  function list.tooltip(tt)
+    local _, unit = tt:GetUnit()
+    if not unit then return end
+    local k, info = list.forUnit(unit)
+    if not k then return end
+    style.tooltip(tt, k)
+    tt:Show()
+    if style.seen then style.seen(k, info) end
+  end
+
+  -- The group changed: a listed player who wasn't in it before (or when you joined) is told of once, to joined(k, info).
+  function list.groupScan(joined)
+    -- nobody marked: nothing to look for among 40 raiders
+    if list.index().count == 0 then
+      list.inGroup = {}
+      return
+    end
+    local units, now = {}, {}
+    if try(IsInRaid) then
+      for i = 1, num(try(GetNumGroupMembers), 0) do units[#units + 1] = "raid" .. i end
+    else
+      for i = 1, 4 do units[#units + 1] = "party" .. i end
+    end
+    for _, unit in ipairs(units) do
+      local k, info = list.forUnit(unit)
+      if k then
+        local key = Sync.kosKey(k.name)
+        now[key] = true
+        if not (list.inGroup and list.inGroup[key]) then joined(k, info) end
       end
     end
-    toxic.frames[unit] = b
+    list.inGroup = now
   end
-  if not b then return end
-  local k = toxic.forUnit(unit)
-  kos.over(b, b.host)
-  if k then b:Show() else b:Hide() end
+
+  -- A guildmate marked someone just now: one chat line (marks passed on at login, older ones, stay quiet).
+  function list.announce(k)
+    if k.state == "cleared" or time() - num(k.added, 0) > 600 then return end
+    local key = Sync.kosKey(k.name)
+    if list.told[key] == k.added then return end
+    list.told[key] = k.added
+    print_(list.ICON_TEXT .. " " .. str(k.by) .. " marked " .. kos.describe(k) .. " " .. style.word
+      .. (str(k.reason) ~= "" and (": " .. k.reason) or "."))
+  end
+
+  -- Marks a player from what's known of them; the line to print.
+  function list.markInfo(info, reason)
+    local why = style.refused(info)
+    if why then return why end
+    if style.marking then style.marking(info) end
+    local k, new = list.mark(info, reason)
+    if not k then return "who? /ff " .. style.cmd .. " <name> marks a player by name." end
+    if not new then
+      return k.name .. " was already " .. style.word
+        .. (reason and "; the reason is now: " .. (k.reason ~= "" and k.reason or "none") or ".")
+    end
+    return list.ICON_TEXT .. " " .. kos.describe(k) .. " " .. style.now .. " for the guild"
+      .. (k.reason ~= "" and (": " .. k.reason) or (". Add why: /ff " .. style.cmd .. " " .. k.name .. " - <reason>"))
+  end
+
+  function list.markTarget(reason)
+    local info = kos.unitInfo("target")
+    if not info then return "target a player first, or name them: /ff " .. style.cmd .. " <name> - <reason>." end
+    return list.markInfo(info, reason)
+  end
+
+  -- The marks matching a search, newest first.
+  function list.list(search)
+    local out = {}
+    for _, k in pairs(list.marks()) do
+      if type(k) == "table" and k.state ~= "cleared" then
+        local hay = (str(k.name) .. " " .. str(k.guild) .. " " .. str(k.reason) .. " " .. str(k.by) .. " "
+          .. ui.className(k.class or "")):lower()
+        if search == "" or hay:find(search, 1, true) then out[#out + 1] = k end
+      end
+    end
+    table.sort(out, function(a, b)
+      if num(a.added, 0) ~= num(b.added, 0) then return num(a.added, 0) > num(b.added, 0) end
+      return a.name < b.name
+    end)
+    return out
+  end
+
+  -- /ff toxic ... or /ff goat ... (the text after the word, as typed). Returns the line to print, or nil.
+  function list.command(rest)
+    rest = str(rest):gsub("^%s+", ""):gsub("%s+$", "")
+    local text, reason = rest:match("^(.-)%s*%-%s+(.*)$")
+    if not text then
+      text = rest:match("^%-$") and "" or rest
+      reason = nil
+    end
+    local lower = text:lower()
+    if text == "" then
+      if try(UnitIsPlayer, "target") or reason then return list.markTarget(reason) end
+      panel.toggle("Kos")
+      return nil
+    elseif lower == "list" then
+      local all = list.list("")
+      if #all == 0 then return "nobody is marked " .. style.word .. "." end
+      print_(#all .. " " .. style.word .. ":")
+      for i = 1, math.min(#all, 15) do
+        local k = all[i]
+        print_("  " .. kos.describe(k) .. ", by " .. str(k.by) .. (str(k.reason) ~= "" and (": " .. k.reason) or ""))
+      end
+      return #all > 15 and ("  +" .. (#all - 15) .. " more: /ff marked") or nil
+    elseif lower == "help" then
+      ui.printHelp("/ff " .. style.cmd)
+      return nil
+    end
+    local cleared = (lower == "clear" or lower == "remove") and "" or lower:match("^clear%s+(.*)$") or lower:match("^remove%s+(.*)$")
+    if cleared then
+      local who = text:sub(#text - #cleared + 1)
+      if who == "" then
+        local k = list.forUnit("target")
+        if not k then
+          return "your target isn't marked " .. style.word .. ". /ff " .. style.cmd .. " clear <name> clears one by name."
+        end
+        who = k.name
+      end
+      local k = list.clear(who)
+      if not k then return kos.capitalize(who) .. " isn't marked " .. style.word .. "." end
+      return k.name .. " is no longer marked " .. style.word .. "."
+    end
+    local info = kos.unitInfo("target")
+    if info and (Sync.kosKey(info.name) == lower or Sync.kosKey(info.name):match("^(%S+)") == lower) then
+      return list.markInfo(info, reason)
+    end
+    return list.markInfo({ name = kos.capitalize(text) }, reason)
+  end
 end
 
--- A nameplate's badge: over the plate, beside the skull when it has one (hasKos).
-function toxic.plateAdded(unit, plate, hasKos)
-  local k = toxic.forUnit(unit)
-  local b = toxic.plates[plate]
-  if not k then
-    if b then b:Hide() end
-    return
-  end
-  if not b then
-    b = kos.makeBadge(plate, 24, toxic.ICON, toxic.TINT)
-    if not b then return end
-    toxic.plates[plate] = b
-  end
-  b:ClearAllPoints()
-  b:SetPoint("BOTTOM", plate, "TOP", hasKos and 26 or 0, 0)
-  b:Show()
-end
-
-function toxic.tooltip(tt)
-  local _, unit = tt:GetUnit()
-  if not unit then return end
-  local k = toxic.forUnit(unit)
-  if not k then return end
-  tt:AddLine(toxic.ICON_TEXT .. " Toxic", 0.55, 1, 0.23)
-  tt:AddLine(toxic.line(k), 0.75, 1, 0.6, true)
-  tt:Show()
-end
+kos.sideUI(toxic, {
+  icon = "Interface\\AddOns\\FantasyForce\\Media\\Toxic", word = "toxic", now = "is now marked toxic", cmd = "toxic",
+  label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 },
+  size = 24, point = "BOTTOMLEFT", x = 6, y = 6, plateX = 26,
+  refused = function(info)
+    local why = kos.refuse(info)
+    if why then return "can't mark " .. str(info.name) .. ": " .. why end
+  end,
+  -- "Marked by Grukka, 2 days ago: ninja looted the Lionheart Helm"
+  tooltip = function(tt, k)
+    tt:AddLine(toxic.ICON_TEXT .. " Toxic", 0.55, 1, 0.23)
+    tt:AddLine("Marked by " .. str(k.by) .. ", " .. ago(k.added) .. (str(k.reason) ~= "" and (": " .. k.reason) or ""),
+      0.75, 1, 0.6, true)
+  end,
+})
+toxic.GREEN = toxic.color
+toxic.WHISPER_EVERY = 300
 
 -- One warning line: "Toxic: Jerk Face (60 Orc Rogue) invited you to a group: ninja looter". loud: with the raid
 -- warning sound (an invite, or joining your group: something to decide now).
@@ -7717,119 +7883,8 @@ function toxic.invited(name)
   if k then toxic.warn(k, "invited you to a group", true) end
 end
 
--- The group changed: a toxic player who wasn't in it before (or when you joined) is warned about once.
 function toxic.groupChanged()
-  -- nobody marked: nothing to look for among 40 raiders
-  if toxic.index().count == 0 then
-    toxic.inGroup = {}
-    return
-  end
-  local units, now = {}, {}
-  if try(IsInRaid) then
-    for i = 1, num(try(GetNumGroupMembers), 0) do units[#units + 1] = "raid" .. i end
-  else
-    for i = 1, 4 do units[#units + 1] = "party" .. i end
-  end
-  for _, unit in ipairs(units) do
-    local k = toxic.forUnit(unit)
-    if k then
-      local key = Sync.kosKey(k.name)
-      now[key] = true
-      if not toxic.inGroup[key] then toxic.warn(k, "is in your group", true) end
-    end
-  end
-  toxic.inGroup = now
-end
-
--- A guildmate marked someone just now: one chat line (marks passed on at login, older ones, stay quiet).
-function toxic.announce(k)
-  if k.state ~= "toxic" or time() - num(k.added, 0) > 600 then return end
-  local key = Sync.kosKey(k.name)
-  if toxic.told[key] == k.added then return end
-  toxic.told[key] = k.added
-  print_(toxic.ICON_TEXT .. " " .. str(k.by) .. " marked " .. kos.describe(k) .. " toxic"
-    .. (str(k.reason) ~= "" and (": " .. k.reason) or "."))
-end
-
--- Marks a player toxic from what's known of them; the line to print.
-function toxic.markInfo(info, reason)
-  local why = kos.refuse(info)
-  if why then return "can't mark " .. str(info.name) .. ": " .. why end
-  local k, new = toxic.mark(info, reason)
-  if not k then return "who? /ff toxic <name> marks a player by name." end
-  if not new then
-    return k.name .. " was already toxic" .. (reason and "; the reason is now: " .. (k.reason ~= "" and k.reason or "none") or ".")
-  end
-  return toxic.ICON_TEXT .. " " .. kos.describe(k) .. " is now marked toxic for the guild"
-    .. (k.reason ~= "" and (": " .. k.reason) or (". Add why: /ff toxic " .. k.name .. " - <reason>"))
-end
-
-function toxic.markTarget(reason)
-  local info = kos.unitInfo("target")
-  if not info then return "target a player first, or name them: /ff toxic <name> - <reason>." end
-  return toxic.markInfo(info, reason)
-end
-
--- The toxic marks matching a search, newest first.
-function toxic.list(search)
-  local out = {}
-  for _, k in pairs(toxic.marks()) do
-    if type(k) == "table" and k.state == "toxic" then
-      local hay = (str(k.name) .. " " .. str(k.guild) .. " " .. str(k.reason) .. " " .. str(k.by) .. " "
-        .. ui.className(k.class or "")):lower()
-      if search == "" or hay:find(search, 1, true) then out[#out + 1] = k end
-    end
-  end
-  table.sort(out, function(a, b)
-    if num(a.added, 0) ~= num(b.added, 0) then return num(a.added, 0) > num(b.added, 0) end
-    return a.name < b.name
-  end)
-  return out
-end
-
--- /ff toxic ... (the text after "toxic", as typed). Returns the line to print, or nil.
-function toxic.command(rest)
-  rest = str(rest):gsub("^%s+", ""):gsub("%s+$", "")
-  local text, reason = rest:match("^(.-)%s*%-%s+(.*)$")
-  if not text then
-    text = rest:match("^%-$") and "" or rest
-    reason = nil
-  end
-  local lower = text:lower()
-  if text == "" then
-    if try(UnitIsPlayer, "target") or reason then return toxic.markTarget(reason) end
-    panel.toggle("Kos")
-    return nil
-  elseif lower == "list" then
-    local list = toxic.list("")
-    if #list == 0 then return "nobody is marked toxic." end
-    print_(#list .. " toxic:")
-    for i = 1, math.min(#list, 15) do
-      local k = list[i]
-      print_("  " .. kos.describe(k) .. ", by " .. str(k.by) .. (str(k.reason) ~= "" and (": " .. k.reason) or ""))
-    end
-    return #list > 15 and ("  +" .. (#list - 15) .. " more: /ff marked") or nil
-  elseif lower == "help" then
-    ui.printHelp("/ff toxic")
-    return nil
-  end
-  local cleared = (lower == "clear" or lower == "remove") and "" or lower:match("^clear%s+(.*)$") or lower:match("^remove%s+(.*)$")
-  if cleared then
-    local name = text:sub(#text - #cleared + 1)
-    if name == "" then
-      local k = toxic.forUnit("target")
-      if not k then return "your target isn't marked toxic. /ff toxic clear <name> clears one by name." end
-      name = k.name
-    end
-    local k = toxic.clear(name)
-    if not k then return kos.capitalize(name) .. " isn't marked toxic." end
-    return k.name .. " is no longer marked toxic."
-  end
-  local info = kos.unitInfo("target")
-  if info and (Sync.kosKey(info.name) == lower or Sync.kosKey(info.name):match("^(%S+)") == lower) then
-    return toxic.markInfo(info, reason)
-  end
-  return toxic.markInfo({ name = kos.capitalize(text) }, reason)
+  toxic.groupScan(function(k) toxic.warn(k, "is in your group", true) end)
 end
 
 -- The key binding: marks the target toxic.
@@ -7839,6 +7894,98 @@ function FantasyForce_MarkToxic()
   end)
 end
 BINDING_NAME_FANTASYFORCE_TOXIC = "Mark target toxic"
+
+-- ------------------------------------------------------------------ GOATED --
+-- A GOATED mark (the list and its sharing are in the sharing section): a quality player outside the guild, so the
+-- whole guild knows them. Our golden goat (Media\Goat) at the top right of the target and focus portraits and over
+-- the nameplate, a gold "GOATED" line on the tooltip, and, when one is nearby (targeted, focused, moused over,
+-- their nameplate shows, they join your group, or the combat log names them), a goat bleat (Media\Goat.ogg) and one
+-- chat line: once an hour for each player, remembered across /reload in FantasyForceDB.goatSeen.
+goat.EVERY = 3600
+goat.BLEAT = "Interface\\AddOns\\FantasyForce\\Media\\Goat.ogg"
+goat.log = {} -- what the combat log's GUIDs turned out to be: false, or { k, after }
+
+function goat.alertsOn() return initDB().goatAlerts ~= false end
+
+-- A player who's in the guild (or yours) isn't GOATED: the list is for those outside it.
+function goat.refused(info)
+  local who = str(info.name)
+  if kos.refuse(info) or kos.refuse({ name = names.fullOf(who) }) then
+    local guild = myGuild()
+    return (who:match("^(%S+)") or who) .. " is in " .. (guild ~= "" and guild or "Fantasy Force") .. " already."
+  end
+end
+
+function goat.spotted(k, info)
+  kos.learn(k, info, goat)
+  if not goat.alertsOn() then return end
+  local seen, key, now = initDB().goatSeen, Sync.kosKey(k.name), time()
+  if seen[key] and now - seen[key] < goat.EVERY then return end
+  if goat.refused(info or { name = k.name }) then return end -- joined the guild since
+  seen[key] = now
+  local why = str(k.reason):gsub("[%.%s]+$", "")
+  print_(goat.ICON_TEXT .. " " .. k.name .. " is GOATED" .. (why ~= "" and (": " .. why) or "")
+    .. " (" .. str(k.by) .. ").")
+  try(PlaySoundFile, goat.BLEAT, "SFX")
+end
+
+kos.sideUI(goat, {
+  icon = "Interface\\AddOns\\FantasyForce\\Media\\Goat", word = "GOATED", now = "is now GOATED", cmd = "goat",
+  label = "GOATED", color = "|cffffd100", rgb = { 1, 0.82, 0 }, tint = { 1, 0.72, 0.1 },
+  size = 26, point = "TOPRIGHT", x = -6, y = -6, plateX = -26,
+  refused = goat.refused,
+  seen = goat.spotted,
+  -- marking someone says so already: no bleat at your own mark
+  marking = function(info)
+    if not goat.find(info.name, info.class, info.guid) then
+      initDB().goatSeen[Sync.kosKey(info.name)] = time()
+    end
+  end,
+  tooltip = function(tt, k)
+    tt:AddLine(goat.ICON_TEXT .. " GOATED" .. (str(k.reason) ~= "" and (": " .. k.reason) or "")
+      .. " (" .. str(k.by) .. ")", 1, 0.82, 0, true)
+  end,
+})
+
+function goat.forget() goat.log = {} end
+
+-- Mouseover: nothing but a count while nobody is GOATED.
+function goat.seeUnit(unit)
+  if goat.index().count == 0 then return end
+  local k, info = goat.forUnit(unit)
+  if k then goat.spotted(k, info) end
+end
+
+function goat.groupChanged()
+  goat.groupScan(goat.spotted)
+end
+
+-- The combat log names a source. It's asked many times a second in a raid: a table lookup by GUID, and only a
+-- player's GUID seen for the first time is looked up in the list.
+function goat.heard(guid, name)
+  if guid == nil or goat.index().count == 0 then return end
+  local hit = goat.log[guid]
+  if hit == nil then
+    hit = false
+    if guid:sub(1, 7) == "Player-" and guid ~= kos.myGuid() then
+      local k = goat.find(stripRealm(str(name)), nil, guid)
+      if k then hit = { k = k, after = 0 } end
+    end
+    goat.log[guid] = hit
+  end
+  if hit and time() >= hit.after then
+    hit.after = time() + 60 -- spotted keeps the hour; this keeps it off the next few hundred events
+    goat.spotted(hit.k)
+  end
+end
+
+-- The key binding: marks the target GOATED.
+function FantasyForce_MarkGoated()
+  pcall(function()
+    print_(goat.markTarget())
+  end)
+end
+BINDING_NAME_FANTASYFORCE_GOATED = "Mark target GOATED"
 
 -- ---------------------------------------------------------- the Marked tab --
 -- Who attacked you this session and isn't marked, then everyone marked, newest first; the picked one on the right,
@@ -7887,31 +8034,44 @@ function kosView.build(w)
   local tox = {}
   for _, k in ipairs(toxic.list(search)) do tox[#tox + 1] = { toxic = k, key = "t:" .. Sync.kosKey(k.name) } end
   section("Toxic", "h:t", tox)
+  local goats = {}
+  for _, k in ipairs(goat.list(search)) do goats[#goats + 1] = { goat = k, key = "g:" .. Sync.kosKey(k.name) } end
+  section("GOATED", "h:g", goats)
   if #out.rows == 0 and search ~= "" then out.empty = "Nothing matches." end
   local total, toxicCount = kos.index().count, toxic.index().count
-  out.footer = total .. (total == 1 and " player" or " players") .. " kill on sight, " .. toxicCount .. " toxic, shared with the guild."
+  out.footer = total .. (total == 1 and " player" or " players") .. " kill on sight, " .. toxicCount .. " toxic, "
+    .. goat.index().count .. " GOATED, shared with the guild."
   return out
+end
+
+-- A row's list (nil for an attacker) and its player.
+function kosView.entry(d)
+  if d.mark then return kos, d.mark end
+  if d.toxic then return toxic, d.toxic end
+  if d.goat then return goat, d.goat end
+  return nil, d.attacker
 end
 
 function kosView.fill(w, row, d)
   try(row.icon.SetTexCoord, row.icon, 0, 1, 0, 1)
   if d.header then return ui.fillHeader(row, d) end
-  local p = d.mark or d.attacker or d.toxic
+  local list, p = kosView.entry(d)
+  local side = (d.toxic or d.goat) and list
   row.icon:ClearAllPoints()
   row.icon:SetPoint("LEFT", row, "LEFT", 14, 0)
   row.label:SetTextColor(gameColor("HIGHLIGHT"))
   if w.pick == d.key then row.sel:Show() else row.sel:Hide() end
   ui.classTexture(row.icon, p.class)
-  if not p.class then row.icon:SetTexture(d.mark and kos.iconOf(p) or d.toxic and toxic.ICON or QUESTION_ICON) end
+  if not p.class then row.icon:SetTexture(d.mark and kos.iconOf(p) or side and side.ICON or QUESTION_ICON) end
   local name = (p.class and classHex(p.class) or "") .. p.name .. (p.class and "|r" or "")
   if d.mark and kos.dread(p) then name = kos.ICON_DREAD_TEXT .. " " .. name end
-  if d.toxic then name = toxic.ICON_TEXT .. " " .. name end
+  if side then name = side.ICON_TEXT .. " " .. name end
   if p.guild then name = name .. gameColor("GRAY", true) .. "  <" .. p.guild .. ">|r" end
   row.label:SetText(name)
   -- the reason, or when it has none who marked them and when (the pane says all of it)
   local when = gameColor("GRAY", true) .. str(p.by) .. ", " .. kos.when(p.added) .. "|r"
-  if d.toxic then
-    row.right:SetText(str(p.reason) ~= "" and (toxic.GREEN .. p.reason .. "|r") or when)
+  if side then
+    row.right:SetText(str(p.reason) ~= "" and (side.color .. p.reason .. "|r") or when)
   elseif d.mark then
     local n = kos.kills(p)
     local kills = n > 0 and (kos.RED .. n .. (n == 1 and " kill" or " kills") .. "|r  ") or ""
@@ -7924,14 +8084,15 @@ end
 function kosView.enter(w, row, d)
   local tt = GameTooltip
   if not tt or d.header then return end
-  local p = d.mark or d.attacker or d.toxic
+  local list, p = kosView.entry(d)
   try(tt.SetOwner, tt, row, "ANCHOR_RIGHT")
   try(tt.SetText, tt, kos.describe(p))
-  if d.toxic then
-    try(tt.AddLine, tt, toxic.ICON_TEXT .. " Toxic", 0.55, 1, 0.23)
+  if d.toxic or d.goat then
+    try(tt.AddLine, tt, list.ICON_TEXT .. " " .. list.label, list.rgb[1], list.rgb[2], list.rgb[3])
     try(tt.AddLine, tt, "Marked by " .. str(p.by) .. ", " .. kos.when(p.added), gameColor("HIGHLIGHT"))
     if str(p.reason) ~= "" then try(tt.AddLine, tt, p.reason, gameColor("NORMAL")) end
-    try(tt.AddLine, tt, "You're warned when they whisper you, invite you or join your group.", gameColor("GRAY"))
+    try(tt.AddLine, tt, d.goat and "A goat bleats when they're near."
+      or "You're warned when they whisper you, invite you or join your group.", gameColor("GRAY"))
   elseif d.mark then
     try(tt.AddLine, tt, "Kill on sight", 1, 0.19, 0.19)
     try(tt.AddLine, tt, "Marked by " .. str(p.by) .. ", " .. kos.when(p.added), gameColor("HIGHLIGHT"))
@@ -7955,7 +8116,7 @@ function kosView.click(w, d)
   ui.setPick(w, d.key)
 end
 
-function kosView.isEmpty() return kos.index().count == 0 and toxic.index().count == 0 end
+function kosView.isEmpty() return kos.index().count == 0 and toxic.index().count == 0 and goat.index().count == 0 end
 
 -- Picks the row the player now has (their mark's, or their attacker's) and redraws.
 function kosView.pickPlayer(w, prefix, name)
@@ -7984,17 +8145,16 @@ end
 function kosView.saveReason(w, text)
   local d = w.reasonBox.entry
   if not d then return end
-  local list = d.mark and kos or toxic
-  local p = d.mark or d.toxic
+  local list, p = kosView.entry(d)
   local now = list.marks()[Sync.kosKey(p.name)]
-  if type(now) ~= "table" or (now.state ~= "kos" and now.state ~= "toxic") or str(now.reason) == Sync.cleanNote(text) then return end
+  if type(now) ~= "table" or now.state == "cleared" or str(now.reason) == Sync.cleanNote(text) then return end
   print_(list.markInfo({ name = now.name }, text))
   pcall(ui.render, w)
 end
 
 -- The picked player for the pane (ui.drawDetail's shape); reasonRow is the line the reason box lies over.
 function kosView.describe(w, d)
-  local p = d.mark or d.toxic or d.attacker
+  local list, p = kosView.entry(d)
   local who = kos.describe(p, true):sub(#p.name + 1):gsub("^ %(", ""):gsub("%)$", "")
   local lines = {}
   local function add(line) lines[#lines + 1] = line end
@@ -8014,12 +8174,13 @@ function kosView.describe(w, d)
     end
     return top
   end
-  top.icon = d.mark and kos.iconOf(p) or toxic.ICON
-  add({ text = d.mark and (kos.RED .. "Kill on sight|r") or (toxic.GREEN .. "Toxic|r") })
+  local function title(l) return l == kos and (kos.RED .. "Kill on sight|r") or (l.color .. l.label .. "|r") end
+  top.icon = d.mark and kos.iconOf(p) or list.ICON
+  add({ text = title(list) })
   add({ text = "Marked by " .. str(p.by) })
   add({ text = kos.when(p.added), color = "GRAY" })
   button("Clear", "Take the mark off for the whole guild.",
-    function() kosView.clear(w, p, d.mark and kos or toxic) end)
+    function() kosView.clear(w, p, list) end)
   add({ head = true, text = "Reason" })
   add({ text = "" })
   top.reasonRow = #lines
@@ -8033,6 +8194,15 @@ function kosView.describe(w, d)
     for i, e in ipairs(list) do
       if i > 5 then add({ text = "and " .. (#list - 5) .. " more", color = "GRAY" }) break end
       add({ text = e.name, a = tostring(e.n) })
+    end
+  end
+  -- the player's marks on the other lists (two members may disagree), each with who made it
+  for _, other in ipairs({ kos, toxic, goat }) do
+    local m = other ~= list and other.find(p.name, p.class, p.guid)
+    if m then
+      add({ text = title(other) })
+      add({ text = "Marked by " .. str(m.by) })
+      if str(m.reason) ~= "" then add({ text = m.reason, color = "GRAY" }) end
     end
   end
   return top
@@ -8053,7 +8223,8 @@ function kosView.placeReason(w, d, top)
   box.entry, box.key = d, d.key
   box:ClearAllPoints()
   box:SetPoint("TOPLEFT", line.text, "TOPLEFT", 6, 4)
-  if not box:HasFocus() then box:SetText(str((d.mark or d.toxic).reason)) end
+  local _, p = kosView.entry(d)
+  if not box:HasFocus() then box:SetText(str(p.reason)) end
   box:Show()
 end
 
@@ -8076,10 +8247,10 @@ function kosView.after(w, data)
   kosView.targetChanged()
 end
 
--- The header's two buttons are grey without a player targeted.
+-- The header's mark buttons are grey without a player targeted.
 function kosView.targetChanged()
   local on = try(UnitExists, "target") and try(UnitIsPlayer, "target") and true or false
-  for _, b in ipairs({ kosView.markButton, kosView.toxicButton }) do
+  for _, b in ipairs({ kosView.markButton, kosView.toxicButton, kosView.goatButton }) do
     if on then b:Enable() else b:Disable() end
     try(b.icon.SetDesaturated, b.icon, not on)
     try(b.icon.SetAlpha, b.icon, on and 1 or 0.45)
@@ -8100,6 +8271,10 @@ function kosView.make(w, host)
     end
     return b
   end
+  w.goatButton = headerButton(w.width - 346, goat.ICON, "Mark target GOATED",
+    "For the whole guild (the same as /ff goat): a quality player outside the guild. The golden goat shows on them, "
+    .. "and a goat bleats when they're near.",
+    function() print_(goat.markTarget()) end)
   w.markButton = headerButton(w.width - 318, kos.ICON, "Mark target kill on sight",
     "For the whole guild (the same as /ff kos): the skull then shows on their portrait and nameplate. Enemy players only.",
     function() print_(kos.markTarget()) end)
@@ -8129,7 +8304,8 @@ if kos.events then
   local ev = kos.events
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED",
     "NAME_PLATE_UNIT_REMOVED", "PLAYER_DEAD", "DUEL_REQUESTED", "DUEL_FINISHED",
-    "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_ROSTER_UPDATE" }) do -- the last three for toxic marks
+    "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_ROSTER_UPDATE", -- for toxic marks
+    "UPDATE_MOUSEOVER_UNIT" }) do -- and GOATED ones
     pcall(ev.RegisterEvent, ev, e)
   end
   -- The combat log, only on a game that still lets addons read it. The newer engine (the one with secret values,
@@ -8142,13 +8318,19 @@ if kos.events then
   if not (ev.RegisterUnitEvent and pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "player")) then
     pcall(ev.RegisterEvent, ev, "UNIT_COMBAT")
   end
-  local groupSoon = share.throttled(3, toxic.groupChanged)
+  local groupSoon = share.throttled(3, function()
+    pcall(toxic.groupChanged)
+    pcall(goat.groupChanged)
+  end)
   ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "COMBAT_LOG_EVENT_UNFILTERED" then
       pcall(kos.combatLog)
     elseif event == "UNIT_COMBAT" then
       if arg1 == "player" and arg2 ~= "HEAL" then pcall(kos.hurt) end
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then
+      pcall(goat.seeUnit, "mouseover")
     elseif event == "PLAYER_TARGET_CHANGED" then
+      pcall(kos.targetMoved)
       pcall(kos.updateUnit, "target")
       if kosView.markButton then pcall(kosView.targetChanged) end
     elseif event == "PLAYER_FOCUS_CHANGED" then
@@ -8335,6 +8517,7 @@ local function resetAll()
   initDB()
   kos.changed()
   toxic.changed()
+  goat.changed()
   lastGuildRecord = 0
   lastRosterRequest = 0
   recordCharacter()
@@ -8357,6 +8540,9 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       if line then print_(line) end
     elseif msg == "toxic" or msg:sub(1, 6) == "toxic " then
       local line = toxic.command(typed:sub(7))
+      if line then print_(line) end
+    elseif msg == "goat" or msg:sub(1, 5) == "goat " or msg == "goated" or msg:sub(1, 7) == "goated " then
+      local line = goat.command((typed:gsub("^%S+%s*", "")))
       if line then print_(line) end
     elseif msg:sub(1, 6) == "tithe " and ns.tithe then
       -- links and names as typed
@@ -8400,7 +8586,7 @@ if type(ns) == "table" then
   ns.try, ns.str, ns.print, ns.after = try, str, print_, after
   ns.printHelp, ns.onSettingChanged = ui.printHelp, ui.changed
   ns.fullName = names.fullOf -- a member's full name from a first name typed alone (the accent line's /w)
-  ns.ff = { ui = ui, panel = panel, cmd = cmd, asks = asks, names = names, kos = kos, toxic = toxic,
+  ns.ff = { ui = ui, panel = panel, cmd = cmd, asks = asks, names = names, kos = kos, toxic = toxic, goat = goat,
     views = { Bank = bankWindow, Crafts = craftsWindow, Guild = guildView, Kos = kosView, Site = siteView } }
   -- for Tithe.lua (loaded after this file): the pieces of this one it builds on
   ns.ffx = { initDB = initDB, num = num, readName = readName, myGuild = myGuild, isOfficer = isOfficer,

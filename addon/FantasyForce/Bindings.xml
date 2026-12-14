@@ -14,4 +14,10 @@
   <Binding name="FANTASYFORCE_TOXIC" category="ADDONS">
     FantasyForce_MarkToxic()
   </Binding>
+  <Binding name="FANTASYFORCE_GOATED" category="ADDONS">
+    FantasyForce_MarkGoated()
+  </Binding>
+  <Binding name="FANTASYFORCE_TAGMENU" category="ADDONS">
+    FantasyForce_TagMenu()
+  </Binding>
 </Bindings>
