@@ -2812,10 +2812,15 @@ function ui.columns(w)
   return w.columns or ui.SORT_COLUMNS
 end
 
+-- The tab's sort { key, desc }, remembered; one by a column the tab no longer has goes back to its default.
 function ui.sortState(w)
   local st = ui.state()
   local s = st[w.key .. "Sort"]
-  if type(s) ~= "table" or not s.key then
+  local known = false
+  for _, c in ipairs(ui.columns(w)) do
+    if type(s) == "table" and c[1] == s.key then known = true end
+  end
+  if not known then
     s = { key = w.defaultSort or "name" }
     st[w.key .. "Sort"] = s
   end
@@ -3107,7 +3112,8 @@ end
 -- scrolls lines that don't fit.
 ui.DETAIL_LINES = 16
 ui.DETAIL_ICON = 18 -- an icon button's size
-ui.WHISPER_ICON = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up" -- the chat menu's speech bubble
+-- the gossip window's speech bubble (the header's accent switch has the chat menu's)
+ui.WHISPER_ICON = "Interface\\GossipFrame\\GossipGossipIcon"
 ui.MAIL_ICON = "Interface\\Icons\\INV_Letter_15" -- the letter on the minimap's mail notice
 function ui.makeDetail(w, host)
   local d = { x = w.width - 238, offset = 0, lines = {} }

@@ -18,7 +18,7 @@ Forever has no guild bank, so most guilds keep a **bank alt**. Type `/ff bankalt
 ### 🔨 Crafting: who can make what
 Open each of your professions once and the addon shares your recipes with the guild.
 - Browse every recipe anyone in the guild knows, grouped by profession and searchable by recipe or crafter.
-- Each recipe shows its reagents and **everyone who can make it**: online crafters first, with their skill level, a green dot when someone is online, and a **Whisper** button. If a crafter is offline but on an alt, the whisper goes to the alt.
+- Each recipe shows its reagents and **everyone who can make it**: online crafters first, with their skill level, a green dot when someone is online, and a **Whisper** button that opens a whisper already asking for it ("Could you make [Thorium Grenade]?"), ready to edit and send. If a crafter is offline but on an alt, the whisper goes to the alt.
 - **Craft requests:** ask the guild for something in three steps: pick the recipe, pick a crafter (or "anyone who can make it"), and set the quantity and whether you have the mats. Crafters who can make it get a small notice on screen ("Craft request: [Thorium Grenade] x10 from Grukka"). A crafter takes the job with **I'll make it**, and you're told when it's taken and when it's done. Requests reach crafters who log in later and expire after 7 days. Notices wait until you're out of combat.
 
 ### 👥 Guild roster with mains and alts
@@ -47,7 +47,7 @@ The Tithe tab shows who in the guild is saving which reagents, and what the guil
 - **Farm list:** every herb and reagent the goals and asks still need, minus the bank's stock, with who to send each one to.
 - **For you:** what the guild needs that *you* can get: herbs and ores at your gathering skill, leather you can skin, cloth from mobs your level, and supplies your recipes make.
 - **Bags and bank:** what you carry or bank that a guildmate wants, and who it's for.
-- **Tithes to send:** at a mailbox, a list beside the mail window of who wants what you carry. One click mails each guildmate their items, exact counts, with a note saying what each is for; **Send all** mails everyone in turn.
+- **Tithes to send:** at a mailbox, a list beside the mail window of who wants what you carry. One click mails each guildmate their items, exact counts, with a note saying what each is for; **Send all** mails everyone in turn. A long list scrolls, so it never grows past the mail window.
 - **Hover any item in your bags** and its tooltip says who it's for: who's saving it, which raid supply needs it, and the guild's crafters who use it by profession.
 
 ### 🗣️ Race accents (just for fun)

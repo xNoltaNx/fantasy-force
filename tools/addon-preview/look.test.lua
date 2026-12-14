@@ -139,6 +139,7 @@ for _, r in ipairs(tv.rows) do
     for _, key in ipairs({ "for", "count" }) do
       local ok, why = inColumn(tv, key, r.cells[key])
       check(ok, "every cell stays in its column: " .. why)
+      check(r.cells[key]._w and r.cells[key]._wrap == false, "and one too long is cut (the game ends it in ...)")
     end
     local ok, why = inColumn(tv, "name", r.label)
     check(ok, "and every name in the Name column: " .. why)
@@ -184,6 +185,11 @@ local down = forOrder()
 for i = 2, #down do check(down[i - 1] >= down[i], "again, Z to A: " .. table.concat(down, ",")) end
 ui.state().TitheFlat = nil
 ui.state().TitheSort = nil
+-- a sort remembered from before, by a column the Tithe no longer has: back to its own, most needed first
+ui.state().TitheSort = { key = "rarity", desc = true }
+ui.render(tv)
+check(ui.sortState(tv).key == "count" and not ui.sortState(tv).desc, "a sort by a column that's gone falls back: "
+  .. tostring(ui.sortState(tv).key))
 
 -- The Bank: Name, Rarity (the quality's word in its colour), Level and Count, each under its header.
 A.db().bank = { source = "alt", by = "Grukka Bonesaw", updated = now,
@@ -228,7 +234,7 @@ check(not bv.grid, "and back")
 -- ---------------------------------------- the detail pane: icons, and whispers that start written --
 -- Whisper is a speech bubble and Mail an envelope (their tooltips say which), so a full name fits beside them;
 -- a whisper opens the chat line with a message and the item's link already in it, to edit before Enter.
-local BUBBLE, ENVELOPE = "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", "Interface\\Icons\\INV_Letter_15"
+local BUBBLE, ENVELOPE = "Interface\\GossipFrame\\GossipGossipIcon", "Interface\\Icons\\INV_Letter_15"
 local function detailLine(w, text)
   for _, l in ipairs(w.detail.lines) do
     if shown(l.text) and plain(l.text._text):find(text, 1, true) then return l end
