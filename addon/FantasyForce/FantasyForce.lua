@@ -2618,8 +2618,6 @@ function ui.closeOnEscape(f)
   bind()
 end
 
--- A searchable, filterable, scrolling list inside host (a tab page): the bank, crafting and guild
--- views are each one of these, filled by their own build, fill, enter and click.
 -- A scroll bar in the game's slider art (the options sliders' track and the scroll bar knob), 12 wide, one step a
 -- line; onScroll(line) as it moves. Its place, and its range (SetMinMaxValues), are the caller's.
 function ui.scrollBar(host, onScroll)
@@ -2645,6 +2643,8 @@ function ui.scrollBar(host, onScroll)
   return sl
 end
 
+-- A searchable, filterable, scrolling list inside host (a tab page): the bank, crafting and guild
+-- views are each one of these, filled by their own build, fill, enter and click.
 function ui.makeView(w, host, width, height)
   w.frame, w.width, w.height, w.filterTop = host, width, height, w.filterTop or -30
   local name = "FantasyForce" .. w.key
