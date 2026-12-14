@@ -283,7 +283,7 @@ check(detailLine(cv, "Want it made?") and shown(detailLine(cv, "Want it made?").
 local grukka = detailLine(cv, "Grukka Bonesaw")
 check(grukka and shown(grukka.iconButton) and grukka.iconButton.icon._texture == BUBBLE and tipOf(grukka.iconButton) == "Whisper",
   "a crafter's Whisper is the speech bubble")
-check(grukka.text._w >= 130, "and a full name fits: " .. tostring(grukka.text._w))
+check(grukka.text._w >= 120, "and a full name fits, even beside the scroll bar: " .. tostring(grukka.text._w))
 FakeGame.click(A, grukka.iconButton)
 check(written() == "/w Grukka Bonesaw Could you make [Major Healing Potion]?", "asking them, written: " .. tostring(written()))
 A.ns.AccentChat.line.close()
@@ -299,5 +299,31 @@ FakeGame.click(A, asker.iconButton)
 check(written() == "/w Grukka Bonesaw I can make [Major Healing Potion] x10 for you.", "offering to make it, written: "
   .. tostring(written()))
 A.ns.AccentChat.line.close()
+cv.master = "Alchemy"
+ui.render(cv)
+
+-- -------------------------------------------------------------- nothing cut off --
+-- The detail pane: 25 crafters are more lines than it has room for. A scroll bar beside them (no wheel needed)
+-- reaches every line; the lines make room for it.
+local d = cv.detail
+local all = d.top.lines
+check(#all > 20 and d.scroll and shown(d.scroll), "more lines than room: a scroll bar shows (" .. #all .. " lines)")
+local _, maxV = d.scroll:GetMinMaxValues()
+local seen = {}
+for v = 0, maxV do
+  d.scroll:SetValue(v)
+  for _, l in ipairs(d.lines) do if shown(l.text) then seen[plain(l.text._text)] = true end end
+end
+for _, spec in ipairs(all) do
+  check(seen[plain(spec.text)], "every line can be scrolled to: " .. plain(spec.text))
+end
+local last = detailLine(cv, plain(all[#all].text))
+check(last and shown(last.iconButton) and last.iconButton:GetRight() <= d.scroll:GetLeft(),
+  "at the bottom, the last crafter, its Whisper clear of the scroll bar: " .. plain(all[#all].text))
+check(d.scroll:GetRight() <= cv.frame:GetRight(), "the scroll bar inside the window")
+d.scroll:SetValue(0)
+cv.master = A.ns.ff.asks.REQ
+ui.render(cv)
+check(not shown(d.scroll), "a short detail has no scroll bar")
 cv.master = "Alchemy"
 ui.render(cv)

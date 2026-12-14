@@ -2620,6 +2620,31 @@ end
 
 -- A searchable, filterable, scrolling list inside host (a tab page): the bank, crafting and guild
 -- views are each one of these, filled by their own build, fill, enter and click.
+-- A scroll bar in the game's slider art (the options sliders' track and the scroll bar knob), 12 wide, one step a
+-- line; onScroll(line) as it moves. Its place, and its range (SetMinMaxValues), are the caller's.
+function ui.scrollBar(host, onScroll)
+  local sl = newFrame("Slider", nil, host, "BackdropTemplate") or newFrame("Slider", nil, host)
+  if not sl then return nil end
+  sl:SetOrientation("VERTICAL")
+  sl:SetWidth(12)
+  if sl.SetBackdrop then
+    pcall(sl.SetBackdrop, sl, {
+      bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
+      edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
+      tile = true, tileSize = 8, edgeSize = 8,
+      insets = { left = 3, right = 3, top = 6, bottom = 6 },
+    })
+  end
+  sl:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+  local thumb = try(sl.GetThumbTexture, sl)
+  if thumb then thumb:SetSize(18, 24) end
+  sl:SetMinMaxValues(0, 0)
+  sl:SetValueStep(1)
+  try(sl.SetObeyStepOnDrag, sl, true)
+  sl:SetScript("OnValueChanged", function(_, v) onScroll(floor(num(v, 0) + 0.5)) end)
+  return sl
+end
+
 function ui.makeView(w, host, width, height)
   w.frame, w.width, w.height, w.filterTop = host, width, height, w.filterTop or -30
   local name = "FantasyForce" .. w.key
@@ -2655,34 +2680,15 @@ function ui.makeView(w, host, width, height)
   w.list = list
   try(list.EnableMouseWheel, list, true)
   list:SetScript("OnMouseWheel", function(_, delta) ui.scroll(w, w.offset - delta * 3) end)
-  -- a scroll bar in the game's slider art (the options sliders' track and the scroll bar knob)
-  local sl = newFrame("Slider", nil, host, "BackdropTemplate") or newFrame("Slider", nil, host)
+  local sl = ui.scrollBar(host, function(o)
+    if o ~= w.offset then
+      w.offset = o
+      ui.draw(w)
+    end
+  end)
   if sl then
-    sl:SetOrientation("VERTICAL")
-    sl:SetWidth(12)
     sl:SetPoint("TOPLEFT", list, "TOPRIGHT", 6, 0)
     sl:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 6, 0)
-    if sl.SetBackdrop then
-      pcall(sl.SetBackdrop, sl, {
-        bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
-        edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
-        tile = true, tileSize = 8, edgeSize = 8,
-        insets = { left = 3, right = 3, top = 6, bottom = 6 },
-      })
-    end
-    sl:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
-    local thumb = try(sl.GetThumbTexture, sl)
-    if thumb then thumb:SetSize(18, 24) end
-    sl:SetMinMaxValues(0, 0)
-    sl:SetValueStep(1)
-    try(sl.SetObeyStepOnDrag, sl, true)
-    sl:SetScript("OnValueChanged", function(_, v)
-      local o = floor(num(v, 0) + 0.5)
-      if o ~= w.offset then
-        w.offset = o
-        ui.draw(w)
-      end
-    end)
     w.slider = sl
   end
 
@@ -3140,7 +3146,16 @@ function ui.makeDetail(w, host)
       ui.drawDetail(w, d.top)
     end)
   end
-  for i = 1, ui.DETAIL_LINES do
+  -- the list's scroll bar, beside lines that don't fit: no wheel needed (a controller's cursor clicks its track)
+  d.scroll = ui.scrollBar(host, function(o)
+    if o ~= d.offset and not d.drawing then
+      d.offset = o
+      ui.drawDetail(w, d.top)
+    end
+  end)
+  if d.scroll then d.scroll:Hide() end
+  -- as many lines as the pane has room for
+  for i = 1, math.max(ui.DETAIL_LINES, floor((w.height - 80) / 20)) do
     local l = { icon = host:CreateTexture(nil, "ARTWORK"), text = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"),
       a = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), b = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"),
       button = ui.stockButton(host, 18) }
@@ -3196,7 +3211,23 @@ function ui.drawDetail(w, top, none)
     d.wheel:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, y)
     d.wheel:SetSize(232, room * 20)
   end
-  local R = x + 228 -- the right edge of the lines' buttons
+  -- lines that don't fit: the scroll bar at the right, the lines narrower beside it
+  local over = #lines > room and d.scroll
+  if d.scroll then
+    d.drawing = true
+    d.scroll:SetMinMaxValues(0, math.max(0, #lines - room))
+    d.scroll:SetValue(d.offset)
+    d.drawing = false
+    if over then
+      d.scroll:ClearAllPoints()
+      d.scroll:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x + 218, y)
+      d.scroll:SetHeight(room * 20)
+      d.scroll:Show()
+    else
+      d.scroll:Hide()
+    end
+  end
+  local R = x + (over and 212 or 228) -- the right edge of the lines' buttons
   for i, l in ipairs(d.lines) do
     local spec = i <= room and lines[d.offset + i]
     local ly = y - (i - 1) * 20
@@ -3219,12 +3250,12 @@ function ui.drawDetail(w, top, none)
       l.text:SetPoint("TOPLEFT", w.frame, "TOPLEFT", tx, ly - 4)
       local bw = btn and (iconBtn and ui.DETAIL_ICON or btn.width or 58) or 0
       -- the text runs up to the first thing on its right: column a, else b, else the button
-      local textRight = spec.a and (R - 56 - 34) or spec.b and (R - 24 - 34) or btn and (R - bw - 4) or (R + 2)
+      local textRight = spec.a and (R - 54 - 34) or spec.b and (R - 22 - 34) or btn and (R - bw - 4) or (R + 2)
       l.text:SetWidth(textRight - tx)
       l.text:SetText(spec.text or "")
       l.text:SetTextColor(gameColor(spec.head and "NORMAL" or spec.color or "HIGHLIGHT"))
       -- a and b right-aligned, leaving room on their right for an icon button
-      for _, col in ipairs({ { l.a, spec.a, R - 56 }, { l.b, spec.b, R - 24 } }) do
+      for _, col in ipairs({ { l.a, spec.a, R - 54 }, { l.b, spec.b, R - 22 } }) do
         if col[2] then
           col[1]:ClearAllPoints()
           col[1]:SetPoint("TOPRIGHT", w.frame, "TOPLEFT", col[3], ly - 4)
