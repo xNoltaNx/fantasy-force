@@ -317,6 +317,17 @@ do
   grip._scripts.OnUpdate(grip)
   grip._scripts.OnMouseUp(grip)
   check(win:GetScale() == 0.6, "never below 60%: " .. win:GetScale())
+  -- a double right-click puts it back; one, or two a second apart, don't
+  grip._scripts.OnMouseUp(grip, "RightButton")
+  check(win:GetScale() == 0.6, "one right-click leaves it")
+  run(1)
+  grip._scripts.OnMouseUp(grip, "RightButton")
+  check(win:GetScale() == 0.6 and not grip.drag, "nor two slow ones")
+  grip._scripts.OnMouseUp(grip, "RightButton")
+  check(win:GetScale() == 1 and A.db().windows.Window.scale == nil, "a double right-click puts it back to 100%")
+  grip._scripts.OnMouseDown(grip, "RightButton")
+  check(not grip.drag, "and the right button never drags")
+  win:SetScale(0.8)
   A.slash("scale")
   check(win:GetScale() == 1 and A.db().windows.Window.scale == nil, "/ff scale puts it back")
   A.opts.cursor = nil

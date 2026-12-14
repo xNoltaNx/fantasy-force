@@ -2443,8 +2443,10 @@ function ui.setWindowScale(f, key, s)
   ui.saveWindow(f, key)
 end
 
--- The grip in a window's bottom right corner: drag it to scale the whole window (its top left stays put). The
--- cursor's distance from that corner, against where the drag began, sets the size.
+-- The grip in a window's bottom right corner: drag it (left button) to scale the whole window (its top left stays
+-- put); the cursor's distance from that corner, against where the drag began, sets the size. A double right-click
+-- puts it back to 100%.
+ui.DOUBLE_CLICK = 0.4 -- seconds between the two clicks of a double click
 function ui.sizeGrip(f, key)
   local g = newFrame("Button", nil, f)
   if not g then return nil end
@@ -2459,7 +2461,8 @@ function ui.sizeGrip(f, key)
     local s = num(try(UIParent.GetEffectiveScale, UIParent), 1)
     return num(x, 0) / s, num(y, 0) / s
   end
-  g:SetScript("OnMouseDown", function()
+  g:SetScript("OnMouseDown", function(_, button)
+    if button == "RightButton" then return end
     local s = num(try(f.GetScale, f), 1)
     local left, top = try(f.GetLeft, f), try(f.GetTop, f)
     if not left or not top then return end
@@ -2479,13 +2482,24 @@ function ui.sizeGrip(f, key)
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", d.left / s, d.top / s)
   end)
-  g:SetScript("OnMouseUp", function()
+  g:SetScript("OnMouseUp", function(_, button)
+    if button == "RightButton" then
+      local now = num(try(GetTime), 0)
+      if g.rightAt and now - g.rightAt <= ui.DOUBLE_CLICK then
+        g.rightAt = nil
+        ui.setWindowScale(f, key, 1)
+        hideTooltip()
+      else
+        g.rightAt = now
+      end
+      return
+    end
     if not g.drag then return end
     g.drag = nil
     ui.saveWindow(f, key)
   end)
   ui.tip(g, "Resize window", function()
-    return "Drag to scale the whole window. /ff scale resets it.\nCurrent size: "
+    return "Drag to scale the whole window. Double right-click, or /ff scale, resets it.\nCurrent size: "
       .. floor(num(try(f.GetScale, f), 1) * 100 + 0.5) .. "%"
   end)
   return g
