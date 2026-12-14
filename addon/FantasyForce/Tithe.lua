@@ -1162,16 +1162,17 @@ function T.kind(item)
   return ui.category(item, T.name(item))
 end
 
--- A row of the list: { key, item, name, cat, right, need, sub }.
-local function row(item, cat, right, need, extra)
-  local d = { key = tostring(item) .. ":" .. tostring(cat), item = item, name = T.name(item), cat = cat, right = right,
-    need = need, tie = cat }
+-- A row of the list: { key, item, name, cat, need, to (who it's for, under For), needText (under the count column
+-- when not need itself) }.
+local function row(item, cat, need, extra)
+  local d = { key = tostring(item) .. ":" .. tostring(cat), item = item, name = T.name(item), cat = cat, need = need,
+    tie = cat }
   for k, v in pairs(extra or {}) do d[k] = v end
   return d
 end
 
--- What this character carries or banks that someone asks for, a raid supply needs, or a guild crafter uses, with
--- how many where ("x12  bank 40") and who first.
+-- What this character carries or banks that someone asks for, a raid supply needs, or a guild crafter uses: how
+-- many in all (where, "x12  bank 40", is d.where) and who first.
 function T.bagRows()
   local plan, idx, out = T.plan(), T.index(), {}
   for item, h in pairs(T.yours()) do
@@ -1185,7 +1186,7 @@ function T.bagRows()
       end
       local where = (h.bags > 0 and ("x" .. h.bags) or "") .. ((h.bags > 0 and h.bank > 0) and "  " or "")
         .. (h.bank > 0 and ("bank " .. h.bank) or "")
-      out[#out + 1] = row(item, cat, where .. (who and (gameColor("GRAY", true) .. "  -> " .. who .. "|r") or ""), h.bags + h.bank)
+      out[#out + 1] = row(item, cat, h.bags + h.bank, { to = who, where = where })
     end
   end
   return out
@@ -1196,27 +1197,26 @@ function view.listRows(w)
   local out = {}
   if w.master == view.FOR then
     for _, f in ipairs(T.forYou()) do
-      out[#out + 1] = row(f.item, f.group, f.need .. " needed" .. gameColor("GRAY", true) .. "  -> " .. str(f.to) .. "|r",
-        f.need, { forYou = f })
+      out[#out + 1] = row(f.item, f.group, f.need, { forYou = f, to = f.to })
     end
   elseif w.master == view.ASKS then
     for item, list in pairs(plan.asks) do
       for _, a in ipairs(list) do
         local t = a.t
-        out[#out + 1] = row(item, str(t.by) .. (t.prof and ("  ·  " .. t.prof) or ""), T.askLeft(t),
-          num(t.qty, 0) - num(t.have, 0), { who = t.by, ask = a })
+        local still = math.max(0, num(t.qty, 0) - num(t.have, 0))
+        out[#out + 1] = row(item, str(t.by) .. (t.prof and ("  ·  " .. t.prof) or ""), still,
+          { who = t.by, ask = a, to = t.by, needText = num(t.qty, 0) == 0 and "any" or nil })
       end
     end
   elseif w.master == view.GOALS then
     for _, g in pairs(plan.goals) do
       local cat = g.recipe and g.recipe.prof or "For the bank"
-      out[#out + 1] = row(g.t.item, cat, g.made .. " / " .. g.t.qty, g.left, { goal = g })
+      out[#out + 1] = row(g.t.item, cat, g.left, { goal = g, to = str(g.t.note) ~= "" and g.t.note or "the guild bank" })
     end
   elseif w.master == view.FARM then
     for item, f in pairs(plan.farm) do
       if f.left > 0 then
-        local to = f.to[1] and f.to[1].name or ""
-        out[#out + 1] = row(item, T.kind(item), f.left .. gameColor("GRAY", true) .. "  -> " .. to .. "|r", f.left, { farm = f })
+        out[#out + 1] = row(item, T.kind(item), f.left, { farm = f, to = f.to[1] and f.to[1].name or nil })
       end
     end
   elseif w.master == view.BAGS then
@@ -1225,11 +1225,30 @@ function view.listRows(w)
     for item in pairs(idx.profs[w.master] or {}) do
       local n = 0
       for _, u in pairs(idx.uses[item] or {}) do if u.prof == w.master then n = n + 1 end end
-      local asked = plan.asks[item] and (gameColor("GREEN", true) .. "asked|r  ") or ""
-      out[#out + 1] = row(item, T.kind(item), asked .. n .. (n == 1 and " crafter" or " crafters"), n)
+      -- under For: who asked for it, when someone did
+      local asked = plan.asks[item] and plan.asks[item][1]
+      out[#out + 1] = row(item, T.kind(item), n, { to = asked and asked.t.by or nil })
     end
   end
   return out
+end
+
+-- The list's columns: Name, For (who it's for; reagents rarely differ in rarity or level), and how many, whose
+-- header follows the list: Have (Bags and bank), Crafters (a profession) or Need.
+view.columns = { { "name", "Name", 168 }, { "for", "For", 102, "Who it's for, A to Z; again for Z to A.", low = true },
+  { "count", nil, 52 } }
+
+function view.columnLabel(w, key)
+  if key ~= "count" then return nil end
+  if w.master == view.BAGS then return "Have" end
+  if w.master and w.master:sub(1, 1) ~= "@" then return "Crafters" end
+  return "Need"
+end
+
+view.COUNT_TIPS = { Have = "Most first; again for fewest first.", Crafters = "Most crafters first; again for fewest first.",
+  Need = "Most needed first; again for least first." }
+function view.countTip(w)
+  return view.COUNT_TIPS[view.columnLabel(w, "count")]
 end
 
 function view.build(w)
@@ -1273,7 +1292,7 @@ function view.build(w)
   local search = x.searchText(w)
   local shown = {}
   for _, d in ipairs(view.listRows(w)) do
-    local hay = (d.name .. " " .. str(d.who) .. " " .. str(d.cat)):lower()
+    local hay = (d.name .. " " .. str(d.who) .. " " .. str(d.cat) .. " " .. str(d.to)):lower()
     if search == "" or hay:find(search, 1, true) then shown[#shown + 1] = d end
   end
   ui.arrange(w, shown, function(d) return d.cat end, out, function(list)
@@ -1315,6 +1334,7 @@ view.decorate = ui.decorateRow
 function view.fill(w, r, d)
   if d.header then
     r.label:SetWidth(w.nameWidth)
+    ui.fillCells(w, r, nil)
     return ui.fillHeader(r, d)
   end
   r.icon:ClearAllPoints()
@@ -1323,12 +1343,14 @@ function view.fill(w, r, d)
   r.label:SetWidth(w.nameWidth)
   r.label:SetText(d.name)
   r.label:SetTextColor(itemQualityColor(d.item))
-  r.right:SetText(ui.levelPrefix(w, d) .. str(d.right))
+  r.right:SetText("")
+  ui.fillCells(w, r, { ["for"] = str(d.to) ~= "" and T.nameText(d.to) or "", count = d.needText or tostring(d.need) })
   if w.pick == d.key then r.sel:Show() else r.sel:Hide() end
 end
 
 function view.sortValue(d, key)
   if key == "count" then return d.need end
+  if key == "for" then return str(d.to) ~= "" and str(d.to):lower() or nil end
   return ui.itemSortValue(d.item, key)
 end
 

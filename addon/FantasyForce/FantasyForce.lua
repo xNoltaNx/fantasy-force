@@ -2325,7 +2325,7 @@ end
 
 -- A row's name never runs under the text on its right: it gets the room left of that text (at most its column's
 -- width), and the game ends it in "..." when it's longer. Text on the right too long to leave the name ROW_NAME_MIN
--- is cut the same way instead.
+-- is cut the same way instead. A row with cells (ui.fillCells) keeps its name in the Name column.
 local ROW_NAME_MIN = 110
 function ui.fitRow(w, row)
   local label, right = row.label, row.right
@@ -2338,6 +2338,7 @@ function ui.fitRow(w, row)
   local _, _, _, iconX = try(row.icon.GetPoint, row.icon, 1)
   local nameX = num(iconX, 2) + 16 + 6 -- the icon, then the gap before the name
   local room = rowW - 4 - nameX - (rightW > 0 and rightW + 10 or 0)
+  if row.celled then room = math.min(room, ui.columns(w)[1][3] - 4 - nameX) end
   local least = math.min(w.nameWidth, ROW_NAME_MIN)
   if room < least then
     try(right.SetWidth, right, math.max(40, rowW - 4 - nameX - least - 10))
@@ -2784,12 +2785,19 @@ function ui.group(items, catOf, less)
 end
 
 -- ------------------------------------------------------------------ sorting --
--- One sort for both lists: column headers over the list (Name, Rarity, Lvl, and Crafters or Count), click
--- to sort, again to reverse, remembered per tab; and Groups (on: within each category; off: one list).
+-- One sort for the lists: column headers over the list (Name, Rarity, Level, and Crafters or Count; a tab may
+-- name its own, as the Tithe's Name, For, Need), click to sort, again to reverse, remembered per tab; and Groups
+-- (on: within each category; off: one list). Each row shows its values in cells under the headers.
 -- Level is the item's required level, else its item level; what has no item (or isn't known yet) goes last.
 
-ui.SORT_COLUMNS = { { "name", "Name", 168 }, { "rarity", "Rarity", 54, "Best first; again for worst first." },
-  { "level", "Lvl", 40, "Required level (else item level), low first; again for high first." }, { "count", nil, 60 } }
+-- { key, label (nil: the tab's count label), width, tip, low = true when it sorts low first }
+ui.SORT_COLUMNS = { { "name", "Name", 168 }, { "rarity", "Rarity", 62, "Best first; again for worst first." },
+  { "level", "Level", 40, "Required level (else item level), low first; again for high first.", low = true },
+  { "count", nil, 52 } }
+
+function ui.columns(w)
+  return w.columns or ui.SORT_COLUMNS
+end
 
 function ui.sortState(w)
   local st = ui.state()
@@ -2851,7 +2859,10 @@ function ui.sorter(w, items)
     return s.desc and function(a, b) return ui.byName(b, a) end or ui.byName
   end
   for _, d in ipairs(items) do d.sv = w.sortValue(d, s.key) end
-  local bigFirst = s.key ~= "level"
+  local bigFirst = true
+  for _, c in ipairs(ui.columns(w)) do
+    if c[1] == s.key and c.low then bigFirst = false end
+  end
   return function(a, b)
     local va, vb = a.sv, b.sv
     if (va == nil) ~= (vb == nil) then return va ~= nil end
@@ -2881,24 +2892,67 @@ function ui.arrange(w, items, catOf, out, emit)
   end
 end
 
--- The level, small and grey, in front of the row's count while the list is sorted by level.
-function ui.levelPrefix(w, d)
-  if ui.sortState(w).key ~= "level" then return "" end
-  return gameColor("GRAY", true) .. (d.sv and tostring(d.sv) or "-") .. "|r   "
+-- An item's quality as a word in its colour ("Rare" in blue), "" before the game knows it.
+ui.QUALITY_WORDS = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", "Artifact" }
+function ui.rarityText(id)
+  local f = id and ui.itemFacts(id)
+  local q = f and tonumber(f.q)
+  if not q then return "" end
+  local word = _G and _G["ITEM_QUALITY" .. q .. "_DESC"] or nil
+  word = type(word) == "string" and word ~= "" and word or ui.QUALITY_WORDS[q]
+  if not word then return "" end
+  local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+  if type(c) ~= "table" or not c.r then return word end
+  return string.format("|cff%02x%02x%02x", floor(c.r * 255), floor(c.g * 255), floor(c.b * 255)) .. word .. "|r"
 end
 
--- The header row and the Groups tick (x: where the tick goes on the search row).
+-- An item's cells under Rarity and Level, with count under the last column.
+function ui.itemCells(id, count)
+  local lvl = id and ui.itemSortValue(id, "level")
+  return { rarity = ui.rarityText(id), level = lvl and tostring(lvl) or "", count = count }
+end
+
+-- A row's cells, one under each header after Name ({ [key] = text }): each in its column, cut with "..." when it's
+-- too long. cells nil (a category header, or a list showing no headers): none.
+function ui.fillCells(w, row, cells)
+  row.cells = row.cells or {}
+  for _, c in ipairs(ui.columns(w)) do
+    local key = c[1]
+    local fs = row.cells[key]
+    if key ~= "name" and not fs and cells and w.colX then
+      fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      fs:SetPoint("LEFT", row, "LEFT", w.colX[key] + 8, 0) -- under the header's label, 8 in
+      fs:SetWidth(c[3] - 12)
+      fs:SetJustifyH("LEFT")
+      try(fs.SetWordWrap, fs, false)
+      row.cells[key] = fs
+    end
+    if fs then
+      local text = cells and cells[key]
+      fs:SetText(text or "")
+      if text and text ~= "" then fs:Show() else fs:Hide() end
+    end
+  end
+  row.celled = cells and true or false
+end
+
+-- The header row and the Groups tick (x: where the tick goes on the search row). A header's label is its column's,
+-- else w.columnLabel(w, key) (read at each redraw: a tab's count column may change name with the list), else
+-- countLabel.
 function ui.makeSortHeaders(w, host, countLabel, countTip, groupsX)
-  w.sortHeaders = {}
+  w.sortHeaders, w.colX = {}, {}
   local x = w.left
-  for _, c in ipairs(ui.SORT_COLUMNS) do
+  for _, c in ipairs(ui.columns(w)) do
     local key = c[1]
     local b = ui.columnHeader(host, "FantasyForce" .. w.key .. "Sort" .. key, x, -28, c[3], c[2] or countLabel,
       function() ui.sortBy(w, key) end)
     if b then
-      ui.tip(b, c[2] or countLabel, c[4] or (key == "name" and "A to Z; again for Z to A." or countTip))
+      b.label = c[2] or countLabel
+      ui.tip(b, function() return b.label end,
+        function() return c[4] or (key == "name" and "A to Z; again for Z to A." or (w.countTip and w.countTip(w)) or countTip) end)
       w.sortHeaders[key] = b
     end
+    w.colX[key] = x - w.left
     x = x + c[3]
   end
   w.groupsBox = ui.check(host, groupsX, -2, "Groups", function(on)
@@ -2912,6 +2966,11 @@ end
 function ui.drawSortHeaders(w, shown)
   local s = ui.sortState(w)
   for key, b in pairs(w.sortHeaders or {}) do
+    local label = w.columnLabel and w.columnLabel(w, key)
+    if label and label ~= b.label then
+      b.label = label
+      if b.text then b.text:SetText(label) else try(b.SetText, b, label) end
+    end
     if b.text then b.text:SetTextColor(gameColor(key == s.key and "NORMAL" or "HIGHLIGHT")) end
     if shown then b:Show() else b:Hide() end
   end
@@ -3406,6 +3465,7 @@ function bankWindow.fill(w, row, d)
   if d.header then
     row.label:Show()
     row.icon:Show()
+    ui.fillCells(w, row, nil)
     ui.fillHeader(row, d)
     return
   end
@@ -3413,6 +3473,7 @@ function bankWindow.fill(w, row, d)
     row.icon:Hide()
     row.label:Hide()
     row.right:SetText("")
+    ui.fillCells(w, row, nil)
     row.sel:Hide()
     for i, e in ipairs(d.slots) do
       local b = bankWindow.slot(w, row, i)
@@ -3427,7 +3488,8 @@ function bankWindow.fill(w, row, d)
   row.icon:SetTexture(itemIcon(d.id) or QUESTION_ICON)
   row.label:SetText(d.name)
   row.label:SetTextColor(itemQualityColor(d.id))
-  row.right:SetText(ui.levelPrefix(w, d) .. tostring(d.count))
+  row.right:SetText("")
+  ui.fillCells(w, row, ui.itemCells(d.id, tostring(d.count)))
   if w.pick == d.key then row.sel:Show() else row.sel:Hide() end
 end
 
@@ -3770,17 +3832,23 @@ craftsWindow.decorate = ui.decorateRow
 function craftsWindow.fill(w, row, d)
   if d.header then
     row.label:SetWidth(w.nameWidth)
+    ui.fillCells(w, row, nil)
     return ui.fillHeader(row, d)
   end
   local e = d.e
   row.icon:ClearAllPoints()
   row.icon:SetPoint("LEFT", row, "LEFT", 14, 0)
   row.icon:SetTexture(recipeIcon(e))
-  if d.req then return craftsWindow.fillRequest(w, row, d) end
+  if d.req then
+    ui.fillCells(w, row, nil)
+    return craftsWindow.fillRequest(w, row, d)
+  end
   row.label:SetWidth(w.nameWidth)
   row.label:SetText(d.name)
   if e.item then row.label:SetTextColor(itemQualityColor(e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
-  row.right:SetText(ui.levelPrefix(w, d) .. (d.on and ONLINE_ICON or "") .. gameColor(d.on and "HIGHLIGHT" or "GRAY", true) .. #d.who .. "|r")
+  row.right:SetText("")
+  ui.fillCells(w, row, ui.itemCells(e.item,
+    (d.on and ONLINE_ICON or "") .. gameColor(d.on and "HIGHLIGHT" or "GRAY", true) .. #d.who .. "|r"))
   if w.pick == e.key then row.sel:Show() else row.sel:Hide() end
 end
 
