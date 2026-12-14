@@ -327,3 +327,39 @@ ui.render(cv)
 check(not shown(d.scroll), "a short detail has no scroll bar")
 cv.master = "Alchemy"
 ui.render(cv)
+
+-- Tithes to send: 15 guildmates want Peacebloom Azujin carries. The panel is never taller than the mail window;
+-- the rows scroll, and Send all stays on it.
+for i = 1, 14 do
+  local name = "Saver " .. string.char(64 + i) .. "olstead"
+  A.db().tithes[A.ns.Sync.titheId("ask", name, 2447)] = { kind = "ask", by = name, item = 2447, qty = 1, have = 0,
+    state = "open", created = now, updated = now }
+end
+A.opts.bags = { [0] = { { id = 2447, count = 60 } } }
+A.fire("BAG_UPDATE_DELAYED")
+run(15)
+A.ns.tithe.changed()
+A.openMail()
+run(1)
+local mp, mf = A.ns.tithe.mailPanel, A.env.MailFrame
+check(#A.ns.tithe.outbox() == 15 and shown(mp), "15 rows to send: " .. #A.ns.tithe.outbox())
+check(mp:GetHeight() <= mf:GetHeight() and mp:GetBottom() >= mf:GetBottom(),
+  "no taller than the mail window: " .. mp:GetHeight() .. " beside " .. mf:GetHeight())
+check(shown(mp.sendAll) and mp.sendAll:GetBottom() >= mp:GetBottom() and mp.sendAll:GetTop() <= mp:GetTop(), "Send all is on it")
+check(mp.scroll and shown(mp.scroll) and mp.scroll:GetRight() <= mp:GetRight(), "a scroll bar for the rows")
+local _, maxRow = mp.scroll:GetMinMaxValues()
+local names = {}
+for v = 0, maxRow do
+  mp.scroll:SetValue(v)
+  for _, r in ipairs(mp.rows) do
+    if shown(r) then
+      names[plain(r.name._text)] = true
+      check(r:GetBottom() >= mp.sendAll:GetTop() and r:GetTop() <= mp:GetTop() and r:GetRight() <= mp.scroll:GetLeft(),
+        "each row shown sits on the panel, clear of Send all and the scroll bar: " .. plain(r.name._text))
+    end
+  end
+end
+for _, row in ipairs(A.ns.tithe.outbox()) do check(names[row.name], "every row can be scrolled to: " .. row.name) end
+A.closeMail()
+for i = 1, 14 do A.db().tithes[A.ns.Sync.titheId("ask", "Saver " .. string.char(64 + i) .. "olstead", 2447)] = nil end
+A.ns.tithe.changed()

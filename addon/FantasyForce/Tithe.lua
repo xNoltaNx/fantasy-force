@@ -992,7 +992,27 @@ function T.makeMailPanel()
   p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 38)
   p.note:SetWidth(T.MAIL_W - 24)
   p.note:SetJustifyH("LEFT")
-  p:SetScript("OnHide", function() if not T.hidingMail then T.mailDismissed = true end end)
+  -- more rows than the mail window's height: the list's scroll bar at the right, a row a step, and the wheel
+  p.offset = 0
+  p.scroll = ui.scrollBar(p, function(o)
+    if o ~= p.offset and not p.drawing then
+      p.offset = o
+      T.drawMail()
+    end
+  end)
+  if p.scroll then
+    p.scroll:SetPoint("TOPRIGHT", p, "TOPRIGHT", -8, -30)
+    p.scroll:Hide()
+  end
+  try(p.EnableMouseWheel, p, true)
+  p:SetScript("OnMouseWheel", function(_, delta)
+    p.offset = math.max(0, p.offset - delta)
+    T.drawMail()
+  end)
+  p:SetScript("OnHide", function()
+    p.offset = 0
+    if not T.hidingMail then T.mailDismissed = true end
+  end)
   return p
 end
 
@@ -1078,8 +1098,43 @@ function T.drawMail()
   if not p then return end
   p:ClearAllPoints()
   p:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, -12)
+  -- never taller than the mail window (its top is 12 above ours): rows that don't fit scroll, Send all stays put
+  local bank = T.bankWanted()
+  local chrome = 30 + 52 + (bank > 0 and 12 or 0)
+  local room = math.max(80, num(try(MailFrame.GetHeight, MailFrame), 424) - 12 - chrome)
+  local heights, first = {}, #rows + 1
+  for i, row in ipairs(rows) do heights[i] = 22 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 4 end
+  local h = 0
+  for i = #rows, 1, -1 do
+    if h + heights[i] > room then break end
+    h, first = h + heights[i], i
+  end
+  local maxOffset = math.max(0, math.min(#rows - 1, first - 1))
+  p.offset = math.max(0, math.min(p.offset or 0, maxOffset))
+  local over = maxOffset > 0 and p.scroll
+  if p.scroll then
+    p.drawing = true
+    p.scroll:SetMinMaxValues(0, maxOffset)
+    p.scroll:SetValue(p.offset)
+    p.drawing = false
+    if over then
+      p.scroll:SetHeight(room)
+      p.scroll:Show()
+    else
+      p.scroll:Hide()
+    end
+  end
+  p:SetWidth(T.MAIL_W + (over and 16 or 0))
+  -- the rows shown: from the scroll's first, as many as fit
+  local last, used = p.offset, 0
+  for i = p.offset + 1, #rows do
+    if i > p.offset + 1 and used + heights[i] > room then break end
+    used, last = used + heights[i], i
+  end
+  for i, r in ipairs(p.rows) do if i <= p.offset or i > last then r:Hide() end end
   local y = -30
-  for i, row in ipairs(rows) do
+  for i = p.offset + 1, last do
+    local row = rows[i]
     local r = T.mailRow(p, i)
     if not r then break end
     r:ClearAllPoints()
@@ -1114,14 +1169,13 @@ function T.drawMail()
   if #rows == 0 then
     y = y - 4
   end
-  local bank = T.bankWanted()
   p.note:SetText(bank > 0 and ("Your bank has " .. bank .. (bank == 1 and " item" or " items")
     .. " guildmates want: take them out at a banker to send them too.") or "Click an item to leave it out.")
   p.status:SetText(T.mailStatus or "")
   if p.sendAll then
     if T.queue or T.sending or #rows == 0 then p.sendAll:Disable() else p.sendAll:Enable() end
   end
-  p:SetHeight(-y + 52 + (bank > 0 and 12 or 0))
+  p:SetHeight(over and (room + chrome) or (-y + 52 + (bank > 0 and 12 or 0)))
   p:Show()
 end
 
