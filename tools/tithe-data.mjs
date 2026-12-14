@@ -99,7 +99,30 @@ for (const [how, items] of Object.entries(GATHER)) {
   }
 }
 lines.push('  },');
+
+// The raid supplies every guild starts with (the Tithe's built-in goals): what Forever's raids call for, and how many
+// to keep stocked (docs/research/forever-raid-supplies.md says why). By the item's name, matched to the recipe that
+// makes it (one Forever teaches first).
+const SUPPLIES = (await import('./raid-supplies.mjs')).SUPPLIES;
+const makers = new Map();
+for (const r of cat.recipes) {
+  if (!r.i || !r.n) continue;
+  const had = makers.get(r.n);
+  if (!had || (had.x && !r.x)) makers.set(r.n, r);
+}
+lines.push('  -- { item, how many to stock, who it\'s for }: the built-in raid supplies, in the order shown');
+lines.push('  supplies = {');
+const unmade = [];
+let sup = 0;
+for (const [name, qty, note] of SUPPLIES) {
+  const r = makers.get(name);
+  if (!r || r.x) { unmade.push(name + (r ? ' (Forever doesn\'t teach it)' : '')); continue; }
+  lines.push(`    { ${r.i}, ${qty}, ${lua(note ?? '')} }, -- ${name} (${r.p})`);
+  sup++;
+}
+lines.push('  },');
 lines.push('}');
 writeFileSync(out, lines.join('\r\n') + '\r\n');
-console.log(`wrote ${out}: ${n} recipes, ${reagentIds.length} reagents, ${g} gathered`);
+console.log(`wrote ${out}: ${n} recipes, ${reagentIds.length} reagents, ${g} gathered, ${sup} raid supplies`);
 if (missing.length) console.log(`not reagents in the catalogue (left out): ${missing.join(', ')}`);
+if (unmade.length) console.log(`raid supplies no recipe makes (left out): ${unmade.join(', ')}`);

@@ -43,7 +43,7 @@ Mark the ninja looters, scammers and gold sellers, of either faction, with `/ff 
 ### 🌿 Tithe: who the guild is saving what for
 The Tithe tab shows who in the guild is saving which reagents, and what the guild is farming for raids.
 - **Saving for:** guildmates ask the guild to save items for their professions ("Peacebloom x40, for my Alchemy"), and the count of what they still need keeps itself up to date.
-- **Raid supplies:** officers set goals ("80 Major Healing Potions for Thursday"), counted against the guild bank.
+- **Raid supplies:** the usual consumables for Forever's raids (Barrow Deeps, Hyjal Summit, Onyxia) come built in: flasks, elixirs, food buffs, potions, protection potions, stones, oils, bandages and explosives, each with a count to stock. Officers change or close any of them, or add their own ("80 Major Healing Potions for Thursday"), all counted against the guild bank.
 - **Farm list:** every herb and reagent the goals and asks still need, minus the bank's stock, with who to send each one to.
 - **For you:** what the guild needs that *you* can get: herbs and ores at your gathering skill, leather you can skin, cloth from mobs your level, and supplies your recipes make.
 - **Bags and bank:** what you carry or bank that a guildmate wants, and who it's for.

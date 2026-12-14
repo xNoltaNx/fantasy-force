@@ -31,14 +31,52 @@ ns.tithe = T
 
 function T.all() return initDB().tithes end
 
--- Open tithes, { id, t } each, newest first; kind "ask" or "goal" (nil: both).
+-- The raid supplies every guild starts with (TitheData.lua's supplies, from what Forever's raids call for):
+-- [item] = { qty, note, order }. Shown as Raid supplies until the guild has its own record of one: an officer's
+-- count, or a close (which Sync keeps for good, so a closed one stays closed).
+function T.supplies()
+  local data = ns.titheData and ns.titheData.supplies
+  if T.supCache and T.supCache.data == data then return T.supCache.byItem end
+  local byItem, keep = {}, {}
+  for i, s in ipairs(type(data) == "table" and data or {}) do
+    local item = type(s) == "table" and tonumber(s[1])
+    if item then
+      byItem[item] = { qty = Sync.titheQty(s[2]), note = s[3], order = i }
+      keep[item] = true
+    end
+  end
+  Sync.builtinGoals = keep
+  T.supCache = { data = data, byItem = byItem }
+  return byItem
+end
+
+-- A tithe by id: the guild's record, else (a built-in raid supply nobody has changed) the built-in goal.
+function T.get(id)
+  local t = T.all()[id]
+  if t ~= nil then return t end
+  local p = Sync.parseTitheId(id)
+  local s = p and p.kind == "goal" and T.supplies()[p.item]
+  if not s then return nil end
+  return { kind = "goal", item = p.item, qty = s.qty, have = 0, state = "open", created = 0, updated = 0,
+    note = s.note, builtin = s.order }
+end
+
+-- Open tithes, { id, t } each, newest first (the built-in raid supplies last, in their order); kind "ask" or
+-- "goal" (nil: both).
 function T.open(kind)
-  local out, now = {}, time()
-  for id, t in pairs(T.all()) do
+  local out, now, all = {}, time(), T.all()
+  for id, t in pairs(all) do
     if Sync.titheOpen(t, now) and (not kind or t.kind == kind) then out[#out + 1] = { id = id, t = t } end
+  end
+  if kind ~= "ask" then
+    for item in pairs(T.supplies()) do
+      local id = Sync.titheId("goal", nil, item)
+      if all[id] == nil then out[#out + 1] = { id = id, t = T.get(id) } end
+    end
   end
   table.sort(out, function(a, b)
     if num(a.t.created, 0) ~= num(b.t.created, 0) then return num(a.t.created, 0) > num(b.t.created, 0) end
+    if num(a.t.builtin, 0) ~= num(b.t.builtin, 0) then return num(a.t.builtin, 0) < num(b.t.builtin, 0) end
     return a.id < b.id
   end)
   return out
@@ -149,13 +187,14 @@ end
 
 -- Closes a tithe ("done" or "cancelled"): your own ask, or (officers) a goal. True when it did.
 function T.close(id, state)
-  local t = T.all()[id]
+  local t = T.get(id)
   if not Sync.titheOpen(t, time()) or (state ~= "done" and state ~= "cancelled") then return false end
   if t.kind == "ask" and not T.mine(t) then return false end
   if t.kind == "goal" and not x.isOfficer() then return false end
   local c = {}
   for k, v in pairs(t) do c[k] = v end
   c.state = state
+  if c.builtin then c.builtin, c.by, c.created = nil, readName(), time() end -- now the guild's own record
   T.push(id, c)
   return true
 end
@@ -186,6 +225,8 @@ function T.updateHave()
     end
   end
 end
+
+T.supplies()
 
 x.share.lists.T = {
   field = "tithes",
@@ -1010,9 +1051,10 @@ function T.drawMail()
 end
 
 -- ------------------------------------------------------------- the window --
--- The Tithe tab, the Crafting tab's shape: on the left Saving for, Raid supplies, Farm list and In your bags, then
--- the guild's professions; items in the middle under headers (who's saving them, or what kind of item); the picked
--- item on the right: who it's for, how many, and Whisper or Mail.
+-- The Tithe tab, the Crafting tab's shape: on the left For you, Saving for, Raid supplies, Farm list and Bags and
+-- bank, then the guild's professions, with New ask and New goal at the bottom; items in the middle under headers
+-- (who's saving them, or what kind of item); the picked item on the right: who it's for, how many, and Whisper or
+-- Mail.
 
 local view = ui.md({ key = "Tithe", nameWidth = 236, masterKey = "titheView", pickKey = "tithePick",
   emptyArt = T.ICON })
@@ -1179,11 +1221,11 @@ function view.emptyText(w, search)
     return "Nothing the guild needs fits your professions and level right now." .. (gathers and ""
       or "\n\nHerbalism, Mining or Skinning would open up more of the Farm list.")
   elseif w.master == view.ASKS then
-    return "Nobody is saving anything yet.\n\nPick an item on the right and press Ask, or shift-click one from your bags "
-      .. "after /ff tithe ask."
+    return "Nobody is saving anything yet.\n\nPress New ask, at the bottom left, to ask the guild to save an item for "
+      .. "you, or type /ff tithe ask and shift-click the item in from your bags."
   elseif w.master == view.GOALS then
-    return "No raid supplies set." .. (x.isOfficer() and "\n\nPress New goal to set one: how many of a potion, flask "
-      .. "or food the guild should stock." or "\n\nOfficers set them.")
+    return "No raid supplies set." .. (x.isOfficer() and "\n\nPress New goal, at the bottom left, to set one: how many "
+      .. "of a potion, flask or food the guild should stock." or "\n\nOfficers set them.")
   elseif w.master == view.FARM then
     return "Nothing to farm: every raid supply and ask is covered."
   elseif w.master == view.BAGS then
@@ -1282,6 +1324,10 @@ function T.describe(w, d)
   for _, g in pairs(plan.goals) do
     if g.t.item == item then
       goalLines[#goalLines + 1] = { text = "Wanted: " .. g.t.qty .. ", the bank has " .. g.made, color = "HIGHLIGHT" }
+      if g.t.builtin then
+        goalLines[#goalLines + 1] = { text = "One of the usual raid supplies for Forever: officers can change the count "
+          .. "or close it.", color = "GRAY" }
+      end
       if g.recipe then
         for _, rg in ipairs(g.recipe.reagents) do
           local need = ceil(g.left / math.max(1, num(g.recipe.makes, 1))) * rg.count
@@ -1322,7 +1368,7 @@ function T.describe(w, d)
   end
   if x.isOfficer() then
     local gid = Sync.titheId("goal", nil, item)
-    local goal = T.all()[gid]
+    local goal = T.get(gid)
     if Sync.titheOpen(goal, time()) then
       lines[#lines + 1] = { text = "Raid supply goal: " .. goal.qty,
         button = { label = "Edit", width = 52, onClick = function() T.openForm(w, "goal", item) end } }
@@ -1508,7 +1554,7 @@ function T.openForm(w, kind, item)
   p.title:SetText(kind == "goal" and "Raid supply goal" or "Ask the guild to save an item")
   p.whoLabel:SetText(kind == "goal" and "Made by" or "For")
   local id = item and (kind == "goal" and Sync.titheId("goal", nil, item) or Sync.titheId("ask", readName(), item))
-  local t = id and T.all()[id]
+  local t = id and T.get(id)
   local open = Sync.titheOpen(t, time())
   if p.item then p.item:SetText(item and (itemLink(item) or T.name(item)) or "") end
   if p.qty then p.qty:SetText(open and num(t.qty, 0) > 0 and tostring(t.qty) or "") end

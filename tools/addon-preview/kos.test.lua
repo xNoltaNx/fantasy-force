@@ -447,6 +447,8 @@ for _, c in ipairs({ A, B }) do c.opts.items = TITHE_ITEMS end
 check(type(A.ns.titheData) == "table" and #A.ns.titheData.recipes > 1000, "the recipe catalogue is loaded")
 local TA, TB = A.ns.tithe, B.ns.tithe
 check(TA.catalogue().byItem[13446] and TA.catalogue().profsOf[2447].Alchemy, "it knows what potions take, and who uses herbs")
+-- the built-in raid supplies are off until their own checks below, so these counts are only what's set here
+for _, c in ipairs({ A, B }) do c.ns.titheData.supplies = {} end
 do
   local t = { kind = "ask", by = "Grukka Bonesaw", prof = "Alchemy", item = 2447, qty = 40, have = 12, state = "open",
     created = now, note = string.rep("for leveling; ", 20), updated = now + 1 }
@@ -608,6 +610,29 @@ B.slash("tithe done 2447")
 check(B.db().tithes[askId].state == "done", "/ff tithe done closes your ask")
 run(10)
 check(A.db().tithes[askId].state == "done" and TA.plan().asks[2447] == nil, "and it's off everyone's list")
+-- built-in raid supplies: there from the start, until an officer changes or closes one, and a close stays
+for _, c in ipairs({ A, B }) do c.ns.titheData.supplies = { { 13457, 40, "Molten Core" } } end
+local fireId = S.titheId("goal", nil, 13457)
+local builtIn
+for _, g in ipairs(TB.open("goal")) do if g.id == fireId then builtIn = g.t end end
+check(builtIn and builtIn.qty == 40 and builtIn.builtin and builtIn.note == "Molten Core" and B.db().tithes[fireId] == nil,
+  "a built-in raid supply is open from the start, with no record")
+check(TB.plan().goals[fireId] and TB.plan().goals[fireId].left == 40, "and counts like any goal")
+check(not TB.close(fireId, "done"), "a member can't close it")
+check(TA.close(fireId, "done") and A.db().tithes[fireId].state == "done" and A.db().tithes[fireId].by == "Azujin Rimetusk",
+  "an officer can, as the guild's own record")
+run(10)
+local stillOpen = false
+for _, g in ipairs(TB.open("goal")) do if g.id == fireId then stillOpen = true end end
+check(B.db().tithes[fireId] and B.db().tithes[fireId].state == "done" and not stillOpen, "the close reaches the guild")
+S.pruneTithes(B.db().tithes, now + 30 * 86400)
+check(B.db().tithes[fireId] and B.db().tithes[fireId].state == "done", "and stays closed past the usual week")
+local oldClose = { kind = "goal", by = "Grukka Bonesaw", item = 13457, qty = 40, have = 0, state = "done", created = now - 40 * 86400,
+  updated = now - 40 * 86400 }
+check(S.storeTithe({}, fireId, oldClose, now), "an old close of one still reaches a guildmate who never had it")
+TA.goal(13457, 60)
+run(10)
+check(TB.get(fireId).state == "open" and TB.get(fireId).qty == 60, "an officer's own count opens it again, shared")
 -- a guildmate logging in late gets them all
 local L = mk("Late Lurker", "PRIEST", "Player-1-L2")
 L.fire("PLAYER_LOGIN")
@@ -615,3 +640,15 @@ L.fire("GUILD_ROSTER_UPDATE")
 run(120)
 check(L.db().tithes[goalId] and L.db().tithes[goalId].state == "open", "a late login gets the raid supplies")
 check(L.db().toxic["rude dude"] and L.db().toxic["rude dude"].state == "toxic", "and the toxic marks")
+-- with the real built-in list (TitheData.lua's, from Forever's raids): every supply is a goal the plan works out
+local TL = L.ns.tithe
+local nSupplies, nGoals, nFarm = #L.ns.titheData.supplies, 0, 0
+for _ in pairs(TL.plan().goals) do nGoals = nGoals + 1 end
+for _, f in pairs(TL.plan().farm) do if f.left > 0 then nFarm = nFarm + 1 end end
+check(nSupplies >= 60 and nGoals >= nSupplies and nFarm >= 20, "the built-in raid supplies fill the plan: " .. nSupplies
+  .. " supplies, " .. nGoals .. " goals, " .. nFarm .. " to farm")
+L.slash("tithe")
+local lv = L.ns.ff.panel.views.Tithe
+lv.master = lv.GOALS
+local drew, drawErr = pcall(L.ns.ff.ui.render, lv)
+check(drew and #lv.items > nSupplies, "and the Raid supplies list draws them: " .. tostring(drawErr))

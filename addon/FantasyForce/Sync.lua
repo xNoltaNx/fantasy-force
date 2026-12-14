@@ -926,18 +926,26 @@ function S.decodeTithe(id, updated, body)
     note = f[10] and S.cleanNote(S.unesc(f[10])) or "", updated = tonumber(updated) or created }
 end
 
+-- The raid supplies every guild starts with (Tithe.lua fills it from TitheData.lua: [item] = true). The guild's own
+-- record of one (an officer's count, or a close) never ages out, so a closed one stays closed.
+S.builtinGoals = {}
+
+-- How long a tithe is kept after its last change.
+function S.titheKeep(t)
+  if t.kind == "goal" and S.builtinGoals[tonumber(t.item) or 0] then return math.huge end
+  return t.state == "open" and S.TITHE_OPEN_KEEP or S.TITHE_CLOSED_KEEP
+end
+
 -- Open, and not past keeping.
 function S.titheOpen(t, now)
-  return type(t) == "table" and t.state == "open"
-    and (tonumber(t.updated) or 0) + S.TITHE_OPEN_KEEP > (tonumber(now) or 0)
+  return type(t) == "table" and t.state == "open" and (tonumber(t.updated) or 0) + S.titheKeep(t) > (tonumber(now) or 0)
 end
 
 -- Keeps a tithe when it's newer than what's there. Returns true when it replaced what was there.
 function S.storeTithe(tithes, id, t, now, from)
   if type(t) ~= "table" or not S.parseTitheId(id) then return false end
   local updated = tonumber(t.updated) or 0
-  local keep = t.state == "open" and S.TITHE_OPEN_KEEP or S.TITHE_CLOSED_KEEP
-  if updated + keep <= (tonumber(now) or 0) then return false end
+  if updated + S.titheKeep(t) <= (tonumber(now) or 0) then return false end
   local old = tithes[id]
   if type(old) == "table" and (tonumber(old.updated) or 0) >= updated then return false end
   t.from, t.heard = from, now
@@ -945,10 +953,11 @@ function S.storeTithe(tithes, id, t, now, from)
   return true
 end
 
--- Drops closed tithes 7 days on, open ones 60 days after their last change, and anything that isn't a tithe.
+-- Drops closed tithes 7 days on, open ones 60 days after their last change (built-in raid supplies never), and
+-- anything that isn't a tithe.
 function S.pruneTithes(tithes, now)
   for id, t in pairs(tithes) do
-    local keep = type(t) == "table" and (t.state == "open" and S.TITHE_OPEN_KEEP or S.TITHE_CLOSED_KEEP)
+    local keep = type(t) == "table" and S.titheKeep(t)
     if not keep or not S.parseTitheId(id) or (tonumber(t.updated) or 0) + keep <= now then tithes[id] = nil end
   end
 end
