@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, useRoute } from '../app'
 import { asCharacter, charSummary, memberName, unclaimed } from '../bits'
 import {
-  better, buildCrafts, GROUPS, groupName, iconUrl, kindLabel, loadCatalogue, loadTooltips, matches, SLOTS, slotName, subLine, words,
-  type Catalogue, type Craft, type GroupKey, type SlotKey, type TipLine,
+  better, buildCrafts, forSlot, GROUPS, groupName, iconUrl, isMode, kindLabel, loadCatalogue, loadTooltips, matches, MODES, modeOf, SLOTS, slotName,
+  subLine, words, type Catalogue, type Craft, type GroupKey, type Mode, type SlotKey, type TipLine,
 } from '../recipes'
 import type { Character } from '../types'
 import { wowheadUrl } from '../wowhead'
@@ -12,31 +12,41 @@ import { classById, PROFESSIONS } from '../wow'
 // Professions: the guild's recipe book. Every recipe WoW Forever has (Blizzard's catalogue, public/data/recipes.json)
 // with the game's icons, quality colours and tooltips, and who in the guild can make each one. Browse by profession
 // (#/professions/Tailoring), by equipment slot (#/professions/slot/head) or by kind of supply
-// (#/professions/supplies/potions), or search. A recipe picked shows in the address (…/r9455), to share.
+// (#/professions/supplies/potions), or search. Gear by slot shows the pieces, or what goes on them: enchants, kits,
+// or stones and oils (#/professions/enchants, #/professions/slot/chest/enchants). A recipe picked shows in the
+// address (…/r9455), to share.
 
 type View =
-  | { kind: 'home' }
+  | { kind: 'home'; mode: Mode }
   | { kind: 'profession'; name: string }
-  | { kind: 'slot'; slot: SlotKey }
+  | { kind: 'slot'; slot: SlotKey; mode: Mode }
   | { kind: 'supplies'; group: GroupKey }
 
 const UNKNOWN_KEY = 'guild-roster-prof-unknown'
 const base = '#/professions'
+const modePart = (m: Mode) => (m === 'gear' ? '' : `/${m}`)
+const homeHref = (m: Mode = 'gear') => `${base}${modePart(m)}`
 const profHref = (name: string) => `${base}/${encodeURIComponent(name)}`
-const slotHref = (k: SlotKey) => `${base}/slot/${k}`
+const slotHref = (k: SlotKey, m: Mode = 'gear') => `${base}/slot/${k}${modePart(m)}`
 const groupHref = (k: GroupKey) => `${base}/supplies/${k}`
 const ARMOR_ORDER = ['Cloth', 'Leather', 'Mail', 'Plate']
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 function readView(parts: string[], professions: string[]): { view: View; pick?: string } {
-  const [, a, b, c] = parts.map((p) => decodeURIComponent(p))
-  if (a === 'slot' && SLOTS.some((s) => s.key === b)) return { view: { kind: 'slot', slot: b as SlotKey }, pick: c }
+  const [, a, b, c, d] = parts.map((p) => decodeURIComponent(p))
+  if (a === 'slot' && SLOTS.some((s) => s.key === b)) {
+    return isMode(c) ? { view: { kind: 'slot', slot: b as SlotKey, mode: c }, pick: d } : { view: { kind: 'slot', slot: b as SlotKey, mode: 'gear' }, pick: c }
+  }
   if (a === 'supplies' && GROUPS.some((g) => g.key === b)) return { view: { kind: 'supplies', group: b as GroupKey }, pick: c }
   const name = a ? professions.find((p) => p.toLowerCase() === a.toLowerCase()) : undefined
   if (name) return { view: { kind: 'profession', name }, pick: b }
-  return { view: { kind: 'home' } }
+  return { view: { kind: 'home', mode: isMode(a) ? a : 'gear' } }
 }
+// The mode isn't part of the key: flipping between gear and enchants keeps what's typed in the search box.
 const viewKey = (v: View) => (v.kind === 'home' ? 'home' : v.kind === 'profession' ? `p/${v.name}` : v.kind === 'slot' ? `s/${v.slot}` : `g/${v.group}`)
-const viewHash = (v: View) => (v.kind === 'home' ? base : v.kind === 'profession' ? profHref(v.name) : v.kind === 'slot' ? slotHref(v.slot) : groupHref(v.group))
+const viewHash = (v: View) => (v.kind === 'home' ? homeHref(v.mode) : v.kind === 'profession' ? profHref(v.name) : v.kind === 'slot' ? slotHref(v.slot, v.mode) : groupHref(v.group))
+// Switching mode replaces the address rather than adding to history, so Back leaves the page instead of undoing a switch.
+const switchTo = (hash: string) => { if (location.hash !== hash) location.replace(hash) }
 
 function useCatalogue(): { cat: Catalogue | null; failed: boolean } {
   const [state, setState] = useState<{ cat: Catalogue | null; failed: boolean }>({ cat: null, failed: false })
@@ -110,7 +120,8 @@ export function Professions(_: { pick?: string }) {
     return () => window.removeEventListener('keydown', on)
   }, [])
 
-  const scope = view.kind === 'profession' ? view.name : view.kind === 'slot' ? slotName(view.slot) : view.kind === 'supplies' ? groupName(view.group) : ''
+  const scope = view.kind === 'profession' ? view.name : view.kind === 'slot' ? `${slotName(view.slot)}${view.mode === 'gear' ? '' : ` ${modeOf(view.mode).many}`}`
+    : view.kind === 'supplies' ? groupName(view.group) : ''
   const known = crafts.filter((c) => c.who.length).length
   const searching = q.trim().length >= 2
 
@@ -135,7 +146,7 @@ export function Professions(_: { pick?: string }) {
       ) : view.kind === 'home' ? (
         searching
           ? <SearchResults crafts={crafts} cat={cat} q={q} mine={mine} onClear={() => setQ('')} />
-          : <Home crafts={crafts} cat={cat} chars={chars} professions={professions} known={known} />
+          : <Home crafts={crafts} cat={cat} chars={chars} professions={professions} known={known} mode={view.mode} />
       ) : (
         <Section key={key} view={view} pick={pick} crafts={crafts} cat={cat} chars={chars} q={q} mine={mine}
           showUnknown={showUnknown} setShowUnknown={setShowUnknown}
@@ -150,36 +161,81 @@ export function Professions(_: { pick?: string }) {
 type Shelf = { known: Craft[]; all: Craft[]; enchants: number }
 const groupOf = (c: Craft): GroupKey | undefined => (c.enchant ? 'enchants' : c.slot ? undefined : c.group)
 
-function Home({ crafts, cat, chars, professions, known }: { crafts: Craft[]; cat: Catalogue | null; chars: Character[]; professions: string[]; known: number }) {
+/** Every slot's crafts in every mode: the pieces worn there, and the enchants, kits, stones and oils that go on it. */
+function slotShelves(crafts: Craft[]): Map<Mode, Map<SlotKey, Shelf>> {
+  const shelves = new Map(MODES.map((m) => [m.key, new Map<SlotKey, Shelf>(SLOTS.map((s) => [s.key, { known: [], all: [], enchants: 0 }]))]))
+  for (const c of crafts) {
+    for (const m of MODES) for (const s of SLOTS) {
+      if (!forSlot(c, s.key, m.key)) continue
+      const e = shelves.get(m.key)!.get(s.key)!
+      e.all.push(c)
+      if (c.who.length) e.known.push(c)
+      if (m.key === 'enchants' && c.who.length) shelves.get('gear')!.get(s.key)!.enchants++
+    }
+  }
+  for (const slots of shelves.values()) for (const e of slots.values()) { e.known.sort(better); e.all.sort(better) }
+  return shelves
+}
+
+const BLURB: Record<Mode, string> = {
+  gear: 'After an upgrade? Pick a slot to see every piece the guild can craft for it.',
+  enchants: 'Pick a slot to see the enchants the guild can put on it, and who.',
+  kits: 'Armor kits, and the scopes, shield spikes and spurs fitted for good.',
+  stones: 'Sharpening stones, weightstones and oils for your weapons.',
+}
+
+/** Gear, Enchants, Kits, Stones & oils: one row of buttons. With counts (a slot's), a mode that can't go there is dimmed. */
+function ModeSwitch({ mode, href, counts }: { mode: Mode; href: (m: Mode) => string; counts?: Record<Mode, number | null> }) {
+  return (
+    <div className="pf-modes" role="group" aria-label="Show">
+      {MODES.map((m) => {
+        const n = counts?.[m.key]
+        return (
+          <button key={m.key} type="button" aria-pressed={m.key === mode} className={n === null ? 'na' : undefined} onClick={() => switchTo(href(m.key))}
+            title={n === null ? `The guild has no ${m.many} for this slot` : undefined}>
+            {m.name}{counts && n !== null ? <span className="pf-mode-count">{n}</span> : null}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function Home({ crafts, cat, chars, professions, known, mode }: {
+  crafts: Craft[]; cat: Catalogue | null; chars: Character[]; professions: string[]; known: number; mode: Mode
+}) {
   const [peek, setPeek] = useState<SlotKey | null>(null)
-  const shelves = useMemo(() => {
-    const slots = new Map<SlotKey, Shelf>(SLOTS.map((s) => [s.key, { known: [], all: [], enchants: 0 }]))
+  const slotsBy = useMemo(() => slotShelves(crafts), [crafts])
+  const groups = useMemo(() => {
     const groups = new Map<GroupKey, Shelf>(GROUPS.map((g) => [g.key, { known: [], all: [], enchants: 0 }]))
     for (const c of crafts) {
       const g = groupOf(c)
       if (g) { const e = groups.get(g)!; e.all.push(c); if (c.who.length) e.known.push(c) }
-      if (!c.slot) continue
-      const e = slots.get(c.slot)!
-      if (c.enchant) { if (c.who.length) e.enchants++; continue }
-      e.all.push(c)
-      if (c.who.length) e.known.push(c)
     }
-    for (const e of [...slots.values(), ...groups.values()]) { e.known.sort(better); e.all.sort(better) }
-    return { slots, groups }
+    for (const e of groups.values()) { e.known.sort(better); e.all.sort(better) }
+    return groups
   }, [crafts])
-  const peeked = peek ? shelves.slots.get(peek) : undefined
+  const m = modeOf(mode)
+  const shelf = slotsBy.get(mode)!
+  const peeked = peek ? shelf.get(peek) : undefined
   const peekBest = peeked ? (peeked.known[0] ?? peeked.all[0]) : undefined
-  const covered = SLOTS.filter((s) => shelves.slots.get(s.key)!.known.length).length
+  const covered = SLOTS.filter((s) => shelf.get(s.key)!.known.length).length
+  const takes = SLOTS.filter((s) => shelf.get(s.key)!.all.length).length // slots this mode's things go on
 
   const slot = (s: (typeof SLOTS)[number]) => {
-    const e = shelves.slots.get(s.key)!
+    const e = shelf.get(s.key)!
     const best = e.known[0] ?? e.all[0]
-    const count = e.known.length ? `${e.known.length}${e.enchants ? ` + ${e.enchants} enchants` : ''}` : e.enchants ? `${e.enchants} enchants` : e.all.length ? 'none yet' : 'not craftable'
+    const n = e.known.length
+    const enchants = `${e.enchants} ${e.enchants === 1 ? 'enchant' : 'enchants'}`
+    const count = mode === 'gear'
+      ? (n ? `${n}${e.enchants ? ` + ${enchants}` : ''}` : e.enchants ? enchants : e.all.length ? 'none yet' : m.none)
+      : n ? `${n} ${n === 1 ? m.one : m.many}` : e.all.length ? 'none yet' : m.none
+    const na = mode !== 'gear' && !e.all.length
     return (
       <li key={s.key}>
-        <a href={slotHref(s.key)} className={`pf-slot ${e.known.length ? '' : 'empty'}`}
+        <a href={slotHref(s.key, mode)} className={`pf-slot ${n ? '' : 'empty'} ${na ? 'na' : ''}`}
           onMouseEnter={() => setPeek(s.key)} onMouseLeave={() => setPeek(null)} onFocus={() => setPeek(s.key)} onBlur={() => setPeek(null)}>
-          <Icon craft={best} size={44} faded={!e.known.length} />
+          <Icon craft={best} size={44} faded={!n} />
           <span className="pf-slot-text">
             <span className="pf-slot-name">{s.name}</span>
             <span className="pf-slot-count">{count}</span>
@@ -203,9 +259,10 @@ function Home({ crafts, cat, chars, professions, known }: { crafts: Craft[]; cat
 
       <div className="pf-home-split">
         <section aria-labelledby="pf-h-gear" className="pf-panel pf-doll-card">
-          <div className="pf-section-head">
+          <div className="pf-doll-head">
             <h2 id="pf-h-gear">Gear by slot</h2>
-            <p className="muted">After an upgrade? Pick a slot to see every piece the guild can craft for it.</p>
+            <ModeSwitch mode={mode} href={homeHref} />
+            <p className="muted">{BLURB[mode]}</p>
           </div>
           <div className="pf-doll">
             <ul className="pf-doll-side pf-doll-left">{SLOTS.filter((s) => s.side === 'left').map(slot)}</ul>
@@ -220,7 +277,7 @@ function Home({ crafts, cat, chars, professions, known }: { crafts: Craft[]; cat
               ) : (
                 <div className="pf-doll-idle">
                   <img src={`${import.meta.env.BASE_URL}logo-480.webp`} alt="" width={128} height={128} />
-                  <span>{covered} of {SLOTS.length} slots covered</span>
+                  <span>{mode === 'gear' ? `${covered} of ${SLOTS.length} slots covered` : `${sentence(m.many)} for ${covered} of the ${takes} slots they go on`}</span>
                 </div>
               )}
             </div>
@@ -237,7 +294,7 @@ function Home({ crafts, cat, chars, professions, known }: { crafts: Craft[]; cat
           </div>
           <ul className="pf-supplies">
             {GROUPS.map((g) => {
-              const e = shelves.groups.get(g.key)!
+              const e = groups.get(g.key)!
               return (
                 <li key={g.key}>
                   <a href={groupHref(g.key)} className={`pf-supply ${e.known.length ? '' : 'empty'}`}>
@@ -309,16 +366,34 @@ interface SectionProps {
   searchEverywhere: () => void
 }
 
-const kindOfRow = (c: Craft) => (c.armor ? c.sub! : kindLabel(c))
+const kindOfRow = (c: Craft) => (c.armor ? c.sub! : c.fx ? c.fx.noun : kindLabel(c))
 
 function Section({ view, pick, crafts, cat, chars, q, mine, showUnknown, setShowUnknown, searchEverywhere }: SectionProps) {
   const { data } = useApp()
   const [who, setWho] = useState<string | null>(null)
   const [heading, setHeading] = useState('')
-  const [sub, setSub] = useState('')
+  // A kind picked (Plate, Shield enchant…) belongs to the mode it was picked in. The section stays mounted across a
+  // mode switch, so the switch keeps keyboard focus.
+  const modeKey = view.kind === 'slot' ? view.mode : ''
+  const [picked, setPicked] = useState({ modeKey, sub: '' })
+  if (picked.modeKey !== modeKey) setPicked({ modeKey, sub: '' }) // switched: start from All again
+  const sub = picked.modeKey === modeKey ? picked.sub : ''
+  const setSub = (s: string) => setPicked({ modeKey, sub: s })
   const inView = useMemo(() => crafts.filter((c) =>
-    view.kind === 'profession' ? c.profession === view.name : view.kind === 'slot' ? c.slot === view.slot : groupOf(c) === view.group,
+    view.kind === 'profession' ? c.profession === view.name : view.kind === 'slot' ? forSlot(c, view.slot, view.mode) : groupOf(c) === view.group,
   ), [crafts, view])
+  // A slot in each mode: how many the guild knows, or null when nothing of that kind goes on it.
+  const slot = view.kind === 'slot' ? view.slot : undefined
+  const slotModes = useMemo(() => {
+    if (!slot) return undefined
+    const counts = {} as Record<Mode, number | null>
+    for (const m of MODES) {
+      const all = crafts.filter((c) => forSlot(c, slot, m.key))
+      counts[m.key] = all.length ? all.filter((c) => c.who.length).length : null
+    }
+    return counts
+  }, [crafts, slot])
+  const mode = view.kind === 'slot' ? modeOf(view.mode) : undefined
   const people = view.kind === 'profession'
     ? chars.flatMap((c) => c.professions.filter((p) => p.name.toLowerCase() === view.name.toLowerCase()).map((p) => ({ c, p })))
       .sort((a, b) => b.p.skill - a.p.skill || a.c.name.localeCompare(b.c.name))
@@ -327,13 +402,13 @@ function Section({ view, pick, crafts, cat, chars, q, mine, showUnknown, setShow
   const knownCount = inView.length - unknownCount
   const w = words(q)
   const visible = (c: Craft) => showUnknown || c.who.length > 0 || c.key === pick
-  const subs = view.kind === 'profession' ? [] : [...new Set(inView.filter((c) => visible(c) && !(view.kind === 'slot' && c.enchant)).map(kindOfRow))]
+  const subs = view.kind === 'profession' ? [] : [...new Set(inView.filter(visible).map(kindOfRow))]
     .sort((a, b) => ARMOR_ORDER.indexOf(a) - ARMOR_ORDER.indexOf(b) || a.localeCompare(b))
   const headings = view.kind === 'profession' ? (cat?.professions[view.name]?.cats ?? []) : []
 
   let list = inView.filter((c) => visible(c) && (!w.length || matches(c.name, w)) && (!who || c.who.some((k) => k.c.id === who)))
   if (heading) list = list.filter((c) => c.category === heading)
-  if (sub) list = list.filter((c) => !(view.kind === 'slot' && c.enchant) && kindOfRow(c) === sub)
+  if (sub) list = list.filter((c) => kindOfRow(c) === sub)
   if (view.kind !== 'profession') list = [...list].sort((a, b) => Number(b.who.length > 0) - Number(a.who.length > 0) || better(a, b))
 
   const groups: { name: string; crafts: Craft[] }[] = []
@@ -342,37 +417,42 @@ function Section({ view, pick, crafts, cat, chars, q, mine, showUnknown, setShow
     for (const c of list) byHeading.set(c.category || 'Other', [...(byHeading.get(c.category || 'Other') ?? []), c])
     for (const h of [...headings, ...[...byHeading.keys()].filter((h) => !headings.includes(h))]) if (byHeading.get(h)) groups.push({ name: h, crafts: byHeading.get(h)! })
   } else if (view.kind === 'slot') {
-    const items = list.filter((c) => !c.enchant)
-    const enchants = list.filter((c) => c.enchant)
-    if (items.length) groups.push({ name: `For the ${slotName(view.slot).toLowerCase()} slot`, crafts: items })
-    if (enchants.length) groups.push({ name: `Enchants for ${slotName(view.slot).toLowerCase()}`, crafts: enchants })
+    const where = `for the ${slotName(view.slot).toLowerCase()} slot`
+    if (list.length) groups.push({ name: view.mode === 'gear' ? sentence(where) : `${sentence(mode!.many)} ${where}`, crafts: list })
   } else if (list.length) {
     groups.push({ name: groupName(view.group), crafts: list })
   }
   const elsewhere = w.length && !list.length ? crafts.filter((c) => matches(c.name, w)).length : 0
 
-  const best = [...inView].sort((a, b) => Number(b.who.length > 0) - Number(a.who.length > 0) || Number(!!a.enchant) - Number(!!b.enchant) || better(a, b))[0]
+  const best = [...inView].sort((a, b) => Number(b.who.length > 0) - Number(a.who.length > 0) || better(a, b))[0]
   const title = view.kind === 'profession' ? view.name : view.kind === 'slot' ? slotName(view.slot) : groupName(view.group)
-  const enchantsKnown = inView.filter((c) => c.enchant && c.who.length).length
-  const piecesKnown = knownCount - (view.kind === 'slot' ? enchantsKnown : 0)
+  const enchantsKnown = slotModes?.enchants ?? 0
   const summary = view.kind === 'profession'
     ? `${people.length ? `${people.length} in the guild ${people.length === 1 ? 'has' : 'have'} it. ` : 'Nobody in the guild has it yet. '}${inView.length > 3 && people.length ? `${people.length > 1 ? 'Between them they know' : 'They know'} ${knownCount} of its ${inView.length} recipes.` : ''}`
-    : view.kind === 'slot'
-      ? `${piecesKnown ? `The guild can craft ${piecesKnown} ${piecesKnown === 1 ? 'piece' : 'pieces'} for this slot` : 'Nobody in the guild crafts for this slot yet'}${enchantsKnown ? `, and knows ${enchantsKnown} ${enchantsKnown === 1 ? 'enchant' : 'enchants'} for it.` : '.'}`
-      : knownCount ? `The guild can make ${knownCount} of these.` : 'Nobody in the guild makes these yet.'
+    : view.kind === 'slot' && view.mode === 'gear'
+      ? `${knownCount ? `The guild can craft ${knownCount} ${knownCount === 1 ? 'piece' : 'pieces'} for this slot` : 'Nobody in the guild crafts for this slot yet'}${enchantsKnown ? `, and knows ${enchantsKnown} ${enchantsKnown === 1 ? 'enchant' : 'enchants'} for it.` : '.'}`
+      : view.kind === 'slot'
+        ? !inView.length ? `No ${mode!.one} the guild could learn goes on this slot.`
+          : knownCount ? `The guild knows ${knownCount} ${knownCount === 1 ? mode!.one : mode!.many} for this slot.` : `Nobody in the guild makes ${mode!.many} for this slot yet.`
+        : knownCount ? `The guild can make ${knownCount} of these.` : 'Nobody in the guild makes these yet.'
+  // Where this mode's things do go, for a slot they don't.
+  const goesOn = view.kind === 'slot' && view.mode !== 'gear' && !inView.length ? SLOTS.filter((s) => crafts.some((c) => forSlot(c, s.key, view.mode))) : []
 
   return (
     <div className="pf-section">
       <header className="pf-head">
         {view.kind === 'profession' ? <ProfIcon cat={cat} name={view.name} size={60} /> : <Icon craft={best} size={60} faded={!knownCount} />}
         <div className="pf-head-text">
-          <a className="pf-back" href={base}>All professions and slots</a>
+          <a className="pf-back" href={view.kind === 'slot' ? homeHref(view.mode) : base}>All professions and slots</a>
           <h2>{title}</h2>
           <p className="muted">{summary}</p>
         </div>
       </header>
 
-      {view.kind === 'slot' && <Strip label="Slots" items={SLOTS.map((s) => ({ key: s.key, name: s.name, href: slotHref(s.key), crafts: crafts.filter((c) => c.slot === s.key && !c.enchant) }))} current={view.slot} />}
+      {view.kind === 'slot' && (
+        <Strip label="Slots" current={view.slot} dimEmpty={view.mode !== 'gear'}
+          items={SLOTS.map((s) => ({ key: s.key, name: s.name, href: slotHref(s.key, view.mode), crafts: crafts.filter((c) => forSlot(c, s.key, view.mode)) }))} />
+      )}
       {view.kind === 'supplies' && <Strip label="Supplies" items={GROUPS.map((g) => ({ key: g.key, name: g.name, href: groupHref(g.key), crafts: crafts.filter((c) => groupOf(c) === g.key) }))} current={view.group} />}
       {view.kind === 'profession' && (
         <nav className="pf-strip" aria-label="Professions">
@@ -406,6 +486,7 @@ function Section({ view, pick, crafts, cat, chars, q, mine, showUnknown, setShow
       )}
 
       <div className="pf-tools">
+        {view.kind === 'slot' && <ModeSwitch mode={view.mode} href={(m) => slotHref(view.slot, m)} counts={slotModes} />}
         {headings.length > 1 && (
           <label className="pf-heading-pick"><span className="sr-only">Heading</span>
             <select value={heading} onChange={(e) => setHeading(e.target.value)}>
@@ -437,10 +518,14 @@ function Section({ view, pick, crafts, cat, chars, q, mine, showUnknown, setShow
       </div>
 
       {groups.length ? (
-        <Browser groups={groups} cat={cat} mine={mine} pick={pick} hashBase={viewHash(view)} />
+        <Browser key={modeKey} groups={groups} cat={cat} mine={mine} pick={pick} hashBase={viewHash(view)} />
       ) : (
         <div className="pf-empty">
-          {w.length
+          {goesOn.length
+            ? <p>{sentence(mode!.many)} go on {goesOn.map((s, i) => (
+                <span key={s.key}>{i ? (i === goesOn.length - 1 ? ' and ' : ', ') : ''}<a href={slotHref(s.key, view.kind === 'slot' ? view.mode : 'gear')}>{s.name.toLowerCase()}</a></span>
+              ))}.</p>
+            : w.length
             ? <p>Nothing called "{q.trim()}" here.{elsewhere ? <> <button className="linkish" onClick={searchEverywhere}>Search everywhere</button> for {elsewhere} {elsewhere === 1 ? 'match' : 'matches'}.</> : ''}</p>
             : knownCount === 0 && unknownCount > 0
               ? <p>Nobody in the guild knows any of these yet. <button className="linkish" onClick={() => setShowUnknown(true)}>Show all {unknownCount}</button> to see what there is to learn.</p>
@@ -451,14 +536,25 @@ function Section({ view, pick, crafts, cat, chars, q, mine, showUnknown, setShow
   )
 }
 
-function Strip<K extends string>({ label, items, current }: { label: string; items: { key: K; name: string; href: string; crafts: Craft[] }[]; current: K }) {
+function Strip<K extends string>({ label, items, current, dimEmpty = false }: {
+  label: string; items: { key: K; name: string; href: string; crafts: Craft[] }[]; current: K; dimEmpty?: boolean
+}) {
+  // On a narrow screen the strip scrolls sideways: bring the current one into view (Main hand is off to the right).
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = ref.current
+    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (nav && on && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2
+    }
+  }, [current])
   return (
-    <nav className="pf-strip" aria-label={label}>
+    <nav className="pf-strip" aria-label={label} ref={ref}>
       {items.map((s) => {
         const list = [...s.crafts].sort(better)
         const known = list.find((c) => c.who.length)
         return (
-          <a key={s.key} href={s.href} aria-current={s.key === current ? 'page' : undefined}>
+          <a key={s.key} href={s.href} aria-current={s.key === current ? 'page' : undefined} className={dimEmpty && !list.length ? 'na' : undefined}>
             <Icon craft={known ?? list[0]} size={34} faded={!known} /><span>{s.name}</span>
           </a>
         )

@@ -74,7 +74,23 @@
 .pf-home-side { display: flex; flex-direction: column; gap: 1rem; }
 .pf-note { margin: 0; padding: 0.8rem 1rem; border-radius: var(--round); border: 1.5px dashed var(--line); color: var(--muted); font-size: 0.9rem; }
 
-/* The paper doll: the character window's slots, each showing the best piece the guild can craft for it. */
+/* Gear, Enchants, Kits, Stones & oils: one row of joined buttons, the one showing filled in the accent. */
+.pf-doll-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.45rem 1rem; margin-bottom: 0.8rem; }
+.pf-doll-head h2 { margin: 0; font-size: 1.35rem; }
+.pf-doll-head p { flex-basis: 100%; margin: 0; }
+.pf-modes { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel-2); border: 1.5px solid var(--line); }
+.pf-modes button { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+  padding: 0.28rem 0.8rem; border-radius: 999px; font-size: 0.86rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pf-modes button:hover { color: var(--text); background: var(--panel); }
+.pf-modes button:focus-visible { outline: 3px solid var(--sky); outline-offset: 1px; }
+.pf-modes button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); box-shadow: 0 2px 0 var(--shadow); }
+.pf-modes button.na { opacity: 0.5; }
+.pf-mode-count { min-width: 1.15rem; padding: 0 0.35rem; border-radius: 999px; font-size: 0.74rem; text-align: center; background: var(--panel); color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+.pf-modes button[aria-pressed='true'] .pf-mode-count { background: color-mix(in srgb, var(--on-accent) 24%, transparent); color: var(--on-accent); }
+
+/* The paper doll: the character window's slots, each showing the best piece the guild can craft for it (or the best
+   enchant, kit, stone or oil). Slots a mode's things don't go on fade back. */
 .pf-doll { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'left centre right' 'bottom bottom bottom'; gap: 0.6rem 0.7rem; }
 .pf-doll ul { list-style: none; margin: 0; padding: 0; }
 .pf-doll-left { grid-area: left; } .pf-doll-right { grid-area: right; } .pf-doll-center { grid-area: centre; }
@@ -89,6 +105,8 @@
 .pf-slot-name { font-weight: 800; font-size: 0.92rem; }
 .pf-slot-count { font-size: 0.76rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .pf-slot.empty .pf-slot-name { color: var(--muted); }
+.pf-slot.na { opacity: 0.45; }
+.pf-slot.na:hover, .pf-slot.na:focus-visible { opacity: 0.8; }
 .pf-doll-center { display: flex; align-items: center; justify-content: center; min-height: 15rem; border-radius: 50% / 42%;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--lilac) 30%, transparent), color-mix(in srgb, var(--sky) 10%, transparent) 70%, transparent); }
 .pf-doll-idle { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; color: var(--muted); font-weight: 700; font-size: 0.85rem; text-align: center; }
@@ -120,6 +138,7 @@
 .pf-strip a:hover { background: var(--panel-2); color: var(--text); }
 .pf-strip a[aria-current='page'] { background: var(--panel); color: var(--text); box-shadow: 0 0 0 1.5px var(--accent), 0 3px 0 var(--shadow); }
 .pf-strip a[aria-current='page'] .pf-icon:not(.pf-icon-prof) { box-shadow: 0 0 0 2px var(--accent); }
+.pf-strip a.na:not([aria-current]) { opacity: 0.45; }
 
 .pf-sub-head { font-size: 1rem; margin: 0 0 0.45rem; display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
 .pf-sub-head .muted { font-family: var(--body); font-weight: 600; }
@@ -241,6 +260,9 @@ a.pf-reagent:focus-visible { outline: 2px solid var(--sky); }
   .pf-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 0.25rem; }
   .pf-row-who { grid-column: 2; justify-content: flex-start; max-width: none; }
   .pf-unknown-toggle { margin-left: 0; }
+  .pf-modes { display: flex; width: 100%; }
+  .pf-modes button { flex: 1 1 auto; padding: 0.3rem 0.45rem; font-size: 0.82rem; gap: 0.25rem; }
+  .pf-mode-count { padding: 0 0.25rem; min-width: 0; }
   .pf-panel { padding: 0.9rem 0.8rem 1rem; }
   .pf-reagents { grid-template-columns: 1fr; }
 }

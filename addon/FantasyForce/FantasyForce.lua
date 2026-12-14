@@ -1523,8 +1523,9 @@ end
 kos.DETAILS = { "class", "race", "level", "guild", "guid" }
 
 -- Marks a player. info = { name, class, race, level, guild, guid }: what the game says of them (a name alone when
--- typed). reason nil keeps the one it had. Returns the mark and true when it's new (false: it was marked already,
--- and only the reason or details changed); nil when there's no name.
+-- typed); an attacker's info also carries kills, the times they killed you before they were marked, which go on
+-- the mark (once). reason nil keeps the one it had. Returns the mark and true when it's new (false: it was marked
+-- already, and only the reason or details changed); nil when there's no name.
 function kos.mark(info, reason)
   if not Sync or type(info) ~= "table" then return nil end
   local name = Sync.cleanKosName(info.name)
@@ -1538,8 +1539,30 @@ function kos.mark(info, reason)
   for _, f in ipairs(kos.DETAILS) do
     if info[f] ~= nil then k[f] = info[f] elseif type(old) == "table" then k[f] = old[f] end
   end
+  -- the kills it had (a clear keeps them), and yours from before it was marked
+  local kills = Sync.cleanKills(type(old) == "table" and old.kills)
+  local mine = num(info.kills, 0)
+  if mine > 0 then
+    local me = Sync.cleanKosName(readName())
+    kills[me] = (kills[me] or 0) + mine
+    info.kills = nil
+  end
+  k.kills = next(kills) and kills or nil
   kos.push(k)
   return k, not active
+end
+
+-- A marked player killed you: one more on the mark's count, sent to the guild.
+function kos.tally(k)
+  local me = Sync.cleanKosName(readName())
+  if me == "" then return end
+  local copy = {}
+  for f, v in pairs(k) do copy[f] = v end
+  copy.kills = Sync.cleanKills(k.kills)
+  copy.kills[me] = (copy.kills[me] or 0) + 1
+  local was = Sync.killCount(k)
+  kos.push(copy)
+  kos.dreadNotice(copy, was)
 end
 
 -- Clears a mark (by name, any case). Returns the cleared mark, or nil when that player isn't marked.
@@ -1557,10 +1580,15 @@ end
 -- A mark (or clear) arrived from the guild.
 function kos.arrived(p, who)
   local k = Sync.decodeKos(p.subject, p.updated, p.body)
-  if k and Sync.storeKos(kos.marks(), k, time(), who) then
-    kos.changed()
-    if kos.announce then pcall(kos.announce, k) end
-  end
+  if not k then return end
+  local key = Sync.kosKey(k.name)
+  local old = kos.marks()[key]
+  local was = type(old) == "table" and Sync.killCount(old) or nil
+  local stored, how = Sync.storeKos(kos.marks(), k, time(), who)
+  if not stored then return end
+  kos.changed()
+  if how ~= "kills" and kos.announce then pcall(kos.announce, k) end
+  if was and kos.dreadNotice then pcall(kos.dreadNotice, kos.marks()[key], was) end
 end
 
 function kos.prune()
@@ -2026,6 +2054,14 @@ local function newFrame(kind, name, parent, template)
   return nil
 end
 
+-- The game has Forever's controller interface (GamepadMode: its window focus, binding sets and navigation). That's
+-- the game's own trusted code, and it must never run from inside ours: when it did (the game's menus with our lines
+-- in them, the Escape list), it was left tainted and the game blocked the controller's actions until /reload
+-- (the Director, 8 Dec: triangle on a selected player did nothing, and Invite in their menu said an addon stopped it).
+function ui.padClient()
+  return type(GamepadMode) == "table"
+end
+
 -- Shown, and its parents too.
 function ui.visible(f)
   if type(f) ~= "table" then return false end
@@ -2267,15 +2303,6 @@ function ui.makeChrome(key, title, width, height, portrait)
   else
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
   end
-  -- Escape closes it the way every addon window does: its name in the game's UISpecialFrames list. The window
-  -- never takes the keyboard: taking it to catch Escape (EnableKeyboard + SetPropagateKeyboardInput, which this
-  -- client won't let addons set) swallowed every key while the window was open (the Director, 8 Nov: "why
-  -- does the addon eat my input?").
-  if type(UISpecialFrames) == "table" and f:GetName() then
-    local listed = false
-    for _, n in ipairs(UISpecialFrames) do if n == f:GetName() then listed = true end end
-    if not listed then pcall(table.insert, UISpecialFrames, f:GetName()) end
-  end
   -- the template's own title when it has one, else the game's large gold font in the title bar
   if not (type(f.SetTitle) == "function" and pcall(f.SetTitle, f, title)) then
     local t = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
@@ -2293,6 +2320,48 @@ function ui.makeChrome(key, title, width, height, portrait)
   end
   f:SetScript("OnHide", hideTooltip)
   return f, framed
+end
+
+-- Escape closes the window f. Call it once f's own OnShow and OnHide are set: it hooks them.
+-- The window never takes the keyboard: taking it to catch Escape (EnableKeyboard + SetPropagateKeyboardInput, which
+-- this client won't let addons set) swallowed every key while the window was open (the Director, 8 Nov: "why does the
+-- addon eat my input?").
+-- Most clients: its name in the game's UISpecialFrames list, the way every addon window does it. Not with Forever's
+-- controller interface (ui.padClient): the game's close (CloseSpecialWindows, run by Escape and the controller's back
+-- button) reads that list, and an addon's name in it runs the rest of that press tainted. The target clearing and
+-- spell cancelling after it are forbidden, and a game window closed in the same press leaves the controller tainted.
+-- There Escape is bound to a button of ours while the window is open, out of combat only (bindings can't change in a
+-- fight: at its start Escape goes back to the game, and the window's X still closes it).
+function ui.closeOnEscape(f)
+  local name = f:GetName()
+  if not name then return end
+  if not ui.padClient() then
+    if type(UISpecialFrames) ~= "table" then return end
+    for _, n in ipairs(UISpecialFrames) do if n == name then return end end
+    pcall(table.insert, UISpecialFrames, name)
+    return
+  end
+  if type(SetOverrideBindingClick) ~= "function" or type(ClearOverrideBindings) ~= "function" then return end
+  local b = newFrame("Button", name .. "Escape", UIParent)
+  if not b then return end
+  try(b.RegisterForClicks, b, "AnyUp")
+  b:SetScript("OnClick", function() f:Hide() end)
+  local function bind()
+    if try(InCombatLockdown) then return end
+    try(ClearOverrideBindings, f)
+    if f:IsShown() then try(SetOverrideBindingClick, f, true, "ESCAPE", b:GetName()) end
+  end
+  f:HookScript("OnShow", bind)
+  f:HookScript("OnHide", bind)
+  local ev = newFrame("Frame")
+  if ev then
+    pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_DISABLED") -- fires just before the lockdown, while bindings still change
+    pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
+    ev:SetScript("OnEvent", function(_, event)
+      if event == "PLAYER_REGEN_DISABLED" then try(ClearOverrideBindings, f) else bind() end
+    end)
+  end
+  bind()
 end
 
 -- A searchable, filterable, scrolling list inside host (a tab page): the bank, crafting and guild
@@ -5588,6 +5657,7 @@ function panel.make()
     panel.sound("IG_CHARACTER_INFO_CLOSE", 840)
     hideTooltip()
   end)
+  ui.closeOnEscape(f)
   return true
 end
 
@@ -6014,8 +6084,16 @@ end
 -- you is remembered (the last 10, this session) and a notice offers Mark KOS at once, in combat too (it's our own
 -- plain button, nothing protected); being killed by one says "Killed by". Not in battlegrounds or arenas, where
 -- everyone attacks you. The target's right-click menu has Mark kill on sight where the game lets addons add to it.
+-- Being killed by a marked player counts on the mark, for the whole guild (Sync.lua joins the counts); at
+-- DREAD_KILLS the badge turns to the dread skull (Media\KosDread).
 kos.ICON = "Interface\\AddOns\\FantasyForce\\Media\\Kos"
 kos.ICON_TEXT = "|T" .. kos.ICON .. ":14:14|t"
+-- The dread skull (burnt black, eyes alight, crossbones behind): a marked player who has killed guildmates this
+-- many times, all told. It's a little bigger and pulses faster.
+kos.DREAD_KILLS = 5
+kos.ICON_DREAD = "Interface\\AddOns\\FantasyForce\\Media\\KosDread"
+kos.ICON_DREAD_TEXT = "|T" .. kos.ICON_DREAD .. ":14:14|t"
+kos.DREAD_SCALE = 1.15
 kos.SEEN_EVERY = 300
 kos.ATTACKERS_MAX = 10
 kos.KILL_WINDOW = 15 -- seconds: an attacker this recent when you die is who killed you
@@ -6029,6 +6107,40 @@ kos.frames = {}
 kos.plates = setmetatable({}, { __mode = "k" })
 
 function kos.alertsOn() return initDB().kosAlerts ~= false end
+
+-- A mark's kills, all told; whether it has earned the dread skull; its skull, as a texture and in a line of text.
+function kos.kills(k) return Sync and Sync.killCount(k) or 0 end
+function kos.dread(k) return kos.kills(k) >= kos.DREAD_KILLS end
+function kos.iconOf(k) return kos.dread(k) and kos.ICON_DREAD or kos.ICON end
+function kos.iconText(k) return kos.dread(k) and kos.ICON_DREAD_TEXT or kos.ICON_TEXT end
+
+-- "Killed guildmates 6 times", or nil when they haven't. detail: who, most first ("Azujin 3, Grukka 2").
+function kos.killsLine(k, detail)
+  local n = kos.kills(k)
+  if n == 0 then return nil end
+  local line = "Killed guildmates " .. (n == 1 and "once" or (n .. " times"))
+  if not detail then return line end
+  local list = {}
+  for who, c in pairs(Sync.cleanKills(k.kills)) do list[#list + 1] = { who = who, n = c } end
+  table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.who < b.who end)
+  local bits = {}
+  for i, e in ipairs(list) do
+    if i > 4 then bits[#bits + 1] = "and " .. (#list - 4) .. " more" break end
+    bits[#bits + 1] = e.who .. " " .. e.n
+  end
+  return line .. ": " .. table.concat(bits, ", ")
+end
+
+-- A mark's count went from `was` to past the dread skull's: one chat line, once a mark.
+kos.dreadTold = {}
+function kos.dreadNotice(k, was)
+  if type(k) ~= "table" or k.state ~= "kos" or num(was, 0) >= kos.DREAD_KILLS or not kos.dread(k) then return end
+  local key = Sync.kosKey(k.name)
+  if kos.dreadTold[key] then return end
+  kos.dreadTold[key] = true
+  print_(kos.ICON_DREAD_TEXT .. " " .. kos.describe(k) .. " has now killed guildmates " .. kos.kills(k)
+    .. " times: the dread skull")
+end
 
 function kos.inBattle()
   local _, kind = try(IsInInstance)
@@ -6116,9 +6228,10 @@ function kos.spotted(k, info)
   kos.seen[key] = now
   if not kos.alertsOn() then return end
   local why = str(k.reason) ~= "" and (": " .. k.reason) or ""
-  print_(kos.ICON_TEXT .. " " .. kos.RED .. "Kill on sight:|r " .. kos.describe(info and {
+  local kills = kos.killsLine(k)
+  print_(kos.iconText(k) .. " " .. kos.RED .. "Kill on sight:|r " .. kos.describe(info and {
     name = k.name, class = info.class or k.class, race = info.race or k.race, level = info.level or k.level,
-    guild = info.guild or k.guild } or k) .. " is here" .. why)
+    guild = info.guild or k.guild } or k) .. " is here" .. why .. (kills and (". " .. kills) or ""))
   local kit = type(SOUNDKIT) == "table" and (SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK) or nil
   if kit then try(PlaySound, kit, "SFX") end
 end
@@ -6148,6 +6261,7 @@ end
 function kos.makeBadge(host, size)
   local b = newFrame("Frame", nil, host)
   if not b then return nil end
+  b.size = size
   b:SetSize(size, size)
   try(b.SetFrameLevel, b, num(try(host.GetFrameLevel, host), 1) + 10)
   try(b.EnableMouse, b, false)
@@ -6156,6 +6270,7 @@ function kos.makeBadge(host, size)
   glow:SetSize(size * 1.6, size * 1.6)
   glow:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
   try(glow.SetVertexColor, glow, 1, 0.1, 0.05, 0.55)
+  b.glow = glow
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetAllPoints()
   b.icon:SetTexture(kos.ICON)
@@ -6167,12 +6282,25 @@ function kos.makeBadge(host, size)
       try(a.SetToAlpha, a, 0.15)
       try(a.SetDuration, a, 0.8)
       try(ag.SetLooping, ag, "BOUNCE")
+      b.pulse = a
       b:SetScript("OnShow", function() try(ag.Play, ag) end)
       b:SetScript("OnHide", function() try(ag.Stop, ag) end)
     end
   end
   b:Hide()
   return b
+end
+
+-- A badge as its mark has earned it: the skull, or the dread skull a little bigger with a faster pulse.
+function kos.dress(b, k)
+  local dread = kos.dread(k)
+  if b.dread == dread then return end
+  b.dread = dread
+  local size = b.size * (dread and kos.DREAD_SCALE or 1)
+  b:SetSize(size, size)
+  b.icon:SetTexture(dread and kos.ICON_DREAD or kos.ICON)
+  if b.glow then b.glow:SetSize(size * 1.6, size * 1.6) end
+  if b.pulse then try(b.pulse.SetDuration, b.pulse, dread and 0.45 or 0.8) end
 end
 
 kos.UNIT_FRAMES = { target = "TargetFrame", focus = "FocusFrame" }
@@ -6223,24 +6351,66 @@ function kos.makeMarkButton(host, unit, size)
   return b
 end
 
+-- f (ours, on UIParent) drawn over the game's frame host: its strata, a few levels up, and its scale.
+function kos.over(f, host)
+  local strata = try(host.GetFrameStrata, host)
+  if type(strata) == "string" then try(f.SetFrameStrata, f, strata) end
+  try(f.SetFrameLevel, f, num(try(host.GetFrameLevel, host), 1) + 10)
+  local s, p = num(try(host.GetEffectiveScale, host), 0), num(try(UIParent.GetEffectiveScale, UIParent), 0)
+  if s > 0 and p > 0 then try(f.SetScale, f, s / p) end
+end
+
+-- While f is shown, it's drawn (and a button takes the mouse) only while host is on screen. Watched, not told: the
+-- game shows its unit frames from its own driver, a moment after the target changes.
+function kos.follow(f, host, mouse)
+  local drawn
+  f:SetScript("OnUpdate", function(self)
+    local on = ui.visible(host)
+    if on == drawn then return end
+    drawn = on
+    try(self.SetAlpha, self, on and 1 or 0)
+    if mouse then try(self.EnableMouse, self, on) end
+  end)
+end
+
+-- The target's or focus's skull and mark button: our own frames on UIParent laid over the portrait, never children of
+-- the game's unit frame. On Forever the controller's navigation rescans a game window from inside the call that
+-- makes a frame in it, and a button inside one is a stop on its path: either runs the game's controller code from ours.
+function kos.makeUnitBadge(unit)
+  local host = _G[kos.UNIT_FRAMES[unit] or ""]
+  if type(host) ~= "table" then return false end
+  local b = kos.makeBadge(UIParent, 28)
+  if not b then return false end
+  local portrait = kos.portraitOf(host)
+  b.host = host
+  b:SetPoint("CENTER", portrait, "TOPLEFT", 6, -6)
+  kos.follow(b, host)
+  b.markButton = kos.makeMarkButton(UIParent, unit, 20)
+  if b.markButton then
+    b.markButton:SetPoint("CENTER", portrait, "TOPLEFT", 6, -6)
+    kos.follow(b.markButton, host, true)
+  end
+  return b
+end
+
 function kos.updateUnit(unit)
   local b = kos.frames[unit]
   if b == nil then
-    local host = _G[kos.UNIT_FRAMES[unit] or ""]
-    b = type(host) == "table" and kos.makeBadge(host, 28) or false
-    if b then
-      local portrait = kos.portraitOf(host)
-      b:SetPoint("CENTER", portrait, "TOPLEFT", 6, -6)
-      b.markButton = kos.makeMarkButton(host, unit, 20)
-      if b.markButton then b.markButton:SetPoint("CENTER", portrait, "TOPLEFT", 6, -6) end
-    end
+    b = kos.makeUnitBadge(unit)
     kos.frames[unit] = b
   end
   local k, info = kos.forUnit(unit)
   if b then
-    if k then b:Show() else b:Hide() end
+    kos.over(b, b.host)
+    if k then
+      kos.dress(b, k)
+      b:Show()
+    else
+      b:Hide()
+    end
     local mb = b.markButton
     if mb then
+      kos.over(mb, b.host)
       if not k and info and info.hostile and not kos.refuse(info) then mb:Show() else mb:Hide() end
     end
   end
@@ -6270,6 +6440,7 @@ function kos.plateAdded(unit)
     b:SetPoint("BOTTOM", plate, "TOP", 0, 0)
     kos.plates[plate] = b
   end
+  kos.dress(b, k)
   b:Show()
   kos.spotted(k, info)
 end
@@ -6302,9 +6473,11 @@ function kos.tooltip(tt)
   if not unit then return end
   local k, info = kos.forUnit(unit)
   if not k then return end
-  tt:AddLine(kos.ICON_TEXT .. " Kill on sight", 1, 0.19, 0.19)
+  tt:AddLine(kos.iconText(k) .. " Kill on sight", 1, 0.19, 0.19)
   tt:AddLine("Marked by " .. str(k.by) .. ", " .. ago(k.added) .. (str(k.reason) ~= "" and (": " .. k.reason) or ""),
     1, 0.6, 0.6, true)
+  local kills = kos.killsLine(k, true)
+  if kills then tt:AddLine(kills, 1, 0.6, 0.6, true) end
   tt:Show()
   kos.spotted(k, info)
 end
@@ -6348,16 +6521,29 @@ function kos.combatLog()
   kos.attacked(srcGUID, srcName)
 end
 
--- Without the combat log: you were hurt, and an enemy player in view has you targeted.
+-- Without the combat log: you were hurt, and an enemy player in view has you targeted and is in combat.
+-- The game doesn't say who hurt you, so this is a guess, and it stays quiet when it can't tell: while a
+-- hostile creature in view has you targeted (a mob fighting you), the hit may well be the mob's, so nobody
+-- is offered. An enemy player's pet counts as that player's, never as a mob. Hits that come with no one
+-- in view (falling, a mob without a nameplate) offer no one either.
 function kos.hurt()
   if kos.logWorks then return end
   local list = { "target", "focus", "mouseover" }
   for _, u in ipairs(kos.plateUnits()) do list[#list + 1] = u end
+  local suspects, seen = {}, {}
   for _, u in ipairs(list) do
-    if try(UnitIsPlayer, u) and try(UnitCanAttack, u, "player") and try(UnitIsUnit, u .. "target", "player") then
-      local g = try(UnitGUID, u)
-      kos.attacked(type(g) == "string" and g or nil, kos.unitName(u), u)
+    local g = try(UnitGUID, u)
+    if g and not seen[g] and try(UnitCanAttack, u, "player") and try(UnitIsUnit, u .. "target", "player") then
+      seen[g] = true
+      if try(UnitIsPlayer, u) then
+        if try(UnitAffectingCombat, u) then suspects[#suspects + 1] = { guid = g, unit = u } end
+      elseif not try(UnitPlayerControlled, u) then
+        return -- a mob is on you: the hit could be its
+      end
     end
+  end
+  for _, s in ipairs(suspects) do
+    kos.attacked(s.guid, kos.unitName(s.unit), s.unit)
   end
 end
 
@@ -6383,6 +6569,7 @@ function kos.attacked(guid, name, unit)
     if (guid and a.guid == guid) or a.name == info.name then
       table.remove(kos.attackers, i)
       for _, f in ipairs(kos.DETAILS) do if info[f] == nil then info[f] = a[f] end end
+      info.kills = a.kills -- the times they killed you, not yet on a mark
       break
     end
   end
@@ -6398,12 +6585,19 @@ function kos.attacked(guid, name, unit)
   if ui.windows.Kos then redrawSoon() end
 end
 
--- You died: an enemy player who attacked you in the last seconds killed you.
+-- You died: an enemy player who attacked you in the last seconds killed you. Marked, it's one more on the mark's
+-- count; not, it's kept with the attacker (this session) and goes on the mark if they're marked.
 function kos.died()
   local a = kos.last
   if not a or time() - num(a.at, 0) > kos.KILL_WINDOW or kos.inBattle() then return end
   a.killed = true
-  if not kos.find(a.name, a.class, a.guid) then kos.offer(a, "killed") end
+  local k = kos.find(a.name, a.class, a.guid)
+  if k then
+    kos.tally(k)
+  else
+    a.kills = num(a.kills, 0) + 1
+    kos.offer(a, "killed")
+  end
 end
 
 -- ------------------------------------------------------------ the notice --
@@ -6538,7 +6732,9 @@ function kos.command(rest)
     print_(#list .. " kill on sight:")
     for i = 1, math.min(#list, 15) do
       local k = list[i]
-      print_("  " .. kos.describe(k) .. ", by " .. str(k.by) .. (str(k.reason) ~= "" and (": " .. k.reason) or ""))
+      local n = kos.kills(k)
+      print_("  " .. (kos.dread(k) and (kos.ICON_DREAD_TEXT .. " ") or "") .. kos.describe(k) .. ", by " .. str(k.by)
+        .. (str(k.reason) ~= "" and (": " .. k.reason) or "") .. (n > 0 and (" (" .. n .. (n == 1 and " kill)" or " kills)")) or ""))
     end
     return #list > 15 and ("  +" .. (#list - 15) .. " more: /ff kos") or nil
   elseif lower == "alerts on" or lower == "alerts off" then
@@ -6579,8 +6775,12 @@ BINDING_NAME_FANTASYFORCE_KOS = "Mark target kill on sight"
 
 -- The game's own right-click menus (target, focus, enemy players), on clients with the menu API that lets addons
 -- add to them; older clients' menus can't be touched without breaking the game's own, so they don't get it.
+-- Nor does Forever (ui.padClient): our lines are built inside the game's opening of the menu, which there also hands
+-- the controller to it (its binding sets), so that ran tainted. The controller's action on a selected player and the
+-- menu's own Invite were then blocked until /reload. There the skull on the target's portrait marks them instead.
 function kos.hookMenus()
   if kos.menusHooked or type(Menu) ~= "table" or type(Menu.ModifyMenu) ~= "function" then return end
+  if ui.padClient() then return end
   kos.menusHooked = true
   for _, tag in ipairs({ "MENU_UNIT_TARGET", "MENU_UNIT_FOCUS", "MENU_UNIT_ENEMY_PLAYER", "MENU_UNIT_PLAYER" }) do
     pcall(Menu.ModifyMenu, tag, function(_, root, ctx)
@@ -6655,13 +6855,16 @@ function kosView.fill(w, row, d)
   local p = d.mark or d.attacker
   try(row.icon.SetTexCoord, row.icon, 0, 1, 0, 1)
   ui.classTexture(row.icon, p.class)
-  if not p.class then row.icon:SetTexture(d.mark and kos.ICON or QUESTION_ICON) end
+  if not p.class then row.icon:SetTexture(d.mark and kos.iconOf(p) or QUESTION_ICON) end
   local name = (p.class and classHex(p.class) or "") .. p.name .. (p.class and "|r" or "")
+  if d.mark and kos.dread(p) then name = kos.ICON_DREAD_TEXT .. " " .. name end
   if p.guild then name = name .. gameColor("GRAY", true) .. "  <" .. p.guild .. ">|r" end
   row.label:SetText(name)
   if d.mark then
     local why = str(p.reason) ~= "" and (p.reason .. "  ") or ""
-    row.right:SetText(why .. gameColor("GRAY", true) .. str(p.by) .. ", " .. ago(p.added) .. "|r")
+    local n = kos.kills(p)
+    local kills = n > 0 and (kos.RED .. n .. (n == 1 and " kill" or " kills") .. "|r  ") or ""
+    row.right:SetText(kills .. why .. gameColor("GRAY", true) .. str(p.by) .. ", " .. ago(p.added) .. "|r")
   else
     row.right:SetText(gameColor("GRAY", true) .. (p.killed and "killed you " or "attacked you ") .. ago(p.at) .. "|r  "
       .. kos.RED .. "Click: mark|r")
@@ -6678,9 +6881,15 @@ function kosView.enter(w, row, d)
     try(tt.AddLine, tt, "Kill on sight", 1, 0.19, 0.19)
     try(tt.AddLine, tt, "Marked by " .. str(p.by) .. ", " .. ago(p.added), gameColor("HIGHLIGHT"))
     if str(p.reason) ~= "" then try(tt.AddLine, tt, p.reason, gameColor("NORMAL")) end
+    local kills = kos.killsLine(p, true)
+    if kills then try(tt.AddLine, tt, kills, 1, 0.6, 0.6, true) end
+    if not kos.dread(p) then
+      try(tt.AddLine, tt, "The dread skull at " .. kos.DREAD_KILLS .. " kills", gameColor("GRAY"))
+    end
     try(tt.AddLine, tt, "Shift-right-click: clear the mark", gameColor("GRAY"))
   else
-    try(tt.AddLine, tt, (p.killed and "Killed you " or "Attacked you ") .. ago(p.at), gameColor("HIGHLIGHT"))
+    local times = num(p.kills, 0) > 1 and (" (" .. p.kills .. " times)") or ""
+    try(tt.AddLine, tt, (p.killed and "Killed you " or "Attacked you ") .. ago(p.at) .. times, gameColor("HIGHLIGHT"))
     try(tt.AddLine, tt, "Click: mark kill on sight", gameColor("GREEN"))
   end
   try(tt.Show, tt)

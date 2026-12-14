@@ -17,9 +17,9 @@ export interface CatRecipe {
   inv?: string // where it's worn (Blizzard's inventory type: HEAD, TWOHWEAPON…); none for things not worn
   cls?: number // item class: 0 consumable, 1 container, 2 weapon, 4 armour, 7 trade goods…
   sub?: string // item subclass: Cloth, Axe, Potions…
-  il?: number // item level
+  il?: number // item level (enchants, which make no item: their best reagent's, so the better ones sort first)
   lv?: number // level required to use it
-  d?: string // what it does (enchants, which make no item)
+  d?: string // what it does: enchants (which make no item), and kits, stones, oils and the like (their Use line)
   m?: number // how many one craft makes, when more than one
   r?: [number, number][] // reagents: [item id, how many]
   x?: 1 // Forever doesn't seem to teach it (yet): shown only when someone in the guild knows it
@@ -101,20 +101,112 @@ export const GROUPS: { key: GroupKey; name: string }[] = [
 ]
 export const groupName = (k: GroupKey | undefined) => GROUPS.find((g) => g.key === k)?.name ?? ''
 
-/** Enchants make no item: the heading they're under says which slot they go on. Engineers' scopes go on guns and bows. */
+// ----- What goes on gear: enchants, kits, stones and oils, and the slots each goes on -----
+
+/** Gear by slot shows the pieces themselves, or what the guild can put on them. */
+export type Mode = 'gear' | 'enchants' | 'kits' | 'stones'
+export type FxMode = Exclude<Mode, 'gear'>
+export const MODES: { key: Mode; name: string; one: string; many: string; none: string }[] = [
+  { key: 'gear', name: 'Gear', one: 'piece', many: 'pieces', none: 'not craftable' },
+  { key: 'enchants', name: 'Enchants', one: 'enchant', many: 'enchants', none: 'no enchants' },
+  // Armor kits, and the other things fitted for good: scopes, shield spikes, spurs, weapon chains, counterweights.
+  { key: 'kits', name: 'Kits', one: 'kit', many: 'kits', none: 'no kits' },
+  { key: 'stones', name: 'Stones & oils', one: 'stone or oil', many: 'stones & oils', none: 'weapons only' },
+]
+export const modeOf = (k: Mode) => MODES.find((m) => m.key === k)!
+export const isMode = (s: string | undefined): s is Mode => MODES.some((m) => m.key === s)
+
+/** An enchant, kit, stone or oil: which slots it goes on, what it is ("Armor kit") and what it fits ("bladed weapons"). */
+export interface Fx { mode: FxMode; on: SlotKey[]; noun: string; fits: string }
+
+// What the game's text names, and the slots that means. First match wins, so the narrower come first.
+const TARGETS: [RegExp, SlotKey[], one: string, many: string][] = [
+  [/\b(?:2h|two-handed) (?:weapon|sword|mace|axe|polearm)/i, ['main'], 'two-hand weapon', 'two-hand weapons'],
+  [/\bsharp weapon/i, ['main', 'off'], 'bladed weapon', 'bladed weapons'],
+  [/\bblunt weapon/i, ['main', 'off'], 'blunt weapon', 'blunt weapons'],
+  [/\bmelee weapon/i, ['main', 'off'], 'melee weapon', 'melee weapons'],
+  [/\bweapon/i, ['main', 'off'], 'weapon', 'any weapon'],
+  [/\boff-?hand/i, ['off'], 'off-hand', 'off-hand items'],
+  [/\bshield/i, ['off'], 'shield', 'shields'],
+  [/\b(?:bow|gun|crossbow)\b/i, ['ranged'], 'bow or gun', 'bows and guns'],
+  [/\bbracers?\b/i, ['wrist'], 'bracer', 'bracers'],
+  [/\bchest\b/i, ['chest'], 'chest', 'chest armor'],
+  [/\bcloaks?\b/i, ['back'], 'cloak', 'cloaks'],
+  [/\bboots\b/i, ['feet'], 'boots', 'boots'],
+  [/\bgloves\b/i, ['hands'], 'gloves', 'gloves'],
+  [/\b(?:necklace|amulet)s?\b/i, ['neck'], 'necklace', 'necklaces'],
+  [/\brings?\b/i, ['finger'], 'ring', 'rings'],
+  [/\b(?:helm|head)\b/i, ['head'], 'helm', 'helms'],
+  [/\b(?:legs|leggings|pants)\b/i, ['legs'], 'legs', 'legs'],
+  [/\bshoulders?\b/i, ['shoulder'], 'shoulders', 'shoulders'],
+]
+// "…an item worn on the chest, legs, hands or feet": the game's words for slots.
+const WORN: Record<string, SlotKey> = {
+  head: 'head', neck: 'neck', shoulder: 'shoulder', shoulders: 'shoulder', back: 'back', chest: 'chest', wrist: 'wrist', wrists: 'wrist',
+  hands: 'hands', waist: 'waist', legs: 'legs', feet: 'feet',
+}
+const target = (text: string) => TARGETS.find(([re]) => re.test(text))
+const listed = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words.at(-1)}` : words[0] ?? '')
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+// "Armor Kits" → "Armor kit"; a heading that says nothing ("Miscellaneous") gives way to what the thing does.
+const nounOf = (heading: string, fallback: string) => (/^(misc|other|season|$)/i.test(heading) ? fallback : sentence(heading.replace(/s$/, '').toLowerCase()))
+
+/**
+ * Whether a recipe makes something put on gear, and which slots it goes on, read from the catalogue's own words:
+ * an enchant by the slot its name gives ("Enchant 2H Weapon - …", "Enchant Boots - …"), the rest by what their Use
+ * line says (armor kits "…an item worn on the chest, legs, hands or feet", stones "…sharp weapon…", scopes
+ * "Attaches a permanent scope to a bow or gun"). Kits and attachments last; stones and oils last 30 minutes.
+ */
+export function fxOf(r: Pick<CatRecipe, 'c' | 'i' | 'inv' | 'd'> & { n?: string }): Fx | undefined {
+  if (!r.i) {
+    const named = r.n?.match(/^Enchant (.+?) - /)?.[1]
+    if (!named) return undefined
+    const t = target(named) ?? (r.d ? target(r.d) : undefined)
+    if (!t) return undefined
+    const [, on, one, many] = t
+    const noun = on.length === 1 && !['main', 'off', 'ranged'].includes(on[0]!) ? `${slotName(on[0])} enchant` : `${sentence(one)} enchant`
+    return { mode: 'enchants', on, noun, fits: many }
+  }
+  const d = r.d
+  if (!d || r.inv) return undefined
+  const worn = d.match(/worn on (?:the |an? )?([a-z ,]+?)(?= by\b|\.|$)/i)
+  if (worn) {
+    const on = [...new Set(worn[1]!.split(/\s*,\s*(?:or\s+|and\s+)?|\s+(?:or|and)\s+/).map((w) => WORN[w.toLowerCase()]).filter((s): s is SlotKey => !!s))]
+    if (on.length) return { mode: 'kits', on, noun: nounOf(r.c, 'Kit'), fits: listed(on.map((s) => slotName(s).toLowerCase())) }
+  }
+  const lasting = /^(?:permanently|attaches)\b/i.test(d)
+  const t = target(lasting ? (d.match(/\bto (.+)/i)?.[1] ?? d) : d)
+  if (!t || (!lasting && !/\b\d+ min|\blasts\b/i.test(d))) return undefined
+  return lasting
+    ? { mode: 'kits', on: t[1], noun: nounOf(r.c, 'Attachment'), fits: t[3] }
+    : { mode: 'stones', on: t[1], noun: nounOf(r.c, 'Weapon coating'), fits: t[3] }
+}
+
+/** Whether a recipe belongs in gear by slot's view of a slot, in a mode: a piece worn there, or something that goes on it. */
+export function forSlot(c: Craft, slot: SlotKey, mode: Mode): boolean {
+  return mode === 'gear' ? c.slot === slot && !c.fx : c.fx?.mode === mode && c.fx.on.includes(slot)
+}
+
+/** Enchants make no item: when the name doesn't say which slot one goes on, the heading it's under does. */
 const ENCHANT_SLOT: Record<string, SlotKey> = {
   'Bracer Enchants': 'wrist', 'Chest Enchants': 'chest', 'Cloak Enchants': 'back', 'Weapon Enchants': 'main', 'Two-Handed Weapon Enchants': 'main',
-  'Boots Enchants': 'feet', 'Shield Enchants': 'off', 'Glove Enchants': 'hands', 'Off-Hand Enchants': 'off', 'Amulet Enchants': 'neck', Scopes: 'ranged',
+  'Boots Enchants': 'feet', 'Shield Enchants': 'off', 'Glove Enchants': 'hands', 'Off-Hand Enchants': 'off', 'Amulet Enchants': 'neck',
 }
 
 /** Where a recipe belongs when browsing: the slot it's worn in (or enchants), or the kind of supply it is. */
-export function kindOf(r: Pick<CatRecipe, 'p' | 'c' | 'i' | 'inv' | 'cls' | 'sub'>): { slot?: SlotKey; group?: GroupKey; enchant?: boolean } {
+export function kindOf(r: Pick<CatRecipe, 'p' | 'c' | 'i' | 'inv' | 'cls' | 'sub' | 'd'> & { n?: string }): { slot?: SlotKey; group?: GroupKey; enchant?: boolean; fx?: Fx } {
   if (r.c === 'Camping') return { group: 'camping' }
+  const fx = fxOf(r)
+  if (fx?.mode === 'enchants') return { slot: fx.on[0], group: 'enchants', enchant: true, fx }
   const enchantSlot = ENCHANT_SLOT[r.c]
-  if (enchantSlot && (!r.i || r.c === 'Scopes')) return { slot: enchantSlot, group: 'enchants', enchant: true }
+  if (enchantSlot && !r.i) {
+    const s = slotName(enchantSlot).toLowerCase()
+    return { slot: enchantSlot, group: 'enchants', enchant: true, fx: { mode: 'enchants', on: [enchantSlot], noun: `${sentence(s)} enchant`, fits: s } }
+  }
+  if (fx) return { group: 'enhance', fx }
   const slot = r.inv ? SLOT_OF_INV.get(r.inv) : undefined
   if (slot) return { slot }
-  if (/stones|oils|armor kits/i.test(r.c) || r.sub === 'Permanent' || r.sub === 'Temporary') return { group: 'enhance' }
+  if (/stones|oils|armor kits|scopes/i.test(r.c) || r.sub === 'Permanent' || r.sub === 'Temporary') return { group: 'enhance' }
   if (r.p === 'First Aid' && /bandages|curatives/i.test(r.c)) return { group: 'bandages' }
   if (r.cls === 0) {
     if (r.sub === 'Potions') return { group: 'potions' }
@@ -146,6 +238,7 @@ export interface Craft {
   slot?: SlotKey
   group?: GroupKey
   enchant?: boolean
+  fx?: Fx // an enchant, kit, stone or oil: the slots it goes on
   inv?: string
   sub?: string
   armor?: boolean // armour of a type (cloth, leather, mail, plate)
@@ -167,7 +260,7 @@ function fromCatalogue(r: CatRecipe): Craft {
   return {
     key: `r${r.id}`, id: r.id, name: r.n, profession: r.p, category: r.c, icon: r.ic, quality: r.q ?? 1, item: r.i, ...k,
     inv: r.inv, sub: r.sub, armor: r.cls === 4 && ['Cloth', 'Leather', 'Mail', 'Plate'].includes(r.sub ?? ''), level: r.lv, ilvl: r.il,
-    text: r.d, makes: r.m, reagents: r.r ?? [], catalogued: true, who: [],
+    text: r.i ? undefined : r.d, makes: r.m, reagents: r.r ?? [], catalogued: true, who: [],
   }
 }
 
@@ -230,9 +323,9 @@ const ARMOR_NOUN: Partial<Record<SlotKey, string>> = {
 }
 const HAND: Record<string, string> = { WEAPON: 'One-hand', TWOHWEAPON: 'Two-hand', WEAPONMAINHAND: 'Main hand', WEAPONOFFHAND: 'Off hand' }
 
-/** What it is, in a few words: "Plate helm", "Two-hand axe", "Wrist enchant", "Agility Food". */
+/** What it is, in a few words: "Plate helm", "Two-hand axe", "Wrist enchant", "Weapon stone for blunt weapons", "Agility Food". */
 export function kindLabel(c: Craft): string {
-  if (c.enchant) return c.profession === 'Engineering' ? 'Scope for guns and bows' : `${slotName(c.slot)} enchant`
+  if (c.fx) return c.fx.mode === 'enchants' ? c.fx.noun : `${c.fx.noun} for ${c.fx.fits}`
   if (c.slot) {
     const sub = c.sub && c.sub !== 'Miscellaneous' ? c.sub : ''
     if (c.armor) return `${sub} ${ARMOR_NOUN[c.slot] ?? slotName(c.slot).toLowerCase()}`

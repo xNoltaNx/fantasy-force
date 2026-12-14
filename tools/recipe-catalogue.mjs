@@ -183,6 +183,16 @@ function guessed(r) {
   return { inv, ...(sub ? { sub } : {}), ...(sub ? { cls: 4 } : {}) };
 }
 const usual = new Map(recipes.filter((r) => !SOD.test(r.category)).map((r) => [`${r.profession}|${r.name.toLowerCase()}`, r.category]));
+// What an item that isn't worn does to gear (kits, stones, oils, scopes, spikes), from its Use line: the page reads
+// which slots it goes on from this text ("…an item worn on the chest, legs, hands or feet", "…sharp weapon…").
+const GEAR_USE = /worn on|attaches|applied to|weapon|shield/i;
+function gearUse(it) {
+  const use = it?.preview_item?.spells?.map((s) => s.description).find((d) => /^Use:/.test(d ?? ''));
+  return use && GEAR_USE.test(use) ? use.replace(/^Use:\s*/, '').replace(/\s*\([^)]*Cooldown\)\s*$/, '').trim() : undefined;
+}
+// Enchants make no item, so have no item level; their best reagent's stands in (Strange Dust 10 ... Righteous Orb 60),
+// so the better ones sort first.
+const reagentLevel = new Map(reagentList.map(([rid, item]) => [rid, item?.level ?? 0]));
 const catalogue = recipes.filter((r) => r.recipe).map((r) => {
   const it = r.item;
   const sod = SOD.test(r.category);
@@ -200,6 +210,8 @@ const catalogue = recipes.filter((r) => r.recipe).map((r) => {
     Object.assign(o, guessed(r));
   }
   if (!it && r.recipe.description) o.d = r.recipe.description;
+  if (it && !o.inv) { const use = gearUse(it); if (use) o.d = use; }
+  if (!r.recipe.crafted_item && r.recipe.reagents?.length) o.il = Math.max(...r.recipe.reagents.map((x) => reagentLevel.get(x.reagent.id) ?? 0)) || undefined;
   const qty = r.recipe.crafted_quantity?.value ?? r.recipe.crafted_quantity?.minimum;
   if (qty && qty > 1) o.m = qty;
   if (r.recipe.reagents?.length) o.r = r.recipe.reagents.map((x) => [x.reagent.id, x.quantity]);

@@ -654,7 +654,10 @@ end
 -- Guildmates mark enemy players to be killed on sight. One mark per player, kept by the lower-case name
 -- (S.kosKey). The newest `updated` wins, a clear included, so a cleared mark stays cleared until someone marks
 -- the player again. Cleared marks are dropped 30 days after they were cleared; marks themselves never expire.
--- mark = { name, state = "kos" | "cleared", by, added, class, race, level, guild, guid, reason, updated }
+-- mark = { name, state = "kos" | "cleared", by, added, class, race, level, guild, guid, reason, updated, kills }
+-- kills = { [guildmate] = times they killed that guildmate }: each guildmate's addon counts its own deaths, and
+-- copies are joined by the higher count per guildmate, whichever copy is newer, so two deaths told at once both
+-- count and a copy from an addon that doesn't know kills loses none. Clearing a mark keeps its kills.
 
 S.KOS_CLEARED_KEEP = 30 * 86400
 S.KOS_NAME_MAX = 48
@@ -674,17 +677,68 @@ function S.kosKey(name)
   return S.cleanKosName(name):lower()
 end
 
--- The body of a mark as of k.updated; the reason is cut (by whole letters) so it all fits in one message.
+-- A mark's kills as they're kept: guildmates' names cleaned, counts whole and above 0. Always a new table.
+function S.cleanKills(kills)
+  local out = {}
+  for who, n in pairs(type(kills) == "table" and kills or {}) do
+    who, n = S.cleanKosName(who), floor(tonumber(n) or 0)
+    if who ~= "" and n > 0 and n > (out[who] or 0) then out[who] = n end
+  end
+  return out
+end
+
+-- Joins kills `from` into `into` (the higher count per guildmate). Returns true when `into` changed.
+function S.mergeKills(into, from)
+  local changed = false
+  for who, n in pairs(S.cleanKills(from)) do
+    if n > (tonumber(into[who]) or 0) then
+      into[who], changed = n, true
+    end
+  end
+  return changed
+end
+
+-- How many times a mark's player has killed guildmates, all told.
+function S.killCount(k)
+  local n = 0
+  for _, c in pairs(S.cleanKills(type(k) == "table" and k.kills)) do n = n + c end
+  return n
+end
+
+-- kills as sent: name:count;name:count (count in base 36), names in order.
+local function encodeKills(kills)
+  local list = {}
+  for who, n in pairs(S.cleanKills(kills)) do list[#list + 1] = S.esc(who) .. ":" .. S.b36(n) end
+  sort(list)
+  return concat(list, ";")
+end
+
+local function decodeKills(s)
+  if type(s) ~= "string" or s == "" then return nil end
+  local out = {}
+  for _, item in ipairs(split(s, ";")) do
+    local who, n = item:match("^([^:]*):([0-9a-z]+)$")
+    if who then out[S.unesc(who)] = S.unb36(n) end
+  end
+  out = S.cleanKills(out)
+  return next(out) and out or nil
+end
+
+-- The body of a mark as of k.updated; the reason is cut (by whole letters) so it all fits in one message. Kills
+-- go after the reason (an addon from before them reads nine fields and stops); a long list of them is the one
+-- thing that takes a mark past one message.
 function S.encodeKos(k)
   local name = S.cleanKosName(k.name)
   local head = concat({ k.state == "cleared" and "x" or "k", S.esc(k.by or ""), S.b36(k.added), S.esc(k.class or ""),
     S.esc(k.race or ""), S.b36(k.level), S.esc(k.guild or ""), S.esc(k.guid or "") }, "~") .. "~"
+  local kills = encodeKills(k.kills)
+  local tail = kills ~= "" and ("~" .. kills) or ""
   local room = S.MAX_MESSAGE - #header("K", name, k.updated, 1, 1)
   local reason = S.cleanNote(k.reason)
-  local body = head .. S.esc(reason)
+  local body = head .. S.esc(reason) .. tail
   while #body > room and reason ~= "" do
     reason = dropLastLetter(reason)
-    body = head .. S.esc(reason)
+    body = head .. S.esc(reason) .. tail
   end
   return body
 end
@@ -703,24 +757,33 @@ function S.decodeKos(name, updated, body)
   updated = tonumber(updated) or 0
   return { name = name, state = state, by = opt(f[2]), added = S.unb36(f[3]) or updated, class = opt(f[4]),
     race = opt(f[5]), level = (level and level > 0) and level or nil, guild = opt(f[7]), guid = opt(f[8]),
-    reason = f[9] and S.cleanNote(S.unesc(f[9])) or "", updated = updated }
+    reason = f[9] and S.cleanNote(S.unesc(f[9])) or "", updated = updated, kills = decodeKills(f[10]) }
 end
 
 -- Keeps a mark when it's newer than what's there. Details the newer copy lacks (a mark typed by name, the player
--- never seen) are kept from the older one. Returns true when it replaced what was there.
+-- never seen) are kept from the older one, and the kills of both are joined. Returns true when it replaced what
+-- was there; an older copy that only adds kills to it returns true, "kills".
 function S.storeKos(marks, k, now, from)
   if type(k) ~= "table" then return false end
   local key = S.kosKey(k.name)
   if key == "" then return false end
   local updated = tonumber(k.updated) or 0
   local old = marks[key]
-  if type(old) == "table" and (tonumber(old.updated) or 0) >= updated then return false end
+  if type(old) == "table" and (tonumber(old.updated) or 0) >= updated then
+    local kills = S.cleanKills(old.kills)
+    if not S.mergeKills(kills, k.kills) then return false end
+    old.kills = kills
+    return true, "kills"
+  end
   if k.state == "cleared" and updated + S.KOS_CLEARED_KEEP <= (tonumber(now) or 0) then return false end
+  local kills = S.cleanKills(k.kills)
   if type(old) == "table" then
     for _, f in ipairs(KOS_DETAILS) do
       if k[f] == nil then k[f] = old[f] end
     end
+    S.mergeKills(kills, old.kills)
   end
+  k.kills = next(kills) and kills or nil
   k.from, k.heard = from, now
   marks[key] = k
   return true

@@ -36,9 +36,9 @@ local ROSTER = {
 }
 
 local clients = {}
-local function mk(name, class, guid)
+local function mk(name, class, guid, extra)
   local c
-  c = FakeGame.newClient({ name = name, class = class, sources = SOURCES, db = {}, charDB = {},
+  local opts = { name = name, class = class, sources = SOURCES, db = {}, charDB = {},
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return ROSTER end,
     sendAddon = function(prefix, msg, chan)
@@ -46,7 +46,9 @@ local function mk(name, class, guid)
         if o ~= c then o.fire("CHAT_MSG_ADDON", prefix, msg, chan, name) end
       end
       return 0
-    end })
+    end }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  c = FakeGame.newClient(opts)
   local env = c.env
   env.UnitGUID = function(u) if u == "player" then return guid end return nil end
   -- the game's target frame, its portrait where the classic frame keeps it
@@ -126,6 +128,27 @@ do
   check(S.findKos(idx, "Zed", "ROGUE") == nil, "but not one of another class")
   check(S.decodeRequest("0~~~").kos == nil, "an addon from before KOS asks for no marks")
   check(S.decodeRequest(S.encodeRequest(0, {}, {}, {}, { ["itz shifty"] = 7 })).kos["itz shifty"] == 7, "R carries mark stamps")
+
+  -- kills: who was killed, how often; joined by the higher count per guildmate, whichever copy is newer
+  local plain = { name = "Gank Lord", state = "kos", by = "Azujin Rimetusk", added = now, reason = "camps", updated = now }
+  check(#S.split(S.encodeKos(plain), "~") == 9, "a mark without kills is sent as before")
+  local killer = { name = "Gank Lord", state = "kos", by = "Azujin Rimetusk", added = now, reason = string.rep("x", 80),
+    updated = now, kills = { ["Azujin Rimetusk"] = 3, ["Grukka Bonesaw"] = 40, ["Nobody"] = 0 } }
+  local kd = S.decodeKos("Gank Lord", now, S.encodeKos(killer))
+  check(kd.kills["Azujin Rimetusk"] == 3 and kd.kills["Grukka Bonesaw"] == 40 and kd.kills.Nobody == nil
+    and S.killCount(kd) == 43, "kills come back whole")
+  check(#S.chunk("K", "Gank Lord", now, S.encodeKos(killer))[1] <= 255 and #kd.reason > 0, "the reason makes room for them")
+  local old9 = S.decodeKos("Gank Lord", now + 1, S.encodeKos(plain)) -- as an addon from before kills sends it
+  check(old9.kills == nil, "a mark from an addon before kills has none")
+  local ms = {}
+  S.storeKos(ms, kd, now, "x")
+  check(S.storeKos(ms, old9, now, "x") and S.killCount(ms["gank lord"]) == 43, "and a newer copy without them loses none")
+  local behind = S.decodeKos("Gank Lord", now, S.encodeKos({ name = "Gank Lord", state = "kos", added = now,
+    kills = { ["Mira Dawnfeather"] = 2, ["Grukka Bonesaw"] = 1 } }))
+  local stored, how = S.storeKos(ms, behind, now, "x")
+  check(stored and how == "kills" and S.killCount(ms["gank lord"]) == 45 and ms["gank lord"].reason == "camps",
+    "an older copy only adds the kills it has")
+  check(not S.storeKos(ms, behind, now, "x"), "and nothing the second time")
 end
 
 -- ------------------------------------------------ marking the target --
@@ -167,6 +190,40 @@ rawset(B.tooltip, "GetUnit", function() return "Itz Shifty", "target" end)
 B.ttPost(B.tooltip)
 check(FakeGame.serialize(B.tooltip._lines or {}):find("Kill on sight", 1, true), "the tooltip says so")
 
+-- ------------------------------------------------ killed again and again --
+-- Shifty (both targets) hits a guildmate, who dies: one more on his mark, the guild's counts joined.
+local function killedByShifty(c, victim, guid)
+  c.env.CombatLogGetCurrentEventInfo = function()
+    return 0, "SWING_DAMAGE", false, "Player-1-S", "Itz Shifty", 0x548, 0, guid, victim, 0x511
+  end
+  c.fire("COMBAT_LOG_EVENT_UNFILTERED")
+  c.fire("PLAYER_DEAD")
+end
+local KOS_ICON, DREAD_ICON = "Interface\\AddOns\\FantasyForce\\Media\\Kos", "Interface\\AddOns\\FantasyForce\\Media\\KosDread"
+killedByShifty(A, "Azujin Rimetusk", "Player-1-A")
+killedByShifty(A, "Azujin Rimetusk", "Player-1-A")
+killedByShifty(B, "Grukka Bonesaw", "Player-1-B")
+killedByShifty(B, "Grukka Bonesaw", "Player-1-B")
+check(A.db().kos["itz shifty"].kills["Azujin Rimetusk"] == 2, "each death counts on the mark")
+run(10)
+for _, c in ipairs({ A, B }) do
+  local m = c.db().kos["itz shifty"]
+  check(m.kills["Azujin Rimetusk"] == 2 and m.kills["Grukka Bonesaw"] == 2 and m.reason == "ganks lowbies at the crossroads",
+    "deaths told at the same moment both count, for everyone: " .. c.name)
+end
+check(kosA.frames.target.icon._texture == KOS_ICON and not said(A, "dread skull"), "four kills: still the plain skull")
+killedByShifty(A, "Azujin Rimetusk", "Player-1-A")
+local badge5 = kosA.frames.target
+check(badge5.icon._texture == DREAD_ICON and math.abs(badge5._w - 28 * 1.15) < 0.01, "the fifth: the dread skull, bigger")
+check(said(A, "has now killed guildmates 5 times"), "and chat says so")
+run(10)
+check(kosB.frames.target.icon._texture == DREAD_ICON and said(B, "has now killed guildmates 5 times"),
+  "the guildmate's badge turns too")
+B.tooltip._lines = {}
+B.ttPost(B.tooltip)
+check(FakeGame.serialize(B.tooltip._lines):find("Killed guildmates 5 times: Azujin Rimetusk 3, Grukka Bonesaw 2", 1, true),
+  "the tooltip says who he killed")
+
 -- ------------------------------------------------ attacked by someone --
 A.env.CombatLogGetCurrentEventInfo = function()
   return 0, "SWING_DAMAGE", false, "Player-1-R", "Sneaky", 0x548, 0, "Player-1-A", "Azujin Rimetusk", 0x511
@@ -180,9 +237,13 @@ check(shown(toast), "being attacked shows the notice")
 check(toast.title._text:find("Attacked by", 1, true) and toast.title._text:find("Sneaky Stabsworth", 1, true),
   "naming the attacker by the fuller name")
 check(said(A, "/ff kos last"), "and chat says how to mark them")
+A.fire("PLAYER_DEAD")
+check(toast.title._text:find("Killed by", 1, true) and toast.title._text:find("Sneaky Stabsworth", 1, true),
+  "dying to them says Killed by")
 FakeGame.click(A, toast.mark)
 local ks = A.db().kos["sneaky stabsworth"]
 check(ks and ks.state == "kos" and ks.class == "ROGUE" and ks.race == "Human" and ks.guid == "Player-1-R", "Mark KOS marks them")
+check(ks.kills and ks.kills["Azujin Rimetusk"] == 1, "with the kill from before they were marked")
 local lines = #A.chat
 A.fire("COMBAT_LOG_EVENT_UNFILTERED")
 check(not said(A, "Attacked by Sneaky") or #A.chat == lines + 1, "a marked attacker is no new offer")
@@ -265,6 +326,7 @@ B.slash("kos clear itz shifty")
 check(B.db().kos["itz shifty"].state == "cleared" and not shown(kosB.frames.target), "clearing takes the badge off")
 run(10)
 check(A.db().kos["itz shifty"].state == "cleared", "the clear reaches the marker")
+check(S.killCount(A.db().kos["itz shifty"]) == 5, "a clear keeps the kills")
 
 -- ------------------------------------------------- someone logs in late --
 local C = mk("Mira Dawnfeather", "PRIEST", "Player-1-C")
@@ -274,3 +336,47 @@ local kc = C.db().kos
 check(kc["sneaky stabsworth"] and kc["sneaky stabsworth"].state == "kos", "a late login is sent the marks")
 check(kc["itz shifty"] and kc["itz shifty"].state == "cleared", "and the clears")
 check(not said(C, "marked Sneaky"), "old marks passed on at login don't announce themselves")
+
+-- ------------------------------------------------ Forever's controller interface --
+-- The game's controller code (GamepadMode) must never run from inside the addon's: in the game's menus, in a frame
+-- made inside one of its windows, or by the game's Escape list. With it, the addon adds no menu lines, keeps its
+-- skull and mark button out of the game's unit frames, and closes its window on Escape by a binding of its own.
+local M = mk("Mouse Player", "MAGE", "Player-1-M", { menus = true })
+M.fire("PLAYER_LOGIN")
+check(M.menus.MENU_UNIT_TARGET and #M.menus.MENU_UNIT_TARGET == 1, "without it, the target's menu gets the mark line")
+
+local P = mk("Pad Player", "ROGUE", "Player-1-P", { menus = true, gamepad = true })
+local blocked = {}
+local watch = P.env.CreateFrame("Frame")
+watch:RegisterEvent("ADDON_ACTION_BLOCKED")
+watch:SetScript("OnEvent", function(_, _, _, what) blocked[#blocked + 1] = what end)
+P.fire("PLAYER_LOGIN")
+check(next(P.menus) == nil, "with it, no game menu gets a line")
+
+setTarget(P, SHIFTY)
+P.fire("PLAYER_TARGET_CHANGED")
+local badge = P.ns.ff.kos.frames.target
+check(badge:GetParent() == P.env.UIParent and badge.markButton:GetParent() == P.env.UIParent,
+  "the skull and the mark button are the addon's own frames, not the target frame's")
+check(badge._points[1].rel == P.env.TargetFrame.portrait and badge.markButton._points[1].rel == P.env.TargetFrame.portrait,
+  "laid over its portrait")
+check(shown(badge.markButton), "the mark button still shows on an unmarked enemy")
+
+P.slash("pvp")
+local win = P.ns.ff.panel.frame
+check(win:IsShown(), "the window opens")
+for _, n in ipairs(P.env.UISpecialFrames) do check(n ~= win:GetName(), "it isn't in the game's Escape list") end
+check(P.keyCommand("ESCAPE") == "CLICK " .. win:GetName() .. "Escape:LeftButton", "Escape is bound to close it while it's open")
+FakeGame.pressEscape(P)
+check(not win:IsShown() and P.keyCommand("ESCAPE") == nil, "Escape closes it, and the key goes back to the game")
+P.slash("pvp")
+P.fire("PLAYER_REGEN_DISABLED") -- just before the lockdown
+P.combat = true
+check(win:IsShown() and P.keyCommand("ESCAPE") == nil, "a fight gives Escape back to the game at its start")
+win:Hide() -- its X
+P.combat = false
+P.fire("PLAYER_REGEN_ENABLED")
+check(P.keyCommand("ESCAPE") == nil, "closed in the fight, the key stays the game's after it")
+P.slash("pvp")
+check(P.keyCommand("ESCAPE") ~= nil, "and opened again, Escape closes it again")
+check(#blocked == 0, "nothing the addon did was blocked: " .. table.concat(blocked, ", "))

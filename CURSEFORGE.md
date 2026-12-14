@@ -1,0 +1,74 @@
+# Fantasy Force
+
+**A guild window for World of Warcraft: Forever.** It shows your guild's bank, who can craft what, and every guildmate's main and alts. It keeps a shared kill-on-sight list of enemy players, and it can rewrite your chat in your race's accent. Open it anywhere with `/ff` or the minimap button.
+
+Fantasy Force was made for the Horde guild of the same name, but it works in **any guild**. Each feature gets better as more of your guild installs it, because the addon shares information only with guildmates who also run it. It uses the guild's hidden addon channel and never whispers, public channels or other guilds.
+
+---
+
+## What it does in game
+
+### 🏦 Guild bank, from anywhere
+Forever has no guild bank, so most guilds keep a **bank alt**. Type `/ff bankalt` on that character and its bags and bank are shared with the whole guild.
+- Any guildmate can browse the bank at any time, even when the bank alt is offline. Items are sorted into categories (Consumables, Trade Goods, Armor, Weapons, Recipes...) and can be sorted by name, rarity, level or count, or shown as a grid of bag slots.
+- Each item shows how many there are, where they are (Bags 12, Bank 38) and what changed since the last scan ("+20 since 2 days ago").
+- **Ask** opens a whisper to the bank alt with the item already linked, so asking for gear takes one click.
+- The **Mine** view adds up the bags and banks of every character on your account, so you can see which alt holds your Thorium Bars without logging in to each one. Mine is private and is never shared.
+
+### 🔨 Crafting: who can make what
+Open each of your professions once and the addon shares your recipes with the guild.
+- Browse every recipe anyone in the guild knows, grouped by profession and searchable by recipe or crafter.
+- Each recipe shows its reagents and **everyone who can make it**: online crafters first, with their skill level, a green dot when someone is online, and a **Whisper** button. If a crafter is offline but on an alt, the whisper goes to the alt.
+- **Craft requests:** ask the guild for something in three steps: pick the recipe, pick a crafter (or "anyone who can make it"), and set the quantity and whether you have the mats. Crafters who can make it get a small notice on screen ("Craft request: [Thorium Grenade] x10 from Grukka"). A crafter takes the job with **I'll make it**, and you're told when it's taken and when it's done. Requests reach crafters who log in later and expire after 7 days. Notices wait until you're out of combat.
+
+### 👥 Guild roster with mains and alts
+- A full guild list grouped by **main with its alts underneath**, with columns for role (Tank, Healer, DPS), class, level and rank. Filter by online, class, role or rank.
+- Hover a name for professions and skill, zone or last seen, public note, and officer note (if your rank can see it). Click to whisper.
+- **Mains in guild chat:** when a guildmate talks on an alt, your chat shows their main in front: `(Morwen) anyone up for Strat?`. Their message isn't changed for anyone else. Turn it off with `/ff tags off`.
+- Hover a guildmate in the world and the tooltip adds "Alt of Morwen", or "Alts: Bob (60), Jim (42)", plus their professions.
+- Set your main with `/ff main`. Until you do, the addon uses your highest-level character.
+
+### 💀 Kill on sight (world PvP)
+Keep a guild-wide list of the enemy players who keep ganking you.
+- **Mark someone:** target them and type `/ff kos`, or `/ff kos Itz Shifty - ganks lowbies at the Crossroads` to mark by name with a reason. You can also use a key binding or the PvP tab.
+- **Get attacked:** when an enemy player hits you, a notice appears ("Attacked by Itz Shifty", with level, race, class and guild) and its **Mark KOS** button works during the fight. `/ff kos last` marks whoever attacked you last. Battlegrounds, arenas and duels are ignored.
+- **See them coming:** every guildmate with the addon sees a **red skull** on that player's portrait and nameplate. The tooltip says who marked them and why. The first time a marked player shows up, a chat warning plays with the raid warning sound: *"Kill on sight: Itz Shifty (32 Night Elf Druid, <DYNASTY>) is here: ganker"*.
+- The PvP tab lists who attacked you this session and the guild's full KOS list, searchable by name, guild, reason or who marked them.
+
+### 🗣️ Race accents (just for fun)
+Talk like your race. Choose **Troll, Orc, Tauren, Forsaken** or **Skyborne**, in **Light** (a few words swapped) or **Thick** (more words, and now and then a closing line like *"Ya mon!"*, *"Lok'tar!"* or *"Walk with the Earth Mother."*).
+- "Hello, are you going to the dungeon?" becomes "Hey mon, are ya goin' to da dungeon?"
+- Press **Shift+Enter** to type a line in your accent. Your normal chat box is never touched, so regular chat and slash commands work exactly as before.
+- Item links, player names, numbers, raid icons and web addresses are never changed.
+- The mail window gets an **Accent** button that rewrites your letter. `/troll <message>` sends a single message in troll.
+
+### 📋 Raid records
+While you're in a raid, the addon records attendance, boss kills with who was present, and epic loot (or rares too, with `/ff loot rare`). It keeps the last 60 raids.
+
+---
+
+## Fantasy Force members: the guild website
+The addon also saves your characters (level, class, race, spec, professions, recipes and roles) to its saved-variables file. The **Website** tab (`/ff site`) walks you through bringing that file to the Fantasy Force guild website in three steps, which fills in your roster entry, professions and characters for you. Members of other guilds can skip this tab; everything else works without it.
+
+---
+
+## Good to know
+- **No chat spam.** Guild sharing is limited to about one short message a second, so it can't flood the channel or disconnect you.
+- **Officer notes are never saved or shared.**
+- Your own bags and banks stay private unless that character is the bank alt.
+- Recipes only appear after you open each profession window once. The game only lists recipes while that window is open.
+- Built for WoW: Forever's "First Last" character names.
+
+## Commands
+| Command | What it does |
+|---|---|
+| `/ff` | Open or close the window |
+| `/ff bank` · `/ff crafts` · `/ff guild` · `/ff pvp` | Open a specific tab |
+| `/ff kos` · `/ff kos <name> - <reason>` · `/ff kos last` | Mark a player kill on sight |
+| `/ff kos clear <name>` | Remove a mark |
+| `/ff main` | Make this character your main |
+| `/ff bankalt` | Make this character the guild bank alt |
+| `/ff tags off/on` | Hide or show mains in guild chat |
+| `/ff minimap off/on` | Hide or show the minimap button |
+| `/accent` · `/accent troll` · `/accent thick` | Turn on or set up your accent |
+| `/ff help` | List every command in game |

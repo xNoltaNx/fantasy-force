@@ -613,7 +613,17 @@ function FakeGame.newClient(o)
   env.Minimap:SetPoint("CENTER", env.UIParent, "TOPRIGHT", -mm.x, -mm.y)
   env.Minimap._strata, env.Minimap._level = "LOW", 2
   env.UISpecialFrames = {}
-  client.tooltip = gameFrame(mock("GameTooltip", "GameTooltip", env.UIParent))
+  -- opts.gamepad: Forever's controller interface (GamepadMode) is in the game. opts.menus: the game's right-click
+  -- menus take addon lines (Menu.ModifyMenu); client.menus[tag] = { callbacks }.
+  if o.gamepad then env.GamepadMode = { FrameControlsManager = { shownFrames = {} } } end
+  client.menus = {}
+  if o.menus then
+    env.Menu = { ModifyMenu = function(tag, fn)
+      client.menus[tag] = client.menus[tag] or {}
+      table.insert(client.menus[tag], fn)
+    end }
+  end
+  client.tooltip =gameFrame(mock("GameTooltip", "GameTooltip", env.UIParent))
   client.tooltip._shown = false
   client.tooltip._strata = "TOOLTIP"
   env.GameTooltip = client.tooltip
@@ -658,6 +668,16 @@ function FakeGame.newClient(o)
       error("ClearOverrideBindings is blocked in combat", 2)
     end
     client.overrides[owner] = nil
+  end
+  -- a key clicking a button by name: "CLICK name:LeftButton", as the game writes it
+  env.SetOverrideBindingClick = function(owner, _, key, buttonName, mouseButton)
+    if client.combat and fromAddon(2) then
+      client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SetOverrideBindingClick()")
+      error("SetOverrideBindingClick is blocked in combat", 2)
+    end
+    client.overrides[owner] = client.overrides[owner] or {}
+    client.overrides[owner][key] = "CLICK " .. tostring(buttonName) .. ":" .. (mouseButton or "LeftButton")
+    client.bindingChanges = (client.bindingChanges or 0) + 1
   end
   -- What a key does now: an override first, else the player's binding.
   function client.keyCommand(key)
@@ -1038,8 +1058,16 @@ function FakeGame.click(client, f, button)
   if s then s(f, button or "LeftButton", false) end
 end
 
--- Escape: the game hides the shown frames named in UISpecialFrames.
+-- Escape: an override binding of the key clicks its button; else the game hides the shown frames named in
+-- UISpecialFrames.
 function FakeGame.pressEscape(client)
+  local command = client.keyCommand("ESCAPE")
+  local target, button = tostring(command or ""):match("^CLICK (.-):(.*)$")
+  if target then
+    for _, x in pairs(client.frames) do
+      if x._name == target then FakeGame.click(client, x, button) return true end
+    end
+  end
   local closed = false
   -- a shown frame taking keys (OnKeyDown) gets Escape first; one that stops it propagating keeps it
   for id = client.nextId, 1, -1 do
