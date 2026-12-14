@@ -335,7 +335,7 @@ end
 A.slash("guild") A.slash("pvp")
 check(A.ns.ff.panel.current == "Kos", "/ff pvp opens it too")
 local names = {}
-for _, d in ipairs(view.items) do names[#names + 1] = d.header or (d.mark and d.mark.name) or (d.attacker and d.attacker.name) end
+for _, d in ipairs(view.items) do names[#names + 1] = (d.header and d.cat) or(d.mark and d.mark.name) or (d.attacker and d.attacker.name) end
 check(table.concat(names, ",") == "Attacked you,Duelo Fireborn,Kill on sight,Bob Loblaw,Sneaky Stabsworth,Itz Shifty"
   or table.concat(names, ",") == "Attacked you,Duelo Fireborn,Kill on sight,Sneaky Stabsworth,Bob Loblaw,Itz Shifty", "it lists the marks: " .. table.concat(names, ","))
 

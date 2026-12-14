@@ -25,6 +25,7 @@ function runLua(testFile: string): string | null {
   lua.lua_newtable(L);
   files.forEach((f, i) => { lua.lua_pushstring(L, to_luastring(read(join(addon, f)))); lua.lua_rawseti(L, -2, i + 1); });
   lua.lua_setglobal(L, to_luastring('ADDON_SOURCES'));
+  setStr('BINDINGS_XML', read(join(addon, 'Bindings.xml')));
   const src = to_luastring(read(join(here, testFile)));
   if (lauxlib.luaL_loadbuffer(L, src, null, to_luastring('@' + testFile)) !== lua.LUA_OK || lua.lua_pcall(L, 0, 0, 0) !== lua.LUA_OK) {
     return lua.lua_tojsstring(L, -1);

@@ -30,10 +30,10 @@ Open each of your professions once and the addon shares your recipes with the gu
 
 ### 💀 Kill on sight (world PvP)
 Keep a guild-wide list of the enemy players who keep ganking you.
-- **Mark someone:** target them and type `/ff kos`, or `/ff kos Itz Shifty - ganks lowbies at the Crossroads` to mark by name with a reason. You can also use a key binding or the Marked tab.
-- **Get attacked:** when an enemy player hits you, a notice appears ("Attacked by Itz Shifty", with level, race, class and guild) and its **Mark KOS** button works during the fight. `/ff kos last` marks whoever attacked you last. Battlegrounds, arenas and duels are ignored.
+- **Mark someone:** target them and type `/ff kos`, or `/ff kos Itz Shifty - ganks lowbies at the Crossroads` to mark by name with a reason. You can also use a key binding or the Marked tab. Only enemies can be marked.
+- **Get attacked:** when an enemy player hits you, a notice appears ("Attacked by Itz Shifty", with level, race, class and guild) and its **Mark KOS** button works during the fight. `/ff kos last` or its key marks whoever attacked you last. Drag the notice where you like; clicks elsewhere on it go through to the world. Battlegrounds, arenas and duels are ignored.
 - **See them coming:** every guildmate with the addon sees a **red skull** on that player's portrait and nameplate. The tooltip says who marked them and why. The first time a marked player shows up, a chat warning plays with the raid warning sound: *"Kill on sight: Itz Shifty (32 Night Elf Druid, <DYNASTY>) is here: ganker"*.
-- The Marked tab lists who attacked you this session, the guild's full KOS list and its toxic list, searchable by name, guild, reason or who marked them.
+- The Marked tab lists who attacked you this session, the guild's full KOS list and its toxic list, searchable by name, guild, reason or who marked them. Click a player to see the details, edit the reason, or mark or clear them.
 
 ### ☣️ Toxic players
 Mark the ninja looters, scammers and gold sellers, of either faction, with `/ff toxic` (or `/ff toxic Jerk Face - ninja looter`).

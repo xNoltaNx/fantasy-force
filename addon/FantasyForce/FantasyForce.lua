@@ -2450,6 +2450,26 @@ function ui.saveWindow(f, key)
   db.windows[key] = { point = point, relPoint = relPoint, x = x, y = y, scale = s ~= 1 and s or nil }
 end
 
+-- A notice moved by its title line: a handle over it, the only part of the notice besides its buttons that takes
+-- the mouse (clicks elsewhere go through to the world). onStop keeps where it was dropped.
+function ui.dragHandle(f, title, width, onStop)
+  local h = newFrame("Frame", nil, f)
+  if not h then return nil end
+  f:SetMovable(true)
+  try(f.SetDontSavePosition, f, true)
+  h:SetSize(width, 18)
+  h:SetPoint("TOPLEFT", title, "TOPLEFT", 0, 3)
+  h:EnableMouse(true)
+  h:RegisterForDrag("LeftButton")
+  h:SetScript("OnDragStart", function() f:StartMoving() end)
+  h:SetScript("OnDragStop", function()
+    f:StopMovingOrSizing()
+    pcall(onStop)
+  end)
+  ui.tip(h, "Drag to move")
+  return h
+end
+
 ui.SCALE_MIN, ui.SCALE_MAX = 0.6, 1.5
 function ui.clampScale(s) return math.max(ui.SCALE_MIN, math.min(ui.SCALE_MAX, num(s, 1))) end
 
@@ -5370,7 +5390,7 @@ local COMMANDS = {
   { "/ff crafts", "Who can make what" },
   { "/ff guild", "Guildmates and their alts" },
   { "/ff marked", "Who attacked you, and the kill-on-sight and toxic lists" },
-  { "/ff kos", "Mark your target kill on sight (no target: the Marked tab)" },
+  { "/ff kos", "Mark your target kill on sight (no enemy targeted: the Marked tab)" },
   { "/ff kos last", "Mark the last enemy player who attacked you" },
   { "/ff kos <name>", "Mark a player by name; add \" - why\" for a reason" },
   { "/ff kos clear <name>", "Clear a mark (no name: your target's)" },
@@ -5429,8 +5449,8 @@ end
 
 local cmd = {}
 -- the Marked tab: kill-on-sight and toxic marks, and who attacked you (filled in the kill-on-sight section)
-local kosView = { key = "Kos", nameWidth = 260, noFilters = true, rightClick = true, searchWidth = 200,
-  emptyWidth = 420 }
+local kosView = { key = "Kos", nameWidth = 260, noFilters = true, searchWidth = 200, emptyWidth = 400,
+  rightInset = 262, pickKey = "kosPick", collapsed = {}, decorate = ui.decorateRow }
 -- TOP: where the pages start, below the title bar and the portrait (nothing sits under the portrait), as in
 -- the game's own portrait windows (their inset starts 60 down)
 local panel = { pages = {}, tabs = {}, W = 760, H = 528, TOP = -62,
@@ -5770,6 +5790,13 @@ function panel.makeOptions(page)
   o.alertSound = ui.check(page, 300, -142, "Alert sound", function(on)
     if on then initDB().alertSound = nil else initDB().alertSound = false end
   end, "A soft sound with the notice.")
+  o.kosAlerts = ui.check(page, 440, -142, "Kill-on-sight alerts", function(on)
+    if on then initDB().kosAlerts = nil else initDB().kosAlerts = false end
+  end, "A chat line and a warning sound when a marked player is near, and the chat line and notice when an enemy "
+    .. "player attacks you. The skulls still show without them.")
+  o.titheTips = ui.check(page, 600, -142, "Tithe tooltips", function(on)
+    if on then initDB().titheTips = nil else initDB().titheTips = false end
+  end, "Item tooltips say who the guild is saving an item for.")
 
   heading(-180, "Accent")
   o.accent = ui.choiceRow(page, 16, -202, { { "off", "Off" }, { "auto", "Auto", "Your race's accent." }, { "troll", "Troll" },
@@ -5836,6 +5863,8 @@ function panel.refreshOptions()
   setChecked(o.tags, db.tags ~= false)
   setChecked(o.alerts, db.requestAlerts ~= false)
   setChecked(o.alertSound, db.alertSound ~= false)
+  setChecked(o.kosAlerts, db.kosAlerts ~= false)
+  setChecked(o.titheTips, db.titheTips ~= false)
   if o.alertSound then try(db.requestAlerts ~= false and o.alertSound.Enable or o.alertSound.Disable, o.alertSound) end
   local A = accentApi()
   local status = ""
@@ -6273,11 +6302,12 @@ end
 function asks.toastFrame(i)
   local f = asks.toastFrames[i]
   if f then return f end
-  f = newFrame("Button", "FantasyForceToast" .. i, UIParent, "BackdropTemplate") or newFrame("Button", "FantasyForceToastB" .. i, UIParent)
+  f = newFrame("Frame", "FantasyForceToast" .. i, UIParent, "BackdropTemplate") or newFrame("Frame", "FantasyForceToastB" .. i, UIParent)
   if not f then return nil end
   f:SetSize(300, 58)
   try(f.SetFrameStrata, f, "DIALOG")
   try(f.SetClampedToScreen, f, true)
+  try(f.EnableMouse, f, false)
   if f.SetBackdrop then
     pcall(f.SetBackdrop, f, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
       edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 32, edgeSize = 16,
@@ -6298,12 +6328,18 @@ function asks.toastFrame(i)
   f.text:SetWidth(230)
   f.text:SetJustifyH("LEFT")
   try(f.text.SetWordWrap, f.text, false)
-  try(f.RegisterForClicks, f, "LeftButtonUp", "RightButtonUp")
-  f:SetScript("OnClick", function(self, button)
-    if button ~= "RightButton" and self.alert then asks.openRequest(self.alert.kind ~= "made" and self.alert.id or nil) end
-    asks.dropToast(self)
-  end)
-  ui.tip(f, function() return f.alert and "Craft request" or nil end, "Click: open it. Right-click: dismiss.")
+  f.handle = ui.dragHandle(f, f.title, 150, function() asks.toastsMoved(f) end)
+  f.open = ui.stockButton(f, 18)
+  if f.open then
+    f.open.text:SetText("Open")
+    f.open:SetWidth(52)
+    f.open:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, -6)
+    f.open:SetScript("OnClick", function()
+      if f.alert then asks.openRequest(f.alert.kind ~= "made" and f.alert.id or nil) end
+      asks.dropToast(f)
+    end)
+    ui.tip(f.open, "Open the request")
+  end
   -- The game's small close X in the top-right corner (the Director, 8 Nov: "show an x ... so you can close them").
   local close = newFrame("Button", nil, f, "UIPanelCloseButton")
   if close then
@@ -6352,18 +6388,42 @@ function asks.moreFrame()
   return f
 end
 
--- Puts the shown toasts in a column at the top of the screen, the "+N more" under them.
+-- Where the column starts: where it was last dragged to (FantasyForceDB.windows.CraftNotice), else the screen's top.
+function asks.toastHome()
+  local w = initDB().windows
+  local p = type(w) == "table" and w.CraftNotice
+  if type(p) == "table" and type(p.point) == "string" then
+    return p.point, p.relPoint or p.point, num(p.x, 0), num(p.y, 0)
+  end
+  return "TOP", "TOP", 0, asks.TOAST_TOP
+end
+
+-- One notice was dragged: the column moves with it, and starts there from now on.
+function asks.toastsMoved(f)
+  local left, top = try(f.GetLeft, f), try(f.GetTop, f)
+  if left and top then
+    for i, s in ipairs(asks.toastsShown) do
+      if s == f then
+        ui.state().CraftNotice = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = left, y = top + (i - 1) * asks.TOAST_GAP }
+      end
+    end
+  end
+  asks.layoutToasts()
+end
+
+-- Puts the shown toasts in a column, the "+N more" under them.
 function asks.layoutToasts()
+  local point, relPoint, x, y = asks.toastHome()
   for i, f in ipairs(asks.toastsShown) do
     f:ClearAllPoints()
-    f:SetPoint("TOP", UIParent, "TOP", 0, asks.TOAST_TOP - (i - 1) * asks.TOAST_GAP)
+    f:SetPoint(point, UIParent, relPoint, x, y - (i - 1) * asks.TOAST_GAP)
   end
   local m = asks.toastMore > 0 and asks.moreFrame() or asks.toastFrames.more
   if m then
     if asks.toastMore > 0 then
       m.text:SetText("+" .. asks.toastMore .. (asks.toastMore == 1 and " more request" or " more requests"))
       m:ClearAllPoints()
-      m:SetPoint("TOP", UIParent, "TOP", 0, asks.TOAST_TOP - #asks.toastsShown * asks.TOAST_GAP)
+      m:SetPoint(point, UIParent, relPoint, x, y - #asks.toastsShown * asks.TOAST_GAP)
       m:Show()
     else
       m:Hide()
@@ -6434,7 +6494,9 @@ end
 
 function asks.dropToast(f)
   f.alert, f.gen = nil, num(f.gen, 0) + 1
-  if GameTooltip and try(GameTooltip.IsOwned, GameTooltip, f) then hideTooltip() end -- its own tooltip goes with it
+  if GameTooltip and ((f.open and try(GameTooltip.IsOwned, GameTooltip, f.open))
+    or (f.handle and try(GameTooltip.IsOwned, GameTooltip, f.handle))) then hideTooltip() end -- its tooltip goes with it
+  try(f.StopMovingOrSizing, f) -- gone mid-drag, it lets go of the mouse
   f:Hide()
   for i, s in ipairs(asks.toastsShown) do
     if s == f then table.remove(asks.toastsShown, i) break end
@@ -6486,6 +6548,19 @@ kos.plates = setmetatable({}, { __mode = "k" })
 function kos.alertsOn() return initDB().kosAlerts ~= false end
 
 -- A mark's kills, all told; whether it has earned the dread skull; its skull, as a texture and in a line of text.
+-- "5 hours ago", in whole words.
+function kos.when(t)
+  t = num(t, 0)
+  if t <= 0 then return "never" end
+  local s = time() - t
+  if s < 60 then return "just now" end
+  local n, unit
+  if s < 3600 then n, unit = floor(s / 60), "minute"
+  elseif s < 86400 then n, unit = floor(s / 3600), "hour"
+  else n, unit = floor(s / 86400), "day" end
+  return n .. " " .. unit .. (n == 1 and "" or "s") .. " ago"
+end
+
 function kos.kills(k) return Sync and Sync.killCount(k) or 0 end
 function kos.dread(k) return kos.kills(k) >= kos.DREAD_KILLS end
 function kos.iconOf(k) return kos.dread(k) and kos.ICON_DREAD or kos.ICON end
@@ -6542,7 +6617,8 @@ function kos.unitInfo(unit)
   local level = num(try(UnitLevel, unit), 0)
   local guild = try(GetGuildInfo, unit)
   local guid = try(UnitGUID, unit)
-  return { name = name, class = type(class) == "string" and class ~= "" and class or nil,
+  local side, mine = try(UnitFactionGroup, unit), try(UnitFactionGroup, "player")
+  return { otherSide = side and mine and side ~= mine or false, name = name, class = type(class) == "string" and class ~= "" and class or nil,
     race = type(race) == "string" and race ~= "" and race or nil, level = level > 0 and level or nil,
     guild = type(guild) == "string" and guild ~= "" and guild or nil,
     guid = type(guid) == "string" and guid ~= "" and guid or nil,
@@ -6569,6 +6645,12 @@ function kos.refuse(info)
     if type(m) == "table" and m.name == name then return name .. " is in " .. guild .. "." end
   end
   return nil
+end
+
+-- Whether a player may be marked kill on sight: one you can attack, or of the other faction (who can't be just now
+-- when they aren't flagged for PvP). A name alone (typed, or from the pane) says nothing either way: allowed.
+function kos.enemy(info)
+  return info.hostile ~= false or info.otherSide == true
 end
 
 -- "Itz Shifty (32 Night Elf Druid, <Dynasty>)", whatever of that is known.
@@ -6793,7 +6875,7 @@ function kos.updateUnit(unit)
     local mb = b.markButton
     if mb then
       kos.over(mb, b.host)
-      if not k and info and info.hostile and not kos.refuse(info) then mb:Show() else mb:Hide() end
+      if not k and info and kos.enemy(info) and not kos.refuse(info) then mb:Show() else mb:Hide() end
     end
   end
   if k then kos.spotted(k, info) end
@@ -6955,6 +7037,7 @@ function kos.attacked(guid, name, unit)
       race = type(race) == "string" and race ~= "" and race or nil }
   end
   if kos.refuse(info) then return end
+  info.hostile = true -- they attacked you, whatever the game says of them this moment
   local now = time()
   info.at = now
   for i, a in ipairs(kos.attackers) do
@@ -7003,8 +7086,13 @@ function kos.toastFrame()
   f:SetSize(320, 64)
   try(f.SetFrameStrata, f, "DIALOG")
   try(f.SetClampedToScreen, f, true)
-  f:SetPoint("TOP", UIParent, "TOP", 0, -130)
-  try(f.EnableMouse, f, true)
+  local pos = type(initDB().windows) == "table" and initDB().windows.KosNotice
+  if type(pos) == "table" and type(pos.point) == "string" then
+    f:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, num(pos.x, 0), num(pos.y, 0))
+  else
+    f:SetPoint("TOP", UIParent, "TOP", 0, -130)
+  end
+  try(f.EnableMouse, f, false) -- only the title line and the buttons: the world behind stays clickable
   if f.SetBackdrop then
     pcall(f.SetBackdrop, f, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
       edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 32, edgeSize = 16,
@@ -7023,6 +7111,7 @@ function kos.toastFrame()
   f.title:SetWidth(232)
   f.title:SetJustifyH("LEFT")
   try(f.title.SetWordWrap, f.title, false)
+  f.handle = ui.dragHandle(f, f.title, 210,function() ui.saveWindow(f, "KosNotice") end)
   f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 58, -31)
   f.text:SetWidth(150)
@@ -7058,6 +7147,7 @@ end
 
 -- Offers to mark an attacker: the notice (once per attacker a minute, a kill always) and one chat line.
 function kos.offer(a, how)
+  if not kos.alertsOn() then return end -- /ff kos last and its key still know who it was
   local id, now = a.guid or a.name, time()
   if how ~= "killed" and kos.offered[id] and now - kos.offered[id] < 60 then return end
   kos.offered[id] = now
@@ -7081,6 +7171,11 @@ end
 function kos.markInfo(info, reason)
   local why = kos.refuse(info)
   if why then return "can't mark " .. str(info.name) .. ": " .. why end
+  -- a mark already made takes a new reason however they stand now
+  local old = Sync and kos.marks()[Sync.kosKey(str(info.name))]
+  if not (type(old) == "table" and old.state == "kos") and not kos.enemy(info) then
+    return str(info.name) .. " isn't an enemy."
+  end
   local k, new = kos.mark(info, reason)
   if not k then return "who? /ff kos <name> marks a player by name." end
   if not new then
@@ -7112,7 +7207,8 @@ function kos.command(rest)
   end
   local lower = text:lower()
   if text == "" then
-    if try(UnitIsPlayer, "target") or reason then return kos.markTarget(reason) end
+    local target = kos.unitInfo("target")
+    if (target and not target.me and kos.enemy(target)) or reason then return kos.markTarget(reason) end
     panel.toggle("Kos")
     return nil
   elseif lower == "last" then
@@ -7130,9 +7226,10 @@ function kos.command(rest)
     end
     return #list > 15 and ("  +" .. (#list - 15) .. " more: /ff kos") or nil
   elseif lower == "alerts on" or lower == "alerts off" then
-    initDB().kosAlerts = lower == "alerts off" and false or nil
-    return lower == "alerts on" and "a marked player in sight says so in chat, with a warning sound."
-      or "marked players no longer say so in chat (the skulls still show)."
+    if lower == "alerts off" then initDB().kosAlerts = false else initDB().kosAlerts = nil end
+    ui.changed()
+    return lower == "alerts on" and "a marked player in sight says so in chat, with a warning sound, and an attack offers to mark them."
+      or "no more kill-on-sight alerts: not for marked players in sight, not when you're attacked (the skulls still show)."
   elseif lower == "help" then
     ui.printHelp("/ff kos")
     return nil
@@ -7165,6 +7262,20 @@ function FantasyForce_MarkTarget()
 end
 BINDING_NAME_FANTASYFORCE_KOS = "Mark target kill on sight"
 
+-- The key binding: /ff kos last.
+function FantasyForce_MarkLast()
+  pcall(function()
+    print_(kos.command("last"))
+  end)
+end
+BINDING_NAME_FANTASYFORCE_KOSLAST = "Mark last attacker kill on sight"
+
+-- The key binding: the window, open or closed.
+function FantasyForce_ToggleWindow()
+  pcall(panel.toggle)
+end
+BINDING_NAME_FANTASYFORCE_OPEN = "Open Fantasy Force"
+
 -- The game's own right-click menus (target, focus, enemy players), on clients with the menu API that lets addons
 -- add to them; older clients' menus can't be touched without breaking the game's own, so they don't get it.
 -- Nor does Forever (ui.padClient): our lines are built inside the game's opening of the menu, which there also hands
@@ -7183,7 +7294,7 @@ function kos.hookMenus()
         root:CreateDivider()
         if k then
           root:CreateButton("Clear kill on sight", function() print_(kos.command("clear " .. k.name)) end)
-        else
+        elseif kos.enemy(info) then
           root:CreateButton("Mark kill on sight", function() print_(kos.markInfo(info)) end)
         end
         local t = toxic.find(info.name, info.class, info.guid)
@@ -7423,7 +7534,8 @@ end
 BINDING_NAME_FANTASYFORCE_TOXIC = "Mark target toxic"
 
 -- ---------------------------------------------------------- the Marked tab --
--- Who attacked you this session and isn't marked (click to mark), then everyone marked, newest first.
+-- Who attacked you this session and isn't marked, then everyone marked, newest first; the picked one on the right,
+-- with what can be done (all by plain clicks, so a controller can too).
 
 -- The marks in force matching a search, newest first.
 function kosView.marks(search)
@@ -7445,43 +7557,43 @@ end
 function kosView.build(w)
   local search = searchText(w)
   local out = { rows = {}, filters = {}, empty = "Nobody is kill on sight yet.\n\nTarget an enemy player and press "
-    .. "Mark target (or type /ff kos). When one attacks you, a notice offers Mark KOS." }
+    .. "the skull button above (or type /ff kos). When one attacks you, a notice offers Mark KOS." }
+  w.entries = {} -- every entry by key, those under a folded heading too (the picked one stays picked)
+  local function section(title, key, entries)
+    if #entries == 0 then return end
+    out.rows[#out.rows + 1] = { header = true, cat = title, count = #entries, collapsed = w.collapsed[title], key = key }
+    for _, e in ipairs(entries) do
+      w.entries[e.key] = e
+      if not w.collapsed[title] then out.rows[#out.rows + 1] = e end
+    end
+  end
   local fresh = {}
   for _, a in ipairs(kos.attackers) do
     if not kos.find(a.name, a.class, a.guid) and (search == "" or a.name:lower():find(search, 1, true)) then
-      fresh[#fresh + 1] = a
+      fresh[#fresh + 1] = { attacker = a, key = "a:" .. (a.guid or a.name) }
     end
   end
-  if #fresh > 0 then
-    out.rows[#out.rows + 1] = { header = "Attacked you", key = "h:a" }
-    for _, a in ipairs(fresh) do out.rows[#out.rows + 1] = { attacker = a, key = "a:" .. (a.guid or a.name) } end
-  end
-  local list = kosView.marks(search)
-  if #list > 0 then
-    out.rows[#out.rows + 1] = { header = "Kill on sight", key = "h:k" }
-    for _, k in ipairs(list) do out.rows[#out.rows + 1] = { mark = k, key = "k:" .. Sync.kosKey(k.name) } end
-  end
-  local tox = toxic.list(search)
-  if #tox > 0 then
-    out.rows[#out.rows + 1] = { header = "Toxic", key = "h:t" }
-    for _, k in ipairs(tox) do out.rows[#out.rows + 1] = { toxic = k, key = "t:" .. Sync.kosKey(k.name) } end
-  end
+  section("Attacked you", "h:a", fresh)
+  local marked = {}
+  for _, k in ipairs(kosView.marks(search)) do marked[#marked + 1] = { mark = k, key = "k:" .. Sync.kosKey(k.name) } end
+  section("Kill on sight", "h:k", marked)
+  local tox = {}
+  for _, k in ipairs(toxic.list(search)) do tox[#tox + 1] = { toxic = k, key = "t:" .. Sync.kosKey(k.name) } end
+  section("Toxic", "h:t", tox)
   if #out.rows == 0 and search ~= "" then out.empty = "Nothing matches." end
   local total, toxicCount = kos.index().count, toxic.index().count
   out.footer = total .. (total == 1 and " player" or " players") .. " kill on sight, " .. toxicCount .. " toxic, shared with the guild."
-    .. gameColor("GRAY", true) .. "   Shift-right-click a mark to clear it.|r"
   return out
 end
 
 function kosView.fill(w, row, d)
-  if d.header then
-    row.icon:SetTexture(nil)
-    row.label:SetText(gameColor("NORMAL", true) .. d.header .. "|r")
-    row.right:SetText("")
-    return
-  end
-  local p = d.mark or d.attacker or d.toxic
   try(row.icon.SetTexCoord, row.icon, 0, 1, 0, 1)
+  if d.header then return ui.fillHeader(row, d) end
+  local p = d.mark or d.attacker or d.toxic
+  row.icon:ClearAllPoints()
+  row.icon:SetPoint("LEFT", row, "LEFT", 14, 0)
+  row.label:SetTextColor(gameColor("HIGHLIGHT"))
+  if w.pick == d.key then row.sel:Show() else row.sel:Hide() end
   ui.classTexture(row.icon, p.class)
   if not p.class then row.icon:SetTexture(d.mark and kos.iconOf(p) or d.toxic and toxic.ICON or QUESTION_ICON) end
   local name = (p.class and classHex(p.class) or "") .. p.name .. (p.class and "|r" or "")
@@ -7489,17 +7601,16 @@ function kosView.fill(w, row, d)
   if d.toxic then name = toxic.ICON_TEXT .. " " .. name end
   if p.guild then name = name .. gameColor("GRAY", true) .. "  <" .. p.guild .. ">|r" end
   row.label:SetText(name)
+  -- the reason, or when it has none who marked them and when (the pane says all of it)
+  local when = gameColor("GRAY", true) .. str(p.by) .. ", " .. kos.when(p.added) .. "|r"
   if d.toxic then
-    local why = str(p.reason) ~= "" and (toxic.GREEN .. p.reason .. "|r  ") or ""
-    row.right:SetText(why .. gameColor("GRAY", true) .. str(p.by) .. ", " .. ago(p.added) .. "|r")
+    row.right:SetText(str(p.reason) ~= "" and (toxic.GREEN .. p.reason .. "|r") or when)
   elseif d.mark then
-    local why = str(p.reason) ~= "" and (p.reason .. "  ") or ""
     local n = kos.kills(p)
     local kills = n > 0 and (kos.RED .. n .. (n == 1 and " kill" or " kills") .. "|r  ") or ""
-    row.right:SetText(kills .. why .. gameColor("GRAY", true) .. str(p.by) .. ", " .. ago(p.added) .. "|r")
+    row.right:SetText(kills .. (str(p.reason) ~= "" and p.reason or when))
   else
-    row.right:SetText(gameColor("GRAY", true) .. (p.killed and "killed you " or "attacked you ") .. ago(p.at) .. "|r  "
-      .. kos.RED .. "Click: mark|r")
+    row.right:SetText(gameColor("GRAY", true) .. (p.killed and "killed you " or "attacked you ") .. kos.when(p.at) .. "|r")
   end
 end
 
@@ -7511,55 +7622,197 @@ function kosView.enter(w, row, d)
   try(tt.SetText, tt, kos.describe(p))
   if d.toxic then
     try(tt.AddLine, tt, toxic.ICON_TEXT .. " Toxic", 0.55, 1, 0.23)
-    try(tt.AddLine, tt, "Marked by " .. str(p.by) .. ", " .. ago(p.added), gameColor("HIGHLIGHT"))
+    try(tt.AddLine, tt, "Marked by " .. str(p.by) .. ", " .. kos.when(p.added), gameColor("HIGHLIGHT"))
     if str(p.reason) ~= "" then try(tt.AddLine, tt, p.reason, gameColor("NORMAL")) end
     try(tt.AddLine, tt, "You're warned when they whisper you, invite you or join your group.", gameColor("GRAY"))
-    try(tt.AddLine, tt, "Shift-right-click: clear the mark", gameColor("GRAY"))
   elseif d.mark then
     try(tt.AddLine, tt, "Kill on sight", 1, 0.19, 0.19)
-    try(tt.AddLine, tt, "Marked by " .. str(p.by) .. ", " .. ago(p.added), gameColor("HIGHLIGHT"))
+    try(tt.AddLine, tt, "Marked by " .. str(p.by) .. ", " .. kos.when(p.added), gameColor("HIGHLIGHT"))
     if str(p.reason) ~= "" then try(tt.AddLine, tt, p.reason, gameColor("NORMAL")) end
     local kills = kos.killsLine(p, true)
     if kills then try(tt.AddLine, tt, kills, 1, 0.6, 0.6, true) end
     if not kos.dread(p) then
       try(tt.AddLine, tt, "The dread skull at " .. kos.DREAD_KILLS .. " kills", gameColor("GRAY"))
     end
-    try(tt.AddLine, tt, "Shift-right-click: clear the mark", gameColor("GRAY"))
   else
     local times = num(p.kills, 0) > 1 and (" (" .. p.kills .. " times)") or ""
-    try(tt.AddLine, tt, (p.killed and "Killed you " or "Attacked you ") .. ago(p.at) .. times, gameColor("HIGHLIGHT"))
-    try(tt.AddLine, tt, "Click: mark kill on sight", gameColor("GREEN"))
+    try(tt.AddLine, tt, (p.killed and "Killed you " or "Attacked you ") .. kos.when(p.at) .. times, gameColor("HIGHLIGHT"))
   end
   try(tt.Show, tt)
 end
 
-function kosView.click(w, d, _, button)
-  if d.attacker and button ~= "RightButton" then
-    print_(kos.markInfo(d.attacker))
-  elseif d.mark and button == "RightButton" and shiftDown() then
-    print_(kos.command("clear " .. d.mark.name))
-  elseif d.toxic and button == "RightButton" and shiftDown() then
-    print_(toxic.command("clear " .. d.toxic.name))
-  end
+-- A click picks a player for the pane, or folds a heading.
+function kosView.click(w, d)
+  if d.header then return ui.toggleHeader(w, d) end
   hideTooltip()
-  pcall(ui.render, w)
+  ui.setPick(w, d.key)
 end
 
 function kosView.isEmpty() return kos.index().count == 0 and toxic.index().count == 0 end
 
+-- Picks the row the player now has (their mark's, or their attacker's) and redraws.
+function kosView.pickPlayer(w, prefix, name)
+  w.pick = prefix .. Sync.kosKey(name)
+  w.keepPick = true
+  pcall(ui.render, w)
+end
+
+-- The pane's buttons.
+function kosView.markKos(w, p)
+  print_(kos.markInfo(p))
+  kosView.pickPlayer(w, "k:", p.name)
+end
+
+function kosView.markToxic(w, p)
+  print_(toxic.markInfo(p))
+  kosView.pickPlayer(w, "t:", p.name)
+end
+
+function kosView.clear(w, p, list)
+  print_(list.command("clear " .. p.name))
+  pcall(ui.render, w)
+end
+
+-- Enter in the reason box: the same as /ff kos <name> - <reason> (or /ff toxic), for the guild.
+function kosView.saveReason(w, text)
+  local d = w.reasonBox.entry
+  if not d then return end
+  local list = d.mark and kos or toxic
+  local p = d.mark or d.toxic
+  local now = list.marks()[Sync.kosKey(p.name)]
+  if type(now) ~= "table" or (now.state ~= "kos" and now.state ~= "toxic") or str(now.reason) == Sync.cleanNote(text) then return end
+  print_(list.markInfo({ name = now.name }, text))
+  pcall(ui.render, w)
+end
+
+-- The picked player for the pane (ui.drawDetail's shape); reasonRow is the line the reason box lies over.
+function kosView.describe(w, d)
+  local p = d.mark or d.toxic or d.attacker
+  local who = kos.describe(p, true):sub(#p.name + 1):gsub("^ %(", ""):gsub("%)$", "")
+  local lines = {}
+  local function add(line) lines[#lines + 1] = line end
+  local function button(label, tip, onClick)
+    add({ text = "", button = { label = label, width = 150, tip = tip, onClick = onClick } })
+  end
+  local top = { name = (p.class and classHex(p.class) or "") .. p.name .. (p.class and "|r" or ""),
+    sub = who ~= "" and who or "Player", lines = lines }
+  if d.attacker then
+    top.icon = "Interface\\Icons\\Ability_DualWield"
+    local times = num(p.kills, 0) > 1 and (" (" .. p.kills .. " times)") or ""
+    add({ text = (p.killed and (kos.RED .. "Killed you|r ") or "Attacked you ") .. kos.when(p.at) .. times })
+    button("Mark kill on sight", "The skull on their portrait and nameplate, for everyone in the guild.",
+      function() kosView.markKos(w, p) end)
+    if not toxic.find(p.name, p.class, p.guid) then
+      button("Mark toxic", "The green badge, for everyone in the guild.", function() kosView.markToxic(w, p) end)
+    end
+    return top
+  end
+  top.icon = d.mark and kos.iconOf(p) or toxic.ICON
+  add({ text = d.mark and (kos.RED .. "Kill on sight|r") or (toxic.GREEN .. "Toxic|r") })
+  add({ text = "Marked by " .. str(p.by) })
+  add({ text = kos.when(p.added), color = "GRAY" })
+  button("Clear", "Take the mark off for the whole guild.",
+    function() kosView.clear(w, p, d.mark and kos or toxic) end)
+  add({ head = true, text = "Reason" })
+  add({ text = "" })
+  top.reasonRow = #lines
+  add({ text = "Press Enter to save it for the guild.", color = "GRAY" })
+  local n = d.mark and kos.kills(p) or 0
+  if n > 0 then
+    add({ head = true, text = "Kills by guildmates", a = tostring(n) })
+    local list = {}
+    for name, c in pairs(Sync.cleanKills(p.kills)) do list[#list + 1] = { name = name, n = c } end
+    table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
+    for i, e in ipairs(list) do
+      if i > 5 then add({ text = "and " .. (#list - 5) .. " more", color = "GRAY" }) break end
+      add({ text = e.name, a = tostring(e.n) })
+    end
+  end
+  return top
+end
+
+-- The reason box over its line of the pane. What's being typed is left alone until another player is picked.
+function kosView.placeReason(w, d, top)
+  local box = w.reasonBox
+  if not box then return end
+  local line = top and top.reasonRow and w.detail.lines[top.reasonRow - w.detail.offset]
+  if not line then
+    box:ClearFocus()
+    box:Hide()
+    box.entry, box.key = nil, nil
+    return
+  end
+  if box.key ~= d.key then box:ClearFocus() end
+  box.entry, box.key = d, d.key
+  box:ClearAllPoints()
+  box:SetPoint("TOPLEFT", line.text, "TOPLEFT", 6, 4)
+  if not box:HasFocus() then box:SetText(str((d.mark or d.toxic).reason)) end
+  box:Show()
+end
+
+-- After each redraw: the picked player (else the first one listed), in the pane.
+function kosView.after(w, data)
+  local d = w.pick and w.entries[w.pick]
+  if not d then
+    for _, r in ipairs(data.rows) do
+      if not r.header then d = r break end
+    end
+  end
+  local key = d and d.key or nil
+  if key ~= w.pick then
+    w.pick = key
+    ui.draw(w)
+  end
+  local top = d and kosView.describe(w, d) or nil
+  ui.drawDetail(w, top, kosView.isEmpty() and "" or "Pick a player.")
+  kosView.placeReason(w, d, top)
+  kosView.targetChanged()
+end
+
+-- The header's two buttons are grey without a player targeted.
+function kosView.targetChanged()
+  local on = try(UnitExists, "target") and try(UnitIsPlayer, "target") and true or false
+  for _, b in ipairs({ kosView.markButton, kosView.toxicButton }) do
+    if on then b:Enable() else b:Disable() end
+    try(b.icon.SetDesaturated, b.icon, not on)
+    try(b.icon.SetAlpha, b.icon, on and 1 or 0.45)
+  end
+end
+
 function kosView.make(w, host)
-  local b = ui.button(host, w.width - 132, -4, 120, "Mark target", function()
-    print_(kos.markTarget())
-    pcall(ui.render, w)
-  end, "Marks your target kill on sight for the whole guild (the same as /ff kos). The skull then shows on "
-    .. "their portrait and nameplate for everyone with the addon.")
-  w.markButton = b
-  w.toxicButton = ui.button(host, w.width - 258, -4, 120, "Mark toxic", function()
-    print_(toxic.markTarget())
-    pcall(ui.render, w)
-  end, "Marks your target toxic for the whole guild (the same as /ff toxic), either faction. The green badge "
-    .. "shows on their portrait, nameplate and tooltip, and you're warned when they whisper you, invite you or "
-    .. "join your group.")
+  ui.makeDetail(w, host)
+  w.collapsed = w.collapsed or {}
+  local function headerButton(x, texture, title, text, onClick)
+    local b = ui.iconButton(host, texture, 22, title, text, function()
+      onClick()
+      pcall(ui.render, w)
+    end)
+    if b then
+      b:SetPoint("TOPLEFT", host, "TOPLEFT", x, -3)
+      try(b.SetMotionScriptsWhileDisabled, b, true) -- its tooltip says why it's grey
+    end
+    return b
+  end
+  w.markButton = headerButton(w.width - 318, kos.ICON, "Mark target kill on sight",
+    "For the whole guild (the same as /ff kos): the skull then shows on their portrait and nameplate. Enemy players only.",
+    function() print_(kos.markTarget()) end)
+  w.toxicButton = headerButton(w.width - 290, toxic.ICON, "Mark target toxic",
+    "For the whole guild (the same as /ff toxic), either faction: the green badge, and a warning when they whisper "
+    .. "you, invite you or join your group.",
+    function() print_(toxic.markTarget()) end)
+  w.reasonBox = ui.inputBox(host, 0, 0, 214, Sync and Sync.NOTE_MAX or 60)
+  if w.reasonBox then
+    w.reasonBox:SetScript("OnEnterPressed", function(self)
+      local text = self:GetText()
+      self:ClearFocus()
+      kosView.saveReason(w, text)
+    end)
+    w.reasonBox:SetScript("OnEscapePressed", function(self)
+      self:ClearFocus()
+      pcall(ui.render, w)
+    end)
+    w.reasonBox:Hide()
+  end
 end
 
 -- Kill on sight's own events, on a frame of their own so the combat log (many events a second in a fight) is
@@ -7590,6 +7843,7 @@ if kos.events then
       if arg1 == "player" and arg2 ~= "HEAL" then pcall(kos.hurt) end
     elseif event == "PLAYER_TARGET_CHANGED" then
       pcall(kos.updateUnit, "target")
+      if kosView.markButton then pcall(kosView.targetChanged) end
     elseif event == "PLAYER_FOCUS_CHANGED" then
       pcall(kos.updateUnit, "focus")
     elseif event == "NAME_PLATE_UNIT_ADDED" then
