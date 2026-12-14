@@ -40,6 +40,14 @@ Mark the ninja looters, scammers and gold sellers, of either faction, with `/ff 
 - Every guildmate with the addon sees a **green toxic badge** on that player's portrait, nameplate and tooltip, with who marked them and why.
 - You're warned in chat when a toxic player **whispers you, invites you, or joins your group**: never just for walking past.
 
+### 🐐 GOATED players
+Met a great healer, a patient questing partner, or just a good person? Mark them with `/ff goat Pip Swiftwind - healed us through BRD`, and the whole guild knows them.
+- A **golden goat** shows on their portrait, nameplate and tooltip, with who marked them and why.
+- When one is nearby, a **goat bleats** and chat says why: at most once an hour for each player (Options turns it off).
+
+### 🖱️ Tag anyone from their portrait
+A **Fantasy Force** menu marks or clears kill on sight, toxic and GOATED, and adds a reason: in the right-click menu where the game allows it, and on Forever from a small button on their portrait.
+
 ### 🌿 Tithe: who the guild is saving what for
 The Tithe tab shows who in the guild is saving which reagents, and what the guild is farming for raids.
 - **Saving for:** guildmates ask the guild to save items for their professions ("Peacebloom x40, for my Alchemy"), and the count of what they still need keeps itself up to date.
@@ -82,6 +90,7 @@ The addon also saves your characters (level, class, race, spec, professions, rec
 | `/ff kos` · `/ff kos <name> - <reason>` · `/ff kos last` | Mark a player kill on sight |
 | `/ff kos clear <name>` | Remove a mark |
 | `/ff toxic` · `/ff toxic <name> - <reason>` · `/ff toxic clear <name>` | Mark (or clear) a toxic player |
+| `/ff goat` · `/ff goat <name> - <reason>` · `/ff goat clear <name>` | Mark (or clear) a GOATED player |
 | `/ff tithe ask <item> [count]` | Ask the guild to save an item for you |
 | `/ff main` | Make this character your main |
 | `/ff bankalt` | Make this character the guild bank alt (officers; it asks first) |

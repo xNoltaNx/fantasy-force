@@ -25,11 +25,13 @@
 --        state k (kill on sight) or x (cleared, kept a while so a late copy can't bring it back); the reason
 --        last, cut so the whole mark fits in one message
 --   X  a toxic mark (subject = the marked player's name): as K, with state t (toxic) or x (cleared)
+--   G  a GOATED mark (a quality player outside the guild): as K, with state g (goated) or x (cleared)
 --   T  a tithe (subject = its id): kind~by~to~prof~item~qty~have~state~created~note
 --        kind a (an ask: by saves up item for prof) or g (a raid supply goal an officer set: qty of item, made
 --        by `to` or any crafter); state o (open), d (done), x (cancelled); the note last, cut to fit; an ask's
 --        `to` is "@bank" when it asks the guild bank
---   R  gained two more lists after kosKey:updated: toxic marks (~key:updated;...) and tithes (~id:updated;...)
+--   R  gained more lists after kosKey:updated: toxic marks (~key:updated;...), tithes (~id:updated;...), then
+--        GOATED marks (~key:updated;...)
 -- Numbers are base 36. Names are escaped (%XX) wherever they hold a separator, "%", "|" or a control
 -- character. Receivers ignore a protocol digit they don't know and fields past the ones they read.
 
@@ -259,20 +261,21 @@ end
 
 -- stamps = { [characterName] = updated }, accounts = { [accountId] = updated }, requests = { [requestId] = updated }
 -- kos = { [kosKey] = updated } (kill-on-sight marks, by S.kosKey of the name), toxic the same for toxic marks,
--- tithes = { [titheId] = updated }
-function S.encodeRequest(bankUpdated, stamps, accounts, requests, kos, toxic, tithes)
+-- tithes = { [titheId] = updated }, goated as kos for GOATED marks
+function S.encodeRequest(bankUpdated, stamps, accounts, requests, kos, toxic, tithes, goated)
   return S.b36(bankUpdated) .. "~" .. encodeStamps(stamps) .. "~" .. encodeStamps(accounts) .. "~" .. encodeStamps(requests)
-    .. "~" .. encodeStamps(kos) .. "~" .. encodeStamps(toxic) .. "~" .. encodeStamps(tithes)
+    .. "~" .. encodeStamps(kos) .. "~" .. encodeStamps(toxic) .. "~" .. encodeStamps(tithes) .. "~" .. encodeStamps(goated)
 end
 
 -- requests is nil when the asker's addon doesn't know craft requests (it sent no fourth field), kos when it
--- doesn't know kill-on-sight marks (no fifth), toxic and tithes likewise (no sixth, no seventh).
+-- doesn't know kill-on-sight marks (no fifth), toxic, tithes and goated likewise (no sixth, seventh, eighth).
 function S.decodeRequest(body)
   if type(body) ~= "string" then return nil end
   local parts = split(body, "~")
   return { bank = S.unb36(parts[1]) or 0, crafters = decodeStamps(parts[2]), accounts = decodeStamps(parts[3]),
     requests = parts[4] and decodeStamps(parts[4]) or nil, kos = parts[5] and decodeStamps(parts[5]) or nil,
-    toxic = parts[6] and decodeStamps(parts[6]) or nil, tithes = parts[7] and decodeStamps(parts[7]) or nil }
+    toxic = parts[6] and decodeStamps(parts[6]) or nil, tithes = parts[7] and decodeStamps(parts[7]) or nil,
+    goated = parts[8] and decodeStamps(parts[8]) or nil }
 end
 
 -- ---------------------------------------------------------------- accounts --
@@ -734,16 +737,18 @@ end
 
 -- The body of a mark as of k.updated; the reason is cut (by whole letters) so it all fits in one message. Kills
 -- go after the reason (an addon from before them reads nine fields and stops); a long list of them is the one
--- thing that takes a mark past one message. A toxic mark (an X payload) is the same body with state t.
-local MARK_LETTER = { kos = "k", toxic = "t", cleared = "x" }
-local LETTER_MARK = { k = "kos", t = "toxic", x = "cleared" }
+-- thing that takes a mark past one message. A toxic mark (an X payload) is the same body with state t, a GOATED
+-- mark (a G payload) with state g.
+local MARK_LETTER = { kos = "k", toxic = "t", goated = "g", cleared = "x" }
+local LETTER_MARK = { k = "kos", t = "toxic", g = "goated", x = "cleared" }
+local MARK_KIND = { toxic = "X", goated = "G" }
 function S.encodeKos(k)
   local name = S.cleanKosName(k.name)
   local head = concat({ MARK_LETTER[k.state] or "k", S.esc(k.by or ""), S.b36(k.added), S.esc(k.class or ""),
     S.esc(k.race or ""), S.b36(k.level), S.esc(k.guild or ""), S.esc(k.guid or "") }, "~") .. "~"
   local kills = encodeKills(k.kills)
   local tail = kills ~= "" and ("~" .. kills) or ""
-  local room = S.MAX_MESSAGE - #header(k.state == "toxic" and "X" or "K", name, k.updated, 1, 1)
+  local room = S.MAX_MESSAGE - #header(MARK_KIND[k.state] or "K", name, k.updated, 1, 1)
   local reason = S.cleanNote(k.reason)
   local body = head .. S.esc(reason) .. tail
   while #body > room and reason ~= "" do
