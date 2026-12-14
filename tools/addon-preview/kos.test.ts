@@ -1,7 +1,7 @@
 // Kill on sight, end to end: the addon's Lua (in .toc order) runs on two pretend game clients from fakegame.lua,
 // joined by the guild addon channel, under fengari (Lua 5.3 in JavaScript; the game's is 5.1, so the Lua it runs
 // keeps to what both understand). The checks themselves are in kos.test.lua; a failed assert fails this test.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -37,3 +37,15 @@ describe('kill on sight', () => {
     expect(runLua('kos.test.lua')).toBeNull();
   });
 });
+
+// Every other *.test.lua beside this file runs the same way, each on its own fresh clients.
+const others = readdirSync(here).filter((f) => f.endsWith('.test.lua') && f !== 'kos.test.lua').sort();
+if (others.length) {
+  describe('addon', () => {
+    for (const f of others) {
+      it(f, () => {
+        expect(runLua(f)).toBeNull();
+      });
+    }
+  });
+}
