@@ -2220,6 +2220,7 @@ function ui.draw(w)
       row.data = item
       if item then
         w.fill(w, row, item)
+        ui.fitRow(w, row)
         row:Show()
       else
         row:Hide()
@@ -2322,6 +2323,31 @@ function ui.render(w)
   if w.after then pcall(w.after, w, data) end
 end
 
+-- A row's name never runs under the text on its right: it gets the room left of that text (at most its column's
+-- width), and the game ends it in "..." when it's longer. Text on the right too long to leave the name ROW_NAME_MIN
+-- is cut the same way instead.
+local ROW_NAME_MIN = 110
+function ui.fitRow(w, row)
+  local label, right = row.label, row.right
+  if not label or not right then return end
+  local rowW = num(try(row.GetWidth, row), 0)
+  if rowW <= 0 then return end
+  try(right.SetWidth, right, 0) -- unbounded, to measure it whole
+  local text = try(right.GetText, right)
+  local rightW = (text and text ~= "") and num(try(right.GetStringWidth, right), 0) or 0
+  local _, _, _, iconX = try(row.icon.GetPoint, row.icon, 1)
+  local nameX = num(iconX, 2) + 16 + 6 -- the icon, then the gap before the name
+  local room = rowW - 4 - nameX - (rightW > 0 and rightW + 10 or 0)
+  local least = math.min(w.nameWidth, ROW_NAME_MIN)
+  if room < least then
+    try(right.SetWidth, right, math.max(40, rowW - 4 - nameX - least - 10))
+    try(right.SetWordWrap, right, false)
+    room = least
+  end
+  label:SetWidth(math.max(20, math.min(w.nameWidth, floor(room))))
+  try(label.SetWordWrap, label, false)
+end
+
 function ui.newRow(w, i)
   local row = newFrame("Button", nil, w.list)
   if not row then return nil end
@@ -2392,6 +2418,79 @@ function ui.portraitWindow(name)
   return nil
 end
 
+-- A window's place and size, kept under key (FantasyForceDB.windows[key]: point, relPoint, x, y, scale).
+function ui.saveWindow(f, key)
+  local point, _, relPoint, x, y = f:GetPoint(1)
+  local db = initDB()
+  if type(db.windows) ~= "table" then db.windows = {} end
+  local s = num(try(f.GetScale, f), 1)
+  db.windows[key] = { point = point, relPoint = relPoint, x = x, y = y, scale = s ~= 1 and s or nil }
+end
+
+ui.SCALE_MIN, ui.SCALE_MAX = 0.6, 1.5
+function ui.clampScale(s) return math.max(ui.SCALE_MIN, math.min(ui.SCALE_MAX, num(s, 1))) end
+
+-- Scales f to s with its top left corner where it was, and keeps it under key.
+function ui.setWindowScale(f, key, s)
+  s = ui.clampScale(s)
+  local old = num(try(f.GetScale, f), 1)
+  local left, top = try(f.GetLeft, f), try(f.GetTop, f)
+  try(f.SetScale, f, s)
+  if left and top then
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / s, top * old / s)
+  end
+  ui.saveWindow(f, key)
+end
+
+-- The grip in a window's bottom right corner: drag it to scale the whole window (its top left stays put). The
+-- cursor's distance from that corner, against where the drag began, sets the size.
+function ui.sizeGrip(f, key)
+  local g = newFrame("Button", nil, f)
+  if not g then return nil end
+  g:SetSize(16, 16)
+  g:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
+  try(g.SetFrameLevel, g, num(try(f.GetFrameLevel, f), 1) + 20)
+  try(g.SetNormalTexture, g, "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  try(g.SetPushedTexture, g, "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  try(g.SetHighlightTexture, g, "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  local function cursor()
+    local x, y = try(GetCursorPosition)
+    local s = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+    return num(x, 0) / s, num(y, 0) / s
+  end
+  g:SetScript("OnMouseDown", function()
+    local s = num(try(f.GetScale, f), 1)
+    local left, top = try(f.GetLeft, f), try(f.GetTop, f)
+    if not left or not top then return end
+    local cx, cy = cursor()
+    local reach = (cx - left * s) + (top * s - cy)
+    if reach <= 0 then return end
+    g.drag = { scale = s, left = left * s, top = top * s, reach = reach }
+    hideTooltip()
+  end)
+  g:SetScript("OnUpdate", function()
+    local d = g.drag
+    if not d then return end
+    local cx, cy = cursor()
+    local s = ui.clampScale(d.scale * ((cx - d.left) + (d.top - cy)) / d.reach)
+    if math.abs(s - num(try(f.GetScale, f), 1)) < 0.005 then return end
+    try(f.SetScale, f, s)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", d.left / s, d.top / s)
+  end)
+  g:SetScript("OnMouseUp", function()
+    if not g.drag then return end
+    g.drag = nil
+    ui.saveWindow(f, key)
+  end)
+  ui.tip(g, "Resize window", function()
+    return "Drag to scale the whole window. /ff scale resets it.\nCurrent size: "
+      .. floor(num(try(f.GetScale, f), 1) * 100 + 0.5) .. "%"
+  end)
+  return g
+end
+
 function ui.makeChrome(key, title, width, height, portrait)
   local name = "FantasyForce" .. key
   local f = portrait and ui.portraitWindow(name) or newFrame("Frame", name .. (portrait and "B" or ""), UIParent, "BasicFrameTemplateWithInset")
@@ -2426,12 +2525,10 @@ function ui.makeChrome(key, title, width, height, portrait)
   f:SetScript("OnDragStart", function(self) self:StartMoving() end)
   f:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
-    local point, _, relPoint, x, y = self:GetPoint(1)
-    local db = initDB()
-    if type(db.windows) ~= "table" then db.windows = {} end
-    db.windows[key] = { point = point, relPoint = relPoint, x = x, y = y }
+    ui.saveWindow(self, key)
   end)
   local pos = type(initDB().windows) == "table" and initDB().windows[key]
+  if type(pos) == "table" and tonumber(pos.scale) then try(f.SetScale, f, ui.clampScale(pos.scale)) end
   f:ClearAllPoints()
   if type(pos) == "table" and type(pos.point) == "string" then
     f:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, num(pos.x, 0), num(pos.y, 0))
@@ -5168,6 +5265,7 @@ local COMMANDS = {
   { "/ff bankalt", "This character is the bank alt (or not)" },
   { "/ff loot rare | epic", "Raid loot to record" },
   { "/ff minimap off | on", "Minimap button" },
+  { "/ff scale", "The window back to its usual size (the corner grip scales it)" },
   { "/ff status", "Summary in chat" },
   { "/ff help", "This list in chat" },
   { "/ff reset", "Clear everything recorded" },
@@ -5706,6 +5804,7 @@ function panel.make()
   local f = ui.makeChrome("Window", "Fantasy Force", panel.W, panel.H, true)
   if not f then return false end
   panel.frame = f
+  panel.grip = ui.sizeGrip(f, "Window")
   -- the guild's round icon in the window's portrait, inside the game's gold ring; on a client without the
   -- portrait window, a badge of our own over the top-left corner instead
   panel.portrait = f.ffPortrait and ui.setPortrait(f, panel.ICON) or false
@@ -7550,6 +7649,9 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       print_("data cleared (this character re-recorded).")
     elseif msg == "bankalt" then
       print_(cmd.bankAlt())
+    elseif msg == "scale" then
+      if panel.frame then ui.setWindowScale(panel.frame, "Window", 1) end
+      print_("the window is back to its usual size.")
     elseif msg == "loot rare" or msg == "loot epic" then
       print_(cmd.loot(msg == "loot rare"))
     elseif msg == "main" then

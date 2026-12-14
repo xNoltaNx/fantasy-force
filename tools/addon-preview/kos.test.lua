@@ -298,6 +298,29 @@ check(A.ns.ff.panel.current == "Kos", "/ff kos without a target opens the Marked
 local pvpTab
 for i, t in ipairs(A.ns.ff.panel.TABS) do if t.key == "Kos" then pvpTab = A.ns.ff.panel.tabs[i] end end
 check(pvpTab and (pvpTab.Text and pvpTab.Text._text == "Marked" or pvpTab._text == "Marked"), "labelled Marked")
+-- the grip in the window's corner scales it from its top left corner; /ff scale puts it back
+do
+  local panel = A.ns.ff.panel
+  local grip, win = panel.grip, panel.frame
+  check(grip and shown(grip), "the window has a size grip in its corner")
+  local gl, gt = win:GetLeft(), win:GetTop()
+  local cx, cy = gl + panel.W, gt - panel.H
+  A.opts.cursor = function() return cx, cy end
+  grip._scripts.OnMouseDown(grip)
+  cx, cy = gl + panel.W * 1.2, gt - panel.H * 1.2
+  grip._scripts.OnUpdate(grip)
+  grip._scripts.OnMouseUp(grip)
+  check(math.abs(win:GetScale() - 1.2) < 0.01 and math.abs(A.db().windows.Window.scale - 1.2) < 0.01,
+    "dragging it scales the window, kept: " .. win:GetScale())
+  grip._scripts.OnMouseDown(grip)
+  cx, cy = gl + 5, gt - 5
+  grip._scripts.OnUpdate(grip)
+  grip._scripts.OnMouseUp(grip)
+  check(win:GetScale() == 0.6, "never below 60%: " .. win:GetScale())
+  A.slash("scale")
+  check(win:GetScale() == 1 and A.db().windows.Window.scale == nil, "/ff scale puts it back")
+  A.opts.cursor = nil
+end
 A.slash("guild") A.slash("pvp")
 check(A.ns.ff.panel.current == "Kos", "/ff pvp opens it too")
 local names = {}
@@ -527,6 +550,27 @@ for _, d in ipairs(tv.items) do fyRows[#fyRows + 1] = d.header and ("[" .. d.cat
 check(table.concat(fyRows, ",") == "[Herbalism],Peacebloom,Golden Sansam" and tv.detail.top
   and tv.detail.top.name == "Peacebloom", "the For you list draws, under Herbalism, most needed first: "
   .. table.concat(fyRows, ",") .. " / " .. tostring(tv.detail.top and tv.detail.top.name))
+-- a name never runs under the text on its right: it's given the room left of it (the game ends it in "...")
+do
+  local function fits(r)
+    local _, _, _, ix = r.icon:GetPoint(1)
+    local rightW = math.min(r.right:GetStringWidth(), r.right._w or math.huge)
+    return ix + 22 + r.label._w + (rightW > 0 and rightW + 10 or 0) <= r:GetWidth() - 4 + 0.5, ix, r.label._w, rightW, r:GetWidth()
+  end
+  local row = tv.rows[2]
+  row.right:SetText(string.rep("needed by everyone ", 6))
+  A.ns.ff.ui.fitRow(tv, row)
+  local ok, ix, lw, rw, w = fits(row)
+  check(ok and lw >= 110 and row.right._w and row.label._wrap == false and row.right._wrap == false,
+    "a long right side is cut, leaving the name its least: " .. table.concat({ ix, lw, rw, w }, " "))
+  A.ns.ff.ui.render(tv)
+  for _, r in ipairs(tv.rows) do
+    if r._shown and r.data then
+      local ok2, a, b, c, d = fits(r)
+      check(ok2, "every row fits: " .. table.concat({ a, b, c, d }, " ") .. " " .. tostring(r.label._text))
+    end
+  end
+end
 A.db().characters["Azujin Rimetusk"].professions = { { name = "Herbalism", skill = 255, max = 300 } }
 TA.changed()
 check(#TA.forYou() == 1, "Golden Sansam drops out below its skill")

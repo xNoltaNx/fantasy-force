@@ -339,6 +339,16 @@
       st.whiteSpace = n.fw && !n.nw ? 'pre-wrap' : 'pre';
       const html = markup(n.text, f[0]);
       if (e.html !== html) { el.innerHTML = `<span>${html}</span>`; e.html = html; }
+      // a line of a set width that doesn't wrap ends in "..." when it's longer, as the game draws it
+      const cut = !!(n.fw && n.nw);
+      st.overflow = cut ? 'hidden' : '';
+      const sp = el.firstChild;
+      if (sp && sp.style) {
+        sp.style.overflow = cut ? 'hidden' : '';
+        sp.style.textOverflow = cut ? 'ellipsis' : '';
+        sp.style.minWidth = cut ? '0' : '';
+        sp.style.maxWidth = cut ? '100%' : '';
+      }
     } else {
       const url = n.tex != null ? textureUrl(n.tex, n.tc, n.vc) : null;
       st.backgroundColor = n.col ? rgba(n.col) : '';

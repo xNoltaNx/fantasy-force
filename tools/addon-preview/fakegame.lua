@@ -283,7 +283,8 @@ function FakeGame.newClient(o)
     return p.point, p.rel, p.relPoint, p.x, p.y
   end
   function Frame.SetSize(f, w, h) f._w, f._h = w, h or w end
-  function Frame.SetWidth(f, w) f._w = w end
+  -- a line of text set to width 0 sizes to its text again, as the game does
+  function Frame.SetWidth(f, w) if f._kind == "FontString" and w == 0 then f._w = nil else f._w = w end end
   function Frame.SetHeight(f, h) f._h = h end
   function Frame.GetWidth(f) local _, _, w = FakeGame.rect(client, f) return w or f._w or 0 end
   function Frame.GetHeight(f) local _, _, _, h = FakeGame.rect(client, f) return h or f._h or 0 end
@@ -298,8 +299,10 @@ function FakeGame.newClient(o)
     return l + w / 2, b + h / 2
   end
   function Frame.GetRect(f) return FakeGame.rect(client, f) end
+  -- a frame's scale is kept and given back (layout and drawing ignore it: positions stay as at scale 1)
   function Frame.GetEffectiveScale() return 1 end
-  function Frame.GetScale() return 1 end
+  function Frame.SetScale(f, s) f._scale = s end
+  function Frame.GetScale(f) return f._scale or 1 end
 
   -- strata and levels
   function Frame.SetFrameStrata(f, s) f._strata = s end
