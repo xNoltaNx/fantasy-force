@@ -5412,6 +5412,7 @@ local COMMANDS = {
   { "/ff kos last", "Mark the last enemy player who attacked you" },
   { "/ff kos <name>", "Mark a player by name; add \" - why\" for a reason" },
   { "/ff kos clear <name>", "Clear a mark (no name: your target's)" },
+  { "/ff kos list", "Everyone marked kill on sight, in chat" },
   { "/ff kos alerts off | on", "Warnings when a marked player is near" },
   { "/ff toxic", "Mark your target toxic (no target: the Marked tab)" },
   { "/ff toxic <name>", "Mark a player toxic by name; add \" - why\" for a reason" },
@@ -5419,6 +5420,11 @@ local COMMANDS = {
   { "/ff toxic list", "Everyone marked toxic, in chat" },
   { "/ff tithe", "Who the guild is saving what for, and raid supplies" },
   { "/ff tithe ask <item> [count]", "Ask the guild to save an item for you (shift-click it in)" },
+  { "/ff tithe done <item>", "Got enough: your ask comes off the list" },
+  { "/ff tithe cancel <item>", "Take your ask off the list" },
+  { "/ff tithe goal <item> <count>", "Officers: a raid supply to stock" },
+  { "/ff tithe list", "Everyone's asks, in chat" },
+  { "/ff tithe tips off | on", "Who an item is for, on its tooltip" },
   { "/ff site", "Put your characters on the website" },
   { "/ff options", "Options" },
   { "/ff main", "Make this character your main" },
@@ -5443,18 +5449,36 @@ local COMMANDS = {
 }
 ui.COMMANDS = COMMANDS
 
+-- A command as a line: the command in gold, then what it does.
+function ui.commandLine(c)
+  return gameColor("NORMAL", true) .. c[1] .. "|r  " .. c[2]
+end
+
 -- The commands starting with any of the prefixes, as lines.
 function ui.commandLines(...)
   local prefixes, out = { ... }, {}
   for _, c in ipairs(COMMANDS) do
     for _, p in ipairs(prefixes) do
       if c[1] == p or c[1]:sub(1, #p + 1) == p .. " " then
-        out[#out + 1] = gameColor("NORMAL", true) .. c[1] .. "|r  " .. c[2]
+        out[#out + 1] = ui.commandLine(c)
         break
       end
     end
   end
   return out
+end
+
+-- Every command as two columns of lines, split where a group ends ("/ff kos ...", "/accent ...") nearest the middle.
+function ui.commandColumns()
+  local function group(c) return c[1]:match("^/ff %S+") or c[1]:match("^%S+") end
+  local split, best = #COMMANDS, math.huge
+  for i = 2, #COMMANDS do
+    local off = math.abs((i - 1) - #COMMANDS / 2)
+    if group(COMMANDS[i]) ~= group(COMMANDS[i - 1]) and off < best then split, best = i - 1, off end
+  end
+  local left, right = {}, {}
+  for i, c in ipairs(COMMANDS) do table.insert(i <= split and left or right, ui.commandLine(c)) end
+  return left, right
 end
 
 function ui.printHelp(...)
@@ -6051,12 +6075,18 @@ function panel.make()
     local h = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     h:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -8)
     h:SetText("Commands")
-    c.list = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    c.list:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -30)
-    c.list:SetWidth(panel.W - 40)
-    c.list:SetJustifyH("LEFT")
-    try(c.list.SetSpacing, c.list, 3)
-    c.list:SetText(table.concat(ui.commandLines("/ff", "/accent", "/troll", "Shift+Enter"), "\n"))
+    -- two columns side by side, so the whole list fits the window
+    local colW = floor((panel.W - 12 - 24 - 16) / 2)
+    c.columns = {}
+    for i, lines in ipairs({ ui.commandColumns() }) do
+      local col = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      col:SetPoint("TOPLEFT", c, "TOPLEFT", 12 + (i - 1) * (colW + 16), -30)
+      col:SetWidth(colW)
+      col:SetJustifyH("LEFT")
+      try(col.SetSpacing, col, 3)
+      col:SetText(table.concat(lines, "\n"))
+      c.columns[i] = col
+    end
     c:Hide()
     panel.commands = c
   end

@@ -363,3 +363,24 @@ for _, row in ipairs(A.ns.tithe.outbox()) do check(names[row.name], "every row c
 A.closeMail()
 for i = 1, 14 do A.db().tithes[A.ns.Sync.titheId("ask", "Saver " .. string.char(64 + i) .. "olstead", 2447)] = nil end
 A.ns.tithe.changed()
+
+-- The commands list behind the "i": every command, the Tithe's and /ff kos list too, in two columns that fit the
+-- window (at about 5.5 pixels a letter in the game's small font, a line 15 high).
+local panel = A.ns.ff.panel
+FakeGame.click(A, panel.helpButton)
+local cmds = panel.commands
+check(shown(cmds) and cmds.columns and #cmds.columns == 2, "the commands list shows, in two columns")
+local listed = plain(cmds.columns[1]._text) .. "\n" .. plain(cmds.columns[2]._text)
+for _, c in ipairs(ui.COMMANDS) do check(listed:find(c[1], 1, true), "it lists " .. c[1]) end
+for _, c in ipairs({ "/ff tithe done", "/ff tithe cancel", "/ff tithe goal", "/ff tithe list", "/ff tithe tips", "/ff kos list" }) do
+  check(listed:find(c, 1, true), "including " .. c)
+end
+local left, right = cmds.columns[1], cmds.columns[2]
+check(left:GetRight() <= right:GetLeft() and right:GetRight() <= cmds:GetRight(), "side by side, inside the window")
+for _, col in ipairs(cmds.columns) do
+  local lines = 0
+  for line in (plain(col._text) .. "\n"):gmatch("(.-)\n") do lines = lines + math.max(1, math.ceil(#line * 5.5 / col._w)) end
+  check(30 + lines * 15 <= cmds:GetHeight(), "each column fits the window's height: " .. lines .. " lines in " .. cmds:GetHeight())
+end
+FakeGame.click(A, panel.helpButton)
+check(not shown(cmds), "and the i closes it")
