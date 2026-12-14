@@ -75,6 +75,22 @@ local ITEMS = {
   [10561] = { "Mithril Casing", 1, "inv_gizmo_mithrilcasing_01" },
   [15992] = { "Dense Blasting Powder", 1, "inv_misc_ammo_gunpowder_01" },
   [15994] = { "Thorium Widget", 1, "inv_gizmo_04" },
+  -- herbs and alchemy reagents (the Tithe's asks, raid supplies and farm list)
+  [2447] = { "Peacebloom", 1, "inv_misc_flower_02" },
+  [2452] = { "Swiftthistle", 1, "inv_misc_herb_11" },
+  [2450] = { "Briarthorn", 1, "inv_misc_root_01" },
+  [13463] = { "Dreamfoil", 1, "inv_misc_herb_dreamfoil" },
+  [13464] = { "Golden Sansam", 1, "inv_misc_herb_sansamroot" },
+  [13465] = { "Mountain Silversage", 1, "inv_misc_herb_mountainsilversage" },
+  [13466] = { "Plaguebloom", 1, "inv_misc_herb_plaguebloom" },
+  [13467] = { "Icecap", 1, "inv_misc_herb_icecap" },
+  [8846] = { "Gromsblood", 1, "inv_misc_herb_16" },
+  [3371] = { "Empty Vial", 1, "inv_drink_06" },
+  [8925] = { "Crystal Vial", 1, "inv_drink_06" },
+  [3713] = { "Soothing Spices", 1, "inv_misc_food_wheat_02" },
+  [13423] = { "Stonescale Oil", 1, "inv_potion_100" },
+  [12363] = { "Arcane Crystal", 2, "inv_misc_gem_crystal_01" },
+  [12365] = { "Dense Stone", 1, "inv_stone_10" },
 }
 
 -- Item classes, as GetItemInfoInstant gives them (0 consumable, 1 bag, 2 weapon, 4 armour, 7 trade goods,
@@ -89,6 +105,10 @@ local CLASSES = {
   [2851] = { 4, "Mail" }, [11604] = { 4, "Plate" }, [12640] = { 4, "Plate" }, [14152] = { 4, "Cloth" }, [14154] = { 4, "Cloth" },
   [15062] = { 4, "Leather" }, [15063] = { 4, "Leather" }, [16022] = { 4, "Miscellaneous" },
   [6948] = { 15, "Junk" },
+  [2447] = { 7, "Herb" }, [2452] = { 7, "Herb" }, [2450] = { 7, "Herb" }, [13463] = { 7, "Herb" }, [13464] = { 7, "Herb" },
+  [13465] = { 7, "Herb" }, [13466] = { 7, "Herb" }, [13467] = { 7, "Herb" }, [8846] = { 7, "Herb" }, [13468] = { 7, "Herb" },
+  [12359] = { 7, "Metal & Stone" }, [12365] = { 7, "Metal & Stone" }, [12363] = { 7, "Metal & Stone" },
+  [14047] = { 7, "Cloth" }, [4338] = { 7, "Cloth" }, [7068] = { 7, "Elemental" },
 }
 
 -- Required level and item level, as GetItemInfo gives them: [id] = { required, item level }; the rest 0, 0.
@@ -302,7 +322,8 @@ return function(now)
   -- has never opened a bank.
   W.personal = {
     ["Kettle Brewgut"] = { class = "HUNTER", bagsAt = now - 60, bankAt = now - 2 * 86400,
-      bags = { it(15993, 4), it(10562, 12), it(12359, 20), it(13446, 5), it(6948, 1) },
+      bags = { it(15993, 4), it(10562, 12), it(12359, 20), it(13446, 5), it(6948, 1), it(13463, 20), it(13463, 6),
+        it(13464, 14), it(8846, 12), it(3713, 10) },
       bank = { it(15993, 10), it(12359, 60), it(14047, 40), it(7078, 3), it(13444, 8) } },
     ["Kettle Emberbrew"] = { class = "SHAMAN", bagsAt = now - 3 * 86400, bankAt = now - 3 * 86400,
       bags = { it(15993, 2), it(13446, 3), it(13457, 6) },
@@ -319,6 +340,34 @@ return function(now)
       note = "", state = "open", created = now - 25 * 60, sender = "Pip Ashwhistle" },
     { asker = "Kettle Brewgut", class = "HUNTER", prof = "Tailoring", key = "Tailoring#i14152", item = 14152, qty = 1, mats = true,
       note = "Mooncloth's in the bank", state = "claimed", claimer = "Pip Ashwhistle", created = now - 26 * 3600, sender = "Pip Ashwhistle" },
+  }
+
+  -- the Tithe: guildmates saving reagents for their professions, and the officers' raid supplies (the bank holds 60
+  -- Major Healing Potions, 38 Greater Fire Protection and 3 Flasks of the Titans, so part of each is still to make)
+  W.tithes = {
+    { kind = "ask", by = "Morwen Hollowmere", prof = "Alchemy", item = 13463, qty = 60, have = 22,
+      note = "Mana potions for the raid", created = now - 5 * 3600 },
+    { kind = "ask", by = "Morwen Hollowmere", prof = "Alchemy", item = 13467, qty = 40, have = 8, note = "", created = now - 5 * 3600 },
+    { kind = "ask", by = "Yseth Moonhoof", prof = "Alchemy", item = 8846, qty = 0, have = 45,
+      note = "Flasks! Every Gromsblood helps", created = now - 30 * 3600 },
+    { kind = "ask", by = "Brakka Longsight", prof = "Engineering", item = 12359, qty = 30, have = 12,
+      note = "Thorium Grenades for MC", created = now - 3 * 86400 },
+    { kind = "ask", by = "Tamsin Duskhorn", prof = "Cooking", item = 3713, qty = 40, have = 10, note = "", created = now - 2 * 86400 },
+    { kind = "ask", by = "Pip Ashwhistle", prof = "Tailoring", item = 14047, qty = 120, have = 35,
+      note = "Runecloth bags for the raid", created = now - 8 * 3600 },
+    { kind = "ask", by = "Brakka Longsight", prof = "Engineering", item = 12365, qty = 40, have = 6,
+      note = "Dense Blasting Powder", created = now - 20 * 3600 },
+    { kind = "goal", by = "Grukka Stonefist", item = 13446, qty = 80, note = "Molten Core, Thursday", created = now - 26 * 3600 },
+    { kind = "goal", by = "Grukka Stonefist", item = 13457, qty = 60, note = "Ragnaros", created = now - 26 * 3600 },
+    { kind = "goal", by = "Morwen Hollowmere", item = 13510, qty = 6, to = "Morwen Hollowmere", note = "Main tanks first",
+      created = now - 50 * 3600 },
+  }
+  -- toxic marks (the PvP tab's Toxic list)
+  W.toxic = {
+    { name = "Jerk Face", class = "ROGUE", race = "Orc", level = 60, by = "Orla Tidesong", added = now - 2 * 86400,
+      reason = "ninja looted the Lionheart Helm" },
+    { name = "Goldsy Spamz", class = "MAGE", race = "Undead", level = 12, by = "Pip Ashwhistle", added = now - 6 * 3600,
+      reason = "gold seller, whispers everyone" },
   }
 
   -- a few lines already in guild chat when the preview starts (alts get their main in front)

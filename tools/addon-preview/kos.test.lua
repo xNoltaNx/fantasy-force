@@ -294,8 +294,10 @@ setTarget(A, nil)
 A.fire("PLAYER_TARGET_CHANGED")
 A.slash("kos")
 local view = A.ns.ff.views.Kos
-check(A.ns.ff.panel.current == "Kos", "/ff kos without a target opens the PvP tab")
-check(A.ns.ff.panel.tabs[4].Text and A.ns.ff.panel.tabs[4].Text._text == "PvP" or A.ns.ff.panel.tabs[4]._text == "PvP", "labelled PvP")
+check(A.ns.ff.panel.current == "Kos", "/ff kos without a target opens the Marked tab")
+local pvpTab
+for i, t in ipairs(A.ns.ff.panel.TABS) do if t.key == "Kos" then pvpTab = A.ns.ff.panel.tabs[i] end end
+check(pvpTab and (pvpTab.Text and pvpTab.Text._text == "Marked" or pvpTab._text == "Marked"), "labelled Marked")
 A.slash("guild") A.slash("pvp")
 check(A.ns.ff.panel.current == "Kos", "/ff pvp opens it too")
 local names = {}
@@ -318,7 +320,7 @@ FakeGame.click(A, tabs[1])
 check(A.ns.ff.panel.current == "Bank" and A.sounds[heard + 1] == 841, "switching tabs clicks")
 FakeGame.click(A, tabs[1])
 check(#A.sounds == heard + 1, "but not a click on the tab already showing")
-FakeGame.click(A, tabs[4])
+FakeGame.click(A, pvpTab)
 check(A.ns.ff.panel.current == "Kos", "back on the KOS tab")
 
 -- ---------------------------------------------------------- clearing --
@@ -380,3 +382,236 @@ check(P.keyCommand("ESCAPE") == nil, "closed in the fight, the key stays the gam
 P.slash("pvp")
 check(P.keyCommand("ESCAPE") ~= nil, "and opened again, Escape closes it again")
 check(#blocked == 0, "nothing the addon did was blocked: " .. table.concat(blocked, ", "))
+P.slash("pvp") -- closed again, so it doesn't redraw through what follows
+
+-- ------------------------------------------------------------------ toxic --
+-- A list of its own beside kill on sight: marked the same ways, shared the same way, the green badge, and warnings
+-- only on contact (a whisper, an invite, joining your group).
+do
+  local t = { name = "Jerk Face", state = "toxic", by = "Azujin Rimetusk", added = now, class = "ROGUE", updated = now + 1,
+    reason = "ninja looter" }
+  local d = S.decodeKos(t.name, t.updated, S.encodeKos(t))
+  check(d.state == "toxic" and d.reason == "ninja looter" and d.class == "ROGUE", "a toxic mark comes back whole")
+  check(S.kosIndex({ ["jerk face"] = d }).count == 0 and S.kosIndex({ ["jerk face"] = d }, "toxic").count == 1,
+    "a toxic mark is no kill-on-sight mark")
+  local req = S.decodeRequest(S.encodeRequest(0, {}, {}, {}, {}, { ["jerk face"] = 3 }, { ["a:X@1"] = 4 }))
+  check(req.toxic["jerk face"] == 3 and req.tithes["a:X@1"] == 4, "R carries toxic and tithe stamps")
+  check(S.decodeRequest(S.encodeRequest(0, {}, {}, {}, {})).toxic ~= nil
+    and S.decodeRequest("0~~~~").toxic == nil, "an addon from before toxic marks asks for none")
+end
+local toxA, toxB = A.ns.ff.toxic, B.ns.ff.toxic
+local JERK = { name = "Jerk Face", class = "ROGUE", race = "Orc", level = 60, guid = "Player-1-J" }
+setTarget(A, JERK)
+A.fire("PLAYER_TARGET_CHANGED")
+A.slash("toxic - ninja looter")
+check(A.db().toxic["jerk face"] and A.db().toxic["jerk face"].state == "toxic" and A.db().toxic["jerk face"].reason == "ninja looter",
+  "/ff toxic marks the target")
+check(A.db().kos["jerk face"] == nil, "and not kill on sight")
+check(said(A, "is now marked toxic"), "and says so")
+check(shown(toxA.frames.target), "the green badge shows on the target's portrait")
+run(10)
+check(B.db().toxic["jerk face"] and B.db().toxic["jerk face"].state == "toxic", "the mark reaches the guild")
+check(said(B, "marked") and said(B, "toxic"), "which is told")
+setTarget(B, JERK)
+B.fire("PLAYER_TARGET_CHANGED")
+check(shown(toxB.frames.target), "and shows it on the target")
+local before = #B.chat
+B.fire("CHAT_MSG_WHISPER", "wanna buy gold?", "Jerk Face")
+check(said(B, "is whispering you"), "a whisper from them warns")
+B.fire("CHAT_MSG_WHISPER", "hello??", "Jerk Face")
+check(#B.chat == before + 1, "once every few minutes")
+local _, msg = B.filters.CHAT_MSG_WHISPER(nil, "CHAT_MSG_WHISPER", "wanna buy gold?", "Jerk Face")
+check(type(msg) == "string" and msg:find("Toxic", 1, true) and msg:find("wanna buy gold?", 1, true),
+  "and the whisper wears the badge")
+B.fire("PARTY_INVITE_REQUEST", "Jerk Face")
+check(said(B, "invited you to a group"), "an invite from them warns")
+A.slash("toxic Grukka Bonesaw - test")
+check(said(A, "is in Fantasy Force") and A.db().toxic["grukka bonesaw"] == nil, "a guildmate can't be marked")
+A.slash("toxic Rude Dude - spams trade")
+run(10)
+check(B.db().toxic["rude dude"] and B.db().toxic["rude dude"].reason == "spams trade", "a mark by name reaches the guild")
+B.slash("toxic clear jerk face")
+check(B.db().toxic["jerk face"].state == "cleared" and not shown(toxB.frames.target), "clearing takes the badge off")
+run(10)
+check(A.db().toxic["jerk face"].state == "cleared", "the clear reaches the marker")
+setTarget(A, nil)
+setTarget(B, nil)
+
+-- ------------------------------------------------------------------ tithe --
+-- Asks and raid supplies, shared; the farm list worked out from the recipe catalogue and the guild bank; and every
+-- item's tooltip saying who it's for.
+local TITHE_ITEMS = { [2447] = { name = "Peacebloom", quality = 1, sub = "Herb" },
+  [13464] = { name = "Golden Sansam", quality = 1, sub = "Herb" }, [3713] = { name = "Soothing Spices", quality = 1 },
+  [8925] = { name = "Crystal Vial", quality = 1 }, [13446] = { name = "Major Healing Potion", quality = 1, sub = "Potion" } }
+for _, c in ipairs({ A, B }) do c.opts.items = TITHE_ITEMS end
+check(type(A.ns.titheData) == "table" and #A.ns.titheData.recipes > 1000, "the recipe catalogue is loaded")
+local TA, TB = A.ns.tithe, B.ns.tithe
+check(TA.catalogue().byItem[13446] and TA.catalogue().profsOf[2447].Alchemy, "it knows what potions take, and who uses herbs")
+do
+  local t = { kind = "ask", by = "Grukka Bonesaw", prof = "Alchemy", item = 2447, qty = 40, have = 12, state = "open",
+    created = now, note = string.rep("for leveling; ", 20), updated = now + 1 }
+  local id = S.titheId("ask", t.by, t.item)
+  local body = S.encodeTithe(id, t)
+  check(#S.chunk("T", id, t.updated, body) == 1, "a tithe is one message")
+  local d = S.decodeTithe(id, t.updated, body)
+  check(d.kind == "ask" and d.by == "Grukka Bonesaw" and d.qty == 40 and d.have == 12 and d.prof == "Alchemy"
+    and #d.note > 0 and #d.note <= S.NOTE_MAX, "a tithe comes back whole")
+  check(S.decodeTithe("a:Someone Else@2447", t.updated, body) == nil, "an ask can't be passed off as someone else's")
+end
+-- Grukka carries 12 Peacebloom and asks for 40
+B.opts.bags = { [0] = { { id = 2447, count = 12 } } }
+B.fire("BAG_UPDATE_DELAYED")
+run(15)
+B.slash("tithe ask 2447 40 - leveling Alchemy")
+local askId = S.titheId("ask", "Grukka Bonesaw", 2447)
+check(B.db().tithes[askId] and B.db().tithes[askId].have == 12 and B.db().tithes[askId].qty == 40, "/ff tithe ask asks, counting what you hold")
+run(10)
+check(A.db().tithes[askId] and A.db().tithes[askId].state == "open", "the ask reaches the guild")
+-- only officers set raid supplies
+B.slash("tithe goal 13446 10")
+check(said(B, "only officers"), "a member can't set a raid supply")
+A.opts.rankIndex = 1
+A.slash("tithe goal 13446 10 - Thursday raid")
+local goalId = S.titheId("goal", nil, 13446)
+check(A.db().tithes[goalId] and A.db().tithes[goalId].qty == 10, "an officer can")
+run(10)
+check(B.db().tithes[goalId] and B.db().tithes[goalId].note == "Thursday raid", "the goal reaches the guild")
+local plan = TB.plan()
+check(plan.farm[13464] and plan.farm[13464].need == 10 and plan.farm[3713].need == 30 and plan.farm[8925].need == 10,
+  "the farm list breaks the potions into their reagents")
+check(plan.farm[2447] and plan.farm[2447].need == 28 and plan.farm[2447].to[1].name == "Grukka Bonesaw",
+  "and adds what asks still need, with who it's for")
+-- the tooltip on Peacebloom, anywhere
+local tt = A.env.GameTooltip
+tt:SetOwner(A.env.UIParent, "ANCHOR_RIGHT")
+tt:SetItemByID(2447)
+local text = table.concat(tt._lines, "\n")
+check(text:find("Tithe", 1, true) and text:find("Saving for", 1, true) and text:find("Grukka Bonesaw", 1, true)
+  and text:find("28 more", 1, true), "an item's tooltip says who it's for: " .. text)
+tt:SetItemByID(13464)
+check(table.concat(tt._lines, "\n"):find("Raid supplies", 1, true), "and which raid supply wants it")
+A.slash("tithe tips off")
+tt:SetItemByID(2447)
+check(not table.concat(tt._lines, "\n"):find("Tithe", 1, true), "/ff tithe tips off hides it")
+A.slash("tithe tips on")
+-- the tab
+A.slash("tithe")
+local tv = A.ns.ff.panel.views.Tithe
+check(A.ns.ff.panel.current == "Tithe", "/ff tithe opens the Tithe tab")
+local rendered, renderErr = pcall(A.ns.ff.ui.render, tv)
+check(rendered, "it draws: " .. tostring(renderErr))
+local rows = {}
+for _, d in ipairs(tv.items) do rows[#rows + 1] = d.header and ("[" .. d.cat .. "]") or d.name end
+-- (Grukka has no professions here, so the ask names none)
+check(table.concat(rows, ",") == "[Grukka Bonesaw],Peacebloom", "Saving for lists the asks: " .. table.concat(rows, ","))
+check(tv.detail.top and tv.detail.top.name == "Peacebloom", "and the first is picked")
+tv.master = tv.FARM
+A.ns.ff.ui.render(tv)
+local farm = {}
+for _, d in ipairs(tv.items) do if not d.header then farm[#farm + 1] = d.name end end
+table.sort(farm)
+check(table.concat(farm, ",") == "Crystal Vial,Golden Sansam,Peacebloom,Soothing Spices", "the Farm list: " .. table.concat(farm, ","))
+-- For you: with Herbalism 265, the herbs the guild needs that Azujin can pick (Golden Sansam takes 260), most first
+A.db().characters["Azujin Rimetusk"].professions = { { name = "Herbalism", skill = 265, max = 300 } }
+TA.changed()
+local fy = TA.forYou()
+check(#fy == 2 and fy[1].item == 2447 and fy[1].need == 28 and fy[1].to == "Grukka Bonesaw" and fy[2].item == 13464
+  and fy[2].need == 10 and fy[2].group == "Herbalism", "For you offers what Azujin can pick: " .. FakeGame.serialize(fy))
+check(fy[2].why:find("Herbalism 265, it takes 260", 1, true), "saying why: " .. fy[2].why)
+tv.master = tv.FOR
+A.ns.ff.ui.render(tv)
+local fyRows = {}
+for _, d in ipairs(tv.items) do fyRows[#fyRows + 1] = d.header and ("[" .. d.cat .. "]") or d.name end
+check(table.concat(fyRows, ",") == "[Herbalism],Peacebloom,Golden Sansam" and tv.detail.top
+  and tv.detail.top.name == "Peacebloom", "the For you list draws, under Herbalism, most needed first: "
+  .. table.concat(fyRows, ",") .. " / " .. tostring(tv.detail.top and tv.detail.top.name))
+A.db().characters["Azujin Rimetusk"].professions = { { name = "Herbalism", skill = 255, max = 300 } }
+TA.changed()
+check(#TA.forYou() == 1, "Golden Sansam drops out below its skill")
+A.db().characters["Azujin Rimetusk"].professions = nil
+TA.changed()
+check(#TA.forYou() == 0, "and nothing without professions")
+-- Bags and bank: what you carry and what your bank holds (as of your last visit), side by side
+A.db().personal["Azujin Rimetusk"].bank = { { id = 2447, count = 40 } }
+tv.master = tv.BAGS
+A.ns.ff.ui.render(tv)
+local bagRow
+for _, d in ipairs(tv.items) do if d.item == 2447 then bagRow = d end end
+check(bagRow and tostring(bagRow.right):find("bank 40", 1, true), "Bags and bank counts your bank: " .. tostring(bagRow and bagRow.right))
+check(tv.detail.top and tostring(tv.detail.top.sub):find("your bank 40", 1, true), "and the item's detail says so")
+A.db().personal["Azujin Rimetusk"].bank = nil
+A.slash("tithe")
+
+-- ---------------------------------------------------------- tithes by mail --
+-- At a mailbox, Tithes to send lists what Azujin carries for each guildmate and mails it, exact counts. Mira is
+-- the bank alt (her bags hold 4 Golden Sansam); nobody knows the potion, so its reagents go to her too.
+A.db().bank = { source = "alt", by = "Mira Dawnfeather", updated = now,
+  tabs = { { name = "Bags", items = { { id = 13464, count = 4 } } } } }
+TA.changed()
+A.opts.bags = { [0] = { { id = 2447, count = 20 }, { id = 2447, count = 20 }, { id = 13464, count = 15 },
+  { id = 13446, count = 3 } } }
+A.fire("BAG_UPDATE_DELAYED")
+run(15)
+check(not shown(TA.mailPanel), "Tithes to send waits for a mailbox")
+A.openMail()
+run(1)
+local mp = TA.mailPanel
+check(shown(mp), "Tithes to send opens beside the mailbox")
+local box = TA.outbox()
+check(#box == 2 and box[1].name == "Grukka Bonesaw" and #box[1].items == 1 and box[1].items[1].item == 2447
+  and box[1].items[1].n == 28, "Grukka gets the 28 Peacebloom he still wants")
+check(box[2].name == "Mira Dawnfeather" and box[2].items[1].item == 13464 and box[2].items[1].n == 6
+  and box[2].items[2].item == 13446 and box[2].items[2].n == 3,
+  "the bank alt gets the potions' Golden Sansam less the bank's own, and the potions")
+check(mp.rows[1].name._text:find("Grukka Bonesaw", 1, true) and shown(mp.rows[1].slots[1]), "a row per guildmate, with the items")
+-- Send: one stack whole and 8 split off the other
+FakeGame.click(A, mp.rows[1].send)
+run(2)
+local m = A.mail.sent[1]
+check(m and m.to == "Grukka Bonesaw" and #m.items == 2 and m.items[1].count + m.items[2].count == 28,
+  "Send mails exactly what's wanted: " .. FakeGame.serialize(m and m.items))
+check(m.subject == "Tithe: Peacebloom" and m.body:find("28 Peacebloom: your ask", 1, true), "saying what for: " .. tostring(m.body))
+check(said(A, "sent Grukka Bonesaw 28"), "chat says it went")
+check(TA.liveBags()[2447].count == 12, "it leaves the bags")
+check(TA.onWay("Grukka Bonesaw", 2447, A.db().tithes[askId]) == 28, "and counts as on its way")
+box = TA.outbox()
+check(#box == 1 and box[1].name == "Mira Dawnfeather", "so Grukka isn't offered more")
+-- click the potions off, then Send all
+local potion
+for _, b in ipairs(mp.rows[1].slots) do if b.entry and b.entry.item == 13446 then potion = b end end
+FakeGame.click(A, potion)
+check(TA.outbox()[1].items[2].skip and potion._alpha < 1, "an item clicked off is greyed")
+FakeGame.click(A, mp.sendAll)
+run(5)
+m = A.mail.sent[2]
+check(m and m.to == "Mira Dawnfeather" and #m.items == 1 and m.items[1].id == 13464 and m.items[1].count == 6,
+  "Send all sends the rest, leaving out what was clicked off: " .. FakeGame.serialize(m and m.items))
+check(#A.mail.sent == 2 and mp.status._text == "Sent 1 mail.", "once each: " .. tostring(mp.status._text))
+check(TA.liveBags()[13446].count == 3, "the potions stayed")
+-- a mail the game refuses: said, and nothing counted
+FakeGame.click(A, potion)
+A.mailFails = true
+FakeGame.click(A, mp.rows[1].send)
+run(2)
+check(mp.status._text:find("Not sent", 1, true) and TA.onWay("Mira Dawnfeather", 13446) == 0, "a failed mail says so")
+A.mailFails = nil
+A.mail.attach = {}
+A.closeMail()
+check(not shown(mp), "it closes with the mailbox")
+A.opts.bags = nil
+A.db().bank = nil
+TA.changed()
+
+A.slash("tithe")
+-- done
+B.slash("tithe done 2447")
+check(B.db().tithes[askId].state == "done", "/ff tithe done closes your ask")
+run(10)
+check(A.db().tithes[askId].state == "done" and TA.plan().asks[2447] == nil, "and it's off everyone's list")
+-- a guildmate logging in late gets them all
+local L = mk("Late Lurker", "PRIEST", "Player-1-L2")
+L.fire("PLAYER_LOGIN")
+L.fire("GUILD_ROSTER_UPDATE")
+run(120)
+check(L.db().tithes[goalId] and L.db().tithes[goalId].state == "open", "a late login gets the raid supplies")
+check(L.db().toxic["rude dude"] and L.db().toxic["rude dude"].state == "toxic", "and the toxic marks")

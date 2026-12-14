@@ -120,6 +120,17 @@ local function shareGuild()
       deliver("Q", id, r.updated, S.encodeCraftRequest(id, r), r.sender)
     end
   end
+  for _, t in ipairs(world.tithes or {}) do
+    if S.encodeTithe then
+      local id = S.titheId(t.kind, t.by, t.item)
+      t.state, t.updated = "open", t.created + 60
+      deliver("T", id, t.updated, S.encodeTithe(id, t), t.by)
+    end
+  end
+  for _, k in ipairs(world.toxic or {}) do
+    k.state, k.updated = "toxic", k.added
+    deliver("X", k.name, k.updated, S.encodeKos(k), k.by)
+  end
 end
 
 -- settings: race, officer, blocked, data ("full" or "empty"); saved: the SavedVariables of the last
@@ -408,6 +419,27 @@ function P.ask()
     name = not (pick.r.id or pick.r.item) and pick.r.name or nil, qty = ({ 10, 1, 5, 2 })[(asked - 1) % 4 + 1],
     mats = asked % 2 == 1, note = notes[(asked - 1) % #notes + 1], state = "open", created = now, updated = now }
   deliver("Q", id, now, S.encodeCraftRequest(id, r), who[1])
+end
+
+-- The mailbox, opened (or closed): the game's mail window stands in as a plain box with its title, so what the addon
+-- puts beside it (Tithes to send) is seen where it sits.
+function P.mail(open)
+  local env = client.env
+  local f = env.MailFrame
+  if not f._dressed then
+    f._dressed = true
+    f._strata, f._level = "MEDIUM", 5
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.12, 0.1, 0.08, 0.96)
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", f, "TOP", 0, -8)
+    title:SetText("Send Mail")
+    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("CENTER", f, "CENTER", 0, 0)
+    hint:SetText("(the game's mail window)")
+  end
+  if open == false then client.closeMail() else client.openMail() end
 end
 
 -- What a /reload would keep, and whether the window is open (and on which tab).

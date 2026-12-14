@@ -5,4 +5,7 @@
   <Binding name="FANTASYFORCE_KOS" category="ADDONS">
     FantasyForce_MarkTarget()
   </Binding>
+  <Binding name="FANTASYFORCE_TOXIC" category="ADDONS">
+    FantasyForce_MarkToxic()
+  </Binding>
 </Bindings>

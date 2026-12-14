@@ -1,6 +1,6 @@
 # Fantasy Force
 
-**A guild window for World of Warcraft: Forever.** It shows your guild's bank, who can craft what, and every guildmate's main and alts. It keeps a shared kill-on-sight list of enemy players, and it can rewrite your chat in your race's accent. Open it anywhere with `/ff` or the minimap button.
+**A guild window for World of Warcraft: Forever.** It shows your guild's bank, who can craft what, and every guildmate's main and alts. It shows who the guild is saving which reagents for, and the raid supplies it's farming towards. It keeps shared kill-on-sight and toxic lists of players, and it can rewrite your chat in your race's accent. Open it anywhere with `/ff` or the minimap button.
 
 Fantasy Force was made for the Horde guild of the same name, but it works in **any guild**. Each feature gets better as more of your guild installs it, because the addon shares information only with guildmates who also run it. It uses the guild's hidden addon channel and never whispers, public channels or other guilds.
 
@@ -30,10 +30,25 @@ Open each of your professions once and the addon shares your recipes with the gu
 
 ### 💀 Kill on sight (world PvP)
 Keep a guild-wide list of the enemy players who keep ganking you.
-- **Mark someone:** target them and type `/ff kos`, or `/ff kos Itz Shifty - ganks lowbies at the Crossroads` to mark by name with a reason. You can also use a key binding or the PvP tab.
+- **Mark someone:** target them and type `/ff kos`, or `/ff kos Itz Shifty - ganks lowbies at the Crossroads` to mark by name with a reason. You can also use a key binding or the Marked tab.
 - **Get attacked:** when an enemy player hits you, a notice appears ("Attacked by Itz Shifty", with level, race, class and guild) and its **Mark KOS** button works during the fight. `/ff kos last` marks whoever attacked you last. Battlegrounds, arenas and duels are ignored.
 - **See them coming:** every guildmate with the addon sees a **red skull** on that player's portrait and nameplate. The tooltip says who marked them and why. The first time a marked player shows up, a chat warning plays with the raid warning sound: *"Kill on sight: Itz Shifty (32 Night Elf Druid, <DYNASTY>) is here: ganker"*.
-- The PvP tab lists who attacked you this session and the guild's full KOS list, searchable by name, guild, reason or who marked them.
+- The Marked tab lists who attacked you this session, the guild's full KOS list and its toxic list, searchable by name, guild, reason or who marked them.
+
+### ☣️ Toxic players
+Mark the ninja looters, scammers and gold sellers, of either faction, with `/ff toxic` (or `/ff toxic Jerk Face - ninja looter`).
+- Every guildmate with the addon sees a **green toxic badge** on that player's portrait, nameplate and tooltip, with who marked them and why.
+- You're warned in chat when a toxic player **whispers you, invites you, or joins your group**: never just for walking past.
+
+### 🌿 Tithe: who the guild is saving what for
+The Tithe tab shows who in the guild is saving which reagents, and what the guild is farming for raids.
+- **Saving for:** guildmates ask the guild to save items for their professions ("Peacebloom x40, for my Alchemy"), and the count of what they still need keeps itself up to date.
+- **Raid supplies:** officers set goals ("80 Major Healing Potions for Thursday"), counted against the guild bank.
+- **Farm list:** every herb and reagent the goals and asks still need, minus the bank's stock, with who to send each one to.
+- **For you:** what the guild needs that *you* can get: herbs and ores at your gathering skill, leather you can skin, cloth from mobs your level, and supplies your recipes make.
+- **Bags and bank:** what you carry or bank that a guildmate wants, and who it's for.
+- **Tithes to send:** at a mailbox, a list beside the mail window of who wants what you carry. One click mails each guildmate their items, exact counts, with a note saying what each is for; **Send all** mails everyone in turn.
+- **Hover any item in your bags** and its tooltip says who it's for: who's saving it, which raid supply needs it, and the guild's crafters who use it by profession.
 
 ### 🗣️ Race accents (just for fun)
 Talk like your race. Choose **Troll, Orc, Tauren, Forsaken** or **Skyborne**, in **Light** (a few words swapped) or **Thick** (more words, and now and then a closing line like *"Ya mon!"*, *"Lok'tar!"* or *"Walk with the Earth Mother."*).
@@ -63,9 +78,11 @@ The addon also saves your characters (level, class, race, spec, professions, rec
 | Command | What it does |
 |---|---|
 | `/ff` | Open or close the window |
-| `/ff bank` · `/ff crafts` · `/ff guild` · `/ff pvp` | Open a specific tab |
+| `/ff bank` · `/ff crafts` · `/ff guild` · `/ff tithe` · `/ff marked` | Open a specific tab |
 | `/ff kos` · `/ff kos <name> - <reason>` · `/ff kos last` | Mark a player kill on sight |
 | `/ff kos clear <name>` | Remove a mark |
+| `/ff toxic` · `/ff toxic <name> - <reason>` · `/ff toxic clear <name>` | Mark (or clear) a toxic player |
+| `/ff tithe ask <item> [count]` | Ask the guild to save an item for you |
 | `/ff main` | Make this character your main |
 | `/ff bankalt` | Make this character the guild bank alt |
 | `/ff tags off/on` | Hide or show mains in guild chat |

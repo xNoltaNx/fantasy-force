@@ -428,6 +428,8 @@ function FakeGame.newClient(o)
     local c = FakeGame.QUALITY_COLORS[it and it.quality or 1]
     f._textColor = { c.r, c.g, c.b }
     f._lines, f._colors = {}, {}
+    -- the game's item post-calls (TooltipDataProcessor), run once the item is set, as the game does
+    if client.ttItemPost then client.ttItemPost(f, { id = tonumber(id) }) end
   end
   function Frame.SetHyperlink(f, link)
     local kind, id = tostring(link):match("(%a+):(%d+)")
@@ -893,8 +895,10 @@ function FakeGame.newClient(o)
   -- chat filters, unit tooltips, the chat box and the mail window
   client.filters = {}
   env.ChatFrame_AddMessageEventFilter = function(ev, fn) client.filters[ev] = fn end
-  env.Enum = { TooltipDataType = { Unit = 2 } }
-  env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) if kind == 2 then client.ttPost = fn end end }
+  env.Enum = { TooltipDataType = { Item = 0, Unit = 2 } }
+  env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
+    if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
+  end }
   client.hooks = {}
   env.hooksecurefunc = function(a, b, c)
     local tbl, key, fn
@@ -922,6 +926,66 @@ function FakeGame.newClient(o)
   env.SendMailBodyEditBox = mock("EditBox", "SendMailBodyEditBox")
   env.SendMailSubjectEditBox = mock("EditBox", "SendMailSubjectEditBox")
   env.SendMailScrollFrame = mock("Frame", "SendMailScrollFrame")
+  -- the mailbox (client.openMail() / closeMail()): items picked up or split off a bag slot onto the cursor, put in
+  -- the send form's attachments, and taken from the bags when SendMail goes (MAIL_SEND_SUCCESS a moment later, or
+  -- MAIL_FAILED while client.mailFails). client.mail.sent = { { to, subject, body, items = { { id, count } } } }.
+  env.ATTACHMENTS_MAX_SEND = 12
+  client.mail = { attach = {}, sent = {} }
+  env.MailFrame = gameFrame(mock("Frame", "MailFrame", env.UIParent))
+  env.MailFrame:SetSize(338, 424)
+  env.MailFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
+  env.MailFrame._shown = false
+  env.SendMailNameEditBox = gameFrame(mock("EditBox", "SendMailNameEditBox", env.MailFrame))
+  env.MailFrameTab_OnClick = function(_, tab) client.mail.tab = tab end
+  local function slotOf(bag, slot) return o.bags and o.bags[bag] and o.bags[bag][slot] or nil end
+  env.C_Container.GetContainerItemID = function(bag, slot) local s = slotOf(bag, slot) return s and s.id or nil end
+  env.C_Container.PickupContainerItem = function(bag, slot)
+    local s = slotOf(bag, slot)
+    client.cursor = s and { bag = bag, slot = slot, id = s.id, count = s.count } or nil
+  end
+  env.C_Container.SplitContainerItem = function(bag, slot, n)
+    local s = slotOf(bag, slot)
+    client.cursor = s and n < s.count and { bag = bag, slot = slot, id = s.id, count = n } or nil
+  end
+  env.ClearCursor = function() client.cursor = nil end
+  env.ClickSendMailItemButton = function(i, clear)
+    if clear then client.mail.attach[i] = nil return end
+    if client.cursor and not client.mail.attach[i] then client.mail.attach[i], client.cursor = client.cursor, nil end
+  end
+  env.GetSendMailItem = function(i)
+    local a = client.mail.attach[i]
+    if a then return "item " .. a.id, a.id, 134400, a.count end
+  end
+  env.SendMail = function(to, subject, body)
+    if client.mailFails then
+      o.after(0.1, function() client.fire("MAIL_FAILED") end)
+      return
+    end
+    local items = {}
+    for i = 1, env.ATTACHMENTS_MAX_SEND do
+      local a = client.mail.attach[i]
+      if a then
+        local s = slotOf(a.bag, a.slot)
+        s.count = s.count - a.count
+        if s.count <= 0 then o.bags[a.bag][a.slot] = false end
+        items[#items + 1] = { id = a.id, count = a.count }
+      end
+    end
+    client.mail.attach = {}
+    client.mail.sent[#client.mail.sent + 1] = { to = to, subject = subject, body = body, items = items }
+    o.after(0.1, function()
+      client.fire("MAIL_SEND_SUCCESS")
+      client.fire("BAG_UPDATE_DELAYED")
+    end)
+  end
+  client.openMail = function()
+    env.MailFrame:Show()
+    client.fire("MAIL_SHOW")
+  end
+  client.closeMail = function()
+    env.MailFrame:Hide()
+    client.fire("MAIL_CLOSED")
+  end
   client.editBox = function(text, chatType, attrs)
     local e = gameFrame(mock("EditBox"), true)
     e._text = text

@@ -24,6 +24,11 @@
 --   K  a kill-on-sight mark (subject = the marked player's name):  state~by~added~class~race~level~guild~guid~reason
 --        state k (kill on sight) or x (cleared, kept a while so a late copy can't bring it back); the reason
 --        last, cut so the whole mark fits in one message
+--   X  a toxic mark (subject = the marked player's name): as K, with state t (toxic) or x (cleared)
+--   T  a tithe (subject = its id): kind~by~to~prof~item~qty~have~state~created~note
+--        kind a (an ask: by saves up item for prof) or g (a raid supply goal an officer set: qty of item, made
+--        by `to` or any crafter); state o (open), d (done), x (cancelled); the note last, cut to fit
+--   R  gained two more lists after kosKey:updated: toxic marks (~key:updated;...) and tithes (~id:updated;...)
 -- Numbers are base 36. Names are escaped (%XX) wherever they hold a separator, "%", "|" or a control
 -- character. Receivers ignore a protocol digit they don't know and fields past the ones they read.
 
@@ -252,19 +257,21 @@ local function decodeStamps(field)
 end
 
 -- stamps = { [characterName] = updated }, accounts = { [accountId] = updated }, requests = { [requestId] = updated }
--- kos = { [kosKey] = updated } (kill-on-sight marks, by S.kosKey of the name)
-function S.encodeRequest(bankUpdated, stamps, accounts, requests, kos)
+-- kos = { [kosKey] = updated } (kill-on-sight marks, by S.kosKey of the name), toxic the same for toxic marks,
+-- tithes = { [titheId] = updated }
+function S.encodeRequest(bankUpdated, stamps, accounts, requests, kos, toxic, tithes)
   return S.b36(bankUpdated) .. "~" .. encodeStamps(stamps) .. "~" .. encodeStamps(accounts) .. "~" .. encodeStamps(requests)
-    .. "~" .. encodeStamps(kos)
+    .. "~" .. encodeStamps(kos) .. "~" .. encodeStamps(toxic) .. "~" .. encodeStamps(tithes)
 end
 
 -- requests is nil when the asker's addon doesn't know craft requests (it sent no fourth field), kos when it
--- doesn't know kill-on-sight marks (no fifth).
+-- doesn't know kill-on-sight marks (no fifth), toxic and tithes likewise (no sixth, no seventh).
 function S.decodeRequest(body)
   if type(body) ~= "string" then return nil end
   local parts = split(body, "~")
   return { bank = S.unb36(parts[1]) or 0, crafters = decodeStamps(parts[2]), accounts = decodeStamps(parts[3]),
-    requests = parts[4] and decodeStamps(parts[4]) or nil, kos = parts[5] and decodeStamps(parts[5]) or nil }
+    requests = parts[4] and decodeStamps(parts[4]) or nil, kos = parts[5] and decodeStamps(parts[5]) or nil,
+    toxic = parts[6] and decodeStamps(parts[6]) or nil, tithes = parts[7] and decodeStamps(parts[7]) or nil }
 end
 
 -- ---------------------------------------------------------------- accounts --
@@ -726,14 +733,16 @@ end
 
 -- The body of a mark as of k.updated; the reason is cut (by whole letters) so it all fits in one message. Kills
 -- go after the reason (an addon from before them reads nine fields and stops); a long list of them is the one
--- thing that takes a mark past one message.
+-- thing that takes a mark past one message. A toxic mark (an X payload) is the same body with state t.
+local MARK_LETTER = { kos = "k", toxic = "t", cleared = "x" }
+local LETTER_MARK = { k = "kos", t = "toxic", x = "cleared" }
 function S.encodeKos(k)
   local name = S.cleanKosName(k.name)
-  local head = concat({ k.state == "cleared" and "x" or "k", S.esc(k.by or ""), S.b36(k.added), S.esc(k.class or ""),
+  local head = concat({ MARK_LETTER[k.state] or "k", S.esc(k.by or ""), S.b36(k.added), S.esc(k.class or ""),
     S.esc(k.race or ""), S.b36(k.level), S.esc(k.guild or ""), S.esc(k.guid or "") }, "~") .. "~"
   local kills = encodeKills(k.kills)
   local tail = kills ~= "" and ("~" .. kills) or ""
-  local room = S.MAX_MESSAGE - #header("K", name, k.updated, 1, 1)
+  local room = S.MAX_MESSAGE - #header(k.state == "toxic" and "X" or "K", name, k.updated, 1, 1)
   local reason = S.cleanNote(k.reason)
   local body = head .. S.esc(reason) .. tail
   while #body > room and reason ~= "" do
@@ -747,7 +756,7 @@ function S.decodeKos(name, updated, body)
   name = S.cleanKosName(name)
   if name == "" or type(body) ~= "string" then return nil end
   local f = split(body, "~")
-  local state = (f[1] == "k" and "kos") or (f[1] == "x" and "cleared") or nil
+  local state = LETTER_MARK[f[1] or ""]
   if not state then return nil end
   local function opt(v)
     if not v or v == "" then return nil end
@@ -789,10 +798,12 @@ function S.storeKos(marks, k, now, from)
   return true
 end
 
--- Drops cleared marks 30 days after they were cleared, and anything that isn't a mark.
-function S.pruneKos(marks, now)
+-- Drops cleared marks 30 days after they were cleared, and anything that isn't a mark. active: the state a mark in
+-- force has in this list ("kos", the default, or "toxic").
+function S.pruneKos(marks, now, active)
+  active = active or "kos"
   for key, k in pairs(marks) do
-    if type(k) ~= "table" or (k.state ~= "kos" and k.state ~= "cleared")
+    if type(k) ~= "table" or (k.state ~= active and k.state ~= "cleared")
       or (k.state == "cleared" and (tonumber(k.updated) or 0) + S.KOS_CLEARED_KEEP <= now) then
       marks[key] = nil
     end
@@ -800,10 +811,12 @@ function S.pruneKos(marks, now)
 end
 
 -- Lookups for the marks in force: by key, by GUID, and by first word (for a game that gives a first name alone).
-function S.kosIndex(marks)
+-- active as in S.pruneKos.
+function S.kosIndex(marks, active)
+  active = active or "kos"
   local idx = { byKey = {}, byGuid = {}, byFirst = {}, count = 0 }
   for key, k in pairs(marks or {}) do
-    if type(k) == "table" and k.state == "kos" then
+    if type(k) == "table" and k.state == active then
       idx.byKey[key] = k
       idx.count = idx.count + 1
       if k.guid then idx.byGuid[k.guid] = k end
@@ -840,6 +853,104 @@ function S.findKos(idx, name, class, guid)
     end
   end
   return found
+end
+
+-- ------------------------------------------------------------------ tithe --
+-- The Tithe: what guildmates are saving up, so the guild knows who to send what. Two kinds, one record each, kept
+-- by id in FantasyForceDB.tithes, everyone's (so anyone online passes them on):
+--   an ask (id "a:<by>@<item>"): <by> saves up <item> for their <prof>; qty wanted (0: as many as anyone can
+--          spare); have: how many their account holds (their addon keeps it current)
+--   a goal (id "g:<item>"): a raid supply an officer set: qty of <item> for the guild, made by `to` (else any guild
+--          crafter who knows it); have: how many the guild bank holds
+-- The newest `updated` wins. Done or cancelled ones go 7 days after; open ones 60 days after their last change (a
+-- guildmate who left the guild).
+-- tithe = { kind = "ask" | "goal", by, to, prof, item, qty, have, state = "open" | "done" | "cancelled", created,
+--   note, updated }
+
+S.TITHE_CLOSED_KEEP = 7 * 86400
+S.TITHE_OPEN_KEEP = 60 * 86400
+S.TITHE_QTY_MAX = 9999
+local TITHE_KIND = { ask = "a", goal = "g" }
+local KIND_TITHE = { a = "ask", g = "goal" }
+local TITHE_STATE = { open = "o", done = "d", cancelled = "x" }
+local STATE_TITHE = { o = "open", d = "done", x = "cancelled" }
+
+function S.titheId(kind, by, item)
+  if kind == "goal" then return "g:" .. tostring(tonumber(item) or 0) end
+  return "a:" .. tostring(by or "") .. "@" .. tostring(tonumber(item) or 0)
+end
+
+-- { kind, by, item } from an id, or nil when it isn't one.
+function S.parseTitheId(id)
+  if type(id) ~= "string" then return nil end
+  local item = id:match("^g:(%d+)$")
+  if item then return { kind = "goal", item = tonumber(item) } end
+  local by, it = id:match("^a:([^@]+)@(%d+)$")
+  if by then return { kind = "ask", by = by, item = tonumber(it) } end
+  return nil
+end
+
+function S.titheQty(v)
+  return math.max(0, math.min(S.TITHE_QTY_MAX, floor(tonumber(v) or 0)))
+end
+
+-- The body of tithe id as of t.updated; the note is cut (by whole letters) so it all fits in one message.
+function S.encodeTithe(id, t)
+  local head = concat({ TITHE_KIND[t.kind] or "a", S.esc(t.by or ""), S.esc(t.to or ""), S.esc(t.prof or ""),
+    S.b36(t.item), S.b36(S.titheQty(t.qty)), S.b36(S.titheQty(t.have)), TITHE_STATE[t.state] or "o", S.b36(t.created) },
+    "~") .. "~"
+  local room = S.MAX_MESSAGE - #header("T", id, t.updated, 1, 1)
+  local note = S.cleanNote(t.note)
+  local body = head .. S.esc(note)
+  while #body > room and note ~= "" do
+    note = dropLastLetter(note)
+    body = head .. S.esc(note)
+  end
+  return body
+end
+
+function S.decodeTithe(id, updated, body)
+  local p = S.parseTitheId(id)
+  if not p or type(body) ~= "string" then return nil end
+  local f = split(body, "~")
+  local kind, state, created, item = KIND_TITHE[f[1] or ""], STATE_TITHE[f[8] or ""], S.unb36(f[9]), S.unb36(f[5])
+  if kind ~= p.kind or not state or not created or created < 1 or item ~= p.item then return nil end
+  local by = S.unesc(f[2])
+  if by == "" or (kind == "ask" and by ~= p.by) then return nil end
+  local function opt(v)
+    if not v or v == "" then return nil end
+    return S.unesc(v)
+  end
+  return { kind = kind, by = by, to = opt(f[3]), prof = opt(f[4]), item = item, qty = S.titheQty(S.unb36(f[6])),
+    have = S.titheQty(S.unb36(f[7])), state = state, created = created,
+    note = f[10] and S.cleanNote(S.unesc(f[10])) or "", updated = tonumber(updated) or created }
+end
+
+-- Open, and not past keeping.
+function S.titheOpen(t, now)
+  return type(t) == "table" and t.state == "open"
+    and (tonumber(t.updated) or 0) + S.TITHE_OPEN_KEEP > (tonumber(now) or 0)
+end
+
+-- Keeps a tithe when it's newer than what's there. Returns true when it replaced what was there.
+function S.storeTithe(tithes, id, t, now, from)
+  if type(t) ~= "table" or not S.parseTitheId(id) then return false end
+  local updated = tonumber(t.updated) or 0
+  local keep = t.state == "open" and S.TITHE_OPEN_KEEP or S.TITHE_CLOSED_KEEP
+  if updated + keep <= (tonumber(now) or 0) then return false end
+  local old = tithes[id]
+  if type(old) == "table" and (tonumber(old.updated) or 0) >= updated then return false end
+  t.from, t.heard = from, now
+  tithes[id] = t
+  return true
+end
+
+-- Drops closed tithes 7 days on, open ones 60 days after their last change, and anything that isn't a tithe.
+function S.pruneTithes(tithes, now)
+  for id, t in pairs(tithes) do
+    local keep = type(t) == "table" and (t.state == "open" and S.TITHE_OPEN_KEEP or S.TITHE_CLOSED_KEEP)
+    if not keep or not S.parseTitheId(id) or (tonumber(t.updated) or 0) + keep <= now then tithes[id] = nil end
+  end
 end
 
 -- ---------------------------------------------------------------- storing --

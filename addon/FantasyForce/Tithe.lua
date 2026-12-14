@@ -1,0 +1,1652 @@
+-- FantasyForce Tithe: who the guild is saving what for, and the raid supplies it's farming towards.
+--   For you:       what the guild still needs that you can get: make with your recipes, gather at your skill, or
+--                  loot from mobs your level
+--   Saving for:    guildmates' asks ("Peacebloom x40, for my Alchemy"), each kept up to date with how many they have
+--   Raid supplies: officers' goals ("Major Healing Potion x20"), each counted against the guild bank
+--   Farm list:     every reagent the goals and asks still need, all told, minus the guild bank's, with who to send
+--                  each one to
+--   Bags and bank: what you carry or bank that someone asks for, a goal needs, or a guild crafter uses
+--   By profession: every reagent the guild's crafters of a profession use (from the recipes they know)
+-- Hovering an item anywhere (bags, bank, mail, chat links) says who it's for: asks first, then raid supplies, then
+-- the guild's crafters who use it. At a mailbox, Tithes to send mails each guildmate what you carry for them. Tithes are shared like craft requests (T payloads; the format and rules are in
+-- Sync.lua); what each recipe takes comes from TitheData.lua (the game only says it for your own recipes).
+-- Loaded after FantasyForce.lua, which hands it its pieces (ns.ff, ns.ffx). Plain Lua 5.1; API calls are guarded.
+
+local _, ns = ...
+if type(ns) ~= "table" or not ns.ff or not ns.ffx or not ns.Sync then return end
+local Sync, ff, x = ns.Sync, ns.ff, ns.ffx
+local ui, panel = ff.ui, ff.panel
+local craftsWindow = ff.views and ff.views.Crafts
+local try, str, print_, after = ns.try, ns.str, ns.print, ns.after
+local num, initDB, readName, gameColor, classHex = x.num, x.initDB, x.readName, x.gameColor, x.classHex
+local itemName, itemIcon, itemLink, itemQualityColor = x.itemName, x.itemIcon, x.itemLink, x.itemQualityColor
+local hideTooltip, newFrame, QUESTION_ICON, ONLINE_ICON = x.hideTooltip, x.newFrame, x.QUESTION_ICON, x.ONLINE_ICON
+local time, type, pcall, pairs, ipairs, tostring, tonumber = time, type, pcall, pairs, ipairs, tostring, tonumber
+local floor, ceil = math.floor, math.ceil
+
+local T = { HAVE_EVERY = 60, ICON = "Interface\\Icons\\INV_Misc_Bag_10_Green" }
+ns.tithe = T
+
+-- ------------------------------------------------------------------ data --
+
+function T.all() return initDB().tithes end
+
+-- Open tithes, { id, t } each, newest first; kind "ask" or "goal" (nil: both).
+function T.open(kind)
+  local out, now = {}, time()
+  for id, t in pairs(T.all()) do
+    if Sync.titheOpen(t, now) and (not kind or t.kind == kind) then out[#out + 1] = { id = id, t = t } end
+  end
+  table.sort(out, function(a, b)
+    if num(a.t.created, 0) ~= num(b.t.created, 0) then return num(a.t.created, 0) > num(b.t.created, 0) end
+    return a.id < b.id
+  end)
+  return out
+end
+
+function T.changed()
+  T.cache = nil
+  x.refresh()
+  if T.mailPanel or T.mailOpen() then pcall(T.drawMail) end
+end
+
+-- One of this account's characters made it.
+function T.mine(t)
+  return type(t) == "table" and initDB().characters[str(t.by)] ~= nil
+end
+
+-- Keeps a tithe as it is now and sends it to the guild.
+function T.push(id, t)
+  local all, stamp = T.all(), time()
+  local old = all[id]
+  if type(old) == "table" and num(old.updated, 0) >= stamp then stamp = old.updated + 1 end
+  t.updated, t.from, t.heard = stamp, nil, nil
+  all[id] = t
+  x.enqueue("T", id, stamp, Sync.encodeTithe(id, t), 0, false)
+  T.changed()
+end
+
+-- How many of an item this account holds, every character's bags and bank (as last recorded).
+function T.holding(item)
+  local n = 0
+  for name, p in pairs(type(initDB().personal) == "table" and initDB().personal or {}) do
+    if type(p) == "table" and initDB().characters[name] then
+      for _, list in ipairs({ p.bags, p.bank }) do
+        for _, it in ipairs(type(list) == "table" and list or {}) do
+          if type(it) == "table" and tonumber(it.id) == item then n = n + floor(num(it.count, 1)) end
+        end
+      end
+    end
+  end
+  return n
+end
+
+-- What this character has, as last recorded: [item] = { bags, bank } (the bank as of its last visit to one).
+function T.yours()
+  local p = type(initDB().personal) == "table" and initDB().personal[readName()]
+  local out = {}
+  for _, where in ipairs({ "bags", "bank" }) do
+    for _, it in ipairs(type(p) == "table" and type(p[where]) == "table" and p[where] or {}) do
+      local item = type(it) == "table" and tonumber(it.id)
+      if item then
+        local e = out[item] or { bags = 0, bank = 0 }
+        out[item] = e
+        e[where] = e[where] + floor(num(it.count, 1))
+      end
+    end
+  end
+  return out
+end
+
+-- Whether this character's bank has been recorded (it is on each visit to a banker).
+function T.bankKnown()
+  local p = type(initDB().personal) == "table" and initDB().personal[readName()]
+  return type(p) == "table" and type(p.bank) == "table"
+end
+
+-- How many of an item this character carries now (bags only: what can go in the mail).
+function T.carrying(item)
+  local h = T.yours()[item]
+  return h and h.bags or 0
+end
+
+-- How many of an item the guild bank (or bank alt) holds.
+function T.inBank(item)
+  local b, n = x.bankData(), 0
+  for _, tab in ipairs(type(b) == "table" and type(b.tabs) == "table" and b.tabs or {}) do
+    for _, it in ipairs(type(tab.items) == "table" and tab.items or {}) do
+      if type(it) == "table" and tonumber(it.id) == item then n = n + floor(num(it.count, 1)) end
+    end
+  end
+  return n
+end
+
+-- This character asks the guild to save an item: qty (0: as many as anyone can spare), for prof, with a note. Asking
+-- again changes the open ask. Returns the id.
+function T.ask(item, qty, prof, note)
+  item = tonumber(item)
+  if not item then return nil end
+  local me = readName()
+  local id = Sync.titheId("ask", me, item)
+  local old = T.all()[id]
+  local open = Sync.titheOpen(old, time())
+  T.push(id, { kind = "ask", by = me, prof = (str(prof) ~= "" and prof) or nil, item = item, qty = Sync.titheQty(qty),
+    have = T.holding(item), state = "open", created = open and old.created or time(), note = Sync.cleanNote(note) })
+  return id
+end
+
+-- An officer sets a raid supply goal: qty of item, made by `to` (nil: any crafter who knows it).
+function T.goal(item, qty, to, note)
+  item = tonumber(item)
+  if not item or Sync.titheQty(qty) < 1 then return nil end
+  local id = Sync.titheId("goal", nil, item)
+  local old = T.all()[id]
+  local open = Sync.titheOpen(old, time())
+  T.push(id, { kind = "goal", by = readName(), to = (str(to) ~= "" and to) or nil, item = item, qty = Sync.titheQty(qty),
+    have = 0, state = "open", created = open and old.created or time(), note = Sync.cleanNote(note) })
+  return id
+end
+
+-- Closes a tithe ("done" or "cancelled"): your own ask, or (officers) a goal. True when it did.
+function T.close(id, state)
+  local t = T.all()[id]
+  if not Sync.titheOpen(t, time()) or (state ~= "done" and state ~= "cancelled") then return false end
+  if t.kind == "ask" and not T.mine(t) then return false end
+  if t.kind == "goal" and not x.isOfficer() then return false end
+  local c = {}
+  for k, v in pairs(t) do c[k] = v end
+  c.state = state
+  T.push(id, c)
+  return true
+end
+
+-- Your open asks, with how many you have now: sent again when it changed (at most once a minute).
+function T.updateHave()
+  local now = time()
+  if T.haveAt and now - T.haveAt < T.HAVE_EVERY then
+    if not T.haveQueued then
+      T.haveQueued = true
+      after(T.HAVE_EVERY - (now - T.haveAt), function()
+        T.haveQueued = false
+        pcall(T.updateHave)
+      end)
+    end
+    return
+  end
+  T.haveAt = now
+  for id, t in pairs(T.all()) do
+    if T.mine(t) and t.kind == "ask" and Sync.titheOpen(t, now) then
+      local have = T.holding(t.item)
+      if have ~= num(t.have, 0) then
+        local c = {}
+        for k, v in pairs(t) do c[k] = v end
+        c.have = have
+        T.push(id, c)
+      end
+    end
+  end
+end
+
+x.share.lists.T = {
+  field = "tithes",
+  stamps = function()
+    local out = {}
+    for id, t in pairs(T.all()) do
+      if type(t) == "table" then out[id] = num(t.updated, 0) end
+    end
+    return out
+  end,
+  -- whoever made it answers first
+  answer = function(have)
+    for id, t in pairs(T.all()) do
+      if type(t) == "table" and num(t.updated, 0) > num(have[id], 0) then
+        x.enqueue("T", id, t.updated, Sync.encodeTithe(id, t), T.mine(t) and x.rand(1, 3) or x.rand(4, 12), true)
+      end
+    end
+  end,
+  arrived = function(p, who)
+    local t = Sync.decodeTithe(p.subject, p.updated, p.body)
+    if t and Sync.storeTithe(T.all(), p.subject, t, time(), who) then T.changed() end
+  end,
+  prune = function() Sync.pruneTithes(T.all(), time()) end,
+}
+
+-- --------------------------------------------------------------- recipes --
+-- What each recipe takes (TitheData.lua), and the guild's recipes matched to it: who uses each reagent.
+
+-- The catalogue, indexed once: byItem[item] = { recipe }, byName[lower name] = { recipe }, profsOf[reagent] =
+-- { [prof] = true }. recipe = { prof, item, makes, name, reagents = { { item, count } } }.
+function T.catalogue()
+  if T.cat then return T.cat end
+  local cat = { byItem = {}, byName = {}, profsOf = {} }
+  local data = ns.titheData
+  if type(data) == "table" then
+    for _, row in ipairs(data.recipes or {}) do
+      local r = { prof = data.profs[row[1]], item = row[2] ~= 0 and row[2] or nil, makes = row[3] or 1,
+        name = row[4] ~= "" and row[4] or nil, reagents = {} }
+      for i = 5, #row, 2 do
+        r.reagents[#r.reagents + 1] = { item = row[i], count = row[i + 1] or 1 }
+        local profs = cat.profsOf[row[i]] or {}
+        profs[r.prof] = true
+        cat.profsOf[row[i]] = profs
+      end
+      if r.item then
+        cat.byItem[r.item] = cat.byItem[r.item] or {}
+        table.insert(cat.byItem[r.item], r)
+      end
+      if r.name then
+        local key = r.name:lower()
+        cat.byName[key] = cat.byName[key] or {}
+        table.insert(cat.byName[key], r)
+      end
+    end
+  end
+  T.cat = cat
+  return cat
+end
+
+-- The catalogue's recipe for a guild recipe entry (the Crafting tab's: prof, item, name), or nil.
+function T.recipeFor(e)
+  local cat = T.catalogue()
+  local list = (e.item and cat.byItem[e.item]) or (e.name and cat.byName[str(e.name):lower()]) or nil
+  for _, r in ipairs(list or {}) do
+    if r.prof == e.prof then return r end
+  end
+  return list and list[1] or nil
+end
+
+-- The recipe that makes an item (the first, preferring a profession someone in the guild has), or nil.
+function T.makes(item)
+  local list = T.catalogue().byItem[item]
+  if not list then return nil end
+  local idx = T.index()
+  for _, r in ipairs(list) do
+    if idx.profs[r.prof] then return r end
+  end
+  return list[1]
+end
+
+-- The Crafting tab's recipe index, shared with it (both rebuilt when what it's made of changes).
+function T.crafts()
+  if not ui.crafts then
+    local list, profs, groups, byKey = x.craftsIndex()
+    ui.crafts = { list = list, profs = profs, groups = groups, byKey = byKey }
+  end
+  return ui.crafts
+end
+
+-- Who in the guild uses what, from the recipes they know: uses[reagent] = { [crafter] = { name, class, prof, skill,
+-- recipes } }, makers[item] = the Crafting entry that makes it, profs[prof] = { [reagent] = true }. Kept until the
+-- recipes change.
+function T.index()
+  local crafts = T.crafts()
+  if T.cache and T.cache.crafts == crafts then return T.cache end
+  local idx = { crafts = crafts, uses = {}, makers = {}, profs = {} }
+  T.cache = idx
+  for _, e in ipairs(crafts.list) do
+    if e.item then idx.makers[e.item] = idx.makers[e.item] or e end
+    local r = T.recipeFor(e)
+    if r then
+      idx.profs[e.prof] = idx.profs[e.prof] or {}
+      for _, g in ipairs(r.reagents) do
+        idx.profs[e.prof][g.item] = true
+        local users = idx.uses[g.item] or {}
+        idx.uses[g.item] = users
+        for _, c in ipairs(e.crafters) do
+          local u = users[c.name]
+          if not u then
+            u = { name = c.name, class = c.class, prof = e.prof, skill = c.skill, recipes = 0, own = c.own, group = c.group }
+            users[c.name] = u
+          end
+          u.recipes = u.recipes + 1
+        end
+      end
+    end
+  end
+  return idx
+end
+
+-- The guild's crafters who use a reagent, online first, then most recipes, then skill: { name, class, prof, skill,
+-- recipes, online }.
+function T.users(item)
+  local online, out = x.onlineNames(), {}
+  for _, u in pairs(T.index().uses[item] or {}) do
+    u.online = online[u.name] and true or false
+    out[#out + 1] = u
+  end
+  table.sort(out, function(a, b)
+    if a.online ~= b.online then return a.online end
+    if a.recipes ~= b.recipes then return a.recipes > b.recipes end
+    if a.skill ~= b.skill then return a.skill > b.skill end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- Who makes a goal's item: its own `to`, else the best guild crafter who knows it (online first), else nil.
+function T.maker(t)
+  if str(t.to) ~= "" then return t.to end
+  local e = T.index().makers[t.item]
+  if not e or not craftsWindow then return nil end
+  local who = craftsWindow.who(e, x.onlineNames(), T.crafts().groups or {})
+  return who[1] and who[1].name or nil
+end
+
+-- --------------------------------------------------------------- the plan --
+-- What the guild still needs, worked out from the open tithes and the guild bank:
+--   goals[id] = { t, made (in the bank), left (crafts' worth still to make), recipe, maker, reagents = { {item, need} } }
+--   farm[item] = { item, need (all told), bank, left (need minus the bank's), to = { { name, need, why, prof } } }
+--   asks[item] = { { id, t } } (open asks by item)
+function T.plan()
+  local idx = T.index()
+  if idx.plan then return idx.plan end
+  local p = { goals = {}, farm = {}, asks = {} }
+  local function want(item, need, to, why, prof)
+    if need <= 0 then return end
+    local f = p.farm[item]
+    if not f then
+      f = { item = item, need = 0, to = {} }
+      p.farm[item] = f
+    end
+    f.need = f.need + need
+    f.to[#f.to + 1] = { name = to, need = need, why = why, prof = prof }
+  end
+  for _, g in ipairs(T.open("goal")) do
+    local t = g.t
+    local r = T.makes(t.item)
+    local made = T.inBank(t.item)
+    local left = math.max(0, num(t.qty, 0) - made)
+    local goal = { id = g.id, t = t, made = made, left = left, recipe = r, maker = T.maker(t), reagents = {} }
+    p.goals[g.id] = goal
+    if r and left > 0 then
+      local crafts = ceil(left / math.max(1, num(r.makes, 1)))
+      for _, rg in ipairs(r.reagents) do
+        local need = crafts * num(rg.count, 1)
+        goal.reagents[#goal.reagents + 1] = { item = rg.item, need = need }
+        want(rg.item, need, goal.maker or "the guild bank", t.item, r.prof)
+      end
+    elseif not r and left > 0 then
+      -- nothing makes it: the item itself is farmed, for the bank
+      want(t.item, left, goal.maker or "the guild bank", t.item, nil)
+    end
+  end
+  for _, a in ipairs(T.open("ask")) do
+    local t = a.t
+    p.asks[t.item] = p.asks[t.item] or {}
+    table.insert(p.asks[t.item], a)
+    local still = num(t.qty, 0) > 0 and math.max(0, num(t.qty, 0) - num(t.have, 0)) or 0
+    if still > 0 then want(t.item, still, t.by, "ask", t.prof) end
+  end
+  for item, f in pairs(p.farm) do
+    f.bank = T.inBank(item)
+    f.left = math.max(0, f.need - f.bank)
+    table.sort(f.to, function(a, b) return a.need > b.need end)
+  end
+  idx.plan = p
+  return p
+end
+
+-- "28 more", "any", or "done" for an ask.
+function T.askLeft(t)
+  if num(t.qty, 0) == 0 then return "any amount" end
+  local still = num(t.qty, 0) - num(t.have, 0)
+  if still <= 0 then return "has all " .. t.qty end
+  return still .. " more"
+end
+
+-- --------------------------------------------------------------- for you --
+-- What the guild still needs that this character can get, from its professions, their skill and its level: what its
+-- recipes make (raid supplies, and asks for crafted things), what it can gather at its skill (TitheData's gather
+-- table: herbs, ores, leather, fish, enchanting materials), and cloth from mobs its level.
+
+T.GATHER_VERB = { Herbalism = "pick", Mining = "mine", Skinning = "skin", Fishing = "catch", Enchanting = "disenchant for" }
+
+-- This character's level and profession skills: { level, skills = { [prof] = skill } }.
+function T.me()
+  local rec = initDB().characters[readName()]
+  local skills = {}
+  for _, p in ipairs(type(rec) == "table" and type(rec.professions) == "table" and rec.professions or {}) do
+    if type(p) == "table" and str(p.name) ~= "" then skills[p.name] = num(p.skill, 0) end
+  end
+  local level = num(type(rec) == "table" and rec.level, 0)
+  if level <= 0 then level = num(try(UnitLevel, "player"), 0) end
+  return { level = level, skills = skills }
+end
+
+-- Why this character can get an item, as a row's group and a sentence ("Herbalism", "You can pick it: Herbalism
+-- 275, it takes 260."), or nil.
+function T.canGet(item, me)
+  me = me or T.me()
+  local e = T.index().makers[item]
+  if e then
+    for _, c in ipairs(e.crafters or {}) do
+      if c.name == readName() then return "You can make", "You can make it with your " .. str(e.prof) .. "." end
+    end
+  end
+  local g = ns.titheData and ns.titheData.gather and ns.titheData.gather[item]
+  if type(g) ~= "table" then return nil end
+  local how, need = g[1], num(g[2], 1)
+  if how == "level" then
+    if me.level >= need then return "From mobs your level", "Humanoids from level " .. need .. " up drop it." end
+    return nil
+  end
+  local skill = me.skills[how]
+  if skill and skill >= need then
+    return how, "You can " .. (T.GATHER_VERB[how] or "get") .. " it: " .. how .. " " .. skill
+      .. (need > 1 and (", it takes " .. need .. ".") or ".")
+  end
+  return nil
+end
+
+-- The For you list: { { item, need, group, why, to } }, most needed first. Needed by someone other than this
+-- account's characters: the Farm list's items (asks and raid supplies' reagents, less the guild bank's) and raid
+-- supplies still to make.
+function T.forYou()
+  local idx = T.index()
+  if idx.forYou then return idx.forYou end
+  local plan, me, chars, out = T.plan(), T.me(), initDB().characters, {}
+  local function add(item, need, to)
+    if need <= 0 or (to and chars[to]) then return end
+    local group, why = T.canGet(item, me)
+    if group then out[#out + 1] = { item = item, need = need, group = group, why = why, to = to } end
+  end
+  for item, f in pairs(plan.farm) do
+    local to
+    for _, w in ipairs(f.to) do
+      if not chars[str(w.name)] then to = w.name break end
+    end
+    if to then add(item, f.left, to) end
+  end
+  for _, g in pairs(plan.goals) do
+    if g.recipe and not plan.farm[g.t.item] then add(g.t.item, g.left, T.bankAlt() or "the guild bank") end
+  end
+  table.sort(out, function(a, b)
+    if a.need ~= b.need then return a.need > b.need end
+    return a.item < b.item
+  end)
+  idx.forYou = out
+  return out
+end
+
+-- --------------------------------------------------------------- tooltip --
+-- Any item's tooltip (bags, bank, mail, links): who it's for, in a few lines. /ff tithe tips off hides it.
+
+T.TIP_GOLD = { 1, 0.82, 0 }
+function T.tipsOn() return initDB().titheTips ~= false end
+
+-- A name in its class colour, from what the guild shares.
+function T.nameText(name, class)
+  if not class then
+    local e = x.mainIndex()[name]
+    class = e and type(e.char) == "table" and e.char.class or nil
+  end
+  return (class and classHex(class) or "") .. str(name) .. (class and "|r" or "")
+end
+
+function T.tooltipLines(item)
+  local lines = {}
+  local plan = T.plan()
+  for _, a in ipairs(plan.asks[item] or {}) do
+    local t = a.t
+    lines[#lines + 1] = { "Saving for " .. T.nameText(t.by) .. (t.prof and (" (" .. t.prof .. ")") or ""), T.askLeft(t) }
+  end
+  for _, g in pairs(plan.goals) do
+    for _, rg in ipairs(g.reagents) do
+      if rg.item == item then
+        lines[#lines + 1] = { "Raid supplies: " .. (itemName(g.t.item) or "a goal") .. " -> " .. T.nameText(g.maker or "bank"),
+          rg.need .. " more" }
+      end
+    end
+    if g.t.item == item and g.left > 0 and not g.recipe then
+      lines[#lines + 1] = { "Raid supplies: wanted for the guild bank", g.left .. " more" }
+    end
+  end
+  local users = T.users(item)
+  if #users > 0 then
+    local byProf, order = {}, {}
+    for _, u in ipairs(users) do
+      if not byProf[u.prof] then
+        byProf[u.prof] = {}
+        order[#order + 1] = u.prof
+      end
+      table.insert(byProf[u.prof], u)
+    end
+    for i, prof in ipairs(order) do
+      if i > 2 then break end
+      local names = {}
+      for j, u in ipairs(byProf[prof]) do
+        if j > 3 then names[#names + 1] = "+" .. (#byProf[prof] - 3) break end
+        names[#names + 1] = (u.online and ONLINE_ICON or "") .. T.nameText(u.name, u.class)
+      end
+      lines[#lines + 1] = { "Guild " .. prof .. ": " .. table.concat(names, ", ") }
+    end
+  end
+  return lines
+end
+
+function T.tooltip(tt, item)
+  item = tonumber(item)
+  if not item or not T.tipsOn() then return end
+  local lines = T.tooltipLines(item)
+  if #lines == 0 then return end
+  tt:AddLine(" ")
+  tt:AddLine("|T" .. T.ICON .. ":14:14|t Tithe", T.TIP_GOLD[1], T.TIP_GOLD[2], T.TIP_GOLD[3])
+  for _, l in ipairs(lines) do
+    if l[2] then tt:AddDoubleLine(l[1], l[2], 1, 1, 1, 0.6, 1, 0.6) else tt:AddLine(l[1], 1, 1, 1, true) end
+  end
+  tt:Show()
+end
+
+function T.hookTooltips()
+  local P = TooltipDataProcessor
+  local itemType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item
+  if P and type(P.AddTooltipPostCall) == "function" and itemType ~= nil then
+    local ok = pcall(P.AddTooltipPostCall, itemType, function(tt, data)
+      if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+      pcall(T.tooltip, tt, type(data) == "table" and data.id or nil)
+    end)
+    if ok then return end
+  end
+  for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
+    if type(tt) == "table" and tt.HookScript then
+      pcall(tt.HookScript, tt, "OnTooltipSetItem", function(self)
+        local _, link = try(self.GetItem, self)
+        pcall(T.tooltip, self, link and tonumber(str(link):match("item:(%d+)")))
+      end)
+    end
+  end
+end
+
+-- ------------------------------------------------------------------ mail --
+-- At a mailbox, Tithes to send opens beside the mail window: each guildmate who wants something you carry, with
+-- those items, and Send, which puts them in a mail (exact counts: whole stacks, then part of one) and sends it.
+-- Send all sends every row, each once the game says the one before went. What you've sent counts as on its way
+-- (on this account) until the ask's count shows it arrived, or for a day, so it isn't sent twice.
+
+T.SENT_FOR, T.MAIL_W, T.SLOT, T.PER_LINE = 86400, 262, 28, 7
+T.skips = {} -- [name|item] = true: clicked off in Tithes to send, for this mailbox visit
+
+function T.mailOpen()
+  return type(SendMailNameEditBox) == "table" and type(MailFrame) == "table" and ui.visible(MailFrame)
+end
+
+local function containerApi()
+  local C = type(C_Container) == "table" and C_Container or {}
+  return C.GetContainerNumSlots or GetContainerNumSlots, C.GetContainerItemInfo or GetContainerItemInfo,
+    C.GetContainerItemID or GetContainerItemID, C.PickupContainerItem or PickupContainerItem,
+    C.SplitContainerItem or SplitContainerItem
+end
+
+-- What this character carries now, read from the bags themselves: [item] = { count, slots = { { bag, slot, count } } }.
+-- A slot locked mid-move is left out.
+function T.liveBags()
+  local getSlots, getInfo, getId = containerApi()
+  local out = {}
+  for bag = 0, num(NUM_BAG_SLOTS, 4) do
+    for slot = 1, num(try(getSlots, bag), 0) do
+      local a, b, c = try(getInfo, bag, slot)
+      local item, count, locked
+      if type(a) == "table" then
+        item, count, locked = tonumber(a.itemID), floor(num(a.stackCount, 1)), a.isLocked
+      elseif a ~= nil then
+        count, locked = floor(num(b, 1)), c -- older clients: icon, count, locked...
+      end
+      if a ~= nil and not item then item = tonumber(try(getId, bag, slot)) end
+      if item and not locked then
+        local e = out[item] or { count = 0, slots = {} }
+        out[item] = e
+        e.count = e.count + count
+        e.slots[#e.slots + 1] = { bag = bag, slot = slot, count = count }
+      end
+    end
+  end
+  return out
+end
+
+local function sentKey(name, item) return str(name) .. "|" .. tostring(item) end
+
+local function sentLog()
+  local db = initDB()
+  if type(db.titheSent) ~= "table" then db.titheSent = {} end
+  return db.titheSent
+end
+
+-- How many of an item you've sent someone that hasn't shown up yet: until their ask's count grows by it, else a day.
+function T.onWay(name, item, ask)
+  local log, key = sentLog(), sentKey(name, item)
+  local s = log[key]
+  if type(s) ~= "table" then return 0 end
+  local arrived = ask and s.have and num(ask.have, 0) >= s.have + num(s.n, 0)
+  if arrived or time() - num(s.at, 0) > T.SENT_FOR then
+    log[key] = nil
+    return 0
+  end
+  return num(s.n, 0)
+end
+
+function T.noteSent(name, item, n, ask)
+  local log, key = sentLog(), sentKey(name, item)
+  local s = log[key]
+  if type(s) == "table" and time() - num(s.at, 0) <= T.SENT_FOR then
+    s.n, s.at = num(s.n, 0) + n, time()
+  else
+    log[key] = { n = n, at = time(), have = ask and num(ask.have, 0) or nil }
+  end
+end
+
+-- The bank alt's name when the guild bank is one (mail reaches it), else nil.
+function T.bankAlt()
+  local b = x.bankData()
+  return type(b) == "table" and b.source == "alt" and str(b.by) ~= "" and b.by or nil
+end
+
+-- Why someone gets an item, as the mail and the tooltip say it ("your Alchemy ask", "for Major Healing Potion,
+-- raid supplies"; kind "use": a crafter who uses it, unasked).
+function T.whyText(e)
+  if e.kind == "ask" then return e.prof and ("your " .. e.prof .. " ask") or "your ask" end
+  if e.kind == "use" then return e.prof and ("for your " .. e.prof) or "a gift" end
+  if e.kind == "reagent" then return "for " .. T.name(e.goal) .. ", raid supplies" end
+  return "raid supplies, for the guild bank"
+end
+
+-- Who gets what from your bags: { { name, items = { { item, n, kind, prof, goal, ask, skip } } } }. Asks first,
+-- oldest first (what each still wants, less what's on its way; "any amount" takes all you carry), then each raid
+-- supply: its reagents to whoever makes it (the guild bank's stock counted off, unless you're the bank alt, whose
+-- bags are that stock) and the finished item to the bank alt. Never to this account's own characters. An item
+-- clicked off (T.skips) stays in its row, greyed, and goes to the next who wants it.
+function T.outbox(bags)
+  bags = bags or T.liveBags()
+  local plan, chars, me = T.plan(), initDB().characters, readName()
+  local left, rows, byName = {}, {}, {}
+  for item, b in pairs(bags) do left[item] = b.count end
+  local function give(name, e, want)
+    local item = e.item
+    if str(name) == "" or chars[name] or name == me or not left[item] or left[item] <= 0 or want <= 0 then return end
+    e.n = math.min(want, left[item])
+    e.skip = T.skips[sentKey(name, item)] and true or false
+    if not e.skip then left[item] = left[item] - e.n end
+    local r = byName[name]
+    if not r then
+      r = { name = name, items = {} }
+      byName[name] = r
+      rows[#rows + 1] = r
+    end
+    r.items[#r.items + 1] = e
+  end
+  local asks = T.open("ask")
+  for i = #asks, 1, -1 do
+    local t = asks[i].t
+    local want = num(t.qty, 0) > 0 and (t.qty - num(t.have, 0)) or math.huge
+    give(t.by, { item = t.item, kind = "ask", prof = t.prof, ask = t }, want - T.onWay(t.by, t.item, t))
+  end
+  local bankAlt = T.bankAlt()
+  local iAmBank = bankAlt ~= nil and bankAlt == me
+  local stock = {} -- the guild bank's, counted off once across the goals
+  local goals = T.open("goal")
+  for i = #goals, 1, -1 do
+    local g = plan.goals[goals[i].id]
+    if g then
+      local to = g.maker or bankAlt
+      for _, rg in ipairs(g.reagents) do
+        if stock[rg.item] == nil then stock[rg.item] = iAmBank and 0 or T.inBank(rg.item) end
+        local covered = math.min(stock[rg.item], rg.need)
+        stock[rg.item] = stock[rg.item] - covered
+        if to then give(to, { item = rg.item, kind = "reagent", goal = g.t.item }, rg.need - covered - T.onWay(to, rg.item)) end
+      end
+      if bankAlt then
+        give(bankAlt, { item = g.t.item, kind = "stock", goal = g.t.item }, g.left - T.onWay(bankAlt, g.t.item))
+      end
+    end
+  end
+  return rows
+end
+
+-- A row's items that go: not clicked off, more than none.
+function T.sendable(r)
+  local out = {}
+  for _, e in ipairs(r.items) do
+    if not e.skip and e.n > 0 then out[#out + 1] = e end
+  end
+  return out
+end
+
+-- Sends name a mail with items ({ { item, n, kind... } }) from your bags: exact counts, as many as fit (the game's
+-- 12 attachments; the rest wait for the next). Calls done(ok, why, capped) once the game says it went, or didn't.
+function T.send(name, items, done, tries)
+  done = done or function() end
+  local function fail(why) done(false, why) return false end
+  if not T.mailOpen() then return fail("open a mailbox first.") end
+  if try(InCombatLockdown) then return fail("not in combat.") end
+  if T.sending then return fail("still sending the last one.") end
+  local _, _, _, pickup, split = containerApi()
+  if type(pickup) ~= "function" or type(ClickSendMailItemButton) ~= "function" or type(SendMail) ~= "function" then
+    return fail("this game doesn't let addons send mail.")
+  end
+  -- the Send Mail page, so you see it go (the game's own code run only when it isn't showing already)
+  if type(MailFrameTab_OnClick) == "function" and not (type(SendMailFrame) == "table" and ui.visible(SendMailFrame)) then
+    pcall(MailFrameTab_OnClick, nil, 2)
+  end
+  local max = num(ATTACHMENTS_MAX_SEND, 12)
+  -- a mail you'd started: its items go back to your bags first
+  local started = false
+  for i = 1, max do
+    if try(GetSendMailItem, i) then
+      try(ClickSendMailItemButton, i, true)
+      started = true
+    end
+  end
+  if started then
+    if num(tries, 0) >= 3 then return fail("the mail you'd started wouldn't empty.") end
+    T.sending = { waiting = true }
+    after(0.5, function()
+      T.sending = nil
+      T.send(name, items, done, num(tries, 0) + 1)
+    end)
+    return true
+  end
+  local bags = T.liveBags()
+  local put, used, capped = {}, 0, false
+  for _, e in ipairs(items) do
+    local b = bags[e.item]
+    local need = math.min(e.n, b and b.count or 0)
+    local got = 0
+    if b then table.sort(b.slots, function(p, q) return p.count > q.count end) end
+    for _, s in ipairs(b and b.slots or {}) do
+      if need <= 0 then break end
+      if used >= max then capped = true break end
+      local take = math.min(s.count, need)
+      if take < s.count and type(split) == "function" then
+        try(split, s.bag, s.slot, take)
+      else
+        take = s.count -- whole stacks only where the game can't split one
+        try(pickup, s.bag, s.slot)
+      end
+      used = used + 1
+      try(ClickSendMailItemButton, used)
+      try(ClearCursor)
+      need, got = need - take, got + take
+    end
+    if got > 0 then put[#put + 1] = { item = e.item, n = got, kind = e.kind, prof = e.prof, goal = e.goal, ask = e.ask } end
+  end
+  if #put == 0 then return fail("none of it is in your bags now.") end
+  local lines = {}
+  for _, e in ipairs(put) do lines[#lines + 1] = e.n .. " " .. T.name(e.item) .. ": " .. T.whyText(e) end
+  lines[#lines + 1] = "From " .. readName() .. ", by Fantasy Force's Tithe."
+  local subject = "Tithe: " .. T.name(put[1].item) .. (#put > 1 and (" and " .. (#put - 1) .. " more") or "")
+  T.sending = { name = name, put = put, done = done, capped = capped }
+  -- the game takes a moment to put the items in
+  after(0.3, function()
+    local p = T.sending
+    if not p or p.name ~= name then return end
+    try(SendMailNameEditBox.SetText, SendMailNameEditBox, name)
+    if type(SendMailSubjectEditBox) == "table" then try(SendMailSubjectEditBox.SetText, SendMailSubjectEditBox, subject) end
+    local ok = pcall(SendMail, name, subject, table.concat(lines, "\n"))
+    if not ok then
+      T.sending = nil
+      done(false, "the game wouldn't send it.")
+    end
+  end)
+  return true
+end
+
+-- The game's answer to a mail we sent.
+function T.mailSent(ok)
+  local p = T.sending
+  if not p or p.waiting then return end
+  T.sending = nil
+  if ok then
+    local parts = {}
+    for _, e in ipairs(p.put) do
+      T.noteSent(p.name, e.item, e.n, e.ask)
+      parts[#parts + 1] = e.n .. " " .. (itemLink(e.item) or T.name(e.item))
+    end
+    print_("sent " .. p.name .. " " .. table.concat(parts, ", ") .. ".")
+  end
+  pcall(p.done, ok, ok and nil or "the mail didn't go (the game says why).", p.capped)
+  T.drawMail()
+end
+
+-- Send all: each row's mail in turn, every guildmate once (again only when the last one was full).
+function T.sendAll()
+  if T.queue or T.sending then return end
+  local q = { sent = 0, done = {} }
+  T.queue = q
+  local function step()
+    if T.queue ~= q then return end
+    local row
+    for _, r in ipairs(T.mailOpen() and T.outbox() or {}) do
+      if not q.done[r.name] and #T.sendable(r) > 0 then row = r break end
+    end
+    if not row or q.sent >= 40 then
+      T.queue = nil
+      T.mailStatus = q.sent > 0 and ("Sent " .. q.sent .. (q.sent == 1 and " mail." or " mails.")) or nil
+      T.drawMail()
+      return
+    end
+    T.mailStatus = "Sending to " .. row.name .. "..."
+    T.drawMail()
+    T.send(row.name, T.sendable(row), function(ok, why, capped)
+      if T.queue ~= q then return end
+      if not ok then
+        T.queue = nil
+        T.mailStatus = "Stopped: " .. str(why)
+        T.drawMail()
+        return
+      end
+      q.sent = q.sent + 1
+      if not capped then q.done[row.name] = true end
+      after(1, step) -- the bags settle between mails
+    end)
+  end
+  T.mailStatus = nil
+  step()
+end
+
+-- Items in your bank someone wants (to take out at a banker first): how many kinds.
+function T.bankWanted()
+  local plan, n = T.plan(), 0
+  for item, h in pairs(T.yours()) do
+    if h.bank > 0 and (plan.asks[item] or plan.farm[item]) then n = n + 1 end
+  end
+  return n
+end
+
+-- ---------------------------------------------------------- tithes to send --
+-- The panel beside the mail window: a row per guildmate (name, Send, then the items, each clickable off), Send all
+-- and what happened at the bottom.
+
+function T.makeMailPanel()
+  local p = ui.popup(UIParent, T.MAIL_W, 120)
+  if not p then return nil end
+  p.title:SetText("|T" .. T.ICON .. ":14:14|t Tithes to send")
+  p.rows = {}
+  p.sendAll = ui.stockButton(p, 22)
+  if p.sendAll then
+    p.sendAll.text:SetText("Send all")
+    p.sendAll:SetWidth(90)
+    p.sendAll:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 10, 10)
+    p.sendAll:SetScript("OnClick", function() pcall(T.sendAll) end)
+    ui.tip(p.sendAll, "Send all", "Mails every guildmate here what's listed for them, one mail after another.")
+  end
+  p.status = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.status:SetPoint("LEFT", p.sendAll or p, p.sendAll and "RIGHT" or "LEFT", 8, 0)
+  p.status:SetWidth(T.MAIL_W - 116)
+  p.status:SetJustifyH("LEFT")
+  p.note = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 38)
+  p.note:SetWidth(T.MAIL_W - 24)
+  p.note:SetJustifyH("LEFT")
+  p:SetScript("OnHide", function() if not T.hidingMail then T.mailDismissed = true end end)
+  return p
+end
+
+function T.mailRow(p, i)
+  local r = p.rows[i]
+  if r then return r end
+  r = newFrame("Frame", nil, p)
+  if not r then return nil end
+  r:SetWidth(T.MAIL_W - 20)
+  r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -3)
+  r.name:SetWidth(T.MAIL_W - 90)
+  r.name:SetJustifyH("LEFT")
+  try(r.name.SetWordWrap, r.name, false)
+  r.send = ui.stockButton(r, 20)
+  if r.send then
+    r.send.text:SetText("Send")
+    r.send:SetWidth(56)
+    r.send:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+    r.send:SetScript("OnClick", function(self)
+      local row = self.row
+      if not row or T.queue then return end
+      T.mailStatus = nil
+      T.send(row.name, T.sendable(row), function(ok, why)
+        T.mailStatus = not ok and ("Not sent: " .. str(why)) or nil
+        T.drawMail()
+      end)
+    end)
+    ui.tip(r.send, "Send", function()
+      return r.send.row and ("Mails " .. r.send.row.name .. " what's listed: the items, and a note saying what each is for.")
+    end)
+  end
+  r.slots = {}
+  p.rows[i] = r
+  return r
+end
+
+function T.mailSlot(r, j)
+  local b = r.slots[j]
+  if b then return b end
+  b = ui.itemButton(r, T.SLOT)
+  if not b then return nil end
+  try(b.RegisterForClicks, b, "LeftButtonUp")
+  b:SetScript("OnClick", function(self)
+    local e, row = self.entry, self.row
+    if not e or not row then return end
+    local key = sentKey(row.name, e.item)
+    T.skips[key] = not T.skips[key] or nil
+    T.drawMail()
+  end)
+  b:SetScript("OnEnter", function(self)
+    local e, row = self.entry, self.row
+    local tt = GameTooltip
+    if not e or not tt then return end
+    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    if not try(tt.SetItemByID, tt, e.item) then try(tt.SetText, tt, T.name(e.item)) end
+    try(tt.AddLine, tt, " ")
+    try(tt.AddLine, tt, e.n .. " to " .. row.name .. ": " .. T.whyText(e):gsub("^your ", "their "), 1, 1, 1, true)
+    try(tt.AddLine, tt, e.skip and "Click: put it back in." or "Click: leave it out.", 0.6, 1, 0.6)
+    try(tt.Show, tt)
+  end)
+  b:SetScript("OnLeave", hideTooltip)
+  r.slots[j] = b
+  return b
+end
+
+-- Draws Tithes to send, or hides it: shown at a mailbox while there's something to send (and until its X).
+function T.drawMail()
+  local open = T.mailOpen()
+  local rows = open and not T.mailDismissed and T.outbox() or {}
+  local p = T.mailPanel
+  if #rows == 0 and not T.queue and not T.mailStatus then
+    if p then
+      T.hidingMail = true
+      p:Hide()
+      T.hidingMail = false
+    end
+    return
+  end
+  if not open or T.mailDismissed then return end
+  p = p or T.makeMailPanel()
+  T.mailPanel = p
+  if not p then return end
+  p:ClearAllPoints()
+  p:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, -12)
+  local y = -30
+  for i, row in ipairs(rows) do
+    local r = T.mailRow(p, i)
+    if not r then break end
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", p, "TOPLEFT", 10, y)
+    local online = x.onlineNames()[row.name]
+    r.name:SetText((online and ONLINE_ICON or "") .. T.nameText(row.name))
+    if r.send then
+      r.send.row = row
+      local ok = #T.sendable(row) > 0 and not T.queue and not T.sending
+      if ok then r.send:Enable() else r.send:Disable() end
+    end
+    for j, e in ipairs(row.items) do
+      local b = T.mailSlot(r, j)
+      if b then
+        b.entry, b.row = e, row
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", r, "TOPLEFT", ((j - 1) % T.PER_LINE) * (T.SLOT + 4), -22 - floor((j - 1) / T.PER_LINE) * (T.SLOT + 4))
+        ui.fillItemButton(b, e.item, e.n)
+        local icon = b.icon or b.Icon
+        if icon then try(icon.SetDesaturated, icon, e.skip) end
+        b:SetAlpha(e.skip and 0.4 or 1)
+        b:Show()
+      end
+    end
+    for j = #row.items + 1, #r.slots do r.slots[j]:Hide() end
+    local h = 22 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 4
+    r:SetHeight(h)
+    r:Show()
+    y = y - h
+  end
+  for i = #rows + 1, #p.rows do p.rows[i]:Hide() end
+  if #rows == 0 then
+    y = y - 4
+  end
+  local bank = T.bankWanted()
+  p.note:SetText(bank > 0 and ("Your bank has " .. bank .. (bank == 1 and " item" or " items")
+    .. " guildmates want: take them out at a banker to send them too.") or "Click an item to leave it out.")
+  p.status:SetText(T.mailStatus or "")
+  if p.sendAll then
+    if T.queue or T.sending or #rows == 0 then p.sendAll:Disable() else p.sendAll:Enable() end
+  end
+  p:SetHeight(-y + 52 + (bank > 0 and 12 or 0))
+  p:Show()
+end
+
+-- ------------------------------------------------------------- the window --
+-- The Tithe tab, the Crafting tab's shape: on the left Saving for, Raid supplies, Farm list and In your bags, then
+-- the guild's professions; items in the middle under headers (who's saving them, or what kind of item); the picked
+-- item on the right: who it's for, how many, and Whisper or Mail.
+
+local view = ui.md({ key = "Tithe", nameWidth = 236, masterKey = "titheView", pickKey = "tithePick",
+  emptyArt = T.ICON })
+T.view = view
+view.defaultSort = "count" -- most needed first, until a header is clicked
+view.FOR, view.ASKS, view.GOALS, view.FARM, view.BAGS = "@for", "@asks", "@goals", "@farm", "@bags"
+view.ICONS = { ["@for"] = "Interface\\Icons\\INV_Misc_Note_01", ["@asks"] = "Interface\\Icons\\INV_Misc_Bag_10_Green",
+  ["@goals"] = "Interface\\Icons\\INV_Potion_54", ["@farm"] = "Interface\\Icons\\INV_Misc_Herb_07",
+  ["@bags"] = "Interface\\Icons\\INV_Misc_Bag_08" }
+
+-- An item's name and icon, from the game, else the catalogue's (shown before the game has loaded it).
+function T.name(item)
+  local n = itemName(item)
+  if n then return n end
+  local r = ns.titheData and ns.titheData.reagents and ns.titheData.reagents[item]
+  return r and r[1] or ("Item " .. tostring(item))
+end
+
+function T.icon(item)
+  local i = itemIcon(item)
+  if i and i ~= QUESTION_ICON then return i end
+  local r = ns.titheData and ns.titheData.reagents and ns.titheData.reagents[item]
+  return (r and r[3] ~= 0 and r[3]) or i or QUESTION_ICON
+end
+
+-- What kind of item (the game's item subtype: Herb, Metal & Stone, Cloth...), for the list's headers.
+function T.kind(item)
+  local _, _, sub = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, item)
+  if type(sub) == "string" and sub ~= "" and sub ~= "Other" then return sub end
+  return ui.category(item, T.name(item))
+end
+
+-- A row of the list: { key, item, name, cat, right, need, sub }.
+local function row(item, cat, right, need, extra)
+  local d = { key = tostring(item) .. ":" .. tostring(cat), item = item, name = T.name(item), cat = cat, right = right,
+    need = need, tie = cat }
+  for k, v in pairs(extra or {}) do d[k] = v end
+  return d
+end
+
+-- What this character carries or banks that someone asks for, a raid supply needs, or a guild crafter uses, with
+-- how many where ("x12  bank 40") and who first.
+function T.bagRows()
+  local plan, idx, out = T.plan(), T.index(), {}
+  for item, h in pairs(T.yours()) do
+    local asked, farmed, used = plan.asks[item], plan.farm[item], idx.uses[item]
+    local cat = (asked and "Asked for") or (farmed and "Raid supplies") or (used and "Guild crafters use") or nil
+    if cat then
+      local who = (asked and asked[1].t.by) or (farmed and farmed.to[1] and farmed.to[1].name) or nil
+      if not who and used then
+        local users = T.users(item)
+        who = users[1] and users[1].name
+      end
+      local where = (h.bags > 0 and ("x" .. h.bags) or "") .. ((h.bags > 0 and h.bank > 0) and "  " or "")
+        .. (h.bank > 0 and ("bank " .. h.bank) or "")
+      out[#out + 1] = row(item, cat, where .. (who and (gameColor("GRAY", true) .. "  -> " .. who .. "|r") or ""), h.bags + h.bank)
+    end
+  end
+  return out
+end
+
+function view.listRows(w)
+  local plan, idx = T.plan(), T.index()
+  local out = {}
+  if w.master == view.FOR then
+    for _, f in ipairs(T.forYou()) do
+      out[#out + 1] = row(f.item, f.group, f.need .. " needed" .. gameColor("GRAY", true) .. "  -> " .. str(f.to) .. "|r",
+        f.need, { forYou = f })
+    end
+  elseif w.master == view.ASKS then
+    for item, list in pairs(plan.asks) do
+      for _, a in ipairs(list) do
+        local t = a.t
+        out[#out + 1] = row(item, str(t.by) .. (t.prof and ("  ·  " .. t.prof) or ""), T.askLeft(t),
+          num(t.qty, 0) - num(t.have, 0), { who = t.by, ask = a })
+      end
+    end
+  elseif w.master == view.GOALS then
+    for _, g in pairs(plan.goals) do
+      local cat = g.recipe and g.recipe.prof or "For the bank"
+      out[#out + 1] = row(g.t.item, cat, g.made .. " / " .. g.t.qty, g.left, { goal = g })
+    end
+  elseif w.master == view.FARM then
+    for item, f in pairs(plan.farm) do
+      if f.left > 0 then
+        local to = f.to[1] and f.to[1].name or ""
+        out[#out + 1] = row(item, T.kind(item), f.left .. gameColor("GRAY", true) .. "  -> " .. to .. "|r", f.left, { farm = f })
+      end
+    end
+  elseif w.master == view.BAGS then
+    out = T.bagRows()
+  elseif w.master then
+    for item in pairs(idx.profs[w.master] or {}) do
+      local n = 0
+      for _, u in pairs(idx.uses[item] or {}) do if u.prof == w.master then n = n + 1 end end
+      local asked = plan.asks[item] and (gameColor("GREEN", true) .. "asked|r  ") or ""
+      out[#out + 1] = row(item, T.kind(item), asked .. n .. (n == 1 and " crafter" or " crafters"), n)
+    end
+  end
+  return out
+end
+
+function view.build(w)
+  ui.loadState(w)
+  if T.pointAt then w.master, w.offset, T.pointAt = T.pointAt, 0, nil end
+  local forYou = T.forYou()
+  if w.master == nil then w.master = #forYou > 0 and view.FOR or view.ASKS end
+  local plan, idx = T.plan(), T.index()
+  local known = { [view.FOR] = true, [view.ASKS] = true, [view.GOALS] = true, [view.FARM] = true, [view.BAGS] = true }
+  for prof in pairs(idx.profs) do known[prof] = true end
+  if not known[w.master] then w.master = view.ASKS end
+  local nAsks, nGoals, nFarm = 0, 0, 0
+  for _, list in pairs(plan.asks) do nAsks = nAsks + #list end
+  for _ in pairs(plan.goals) do nGoals = nGoals + 1 end
+  for _, f in pairs(plan.farm) do if f.left > 0 then nFarm = nFarm + 1 end end
+  local out = { rows = {}, filters = {}, masters = {
+    { value = view.FOR, label = "For you", icon = view.ICONS[view.FOR], count = #forYou,
+      tip = "For you", tipText = "What the guild still needs that you can get: make with your recipes, gather with "
+        .. "your professions at your skill, or loot from mobs your level. Most needed first." },
+    { value = view.ASKS, label = "Saving for", icon = view.ICONS[view.ASKS], count = nAsks,
+      tip = "Saving for", tipText = "What guildmates are saving up, and for which profession." },
+    { value = view.GOALS, label = "Raid supplies", icon = view.ICONS[view.GOALS], count = nGoals,
+      tip = "Raid supplies", tipText = "What the officers want made for raids, counted against the guild bank." },
+    { value = view.FARM, label = "Farm list", icon = view.ICONS[view.FARM], count = nFarm,
+      tip = "Farm list", tipText = "Every reagent the raid supplies and asks still need, minus the guild bank's." },
+    { value = view.BAGS, label = "Bags and bank", icon = view.ICONS[view.BAGS], count = #T.bagRows(),
+      tip = "Bags and bank", tipText = "What you carry or keep in your bank that someone wants, and who to send it to. "
+        .. "Your bank is counted as it was on your last visit to a banker." },
+  } }
+  local profs = {}
+  for prof in pairs(idx.profs) do profs[#profs + 1] = prof end
+  table.sort(profs)
+  if #profs > 0 then out.masters[#out.masters + 1] = { head = true, label = "By profession" } end
+  for _, prof in ipairs(profs) do
+    local n = 0
+    for _ in pairs(idx.profs[prof]) do n = n + 1 end
+    out.masters[#out.masters + 1] = { value = prof, label = prof, count = n,
+      icon = craftsWindow and craftsWindow.profIcon(prof) or QUESTION_ICON,
+      tip = prof, tipText = "Every reagent the guild's " .. prof:lower() .. " crafters use, and who." }
+  end
+  local search = x.searchText(w)
+  local shown = {}
+  for _, d in ipairs(view.listRows(w)) do
+    local hay = (d.name .. " " .. str(d.who) .. " " .. str(d.cat)):lower()
+    if search == "" or hay:find(search, 1, true) then shown[#shown + 1] = d end
+  end
+  ui.arrange(w, shown, function(d) return d.cat end, out, function(list)
+    for _, d in ipairs(list) do out.rows[#out.rows + 1] = d end
+  end)
+  w.items_ = shown
+  out.empty = view.emptyText(w, search)
+  out.footer = nAsks .. (nAsks == 1 and " ask, " or " asks, ") .. nGoals .. (nGoals == 1 and " raid supply, " or " raid supplies, ")
+    .. nFarm .. " to farm" .. gameColor("GRAY", true) .. "   At a mailbox, Tithes to send mails them what you carry.|r"
+  return out
+end
+
+function view.emptyText(w, search)
+  if search ~= "" then return "Nothing matches." end
+  if w.master == view.FOR then
+    local me, gathers = T.me(), false
+    for _, prof in ipairs({ "Herbalism", "Mining", "Skinning", "Fishing", "Enchanting" }) do
+      if me.skills[prof] then gathers = true end
+    end
+    return "Nothing the guild needs fits your professions and level right now." .. (gathers and ""
+      or "\n\nHerbalism, Mining or Skinning would open up more of the Farm list.")
+  elseif w.master == view.ASKS then
+    return "Nobody is saving anything yet.\n\nPick an item on the right and press Ask, or shift-click one from your bags "
+      .. "after /ff tithe ask."
+  elseif w.master == view.GOALS then
+    return "No raid supplies set." .. (x.isOfficer() and "\n\nPress New goal to set one: how many of a potion, flask "
+      .. "or food the guild should stock." or "\n\nOfficers set them.")
+  elseif w.master == view.FARM then
+    return "Nothing to farm: every raid supply and ask is covered."
+  elseif w.master == view.BAGS then
+    return "Nothing in your bags or bank that a guildmate wants." .. (T.bankKnown() and ""
+      or "\n\nYour bank is counted once you've visited a banker with the addon on.")
+  end
+  return "None of this profession's reagents yet."
+end
+
+view.decorate = ui.decorateRow
+
+function view.fill(w, r, d)
+  if d.header then
+    r.label:SetWidth(w.nameWidth)
+    return ui.fillHeader(r, d)
+  end
+  r.icon:ClearAllPoints()
+  r.icon:SetPoint("LEFT", r, "LEFT", 14, 0)
+  r.icon:SetTexture(T.icon(d.item))
+  r.label:SetWidth(w.nameWidth)
+  r.label:SetText(d.name)
+  r.label:SetTextColor(itemQualityColor(d.item))
+  r.right:SetText(ui.levelPrefix(w, d) .. str(d.right))
+  if w.pick == d.key then r.sel:Show() else r.sel:Hide() end
+end
+
+function view.sortValue(d, key)
+  if key == "count" then return d.need end
+  return ui.itemSortValue(d.item, key)
+end
+
+function view.enter(w, r, d)
+  if d.header then return end
+  local tt = x.recipeTooltip(r, d.item, nil, d.name)
+  if tt then try(tt.Show, tt) end
+end
+
+function view.click(w, d)
+  if d.header then return ui.toggleHeader(w, d) end
+  if x.shiftDown() then
+    x.linkInChat(itemLink(d.item))
+    return
+  end
+  ui.setPick(w, d.key)
+end
+
+function view.isEmpty() return next(T.all()) == nil end
+
+-- Whisper someone, or (mailbox open) mail them the item now: count of it (0: all you carry), why saying what for.
+function T.sendButton(name, item, count, why)
+  local me = initDB().characters[name] ~= nil
+  if T.mailOpen() then
+    local carry = T.carrying(item)
+    local n = count > 0 and math.min(count, carry) or carry
+    return { label = "Mail", enabled = not me and n > 0, width = 52,
+      tip = n > 0 and ("Mails " .. name .. " " .. n .. " " .. T.name(item) .. " now.") or "You carry none.",
+      onClick = function()
+        T.send(name, { { item = item, n = n, kind = why and why.kind or "use", prof = why and why.prof,
+          goal = why and why.goal, ask = why and why.ask } }, function(ok, err)
+          if not ok then print_("not sent: " .. str(err)) end
+        end)
+      end }
+  end
+  local online = x.onlineNames()[name]
+  return { label = "Whisper", enabled = online and not me, width = 58,
+    tip = me and "That's you." or (online and "Whisper " .. name or name .. " is offline. Open a mailbox to mail it."),
+    onClick = function() x.whisper(name) end }
+end
+
+-- The picked item on the right: who's saving it, the raid supplies it goes into, the guild's crafters who use it,
+-- and what you can do (ask for it, mark yours done, set or close a goal).
+function T.describe(w, d)
+  if not d then return nil end
+  local item, plan, lines = d.item, T.plan(), {}
+  local me = readName()
+  local _, why = T.canGet(item)
+  if why then
+    lines[#lines + 1] = { head = true, text = "For you" }
+    lines[#lines + 1] = { text = why, color = "HIGHLIGHT" }
+  end
+  local carry = T.carrying(item)
+  local asks = plan.asks[item] or {}
+  if #asks > 0 then
+    lines[#lines + 1] = { head = true, text = "Saving for", a = "Has", b = "Wants" }
+    for _, a in ipairs(asks) do
+      local t = a.t
+      local still = num(t.qty, 0) > 0 and math.max(0, t.qty - num(t.have, 0)) or carry
+      lines[#lines + 1] = { text = T.nameText(t.by), a = tostring(num(t.have, 0)), b = num(t.qty, 0) > 0 and tostring(t.qty) or "any",
+        button = T.sendButton(t.by, item, still, { kind = "ask", prof = t.prof, ask = t }) }
+      local why = (t.prof or "") .. ((t.prof and str(t.note) ~= "") and ": " or "") .. str(t.note)
+      if why ~= "" then lines[#lines + 1] = { text = "  " .. why, color = "GRAY" } end
+    end
+  end
+  -- raid supplies this item is (or goes into)
+  local goalLines = {}
+  for _, g in pairs(plan.goals) do
+    if g.t.item == item then
+      goalLines[#goalLines + 1] = { text = "Wanted: " .. g.t.qty .. ", the bank has " .. g.made, color = "HIGHLIGHT" }
+      if g.recipe then
+        for _, rg in ipairs(g.recipe.reagents) do
+          local need = ceil(g.left / math.max(1, num(g.recipe.makes, 1))) * rg.count
+          goalLines[#goalLines + 1] = { icon = T.icon(rg.item), text = T.name(rg.item), a = tostring(need) }
+        end
+      end
+      if g.maker then
+        goalLines[#goalLines + 1] = { text = "Made by " .. T.nameText(g.maker),
+          button = T.sendButton(g.maker, item, g.left, { kind = "stock", goal = item }) }
+      end
+      if str(g.t.note) ~= "" then goalLines[#goalLines + 1] = { text = "  " .. g.t.note, color = "GRAY" } end
+    end
+    for _, rg in ipairs(g.reagents) do
+      if rg.item == item then
+        goalLines[#goalLines + 1] = { icon = T.icon(g.t.item), text = T.name(g.t.item) }
+        goalLines[#goalLines + 1] = { text = "  " .. rg.need .. (g.maker and (" -> " .. T.nameText(g.maker)) or " needed"),
+          color = "GRAY", button = g.maker and T.sendButton(g.maker, item, rg.need, { kind = "reagent", goal = g.t.item }) or nil }
+      end
+    end
+  end
+  if #goalLines > 0 then
+    lines[#lines + 1] = { head = true, text = "Raid supplies", a = "Need" }
+    for _, l in ipairs(goalLines) do lines[#lines + 1] = l end
+  end
+  -- what you can do
+  lines[#lines + 1] = { head = true, text = "You" }
+  local mine = T.all()[Sync.titheId("ask", me, item)]
+  if Sync.titheOpen(mine, time()) then
+    lines[#lines + 1] = { text = "You're saving these (" .. T.askLeft(mine) .. ")",
+      button = { label = "Done", width = 52, tip = "You have enough: take your ask off everyone's list.",
+        onClick = function() T.close(Sync.titheId("ask", me, item), "done") end } }
+    lines[#lines + 1] = { text = "Change how many or why",
+      button = { label = "Edit", width = 52, onClick = function() T.openForm(w, "ask", item) end } }
+  else
+    lines[#lines + 1] = { text = "Ask the guild to save these for you",
+      button = { label = "Ask", width = 52, tip = "Everyone with the addon sees it, here and on the item's tooltip.",
+        onClick = function() T.openForm(w, "ask", item) end } }
+  end
+  if x.isOfficer() then
+    local gid = Sync.titheId("goal", nil, item)
+    local goal = T.all()[gid]
+    if Sync.titheOpen(goal, time()) then
+      lines[#lines + 1] = { text = "Raid supply goal: " .. goal.qty,
+        button = { label = "Edit", width = 52, onClick = function() T.openForm(w, "goal", item) end } }
+      lines[#lines + 1] = { text = "Stocked, or not wanted now",
+        button = { label = "Close", width = 52, onClick = function() T.close(gid, "done") end } }
+    elseif T.catalogue().byItem[item] then
+      lines[#lines + 1] = { text = "Stock it for raids",
+        button = { label = "Goal", width = 52, tip = "Set how many the guild should have made (officers).",
+          onClick = function() T.openForm(w, "goal", item) end } }
+    end
+  end
+  -- the guild's crafters who use it, under each profession (online first, then most recipes using it)
+  local users = T.users(item)
+  local byProf, profs = {}, {}
+  for _, u in ipairs(users) do
+    if not byProf[u.prof] then
+      byProf[u.prof] = {}
+      profs[#profs + 1] = u.prof
+    end
+    table.insert(byProf[u.prof], u)
+  end
+  for _, prof in ipairs(profs) do
+    lines[#lines + 1] = { head = true, text = "Guild " .. prof:lower(), a = "", b = "Skill" }
+    for i, u in ipairs(byProf[prof]) do
+      if i > 3 then
+        lines[#lines + 1] = { text = "and " .. (#byProf[prof] - 3) .. " more", color = "GRAY" }
+        break
+      end
+      lines[#lines + 1] = { text = (u.online and ONLINE_ICON or "") .. T.nameText(u.name, u.class), a = "", b = tostring(u.skill),
+        button = T.sendButton(u.name, item, 0, { kind = "use", prof = u.prof }) }
+    end
+  end
+  local yours = T.yours()[item]
+  local sub = T.kind(item) .. (carry > 0 and ("  ·  you carry " .. carry) or "")
+  if yours and yours.bank > 0 then sub = sub .. "  ·  your bank " .. yours.bank end
+  local bank = T.inBank(item)
+  if bank > 0 then sub = sub .. "  ·  guild bank " .. bank end
+  return { item = item, icon = T.icon(item), name = T.name(item), link = itemLink(item), color = { itemQualityColor(item) },
+    sub = sub, lines = lines }
+end
+
+-- New ask and (officers) New goal, at the bottom of the left list, as the Bank tab's Set bank alt.
+function T.bottomButton(w, host, label, x, width, onClick, tip)
+  local b = ui.stockButton(host, 20)
+  if not b then return nil end
+  b.text:SetText(label)
+  b:SetWidth(width)
+  b:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", x, 24)
+  b:SetScript("OnClick", function() pcall(onClick) end)
+  ui.tip(b, label, tip)
+  return b
+end
+
+function view.make(w, host)
+  ui.makeMasterDetail(w, host)
+  ui.makeSortHeaders(w, host, "Need", "Most needed first; again for least first.", 350)
+  w.newAsk = T.bottomButton(w, host, "New ask", 6, 74, function() T.openForm(w, "ask", nil) end,
+    "Ask the guild to save an item for you, e.g. a herb for your Alchemy.")
+  w.newGoal = T.bottomButton(w, host, "New goal", 82, 74, function() T.openForm(w, "goal", nil) end,
+    "Officers: set a raid supply the guild should stock, e.g. 20 Major Healing Potions. Its reagents go on the Farm list.")
+  host:HookScript("OnShow", function() if w.form then w.form:Hide() end end)
+end
+
+function view.after(w, data)
+  ui.drawMaster(w, data.masters or {})
+  ui.drawSortHeaders(w, true)
+  if w.newGoal then if x.isOfficer() then w.newGoal:Show() else w.newGoal:Hide() end end
+  local picked
+  for _, d in ipairs(w.items_ or {}) do
+    if (w.pickItem and d.item == w.pickItem) or (not w.pickItem and d.key == w.pick) then picked = d break end
+  end
+  w.pickItem = nil
+  if not picked then
+    for _, d in ipairs(data.rows) do
+      if not d.header then picked = d break end
+    end
+  end
+  local key = picked and picked.key or nil
+  local changed = key ~= w.pick
+  w.pick = key
+  if changed then ui.draw(w) end
+  ui.drawDetail(w, T.describe(w, picked), "Pick an item.")
+end
+
+-- ------------------------------------------------------------------ form --
+-- New ask / New goal: the item (typed, or shift-clicked in from bags or chat), how many, for which profession
+-- (asks) or who makes it (goals), and a note.
+
+-- The item a box holds: a link's id, a number, or a name the catalogue or the game knows; nil when none.
+function T.itemFrom(text)
+  text = str(text)
+  local id = tonumber(text:match("item:(%d+)")) or tonumber(text:match("^%s*(%d+)%s*$"))
+  if id then return id end
+  local want = text:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("^%[", ""):gsub("%]$", "")
+  if want == "" then return nil end
+  local data = ns.titheData
+  for rid, r in pairs(data and data.reagents or {}) do
+    if r[1]:lower() == want then return rid end
+  end
+  for item in pairs(T.catalogue().byItem) do
+    local n = itemName(item)
+    if n and n:lower() == want then return item end
+  end
+  local gi = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local _, link = try(gi, want)
+  return link and tonumber(str(link):match("item:(%d+)")) or nil
+end
+
+-- Your professions that use an item (the first is the ask's default), from your recipes in the catalogue.
+function T.myProfsFor(item)
+  local rec = initDB().characters[readName()]
+  local c = rec and Sync.crafterFromCharacter(rec)
+  local out, uses = {}, T.catalogue().profsOf[item] or {}
+  for prof in pairs(c and c.professions or {}) do
+    if uses[prof] then table.insert(out, 1, prof) else out[#out + 1] = prof end
+  end
+  return out
+end
+
+function T.makeForm(w)
+  local p = ui.popup(w.frame, 300, 196)
+  if not p then return nil end
+  p:SetPoint("TOPLEFT", w.frame, "TOPLEFT", w.left + 20, -40)
+  local function label(text, y)
+    local l = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    l:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
+    l:SetText(text)
+    return l
+  end
+  label("Item", -32)
+  p.item = ui.inputBox(p, 80, -28, 200, nil, "Type its name, or shift-click it in from your bags or chat.", "Item")
+  p.pickedIcon = p:CreateTexture(nil, "ARTWORK")
+  p.pickedIcon:SetSize(16, 16)
+  p.pickedIcon:SetPoint("TOPLEFT", p, "TOPLEFT", 80, -52)
+  p.picked = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.picked:SetPoint("LEFT", p.pickedIcon, "RIGHT", 4, 0)
+  p.picked:SetWidth(190)
+  p.picked:SetJustifyH("LEFT")
+  label("How many", -76)
+  p.qty = ui.inputBox(p, 80, -72, 60, 4, "Leave it empty to ask for as many as anyone can spare.", "How many")
+  if p.qty then try(p.qty.SetNumeric, p.qty, true) end
+  p.whoLabel = label("For", -100)
+  p.who = ui.inputBox(p, 80, -96, 200, 48, "Asks: your profession it's for. Goals: who makes it (empty: any crafter "
+    .. "who knows it).", "For")
+  label("Note", -124)
+  p.note = ui.inputBox(p, 80, -120, 200, Sync.NOTE_MAX, "Why, or when it's needed (\"for Thursday's raid\").", "Note")
+  p.send = ui.button(p, 80, -156, 96, "Save", function() T.saveForm(w) end)
+  p.cancel = ui.button(p, 184, -156, 96, "Cancel", function() p:Hide() end)
+  if p.item then
+    p.item:SetScript("OnTextChanged", function() pcall(T.drawForm, w) end)
+    p.item:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  end
+  return p
+end
+
+function T.drawForm(w)
+  local p = w.form
+  local item = p.item and T.itemFrom(p.item:GetText())
+  p.itemId = item
+  if item then
+    p.pickedIcon:SetTexture(T.icon(item))
+    p.pickedIcon:Show()
+    local r, g, b = itemQualityColor(item)
+    p.picked:SetText(T.name(item))
+    p.picked:SetTextColor(r, g, b)
+  else
+    p.pickedIcon:Hide()
+    p.picked:SetText(gameColor("GRAY", true) .. "No item yet|r")
+  end
+  if p.send then if item then p.send:Enable() else p.send:Disable() end end
+end
+
+-- Opens the form for kind "ask" or "goal", on an item (nil: empty), filled from the open one when there is one.
+function T.openForm(w, kind, item)
+  if kind == "goal" and not x.isOfficer() then
+    print_("only officers set raid supplies.")
+    return
+  end
+  w.form = w.form or T.makeForm(w)
+  local p = w.form
+  if not p then return end
+  p.kind = kind
+  p.title:SetText(kind == "goal" and "Raid supply goal" or "Ask the guild to save an item")
+  p.whoLabel:SetText(kind == "goal" and "Made by" or "For")
+  local id = item and (kind == "goal" and Sync.titheId("goal", nil, item) or Sync.titheId("ask", readName(), item))
+  local t = id and T.all()[id]
+  local open = Sync.titheOpen(t, time())
+  if p.item then p.item:SetText(item and (itemLink(item) or T.name(item)) or "") end
+  if p.qty then p.qty:SetText(open and num(t.qty, 0) > 0 and tostring(t.qty) or "") end
+  if p.who then
+    local default = kind == "goal" and str(open and t.to) or str(open and t.prof or (item and T.myProfsFor(item)[1]))
+    p.who:SetText(default)
+  end
+  if p.note then p.note:SetText(open and str(t.note) or "") end
+  T.drawForm(w)
+  p:Show()
+  if p.item and not item then try(p.item.SetFocus, p.item) end
+end
+
+function T.saveForm(w)
+  local p = w.form
+  local item = p.itemId
+  if not item then return end
+  local qty = tonumber(p.qty and p.qty:GetText() or "") or 0
+  local who = p.who and str(p.who:GetText()):gsub("^%s+", ""):gsub("%s+$", "") or ""
+  local note = p.note and p.note:GetText() or ""
+  if p.kind == "goal" then
+    if qty < 1 then
+      print_("a raid supply needs a count: how many the guild should have.")
+      return
+    end
+    T.goal(item, qty, who ~= "" and who or nil, note)
+    print_("raid supply set: " .. qty .. " " .. (itemLink(item) or T.name(item)) .. ". Its reagents are on the Farm list.")
+  else
+    T.ask(item, qty, who ~= "" and who or nil, note)
+    print_("the guild now sees you're saving " .. (itemLink(item) or T.name(item))
+      .. (qty > 0 and (" (" .. qty .. ")") or "") .. ".")
+  end
+  p:Hide()
+  -- show it where it now is
+  w.master, w.offset, w.pickItem = p.kind == "goal" and view.GOALS or view.ASKS, 0, item
+  ui.state()[w.masterKey] = w.master
+  w.keepPick = true
+  pcall(ui.render, w)
+end
+
+-- Shift-click on an item while a form box has the keyboard puts its link there (the game's own chat box first).
+function T.hookLinks()
+  if type(hooksecurefunc) ~= "function" or type(ChatEdit_InsertLink) ~= "function" then return end
+  pcall(hooksecurefunc, "ChatEdit_InsertLink", function(link)
+    local p = view.form
+    if p and ui.visible(p) and p.item and try(p.item.HasFocus, p.item) and type(link) == "string" then
+      p.item:SetText(link)
+    end
+  end)
+end
+
+-- --------------------------------------------------------------- command --
+
+-- /ff tithe ... (after "tithe ", as typed). Returns the line to print, or nil.
+--   ask <item> [count] [- note]   done <item>   cancel <item>   goal <item> <count> [- note]   tips on|off   list
+function T.command(rest)
+  rest = str(rest):gsub("^%s+", ""):gsub("%s+$", "")
+  local verb, args = rest:match("^(%S+)%s*(.*)$")
+  verb = str(verb):lower()
+  local body, note = args:match("^(.-)%s+%-%s+(.*)$")
+  body = body or args
+  local text, count = body:match("^(.-)%s+(%d+)$")
+  if not text then text, count = body, nil end
+  if verb == "tips" then
+    if args:lower() == "off" then initDB().titheTips = false else initDB().titheTips = nil end
+    return T.tipsOn() and "item tooltips say who an item is for." or "item tooltips no longer show the Tithe."
+  elseif verb == "list" then
+    local asks = T.open("ask")
+    if #asks == 0 then return "nobody is saving anything." end
+    for i, a in ipairs(asks) do
+      if i > 15 then return "  +" .. (#asks - 15) .. " more: /ff tithe" end
+      print_("  " .. a.t.by .. (a.t.prof and (" (" .. a.t.prof .. ")") or "") .. ": " .. (itemLink(a.t.item) or T.name(a.t.item))
+        .. ", " .. T.askLeft(a.t))
+    end
+    return nil
+  elseif verb == "ask" or verb == "goal" or verb == "done" or verb == "cancel" then
+    local item = T.itemFrom(text)
+    if not item then return "which item? Shift-click it in, or type its name: /ff tithe " .. verb .. " <item>" end
+    if verb == "ask" then
+      local prof = T.myProfsFor(item)[1]
+      T.ask(item, tonumber(count) or 0, prof, note)
+      return "the guild now sees you're saving " .. (itemLink(item) or T.name(item)) .. (count and (" (" .. count .. ")") or "")
+        .. (prof and (" for your " .. prof) or "") .. "."
+    elseif verb == "goal" then
+      if not x.isOfficer() then return "only officers set raid supplies." end
+      if not tonumber(count) then return "how many? /ff tithe goal <item> <count>" end
+      T.goal(item, tonumber(count), nil, note)
+      return "raid supply set: " .. count .. " " .. (itemLink(item) or T.name(item)) .. "."
+    end
+    local id = Sync.titheId("ask", readName(), item)
+    if not Sync.titheOpen(T.all()[id], time()) and x.isOfficer() then id = Sync.titheId("goal", nil, item) end
+    if T.close(id, verb == "done" and "done" or "cancelled") then return (itemLink(item) or T.name(item)) .. " is off the list." end
+    return "you have no open ask for " .. (itemLink(item) or T.name(item)) .. "."
+  end
+  ui.printHelp("/ff tithe")
+  return nil
+end
+
+-- ---------------------------------------------------------------- wiring --
+
+-- the tab, between Guild and Marked
+local at = #panel.TABS + 1
+for i, t in ipairs(panel.TABS) do
+  if t.key == "Kos" then at = i break end
+end
+table.insert(panel.TABS, at, { key = "Tithe", label = "Tithe" })
+panel.views.Tithe = view
+view.form = nil
+
+T.hookTooltips()
+T.hookLinks()
+
+-- bags changed: your asks' counts (debounced), and Tithes to send; the mailbox: Tithes to send and the Mail buttons
+local ev = CreateFrame and CreateFrame("Frame") or nil
+if ev then
+  for _, e in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
+    "PLAYER_LOGIN" }) do
+    pcall(ev.RegisterEvent, ev, e)
+  end
+  ev:SetScript("OnEvent", function(_, event)
+    if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_LOGIN" then
+      -- after the main file's own record of the bags (it keeps them at most every 10 s)
+      after(12, function() pcall(T.updateHave) end)
+      if T.mailOpen() then pcall(T.drawMail) end
+    elseif event == "MAIL_SEND_SUCCESS" then
+      pcall(T.mailSent, true)
+    elseif event == "MAIL_FAILED" then
+      pcall(T.mailSent, false)
+    else
+      if event == "MAIL_SHOW" then
+        T.mailDismissed, T.mailStatus = false, nil
+        -- the game shows its mail window as it sends MAIL_SHOW: draw once it's up
+        after(0, function() pcall(T.drawMail) end)
+      else -- closed: gone at once, and a new visit starts fresh
+        T.skips, T.queue, T.sending, T.mailStatus = {}, nil, nil, nil
+        pcall(T.drawMail)
+      end
+      x.refresh()
+    end
+  end)
+end
