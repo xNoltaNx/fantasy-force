@@ -3635,26 +3635,29 @@ function bankWindow.make(w, host)
       return "Share this character's bags and bank as the guild bank."
     end)
   end
-  w.view = ui.stockButton(host, 20)
-  if w.view then
-    w.view:SetWidth(56)
-    w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350, -4)
-    w.view:SetScript("OnClick", function()
+  -- the view switch: an icon showing the view it switches to (the backpack: bag slots; a note: the list)
+  w.view = ui.iconButton(host, bankWindow.VIEW_ICONS.grid, 20, function() return w.grid and "List" or "Bag slots" end,
+    function() return w.grid and "Show the items as a list." or "Show the items as bag slots." end, function()
       local st = ui.state()
       st.bankGrid = not st.bankGrid or nil
       w.offset = 0
       pcall(ui.render, w)
     end)
-    ui.tip(w.view, "View", "A list, or bag slots.")
-  end
-  ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 412)
+  if w.view then w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350, -4) end
+  ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 378)
 end
+
+bankWindow.VIEW_ICONS = { grid = "Interface\\Buttons\\Button-Backpack-Up", list = "Interface\\Icons\\INV_Misc_Note_01" }
 
 function bankWindow.after(w, data)
   ui.drawSortHeaders(w, true)
   ui.drawMaster(w, data.masters or {})
   if w.altButton then w.altButton.text:SetText(isBankAlt() and ("Bank alt " .. ui.TICK) or "Set bank alt") end
-  if w.view then w.view.text:SetText(w.grid and "List" or "Grid") end
+  if w.view then
+    local icon = bankWindow.VIEW_ICONS[w.grid and "list" or "grid"]
+    w.view.icon:SetTexture(icon)
+    w.view.hl:SetTexture(icon)
+  end
   local entry
   for _, e in ipairs(w.items_ or {}) do
     if e.key == w.pick then entry = e break end

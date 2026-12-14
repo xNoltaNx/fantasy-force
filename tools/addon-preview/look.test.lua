@@ -112,6 +112,13 @@ local function inColumn(w, key, region)
   return l and hl and l >= hl - 0.5 and r <= hr + 0.5, string.format("%s: %s..%s in %s..%s", key, tostring(l), tostring(r),
     tostring(hl), tostring(hr))
 end
+-- A frame's tooltip: its title, and the lines under it.
+local function tipOf(f)
+  local tt = A.env.GameTooltip
+  tt._text = nil
+  f._scripts.OnEnter(f)
+  return tt._text, table.concat(tt._lines or {}, " ")
+end
 
 -- ------------------------------------------------------------ real columns --
 -- Each value in its own cell under its header: on the Tithe tab, who it's for under For, how many under Need.
@@ -206,6 +213,18 @@ for _, r in ipairs(bv.rows) do
 end
 ui.sortBy(bv, "name")
 
+-- The Bank's view switch is an icon, no word: its tooltip names the view it switches to.
+local switch = bv.view
+check(switch and shown(switch) and switch.icon and not (switch.text and plain(switch.text._text) ~= ""),
+  "the view switch is an icon alone")
+check(tipOf(switch) == "Bag slots" and switch.icon._texture == "Interface\\Buttons\\Button-Backpack-Up",
+  "on the list it offers bag slots: " .. tostring(tipOf(switch)))
+FakeGame.click(A, switch)
+check(bv.grid and tipOf(switch) == "List" and switch.icon._texture == "Interface\\Icons\\INV_Misc_Note_01",
+  "on bag slots it offers the list")
+FakeGame.click(A, switch)
+check(not bv.grid, "and back")
+
 -- ---------------------------------------- the detail pane: icons, and whispers that start written --
 -- Whisper is a speech bubble and Mail an envelope (their tooltips say which), so a full name fits beside them;
 -- a whisper opens the chat line with a message and the item's link already in it, to edit before Enter.
@@ -214,12 +233,6 @@ local function detailLine(w, text)
   for _, l in ipairs(w.detail.lines) do
     if shown(l.text) and plain(l.text._text):find(text, 1, true) then return l end
   end
-end
-local function tipOf(f)
-  local tt = A.env.GameTooltip
-  tt._text = nil
-  f._scripts.OnEnter(f)
-  return tt._text, table.concat(tt._lines or {}, " ")
 end
 local function written() return plain(A.ns.AccentChat.describeLine()) end
 
