@@ -24,7 +24,7 @@ local unpack = unpack or table.unpack
 local MEDIA = "Interface\\AddOns\\" .. (type(addonName) == "string" and addonName or "FantasyForce") .. "\\Media\\"
 local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 -- The mock's px (1280x720) to UI units (UIParent is 768 u tall at UI scale 1). Everything below is in mock px,
--- relative to the screen's centre with y running down, as in the mock; place() turns it into the game's.
+-- relative to the screen's centre with y running down, as in the mock; sprite() and word() turn it into the game's.
 local PX = 768 / 720
 
 -- ------------------------------------------------------------------ curves --
