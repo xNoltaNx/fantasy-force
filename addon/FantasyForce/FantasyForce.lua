@@ -1866,7 +1866,7 @@ local function sendRequest()
   end
   st.lastRequest = time()
   enqueue("R", readName(), time(), Sync.encodeRequest(bankStamp, stamps, accounts, requests, marks, listStamps("X"),
-    listStamps("T"), listStamps("G")), 0, false)
+    listStamps("T"), listStamps("G"), listStamps("F")), 0, false)
 end
 
 -- A window opened: ask at most once an hour (every 5 minutes while there's nothing to show).
@@ -8764,6 +8764,10 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       -- links and names as typed
       local line = ns.tithe.command(typed:sub(7))
       if line then print_(line) end
+    elseif (msg:match("^favou?rs$") or msg:match("^favou?rs ")) and ns.favors then
+      -- names and reasons as typed
+      local line = ns.favors.command((typed:gsub("^%S+%s*", "")))
+      if line then print_(line) end
     elseif msg == "" then
       if not panel.toggle(nil) then ui.printSummary() end
     elseif TAB_COMMANDS[msg] then
@@ -8812,6 +8816,7 @@ if type(ns) == "table" then
     itemQualityColor = itemQualityColor, recipeTooltip = recipeTooltip, parseLink = parseLink,
     QUESTION_ICON = QUESTION_ICON, ONLINE_ICON = ONLINE_ICON, ROW_H = ROW_H,
     enqueue = enqueue, rand = rand, share = share, craftsIndex = craftsIndex, bankData = bankData, isBankAlt = isBankAlt,
+    REQUEST_EVERY = REQUEST_EVERY, kosView = kosView, guildView = guildView,
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
     refresh = function(what) if refreshWindows then refreshWindows(what) end end }
 end

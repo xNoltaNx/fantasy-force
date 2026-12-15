@@ -115,7 +115,8 @@ function FakeGame.newClient(o)
   local env -- the addon's globals, below
 
   -- Is the code n levels up the stack the addon's own (one of its files)?
-  local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true }
+  local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true,
+    ["@Favors.lua"] = true }
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -981,9 +982,46 @@ function FakeGame.newClient(o)
       client.fire("BAG_UPDATE_DELAYED")
     end)
   end
+  -- the inbox: client.mail.inbox = { { sender, subject, body, items = { { id, count } or false } } }, read through the
+  -- game's calls; client.takeMail(i, j) takes attachment j of mail i into the bags (as clicking it does: the game's own
+  -- TakeInboxItem), client.returnMail(i) sends mail i back. Each fires MAIL_INBOX_UPDATE, the bags BAG_UPDATE_DELAYED.
+  env.ATTACHMENTS_MAX_RECEIVE = 16
+  client.mail.inbox = {}
+  env.GetInboxNumItems = function() return #client.mail.inbox, #client.mail.inbox end
+  env.GetInboxHeaderInfo = function(i)
+    local m = client.mail.inbox[i]
+    if not m then return nil end
+    local n = 0
+    for _, it in pairs(m.items or {}) do if it then n = n + 1 end end
+    return nil, nil, m.sender, m.subject, 0, 0, m.daysLeft or 29.5, n > 0 and n or nil, m.read, m.returned, true, true, false
+  end
+  env.GetInboxItem = function(i, j)
+    local m = client.mail.inbox[i]
+    local it = m and m.items and m.items[j]
+    if not it then return nil end
+    local info = item(it.id)
+    return info and info.name or ("item " .. it.id), it.id, 134400, it.count, info and info.quality or 1, true
+  end
+  env.TakeInboxItem = function(i, j)
+    local m = client.mail.inbox[i]
+    local it = m and m.items and m.items[j]
+    if not it then return end
+    m.items[j] = false
+    o.bags = o.bags or {}
+    o.bags[0] = o.bags[0] or {}
+    table.insert(o.bags[0], { id = it.id, count = it.count })
+    client.fire("MAIL_INBOX_UPDATE")
+    client.fire("BAG_UPDATE_DELAYED")
+  end
+  client.takeMail = function(i, j) env.TakeInboxItem(i, j) end
+  client.returnMail = function(i)
+    table.remove(client.mail.inbox, i)
+    client.fire("MAIL_INBOX_UPDATE")
+  end
   client.openMail = function()
     env.MailFrame:Show()
     client.fire("MAIL_SHOW")
+    client.fire("MAIL_INBOX_UPDATE")
   end
   client.closeMail = function()
     env.MailFrame:Hide()
