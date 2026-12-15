@@ -38,8 +38,10 @@ local ROSTER = {
   { name = "Mira Dawnfeather", class = "PRIEST", level = 60, online = true, rank = "Officer", rankIndex = 1 },
   { name = "Late Lurker", class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 },
   { name = "Pad Player", class = "ROGUE", level = 60, online = true, rank = "Member", rankIndex = 3 },
+  { name = "Sprout Bonesaw", class = "MAGE", level = 10, online = false, rank = "Alt", rankIndex = 4 },
 }
 local ITEMS = { [2447] = { name = "Peacebloom", quality = 1, sub = "Herb" }, [785] = { name = "Mageroyal", quality = 1 },
+  [13464] = { name = "Golden Sansam", quality = 1, sub = "Herb" },
   [13446] = { name = "Major Healing Potion", quality = 1, sub = "Potion" }, [10514] = { name = "Mithril Frag Bomb" } }
 
 local clients = {}
@@ -208,3 +210,162 @@ check(fs == 0, "an old addon's request is sent no awards: " .. fs)
 A.slash("favors give Grukka Bonesaw 1 - the old way")
 run(10)
 check(O.db().favors == nil and not said(O, "went wrong"), "and one sent to the guild passes it by")
+O.online = false
+
+-- ------------------------------------------------------------ a kill-on-sight kill --
+-- The killer's own addon: PARTY_KILL with them the source, the victim a mark (by GUID or name); 2, once an hour each.
+A.slash("kos Itz Shifty - ganks the flight master")
+run(10)
+local function partyKill(c, srcGuid, dstGuid, dstName)
+  c.env.CombatLogGetCurrentEventInfo = function()
+    return 0, "PARTY_KILL", false, srcGuid, "Someone", 0x511, 0, dstGuid, dstName, 0x548
+  end
+  c.fire("COMBAT_LOG_EVENT_UNFILTERED")
+end
+local kills0 = #A.moments
+partyKill(A, "Player-1-A", "Player-1-S", "Itz Shifty")
+local kr = find(A, "kill", "Azujin Rimetusk")
+check(kr and kr.n == 2 and kr.by == "Azujin Rimetusk" and kr.line == "Struck down Itz Shifty, marked kill on sight.",
+  "killing a marked player pays 2: " .. FakeGame.serialize(kr))
+run(5)
+check(#A.moments == kills0 + 1 and A.moments[#A.moments].awards[1].line == kr.line, "and plays at once")
+partyKill(A, "Player-1-A", "Player-1-S", "Itz Shifty")
+local function kills(c)
+  local n = 0
+  for _, rr in pairs(records(c)) do if rr.kind == "kill" then n = n + 1 end end
+  return n
+end
+check(kills(A) == 1, "once an hour per marked player")
+partyKill(A, "Player-1-A", "Player-1-Q", "Random Passerby")
+partyKill(A, "Player-1-B", "Player-1-S", "Itz Shifty")
+check(kills(A) == 1, "an unmarked player, or another's kill, pays nothing")
+run(10)
+check(kills(B) == 1, "the kill reaches the guild")
+run(3600)
+partyKill(A, "Player-1-A", "Player-1-S", "Itz Shifty-Realm")
+check(kills(A) == 2, "an hour on, he pays again (the realm aside)")
+-- the newer engine forbids addons the combat log: no kills seen there
+issecretvalue = function() return false end
+local N = mk("Newer Engine", "MAGE", "Player-1-N")
+issecretvalue = nil
+login(N)
+N.env.CombatLogGetCurrentEventInfo = function() return 0, "PARTY_KILL", false, "Player-1-N", "x", 0, 0, "Player-1-S", "Itz Shifty" end
+N.fire("COMBAT_LOG_EVENT_UNFILTERED")
+check(kills(N) == 0, "the newer engine's log is never read")
+N.online = false
+
+-- ------------------------------------------------------------ a craft request done --
+-- Grukka asks for bombs; Azujin takes it; Grukka presses Done: his addon credits Azujin 2, once per request.
+local BOMB = { key = "Engineering#i10514", prof = "Engineering", item = 10514 }
+local _, reqId = B.ns.ff.asks.create(BOMB, 10, false, "for Thursday")
+run(10)
+check(A.db().requests[reqId], "the request reaches the crafter")
+check(A.ns.ff.asks.set(reqId, "claimed"), "who takes it")
+run(10)
+check(B.db().requests[reqId].claimer == "Azujin Rimetusk", "and the asker hears")
+local crafts0 = count(records(B))
+check(B.ns.ff.asks.set(reqId, "done"), "the asker presses Done")
+local cr = find(B, "craft", "Azujin Rimetusk")
+check(cr and cr.n == 2 and cr.by == "Grukka Bonesaw" and cr.line == "Made 10 Mithril Frag Bombs for Grukka Bonesaw.",
+  "the crafter is credited 2: " .. FakeGame.serialize(cr))
+check(not B.ns.ff.asks.set(reqId, "done") and count(records(B)) == crafts0 + 1, "once per request")
+run(10)
+check(find(A, "craft", "Azujin Rimetusk"), "the crafter's addon hears it")
+-- the crafter marking it made himself vouches for nothing
+local _, req2 = B.ns.ff.asks.create({ key = "Engineering#i13446", prof = "Engineering", item = 13446 }, 1, false, "")
+run(10)
+A.ns.ff.asks.set(req2, "claimed")
+run(10)
+A.ns.ff.asks.set(req2, "done")
+run(10)
+local crafts = 0
+for _, rr in pairs(records(A)) do if rr.kind == "craft" then crafts = crafts + 1 end end
+check(crafts == 1, "Made it by the crafter pays nothing")
+-- an unclaimed request done pays nobody
+local _, req3 = B.ns.ff.asks.create({ key = "Engineering#i785", prof = "Engineering", item = 785 }, 1, false, "")
+B.ns.ff.asks.set(req3, "done")
+check(count(records(B)) == crafts0 + 1, "nor one nobody took")
+
+-- ------------------------------------------------------------------ tithe mail --
+-- Grukka carries 12 Peacebloom and asks for 40 for his Alchemy. At his mailbox the addon only reads the inbox: what
+-- left a tithe mail and reached his bags is credited to its sender, 1 per item kind the ask still wanted, 2 for the
+-- one that finishes it.
+local function mails(c)
+  local out = {}
+  for _, rr in pairs(records(c)) do if rr.kind == "mail" then out[#out + 1] = rr end end
+  table.sort(out, function(a, b) return a.line < b.line end)
+  return out
+end
+B.opts.bags = { [0] = { { id = 2447, count = 12 } } }
+B.fire("BAG_UPDATE_DELAYED")
+run(15)
+B.db().characters["Grukka Bonesaw"].professions = { { name = "Alchemy", skill = 100, max = 150 } }
+B.db().characters["Sprout Bonesaw"] = { name = "Sprout Bonesaw", guild = "Fantasy Force", class = "MAGE", level = 10 }
+B.slash("tithe ask 2447 40 - leveling Alchemy")
+local askId = S.titheId("ask", "Grukka Bonesaw", 2447)
+check(B.db().tithes[askId] and B.db().tithes[askId].have == 12 and B.db().tithes[askId].prof == "Alchemy", "the ask is open")
+B.mail.inbox = {
+  { sender = "Azujin Rimetusk", subject = "Tithe: Peacebloom", items = { { id = 2447, count = 10 } } },
+  { sender = "Mira Dawnfeather", subject = "Tithe: Peacebloom and 1 more", items = { { id = 2447, count = 20 }, { id = 785, count = 5 } } },
+  { sender = "Auction House", subject = "Auction won: Peacebloom", items = { { id = 2447, count = 5 } } },
+  { sender = "Late Lurker", subject = "Tithe: Peacebloom", items = { { id = 2447, count = 30 } } },
+  { sender = "Sprout Bonesaw", subject = "Tithe: Peacebloom", items = { { id = 2447, count = 3 } } },
+  { sender = "Pad Player", subject = "Tithe: Peacebloom", items = { { id = 2447, count = 4 } } },
+}
+B.openMail()
+run(1)
+check(#mails(B) == 0, "opening the mailbox pays nothing")
+B.mail.inbox[6].items[1] = false -- gone from the inbox, never reaching the bags
+B.fire("MAIL_INBOX_UPDATE")
+run(3)
+check(#mails(B) == 0, "only what reaches the bags counts")
+B.returnMail(4)
+run(3)
+check(#mails(B) == 0, "a mail sent back pays nothing")
+B.takeMail(4, 1) -- Grukka's own alt's
+run(3)
+check(#mails(B) == 0, "nor one from your own alt")
+B.takeMail(1, 1)
+run(3)
+local m1 = mails(B)
+check(#m1 == 1 and m1[1].to == "Azujin Rimetusk" and m1[1].by == "Grukka Bonesaw" and m1[1].n == 1
+  and m1[1].line == "Tithed 10 Peacebloom to the Alchemy cause.", "taking a tithe mail credits its sender 1: "
+  .. FakeGame.serialize(m1))
+B.takeMail(2, 2) -- the Mageroyal: nobody asked for it
+run(3)
+check(#mails(B) == 1, "an item nobody asked for pays nothing")
+B.takeMail(2, 1) -- 20 more: 12 + 10 + 20 is all 40
+run(3)
+local m2 = mails(B)
+check(#m2 == 2 and m2[2].to == "Mira Dawnfeather" and m2[2].n == 2, "the mail that finishes the ask pays 2: "
+  .. FakeGame.serialize(m2))
+B.takeMail(3, 1)
+run(3)
+check(#mails(B) == 2, "an auction's mail pays nothing")
+B.closeMail()
+run(10)
+check(#mails(A) == 2, "the tithe awards reach the guild")
+check(A.moments[#A.moments].awards[1].line == "Tithed 10 Peacebloom to the Alchemy cause.", "and play for their senders")
+
+-- the bank alt credits what's sent for the raid supplies: reagents for a goal nobody is named to make, and the
+-- finished goal itself
+local L = C -- Late Lurker keeps the guild bank's bags
+L.db().bank = { source = "alt", by = "Late Lurker", updated = now, tabs = { { name = "Bags", items = {} } } }
+A.slash("tithe goal 13446 10 - Thursday raid")
+run(10)
+L.ns.tithe.changed()
+L.opts.bags = { [0] = {} }
+L.mail.inbox = {
+  { sender = "Azujin Rimetusk", subject = "Tithe: Golden Sansam", items = { { id = 13464, count = 10 } } },
+  { sender = "Grukka Bonesaw", subject = "Tithe: Major Healing Potion", items = { { id = 13446, count = 3 } } },
+}
+L.openMail()
+L.takeMail(1, 1)
+L.takeMail(2, 1)
+run(3)
+L.closeMail()
+local lm = {}
+for _, rr in ipairs(mails(L)) do if rr.by == "Late Lurker" then lm[#lm + 1] = rr end end
+check(#lm == 2 and lm[1].line == "Tithed 10 Golden Sansam to the raid supplies." and lm[1].to == "Azujin Rimetusk"
+  and lm[2].line == "Tithed 3 Major Healing Potion to the raid supplies." and lm[2].to == "Grukka Bonesaw",
+  "the bank alt credits both: " .. FakeGame.serialize(lm))

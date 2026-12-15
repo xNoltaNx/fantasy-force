@@ -1468,6 +1468,8 @@ function asks.set(id, state)
   end
   r.state = state
   asks.push(id, r)
+  -- the asker got what someone made: Force Favors for the crafter (Favors.lua)
+  if state == "done" and not maker and asks.onDone then pcall(asks.onDone, id, r) end
   return true
 end
 
@@ -7345,9 +7347,14 @@ end
 function kos.combatLog()
   local band = kos.band
   if not band or type(CombatLogGetCurrentEventInfo) ~= "function" then return end
-  local _, sub, _, srcGUID, srcName, srcFlags, _, dstGUID = CombatLogGetCurrentEventInfo()
+  local _, sub, _, srcGUID, srcName, srcFlags, _, dstGUID, dstName = CombatLogGetCurrentEventInfo()
   kos.logWorks = true
   if goat.heard then goat.heard(srcGUID, srcName) end
+  -- you killed someone: a kill-on-sight mark's player pays Force Favors (Favors.lua)
+  if sub == "PARTY_KILL" then
+    if srcGUID ~= nil and srcGUID == kos.myGuid() and kos.onKill then kos.onKill(dstGUID, dstName) end
+    return
+  end
   if dstGUID == nil or dstGUID ~= kos.myGuid() or not kos.HARM[sub] then return end
   local flags = num(srcFlags, 0)
   if band(flags, kos.PLAYER_FLAG) == 0 or band(flags, kos.HOSTILE_FLAG) == 0 then return end

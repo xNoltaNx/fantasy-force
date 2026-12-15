@@ -247,6 +247,185 @@ function F.give(name, n, reason)
   return "you honoured " .. name .. " with " .. n .. (n == 1 and " Force Favor." or " Force Favors.")
 end
 
+F.KILL_EVERY = 3600 -- a marked player pays once an hour
+
+-- You killed a player (the combat log's PARTY_KILL, you its source): a kill-on-sight mark's player, by GUID or name,
+-- pays 2, once an hour each. The one deed its earner vouches for (groupmates could co-sign it later).
+function F.kosKill(guid, name)
+  local k = ff.kos.find(x.stripRealm(name), nil, guid)
+  if not k or k.state ~= "kos" then return end
+  local st, key, now = F.store(), Sync.kosKey(k.name), time()
+  if now - num(st.kills[key], 0) < F.KILL_EVERY then return end
+  if F.award("kill", readName(), 2, "Struck down " .. k.name .. ", marked kill on sight.") then st.kills[key] = now end
+end
+
+-- "Mithril Frag Bombs", "Elixirs of the Mongoose": a thing's name for more than one.
+function F.plural(name)
+  local head, tail = name:match("^(.-)( of .+)$")
+  head, tail = head or name, tail or ""
+  if head:match("[^aeiou]y$") then head = head:sub(1, -2) .. "ies"
+  elseif head:match("[sxz]$") or head:match("[cs]h$") then head = head .. "es"
+  else head = head .. "s" end
+  return head .. tail
+end
+
+-- A craft request's thing: its item's name, else its recipe's.
+function F.requestName(r)
+  local name = r.item and x.itemName(r.item) or r.name
+  if not name and r.spell then
+    name = try(C_Spell and C_Spell.GetSpellName, r.spell) or try(GetSpellInfo, r.spell)
+  end
+  return type(name) == "string" and name ~= "" and name or "a craft"
+end
+
+-- The asker pressed Done on a request someone took: their addon credits the crafter 2, once per request (its id and
+-- when it was asked make the award's id).
+function F.craftDone(id, r)
+  local crafter = str(r.claimer)
+  if crafter == "" or initDB().characters[crafter] or F.samePlayer(crafter, r.asker) then return end
+  local qty, name = num(r.qty, 1), F.requestName(r)
+  local what = qty > 1 and (qty .. " " .. F.plural(name)) or name
+  F.award("craft", crafter, 2, "Made " .. what .. " for " .. r.asker .. ".", "c/" .. id .. "/" .. Sync.b36(r.created))
+end
+
+-- ------------------------------------------------------------ tithe mail --
+-- At a mailbox the receiver's addon reads the inbox, and only reads it: the game's inbox calls, on its own events
+-- (no hook on the game's mail functions, which on Forever's controller interface would run its code from ours). An
+-- item that leaves a tithe mail (the Tithe's own subject, "Tithe: ...") and reaches the bags was taken: its sender
+-- is credited, 1 per item kind an open ask of yours or a raid supply sent to you still wanted, 2 for the one that
+-- finishes an ask. A mail sent back, or an item gone some other way, never reaches the bags, so it pays nothing.
+-- Never your own characters' mail; once an hour per sender and item.
+
+F.MAIL_EVERY, F.SETTLE = 3600, 2
+
+-- What tithe mails in the inbox hold: [sender] = { [item] = count }.
+function F.readInbox()
+  local out, max = {}, num(ATTACHMENTS_MAX_RECEIVE, 16)
+  for i = 1, num((try(GetInboxNumItems)), 0) do
+    local _, _, sender, subject = try(GetInboxHeaderInfo, i)
+    sender = x.stripRealm(sender)
+    if sender ~= "" and type(subject) == "string" and subject:find("^Tithe: ") then
+      for j = 1, max do
+        local name, item, _, count = try(GetInboxItem, i, j)
+        if name then
+          item = tonumber(item) or tonumber(str(try(GetInboxItemLink, i, j)):match("item:(%d+)"))
+          if item then
+            local s = out[sender] or {}
+            out[sender] = s
+            s[item] = (s[item] or 0) + floor(num(count, 1))
+          end
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- How many of each item this character carries now.
+function F.bagCounts()
+  local out = {}
+  for item, b in pairs(ns.tithe and ns.tithe.liveBags() or {}) do out[item] = b.count end
+  return out
+end
+
+-- Why this character wants an item by mail, or nil: { ask (its open ask, not of the guild bank) } or { goal = true }
+-- (a raid supply's reagent sent to you to make, or to the bank alt; and the bank alt, the goal's item itself).
+function F.mailWant(item)
+  local T = ns.tithe
+  if not T then return nil end
+  local me = readName()
+  for _, a in ipairs(T.open("ask")) do
+    local t = a.t
+    if t.by == me and t.item == item and not t.bank then return { ask = t, id = a.id } end
+  end
+  local plan = T.plan()
+  local f = plan.farm[item]
+  if f and num(f.left, 0) > 0 then
+    for _, to in ipairs(f.to) do
+      if to.name == me and to.why ~= "ask" then return { goal = true } end
+    end
+  end
+  if T.bankAlt() == me then
+    for _, g in pairs(plan.goals) do
+      if g.t.item == item and num(g.left, 0) > 0 then return { goal = true } end
+    end
+  end
+  return nil
+end
+
+-- The mailbox opened: what its tithe mails and the bags hold now.
+function F.mailOpened()
+  F.mail = { counts = F.readInbox(), bags = F.bagCounts(), base = {}, pending = {}, have = {}, got = {} }
+end
+
+-- The inbox changed: each item a tithe mail lost, from a guildmate (not one of yours) and wanted, waits to be seen
+-- in the bags (F.settleMail, once the mailbox goes quiet).
+function F.mailChanged()
+  local m = F.mail
+  if not m then return end
+  local counts, own = F.readInbox(), initDB().characters
+  for sender, items in pairs(m.counts) do
+    for item, n in pairs(items) do
+      local drop = n - ((counts[sender] or {})[item] or 0)
+      if drop > 0 and not own[sender] and not F.samePlayer(sender, readName()) and F.isMember(sender) then
+        local want = F.mailWant(item)
+        if want then
+          if m.base[item] == nil then m.base[item] = m.bags[item] or 0 end
+          if want.ask and m.have[want.id] == nil then m.have[want.id] = num(want.ask.have, 0) end
+          m.pending[#m.pending + 1] = { sender = sender, item = item, n = drop, want = want }
+        end
+      end
+    end
+  end
+  m.counts, m.bags = counts, F.bagCounts()
+  F.settleSoon()
+end
+
+function F.settleSoon()
+  F.settleGen = (F.settleGen or 0) + 1
+  local gen = F.settleGen
+  after(F.SETTLE, function() if gen == F.settleGen then F.settleMail() end end)
+end
+
+-- What was taken and reached the bags is credited, in the order it was taken.
+function F.settleMail()
+  local m = F.mail
+  if not m or #m.pending == 0 then return end
+  local live = F.bagCounts()
+  local room = {}
+  for item, base in pairs(m.base) do room[item] = math.max(0, num(live[item], 0) - base) end
+  for _, p in ipairs(m.pending) do
+    local got = math.min(p.n, room[p.item] or 0)
+    room[p.item] = (room[p.item] or 0) - got
+    if got > 0 then F.creditMail(m, p, got) end
+  end
+  m.pending, m.base, m.bags = {}, {}, live
+end
+
+function F.creditMail(m, p, got)
+  local st, now = F.store(), time()
+  local key = p.sender .. "|" .. p.item
+  if now - num(st.mails[key], 0) < F.MAIL_EVERY then return end
+  local n, line, what = 1, nil, got .. " " .. (x.itemName(p.item) or ("item " .. p.item))
+  local t = p.want.ask
+  if t then
+    local qty = num(t.qty, 0)
+    local left = qty > 0 and (qty - m.have[p.want.id] - num(m.got[p.item], 0)) or math.huge
+    if left <= 0 then return end -- the ask had all it wanted
+    if got >= left then n = 2 end
+    m.got[p.item] = num(m.got[p.item], 0) + got
+    line = "Tithed " .. what .. (t.prof and (" to the " .. t.prof .. " cause.") or (" to " .. readName() .. "."))
+  else
+    line = "Tithed " .. what .. " to the raid supplies."
+  end
+  if F.award("mail", p.sender, n, line) then st.mails[key] = now end
+end
+
+function F.mailClosed()
+  F.settleMail()
+  F.mail = nil
+end
+
 -- Whether a name is a guild member's: on the roster, or a character a guildmate's addon shares.
 function F.isMember(name)
   local g = initDB().guild
@@ -330,6 +509,9 @@ end
 
 -- ---------------------------------------------------------------- wiring --
 
+ff.kos.onKill = function(guid, name) pcall(F.kosKill, guid, name) end
+ff.asks.onDone = F.craftDone
+
 x.share.lists.F = {
   field = "favors",
   stamps = F.digest,
@@ -340,9 +522,19 @@ x.share.lists.F = {
 
 local ev = CreateFrame and CreateFrame("Frame") or nil
 if ev then
-  pcall(ev.RegisterEvent, ev, "PLAYER_LOGIN")
+  for _, e in ipairs({ "PLAYER_LOGIN", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_CLOSED", "BAG_UPDATE_DELAYED" }) do
+    pcall(ev.RegisterEvent, ev, e)
+  end
   ev:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_LOGIN" and not F.loginAt then
+    if event == "MAIL_INBOX_UPDATE" then
+      if F.mail then pcall(F.mailChanged) end
+    elseif event == "BAG_UPDATE_DELAYED" then
+      if F.mail and #F.mail.pending > 0 then F.settleSoon() end
+    elseif event == "MAIL_SHOW" then
+      pcall(F.mailOpened)
+    elseif event == "MAIL_CLOSED" then
+      pcall(F.mailClosed)
+    elseif event == "PLAYER_LOGIN" and not F.loginAt then
       F.loginAt = time()
       after(F.HOLD_MIN, F.release)
     end
