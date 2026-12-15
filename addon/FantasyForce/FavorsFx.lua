@@ -544,6 +544,113 @@ local function drawChip()
   if not chip:IsShown() then chip:Show() end
 end
 
+-- ------------------------------------------------------------------ the banner --
+-- ws: the band's width as a share of full (scaled out from the middle); hs: its height share. The ends ride on
+-- the band's edges, dropped and tucked behind it, with the folds under its corners.
+local function drawBanner(ws, hs, alpha, tailAlpha)
+  if ws <= 0 or alpha <= 0 then return end
+  local half, bh = (BANW / 2) * ws, BANH * hs
+  local top, tailH, drop, tw = BANY - bh / 2, bh * 0.8, DROP * hs, TAIL + TUCK
+  for side = -1, 1, 2 do
+    sprite("FavorBannerEnd", D.tail, BANX + side * (half - TUCK + tw / 2), top + bh - tailH / 2 + drop, side * tw, tailH, tailAlpha)
+    sprite("FavorBannerFold", D.fold, BANX + side * (half - TUCK / 2), top + bh + drop / 2, side * TUCK, drop, tailAlpha)
+  end
+  sprite("FavorBanner", D.band, BANX, BANY, BANW * ws, bh, alpha)
+end
+
+local TWINKLES = { { -280, -40, 0.0 }, { 300, -46, 0.7 }, { -160, 58, 1.4 }, { 190, 62, 2.1 }, { 345, 22, 0.35 },
+  { -350, 10, 1.75 }, { -90, -60, 2.6 }, { 110, -64, 1.1 } }
+
+local function drawRank(m, tau)
+  -- rays and a glow behind the crest
+  local ra = 0.32 * seg(tau, 0.9, 1.3) * (1 - seg(tau, K.furl[1], K.furl[2]))
+  if ra > 0 then
+    sprite("FavorRays", D.rays, CRX, CRY, 340, 340, ra, tau * 0.2, 1, 0.82, 0.45)
+    sprite("FavorGlow", D.flare, CRX, CRY, 220, 220, ra * 1.2, 0, 1, 0.8, 0.45)
+  end
+  -- light from behind the medal: a flash as it lands at the crest, and one as it takes the banner in
+  local bt, pv = tau - K.burst, seg(tau, K.pulse[1], K.pulse[2])
+  if bt > 0 and bt < 0.35 then sprite("FavorGlow", D.flare, CRX, CRY, 230, 230, 0.8 * (1 - seg(bt, 0, 0.35)) ^ 2, 0, WARM[1], WARM[2], WARM[3]) end
+  if pv > 0 and pv < 1 then sprite("FavorGlow", D.flare, CRX, CRY, 200, 200, 0.8 * sin(pi * pv), 0, WARM[1], WARM[2], WARM[3]) end
+  -- the band unfurls from the coin's width with a little give in its height; it furls back with its ends folding
+  -- away first, so the band collapses alone into the coin
+  local ws, hs, ba, ta = 0, 1, 1, 1
+  if tau >= K.unfurl[1] and tau < K.furl[1] then
+    local u = seg(tau, K.unfurl[1], K.unfurl[2])
+    ws, hs = lerp(0.16, 1, outBack(u, 1.2)), lerp(0.7, 1, outBack(u, 2.2))
+    ba = seg(u, 0, 0.2)
+    ta = ba
+  elseif tau >= K.furl[1] and tau < K.furl[2] then
+    local lin = seg(tau, K.furl[1], K.furl[2])
+    local u = inCubic(lin)
+    ws, hs = lerp(1, 0.14, u), lerp(1, 0.75, u)
+    ba = 1 - seg(u, 0.55, 1)
+    ta = ba * (1 - seg(lin, 0, 0.5))
+  end
+  drawBanner(ws, hs, ba, ta)
+  -- the pastel burst from the crest's rim as the coin lands face-on
+  if bt > 0 and bt < 1.6 then
+    local r0 = DISC_R * S0 * CREST_S
+    for k = 0, 21 do
+      local life = 1.0 + 0.5 * hash(k, 1)
+      local q = bt / life
+      if q < 1 then
+        local ang, sp = -pi / 2 + (hash(k, 2) - 0.5) * 3.4, 170 + 190 * hash(k, 4)
+        local x = CRX + cos(ang) * (r0 + sp * bt)
+        local y = CRY + sin(ang) * (r0 + sp * bt) + 360 * bt * bt
+        local sz, col, fin = (10 + 9 * hash(k, 6)) * (1 - q * q), PASTELS[k % 6 + 1], seg(bt, 0, 0.06)
+        sprite("FavorStar", D.burst, x, y, sz, sz, fin * (1 - q * q), bt * (hash(k, 8) - 0.5) * 8, col[1], col[2], col[3])
+        sprite("FavorGlow", D.burstGlow, x, y, sz * 2.2, sz * 2.2, fin * 0.3 * (1 - q), 0, col[1], col[2], col[3])
+      end
+    end
+  end
+  -- NEW RANK between two gold rules growing outward, the title stamped in under it
+  local wa = 1 - seg(tau, K.out[1], K.out[2])
+  local ka = seg(tau, K.kicker[1], K.kicker[2]) * wa
+  local kicker = word("kicker", "NEW RANK", BANX, BANY - 18, ka)
+  if kicker then
+    local rl, kw = 54 * outCubic(seg(tau, K.kicker[1], K.kicker[2] + 0.15)), widthOf(kicker)
+    for side = -1, 1, 2 do
+      local inner = BANX + side * (kw / 2 + 10)
+      sprite("FavorRule", D.rule, inner + side * rl / 2, BANY - 23, side * rl, 3, ka)
+    end
+  end
+  local tla = seg(tau, K.title[1], K.title[1] + 0.1) * wa
+  word("title", m.rank, BANX, BANY + 24, tla, 1 + 0.35 * (1 - outBack(seg(tau, K.title[1], K.title[2]))))
+  -- a light sweep across the band, once
+  local su = seg(tau, K.sweep[1], K.sweep[2])
+  if su > 0 and su < 1 then
+    sprite("FavorSweep", D.sweep, lerp(BANX - BANW / 2 + 40, BANX + BANW / 2 - 40, inOutSine(su)), BANY, 80, BANH - 4, 0.32 * sin(pi * su))
+  end
+  -- twinkles around the banner while it holds
+  if tau > K.title[1] and tau < K.out[2] then
+    for k, tw in ipairs(TWINKLES) do
+      local p = max(0, sin((tau - K.title[1]) * 3.2 + tw[3] * 2.7)) ^ 6
+      local col = PASTELS[(k - 1) % 6 + 1]
+      sprite("FavorTwinkle", D.banTwinkle, BANX + tw[1], BANY + tw[2], 22 * p, 22 * p, p * wa, 0, col[1], col[2], col[3])
+    end
+  end
+end
+
+-- A light band sweeping across the coin's disc: a flipbook of 8 frames, the two nearest blended.
+local function drawGlint(x, y, s, pos, a)
+  if a <= 0 then return end
+  local z = 2 * DISC_R * S0 * s * 0.93
+  local f = (pos + 1.4) / 2.8 * 7
+  local f0 = floor(f)
+  local fr = f - f0
+  for j = 0, 1 do
+    local k, wgt = f0 + j, j == 0 and 1 - fr or fr
+    if k >= 0 and k <= 7 and wgt > 0 then
+      local t = sprite("FavorGlint", D.glint, x, y, z, z, a * wgt)
+      if t then
+        local col, row = k % 4, floor(k / 4)
+        t:SetTexCoord(col / 4, (col + 1) / 4, row / 2, (row + 1) / 2)
+      end
+    end
+  end
+end
+
 -- ------------------------------------------------------------------ a moment --
 local function flightOf(m, i)
   if m.kind == "rank" then return K.fly[1], K.fly[2] end
@@ -566,10 +673,23 @@ local function drawMoment(m, tau)
     local ga = 0.8 * exp(-((tau - 0.08) / 0.12) ^ 2) + 0.28 * seg(tau, 0, 0.15) * (1 - seg(tau, 0.5, 0.7))
     sprite("FavorGlow", D.flare, x, y, 230, 230, ga, 0, 1, 0.8, 0.45)
   end
+  if m.kind == "rank" then drawRank(m, tau) end
   for i = 1, front do
     drawTrail(m, tau, i, flightOf(m, i))
     local cx, cy, cs, cphi, crot, calpha, cshade = coinAt(m, tau, i)
     if cx then drawCoin(cx, cy, cs, cphi, crot, calpha, cshade, i == front and 2 or i - 1) end
+  end
+  -- the front coin's glint, and its own sparkle twinkling
+  if x then
+    local g = seg(tau, R.glint[1], R.glint[2])
+    if g > 0 and g < 1 then drawGlint(x, y, s, lerp(-1.4, 1.4, inOutSine(g)), 0.6 * sin(pi * g)) end
+    local tw = seg(tau, R.twinkle[1], R.twinkle[2])
+    if tw > 0 and tw < 1 then
+      local S = S0 * s
+      local ox, oy = (SPARKLE_X - 0.5) * S, (SPARKLE_Y - DISC_CY) * S
+      local c, sn, z = cos(rot), sin(rot), 34 * sin(pi * tw)
+      sprite("FavorTwinkle", D.sparkle, x + c * ox - sn * oy, y + sn * ox + c * oy, z, z, 0.95, tw * 0.8)
+    end
   end
   -- "+n Favor(s)" under the coin, stamped in; "for 3 deeds" under it when several came at once
   if not m.crest then
@@ -696,6 +816,10 @@ function step(_, elapsed)
       m.revealed = true
       chipReveal(m, clock)
       TX, TY, TKIND, TFRAME = findTarget()
+    end
+    if m.kind == "rank" and not m.burst and tau >= K.burst then
+      m.burst = true
+      fanfare()
     end
     while m.landings[m.li] and tau >= m.landings[m.li].t do
       local L = m.landings[m.li]

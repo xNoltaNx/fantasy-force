@@ -182,3 +182,125 @@ check(shown(Chip) and shown(F), "it holds 3 s after the landing")
 frames(A, 0.35) -- 3.4 s after
 check(not shown(Chip), "then fades")
 check(not shown(F), "and the driver stops: nothing left playing")
+
+-- ------------------------------------------------------------------ in combat --
+-- A hop in the corner: a small coin beside the button, nothing in the middle, no label, a softer chime.
+A.env.SOUNDKIT.LOOT_WINDOW_COIN_SOUND, A.env.SOUNDKIT.IG_BACKPACK_COIN_SELECT = 120, 1203
+A.sounds = {}
+A.combat = true
+fx.play({ awards = { { n = 2, line = "Struck down Itz Shifty, marked kill on sight." } }, from = 13, total = 15 })
+frames(A, 0.2)
+coin = drawn(A, "Favor256")
+check(#coin == 1, "one small coin")
+x, y, w = box(A, coin[1])
+near(w, 40 * PX, 2, "40 px")
+near(x, bx - 68 * PX, 3, "68 px left of the button")
+for _, t in ipairs(drawn(A, "")) do
+  local tx = box(A, t)
+  check(tx > cx + 300, "nothing in the middle")
+end
+check(#words(A, "^%+") == 0, "no label")
+frames(A, 0.33) -- 0.53 s
+check(#A.sounds == 0, "no sound before it lands")
+frames(A, 0.04) -- 0.57 s
+check(A.sounds[1] == 1203 and #A.sounds == 1, "a softer chime as it lands at 0.55 s")
+check(#drawn(A, "Favor256") == 0, "in the purse")
+frames(A, 0.3)
+check(#words(A, "^15$") == 1 and #words(A, "^Struck down Itz Shifty") == 1, "the chip ticks as usual")
+A.combat = false
+frames(A, 3.5)
+check(not shown(F), "done")
+
+-- ------------------------------------------------------------------ several at once --
+-- One moment, a coin per deed up to three, fanned; they leave 0.06 s apart and each landing ticks the count.
+A.sounds = {}
+fx.test("many") -- 2, 1 and 2 Favors, from 33
+frames(A, 0.4)
+coin = drawn(A, "Favor256")
+check(#coin == 3, "three coins: " .. #coin)
+table.sort(coin, function(a, b) return box(A, a) < box(A, b) end)
+local lx = box(A, coin[1])
+local fxx = box(A, coin[2])
+local rx = box(A, coin[3])
+near(fxx, cx, 3, "the front coin in the middle")
+near(lx, cx - 30 * PX, 3, "one behind it to the left")
+near(rx, cx + 30 * PX, 3, "one to the right")
+check(coin[1]._vertex[1] < 0.85 and coin[2]._vertex[1] > 0.95, "those behind are shaded")
+check(coin[1]._layer == coin[2]._layer and coin[1]._sublevel < coin[2]._sublevel and coin[3]._sublevel < coin[2]._sublevel,
+  "and drawn behind the front one")
+check(#words(A, "^%+5 Favors$") == 1 and #words(A, "^for 3 deeds$") == 1, "+5 Favors, for 3 deeds")
+frames(A, 0.72) -- 1.12 s
+check(#A.sounds == 1 and A.sounds[1] == 1203, "the first lands at 1.10 s, a softer note")
+frames(A, 0.06) -- 1.18 s
+check(#A.sounds == 2 and A.sounds[2] == 1203, "the second at 1.16 s")
+frames(A, 0.06) -- 1.24 s
+check(#A.sounds == 3 and A.sounds[3] == 120, "the front coin at 1.22 s, the full chime")
+frames(A, 0.3)
+check(#words(A, "^38$") == 1, "33, 35, 36, 38")
+check(#words(A, "^%+5$") == 1, "only the last landing floats +5")
+check(#words(A, "^and 2 more deeds in your Chronicle$") == 1, "the chip's third row")
+local _, _, _, kh3 = FakeGame.rect(A, Chip)
+near(kh3, 80 * PX, 1, "three rows tall")
+frames(A, 4)
+check(not shown(F), "done")
+
+-- four deeds: still three coins, the front one carrying the rest
+fx.play({ awards = { { n = 1, line = "a" }, { n = 1, line = "b" }, { n = 1, line = "c" }, { n = 1, line = "d" } }, from = 1, total = 5 })
+frames(A, 0.5)
+check(#drawn(A, "Favor256") == 3, "never more than three coins")
+frames(A, 5)
+
+-- ------------------------------------------------------------------ a new rank --
+-- An award's pop, then the coin lifts to the crest over a crimson banner with the new title for about 3 s, and
+-- flies to the purse at 5.10 s.
+A.env.SOUNDKIT.IG_QUEST_LIST_COMPLETE = 878
+A.sounds = {}
+fx.test("rank") -- +2, 38 to 40, Knight of the Force
+frames(A, 0.4)
+check(#drawn(A, "Favor256") == 1 and #words(A, "^%+2 Favors$") == 1, "it starts as an award")
+check(#drawn(A, "FavorBanner") == 0, "no banner yet")
+frames(A, 0.53) -- 0.93 s
+check(#A.sounds == 0, "no sound before the burst")
+frames(A, 0.04) -- 0.97 s
+check(A.sounds[1] == 878 and #A.sounds == 1, "a short fanfare as the banner unfurls at 0.95 s")
+frames(A, 1.03) -- 2.0 s
+local band = drawn(A, "FavorBanner")
+check(#band == 1, "the band")
+x, y, w, h = box(A, band[1])
+near(x, cx, 1, "across the middle")
+near(y, cy + 171, 1, "171 u up")
+near(w, 600 * PX, 1, "600 px wide")
+near(h, 112 * PX, 1, "112 px tall")
+local ends = drawn(A, "FavorBannerEnd")
+check(#ends == 2, "its two swallowtail ends")
+table.sort(ends, function(a, b) return box(A, a) < box(A, b) end)
+check(ends[1]._texCoord[1] > ends[1]._texCoord[2] and ends[2]._texCoord[1] < ends[2]._texCoord[2], "the left one mirrored")
+check(#drawn(A, "FavorBannerFold") == 2, "the folds under its corners")
+coin = drawn(A, "Favor256")
+check(#coin == 1, "the crest coin")
+x, y, w = box(A, coin[1])
+near(w, 112 * 1.2 * PX, 1, "at 1.2 size")
+near(x, cx, 1, "over the middle")
+near(y, cy + 271 - 0.055 * w, 3, "its pin at the crest, 271 u up")
+local LAYER = { BACKGROUND = 0, BORDER = 1, ARTWORK = 2, OVERLAY = 3 }
+local function depth(t) return LAYER[t._layer] * 16 + (t._sublevel or 0) end
+check(depth(coin[1]) < depth(band[1]) and depth(coin[1]) < depth(ends[1]), "drawn behind the band")
+check(#drawn(A, "FavorRays") == 1 and drawn(A, "FavorRays")[1]._blend == "ADD", "rays behind the crest")
+check(#drawn(A, "FavorStar") >= 15, "the pastel burst")
+check(#words(A, "^NEW RANK$") == 1 and #words(A, "^Knight of the Force$") == 1, "NEW RANK, and the title")
+check(#drawn(A, "FavorRule") == 2, "with a gold rule either side")
+frames(A, 2.0) -- 4.0 s
+check(#drawn(A, "FavorBanner") == 1 and #words(A, "^Knight of the Force$") == 1, "it holds")
+frames(A, 0.65) -- 4.65 s
+check(#drawn(A, "FavorBanner") == 0 and #words(A, "^Knight") == 0, "and furls by 4.58 s")
+check(#drawn(A, "Favor256") == 1, "leaving the coin")
+frames(A, 0.43) -- 5.08 s
+check(#A.sounds == 1, "no landing yet")
+frames(A, 0.04) -- 5.12 s
+check(A.sounds[2] == 120, "the chime as it lands at 5.10 s")
+frames(A, 0.4)
+check(#words(A, "^40$") == 1, "38 to 40")
+local rankRow = words(A, "^New rank: Knight of the Force$")
+check(#rankRow == 1 and rankRow[1]._color[3] < 0.5, "the chip's third row, in gold")
+frames(A, 4)
+check(not shown(F), "done")
