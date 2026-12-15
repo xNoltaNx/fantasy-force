@@ -1,5 +1,6 @@
 // The GOATED sound: a goat bleat tuned to sing, with chimes and sparkle around it, as OGG Vorbis (mono, 44.1 kHz,
-// -16 LUFS, true peak under -1 dBTP). Nothing is played: ffmpeg and this script render it offline.
+// -13 LUFS, as loud as the toxic sound is in the game, true peak under -1 dBTP). Nothing is played: ffmpeg and this script
+// render it offline.
 //   The goat: bleat C of the public-domain "Herd of goats bleating" (addon/FantasyForce/Media/SOURCES.md), cleaned as
 //     tools/make-goat-bleat.mjs does, then retuned with rubberband (formants kept) from its own measured pitch.
 //   The music and sparkle: synthesized here (struck partials, pings, filtered noise), so there's nothing to license.
@@ -274,7 +275,7 @@ function render(source, key) {
 
 function make(source, key, out, tmp, pictures) {
   const { mix, goat, music, checks } = render(source, key);
-  const level = finish(mix, out, tmp);
+  const level = finish(mix, out, tmp, -13);
   console.log(`\n${key.toUpperCase()}: ${CANDIDATES[key].name}, ${(mix.length / R).toFixed(2)} s -> ${out}`);
   for (const c of checks) {
     const off = c.got ? cents(c.got, c.target) : NaN;

@@ -8696,7 +8696,7 @@ kos.sideUI(toxic, {
   label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 },
   size = 24, point = "BOTTOMLEFT", x = 6, y = 6, plateX = 26,
   -- our "womp womp wooomp" with a sizzle building up to its last beat, and the game's own coughs (chokinggasses_impact_oneshot):
-  -- one to open it, fading so it's softer, and two as the last womp dies away (tools/make-toxic-sound.mjs, candidate A)
+  -- one to open it, fading so it's softer, and two as the last womp dies away (tools/make-toxic-sound.mjs)
   sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 4650556, 0, 350 }, { 4650566, 1.58 }, { 4650564, 1.9 } },
   switch = "toxicAlerts", seen = "toxicSeen",
   near = function(k) toxic.warn(k, "is near") end,

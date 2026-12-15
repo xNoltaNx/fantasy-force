@@ -166,8 +166,8 @@ export function encodeAsIs(x, out, tmp) {
   return loudness(out);
 }
 
-// gain to -16 LUFS with the peaks held under a ceiling, then encoded; the ceiling comes down if Vorbis overshoots
-export function finish(mix, out, tmp) {
+// gain to a loudness (LUFS) with the peaks held under a ceiling, then encoded; the ceiling comes down if Vorbis overshoots
+export function finish(mix, out, tmp, target = -16) {
   const wav = join(tmp, 'mix.f32');
   let ceiling = -2, last;
   for (let round = 0; round < 4; round++) {
@@ -176,8 +176,8 @@ export function finish(mix, out, tmp) {
       y = limit(mix.map((v) => v * gain), 10 ** (ceiling / 20));
       writeF32(wav, y);
       const m = loudness(wav, RAW);
-      if (Math.abs(m.i + 16) < 0.1) break;
-      gain *= 10 ** ((-16 - m.i) / 20);
+      if (Math.abs(m.i - target) < 0.1) break;
+      gain *= 10 ** ((target - m.i) / 20);
     }
     encode(wav, out);
     last = loudness(out);
