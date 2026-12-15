@@ -304,3 +304,75 @@ local rankRow = words(A, "^New rank: Knight of the Force$")
 check(#rankRow == 1 and rankRow[1]._color[3] < 0.5, "the chip's third row, in gold")
 frames(A, 4)
 check(not shown(F), "done")
+
+-- ------------------------------------------------------------------ awards while one plays --
+-- Before the wind-up (0.62 s) an award joins the moment: the label re-stamps and a coin fans out. After it, the
+-- award waits and starts 0.15 s after the landing.
+A.sounds = {}
+fx.play(AWARD) -- +1, 12 to 13
+frames(A, 0.3)
+fx.play({ awards = { { n = 2, line = "Made 10 Thorium Grenades for Grukka Bonesaw." } }, from = 13, total = 15 })
+frames(A, 0.15)
+check(#drawn(A, "Favor256") == 2, "it joins: a second coin fans out")
+check(#words(A, "^%+3 Favors$") == 1 and #words(A, "^for 2 deeds$") == 1 and #words(A, "^%+1 Favor$") == 0, "the label re-stamps")
+frames(A, 0.3) -- 0.75 s, past the wind-up
+fx.play({ awards = { { n = 1, line = "Struck down Itz Shifty, marked kill on sight." } }, from = 15, total = 16 })
+frames(A, 0.43) -- 1.18 s
+check(#A.sounds == 2, "the two coins land at 1.10 and 1.16 s")
+local function inMiddle()
+  for _, t in ipairs(drawn(A, "Favor256")) do
+    local tx, ty = box(A, t)
+    if math.abs(tx - cx) < 2 and math.abs(ty - (cy + 171)) < 30 then return true end
+  end
+  return false
+end
+check(not inMiddle(), "the third waits")
+frames(A, 0.1) -- 1.28 s
+check(not inMiddle(), "until 0.15 s after the landing")
+frames(A, 0.1) -- 1.38 s
+check(inMiddle(), "then it pops up as its own moment")
+frames(A, 1.3)
+check(#A.sounds == 3 and #words(A, "^16$") == 1, "and lands")
+frames(A, 4)
+check(not shown(F), "done")
+
+-- ------------------------------------------------------------------ a new rank in combat --
+-- The count ticks at once, as a combat award; the banner waits for the fight's end plus 1 s, then plays from the
+-- crest (no flight from the middle, no tick at its landing). A fight starting while it's up cuts to the furl.
+A.sounds = {}
+A.combat = true
+fx.test("rank")
+frames(A, 0.2)
+coin = drawn(A, "Favor256")
+x, y, w = box(A, coin[1])
+check(#coin == 1 and w < 50 and x > cx + 300, "a hop in the corner")
+frames(A, 0.7)
+check(#A.sounds == 1 and #words(A, "^40$") == 1, "the count ticks at once")
+frames(A, 2)
+check(#drawn(A, "FavorBanner") == 0 and #drawn(A, "Favor256") == 0, "no banner while fighting")
+A.combat = false
+A.fire("PLAYER_REGEN_ENABLED")
+frames(A, 0.9)
+check(#drawn(A, "Favor256") == 0, "it waits a second after the fight")
+frames(A, 0.25)
+coin = drawn(A, "Favor256")
+check(#coin == 1, "then the coin pops in")
+x, y, w = box(A, coin[1])
+near(x, cx, 2, "at the crest")
+check(y > cy + 230, "up at the crest, not in the middle")
+check(#words(A, "^%+") == 0, "with no label")
+frames(A, 1.2)
+check(#drawn(A, "FavorBanner") == 1 and #words(A, "^Knight of the Force$") == 1, "the banner")
+check(#A.sounds == 2 and A.sounds[2] == 878, "with its fanfare")
+A.combat = true
+A.fire("PLAYER_REGEN_DISABLED")
+frames(A, 0.4)
+check(#drawn(A, "FavorBanner") == 0 and #words(A, "^Knight") == 0, "a fight cuts it straight to the furl")
+frames(A, 0.6)
+check(#A.sounds == 3 and A.sounds[3] == 120, "the coin flies to the button and flashes it")
+check(#words(A, "^%+") == 0 and #words(A, "^40$") == 1 and #words(A, "^41$") == 0, "with no tick")
+frames(A, 0.3)
+check(#words(A, "^New rank: Knight of the Force$") == 1, "the chip says the new rank")
+A.combat = false
+frames(A, 4)
+check(not shown(F), "done")

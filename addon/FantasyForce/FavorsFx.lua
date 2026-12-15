@@ -693,7 +693,7 @@ local function drawMoment(m, tau)
   end
   -- "+n Favor(s)" under the coin, stamped in; "for 3 deeds" under it when several came at once
   if not m.crest then
-    local lin = seg(tau, m.labelAt, m.labelAt + 0.08)
+    local lin = seg(tau, R.labelIn, R.labelIn + 0.08)
     local outAt = m.kind == "rank" and K.lift[1] or R.antic[1]
     local lout = seg(tau, outAt, outAt + 0.12)
     if lin > 0 and lout < 1 then
@@ -701,7 +701,7 @@ local function drawMoment(m, tau)
       word("label", m.label, C0X, C0Y + 98 - 6 * lout, lin * (1 - lout), sc)
       if #m.awards > 1 then
         word("deeds", "for " .. #m.awards .. " deeds", C0X, C0Y + 120 - 6 * lout,
-          seg(tau, m.labelAt + 0.08, m.labelAt + 0.18) * (1 - lout))
+          seg(tau, m.deedsAt + 0.08, m.deedsAt + 0.18) * (1 - lout))
       end
     end
   end
@@ -756,13 +756,19 @@ local function normalise(moment)
     quiet = moment.quiet and true or nil, combat = moment.combat }
 end
 
+local dress -- the moment's words and landings, from its awards (below)
+
+-- A rank reached in a fight: its banner waits for the fight's end (fightEnds, below).
+local function holdBanner(m)
+  pendingBanner = { awards = m.awards, from = m.total, total = m.total, rank = m.rank, kind = "rank", crest = true }
+end
+
 local function start(m)
   if m.kind == nil then
     local corner = m.combat or fighting() or (m.quiet and not m.rank)
     if corner then
       if m.rank then
-        -- the banner waits for the fight's end, then plays from the crest
-        pendingBanner = { awards = m.awards, from = m.total, total = m.total, rank = m.rank, kind = "rank", crest = true }
+        holdBanner(m) -- the banner waits for the fight's end, then plays from the crest
         m.rank = nil
       end
       m.kind = "combat"
@@ -773,7 +779,44 @@ local function start(m)
   local k = (m.kind == "award") and min(3, #m.awards) or 1
   m.coins = {}
   for i = 1, k do m.coins[i] = newCoin(i, k) end
-  m.labelAt = R.labelIn
+  m.labelAt, m.deedsAt = R.labelIn, R.labelIn
+  dress(m)
+  m.start = clock - (m.crest and K.lift[1] or 0)
+  active[#active + 1] = m
+end
+
+-- What an award arriving while m plays does: joins it before the wind-up (an award, or a rank's pop with its one
+-- coin), else waits.
+local function canJoin(m, new, tau)
+  if m.crest or m.kind == "combat" or tau >= R.antic[1] then return false end
+  if m.kind == "rank" or new.rank then return #m.coins == 1 and tau < K.lift[1] end
+  return true
+end
+
+local function join(m, new, tau)
+  for _, a in ipairs(new.awards) do m.awards[#m.awards + 1] = a end
+  m.total = new.total
+  if new.rank then m.rank, m.kind = new.rank, "rank" end
+  local k = m.kind == "award" and min(3, #m.awards) or 1
+  while #m.coins < k do
+    local i = #m.coins -- a new coin behind: the front one stays last
+    table.insert(m.coins, i, { fan = FAN[i], fanAt = tau })
+  end
+  if #m.awards == 2 then m.deedsAt = tau end
+  m.labelAt = tau -- the label re-stamps
+  dress(m)
+end
+
+-- Awards waiting together make one moment.
+local function append(m, new)
+  for _, a in ipairs(new.awards) do m.awards[#m.awards + 1] = a end
+  m.total = new.total
+  m.rank = new.rank or m.rank
+  m.combat = m.combat or new.combat
+  m.quiet = m.quiet and new.quiet
+end
+
+function dress(m)
   local n = m.total - m.from
   m.label = signed(n) .. " " .. plural(abs(n), "Favor", "Favors")
   -- the chip's rows: the newest deed's line, then the new rank, or how many more deeds came with it
@@ -788,8 +831,6 @@ local function start(m)
   end
   m.revealAt = m.kind == "combat" and 0 or (m.kind == "rank" and K.fly[1] or R.fly[1]) - 0.2
   plan(m)
-  m.start = clock - (m.crest and K.lift[1] or 0)
-  active[#active + 1] = m
 end
 
 -- ------------------------------------------------------------------ the driver --
@@ -808,7 +849,13 @@ function step(_, elapsed)
   clock = clock + dt
   beginFrame()
   TX, TY, TKIND, TFRAME = findTarget()
-  if queue[1] and #active == 0 and clock >= lastLanding + NEXT_AFTER then start(table.remove(queue, 1)) end
+  if queue[1] and clock >= lastLanding + NEXT_AFTER then
+    local landed = true
+    for _, m in ipairs(active) do
+      if m.landings[m.li] then landed = false end
+    end
+    if landed then start(table.remove(queue, 1)) end
+  end
   for i = #active, 1, -1 do
     local m = active[i]
     local tau = clock - m.start
@@ -838,6 +885,49 @@ function step(_, elapsed)
   if #active == 0 and not queue[1] and not flashes[1] and not chipUp() then root:Hide() end
 end
 
+-- ------------------------------------------------------------------ fights --
+local function enqueue(m)
+  wake()
+  if #active == 0 and not queue[1] then start(m) else queue[#queue + 1] = m end
+end
+
+-- A fight starts: a rank still at its pop flies as an award (its banner waits); a banner up cuts to the furl.
+local function fightStarts()
+  for _, m in ipairs(active) do
+    if m.kind == "rank" then
+      local tau = clock - m.start
+      if not m.crest and tau < K.lift[1] then
+        holdBanner(m)
+        m.rank, m.kind = nil, "award"
+        dress(m)
+      elseif tau < K.out[1] then
+        m.start = clock - (tau < K.unfurl[1] and K.furl[2] or K.out[1])
+        m.burst = true
+      end
+    end
+  end
+end
+
+-- The fight's over: a banner held back plays a second later, from the crest.
+local waiting = false
+local function fightEnds()
+  if not pendingBanner or waiting then return end
+  local function go()
+    waiting = false
+    if pendingBanner and not fighting() then
+      local m = pendingBanner
+      pendingBanner = nil
+      enqueue(m)
+    end
+  end
+  if C_Timer and C_Timer.After then
+    waiting = true
+    C_Timer.After(1, function() pcall(go) end)
+  else
+    go()
+  end
+end
+
 -- ------------------------------------------------------------------ setup --
 root = newFrame("Frame", "FantasyForceFavorFX", UIParent)
 if root then
@@ -850,6 +940,11 @@ if root then
   try(stage.EnableMouse, stage, false)
   try(stage.SetFrameLevel, stage, (try(root.GetFrameLevel, root) or 1) + 3)
   chip = makeChip()
+  try(root.RegisterEvent, root, "PLAYER_REGEN_DISABLED")
+  try(root.RegisterEvent, root, "PLAYER_REGEN_ENABLED")
+  root:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" then pcall(fightStarts) else pcall(fightEnds) end
+  end)
   root:SetScript("OnUpdate", function(self, elapsed)
     local ok, err = pcall(step, self, elapsed)
     if not ok then
@@ -869,7 +964,16 @@ function fx.play(moment)
   local m = normalise(moment)
   if not m then return false end
   wake()
-  if #active == 0 and not queue[1] then start(m) else queue[#queue + 1] = m end
+  local cur = active[#active]
+  if cur and not queue[1] and canJoin(cur, m, clock - cur.start) then
+    join(cur, m, clock - cur.start)
+  elseif queue[#queue] and not queue[#queue].crest then
+    append(queue[#queue], m)
+  elseif #active == 0 and not queue[1] then
+    start(m)
+  else
+    queue[#queue + 1] = m
+  end
   return true
 end
 
