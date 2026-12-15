@@ -38,7 +38,7 @@ Keep a guild-wide list of the enemy players who keep ganking you.
 ### ☣️ Toxic players
 Mark the ninja looters, scammers and gold sellers, of either faction, with `/ff toxic` on your target, or `/ff toxic ninja looter` to say why (by name: `/ff toxic Jerk Face - ninja looter`).
 - Every guildmate with the addon sees a **green toxic badge** on that player's portrait, nameplate and tooltip, with who marked them and why.
-- When one is nearby, you **hear the slime** and chat says who and why: at most once an hour for each player (Options turns it off).
+- When one is nearby, you **hear the gas bubbling** and chat says who and why: at most once an hour for each player (Options turns it off).
 - You're warned when a toxic player **whispers you, invites you, or joins your group**.
 
 ### 🐐 GOATED players

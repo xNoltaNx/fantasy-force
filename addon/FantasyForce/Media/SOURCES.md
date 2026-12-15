@@ -6,8 +6,18 @@ The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` bu
 
 ## Toxic.ogg (a toxic player nearby)
 
-Synthesized from nothing by `tools/make-toxic-sound.mjs` (tuned bubbles, a squelching bass, splats, a gurgling voice), so
-there's nothing to license. The script holds three candidates; it's made with `node tools/make-toxic-sound.mjs a`.
+Real gas, boiling water and mud, blown through a pipe tuned to the notes by `tools/make-toxic-sound.mjs`. The script holds
+three candidates; it's made with `node tools/make-toxic-sound.mjs <src> a`. The tunes are the script's own, but candidate
+A's four notes are the opening of the Dies irae, a 13th-century plainsong.
+
+- **Recordings, National Park Service** (Yellowstone's Sound Library, "in the public domain"; credit asked for, checked 15
+  December 2026, https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm):
+  - `mudpot.mp3`: Fountain Paint Pot, NPS/Jennifer Jerrett (`yell-FountainPaintPot.mp3`, sounds-fountainpaintpots.htm).
+  - `fumsmall.mp3`, `fumlarge.mp3`: fumaroles at Norris Geyser Basin, NPS/Jennifer Jerrett
+    (`yell-NorrisPorcelainBasinFumarolesSmall.mp3`, `yell-NorrisPorcelainBasinFumerole.mp3`, sounds-fumaroles.htm).
+  - `dragon.mp3`: the Dragon's Mouth, NPS/David Restivo (`yell-DragonsMouth.mp3`, sounds-dragonsmouth.htm).
+- **Recording, CC0:** `toberbreedia.opus`, "Toberbreedia water bubbling", by A.-K. D.
+  (https://commons.wikimedia.org/wiki/File:Toberbreedia_water_bubbling.opus).
 
 ## Goat.ogg (the GOATED bleat)
 
