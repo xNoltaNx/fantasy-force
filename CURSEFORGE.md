@@ -30,18 +30,18 @@ Open each of your professions once and the addon shares your recipes with the gu
 
 ### 💀 Kill on sight (world PvP)
 Keep a guild-wide list of the enemy players who keep ganking you.
-- **Mark someone:** target them and type `/ff kos`, or `/ff kos Itz Shifty - ganks lowbies at the Crossroads` to mark by name with a reason. You can also use a key binding, the Fantasy Force tag menu, or the Marked tab's list of who attacked you. Only enemies can be marked.
+- **Mark someone:** target them and type `/ff kos`, or add why: `/ff kos ganks lowbies at the Crossroads`. By name: `/ff kos Itz Shifty - ganker`. You can also use a key binding, the Fantasy Force tag menu, or the Marked tab's list of who attacked you. Only enemies can be marked.
 - **Get attacked:** when an enemy player hits you, a notice appears ("Attacked by Itz Shifty", with level, race, class and guild) and its **Mark KOS** button works during the fight. `/ff kos last` or its key marks whoever attacked you last. Drag the notice where you like; clicks elsewhere on it go through to the world. Battlegrounds, arenas and duels are ignored.
 - **See them coming:** every guildmate with the addon sees a **red skull** on that player's portrait and nameplate. The tooltip says who marked them and why. The first time a marked player shows up, a chat warning plays with the raid warning sound: *"Kill on sight: Itz Shifty (32 Night Elf Druid, <DYNASTY>) is here: ganker"*.
 - The Marked tab lists who attacked you this session, the guild's full KOS list, its toxic list and its GOATED list, searchable by name, guild, reason or who marked them. The three icons at the top filter it to the lists you pick. Click a player to see the details, edit the reason, or mark or clear them.
 
 ### ☣️ Toxic players
-Mark the ninja looters, scammers and gold sellers, of either faction, with `/ff toxic` (or `/ff toxic Jerk Face - ninja looter`).
+Mark the ninja looters, scammers and gold sellers, of either faction, with `/ff toxic` on your target, or `/ff toxic ninja looter` to say why (by name: `/ff toxic Jerk Face - ninja looter`).
 - Every guildmate with the addon sees a **green toxic badge** on that player's portrait, nameplate and tooltip, with who marked them and why.
 - You're warned in chat when a toxic player **whispers you, invites you, or joins your group**: never just for walking past.
 
 ### 🐐 GOATED players
-Met a great healer, a patient questing partner, or just a good person? Mark them with `/ff goat Pip Swiftwind - healed us through BRD`, and the whole guild knows them.
+Met a great healer, a patient questing partner, or just a good person? Target them and type `/ff goat healed us through BRD`, and the whole guild knows them (by name: `/ff goat Pip Swiftwind - healed us through BRD`).
 - A **golden goat** shows on their portrait, nameplate and tooltip, with who marked them and why.
 - When one is nearby, a **goat bleats** and chat says why: at most once an hour for each player (Options turns it off).
 
@@ -51,7 +51,7 @@ A **Fantasy Force** menu marks or clears kill on sight, toxic and GOATED, and ad
 ### 🌿 Tithe: who the guild is saving what for
 The Tithe tab shows who in the guild is saving which reagents, and what the guild is farming for raids.
 - **Saving for:** guildmates ask the guild to save items for their professions ("Peacebloom x40, for my Alchemy"), and the count of what they still need keeps itself up to date.
-- **Raid supplies:** the usual consumables for Forever's raids (Barrow Deeps, Hyjal Summit, Onyxia) come built in: flasks, elixirs, food buffs, potions, protection potions, stones, oils, bandages and explosives, each with a count to stock. Officers change or close any of them, or add their own ("80 Major Healing Potions for Thursday"), all counted against the guild bank.
+- **Raid supplies:** the consumables every class's main raid roles use in Forever's raids (Barrow Deeps, Hyjal Summit, Onyxia) come built in: flasks, elixirs, food buffs, potions, sharpening stones, oils and bandages, each with a count to stock. Officers change or close any of them, or add their own ("80 Major Healing Potions for Thursday"), all counted against the guild bank.
 - **Farm list:** every herb and reagent the goals and asks still need, minus the bank's stock, with who to send each one to: the crafter an officer named, else the bank alt.
 - **For you:** what the guild needs that *you* can get: herbs and ores at your gathering skill, leather you can skin, cloth from mobs your level, and supplies your recipes make.
 - **Bags and bank:** what you carry or bank that a guildmate wants, and who it's for.
@@ -97,10 +97,10 @@ The addon also saves your characters (level, class, race, spec, professions, rec
 |---|---|
 | `/ff` | Open or close the window |
 | `/ff bank` · `/ff crafts` · `/ff guild` · `/ff tithe` · `/ff marked` | Open a specific tab |
-| `/ff kos` · `/ff kos <name> - <reason>` · `/ff kos last` | Mark a player kill on sight |
+| `/ff kos [reason]` · `/ff kos <name> - <reason>` · `/ff kos last` | Mark a player kill on sight |
 | `/ff kos clear <name>` | Remove a mark |
-| `/ff toxic` · `/ff toxic <name> - <reason>` · `/ff toxic clear <name>` | Mark (or clear) a toxic player |
-| `/ff goat` · `/ff goat <name> - <reason>` · `/ff goat clear <name>` | Mark (or clear) a GOATED player |
+| `/ff toxic [reason]` · `/ff toxic <name> - <reason>` · `/ff toxic clear <name>` | Mark (or clear) a toxic player |
+| `/ff goat [reason]` · `/ff goat <name> - <reason>` · `/ff goat clear <name>` | Mark (or clear) a GOATED player |
 | `/ff tithe ask <item> [count]` | Ask the guild to save an item for you |
 | `/ff favors` · `/ff favors top` | Your Force Favors and their Chronicle; this week's leaders, to you only |
 | `/ff favors give <name> <n> - <reason>` | Award Force Favors (officers) |

@@ -171,3 +171,13 @@ Columns: Item name | Item id | Profession | Suggested stock | Raids/role | Sourc
 6. Stock counts are judgement, not measured. The raid roster split and number of nights per week are assumed; adjust per guild.
 7. Hyjal Summit is a 13-boss raid; its per-boss resistances are unknown. Fire protection is assumed Onyxia-only (assumed from Classic Era for Onyxia fire breath; skycoach agrees).
 8. Molten Core is not in Forever's launch schedule; the "Molten Core" example in the brief does not apply yet.
+
+## 5. What's built in (trimmed 14 Dec 2026)
+
+The addon first shipped all 64 items stocked above. The Director asked for "common raid/grouping items not random off/joke items", keeping what each class needs ("so we know how to share reagents") without "random off spec things". `tools/raid-supplies.mjs` now holds 27; an officer can still add any other with New goal.
+
+- **Kept:** the three role flasks; one main elixir per role, plus Shadow Power (warlocks, shadow priests); one food per role; healing, mana, rage, Frenzy, Spellblasting, Mender's and Stoneshield potions; Fire Protection (Onyxia); Elemental Sharpening Stone and the two Brilliant oils; Heavy Runecloth Bandage.
+- **Cut, explosives:** Goblin Sapper Charge, Dense Dynamite, EZ-Thro Thorium Grenade.
+- **Cut, second-best or the same effect as one kept:** Ferocity, Cunning, Greater Strength, Greater Agility, Brute Force, the Owl, Sages, the Whale, Greater Fortitude, Greater Defense, Major Troll's Blood, Distilled Firewater; Bear Bruscitti, Smoked Desert Dumplings, Mightfish Steak, Grilled Squid, Lobster Stew, Soaring Pamplona, Bat Hachee, Dirge's Kickin' Chimaerok Chops; Dense Sharpening Stone, Dense Weightstone.
+- **Cut, one spec or low value:** Nature Power, Frost Power, Holy Power.
+- **Cut, one odd fight (no boss confirmed to need it):** Flask of Chromatic Resistance, Gift of Arthas, Free Action, Limited Invulnerability, Purification, and Nature, Frost, Shadow and Arcane Protection.

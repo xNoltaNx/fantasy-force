@@ -731,7 +731,7 @@ local TL = L.ns.tithe
 local nSupplies, nGoals, nFarm = #L.ns.titheData.supplies, 0, 0
 for _ in pairs(TL.plan().goals) do nGoals = nGoals + 1 end
 for _, f in pairs(TL.plan().farm) do if f.left > 0 then nFarm = nFarm + 1 end end
-check(nSupplies >= 60 and nGoals >= nSupplies and nFarm >= 20, "the built-in raid supplies fill the plan: " .. nSupplies
+check(nSupplies >= 20 and nGoals >= nSupplies and nFarm >= 20, "the built-in raid supplies fill the plan: " .. nSupplies
   .. " supplies, " .. nGoals .. " goals, " .. nFarm .. " to farm")
 L.slash("tithe")
 local lv = L.ns.ff.panel.views.Tithe
