@@ -8152,7 +8152,7 @@ function kos.toastFrame()
     f.title:SetText(kos.RED .. a.name .. "|r is kill on sight")
     try(f.mark.Disable, f.mark)
     kos.expireToast(f.gen, 3)
-  end, "Mark them kill on sight for the whole guild. Add a reason later with /ff kos " .. "<name> - <reason>.")
+  end, "Mark them kill on sight for the whole guild. To add a reason, target them and type /ff kos <reason>.")
   local close = newFrame("Button", nil, f, "UIPanelCloseButton")
   if close then
     close:SetSize(20, 20)
@@ -8195,6 +8195,20 @@ end
 
 -- ------------------------------------------------------------ marking --
 
+-- How to add a reason to a mark just made: no name needed while they're your target.
+function kos.whyHint(k, cmd)
+  local target = kos.unitInfo("target")
+  local theirs = target and Sync.kosKey(target.name) == Sync.kosKey(k.name)
+  return "Add why: /ff " .. cmd .. (theirs and " <reason>" or (" " .. k.name .. " - <reason>"))
+end
+
+-- Why there's nobody to mark: no target, a creature, or a player the game won't name just now.
+function kos.noTarget(cmd)
+  if try(UnitIsPlayer, "target") then return "the game isn't saying who your target is just now. Try again in a moment." end
+  local how = "arget a player, then type /ff " .. cmd .. " <reason>."
+  return try(UnitExists, "target") and ("your target isn't a player. T" .. how) or ("t" .. how)
+end
+
 -- Marks a player from what's known of them; the line to print.
 function kos.markInfo(info, reason)
   local why = kos.refuse(info)
@@ -8210,13 +8224,13 @@ function kos.markInfo(info, reason)
     return k.name .. " was already kill on sight" .. (reason and "; the reason is now: " .. (k.reason ~= "" and k.reason or "none") or ".")
   end
   return kos.ICON_TEXT .. " " .. kos.describe(k) .. " is now kill on sight for the guild"
-    .. (k.reason ~= "" and (": " .. k.reason) or (". Add why: /ff kos " .. k.name .. " - <reason>"))
+    .. (k.reason ~= "" and (": " .. k.reason) or (". " .. kos.whyHint(k, "kos")))
 end
 
 -- Marks your target; the line to print.
 function kos.markTarget(reason)
   local info = kos.unitInfo("target")
-  if not info then return "target a player first, or name them: /ff kos <name> - <reason>." end
+  if not info then return kos.noTarget("kos") end
   return kos.markInfo(info, reason)
 end
 
@@ -8226,13 +8240,18 @@ function kos.capitalize(s)
 end
 
 -- A name the addon knows: the target's (full or first), yours, a guildmate's, or one marked on any of the three lists
--- or that attacked you. Typed with someone else targeted, it's still a name and not a reason.
+-- or that attacked you. Typed with someone else targeted, it's still a name and not a reason. A mark counts only while
+-- it stands and once its player was seen (a class or an id): one made from a name alone may be a reason an older
+-- version took for a name ("Healed Us").
 function kos.knows(name, target)
   local key = Sync.kosKey(name)
   if key == "" then return false end
   local theirs = Sync.kosKey(target.name)
   if theirs == key or theirs:match("^(%S+)") == key then return true end
-  if kos.marks()[key] or toxic.marks()[key] or goat.marks()[key] then return true end
+  for _, list in ipairs({ kos, toxic, goat }) do
+    local k = list.marks()[key]
+    if type(k) == "table" and k.state ~= "cleared" and (k.guid or k.class) then return true end
+  end
   if kos.last and Sync.kosKey(kos.last.name) == key then return true end
   for _, a in ipairs(kos.attackers) do
     if Sync.kosKey(a.name) == key then return true end
@@ -8262,8 +8281,8 @@ function kos.typed(rest, cmd)
   local _, words = text:gsub("%S+", "")
   if reason and words <= 2 then return text, reason end
   local target = kos.unitInfo("target")
-  if target and not target.me and not kos.knows(text, target) then return "", rest end
-  if words > 2 then return text, nil, "target a player first, or name them: /ff " .. cmd .. " <name> - <reason>." end
+  if target and (words > 2 or (not target.me and not kos.knows(text, target))) then return "", rest end
+  if words > 2 then return text, nil, kos.noTarget(cmd) end
   return text, reason
 end
 
@@ -8495,12 +8514,12 @@ function kos.sideUI(list, style)
         .. (reason and "; the reason is now: " .. (k.reason ~= "" and k.reason or "none") or ".")
     end
     return list.ICON_TEXT .. " " .. kos.describe(k) .. " " .. style.now .. " for the guild"
-      .. (k.reason ~= "" and (": " .. k.reason) or (". Add why: /ff " .. style.cmd .. " " .. k.name .. " - <reason>"))
+      .. (k.reason ~= "" and (": " .. k.reason) or (". " .. kos.whyHint(k, style.cmd)))
   end
 
   function list.markTarget(reason)
     local info = kos.unitInfo("target")
-    if not info then return "target a player first, or name them: /ff " .. style.cmd .. " <name> - <reason>." end
+    if not info then return kos.noTarget(style.cmd) end
     return list.markInfo(info, reason)
   end
 

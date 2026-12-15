@@ -394,6 +394,10 @@ check(A.db().kos["calm orc"].reason == "camps", "an existing mark's reason chang
 A.slash("kos camps the flight master")
 check(A.db().kos["calm orc"].reason == "camps the flight master" and not A.db().kos["camps the flight master"],
   "/ff kos <reason> is for the target, no dash needed")
+A.db().kos["goated tour guide"] = { name = "Goated Tour Guide", by = "Grukka", state = "cleared", reason = "", added = 5, updated = 5 }
+A.slash("kos goated tour guide")
+check(A.db().kos["calm orc"].reason == "goated tour guide", "even words an older version took for a name")
+A.db().kos["goated tour guide"] = nil
 setTarget(A, nil)
 
 -- ---------------------------------------------------------- movable notices --

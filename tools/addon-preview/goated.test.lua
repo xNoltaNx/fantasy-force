@@ -236,6 +236,24 @@ check(A.db().goated["quin ash"].reason == "a great healer - very kind", "with a 
 A.slash("toxic ninja looter")
 check(A.db().toxic["quin ash"].reason == "ninja looter" and not A.db().toxic["ninja looter"], "/ff toxic <reason> too")
 A.slash("toxic clear")
+-- an older version took a reason for a name; that mark, cleared or not, doesn't make the words a name now
+for _, state in ipairs({ "cleared", "goated" }) do
+  for _, words in ipairs({ "goated tour guide", "healed us" }) do
+    A.db().goated[words] = { name = "Goated Tour Guide", by = "Grukka", state = state, reason = "", added = 5, updated = 5 }
+    A.slash("goat " .. words)
+    check(A.db().goated["quin ash"].reason == words, "/ff goat " .. words .. " is for your target: " .. state)
+    A.slash("toxic " .. words)
+    check(A.db().toxic["quin ash"].reason == words, "/ff toxic " .. words .. " too: " .. state)
+    A.db().goated[words] = nil
+  end
+end
+A.slash("toxic clear")
+-- marked with no reason: how to add one, with no name to type while they're your target
+A.slash("goat clear")
+lines = #A.chat
+A.slash("goat")
+check(said(A, "Add why: /ff goat <reason>", lines), "the hint needs no name for your target")
+A.slash("goat a great healer - very kind")
 -- a name still names someone: "Name - reason", the target's own name, or a player the addon knows
 A.slash("goat Sol Reyes - patient tank")
 check(A.db().goated["sol reyes"].reason == "patient tank", "Name - reason marks someone else with a target up")
@@ -256,8 +274,21 @@ A.slash("toxic stole all the loot")
 A.slash("kos ganks at the crossroads")
 check(not A.db().goated["healed us through brd"] and not A.db().toxic["stole all the loot"]
   and not A.db().kos["ganks at the crossroads"], "a sentence with no target marks nobody")
-check(said(A, "/ff goat <name> - <reason>.", lines) and said(A, "/ff toxic <name> - <reason>.", lines)
-  and said(A, "/ff kos <name> - <reason>.", lines), "and says how")
+check(said(A, "target a player, then type /ff goat <reason>.", lines) and said(A, "then type /ff toxic <reason>.", lines)
+  and said(A, "then type /ff kos <reason>.", lines), "and says how, with no name to fill in")
+-- a creature, or you, targeted: says so
+setTarget(A, { name = "Innkeeper Grosk", level = 30 })
+local isPlayer = A.env.UnitIsPlayer
+A.env.UnitIsPlayer = function(u) return u == "player" end
+lines = #A.chat
+A.slash("goat healed us through BRD")
+A.env.UnitIsPlayer = isPlayer
+check(said(A, "your target isn't a player. Target a player, then type /ff goat <reason>.", lines), "a creature can't be marked")
+setTarget(A, { name = "Azujin Rimetusk", class = "SHAMAN", guid = "Player-1-A" })
+lines = #A.chat
+A.slash("goat healed us through BRD")
+check(said(A, "Azujin is in Fantasy Force already.", lines + 1) and not A.db().goated["azujin rimetusk"], "nor can you")
+setTarget(A, nil)
 
 -- ------------------------------------------------------------ guildmates refused --
 setTarget(A, { name = "Mira Dawnfeather", guild = "Fantasy Force", class = "PRIEST", level = 50, guid = "Player-1-M" })
