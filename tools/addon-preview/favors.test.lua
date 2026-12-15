@@ -480,7 +480,7 @@ check(said(B, "only officers"), "a member can't turn it off")
 herald.slash("favors herald off")
 run(10)
 check(O2.db().favors.settings.herald == false, "an officer can, for every officer's addon")
-A.slash("favors give Grukka Bonesaw 2 - still busy")
+herald.slash("favors give Grukka Bonesaw 2 - still busy") -- (Azujin's first client may have logged out)
 run(10)
 now = S.weekStart(now) + S.WEEK + 30
 run(900)
@@ -489,7 +489,7 @@ herald.slash("favors herald on")
 run(10)
 check(O2.db().favors.settings.herald ~= false, "and back on")
 -- nobody with the addon and an officer's rank is online after the reset: it waits for one
-A.slash("favors give Grukka Bonesaw 1 - one more")
+herald.slash("favors give Grukka Bonesaw 1 - one more")
 run(10)
 local backDb = herald.db()
 for _, c in ipairs({ A, M, O2 }) do c.online = false end
