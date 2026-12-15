@@ -1,7 +1,7 @@
 // Kill on sight, end to end: the addon's Lua (in .toc order) runs on two pretend game clients from fakegame.lua,
 // joined by the guild addon channel, under fengari (Lua 5.3 in JavaScript; the game's is 5.1, so the Lua it runs
 // keeps to what both understand). The checks themselves are in kos.test.lua; a failed assert fails this test.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -14,9 +14,7 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 function runLua(testFile: string): string | null {
   const files = read(join(addon, 'FantasyForce.toc')).split(/\r?\n/).map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#') && /\.lua$/i.test(l))
-    // a file the .toc names before its branch lands (the game skips a missing one too)
-    .filter((l) => existsSync(join(addon, l)));
+    .filter((l) => l && !l.startsWith('#') && /\.lua$/i.test(l));
   const L = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(L);
   const setStr = (k: string, v: string) => { lua.lua_pushstring(L, to_luastring(v)); lua.lua_setglobal(L, to_luastring(k)); };

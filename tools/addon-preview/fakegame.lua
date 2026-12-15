@@ -115,8 +115,9 @@ function FakeGame.newClient(o)
   local env -- the addon's globals, below
 
   -- Is the code n levels up the stack the addon's own (one of its files)?
-  local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true,
-    ["@Favors.lua"] = true }
+  local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true }
+  ADDON_FILES["@FavorsFx.lua"] = true
+  ADDON_FILES["@Favors.lua"] = true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -248,6 +249,11 @@ function FakeGame.newClient(o)
   function Frame.SetDrawLayer(f, layer, sub) f._layer, f._sublevel = layer, sub or 0 end
   function Frame.SetAlpha(f, a) f._alpha = a end
   function Frame.GetAlpha(f) return f._alpha end
+  -- a texture's turn about its centre, radians counter-clockwise (layout ignores it, as it does scale)
+  function Frame.SetRotation(f, r) f._rotation = r end
+  function Frame.GetRotation(f) return f._rotation or 0 end
+  function Frame.GetRegions(f) return table.unpack(f._regions) end
+  function Frame.SetTextHeight(f, h) f._textHeight = h end
 
   -- anchors and sizes
   local function relFrame(f, rel)

@@ -64,7 +64,15 @@ local function mk(name, class, guid, extra)
   c = FakeGame.newClient(opts)
   c.env.UnitGUID = function(u) if u == "player" then return guid end return nil end
   c.moments = {}
-  if not (extra and extra.noFx) then
+  if extra and extra.noFx then
+    c.ns.favorsFx = nil -- as if FavorsFx.lua weren't loaded
+  elseif extra and extra.realFx then
+    -- FavorsFx.lua's own animation, with what reaches it written down
+    local fx = c.ns.favorsFx
+    local play, test = fx.play, fx.test
+    fx.play = function(m) c.moments[#c.moments + 1] = m return play(m) end
+    fx.test = function(kind) c.tested = kind or "award" return test(kind) end
+  else
     c.ns.favorsFx = { play = function(m) c.moments[#c.moments + 1] = m end, test = function(kind) c.tested = kind or "award" end }
   end
   clients[#clients + 1] = c
@@ -605,7 +613,7 @@ check(said(B, "/ff favors give"), "and /ff help")
 -- ------------------------------------------------ Forever's controller interface --
 -- The game's controller code must never run from inside the addon's: Force Favors reads the inbox without hooking
 -- the game's mail functions, puts nothing in the game's Escape list, writes nothing onto the game's frames.
-local P = mk("Pad Player", "ROGUE", "Player-1-P", { gamepad = true, menus = true })
+local P = mk("Pad Player", "ROGUE", "Player-1-P", { gamepad = true, menus = true, realFx = true })
 local blocked = {}
 local watch = P.env.CreateFrame("Frame")
 watch:RegisterEvent("ADDON_ACTION_BLOCKED")
@@ -637,6 +645,32 @@ pmb._scripts.OnEnter(pmb)
 P.slash("favors top")
 P.slash("favors")
 P.slash("guild")
+-- with the animation itself (FavorsFx.lua, loaded before Favors.lua): an award plays one moment, and the test
+-- commands reach the animation's own test
+local fxFrame = P.env.FantasyForceFavorFX
+local function frames(sec)
+  for _ = 1, math.floor(sec * 30) do
+    FakeGame.update(P, 1 / 30)
+    run(1 / 30)
+  end
+  check(P.ns.favorsFx.lastError == nil, "the animation ran without an error: " .. tostring(P.ns.favorsFx.lastError))
+end
+back.slash("favors give Pad Player 3 - holding the bridge")
+run(10)
+local pm = P.moments[1]
+check(#P.moments == 1 and pm.from + 3 == pm.total and #pm.awards == 1
+  and pm.awards[1].line == "Honoured by " .. back.name .. " for holding the bridge.", "a real award plays one moment: "
+  .. FakeGame.serialize(P.moments))
+check(fxFrame and fxFrame:IsShown(), "which the animation draws")
+frames(12)
+check(not fxFrame:IsShown(), "and puts away when it's done")
+for _, kind in ipairs({ "", "rank", "combat", "many" }) do
+  P.slash("favors test " .. kind)
+  check(P.tested == (kind == "" and "award" or kind) and fxFrame:IsShown(),
+    "/ff favors test " .. kind .. " plays the animation's own test")
+  frames(12)
+end
+check(#P.moments == 5 and P.ns.favors.total() == pm.total, "each test is one moment, and no Favors: " .. #P.moments)
 local tainted = FakeGame.tainted(P)
 check(#tainted == 0, "nothing tainting: " .. table.concat(tainted, ", "))
 check(#blocked == 0, "and nothing blocked: " .. table.concat(blocked, ", "))
