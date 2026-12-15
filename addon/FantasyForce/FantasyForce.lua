@@ -6136,17 +6136,17 @@ local COMMANDS = {
   { "/ff crafts", "Who can make what" },
   { "/ff guild", "Guildmates and their alts" },
   { "/ff marked", "Who attacked you, and the kill-on-sight and toxic lists" },
-  { "/ff kos", "Mark your target kill on sight (no enemy targeted: the Marked tab)" },
+  { "/ff kos [why]", "Mark your target kill on sight, or open the Marked tab" },
   { "/ff kos last", "Mark the last enemy player who attacked you" },
   { "/ff kos <name>", "Mark a player by name; add \" - why\" for a reason" },
   { "/ff kos clear <name>", "Clear a mark (no name: your target's)" },
   { "/ff kos list", "Everyone marked kill on sight, in chat" },
   { "/ff kos alerts off | on", "Warnings when a marked player is near" },
-  { "/ff toxic", "Mark your target toxic (no target: the Marked tab)" },
+  { "/ff toxic [why]", "Mark your target toxic, or open the Marked tab" },
   { "/ff toxic <name>", "Mark a player toxic by name; add \" - why\" for a reason" },
   { "/ff toxic clear <name>", "Clear a toxic mark (no name: your target's)" },
   { "/ff toxic list", "Everyone marked toxic, in chat" },
-  { "/ff goat <name>", "Mark GOATED (also clear, list)" },
+  { "/ff goat [why]", "Mark GOATED (also clear, list)" },
   { "/ff tithe", "Who the guild is saving what for, and raid supplies" },
   { "/ff tithe ask <item> [count]", "Ask the guild to save an item for you (shift-click it in)" },
   { "/ff tithe done <item>", "Got enough: your ask comes off the list" },
@@ -8225,14 +8225,52 @@ function kos.capitalize(s)
   return (s:gsub("(%S)(%S*)", function(a, b) return a:upper() .. b:lower() end))
 end
 
+-- A name the addon knows: the target's (full or first), yours, a guildmate's, or one marked on any of the three lists
+-- or that attacked you. Typed with someone else targeted, it's still a name and not a reason.
+function kos.knows(name, target)
+  local key = Sync.kosKey(name)
+  if key == "" then return false end
+  local theirs = Sync.kosKey(target.name)
+  if theirs == key or theirs:match("^(%S+)") == key then return true end
+  if kos.marks()[key] or toxic.marks()[key] or goat.marks()[key] then return true end
+  if kos.last and Sync.kosKey(kos.last.name) == key then return true end
+  for _, a in ipairs(kos.attackers) do
+    if Sync.kosKey(a.name) == key then return true end
+  end
+  for mine in pairs(initDB().characters) do
+    if Sync.kosKey(mine) == key then return true end
+  end
+  local g = initDB().guild
+  for _, m in ipairs(type(g) == "table" and type(g.members) == "table" and g.members or {}) do
+    if type(m) == "table" and Sync.kosKey(m.name) == key then return true end
+  end
+  return false
+end
+
+-- What was typed after /ff kos, toxic or goat (cmd), as a name and a reason; "" for the name is your target. "Name -
+-- reason" names someone. With a player targeted, anything else that isn't a name the addon knows is the reason, so
+-- "/ff goat healed us" needs no dash. The game's names are two words at most, so a longer run is never one: with
+-- nobody targeted that's a third value, the line to print.
+kos.WORDS = { last = true, list = true, help = true, clear = true, remove = true, ["alerts on"] = true, ["alerts off"] = true }
+function kos.typed(rest, cmd)
+  rest = str(rest):gsub("^%s+", ""):gsub("%s+$", "")
+  if rest == "-" then return "", nil end
+  local text, reason = rest:match("^(.-)%s*%-%s+(.*)$")
+  text = text or rest
+  local lower = text:lower()
+  if text == "" or kos.WORDS[lower] or lower:match("^clear%s") or lower:match("^remove%s") then return text, reason end
+  local _, words = text:gsub("%S+", "")
+  if reason and words <= 2 then return text, reason end
+  local target = kos.unitInfo("target")
+  if target and not target.me and not kos.knows(text, target) then return "", rest end
+  if words > 2 then return text, nil, "target a player first, or name them: /ff " .. cmd .. " <name> - <reason>." end
+  return text, reason
+end
+
 -- /ff kos ... (the text after "kos", as typed). Returns the line to print, or nil.
 function kos.command(rest)
-  rest = str(rest):gsub("^%s+", ""):gsub("%s+$", "")
-  local text, reason = rest:match("^(.-)%s*%-%s+(.*)$")
-  if not text then
-    text = rest:match("^%-$") and "" or rest
-    reason = nil
-  end
+  local text, reason, wrong = kos.typed(rest, "kos")
+  if wrong then return wrong end
   local lower = text:lower()
   if text == "" then
     local target = kos.unitInfo("target")
@@ -8485,12 +8523,8 @@ function kos.sideUI(list, style)
 
   -- /ff toxic ... or /ff goat ... (the text after the word, as typed). Returns the line to print, or nil.
   function list.command(rest)
-    rest = str(rest):gsub("^%s+", ""):gsub("%s+$", "")
-    local text, reason = rest:match("^(.-)%s*%-%s+(.*)$")
-    if not text then
-      text = rest:match("^%-$") and "" or rest
-      reason = nil
-    end
+    local text, reason, wrong = kos.typed(rest, style.cmd)
+    if wrong then return wrong end
     local lower = text:lower()
     if text == "" then
       if try(UnitIsPlayer, "target") or reason then return list.markTarget(reason) end

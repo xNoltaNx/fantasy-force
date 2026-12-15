@@ -391,6 +391,9 @@ check(A.db().kos["calm orc"] and A.db().kos["calm orc"].state == "kos", "an unfl
 setTarget(A, { name = "Calm Orc", class = "WARRIOR", guid = "Player-1-O", friendly = true })
 A.slash("kos - camps")
 check(A.db().kos["calm orc"].reason == "camps", "an existing mark's reason changes")
+A.slash("kos camps the flight master")
+check(A.db().kos["calm orc"].reason == "camps the flight master" and not A.db().kos["camps the flight master"],
+  "/ff kos <reason> is for the target, no dash needed")
 setTarget(A, nil)
 
 -- ---------------------------------------------------------- movable notices --

@@ -226,6 +226,39 @@ check(#A.files == 0 and not said(A, "Quin Ash is GOATED", lines + 1), "no bleat 
 A.slash("goated - carried the flag")
 check(A.db().goated["quin ash"].reason == "carried the flag", "/ff goated too, and adds the reason")
 
+-- With a player targeted, what's typed is the reason, dash or not, for all three commands.
+A.slash("goat healed us")
+check(A.db().goated["quin ash"].reason == "healed us" and not A.db().goated["healed us"], "/ff goat <reason> is for your target")
+A.slash("goat healed us through BRD, and kept smiling")
+check(A.db().goated["quin ash"].reason == "healed us through BRD, and kept smiling", "however long")
+A.slash("goat a great healer - very kind")
+check(A.db().goated["quin ash"].reason == "a great healer - very kind", "with a dash of its own")
+A.slash("toxic ninja looter")
+check(A.db().toxic["quin ash"].reason == "ninja looter" and not A.db().toxic["ninja looter"], "/ff toxic <reason> too")
+A.slash("toxic clear")
+-- a name still names someone: "Name - reason", the target's own name, or a player the addon knows
+A.slash("goat Sol Reyes - patient tank")
+check(A.db().goated["sol reyes"].reason == "patient tank", "Name - reason marks someone else with a target up")
+A.slash("goat quin ash")
+check(A.db().goated["quin ash"].reason == "a great healer - very kind" and said(A, "was already GOATED"),
+  "the target's own name isn't a reason")
+A.slash("goat pip swiftwind")
+check(A.db().goated["quin ash"].reason == "a great healer - very kind", "nor is the name of someone marked")
+lines = #A.chat
+A.slash("goat Mira Dawnfeather")
+check(A.db().goated["quin ash"].reason == "a great healer - very kind" and said(A, "Mira is in Fantasy Force already.", lines),
+  "nor a guildmate's")
+-- no player targeted: a sentence is nobody's name
+setTarget(A, nil)
+lines = #A.chat
+A.slash("goat healed us through BRD")
+A.slash("toxic stole all the loot")
+A.slash("kos ganks at the crossroads")
+check(not A.db().goated["healed us through brd"] and not A.db().toxic["stole all the loot"]
+  and not A.db().kos["ganks at the crossroads"], "a sentence with no target marks nobody")
+check(said(A, "/ff goat <name> - <reason>.", lines) and said(A, "/ff toxic <name> - <reason>.", lines)
+  and said(A, "/ff kos <name> - <reason>.", lines), "and says how")
+
 -- ------------------------------------------------------------ guildmates refused --
 setTarget(A, { name = "Mira Dawnfeather", guild = "Fantasy Force", class = "PRIEST", level = 50, guid = "Player-1-M" })
 lines = #A.chat
