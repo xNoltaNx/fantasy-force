@@ -5,7 +5,7 @@
 -- messages, format in Sync.lua). Shares each account's mains and alts too, shown in front of guild
 -- chat lines and on unit tooltips. /ff opens one window (and the minimap button toggles it) with
 -- tabs Bank, Crafting, Guild, Tithe (Tithe.lua), Marked, Website and Options; kill-on-sight and toxic marks are shared like
--- the rest; every command is in COMMANDS (/ff help).
+-- the rest; Force Favors (Favors.lua) count on the header and the Guild tab; every command is in COMMANDS (/ff help).
 -- Accents (/accent, /troll) live in Accent.lua and AccentChat.lua.
 -- Plain Lua 5.1; every API call is guarded so a missing function never errors.
 
@@ -1245,6 +1245,19 @@ local function enqueue(kind, subject, updated, body, delay, answer, done)
   schedulePump()
 end
 
+-- Takes a queued payload back while none of it has gone out. True when it did.
+local function unqueue(kind, subject, updated)
+  local q = share.queue
+  for i = #q, 1, -1 do
+    local j = q[i]
+    if j.kind == kind and j.subject == subject and j.updated == updated and (j.i or 1) == 1 then
+      table.remove(q, i)
+      return true
+    end
+  end
+  return false
+end
+
 pump = function()
   share.pumping = false
   local q = share.queue
@@ -1468,6 +1481,8 @@ function asks.set(id, state)
   end
   r.state = state
   asks.push(id, r)
+  -- the asker got what someone made: Force Favors for the crafter (Favors.lua)
+  if state == "done" and not maker and asks.onDone then pcall(asks.onDone, id, r) end
   return true
 end
 
@@ -1866,7 +1881,7 @@ local function sendRequest()
   end
   st.lastRequest = time()
   enqueue("R", readName(), time(), Sync.encodeRequest(bankStamp, stamps, accounts, requests, marks, listStamps("X"),
-    listStamps("T"), listStamps("G")), 0, false)
+    listStamps("T"), listStamps("G"), listStamps("F")), 0, false)
 end
 
 -- A window opened: ask at most once an hour (every 5 minutes while there's nothing to show).
@@ -2052,6 +2067,12 @@ local function unitTooltip(tt)
     if profs ~= "" then
       local r, g, b = gameColor("HIGHLIGHT")
       tt:AddLine(profs, r, g, b, true)
+    end
+    -- their Force Favors title (Favors.lua)
+    local title = ns.favors and ns.favors.titleOf and try(ns.favors.titleOf, name)
+    if title then
+      local r, g, b = gameColor("NORMAL")
+      tt:AddLine(title, r, g, b)
     end
     tt:Show()
   end)
@@ -4989,7 +5010,8 @@ end
 
 local guildView = { key = "Guild", nameWidth = 300, noFilters = true, filterTop = -58, searchWidth = 150, rightClick = true,
   emptyArt = "Interface\\AddOns\\FantasyForce\\Media\\Logo" }
-guildView.COLUMNS = { { "name", "Name" }, { "role", "Role" }, { "class", "Class" }, { "level", "Level" }, { "rank", "Rank" } }
+guildView.COLUMNS = { { "name", "Name" }, { "role", "Role" }, { "class", "Class" }, { "level", "Level" }, { "rank", "Rank" },
+  { "favors", "Favors" }, { "week", "This week" } }
 guildView.ROLE_RANK = { tank = "1", healer = "2", dps = "3" }
 guildView.STALE = 300 -- the footer says how old the roster is when it's older than this (seconds)
 
@@ -5008,8 +5030,17 @@ function guildView.sortBy(key)
   end
 end
 
+-- A player's Force Favors (Favors.lua): { all, week } for the row's whole player, their characters together.
+function guildView.favors(c)
+  local f = ns.favors
+  return f and f.groupTotals and f.groupTotals(c.group and c.group.chars or { c }) or { all = 0, week = 0 }
+end
+
 function guildView.value(c, key)
   if key == "level" then return c.level end
+  -- most first, the first time they're picked
+  if key == "favors" then return -guildView.favors(c).all end
+  if key == "week" then return -guildView.favors(c).week end
   if key == "class" then return ui.className(c.class) end
   if key == "rank" then return c.rankIndex end -- the guild's own order: Guild Master first
   if key == "role" then
@@ -5229,6 +5260,16 @@ function guildView.decorate(w, row)
   row.rank:SetWidth(c.rank - 12)
   row.rank:SetJustifyH("LEFT")
   try(row.rank.SetWordWrap, row.rank, false)
+  -- Force Favors: all time, and this week
+  local left = c.name + c.role + c.class + c.level + c.rank -- each column's left edge
+  for _, k in ipairs({ "favors", "week" }) do
+    local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("LEFT", row, "LEFT", left + 8, 0)
+    fs:SetWidth(c[k] - 16)
+    fs:SetJustifyH("RIGHT")
+    row[k] = fs
+    left = left + c[k]
+  end
 end
 
 function guildView.fill(w, row, c)
@@ -5258,6 +5299,14 @@ function guildView.fill(w, row, c)
   row.right:SetTextColor(gameColor(color))
   row.rank:SetText(c.rank)
   row.rank:SetTextColor(gameColor(color))
+  -- the player's Favors on the main's row (and on an alt's shown on its own)
+  local fav = (c.isMain or not c.under) and guildView.favors(c) or nil
+  if row.favors then
+    row.favors:SetText(fav and tostring(fav.all) or "")
+    row.favors:SetTextColor(gameColor(color))
+    row.week:SetText(fav and fav.week > 0 and tostring(fav.week) or "")
+    row.week:SetTextColor(gameColor(color))
+  end
 end
 
 -- "today", "3 days ago": the roster counts whole days.
@@ -5298,8 +5347,14 @@ function guildView.enter(w, row, c)
   local profs = c.profs and profText(c) or ""
   if profs ~= "" then line(profs, hi, true) end
   if not c.addon then line("No addon: game info only", gray) end
+  local fav = ns.favors and guildView.favors(c)
+  if fav and fav.all > 0 then
+    line("Force Favors: " .. fav.all .. ", " .. Sync.favorRank(fav.all).title
+      .. (fav.week > 0 and (". This week: " .. fav.week) or ""), { gameColor("NORMAL") })
+  end
   if (c.online and c.name ~= readName()) or (c.playing and c.playing ~= readName()) then line("Click to whisper", gray) end
-  if c.own then line("Right-click for roles", gray) end
+  if c.own then line("Right-click for roles", gray)
+  elseif ns.favors and ns.favors.canAward and ns.favors.canAward(c.name) then line("Right-click to award Force Favors", gray) end
   try(tt.Show, tt)
 end
 
@@ -5307,7 +5362,12 @@ end
 -- of your own sets its roles.
 function guildView.click(w, c, _, button)
   if button == "RightButton" then
-    if c.own then guildView.openPopup(w, c) end
+    if c.own then
+      guildView.openPopup(w, c)
+    elseif ns.favors and ns.favors.canAward and ns.favors.canAward(c.name) then
+      if w.popup then w.popup:Hide() end
+      pcall(ns.favors.openAward, w, c)
+    end
     return
   end
   if w.popup then w.popup:Hide() end
@@ -5477,8 +5537,8 @@ function guildView.make(w, host)
   if w.moreButton then ui.tip(w.moreButton, "More", "Filter by rank.") end
   -- the columns: Name takes what the others leave
   local listW = w.width - 30
-  w.cols = { role = 80, class = 110, level = 50, rank = 120 }
-  w.cols.name = listW - w.cols.role - w.cols.class - w.cols.level - w.cols.rank
+  w.cols = { role = 72, class = 96, level = 50, rank = 110, favors = 62, week = 76 }
+  w.cols.name = listW - w.cols.role - w.cols.class - w.cols.level - w.cols.rank - w.cols.favors - w.cols.week
   w.nameWidth = w.cols.name - 30
   w.headers = {}
   local x = 6
@@ -5492,6 +5552,11 @@ function guildView.make(w, host)
     x = x + w.cols[key]
   end
   if w.headers.rank then ui.tip(w.headers.rank, "Rank", "In the guild's rank order; again reverses.") end
+  if w.headers.favors then
+    ui.tip(w.headers.favors, "Force Favors", "Earned for deeds, all time, the player's characters together. Most first; "
+      .. "again reverses.")
+  end
+  if w.headers.week then ui.tip(w.headers.week, "This week", "Force Favors earned since Tuesday's reset.") end
   -- remembered ranks: More open, so what's filtering is in sight
   if next(w.ranks) and w.moreButton then
     w.moreButton.open, w.moreOpen = true, true
@@ -5584,6 +5649,8 @@ local COMMANDS = {
   { "/ff tithe goal <item> <count>", "Officers: a raid supply to stock" },
   { "/ff tithe list", "Everyone's asks, in chat" },
   { "/ff tithe tips off | on", "Who an item is for, on its tooltip" },
+  { "/ff favors", "Your Force Favors: the Chronicle (also top, test)" },
+  { "/ff favors give <name> <n> - <why>", "Officers: award Force Favors" },
   { "/ff site", "Put your characters on the website" },
   { "/ff options", "Options" },
   { "/ff main", "Make this character your main" },
@@ -6142,6 +6209,17 @@ function panel.makeOptions(page)
     end)
   end
 
+  -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch
+  if ns.favors then
+    heading(-312, "Force Favors")
+    o.favors = line(16, -336, 200)
+    o.chronicle = ui.button(page, 220, -331, 90, "Chronicle", function() ns.favors.toggleChronicle() end,
+      "Your deed lines, newest first.")
+    o.herald = ui.check(page, 330, -332, "Weekly herald", function(on) ns.favors.setHerald(on) panel.refreshOptions() end,
+      "Once a week, after Tuesday's reset, one officer's addon names the week's top three in guild chat. Officers switch "
+      .. "it for the whole guild.")
+  end
+
   o.status = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   o.status:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 12, 8)
   o.status:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 8)
@@ -6185,6 +6263,11 @@ function panel.refreshOptions()
   setChecked(o.kosAlerts, db.kosAlerts ~= false)
   setChecked(o.titheTips, db.titheTips ~= false)
   setChecked(o.goatAlerts, db.goatAlerts ~= false)
+  if o.favors and ns.favors then
+    o.favors:SetText(ns.favors.tipLine())
+    setChecked(o.herald, ns.favors.heraldOn())
+    showIf(o.herald, isOfficer())
+  end
   if o.alertSound then try(db.requestAlerts ~= false and o.alertSound.Enable or o.alertSound.Disable, o.alertSound) end
   local A = accentApi()
   local status = ""
@@ -6210,6 +6293,7 @@ end
 
 function panel.refresh()
   if panel.header then panel.header:SetText(panel.headerText()) end
+  if ns.favors and ns.favors.refreshCounter then pcall(ns.favors.refreshCounter) end
   local A = accentApi()
   if panel.accentButton then
     local on = A and A.charDB().accent ~= "off"
@@ -6325,6 +6409,8 @@ function panel.make()
     end
   end)
   if panel.helpButton then panel.helpButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -30) end
+  -- the Force Favors counter, left of those (Favors.lua)
+  if ns.favors and ns.favors.makeCounter then pcall(ns.favors.makeCounter, f) end
 
   for _, t in ipairs(panel.TABS) do
     local page = newFrame("Frame", nil, f)
@@ -6508,8 +6594,9 @@ function ui.makeMinimap()
   b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
   ui.tip(b, "Fantasy Force", function()
     local n = asks.count or 0
-    return "Click: open. Drag: move." .. (n > 0 and ("\n" .. n .. (n == 1 and " craft request" or " craft requests")
-      .. " you can make: Crafting, Requests.") or "")
+    local favors = ns.favors and ns.favors.tipLine and try(ns.favors.tipLine)
+    return (favors and (favors .. "\n") or "") .. "Click: open. Drag: move."
+      .. (n > 0 and ("\n" .. n .. (n == 1 and " craft request" or " craft requests") .. " you can make: Crafting, Requests.") or "")
   end)
   ui.minimapButton = b
   ui.placeMinimap()
@@ -7345,9 +7432,14 @@ end
 function kos.combatLog()
   local band = kos.band
   if not band or type(CombatLogGetCurrentEventInfo) ~= "function" then return end
-  local _, sub, _, srcGUID, srcName, srcFlags, _, dstGUID = CombatLogGetCurrentEventInfo()
+  local _, sub, _, srcGUID, srcName, srcFlags, _, dstGUID, dstName = CombatLogGetCurrentEventInfo()
   kos.logWorks = true
   if goat.heard then goat.heard(srcGUID, srcName) end
+  -- you killed someone: a kill-on-sight mark's player pays Force Favors (Favors.lua)
+  if sub == "PARTY_KILL" then
+    if srcGUID ~= nil and srcGUID == kos.myGuid() and kos.onKill then kos.onKill(dstGUID, dstName) end
+    return
+  end
   if dstGUID == nil or dstGUID ~= kos.myGuid() or not kos.HARM[sub] then return end
   local flags = num(srcFlags, 0)
   if band(flags, kos.PLAYER_FLAG) == 0 or band(flags, kos.HOSTILE_FLAG) == 0 then return end
@@ -8764,6 +8856,10 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       -- links and names as typed
       local line = ns.tithe.command(typed:sub(7))
       if line then print_(line) end
+    elseif (msg:match("^favou?rs$") or msg:match("^favou?rs ")) and ns.favors then
+      -- names and reasons as typed
+      local line = ns.favors.command((typed:gsub("^%S+%s*", "")))
+      if line then print_(line) end
     elseif msg == "" then
       if not panel.toggle(nil) then ui.printSummary() end
     elseif TAB_COMMANDS[msg] then
@@ -8812,6 +8908,7 @@ if type(ns) == "table" then
     itemQualityColor = itemQualityColor, recipeTooltip = recipeTooltip, parseLink = parseLink,
     QUESTION_ICON = QUESTION_ICON, ONLINE_ICON = ONLINE_ICON, ROW_H = ROW_H,
     enqueue = enqueue, rand = rand, share = share, craftsIndex = craftsIndex, bankData = bankData, isBankAlt = isBankAlt,
+    REQUEST_EVERY = REQUEST_EVERY, kosView = kosView, guildView = guildView, unqueue = unqueue,
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
     refresh = function(what) if refreshWindows then refreshWindows(what) end end }
 end

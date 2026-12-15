@@ -31,7 +31,14 @@
 --        by `to` or any crafter); state o (open), d (done), x (cancelled); the note last, cut to fit; an ask's
 --        `to` is "@bank" when it asks the guild bank
 --   R  gained more lists after kosKey:updated: toxic marks (~key:updated;...), tithes (~id:updated;...), then
---        GOATED marks (~key:updated;...)
+--        GOATED marks (~key:updated;...), then Force Favors' digest (~key:value;..., see S.favorDigest)
+--   F  Force Favors (Favors.lua), by subject:
+--        an award's id (updated = when it was made):  to~n~kind~by~line
+--          kind m (a tithe mail taken), k (a kill-on-sight kill), c (a craft request done), o (an officer's award);
+--          the line last, cut so the whole award fits in one message
+--        @earlier (updated = the reset it runs up to):  name:n;name:n...  the awards folded before that reset
+--        @herald (updated = the week's reset):  by~claimed  an officer's addon claims that week's herald
+--        @settings (updated = when it changed):  herald~by  herald 1 (on) or 0 (off), for the whole guild
 -- Numbers are base 36. Names are escaped (%XX) wherever they hold a separator, "%", "|" or a control
 -- character. Receivers ignore a protocol digit they don't know and fields past the ones they read.
 
@@ -261,21 +268,23 @@ end
 
 -- stamps = { [characterName] = updated }, accounts = { [accountId] = updated }, requests = { [requestId] = updated }
 -- kos = { [kosKey] = updated } (kill-on-sight marks, by S.kosKey of the name), toxic the same for toxic marks,
--- tithes = { [titheId] = updated }, goated as kos for GOATED marks
-function S.encodeRequest(bankUpdated, stamps, accounts, requests, kos, toxic, tithes, goated)
+-- tithes = { [titheId] = updated }, goated as kos for GOATED marks, favors = Force Favors' digest (S.favorDigest),
+-- sent only by an addon that has Force Favors (nil: no ninth field)
+function S.encodeRequest(bankUpdated, stamps, accounts, requests, kos, toxic, tithes, goated, favors)
   return S.b36(bankUpdated) .. "~" .. encodeStamps(stamps) .. "~" .. encodeStamps(accounts) .. "~" .. encodeStamps(requests)
     .. "~" .. encodeStamps(kos) .. "~" .. encodeStamps(toxic) .. "~" .. encodeStamps(tithes) .. "~" .. encodeStamps(goated)
+    .. (favors and ("~" .. encodeStamps(favors)) or "")
 end
 
 -- requests is nil when the asker's addon doesn't know craft requests (it sent no fourth field), kos when it
--- doesn't know kill-on-sight marks (no fifth), toxic, tithes and goated likewise (no sixth, seventh, eighth).
+-- doesn't know kill-on-sight marks (no fifth), toxic, tithes, goated and favors likewise (no sixth ... ninth).
 function S.decodeRequest(body)
   if type(body) ~= "string" then return nil end
   local parts = split(body, "~")
   return { bank = S.unb36(parts[1]) or 0, crafters = decodeStamps(parts[2]), accounts = decodeStamps(parts[3]),
     requests = parts[4] and decodeStamps(parts[4]) or nil, kos = parts[5] and decodeStamps(parts[5]) or nil,
     toxic = parts[6] and decodeStamps(parts[6]) or nil, tithes = parts[7] and decodeStamps(parts[7]) or nil,
-    goated = parts[8] and decodeStamps(parts[8]) or nil }
+    goated = parts[8] and decodeStamps(parts[8]) or nil, favors = parts[9] and decodeStamps(parts[9]) or nil }
 end
 
 -- ---------------------------------------------------------------- accounts --
@@ -559,14 +568,15 @@ local function dropLastLetter(s)
   return strsub(s, 1, i - 1)
 end
 
--- A note as it's kept and sent: no links or colours (|), no control characters, at most NOTE_MAX letters.
-function S.cleanNote(s)
+-- A note as it's kept and sent: no links or colours (|), no control characters, at most NOTE_MAX letters (or max).
+function S.cleanNote(s, max)
+  max = max or S.NOTE_MAX
   s = tostring(s or ""):gsub("|", ""):gsub("%c", " "):gsub("^%s+", ""):gsub("%s+$", "")
   local count, i, n = 0, 1, #s
   while i <= n do
     local c = strbyte(s, i)
     count = count + 1
-    if count > S.NOTE_MAX then return strsub(s, 1, i - 1) end
+    if count > max then return strsub(s, 1, i - 1) end
     i = i + (c >= 240 and 4 or c >= 224 and 3 or c >= 192 and 2 or 1)
   end
   return s
@@ -972,6 +982,220 @@ function S.pruneTithes(tithes, now)
     local keep = type(t) == "table" and S.titheKeep(t)
     if not keep or not S.parseTitheId(id) or (tonumber(t.updated) or 0) + keep <= now then tithes[id] = nil end
   end
+end
+
+-- ----------------------------------------------------------- force favors --
+-- Force Favors, the guild's currency (Favors.lua makes and shows them). Each award is one record, made once by the
+-- addon that vouches for it and never changed: { to, n, kind, line, by, at }, kept by id in FantasyForceDB.favors
+-- with everyone's. A member's total is the sum of their records. To keep the saved file small, every record from
+-- before the fold (the weekly reset FAVOR_KEEP_WEEKS before this week's) is folded into one "earlier" total per
+-- member; the fold falls on the same reset for everyone, so every client folds the same records.
+-- store = { records = { [id] = record }, earlier = { through = reset, totals = { [name] = n } } }
+
+S.WEEK = 7 * 86400
+S.RESET_AT = 5 * 86400 + 15 * 3600 -- the first Tuesday 15:00 UTC after 1 Jan 1970 (the US weekly reset)
+S.FAVOR_KEEP_WEEKS = 9 -- about 60 days of records; older ones fold
+S.FAVOR_LINE_MAX = 100
+S.FAVOR_GIVE_MAX = 100
+local FAVOR_KIND = { mail = "m", kill = "k", craft = "c", officer = "o" }
+local KIND_FAVOR = { m = "mail", k = "kill", c = "craft", o = "officer" }
+-- what each deed may pay: a tithe mail 1, or 2 when it finished an ask; a kill or a craft 2; an officer 1 to 100
+local FAVOR_PAYS = { mail = { 1, 2 }, kill = { 2, 2 }, craft = { 2, 2 }, officer = { 1, S.FAVOR_GIVE_MAX } }
+S.FAVOR_RANKS = { { 0, "Recruit" }, { 10, "Squire" }, { 40, "Knight of the Force" }, { 120, "Champion of the Force" },
+  { 300, "Hero of the Force" }, { 750, "Legend of the Force" } }
+
+-- The weekly reset (Tuesday 15:00 UTC) at or before t.
+function S.weekStart(t)
+  return floor(((tonumber(t) or 0) - S.RESET_AT) / S.WEEK) * S.WEEK + S.RESET_AT
+end
+
+-- The reset records before which are folded, as of t.
+function S.favorFold(t)
+  return S.weekStart(t) - S.FAVOR_KEEP_WEEKS * S.WEEK
+end
+
+-- A total's rank: { index, title, from (the total it starts at), nextAt and nextTitle (nil at the top) }.
+function S.favorRank(total)
+  total = tonumber(total) or 0
+  local i = 1
+  for j, r in ipairs(S.FAVOR_RANKS) do
+    if total >= r[1] then i = j end
+  end
+  local nxt = S.FAVOR_RANKS[i + 1]
+  return { index = i, title = S.FAVOR_RANKS[i][2], from = S.FAVOR_RANKS[i][1], nextAt = nxt and nxt[1], nextTitle = nxt and nxt[2] }
+end
+
+-- A deed line as it's kept and sent: as a note, at most FAVOR_LINE_MAX letters.
+function S.cleanFavorLine(s)
+  return S.cleanNote(s, S.FAVOR_LINE_MAX)
+end
+
+-- Whether a record is one an addon could have made: a known kind, a name to and by, what that deed pays, and
+-- vouched for by someone other than the one it pays (a kill, which its killer vouches for, aside).
+function S.favorValid(r)
+  if type(r) ~= "table" then return false end
+  local pays = FAVOR_PAYS[r.kind]
+  local n = tonumber(r.n)
+  if not pays or not n or n ~= floor(n) or n < pays[1] or n > pays[2] then return false end
+  if type(r.to) ~= "string" or r.to == "" or type(r.by) ~= "string" or r.by == "" then return false end
+  if (r.kind == "kill") ~= (r.to == r.by) then return false end
+  return (tonumber(r.at) or 0) > 0
+end
+
+-- The body of an award; the line is cut (by whole letters) so the whole award fits in one message.
+function S.encodeFavor(id, r)
+  local head = concat({ S.esc(r.to), S.b36(r.n), FAVOR_KIND[r.kind] or "o", S.esc(r.by) }, "~") .. "~"
+  local room = S.MAX_MESSAGE - #header("F", id, r.at, 1, 1)
+  local line = S.cleanFavorLine(r.line)
+  local body = head .. S.esc(line)
+  while #body > room and line ~= "" do
+    line = dropLastLetter(line)
+    body = head .. S.esc(line)
+  end
+  return body
+end
+
+-- An award from its id, when it was made (updated) and its body; nil when it isn't a valid one.
+function S.decodeFavor(id, updated, body)
+  if type(id) ~= "string" or id == "" or strsub(id, 1, 1) == "@" or type(body) ~= "string" then return nil end
+  local f = split(body, "~")
+  local r = { to = S.unesc(f[1]), n = S.unb36(f[2]), kind = KIND_FAVOR[f[3] or ""], by = S.unesc(f[4]),
+    line = S.cleanFavorLine(S.unesc(f[5])), at = tonumber(updated) or 0 }
+  if not S.favorValid(r) then return nil end
+  return r
+end
+
+local function favorStore(store)
+  if type(store.records) ~= "table" then store.records = {} end
+  if type(store.earlier) ~= "table" then store.earlier = {} end
+  local e = store.earlier
+  e.through = tonumber(e.through) or 0
+  if type(e.totals) ~= "table" then e.totals = {} end
+  return store
+end
+S.favorStore = favorStore
+
+-- Keeps an award new to this store (an id it already has, or one from before its fold, is left out). Returns true
+-- when it was kept.
+function S.storeFavor(store, id, r)
+  favorStore(store)
+  if type(id) ~= "string" or not S.favorValid(r) or store.records[id] ~= nil then return false end
+  if r.at < store.earlier.through then return false end
+  store.records[id] = { to = r.to, n = r.n, kind = r.kind, line = r.line, by = r.by, at = r.at }
+  return true
+end
+
+-- Folds every award from before the reset `through` into the earlier totals. True when anything changed.
+function S.foldFavors(store, through)
+  favorStore(store)
+  local e = store.earlier
+  through = tonumber(through) or 0
+  if through <= e.through then return false end
+  for id, r in pairs(store.records) do
+    if type(r) ~= "table" or (tonumber(r.at) or 0) < through then
+      if type(r) == "table" and S.favorValid(r) then e.totals[r.to] = (tonumber(e.totals[r.to]) or 0) + r.n end
+      store.records[id] = nil
+    end
+  end
+  e.through = through
+  return true
+end
+
+-- The earlier totals as sent: name:n;... (names in order).
+function S.encodeEarlier(totals)
+  local list = {}
+  for name, n in pairs(totals or {}) do
+    n = floor(tonumber(n) or 0)
+    if type(name) == "string" and name ~= "" and n > 0 then list[#list + 1] = S.esc(name) .. ":" .. S.b36(n) end
+  end
+  sort(list)
+  return concat(list, ";")
+end
+
+function S.decodeEarlier(body)
+  local out = {}
+  for _, pair in ipairs(split(type(body) == "string" and body or "", ";")) do
+    local name, n = pair:match("^([^:]+):([0-9a-z]+)$")
+    if name then out[S.unesc(name)] = S.unb36(n) end
+  end
+  return out
+end
+
+-- Another client's earlier totals up to the reset `through`: a later reset folds this store there first; then
+-- each member keeps the higher of the two totals (a client that missed an award holds less, never more). True when
+-- anything changed.
+function S.mergeEarlier(store, through, totals)
+  favorStore(store)
+  through = tonumber(through) or 0
+  if through <= 0 or through < store.earlier.through then return false end
+  local changed = S.foldFavors(store, through)
+  local mine = store.earlier.totals
+  for name, n in pairs(totals or {}) do
+    n = floor(tonumber(n) or 0)
+    if type(name) == "string" and name ~= "" and n > (tonumber(mine[name]) or 0) then
+      mine[name], changed = n, true
+    end
+  end
+  return changed
+end
+
+-- A string's hash, for digests (below 2^31).
+function S.favorHash(s)
+  local h = 0
+  s = tostring(s or "")
+  for i = 1, #s do h = (h * 31 + strbyte(s, i)) % 2147483647 end
+  return h
+end
+
+local DIGEST_MOD = 1679616 -- 36^4: a day's digest is count * DIGEST_MOD + its ids' hashes, summed, mod DIGEST_MOD
+
+-- What a store holds, in a few bytes, for a request: d<day> = the day's awards (their count and ids), and
+-- e<reset> = the earlier totals folded up to that reset. Two stores with the same digest for a day hold the same
+-- awards that day.
+function S.favorDigest(store)
+  favorStore(store)
+  local days = {}
+  for id, r in pairs(store.records) do
+    if type(r) == "table" then
+      local day = floor((tonumber(r.at) or 0) / 86400)
+      local d = days[day] or { n = 0, h = 0 }
+      days[day] = d
+      d.n, d.h = d.n + 1, (d.h + S.favorHash(id)) % DIGEST_MOD
+    end
+  end
+  local out = {}
+  for day, d in pairs(days) do out["d" .. S.b36(day)] = d.n * DIGEST_MOD + d.h end
+  if store.earlier.through > 0 then
+    out["e" .. S.b36(store.earlier.through)] = S.favorHash(S.encodeEarlier(store.earlier.totals))
+  end
+  return out
+end
+
+-- The day key of an award's time, as in S.favorDigest.
+function S.favorDay(at)
+  return "d" .. S.b36(floor((tonumber(at) or 0) / 86400))
+end
+
+-- An officer's addon claims a week's herald (subject @herald, updated = the week's reset): by~claimed.
+function S.encodeHerald(c)
+  return S.esc(c.by or "") .. "~" .. S.b36(c.at)
+end
+
+function S.decodeHerald(body)
+  local f = split(type(body) == "string" and body or "", "~")
+  local by, at = S.unesc(f[1]), S.unb36(f[2])
+  if by == "" or not at or at < 1 then return nil end
+  return { by = by, at = at }
+end
+
+-- Keeps the first claim on a week (ties: the name that sorts first), so every client agrees who heralds it.
+-- Returns true when this claim is now the week's.
+function S.storeHerald(heralds, week, c)
+  if type(c) ~= "table" or not tonumber(week) then return false end
+  local old = heralds[week]
+  if type(old) == "table" and (old.at < c.at or (old.at == c.at and old.by <= c.by)) then return false end
+  heralds[week] = { by = c.by, at = c.at }
+  return true
 end
 
 -- ---------------------------------------------------------------- storing --
