@@ -7825,34 +7825,36 @@ function kos.makeMarkButton(host, unit, size)
   return b
 end
 
--- f (ours, on UIParent) over the game's frame host: f.up levels above it (10 unless set).
+-- The layer over each one the game's unit frames could be in (theirs is LOW).
+kos.OVER = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", HIGH = "DIALOG", DIALOG = "FULLSCREEN" }
+
+-- f (ours, on UIParent) in the layer over the game's frame host, at its very bottom: over host at any level, and still
+-- under the windows. Never by level: the game lifts its unit frames (they're "toplevel") over everything in their own
+-- layer when they're clicked, and setting f above host's level every frame still left it behind the portrait (15 Dec).
 function kos.lift(f, host)
-  local level = num(try(host.GetFrameLevel, host), 1)
-  if f.hostLevel == level then return end
-  f.hostLevel = level
-  try(f.SetFrameLevel, f, level + (f.up or 10))
+  local strata = kos.OVER[try(host.GetFrameStrata, host) or ""] or "MEDIUM"
+  if f.layer == strata then return end
+  f.layer = strata
+  try(f.SetFrameStrata, f, strata)
+  try(f.SetFrameLevel, f, 0)
 end
 
--- f drawn over the game's frame host: its strata, a few levels up, and its scale.
+-- f drawn over the game's frame host, at its scale.
 function kos.over(f, host)
-  local strata = try(host.GetFrameStrata, host)
-  if type(strata) == "string" then try(f.SetFrameStrata, f, strata) end
-  f.hostLevel = nil
   kos.lift(f, host)
   local s, p = num(try(host.GetEffectiveScale, host), 0), num(try(UIParent.GetEffectiveScale, UIParent), 0)
   if s > 0 and p > 0 then try(f.SetScale, f, s / p) end
 end
 
 -- While f is shown, it's drawn (and a button takes the mouse) only while host is on screen, and stays over it.
--- Watched, not told: the game shows its unit frames from its own driver, a moment after the target changes, and lifts
--- them (they're "toplevel") over the rest of their layer when they're clicked, which would leave f behind the portrait.
+-- Watched, not told: the game shows its unit frames from its own driver, a moment after the target changes.
 function kos.follow(f, host, mouse)
   local drawn, wait = nil, 0
   f:SetScript("OnUpdate", function(self, elapsed)
-    kos.lift(self, host) -- every frame, so it's never drawn behind
     wait = wait - (elapsed or 1)
     if wait > 0 then return end
     wait = 0.1 -- ten looks a second, not one a frame
+    kos.lift(self, host)
     local on = ui.visible(host)
     if on == drawn then return end
     drawn = on
@@ -7876,7 +7878,6 @@ function kos.makeUnitBadge(unit)
   b.markButton = kos.makeMarkButton(UIParent, unit, 20)
   if b.markButton then
     b.markButton:SetPoint("CENTER", portrait, "TOPLEFT", 6, -6)
-    b.markButton.up = 12 -- over the badge
     kos.follow(b.markButton, host, true)
   end
   return b

@@ -474,8 +474,8 @@ local portrait = P.ns.ff.kos.frames.target.markButton
 check(not shown(portrait), "no button on a guildmate")
 setTarget(P, ZED)
 check(shown(portrait) and portrait:GetParent() == P.env.UIParent, "our button on a friendly player's portrait")
-check(portrait._points[1].rel == P.env.TargetFrame.portrait and portrait:GetFrameLevel() > P.ns.ff.kos.frames.target:GetFrameLevel(),
-  "over the badge's spot")
+check(portrait._points[1].rel == P.env.TargetFrame.portrait and not P.ns.ff.kos.frames.target._mouse,
+  "over the badge's spot, and the badge leaves it the mouse")
 local function menu() return P.ns.ff.kos.menu end
 local function rows()
   local out = {}
@@ -567,25 +567,29 @@ do
   check(reads == 1, "and so is a nameplate, not " .. reads .. " times")
   check(shown(goatR.plates[plate]) and shown(toxicR.plates[plate]) and shown(R.ns.ff.kos.plates[plate]), "wearing all three")
 
-  -- the game lifts its target frame over the rest of its layer when it's clicked: the badges go up with it, the next
-  -- frame, over its portrait and the target's target (5 up)
+  -- the game lifts its target frame over the rest of its layer when it's clicked, and needn't say so in its level: the
+  -- badges are a layer up, over it at any level, and at that layer's very bottom, so a window still covers them
+  local host = R.env.TargetFrame
   local frames = { skull = R.ns.ff.kos.frames.target, toxic = toxicR.frames.target, goat = goatR.frames.target }
-  for _, level in ipairs({ 540, 7, 2000 }) do
-    R.env.TargetFrame:SetFrameLevel(level)
-    FakeGame.update(R, 1 / 60)
-    for name, b in pairs(frames) do
-      check(b:GetFrameLevel() > level + 5, "the target frame at " .. level .. ": the " .. name .. " badge is behind it, at "
-        .. b:GetFrameLevel())
-    end
+  local function overHost(name, b, when)
+    check(FakeGame.STRATA[b:GetFrameStrata()] == FakeGame.STRATA[host:GetFrameStrata()] + 1 and b:GetFrameLevel() == 0,
+      when .. ": the " .. name .. " is in " .. b:GetFrameStrata() .. " at " .. b:GetFrameLevel() .. ", the target frame in "
+        .. host:GetFrameStrata())
+  end
+  host:SetFrameStrata("LOW")
+  setTarget(R, PIP)
+  for name, b in pairs(frames) do overHost(name, b, "a new target") end
+  for _, layer in ipairs({ "MEDIUM", "LOW" }) do -- another addon moves the target frame to another layer
+    host:SetFrameStrata(layer)
+    FakeGame.update(R, 0.2)
+    for name, b in pairs(frames) do overHost(name, b, "moved to " .. layer) end
   end
   R.slash("kos clear Pip Swiftwind")
   R.env.UnitCanAttack = function() return true end
   setTarget(R, PIP)
   local mb = frames.skull.markButton
   check(shown(mb), "a mark button on an unmarked enemy")
-  R.env.TargetFrame:SetFrameLevel(3000)
-  FakeGame.update(R, 1 / 60)
-  check(mb:GetFrameLevel() > 3010, "and so does the mark button, at " .. mb:GetFrameLevel())
+  overHost("mark button", mb, "an unmarked enemy")
   R.env.UnitCanAttack = function() return false end
 
   R.slash("goat clear Pip Swiftwind")
