@@ -153,6 +153,19 @@ export function loudness(path, input = []) {
   return { i: Number(i?.[1]), tp: Number(tp?.[1]) };
 }
 
+// raw samples to OGG Vorbis. bitexact and no tags: the same input gives the same bytes
+function encode(wav, out) {
+  ffmpeg([...RAW, '-i', wav, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libvorbis', '-q:a', '6', out]);
+}
+
+// encoded at the level it has, for a sound played along with others; its peaks held under -2 dB
+export function encodeAsIs(x, out, tmp) {
+  const wav = join(tmp, 'asis.f32');
+  writeF32(wav, limit(x, 10 ** (-2 / 20)));
+  encode(wav, out);
+  return loudness(out);
+}
+
 // gain to -16 LUFS with the peaks held under a ceiling, then encoded; the ceiling comes down if Vorbis overshoots
 export function finish(mix, out, tmp) {
   const wav = join(tmp, 'mix.f32');
@@ -166,7 +179,7 @@ export function finish(mix, out, tmp) {
       if (Math.abs(m.i + 16) < 0.1) break;
       gain *= 10 ** ((-16 - m.i) / 20);
     }
-    ffmpeg([...RAW, '-i', wav, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libvorbis', '-q:a', '6', out]);
+    encode(wav, out);
     last = loudness(out);
     if (last.tp <= -1.1) break;
     ceiling -= last.tp + 1.2;

@@ -646,27 +646,36 @@ do
   T.fire("GUILD_ROSTER_UPDATE")
   local toxic = T.ns.ff.toxic
   local JERK = { name = "Jerk Face", class = "ROGUE", race = "Orc", level = 60, guid = "Player-1-J" }
+  -- our own half of the sound; the game's half plays with it
+  local function splats()
+    local n = 0
+    for _, f in ipairs(T.files) do if f.path == SPLAT then n = n + 1 end end
+    return n
+  end
   local function clean() T.files, T.kits = {}, {} end
   local function quiet() setTarget(T, nil) T.units.mouseover = nil run(10) clean() end
 
   T.slash("toxic Jerk Face - ninja looter")
-  check(#T.files == 0, "marking someone makes no sound")
+  check(splats() == 0, "marking someone makes no sound")
   run(3601)
   clean()
   local lines = #T.chat + 1
   setTarget(T, JERK)
-  check(#T.files == 1 and T.files[1].path == SPLAT and T.files[1].channel == "SFX", "targeting a toxic player plays the toxic sound")
+  check(splats() == 1 and T.files[1].path == SPLAT and T.files[1].channel == "SFX", "targeting a toxic player plays the toxic sound")
+  check(#T.files == 1, "the game's acid waits for our swell")
+  run(1)
+  check(#T.files == 2 and T.files[2].path == 1936971 and T.files[2].channel == "SFX", "then lands with it, played by its id")
   check(said(T, "Jerk Face", lines) and said(T, "is near: ninja looter", lines) and said(T, "marked by Tansy Bloom", lines),
     "with a line: who, why and who marked them")
   quiet()
   setTarget(T, JERK)
-  check(#T.files == 0, "not again within the hour")
+  check(splats() == 0, "not again within the hour")
   run(3601)
 
   quiet()
   T.units.mouseover = JERK
   T.fire("UPDATE_MOUSEOVER_UNIT")
-  check(#T.files == 1, "mouseover")
+  check(splats() == 1, "mouseover")
   run(3601)
 
   quiet()
@@ -675,13 +684,13 @@ do
   T.env.C_NamePlate = { GetNamePlateForUnit = function() return plate end, GetNamePlates = function() return { plate } end }
   T.units.nameplate1 = JERK
   T.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
-  check(#T.files == 1 and shown(toxic.plates[plate]), "a nameplate, wearing the badge")
+  check(splats() == 1 and shown(toxic.plates[plate]), "a nameplate, wearing the badge")
   T.units.nameplate1 = nil
   run(3601)
 
   quiet()
   log(T, "Player-1-J", "Jerk Face", 0x548)
-  check(#T.files == 1, "the combat log")
+  check(splats() == 1, "the combat log")
   run(3601)
 
   -- their own sound when they join your group too, and the nameplate after it says nothing more
@@ -689,10 +698,10 @@ do
   T.units.party1 = JERK
   T.fire("GROUP_ROSTER_UPDATE")
   run(5)
-  check(#T.files == 1 and #T.kits == 0 and said(T, "is in your group"), "joining your group")
+  check(splats() == 1 and #T.kits == 0 and said(T, "is in your group"), "joining your group")
   quiet()
   setTarget(T, JERK)
-  check(#T.files == 0, "told already")
+  check(splats() == 0, "told already")
 
   -- several at once: a line each, one sound
   T.slash("toxic Loud Mouth - spams trade")
@@ -702,8 +711,8 @@ do
   lines = #T.chat + 1
   setTarget(T, { name = "Loud Mouth", class = "MAGE", level = 60, guid = "Player-1-L" })
   setTarget(T, { name = "Rude Dude", class = "MAGE", level = 60, guid = "Player-1-D" })
-  check(said(T, "Loud Mouth", lines) and said(T, "Rude Dude", lines) and #T.files == 1, "two at once: both lines, one sound, not "
-    .. #T.files)
+  check(said(T, "Loud Mouth", lines) and said(T, "Rude Dude", lines) and splats() == 1, "two at once: both lines, one sound, not "
+    .. splats())
 
   -- the switch
   T.slash("options")
@@ -715,7 +724,7 @@ do
   quiet()
   lines = #T.chat + 1
   setTarget(T, JERK)
-  check(#T.files == 0 and not said(T, "is near", lines), "off: no sound, no line")
+  check(splats() == 0 and not said(T, "is near", lines), "off: no sound, no line")
   check(shown(toxic.frames.target), "the badge stays")
   T.fire("PARTY_INVITE_REQUEST", "Jerk Face")
   check(#T.kits == 1 and said(T, "invited you to a group", lines), "an invite still warns")
@@ -727,7 +736,7 @@ do
   run(3601)
   quiet()
   setTarget(T, JERK)
-  check(#T.files == 0, "cleared: nothing")
+  check(splats() == 0, "cleared: nothing")
 end
 
 -- ------------------------------------------- the tag menu doesn't stay open --

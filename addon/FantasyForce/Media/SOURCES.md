@@ -6,8 +6,10 @@ The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` bu
 
 ## Toxic.ogg (a toxic player nearby)
 
-Real mud, bubbles, steam and spitting oil, cut, slowed and layered by `tools/make-toxic-sound.mjs`. The script holds three candidates;
-it's made with `node tools/make-toxic-sound.mjs <src> a`.
+One swell and burst, played together with the game's own acid sound, which the addon asks the game for by its id and never
+ships. Ours is real mud, bubbles, steam and spitting oil, cut, slowed, reversed and layered by
+`tools/make-toxic-sound.mjs` (the thump under the burst is synthesized there). The script holds five candidates; this one's
+made with `node tools/make-toxic-sound.mjs <src> <game> c`.
 
 - **Recordings, National Park Service** (Yellowstone's Sound Library, "in the public domain"; credit asked for, checked 15
   December 2026, https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm):

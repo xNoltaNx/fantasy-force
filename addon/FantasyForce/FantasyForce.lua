@@ -8419,8 +8419,9 @@ kos.NEAR_GAP = 5 -- seconds between one nearby sound and the next, toxic or GOAT
 -- What toxic and GOATED do alike, for a list made by kos.sideList. style: { icon, word ("toxic"), now ("is now
 -- marked toxic"), cmd ("toxic", as in /ff toxic), label, color, rgb, tint, size, point and x, y (the badge's place
 -- on the portrait), plateX (its place beside other badges on a nameplate), tooltip (tt, k), refused (info) -> the
--- line that says why not, and for the nearby alert: sound (a file), switch (its tick's field in FantasyForceDB), seen
--- (the field of when each player was last announced), near (k) prints the line }.
+-- line that says why not, and for the nearby alert: sound (its parts, played together: { our file or one of the game's by
+-- its id, seconds it starts late }), switch (its tick's field in FantasyForceDB), seen (the field of when each player was
+-- last announced), near (k) prints the line }.
 function kos.sideUI(list, style)
   list.ICON = style.icon
   list.ICON_TEXT = "|T" .. style.icon .. ":14:14|t"
@@ -8524,7 +8525,10 @@ function kos.sideUI(list, style)
     local now = time()
     if kos.nearPlayed and now >= kos.nearPlayed and now - kos.nearPlayed < kos.NEAR_GAP then return end
     kos.nearPlayed = now
-    try(PlaySoundFile, list.SOUND, "SFX")
+    for _, part in ipairs(list.SOUND) do
+      local function play() try(PlaySoundFile, part[1], "SFX") end
+      if part[2] then after(part[2], play) else play() end
+    end
   end
 
   function list.spotted(k, info)
@@ -8687,7 +8691,10 @@ kos.sideUI(toxic, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Toxic", word = "toxic", now = "is now marked toxic", cmd = "toxic",
   label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 },
   size = 24, point = "BOTTOMLEFT", x = 6, y = 6, plateX = 26,
-  sound = "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg", switch = "toxicAlerts", seen = "toxicSeen",
+  -- our swell, and the game's own acid (fx_acidhissbubbles_impact_med_01) late enough that its punch lands on the swell's
+  -- burst (tools/make-toxic-sound.mjs, candidate C)
+  sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 1936971, 0.19 } },
+  switch = "toxicAlerts", seen = "toxicSeen",
   near = function(k) toxic.warn(k, "is near") end,
   refused = function(info)
     local why = kos.refuse(info)
@@ -8762,7 +8769,7 @@ kos.sideUI(goat, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Goat", word = "GOATED", now = "is now GOATED", cmd = "goat",
   label = "GOATED", color = "|cffffd100", rgb = { 1, 0.82, 0 }, tint = { 1, 0.72, 0.1 },
   size = 26, point = "TOPRIGHT", x = -6, y = -6, plateX = -26,
-  sound = "Interface\\AddOns\\FantasyForce\\Media\\Goat.ogg", switch = "goatAlerts", seen = "goatSeen",
+  sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Goat.ogg" } }, switch = "goatAlerts", seen = "goatSeen",
   near = function(k)
     local why = str(k.reason):gsub("[%.%s]+$", "")
     print_(goat.ICON_TEXT .. " " .. k.name .. " is GOATED" .. (why ~= "" and (": " .. why) or "")
