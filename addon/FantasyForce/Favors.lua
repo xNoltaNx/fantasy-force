@@ -557,6 +557,261 @@ function F.heraldLoop()
   after(F.HERALD_EVERY, F.heraldLoop)
 end
 
+-- --------------------------------------------------------------- showing --
+
+-- "Force Favors: 46 (Knight of the Force)": the minimap button's tooltip line.
+function F.tipLine()
+  local total = F.total()
+  return "Force Favors: " .. total .. " (" .. Sync.favorRank(total).title .. ")"
+end
+
+-- The counter on the /ff window's header: the coin and your total; click for the Chronicle. FavorsFx.lua flies its
+-- coins here (and may roll .text; F.refreshCounter puts the true total back).
+function F.makeCounter(f)
+  if F.counter then return end
+  local b = x.newFrame("Button", nil, f)
+  if not b then return end
+  b:SetSize(56, 20)
+  b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -68, -29)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetSize(18, 18)
+  b.icon:SetPoint("LEFT", b, "LEFT", 0, 0)
+  b.icon:SetTexture(F.ICON)
+  try(b.icon.SetTexCoord, b.icon, F.DISC[1], F.DISC[2], F.DISC[3], F.DISC[4])
+  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+  b.text:SetJustifyH("LEFT")
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints(b.icon)
+  hl:SetTexture(F.ICON)
+  try(hl.SetTexCoord, hl, F.DISC[1], F.DISC[2], F.DISC[3], F.DISC[4])
+  try(hl.SetBlendMode, hl, "ADD")
+  b:SetScript("OnClick", function() pcall(F.toggleChronicle) end)
+  ui.tip(b, "Force Favors", function()
+    local total = F.total()
+    local p = F.totals().byPlayer[F.me()]
+    return total .. ", " .. Sync.favorRank(total).title .. ". This week: " .. (p and p.week or 0)
+      .. ".\nClick: your Chronicle."
+  end)
+  F.counter = b
+  F.refreshCounter()
+end
+
+function F.refreshCounter()
+  local b = F.counter
+  if not b then return end
+  b.text:SetText(tostring(F.total()))
+  b:SetWidth(22 + num(try(b.text.GetStringWidth, b.text), 20))
+end
+
+-- A unit tooltip's line for a guildmate with Favors: "Knight of the Force (47 Force Favors)", else nil.
+function F.titleOf(name)
+  local total = F.total(name)
+  if total <= 0 then return nil end
+  return Sync.favorRank(total).title .. " (" .. total .. (total == 1 and " Force Favor)" or " Force Favors)")
+end
+
+-- The Guild tab's totals for one player's rows (its characters): { all, week }.
+function F.groupTotals(chars)
+  local by, out = F.totals().byChar, { all = 0, week = 0 }
+  for _, c in ipairs(chars or {}) do
+    local t = by[c.name]
+    if t then out.all, out.week = out.all + t.all, out.week + t.week end
+  end
+  return out
+end
+
+-- ------------------------------------------------------------ Award form --
+-- Officers award Favors from the Guild tab: right-click a guildmate's row, an amount, a reason, Give.
+
+function F.canAward(name)
+  return x.isOfficer() and type(name) == "string" and name ~= "" and not F.samePlayer(name, readName())
+end
+
+function F.openAward(w, c)
+  local p = F.awardForm
+  if not p then
+    p = ui.popup(w.frame, 260, 124)
+    if not p then return end
+    local function label(text, y)
+      local l = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+      l:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
+      l:SetText(text)
+    end
+    label("Favors", -32)
+    p.amount = ui.inputBox(p, 70, -28, 40, 3, "1 to " .. Sync.FAVOR_GIVE_MAX .. ".", "How many")
+    label("For", -56)
+    p.reason = ui.inputBox(p, 70, -52, 176, 80, "Their deed line reads \"Honoured by you for ...\".", "What for")
+    p.status = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    p.status:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -84)
+    p.status:SetWidth(150)
+    p.status:SetJustifyH("LEFT")
+    p.give = ui.button(p, 170, -88, 76, "Give", function()
+      local n = tonumber(str(p.amount:GetText()))
+      local line = F.give(p.name, n or str(p.amount:GetText()), p.reason:GetText())
+      if line:find("^you honoured") then
+        print_(line)
+        p:Hide()
+      else
+        p.status:SetText(line)
+      end
+    end)
+    p.reason:SetScript("OnEnterPressed", function() if p.give then p.give:Click() end end)
+    F.awardForm = p
+  end
+  p.name = c.name
+  p.title:SetText("Award Force Favors to " .. c.name)
+  p.amount:SetText("")
+  p.reason:SetText("")
+  p.status:SetText("")
+  p:ClearAllPoints()
+  p:SetPoint("TOP", w.frame, "TOP", 0, -60)
+  p:Show()
+end
+
+-- ------------------------------------------------------------- Chronicle --
+-- Your deed lines, newest first, under your total and title; the awards folded long ago as one line at the end.
+
+F.CHRON_W, F.CHRON_H, F.CHRON_ROW, F.CHRON_ROWS = 380, 420, 30, 10
+
+function F.makeChronicle()
+  local f = ui.makeChrome("Chronicle", "Chronicle", F.CHRON_W, F.CHRON_H)
+  if not f then return nil end
+  F.chronicle = f
+  f.coin = f:CreateTexture(nil, "ARTWORK")
+  f.coin:SetSize(44, 44)
+  f.coin:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -30)
+  f.coin:SetTexture(F.ICON)
+  try(f.coin.SetTexCoord, f.coin, F.DISC[1], F.DISC[2], F.DISC[3], F.DISC[4])
+  local function text(font, x0, y, w)
+    local fs = f:CreateFontString(nil, "OVERLAY", font)
+    fs:SetPoint("TOPLEFT", f, "TOPLEFT", x0, y)
+    fs:SetWidth(w)
+    fs:SetJustifyH("LEFT")
+    try(fs.SetWordWrap, fs, false)
+    return fs
+  end
+  f.total = text("GameFontNormalLarge", 66, -32, F.CHRON_W - 80)
+  f.title = text("GameFontHighlight", 66, -54, F.CHRON_W - 80)
+  f.next = text("GameFontDisableSmall", 66, -70, F.CHRON_W - 80)
+  f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+  f.empty:SetPoint("TOP", f, "TOP", 0, -140)
+  f.empty:SetWidth(F.CHRON_W - 60)
+  f.empty:SetText("No deeds yet. Mail a guildmate what their tithe asks for, make what someone requested, or strike "
+    .. "down a player marked kill on sight.")
+  f.rows, f.offset = {}, 0
+  for i = 1, F.CHRON_ROWS do
+    local r = x.newFrame("Frame", nil, f)
+    r:SetSize(F.CHRON_W - 46, F.CHRON_ROW)
+    r:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -96 - (i - 1) * F.CHRON_ROW)
+    try(r.EnableMouse, r, true)
+    r.n = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    r.n:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -2)
+    r.n:SetWidth(34)
+    r.n:SetJustifyH("RIGHT")
+    r.line = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.line:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -2)
+    r.line:SetWidth(F.CHRON_W - 92)
+    r.line:SetJustifyH("LEFT")
+    try(r.line.SetWordWrap, r.line, false)
+    r.when = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    r.when:SetPoint("TOPLEFT", r.line, "BOTTOMLEFT", 0, -2)
+    r.when:SetJustifyH("LEFT")
+    -- the whole line, should it be cut
+    r:SetScript("OnEnter", function(self)
+      local tt = GameTooltip
+      if not tt or not self.full then return end
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      try(tt.SetText, tt, self.full, 1, 1, 1, 1, true)
+      try(tt.Show, tt)
+    end)
+    r:SetScript("OnLeave", x.hideTooltip)
+    r:Hide()
+    f.rows[i] = r
+  end
+  f.slider = ui.scrollBar(f, function(o)
+    if o ~= f.offset then
+      f.offset = o
+      F.drawChronicle()
+    end
+  end)
+  if f.slider then
+    f.slider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -96)
+    f.slider:SetHeight(F.CHRON_ROWS * F.CHRON_ROW)
+  end
+  try(f.EnableMouseWheel, f, true)
+  f:SetScript("OnMouseWheel", function(_, delta)
+    f.offset = math.max(0, math.min(f.maxOffset or 0, f.offset - delta * 2))
+    if f.slider then f.slider:SetValue(f.offset) end
+    F.drawChronicle()
+  end)
+  f:HookScript("OnShow", function() pcall(F.drawChronicle) end)
+  ui.closeOnEscape(f)
+  return f
+end
+
+-- This player's deeds, newest first: { n, line, at }, and the folded ones as one entry at the end.
+function F.myDeeds()
+  local st, me = F.store(), F.me()
+  local out, earlier = {}, 0
+  for _, r in pairs(st.records) do
+    if type(r) == "table" and F.mainOf(r.to) == me then out[#out + 1] = r end
+  end
+  table.sort(out, function(a, b) return a.at > b.at end)
+  for name, n in pairs(st.earlier.totals) do
+    if F.mainOf(name) == me then earlier = earlier + num(n, 0) end
+  end
+  if earlier > 0 then
+    local before = str(try(date, "%d %b %Y", st.earlier.through))
+    out[#out + 1] = { n = earlier, line = "Earlier deeds" .. (before ~= "" and (", from before " .. before) or "") .. ".",
+      earlier = true }
+  end
+  return out
+end
+
+function F.drawChronicle()
+  local f = F.chronicle
+  if not f then return end
+  local total = F.total()
+  local rank = Sync.favorRank(total)
+  local p = F.totals().byPlayer[F.me()]
+  f.total:SetText(total .. (total == 1 and " Force Favor" or " Force Favors"))
+  f.title:SetText(rank.title)
+  f.next:SetText((rank.nextAt and ((rank.nextAt - total) .. " more to " .. rank.nextTitle .. ". ") or "The highest rank. ")
+    .. "This week: " .. (p and p.week or 0) .. ".")
+  local deeds = F.myDeeds()
+  f.maxOffset = math.max(0, #deeds - F.CHRON_ROWS)
+  f.offset = math.max(0, math.min(f.maxOffset, f.offset or 0))
+  if f.slider then
+    f.slider:SetMinMaxValues(0, f.maxOffset)
+    if f.maxOffset > 0 then f.slider:Show() else f.slider:Hide() end
+  end
+  if #deeds == 0 then f.empty:Show() else f.empty:Hide() end
+  for i, r in ipairs(f.rows) do
+    local d = deeds[f.offset + i]
+    if d then
+      r.n:SetText("+" .. d.n)
+      r.line:SetText(d.line)
+      r.full = d.line
+      r.when:SetText(d.earlier and "" or x.ago(d.at))
+      r:Show()
+    else
+      r:Hide()
+    end
+  end
+end
+
+function F.openChronicle()
+  local f = F.chronicle or F.makeChronicle()
+  if not f then return end
+  f:Show()
+  F.drawChronicle()
+end
+
+function F.toggleChronicle()
+  if F.chronicle and F.chronicle:IsShown() then F.chronicle:Hide() else F.openChronicle() end
+end
+
 -- --------------------------------------------------------------- command --
 
 -- /ff favors ... (after "favors", as typed). Returns the line to print, or nil.
@@ -589,7 +844,7 @@ function F.command(rest)
     end
     return F.setHerald(a == "on")
   elseif verb == "" then
-    if F.openChronicle then F.openChronicle() end
+    F.toggleChronicle()
     return nil
   end
   ui.printHelp("/ff favors")

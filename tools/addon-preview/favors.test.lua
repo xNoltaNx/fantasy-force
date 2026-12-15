@@ -500,3 +500,104 @@ login(back)
 run(900)
 check(#posts(back) == 1 and posts(back)[1]:find("Grukka Bonesaw", 1, true), "the first officer back heralds the week: "
   .. table.concat(posts(back), " | "))
+
+-- ------------------------------------------------------------- where it shows --
+-- Grukka: the counter on the window's header, the Chronicle behind it, the minimap button's tooltip. His 47: 13 from
+-- officers and 1 for the potions he mailed the bank alt (folded), then 30 + 2 + 1 from officers.
+local FG = B.ns.favors
+local mine = FG.total()
+check(mine == 47 and FG.rankOf(mine).title == "Knight of the Force", "Grukka's lifetime total: " .. mine)
+B.slash("guild")
+local counter = FG.counter
+check(counter and counter:IsVisible(), "the window's header carries the Favors counter")
+check(counter.text._text == "47" and counter.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\Favor",
+  "the coin and the number: " .. tostring(counter.text._text))
+FakeGame.click(B, counter)
+local ch = FG.chronicle
+check(ch and ch:IsVisible(), "clicking it opens the Chronicle")
+check(ch.total._text:find("47", 1, true) and ch.title._text == "Knight of the Force", "with the total and the title")
+check(ch.rows[1]:IsShown() and ch.rows[1].line._text == "Honoured by " .. herald.name .. " for one more."
+  and ch.rows[1].n._text == "+1", "the deed lines, newest first: " .. tostring(ch.rows[1].line._text))
+local earlier
+for _, row in ipairs(ch.rows) do
+  if row:IsShown() and tostring(row.line._text):find("Earlier deeds", 1, true) then earlier = row end
+end
+check(earlier and earlier.n._text == "+14", "the folded ones as one line, after the rest")
+B.slash("favors")
+check(not ch:IsShown(), "/ff favors closes it again")
+B.slash("favors")
+check(ch:IsShown(), "and opens it")
+B.slash("favors")
+local mb = B.env.FantasyForceMinimapButton
+mb._scripts.OnEnter(mb)
+check(table.concat(B.tooltip._lines, "\n"):find("Force Favors: 47 (Knight of the Force)", 1, true),
+  "the minimap button's tooltip: " .. table.concat(B.tooltip._lines, "\n"))
+
+-- the Guild tab: Favors (all time) and This week, sortable, most first
+back.slash("favors give Late Lurker 3 - for this week")
+run(10)
+local gv = B.ns.ff.panel.views.Guild
+local function rowOf(w, name)
+  for _, row in ipairs(w.rows) do
+    if row._shown and row.data and row.data.name == name then return row end
+  end
+end
+check(gv.headers.favors and gv.headers.week and gv.headers.favors.text._text == "Favors"
+  and gv.headers.week.text._text == "This week", "the Guild tab has Favors and This week columns")
+check(rowOf(gv, "Grukka Bonesaw").favors._text == "47" and rowOf(gv, "Late Lurker").week._text == "3",
+  "each player's totals: " .. tostring(rowOf(gv, "Grukka Bonesaw").favors._text))
+FakeGame.click(B, gv.headers.favors)
+check(gv.items[1].name == "Grukka Bonesaw", "sorted by Favors, most first: " .. gv.items[1].name)
+FakeGame.click(B, gv.headers.week)
+check(gv.items[1].name == "Late Lurker", "or by this week's: " .. gv.items[1].name)
+FakeGame.click(B, gv.headers.week)
+check(gv.items[1].name ~= "Late Lurker", "again reverses")
+local grow = rowOf(gv, "Grukka Bonesaw")
+grow._scripts.OnEnter(grow)
+check(table.concat(B.tooltip._lines, "\n"):find("Force Favors: 47, Knight of the Force", 1, true),
+  "a row's tooltip says the title: " .. table.concat(B.tooltip._lines, "\n"))
+-- a member's right-click on someone else offers no award
+FakeGame.click(B, rowOf(gv, "Mira Dawnfeather"), "RightButton")
+check(not (B.ns.favors.awardForm and B.ns.favors.awardForm:IsShown()), "members can't award")
+B.slash("guild")
+
+-- an officer's Award form, from a right-click on a guildmate's row
+back.slash("guild")
+local bv = back.ns.ff.panel.views.Guild
+FakeGame.click(back, rowOf(bv, "Grukka Bonesaw"), "RightButton")
+local form = back.ns.favors.awardForm
+check(form and form:IsShown() and form.title._text:find("Grukka Bonesaw", 1, true), "an officer's right-click opens the Award form")
+local before2 = count(records(back))
+form.amount:SetText("x")
+form.reason:SetText("holding the line")
+FakeGame.click(back, form.give)
+check(count(records(back)) == before2 and form:IsShown() and form.status._text ~= "", "a wrong amount says why")
+form.amount:SetText("5")
+FakeGame.click(back, form.give)
+local fr = find(back, "officer", "Grukka Bonesaw")
+local got5
+for _, rr in pairs(records(back)) do if rr.line == "Honoured by " .. back.name .. " for holding the line." then got5 = rr end end
+check(got5 and got5.n == 5 and not form:IsShown(), "Give awards it and closes the form")
+back.slash("guild")
+
+-- Options: Force Favors, with the herald's switch for officers only
+back.slash("options")
+local o = back.ns.ff.panel.options
+check(o.favors and o.favors._text:find("Force Favors: ", 1, true), "Options shows your Force Favors")
+check(o.herald and o.herald:IsShown() and o.herald:GetChecked(), "and, for an officer, the weekly herald's switch")
+FakeGame.click(back, o.herald)
+check(back.db().favors.settings.herald == false, "which switches it off for the guild")
+FakeGame.click(back, o.herald)
+check(back.db().favors.settings.herald == true, "and on")
+back.slash("options")
+B.slash("options")
+check(not B.ns.ff.panel.options.herald:IsShown(), "a member doesn't see the switch")
+B.slash("options")
+
+-- the commands: behind the window's i, and /ff help
+local cmds = table.concat(B.ns.ff.ui.commandLines("/ff favors"), "\n")
+check(cmds:find("/ff favors", 1, true) and cmds:find("give", 1, true) and cmds:find("top", 1, true)
+  and cmds:find("test", 1, true), "the commands list has Force Favors: " .. cmds)
+B.chat = {}
+B.slash("help")
+check(said(B, "/ff favors give"), "and /ff help")
