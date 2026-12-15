@@ -1973,6 +1973,7 @@ local function onLogin()
   if share.loginDone then return end
   share.loginDone = true
   share.loginAt = time()
+  initDB().look = nil -- the looks that could be switched while the window's was being picked
   after(rand(5, 20), function()
     if Sync then
       Sync.prune(initDB().shared.crafters, time(), CRAFTER_MAX_AGE)
@@ -2257,14 +2258,13 @@ local function newFrame(kind, name, parent, template)
   return nil
 end
 
--- ------------------------------------------------------------- readability --
--- The readability pass (this branch only): Panels, the direction the Director picked. Each area is its own framed
--- panel (the left list, the middle list, the detail as a warm card with a header band), with striped rows, quiet
--- column headers, numbers lined up on the right, detail headings with room above them, and detail text that wraps
--- instead of ending in "...". ui.LOOKS holds four treatments of the middle list to pick from; FantasyForceDB.look
--- names the one drawn, and nil is today's window. The panels are solid: the game's marble is nearly black (about 13 of
--- 255), and anything see-through over it sinks back into one dark surface. Only our own frames, flat and faded colour
--- and one stock texture: nothing of the game's is touched, so the controller client stays clean.
+-- ------------------------------------------------------------ the look: Ink --
+-- Every part of the window is a framed panel, and its colour says what it's for: charcoal is where you choose (the
+-- left lists, the Guild's and Marked's toolbars, Options), nearly black is a list to read (striped, the picked row
+-- lit), and warm brown is the answer (the detail card, the Website's steps, the forms and the confirm box).
+-- The panels are solid: the game's marble is nearly black (about 13 of 255), and anything see-through over it sinks
+-- back into one dark surface. Only our own frames, flat and faded colour and one stock texture (the sort arrow):
+-- nothing of the game's is touched, so the controller client stays clean.
 do
 local GOLD, BRONZE = { 1, 0.82, 0 }, { 0.62, 0.5, 0.26 }
 local function rgba(c, a) return { c[1], c[2], c[3], a } end
@@ -2277,59 +2277,33 @@ local function fade(c, to, across)
   c.to, c.across = to, across
   return c
 end
--- A treatment of Panels: the shared parts, with p's own in their place. p.left, p.middle and p.card are the three
--- areas' fills, p.cardBand the band behind the item's name.
-local function panels(p)
-  local look = {
-    side = { fill = p.left or shade("0b0c0f"), edge = rgba(BRONZE, 0.6) },
-    list = { fill = p.middle, edge = rgba(BRONZE, 0.6) },
-    detail = { fill = p.card or fade(shade("2c2116"), shade("1e160e")), edge = rgba(BRONZE, 0.95),
-      band = p.cardBand or fade(shade("543d1b"), shade("382914")), bandRule = rgba(BRONZE, 0.95) },
-    headerRule = rgba(BRONZE, 0.6),
-    pick = fade(shade("5c4416"), shade("3a2c12"), true), pickBar = rgba(GOLD, 1),
-    pickLine = fade(rgba(GOLD, 0.6), rgba(GOLD, 0.12), true),
-    -- a heading's band is an amber glow that fades out to the right, so five of them don't weigh the card down
-    heading = { band = fade({ 1, 0.66, 0.2, 0.2 }, { 1, 0.66, 0.2, 0 }, true) },
-    sideHeading = { rule = rgba(BRONZE, 0.45) },
-    quiet = shade("a39d92"), -- labels, counts and notes: a warm grey that reads on every panel
-    subtitle = shade("c9bda4"), -- the line under the item's name, on the card's lighter band
-    icon = shade("d9c49a"), -- the Whisper bubbles, which the game draws pure white
-  }
-  for k, v in pairs(p) do look[k] = v end
-  return look
-end
-ui.LOOKS = {
-  -- Slate: a deep, flat blue-grey, cool against the warm card.
-  slate = panels({ middle = shade("1a212b"), headerBand = shade("10151c"), stripe = shade("232c39"),
-    group = { band = shade("11161e") } }),
-  -- Ember: one warm family, stepping up in light from the middle (espresso) to the card, with the left list turned
-  -- cool to stand apart from both.
-  ember = panels({ left = shade("18202b"), middle = shade("150f0a"), headerBand = shade("0d0906"), stripe = shade("231911"),
-    group = { band = shade("0c0805") }, card = fade(shade("3a2b1b"), shade("2a1e13")), cardBand = fade(shade("664a20"), shade("483417")) }),
-  -- Ink: the middle nearly black with crisp stripes and the brightest picked row, between two lighter panels.
-  ink = panels({ left = shade("1e2126"), middle = shade("060608"), headerBand = shade("060608"), stripe = shade("17181c"),
-    group = { rule = rgba(BRONZE, 0.5) }, pick = fade(shade("6c4f15"), shade("2e2209"), true) }),
-  -- Leather: the game's own parchment (the achievement window's, its burnt edges and all) tinted to dark hide, between
-  -- two nearly black panels.
-  leather = panels({ middle = { 0.29, 0.26, 0.37, 1, tex = "Interface\\AchievementFrame\\UI-Achievement-Parchment", coords = { 0, 0.5, 0, 1 } },
-    headerBand = { 0, 0, 0, 0.55 }, stripe = { 1, 0.85, 0.62, 0.07 }, group = { band = { 0, 0, 0, 0.45 } }, ground = shade("3d2d1e"),
-    pick = fade(shade("6a4d15"), shade("4a3710"), true), card = fade(shade("15110d"), shade("0e0b08")) }),
+local card = shade("2c2116")
+ui.LOOK = {
+  side = { fill = shade("1e2126"), edge = rgba(BRONZE, 0.6) },
+  list = { fill = shade("060608"), edge = rgba(BRONZE, 0.6) },
+  -- the card, and the band behind its title
+  detail = { fill = fade(card, shade("1e160e")), edge = rgba(BRONZE, 0.95),
+    band = fade(shade("543d1b"), shade("382914")), bandRule = rgba(BRONZE, 0.95) },
+  headerBand = shade("060608"), headerRule = rgba(BRONZE, 0.6),
+  stripe = shade("17181c"),
+  pick = fade(shade("6c4f15"), shade("2e2209"), true), pickBar = rgba(GOLD, 1),
+  pickLine = fade(rgba(GOLD, 0.6), rgba(GOLD, 0.12), true),
+  -- a heading's band is an amber glow that fades out to the right, so five of them don't weigh the card down
+  heading = { band = fade({ 1, 0.66, 0.2, 0.2 }, { 1, 0.66, 0.2, 0 }, true) },
+  sideHeading = { rule = rgba(BRONZE, 0.45) }, -- a left list's group names
+  group = { rule = rgba(BRONZE, 0.5) }, -- a list's categories
+  divider = rgba(BRONZE, 0.45), -- between a toolbar's groups, and a panel's rows
+  popupEdge = shade("c8a866"), -- tints a popup's rounded edge, which the game draws light grey
+  quiet = shade("a39d92"), -- labels, counts and notes: a warm grey that reads on every panel
+  subtitle = shade("c9bda4"), -- the line under a card's title, on its lighter band
+  footer = shade("d4ccbd"), -- the strip under the panels: facts, not headings
+  icon = shade("d9c49a"), -- the Whisper bubbles, which the game draws pure white
+  ground = card, -- the lightest panel: a colour that reads on it (ui.legible) reads on all of them
 }
 end
-function ui.look()
-  local db = initDB()
-  return db and ui.LOOKS[db.look] or nil
-end
 
--- Paints a texture in one of a look's colours: flat, fading into another (where this client can; else flat), or one of
--- the game's textures (its part at coords) tinted by it.
+-- Paints a texture in one of the look's colours: flat, or fading into another (where this client can; else flat).
 function ui.paint(tex, c)
-  if c.tex then
-    tex:SetTexture(c.tex)
-    tex:SetTexCoord(c.coords[1], c.coords[2], c.coords[3], c.coords[4])
-    tex:SetVertexColor(c[1], c[2], c[3], c[4])
-    return
-  end
   if c.to and type(CreateColor) == "function" and tex.SetGradient then
     local from, to = CreateColor(c[1], c[2], c[3], c[4]), CreateColor(c.to[1], c.to[2], c.to[3], c.to[4])
     tex:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -2346,79 +2320,162 @@ function ui.light(r, g, b)
   return 0.2126 * part(r) + 0.7152 * part(g) + 0.0722 * part(b)
 end
 
--- A text colour lifted towards white until it reads on ground (a colour; nil: the look's striped row): 4.5 to 1, the
--- usual floor for small text. The game's rare blue and epic purple are too dark for a dark list.
+-- A text colour lifted towards white until it reads on ground (a colour; nil: the lightest panel): 4.5 to 1, the usual
+-- floor for small text. The game's rare blue and epic purple are too dark for a dark list.
 function ui.legible(r, g, b, ground)
-  local L = ui.look()
-  ground = ground or (L and (L.ground or L.stripe))
-  if not ground then return r, g, b end
+  ground = ground or ui.LOOK.ground
   local floorLight = (ui.light(ground[1], ground[2], ground[3]) + 0.05) * 4.5 - 0.05
-  for _ = 1, 20 do
+  for _ = 1, 40 do
     if ui.light(r, g, b) >= floorLight then break end
     r, g, b = r + (1 - r) * 0.06, g + (1 - g) * 0.06, b + (1 - b) * 0.06
   end
   return r, g, b
 end
 
--- A class's colour code for a name in the window, lifted the same way (the shaman's blue is as dark as rare items').
+-- A colour as the code that starts a run of text in it.
+function ui.colorCode(r, g, b)
+  return string.format("|cff%02x%02x%02x", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
+end
+
+-- A colour code lifted the same way, each worked out once a ground.
+function ui.legibleCode(code, ground)
+  ground = ground or ui.LOOK.ground
+  ground.codes = ground.codes or {}
+  local out = ground.codes[code]
+  if not out then
+    local function part(i) return (tonumber(code:sub(i, i + 1), 16) or 255) / 255 end
+    out = ui.colorCode(ui.legible(part(5), part(7), part(9), ground))
+    ground.codes[code] = out
+  end
+  return out
+end
+
+-- Text with colour codes in it, each lifted to read on ground.
+function ui.legibleText(text, ground)
+  return (str(text):gsub("|c%x%x%x%x%x%x%x%x", function(code) return ui.legibleCode(code, ground) end))
+end
+
+-- A class's colour code for a name in the window (the shaman's blue is as dark as rare items').
 function ui.nameHex(class)
-  local code = classHex(class)
-  if not ui.look() then return code end
-  local r, g, b = ui.legible(tonumber(code:sub(5, 6), 16) / 255, tonumber(code:sub(7, 8), 16) / 255, tonumber(code:sub(9, 10), 16) / 255)
-  return string.format("|cff%02x%02x%02x", floor(r * 255), floor(g * 255), floor(b * 255))
+  return ui.legibleCode(classHex(class))
 end
 
--- The colour of labels, counts and notes: the look's quiet grey, else the game's.
-function ui.quiet()
-  local L = ui.look()
-  if L then return L.quiet[1], L.quiet[2], L.quiet[3] end
-  return gameColor("GRAY")
+-- The colour of labels, counts and notes; as the code that starts a run of it, for text with more colours in it.
+function ui.quiet(asCode)
+  local q = ui.LOOK.quiet
+  if asCode then return ui.colorCode(q[1], q[2], q[3]) end
+  return q[1], q[2], q[3]
 end
 
--- A colour fill on host's layer, its corners at (l, t) and (r, b) from host's top left (b and t negative).
-function ui.fill(host, layer, sub, c, l, t, r, b)
-  local tex = host:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
-  ui.paint(tex, c)
+-- How wide a font string's text is on one line (measured unbounded), leaving it `width` wide.
+function ui.fullWidth(fs, width)
+  fs:SetWidth(0)
+  local w = num(try(fs.GetStringWidth, fs), 0)
+  fs:SetWidth(width)
+  return w
+end
+
+-- Text made in the game's grey (too faint on the panels) in the quiet colour instead.
+function ui.quietText(fs)
+  fs:SetTextColor(ui.quiet())
+  return fs
+end
+
+-- A texture's corners at (l, t) and (r, b) from host's top left (b and t negative).
+function ui.place(tex, host, l, t, r, b)
+  tex:ClearAllPoints()
   tex:SetPoint("TOPLEFT", host, "TOPLEFT", l, t)
   tex:SetPoint("BOTTOMRIGHT", host, "TOPLEFT", r, b)
+end
+
+-- A colour fill there, on host's background layer.
+function ui.fill(host, sub, c, l, t, r, b)
+  local tex = host:CreateTexture(nil, "BACKGROUND", nil, sub)
+  ui.paint(tex, c)
+  ui.place(tex, host, l, t, r, b)
   return tex
 end
 
--- An area of the window: its fill, then a 1 px edge round it (either may be nil).
+-- An area of a page: its fill, then a 1 px edge round it.
 function ui.area(host, spec, l, t, r, b)
-  if not spec then return end
-  if spec.fill then ui.fill(host, "BACKGROUND", -6, spec.fill, l, t, r, b) end
+  ui.fill(host, -6, spec.fill, l, t, r, b)
   local e = spec.edge
+  ui.fill(host, -4, e, l, t, r, t - 1)
+  ui.fill(host, -4, e, l, b + 1, r, b)
+  ui.fill(host, -4, e, l, t, l + 1, b)
+  ui.fill(host, -4, e, r - 1, t, r, b)
+end
+
+-- A frame of its own as a panel, whatever size it's given later: the fill and edge `inset` in from its sides, and over
+-- them a title band `head` tall with its rule (nil: none). The band is the card's.
+function ui.panel(f, spec, inset, head)
+  local function tex(sub, c, points)
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
+    ui.paint(t, c)
+    for _, p in ipairs(points) do t:SetPoint(p[1], f, p[1], p[2], p[3]) end
+    return t
+  end
+  local i, e = inset, spec.edge
+  tex(-6, spec.fill, { { "TOPLEFT", i, -i }, { "BOTTOMRIGHT", -i, i } })
   if e then
-    ui.fill(host, "BACKGROUND", -4, e, l, t, r, t - 1)
-    ui.fill(host, "BACKGROUND", -4, e, l, b + 1, r, b)
-    ui.fill(host, "BACKGROUND", -4, e, l, t, l + 1, b)
-    ui.fill(host, "BACKGROUND", -4, e, r - 1, t, r, b)
+    tex(-4, e, { { "TOPLEFT", i, -i }, { "TOPRIGHT", -i, -i } }):SetHeight(1)
+    tex(-4, e, { { "BOTTOMLEFT", i, i }, { "BOTTOMRIGHT", -i, i } }):SetHeight(1)
+    tex(-4, e, { { "TOPLEFT", i, -i }, { "BOTTOMLEFT", i, i } }):SetWidth(1)
+    tex(-4, e, { { "TOPRIGHT", -i, -i }, { "BOTTOMRIGHT", -i, i } }):SetWidth(1)
+  end
+  if head then
+    local d, top = ui.LOOK.detail, i + (e and 1 or 0)
+    tex(-5, d.band, { { "TOPLEFT", top, -top }, { "TOPRIGHT", -top, -top } }):SetHeight(head)
+    tex(-3, d.bandRule, { { "TOPLEFT", top, -top - head }, { "TOPRIGHT", -top, -top - head } }):SetHeight(1)
   end
 end
 
--- The master/detail tabs' three areas (the left list, the middle list under its search and headers, the detail),
--- drawn behind them in the picked look. The middle's search and column labels share one header band, as tall as the
--- detail's, so one line runs across both.
+-- A list tab's areas, drawn behind it: the left list (where it has one), the list under its search and column labels,
+-- and the card (where it has one). The search and labels share one header band, as tall as the card's, so one line
+-- runs across both. With no left list, the search and filters sit on a charcoal toolbar along the top of it.
 function ui.makeAreas(w, host)
-  local L = ui.look()
-  if not L then return end
-  local listRight = w.width - w.rightInset + 6 + 12 + 2 -- the list, its scroll bar, a little room
-  local detailLeft = w.detail.x - 8
+  local L = ui.LOOK
   local bottom = -(w.height - 20) -- above the footer line
-  ui.area(host, L.side, 2, -2, w.left - 6, bottom)
-  ui.area(host, L.list, w.left - 2, -2, listRight, bottom)
-  ui.area(host, L.detail, detailLeft, -2, w.width - 2, bottom)
-  ui.fill(host, "BACKGROUND", -5, L.detail.band, detailLeft + 1, -3, w.width - 3, -48)
-  ui.fill(host, "BACKGROUND", -4, L.detail.bandRule, detailLeft + 1, -48, w.width - 3, -49)
-  ui.fill(host, "BACKGROUND", -5, L.headerBand, w.left - 1, -3, listRight - 1, -48)
-  ui.fill(host, "BACKGROUND", -4, L.headerRule, w.left - 1, -48, listRight - 1, -49)
+  local left = w.masterKey and w.left - 2 or 2
+  local right = w.detail and w.width - w.rightInset + 20 or w.width - 2 -- the list, its scroll bar, a little room
+  if w.masterKey then ui.area(host, L.side, 2, -2, w.left - 6, bottom) end
+  ui.area(host, L.list, left, -2, right, bottom)
+  if w.detail then
+    local x = w.detail.x - 8
+    ui.area(host, L.detail, x, -2, w.width - 2, bottom)
+    ui.fill(host, -5, L.detail.band, x + 1, -3, w.width - 3, -48)
+    ui.fill(host, -4, L.detail.bandRule, x + 1, -48, w.width - 3, -49)
+  end
+  local h = { left = left + 1, right = right - 1, band = ui.fill(host, -5, L.headerBand, 0, 0, 0, 0),
+    rule = ui.fill(host, -4, L.headerRule, 0, 0, 0, 0) }
+  if not w.masterKey then
+    h.toolbar = ui.fill(host, -5, L.side.fill, 0, 0, 0, 0)
+    h.toolbarRule = ui.fill(host, -4, L.headerRule, 0, 0, 0, 0)
+  end
+  w.headerArea = h
+  ui.placeHeader(w, 0)
+end
+
+-- The list's header band and toolbar where they belong, the toolbar `more` taller (the Guild's row of ranks).
+function ui.placeHeader(w, more)
+  local h = w.headerArea
+  if not h then return end
+  ui.place(h.band, w.frame, h.left, -3 - more, h.right, -48 - more)
+  ui.place(h.rule, w.frame, h.left, -48 - more, h.right, -49 - more)
+  if h.toolbar then
+    ui.place(h.toolbar, w.frame, h.left, -3, h.right, -27 - more)
+    ui.place(h.toolbarRule, w.frame, h.left, -27 - more, h.right, -28 - more)
+  end
+end
+
+-- A thin upright line between a toolbar's groups of filters, at x.
+function ui.toolbarDivider(host, x)
+  return ui.fill(host, -3, ui.LOOK.divider, x, -7, x + 1, -23)
 end
 
 -- A heading's band or underline (a texture pair kept on its row, shown with it): the detail's headings, the left
 -- list's group names and the middle list's category rows.
 function ui.headingMarks(owner, spec)
-  if not spec then return nil end
   local m = {}
   if spec.band then
     m.band = owner:CreateTexture(nil, "BACKGROUND", nil, -3)
@@ -2433,7 +2490,6 @@ end
 
 -- Puts a heading's marks under (l, t)-(r, t - h) of rel (r nil: to rel's right edge), or hides them.
 function ui.placeHeadingMarks(m, rel, on, l, t, r, h)
-  if not m then return end
   for _, tex in pairs(m) do
     if on then tex:Show() else tex:Hide() end
     tex:ClearAllPoints()
@@ -2454,8 +2510,7 @@ end
 
 -- A row's look: a stripe, the picked fill and its gold bar at the left edge (shown by ui.markRow).
 function ui.lookRow(row)
-  local L = ui.look()
-  if not L then return end
+  local L = ui.LOOK
   row.stripe = row:CreateTexture(nil, "BACKGROUND", nil, -7)
   row.stripe:SetAllPoints()
   ui.paint(row.stripe, L.stripe)
@@ -2487,25 +2542,24 @@ function ui.lookRow(row)
   row.groupMarks = ui.headingMarks(row, L.group)
 end
 
--- After a row is filled: its stripe, the picked look in place of the old highlight (picked: the row's sel shown),
--- and a category row's band or underline.
-function ui.markRow(row, striped, picked, heading)
-  if row.stripe then
-    if striped and not picked and not heading then row.stripe:Show() else row.stripe:Hide() end
+-- After a row is filled: its stripe, the picked fill (row.picked, set by its fill) and a category row's underline.
+function ui.markRow(row, striped, heading)
+  local picked = row.picked and not heading
+  if striped and not picked and not heading then row.stripe:Show() else row.stripe:Hide() end
+  for _, tex in ipairs({ row.pickFill, row.pickBar, row.pickLines[1], row.pickLines[2] }) do
+    if picked then tex:Show() else tex:Hide() end
   end
-  if row.pickFill then
-    if row.sel then row.sel:Hide() end
-    for _, tex in ipairs({ row.pickFill, row.pickBar, row.pickLines[1], row.pickLines[2] }) do
-      if picked then tex:Show() else tex:Hide() end
+  -- the picked fill is lighter than any panel: its text's colours lifted to read on it
+  if picked then
+    local ground = ui.LOOK.pick
+    for _, fs in ipairs({ row.label, row.right }) do
+      local r, g, b = fs:GetTextColor()
+      fs:SetTextColor(ui.legible(r, g, b, ground))
+      fs:SetText(ui.legibleText(fs:GetText(), ground))
     end
-    -- the picked fill is lighter than a stripe: its name's colour lifted to read on it
-    if picked and row.label then
-      local r, g, b = row.label:GetTextColor()
-      row.label:SetTextColor(ui.legible(r, g, b, ui.look().pick))
-      -- and its cells in plain white, their own colour codes off (the detail beside it has the colours)
-      for _, fs in pairs(row.cells or {}) do
-        fs:SetText((str(fs:GetText()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
-      end
+    -- and its cells in plain white, their own colour codes off (the detail beside it has the colours)
+    for _, fs in pairs(row.cells or {}) do
+      fs:SetText((str(fs:GetText()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
     end
   end
   ui.placeHeadingMarks(row.groupMarks, row, heading and true or false, 0, -1, nil, ROW_H - 2)
@@ -2543,9 +2597,7 @@ function ui.draw(w)
       if item then
         w.fill(w, row, item)
         ui.fitRow(w, row)
-        if row.stripe then
-          ui.markRow(row, w.stripes and w.stripes[w.offset + i], row.sel and row.sel:IsShown(), item.header)
-        end
+        ui.markRow(row, w.stripes[w.offset + i], item.header)
         row:Show()
       else
         row:Hide()
@@ -2615,13 +2667,11 @@ function ui.render(w)
   w.list:SetPoint("BOTTOMRIGHT", w.frame, "BOTTOMRIGHT", -(w.rightInset or 24), 24)
   w.visible = math.max(1, floor((w.height + listTop - 24) / ROW_H))
   w.items = data.rows
-  -- every other row striped, starting again under each category
-  if ui.look() then
-    w.stripes = {}
-    local n = 0
-    for i, d in ipairs(w.items) do
-      if d.header then n = 0 else n = n + 1 w.stripes[i] = n % 2 == 0 end
-    end
+  -- every other row striped, starting again under each category (bag slots need none)
+  w.stripes = {}
+  local n = 0
+  for i, d in ipairs(w.items) do
+    if d.header then n = 0 elseif not (d.slots or d.filler) then n = n + 1 w.stripes[i] = n % 2 == 0 end
   end
   local maxOffset = math.max(0, #w.items - w.visible)
   if w.offset > maxOffset then w.offset = maxOffset end
@@ -2689,15 +2739,7 @@ function ui.newRow(w, i)
   -- top corners only, so the height stays ROW_H whatever the game makes of an edge plus a centre anchor
   row:SetPoint("TOPLEFT", w.list, "TOPLEFT", 0, -(i - 1) * ROW_H)
   row:SetPoint("TOPRIGHT", w.list, "TOPRIGHT", 0, -(i - 1) * ROW_H)
-  -- the game's list-row highlight (the quest log's); a look has its own
-  if ui.look() then
-    ui.lookRow(row)
-  else
-    local hl = row:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    try(hl.SetBlendMode, hl, "ADD")
-  end
+  ui.lookRow(row)
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(16, 16)
   row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
@@ -2997,22 +3039,6 @@ end
 -- views are each one of these, filled by their own build, fill, enter and click.
 function ui.makeView(w, host, width, height)
   w.frame, w.width, w.height, w.filterTop = host, width, height, w.filterTop or -30
-  -- a look parts the master/detail tabs' areas with a few pixels of room: the middle list and its last column a
-  -- little narrower, the detail a little further right
-  if w.masterKey and ui.look() then
-    w.rightInset = w.rightInset + 6
-    w.detailX = width - 236
-    local cols = {}
-    for i, c in ipairs(ui.columns(w)) do
-      local copy = {}
-      for k, v in pairs(c) do copy[k] = v end
-      cols[i] = copy
-    end
-    cols[#cols][3] = cols[#cols][3] - 6
-    -- a little of Name's room to the next: a long player name under For fits whole
-    cols[1][3], cols[2][3] = cols[1][3] - 4, cols[2][3] + 4
-    w.columns = cols
-  end
   local name = "FantasyForce" .. w.key
   local sb = not w.noSearch and (newFrame("EditBox", name .. "Search", host, "SearchBoxTemplate")
     or newFrame("EditBox", name .. "SearchInput", host, "InputBoxTemplate")) or nil
@@ -3059,15 +3085,11 @@ function ui.makeView(w, host, width, height)
   end
 
   w.footer = host:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  w.footer:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 8, 6)
-  w.footer:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -8, 6)
+  -- level with the middle of the strip under the panels
+  w.footer:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 8, 4)
+  w.footer:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -8, 4)
   w.footer:SetJustifyH("LEFT")
-  if ui.look() then
-    -- the counts are facts, not headings: a soft light grey, level with the middle of the strip under the panels
-    w.footer:SetTextColor(0.83, 0.8, 0.74)
-    w.footer:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 8, 4)
-    w.footer:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -8, 4)
-  end
+  w.footer:SetTextColor(ui.LOOK.footer[1], ui.LOOK.footer[2], ui.LOOK.footer[3])
   w.empty = list:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   w.empty:SetPoint("CENTER", list, "CENTER", 0, 0)
   w.empty:SetWidth(w.emptyWidth or (width - 80))
@@ -3108,7 +3130,7 @@ end
 
 -- Both tabs' list sits between the left list and the detail pane, under a row of sort headers.
 ui.TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t" -- the ready check's green tick, in text
-ui.MD = { noFilters = true, filterTop = -52, left = 164, rightInset = 262, searchX = 170, searchWidth = 170, emptyWidth = 300 }
+ui.MD = { noFilters = true, filterTop = -52, left = 164, rightInset = 268, searchX = 170, searchWidth = 170, emptyWidth = 300 }
 function ui.md(w)
   for k, v in pairs(ui.MD) do if w[k] == nil then w[k] = v end end
   return w
@@ -3176,9 +3198,9 @@ end
 -- Level is the item's required level, else its item level; what has no item (or isn't known yet) goes last.
 
 -- { key, label (nil: the tab's count label), width, tip, low = true when it sorts low first }
-ui.SORT_COLUMNS = { { "name", "Name", 168 }, { "rarity", "Rarity", 62, "Best first; again for worst first." },
+ui.SORT_COLUMNS = { { "name", "Name", 164 }, { "rarity", "Rarity", 66, "Best first; again for worst first." },
   { "level", "Level", 40, "Required level (else item level), low first; again for high first.", low = true },
-  { "count", nil, 52 } }
+  { "count", nil, 46 } }
 
 function ui.columns(w)
   return w.columns or ui.SORT_COLUMNS
@@ -3293,8 +3315,7 @@ function ui.rarityText(id)
   if not word then return "" end
   local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
   if type(c) ~= "table" or not c.r then return word end
-  local r, g, b = ui.legible(c.r, c.g, c.b)
-  return string.format("|cff%02x%02x%02x", floor(r * 255), floor(g * 255), floor(b * 255)) .. word .. "|r"
+  return ui.colorCode(ui.legible(c.r, c.g, c.b)) .. word .. "|r"
 end
 
 -- An item's cells under Rarity and Level, with count under the last column.
@@ -3305,22 +3326,22 @@ end
 
 -- A row's cells, one under each header after Name ({ [key] = text }): each in its column, cut with "..." when it's
 -- too long. cells nil (a category header, or a list showing no headers): none.
--- Columns of numbers: in a look they're lined up on the right, under their header's label.
-ui.NUMBER_COLUMNS = { count = true, level = true }
+-- Columns of numbers are lined up on the right, under their header's label.
+ui.NUMBER_COLUMNS = { count = true, level = true, favors = true, week = true }
 function ui.fillCells(w, row, cells)
   row.cells = row.cells or {}
   local columns = ui.columns(w)
   for i, c in ipairs(columns) do
     local key = c[1]
-    -- text before a column of numbers may run into the empty left of it
-    local after = ui.look() and not ui.NUMBER_COLUMNS[key] and columns[i + 1]
+    -- text before a column of numbers may run 12 into the empty left of it: the numbers are at the far side
+    local after = not ui.NUMBER_COLUMNS[key] and columns[i + 1]
     local room = after and ui.NUMBER_COLUMNS[after[1]] and -4 or 12
     local fs = row.cells[key]
     if key ~= "name" and not fs and cells and w.colX then
       fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
       fs:SetPoint("LEFT", row, "LEFT", w.colX[key] + 8, 0) -- under the header's label, 8 in
       fs:SetWidth(c[3] - room)
-      fs:SetJustifyH((ui.look() and ui.NUMBER_COLUMNS[key]) and "RIGHT" or "LEFT")
+      fs:SetJustifyH(ui.NUMBER_COLUMNS[key] and "RIGHT" or "LEFT")
       try(fs.SetWordWrap, fs, false)
       row.cells[key] = fs
     end
@@ -3341,10 +3362,9 @@ function ui.makeSortHeaders(w, host, countLabel, countTip, groupsX)
   local x = w.left
   for _, c in ipairs(ui.columns(w)) do
     local key = c[1]
-    local b = ui.columnHeader(host, "FantasyForce" .. w.key .. "Sort" .. key, x, -28, c[3], c[2] or countLabel,
+    local b = ui.columnHeader(host, "FantasyForce" .. w.key .. "Sort" .. key, key, x, c[3], c[2] or countLabel,
       function() ui.sortBy(w, key) end)
     if b then
-      if b.flat and ui.NUMBER_COLUMNS[key] then ui.alignHeader(b, true) end
       b.label = c[2] or countLabel
       ui.tip(b, function() return b.label end,
         function() return c[4] or (key == "name" and "A to Z; again for Z to A." or (w.countTip and w.countTip(w)) or countTip) end)
@@ -3367,15 +3387,9 @@ function ui.drawSortHeaders(w, shown)
     local label = w.columnLabel and w.columnLabel(w, key)
     if label and label ~= b.label then
       b.label = label
-      if b.text then b.text:SetText(label) else try(b.SetText, b, label) end
+      b.text:SetText(label)
     end
-    if b.flat then
-      -- the sort's label gold with its arrow (down in its first order, up reversed), the others a quiet grey
-      local on = key == s.key
-      if on then b.text:SetTextColor(gameColor("NORMAL")) else b.text:SetTextColor(ui.quiet()) end
-      if on then b.arrow:Show() else b.arrow:Hide() end
-      if s.desc then b.arrow:SetTexCoord(0, 0.5625, 1, 0) else b.arrow:SetTexCoord(0, 0.5625, 0, 1) end
-    elseif b.text then b.text:SetTextColor(gameColor(key == s.key and "NORMAL" or "HIGHLIGHT")) end
+    ui.markSort(b, key == s.key, s.desc)
     if shown then b:Show() else b:Hide() end
   end
   if w.groupsBox then
@@ -3391,23 +3405,13 @@ function ui.fillHeader(row, d)
   row.icon:SetTexture(d.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
   row.label:SetText(d.cat)
   row.label:SetTextColor(gameColor("NORMAL"))
-  local r, g, b = ui.quiet()
-  row.right:SetText(string.format("|cff%02x%02x%02x", floor(r * 255), floor(g * 255), floor(b * 255)) .. d.count .. "|r")
-  if row.sel then row.sel:Hide() end
+  row.right:SetText(ui.quiet(true) .. d.count .. "|r")
+  row.picked = false
 end
 
 function ui.toggleHeader(w, d)
   w.collapsed[d.cat] = not w.collapsed[d.cat] or nil
   pcall(ui.render, w)
-end
-
--- The picked row keeps the list's highlight lit.
-function ui.decorateRow(w, row)
-  row.sel = row:CreateTexture(nil, "BACKGROUND")
-  row.sel:SetAllPoints()
-  row.sel:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-  try(row.sel.SetBlendMode, row.sel, "ADD")
-  row.sel:Hide()
 end
 
 -- The remembered pick and left-list choice, loaded once; w.masterKey and w.pickKey name them.
@@ -3433,42 +3437,19 @@ function ui.masterButton(w, i)
   if b then return b end
   b = newFrame("Button", nil, w.frame)
   if not b then return nil end
-  b:SetSize(150, 20)
-  b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 6, -4 - (i - 1) * 21)
-  local L = ui.look()
-  if L then
-    -- as wide as its panel, inside the edges, so the picked fill runs edge to edge
-    b:SetSize(154, 20)
-    b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 3, -4 - (i - 1) * 21)
-    -- the look's hover and picked fill, and its band or underline for a group name
-    ui.lookRow(b)
-    b.headMarks = ui.headingMarks(b, L.sideHeading)
-    b.sel = b:CreateTexture(nil, "BACKGROUND")
-  else
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    try(hl.SetBlendMode, hl, "ADD")
-    b.sel = b:CreateTexture(nil, "BACKGROUND")
-    b.sel:SetAllPoints()
-    b.sel:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    try(b.sel.SetBlendMode, b.sel, "ADD")
-  end
+  -- as wide as its panel, inside the edges, so the picked fill runs edge to edge
+  b:SetSize(154, 20)
+  ui.lookRow(b)
+  b.headMarks = ui.headingMarks(b, ui.LOOK.sideHeading)
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetSize(18, 18)
-  b.icon:SetPoint("LEFT", b, "LEFT", 2, 0)
+  b.icon:SetPoint("LEFT", b, "LEFT", 6, 0)
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
   b.text:SetWidth(96)
   b.text:SetJustifyH("LEFT")
   try(b.text.SetWordWrap, b.text, false)
   b.count = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  b.count:SetPoint("RIGHT", b, "RIGHT", -4, 0)
-  if L then
-    b.icon:SetPoint("LEFT", b, "LEFT", 6, 0)
-    b.count:SetPoint("RIGHT", b, "RIGHT", -7, 0)
-    b.count:SetTextColor(ui.quiet())
-  end
+  b.count:SetPoint("RIGHT", b, "RIGHT", -7, 0)
   b:SetScript("OnClick", function(self)
     if self.head then return end
     w.master, w.offset = self.value, 0
@@ -3481,41 +3462,44 @@ function ui.masterButton(w, i)
 end
 
 -- the left list: { { value (nil for All), label, icon, count, tip, tipText } }, and group headings { head = true,
--- label, count (any text) } in gold, not clickable
+-- label, count (any text) }, not clickable, with a little room above them
+ui.MASTER_GAP = 8
 function ui.drawMaster(w, entries)
+  local y = -4
   for i, m in ipairs(entries) do
     local b = ui.masterButton(w, i)
     if b then
       b.value, b.head, b.tip, b.tipText = m.value, m.head, m.tip, m.tipText
+      if m.head and i > 1 then y = y - ui.MASTER_GAP end
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 3, y)
+      y = y - 21
+      b.picked = not m.head and m.value == w.master
+      b.text:ClearAllPoints()
+      b.text:SetText(m.label)
       if m.head then
+        -- a group's name is a label for the rows under it, not one of them: quiet, at the icons' edge, underlined
         b.icon:SetTexture(nil)
-        b.text:SetText(m.label)
-        b.text:SetTextColor(gameColor("NORMAL"))
+        b.text:SetPoint("LEFT", b, "LEFT", 6, 0)
+        b.text:SetTextColor(ui.quiet())
         b.count:SetText(tostring(m.count or ""))
-        b.sel:Hide()
         try(b.Disable, b)
       else
         try(b.Enable, b)
         b.icon:SetTexture(m.icon or QUESTION_ICON)
-        b.text:SetText(m.label)
-        b.text:SetTextColor(gameColor(m.value == w.master and "NORMAL" or "HIGHLIGHT"))
+        b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+        b.text:SetTextColor(gameColor(b.picked and "NORMAL" or "HIGHLIGHT"))
         b.count:SetText(tostring(m.count or 0))
-        if m.value == w.master then b.sel:Show() else b.sel:Hide() end
       end
-      if b.pickFill then
-        ui.markRow(b, false, not m.head and m.value == w.master, false)
-        -- a group's name is a label for the rows under it, not one of them: quiet, at the icons' edge, underlined
-        ui.placeHeadingMarks(b.headMarks, b, m.head and true or false, 6, 0, 147, 19)
-        b.text:ClearAllPoints()
-        if m.head then
-          b.text:SetPoint("LEFT", b, "LEFT", 6, 0)
-          b.text:SetTextColor(ui.quiet())
-        else
-          b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
-        end
-        -- the picked row's count as bright as its name's neighbours, to read on the picked fill
-        if not m.head and m.value == w.master then b.count:SetTextColor(gameColor("HIGHLIGHT")) else b.count:SetTextColor(ui.quiet()) end
+      -- the picked row's count as bright as its name's neighbours, to read on the picked fill
+      if b.picked then
+        b.count:SetTextColor(gameColor("HIGHLIGHT"))
+        b.text:SetText(ui.legibleText(m.label, ui.LOOK.pick))
+      else
+        b.count:SetTextColor(ui.quiet())
       end
+      ui.markRow(b, false, false)
+      ui.placeHeadingMarks(b.headMarks, b, m.head and true or false, 6, 0, 147, 19)
       b:Show()
     end
   end
@@ -3533,12 +3517,17 @@ ui.DETAIL_ICON = 18 -- an icon button's size
 ui.WHISPER_ICON = "Interface\\GossipFrame\\GossipGossipIcon"
 ui.MAIL_ICON = "Interface\\Icons\\INV_Letter_15" -- the letter on the minimap's mail notice
 function ui.makeDetail(w, host)
-  local d = { x = w.detailX or (w.width - 238), offset = 0, lines = {} }
+  local d = { x = w.width - 236, offset = 0, lines = {} }
   w.detail = d
+  -- the icon and title centred in the card's header band, the icon in a thin bronze frame
   d.icon = newFrame("Button", nil, host)
   if d.icon then
     d.icon:SetSize(37, 37)
-    d.icon:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, -4)
+    d.icon:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, -7)
+    local edge = d.icon:CreateTexture(nil, "BACKGROUND")
+    edge:SetPoint("TOPLEFT", d.icon, "TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", d.icon, "BOTTOMRIGHT", 1, -1)
+    ui.paint(edge, ui.LOOK.detail.bandRule)
     d.icon.tex = d.icon:CreateTexture(nil, "ARTWORK")
     d.icon.tex:SetAllPoints()
     local hl = d.icon:CreateTexture(nil, "HIGHLIGHT")
@@ -3554,25 +3543,11 @@ function ui.makeDetail(w, host)
     d.icon:SetScript("OnClick", function() if d.top and d.top.link and shiftDown() then linkInChat(d.top.link) end end)
   end
   d.name = host:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  d.name:SetPoint("TOPLEFT", host, "TOPLEFT", d.x + 45, -5)
-  d.name:SetWidth(185)
   d.name:SetJustifyH("LEFT")
-  d.sub = host:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  d.sub = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   d.sub:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -3)
-  d.sub:SetWidth(185)
   d.sub:SetJustifyH("LEFT")
-  local L = ui.look()
-  if L then
-    -- centred in the card's header band, the icon in a thin bronze frame
-    if d.icon then
-      d.icon:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, -7)
-      local edge = d.icon:CreateTexture(nil, "BACKGROUND")
-      edge:SetPoint("TOPLEFT", d.icon, "TOPLEFT", -1, 1)
-      edge:SetPoint("BOTTOMRIGHT", d.icon, "BOTTOMRIGHT", 1, -1)
-      ui.paint(edge, L.detail.bandRule)
-    end
-    d.sub:SetTextColor(L.subtitle[1], L.subtitle[2], L.subtitle[3])
-  end
+  d.sub:SetTextColor(ui.LOOK.subtitle[1], ui.LOOK.subtitle[2], ui.LOOK.subtitle[3])
   d.wheel = newFrame("Frame", nil, host)
   if d.wheel then
     try(d.wheel.EnableMouseWheel, d.wheel, true)
@@ -3596,8 +3571,7 @@ function ui.makeDetail(w, host)
       button = ui.stockButton(host, 18) }
     l.icon:SetSize(16, 16)
     l.text:SetJustifyH("LEFT")
-    try(l.text.SetWordWrap, l.text, false)
-    l.marks = ui.look() and ui.headingMarks(host, ui.look().heading) or nil
+    l.marks = ui.headingMarks(host, ui.LOOK.heading)
     l.a:SetWidth(30)
     l.a:SetJustifyH("RIGHT")
     l.b:SetWidth(30)
@@ -3614,23 +3588,22 @@ function ui.makeDetail(w, host)
       function(self) if self.spec and self.spec.onClick and self:IsEnabled() then pcall(self.spec.onClick) end end)
     d.lines[i] = l
   end
-  d.none = host:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  d.none:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, -10)
-  -- a look's lines wrap: one unseen line of the body's font measures how tall a line's text is at its width
-  if ui.look() then
-    d.measure = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    d.measure:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, 400)
-    d.measure:SetJustifyH("LEFT")
-    try(d.measure.SetWordWrap, d.measure, true)
-    d.measure:SetAlpha(0)
-  end
+  -- with nothing picked: why, in the title band like the line under a title
+  d.none = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  d.none:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, -20)
+  d.none:SetTextColor(ui.LOOK.subtitle[1], ui.LOOK.subtitle[2], ui.LOOK.subtitle[3])
+  -- the lines wrap: one unseen line of the body's font measures how tall a line's text is at its width
+  d.measure = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  d.measure:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, 400)
+  d.measure:SetJustifyH("LEFT")
+  try(d.measure.SetWordWrap, d.measure, true)
+  d.measure:SetAlpha(0)
 end
 
--- A look's detail lines: a heading is taller, with room above it unless it's first; a line whose text runs past its
--- width wraps (up to three lines) and is as tall as that.
+-- The detail's lines: a heading is taller, with room above it unless it's first; a line whose text runs past its
+-- width wraps (up to three lines) and is as tall as that. Its height, and how much of that is the room above.
 ui.DETAIL_HEAD_H, ui.DETAIL_HEAD_GAP, ui.DETAIL_WRAP_LINES = 20, 8, 3
 function ui.detailLineHeight(d, spec, first, width)
-  if not d.measure then return 20, 0 end
   if spec.head then
     local gap = first and 0 or ui.DETAIL_HEAD_GAP
     return gap + ui.DETAIL_HEAD_H + 3, gap -- and a little room under its band
@@ -3663,32 +3636,35 @@ function ui.drawDetail(w, top, none)
   local lines = top and top.lines or {}
   if top then
     if d.icon then d.icon.tex:SetTexture(top.icon or QUESTION_ICON) end
-    d.name:SetText(top.name or "")
-    -- a look's title: the large font when the name fits on its line, else the normal one
-    if d.measure then
-      try(d.name.SetFontObject, d.name, GameFontNormalLarge)
-      local long = num(try(d.name.GetStringWidth, d.name), 0) > 185
-      if long then try(d.name.SetFontObject, d.name, GameFontNormal) end
-      d.name:SetPoint("TOPLEFT", w.frame, "TOPLEFT", d.x + 46, long and -11 or -9)
-    end
-    local c = top.color
-    if c then d.name:SetTextColor(ui.legible(c[1], c[2], c[3], ui.look() and ui.look().detail.band))
-    else d.name:SetTextColor(gameColor("HIGHLIGHT")) end
+    local c, band, width = top.color, ui.LOOK.detail.band, 182
+    d.name:SetText(ui.legibleText(top.name, band))
     d.sub:SetText(top.sub or "")
+    -- the name in the large font when it and the line under it each fit on one line; else in the normal font, the one
+    -- that's too long on two lines (both: the name), centred in the band either way
+    try(d.name.SetFontObject, d.name, GameFontNormalLarge)
+    local subLong = ui.fullWidth(d.sub, width) > width
+    local large = not subLong and ui.fullWidth(d.name, width) <= width
+    if not large then try(d.name.SetFontObject, d.name, GameFontNormal) end
+    -- (a new font brings its own colour)
+    if c then d.name:SetTextColor(ui.legible(c[1], c[2], c[3], band)) else d.name:SetTextColor(gameColor("HIGHLIGHT")) end
+    local nameLong = ui.fullWidth(d.name, width) > width
+    try(d.name.SetWordWrap, d.name, nameLong)
+    try(d.sub.SetWordWrap, d.sub, subLong and not nameLong)
+    local h = (large and 18 or nameLong and 30 or 15) + 3 + ((subLong and not nameLong) and 24 or 12)
+    d.name:SetPoint("TOPLEFT", w.frame, "TOPLEFT", d.x + 46, -3 - floor((45 - h) / 2))
   end
-  local L = d.measure and ui.look()
-  local x, y = d.x, L and -54 or -50
+  local x, y = d.x, -54
   local avail = w.height - 30 + y -- the lines' room, in pixels
-  local aX = L and 60 or 54 -- column a's right edge, left of R (a look leaves room for "Has" beside "Wants")
+  local aX = 60 -- column a's right edge, left of R, with room for "Has" beside "Wants"
   -- the text's left edge and width on a line whose buttons end at R
   local function textBox(spec, R)
     local btn = spec.button
     local bw = btn and (btn.icon and ui.DETAIL_ICON or btn.width or 58) or 0
     local tx = x + (spec.icon and 22 or 0)
-    local textRight = spec.a and (R - aX - 34) or spec.b and (R - 22 - 34) or btn and (R - bw - 4) or (R + 2)
+    local textRight = spec.a and (R - aX - 32) or spec.b and (R - 22 - 34) or btn and (R - bw - 4) or (R + 2)
     return tx, textRight - tx
   end
-  -- each line's height and the room above it (20 and none, but for a look's headings and wrapped lines)
+  -- each line's height and the room above it
   local function heights(R)
     local hs, gaps = {}, {}
     for i, spec in ipairs(lines) do
@@ -3720,11 +3696,10 @@ function ui.drawDetail(w, top, none)
   while maxOffset < #hs and fits(hs, maxOffset + 1) < #hs - maxOffset do maxOffset = maxOffset + 1 end
   d.offset = math.max(0, math.min(d.offset, maxOffset))
   local room = math.max(1, math.min(#d.lines, fits(hs, d.offset + 1)))
-  local span = L and avail or math.max(1, math.min(#d.lines, floor(avail / 20))) * 20
   if d.wheel then
     d.wheel:ClearAllPoints()
     d.wheel:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, y)
-    d.wheel:SetSize(232, span)
+    d.wheel:SetSize(232, avail)
   end
   if d.scroll then
     d.drawing = true
@@ -3734,7 +3709,7 @@ function ui.drawDetail(w, top, none)
     if over then
       d.scroll:ClearAllPoints()
       d.scroll:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x + 218, y)
-      d.scroll:SetHeight(span)
+      d.scroll:SetHeight(avail)
       d.scroll:Show()
     else
       d.scroll:Hide()
@@ -3746,7 +3721,7 @@ function ui.drawDetail(w, top, none)
     local ly = cursor - (spec and gaps[d.offset + i] or 0) -- the line's top, under any room above a heading
     cursor = cursor - (spec and hs[d.offset + i] or 20)
     ui.placeHeadingMarks(l.marks, w.frame, spec and spec.head, x - 7, ly, R + 5, ui.DETAIL_HEAD_H) -- edge to edge
-    if L and spec then
+    if spec then
       -- headings in the normal (larger) font; the rest wraps
       try(l.text.SetFontObject, l.text, spec.head and GameFontNormal or GameFontHighlightSmall)
       try(l.text.SetWordWrap, l.text, not spec.head)
@@ -3767,13 +3742,13 @@ function ui.drawDetail(w, top, none)
         l.icon:SetTexture(spec.icon)
       end
       l.text:ClearAllPoints()
-      l.text:SetPoint("TOPLEFT", w.frame, "TOPLEFT", tx, ly - ((L and spec.head) and 3 or 4))
+      l.text:SetPoint("TOPLEFT", w.frame, "TOPLEFT", tx, ly - (spec.head and 3 or 4))
       local bw = btn and (iconBtn and ui.DETAIL_ICON or btn.width or 58) or 0
       -- the text runs up to the first thing on its right: column a, else b, else the button
       local _, tw = textBox(spec, R)
       l.text:SetWidth(tw)
       l.text:SetText(spec.text or "")
-      if L and not spec.head and spec.color == "GRAY" then l.text:SetTextColor(ui.quiet())
+      if spec.color == "GRAY" then l.text:SetTextColor(ui.quiet())
       else l.text:SetTextColor(gameColor(spec.head and "NORMAL" or spec.color or "HIGHLIGHT")) end
       -- a and b right-aligned, leaving room on their right for an icon button
       for _, col in ipairs({ { l.a, spec.a, R - aX }, { l.b, spec.b, R - 22 } }) do
@@ -3794,10 +3769,11 @@ function ui.drawDetail(w, top, none)
         if off then iconBtn:Disable() else iconBtn:Enable() end
         try(iconBtn.icon.SetDesaturated, iconBtn.icon, off)
         iconBtn.icon:SetAlpha(off and 0.4 or 1)
-        if L then
-          -- the Whisper bubble is pure white in the game's art, louder than the names beside it: tinted to the card
-          local c = btn.icon == ui.WHISPER_ICON and L.icon or { 1, 1, 1 }
-          iconBtn.icon:SetVertexColor(c[1], c[2], c[3])
+        -- the Whisper bubble is pure white in the game's art, louder than the names beside it: tinted to the card
+        if btn.icon == ui.WHISPER_ICON then
+          iconBtn.icon:SetVertexColor(ui.LOOK.icon[1], ui.LOOK.icon[2], ui.LOOK.icon[3])
+        else
+          iconBtn.icon:SetVertexColor(1, 1, 1)
         end
       elseif l.button and btn then
         l.button.spec = btn
@@ -3969,7 +3945,6 @@ function bankWindow.build(w)
 end
 
 function bankWindow.decorate(w, row)
-  ui.decorateRow(w, row)
   row.slots = {}
 end
 
@@ -4067,7 +4042,7 @@ function bankWindow.fill(w, row, d)
     row.label:Hide()
     row.right:SetText("")
     ui.fillCells(w, row, nil)
-    row.sel:Hide()
+    row.picked = false
     for i, e in ipairs(d.slots) do
       local b = bankWindow.slot(w, row, i)
       if b then bankWindow.fillSlot(w, b, e) end
@@ -4083,7 +4058,7 @@ function bankWindow.fill(w, row, d)
   row.label:SetTextColor(itemQualityColor(d.id))
   row.right:SetText("")
   ui.fillCells(w, row, ui.itemCells(d.id, tostring(d.count)))
-  if w.pick == d.key then row.sel:Show() else row.sel:Hide() end
+  row.picked = w.pick == d.key
 end
 
 -- What a bank item sorts by (Count: how many).
@@ -4129,19 +4104,27 @@ function bankWindow.askText(id, name)
 end
 
 -- The picked item on the right.
--- One of your own items: where it is, character by character ("Kettle: Bags 4, Bank 10"), and the total.
+-- One of your own items: each character's count and where it is ("Bags 4, Bank 10"), and the total.
 function bankWindow.describeMine(w, e)
   if not e then return nil end
-  local lines, order, by = {}, {}, {}
+  local lines, order, by = { { head = true, text = "Yours", b = "Count" } }, {}, {}
   for _, p in ipairs(e.where) do
-    if not by[p.owner] then
-      by[p.owner] = {}
-      order[#order + 1] = p.owner
+    local o = by[p.owner]
+    if not o then
+      o = { name = p.owner, n = 0, where = {} }
+      by[p.owner] = o
+      order[#order + 1] = o
     end
-    table.insert(by[p.owner], p.tab .. " " .. p.count)
+    o.n = o.n + p.count
+    o.where[#o.where + 1] = p.tab .. " " .. p.count
   end
-  for _, owner in ipairs(order) do lines[#lines + 1] = { text = owner .. ": " .. table.concat(by[owner], ", ") } end
-  if #e.where > 1 then lines[#lines + 1] = { text = "Total", a = tostring(e.count), color = "NORMAL" } end
+  local personal = initDB().personal
+  for _, o in ipairs(order) do
+    local rec = type(personal) == "table" and personal[o.name]
+    lines[#lines + 1] = { text = ui.nameHex(type(rec) == "table" and rec.class) .. o.name .. "|r", b = tostring(o.n) }
+    lines[#lines + 1] = { text = "  " .. table.concat(o.where, ", "), color = "GRAY" }
+  end
+  if #order > 1 then lines[#lines + 1] = { text = "Total", b = tostring(e.count), color = "NORMAL" } end
   return { item = e.id, icon = itemIcon(e.id), name = e.name, color = { itemQualityColor(e.id) }, link = itemLink(e.id),
     sub = ui.category(e.id, e.name), lines = lines }
 end
@@ -4149,7 +4132,7 @@ end
 function bankWindow.describe(w, e)
   local bank = w.bank
   if not (e and bank) then return nil end
-  local lines = {}
+  local lines = { { head = true, text = "In the guild bank", b = "Count" } }
   local all = {}
   for _, t in ipairs(bank.tabs) do
     for _, it in ipairs(type(t) == "table" and type(t.items) == "table" and t.items or {}) do
@@ -4159,26 +4142,29 @@ function bankWindow.describe(w, e)
   local total = 0
   for _, p in ipairs(all) do
     total = total + p.count
-    lines[#lines + 1] = { text = p.tab, a = tostring(p.count) }
+    lines[#lines + 1] = { text = p.tab, b = tostring(p.count) }
   end
-  if #all > 1 then lines[#lines + 1] = { text = "Total", a = tostring(total), color = "NORMAL" } end
-  lines[#lines + 1] = { text = "Updated " .. ago(bank.updated), color = "GRAY" }
-  lines[#lines + 1] = { text = "by " .. str(bank.by), color = "GRAY" }
+  if #all > 1 then lines[#lines + 1] = { text = "Total", b = tostring(total), color = "NORMAL" } end
+  lines[#lines + 1] = { text = "Updated " .. ago(bank.updated) .. " by " .. str(bank.by), color = "GRAY" }
+  local changes = {}
   local prev = type(bank.prev) == "table" and type(bank.prev.counts) == "table" and bank.prev or nil
   if prev then
     local diff = total - num(prev.counts[e.id], 0)
     if diff ~= 0 then
-      lines[#lines + 1] = { text = (diff > 0 and "+" or "") .. diff .. " since " .. ago(prev.updated), color = diff > 0 and "GREEN" or "GRAY" }
+      changes[1] = { text = (diff > 0 and "+" or "") .. diff .. " since " .. ago(prev.updated), color = diff > 0 and "GREEN" or "GRAY" }
     end
   end
   local log = type(bank.log) == "table" and bank.log[e.id]
   for _, l in ipairs(type(log) == "table" and log or {}) do
-    lines[#lines + 1] = { text = str(l.who) .. " " .. (l.kind == "withdraw" and "-" or "+") .. num(l.count, 1), color = "GRAY" }
+    changes[#changes + 1] = { text = str(l.who), b = (l.kind == "withdraw" and "-" or "+") .. num(l.count, 1) }
   end
+  if #changes > 0 then lines[#lines + 1] = { head = true, text = "Changes" } end
+  for _, l in ipairs(changes) do lines[#lines + 1] = l end
   local keeper = bankWindow.keeper(bank)
   -- a bank alt is asked by mail (a Tithe ask of the guild bank, in their Tithes to send); a guild bank's keeper by whisper
   local byMail = bank.source == "alt" and ns.tithe and ns.tithe.bankAskButton
-  lines[#lines + 1] = { text = keeper, color = "GRAY", button = byMail and ns.tithe.bankAskButton(w, e.id)
+  lines[#lines + 1] = { head = true, text = "Want some?" }
+  lines[#lines + 1] = { text = keeper, button = byMail and ns.tithe.bankAskButton(w, e.id)
     or { label = "Ask", enabled = keeper ~= "" and keeper ~= readName(), tip = "Whispers " .. keeper .. " for one.",
       onClick = function() chatLine("WHISPER", keeper, bankWindow.askText(e.id, e.name)) end } }
   return { item = e.id, icon = itemIcon(e.id), name = e.name, color = { itemQualityColor(e.id) }, link = itemLink(e.id),
@@ -4406,7 +4392,9 @@ function craftsWindow.build(w)
   end
   local view = asks.view()
   out.masters[1] = { value = asks.REQ, label = "Requests", count = #view.forYou, icon = craftsWindow.REQUEST_ICON }
-  out.masters[2] = { value = nil, label = "All", count = counts.All, icon = craftsWindow.ALL_ICON }
+  -- asking and looking up are two jobs: the recipes under a heading of their own
+  out.masters[2] = { head = true, label = "Recipes" }
+  out.masters[3] = { value = nil, label = "All", count = counts.All, icon = craftsWindow.ALL_ICON }
   for _, p in ipairs(idx.profs) do
     out.masters[#out.masters + 1] = { value = p, label = p, count = counts[p], icon = craftsWindow.profIcon(p) }
   end
@@ -4430,8 +4418,6 @@ local function recipeIcon(e)
   return (e.item and itemIcon(e.item)) or (e.id and spellIcon(e.id)) or QUESTION_ICON
 end
 
-craftsWindow.decorate = ui.decorateRow
-
 function craftsWindow.fill(w, row, d)
   if d.header then
     row.label:SetWidth(w.nameWidth)
@@ -4451,8 +4437,8 @@ function craftsWindow.fill(w, row, d)
   if e.item then row.label:SetTextColor(itemQualityColor(e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
   row.right:SetText("")
   ui.fillCells(w, row, ui.itemCells(e.item,
-    (d.on and ONLINE_ICON or "") .. gameColor(d.on and "HIGHLIGHT" or "GRAY", true) .. #d.who .. "|r"))
-  if w.pick == e.key then row.sel:Show() else row.sel:Hide() end
+    (d.on and ONLINE_ICON or "") .. (d.on and gameColor("HIGHLIGHT", true) or ui.quiet(true)) .. #d.who .. "|r"))
+  row.picked = w.pick == e.key
 end
 
 -- What a recipe sorts by: its made item's rarity or level, or how many can make it.
@@ -4506,7 +4492,7 @@ function craftsWindow.describe(w, e)
     for _, g in ipairs(reagents) do
       local n = (g.item and itemName(g.item)) or str(g.name)
       lines[#lines + 1] = { icon = (g.item and itemIcon(g.item)) or QUESTION_ICON,
-        text = n .. (num(g.count, 1) > 1 and (gameColor("GRAY", true) .. " x" .. g.count .. "|r") or "") }
+        text = n .. (num(g.count, 1) > 1 and (ui.quiet(true) .. " x" .. g.count .. "|r") or "") }
     end
   end
   -- this character's request for it, if any: its state and Cancel; else Request by the crafters (when someone
@@ -4530,7 +4516,7 @@ function craftsWindow.describe(w, e)
   local ask = "Could you make " .. (recipeLink(e) or ui.itemText(nil, recipeName(e)))
     .. ((asked and num(mine.qty, 1) > 1) and (" x" .. mine.qty) or "")
   for _, c in ipairs(craftsWindow.who(e, onlineNames(), ui.crafts and ui.crafts.groups or {})) do
-    local color = c.online and classHex(c.class) or gameColor(c.via and "HIGHLIGHT" or "GRAY", true)
+    local color = c.online and ui.nameHex(c.class) or c.via and gameColor("HIGHLIGHT", true) or ui.quiet(true)
     local lvl = craftsWindow.level(c.name)
     lines[#lines + 1] = { text = ((c.online or c.via) and ONLINE_ICON or "") .. color .. c.name .. "|r",
       a = lvl and tostring(lvl) or "", b = tostring(c.skill), crafter = c,
@@ -4551,9 +4537,12 @@ function craftsWindow.make(w, host)
     pcall(ui.render, w)
   end, "Only recipes someone online can make (on Requests: whoever asked is online).")
   ui.makeSortHeaders(w, host, "Crafters", "Most crafters first; again for fewest first.", 418)
-  w.newRequest = ui.button(host, w.left + 2, -28, 110, "New request", function() craftsWindow.openWizard(w, nil) end,
+  w.newRequest = ui.button(host, w.left + 2, -27, 110, "New request", function() craftsWindow.openWizard(w, nil) end,
     "Ask the guild's crafters for something: pick a recipe, who makes it, and how many.")
-  if w.newRequest then w.newRequest:Hide() end
+  if w.newRequest then
+    w.newRequest:SetHeight(20) -- where the column labels are on the other lists, clear of the line under them
+    w.newRequest:Hide()
+  end
   host:HookScript("OnShow", function() if w.wizard then w.wizard:Hide() end end)
 end
 
@@ -4642,11 +4631,11 @@ end
 function craftsWindow.fillRequest(w, row, d)
   local r = d.req
   row.label:SetWidth(w.nameWidth - 70)
-  row.label:SetText(d.name .. (num(r.qty, 1) > 1 and (gameColor("GRAY", true) .. " x" .. r.qty .. "|r") or "")
+  row.label:SetText(d.name .. (num(r.qty, 1) > 1 and (ui.quiet(true) .. " x" .. r.qty .. "|r") or "")
     .. (r.mats and (" " .. craftsWindow.MATS_ICON) or ""))
-  if d.others then row.label:SetTextColor(gameColor("GRAY"))
+  if d.others then row.label:SetTextColor(ui.quiet())
   elseif d.e.item then row.label:SetTextColor(itemQualityColor(d.e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
-  local gray = gameColor("GRAY", true)
+  local gray = ui.quiet(true)
   local right
   if r.state == "done" then
     right = gray .. ((asks.thanked and asks.thanked(d.id, r)) and "thanked|r" or ("made by|r " .. str(r.claimer)))
@@ -4657,16 +4646,16 @@ function craftsWindow.fillRequest(w, row, d)
   elseif d.others then
     right = gray .. "to " .. str(r.to) .. "|r"
   else
-    right = (d.on and ONLINE_ICON or "") .. classHex(r.class) .. r.asker .. "|r " .. gray .. craftsWindow.shortAgo(r.created) .. "|r"
+    right = (d.on and ONLINE_ICON or "") .. ui.nameHex(r.class) .. r.asker .. "|r " .. gray .. craftsWindow.shortAgo(r.created) .. "|r"
   end
   row.right:SetText(right)
-  if w.reqPick == d.key then row.sel:Show() else row.sel:Hide() end
+  row.picked = w.reqPick == d.key
 end
 
 -- What a request says, for its row's tooltip and the detail: who asked when, how many, mats, who's on it.
 function craftsWindow.requestFacts(r)
   return {
-    "Asked by " .. classHex(r.class) .. r.asker .. "|r, " .. ago(r.created),
+    "Asked by " .. ui.nameHex(r.class) .. r.asker .. "|r, " .. ago(r.created),
     num(r.qty, 1) .. (r.mats and ", has the mats" or ", needs the mats"),
     r.claimer and (r.claimer .. (r.state == "done" and " made it" or " will make it")) or "Nobody on it yet",
   }
@@ -4689,7 +4678,7 @@ function craftsWindow.describeRequest(w, d)
   local online = onlineNames()
   local facts = craftsWindow.requestFacts(r)
   local lines = {}
-  local asker = (online[r.asker] and ONLINE_ICON or "") .. classHex(r.class) .. r.asker .. "|r"
+  local asker = (online[r.asker] and ONLINE_ICON or "") .. ui.nameHex(r.class) .. r.asker .. "|r"
   -- the whisper Whisper writes: an offer when you can make it, else a start on a question
   local it = (recipeLink(e) or ui.itemText(nil, d.name)) .. (num(r.qty, 1) > 1 and (" x" .. r.qty) or "")
   local canMake = false
@@ -4807,24 +4796,17 @@ local function wizRow(p, i)
   if row then return row end
   row = newFrame("Button", nil, p)
   if not row then return nil end
-  row:SetSize(craftsWindow.WIZ_W - 20, craftsWindow.WIZ_ROW)
-  row.sel = row:CreateTexture(nil, "BACKGROUND")
-  row.sel:SetAllPoints()
-  row.sel:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-  try(row.sel.SetBlendMode, row.sel, "ADD")
-  row.sel:Hide()
-  local hl = row:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-  try(hl.SetBlendMode, hl, "ADD")
+  row:SetSize(craftsWindow.WIZ_W - 16, craftsWindow.WIZ_ROW)
+  ui.lookRow(row)
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(16, 16)
-  row.icon:SetPoint("LEFT", row, "LEFT", 1, 0)
+  row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
   row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   row.text:SetJustifyH("LEFT")
   try(row.text.SetWordWrap, row.text, false)
+  row.label = row.text -- (ui.markRow's name for it)
   row.right = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  row.right:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+  row.right:SetPoint("RIGHT", row, "RIGHT", -6, 0)
   row.right:SetJustifyH("RIGHT")
   row:SetScript("OnClick", function(self) if self.pick then pcall(self.pick) end end)
   row:SetScript("OnEnter", function(self)
@@ -4862,11 +4844,9 @@ function craftsWindow.wizMake(w)
   p.w, p.rows, p.H = w, {}, H
   p.title:SetText("New request")
   p:HookScript("OnHide", hideTooltip) -- a tooltip of one of its buttons goes with it
-  -- solid behind it, so the detail pane it covers never shows through
-  local bg = p:CreateTexture(nil, "BACKGROUND", nil, -8)
-  bg:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -4)
-  bg:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -4, 4)
-  setColor(bg, 0.03, 0.03, 0.05, 1)
+  -- the recipes and crafters are a list to read: dark under them, as the window's lists are (shown on those steps)
+  p.listBack = p:CreateTexture(nil, "BACKGROUND", nil, -5)
+  ui.paint(p.listBack, ui.LOOK.list.fill)
   try(p.EnableMouseWheel, p, true)
   p:SetScript("OnMouseWheel", function(_, delta) craftsWindow.wizScroll(w, -delta * 3) end)
   -- the step strip: 1 Recipe, 2 Crafter, 3 Details (a step already reached can be clicked)
@@ -4874,7 +4854,7 @@ function craftsWindow.wizMake(w)
   for i, label in ipairs(craftsWindow.STEPS) do
     local b = newFrame("Button", nil, p)
     b:SetSize(72, 16)
-    b:SetPoint("TOPLEFT", p, "TOPLEFT", 10 + (i - 1) * 76, -26)
+    b:SetPoint("TOPLEFT", p, "TOPLEFT", 12 + (i - 1) * 76, -30)
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     b.text:SetPoint("LEFT", b, "LEFT", 0, 0)
     b.text:SetText(i .. " " .. label)
@@ -4886,14 +4866,14 @@ function craftsWindow.wizMake(w)
   end
   p.line = p:CreateTexture(nil, "ARTWORK")
   p.line:SetSize(W - 20, 1)
-  p.line:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -44)
-  setColor(p.line, 0.6, 0.5, 0.2, 0.6)
+  p.line:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -48)
+  ui.paint(p.line, ui.LOOK.divider)
   -- step 1: search and the professions
-  p.search = newFrame("EditBox", nil, p, "SearchBoxTemplate") or ui.inputBox(p, 14, -50, W - 30, 40, "Recipe names.", "Search")
+  p.search = newFrame("EditBox", nil, p, "SearchBoxTemplate") or ui.inputBox(p, 14, -54, W - 30, 40, "Recipe names.", "Search")
   if p.search then
     p.search:ClearAllPoints()
     p.search:SetSize(W - 30, 20)
-    p.search:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -50)
+    p.search:SetPoint("TOPLEFT", p, "TOPLEFT", 16, -54)
     try(p.search.SetAutoFocus, p.search, false)
     local function changed()
       local s = w.wiz
@@ -4905,14 +4885,14 @@ function craftsWindow.wizMake(w)
   end
   p.profs = {}
   -- step 2: the note when nobody's online
-  p.nobody = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  p.nobody:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -50)
+  p.nobody = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
+  p.nobody:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -54)
   p.nobody:SetWidth(W - 24)
   p.nobody:SetJustifyH("LEFT")
   p.nobody:SetText("Nobody online now: they'll see it when they log in.")
   -- step 3: how many (- and +), I have mats, a note, the summary
-  p.qtyLabel = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  p.qtyLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -60)
+  p.qtyLabel = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.qtyLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -61)
   p.qtyLabel:SetText("How many")
   local function setQty(v)
     local s = w.wiz
@@ -4937,7 +4917,7 @@ function craftsWindow.wizMake(w)
   p.mats = ui.check(p, 10, -84, "I have mats", function(on)
     if w.wiz then w.wiz.mats = on pcall(craftsWindow.wizSummaryDraw, w) end
   end, "You'll send or bring the materials.")
-  p.noteLabel = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.noteLabel = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   p.noteLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -116)
   p.noteLabel:SetText("Note")
   p.note = ui.inputBox(p, 16, -132, W - 32, Sync and Sync.NOTE_MAX or 60, "Optional, a few words: crafters see it on the request.", "Note")
@@ -4946,7 +4926,7 @@ function craftsWindow.wizMake(w)
       if user and w.wiz then w.wiz.note = str(try(self.GetText, self)) end
     end)
   end
-  p.summary = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  p.summary = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   p.summary:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 40)
   p.summary:SetWidth(W - 24)
   p.summary:SetJustifyH("LEFT")
@@ -4974,7 +4954,7 @@ function craftsWindow.wizProf(p, i, prof)
       pcall(craftsWindow.wizDraw, p.w)
     end)
     if not b then return nil end
-    b:SetPoint("TOPLEFT", p, "TOPLEFT", 12 + (i - 1) * 19, -74)
+    b:SetPoint("TOPLEFT", p, "TOPLEFT", 12 + (i - 1) * 19, -78)
     p.profs[i] = b
   end
   b.prof = prof
@@ -4998,15 +4978,16 @@ function craftsWindow.wizDraw(w)
   if s.key and not e then s.key, s.step = nil, 1 end
   s.reached = math.max(num(s.reached, 1), s.step)
   for i, b in ipairs(p.steps) do
-    local color = i == s.step and "NORMAL" or (i <= s.reached and (i == 1 or s.key)) and "HIGHLIGHT" or "GRAY"
-    b.text:SetTextColor(gameColor(color))
+    if i == s.step then b.text:SetTextColor(gameColor("NORMAL"))
+    elseif i <= s.reached and (i == 1 or s.key) then b.text:SetTextColor(gameColor("HIGHLIGHT"))
+    else b.text:SetTextColor(ui.quiet()) end
   end
   local function show(f, on) if f then if on then f:Show() else f:Hide() end end end
   show(p.search, s.step == 1)
   for _, b in ipairs(p.profs) do b:Hide() end
   for _, f in ipairs({ p.qtyLabel, p.minus, p.qty, p.plus, p.mats, p.noteLabel, p.note }) do show(f, s.step == 3) end
   show(p.nobody, false)
-  local items, top = {}, -96
+  local items, top = {}, -102
   if s.step == 1 then
     for i, prof in ipairs(idx.profs) do
       local b = craftsWindow.wizProf(p, i, prof)
@@ -5028,7 +5009,7 @@ function craftsWindow.wizDraw(w)
       for _, c in ipairs(list) do if c.name == s.to then found = true end end
       if not found then s.to = nil end
     end
-    top = anyOn and -52 or -70
+    top = anyOn and -54 or -84 -- (under the note, on its two lines)
     show(p.nobody, not anyOn)
     items[1] = { icon = "Interface\\Icons\\INV_Misc_GroupNeedMore", text = "Anyone who can make it", right = #list .. "",
       sel = s.to == nil, tipTitle = "Anyone who can make it", tipText = "Every crafter who can make it sees it, and gets a notice.",
@@ -5043,8 +5024,8 @@ function craftsWindow.wizDraw(w)
       local lvl = craftsWindow.level(c.name)
       local seen = not c.online and members[c.name] and ui.lastSeen and ui.lastSeen(members[c.name].lastOnline) or nil
       items[#items + 1] = { class = c.class,
-        text = (c.online and ONLINE_ICON or "") .. classHex(c.class) .. c.name .. "|r",
-        right = gameColor("GRAY", true) .. (lvl and (lvl .. " ") or "") .. "|r" .. (num(c.skill, 0) > 0 and c.skill or ""),
+        text = (c.online and ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r",
+        right = ui.quiet(true) .. (lvl and (lvl .. " ") or "") .. "|r" .. (num(c.skill, 0) > 0 and c.skill or ""),
         sel = s.to == c.name, tipTitle = c.name,
         tipText = (lvl and ("Level " .. lvl) or "") .. (num(c.skill, 0) > 0 and (", skill " .. c.skill) or "")
           .. (c.online and "\nOnline" or c.via and ("\nOn " .. c.via .. ", online") or seen and ("\n" .. seen) or "\nOffline"),
@@ -5054,13 +5035,15 @@ function craftsWindow.wizDraw(w)
   -- the rows
   local room = math.max(1, floor((p.H + top - 72) / craftsWindow.WIZ_ROW))
   s.offset = math.max(0, math.min(num(s.offset, 0), #items - room))
+  show(p.listBack, s.step < 3)
+  ui.place(p.listBack, p, 8, top + 1, craftsWindow.WIZ_W - 8, top - room * craftsWindow.WIZ_ROW - 1)
   for i = 1, math.max(room, #p.rows) do
     local spec = i <= room and items[s.offset + i]
     local row = (spec or p.rows[i]) and wizRow(p, i)
     if row then
       if spec then
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", p, "TOPLEFT", 10, top - (i - 1) * craftsWindow.WIZ_ROW)
+        row:SetPoint("TOPLEFT", p, "TOPLEFT", 8, top - (i - 1) * craftsWindow.WIZ_ROW)
         if spec.class then
           ui.classTexture(row.icon, spec.class)
         else
@@ -5068,12 +5051,13 @@ function craftsWindow.wizDraw(w)
           try(row.icon.SetTexCoord, row.icon, 0, 1, 0, 1)
         end
         row.text:ClearAllPoints()
-        row.text:SetPoint("LEFT", row, "LEFT", 20, 0)
-        row.text:SetWidth(craftsWindow.WIZ_W - 82)
+        row.text:SetPoint("LEFT", row, "LEFT", 24, 0)
+        row.text:SetWidth(craftsWindow.WIZ_W - 88)
         row.text:SetText(spec.text)
         if spec.color then row.text:SetTextColor(spec.color[1], spec.color[2], spec.color[3]) else row.text:SetTextColor(gameColor("HIGHLIGHT")) end
         row.right:SetText(spec.right or "")
-        if spec.sel then row.sel:Show() else row.sel:Hide() end
+        row.picked = spec.sel
+        ui.markRow(row, (s.offset + i) % 2 == 0, false)
         row.pick, row.tipTitle, row.tipText = spec.pick, spec.tipTitle, spec.tipText
         row:Show()
       else
@@ -5200,7 +5184,7 @@ ui.STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:14:14|t" -- the m
 ui.WARN = "|TInterface\\DialogFrame\\UI-Dialog-Icon-AlertNew:14:14|t" -- something to do
 local FILE_PATH = "World of Warcraft\\_forever_\\WTF\\Account\\<your account>\\SavedVariables\\FantasyForce.lua"
 
-local siteView = { key = "Site", nameWidth = 300, noFilters = true, noSearch = true, filterTop = -132 }
+local siteView = { key = "Site", nameWidth = 300, noFilters = true, noSearch = true, left = 4, filterTop = -176 }
 
 -- "Open Tailoring once" when a profession's recipes aren't recorded yet, else nil.
 function siteView.hint(p)
@@ -5246,9 +5230,9 @@ function siteView.fill(w, row, r)
   else
     row.icon:SetTexture(nil)
   end
-  row.label:SetText(r.other and (gameColor("GRAY", true) .. r.name .. "|r") or (classHex(r.class) .. r.name .. "|r"))
+  row.label:SetText((r.other and ui.quiet(true) or ui.nameHex(r.class)) .. r.name .. "|r")
   row.right:SetText((#r.missing > 0 and (ui.WARN .. " ") or "") .. (r.main and (ui.STAR .. " ") or "")
-    .. (r.other and gameColor("GRAY", true) or "") .. r.level .. (r.other and "|r" or ""))
+    .. (r.other and ui.quiet(true) or "") .. r.level .. (r.other and "|r" or ""))
 end
 
 function siteView.enter(w, row, r)
@@ -5316,40 +5300,64 @@ local function isOfficer()
 end
 
 function ui.makeSite(page, width, height)
-  local s = {}
+  local s, L, right = { page = page, steps = {} }, ui.LOOK, width - 2
   ui.site = s
   local function line(x, y, w, font)
     local fs = page:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
     fs:SetPoint("TOPLEFT", page, "TOPLEFT", x, y)
-    fs:SetWidth(w)
+    if w then fs:SetWidth(w) end
     fs:SetJustifyH("LEFT")
     return fs
   end
-  line(14, -14, 16, "GameFontNormal"):SetText("1")
-  s.save = ui.button(page, 34, -10, 90, "Save", function()
+  -- a step's card: its number in a cell of the cards' title band, what to do, and how; what to use is put in from x 252
+  local function step(n, title, how)
+    local y = -2 - (n - 1) * (ui.SITE_STEP_H + 4)
+    local c = { y = y, number = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge") }
+    ui.area(page, L.detail, 2, y, right, y - ui.SITE_STEP_H)
+    ui.fill(page, -5, L.detail.band, 3, y - 1, 37, y - ui.SITE_STEP_H + 1)
+    ui.fill(page, -4, L.detail.bandRule, 37, y - 1, 38, y - ui.SITE_STEP_H + 1)
+    c.number:SetPoint("CENTER", page, "TOPLEFT", 20, y - ui.SITE_STEP_H / 2)
+    c.number:SetText(tostring(n))
+    c.title = line(48, y - 8, 196, "GameFontNormal")
+    c.title:SetText(title)
+    c.how = ui.quietText(line(48, y - 25, 196))
+    c.how:SetText(how)
+    s.steps[n] = c
+    return y
+  end
+  local y = step(1, "Save your characters", "Reloads, so the game writes the file.")
+  s.save = ui.button(page, 252, y - 11, 90, "Save", function()
     if not try(ReloadUI) then try(C_UI and C_UI.Reload) end
   end, "Reloads your interface so the game writes the file. It only writes it on reload or logout.")
-  line(14, -44, 16, "GameFontNormal"):SetText("2")
-  s.path = ui.copyBox(page, 40, -40, width - 52,
+  y = step(2, "Find the file", "Ctrl+C copies its path.")
+  s.path = ui.copyBox(page, 256, y - 12, right - 10 - 256,
     "The file to upload. Ctrl+C copies. Your account folder is the only one in WTF\\Account, or the one named after your account.")
   if s.path then s.path.setValue(FILE_PATH) end
-  line(14, -74, 16, "GameFontNormal"):SetText("3")
-  line(34, -76, 150):SetText("Upload it here")
-  s.address = ui.copyBox(page, 190, -70, width - 202,
+  step(3, "Upload it", "Drag it onto My characters.")
+  s.address = ui.copyBox(page, 256, 0, right - 10 - 256,
     "Ctrl+C copies. Open it in your browser and drag the file onto the box on My characters.")
   if s.address then s.address.setValue(SITE_URL) end
-  s.officer = line(34, -100, width - 60, "GameFontDisableSmall")
-  local h = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  h:SetPoint("TOPLEFT", page, "TOPLEFT", 12, -116)
-  h:SetText("Characters")
+  s.officer = ui.quietText(line(252, s.steps[3].y - 28, right - 10 - 252))
+  -- the account's characters under them, a list like any other tab's
+  local top = -2 - 3 * (ui.SITE_STEP_H + 4)
+  ui.area(page, L.list, 2, top, right, -(height - 20))
+  ui.fill(page, -4, L.headerRule, 3, top - 26, right - 1, top - 27)
+  line(10, top - 7, nil, "GameFontNormal"):SetText("Characters")
+  local level = ui.quietText(page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  level:SetPoint("TOPRIGHT", page, "TOPLEFT", width - 28, top - 9)
+  level:SetText("Level")
   ui.makeView(siteView, page, width, height)
 end
+ui.SITE_STEP_H = 44
 
 function ui.refreshSite()
   local s = ui.site
   if not s then return end
   local db = initDB()
-  if isOfficer() then
+  local officer = isOfficer()
+  -- the address box in the middle of its card, or above an officer's line
+  if s.address then s.address:SetPoint("TOPLEFT", s.page, "TOPLEFT", 256, s.steps[3].y - (officer and 5 or 12)) end
+  if officer then
     local parts = { "guild list" }
     if isBankAlt() then parts[#parts + 1] = "bank" end
     parts[#parts + 1] = (type(db.raids) == "table" and #db.raids or 0) .. " raids"
@@ -5442,15 +5450,15 @@ function ui.setToggle(b, on, dim)
   try(b.icon.SetAlpha, b.icon, grey and 0.45 or 1)
 end
 
--- The game's roster column header (the Who list's), else a stock button.
--- A look's column header: the label in small grey text (gold when it's the sort) with the sort arrow beside it,
--- on the look's header band; numbers' columns label on the right, over their numbers.
-ui.SORT_ARROW = "Interface\\Buttons\\UI-SortArrow"
-function ui.flatHeader(parent, name, x, y, width, label)
+-- A column's header at x on the list's header band: its label in small grey text (gold when it's the sort, ui.markSort)
+-- with the sort arrow beside it. A column of numbers (by key) is labelled on the right, over its numbers.
+ui.SORT_ARROW, ui.HEADER_Y = "Interface\\Buttons\\UI-SortArrow", -27
+function ui.columnHeader(parent, name, key, x, width, label, onClick)
   local b = newFrame("Button", name, parent)
   if not b then return nil end
-  b.flat = true
   b:SetSize(width, 22)
+  b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, ui.HEADER_Y)
+  b:SetScript("OnClick", function() pcall(onClick) end)
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   b.text:SetText(label)
   b.arrow = b:CreateTexture(nil, "OVERLAY")
@@ -5460,46 +5468,24 @@ function ui.flatHeader(parent, name, x, y, width, label)
   local hover = b:CreateTexture(nil, "HIGHLIGHT")
   hover:SetAllPoints()
   setColor(hover, 1, 1, 1, 0.07)
-  ui.alignHeader(b, false)
-  return b
-end
-
--- A flat header's label on the left (text columns) or the right (numbers), the arrow after it or before it.
-function ui.alignHeader(b, right)
-  b.right = right
-  b.text:ClearAllPoints()
-  b.arrow:ClearAllPoints()
-  if right then
+  if ui.NUMBER_COLUMNS[key] then
     b.text:SetPoint("RIGHT", b, "RIGHT", -4, 0)
     b.arrow:SetPoint("RIGHT", b.text, "LEFT", -3, 0)
   else
     b.text:SetPoint("LEFT", b, "LEFT", 8, 0)
     b.arrow:SetPoint("LEFT", b.text, "RIGHT", 3, 0)
   end
-end
-
-function ui.columnHeader(parent, name, x, y, width, label, onClick)
-  local b = ui.look() and ui.flatHeader(parent, name, x, y, width, label)
-    or newFrame("Button", name, parent, "WhoFrameColumnHeaderTemplate")
-    or newFrame("Button", name .. "G", parent, "GuildFrameColumnHeaderTemplate")
-  if b and b.flat then
-    y = y + 1 -- on the look's header band
-  elseif b then
-    b:SetText(label)
-    b.text = b.Text or try(b.GetFontString, b)
-    if not (type(WhoFrameColumn_SetWidth) == "function" and pcall(WhoFrameColumn_SetWidth, b, width)) then b:SetWidth(width) end
-  else
-    b = ui.stockButton(parent, 22)
-    if not b then return nil end
-    b.text:SetText(label)
-    b:SetWidth(width)
-  end
-  b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-  b:SetScript("OnClick", function() pcall(onClick) end)
   return b
 end
 
-local guildView = { key = "Guild", nameWidth = 300, noFilters = true, filterTop = -58, searchWidth = 150, rightClick = true,
+-- A header as the sort (gold, with its arrow: down in its first order, up reversed), or not (a quiet grey).
+function ui.markSort(b, on, desc)
+  if on then b.text:SetTextColor(gameColor("NORMAL")) else b.text:SetTextColor(ui.quiet()) end
+  if on then b.arrow:Show() else b.arrow:Hide() end
+  if desc then b.arrow:SetTexCoord(0, 0.5625, 1, 0) else b.arrow:SetTexCoord(0, 0.5625, 0, 1) end
+end
+
+local guildView = { key = "Guild", nameWidth = 300, noFilters = true, left = 4, filterTop = -52, searchWidth = 150, rightClick = true,
   emptyArt = "Interface\\AddOns\\FantasyForce\\Media\\Logo" }
 guildView.COLUMNS = { { "name", "Name" }, { "role", "Role" }, { "class", "Class" }, { "level", "Level" }, { "rank", "Rank" },
   { "favors", "Favors" }, { "week", "This week" } }
@@ -5721,7 +5707,7 @@ function guildView.build(w)
   end
   -- the saved roster, until the game sends a new one: say how old it is
   if updated and updated > 0 and time() - updated > guildView.STALE then
-    out.footer = out.footer .. gameColor("GRAY", true) .. "   Updated " .. ago(updated) .. "|r"
+    out.footer = out.footer .. ui.quiet(true) .. "   Updated " .. ago(updated) .. "|r"
   end
   return out
 end
@@ -5732,20 +5718,20 @@ function guildView.decorate(w, row)
   for i = 1, 3 do
     local t = row:CreateTexture(nil, "ARTWORK")
     t:SetSize(14, 14)
-    t:SetPoint("LEFT", row, "LEFT", c.name + 6 + (i - 1) * 16, 0)
+    t:SetPoint("LEFT", row, "LEFT", c.name + 8 + (i - 1) * 16, 0)
     row.roleIcons[i] = t
   end
   -- in the Role column for someone without the addon: why there are no roles
-  row.noAddon = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  row.noAddon:SetPoint("LEFT", row, "LEFT", c.name + 6, 0)
+  row.noAddon = ui.quietText(row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  row.noAddon:SetPoint("LEFT", row, "LEFT", c.name + 8, 0)
   row.noAddon:SetText("no addon")
   row.class = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   row.class:SetPoint("LEFT", row, "LEFT", c.name + c.role + 8, 0)
   row.class:SetWidth(c.class - 12)
   row.class:SetJustifyH("LEFT")
+  -- numbers end under the end of their label
   row.right:ClearAllPoints()
-  row.right:SetPoint("LEFT", row, "LEFT", c.name + c.role + c.class + 8, 0)
-  row.right:SetJustifyH("LEFT")
+  row.right:SetPoint("RIGHT", row, "LEFT", c.name + c.role + c.class + c.level - 4, 0)
   row.rank = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   row.rank:SetPoint("LEFT", row, "LEFT", c.name + c.role + c.class + c.level + 8, 0)
   row.rank:SetWidth(c.rank - 12)
@@ -5756,7 +5742,7 @@ function guildView.decorate(w, row)
   for _, k in ipairs({ "favors", "week" }) do
     local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     fs:SetPoint("LEFT", row, "LEFT", left + 8, 0)
-    fs:SetWidth(c[k] - 16)
+    fs:SetWidth(c[k] - 12)
     fs:SetJustifyH("RIGHT")
     row[k] = fs
     left = left + c[k]
@@ -5769,9 +5755,9 @@ function guildView.fill(w, row, c)
   row.icon:SetPoint("LEFT", row, "LEFT", 2 + indent, 0)
   ui.classTexture(row.icon, c.class)
   local here = c.online or c.playing
-  local name = here and (classHex(c.class) .. c.name .. "|r") or (gameColor("GRAY", true) .. c.name .. "|r")
-  local note = (not c.isMain and not c.under) and (gameColor("GRAY", true) .. "  alt of " .. c.main .. "|r") or ""
-  if c.playing then note = gameColor("GRAY", true) .. "  on " .. c.playing:match("^%S+") .. "|r" end
+  local name = (here and ui.nameHex(c.class) or ui.quiet(true)) .. c.name .. "|r"
+  local note = (not c.isMain and not c.under) and (ui.quiet(true) .. "  alt of " .. c.main .. "|r") or ""
+  if c.playing then note = ui.quiet(true) .. "  on " .. c.playing:match("^%S+") .. "|r" end
   row.label:SetText((here and ONLINE_ICON or "") .. name .. note)
   for i, t in ipairs(row.roleIcons) do
     local r = c.roles[i]
@@ -5783,20 +5769,21 @@ function guildView.fill(w, row, c)
     end
   end
   if c.addon then row.noAddon:Hide() else row.noAddon:Show() end
-  local color = c.online and "HIGHLIGHT" or "GRAY"
+  local r, g, b = ui.quiet()
+  if c.online then r, g, b = gameColor("HIGHLIGHT") end
   row.class:SetText(c.class ~= "" and ui.className(c.class) or "")
-  row.class:SetTextColor(gameColor(color))
+  row.class:SetTextColor(r, g, b)
   row.right:SetText(c.level > 0 and tostring(c.level) or "")
-  row.right:SetTextColor(gameColor(color))
+  row.right:SetTextColor(r, g, b)
   row.rank:SetText(c.rank)
-  row.rank:SetTextColor(gameColor(color))
+  row.rank:SetTextColor(r, g, b)
   -- the player's Favors on the main's row (and on an alt's shown on its own)
   local fav = (c.isMain or not c.under) and guildView.favors(c) or nil
   if row.favors then
     row.favors:SetText(fav and tostring(fav.all) or "")
-    row.favors:SetTextColor(gameColor(color))
+    row.favors:SetTextColor(r, g, b)
     row.week:SetText(fav and fav.week > 0 and tostring(fav.week) or "")
-    row.week:SetTextColor(gameColor(color))
+    row.week:SetTextColor(r, g, b)
   end
 end
 
@@ -5875,8 +5862,8 @@ function guildView.isEmpty()
   return next(initDB().shared.accounts) == nil
 end
 
--- A small popup on a tooltip's backdrop: a title (p.title) and the close X. The roles popup and the Request
--- form are these.
+-- A small popup, a card of its own: a title (p.title) on the cards' band, the close X and a tooltip's rounded edge.
+-- The forms, the confirm box and Tithes to send are these; what's in one starts 27 down, under the band.
 function ui.popup(parent, width, height)
   local p = newFrame("Frame", nil, parent, "BackdropTemplate") or newFrame("Frame", nil, parent)
   if not p then return nil end
@@ -5884,14 +5871,14 @@ function ui.popup(parent, width, height)
   try(p.SetFrameStrata, p, "DIALOG")
   try(p.EnableMouse, p, true)
   if p.SetBackdrop then
-    pcall(p.SetBackdrop, p, { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16,
-      insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-    local bg = TOOLTIP_DEFAULT_BACKGROUND_COLOR
-    if type(bg) == "table" and bg.r then try(p.SetBackdropColor, p, bg.r, bg.g, bg.b, 1) else try(p.SetBackdropColor, p, 0, 0, 0, 1) end
+    -- the edge alone: a backdrop's own fill would lie over ours
+    pcall(p.SetBackdrop, p, { edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16 })
+    local e = ui.LOOK.popupEdge
+    try(p.SetBackdropBorderColor, p, e[1], e[2], e[3], 1)
   end
+  ui.panel(p, { fill = ui.LOOK.detail.fill }, 4, 20)
   p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -9)
+  p.title:SetPoint("LEFT", p, "TOPLEFT", 10, -14)
   p.title:SetWidth(width - 34)
   p.title:SetJustifyH("LEFT")
   try(p.title.SetWordWrap, p.title, false)
@@ -5908,14 +5895,14 @@ end
 function guildView.openPopup(w, c)
   local p = w.popup
   if not p then
-    p = ui.popup(w.frame, 150, 54)
+    p = ui.popup(w.frame, 150, 60)
     if not p then return end
     p.buttons = {}
     for i, role in ipairs(ui.ROLE_ORDER) do
       local b = ui.toggleIcon(p, 22, function(t) ui.roleTexture(t, role) end, ui.ROLES[role].name, nil,
         function(self) ui.setRole(p.name, role, not self.on) end)
       if b then
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", 10 + (i - 1) * 28, -24)
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", 10 + (i - 1) * 28, -30)
         p.buttons[role] = b
       end
     end
@@ -5923,9 +5910,9 @@ function guildView.openPopup(w, c)
   end
   p.name = c.name
   p:ClearAllPoints()
-  p:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 6 + w.cols.name - 4, w.filterTop - 10)
+  p:SetPoint("TOPLEFT", w.frame, "TOPLEFT", w.left + w.cols.name - 4, w.filterTop - 10)
   for i, row in ipairs(w.rows) do
-    if row.data == c then p:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 6 + w.cols.name - 4, w.filterTop + 2 - i * ROW_H) end
+    if row.data == c then p:SetPoint("TOPLEFT", w.frame, "TOPLEFT", w.left + w.cols.name - 4, w.filterTop + 2 - i * ROW_H) end
   end
   guildView.drawPopup(w)
   p:Show()
@@ -6026,16 +6013,19 @@ function guildView.make(w, host)
     changed()
   end)
   if w.moreButton then ui.tip(w.moreButton, "More", "Filter by rank.") end
+  -- the filters in groups: who's online, class, role, alts, more
+  ui.makeAreas(w, host)
+  for _, x in ipairs({ 239, 450, 530, 592 }) do ui.toolbarDivider(host, x) end
   -- the columns: Name takes what the others leave
-  local listW = w.width - 30
+  local listW = w.width - 28
   w.cols = { role = 72, class = 96, level = 50, rank = 110, favors = 62, week = 76 }
   w.cols.name = listW - w.cols.role - w.cols.class - w.cols.level - w.cols.rank - w.cols.favors - w.cols.week
   w.nameWidth = w.cols.name - 30
   w.headers = {}
-  local x = 6
+  local x = w.left
   for _, col in ipairs(guildView.COLUMNS) do
     local key = col[1]
-    w.headers[key] = ui.columnHeader(host, "FantasyForceGuildCol" .. col[2], x, -32, w.cols[key], col[2], function()
+    w.headers[key] = ui.columnHeader(host, "FantasyForceGuildCol" .. col[2], key, x, w.cols[key], col[2], function()
       guildView.sortBy(key)
       changed()
     end)
@@ -6057,13 +6047,14 @@ function guildView.make(w, host)
   host:HookScript("OnShow", function() if w.popup then w.popup:Hide() end end)
 end
 
--- With More open the ranks take rows above the column headers, and the list starts lower.
+-- With More open the toolbar grows by the ranks' rows, and the column headers and the list start lower.
 function guildView.layout(w)
-  local shift = w.moreOpen and 24 + ((w.rankRows or 1) - 1) * 22 or 0
-  w.filterTop = -58 - shift
+  local shift = w.moreOpen and 26 + ((w.rankRows or 1) - 1) * 22 or 0
+  w.filterTop = -52 - shift
+  ui.placeHeader(w, shift)
   for _, b in pairs(w.headers) do
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", b.x or 6, -32 - shift)
+    b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", b.x or w.left, ui.HEADER_Y - shift)
   end
 end
 
@@ -6103,9 +6094,7 @@ end
 
 function guildView.after(w)
   local s = guildView.sort()
-  for key, b in pairs(w.headers) do
-    if b.text then b.text:SetTextColor(gameColor(key == s.key and "NORMAL" or "HIGHLIGHT")) end
-  end
+  for key, b in pairs(w.headers) do ui.markSort(b, key == s.key, s.desc) end
   for class, b in pairs(w.classButtons) do ui.setToggle(b, w.classes[class], next(w.classes) ~= nil) end
   for role, b in pairs(w.roleButtons) do ui.setToggle(b, w.roles[role], next(w.roles) ~= nil) end
   if w.onlineBox then w.onlineBox:SetChecked(w.onlineOnly and true or false) end
@@ -6209,7 +6198,7 @@ end
 local cmd = {}
 -- the Marked tab: kill-on-sight and toxic marks, and who attacked you (filled in the kill-on-sight section)
 local kosView = { key = "Kos", nameWidth = 260, noFilters = true, searchWidth = 200, emptyWidth = 400,
-  rightInset = 262, pickKey = "kosPick", collapsed = {}, decorate = ui.decorateRow }
+  left = 4, rightInset = ui.MD.rightInset, filterTop = ui.MD.filterTop, pickKey = "kosPick", collapsed = {} }
 -- TOP: where the pages start, below the title bar and the portrait (nothing sits under the portrait), as in
 -- the game's own portrait windows (their inset starts 60 down)
 local panel = { pages = {}, tabs = {}, W = 760, H = 528, TOP = -62,
@@ -6278,7 +6267,7 @@ function ui.confirm(text, onConfirm, onCancel)
     p:SetPoint("CENTER", UIParent, "CENTER", 0, 140)
     p.title:SetText("Fantasy Force")
     p.text = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    p.text:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -28)
+    p.text:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -34)
     p.text:SetWidth(276)
     p.text:SetJustifyH("LEFT")
     p.ok = ui.button(p, 40, -64, 104, "Confirm", function()
@@ -6297,7 +6286,7 @@ function ui.confirm(text, onConfirm, onCancel)
   end
   if p:IsShown() then p:Hide() end
   p.text:SetText(text)
-  local y = -36 - num(try(p.text.GetStringHeight, p.text), 24)
+  local y = -44 - num(try(p.text.GetStringHeight, p.text), 24)
   for _, b in ipairs({ { p.ok, 40 }, { p.cancel, 156 } }) do
     if b[1] then
       b[1]:ClearAllPoints()
@@ -6605,84 +6594,107 @@ function panel.headerText()
   local me = readName()
   if myGuild() == "" then return me end
   local e = mainIndex()[me]
-  if e and e.main ~= me then return me .. "  " .. gameColor("GRAY", true) .. "(alt of " .. e.main .. ")|r" end
+  if e and e.main ~= me then return me .. "  " .. ui.quiet(true) .. "(alt of " .. e.main .. ")|r" end
   return me .. " " .. ui.STAR
 end
 
 local CHAT_LABELS = { { "SAY", "Say" }, { "YELL", "Yell" }, { "GUILD", "Guild" }, { "OFFICER", "Officer" },
   { "PARTY", "Party" }, { "RAID", "Raid" }, { "WHISPER", "Whisper" } }
 
+-- The page's sections, each a charcoal panel of its own under the one before (so one that opens its More moves the
+-- rest down), with two columns of controls.
+panel.SECTION_H = { character = 92, chat = 108, accent = 102, favors = 62, more = 26 }
 function panel.makeOptions(page)
-  local o = {}
+  local o, LEFT, RIGHT = {}, 12, 376
   panel.options = o
-  local function heading(y, text)
-    local h = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    h:SetPoint("TOPLEFT", page, "TOPLEFT", 12, y)
+  local above
+  local function section(key, text)
+    local s = newFrame("Frame", nil, page)
+    s:SetSize(panel.W - 16, panel.SECTION_H[key])
+    if above then s:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -6) else s:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2) end
+    ui.panel(s, ui.LOOK.side, 0, 22)
+    local h = s:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h:SetPoint("LEFT", s, "TOPLEFT", LEFT - 2, -12)
     h:SetText(text)
+    above = s
+    o[key .. "Section"] = s
+    return s
   end
-  local function line(x, y, width, font)
-    local fs = page:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-    fs:SetPoint("TOPLEFT", page, "TOPLEFT", x, y)
+  local function line(s, x, y, width)
+    local fs = s:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("TOPLEFT", s, "TOPLEFT", x, y)
     fs:SetWidth(width)
     fs:SetJustifyH("LEFT")
     return fs
   end
+  -- a section's More, at the right end of its title band
+  local function more(s)
+    local b = ui.more(s, 0, 0, function() panel.refreshOptions() end)
+    if b then
+      b:ClearAllPoints()
+      b:SetPoint("TOPRIGHT", s, "TOPRIGHT", -3, -2)
+    end
+    return b
+  end
+  -- a tick's box has room round it: 4 further left, its edge is level with the text above
+  local function check(s, x, y, ...) return ui.check(s, x - 4, y, ...) end
 
-  heading(-8, "Character")
-  o.main = line(16, -32, 200)
+  local s = section("character", "Character")
+  o.main = line(s, LEFT, -34, 200)
   -- there's no "set alt": every other character on the account is the main's alt
-  o.altsHint = line(16, -44, 200, "GameFontDisableSmall")
+  o.altsHint = ui.quietText(line(s, LEFT, -47, 200))
   o.altsHint:SetText("Your other characters are its alts.")
-  o.setMain = ui.button(page, 220, -27, 90, "Set main", function() cmd.main() end,
+  o.setMain = ui.button(s, 226, -33, 90, "Set main", function() cmd.main() end,
     "Make this character your main in this guild.")
-  o.bankAlt = ui.check(page, 12, -60, "Bank alt", function(on) ui.askBankAlt(on) end,
-    "Share this character's bags, bank and gold as the guild bank (officers; it asks first).")
-  o.minimap = ui.check(page, 120, -60, "Minimap button", function(on) cmd.minimap(on) end,
-    "A round button on the minimap that opens this window.")
-  o.moreCharacter = ui.more(page, 270, -63, function(open) panel.refreshOptions() end)
-  o.rolesLabel = line(330, -32, 40)
+  o.rolesLabel = line(s, RIGHT, -39, 40)
   o.rolesLabel:SetText("Roles")
   o.roles = {}
   for i, role in ipairs(ui.ROLE_ORDER) do
-    o.roles[role] = ui.toggleIcon(page, 22, function(t) ui.roleTexture(t, role) end, ui.ROLES[role].name,
+    o.roles[role] = ui.toggleIcon(s, 22, function(t) ui.roleTexture(t, role) end, ui.ROLES[role].name,
       "Guildmates see your roles.", function(self) ui.setRole(readName(), role, not self.on) end)
-    if o.roles[role] then o.roles[role]:SetPoint("TOPLEFT", page, "TOPLEFT", 372 + (i - 1) * 28, -27) end
+    if o.roles[role] then o.roles[role]:SetPoint("TOPLEFT", s, "TOPLEFT", RIGHT + 44 + (i - 1) * 28, -33) end
   end
-  o.lootLabel = line(16, -92, 70)
+  o.minimap = check(s, LEFT, -62, "Minimap button", function(on) cmd.minimap(on) end,
+    "A round button on the minimap that opens this window.")
+  o.bankAlt = check(s, RIGHT, -62, "Bank alt", function(on) ui.askBankAlt(on) end,
+    "Share this character's bags, bank and gold as the guild bank (officers; it asks first).")
+  o.moreCharacter = more(s)
+  o.lootLabel = line(s, LEFT, -94, 70)
   o.lootLabel:SetText("Raid loot")
-  o.loot = ui.choiceRow(page, 90, -88, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
+  o.loot = ui.choiceRow(s, 86, -90, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
     { "epic", "Epic", "Record epic (purple) raid loot and better." } }, function(v) cmd.loot(v == "rare") end)
 
-  heading(-120, "Chat")
-  o.tags = ui.check(page, 12, -142, "Mains in chat", function(on) cmd.tags(on) end,
+  s = section("chat", "Chat")
+  o.tags = check(s, LEFT, -30, "Mains in chat", function(on) cmd.tags(on) end,
     "Show a guildmate's main in front of what they say on an alt.")
-  o.alerts = ui.check(page, 140, -142, "Request alerts", function(on)
+  o.alerts = check(s, LEFT, -54, "Request alerts", function(on)
     if on then initDB().requestAlerts = nil else initDB().requestAlerts = false end
     panel.refreshOptions()
   end, "A small notice at the top of the screen when someone asks for something you can make, and when yours is taken or made.")
-  o.alertSound = ui.check(page, 262, -142, "Alert sound", function(on)
+  -- under the tick it belongs to
+  o.alertSound = check(s, LEFT + 22, -78, "Alert sound", function(on)
     if on then initDB().alertSound = nil else initDB().alertSound = false end
   end, "A soft sound with the notice.")
-  o.kosAlerts = ui.check(page, 364, -142, "Kill-on-sight alerts", function(on)
+  o.kosAlerts = check(s, RIGHT, -30, "Kill-on-sight alerts", function(on)
     if on then initDB().kosAlerts = nil else initDB().kosAlerts = false end
   end, "A chat line and a warning sound when a marked player is near, and the chat line and notice when an enemy "
     .. "player attacks you. The skulls still show without them.")
-  o.titheTips = ui.check(page, 508, -142, "Tithe tooltips", function(on)
-    if on then initDB().titheTips = nil else initDB().titheTips = false end
-  end, "Item tooltips say who the guild is saving an item for.")
-  o.goatAlerts = ui.check(page, 622, -142, "GOATED alerts", function(on)
+  o.goatAlerts = check(s, RIGHT, -54, "GOATED alerts", function(on)
     if on then initDB().goatAlerts = nil else initDB().goatAlerts = false end
   end, "A goat bleat and a chat line when a GOATED player is near, once an hour each. The goat still shows without them.")
+  o.titheTips = check(s, RIGHT, -78, "Tithe tooltips", function(on)
+    if on then initDB().titheTips = nil else initDB().titheTips = false end
+  end, "Item tooltips say who the guild is saving an item for.")
 
-  heading(-180, "Accent")
-  o.accent = ui.choiceRow(page, 16, -202, { { "off", "Off" }, { "auto", "Auto", "Your race's accent." }, { "troll", "Troll" },
+  s = section("accent", "Accent")
+  o.accent = ui.choiceRow(s, LEFT, -31, { { "off", "Off" }, { "auto", "Auto", "Your race's accent." }, { "troll", "Troll" },
     { "orc", "Orc" }, { "tauren", "Tauren" }, { "undead", "Undead" }, { "skyborne", "Skyborne" } },
     function(v) local A = accentApi() if A then A.setAccent(v) end end)
-  o.strength = ui.choiceRow(page, 16, -226, { { "light", "Light", "A few words." },
+  o.strength = ui.choiceRow(s, LEFT, -55, { { "light", "Light", "A few words." },
     { "thick", "Thick", "More words, and now and then a closing line." } },
     function(v) local A = accentApi() if A then A.setStrength(v) end end)
-  o.moreAccent = ui.more(page, 140, -227, function(open) panel.refreshOptions() end)
-  o.enterOpens = ui.check(page, 206, -224, "Shift+Enter", function(on)
+  o.moreAccent = more(s)
+  o.enterOpens = check(s, RIGHT, -53, "Shift+Enter", function(on)
     local A = accentApi()
     if A and A.setEnterOpens then A.setEnterOpens(on) end
   end, function()
@@ -6691,10 +6703,10 @@ function panel.makeOptions(page)
     return "While an accent is on, Shift+Enter opens the accent line. Enter stays the game's chat."
       .. (taken and ("\nYou bound Shift+Enter to " .. taken .. " in Key Bindings, so it stays that; the accent line's own key binding still works.") or "")
   end)
-  o.preview = line(16, -254, 700, "GameFontDisableSmall")
+  o.preview = ui.quietText(line(s, LEFT, -81, panel.W - 16 - 2 * LEFT))
   o.chats = {}
   for i, c in ipairs(CHAT_LABELS) do
-    o.chats[c[1]] = ui.check(page, 12 + (i - 1) * 78, -276, c[2], function(on)
+    o.chats[c[1]] = check(s, LEFT + (i - 1) * 78, -98, c[2], function(on)
       local A = accentApi()
       if A then A.setChatType(c[1], on) end
     end)
@@ -6702,19 +6714,21 @@ function panel.makeOptions(page)
 
   -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch
   if ns.favors then
-    heading(-312, "Force Favors")
-    o.favors = line(16, -336, 200)
-    o.chronicle = ui.button(page, 220, -331, 90, "Chronicle", function() ns.favors.toggleChronicle() end,
+    s = section("favors", "Force Favors")
+    o.favors = line(s, LEFT, -37, 206)
+    o.chronicle = ui.button(s, 226, -32, 90, "Chronicle", function() ns.favors.toggleChronicle() end,
       "Your deed lines, newest first.")
-    o.herald = ui.check(page, 330, -332, "Weekly herald", function(on) ns.favors.setHerald(on) panel.refreshOptions() end,
+    o.herald = check(s, RIGHT, -31, "Weekly herald", function(on) ns.favors.setHerald(on) panel.refreshOptions() end,
       "Once a week, after Tuesday's reset, one officer's addon names the week's top three in guild chat. Officers switch "
       .. "it for the whole guild.")
   end
 
-  o.status = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  o.status:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 12, 8)
-  o.status:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -12, 8)
+  -- what to press, where the other tabs have their footer
+  o.status = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  o.status:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 8, 4)
+  o.status:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, 4)
   o.status:SetJustifyH("LEFT")
+  o.status:SetTextColor(ui.LOOK.footer[1], ui.LOOK.footer[2], ui.LOOK.footer[3])
 end
 
 local function setChecked(cb, on)
@@ -6744,7 +6758,10 @@ function panel.refreshOptions()
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
   setChecked(o.minimap, not (type(db.minimap) == "table" and db.minimap.hide))
-  local moreChar = o.moreCharacter and o.moreCharacter.open
+  local moreChar, moreAccent = o.moreCharacter and o.moreCharacter.open, o.moreAccent and o.moreAccent.open
+  local H = panel.SECTION_H
+  o.characterSection:SetHeight(H.character + (moreChar and H.more or 0))
+  o.accentSection:SetHeight(H.accent + (moreAccent and H.more or 0))
   showIf(o.lootLabel, moreChar)
   o.loot.show(moreChar)
   o.loot.set(num(db.lootQuality, 4) == 3 and "rare" or "epic")
@@ -6768,7 +6785,6 @@ function panel.refreshOptions()
     o.strength.set(c.strength)
     o.preview:SetText("\"" .. A.preview() .. "\"")
     setChecked(o.enterOpens, A.enterOpens and A.enterOpens())
-    local moreAccent = o.moreAccent and o.moreAccent.open
     for kind, cb in pairs(o.chats) do
       setChecked(cb, c.chatTypes[kind])
       showIf(cb, moreAccent)
@@ -6920,7 +6936,7 @@ function panel.make()
   end
 
   -- the commands list behind the help icon, from the same list as /ff help; it takes the page's place
-  -- (the page hides while it shows), so it needs no background of its own
+  -- (the page hides while it shows), and it's a list to read: one dark area under a title band
   local c = newFrame("Frame", nil, f)
   if c then
     c:SetPoint("TOPLEFT", f, "TOPLEFT", 6, panel.TOP)
@@ -6935,15 +6951,19 @@ function panel.make()
       local page = panel.pages[panel.current]
       if page and ui.visible(f) then page:Show() end
     end)
+    local right = panel.W - 14
+    ui.area(c, ui.LOOK.list, 2, -2, right, -(panel.H + panel.TOP - 8))
+    ui.fill(c, -5, ui.LOOK.detail.band, 3, -3, right - 1, -25)
+    ui.fill(c, -4, ui.LOOK.detail.bandRule, 3, -25, right - 1, -26)
     local h = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    h:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -8)
+    h:SetPoint("LEFT", c, "TOPLEFT", 10, -14)
     h:SetText("Commands")
     -- two columns side by side, so the whole list fits the window
     local colW = floor((panel.W - 12 - 24 - 16) / 2)
     c.columns = {}
     for i, lines in ipairs({ ui.commandColumns() }) do
       local col = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      col:SetPoint("TOPLEFT", c, "TOPLEFT", 12 + (i - 1) * (colW + 16), -30)
+      col:SetPoint("TOPLEFT", c, "TOPLEFT", 12 + (i - 1) * (colW + 16), -34)
       col:SetWidth(colW)
       col:SetJustifyH("LEFT")
       try(col.SetSpacing, col, 3)
@@ -8955,24 +8975,24 @@ function kosView.fill(w, row, d)
   row.icon:ClearAllPoints()
   row.icon:SetPoint("LEFT", row, "LEFT", 14, 0)
   row.label:SetTextColor(gameColor("HIGHLIGHT"))
-  if w.pick == d.key then row.sel:Show() else row.sel:Hide() end
+  row.picked = w.pick == d.key
   ui.classTexture(row.icon, p.class)
   if not p.class then row.icon:SetTexture(d.mark and kos.iconOf(p) or side and side.ICON or QUESTION_ICON) end
-  local name = (p.class and classHex(p.class) or "") .. p.name .. (p.class and "|r" or "")
+  local name = (p.class and ui.nameHex(p.class) or "") .. p.name .. (p.class and "|r" or "")
   if d.mark and kos.dread(p) then name = kos.ICON_DREAD_TEXT .. " " .. name end
   if side then name = side.ICON_TEXT .. " " .. name end
-  if p.guild then name = name .. gameColor("GRAY", true) .. "  <" .. p.guild .. ">|r" end
+  if p.guild then name = name .. ui.quiet(true) .. "  <" .. p.guild .. ">|r" end
   row.label:SetText(name)
   -- the reason, or when it has none who marked them and when (the pane says all of it)
-  local when = gameColor("GRAY", true) .. str(p.by) .. ", " .. kos.when(p.added) .. "|r"
+  local when = ui.quiet(true) .. str(p.by) .. ", " .. kos.when(p.added) .. "|r"
   if side then
-    row.right:SetText(str(p.reason) ~= "" and (side.color .. p.reason .. "|r") or when)
+    row.right:SetText(str(p.reason) ~= "" and (ui.legibleCode(side.color) .. p.reason .. "|r") or when)
   elseif d.mark then
     local n = kos.kills(p)
-    local kills = n > 0 and (kos.RED .. n .. (n == 1 and " kill" or " kills") .. "|r  ") or ""
+    local kills = n > 0 and (ui.legibleCode(kos.RED) .. n .. (n == 1 and " kill" or " kills") .. "|r  ") or ""
     row.right:SetText(kills .. (str(p.reason) ~= "" and p.reason or when))
   else
-    row.right:SetText(gameColor("GRAY", true) .. (p.killed and "killed you " or "attacked you ") .. kos.when(p.at) .. "|r")
+    row.right:SetText(ui.quiet(true) .. (p.killed and "killed you " or "attacked you ") .. kos.when(p.at) .. "|r")
   end
 end
 
@@ -9054,15 +9074,15 @@ function kosView.describe(w, d)
   local who = kos.describe(p, true):sub(#p.name + 1):gsub("^ %(", ""):gsub("%)$", "")
   local lines = {}
   local function add(line) lines[#lines + 1] = line end
-  local function button(label, tip, onClick)
-    add({ text = "", button = { label = label, width = 150, tip = tip, onClick = onClick } })
+  local function button(label, tip, onClick) -- as wide as the pane's lines
+    add({ text = "", button = { label = label, width = 228, tip = tip, onClick = onClick } })
   end
   local top = { name = (p.class and classHex(p.class) or "") .. p.name .. (p.class and "|r" or ""),
     sub = who ~= "" and who or "Player", lines = lines }
   if d.attacker then
     top.icon = "Interface\\Icons\\Ability_DualWield"
     local times = num(p.kills, 0) > 1 and (" (" .. p.kills .. " times)") or ""
-    add({ text = (p.killed and (kos.RED .. "Killed you|r ") or "Attacked you ") .. kos.when(p.at) .. times })
+    add({ text = (p.killed and (ui.legibleCode(kos.RED) .. "Killed you|r ") or "Attacked you ") .. kos.when(p.at) .. times })
     button("Mark kill on sight", "The skull on their portrait and nameplate, for everyone in the guild.",
       function() kosView.markKos(w, p) end)
     if not toxic.find(p.name, p.class, p.guid) then
@@ -9070,26 +9090,26 @@ function kosView.describe(w, d)
     end
     return top
   end
-  local function title(l) return l == kos and (kos.RED .. "Kill on sight|r") or (l.color .. l.label .. "|r") end
+  local function title(l) return ui.legibleCode(l == kos and kos.RED or l.color) .. (l == kos and "Kill on sight" or l.label) .. "|r" end
   top.icon = d.mark and kos.iconOf(p) or list.ICON
-  add({ text = title(list) })
+  -- the mark, and Clear beside it
+  add({ text = title(list), button = { label = "Clear", tip = "Take the mark off for the whole guild.",
+    onClick = function() kosView.clear(w, p, list) end } })
   add({ text = "Marked by " .. str(p.by) })
   add({ text = kos.when(p.added), color = "GRAY" })
-  button("Clear", "Take the mark off for the whole guild.",
-    function() kosView.clear(w, p, list) end)
   add({ head = true, text = "Reason" })
   add({ text = "" })
   top.reasonRow = #lines
   add({ text = "Press Enter to save it for the guild.", color = "GRAY" })
   local n = d.mark and kos.kills(p) or 0
   if n > 0 then
-    add({ head = true, text = "Kills by guildmates", a = tostring(n) })
+    add({ head = true, text = "Kills by guildmates", b = tostring(n) })
     local list = {}
     for name, c in pairs(Sync.cleanKills(p.kills)) do list[#list + 1] = { name = name, n = c } end
     table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
     for i, e in ipairs(list) do
       if i > 5 then add({ text = "and " .. (#list - 5) .. " more", color = "GRAY" }) break end
-      add({ text = e.name, a = tostring(e.n) })
+      add({ text = e.name, b = tostring(e.n) })
     end
   end
   -- the player's marks on the other lists (two members may disagree), each with who made it
@@ -9167,18 +9187,28 @@ end
 
 function kosView.make(w, host)
   ui.makeDetail(w, host)
+  ui.makeAreas(w, host)
   w.collapsed = w.collapsed or {}
   kosView.restore()
-  local x = { g = w.width - 346, k = w.width - 318, t = w.width - 290 }
+  -- the list's labels, over what its rows say on the left and on the right
+  local right = w.width - w.rightInset
+  for i, label in ipairs({ "Player", "Reason" }) do
+    local fs = ui.quietText(host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+    if i == 1 then fs:SetPoint("LEFT", host, "TOPLEFT", w.left + 8, ui.HEADER_Y - 11)
+    else fs:SetPoint("RIGHT", host, "TOPLEFT", right - 4, ui.HEADER_Y - 11) end
+    fs:SetText(label)
+  end
+  -- the filters at the toolbar's right end
+  local x = { g = right - 62, k = right - 35, t = right - 8 }
   for _, f in ipairs(kosView.FILTERS) do
-    local b = ui.toggleIcon(host, 22, function(t) t:SetTexture(f.list.ICON) end, f.title,
+    local b = ui.toggleIcon(host, 20, function(t) t:SetTexture(f.list.ICON) end, f.title,
       function() return kosView.filterTip(f) end, function()
         kosView.only[f.key] = not kosView.only[f.key] or nil
         kosView.remember()
         w.offset = 0
         pcall(ui.render, w)
       end)
-    if b then b:SetPoint("TOPLEFT", host, "TOPLEFT", x[f.key], -3) end
+    if b then b:SetPoint("TOPLEFT", host, "TOPLEFT", x[f.key], -5) end
     w[f.button] = b
   end
   w.reasonBox = ui.inputBox(host, 0, 0, 214, Sync and Sync.NOTE_MAX or 60)

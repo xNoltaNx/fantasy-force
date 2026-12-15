@@ -18,7 +18,7 @@ local Sync, ff, x = ns.Sync, ns.ff, ns.ffx
 local ui, panel = ff.ui, ff.panel
 local craftsWindow = ff.views and ff.views.Crafts
 local try, str, print_, after = ns.try, ns.str, ns.print, ns.after
-local num, initDB, readName, gameColor, classHex = x.num, x.initDB, x.readName, x.gameColor, x.classHex
+local num, initDB, readName = x.num, x.initDB, x.readName
 local itemName, itemIcon, itemLink, itemQualityColor = x.itemName, x.itemIcon, x.itemLink, x.itemQualityColor
 local hideTooltip, newFrame, QUESTION_ICON, ONLINE_ICON = x.hideTooltip, x.newFrame, x.QUESTION_ICON, x.ONLINE_ICON
 local time, type, pcall, pairs, ipairs, tostring, tonumber = time, type, pcall, pairs, ipairs, tostring, tonumber
@@ -1055,7 +1055,7 @@ function T.makeMailPanel()
   p.status:SetPoint("LEFT", p.sendAll or p, p.sendAll and "RIGHT" or "LEFT", 8, 0)
   p.status:SetWidth(T.MAIL_W - 116)
   p.status:SetJustifyH("LEFT")
-  p.note = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  p.note = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 38)
   p.note:SetWidth(T.MAIL_W - 24)
   p.note:SetJustifyH("LEFT")
@@ -1089,6 +1089,8 @@ function T.mailRow(p, i)
   r = newFrame("Frame", nil, p)
   if not r then return nil end
   r:SetWidth(T.MAIL_W - 20)
+  -- a thin line between one guildmate and the next
+  if i > 1 then ui.fill(r, -3, ui.LOOK.divider, 0, 3, T.MAIL_W - 20, 2) end
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -3)
   r.name:SetWidth(T.MAIL_W - 90)
@@ -1357,8 +1359,8 @@ end
 
 -- The list's columns: Name, For (who it's for; reagents rarely differ in rarity or level), and how many, whose
 -- header follows the list: Have (Bags and bank), Crafters (a profession) or Need.
-view.columns = { { "name", "Name", 168 }, { "for", "For", 102, "Who it's for, A to Z; again for Z to A.", low = true },
-  { "count", nil, 52 } }
+view.columns = { { "name", "Name", 164 }, { "for", "For", 106, "Who it's for, A to Z; again for Z to A.", low = true },
+  { "count", nil, 46 } }
 
 function view.columnLabel(w, key)
   if key ~= "count" then return nil end
@@ -1423,7 +1425,7 @@ function view.build(w)
   w.items_ = shown
   out.empty = view.emptyText(w, search)
   out.footer = nAsks .. (nAsks == 1 and " ask, " or " asks, ") .. nGoals .. (nGoals == 1 and " raid supply, " or " raid supplies, ")
-    .. nFarm .. " to farm" .. gameColor("GRAY", true) .. "   At a mailbox, Tithes to send mails them what you carry.|r"
+    .. nFarm .. " to farm" .. ui.quiet(true) .. "   At a mailbox, Tithes to send mails them what you carry.|r"
   return out
 end
 
@@ -1451,8 +1453,6 @@ function view.emptyText(w, search)
   return "None of this profession's reagents yet."
 end
 
-view.decorate = ui.decorateRow
-
 function view.fill(w, r, d)
   if d.header then
     r.label:SetWidth(w.nameWidth)
@@ -1467,7 +1467,7 @@ function view.fill(w, r, d)
   r.label:SetTextColor(itemQualityColor(d.item))
   r.right:SetText("")
   ui.fillCells(w, r, { ["for"] = str(d.to) ~= "" and T.nameText(d.to) or "", count = d.needText or tostring(d.need) })
-  if w.pick == d.key then r.sel:Show() else r.sel:Hide() end
+  r.picked = w.pick == d.key
 end
 
 function view.sortValue(d, key)
@@ -1756,18 +1756,18 @@ end
 function T.makeForm(w)
   local p = ui.popup(w.frame, 300, 196)
   if not p then return nil end
-  p:SetPoint("TOPLEFT", w.frame, "TOPLEFT", w.left + 20, -40)
+  p:SetPoint("TOPLEFT", w.frame, "TOPLEFT", w.left + 8, -54) -- under the list's header
   local function label(text, y)
-    local l = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    local l = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     l:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
     l:SetText(text)
     return l
   end
-  label("Item", -32)
-  p.item = ui.inputBox(p, 80, -28, 200, nil, "Type its name, or shift-click it in from your bags or chat.", "Item")
+  label("Item", -36)
+  p.item = ui.inputBox(p, 80, -32, 200, nil, "Type its name, or shift-click it in from your bags or chat.", "Item")
   p.pickedIcon = p:CreateTexture(nil, "ARTWORK")
   p.pickedIcon:SetSize(16, 16)
-  p.pickedIcon:SetPoint("TOPLEFT", p, "TOPLEFT", 80, -52)
+  p.pickedIcon:SetPoint("TOPLEFT", p, "TOPLEFT", 76, -55)
   p.picked = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   p.picked:SetPoint("LEFT", p.pickedIcon, "RIGHT", 4, 0)
   p.picked:SetWidth(190)
@@ -1801,7 +1801,7 @@ function T.drawForm(w)
     p.picked:SetTextColor(r, g, b)
   else
     p.pickedIcon:Hide()
-    p.picked:SetText(gameColor("GRAY", true) .. "No item yet|r")
+    p.picked:SetText(ui.quiet(true) .. "No item yet|r")
   end
   if p.send then if item then p.send:Enable() else p.send:Disable() end end
 end
@@ -1889,23 +1889,23 @@ function T.makeBankAsk(w)
   p.title:SetText("Ask the guild bank")
   p.icon = p:CreateTexture(nil, "ARTWORK")
   p.icon:SetSize(16, 16)
-  p.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -28)
+  p.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -32)
   p.name = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   p.name:SetPoint("LEFT", p.icon, "RIGHT", 4, 0)
   p.name:SetWidth(210)
   p.name:SetJustifyH("LEFT")
-  local label = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  label:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -56)
+  local label = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  label:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -58)
   label:SetText("How many")
-  p.count = ui.inputBox(p, 80, -52, 50, 4, "How many you'd like.", "How many")
+  p.count = ui.inputBox(p, 80, -54, 50, 4, "How many you'd like.", "How many")
   if p.count then
     try(p.count.SetNumeric, p.count, true)
     p.count:SetScript("OnEnterPressed", function() pcall(T.saveBankAsk, w) end)
   end
-  p.ok = ui.button(p, 12, -78, 108, "Ask", function() T.saveBankAsk(w) end)
-  p.cancel = ui.button(p, 128, -78, 108, "Cancel", function() p:Hide() end)
-  p.note = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  p.note:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -106)
+  p.ok = ui.button(p, 12, -82, 108, "Ask", function() T.saveBankAsk(w) end)
+  p.cancel = ui.button(p, 128, -82, 108, "Cancel", function() p:Hide() end)
+  p.note = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.note:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -110)
   p.note:SetWidth(226)
   p.note:SetJustifyH("LEFT")
   return p
@@ -1920,7 +1920,7 @@ function T.openBankAsk(w, item)
   if not p then return end
   p.itemId = item
   p:ClearAllPoints()
-  p:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -10, -40)
+  p:SetPoint("TOPRIGHT", w.frame, "TOPRIGHT", -2, -54) -- over the card's lines, under its title
   p.icon:SetTexture(T.icon(item))
   p.name:SetText(T.name(item))
   p.name:SetTextColor(itemQualityColor(item))
@@ -1929,7 +1929,7 @@ function T.openBankAsk(w, item)
   local still = open and open.bank and math.max(1, num(open.qty, 0) - num(open.have, 0)) or 1
   if p.count then p.count:SetText(tostring(still)) end
   p.note:SetText(open and not open.bank and "This replaces your ask for the guild to save it." or "")
-  p:SetHeight(open and not open.bank and 124 or 106)
+  p:SetHeight(open and not open.bank and 130 or 112)
   p:Show()
   if p.count then
     try(p.count.SetFocus, p.count)

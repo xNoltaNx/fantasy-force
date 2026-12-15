@@ -1152,7 +1152,7 @@ local function resolve(client, f, depth)
       end)
       b, h = axis(ys, f._h, function()
         if isText then
-          local wrapW = (f._w or w) and w or nil
+          local wrapW = f._wrap ~= false and (f._w or w) and w or nil -- a line that's cut short is one line tall
           local _, th = client.measure(f._text or "", f._font, wrapW, f._spacing)
           return th
         end

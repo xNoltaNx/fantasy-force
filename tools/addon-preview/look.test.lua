@@ -137,11 +137,15 @@ check(pb and cell(pb, "count") == "28" and cell(pb, "for") == "Grukka Bonesaw" a
 for _, r in ipairs(tv.rows) do
   if r._shown and r.data and not r.data.header then
     for _, key in ipairs({ "for", "count" }) do
-      local ok, why = inColumn(tv, key, r.cells[key])
-      check(ok, "every cell stays in its column: " .. why)
-      check(r.cells[key]._w and r.cells[key]._wrap == false, "and one too long is cut (the game ends it in ...)")
+      check(r.cells[key]._w and r.cells[key]._wrap == false, "a cell too long is cut (the game ends it in ...)")
     end
-    local ok, why = inColumn(tv, "name", r.label)
+    local ok, why = inColumn(tv, "count", r.cells["count"])
+    check(ok, "a number stays in its column: " .. why)
+    -- who it's for starts in its column and may run into the empty left of the numbers', never into a number
+    local number = r.cells["count"]
+    check(r.cells["for"]:GetLeft() >= tv.sortHeaders["for"]:GetLeft()
+      and r.cells["for"]:GetRight() <= number:GetRight() - number:GetStringWidth(), "a name never runs into its number")
+    ok, why = inColumn(tv, "name", r.label)
     check(ok, "and every name in the Name column: " .. why)
   end
 end
@@ -211,10 +215,14 @@ check(cell(bar, "level") == "55" and plain(bar.right._text) == "" and cell(bar, 
   "sorted by level: the level stays in the Level column, the count in Count: " .. tostring(bar.right._text))
 for _, r in ipairs(bv.rows) do
   if r._shown and r.data and not r.data.header and not r.data.slots then
-    for _, key in ipairs({ "rarity", "level", "count" }) do
+    for _, key in ipairs({ "level", "count" }) do
       local ok, why = inColumn(bv, key, r.cells[key])
-      check(ok, "every Bank cell stays in its column: " .. why)
+      check(ok, "every Bank number stays in its column: " .. why)
     end
+    -- "Uncommon" may run into the empty left of Level's column, never into a level
+    local number = r.cells["level"]
+    check(r.cells["rarity"]:GetRight() <= number:GetRight() - (shown(number) and number:GetStringWidth() or 0),
+      "a rarity never runs into its level")
   end
 end
 ui.sortBy(bv, "name")

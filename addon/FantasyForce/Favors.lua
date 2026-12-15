@@ -704,19 +704,20 @@ function F.openAward(w, c)
     p = ui.popup(w.frame, 260, 124)
     if not p then return end
     local function label(text, y)
-      local l = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+      local l = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
       l:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
       l:SetText(text)
     end
-    label("Favors", -32)
-    p.amount = ui.inputBox(p, 70, -28, 40, 3, "1 to " .. Sync.FAVOR_GIVE_MAX .. ".", "How many")
-    label("For", -56)
-    p.reason = ui.inputBox(p, 70, -52, 176, 80, "Their deed line reads \"Honoured by you for ...\".", "What for")
-    p.status = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    p.status:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -84)
+    label("Favors", -36)
+    p.amount = ui.inputBox(p, 70, -32, 40, 3, "1 to " .. Sync.FAVOR_GIVE_MAX .. ".", "How many")
+    label("For", -60)
+    p.reason = ui.inputBox(p, 70, -56, 176, 80, "Their deed line reads \"Honoured by you for ...\".", "What for")
+    -- what was wrong with it
+    p.status = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    p.status:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -86)
     p.status:SetWidth(150)
     p.status:SetJustifyH("LEFT")
-    p.give = ui.button(p, 170, -88, 76, "Give", function()
+    p.give = ui.button(p, 170, -90, 76, "Give", function()
       local n = tonumber(str(p.amount:GetText()))
       local line = F.give(p.name, n or str(p.amount:GetText()), p.reason:GetText())
       if line:find("^you honoured") then
@@ -742,49 +743,62 @@ end
 -- ------------------------------------------------------------- Chronicle --
 -- Your deed lines, newest first, under your total and title; the awards folded long ago as one line at the end.
 
-F.CHRON_W, F.CHRON_H, F.CHRON_ROW, F.CHRON_ROWS = 380, 420, 30, 10
+F.CHRON_W, F.CHRON_H, F.CHRON_ROW, F.CHRON_ROWS = 380, 420, 31, 10
 
 function F.makeChronicle()
   local f = ui.makeChrome("Chronicle", "Chronicle", F.CHRON_W, F.CHRON_H)
   if not f then return nil end
   F.chronicle = f
-  f.coin = f:CreateTexture(nil, "ARTWORK")
+  -- what's in it is on a page above the window's own frame, which the game draws its inset over: your total and title
+  -- in a card's band, and under it the deeds, a dark list like the tabs'
+  local page = x.newFrame("Frame", nil, f)
+  page:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -26)
+  page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
+  try(page.SetFrameLevel, page, num(try(f.GetFrameLevel, f), 1) + 2)
+  local L, W, top = ui.LOOK, F.CHRON_W - 12, -68 -- the deeds start at top
+  ui.area(page, { fill = L.detail.band, edge = L.detail.edge }, 0, 0, W, top + 4)
+  ui.area(page, L.list, 0, top, W, -(F.CHRON_H - 32))
+  f.coin = page:CreateTexture(nil, "ARTWORK")
   f.coin:SetSize(44, 44)
-  f.coin:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -30)
+  f.coin:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -10)
   F.coinTexture(f.coin)
   local function text(font, x0, y, w)
-    local fs = f:CreateFontString(nil, "OVERLAY", font)
-    fs:SetPoint("TOPLEFT", f, "TOPLEFT", x0, y)
+    local fs = page:CreateFontString(nil, "OVERLAY", font)
+    fs:SetPoint("TOPLEFT", page, "TOPLEFT", x0, y)
     fs:SetWidth(w)
     fs:SetJustifyH("LEFT")
     try(fs.SetWordWrap, fs, false)
     return fs
   end
-  f.total = text("GameFontNormalLarge", 66, -32, F.CHRON_W - 80)
-  f.title = text("GameFontHighlight", 66, -54, F.CHRON_W - 80)
-  f.next = text("GameFontDisableSmall", 66, -70, F.CHRON_W - 80)
-  f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-  f.empty:SetPoint("TOP", f, "TOP", 0, -140)
-  f.empty:SetWidth(F.CHRON_W - 60)
+  f.total = text("GameFontNormalLarge", 64, -8, W - 74)
+  f.title = text("GameFontHighlight", 64, -28, W - 74)
+  f.next = text("GameFontHighlightSmall", 64, -45, W - 74)
+  f.next:SetTextColor(L.subtitle[1], L.subtitle[2], L.subtitle[3])
+  f.empty = ui.quietText(page:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
+  f.empty:SetPoint("TOP", page, "TOP", 0, top - 50)
+  f.empty:SetWidth(W - 48)
   f.empty:SetText("No deeds yet. Mail a guildmate what their tithe asks for, make what someone requested, or strike "
     .. "down a player marked kill on sight.")
   f.rows, f.offset = {}, 0
   for i = 1, F.CHRON_ROWS do
-    local r = x.newFrame("Frame", nil, f)
-    r:SetSize(F.CHRON_W - 46, F.CHRON_ROW)
-    r:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -96 - (i - 1) * F.CHRON_ROW)
+    local r = x.newFrame("Frame", nil, page)
+    r:SetSize(W - 26, F.CHRON_ROW)
+    r:SetPoint("TOPLEFT", page, "TOPLEFT", 2, top - 2 - (i - 1) * F.CHRON_ROW)
     try(r.EnableMouse, r, true)
+    r.stripe = r:CreateTexture(nil, "BACKGROUND")
+    r.stripe:SetAllPoints()
+    ui.paint(r.stripe, L.stripe)
     r.n = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    r.n:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -2)
+    r.n:SetPoint("TOPLEFT", r, "TOPLEFT", 4, -2)
     r.n:SetWidth(34)
     r.n:SetJustifyH("RIGHT")
     r.line = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    r.line:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -2)
-    r.line:SetWidth(F.CHRON_W - 92)
+    r.line:SetPoint("TOPLEFT", r, "TOPLEFT", 48, -3)
+    r.line:SetWidth(W - 26 - 52)
     r.line:SetJustifyH("LEFT")
     try(r.line.SetWordWrap, r.line, false)
-    r.when = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    r.when:SetPoint("TOPLEFT", r.line, "BOTTOMLEFT", 0, -2)
+    r.when = ui.quietText(r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+    r.when:SetPoint("TOPLEFT", r.line, "BOTTOMLEFT", 0, -1)
     r.when:SetJustifyH("LEFT")
     -- the whole line, should it be cut
     r:SetScript("OnEnter", function(self)
@@ -798,14 +812,14 @@ function F.makeChronicle()
     r:Hide()
     f.rows[i] = r
   end
-  f.slider = ui.scrollBar(f, function(o)
+  f.slider = ui.scrollBar(page, function(o)
     if o ~= f.offset then
       f.offset = o
       F.drawChronicle()
     end
   end)
   if f.slider then
-    f.slider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -96)
+    f.slider:SetPoint("TOPRIGHT", page, "TOPRIGHT", -4, top - 2)
     f.slider:SetHeight(F.CHRON_ROWS * F.CHRON_ROW)
   end
   try(f.EnableMouseWheel, f, true)
@@ -863,6 +877,7 @@ function F.drawChronicle()
       r.line:SetText(d.line)
       r.full = d.line
       r.when:SetText(d.earlier and "" or x.ago(d.at))
+      if (f.offset + i) % 2 == 0 then r.stripe:Show() else r.stripe:Hide() end
       r:Show()
     else
       r:Hide()
