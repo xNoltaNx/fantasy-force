@@ -8526,8 +8526,12 @@ function kos.sideUI(list, style)
     if kos.nearPlayed and now >= kos.nearPlayed and now - kos.nearPlayed < kos.NEAR_GAP then return end
     kos.nearPlayed = now
     for _, part in ipairs(list.SOUND) do
-      local function play() try(PlaySoundFile, part[1], "SFX") end
-      if part[2] then after(part[2], play) else play() end
+      -- { file, seconds late, ms to fade away in }: the game's own files can't be turned down, only faded as they play
+      local function play()
+        local _, handle = try(PlaySoundFile, part[1], "SFX")
+        if part[3] and handle then try(StopSound, handle, part[3]) end
+      end
+      if part[2] and part[2] > 0 then after(part[2], play) else play() end
     end
   end
 
@@ -8691,9 +8695,10 @@ kos.sideUI(toxic, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Toxic", word = "toxic", now = "is now marked toxic", cmd = "toxic",
   label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 },
   size = 24, point = "BOTTOMLEFT", x = 6, y = 6, plateX = 26,
-  -- our "womp womp wooomp", and the game's own acid (fx_acidhissbubbles_impact_med_01) twice: a hiss to open it, then its
-  -- punch on the long last womp (tools/make-toxic-sound.mjs, candidate A)
-  sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 1936971 }, { 1936971, 0.78 } },
+  -- our "womp womp wooomp", and the game's own: a choke of gas to open it (chokinggasses_impact_oneshot), fading so it's
+  -- softer, then acid and venom sizzling out under the long last womp (fx_acidhissbubbles_impact_small_01,
+  -- spell_cityofgold_trash_venomblast_impact_01) (tools/make-toxic-sound.mjs, candidate A)
+  sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 4650556, 0, 350 }, { 1936978, 0.87 }, { 1936984, 0.93 } },
   switch = "toxicAlerts", seen = "toxicSeen",
   near = function(k) toxic.warn(k, "is near") end,
   refused = function(info)

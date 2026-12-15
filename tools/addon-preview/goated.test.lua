@@ -67,7 +67,10 @@ local function mk(name, class, guid, extra)
   env.TargetFrame = env.CreateFrame("Frame", "TargetFrame", env.UIParent)
   env.TargetFrame.portrait = env.TargetFrame:CreateTexture(nil, "ARTWORK")
   c.files = {}
-  env.PlaySoundFile = function(path, channel) c.files[#c.files + 1] = { path = path, channel = channel } return true end
+  -- its handle is its place in the list
+  env.PlaySoundFile = function(path, channel) c.files[#c.files + 1] = { path = path, channel = channel } return true, #c.files end
+  c.stops = {}
+  env.StopSound = function(handle, ms) c.stops[#c.stops + 1] = { handle = handle, ms = ms } end
   clients[#clients + 1] = c
   return c
 end
@@ -662,9 +665,11 @@ do
   local lines = #T.chat + 1
   setTarget(T, JERK)
   check(splats() == 1 and T.files[1].path == SPLAT and T.files[1].channel == "SFX", "targeting a toxic player plays the toxic sound")
-  check(#T.files == 2 and T.files[2].path == 1936971 and T.files[2].channel == "SFX", "the game's acid hisses with it, played by its id")
+  check(#T.files == 2 and T.files[2].path == 4650556 and T.files[2].channel == "SFX", "the game's choke of gas opens it, played by its id")
+  check(#T.stops == 1 and T.stops[1].handle == 2 and T.stops[1].ms == 350, "fading as it plays, so it's softer; our own isn't faded")
   run(1)
-  check(#T.files == 3 and T.files[3].path == 1936971 and T.files[3].channel == "SFX", "and again on our last womp")
+  check(#T.files == 4 and T.files[3].path == 1936978 and T.files[4].path == 1936984 and T.files[4].channel == "SFX" and #T.stops == 1,
+    "then the game's acid and venom sizzle under our last womp, unfaded")
   check(said(T, "Jerk Face", lines) and said(T, "is near: ninja looter", lines) and said(T, "marked by Tansy Bloom", lines),
     "with a line: who, why and who marked them")
   quiet()

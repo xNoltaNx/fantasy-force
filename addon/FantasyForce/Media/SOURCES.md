@@ -6,23 +6,17 @@ The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` bu
 
 ## Toxic.ogg (a toxic player nearby)
 
-A "womp womp wooomp", played together with the game's own acid sound (a hiss to open it, and again on the last womp), which
-the addon asks the game for by its id and never ships. Ours is recordings only, cut, slowed and bent down at the end by
-`tools/make-toxic-sound.mjs`. The script holds five candidates, the same womps with different hisses; this one's made with
-`node tools/make-toxic-sound.mjs <src> <game> a`.
+A "womp womp wooomp", played together with the game's own sounds (a choke of gas to open it, acid and venom sizzling out under
+the last womp), which the addon asks the game for by their ids and never ships. Ours is recordings only, cut, slowed and bent
+down at the end by `tools/make-toxic-sound.mjs`. The script holds three candidates, the same womps with a softer or harder
+last beat; this one's made with `node tools/make-toxic-sound.mjs <src> <game> a`.
 
 - **Recording, CC0:** "Womp Womp on Muted Cornet", played and recorded by Paloma.SSSS (Freesound 841370, checked 15 December
   2026, https://freesound.org/people/Paloma.SSSS/sounds/841370/). From Freesound's high-quality preview.
 - **Recording, National Park Service** (Yellowstone's Sound Library, "in the public domain"; credit asked for, checked 15
   December 2026, https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm): `mudpot.mp3`, Fountain Paint Pot,
-  NPS/Jennifer Jerrett (`yell-FountainPaintPot.mp3`, sounds-fountainpaintpots.htm), one plop under the last womp.
-
-Only candidate E uses these, for its own steam hiss, so they aren't shipped:
-
-- `fumlarge.mp3`: a fumarole at Norris Geyser Basin, NPS/Jennifer Jerrett (`yell-NorrisPorcelainBasinFumerole.mp3`,
-  sounds-fumaroles.htm, the same library).
-- `oil.ogg`: "Oil boiling", by ezwa, recorded for PDSounds, public domain
-  (https://commons.wikimedia.org/wiki/File:Oil_boiling.ogg).
+  NPS/Jennifer Jerrett (`yell-FountainPaintPot.mp3`, sounds-fountainpaintpots.htm), one plop under the last womp. Only
+  candidate B has it.
 
 ## Goat.ogg (the GOATED bleat)
 
