@@ -601,3 +601,42 @@ check(cmds:find("/ff favors", 1, true) and cmds:find("give", 1, true) and cmds:f
 B.chat = {}
 B.slash("help")
 check(said(B, "/ff favors give"), "and /ff help")
+
+-- ------------------------------------------------ Forever's controller interface --
+-- The game's controller code must never run from inside the addon's: Force Favors reads the inbox without hooking
+-- the game's mail functions, puts nothing in the game's Escape list, writes nothing onto the game's frames.
+local P = mk("Pad Player", "ROGUE", "Player-1-P", { gamepad = true, menus = true })
+local blocked = {}
+local watch = P.env.CreateFrame("Frame")
+watch:RegisterEvent("ADDON_ACTION_BLOCKED")
+watch:SetScript("OnEvent", function(_, _, _, what) blocked[#blocked + 1] = what end)
+login(P)
+run(150)
+P.opts.bags = { [0] = { { id = 2447, count = 2 } } }
+P.fire("BAG_UPDATE_DELAYED")
+run(15)
+P.slash("tithe ask 2447 10")
+P.mail.inbox = { { sender = "Grukka Bonesaw", subject = "Tithe: Peacebloom", items = { { id = 2447, count = 5 } } } }
+P.openMail()
+P.takeMail(1, 1)
+run(3)
+P.closeMail()
+check(find(P, "mail", "Grukka Bonesaw"), "a controller client credits a tithe mail too")
+for _, h in ipairs(P.hooks) do
+  check(not tostring(h):find("Mail") and not tostring(h):find("Inbox"), "no hook on the game's mail: " .. tostring(h))
+end
+P.slash("guild")
+FakeGame.click(P, P.ns.favors.counter)
+local pch = P.ns.favors.chronicle
+check(pch and pch:IsShown(), "the Chronicle opens")
+for _, n in ipairs(P.env.UISpecialFrames) do check(n ~= pch:GetName(), "it isn't in the game's Escape list") end
+check(P.overrides[pch] and P.overrides[pch].ESCAPE == "CLICK " .. pch:GetName() .. "Escape:LeftButton",
+  "Escape closes it by a binding of its own")
+local pmb = P.env.FantasyForceMinimapButton
+pmb._scripts.OnEnter(pmb)
+P.slash("favors top")
+P.slash("favors")
+P.slash("guild")
+local tainted = FakeGame.tainted(P)
+check(#tainted == 0, "nothing tainting: " .. table.concat(tainted, ", "))
+check(#blocked == 0, "and nothing blocked: " .. table.concat(blocked, ", "))

@@ -5,7 +5,7 @@
 -- messages, format in Sync.lua). Shares each account's mains and alts too, shown in front of guild
 -- chat lines and on unit tooltips. /ff opens one window (and the minimap button toggles it) with
 -- tabs Bank, Crafting, Guild, Tithe (Tithe.lua), Marked, Website and Options; kill-on-sight and toxic marks are shared like
--- the rest; every command is in COMMANDS (/ff help).
+-- the rest; Force Favors (Favors.lua) count on the header and the Guild tab; every command is in COMMANDS (/ff help).
 -- Accents (/accent, /troll) live in Accent.lua and AccentChat.lua.
 -- Plain Lua 5.1; every API call is guarded so a missing function never errors.
 

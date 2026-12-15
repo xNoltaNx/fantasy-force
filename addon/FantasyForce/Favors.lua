@@ -597,9 +597,10 @@ function F.makeCounter(f)
   F.refreshCounter()
 end
 
+-- (only while it shows: the window's own refresh redraws it as it opens)
 function F.refreshCounter()
   local b = F.counter
-  if not b then return end
+  if not b or not ui.visible(b) then return end
   b.text:SetText(tostring(F.total()))
   b:SetWidth(22 + num(try(b.text.GetStringWidth, b.text), 20))
 end

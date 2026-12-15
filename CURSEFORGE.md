@@ -1,6 +1,6 @@
 # Fantasy Force
 
-**A guild window for World of Warcraft: Forever.** It shows your guild's bank, who can craft what, and every guildmate's main and alts. It shows who the guild is saving which reagents for, and the raid supplies it's farming towards. It keeps shared kill-on-sight and toxic lists of players, and it can rewrite your chat in your race's accent. Open it anywhere with `/ff` or the minimap button.
+**A guild window for World of Warcraft: Forever.** It shows your guild's bank, who can craft what, and every guildmate's main and alts. It shows who the guild is saving which reagents for, and the raid supplies it's farming towards. It thanks members for their deeds in Force Favors. It keeps shared kill-on-sight and toxic lists of players, and it can rewrite your chat in your race's accent. Open it anywhere with `/ff` or the minimap button.
 
 Fantasy Force was made for the Horde guild of the same name, but it works in **any guild**. Each feature gets better as more of your guild installs it, because the addon shares information only with guildmates who also run it. It uses the guild's hidden addon channel and never whispers, public channels or other guilds.
 
@@ -58,6 +58,16 @@ The Tithe tab shows who in the guild is saving which reagents, and what the guil
 - **Tithes to send:** at a mailbox, a list beside the mail window of who wants what you carry. One click mails each guildmate their items, exact counts, with a note saying what each is for; **Send all** mails everyone in turn. On the bank alt, it lists what guildmates asked the bank for. A long list scrolls, so it never grows past the mail window.
 - **Hover any item in your bags** and its tooltip says who it's for: who's saving it, which raid supply needs it, and the guild's crafters who use it by profession.
 
+### 🪙 Force Favors: the guild's thanks
+**Force Favors** ("Favors") are the guild's currency for deeds. Nothing spends them: they're for pride and roleplay. Each one is vouched for by someone other than the player it pays, and comes with a short line in the guild's voice.
+- **Tithe:** when a guildmate takes your Tithe mail from their mailbox, their addon credits you: 1 Favor for each item kind their ask (or the raid supplies) still wanted, 2 for the one that finishes an ask. A mail sent back pays nothing.
+- **Kill on sight:** strike down a player marked kill on sight and earn 2 (once an hour for each marked player). *"Struck down Itz Shifty, marked kill on sight."*
+- **Craft requests:** when the guildmate who asked presses **Done**, whoever took the job earns 2. *"Made 10 Thorium Grenades for Grukka Bonesaw."*
+- **Officers** honour a member by hand: `/ff favors give Grukka 5 - leading the Onyxia run`, or right-click them on the Guild tab.
+- Favors belong to the player, whichever of their characters earned them. A coin flies to your counter as they arrive, and **ranks** come with your lifetime total: Recruit, Squire (10), Knight of the Force (40), Champion of the Force (120), Hero of the Force (300) and Legend of the Force (750).
+- Your total sits on the window's header and the minimap button's tooltip; click it for your **Chronicle**, every deed line newest first. The Guild tab shows everyone's Favors, all time and this week, and a guildmate's tooltip shows their title.
+- **The weekly herald:** after Tuesday's reset, one online officer's addon names the week's top three in guild chat. Officers can switch it off for the guild in Options.
+
 ### 🗣️ Race accents (just for fun)
 Talk like your race. Choose **Troll, Orc, Tauren, Forsaken** or **Skyborne**, in **Light** (a few words swapped) or **Thick** (more words, and now and then a closing line like *"Ya mon!"*, *"Lok'tar!"* or *"Walk with the Earth Mother."*).
 - "Hello, are you going to the dungeon?" becomes "Hey mon, are ya goin' to da dungeon?"
@@ -92,6 +102,8 @@ The addon also saves your characters (level, class, race, spec, professions, rec
 | `/ff toxic` · `/ff toxic <name> - <reason>` · `/ff toxic clear <name>` | Mark (or clear) a toxic player |
 | `/ff goat` · `/ff goat <name> - <reason>` · `/ff goat clear <name>` | Mark (or clear) a GOATED player |
 | `/ff tithe ask <item> [count]` | Ask the guild to save an item for you |
+| `/ff favors` · `/ff favors top` | Your Force Favors and their Chronicle; this week's leaders, to you only |
+| `/ff favors give <name> <n> - <reason>` | Award Force Favors (officers) |
 | `/ff main` | Make this character your main |
 | `/ff bankalt` | Make this character the guild bank alt (officers; it asks first) |
 | `/ff tags off/on` | Hide or show mains in guild chat |
