@@ -6,21 +6,23 @@ The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` bu
 
 ## Toxic.ogg (a toxic player nearby)
 
-A foul "womp womp", played together with the game's own acid and slime giant sounds, which the addon asks the game for by
-their ids and never ships. Ours is real mud, bubbles and steam, cut, slowed, reversed and layered by
-`tools/make-toxic-sound.mjs` (the buzz in the womps and the thump under them are synthesized there). The script holds five
-candidates; this one's made with `node tools/make-toxic-sound.mjs <src> <game> a`.
+A "womp womp", played together with the game's own acid sound, which the addon asks the game for by its id and never ships.
+Ours is recordings only, cut, slowed and bent down at the end by `tools/make-toxic-sound.mjs`. The script holds five
+candidates; this one's made with `node tools/make-toxic-sound.mjs <src> <game> b`.
 
-- **Recordings, National Park Service** (Yellowstone's Sound Library, "in the public domain"; credit asked for, checked 15
-  December 2026, https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm):
-  - `mudpot.mp3`: Fountain Paint Pot, NPS/Jennifer Jerrett (`yell-FountainPaintPot.mp3`, sounds-fountainpaintpots.htm).
-  - `fumlarge.mp3`: a fumarole at Norris Geyser Basin, NPS/Jennifer Jerrett (`yell-NorrisPorcelainBasinFumerole.mp3`,
-    sounds-fumaroles.htm).
-- **Recording, CC0:** `toberbreedia.opus`, "Toberbreedia water bubbling", by A.-K. D.
-  (https://commons.wikimedia.org/wiki/File:Toberbreedia_water_bubbling.opus).
-- **Recordings, PDSounds** (public domain, checked 15 December 2026):
-  - `chortling.ogg`: "water bubbles chortling", by stephan (https://commons.wikimedia.org/wiki/File:Water_bubbles_chortling.ogg).
-  - `oil.ogg`: "Oil boiling", by ezwa (https://commons.wikimedia.org/wiki/File:Oil_boiling.ogg).
+- **Recording, CC0:** "wah wah sad trombone.wav", played and recorded by kirbydx (Freesound 175409, checked 15 December 2026,
+  https://freesound.org/people/kirbydx/sounds/175409/). From Freesound's high-quality preview.
+- **Recording, National Park Service** (Yellowstone's Sound Library, "in the public domain"; credit asked for, checked 15
+  December 2026, https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm): `mudpot.mp3`, Fountain Paint Pot,
+  NPS/Jennifer Jerrett (`yell-FountainPaintPot.mp3`, sounds-fountainpaintpots.htm), one plop under the second womp.
+
+The other candidates' recordings, all CC0 and checked the same day, none of them shipped:
+
+- `cornet.ogg`: "Womp Womp on Muted Cornet", by Paloma.SSSS (https://freesound.org/people/Paloma.SSSS/sounds/841370/).
+- `horn.ogg`: "horn_fail_wahwah_1.wav", a French horn, by TaranP (https://freesound.org/people/TaranP/sounds/362206/).
+- `cello.ogg`: "Cello Womp", by TravieDoodle (https://freesound.org/people/TravieDoodle/sounds/684930/).
+- `voice.wav`: "womp womp", said by Flame, not lame, for Lingua Libre
+  (https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Flame,_not_lame-womp_womp.wav).
 
 ## Goat.ogg (the GOATED bleat)
 
