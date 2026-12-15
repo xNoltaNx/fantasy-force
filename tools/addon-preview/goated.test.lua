@@ -662,9 +662,12 @@ do
   local lines = #T.chat + 1
   setTarget(T, JERK)
   check(splats() == 1 and T.files[1].path == SPLAT and T.files[1].channel == "SFX", "targeting a toxic player plays the toxic sound")
-  check(#T.files == 1, "the game's acid waits for our swell")
+  check(#T.files == 1, "the game's own sounds wait for their moment")
   run(1)
-  check(#T.files == 2 and T.files[2].path == 1936971 and T.files[2].channel == "SFX", "then lands with it, played by its id")
+  local ids = {}
+  for i = 2, #T.files do ids[i - 1] = T.files[i].path .. T.files[i].channel end
+  check(table.concat(ids, " ") == "3550347SFX 1936971SFX 3550342SFX",
+    "then the slime giant, the acid and the slime giant again, each by its id: " .. table.concat(ids, " "))
   check(said(T, "Jerk Face", lines) and said(T, "is near: ninja looter", lines) and said(T, "marked by Tansy Bloom", lines),
     "with a line: who, why and who marked them")
   quiet()

@@ -1,11 +1,11 @@
-// The toxic player's signature hit: a swell and one foul hit (you've met someone who stinks, and everyone feels worse for
-// it), landing a third of the way into the game's own poison sounds, whose long tail follows it. The addon plays those
+// The toxic player's signature hit: a short swell and a foul "womp womp" (you've met someone who stinks, and everyone
+// feels worse for it), its second womp landing with the game's own acid, whose long tail follows it. The addon plays those
 // at the same moment (PlaySoundFile by id, toxic's `sound` in FantasyForce.lua). This makes our half alone,
 // as OGG Vorbis (mono, 44.1 kHz), at the level it needs beside them. The game's files are Blizzard's: never ship them or a
 // mix with them. Nothing is played: ffmpeg and this script render it offline.
 //   Our half is recorded: Yellowstone's mud pots and steam (National Park Service, public domain), a bubbling spring (CC0),
 //     and bubbles and boiling oil (PDSounds, public domain); addon/FantasyForce/Media/SOURCES.md has each file's page. The
-//     buzz inside the groan and the rip and the thump under each hit are synthesized here.
+//     buzz inside the womps and the thump under them are synthesized here.
 //   <src> holds mudpot.mp3, fumlarge.mp3, toberbreedia.opus, chortling.ogg and oil.ogg.
 //   <game> holds the game's files, their names starting with their ids ("1936971-..."), read out of the install.
 //   node tools/make-toxic-sound.mjs <src> <game> <a|b|c|d|e>          writes addon/FantasyForce/Media/Toxic.ogg
@@ -21,12 +21,15 @@ import {
 
 const media = join(dirname(fileURLToPath(import.meta.url)), '..', 'addon', 'FantasyForce', 'Media');
 
-// The game's sounds with it: file ids, and how late each starts (seconds), so its own big moment lands with ours.
-const ACID = [1936971, 0.19]; // fx_acidhissbubbles_impact_med_01: its punch at 0.11 s, then the long sizzling tail
+// The two womps, in seconds: the second is the big one, a third of the way in.
+const ONE = 0.15, TWO = 0.41;
+
+// The game's sounds with it: file ids, and how late each starts (seconds), so its own big moment lands with a womp.
+const ACID = [1936971, 0.3]; // fx_acidhissbubbles_impact_med_01: its punch at 0.11 s, then the long sizzling tail
 const BEDS = {
   acid: [ACID],
-  festergut: [ACID, [548955, 0]], // ic_festergut_gasspore01, the plague giant's gas, loudest at 0.31 s
-  slime: [ACID, [3550345, 0.25]], // mon_slime_giant_wound_04, a short sick grunt, loudest at 0.05 s
+  slime: [ACID, [3550347, 0.08], [3550342, 0.37]], // mon_slime_giant_wound_06, short, and _01, darker and longer
+  fart: [ACID, [598466, 0.37]], // fart_02, loudest at 0.06 s
 };
 
 // Where the good bits are, in seconds, found by level and pitch.
@@ -36,50 +39,53 @@ const STEAM = [24, 4]; // fumlarge.mp3
 const CHORTLE = [18.05, 1.1]; // chortling.ogg: gas bubbling up through water, over 50 bubbles a second
 const POPS = [17.10, 19.63, 2.95, 14.90, 3.62, 11.20, 20.47, 9.26]; // oil.ogg: single pops, 30 dB clear of the sizzle
 
-// The hits, each landing at HIT seconds: the first third.
-const HIT = 0.3;
+// The hits: each womp is a mouth opening and shutting ("w-o-mp") on something foul, its pitch sinking. No tune: the pitches
+// slide the whole way and sit on no notes.
 const SIGNATURES = {
-  // a sour groan that sags: the whole party going "ugh"
-  groan(k) {
-    k.suck(HIT, 0.25, 0.8);
-    k.groan(HIT - 0.01, 0.62, 1);
-    k.plop(HIT, 0, { gain: 0.7, rate: [0.6, 0.75] });
-    k.thump(HIT, 0.7, 0.1);
-    k.pops(HIT + 0.03, 0.25, 5, 0.45);
+  // everyone going "womp womp": sour voices, the second sagging away with a wobble
+  voice(k) {
+    k.suck(ONE, 0.13, 0.5);
+    k.womp(ONE, 0.23, { of: 'voice', from: 172, to: 138, gain: 0.85 });
+    k.womp(TWO, 0.52, { of: 'voice', from: 131, to: 70, gain: 1, wobble: 0.035 });
+    k.plop(ONE, 1, { gain: 0.35, rate: [0.8, 0.9] });
+    k.plop(TWO, 0, { gain: 0.6, rate: [0.6, 0.75] });
+    k.thump(TWO, 0.6, 0.1);
   },
-  // a foul wet rip of gas, running down to its last few flaps
-  rip(k) {
-    k.suck(HIT, 0.22, 0.6);
-    k.rip(HIT - 0.005, 0.42, 1.2);
-    k.plop(HIT, 1, { gain: 0.6, rate: [0.7, 0.85] });
-    k.thump(HIT, 0.6, 0.08);
-    k.bubble(HIT + 0.4, 2, { gain: 0.25, rate: [0.22, 0.34] });
+  // the same two, let out as gas
+  gas(k) {
+    k.suck(ONE, 0.13, 0.5);
+    k.womp(ONE, 0.22, { of: 'gas', from: 104, to: 82, gain: 0.95 });
+    k.womp(TWO, 0.5, { of: 'gas', from: 82, to: 38, gain: 1.1 });
+    k.plop(TWO, 1, { gain: 0.5, rate: [0.7, 0.85] });
+    k.thump(TWO, 0.5, 0.08);
   },
-  // both: the rip, and the groan it gets
-  both(k) {
-    k.suck(HIT, 0.25, 0.8);
-    k.rip(HIT - 0.005, 0.34, 1);
-    k.groan(HIT + 0.07, 0.6, 0.85);
-    k.plop(HIT, 0, { gain: 0.7, rate: [0.6, 0.75] });
-    k.thump(HIT, 0.8, 0.1);
+  // two fat belches of mud, deep and slow
+  mud(k) {
+    k.suck(ONE, 0.13, 0.5);
+    k.womp(ONE, 0.24, { of: 'mud', from: 128, to: 92, gain: 1 });
+    k.womp(TWO, 0.54, { of: 'mud', from: 96, to: 46, gain: 1.15, wobble: 0.05 });
+    k.plop(ONE, 3, { gain: 0.6, rate: [0.7, 0.8] });
+    k.plop(TWO, 0, { gain: 0.9, rate: [0.5, 0.62] });
+    k.bubble(TWO + 0.36, 2, { gain: 0.3, rate: [0.22, 0.34] });
   },
-  // under one of the game's own: the swell in, the weight, and a little of the sour
+  // under the game's own: voice and gas together, leaving it room
   under(k) {
-    k.suck(HIT, 0.27, 1.2);
-    k.groan(HIT, 0.5, 0.4);
-    k.plop(HIT, 0, { gain: 0.9, rate: [0.6, 0.75] });
-    k.thump(HIT, 0.9, 0.11);
-    k.pops(HIT + 0.02, 0.22, 5, 0.5);
+    k.suck(ONE, 0.13, 0.6);
+    k.womp(ONE, 0.23, { of: 'voice', from: 160, to: 126, gain: 0.7 });
+    k.womp(ONE, 0.21, { of: 'gas', from: 96, to: 78, gain: 0.4 });
+    k.womp(TWO, 0.5, { of: 'voice', from: 122, to: 66, gain: 0.85, wobble: 0.035 });
+    k.womp(TWO, 0.42, { of: 'gas', from: 76, to: 40, gain: 0.45 });
+    k.thump(TWO, 0.6, 0.1);
   },
 };
 
 // lead: how far the signature's loudest moment stands over the acid's, in dB
 const CANDIDATES = {
-  a: { name: 'the sour groan', bed: 'acid', sign: 'groan', lead: 2, seed: 11 },
-  b: { name: 'the foul rip', bed: 'acid', sign: 'rip', lead: 2, seed: 12 },
-  c: { name: 'the rip and the groan', bed: 'acid', sign: 'both', lead: 2, seed: 13 },
-  d: { name: 'Festergut', bed: 'festergut', sign: 'under', lead: -1, seed: 14 },
-  e: { name: 'the sick slime giant', bed: 'slime', sign: 'under', lead: -1, seed: 15 },
+  a: { name: 'slime giant womps', bed: 'slime', sign: 'under', lead: 1, seed: 21 },
+  b: { name: 'groaned womps', bed: 'acid', sign: 'voice', lead: 2, seed: 22 },
+  c: { name: 'gassy womps', bed: 'acid', sign: 'gas', lead: 2, seed: 23 },
+  d: { name: 'mud womps', bed: 'acid', sign: 'mud', lead: 2, seed: 24 },
+  e: { name: 'womps and a fart', bed: 'fart', sign: 'under', lead: 1, seed: 25 },
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -171,37 +177,36 @@ function makeKit(source, length, seed) {
       for (let i = 0; i < n; i++) { const u = i / n; y[i] = gain * Math.tanh(1.5 * y[i]) * u ** 2.2 * ease((1 - u) * dur / 0.012); }
       add(bus, y, to - 0.014 - dur);
     },
-    // a groan: sour saws (a half step and a tritone apart) and steam through a mouth closing from "ah" to "oo", sagging
-    // most of an octave and wobbling as it goes. One long sinking sound, no tune.
-    groan(at, dur, gain) {
-      const n = Math.round(dur * R), x = new Float32Array(n), parts = [[1, 1, 0], [1.0595, 0.6, 0.3], [1.414, 0.5, 0.6]];
-      for (let i = 0; i < n; i++) {
-        const u = i / n, f = 168 * 0.54 ** (ease(u) ** 0.8) * (1 + (0.012 + 0.03 * u) * Math.sin(2 * Math.PI * (6.5 - 2 * u) * (i / R)));
-        x[i] = 0.35 * source.steam[2 * R + i];
-        for (const part of parts) { part[2] = (part[2] + (f * part[0]) / R) % 1; x[i] += part[1] * (part[2] - 0.5); }
-      }
-      const mouth = (a, b) => (t) => a * (b / a) ** ease(t / (dur * 0.75)), y = sweep(x, mouth(700, 260), 1.1).map((v) => 0.55 * v);
-      for (const [a, b, q, level] of [[760, 330, 5, 2], [1280, 640, 7, 1.5], [2500, 2100, 8, 0.6]]) add(y, sweep(x, mouth(a, b), q, true), 0, level);
-      for (let i = 0; i < n; i++) { const t = i / R; y[i] = gain * Math.tanh(2 * y[i]) * ease(t / 0.014) * Math.exp((-2.1 * t) / dur) * ease((dur - t) / (dur * 0.5)); }
-      add(bus, y, at);
-    },
-    // a wet rip of gas: steam and slop let through in flaps, quick at first and never quite even, slowing to the last
-    rip(at, dur, gain) {
+    // a womp: `of` something foul through a mouth that opens and shuts, its pitch sinking from one to the other
+    womp(at, dur, { of, from, to, gain, wobble = 0 }) {
       const n = Math.round(dur * R), x = new Float32Array(n), slop = bent(source.chortle, [0.6, 0.45], dur);
-      let p = 1, rate = 0, size = 1, body = 0;
-      for (let i = 0; i < n; i++) {
-        const u = i / n;
-        if (p >= 1) { p -= 1; rate = (84 - 50 * u ** 0.8) * (0.86 + 0.28 * rnd()); size = 0.7 + 0.3 * rnd(); }
-        // a flap: open in a snap, shut again by two thirds through
-        const open = p < 0.66 ? Math.sin((Math.PI * p) / 0.66) ** 0.6 : 0;
-        body += (2 * Math.PI * rate) / R;
-        x[i] = size * open * (1.1 * source.steam[R + i] + 0.6 * slop[i] + 0.5) - 0.28 + 0.25 * Math.sin(body);
-        p += rate / R;
+      const pitch = (t) => from * (to / from) ** ease((t / dur - 0.2) / 0.75) * (1 - 0.14 * Math.exp(-t / 0.022)) * (1 + wobble * Math.min(1, (2 * t) / dur) * Math.sin(2 * Math.PI * 6.2 * t));
+      if (of === 'voice') { // sour saws, a half step apart and an octave down, and breath
+        const parts = [[1, 1, 0], [1.0595, 0.55, 0.3], [0.5, 0.7, 0.6]];
+        for (let i = 0; i < n; i++) {
+          x[i] = 0.3 * source.steam[2 * R + i];
+          for (const part of parts) { part[2] = (part[2] + (pitch(i / R) * part[0]) / R) % 1; x[i] += part[1] * (part[2] - 0.5); }
+        }
+      } else if (of === 'gas') { // steam and slop let through in flaps, never quite even: each opens in a snap
+        for (let i = 0, p = 1, rate = 0, size = 1, body = 0; i < n; i++) {
+          if (p >= 1) { p -= 1; rate = pitch(i / R) * (0.88 + 0.24 * rnd()); size = 0.7 + 0.3 * rnd(); }
+          const open = p < 0.66 ? Math.sin((Math.PI * p) / 0.66) ** 0.6 : 0;
+          body += (2 * Math.PI * rate) / R;
+          x[i] = size * open * (1.1 * source.steam[R + i] + 0.6 * slop[i] + 0.5) - 0.28 + 0.25 * Math.sin(body);
+          p += rate / R;
+        }
+      } else { // mud: a fat round note with bubbles gurgling through it
+        for (let i = 0, p = 0; i < n; i++) {
+          p += (2 * Math.PI * pitch(i / R)) / R;
+          x[i] = (0.55 + 0.6 * Math.abs(slop[i])) * Math.tanh(3 * Math.sin(p) + 0.8 * Math.sin(2 * p + 0.5)) * 0.6 + 0.35 * slop[i];
+        }
       }
-      const down = (a, b) => (t) => a * (b / a) ** (t / dur), y = sweep(x, down(1700, 520), 2.4);
-      add(y, sweep(x, down(430, 250), 4, true), 0, 0.9);
-      for (let i = 0; i < n; i++) { const t = i / R; y[i] = gain * Math.tanh(2.2 * y[i]) * ease(t / 0.006) * Math.exp((-2 * t) / dur) * ease((dur - t) / 0.09); }
-      add(bus, biquad(y, 'highpass', 55), at);
+      // shut, open by a quarter of the way through, then slowly shut again
+      const open = (t) => ease(t / (0.24 * dur)) * (1 - ease((t / dur - 0.3) / 0.6)), mouth = (a, b) => (t) => a * (b / a) ** open(t);
+      const y = sweep(x, mouth(190, 1150), 1.6).map((v) => 0.6 * v);
+      for (const [a, b, q, level] of [[280, 780, 5, 1.7], [560, 1300, 7, 1.2], [1900, 2500, 8, 0.4]]) add(y, sweep(x, mouth(a, b), q, true), 0, level * 0.8);
+      for (let i = 0; i < n; i++) { const t = i / R; y[i] = gain * Math.tanh(1.8 * y[i]) * ease(t / 0.016) * (0.3 + 0.7 * open(t)) * ease((dur - t) / (0.22 * dur)); }
+      add(bus, biquad(y, 'highpass', 50), at);
     },
     // gas pops: oil spitting, slowed so each has some body, with a puff of steam behind it. Thick at first, then thinning
     pops(at, dur, count, gain) {
@@ -227,7 +232,7 @@ function makeKit(source, length, seed) {
 
 // our half alone, levelled against its bed
 function render(source, key) {
-  const c = CANDIDATES[key], k = makeKit(source, 1.1, c.seed);
+  const c = CANDIDATES[key], k = makeKit(source, 1.2, c.seed);
   SIGNATURES[c.sign](k);
   const room = reverb(k.bus, 0.6, 0.6);
   let ours = new Float32Array(k.bus.length);

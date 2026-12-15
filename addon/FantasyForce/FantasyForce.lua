@@ -6707,7 +6707,7 @@ function panel.makeOptions(page)
     .. "player attacks you. The skulls still show without them.")
   o.toxicAlerts = check(s, RIGHT, -54, "Toxic alerts", function(on)
     if on then initDB().toxicAlerts = nil else initDB().toxicAlerts = false end
-  end, "A wet burst of gas and a chat line when a toxic player is near, once an hour each. The badge still shows without them, "
+  end, "A foul, gassy sound and a chat line when a toxic player is near, once an hour each. The badge still shows without them, "
     .. "and whispers, invites and joining your group still warn.")
   o.goatAlerts = check(s, RIGHT, -78, "GOATED alerts", function(on)
     if on then initDB().goatAlerts = nil else initDB().goatAlerts = false end
@@ -8691,9 +8691,9 @@ kos.sideUI(toxic, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Toxic", word = "toxic", now = "is now marked toxic", cmd = "toxic",
   label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 },
   size = 24, point = "BOTTOMLEFT", x = 6, y = 6, plateX = 26,
-  -- our swell, and the game's own acid (fx_acidhissbubbles_impact_med_01) late enough that its punch lands on the swell's
-  -- burst (tools/make-toxic-sound.mjs, candidate C)
-  sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 1936971, 0.19 } },
+  -- our "womp womp", with the game's own slime giant grunting on each womp (mon_slime_giant_wound_06 and _01) and its acid
+  -- (fx_acidhissbubbles_impact_med_01) landing on the second (tools/make-toxic-sound.mjs, candidate A)
+  sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 1936971, 0.3 }, { 3550347, 0.08 }, { 3550342, 0.37 } },
   switch = "toxicAlerts", seen = "toxicSeen",
   near = function(k) toxic.warn(k, "is near") end,
   refused = function(info)
