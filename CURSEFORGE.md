@@ -1,8 +1,16 @@
 # Fantasy Force
 
-**A guild window for World of Warcraft: Forever.** It shows your guild's bank, who can craft what, and every guildmate's main and alts. It shows who the guild is saving which reagents for, and the raid supplies it's farming towards. It thanks members for their deeds in Force Favors. It keeps shared kill-on-sight and toxic lists of players, and it can rewrite your chat in your race's accent. Open it anywhere with `/ff` or the minimap button.
+**A guild window for World of Warcraft: Forever.** It shows your guild's bank, who can craft what, and every guildmate's main and alts. It shows who the guild is saving which reagents for, and the raid supplies it's farming towards. It thanks members for their deeds in Force Favors. It keeps the guild's shared lists of players: kill on sight, toxic, and GOATED for the good ones. It can even rewrite your chat in your race's accent. Open it anywhere with `/ff` or the minimap button.
 
 Fantasy Force was made for the Horde guild of the same name, but it works in **any guild**. Each feature gets better as more of your guild installs it, because the addon shares information only with guildmates who also run it. It uses the guild's hidden addon channel and never whispers, public channels or other guilds.
+
+### Quick start
+1. Type `/ff` to open the window, or click the minimap button.
+2. Open each of your professions once, so the guild can see what you make.
+3. Type `/ff main` on your main.
+4. Met someone worth remembering? Target them and type `/ff kos`, `/ff toxic` or `/ff goat`, and why.
+
+Every command is at the bottom of this page, and in game with `/ff help`.
 
 ---
 
@@ -46,8 +54,10 @@ Met a great healer, a patient questing partner, or just a good person? Target th
 - A **golden goat** shows on their portrait, nameplate and tooltip, with who marked them and why.
 - When one is nearby, a **goat bleats** and chat says why: at most once an hour for each player (Options turns it off).
 
-### 🖱️ Tag anyone from their portrait
-A **Fantasy Force** menu marks or clears kill on sight, toxic and GOATED, and adds a reason: in the right-click menu where the game allows it, and on Forever from a small button on their portrait.
+### 🖱️ Three ways to mark someone
+- **Type it.** With a player targeted, everything after `/ff kos`, `/ff toxic` or `/ff goat` is the reason: `/ff toxic ninja looted the Lionheart Helm`. With nobody targeted, give their name, then a dash, then why: `/ff toxic Jerk Face - ninja looter`.
+- **Click it.** A **Fantasy Force** menu marks or clears all three and adds a reason: in the right-click menu where the game allows it, and on Forever from a small button on their portrait.
+- **Press a key.** Set one for each kind of mark under Key Bindings > Fantasy Force.
 
 ### 🌿 Tithe: who the guild is saving what for
 The Tithe tab shows who in the guild is saving which reagents, and what the guild is farming for raids.
@@ -94,20 +104,92 @@ The addon also saves your characters (level, class, race, spec, professions, rec
 - Built for WoW: Forever's "First Last" character names.
 
 ## Commands
+Type `/ff help` to see these in game. `<name>` and `<item>` are yours to fill in, and anything in `[brackets]` is optional. Shift-click an item to put it in a command.
+
+### The window
 | Command | What it does |
 |---|---|
 | `/ff` | Open or close the window |
-| `/ff bank` · `/ff crafts` · `/ff guild` · `/ff tithe` · `/ff marked` | Open a specific tab |
-| `/ff kos [reason]` · `/ff kos <name> - <reason>` · `/ff kos last` | Mark a player kill on sight |
-| `/ff kos clear <name>` | Remove a mark |
-| `/ff toxic [reason]` · `/ff toxic <name> - <reason>` · `/ff toxic clear <name>` | Mark (or clear) a toxic player |
-| `/ff goat [reason]` · `/ff goat <name> - <reason>` · `/ff goat clear <name>` | Mark (or clear) a GOATED player |
+| `/ff bank` | The guild bank |
+| `/ff crafts` | Who can make what, and craft requests |
+| `/ff guild` | Guildmates and their alts |
+| `/ff tithe` | Who the guild is saving what for, and raid supplies |
+| `/ff marked` | Who attacked you, and the kill on sight, toxic and GOATED lists |
+| `/ff favors` | Your Force Favors and their Chronicle |
+| `/ff site` | Put your characters on the guild website |
+| `/ff options` | Options |
+| `/ff scale` | Put the window back to its usual size (drag its bottom right corner to resize it) |
+| `/ff help` | List every command in chat |
+
+### 💀 Kill on sight
+| Command | What it does |
+|---|---|
+| `/ff kos [reason]` | Mark the enemy player you're targeting |
+| `/ff kos <name> - <reason>` | Mark a player by name |
+| `/ff kos last` | Mark the last enemy player who attacked you |
+| `/ff kos clear [name]` | Clear a mark (no name: your target's) |
+| `/ff kos list` | List everyone marked kill on sight, in chat |
+| `/ff kos alerts off` or `on` | Turn the warnings off or on: a marked player is near, or an enemy attacks you |
+
+### ☣️ Toxic
+| Command | What it does |
+|---|---|
+| `/ff toxic [reason]` | Mark the player you're targeting |
+| `/ff toxic <name> - <reason>` | Mark a player by name |
+| `/ff toxic clear [name]` | Clear a mark (no name: your target's) |
+| `/ff toxic list` | List everyone marked toxic, in chat |
+
+### 🐐 GOATED
+| Command | What it does |
+|---|---|
+| `/ff goat [reason]` | Mark the player you're targeting |
+| `/ff goat <name> - <reason>` | Mark a player by name |
+| `/ff goat clear [name]` | Clear a mark (no name: your target's) |
+| `/ff goat list` | List everyone marked GOATED, in chat |
+
+### 🌿 Tithe
+| Command | What it does |
+|---|---|
 | `/ff tithe ask <item> [count]` | Ask the guild to save an item for you |
-| `/ff favors` · `/ff favors top` | Your Force Favors and their Chronicle; this week's leaders, to you only |
+| `/ff tithe done <item>` | Got enough: take your ask off the list |
+| `/ff tithe cancel <item>` | Changed your mind: take your ask off the list |
+| `/ff tithe list` | List everyone's asks, in chat |
+| `/ff tithe tips off` or `on` | Hide or show who an item is for, on its tooltip |
+| `/ff tithe goal <item> <count>` | Set a raid supply to stock (officers) |
+
+### 🪙 Force Favors
+| Command | What it does |
+|---|---|
+| `/ff favors` | Your Chronicle: every deed, newest first |
+| `/ff favors top` | This week's leaders, shown only to you |
+| `/ff favors test` | See the animation that plays when Favors arrive |
 | `/ff favors give <name> <n> - <reason>` | Award Force Favors (officers) |
+| `/ff favors herald off` or `on` | Turn the weekly top three in guild chat off or on (officers) |
+
+### 🗣️ Accents
+| Command | What it does |
+|---|---|
+| `/accent` | Turn your accent on or off |
+| `/accent troll`, `orc`, `tauren`, `undead` or `skyborne` | Pick an accent |
+| `/accent auto` | Match your character's race |
+| `/accent light` or `thick` | How strong it is |
+| `/accent chat <type> on` or `off` | Which chats it changes: `say`, `yell`, `guild`, `officer`, `party`, `raid` or `whisper` |
+| `/accent status` | Your accent settings, in chat |
+| `/accent help` | List the accent commands, in chat |
+| `/accent debug` | Details to send us if the accent isn't working |
+| `/troll` | Turn the troll accent on or off |
+| `/troll <message>` | Say one thing in troll |
+
+### ⚙️ Your character and settings
+| Command | What it does |
+|---|---|
 | `/ff main` | Make this character your main |
-| `/ff bankalt` | Make this character the guild bank alt (officers; it asks first) |
-| `/ff tags off/on` | Hide or show mains in guild chat |
-| `/ff minimap off/on` | Hide or show the minimap button |
-| `/accent` · `/accent troll` · `/accent thick` | Turn on or set up your accent |
-| `/ff help` | List every command in game |
+| `/ff bankalt` | Make this character the guild bank alt, or stop (officers; it asks first) |
+| `/ff tags off` or `on` | Hide or show mains in guild chat |
+| `/ff minimap off` or `on` | Hide or show the minimap button |
+| `/ff loot rare` or `epic` | The lowest quality of raid loot to record |
+| `/ff status` | A summary of what's recorded, in chat |
+| `/ff reset` | Clear everything the addon has recorded (it asks first) |
+
+### ⌨️ Keys
+**Shift+Enter** opens a chat line in your accent while one is on. Set the rest under **Key Bindings > Fantasy Force**: Open Fantasy Force, Mark target kill on sight, Mark last attacker kill on sight, Mark target toxic, Mark target GOATED, Tag menu for target, and Accent chat line.
