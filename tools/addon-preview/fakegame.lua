@@ -221,7 +221,11 @@ function FakeGame.newClient(o)
   function Frame.SetWordWrap(f, on) f._wrap = on and true or false end
   function Frame.SetSpacing(f, s) f._spacing = s end
   function Frame.GetStringWidth(f) return (measure(f._text or "", f._font, nil, f._spacing)) end
-  function Frame.GetStringHeight(f) local _, h = measure(f._text or "", f._font, nil, f._spacing) return h end
+  -- as the game: a line with a width and word wrap on (the default) is as tall as its wrapped text
+  function Frame.GetStringHeight(f)
+    local _, h = measure(f._text or "", f._font, f._wrap ~= false and f._w or nil, f._spacing)
+    return h
+  end
   function Frame.GetFontString(f) return rawget(f, "Text") or f end
   function Frame.GetTextWidth(f) local fs = rawget(f, "Text") or f return (measure(fs._text or "", fs._font, nil)) end
 
@@ -244,6 +248,10 @@ function FakeGame.newClient(o)
   function Frame.SetColorTexture(f, r, g, b, a) f._colorTex, f._texture = { r, g, b, a or 1 }, nil end
   function Frame.SetTexCoord(f, ...) f._texCoord = { ... } end
   function Frame.SetVertexColor(f, r, g, b, a) f._vertex = { r, g, b, a or 1 } end
+  -- "HORIZONTAL" runs left to right, "VERTICAL" bottom to top, between two CreateColor colours
+  function Frame.SetGradient(f, orientation, from, to)
+    f._gradient = { orientation, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a }
+  end
   function Frame.SetDesaturated(f, on) f._desaturated = on and true or false end
   function Frame.SetBlendMode(f, mode) f._blend = mode end
   function Frame.SetDrawLayer(f, layer, sub) f._layer, f._sublevel = layer, sub or 0 end
@@ -547,14 +555,6 @@ function FakeGame.newClient(o)
     f.Instructions._isInstructions = true
   end
   function TEMPLATES.BackdropTemplate() end
-  -- the Who list's column header, its label 8 in (the preview draws its tab art from the template name)
-  function TEMPLATES.WhoFrameColumnHeaderTemplate(f)
-    f:SetSize(10, 24)
-    f._font = "GameFontHighlightSmall"
-    f.Text = fontString(f, "GameFontHighlightSmall")
-    f.Text:SetPoint("LEFT", f, "LEFT", 8, 0)
-  end
-  TEMPLATES.GuildFrameColumnHeaderTemplate = TEMPLATES.WhoFrameColumnHeaderTemplate
   -- a bag slot: its icon, its stack count, and a quality border shown for green and up
   function TEMPLATES.ItemButtonTemplate(f)
     f:SetSize(37, 37)
@@ -643,6 +643,7 @@ function FakeGame.newClient(o)
     client.chat[#client.chat + 1] = m
     if o.onChat then o.onChat(m, r, g, b) end
   end }
+  env.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a or 1 } end
   env.SlashCmdList = {}
   env.InCombatLockdown = function() return client.combat and true or false end
   -- sounds are only counted, never played (client.sounds = { soundKitID, ... })
@@ -845,11 +846,6 @@ function FakeGame.newClient(o)
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
     PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
   env.TOOLTIP_DEFAULT_BACKGROUND_COLOR = { r = 0, g = 0, b = 0 }
-  env.WhoFrameColumn_SetWidth = function(f, width)
-    f:SetWidth(width)
-    local mid = f._name and env[f._name .. "Middle"]
-    if mid then mid:SetWidth(width - 9) end
-  end
   env.SetItemButtonTexture = function(b, tex) b.icon:SetTexture(tex) b.icon:Show() end
   env.SetItemButtonCount = function(b, n)
     n = tonumber(n) or 0
@@ -1143,7 +1139,7 @@ local function resolve(client, f, depth)
       end)
       b, h = axis(ys, f._h, function()
         if isText then
-          local wrapW = (f._w or w) and w or nil
+          local wrapW = f._wrap ~= false and (f._w or w) and w or nil -- a line that's cut short is one line tall
           local _, th = client.measure(f._text or "", f._font, wrapW, f._spacing)
           return th
         end

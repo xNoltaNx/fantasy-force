@@ -640,7 +640,8 @@ back.slash("guild")
 -- Options: Force Favors, with the herald's switch for officers only
 back.slash("options")
 local o = back.ns.ff.panel.options
-check(o.favors and o.favors._text:find("Force Favors: ", 1, true), "Options shows your Force Favors")
+check(o.favors and "Force Favors: " .. o.favors._text == back.ns.favors.tipLine() and o.favors._text:find("^%d+ %("),
+  "Options shows your Force Favors and title, under a heading that names them: " .. tostring(o.favors and o.favors._text))
 check(o.herald and o.herald:IsShown() and o.herald:GetChecked(), "and, for an officer, the weekly herald's switch")
 FakeGame.click(back, o.herald)
 check(back.db().favors.settings.herald == false, "which switches it off for the guild")

@@ -136,7 +136,9 @@ local function pane()
   if d.name._shown then out[#out + 1] = d.name._text end
   if d.sub._shown then out[#out + 1] = d.sub._text end
   for _, l in ipairs(d.lines) do
-    if l.text._shown then out[#out + 1] = l.text._text .. (l.a._shown and (" " .. l.a._text) or "") end
+    if l.text._shown then
+      out[#out + 1] = l.text._text .. (l.a._shown and (" " .. l.a._text) or "") .. (l.b._shown and (" " .. l.b._text) or "")
+    end
   end
   if d.none._shown then out[#out + 1] = d.none._text end
   return table.concat(out, "\n")
@@ -179,7 +181,7 @@ check(paneHas("Sneaky Stabsworth") and paneHas("Human Rogue") and paneHas("Attac
   "the pane says who they are:\n" .. pane())
 check(button("Mark kill on sight") and button("Mark toxic") and not button("Clear"), "with the two ways to mark")
 check(not shown(reasonBox()), "no reason box before they're marked")
-check(rowOf("Sneaky Stabsworth", "attacker").sel:IsShown(), "the picked row is lit")
+check(rowOf("Sneaky Stabsworth", "attacker").pickFill:IsShown(), "the picked row is lit")
 
 press("Mark kill on sight")
 check(A.db().kos["sneaky stabsworth"] and A.db().kos["sneaky stabsworth"].state == "kos", "the button marks them")
