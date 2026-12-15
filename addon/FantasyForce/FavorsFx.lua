@@ -228,8 +228,9 @@ local function findTarget()
   local favors = ns.favors
   local counter = type(favors) == "table" and favors.counter or nil
   if visible(counter) then
-    local x, y = where(counter.icon or counter)
-    if x then return x, y, "counter", counter end
+    local spot = type(counter.icon) == "table" and counter.icon or counter
+    local x, y = where(spot)
+    if x then return x, y, "counter", spot end
   end
   local ui = ns.ff and ns.ff.ui
   local button = ui and ui.minimapButton
@@ -398,6 +399,58 @@ local function drawFlash(L, it)
   local pu = seg(it, 0, 0.9)
   if L.plus and pu < 1 then
     word("plus", L.plus, TX, TY - 24 - 26 * outCubic(pu), seg(it, 0, 0.06) * (1 - seg(it, 0.6, 0.9)))
+  end
+end
+
+-- ------------------------------------------------------------------ the punch --
+-- The target punches as a coin lands: its textures grow and settle about its middle, moved and sized, and put
+-- back exactly after. Never SetScale on the button (it's anchored to the minimap), and only on the addon's own
+-- frames (the minimap button, the window's counter; the chip's icon is sized directly).
+local punched -- { frame, about (the frame they're placed on), list = { { r, points, w, h, dx, dy } } }
+
+local function punchOff()
+  if not punched then return end
+  for _, e in ipairs(punched.list) do
+    local r = e.r
+    try(r.ClearAllPoints, r)
+    for _, p in ipairs(e.points) do try(r.SetPoint, r, unpack(p, 1, 5)) end
+    try(r.SetSize, r, e.w, e.h)
+  end
+  punched = nil
+end
+
+-- f: a frame (all its textures punch about its middle) or one texture (it punches about its own middle).
+local function punchOn(f)
+  local single = try(f.GetObjectType, f) == "Texture"
+  local about = single and try(f.GetParent, f) or f
+  local ax, ay = try(about.GetCenter, about)
+  local px, py = try(f.GetCenter, f) -- the middle they grow from
+  if not (ax and px) then return end
+  local list = {}
+  for _, r in ipairs(single and { f } or { try(f.GetRegions, f) }) do
+    if type(r) == "table" and try(r.GetObjectType, r) == "Texture" then
+      local rx, ry = try(r.GetCenter, r)
+      local w, h = try(r.GetWidth, r), try(r.GetHeight, r)
+      local n = try(r.GetNumPoints, r) or 0
+      if rx and w and h and w > 0 and n > 0 then
+        local points = {}
+        for i = 1, n do points[i] = { r:GetPoint(i) } end
+        list[#list + 1] = { r = r, points = points, w = w, h = h, dx = rx - px, dy = ry - py }
+      end
+    end
+  end
+  punched = { frame = f, about = about, px = px - ax, py = py - ay, list = list }
+end
+
+local function punchTo(f, s)
+  if punched and punched.frame ~= f then punchOff() end
+  if not punched then punchOn(f) end
+  if not punched then return end
+  for _, e in ipairs(punched.list) do
+    local r = e.r
+    r:ClearAllPoints()
+    r:SetPoint("CENTER", punched.about, "CENTER", punched.px + e.dx * s, punched.py + e.dy * s)
+    r:SetSize(e.w * s, e.h * s)
   end
 end
 
@@ -707,10 +760,24 @@ local function drawMoment(m, tau)
   end
 end
 
+-- The /ff window's counter (Favors.lua's): it shows the count as the coins land, and its own true total after.
+local function counterSet(n)
+  local favors = ns.favors
+  local counter = type(favors) == "table" and favors.counter or nil
+  local text = type(counter) == "table" and counter.text or nil
+  if type(text) == "table" then try(text.SetText, text, count(n)) end
+end
+
+local function counterRefresh()
+  local favors = ns.favors
+  if type(favors) == "table" then try(favors.refreshCounter) end
+end
+
 -- A coin reaches the purse: the count ticks, the target flashes and the chime plays.
 local function land(m, L, at)
   flashes[#flashes + 1] = { at = at, big = L.big, punch = L.punch, from = L.from, plus = L.plus, kind = TKIND, frame = TFRAME }
   lastLanding = at
+  counterSet(L.to)
   chipLand(m, L, at)
   if m.kind == "combat" or not L.last then softChime() else chime() end
 end
@@ -783,6 +850,7 @@ local function start(m)
   dress(m)
   m.start = clock - (m.crest and K.lift[1] or 0)
   active[#active + 1] = m
+  counterSet(m.from)
 end
 
 -- What an award arriving while m plays does: joins it before the wind-up (an award, or a rank's pop with its one
@@ -874,11 +942,31 @@ function step(_, elapsed)
       land(m, L, clock - (tau - L.t))
     end
     drawMoment(m, tau)
-    if tau >= m.ends then table.remove(active, i) end
+    if tau >= m.ends then
+      table.remove(active, i)
+      counterRefresh()
+    end
   end
   for i = #flashes, 1, -1 do
     local it = clock - flashes[i].at
     if it >= 1.2 then table.remove(flashes, i) else drawFlash(flashes[i], it) end
+  end
+  -- the punch: each landing in the last second adds its damped bounce
+  local bs, pf, pk = 1, nil, nil
+  for _, fl in ipairs(flashes) do
+    local it = clock - fl.at
+    if it < 1 and fl.frame and (fl.kind == "button" or fl.kind == "counter" or fl.kind == "chip") then
+      bs, pf, pk = bs + punch(it, fl.punch) - 1, fl.frame, fl.kind
+    end
+  end
+  if pk == "chip" then
+    punchOff()
+    chip.icon:SetSize(20 * PX * bs, 20 * PX * bs)
+  elseif pf then
+    punchTo(pf, bs)
+  else
+    punchOff()
+    if chip then chip.icon:SetSize(20 * PX, 20 * PX) end
   end
   endFrame()
   drawChip()
@@ -950,6 +1038,7 @@ if root then
     if not ok then
       -- never leave a broken moment on screen: drop everything (the error is kept for /dump and the tests)
       fx.lastError = err
+      pcall(punchOff)
       active, queue, flashes = {}, {}, {}
       beginFrame()
       endFrame()

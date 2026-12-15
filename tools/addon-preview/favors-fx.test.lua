@@ -376,3 +376,125 @@ check(#words(A, "^New rank: Knight of the Force$") == 1, "the chip says the new 
 A.combat = false
 frames(A, 4)
 check(not shown(F), "done")
+
+-- ------------------------------------------------------------------ the button punches --
+-- On its textures, about its middle, never SetScale on the anchored button; all put back after.
+local function regions(f)
+  local out = {}
+  for _, r in ipairs(f._regions) do
+    if r._kind == "Texture" then
+      local l, b, w2, h2 = FakeGame.rect(A, r)
+      out[#out + 1] = { r = r, l = l, b = b, w = w2, h = h2, points = #r._points }
+    end
+  end
+  return out
+end
+local before = regions(button)
+fx.play(AWARD)
+frames(A, 1.13)
+local icon = button.icon
+local il, ib, iw = FakeGame.rect(A, icon)
+check(iw > 20 * 1.1, "the button's icon swells as the coin lands: " .. iw)
+check(button._scale == nil, "the button itself isn't scaled")
+local bx2, by2 = box(A, button)
+check(math.abs(il + iw / 2 - (before[2].l + before[2].w / 2)) < 0.5, "about where it was")
+frames(A, 1.2)
+local after_ = regions(button)
+for i, r in ipairs(before) do
+  local a = after_[i]
+  check(a.l == r.l and a.b == r.b and a.w == r.w and a.h == r.h and a.points == r.points, "and back as it was")
+end
+check(bx2 == bx and by2 == by, "the button never moved")
+frames(A, 4)
+check(not shown(F), "done")
+
+-- ------------------------------------------------------------------ the window's counter --
+-- While the /ff window is open, the coin flies to its counter (Favors.lua's ns.favors.counter), which ticks at the
+-- landing; its true total is put back when the moment's done.
+A.ns.ff.panel.open()
+local win = A.ns.ff.panel.frame
+check(shown(win), "the window is open")
+local counter = A.env.CreateFrame("Button", nil, win)
+counter:SetSize(60, 20)
+counter:SetPoint("TOPLEFT", win, "TOPLEFT", 200, -30)
+counter.icon = counter:CreateTexture(nil, "ARTWORK")
+counter.icon:SetSize(16, 16)
+counter.icon:SetPoint("LEFT", counter, "LEFT", 0, 0)
+counter.text = counter:CreateFontString(nil, "OVERLAY")
+counter.text:SetPoint("LEFT", counter.icon, "RIGHT", 4, 0)
+counter.text:SetText("15") -- the ledger already counts the new award
+local refreshed = 0
+A.ns.favors = { counter = counter, refreshCounter = function() refreshed = refreshed + 1 counter.text:SetText("15") end }
+local ix, iy = box(A, counter.icon)
+fx.play({ awards = { { n = 2, line = "Made 10 Thorium Grenades for Grukka Bonesaw." } }, from = 13, total = 15 })
+frames(A, 0.2)
+check(counter.text:GetText() == "13", "the counter shows the old total until the coin lands")
+frames(A, 0.93) -- 1.13 s
+flash = nil
+for _, g in ipairs(drawn(A, "FavorGlow")) do
+  local gx, gy = box(A, g)
+  if math.abs(gx - ix) < 1 and math.abs(gy - iy) < 1 then flash = g end
+end
+check(flash, "the coin lands on the counter's icon")
+check(counter.text:GetText() == "15", "which ticks")
+check(select(3, FakeGame.rect(A, counter.icon)) > 16, "and punches")
+frames(A, 5)
+check(not shown(F) and refreshed > 0 and select(3, FakeGame.rect(A, counter.icon)) == 16, "its true total and size put back")
+A.ns.favors = nil
+win:Hide()
+
+-- ------------------------------------------------------------------ the button off --
+-- With the minimap button off and the window shut, the chip shows first and the coin lands on its icon.
+A.slash("minimap off")
+check(not shown(button), "the button is off")
+fx.play(AWARD)
+frames(A, 0.4)
+check(not shown(Chip), "no chip yet")
+frames(A, 0.3) -- 0.7 s, the flight's start
+check(shown(Chip) and #words(A, "^12$") == 1, "the chip shows first, with the total so far")
+local chipIcon = Chip.icon
+local cix, ciy = box(A, chipIcon)
+frames(A, 0.43) -- 1.13 s
+flash = nil
+for _, g in ipairs(drawn(A, "FavorGlow")) do
+  local gx, gy = box(A, g)
+  if math.abs(gx - cix) < 1.5 and math.abs(gy - ciy) < 1.5 then flash = g end
+end
+check(flash, "the coin lands on the chip's icon")
+check(select(3, FakeGame.rect(A, chipIcon)) > 20 * PX * 1.05, "which punches")
+frames(A, 0.3)
+check(#words(A, "^13$") == 1, "and the count ticks")
+frames(A, 4)
+check(not shown(F) and math.abs(select(3, FakeGame.rect(A, chipIcon)) - 20 * PX) < 0.01, "done")
+A.slash("minimap on")
+
+-- ------------------------------------------------------------------ Forever's controller interface --
+-- On a client with GamepadMode, every moment hooks nothing, writes nothing onto the game's frames, adds nothing to
+-- its Escape list, and nothing of it takes the mouse.
+local P = mk("Pad Player", "ROGUE", { gamepad = true })
+P.fire("PLAYER_LOGIN")
+local hooks, taints, specials = #P.hooks, #P.taint, #P.env.UISpecialFrames
+local mouse = {}
+local function watchMouse(f)
+  if f._mouse then mouse[#mouse + 1] = tostring(f._name or f._kind) end
+  for _, ch in ipairs(f._children) do watchMouse(ch) end
+end
+for _, kind in ipairs({ "award", "many", "combat", "rank" }) do
+  P.ns.favorsFx.test(kind ~= "award" and kind or nil)
+  for _ = 1, 12 do
+    frames(P, 0.5)
+    watchMouse(P.env.FantasyForceFavorFX)
+  end
+end
+P.combat = true
+P.ns.favorsFx.test("rank")
+frames(P, 1)
+P.combat = false
+P.fire("PLAYER_REGEN_ENABLED")
+frames(P, 10)
+check(not shown(P.env.FantasyForceFavorFX), "all played out")
+check(#P.hooks == hooks, "nothing hooked")
+check(#P.taint == taints, "nothing written onto the game's frames or globals: " .. table.concat(P.taint, ", "))
+check(#P.env.UISpecialFrames == specials, "nothing added to the Escape list")
+check(#mouse == 0, "nothing takes the mouse: " .. table.concat(mouse, ", "))
+check(P.ns.favorsFx.test("nonsense") == false, "an unknown test kind plays nothing")
