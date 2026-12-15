@@ -16,7 +16,7 @@ Each award is vouched for by someone other than the one it pays, wherever the ga
 |---|---|---|---|
 | Mail that fills an open tithe ask or raid supply | the receiver's addon, when the mail is taken from the mailbox (sender and items are on the mail) | 1 per item kind in the mail that an open ask or goal wanted; 2 when it finishes an ask | counts only what was still wanted |
 | A kill on a kill-on-sight player | the killer's addon: PARTY_KILL in the combat log, victim matching a mark's GUID or name (new: the addon doesn't watch for these yet) | 2 | once per marked player per hour |
-| A craft request done | the asker's addon, when they press Done on a request someone made | 2 | once per request |
+| A craft request made and thanked, or marked done | the asker's addon, when they press Thank after the crafter's Made it, or Done | 2 | once per request |
 | An officer's award | the officer's addon | any whole number, with a reason line | officers only (the roster's officer check) |
 
 A kill is the one deed the earner vouches for themselves. Nothing spends the currency, so that's acceptable for
