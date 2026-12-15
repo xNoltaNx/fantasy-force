@@ -307,6 +307,7 @@ function P.snapshot()
               rn.col = color(r._colorTex)
               rn.tc = r._texCoord
               rn.vc = color(r._vertex)
+              rn.gr = r._gradient
               if r._desaturated then rn.ds = true end
               if r._blend then rn.bl = r._blend end
             end

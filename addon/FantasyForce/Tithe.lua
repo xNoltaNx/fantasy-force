@@ -551,7 +551,7 @@ function T.nameText(name, class)
     local e = x.mainIndex()[name]
     class = e and type(e.char) == "table" and e.char.class or nil
   end
-  return (class and classHex(class) or "") .. str(name) .. (class and "|r" or "")
+  return (class and ui.nameHex(class) or "") .. str(name) .. (class and "|r" or "")
 end
 
 function T.tooltipLines(item)
@@ -1574,7 +1574,7 @@ function T.describe(w, d)
       if g.recipe then
         for _, rg in ipairs(g.recipe.reagents) do
           local need = ceil(g.left / math.max(1, num(g.recipe.makes, 1))) * rg.count
-          goalLines[#goalLines + 1] = { icon = T.icon(rg.item), text = T.name(rg.item), a = tostring(need) }
+          goalLines[#goalLines + 1] = { icon = T.icon(rg.item), text = T.name(rg.item), b = tostring(need) }
         end
       end
       if g.maker then
@@ -1597,14 +1597,18 @@ function T.describe(w, d)
     end
     for _, rg in ipairs(g.reagents) do
       if rg.item == item then
-        goalLines[#goalLines + 1] = { icon = T.icon(g.t.item), text = T.name(g.t.item) }
-        goalLines[#goalLines + 1] = { text = "  " .. rg.need .. (g.to and (" -> " .. T.nameText(g.to)) or " needed"),
-          color = "GRAY", button = g.to and T.sendButton(g.to, item, rg.need, { kind = "reagent", goal = g.t.item }) or nil }
+        -- how many under Need: beside who they go to, or beside the supply when nobody's set to take them
+        local need = tostring(rg.need)
+        goalLines[#goalLines + 1] = { icon = T.icon(g.t.item), text = T.name(g.t.item), b = not g.to and need or nil }
+        if g.to then
+          goalLines[#goalLines + 1] = { text = "  for " .. T.nameText(g.to), color = "GRAY", b = need,
+            button = T.sendButton(g.to, item, rg.need, { kind = "reagent", goal = g.t.item }) }
+        end
       end
     end
   end
   if #goalLines > 0 then
-    lines[#lines + 1] = { head = true, text = "Raid supplies", a = "Need" }
+    lines[#lines + 1] = { head = true, text = "Raid supplies", b = "Need" }
     for _, l in ipairs(goalLines) do lines[#lines + 1] = l end
   end
   -- what you can do

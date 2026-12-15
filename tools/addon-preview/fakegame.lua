@@ -248,6 +248,10 @@ function FakeGame.newClient(o)
   function Frame.SetColorTexture(f, r, g, b, a) f._colorTex, f._texture = { r, g, b, a or 1 }, nil end
   function Frame.SetTexCoord(f, ...) f._texCoord = { ... } end
   function Frame.SetVertexColor(f, r, g, b, a) f._vertex = { r, g, b, a or 1 } end
+  -- "HORIZONTAL" runs left to right, "VERTICAL" bottom to top, between two CreateColor colours
+  function Frame.SetGradient(f, orientation, from, to)
+    f._gradient = { orientation, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a }
+  end
   function Frame.SetDesaturated(f, on) f._desaturated = on and true or false end
   function Frame.SetBlendMode(f, mode) f._blend = mode end
   function Frame.SetDrawLayer(f, layer, sub) f._layer, f._sublevel = layer, sub or 0 end
@@ -647,6 +651,7 @@ function FakeGame.newClient(o)
     client.chat[#client.chat + 1] = m
     if o.onChat then o.onChat(m, r, g, b) end
   end }
+  env.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a or 1 } end
   env.SlashCmdList = {}
   env.InCombatLockdown = function() return client.combat and true or false end
   -- sounds are only counted, never played (client.sounds = { soundKitID, ... })

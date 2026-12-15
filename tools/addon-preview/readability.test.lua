@@ -1,6 +1,8 @@
--- The readability looks (FantasyForceDB.look: panels, rules or tones; nil is today's window), on pretend clients (run
--- by kos.test.ts): each draws the Tithe, Bank and Crafting tabs without an error, with striped rows, quiet column
--- headers with the sort's arrow, numbers lined up on the right, and detail text that wraps where today's ends in "...".
+-- The readability looks (FantasyForceDB.look: slate, ember, ink or leather, four treatments of Panels; nil is today's
+-- window), on pretend clients (run by kos.test.ts): each draws the Tithe, Bank and Crafting tabs without an error, with
+-- three solid panels told apart by colour, item colours that read on them, striped rows, a picked row lined in gold,
+-- quiet column headers with the sort's arrow, numbers lined up on the right, and detail text that wraps where today's
+-- ends in "...".
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -65,7 +67,7 @@ end
 local function shown(f) return f and f._shown and true or false end
 local function topY(f) local _, _, _, _, y = f:GetPoint(1) return y end
 
-for _, look in ipairs({ false, "panels", "rules", "tones" }) do
+for _, look in ipairs({ false, "slate", "ember", "ink", "leather" }) do
   local name = look or "today's"
   local c, errors = client(look or nil)
   local ui, T = c.ns.ff.ui, c.ns.tithe
@@ -79,6 +81,32 @@ for _, look in ipairs({ false, "panels", "rules", "tones" }) do
   local striped = 0
   for _, row in ipairs(w.rows) do if shown(row) and shown(row.stripe) then striped = striped + 1 end end
   if look then check(striped > 0, name .. ": the Farm list's rows are striped") else check(striped == 0, "today's rows aren't") end
+
+  local L = ui.look()
+  if look then
+    -- the panels are solid: the game's marble is nearly black, and shows through (and flattens) anything that isn't
+    for _, area in ipairs({ "side", "list", "detail" }) do
+      local fill = L[area].fill
+      check(fill[4] == 1 and (not fill.to or fill.to[4] == 1), name .. ": the " .. area .. " panel is solid")
+    end
+    -- the rare blue and epic purple, lifted to 4.5 to 1 on a striped row
+    local ground = L.ground or L.stripe
+    for _, c in ipairs({ { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 } }) do
+      local r, g, b = ui.legible(c[1], c[2], c[3])
+      local ratio = (ui.light(r, g, b) + 0.05) / (ui.light(ground[1], ground[2], ground[3]) + 0.05)
+      check(ratio >= 4.5, name .. ": item colours read on the rows, " .. ratio)
+    end
+    -- the picked row, and only it, has the gold lines
+    local lined, picked = 0, nil
+    for _, row in ipairs(w.rows) do
+      if shown(row) and shown(row.pickLines[1]) then lined, picked = lined + 1, row end
+    end
+    check(lined == 1 and picked.data.key == w.pick, name .. ": the picked row is lined in gold")
+    check(not tostring(picked.cells["for"]._text):find("|c", 1, true), name .. ": its cells are plain white")
+  else
+    local r, g, b = ui.legible(0, 0.44, 0.87)
+    check(r == 0 and g == 0.44 and b == 0.87, "today's item colours are the game's")
+  end
 
   -- headers: a look's are flat, the sort's label gold with its arrow, the count's on the right
   local need = w.sortHeaders.count

@@ -67,6 +67,8 @@
     'interface\\minimap\\ui-minimap-zoombutton-highlight': svg('<defs><radialGradient id="h"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".7" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="16" cy="16" r="16" fill="url(#h)"/>'),
     // the sort arrow: a small gold arrow pointing down in the texture's left 9 of 16 pixels
     'interface\\buttons\\ui-sortarrow': svg('<path d="M1.5 3h15L9 14z" fill="#ffd100" stroke="#3a2a00" stroke-width="1.2" stroke-linejoin="round"/>', '0 0 32 16" preserveAspectRatio="none'),
+    // the game's rock: a fine, even grey-brown grain (a tint darkens it, below)
+    'interface\\framegeneral\\ui-background-rock': svg('<filter id="r" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035 .05" numOctaves="4" seed="4"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .184  0 0 0 0 .16  0 0 0 0 1"/></filter><rect width="512" height="512" fill="#332f29"/><rect width="512" height="512" filter="url(#r)" opacity=".5"/>', '0 0 512 512'),
     'interface\\buttons\\ui-scrollbar-knob': svg('<defs><linearGradient id="k" x1="0" x2="1"><stop offset="0" stop-color="#9c8a62"/><stop offset=".5" stop-color="#e7d7a8"/><stop offset="1" stop-color="#7a6a46"/></linearGradient></defs><rect x="9" y="6" width="14" height="20" rx="4" fill="url(#k)" stroke="#1c160b" stroke-width="1.5"/>'),
     'interface\\questframe\\ui-questtitlehighlight': svg('<defs><linearGradient id="q" x1="0" x2="1"><stop offset="0" stop-color="#5a6fbf" stop-opacity="0"/><stop offset=".12" stop-color="#7e93e0" stop-opacity=".45"/><stop offset=".88" stop-color="#7e93e0" stop-opacity=".45"/><stop offset="1" stop-color="#5a6fbf" stop-opacity="0"/></linearGradient></defs><rect width="32" height="32" fill="url(#q)"/>', '0 0 32 32" preserveAspectRatio="none'),
   };
@@ -352,9 +354,16 @@
         sp.style.maxWidth = cut ? '100%' : '';
       }
     } else {
-      const url = n.tex != null ? textureUrl(n.tex, n.tc, n.vc) : null;
-      st.backgroundColor = n.col ? rgba(n.col) : '';
-      if (url) {
+      const url = n.tex != null && !n.gr ? textureUrl(n.tex, n.tc, n.vc) : null;
+      const tinted = url && n.vc && norm(n.tex) === 'interface\\framegeneral\\ui-background-rock';
+      st.backgroundColor = tinted ? rgba(n.vc) : n.col ? rgba(n.col) : '';
+      st.backgroundBlendMode = tinted ? 'multiply' : '';
+      if (n.gr) {
+        // a plain texture faded between two colours (SetGradient): left to right, or bottom to top
+        const g = n.gr;
+        st.backgroundImage = `linear-gradient(${g[0] === 'VERTICAL' ? 'to top' : 'to right'}, ${rgba(g.slice(1, 5))}, ${rgba(g.slice(5, 9))})`;
+        st.backgroundSize = '100% 100%'; st.backgroundPosition = ''; st.transform = '';
+      } else if (url) {
         st.backgroundImage = `url("${url}")`;
         const tc = n.tc;
         const isClass = typeof n.tex === 'string' && /ui-classes-circles/i.test(n.tex);
