@@ -89,8 +89,8 @@ local function softChime() sound("IG_BACKPACK_COIN_SELECT", "LOOT_WINDOW_COIN_SO
 local function fanfare() sound("IG_QUEST_LIST_COMPLETE", nil, 878) end
 
 local function plural(n, one, many) return n == 1 and one or many end
-local function count(n) return string.format("%d", floor(n + 0.5)) end
-local function signed(n) return (n < 0 and "-" or "+") .. count(abs(n)) end
+local function whole(n) return string.format("%d", floor(n + 0.5)) end -- a count as the game shows one
+local function withSign(n) return (n < 0 and "-" or "+") .. whole(abs(n)) end
 
 -- ------------------------------------------------------------------ frames --
 local root, stage, chip -- the moment's frame, the layer its textures draw on, the chip under the minimap
@@ -249,15 +249,23 @@ local function findTarget()
   end
   local panel = ns.ff and ns.ff.panel
   if panel and visible(panel.frame) then
-    local spot = type(panel.portrait) == "table" and panel.portrait or panel.badge or panel.header
-    local x, y = spot and where(spot)
-    if x then return x, y, "window", panel.frame end
+    -- the window's round guild portrait (the game's portrait, or the addon's own badge), else its header line
+    local spot = ui and try(ui.portraitOf, panel.frame) or panel.badge or panel.header
+    if type(spot) == "table" then
+      local x, y = where(spot)
+      if x then return x, y, "window", panel.frame end
+    end
   end
   if chip then
     local x, y = where(chip.icon)
     if x then return x, y, "chip", chip end
   end
-  return 560, -260, "corner", nil -- by the minimap, near enough, before the chip has ever been placed
+  -- the chip not placed yet: just under the minimap, near where its icon will be
+  if Minimap then
+    local mx, my = where(Minimap)
+    if mx then return mx, my + 100, "corner", nil end
+  end
+  return 560, -260, "corner", nil
 end
 
 -- ------------------------------------------------------------------ the coin --
@@ -471,7 +479,7 @@ end
 -- Under the minimap: the disc, the total rolling up at each landing, "Force Favors"; the deed line; a third row
 -- when there's more to say. It slides in at the first landing and holds 3 s after the latest.
 local CREAM, LINE, GREY, PALE = { 0.96, 0.92, 0.85 }, { 0.85, 0.82, 0.75 }, { 0.72, 0.69, 0.63 }, { 1, 0.97, 0.8 }
-local cs = {} -- its state: shownAt, lastAt, rollAt, from, to, line, prevLine, lineAt, extra, extraGold, extraAt, hold
+local chipState = {} -- shownAt, lastAt, rollAt, from, to, line, prevLine, lineAt, extra, extraGold, extraAt, hold
 
 local function makeChip()
   local f = newFrame("Frame", "FantasyForceFavorChip", root, "BackdropTemplate") or newFrame("Frame", "FantasyForceFavorChip", root)
@@ -511,59 +519,59 @@ end
 
 local function widthOf(fs) return (try(fs.GetStringWidth, fs) or 0) / PX end
 
-local function chipUp() return cs.shownAt ~= nil end
+local function chipUp() return chipState.shownAt ~= nil end
 
 local function chipShow(at)
-  if not cs.shownAt then cs.shownAt, cs.prevLine = at, nil end
+  if not chipState.shownAt then chipState.shownAt, chipState.prevLine = at, nil end
 end
 
 local function chipLine(m, at)
-  if m.line ~= cs.line then
-    cs.prevLine = cs.line ~= nil and cs.shownAt ~= at and cs.line or nil
-    cs.line, cs.lineAt = m.line, at
+  if m.line ~= chipState.line then
+    chipState.prevLine = chipState.line ~= nil and chipState.shownAt ~= at and chipState.line or nil
+    chipState.line, chipState.lineAt = m.line, at
   end
-  if m.extra ~= cs.extra then cs.extra, cs.extraGold, cs.extraAt = m.extra, m.extraGold, at end
+  if m.extra ~= chipState.extra then chipState.extra, chipState.extraGold, chipState.extraAt = m.extra, m.extraGold, at end
 end
 
 -- The chip shows before the coin lands when it's the coin's target (the button off, the window shut).
 local function chipReveal(m, at)
   if not chip then return end
-  if not cs.shownAt then
+  if not chipState.shownAt then
     chipShow(at)
-    cs.from, cs.to, cs.rollAt = m.from, m.from, -100
-    cs.line, cs.lineAt, cs.extra, cs.extraAt = nil, -100, nil, -100
+    chipState.from, chipState.to, chipState.rollAt = m.from, m.from, -100
+    chipState.line, chipState.lineAt, chipState.extra, chipState.extraAt = nil, -100, nil, -100
   end
   chipLine(m, at)
-  cs.hold = m
+  chipState.hold = m
 end
 
 -- A landing: the count rolls; an award's first landing brings its line.
 local function chipLand(m, L, at)
   if not chip then return end
   chipShow(at)
-  cs.lastAt, cs.rollAt, cs.from, cs.to = at, at, L.from, L.to
+  chipState.lastAt, chipState.rollAt, chipState.from, chipState.to = at, at, L.from, L.to
   if L == m.landings[1] then chipLine(m, at) end
-  if cs.hold == m then cs.hold = nil end
+  if chipState.hold == m then chipState.hold = nil end
 end
 
 local function drawChip()
   if not chip then return end
-  if not cs.shownAt then
+  if not chipState.shownAt then
     if chip:IsShown() then chip:Hide() end
     return
   end
-  local since = cs.hold and 0 or clock - (cs.lastAt or clock)
+  local since = chipState.hold and 0 or clock - (chipState.lastAt or clock)
   if since >= CHIP.hold + CHIP.fade then
-    cs.shownAt, cs.line, cs.extra, cs.prevLine = nil, nil, nil, nil
+    chipState.shownAt, chipState.line, chipState.extra, chipState.prevLine = nil, nil, nil, nil
     chip:Hide()
     return
   end
-  local e = outCubic(seg(clock - cs.shownAt, 0, 0.2))
+  local e = outCubic(seg(clock - chipState.shownAt, 0, 0.2))
   chip:SetAlpha(e * (1 - seg(since, CHIP.hold, CHIP.hold + CHIP.fade)))
   -- the total: the old number moves up and fades as the new one rises into place, pale settling to gold
-  local rs = clock - cs.rollAt
-  local roll = cs.from == cs.to and 1 or outCubic(seg(rs, 0.02, 0.26))
-  local old, new = count(cs.from), count(cs.to)
+  local rs = clock - chipState.rollAt
+  local roll = chipState.from == chipState.to and 1 or outCubic(seg(rs, 0.02, 0.26))
+  local old, new = whole(chipState.from), whole(chipState.to)
   if chip.numOld:GetText() ~= old then chip.numOld:SetText(old) end
   if chip.numNew:GetText() ~= new then chip.numNew:SetText(new) end
   local numW = max(widthOf(chip.numOld), widthOf(chip.numNew))
@@ -574,32 +582,32 @@ local function drawChip()
   chip.numNew:SetTextColor(lerp(PALE[1], GOLD[1], g), lerp(PALE[2], GOLD[2], g), lerp(PALE[3], GOLD[3], g))
   chipText(chip.label, "LEFT", nx + 6, 27, 15, 1)
   -- the deed line: the old lifts out, then the new rises in; they never overlap
-  local ls = clock - cs.lineAt
+  local ls = clock - chipState.lineAt
   local prevW = 0
-  if cs.prevLine and ls < 0.12 then
+  if chipState.prevLine and ls < 0.12 then
     local o = seg(ls, 0, 0.12)
-    if chip.lineOld:GetText() ~= cs.prevLine then chip.lineOld:SetText(cs.prevLine) end
+    if chip.lineOld:GetText() ~= chipState.prevLine then chip.lineOld:SetText(chipState.prevLine) end
     chipText(chip.lineOld, "LEFT", 11, 51 - 5 * o, 14, 1 - o)
   else
     chip.lineOld:Hide()
   end
-  if cs.prevLine and ls < 0.25 then prevW = widthOf(chip.lineOld) end
-  local li = cs.prevLine and seg(ls, 0.1, 0.25) or 1
-  if chip.lineNew:GetText() ~= (cs.line or "") then chip.lineNew:SetText(cs.line or "") end
-  chipText(chip.lineNew, "LEFT", 11, 51 + 5 * (1 - li), 14, cs.line and li or 0)
+  if chipState.prevLine and ls < 0.25 then prevW = widthOf(chip.lineOld) end
+  local li = chipState.prevLine and seg(ls, 0.1, 0.25) or 1
+  if chip.lineNew:GetText() ~= (chipState.line or "") then chip.lineNew:SetText(chipState.line or "") end
+  chipText(chip.lineNew, "LEFT", 11, 51 + 5 * (1 - li), 14, chipState.line and li or 0)
   local extraW = 0
-  if cs.extra then
-    if chip.extra:GetText() ~= cs.extra then chip.extra:SetText(cs.extra) end
-    local c = cs.extraGold and GOLD or GREY
+  if chipState.extra then
+    if chip.extra:GetText() ~= chipState.extra then chip.extra:SetText(chipState.extra) end
+    local c = chipState.extraGold and GOLD or GREY
     chip.extra:SetTextColor(c[1], c[2], c[3])
-    chipText(chip.extra, "LEFT", 11, 70, 13, seg(clock - cs.extraAt, 0.15, 0.3))
+    chipText(chip.extra, "LEFT", 11, 70, 13, seg(clock - chipState.extraAt, 0.15, 0.3))
     extraW = widthOf(chip.extra)
   else
     chip.extra:Hide()
   end
   local row1 = 20 + 7 + numW + 6 + widthOf(chip.label)
-  local w = max(row1, cs.line and widthOf(chip.lineNew) or 0, extraW, prevW) + 22
-  chip:SetSize(w * PX, (cs.extra and 80 or 62) * PX)
+  local w = max(row1, chipState.line and widthOf(chip.lineNew) or 0, extraW, prevW) + 22
+  chip:SetSize(w * PX, (chipState.extra and 80 or 62) * PX)
   -- it slides in 14 px from the right
   chip:ClearAllPoints()
   if Minimap then
@@ -747,8 +755,8 @@ local function drawMoment(m, tau)
   if m.kind == "rank" then drawRank(m, tau) end
   for i = 1, front do
     drawTrail(m, tau, i, flightOf(m, i))
-    local cx, cy, cs, cphi, crot, calpha, cshade = coinAt(m, tau, i)
-    if cx then drawCoin(cx, cy, cs, cphi, crot, calpha, cshade, i == front and 2 or i - 1) end
+    local cx, cy, cscale, cphi, crot, calpha, cshade = coinAt(m, tau, i)
+    if cx then drawCoin(cx, cy, cscale, cphi, crot, calpha, cshade, i == front and 2 or i - 1) end
   end
   -- the front coin's glint, and its own sparkle twinkling
   if x then
@@ -783,7 +791,7 @@ local function counterSet(n)
   local favors = ns.favors
   local counter = type(favors) == "table" and favors.counter or nil
   local text = type(counter) == "table" and counter.text or nil
-  if type(text) == "table" then try(text.SetText, text, count(n)) end
+  if type(text) == "table" then try(text.SetText, text, whole(n)) end
 end
 
 local function counterRefresh()
@@ -819,7 +827,7 @@ local function plan(m)
     local last = i == k
     m.landings[i] = { t = t, from = m.from + carried, to = m.from + carried + n, last = last,
       big = m.kind == "combat" and 0.75 or (last and 1 or 0.7), punch = m.kind == "combat" and 0.28 or (last and 0.38 or 0.22),
-      plus = last and not m.crest and signed(m.total - m.from) or nil }
+      plus = last and not m.crest and withSign(m.total - m.from) or nil }
     carried = carried + n
   end
   m.li = 1
@@ -904,7 +912,7 @@ end
 
 function dress(m)
   local n = m.total - m.from
-  m.label = signed(n) .. " " .. plural(abs(n), "Favor", "Favors")
+  m.label = withSign(n) .. " " .. plural(abs(n), "Favor", "Favors")
   -- the chip's rows: the newest deed's line, then the new rank, or how many more deeds came with it
   m.line = m.awards[#m.awards].line
   if m.rank then
@@ -953,6 +961,7 @@ function step(_, elapsed)
     if (TKIND == "chip" or TKIND == "corner") and not m.revealed and tau >= m.revealAt and m.li == 1 then
       m.revealed = true
       chipReveal(m, clock)
+      drawChip() -- shown and placed now, so the coin aims at its icon from this frame
       TX, TY, TKIND, TFRAME = findTarget()
     end
     if m.kind == "rank" and not m.burst and tau >= K.burst then
@@ -1064,12 +1073,16 @@ if root then
   root:SetScript("OnUpdate", function(self, elapsed)
     local ok, err = pcall(step, self, elapsed)
     if not ok then
-      -- never leave a broken moment on screen: drop everything (the error is kept for /dump and the tests)
+      -- never leave a broken moment on screen: drop everything, the chip too, and give the counter its true
+      -- total back (the error is kept for /dump and the tests)
       fx.lastError = err
-      pcall(punchOff)
       active, queue, flashes = {}, {}, {}
-      beginFrame()
-      endFrame()
+      for k in pairs(chipState) do chipState[k] = nil end
+      pcall(punchOff)
+      pcall(beginFrame)
+      pcall(endFrame)
+      if chip then pcall(chip.Hide, chip) end
+      pcall(counterRefresh)
       self:Hide()
     end
   end)

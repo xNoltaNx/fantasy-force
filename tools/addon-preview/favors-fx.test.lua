@@ -474,6 +474,23 @@ frames(A, 0.3)
 check(#words(A, "^13$") == 1, "and the count ticks")
 frames(A, 4)
 check(not shown(F) and math.abs(select(3, FakeGame.rect(A, chipIcon)) - 20 * PX) < 0.01, "done")
+
+-- the button off and the window open (no counter on it yet): the coin lands on the window's portrait
+A.ns.ff.panel.open()
+local portrait = A.ns.ff.ui.portraitOf(A.ns.ff.panel.frame) or A.ns.ff.panel.badge
+check(type(portrait) == "table", "the window has its round portrait")
+local wx, wy = box(A, portrait)
+fx.play(AWARD)
+frames(A, 1.13)
+flash = nil
+for _, g in ipairs(drawn(A, "FavorGlow")) do
+  local gx, gy = box(A, g)
+  if math.abs(gx - wx) < 1 and math.abs(gy - wy) < 1 then flash = g end
+end
+check(flash, "the coin lands on the window's portrait")
+frames(A, 4)
+check(not shown(F), "done")
+A.ns.ff.panel.frame:Hide()
 A.slash("minimap on")
 
 -- ------------------------------------------------------------------ Quiet Favors --
@@ -487,6 +504,28 @@ fx.play({ awards = { { n = 1, line = "a" } }, from = 9, total = 10, rank = "Squi
 frames(A, 2)
 check(#drawn(A, "FavorBanner") == 1, "a quiet rank still unfurls its banner")
 frames(A, 7)
+check(not shown(F), "done")
+
+-- ------------------------------------------------------------------ a failure mid-moment --
+-- Should a frame of the moment fail, everything it put up goes (the chip too) and the counter gets its true total
+-- back; the next moment starts clean.
+fx.play(AWARD)
+frames(A, 1.5)
+check(shown(Chip), "the chip is up")
+local restored = 0
+A.ns.favors = setmetatable({}, { __index = function(_, k)
+  if k == "refreshCounter" then return function() restored = restored + 1 end end
+  error("boom")
+end })
+FakeGame.update(A, 1 / FPS)
+check(fx.lastError and tostring(fx.lastError):find("boom"), "the frame failed")
+check(not shown(F) and not shown(Chip), "nothing is left on screen")
+check(restored == 1, "the counter's true total is put back")
+A.ns.favors, fx.lastError = nil, nil
+fx.play({ awards = { { n = 1, line = "A fresh deed." } }, from = 20, total = 21 })
+frames(A, 1.3)
+check(#words(A, "^Tithed") == 0 and #words(A, "^A fresh deed%.$") == 1, "the next moment's chip starts clean")
+frames(A, 4)
 check(not shown(F), "done")
 
 -- ------------------------------------------------------------------ Forever's controller interface --
