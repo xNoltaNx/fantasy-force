@@ -50,7 +50,9 @@ local clients = {}
 local function mk(name, class, guid, extra)
   local c
   local opts = { name = name, class = class, sources = SOURCES, db = {}, charDB = {}, items = ITEMS,
-    time = function() return now end, now = function() return now end, after = after,
+    time = function() return now end, now = function() return now end,
+    -- a client set offline (logged out) runs nothing more
+    after = function(sec, fn) after(sec, function() if c.online then fn() end end) end,
     roster = function() return ROSTER end,
     sendAddon = function(prefix, msg, chan)
       for _, o in ipairs(clients) do
@@ -369,3 +371,132 @@ for _, rr in ipairs(mails(L)) do if rr.by == "Late Lurker" then lm[#lm + 1] = rr
 check(#lm == 2 and lm[1].line == "Tithed 10 Golden Sansam to the raid supplies." and lm[1].to == "Azujin Rimetusk"
   and lm[2].line == "Tithed 3 Major Healing Potion to the raid supplies." and lm[2].to == "Grukka Bonesaw",
   "the bank alt credits both: " .. FakeGame.serialize(lm))
+run(10)
+
+-- -------------------------------------------------------------------- folding --
+-- Awards from before the fold (the reset nine weeks before this week's) become one earlier total per member, at the
+-- same reset on every client; a client that missed an award takes the higher total from one that didn't.
+do
+  local st = {}
+  S.storeFavor(st, "o/1", { to = "Ann A", n = 5, kind = "officer", by = "Bob B", at = 1000, line = "x" })
+  S.storeFavor(st, "o/2", { to = "Ann A", n = 3, kind = "officer", by = "Bob B", at = 5000, line = "x" })
+  S.storeFavor(st, "o/3", { to = "Cid C", n = 2, kind = "officer", by = "Bob B", at = 9000, line = "x" })
+  check(S.foldFavors(st, 6000) and st.earlier.totals["Ann A"] == 8 and st.records["o/3"] and count(st.records) == 1,
+    "folding moves what's before the reset into the earlier totals")
+  check(not S.storeFavor(st, "o/4", { to = "Ann A", n = 1, kind = "officer", by = "Bob B", at = 4000, line = "x" }),
+    "an award from before the fold isn't taken in again")
+  check(not S.foldFavors(st, 6000), "folding twice at a reset changes nothing")
+  check(not S.mergeEarlier(st, 6000, { ["Ann A"] = 7 }) and st.earlier.totals["Ann A"] == 8,
+    "another client's lower earlier total changes nothing")
+  check(S.mergeEarlier(st, 6000, { ["Ann A"] = 9 }) and st.earlier.totals["Ann A"] == 9, "a higher one is taken")
+  check(S.mergeEarlier(st, 10000, { ["Dee D"] = 4 }) and st.earlier.totals["Cid C"] == 2 and count(st.records) == 0
+    and st.earlier.through == 10000, "a later reset folds here first")
+  check(not S.mergeEarlier(st, 6000, { ["Ann A"] = 50 }), "an older reset's totals are left")
+  check(S.weekStart(now) == 1793113200 and S.weekStart(1793113200) == 1793113200 and S.weekStart(1793113199) == 1793113200 - S.WEEK,
+    "the week starts at Tuesday's 15:00 UTC reset")
+end
+local grukka = A.ns.favors.total("Grukka Bonesaw")
+check(C.ns.favors.total("Grukka Bonesaw") == grukka, "the late login agrees before the fold")
+local missed, missedN
+for id, rr in pairs(records(C)) do
+  if rr.to == "Grukka Bonesaw" and rr.kind == "officer" then missed, missedN = id, rr.n break end
+end
+C.db().favors.records[missed] = nil -- a message it never got
+C.ns.favors.changed()
+now = now + 10 * S.WEEK
+for _, c in ipairs({ A, C }) do c.ns.favors.fold() end
+check(count(records(A)) == 0 and A.db().favors.earlier.through == S.favorFold(now), "ten weeks on, every award is folded")
+check(A.ns.favors.total("Grukka Bonesaw") == grukka, "and the lifetime total stays: " .. A.ns.favors.total("Grukka Bonesaw"))
+check(C.ns.favors.total("Grukka Bonesaw") == grukka - missedN, "the client that missed one folds less")
+C.slash("guild") -- a window opens: it asks the guild
+run(150)
+C.slash("guild")
+check(C.ns.favors.total("Grukka Bonesaw") == grukka, "and takes the guild's higher total: " .. C.ns.favors.total("Grukka Bonesaw"))
+check(S.encodeEarlier(C.db().favors.earlier.totals) == S.encodeEarlier(A.db().favors.earlier.totals), "every client agrees")
+
+-- ------------------------------------------------- several at once, and a rank --
+local g0 = B.ns.favors.total()
+local m0 = #B.moments
+A.slash("favors give Grukka Bonesaw 10 - the first wave")
+A.slash("favors give Grukka Bonesaw 10 - the second wave")
+A.slash("favors give Grukka Bonesaw 10 - the third wave")
+run(10)
+check(#B.moments == m0 + 1, "three awards close together play as one moment: " .. (#B.moments - m0))
+local mm = B.moments[#B.moments]
+check(#mm.awards == 3 and mm.from == g0 and mm.total == g0 + 30 and mm.awards[1].line:find("first wave", 1, true),
+  "carrying each award: " .. FakeGame.serialize(mm))
+check(g0 < 40 and mm.total >= 40 and mm.rank == "Knight of the Force", "and the rank it crossed into")
+check(said(B, "new rank") and said(B, "Knight of the Force"), "which chat says too")
+check(B.ns.favors.rankOf(B.ns.favors.total()).title == "Knight of the Force" and S.favorRank(0).title == "Recruit"
+  and S.favorRank(750).title == "Legend of the Force" and S.favorRank(299).title == "Champion of the Force", "the ranks")
+for _, kind in ipairs({ "rank", "combat", "many" }) do
+  B.slash("favors test " .. kind)
+  check(B.tested == kind, "/ff favors test " .. kind .. " plays the animation's own test")
+end
+B.slash("favors test")
+check(B.tested == "award", "/ff favors test plays an award")
+local Q = mk("Quiet Client", "MAGE", "Player-1-Q2", { noFx = true })
+Q.slash("favors test")
+check(said(Q, "isn't loaded"), "without the animation it says so")
+Q.online = false
+
+-- ----------------------------------------------------------------- the herald --
+-- After the weekly reset one online officer's addon heralds last week's top three in guild chat; the claim on the
+-- week is shared, so only one posts.
+local function posts(c)
+  local out = {}
+  for _, s in ipairs(c.said or {}) do if s.chatType == "GUILD" then out[#out + 1] = s.msg end end
+  return out
+end
+local M = mk("Mira Dawnfeather", "PRIEST", "Player-1-M", { rankIndex = 1 })
+login(M)
+run(150)
+A.slash("favors give Mira Dawnfeather 6 - healing the bridge")
+run(10)
+B.slash("favors top")
+check(said(B, "this week") and said(B, "Grukka Bonesaw") and #posts(B) == 0, "/ff favors top tells you alone")
+now = S.weekStart(now) + S.WEEK + 30 -- just past the next reset
+run(900)
+local all = {}
+for _, c in ipairs({ A, M, B, C }) do for _, p in ipairs(posts(c)) do all[#all + 1] = p end end
+check(#all == 1, "one officer heralds the week: " .. table.concat(all, " | "))
+check(all[1]:find("Grukka Bonesaw", 1, true) and all[1]:find("Mira Dawnfeather", 1, true) and all[1]:find("30", 1, true)
+  and #all[1] <= 255, "naming the week's leaders: " .. all[1])
+local herald = #posts(A) == 1 and A or M
+local other = herald == A and M or A
+run(3600)
+check(#posts(A) + #posts(M) == 1, "and only once")
+-- the other officer, away when it went out, comes back within the hour: the claim is passed on, no second herald
+other.online = false
+local O2 = mk(other.name, "PRIEST", "Player-1-X", { rankIndex = 1, db = other.db() })
+other.db().favors.heralds = {} -- it never heard the claim
+other.db().sync.lastRequest = now -- and asked the guild within the hour, so it won't at login
+login(O2)
+run(600)
+check(#posts(O2) == 0, "an officer who missed the claim hears it and stands down")
+-- off for the guild: an officer's switch, shared
+B.slash("favors herald off")
+check(said(B, "only officers"), "a member can't turn it off")
+herald.slash("favors herald off")
+run(10)
+check(O2.db().favors.settings.herald == false, "an officer can, for every officer's addon")
+A.slash("favors give Grukka Bonesaw 2 - still busy")
+run(10)
+now = S.weekStart(now) + S.WEEK + 30
+run(900)
+check(#posts(herald) + #posts(O2) == 1, "switched off, nobody heralds")
+herald.slash("favors herald on")
+run(10)
+check(O2.db().favors.settings.herald ~= false, "and back on")
+-- nobody with the addon and an officer's rank is online after the reset: it waits for one
+A.slash("favors give Grukka Bonesaw 1 - one more")
+run(10)
+local backDb = herald.db()
+for _, c in ipairs({ A, M, O2 }) do c.online = false end
+now = S.weekStart(now) + S.WEEK + 30
+run(900)
+local back = mk(herald.name, "PRIEST", "Player-1-Y", { rankIndex = 1, db = backDb })
+login(back)
+run(900)
+check(#posts(back) == 1 and posts(back)[1]:find("Grukka Bonesaw", 1, true), "the first officer back heralds the week: "
+  .. table.concat(posts(back), " | "))

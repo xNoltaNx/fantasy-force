@@ -435,6 +435,128 @@ function F.isMember(name)
   return x.mainIndex()[name] ~= nil
 end
 
+-- ---------------------------------------------------------------- herald --
+-- Once a week, after the US weekly reset (Tuesday 15:00 UTC), one online officer's addon heralds last week's top
+-- three in guild chat. Each officer's addon looks every few minutes (from 2 minutes after login, once the login sync
+-- is in); the first to find the week unclaimed waits a random moment, claims it (shared: @herald), and posts only if
+-- its claim still stands a little later: the first claim wins (Sync.storeHerald), and an addon holding the winning
+-- claim passes it on when it hears a later one, so an officer who missed it stands down. With no officer online it
+-- waits for one. An officer can switch it off (and on) for the whole guild (shared: @settings).
+
+F.HERALD_EVERY, F.HERALD_SETTLE, F.HERALD_KEEP = 300, 20, 12 -- look every 5 min; post 20 s after claiming; keep 12 weeks
+
+-- The top n players by Favors earned in [from, to): { { name (the main), n } }, most first.
+function F.top(from, to, n)
+  local by = {}
+  for _, r in pairs(F.store().records) do
+    if type(r) == "table" and r.at >= from and r.at < to then
+      local main = F.mainOf(r.to)
+      by[main] = (by[main] or 0) + r.n
+    end
+  end
+  local list = {}
+  for name, sum in pairs(by) do list[#list + 1] = { name = name, n = sum } end
+  table.sort(list, function(a, b)
+    if a.n ~= b.n then return a.n > b.n end
+    return a.name < b.name
+  end)
+  while #list > n do table.remove(list) end
+  return list
+end
+
+-- The herald's words for a week's leaders (at most one chat message).
+function F.heraldText(top)
+  local parts = {}
+  for i, t in ipairs(top) do
+    parts[i] = t.name .. " with " .. t.n .. (i == 1 and (t.n == 1 and " Favor" or " Favors") or "")
+  end
+  local list = parts[1]
+  if #parts == 2 then list = parts[1] .. " and " .. parts[2]
+  elseif #parts >= 3 then list = parts[1] .. ", " .. parts[2] .. " and " .. parts[3] end
+  local guild = x.myGuild()
+  local text = "Hear ye, " .. (guild ~= "" and guild or "guildmates") .. "! The Force's most favoured of the week past: "
+    .. list .. ". Honour to " .. (#top == 1 and "them" or "them all") .. "!"
+  if #text > 255 then text = text:sub(1, 252) .. "..." end
+  return text
+end
+
+function F.heraldOn() return F.store().settings.herald ~= false end
+
+function F.encodeSettings()
+  local s = F.store().settings
+  return (s.herald == false and "0" or "1") .. "~" .. Sync.esc(str(s.by))
+end
+
+-- An officer switches the herald off (or on) for the guild. Returns the line to print.
+function F.setHerald(on)
+  if not x.isOfficer() then return "only officers switch the weekly herald." end
+  local s = F.store().settings
+  local stamp = math.max(time(), num(s.updated, 0) + 1)
+  s.herald, s.by, s.updated = on and true or false, readName(), stamp
+  x.enqueue("F", "@settings", stamp, F.encodeSettings(), 0, false)
+  F.changed()
+  return on and "the weekly herald is on for the guild." or "the weekly herald is off for the guild."
+end
+
+function F.settingsArrived(updated, body)
+  local s = F.store().settings
+  if num(updated, 0) <= num(s.updated, 0) then return end
+  local f = Sync.split(str(body), "~")
+  s.herald, s.by, s.updated = f[1] ~= "0", Sync.unesc(f[2]), num(updated, 0)
+  F.changed()
+end
+
+-- A claim on a week arrived: kept when it's the first; when it isn't, ours (the first) is passed on.
+function F.heraldArrived(week, c)
+  local st = F.store()
+  if not c or num(week, 0) <= 0 then return end
+  if not Sync.storeHerald(st.heralds, week, c) then
+    local mineNow = st.heralds[week]
+    if mineNow and (mineNow.by ~= c.by or mineNow.at ~= c.at) then
+      x.enqueue("F", "@herald", week, Sync.encodeHerald(mineNow), x.rand(1, 4), true)
+    end
+  end
+end
+
+-- Every few minutes: is there a week to herald, and is this the officer's addon to do it?
+function F.heraldTry()
+  if F.heraldBusy or not x.isOfficer() or not F.heraldOn() or x.myGuild() == "" then return end
+  local now, st = time(), F.store()
+  if now - num(F.loginAt, now) < 120 then return end
+  local week = Sync.weekStart(now)
+  if st.heralds[week] then return end
+  local top = F.top(week - Sync.WEEK, week, 3)
+  if #top == 0 then return end
+  F.heraldBusy = true
+  after(x.rand(1, 30), function()
+    if st.heralds[week] or not F.heraldOn() then
+      F.heraldBusy = false
+      return
+    end
+    local claim = { by = readName(), at = time() }
+    Sync.storeHerald(st.heralds, week, claim)
+    x.enqueue("F", "@herald", week, Sync.encodeHerald(claim), 0, false)
+    after(F.HERALD_SETTLE, function()
+      F.heraldBusy = false
+      local c = st.heralds[week]
+      if not c or c.by ~= readName() or c.posted or not F.heraldOn() then return end
+      c.posted = true
+      local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+      try(send, F.heraldText(F.top(week - Sync.WEEK, week, 3)), "GUILD")
+    end)
+  end)
+end
+
+function F.heraldLoop()
+  pcall(F.heraldTry)
+  local st = F.store()
+  local oldest = Sync.weekStart(time()) - F.HERALD_KEEP * Sync.WEEK
+  for week in pairs(st.heralds) do
+    if num(week, 0) < oldest then st.heralds[week] = nil end
+  end
+  after(F.HERALD_EVERY, F.heraldLoop)
+end
+
 -- --------------------------------------------------------------- command --
 
 -- /ff favors ... (after "favors", as typed). Returns the line to print, or nil.
@@ -448,7 +570,29 @@ function F.command(rest)
     body = body or args
     local name, n = body:match("^(.-)%s+(%-?%d+)$")
     return F.give(name or body, n, reason)
+  elseif verb == "test" then
+    if not (ns.favorsFx and type(ns.favorsFx.test) == "function") then return "the Favors animation isn't loaded." end
+    local kind = args:lower()
+    pcall(ns.favorsFx.test, kind ~= "" and kind or nil)
+    return nil
+  elseif verb == "top" then
+    local week = Sync.weekStart(time())
+    local top = F.top(week, week + Sync.WEEK, 5)
+    if #top == 0 then return "no Force Favors earned this week yet." end
+    print_("this week's Force Favors, since Tuesday's reset:")
+    for i, t in ipairs(top) do print_("  " .. i .. ". " .. t.name .. ": " .. t.n) end
+    return nil
+  elseif verb == "herald" then
+    local a = args:lower()
+    if a ~= "on" and a ~= "off" then
+      return "the weekly herald is " .. (F.heraldOn() and "on" or "off") .. ": /ff favors herald off | on (officers)."
+    end
+    return F.setHerald(a == "on")
+  elseif verb == "" then
+    if F.openChronicle then F.openChronicle() end
+    return nil
   end
+  ui.printHelp("/ff favors")
   return nil
 end
 
@@ -537,6 +681,14 @@ if ev then
     elseif event == "PLAYER_LOGIN" and not F.loginAt then
       F.loginAt = time()
       after(F.HOLD_MIN, F.release)
+      after(F.HERALD_EVERY / 2, F.heraldLoop)
+      -- what's no longer needed: kills and mails paid over an hour ago
+      local st, now = F.store(), time()
+      for _, list in ipairs({ st.kills, st.mails }) do
+        for k, at in pairs(list) do
+          if now - num(at, 0) >= math.max(F.KILL_EVERY, F.MAIL_EVERY) then list[k] = nil end
+        end
+      end
     end
   end)
 end
