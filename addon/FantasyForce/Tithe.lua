@@ -1089,8 +1089,8 @@ function T.mailRow(p, i)
   r = newFrame("Frame", nil, p)
   if not r then return nil end
   r:SetWidth(T.MAIL_W - 20)
-  -- a thin line between one guildmate and the next
-  if i > 1 then ui.fill(r, -3, ui.LOOK.divider, 0, 3, T.MAIL_W - 20, 2) end
+  -- a thin line between one guildmate and the next (not over the first one shown)
+  r.divider = ui.fill(r, -3, ui.LOOK.divider, 0, 3, T.MAIL_W - 20, 2)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -3)
   r.name:SetWidth(T.MAIL_W - 90)
@@ -1208,6 +1208,7 @@ function T.drawMail()
     if not r then break end
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", p, "TOPLEFT", 10, y)
+    if i > p.offset + 1 then r.divider:Show() else r.divider:Hide() end
     local online = x.onlineNames()[row.name]
     r.name:SetText((online and ONLINE_ICON or "") .. T.nameText(row.name))
     if r.send then

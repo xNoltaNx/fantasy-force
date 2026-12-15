@@ -365,9 +365,12 @@ local _, maxRow = mp.scroll:GetMinMaxValues()
 local names = {}
 for v = 0, maxRow do
   mp.scroll:SetValue(v)
+  local first = true
   for _, r in ipairs(mp.rows) do
     if shown(r) then
       names[plain(r.name._text)] = true
+      check(shown(r.divider) == not first, "a line above every row shown but the first")
+      first = false
       check(r:GetBottom() >= mp.sendAll:GetTop() and r:GetTop() <= mp:GetTop() and r:GetRight() <= mp.scroll:GetLeft(),
         "each row shown sits on the panel, clear of Send all and the scroll bar: " .. plain(r.name._text))
     end

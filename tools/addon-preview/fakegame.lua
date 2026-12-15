@@ -555,14 +555,6 @@ function FakeGame.newClient(o)
     f.Instructions._isInstructions = true
   end
   function TEMPLATES.BackdropTemplate() end
-  -- the Who list's column header, its label 8 in (the preview draws its tab art from the template name)
-  function TEMPLATES.WhoFrameColumnHeaderTemplate(f)
-    f:SetSize(10, 24)
-    f._font = "GameFontHighlightSmall"
-    f.Text = fontString(f, "GameFontHighlightSmall")
-    f.Text:SetPoint("LEFT", f, "LEFT", 8, 0)
-  end
-  TEMPLATES.GuildFrameColumnHeaderTemplate = TEMPLATES.WhoFrameColumnHeaderTemplate
   -- a bag slot: its icon, its stack count, and a quality border shown for green and up
   function TEMPLATES.ItemButtonTemplate(f)
     f:SetSize(37, 37)
@@ -854,11 +846,6 @@ function FakeGame.newClient(o)
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
     PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
   env.TOOLTIP_DEFAULT_BACKGROUND_COLOR = { r = 0, g = 0, b = 0 }
-  env.WhoFrameColumn_SetWidth = function(f, width)
-    f:SetWidth(width)
-    local mid = f._name and env[f._name .. "Middle"]
-    if mid then mid:SetWidth(width - 9) end
-  end
   env.SetItemButtonTexture = function(b, tex) b.icon:SetTexture(tex) b.icon:Show() end
   env.SetItemButtonCount = function(b, n)
     n = tonumber(n) or 0

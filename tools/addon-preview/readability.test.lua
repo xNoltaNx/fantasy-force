@@ -259,9 +259,43 @@ reads(panel.pages.Crafts, "the Crafting tab", ff.views.Crafts.footer)
 ff.views.Crafts.master = ff.asks.REQ
 ui.render(ff.views.Crafts)
 reads(panel.pages.Crafts, "the requests", ff.views.Crafts.footer)
-ff.views.Crafts.openWizard(ff.views.Crafts)
-reads(ff.views.Crafts.wizard, "the request form")
-ff.views.Crafts.wizard:Hide()
+local cv = ff.views.Crafts
+cv.openWizard(cv)
+reads(cv.wizard, "the request form")
+local wl, wr, wb, wt = box(cv.wizard)
+local _, _, pb, pt = box(cv.frame)
+check(wl == (box(cv.frame)) + cv.detail.x - 8 and wr == (box(cv.frame)) + cv.width - 2 and wt == pt - 2 and wb == pb + 20,
+  "it's the card's size and place")
+cv.wiz.key = cv.index().list[1].key
+cv.wizNext(cv)
+reads(cv.wizard, "the request form's crafters")
+cv.wizNext(cv)
+check(cv.wiz.step == 3, "on to its details")
+reads(cv.wizard, "the request form's details")
+cv.wizard:Hide()
+
+-- The sort's arrow never lies on the label beside it: "Crafters" fills its column, so there it's after the label.
+cv.master = nil
+ui.render(cv)
+for _, key in ipairs({ "count", "level", "rarity", "name" }) do
+  ui.sortBy(cv, key)
+  local al, ar = box(cv.sortHeaders[key].arrow)
+  check(shown(cv.sortHeaders[key].arrow), key .. " is the sort")
+  for other, b in pairs(cv.sortHeaders) do
+    local l, r = box(b.text)
+    check(ar <= l or al >= r, "the arrow of " .. key .. " is clear of " .. other)
+  end
+end
+
+-- The card's title: a name and a line under it that are both too long both show whole, inside the band.
+local d = cv.detail
+local sub = "Consumables, you carry 5, your bank 20, guild bank 3"
+ui.drawDetail(cv, { name = "Greater Nature Protection Potion Draught", sub = sub, lines = {} })
+check(d.name._font == "GameFontNormalSmall" and d.sub._wrap ~= false, "the name in the small font, the line under it wrapped")
+local _, _, subBottom = box(d.sub)
+check(topY(cv.frame) - topY(d.name) >= 3 and topY(cv.frame) - subBottom <= 48, "inside the title band")
+ui.drawDetail(cv, { name = "Runecloth", sub = "Cloth", lines = {} })
+check(d.name._font == "GameFontNormalLarge", "a short one is large again")
 
 -- ------------------------------------------------------------ Guild: a toolbar --
 -- f sits inside area, or on the line round it.
@@ -323,6 +357,25 @@ for _, row in ipairs(k.rows) do
   end
 end
 
+-- the reason box stays on its line as the pane scrolls, and goes when its line does
+local reasons = {}
+for i = 1, 5 do reasons["Guildmate " .. string.char(64 + i)] = i end
+c.db().kos["zug skullsplit"].kills = reasons
+c.slash("toxic Zug Skullsplit - stole the mats and left the raid")
+c.slash("goat Zug Skullsplit - came back and said sorry for it")
+for pick in pairs(k.entries) do if pick:sub(1, 2) == "k:" then k.pick = pick end end
+ui.render(k)
+check(shown(k.reasonBox), "the reason is in the pane")
+check(shown(k.detail.scroll), "which has more lines than room")
+k.detail.wheel._scripts.OnMouseWheel(k.detail.wheel, -1)
+local line = k.detail.lines[k.detail.top.reasonRow - k.detail.offset]
+check(k.detail.offset > 0, "it scrolls")
+if line then
+  check(math.abs(topY(k.reasonBox) - topY(line.text) - 4) < 1, "the box moved with its line")
+else
+  check(not shown(k.reasonBox), "the box went with its line")
+end
+
 -- --------------------------------------------------- Website: three cards, a list --
 c.slash("site")
 reads(panel.pages.Site, "the Website tab", c.ns.ffx and ui.windows.Site.footer)
@@ -372,6 +425,9 @@ T.openForm(w, "ask", 14344)
 reads(w.form, "the ask form")
 clearOfBand(w.form, w.form.item, "Item")
 w.form:Hide()
+T.openForm(w, "goal", nil)
+reads(w.form, "the goal form, with no item yet")
+w.form:Hide()
 c.slash("bank")
 T.openBankAsk(bank, 14344)
 reads(bank.askForm, "the bank's ask form")
@@ -383,6 +439,16 @@ F.awardForm.status:SetText("how many? 1 to 100.")
 reads(F.awardForm, "the Award form")
 clearOfBand(F.awardForm, F.awardForm.amount, "Favors")
 F.awardForm:Hide()
+for _, row in ipairs(g.rows) do
+  if shown(row) and row.data.own then g.click(g, row.data, nil, "RightButton") break end
+end
+drew("the roles form")
+check(shown(g.popup), "a right-click on your own opens the roles")
+for role, b in pairs(g.popup.buttons) do
+  clearOfBand(g.popup, b, role)
+  within(b, g.popup, role .. " is in the form")
+end
+g.popup:Hide()
 ui.confirm("Share Azujin Rimetusk's bags, bank and gold as the guild bank, in place of Vexa Brewmoor's?", function() end)
 local p = ui.confirmPopup
 drew("the confirm box")

@@ -2288,6 +2288,7 @@ ui.LOOK = {
   stripe = shade("17181c"),
   pick = fade(shade("6c4f15"), shade("2e2209"), true), pickBar = rgba(GOLD, 1),
   pickLine = fade(rgba(GOLD, 0.6), rgba(GOLD, 0.12), true),
+  hover = { 1, 1, 1, 0.1 }, -- under the mouse: a plain lighter fill, stronger than the stripe
   -- a heading's band is an amber glow that fades out to the right, so five of them don't weigh the card down
   heading = { band = fade({ 1, 0.66, 0.2, 0.2 }, { 1, 0.66, 0.2, 0 }, true) },
   sideHeading = { rule = rgba(BRONZE, 0.45) }, -- a left list's group names
@@ -2375,10 +2376,15 @@ function ui.fullWidth(fs, width)
   return w
 end
 
--- Text made in the game's grey (too faint on the panels) in the quiet colour instead.
-function ui.quietText(fs)
-  fs:SetTextColor(ui.quiet())
+-- A font string in one of the look's colours.
+function ui.textIn(fs, c)
+  fs:SetTextColor(c[1], c[2], c[3])
   return fs
+end
+
+-- A label, count or note: in the quiet colour, not the game's grey (too faint on the panels).
+function ui.quietText(fs)
+  return ui.textIn(fs, ui.LOOK.quiet)
 end
 
 -- A texture's corners at (l, t) and (r, b) from host's top left (b and t negative).
@@ -2535,10 +2541,9 @@ function ui.lookRow(row)
     line:Hide()
     row.pickLines[i] = line
   end
-  -- under the mouse: a plain lighter fill, stronger than the stripe
   local hover = row:CreateTexture(nil, "HIGHLIGHT")
   hover:SetAllPoints()
-  setColor(hover, 1, 1, 1, 0.1)
+  ui.paint(hover, L.hover)
   row.groupMarks = ui.headingMarks(row, L.group)
 end
 
@@ -3089,7 +3094,7 @@ function ui.makeView(w, host, width, height)
   w.footer:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 8, 4)
   w.footer:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -8, 4)
   w.footer:SetJustifyH("LEFT")
-  w.footer:SetTextColor(ui.LOOK.footer[1], ui.LOOK.footer[2], ui.LOOK.footer[3])
+  ui.textIn(w.footer, ui.LOOK.footer)
   w.empty = list:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   w.empty:SetPoint("CENTER", list, "CENTER", 0, 0)
   w.empty:SetWidth(w.emptyWidth or (width - 80))
@@ -3324,10 +3329,11 @@ function ui.itemCells(id, count)
   return { rarity = ui.rarityText(id), level = lvl and tostring(lvl) or "", count = count }
 end
 
--- A row's cells, one under each header after Name ({ [key] = text }): each in its column, cut with "..." when it's
--- too long. cells nil (a category header, or a list showing no headers): none.
 -- Columns of numbers are lined up on the right, under their header's label.
 ui.NUMBER_COLUMNS = { count = true, level = true, favors = true, week = true }
+
+-- A row's cells, one under each header after Name ({ [key] = text }): each in its column, cut with "..." when it's
+-- too long. cells nil (a category header, or a list showing no headers): none.
 function ui.fillCells(w, row, cells)
   row.cells = row.cells or {}
   local columns = ui.columns(w)
@@ -3508,7 +3514,7 @@ function ui.drawMaster(w, entries)
 end
 
 -- the detail pane: a big icon (the item's tooltip on hover, shift-click links it), the name in its quality
--- colour, a grey line under it, then lines: headings, and lines with an icon, a name, two small right-hand
+-- colour, a softer line under it, then lines: headings, and lines with an icon, a name, two small right-hand
 -- columns and a button (an icon alone for Whisper and Mail, the actions repeated on every row). The wheel
 -- scrolls lines that don't fit.
 ui.DETAIL_LINES = 16
@@ -3547,7 +3553,8 @@ function ui.makeDetail(w, host)
   d.sub = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   d.sub:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -3)
   d.sub:SetJustifyH("LEFT")
-  d.sub:SetTextColor(ui.LOOK.subtitle[1], ui.LOOK.subtitle[2], ui.LOOK.subtitle[3])
+  ui.textIn(d.sub, ui.LOOK.subtitle)
+  try(d.sub.SetMaxLines, d.sub, 2)
   d.wheel = newFrame("Frame", nil, host)
   if d.wheel then
     try(d.wheel.EnableMouseWheel, d.wheel, true)
@@ -3589,9 +3596,8 @@ function ui.makeDetail(w, host)
     d.lines[i] = l
   end
   -- with nothing picked: why, in the title band like the line under a title
-  d.none = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  d.none = ui.textIn(host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.subtitle)
   d.none:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, -20)
-  d.none:SetTextColor(ui.LOOK.subtitle[1], ui.LOOK.subtitle[2], ui.LOOK.subtitle[3])
   -- the lines wrap: one unseen line of the body's font measures how tall a line's text is at its width
   d.measure = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   d.measure:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, 400)
@@ -3620,9 +3626,38 @@ function ui.detailLineHeight(d, spec, first, width)
   return n == 1 and 20 or (n * d.oneLine + 8), 0
 end
 
+-- The name and the line under it, centred in the card's title band: the name in the large font when both fit on one
+-- line, else in the normal one with whichever is too long on two lines; both too long: the name in the small font, so
+-- the line under it (what you carry, what the bank has) still shows whole.
+function ui.drawTitle(w, top)
+  local d, c, band, width = w.detail, top.color, ui.LOOK.detail.band, 182
+  d.name:SetText(ui.legibleText(top.name, band))
+  d.sub:SetText(top.sub or "")
+  local function tooLong(font)
+    try(d.name.SetFontObject, d.name, font)
+    return ui.fullWidth(d.name, width) > width
+  end
+  local subLong = ui.fullWidth(d.sub, width) > width
+  local nameH, nameLong = 18, tooLong(GameFontNormalLarge)
+  if subLong or nameLong then
+    nameLong = tooLong(GameFontNormal)
+    nameH = nameLong and 30 or 15
+    if nameLong and subLong then
+      tooLong(GameFontNormalSmall)
+      nameH, nameLong = 12, false
+    end
+  end
+  -- (a new font brings its own colour)
+  if c then d.name:SetTextColor(ui.legible(c[1], c[2], c[3], band)) else d.name:SetTextColor(gameColor("HIGHLIGHT")) end
+  try(d.name.SetWordWrap, d.name, nameLong)
+  try(d.sub.SetWordWrap, d.sub, subLong)
+  local h = nameH + 3 + (subLong and 24 or 12)
+  d.name:SetPoint("TOPLEFT", w.frame, "TOPLEFT", d.x + 46, -3 - floor((45 - h) / 2))
+end
+
 -- top = { item, spell, icon, name, color = { r, g, b }, sub, link, lines = { { head, icon, text, a, b,
 -- color = "GRAY", button = { label, onClick, tip, enabled, width, icon (drawn as the icon alone) } } } }, or nil
--- (then none, e.g. "Pick a recipe.").
+-- (then none, e.g. "Pick a recipe."). Each time, scrolling too, w.drewDetail(w, top) is told (where the tab has one).
 function ui.drawDetail(w, top, none)
   local d = w.detail
   if not d then return end
@@ -3636,40 +3671,25 @@ function ui.drawDetail(w, top, none)
   local lines = top and top.lines or {}
   if top then
     if d.icon then d.icon.tex:SetTexture(top.icon or QUESTION_ICON) end
-    local c, band, width = top.color, ui.LOOK.detail.band, 182
-    d.name:SetText(ui.legibleText(top.name, band))
-    d.sub:SetText(top.sub or "")
-    -- the name in the large font when it and the line under it each fit on one line; else in the normal font, the one
-    -- that's too long on two lines (both: the name), centred in the band either way
-    try(d.name.SetFontObject, d.name, GameFontNormalLarge)
-    local subLong = ui.fullWidth(d.sub, width) > width
-    local large = not subLong and ui.fullWidth(d.name, width) <= width
-    if not large then try(d.name.SetFontObject, d.name, GameFontNormal) end
-    -- (a new font brings its own colour)
-    if c then d.name:SetTextColor(ui.legible(c[1], c[2], c[3], band)) else d.name:SetTextColor(gameColor("HIGHLIGHT")) end
-    local nameLong = ui.fullWidth(d.name, width) > width
-    try(d.name.SetWordWrap, d.name, nameLong)
-    try(d.sub.SetWordWrap, d.sub, subLong and not nameLong)
-    local h = (large and 18 or nameLong and 30 or 15) + 3 + ((subLong and not nameLong) and 24 or 12)
-    d.name:SetPoint("TOPLEFT", w.frame, "TOPLEFT", d.x + 46, -3 - floor((45 - h) / 2))
+    ui.drawTitle(w, top)
   end
   local x, y = d.x, -54
   local avail = w.height - 30 + y -- the lines' room, in pixels
   local aX = 60 -- column a's right edge, left of R, with room for "Has" beside "Wants"
-  -- the text's left edge and width on a line whose buttons end at R
+  -- on a line whose buttons end at R: the text's width (it runs up to the first thing on its right: column a, else b,
+  -- else the button), its left edge, and the button's width
   local function textBox(spec, R)
     local btn = spec.button
     local bw = btn and (btn.icon and ui.DETAIL_ICON or btn.width or 58) or 0
     local tx = x + (spec.icon and 22 or 0)
     local textRight = spec.a and (R - aX - 32) or spec.b and (R - 22 - 34) or btn and (R - bw - 4) or (R + 2)
-    return tx, textRight - tx
+    return textRight - tx, tx, bw
   end
   -- each line's height and the room above it
   local function heights(R)
     local hs, gaps = {}, {}
     for i, spec in ipairs(lines) do
-      local _, tw = textBox(spec, R)
-      hs[i], gaps[i] = ui.detailLineHeight(d, spec, i == 1, tw)
+      hs[i], gaps[i] = ui.detailLineHeight(d, spec, i == 1, (textBox(spec, R)))
     end
     return hs, gaps
   end
@@ -3735,7 +3755,7 @@ function ui.drawDetail(w, top, none)
     show(l.button, btn and not iconBtn)
     show(l.iconButton, iconBtn)
     if spec then
-      local tx = x + (spec.icon and 22 or 0)
+      local tw, tx, bw = textBox(spec, R)
       if spec.icon then
         l.icon:ClearAllPoints()
         l.icon:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x + 2, ly - 1)
@@ -3743,9 +3763,6 @@ function ui.drawDetail(w, top, none)
       end
       l.text:ClearAllPoints()
       l.text:SetPoint("TOPLEFT", w.frame, "TOPLEFT", tx, ly - (spec.head and 3 or 4))
-      local bw = btn and (iconBtn and ui.DETAIL_ICON or btn.width or 58) or 0
-      -- the text runs up to the first thing on its right: column a, else b, else the button
-      local _, tw = textBox(spec, R)
       l.text:SetWidth(tw)
       l.text:SetText(spec.text or "")
       if spec.color == "GRAY" then l.text:SetTextColor(ui.quiet())
@@ -3785,6 +3802,7 @@ function ui.drawDetail(w, top, none)
       end
     end
   end
+  if w.drewDetail then pcall(w.drewDetail, w, top) end
 end
 
 -- What a master/detail tab makes besides the list: the left list and the detail pane.
@@ -4731,7 +4749,7 @@ end
 -- When you've already asked for that recipe, Send says Update request and changes it. A recipe's Request
 -- button opens it on step 2 with that recipe picked. Back keeps every choice.
 craftsWindow.STEPS = { "Recipe", "Crafter", "Details" }
-craftsWindow.WIZ_W, craftsWindow.WIZ_ROW, craftsWindow.WIZ_QTY = 244, 18, 200
+craftsWindow.WIZ_W, craftsWindow.WIZ_ROW, craftsWindow.WIZ_QTY = 242, 18, 200
 
 function craftsWindow.index()
   if not ui.crafts then
@@ -4838,7 +4856,7 @@ end
 function craftsWindow.wizMake(w)
   if w.wizard then return w.wizard end
   local W = craftsWindow.WIZ_W
-  local H = math.max(300, num(w.height, 460) - 6)
+  local H = math.max(300, num(w.height, 460) - 22) -- the card's own size and place: it's shown over it
   local p = ui.popup(w.frame, W, H)
   if not p then return nil end
   p.w, p.rows, p.H = w, {}, H
@@ -5120,7 +5138,7 @@ function craftsWindow.openWizard(w, e)
   w.wiz = s
   if p.search then p.search:SetText("") end
   p:ClearAllPoints()
-  p:SetPoint("TOPLEFT", w.frame, "TOPLEFT", w.detail and w.detail.x - 6 or 0, -2)
+  p:SetPoint("TOPLEFT", w.frame, "TOPLEFT", w.detail and w.detail.x - 8 or 0, -2)
   p:Show()
   craftsWindow.wizDraw(w)
 end
@@ -5184,7 +5202,7 @@ ui.STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:14:14|t" -- the m
 ui.WARN = "|TInterface\\DialogFrame\\UI-Dialog-Icon-AlertNew:14:14|t" -- something to do
 local FILE_PATH = "World of Warcraft\\_forever_\\WTF\\Account\\<your account>\\SavedVariables\\FantasyForce.lua"
 
-local siteView = { key = "Site", nameWidth = 300, noFilters = true, noSearch = true, left = 4, filterTop = -176 }
+local siteView = { key = "Site", nameWidth = 300, noFilters = true, noSearch = true, left = 4 }
 
 -- "Open Tailoring once" when a profession's recipes aren't recorded yet, else nil.
 function siteView.hint(p)
@@ -5346,6 +5364,7 @@ function ui.makeSite(page, width, height)
   local level = ui.quietText(page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   level:SetPoint("TOPRIGHT", page, "TOPLEFT", width - 28, top - 9)
   level:SetText("Level")
+  siteView.filterTop = top - 30 -- the list starts under its header
   ui.makeView(siteView, page, width, height)
 end
 ui.SITE_STEP_H = 44
@@ -5467,10 +5486,10 @@ function ui.columnHeader(parent, name, key, x, width, label, onClick)
   b.arrow:Hide()
   local hover = b:CreateTexture(nil, "HIGHLIGHT")
   hover:SetAllPoints()
-  setColor(hover, 1, 1, 1, 0.07)
-  if ui.NUMBER_COLUMNS[key] then
-    b.text:SetPoint("RIGHT", b, "RIGHT", -4, 0)
-    b.arrow:SetPoint("RIGHT", b.text, "LEFT", -3, 0)
+  ui.paint(hover, ui.LOOK.hover)
+  b.numbers = ui.NUMBER_COLUMNS[key]
+  if b.numbers then
+    b.text:SetPoint("RIGHT", b, "RIGHT", -4, 0) -- its arrow: ui.markSort
   else
     b.text:SetPoint("LEFT", b, "LEFT", 8, 0)
     b.arrow:SetPoint("LEFT", b.text, "RIGHT", 3, 0)
@@ -5481,6 +5500,12 @@ end
 -- A header as the sort (gold, with its arrow: down in its first order, up reversed), or not (a quiet grey).
 function ui.markSort(b, on, desc)
   if on then b.text:SetTextColor(gameColor("NORMAL")) else b.text:SetTextColor(ui.quiet()) end
+  if b.numbers then
+    -- before the label, or after it when the label fills its column ("Crafters") and the arrow would lie on the one before
+    local full = num(try(b.text.GetStringWidth, b.text), 0) > b:GetWidth() - 10
+    b.arrow:ClearAllPoints()
+    if full then b.arrow:SetPoint("LEFT", b.text, "RIGHT", 3, 0) else b.arrow:SetPoint("RIGHT", b.text, "LEFT", -3, 0) end
+  end
   if on then b.arrow:Show() else b.arrow:Hide() end
   if desc then b.arrow:SetTexCoord(0, 0.5625, 1, 0) else b.arrow:SetTexCoord(0, 0.5625, 0, 1) end
 end
@@ -6728,7 +6753,7 @@ function panel.makeOptions(page)
   o.status:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 8, 4)
   o.status:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, 4)
   o.status:SetJustifyH("LEFT")
-  o.status:SetTextColor(ui.LOOK.footer[1], ui.LOOK.footer[2], ui.LOOK.footer[3])
+  ui.textIn(o.status, ui.LOOK.footer)
 end
 
 local function setChecked(cb, on)
@@ -6772,7 +6797,7 @@ function panel.refreshOptions()
   setChecked(o.titheTips, db.titheTips ~= false)
   setChecked(o.goatAlerts, db.goatAlerts ~= false)
   if o.favors and ns.favors then
-    o.favors:SetText(ns.favors.tipLine())
+    o.favors:SetText((ns.favors.tipLine():gsub("^Force Favors: ", ""))) -- the section's heading says it
     setChecked(o.herald, ns.favors.heraldOn())
     showIf(o.herald, isOfficer())
   end
@@ -9077,7 +9102,7 @@ function kosView.describe(w, d)
   local function button(label, tip, onClick) -- as wide as the pane's lines
     add({ text = "", button = { label = label, width = 228, tip = tip, onClick = onClick } })
   end
-  local top = { name = (p.class and classHex(p.class) or "") .. p.name .. (p.class and "|r" or ""),
+  local top = { name = (p.class and ui.nameHex(p.class) or "") .. p.name .. (p.class and "|r" or ""),
     sub = who ~= "" and who or "Player", lines = lines }
   if d.attacker then
     top.icon = "Interface\\Icons\\Ability_DualWield"
@@ -9157,11 +9182,13 @@ function kosView.after(w, data)
     w.pick = key
     ui.draw(w)
   end
-  local top = d and kosView.describe(w, d) or nil
-  ui.drawDetail(w, top, #data.rows == 0 and "" or "Pick a player.")
-  kosView.placeReason(w, d, top)
+  w.shown = d
+  ui.drawDetail(w, d and kosView.describe(w, d) or nil, #data.rows == 0 and "" or "Pick a player.")
   kosView.drawFilters()
 end
+
+-- The reason box goes with its line, when the pane scrolls too.
+function kosView.drewDetail(w, top) kosView.placeReason(w, w.shown, top) end
 
 -- A picked filter is bright and ringed, the others dim (never greyed: they're always clickable).
 function kosView.drawFilters()
