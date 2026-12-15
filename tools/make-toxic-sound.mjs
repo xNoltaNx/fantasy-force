@@ -1,10 +1,11 @@
-// The toxic player's sound: a short wet hit of mud, bubbles and gas, with no tune, as OGG Vorbis (mono, 44.1 kHz,
-// -16 LUFS, true peak under -1 dBTP). Nothing is played: ffmpeg and this script render it offline.
-//   Everything in it is recorded: Yellowstone's mud pots, steam vents and Dragon's Mouth (National Park Service, public
-//     domain) and a bubbling spring (CC0). addon/FantasyForce/Media/SOURCES.md has each file's page.
-//   The yardstick is the game's own poison and gas impacts: heard for 0.3 to 0.9 s, loudest in the first 0.3 s, most of it
-//     under 1 kHz.
-//   <src> holds mudpot.mp3, fumlarge.mp3, dragon.mp3 and toberbreedia.opus.
+// The toxic player's sound: a short wet hit of bubbling gas, pops and sizzle, with no tune, as OGG Vorbis (mono,
+// 44.1 kHz, -16 LUFS, true peak under -1 dBTP). Nothing is played: ffmpeg and this script render it offline.
+//   Everything in it is recorded: Yellowstone's mud pots and steam (National Park Service, public domain), a bubbling
+//     spring (CC0), and bubbles and boiling oil (PDSounds, public domain). addon/FantasyForce/Media/SOURCES.md has each
+//     file's page.
+//   The yardstick is the game's own poison and acid impacts: heard for 0.3 to 0.9 s, loudest in the first 0.3 s, and
+//     with a sizzle, its top (4 to 12 kHz) within about 7 dB of its loudest part.
+//   <src> holds mudpot.mp3, fumlarge.mp3, toberbreedia.opus, chortling.ogg and oil.ogg.
 //   node tools/make-toxic-sound.mjs <src> <a|b|c>          writes addon/FantasyForce/Media/Toxic.ogg
 //   node tools/make-toxic-sound.mjs <src> --preview <dir>  writes toxic-a.ogg, -b, -c and their pictures, and prints each
 //                                                          one's length, loudest moment and balance, low to high
@@ -12,7 +13,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { R, RAW, add, biquad, ffmpeg, finish, peakRms, pictures, readF32, reverb } from './sound-kit.mjs';
+import { R, RAW, add, biquad, ffmpeg, finish, mulberry, peakRms, pictures, readF32, reverb } from './sound-kit.mjs';
 
 const media = join(dirname(fileURLToPath(import.meta.url)), '..', 'addon', 'FantasyForce', 'Media');
 
@@ -21,48 +22,53 @@ const PLOPS = [103.62, 30.38, 114.10, 18.44]; // mudpot.mp3: single plops, 25 to
 const BUBBLES = [12.60, 10.50, 9.68, 20.06]; // toberbreedia.opus: single round bubbles, about 930 Hz
 const SPRING = [16.25, 2.2]; // its busiest stretch
 const STEAM = [24, 4]; // fumlarge.mp3
-const BELCH = [34.45, 0.9]; // dragon.mp3: steam coughed out of a cave
+const CHORTLE = [18.05, 1.1]; // chortling.ogg: gas bubbling up through water, over 50 bubbles a second
+const POPS = [17.10, 19.63, 2.95, 14.90, 3.62, 11.20, 20.47, 9.26]; // oil.ogg: single pops, 30 dB clear of the sizzle
+const SIZZLE = [2.62, 1.2]; // oil.ogg: where it spits the most
 
 // Each candidate draws into a kit (below), times in seconds. What sticks is the shape and the rhythm.
 const CANDIDATES = {
-  // A, two fat bubbles and the gas they let out: blub, BLUB, psshh.
+  // A, two fat bubbles, then the gas fizzes up through them, popping, and sizzles out: blub, BLUB, tss-k-k-tsss.
   a: {
-    name: 'blub, blub, hiss', length: 0.95,
+    name: 'blub, blub, sizzle', length: 1, seed: 4,
     build(k) {
-      k.plop(0.004, 0, { gain: 0.6, rate: [1.1, 1.5] });
-      k.bubble(0.004, 0, { gain: 0.6, rate: [0.36, 0.5] });
-      k.plop(0.15, 1, { gain: 1, rate: [0.8, 1.15] });
-      k.bubble(0.15, 1, { gain: 0.8, rate: [0.27, 0.4] });
-      k.thump(0.15, 0.5);
-      k.gas(0.22, 0.42, { gain: 0.62, from: 5200, to: 700 });
-      k.growl(0.2, 0.42, 0.4);
-      k.goo(0.2, 0.45, { gain: 0.35, rate: [0.5, 0.4] });
+      k.plop(0.004, 0, { gain: 0.5, rate: [1.1, 1.5] });
+      k.bubble(0.004, 0, { gain: 0.7, rate: [0.36, 0.52] });
+      k.plop(0.14, 1, { gain: 0.8, rate: [0.8, 1.15] });
+      k.bubble(0.14, 1, { gain: 0.95, rate: [0.27, 0.42] });
+      k.thump(0.14, 0.4);
+      k.chortle(0.15, 0.55, { gain: 0.8, rate: [0.8, 1.05] });
+      k.pops(0.2, 0.52, 13, 1);
+      k.sizzle(0.17, 0.62, 1.15);
+      k.gas(0.16, 0.5, { gain: 0.2, from: 7000, to: 2200 });
     },
   },
-  // B, one slow poisonous belch: gas pushing up through something thick, its throat closing, and a wet pop to end it.
+  // B, all gas: it comes bubbling up thick and fast from the first moment, popping as it breaks, and sizzles away.
   b: {
-    name: 'one foul belch', length: 0.85,
+    name: 'gas bubbling up', length: 0.95, seed: 12,
     build(k) {
-      k.thump(0.004, 0.4);
-      k.plop(0.004, 2, { gain: 0.6, rate: [0.7, 0.9] });
-      k.growl(0.004, 0.5, 0.95);
-      k.gas(0.02, 0.48, { gain: 0.5, from: 2600, to: 500, sputter: 1 });
-      k.goo(0.02, 0.46, { gain: 0.6, rate: [0.34, 0.5] });
-      k.plop(0.45, 1, { gain: 0.8, rate: [1, 1.5] });
-      k.bubble(0.45, 0, { gain: 0.8, rate: [0.34, 0.52] });
+      k.plop(0.004, 2, { gain: 0.65, rate: [0.8, 1.1] });
+      k.thump(0.004, 0.35);
+      k.chortle(0.004, 0.66, { gain: 1.05, rate: [0.68, 1.2] });
+      [0.03, 0.15, 0.25, 0.37].forEach((t, i) => k.bubble(t, i, { gain: 0.6 - 0.07 * i, rate: [0.3 + 0.04 * i, 0.45 + 0.07 * i] }));
+      k.pops(0.05, 0.64, 18, 1);
+      k.sizzle(0.03, 0.75, 1.05);
+      k.gas(0.02, 0.6, { gain: 0.18, from: 6000, to: 2500 });
     },
   },
-  // C, it boils over: small bubbles rush up faster and faster into one big burst, and the gas escapes.
+  // C, it boils over: bubbles rush up faster and faster, burst, and what spills spits and sizzles.
   c: {
-    name: 'it boils over', length: 1,
+    name: 'boils over and spits', length: 1.05, seed: 27,
     build(k) {
-      k.goo(0, 0.36, { gain: 0.75, rate: [0.4, 1.05], swell: true });
-      [0.02, 0.12, 0.2, 0.262, 0.31].forEach((t, i) => k.bubble(t, i, { gain: 0.3 + 0.06 * i, rate: [0.3 + 0.045 * i, 0.42 + 0.06 * i] }));
-      k.plop(0.36, 0, { gain: 1.05, rate: [0.75, 1.05] });
-      k.bubble(0.36, 1, { gain: 0.8, rate: [0.24, 0.36] });
-      k.thump(0.36, 0.6);
-      k.gas(0.375, 0.42, { gain: 0.6, from: 5600, to: 600 });
-      k.growl(0.37, 0.4, 0.42);
+      k.chortle(0, 0.3, { gain: 0.8, rate: [0.7, 1.35], swell: true });
+      [0.015, 0.1, 0.17, 0.225, 0.265].forEach((t, i) => k.bubble(t, i, { gain: 0.4 + 0.07 * i, rate: [0.3 + 0.045 * i, 0.44 + 0.06 * i] }));
+      k.plop(0.3, 0, { gain: 0.9, rate: [0.75, 1.05] });
+      k.bubble(0.3, 1, { gain: 0.95, rate: [0.25, 0.4] });
+      k.thump(0.3, 0.5);
+      k.pops(0.3, 0.52, 18, 1.1);
+      k.sizzle(0.295, 0.62, 1.4);
+      k.chortle(0.34, 0.4, { gain: 0.5, rate: [0.9, 1.1] });
+      k.gas(0.3, 0.45, { gain: 0.24, from: 8000, to: 2500 });
     },
   },
 };
@@ -87,7 +93,9 @@ function makeSource(src, tmp) {
     bubbles: BUBBLES.map((t) => topped(biquad(cut('toberbreedia.opus', t - 0.008, 0.11), 'highpass', 400))),
     spring: even(cut('toberbreedia.opus', ...SPRING), 0.8),
     steam: level(cut('fumlarge.mp3', ...STEAM), 0.3),
-    belch: level(cut('dragon.mp3', ...BELCH), 0.3),
+    chortle: even(cut('chortling.ogg', ...CHORTLE), 0.75),
+    pops: POPS.map((t) => topped(biquad(cut('oil.ogg', t - 0.004, 0.09), 'highpass', 300))),
+    sizzle: level(biquad(biquad(cut('oil.ogg', ...SIZZLE), 'highpass', 2200), 'highshelf', 5000, 0.707, 5), 0.3),
   };
 }
 
@@ -120,8 +128,8 @@ function bent(x, [from, to], dur) {
   return y;
 }
 
-function makeKit(source, length) {
-  const bus = new Float32Array(Math.round(length * R));
+function makeKit(source, length, seed) {
+  const bus = new Float32Array(Math.round(length * R)), rnd = mulberry(seed);
   return {
     bus,
     // a plop of mud: the weight of it
@@ -136,33 +144,34 @@ function makeKit(source, length) {
       for (let i = 0; i < y.length; i++) y[i] = gain * Math.tanh(1.6 * y[i]) * ease((0.24 - i / R) / 0.08);
       add(bus, biquad(y, 'lowpass', 3500), at - 0.008 / rate[0]);
     },
-    // many at once, thick as goo
-    goo(at, dur, { gain, rate, swell = false }) {
-      const y = biquad(bent(source.spring, rate, dur), 'lowpass', 3800);
-      for (let i = 0; i < y.length; i++) { const t = i / R; y[i] *= gain * (swell ? 0.15 + 0.85 * (t / dur) ** 1.6 : Math.exp((-1.6 * t) / dur)) * ease(t / 0.01) * ease((dur - t) / (swell ? 0.02 : 0.12)); }
-      add(bus, y, at);
-    },
-    // gas let out, its brightness closing from one cutoff to another. sputter: 0 to 1, how much it catches and spits
-    gas(at, dur, { gain, from, to, sputter = 0.35 }) {
-      const n = Math.round(dur * R), y = sweep(biquad(source.steam.subarray(R, R + n), 'highpass', 260), (t) => from * (to / from) ** (t / dur), 1.5);
-      let p = 0;
+    // gas bubbling up through something thick: many at once, with the spring's finer ones among them
+    chortle(at, dur, { gain, rate, swell = false }) {
+      const low = bent(source.chortle, rate, dur), fine = bent(source.spring, [rate[0] * 0.62, rate[1] * 0.62], dur), n = low.length;
       for (let i = 0; i < n; i++) {
         const t = i / R, u = t / dur;
-        p += (2 * Math.PI * (34 - 16 * u)) / R; // slower as it runs out
-        const spit = 1 - sputter * (0.5 + 0.5 * Math.sin(p + 1.1 * Math.sin(p * 0.41)));
-        y[i] = gain * Math.tanh(3.4 * y[i]) * spit * ease(t / 0.018) * Math.exp(-2.2 * u) * ease((dur - t) / 0.12);
+        low[i] = gain * (low[i] + 0.55 * fine[i]) * (swell ? 0.15 + 0.85 * u ** 1.5 : Math.exp(-1.2 * u)) * ease(t / 0.008) * ease((dur - t) / (swell ? 0.015 : 0.14));
       }
+      add(bus, low, at);
+    },
+    // gas pops: oil spitting, slowed so each has some body, with a puff of steam behind it. Thick at first, then thinning
+    pops(at, dur, count, gain) {
+      for (let i = 0; i < count; i++) {
+        const t = dur * ((i + rnd()) / count) ** 1.35, r = 0.45 + 0.75 * rnd(), g = gain * (1 - (0.55 * t) / dur) * (0.45 + 0.55 * rnd());
+        const y = bent(source.pops[Math.floor(rnd() * source.pops.length)], [r, r * 1.25], 0.075), o = Math.round(rnd() * 2 * R);
+        for (let j = 0; j < y.length; j++) { const s = j / R; y[j] = g * (Math.tanh(1.8 * y[j]) + 0.5 * source.steam[o + j] * ease(s / 0.002) * Math.exp(-s / 0.012)) * ease((0.075 - s) / 0.03); }
+        add(bus, y, at + t);
+      }
+    },
+    // the sizzle: the oil's top alone, dying away
+    sizzle(at, dur, gain) {
+      const n = Math.round(dur * R), y = source.sizzle.slice(0, n);
+      for (let i = 0; i < n; i++) { const t = i / R; y[i] = gain * Math.tanh(1.6 * y[i]) * ease(t / 0.03) * Math.exp((-2 * t) / dur) * ease((dur - t) / 0.2); }
       add(bus, y, at);
     },
-    // the Dragon's Mouth, slowed and sinking: the threat in it
-    growl(at, dur, gain) {
-      const y = sweep(bent(source.belch, [0.95, 0.62], dur), (t) => 1300 - (800 * t) / dur, 1.2);
-      let p = 0;
-      for (let i = 0; i < y.length; i++) {
-        const t = i / R, u = t / dur;
-        p += (2 * Math.PI * (31 - 12 * u)) / R;
-        y[i] = gain * Math.tanh(3 * y[i]) * (0.62 + 0.38 * Math.sin(p + 0.9 * Math.sin(p * 0.37))) * ease(t / 0.025) * ease((dur - t) / (dur * 0.5));
-      }
+    // gas let out, soft and even (broken up, it coughs), its brightness closing from one cutoff to another
+    gas(at, dur, { gain, from, to }) {
+      const n = Math.round(dur * R), y = sweep(biquad(source.steam.subarray(R, R + n), 'highpass', 1200), (t) => from * (to / from) ** (t / dur), 0.8);
+      for (let i = 0; i < n; i++) { const t = i / R; y[i] = 3 * gain * y[i] * ease(t / 0.07) * Math.exp((-1.8 * t) / dur) * ease((dur - t) / 0.15); }
       add(bus, y, at);
     },
     // the punch under a big plop
@@ -179,13 +188,13 @@ function makeKit(source, length) {
 // Mixing
 
 function render(source, key) {
-  const c = CANDIDATES[key], k = makeKit(source, c.length);
+  const c = CANDIDATES[key], k = makeKit(source, c.length, c.seed);
   c.build(k);
   // close and wet: only a breath of room
   const room = reverb(k.bus, 0.35, 0.75);
   let mix = new Float32Array(k.bus.length);
   for (let i = 0; i < mix.length; i++) mix[i] = k.bus[i] + 0.12 * room[i];
-  mix = biquad(biquad(mix, 'lowpass', 9000), 'highpass', 42);
+  mix = biquad(biquad(mix, 'lowpass', 13000), 'highpass', 42);
   const fi = Math.round(0.002 * R), fo = Math.round(0.12 * R);
   for (let i = 0; i < fi; i++) mix[i] *= ease(i / fi);
   for (let i = 0; i < fo; i++) mix[mix.length - 1 - i] *= ease(i / fo);

@@ -6,7 +6,7 @@ The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` bu
 
 ## Toxic.ogg (a toxic player nearby)
 
-Real mud, bubbles and steam, cut, slowed and layered by `tools/make-toxic-sound.mjs`. The script holds three candidates;
+Real mud, bubbles, steam and spitting oil, cut, slowed and layered by `tools/make-toxic-sound.mjs`. The script holds three candidates;
 it's made with `node tools/make-toxic-sound.mjs <src> a`.
 
 - **Recordings, National Park Service** (Yellowstone's Sound Library, "in the public domain"; credit asked for, checked 15
@@ -14,9 +14,11 @@ it's made with `node tools/make-toxic-sound.mjs <src> a`.
   - `mudpot.mp3`: Fountain Paint Pot, NPS/Jennifer Jerrett (`yell-FountainPaintPot.mp3`, sounds-fountainpaintpots.htm).
   - `fumlarge.mp3`: a fumarole at Norris Geyser Basin, NPS/Jennifer Jerrett (`yell-NorrisPorcelainBasinFumerole.mp3`,
     sounds-fumaroles.htm).
-  - `dragon.mp3`: the Dragon's Mouth, NPS/David Restivo (`yell-DragonsMouth.mp3`, sounds-dragonsmouth.htm).
 - **Recording, CC0:** `toberbreedia.opus`, "Toberbreedia water bubbling", by A.-K. D.
   (https://commons.wikimedia.org/wiki/File:Toberbreedia_water_bubbling.opus).
+- **Recordings, PDSounds** (public domain, checked 15 December 2026):
+  - `chortling.ogg`: "water bubbles chortling", by stephan (https://commons.wikimedia.org/wiki/File:Water_bubbles_chortling.ogg).
+  - `oil.ogg`: "Oil boiling", by ezwa (https://commons.wikimedia.org/wiki/File:Oil_boiling.ogg).
 
 ## Goat.ogg (the GOATED bleat)
 
