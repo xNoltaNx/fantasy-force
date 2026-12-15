@@ -12,4 +12,5 @@ Accent.lua
 FantasyForce.lua
 TitheData.lua
 Tithe.lua
+FavorsFx.lua
 AccentChat.lua
