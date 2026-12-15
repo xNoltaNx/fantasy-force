@@ -113,7 +113,10 @@ local D = { rays = 1, flare = 2, ring = 4, wake = 18, dustGlow = 20, dust = 21, 
   landGlow = 52, landRing = 53, landTwinkle = 54 }
 local LAYERS = { "BACKGROUND", "BORDER", "ARTWORK", "OVERLAY" }
 
-local pool, used, lit = {}, 0, 0 -- textures; how many this frame; how many last frame
+-- Two layers of pooled textures: over (the stage, over the game's UI) and under (just beneath the minimap button,
+-- for the landing's halo behind it). Each: its frame, its textures, how many are used this frame and last.
+local over, under = { list = {}, used = 0, lit = 0 }, { list = {}, used = 0, lit = 0 }
+local layer = over -- where sprite() draws
 
 -- Draws a texture centred at (x, y), w x h px (a negative w mirrors it), turned rot radians clockwise as the mock
 -- turns, with an alpha and a tint. Returns the texture, or nil when there's nothing to see.
@@ -121,11 +124,12 @@ local function sprite(file, depth, x, y, w, h, alpha, rot, r, g, b)
   if alpha <= 0.003 then return nil end
   local aw, ah = abs(w), abs(h)
   if aw < 0.5 or ah < 0.5 then return nil end
-  used = used + 1
-  local p = pool[used]
+  local pool = layer.list
+  layer.used = layer.used + 1
+  local p = pool[layer.used]
   if not p then
-    p = { t = stage:CreateTexture(nil, "ARTWORK") }
-    pool[used] = p
+    p = { t = layer.frame:CreateTexture(nil, "ARTWORK") }
+    pool[layer.used] = p
   end
   local t = p.t
   if p.file ~= file then
@@ -138,7 +142,7 @@ local function sprite(file, depth, x, y, w, h, alpha, rot, r, g, b)
     try(t.SetDrawLayer, t, LAYERS[floor(depth / 16) + 1], depth % 16 - 8)
     p.depth = depth
   end
-  t:SetPoint("CENTER", stage, "CENTER", x * PX, -y * PX)
+  t:SetPoint("CENTER", layer.frame, "CENTER", x * PX, -y * PX)
   t:SetSize(aw * PX, ah * PX)
   t:SetAlpha(alpha > 1 and 1 or alpha)
   -- the game turns counter-clockwise for a positive angle, the mock clockwise
@@ -194,13 +198,15 @@ local function word(style, text, x, y, alpha, scale)
 end
 
 local function beginFrame()
-  used = 0
+  over.used, under.used, layer = 0, 0, over
   for _, wp in pairs(wordPools) do wp.used = 0 end
 end
 
 local function endFrame()
-  for i = used + 1, lit do pool[i].t:Hide() end
-  lit = used
+  for _, l in ipairs({ over, under }) do
+    for i = l.used + 1, l.lit do l.list[i].t:Hide() end
+    l.lit = l.used
+  end
   for _, wp in pairs(wordPools) do
     for i = wp.used + 1, wp.lit do wp[i].fs:Hide() end
     wp.lit = wp.used
@@ -213,7 +219,10 @@ local function where(f)
   local x, y = try(f.GetCenter, f)
   local ux, uy = try(UIParent.GetCenter, UIParent)
   if not (x and ux) then return nil end
-  local s = (try(f.GetEffectiveScale, f) or 1) / (try(UIParent.GetEffectiveScale, UIParent) or 1)
+  -- a texture's scale is its frame's (the /ff window can be scaled), should this client's textures not say
+  local parent = try(f.GetParent, f)
+  local own = try(f.GetEffectiveScale, f) or (type(parent) == "table" and try(parent.GetEffectiveScale, parent)) or 1
+  local s = own / (try(UIParent.GetEffectiveScale, UIParent) or 1)
   return (x * s - ux) / PX, -(y * s - uy) / PX
 end
 
@@ -382,12 +391,16 @@ end
 -- A landing: the target flashes, a ring and six pastel twinkles fly out, and the last landing floats "+n".
 local function drawFlash(L, it)
   local big = L.big
+  -- the glow and ring behind the minimap button, a halo; over the window's counter and the chip (a layer under
+  -- those would be hidden by the window's or the chip's own background)
+  if L.kind == "button" then layer = under end
   sprite("FavorGlow", D.landGlow, TX, TY, 100 * big, 100 * big, 1.1 * (1 - seg(it, 0, 0.4)) ^ 2, 0, WARM[1], WARM[2], WARM[3])
   local ru = seg(it, 0, 0.36)
   if ru < 1 then
     local z = (30 + 90 * outCubic(ru)) * big
     sprite("FavorRing", D.landRing, TX, TY, z, z, 0.8 * (1 - ru) ^ 1.5, 0, WARM[1], WARM[2], WARM[3])
   end
+  layer = over
   local u = seg(it, 0, 0.38)
   if u < 1 then
     for k = 0, 5 do
@@ -721,10 +734,15 @@ local function drawMoment(m, tau)
     if x then drawCoin(x, y, s, phi, rot, alpha, shade, 2) end
     return
   end
-  -- the flare behind the pop, peaking a frame after the coin shows
+  -- the flare behind the pop, peaking a frame after the coin shows, and a ring spreading from its pin
   if tau < 1.0 and x and not flying then
     local ga = 0.8 * exp(-((tau - 0.08) / 0.12) ^ 2) + 0.28 * seg(tau, 0, 0.15) * (1 - seg(tau, 0.5, 0.7))
     sprite("FavorGlow", D.flare, x, y, 230, 230, ga, 0, 1, 0.8, 0.45)
+  end
+  local ru = seg(tau, 0.03, 0.28)
+  if ru > 0 and ru < 1 then
+    local z = S0 * (0.8 + 0.85 * outCubic(ru))
+    sprite("FavorRing", D.ring, C0X, C0Y, z, z, 0.55 * (1 - ru) ^ 2, 0, 1, 0.85, 0.55)
   end
   if m.kind == "rank" then drawRank(m, tau) end
   for i = 1, front do
@@ -917,6 +935,11 @@ function step(_, elapsed)
   clock = clock + dt
   beginFrame()
   TX, TY, TKIND, TFRAME = findTarget()
+  if TKIND == "button" and under.host ~= TFRAME then
+    under.host = TFRAME
+    try(under.frame.SetFrameStrata, under.frame, try(TFRAME.GetFrameStrata, TFRAME) or "MEDIUM")
+    try(under.frame.SetFrameLevel, under.frame, max(0, (try(TFRAME.GetFrameLevel, TFRAME) or 1) - 1))
+  end
   if queue[1] and clock >= lastLanding + NEXT_AFTER then
     local landed = true
     for _, m in ipairs(active) do
@@ -1027,6 +1050,11 @@ if root then
   stage:SetAllPoints(root)
   try(stage.EnableMouse, stage, false)
   try(stage.SetFrameLevel, stage, (try(root.GetFrameLevel, root) or 1) + 3)
+  over.frame = stage
+  -- the halo's layer: its strata and level follow the minimap button's (one below it)
+  under.frame = newFrame("Frame", nil, root)
+  under.frame:SetAllPoints(root)
+  try(under.frame.EnableMouse, under.frame, false)
   chip = makeChip()
   try(root.RegisterEvent, root, "PLAYER_REGEN_DISABLED")
   try(root.RegisterEvent, root, "PLAYER_REGEN_ENABLED")

@@ -122,7 +122,12 @@ check(F and not shown(F), "the moment's frame waits hidden")
 fx.play(AWARD)
 check(shown(F), "a moment shows it")
 local cx, cy = A.screenW / 2, A.screenH / 2
-frames(A, 0.3)
+frames(A, 0.15)
+local ring = drawn(A, "FavorRing")
+check(#ring == 1 and ring[1]._blend == "ADD", "a ring spreads behind the pop")
+local rx_, ry_, rw_ = box(A, ring[1])
+check(math.abs(rx_ - cx) < 1 and math.abs(ry_ - (cy + 171)) < 1 and rw_ > 90 * PX and rw_ < 185 * PX, "from the pin, 90 to 185 px")
+frames(A, 0.15)
 local coin = drawn(A, "Favor256")
 check(#coin == 1, "one coin: " .. #coin)
 local x, y, w, h = box(A, coin[1])
@@ -155,6 +160,9 @@ for _, g in ipairs(drawn(A, "FavorGlow")) do
   if math.abs(gx - bx) < 1 and math.abs(gy - by) < 1 then flash = g end
 end
 check(flash and flash._blend == "ADD", "the button flashes")
+local host = flash._parent
+check(FakeGame.strata(host) == FakeGame.strata(button) and FakeGame.level(host) < FakeGame.level(button),
+  "a halo behind it, not over it")
 frames(A, 0.2)
 local plus = words(A, "^%+1$")
 check(#plus == 1, "+1 floats over the button")
@@ -467,6 +475,19 @@ check(#words(A, "^13$") == 1, "and the count ticks")
 frames(A, 4)
 check(not shown(F) and math.abs(select(3, FakeGame.rect(A, chipIcon)) - 20 * PX) < 0.01, "done")
 A.slash("minimap on")
+
+-- ------------------------------------------------------------------ Quiet Favors --
+-- moment.quiet: the corner hop out of combat too; a new rank still gets its banner.
+fx.play({ awards = { { n = 1, line = "a" } }, from = 1, total = 2, quiet = true })
+frames(A, 0.2)
+coin = drawn(A, "Favor256")
+check(#coin == 1 and select(3, box(A, coin[1])) < 50, "a quiet award hops in the corner")
+frames(A, 4)
+fx.play({ awards = { { n = 1, line = "a" } }, from = 9, total = 10, rank = "Squire", quiet = true })
+frames(A, 2)
+check(#drawn(A, "FavorBanner") == 1, "a quiet rank still unfurls its banner")
+frames(A, 7)
+check(not shown(F), "done")
 
 -- ------------------------------------------------------------------ Forever's controller interface --
 -- On a client with GamepadMode, every moment hooks nothing, writes nothing onto the game's frames, adds nothing to
