@@ -8135,6 +8135,7 @@ function kos.editReason(list, mark)
   panel.open("Kos")
   local w = kosView
   if w.search then try(w.search.SetText, w.search, "") end
+  kosView.reveal(list.prefix)
   w.pick, w.keepPick = list.prefix .. Sync.kosKey(mark.name), true
   if w.detail then w.detail.offset = 0 end
   pcall(ui.render, w)
@@ -8296,7 +8297,60 @@ BINDING_NAME_FANTASYFORCE_TAGMENU = "Tag menu for target"
 
 -- ---------------------------------------------------------- the Marked tab --
 -- Who attacked you this session and isn't marked, then everyone marked, newest first; the picked one on the right,
--- with what can be done (all by plain clicks, so a controller can too).
+-- with what can be done (all by plain clicks, so a controller can too). The header's three icons filter the lists:
+-- none picked shows all, else only the picked ones (and with the skull, attackers: they're kill-on-sight candidates).
+
+-- The filters, in the lists' order, keyed as their rows' keys start; word: in the footer, command: how to mark.
+kosView.FILTERS = {
+  { key = "k", button = "markButton", list = kos, title = "Kill on sight", word = "kill on sight",
+    players = "kill-on-sight players, and who attacked you", command = "/ff kos" },
+  { key = "t", button = "toxicButton", list = toxic, title = "Toxic", word = "toxic",
+    players = "toxic players", command = "/ff toxic" },
+  { key = "g", button = "goatButton", list = goat, title = "GOATED", word = "GOATED",
+    players = "GOATED players", command = "/ff goat" },
+}
+kosView.only = {} -- the picked filters, by key
+
+function kosView.shows(key)
+  return next(kosView.only) == nil or kosView.only[key] == true
+end
+
+-- The filters are kept in FantasyForceDB.windows, as the Guild tab's are.
+function kosView.remember()
+  local t = {}
+  for k in pairs(kosView.only) do t[k] = true end
+  ui.state().kosFilters = next(t) ~= nil and t or nil
+end
+
+function kosView.restore()
+  local saved = ui.state().kosFilters
+  kosView.only = {}
+  for _, f in ipairs(kosView.FILTERS) do
+    if type(saved) == "table" and saved[f.key] then kosView.only[f.key] = true end
+  end
+end
+
+-- A player about to be picked must be listed: their list joins a filter that leaves it out.
+function kosView.reveal(prefix)
+  local key = prefix:sub(1, 1)
+  if kosView.shows(key) then return end
+  kosView.only[key] = true
+  kosView.remember()
+end
+
+-- "Showing toxic and GOATED only", nil with no filter.
+function kosView.filterText()
+  if next(kosView.only) == nil then return nil end
+  local words = {}
+  for _, f in ipairs(kosView.FILTERS) do
+    if kosView.only[f.key] then
+      if f.key == "k" then words[#words + 1] = "attackers" end
+      words[#words + 1] = f.word
+    end
+  end
+  local last = table.remove(words)
+  return "Showing " .. (#words > 0 and (table.concat(words, ", ") .. " and ") or "") .. last .. " only"
+end
 
 -- The marks in force matching a search, newest first.
 function kosView.marks(search)
@@ -8317,11 +8371,11 @@ end
 
 function kosView.build(w)
   local search = searchText(w)
-  local out = { rows = {}, filters = {}, empty = "Nobody is kill on sight yet.\n\nTarget an enemy player and press "
-    .. "the skull button above (or type /ff kos). When one attacks you, a notice offers Mark KOS." }
+  local out = { rows = {}, filters = {}, empty = "Nobody is kill on sight yet.\n\nTarget an enemy player and type "
+    .. "/ff kos, or click the skull on their portrait. When one attacks you, a notice offers Mark KOS." }
   w.entries = {} -- every entry by key, those under a folded heading too (the picked one stays picked)
   local function section(title, key, entries)
-    if #entries == 0 then return end
+    if #entries == 0 or not kosView.shows(key:sub(-1) == "a" and "k" or key:sub(-1)) then return end
     out.rows[#out.rows + 1] = { header = true, cat = title, count = #entries, collapsed = w.collapsed[title], key = key }
     for _, e in ipairs(entries) do
       w.entries[e.key] = e
@@ -8344,10 +8398,19 @@ function kosView.build(w)
   local goats = {}
   for _, k in ipairs(goat.list(search)) do goats[#goats + 1] = { goat = k, key = "g:" .. Sync.kosKey(k.name) } end
   section("GOATED", "h:g", goats)
-  if #out.rows == 0 and search ~= "" then out.empty = "Nothing matches." end
+  local filtered = kosView.filterText()
+  if filtered then
+    local commands = {}
+    for _, f in ipairs(kosView.FILTERS) do
+      if kosView.only[f.key] then commands[#commands + 1] = f.command end
+    end
+    out.empty = filtered .. ".\n\nNobody to show. Target a player and type " .. table.concat(commands, " or ")
+      .. ", or click a lit icon above to take its filter off."
+  end
+  if #out.rows == 0 and search ~= "" then out.empty = "Nothing matches." .. (filtered and ("\n" .. filtered .. ".") or "") end
   local total, toxicCount = kos.index().count, toxic.index().count
-  out.footer = total .. (total == 1 and " player" or " players") .. " kill on sight, " .. toxicCount .. " toxic, "
-    .. goat.index().count .. " GOATED, shared with the guild."
+  out.footer = (filtered and (filtered .. ".  ") or "") .. total .. (total == 1 and " player" or " players")
+    .. " kill on sight, " .. toxicCount .. " toxic, " .. goat.index().count .. " GOATED, shared with the guild."
   return out
 end
 
@@ -8427,6 +8490,7 @@ function kosView.isEmpty() return kos.index().count == 0 and toxic.index().count
 
 -- Picks the row the player now has (their mark's, or their attacker's) and redraws.
 function kosView.pickPlayer(w, prefix, name)
+  kosView.reveal(prefix)
   w.pick = prefix .. Sync.kosKey(name)
   w.keepPick = true
   pcall(ui.render, w)
@@ -8549,46 +8613,49 @@ function kosView.after(w, data)
     ui.draw(w)
   end
   local top = d and kosView.describe(w, d) or nil
-  ui.drawDetail(w, top, kosView.isEmpty() and "" or "Pick a player.")
+  ui.drawDetail(w, top, #data.rows == 0 and "" or "Pick a player.")
   kosView.placeReason(w, d, top)
-  kosView.targetChanged()
+  kosView.drawFilters()
 end
 
--- The header's mark buttons are grey without a player targeted.
-function kosView.targetChanged()
-  local on = try(UnitExists, "target") and try(UnitIsPlayer, "target") and true or false
-  for _, b in ipairs({ kosView.markButton, kosView.toxicButton, kosView.goatButton }) do
-    if on then b:Enable() else b:Disable() end
-    try(b.icon.SetDesaturated, b.icon, not on)
-    try(b.icon.SetAlpha, b.icon, on and 1 or 0.45)
+-- A picked filter is bright and ringed, the others dim (never greyed: they're always clickable).
+function kosView.drawFilters()
+  for _, f in ipairs(kosView.FILTERS) do
+    local b = kosView[f.button]
+    if b then
+      ui.setToggle(b, kosView.only[f.key], false)
+      try(b.icon.SetAlpha, b.icon, b.on and 1 or 0.45)
+    end
   end
+end
+
+-- What a click on a filter does, for its tooltip.
+function kosView.filterTip(f)
+  local only = kosView.only
+  if next(only) == nil then return "Show only " .. f.players .. ". Click again to show all." end
+  if not only[f.key] then return "Also show " .. f.players .. "." end
+  for key in pairs(only) do
+    if key ~= f.key then return "Stop showing " .. f.players .. "." end
+  end
+  return "Showing only " .. f.players .. ". Click to show all."
 end
 
 function kosView.make(w, host)
   ui.makeDetail(w, host)
   w.collapsed = w.collapsed or {}
-  local function headerButton(x, texture, title, text, onClick)
-    local b = ui.iconButton(host, texture, 22, title, text, function()
-      onClick()
-      pcall(ui.render, w)
-    end)
-    if b then
-      b:SetPoint("TOPLEFT", host, "TOPLEFT", x, -3)
-      try(b.SetMotionScriptsWhileDisabled, b, true) -- its tooltip says why it's grey
-    end
-    return b
+  kosView.restore()
+  local x = { g = w.width - 346, k = w.width - 318, t = w.width - 290 }
+  for _, f in ipairs(kosView.FILTERS) do
+    local b = ui.toggleIcon(host, 22, function(t) t:SetTexture(f.list.ICON) end, f.title,
+      function() return kosView.filterTip(f) end, function()
+        kosView.only[f.key] = not kosView.only[f.key] or nil
+        kosView.remember()
+        w.offset = 0
+        pcall(ui.render, w)
+      end)
+    if b then b:SetPoint("TOPLEFT", host, "TOPLEFT", x[f.key], -3) end
+    w[f.button] = b
   end
-  w.goatButton = headerButton(w.width - 346, goat.ICON, "Mark target GOATED",
-    "For the whole guild (the same as /ff goat): a quality player outside the guild. The golden goat shows on them, "
-    .. "and a goat bleats when they're near.",
-    function() print_(goat.markTarget()) end)
-  w.markButton = headerButton(w.width - 318, kos.ICON, "Mark target kill on sight",
-    "For the whole guild (the same as /ff kos): the skull then shows on their portrait and nameplate. Enemy players only.",
-    function() print_(kos.markTarget()) end)
-  w.toxicButton = headerButton(w.width - 290, toxic.ICON, "Mark target toxic",
-    "For the whole guild (the same as /ff toxic), either faction: the green badge, and a warning when they whisper "
-    .. "you, invite you or join your group.",
-    function() print_(toxic.markTarget()) end)
   w.reasonBox = ui.inputBox(host, 0, 0, 214, Sync and Sync.NOTE_MAX or 60)
   if w.reasonBox then
     w.reasonBox:SetScript("OnEnterPressed", function(self)
@@ -8639,7 +8706,6 @@ if kos.events then
     elseif event == "PLAYER_TARGET_CHANGED" then
       pcall(kos.targetMoved, "target")
       pcall(kos.updateUnit, "target")
-      if kosView.markButton then pcall(kosView.targetChanged) end
     elseif event == "PLAYER_FOCUS_CHANGED" then
       pcall(kos.targetMoved, "focus")
       pcall(kos.updateUnit, "focus")
