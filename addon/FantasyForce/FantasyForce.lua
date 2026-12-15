@@ -8695,10 +8695,12 @@ kos.sideUI(toxic, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Toxic", word = "toxic", now = "is now marked toxic", cmd = "toxic",
   label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 },
   size = 24, point = "BOTTOMLEFT", x = 6, y = 6, plateX = 26,
-  -- our "womp womp wooomp", and the game's own: a choke of gas to open it (chokinggasses_impact_oneshot), fading so it's
-  -- softer, then acid and venom sizzling out under the long last womp (fx_acidhissbubbles_impact_small_01,
-  -- spell_cityofgold_trash_venomblast_impact_01) (tools/make-toxic-sound.mjs, candidate A)
-  sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 4650556, 0, 350 }, { 1936978, 0.87 }, { 1936984, 0.93 } },
+  -- our "womp womp wooomp", and the game's own: three coughs to open it (chokinggasses_impact_oneshot), the first fading so
+  -- it's softer, then acid and venom sizzling up to the long last womp (fx_acidhissbubbles_impact_small_01,
+  -- spell_cityofgold_trash_venomblast_impact_01) and a hiss swelling under it (spell_ro_poison_impact04)
+  -- (tools/make-toxic-sound.mjs, candidate B)
+  sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 4650556, 0, 350 }, { 4650566, 0.25 }, { 4650564, 0.44 },
+    { 1936978, 0.81 }, { 1936984, 0.97 }, { 983495, 1.11 } },
   switch = "toxicAlerts", seen = "toxicSeen",
   near = function(k) toxic.warn(k, "is near") end,
   refused = function(info)

@@ -6,17 +6,15 @@ The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` bu
 
 ## Toxic.ogg (a toxic player nearby)
 
-A "womp womp wooomp", played together with the game's own sounds (a choke of gas to open it, acid and venom sizzling out under
-the last womp), which the addon asks the game for by their ids and never ships. Ours is recordings only, cut, slowed and bent
-down at the end by `tools/make-toxic-sound.mjs`. The script holds three candidates, the same womps with a softer or harder
-last beat; this one's made with `node tools/make-toxic-sound.mjs <src> <game> a`.
+A "womp womp wooomp" with gas pops building up to its last beat, played together with the game's own sounds (coughs, acid and
+venom sizzling, a hiss), which the addon asks the game for by their ids and never ships. Ours is recordings only, cut, slowed
+and bent down at the end by `tools/make-toxic-sound.mjs`. The script holds three candidates, the coughs in different places;
+this one's made with `node tools/make-toxic-sound.mjs <src> <game> b`.
 
 - **Recording, CC0:** "Womp Womp on Muted Cornet", played and recorded by Paloma.SSSS (Freesound 841370, checked 15 December
   2026, https://freesound.org/people/Paloma.SSSS/sounds/841370/). From Freesound's high-quality preview.
-- **Recording, National Park Service** (Yellowstone's Sound Library, "in the public domain"; credit asked for, checked 15
-  December 2026, https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm): `mudpot.mp3`, Fountain Paint Pot,
-  NPS/Jennifer Jerrett (`yell-FountainPaintPot.mp3`, sounds-fountainpaintpots.htm), one plop under the last womp. Only
-  candidate B has it.
+- **Recording, public domain:** "Oil boiling", by ezwa, recorded for PDSounds (checked the same day,
+  https://commons.wikimedia.org/wiki/File:Oil_boiling.ogg): `oil.ogg`, the pops.
 
 ## Goat.ogg (the GOATED bleat)
 

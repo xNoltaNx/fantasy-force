@@ -667,9 +667,12 @@ do
   check(splats() == 1 and T.files[1].path == SPLAT and T.files[1].channel == "SFX", "targeting a toxic player plays the toxic sound")
   check(#T.files == 2 and T.files[2].path == 4650556 and T.files[2].channel == "SFX", "the game's choke of gas opens it, played by its id")
   check(#T.stops == 1 and T.stops[1].handle == 2 and T.stops[1].ms == 350, "fading as it plays, so it's softer; our own isn't faded")
-  run(1)
-  check(#T.files == 4 and T.files[3].path == 1936978 and T.files[4].path == 1936984 and T.files[4].channel == "SFX" and #T.stops == 1,
-    "then the game's acid and venom sizzle under our last womp, unfaded")
+  run(2)
+  local ids = {}
+  for i = 3, #T.files do ids[#ids + 1] = T.files[i].path .. T.files[i].channel end
+  ids = table.concat(ids, " ")
+  check(ids == "4650566SFX 4650564SFX 1936978SFX 1936984SFX 983495SFX" and #T.stops == 1,
+    "then two more coughs, the sizzle and the hiss under our last womp, unfaded: " .. ids)
   check(said(T, "Jerk Face", lines) and said(T, "is near: ninja looter", lines) and said(T, "marked by Tansy Bloom", lines),
     "with a line: who, why and who marked them")
   quiet()
