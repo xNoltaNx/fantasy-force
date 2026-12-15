@@ -6707,7 +6707,7 @@ function panel.makeOptions(page)
     .. "player attacks you. The skulls still show without them.")
   o.toxicAlerts = check(s, RIGHT, -54, "Toxic alerts", function(on)
     if on then initDB().toxicAlerts = nil else initDB().toxicAlerts = false end
-  end, "A bubbling, gassy tune and a chat line when a toxic player is near, once an hour each. The badge still shows without them, "
+  end, "A wet burst of gas and a chat line when a toxic player is near, once an hour each. The badge still shows without them, "
     .. "and whispers, invites and joining your group still warn.")
   o.goatAlerts = check(s, RIGHT, -78, "GOATED alerts", function(on)
     if on then initDB().goatAlerts = nil else initDB().goatAlerts = false end
