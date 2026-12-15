@@ -1415,6 +1415,7 @@ end
 
 function asks.changed()
   if refreshWindows then refreshWindows("requests") end
+  for _, f in ipairs(asks.toastsShown or {}) do pcall(asks.toastThank, f) end
 end
 
 -- Keeps a request as it is now (new, or in a new state) and sends it to the guild.
@@ -1488,6 +1489,8 @@ end
 
 -- A request arrived (or changed): the alerts (request alerts, below) say what's new for this account.
 function asks.arrived(id, r)
+  -- someone else's "done" on a request this account asked for is its crafter's Made it: Thank is offered
+  if r.state == "done" and r.claimer and asks.mine(r) then r.made = true end
   if asks.alert then pcall(asks.alert, id, r) end
   asks.changed()
 end
@@ -4205,7 +4208,9 @@ function craftsWindow.fillRequest(w, row, d)
   elseif d.e.item then row.label:SetTextColor(itemQualityColor(d.e.item)) else row.label:SetTextColor(gameColor("HIGHLIGHT")) end
   local gray = gameColor("GRAY", true)
   local right
-  if r.state == "claimed" then
+  if r.state == "done" then
+    right = gray .. ((asks.thanked and asks.thanked(d.id, r)) and "thanked|r" or ("made by|r " .. str(r.claimer)))
+  elseif r.state == "claimed" then
     right = gray .. "by|r " .. (r.claimer == readName() and "you" or str(r.claimer))
   elseif d.mine then
     right = gray .. (r.to and ("to " .. r.to) or "waiting") .. "|r"
@@ -4223,7 +4228,7 @@ function craftsWindow.requestFacts(r)
   return {
     "Asked by " .. classHex(r.class) .. r.asker .. "|r, " .. ago(r.created),
     num(r.qty, 1) .. (r.mats and ", has the mats" or ", needs the mats"),
-    r.claimer and (r.claimer .. " will make it") or "Nobody on it yet",
+    r.claimer and (r.claimer .. (r.state == "done" and " made it" or " will make it")) or "Nobody on it yet",
   }
 end
 
@@ -4262,7 +4267,15 @@ function craftsWindow.describeRequest(w, d)
       button = d.mine and { label = "Ask anyone", width = 80, tip = "Let everyone who can make it see it, not only " .. r.to .. ".",
         onClick = function() asks.askAnyone(id) end } or nil }
   end
-  if d.mine then
+  if r.state == "done" then -- its crafter marked it made: Thank them (Favors.lua), once
+    if asks.thanked and asks.thanked(id, r) then
+      lines[#lines + 1] = { text = "Thanked", color = "GRAY" }
+    else
+      lines[#lines + 1] = { text = facts[3] .. ".", color = "GREEN",
+        button = asks.canThank and asks.canThank(id) and { label = "Thank",
+          tip = "Give " .. str(r.claimer) .. " 2 Force Favors for it.", onClick = function() asks.thank(id) end } or nil }
+    end
+  elseif d.mine then
     lines[#lines + 1] = { text = facts[3], color = r.claimer and "GREEN" or "GRAY",
       button = { label = "Cancel", tip = "Take it off everyone's list.", onClick = function() asks.set(id, "cancelled") end } }
     lines[#lines + 1] = { text = "", button = { label = "Done", tip = "You got it: take it off everyone's list.",
@@ -6680,7 +6693,27 @@ function asks.words(a)
   elseif a.kind == "claimed" then
     return claimer .. " will make your " .. name, claimer .. " will make your " .. name .. ".", e
   end
-  return claimer .. " made your " .. name, claimer .. " made your " .. name .. ".", e
+  local line = claimer .. " made your " .. name .. "."
+  if asks.canThank and asks.canThank(a.id) then line = line .. " Thank them: /ff crafts" end
+  return claimer .. " made your " .. name, line, e
+end
+
+-- A made-it notice's Thank, while there's a crafter still to thank.
+function asks.toastThank(f)
+  if not f.thank then return end
+  if f.alert and f.alert.kind == "made" and asks.canThank and asks.canThank(f.alert.id) then f.thank:Show()
+  else f.thank:Hide() end
+end
+
+-- /ff crafts after "Thank them": opens on that request. False when there's nothing to thank for, or Crafting is
+-- already up (the command then closes it, as ever).
+function asks.openThank()
+  local id = asks.toThank
+  if not id or not asks.canThank or not asks.canThank(id) then return false end
+  if panel.frame and ui.visible(panel.frame) and panel.current == "Crafts" then return false end
+  asks.toThank = nil
+  asks.openRequest(id)
+  return true
 end
 
 function asks.flushAlerts()
@@ -6698,6 +6731,7 @@ function asks.flushAlerts()
       if said < asks.TOAST_MAX then
         local _, line = asks.words(a)
         print_(line)
+        if a.kind == "made" then asks.toThank = a.id end
         said = said + 1
       else
         more = more + 1
@@ -6748,10 +6782,21 @@ function asks.toastFrame(i)
     f.open:SetWidth(52)
     f.open:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, -6)
     f.open:SetScript("OnClick", function()
-      if f.alert then asks.openRequest(f.alert.kind ~= "made" and f.alert.id or nil) end
+      if f.alert then asks.openRequest(f.alert.id) end
       asks.dropToast(f)
     end)
     ui.tip(f.open, "Open the request")
+  end
+  f.thank = ui.stockButton(f, 18)
+  if f.thank then
+    f.thank.text:SetText("Thank")
+    f.thank:SetWidth(52)
+    f.thank:SetPoint("TOPRIGHT", f, "TOPRIGHT", -78, -6)
+    f.thank:SetScript("OnClick", function()
+      if f.alert and asks.thank and asks.thank(f.alert.id) then asks.dropToast(f) end
+    end)
+    ui.tip(f.thank, "Give them 2 Force Favors")
+    f.thank:Hide()
   end
   -- The game's small close X in the top-right corner (the Director, 8 Nov: "show an x ... so you can close them").
   local close = newFrame("Button", nil, f, "UIPanelCloseButton")
@@ -6863,6 +6908,7 @@ function asks.showToasts()
         f.text:SetText(text)
         f.title:SetText(a.kind == "new" and "Craft request" or "Your craft request")
         f.icon:SetTexture(recipeIcon(e))
+        pcall(asks.toastThank, f)
         try(f.SetAlpha, f, 1)
         f:Show()
         asks.toastsShown[#asks.toastsShown + 1] = f
@@ -6908,6 +6954,7 @@ end
 function asks.dropToast(f)
   f.alert, f.gen = nil, num(f.gen, 0) + 1
   if GameTooltip and ((f.open and try(GameTooltip.IsOwned, GameTooltip, f.open))
+    or (f.thank and try(GameTooltip.IsOwned, GameTooltip, f.thank))
     or (f.handle and try(GameTooltip.IsOwned, GameTooltip, f.handle))) then hideTooltip() end -- its tooltip goes with it
   try(f.StopMovingOrSizing, f) -- gone mid-drag, it lets go of the mouse
   f:Hide()
@@ -8863,7 +8910,7 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif msg == "" then
       if not panel.toggle(nil) then ui.printSummary() end
     elseif TAB_COMMANDS[msg] then
-      panel.toggle(TAB_COMMANDS[msg])
+      if not (TAB_COMMANDS[msg] == "Crafts" and asks.openThank()) then panel.toggle(TAB_COMMANDS[msg]) end
     elseif msg == "status" then
       ui.printSummary()
     elseif msg == "help" then

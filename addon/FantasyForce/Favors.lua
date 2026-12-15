@@ -289,14 +289,46 @@ function F.requestName(r)
   return type(name) == "string" and name ~= "" and name or "a craft"
 end
 
--- The asker pressed Done on a request someone took: their addon credits the crafter 2, once per request (its id and
--- when it was asked make the award's id).
-function F.craftDone(id, r)
+-- A request's award id: one per request (its id and when it was asked).
+local function craftId(id, r) return "c/" .. id .. "/" .. Sync.b36(r.created) end
+
+-- Whether someone other than the asker took it: a crafter there is to pay.
+local function payable(r)
   local crafter = str(r.claimer)
-  if crafter == "" or initDB().characters[crafter] or F.samePlayer(crafter, r.asker) then return end
+  return crafter ~= "" and not initDB().characters[crafter] and not F.samePlayer(crafter, r.asker)
+end
+
+-- The asker vouches for a request someone made (Done, or Thank): their addon credits the crafter 2, once per
+-- request. Returns the record when this paid it.
+function F.craftDone(id, r)
+  if not payable(r) then return end
   local qty, name = num(r.qty, 1), F.requestName(r)
   local what = qty > 1 and (qty .. " " .. F.plural(name)) or name
-  F.award("craft", crafter, 2, "Made " .. what .. " for " .. r.asker .. ".", "c/" .. id .. "/" .. Sync.b36(r.created))
+  return F.award("craft", r.claimer, 2, "Made " .. what .. " for " .. r.asker .. ".", craftId(id, r))
+end
+
+function F.thanked(id, r)
+  return F.store().records[craftId(id, r)] ~= nil
+end
+
+-- Whether Thank is offered: the crafter marked this account's request made, and nothing has paid them for it yet.
+function F.canThank(id)
+  local r = initDB().requests[id]
+  return type(r) == "table" and r.state == "done" and r.made == true and ff.asks.mine(r) and payable(r)
+    and not F.thanked(id, r)
+end
+
+-- The asker's Thank button.
+function F.thank(id)
+  if not F.canThank(id) then return false end
+  local record = F.craftDone(id, initDB().requests[id])
+  if not record then
+    print_("your thanks didn't go through; try again in a moment.")
+    return false
+  end
+  print_("You thanked " .. record.to .. ": +" .. F.count(record.n) .. " for them.")
+  ff.asks.changed()
+  return true
 end
 
 -- ------------------------------------------------------------ tithe mail --
@@ -947,6 +979,7 @@ end
 
 ff.kos.onKill = function(guid, name) pcall(F.kosKill, guid, name) end
 ff.asks.onDone = F.craftDone
+ff.asks.canThank, ff.asks.thanked, ff.asks.thank = F.canThank, F.thanked, F.thank
 
 x.share.lists.F = {
   field = "favors",

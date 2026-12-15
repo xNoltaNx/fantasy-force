@@ -723,3 +723,126 @@ check(#P.moments == 5 and P.ns.favors.total() == pm.total, "each test is one mom
 local tainted = FakeGame.tainted(P)
 check(#tainted == 0, "nothing tainting: " .. table.concat(tainted, ", "))
 check(#blocked == 0, "and nothing blocked: " .. table.concat(blocked, ", "))
+
+-- ------------------------------------------------------- thanking the crafter --
+-- The crafter presses Made it, which closes the request: the asker gets a Thank button (the notice, the request's
+-- detail) that pays the crafter what Done would have, once.
+for _, c in ipairs(clients) do c.online = false end
+now = math.ceil(now) -- the game's time() is whole seconds (the animation's frames left a fraction)
+local Ask = mk("Grukka Bonesaw", "WARRIOR", "Player-2-B")
+local Make = mk("Azujin Rimetusk", "SHAMAN", "Player-2-A", { rankIndex = 1 })
+login(Ask)
+login(Make)
+run(150)
+
+-- Ask's request for an item, taken by Make
+local function claimed(asker, maker, item, qty)
+  local _, id = asker.ns.ff.asks.create({ key = "Engineering#i" .. item, prof = "Engineering", item = item }, qty, false, "")
+  run(10)
+  check(maker.ns.ff.asks.set(id, "claimed"), "the crafter takes it")
+  run(20) -- past the "will make" notice
+  return id
+end
+local function made(maker, id)
+  check(maker.ns.ff.asks.set(id, "done"), "the crafter marks it made")
+  run(3)
+end
+local function toast(c, id)
+  for i = 1, 3 do
+    local f = c.env["FantasyForceToast" .. i]
+    if f and f:IsShown() and f.alert and f.alert.id == id then return f end
+  end
+end
+local function crafts(c)
+  local n = 0
+  for _, rr in pairs(records(c)) do if rr.kind == "craft" then n = n + 1 end end
+  return n
+end
+local function thankShown(f) return (f and f.thank and f.thank:IsShown()) and true or false end
+-- the Crafting tab's detail pane as it reads now: its lines' text, and the button labelled so (if shown)
+local function detail(c, label)
+  local w = c.ns.ff.panel.views.Crafts
+  local text, button = {}, nil
+  for _, l in ipairs(w and w.detail and w.detail.lines or {}) do
+    if l.text and l.text._shown then text[#text + 1] = l.text._text end
+    if l.button and l.button._shown and l.button.text._text == label then button = l.button end
+  end
+  return "\n" .. table.concat(text, "\n") .. "\n", button
+end
+
+-- the notice's button
+local bombs = claimed(Ask, Make, 10514, 10)
+made(Make, bombs)
+local f = toast(Ask, bombs)
+check(f and thankShown(f), "the asker's made-it notice has Thank")
+check(said(Ask, "Azujin Rimetusk made your Mithril Frag Bomb. Thank them: /ff crafts"), "and the chat line says so")
+check(not said(Make, "Thank them") and not Make.ns.ff.asks.canThank(bombs), "the crafter never sees Thank")
+check(not thankShown(toast(Make, bombs)), "not even on a notice")
+check(crafts(Ask) == 0, "nothing paid yet")
+FakeGame.click(Ask, f.thank)
+local tr = find(Ask, "craft", "Azujin Rimetusk")
+check(tr and tr.n == 2 and tr.by == "Grukka Bonesaw" and tr.line == "Made 10 Mithril Frag Bombs for Grukka Bonesaw.",
+  "Made it, then Thank, pays the crafter 2: " .. FakeGame.serialize(tr))
+check(said(Ask, "You thanked Azujin Rimetusk: +2 Force Favors for them."), "and says so to the asker")
+check(not f:IsShown(), "and closes the notice")
+check(not Ask.ns.ff.asks.thank(bombs) and crafts(Ask) == 1, "Thank twice pays once")
+run(10)
+check(crafts(Make) == 1 and #Make.moments == 1, "the crafter is told once")
+
+-- the request's detail, where /ff crafts takes the asker
+local potion = claimed(Ask, Make, 13446, 1)
+made(Make, potion)
+Ask.slash("crafts")
+local text, thank = detail(Ask, "Thank")
+check(text:find("\nAzujin Rimetusk made it.\n", 1, true) and thank, "/ff crafts opens on it, with Thank: " .. text)
+FakeGame.click(Ask, thank)
+run(2) -- the window redraws a moment later
+text, thank = detail(Ask, "Thank")
+check(crafts(Ask) == 2 and text:find("\nThanked\n", 1, true) and not thank, "then it reads Thanked: " .. text)
+check(not thankShown(toast(Ask, potion)), "and the notice still up loses its button")
+Make.slash("crafts")
+local _, theirs = detail(Make, "Thank")
+check(not theirs, "no Thank in the crafter's Crafting tab")
+Make.slash("crafts")
+Ask.slash("crafts")
+
+-- Done first (crossing the crafter's Made it on the way), then Thank: still once
+local herb = claimed(Ask, Make, 785, 3)
+Make.online = false
+check(Ask.ns.ff.asks.set(herb, "done") and crafts(Ask) == 3, "the asker presses Done")
+run(10)
+Make.online = true
+made(Make, herb)
+check(not thankShown(toast(Ask, herb)) and not Ask.ns.ff.asks.thank(herb) and crafts(Ask) == 3, "Done, then Thank, pays once")
+
+-- an asker away when it was made gets the button at their next login
+local bloom = claimed(Ask, Make, 2447, 1)
+Ask.online = false
+made(Make, bloom)
+run(2 * 3600)
+Ask = mk("Grukka Bonesaw", "WARRIOR", "Player-2-B", { db = Ask.db() })
+login(Ask)
+run(150)
+check(Ask.ns.ff.asks.canThank(bloom), "made while the asker was away: still to thank")
+
+-- Forever's controller interface
+local Pad = mk("Pad Player", "ROGUE", "Player-2-P", { gamepad = true, menus = true })
+local padBlocked = {}
+local padWatch = Pad.env.CreateFrame("Frame")
+padWatch:RegisterEvent("ADDON_ACTION_BLOCKED")
+padWatch:SetScript("OnEvent", function(_, _, _, what) padBlocked[#padBlocked + 1] = what end)
+login(Pad)
+run(150)
+local one = claimed(Pad, Make, 10514, 1)
+made(Make, one)
+FakeGame.click(Pad, toast(Pad, one).thank)
+local two = claimed(Pad, Make, 13446, 2)
+made(Make, two)
+Pad.slash("crafts")
+local _, padThank = detail(Pad, "Thank")
+FakeGame.click(Pad, padThank)
+local paid = 0 -- (the guild's earlier thanks came to it at login too)
+for _, rr in pairs(records(Pad)) do if rr.kind == "craft" and rr.by == "Pad Player" then paid = paid + 1 end end
+check(paid == 2, "a controller client thanks from both: " .. paid)
+local padTaint = FakeGame.tainted(Pad)
+check(#padTaint == 0 and #padBlocked == 0, "with nothing tainting or blocked: " .. table.concat(padTaint, ", "))

@@ -642,14 +642,17 @@ function S.pruneCraftRequests(reqs, now)
   end
 end
 
--- What one account sees, active requests only, newest first, each { id, r }: forYou (open, one of its characters
--- can make it, and it asks anyone or one of them), others (open, one of its characters can make it, but it asks
--- someone else), taken (claimed, one of its characters can make it) and mine (its own characters' requests).
+-- What one account sees, newest first, each { id, r }: forYou (open, one of its characters can make it, and it
+-- asks anyone or one of them), others (open, one of its characters can make it, but it asks someone else), taken
+-- (claimed, one of its characters can make it) and mine (its own characters' requests, made ones included).
 -- names = { [characterName] = true } on this account; keys = { [recipeKey] = true } it can make.
 function S.craftRequestView(reqs, now, names, keys)
   local v = { forYou = {}, others = {}, taken = {}, mine = {} }
   for id, r in pairs(reqs or {}) do
-    if S.requestActive(r, now) then
+    -- one of your own that its crafter marked made stays listed (made = true), for its Thank
+    local made = type(r) == "table" and r.made and r.state == "done" and names[r.asker]
+      and (tonumber(r.created) or 0) + S.REQUEST_MAX_AGE > (tonumber(now) or 0)
+    if made or S.requestActive(r, now) then
       local list
       if names[r.asker] then list = v.mine
       elseif keys[r.key] then
