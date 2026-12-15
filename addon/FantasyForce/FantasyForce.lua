@@ -2257,6 +2257,179 @@ local function newFrame(kind, name, parent, template)
   return nil
 end
 
+-- ------------------------------------------------------------- readability --
+-- The readability pass, step one (this branch only): three ways to tell the window's areas apart, drawn by the real
+-- window so the Director can pick one. FantasyForceDB.look names the one drawn ("panels", "rules" or "tones"); nil is
+-- today's window. All three share the fixes: striped rows, quiet column headers, numbers lined up on the right, bigger
+-- detail headings with room above them, and detail text that wraps instead of ending in "...". Only our own frames and
+-- flat colour fills: nothing of the game's is touched, so the controller client stays clean.
+local GOLD, BRONZE = { 1, 0.82, 0 }, { 0.62, 0.5, 0.26 }
+local function rgba(c, a) return { c[1], c[2], c[3], a } end
+ui.LOOKS = {
+  -- Framed panels: the left list on a dark well, the middle list on a lighter one, the detail a card with a header
+  -- band; each in a thin bronze edge. Headings sit on a faint gold band.
+  panels = {
+    side = { fill = { 0, 0, 0, 0.5 }, edge = rgba(BRONZE, 0.75) },
+    list = { fill = { 1, 1, 1, 0.04 }, edge = rgba(BRONZE, 0.75) },
+    detail = { fill = { 0.04, 0.03, 0.02, 0.78 }, edge = rgba(BRONZE, 1), band = { 0.34, 0.25, 0.08, 0.55 }, bandRule = rgba(BRONZE, 0.9) },
+    headerBand = { 0, 0, 0, 0.5 }, headerRule = rgba(BRONZE, 0.7),
+    stripe = { 1, 1, 1, 0.045 }, pick = rgba(GOLD, 0.16), pickBar = rgba(GOLD, 0.95),
+    heading = { band = rgba(GOLD, 0.1) }, group = { band = { 0, 0, 0, 0.35 } },
+  },
+  -- Lines: one open surface split by engraved gold lines; plain text column labels over a line; each heading
+  -- underlined. The lightest touch.
+  rules = {
+    divider = true,
+    headerRule = rgba(BRONZE, 0.8),
+    detail = { bandRule = rgba(BRONZE, 0.8) },
+    stripe = { 1, 1, 1, 0.035 }, pick = rgba(GOLD, 0.1), pickBar = rgba(GOLD, 0.95),
+    heading = { rule = rgba(BRONZE, 0.75) }, group = { rule = rgba(BRONZE, 0.4) },
+  },
+  -- Shaded zones: no edges, each area its own shade: the left list darkest, the middle list the window's own
+  -- stone, the detail warmer and lighter. Headings and the column headers on dark strips.
+  tones = {
+    side = { fill = { 0, 0, 0, 0.62 } },
+    detail = { fill = { 0.42, 0.31, 0.16, 0.28 }, band = { 0, 0, 0, 0.45 } },
+    headerBand = { 0, 0, 0, 0.55 },
+    stripe = { 1, 1, 1, 0.045 }, pick = { 1, 1, 1, 0.12 }, pickBar = rgba(GOLD, 0.95),
+    heading = { band = { 0, 0, 0, 0.42 } }, group = { band = { 0, 0, 0, 0.3 } },
+  },
+}
+function ui.look()
+  local db = initDB()
+  return db and ui.LOOKS[db.look] or nil
+end
+
+-- A flat colour fill on host's layer, its corners at (l, t) and (r, b) from host's top left (b and t negative).
+function ui.fill(host, layer, sub, c, l, t, r, b)
+  local tex = host:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
+  setColor(tex, c[1], c[2], c[3], c[4])
+  tex:SetPoint("TOPLEFT", host, "TOPLEFT", l, t)
+  tex:SetPoint("BOTTOMRIGHT", host, "TOPLEFT", r, b)
+  return tex
+end
+
+-- An area of the window: its fill, then a 1 px edge round it (either may be nil).
+function ui.area(host, spec, l, t, r, b)
+  if not spec then return end
+  if spec.fill then ui.fill(host, "BACKGROUND", -6, spec.fill, l, t, r, b) end
+  local e = spec.edge
+  if e then
+    ui.fill(host, "BACKGROUND", -4, e, l, t, r, t - 1)
+    ui.fill(host, "BACKGROUND", -4, e, l, b + 1, r, b)
+    ui.fill(host, "BACKGROUND", -4, e, l, t, l + 1, b)
+    ui.fill(host, "BACKGROUND", -4, e, r - 1, t, r, b)
+  end
+end
+
+-- An engraved line: a dark line with a light one beside it (below a flat one, right of an upright one).
+function ui.engraved(host, c, l, t, r, b, upright)
+  ui.fill(host, "BACKGROUND", -4, { 0, 0, 0, 0.7 }, l, t, r, b)
+  if upright then ui.fill(host, "BACKGROUND", -4, c, l + 1, t, r + 1, b)
+  else ui.fill(host, "BACKGROUND", -4, c, l, t - 1, r, b - 1) end
+end
+
+-- The master/detail tabs' three areas (the left list, the middle list under its search and headers, the detail),
+-- drawn behind them in the picked look.
+function ui.makeAreas(w, host)
+  local L = ui.look()
+  if not L then return end
+  local listRight = w.width - w.rightInset + 6 + 12 + 3 -- the list, its scroll bar, a little room
+  local detailLeft = w.detail.x - 6
+  local bottom = -(w.height - 20) -- above the footer line
+  ui.area(host, L.side, 2, -2, w.left - 6, bottom)
+  ui.area(host, L.list, w.left - 2, -2, listRight, bottom)
+  ui.area(host, L.detail, detailLeft, -2, w.width - 2, bottom)
+  local band = L.detail and L.detail.band
+  if band then ui.fill(host, "BACKGROUND", -5, band, detailLeft + 1, -3, w.width - 3, -47) end
+  local bandRule = L.detail and L.detail.bandRule
+  if bandRule then ui.fill(host, "BACKGROUND", -4, bandRule, detailLeft + (L.divider and 6 or 1), -47, w.width - (L.divider and 6 or 3), -48) end
+  if L.headerBand then ui.fill(host, "BACKGROUND", -5, L.headerBand, w.left - 1, -27, listRight - 1, -49) end
+  if L.headerRule then
+    if L.divider then ui.engraved(host, L.headerRule, w.left + 2, -48, listRight - 4, -49)
+    else ui.fill(host, "BACKGROUND", -4, L.headerRule, w.left - 1, -48, listRight - 1, -49) end
+  end
+  if L.divider then
+    local c = rgba(BRONZE, 0.6)
+    ui.engraved(host, c, w.left - 5, -4, w.left - 4, bottom, true)
+    ui.engraved(host, c, detailLeft + 1, -4, detailLeft + 2, bottom, true)
+  end
+end
+
+-- A heading's band or underline (a texture pair kept on its row, shown with it): the detail's headings, the left
+-- list's group names and the middle list's category rows.
+function ui.headingMarks(owner, spec)
+  if not spec then return nil end
+  local m = {}
+  if spec.band then
+    m.band = owner:CreateTexture(nil, "BACKGROUND", nil, -3)
+    setColor(m.band, spec.band[1], spec.band[2], spec.band[3], spec.band[4])
+  end
+  if spec.rule then
+    m.rule = owner:CreateTexture(nil, "BACKGROUND", nil, -3)
+    setColor(m.rule, spec.rule[1], spec.rule[2], spec.rule[3], spec.rule[4])
+  end
+  return m
+end
+
+-- Puts a heading's marks under (l, t)-(r, t - h) of rel (r nil: to rel's right edge), or hides them.
+function ui.placeHeadingMarks(m, rel, on, l, t, r, h)
+  if not m then return end
+  for _, tex in pairs(m) do
+    if on then tex:Show() else tex:Hide() end
+    tex:ClearAllPoints()
+  end
+  if not on then return end
+  local function corner(tex, y)
+    if r then tex:SetPoint("BOTTOMRIGHT", rel, "TOPLEFT", r, y) else tex:SetPoint("BOTTOMRIGHT", rel, "TOPRIGHT", 0, y) end
+  end
+  if m.band then
+    m.band:SetPoint("TOPLEFT", rel, "TOPLEFT", l, t)
+    corner(m.band, t - h)
+  end
+  if m.rule then
+    m.rule:SetPoint("TOPLEFT", rel, "TOPLEFT", l, t - h + 1)
+    corner(m.rule, t - h)
+  end
+end
+
+-- A row's look: a stripe, the picked fill and its gold bar at the left edge (shown by ui.markRow).
+function ui.lookRow(row)
+  local L = ui.look()
+  if not L then return end
+  row.stripe = row:CreateTexture(nil, "BACKGROUND", nil, -7)
+  row.stripe:SetAllPoints()
+  setColor(row.stripe, L.stripe[1], L.stripe[2], L.stripe[3], L.stripe[4])
+  row.stripe:Hide()
+  row.pickFill = row:CreateTexture(nil, "BACKGROUND", nil, -6)
+  row.pickFill:SetAllPoints()
+  setColor(row.pickFill, L.pick[1], L.pick[2], L.pick[3], L.pick[4])
+  row.pickFill:Hide()
+  row.pickBar = row:CreateTexture(nil, "BORDER")
+  row.pickBar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+  row.pickBar:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", 2, 0)
+  setColor(row.pickBar, L.pickBar[1], L.pickBar[2], L.pickBar[3], L.pickBar[4])
+  row.pickBar:Hide()
+  -- under the mouse: a plain lighter fill, stronger than the stripe
+  local hover = row:CreateTexture(nil, "HIGHLIGHT")
+  hover:SetAllPoints()
+  setColor(hover, 1, 1, 1, 0.1)
+  row.groupMarks = ui.headingMarks(row, L.group)
+end
+
+-- After a row is filled: its stripe, the picked look in place of the old highlight (picked: the row's sel shown),
+-- and a category row's band or underline.
+function ui.markRow(row, striped, picked, heading)
+  if row.stripe then
+    if striped and not picked and not heading then row.stripe:Show() else row.stripe:Hide() end
+  end
+  if row.pickFill then
+    if row.sel then row.sel:Hide() end
+    if picked then row.pickFill:Show() row.pickBar:Show() else row.pickFill:Hide() row.pickBar:Hide() end
+  end
+  ui.placeHeadingMarks(row.groupMarks, row, heading and true or false, 0, -1, nil, ROW_H - 2)
+end
+
 -- The game has Forever's controller interface (GamepadMode: its window focus, binding sets and navigation). That's
 -- the game's own trusted code, and it must never run from inside ours: when it did (the game's menus with our lines
 -- in them, the Escape list), it was left tainted and the game blocked the controller's actions until /reload
@@ -2289,6 +2462,9 @@ function ui.draw(w)
       if item then
         w.fill(w, row, item)
         ui.fitRow(w, row)
+        if row.stripe then
+          ui.markRow(row, w.stripes and w.stripes[w.offset + i], row.sel and row.sel:IsShown(), item.header)
+        end
         row:Show()
       else
         row:Hide()
@@ -2358,6 +2534,14 @@ function ui.render(w)
   w.list:SetPoint("BOTTOMRIGHT", w.frame, "BOTTOMRIGHT", -(w.rightInset or 24), 24)
   w.visible = math.max(1, floor((w.height + listTop - 24) / ROW_H))
   w.items = data.rows
+  -- every other row striped, starting again under each category
+  if ui.look() then
+    w.stripes = {}
+    local n = 0
+    for i, d in ipairs(w.items) do
+      if d.header then n = 0 else n = n + 1 w.stripes[i] = n % 2 == 0 end
+    end
+  end
   local maxOffset = math.max(0, #w.items - w.visible)
   if w.offset > maxOffset then w.offset = maxOffset end
   -- after a re-sort (a new order, or item data arriving), the picked row stays in view
@@ -2424,11 +2608,15 @@ function ui.newRow(w, i)
   -- top corners only, so the height stays ROW_H whatever the game makes of an edge plus a centre anchor
   row:SetPoint("TOPLEFT", w.list, "TOPLEFT", 0, -(i - 1) * ROW_H)
   row:SetPoint("TOPRIGHT", w.list, "TOPRIGHT", 0, -(i - 1) * ROW_H)
-  -- the game's list-row highlight (the quest log's)
-  local hl = row:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-  try(hl.SetBlendMode, hl, "ADD")
+  -- the game's list-row highlight (the quest log's); a look has its own
+  if ui.look() then
+    ui.lookRow(row)
+  else
+    local hl = row:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    try(hl.SetBlendMode, hl, "ADD")
+  end
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(16, 16)
   row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
@@ -2728,6 +2916,20 @@ end
 -- views are each one of these, filled by their own build, fill, enter and click.
 function ui.makeView(w, host, width, height)
   w.frame, w.width, w.height, w.filterTop = host, width, height, w.filterTop or -30
+  -- a look parts the master/detail tabs' areas with a few pixels of room: the middle list and its last column a
+  -- little narrower, the detail a little further right
+  if w.masterKey and ui.look() then
+    w.rightInset = w.rightInset + 6
+    w.detailX = width - 236
+    local cols = {}
+    for i, c in ipairs(ui.columns(w)) do
+      local copy = {}
+      for k, v in pairs(c) do copy[k] = v end
+      cols[i] = copy
+    end
+    cols[#cols][3] = cols[#cols][3] - 6
+    w.columns = cols
+  end
   local name = "FantasyForce" .. w.key
   local sb = not w.noSearch and (newFrame("EditBox", name .. "Search", host, "SearchBoxTemplate")
     or newFrame("EditBox", name .. "SearchInput", host, "InputBoxTemplate")) or nil
@@ -3013,6 +3215,8 @@ end
 
 -- A row's cells, one under each header after Name ({ [key] = text }): each in its column, cut with "..." when it's
 -- too long. cells nil (a category header, or a list showing no headers): none.
+-- Columns of numbers: in a look they're lined up on the right, under their header's label.
+ui.NUMBER_COLUMNS = { count = true, level = true }
 function ui.fillCells(w, row, cells)
   row.cells = row.cells or {}
   for _, c in ipairs(ui.columns(w)) do
@@ -3022,7 +3226,7 @@ function ui.fillCells(w, row, cells)
       fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
       fs:SetPoint("LEFT", row, "LEFT", w.colX[key] + 8, 0) -- under the header's label, 8 in
       fs:SetWidth(c[3] - 12)
-      fs:SetJustifyH("LEFT")
+      fs:SetJustifyH((ui.look() and ui.NUMBER_COLUMNS[key]) and "RIGHT" or "LEFT")
       try(fs.SetWordWrap, fs, false)
       row.cells[key] = fs
     end
@@ -3046,6 +3250,7 @@ function ui.makeSortHeaders(w, host, countLabel, countTip, groupsX)
     local b = ui.columnHeader(host, "FantasyForce" .. w.key .. "Sort" .. key, x, -28, c[3], c[2] or countLabel,
       function() ui.sortBy(w, key) end)
     if b then
+      if b.flat and ui.NUMBER_COLUMNS[key] then ui.alignHeader(b, true) end
       b.label = c[2] or countLabel
       ui.tip(b, function() return b.label end,
         function() return c[4] or (key == "name" and "A to Z; again for Z to A." or (w.countTip and w.countTip(w)) or countTip) end)
@@ -3070,7 +3275,13 @@ function ui.drawSortHeaders(w, shown)
       b.label = label
       if b.text then b.text:SetText(label) else try(b.SetText, b, label) end
     end
-    if b.text then b.text:SetTextColor(gameColor(key == s.key and "NORMAL" or "HIGHLIGHT")) end
+    if b.flat then
+      -- the sort's label gold with its arrow (down in its first order, up reversed), the others a quiet grey
+      local on = key == s.key
+      if on then b.text:SetTextColor(gameColor("NORMAL")) else b.text:SetTextColor(0.62, 0.62, 0.62) end
+      if on then b.arrow:Show() else b.arrow:Hide() end
+      if s.desc then b.arrow:SetTexCoord(0, 0.5625, 1, 0) else b.arrow:SetTexCoord(0, 0.5625, 0, 1) end
+    elseif b.text then b.text:SetTextColor(gameColor(key == s.key and "NORMAL" or "HIGHLIGHT")) end
     if shown then b:Show() else b:Hide() end
   end
   if w.groupsBox then
@@ -3129,14 +3340,22 @@ function ui.masterButton(w, i)
   if not b then return nil end
   b:SetSize(150, 20)
   b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 6, -4 - (i - 1) * 21)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-  try(hl.SetBlendMode, hl, "ADD")
-  b.sel = b:CreateTexture(nil, "BACKGROUND")
-  b.sel:SetAllPoints()
-  b.sel:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-  try(b.sel.SetBlendMode, b.sel, "ADD")
+  local L = ui.look()
+  if L then
+    -- the look's hover and picked fill, and its band or underline for a group name
+    ui.lookRow(b)
+    b.headMarks = ui.headingMarks(b, L.heading)
+    b.sel = b:CreateTexture(nil, "BACKGROUND")
+  else
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    try(hl.SetBlendMode, hl, "ADD")
+    b.sel = b:CreateTexture(nil, "BACKGROUND")
+    b.sel:SetAllPoints()
+    b.sel:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    try(b.sel.SetBlendMode, b.sel, "ADD")
+  end
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetSize(18, 18)
   b.icon:SetPoint("LEFT", b, "LEFT", 2, 0)
@@ -3180,6 +3399,10 @@ function ui.drawMaster(w, entries)
         b.count:SetText(tostring(m.count or 0))
         if m.value == w.master then b.sel:Show() else b.sel:Hide() end
       end
+      if b.pickFill then
+        ui.markRow(b, false, not m.head and m.value == w.master, false)
+        ui.placeHeadingMarks(b.headMarks, b, m.head and true or false, -2, 0, 154, 20)
+      end
       b:Show()
     end
   end
@@ -3197,7 +3420,7 @@ ui.DETAIL_ICON = 18 -- an icon button's size
 ui.WHISPER_ICON = "Interface\\GossipFrame\\GossipGossipIcon"
 ui.MAIL_ICON = "Interface\\Icons\\INV_Letter_15" -- the letter on the minimap's mail notice
 function ui.makeDetail(w, host)
-  local d = { x = w.width - 238, offset = 0, lines = {} }
+  local d = { x = w.detailX or (w.width - 238), offset = 0, lines = {} }
   w.detail = d
   d.icon = newFrame("Button", nil, host)
   if d.icon then
@@ -3249,6 +3472,7 @@ function ui.makeDetail(w, host)
     l.icon:SetSize(16, 16)
     l.text:SetJustifyH("LEFT")
     try(l.text.SetWordWrap, l.text, false)
+    l.marks = ui.look() and ui.headingMarks(host, ui.look().heading) or nil
     l.a:SetWidth(30)
     l.a:SetJustifyH("RIGHT")
     l.b:SetWidth(30)
@@ -3267,6 +3491,32 @@ function ui.makeDetail(w, host)
   end
   d.none = host:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   d.none:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, -10)
+  -- a look's lines wrap: one unseen line of the body's font measures how tall a line's text is at its width
+  if ui.look() then
+    d.measure = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    d.measure:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, 400)
+    d.measure:SetJustifyH("LEFT")
+    try(d.measure.SetWordWrap, d.measure, true)
+    d.measure:SetAlpha(0)
+  end
+end
+
+-- A look's detail lines: a heading is taller, with room above it unless it's first; a line whose text runs past its
+-- width wraps (up to three lines) and is as tall as that.
+ui.DETAIL_HEAD_H, ui.DETAIL_HEAD_GAP, ui.DETAIL_WRAP_LINES = 20, 8, 3
+function ui.detailLineHeight(d, spec, first, width)
+  if not d.measure then return 20, 0 end
+  if spec.head then return ui.DETAIL_HEAD_H + (first and 0 or ui.DETAIL_HEAD_GAP), first and 0 or ui.DETAIL_HEAD_GAP end
+  if not d.oneLine then
+    d.measure:SetWidth(400)
+    d.measure:SetText("Ag")
+    d.oneLine = math.max(8, num(try(d.measure.GetStringHeight, d.measure), 12))
+  end
+  d.measure:SetWidth(math.max(20, width))
+  d.measure:SetText(spec.text or "")
+  local h = num(try(d.measure.GetStringHeight, d.measure), d.oneLine)
+  local n = math.max(1, math.min(ui.DETAIL_WRAP_LINES, floor(h / d.oneLine + 0.5)))
+  return n == 1 and 20 or (n * d.oneLine + 8), 0
 end
 
 -- top = { item, spell, icon, name, color = { r, g, b }, sub, link, lines = { { head, icon, text, a, b,
@@ -3286,38 +3536,89 @@ function ui.drawDetail(w, top, none)
   if top then
     if d.icon then d.icon.tex:SetTexture(top.icon or QUESTION_ICON) end
     d.name:SetText(top.name or "")
+    -- a look's title: the large font when the name fits on its line, else the normal one
+    if d.measure then
+      try(d.name.SetFontObject, d.name, GameFontNormalLarge)
+      if num(try(d.name.GetStringWidth, d.name), 0) > 185 then try(d.name.SetFontObject, d.name, GameFontNormal) end
+    end
     local c = top.color
     if c then d.name:SetTextColor(c[1], c[2], c[3]) else d.name:SetTextColor(gameColor("HIGHLIGHT")) end
     d.sub:SetText(top.sub or "")
   end
-  local x, y = d.x, -50
-  local room = math.max(1, math.min(#d.lines, floor((w.height - 30 + y) / 20)))
-  d.offset = math.max(0, math.min(d.offset, #lines - room))
+  local L = d.measure and ui.look()
+  local x, y = d.x, L and -54 or -50
+  local avail = w.height - 30 + y -- the lines' room, in pixels
+  -- the text's left edge and width on a line whose buttons end at R
+  local function textBox(spec, R)
+    local btn = spec.button
+    local bw = btn and (btn.icon and ui.DETAIL_ICON or btn.width or 58) or 0
+    local tx = x + (spec.icon and 22 or 0)
+    local textRight = spec.a and (R - 54 - 34) or spec.b and (R - 22 - 34) or btn and (R - bw - 4) or (R + 2)
+    return tx, textRight - tx
+  end
+  -- each line's height and the room above it (20 and none, but for a look's headings and wrapped lines)
+  local function heights(R)
+    local hs, gaps = {}, {}
+    for i, spec in ipairs(lines) do
+      local _, tw = textBox(spec, R)
+      hs[i], gaps[i] = ui.detailLineHeight(d, spec, i == 1, tw)
+    end
+    return hs, gaps
+  end
+  -- how many lines from the from-th fit
+  local function fits(hs, from)
+    local used, n = 0, 0
+    for i = from, #hs do
+      if used + hs[i] > avail then break end
+      used, n = used + hs[i], n + 1
+    end
+    return n
+  end
+  local R = x + 228 -- the right edge of the lines' buttons
+  local hs, gaps = heights(R)
+  local total = 0
+  for _, h in ipairs(hs) do total = total + h end
+  -- lines that don't fit: the scroll bar at the right, the lines narrower beside it
+  local over = total > avail and d.scroll
+  if over then
+    R = x + 212
+    hs, gaps = heights(R)
+  end
+  local maxOffset = 0
+  while maxOffset < #hs and fits(hs, maxOffset + 1) < #hs - maxOffset do maxOffset = maxOffset + 1 end
+  d.offset = math.max(0, math.min(d.offset, maxOffset))
+  local room = math.max(1, math.min(#d.lines, fits(hs, d.offset + 1)))
+  local span = L and avail or math.max(1, math.min(#d.lines, floor(avail / 20))) * 20
   if d.wheel then
     d.wheel:ClearAllPoints()
     d.wheel:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, y)
-    d.wheel:SetSize(232, room * 20)
+    d.wheel:SetSize(232, span)
   end
-  -- lines that don't fit: the scroll bar at the right, the lines narrower beside it
-  local over = #lines > room and d.scroll
   if d.scroll then
     d.drawing = true
-    d.scroll:SetMinMaxValues(0, math.max(0, #lines - room))
+    d.scroll:SetMinMaxValues(0, maxOffset)
     d.scroll:SetValue(d.offset)
     d.drawing = false
     if over then
       d.scroll:ClearAllPoints()
       d.scroll:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x + 218, y)
-      d.scroll:SetHeight(room * 20)
+      d.scroll:SetHeight(span)
       d.scroll:Show()
     else
       d.scroll:Hide()
     end
   end
-  local R = x + (over and 212 or 228) -- the right edge of the lines' buttons
+  local cursor = y
   for i, l in ipairs(d.lines) do
     local spec = i <= room and lines[d.offset + i]
-    local ly = y - (i - 1) * 20
+    local ly = cursor - (spec and gaps[d.offset + i] or 0) -- the line's top, under any room above a heading
+    cursor = cursor - (spec and hs[d.offset + i] or 20)
+    ui.placeHeadingMarks(l.marks, w.frame, spec and spec.head, x - 4, ly, R + 4, ui.DETAIL_HEAD_H)
+    if L and spec then
+      -- headings in the normal (larger) font; the rest wraps
+      try(l.text.SetFontObject, l.text, spec.head and GameFontNormal or GameFontHighlightSmall)
+      try(l.text.SetWordWrap, l.text, not spec.head)
+    end
     local btn = spec and spec.button
     local iconBtn = btn and btn.icon and l.iconButton
     show(l.icon, spec and spec.icon)
@@ -3334,11 +3635,11 @@ function ui.drawDetail(w, top, none)
         l.icon:SetTexture(spec.icon)
       end
       l.text:ClearAllPoints()
-      l.text:SetPoint("TOPLEFT", w.frame, "TOPLEFT", tx, ly - 4)
+      l.text:SetPoint("TOPLEFT", w.frame, "TOPLEFT", tx, ly - ((L and spec.head) and 3 or 4))
       local bw = btn and (iconBtn and ui.DETAIL_ICON or btn.width or 58) or 0
       -- the text runs up to the first thing on its right: column a, else b, else the button
-      local textRight = spec.a and (R - 54 - 34) or spec.b and (R - 22 - 34) or btn and (R - bw - 4) or (R + 2)
-      l.text:SetWidth(textRight - tx)
+      local _, tw = textBox(spec, R)
+      l.text:SetWidth(tw)
       l.text:SetText(spec.text or "")
       l.text:SetTextColor(gameColor(spec.head and "NORMAL" or spec.color or "HIGHLIGHT"))
       -- a and b right-aligned, leaving room on their right for an icon button
@@ -3376,6 +3677,7 @@ end
 function ui.makeMasterDetail(w, host)
   w.masterButtons = {}
   ui.makeDetail(w, host)
+  ui.makeAreas(w, host)
 end
 
 -- ------------------------------------------------------------ bank window --
@@ -5003,10 +5305,48 @@ function ui.setToggle(b, on, dim)
 end
 
 -- The game's roster column header (the Who list's), else a stock button.
+-- A look's column header: the label in small grey text (gold when it's the sort) with the sort arrow beside it,
+-- on the look's header band; numbers' columns label on the right, over their numbers.
+ui.SORT_ARROW = "Interface\\Buttons\\UI-SortArrow"
+function ui.flatHeader(parent, name, x, y, width, label)
+  local b = newFrame("Button", name, parent)
+  if not b then return nil end
+  b.flat = true
+  b:SetSize(width, 22)
+  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  b.text:SetText(label)
+  b.arrow = b:CreateTexture(nil, "OVERLAY")
+  b.arrow:SetSize(9, 8)
+  b.arrow:SetTexture(ui.SORT_ARROW)
+  b.arrow:Hide()
+  local hover = b:CreateTexture(nil, "HIGHLIGHT")
+  hover:SetAllPoints()
+  setColor(hover, 1, 1, 1, 0.07)
+  ui.alignHeader(b, false)
+  return b
+end
+
+-- A flat header's label on the left (text columns) or the right (numbers), the arrow after it or before it.
+function ui.alignHeader(b, right)
+  b.right = right
+  b.text:ClearAllPoints()
+  b.arrow:ClearAllPoints()
+  if right then
+    b.text:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+    b.arrow:SetPoint("RIGHT", b.text, "LEFT", -3, 0)
+  else
+    b.text:SetPoint("LEFT", b, "LEFT", 8, 0)
+    b.arrow:SetPoint("LEFT", b.text, "RIGHT", 3, 0)
+  end
+end
+
 function ui.columnHeader(parent, name, x, y, width, label, onClick)
-  local b = newFrame("Button", name, parent, "WhoFrameColumnHeaderTemplate")
+  local b = ui.look() and ui.flatHeader(parent, name, x, y, width, label)
+    or newFrame("Button", name, parent, "WhoFrameColumnHeaderTemplate")
     or newFrame("Button", name .. "G", parent, "GuildFrameColumnHeaderTemplate")
-  if b then
+  if b and b.flat then
+    y = y + 1 -- on the look's header band
+  elseif b then
     b:SetText(label)
     b.text = b.Text or try(b.GetFontString, b)
     if not (type(WhoFrameColumn_SetWidth) == "function" and pcall(WhoFrameColumn_SetWidth, b, width)) then b:SetWidth(width) end

@@ -65,6 +65,8 @@
     'interface\\minimap\\minimap-trackingborder': svg('<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e2a0"/><stop offset=".5" stop-color="#b08a3e"/><stop offset="1" stop-color="#5e4718"/></linearGradient></defs><circle cx="16.3" cy="15.4" r="12.6" fill="none" stroke="#120d05" stroke-width="5.5"/><circle cx="16.3" cy="15.4" r="12.6" fill="none" stroke="url(#g)" stroke-width="3.4"/>', '0 0 53 53'),
     'interface\\minimap\\ui-minimap-background': svg('<circle cx="16" cy="16" r="15.5" fill="#0b0b0b"/>'),
     'interface\\minimap\\ui-minimap-zoombutton-highlight': svg('<defs><radialGradient id="h"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".7" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="16" cy="16" r="16" fill="url(#h)"/>'),
+    // the sort arrow: a small gold arrow pointing down in the texture's left 9 of 16 pixels
+    'interface\\buttons\\ui-sortarrow': svg('<path d="M1.5 3h15L9 14z" fill="#ffd100" stroke="#3a2a00" stroke-width="1.2" stroke-linejoin="round"/>', '0 0 32 16" preserveAspectRatio="none'),
     'interface\\buttons\\ui-scrollbar-knob': svg('<defs><linearGradient id="k" x1="0" x2="1"><stop offset="0" stop-color="#9c8a62"/><stop offset=".5" stop-color="#e7d7a8"/><stop offset="1" stop-color="#7a6a46"/></linearGradient></defs><rect x="9" y="6" width="14" height="20" rx="4" fill="url(#k)" stroke="#1c160b" stroke-width="1.5"/>'),
     'interface\\questframe\\ui-questtitlehighlight': svg('<defs><linearGradient id="q" x1="0" x2="1"><stop offset="0" stop-color="#5a6fbf" stop-opacity="0"/><stop offset=".12" stop-color="#7e93e0" stop-opacity=".45"/><stop offset=".88" stop-color="#7e93e0" stop-opacity=".45"/><stop offset="1" stop-color="#5a6fbf" stop-opacity="0"/></linearGradient></defs><rect width="32" height="32" fill="url(#q)"/>', '0 0 32 32" preserveAspectRatio="none'),
   };
@@ -357,10 +359,14 @@
         const tc = n.tc;
         const isClass = typeof n.tex === 'string' && /ui-classes-circles/i.test(n.tex);
         if (tc && tc.length >= 4 && !isClass) {
-          const bw = n.w / (tc[1] - tc[0]), bh = n.h / (tc[3] - tc[2]);
+          // coordinates given right to left or bottom to top flip the picture, as in the game
+          const l = Math.min(tc[0], tc[1]), r = Math.max(tc[0], tc[1]), t = Math.min(tc[2], tc[3]), b = Math.max(tc[2], tc[3]);
+          const bw = n.w / (r - l), bh = n.h / (b - t);
           st.backgroundSize = `${bw}px ${bh}px`;
-          st.backgroundPosition = `${-tc[0] * bw}px ${-tc[2] * bh}px`;
-        } else { st.backgroundSize = '100% 100%'; st.backgroundPosition = ''; }
+          st.backgroundPosition = `${-l * bw}px ${-t * bh}px`;
+          const fx = tc[1] < tc[0], fy = tc[3] < tc[2];
+          st.transform = fx || fy ? `scale(${fx ? -1 : 1}, ${fy ? -1 : 1})` : '';
+        } else { st.backgroundSize = '100% 100%'; st.backgroundPosition = ''; st.transform = ''; }
         st.borderRadius = isClass ? '50%' : '';
       } else st.backgroundImage = '';
       st.filter = n.ds ? 'grayscale(1)' : '';

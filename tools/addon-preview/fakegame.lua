@@ -221,7 +221,11 @@ function FakeGame.newClient(o)
   function Frame.SetWordWrap(f, on) f._wrap = on and true or false end
   function Frame.SetSpacing(f, s) f._spacing = s end
   function Frame.GetStringWidth(f) return (measure(f._text or "", f._font, nil, f._spacing)) end
-  function Frame.GetStringHeight(f) local _, h = measure(f._text or "", f._font, nil, f._spacing) return h end
+  -- as the game: a line with a width and word wrap on (the default) is as tall as its wrapped text
+  function Frame.GetStringHeight(f)
+    local _, h = measure(f._text or "", f._font, f._wrap ~= false and f._w or nil, f._spacing)
+    return h
+  end
   function Frame.GetFontString(f) return rawget(f, "Text") or f end
   function Frame.GetTextWidth(f) local fs = rawget(f, "Text") or f return (measure(fs._text or "", fs._font, nil)) end
 
