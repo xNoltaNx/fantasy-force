@@ -2274,7 +2274,7 @@ ui.LOOKS = {
     detail = { fill = { 0.04, 0.03, 0.02, 0.78 }, edge = rgba(BRONZE, 1), band = { 0.34, 0.25, 0.08, 0.55 }, bandRule = rgba(BRONZE, 0.9) },
     headerBand = { 0, 0, 0, 0.5 }, headerRule = rgba(BRONZE, 0.7),
     stripe = { 1, 1, 1, 0.045 }, pick = rgba(GOLD, 0.16), pickBar = rgba(GOLD, 0.95),
-    heading = { band = rgba(GOLD, 0.1) }, group = { band = { 0, 0, 0, 0.35 } },
+    heading = { band = rgba(GOLD, 0.1) }, group = { band = { 0, 0, 0, 0.35 } }, sideHeading = { rule = rgba(BRONZE, 0.7) },
   },
   -- Lines: one open surface split by engraved gold lines; plain text column labels over a line; each heading
   -- underlined. The lightest touch.
@@ -2283,16 +2283,16 @@ ui.LOOKS = {
     headerRule = rgba(BRONZE, 0.8),
     detail = { bandRule = rgba(BRONZE, 0.8) },
     stripe = { 1, 1, 1, 0.035 }, pick = rgba(GOLD, 0.1), pickBar = rgba(GOLD, 0.95),
-    heading = { rule = rgba(BRONZE, 0.75) }, group = { rule = rgba(BRONZE, 0.4) },
+    heading = { rule = rgba(BRONZE, 0.75) }, group = { rule = rgba(BRONZE, 0.4) }, sideHeading = { rule = rgba(BRONZE, 0.75) },
   },
   -- Shaded zones: no edges, each area its own shade: the left list darkest, the middle list the window's own
   -- stone, the detail warmer and lighter. Headings and the column headers on dark strips.
   tones = {
     side = { fill = { 0, 0, 0, 0.62 } },
-    detail = { fill = { 0.42, 0.31, 0.16, 0.28 }, band = { 0, 0, 0, 0.45 } },
+    detail = { fill = { 0.46, 0.32, 0.13, 0.34 }, band = { 0, 0, 0, 0.45 } },
     headerBand = { 0, 0, 0, 0.55 },
     stripe = { 1, 1, 1, 0.045 }, pick = { 1, 1, 1, 0.12 }, pickBar = rgba(GOLD, 0.95),
-    heading = { band = { 0, 0, 0, 0.42 } }, group = { band = { 0, 0, 0, 0.3 } },
+    heading = { band = { 0, 0, 0, 0.42 } }, group = { band = { 0, 0, 0, 0.3 } }, sideHeading = { rule = rgba(BRONZE, 0.6) },
   },
 }
 function ui.look()
@@ -3344,7 +3344,7 @@ function ui.masterButton(w, i)
   if L then
     -- the look's hover and picked fill, and its band or underline for a group name
     ui.lookRow(b)
-    b.headMarks = ui.headingMarks(b, L.heading)
+    b.headMarks = ui.headingMarks(b, L.sideHeading)
     b.sel = b:CreateTexture(nil, "BACKGROUND")
   else
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
@@ -3548,12 +3548,13 @@ function ui.drawDetail(w, top, none)
   local L = d.measure and ui.look()
   local x, y = d.x, L and -54 or -50
   local avail = w.height - 30 + y -- the lines' room, in pixels
+  local aX = L and 60 or 54 -- column a's right edge, left of R (a look leaves room for "Has" beside "Wants")
   -- the text's left edge and width on a line whose buttons end at R
   local function textBox(spec, R)
     local btn = spec.button
     local bw = btn and (btn.icon and ui.DETAIL_ICON or btn.width or 58) or 0
     local tx = x + (spec.icon and 22 or 0)
-    local textRight = spec.a and (R - 54 - 34) or spec.b and (R - 22 - 34) or btn and (R - bw - 4) or (R + 2)
+    local textRight = spec.a and (R - aX - 34) or spec.b and (R - 22 - 34) or btn and (R - bw - 4) or (R + 2)
     return tx, textRight - tx
   end
   -- each line's height and the room above it (20 and none, but for a look's headings and wrapped lines)
@@ -3643,7 +3644,7 @@ function ui.drawDetail(w, top, none)
       l.text:SetText(spec.text or "")
       l.text:SetTextColor(gameColor(spec.head and "NORMAL" or spec.color or "HIGHLIGHT"))
       -- a and b right-aligned, leaving room on their right for an icon button
-      for _, col in ipairs({ { l.a, spec.a, R - 54 }, { l.b, spec.b, R - 22 } }) do
+      for _, col in ipairs({ { l.a, spec.a, R - aX }, { l.b, spec.b, R - 22 } }) do
         if col[2] then
           col[1]:ClearAllPoints()
           col[1]:SetPoint("TOPRIGHT", w.frame, "TOPLEFT", col[3], ly - 4)
