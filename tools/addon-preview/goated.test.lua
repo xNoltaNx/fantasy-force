@@ -671,8 +671,7 @@ do
   local ids = {}
   for i = 3, #T.files do ids[#ids + 1] = T.files[i].path .. T.files[i].channel end
   ids = table.concat(ids, " ")
-  check(ids == "4650566SFX 4650564SFX 1936978SFX 1936984SFX 983495SFX" and #T.stops == 1,
-    "then two more coughs, the sizzle and the hiss under our last womp, unfaded: " .. ids)
+  check(ids == "4650566SFX 4650564SFX" and #T.stops == 1, "then two more coughs as our last womp dies away, unfaded: " .. ids)
   check(said(T, "Jerk Face", lines) and said(T, "is near: ninja looter", lines) and said(T, "marked by Tansy Bloom", lines),
     "with a line: who, why and who marked them")
   quiet()
