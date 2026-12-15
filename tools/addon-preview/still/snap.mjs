@@ -1,0 +1,177 @@
+// The addon's real Lua in the preview's pretend game, without a browser: each scene opens a tab, a form or a panel and
+// saves the preview's own snapshot of every shown frame, texture and text, for draw.py to draw.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { SCENES } from './scenes.mjs';
+
+const require = createRequire(import.meta.url);
+const read = (p) => readFileSync(p, 'utf8');
+
+const EXTRA = `
+-- as on Forever: the game has neither roster column header template
+function P.forever()
+  local env = client.env
+  local make = env.CreateFrame
+  env.CreateFrame = function(kind, name, parent, tpl, ...)
+    if tpl == "WhoFrameColumnHeaderTemplate" or tpl == "GuildFrameColumnHeaderTemplate" then error("no such template") end
+    return make(kind, name, parent, tpl, ...)
+  end
+end
+-- a scene's own Lua, with the pretend game in reach
+function P.run(src)
+  local env = setmetatable({ client = client, ff = client.ns.ff, ui = client.ns.ff.ui, T = client.ns.tithe, F = client.ns.favors,
+    panel = client.ns.ff.panel, views = client.ns.ff.views, Fake = FakeGame, now = HOST_time(), P = P }, { __index = _G })
+  local fn, err = load(src, "@scene", "t", env)
+  if not fn then error(err) end
+  fn()
+end
+`;
+
+// ---- text measuring, as preview.js's measure, with the game font's own widths (widths.py)
+const FONTS = {
+  GameFontNormal: [12], GameFontHighlight: [12], GameFontDisable: [12],
+  GameFontNormalSmall: [10], GameFontHighlightSmall: [10], GameFontDisableSmall: [10],
+  GameFontNormalLarge: [16], GameFontHighlightLarge: [16], ChatFontNormal: [14, true],
+  NumberFontNormal: [13, true], NumberFontNormalSmall: [11, true],
+};
+const WIDE = 1.05; // the game spaces letters on whole pixels: 1.05 times the font's widths on a real screenshot
+
+function measurer(widths) {
+  const fontOf = (name) => FONTS[name] || FONTS.GameFontNormal;
+  const textWidth = (s, font) => {
+    const [size, chat] = fontOf(font), table = widths[chat ? 'chat' : 'friz'];
+    let w = 0;
+    for (const ch of s) w += table[ch.codePointAt(0)] ?? table[63] ?? 50;
+    return (w * size * (chat ? 1 : WIDE)) / 100;
+  };
+  const plainLines = (text, size) => {
+    const lines = [{ s: '', extra: 0 }];
+    const s = String(text);
+    let i = 0;
+    while (i < s.length) {
+      const ch = s[i], cur = lines[lines.length - 1];
+      if (ch === '|') {
+        const n = s[i + 1];
+        if (n === '|') { cur.s += '|'; i += 2; continue; }
+        if (n === 'c' && /^[0-9a-fA-F]{8}$/.test(s.substr(i + 2, 8))) { i += 10; continue; }
+        if (n === 'r' || n === 'h') { i += 2; continue; }
+        if (n === 'H') { const e = s.indexOf('|h', i + 2); if (e > 0) { i = e + 2; continue; } }
+        if (n === 'n') { lines.push({ s: '', extra: 0 }); i += 2; continue; }
+        if (n === 'T') {
+          const e = s.indexOf('|t', i + 2);
+          if (e > 0) { const p = s.slice(i + 2, e).split(':'); cur.extra += (+p[2] || +p[1] || size); i = e + 2; continue; }
+        }
+      }
+      if (ch === '\n') { lines.push({ s: '', extra: 0 }); i++; continue; }
+      cur.s += ch; i++;
+    }
+    return lines;
+  };
+  return (text, font, wrap, spacing) => {
+    const size = fontOf(font)[0], lh = Math.round(size * 1.25) + (spacing || 0);
+    let w = 0, count = 0;
+    for (const line of plainLines(text, size)) {
+      const lw = textWidth(line.s, font) + line.extra;
+      if (wrap > 0 && lw > wrap) {
+        let cur = 0, n = 1;
+        for (const word of line.s.split(/(\s+)/)) {
+          const ww = textWidth(word, font);
+          if (cur > 0 && cur + ww > wrap && word.trim()) { n++; cur = ww; } else cur += ww;
+        }
+        count += n; w = Math.max(w, wrap);
+      } else { count += 1; w = Math.max(w, lw); }
+    }
+    return [Math.ceil(w), count * lh];
+  };
+}
+
+const SCREEN_W = 1440, SCREEN_H = 870;
+const TABS = { '/ff bank': 'Bank', '/ff crafts': 'Crafting', '/ff guild': 'Guild', '/ff tithe': 'Tithe', '/ff marked': 'Marked', '/ff site': 'Website', '/ff options': 'Options' };
+
+// Snapshots the named scenes of the addon in `root` into `out`. widths: { friz, chat } advance widths at 100 px.
+// Returns [{ name, snap, errors }].
+export function snapScenes(root, names, widths, out) {
+  const { lua, lauxlib, lualib, to_luastring } = require('fengari');
+  const addon = join(root, 'addon', 'FantasyForce');
+  const prev = join(root, 'tools', 'addon-preview');
+  const files = read(join(addon, 'FantasyForce.toc')).split(/\r?\n/).map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#') && /\.lua$/i.test(l));
+  const sources = files.map((f) => read(join(addon, f)));
+  const preview = read(join(prev, 'preview.lua'));
+  const tint = 'if f._backdrop then n.bd =';
+  if (!preview.includes(tint)) console.log('note: preview.lua changed; popup edges are drawn untinted');
+  const luaSrc = {
+    fakegame: read(join(prev, 'fakegame.lua')), world: read(join(prev, 'world.lua')),
+    preview: preview.replace(tint, 'n.bdb = f._backdropBorder ' + tint) + EXTRA,
+  };
+  const measure = measurer(widths);
+
+  return names.map((name) => {
+    const [cmd, src, at] = SCENES[name];
+    const errors = [];
+    const t0 = Date.now();
+    let skew = 0; // seconds the scene's clock is ahead, to let timers run
+
+    const L = lauxlib.luaL_newstate();
+    lualib.luaL_openlibs(L);
+    const host = (n, fn) => { lua.lua_pushcfunction(L, fn); lua.lua_setglobal(L, to_luastring(n)); };
+    host('HOST_measure', (S) => {
+      const r = measure(lua.lua_tojsstring(S, 1), lua.lua_tojsstring(S, 2), lua.lua_tonumber(S, 3) || 0, lua.lua_tonumber(S, 4) || 0);
+      lua.lua_pushnumber(S, r[0]); lua.lua_pushnumber(S, r[1]);
+      return 2;
+    });
+    host('HOST_now', (S) => { lua.lua_pushnumber(S, (Date.now() - t0) / 1000 + skew); return 1; });
+    host('HOST_time', (S) => { lua.lua_pushinteger(S, Math.floor(Date.now() / 1000 + skew)); return 1; });
+    const setStr = (k, v) => { lua.lua_pushstring(L, to_luastring(v)); lua.lua_setglobal(L, to_luastring(k)); };
+    const setList = (k, list) => {
+      lua.lua_newtable(L);
+      list.forEach((s, i) => { lua.lua_pushstring(L, to_luastring(s)); lua.lua_rawseti(L, -2, i + 1); });
+      lua.lua_setglobal(L, to_luastring(k));
+    };
+    setStr('FAKEGAME_SRC', luaSrc.fakegame);
+    setStr('WORLD_SRC', luaSrc.world);
+    setList('ADDON_FILES', files);
+    setList('ADDON_SOURCES', sources);
+    if (lauxlib.luaL_loadbuffer(L, to_luastring(luaSrc.preview), null, to_luastring('@preview.lua')) !== lua.LUA_OK
+      || lua.lua_pcall(L, 0, 0, 0) !== lua.LUA_OK) throw new Error(lua.lua_tojsstring(L, -1));
+
+    // preview.lua's PREVIEW_CALL; the game's reply is JSON, with any Lua errors in it
+    const call = (fn, ...args) => {
+      lua.lua_getglobal(L, to_luastring('PREVIEW_CALL'));
+      for (const a of [fn, ...args]) {
+        if (typeof a === 'number') lua.lua_pushnumber(L, a);
+        else if (typeof a === 'boolean') lua.lua_pushboolean(L, a);
+        else lua.lua_pushstring(L, to_luastring(String(a)));
+      }
+      const status = lua.lua_pcall(L, args.length + 1, 1, 0);
+      const res = lua.lua_tojsstring(L, -1);
+      lua.lua_pop(L, 1);
+      if (status !== lua.LUA_OK) { errors.push(res); return null; }
+      if (!res) return null;
+      const j = JSON.parse(res);
+      for (const e of j.errors || []) errors.push(e);
+      return j;
+    };
+
+    call('start', 'Orc', true, false, 'full', '', '', '', SCREEN_W, SCREEN_H);
+    call('forever');
+    call('chat', cmd, 'SAY', '');
+    if (src) call('run', src);
+    for (let i = 0; i < 6; i++) { skew += 1; call('tick'); }
+    // the pretend guild's craft notices, which would lie over the window
+    call('run', `for i = 1, 6 do for _, n in ipairs({ "FantasyForceToast" .. i, "FantasyForceToastMore" }) do
+      local f = client.env[n] if f and f.Hide then f:Hide() end end end`);
+    if (at) call('run', `_G.SCENE_CROP = (${at})._id`); // the frame to crop to
+    const snap = call('snapshot') || { nodes: [] };
+    if (at) {
+      lua.lua_getglobal(L, to_luastring('SCENE_CROP'));
+      snap.crop = lua.lua_tonumber(L, -1);
+      lua.lua_pop(L, 1);
+    }
+    snap.tab = TABS[cmd];
+    lua.lua_close(L);
+    if (out) writeFileSync(join(out, `${name}.json`), JSON.stringify(snap));
+    return { name, snap, errors: [...new Set(errors)] };
+  });
+}

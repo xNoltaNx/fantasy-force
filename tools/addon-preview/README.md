@@ -1,0 +1,33 @@
+# Seeing the addon without the game
+
+Two ways, both running the addon's real Lua against the pretend game (`fakegame.lua`, `world.lua`).
+
+## Still pictures, no browser (`still/`)
+
+Run from the repo or a worktree; it draws every tab, form and panel, a contact sheet (`sheet.png`), and prints every
+text under 4.5 to 1:
+
+```
+node tools/addon-preview/still/still.mjs <repo or worktree> <out folder>            # all scenes
+node tools/addon-preview/still/still.mjs <repo or worktree> <out folder> tithe,bank  # some (names: still/scenes.mjs)
+```
+
+**Use it** to see or show how a tab looks, to compare before and after, and to check contrast. It needs no browser slot
+and little memory. **Use the browser preview** (below) to click about, scroll, hover (tooltips, highlights), type, or
+watch anything move. Neither is the game: check there what only it can say.
+
+- **Python with Pillow:** Proofer's (`E:\Proofer\Proofer\backend\.venv`) unless `--python <path>`.
+- **The game's art:** textures, icons and fonts are read (read only) from the installed game, `E:\Games\World of
+  Warcraft` unless `--game <folder>`, into `node_modules\.cache\addon-preview-still\game\` (`--cache` moves it). It is
+  Blizzard's: it never goes in git. What can't be read is listed with the path to put it at, and a plain stand-in is
+  drawn (flat blocks for textures, Arial for the fonts).
+- **The window round each tab** is a real screenshot of it, `window.png` in the same cache (or `--frame <png>`): the
+  Director's, on the Tithe tab at their window size, copied from Scratch the first time. Only the middle of the window
+  is the addon's Lua then, so **to see a change to the title, header or tabs, add `--plain`**, which draws the whole
+  window from the addon (plain frame and tabs). Without a screenshot it is drawn that way too.
+- **A new view** in the addon gets a scene in `still/scenes.mjs`; a new game template gets a stand-in in
+  `still/draw.py`'s `draw_frame`.
+
+## In a browser
+
+`npm run addon-preview` builds `tools/addon-preview/dist/index.html`, which opens straight from the folder.
