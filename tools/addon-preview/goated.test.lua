@@ -295,11 +295,15 @@ check(A.db().goated["pip swiftwind"].state == "cleared" and A.db().toxic["pip sw
 run(10)
 check(B.db().goated["pip swiftwind"].state == "cleared", "for the guild")
 
--- the header's goat button marks the target
+-- the header's goat icon filters the list and marks nobody; the key binding marks
 setTarget(A, { name = "Bo Reed", class = "ROGUE", level = 20, guid = "Player-1-O" })
 check(view.goatButton, "a goat button in the header")
 FakeGame.click(A, view.goatButton)
-check(A.db().goated["bo reed"] and A.db().goated["bo reed"].state == "goated", "marks the target")
+check(not A.db().goated["bo reed"], "the header icon marks nobody")
+for _, d in ipairs(view.items) do check(not d.toxic and not d.mark, "only GOATED listed: " .. names()) end
+FakeGame.click(A, view.goatButton)
+A.env.FantasyForce_MarkGoated()
+check(A.db().goated["bo reed"] and A.db().goated["bo reed"].state == "goated", "the key marks the target")
 
 -- anyone may clear
 run(10)

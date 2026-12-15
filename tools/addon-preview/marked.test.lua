@@ -238,19 +238,130 @@ A.shift = nil
 check(A.db().kos["sneaky stabsworth"].state == "kos", "a shift-right-click clears nothing")
 check(not view.footer._text:find("Shift", 1, true), "and the footer doesn't speak of one: " .. view.footer._text)
 
--- the header's icon buttons
-local skull, tox = view.markButton, view.toxicButton
+-- ------------------------------------------- the header's icons filter the list --
+hit(A, "Player-1-V", "Vex Vandal", "Rogue", "Human")
+run(2)
+A.slash("toxic Loud Mouth - spams trade")
+A.slash("goat Good Egg - healed us")
+A.slash("kos Bad Apple - ganker")
+run(2)
+A.ns.ff.panel.open("Kos")
+
+local skull, tox, gold = view.markButton, view.toxicButton, view.goatButton
 check(skull.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\Kos"
-  and tox.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\Toxic", "Mark target and Mark toxic are icons")
-check(not skull:IsEnabled() and not tox:IsEnabled() and skull.icon._desaturated, "greyed with no target")
+  and tox.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\Toxic"
+  and gold.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\Goat", "three icons")
+
+local function headings()
+  local out = {}
+  for _, d in ipairs(view.items) do
+    if d.header then out[#out + 1] = d.cat end
+  end
+  return table.concat(out, ",")
+end
+local ALL = "Attacked you,Kill on sight,Toxic,GOATED"
+local function lit(b) return b.on and b.glow:IsShown() and b.icon._alpha == 1 end
+local function dim(b) return not b.on and not b.glow:IsShown() and b.icon._alpha < 1 and not b.icon._desaturated end
+local function tip(b)
+  b._scripts.OnEnter(b)
+  return tostring(A.tooltip._text) .. "|" .. FakeGame.serialize(A.tooltip._lines or {})
+end
+
+check(headings() == ALL, "none picked shows all: " .. headings())
+check(skull:IsEnabled() and tox:IsEnabled() and gold:IsEnabled(), "clickable with no target")
+check(dim(skull) and dim(tox) and dim(gold), "none picked: all dim, none greyed")
+check(tip(gold):find("^GOATED|") and tip(gold):find("Show only GOATED players. Click again to show all.", 1, true),
+  "the tooltip names the filter and the click: " .. tip(gold))
+check(tip(skull):find("^Kill on sight|") and tip(skull):find("who attacked you", 1, true), "the skull's: " .. tip(skull))
+check(tip(tox):find("^Toxic|") and tip(tox):find("Show only toxic players.", 1, true), "toxic's: " .. tip(tox))
+
+-- marking is the other controls' job now: a click marks nobody
 setTarget(A, { name = "Itz Shifty", class = "DRUID", race = "Night Elf", level = 32, guid = "Player-1-S" })
-check(skull:IsEnabled() and tox:IsEnabled() and not skull.icon._desaturated, "lit with a player targeted")
-skull._scripts.OnEnter(skull)
-check(A.tooltip._text == "Mark target kill on sight", "with a tooltip: " .. tostring(A.tooltip._text))
+FakeGame.click(A, gold)
+check(not A.db().goated["itz shifty"] and not A.db().kos["itz shifty"], "a header icon marks nobody")
+check(headings() == "GOATED", "one picked: " .. headings())
+check(lit(gold) and dim(skull) and dim(tox), "the picked one is lit and ringed")
+check(view.footer._text:find("Showing GOATED only", 1, true), "the footer says so: " .. view.footer._text)
+check(paneHas("Good Egg"), "the pane follows the list:\n" .. pane())
+
+FakeGame.click(A, tox)
+check(headings() == "Toxic,GOATED", "two picked: " .. headings())
+check(view.footer._text:find("Showing toxic and GOATED only", 1, true), "both in the footer: " .. view.footer._text)
+
+FakeGame.click(A, gold)
+FakeGame.click(A, tox)
+check(headings() == ALL, "none picked again: " .. headings())
+check(not view.footer._text:find("Showing", 1, true), "no filter in the footer: " .. view.footer._text)
+
 FakeGame.click(A, skull)
-check(A.db().kos["itz shifty"].state == "kos", "and they mark")
+check(headings() == "Attacked you,Kill on sight", "attackers go with the skull: " .. headings())
+check(view.footer._text:find("Showing attackers and kill on sight only", 1, true), "said: " .. view.footer._text)
+FakeGame.click(A, gold)
+check(headings() == "Attacked you,Kill on sight,GOATED", "skull and goat: " .. headings())
 setTarget(A, nil)
-check(not skull:IsEnabled(), "grey again when the target's gone")
+
+-- kept across a reload
+local R = mk("Azujin Rimetusk", "SHAMAN", "Player-1-A", { db = A.db(), sendAddon = function() return 0 end })
+clients[#clients] = nil
+R.fire("PLAYER_LOGIN")
+R.slash("marked")
+local rview = R.ns.ff.views.Kos
+check(lit(rview.markButton) and lit(rview.goatButton) and dim(rview.toxicButton), "the filters are kept over a reload")
+for _, d in ipairs(rview.items) do check(not d.toxic, "still filtered") end
+FakeGame.click(A, skull)
+FakeGame.click(A, gold)
+check(not next(A.db().windows.kosFilters or {}), "and none is kept as none")
+
+-- what a filtered list says when it's empty
+local E = mk("Azujin Rimetusk", "SHAMAN", "Player-1-A", { db = {}, sendAddon = function() return 0 end })
+clients[#clients] = nil
+E.fire("PLAYER_LOGIN")
+E.slash("marked")
+local eview = E.ns.ff.views.Kos
+FakeGame.click(E, eview.goatButton)
+check(eview.empty._text:find("Showing GOATED only", 1, true) and eview.empty._text:find("/ff goat", 1, true),
+  "an empty filter says what it shows: " .. eview.empty._text)
+check(eview.footer._text:find("Showing GOATED only", 1, true), "footer too")
+
+-- the controller: our own buttons, nothing of the game's touched
+local P = mk("Azujin Rimetusk", "SHAMAN", "Player-1-A", { db = {}, sendAddon = function() return 0 end, gamepad = true })
+clients[#clients] = nil
+P.fire("PLAYER_LOGIN")
+P.slash("goat Good Egg")
+P.slash("toxic Loud Mouth")
+P.slash("marked")
+local pview = P.ns.ff.views.Kos
+local hooks, taints, specials = #P.hooks, #P.taint, #P.env.UISpecialFrames
+FakeGame.click(P, pview.goatButton)
+FakeGame.click(P, pview.toxicButton)
+FakeGame.click(P, pview.goatButton)
+check(lit(pview.toxicButton) and dim(pview.goatButton), "the controller cursor's click filters")
+check(#P.hooks == hooks and #P.taint == taints and #P.env.UISpecialFrames == specials
+  and #FakeGame.tainted(P) == 0, "nothing tainting: " .. table.concat(FakeGame.tainted(P), ", "))
+
+-- a player marked from the pane, or opened for a reason, is listed even when the filter left their list out
+hit(P, "Player-1-W", "Wild Jab", "Rogue", "Human")
+run(2)
+FakeGame.click(P, pview.toxicButton)
+FakeGame.click(P, pview.markButton)
+for _, r in ipairs(pview.rows) do
+  if r._shown and r.data and r.data.attacker then FakeGame.click(P, r) break end
+end
+for _, l in ipairs(pview.detail.lines) do
+  local b = l.button
+  if b and b._shown and b.spec and b.spec.label == "Mark toxic" then FakeGame.click(P, b) break end
+end
+check(pview.pick == "t:wild jab" and lit(pview.toxicButton) and lit(pview.markButton),
+  "marking from the pane adds that list to the filter: " .. tostring(pview.pick))
+FakeGame.click(P, pview.toxicButton)
+P.ns.ff.kos.editReason(P.ns.ff.goat, P.ns.ff.goat.find("Good Egg"))
+check(pview.pick == "g:good egg" and lit(pview.goatButton), "so does Add a reason: " .. tostring(pview.pick))
+
+-- the other ways to mark still do
+setTarget(A, { name = "Itz Shifty", class = "DRUID", race = "Night Elf", level = 32, guid = "Player-1-S" })
+A.env.FantasyForce_MarkTarget()
+check(A.db().kos["itz shifty"].state == "kos", "the key binding marks")
+setTarget(A, nil)
 
 -- ------------------------------------------------ kill on sight is for enemies --
 local FRIEND = { name = "Kind Soul", class = "PRIEST", race = "Human", level = 20, guid = "Player-1-K", friendly = true }
@@ -262,9 +373,6 @@ check(A.db().kos["kind soul"] == nil and A.ns.ff.panel.current == "Kos",
   "/ff kos with a friendly target opens the Marked tab")
 A.slash("kos - ran off")
 check(A.db().kos["kind soul"] == nil and said(A, "Kind Soul isn't an enemy.", from), "a reason doesn't force it")
-from = #A.chat + 1
-FakeGame.click(A, skull)
-check(A.db().kos["kind soul"] == nil and said(A, "Kind Soul isn't an enemy.", from), "nor the button")
 from = #A.chat + 1
 A.env.FantasyForce_MarkTarget()
 check(A.db().kos["kind soul"] == nil and said(A, "Kind Soul isn't an enemy.", from), "nor the key")
