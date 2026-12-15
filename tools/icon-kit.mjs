@@ -1,6 +1,6 @@
-// The shared pieces of the addon's drawn marks (make-kos-icon.mjs, make-toxic-icon.mjs): shapes on a 64x64 grid,
-// rendering with 4x4 supersampling, and the TGA (what the game reads) and PNG writers, plus a preview sheet that
-// shows each mark large and at the sizes the game shows it.
+// The shared pieces of the addon's drawn marks (make-kos-icon.mjs, make-toxic-icon.mjs, make-favor-fx.mjs): shapes
+// on a 64x64 grid, rendering with 4x4 supersampling (and painting any size), and the TGA (what the game reads) and
+// PNG writers, plus a preview sheet that shows each mark large and at the sizes the game shows it.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -50,20 +50,47 @@ export function render(size, sample) {
   return px;
 }
 
-// TGA: BGRA, rows bottom-up, as the addon's other TGAs. rgba is SIZE x SIZE.
-export function tga(rgba) {
-  const px = Buffer.alloc(SIZE * SIZE * 4);
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) {
-      const from = (y * SIZE + x) * 4;
-      const to = ((SIZE - 1 - y) * SIZE + x) * 4;
+// A picture w x h px from f(nx, ny, x, y) -> [r, g, b, a] in 0..1, straight alpha (nx, ny run 0..1 across it; x, y
+// in px), supersampled ss x ss: straight-alpha RGBA, rows top-down. Where a pixel is clear its colour is still what
+// f said (not black), so the game's filtering leaves no dark fringe at soft edges.
+export function paint(w, h, f, ss = SS) {
+  const px = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0, a = 0, ur = 0, ug = 0, ub = 0;
+      for (let sy = 0; sy < ss; sy++) {
+        for (let sx = 0; sx < ss; sx++) {
+          const fx = x + (sx + 0.5) / ss, fy = y + (sy + 0.5) / ss;
+          const [cr, cg, cb, ca] = f(fx / w, fy / h, fx, fy);
+          r += cr * ca; g += cg * ca; b += cb * ca; a += ca;
+          ur += cr; ug += cg; ub += cb;
+        }
+      }
+      const n = ss * ss, i = (y * w + x) * 4;
+      const c = a > 1e-6 ? [r / a, g / a, b / a] : [ur / n, ug / n, ub / n];
+      px[i] = Math.round(Math.max(0, Math.min(1, c[0])) * 255);
+      px[i + 1] = Math.round(Math.max(0, Math.min(1, c[1])) * 255);
+      px[i + 2] = Math.round(Math.max(0, Math.min(1, c[2])) * 255);
+      px[i + 3] = Math.round(Math.max(0, Math.min(1, a / n)) * 255);
+    }
+  }
+  return px;
+}
+
+// TGA: BGRA, rows bottom-up, as the addon's other TGAs. rgba is w x h (SIZE x SIZE unless said).
+export function tga(rgba, w = SIZE, h = w) {
+  const px = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const from = (y * w + x) * 4;
+      const to = ((h - 1 - y) * w + x) * 4;
       px[to] = rgba[from + 2]; px[to + 1] = rgba[from + 1]; px[to + 2] = rgba[from]; px[to + 3] = rgba[from + 3];
     }
   }
   const header = Buffer.alloc(18);
   header[2] = 2; // uncompressed true colour
-  header.writeUInt16LE(SIZE, 12);
-  header.writeUInt16LE(SIZE, 14);
+  header.writeUInt16LE(w, 12);
+  header.writeUInt16LE(h, 14);
   header[16] = 32;
   header[17] = 8; // 8 alpha bits, bottom-left origin (like Icon.tga)
   return Buffer.concat([header, px]);
