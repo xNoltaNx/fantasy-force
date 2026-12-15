@@ -775,6 +775,13 @@ local bombs = claimed(Ask, Make, 10514, 10)
 made(Make, bombs)
 local f = toast(Ask, bombs)
 check(f and thankShown(f), "the asker's made-it notice has Thank")
+do -- along the top: the title, Thank, Open, none over another
+  local tl = FakeGame.rect(Ask, f.title)
+  local l, _, w = FakeGame.rect(Ask, f.thank)
+  local ol = FakeGame.rect(Ask, f.open)
+  local titleEnd = tl + f.title:GetStringWidth()
+  check(titleEnd <= l and l + w <= ol, "Thank fits between the title and Open: " .. titleEnd .. " | " .. l .. " " .. w .. " | " .. ol)
+end
 check(said(Ask, "Azujin Rimetusk made your Mithril Frag Bomb. Thank them: /ff crafts"), "and the chat line says so")
 check(not said(Make, "Thank them") and not Make.ns.ff.asks.canThank(bombs), "the crafter never sees Thank")
 check(not thankShown(toast(Make, bombs)), "not even on a notice")
