@@ -23,7 +23,9 @@ local floor = math.floor
 local F = {
   ICON = "Interface\\AddOns\\FantasyForce\\Media\\Favor",
   DISC = { 0.156, 0.844, 0.102, 0.789 }, -- the coin's disc in its texture (the counter's icon)
-  BATCH_QUIET = 1, BATCH_MAX = 5,  -- awards arriving within a second of each other play as one moment (5 s at most)
+  -- awards arriving within 2 s of each other play as one moment (8 s at most): a busy send queue sends about one
+  -- message a second, so awards sent together can come that far apart
+  BATCH_QUIET = 2, BATCH_MAX = 8,
   HOLD_MIN = 3, HOLD_MAX = 120,    -- at login: held until the login sync settles (3 s at least, 2 minutes at most)
   pending = {}, holding = true, version = 0, seq = 0,
 }
@@ -99,6 +101,15 @@ function F.total(name)
 end
 
 function F.rankOf(total) return Sync.favorRank(total) end
+
+-- "1 Force Favor", "47 Force Favors".
+function F.count(n) return n .. (n == 1 and " Force Favor" or " Force Favors") end
+
+-- A texture showing the coin's disc (the counter's icon).
+function F.coinTexture(tex)
+  tex:SetTexture(F.ICON)
+  try(tex.SetTexCoord, tex, F.DISC[1], F.DISC[2], F.DISC[3], F.DISC[4])
+end
 
 -- --------------------------------------------------------------- awards --
 
@@ -194,7 +205,7 @@ function F.flush()
   local gold = gameColor("NORMAL", true)
   for _, r in ipairs(list) do
     moment.awards[#moment.awards + 1] = { n = r.n, line = r.line }
-    print_(gold .. "+" .. r.n .. (r.n == 1 and " Force Favor" or " Force Favors") .. ":|r " .. r.line)
+    print_(gold .. "+" .. F.count(r.n) .. ":|r " .. r.line)
   end
   if moment.rank then print_("new rank: " .. gold .. moment.rank .. "|r.") end
   if ns.favorsFx and type(ns.favorsFx.play) == "function" then pcall(ns.favorsFx.play, moment) end
@@ -244,7 +255,7 @@ function F.give(name, n, reason)
   if F.samePlayer(name, readName()) then return "Force Favors are for someone else's deeds." end
   local r = F.award("officer", name, n, "Honoured by " .. readName() .. " for " .. reason .. ".")
   if not r then return "that award didn't go through." end
-  return "you honoured " .. name .. " with " .. n .. (n == 1 and " Force Favor." or " Force Favors.")
+  return "you honoured " .. name .. " with " .. F.count(n) .. "."
 end
 
 F.KILL_EVERY = 3600 -- a marked player pays once an hour
@@ -355,6 +366,7 @@ end
 
 -- The mailbox opened: what its tithe mails and the bags hold now.
 function F.mailOpened()
+  if F.mail then F.settleMail() end -- the last visit's, still settling
   F.mail = { counts = F.readInbox(), bags = F.bagCounts(), base = {}, pending = {}, have = {}, got = {} }
 end
 
@@ -362,7 +374,7 @@ end
 -- in the bags (F.settleMail, once the mailbox goes quiet).
 function F.mailChanged()
   local m = F.mail
-  if not m then return end
+  if not m or m.closed then return end
   local counts, own = F.readInbox(), initDB().characters
   for sender, items in pairs(m.counts) do
     for item, n in pairs(items) do
@@ -390,16 +402,19 @@ end
 -- What was taken and reached the bags is credited, in the order it was taken.
 function F.settleMail()
   local m = F.mail
-  if not m or #m.pending == 0 then return end
-  local live = F.bagCounts()
-  local room = {}
-  for item, base in pairs(m.base) do room[item] = math.max(0, num(live[item], 0) - base) end
-  for _, p in ipairs(m.pending) do
-    local got = math.min(p.n, room[p.item] or 0)
-    room[p.item] = (room[p.item] or 0) - got
-    if got > 0 then F.creditMail(m, p, got) end
+  if not m then return end
+  if #m.pending > 0 then
+    local live = F.bagCounts()
+    local room = {}
+    for item, base in pairs(m.base) do room[item] = math.max(0, num(live[item], 0) - base) end
+    for _, p in ipairs(m.pending) do
+      local got = math.min(p.n, room[p.item] or 0)
+      room[p.item] = (room[p.item] or 0) - got
+      if got > 0 then F.creditMail(m, p, got) end
+    end
+    m.pending, m.base, m.bags = {}, {}, live
   end
-  m.pending, m.base, m.bags = {}, {}, live
+  if m.closed then F.mail = nil end
 end
 
 function F.creditMail(m, p, got)
@@ -421,9 +436,12 @@ function F.creditMail(m, p, got)
   if F.award("mail", p.sender, n, line) then st.mails[key] = now end
 end
 
+-- The mailbox closed: what was taken settles once the bags catch up (the server can be a moment behind).
 function F.mailClosed()
-  F.settleMail()
-  F.mail = nil
+  local m = F.mail
+  if not m then return end
+  m.closed = true
+  if #m.pending == 0 then F.mail = nil else F.settleSoon() end
 end
 
 -- Whether a name is a guild member's: on the roster, or a character a guildmate's addon shares.
@@ -439,9 +457,11 @@ end
 -- Once a week, after the US weekly reset (Tuesday 15:00 UTC), one online officer's addon heralds last week's top
 -- three in guild chat. Each officer's addon looks every few minutes (from 2 minutes after login, once the login sync
 -- is in); the first to find the week unclaimed waits a random moment, claims it (shared: @herald), and posts only if
--- its claim still stands a little later: the first claim wins (Sync.storeHerald), and an addon holding the winning
--- claim passes it on when it hears a later one, so an officer who missed it stands down. With no officer online it
--- waits for one. An officer can switch it off (and on) for the whole guild (shared: @settings).
+-- its claim still stands a little after it went out: the first claim wins (Sync.storeHerald), a claim heard while
+-- ours still waits in the send queue wins over ours, and an addon holding the winning claim passes it on when it
+-- hears a later one, so an officer who missed it stands down. A claim not yet heralded when its officer reloads is
+-- heralded after. With no officer online it waits for one. An officer can switch it off (and on) for the whole guild
+-- (shared: @settings).
 
 F.HERALD_EVERY, F.HERALD_SETTLE, F.HERALD_KEEP = 300, 20, 12 -- look every 5 min; post 20 s after claiming; keep 12 weeks
 
@@ -506,10 +526,18 @@ function F.settingsArrived(updated, body)
   F.changed()
 end
 
--- A claim on a week arrived: kept when it's the first; when it isn't, ours (the first) is passed on.
+-- A claim on a week arrived: kept when it's the first; when it isn't, ours (the first) is passed on. While our own
+-- claim still waits in the send queue, theirs went out first: it stands, and ours is taken back.
 function F.heraldArrived(week, c)
   local st = F.store()
   if not c or num(week, 0) <= 0 then return end
+  local pend = F.heraldClaim
+  if pend and pend.week == week and not pend.sent and x.unqueue("F", "@herald", week) then
+    F.heraldClaim, F.heraldBusy = nil, nil
+    st.heralds[week] = nil
+    Sync.storeHerald(st.heralds, week, c)
+    return
+  end
   if not Sync.storeHerald(st.heralds, week, c) then
     local mineNow = st.heralds[week]
     if mineNow and (mineNow.by ~= c.by or mineNow.at ~= c.at) then
@@ -518,32 +546,43 @@ function F.heraldArrived(week, c)
   end
 end
 
--- Every few minutes: is there a week to herald, and is this the officer's addon to do it?
+-- Every few minutes: is there a week to herald, and is this the officer's addon to do it? Its own claim from before a
+-- reload, not yet heralded, goes out again.
 function F.heraldTry()
-  if F.heraldBusy or not x.isOfficer() or not F.heraldOn() or x.myGuild() == "" then return end
+  if (F.heraldBusy and time() - F.heraldBusy < 600) or not x.isOfficer() or not F.heraldOn() or x.myGuild() == "" then
+    return
+  end
   local now, st = time(), F.store()
   if now - num(F.loginAt, now) < 120 then return end
   local week = Sync.weekStart(now)
-  if st.heralds[week] then return end
-  local top = F.top(week - Sync.WEEK, week, 3)
-  if #top == 0 then return end
-  F.heraldBusy = true
-  after(x.rand(1, 30), function()
-    if st.heralds[week] or not F.heraldOn() then
-      F.heraldBusy = false
+  local held = st.heralds[week]
+  if held and (held.by ~= readName() or held.posted) then return end
+  if #F.top(week - Sync.WEEK, week, 3) == 0 then return end
+  F.heraldBusy = now
+  after(held and 0 or x.rand(1, 30), function()
+    if st.heralds[week] ~= held or not F.heraldOn() then
+      F.heraldBusy = nil
       return
     end
-    local claim = { by = readName(), at = time() }
+    -- in whole seconds, as it travels: our own claim passed back to us is the same one, not an earlier one
+    local claim = held or { by = readName(), at = floor(time()) }
     Sync.storeHerald(st.heralds, week, claim)
-    x.enqueue("F", "@herald", week, Sync.encodeHerald(claim), 0, false)
-    after(F.HERALD_SETTLE, function()
-      F.heraldBusy = false
-      local c = st.heralds[week]
-      if not c or c.by ~= readName() or c.posted or not F.heraldOn() then return end
-      c.posted = true
-      local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-      try(send, F.heraldText(F.top(week - Sync.WEEK, week, 3)), "GUILD")
-    end)
+    F.heraldClaim = { week = week }
+    x.enqueue("F", "@herald", week, Sync.encodeHerald(claim), 0, false, function() F.heraldSent(week, claim) end)
+  end)
+end
+
+-- Our claim went out: the herald follows a little later, if the claim still stands (the wait starts now, not when
+-- it was queued, so others have heard it).
+function F.heraldSent(week, claim)
+  if F.heraldClaim and F.heraldClaim.week == week then F.heraldClaim.sent = true end
+  after(F.HERALD_SETTLE, function()
+    F.heraldBusy, F.heraldClaim = nil, nil
+    local c = F.store().heralds[week]
+    if not c or c.by ~= claim.by or c.at ~= claim.at or c.posted or not F.heraldOn() then return end
+    c.posted = true
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    try(send, F.heraldText(F.top(week - Sync.WEEK, week, 3)), "GUILD")
   end)
 end
 
@@ -576,15 +615,13 @@ function F.makeCounter(f)
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetSize(18, 18)
   b.icon:SetPoint("LEFT", b, "LEFT", 0, 0)
-  b.icon:SetTexture(F.ICON)
-  try(b.icon.SetTexCoord, b.icon, F.DISC[1], F.DISC[2], F.DISC[3], F.DISC[4])
+  F.coinTexture(b.icon)
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
   b.text:SetJustifyH("LEFT")
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints(b.icon)
-  hl:SetTexture(F.ICON)
-  try(hl.SetTexCoord, hl, F.DISC[1], F.DISC[2], F.DISC[3], F.DISC[4])
+  F.coinTexture(hl)
   try(hl.SetBlendMode, hl, "ADD")
   b:SetScript("OnClick", function() pcall(F.toggleChronicle) end)
   ui.tip(b, "Force Favors", function()
@@ -609,7 +646,7 @@ end
 function F.titleOf(name)
   local total = F.total(name)
   if total <= 0 then return nil end
-  return Sync.favorRank(total).title .. " (" .. total .. (total == 1 and " Force Favor)" or " Force Favors)")
+  return Sync.favorRank(total).title .. " (" .. F.count(total) .. ")"
 end
 
 -- The Guild tab's totals for one player's rows (its characters): { all, week }.
@@ -682,8 +719,7 @@ function F.makeChronicle()
   f.coin = f:CreateTexture(nil, "ARTWORK")
   f.coin:SetSize(44, 44)
   f.coin:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -30)
-  f.coin:SetTexture(F.ICON)
-  try(f.coin.SetTexCoord, f.coin, F.DISC[1], F.DISC[2], F.DISC[3], F.DISC[4])
+  F.coinTexture(f.coin)
   local function text(font, x0, y, w)
     local fs = f:CreateFontString(nil, "OVERLAY", font)
     fs:SetPoint("TOPLEFT", f, "TOPLEFT", x0, y)
@@ -776,7 +812,7 @@ function F.drawChronicle()
   local total = F.total()
   local rank = Sync.favorRank(total)
   local p = F.totals().byPlayer[F.me()]
-  f.total:SetText(total .. (total == 1 and " Force Favor" or " Force Favors"))
+  f.total:SetText(F.count(total))
   f.title:SetText(rank.title)
   f.next:SetText((rank.nextAt and ((rank.nextAt - total) .. " more to " .. rank.nextTitle .. ". ") or "The highest rank. ")
     .. "This week: " .. (p and p.week or 0) .. ".")

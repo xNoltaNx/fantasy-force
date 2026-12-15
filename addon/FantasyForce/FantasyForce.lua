@@ -1245,6 +1245,19 @@ local function enqueue(kind, subject, updated, body, delay, answer, done)
   schedulePump()
 end
 
+-- Takes a queued payload back while none of it has gone out. True when it did.
+local function unqueue(kind, subject, updated)
+  local q = share.queue
+  for i = #q, 1, -1 do
+    local j = q[i]
+    if j.kind == kind and j.subject == subject and j.updated == updated and (j.i or 1) == 1 then
+      table.remove(q, i)
+      return true
+    end
+  end
+  return false
+end
+
 pump = function()
   share.pumping = false
   local q = share.queue
@@ -5248,14 +5261,14 @@ function guildView.decorate(w, row)
   row.rank:SetJustifyH("LEFT")
   try(row.rank.SetWordWrap, row.rank, false)
   -- Force Favors: all time, and this week
-  local fx = c.name + c.role + c.class + c.level + c.rank
+  local left = c.name + c.role + c.class + c.level + c.rank -- each column's left edge
   for _, k in ipairs({ "favors", "week" }) do
     local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    fs:SetPoint("LEFT", row, "LEFT", fx + 8, 0)
+    fs:SetPoint("LEFT", row, "LEFT", left + 8, 0)
     fs:SetWidth(c[k] - 16)
     fs:SetJustifyH("RIGHT")
     row[k] = fs
-    fx = fx + c[k]
+    left = left + c[k]
   end
 end
 
@@ -8895,7 +8908,7 @@ if type(ns) == "table" then
     itemQualityColor = itemQualityColor, recipeTooltip = recipeTooltip, parseLink = parseLink,
     QUESTION_ICON = QUESTION_ICON, ONLINE_ICON = ONLINE_ICON, ROW_H = ROW_H,
     enqueue = enqueue, rand = rand, share = share, craftsIndex = craftsIndex, bankData = bankData, isBankAlt = isBankAlt,
-    REQUEST_EVERY = REQUEST_EVERY, kosView = kosView, guildView = guildView,
+    REQUEST_EVERY = REQUEST_EVERY, kosView = kosView, guildView = guildView, unqueue = unqueue,
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
     refresh = function(what) if refreshWindows then refreshWindows(what) end end }
 end

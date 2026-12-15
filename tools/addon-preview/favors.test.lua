@@ -379,6 +379,19 @@ for _, rr in ipairs(mails(L)) do if rr.by == "Late Lurker" then lm[#lm + 1] = rr
 check(#lm == 2 and lm[1].line == "Tithed 10 Golden Sansam to the raid supplies." and lm[1].to == "Azujin Rimetusk"
   and lm[2].line == "Tithed 3 Major Healing Potion to the raid supplies." and lm[2].to == "Grukka Bonesaw",
   "the bank alt credits both: " .. FakeGame.serialize(lm))
+-- the mailbox closed before the bags caught up (the server's a moment behind): it counts once they do
+L.mail.inbox = { { sender = "Mira Dawnfeather", subject = "Tithe: Major Healing Potion", items = { { id = 13446, count = 2 } } } }
+L.openMail()
+L.mail.inbox[1].items[1] = false
+L.fire("MAIL_INBOX_UPDATE")
+L.closeMail()
+run(1)
+table.insert(L.opts.bags[0], { id = 13446, count = 2 })
+L.fire("BAG_UPDATE_DELAYED")
+run(5)
+local late
+for _, rr in ipairs(mails(L)) do if rr.by == "Late Lurker" and rr.to == "Mira Dawnfeather" then late = rr end end
+check(late and late.line == "Tithed 2 Major Healing Potion to the raid supplies.", "a mail taken just before closing counts")
 run(10)
 
 -- -------------------------------------------------------------------- folding --
@@ -437,6 +450,15 @@ check(g0 < 40 and mm.total >= 40 and mm.rank == "Knight of the Force", "and the 
 check(said(B, "new rank") and said(B, "Knight of the Force"), "which chat says too")
 check(B.ns.favors.rankOf(B.ns.favors.total()).title == "Knight of the Force" and S.favorRank(0).title == "Recruit"
   and S.favorRank(750).title == "Legend of the Force" and S.favorRank(299).title == "Champion of the Force", "the ranks")
+-- behind a busy queue the awards go out a second apart (the server's pace): still one moment
+local c0 = #C.moments
+for i = 1, 12 do A.ns.ffx.enqueue("Z", "busy" .. i, now, "x", 0, false) end -- a kind nobody reads
+A.slash("favors give Late Lurker 1 - the first watch")
+A.slash("favors give Late Lurker 1 - the second watch")
+A.slash("favors give Late Lurker 1 - the third watch")
+run(40)
+check(#C.moments == c0 + 1 and #C.moments[#C.moments].awards == 3,
+  "awards a second apart through a busy queue are one moment: " .. (#C.moments - c0))
 for _, kind in ipairs({ "rank", "combat", "many" }) do
   B.slash("favors test " .. kind)
   check(B.tested == kind, "/ff favors test " .. kind .. " plays the animation's own test")
@@ -492,7 +514,8 @@ herald.slash("favors give Grukka Bonesaw 2 - still busy") -- (Azujin's first cli
 run(10)
 now = S.weekStart(now) + S.WEEK + 30
 run(900)
-check(#posts(herald) + #posts(O2) == 1, "switched off, nobody heralds")
+check(#posts(herald) + #posts(O2) == 1, "switched off, nobody heralds: " .. table.concat(posts(herald), " | ") .. " / "
+  .. table.concat(posts(O2), " | "))
 herald.slash("favors herald on")
 run(10)
 check(O2.db().favors.settings.herald ~= false, "and back on")
@@ -508,6 +531,32 @@ login(back)
 run(900)
 check(#posts(back) == 1 and posts(back)[1]:find("Grukka Bonesaw", 1, true), "the first officer back heralds the week: "
   .. table.concat(posts(back), " | "))
+-- two officers look at once; the first's claim waits behind a long queue (about one message a second), so the
+-- other's goes out first: that one stands, the first takes its own back, and one herald goes out
+local O3 = mk(other.name, "PRIEST", "Player-1-Z", { rankIndex = 1, db = O2.db() })
+login(O3)
+run(150)
+back.slash("favors give Late Lurker 2 - the night watch")
+run(10)
+back.ns.ffx.rand = function(lo) return lo end -- back claims 1 s after looking ...
+O3.ns.ffx.rand = function(_, hi) return hi end -- ... the other 30 s after
+now = S.weekStart(now) + S.WEEK + 30
+for i = 1, 70 do back.ns.ffx.enqueue("Z", "busy" .. i, now, "x", 0, false) end -- a kind nobody reads
+run(900)
+check(#posts(back) == 1 and #posts(O3) == 1, "a claim that went out first stands, and one officer heralds: "
+  .. table.concat(posts(back), " | ") .. " / " .. table.concat(posts(O3), " | "))
+O3.online = false
+-- the officer who claimed the week reloads before posting: back in, it posts its claim
+back.slash("favors give Late Lurker 1 - the dawn watch")
+run(10)
+now = S.weekStart(now) + S.WEEK + 30
+run(10)
+back.online = false
+check(#posts(back) == 1, "(it reloaded before its herald went out)")
+back = mk(back.name, "PRIEST", "Player-1-W", { rankIndex = 1, db = back.db() })
+login(back)
+run(900)
+check(#posts(back) == 1 and posts(back)[1]:find("Late Lurker", 1, true), "an officer's claim from before a reload is heralded")
 
 -- ------------------------------------------------------------- where it shows --
 -- Grukka: the counter on the window's header, the Chronicle behind it, the minimap button's tooltip. His 47: 13 from
