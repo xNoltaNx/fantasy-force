@@ -1,5 +1,5 @@
 -- GOATED, the guild's marks for quality players outside it, on pretend clients (run by kos.test.ts). Two guildmates:
--- every addon message one sends reaches the other.
+-- every addon message one sends reaches the other. And what toxic marks share with them: the badges and the nearby alert.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -563,6 +563,28 @@ do
   R.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
   check(reads == 1, "and so is a nameplate, not " .. reads .. " times")
   check(shown(goatR.plates[plate]) and shown(toxicR.plates[plate]) and shown(R.ns.ff.kos.plates[plate]), "wearing all three")
+
+  -- the game lifts its target frame over the rest of its layer when it's clicked: the badges go up with it, the next
+  -- frame, over its portrait and the target's target (5 up)
+  local frames = { skull = R.ns.ff.kos.frames.target, toxic = toxicR.frames.target, goat = goatR.frames.target }
+  for _, level in ipairs({ 540, 7, 2000 }) do
+    R.env.TargetFrame:SetFrameLevel(level)
+    FakeGame.update(R, 1 / 60)
+    for name, b in pairs(frames) do
+      check(b:GetFrameLevel() > level + 5, "the target frame at " .. level .. ": the " .. name .. " badge is behind it, at "
+        .. b:GetFrameLevel())
+    end
+  end
+  R.slash("kos clear Pip Swiftwind")
+  R.env.UnitCanAttack = function() return true end
+  setTarget(R, PIP)
+  local mb = frames.skull.markButton
+  check(shown(mb), "a mark button on an unmarked enemy")
+  R.env.TargetFrame:SetFrameLevel(3000)
+  FakeGame.update(R, 1 / 60)
+  check(mb:GetFrameLevel() > 3010, "and so does the mark button, at " .. mb:GetFrameLevel())
+  R.env.UnitCanAttack = function() return false end
+
   R.slash("goat clear Pip Swiftwind")
   check(not shown(goatR.frames.target) and not shown(goatR.plates[plate]), "the last goat cleared, its badges go")
 
@@ -610,6 +632,102 @@ do
   H.files = {}
   setTarget(H, { name = "Quin Ash", class = "MAGE", level = 55, guid = "Player-1-Q" })
   check(#H.files == 1, "the clock went back: they still bleat")
+end
+
+-- ------------------------------------------- toxic players nearby: the same alert, their own sound --
+do
+  local SPLAT = "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg"
+  local T = mk("Tansy Bloom", "DRUID", "Player-1-T", { sendAddon = function() return 0 end })
+  clients[#clients] = nil
+  T.kits = {}
+  T.env.SOUNDKIT.RAID_WARNING = 8959
+  T.env.PlaySound =function(kit) T.kits[#T.kits + 1] = kit return true end
+  T.fire("PLAYER_LOGIN")
+  T.fire("GUILD_ROSTER_UPDATE")
+  local toxic = T.ns.ff.toxic
+  local JERK = { name = "Jerk Face", class = "ROGUE", race = "Orc", level = 60, guid = "Player-1-J" }
+  local function clean() T.files, T.kits = {}, {} end
+  local function quiet() setTarget(T, nil) T.units.mouseover = nil run(10) clean() end
+
+  T.slash("toxic Jerk Face - ninja looter")
+  check(#T.files == 0, "marking someone makes no sound")
+  run(3601)
+  clean()
+  local lines = #T.chat + 1
+  setTarget(T, JERK)
+  check(#T.files == 1 and T.files[1].path == SPLAT and T.files[1].channel == "SFX", "targeting a toxic player plays the toxic sound")
+  check(said(T, "Jerk Face", lines) and said(T, "is near: ninja looter", lines) and said(T, "marked by Tansy Bloom", lines),
+    "with a line: who, why and who marked them")
+  quiet()
+  setTarget(T, JERK)
+  check(#T.files == 0, "not again within the hour")
+  run(3601)
+
+  quiet()
+  T.units.mouseover = JERK
+  T.fire("UPDATE_MOUSEOVER_UNIT")
+  check(#T.files == 1, "mouseover")
+  run(3601)
+
+  quiet()
+  local plate = T.env.CreateFrame("Frame", nil, T.env.UIParent)
+  plate.namePlateUnitToken = "nameplate1"
+  T.env.C_NamePlate = { GetNamePlateForUnit = function() return plate end, GetNamePlates = function() return { plate } end }
+  T.units.nameplate1 = JERK
+  T.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(#T.files == 1 and shown(toxic.plates[plate]), "a nameplate, wearing the badge")
+  T.units.nameplate1 = nil
+  run(3601)
+
+  quiet()
+  log(T, "Player-1-J", "Jerk Face", 0x548)
+  check(#T.files == 1, "the combat log")
+  run(3601)
+
+  -- their own sound when they join your group too, and the nameplate after it says nothing more
+  quiet()
+  T.units.party1 = JERK
+  T.fire("GROUP_ROSTER_UPDATE")
+  run(5)
+  check(#T.files == 1 and #T.kits == 0 and said(T, "is in your group"), "joining your group")
+  quiet()
+  setTarget(T, JERK)
+  check(#T.files == 0, "told already")
+
+  -- several at once: a line each, one sound
+  T.slash("toxic Loud Mouth - spams trade")
+  T.slash("toxic Rude Dude - scammer")
+  run(3601)
+  quiet()
+  lines = #T.chat + 1
+  setTarget(T, { name = "Loud Mouth", class = "MAGE", level = 60, guid = "Player-1-L" })
+  setTarget(T, { name = "Rude Dude", class = "MAGE", level = 60, guid = "Player-1-D" })
+  check(said(T, "Loud Mouth", lines) and said(T, "Rude Dude", lines) and #T.files == 1, "two at once: both lines, one sound, not "
+    .. #T.files)
+
+  -- the switch
+  T.slash("options")
+  local o = T.ns.ff.panel.options
+  check(o.toxicAlerts and o.toxicAlerts:GetChecked(), "a Toxic alerts switch, on")
+  FakeGame.click(T, o.toxicAlerts)
+  check(T.db().toxicAlerts == false, "off")
+  run(3601)
+  quiet()
+  lines = #T.chat + 1
+  setTarget(T, JERK)
+  check(#T.files == 0 and not said(T, "is near", lines), "off: no sound, no line")
+  check(shown(toxic.frames.target), "the badge stays")
+  T.fire("PARTY_INVITE_REQUEST", "Jerk Face")
+  check(#T.kits == 1 and said(T, "invited you to a group", lines), "an invite still warns")
+  FakeGame.click(T, o.toxicAlerts)
+  check(T.db().toxicAlerts == nil, "and on again")
+
+  -- a toxic player who has joined your guild since is left alone
+  T.slash("toxic clear Jerk Face")
+  run(3601)
+  quiet()
+  setTarget(T, JERK)
+  check(#T.files == 0, "cleared: nothing")
 end
 
 -- ------------------------------------------- the tag menu doesn't stay open --

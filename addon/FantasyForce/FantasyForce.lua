@@ -83,9 +83,10 @@ local function initDB()
   if type(db.kos) ~= "table" then db.kos = {} end
   -- toxic marks (the same, a list of their own) and tithes (Tithe.lua), everyone's
   if type(db.toxic) ~= "table" then db.toxic = {} end
-  -- GOATED marks (the same again), and when each GOATED player was last announced here
+  -- GOATED marks (the same again), and when each toxic or GOATED player was last announced here
   if type(db.goated) ~= "table" then db.goated = {} end
   if type(db.goatSeen) ~= "table" then db.goatSeen = {} end
+  if type(db.toxicSeen) ~= "table" then db.toxicSeen = {} end
   if type(db.tithes) ~= "table" then db.tithes = {} end
   return db
 end
@@ -6704,10 +6705,14 @@ function panel.makeOptions(page)
     if on then initDB().kosAlerts = nil else initDB().kosAlerts = false end
   end, "A chat line and a warning sound when a marked player is near, and the chat line and notice when an enemy "
     .. "player attacks you. The skulls still show without them.")
-  o.goatAlerts = check(s, RIGHT, -54, "GOATED alerts", function(on)
+  o.toxicAlerts = check(s, RIGHT, -54, "Toxic alerts", function(on)
+    if on then initDB().toxicAlerts = nil else initDB().toxicAlerts = false end
+  end, "A slimy sound and a chat line when a toxic player is near, once an hour each. The badge still shows without them, "
+    .. "and whispers, invites and joining your group still warn.")
+  o.goatAlerts = check(s, RIGHT, -78, "GOATED alerts", function(on)
     if on then initDB().goatAlerts = nil else initDB().goatAlerts = false end
   end, "A goat bleat and a chat line when a GOATED player is near, once an hour each. The goat still shows without them.")
-  o.titheTips = check(s, RIGHT, -78, "Tithe tooltips", function(on)
+  o.titheTips = check(s, LEFT + 182, -30, "Tithe tooltips", function(on)
     if on then initDB().titheTips = nil else initDB().titheTips = false end
   end, "Item tooltips say who the guild is saving an item for.")
 
@@ -6795,6 +6800,7 @@ function panel.refreshOptions()
   setChecked(o.alertSound, db.alertSound ~= false)
   setChecked(o.kosAlerts, db.kosAlerts ~= false)
   setChecked(o.titheTips, db.titheTips ~= false)
+  setChecked(o.toxicAlerts, db.toxicAlerts ~= false)
   setChecked(o.goatAlerts, db.goatAlerts ~= false)
   if o.favors and ns.favors then
     o.favors:SetText((ns.favors.tipLine():gsub("^Force Favors: ", ""))) -- the section's heading says it
@@ -7667,6 +7673,11 @@ function kos.learn(k, info, list)
   end)
 end
 
+function kos.raidWarning()
+  local kit = type(SOUNDKIT) == "table" and (SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK) or nil
+  if kit then try(PlaySound, kit, "SFX") end
+end
+
 -- A marked player is here: one chat line and the raid warning sound, once per player every 5 minutes.
 function kos.spotted(k, info)
   kos.learn(k, info)
@@ -7679,8 +7690,7 @@ function kos.spotted(k, info)
   print_(kos.iconText(k) .. " " .. kos.RED .. "Kill on sight:|r " .. kos.describe(info and {
     name = k.name, class = info.class or k.class, race = info.race or k.race, level = info.level or k.level,
     guild = info.guild or k.guild } or k) .. " is here" .. why .. (kills and (". " .. kills) or ""))
-  local kit = type(SOUNDKIT) == "table" and (SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK) or nil
-  if kit then try(PlaySound, kit, "SFX") end
+  kos.raidWarning()
 end
 
 -- A guildmate marked someone just now: one chat line (marks passed on at login, older ones, stay quiet).
@@ -7815,20 +7825,31 @@ function kos.makeMarkButton(host, unit, size)
   return b
 end
 
--- f (ours, on UIParent) drawn over the game's frame host: its strata, a few levels up, and its scale.
+-- f (ours, on UIParent) over the game's frame host: f.up levels above it (10 unless set).
+function kos.lift(f, host)
+  local level = num(try(host.GetFrameLevel, host), 1)
+  if f.hostLevel == level then return end
+  f.hostLevel = level
+  try(f.SetFrameLevel, f, level + (f.up or 10))
+end
+
+-- f drawn over the game's frame host: its strata, a few levels up, and its scale.
 function kos.over(f, host)
   local strata = try(host.GetFrameStrata, host)
   if type(strata) == "string" then try(f.SetFrameStrata, f, strata) end
-  try(f.SetFrameLevel, f, num(try(host.GetFrameLevel, host), 1) + 10)
+  f.hostLevel = nil
+  kos.lift(f, host)
   local s, p = num(try(host.GetEffectiveScale, host), 0), num(try(UIParent.GetEffectiveScale, UIParent), 0)
   if s > 0 and p > 0 then try(f.SetScale, f, s / p) end
 end
 
--- While f is shown, it's drawn (and a button takes the mouse) only while host is on screen. Watched, not told: the
--- game shows its unit frames from its own driver, a moment after the target changes.
+-- While f is shown, it's drawn (and a button takes the mouse) only while host is on screen, and stays over it.
+-- Watched, not told: the game shows its unit frames from its own driver, a moment after the target changes, and lifts
+-- them (they're "toplevel") over the rest of their layer when they're clicked, which would leave f behind the portrait.
 function kos.follow(f, host, mouse)
   local drawn, wait = nil, 0
   f:SetScript("OnUpdate", function(self, elapsed)
+    kos.lift(self, host) -- every frame, so it's never drawn behind
     wait = wait - (elapsed or 1)
     if wait > 0 then return end
     wait = 0.1 -- ten looks a second, not one a frame
@@ -7855,6 +7876,7 @@ function kos.makeUnitBadge(unit)
   b.markButton = kos.makeMarkButton(UIParent, unit, 20)
   if b.markButton then
     b.markButton:SetPoint("CENTER", portrait, "TOPLEFT", 6, -6)
+    b.markButton.up = 12 -- over the badge
     kos.follow(b.markButton, host, true)
   end
   return b
@@ -7879,7 +7901,6 @@ function kos.updateUnit(unit)
     local mb = b.markButton
     if mb then
       kos.over(mb, b.host)
-      try(mb.SetFrameLevel, mb, num(try(b.host.GetFrameLevel, b.host), 1) + 12) -- over the badge
       local show
       if ui.padClient() then
         -- the tag menu: any player with something to set or clear
@@ -8004,6 +8025,7 @@ function kos.combatLog()
   if not band or type(CombatLogGetCurrentEventInfo) ~= "function" then return end
   local _, sub, _, srcGUID, srcName, srcFlags, _, dstGUID, dstName = CombatLogGetCurrentEventInfo()
   kos.logWorks = true
+  if toxic.heard then toxic.heard(srcGUID, srcName) end
   if goat.heard then goat.heard(srcGUID, srcName) end
   -- you killed someone: a kill-on-sight mark's player pays Force Favors (Favors.lua)
   if sub == "PARTY_KILL" then
@@ -8390,17 +8412,24 @@ end
 -- biohazard on acid green, stink rising off it, slime dripping) low on the target and focus portraits' ring (so a
 -- kill-on-sight skull can show too) and over the nameplate, and as a green "Toxic" line on the tooltip. Chat warns
 -- when a toxic player whispers you (once every 5 minutes each; the whisper itself wears the badge, see
--- registerChatFilters), invites you to a group, or is in yours; never only for being nearby.
--- What toxic and GOATED show alike, for a list made by kos.sideList. style: { icon, word ("toxic"), now ("is now
+-- registerChatFilters), invites you to a group, or is in yours, and, with a sound of its own (Media\Toxic.ogg), when
+-- one is nearby.
+kos.NEAR_GAP = 5 -- seconds between one nearby sound and the next, toxic or GOATED
+
+-- What toxic and GOATED do alike, for a list made by kos.sideList. style: { icon, word ("toxic"), now ("is now
 -- marked toxic"), cmd ("toxic", as in /ff toxic), label, color, rgb, tint, size, point and x, y (the badge's place
 -- on the portrait), plateX (its place beside other badges on a nameplate), tooltip (tt, k), refused (info) -> the
--- line that says why not, seen (k, info) when the player is met, marking (info) before a mark is made }.
+-- line that says why not, and for the nearby alert: sound (a file), switch (its tick's field in FantasyForceDB), seen
+-- (the field of when each player was last announced), near (k) prints the line }.
 function kos.sideUI(list, style)
   list.ICON = style.icon
   list.ICON_TEXT = "|T" .. style.icon .. ":14:14|t"
   list.color, list.label, list.rgb = style.color, style.label, style.rgb
   list.frames = {}
   list.plates = setmetatable({}, { __mode = "k" })
+  list.SOUND = style.sound
+  list.EVERY = 3600
+  list.log = {} -- what the combat log's GUIDs turned out to be: false, or { k, after }
 
   -- The list's mark for a unit (nil when it has none, or it's you) and what the game says of it.
   -- info as in kos.forUnit; a list with nothing marked doesn't read the unit
@@ -8433,7 +8462,7 @@ function kos.sideUI(list, style)
       kos.over(b, b.host)
       if k then b:Show() else b:Hide() end
     end
-    if k and style.seen then style.seen(k, info) end
+    if k then list.spotted(k, info) end
   end
 
   -- A nameplate's badge: over the plate, moved aside (style.plateX) when another badge is there (shared). Returns
@@ -8454,7 +8483,7 @@ function kos.sideUI(list, style)
     b:ClearAllPoints()
     b:SetPoint("BOTTOM", plate, "TOP", shared and style.plateX or 0, 0)
     b:Show()
-    if style.seen then style.seen(k, info) end
+    list.spotted(k, info)
     return true
   end
 
@@ -8465,7 +8494,76 @@ function kos.sideUI(list, style)
     if not k then return end
     style.tooltip(tt, k)
     tt:Show()
-    if style.seen then style.seen(k, info) end
+    list.spotted(k, info)
+  end
+
+  -- Nearby: a listed player is targeted, focused or moused over, their nameplate shows, they join your group, or the
+  -- combat log names them. One chat line and the list's own sound, once an hour for each player, remembered across
+  -- /reload.
+  function list.alertsOn() return initDB()[style.switch] ~= false end
+
+  -- A time they were announced that still holds back the next: within the hour, and not ahead of a clock since set back.
+  function list.lately(at, now)
+    return type(at) == "number" and at <= now and now - at < list.EVERY
+  end
+
+  -- They've just been told of (or marked, by you): quiet for the hour.
+  function list.met(name) initDB()[style.seen][Sync.kosKey(name)] = time() end
+
+  -- The list was pruned (at login): only the times that still hold an alert back are kept.
+  function list.pruned()
+    if not Sync then return end
+    local seen, now, marked = initDB()[style.seen], time(), list.index().byKey
+    for key, at in pairs(seen) do
+      if not marked[key] or not list.lately(at, now) then seen[key] = nil end
+    end
+  end
+
+  -- The list's sound. Several met at once (a city's nameplates) get a line each and one sound between them.
+  function list.play()
+    local now = time()
+    if kos.nearPlayed and now >= kos.nearPlayed and now - kos.nearPlayed < kos.NEAR_GAP then return end
+    kos.nearPlayed = now
+    try(PlaySoundFile, list.SOUND, "SFX")
+  end
+
+  function list.spotted(k, info)
+    kos.learn(k, info, list)
+    if not list.alertsOn() then return end
+    if list.lately(initDB()[style.seen][Sync.kosKey(k.name)], time()) then return end
+    if style.refused(info or { name = k.name }) then return end -- joined the guild since
+    list.met(k.name)
+    style.near(k)
+    list.play()
+  end
+
+  function list.forget() list.log = {} end
+
+  -- Mouseover: nothing but a count while nobody is listed.
+  function list.seeUnit(unit)
+    if list.index().count == 0 or not try(UnitIsPlayer, unit) then return end
+    local k, info = list.forUnit(unit)
+    if k then list.spotted(k, info) end
+  end
+
+  -- The combat log names a source. It's asked many times a second in a raid: a table lookup by GUID, and only a
+  -- player's GUID seen for the first time is looked up in the list.
+  function list.heard(guid, name)
+    -- players only: creatures and pets would grow the table into the thousands in a raid (find allocates nothing)
+    if guid == nil or list.index().count == 0 or not guid:find("^Player%-") then return end
+    local hit = list.log[guid]
+    if hit == nil then
+      hit = false
+      if guid ~= kos.myGuid() then
+        local k = list.find(stripRealm(str(name)), nil, guid)
+        if k then hit = { k = k, after = 0 } end
+      end
+      list.log[guid] = hit
+    end
+    if hit and time() >= hit.after then
+      hit.after = time() + 60 -- spotted keeps the hour; this keeps it off the next few hundred events
+      list.spotted(hit.k)
+    end
   end
 
   -- The group changed: a listed player who wasn't in it before (or when you joined) is told of once, to joined(k, info).
@@ -8506,7 +8604,8 @@ function kos.sideUI(list, style)
   function list.markInfo(info, reason)
     local why = style.refused(info)
     if why then return why end
-    if style.marking then style.marking(info) end
+    -- marking someone says so already: no alert at your own mark
+    if not list.find(info.name, info.class, info.guid) then list.met(info.name) end
     local k, new = list.mark(info, reason)
     if not k then return "who? /ff " .. style.cmd .. " <name> marks a player by name." end
     if not new then
@@ -8588,6 +8687,8 @@ kos.sideUI(toxic, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Toxic", word = "toxic", now = "is now marked toxic", cmd = "toxic",
   label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 },
   size = 24, point = "BOTTOMLEFT", x = 6, y = 6, plateX = 26,
+  sound = "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg", switch = "toxicAlerts", seen = "toxicSeen",
+  near = function(k) toxic.warn(k, "is near") end,
   refused = function(info)
     local why = kos.refuse(info)
     if why then return "can't mark " .. str(info.name) .. ": " .. why end
@@ -8602,15 +8703,10 @@ kos.sideUI(toxic, {
 toxic.GREEN = toxic.color
 toxic.WHISPER_EVERY = 300
 
--- One warning line: "Toxic: Jerk Face (60 Orc Rogue) invited you to a group: ninja looter". loud: with the raid
--- warning sound (an invite, or joining your group: something to decide now).
-function toxic.warn(k, what, loud)
+-- One warning line: "Toxic: Jerk Face (60 Orc Rogue) invited you to a group: ninja looter".
+function toxic.warn(k, what)
   print_(toxic.ICON_TEXT .. " " .. toxic.GREEN .. "Toxic:|r " .. kos.describe(k) .. " " .. what
     .. (str(k.reason) ~= "" and (": " .. k.reason) or "") .. gameColor("GRAY", true) .. " (marked by " .. str(k.by) .. ")|r")
-  if loud then
-    local kit = type(SOUNDKIT) == "table" and (SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK) or nil
-    if kit then try(PlaySound, kit, "SFX") end
-  end
 end
 
 -- A whisper came from author: warn once every 5 minutes for each toxic player.
@@ -8625,11 +8721,18 @@ end
 
 function toxic.invited(name)
   local k = toxic.find(stripRealm(str(name)))
-  if k then toxic.warn(k, "invited you to a group", true) end
+  if not k then return end
+  toxic.warn(k, "invited you to a group")
+  kos.raidWarning() -- something to decide now
 end
 
+-- In your group is near: their sound (the raid warning when it's switched off, as it's more than nearby).
 function toxic.groupChanged()
-  toxic.groupScan(function(k) toxic.warn(k, "is in your group", true) end)
+  toxic.groupScan(function(k)
+    toxic.warn(k, "is in your group")
+    toxic.met(k.name)
+    if toxic.alertsOn() then toxic.play() else kos.raidWarning() end
+  end)
 end
 
 -- The key binding: marks the target toxic.
@@ -8643,14 +8746,8 @@ BINDING_NAME_FANTASYFORCE_TOXIC = "Mark target toxic"
 -- ------------------------------------------------------------------ GOATED --
 -- A GOATED mark (the list and its sharing are in the sharing section): a quality player outside the guild, so the
 -- whole guild knows them. Our golden goat (Media\Goat) at the top right of the target and focus portraits and over
--- the nameplate, a gold "GOATED" line on the tooltip, and, when one is nearby (targeted, focused, moused over,
--- their nameplate shows, they join your group, or the combat log names them), a goat bleat (Media\Goat.ogg) and one
--- chat line: once an hour for each player, remembered across /reload in FantasyForceDB.goatSeen.
-goat.EVERY = 3600
-goat.BLEAT = "Interface\\AddOns\\FantasyForce\\Media\\Goat.ogg"
-goat.log = {} -- what the combat log's GUIDs turned out to be: false, or { k, after }
-
-function goat.alertsOn() return initDB().goatAlerts ~= false end
+-- the nameplate, a gold "GOATED" line on the tooltip, and, when one is nearby, a goat bleat (Media\Goat.ogg) and one
+-- chat line.
 
 -- A player who's in the guild (or yours) isn't GOATED: the list is for those outside it.
 function goat.refused(info)
@@ -8661,82 +8758,25 @@ function goat.refused(info)
   end
 end
 
--- A time in goatSeen that still holds back the bleat: within the hour, and not ahead of a clock since set back.
-function goat.lately(at, now)
-  return type(at) == "number" and at <= now and now - at < goat.EVERY
-end
-
--- The list was pruned (at login): goatSeen keeps only what still holds a bleat back.
-function goat.pruned()
-  if not Sync then return end
-  local seen, now, marked = initDB().goatSeen, time(), goat.index().byKey
-  for key, at in pairs(seen) do
-    if not marked[key] or not goat.lately(at, now) then seen[key] = nil end
-  end
-end
-
-function goat.spotted(k, info)
-  kos.learn(k, info, goat)
-  if not goat.alertsOn() then return end
-  local seen, key, now = initDB().goatSeen, Sync.kosKey(k.name), time()
-  if goat.lately(seen[key], now) then return end
-  if goat.refused(info or { name = k.name }) then return end -- joined the guild since
-  seen[key] = now
-  local why = str(k.reason):gsub("[%.%s]+$", "")
-  print_(goat.ICON_TEXT .. " " .. k.name .. " is GOATED" .. (why ~= "" and (": " .. why) or "")
-    .. " (" .. str(k.by) .. ").")
-  try(PlaySoundFile, goat.BLEAT, "SFX")
-end
-
 kos.sideUI(goat, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Goat", word = "GOATED", now = "is now GOATED", cmd = "goat",
   label = "GOATED", color = "|cffffd100", rgb = { 1, 0.82, 0 }, tint = { 1, 0.72, 0.1 },
   size = 26, point = "TOPRIGHT", x = -6, y = -6, plateX = -26,
-  refused = goat.refused,
-  seen = goat.spotted,
-  -- marking someone says so already: no bleat at your own mark
-  marking = function(info)
-    if not goat.find(info.name, info.class, info.guid) then
-      initDB().goatSeen[Sync.kosKey(info.name)] = time()
-    end
+  sound = "Interface\\AddOns\\FantasyForce\\Media\\Goat.ogg", switch = "goatAlerts", seen = "goatSeen",
+  near = function(k)
+    local why = str(k.reason):gsub("[%.%s]+$", "")
+    print_(goat.ICON_TEXT .. " " .. k.name .. " is GOATED" .. (why ~= "" and (": " .. why) or "")
+      .. " (" .. str(k.by) .. ").")
   end,
+  refused = goat.refused,
   tooltip = function(tt, k)
     tt:AddLine(goat.ICON_TEXT .. " GOATED" .. (str(k.reason) ~= "" and (": " .. k.reason) or "")
       .. " (" .. str(k.by) .. ")", 1, 0.82, 0, true)
   end,
 })
 
-function goat.forget() goat.log = {} end
-
--- Mouseover: nothing but a count while nobody is GOATED.
-function goat.seeUnit(unit)
-  if goat.index().count == 0 or not try(UnitIsPlayer, unit) then return end
-  local k, info = goat.forUnit(unit)
-  if k then goat.spotted(k, info) end
-end
-
 function goat.groupChanged()
   goat.groupScan(goat.spotted)
-end
-
--- The combat log names a source. It's asked many times a second in a raid: a table lookup by GUID, and only a
--- player's GUID seen for the first time is looked up in the list.
-function goat.heard(guid, name)
-  -- players only: creatures and pets would grow the table into the thousands in a raid (find allocates nothing)
-  if guid == nil or goat.index().count == 0 or not guid:find("^Player%-") then return end
-  local hit = goat.log[guid]
-  if hit == nil then
-    hit = false
-    if guid ~= kos.myGuid() then
-      local k = goat.find(stripRealm(str(name)), nil, guid)
-      if k then hit = { k = k, after = 0 } end
-    end
-    goat.log[guid] = hit
-  end
-  if hit and time() >= hit.after then
-    hit.after = time() + 60 -- spotted keeps the hour; this keeps it off the next few hundred events
-    goat.spotted(hit.k)
-  end
 end
 
 -- The key binding: marks the target GOATED.
@@ -9313,8 +9353,8 @@ if kos.events then
   local ev = kos.events
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED",
     "NAME_PLATE_UNIT_REMOVED", "PLAYER_DEAD", "DUEL_REQUESTED", "DUEL_FINISHED",
-    "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_ROSTER_UPDATE", -- for toxic marks
-    "UPDATE_MOUSEOVER_UNIT" }) do -- and GOATED ones
+    "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_ROSTER_UPDATE", -- for toxic and GOATED marks
+    "UPDATE_MOUSEOVER_UNIT" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   -- The combat log, only on a game that still lets addons read it. The newer engine (the one with secret values,
@@ -9337,6 +9377,7 @@ if kos.events then
     elseif event == "UNIT_COMBAT" then
       if arg1 == "player" and arg2 ~= "HEAL" then pcall(kos.hurt) end
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
+      pcall(toxic.seeUnit, "mouseover")
       pcall(goat.seeUnit, "mouseover")
     elseif event == "PLAYER_TARGET_CHANGED" then
       pcall(kos.targetMoved, "target")

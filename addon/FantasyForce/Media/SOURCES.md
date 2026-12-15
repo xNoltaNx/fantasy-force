@@ -4,6 +4,11 @@ The `.tga` marks are drawn by the scripts in `tools/` (`make-kos-icon.mjs`, `mak
 The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` but `Favor.tga`) are drawn by
 `tools/make-favor-fx.mjs`; its sounds are the game's own (stock SOUNDKIT sounds), so there's nothing to license.
 
+## Toxic.ogg (a toxic player nearby)
+
+Synthesized from nothing by `tools/make-toxic-sound.mjs` (tuned bubbles, a squelching bass, splats, a gurgling voice), so
+there's nothing to license. The script holds three candidates; it's made with `node tools/make-toxic-sound.mjs a`.
+
 ## Goat.ogg (the GOATED bleat)
 
 - **Recording:** "Herd of goats bleating", by stephan, recorded for PDSounds (record 161).
