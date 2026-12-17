@@ -815,7 +815,8 @@ function Wz.stepWelcome(dt)
   local t, S, F = w.t, WEL.stage, WEL.faces
   -- the painting: nearer and off to one side at first, settling as it fades in (texcoords), then still
   local d = ease(t / WEL.driftT)
-  if d < 1 or not w.u0 then
+  if not w.settled then
+    w.settled = d >= 1
     local z = WEL.zoom + (1 - WEL.zoom) * d
     local hu, hv = 0.5 / z, 0.5 * WEL.aspect * S.h / S.w / z
     local cu = min(1 - hu, max(hu, WEL.from.u + (WEL.rest.u - WEL.from.u) * d))
@@ -876,7 +877,7 @@ end
 -- The welcome as it opens: your name and crest, your race's words, everything back at its start.
 function Wz.drawWelcome()
   local w = Wz.view.welcome
-  w.t, w.u0 = 0, nil
+  w.t, w.settled = 0, false
   seed = 20261217
   local name = str(try(UnitName, "player"))
   w.name:SetText(name)

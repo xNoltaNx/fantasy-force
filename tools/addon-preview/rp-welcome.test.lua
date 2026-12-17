@@ -210,3 +210,122 @@ do
     c.env.FantasyForceRpVoice:Hide()
   end
 end
+
+-- ------------------------------------------------------------- the moment --
+-- It opens like a moment: the painting fades in as it drifts into place, the crest arrives, the voices flip into their
+-- slots one by one (each landing with a glint), then the words and the button. While it's open, embers rise and the
+-- button's glow breathes, made of the textures it already has; closed or left for a question, it all stops.
+do
+  local M = mk("Zuljin Ashtusk", { "Troll", "Troll" })
+  local Wz = M.ns.rpWizard
+  local f
+  slash(M, "/rp")
+  press(M, M.env.FantasyForceRpIcon)
+  f = M.env.FantasyForceRpVoice
+  local w, T = Wz.welcome, Wz.WELCOME
+  local function span() local tc = w.scene._texCoord return tc[2] - tc[1] end
+  tick(M, 1 / 60)
+  check(w.stage:GetAlpha() > 0 and w.stage:GetAlpha() < 0.5, "the painting fades in: " .. w.stage:GetAlpha())
+  check(span() < 0.95, "from nearer: it drifts out into place: " .. span())
+  check(w.crest:GetAlpha() == 0 and w.go:GetAlpha() == 0, "the crest and the button wait their turn")
+  for i, b in ipairs(w.faces) do check(b:GetAlpha() == 0, "voice " .. i .. " waits") end
+  -- the crest arrives after the painting has begun, with the cooldown flare
+  tick(M, T.crestAt + 0.6)
+  check(w.crest:GetAlpha() == 1 and w.crest.landed and w.crest.flash:GetAlpha() > 0, "the crest arrives, flaring: " ..
+    w.crest:GetAlpha() .. " " .. tostring(w.crest.landed) .. " " .. w.crest.flash:GetAlpha())
+  -- the voices flip in one by one, the first before the last, each landing with a glint
+  local first, last = w.faces[1], w.faces[#w.faces]
+  local t0 = T.crestAt + 0.6 + 1 / 60
+  tick(M, T.facesAt + T.flipT + 0.06 - t0)
+  check(first.landed and first.flash:GetAlpha() > 0, "the first voice is in its slot, with a glint")
+  check(not last.landed and last:GetAlpha() < 1, "the last still to come")
+  local midFlip = false
+  for _ = 1, 60 do
+    tick(M, 1 / 60)
+    if last.p > 0.1 and last.p < 0.8 and last.icon._w < T.faces.size * 0.95 then midFlip = true end
+  end
+  check(midFlip, "a voice flips into its slot: narrow, then its full width")
+  check(last.landed and last.icon._w == T.faces.size, "all seven in: " .. tostring(last.icon._w))
+  -- then the words and the button; the drift settles
+  tick(M, 2)
+  check(w.go:GetAlpha() == 1 and w.later:GetAlpha() == 1, "the button and Later in")
+  check(math.abs(span() - 1) < 1e-9, "the painting at rest, its whole width shown: " .. span() .. " at " .. w.t)
+  -- open, it lives: embers rise and the button's glow breathes, on the textures it has
+  check(f._scripts.OnUpdate ~= nil, "while it's open, its one OnUpdate runs")
+  local made = M.nextId
+  local glow, lit, moved = {}, 0, false
+  local e = w.embers[1]
+  for k = 1, 150 do
+    local x1 = e.tex._points[1] and e.tex._points[1].x
+    local y1 = e.tex._points[1] and e.tex._points[1].y
+    tick(M, 1 / 60)
+    local p = e.tex._points[1]
+    if p and (p.x ~= x1 or p.y ~= y1) then moved = true end
+    glow[#glow + 1] = w.go.halo:GetAlpha()
+    for _, em in ipairs(w.embers) do if em.tex:GetAlpha() > 0.05 then lit = lit + 1 end end
+  end
+  check(moved, "an ember moves")
+  check(lit > 150, "embers glow over the fire: " .. lit)
+  local lo, hi = 1, 0
+  for _, a in ipairs(glow) do lo, hi = math.min(lo, a), math.max(hi, a) end
+  check(hi - lo > 0.3, "the red button's glow breathes: " .. lo .. " to " .. hi)
+  check(M.nextId == made, "nothing made while it runs: " .. (M.nextId - made))
+  -- a voice under the mouse: a glint, a lift, and a line in its voice over it
+  local grim
+  for _, b in ipairs(w.faces) do if b.voice == "grim" then grim = b end end
+  grim._scripts.OnEnter(grim)
+  tick(M, 1 / 60)
+  check(grim.flash:GetAlpha() > 0, "a glint")
+  tick(M, 0.4)
+  check(grim.lift == 1 and grim.glow:GetAlpha() > 0.5, "lifted and glowing")
+  local said = plain(grim.bubble.text._text)
+  check(grim.bubble:GetAlpha() == 1 and said ~= "", "a line in a bubble: " .. said)
+  local found = false
+  local V, R = M.ns.RpVoices, M.ns.RpLines
+  for _, s in ipairs(V.build({ voice = "grim", race = "troll", strength = "light", class = "MAGE", raceName = "Troll", flair = true })) do
+    for _, l in ipairs(s.lines) do
+      local act, sp = R.split(l)
+      if sp and said == (act and ("Zuljin Ashtusk " .. act .. " ") or "") .. '"' .. sp .. '"' then found = true end
+    end
+  end
+  check(found, "in Grim's voice, a Troll's words: " .. said)
+  grim._scripts.OnLeave(grim)
+  tick(M, 0.4)
+  check(grim.bubble:GetAlpha() == 0 and grim.lift == 0, "off it, the line fades")
+  -- closed: it all stops
+  f:Hide()
+  check(f._scripts.OnUpdate == nil, "closed, nothing runs")
+  -- on to a question: the welcome's life stops there too
+  M.ns.rp.openWelcome(nil)
+  tick(M, 4)
+  press(M, w.go)
+  tick(M, 1.5)
+  check(Wz.screen == 1 and f._scripts.OnUpdate == nil, "on the first question at rest, nothing redraws")
+  f:Hide()
+end
+
+-- ------------------------------------------------- nothing of the game's --
+-- The welcome, its voices' lines, the red button, Later and the wheel's slot: no global of the game's written, nothing
+-- tainted.
+do
+  local B = mk("Vol Brightspear", { "Troll", "Troll" })
+  local Bw = B.ns.rpWizard
+  local before = {}
+  for k in pairs(B.env) do before[k] = true end
+  slash(B, "/rp")
+  press(B, B.env.FantasyForceRpIcon)
+  tick(B, 4)
+  for _, b in ipairs(Bw.welcome.faces) do b._scripts.OnEnter(b) tick(B, 0.2) b._scripts.OnLeave(b) end
+  press(B, Bw.welcome.later)
+  tick(B, 0.5)
+  press(B, spotOf(B))
+  tick(B, 4)
+  press(B, Bw.welcome.go)
+  tick(B, 1)
+  for _ = 1, 4 do press(B, Bw.cards[2]) tick(B, 0.9) end
+  press(B, Bw.result.keep)
+  for k in pairs(B.env) do
+    check(before[k] or tostring(k):find("^FantasyForce"), "a global of the game's written: " .. tostring(k))
+  end
+  check(#FakeGame.tainted(B) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(B), "; "))
+end
