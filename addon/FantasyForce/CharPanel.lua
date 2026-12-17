@@ -1,10 +1,12 @@
 -- FantasyForce: the character panel (/ff char, a key binding, the FF window's button, or beside the game's own character
--- window). Your gear by slot (its rarity colour, item level and enchant), a chevron on each slot Enchanting can enchant
--- (amber when it has none; its tip: the best enchants on Forever today for your class and role, who in the guild can make
--- each, and Request, which opens the Crafting tab's request wizard), your stats with your class's best at the top, and
--- the hero page (your 3D model against your race's painting, in your spec's light and your RP voice's mood) with Hero
--- View. Its data (enchants by slot and role, stats by class, the looks) is CharData.lua's, each line's source in
--- docs/research/char-panel-data.md. Loaded after FantasyForce.lua, which hands it its pieces (ns.ff, ns.ffx).
+-- window). Your gear by slot, round the hero as the game's character window has it or as a list (its rarity colour,
+-- item level and enchant), swapped by dragging items on and off (the game's own calls); a chevron on each slot
+-- Enchanting can enchant (amber when it has none; its tip: the best enchants on Forever today for your class and role,
+-- who in the guild can make each, and Request, which opens the Crafting tab's request wizard), your stats with your
+-- class's best at the top, and the hero page (your 3D model against your race's painting, in your spec's light and
+-- your RP voice's mood) with Hero View. Its data (enchants by slot and role, stats by class, the looks) is
+-- CharData.lua's, each line's source in docs/research/char-panel-data.md. Loaded after FantasyForce.lua, which hands
+-- it its pieces (ns.ff, ns.ffx).
 -- Nothing of the game's is written, hooked or replaced: its character window is only read (shown or not). Hero View
 -- alone hides UIParent and moves the camera, and puts both back.
 -- Plain Lua 5.1; API calls are guarded.
@@ -1104,6 +1106,9 @@ function C.slotParts(w, size, nameSize)
   w.icon:SetSize(size, size)
   w.border = tex(w, "ARTWORK", 1, "Interface\\Common\\WhiteIconFrame")
   w.border:SetAllPoints(w.icon)
+  -- under the mouse: the game's own item-button sheen on the icon
+  local hover = tex(w, "HIGHLIGHT", 0, "Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  hover:SetAllPoints(w.icon)
   -- the light: the game's glow on the icon, in gold, and a thin gold frame round it; nothing behind the text, which
   -- stays as easy to read as ever
   local lit = x.newFrame("Frame", nil, w)
