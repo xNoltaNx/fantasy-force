@@ -18,11 +18,15 @@ local type, ipairs, pairs, tostring = type, ipairs, pairs, tostring
 local strlower, strupper, strsub, strfind = string.lower, string.upper, string.sub, string.find
 
 -- ---------------------------------------------------------------- voices --
--- In the order the wizard's row shows them. art: the portrait (Media\<art>.tga).
+-- In the order the wizard's row shows them. art: the portrait (Media\<art>.tga). near: the voice whose lines it
+-- speaks where it has none of its own yet (then the default voice's).
+--   Mystic: visions, omens, secrets and the arcane.  Spiritual: open faith and praise: blessings, thanks, prayers,
+--   offerings to {spirits}.
 V.VOICES = {
   { key = "honorable", name = "Honorable", art = "RpVoiceHonorable" },
   { key = "boisterous", name = "Boisterous", art = "RpVoiceBoisterous" },
   { key = "mystic", name = "Mystic", art = "RpVoiceMystic" },
+  { key = "spiritual", name = "Spiritual", art = "RpVoiceSpiritual", near = "mystic" },
   { key = "cunning", name = "Cunning", art = "RpVoiceCunning" },
   { key = "grim", name = "Grim", art = "RpVoiceGrim" },
   { key = "jovial", name = "Jovial", art = "RpVoiceJovial" },
@@ -33,6 +37,18 @@ V.DEFAULT = "jovial"
 local BY_KEY = {}
 for i, v in ipairs(V.VOICES) do BY_KEY[v.key], v.index = v, i end
 function V.voice(key) return BY_KEY[key] end
+
+-- byVoice[voice] for who's voice, else its near voice's, else the default voice's: the first that has any.
+local function inVoice(byVoice, voice)
+  if type(byVoice) ~= "table" then return nil end
+  local v = BY_KEY[voice]
+  for i = 1, 3 do
+    local k = i == 1 and voice or i == 2 and v and v.near or i == 3 and V.DEFAULT
+    local l = k and byVoice[k]
+    if type(l) == "table" and #l > 0 then return l end
+  end
+  return nil
+end
 
 -- ----------------------------------------------------------------- races --
 -- The races with their own words, as Accent.lua names their accents, in the order the wizard's first screen shows
@@ -144,17 +160,24 @@ local function withRace(out, scope, key, who)
   if type(byRace) ~= "table" then return out end
   for race, byVoice in pairs(byRace) do
     if type(byVoice) == "table" and isRace(race, who) then
-      for _, l in ipairs(made(byVoice[who.voice], who)) do out[#out + 1] = l end
+      for _, l in ipairs(made(inVoice(byVoice, who.voice), who)) do out[#out + 1] = l end
     end
   end
   return out
 end
 
--- A class situation's lines in who's voice (else Jovial's), with its race flair.
+-- A class situation's lines in who's voice (else its near voice's, else Jovial's), with its race flair.
 local function classLines(lines, key, who)
   local byVoice = type(lines) == "table" and lines[key]
-  local out = type(byVoice) == "table" and made(byVoice[who.voice] or byVoice[V.DEFAULT], who) or {}
+  local out = made(inVoice(byVoice, who.voice), who)
   return withRace(out, who.class or "", key, who)
+end
+
+-- A shared situation's lines in who's voice (else its near voice's, else Jovial's).
+local function sharedLines(key, voice)
+  local byVoice = {}
+  for k, sits in pairs(V.LINES) do byVoice[k] = type(sits) == "table" and sits[key] or nil end
+  return inVoice(byVoice, voice)
 end
 
 -- A class situation as the wheel uses it: its lines made, its action and fly-out copied (each button's lines made).
@@ -183,7 +206,6 @@ end
 -- icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
 -- class's others after Thanks. A fresh copy (callers may change it).
 function V.build(who)
-  local src = V.LINES[who.voice] or V.LINES[V.DEFAULT] or {}
   local R = type(ns) == "table" and ns.RpLines
   local C = type(ns) == "table" and ns.RpClasses
   local mine = C and C.CLASSES and C.CLASSES[who.class or ""] or {}
@@ -199,7 +221,7 @@ function V.build(who)
   for _, sit in ipairs(first) do out[#out + 1] = sit end
   for _, s in ipairs(V.SITUATIONS) do
     local sit = { key = s[1], label = s[2], icon = R and R.ICONS and R.ICONS[s[1]],
-      lines = withRace(made(src[s[1]], who), "SHARED", s[1], who) }
+      lines = withRace(made(sharedLines(s[1], who.voice), who), "SHARED", s[1], who) }
     if #sit.lines > 0 then out[#out + 1] = sit end
     if s[1] == V.CLASS_AFTER then
       for _, r in ipairs(rest) do out[#out + 1] = r end

@@ -120,28 +120,31 @@ do
     return table.concat(out, ",")
   end
   local mine = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
-  check(keys(mine) == "trick,hello,thanks,brew,hop,poke,taunt", "the class's first at the top, its others after Thanks: " .. keys(mine))
+  -- (the shared situations testy has no lines for are Jovial's: a voice never has an empty one)
+  check(keys(mine) == "trick,hello,bye,thanks,brew,hop,poke,group,fight,victory,death,welcome,recruit,taunt",
+    "the class's first at the top, its others after Thanks: " .. keys(mine))
+  local function sit(k) for _, s in ipairs(mine) do if s.key == k then return s end end end
   check(mine[2].label == "Hello" and mine[2].icon == R.ICONS.hello, "each with its label and picture")
   check(mine[2].lines[1].text == "Hello from da Echo Isles!" and mine[2].lines[1].anim == "WAVE" and mine[2].lines[1].kind == "say",
     "its lines made for the race: " .. mine[2].lines[1].text)
   check(#mine[2].lines == 3, "a line marked for the class is there for it")
   check(mine[1].icon == "Spell_Fire_Fire" and mine[1].lines[1].text == "Watch dis, mon.", "a class situation, made: " .. mine[1].lines[1].text)
-  check(mine[4].action and mine[4].action.spell == "Brew Tea", "its action")
-  check(mine[5].lines[1].text == "Off we hop!", "a voice without its own lines speaks Jovial's")
-  local fly = mine[5].flyout
+  check(sit("brew").action and sit("brew").action.spell == "Brew Tea", "its action")
+  check(sit("hop").lines[1].text == "Off we hop!", "a voice without its own lines speaks Jovial's")
+  local fly = sit("hop").flyout
   check(fly and #fly == 2 and fly[1].spell == "Hop: Near" and fly[2].lines[1].text == "To da Echo Isles!", "a fly-out, each button with its spell and lines")
   check(fly[1].on == "friend" and fly[2].on == nil, "a fly-out button cast on a friend keeps its on")
   check(type(fly[2].spell) == "table" and fly[2].spell[1] == "Hop: Farther" and fly[2].spell[2] == "Hop: Far",
     "a spell named by rank: the list, highest first")
   check(fly[2].spell ~= C.CLASSES.TESTER[3].flyout[2].spell, "the list copied, not shared")
-  check(mine[6].action.on == "enemy", "an action cast on your hostile target")
+  check(sit("poke").action.on == "enemy", "an action cast on your hostile target")
   -- a class situation's own picture, any Interface\Icons name, though not one of the choices for your own
   check(not R.choice("Ability_Warrior_Charge"), "(not one of the choices)")
-  check(R.iconOf(mine[6]) == R.ICON_DIR .. "Ability_Warrior_Charge", "a class situation shows its own picture: " .. R.iconOf(mine[6]))
+  check(R.iconOf(sit("poke")) == R.ICON_DIR .. "Ability_Warrior_Charge", "a class situation shows its own picture: " .. R.iconOf(sit("poke")))
   check(R.iconOf({ key = "x", icon = "..\\..\\Something" }) == R.ICON_DIR .. R.ICON_NONE, "never a path out of the icons")
   check(not mine[2].lines[1].mage, "a made line is plain: kind, text, anim")
   local other = V.build({ voice = "testy", race = "troll", strength = "light", class = "NOBODY" })
-  check(keys(other) == "hello,thanks,taunt", "another class: only the shared ones: " .. keys(other))
+  check(keys(other) == "hello,bye,thanks,group,fight,victory,death,welcome,recruit,taunt", "another class: only the shared ones: " .. keys(other))
   check(#other[1].lines == 2 and other[1].lines[2].text == "waves.", "and no line marked for another class")
   local fresh = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
   check(fresh[1] ~= mine[1] and fresh[1].lines ~= mine[1].lines, "a fresh copy each time (callers may change it)")
@@ -239,6 +242,44 @@ do
   end
 end
 
+-- Spiritual, the seventh voice (open faith and praise). A voice with no line for a situation speaks its nearest
+-- voice's there (Spiritual: Mystic's), else the default voice's: never an empty situation.
+do
+  check(#V.VOICES == 7, "seven voices: " .. #V.VOICES)
+  local sp = V.voice("spiritual")
+  check(sp and sp.name == "Spiritual" and sp.art == "RpVoiceSpiritual", "Spiritual, with its own portrait")
+  local function texts(set)
+    local out = {}
+    for _, s in ipairs(set) do
+      local t = {}
+      for _, l in ipairs(s.lines) do t[#t + 1] = l.text end
+      for _, f in ipairs(s.flyout or {}) do for _, l in ipairs(f.lines) do t[#t + 1] = f.key .. ":" .. l.text end end
+      out[s.key] = table.concat(t, "|")
+    end
+    return out
+  end
+  local who = function(voice) return { voice = voice, race = "troll", strength = "light", class = "MAGE", raceName = "Troll" } end
+  local own = V.LINES.spiritual
+  -- only a Hello of its own: every other situation, the mage's own and Portal's cities too, is Mystic's
+  V.LINES.spiritual = { hello = { { "say", "Blessings, {pal}." } } }
+  local set, mystic = texts(V.build(who("spiritual"))), texts(V.build(who("mystic")))
+  check(set.hello:find("^Blessings, mon%.") and not set.hello:find(mystic.hello, 1, true), "its own Hello: " .. tostring(set.hello))
+  local n = 0
+  for key, t in pairs(mystic) do
+    n = n + 1
+    if key ~= "hello" then check(set[key] == t, "without its own, " .. key .. " is Mystic's") end
+  end
+  check(n >= 14, "every situation: " .. n)
+  -- none of its own and none of Mystic's: the default voice's
+  local bye = V.LINES.mystic.bye
+  V.LINES.mystic.bye = nil
+  check(texts(V.build(who("spiritual"))).bye == texts(V.build(who(V.DEFAULT))).bye, "with Mystic's gone too, the default voice's")
+  check(texts(V.build(who("mystic"))).bye == texts(V.build(who(V.DEFAULT))).bye, "and so for Mystic")
+  V.LINES.mystic.bye, V.LINES.spiritual = bye, own
+  -- as the voice it is now: never an empty situation
+  for _, s in ipairs(V.build(who("spiritual"))) do check(#s.lines > 0 or s.flyout, "Spiritual " .. s.key .. " has lines") end
+end
+
 -- every voice, made for every race at both strengths, for a mage: lines chat takes, nothing left unfilled, an emote
 -- reading after the name and ending in its quote, a few lines that name the target in each shared situation
 do
@@ -266,7 +307,7 @@ do
             if l.text:find("%%t") then named = named + 1 end
           end
           if not R.ICONS[sit.key] or sit.key == "mage" or sit.action or sit.flyout then
-          elseif V.LINES[voice.key][sit.key] then
+          elseif (V.LINES[voice.key] or {})[sit.key] then
             check(named >= 2, voice.name .. " " .. sit.label .. ": a few lines name the target (%t): " .. named)
           end
         end

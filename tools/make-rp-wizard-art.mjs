@@ -19,9 +19,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const media = join(root, 'addon', 'FantasyForce', 'Media');
 const N = 256;
 
-export const CARDS = ['Charge', 'Hold', 'Unseen', 'Spirits', 'Tale', 'Meal', 'Flames', 'Coin', 'Word', 'Friends', 'Secrets',
+export const CARDS = ['Charge', 'Hold', 'Unseen', 'Spirits', 'Tale', 'Meal', 'Flames', 'Coin', 'Faith', 'Friends', 'Secrets',
   'Scars', 'Laugh', 'Stand', 'Bargain', 'Walk'];
-export const VOICES = ['Honorable', 'Boisterous', 'Mystic', 'Cunning', 'Grim', 'Jovial'];
+export const VOICES = ['Honorable', 'Boisterous', 'Mystic', 'Spiritual', 'Cunning', 'Grim', 'Jovial'];
+// each stand-in portrait's hue and grain: the first six as they were made (sixty apart), Spiritual a warm gold of its own
+const VOICE_HUES = { Honorable: 18, Boisterous: 78, Mystic: 138, Cunning: 198, Grim: 258, Jovial: 318, Spiritual: 44 };
+const VOICE_GRAIN = { Honorable: 0, Boisterous: 1, Mystic: 2, Cunning: 3, Grim: 4, Jovial: 5, Spiritual: 6 };
 
 // 24-bit TGA from straight RGBA (or RGB) rows top-down.
 function tga24(px, w, h, stride = 4) {
@@ -50,9 +53,9 @@ const hsl = (h, s, l) => {
 // a little grain so a flat stand-in still reads as painted
 const grain = (x, y, seed) => { const s = Math.sin(x * 12.9898 + y * 78.233 + seed * 37.7) * 43758.5453; return s - Math.floor(s); };
 
-// A stand-in: dusk in the picture's own hue, a warm glow low in the middle, dark edges.
-function standIn(i, total, portrait) {
-  const hue = (i * 360) / total + 18;
+// A stand-in: dusk in the picture's own hue, a warm glow low in the middle, dark edges. hue: a card's comes from its
+// place among the cards; a portrait's is VOICE_HUES'.
+function standIn(i, total, portrait, hue = (i * 360) / total + 18) {
   const top = hsl(hue, 0.35, 0.12), mid = hsl(hue, 0.45, 0.32), glow = hsl((hue + 30) % 360, 0.75, 0.62);
   return (nx, ny, px, py) => {
     let c = mix(top, mid, clamp01(ny * 1.2));
@@ -84,7 +87,7 @@ all.forEach(([group, key, file], i) => {
     for (let p = 0; p < N * N; p++) { rgb.copy(rgba, p * 4, p * 3, p * 3 + 3); rgba[p * 4 + 3] = 255; }
   } else {
     const isVoice = group === 'voices';
-    rgba = paint(N, N, standIn(isVoice ? i - CARDS.length : i, isVoice ? VOICES.length : CARDS.length, isVoice), 1);
+    rgba = paint(N, N, isVoice ? standIn(VOICE_GRAIN[key], 1, true, VOICE_HUES[key]) : standIn(i, CARDS.length, false), 1);
   }
   writeFile(join(media, file + '.tga'), tga24(rgba, N, N));
   sheet.push(rgba);
