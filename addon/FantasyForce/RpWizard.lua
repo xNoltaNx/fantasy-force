@@ -4,16 +4,18 @@
 -- asking, and you hear the voice as you pick: a card under the mouse says a line in the voice it leans to most, and
 -- after each answer a line in the voice leading so far shows along the foot (real lines, in your race's words).
 --
--- It opens the first time a character opens the wheel (no voice kept and never closed), and again from the editor's
--- Voice button or /rp voice. Keep saves the voice for this character (FantasyForceCharDB.rpVoice); closing without it
--- keeps the default voice and doesn't open by itself again. The voices, their lines and the race words are
--- RpVoices.lua's.
+-- It opens the first time a character opens the wheel (no voice kept and never closed) on a welcome before the
+-- questions (the welcome, below), and again from the wheel's Find your voice slot (there till a voice is kept); the
+-- editor's Voice button and /rp voice go straight to the first question. Keep saves the voice for this character
+-- (FantasyForceCharDB.rpVoice); closing without it, or the welcome's Later, keeps the default voice and doesn't open by
+-- itself again. The voices, their lines and the race words are RpVoices.lua's.
 --
 -- It wears the game's own frames (the Director's pick, 17 Dec, over a frameless cinematic look): a gold-edged stone
 -- window under a header plate, framed cards on plaques, a card's line in the game's chat bubble, the result's lines on
 -- parchment, the glue screens' red button for Keep, the voices in action-button slots. Everything eases (about half a
 -- second; a hover faster) by one OnUpdate on the window, which turns itself off once nothing is moving: an open wizard
--- at rest redraws nothing. The game's own textures are named in GAME; each is in WoW Forever's client.
+-- at rest redraws nothing, but for the welcome, whose embers and button glow live while it's open. The game's own
+-- textures are named in GAME; each is in WoW Forever's client.
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.RpVoices or not ns.RpLines or not ns.ff or not ns.ffx or not ns.AccentChat then return end
