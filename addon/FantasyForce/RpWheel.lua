@@ -378,7 +378,7 @@ function wheel.refresh()
   for i, s in ipairs(list) do
     local b = wheel.slice(i)
     if not b then break end
-    b.sit, b.spot = s, spots[i]
+    b.sit, b.spot, b.drawnP = s, spots[i], nil -- a new place: drawn again
     -- a picture this client lacks: the question mark, never an empty ring
     if b.icon:SetTexture(R.iconOf(s)) == false then b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
     b.label:SetText(s.label)
@@ -497,7 +497,11 @@ function wheel.step(elapsed)
     local want = (open and b.hover) and 1 or 0
     if b.h < want then b.h = min(want, b.h + dt / wheel.HOVER_T)
     elseif b.h > want then b.h = max(want, b.h - dt / wheel.HOVER_T) end
-    wheel.draw(b)
+    -- drawn again only when something about it changed (an open wheel at rest costs next to nothing)
+    if b.p ~= b.drawnP or b.h ~= b.drawnH or b.pressed ~= b.drawnPressed then
+      b.drawnP, b.drawnH, b.drawnPressed = b.p, b.h, b.pressed
+      wheel.draw(b)
+    end
     sum, n = sum + b.p, n + 1
   end
   f.backing:SetAlpha(n > 0 and (sum / n) * wheel.BACKING or 0)
