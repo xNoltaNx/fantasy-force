@@ -1,5 +1,6 @@
--- FantasyForce RP voices: each character picks a personal voice (Honorable, Boisterous, Mystic, Cunning, Grim, Jovial)
--- in a short wizard (RpWizard.lua), and its RP lines are that voice's, tuned to the character's race. Plain Lua 5.1
+-- FantasyForce RP voices: each character picks a personal voice (Honorable, Boisterous, Mystic, Spiritual, Cunning,
+-- Grim, Jovial) in a short wizard (RpWizard.lua), and its RP lines are that voice's, tuned to the character's race
+-- (the game's: never asked). A voice with no lines for a situation yet speaks its near voice's, else Jovial's. Plain Lua 5.1
 -- with no game API calls, so it can be tested outside the game.
 --
 --   A voice's lines (RpVoiceLines.lua) are written once, in plain words with {tokens}: {spirits}, {home}, {pal} ...
@@ -8,7 +9,7 @@
 --   never accented again: RP lines go out exactly as made, past the accent line's rewrite.
 --   Races Accent.lua has no accent for get plain words, and no accent.
 --   A situation or a line marked mage shows only for mages (Water, Portal, Intellect, a line about conjuring).
---   The wizard: the race first, then four questions, each answer adding to two voices; the most points wins.
+--   The wizard: four questions, each answer adding to two voices; the most points wins.
 
 local _, ns = ...
 local V = {}
@@ -51,15 +52,8 @@ local function inVoice(byVoice, voice)
 end
 
 -- ----------------------------------------------------------------- races --
--- The races with their own words, as Accent.lua names their accents, in the order the wizard's first screen shows
--- them; any other race is "plain".
-V.RACES = {
-  { key = "troll", name = "Troll" }, { key = "orc", name = "Orc" }, { key = "tauren", name = "Tauren" },
-  { key = "undead", name = "Forsaken" }, { key = "skyborne", name = "Skyborne" },
-}
-local RACE_NAME = { plain = "Plain" }
-for _, r in ipairs(V.RACES) do RACE_NAME[r.key] = r.name end
-function V.raceName(race) return RACE_NAME[race] or "Plain" end
+-- The races with their own words (troll, orc, tauren, undead, skyborne), as Accent.lua names their accents; any other
+-- race is "plain".
 
 -- The tokens a line may hold, and each race's words for them. Never the subject of a verb that changes with the
 -- word (the loa watch, the Earth Mother watches): lines say "may {spirits} watch", "by {spirits}", "{spirits} will".

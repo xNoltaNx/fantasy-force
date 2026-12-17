@@ -153,6 +153,53 @@ def template(name):
     return game_file("interface\\" + name)
 
 
+def edge_tiled(tex, w, h, e):
+    """A backdrop's edge as the game draws it: 8 square pieces in a row (left, right, top, bottom, the corners), e px
+    each; the sides repeated along their length, the top and bottom pieces turned."""
+    n = tex.height
+    pc = [tex.crop((i * n, 0, i * n + n, n)) for i in range(8)]
+    q = max(1, int(round(e * S)))
+    up = lambda im: im.resize((q, q), Image.LANCZOS)
+    left, right, top, bottom = up(pc[0]), up(pc[1]), up(pc[2].rotate(-90)), up(pc[3].rotate(-90))
+    out = layer((w, h))
+    for y in range(q, max(q, h - q), q):
+        hh = min(q, h - q - y)
+        out.alpha_composite(left.crop((0, 0, q, hh)), (0, y))
+        out.alpha_composite(right.crop((0, 0, q, hh)), (w - q, y))
+    for x0 in range(q, max(q, w - q), q):
+        ww = min(q, w - q - x0)
+        out.alpha_composite(top.crop((0, 0, ww, q)), (x0, 0))
+        out.alpha_composite(bottom.crop((0, 0, ww, q)), (x0, h - q))
+    for im, at in ((pc[4], (0, 0)), (pc[5], (w - q, 0)), (pc[6], (0, h - q)), (pc[7], (w - q, h - q))):
+        out.alpha_composite(up(im), at)
+    return out
+
+
+def backdrop(n, b, a):
+    """Any other backdrop (SetBackdrop): its background inside the insets, tinted, then its edge."""
+    bd = n["bdi"]
+    x0, y0, x1, y1 = b
+    w, h = int(round(x1 - x0)), int(round(y1 - y0))
+    ins = bd.get("insets") or {}
+    if bd.get("bgFile"):
+        l, r, t, bt = (float(ins.get(k, 0)) * S for k in ("left", "right", "top", "bottom"))
+        bw, bh = max(1, int(w - l - r)), max(1, int(h - t - bt))
+        bg = stock(bd["bgFile"])
+        if bg is not None:
+            bg = bg.resize((bw, bh), Image.LANCZOS)
+            c = n.get("bdc")
+            if c:
+                al = bg.getchannel("A")
+                bg = ImageChops.multiply(bg, Image.new("RGBA", bg.size, tuple(round(v * 255) for v in c[:3]) + (255,)))
+                bg.putalpha(al.point(lambda v: int(v * (c[3] if len(c) > 3 else 1))))
+            paste(bg, x0 + l, y0 + t, a)
+    if bd.get("edgeFile"):
+        e = edge_tiled(stock(bd["edgeFile"]) or Image.new("RGBA", (256, 32)), w, h, float(bd.get("edgeSize") or 16))
+        if n.get("bdb"):
+            e = ImageChops.multiply(e, Image.new("RGBA", e.size, tuple(int(v * 255) for v in n["bdb"])))
+        paste(e, x0, y0, a)
+
+
 # ---- text: the game's font, letter by letter, its colour codes applied
 _fonts = {}
 
@@ -162,6 +209,18 @@ def pil_font(chat, size):
     if k not in _fonts:
         p = os.path.join(ARGS.art, "fonts", "arialn.ttf" if chat else "frizqt__.ttf")
         _fonts[k] = ImageFont.truetype(p if os.path.exists(p) else r"C:\Windows\Fonts\arial.ttf", size)
+    return _fonts[k]
+
+
+def file_font(ff, size):
+    """A font set by its file (SetFont): the game's quest-title font, Morpheus, if it's cached, else a bold serif
+    stand-in (Palatino); None for any other file (drawn in the game font)."""
+    if "morpheus" not in str(ff or "").lower():
+        return None
+    k = ("morpheus", size)
+    if k not in _fonts:
+        p = os.path.join(ARGS.art, "fonts", "morpheus.ttf")
+        _fonts[k] = ImageFont.truetype(p if os.path.exists(p) else r"C:\Windows\Fonts\palab.ttf", size)
     return _fonts[k]
 
 
@@ -208,6 +267,9 @@ def text_lines(n):
     fw = 1.0 if chat else WIDE
     table = WIDTHS["chat" if chat else "friz"]
     cw = lambda ch: table.get(str(ord(ch)), table["63"]) * size / 100 * fw
+    mf = file_font(n.get("ff"), int(round(size * S)))
+    if mf:  # a font set by file: spaced by its own widths
+        cw = lambda ch: mf.getlength(ch) / S
     gsize = lambda g: float((g[0][1:].split(":") + ["", "", ""])[2] or (g[0][1:].split(":") + ["", ""])[1] or size)
     width = lambda gs: sum(gsize(g) if g[0].startswith("\t") else cw(g[0]) for g in gs)
     lh = round(size * 1.25) + (n.get("sp") or 0)
@@ -264,7 +326,7 @@ def text_lines(n):
 def draw_text(n):
     placed, lh, size, chat, cw, gsize = text_lines(n)
     alpha = n.get("a", 1) * (n["c"][3] if n.get("c") and len(n["c"]) > 3 else 1)
-    font = pil_font(chat, int(round(size * S)))
+    font = file_font(n.get("ff"), int(round(size * S))) or pil_font(chat, int(round(size * S)))
     asc, desc = font.getmetrics()
     for lx, ly, lw, ln in placed:
         im = layer((int((lw + 8) * S), int((lh + 8) * S)))
@@ -336,6 +398,8 @@ def draw_frame(n):
         if not n.get("txt"):
             draw_text({"x": n["x"] + 20, "y": n["y"], "w": n["w"], "h": n["h"], "text": "Search", "font": "GameFontDisable", "jh": "LEFT", "a": a})
     bd = str(n.get("bd") or "").lower()
+    if n.get("bdi") and "sliderbar" not in bd and "ui-tooltip-border" not in bd:
+        backdrop(n, b, a)
     if "sliderbar" in bd:
         fill((x0 + 3 * S, y0 + 4 * S, x1 - 3 * S, y1 - 4 * S), (0, 0, 0, 255), a)
         e = template("buttons\\ui-sliderbar-border")
@@ -385,6 +449,10 @@ def draw_texture(n):
         if tc[3] < tc[2]:
             im = im.transpose(Image.FLIP_TOP_BOTTOM)
     im = im.resize((w, h), Image.LANCZOS)
+    if n.get("rd"):  # SetPortraitToTexture: the picture cut round
+        mask = Image.new("L", (w * 4, h * 4), 0)
+        ImageDraw.Draw(mask).ellipse((0, 0, w * 4 - 1, h * 4 - 1), fill=255)
+        im.putalpha(ImageChops.multiply(im.getchannel("A"), mask.resize((w, h), Image.LANCZOS)))
     if n.get("ds"):
         al = im.getchannel("A")
         im = im.convert("L").convert("RGBA")
