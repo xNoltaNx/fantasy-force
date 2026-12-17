@@ -301,7 +301,7 @@ function C.drawAllStats()
     rule:SetPoint("TOPLEFT", a.content, "TOPLEFT", 8, y - P.head + 2)
     rule:SetPoint("TOPRIGHT", a.content, "TOPLEFT", w - 8, y - P.head + 2)
     rule:Show()
-    y = y - P.head - 4
+    y = y - P.head - 2
   end
   local function line(name, value, rank, big)
     n = n + 1
@@ -378,13 +378,15 @@ function C.drawAllStats()
     parts[#parts + 1] = r[2] .. " " .. tostring(C.lastStat[kept] or 0)
   end
   if not a.resist then
+    -- inside the column's margin, on two lines when one won't fit
     a.resist = C.text(a.content, "body", 11, C.INK.text)
     a.resist:SetJustifyH("CENTER")
+    a.resist:SetWidth(w - 2 * P.pad)
   end
   a.resist:ClearAllPoints()
   a.resist:SetPoint("TOP", a.content, "TOPLEFT", w / 2, y - 2)
   a.resist:SetText(table.concat(parts, "  \194\183  "))
-  y = y - 18
+  y = y - 4 - num(try(a.resist.GetStringHeight, a.resist), 14)
   for i = n + 1, #a.rows do
     local r = a.rows[i]
     for _, t in ipairs({ r.stripe, r.badge, r.num, r.name, r.value }) do t:Hide() end
@@ -402,7 +404,8 @@ end
 -- set's cog open the set card (the game's: a name and an icon picker; Delete, asked first, for an old set). A set drags
 -- to the action bars. In a fight the armour can't change: the weapons go on at once (EquipItemByName, as the game's
 -- /equip), the rest when the fight ends.
-C.SETS = { top = -94, row = 44, icon = 32, pad = 12, cell = 30, cellGap = 4, across = 6, icons = 24 }
+-- listTop: where the list starts, under the title and Equip and Save (from the column's tabs, as C.STATS.top)
+C.SETS = { listTop = -72, row = 44, icon = 32, pad = 12, cell = 30, cellGap = 4, across = 6, icons = 24 }
 C.sheetDraw, C.sheetMakers = C.sheetDraw or {}, C.sheetMakers or {}
 local SET_WEAPONS = { 16, 17, 18 }
 -- the icon picker's own, after your gear's, where the client hasn't the game's icon lists (GetMacroIcons)
@@ -546,12 +549,12 @@ function C.makeSetsSheet(s)
     "Put what you wear now in the picked set.")
   for i, b in ipairs({ S.equip, S.save }) do
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad + (i - 1) * 74, -36 + C.STATS.top)
+    b:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad + (i - 1) * 74, -40 + C.STATS.top)
   end
   local clip = x.newFrame("Frame", nil, S)
-  clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, P.top + C.STATS.top + 50)
+  clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, C.STATS.top + P.listTop)
   clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, C.INNER)
-  clip.view = s.h + P.top + C.STATS.top + 50 - C.INNER
+  clip.view = s.h + C.STATS.top + P.listTop - C.INNER
   S.list = x.newFrame("Frame", nil, clip)
   S.list:SetSize(s.w, 10)
   C.scrolls(clip, S.list)
@@ -896,7 +899,7 @@ end
 -- ----------------------------------------------------------------- the titles --
 -- The game's titles pane: the ones you've earned (No title first, the rest by name), the one worn checked; a click
 -- wears it (SetCurrentTitle; -1 for none). Your name as others see it (UnitPVPName) at the top.
-C.TITLES = { row = 24, top = -96 }
+C.TITLES = { row = 24, listTop = -58 }
 function C.makeTitlesSheet(s)
   local T = C.sheets.titles
   C.titlesSheet = T
@@ -907,9 +910,9 @@ function C.makeTitlesSheet(s)
   T.now:SetWidth(s.w - 2 * C.STATS.pad)
   try(T.now.SetWordWrap, T.now, false)
   local clip = x.newFrame("Frame", nil, T)
-  clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, C.TITLES.top + C.STATS.top + 50)
+  clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, C.STATS.top + C.TITLES.listTop)
   clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, C.INNER)
-  clip.view = s.h + C.TITLES.top + C.STATS.top + 50 - C.INNER
+  clip.view = s.h + C.STATS.top + C.TITLES.listTop - C.INNER
   T.list = x.newFrame("Frame", nil, clip)
   T.list:SetSize(s.w, 10)
   C.scrolls(clip, T.list)

@@ -195,7 +195,8 @@ end
 --   name, header, collapsed, fold = function(), word, bar = { frac, colour, text }, count, icon, quiet, red } },
 --   sub = function(lines) -> the line under the title, detail = function(d, line) (fills d; d.say(title, sub, body),
 --   d.check(i, label, on, enabled, onClick, tip)) }
-C.LIST = { row = 24, pad = 16, top = -58, barW = 168, barH = 15, indent = 22 }
+-- a row 22 units, so the Director's 22 reputation lines show whole at the page's one size
+C.LIST = { row = 22, pad = 16, top = -58, barW = 168, barH = 14, indent = 22 }
 local floor = math.floor
 
 local function listRow(p, i)
@@ -445,8 +446,11 @@ function C.reputationLines()
       else
         local lo, hi, v = num(f.currentReactionThreshold, 0), num(f.nextReactionThreshold, 0), num(f.currentStanding, 0)
         local span = hi - lo
+        -- the standing in words beside its bar, as the game's list; how far into it in the details (no numbers on the
+        -- bright bars, where they'd be hard to read)
         line.word = standing(f.reaction)
-        line.bar = { span > 0 and (v - lo) / span or 1, barColour(f.reaction), span > 0 and ((v - lo) .. " / " .. span) or "" }
+        line.bar = { span > 0 and (v - lo) / span or 1, barColour(f.reaction) }
+        line.into = span > 0 and ((v - lo) .. " / " .. span) or nil
         line.red = f.atWarWith and true or false
         line.quiet = api(R, "IsFactionActive") and try(R.IsFactionActive, i) == false or false
         line.depth = f.isChild and 1 or 0
@@ -474,8 +478,9 @@ function C.skillLines()
         local rank, max, mod = num(s.rank, 0), num(s.maxRank, 0), num(s.modifier, 0)
         local text = max > 0 and (rank .. " / " .. max) or tostring(rank)
         if mod ~= 0 then text = text .. (mod > 0 and " (+" or " (") .. mod .. ")" end
-        line.bar = { max > 0 and rank / max or 1, { 0.25, 0.4, 0.85 }, text }
-        line.rankText = text
+        -- the rank beside its bar, where it reads on the page's dark
+        line.bar = { max > 0 and rank / max or 1, { 0.25, 0.4, 0.85 } }
+        line.word, line.rankText = text, text
       end
       out[#out + 1] = line
     end

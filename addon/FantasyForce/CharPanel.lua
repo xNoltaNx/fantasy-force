@@ -1266,8 +1266,9 @@ end
 -- they all start from: the icon, as offsets from the box's middle.
 function C.placeRadial(pk)
   local bw, bh = C.boxW, C.boxH
-  local rx, ry = bw / 2 - C.PICK.ring / 2 - 12, bh / 2 - C.PICK.ring / 2 - 22
-  local cy = 6 -- a little above the middle: room for the names under the lowest
+  -- the lowest choice's name clear of the card's gold foot (C.INNER and more), the highest clear of its top
+  local rx, ry = bw / 2 - C.PICK.ring / 2 - 12, bh / 2 - C.PICK.ring / 2 - 34
+  local cy = 10 -- a little above the middle: room for the names under the lowest
   for i, p in ipairs(pk.list) do
     local a = pi / 2 - (i - 1) * 2 * pi / #pk.list
     pk.slots[p.key] = { x = rx * cos(a), y = cy + ry * sin(a) }

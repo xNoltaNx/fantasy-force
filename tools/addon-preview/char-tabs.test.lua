@@ -257,7 +257,23 @@ do
   check(allRow("Spell Power").value:GetText() == "365" and allRow("Health").value:GetText() == "3145", "Spell Power, Health")
   check(allRow("Hit").badge:IsShown() and allRow("Hit").num:GetText() == "1", "your best wear their rank: Hit 1")
   check(not allRow("Strength").badge:IsShown(), "the rest none")
-  check(plain(C.allStats.resist:GetText()):find("Arcane", 1, true), "the resistances on one line")
+  check(plain(C.allStats.resist:GetText()):find("Arcane", 1, true), "the resistances together")
+  -- every line clear of the column's gold, the resistances too (measured in each font's own size)
+  do
+    local M = mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure })
+    M.slash("char")
+    local MC = M.ns.char
+    FakeGame.click(M, MC.modeButtons.all)
+    local bad = {}
+    for _, t in ipairs(FakeGame.tangents(M, MC.statsView, { ["Interface\\DialogFrame\\UI-DialogBox-Gold-Border"] = 6.5 / 16 },
+      MC.CLEAR)) do
+      bad[#bad + 1] = plain(t.text) .. " " .. t.side
+    end
+    check(#bad == 0, "All: text clear of the column's lines: " .. table.concat(bad, "; "))
+    local _, rb = FakeGame.rect(M, MC.allStats.resist)
+    local _, cb = FakeGame.rect(M, MC.allStats)
+    check(rb >= cb, "a mage's whole sheet fits the column, the resistances in: " .. (rb - cb))
+  end
   -- in a fight with the stats hidden (secret), the last values read stay
   local SECRET = setmetatable({}, { __add = function() error("secret") end })
   local unitStat = A.env.UnitStat
@@ -291,6 +307,10 @@ do
     "a set: its icon and name")
   check(plain(raid.state:GetText()) == "Worn", "what you wear now: Worn: " .. plain(raid.state:GetText()))
   check(visible(S.newRow) and plain(S.newRow.name:GetText()) == "New set", "New set under them")
+  local _, eb = FakeGame.rect(A, S.equip)
+  local _, tb, _, th = FakeGame.rect(A, S.title)
+  local _, rb, _, rh = FakeGame.rect(A, raid)
+  check(rb + rh <= eb - 4 and eb + 22 <= tb, "the title, then Equip and Save, then the sets, none on another")
   -- a set saved in the game's own window shows here at once
   A.opts.sets[2] = { id = 1, name = "Spellweave", icon = "Interface\\Icons\\INV_Helmet_29",
     items = { [1] = 22267, [16] = 13964, [17] = 11904 } }
@@ -422,6 +442,15 @@ do
   end
   check(table.concat(names, " ") == "Raid Spellweave", "every set: " .. table.concat(names, " "))
   check(marked == "Raid", "the worn one marked: " .. tostring(marked))
+  -- two sets: one at the top, one at the foot; each name clear of the card's edges
+  local bl, bb, bw, bh = FakeGame.rect(A, C.box)
+  for _, it in ipairs(pk.items) do
+    if it:IsShown() then
+      local l, b, w, h = FakeGame.glyphs(A, it.label)
+      check(b >= bb + C.INNER and l >= bl + C.INNER and l + w <= bl + bw - C.INNER and b + h <= bb + bh - C.INNER,
+        plain(it.label:GetText()) .. "'s name clear of the card's edges: " .. (b - bb))
+    end
+  end
   check(pk.items[2].icon._texture == "Interface\\Icons\\INV_Helmet_29", "each its icon")
   local shared = 0
   for _, r in ipairs(C.radials) do if r == pk or r == C.picker then shared = shared + 1 end end
@@ -479,6 +508,9 @@ do
   check(shownNames(T.rows) == "No title, Private, Sergeant, the Explorer", "the earned ones, the game's order: "
     .. shownNames(T.rows))
   check(not visible(T.empty), "no empty line now")
+  local _, nb = FakeGame.rect(A, T.now)
+  local _, rb, _, rh = FakeGame.rect(A, T.rows[1])
+  check(rb + rh <= nb - 2, "the list under your name, clear of it")
   check(T.rows[1].check:IsShown() and not T.rows[3].check:IsShown(), "none worn: No title marked")
   FakeGame.click(A, T.rows[3])
   check(A.titleCalls[#A.titleCalls] == 12, "a click wears it: " .. tostring(A.titleCalls[#A.titleCalls]))
@@ -562,8 +594,15 @@ do
   check(horde and horde.data.header and visible(horde.toggle), "a header, with its fold")
   local og = pageRow(p, "Orgrimmar")
   check(og and plain(og.right:GetText()) == "Honored" and visible(og.bar), "a faction: its standing, its bar")
-  check(math.abs(og.bar.value - (13200 - 9000) / (21000 - 9000)) < 0.001 and plain(og.bar.text:GetText()) == "4200 / 12000",
-    "how far into Honored: " .. plain(og.bar.text:GetText()))
+  check(math.abs(og.bar.value - (13200 - 9000) / (21000 - 9000)) < 0.001, "the bar: how far into Honored")
+  check(plain(og.bar.text:GetText()) == "", "no numbers on the bright bars")
+  FakeGame.click(A, og)
+  check(plain(p.detail.sub:GetText()) == "Honored  \194\183  4200 / 12000", "the numbers in its details: "
+    .. plain(p.detail.sub:GetText()))
+  local _, lb = FakeGame.rect(A, p.list)
+  local last = pageRows(p)[#pageRows(p)]
+  local _, rb = FakeGame.rect(A, last)
+  check(rb >= lb + 10, "the Director's 22 lines all show, clear of the frame's foot: " .. (rb - lb))
   local c = A.env.FACTION_BAR_COLORS[6]
   local v = og.bar.fill._vertex
   check(v[1] == c.r and v[2] == c.g and v[3] == c.b, "in the game's colour for Honored")
@@ -604,7 +643,8 @@ do
   local p = C.tabPages.skills
   check(visible(p), "the Skills page")
   local ench = pageRow(p, "Enchanting")
-  check(ench and plain(ench.bar.text:GetText()) == "285 / 300" and math.abs(ench.bar.value - 0.95) < 0.001, "a skill's rank on a bar")
+  check(ench and plain(ench.right:GetText()) == "285 / 300" and math.abs(ench.bar.value - 0.95) < 0.001,
+    "a skill's rank beside its bar")
   check(pageRow(p, "Professions").data.header, "under its header")
   FakeGame.click(A, pageRow(p, "Weapon Skills"))
   run(1)
