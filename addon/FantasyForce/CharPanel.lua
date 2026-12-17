@@ -2077,13 +2077,102 @@ local function tipEntry(p, i)
   e.ask = ui.button(p, 0, 0, 76, "Request", function() if e.data then C.requestEnchant(e.data) end end,
     "Ask the guild's enchanters for it: the Crafting tab's request, with this enchant picked.")
   if e.ask then e.ask:SetHeight(20) end
+  e.makers = {}
+  e.more = C.text(p, "body", 11, C.INK.quiet)
+  -- Track mats: the guild's mat tracker (ns.ff.trackMats), when it's there
+  e.track = ui.button(p, 0, 0, 84, "Track mats", function() C.trackEnchant(e) end)
+  if e.track then
+    e.track:SetHeight(20)
+    ui.tip(e.track, function() return e.track:GetText() end, function()
+      if e.track:GetText() == "Tracked" then return "Its mats are on your mat tracker. Click: stop tracking them." end
+      return "Put its mats on your mat tracker: what you have in your bags and bank, and what's still to get."
+    end)
+  end
+  -- what the last Ask or Track mats said
+  e.result = C.text(p, "body", 11, C.INK.text)
+  e.result:SetWidth(C.TIP_W - 24)
   p.entries[i] = e
   return e
+end
+
+-- A maker's line under an enchant: their name in their class's colour (the online dot when they're on) and Ask.
+local function tipMaker(p, e, j)
+  local m = e.makers[j]
+  if m then return m end
+  m = {}
+  m.name = C.text(p, "body", 12, C.INK.text)
+  m.name:SetWidth(C.TIP_W - 24 - 8 - 50)
+  try(m.name.SetWordWrap, m.name, false)
+  m.ask = ui.button(p, 0, 0, 46, "Ask", function() C.askMaker(e, m) end)
+  if m.ask then
+    m.ask:SetHeight(18)
+    ui.tip(m.ask, function() return "Ask " .. str(m.who) end, function()
+      local on = C.tipRow and C.tipRow.data and C.tipRow.data.item
+      return "A request to " .. str(m.who) .. " alone to make it" .. (on and on.name and (", on your " .. on.name) or "")
+        .. ". It reaches them when they're next on if they're not on now."
+    end)
+  end
+  e.makers[j] = m
+  return m
 end
 
 function C.requestEnchant(e)
   C.hideTip(true)
   if not C.ask(e) then ns.print(e.name .. ": nobody in the guild has shared this formula yet.") end
+end
+
+-- What an enchant's last Ask or Track mats said, kept while the tip shows that slot: [spell] = { text, bad }.
+C.tipResults = {}
+local function tipSaid(e, text, bad)
+  if not e.data then return end
+  C.tipResults[e.data.spell] = text and { text = text, bad = bad } or nil
+  -- the tip stays open, where it is, to say it
+  if C.tipRow then C.showTip(C.tipRow, true, true) end
+end
+
+-- Ask one maker (ns.ff.requestFrom, the guild's craft request to one crafter): this enchant, by its spell, on the item
+-- in the tip's slot, from Enchanting; the tip says who was asked (when they were last seen, if they're not on), or why
+-- not. Without it, the Crafting tab's request as before.
+function C.askMaker(e, m)
+  local data = e.data
+  if not data then return end
+  local request = ff.requestFrom
+  if type(request) ~= "function" then return C.requestEnchant(data) end
+  local item = C.tipRow and C.tipRow.data and C.tipRow.data.item
+  local ok, done, b, c = pcall(request, m.who, data.spell, { on = item and item.link, prof = "Enchanting" })
+  if not ok then return tipSaid(e, "That request couldn't be made.", true) end
+  if not done then return tipSaid(e, str(b) ~= "" and str(b) or "That request couldn't be made.", true) end
+  local info = type(c) == "table" and c or {}
+  local who = str(info.crafter) ~= "" and info.crafter or m.who
+  local away = ""
+  if info.online == false then
+    local seen = str(info.seen) ~= "" and (", " .. (str(info.seen):gsub("^Last", "last"))) or ""
+    away = " (offline" .. seen .. ")"
+  end
+  tipSaid(e, "Asked " .. who .. away .. ".")
+end
+
+-- Is this enchant's mats tracked (the mat tracker's ns.ff.isMatsTracked).
+function C.matsTracked(data)
+  local f = ff.isMatsTracked
+  if type(f) ~= "function" or not data then return false end
+  local ok, yes = pcall(f, data.spell)
+  return ok and yes == true
+end
+
+-- Track mats: this enchant's mats on the mat tracker (ns.ff.trackMats), for the item in the tip's slot; tracked, a
+-- click stops tracking them (ns.ff.untrackMats). The tip says why when it can't.
+function C.trackEnchant(e)
+  local data = e.data
+  if not data or type(ff.trackMats) ~= "function" then return end
+  if C.matsTracked(data) and type(ff.untrackMats) == "function" then
+    pcall(ff.untrackMats, data.spell)
+    return tipSaid(e, nil)
+  end
+  local item = C.tipRow and C.tipRow.data and C.tipRow.data.item
+  local ok, done, why = pcall(ff.trackMats, data.spell, { on = item and item.link, prof = "Enchanting" })
+  if ok and done then return tipSaid(e, nil) end
+  tipSaid(e, ok and str(why) ~= "" and str(why) or "Its mats couldn't be tracked.", true)
 end
 
 -- keep: drawn again where it is (the page's refresh)
@@ -2094,6 +2183,8 @@ function C.showTip(row, pin, keep)
   local stay = C.tipPinned == row and p:IsShown() and not pin
   if stay then return end
   local moved = not keep and (C.tipRow ~= row or not p:IsShown() or pin)
+  -- what Ask and Track mats said is for this slot's tip while it shows
+  if not keep and (C.tipRow ~= row or not p:IsShown()) then C.tipResults = {} end
   C.tipPinned = pin and row or nil
   C.tipRow = row
   local class, role = C.class(), C.role()
@@ -2123,28 +2214,82 @@ function C.showTip(row, pin, keep)
     w.who:ClearAllPoints()
     w.who:SetPoint("TOPLEFT", w.source, "BOTTOMLEFT", 0, -3)
     local m = C.makers(e)
+    -- each maker asked on their own (ns.ff.requestFrom), else the guild's request as before
+    local oneByOne = type(ff.requestFrom) == "function" and #m.guild > 0
     local names = {}
     for j, c in ipairs(m.guild) do
       if j <= 3 then names[#names + 1] = (c.online and x.ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r" end
     end
     local line
-    if m.own then line = "|cff5ced75You can make it|r" .. (#names > 0 and ("; also " .. table.concat(names, ", ")) or "")
+    if oneByOne then line = m.own and "|cff5ced75You can make it|r; also made by" or "|cffa8a399Made by|r"
+    elseif m.own then line = "|cff5ced75You can make it|r" .. (#names > 0 and ("; also " .. table.concat(names, ", ")) or "")
     elseif #names > 0 then line = "Guild: " .. table.concat(names, ", ") .. (#m.guild > 3 and (" and " .. (#m.guild - 3) .. " more") or "")
     else line = "|cffa8a399No one in the guild has it yet|r" end
     w.who:SetText(line)
     if w.ask then
       w.ask:ClearAllPoints()
       w.ask:SetPoint("TOPRIGHT", p, "TOPRIGHT", -10, y - 2)
-      if #m.guild > 0 then w.ask:Show() else w.ask:Hide() end
+      if #m.guild > 0 and not oneByOne then w.ask:Show() else w.ask:Hide() end
     end
     for _, fs in ipairs({ w.name, w.effect, w.source, w.who }) do fs:Show() end
     y = y - num(try(w.name.GetStringHeight, w.name), 15) - 2 - num(try(w.effect.GetStringHeight, w.effect), 14) - 3
-      - num(try(w.source.GetStringHeight, w.source), 13) - 3 - num(try(w.who.GetStringHeight, w.who), 13) - 12
+      - num(try(w.source.GetStringHeight, w.source), 13) - 3 - num(try(w.who.GetStringHeight, w.who), 13)
+    -- the makers, a line each with their Ask (online first; three, then how many more)
+    local shownMakers = oneByOne and math.min(3, #m.guild) or 0
+    for j = 1, shownMakers do
+      local c, mk = m.guild[j], tipMaker(p, w, j)
+      mk.who = c.name
+      mk.name:SetText((c.online and x.ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r")
+      mk.name:ClearAllPoints()
+      mk.name:SetPoint("LEFT", p, "TOPLEFT", 20, y - 4 - 10)
+      mk.name:Show()
+      if mk.ask then
+        mk.ask:ClearAllPoints()
+        mk.ask:SetPoint("RIGHT", p, "TOPRIGHT", -10, y - 4 - 10)
+        mk.ask:Show()
+      end
+      y = y - 21
+    end
+    for j = shownMakers + 1, #w.makers do
+      w.makers[j].name:Hide()
+      if w.makers[j].ask then w.makers[j].ask:Hide() end
+    end
+    if oneByOne and #m.guild > 3 then
+      w.more:ClearAllPoints()
+      w.more:SetPoint("TOPLEFT", p, "TOPLEFT", 20, y - 3)
+      w.more:SetText("and " .. (#m.guild - 3) .. " more")
+      w.more:Show()
+      y = y - 3 - num(try(w.more.GetStringHeight, w.more), 13)
+    else w.more:Hide() end
+    -- Track mats, when the mat tracker's there: Tracked while it is
+    if w.track then
+      if type(ff.trackMats) == "function" then
+        w.track:SetText(C.matsTracked(e) and "Tracked" or "Track mats")
+        w.track:ClearAllPoints()
+        w.track:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 6)
+        w.track:Show()
+        y = y - 6 - 20
+      else w.track:Hide() end
+    end
+    -- what the last Ask or Track mats said
+    local said = C.tipResults[e.spell]
+    w.result:ClearAllPoints()
+    w.result:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 4)
+    w.result:SetText(said and said.text or "")
+    local c = said and said.bad and C.INK.amber or C.INK.green
+    w.result:SetTextColor(c[1], c[2], c[3])
+    if said then
+      w.result:Show()
+      y = y - 4 - num(try(w.result.GetStringHeight, w.result), 13)
+    else w.result:Hide() end
+    y = y - 12
   end
   for i = #list + 1, #p.entries do
     local w = p.entries[i]
-    for _, fs in ipairs({ w.name, w.effect, w.source, w.who }) do fs:Hide() end
+    for _, fs in ipairs({ w.name, w.effect, w.source, w.who, w.more, w.result }) do fs:Hide() end
+    for _, mk in ipairs(w.makers) do mk.name:Hide() if mk.ask then mk.ask:Hide() end end
     if w.ask then w.ask:Hide() end
+    if w.track then w.track:Hide() end
     w.data = nil
   end
   p:SetHeight(-y + 4)

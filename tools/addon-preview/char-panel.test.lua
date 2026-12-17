@@ -359,6 +359,86 @@ do
     "on its request wizard, step 2, Greater Spellpower picked: " .. tostring(w.wiz and w.wiz.key))
   check(not visible(tip), "and the tip closes")
   A.ns.ff.panel.frame:Hide()
+  check(not first.makers or not first.makers[1] or not visible(first.makers[1].ask),
+    "without the guild's one-crafter requests (ns.ff.requestFrom), Request as before, no Ask per maker")
+  -- With them (ns.ff.requestFrom, the guild's crafts), each maker under an enchant has their own Ask: a request to
+  -- them alone for this enchant (its spell), on the item in that slot, from Enchanting; the tip says who was asked,
+  -- and when they were last seen if they're offline, or why it couldn't.
+  local link = rowOf("wrist").data.item.link
+  local asked = {}
+  A.ns.ff.requestFrom = function(name, what, opts)
+    asked[#asked + 1] = { name = name, what = what, opts = opts }
+    return true, 7, { crafter = "Pip Ashwhistle", online = false, seen = "Last seen 3 days ago" }
+  end
+  FakeGame.click(A, wrist.chevron)
+  check(visible(tip), "(the tip kept open)")
+  first = tip.entries[1]
+  local maker = first.makers and first.makers[1]
+  check(maker and visible(maker.name) and plain(maker.name:GetText()) == "Pip Ashwhistle", "each maker on a line of their own")
+  check(visible(maker.ask) and maker.ask:GetText() == "Ask", "with an Ask")
+  check(not visible(first.ask), "no Request for the whole guild beside them")
+  local nobody = 0
+  for _, e in ipairs(tip.entries) do
+    if e.data and plain(e.who:GetText()) == "No one in the guild has it yet" then
+      nobody = nobody + 1
+      check(not (e.makers[1] and visible(e.makers[1].ask)) and not visible(e.ask), "an enchant no one makes has no Ask")
+    end
+  end
+  check(nobody > 0, "(an enchant no one in the guild makes, in the tip)")
+  FakeGame.click(A, maker.ask)
+  check(#asked == 1 and asked[1].name == "Pip Ashwhistle" and asked[1].what == 1220624,
+    "Ask asks that maker for this enchant, by its spell: " .. tostring(asked[1] and asked[1].what))
+  check(asked[1].opts.on == link and asked[1].opts.prof == "Enchanting", "on the bracers worn, from Enchanting")
+  check(visible(tip) and visible(first.result), "the tip stays, saying what happened")
+  check(plain(first.result:GetText()) == "Asked Pip Ashwhistle (offline, last seen 3 days ago).",
+    "who was asked, and when they were last seen: " .. plain(first.result:GetText()))
+  A.ns.ff.requestFrom = function(name)
+    asked[#asked + 1] = { name = name }
+    return true, 8, { crafter = name, online = true }
+  end
+  FakeGame.click(A, maker.ask)
+  check(plain(first.result:GetText()) == "Asked Pip Ashwhistle.", "online: just who: " .. plain(first.result:GetText()))
+  A.ns.ff.requestFrom = function() return false, "Pip Ashwhistle can't make that, as far as the guild knows." end
+  FakeGame.click(A, maker.ask)
+  check(plain(first.result:GetText()) == "Pip Ashwhistle can't make that, as far as the guild knows.", "or why not")
+  -- Track mats (ns.ff.trackMats, the guild's mat tracker), once under each enchant: it tracks the mats for this enchant
+  -- (its spell), for the item in that slot, from Enchanting; tracked, it reads Tracked and a click stops tracking (the
+  -- tracker's ns.ff.isMatsTracked and untrackMats); it says why when it can't. No tracker, no button.
+  check(not visible(first.track), "no Track mats without the mat tracker")
+  local tracked, calls = {}, {}
+  A.ns.ff.trackMats = function(what, opts)
+    calls[#calls + 1] = { what = what, opts = opts }
+    tracked[what] = true
+    return true, { key = "Enchanting#s" .. what }
+  end
+  A.ns.ff.isMatsTracked = function(what) return tracked[what] or false end
+  A.ns.ff.untrackMats = function(what) local was = tracked[what] tracked[what] = nil return was or false end
+  C.hideTip(true)
+  FakeGame.click(A, wrist.chevron)
+  first = tip.entries[1]
+  check(visible(first.track) and first.track:GetText() == "Track mats", "Track mats under the enchant")
+  local n = 0
+  for _, e in ipairs(tip.entries) do if e.data and visible(e.track) then n = n + 1 end end
+  check(n == #C.bestEnchants("bracer", "MAGE", "caster"), "once under each enchant: " .. n)
+  check(plain(first.result:GetText()) == "", "a fresh tip says nothing yet")
+  FakeGame.click(A, first.track)
+  check(#calls == 1 and calls[1].what == 1220624, "it tracks this enchant, by its spell")
+  check(calls[1].opts.on == link and calls[1].opts.prof == "Enchanting", "for the bracers worn, from Enchanting")
+  check(first.track:GetText() == "Tracked" and visible(tip), "it reads Tracked, the tip still open")
+  FakeGame.click(A, first.track)
+  check(not tracked[1220624] and #calls == 1 and first.track:GetText() == "Track mats", "a click on Tracked stops tracking")
+  A.ns.ff.trackMats = function() return false, "Its reagents aren't known yet." end
+  FakeGame.click(A, first.track)
+  check(plain(first.result:GetText()) == "Its reagents aren't known yet." and first.track:GetText() == "Track mats",
+    "it says why when it can't")
+  -- the tip's text keeps clear of its edge with the makers and buttons in it
+  local bad = {}
+  for _, t in ipairs(FakeGame.tangents(A, tip, { ["Interface\\Tooltips\\UI-Tooltip-Border"] = 5 / 16 }, C.CLEAR)) do
+    bad[#bad + 1] = plain(t.text) .. " " .. t.side
+  end
+  check(#bad == 0, "the tip's text clear of its edge: " .. table.concat(bad, "; "))
+  A.ns.ff.requestFrom, A.ns.ff.trackMats, A.ns.ff.isMatsTracked, A.ns.ff.untrackMats = nil, nil, nil, nil
+  C.hideTip(true)
   -- the stats: a mage's best in order, numbered, each with its line and value; then what else counts
   local s = C.statsView
   check(plain(s.rows[1].name:GetText()) == "Hit" and s.rows[1].num:GetText() == "1" and s.rows[1].value:GetText() == "6%",
