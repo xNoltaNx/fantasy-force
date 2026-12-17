@@ -20,9 +20,10 @@
 --   chat = "global" (the chat box parses through the global ChatEdit_ParseText; the default), "mixin" (the box's
 --   own ParseText method; the global is there but never called) or "send" (no parse step to hook: noParse).
 -- Taint, as newer clients judge it: the addon writing over one of the game's globals, writing a field onto a
--- game frame, hooking the game's chat box path, putting text in the game's chat box, replacing a game function
--- or adding to UISpecialFrames is recorded (client.taint, FakeGame.tainted); the game then blocks its own
--- chat box (typeInChat fires ADDON_ACTION_BLOCKED naming the addon and sends nothing), as the real one did.
+-- game frame, hooking the game's chat box path, putting text in the game's chat box, replacing a game function,
+-- hiding or showing UIParent or adding to UISpecialFrames is recorded (client.taint, FakeGame.tainted); the game
+-- then blocks its own chat box (typeInChat fires ADDON_ACTION_BLOCKED naming the addon and sends nothing), as the
+-- real one did.
 -- items may also say classID, subclassID, type and sub (GetItemInfoInstant); tradeskill recipes may say
 -- reagents = { { id, count } }.
 -- Frames keep their state in underscore fields (_text, _shown, _checked, _scripts, _lines, _points ...), which
@@ -114,7 +115,8 @@ function FakeGame.newClient(o)
   end }
   local env -- the addon's globals, below
 
-  -- Is the code n levels up the stack the addon's own (one of its files)?
+  -- Is the code n levels up the stack the addon's own (one of its files)? Looks through calls made by way of a C
+  -- function (pcall, the addon's try), which the game names "=[C]" and fengari, running these tests, "=[JS]".
   local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true }
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
@@ -125,7 +127,7 @@ function FakeGame.newClient(o)
       local info = debug.getinfo(l, "S")
       if not info then return false end
       if ADDON_FILES[info.source] then return true end
-      if info.source ~= "=[C]" then return false end
+      if info.source ~= "=[C]" and info.source ~= "=[JS]" then return false end
     end
     return false
   end
@@ -158,9 +160,23 @@ function FakeGame.newClient(o)
 
   function Frame.IsVisible(f) return f._shown and (f._parent == nil or f._parent:IsVisible()) end
   function Frame.IsShown(f) return f._shown end
-  function Frame.Show(f) local was = f._shown f._shown = true if not was and f._scripts.OnShow then f._scripts.OnShow(f) end end
-  function Frame.Hide(f) local was = f._shown f._shown = false if was and f._scripts.OnHide then f._scripts.OnHide(f) end end
-  function Frame.SetShown(f, on) if on then f:Show() else f:Hide() end end
+  -- The game's UIParent hidden or shown from the addon's call taints: every game frame's OnHide or OnShow then runs
+  -- from it (8 Dec: the controller's Invite said an addon stopped it until /reload). Dimming it (SetAlpha) doesn't.
+  local function rootShown(f, how)
+    if f == client.root and fromAddon(3) then taint("the game's UIParent (UIParent:" .. how .. ")") end
+  end
+  function Frame.Show(f)
+    rootShown(f, "Show")
+    local was = f._shown f._shown = true if not was and f._scripts.OnShow then f._scripts.OnShow(f) end
+  end
+  function Frame.Hide(f)
+    rootShown(f, "Hide")
+    local was = f._shown f._shown = false if was and f._scripts.OnHide then f._scripts.OnHide(f) end
+  end
+  function Frame.SetShown(f, on)
+    rootShown(f, "SetShown")
+    if on then f:Show() else f:Hide() end
+  end
   function Frame.GetName(f) return f._name end
   function Frame.GetParent(f) return f._parent end
   function Frame.GetObjectType(f) return f._kind end
@@ -334,6 +350,16 @@ function FakeGame.newClient(o)
   function Frame.GetFrameStrata(f) return FakeGame.strata(f) end
   function Frame.SetFrameLevel(f, l) f._level = l end
   function Frame.GetFrameLevel(f) return FakeGame.level(f) end
+  -- as the game's: the frame's level goes above every other frame's in its strata
+  function Frame.Raise(f)
+    local s, top = FakeGame.strata(f), FakeGame.level(f)
+    for _, o in pairs(client.frames) do
+      if o ~= f and o._kind ~= "Texture" and o._kind ~= "FontString" and FakeGame.strata(o) == s then
+        top = math.max(top, FakeGame.level(o) + 1)
+      end
+    end
+    f._level = top
+  end
 
   -- mouse, moving
   function Frame.EnableMouse(f, on) f._mouse = on and true or false end
@@ -979,8 +1005,9 @@ function FakeGame.newClient(o)
     return "Tree " .. i, "icon", pts, "background"
   end
   -- the camera, as Hero View moves it: client.camera = { zoom, yaw, spin (MoveViewRight's speed, false when still),
-  -- views = { [n] = saved } }; emotes done (client.emotes); the player's speed (client.speed, 0 standing)
-  client.camera = { zoom = 15, yaw = 0, spin = false, views = {} }
+  -- views = { [n] = saved } }; emotes done (client.emotes); the player's speed (client.speed, 0 standing). A /reload
+  -- builds the interface again but keeps the game's camera: opts.camera, the old client's.
+  client.camera = o.camera or { zoom = 15, yaw = 0, spin = false, views = {} }
   client.emotes = {}
   local cam = client.camera
   env.GetCameraZoom = function() return cam.zoom end
@@ -1454,6 +1481,31 @@ function FakeGame.click(client, f, button)
   if f._kind == "CheckButton" then f._checked = not f._checked end
   local s = f._scripts.OnClick
   if s then s(f, button or "LeftButton", false) end
+end
+
+-- The frame the game gives the mouse to at a point (UI units from the screen's bottom left), for a click or a
+-- mouseover: the shown frame there that takes the mouse, highest by strata, then level, then the last made. A frame
+-- dimmed to nothing (alpha 0) still takes it, as in the game; a button takes it unless turned off; text and textures
+-- never do. Nil: the world gets it.
+function FakeGame.mouseAt(client, x, y)
+  local best, bs, bl, bid
+  local outer = client.memo
+  client.memo = outer or {}
+  for id, f in pairs(client.frames) do
+    local kind = f._kind
+    local takes = f._mouse or ((kind == "Button" or kind == "CheckButton") and f._mouse ~= false)
+    if takes and kind ~= "Texture" and kind ~= "FontString" and f:IsVisible() then
+      local l, b, w, h = resolve(client, f, 0)
+      if l and x >= l and x <= l + w and y >= b and y <= b + h then
+        local s, lv = FakeGame.STRATA[strata(f)] or FakeGame.STRATA.MEDIUM, level(f)
+        if not best or s > bs or (s == bs and (lv > bl or (lv == bl and id > bid))) then
+          best, bs, bl, bid = f, s, lv, id
+        end
+      end
+    end
+  end
+  client.memo = outer
+  return best
 end
 
 -- Escape: an override binding of the key clicks its button; else the game hides the shown frames named in

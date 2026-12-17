@@ -584,52 +584,126 @@ do
 end
 
 -- --------------------------------------------------------------- Hero View --
+-- The interface is dimmed away (UIParent:SetAlpha(0)), never hidden: UIParent hidden or shown from the addon's call
+-- runs every game frame's OnHide or OnShow tainted, and the game's own buttons then say an addon stopped them.
 do
   local cam = A.camera
+  local UI = A.env.UIParent
   local function start()
     FakeGame.click(A, C.viewButton)
   end
+  local function dimmed() return UI:IsShown() and UI:GetAlpha() == 0 end
+  local function back(alpha) return UI:IsShown() and UI:GetAlpha() == (alpha or 1) end
+  local function ui() return "shown " .. tostring(UI:IsShown()) .. ", alpha " .. tostring(UI:GetAlpha()) end
   check(visible(C.viewButton), "the hero page has Hero View")
+  -- its tooltip says it takes the game's camera view 5, whatever the player kept there
+  C.viewButton._scripts.OnEnter(C.viewButton)
+  local said = plain(table.concat(A.tooltip._lines, "\n"))
+  check(said:find("camera view 5", 1, true) and said:find("replac", 1, true), "the eye's tooltip names view 5: " .. said)
+  C.viewButton._scripts.OnLeave(C.viewButton)
   start()
   local catcher = A.env.FantasyForceHeroView
   check(catcher and catcher:IsVisible(), "Hero View: our full-screen catcher shows")
-  check(not A.env.UIParent:IsShown(), "the interface hides")
+  check(dimmed(), "the interface dims away, still shown: " .. ui())
+  check(#FakeGame.tainted(A) == 0, "nothing of the game's hidden or shown: " .. table.concat(FakeGame.tainted(A), "; "))
   check(cam.yaw == 180 and cam.zoom == C.VIEW_DIST, "the camera turns to face you, framed whole")
   check(cam.spin and cam.spin > 0 and cam.spin < 0.2, "turning slowly")
   check(A.emotes[#A.emotes] == "SALUTE", "the pose's emote (ready: salute)")
   check(not visible(A.env.FantasyForceCharPanel), "the panel steps aside")
   -- Escape ends it, and puts everything back as it was
   FakeGame.pressEscape(A)
-  check(A.env.UIParent:IsShown() and not catcher:IsShown(), "Escape brings the interface back")
+  check(back() and not catcher:IsShown(), "Escape brings the interface back: " .. ui())
   check(cam.yaw == 0 and cam.zoom == 15 and not cam.spin, "and the camera as it was")
   check(visible(A.env.FantasyForceCharPanel), "and the panel")
   check(A.keyCommand("ESCAPE") ~= "CLICK FantasyForceHeroView:LeftButton", "Escape is the game's again")
+  -- while it's dimmed, the catcher takes every click and mouseover on the screen, so nothing unseen is clicked: the
+  -- game's windows on top too (its item-link window, open from a link: TOOLTIP strata, takes the mouse)
+  local linkWin = A.mock("GameTooltip", "ItemRefTooltip", UI)
+  linkWin._strata, linkWin._mouse = "TOOLTIP", true
+  linkWin:SetSize(320, 160)
+  linkWin:SetPoint("CENTER", UI, "CENTER", 0, 0)
+  local cx, cy = A.screenW / 2, A.screenH / 2
+  check(FakeGame.mouseAt(A, cx, cy) == linkWin, "(the item-link window takes the mouse first)")
+  start()
+  local function name(f) return f and tostring(f._name or f._kind) or "the world" end
+  for x = 5, A.screenW - 5, 120 do
+    for y = 5, A.screenH - 5, 120 do
+      local at = FakeGame.mouseAt(A, x, y)
+      check(at == catcher, "the catcher takes the mouse at " .. x .. ", " .. y .. ", not " .. name(at))
+    end
+  end
+  FakeGame.pressEscape(A)
+  check(FakeGame.mouseAt(A, cx, cy) == linkWin, "after, the item-link window has it again")
+  linkWin:Hide()
+  -- the interface's own alpha, whatever it was, comes back
+  UI:SetAlpha(0.8)
+  start()
+  check(dimmed(), "dimmed from 0.8 too: " .. ui())
+  FakeGame.pressEscape(A)
+  check(back(0.8), "and back to 0.8: " .. ui())
+  UI:SetAlpha(1)
   -- a click ends it
   start()
   FakeGame.click(A, catcher)
-  check(A.env.UIParent:IsShown() and cam.zoom == 15, "a click ends it")
+  check(back() and cam.zoom == 15, "a click ends it: " .. ui())
   -- moving ends it
   start()
   A.speed = 7
   FakeGame.update(A, 0.1)
-  check(A.env.UIParent:IsShown() and not cam.spin, "moving ends it")
+  check(back() and not cam.spin, "moving ends it: " .. ui())
   A.speed = 0
   start()
   A.fire("PLAYER_STARTED_MOVING")
-  check(A.env.UIParent:IsShown(), "so does the game saying you moved")
-  -- a fight ends it, and it won't start in one
+  check(back(), "so does the game saying you moved: " .. ui())
+  -- a fight ends it (the game says so before its lockdown), and it won't start in one
   start()
   A.fire("PLAYER_REGEN_DISABLED")
   A.combat = true
-  check(A.env.UIParent:IsShown() and cam.yaw == 0, "a fight starting ends it")
+  check(back() and cam.yaw == 0, "a fight starting ends it: " .. ui())
   start()
-  check(A.env.UIParent:IsShown() and not catcher:IsShown(), "and it won't start in a fight")
+  check(back() and not catcher:IsShown(), "and it won't start in a fight: " .. ui())
   A.combat = false
   A.fire("PLAYER_REGEN_ENABLED")
   -- it ends by itself after a while
   start()
   for _ = 1, 45 do FakeGame.update(A, 1) end
-  check(A.env.UIParent:IsShown(), "it ends by itself")
+  check(back(), "it ends by itself: " .. ui())
+  -- closing the character page ends it too, and the page stays closed: its key, or /ff char
+  start()
+  A.env.FantasyForce_ToggleCharPanel()
+  check(back() and not catcher:IsShown(), "the page's key ends it: " .. ui())
+  check(not visible(A.env.FantasyForceCharPanel), "and closes the page")
+  check(cam.yaw == 0 and cam.zoom == 15 and not cam.spin, "the camera as it was")
+  A.slash("char")
+  check(visible(C.viewButton), "(the page open again)")
+  start()
+  A.slash("char")
+  check(back() and not catcher:IsShown() and not visible(A.env.FantasyForceCharPanel), "/ff char too: " .. ui())
+  -- and the game's character window closing, when the page opened with it
+  local auto = C.settings().withCharacter
+  C.setWithCharacter(true)
+  A.env.CharacterFrame:Show()
+  FakeGame.update(A, 0.3)
+  check(visible(C.viewButton) and C.openedBy == "character", "(the page opened with the game's character window)")
+  start()
+  A.env.CharacterFrame:Hide()
+  FakeGame.update(A, 0.3)
+  check(back() and not catcher:IsShown(), "the character window closing ends it: " .. ui())
+  check(not visible(A.env.FantasyForceCharPanel), "and the page closes with it")
+  C.setWithCharacter(auto)
+  A.slash("char")
+  check(visible(C.viewButton), "(the page open again)")
+  -- a /reload mid-view: the game builds its interface again (shown, alpha 1) and keeps its camera where Hero View left
+  -- it; back in, the camera is put back as it was
+  start()
+  local R = mk("Azujin Rimetusk", "MAGE", { db = A.db(), charDB = A.env.FantasyForceCharDB, camera = cam })
+  check(R.env.UIParent:IsShown() and R.env.UIParent:GetAlpha() == 1, "after a /reload mid-view, the interface is back")
+  check(cam.yaw == 0 and cam.zoom == 15 and not cam.spin, "and the camera as it was: yaw " .. cam.yaw .. ", zoom "
+    .. cam.zoom .. ", turning " .. tostring(cam.spin))
+  check(A.env.FantasyForceCharDB.heroView == nil, "nothing kept once it's put back")
+  check(#FakeGame.tainted(R) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(R), "; "))
+  -- (the old client, gone in the game, ends its own so the checks below run as before)
+  FakeGame.pressEscape(A)
   -- the casting pose flexes
   C.heroState().pose = "casting"
   start()
@@ -831,6 +905,19 @@ do
   end
   for k in pairs(A.env.CharacterFrame) do
     check(type(k) ~= "string" or k:sub(1, 1) == "_", "nothing written on the game's character window: " .. tostring(k))
+  end
+  -- no addon file hides or shows UIParent, run or not in these tests (dimming it, SetAlpha, is the way): comments
+  -- aside, any UIParent:Hide, UIParent.Show (as pcall takes it) or SetShown fails here
+  local NEVER = { Hide = true, Show = true, SetShown = true }
+  for i, name in ipairs(ADDON_FILES) do
+    local n = 0
+    for line in (ADDON_SOURCES[i] .. "\n"):gmatch("([^\n]*)\n") do
+      n = n + 1
+      local code = line:gsub("%-%-.*$", "")
+      for method in code:gmatch("UIParent%s*[:%.]%s*([%a_]+)") do
+        check(not NEVER[method], name .. ":" .. n .. " calls UIParent:" .. method .. " (dim it with SetAlpha instead): " .. line)
+      end
+    end
   end
 end
 

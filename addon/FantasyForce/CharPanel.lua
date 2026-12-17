@@ -8,7 +8,8 @@
 -- CharData.lua's, each line's source in docs/research/char-panel-data.md. Loaded after FantasyForce.lua, which hands
 -- it its pieces (ns.ff, ns.ffx).
 -- Nothing of the game's is written, hooked or replaced: its character window is only read (shown or not). Hero View
--- alone hides UIParent and moves the camera, and puts both back.
+-- alone dims UIParent (SetAlpha, never Hide or Show) and moves the camera, and puts both back; it takes the game's
+-- camera view 5 to do it, replacing whatever the player saved there.
 -- Plain Lua 5.1; API calls are guarded.
 
 local _, ns = ...
@@ -768,7 +769,8 @@ function C.makeHero(page)
   C.viewButton = ui.iconButton(rim, "Interface\\Icons\\Spell_Holy_MindVision", 26, "Hero View", function()
     if try(InCombatLockdown) then return "Not in a fight." end
     return "See your character in the world, in the game's own light: the interface hides and the camera turns to you. "
-      .. "A click, Escape, moving or a fight brings everything back as it was."
+      .. "A click, Escape, moving or a fight brings everything back as it was.\n"
+      .. "It uses camera view 5, replacing any view you saved there."
   end, function() C.heroView(true) end)
   if C.viewButton then C.viewButton:SetPoint("TOPRIGHT", rim, "TOPRIGHT", -10, -42) end
   -- the backdrop, for a race with more than one place (C.drawHero shows it): a click goes to the next
@@ -1881,13 +1883,21 @@ function C.open(by)
   return true
 end
 
+-- Closing the page (its key, /ff char, the game's character window it opened with) ends Hero View too, the page
+-- staying closed.
 function C.close()
+  local hv = C.hv
+  if hv and hv.on then
+    hv.panel = false
+    C.heroView(false)
+  end
   if C.frame then C.frame:Hide() end
   C.openedBy = nil
 end
 
+-- open: shown, or stepped aside for Hero View
 function C.toggle()
-  if C.frame and C.frame:IsVisible() then C.close() return false end
+  if C.frame and (C.frame:IsVisible() or (C.hv and C.hv.on)) then C.close() return false end
   return C.open(nil)
 end
 
@@ -1947,7 +1957,16 @@ if C.watch then
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_STARTED_MOVING", "CURSOR_CHANGED", "CURSOR_UPDATE" }) do
     pcall(C.watch.RegisterEvent, C.watch, ev)
   end
+  pcall(C.watch.RegisterEvent, C.watch, "PLAYER_LOGIN") -- a Hero View a /reload cut short (C.heroMark)
   C.watch:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_LOGIN" then
+      local alpha = type(FantasyForceCharDB) == "table" and tonumber(FantasyForceCharDB.heroView)
+      if alpha and not (C.hv and C.hv.on) then
+        C.hv = { on = true, alpha = alpha }
+        pcall(C.heroView, false)
+      end
+      return
+    end
     if event == "CURSOR_CHANGED" or event == "CURSOR_UPDATE" then
       if C.frame and C.frame:IsVisible() then pcall(C.drawCursor) end
       return
@@ -1990,11 +2009,22 @@ do
 end
 
 -- ---------------------------------------------------------------- Hero View --
--- Your character in the world, in the game's own light: the interface hidden (UIParent, the one thing of the game's
--- touched, and shown again), the camera turned to face you, brought in to show you whole and turning slowly, and the
--- pose's emote. The camera is put back exactly from a saved view (C.VIEW, the game's view 5). A click anywhere, Escape,
--- moving, a fight starting, or 40 seconds ends it. Out of a fight only.
+-- Your character in the world, in the game's own light: the interface dimmed away (UIParent:SetAlpha(0), the one call
+-- on anything of the game's, and its alpha put back after; never UIParent:Hide or :Show, which would run every game
+-- frame's OnHide and OnShow from our code, tainted, and leave the game's own buttons blocked), the camera turned to
+-- face you, brought in to show you whole and turning slowly, and the pose's emote. The camera is put back exactly
+-- from a saved view (C.VIEW, the game's view 5, whatever the player kept there replaced). A click anywhere, Escape,
+-- moving, a fight starting (PLAYER_REGEN_DISABLED, before the game's lockdown), closing the page, or 40 seconds ends
+-- it; a /reload or logout mid-view, at the next login. Out of a fight only.
 C.VIEW, C.VIEW_DIST, C.VIEW_SPIN, C.VIEW_MAX = 5, 8, 0.05, 40
+
+-- While Hero View is on, the per-character file says so (FantasyForceCharDB.heroView: the interface's alpha before),
+-- so a /reload or logout mid-view ends it at the next login: the game builds its interface again, but keeps its
+-- camera turned, close and turning.
+function C.heroMark(alpha)
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  FantasyForceCharDB.heroView = alpha
+end
 
 function C.heroView(on)
   local hv = C.hv or {}
@@ -2004,7 +2034,8 @@ function C.heroView(on)
     hv.on = false
     pcall(MoveViewRightStop)
     pcall(SetView, C.VIEW)
-    if hv.ui then pcall(UIParent.Show, UIParent) end
+    try(UIParent.SetAlpha, UIParent, hv.alpha)
+    C.heroMark(nil)
     if hv.catcher then
       try(ClearOverrideBindings, hv.catcher)
       hv.catcher:Hide()
@@ -2025,11 +2056,13 @@ function C.heroView(on)
     return
   end
   if not hv.catcher then
-    -- a frame of ours with no parent, so it stays while the interface is hidden: it catches the click and Escape
+    -- a frame of ours with no parent, so it shows while the interface is dimmed: it catches Escape, and every click
+    -- and mouseover on the screen (the dimmed interface still takes the mouse, so the catcher is over all of it, the
+    -- game's TOOLTIP-strata windows too, raised to the top each time)
     local b = x.newFrame("Button", "FantasyForceHeroView", nil)
     if not b then return end
     b:SetAllPoints(WorldFrame or UIParent)
-    try(b.SetFrameStrata, b, "FULLSCREEN_DIALOG")
+    try(b.SetFrameStrata, b, "TOOLTIP")
     try(b.EnableMouse, b, true)
     try(b.RegisterForClicks, b, "AnyUp")
     b:SetScript("OnClick", function() C.heroView(false) end)
@@ -2047,7 +2080,7 @@ function C.heroView(on)
     b:Hide()
     hv.catcher = b
   end
-  hv.on, hv.ui = true, UIParent:IsShown() and true or false
+  hv.on, hv.alpha = true, num(try(UIParent.GetAlpha, UIParent), 1)
   hv.panel, hv.openedBy = C.frame and C.frame:IsShown() or false, C.openedBy
   hv.ff = ff.panel.frame and ff.panel.frame:IsShown() or false
   -- our own windows that hold Escape go first, so the catcher alone has it
@@ -2057,9 +2090,11 @@ function C.heroView(on)
   if hv.ff then ff.panel.frame:Hide() end
   hv.catcher.age = 0
   hv.catcher:Show()
+  try(hv.catcher.Raise, hv.catcher)
   try(SetOverrideBindingClick, hv.catcher, true, "ESCAPE", "FantasyForceHeroView")
   pcall(SaveView, C.VIEW)
-  pcall(UIParent.Hide, UIParent)
+  C.heroMark(hv.alpha)
+  try(UIParent.SetAlpha, UIParent, 0)
   pcall(FlipCameraYaw, 180)
   local zoom = tonumber((try(GetCameraZoom)))
   if zoom then

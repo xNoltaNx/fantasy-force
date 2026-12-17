@@ -144,7 +144,7 @@ Your character on one readable page, in its own clear fonts. Open it with `/ff c
 - **Enchants:** a chevron on each slot Enchanting can reach on Forever today (necklace, back, chest, wrists, hands, feet, weapons, shield or off-hand), amber with "No enchant" when one's missing. Hover it for the best enchants there for your class and role: what each gives, where its formula comes from, and who in the guild can make it; click to keep it open, then Request opens the Crafting tab's request with that enchant picked.
 - **Best stats:** your class's best stats for your role, numbered in order, each with its value and one plain line on what it does; then the others that count, and what does little for you, faded. A class with more than one role picks the role there; it starts on the one your spec and roles say.
 - **Hero page:** your character, full length, in 3D: drag to turn it (it turns back to face you), the wheel to come closer. Your race picks the landscape behind you, your spec (the talent tree with the most points) the light and effects, and your RP voice the mood and the line under your name. The small icon switches the pose (Ready, Casting, Battle roar, Idle), kept per character.
-- **Hero View** (the eye icon, out of a fight): the interface hides and the camera turns to face you, framed whole and turning slowly, and you salute, flex or roar for your pose. A click, Escape, moving or a fight brings everything back as it was (the camera comes back from the game's saved view 5, which Hero View uses).
+- **Hero View** (the eye icon, out of a fight): the interface hides and the camera turns to face you, framed whole and turning slowly, and you salute, flex or roar for your pose. A click, Escape, moving, a fight or closing the panel brings everything back as it was. Hero View uses camera view 5 and replaces whatever you'd saved there.
 - Nothing of the game's is changed: its character window is only read (open or not).
 
 ## Names
@@ -239,6 +239,8 @@ FantasyForceDB.personal["Kettle"] = { class = "HUNTER",
 ```
 
 The Guild tab reads the same guild roster record the site imports (`FantasyForceDB.guild.members`; zones and officer notes are never in it). `FantasyForceDB.itemFacts` holds item facts for sorting; the site doesn't need it.
+
+The character panel's settings are in `FantasyForceDB.charPanel`, account-wide but kept for each character by name: the role and gear view picked (`roles`, `views`), each hero's pose, zoom and backdrop (`hero`), and whether the panel opens with the game's character window (`withCharacter`); the site ignores them. While Hero View is on, the per-character file has `heroView`, so a `/reload` mid-view puts the camera back.
 
 Accent settings are in a second, per-character file, `WTF\Account\<ACCOUNT>\<Realm>\<Character>\SavedVariables\FantasyForce.lua` (`FantasyForceCharDB`); the site doesn't need it.
 
