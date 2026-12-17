@@ -10,19 +10,13 @@ and its open and close sounds are the game's own icons and stock sounds, named b
 
 Sixteen cards (`RpCard<Key>.tga`, the wizard's questions) and six portraits (`RpVoice<Name>.tga`, one per voice), 256x256,
 24-bit, written by `tools/make-rp-wizard-art.mjs`. **Stand-ins for now** (a dusk gradient and a glow in each picture's own
-colour, painted by that script): the paintings come from Proofer's image tool on the Codex plan (`codex_plan_image`, the
-generator's own original work, ours to ship), cards at 1024x1536 and portraits at 1024x1024, then
-`node tools/make-rp-wizard-art.mjs --from <dir>` scales each over its stand-in (the cards squeezed square; the wizard
-shows them 2:3).
+colour, painted by that script, ours). The paintings come once their style is settled (16 Dec: the Director is trying
+an upscaled look in the game's own colours), from Proofer's image tool on a plan (the generator's own original work,
+ours to ship); `node tools/make-rp-wizard-art.mjs --from <dir>` then cuts each to the wizard's shape (a card 3:4, a
+portrait square) and scales it over its stand-in, so they swap in with a `/reload`. Each painting's full prompt goes
+here when it's made.
 
-Every prompt starts with the one shared style line, so the set reads as one artist's:
-
-> Hand-painted heroic fantasy card art: bold painterly brushwork, chunky stylised forms, dramatic warm rim light against
-> deep teal and violet shadow, glowing gold accents, rich saturated colour, an epic low camera, in the spirit of a
-> classic high-fantasy online game's illustrated cards. Wholly original: no text, letters, logos, borders, frames or
-> interface of any kind.
-
-Then the picture's own:
+What each picture shows (the subjects the prompts start from):
 
 - **Charge** (card): A lone warrior in heavy fur-and-iron armour charging headlong down a grassy hill toward a distant battle line, a great axe raised high, war banners streaming behind, dust and sparks flying. Seen from behind and below, the face never shown. Tall composition, the subject centred.
 - **Hold** (card): A shield wall of battered round shields locked rim to rim in a narrow stone mountain pass, spear points bristling over the shields, one tall standard planted in the ground, enemy torches massing beyond in the dusk. Seen from just behind the defenders, no faces shown. Tall composition, the subject centred.

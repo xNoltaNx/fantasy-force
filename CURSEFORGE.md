@@ -87,12 +87,15 @@ Talk like your race. Choose **Troll, Orc, Tauren, Forsaken** or **Skyborne**, in
 - The mail window gets an **Accent** button that rewrites your letter. `/troll <message>` sends a single message in troll.
 
 ### 🎭 RP lines
-One press says an in-character line for the moment, in your race's voice. Trolls have 14 situations with about 10 lines each: Mage (*"If ya ever be needin' a mage, mon, ya just holler."*), Hello, Bye, Thanks, Water, Portal, Intellect, Group, Fight, Victory, Death, Welcome, Recruit and Taunt.
-- `/rp` shows one round Fantasy Force icon you can drag anywhere. **Click it** and the situations fan out round it, each with its own game icon: a staff for Mage, the Hearthstone for Bye, Conjured Crystal Water for Water, a portal for Portal.
+One press says an in-character line for the moment, in your character's own voice and your race's words, and casts the spell that goes with it.
+- **Your voice:** a short picture wizard finds it: Honorable, Boisterous, Mystic, Cunning, Grim or Jovial. Troll, Orc, Tauren, Forsaken and Skyborne each get their own words and accent (da loa, the ancestors, the Earth Mother...), and every class has its own situations besides Hello, Bye, Thanks, Group, Fight, Victory, Death, Welcome, Recruit and Taunt.
+- `/rp` shows one round Fantasy Force icon you can drag anywhere. **Click it** and the situations fan out round it, each with its own game icon: the Hearthstone for Bye, Conjured Crystal Water for a mage's Water, a portal for Portal.
+- **Casting:** out of combat, Water casts Conjure Water, Intellect casts Arcane Intellect, and Portal flies out Orgrimmar, Undercity and Thunder Bluff, each saying its own line. In a fight they only speak.
+- **Action bars:** put any situation on a bar as a macro, then a key casts and speaks at once.
 - **Click** a situation for a random line (every line comes once before any repeats), to the chat you're typing in: say, yell, party, raid, guild or officer. **Shift-click** sends it to `/say`, **Alt-click** sends the emote only, and **right-click** picks one from the list.
 - Most lines are an action and speech: the action as an emote ("Kettle taps a tusk and grins."), then the words in a chat bubble over you. With a player targeted, lines that name them come first.
 - Lines are spoken or emoted, and many play an animation too (bow, wave, laugh, flex). Taunts always play one, so the Alliance can see it.
-- `/rp mage` in a macro says a random Mage line, so any situation can go on an action bar.
+- `/rp mage` in a macro says a random Mage line.
 - Write your own lines and situations in the editor (`/rp edit`, or right-click the icon), pick each one's icon, and put the built-in ones back any time. Your lines are yours alone.
 
 ### 📋 Raid records
@@ -197,6 +200,7 @@ Type `/ff help` to see these in game. `<name>` and `<item>` are yours to fill in
 | `/rp <situation> <n>` | Say that situation's line number n |
 | `/rp list` | Your situations, in chat |
 | `/rp edit` | Add, change or delete lines and situations |
+| `/rp voice` | Find your character's voice: Honorable, Boisterous, Mystic, Cunning, Grim or Jovial |
 | `/rp restore` | Put the built-in lines back (it asks first) |
 
 ### ⚙️ Your character and settings

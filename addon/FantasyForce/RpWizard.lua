@@ -106,11 +106,11 @@ function Wz.reads(line)
 end
 
 -- -------------------------------------------------------------- the window --
--- W x H; a card CARD_W x CARD_H (the paintings are 2:3), CARD_GAP apart; a voice's portrait PORTRAIT square; the row's
+-- W x H; a card CARD_W x CARD_H (3:4, as its picture is cut), CARD_GAP apart; a voice's portrait PORTRAIT square; the row's
 -- buttons VOICE_BTN. EASE_T: how long one thing takes to ease in; EASE_SPREAD: each after the one before; LIFT: how far
 -- a card under the mouse rises, LIFT_T how fast.
 Wz.W, Wz.H = 600, 400
-Wz.CARD_W, Wz.CARD_H, Wz.CARD_GAP = 124, 186, 16
+Wz.CARD_W, Wz.CARD_H, Wz.CARD_GAP = 126, 168, 14
 Wz.PORTRAIT, Wz.VOICE_BTN = 216, 40
 Wz.EASE_T, Wz.EASE_SPREAD, Wz.EASE_RISE = 0.25, 0.07, 14
 Wz.LIFT, Wz.LIFT_T = 6, 0.12

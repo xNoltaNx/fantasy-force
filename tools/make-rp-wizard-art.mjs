@@ -1,11 +1,12 @@
 // The voice wizard's pictures (RpWizard.lua): a painting for each of the 16 cards and a portrait for each of the six
 // voices, 256x256, 24-bit TGA (what the game reads; power of two), rows bottom-up as the addon's other TGAs:
-//   addon/FantasyForce/Media/RpCard<Key>.tga    the cards (painted 2:3, squeezed square; the wizard shows them 2:3)
-//   addon/FantasyForce/Media/RpVoice<Name>.tga  the portraits (painted square)
+//   addon/FantasyForce/Media/RpCard<Key>.tga    the cards (cut 3:4, squeezed square; the wizard shows them 3:4)
+//   addon/FantasyForce/Media/RpVoice<Name>.tga  the portraits (cut square)
 //   node tools/make-rp-wizard-art.mjs                 stand-ins: a dusk gradient and a soft glow in each card's own
 //                                                     colour, until the paintings are made
 //   node tools/make-rp-wizard-art.mjs --from <dir>    the paintings: <dir>/cards/<Key>.png and <dir>/voices/<Name>.png
-//                                                     (any size; ffmpeg scales them), each written over its stand-in
+//                                                     (any size and shape: ffmpeg cuts the middle to the shape the
+//                                                     wizard shows, then scales it), each written over its stand-in
 //   add --preview <dir> to either for <dir>/rp-wizard-art.png: every picture on one sheet
 // The paintings' prompts and their shared style line are in Media/SOURCES.md.
 import { execFileSync } from 'node:child_process';
@@ -73,7 +74,10 @@ all.forEach(([group, key, file], i) => {
   if (from) {
     const src = join(from, group, key + '.png');
     if (!existsSync(src)) { console.log('no painting yet, kept as it is:', src); return; }
-    const rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', src, '-vf', `scale=${N}:${N}:flags=lanczos`, '-frames:v', '1',
+    // the middle cut to the wizard's shape (a card 3:4, a portrait square), then squeezed to N x N
+    const [aw, ah] = group === 'cards' ? [3, 4] : [1, 1];
+    const cut = `crop='min(iw,ih*${aw}/${ah})':'min(ih,iw*${ah}/${aw})'`;
+    const rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', src, '-vf', `${cut},scale=${N}:${N}:flags=lanczos`, '-frames:v', '1',
       '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 << 20 });
     if (rgb.length !== N * N * 3) throw new Error(`${src}: ffmpeg gave ${rgb.length} bytes`);
     rgba = Buffer.alloc(N * N * 4);
