@@ -265,6 +265,117 @@ do
   check(not O.ns.rpWheel.shown(), "/rp voice's Keep opens no wheel")
 end
 
+-- ------------------------------------------------- samples while picking --
+-- You hear the voice while you pick: a card under the mouse shows one short line in the voice it leans to most, in a
+-- bubble that eases in (none at rest); after each answer, a line in the voice leading so far, along the foot. Real
+-- lines of the voice's set for your race, class and accent (Light unless you've picked Thick): your race's own and
+-- short ones first, none naming a target, never the same twice in a run.
+local function plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+-- the line of voice's set for a troll mage a text shows (as it reads: the action after the name, the speech in
+-- quotes), else nil
+local function lineIn(R, me, shownText, voice, strength)
+  local p = plain(shownText)
+  for _, s in ipairs(V.build({ voice = voice, race = "troll", strength = strength or "light", class = "MAGE", raceName = "Troll", flair = true })) do
+    for _, l in ipairs(s.lines) do
+      local act, said = R.split(l)
+      if said and p == (act and (me .. " " .. act .. " ") or "") .. '"' .. said .. '"' then return l end
+    end
+  end
+end
+do
+  local S = mk("Zalazane Hexblade", { "Troll", "Troll" }, { charDB = { rpWizardSeen = true } })
+  local Sw, R = S.ns.rpWizard, S.ns.RpLines
+  local seen = {}
+  local function heard(text, what)
+    check(plain(text) ~= "", what .. ": a line")
+    check(not seen[plain(text)], what .. ": never the same line twice in a run: " .. plain(text))
+    seen[plain(text)] = true
+  end
+  slash(S, "/rp voice")
+  local f = S.env.FantasyForceRpVoice
+  tick(S, 1)
+  for i, c in ipairs(Sw.cards) do check(c.bubble and c.bubble:GetAlpha() == 0, "card " .. i .. " at rest: no line, a clean card") end
+  check(not shown(Sw.view.soFar), "no voice so far before an answer")
+
+  -- Call the spirits leans Spiritual: its line is Spiritual's (Mystic's, till Spiritual has lines of its own)
+  local spirits
+  for i, cd in ipairs(Sw.QUESTIONS[1].cards) do if cd.voices[1] == "spiritual" then spirits = i end end
+  local c = Sw.cards[spirits]
+  c._scripts.OnEnter(c)
+  tick(S, 1 / 60)
+  check(c.bubble:GetAlpha() > 0 and c.bubble:GetAlpha() < 1, "under the mouse, its line eases in: " .. c.bubble:GetAlpha())
+  tick(S, 0.4)
+  check(c.bubble:GetAlpha() == 1 and f._scripts.OnUpdate == nil, "in, and at rest nothing redraws")
+  local said = c.bubble.text._text
+  local l = lineIn(R, "Zalazane Hexblade", said, "spiritual")
+  check(l, "one of Spiritual's lines for a troll mage, Light: " .. plain(said))
+  check(not R.named(l), "never one naming a target")
+  check(#l.text <= Sw.SHORT, "a short one: " .. #l.text .. " letters")
+  local shortFlair = false
+  for _, s in ipairs(V.build({ voice = "spiritual", race = "troll", strength = "light", class = "MAGE", raceName = "Troll", flair = true })) do
+    for _, k in ipairs(s.lines) do
+      if k.flair and #k.text <= Sw.SHORT and select(2, R.split(k)) and not R.named(k) then shortFlair = true end
+    end
+  end
+  check(shortFlair, "(a troll mage's Spiritual has a short line of the race's own)")
+  check(l.flair, "the race's own line first, while it has a short one: " .. plain(said))
+  heard(said, "Call the spirits")
+  c._scripts.OnLeave(c)
+  tick(S, 0.4)
+  check(c.bubble:GetAlpha() == 0 and f._scripts.OnUpdate == nil, "off the card it fades, and rests")
+  c._scripts.OnEnter(c)
+  tick(S, 0.4)
+  check(c.bubble.text._text == said, "the same card says the same line")
+  c._scripts.OnLeave(c)
+  tick(S, 0.4)
+
+  -- every card of every question, the voice so far after each answer, then the result's two: all different
+  for q = 1, 4 do
+    for i, card in ipairs(Sw.cards) do
+      card._scripts.OnEnter(card)
+      tick(S, 0.3)
+      local t = card.bubble.text._text
+      local cd = Sw.QUESTIONS[q].cards[i]
+      check(lineIn(R, "Zalazane Hexblade", t, cd.voices[1]), cd.label .. ": a line in the voice it leans to most: " .. plain(t))
+      if not (q == 1 and i == spirits) then heard(t, cd.label) end
+      card._scripts.OnLeave(card)
+      tick(S, 0.3)
+    end
+    answer(S, Sw.cards[q == 1 and spirits or 1])
+    if q < 4 then
+      tick(S, 0.6)
+      local lead, so = Sw.score(Sw.answers), Sw.view.soFar
+      check(Sw.screen == q + 1 and shown(so) and so:GetAlpha() == 1, "after answer " .. q .. ", the voice so far")
+      check(so.caption._text:find(V.voice(lead).name, 1, true), "named: " .. tostring(so.caption._text))
+      check(lineIn(R, "Zalazane Hexblade", so.line._text, lead), "with a line in the voice leading: " .. plain(so.line._text))
+      heard(so.line._text, "so far, after " .. q)
+      check(f._scripts.OnUpdate == nil, "at rest, nothing redraws")
+    end
+  end
+  check(Sw.screen == "result" and not shown(Sw.view.soFar), "the result: its own two lines take over")
+  for i, s in ipairs(Sw.result.samples) do heard(s._text, "the result's line " .. i) end
+  -- Try again: a new run
+  press(S, Sw.result.again)
+  tick(S, 1)
+  check(not shown(Sw.view.soFar), "Try again: no voice so far")
+  Sw.cards[spirits]._scripts.OnEnter(Sw.cards[spirits])
+  tick(S, 0.4)
+  check(Sw.cards[spirits].bubble:GetAlpha() == 1 and plain(Sw.cards[spirits].bubble.text._text) ~= "", "lines again")
+  f:Hide()
+
+  -- Thick, the accent's own setting: the lines made Thick
+  local T = mk("Zalazane Hexblade", { "Troll", "Troll" }, { charDB = { rpWizardSeen = true, strength = "thick" } })
+  local Tw = T.ns.rpWizard
+  slash(T, "/rp voice")
+  tick(T, 1)
+  local tc = Tw.cards[1]
+  tc._scripts.OnEnter(tc)
+  tick(T, 0.4)
+  check(lineIn(T.ns.RpLines, "Zalazane Hexblade", tc.bubble.text._text, Tw.QUESTIONS[1].cards[1].voices[1], "thick"),
+    "Thick: the line made Thick: " .. plain(tc.bubble.text._text))
+  T.env.FantasyForceRpVoice:Hide()
+end
+
 -- --------------------------------------------------- the race from the game --
 -- UnitRace's file name, else its name: the five races with their own words; any other takes the plain words, and
 -- nothing says so.
@@ -325,6 +436,13 @@ do
   slash(B, "/rpwizlook b")
   check(Bw.look == "B" and shown(f) and Bw.screen == 2, "switched in place, on the same question")
   check(Bw.cards[1] ~= aCard and shown(Bw.cards[1]) and not shown(aCard), "B's own cards, A's hidden")
+  tick(B, 1)
+  check(shown(Bw.view.soFar) and Bw.view.soFar:GetAlpha() == 1 and plain(Bw.view.soFar.line._text) ~= "", "B: the voice so far")
+  Bw.cards[3]._scripts.OnEnter(Bw.cards[3])
+  tick(B, 0.4)
+  check(Bw.cards[3].bubble:GetAlpha() == 1 and plain(Bw.cards[3].bubble.text._text) ~= "" and f._scripts.OnUpdate == nil,
+    "B: a card's line under the mouse, then at rest")
+  Bw.cards[3]._scripts.OnLeave(Bw.cards[3])
   for _ = 2, 4 do answer(B, Bw.cards[1]) end
   check(Bw.screen == "result", "B: the result")
   local r = Bw.result

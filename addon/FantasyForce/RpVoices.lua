@@ -39,11 +39,12 @@ local BY_KEY = {}
 for i, v in ipairs(V.VOICES) do BY_KEY[v.key], v.index = v, i end
 function V.voice(key) return BY_KEY[key] end
 
--- byVoice[voice] for who's voice, else its near voice's, else the default voice's: the first that has any.
-local function inVoice(byVoice, voice)
+-- byVoice[voice] for who's voice, else its near voice's, else the default voice's: the first that has any. near: only
+-- as far as the near voice (race flair, which is extra: never the default voice's, off its own voice).
+local function inVoice(byVoice, voice, near)
   if type(byVoice) ~= "table" then return nil end
   local v = BY_KEY[voice]
-  for i = 1, 3 do
+  for i = 1, near and 2 or 3 do
     local k = i == 1 and voice or i == 2 and v and v.near or i == 3 and V.DEFAULT
     local l = k and byVoice[k]
     if type(l) == "table" and #l > 0 then return l end
@@ -147,14 +148,18 @@ local function isRace(key, who)
   return accent == "off" and squash(key) ~= "" and squash(key) == squash(who.raceName)
 end
 
--- The race flair for scope ("SHARED" or a class token) and key, in who's race and voice, made; added to out.
+-- The race flair for scope ("SHARED" or a class token) and key, in who's race and voice (else its near voice's), made
+-- (each marked flair when who.flair asks); added to out.
 local function withRace(out, scope, key, who)
   local RL = type(ns) == "table" and ns.RpRaceLines
   local byRace = RL and type(RL.RACE_LINES) == "table" and type(RL.RACE_LINES[scope]) == "table" and RL.RACE_LINES[scope][key]
   if type(byRace) ~= "table" then return out end
   for race, byVoice in pairs(byRace) do
     if type(byVoice) == "table" and isRace(race, who) then
-      for _, l in ipairs(made(inVoice(byVoice, who.voice), who)) do out[#out + 1] = l end
+      for _, l in ipairs(made(inVoice(byVoice, who.voice, true), who)) do
+        if who.flair then l.flair = true end
+        out[#out + 1] = l
+      end
     end
   end
   return out
@@ -196,9 +201,10 @@ local function classSituation(s, lines, who)
   return sit
 end
 
--- A voice's set for a character, made: who = { voice, race, strength, class, raceName }. Situations { key, label,
--- icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
--- class's others after Thanks. A fresh copy (callers may change it).
+-- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair }. Situations { key,
+-- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
+-- class's others after Thanks. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
+-- wizard's samples prefer them); else every line is plain.
 function V.build(who)
   local R = type(ns) == "table" and ns.RpLines
   local C = type(ns) == "table" and ns.RpClasses

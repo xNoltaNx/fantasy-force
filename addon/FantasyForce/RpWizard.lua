@@ -1,7 +1,8 @@
 -- FantasyForce RP lines, the voice wizard: four questions of four tall picture cards, then your voice: its name big
 -- by its portrait, two of its lines as they'd be spoken, the accent's Light or Thick, Keep, Try again and every voice
--- in a row. Your race is the game's (UnitRace): never asked. Headings of one to three words, nothing to read: the
--- pictures do the asking.
+-- in a row. Your race is the game's (UnitRace): never asked. Headings of one to three words: the pictures do the
+-- asking, and you hear the voice as you pick: a card under the mouse says a line in the voice it leans to most, and
+-- after each answer a line in the voice leading so far shows along the foot (real lines, in your race's words).
 --
 -- It opens the first time a character opens the wheel (no voice kept and never closed), and again from the editor's
 -- Voice button or /rp voice. Keep saves the voice for this character (FantasyForceCharDB.rpVoice); closing without it
@@ -58,6 +59,10 @@ local GAME = {
   ring = "Interface\\Common\\GoldRing",
   medallion = "Interface\\Common\\portrait-ring-withbg",
   glowRing = "Interface\\Buttons\\IconBorder-GlowRing",
+  -- A card's line under the mouse (A): the game's own chat bubble, its tail turned up at the card
+  bubbleEdge = "Interface\\Tooltips\\ChatBubble-Backdrop",
+  bubbleBg = "Interface\\Tooltips\\ChatBubble-Background",
+  bubbleTail = "Interface\\Tooltips\\ChatBubble-Tail",
   -- B's vistas: Forever's own loading screens of each land
   kalimdor = "Interface\\Glues\\LoadingScreens\\Camelot160\\Main\\LoadScreen_Camelot_Kalimdor",
   kingdoms = "Interface\\Glues\\LoadingScreens\\Camelot160\\Main\\LoadScreen_Camelot_EasternKingdom",
@@ -107,8 +112,8 @@ function Wz.score(answers)
 end
 
 -- Two of a voice's lines for the result screen, made for race at the accent's strength now: a Hello and a Fight line
--- that say something (none naming a target), the first whose Light and Thick differ, so Light or Thick shows at once
--- (else the first). ink: the colours they're written in (Wz.reads).
+-- that say something (none naming a target, none heard already this run), the first whose Light and Thick differ, so
+-- Light or Thick shows at once (else the first). ink: the colours they're written in (Wz.reads).
 function Wz.samples(voice, race, ink)
   local who = rp.who()
   local function made(strength)
@@ -121,7 +126,7 @@ function Wz.samples(voice, race, ink)
     local first, best
     for i, l in ipairs(sit and sit.lines or {}) do
       local _, said = R.split(l)
-      if said and not R.named(l) then
+      if said and not R.named(l) and not (l1 and l1.lines[i] and Wz.used[l1.lines[i].text]) then
         first = first or i
         if l1 and l2 and l1.lines[i] and l2.lines[i] and l1.lines[i].text ~= l2.lines[i].text then best = i break end
       end
@@ -148,6 +153,61 @@ function Wz.reads(line, ink)
   end
   if said then parts[#parts + 1] = (ink and ink.said or "|cffffffff") .. "\"" .. said .. "\"|r" end
   return table.concat(parts, " ")
+end
+
+-- ------------------------------------------------------ lines as you pick --
+-- A line in a voice while you pick (a card's under the mouse; the voice so far after an answer): a real line of its
+-- set for your race and class at your accent's strength, with something said, never one naming a target, never one
+-- heard already this run (Wz.used, by its Light words, so the result's switch can't bring one back). First your race's
+-- own (its flair) that are short (SHORT letters or fewer), then any short one, then your race's, then any; among
+-- those, any one.
+Wz.SHORT = 90
+Wz.pools, Wz.used = {}, {}
+
+-- voice's lines that can be heard: { line, id (its Light words), rank (0 first) }, made once a run for each strength
+local function pool(voice)
+  local who = rp.who()
+  local key = voice .. ":" .. who.strength
+  if Wz.pools[key] then return Wz.pools[key] end
+  local function made(strength)
+    return V.build({ voice = voice, race = Wz.race or who.race, strength = strength, class = who.class,
+      raceName = rp.raceName(), flair = true })
+  end
+  local now = made(who.strength)
+  local light = who.strength == "light" and now or made("light")
+  local out = {}
+  for s, sit in ipairs(now) do
+    for i, l in ipairs(sit.lines) do
+      local _, said = R.split(l)
+      if said and not R.named(l) then
+        local twin = light[s] and light[s].lines[i]
+        out[#out + 1] = { line = l, id = twin and twin.text or l.text, rank = (#l.text <= Wz.SHORT and 0 or 2) + (l.flair and 0 or 1) }
+      end
+    end
+  end
+  Wz.pools[key] = out
+  return out
+end
+
+-- A line of voice's as it reads, now heard (nil when it has none). Once every line is heard, any again.
+function Wz.sample(voice)
+  local list = pool(voice)
+  local function best(fresh)
+    local top, out = 4, {}
+    for _, e in ipairs(list) do
+      if not (fresh and Wz.used[e.id]) then
+        if e.rank < top then top, out = e.rank, {} end
+        if e.rank == top then out[#out + 1] = e end
+      end
+    end
+    return out
+  end
+  local can = best(true)
+  if #can == 0 then can = best(false) end
+  if #can == 0 then return nil end
+  local e = can[(Wz.rng or math.random)(#can)]
+  Wz.used[e.id] = true
+  return Wz.reads(e.line)
 end
 
 -- --------------------------------------------------------------- your race --
@@ -415,11 +475,88 @@ local function toggle(page, w, h, look, onPick)
 end
 
 -- -------------------------------------------------------------- the looks --
--- Each look builds its page in the window: view = { page, W, H, title, cards, progress, result = { name, portrait,
--- crest, samples, toggle, keep, again, voices }, moving, ink, paint(view, screen) }. The cards are Buttons with art,
--- label, glow, bright and flash; the row's are Buttons with icon and voice.
+-- Each look builds its page in the window: view = { page, W, H, title, cards, progress, soFar, result = { name,
+-- portrait, crest, samples, toggle, keep, again, voices }, moving, ink, paint(view, screen) }. The cards are Buttons
+-- with art, label, glow, bright, flash and bubble; the row's are Buttons with icon and voice.
 local LOOKS = {}
 Wz.LOOKS = LOOKS
+
+-- A card's line, under it while the mouse is on it: in A the game's chat bubble, its tail turned up at the card; in B
+-- a line of subtitle on a band of shade, a gold rule along its top with a star over the card. It shows by its fade
+-- (out) and a small rise (lift), kept inside the window, as tall as its words.
+local BUBBLE = { A = { w = 330, pad = 13, size = 13, gap = 18 }, B = { w = 380, pad = 11, size = 14, gap = 16 } }
+local function bubble(view, c, x, w, h, look)
+  local L = BUBBLE[look]
+  local centre = x + w / 2
+  local left = min(max(centre - L.w / 2, 26), view.W - 26 - L.w)
+  local tip = centre - (left + L.w / 2) -- the card's middle, from the bubble's
+  local b = newFrame("Frame", nil, c, look == "A" and "BackdropTemplate" or nil)
+  b:SetSize(L.w, 40)
+  try(b.SetFrameLevel, b, num(try(c.GetFrameLevel, c), 1) + 8)
+  b.page, b.liftBy = c, 6
+  mover(b, "TOP", -tip, -(h + L.gap) - 6, 0)
+  b.p, b.out, b.outTo = 1, 1, 1 -- always in place: shown by its fade
+  if look == "A" then
+    pcall(b.SetBackdrop, b, { bgFile = GAME.bubbleBg, edgeFile = GAME.bubbleEdge, tile = true, tileSize = 16, edgeSize = 16,
+      insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    b.tail = tex(b, "OVERLAY", GAME.bubbleTail)
+    b.tail:SetTexCoord(0, 1, 1, 0) -- the tail turned up, its point over the card's middle
+    b.tail:SetSize(28, 28)
+    b.tail:SetPoint("BOTTOM", b, "TOP", tip - 5, -9)
+  else
+    local shade = { 0, 0, 0, 0.72 }
+    local l = fade(b, "BACKGROUND", { 0, 0, 0, 0 }, shade, true)
+    l:SetPoint("TOPLEFT", b, "TOPLEFT") l:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT") l:SetWidth(70)
+    local r = fade(b, "BACKGROUND", shade, { 0, 0, 0, 0 }, true)
+    r:SetPoint("TOPRIGHT", b, "TOPRIGHT") r:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT") r:SetWidth(70)
+    local m = tex(b, "BACKGROUND", GAME.white)
+    m:SetVertexColor(shade[1], shade[2], shade[3], shade[4])
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT") m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
+    for i = 1, 2 do
+      local gold, clear = { 1, 0.8, 0.35, 0.85 }, { 1, 0.8, 0.35, 0 }
+      local rule = fade(b, "ARTWORK", i == 1 and clear or gold, i == 1 and gold or clear, true)
+      rule:SetHeight(1)
+      rule:SetPoint(i == 1 and "TOPLEFT" or "TOPRIGHT", b, i == 1 and "TOPLEFT" or "TOPRIGHT", 0, 0)
+      rule:SetPoint(i == 1 and "TOPRIGHT" or "TOPLEFT", b, "TOP", tip, 0)
+    end
+    b.tail = tex(b, "OVERLAY", GAME.flare)
+    try(b.tail.SetBlendMode, b.tail, "ADD")
+    b.tail:SetSize(26, 26)
+    b.tail:SetPoint("CENTER", b, "TOP", tip, 0)
+  end
+  b.text = text(b, L.size, "OVERLAY")
+  b.text:SetPoint("TOP", b, "TOP", 0, -L.pad)
+  b.text:SetWidth(L.w - 2 * L.pad - 8)
+  b.text:SetJustifyH("CENTER")
+  try(b.text.SetWordWrap, b.text, true)
+  try(b.text.SetShadowColor, b.text, 0, 0, 0, 1)
+  try(b.text.SetShadowOffset, b.text, 1, -1)
+  function b.fit() b:SetHeight(num(try(b.text.GetStringHeight, b.text), 14) + 2 * L.pad) end
+  place(b)
+  view.moving[#view.moving + 1] = b
+  c.bubble = b
+end
+
+-- The voice so far, along a question's foot after an answer: its name, and a line of its under it.
+local function soFarLine(view, y, size, captionColor)
+  local f = newFrame("Frame", nil, view.page)
+  f:SetSize(view.W - 140, 52)
+  f.page = view.page
+  mover(f, "TOP", 0, y, Wz.EASE_SPREAD * 5)
+  f.caption = text(f, 12, "OVERLAY")
+  f.caption:SetPoint("TOP", f, "TOP", 0, 0)
+  f.caption:SetTextColor(captionColor[1], captionColor[2], captionColor[3])
+  f.line = text(f, size, "OVERLAY")
+  f.line:SetPoint("TOP", f.caption, "BOTTOM", 0, -6)
+  f.line:SetWidth(view.W - 140)
+  f.line:SetJustifyH("CENTER")
+  try(f.line.SetWordWrap, f.line, true)
+  try(f.line.SetShadowColor, f.line, 0, 0, 0, 1)
+  try(f.line.SetShadowOffset, f.line, 1, -1)
+  f:Hide()
+  view.soFar = f
+  view.moving[#view.moving + 1] = f
+end
 
 -- the result's controls, shared by both looks: the accent's switch with its name (on a row of its own, which eases
 -- in), Keep and Try again
@@ -447,7 +584,8 @@ local function card3x4(view, i, x, y, w, artH, look)
   local c = newFrame("Button", nil, page)
   c.page, c.index = page, i
   local plaqueH = look == "A" and 38 or 0
-  c:SetSize(w, artH + plaqueH + (look == "A" and 10 or 0))
+  local h = artH + plaqueH + (look == "A" and 10 or 0)
+  c:SetSize(w, h)
   local inset = look == "A" and 5 or 0
   -- the glow round it under the mouse
   c.glow = tex(c, "BACKGROUND", GAME.glow)
@@ -503,14 +641,17 @@ local function card3x4(view, i, x, y, w, artH, look)
   c.flash:SetSize(w * 1.6, w * 1.6)
   c.flash:SetPoint("CENTER", c.art, "CENTER", 0, 0)
   c.flash:SetAlpha(0)
+  bubble(view, c, x, w, h, look)
   c:SetScript("OnClick", function(self) pcall(Wz.answer, self.index) end)
   c:SetScript("OnEnter", function(self)
     if Wz.pending then return end
     self.liftTo = 1
+    pcall(Wz.say, self)
     Wz.wake()
   end)
   c:SetScript("OnLeave", function(self)
     if not self.picked then self.liftTo = 0 end
+    self.bubble.outTo, self.bubble.liftTo = 1, 0
     Wz.wake()
   end)
   mover(c, "TOPLEFT", x, y, 0)
@@ -520,7 +661,7 @@ local function card3x4(view, i, x, y, w, artH, look)
 end
 
 -- A: the game's own frames.
-LOOKS.A = { W = 800, H = 480 }
+LOOKS.A = { W = 800, H = 560 }
 function LOOKS.A.build(view)
   local page, W, H = view.page, LOOKS.A.W, LOOKS.A.H
   view.ink = { act = "|cff7a2a0c", said = "|cff2a1a0a" }
@@ -562,7 +703,8 @@ function LOOKS.A.build(view)
     view.close:SetScript("OnClick", function() Wz.frame:Hide() end)
   end
 
-  -- a question: its title, four framed cards on plaques, four stars for where you are
+  -- a question: its title, four framed cards on plaques (a card's line in a chat bubble under it), four stars for
+  -- where you are, the voice so far along the foot
   view.title = heading(page, 34)
   view.title:SetPoint("TOP", page, "TOP", 0, -50)
   local w, artH, gap = 172, 229, 18
@@ -571,9 +713,10 @@ function LOOKS.A.build(view)
   for i = 1, 4 do
     local s = tex(page, "ARTWORK", GAME.star)
     s:SetSize(22, 22)
-    s:SetPoint("TOP", page, "TOP", (i - 2.5) * 30, -(H - 64))
+    s:SetPoint("TOP", page, "TOP", (i - 2.5) * 30, -(H - 94))
     view.progress[i] = s
   end
+  soFarLine(view, -(H - 64), 13, { 1, 0.82, 0.35 })
   function view.paintProgress(at)
     for i, s in ipairs(view.progress) do
       if i <= at then s:SetTexCoord(0, 0.5, 0, 0.5) else s:SetTexCoord(0.5, 1, 0, 0.5) end
@@ -586,7 +729,7 @@ function LOOKS.A.build(view)
   r.frame = newFrame("Frame", nil, page, "BackdropTemplate")
   r.frame:SetSize(244, 244)
   r.frame.page = page
-  mover(r.frame, "TOPLEFT", 40, -72, 0)
+  mover(r.frame, "TOPLEFT", 40, -102, 0)
   view.moving[#view.moving + 1] = r.frame
   edge(r.frame, GAME.goldEdge, 16, 4, { 0, 0, 0, 0.95 })
   r.portrait = tex(r.frame, "ARTWORK")
@@ -603,7 +746,7 @@ function LOOKS.A.build(view)
   r.side = newFrame("Frame", nil, page)
   r.side:SetSize(colW, 330)
   r.side.page = page
-  mover(r.side, "TOPLEFT", colX, -64, Wz.EASE_SPREAD * 2)
+  mover(r.side, "TOPLEFT", colX, -94, Wz.EASE_SPREAD * 2)
   view.moving[#view.moving + 1] = r.side
   r.name = heading(r.side, 50)
   r.name:SetPoint("TOP", r.side, "TOP", 0, -6)
@@ -625,9 +768,9 @@ function LOOKS.A.build(view)
     r.samples[i] = s
   end
   resultControls(view, r, "A", { 0.85, 0.72, 0.45 })
-  mover(r.toggleRow, "TOPLEFT", colX, -296, Wz.EASE_SPREAD * 3)
-  mover(r.keep, "TOPLEFT", colX + colW - 200, -288, Wz.EASE_SPREAD * 3)
-  mover(r.again, "TOPLEFT", colX + colW - 100 - 44, -342, Wz.EASE_SPREAD * 4)
+  mover(r.toggleRow, "TOPLEFT", colX, -326, Wz.EASE_SPREAD * 3)
+  mover(r.keep, "TOPLEFT", colX + colW - 200, -318, Wz.EASE_SPREAD * 3)
+  mover(r.again, "TOPLEFT", colX + colW - 100 - 44, -372, Wz.EASE_SPREAD * 4)
   for _, b in ipairs({ r.toggleRow, r.keep, r.again }) do view.moving[#view.moving + 1] = b end
 
   local n, icon, step = #V.VOICES, 40, 80
@@ -658,13 +801,15 @@ function LOOKS.A.build(view)
 end
 
 -- B: cinematic.
-LOOKS.B = { W = 800, H = 450 }
+LOOKS.B = { W = 800, H = 530 }
 function LOOKS.B.build(view)
   local page, W, H = view.page, LOOKS.B.W, LOOKS.B.H
   view.ink = nil -- chat's own colours, on the dark vista
   view.vista = tex(page, "BACKGROUND", Wz.vista())
   view.vista:SetAllPoints(page)
-  view.vista:SetTexCoord(0.163, 0.837, 0.165, 0.835) -- the painting between the loading screen's bars, cut 16:9
+  -- the painting between the loading screen's bars, its sides cut to the window's shape (16:9 at 450 high)
+  local cut = 0.337 * (450 / H) * (W / 800)
+  view.vista:SetTexCoord(0.5 - cut, 0.5 + cut, 0.165, 0.835)
   view.vista:SetVertexColor(0.62, 0.58, 0.55)
   local top = fade(page, "BORDER", { 0, 0, 0, 0.85 }, { 0, 0, 0, 0 })
   top:SetPoint("TOPLEFT", page, "TOPLEFT") top:SetPoint("TOPRIGHT", page, "TOPRIGHT") top:SetHeight(130)
@@ -719,9 +864,10 @@ function LOOKS.B.build(view)
   for i = 1, 4 do
     local s = tex(page, "ARTWORK", GAME.white)
     s:SetSize(30, 3)
-    s:SetPoint("TOP", page, "TOP", (i - 2.5) * 38, -(H - 70))
+    s:SetPoint("TOP", page, "TOP", (i - 2.5) * 38, -(H - 104))
     view.progress[i] = s
   end
+  soFarLine(view, -(H - 86), 14, { 1, 0.82, 0.4 })
   function view.paintProgress(at)
     for i, s in ipairs(view.progress) do
       if i <= at then s:SetVertexColor(1, 0.82, 0.35, 1) else s:SetVertexColor(1, 1, 1, 0.25) end
@@ -734,7 +880,7 @@ function LOOKS.B.build(view)
   r.frame = newFrame("Frame", nil, page)
   r.frame:SetSize(236, 236)
   r.frame.page = page
-  mover(r.frame, "TOPLEFT", 52, -40, 0)
+  mover(r.frame, "TOPLEFT", 52, -70, 0)
   view.moving[#view.moving + 1] = r.frame
   -- the portrait ring: its dark disc and thin gold ring behind, the round portrait just inside the ring
   local disc = tex(r.frame, "BACKGROUND", GAME.medallion)
@@ -761,7 +907,7 @@ function LOOKS.B.build(view)
   r.side = newFrame("Frame", nil, page)
   r.side:SetSize(colW, 300)
   r.side.page = page
-  mover(r.side, "TOPLEFT", colX, -40, Wz.EASE_SPREAD * 2)
+  mover(r.side, "TOPLEFT", colX, -70, Wz.EASE_SPREAD * 2)
   view.moving[#view.moving + 1] = r.side
   -- the vista darkened behind the words, fading in from the left: no box
   local dim = fade(r.side, "BACKGROUND", { 0, 0, 0, 0 }, { 0, 0, 0, 0.6 }, true)
@@ -792,9 +938,9 @@ function LOOKS.B.build(view)
     r.samples[i] = s
   end
   resultControls(view, r, "B", { 1, 0.82, 0.4 })
-  mover(r.toggleRow, "TOPLEFT", colX, -272, Wz.EASE_SPREAD * 3)
-  mover(r.keep, "TOPLEFT", colX + colW - 200, -262, Wz.EASE_SPREAD * 3)
-  mover(r.again, "TOPLEFT", colX + colW - 100 - 44, -318, Wz.EASE_SPREAD * 4)
+  mover(r.toggleRow, "TOPLEFT", colX, -302, Wz.EASE_SPREAD * 3)
+  mover(r.keep, "TOPLEFT", colX + colW - 200, -292, Wz.EASE_SPREAD * 3)
+  mover(r.again, "TOPLEFT", colX + colW - 100 - 44, -348, Wz.EASE_SPREAD * 4)
   for _, b in ipairs({ r.toggleRow, r.keep, r.again }) do view.moving[#view.moving + 1] = b end
 
   local n, icon, step = #V.VOICES, 46, 84
@@ -908,6 +1054,7 @@ end
 function Wz.go(screen)
   Wz.screen = screen
   Wz.pending = nil
+  Wz.turn = (Wz.turn or 0) + 1 -- each screen shown: the cards' lines are picked afresh
   local view, r = Wz.view, Wz.result
   local q = type(screen) == "number" and Wz.QUESTIONS[screen]
   showAll(view.cards, q and true or false)
@@ -917,6 +1064,15 @@ function Wz.go(screen)
   showAll(res, not q)
   showAll(r.voices, not q)
   hideTooltip()
+  local so = view.soFar
+  if q and screen > 1 and Wz.soFar then
+    so.caption:SetText(view.look == "B" and ("SO FAR: " .. V.voice(Wz.soFar.voice).name:upper()) or ("So far: " .. V.voice(Wz.soFar.voice).name))
+    so.line:SetText(Wz.soFar.text)
+    so:Show()
+    restart({ so })
+  else
+    so:Hide()
+  end
   if q then
     view.title:SetText(q.title)
     view.title:Show()
@@ -925,6 +1081,9 @@ function Wz.go(screen)
       c.art:SetTexture(cd.art)
       c.bright:SetTexture(cd.art)
       c.label:SetText(cd.label)
+      local b = c.bubble
+      b.out, b.outTo, b.lift, b.liftTo = 1, 1, 0, 0
+      place(b)
     end
     restart(view.cards, Wz.EASE_SPREAD)
     view.paintProgress(screen)
@@ -967,19 +1126,36 @@ function Wz.drawResult()
   end
 end
 
--- A card picked: it flashes and the others fade, then the next question (or the result) eases in. Clicks wait till
--- then.
+-- A card's line under the mouse, easing in: picked the first time it's hovered on this screen, the same after.
+function Wz.say(c)
+  local q, b = Wz.QUESTIONS[Wz.screen], c.bubble
+  if not (q and b and q.cards[c.index]) then return end
+  if c.heardAt ~= Wz.turn then
+    c.heardAt = Wz.turn
+    b.text:SetText(Wz.sample(q.cards[c.index].voices[1]) or "")
+    b.fit()
+  end
+  if str(b.text:GetText()) ~= "" then b.outTo, b.liftTo = 0, 1 end
+end
+
+-- A card picked: it flashes and the others fade, its line and the voice so far with them; then the next question
+-- (with the voice leading now, and a line of its) or the result eases in. Clicks wait till then.
 function Wz.answer(i)
   local q = Wz.screen
   if Wz.pending or type(q) ~= "number" or not Wz.QUESTIONS[q].cards[i] then return end
   Wz.answers[q] = i
   for k, c in ipairs(Wz.cards) do
     if k == i then c.flashV, c.liftTo, c.picked = 1, 1, true else c.outTo = 1 end
+    c.bubble.outTo, c.bubble.liftTo = 1, 0
   end
+  Wz.view.soFar.outTo = 1
   local to = q + 1
   if q >= #Wz.QUESTIONS then
     Wz.voice = Wz.score(Wz.answers)
     to = "result"
+  else
+    local lead = Wz.score(Wz.answers)
+    Wz.soFar = { voice = lead, text = Wz.sample(lead) or "" }
   end
   Wz.pending = { t = Wz.PICK_T, to = to }
   Wz.wake()
@@ -993,8 +1169,9 @@ function Wz.show(voice)
   Wz.wake()
 end
 
+-- Try again: a new run, from the first question.
 function Wz.again()
-  Wz.answers = {}
+  Wz.answers, Wz.soFar, Wz.used = {}, nil, {}
   Wz.go(1)
 end
 
@@ -1023,7 +1200,7 @@ function Wz.open(thenDo)
   Wz.useLook(Wz.look or "A")
   Wz.thenDo, Wz.kept = thenDo, false
   Wz.race = rp.who().race
-  Wz.answers, Wz.voice = {}, nil
+  Wz.answers, Wz.voice, Wz.soFar, Wz.used, Wz.pools = {}, nil, nil, {}, {}
   f:Show()
   Wz.go(1)
   return nil

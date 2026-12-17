@@ -173,6 +173,7 @@ do
     { key = "near", label = "Near", spell = "Hop: Near", icon = "INV_Misc_Map_01" },
     { key = "far", label = "Far", spell = "Hop: Far", icon = "INV_Misc_Book_09" } } } }
   C.LINES.TESTER = { hop = { grim = { { "say", "Hop." } } }, near = { grim = { { "say", "Near." } } }, far = { grim = { { "say", "Far." } } } }
+  local realHello = RL.RACE_LINES.SHARED.hello -- the shipped lines, put back after
   RL.RACE_LINES.SHARED.hello = {
     Troll = { grim = { { "say", "Da loa see you, {pal}.", "BOW" }, { "emote", "touches a tusk. \"{Spirits} keep you.\"" } } },
     Skyborne = { grim = { { "say", "Wind at your back." } } },
@@ -205,7 +206,27 @@ do
   local near = lines(V.build({ voice = "grim", race = "undead", strength = "light", class = "TESTER" }), "near")
   check(#near == 2 and near[2].text:find("grave"), "a class's fly-out button, for Scourge: the Forsaken")
   check(#lines(V.build({ voice = "grim", race = "troll", strength = "light", class = "TESTER" }), "near") == 1, "a troll's: none")
-  RL.RACE_LINES.SHARED.hello, RL.RACE_LINES.TESTER, C.CLASSES.TESTER, C.LINES.TESTER = nil, nil, nil, nil
+  -- a voice with no flair of its own has its near voice's (Spiritual: Mystic's), never the default voice's
+  RL.RACE_LINES.SHARED.hello.Troll.mystic = { { "say", "The smoke rises, {pal}." } }
+  RL.RACE_LINES.SHARED.hello.Troll.jovial = { { "say", "Jolly good, {pal}." } }
+  local function flairOf(voice)
+    local n = {}
+    for _, l in ipairs(lines(V.build({ voice = voice, race = "troll", strength = "light", class = "TESTER" }), "hello")) do
+      if l.text:find("smoke") then n[#n + 1] = "smoke" end
+      if l.text:find("Jolly") then n[#n + 1] = "jolly" end
+    end
+    return table.concat(n, ",")
+  end
+  check(flairOf("spiritual") == "smoke", "Spiritual's troll flair is Mystic's: " .. flairOf("spiritual"))
+  check(flairOf("cunning") == "", "Cunning has none of its own: none, never Jovial's: " .. flairOf("cunning"))
+  -- marked flair only when asked (the wizard's samples); a set's lines are otherwise plain
+  local marked, plain = 0, 0
+  for _, l in ipairs(lines(V.build({ voice = "grim", race = "troll", strength = "light", class = "TESTER", flair = true }), "hello")) do
+    if l.flair then marked = marked + 1 end
+  end
+  for _, l in ipairs(hello) do if l.flair ~= nil then plain = plain + 1 end end
+  check(marked == 2 and plain == 0, "the two race lines marked when asked, else none: " .. marked .. ", " .. plain)
+  RL.RACE_LINES.SHARED.hello, RL.RACE_LINES.TESTER, C.CLASSES.TESTER, C.LINES.TESTER = realHello, nil, nil, nil
 end
 
 -- every class's set (RpClasses.lua) builds in every voice: lines made, every token filled, short enough for chat, a
@@ -248,17 +269,20 @@ do
   check(#V.VOICES == 7, "seven voices: " .. #V.VOICES)
   local sp = V.voice("spiritual")
   check(sp and sp.name == "Spiritual" and sp.art == "RpVoiceSpiritual", "Spiritual, with its own portrait")
+  -- (a voice's own lines, its race flair aside: flair is each voice's own, or its near voice's)
   local function texts(set)
     local out = {}
     for _, s in ipairs(set) do
       local t = {}
-      for _, l in ipairs(s.lines) do t[#t + 1] = l.text end
-      for _, f in ipairs(s.flyout or {}) do for _, l in ipairs(f.lines) do t[#t + 1] = f.key .. ":" .. l.text end end
+      for _, l in ipairs(s.lines) do if not l.flair then t[#t + 1] = l.text end end
+      for _, f in ipairs(s.flyout or {}) do
+        for _, l in ipairs(f.lines) do if not l.flair then t[#t + 1] = f.key .. ":" .. l.text end end
+      end
       out[s.key] = table.concat(t, "|")
     end
     return out
   end
-  local who = function(voice) return { voice = voice, race = "troll", strength = "light", class = "MAGE", raceName = "Troll" } end
+  local who = function(voice) return { voice = voice, race = "troll", strength = "light", class = "MAGE", raceName = "Troll", flair = true } end
   local own = V.LINES.spiritual
   -- only a Hello of its own: every other situation, the mage's own and Portal's cities too, is Mystic's
   V.LINES.spiritual = { hello = { { "say", "Blessings, {pal}." } } }

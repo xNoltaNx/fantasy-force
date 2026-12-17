@@ -293,11 +293,15 @@ const rpWiz = (look) => RP + `
 const RP_WIZ = rpWiz('A');
 // a card under the mouse
 const rpWizHover = (look, i) => rpWiz(look) + `Wz.cards[${i}]._scripts.OnEnter(Wz.cards[${i}]) P.settle()`;
+// the second question after Call the spirits: the voice so far along the foot, a card's line under the mouse
+const rpWizSoFar = (look, i) => rpWiz(look) + `Wz.answer(4) P.settle() P.settle()
+  Wz.cards[${i}]._scripts.OnEnter(Wz.cards[${i}]) P.settle()`;
 // a voice's result screen, for a troll
 const rpVoice = (key, look = 'A') => rpWiz(look) + `Wz.voice = "${key}" Wz.go("result") P.settle()`;
 // The wizard's clip in a look, at real speed, 30 frames a second (each runs the window's OnUpdate for 1/30 s): the
-// first question eases in; the mouse hovers and picks Call the spirits, then Share the meal, My faith and Stand firm
-// (Spiritual), each flashing before the next question eases in; the result eases in, and the mouse presses Keep.
+// first question eases in; the mouse rests on Call the spirits long enough to read its line, and picks it; then Share
+// the meal (passing over Read the flames), My faith and Stand firm (Spiritual), the voice so far along the foot after
+// each; the result eases in, and the mouse presses Keep.
 const RP_WIZ_FPS = 30;
 const rpWizClipSetup = (look) => RP + `
   local Wz = client.ns.rpWizard
@@ -319,12 +323,11 @@ const rpWizClipSetup = (look) => RP + `
   local l, b = Wz.frame:GetRect()
   local c1, c2, c3, c4 = card[4], card[2], card[1], card[2]
   P.clip = { hover = nil, fps = ${RP_WIZ_FPS}, keys = {
-    { 0, l + 120, b + 30 }, { 0.5, l + 120, b + 30 }, { 1.1, c1[1], c1[2] }, { 1.55, c1[1], c1[2] },
-    { 2.2, c1[1], c1[2] }, { 2.75, c2[1], c2[2] }, { 3.25, c2[1], c2[2] }, { 3.75, c2[1], c2[2] }, { 4.3, c3[1], c3[2] },
-    { 4.8, c3[1], c3[2] }, { 5.3, c3[1], c3[2] }, { 5.85, c4[1], c4[2] }, { 6.35, c4[1], c4[2] }, { 7.5, c4[1], c4[2] },
-    { 8.3, kx, ky }, { 9.2, kx, ky } },
-    presses = { { 1.6, "down" }, { 1.67, "up" }, { 3.3, "down" }, { 3.37, "up" }, { 4.85, "down" }, { 4.92, "up" },
-      { 6.4, "down" }, { 6.47, "up" }, { 9.0, "down" } } }
+    { 0, l + 120, b + 30 }, { 0.5, l + 120, b + 30 }, { 1.1, c1[1], c1[2] }, { 3.3, c1[1], c1[2] },
+    { 4.1, c2[1], c2[2] }, { 5.6, c2[1], c2[2] }, { 6.2, c3[1], c3[2] }, { 8.1, c3[1], c3[2] },
+    { 8.7, c4[1], c4[2] }, { 10.9, c4[1], c4[2] }, { 12.5, c4[1], c4[2] }, { 13.1, kx, ky }, { 13.7, kx, ky } },
+    presses = { { 2.85, "down" }, { 2.92, "up" }, { 5.65, "down" }, { 5.72, "up" }, { 8.15, "down" }, { 8.22, "up" },
+      { 10.45, "down" }, { 10.52, "up" }, { 13.4, "down" } } }
 `;
 const RP_WIZ_CLIP_FRAME = `
   local c, Wz = P.clip, client.ns.rpWizard
@@ -417,10 +420,12 @@ export const SCENES = {
   'rp-wiz-hover': ['/ff bank', rpWizHover('A', 2), 'P.rpCrop'],
   'rp-wiz-b-cards': ['/ff bank', rpWiz('B'), 'P.rpCrop'],
   'rp-wiz-b-hover': ['/ff bank', rpWizHover('B', 2), 'P.rpCrop'],
+  'rp-wiz-so-far': ['/ff bank', rpWizSoFar('A', 1), 'P.rpCrop'],
+  'rp-wiz-b-so-far': ['/ff bank', rpWizSoFar('B', 4), 'P.rpCrop'],
   'rp-voice-b-spiritual': ['/ff bank', rpVoice('spiritual', 'B'), 'P.rpCrop'],
   'rp-voice-b-grim': ['/ff bank', rpVoice('grim', 'B'), 'P.rpCrop'],
   ...Object.fromEntries(['honorable', 'boisterous', 'mystic', 'spiritual', 'cunning', 'grim', 'jovial']
     .map((v) => [`rp-voice-${v}`, ['/ff bank', rpVoice(v), 'P.rpCrop']])),
-  'rp-wiz-clip': ['/ff bank', rpWizClipSetup('A'), 'P.rpCrop', { frames: Math.round(9.1 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
-  'rp-wiz-b-clip': ['/ff bank', rpWizClipSetup('B'), 'P.rpCrop', { frames: Math.round(9.1 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
+  'rp-wiz-clip': ['/ff bank', rpWizClipSetup('A'), 'P.rpCrop', { frames: Math.round(13.6 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
+  'rp-wiz-b-clip': ['/ff bank', rpWizClipSetup('B'), 'P.rpCrop', { frames: Math.round(13.6 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
 };
