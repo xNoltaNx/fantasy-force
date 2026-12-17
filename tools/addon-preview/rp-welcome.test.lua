@@ -89,3 +89,124 @@ do
   check(not shown(w.scene) and not shown(w.go), "the welcome gone")
   f:Hide()
 end
+
+-- the wheel's "Find your voice" slot, when it's up (nil when not)
+local function spotOf(c)
+  for _, b in ipairs(c.ns.rpWheel.slices or {}) do
+    if b.sit and b.sit.voiceSpot and shown(b) then return b end
+  end
+end
+local function openWheel(c)
+  c.ns.rpWheel.open()
+  tick(c, 0.5)
+end
+
+-- ------------------------------------------------------------------- Later --
+-- Later closes it as the window's X does (it won't open by itself again; the default voice stays), and opens the wheel.
+do
+  local K = mk("Kettle Brewgut", { "Troll", "Troll" })
+  local Wz, V = K.ns.rpWizard, K.ns.RpVoices
+  slash(K, "/rp")
+  press(K, K.env.FantasyForceRpIcon)
+  tick(K, 4)
+  check(Wz.screen == "welcome", "a new character: the welcome")
+  press(K, Wz.welcome.later)
+  local c = K.env.FantasyForceCharDB
+  check(not shown(K.env.FantasyForceRpVoice), "Later closes it")
+  check(c.rpWizardSeen == true and c.rpVoice == nil, "as closing does: seen, nothing kept")
+  check(K.ns.rp.who().voice == V.DEFAULT, "the default voice")
+  check(K.ns.rpWheel.shown(), "and the wheel opens")
+  tick(K, 0.5)
+  -- until a voice is kept, the wheel has a way back: its Find your voice slot, in the wheel's own look
+  local spot = spotOf(K)
+  check(spot, "the wheel's Find your voice slot, after Later")
+  check(spot.sit.label == "Find your voice", "named: " .. tostring(spot.sit.label))
+  check(spot.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\" .. V.voice(V.DEFAULT).art, "wearing your voice's portrait: " ..
+    tostring(spot.icon._texture))
+  check(spot.glow:GetAlpha() > 0.3, "glowing gold, the mouse not on it: " .. spot.glow:GetAlpha())
+  K.ns.rpWheel.close(true)
+  tick(K, 0.3)
+  -- the next open is the wheel, never the welcome by itself, and the slot is still there
+  press(K, K.env.FantasyForceRpIcon)
+  tick(K, 0.5)
+  check(K.ns.rpWheel.shown() and not shown(K.env.FantasyForceRpVoice), "the next open is the wheel")
+  spot = spotOf(K)
+  check(spot, "still with its Find your voice slot")
+  -- the slot: the welcome (no question yet); the wheel closes
+  press(K, spot)
+  check(shown(K.env.FantasyForceRpVoice) and Wz.screen == "welcome", "the slot opens the welcome: " .. tostring(Wz.screen))
+  check(not K.ns.rpWheel.shown(), "and the wheel closes")
+  -- closed with its X: the slot stays
+  K.env.FantasyForceRpVoice:Hide()
+  openWheel(K)
+  check(spotOf(K), "closed, the slot stays")
+  -- through to Keep: the wheel opens, the slot gone
+  press(K, spotOf(K))
+  tick(K, 4)
+  press(K, Wz.welcome.go)
+  for _ = 1, 60 do if Wz.screen == 1 then break end tick(K, 1 / 60) end
+  for _ = 1, 4 do
+    press(K, Wz.cards[1])
+    tick(K, 0.9)
+  end
+  check(Wz.screen == "result", "four answers: the result")
+  press(K, Wz.result.keep)
+  check(c.rpVoice and c.rpVoice.voice == Wz.voice, "Keep keeps the voice")
+  check(K.ns.rpWheel.shown(), "the wheel opens after Keep")
+  tick(K, 0.5)
+  check(not spotOf(K), "and its Find your voice slot is gone")
+  K.ns.rpWheel.close(true)
+  tick(K, 0.3)
+  openWheel(K)
+  check(not spotOf(K), "for good")
+  K.ns.rpWheel.close(true)
+end
+
+-- ------------------------------------------------- the Voice button, /rp voice --
+-- They go straight to the first question: the welcome is the wheel's.
+do
+  local O = mk("Grukka Stonefist", { "Orc", "Orc" })
+  local Ow = O.ns.rpWizard
+  slash(O, "/rp voice")
+  check(shown(O.env.FantasyForceRpVoice) and Ow.screen == 1, "/rp voice: the first question, no welcome: " .. tostring(Ow.screen))
+  check(Ow.view.header._text == "Your Voice", "under Your Voice")
+  O.env.FantasyForceRpVoice:Hide()
+  slash(O, "/rp edit")
+  press(O, O.ns.rp.edit.voiceButton)
+  check(shown(O.env.FantasyForceRpVoice) and Ow.screen == 1, "the editor's Voice button: the first question: " .. tostring(Ow.screen))
+  O.env.FantasyForceRpVoice:Hide()
+end
+
+-- ------------------------------------------------------- what the game knows --
+-- Your name and race are the game's (UnitName, UnitRace), never asked: the greeting, the crest, the race's words.
+do
+  for _, t in ipairs({ { "Mooka Hornhoof", { "Tauren", "Tauren" }, "a Tauren's words", { 0, 1 } },
+    { "Grukka Stonefist", { "Orc", "Orc" }, "an Orc's words", { 3, 1 } },
+    { "Sylas Mournwick", { "Undead", "Scourge" }, "the Forsaken's words", { 1, 1 } },
+    { "Zephyra Windborne", { "Skyborne", "Skyborne" }, "the Skyborne's words", nil },
+    { "Brightly Human", { "Human", "Human" }, nil, { 0, 0 } } }) do
+    local c = mk(t[1], t[2])
+    local Wz = c.ns.rpWizard
+    slash(c, "/rp")
+    press(c, c.env.FantasyForceRpIcon)
+    tick(c, 4)
+    local w = Wz.welcome
+    check(w.name._text == t[1], "greeted by name: " .. tostring(w.name._text))
+    local l1 = plain(w.line1._text)
+    if t[3] then
+      check(l1:find(t[3], 1, true), t[2][1] .. ": in " .. t[3] .. ": " .. l1)
+    else
+      check(not l1:find("words", 1, true), t[2][1] .. ": no race's words for a race without its own: " .. l1)
+    end
+    check(l1:find("wheel", 1, true) and l1:find("voice", 1, true), "what RP lines does: " .. l1)
+    check(plain(w.line2._text) == "Four questions find that voice.", "and what the questions are for: " .. plain(w.line2._text))
+    if t[4] then
+      local tc = w.crest.face._texCoord
+      check(shown(w.crest) and w.crest.face._texture:find("CHARACTERCREATE%-RACESROUND"), t[2][1] .. ": the race's crest")
+      check(math.abs(tc[1] - t[4][1] * 0.125) < 1e-6 and math.abs(tc[3] - t[4][2] * 0.25) < 1e-6, t[2][1] .. ": its own face on the sheet")
+    else
+      check(not shown(w.crest), t[2][1] .. ": no crest on the sheet, none shown")
+    end
+    c.env.FantasyForceRpVoice:Hide()
+  end
+end

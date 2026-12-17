@@ -367,11 +367,26 @@ local function placeLabel(b)
   else b.label:SetPoint("TOP", b, "BOTTOM", 0, -7) end
 end
 
+-- Until a voice is kept, the wheel's way back to the voice wizard's welcome: one more slot, last in the ring, in the
+-- wheel's own look (your voice's portrait in the gold ring, its glow always on and its name showing). No popup: it
+-- waits there till it's clicked, and goes once a voice is kept. SPOT_GLOW: its glow with the mouse off it.
+wheel.SPOT_GLOW = 0.75
+
+-- The situations now, and the voice's slot while there is one.
+function wheel.situations()
+  local list, spot = rp.list(), rp.voiceSpot()
+  if not spot then return list end
+  local out = {}
+  for i, s in ipairs(list) do out[i] = s end
+  out[#out + 1] = spot
+  return out
+end
+
 -- The buttons for the situations now, laid out round the icon where it sits.
 function wheel.refresh()
   local f, icon = wheel.frame, wheel.icon
   if not (f and icon) then return end
-  local list = rp.list()
+  local list = wheel.situations()
   wheel.list = list
   local cx, cy = icon:GetCenter()
   local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
@@ -382,7 +397,7 @@ function wheel.refresh()
     if not b then break end
     b.sit, b.spot, b.drawnP = s, spots[i], nil -- a new place: drawn again
     -- a picture this client lacks: the question mark, never an empty ring
-    if b.icon:SetTexture(R.iconOf(s)) == false then b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+    if b.icon:SetTexture(s.voiceSpot and s.art or R.iconOf(s)) == false then b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
     b.label:SetText(s.label)
     placeLabel(b)
     far = max(far, sqrt(b.spot.x ^ 2 + b.spot.y ^ 2))
@@ -471,10 +486,11 @@ function wheel.draw(b)
   local s = wheel.BTN * (0.35 + 0.65 * outCubic(p)) * (1 + (wheel.HOVER - 1) * smooth(b.h))
   b:ClearAllPoints()
   b:SetPoint("CENTER", wheel.frame, "CENTER", b.spot.x * d, b.spot.y * d)
-  sizeRound(b, s, b.h)
+  local spot = b.sit and b.sit.voiceSpot
+  sizeRound(b, s, spot and max(b.h, wheel.SPOT_GLOW) or b.h)
   b:SetAlpha(outCubic(clamp01(p * 1.6)))
-  b.label:SetAlpha(b.h)
-  b.plate:SetAlpha(b.h * 0.65)
+  b.label:SetAlpha(spot and 1 or b.h)
+  b.plate:SetAlpha((spot and 1 or b.h) * 0.65)
   -- it takes the mouse once nearly in place, so one sweeping out under a resting mouse doesn't flash its tooltip
   local mouse = wheel.isOpen and p >= wheel.MOUSE_AT
   if b.mouse ~= mouse then
@@ -568,6 +584,13 @@ function wheel.tip(b)
   else
     try(tt.SetPoint, tt, "RIGHT", f, "CENTER", -f.radius - 4 - past, 0)
   end
+  if s.voiceSpot then
+    try(tt.SetText, tt, s.label)
+    try(tt.AddLine, tt, "Four questions find the voice your lines are said in.", 1, 1, 1, true)
+    try(tt.AddLine, tt, "Click: begin.", 1, 0.82, 0, true)
+    try(tt.Show, tt)
+    return
+  end
   wheel.tipLines(tt, s)
 end
 
@@ -605,6 +628,12 @@ end
 function wheel.click(b, mouse)
   local s = b.sit
   if not s or not wheel.isOpen then return end
+  if s.voiceSpot then -- the voice's slot: the wizard's welcome, and the wheel again after Keep or Later
+    wheel.close(true)
+    local why = rp.openWelcome(function() wheel.open() end)
+    if why then print_(why) end
+    return
+  end
   if mouse == "RightButton" then
     rp.togglePicker(s, b, wheel.placePicker, function() wheel.close() end)
     return
