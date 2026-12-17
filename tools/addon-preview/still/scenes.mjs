@@ -48,6 +48,32 @@ const GUILDFAVORS = `
   end
   F.changed()
 `;
+// RP lines: the pretend player as a troll (the preview's is an orc), the window out of the way, the bar up
+const RP = `
+  client.env.UnitRace = function() return "Troll", "Troll" end
+  panel.frame:Hide()
+  local rp = client.ns.rp
+  rp.showBar(true)
+`;
+// a frame round the bar and its picker, to crop to both
+const RP_PICK = RP + `
+  local b
+  for _, x in ipairs(rp.buttons) do if x.text._text == "Mage" then b = x end end
+  Fake.click(client, b, "RightButton")
+  local m = client.env.FantasyForceRpMenu
+  local bl, bb, bw, bh = rp.bar:GetRect()
+  local ml, mb, mw, mh = m:GetRect()
+  local l, t, r, btm = math.min(bl, ml), math.max(bb + bh, mb + mh), math.max(bl + bw, ml + mw), math.min(bb, mb)
+  P.rpCrop = client.env.CreateFrame("Frame", nil, client.env.UIParent)
+  P.rpCrop:SetPoint("BOTTOMLEFT", client.env.UIParent, "BOTTOMLEFT", l - 6, btm - 6)
+  P.rpCrop:SetSize(r - l + 12, t - btm + 12)
+`;
+const RP_EDIT = RP + `
+  rp.openEditor()
+  local p = rp.edit
+  for _, r in ipairs(p.sitRows) do if r.sit and r.sit.key == "water" then Fake.click(client, r) end end
+  Fake.click(client, p.lineRows[5])
+`;
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -85,4 +111,7 @@ export const SCENES = {
   chronicle: ['/ff bank', DEEDS + 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   'chronicle-empty': ['/ff bank', 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   mail: ['/ff bank', 'panel.frame:Hide() P.mail(true)', 'T.mailPanel'],
+  'rp-bar': ['/ff bank', RP, 'client.ns.rp.bar'],
+  'rp-picker': ['/ff bank', RP_PICK, 'P.rpCrop'],
+  'rp-editor': ['/ff bank', RP_EDIT, 'client.ns.rp.edit.frame'],
 };

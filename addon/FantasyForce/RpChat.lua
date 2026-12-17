@@ -120,7 +120,8 @@ function rp.makeBar()
   rp.editButton = ui.iconButton(f, rp.EDIT_ICON, 16, "Edit lines", "Add, change or delete lines and situations.",
     function() rp.openEditor() end)
   if rp.editButton then rp.editButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -4) end
-  f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  f.page = rp.page(f)
+  f.empty = f.page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", rp.PAD + 2, -rp.TOP - 2)
   f.empty:SetWidth(170)
   f.empty:SetJustifyH("LEFT")
@@ -132,7 +133,7 @@ end
 function rp.button(i)
   local b = rp.buttons[i]
   if b then return b end
-  b = ui.stockButton(rp.bar, rp.BTN_H)
+  b = ui.stockButton(rp.bar.page, rp.BTN_H)
   if not b then return nil end
   b:SetWidth(rp.BTN_W)
   try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
@@ -232,7 +233,11 @@ function rp.togglePicker(b)
       if said then print_(said) end
     end }
   end
-  ui.openMenu(rp.menu, entries, b, sit.key, rp.PICK_W, sit.label .. ": pick a line")
+  if ui.openMenu(rp.menu, entries, b, sit.key, rp.PICK_W, sit.label .. ": pick a line") then
+    -- beside the bar, not over its other buttons
+    rp.menu:ClearAllPoints()
+    rp.menu:SetPoint("TOPLEFT", rp.bar, "TOPRIGHT", 2, 0)
+  end
 end
 
 -- Something changed the situations (the editor, restore): the bar and the editor show it.
@@ -275,14 +280,25 @@ local function label(p, text, x, y)
   return l
 end
 
+-- What's in a window made by ui.makeChrome goes on a page above it, which the game draws the template's inset under
+-- (as the Chronicle's): the window's own textures would lie under the inset's.
+function rp.page(win)
+  local pg = newFrame("Frame", nil, win)
+  if not pg then return win end
+  pg:SetAllPoints(win)
+  try(pg.SetFrameLevel, pg, num(try(win.GetFrameLevel, win), 1) + 2)
+  return pg
+end
+
 function rp.makeEditor()
   if rp.edit ~= nil then return rp.edit or nil end
-  local f = ui.makeChrome("RpEdit", "RP lines", rp.ED_W, rp.ED_H)
-  rp.edit = f and { frame = f, sitRows = {}, lineRows = {}, sitOffset = 0, lineOffset = 0 } or false
-  if not f then return nil end
+  local win = ui.makeChrome("RpEdit", "RP lines", rp.ED_W, rp.ED_H)
+  rp.edit = win and { frame = win, sitRows = {}, lineRows = {}, sitOffset = 0, lineOffset = 0 } or false
+  if not win then return nil end
   local p = rp.edit
   local L = ui.LOOK
-  ui.closeOnEscape(f)
+  ui.closeOnEscape(win)
+  local f = rp.page(win)
   -- the situations
   local listH = rp.ED_SITS * rp.ED_ROW
   ui.area(f, L.side, 8, -28, 164, -30 - listH)
@@ -319,7 +335,8 @@ function rp.makeEditor()
 
   -- the picked situation
   local X = 176
-  label(f, "Name", X, -34)
+  ui.area(f, L.detail, X - 2, -28, rp.ED_W - 8, -54) -- the answer's warm card: the name row, and the form below
+  label(f, "Name", X + 4, -34)
   p.name = ui.inputBox(f, X + 40, -30, 150, 24, "The button's word on the bar.", "Name")
   local function rename()
     if not p.key then return end
@@ -328,7 +345,7 @@ function rp.makeEditor()
     rp.changed()
   end
   p.name:SetScript("OnEnterPressed", function(self) self:ClearFocus() pcall(rename) end)
-  p.command = ui.quietText(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.command = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   p.command:SetPoint("TOPLEFT", f, "TOPLEFT", X + 202, -34)
   p.deleteSit = ui.iconButton(f, rp.DELETE_ICON, 18, "Delete this situation", "Its button and all its lines go (it asks first).",
     function()
@@ -363,6 +380,7 @@ function rp.makeEditor()
 
   -- the form: one line
   local y = top - 12 - linesH
+  ui.area(f, L.detail, X - 2, y + 6, rp.ED_W - 8, -(rp.ED_H - 10))
   p.formTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   p.formTitle:SetPoint("TOPLEFT", f, "TOPLEFT", X, y)
   p.kind = ui.choiceRow(f, X, y - 16, { { "say", "Say", "Spoken aloud (/say)." },
@@ -451,7 +469,7 @@ function rp.drawEditor()
       r.label:SetText(s.label)
       r.right:SetText(tostring(#s.lines))
       r.picked = s.key == p.key
-      ui.quietText(r.right)
+      ui.textIn(r.right, ui.LOOK.footer) -- a count on a charcoal list: lighter than the quiet grey
       r.label:SetTextColor(1, 1, 1)
       ui.markRow(r, i % 2 == 0)
       r:Show()
