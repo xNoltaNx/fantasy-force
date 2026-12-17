@@ -130,3 +130,217 @@ function C.missingCount()
   for _, r in ipairs(C.gear()) do if r.missing then n = n + 1 end end
   return n
 end
+
+-- ----------------------------------------------------------------- roles --
+-- A character's role for the panel: a tank or healer by the roles it has (set, or from its spec, as the Guild tab
+-- has them), else its damage kind by class and spec (a caster, Strength or Agility melee, a hunter).
+local SPEC_ROLE = { Holy = "healer", Discipline = "healer", Restoration = "healer", Protection = "tank",
+  Enhancement = "melee", Retribution = "melee", Shadow = "caster", Elemental = "caster", Balance = "caster",
+  ["Feral Combat"] = "agility", Feral = "agility", ["Feral (bear)"] = "tank", Guardian = "tank" }
+local DPS_ROLE = { MAGE = "caster", WARLOCK = "caster", HUNTER = "hunter", ROGUE = "agility", WARRIOR = "melee",
+  PALADIN = "melee", PRIEST = "caster", SHAMAN = "caster", DRUID = "caster" }
+local NO_SPEC_ROLE = { PALADIN = "healer", PRIEST = "healer", SHAMAN = "healer", DRUID = "healer" }
+function C.roleFor(class, spec, roles)
+  local can, set = {}, {}
+  for _, r in ipairs(ns.charData.CLASS_ROLES[class] or {}) do can[r] = true end
+  for _, r in ipairs(type(roles) == "table" and roles or {}) do set[r] = true end
+  if set.tank and can.tank then return "tank" end
+  if set.healer and can.healer then return "healer" end
+  local bySpec = SPEC_ROLE[str(spec)]
+  if set.dps then
+    if bySpec and bySpec ~= "healer" and bySpec ~= "tank" and can[bySpec] then return bySpec end
+    return DPS_ROLE[class] or "melee"
+  end
+  if bySpec and can[bySpec] then return bySpec end
+  return NO_SPEC_ROLE[class] or DPS_ROLE[class] or "melee"
+end
+
+function C.class()
+  local _, class = try(UnitClass, "player")
+  return str(class)
+end
+
+-- The panel's settings, kept per account (FantasyForceDB.charPanel): the role looked at per character, and whether it
+-- opens with the game's character window.
+function C.settings()
+  local db = x.initDB()
+  if type(db.charPanel) ~= "table" then db.charPanel = {} end
+  if type(db.charPanel.roles) ~= "table" then db.charPanel.roles = {} end
+  return db.charPanel
+end
+
+-- This character's own role, as its spec and roles say.
+function C.ownRole()
+  local rec = x.initDB().characters[x.readName()]
+  local Sync = ns.Sync
+  return C.roleFor(C.class(), type(rec) == "table" and rec.spec or "", Sync and Sync.rolesFor(rec) or {})
+end
+
+-- The role the panel shows: one the player picked on it (one of their class's), else their own.
+function C.role()
+  local picked = C.settings().roles[x.readName()]
+  for _, r in ipairs(ns.charData.CLASS_ROLES[C.class()] or {}) do
+    if r == picked then return r end
+  end
+  return C.ownRole()
+end
+
+function C.setRole(role)
+  C.settings().roles[x.readName()] = role ~= C.ownRole() and role or nil
+  C.refresh()
+end
+
+-- ----------------------------------------------------------------- stats --
+-- Each stat as the game gives it (nil when this game doesn't say), formatted as the character sheet shows it.
+local SPELL_SCHOOLS = { 2, 3, 4, 5, 6, 7 }
+local function best(fn)
+  local top
+  for _, s in ipairs(SPELL_SCHOOLS) do
+    local v = tonumber((try(fn, s)))
+    if v and (not top or v > top) then top = v end
+  end
+  return top
+end
+local function sum3(fn, unit)
+  local a, b, c = try(fn, unit)
+  if a == nil then return nil end
+  return num(a, 0) + num(b, 0) + num(c, 0)
+end
+local function pct(v) if v then return (string.format("%.2f", v):gsub("%.?0+$", "")) .. "%" end end
+local function whole(v) if v then return tostring(math.floor(v + 0.5)) end end
+C.READ = {
+  str = function() return whole(select(2, try(UnitStat, "player", 1))) end,
+  agi = function() return whole(select(2, try(UnitStat, "player", 2))) end,
+  sta = function() return whole(select(2, try(UnitStat, "player", 3))) end,
+  int = function() return whole(select(2, try(UnitStat, "player", 4))) end,
+  spi = function() return whole(select(2, try(UnitStat, "player", 5))) end,
+  armor = function() return whole(select(2, try(UnitArmor, "player"))) end,
+  ap = function() return whole(sum3(UnitAttackPower, "player")) end,
+  rap = function() return whole(sum3(UnitRangedAttackPower, "player")) end,
+  crit = function(role)
+    if role == "caster" or role == "healer" then return pct(best(GetSpellCritChance)) end
+    if role == "hunter" then return pct(tonumber((try(GetRangedCritChance)))) end
+    return pct(tonumber((try(GetCritChance))))
+  end,
+  hit = function(role)
+    local v = (role == "caster" or role == "healer") and tonumber((try(GetSpellHitModifier))) or nil
+    return pct(v or tonumber((try(GetHitModifier))))
+  end,
+  haste = function()
+    return pct(tonumber((try(GetHaste))) or tonumber((try(UnitSpellHaste, "player"))))
+  end,
+  expertise = function() return pct(tonumber((try(GetExpertise)))) end,
+  sp = function() return whole(best(GetSpellBonusDamage)) end,
+  heal = function() return whole(tonumber((try(GetSpellBonusHealing)))) end,
+  mp5 = function()
+    local _, casting = try(GetManaRegen)
+    return tonumber(casting) and whole(casting * 5) or nil
+  end,
+  pierce = function() return whole(tonumber((try(GetSpellPenetration)))) end,
+  defense = function() return whole(sum3(UnitDefense, "player")) end,
+  dodge = function() return pct(tonumber((try(GetDodgeChance)))) end,
+  parry = function() return pct(tonumber((try(GetParryChance)))) end,
+  block = function() return pct(tonumber((try(GetBlockChance)))) end,
+  weapon = function()
+    local lo, hi = try(UnitDamage, "player")
+    local speed = tonumber((try(UnitAttackSpeed, "player")))
+    if not tonumber(lo) or not tonumber(hi) or not speed or speed <= 0 then return nil end
+    return string.format("%.1f a sec", (lo + hi) / 2 / speed)
+  end,
+}
+
+-- A stat's plain line for a class and role.
+function C.statLine(key, class, role)
+  local lines = ns.charData.STAT_LINES[key] or {}
+  return lines[class .. " " .. role] or lines[role] or lines.any or ""
+end
+
+-- The stats for a class and role: best (its best, in order, each ranked), also (the rest that matter to the role) and
+-- little (base stats that do little for it, shown faded). Each { key, name, value, line, rank }.
+function C.stats(class, role)
+  local D = ns.charData
+  local function row(key, rank)
+    local read = C.READ[key]
+    local ok, value = pcall(read or function() end, role)
+    return { key = key, name = D.STAT_NAMES[key] or key, value = ok and value or nil, line = C.statLine(key, class, role),
+      rank = rank }
+  end
+  local out, used = { best = {}, also = {}, little = {} }, {}
+  local order = (D.BEST_STATS[class] or {})[role] or {}
+  for i, key in ipairs(order) do
+    out.best[#out.best + 1] = row(key, i)
+    used[key] = true
+  end
+  local noMana = D.NO_MANA[class]
+  for _, key in ipairs(D.STAT_POOLS[role] or {}) do
+    if not used[key] and not (noMana and D.MANA_STATS[key]) then
+      out.also[#out.also + 1] = row(key)
+      used[key] = true
+    end
+  end
+  for _, key in ipairs({ "str", "agi", "sta", "int", "spi", "ap" }) do
+    if not used[key] then out.little[#out.little + 1] = row(key) end
+  end
+  return out
+end
+
+-- -------------------------------------------------------------- enchants --
+-- The best enchants for a kind of slot, for a class and role: the role's own, best first (at most max, 3 by default).
+-- A two-hander takes the 2H enchants and any weapon's (one of a name: the 2H one). With none for the role, all that fit
+-- the class, marked other.
+function C.bestEnchants(kind, class, role, max)
+  local all = ns.charData.ENCHANTS
+  local lists = kind == "2h" and { all["2h"], all.weapon } or { all[kind] }
+  if not lists[1] then return {} end
+  local picked, seen = {}, {}
+  local function take(anyRole)
+    for li, list in ipairs(lists) do
+      for i, e in ipairs(list) do
+        if (not e.classes or e.classes[class]) and (anyRole or e.roles[role]) and not seen[e.name] then
+          seen[e.name] = true
+          picked[#picked + 1] = { e = e, rank = anyRole and i or e.roles[role], order = li * 100 + i }
+        end
+      end
+    end
+  end
+  take(false)
+  local other = #picked == 0
+  if other then take(true) end
+  table.sort(picked, function(a, b)
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    return a.order < b.order
+  end)
+  local out = {}
+  for i = 1, math.min(max or 3, #picked) do out[i] = picked[i].e end
+  out.other = other or nil
+  return out
+end
+
+-- Who can make an enchant: the guild's crafters (as the Crafting tab knows them: guildmates' shared recipes) and
+-- whether one of this account's characters can. { guild = { { name, class, online } }, own, entry (the Crafting tab's
+-- recipe, for Ask) }.
+function C.makers(e)
+  local out = { guild = {}, own = false }
+  local view = ff.views and ff.views.Crafts
+  local idx = view and view.index and view.index()
+  if not idx or not e then return out end
+  local entry = idx.byKey["Enchanting#s" .. tostring(e.spell)]
+  if not entry then
+    local want = str(e.recipe):lower()
+    for _, r in ipairs(idx.list) do
+      if r.prof == "Enchanting" and str(r.name):lower() == want then entry = r break end
+    end
+  end
+  if not entry then return out end
+  out.entry = entry
+  local online = x.onlineNames()
+  for _, c in ipairs(entry.crafters or {}) do
+    if c.own then out.own = true
+    else out.guild[#out.guild + 1] = { name = c.name, class = c.class, online = online[c.name] and true or false } end
+  end
+  table.sort(out.guild, function(a, b)
+    if a.online ~= b.online then return a.online end
+    return a.name < b.name
+  end)
+  return out
+end

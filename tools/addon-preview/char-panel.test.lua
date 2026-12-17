@@ -134,4 +134,110 @@ do
   check(oh.kind == "shield" and oh.missing, "a shield without an enchant is missing one")
 end
 
+-- ------------------------------------------------------------ best enchants --
+local function names(list)
+  local out = {}
+  for _, e in ipairs(list) do out[#out + 1] = e.name end
+  return table.concat(out, ", ")
+end
+do
+  check(C.role() == "caster", "a mage is a caster: " .. tostring(C.role()))
+  local bracer = C.bestEnchants("bracer", "MAGE", "caster")
+  check(bracer[1] and bracer[1].name == "Greater Spellpower" and bracer[1].effect == "+16 Spell Power",
+    "a mage's best bracer enchant is Greater Spellpower: " .. names(bracer))
+  check(#bracer <= 3, "three at most")
+  local staff = C.bestEnchants("2h", "MAGE", "caster")
+  check(staff[1].name == "Spellblasting", "a caster's two-hander: Spellblasting first: " .. names(staff))
+  local gloves = names(C.bestEnchants("gloves", "MAGE", "caster"))
+  check(gloves:find("Minor Haste", 1, true) and gloves:find("Arcane Power", 1, true), "a mage's gloves: Minor Haste and Arcane Power: " .. gloves)
+  check(not gloves:find("Fire Power", 1, true), "never a formula nobody can get today (Ahn'Qiraj isn't open)")
+  check(not names(C.bestEnchants("weapon", "MAGE", "caster")):find("^Spell Power"), "nor Molten Core's")
+  check(not names(C.bestEnchants("gloves", "SHAMAN", "caster")):find("Arcane Power", 1, true), "Arcane Power is for mages and druids")
+  -- every entry says what it gives, where its formula comes from, and its recipe
+  for kind, list in pairs(A.ns.charData.ENCHANTS) do
+    for _, e in ipairs(list) do
+      check(e.name and e.effect and e.source and e.recipe and e.spell, "enchant " .. kind .. " " .. tostring(e.name) .. " is whole")
+    end
+  end
+  -- other classes and roles
+  check(C.bestEnchants("weapon", "WARRIOR", "melee")[1].name == "Crusader", "a warrior's weapon: Crusader")
+  check(C.bestEnchants("gloves", "WARRIOR", "melee")[1].name == "Superior Strength", "a warrior's gloves: Superior Strength")
+  check(C.bestEnchants("gloves", "ROGUE", "agility")[1].name == "Greater Agility", "a rogue's gloves: Greater Agility")
+  check(C.bestEnchants("2h", "PRIEST", "healer")[1].name == "Mighty Healing Power", "a healer's staff: Mighty Healing Power")
+  check(C.bestEnchants("bracer", "PRIEST", "healer")[1].name == "Healing Power", "a healer's bracers: Healing Power")
+  check(C.bestEnchants("shield", "WARRIOR", "tank")[1].name == "Greater Stamina", "a tank's shield: Greater Stamina")
+  check(C.bestEnchants("back", "WARRIOR", "tank")[1] == nil, "kinds, not slots: no list for 'back'")
+  check(C.bestEnchants("cloak", "WARRIOR", "tank")[1].name == "Superior Defense", "a tank's cloak: Superior Defense")
+  check(C.bestEnchants("2h", "HUNTER", "hunter")[1].name == "Agility", "a hunter's two-hander: +25 Agility")
+  check(C.bestEnchants("offhand", "WARRIOR", "melee")[1] ~= nil, "a slot with nothing for the role still shows what there is")
+  -- roles from the spec and the roles the player set
+  check(C.roleFor("SHAMAN", "Enhancement", {}) == "melee" and C.roleFor("SHAMAN", "Elemental", {}) == "caster", "shamans by spec")
+  check(C.roleFor("DRUID", "Feral Combat", { "dps" }) == "agility" and C.roleFor("DRUID", "Feral Combat", { "tank" }) == "tank", "druids by spec and role")
+  check(C.roleFor("WARRIOR", "Protection", { "tank" }) == "tank" and C.roleFor("WARRIOR", "Arms", { "dps" }) == "melee", "warriors")
+  check(C.roleFor("PRIEST", "Shadow", { "dps" }) == "caster" and C.roleFor("PRIEST", "", {}) == "healer", "priests")
+  check(C.roleFor("PALADIN", "Retribution", { "dps" }) == "melee" and C.roleFor("HUNTER", "", {}) == "hunter", "paladins, hunters")
+end
+-- who in the guild can make each: a guildmate's shared crafting, and this account's own
+do
+  A.db().shared.crafters["Pip Ashwhistle"] = { class = "PRIEST", updated = now,
+    professions = { Enchanting = { skill = 300, recipes = { { id = 1220624 }, { id = 13948 } } } } }
+  A.db().characters["Azujin Rimetusk"].professions = { { name = "Enchanting", skill = 300 } }
+  A.db().characters["Azujin Rimetusk"].recipes = { Enchanting = { { id = 13948 } } }
+  A.ns.ff.ui.crafts = nil
+  local gsp = C.bestEnchants("bracer", "MAGE", "caster")[1]
+  local m = C.makers(gsp)
+  check(#m.guild == 1 and m.guild[1].name == "Pip Ashwhistle" and not m.own, "a guildmate who can make it: " .. #m.guild)
+  local haste
+  for _, e in ipairs(C.bestEnchants("gloves", "MAGE", "caster")) do if e.name == "Minor Haste" then haste = e end end
+  m = C.makers(haste)
+  check(m.own and #m.guild == 1, "you can make it yourself, and so can a guildmate")
+  local si
+  for _, e in ipairs(C.bestEnchants("bracer", "MAGE", "caster")) do if e.name == "Superior Intellect" then si = e end end
+  check(si and #C.makers(si).guild == 0, "nobody in the guild can make it")
+end
+
+-- ------------------------------------------------------------------- stats --
+local function keys(list)
+  local out = {}
+  for _, s in ipairs(list) do out[#out + 1] = s.key end
+  return table.concat(out, " ")
+end
+local function find(list, key)
+  for _, s in ipairs(list) do if s.key == key then return s end end
+end
+do
+  A.opts.stats = { str = 40, agi = 45, sta = 180, int = 280, spi = 150, armor = 900, sp = 210, heal = 60, crit = 6,
+    spellCrit = 9.5, hit = 3, spellHit = 6, mp5 = 10, haste = 1 }
+  local s = C.stats("MAGE", "caster")
+  check(keys(s.best):find("^hit sp crit haste int spi"), "a mage's best stats, in order: " .. keys(s.best))
+  check(s.best[1].rank == 1 and s.best[2].rank == 2, "each numbered")
+  check(find(s.best, "sp").line == "More damage from every spell", "Spell Power, plainly: " .. tostring(find(s.best, "sp").line))
+  check(find(s.best, "int").line:find("mana pool", 1, true) and find(s.best, "int").line:find("crit", 1, true),
+    "Intellect: a bigger mana pool and more spell crit")
+  check(find(s.best, "sp").value == "210" and find(s.best, "hit").value == "6%" and find(s.best, "crit").value == "9.5%",
+    "the values the game gives, as the character sheet shows them")
+  for _, list in ipairs({ s.best, s.also }) do
+    for _, row in ipairs(list) do
+      check(row.name and row.line and #row.line <= 60, "one short line for " .. tostring(row.key) .. ": " .. tostring(row.line))
+    end
+  end
+  check(find(s.little, "str") and find(s.little, "agi") and not find(s.best, "str"), "Strength and Agility do little for a mage")
+  check(not find(s.also, "parry") and not find(s.little, "parry"), "a tank's stats don't clutter a mage's list")
+  local w = C.stats("WARRIOR", "melee")
+  check(w.best[1].key == "hit" and find(w.best, "str"), "a warrior: Hit first, Strength among the best: " .. keys(w.best))
+  check(find(w.little, "int"), "Intellect does little for a warrior")
+  check(find(w.best, "hit").line ~= find(s.best, "hit").line, "Hit means something else to a warrior than a mage")
+  local t = C.stats("WARRIOR", "tank")
+  check(t.best[1].key == "sta" and find(t.best, "defense"), "a warrior tank: Stamina first, Defense among the best: " .. keys(t.best))
+  local h = C.stats("PRIEST", "healer")
+  check(h.best[1].key == "heal", "a healer: Healing first")
+  check(C.stats("ROGUE", "agility").best[1].key == "weapon", "a rogue: weapon damage first")
+  -- every class's every role has a list, from the data
+  for class, roles in pairs(A.ns.charData.CLASS_ROLES) do
+    for _, role in ipairs(roles) do
+      check(#C.stats(class, role).best >= 4, class .. " " .. role .. " has its best stats")
+    end
+  end
+end
+
 print("char-panel: all checks passed")
