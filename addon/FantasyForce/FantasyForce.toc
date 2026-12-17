@@ -15,3 +15,5 @@ Tithe.lua
 FavorsFx.lua
 Favors.lua
 AccentChat.lua
+CharData.lua
+CharPanel.lua

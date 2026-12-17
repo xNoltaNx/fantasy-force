@@ -118,6 +118,7 @@ function FakeGame.newClient(o)
   local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true }
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
+  ADDON_FILES["@CharData.lua"], ADDON_FILES["@CharPanel.lua"] = true, true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -220,14 +221,23 @@ function FakeGame.newClient(o)
   function Frame.SetJustifyV(f, j) f._justifyV = j end
   function Frame.SetWordWrap(f, on) f._wrap = on and true or false end
   function Frame.SetSpacing(f, s) f._spacing = s end
-  function Frame.GetStringWidth(f) return (measure(f._text or "", f._font, nil, f._spacing)) end
+  -- The font measure is given: a font object's name, or "@<file>|<size>" for a font the addon made (CreateFont,
+  -- SetFont), so the preview measures it in that font.
+  local function measureFont(f)
+    local fo = env[f._font or ""]
+    if type(fo) == "table" and rawget(fo, "_fontFile") then return "@" .. fo._fontFile .. "|" .. (fo._fontSize or 12) end
+    if rawget(f, "_fontFile") then return "@" .. f._fontFile .. "|" .. (f._fontSize or 12) end
+    return f._font
+  end
+  client.measureFont = measureFont
+  function Frame.GetStringWidth(f) return (measure(f._text or "", measureFont(f), nil, f._spacing)) end
   -- as the game: a line with a width and word wrap on (the default) is as tall as its wrapped text
   function Frame.GetStringHeight(f)
-    local _, h = measure(f._text or "", f._font, f._wrap ~= false and f._w or nil, f._spacing)
+    local _, h = measure(f._text or "", measureFont(f), f._wrap ~= false and f._w or nil, f._spacing)
     return h
   end
   function Frame.GetFontString(f) return rawget(f, "Text") or f end
-  function Frame.GetTextWidth(f) local fs = rawget(f, "Text") or f return (measure(fs._text or "", fs._font, nil)) end
+  function Frame.GetTextWidth(f) local fs = rawget(f, "Text") or f return (measure(fs._text or "", measureFont(fs), nil)) end
 
   -- regions
   function Frame.CreateTexture(f, _, layer, _, sublevel) return mock("Texture", nil, f, layer or "ARTWORK", sublevel) end
@@ -446,15 +456,44 @@ function FakeGame.newClient(o)
     local c = FakeGame.QUALITY_COLORS[it and it.quality or 1]
     f._textColor = { c.r, c.g, c.b }
     f._lines, f._colors = {}, {}
+    -- a tooltip of the addon's own (GameTooltipTemplate): its lines as text, the enchant's green line under the name
+    local left = rawget(f, "_scanLeft")
+    if left then
+      local enchant = f._linkEnchant and o.enchantLines and o.enchantLines[f._linkEnchant]
+      f._linkEnchant = nil
+      local lines = { { f._text, c.r, c.g, c.b } }
+      for _, l in ipairs(it and it.lines or {}) do lines[#lines + 1] = { l, 1, 1, 1 } end
+      if enchant then lines[#lines + 1] = { enchant, 0.12, 1, 0 } end
+      lines[#lines + 1] = { "Durability 50 / 50", 1, 1, 1 }
+      for i, fs in ipairs(left) do
+        local l = lines[i]
+        fs._text = l and l[1] or ""
+        fs._color = l and { l[2], l[3], l[4], 1 } or nil
+      end
+      for i = 2, #lines do f._lines[i - 1] = lines[i][1] end
+      return
+    end
     -- the game's item post-calls (TooltipDataProcessor), run once the item is set, as the game does
     if client.ttItemPost then client.ttItemPost(f, { id = tonumber(id) }) end
   end
   function Frame.SetHyperlink(f, link)
     local kind, id = tostring(link):match("(%a+):(%d+)")
+    f._linkEnchant = kind == "item" and tonumber(tostring(link):match("item:%d+:(%d+)")) or nil
     if kind == "item" then return f:SetItemByID(tonumber(id)) end
     if kind == "spell" then return f:SetSpellByID(tonumber(id)) end
     error("unknown link " .. tostring(link))
   end
+  -- the item worn in a slot, as its link says it (enchant and all)
+  function Frame.SetInventoryItem(f, unit, slot)
+    local link = unit == "player" and client.wornLink and client.wornLink(slot)
+    if not link then return false end
+    f:SetHyperlink(link:match("|H(item:[^|]+)|h"))
+    return true
+  end
+  -- a 3D model frame of the addon's own: whose model it shows
+  function Frame.SetUnit(f, unit) f._modelUnit = unit end
+  -- a line of text's own font (SetFont) rather than a font object's
+  function Frame.SetFont(f, path, size, flags) f._fontFile, f._fontSize, f._fontFlags = path, size, flags return true end
   function Frame.SetSpellByID(f, id)
     local s = spell(id)
     if not s then error("unknown spell " .. tostring(id)) end
@@ -555,6 +594,16 @@ function FakeGame.newClient(o)
     f.Instructions._isInstructions = true
   end
   function TEMPLATES.BackdropTemplate() end
+  -- a tooltip of the addon's own: its lines' font strings by name (<name>TextLeft1...), as the game makes them
+  function TEMPLATES.GameTooltipTemplate(f)
+    f._scanLeft = {}
+    for i = 1, 30 do
+      local fs = fontString(f, "GameTooltipText")
+      f._scanLeft[i] = fs
+      if f._name then env[f._name .. "TextLeft" .. i] = fs end
+    end
+    f._shown = false
+  end
   -- a bag slot: its icon, its stack count, and a quality border shown for green and up
   function TEMPLATES.ItemButtonTemplate(f)
     f:SetSize(37, 37)
@@ -828,8 +877,12 @@ function FakeGame.newClient(o)
     GetItemQualityByID = function(id) local it = item(id) return it and not it.uncached and it.quality or nil end,
     -- name, link, quality, item level, required level (items say ilvl and level)
     GetItemInfo = function(id)
+      if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
       local it = item(id)
-      if it and not it.uncached then return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0 end
+      if it and not it.uncached then
+        return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0, it.type or "", it.sub or "", 1,
+          it.equip or "", it.icon or 134400
+      end
     end,
     RequestLoadItemDataByID = function(id)
       client.itemRequests = client.itemRequests or {}
@@ -839,10 +892,85 @@ function FakeGame.newClient(o)
     GetItemInfoInstant = function(id)
       local it = item(id)
       if not it then return nil end
-      return tonumber(id), it.type or "", it.sub or "", "", it.icon or 134400, it.classID, it.subclassID
+      return tonumber(id), it.type or "", it.sub or "", it.equip or "", it.icon or 134400, it.classID, it.subclassID
     end,
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
+
+  -- The character panel's game: what's worn (opts.equipped = { [slot] = { itemId, enchantId } }, read each call so a
+  -- test can change it, then fire PLAYER_EQUIPMENT_CHANGED), the green line each enchant puts on an item's tooltip
+  -- (opts.enchantLines = { [enchantId] = "+5 All Resistances" }), the character's stats (opts.stats, below), and
+  -- the game's character window (CharacterFrame, hidden until a test shows it).
+  local SLOT_IDS = { HeadSlot = 1, NeckSlot = 2, ShoulderSlot = 3, ShirtSlot = 4, ChestSlot = 5, WaistSlot = 6, LegsSlot = 7,
+    FeetSlot = 8, WristSlot = 9, HandsSlot = 10, Finger0Slot = 11, Finger1Slot = 12, Trinket0Slot = 13, Trinket1Slot = 14,
+    BackSlot = 15, MainHandSlot = 16, SecondaryHandSlot = 17, RangedSlot = 18, TabardSlot = 19 }
+  local function worn(slot)
+    local e = client.opts.equipped and client.opts.equipped[tonumber(slot) or 0]
+    if not e or not item(e[1]) then return nil end
+    return e
+  end
+  local function wornLink(slot)
+    local e = worn(slot)
+    if not e then return nil end
+    local it = item(e[1])
+    local c = FakeGame.QUALITY_COLORS[it.quality or 1] or FakeGame.QUALITY_COLORS[1]
+    return hex(c.r, c.g, c.b) .. "|Hitem:" .. e[1] .. ":" .. (e[2] or "") .. "::::::60:::::|h[" .. it.name .. "]|h|r"
+  end
+  env.GetInventorySlotInfo = function(name) return SLOT_IDS[name], nil end
+  env.GetInventoryItemLink = function(unit, slot) if unit == "player" then return wornLink(slot) end end
+  env.GetInventoryItemID = function(unit, slot) local e = unit == "player" and worn(slot) return e and e[1] or nil end
+  env.GetInventoryItemTexture = function(unit, slot)
+    local e = unit == "player" and worn(slot)
+    return e and (item(e[1]).icon or 134400) or nil
+  end
+  env.GetInventoryItemQuality = function(unit, slot)
+    local e = unit == "player" and worn(slot)
+    return e and (item(e[1]).quality or 1) or nil
+  end
+  -- opts.stats: str agi sta int spi armor ap rap crit spellCrit rangedCrit hit spellHit sp heal mp5 defense dodge parry
+  -- block health mana haste expertise; each read by the game's own call for it
+  local function stat(k, d) local s = client.opts.stats or {} return s[k] or d or 0 end
+  local STAT_KEYS = { "str", "agi", "sta", "int", "spi" }
+  env.UnitStat = function(_, i) local v = stat(STAT_KEYS[i]) return v, v, 0, 0 end
+  env.UnitArmor = function() local v = stat("armor") return v, v, v, 0, 0 end
+  env.UnitAttackPower = function() return stat("ap"), 0, 0 end
+  env.UnitRangedAttackPower = function() return stat("rap"), 0, 0 end
+  env.GetCritChance = function() return stat("crit") end
+  env.GetRangedCritChance = function() return stat("rangedCrit", stat("crit")) end
+  env.GetSpellCritChance = function() return stat("spellCrit", stat("crit")) end
+  env.GetSpellBonusDamage = function() return stat("sp") end
+  env.GetSpellBonusHealing = function() return stat("heal") end
+  env.GetHitModifier = function() return stat("hit") end
+  env.GetSpellHitModifier = function() return stat("spellHit", stat("hit")) end
+  env.GetManaRegen = function() return stat("mp5") / 5, stat("mp5") / 5 end
+  env.UnitDefense = function() return stat("defense", 300), 0 end
+  env.GetDodgeChance = function() return stat("dodge") end
+  env.GetParryChance = function() return stat("parry") end
+  env.GetBlockChance = function() return stat("block") end
+  env.UnitHealthMax = function() return stat("health", 4000) end
+  env.UnitPowerMax = function() return stat("mana", 6000) end
+  env.UnitPowerType = function() return 0, "MANA" end
+  env.UnitDamage = function() return stat("dmgMin", 80), stat("dmgMax", 120), 0, 0, 0, 0, 1 end
+  env.UnitAttackSpeed = function() return stat("speed", 2.6) end
+  if client.opts.stats and client.opts.stats.haste then env.GetHaste = function() return stat("haste") end end
+  if client.opts.stats and client.opts.stats.expertise then env.GetExpertise = function() return stat("expertise") end end
+  env.CharacterFrame = gameFrame(mock("Frame", "CharacterFrame", env.UIParent))
+  env.CharacterFrame:SetSize(384, 512)
+  env.CharacterFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
+  env.CharacterFrame._shown = false
+  client.wornLink = wornLink
+  -- the game's fonts made by an addon (CreateFont) and set on a line of text (SetFont)
+  env.CreateFont = function(fname)
+    local fo = { _font = fname }
+    function fo.SetFont(self, path, size, flags) self._fontFile, self._fontSize, self._fontFlags = path, size, flags return true end
+    function fo.GetFont(self) return self._fontFile, self._fontSize, self._fontFlags end
+    function fo.SetTextColor(self, r, g, b) self._color = { r, g, b, 1 } end
+    function fo.SetShadowColor() end
+    function fo.SetShadowOffset() end
+    function fo.SetSpacing(self, s) self._spacing = s end
+    if fname then env[fname] = fo end
+    return fo
+  end
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
     PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
   env.TOOLTIP_DEFAULT_BACKGROUND_COLOR = { r = 0, g = 0, b = 0 }
@@ -1134,13 +1262,14 @@ local function resolve(client, f, depth)
         local size = explicit or intrinsic() or 0
         return a[2] - a[1] * size, size
       end
+      local font = isText and client.measureFont(f) or nil
       l, w = axis(xs, f._w, function()
-        if isText then return (client.measure(f._text or "", f._font, nil, f._spacing)) end
+        if isText then return (client.measure(f._text or "", font, nil, f._spacing)) end
       end)
       b, h = axis(ys, f._h, function()
         if isText then
           local wrapW = f._wrap ~= false and (f._w or w) and w or nil -- a line that's cut short is one line tall
-          local _, th = client.measure(f._text or "", f._font, wrapW, f._spacing)
+          local _, th = client.measure(f._text or "", font, wrapW, f._spacing)
           return th
         end
       end)
