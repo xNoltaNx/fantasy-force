@@ -6178,6 +6178,7 @@ local COMMANDS = {
   { "/troll", "Troll on or off" },
   { "/troll <message>", "Say one thing in troll" },
   { "Shift+Enter", "Talk in your accent (while one is on)" },
+  { "/rp", "RP lines: the bar (/rp help: the rest)" },
 }
 ui.COMMANDS = COMMANDS
 
@@ -9652,7 +9653,7 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif msg == "status" then
       ui.printSummary()
     elseif msg == "help" then
-      ui.printHelp("/ff", "/accent", "/troll", "Shift+Enter")
+      ui.printHelp("/ff", "/accent", "/troll", "Shift+Enter", "/rp")
     elseif msg == "reset" then
       if not ui.confirmTyped("reset", "Clear everything Fantasy Force has recorded on this account, settings too?", resetAll) then
         print_("this clears everything recorded on this account: press Confirm, or type /ff reset again within a minute.")

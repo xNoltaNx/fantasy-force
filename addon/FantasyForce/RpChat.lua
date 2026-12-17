@@ -239,12 +239,276 @@ end
 function rp.changed()
   if rp.menu then rp.menu:Hide() end
   if rp.barShown() then rp.drawBar() end
-  if rp.edit and rp.edit:IsShown() and rp.drawEditor then pcall(rp.drawEditor) end
+  if rp.edit and rp.edit.frame:IsShown() then pcall(rp.drawEditor) end
 end
 
-function rp.openEditor() end
+-- -------------------------------------------------------------- the editor --
+-- Situations on the left (New situation, Restore built-in under them); the picked one's name, its command and its
+-- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
+-- Every change is saved at once (RpLines' edits) and the bar follows.
+
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 432, 20, 15, 11
+rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
+
+local function edRow(parent, width, onClick)
+  local row = newFrame("Button", nil, parent)
+  if not row then return nil end
+  row:SetSize(width, rp.ED_ROW)
+  ui.lookRow(row)
+  row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.label:SetPoint("LEFT", row, "LEFT", 6, 0)
+  row.label:SetJustifyH("LEFT")
+  try(row.label.SetWordWrap, row.label, false)
+  row.text = row.label
+  row.right = ui.quietText(row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  row.right:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+  row.right:SetJustifyH("RIGHT")
+  row:SetScript("OnClick", function(self) pcall(onClick, self) end)
+  try(row.EnableMouseWheel, row, true)
+  return row
+end
+
+local function label(p, text, x, y)
+  local l = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  l:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
+  l:SetText(text)
+  return l
+end
+
+function rp.makeEditor()
+  if rp.edit ~= nil then return rp.edit or nil end
+  local f = ui.makeChrome("RpEdit", "RP lines", rp.ED_W, rp.ED_H)
+  rp.edit = f and { frame = f, sitRows = {}, lineRows = {}, sitOffset = 0, lineOffset = 0 } or false
+  if not f then return nil end
+  local p = rp.edit
+  local L = ui.LOOK
+  ui.closeOnEscape(f)
+  -- the situations
+  local listH = rp.ED_SITS * rp.ED_ROW
+  ui.area(f, L.side, 8, -28, 164, -30 - listH)
+  for i = 1, rp.ED_SITS do
+    local r = edRow(f, 152, function(self)
+      if not self.sit then return end
+      p.key, p.lineOffset = self.sit.key, 0
+      rp.formFor(nil)
+      rp.drawEditor()
+    end)
+    if r then
+      r:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -29 - (i - 1) * rp.ED_ROW)
+      r:SetScript("OnMouseWheel", function(_, d) p.sitOffset = math.max(0, p.sitOffset - d) rp.drawEditor() end)
+      p.sitRows[i] = r
+    end
+  end
+  p.newSit = ui.button(f, 8, -36 - listH, 156, "New situation", function()
+    local sit, why = R.addSituation(initDB(), rp.voice(), "New")
+    if not sit then return rp.status(why) end
+    p.key, p.lineOffset = sit.key, 0
+    rp.formFor(nil)
+    rp.changed()
+    try(p.name.SetFocus, p.name)
+    try(p.name.HighlightText, p.name)
+  end, "A situation of your own, with a button on the bar and its own /rp command.")
+  p.restore = ui.button(f, 8, -62 - listH, 156, "Restore built-in", function()
+    ui.confirm("Put back the built-in lines? Your own lines and situations go.", function()
+      R.restore(initDB(), rp.voice())
+      p.key = nil
+      rp.formFor(nil)
+      rp.changed()
+    end)
+  end, "Back to the lines the addon came with.")
+
+  -- the picked situation
+  local X = 176
+  label(f, "Name", X, -34)
+  p.name = ui.inputBox(f, X + 40, -30, 150, 24, "The button's word on the bar.", "Name")
+  local function rename()
+    if not p.key then return end
+    local ok, why = R.renameSituation(initDB(), rp.voice(), p.key, str(p.name:GetText()))
+    if not ok then rp.status(why) end
+    rp.changed()
+  end
+  p.name:SetScript("OnEnterPressed", function(self) self:ClearFocus() pcall(rename) end)
+  p.command = ui.quietText(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.command:SetPoint("TOPLEFT", f, "TOPLEFT", X + 202, -34)
+  p.deleteSit = ui.iconButton(f, rp.DELETE_ICON, 18, "Delete this situation", "Its button and all its lines go (it asks first).",
+    function()
+      local sit = p.key and R.find(rp.list(), p.key)
+      if not sit then return end
+      ui.confirm("Delete " .. sit.label .. " and its " .. #sit.lines .. " lines?", function()
+        R.removeSituation(initDB(), rp.voice(), sit.key)
+        p.key = nil
+        rp.formFor(nil)
+        rp.changed()
+      end)
+    end)
+  if p.deleteSit then p.deleteSit:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -32) end
+
+  -- its lines
+  local top, linesH = -56, rp.ED_LINES * rp.ED_ROW
+  ui.area(f, L.list, X - 2, top, rp.ED_W - 8, top - 2 - linesH)
+  for i = 1, rp.ED_LINES do
+    local r = edRow(f, rp.ED_W - X - 12, function(self)
+      if self.index then
+        rp.formFor(self.index)
+        rp.drawEditor()
+      end
+    end)
+    if r then
+      r:SetPoint("TOPLEFT", f, "TOPLEFT", X, top - 1 - (i - 1) * rp.ED_ROW)
+      r.label:SetWidth(rp.ED_W - X - 70)
+      r:SetScript("OnMouseWheel", function(_, d) p.lineOffset = math.max(0, p.lineOffset - d * 3) rp.drawEditor() end)
+      p.lineRows[i] = r
+    end
+  end
+
+  -- the form: one line
+  local y = top - 12 - linesH
+  p.formTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  p.formTitle:SetPoint("TOPLEFT", f, "TOPLEFT", X, y)
+  p.kind = ui.choiceRow(f, X, y - 16, { { "say", "Say", "Spoken aloud (/say)." },
+    { "emote", "Emote", "After your name, in the third person (/e): \"grins, tusks gleaming.\"" } },
+    function(v) p.kind.value = v end)
+  label(f, "Animation", X + 150, y - 20)
+  p.anim = ui.inputBox(f, X + 210, y - 16, 80, 12, "One of the game's animated emotes, played a moment after the line: "
+    .. table.concat(R.ANIMS, ", ") .. ". Empty: none.", "Animation")
+  p.text = ui.inputBox(f, X, y - 42, rp.ED_W - X - 12, R.LIMIT, "The line, exactly as it goes out.", "Line")
+  p.text:SetScript("OnEnterPressed", function() if p.save then p.save:Click() end end)
+  p.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.status:SetPoint("TOPLEFT", f, "TOPLEFT", X, y - 72)
+  p.status:SetWidth(230)
+  p.status:SetJustifyH("LEFT")
+  p.save = ui.button(f, rp.ED_W - 220, y - 68, 64, "Save", function() rp.saveForm() end, "Keep this line.")
+  p.delete = ui.button(f, rp.ED_W - 152, y - 68, 64, "Delete", function()
+    if not (p.key and p.index) then return end
+    R.removeLine(initDB(), rp.voice(), p.key, p.index)
+    rp.formFor(nil)
+    rp.changed()
+  end, "Delete this line.")
+  p.newLine = ui.button(f, rp.ED_W - 84, y - 68, 72, "New line", function()
+    rp.formFor(nil)
+    rp.drawEditor()
+    try(p.text.SetFocus, p.text)
+  end, "Write a new line for this situation.")
+  rp.formFor(nil)
+  return p
+end
+
+-- One short line under the form on why something wasn't kept (nil: clear).
+function rp.status(why)
+  local p = rp.edit
+  if p and p.status then p.status:SetText(why or "") end
+end
+
+-- The form on line i of the picked situation, or empty for a new line.
+function rp.formFor(i)
+  local p = rp.edit
+  if not p then return end
+  local sit = p.key and R.find(rp.list(), p.key)
+  local line = sit and i and sit.lines[i]
+  p.index = line and i or nil
+  p.kind.set(line and line.kind or "say")
+  p.kind.value = line and line.kind or "say"
+  p.anim:SetText(line and line.anim and line.anim:lower() or "")
+  p.text:SetText(line and line.text or "")
+  p.formTitle:SetText(line and ("Line " .. i) or "New line")
+  if p.delete then if line then p.delete:Enable() else p.delete:Disable() end end
+  rp.status(nil)
+end
+
+function rp.saveForm()
+  local p = rp.edit
+  if not p or not p.key then return end
+  local line = { kind = p.kind.value or "say", text = str(p.text:GetText()), anim = str(p.anim:GetText()) }
+  local ok, why
+  if p.index then
+    ok, why = R.setLine(initDB(), rp.voice(), p.key, p.index, line)
+  else
+    ok, why = R.addLine(initDB(), rp.voice(), p.key, line)
+  end
+  if not ok then return rp.status(why) end
+  local sit = R.find(rp.list(), p.key)
+  local at = p.index or (sit and #sit.lines)
+  rp.changed()
+  if p.index then rp.formFor(at) else rp.formFor(nil) end
+  rp.status(p.index and "Saved." or "Added.")
+  rp.drawEditor()
+end
+
+function rp.drawEditor()
+  local p = rp.edit
+  if not p then return end
+  local list = rp.list()
+  local sit = p.key and R.find(list, p.key)
+  if not sit then
+    sit = list[1]
+    p.key = sit and sit.key or nil
+  end
+  p.sitOffset = math.max(0, math.min(p.sitOffset, #list - rp.ED_SITS))
+  for i, r in ipairs(p.sitRows) do
+    local s = list[p.sitOffset + i]
+    r.sit = s
+    if s then
+      r.label:SetText(s.label)
+      r.right:SetText(tostring(#s.lines))
+      r.picked = s.key == p.key
+      ui.quietText(r.right)
+      r.label:SetTextColor(1, 1, 1)
+      ui.markRow(r, i % 2 == 0)
+      r:Show()
+    else
+      r:Hide()
+    end
+  end
+  local voice = rp.voice()
+  if sit then
+    if not try(p.name.HasFocus, p.name) then p.name:SetText(sit.label) end
+    p.command:SetText("/rp " .. sit.key)
+  else
+    p.name:SetText("")
+    p.command:SetText(voice == "off" and "Your race has no voice." or "No situations: New situation starts one.")
+  end
+  local lines = sit and sit.lines or {}
+  p.lineOffset = math.max(0, math.min(p.lineOffset, #lines - rp.ED_LINES))
+  for i, r in ipairs(p.lineRows) do
+    local idx = p.lineOffset + i
+    local l = lines[idx]
+    r.index = l and idx or nil
+    if l then
+      local tag = l.kind == "emote" and "|cffff8040[emote]|r " or "|cffffffff[say]|r "
+      r.label:SetText(tag .. l.text)
+      r.label:SetTextColor(0.9, 0.9, 0.9)
+      r.right:SetText(l.anim and l.anim:lower() or "")
+      ui.quietText(r.right)
+      r.picked = p.index == idx
+      ui.markRow(r, i % 2 == 0)
+      r:Show()
+    else
+      r:Hide()
+    end
+  end
+end
+
+-- /rp edit, and the bar's note. Nil, or the line to print when it can't open.
+function rp.openEditor()
+  if rp.voice() == "off" then return "RP lines speak in a Horde race's voice, and your race has none." end
+  local p = rp.makeEditor()
+  if not p then return "the RP lines editor can't be made here." end
+  p.frame:Show()
+  rp.drawEditor()
+  return nil
+end
 
 -- ----------------------------------------------------------------- /rp --
+
+-- /rp help (the window's command list has /rp alone: it's full).
+rp.COMMANDS = {
+  { "/rp", "The RP lines bar on or off (also /rp show, /rp hide)" },
+  { "/rp <situation>", "A random line: /rp mage, /rp water ... (with Shift held: to your group)" },
+  { "/rp <situation> <n>", "That situation's nth line" },
+  { "/rp list", "Your situations' commands, in chat" },
+  { "/rp edit", "Add, change or delete lines and situations" },
+  { "/rp restore", "Back to the built-in lines (it asks first)" },
+}
 
 -- "mage, hello, bye ...": the situations' commands, for /rp list.
 function rp.listLine()
@@ -273,8 +537,19 @@ if type(SlashCmdList) == "table" then
         said = rp.listLine()
       elseif p.verb == "edit" then
         said = rp.openEditor()
+      elseif p.verb == "restore" then
+        if rp.voice() == "off" then
+          said = "RP lines speak in a Horde race's voice, and your race has none."
+        elseif ui.confirmTyped("rprestore", "Put back the built-in lines? Your own lines and situations go.", function()
+          R.restore(initDB(), rp.voice())
+          rp.changed()
+        end) then
+          said = "the built-in lines are back."
+        else
+          said = "this puts back the built-in lines: press Confirm, or type /rp restore again within a minute."
+        end
       elseif p.verb == "help" then
-        if type(ns.printHelp) == "function" then ns.printHelp("/rp") end
+        for _, c in ipairs(rp.COMMANDS) do print_(ui.commandLine(c)) end
       end
       if said then print_(said) end
     end)

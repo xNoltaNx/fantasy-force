@@ -440,3 +440,110 @@ do
   slash(H, "/rp")
   check(not shown(bar(H)) and printed(H, "your race", 1), "no bar for a race without a voice, and it says why")
 end
+
+-- ------------------------------------------------------------- the editor --
+do
+  local E = mk("Vol Editor", { "Troll", "Troll" })
+  local rp = E.ns.rp
+  slash(E, "/rp show")
+  slash(E, "/rp edit")
+  local ed = E.env.FantasyForceRpEdit
+  check(shown(ed), "/rp edit opens the editor")
+  local function sitRow(label)
+    for _, r in ipairs(rp.edit.sitRows) do if r._shown and r.text._text:find(label, 1, true) then return r end end
+    error("no situation row " .. label, 2)
+  end
+  local function lineRows()
+    local out = {}
+    for _, r in ipairs(rp.edit.lineRows) do if r._shown then out[#out + 1] = r end end
+    return out
+  end
+  local function situation(key) return R.find(R.situations(E.db(), "troll"), key) end
+  check(#lineRows() == #situation("mage").lines, "the first situation's lines are listed")
+
+  FakeGame.click(E, sitRow("Water"))
+  local p = rp.edit
+  check(p.name._text == "Water" and p.command._text:find("/rp water", 1, true), "a situation's name and its command")
+  check(#lineRows() == #situation("water").lines, "and its lines")
+
+  -- a new line
+  local count = #situation("water").lines
+  FakeGame.click(E, p.newLine)
+  p.kind.set("emote")
+  FakeGame.click(E, p.kind.buttons[2])
+  p.text:SetText("rattles a sack of conjured muffins. \"Two silver, mon.\"")
+  p.anim:SetText("laugh")
+  FakeGame.click(E, p.save)
+  local water = situation("water")
+  check(#water.lines == count + 1, "Save adds it: " .. #water.lines)
+  local added = water.lines[#water.lines]
+  check(added.kind == "emote" and added.anim == "LAUGH" and added.text:find("^rattles"), "as typed")
+  check(E.db().rpLines.sets.troll, "kept in the saved file")
+  check(#lineRows() == #water.lines, "and listed: " .. #lineRows() .. " rows for " .. #water.lines .. " lines, of " .. #rp.edit.lineRows)
+
+  -- refused, with why
+  FakeGame.click(E, p.newLine)
+  p.text:SetText("   ")
+  FakeGame.click(E, p.save)
+  check(#situation("water").lines == count + 1 and p.status._text:find("Type the line", 1, true), "an empty line says why")
+  p.text:SetText("Water!")
+  p.anim:SetText("moonwalk")
+  FakeGame.click(E, p.save)
+  check(p.status._text:find("No animation", 1, true), "an unknown animation says why")
+
+  -- change one
+  FakeGame.click(E, lineRows()[1])
+  check(p.text._text == situation("water").lines[1].text and p.kind.value == situation("water").lines[1].kind, "a click loads a line")
+  p.text:SetText("Water! Cold water! Get ya water, mon!")
+  FakeGame.click(E, p.save)
+  check(situation("water").lines[1].text == "Water! Cold water! Get ya water, mon!", "Save changes it")
+
+  -- delete one
+  FakeGame.click(E, lineRows()[1])
+  FakeGame.click(E, p.delete)
+  check(#situation("water").lines == count and situation("water").lines[1].text ~= "Water! Cold water! Get ya water, mon!", "Delete removes it")
+
+  -- a new situation, renamed; it gets a button on the bar
+  local before = #R.situations(E.db(), "troll")
+  FakeGame.click(E, p.newSit)
+  check(#R.situations(E.db(), "troll") == before + 1, "New situation adds one")
+  p.name:SetText("Fishing")
+  p.name._scripts.OnEnterPressed(p.name)
+  local fish = R.situations(E.db(), "troll")[before + 1]
+  check(fish.label == "Fishing", "renamed: " .. fish.label)
+  local onBar = false
+  for _, b in ipairs(rp.buttons) do if b._shown and b.text._text == "Fishing" then onBar = true end end
+  check(onBar, "the bar has its button")
+
+  -- delete a situation: it asks first
+  FakeGame.click(E, p.deleteSit)
+  local ask = E.ns.ff.ui.confirmPopup
+  check(shown(ask) and #R.situations(E.db(), "troll") == before + 1, "deleting a situation asks first")
+  FakeGame.click(E, ask.ok)
+  check(#R.situations(E.db(), "troll") == before, "Confirm deletes it")
+
+  -- restore: it asks first, then the built-in set is back
+  FakeGame.click(E, p.restore)
+  check(shown(ask), "restore asks first")
+  FakeGame.click(E, ask.ok)
+  check(not R.edited(E.db(), "troll") and #situation("water").lines == count, "Confirm puts the built-in lines back")
+
+  -- /rp restore asks too, and typed again confirms
+  R.addLine(E.db(), "troll", "mage", { kind = "say", text = "Mine, mon." })
+  slash(E, "/rp restore")
+  check(R.edited(E.db(), "troll") and shown(ask), "/rp restore asks first")
+  slash(E, "/rp restore")
+  check(not R.edited(E.db(), "troll"), "typed again, it restores")
+
+  -- /rp help and /rp list
+  local c = #E.chat
+  slash(E, "/rp help")
+  check(printed(E, "/rp edit", c + 1) and printed(E, "/rp restore", c + 1), "/rp help lists /rp's commands")
+  c = #E.chat
+  slash(E, "/rp list")
+  check(printed(E, "mage, hello", c + 1), "/rp list names the situations' commands")
+
+  -- the header's buttons are icons (the X), never words
+  check(not p.frame.CloseButton or not (p.frame.CloseButton.text and p.frame.CloseButton.text._text), "the editor's header has the X alone")
+  check(#FakeGame.tainted(E) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(E), "; "))
+end
