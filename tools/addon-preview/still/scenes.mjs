@@ -95,6 +95,12 @@ const DRUID = charSetup('DRUID', 'Druid', 'Tauren', '11, 0, 40', 'honorable',
 const PRIEST = charSetup('PRIEST', 'Priest', 'Scourge', '13, 0, 38', 'grim',
   'str = 30, agi = 40, sta = 190, int = 270, spi = 210, armor = 800, sp = 340, heal = 120, crit = 5, spellCrit = 8, hit = 4, spellHit = 9, mp5 = 12, haste = 1, health = 4300, mana = 6500');
 const CHAR = 'client.env.FantasyForceCharPanel';
+// a ring picked up from the bags (the bag's own doing): the panel lights the slots it can go in
+const RING_HELD = `
+  o.items[19147] = { name = "Ring of Spell Power", quality = 4, ilvl = 66, equip = "INVTYPE_FINGER", icon = I .. "inv_jewelry_ring_38" }
+  o.bags = { [0] = { { id = 19147, count = 1 }, false } }
+  client.env.C_Container.PickupContainerItem(0, 1)
+  for _ = 1, 3 do Fake.update(client, 0.1) end`;
 
 // picks a list row by its name
 const pick = (view, name) => `
@@ -138,11 +144,8 @@ export const SCENES = {
   // Restoration druid's (Honorable) and a Forsaken Shadow priest's (Grim) stats and hero pages
   char: ['/ff char', MAGE, CHAR],
   'char-list': ['/ff char', MAGE + 'C.setView("list") C.refresh()', CHAR],
-  'char-drag': ['/ff char', MAGE + `
-    o.items[19147] = { name = "Ring of Spell Power", quality = 4, ilvl = 66, equip = "INVTYPE_FINGER", icon = I .. "inv_jewelry_ring_38" }
-    o.bags = { [0] = { { id = 19147, count = 1 }, false } }
-    client.env.C_Container.PickupContainerItem(0, 1)
-    for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
+  'char-drag': ['/ff char', MAGE + RING_HELD, CHAR],
+  'char-list-drag': ['/ff char', MAGE + 'C.setView("list") C.refresh()' + RING_HELD, CHAR],
   'char-tip': ['/ff char', MAGE + 'Fake.click(client, C.aroundView.slots.wrist.chevron)', CHAR],
   'char-druid': ['/ff char', DRUID, CHAR],
   'char-priest': ['/ff char', PRIEST, CHAR],
