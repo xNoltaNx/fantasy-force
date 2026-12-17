@@ -424,8 +424,11 @@ D.MOODS = {
     grade = 1.4, vignette = 1.4 },
   jovial = { key = { 1, 0.84, 0.58 }, keyPower = 1.2, ambient = 0.65, rim = { 1, 0.76, 0.46 }, parts = { "motes" },
     rate = 1.3, speed = 1.2, bright = 1.15 },
+  -- faith and praise: a calm dawn light falling from above, slow motes rising like offerings
+  spiritual = { key = { 1, 0.93, 0.8 }, keyPower = 1.15, ambient = 0.6, rim = { 1, 0.9, 0.62 }, rays = 1.8,
+    parts = { "motes" }, speed = 0.6, rate = 0.8 },
 }
 
 -- The line under the name for each RP voice.
 D.EPITHETS = { honorable = "the Honorable", boisterous = "the Boisterous", mystic = "the Mystic", cunning = "the Cunning",
-  grim = "the Grim", jovial = "the Jovial" }
+  grim = "the Grim", jovial = "the Jovial", spiritual = "the Spiritual" }

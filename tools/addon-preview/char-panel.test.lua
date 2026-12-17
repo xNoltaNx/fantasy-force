@@ -526,7 +526,7 @@ do
   for _, race in ipairs({ "Troll", "Orc", "Tauren", "Scourge", "Skyborne", "neutral" }) do
     check(D.RACE_ART[race] and D.RACE_ART[race].file and D.RACE_ART[race].fog, race .. " has its painting")
   end
-  for _, v in ipairs({ "honorable", "boisterous", "mystic", "cunning", "grim", "jovial" }) do
+  for _, v in ipairs({ "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }) do
     check(D.MOODS[v] and D.EPITHETS[v], v .. " has its mood and epithet")
   end
   -- the particles move and come back
