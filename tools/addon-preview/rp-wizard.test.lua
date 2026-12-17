@@ -128,49 +128,83 @@ do
   end
   tick(Z, 1 / 60)
   check(Wz.cards[1]:GetAlpha() < 1 and Wz.cards[4]:GetAlpha() <= Wz.cards[1]:GetAlpha(), "the cards ease in, the first ahead")
+  tick(Z, 0.3)
+  check(Wz.cards[4]:GetAlpha() < 1, "easing, not snapping: about half a second")
   tick(Z, 0.5)
-  for i, c in ipairs(Wz.cards) do check(c:GetAlpha() == 1, "card " .. i .. " in by half a second") end
+  for i, c in ipairs(Wz.cards) do check(c:GetAlpha() == 1, "card " .. i .. " in") end
+  -- at rest nothing redraws: the window's OnUpdate is off
+  check(f._scripts.OnUpdate == nil, "at rest, nothing redraws")
 
-  -- hover: a card lifts
+  -- hover: a card lifts and glows, easing; off it, it settles back and the redraws stop again
   local c1 = Wz.cards[1]
   c1._scripts.OnEnter(c1)
-  tick(Z, 0.2)
-  check(c1.lift > 0, "a card under the mouse lifts")
+  check(f._scripts.OnUpdate ~= nil, "a hover wakes the window")
+  tick(Z, 1 / 60)
+  check(c1.lift > 0 and c1.lift < 1, "a card under the mouse lifts, easing: " .. c1.lift)
+  tick(Z, 0.3)
+  check(c1.lift == 1 and c1.glow:GetAlpha() > 0.5, "lifted and glowing")
   c1._scripts.OnLeave(c1)
+  tick(Z, 0.4)
+  check(c1.lift == 0 and c1.glow:GetAlpha() == 0 and f._scripts.OnUpdate == nil, "back down, and at rest")
 
-  -- four answers, leaning Grim: the result
+  -- a pick: the card flashes, then the next question eases in
   local grim = {}
   for q, Q in ipairs(Wz.QUESTIONS) do
     grim[q] = 1
     for i, card in ipairs(Q.cards) do if card.voices[1] == "grim" then grim[q] = i end end
   end
-  for q = 1, 4 do
+  local picked = Wz.cards[grim[1]]
+  press(Z, picked)
+  tick(Z, 1 / 60)
+  check(Wz.screen == 1 and picked.flash:GetAlpha() > 0, "the picked card flashes first")
+  local other = Wz.cards[grim[1] == 1 and 2 or 1]
+  tick(Z, 0.15)
+  check(other:GetAlpha() < 1, "the others fade")
+  press(Z, other)
+  check(Wz.answers[1] == grim[1], "a second click while it flashes changes nothing")
+  tick(Z, 0.4)
+  check(Wz.screen == 2 and Wz.title._text == Wz.QUESTIONS[2].title, "then the next question")
+  check(Wz.cards[1]:GetAlpha() < 1 and picked.flash:GetAlpha() == 0, "easing in, the flash gone")
+  tick(Z, 1)
+  check(f._scripts.OnUpdate == nil, "and at rest again")
+
+  -- the other three answers, leaning Grim: the result
+  for q = 2, 4 do
     check(Wz.screen == q, "question " .. q)
-    tick(Z, 0.5)
-    press(Z, Wz.cards[grim[q]])
+    answer(Z, Wz.cards[grim[q]])
   end
   check(Wz.screen == "result" and Wz.voice == "grim", "the result: " .. tostring(Wz.voice))
   local r = Wz.result
   check(r.name._text == "Grim" and shown(r.name), "its name, big")
-  check(r.portrait._texture == "Interface\\AddOns\\FantasyForce\\Media\\RpVoiceGrim", "over its portrait")
+  check(r.portrait._texture == "Interface\\AddOns\\FantasyForce\\Media\\RpVoiceGrim", "its portrait")
   check(#r.samples == 2 and r.samples[1]._text ~= "" and r.samples[2]._text ~= "", "two of its lines")
-  check(not Wz.title._text or words(Wz.title._text) <= 3, "no sentence of explanation")
+  check(shown(r.crest) and r.crest._texture:find("CHARACTERCREATE%-RACESROUND"), "your race's crest")
+  tick(Z, 1.2)
+  check(f._scripts.OnUpdate == nil, "the result at rest: nothing redraws")
   local before = r.samples[1]._text .. r.samples[2]._text
-  -- Light or Thick, the accent's own setting
-  check(r.strength and shown(r.strength.buttons[1]), "Light or Thick, for a race with an accent")
-  press(Z, r.strength.buttons[2])
-  check(Z.env.FantasyForceCharDB.strength == "thick", "Thick sets the accent's own strength")
+  -- Light or Thick, the accent's own setting: one switch, two ways
+  local t = r.toggle
+  check(t and shown(t) and t.value == "light", "Light or Thick, one switch, for a race with an accent")
+  press(Z, t)
+  check(Z.env.FantasyForceCharDB.strength == "thick" and t.value == "thick", "a click: Thick, the accent's own strength")
   check(r.samples[1]._text .. r.samples[2]._text ~= before, "and the lines show it at once: " .. before)
-  press(Z, r.strength.buttons[1])
-  check(Z.env.FantasyForceCharDB.strength == "light", "and back")
+  tick(Z, 1 / 60)
+  check(t.p > 0 and t.p < 1, "its knob eases across: " .. t.p)
+  tick(Z, 0.6)
+  check(t.p == 1 and f._scripts.OnUpdate == nil, "and rests")
+  press(Z, t)
+  check(Z.env.FantasyForceCharDB.strength == "light" and t.value == "light", "and back")
   -- every voice in a row: a click shows that one
-  check(#r.voices == 6, "every voice in a row")
+  check(#r.voices == #V.VOICES and #r.voices == 7, "every voice in a row: " .. #r.voices)
+  local row = {}
   for i, b in ipairs(r.voices) do
     check(b.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\" .. V.VOICES[i].art, V.VOICES[i].name .. "'s portrait in the row")
+    row[b.voice] = b
   end
-  press(Z, r.voices[1])
-  check(Wz.voice == V.VOICES[1].key and r.name._text == V.VOICES[1].name, "a voice in the row shows its result")
-  press(Z, r.voices[5])
+  press(Z, row.spiritual)
+  check(Wz.voice == "spiritual" and r.name._text == "Spiritual", "a voice in the row shows its result")
+  check(r.samples[1]._text ~= "" and r.samples[2]._text ~= "", "Spiritual has lines to show")
+  press(Z, row.grim)
   check(Wz.voice == "grim", "and back to Grim")
 
   -- Keep: saved for this character, the wheel opens
@@ -276,6 +310,43 @@ do
   Alt.env.FantasyForceRpVoice:Hide()
 end
 
+-- ----------------------------------------------- the two looks, a dev switch --
+-- Look A (the game's own frames) and look B (cinematic) run the same wizard; /rpwizlook a or b switches in place.
+do
+  local B = mk("Vol Brightspear", { "Troll", "Troll" }, { charDB = { rpWizardSeen = true } })
+  local Bw = B.ns.rpWizard
+  local before = {}
+  for k in pairs(B.env) do before[k] = true end
+  slash(B, "/rp voice")
+  local f = B.env.FantasyForceRpVoice
+  check(Bw.look == "A", "look A unless switched")
+  answer(B, Bw.cards[1])
+  local aCard = Bw.cards[1]
+  slash(B, "/rpwizlook b")
+  check(Bw.look == "B" and shown(f) and Bw.screen == 2, "switched in place, on the same question")
+  check(Bw.cards[1] ~= aCard and shown(Bw.cards[1]) and not shown(aCard), "B's own cards, A's hidden")
+  for _ = 2, 4 do answer(B, Bw.cards[1]) end
+  check(Bw.screen == "result", "B: the result")
+  local r = Bw.result
+  check(shown(r.name) and shown(r.portrait) and shown(r.crest) and shown(r.toggle) and #r.voices == 7,
+    "B: the name, portrait, crest, switch and every voice")
+  tick(B, 1.5)
+  check(f._scripts.OnUpdate == nil, "B at rest: nothing redraws")
+  press(B, r.again)
+  check(Bw.screen == 1, "B: Try again, the first question")
+  for _ = 1, 4 do answer(B, Bw.cards[2]) end
+  local v = Bw.voice
+  press(B, r.keep)
+  check(not shown(f) and B.env.FantasyForceCharDB.rpVoice.voice == v, "B: Keep keeps it")
+  -- nothing of the game's written: no global but our own, the chat box untainted
+  for k in pairs(B.env) do
+    check(before[k] or tostring(k):find("^FantasyForce"), "a global of the game's written: " .. tostring(k))
+  end
+  check(#FakeGame.tainted(B) == 0, "nothing tainted")
+  slash(B, "/rpwizlook a")
+  check(Bw.look == "A", "and back to A")
+end
+
 -- ---------------------------------------------------------- a plain race --
 do
   local H = mk("Brightly Human", { "Human", "Human" })
@@ -284,6 +355,6 @@ do
   check(Hw.race == "plain", "a race without an accent: the plain words")
   for _ = 1, 4 do answer(H, Hw.cards[1]) end
   check(Hw.screen == "result", "the result")
-  check(not shown(Hw.result.strength.buttons[1]), "no Light or Thick without an accent")
+  check(not shown(Hw.result.toggle), "no Light or Thick without an accent")
   check(#FakeGame.tainted(H) == 0 and #FakeGame.tainted(Z) == 0, "nothing of the game's touched")
 end
