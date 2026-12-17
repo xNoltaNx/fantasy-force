@@ -479,6 +479,19 @@ do
   local _, ob = FakeGame.rect(A, slotOf("offhand"))
   local _, rb = FakeGame.rect(A, slotOf("ranged"))
   check(mb == ob and ob == rb, "the weapons in one row")
+  -- the weapons as the game has them (the Director, 17 Dec: "weapons should occupy this space or have margins on the
+  -- bottom"): the three together in the band under the hero, centred under it, a real margin under them; the columns
+  -- end at Wrist and Trinket 2, level, above the band
+  local ml, _, mw, mh = FakeGame.rect(A, slotOf("mainhand"))
+  local rl, _, rw = FakeGame.rect(A, slotOf("ranged"))
+  check(math.abs((ml + rl + rw) / 2 - (bl + bw / 2)) <= 1, "the weapons' row centred under the hero")
+  local _, pb = FakeGame.rect(A, C.page)
+  check(mb - pb >= 10, "a margin under the weapons: " .. tostring(mb - pb))
+  local _, wb = FakeGame.rect(A, slotOf("wrist"))
+  local _, tb = FakeGame.rect(A, slotOf("trinket2"))
+  check(wb == tb and wb >= mb + mh + 6, "the columns end at Wrist and Trinket 2, level, clear above the weapons")
+  local _, hb = FakeGame.rect(A, C.hero)
+  check(mb + mh <= hb - 6, "the weapons' band under the hero's card, apart from it")
   -- the same items, colours and enchants as the list
   local wrist, back, head, chest = slotOf("wrist"), slotOf("back"), slotOf("head"), slotOf("chest")
   check(wrist.name:GetText() == "Magister's Bindings", "each slot's item by name")
@@ -525,6 +538,54 @@ do
   FakeGame.click(A, sw)
   check(C.view() == "around" and A.db().charPanel.views["Azujin Rimetusk"] == nil, "round the hero again, the default")
   A.slash("char")
+end
+
+-- No text touches a frame's line (the Director, 17 Dec: "need ui margins on the text that's causing tangents"): every
+-- line of text on a framed plate, card or column keeps C.CLEAR units inside where the frame's edge art reaches (the
+-- game's gold dialog edge 6.5 units in at size 16, its tooltip edge 5 at 16; measured on the art), in both views and
+-- with the chevron's tip open. Measured with each font's own size, a little on the large side.
+local REACH = { ["Interface\\DialogFrame\\UI-DialogBox-Gold-Border"] = 6.5 / 16,
+  ["Interface\\Tooltips\\UI-Tooltip-Border"] = 5 / 16 }
+local function tangents(c, root)
+  local list = {}
+  for _, t in ipairs(FakeGame.tangents(c, root, REACH, c.ns.char.CLEAR)) do
+    list[#list + 1] = string.format("%q %s %.1f < %.1f", plain(t.text), t.side, t.gap, t.need)
+  end
+  return list
+end
+do
+  local M = mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure })
+  local MC = M.ns.char
+  check(MC.CLEAR >= 4, "a margin to keep")
+  M.env.FantasyForceCharDB.rpVoice = { voice = "mystic" }
+  MC.setView("around")
+  M.slash("char")
+  local f = M.env.FantasyForceCharPanel
+  check(visible(f) and visible(MC.aroundView), "(the page open, round the hero)")
+  local hero = MC.hero
+  check(plain(hero.line:GetText()):find("Level 60") and plain(hero.rank:GetText()) ~= "", "(the hero's lines shown)")
+  check(plain(hero.epithet:GetText()) == "the Mystic", "(the epithet under the name)")
+  local bad = tangents(M, f)
+  check(#bad == 0, "round the hero, text clear of every frame's line: " .. table.concat(bad, "; "))
+  -- a mage's best stats fit the column whole, nothing cut at its foot (a longer list scrolls, clear of the gold)
+  local s = MC.statsView
+  check(s.list.length <= s.clip.view, "a mage's best stats fit the column: " .. s.list.length .. " of " .. s.clip.view)
+  check(visible(s.little) and plain(s.little:GetText()):find("Strength"), "(little use to you, shown)")
+  -- the hero's lines in from the card's gold as far as the name's plate keeps its own
+  local hl = FakeGame.rect(M, hero)
+  local ll = FakeGame.glyphs(M, hero.line)
+  check(ll - hl >= 6.5 + MC.CLEAR, "the level line in from the card's edge: " .. (ll - hl))
+  local wrist = MC.aroundView.slots.wrist
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  check(visible(MC.tipView), "(the chevron's tip open)")
+  bad = tangents(M, MC.tipView)
+  check(#bad == 0, "the chevron's tip, text clear of its lines: " .. table.concat(bad, "; "))
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  run(1)
+  MC.setView("list")
+  bad = tangents(M, f)
+  check(#bad == 0, "the list, text clear of every frame's line: " .. table.concat(bad, "; "))
+  M.slash("char")
 end
 
 -- The chevron's tip opens at the mouse, as a tooltip does: its top left at the pointer, below and to the right of it,

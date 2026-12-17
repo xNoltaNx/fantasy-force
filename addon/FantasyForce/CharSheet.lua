@@ -177,7 +177,7 @@ function C.makeModeButtons(s)
     local w = num(try(b.text.GetStringWidth, b.text), 24) + 16
     b:SetWidth(w)
     x0 = x0 - w
-    b:SetPoint("TOPLEFT", s, "TOPLEFT", x0, -14 + C.STATS.top)
+    b:SetPoint("TOPLEFT", s, "TOPLEFT", x0, -10 + C.STATS.top)
     x0 = x0 - 2
     b:SetScript("OnClick", function() C.setStatsMode(m[1]) end)
     ui.tip(b, m[2], m[3])
@@ -226,23 +226,16 @@ C.READ.armorpen = function() return pct(tonumber((try(GetArmorPenetration)))) en
 C.ALL = { row = 15, head = 17, pad = 14 }
 function C.makeAllStats(s)
   local a = x.newFrame("Frame", nil, s.sheet)
-  a:SetPoint("TOPLEFT", s, "TOPLEFT", 0, C.STATS.top - 34)
-  a:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, 8)
-  try(a.SetClipsChildren, a, true)
+  local top = C.STATS.top - 36
+  a:SetPoint("TOPLEFT", s, "TOPLEFT", 0, top)
+  a:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, C.INNER)
+  a.view = s.h + top - C.INNER
   a.title = C.text(s.sheet, "heading", 18, C.INK.gold)
-  a.title:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad, -14 + C.STATS.top)
+  a.title:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad, -10 + C.STATS.top)
   a.content = x.newFrame("Frame", nil, a)
-  a.content:SetPoint("TOPLEFT", a, "TOPLEFT", 0, 0)
   a.content:SetSize(s.w, 10)
+  C.scrolls(a, a.content)
   a.rows, a.heads, a.rules = {}, {}, {}
-  a.offset = 0
-  try(a.EnableMouseWheel, a, true)
-  a:SetScript("OnMouseWheel", function(self, delta)
-    local most = math.max(0, (self.length or 0) - num(try(self.GetHeight, self), 400))
-    self.offset = math.max(0, math.min(most, self.offset - num(delta, 0) * 30))
-    self.content:ClearAllPoints()
-    self.content:SetPoint("TOPLEFT", self, "TOPLEFT", 0, self.offset)
-  end)
   a:Hide()
   C.allStats = a
   -- the title shows only with All; it hides with the sheet
@@ -396,8 +389,9 @@ function C.drawAllStats()
     for _, t in ipairs({ r.stripe, r.badge, r.num, r.name, r.value }) do t:Hide() end
   end
   for i = hn + 1, #a.heads do a.heads[i]:Hide() a.rules[i]:Hide() end
-  a.length = -y + 4
-  a.content:SetHeight(a.length)
+  a.content.length = -y + 4
+  a.content:SetHeight(a.content.length)
+  a.scrollTo(a.offset)
 end
 
 -- ------------------------------------------------------------------ the sheets --

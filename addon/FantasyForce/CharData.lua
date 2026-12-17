@@ -280,6 +280,8 @@ D.BEST_STATS = {
 -- An enchant's id (the second number in an item link) to the green line it puts on the item, as Forever words it.
 -- Wowhead's Classic and Forever spell pages give each id [WH] [WHF]; Forever's own numbers where it changed them [RB].
 -- An id whose Forever wording no page gives is left out: the panel reads it off the item's tooltip instead.
+-- The few too long for a slot's one line round the hero, said shorter there (the full words stay everywhere else).
+D.ENCHANT_SHORT = { ["+1% Attack and Casting Speed"] = "+1% Haste" }
 D.ENCHANT_TEXT = {
   -- weapon
   [1900] = "Crusader", [2568] = "+22 Intellect", [2567] = "+22 Spirit", [2564] = "+15 Agility", [2563] = "+15 Strength",

@@ -477,6 +477,9 @@ function FakeGame.newClient(o)
   function Frame.SetBackdrop(f, b) f._backdrop = b end
   function Frame.SetBackdropColor(f, r, g, b, a) f._backdropColor = { r, g, b, a or 1 } end
   function Frame.SetBackdropBorderColor(f, r, g, b, a) f._backdropBorder = { r, g, b, a or 1 } end
+  -- a frame that cuts what's on it to its own rectangle
+  function Frame.SetClipsChildren(f, on) f._clips = on and true or false end
+  function Frame.DoesClipChildren(f) return f._clips or false end
 
   -- tooltips (GameTooltip)
   function Frame.SetOwner(f, owner, anchor) f._lines, f._colors, f._text, f._owner, f._anchor = {}, {}, "", owner, anchor end
@@ -1930,6 +1933,100 @@ end
 
 function FakeGame.rect(client, f)
   return resolve(client, f, 0)
+end
+
+-- A measure that knows a font's size (the "@file|size" fonts an addon makes; 12 for the game's font objects): a
+-- character half the size wide, a line 1.15 times the size tall, wrapped at wrapW. Coarser than the game's, but on the
+-- large side, so a margin it passes is one the game has.
+function FakeGame.sizedMeasure(text, font, wrapW, spacing)
+  local size = tonumber(type(font) == "string" and font:match("|([%d%.]+)$")) or 12
+  local s = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW"):gsub("|H.-|h", "")
+    :gsub("|h", "")
+  local lineH = size * 1.15 + (spacing or 0)
+  local lines, widest = 0, 0
+  for line in (s .. "\n"):gmatch("(.-)\n") do
+    local w, n = #line * size * 0.5, 1
+    if wrapW and wrapW > 0 and w > wrapW then n, w = math.ceil(w / wrapW), wrapW end
+    lines, widest = lines + n, math.max(widest, w)
+  end
+  return widest, lines * lineH - (spacing or 0)
+end
+
+-- Where a line of text's letters are: its box, the letters in it as its justify puts them (the game's default the
+-- centre), cut to the box where they run over it.
+function FakeGame.glyphs(client, fs)
+  local l, b, w, h = resolve(client, fs, 0)
+  if not l then return nil end
+  local gw, gh = client.measure(fs._text or "", client.measureFont(fs), fs._wrap ~= false and fs._w or nil, fs._spacing)
+  gw, gh = math.min(gw, w), math.min(gh, h)
+  local j, v = fs._justifyH or "CENTER", fs._justifyV or "MIDDLE"
+  local gl = j == "LEFT" and l or j == "RIGHT" and l + w - gw or l + (w - gw) / 2
+  local gb = v == "BOTTOM" and b or v == "TOP" and b + h - gh or b + (h - gh) / 2
+  return gl, gb, gw, gh
+end
+
+-- Text touching a frame's line ("tangents"): each shown line of text over a frame with edge art (a backdrop whose
+-- edge file is in reach: units its art reaches in per unit of edge size) that is on that frame or beside it (on the
+-- frame's parent, or in it) must keep clear more units inside where the art reaches. Text a clipping frame cuts is
+-- left out (the clip is the edge it meets). Gives { text, side, gap, need, frame } for each that doesn't.
+function FakeGame.tangents(client, root, reach, clear)
+  local out, framesOf = {}, {}
+  local function inside(a, c)
+    return c == nil or (a[1] >= c[1] - 0.01 and a[2] >= c[2] - 0.01 and a[1] + a[3] <= c[1] + c[3] + 0.01
+      and a[2] + a[4] <= c[2] + c[4] + 0.01)
+  end
+  -- every shown framed frame, and the lines of text under each frame (with the clip over them)
+  local texts = {}
+  local function walk(f, clip)
+    if not f:IsVisible() then return end
+    local bd = rawget(f, "_backdrop")
+    if bd and bd.edgeFile and reach[bd.edgeFile] then framesOf[#framesOf + 1] = f end
+    if rawget(f, "_clips") then
+      local l, b, w, h = resolve(client, f, 0)
+      if l then
+        local r = { l, b, w, h }
+        if clip then
+          local x0, y0 = math.max(l, clip[1]), math.max(b, clip[2])
+          local x1, y1 = math.min(l + w, clip[1] + clip[3]), math.min(b + h, clip[2] + clip[4])
+          r = { x0, y0, math.max(0, x1 - x0), math.max(0, y1 - y0) }
+        end
+        clip = r
+      end
+    end
+    for _, r in ipairs(f._regions) do
+      if r._kind == "FontString" and r:IsVisible() and (r._text or "") ~= "" then
+        local gl, gb, gw, gh = FakeGame.glyphs(client, r)
+        if gl and gw > 0 and inside({ gl, gb, gw, gh }, clip) then texts[#texts + 1] = { fs = r, box = { gl, gb, gw, gh } } end
+      end
+    end
+    for _, c in ipairs(f._children) do walk(c, clip) end
+  end
+  walk(root)
+  local function under(f, top)
+    while f do
+      if f == top then return true end
+      f = f._parent
+    end
+    return false
+  end
+  for _, f in ipairs(framesOf) do
+    local fl, fb, fw, fh = resolve(client, f, 0)
+    local bd = f._backdrop
+    local need = reach[bd.edgeFile] * (bd.edgeSize or 16) + clear
+    local home = f._parent or f
+    for _, t in ipairs(texts) do
+      local l, b, w, h = t.box[1], t.box[2], t.box[3], t.box[4]
+      if fl and under(t.fs, home) and l < fl + fw and l + w > fl and b < fb + fh and b + h > fb then
+        local gaps = { left = l - fl, right = fl + fw - (l + w), bottom = b - fb, top = fb + fh - (b + h) }
+        for _, side in ipairs({ "left", "right", "top", "bottom" }) do
+          if gaps[side] < need - 0.01 then
+            out[#out + 1] = { text = t.fs._text, side = side, gap = gaps[side], need = need, frame = f, fs = t.fs }
+          end
+        end
+      end
+    end
+  end
+  return out
 end
 
 -- ----------------------------------------------------------------- input --
