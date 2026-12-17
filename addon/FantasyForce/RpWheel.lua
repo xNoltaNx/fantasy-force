@@ -404,6 +404,8 @@ end
 function wheel.open()
   local f, icon = wheel.makeWheel(), wheel.icon
   if not (f and icon) then return end
+  -- a character's first open: the voice wizard, and the wheel after Keep
+  if rp.firstWizard(function() wheel.open() end) then return end
   if #rp.list() == 0 then
     print_("no RP lines for your race yet: right-click the icon to write your own.")
     return

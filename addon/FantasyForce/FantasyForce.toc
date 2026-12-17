@@ -12,6 +12,7 @@ Accent.lua
 RpVoices.lua
 RpVoiceLines.lua
 RpClasses.lua
+RpRaceLines.lua
 RpLines.lua
 FantasyForce.lua
 TitheData.lua
@@ -21,3 +22,4 @@ Favors.lua
 AccentChat.lua
 RpChat.lua
 RpWheel.lua
+RpWizard.lua

@@ -29,8 +29,9 @@ end
 
 local cursor = { x = 100, y = 300 } -- where the mouse is, in screen units from the bottom left
 
+-- (each character has seen the voice wizard, so the icon opens the wheel: rp-wizard.test.lua has the first open)
 local function mk(name, race, extra)
-  local opts = { name = name, class = "MAGE", race = race, faction = "Horde", sources = SOURCES, db = {}, charDB = {},
+  local opts = { name = name, class = "MAGE", race = race, faction = "Horde", sources = SOURCES, db = {}, charDB = { rpWizardSeen = true },
     time = function() return now end, now = function() return now end, after = after,
     cursor = function() return cursor.x, cursor.y end,
     roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }

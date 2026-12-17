@@ -283,6 +283,8 @@ function rp.makeEditor()
       rp.changed()
     end)
   end, "Back to the lines the addon came with.")
+  p.voiceButton = ui.button(f, 8, -88 - listH, 156, "Voice", function() rp.openWizard() end,
+    "Your character's voice: the wizard finds it.")
 
   -- the picked situation
   local X = 176
@@ -571,8 +573,10 @@ rp.COMMANDS = {
   { "/rp restore", "Back to your voice's built-in lines (it asks first)" },
 }
 
--- The voice wizard (RpWizard.lua) fills this in: opens it (nil, or the line to print when it can't).
+-- The voice wizard (RpWizard.lua) fills these in: opens it (nil, or the line to print when it can't); on the wheel's
+-- first open for a character who has never seen it, opens it instead (true), running thenDo after Keep.
 function rp.openWizard() return "the voice wizard can't be made here." end
+function rp.firstWizard(thenDo) return false end
 
 -- "mage, hello, bye ...": the situations' commands, for /rp list.
 function rp.listLine()

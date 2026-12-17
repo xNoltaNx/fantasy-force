@@ -161,6 +161,50 @@ do
   check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 10, "a class with no set of its own has the shared ten")
 end
 
+-- race flair (RpRaceLines.lua): a race's lines join the situation's own, for that race and voice only, made in its words
+do
+  local RL = Z.ns.RpRaceLines
+  check(RL and RL.RACE_LINES and RL.RACE_LINES.SHARED, "RpRaceLines.lua loads, with its shared table")
+  local C = Z.ns.RpClasses
+  C.CLASSES.TESTER = { { key = "hop", label = "Hop", icon = "INV_Misc_Map_01", flyout = {
+    { key = "near", label = "Near", spell = "Hop: Near", icon = "INV_Misc_Map_01" },
+    { key = "far", label = "Far", spell = "Hop: Far", icon = "INV_Misc_Book_09" } } } }
+  C.LINES.TESTER = { hop = { grim = { { "say", "Hop." } } }, near = { grim = { { "say", "Near." } } }, far = { grim = { { "say", "Far." } } } }
+  RL.RACE_LINES.SHARED.hello = {
+    Troll = { grim = { { "say", "Da loa see you, {pal}.", "BOW" }, { "emote", "touches a tusk. \"{Spirits} keep you.\"" } } },
+    Skyborne = { grim = { { "say", "Wind at your back." } } },
+    Human = { grim = { { "say", "Light keep you, {pal}." } } },
+  }
+  RL.RACE_LINES.TESTER = { near = { Scourge = { grim = { { "say", "Near the graves." } } } } }
+  local function lines(set, key)
+    for _, s in ipairs(set) do
+      if s.key == key then return s.lines end
+      for _, f in ipairs(s.flyout or {}) do if f.key == key then return f.lines end end
+    end
+    return {}
+  end
+  local function has(list, text) for _, l in ipairs(list) do if l.text == text then return l end end end
+  local plainHello = #lines(V.build({ voice = "grim", race = "orc", strength = "light", class = "TESTER" }), "hello")
+  local troll = V.build({ voice = "grim", race = "troll", strength = "light", class = "TESTER", raceName = "Troll" })
+  local hello = lines(troll, "hello")
+  check(#hello == plainHello + 2, "a troll's Hello has its two race lines beside the voice's own: " .. #hello .. " vs " .. plainHello)
+  local l = has(hello, "Da loa see ya, mon.")
+  check(l and l.anim == "BOW" and l.kind == "say", "made in the race's words and accent, with its animation")
+  check(has(hello, "touches a tusk. \"Da loa keep ya.\""), "an action and speech, tokens filled")
+  check(#lines(V.build({ voice = "mystic", race = "troll", strength = "light", class = "TESTER" }), "hello")
+    == #lines(V.build({ voice = "mystic", race = "orc", strength = "light", class = "TESTER" }), "hello"), "another voice: none")
+  check(has(lines(V.build({ voice = "grim", race = "skyborne", strength = "light", class = "TESTER" }), "hello"), "Wind at your back."),
+    "Skyborne by its name")
+  check(has(lines(V.build({ voice = "grim", race = "plain", strength = "light", class = "TESTER", raceName = "Human" }), "hello"),
+    "Light keep you, friend."), "a race with no accent, by its own name")
+  check(not has(lines(V.build({ voice = "grim", race = "plain", strength = "light", class = "TESTER", raceName = "Gnome" }), "hello"),
+    "Light keep you, friend."), "and not another")
+  local near = lines(V.build({ voice = "grim", race = "undead", strength = "light", class = "TESTER" }), "near")
+  check(#near == 2 and near[2].text:find("grave"), "a class's fly-out button, for Scourge: the Forsaken")
+  check(#lines(V.build({ voice = "grim", race = "troll", strength = "light", class = "TESTER" }), "near") == 1, "a troll's: none")
+  RL.RACE_LINES.SHARED.hello, RL.RACE_LINES.TESTER, C.CLASSES.TESTER, C.LINES.TESTER = nil, nil, nil, nil
+end
+
 -- every class's set (RpClasses.lua) builds in every voice: lines made, every token filled, short enough for chat, a
 -- fly-out of 2 to 5, each spell a name or a list of names
 do

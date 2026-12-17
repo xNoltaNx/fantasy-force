@@ -127,11 +127,34 @@ local function made(list, who)
   return out
 end
 
--- A class situation's lines in who's voice (else Jovial's).
+-- A race key of RpRaceLines.lua ("Troll", "Scourge", "Skyborne", "NightElf") is who's race: through the accent's own
+-- race names for a race with an accent, else against the race's own name, case, spaces and punctuation aside.
+local function squash(s) return (strlower(tostring(s or "")):gsub("[^a-z]", "")) end
+local function isRace(key, who)
+  local A = type(ns) == "table" and ns.Accent
+  local accent = A and A.forRace and A.forRace(key) or "off"
+  if who.race ~= "plain" then return accent == who.race end
+  return accent == "off" and squash(key) ~= "" and squash(key) == squash(who.raceName)
+end
+
+-- The race flair for scope ("SHARED" or a class token) and key, in who's race and voice, made; added to out.
+local function withRace(out, scope, key, who)
+  local RL = type(ns) == "table" and ns.RpRaceLines
+  local byRace = RL and type(RL.RACE_LINES) == "table" and type(RL.RACE_LINES[scope]) == "table" and RL.RACE_LINES[scope][key]
+  if type(byRace) ~= "table" then return out end
+  for race, byVoice in pairs(byRace) do
+    if type(byVoice) == "table" and isRace(race, who) then
+      for _, l in ipairs(made(byVoice[who.voice], who)) do out[#out + 1] = l end
+    end
+  end
+  return out
+end
+
+-- A class situation's lines in who's voice (else Jovial's), with its race flair.
 local function classLines(lines, key, who)
   local byVoice = type(lines) == "table" and lines[key]
-  if type(byVoice) ~= "table" then return {} end
-  return made(byVoice[who.voice] or byVoice[V.DEFAULT], who)
+  local out = type(byVoice) == "table" and made(byVoice[who.voice] or byVoice[V.DEFAULT], who) or {}
+  return withRace(out, who.class or "", key, who)
 end
 
 -- A class situation as the wheel uses it: its lines made, its action and fly-out copied (each button's lines made).
@@ -175,7 +198,8 @@ function V.build(who)
   local out = {}
   for _, sit in ipairs(first) do out[#out + 1] = sit end
   for _, s in ipairs(V.SITUATIONS) do
-    local sit = { key = s[1], label = s[2], icon = R and R.ICONS and R.ICONS[s[1]], lines = made(src[s[1]], who) }
+    local sit = { key = s[1], label = s[2], icon = R and R.ICONS and R.ICONS[s[1]],
+      lines = withRace(made(src[s[1]], who), "SHARED", s[1], who) }
     if #sit.lines > 0 then out[#out + 1] = sit end
     if s[1] == V.CLASS_AFTER then
       for _, r in ipairs(rest) do out[#out + 1] = r end
