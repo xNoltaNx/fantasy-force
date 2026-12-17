@@ -307,13 +307,13 @@ D.SPECS = {
 -- of Air [SKY]. Any other race: the neutral painting.
 D.RACE_ART = {
   Troll = {
-    { key = "senjin", file = "CharLandTroll", fog = { 0.83, 0.73, 0.58 }, name = "Sen'jin Village" },
+    { key = "senjin", file = "CharLandTroll", fog = { 0.90, 0.76, 0.62 }, name = "Sen'jin Village" },
     { key = "stranglethorn", file = "CharLandTrollStranglethorn", fog = { 0.57, 0.55, 0.39 }, name = "Stranglethorn's troll ruins" },
   },
   Orc = { { key = "durotar", file = "CharLandOrc", fog = { 0.85, 0.7, 0.55 }, name = "Razor Hill, Durotar" } },
   Tauren = { { key = "mulgore", file = "CharLandTauren", fog = { 0.76, 0.65, 0.5 }, name = "Mulgore and Thunder Bluff" } },
   Scourge = { { key = "tirisfal", file = "CharLandForsaken", fog = { 0.38, 0.42, 0.35 }, name = "Tirisfal Glades" } },
-  Skyborne = { { key = "zephras", file = "CharLandSkyborne", fog = { 0.72, 0.74, 0.7 }, name = "Zephras Isle" } },
+  Skyborne = { { key = "zephras", file = "CharLandSkyborne", fog = { 0.85, 0.84, 0.75 }, name = "Zephras Isle" } },
   neutral = { { key = "stonetalon", file = "CharLandNeutral", fog = { 0.70, 0.53, 0.47 }, name = "The Stonetalon Mountains at dusk" } },
 }
 D.RACE_ART.Undead = D.RACE_ART.Scourge
