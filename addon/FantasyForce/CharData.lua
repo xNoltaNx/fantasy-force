@@ -301,15 +301,20 @@ D.SPECS = {
   DRUID = { "Balance", "Feral Combat", "Restoration" },
 }
 
--- The race's painting: the file (Media, 512 x 512), the fog colour the model and the haze take from it, and what it is.
--- Skyborne: Zephras Isle, their home, floats in the Plane of Air [SKY]. Any other race: the neutral painting.
+-- The race's paintings: the real places of its home, the first the race's own (a race with more than one has a switch on
+-- the hero page, kept per character). Each: a key, the file (Media, 512 x 512), the fog colour the model and the haze
+-- take from it (the painting's own haze), and the place's name. Skyborne: Zephras Isle, their home, floats in the Plane
+-- of Air [SKY]. Any other race: the neutral painting.
 D.RACE_ART = {
-  Troll = { file = "CharLandTroll", fog = { 0.32, 0.52, 0.5 }, name = "A jungle shore at dusk" },
-  Orc = { file = "CharLandOrc", fog = { 0.66, 0.36, 0.22 }, name = "Red canyons under a hot sky" },
-  Tauren = { file = "CharLandTauren", fog = { 0.74, 0.64, 0.44 }, name = "Golden plains and tall mesas" },
-  Scourge = { file = "CharLandForsaken", fog = { 0.33, 0.38, 0.34 }, name = "A gloomy forest of dead trees" },
-  Skyborne = { file = "CharLandSkyborne", fog = { 0.6, 0.72, 0.9 }, name = "A floating isle high above the clouds" },
-  neutral = { file = "CharLandNeutral", fog = { 0.38, 0.4, 0.5 }, name = "Mountains under a twilight sky" },
+  Troll = {
+    { key = "senjin", file = "CharLandTroll", fog = { 0.32, 0.52, 0.5 }, name = "Sen'jin Village" },
+    { key = "stranglethorn", file = "CharLandTrollStranglethorn", fog = { 0.4, 0.5, 0.36 }, name = "Stranglethorn's troll ruins" },
+  },
+  Orc = { { key = "durotar", file = "CharLandOrc", fog = { 0.66, 0.36, 0.22 }, name = "Razor Hill, Durotar" } },
+  Tauren = { { key = "mulgore", file = "CharLandTauren", fog = { 0.74, 0.64, 0.44 }, name = "Mulgore and Thunder Bluff" } },
+  Scourge = { { key = "tirisfal", file = "CharLandForsaken", fog = { 0.33, 0.38, 0.34 }, name = "Tirisfal Glades" } },
+  Skyborne = { { key = "zephras", file = "CharLandSkyborne", fog = { 0.6, 0.72, 0.9 }, name = "Zephras Isle" } },
+  neutral = { { key = "stonetalon", file = "CharLandNeutral", fog = { 0.38, 0.4, 0.5 }, name = "The Stonetalon Mountains at dusk" } },
 }
 D.RACE_ART.Undead = D.RACE_ART.Scourge
 

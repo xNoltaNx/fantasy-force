@@ -401,12 +401,34 @@ function C.race()
   return str(token), str(name)
 end
 
+-- The race's backdrops (CharData's RACE_ART: real places of its home), the first its own; and the one this character
+-- keeps (heroState().backdrop, nil for the first) with its index.
+function C.backdrops()
+  local D, token = ns.charData, C.race()
+  return D.RACE_ART[token] or (token:find("Sky") and D.RACE_ART.Skyborne) or D.RACE_ART.neutral
+end
+
+function C.backdrop()
+  local list, key = C.backdrops(), C.heroState().backdrop
+  for i, p in ipairs(list) do if p.key == key then return p, i end end
+  return list[1], 1
+end
+
+-- The next backdrop round, kept for this character (the first keeps nothing), drawn at once.
+function C.nextBackdrop()
+  local list = C.backdrops()
+  local _, i = C.backdrop()
+  local i2 = i % #list + 1
+  C.heroState().backdrop = i2 > 1 and list[i2].key or nil
+  C.drawHero()
+end
+
 -- The hero page's look: the race's painting, the spec's light and effects (the class's when no spec), the voice's mood.
 function C.look()
   local D = ns.charData
   local class, spec, voice = C.class(), C.spec(), C.voice()
   local token = C.race()
-  local art = D.RACE_ART[token] or (token:find("Sky") and D.RACE_ART.Skyborne) or D.RACE_ART.neutral
+  local art = C.backdrop()
   local byClass = D.SPEC_LOOK[class] or {}
   local fx = (spec and byClass[spec]) or D.CLASS_LOOK[class] or D.CLASS_LOOK.default
   return { art = art, fx = fx, mood = D.MOODS[voice or "neutral"], spec = spec, voice = voice, class = class, race = token }
@@ -749,6 +771,19 @@ function C.makeHero(page)
       .. "A click, Escape, moving or a fight brings everything back as it was."
   end, function() C.heroView(true) end)
   if C.viewButton then C.viewButton:SetPoint("TOPRIGHT", rim, "TOPRIGHT", -10, -42) end
+  -- the backdrop, for a race with more than one place (C.drawHero shows it): a click goes to the next
+  C.backdropButton = ui.iconButton(rim, "Interface\\Icons\\INV_Misc_Map_01", 26,
+    function() return "Backdrop: " .. C.backdrop().name end,
+    function()
+      local list = C.backdrops()
+      local _, i = C.backdrop()
+      return "Click: " .. list[i % #list + 1].name .. ". Kept for this character."
+    end, function(self)
+      C.nextBackdrop()
+      local onEnter = self:GetScript("OnEnter")
+      if onEnter then onEnter(self) end
+    end)
+  if C.backdropButton then C.backdropButton:SetPoint("TOPRIGHT", rim, "TOPRIGHT", -10, -74) end
   -- the particles
   C.parts = { list = {}, clock = 0, spawn = 0 }
   hero:SetScript("OnUpdate", function(_, elapsed) pcall(C.heroTick, elapsed or 0) end)
@@ -1064,6 +1099,7 @@ function C.drawHero()
   local v = math.min(1, 0.75 * (mood.vignette or 1))
   box.vTop:SetAlpha(v) box.vBottom:SetAlpha(v) box.vLeft:SetAlpha(v) box.vRight:SetAlpha(v)
   if C.poseButton then C.poseButton.icon:SetTexture(C.pose().icon) C.poseButton.hl:SetTexture(C.pose().icon) end
+  if C.backdropButton then C.backdropButton:SetShown(#C.backdrops() > 1) end
   if C.viewButton then
     local fight = try(InCombatLockdown) and true or false
     try(C.viewButton.icon.SetDesaturated, C.viewButton.icon, fight)

@@ -524,7 +524,8 @@ do
     check(D.CLASS_LOOK[class], class .. " has a look with no spec")
   end
   for _, race in ipairs({ "Troll", "Orc", "Tauren", "Scourge", "Skyborne", "neutral" }) do
-    check(D.RACE_ART[race] and D.RACE_ART[race].file and D.RACE_ART[race].fog, race .. " has its painting")
+    local first = D.RACE_ART[race] and D.RACE_ART[race][1]
+    check(first and first.file and first.fog and first.name, race .. " has its painting, its first place the default")
   end
   for _, v in ipairs({ "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }) do
     check(D.MOODS[v] and D.EPITHETS[v], v .. " has its mood and epithet")
@@ -545,6 +546,30 @@ do
   FakeGame.click(A, C.poseButton)
   FakeGame.click(A, C.poseButton)
   check(C.pose().key == "ready" and C.model._anim == 27, "round to ready: a two-hander's stance")
+  -- the backdrop: a race with two places (a troll: Sen'jin Village, then Stranglethorn's troll ruins) has a switch; a
+  -- click shows the next place at once, kept for this character
+  local pb = C.backdropButton
+  check(visible(pb), "a troll has the backdrop switch")
+  check(C.box.art._texture:find("CharLandTroll$"), "Sen'jin first: " .. C.box.art._texture)
+  pb._scripts.OnEnter(pb)
+  check(plain(A.tooltip._text) == "Backdrop: Sen'jin Village", "its tooltip names the place shown: " .. plain(A.tooltip._text))
+  check(plain(A.tooltip._lines[1]):find("Stranglethorn", 1, true), "and the one a click goes to: " .. plain(A.tooltip._lines[1]))
+  pb._scripts.OnLeave(pb)
+  local model = C.model
+  FakeGame.click(A, pb)
+  check(C.box.art._texture:find("CharLandTrollStranglethorn", 1, true), "a click: Stranglethorn's ruins, at once: " .. C.box.art._texture)
+  check(C.model == model, "nothing made again")
+  check(A.db().charPanel.hero["Azujin Rimetusk"].backdrop == "stranglethorn", "kept for this character")
+  check(C.look().art.name:find("Stranglethorn", 1, true), "the hero's look takes the place's painting and fog")
+  FakeGame.click(A, pb)
+  check(C.box.art._texture:find("CharLandTroll$"), "round to Sen'jin")
+  check(A.db().charPanel.hero["Azujin Rimetusk"].backdrop == nil, "Sen'jin, the default, keeps nothing")
+  -- a race with one place has no switch
+  local O = mk("Grosh Redfang", "WARRIOR", { race = { "Orc", "Orc" } })
+  O.slash("char")
+  check(not visible(O.ns.char.backdropButton), "an orc, one place: no switch")
+  check(O.ns.char.box.art._texture:find("CharLandOrc", 1, true), "an orc's painting")
+  O.slash("char")
   -- drag to turn, and it turns back to face you
   A.opts.cursor = function() return 100, 300 end
   C.model._scripts.OnMouseDown(C.model, "LeftButton")

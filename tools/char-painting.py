@@ -1,13 +1,15 @@
 # Puts a painting in as a race's backdrop on the character panel's hero page: cuts the picture to the hero page's box
-# (392 x 450, centred; a 3:4 painting loses a little off each side) and squeezes it into the 512 x 512 24-bit TGA the
-# panel reads (Media/CharLand<Race>.tga), so the panel shows it whole and in proportion. Only a /reload is needed.
-#   python tools/char-painting.py <painting.png> <Troll|Orc|Tauren|Forsaken|Skyborne|Neutral>
+# (392 x 450, centred; a 3:4 painting loses a little off its top and foot) and squeezes it into the 512 x 512 24-bit TGA
+# the panel reads (Media/CharLand<Race>.tga), so the panel shows it whole and in proportion. Replacing a painting needs
+# only a /reload; a new file (a race's second place) needs the game restarted.
+#   python tools/char-painting.py <painting.png> <Troll|TrollStranglethorn|Orc|Tauren|Forsaken|Skyborne|Neutral>
+# A race's second place is its race and the place (CharData's RACE_ART names each place's file).
 import os
 import sys
 
 from PIL import Image
 
-RACES = ("Troll", "Orc", "Tauren", "Forsaken", "Skyborne", "Neutral")
+RACES = ("Troll", "TrollStranglethorn", "Orc", "Tauren", "Forsaken", "Skyborne", "Neutral")
 ASPECT = 392 / 450  # the hero page's box, as CharPanel.lua lays it out
 
 src, race = sys.argv[1], sys.argv[2]
