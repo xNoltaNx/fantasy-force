@@ -11,6 +11,7 @@
 --   now() (GetTime), time() (epoch seconds), date(), after(sec, fn) (C_Timer.After), ticker(sec, fn),
 --   roster() -> { { name, class, level, online, rank, rankIndex, note } }, profs = { { name, skill, max } },
 --   tradeskill = { prof, list = { { name, id, item } } }, bags = { [bag] = { { id, count } } }, money,
+--   bank = { { id, count } } (GetItemCount's bank count), questTracker = what the quest tracker's quests take (px),
 --   items = { [id] = "Name" or { name, quality, icon } }, spells = { [id] = "Name" or { name, icon } },
 --   sendAddon(prefix, msg, chan) -> code, onSend(msg, chatType, lang, target), onChat(text, r, g, b),
 --   openChat(text), insertLink(link), reload(), cursor() -> x, y, measure(text, font, wrapWidth, spacing) -> w, h,
