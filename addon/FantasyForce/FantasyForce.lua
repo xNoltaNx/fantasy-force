@@ -8845,12 +8845,17 @@ function kos.menuEntries(info)
   return out
 end
 
-kos.MENU_W, kos.MENU_ROW, kos.MENU_IDLE = 170, 20, 10
+-- ------------------------------------------------------------- our menus --
+-- A small list of choices beside what opened it: the tag menu on the portraits (below), an RP situation's lines
+-- (RpChat.lua). One part for both. No UIDropDownMenu and no Menu API, so none of the game's menu code runs from ours.
+-- Escape closes one (ui.closeOnEscape); so does a fight starting (with the controller interface Escape isn't ours in
+-- a fight), and ui.watchMenu.
+ui.MENU_W, ui.MENU_ROW, ui.MENU_IDLE = 170, 20, 10
 
--- While the menu is open: it closes after MENU_IDLE seconds with the mouse off it, or on a click elsewhere. The
--- mouse is only read (no hook on any frame of the game's), and a press on the button that opened it is left to that
--- button's own click, which closes it.
-function kos.watchMenu(f, elapsed)
+-- While a menu is open: it closes after MENU_IDLE seconds with the mouse off it, or on a click elsewhere. The mouse is
+-- only read (no hook on any frame of the game's), and a press on the button that opened it is left to that button's
+-- own click, which closes it.
+function ui.watchMenu(f, elapsed)
   local down = try(IsMouseButtonDown) and true or false
   local pressed = down and not f.down
   f.down = down
@@ -8859,16 +8864,12 @@ function kos.watchMenu(f, elapsed)
     return
   end
   f.idle = f.idle + (elapsed or 0)
-  if f.idle >= kos.MENU_IDLE or pressed and not (f.opener and try(f.opener.IsMouseOver, f.opener)) then f:Hide() end
+  if f.idle >= ui.MENU_IDLE or pressed and not (f.opener and try(f.opener.IsMouseOver, f.opener)) then f:Hide() end
 end
 
--- Our own menu (false where it can't be made): no UIDropDownMenu and no Menu API, so none of the game's menu code
--- runs from ours. Escape closes it (ui.closeOnEscape); so does a fight starting (with the controller interface Escape
--- isn't ours in a fight), and kos.watchMenu.
-function kos.menuFrame()
-  if kos.menu ~= nil then return kos.menu or nil end
-  local f = newFrame("Frame", "FantasyForceTagMenu", UIParent)
-  kos.menu = f or false
+-- A menu frame of our own, named name (nil where it can't be made), its title at the top.
+function ui.menuFrame(name, title)
+  local f = newFrame("Frame", name, UIParent)
   if not f then return nil end
   try(f.SetFrameStrata, f, "DIALOG")
   try(f.SetClampedToScreen, f, true)
@@ -8882,30 +8883,27 @@ function kos.menuFrame()
   setColor(bg, 0.06, 0.05, 0.04, 0.96)
   f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -7)
-  f.title:SetText("Fantasy Force")
+  f.title:SetText(title or "Fantasy Force")
   f.buttons = {}
   f:SetScript("OnShow", function() end)
   f:SetScript("OnHide", hideTooltip)
   ui.closeOnEscape(f)
   pcall(f.RegisterEvent, f, "PLAYER_REGEN_DISABLED")
   f:SetScript("OnEvent", function(self) self:Hide() end)
-  f:SetScript("OnUpdate", kos.watchMenu) -- runs only while it's shown
+  f:SetScript("OnUpdate", ui.watchMenu) -- runs only while it's shown
   f:Hide()
   return f
 end
 
-function kos.menuRow(f, i)
+function ui.menuRow(f, i)
   local b = f.buttons[i]
   if b then return b end
   b = newFrame("Button", nil, f)
   if not b then return nil end
-  b:SetSize(kos.MENU_W - 4, kos.MENU_ROW)
-  b:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -22 - (i - 1) * kos.MENU_ROW)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetAllPoints()
   setColor(hl, 1, 0.82, 0, 0.2)
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.text:SetPoint("LEFT", b, "LEFT", 6, 0)
   b:SetScript("OnClick", function()
     local run = b.run
     f:Hide()
@@ -8915,36 +8913,70 @@ function kos.menuRow(f, i)
   return b
 end
 
-function kos.openMenu(unit, anchor)
-  local info = kos.unitInfo(unit)
-  local entries = info and kos.menuEntries(info) or {}
-  if #entries == 0 then return false end
-  local f = kos.menuFrame()
-  if not f then return false end
+-- Opens menu f beside anchor with entries { label, run, wrap } for owner (what it's for: a unit, a situation): one
+-- row each, MENU_ROW tall, or as tall as its text for a wrapped one. width: the menu's (MENU_W); title: a new title.
+-- False with nothing to show.
+function ui.openMenu(f, entries, anchor, owner, width, title)
+  if not f or #entries == 0 then return false end
+  width = width or ui.MENU_W
+  if title then f.title:SetText(title) end
+  local y = -22
   for i, e in ipairs(entries) do
-    local b = kos.menuRow(f, i)
+    local b = ui.menuRow(f, i)
     if b then
       b.run = e.run
-      b.text:SetText(e.label)
+      local fs, h = b.text, ui.MENU_ROW
+      fs:ClearAllPoints()
+      if e.wrap then
+        fs:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -4)
+        fs:SetWidth(width - 16)
+        fs:SetJustifyH("LEFT")
+        try(fs.SetWordWrap, fs, true)
+        fs:SetText(e.label)
+        h = math.max(h, num(try(fs.GetStringHeight, fs), 12) + 8)
+      else
+        fs:SetPoint("LEFT", b, "LEFT", 6, 0)
+        fs:SetWidth(0)
+        fs:SetText(e.label)
+      end
+      b:SetSize(width - 4, h)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", 2, y)
+      y = y - h
       b:Show()
     end
   end
   for i = #entries + 1, #f.buttons do f.buttons[i]:Hide() end
-  f:SetSize(kos.MENU_W, 24 + #entries * kos.MENU_ROW)
+  f:SetSize(width, 2 - y)
   f:ClearAllPoints()
   f:SetPoint("TOPLEFT", anchor or UIParent, anchor and "TOPRIGHT" or "CENTER", 4, 0)
-  f.unit, f.opener, f.idle = unit, anchor, 0
+  f.owner, f.opener, f.idle = owner, anchor, 0
   f.down = try(IsMouseButtonDown) and true or false -- a button already held is no click
   hideTooltip()
   f:Show()
   return true
 end
 
+-- Whether menu f is open for owner (a second click on what opened it closes it).
+function ui.menuOpenFor(f, owner)
+  return f and f:IsShown() and f.owner == owner or false
+end
+
+-- The tag menu: the shared menu (false where it can't be made).
+function kos.menuFrame()
+  if kos.menu == nil then kos.menu = ui.menuFrame("FantasyForceTagMenu", "Fantasy Force") or false end
+  return kos.menu or nil
+end
+
+function kos.openMenu(unit, anchor)
+  local info = kos.unitInfo(unit)
+  return ui.openMenu(kos.menuFrame(), info and kos.menuEntries(info) or {}, anchor, unit)
+end
+
 -- A second click (or key press) on what opened it closes it.
 function kos.toggleMenu(unit, anchor)
-  local f = kos.menu
-  if f and f:IsShown() and f.unit == unit then
-    f:Hide()
+  if ui.menuOpenFor(kos.menu, unit) then
+    kos.menu:Hide()
     return true
   end
   return kos.openMenu(unit, anchor)
@@ -8952,8 +8984,7 @@ end
 
 -- The target (or focus) changed: the menu was for whoever it was.
 function kos.targetMoved(unit)
-  local f = kos.menu
-  if f and f:IsShown() and f.unit == unit then f:Hide() end
+  if ui.menuOpenFor(kos.menu, unit) then kos.menu:Hide() end
 end
 
 -- The key binding: the tag menu for your target.
