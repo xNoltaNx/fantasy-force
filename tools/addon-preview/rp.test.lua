@@ -109,6 +109,51 @@ do
   check(not R.SETS.troll[1][3][1].kind, "the built-in set stays as written (builtin hands out copies)")
 end
 
+-- ------------------------------------------------------------ the icons --
+-- Every situation shows the game's picture for it: the built-in ones each their own, from the picker's choices.
+do
+  local set = R.builtin("troll")
+  local seen = {}
+  for _, s in ipairs(set) do
+    local icon = R.iconOf(s)
+    check(type(icon) == "string" and icon:find("^Interface\\Icons\\"), s.label .. " has a game icon: " .. tostring(icon))
+    check(not seen[icon], s.label .. " shares its icon with " .. tostring(seen[icon]))
+    seen[icon] = s.label
+    check(R.choice(icon), s.label .. "'s icon is one of the picker's choices")
+  end
+  local by = {}
+  for _, s in ipairs(set) do by[s.key] = R.iconOf(s) end
+  check(by.water == "Interface\\Icons\\INV_Drink_18", "Water: Conjured Crystal Water")
+  check(by.portal == "Interface\\Icons\\Spell_Arcane_PortalOrgrimmar", "Portal: a portal spell")
+  check(by.intellect == "Interface\\Icons\\Spell_Holy_MagicalSentry", "Intellect: Arcane Intellect")
+  check(#R.ICON_CHOICES >= 24 and #R.ICON_CHOICES <= 40, "a short grid of choices: " .. #R.ICON_CHOICES)
+  for _, c in ipairs(R.ICON_CHOICES) do
+    check(c[1]:match("^[%w_]+$") and type(c[2]) == "string" and c[2] ~= "", "a choice is a file name and a plain name: " .. tostring(c[1]))
+  end
+
+  -- a set saved before situations had icons keeps the built-in pictures
+  local old = { key = "water", label = "Water", lines = {} }
+  check(R.iconOf(old) == "Interface\\Icons\\INV_Drink_18", "a saved copy without icons shows the built-in ones")
+
+  -- a new situation gets a picture no other situation has; any can be changed to another choice
+  local db = {}
+  local fish = R.addSituation(db, "troll", "Fishing")
+  local icon = R.iconOf(fish)
+  for _, s in ipairs(R.situations(db, "troll")) do
+    check(s == fish or R.iconOf(s) ~= icon, "a new situation's icon is its own, not " .. s.label .. "'s")
+  end
+  check(R.choice(icon), "and one of the choices")
+  local drum = "Interface\\Icons\\INV_Misc_Drum_01"
+  check(R.choice(drum), "drums are a choice")
+  check(R.setIcon(db, "troll", "fishing", drum) and R.iconOf(R.find(R.situations(db, "troll"), "fishing")) == drum, "the icon changes")
+  local ok, why = R.setIcon(db, "troll", "fishing", "Interface\\Icons\\Nope_Not_Real")
+  check(not ok and why, "only the picker's choices: " .. tostring(why))
+  check(R.setIcon(db, "troll", "water", drum), "a built-in situation's picture can change too")
+  check(R.iconOf(R.builtin("troll")[5]) == "Interface\\Icons\\INV_Drink_18", "the built-in set is untouched")
+  R.restore(db, "troll")
+  check(R.iconOf(R.find(R.situations(db, "troll"), "water")) == "Interface\\Icons\\INV_Drink_18", "restore puts the built-in pictures back")
+end
+
 -- ----------------------------------------------------------- the voice --
 do
   check(R.voiceOf("Troll", "Troll") == "troll", "a troll speaks troll")

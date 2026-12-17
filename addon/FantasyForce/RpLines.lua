@@ -209,6 +209,48 @@ R.SETS = {
   },
 }
 
+-- ---------------------------------------------------------------- the icons --
+-- Every situation's button shows one of the game's own pictures (Interface\Icons), so each is clear at a glance. These
+-- are the editor's choices: the built-in situations' fourteen first (one each, by R.ICONS), then more for situations
+-- of your own. { file name, a plain name for its tooltip }.
+R.ICON_DIR = "Interface\\Icons\\"
+R.ICON_CHOICES = {
+  { "INV_Staff_13", "Mage's staff" }, { "Spell_Holy_LayOnHands", "Raised hand" }, { "INV_Misc_Rune_01", "Hearthstone" },
+  { "INV_ValentinesCard01", "Heart" }, { "INV_Drink_18", "Conjured Crystal Water" },
+  { "Spell_Arcane_PortalOrgrimmar", "Portal: Orgrimmar" }, { "Spell_Holy_MagicalSentry", "Arcane Intellect" },
+  { "INV_Misc_GroupNeedMore", "Group" }, { "Ability_DualWield", "Crossed swords" }, { "INV_Crown_02", "Crown" },
+  { "INV_Misc_Bone_HumanSkull_01", "Skull" }, { "INV_Shirt_GuildTabard_01", "Guild tabard" },
+  { "INV_BannerPVP_01", "Horde banner" }, { "Ability_Warrior_BattleShout", "Battle Shout" },
+  { "INV_Misc_Drum_01", "Drum" }, { "INV_Drink_04", "Ale" }, { "INV_Misc_Food_15", "Roast" }, { "Spell_Fire_Fire", "Fire" },
+  { "Trade_Fishing", "Fishing" }, { "Ability_Mount_Raptor", "Raptor" }, { "INV_Misc_Book_09", "Book" },
+  { "INV_Misc_Map_01", "Map" }, { "INV_Misc_Coin_01", "Gold" }, { "INV_Misc_Gift_01", "Gift" },
+  { "INV_Misc_Flower_02", "Flower" }, { "Spell_Nature_Sleep", "Sleep" }, { "INV_Misc_PocketWatch_01", "Pocket watch" },
+  { "INV_Letter_15", "Letter" }, { "Spell_Nature_Polymorph", "Sheep" }, { "Spell_Magic_PolymorphChicken", "Chicken" },
+  { "Spell_Frost_FrostBolt02", "Frostbolt" }, { "Spell_Fire_FlameBolt", "Fireball" },
+}
+-- The built-in situations' pictures.
+R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Rune_01", thanks = "INV_ValentinesCard01",
+  water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
+  group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", death = "INV_Misc_Bone_HumanSkull_01",
+  welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout" }
+-- A situation with no picture yet (one of your own saved before situations had them).
+R.ICON_NONE = "INV_Misc_QuestionMark"
+
+local CHOICE = {}
+for _, c in ipairs(R.ICON_CHOICES) do CHOICE[strlower(c[1])] = c end
+
+-- The choice an icon is ({ file name, plain name }), by its file name or its path (any case); nil when it isn't one.
+function R.choice(icon)
+  if type(icon) ~= "string" then return nil end
+  return CHOICE[strlower((icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "")))]
+end
+
+-- A situation's picture, as a texture path: its own choice, else the built-in one for its command, else the question mark.
+function R.iconOf(sit)
+  local c = type(sit) == "table" and (R.choice(sit.icon) or R.choice(R.ICONS[sit.key]))
+  return R.ICON_DIR .. (c and c[1] or R.ICON_NONE)
+end
+
 -- ------------------------------------------------------------- the engine --
 
 local ANIM_OK = {}
@@ -237,7 +279,7 @@ end
 function R.builtin(voice)
   local out = {}
   for _, s in ipairs(R.SETS[voice] or {}) do
-    local sit = { key = s[1], label = s[2], lines = {} }
+    local sit = { key = s[1], label = s[2], lines = {}, icon = R.ICONS[s[1]] }
     for _, e in ipairs(s[3]) do sit.lines[#sit.lines + 1] = R.norm(e) end
     out[#out + 1] = sit
   end
@@ -420,14 +462,30 @@ function R.keyFor(list, label)
   return key
 end
 
--- A new, empty situation at the end; returns it.
+-- A new, empty situation at the end, with a picture no other situation has (the first such choice); returns it.
 function R.addSituation(db, voice, label)
   label = trim(label)
   if label == "" then return nil, "Name it first." end
   local list = R.own(db, voice)
-  local sit = { key = R.keyFor(list, label), label = label, lines = {} }
+  local used = {}
+  for _, s in ipairs(list) do used[R.iconOf(s)] = true end
+  local icon = R.ICON_CHOICES[1][1]
+  for _, c in ipairs(R.ICON_CHOICES) do
+    if not used[R.ICON_DIR .. c[1]] then icon = c[1] break end
+  end
+  local sit = { key = R.keyFor(list, label), label = label, lines = {}, icon = icon }
   list[#list + 1] = sit
   return sit
+end
+
+-- A situation's picture: one of R.ICON_CHOICES (by file name or path).
+function R.setIcon(db, voice, key, icon)
+  local c = R.choice(icon)
+  if not c then return nil, "Pick one of the pictures." end
+  local sit = ownSit(db, voice, key)
+  if not sit then return nil, "No such situation." end
+  sit.icon = c[1]
+  return true
 end
 
 function R.renameSituation(db, voice, key, label)
