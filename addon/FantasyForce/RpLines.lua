@@ -566,13 +566,14 @@ end
 
 -- One of a list's lines made for this mail: the one picked before (id), else the next from its bag. The line, its id.
 local function mailPick(list, prefix, who, words, limit, db, bagKey, id, rng)
+  list = type(list) == "table" and list or {}
+  local again = type(id) == "string" and id:sub(1, #prefix) == prefix and list[tonumber(id:sub(#prefix + 1))]
+  local t = again and mailMake(again, who, words, limit)
+  if t then return t, id end
   local made = {}
-  for i, text in ipairs(type(list) == "table" and list or {}) do
-    local t = mailMake(text, who, words, limit)
+  for i, text in ipairs(list) do
+    t = mailMake(text, who, words, limit)
     if t then made[#made + 1] = { kind = "say", text = t, id = prefix .. i } end
-  end
-  for _, l in ipairs(made) do
-    if l.id == id then return l.text, l.id end
   end
   local l = R.next(db, who, { key = bagKey, lines = made }, rng)
   if not l then return nil end
