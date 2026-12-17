@@ -643,18 +643,49 @@ end
 
 -- ------------------------------------------------------------ default key --
 -- Once per character, at login (out of combat; else right after combat ends), when the pie has no key yet:
--- bind T if T is free, else G if G is free; if both are taken, bind nothing and print one short line naming what T is
--- doing and pointing to the Pie key spot. Never takes a key in use; never runs twice.
+-- bind T if T is free or still the game's own default (Attack Target), else G likewise (free or Target Last
+-- Hostile); a key the player put something of their own on is never taken. Taking a default says so in one line, and
+-- moving the pie off that key later gives the key back to its default. If neither can be had, bind nothing and print
+-- one short line naming what T is doing and pointing to the Pie key spot. Never runs twice.
+-- (The Director's pick, 17 Dec: "Take T if it's still the game's default".)
 
--- T taken -> falls back to G, leaving T alone
+-- T still the game's Attack Target -> the pie takes T, with one line saying so and how to change it
 do
-  local C = mk("Tusk Fallback", {
+  local S = mk("Stock Keys", {
     beforeLogin = function(c)
       c.bindings.ATTACKTARGET = { "T" }
+      c.bindings.TARGETLASTHOSTILE = { "G" }
       c.env.BINDING_NAME_ATTACKTARGET = "Attack Target"
     end,
   })
-  check(C.env.GetBindingAction("T") == "ATTACKTARGET", "T stays Attack Target, never overwritten")
+  check(S.env.GetBindingKey(COMMAND) == "T", "T still Attack Target: the pie takes T: " .. tostring((S.env.GetBindingKey(COMMAND))))
+  check(S.env.GetBindingAction("G") == "TARGETLASTHOSTILE", "G is left alone")
+  check(S.savedBindings and S.savedBindings.set == S.env.GetCurrentBindingSet(), "saved with the current binding set")
+  local hits = {}
+  for _, line in ipairs(S.chat) do
+    if tostring(line):find("RP pie", 1, true) then hits[#hits + 1] = tostring(line) end
+  end
+  check(#hits == 1, "one line: got " .. #hits)
+  check(hits[1]:find("Attack Target", 1, true) and hits[1]:find("Pie key", 1, true),
+    "it says what T was and where to change it: " .. hits[1])
+  -- moving the pie to another key gives T back to Attack Target
+  S.ns.rp.openEditor()
+  press(S, S.ns.rp.edit.pieKey)
+  FakeGame.keyDown(S, "R")
+  check(S.env.GetBindingKey(COMMAND) == "R", "the pie moves to R")
+  check(S.env.GetBindingAction("T") == "ATTACKTARGET", "and T is Attack Target again: " .. S.env.GetBindingAction("T"))
+  check(#FakeGame.tainted(S) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(S), "; "))
+end
+
+-- T holding something of the player's own -> falls back to G, leaving T alone
+do
+  local C = mk("Tusk Fallback", {
+    beforeLogin = function(c)
+      c.bindings.TOGGLEAUTORUN = { "T" }
+      c.env.BINDING_NAME_TOGGLEAUTORUN = "Toggle Autorun"
+    end,
+  })
+  check(C.env.GetBindingAction("T") == "TOGGLEAUTORUN", "the player's own T is never overwritten")
   check(C.env.GetBindingKey(COMMAND) == "G", "T taken, so G gets the pie: " .. tostring((C.env.GetBindingKey(COMMAND))))
   check(C.env.GetBindingAction("G") == COMMAND, "G runs the pie command")
   check(C.savedBindings and C.savedBindings.set == C.env.GetCurrentBindingSet(), "G saved with current binding set")
@@ -662,35 +693,36 @@ do
   check(#FakeGame.tainted(C) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(C), "; "))
 end
 
--- both T and G taken -> binds nothing, leaves both alone, prints one short line naming what T does and pointing to Pie key
+-- both T and G holding the player's own -> binds nothing, leaves both alone, prints one short line naming what T does
+-- and pointing to Pie key
 do
   local B = mk("Both Taken", {
     beforeLogin = function(c)
-      c.bindings.ATTACKTARGET = { "T" }
-      c.bindings.TARGETLASTHOSTILE = { "G" }
-      c.env.BINDING_NAME_ATTACKTARGET = "Attack Target"
+      c.bindings.TOGGLEAUTORUN = { "T" }
+      c.bindings.ASSISTTARGET = { "G" }
+      c.env.BINDING_NAME_TOGGLEAUTORUN = "Toggle Autorun"
     end,
   })
   check(B.env.GetBindingKey(COMMAND) == nil, "both taken: nothing bound: " .. tostring((B.env.GetBindingKey(COMMAND))))
-  check(B.env.GetBindingAction("T") == "ATTACKTARGET", "T stays Attack Target")
-  check(B.env.GetBindingAction("G") == "TARGETLASTHOSTILE", "G stays Target Last Hostile")
+  check(B.env.GetBindingAction("T") == "TOGGLEAUTORUN", "T stays the player's")
+  check(B.env.GetBindingAction("G") == "ASSISTTARGET", "G stays the player's")
   check(B.savedBindings == nil, "SaveBindings not called when nothing bound")
   local hits = {}
   for _, line in ipairs(B.chat) do
     if tostring(line):find("RP pie", 1, true) then hits[#hits + 1] = tostring(line) end
   end
   check(#hits == 1, "one short line printed: got " .. #hits)
-  check(hits[1]:find("Attack Target", 1, true), "line names what T is already doing: " .. hits[1])
+  check(hits[1]:find("Toggle Autorun", 1, true), "line names what T is already doing: " .. hits[1])
   check(hits[1]:find("Pie key", 1, true) and hits[1]:find("/rp edit", 1, true), "line points to the Pie key spot: " .. hits[1])
   check(#FakeGame.tainted(B) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(B), "; "))
   -- without BINDING_NAME_*: falls back to the raw action name
   local B2 = mk("Both Raw", {
     beforeLogin = function(c)
-      c.bindings.ATTACKTARGET = { "T" }
-      c.bindings.TARGETLASTHOSTILE = { "G" }
+      c.bindings.TOGGLEAUTORUN = { "T" }
+      c.bindings.ASSISTTARGET = { "G" }
     end,
   })
-  check(printed(B2, "ATTACKTARGET") and printed(B2, "Pie key"), "falls back to the action name when BINDING_NAME_ is absent")
+  check(printed(B2, "TOGGLEAUTORUN") and printed(B2, "Pie key"), "falls back to the action name when BINDING_NAME_ is absent")
 end
 
 -- never runs twice: a cleared key stays cleared across reloads/logins, an existing key stays put, and the both-taken
@@ -717,12 +749,12 @@ do
   local N1 = mk("Both Once", {
     charDB = bothChar,
     beforeLogin = function(c)
-      c.bindings.ATTACKTARGET = { "T" }
-      c.bindings.TARGETLASTHOSTILE = { "G" }
-      c.env.BINDING_NAME_ATTACKTARGET = "Attack Target"
+      c.bindings.TOGGLEAUTORUN = { "T" }
+      c.bindings.ASSISTTARGET = { "G" }
+      c.env.BINDING_NAME_TOGGLEAUTORUN = "Toggle Autorun"
     end,
   })
-  check(printed(N1, "Attack Target"), "prints once when both are taken")
+  check(printed(N1, "Toggle Autorun"), "prints once when both are taken")
   local N2 = mk("Both Once", { charDB = bothChar })
   check(N2.env.GetBindingKey(COMMAND) == nil, "never binds on a later login after the one-time check ran")
   check(not printed(N2, "RP pie"), "never prints a second time")

@@ -153,7 +153,12 @@ function P.setKey(key)
     return "This game won't let addons set keys: set RP pie in Key Bindings, under Fantasy Force."
   end
   local was = key and str(try(GetBindingAction, key)) or ""
+  local took = rp.charDB().rpPieTook -- a key the default took from the game's own default: it goes back to that
   for _, k in ipairs({ try(GetBindingKey, P.COMMAND) }) do try(SetBinding, k) end
+  if type(took) == "table" and took.key and took.key ~= key then
+    if str(try(GetBindingAction, took.key)) == "" then try(SetBinding, took.key, took.action) end
+    rp.charDB().rpPieTook = nil
+  end
   if key then try(SetBinding, key, P.COMMAND) end
   try(SaveBindings, num(try(GetCurrentBindingSet), 1))
   if not key then return "No pie key now." end
@@ -164,8 +169,14 @@ function P.setKey(key)
   return text .. " holds the pie."
 end
 
--- Once per character, at login (out of combat; else right after it ends), if the pie has no key yet: bind T if free,
--- else G if free, and save bindings; if both are taken, bind nothing and print one short line.
+-- The game's own default action on each key the pie's default may take. A key still doing that is the game's, not the
+-- player's, so the pie may have it (the Director's pick, 17 Dec: "Take T if it's still the game's default"); a key the
+-- player put something of their own on is never taken.
+P.STOCK = { T = "ATTACKTARGET", G = "TARGETLASTHOSTILE" }
+
+-- Once per character, at login (out of combat; else right after it ends), if the pie has no key yet: bind T if it's
+-- free or still the game's default, else G likewise, and save bindings. Taking a default says so in one line, and
+-- moving the pie off that key later gives it back (P.setKey). If neither can be had, bind nothing and print one line.
 function P.applyDefault()
   local c = rp.charDB()
   if c.rpPieDefault then P.defaultPending = false return end
@@ -174,17 +185,21 @@ function P.applyDefault()
   if P.key() then c.rpPieDefault = true return end
   if type(SetBinding) ~= "function" then return end
   local tAct = str(try(GetBindingAction, "T"))
-  local pick
-  if tAct == "" then
-    pick = "T"
-  elseif str(try(GetBindingAction, "G")) == "" then
-    pick = "G"
+  local pick, was
+  for _, k in ipairs({ "T", "G" }) do
+    local act = str(try(GetBindingAction, k))
+    if act == "" or act == P.STOCK[k] then pick, was = k, act break end
   end
   c.rpPieDefault = true
   if pick then
     try(SetBinding, pick, P.COMMAND)
     try(SaveBindings, num(try(GetCurrentBindingSet), 1))
     P.drawSpot()
+    if was ~= "" then
+      c.rpPieTook = { key = pick, action = was }
+      print_("RP pie: " .. pick .. " opens the RP pie now (it was " .. actionName(was)
+        .. "). To use another key, /rp edit (Pie key), and " .. pick .. " goes back.")
+    end
   else
     print_("RP pie: T is already " .. actionName(tAct) .. " (and G is taken). Set one in /rp edit (Pie key).")
   end
