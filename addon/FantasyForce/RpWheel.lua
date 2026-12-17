@@ -9,6 +9,9 @@
 -- The wheel moves by one OnUpdate on its own frame, as FavorsFx does: each button placed, sized and faded every frame
 -- while it opens, closes or eases under the mouse. Nothing takes the mouse but our own buttons, nothing is hooked, and
 -- no game frame is written to.
+-- The same wheel opens at the mouse as the RP pie (RpPie.lua's key): while the key is held the slices take no mouse
+-- and the direction from the middle picks one (wheel.aim), as Maya's marking menus; a small mark in the middle shows
+-- the dead zone, where nothing is picked.
 
 local addonName, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.RpLines or not ns.ff or not ns.ffx then return end
@@ -20,7 +23,8 @@ local wheel = {}
 ns.rpWheel = wheel
 
 local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
-local sin, cos, sqrt, floor, min, max, pi = math.sin, math.cos, math.sqrt, math.floor, math.min, math.max, math.pi
+local sin, cos, sqrt, floor, min, max, pi, abs = math.sin, math.cos, math.sqrt, math.floor, math.min, math.max, math.pi, math.abs
+local atan2 = math.atan2 or math.atan -- the game's Lua 5.1 has atan2; 5.3 (the tests') takes two to atan
 
 -- ------------------------------------------------------------------ the layout --
 -- Sizes in the game's UI units. BTN: a situation's button; ICON: the Fantasy Force icon; GAP: the least room between two
@@ -131,6 +135,38 @@ function wheel.layout(n, cx, cy, sw, sh)
   -- a screen too small for them all: one ring round the icon
   place(out, n, max(wheel.R_MIN, n * ringStep / TAU), "all")
   return out
+end
+
+-- ------------------------------------------------------------- the pick --
+-- DEAD: the dead zone's radius round the pie's middle, where nothing is picked; TIE: two slices this near one angle
+-- (rings near an edge) go by which ring the mouse is nearer; DOT: the glint pointing the way, across.
+wheel.DEAD, wheel.TIE, wheel.DOT = 20, 0.15, 12
+-- How dark the disc under the pie's middle ring is, open.
+wheel.HUB_DARK = 0.6
+
+-- Which slice the direction (dx, dy) from the middle picks, as Maya's marking menus: by its angle alone, however far
+-- out the mouse goes; nil inside the dead zone. spots: the slices' offsets, in order. Its index, or nil.
+function wheel.pick(spots, dx, dy)
+  local d = sqrt(dx * dx + dy * dy)
+  if d < wheel.DEAD then return nil end
+  local a = atan2(dx, dy)
+  local diffs, least = {}, nil
+  for i, s in ipairs(spots) do
+    local off = (atan2(s.x, s.y) - a + pi) % TAU - pi
+    diffs[i] = abs(off)
+    if not least or diffs[i] < diffs[least] then least = i end
+  end
+  if not least then return nil end
+  -- a slice on another ring at nearly the same angle: the ring nearer the mouse
+  local best, r0 = least, sqrt(spots[least].x ^ 2 + spots[least].y ^ 2)
+  local bestGap = abs(r0 - d)
+  for i, s in ipairs(spots) do
+    local r = sqrt(s.x * s.x + s.y * s.y)
+    if i ~= least and diffs[i] <= diffs[least] + wheel.TIE and abs(r - r0) > wheel.BTN / 2 and abs(r - d) < bestGap then
+      best, bestGap = i, abs(r - d)
+    end
+  end
+  return best
 end
 
 -- -------------------------------------------------------------------- the look --
@@ -270,9 +306,12 @@ function wheel.makeIcon()
   b:SetScript("OnClick", function(self, mouse) pcall(wheel.iconClick, self, mouse) end)
   b:SetScript("OnEnter", function(self) self.lit = 1 restyleIcon(self) end)
   b:SetScript("OnLeave", function(self) self.lit = 0 restyleIcon(self) end)
-  -- no tooltip while the wheel is open: it would lie over the situations
-  ui.tip(b, function() if not wheel.isOpen then return "RP lines" end end,
-    "Click: your situations, to say a line. Right-click: edit lines. Drag: move.\n/rp hides it.")
+  -- no tooltip while the wheel is open: it would lie over the situations. The pie's key, when there is one.
+  ui.tip(b, function() if not wheel.isOpen then return "RP lines" end end, function()
+    local key = rp.pieKeyText()
+    return "Click: your situations, to say a line. Right-click: edit lines. Drag: move.\n"
+      .. (key and ("Pie key: " .. key .. ". Hold it, move toward a situation, let go.\n") or "") .. "/rp hides it."
+  end)
   wheel.place()
   b:Hide()
   return b
@@ -324,6 +363,25 @@ function wheel.makeWheel()
   f.backing:SetTexture(wheel.DISC_TEX)
   try(f.backing.SetVertexColor, f.backing, 0, 0, 0, 1)
   f.backing:SetAlpha(0)
+  -- the pie's middle: a small gold ring the size of the dead zone on a dark disc, and a glint on its rim pointing
+  -- toward the mouse while the key is held
+  f.hubDisc = f:CreateTexture(nil, "BORDER")
+  f.hubDisc:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.hubDisc:SetTexture(wheel.DISC_TEX)
+  try(f.hubDisc.SetVertexColor, f.hubDisc, 0, 0, 0, 1)
+  f.hubDisc:SetSize(wheel.DEAD * 2, wheel.DEAD * 2)
+  f.hub = f:CreateTexture(nil, "ARTWORK")
+  f.hub:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.hub:SetTexture(wheel.RING_TEX)
+  f.hub:SetSize(wheel.DEAD * 2, wheel.DEAD * 2)
+  f.aimDot = f:CreateTexture(nil, "OVERLAY")
+  f.aimDot:SetTexture(wheel.DISC_TEX)
+  try(f.aimDot.SetVertexColor, f.aimDot, 1, 0.82, 0.4, 1)
+  try(f.aimDot.SetBlendMode, f.aimDot, "ADD")
+  f.aimDot:SetSize(wheel.DOT, wheel.DOT)
+  f.hub:Hide()
+  f.hubDisc:Hide()
+  f.aimDot:Hide()
   f:SetScript("OnUpdate", function(_, elapsed) pcall(wheel.step, elapsed) end) -- runs only while it's shown
   f:Hide()
   wheel.slices, wheel.list = {}, {}
@@ -389,13 +447,30 @@ local function placeLabel(b)
   else b.label:SetPoint("TOP", b, "BOTTOM", 0, -7) end
 end
 
--- The buttons for the situations now, laid out round the icon where it sits.
+-- The wheel's middle on the screen: the pie's point (opened at the mouse), else the icon's centre.
+function wheel.centre()
+  local at = wheel.at
+  if at then return at.x, at.y end
+  local icon = wheel.icon
+  if icon then return icon:GetCenter() end
+  return nil
+end
+
+-- The mouse, in the screen's UI units from the bottom left (as the wheel's points).
+function wheel.cursor()
+  local x, y = try(GetCursorPosition)
+  local s = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  if s <= 0 then s = 1 end
+  return num(x, 0) / s, num(y, 0) / s
+end
+
+-- The buttons for the situations now, laid out round the wheel's middle (the icon, or the pie's point).
 function wheel.refresh()
-  local f, icon = wheel.frame, wheel.icon
-  if not (f and icon) then return end
+  local f = wheel.frame
+  if not f then return end
   local list = rp.list()
   wheel.list = list
-  local cx, cy = icon:GetCenter()
+  local cx, cy = wheel.centre()
   local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
   local spots = wheel.layout(#list, num(cx, sw / 2), num(cy, sh / 2), sw, sh)
   local far = 0
@@ -425,16 +500,18 @@ function wheel.toggle()
   if wheel.isOpen then wheel.close() else wheel.open() end
 end
 
--- The situations fan out from the icon, each a moment after the one before.
-function wheel.open()
+-- The situations fan out from the icon, each a moment after the one before. at: { x, y } on the screen (UI units from
+-- the bottom left) to open there instead, as the RP pie; held: while its key is held (the direction picks).
+function wheel.open(at, held)
   local f, icon = wheel.makeWheel(), wheel.icon
-  if not (f and icon) then return end
-  -- until a voice is kept: the voice wizard's welcome, and the wheel after Keep
-  if rp.firstWizard(function() wheel.open() end) then return end
+  if not (f and (at or icon)) then return end
+  -- until a voice is kept: the voice wizard's welcome, and the wheel (or the pie, to click) after Keep
+  if rp.firstWizard(function() wheel.open(at) end) then return end
   if #rp.list() == 0 then
-    print_("no RP lines for your race yet: right-click the icon to write your own.")
+    print_("no RP lines for your race yet: " .. (at and "/rp edit" or "right-click the icon") .. " to write your own.")
     return
   end
+  wheel.at, wheel.held, wheel.aimed, wheel.strayed = at, (at and held) and true or false, nil, false
   wheel.refresh()
   local n = #wheel.list
   for i = 1, n do
@@ -446,10 +523,20 @@ function wheel.open()
   wheel.isOpen = true
   f.down = try(IsMouseButtonDown) and true or false -- a button already held is no click outside
   f:ClearAllPoints()
-  f:SetPoint("CENTER", icon, "CENTER", 0, 0)
-  -- the icon over the wheel's dark backing while it's open
-  try(icon.SetFrameStrata, icon, "HIGH")
-  try(icon.SetFrameLevel, icon, 40)
+  if at then
+    f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", at.x, at.y)
+  else
+    f:SetPoint("CENTER", icon, "CENTER", 0, 0)
+    -- the icon over the wheel's dark backing while it's open
+    try(icon.SetFrameStrata, icon, "HIGH")
+    try(icon.SetFrameLevel, icon, 40)
+  end
+  -- the pie's middle mark (the icon is the wheel's)
+  for _, t in ipairs({ f.hub, f.hubDisc }) do
+    if at then t:Show() else t:Hide() end
+  end
+  f.aimDot:Hide()
+  f.shade, f.dotAt = nil, nil
   hideTooltip()
   f:Show()
   if wheel.escape then wheel.escape:Show() end
@@ -461,8 +548,9 @@ end
 function wheel.close(now)
   local f = wheel.frame
   local was = wheel.isOpen
-  wheel.isOpen = false
+  wheel.isOpen, wheel.held, wheel.aimed = false, false, nil
   if not f or not f:IsShown() then return end
+  f.aimDot:Hide()
   if rp.menu and rp.menu:IsShown() then rp.menu:Hide() end
   pcall(rp.closeFlyout, now)
   if was then hideTooltip() end
@@ -497,8 +585,9 @@ function wheel.draw(b)
   b:SetAlpha(outCubic(clamp01(p * 1.6)))
   b.label:SetAlpha(b.h)
   b.plate:SetAlpha(b.h * 0.65)
-  -- it takes the mouse once nearly in place, so one sweeping out under a resting mouse doesn't flash its tooltip
-  local mouse = wheel.isOpen and p >= wheel.MOUSE_AT
+  -- it takes the mouse once nearly in place, so one sweeping out under a resting mouse doesn't flash its tooltip; none
+  -- while the pie's key is held (the direction picks)
+  local mouse = wheel.isOpen and not wheel.held and p >= wheel.MOUSE_AT
   if b.mouse ~= mouse then
     b.mouse = mouse
     b:EnableMouse(mouse)
@@ -511,6 +600,7 @@ function wheel.step(elapsed)
   if not f then return end
   local dt = min(num(elapsed, 0), 0.05) -- a long frame (a loading screen) doesn't jump the animation
   local open = wheel.isOpen
+  if open and wheel.held then wheel.aim() end -- the pie's key held: the slice the mouse is toward
   local moving, sum, n = false, 0, 0
   for i = 1, #wheel.list do
     local b = wheel.slices[i]
@@ -531,7 +621,14 @@ function wheel.step(elapsed)
     end
     sum, n = sum + b.p, n + 1
   end
-  f.backing:SetAlpha(n > 0 and (sum / n) * wheel.BACKING or 0)
+  -- the dark backing (and the pie's middle mark) as far in as the buttons are out
+  local shade = n > 0 and sum / n or 0
+  if shade ~= f.shade then
+    f.shade = shade
+    f.backing:SetAlpha(shade * wheel.BACKING)
+    f.hub:SetAlpha(shade)
+    f.hubDisc:SetAlpha(shade * wheel.HUB_DARK)
+  end
   -- the fly-out's buttons and the secure buttons over the slices (RpActions.lua) follow
   pcall(rp.wheelStep, dt)
   if not open then
@@ -546,6 +643,67 @@ function wheel.step(elapsed)
     return
   end
   wheel.watch()
+end
+
+-- While the pie's key is held: the slice the mouse is toward from the middle is picked (it grows and shows its name,
+-- as under the mouse, over its neighbours), none in the dead zone; the glint on the middle's rim points the way.
+-- Changes only what moved. The picked slice's index, or nil.
+function wheel.aim()
+  local f, at = wheel.frame, wheel.at
+  if not (f and at) then return nil end
+  local x, y = wheel.cursor()
+  local dx, dy = x - at.x, y - at.y
+  local spots = {}
+  for i = 1, #wheel.list do spots[i] = wheel.slices[i].spot end
+  local pick = wheel.pick(spots, dx, dy)
+  if pick then wheel.strayed = true end
+  if pick ~= wheel.aimed then
+    wheel.aimed = pick
+    local base = num(try(f.GetFrameLevel, f), 10)
+    for i = 1, #wheel.list do
+      local b = wheel.slices[i]
+      local on = i == pick
+      if b.hover ~= on then
+        b.hover = on
+        try(b.SetFrameLevel, b, base + (on and 8 or 1))
+      end
+    end
+  end
+  local d = sqrt(dx * dx + dy * dy)
+  local dot = f.aimDot
+  if d < wheel.DEAD then
+    if dot:IsShown() then dot:Hide() end
+    return pick
+  end
+  local r = wheel.DEAD - 1
+  local px, py = floor(dx / d * r + 0.5), floor(dy / d * r + 0.5)
+  local key = px .. ":" .. py
+  if f.dotAt ~= key then
+    f.dotAt = key
+    dot:ClearAllPoints()
+    dot:SetPoint("CENTER", f, "CENTER", px, py)
+  end
+  if not dot:IsShown() then dot:Show() end
+  return pick
+end
+
+-- The pie's key let go, with a pick or as a tap: the pie stays open to click as the icon's wheel does (its slices take
+-- the mouse, the pick lets go).
+function wheel.letGo()
+  if not wheel.held then return end
+  wheel.held, wheel.aimed = false, nil
+  local f = wheel.frame
+  if not f then return end
+  f.aimDot:Hide()
+  local base = num(try(f.GetFrameLevel, f), 10)
+  for i = 1, #wheel.list do
+    local b = wheel.slices[i]
+    b.drawnP = nil -- drawn again: it takes the mouse now
+    if b.hover then
+      b.hover = false
+      try(b.SetFrameLevel, b, base + 1)
+    end
+  end
 end
 
 -- A press anywhere but the icon, a situation or its picker closes the wheel. The mouse is only read (no hook on any
@@ -579,7 +737,7 @@ function wheel.tip(b)
   if not (tt and s) then return end
   try(tt.SetOwner, tt, b, "ANCHOR_NONE")
   try(tt.ClearAllPoints, tt)
-  local cx = num((wheel.icon:GetCenter()), 0)
+  local cx = num((wheel.centre()), 0)
   local sw = num(try(UIParent.GetWidth, UIParent), 1024)
   local right = b.spot.x < 0
   if right and cx + f.radius + wheel.TIP_ROOM > sw then right = false
@@ -612,7 +770,7 @@ end
 -- Picker beside the wheel, on the side with more room.
 function wheel.placePicker(menu)
   local f = wheel.frame
-  local cx = wheel.icon:GetCenter()
+  local cx = wheel.centre()
   menu:ClearAllPoints()
   if num(cx, 0) < num(try(UIParent.GetWidth, UIParent), 1024) / 2 then
     menu:SetPoint("LEFT", f, "CENTER", f.radius + 4, 0)

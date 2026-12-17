@@ -1,0 +1,629 @@
+-- The RP pie (RpPie.lua) on pretend characters (run by kos.test.ts): a key of the player's that opens the wheel at the
+-- mouse, as Maya's marking menus do. Hold it: the situations fan out round the mouse; move toward one and let go: that
+-- situation, exactly as a left-click on it (its line, its spell out of combat, Shift and Alt as held at the release).
+-- Let go in the middle: nothing. Tap it: the pie stays open to click. The key is set in the game's Key Bindings window
+-- or the editor's Pie key spot.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local COMMAND = "CLICK FantasyForceRpPie:LeftButton"
+local SW, SH = 1440, 870
+
+local function mk(name, extra)
+  local opts = { name = name, class = "MAGE", race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
+    charDB = { rpVoice = { voice = "jovial" } }, hardware = true, bindingsXml = BINDINGS_XML,
+    time = function() return now end, now = function() return now end, after = after,
+    roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  c.fire("GUILD_ROSTER_UPDATE")
+  run(30)
+  return c
+end
+
+local function shown(f) return f and f:IsVisible() and true or false end
+-- the game's frames going by at 60 a second, the clock with them
+local function tick(c, sec)
+  for _ = 1, math.floor(sec * 60 + 0.5) do
+    run(1 / 60)
+    FakeGame.update(c, 1 / 60)
+  end
+end
+local function press(c, f, button)
+  if f._scripts.OnMouseDown then f._scripts.OnMouseDown(f, button or "LeftButton") end
+  if f._scripts.OnMouseUp then f._scripts.OnMouseUp(f, button or "LeftButton") end
+  FakeGame.click(c, f, button or "LeftButton")
+end
+local function centre(c, f)
+  local l, b, w, h = FakeGame.rect(c, f)
+  return l + w / 2, b + h / 2
+end
+local function near(a, b) return math.abs(a - b) < 0.5 end
+local function printed(c, text, from)
+  for i = from or 1, #c.chat do
+    if tostring(c.chat[i]):find(text, 1, true) then return true end
+  end
+  return false
+end
+local function slices(c)
+  local out = {}
+  for _, b in ipairs(c.ns.rpWheel.slices or {}) do if b.sit then out[#out + 1] = b end end
+  return out
+end
+local function sliceFor(c, key)
+  for _, b in ipairs(slices(c)) do if b.sit.key == key then return b end end
+  error("no " .. key .. " button", 2)
+end
+local function lastCast(c) return c.casts and c.casts[#c.casts] end
+-- the line of a situation that went out as messages n+1 on (to /say unless chat says)
+local function sentLine(c, key, n, chat)
+  local R = c.ns.RpLines
+  local sit = R.find(c.ns.rp.list(), key)
+  local got = {}
+  for i = n + 1, #(c.said or {}) do got[#got + 1] = c.said[i].chatType .. ":" .. c.said[i].msg end
+  local target = c.ns.rp.target()
+  for _, l in ipairs(sit and sit.lines or {}) do
+    local want = {}
+    for _, m in ipairs(R.outgoing(l, chat or "SAY")) do want[#want + 1] = m.chatType .. ":" .. R.withTarget(m.text, target) end
+    if #want > 0 and table.concat(want, "|") == table.concat(got, "|") then return l end
+  end
+  return nil
+end
+local function mouse(c, x, y) FakeGame.moveCursor(c, x, y) end
+-- the mouse moved from (x, y) toward a slice by d, by its direction alone
+local function toward(c, b, x, y, d)
+  local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+  mouse(c, x + b.spot.x / r * d, y + b.spot.y / r * d)
+end
+local function wheelFrame(c) return c.env.FantasyForceRpWheel end
+
+-- ------------------------------------------------------------- the binding --
+-- One binding in Bindings.xml, RP pie, among Fantasy Force's in the game's Key Bindings window, with no key of its own.
+-- It clicks a secure button of ours (only those may cast), which takes the key going down and coming up, and casts on
+-- the release.
+do
+  local Z = mk("Zuljin Ashtusk")
+  local def = Z.bindingDefs[COMMAND]
+  check(def, "a binding in Bindings.xml for the pie: " .. COMMAND)
+  check(Z.env["BINDING_NAME_" .. COMMAND] == "RP pie", "named RP pie in the game's Key Bindings: "
+    .. tostring(Z.env["BINDING_NAME_" .. COMMAND]))
+  local first = Z.bindingDefs[Z.bindingOrder[1]]
+  check(first.header == "FANTASYFORCE" and Z.env.BINDING_HEADER_FANTASYFORCE == "Fantasy Force" and def.category == "ADDONS",
+    "under the Fantasy Force header, with the addon's other keys")
+  local mine = false
+  for _, n in ipairs(Z.bindingOrder) do if n == COMMAND then mine = true end end
+  check(mine, "listed with them")
+  check(Z.env.GetBindingKey(COMMAND) == nil, "no key until the player gives it one (it never takes a player's key)")
+  local b = Z.env.FantasyForceRpPie
+  check(b and b._secure, "the key clicks a secure button of ours: FantasyForceRpPie")
+  local clicks = table.concat(b._clicks or {}, " ")
+  check(clicks:find("AnyDown", 1, true) and clicks:find("AnyUp", 1, true), "it takes the key going down and coming up: " .. clicks)
+  check(b:GetAttribute("useOnKeyDown") == false and FakeGame.actsOn(Z, b, true) == "up", "its spell goes on the release")
+  check(not b:IsMouseEnabled(), "and it takes no mouse")
+  check(#FakeGame.tainted(Z) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(Z), "; "))
+end
+
+-- --------------------------------------------------- hold, flick, release --
+local Z = mk("Zuljin Ashtusk")
+local W, A = Z.ns.rpWheel, Z.ns.rpActions
+Z.env.SetBinding("Q", COMMAND)
+Z.targetName = "Rokhan" -- a few lines name your target
+local CX, CY = 720, 430
+
+do
+  -- held: the pie opens centred on the mouse, the same situations, art and sound as the icon's wheel
+  mouse(Z, CX, CY)
+  local sounds = #Z.soundFiles
+  FakeGame.keyDown(Z, "Q")
+  check(W.shown(), "holding the key opens the pie")
+  check(#Z.soundFiles == sounds + 1 and Z.soundFiles[#Z.soundFiles].path:find("RpOpen", 1, true), "with the wheel's own open sound")
+  local px, py = centre(Z, wheelFrame(Z))
+  check(near(px, CX) and near(py, CY), "centred on the mouse, not the icon: " .. px .. ", " .. py)
+  check(not shown(Z.env.FantasyForceRpIcon), "no icon needed (it's hidden until /rp)")
+  local list = Z.ns.rp.list()
+  check(#slices(Z) == #list, "a button per situation: " .. #slices(Z))
+  tick(Z, 0.05)
+  local first = slices(Z)[1]
+  check(first.p > 0 and first.p < 1, "fanning out as the wheel does")
+  tick(Z, 0.3)
+  for _, b in ipairs(slices(Z)) do
+    local x, y = centre(Z, b)
+    check(near(x, CX + b.spot.x) and near(y, CY + b.spot.y), b.sit.label .. " round the mouse")
+    check(not b:IsMouseEnabled(), "while held, the slices take no mouse (the direction picks): " .. b.sit.label)
+  end
+  -- a dead zone in the middle: a mark there, and nothing picked while the mouse is in it
+  local hub = wheelFrame(Z).hub
+  check(shown(hub) and hub:GetWidth() >= W.DEAD * 2 - 1, "a small mark in the middle shows the dead zone")
+  mouse(Z, CX + W.DEAD * 0.6, CY)
+  tick(Z, 0.1)
+  for _, b in ipairs(slices(Z)) do check(not b.hover, "in the dead zone nothing is picked: " .. b.sit.label) end
+  -- let go there, after the tap's moment: nothing, and the pie closes
+  local n, casts, chat = #(Z.said or {}), #(Z.casts or {}), #Z.chat
+  FakeGame.keyUp(Z, "Q")
+  check(#(Z.said or {}) == n and #(Z.casts or {}) == casts and #Z.chat == chat, "let go in the dead zone: nothing")
+  check(not W.shown(), "and the pie closes")
+  tick(Z, 0.05)
+  check(shown(wheelFrame(Z)), "folding back as the wheel does")
+  tick(Z, 0.3)
+  check(not shown(wheelFrame(Z)), "then gone")
+  check(not shown(hub), "its mark too")
+end
+
+-- each direction fires its slice, near or far past the ring: the direction alone picks
+do
+  Z.tooltip:Hide()
+  local list = Z.ns.rp.list()
+  for i, s in ipairs(list) do
+    mouse(Z, CX, CY)
+    FakeGame.keyDown(Z, "Q")
+    tick(Z, 0.3)
+    local b = sliceFor(Z, s.key)
+    local far = (i % 2 == 0) and 50 or 380
+    toward(Z, b, CX, CY, far)
+    tick(Z, 0.1)
+    check(b.hover and b.label:GetAlpha() > 0.9, "toward " .. s.label .. " (" .. far .. " out): it's picked, its name showing")
+    for _, o in ipairs(slices(Z)) do
+      if o ~= b then check(not o.hover, "only " .. s.label .. " is picked, not " .. o.sit.label) end
+    end
+    check(not Z.tooltip._shown, "no tooltip while flicking")
+    local n, casts = #(Z.said or {}), #(Z.casts or {})
+    FakeGame.keyUp(Z, "Q")
+    if s.flyout then
+      check(W.shown() and A.fly and A.fly.slice == b and A.fly.open, s.label .. ": its spells fly out, the pie stays open")
+      tick(Z, 0.4)
+      for _, fb in ipairs(A.flyButtons) do check(shown(fb), fb.opt.label .. " out, to click") end
+      W.close(true)
+      tick(Z, 0.3)
+    else
+      check(sentLine(Z, s.key, n), "toward " .. s.label .. " and let go: a " .. s.label .. " line")
+      check(not W.shown(), "and the pie closes")
+      local cast = A.castLine(s)
+      if cast then
+        check(#(Z.casts or {}) == casts + 1 and lastCast(Z).spell == A.known(A.entry(s).spell),
+          s.label .. " casts its spell from the release, out of combat")
+      else
+        check(#(Z.casts or {}) == casts, s.label .. " casts nothing")
+      end
+      tick(Z, 0.3)
+    end
+  end
+  check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
+  check(Z.env.FantasyForceRpPie:GetAttribute("*type1") == nil, "the key's button casts nothing between presses")
+end
+
+-- a fast flick: moved and let go before the pie has finished fanning out, it still fires
+do
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 2 / 60)
+  local water = sliceFor(Z, "water")
+  check(water.p < 1, "still fanning out")
+  toward(Z, water, CX, CY, 90)
+  tick(Z, 2 / 60)
+  local n, casts = #(Z.said or {}), #(Z.casts or {})
+  FakeGame.keyUp(Z, "Q")
+  check(sentLine(Z, "water", n) and #Z.casts == casts + 1 and lastCast(Z).spell == "Conjure Water",
+    "a fast flick toward Water: its spell and its line, in a tenth of a second")
+  check(not W.shown(), "and the pie closes")
+  tick(Z, 0.3)
+  -- moved straight there and let go between two frames: the release reads where the mouse is
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  local hello = sliceFor(Z, "hello")
+  toward(Z, hello, CX, CY, 120)
+  n = #(Z.said or {})
+  FakeGame.keyUp(Z, "Q")
+  check(sentLine(Z, "hello", n), "let go before a frame has drawn: still the slice the mouse is toward")
+  tick(Z, 0.3)
+end
+
+-- Shift and Alt as held at the release: what they mean on a click
+do
+  Z.chatBox._attrs = { chatType = "GUILD" }
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "hello"), CX, CY, 100)
+  tick(Z, 0.1)
+  local n = #(Z.said or {})
+  FakeGame.keyUp(Z, "Q")
+  check(sentLine(Z, "hello", n, "GUILD"), "the chat box on guild: to guild chat, as a click")
+  tick(Z, 0.3)
+  -- Shift pressed while held, at the release: /say
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "hello"), CX, CY, 100)
+  tick(Z, 0.1)
+  Z.shift = true
+  n = #Z.said
+  FakeGame.keyUp(Z, "Q")
+  check(sentLine(Z, "hello", n, "SAY") and Z.said[#Z.said].chatType ~= "GUILD", "Shift held at the release: /say")
+  Z.shift = false
+  tick(Z, 0.3)
+  -- Shift held as it went down but let go before the release: as the chat box says
+  Z.shift = true
+  mouse(Z, CX, CY)
+  check(FakeGame.keyDown(Z, "Q") == COMMAND, "Shift-Q with nothing bound to it is Q, as in the game")
+  Z.shift = false
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "hello"), CX, CY, 100)
+  tick(Z, 0.1)
+  n = #Z.said
+  FakeGame.keyUp(Z, "Q")
+  check(sentLine(Z, "hello", n, "GUILD"), "Shift let go before the release: guild chat, as the chat box says")
+  tick(Z, 0.3)
+  Z.chatBox._attrs = { chatType = "SAY" }
+  -- Alt at the release: the emote alone
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "hello"), CX, CY, 100)
+  tick(Z, 0.1)
+  Z.alt = true
+  n = #Z.said
+  FakeGame.keyUp(Z, "Q")
+  Z.alt = false
+  check(#Z.said > n, "Alt at the release says something")
+  for i = n + 1, #Z.said do check(Z.said[i].chatType == "EMOTE", "Alt at the release: the emote alone") end
+  tick(Z, 0.3)
+end
+
+-- ------------------------------------------------------------------- tap --
+-- A quick press and release with no flick: the pie stays open at the mouse, to click as the icon's wheel.
+do
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.1)
+  FakeGame.keyUp(Z, "Q")
+  check(W.shown(), "a tap leaves the pie open")
+  tick(Z, 0.3)
+  local px, py = centre(Z, wheelFrame(Z))
+  check(near(px, CX) and near(py, CY), "at the mouse")
+  for _, b in ipairs(slices(Z)) do check(b:IsMouseEnabled(), b.sit.label .. " takes the mouse, to click") end
+  -- the mouse on one: its tooltip, as the wheel's
+  local hello = sliceFor(Z, "hello")
+  hello._scripts.OnEnter(hello)
+  check(Z.tooltip._shown and Z.tooltip._text == "Hello", "its tooltip, as on the wheel")
+  hello._scripts.OnLeave(hello)
+  -- the secure buttons come over the casting slices, as on the wheel
+  check(shown(Z.env.FantasyForceRpCast_water), "Water's secure button over its slice, to click")
+  local n = #Z.said
+  press(Z, hello)
+  check(sentLine(Z, "hello", n) and not W.shown(), "a click says its line and closes it")
+  tick(Z, 0.3)
+  -- Escape closes it
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.05)
+  FakeGame.keyUp(Z, "Q")
+  tick(Z, 0.3)
+  check(W.shown(), "tapped open again")
+  check(FakeGame.pressEscape(Z) and not W.shown(), "Escape closes it")
+  tick(Z, 0.3)
+  -- a click anywhere else closes it
+  FakeGame.keyDown(Z, "Q")
+  FakeGame.keyUp(Z, "Q")
+  tick(Z, 0.3)
+  mouse(Z, 1300, 760)
+  Z.mouseDown = true
+  tick(Z, 0.05)
+  Z.mouseDown = false
+  tick(Z, 0.05)
+  check(not W.shown(), "a click anywhere else closes it")
+  tick(Z, 0.3)
+  -- the key again while it's open: it closes, and that press's release does nothing
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  FakeGame.keyUp(Z, "Q")
+  tick(Z, 0.3)
+  check(W.shown(), "open")
+  n = #Z.said
+  FakeGame.keyDown(Z, "Q")
+  check(not W.shown(), "the key again closes it")
+  tick(Z, 0.3)
+  FakeGame.keyUp(Z, "Q")
+  check(not W.shown() and #Z.said == n, "and its release opens or says nothing")
+  tick(Z, 0.3)
+  -- a held press longer than a tap, never leaving the middle: closes (a change of mind)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.35)
+  FakeGame.keyUp(Z, "Q")
+  check(not W.shown(), "held a while in the middle and let go: it closes")
+  tick(Z, 0.3)
+  -- out to a slice and back to the middle inside a tap's moment: closes too, nothing said
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  toward(Z, sliceFor(Z, "hello"), CX, CY, 100)
+  tick(Z, 0.05)
+  mouse(Z, CX, CY)
+  tick(Z, 0.03)
+  n = #Z.said
+  FakeGame.keyUp(Z, "Q")
+  check(not W.shown() and #Z.said == n, "out and back to the middle: nothing, and it closes")
+  tick(Z, 0.3)
+end
+
+-- ----------------------------------------------------------- fly-out spells --
+-- A fly-out situation's spells can't be picked from one flick: the release opens its fly-out at the mouse, and a click
+-- on a spell casts it (out of combat), as on the wheel.
+do
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  local portal = sliceFor(Z, "portal")
+  toward(Z, portal, CX, CY, 100)
+  tick(Z, 0.1)
+  FakeGame.keyUp(Z, "Q")
+  check(W.shown() and A.fly and A.fly.slice == portal, "Portal: its cities fly out, the pie open")
+  tick(Z, 0.4)
+  local org = A.flyButtons[1]
+  check(org.opt.key == "orgrimmar" and shown(Z.env.FantasyForceRpCast_orgrimmar), "Orgrimmar out, its secure button over it")
+  local ox, oy = centre(Z, org)
+  local px, py = centre(Z, portal)
+  check(math.sqrt((ox - CX) ^ 2 + (oy - CY) ^ 2) > math.sqrt((px - CX) ^ 2 + (py - CY) ^ 2), "further out than Portal, round the mouse")
+  local n = #Z.said
+  press(Z, Z.env.FantasyForceRpCast_orgrimmar)
+  check(lastCast(Z).spell == "Portal: Orgrimmar" and sentLine(Z, "orgrimmar", n), "a click on Orgrimmar: the portal and its line")
+  check(not W.shown(), "the pie closes")
+  tick(Z, 0.3)
+end
+
+-- ------------------------------------------------------------ the screen edge --
+do
+  for _, at in ipairs({ { 20, 20 }, { SW - 20, SH - 20 }, { 20, SH / 2 }, { SW / 2, SH - 15 } }) do
+    mouse(Z, at[1], at[2])
+    FakeGame.keyDown(Z, "Q")
+    tick(Z, 0.3)
+    for _, b in ipairs(slices(Z)) do
+      local l, bt, w, h = FakeGame.rect(Z, b)
+      check(l >= 0 and l + w <= SW and bt >= 0 and bt + h <= SH, b.sit.label .. " whole on the screen with the mouse at " .. at[1] .. ", " .. at[2])
+    end
+    -- toward the open side, a slice is still picked by direction (on its own ring, when the edge makes two)
+    local water = sliceFor(Z, "water")
+    toward(Z, water, at[1], at[2], math.sqrt(water.spot.x ^ 2 + water.spot.y ^ 2))
+    tick(Z, 0.1)
+    local n = #Z.said
+    FakeGame.keyUp(Z, "Q")
+    check(sentLine(Z, "water", n), "near an edge the direction still picks: " .. at[1] .. ", " .. at[2])
+    tick(Z, 0.3)
+  end
+end
+
+-- ------------------------------------------------------- nothing drawn at rest --
+do
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "hello"), CX, CY, 100)
+  tick(Z, 0.3)
+  local draw, drawn = W.draw, 0
+  W.draw = function(...) drawn = drawn + 1 return draw(...) end
+  local points = 0
+  local moving = slices(Z)
+  moving[#moving + 1] = wheelFrame(Z).hub
+  moving[#moving + 1] = wheelFrame(Z).aimDot
+  for _, b in ipairs(moving) do
+    local own = b.SetPoint
+    b.SetPoint = function(...) points = points + 1 return own(...) end
+  end
+  tick(Z, 1)
+  W.draw = draw
+  for _, b in ipairs(moving) do b.SetPoint = nil end
+  check(drawn == 0 and points == 0, "held still on a slice, the pie redraws nothing: " .. drawn .. " draws, " .. points .. " moves")
+  FakeGame.keyUp(Z, "Q")
+  tick(Z, 0.3)
+end
+
+-- ---------------------------------------------------------------- in combat --
+-- In a fight the pie opens and speaks; spells cast out of combat only (the game forbids an addon's secure changes in a
+-- fight). Nothing is blocked, nothing of the game's touched.
+do
+  FakeGame.enterCombat(Z)
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  check(W.shown(), "the key opens the pie in a fight")
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "water"), CX, CY, 100)
+  tick(Z, 0.1)
+  local n, casts = #Z.said, #(Z.casts or {})
+  FakeGame.keyUp(Z, "Q")
+  check(sentLine(Z, "water", n) and #(Z.casts or {}) == casts, "in a fight, Water only speaks")
+  tick(Z, 0.3)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "fight"), CX, CY, 100)
+  tick(Z, 0.1)
+  n = #Z.said
+  FakeGame.keyUp(Z, "Q")
+  check(#Z.said > n, "a fight line goes in a fight")
+  tick(Z, 0.3)
+  -- tapped open in a fight: clicks speak
+  FakeGame.keyDown(Z, "Q")
+  FakeGame.keyUp(Z, "Q")
+  tick(Z, 0.3)
+  n = #Z.said
+  press(Z, sliceFor(Z, "hello"))
+  check(sentLine(Z, "hello", n), "tapped open in a fight, a click speaks")
+  tick(Z, 0.3)
+  check(#Z.blocked == 0, "nothing blocked in a fight: " .. table.concat(Z.blocked, "; "))
+  check(#FakeGame.tainted(Z) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(Z), "; "))
+  FakeGame.leaveCombat(Z)
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "water"), CX, CY, 100)
+  tick(Z, 0.1)
+  local casts2 = #(Z.casts or {})
+  FakeGame.keyUp(Z, "Q")
+  check(#Z.casts == casts2 + 1, "the fight over, Water casts again")
+  tick(Z, 0.3)
+  -- held as a fight starts: no cast left on the key's button, and its release is still a release
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  FakeGame.enterCombat(Z)
+  check(Z.env.FantasyForceRpPie:GetAttribute("*type1") == nil, "no cast left on the key's button as a fight starts")
+  FakeGame.keyUp(Z, "Q")
+  FakeGame.leaveCombat(Z)
+  tick(Z, 0.3)
+  check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
+end
+
+-- ------------------------------------------------------------ the icon's tooltip --
+do
+  Z.ns.rp.showIcon(true)
+  local icon = Z.env.FantasyForceRpIcon
+  icon._scripts.OnEnter(icon)
+  local tip = table.concat(Z.tooltip._lines, " ")
+  check(tip:find("Pie key: Q", 1, true), "the icon's tooltip names the pie key: " .. tip)
+  icon._scripts.OnLeave(icon)
+  Z.env.SetBinding("Q")
+  icon._scripts.OnEnter(icon)
+  tip = table.concat(Z.tooltip._lines, " ")
+  check(not tip:find("Pie key", 1, true), "no key, no line about it: " .. tip)
+  icon._scripts.OnLeave(icon)
+  Z.ns.rp.showIcon(false)
+end
+
+-- ------------------------------------------------------------- the key spot --
+-- The editor's Pie key spot: click it, press a key, and that key holds the pie (saved as the game saves its keys);
+-- Escape clears it. Out of combat only, with a plain line why.
+do
+  local E = mk("Kettle Brewgut")
+  local p = E.ns.rp
+  check(not p.openEditor(), "the editor opens")
+  local spot = p.edit.pieKey
+  check(spot and shown(spot), "a Pie key spot in the editor")
+  check(spot.label and spot.label._text == "Pie key", "named Pie key")
+  check(spot:GetText() == "None", "no key yet: " .. tostring(spot:GetText()))
+  -- the mouse on it: what it does
+  spot._scripts.OnEnter(spot)
+  local tip = table.concat(E.tooltip._lines, " ")
+  check(E.tooltip._shown and tip:find("Hold", 1, true) and tip:find("Escape", 1, true), "its tooltip says how: " .. tip)
+  spot._scripts.OnLeave(spot)
+  -- click, press Shift-F
+  press(E, spot)
+  check(spot:GetText() == "Press a key", "clicked: it waits for a key: " .. tostring(spot:GetText()))
+  E.shift = true
+  FakeGame.keyDown(E, "LSHIFT")
+  check(spot:GetText() == "Press a key", "Shift alone is no key: it waits on")
+  FakeGame.keyDown(E, "F")
+  E.shift = false
+  check(E.env.GetBindingKey(COMMAND) == "SHIFT-F", "Shift-F holds the pie now: " .. tostring(E.env.GetBindingKey(COMMAND)))
+  check(E.savedBindings and E.savedBindings.set == E.env.GetCurrentBindingSet(), "saved, as the game saves its keys")
+  check(spot:GetText() == "SHIFT-F", "the spot shows it: " .. tostring(spot:GetText()))
+  check(shown(p.edit.frame), "the editor stays open")
+  -- and it works
+  mouse(E, CX, CY)
+  E.shift = true
+  FakeGame.keyDown(E, "F")
+  E.shift = false
+  check(E.ns.rpWheel.shown(), "Shift-F opens the pie")
+  tick(E, 0.3)
+  toward(E, sliceFor(E, "hello"), CX, CY, 100)
+  tick(E, 0.1)
+  local n = #(E.said or {})
+  FakeGame.keyUp(E, "F")
+  check(sentLine(E, "hello", n), "and flicks a line")
+  tick(E, 0.3)
+  -- a key that did something else: it's the pie's now, and the line says what it was
+  press(E, spot)
+  FakeGame.keyDown(E, "R")
+  check(E.env.GetBindingKey(COMMAND) == "R" and E.env.GetBindingAction("R") == COMMAND, "R holds the pie now, one key only")
+  check(E.env.GetBindingAction("SHIFT-F") == "", "Shift-F is free again")
+  check(p.edit.status._text:find("REPLY", 1, true) or p.edit.status._text:find("Reply", 1, true),
+    "the line says what R did before: " .. tostring(p.edit.status._text))
+  -- Escape clears it, and only it (the editor stays)
+  press(E, spot)
+  check(FakeGame.pressEscape(E), "Escape is taken")
+  check(E.env.GetBindingKey(COMMAND) == nil and spot:GetText() == "None", "Escape clears the pie key")
+  check(shown(p.edit.frame), "the editor stays open")
+  -- a click again stops waiting, nothing changed
+  press(E, spot)
+  press(E, spot)
+  check(spot:GetText() == "None" and not spot._keyboard, "a second click stops waiting")
+  -- set in the game's own Key Bindings window: the spot follows
+  E.env.SetBinding("G", COMMAND)
+  E.env.SaveBindings(2)
+  check(spot:GetText() == "G", "set in the game's Key Bindings: the spot shows it: " .. tostring(spot:GetText()))
+  -- in a fight: refused, with a plain line
+  local saved = E.savedBindings.count
+  FakeGame.enterCombat(E)
+  press(E, spot)
+  check(spot:GetText() == "G" and not spot._keyboard, "in a fight it doesn't wait for a key")
+  check(p.edit.status._text:find("fight", 1, true), "and a plain line says why: " .. tostring(p.edit.status._text))
+  FakeGame.keyDown(E, "H")
+  check(E.env.GetBindingKey(COMMAND) == "G" and E.savedBindings.count == saved, "nothing changed")
+  FakeGame.leaveCombat(E)
+  -- a fight starting while it waits: it stops waiting
+  press(E, spot)
+  check(spot._keyboard, "waiting")
+  FakeGame.enterCombat(E)
+  check(not spot._keyboard and spot:GetText() == "G", "a fight starting stops it waiting")
+  FakeGame.leaveCombat(E)
+  -- the mouse's side buttons can hold the pie too
+  press(E, spot)
+  spot._scripts.OnMouseDown(spot, "Button4")
+  check(E.env.GetBindingKey(COMMAND) == "BUTTON4" and spot:GetText() == "Mouse Button 4", "a mouse's side button: " .. tostring(spot:GetText()))
+  check(#E.blocked == 0, "nothing blocked: " .. table.concat(E.blocked, "; "))
+  check(#FakeGame.tainted(E) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(E), "; "))
+end
+
+-- ------------------------------------------------------------- no voice kept --
+-- Until a voice is kept, the key opens the voice wizard's welcome, as the RP button does; after Keep, the pie opens
+-- where the key was pressed, to click.
+do
+  local K = mk("Kettle Newcomer", { charDB = {} })
+  local Wz = K.ns.rpWizard
+  K.env.SetBinding("Q", COMMAND)
+  mouse(K, 500, 400)
+  FakeGame.keyDown(K, "Q")
+  check(shown(K.env.FantasyForceRpVoice) and Wz.screen == "welcome", "no voice kept: the key opens the welcome")
+  check(not K.ns.rpWheel.shown(), "and not the pie")
+  tick(K, 0.3)
+  local n = #(K.said or {})
+  FakeGame.keyUp(K, "Q")
+  check(not K.ns.rpWheel.shown() and #(K.said or {}) == n, "its release does nothing")
+  tick(K, 4)
+  press(K, Wz.welcome.go)
+  for _ = 1, 120 do
+    if Wz.screen == 1 then break end
+    FakeGame.update(K, 1 / 60)
+  end
+  for _ = 1, 4 do
+    press(K, Wz.cards[1])
+    tick(K, 0.9)
+  end
+  check(Wz.screen == "result", "four answers: the result")
+  press(K, Wz.result.keep)
+  check(K.ns.rpWheel.shown(), "after Keep the pie opens")
+  local px, py = centre(K, K.env.FantasyForceRpWheel)
+  check(near(px, 500) and near(py, 400), "where the key was pressed: " .. px .. ", " .. py)
+  tick(K, 0.5)
+  for _, b in ipairs(slices(K)) do check(b:IsMouseEnabled(), "open to click") end
+  check(#FakeGame.tainted(K) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(K), "; "))
+end

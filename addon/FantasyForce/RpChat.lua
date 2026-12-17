@@ -284,6 +284,8 @@ function rp.makeEditor()
   end, "Back to the lines the addon came with.")
   p.voiceButton = ui.button(f, 8, -88 - listH, 156, "Voice", function() rp.openWizard() end,
     "Your character's voice: the wizard finds it.")
+  -- the RP pie's key (RpPie.lua): click it, press a key
+  p.pieKey = rp.pieKeySpot(f, 8, -114 - listH, 156)
 
   -- the picked situation
   local X = 176
@@ -645,6 +647,11 @@ function rp.flyoutMouseOver() return false end
 function rp.closeFlyout(now) end
 function rp.toggleFlyout(slice) end
 function rp.castNote(sit) return nil end
+
+-- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none), and the editor's Pie key spot, made in
+-- parent at x, y, width across (nil when it can't be).
+function rp.pieKeyText() return nil end
+function rp.pieKeySpot(parent, x, y, width) return nil end
 function rp.toBar(key)
   print_("action bars can't take RP lines here.")
   return "action bars can't take RP lines here."

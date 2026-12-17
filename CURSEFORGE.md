@@ -90,6 +90,7 @@ Talk like your race. Choose **Troll, Orc, Tauren, Forsaken** or **Skyborne**, in
 One press says an in-character line for the moment, in your character's own voice and your race's words, and casts the spell that goes with it.
 - **Your voice:** a short picture wizard finds it: Honorable, Boisterous, Mystic, Spiritual, Cunning, Grim or Jovial. You hear each one as you pick, in your own race's words. Troll, Orc, Tauren, Forsaken and Skyborne each get their own words and accent (da loa, the ancestors, the Earth Mother...), and every class has its own situations besides Hello, Bye, Thanks, Group, Fight, Victory, Death, Welcome, Recruit and Taunt.
 - `/rp` shows one round Fantasy Force icon you can drag anywhere. **Click it** and the situations fan out round it, each with its own game icon: the Hearthstone for Bye, Conjured Crystal Water for a mage's Water, a portal for Portal.
+- **The RP pie:** set a key (Key Bindings > Fantasy Force > RP pie, or the editor's Pie key) and **hold it**: the situations fan out round your mouse. Move toward one and let go to say it, with its spell out of combat. Let go in the middle for nothing. **Tap it** and it stays open to click.
 - **Casting:** out of combat, Water casts Conjure Water, Intellect casts Arcane Intellect, and Portal flies out Orgrimmar, Undercity and Thunder Bluff, each saying its own line. In a fight they only speak.
 - **Action bars:** put any situation on a bar as a macro, then a key casts and speaks at once.
 - **Click** a situation for a random line (every line comes once before any repeats), to the chat you're typing in: say, yell, party, raid, guild or officer. **Shift-click** sends it to `/say`, **Alt-click** sends the emote only, and **right-click** picks one from the list.
@@ -215,4 +216,4 @@ Type `/ff help` to see these in game. `<name>` and `<item>` are yours to fill in
 | `/ff reset` | Clear everything the addon has recorded (it asks first) |
 
 ### ⌨️ Keys
-**Shift+Enter** opens a chat line in your accent while one is on. Set the rest under **Key Bindings > Fantasy Force**: Open Fantasy Force, Mark target kill on sight, Mark last attacker kill on sight, Mark target toxic, Mark target GOATED, Tag menu for target, and Accent chat line.
+**Shift+Enter** opens a chat line in your accent while one is on. Set the rest under **Key Bindings > Fantasy Force**: Open Fantasy Force, Mark target kill on sight, Mark last attacker kill on sight, Mark target toxic, Mark target GOATED, Tag menu for target, Accent chat line, and RP pie.

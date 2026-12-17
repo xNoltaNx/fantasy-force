@@ -153,12 +153,12 @@ function A.clicked(o, mouse)
 end
 
 -- Each wheel frame, out of combat: a secure button over every slice and fly-out spell that casts, once it's in place;
--- none over anything else, or once the wheel closes.
+-- none over anything else, or once the wheel closes, or while the pie's key is held (its release casts: RpPie.lua).
 function rp.wheelStep(dt)
   A.stepFly(dt)
   if inCombat() then return end
   local want = {}
-  if wheel.isOpen then
+  if wheel.isOpen and not wheel.held then
     for i = 1, #(wheel.list or {}) do
       local b = wheel.slices[i]
       local s = b and b.sit
@@ -205,7 +205,7 @@ function A.flyLayout(n, slice)
     local t = (i - (n + 1) / 2) * step
     spots[i] = { x = dx * out + px * t, y = dy * out + py * t }
   end
-  local cx, cy = wheel.icon:GetCenter()
+  local cx, cy = wheel.centre()
   cx, cy = num(cx, 0), num(cy, 0)
   local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
   local m = wheel.BTN / 2 + wheel.MARGIN

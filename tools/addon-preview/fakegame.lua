@@ -13,7 +13,8 @@
 --   tradeskill = { prof, list = { { name, id, item } } }, bags = { [bag] = { { id, count } } }, money,
 --   items = { [id] = "Name" or { name, quality, icon } }, spells = { [id] = "Name" or { name, icon } },
 --   sendAddon(prefix, msg, chan) -> code, onSend(msg, chatType, lang, target), onChat(text, r, g, b),
---   openChat(text), insertLink(link), reload(), cursor() -> x, y, measure(text, font, wrapWidth, spacing) -> w, h,
+--   openChat(text), insertLink(link), reload(), cursor() -> x, y (else FakeGame.moveCursor's), bindingsXml (the
+--   addon's Bindings.xml, for FakeGame.keyDown and keyUp), measure(text, font, wrapWidth, spacing) -> w, h,
 --   screen = { w, h }, minimap = { x, y, size } (its centre from the screen's top right), pcall,
 --   noParse (no chat box hook to post-hook), noSendChat (no SendChatMessage),
 --   missingTemplates = { [templateName] = true } (a client without them: CreateFrame errors, as the game does),
@@ -124,6 +125,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpVoices.lua"] = true
   ADDON_FILES["@RpWizard.lua"] = true
   ADDON_FILES["@RpActions.lua"] = true
+  ADDON_FILES["@RpPie.lua"] = true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -701,6 +703,28 @@ function FakeGame.newClient(o)
   -- changing an override from addon code in combat is blocked, like the game's
   client.bindings = { OPENCHAT = { "ENTER" }, OPENCHATSLASH = { "/" }, REPLY = { "R" } }
   client.overrides = {}
+  -- the addon's Bindings.xml (opts.bindingsXml): each binding in order (client.bindingOrder) with its header, its
+  -- category and its Lua, run as a key goes down with keystate "down", and as it comes up ("up") when it says runOnUp
+  client.bindingDefs, client.bindingOrder = {}, {}
+  do
+    local xml, at = tostring(o.bindingsXml or ""), 1
+    while true do
+      local s, e, attrs, close = xml:find("<Binding%s+(.-)(/?)>", at)
+      if not s then break end
+      at = e + 1
+      local body = ""
+      if close ~= "/" then
+        local bs, be = xml:find("</Binding>", at, true)
+        if bs then body, at = xml:sub(at, bs - 1), be + 1 end
+      end
+      local bname = attrs:match('name="(.-)"')
+      if bname then
+        client.bindingDefs[bname] = { name = bname, body = body, runOnUp = attrs:find('runOnUp="true"', 1, true) ~= nil,
+          header = attrs:match('header="(.-)"'), category = attrs:match('category="(.-)"') }
+        client.bindingOrder[#client.bindingOrder + 1] = bname
+      end
+    end
+  end
   env.GetBindingKey = function(command) return table.unpack(client.bindings[command] or {}) end
   -- the player's own binding on a key (overrides aside), "" for none, as the game's GetBindingAction(key, false)
   env.GetBindingAction = function(key)
@@ -742,6 +766,44 @@ function FakeGame.newClient(o)
       for _, k in ipairs(keys) do if k == key then return command end end
     end
   end
+  -- The player's own bindings set by addon code (a key capture of its own; the game's Key Bindings window does the
+  -- same): out of combat only, as the game's. SetBinding(key) alone unbinds the key. SaveBindings keeps them
+  -- (client.savedBindings = { set, count }) and fires UPDATE_BINDINGS.
+  env.ACCOUNT_BINDINGS, env.CHARACTER_BINDINGS = 1, 2
+  env.GetCurrentBindingSet = function() return client.bindingSet or 2 end
+  local function blockedInCombat(name)
+    client.blocked[#client.blocked + 1] = name
+    client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", name .. "()")
+    error(name .. " is blocked in combat", 3)
+  end
+  env.SetBinding = function(key, command)
+    if client.combat and fromAddon(2) then blockedInCombat("SetBinding") end
+    if type(key) ~= "string" or key == "" then return false end
+    for cmd, keys in pairs(client.bindings) do
+      for i = #keys, 1, -1 do if keys[i] == key then table.remove(keys, i) end end
+      if #keys == 0 then client.bindings[cmd] = nil end
+    end
+    if type(command) == "string" and command ~= "" then
+      client.bindings[command] = client.bindings[command] or {}
+      table.insert(client.bindings[command], key)
+    end
+    return true
+  end
+  env.SaveBindings = function(set)
+    if client.combat and fromAddon(2) then blockedInCombat("SaveBindings") end
+    client.savedBindings = { set = set, count = (client.savedBindings and client.savedBindings.count or 0) + 1 }
+    client.fire("UPDATE_BINDINGS")
+  end
+  -- a key as the game names it to players: the mouse's buttons in words, the rest as written
+  local KEY_WORDS = { BUTTON3 = "Middle Mouse", BUTTON4 = "Mouse Button 4", BUTTON5 = "Mouse Button 5" }
+  env.GetBindingText = function(key)
+    if type(key) ~= "string" then return "" end
+    return (key:gsub("[^%-]+$", function(k) return KEY_WORDS[k] or k end))
+  end
+  -- settings the game keeps (GetCVar): action buttons act as a key goes down, as the game's default
+  client.cvars = { ActionButtonUseKeyDown = "1" }
+  env.GetCVar = function(name) return client.cvars[name] end
+  env.GetCVarBool = function(name) local v = client.cvars[name] return v ~= nil and v ~= "0" end
   env.NUM_CHAT_WINDOWS = 1
   env.ChatTypeInfo = { SAY = { r = 1, g = 1, b = 1 }, YELL = { r = 1, g = 0.25, b = 0.25 }, GUILD = { r = 0.25, g = 1, b = 0.25 },
     OFFICER = { r = 0.25, g = 0.75, b = 0.25 }, PARTY = { r = 0.67, g = 0.67, b = 1 }, RAID = { r = 1, g = 0.5, b = 0 },
@@ -756,9 +818,10 @@ function FakeGame.newClient(o)
   local tabText = env.ChatFrame1Tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   tabText:SetPoint("CENTER", env.ChatFrame1Tab, "CENTER", 0, 0)
   tabText:SetText("General")
+  -- the mouse: opts.cursor(), else where FakeGame.moveCursor last put it
   env.GetCursorPosition = function()
     if o.cursor then return o.cursor() end
-    return 100, 300
+    return client.cursorX or 100, client.cursorY or 300
   end
   -- a mouse button held (client.mouseDown, set by tests and the preview), and whether the cursor is over a frame
   env.IsMouseButtonDown = function() return client.mouseDown and true or false end
@@ -991,6 +1054,7 @@ function FakeGame.newClient(o)
   end
   env.IsShiftKeyDown = function() return client.shift end
   env.IsAltKeyDown = function() return client.alt end
+  env.IsControlKeyDown = function() return client.ctrl end
   if o.tradeskill then
     local ts = o.tradeskill
     env.GetTradeSkillLine = function() return ts.prof end
@@ -1270,20 +1334,22 @@ end
 -- ----------------------------------------------------------------- input --
 
 -- A click as the game does it, a hardware event (client.hardware): a check button flips first, then PreClick, the
--- click itself (a secure button's action, else OnClick), then PostClick.
-function FakeGame.click(client, f, button)
+-- click itself (a secure button's action, else OnClick), then PostClick. down: the press half of a click (a key going
+-- down on a button registered for it); byKey: from a key binding (CLICK name:button), not the mouse.
+function FakeGame.click(client, f, button, down, byKey)
   if f._disabled then return end
   button = button or "LeftButton"
+  down = down and true or false
   client.hardware = (client.hardware or 0) + 1
   local ok, err = pcall(function()
-    if f._kind == "CheckButton" then f._checked = not f._checked end
-    if f._scripts.PreClick then f._scripts.PreClick(f, button, false) end
+    if f._kind == "CheckButton" and not down then f._checked = not f._checked end
+    if f._scripts.PreClick then f._scripts.PreClick(f, button, down) end
     if rawget(f, "_secure") then
-      FakeGame.secureClick(client, f, button)
+      FakeGame.secureClick(client, f, button, down, byKey)
     elseif f._scripts.OnClick then
-      f._scripts.OnClick(f, button, false)
+      f._scripts.OnClick(f, button, down)
     end
-    if f._scripts.PostClick then f._scripts.PostClick(f, button, false) end
+    if f._scripts.PostClick then f._scripts.PostClick(f, button, down) end
   end)
   client.hardware = client.hardware - 1
   if not ok then error(err, 0) end
@@ -1300,7 +1366,18 @@ local function modAttr(client, f, name, button)
   end
 end
 
-function FakeGame.secureClick(client, f, button)
+-- Which half of a click a secure button acts on, as Classic Era's SecureActionButton_OnClick decides: a mouse click
+-- on its release; a key on its press, or on its release when the button's useOnKeyDown attribute is false (unset:
+-- the ActionButtonUseKeyDown setting, on by default). The other half does nothing secure.
+function FakeGame.actsOn(client, f, byKey)
+  if not byKey then return "up" end
+  local use = f._attrs and f._attrs.useOnKeyDown
+  if use == nil then use = client.cvars.ActionButtonUseKeyDown ~= "0" end
+  return use and "down" or "up"
+end
+
+function FakeGame.secureClick(client, f, button, down, byKey)
+  if (down and "down" or "up") ~= FakeGame.actsOn(client, f, byKey) then return end
   local t = modAttr(client, f, "type", button)
   if t == "macro" then
     FakeGame.runMacroText(client, modAttr(client, f, "macrotext", button) or "")
@@ -1421,6 +1498,80 @@ function FakeGame.pressEscape(client)
     end
   end
   return closed
+end
+
+-- The mouse moved to (x, y), screen units from the bottom left (a client made with opts.cursor reads that instead).
+function FakeGame.moveCursor(client, x, y)
+  client.cursorX, client.cursorY = x, y
+end
+
+-- A key as the game names it with the modifiers held (client.alt, ctrl, shift): "ALT-CTRL-SHIFT-Q".
+function FakeGame.fullKey(client, key)
+  return (client.alt and "ALT-" or "") .. (client.ctrl and "CTRL-" or "") .. (client.shift and "SHIFT-" or "") .. key
+end
+
+-- What a bound command does as its key goes down (down true) or comes up: CLICK name:button clicks that button (a
+-- hardware event) when it's registered for that half (RegisterForClicks: AnyDown or LeftButtonDown for the press,
+-- AnyUp or LeftButtonUp for the release; LeftButtonUp when never registered); one of Bindings.xml's runs its Lua with
+-- keystate (the release only when it says runOnUp); the game's own are recorded (client.commandsRun).
+local function runCommand(client, command, down)
+  local target, button = tostring(command):match("^CLICK (.-):(.*)$")
+  if target then
+    local f = client.env[target]
+    if type(f) ~= "table" then
+      for _, x in pairs(client.frames) do if x._name == target then f = x end end
+    end
+    if type(f) ~= "table" then return end
+    local clicks = f._clicks or { "LeftButtonUp" }
+    local half = down and "Down" or "Up"
+    local takes = false
+    for _, c in ipairs(clicks) do if c == "Any" .. half or c == button .. half then takes = true end end
+    if takes then FakeGame.click(client, f, button, down, true) end
+    return
+  end
+  local def = client.bindingDefs[command]
+  if def then
+    if not down and not def.runOnUp then return end
+    local fn = assert(load("local keystate = ...\n" .. def.body, "=Bindings.xml " .. command, "t", client.env))
+    client.hardware = (client.hardware or 0) + 1
+    local ok, err = pcall(fn, down and "down" or "up")
+    client.hardware = client.hardware - 1
+    if not ok then error(err, 0) end
+    return
+  end
+  client.commandsRun = client.commandsRun or {}
+  client.commandsRun[#client.commandsRun + 1] = { command = command, down = down }
+end
+
+-- A key going down, as the game takes it: the topmost shown frame taking keys (EnableKeyboard, OnKeyDown) gets it
+-- first, with the bare key, and keeps it unless it lets keys through (SetPropagateKeyboardInput(true)); else the key's
+-- binding with the modifiers held ("SHIFT-Q"), or the bare key's when that has none. The binding it ran is the one its
+-- release goes to (FakeGame.keyUp), whatever changes while it's held. Returns the command, or true when a frame kept it.
+function FakeGame.keyDown(client, key)
+  for id = client.nextId, 1, -1 do
+    local f = client.frames[id]
+    if f and f._keyboard and f._scripts.OnKeyDown and f:IsVisible() then
+      client.hardware = (client.hardware or 0) + 1
+      local ok, err = pcall(f._scripts.OnKeyDown, f, key)
+      client.hardware = client.hardware - 1
+      if not ok then error(err, 0) end
+      if f._propagate ~= true then return true end
+    end
+  end
+  local full = FakeGame.fullKey(client, key)
+  local command = client.keyCommand(full) or (full ~= key and client.keyCommand(key)) or nil
+  client.keysDown = client.keysDown or {}
+  client.keysDown[key] = command or false
+  if command then runCommand(client, command, true) end
+  return command
+end
+
+-- The key coming up: its release goes to the command its press ran.
+function FakeGame.keyUp(client, key)
+  local command = client.keysDown and client.keysDown[key]
+  if client.keysDown then client.keysDown[key] = nil end
+  if command then runCommand(client, command, false) end
+  return command
 end
 
 -- Runs a typed slash command (/ff status) through SlashCmdList, as the chat box does; false when unknown.

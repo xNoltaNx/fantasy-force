@@ -20,4 +20,5 @@
   <Binding name="FANTASYFORCE_TAGMENU" category="ADDONS">
     FantasyForce_TagMenu()
   </Binding>
+  <Binding name="CLICK FantasyForceRpPie:LeftButton" category="ADDONS"/>
 </Bindings>

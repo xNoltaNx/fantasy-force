@@ -1,0 +1,256 @@
+-- FantasyForce RP lines, the RP pie: a key of the player's that opens the wheel at the mouse, as Maya's marking menus.
+-- Hold it: the situations fan out round the mouse; move toward one and let go: that situation, exactly as a left-click
+-- on it (its line, its spell out of combat, Shift and Alt as held at the release). Let go in the middle (the dead
+-- zone): nothing, and it closes. A tap (let go within TAP, never out of the middle): it stays open at the mouse, to
+-- click as the icon's wheel; Escape or a click elsewhere closes it. The key again while it's open closes it. No voice
+-- kept yet: the voice wizard's welcome, as the RP icon.
+--
+-- The key has none of its own: the player sets it in the game's Key Bindings window (RP pie, under Fantasy Force) or
+-- the editor's Pie key spot (click, press a key; Escape clears), which sets the same binding (SetBinding, SaveBindings),
+-- out of combat only.
+--
+-- Only the game's secure buttons may cast for an addon, and only from a click or key. So the key is bound straight to
+-- one of ours (Bindings.xml: "CLICK FantasyForceRpPie:LeftButton"), registered for the key going down and coming up.
+-- Its press opens the pie (PostClick). Its release is the click that casts: with useOnKeyDown false the game's secure
+-- template acts on the release, and just before it (PreClick), out of combat, the button is given the picked slice's
+-- cast (RpActions' castLine); after it (PostClick), the slice's line through the wheel's own click, and the cast comes
+-- off again. In a fight nothing secure may change, so the release only speaks, as the wheel's slices do. A fly-out
+-- situation's spells can't be picked in one flick: its release opens the fly-out at the mouse, to click.
+-- Nothing of the game's is written to: our own binding name, our own buttons, and the game's own calls for the key.
+
+local _, ns = ...
+if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.rpActions or not ns.ff or not ns.ffx then return end
+local rp, wheel, A, ff, x = ns.rp, ns.rpWheel, ns.rpActions, ns.ff, ns.ffx
+local ui = ff.ui
+local try, str = ns.try, ns.str
+local num, newFrame = x.num, x.newFrame
+local type, ipairs, pcall = type, ipairs, pcall
+
+-- TAP: a press let go within this (seconds), never out of the middle, leaves the pie open to click.
+local P = { BUTTON = "FantasyForceRpPie", TAP = 0.2 }
+P.COMMAND = "CLICK " .. P.BUTTON .. ":LeftButton"
+ns.rpPie = P
+_G["BINDING_NAME_" .. P.COMMAND] = "RP pie"
+
+P.FIGHT = "Keys can't change in a fight: set the pie key once it's over."
+P.TIP = "Hold it: the pie opens at the mouse. Move toward a situation and let go to say its line; let go in the middle "
+  .. "for nothing. Tap it: the pie stays open to click.\nClick here, then press a key (Escape clears it). It's in the "
+  .. "game's Key Bindings too, under Fantasy Force."
+
+local function inCombat() return try(InCombatLockdown) and true or false end
+local function now() return num(try(GetTime), 0) end
+
+-- -------------------------------------------------------------- the key's button --
+
+-- The secure button the key clicks: made once, out of combat (a fight at load: once it's over). It takes no mouse.
+function P.make()
+  if P.button then return P.button end
+  if inCombat() then return nil end
+  local b = newFrame("Button", P.BUTTON, UIParent, "SecureActionButtonTemplate")
+  if not b then return nil end
+  P.button = b
+  b:SetSize(1, 1)
+  b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
+  b:EnableMouse(false)
+  b:RegisterForClicks("AnyDown", "AnyUp")
+  -- the secure template acts on the release (the picked slice's spell), whatever the game's ActionButtonUseKeyDown
+  b:SetAttribute("useOnKeyDown", false)
+  b:SetScript("PreClick", function(_, _, down) pcall(P.preClick, down) end)
+  b:SetScript("PostClick", function(_, _, down) pcall(P.postClick, down) end)
+  return b
+end
+
+-- What the key's release casts: a macro line (the slices' own, RpActions' castLine), or nothing. Out of combat only.
+function P.setCast(text)
+  local b = P.button
+  if not b or inCombat() or b.castText == text then return end
+  b.castText = text
+  b:SetAttribute("*type1", text and "macro" or nil)
+  b:SetAttribute("*macrotext1", text)
+end
+
+-- Just before the release's click: what it does (P.decide), and the picked slice's cast for the secure template.
+function P.preClick(down)
+  if down then return end
+  local d = P.decide()
+  P.decision = d
+  local s = d and d.slice and d.slice.sit
+  P.setCast(s and not s.flyout and A.castLine(s) or nil)
+end
+
+-- After the click: the press opens the pie; the release does what was decided, and the cast comes off.
+function P.postClick(down)
+  if down then return P.press() end
+  local d = P.decision
+  P.decision = nil
+  P.setCast(nil)
+  P.release(d)
+end
+
+-- ------------------------------------------------------------------ the pie --
+
+-- The key going down: the pie opens at the mouse, held. With it open already, it closes (that press's release does
+-- nothing).
+function P.press()
+  P.state = nil
+  if wheel.isOpen then
+    wheel.close()
+    return
+  end
+  local mx, my = wheel.cursor()
+  wheel.open({ x = mx, y = my }, true)
+  if wheel.isOpen and wheel.held then P.state, P.t0 = "held", now() end
+end
+
+-- What the release does, read where the mouse is now: the slice it's toward ({ slice }), a tap ({ tap = true }), else
+-- it closes ({}). Nil when the press opened nothing (the welcome, the key again) or the pie closed meanwhile.
+function P.decide()
+  local held = P.state == "held"
+  P.state = nil
+  if not (held and wheel.isOpen and wheel.held) then return nil end
+  local i = wheel.aim()
+  if i then return { slice = wheel.slices[i] } end
+  if not wheel.strayed and now() - num(P.t0, 0) < P.TAP then return { tap = true } end
+  return {}
+end
+
+-- The release: the picked slice's left-click (the wheel's own: its line and closing, or its fly-out with the pie open),
+-- or open to click after a tap, or closed.
+function P.release(d)
+  if not d then return end
+  if not (d.slice or d.tap) then return wheel.close() end
+  wheel.letGo()
+  if d.slice then wheel.click(d.slice, "LeftButton") end
+end
+
+-- ------------------------------------------------------------------ the key --
+
+function P.key()
+  local k = try(GetBindingKey, P.COMMAND)
+  return (type(k) == "string" and k ~= "") and k or nil
+end
+
+-- A key as the game names it to players ("Mouse Button 4"); nil for none.
+function P.keyText(key)
+  key = key or P.key()
+  if not key then return nil end
+  local t = try(GetBindingText, key)
+  return (type(t) == "string" and t ~= "") and t or key
+end
+function rp.pieKeyText() return P.keyText() end
+
+-- Sets the pie's key (nil: none), as the game's Key Bindings window does: one key only, saved to the bindings in use.
+-- Returns the line to show: what happened, what the key did before, or why not.
+function P.setKey(key)
+  if inCombat() then return P.FIGHT end
+  if type(SetBinding) ~= "function" then
+    return "This game won't let addons set keys: set RP pie in Key Bindings, under Fantasy Force."
+  end
+  local was = key and str(try(GetBindingAction, key)) or ""
+  for _, k in ipairs({ try(GetBindingKey, P.COMMAND) }) do try(SetBinding, k) end
+  if key then try(SetBinding, key, P.COMMAND) end
+  try(SaveBindings, num(try(GetCurrentBindingSet), 1))
+  if not key then return "No pie key now." end
+  local text = P.keyText(key)
+  if was ~= "" and was ~= P.COMMAND then
+    local name = _G["BINDING_NAME_" .. was]
+    return text .. " was " .. (type(name) == "string" and name or was) .. ": it holds the pie now."
+  end
+  return text .. " holds the pie."
+end
+
+-- ------------------------------------------------------------- the key spot --
+-- In the editor: "Pie key [ Q ]". Click it, press a key (with Shift, Ctrl or Alt if you like, or a mouse's middle or
+-- side button); Escape clears it; a click again stops waiting. Out of combat only.
+
+local LONE = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true,
+  RMETA = true, UNKNOWN = true }
+local MOUSE = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
+
+local function withMods(key)
+  return (try(IsAltKeyDown) and "ALT-" or "") .. (try(IsControlKeyDown) and "CTRL-" or "")
+    .. (try(IsShiftKeyDown) and "SHIFT-" or "") .. key
+end
+
+function rp.pieKeySpot(parent, px, py, width)
+  if P.spot then return P.spot end
+  local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
+  label:SetText("Pie key")
+  local b = ui.button(parent, px + 52, py, num(width, 156) - 52, "None", function() P.toggleListen() end)
+  if not b then return nil end
+  b.label = label
+  ui.tip(b, "Pie key", P.TIP)
+  b:SetScript("OnKeyDown", function(_, key) pcall(P.keyDown, key) end)
+  b:HookScript("OnMouseDown", function(_, button) pcall(P.mouseDown, button) end)
+  b:HookScript("OnShow", function() pcall(P.drawSpot) end)
+  P.spot = b
+  P.drawSpot()
+  return b
+end
+
+-- The spot shows the key (the game's Key Bindings may have changed it), unless it's waiting for one.
+function P.drawSpot()
+  local b = P.spot
+  if b and not P.listening then b:SetText(P.keyText() or "None") end
+end
+
+-- A click on the spot: wait for a key, or stop waiting. In a fight: a plain line why not.
+function P.toggleListen()
+  if P.listening then return P.listen(false) end
+  if inCombat() then return rp.status(P.FIGHT) end
+  P.listen(true)
+end
+
+function P.listen(on)
+  local b = P.spot
+  if not b then return end
+  P.listening = on and true or false
+  try(b.EnableKeyboard, b, P.listening)
+  if P.listening then
+    -- the key is the spot's, not a binding's or the game's Escape (out of combat only, as the game allows)
+    if not inCombat() then try(b.SetPropagateKeyboardInput, b, false) end
+    b:SetText("Press a key")
+    rp.status("Press the key to hold the pie (Escape clears it).")
+  else
+    P.drawSpot()
+  end
+end
+
+function P.keyDown(key)
+  if not P.listening or LONE[key] then return end
+  P.take(key ~= "ESCAPE" and withMods(key) or nil)
+end
+
+function P.mouseDown(button)
+  if P.listening and MOUSE[button] then P.take(withMods(MOUSE[button])) end
+end
+
+function P.take(key)
+  P.listen(false)
+  rp.status(P.setKey(key))
+  P.drawSpot()
+end
+
+-- ------------------------------------------------------------------ events --
+
+function P.event(event)
+  if event == "PLAYER_REGEN_DISABLED" then
+    -- the fight is about to start: the last moment the key's button may change, and the spot stops waiting
+    P.setCast(nil)
+    if P.listening then P.listen(false) end
+  elseif event == "UPDATE_BINDINGS" then
+    P.drawSpot()
+  else
+    P.make()
+  end
+end
+
+P.make()
+local ev = newFrame("Frame")
+if ev then
+  for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS" }) do
+    pcall(ev.RegisterEvent, ev, e)
+  end
+  ev:SetScript("OnEvent", function(_, event) pcall(P.event, event) end)
+end
