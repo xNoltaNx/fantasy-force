@@ -47,9 +47,25 @@ differ; the font's own name and glyphs are the authors'). Checked 16 December 20
 grid from a seed, no real script's letters) are drawn by `tools/make-char-art.mjs`. The hero page also reuses the
 Force Favors moment's glow, rays, ring and twinkle (`Favor*.tga`, above).
 
-The race paintings (`CharLandTroll`, `CharLandOrc`, `CharLandTauren`, `CharLandForsaken`, `CharLandSkyborne`,
-`CharLandNeutral`; 512 x 512, 24-bit) are, for now, stand-ins drawn by `tools/make-char-art.mjs --stand-ins`: simple
-layered landscapes. Each file holds its picture cut to the hero page's art box (392 x 450) and squeezed into
-512 x 512, so the panel shows it whole and in proportion. The painted ones replace them under the same names
-(`python tools/char-painting.py <painting.png> <Race>` cuts and squeezes one), so the addon needs only a `/reload`:
-each wholly original (no Blizzard characters, logos or screenshots); their source and prompts go here when they land.
+The race paintings (512 x 512, 24-bit) are the real places of each race's home, painted in the game's own look:
+
+| File | Place |
+| --- | --- |
+| `CharLandTroll` | Sen'jin Village, Durotar (the troll's default) |
+| `CharLandTrollStranglethorn` | Stranglethorn's troll ruins, near Zul'Gurub (the troll's second place, picked on the hero page) |
+| `CharLandOrc` | Razor Hill, Durotar |
+| `CharLandTauren` | Mulgore and Thunder Bluff |
+| `CharLandForsaken` | Tirisfal Glades (Bandarion Keep) |
+| `CharLandSkyborne` | Zephras Isle |
+| `CharLandNeutral` | The Stonetalon Mountains at dusk (any other race) |
+
+Each was painted by Nano Banana (on the Gemini plan) from the place's own real in-game screenshots (warcraft.wiki.gg's
+and Blizzard's WoW Forever press shots) and the picked painted look, with the place named and this style line:
+"an upscaled, painterly version of a World of Warcraft in-game screenshot of <the place>, in the game's own colours,
+shapes and light: its chunky stylised forms, saturated-but-soft hand-painted textures, <the place's light>. Strong
+atmospheric depth: the far distance fades into pale haze, and only the near ground carries detail. Open, empty ground in
+the middle foreground where a character will stand. No people, no text, no logos (banners plain, no Horde crest). Not
+photographic, not hyper-detailed, no HDR, no glow, no high contrast." No screenshot is in the files themselves. Each file
+holds its picture cut to the hero page's art box (392 x 450) and squeezed into 512 x 512, so the panel shows it whole
+and in proportion (`python tools/char-painting.py <painting.png> <Race>` cuts and squeezes one; replacing one needs a
+`/reload`, a new file a restart). `tools/make-char-art.mjs --stand-ins` would draw its old stand-ins over them.
