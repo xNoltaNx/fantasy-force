@@ -38,10 +38,6 @@ Wz.QUESTIONS = {
     card("Bargain", "Bargain", "cunning", "mystic"), card("Walk", "Walk on", "grim", "cunning") } },
 }
 
--- The races the first screen offers (RpVoices' words), Other for plain words.
-Wz.RACES = { { "troll", "Troll" }, { "orc", "Orc" }, { "tauren", "Tauren" }, { "undead", "Forsaken" }, { "skyborne", "Skyborne" },
-  { "plain", "Other" } }
-
 -- The voice four answers give (answers[q]: the card picked, 1 to 4): the most points; among the tied, the latest
 -- answer's main voice, then its second, going back; then the voices' own order.
 function Wz.score(answers)
@@ -196,20 +192,6 @@ function Wz.make()
   Wz.title = heading(f, 28)
   Wz.title:SetPoint("TOP", f, "TOP", 0, -34)
 
-  -- your race
-  Wz.raceButtons = {}
-  local rw, rg = 88, 6
-  local rx = (Wz.W - (#Wz.RACES * rw + (#Wz.RACES - 1) * rg)) / 2
-  for i, r in ipairs(Wz.RACES) do
-    local b = chip(f, rw, 44, r[2], function(self) Wz.pickRace(self.race) end)
-    if b then
-      b.race = r[1]
-      eased(b, "TOPLEFT", rx + (i - 1) * (rw + rg), -170, 0)
-      Wz.raceButtons[#Wz.raceButtons + 1] = b
-      Wz.moving[#Wz.moving + 1] = b
-    end
-  end
-
   -- a question's cards: the painting in a gold edge, its name under it
   Wz.cards = {}
   local cx = (Wz.W - (4 * Wz.CARD_W + 3 * Wz.CARD_GAP)) / 2
@@ -351,20 +333,14 @@ end
 function Wz.go(screen)
   Wz.screen = screen
   local r = Wz.result
-  local isRace, isResult = screen == "race", screen == "result"
+  local isResult = screen == "result"
   local q = type(screen) == "number" and Wz.QUESTIONS[screen]
-  showAll(Wz.raceButtons, isRace)
   showAll(Wz.cards, q and true or false)
   showAll(Wz.dots, q and true or false)
   showAll(r.voices, isResult)
   if isResult then r.frame:Show() r.side:Show() else r.frame:Hide() r.side:Hide() end
   hideTooltip()
-  if isRace then
-    Wz.title:SetText("Your race")
-    Wz.title:Show()
-    for _, b in ipairs(Wz.raceButtons) do pick(b, b.race == Wz.race) end
-    restart(Wz.raceButtons, Wz.EASE_SPREAD * 0.6)
-  elseif q then
+  if q then
     Wz.title:SetText(q.title)
     Wz.title:Show()
     for i, c in ipairs(Wz.cards) do
@@ -405,12 +381,6 @@ function Wz.drawResult()
   end
 end
 
-function Wz.pickRace(race)
-  Wz.race = V.WORDS[race] and race or "plain"
-  Wz.answers = {}
-  Wz.go(1)
-end
-
 function Wz.answer(i)
   local q = Wz.screen
   if type(q) ~= "number" or not Wz.QUESTIONS[q].cards[i] then return end
@@ -429,7 +399,7 @@ end
 
 function Wz.again()
   Wz.answers = {}
-  Wz.go("race")
+  Wz.go(1)
 end
 
 -- Keep: the voice and race saved for this character; the wizard closes (and the wheel opens when it was the first
@@ -437,7 +407,7 @@ end
 function Wz.keep()
   local thenDo = Wz.thenDo
   Wz.kept, Wz.thenDo = true, nil
-  rp.setVoice(Wz.voice, Wz.race)
+  rp.setVoice(Wz.voice)
   Wz.frame:Hide()
   if thenDo then pcall(thenDo) end
 end
@@ -456,7 +426,7 @@ function Wz.open(thenDo)
   Wz.race = rp.who().race
   Wz.answers, Wz.voice = {}, nil
   f:Show()
-  Wz.go("race")
+  Wz.go(1)
   return nil
 end
 

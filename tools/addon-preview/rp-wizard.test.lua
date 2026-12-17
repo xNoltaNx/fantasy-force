@@ -51,6 +51,11 @@ local function press(c, f, button)
   if f._scripts.OnMouseUp then f._scripts.OnMouseUp(f, button or "LeftButton") end
   FakeGame.click(c, f, button or "LeftButton")
 end
+-- a card clicked, and the time it takes to flash and the next screen to ease in
+local function answer(c, card)
+  press(c, card)
+  tick(c, 0.9)
+end
 local function words(n) -- a label's words
   local k = 0
   for _ in tostring(n):gmatch("%S+") do k = k + 1 end
@@ -112,18 +117,10 @@ do
   local f = Z.env.FantasyForceRpVoice
   check(shown(f), "the first open of the wheel opens the wizard")
   check(not Z.ns.rpWheel.shown(), "and not the wheel")
-  check(Wz.screen == "race", "it starts at your race")
-  local picked
-  for _, b in ipairs(Wz.raceButtons) do
-    check(words(b.label._text) <= 3, "a race in a word or two: " .. b.label._text)
-    if b.picked then picked = b end
-  end
-  check(#Wz.raceButtons == 6 and picked and picked.race == "troll", "six races, yours picked: " .. tostring(picked and picked.race))
-  check(Wz.title._text == "Your race", "headed in two words: " .. tostring(Wz.title._text))
-
-  -- a race: the first question, its cards easing in
-  press(Z, picked)
-  check(Wz.screen == 1 and Wz.title._text == Wz.QUESTIONS[1].title, "then the first question")
+  -- no race to pick: the game knows it (UnitRace), so the first screen is the first question
+  check(Wz.screen == 1 and Wz.title._text == Wz.QUESTIONS[1].title, "it opens on the first question: " .. tostring(Wz.screen))
+  check(Wz.race == "troll", "your race from the game: " .. tostring(Wz.race))
+  check(Wz.raceButtons == nil and Wz.pickRace == nil, "no race screen")
   check(#Wz.cards == 4, "four cards")
   for i, c in ipairs(Wz.cards) do
     check(shown(c) and c.art._texture == Wz.QUESTIONS[1].cards[i].art, "card " .. i .. " shows its picture")
@@ -179,7 +176,7 @@ do
   -- Keep: saved for this character, the wheel opens
   press(Z, r.keep)
   local saved = Z.env.FantasyForceCharDB.rpVoice
-  check(saved and saved.voice == "grim" and saved.race == "troll", "Keep saves the voice and race for this character")
+  check(saved and saved.voice == "grim" and saved.race == nil, "Keep saves the voice for this character")
   check(not shown(f) and Z.ns.rpWheel.shown(), "the wizard closes and the wheel opens")
   check(Z.ns.rp.who().voice == "grim", "your lines are Grim's now")
   local hello = Z.ns.RpLines.find(Z.ns.rp.list(), "hello")
@@ -195,40 +192,58 @@ do
   tick(Z, 0.3)
 end
 
--- ----------------------------------------------- /rp voice, again, a race --
+-- ------------------------------------------- /rp voice, again, Try again --
+-- An orc whose save still holds a race picked on the old race screen (a troll's): the game's race wins.
 do
-  slash(Z, "/rp voice")
-  local f = Z.env.FantasyForceRpVoice
-  check(shown(f) and Wz.screen == "race", "/rp voice opens it again, at your race")
-  local picked
-  for _, b in ipairs(Wz.raceButtons) do if b.picked then picked = b end end
-  check(picked.race == "troll", "the race you kept, picked")
-  local orc
-  for _, b in ipairs(Wz.raceButtons) do if b.race == "orc" then orc = b end end
-  press(Z, orc)
-  for _ = 1, 4 do press(Z, Wz.cards[2]) end
-  check(Wz.screen == "result", "four answers: the result")
-  local v = Wz.voice
+  local O = mk("Grukka Stonefist", { "Orc", "Orc" }, { charDB = { rpWizardSeen = true, rpVoice = { voice = "jovial", race = "troll" } } })
+  local Ow = O.ns.rpWizard
+  check(O.ns.rp.who().race == "orc", "your lines are in your own race's words, whatever an old save says: " .. tostring(O.ns.rp.who().race))
+  slash(O, "/rp voice")
+  local f = O.env.FantasyForceRpVoice
+  check(shown(f) and Ow.screen == 1, "/rp voice opens it again, on the first question")
+  check(Ow.race == "orc", "for your race: " .. tostring(Ow.race))
+  for q = 1, 4 do answer(O, Ow.cards[2]) end
+  check(Ow.screen == "result", "four answers: the result")
+  local v = Ow.voice
   -- the samples in an orc's words: an orc's lines made for that voice
-  local made = V.build({ voice = v, race = "orc", strength = "light", class = "MAGE", raceName = "Troll" })
+  local made = V.build({ voice = v, race = "orc", strength = "light", class = "MAGE", raceName = "Orc" })
   local all = {}
   for _, s in ipairs(made) do for _, l in ipairs(s.lines) do all[l.text] = true end end
   for i = 1, 2 do
-    local plain = Wz.result.samples[i]._text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local plain = Ow.result.samples[i]._text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     local found = false
     for t in pairs(all) do if plain:find(t, 1, true) then found = true end end
     check(found, "sample " .. i .. " is one of the voice's lines in an orc's words: " .. plain)
   end
-  -- Try again: back to the start
-  press(Z, Wz.result.again)
-  check(Wz.screen == "race", "Try again starts over")
-  press(Z, orc)
-  for _ = 1, 4 do press(Z, Wz.cards[3]) end
-  local v2 = Wz.voice
-  press(Z, Wz.result.keep)
-  check(Z.env.FantasyForceCharDB.rpVoice.voice == v2 and Z.env.FantasyForceCharDB.rpVoice.race == "orc", "kept: an orc's voice")
-  check(Z.ns.rp.who().race == "orc" and Z.ns.rp.who().voice == v2, "your lines take an orc's words")
-  check(not Z.ns.rpWheel.shown(), "/rp voice's Keep opens no wheel")
+  -- Try again: back to the first question, the answers gone
+  press(O, Ow.result.again)
+  check(Ow.screen == 1 and Ow.title._text == Ow.QUESTIONS[1].title, "Try again goes back to the first question: " .. tostring(Ow.screen))
+  check(next(Ow.answers) == nil, "with no answers kept")
+  tick(O, 0.6)
+  for _ = 1, 4 do answer(O, Ow.cards[3]) end
+  check(Ow.screen == "result", "four new answers: the result")
+  local v2 = Ow.voice
+  press(O, Ow.result.keep)
+  local saved = O.env.FantasyForceCharDB.rpVoice
+  check(saved.voice == v2 and saved.race == nil, "Keep saves the voice, and no race (the game has it)")
+  check(not shown(f), "Keep closes the wizard")
+  check(O.ns.rp.who().race == "orc" and O.ns.rp.who().voice == v2, "your lines: that voice, an orc's words")
+  check(not O.ns.rpWheel.shown(), "/rp voice's Keep opens no wheel")
+end
+
+-- --------------------------------------------------- the race from the game --
+-- UnitRace's file name, else its name: the five races with their own words; any other takes the plain words, and
+-- nothing says so.
+do
+  for _, t in ipairs({ { { "Undead", "Scourge" }, "undead" }, { { "Tauren", "Tauren" }, "tauren" }, { { "Skyborne", "Skyborne" }, "skyborne" },
+    { { "Troll", "Troll" }, "troll" }, { { "Night Elf", "NightElf" }, "plain" }, { { "Goblin", "Goblin" }, "plain" },
+    { { "", "" }, "plain" } }) do
+    local c = mk("Someone", t[1], { charDB = { rpWizardSeen = true } })
+    local printed = #c.chat
+    slash(c, "/rp voice")
+    check(c.ns.rpWizard.screen == 1 and c.ns.rpWizard.race == t[2], t[1][2] .. " takes " .. t[2] .. "'s words: " .. tostring(c.ns.rpWizard.race))
+    check(#c.chat == printed, t[1][2] .. ": nothing printed: " .. tostring(c.chat[#c.chat]))
+  end
 end
 
 -- ---------------------------------------------------- closed without Keep --
@@ -250,7 +265,7 @@ do
   check(p.voiceButton and p.voiceButton:GetText() == "Voice: " .. V.voice(V.DEFAULT).name, "the editor names your voice: " ..
     tostring(p.voiceButton and p.voiceButton:GetText()))
   press(K, p.voiceButton)
-  check(shown(K.env.FantasyForceRpVoice) and K.ns.rpWizard.screen == "race", "its Voice button opens the wizard")
+  check(shown(K.env.FantasyForceRpVoice) and K.ns.rpWizard.screen == 1, "its Voice button opens the wizard")
   K.env.FantasyForceRpVoice:Hide()
 
   -- per character: another character on the same account gets its own first open
@@ -266,11 +281,8 @@ do
   local H = mk("Brightly Human", { "Human", "Human" })
   slash(H, "/rp voice")
   local Hw = H.ns.rpWizard
-  local picked
-  for _, b in ipairs(Hw.raceButtons) do if b.picked then picked = b end end
-  check(picked and picked.race == "plain", "a race without an accent: Other picked")
-  press(H, picked)
-  for _ = 1, 4 do press(H, Hw.cards[1]) end
+  check(Hw.race == "plain", "a race without an accent: the plain words")
+  for _ = 1, 4 do answer(H, Hw.cards[1]) end
   check(Hw.screen == "result", "the result")
   check(not shown(Hw.result.strength.buttons[1]), "no Light or Thick without an accent")
   check(#FakeGame.tainted(H) == 0 and #FakeGame.tainted(Z) == 0, "nothing of the game's touched")

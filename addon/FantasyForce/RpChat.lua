@@ -24,27 +24,26 @@ ns.rp = rp
 -- --------------------------------------------------------------- sending --
 
 -- Who your lines are made for (RpLines' who): the voice you kept in the voice wizard (FantasyForceCharDB.rpVoice:
--- { voice, race }, for this character), else the default; the race you picked there, else yours; the accent's
--- strength (the accent's own Light or Thick); and your class.
+-- { voice }, for this character), else the default; your race, from the game (a race an older save holds is
+-- passed over); the accent's strength (the accent's own Light or Thick); and your class.
 function rp.who()
   local c = rp.charDB()
   local name, file = try(UnitRace, "player")
   local _, class = try(UnitClass, "player")
   local saved = type(c.rpVoice) == "table" and c.rpVoice or {}
-  local race = V.WORDS[saved.race] and saved.race or V.raceOf(file, name)
-  return R.who({ voice = saved.voice, race = race, strength = c.strength, class = class, raceName = name })
+  return R.who({ voice = saved.voice, race = V.raceOf(file, name), strength = c.strength, class = class, raceName = name })
 end
 
--- Your race's name from the game ("Troll", "Human"), for the wizard's first screen.
+-- Your race's name from the game ("Troll", "Human"): a plain race's own word for {race}.
 function rp.raceName()
   local name = try(UnitRace, "player")
   return str(name)
 end
 
--- Keeps a voice and race for this character (the wizard's Keep): your lines are theirs from now on.
-function rp.setVoice(voice, race)
+-- Keeps a voice for this character (the wizard's Keep): your lines are its from now on.
+function rp.setVoice(voice)
   local c = rp.charDB()
-  c.rpVoice = { voice = V.voice(voice) and voice or V.DEFAULT, race = V.WORDS[race] and race or nil }
+  c.rpVoice = { voice = V.voice(voice) and voice or V.DEFAULT }
   c.rpWizardSeen = true
   rp.changed()
 end
