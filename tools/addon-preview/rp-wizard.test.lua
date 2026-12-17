@@ -1,8 +1,8 @@
 -- The voice wizard (RpWizard.lua) on pretend characters (run by kos.test.ts): four questions of four picture cards
 -- (your race the game's, never asked; a card's line under the mouse, the voice so far after each answer), then your
 -- voice: its name over its portrait, two of its lines in your race's words, Light or Thick, Keep, Try again and every
--- voice in a row. It opens the first time a character opens the wheel, and again from the editor or /rp voice; what
--- you keep is saved for that character.
+-- voice in a row. Until a character keeps a voice, pressing the RP icon opens it on its welcome; the editor's Voice
+-- button and /rp voice open it on the first question; what you keep is saved for that character.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -398,18 +398,20 @@ do
 end
 
 -- ---------------------------------------------------- closed without Keep --
--- The first time, closed: it doesn't come back by itself; the default voice stays.
+-- Closed without Keep: nothing kept, the next press of the icon opens the welcome again; the editor's Voice button
+-- still opens the wizard straight on question 1, and another character on the same account gets their own welcome too.
 do
   local K = mk("Kettle Brewgut", { "Troll", "Troll" })
   slash(K, "/rp")
   press(K, K.env.FantasyForceRpIcon)
-  check(shown(K.env.FantasyForceRpVoice), "a new character: the wizard")
+  check(shown(K.env.FantasyForceRpVoice) and K.ns.rpWizard.screen == "welcome", "a new character: the wizard's welcome")
   K.env.FantasyForceRpVoice:Hide()
-  check(K.env.FantasyForceCharDB.rpWizardSeen == true and K.env.FantasyForceCharDB.rpVoice == nil, "closed: seen, nothing kept")
+  check(K.env.FantasyForceCharDB.rpVoice == nil, "closed: nothing kept")
   press(K, K.env.FantasyForceRpIcon)
-  check(K.ns.rpWheel.shown() and not shown(K.env.FantasyForceRpVoice), "the next open is the wheel")
+  check(shown(K.env.FantasyForceRpVoice) and K.ns.rpWizard.screen == "welcome" and not K.ns.rpWheel.shown(),
+    "the next press opens the welcome again, never the wheel")
   check(K.ns.rp.who().voice == V.DEFAULT, "with the default voice")
-  K.ns.rpWheel.close(true)
+  K.env.FantasyForceRpVoice:Hide()
   -- the editor's Voice button names your voice and opens the wizard
   slash(K, "/rp edit")
   local p = K.ns.rp.edit
@@ -419,11 +421,11 @@ do
   check(shown(K.env.FantasyForceRpVoice) and K.ns.rpWizard.screen == 1, "its Voice button opens the wizard")
   K.env.FantasyForceRpVoice:Hide()
 
-  -- per character: another character on the same account gets its own first open
+  -- per character: another character on the same account gets their own welcome too
   local Alt = mk("Vol Alt", { "Troll", "Troll" }, { db = K.db() })
   slash(Alt, "/rp")
   press(Alt, Alt.env.FantasyForceRpIcon)
-  check(shown(Alt.env.FantasyForceRpVoice), "another character: their own first open")
+  check(shown(Alt.env.FantasyForceRpVoice) and Alt.ns.rpWizard.screen == "welcome", "another character: their own welcome")
   Alt.env.FantasyForceRpVoice:Hide()
 end
 

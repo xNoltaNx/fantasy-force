@@ -55,7 +55,7 @@ const RP = `
   client.env.UnitClass = function() return "Mage", "MAGE" end -- (the preview's player is a hunter)
   panel.frame:Hide()
   local rp, W = client.ns.rp, client.ns.rpWheel
-  rp.charDB().rpWizardSeen = true -- the wheel opens (the voice wizard has its own scenes)
+  rp.charDB().rpVoice = { voice = "jovial" } -- the wheel opens (the voice wizard has its own scenes)
   rp.showIcon(true)
   local UI = client.env.UIParent
   function P.crop(frames, pad, right)
@@ -365,11 +365,11 @@ const RP_WIZ_CLIP_FRAME = `
   P.update(1 / c.fps)
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
-// The wizard's welcome: the wheel's first open for a character with no voice (rp.firstWizard), let settle, cropped round
-// its window. P.settle(sec) runs that long at 60 frames a second.
+// The wizard's welcome: opening the wheel with no voice kept (rp.firstWizard), let settle, cropped round its window.
+// P.settle(sec) runs that long at 60 frames a second.
 const RP_WEL = RP + `
   local Wz = client.ns.rpWizard
-  rp.charDB().rpWizardSeen = nil
+  rp.charDB().rpVoice = nil
   function P.settle(sec) for _ = 1, math.floor((sec or 1.25) * 60 + 0.5) do P.update(1 / 60) end end
   W.open()
   P.settle(5)
@@ -386,12 +386,11 @@ const rpWelHover = (voice) => RP_WEL + `
     end
   end
 `;
-// The player's path, four stills at one crop (round the icon, its open wheel and the window): 1 the icon pressed, nothing
-// open yet; 2 the welcome, the mouse on its red button; 3 question 1 after it, the mouse on the window's X; 4 closed,
-// the wheel again: its Find your voice slot under the mouse, with its tooltip.
+// The player's path, three stills at one crop (round the icon, its open wheel and the window): 1 the icon pressed,
+// nothing open yet; 2 the welcome, the mouse on its red button; 3 question 1 after it, the mouse on the window's X.
 const RP_PATH = RP + `
   local Wz = client.ns.rpWizard
-  rp.charDB().rpWizardSeen = nil
+  rp.charDB().rpVoice = nil
   function P.settle(sec) for _ = 1, math.floor((sec or 1.25) * 60 + 0.5) do P.update(1 / 60) end end
   local win = Wz.make()
   local cx, cy = W.icon:GetCenter()
@@ -413,23 +412,12 @@ const RP_PATH_3 = RP_PATH_2 + `
   P.settle(1.5)
   P.at(Wz.view.close, 0, 2)
 `;
-const RP_PATH_4 = RP_PATH_3 + `
-  win:Hide()
-  W.open()
-  P.settle(0.6)
-  local spot
-  for _, b in ipairs(W.slices) do if b.sit and b.sit.voiceSpot then spot = b end end
-  spot._scripts.OnEnter(spot)
-  P.settle(0.3)
-  P.at(spot)
-  _G.SCENE_TIP = true
-`;
-// The first open, at real speed (30 frames a second): the icon is pressed and the welcome opens like a moment; at rest
+// The welcome at real speed (30 frames a second): the icon is pressed and the welcome opens like a moment; at rest
 // the embers rise and the button's glow breathes; the mouse goes to Grim, who glints and says a line.
 const RP_WEL_FPS = 30;
 const RP_WEL_CLIP_SETUP = RP + `
   local Wz = client.ns.rpWizard
-  rp.charDB().rpWizardSeen = nil
+  rp.charDB().rpVoice = nil
   local function settle() for _ = 1, 300 do P.update(1 / 60) end end
   W.open()
   settle()
@@ -438,7 +426,7 @@ const RP_WEL_CLIP_SETUP = RP + `
   local fx, fy = face:GetCenter()
   local gx, gy = Wz.welcome.go:GetCenter()
   Wz.frame:Hide()
-  rp.charDB().rpWizardSeen = nil
+  rp.charDB().rpVoice = nil
   Wz.used, Wz.pools = {}, {}
   client.env.GameTooltip:Hide()
   P.crop({ Wz.frame }, 34)
@@ -536,5 +524,4 @@ export const SCENES = {
   'rp-path-1': ['/ff bank', RP_PATH + 'P.at(W.icon, 4, 4)', 'P.rpCrop'],
   'rp-path-2': ['/ff bank', RP_PATH_2, 'P.rpCrop'],
   'rp-path-3': ['/ff bank', RP_PATH_3, 'P.rpCrop'],
-  'rp-path-4': ['/ff bank', RP_PATH_4, 'P.rpCrop'],
 };

@@ -1,8 +1,8 @@
--- The voice wizard's welcome (RpWizard.lua), on pretend characters (run by kos.test.ts): the first time a character
--- opens the wheel, a welcome comes before the four questions. A painted Horde gathering place eases and drifts in,
--- embers rise off its fire, your name and race crest arrive, the seven voices flip into their slots one by one, and the
--- glue screens' red button (its glow breathing) goes on to the first question; Later closes it and opens the wheel.
--- Until a voice is kept, the wheel itself has a way back: a "Find your voice" slot that opens the welcome.
+-- The voice wizard's welcome (RpWizard.lua), on pretend characters (run by kos.test.ts): until a character keeps a
+-- voice, pressing the RP icon opens a welcome before the four questions, every time. A painted Horde gathering place
+-- eases and drifts in, embers rise off its fire, your name and race crest arrive, the seven voices flip into their
+-- slots one by one, and the glue screens' red button (its glow breathing) goes on to the first question; Later closes
+-- it (as its X and Escape do) without opening the wheel. After Keep, the wheel opens with only situations.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -90,61 +90,64 @@ do
   f:Hide()
 end
 
--- the wheel's "Find your voice" slot, when it's up (nil when not)
-local function spotOf(c)
-  for _, b in ipairs(c.ns.rpWheel.slices or {}) do
-    if b.sit and b.sit.voiceSpot and shown(b) then return b end
+-- checks that an open wheel holds only situations, with no "Find your voice" slot anywhere
+local function onlySituations(c, label)
+  local W = c.ns.rpWheel
+  check(c.ns.rp.voiceSpot == nil and W.SPOT_GLOW == nil, label .. ": no voiceSpot or SPOT_GLOW")
+  check(#W.list == #c.ns.rp.list(), label .. ": only situations (" .. #W.list .. " vs " .. #c.ns.rp.list() .. ")")
+  for _, b in ipairs(W.slices or {}) do
+    if b.sit then
+      check(not b.sit.voiceSpot and b.sit.key ~= "findvoice" and b.sit.label ~= "Find your voice",
+        label .. ": no Find your voice slot: " .. tostring(b.sit.label))
+    end
   end
 end
-local function openWheel(c)
-  c.ns.rpWheel.open()
-  tick(c, 0.5)
-end
 
--- ------------------------------------------------------------------- Later --
--- Later closes it as the window's X does (it won't open by itself again; the default voice stays), and opens the wheel.
+-- ----------------------------------------- until a voice is kept, and Later --
+-- With no voice kept, every icon press opens the welcome and never the wheel — after Later, after X, after Escape,
+-- and even if an older save has rpWizardSeen. Later just closes it. After Keep, the wheel opens with only situations.
 do
   local K = mk("Kettle Brewgut", { "Troll", "Troll" })
   local Wz, V = K.ns.rpWizard, K.ns.RpVoices
+  local c = K.env.FantasyForceCharDB
   slash(K, "/rp")
   press(K, K.env.FantasyForceRpIcon)
   tick(K, 4)
-  check(Wz.screen == "welcome", "a new character: the welcome")
+  check(Wz.screen == "welcome" and not K.ns.rpWheel.shown(), "a new character: the welcome, no wheel")
+  -- Later: closes without opening the wheel
   press(K, Wz.welcome.later)
-  local c = K.env.FantasyForceCharDB
   check(not shown(K.env.FantasyForceRpVoice), "Later closes it")
-  check(c.rpWizardSeen == true and c.rpVoice == nil, "as closing does: seen, nothing kept")
-  check(K.ns.rp.who().voice == V.DEFAULT, "the default voice")
-  check(K.ns.rpWheel.shown(), "and the wheel opens")
-  tick(K, 0.5)
-  -- until a voice is kept, the wheel has a way back: its Find your voice slot, in the wheel's own look
-  local spot = spotOf(K)
-  check(spot, "the wheel's Find your voice slot, after Later")
-  check(spot.sit.label == "Find your voice", "named: " .. tostring(spot.sit.label))
-  check(spot.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\" .. V.voice(V.DEFAULT).art, "wearing your voice's portrait: " ..
-    tostring(spot.icon._texture))
-  check(spot.glow:GetAlpha() > 0.3, "glowing gold, the mouse not on it: " .. spot.glow:GetAlpha())
-  K.ns.rpWheel.close(true)
-  tick(K, 0.3)
-  -- the next open is the wheel, never the welcome by itself, and the slot is still there
+  check(not K.ns.rpWheel.shown(), "Later does not open the wheel")
+  check(c.rpVoice == nil and K.ns.rp.who().voice == V.DEFAULT, "nothing kept: the default voice")
+  -- next icon press after Later: the welcome again, no wheel
   press(K, K.env.FantasyForceRpIcon)
-  tick(K, 0.5)
-  check(K.ns.rpWheel.shown() and not shown(K.env.FantasyForceRpVoice), "the next open is the wheel")
-  spot = spotOf(K)
-  check(spot, "still with its Find your voice slot")
-  -- the slot: the welcome (no question yet); the wheel closes
-  press(K, spot)
-  check(shown(K.env.FantasyForceRpVoice) and Wz.screen == "welcome", "the slot opens the welcome: " .. tostring(Wz.screen))
-  check(not K.ns.rpWheel.shown(), "and the wheel closes")
-  -- closed with its X: the slot stays
-  K.env.FantasyForceRpVoice:Hide()
-  openWheel(K)
-  check(spotOf(K), "closed, the slot stays")
-  -- through to Keep: the wheel opens, the slot gone
-  press(K, spotOf(K))
+  check(shown(K.env.FantasyForceRpVoice) and Wz.screen == "welcome" and not K.ns.rpWheel.shown(),
+    "after Later, the icon opens the welcome again")
+  -- closed with X: no wheel, and the next press brings the welcome back
+  press(K, Wz.view.close)
+  check(not shown(K.env.FantasyForceRpVoice) and not K.ns.rpWheel.shown(), "X closes without opening the wheel")
+  press(K, K.env.FantasyForceRpIcon)
+  check(shown(K.env.FantasyForceRpVoice) and Wz.screen == "welcome" and not K.ns.rpWheel.shown(),
+    "after X, the icon opens the welcome again")
+  -- closed with Escape: no wheel, and the next press brings the welcome back
+  check(FakeGame.pressEscape(K), "Escape is taken by the welcome")
+  check(not shown(K.env.FantasyForceRpVoice) and not K.ns.rpWheel.shown(), "Escape closes without opening the wheel")
+  -- even an older save with rpWizardSeen still gets the welcome when no voice is kept
+  c.rpWizardSeen = true
+  press(K, K.env.FantasyForceRpIcon)
+  check(shown(K.env.FantasyForceRpVoice) and Wz.screen == "welcome" and not K.ns.rpWheel.shown(),
+    "after Escape (and with rpWizardSeen), the icon opens the welcome again")
+  -- right-click on the icon still opens the editor, unchanged
+  press(K, Wz.welcome.later)
+  press(K, K.env.FantasyForceRpIcon, "RightButton")
+  check(shown(K.ns.rp.edit and K.ns.rp.edit.frame) and not shown(K.env.FantasyForceRpVoice),
+    "right-click still opens the editor")
+  K.ns.rp.edit.frame:Hide()
+  -- through to Keep: the wheel opens with only situations
+  press(K, K.env.FantasyForceRpIcon)
   tick(K, 4)
   press(K, Wz.welcome.go)
-  for _ = 1, 60 do if Wz.screen == 1 then break end tick(K, 1 / 60) end
+  check(reach(K, Wz, 1), "Find my voice goes to question 1")
   for _ = 1, 4 do
     press(K, Wz.cards[1])
     tick(K, 0.9)
@@ -154,11 +157,14 @@ do
   check(c.rpVoice and c.rpVoice.voice == Wz.voice, "Keep keeps the voice")
   check(K.ns.rpWheel.shown(), "the wheel opens after Keep")
   tick(K, 0.5)
-  check(not spotOf(K), "and its Find your voice slot is gone")
+  onlySituations(K, "after Keep")
   K.ns.rpWheel.close(true)
   tick(K, 0.3)
-  openWheel(K)
-  check(not spotOf(K), "for good")
+  -- next icon press after Keep: opens the wheel directly, still only situations
+  press(K, K.env.FantasyForceRpIcon)
+  tick(K, 0.5)
+  check(K.ns.rpWheel.shown() and not shown(K.env.FantasyForceRpVoice), "after Keep, the icon opens the wheel")
+  onlySituations(K, "on later opens")
   K.ns.rpWheel.close(true)
 end
 
@@ -305,7 +311,7 @@ do
 end
 
 -- ------------------------------------------------- nothing of the game's --
--- The welcome, its voices' lines, the red button, Later and the wheel's slot: no global of the game's written, nothing
+-- The welcome, its voices' lines, the red button, Later, X and Escape: no global of the game's written, nothing
 -- tainted.
 do
   local B = mk("Vol Brightspear", { "Troll", "Troll" })
@@ -317,8 +323,11 @@ do
   tick(B, 4)
   for _, b in ipairs(Bw.welcome.faces) do b._scripts.OnEnter(b) tick(B, 0.2) b._scripts.OnLeave(b) end
   press(B, Bw.welcome.later)
-  tick(B, 0.5)
-  press(B, spotOf(B))
+  press(B, B.env.FantasyForceRpIcon)
+  press(B, Bw.view.close)
+  press(B, B.env.FantasyForceRpIcon)
+  FakeGame.pressEscape(B)
+  press(B, B.env.FantasyForceRpIcon)
   tick(B, 4)
   press(B, Bw.welcome.go)
   tick(B, 1)

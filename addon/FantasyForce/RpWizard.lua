@@ -4,11 +4,11 @@
 -- asking, and you hear the voice as you pick: a card under the mouse says a line in the voice it leans to most, and
 -- after each answer a line in the voice leading so far shows along the foot (real lines, in your race's words).
 --
--- It opens the first time a character opens the wheel (no voice kept and never closed) on a welcome before the
--- questions (the welcome, below), and again from the wheel's Find your voice slot (there till a voice is kept); the
--- editor's Voice button and /rp voice go straight to the first question. Keep saves the voice for this character
--- (FantasyForceCharDB.rpVoice); closing without it, or the welcome's Later, keeps the default voice and doesn't open by
--- itself again. The voices, their lines and the race words are RpVoices.lua's.
+-- Until a character keeps a voice (FantasyForceCharDB.rpVoice), pressing the RP icon opens the wizard on a welcome
+-- before the questions (the welcome, below) every time; the editor's Voice button and /rp voice go straight to the
+-- first question. Keep saves the voice for this character and opens the wheel; closing without it (its X, Escape, or
+-- the welcome's Later) just closes the wizard, and the next press of the icon brings the welcome back. The voices,
+-- their lines and the race words are RpVoices.lua's.
 --
 -- It wears the game's own frames (the Director's pick, 17 Dec, over a frameless cinematic look): a gold-edged stone
 -- window under a header plate, framed cards on plaques, a card's line in the game's chat bubble, the result's lines on
@@ -612,11 +612,11 @@ local function card3x4(view, i, x, y, w, artH)
 end
 
 -- ------------------------------------------------------------- the welcome --
--- The first open's welcome, before any question (the Director, 17 Dec: "an exciting jumping off point to picking your
--- character with nice art and animation"): a painting of a Horde gathering place (the Crossroads at dusk, travellers
--- round its fire: Media/RpWelcome) in a gold edge; your name and race crest (the game's, never asked); the seven
--- voices in action-button slots on its ground, each saying a line in its voice under the mouse; what RP lines does,
--- in two lines; the glue screens' red button into the first question, and a quiet Later.
+-- The welcome, before any question (until a voice is kept; the Director, 17 Dec: "an exciting jumping off point to
+-- picking your character with nice art and animation"): a painting of a Horde gathering place (the Crossroads at dusk,
+-- travellers round its fire: Media/RpWelcome) in a gold edge; your name and race crest (the game's, never asked); the
+-- seven voices in action-button slots on its ground, each saying a line in its voice under the mouse; what RP lines
+-- does, in two lines; the glue screens' red button into the first question, and a quiet Later.
 -- It opens like a moment (WELCOME's times, in seconds from the open): the painting fades in as it drifts into place
 -- and embers start rising off its fire; the crest arrives with the cooldown flare, then your name; the voices flip
 -- into their slots one by one, each landing with a glint; then the words and the button. While it's open the embers
@@ -1260,8 +1260,7 @@ function Wz.again()
   Wz.go(1)
 end
 
--- Keep: the voice saved for this character; the wizard closes (and the wheel opens when it was the first open that
--- brought it up).
+-- Keep: the voice saved for this character; the wizard closes (and the wheel opens when the icon brought it up).
 function Wz.keep()
   local thenDo = Wz.thenDo
   Wz.kept, Wz.thenDo = true, nil
@@ -1270,9 +1269,8 @@ function Wz.keep()
   if thenDo then pcall(thenDo) end
 end
 
--- The window closed, kept or not: it doesn't open by itself again; nothing left moving.
+-- The window closed, kept or not: nothing left moving.
 function Wz.closed()
-  rp.charDB().rpWizardSeen = true
   Wz.thenDo, Wz.pending, Wz.awake = nil, nil, false
   if Wz.frame then Wz.frame:SetScript("OnUpdate", nil) end
 end
@@ -1286,16 +1284,13 @@ function Wz.begin()
   Wz.wake()
 end
 
--- The welcome's Later: closed as the window's X closes it (it won't open by itself again; the default voice stays),
--- then the wheel opens when the wheel brought it up.
+-- The welcome's Later: closes the wizard, the same as its X and Escape; the next press of the icon brings it back.
 function Wz.later()
-  local thenDo = Wz.thenDo
   Wz.frame:Hide()
-  if thenDo then pcall(thenDo) end
 end
 
--- Opens the wizard for your race (the game's): on its welcome, else on the first question. thenDo: run after Keep (and
--- the welcome's Later). Nil, or the line to print.
+-- Opens the wizard for your race (the game's): on its welcome, else on the first question. thenDo: run after Keep.
+-- Nil, or the line to print.
 function Wz.open(thenDo, welcome)
   local f = Wz.make()
   if not f then return "the voice wizard can't be made here." end
@@ -1310,22 +1305,12 @@ end
 -- The editor's Voice button and /rp voice: straight to the first question.
 function rp.openWizard() return Wz.open(nil) end
 
--- The welcome, then the questions (the wheel's Find your voice). thenDo: as Wz.open's.
+-- The welcome, then the questions. thenDo: as Wz.open's.
 function rp.openWelcome(thenDo) return Wz.open(thenDo, true) end
 
--- The wheel's first open for a character with no voice kept who never closed the wizard: the welcome instead, and the
--- wheel after Keep or Later. True when it opened.
+-- Until a character keeps a voice, opening the wheel opens the welcome instead, and the wheel after Keep. True when it
+-- opened.
 function rp.firstWizard(thenDo)
-  local c = rp.charDB()
-  if type(c.rpVoice) == "table" or c.rpWizardSeen then return false end
+  if type(rp.charDB().rpVoice) == "table" then return false end
   return Wz.open(thenDo, true) == nil
-end
-
--- Until a voice is kept, the wheel's way back to the welcome (RpWheel.lua): a slot in its ring wearing your voice's
--- portrait, nil once one is kept.
-local SPOT = { key = "findvoice", label = "Find your voice", voiceSpot = true }
-function rp.voiceSpot()
-  if type(rp.charDB().rpVoice) == "table" then return nil end
-  SPOT.art = MEDIA .. (V.voice(rp.who().voice) or V.voice(V.DEFAULT)).art
-  return SPOT
 end

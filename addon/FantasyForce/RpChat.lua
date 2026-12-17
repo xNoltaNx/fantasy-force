@@ -44,7 +44,6 @@ end
 function rp.setVoice(voice)
   local c = rp.charDB()
   c.rpVoice = { voice = V.voice(voice) and voice or V.DEFAULT }
-  c.rpWizardSeen = true
   rp.changed()
 end
 
@@ -632,12 +631,11 @@ rp.COMMANDS = {
 }
 
 -- The voice wizard (RpWizard.lua) fills these in: opens it on its first question, or on its welcome (nil, or the line
--- to print when it can't); on the wheel's first open for a character who has never seen it, opens its welcome instead
--- (true), running thenDo after Keep or Later; the wheel's slot back to it while no voice is kept (nil: none).
+-- to print when it can't); while a character has no voice kept, opens its welcome instead of the wheel (true), running
+-- thenDo after Keep.
 function rp.openWizard() return "the voice wizard can't be made here." end
 function rp.openWelcome(thenDo) return "the voice wizard can't be made here." end
 function rp.firstWizard(thenDo) return false end
-function rp.voiceSpot() return nil end
 
 -- Casting (RpActions.lua) fills these in: each wheel frame (dt); whether the mouse is on the fly-out; the fly-out
 -- folded back (now: at once); a fly-out situation's slice clicked; what a situation casts, for its tooltip (nil: none);

@@ -28,9 +28,9 @@ local function check(cond, msg)
   if not cond then error(msg, 2) end
 end
 
--- (each character has seen the voice wizard, so the wheel opens: rp-wizard.test.lua has the first open)
+-- (each character has kept the default voice, so the wheel opens: rp-wizard.test.lua and rp-welcome.test.lua test no voice)
 local function mk(name, race, extra)
-  local opts = { name = name, class = "MAGE", race = race, faction = "Horde", sources = SOURCES, db = {}, charDB = { rpWizardSeen = true },
+  local opts = { name = name, class = "MAGE", race = race, faction = "Horde", sources = SOURCES, db = {}, charDB = { rpVoice = { voice = "jovial" } },
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
   for k, v in pairs(extra or {}) do opts[k] = v end
