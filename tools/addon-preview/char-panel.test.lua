@@ -370,6 +370,7 @@ do
   -- mage in game, 17 Dec: GetSpellHitModifier 6, GetCombatRatingBonus(CR_HIT_SPELL) 5, the melee rating's 5 with a
   -- hit modifier of 0: 11% spell hit, where the page said 6%)
   A.env.CR_HIT_MELEE, A.env.CR_HIT_SPELL = 6, 8
+  local ratingBonus = A.env.GetCombatRatingBonus
   A.env.GetCombatRatingBonus = function(cr) return (cr == 8 or cr == 6) and 5 or 0 end
   local hitMod = A.env.GetHitModifier
   A.env.GetHitModifier = function() return 0 end
@@ -391,7 +392,7 @@ do
   A.env.C_Secrets = nil
   C.drawStats()
   check(s.rows[5].value:GetText() == int, "a hidden value read anyway is never shown: " .. tostring(s.rows[5].value:GetText()))
-  A.env.UnitStat, A.env.issecretvalue, A.env.GetCombatRatingBonus = unitStat, nil, nil
+  A.env.UnitStat, A.env.issecretvalue, A.env.GetCombatRatingBonus = unitStat, nil, ratingBonus
   C.drawStats()
   -- equipment changes: enchant the bracers and the panel says so
   GEAR[9] = { 16683, 1883 }
@@ -442,7 +443,7 @@ do
         last = b
       else
         check(b + ih <= bb + 1, s[1] .. " sits below the hero")
-        check(nb + nh <= b + 1, s[1] .. "'s name on its outer side, under the icon")
+        check(nl + nw <= l + 1 or nl >= l + iw - 1, s[1] .. "'s name beside its icon")
         check(not last or l >= last, s[1] .. " in the game's order, left to right")
         last = l + iw
       end
@@ -451,6 +452,33 @@ do
   place(LEFT, "left")
   place(RIGHT, "right")
   place(BOTTOM, "bottom")
+  -- each slot its own plate, on one grid: the columns' plates and the weapons' level with each other row by row,
+  -- none over the hero's card or the stats column, none over another
+  local cl, cb, cw, ch = FakeGame.rect(A, C.hero)
+  local sl = FakeGame.rect(A, C.statsView)
+  local plates = {}
+  for _, list in ipairs({ LEFT, RIGHT, BOTTOM }) do
+    for _, s in ipairs(list) do
+      local w = slotOf(s[1])
+      local l, b, pw, ph = FakeGame.rect(A, w)
+      check(w._backdrop and w._backdrop.edgeFile, s[1] .. " sits on a plate in the game's edge")
+      check(l + pw <= cl + 1 or l >= cl + cw - 1 or b + ph <= cb + 1, s[1] .. "'s plate clear of the hero's card")
+      check(l + pw <= sl - 1, s[1] .. "'s plate clear of the stats column")
+      for _, o in ipairs(plates) do
+        check(l + pw <= o[1] or o[1] + o[3] <= l or b + ph <= o[2] or o[2] + o[4] <= b, s[1] .. " clear of " .. o[5])
+      end
+      plates[#plates + 1] = { l, b, pw, ph, s[1] }
+    end
+  end
+  for i = 1, 8 do
+    local _, lb = FakeGame.rect(A, slotOf(LEFT[i][1]))
+    local _, rb = FakeGame.rect(A, slotOf(RIGHT[i][1]))
+    check(lb == rb, LEFT[i][1] .. " level with " .. RIGHT[i][1])
+  end
+  local _, mb = FakeGame.rect(A, slotOf("mainhand"))
+  local _, ob = FakeGame.rect(A, slotOf("offhand"))
+  local _, rb = FakeGame.rect(A, slotOf("ranged"))
+  check(mb == ob and ob == rb, "the weapons in one row")
   -- the same items, colours and enchants as the list
   local wrist, back, head, chest = slotOf("wrist"), slotOf("back"), slotOf("head"), slotOf("chest")
   check(wrist.name:GetText() == "Magister's Bindings", "each slot's item by name")

@@ -463,13 +463,16 @@ local MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
 local floor, sin, cos, pi, random = math.floor, math.sin, math.cos, math.pi, math.random
 C.W, C.H, C.TOP = 1010, 640, -62
 C.HERO_W, C.GEAR_W, C.ROW_H, C.TITLE_H = 392, 330, 30, 118
--- Round the hero, as the game's own character window: the slots in its columns and along the bottom, each name on the
--- slot's outer side; the hero between them, smaller (its painting's shape kept: 392 x 450).
+-- Round the hero, as the game's own character window: the slots in its columns and the weapons in a row under the
+-- hero, each slot a plate of its own (the icon in the game's item-slot frame, its name and enchant beside it on the
+-- slot's outer side), all on one grid: nine rows of plates, the weapons the ninth (the main hand under the left
+-- column, the off hand under the hero, the ranged under the right column); the hero between the columns, smaller
+-- (its painting's shape kept: 392 x 450).
 C.AROUND = {
   left = { "head", "neck", "shoulder", "back", "chest", "shirt", "tabard", "wrist" },
   right = { "hands", "waist", "legs", "feet", "finger1", "finger2", "trinket1", "trinket2" },
-  bottom = { "mainhand", "offhand", "ranged" },
-  icon = 40, boxW = 320, gap = 6, bottomW = 156, bottomPitch = 162,
+  bottom = { mainhand = "left", offhand = "right", ranged = "right" },
+  icon = 40, boxW = 320, gap = 6, plateH = 52, pad = 6,
 }
 C.ART_ASPECT = 392 / 450 -- the race painting's shape (Media/SOURCES.md)
 -- a reading page in the game's own dark (its dialog and tooltip blacks): near black, each slot on a plate a shade
@@ -535,9 +538,7 @@ end
 
 -- A frame in the game's own framed look: its edge art (C.EDGES) size px a piece, a fill inset in from it; a plain fill
 -- and 1 px edge where the client has no backdrops.
-local function framed(parent, edgeFile, size, fill, border, inset)
-  local f = x.newFrame("Frame", nil, parent, "BackdropTemplate")
-  if not f then return nil end
+local function backdrop(f, edgeFile, size, fill, border, inset)
   local ok = f.SetBackdrop and pcall(f.SetBackdrop, f, { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = edgeFile,
     edgeSize = size, insets = { left = inset, right = inset, top = inset, bottom = inset } })
   if ok then
@@ -547,6 +548,12 @@ local function framed(parent, edgeFile, size, fill, border, inset)
     ui.panel(f, { fill = fill, edge = border }, 0)
   end
   return f
+end
+
+local function framed(parent, edgeFile, size, fill, border, inset, kind)
+  local f = x.newFrame(kind or "Frame", nil, parent, "BackdropTemplate") or x.newFrame(kind or "Frame", nil, parent)
+  if not f then return nil end
+  return backdrop(f, edgeFile, size, fill, border, inset)
 end
 
 -- A frame's edge: a line of colour c, w thick, all round (on its own textures, OVERLAY).
@@ -893,13 +900,10 @@ function C.makeHero(page)
     end)
   if C.poseButton then
     C.poseButton:SetPoint("TOPRIGHT", rim, "TOPRIGHT", -10, -10)
-    -- the game's item-button frame round it, and a small gold ring: a button that opens more
+    -- the game's item-button frame round it
     local f = tex(C.poseButton, "OVERLAY", 0, "Interface\\Buttons\\UI-Quickslot2")
     f:SetPoint("CENTER", C.poseButton, "CENTER", 0, -1)
     f:SetSize(46, 46)
-    local dot = tex(C.poseButton, "OVERLAY", 1, "Interface\\Common\\GoldRing")
-    dot:SetSize(12, 12)
-    dot:SetPoint("CENTER", C.poseButton, "BOTTOMLEFT", 1, 1)
   end
   C.viewButton = ui.iconButton(rim, "Interface\\Icons\\Spell_Holy_MindVision", 26, "Hero View", function()
     if try(InCombatLockdown) then return "Not in a fight." end
@@ -1148,8 +1152,9 @@ function C.makePicker(box)
     b.current:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 1)
     local hl = tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\IconBorder-GlowRing", "ADD")
     hl:SetAllPoints(b)
+    -- the name under the glow ring (C.PICK.ring * 1.45 across), never on it, so it reads on the dark
     b.label = C.text(b, "body", 12, C.INK.text)
-    b.label:SetPoint("TOP", b, "BOTTOM", 0, 0)
+    b.label:SetPoint("TOP", b, "BOTTOM", 0, -9)
     b.label:SetJustifyH("CENTER")
     b.label:SetText(p.name)
     b:SetScript("OnEnter", function(self)
@@ -1629,8 +1634,8 @@ function C.gearRow(g, i, w)
 end
 
 -- Round the hero: the slots over the hero's side of the page, as the game's character window has them (C.AROUND),
--- the hero between the columns (C.applyView puts it there): the columns run from the top to the hero's foot, the
--- weapons sit under it.
+-- the hero between the columns (C.applyView puts it there): nine rows of plates on one grid from the page's top to
+-- its foot, the weapons the ninth, under the hero.
 function C.makeAround(page)
   local a = x.newFrame("Frame", nil, page)
   a:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
@@ -1638,50 +1643,43 @@ function C.makeAround(page)
   a.slots = {}
   local A = C.AROUND
   local heroX = C.heroX()
-  local foot = 2 + C.TITLE_H + C.aroundBoxH() -- the hero's foot, down from the page's top
   local sideW = heroX - A.gap - 2
-  local pitch = (foot - 6 - A.icon) / (#A.left - 1)
-  for _, side in ipairs({ "left", "right" }) do
-    for i, key in ipairs(A[side]) do
-      local w = C.aroundSlot(a, side, sideW)
-      w:SetPoint("TOPLEFT", a, "TOPLEFT", side == "left" and 2 or heroX + A.boxW + A.gap, -6 - floor((i - 1) * pitch + 0.5))
-      a.slots[key] = w
-    end
-  end
-  local mid = heroX + A.boxW / 2
-  for i, key in ipairs(A.bottom) do
-    local w = C.aroundSlot(a, "bottom", A.bottomW)
-    w:SetPoint("TOP", a, "TOPLEFT", mid + (i - 2) * A.bottomPitch, -(foot + 8))
+  local rightX = heroX + A.boxW + A.gap
+  local pitch = floor((C.pageH - 4 - A.plateH) / 8)
+  local function put(key, side, at, row)
+    local w = C.aroundSlot(a, side, sideW)
+    w:SetPoint("TOPLEFT", a, "TOPLEFT", at, -(2 + row * pitch))
     a.slots[key] = w
   end
+  for i, key in ipairs(A.left) do put(key, "left", 2, i - 1) end
+  for i, key in ipairs(A.right) do put(key, "right", rightX, i - 1) end
+  put("mainhand", A.bottom.mainhand, 2, 8)
+  put("offhand", A.bottom.offhand, heroX + floor((A.boxW - sideW) / 2), 8)
+  put("ranged", A.bottom.ranged, rightX, 8)
   C.aroundView = a
 end
 
--- A slot round the hero: its icon on the hero's side, its name and enchant on the outer side (left of a left column
--- icon, right of a right one, under a weapon), the chevron by the enchant.
+-- A slot round the hero, a plate of its own (the game's tooltip edge in dull gold, a shade lighter than the page): its
+-- icon in the game's item-slot frame on the hero's side, its name and enchant on the outer side, the chevron by the
+-- enchant; the whole plate lit softly under the mouse.
 function C.aroundSlot(a, side, width)
   local A = C.AROUND
-  local w = x.newFrame("Button", nil, a)
+  local w = framed(a, C.EDGES.tooltip, 12, C.INK.plate, C.INK.rim, 3, "Button")
   local s = A.icon
-  if side == "bottom" then
-    w:SetSize(width, s + 34)
-    C.slotParts(w, s, 12)
-    w.icon:SetPoint("TOP", w, "TOP", 0, 0)
-    for _, fs in ipairs({ w.name, w.sub }) do
-      fs:SetJustifyH("CENTER")
-      fs:SetWidth(width)
-    end
-    w.name:SetPoint("TOP", w.icon, "BOTTOM", 0, -4)
-    w.sub:SetPoint("TOP", w.name, "BOTTOM", 0, -1)
-    w.chevron:SetPoint("LEFT", w.icon, "RIGHT", 4, 0)
-    return w
-  end
+  local hl = tex(w, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetPoint("TOPLEFT", w, "TOPLEFT", 3, -3)
+  hl:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -3, 3)
+  hl:SetVertexColor(1, 0.9, 0.7, 0.05)
   local left = side == "left"
   local out, edge = left and -1 or 1, left and "LEFT" or "RIGHT" -- outward, away from the hero; the icon's outer edge
-  local textW = width - s - A.gap - 2
-  w:SetSize(width, s)
+  local textW = width - s - A.pad - A.gap - 8
+  w:SetSize(width, A.plateH)
   C.slotParts(w, s, 12)
-  w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", 0, 0)
+  w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", -out * A.pad, 0)
+  -- the game's item-slot frame round the icon (ItemButtonTemplate's)
+  w.slotFrame = tex(w, "BORDER", 0, "Interface\\Buttons\\UI-Quickslot2")
+  w.slotFrame:SetSize(s * 1.62, s * 1.62)
+  w.slotFrame:SetPoint("CENTER", w.icon, "CENTER", 0, -1)
   w.name:SetWidth(textW)
   w.sub:SetWidth(textW - 18) -- the chevron beside it, by the icon
   try(w.sub.SetWordWrap, w.sub, true) -- a long enchant takes a second line ("+1% Attack and Casting Speed")
@@ -1962,11 +1960,12 @@ end
 -- comes from, who in the guild can make it, and Request. Hovering shows it; a click keeps it open (for Request).
 C.TIP_W = 250
 function C.makeTip(f)
-  local p = x.newFrame("Frame", "FantasyForceCharTip", f)
+  local p = x.newFrame("Frame", "FantasyForceCharTip", f, "BackdropTemplate") or x.newFrame("Frame", "FantasyForceCharTip", f)
   p:SetSize(C.TIP_W, 200)
   try(p.SetFrameStrata, p, "DIALOG")
   try(p.EnableMouse, p, true)
-  ui.panel(p, { fill = C.INK.tip, edge = C.INK.gold }, 0)
+  -- in the game's tooltip frame, its edge in gold
+  backdrop(p, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)
   p.title = C.text(p, "heading", 14, C.INK.gold)
   p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -10)
   p.title:SetWidth(C.TIP_W - 44)
@@ -2143,37 +2142,63 @@ function C.hideTip(all)
 end
 
 -- ---------------------------------------------------------------- the stats --
+-- The stats in the game's own framed look: a panel in its gold dialog edge, the title over the game's divider; your
+-- best each on its line with its rank on a gold medallion (the game's), its picture (C.STAT_ICONS), its name, its
+-- value large in gold, and what it does under it; "Also counts" smaller and quieter, a picture and a value each;
+-- "Little use to you" one faded line.
+C.STATS = { pad = 14, medal = 24, icon = 22, nameX = 72 }
 function C.makeStats(page, l, t, w, h)
-  local s = x.newFrame("Frame", nil, page)
+  local s = framed(page, C.EDGES.gold, 16, C.INK.side, { 1, 0.86, 0.5, 1 }, 4)
   s:SetPoint("TOPLEFT", page, "TOPLEFT", l, t)
   s:SetSize(w, h)
-  ui.panel(s, { fill = C.INK.side, edge = C.INK.edge }, 0)
   s.w = w
-  s.title = C.text(s, "heading", 15, C.INK.gold)
-  s.title:SetPoint("TOPLEFT", s, "TOPLEFT", 10, -9)
+  local P = C.STATS
+  s.title = C.text(s, "heading", 18, C.INK.gold)
+  s.title:SetPoint("TOPLEFT", s, "TOPLEFT", P.pad, -14)
   s.title:SetText("Best stats")
   s.sub = C.text(s, "body", 11, C.INK.quiet)
   s.sub:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 0, -2)
-  s.sub:SetWidth(w - 20)
+  s.sub:SetWidth(w - 2 * P.pad)
   s.chips = {}
-  s.rows, s.heads = {}, {}
+  s.rows, s.heads, s.rules = {}, {}, {}
   C.statsView = s
+end
+
+-- the game's divider line across the panel, at y
+local function statRule(s, i, y)
+  local t = s.rules[i]
+  if not t then
+    t = tex(s, "ARTWORK", 0, "Interface\\DialogFrame\\UI-DialogBox-Divider")
+    t:SetTexCoord(0, 0.75, 0, 0.5)
+    s.rules[i] = t
+  end
+  t:ClearAllPoints()
+  t:SetPoint("TOPLEFT", s, "TOPLEFT", 8, y)
+  t:SetPoint("TOPRIGHT", s, "TOPRIGHT", -8, y)
+  t:SetHeight(12)
+  t:SetAlpha(0.85)
+  t:Show()
 end
 
 local function statRow(s, i)
   local r = s.rows[i]
   if r then return r end
+  local P = C.STATS
   r = {}
-  r.badge = tex(s, "ARTWORK", 0, MEDIA .. "CharBadge")
-  r.badge:SetSize(18, 18)
-  r.num = C.text(s, "body", 11, { 0.12, 0.09, 0.04 })
+  r.badge = tex(s, "ARTWORK", 0, "Interface\\Buttons\\GoldRing64")
+  r.badge:SetSize(P.medal, P.medal)
+  r.num = C.text(s, "heading", 13, { 0.16, 0.09, 0.02 })
   r.num:SetPoint("CENTER", r.badge, "CENTER", 0, 0)
   r.num:SetJustifyH("CENTER")
-  r.name = C.text(s, "body", 13, C.INK.text)
-  r.value = C.text(s, "body", 13, C.INK.gold)
+  try(r.num.SetShadowColor, r.num, 1, 0.9, 0.6, 0.35)
+  r.icon = tex(s, "ARTWORK", 0)
+  try(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
+  r.iconFrame = tex(s, "ARTWORK", 1, "Interface\\Buttons\\UI-Quickslot2")
+  r.name = C.text(s, "body", 14, C.INK.text)
+  r.value = C.text(s, "body", 16, C.INK.gold)
   r.value:SetJustifyH("RIGHT")
   r.line = C.text(s, "body", 11, C.INK.quiet)
-  r.line:SetWidth(s.w - 44)
+  r.line:SetWidth(s.w - P.nameX - P.pad)
   try(r.line.SetSpacing, r.line, 1)
   s.rows[i] = r
   return r
@@ -2182,8 +2207,8 @@ end
 local function statHead(s, i)
   local h = s.heads[i]
   if h then return h end
-  h = C.text(s, "body", 11, C.INK.gold)
-  h:SetWidth(s.w - 20)
+  h = C.text(s, "heading", 12, C.INK.gold)
+  h:SetWidth(s.w - 2 * C.STATS.pad)
   s.heads[i] = h
   return h
 end
@@ -2196,9 +2221,10 @@ function C.drawStats()
   local className = ui.className(class)
   local spec = C.spec()
   s.sub:SetText((spec and (spec .. " ") or "") .. className .. ", " .. string.lower(D.ROLES[role] or role))
+  local P = C.STATS
   -- the role chips, for a class with more than one role
   local roles = D.CLASS_ROLES[class] or {}
-  local y = -46
+  local y = -54
   for i, rk in ipairs(roles) do
     local b = s.chips[i]
     if not b then
@@ -2214,7 +2240,7 @@ function C.drawStats()
       b.text:SetText(D.ROLES[rk] or rk)
       b:SetWidth(num(try(b.text.GetStringWidth, b.text), 40) + 16)
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", s, "TOPLEFT", 10 + (i - 1) * 64, y)
+      b:SetPoint("TOPLEFT", s, "TOPLEFT", P.pad + (i - 1) * 64, y)
       ui.styleChoice(b, rk == role)
       if #roles > 1 then b:Show() else b:Hide() end
     end
@@ -2222,70 +2248,98 @@ function C.drawStats()
   for i = #roles + 1, #s.chips do s.chips[i]:Hide() end
   if #roles > 1 then y = y - 26 end
   local st = C.stats(class, role)
-  local n, hn = 0, 0
-  local function head(text)
+  local n, hn, rn = 0, 0, 0
+  local function rule()
+    rn = rn + 1
+    statRule(s, rn, y)
+    y = y - 14
+  end
+  local function head(text, quiet)
     hn = hn + 1
     local h = statHead(s, hn)
     h:ClearAllPoints()
-    h:SetPoint("TOPLEFT", s, "TOPLEFT", 10, y)
+    h:SetPoint("TOPLEFT", s, "TOPLEFT", P.pad, y)
     h:SetText(text)
+    h:SetAlpha(quiet and 0.75 or 1)
     h:Show()
-    y = y - 18
+    y = y - (quiet and 17 or 20)
   end
-  local function put(row, ranked, faded)
+  local function put(row, ranked)
     n = n + 1
     local r = statRow(s, n)
+    local icon = D.STAT_ICONS and D.STAT_ICONS[row.key]
+    local rowH = ranked and P.medal or 16
     r.badge:ClearAllPoints()
-    r.badge:SetPoint("TOPLEFT", s, "TOPLEFT", 10, y)
+    r.badge:SetPoint("TOPLEFT", s, "TOPLEFT", P.pad - 2, y + 1)
     if ranked then r.num:SetText(tostring(row.rank)) r.badge:Show() r.num:Show() else r.badge:Hide() r.num:Hide() end
+    -- its picture: in the game's item-slot frame for your best, small and faded for the rest
+    local isz = ranked and P.icon or 15
+    local ix = ranked and (P.pad + P.medal + 6) or (P.pad + 8)
+    r.icon:ClearAllPoints()
+    r.icon:SetPoint("TOPLEFT", s, "TOPLEFT", ix, y - (ranked and 0 or 1))
+    r.icon:SetSize(isz, isz)
+    r.iconFrame:SetSize(isz * 1.62, isz * 1.62)
+    r.iconFrame:ClearAllPoints()
+    r.iconFrame:SetPoint("CENTER", r.icon, "CENTER", 0, -1)
+    if icon then
+      r.icon:SetTexture("Interface\\Icons\\" .. icon)
+      r.icon:SetAlpha(ranked and 1 or 0.7)
+      r.icon:Show()
+      if ranked then r.iconFrame:Show() else r.iconFrame:Hide() end
+    else r.icon:Hide() r.iconFrame:Hide() end
+    local nx = ranked and P.nameX or (ix + isz + 8)
     r.name:ClearAllPoints()
-    r.name:SetPoint("TOPLEFT", s, "TOPLEFT", 34, y - 1)
-    r.name:SetFontObject(C.font("body", ranked and 13 or 12))
+    r.name:SetPoint("TOPLEFT", s, "TOPLEFT", nx, y - (ranked and 1 or 0))
+    r.name:SetFontObject(C.font("body", ranked and 14 or 12))
     r.name:SetText(row.name)
     r.value:ClearAllPoints()
-    r.value:SetPoint("TOPRIGHT", s, "TOPRIGHT", -10, y - 1)
-    r.value:SetFontObject(C.font("body", ranked and 13 or 12))
+    r.value:SetPoint("TOPRIGHT", s, "TOPRIGHT", -P.pad, y - (ranked and 0 or 0))
+    r.value:SetFontObject(C.font("body", ranked and 16 or 12))
     r.value:SetText(row.value or "")
-    -- a ranked stat says what it does under it; the others are one line each, name and value
+    -- your best say what they do under them; the rest are one line each, name and value
     r.line:ClearAllPoints()
-    r.line:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
+    r.line:SetPoint("TOPLEFT", s, "TOPLEFT", nx, y - 19)
     r.line:SetText(ranked and row.line or "")
-    local a = faded and 0.8 or 1
+    local a = ranked and 1 or 0.78
     for _, fs in ipairs({ r.name, r.value, r.line }) do fs:SetAlpha(a) fs:Show() end
     if ranked then r.value:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
     else r.value:SetTextColor(C.INK.text[1], C.INK.text[2], C.INK.text[3]) end
-    if ranked then y = y - 16 - num(try(r.line.GetStringHeight, r.line), 13) - 8
-    else y = y - 19 end
+    if ranked then y = y - math.max(rowH, 19 + num(try(r.line.GetStringHeight, r.line), 13)) - 9
+    else y = y - 20 end
   end
+  rule()
   head("Your best, in order")
   for _, row in ipairs(st.best) do put(row, true) end
-  y = y - 4
   if #st.also > 0 then
-    head("Also counts")
-    for _, row in ipairs(st.also) do put(row, false, true) end
+    rule()
+    head("Also counts", true)
+    for _, row in ipairs(st.also) do put(row, false) end
   end
   for i = n + 1, #s.rows do
     local r = s.rows[i]
     for _, fs in ipairs({ r.name, r.value, r.line, r.num }) do fs:Hide() end
     r.badge:Hide()
+    r.icon:Hide()
+    r.iconFrame:Hide()
   end
   -- what does little: one faded line
   if #st.little > 0 then
-    y = y - 4
-    head("Little use to you")
+    y = y - 6
+    head("Little use to you", true)
     local parts = {}
     for _, row in ipairs(st.little) do parts[#parts + 1] = row.name .. (row.value and (" " .. row.value) or "") end
     if not s.little then
       s.little = C.text(s, "body", 11, C.INK.quiet)
-      s.little:SetWidth(s.w - 20)
+      s.little:SetWidth(s.w - 2 * P.pad)
     end
     s.little:ClearAllPoints()
-    s.little:SetPoint("TOPLEFT", s, "TOPLEFT", 10, y)
+    s.little:SetPoint("TOPLEFT", s, "TOPLEFT", P.pad, y)
     s.little:SetText(table.concat(parts, "  \194\183  "))
     s.little:SetAlpha(0.6)
     s.little:Show()
   elseif s.little then s.little:Hide() end
   for i = hn + 1, #s.heads do s.heads[i]:Hide() end
+  for i = rn + 1, #s.rules do s.rules[i]:Hide() end
 end
 
 -- ------------------------------------------------------------ open and close --

@@ -89,7 +89,7 @@ const charSetup = (cls, clsName, race, talents, voice, stats) => `
   for _ = 1, 40 do Fake.update(client, 0.1) end
 `;
 const MAGE = charSetup('MAGE', 'Mage', 'Troll', '31, 0, 20', 'mystic',
-  'str = 40, agi = 45, sta = 180, int = 296, spi = 150, armor = 920, sp = 236, heal = 60, crit = 6, spellCrit = 9.5, hit = 3, spellHit = 6, mp5 = 10, haste = 1, health = 4210, mana = 6890');
+  'str = 40, agi = 45, sta = 180, int = 296, spi = 150, armor = 920, sp = 236, heal = 60, crit = 6, spellCrit = 9.11, hit = 0, spellHit = 6, spellHitRating = 5, meleeHitRating = 5, mp5 = 10, haste = 1, health = 4210, mana = 6890');
 const DRUID = charSetup('DRUID', 'Druid', 'Tauren', '11, 0, 40', 'honorable',
   'str = 70, agi = 50, sta = 210, int = 260, spi = 240, armor = 1400, sp = 120, heal = 610, crit = 4, spellCrit = 8, mp5 = 42, haste = 1, health = 4800, mana = 6200');
 const PRIEST = charSetup('PRIEST', 'Priest', 'Scourge', '13, 0, 38', 'grim',
@@ -101,6 +101,13 @@ const RING_HELD = `
   o.bags = { [0] = { { id = 19147, count = 1 }, false } }
   client.env.C_Container.PickupContainerItem(0, 1)
   for _ = 1, 3 do Fake.update(client, 0.1) end`;
+
+// the mouse on a slot's enchant chevron round the hero (the tip opens at the mouse)
+const AT_CHEVRON = (key) => `
+  local ch = C.aroundView.slots.${key}.chevron
+  local l, b, w, h = Fake.rect(client, ch)
+  client.opts.cursor = function() return l + w / 2, b + h / 2 end
+`;
 
 // picks a list row by its name
 const pick = (view, name) => `
@@ -146,10 +153,15 @@ export const SCENES = {
   'char-list': ['/ff char', MAGE + 'C.setView("list") C.refresh()', CHAR],
   'char-drag': ['/ff char', MAGE + RING_HELD, CHAR],
   'char-list-drag': ['/ff char', MAGE + 'C.setView("list") C.refresh()' + RING_HELD, CHAR],
-  'char-tip': ['/ff char', MAGE + 'Fake.click(client, C.aroundView.slots.wrist.chevron)', CHAR],
+  'char-tip': ['/ff char', MAGE + AT_CHEVRON('wrist') + 'Fake.click(client, C.aroundView.slots.wrist.chevron)', CHAR],
+  'char-tip-gloves': ['/ff char', MAGE + AT_CHEVRON('hands') + 'C.aroundView.slots.hands.chevron._scripts.OnEnter(C.aroundView.slots.hands.chevron)', CHAR],
+  // the animation picker open round the hero, the mouse on Cheer
+  'char-picker': ['/ff char', MAGE + 'Fake.click(client, C.poseButton) for _ = 1, 30 do Fake.update(client, 0.03) end', CHAR],
+  'char-stats': ['/ff char', MAGE, 'client.ns.char.statsView'],
   'char-druid': ['/ff char', DRUID, CHAR],
   'char-priest': ['/ff char', PRIEST, CHAR],
   'char-hero-mage': ['/ff char', MAGE, 'client.ns.char.hero'],
-  'char-hero-druid': ['/ff char', DRUID + 'C.heroState().pose = "casting" C.refresh()', 'client.ns.char.hero'],
+  'char-hero-stranglethorn': ['/ff char', MAGE + 'C.nextBackdrop()', 'client.ns.char.hero'],
+  'char-hero-druid': ['/ff char', DRUID + 'C.setPose("casting")', 'client.ns.char.hero'],
   'char-hero-priest': ['/ff char', PRIEST, 'client.ns.char.hero'],
 };

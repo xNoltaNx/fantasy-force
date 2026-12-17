@@ -375,12 +375,45 @@ def draw_frame(n):
         paste(up(pc[1], (q, h - 2 * q)), x1 - q, y0 + q, a)
         for i, (px, py) in {4: (x0, y0), 5: (x1 - q, y0), 6: (x0, y1 - q), 7: (x1 - q, y1 - q)}.items():
             paste(up(pc[i], (q, q)), px, py, a)
-    if "ui-tooltip-border" in bd:
-        fill((x0 + 3 * S, y0 + 3 * S, x1 - 3 * S, y1 - 3 * S), (14, 14, 16, 255), a)
-        edge = nine(template("tooltips\\ui-tooltip-border"), w, h, 16)
+    edge_path = re.sub(r"\.(blp|tga)$", "", bd.replace("/", "\\"))
+    if edge_path.startswith("interface\\") and "sliderbar" not in edge_path and n.get("bde") is not None or "ui-tooltip-border" in bd:
+        # a backdrop (SetBackdrop): its fill inset from the edge in its colour, then its edge art, e px a piece,
+        # tinted (SetBackdropBorderColor)
+        i = n.get("bdi") if n.get("bdi") is not None else 3
+        c = n.get("bdc") or [14 / 255, 14 / 255, 16 / 255, 1]
+        if len(c) < 4 or c[3] > 0:
+            fill((x0 + i * S, y0 + i * S, x1 - i * S, y1 - i * S), rgba(c), a)
+        edge = nine(game_file(edge_path), w, h, n.get("bde") or 16)
         if n.get("bdb"):  # its tint (SetBackdropBorderColor)
             edge = ImageChops.multiply(edge, Image.new("RGBA", edge.size, tuple(int(v * 255) for v in n["bdb"])))
         paste(edge, x0, y0, a)
+
+
+def circle_mask(w, h):
+    """A round mask, soft at its edge (drawn large, then shrunk)."""
+    big = Image.new("L", (w * 4, h * 4), 0)
+    ImageDraw.Draw(big).ellipse((0, 0, w * 4 - 1, h * 4 - 1), fill=255)
+    return big.resize((w, h), Image.LANCZOS)
+
+
+# the game's class circles sheet (UI-Classes-Circles): each class's corner, as CLASS_ICON_TCOORDS has them
+CLASS_CORNERS = {(0, 0): "warrior", (1, 0): "mage", (2, 0): "rogue", (3, 0): "druid", (0, 1): "hunter", (1, 1): "shaman",
+                 (2, 1): "priest", (3, 1): "warlock", (0, 2): "paladin"}
+
+
+def class_circle(tex, tc):
+    """The class crest when the game's class circles aren't cached: the class's own icon (the browser preview's), round."""
+    if not isinstance(tex, str) or "ui-classes-circles" not in tex.lower() or not tc or len(tc) < 4:
+        return None
+    if os.path.exists(os.path.join(ARGS.art, "interface", "targetingframe", "ui-classes-circles.blp")):
+        return None
+    cls = CLASS_CORNERS.get((int(min(tc[0], tc[1]) * 4 + 0.01), int(min(tc[2], tc[3]) * 4 + 0.01)))
+    f = cls and os.path.join(ARGS.icons, "classicon_" + cls + ".jpg")
+    if not f or not os.path.exists(f):
+        return None
+    im = Image.open(f).convert("RGBA")
+    im.putalpha(circle_mask(im.width, im.height))
+    return im
 
 
 def draw_texture(n):
@@ -407,10 +440,14 @@ def draw_texture(n):
             g.putalpha(al.point(lambda v: int(v * (vc[3] if len(vc) > 3 else 1))))
         paste(g, x, y, a)
         return
-    im = stock("interface\\icons\\inv_misc_questionmark" if isinstance(tex, (int, float)) else tex)
+    tc = n.get("tc")
+    circles = class_circle(tex, tc)
+    if circles is not None:  # the class crest, drawn from the class's icon when the game's sheet isn't cached
+        im, tc = circles, None
+    else:
+        im = stock("interface\\icons\\inv_misc_questionmark" if isinstance(tex, (int, float)) else tex)
     if im is None:
         return
-    tc = n.get("tc")
     if tc and len(tc) >= 4:
         l, r, t, bt = min(tc[0], tc[1]), max(tc[0], tc[1]), min(tc[2], tc[3]), max(tc[2], tc[3])
         im = im.crop((int(l * im.width), int(t * im.height), max(int(l * im.width) + 1, int(r * im.width)), max(int(t * im.height) + 1, int(bt * im.height))))
@@ -419,6 +456,8 @@ def draw_texture(n):
         if tc[3] < tc[2]:
             im = im.transpose(Image.FLIP_TOP_BOTTOM)
     im = im.resize((w, h), Image.LANCZOS)
+    if n.get("mk"):  # SetMask: the game's round masks show it as a circle
+        im.putalpha(ImageChops.multiply(im.getchannel("A"), circle_mask(w, h)))
     if n.get("rot"):  # SetRotation: turned about its centre, counter-clockwise
         im = im.rotate(math.degrees(n["rot"]), resample=Image.BICUBIC)
     if n.get("ds"):
@@ -438,10 +477,30 @@ def draw_texture(n):
     paste(im, x, y, a)
 
 
+#: the stand-in's pose for each animation the hero page plays (AnimationData ids): how far its upper body drops
+#: (kneeling, sitting), the staff hand and its elbow, the free hand and its elbow, the head's tilt, the feet's spread
+POSES = {
+    0: dict(staff=(-0.19, 0.5), selbow=(-0.16, 0.33), hand=(0.2, 0.49), elbow=(0.17, 0.33)),  # standing calm
+    25: dict(staff=(-0.2, 0.38), selbow=(-0.2, 0.3), hand=(0.2, 0.38), elbow=(0.22, 0.3), feet=0.1, drop=0.03),
+    52: dict(hand=(0.25, 0.12), elbow=(0.2, 0.28)),  # casting: the free hand raised, glowing
+    55: dict(staff=(-0.27, 0.12), selbow=(-0.24, 0.2), hand=(0.3, 0.1), elbow=(0.26, 0.2), head=(0, -0.01), feet=0.1),
+    113: dict(hand=(0.05, 0.06), elbow=(0.2, 0.16)),  # salute: the hand at the brow
+    82: dict(staff=(-0.2, 0.06), selbow=(-0.27, 0.2), hand=(0.2, 0.06), elbow=(0.27, 0.2)),  # flex
+    68: dict(staff=(-0.19, 0.0), selbow=(-0.2, 0.1), hand=(0.2, -0.04), elbow=(0.19, 0.08)),  # cheer: both up
+    70: dict(hand=(0.04, 0.36), elbow=(0.16, 0.32), head=(0.0, -0.02), tilt=True),  # laugh: a hand at the belly
+    69: dict(staff=(-0.25, 0.28), selbow=(-0.22, 0.24), hand=(0.24, 0.02), elbow=(0.22, 0.14), lean=0.04),  # dance
+    115: dict(drop=0.2, spread=0.08, hand=(0.18, 0.52), elbow=(0.17, 0.4)),  # kneel
+    97: dict(drop=0.36, spread=0.16, hand=(0.2, 0.62), elbow=(0.18, 0.5), staff=(-0.2, 0.62), selbow=(-0.17, 0.48)),  # sit
+}
+POSES[26] = POSES[27] = POSES[25]
+
+
 def draw_model(n):
-    """A 3D model frame: only the game draws the character, so a stand-in figure full length in its box (a robed caster
-    with a staff, feet near the box's foot), lit as the frame's light says: its key light on the front, the all-round
-    colour as a rim. The casting pose (animation 52) raises the free hand, glowing softly."""
+    """A 3D model frame: only the game draws the character, so a stand-in figure full length in its frame (a robed
+    caster with a staff), framed as the game frames a player's model (centred, its soles C.FEET = 0.384 of the frame's
+    height below the middle at zoom 1, nearer the middle as the camera goes back), posed for its animation (POSES),
+    lit as the frame's light says: its key light on the front, the all-round colour as a rim. Casting (animation 52)
+    raises the free hand, glowing softly."""
     m = n["mdl"]
     b = box(n)
     x0, y0, x1, y1 = b
@@ -450,29 +509,41 @@ def draw_model(n):
         return
     key = tuple(m.get("key") or (1, 0.88, 0.7))
     amb = tuple(m.get("amb") or (0.7, 0.7, 0.9))
-    fh = h * 0.84  # the figure's height; its feet 14 px above the frame's foot
-    cx, top = w * 0.5, h - 14 * S - fh
+    zoom = m.get("zoom") or 1
+    feet = h / 2 + 0.384 * h / zoom  # the soles, down from the frame's top
+    fh = 0.768 * h / zoom  # the figure's height
+    cx, top = w * 0.5, feet - fh
+    pose = POSES.get(m.get("anim"), POSES[0])
+    drop, spread, lean = pose.get("drop", 0), pose.get("spread", 0), pose.get("lean", 0)
     P = lambda px, py: (cx + px * fh, top + py * fh)
+    U = lambda px, py: P(px + lean, py + drop)  # the upper body, dropped when kneeling or sitting
     mask = Image.new("L", (w, h), 0)
     d = ImageDraw.Draw(mask)
     casting = m.get("anim") == 52
-    poly = lambda pts: d.polygon([P(*p) for p in pts], fill=255)
-    ell = lambda px, py, rx, ry: d.ellipse([P(px - rx, py - ry), P(px + rx, py + ry)], fill=255)
-    line = lambda pts, wd: d.line([P(*p) for p in pts], fill=255, width=max(1, int(wd * fh)), joint="curve")
-    poly([(-0.12, 0.17), (0.12, 0.17), (0.2, 0.95), (0.02, 0.985), (-0.21, 0.96)])  # the cloak behind
-    ell(0, 0.075, 0.04, 0.05)  # the head
-    poly([(-0.055, 0.1), (0, -0.01), (0.055, 0.1)])  # the hood's peak
+    poly = lambda pts, f=U: d.polygon([f(*p) for p in pts], fill=255)
+    ell = lambda px, py, rx, ry, f=U: d.ellipse([f(px - rx, py - ry), f(px + rx, py + ry)], fill=255)
+    line = lambda pts, wd, f=U: d.line([f(*p) for p in pts], fill=255, width=max(1, int(wd * fh)), joint="curve")
+    poly([(-0.12, 0.17), (0.12, 0.17), (0.2 + spread, 0.95 - drop), (0.02, 0.985 - drop), (-0.21 - spread, 0.96 - drop)])  # the cloak
+    hx, hy = pose.get("head", (0, 0))
+    ell(hx, 0.075 + hy, 0.04, 0.05)  # the head
+    poly([(-0.055 + hx, 0.1 + hy), (hx + (0.02 if pose.get("tilt") else 0), -0.01 + hy), (0.055 + hx, 0.1 + hy)])  # the hood
     ell(-0.105, 0.17, 0.065, 0.04)  # the shoulders
     ell(0.105, 0.17, 0.065, 0.04)
     poly([(-0.11, 0.16), (0.11, 0.16), (0.075, 0.42), (-0.075, 0.42)])  # the chest
-    poly([(-0.075, 0.41), (0.075, 0.41), (0.15, 0.95), (0.07, 0.975), (-0.07, 0.975), (-0.15, 0.95)])  # the robe
-    ell(-0.06, 0.978, 0.04, 0.014)  # the feet, a little apart
-    ell(0.07, 0.978, 0.04, 0.014)
-    line([(-0.12, 0.18), (-0.16, 0.33), (-0.19, 0.5)], 0.042)  # the staff arm
-    line([(-0.2, 0.025), (-0.185, 0.99)], 0.014)  # the staff
-    ell(-0.2, 0.025, 0.022, 0.022)
-    hand = (0.25, 0.12) if casting else (0.22, 0.47)
-    line([(0.12, 0.18), (0.2, 0.28 if casting else 0.33), hand], 0.042)  # the free arm
+    # the robe, from the waist to the ground (wider when kneeling or sitting)
+    d.polygon([U(-0.075, 0.41), U(0.075, 0.41), P(0.15 + spread, 0.95), P(0.07 + spread, 0.975), P(-0.07 - spread, 0.975),
+               P(-0.15 - spread, 0.95)], fill=255)
+    fx = pose.get("feet", 0.065)
+    ell(-fx - spread, 0.978, 0.04, 0.014, P)  # the feet
+    ell(fx + 0.005 + spread, 0.978, 0.04, 0.014, P)
+    sh, se = pose.get("staff", (-0.19, 0.5)), pose.get("selbow", (-0.16, 0.33))
+    line([(-0.12, 0.18), se, sh], 0.042)  # the staff arm
+    line([(sh[0] - 0.01, sh[1] - 0.475), (sh[0] + 0.005, min(sh[1] + 0.49, 0.99 - drop))], 0.014)  # the staff
+    ell(sh[0] - 0.01, sh[1] - 0.475, 0.022, 0.022)
+    hand, elbow = pose.get("hand", (0.22, 0.47)), pose.get("elbow", (0.2, 0.33))
+    line([(0.12, 0.18), elbow, hand], 0.042)  # the free arm
+    hand = U(*hand)
+    P = lambda px, py: (px, py)  # the hand is placed already
     # light: lit from behind, so the body is near black; a thin warm edge on the key light's side (left, low in front)
     # and a thin rim in the spec's colour on the far side
     k = max(1, int(fh * 0.012))

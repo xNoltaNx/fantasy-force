@@ -263,6 +263,12 @@ function P.snapshot()
         if f._disabled then n.dis = true end
         if f._hitInsets then n.hit = f._hitInsets end
         if f._backdrop then n.bd = f._backdrop.edgeFile or f._backdrop.bgFile or "plain" end
+        -- a backdrop's edge size, fill inset and fill colour, for a still's drawing of it
+        if f._backdrop then
+          n.bde, n.bdc = f._backdrop.edgeSize, color(f._backdropColor)
+          n.bdi = type(f._backdrop.insets) == "table" and f._backdrop.insets.left or nil
+          if f._backdropBorder then n.bdb = color(f._backdropBorder) end
+        end
         -- a 3D model (only the game draws it): whose, its pose, turn and light, for a stand-in
         if f._modelUnit then
           local l, amb, key = f._light or {}, nil, nil
@@ -272,7 +278,8 @@ function P.snapshot()
           elseif l[6] then -- its older list form: ..., ambient r g b, diffuse intensity, r g b
             amb, key = { l[6], l[7], l[8] }, { l[10], l[11], l[12] }
           end
-          n.mdl = { unit = f._modelUnit, anim = f._anim, facing = f._facing, amb = amb, key = key, fog = f._fog }
+          n.mdl = { unit = f._modelUnit, anim = f._anim, facing = f._facing, amb = amb, key = key, fog = f._fog,
+            zoom = f._camScale }
         end
         if f._kind == "EditBox" then
           n.txt = f._text or ""
@@ -325,6 +332,7 @@ function P.snapshot()
               if r._desaturated then rn.ds = true end
               if r._blend then rn.bl = r._blend end
               if r._rotation and r._rotation ~= 0 then rn.rot = r._rotation end
+              if r._mask then rn.mk = r._mask end
             end
             nodes[#nodes + 1] = rn
           end

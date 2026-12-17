@@ -988,6 +988,11 @@ function FakeGame.newClient(o)
   env.GetSpellBonusHealing = function() return stat("heal") end
   env.GetHitModifier = function() return stat("hit") end
   env.GetSpellHitModifier = function() return stat("spellHit", stat("hit")) end
+  -- what hit rating adds (the game's CR_HIT_MELEE 6, CR_HIT_RANGED 7, CR_HIT_SPELL 8): opts.stats meleeHitRating,
+  -- rangedHitRating, spellHitRating
+  local RATINGS = { [6] = "meleeHitRating", [7] = "rangedHitRating", [8] = "spellHitRating" }
+  env.CR_HIT_MELEE, env.CR_HIT_RANGED, env.CR_HIT_SPELL = 6, 7, 8
+  env.GetCombatRatingBonus = function(cr) return RATINGS[cr] and stat(RATINGS[cr]) or 0 end
   env.GetManaRegen = function() return stat("mp5") / 5, stat("mp5") / 5 end
   env.UnitDefense = function() return stat("defense", 300), 0 end
   env.GetDodgeChance = function() return stat("dodge") end

@@ -181,6 +181,15 @@ D.STAT_NAMES = { str = "Strength", agi = "Agility", sta = "Stamina", int = "Inte
   ap = "Attack Power", rap = "Ranged Attack Power", crit = "Crit", hit = "Hit", haste = "Haste", expertise = "Expertise",
   sp = "Spell Power", heal = "Healing", mp5 = "Mana regen", pierce = "Spell Piercing", defense = "Defense",
   dodge = "Dodge", parry = "Parry", block = "Block", weapon = "Weapon damage" }
+-- Each stat's little picture on the stats panel: a game icon that shows it (the buff or ability it's known by: Arcane
+-- Intellect, Fortitude, Prayer of Spirit...).
+D.STAT_ICONS = { str = "Spell_Nature_Strength", agi = "Ability_Rogue_Sprint", sta = "Spell_Holy_WordFortitude",
+  int = "Spell_Holy_MagicalSentry", spi = "Spell_Holy_PrayerOfSpirit", armor = "Spell_Holy_DevotionAura",
+  ap = "Ability_MeleeDamage", rap = "Ability_Hunter_SniperShot", crit = "Ability_Backstab", hit = "Ability_Marksmanship",
+  haste = "INV_Misc_PocketWatch_01", expertise = "Spell_Holy_SealOfMight", sp = "Spell_Fire_FlameBolt",
+  heal = "Spell_Holy_FlashHeal", mp5 = "Spell_Nature_ManaRegenTotem", pierce = "Spell_Arcane_StarFire",
+  defense = "Ability_Defend", dodge = "Spell_Nature_Invisibilty", parry = "Ability_Parry", block = "INV_Shield_06",
+  weapon = "INV_Sword_04" }
 
 -- One plain line a stat: what it does, for a role (a class and role's own first: "MAGE caster", then the role's, then
 -- any). Short enough for one line on the panel.
