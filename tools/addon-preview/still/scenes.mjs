@@ -280,52 +280,55 @@ const RP_FLY_CLIP_FRAME = `
   P.update(1 / 60)
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
-// the voice wizard, open at its first screen (its easing run through)
-const RP_WIZ = RP + `
+// the voice wizard in a look ("A" or "B"), open at its first question (its easing run through), cropped round its
+// window with room for what hangs over its edge
+const rpWiz = (look) => RP + `
   local Wz = client.ns.rpWizard
-  function P.settle() for _ = 1, 45 do P.update(1 / 60) end end
+  function P.settle() for _ = 1, 75 do P.update(1 / 60) end end
+  Wz.look = "${look}"
   rp.openWizard()
   P.settle()
+  P.crop({ Wz.frame }, 34)
 `;
+const RP_WIZ = rpWiz('A');
+// a card under the mouse
+const rpWizHover = (look, i) => rpWiz(look) + `Wz.cards[${i}]._scripts.OnEnter(Wz.cards[${i}]) P.settle()`;
 // a voice's result screen, for a troll
-const rpVoice = (key) => RP_WIZ + `Wz.race = "troll" Wz.voice = "${key}" Wz.go("result") P.settle()`;
-// The wizard's clip, 60 frames a second: the mouse picks Troll, then a card in each of the four questions (Call the
-// spirits, Read the flames, Secrets, Stand firm: Mystic), switches the accent to Thick, looks at Cunning in the row of
-// voices and comes back to Mystic. Every frame runs the window's OnUpdate for 1/60 s.
-const RP_WIZ_CLIP_SETUP = RP + `
+const rpVoice = (key, look = 'A') => rpWiz(look) + `Wz.voice = "${key}" Wz.go("result") P.settle()`;
+// The wizard's clip in a look, at real speed, 30 frames a second (each runs the window's OnUpdate for 1/30 s): the
+// first question eases in; the mouse hovers and picks Call the spirits, then Share the meal, My faith and Stand firm
+// (Spiritual), each flashing before the next question eases in; the result eases in, and the mouse presses Keep.
+const RP_WIZ_FPS = 30;
+const rpWizClipSetup = (look) => RP + `
   local Wz = client.ns.rpWizard
-  local function settle() for _ = 1, 45 do P.update(1 / 60) end end
+  local function settle() for _ = 1, 75 do P.update(1 / 60) end end
   local function at(f, dy) local x, y = f:GetCenter() return x, y + (dy or 0) end
+  Wz.look = "${look}"
   rp.openWizard()
   settle()
-  local rx, ry = at(Wz.raceButtons[1])
-  Wz.pickRace("troll")
-  settle()
   local card = {}
-  for i = 1, 4 do card[i] = { at(Wz.cards[i], 13) } end -- the picture's middle (the name is under it)
-  Wz.voice = "mystic"
+  for i = 1, 4 do card[i] = { at(Wz.cards[i], 30) } end -- the picture's middle (the name is under it)
+  Wz.voice = "spiritual"
   Wz.go("result")
   settle()
-  local tx, ty = at(Wz.result.strength.buttons[2])
-  local cx, cy = at(Wz.result.voices[4])
-  local mx, my = at(Wz.result.voices[3])
+  local kx, ky = at(Wz.result.keep)
   Wz.frame:Hide()
   rp.openWizard()
   client.env.GameTooltip:Hide()
-  P.crop({ Wz.frame }, 0)
-  local c1, c2, c3, c4 = card[4], card[3], card[3], card[2]
-  P.clip = { hover = nil, keys = {
-    { 0, rx + 140, ry - 110 }, { 0.7, rx, ry }, { 1.1, rx, ry }, { 1.6, c1[1], c1[2] }, { 2.05, c1[1], c1[2] },
-    { 2.6, c2[1], c2[2] }, { 3.05, c2[1], c2[2] }, { 3.5, c3[1], c3[2] }, { 4.05, c3[1], c3[2] }, { 4.5, c4[1], c4[2] },
-    { 5.05, c4[1], c4[2] }, { 5.6, tx, ty }, { 6.2, tx, ty }, { 6.7, cx, cy }, { 7.3, cx, cy }, { 7.6, mx, my },
-    { 8.4, mx, my } },
-    presses = { { 0.95, "down" }, { 1.03, "up" }, { 1.9, "down" }, { 1.98, "up" }, { 2.9, "down" }, { 2.98, "up" },
-      { 3.9, "down" }, { 3.98, "up" }, { 4.9, "down" }, { 4.98, "up" }, { 5.95, "down" }, { 6.03, "up" },
-      { 7.0, "down" }, { 7.08, "up" }, { 7.95, "down" }, { 8.03, "up" } } }
+  P.crop({ Wz.frame }, 34)
+  local l, b = Wz.frame:GetRect()
+  local c1, c2, c3, c4 = card[4], card[2], card[1], card[2]
+  P.clip = { hover = nil, fps = ${RP_WIZ_FPS}, keys = {
+    { 0, l + 120, b + 30 }, { 0.5, l + 120, b + 30 }, { 1.1, c1[1], c1[2] }, { 1.55, c1[1], c1[2] },
+    { 2.2, c1[1], c1[2] }, { 2.75, c2[1], c2[2] }, { 3.25, c2[1], c2[2] }, { 3.75, c2[1], c2[2] }, { 4.3, c3[1], c3[2] },
+    { 4.8, c3[1], c3[2] }, { 5.3, c3[1], c3[2] }, { 5.85, c4[1], c4[2] }, { 6.35, c4[1], c4[2] }, { 7.5, c4[1], c4[2] },
+    { 8.3, kx, ky }, { 9.2, kx, ky } },
+    presses = { { 1.6, "down" }, { 1.67, "up" }, { 3.3, "down" }, { 3.37, "up" }, { 4.85, "down" }, { 4.92, "up" },
+      { 6.4, "down" }, { 6.47, "up" }, { 9.0, "down" } } }
 `;
 const RP_WIZ_CLIP_FRAME = `
   local c, Wz = P.clip, client.ns.rpWizard
-  local t = FRAME / 60
+  local t = FRAME / c.fps
   local function ease(u) return u * u * (3 - 2 * u) end
   local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
   for i = 1, #c.keys - 1 do
@@ -336,10 +339,10 @@ const RP_WIZ_CLIP_FRAME = `
     end
   end
   P.cursor(x, client.screenH - y)
-  -- what the mouse is over: a race, a card, a voice in the row, Light or Thick, Keep or Try again
+  -- what the mouse is over: a card, a voice in the row, the switch, Keep or Try again
   local r = Wz.result
   local over
-  for _, list in ipairs({ Wz.raceButtons, Wz.cards, r.voices, r.strength.buttons, { r.keep, r.again } }) do
+  for _, list in ipairs({ Wz.cards, r.voices, { r.toggle, r.keep, r.again } }) do
     for _, b in ipairs(list) do
       if b and b:IsVisible() and b:IsMouseOver() then over = b end
     end
@@ -350,12 +353,16 @@ const RP_WIZ_CLIP_FRAME = `
     c.hover = over
   end
   for _, p in ipairs(c.presses) do
-    if math.abs(t - p[1]) < 0.5 / 60 then
+    if math.abs(t - p[1]) < 0.5 / c.fps then
       client.mouseDown = p[2] == "down"
-      if p[2] == "up" and over then Fake.click(client, over, "LeftButton") end
+      if p[2] == "down" and over and over._scripts.OnMouseDown then over._scripts.OnMouseDown(over, "LeftButton") end
+      if p[2] == "up" and over then
+        if over._scripts.OnMouseUp then over._scripts.OnMouseUp(over, "LeftButton") end
+        Fake.click(client, over, "LeftButton")
+      end
     end
   end
-  P.update(1 / 60)
+  P.update(1 / c.fps)
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
 // picks a list row by its name
@@ -406,13 +413,14 @@ export const SCENES = {
   'rp-clip': ['/ff bank', RP_CLIP_SETUP, 'P.rpCrop', { frames: 372, each: RP_CLIP_FRAME }],
   'rp-flyout': ['/ff bank', RP_FLY, 'P.rpCrop'],
   'rp-fly-clip': ['/ff bank', RP_FLY_CLIP_SETUP, 'P.rpCrop', { frames: 216, each: RP_FLY_CLIP_FRAME }],
-  'rp-wiz-race': ['/ff bank', RP_WIZ, 'client.ns.rpWizard.frame'],
-  'rp-wiz-cards': ['/ff bank', RP_WIZ + 'Wz.pickRace("troll") P.settle()', 'client.ns.rpWizard.frame'],
-  'rp-voice-honorable': ['/ff bank', rpVoice('honorable'), 'client.ns.rpWizard.frame'],
-  'rp-voice-boisterous': ['/ff bank', rpVoice('boisterous'), 'client.ns.rpWizard.frame'],
-  'rp-voice-mystic': ['/ff bank', rpVoice('mystic'), 'client.ns.rpWizard.frame'],
-  'rp-voice-cunning': ['/ff bank', rpVoice('cunning'), 'client.ns.rpWizard.frame'],
-  'rp-voice-grim': ['/ff bank', rpVoice('grim'), 'client.ns.rpWizard.frame'],
-  'rp-voice-jovial': ['/ff bank', rpVoice('jovial'), 'client.ns.rpWizard.frame'],
-  'rp-wiz-clip': ['/ff bank', RP_WIZ_CLIP_SETUP, 'P.rpCrop', { frames: 504, each: RP_WIZ_CLIP_FRAME }],
+  'rp-wiz-cards': ['/ff bank', RP_WIZ, 'P.rpCrop'],
+  'rp-wiz-hover': ['/ff bank', rpWizHover('A', 2), 'P.rpCrop'],
+  'rp-wiz-b-cards': ['/ff bank', rpWiz('B'), 'P.rpCrop'],
+  'rp-wiz-b-hover': ['/ff bank', rpWizHover('B', 2), 'P.rpCrop'],
+  'rp-voice-b-spiritual': ['/ff bank', rpVoice('spiritual', 'B'), 'P.rpCrop'],
+  'rp-voice-b-grim': ['/ff bank', rpVoice('grim', 'B'), 'P.rpCrop'],
+  ...Object.fromEntries(['honorable', 'boisterous', 'mystic', 'spiritual', 'cunning', 'grim', 'jovial']
+    .map((v) => [`rp-voice-${v}`, ['/ff bank', rpVoice(v), 'P.rpCrop']])),
+  'rp-wiz-clip': ['/ff bank', rpWizClipSetup('A'), 'P.rpCrop', { frames: Math.round(9.1 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
+  'rp-wiz-b-clip': ['/ff bank', rpWizClipSetup('B'), 'P.rpCrop', { frames: Math.round(9.1 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
 };

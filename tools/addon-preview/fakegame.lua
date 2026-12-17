@@ -253,7 +253,7 @@ function FakeGame.newClient(o)
       f._colorTex, f._texture = { path, g, b, a or 1 }, nil
       return
     end
-    f._texture, f._colorTex = path, nil
+    f._texture, f._colorTex, f._round = path, nil, nil
     if type(path) == "string" then client.textures[path] = (client.textures[path] or 0) + 1 end
   end
   function Frame.GetTexture(f) return f._texture end
@@ -683,7 +683,11 @@ function FakeGame.newClient(o)
   env.SOUNDKIT = { IG_QUEST_LIST_OPEN = 875 }
   client.sounds = {}
   env.PlaySound = function(kit) client.sounds[#client.sounds + 1] = kit return true end
-  env.SetPortraitToTexture = function(tex, path) tex:SetTexture(path) end
+  -- the game's round portrait from a picture (tex._round: the still pictures cut it round)
+  env.SetPortraitToTexture = function(tex, path)
+    tex:SetTexture(path)
+    tex._round = true
+  end
   env.ButtonFrameTemplate_HideButtonBar = function(f)
     if f.Inset then f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4) end
   end

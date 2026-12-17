@@ -100,11 +100,21 @@ export function snapScenes(root, names, widths, out) {
     .filter((l) => l && !l.startsWith('#') && /\.lua$/i.test(l));
   const sources = files.map((f) => read(join(addon, f)));
   const preview = read(join(prev, 'preview.lua'));
-  const tint = 'if f._backdrop then n.bd =';
-  if (!preview.includes(tint)) console.log('note: preview.lua changed; popup edges are drawn untinted');
+  // more of each frame and region than the browser preview needs: a backdrop's whole description and colours, a
+  // font's file, a round portrait
+  const PATCHES = [
+    ['if f._backdrop then n.bd =', 'n.bdb = f._backdropBorder n.bdi = f._backdrop n.bdc = f._backdropColor ', 'popup edges are drawn untinted'],
+    ['rn.font = r._font', 'rn.ff = r._fontFile ', 'fonts set by file are drawn in the game font'],
+    ['rn.tc = r._texCoord', 'rn.rd = r._round ', 'round portraits are drawn square'],
+  ];
+  let patched = preview;
+  for (const [at, add, else_] of PATCHES) {
+    if (!preview.includes(at)) console.log(`note: preview.lua changed; ${else_}`);
+    patched = patched.replace(at, add + at);
+  }
   const luaSrc = {
     fakegame: read(join(prev, 'fakegame.lua')), world: read(join(prev, 'world.lua')),
-    preview: preview.replace(tint, 'n.bdb = f._backdropBorder ' + tint) + EXTRA,
+    preview: patched + EXTRA,
   };
   const measure = measurer(widths);
 

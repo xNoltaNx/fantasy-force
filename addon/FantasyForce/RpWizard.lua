@@ -57,6 +57,7 @@ local GAME = {
   races = "Interface\\Glues\\CharacterCreate\\UI-CHARACTERCREATE-RACESROUND",
   ring = "Interface\\Common\\GoldRing",
   medallion = "Interface\\Common\\portrait-ring-withbg",
+  glowRing = "Interface\\Buttons\\IconBorder-GlowRing",
   -- B's vistas: Forever's own loading screens of each land
   kalimdor = "Interface\\Glues\\LoadingScreens\\Camelot160\\Main\\LoadScreen_Camelot_Kalimdor",
   kingdoms = "Interface\\Glues\\LoadingScreens\\Camelot160\\Main\\LoadScreen_Camelot_EasternKingdom",
@@ -519,7 +520,7 @@ local function card3x4(view, i, x, y, w, artH, look)
 end
 
 -- A: the game's own frames.
-LOOKS.A = { W = 780, H = 496 }
+LOOKS.A = { W = 800, H = 480 }
 function LOOKS.A.build(view)
   local page, W, H = view.page, LOOKS.A.W, LOOKS.A.H
   view.ink = { act = "|cff7a2a0c", said = "|cff2a1a0a" }
@@ -527,8 +528,8 @@ function LOOKS.A.build(view)
   local stone = tex(page, "BACKGROUND", GAME.stone)
   stone:SetPoint("TOPLEFT", page, "TOPLEFT", 8, -8)
   stone:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, 8)
-  stone:SetTexCoord(0, 0.76, 0, 0.48)
-  stone:SetVertexColor(0.5, 0.46, 0.42)
+  stone:SetTexCoord(0, 0.76, 0, 0.46)
+  stone:SetVertexColor(0.66, 0.6, 0.54)
   local top = fade(page, "BORDER", { 0, 0, 0, 0.75 }, { 0, 0, 0, 0 })
   top:SetPoint("TOPLEFT", stone, "TOPLEFT") top:SetPoint("TOPRIGHT", stone, "TOPRIGHT") top:SetHeight(90)
   local foot = fade(page, "BORDER", { 0, 0, 0, 0 }, { 0, 0, 0, 0.7 })
@@ -564,13 +565,13 @@ function LOOKS.A.build(view)
   -- a question: its title, four framed cards on plaques, four stars for where you are
   view.title = heading(page, 34)
   view.title:SetPoint("TOP", page, "TOP", 0, -50)
-  local w, artH, gap = 166, 220, 22
+  local w, artH, gap = 172, 229, 18
   local cx = (W - (4 * w + 3 * gap)) / 2
-  for i = 1, 4 do card3x4(view, i, cx + (i - 1) * (w + gap), -100, w, artH, "A") end
+  for i = 1, 4 do card3x4(view, i, cx + (i - 1) * (w + gap), -98, w, artH, "A") end
   for i = 1, 4 do
     local s = tex(page, "ARTWORK", GAME.star)
     s:SetSize(22, 22)
-    s:SetPoint("TOP", page, "TOP", (i - 2.5) * 30, -(H - 68))
+    s:SetPoint("TOP", page, "TOP", (i - 2.5) * 30, -(H - 64))
     view.progress[i] = s
   end
   function view.paintProgress(at)
@@ -608,13 +609,13 @@ function LOOKS.A.build(view)
   r.name:SetPoint("TOP", r.side, "TOP", 0, -6)
   local paper = tex(r.side, "BACKGROUND", GAME.parchment)
   paper:SetTexCoord(0, 0.5859, 0, 0.6562)
-  paper:SetPoint("TOPLEFT", r.side, "TOPLEFT", 0, -70)
-  paper:SetPoint("TOPRIGHT", r.side, "TOPRIGHT", 0, -70)
-  paper:SetHeight(168)
+  paper:SetPoint("TOPLEFT", r.side, "TOPLEFT", 0, -64)
+  paper:SetPoint("TOPRIGHT", r.side, "TOPRIGHT", 0, -64)
+  paper:SetHeight(152)
   r.samples = {}
   for i = 1, 2 do
     local s = text(r.side, 14, "OVERLAY")
-    s:SetPoint("TOPLEFT", paper, "TOPLEFT", 26, -22 - (i - 1) * 66)
+    if i == 1 then s:SetPoint("TOPLEFT", paper, "TOPLEFT", 26, -24) else s:SetPoint("TOPLEFT", r.samples[1], "BOTTOMLEFT", 0, -16) end
     s:SetWidth(colW - 56)
     s:SetJustifyH("LEFT")
     try(s.SetJustifyV, s, "TOP")
@@ -624,9 +625,9 @@ function LOOKS.A.build(view)
     r.samples[i] = s
   end
   resultControls(view, r, "A", { 0.85, 0.72, 0.45 })
-  mover(r.toggleRow, "TOPLEFT", colX, -270, Wz.EASE_SPREAD * 3)
-  mover(r.keep, "TOPLEFT", colX + colW - 200, -260, Wz.EASE_SPREAD * 3)
-  mover(r.again, "TOPLEFT", colX + colW - 100 - 44, -316, Wz.EASE_SPREAD * 4)
+  mover(r.toggleRow, "TOPLEFT", colX, -296, Wz.EASE_SPREAD * 3)
+  mover(r.keep, "TOPLEFT", colX + colW - 200, -288, Wz.EASE_SPREAD * 3)
+  mover(r.again, "TOPLEFT", colX + colW - 100 - 44, -342, Wz.EASE_SPREAD * 4)
   for _, b in ipairs({ r.toggleRow, r.keep, r.again }) do view.moving[#view.moving + 1] = b end
 
   local n, icon, step = #V.VOICES, 40, 80
@@ -663,6 +664,7 @@ function LOOKS.B.build(view)
   view.ink = nil -- chat's own colours, on the dark vista
   view.vista = tex(page, "BACKGROUND", Wz.vista())
   view.vista:SetAllPoints(page)
+  view.vista:SetTexCoord(0.163, 0.837, 0.165, 0.835) -- the painting between the loading screen's bars, cut 16:9
   view.vista:SetVertexColor(0.62, 0.58, 0.55)
   local top = fade(page, "BORDER", { 0, 0, 0, 0.85 }, { 0, 0, 0, 0 })
   top:SetPoint("TOPLEFT", page, "TOPLEFT") top:SetPoint("TOPRIGHT", page, "TOPRIGHT") top:SetHeight(130)
@@ -691,26 +693,29 @@ function LOOKS.B.build(view)
   view.header:SetTextColor(1, 0.82, 0.4)
 
   -- an ornament: a gold rule fading out each way from a small star
-  local function ornament(at, y, wide)
+  local function ornament(y, wide)
+    local o = newFrame("Frame", nil, page)
+    o:SetSize(2 * wide + 18, 30)
+    o:SetPoint("CENTER", page, "TOP", 0, y)
     for i = 1, 2 do
-      local rule = fade(page, "ARTWORK", i == 1 and { 1, 0.8, 0.35, 0 } or { 1, 0.8, 0.35, 0.85 },
+      local rule = fade(o, "ARTWORK", i == 1 and { 1, 0.8, 0.35, 0 } or { 1, 0.8, 0.35, 0.85 },
         i == 1 and { 1, 0.8, 0.35, 0.85 } or { 1, 0.8, 0.35, 0 }, true)
       rule:SetSize(wide, 1)
-      rule:SetPoint(i == 1 and "RIGHT" or "LEFT", page, "TOP", at + (i == 1 and -9 or 9), y)
+      rule:SetPoint(i == 1 and "RIGHT" or "LEFT", o, "CENTER", i == 1 and -9 or 9, 0)
     end
-    local s = tex(page, "OVERLAY", GAME.flare)
+    local s = tex(o, "OVERLAY", GAME.flare)
     try(s.SetBlendMode, s, "ADD")
     s:SetSize(30, 30)
-    s:SetPoint("CENTER", page, "TOP", at, y)
-    return s
+    s:SetPoint("CENTER", o, "CENTER", 0, 0)
+    return o
   end
 
   view.title = heading(page, 44, 1, 0.93, 0.78)
-  view.title:SetPoint("TOP", page, "TOP", 0, -36)
-  view.ornament = ornament(0, -90, 150)
+  view.title:SetPoint("TOP", page, "TOP", 0, -30)
+  view.ornament = ornament(-94, 150)
   local w, artH, gap = 164, 219, 24
   local cx = (W - (4 * w + 3 * gap)) / 2
-  for i = 1, 4 do card3x4(view, i, cx + (i - 1) * (w + gap), -108, w, artH, "B") end
+  for i = 1, 4 do card3x4(view, i, cx + (i - 1) * (w + gap), -110, w, artH, "B") end
   for i = 1, 4 do
     local s = tex(page, "ARTWORK", GAME.white)
     s:SetSize(30, 3)
@@ -731,16 +736,20 @@ function LOOKS.B.build(view)
   r.frame.page = page
   mover(r.frame, "TOPLEFT", 52, -40, 0)
   view.moving[#view.moving + 1] = r.frame
+  -- the portrait ring: its dark disc and thin gold ring behind, the round portrait just inside the ring
   local disc = tex(r.frame, "BACKGROUND", GAME.medallion)
   disc:SetPoint("CENTER", r.frame, "CENTER", 0, 0)
-  disc:SetSize(236 / 0.6, 236 / 0.6)
+  disc:SetSize(236 / 0.594, 236 / 0.594)
   r.portrait = tex(r.frame, "ARTWORK")
   r.portrait:SetPoint("CENTER", r.frame, "CENTER", 0, 0)
-  r.portrait:SetSize(206, 206)
+  r.portrait:SetSize(204, 204)
   r.round = true
-  local ring = tex(r.frame, "OVERLAY", GAME.ring)
-  ring:SetPoint("CENTER", r.frame, "CENTER", 0, 0)
-  ring:SetSize(236, 236)
+  -- a gold halo round it: the game's glow ring
+  local halo = tex(r.frame, "OVERLAY", GAME.glowRing)
+  try(halo.SetBlendMode, halo, "ADD")
+  halo:SetVertexColor(1, 0.78, 0.3)
+  halo:SetPoint("CENTER", r.frame, "CENTER", 0, 0)
+  halo:SetSize(262, 262)
   r.crestRing = tex(r.frame, "OVERLAY", GAME.ring, 2)
   r.crestRing:SetSize(62, 62)
   r.crestRing:SetPoint("CENTER", r.frame, "BOTTOMRIGHT", -30, 30)
@@ -754,6 +763,17 @@ function LOOKS.B.build(view)
   r.side.page = page
   mover(r.side, "TOPLEFT", colX, -40, Wz.EASE_SPREAD * 2)
   view.moving[#view.moving + 1] = r.side
+  -- the vista darkened behind the words, fading in from the left: no box
+  local dim = fade(r.side, "BACKGROUND", { 0, 0, 0, 0 }, { 0, 0, 0, 0.6 }, true)
+  dim:SetPoint("TOPLEFT", r.side, "TOPLEFT", -80, 10)
+  dim:SetPoint("BOTTOMRIGHT", r.side, "TOPLEFT", 30, -200)
+  local dim2 = tex(r.side, "BACKGROUND", GAME.white)
+  dim2:SetVertexColor(0, 0, 0, 0.6)
+  dim2:SetPoint("TOPLEFT", dim, "TOPRIGHT", 0, 0)
+  dim2:SetPoint("BOTTOMRIGHT", r.side, "TOPRIGHT", 40, -200)
+  local dim3 = fade(r.side, "BACKGROUND", { 0, 0, 0, 0.6 }, { 0, 0, 0, 0 })
+  dim3:SetPoint("TOPLEFT", dim2, "BOTTOMLEFT", 0, 0)
+  dim3:SetPoint("BOTTOMRIGHT", dim2, "BOTTOMRIGHT", 0, -60)
   r.name = heading(r.side, 64, 1, 0.93, 0.78)
   r.name:SetPoint("TOPLEFT", r.side, "TOPLEFT", 0, -4)
   local rule = fade(r.side, "ARTWORK", { 1, 0.8, 0.35, 0.85 }, { 1, 0.8, 0.35, 0 }, true)
@@ -762,7 +782,7 @@ function LOOKS.B.build(view)
   r.samples = {}
   for i = 1, 2 do
     local s = text(r.side, 15, "OVERLAY")
-    s:SetPoint("TOPLEFT", r.side, "TOPLEFT", 0, -100 - (i - 1) * 64)
+    if i == 1 then s:SetPoint("TOPLEFT", r.side, "TOPLEFT", 0, -100) else s:SetPoint("TOPLEFT", r.samples[1], "BOTTOMLEFT", 0, -16) end
     s:SetWidth(colW)
     s:SetJustifyH("LEFT")
     try(s.SetJustifyV, s, "TOP")
@@ -789,12 +809,13 @@ function LOOKS.B.build(view)
     b.ring = tex(b, "OVERLAY", GAME.ring)
     b.ring:SetPoint("TOPLEFT", b, "TOPLEFT", -5, 5)
     b.ring:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 5, -5)
-    b.glow = tex(b, "OVERLAY", GAME.flare, 1)
+    b.glow = tex(b, "OVERLAY", GAME.glowRing, 1)
     try(b.glow.SetBlendMode, b.glow, "ADD")
-    b.glow:SetSize(icon * 2.2, icon * 2.2)
+    b.glow:SetVertexColor(1, 0.8, 0.3)
+    b.glow:SetSize(icon * 1.45, icon * 1.45)
     b.glow:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.name = text(b, 11, "OVERLAY")
-    b.name:SetPoint("TOP", b, "BOTTOM", 0, -9)
+    b.name:SetPoint("TOP", b, "BOTTOM", 0, -13)
     b.name:SetText(v.name)
     b:SetScript("OnClick", function(self) Wz.show(self.voice) end)
     b:SetScript("OnEnter", function(self) self.liftTo = 1 Wz.wake() end)
