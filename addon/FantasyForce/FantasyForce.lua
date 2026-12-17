@@ -2138,6 +2138,29 @@ function ui.gameSound(name, orName, id)
   return kit
 end
 
+-- The game's alert glow (UI-Achievement-Alert-Glow, the piece of it its toasts use), additive, round host: the craft
+-- pop-ups' and Tithes to send's. Starts dark; ui.glowAt says how bright.
+ui.ALERT_GLOW = "Interface\\AchievementFrame\\UI-Achievement-Alert-Glow"
+function ui.alertGlow(host, w, h)
+  local g = host:CreateTexture(nil, "OVERLAY")
+  g:SetTexture(ui.ALERT_GLOW)
+  try(g.SetBlendMode, g, "ADD")
+  g:SetTexCoord(0, 0.78125, 0, 0.66796875)
+  g:SetSize(w, h)
+  g:SetPoint("CENTER", host, "CENTER", 0, 0)
+  try(g.SetAlpha, g, 0)
+  return g
+end
+
+-- How bright that glow is t seconds after it came: in over 0.2 s (as the game's alerts), settling over half a
+-- second to soft (0: gone), then breathing by breathe once every period seconds.
+function ui.glowAt(t, soft, breathe, period)
+  local C = ui.curves
+  if t < 0.2 then return C.seg(t, 0, 0.2) end
+  if t < 0.7 then return C.lerp(1, soft, C.smooth(0.2, 0.7, t)) end
+  return soft + (breathe or 0) * math.sin((t - 0.7) * 2 * math.pi / (period or 2.4))
+end
+
 local function itemInfo(id)
   return try((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
 end
@@ -7212,11 +7235,8 @@ function asks.pendingGlow(on)
     g = newFrame("Frame", nil, b)
     if not g then return end
     g:SetAllPoints(b)
-    g.tex = g:CreateTexture(nil, "OVERLAY")
-    g.tex:SetTexture(asks.GLOW)
-    g.tex:SetBlendMode("ADD")
-    g.tex:SetTexCoord(0, 0.78125, 0, 0.66796875)
-    g.tex:SetSize(54, 40)
+    g.tex = ui.alertGlow(g, 54, 40)
+    g.tex:ClearAllPoints()
     g.tex:SetPoint("CENTER", b, "TOPLEFT", 16, -15)
     g.t = 0
     g:SetScript("OnUpdate", function(self, elapsed)
@@ -7246,7 +7266,6 @@ end
 asks.TOAST_SECONDS, asks.TOAST_MAX, asks.TOAST_TOP, asks.TOAST_GAP = 25, 3, -200, 94
 asks.TOAST_W, asks.TOAST_H, asks.TOAST_DROP, asks.FADE_SECONDS, asks.AWAY_SECONDS = 312, 89, 14, 1.5, 0.25
 asks.TOAST_ATLAS = "recipetoast-bg"
-asks.GLOW = "Interface\\AchievementFrame\\UI-Achievement-Alert-Glow"
 asks.GLOW_SOFT, asks.GLOW_BREATHE, asks.GLOW_PERIOD = 0.32, 0.08, 2.4
 asks.ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 asks.alerts, asks.toastQueue, asks.toastsShown, asks.toastFrames, asks.toastMore = {}, {}, {}, {}, 0
@@ -7424,14 +7443,9 @@ function asks.toastFrame(i)
   end
   f.textW = TEXT_W
   -- the glow and the shine: the game's alert glow file, by the toast's own pieces of it
-  f.glow = f:CreateTexture(nil, "OVERLAY")
-  f.glow:SetTexture(asks.GLOW)
-  f.glow:SetBlendMode("ADD")
-  f.glow:SetSize(400, 171)
-  f.glow:SetPoint("CENTER", f, "CENTER", 0, 0)
-  f.glow:SetTexCoord(0, 0.78125, 0, 0.66796875)
+  f.glow = ui.alertGlow(f, 400, 171)
   f.shine = f:CreateTexture(nil, "OVERLAY")
-  f.shine:SetTexture(asks.GLOW)
+  f.shine:SetTexture(ui.ALERT_GLOW)
   f.shine:SetBlendMode("ADD")
   f.shine:SetSize(67, 82)
   f.shine:SetTexCoord(0.78125, 0.912109375, 0, 0.28125)
@@ -7521,11 +7535,7 @@ function asks.toastUpdate(f, elapsed)
     a = a * (1 - C.inOutSine(u))
   end
   try(f.SetAlpha, f, a)
-  local g
-  if t < 0.2 then g = C.seg(t, 0, 0.2)
-  elseif t < 0.7 then g = C.lerp(1, asks.GLOW_SOFT, C.smooth(0.2, 0.7, t))
-  else g = asks.GLOW_SOFT + asks.GLOW_BREATHE * math.sin((t - 0.7) * 2 * math.pi / asks.GLOW_PERIOD) end
-  try(f.glow.SetAlpha, f.glow, g)
+  try(f.glow.SetAlpha, f.glow, ui.glowAt(t, asks.GLOW_SOFT, asks.GLOW_BREATHE, asks.GLOW_PERIOD))
   if t < 0.85 then
     f.shine:ClearAllPoints()
     f.shine:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 240 * C.seg(t, 0.2, 0.85), 3)

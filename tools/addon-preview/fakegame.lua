@@ -121,6 +121,8 @@ function FakeGame.newClient(o)
   local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true }
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
+  ADDON_FILES["@Tithe.lua"] = true
+  ADDON_FILES["@TitheData.lua"] = true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -999,6 +1001,7 @@ function FakeGame.newClient(o)
     end
     client.mail.attach = {}
     client.mail.sent[#client.mail.sent + 1] = { to = to, subject = subject, body = body, items = items }
+    if client.drawBags then client.drawBags() end
     o.after(0.1, function()
       client.fire("MAIL_SEND_SUCCESS")
       client.fire("BAG_UPDATE_DELAYED")
@@ -1040,6 +1043,80 @@ function FakeGame.newClient(o)
     table.remove(client.mail.inbox, i)
     client.fire("MAIL_INBOX_UPDATE")
   end
+  -- the backpack (client.openBags() / closeBags()): the game's own bag window, ContainerFrame1 (its ID the bag, 0),
+  -- with a button per slot, ContainerFrame1Item1.. (each one's ID its slot, GetBagID its bag, as the game's
+  -- ContainerFrameItemButtonMixin answers), drawn from opts.bags[0] by the game (client.drawBags(), again after mail
+  -- takes items out). The mouse: client.mouseFocus is what's under it (GetMouseFoci), client.alt the Alt key, and
+  -- client.altClick(f) is an Alt-left-click on f as the game sends it: GLOBAL_MOUSE_DOWN, the button's own click
+  -- (with Alt held the game's bag button does nothing for it), GLOBAL_MOUSE_UP. client.cursor is what's on the cursor.
+  env.IsAltKeyDown = function() return client.alt and true or false end
+  env.IsControlKeyDown = function() return client.ctrl and true or false end
+  env.GetMouseFoci = function() return { client.mouseFocus } end
+  env.GetCursorInfo = function() if client.cursor then return "item", client.cursor.id end end
+  env.CursorHasItem = function() return client.cursor ~= nil end
+  env.NUM_BAG_SLOTS = 4
+  env.ContainerFrame1 = gameFrame(mock("Frame", "ContainerFrame1", env.UIParent))
+  local bagFrame = env.ContainerFrame1
+  bagFrame:SetSize(196, 236)
+  bagFrame:SetPoint("BOTTOMRIGHT", env.UIParent, "BOTTOMRIGHT", -24, 96)
+  bagFrame._idNum, bagFrame._shown, bagFrame._strata = 0, false, "MEDIUM"
+  bagFrame._dressed = true
+  local bagBg = bagFrame:CreateTexture(nil, "BACKGROUND")
+  bagBg:SetAllPoints()
+  bagBg:SetColorTexture(0.1, 0.08, 0.06, 0.95)
+  local bagTitle = bagFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  bagTitle:SetPoint("TOP", bagFrame, "TOP", 0, -8)
+  bagTitle:SetText("Backpack")
+  client.bagButtons = {}
+  local function bagButton(i)
+    local b = client.bagButtons[i]
+    if b then return b end
+    b = gameFrame(mock("Button", "ContainerFrame1Item" .. i, bagFrame))
+    TEMPLATES.ItemButtonTemplate(b)
+    b._idNum = i
+    rawset(b, "GetBagID", function(self) return self._parent and self._parent._idNum or 0 end)
+    b:SetPoint("TOPLEFT", bagFrame, "TOPLEFT", 12 + ((i - 1) % 4) * 43, -32 - math.floor((i - 1) / 4) * 43)
+    b:SetScript("OnEnter", function(self)
+      client.mouseFocus = self
+      local s = slotOf(0, self._idNum)
+      if s then
+        env.GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        env.GameTooltip:SetItemByID(s.id)
+        env.GameTooltip:Show()
+      end
+    end)
+    b:SetScript("OnLeave", function(self)
+      if client.mouseFocus == self then client.mouseFocus = nil end
+      env.GameTooltip:Hide()
+    end)
+    client.bagButtons[i] = b
+    return b
+  end
+  function client.drawBags()
+    local list = o.bags and o.bags[0] or {}
+    for i = 1, math.max(16, #list) do
+      local b, s = bagButton(i), list[i]
+      if s then
+        b.icon:SetTexture((item(s.id) or {}).icon or 134400)
+        env.SetItemButtonCount(b, s.count)
+        env.SetItemButtonQuality(b, (item(s.id) or {}).quality)
+      else
+        b.icon:SetTexture(nil)
+        env.SetItemButtonCount(b, 0)
+        b.IconBorder:Hide()
+      end
+    end
+  end
+  client.openBags = function() client.drawBags() bagFrame:Show() end
+  client.closeBags = function() bagFrame:Hide() end
+  client.mouseClick = function(f, button, alt)
+    client.mouseFocus, client.alt = f, alt and true or false
+    client.fire("GLOBAL_MOUSE_DOWN", button or "LeftButton")
+    if f and f._scripts.OnClick and not f._disabled then f._scripts.OnClick(f, button or "LeftButton", false) end
+    client.fire("GLOBAL_MOUSE_UP", button or "LeftButton")
+    client.alt = false
+  end
+  client.altClick = function(f, button) client.mouseClick(f, button, true) end
   client.openMail = function()
     env.MailFrame:Show()
     client.fire("MAIL_SHOW")

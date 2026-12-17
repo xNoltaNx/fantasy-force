@@ -635,7 +635,7 @@ end
 -- Send all sends every row, each once the game says the one before went. What you've sent counts as on its way
 -- (on this account) until the ask's count shows it arrived, or for a day, so it isn't sent twice.
 
-T.SENT_FOR, T.MAIL_W, T.SLOT, T.PER_LINE = 86400, 262, 28, 7
+T.SENT_FOR, T.MAIL_W, T.SLOT, T.PER_LINE = 86400, 300, 32, 7
 T.skips = {} -- [name|item] = true: clicked off in Tithes to send, for this mailbox visit
 
 function T.mailOpen()
@@ -725,6 +725,7 @@ end
 -- Why someone gets an item, as the mail and the tooltip say it ("your Alchemy ask", "for Major Healing Potion,
 -- raid supplies"; kind "use": a crafter who uses it, unasked).
 function T.whyText(e)
+  if e.kind == "gift" then return "a gift" end
   if e.kind == "ask" and e.ask and e.ask.bank then return "your ask of the guild bank" end
   if e.kind == "ask" then return e.prof and ("your " .. e.prof .. " ask") or "your ask" end
   if e.kind == "use" then return e.prof and ("for your " .. e.prof) or "a gift" end
@@ -1035,31 +1036,58 @@ function T.bankWanted()
 end
 
 -- ---------------------------------------------------------- tithes to send --
--- The panel beside the mail window: a row per guildmate (name, Send, then the items, each clickable off), Send all
--- and what happened at the bottom.
+-- Beside the mail window, in its own frame (the game's portrait window, as tall as the mail window and its top
+-- level with it, one size whatever it shows): a row per guildmate (their name, why in a word or two, Send, then the
+-- items with how many, each clickable off), what to know and what happened, and Send all, big, at its foot. It
+-- opens with the mailbox whenever there's something to send, its glow flashing once; closed with its X, a tab on the
+-- mail window's side (the Tithe's bag, with how many guildmates) brings it back. Where this client has no portrait
+-- window, our popup in its place.
+T.CONTENT_TOP, T.FOOT_H = -64, 92
 
 function T.makeMailPanel()
-  local p = ui.popup(UIParent, T.MAIL_W, 120)
-  if not p then return nil end
-  p.title:SetText("|T" .. T.ICON .. ":14:14|t Tithes to send")
+  local W = T.MAIL_W
+  local p = ui.portraitWindow and ui.portraitWindow("FantasyForceTithesToSend")
+  if p then
+    p:SetSize(W, 424)
+    if not (type(p.SetTitle) == "function" and pcall(p.SetTitle, p, "Tithes to send")) then
+      p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      p.title:SetPoint("TOP", p, "TOP", 0, -5)
+      p.title:SetText("Tithes to send")
+    end
+    ui.setPortrait(p, T.ICON)
+    p.top, p.close = T.CONTENT_TOP, p.CloseButton
+  else
+    p = ui.popup(UIParent, W, 424)
+    if not p then return nil end
+    p.title:SetText("|T" .. T.ICON .. ":14:14|t Tithes to send")
+    p.top = -30
+  end
+  try(p.SetFrameStrata, p, "HIGH")
+  try(p.EnableMouse, p, true)
   p.rows = {}
-  p.sendAll = ui.stockButton(p, 22)
+  -- how many guildmates, beside the portrait
+  p.head = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.head:SetPoint("TOPLEFT", p, "TOPLEFT", 70, -36)
+  p.head:SetWidth(W - 84)
+  p.head:SetJustifyH("LEFT")
+  p.sendAll = ui.stockButton(p, 30)
   if p.sendAll then
     p.sendAll.text:SetText("Send all")
-    p.sendAll:SetWidth(90)
-    p.sendAll:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 10, 10)
+    p.sendAll:SetWidth(W - 24)
+    p.sendAll:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 12)
     p.sendAll:SetScript("OnClick", function() pcall(T.sendAll) end)
     ui.tip(p.sendAll, "Send all", "Mails every guildmate here what's listed for them, one mail after another.")
   end
   p.status = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  p.status:SetPoint("LEFT", p.sendAll or p, p.sendAll and "RIGHT" or "LEFT", 8, 0)
-  p.status:SetWidth(T.MAIL_W - 116)
+  p.status:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 50)
+  p.status:SetWidth(W - 28)
   p.status:SetJustifyH("LEFT")
+  try(p.status.SetWordWrap, p.status, false)
   p.note = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 38)
-  p.note:SetWidth(T.MAIL_W - 24)
+  p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 66)
+  p.note:SetWidth(W - 28)
   p.note:SetJustifyH("LEFT")
-  -- more rows than the mail window's height: the list's scroll bar at the right, a row a step, and the wheel
+  -- more rows than fit: the list's scroll bar at the right, a row a step, and the wheel
   p.offset = 0
   p.scroll = ui.scrollBar(p, function(o)
     if o ~= p.offset and not p.drawing then
@@ -1068,7 +1096,7 @@ function T.makeMailPanel()
     end
   end)
   if p.scroll then
-    p.scroll:SetPoint("TOPRIGHT", p, "TOPRIGHT", -8, -30)
+    p.scroll:SetPoint("TOPRIGHT", p, "TOPRIGHT", -8, p.top)
     p.scroll:Hide()
   end
   try(p.EnableMouseWheel, p, true)
@@ -1078,9 +1106,62 @@ function T.makeMailPanel()
   end)
   p:SetScript("OnHide", function()
     p.offset = 0
-    if not T.hidingMail then T.mailDismissed = true end
+    if not T.hidingMail then
+      T.mailDismissed = true
+      pcall(T.drawMail) -- the tab that brings it back
+    end
   end)
+  -- the game's alert glow, flashing once as it opens (the craft pop-ups' glow)
+  p.glow = ui.alertGlow and ui.alertGlow(p, W + 110, 424 + 90)
   return p
+end
+
+-- The glow flashes in and goes (ui.glowAt with nothing to settle to), then the panel stops updating.
+function T.flashMail(p)
+  if not p.glow then return end
+  p.flashT = 0
+  p:SetScript("OnUpdate", function(self, elapsed)
+    self.flashT = self.flashT + math.min(num(elapsed, 0), 0.1)
+    try(self.glow.SetAlpha, self.glow, ui.glowAt(self.flashT, 0))
+    if self.flashT >= 0.7 then
+      try(self.glow.SetAlpha, self.glow, 0)
+      self:SetScript("OnUpdate", nil)
+    end
+  end)
+end
+
+-- The tab on the mail window's side that brings Tithes to send back once its X closed it: the Tithe's bag in the
+-- game's item button, with how many guildmates.
+function T.makeReopen()
+  local b = ui.itemButton(UIParent, 36)
+  if not b then return nil end
+  try(b.SetFrameStrata, b, "HIGH")
+  local icon = b.icon or b.Icon
+  icon:SetTexture(T.ICON)
+  b:SetScript("OnClick", function()
+    T.mailDismissed = false
+    pcall(T.drawMail)
+  end)
+  ui.tip(b, "Tithes to send", function()
+    local n = T.mailPanel and T.mailPanel.count or 0
+    return n .. (n == 1 and " guildmate wants" or " guildmates want") .. " what you carry. Click: open it again."
+  end)
+  b:Hide()
+  return b
+end
+
+-- What a row's items are for, in a word or two: "asked", "raid supplies", "bank ask".
+function T.whyWords(r)
+  local words, seen = {}, {}
+  for _, e in ipairs(r.items) do
+    local w = (e.kind == "ask" and e.ask and e.ask.bank) and "bank ask" or e.kind == "ask" and "asked"
+      or e.kind == "gift" and "gift" or "raid supplies"
+    if not seen[w] then
+      seen[w] = true
+      words[#words + 1] = w
+    end
+  end
+  return table.concat(words, ", ")
 end
 
 function T.mailRow(p, i)
@@ -1088,14 +1169,21 @@ function T.mailRow(p, i)
   if r then return r end
   r = newFrame("Frame", nil, p)
   if not r then return nil end
-  r:SetWidth(T.MAIL_W - 20)
+  local RW = T.MAIL_W - 40 -- (clear of the scroll bar, when there is one)
+  r:SetWidth(RW)
   -- a thin line between one guildmate and the next (not over the first one shown)
-  r.divider = ui.fill(r, -3, ui.LOOK.divider, 0, 3, T.MAIL_W - 20, 2)
+  r.divider = ui.fill(r, -3, ui.LOOK.divider, 0, 3, RW, 2)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -3)
-  r.name:SetWidth(T.MAIL_W - 90)
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -4)
+  r.name:SetWidth(RW - 150)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
+  -- why, in a word or two, before Send
+  r.why = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  r.why:SetPoint("TOPRIGHT", r, "TOPRIGHT", -62, -6)
+  r.why:SetWidth(84)
+  r.why:SetJustifyH("RIGHT")
+  try(r.why.SetWordWrap, r.why, false)
   r.send = ui.stockButton(r, 20)
   if r.send then
     r.send.text:SetText("Send")
@@ -1148,11 +1236,28 @@ function T.mailSlot(r, j)
   return b
 end
 
--- Draws Tithes to send, or hides it: shown at a mailbox while there's something to send (and until its X).
+-- Draws Tithes to send, or hides it: shown at a mailbox while there's something to send (and until its X; then the
+-- tab that brings it back).
 function T.drawMail()
   local open = T.mailOpen()
-  local rows = open and not T.mailDismissed and T.outbox() or {}
+  local all = open and T.outbox() or {}
+  local rows = (open and not T.mailDismissed) and all or {}
   local p = T.mailPanel
+  local tabOn = open and T.mailDismissed and #all > 0
+  if tabOn and not T.reopen then T.reopen = T.makeReopen() end
+  if T.reopen then
+    if tabOn then
+      T.reopen:ClearAllPoints()
+      T.reopen:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 4, -64)
+      ui.fillItemButton(T.reopen, 0, #all)
+      local icon = T.reopen.icon or T.reopen.Icon
+      if icon then icon:SetTexture(T.ICON) end
+      if T.reopen.IconBorder then T.reopen.IconBorder:Hide() end
+      T.reopen:Show()
+    else
+      T.reopen:Hide()
+    end
+  end
   if #rows == 0 and not T.queue and not T.mailStatus then
     if p then
       T.hidingMail = true
@@ -1162,17 +1267,20 @@ function T.drawMail()
     return
   end
   if not open or T.mailDismissed then return end
+  local fresh = not (p and p:IsShown())
   p = p or T.makeMailPanel()
   T.mailPanel = p
   if not p then return end
+  -- beside the mail window, its top level with it, as tall as it: one size, whatever it shows
+  local H = num(try(MailFrame.GetHeight, MailFrame), 424)
   p:ClearAllPoints()
-  p:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, -12)
-  -- never taller than the mail window (its top is 12 above ours): rows that don't fit scroll, Send all stays put
+  p:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, 0)
+  p:SetSize(T.MAIL_W, H)
+  -- rows that don't fit scroll; Send all stays put
   local bank = T.bankWanted()
-  local chrome = 30 + 52 + (bank > 0 and 12 or 0)
-  local room = math.max(80, num(try(MailFrame.GetHeight, MailFrame), 424) - 12 - chrome)
+  local room = math.max(80, H + p.top - T.FOOT_H - (bank > 0 and 12 or 0))
   local heights, first = {}, #rows + 1
-  for i, row in ipairs(rows) do heights[i] = 22 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 4 end
+  for i, row in ipairs(rows) do heights[i] = 24 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 6 end
   local h = 0
   for i = #rows, 1, -1 do
     if h + heights[i] > room then break end
@@ -1193,7 +1301,6 @@ function T.drawMail()
       p.scroll:Hide()
     end
   end
-  p:SetWidth(T.MAIL_W + (over and 16 or 0))
   -- the rows shown: from the scroll's first, as many as fit
   local last, used = p.offset, 0
   for i = p.offset + 1, #rows do
@@ -1201,16 +1308,17 @@ function T.drawMail()
     used, last = used + heights[i], i
   end
   for i, r in ipairs(p.rows) do if i <= p.offset or i > last then r:Hide() end end
-  local y = -30
+  local y = p.top
   for i = p.offset + 1, last do
     local row = rows[i]
     local r = T.mailRow(p, i)
     if not r then break end
     r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", p, "TOPLEFT", 10, y)
+    r:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
     if i > p.offset + 1 then r.divider:Show() else r.divider:Hide() end
     local online = x.onlineNames()[row.name]
     r.name:SetText((online and ONLINE_ICON or "") .. T.nameText(row.name))
+    r.why:SetText(T.whyWords(row))
     if r.send then
       r.send.row = row
       local ok = #T.sendable(row) > 0 and not T.queue and not T.sending
@@ -1221,7 +1329,7 @@ function T.drawMail()
       if b then
         b.entry, b.row = e, row
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", r, "TOPLEFT", ((j - 1) % T.PER_LINE) * (T.SLOT + 4), -22 - floor((j - 1) / T.PER_LINE) * (T.SLOT + 4))
+        b:SetPoint("TOPLEFT", r, "TOPLEFT", ((j - 1) % T.PER_LINE) * (T.SLOT + 4), -24 - floor((j - 1) / T.PER_LINE) * (T.SLOT + 4))
         ui.fillItemButton(b, e.item, e.n)
         local icon = b.icon or b.Icon
         if icon then try(icon.SetDesaturated, icon, e.skip) end
@@ -1230,23 +1338,24 @@ function T.drawMail()
       end
     end
     for j = #row.items + 1, #r.slots do r.slots[j]:Hide() end
-    local h = 22 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 4
-    r:SetHeight(h)
+    r:SetHeight(heights[i])
     r:Show()
-    y = y - h
+    y = y - heights[i]
   end
   for i = #rows + 1, #p.rows do p.rows[i]:Hide() end
-  if #rows == 0 then
-    y = y - 4
-  end
+  local mails = 0
+  for _, row in ipairs(rows) do if #T.sendable(row) > 0 then mails = mails + 1 end end
+  p.count = #rows
+  p.head:SetText(#rows > 0 and ("For " .. #rows .. (#rows == 1 and " guildmate" or " guildmates")) or "")
   p.note:SetText(bank > 0 and ("Your bank has " .. bank .. (bank == 1 and " item" or " items")
     .. " guildmates want: take them out at a banker to send them too.") or "Click an item to leave it out.")
   p.status:SetText(T.mailStatus or "")
   if p.sendAll then
-    if T.queue or T.sending or #rows == 0 then p.sendAll:Disable() else p.sendAll:Enable() end
+    p.sendAll.text:SetText(mails > 0 and ("Send all (" .. mails .. ")") or "Send all")
+    if T.queue or T.sending or mails == 0 then p.sendAll:Disable() else p.sendAll:Enable() end
   end
-  p:SetHeight(over and (room + chrome) or (-y + 52 + (bank > 0 and 12 or 0)))
   p:Show()
+  if fresh then T.flashMail(p) end
 end
 
 -- ------------------------------------------------------------- the window --
