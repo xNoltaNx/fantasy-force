@@ -405,6 +405,7 @@ function M.line(b, j)
   if l then return l end
   l = x.newFrame("Button", nil, b)
   b.lines[j] = l
+  l.block = b
   l:SetWidth(M.W - M.INDENT - 10)
   l.dash = l:CreateFontString(nil, "ARTWORK", lineFont())
   l.dash:SetPoint("TOPLEFT", l, "TOPLEFT", 0, 1)
@@ -613,6 +614,233 @@ function M.redraw()
   f:SetHeight(collapsed and 26 or -y)
   M.place()
   f:Show()
+end
+
+-- ---------------------------------------------------------------- hunting --
+-- Where to get a reagent, from what the guild has shared, and asking the guild bank for it.
+
+-- How each gathering profession gets things (Forever's catalogue says which one, and from what skill).
+M.GATHER = { Enchanting = "Disenchant", Herbalism = "Herbalism", Mining = "Mining", Skinning = "Skinning",
+  Fishing = "Fishing" }
+
+-- Names, online ones first with the online dot, at most three then "+2".
+local function nameList(list, online)
+  table.sort(list, function(a, b)
+    local oa, ob = online[a] and 1 or 0, online[b] and 1 or 0
+    if oa ~= ob then return oa > ob end
+    return a < b
+  end)
+  local out = {}
+  for i, n in ipairs(list) do
+    if i > 3 then out[#out + 1] = "+" .. (#list - 3) break end
+    out[#out + 1] = (online[n] and x.ONLINE_ICON or "") .. ns.tithe.nameText(n)
+  end
+  return table.concat(out, ", ")
+end
+
+-- Where to get an item: { { left, right } } (a line with no right wraps on its own): how many the guild bank holds,
+-- your other characters' (as last seen), guildmates who carry it (saving it, in their Tithe asks), who in the guild
+-- makes it, and who gathers it (Forever's catalogue: the profession and skill, or the mobs that drop it).
+function M.where(item)
+  local out, T = {}, ns.tithe
+  if not (item and T) then return out end
+  local db, online, me = x.initDB(), x.onlineNames(), readName()
+  if type(x.bankData()) == "table" then
+    local n = T.inBank(item)
+    out[#out + 1] = { "Guild bank", n > 0 and tostring(n) or "none" }
+  end
+  local mine = {}
+  for name, p in pairs(type(db.personal) == "table" and db.personal or {}) do
+    if name ~= me and type(p) == "table" and db.characters[name] then
+      local n = { bags = 0, bank = 0 }
+      for where in pairs(n) do
+        for _, it in ipairs(type(p[where]) == "table" and p[where] or {}) do
+          if type(it) == "table" and tonumber(it.id) == item then n[where] = n[where] + floor(num(it.count, 1)) end
+        end
+      end
+      if n.bags + n.bank > 0 then
+        local bits = {}
+        if n.bags > 0 then bits[#bits + 1] = n.bags .. " in bags" end
+        if n.bank > 0 then bits[#bits + 1] = n.bank .. " in bank" end
+        mine[#mine + 1] = { T.nameText(name), table.concat(bits, ", "), name = name }
+      end
+    end
+  end
+  table.sort(mine, function(a, b) return a.name < b.name end)
+  for _, m in ipairs(mine) do out[#out + 1] = m end
+  for _, a in ipairs(T.plan().asks[item] or {}) do
+    local t = a.t
+    if not db.characters[str(t.by)] and num(t.have, 0) > 0 then
+      out[#out + 1] = { T.nameText(t.by), num(t.have, 0) .. ", saving them" }
+    end
+  end
+  local e = T.index().makers[item]
+  if e and #e.crafters > 0 then
+    local who = {}
+    for _, c in ipairs(e.crafters) do who[#who + 1] = c.name end
+    out[#out + 1] = { "Made by " .. nameList(who, online) }
+  end
+  local g = ns.titheData and type(ns.titheData.gather) == "table" and ns.titheData.gather[item]
+  if type(g) == "table" then
+    local how, need = g[1], num(g[2], 1)
+    if how == "level" then
+      out[#out + 1] = { "Dropped by humanoids from level " .. need }
+    else
+      local who = {}
+      for name, entry in pairs(x.mainIndex()) do
+        for _, p in ipairs(type(entry.char) == "table" and type(entry.char.profs) == "table" and entry.char.profs or {}) do
+          if p.name == how and num(p.skill, 0) >= need then who[#who + 1] = name end
+        end
+      end
+      out[#out + 1] = { (M.GATHER[how] or how) .. (need > 1 and (" " .. need) or "") .. ": "
+        .. (#who > 0 and nameList(who, online) or "nobody in the guild yet") }
+    end
+  end
+  if #out == 0 then out[1] = { "Nothing shared in the guild yet" } end
+  return out
+end
+
+-- How many of a reagent a click asks the guild bank for (what's missing, as far as the bank goes), or nil when it
+-- can't: enough in hand, the bank has none, no bank alt (or it's one of yours).
+function M.bankOffer(r)
+  local T = ns.tithe
+  if not (T and r and r.item) or r.done then return nil end
+  local alt = T.bankAlt()
+  if not alt or x.initDB().characters[alt] then return nil end
+  local n = math.min(r.need - r.have, T.inBank(r.item))
+  return n > 0 and n or nil
+end
+
+-- A small question by the tracker, in the addon's pop-up: a title, an icon and a line, and OK or Cancel.
+function M.offer(anchor, title, icon, text, color, okLabel, onOk)
+  local p = M.pop
+  if not p then
+    p = ui.popup(UIParent, 220, 84)
+    if not p then return end
+    M.pop = p
+    p.icon = p:CreateTexture(nil, "ARTWORK")
+    p.icon:SetSize(16, 16)
+    p.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -30)
+    p.what = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    p.what:SetPoint("LEFT", p.icon, "RIGHT", 5, 0)
+    p.what:SetWidth(180)
+    p.what:SetJustifyH("LEFT")
+    p.ok = ui.button(p, 12, -52, 94, "OK", function() if p.onOk then pcall(p.onOk) end p:Hide() end)
+    p.cancel = ui.button(p, 114, -52, 94, "Cancel", function() p:Hide() end)
+  end
+  p.onOk = onOk
+  p.title:SetText(title)
+  p.icon:SetTexture(icon or x.QUESTION_ICON)
+  p.what:SetText(text)
+  if color then p.what:SetTextColor(color[1], color[2], color[3]) else p.what:SetTextColor(1, 1, 1) end
+  if p.ok then p.ok:SetText(okLabel) end
+  p:ClearAllPoints()
+  p:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -8, 8) -- left of the tracker, which keeps to the screen's right
+  p:Show()
+end
+
+-- Hovering a line: it lights, as the game's do; a reagent's tooltip says what you have and where to get the rest.
+function M.enterLine(l)
+  local spec = l.spec
+  if not spec then return end
+  l.hot = true
+  l.text:SetTextColor(M.color(spec.hot or "NormalHighlight"))
+  local tt = GameTooltip
+  if not tt then return end
+  if spec.kind ~= "reagent" then
+    -- the gear it's for: its own tooltip
+    local id = spec.kind == "for" and (tonumber(l.block.view.t.on) or tonumber(str(l.block.view.t.on):match("|Hitem:(%d+)")))
+    if id then
+      tt:SetOwner(l, "ANCHOR_LEFT")
+      try(tt.SetItemByID, tt, id)
+      tt:Show()
+    end
+    return
+  end
+  local r = spec.r
+  tt:SetOwner(l, "ANCHOR_LEFT")
+  local cr, cg, cb = 1, 1, 1
+  if r.item then cr, cg, cb = x.itemQualityColor(r.item) end
+  tt:SetText(r.name, cr, cg, cb)
+  tt:AddLine("You have " .. r.have .. " of " .. r.need .. (r.bank > 0 and (" (" .. r.bank .. " in your bank)") or ""), 1, 1, 1)
+  tt:AddLine(" ")
+  tt:AddLine("Where to get it", 1, 0.82, 0)
+  for _, w in ipairs(M.where(r.item)) do
+    if w[2] then tt:AddDoubleLine(w[1], w[2], 1, 1, 1, 1, 1, 1) else tt:AddLine(w[1], 1, 1, 1, true) end
+  end
+  if M.bankOffer(r) then tt:AddLine("Click to ask the guild bank", 0.1, 1, 0.1) end
+  tt:Show()
+end
+
+function M.leaveLine(l)
+  l.hot = false
+  if l.spec then l.text:SetTextColor(M.color(l.spec.color or "Normal")) end
+  x.hideTooltip()
+end
+
+-- A click on a reagent: shift-click links it; a missing one the guild bank holds offers to ask the bank for it.
+function M.clickLine(l, button)
+  local spec = l.spec
+  if not spec then return end
+  local t = l.block.view.t
+  if spec.kind ~= "reagent" then
+    if spec.kind == "for" and x.shiftDown() and M.onText(t.on) then x.linkInChat(M.onText(t.on)) end
+    return
+  end
+  local r = spec.r
+  if x.shiftDown() then
+    if r.item and itemLink(r.item) then x.linkInChat(itemLink(r.item)) end
+    return
+  end
+  local n = button ~= "RightButton" and M.bankOffer(r)
+  if not n then return end
+  M.offer(l, "Ask the guild bank", r.icon, n .. " " .. r.name, { x.itemQualityColor(r.item) }, "Ask", function()
+    if not ns.tithe.bankAsk(r.item, n) then return end
+    M.results[t.key] = { text = "Asked the guild bank for " .. n .. " " .. r.name .. "." }
+    M.redraw()
+  end)
+end
+
+-- A craft's name: hover lights it; a click opens it in the guild window's Crafting, shift-click links it, right-click
+-- offers to stop tracking it.
+function M.enterHead(h)
+  h.hot = true
+  h.text:SetTextColor(M.color("HeaderHighlight"))
+end
+
+function M.leaveHead(h)
+  h.hot = false
+  h.text:SetTextColor(M.color("Header"))
+end
+
+function M.link(t)
+  return (t.item and itemLink(t.item)) or (t.spell and try(C_Spell and C_Spell.GetSpellLink, t.spell)) or nil
+end
+
+function M.icon(t)
+  return (t.item and x.itemIcon(t.item)) or (t.spell and try(C_Spell and C_Spell.GetSpellTexture, t.spell)) or x.QUESTION_ICON
+end
+
+function M.clickHead(h, button)
+  local t = h.block.view and h.block.view.t
+  if not t then return end
+  if x.shiftDown() then
+    if M.link(t) then x.linkInChat(M.link(t)) end
+  elseif button == "RightButton" then
+    M.offer(h, "Stop tracking", M.icon(t), str(t.name), nil, "Stop", function() M.untrack(t.spell or t.item or t.name) end)
+  else
+    M.openInWindow(t)
+  end
+end
+
+-- Opens the guild window on a tracked craft's recipe (Crafting, its profession, it picked).
+function M.openInWindow(t)
+  local w = craftsWindow
+  if not w then return end
+  ui.loadState(w)
+  w.master, w.pick, w.keepPick = t.prof, t.key, true
+  ui.state()[w.masterKey], ui.state()[w.pickKey] = t.prof, t.key
+  ff.panel.open("Crafts")
 end
 
 -- Craft requests changed (asked, taken, made, cancelled; ours or arriving from the guild): the tracker follows.

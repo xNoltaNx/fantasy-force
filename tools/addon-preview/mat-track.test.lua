@@ -70,7 +70,8 @@ local function mk(name, class, opts2)
 end
 
 local G = mk("Grukka Bonesaw", "WARRIOR", { bags = { [0] = { { id = 10940, count = 1 } } } })
-local M = mk("Mira Dawnfeather", "PRIEST", { db = { characters = { ["Mira Dawnfeather"] = { name = "Mira Dawnfeather",
+local M = mk("Mira Dawnfeather", "PRIEST", { profs = { { name = "Enchanting", skill = 300, max = 300 } },
+  db = { characters = { ["Mira Dawnfeather"] = { name = "Mira Dawnfeather",
   class = "PRIEST", level = 60, guild = "Fantasy Force",
   professions = { { name = "Enchanting", skill = 300, max = 300 } },
   recipes = { Enchanting = { { id = CRUSADER, name = "Enchant Weapon - Crusader" },
@@ -213,3 +214,53 @@ M.ns.ff.asks.set(id, "done")
 run(10)
 check(not ff.isMatsTracked(STAMINA) and not lineWith(G, "Minor Stamina"), "made, it drops off: " .. allText(G))
 check(lineWith(G, "Crusader"), "and the rest stay: " .. allText(G))
+
+-- ------------------------------------------------------- where to get it --
+-- The bank alt, Orla, holds 2 Large Brilliant Shards and 30 Strange Dust; Mira can disenchant (shards come from that)
+G.db().bank = { source = "alt", by = "Orla Tidesong", updated = now, tabs = { { name = "Bags",
+  items = { { id = 14344, count = 2 }, { id = 10940, count = 30 } } } } }
+G.ns.tithe.changed()
+run(2)
+local tt = G.tooltip
+local function tipText()
+  local t = { tostring(tt._text) }
+  for _, l in ipairs(tt._lines) do t[#t + 1] = tostring(l) end
+  return table.concat(t, "\n")
+end
+local shard = lineWith(G, "Large Brilliant Shard")
+shard.frame._scripts.OnEnter(shard.frame)
+local tip = tipText()
+check(tt:IsShown() and tt._text == "Large Brilliant Shard", "hovering a reagent shows it: " .. tip)
+check(tip:find("Where to get it", 1, true), "and where to get it: " .. tip)
+check(tip:find("Guild bank  2", 1, true), "how many the guild bank holds: " .. tip)
+check(tip:find("Mira Dawnfeather", 1, true) and tip:find("Disenchant", 1, true), "who can disenchant for it: " .. tip)
+check(tip:find("Click to ask the guild bank", 1, true), "and that a click asks the bank: " .. tip)
+check(math.abs(shard.fs._color[1] - 1) < 0.01, "the line lights while hovered, as the game's do")
+shard.frame._scripts.OnLeave(shard.frame)
+check(not tt:IsShown(), "and the tooltip goes when the mouse does")
+local orb = lineWith(G, "Righteous Orb")
+orb.frame._scripts.OnEnter(orb.frame)
+tip = tipText()
+check(tip:find("Guild bank  none", 1, true) and not tip:find("Click to ask", 1, true),
+  "the bank has none: it says so, and offers no ask: " .. tip)
+orb.frame._scripts.OnLeave(orb.frame)
+-- a click on a missing reagent the bank holds: ask it for what's missing, as far as it goes
+FakeGame.click(G, shard.frame, "LeftButton")
+local pop = G.ns.matTrack.pop
+check(pop and pop:IsShown() and pop.title:GetText() == "Ask the guild bank" and pop.what:GetText() == "2 Large Brilliant Shard",
+  "a click offers to ask the guild bank for the 2 it holds: " .. tostring(pop and pop.what:GetText()))
+FakeGame.click(G, pop.ok)
+run(2)
+local ask = G.db().tithes[G.ns.Sync.titheId("ask", "Grukka Bonesaw", 14344)]
+check(ask and ask.bank and ask.state == "open" and ask.qty == 2, "Ask is the Tithe's ask of the guild bank: "
+  .. FakeGame.serialize(ask))
+check(not pop:IsShown(), "and the offer closes")
+check(lineWith(G, "Asked the guild bank for 2"), "the tracker says so: " .. allText(G))
+-- shift-click links it, as the game does
+G.shift = true
+orb = lineWith(G, "Righteous Orb") -- (the result line above moved the lines down)
+FakeGame.click(G, orb.frame, "LeftButton")
+G.shift = false
+local said = G.ns.AccentChat.describeLine()
+check(tostring(said):find("Righteous Orb", 1, true), "shift-click links it (in the addon's chat line): " .. tostring(said))
+check(not pop:IsShown(), "and asks nothing")
