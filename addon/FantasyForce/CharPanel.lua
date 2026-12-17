@@ -1,10 +1,11 @@
 -- FantasyForce: the character panel (/ff char, a key binding, the FF window's button, or beside the game's own character
 -- window). Your gear by slot, round the hero as the game's character window has it or as a list (its rarity colour,
 -- item level and enchant), swapped by dragging items on and off (the game's own calls); a chevron on each slot
--- Enchanting can enchant (amber when it has none; its tip: the best enchants on Forever today for your class and role,
--- who in the guild can make each, and Request, which opens the Crafting tab's request wizard), your stats with your
--- class's best at the top, and the hero page (your 3D model against your race's painting, in your spec's light and
--- your RP voice's mood) with Hero View. Its data (enchants by slot and role, stats by class, the looks) is
+-- Enchanting can enchant (amber when it has none; its tip, at the mouse: the best enchants on Forever today for your
+-- class and role, who in the guild can make each, and Request, which opens the Crafting tab's request wizard), your
+-- stats with your class's best at the top, and the hero page (your 3D model against your race's painting, in your
+-- spec's light and your RP voice's mood, in the animation you pick from a radial) with Hero View. Its data (enchants
+-- by slot and role, stats by class, the looks) is
 -- CharData.lua's, each line's source in docs/research/char-panel-data.md. Loaded after FantasyForce.lua, which hands
 -- it its pieces (ns.ff, ns.ffx).
 -- Nothing of the game's is written, hooked or replaced: its character window is only read (shown or not). Hero View
@@ -236,9 +237,16 @@ C.READ = {
     if role == "hunter" then return pct(tonumber((try(GetRangedCritChance)))) end
     return pct(tonumber((try(GetCritChance))))
   end,
+  -- as Forever's own character sheet (PaperDollFrame_SetHitChance): the hit rating's bonus plus the hit modifier
   hit = function(role)
-    local v = (role == "caster" or role == "healer") and tonumber((try(GetSpellHitModifier))) or nil
-    return pct(v or tonumber((try(GetHitModifier))))
+    local spell = role == "caster" or role == "healer"
+    local v = spell and tonumber((try(GetSpellHitModifier))) or nil
+    if v == nil and role == "hunter" then v = tonumber((try(GetRangedHitModifier))) end
+    if v == nil then v = tonumber((try(GetHitModifier))) end
+    local cr = spell and CR_HIT_SPELL or (role == "hunter" and CR_HIT_RANGED) or CR_HIT_MELEE
+    local bonus = cr and tonumber((try(GetCombatRatingBonus, cr))) or nil
+    if v == nil and bonus == nil then return nil end
+    return pct((v or 0) + (bonus or 0))
   end,
   haste = function()
     return pct(tonumber((try(GetHaste))) or tonumber((try(UnitSpellHaste, "player"))))
@@ -269,15 +277,30 @@ function C.statLine(key, class, role)
   return lines[class .. " " .. role] or lines[role] or lines.any or ""
 end
 
+-- When the game hides a unit's stats (secret values: in a fight, on Forever's modern client), the page shows the last
+-- it read of each (C.lastStat, this session's), never a blank or an error. A secret value can't be counted with: a
+-- read that tries fails, and one that comes back secret is never shown.
+C.lastStat = {}
+local function secret(v) return type(issecretvalue) == "function" and issecretvalue(v) and true or false end
+function C.statsHidden()
+  local s = type(C_Secrets) == "table" and C_Secrets.ShouldUnitStatsBeSecret
+  return s and try(s) and true or false
+end
+
 -- The stats for a class and role: best (its best, in order, each ranked), also (the rest that matter to the role) and
 -- little (base stats that do little for it, shown faded). Each { key, name, value, line, rank }.
 function C.stats(class, role)
   local D = ns.charData
+  local hidden = C.statsHidden()
   local function row(key, rank)
-    local read = C.READ[key]
-    local ok, value = pcall(read or function() end, role)
-    return { key = key, name = D.STAT_NAMES[key] or key, value = ok and value or nil, line = C.statLine(key, class, role),
-      rank = rank }
+    local read, value = C.READ[key], nil
+    if not hidden then
+      local ok, v = pcall(read or function() end, role)
+      if ok and v ~= nil and not secret(v) then value = v end
+    end
+    local kept = key .. " " .. role
+    if value ~= nil then C.lastStat[kept] = value else value = C.lastStat[kept] end
+    return { key = key, name = D.STAT_NAMES[key] or key, value = value, line = C.statLine(key, class, role), rank = rank }
   end
   local out, used = { best = {}, also = {}, little = {} }, {}
   local order = (D.BEST_STATS[class] or {})[role] or {}
@@ -449,14 +472,18 @@ C.AROUND = {
   icon = 40, boxW = 320, gap = 6, bottomW = 156, bottomPitch = 162,
 }
 C.ART_ASPECT = 392 / 450 -- the race painting's shape (Media/SOURCES.md)
--- a reading page: charcoal, off-white text, one warm gold
+-- a reading page in the game's own dark (its dialog and tooltip blacks): near black, each slot on a plate a shade
+-- lighter, the hero on a warm one; off-white text, one warm gold (the Director, 17 Dec: "make the grays darker")
 C.INK = {
-  page = { 0.094, 0.098, 0.11, 1 }, well = { 0.063, 0.065, 0.074, 1 }, side = { 0.125, 0.13, 0.145, 1 },
-  tip = { 0.11, 0.104, 0.097, 1 }, edge = { 0.62, 0.5, 0.26, 0.55 }, stripe = { 1, 1, 1, 0.035 },
-  row = { 0.12, 0.12, 0.13 }, -- the lightest a gear row gets (striped, under the mouse): rarity colours are lifted to read on it
+  page = { 0.035, 0.034, 0.038, 1 }, well = { 0.028, 0.027, 0.03, 1 }, side = { 0.05, 0.046, 0.042, 1 },
+  plate = { 0.07, 0.064, 0.057, 1 }, card = { 0.065, 0.052, 0.04, 1 },
+  tip = { 0.06, 0.055, 0.05, 1 }, edge = { 0.62, 0.5, 0.26, 0.55 }, stripe = { 1, 1, 1, 0.03 },
+  row = { 0.11, 0.1, 0.09 }, -- the lightest a gear row gets (a plate under the mouse): rarity colours are lifted to read on it
   text = { 0.93, 0.9, 0.85 }, quiet = { 0.66, 0.64, 0.6 }, gold = { 1, 0.82, 0.45 }, amber = { 1, 0.64, 0.24 },
-  green = { 0.36, 0.93, 0.46 },
+  green = { 0.36, 0.93, 0.46 }, rim = { 0.55, 0.45, 0.26, 0.9 }, -- a plate's edge: the game's edge art in dull gold
 }
+-- the game's own edges: its gold dialog border and its tooltip's
+C.EDGES = { gold = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tooltip = "Interface\\Tooltips\\UI-Tooltip-Border" }
 C.FONT = { body = MEDIA .. "CharBody.ttf", heading = MEDIA .. "CharHeading.ttf" }
 
 -- Our two fonts at a size, made once (CreateFont); the game's own font if ours won't load.
@@ -490,14 +517,36 @@ local function tex(parent, layer, sub, path, blend)
   return t
 end
 
--- A fade from c at alpha a to clear: "up" (a at the bottom), "down", "right" (a at the left) or "left".
-local function fadeTex(parent, layer, sub, c, a, way)
-  local t = tex(parent, layer, sub, "Interface\\Buttons\\WHITE8X8")
+-- A fade from c at alpha a to clear: "up" (a at the bottom), "down", "right" (a at the left) or "left". Its colour
+-- changes only through setFade: a vertex colour on a fade sets all four corners alike, in the game, flattening the
+-- fade into a hard-edged band.
+local function setFade(t, c, a, way)
   local solid, clear = CreateColor and CreateColor(c[1], c[2], c[3], a), CreateColor and CreateColor(c[1], c[2], c[3], 0)
   local ok = solid and t.SetGradient and pcall(t.SetGradient, t, (way == "up" or way == "down") and "VERTICAL" or "HORIZONTAL",
     (way == "up" or way == "right") and solid or clear, (way == "up" or way == "right") and clear or solid)
   if not ok then t:SetColorTexture(c[1], c[2], c[3], a * 0.5) end
+end
+
+local function fadeTex(parent, layer, sub, c, a, way)
+  local t = tex(parent, layer, sub, "Interface\\Buttons\\WHITE8X8")
+  setFade(t, c, a, way)
   return t
+end
+
+-- A frame in the game's own framed look: its edge art (C.EDGES) size px a piece, a fill inset in from it; a plain fill
+-- and 1 px edge where the client has no backdrops.
+local function framed(parent, edgeFile, size, fill, border, inset)
+  local f = x.newFrame("Frame", nil, parent, "BackdropTemplate")
+  if not f then return nil end
+  local ok = f.SetBackdrop and pcall(f.SetBackdrop, f, { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = edgeFile,
+    edgeSize = size, insets = { left = inset, right = inset, top = inset, bottom = inset } })
+  if ok then
+    try(f.SetBackdropColor, f, fill[1], fill[2], fill[3], fill[4] or 1)
+    try(f.SetBackdropBorderColor, f, border[1], border[2], border[3], border[4] or 1)
+  else
+    ui.panel(f, { fill = fill, edge = border }, 0)
+  end
+  return f
 end
 
 -- A frame's edge: a line of colour c, w thick, all round (on its own textures, OVERLAY).
@@ -582,6 +631,9 @@ function C.make()
     C.hideTip(true)
   end)
   ui.closeOnEscape(f, true)
+  -- Escape (our own button, bound while the page shows) closes the picker or a tip before the page
+  local esc = _G[(f:GetName() or "") .. "Escape"]
+  if esc then esc:SetScript("OnClick", function() if not C.closeLayer() then f:Hide() end end) end
   return f
 end
 
@@ -653,51 +705,123 @@ end
 -- The hero page: the name, then the character full length against its race's painting, lit and dressed in its spec's
 -- colours and effects, with its RP voice's mood. The 3D model is the game's (a model frame of ours, SetUnit "player");
 -- every model call goes through pcall, so a client without one only loses that touch.
+-- The animations it can play, Idle (the calm one, the default) first: the model's animation (the game's
+-- AnimationData ids, which the model frame's SetAnimation plays; Ready takes the stance for what's in the hands), its
+-- picture (a game icon that shows it), the emote Hero View does in the world, and for an emote, how long it plays
+-- before the calm stance between (the one named by `between`, else standing), coming again C.POSE_AGAIN seconds
+-- after it started. The picker shows only those the model has (HasAnimation).
 C.POSES = {
-  { key = "ready", name = "Ready", icon = "Interface\\Icons\\Ability_Warrior_OffensiveStance", emote = "SALUTE" },
-  { key = "casting", name = "Casting", anim = 52, icon = "Interface\\Icons\\Spell_Holy_MagicalSentry", emote = "FLEX", glow = 1.5 },
-  { key = "roar", name = "Battle roar", anim = 55, icon = "Interface\\Icons\\Ability_Warrior_BattleShout", emote = "ROAR" },
-  { key = "idle", name = "Idle", anim = 0, icon = "Interface\\Icons\\Spell_Nature_Sleep", emote = "SALUTE" },
+  { key = "idle", name = "Idle", anim = 0, icon = "Interface\\Icons\\Spell_Holy_DivineSpirit" },
+  { key = "ready", name = "Ready", ready = true, icon = "Interface\\Icons\\Ability_Warrior_OffensiveStance" },
+  { key = "casting", name = "Casting", anim = 52, icon = "Interface\\Icons\\Spell_Holy_SearingLight", glow = 1.5 },
+  { key = "roar", name = "Battle roar", anim = 55, icon = "Interface\\Icons\\Ability_Warrior_BattleShout", emote = "ROAR",
+    once = 2, between = "ready" },
+  { key = "salute", name = "Salute", anim = 113, icon = "Interface\\Icons\\INV_BannerPVP_01", emote = "SALUTE", once = 2.2 },
+  { key = "flex", name = "Flex", anim = 82, icon = "Interface\\Icons\\Spell_Nature_Strength", emote = "FLEX", once = 2.5 },
+  { key = "cheer", name = "Cheer", anim = 68, icon = "Interface\\Icons\\INV_Drink_05", emote = "CHEER", once = 2.5 },
+  { key = "laugh", name = "Laugh", anim = 70, icon = "Interface\\Icons\\Spell_Magic_PolymorphChicken", emote = "LAUGH", once = 2.5 },
+  { key = "dance", name = "Dance", anim = 69, icon = "Interface\\Icons\\INV_Misc_Drum_01", emote = "DANCE" },
+  { key = "kneel", name = "Kneel", anim = 115, icon = "Interface\\Icons\\Spell_Holy_PrayerOfHealing", emote = "KNEEL" },
+  { key = "sit", name = "Sit", anim = 97, icon = "Interface\\Icons\\Spell_Misc_Food", emote = "SIT" },
 }
+C.POSE_AGAIN = 8
 C.HERO = { facing = 0.45, pitch = -0.12, zoom = 1, minZoom = 0.78, maxZoom = 1.2 }
+-- The model frame's place in the hero's box, and where the model's feet stand in it: the game frames a player's
+-- model to its own height, centred in the frame, so its soles sit C.FEET of the frame's height below the middle at
+-- zoom 1, nearer the middle as the camera goes back (SetCamDistanceScale), further as it comes in. Measured on the
+-- Director's screenshot (17 Dec): a troll at zoom 1, soles 151 px below the middle of a 393 px frame, its head as far
+-- above. The shadow and the haze sit there.
+C.MODEL_INSET = { side = 8, top = 8, bottom = 26 }
+C.FEET = 0.384
 -- how strong the added light is (rays, glow, bursts, particles): soft and subdued, never a glare (the Director, 17 Dec:
 -- "soft subdued heroic paintings not hyper hdr")
 C.SOFT = 0.6
 -- the game's stances by what's in the hands: a two-hander, a one-hander, nothing
 C.READY = { ["2h"] = 27, weapon = 26, none = 25 }
 
--- This character's hero settings (pose, zoom), kept per character.
+-- This character's hero settings (the animation picked, the zoom, the backdrop), kept per character.
 function C.heroState()
   local s = C.settings()
   if type(s.hero) ~= "table" then s.hero = {} end
   local me = x.readName()
   if type(s.hero[me]) ~= "table" then s.hero[me] = {} end
   local h = s.hero[me]
-  if not h.pose then h.pose = "ready" end
+  -- the old click-through pose: it wrote "ready" for everyone as its default, so only another one was picked
+  if h.pose ~= nil then
+    if h.anim == nil and h.pose ~= "ready" and C.poseOf(h.pose) then h.anim = h.pose end
+    h.pose = nil
+  end
   h.zoom = math.max(C.HERO.minZoom, math.min(C.HERO.maxZoom, num(h.zoom, C.HERO.zoom)))
   return h
 end
 
-function C.pose()
-  local key = C.heroState().pose
+function C.poseOf(key)
   for i, p in ipairs(C.POSES) do if p.key == key then return p, i end end
+  return nil
+end
+
+-- The animation picked for this character (Idle when none).
+function C.pose()
+  local p, i = C.poseOf(C.heroState().anim or "idle")
+  if p then return p, i end
   return C.POSES[1], 1
 end
 
+-- The one on the hero now: the picker's, while the mouse is on one of its choices.
+function C.shownPose() return C.previewing or C.pose() end
+
+-- Picks an animation for this character (Idle, the default, keeps nothing) and plays it at once.
+function C.setPose(key)
+  if not C.poseOf(key) then return end
+  C.heroState().anim = key ~= "idle" and key or nil
+  C.previewing = nil
+  C.applyPose()
+end
+
 -- The hero page is made once, without a size: C.placeHero puts it where the view has it, at the view's size.
+-- The title block, the page's centrepiece: the name in the gold heading font on the game's gold-edged dialog plate,
+-- the class's crest in a gold ring beside it and the RP voice's epithet under it; then level, race and class (the
+-- class in its colour), the guild rank on its own line, and health, mana and item level as three small framed
+-- figures. The hero's card (the block and the painting under it) sits on a warm plate in a gold frame, apart from
+-- the slots round it.
+C.BANNER_H = 56
 function C.makeHero(page)
   local hero = x.newFrame("Frame", nil, page)
   C.hero = hero
-  hero.name = C.text(hero, "heading", 24, C.INK.gold)
-  hero.name:SetPoint("TOPLEFT", hero, "TOPLEFT", 10, -6)
+  local card = tex(hero, "BACKGROUND", -7, "Interface\\Buttons\\WHITE8X8")
+  card:SetVertexColor(C.INK.card[1], C.INK.card[2], C.INK.card[3], 1)
+  card:SetAllPoints(hero)
+  local banner = framed(hero, C.EDGES.gold, 16, { 0.03, 0.024, 0.018, 0.96 }, { 1, 0.86, 0.5, 1 }, 4)
+  banner:SetPoint("TOPLEFT", hero, "TOPLEFT", 0, 0)
+  banner:SetPoint("TOPRIGHT", hero, "TOPRIGHT", 0, 0)
+  banner:SetHeight(C.BANNER_H)
+  hero.banner = banner
+  hero.crest = tex(banner, "ARTWORK", 0)
+  hero.crest:SetSize(34, 34)
+  hero.crest:SetPoint("LEFT", banner, "LEFT", 13, 0)
+  hero.crestRing = tex(banner, "ARTWORK", 1, "Interface\\Common\\GoldRing")
+  hero.crestRing:SetSize(44, 44)
+  hero.crestRing:SetPoint("CENTER", hero.crest, "CENTER", 0, 0)
+  hero.name = C.text(banner, "heading", 26, C.INK.gold)
   try(hero.name.SetWordWrap, hero.name, false)
-  hero.epithet = C.text(hero, "heading", 13, C.INK.gold)
-  hero.epithet:SetPoint("TOPLEFT", hero.name, "BOTTOMLEFT", 1, -1)
+  hero.epithet = C.text(banner, "heading", 12, { 0.86, 0.72, 0.46 })
+  hero.epithet:SetPoint("TOPLEFT", hero.name, "BOTTOMLEFT", 1, 0)
   hero.line = C.text(hero, "body", 13, C.INK.text)
+  hero.line:SetPoint("TOPLEFT", banner, "BOTTOMLEFT", 10, -5)
   hero.rank = C.text(hero, "body", 12, C.INK.quiet)
-  hero.glance = C.text(hero, "body", 11, C.INK.quiet)
-  hero.rank:SetPoint("TOPLEFT", hero.line, "BOTTOMLEFT", 0, -3)
-  hero.glance:SetPoint("TOPLEFT", hero.rank, "BOTTOMLEFT", 0, -3)
+  hero.rank:SetPoint("TOPLEFT", hero.line, "BOTTOMLEFT", 0, -2)
+  -- the figures: health, mana, item level, each its number in its colour over its name, in the game's tooltip frame
+  hero.figs = {}
+  for i = 1, 3 do
+    local fig = framed(hero, C.EDGES.tooltip, 10, C.INK.well, C.INK.rim, 2)
+    fig:SetHeight(24)
+    fig.value = C.text(fig, "body", 13, C.INK.text)
+    fig.value:SetPoint("RIGHT", fig, "CENTER", 4, 0)
+    fig.value:SetJustifyH("RIGHT")
+    fig.label = C.text(fig, "body", 10, C.INK.quiet)
+    fig.label:SetPoint("LEFT", fig.value, "RIGHT", 4, 0)
+    hero.figs[i] = fig
+  end
 
   local box = x.newFrame("Frame", nil, hero)
   box:SetPoint("TOPLEFT", hero, "TOPLEFT", 0, -C.TITLE_H)
@@ -708,7 +832,8 @@ function C.makeHero(page)
   box.art:SetAllPoints(box)
   box.grade = tex(box, "BACKGROUND", -6, "Interface\\Buttons\\WHITE8X8")
   box.grade:SetAllPoints(box)
-  box.haze = fadeTex(box, "BACKGROUND", -5, { 1, 1, 1 }, 0.5, "up")
+  -- a soft haze round the feet only, in the painting's air (its colour set as a fade, C.drawHero)
+  box.haze = fadeTex(box, "BACKGROUND", -5, { 1, 1, 1 }, 0.25, "up")
   box.haze:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
   box.haze:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
   local fx = ns.favorsFx and ns.favorsFx.MEDIA or MEDIA
@@ -723,10 +848,8 @@ function C.makeHero(page)
   box.burst:SetPoint("CENTER", box, "CENTER", 0, 10)
   box.burst:Hide()
   box.runes = tex(box, "ARTWORK", 0, MEDIA .. "CharRunes", "ADD")
-  box.runes:SetPoint("CENTER", box, "BOTTOM", 0, 44)
   box.floor = tex(box, "ARTWORK", 1, fx .. "FavorGlow")
   box.floor:SetVertexColor(0, 0, 0, 0.8)
-  box.floor:SetPoint("CENTER", box, "BOTTOM", 0, 40)
   -- the vignette: dark edges, darker at the foot
   local black = { 0, 0, 0 }
   box.vTop = fadeTex(box, "ARTWORK", 3, black, 0.7, "down")
@@ -755,17 +878,29 @@ function C.makeHero(page)
   edge(rim, C.INK.gold, 2, 1)
   edge(rim, { 0.62, 0.5, 0.26, 0.9 }, 1, 3)
   box.rim = rim
-  -- the buttons: the pose (a click goes to the next), and Hero View
-  C.poseButton = ui.iconButton(rim, C.POSES[1].icon, 26, function() return "Pose: " .. C.pose().name end,
-    function()
-      local _, i = C.pose()
-      return "Click: " .. C.POSES[i % #C.POSES + 1].name .. ". Kept for this character."
-    end, function(self)
-      C.nextPose()
-      local onEnter = self:GetScript("OnEnter")
-      if onEnter then onEnter(self) end
+  -- the hero's card framed whole in the game's gold dialog edge, its corners the dialog's gold corners
+  local frame = framed(hero, C.EDGES.gold, 16, { 0, 0, 0, 0 }, { 1, 0.86, 0.5, 1 }, 4)
+  frame:SetAllPoints(hero)
+  try(frame.SetFrameLevel, frame, num(try(box.GetFrameLevel, box), 1) + 9)
+  hero.frame = frame
+  -- the animation picker (C.makePicker), under the rim's buttons
+  C.makePicker(box)
+  -- the buttons: the animation (its picture; a click opens the picker), Hero View, the backdrop
+  C.poseButton = ui.iconButton(rim, C.POSES[1].icon, 26, function() return "Animation: " .. C.pose().name end,
+    "Click: choose how your hero moves. Kept for this character.", function(self)
+      C.togglePicker()
+      x.hideTooltip()
     end)
-  if C.poseButton then C.poseButton:SetPoint("TOPRIGHT", rim, "TOPRIGHT", -10, -10) end
+  if C.poseButton then
+    C.poseButton:SetPoint("TOPRIGHT", rim, "TOPRIGHT", -10, -10)
+    -- the game's item-button frame round it, and a small gold ring: a button that opens more
+    local f = tex(C.poseButton, "OVERLAY", 0, "Interface\\Buttons\\UI-Quickslot2")
+    f:SetPoint("CENTER", C.poseButton, "CENTER", 0, -1)
+    f:SetSize(46, 46)
+    local dot = tex(C.poseButton, "OVERLAY", 1, "Interface\\Common\\GoldRing")
+    dot:SetSize(12, 12)
+    dot:SetPoint("CENTER", C.poseButton, "BOTTOMLEFT", 1, 1)
+  end
   C.viewButton = ui.iconButton(rim, "Interface\\Icons\\Spell_Holy_MindVision", 26, "Hero View", function()
     if try(InCombatLockdown) then return "Not in a fight." end
     return "See your character in the world, in the game's own light: the interface hides and the camera turns to you. "
@@ -798,15 +933,26 @@ function C.placeHero(l, t, w, h)
   hero:ClearAllPoints()
   hero:SetPoint("TOPLEFT", C.page, "TOPLEFT", l, t)
   hero:SetSize(w, h)
-  hero.name:SetWidth(w - 20)
+  hero.name:SetWidth(w - 70)
+  hero.line:SetWidth(w - 20)
+  hero.rank:SetWidth(w - 20)
+  -- the three figures share the width under the rank
+  local fw = floor((w - 16 - 2 * 6) / 3)
+  for i, fig in ipairs(hero.figs) do
+    fig:ClearAllPoints()
+    fig:SetPoint("TOPLEFT", hero, "TOPLEFT", 8 + (i - 1) * (fw + 6), -(C.TITLE_H - 28))
+    fig:SetWidth(fw)
+  end
   local bw, bh = w, h - C.TITLE_H
   C.boxW, C.boxH = bw, bh
-  box.haze:SetHeight(bh * 0.55)
+  box.haze:SetHeight(bh * 0.24)
   local span = bw * 1.5
   box.rays:SetTexCoord(0.5 - bw / 2 / span, 0.5 + bw / 2 / span, 0.5 - bh * 0.18 / span, 0.5 + bh * 0.82 / span)
-  box.glow:SetSize(bw * 0.8, bh * 0.85)
+  box.glow:SetSize(bw * 0.7, bh * 0.6)
   box.runes:SetSize(bw * 0.72, bw * 0.2)
   box.floor:SetSize(bw * 0.62, 46)
+  C.placeGround()
+  if C.picker and C.picker:IsShown() then C.placePicker() end
   box.vTop:SetHeight(bh * 0.22)
   box.vBottom:SetHeight(bh * 0.2)
   box.vLeft:SetWidth(bw * 0.2)
@@ -826,6 +972,25 @@ end
 function C.aroundBoxH() return floor(C.AROUND.boxW / C.ART_ASPECT + 0.5) end
 function C.heroX() return 2 + floor((C.statsX - 10 - C.AROUND.boxW) / 2) end
 
+-- Where the model's feet stand, up from the box's foot, at this character's zoom (C.FEET); the shadow, the rune ring
+-- and the mist are put there, so the hero stands on the ground in every race's model and at every zoom.
+function C.feetUp()
+  local ins = C.MODEL_INSET
+  local mh = (C.boxH or 0) - ins.top - ins.bottom
+  return ins.bottom + mh / 2 - C.FEET * mh / C.heroState().zoom
+end
+
+function C.placeGround()
+  local box = C.box
+  if not (box and C.boxH) then return end
+  local up = C.feetUp()
+  C.feetAt = up
+  box.floor:ClearAllPoints()
+  box.floor:SetPoint("CENTER", box, "BOTTOM", 0, up)
+  box.runes:ClearAllPoints()
+  box.runes:SetPoint("CENTER", box, "BOTTOM", 0, up + 2)
+end
+
 -- The model: a dress-up model shows what you wear and can draw your weapons; a plain player model if not.
 function C.makeModel(box)
   local m
@@ -834,8 +999,9 @@ function C.makeModel(box)
     if ok and made then m = made break end
   end
   if not m then return nil end
-  m:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -8)
-  m:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -8, 26)
+  local ins = C.MODEL_INSET
+  m:SetPoint("TOPLEFT", box, "TOPLEFT", ins.side, -ins.top)
+  m:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -ins.side, ins.bottom)
   try(m.SetFrameLevel, m, num(try(box.GetFrameLevel, box), 1) + 3)
   try(m.EnableMouse, m, true)
   try(m.EnableMouseWheel, m, true)
@@ -854,6 +1020,7 @@ function C.makeModel(box)
     local s = C.heroState()
     s.zoom = math.max(C.HERO.minZoom, math.min(C.HERO.maxZoom, s.zoom - num(delta, 0) * 0.05))
     pcall(m.SetCamDistanceScale, m, s.zoom)
+    C.placeGround()
   end)
   ui.tip(m, "Your character", "Drag to turn, the mouse wheel to come closer. It turns back to face you when you let go. "
     .. "Drop an item from your bags here to wear it.")
@@ -886,10 +1053,11 @@ function C.dressModel()
   if not lit then
     pcall(m.SetLight, m, true, false, -0.55, 0.3, -0.45, amb, tint[1], tint[2], tint[3], mood.keyPower or 1.1, key[1], key[2], key[3])
   end
+  -- the painting's air on the model only far off, a breath of it: near, it milked the hero over
   local fog = look.art.fog
   pcall(m.SetFogColor, m, fog[1], fog[2], fog[3])
-  pcall(m.SetFogNear, m, 4)
-  pcall(m.SetFogFar, m, 28)
+  pcall(m.SetFogNear, m, 12)
+  pcall(m.SetFogFar, m, 60)
   C.playPose()
 end
 
@@ -900,17 +1068,199 @@ function C.readyAnim()
   return C.READY.none
 end
 
-function C.playPose()
-  local m, pose = C.model, C.pose()
-  if not m then return end
-  pcall(m.SetAnimation, m, pose.anim or C.readyAnim())
-  C.poseAt = now()
+function C.animOf(p)
+  if p.ready then return C.readyAnim() end
+  return p.anim
 end
 
-function C.nextPose()
-  local _, i = C.pose()
-  C.heroState().pose = C.POSES[i % #C.POSES + 1].key
-  C.drawHero()
+-- The animation shown starts again from its beginning (an emote's clock too, C.heroTick).
+function C.playPose()
+  local m, pose = C.model, C.shownPose()
+  if not m then return end
+  pcall(m.SetAnimation, m, C.animOf(pose))
+  C.poseClock, C.poseRest = 0, false
+end
+
+-- The picked animation on the hero, its icon on the button and its light, without making the model again.
+function C.applyPose()
+  local p = C.pose()
+  local b = C.poseButton
+  if b then b.icon:SetTexture(p.icon) b.hl:SetTexture(p.icon) end
+  if C.picker then C.markPicker() end
+  if C.lookNow and C.box then C.glowAlpha() end
+  C.playPose()
+end
+
+-- The animations this model has: the game's answer (HasAnimation) for each; all of them while it has none to give
+-- (the model not loaded yet) or can't say.
+function C.posesFor()
+  local m, out, any = C.model, {}, false
+  for _, p in ipairs(C.POSES) do
+    local has = true
+    if m and m.HasAnimation then
+      local ok, h = pcall(m.HasAnimation, m, C.animOf(p))
+      if ok and h ~= nil then has = h and true or false end
+    end
+    if has then any = true end
+    out[#out + 1] = { pose = p, has = has }
+  end
+  local list = {}
+  for _, o in ipairs(out) do if o.has or not any then list[#list + 1] = o.pose end end
+  return list
+end
+
+-- --------------------------------------------------------------- the picker --
+-- The animations as one icon that opens a radial round the hero (the House's in-game tools: one icon, an animated
+-- radial, each choice its own picture): each its picture in a gold ring with its name under it, the one picked
+-- marked with the game's glowing ring. Hovering one plays it on the hero, to see; a click keeps it for this
+-- character; a click beside them, the icon again or Escape closes it. It opens from the icon, the choices fanning out
+-- to their places on a ring round the hero (C.PICK.open seconds, eased with a little overshoot, each a moment after
+-- the one before), and folds back into the icon when it closes.
+C.PICK = { open = 0.24, close = 0.14, stagger = 0.014, icon = 34, ring = 46, shade = 0.62 }
+
+function C.makePicker(box)
+  local pk = x.newFrame("Frame", nil, box)
+  pk:SetAllPoints(box)
+  try(pk.SetFrameLevel, pk, num(try(box.GetFrameLevel, box), 1) + 7)
+  -- the dark behind the choices, so their names read on the painting; a click on it closes the picker
+  local catcher = x.newFrame("Button", nil, pk)
+  catcher:SetAllPoints(pk)
+  try(catcher.RegisterForClicks, catcher, "AnyUp")
+  catcher.shade = tex(catcher, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  catcher.shade:SetAllPoints(catcher)
+  catcher.shade:SetVertexColor(0, 0, 0, 1)
+  catcher:SetScript("OnClick", function() C.closePicker() end)
+  pk.catcher = catcher
+  pk.items = {}
+  for i, p in ipairs(C.POSES) do
+    local b = x.newFrame("Button", nil, pk)
+    b:SetSize(C.PICK.ring, C.PICK.ring)
+    try(b.SetFrameLevel, b, num(try(pk.GetFrameLevel, pk), 1) + 2)
+    b.pose = p
+    b.icon = tex(b, "ARTWORK", 0, p.icon)
+    b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+    try(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    b.ring = tex(b, "ARTWORK", 1, "Interface\\Common\\GoldRing")
+    b.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
+    -- the one picked: the game's glowing ring round it, in gold
+    b.current = tex(b, "OVERLAY", 0, "Interface\\Buttons\\IconBorder-GlowRing", "ADD")
+    b.current:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.current:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 1)
+    local hl = tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\IconBorder-GlowRing", "ADD")
+    hl:SetAllPoints(b)
+    b.label = C.text(b, "body", 12, C.INK.text)
+    b.label:SetPoint("TOP", b, "BOTTOM", 0, 0)
+    b.label:SetJustifyH("CENTER")
+    b.label:SetText(p.name)
+    b:SetScript("OnEnter", function(self)
+      C.previewing = self.pose
+      C.playPose()
+      self.label:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
+    end)
+    b:SetScript("OnLeave", function(self)
+      C.previewing = nil
+      C.playPose()
+      C.markPicker()
+    end)
+    b:SetScript("OnClick", function(self)
+      C.setPose(self.pose.key)
+      C.closePicker()
+    end)
+    pk.items[i] = b
+  end
+  pk:SetScript("OnUpdate", function(_, elapsed) pcall(C.pickerTick, elapsed or 0) end)
+  pk:Hide()
+  C.picker = pk
+end
+
+-- The picked one marked, its name in gold.
+function C.markPicker()
+  local key = C.pose().key
+  for _, b in ipairs(C.picker.items) do
+    local on = b.pose.key == key
+    if on then b.current:Show() else b.current:Hide() end
+    local c = on and C.INK.gold or C.INK.text
+    b.label:SetTextColor(c[1], c[2], c[3])
+  end
+end
+
+-- Each shown choice's place on the ring (an ellipse inside the box, Idle at the top, on round clockwise), and where
+-- they all start from: the icon, as offsets from the box's middle.
+function C.placePicker()
+  local pk, bw, bh = C.picker, C.boxW, C.boxH
+  local list = pk.list or {}
+  local rx, ry = bw / 2 - C.PICK.ring / 2 - 12, bh / 2 - C.PICK.ring / 2 - 22
+  local cy = 6 -- a little above the middle: room for the names under the lowest
+  for i, p in ipairs(list) do
+    local a = pi / 2 - (i - 1) * 2 * pi / #list
+    pk.slots[p.key] = { x = rx * cos(a), y = cy + ry * sin(a) }
+  end
+  local b = C.poseButton
+  local bx, by = num(try(b.GetLeft, b), 0), num(try(b.GetTop, b), 0)
+  local ox, oy = num(try(C.box.GetLeft, C.box), 0), num(try(C.box.GetTop, C.box), 0)
+  pk.from = { x = bx + 13 - ox - bw / 2, y = by - 13 - oy + bh / 2 }
+end
+
+function C.togglePicker()
+  local pk = C.picker
+  if pk and pk:IsShown() and not pk.closing then C.closePicker() else C.openPicker() end
+end
+
+function C.openPicker()
+  local pk = C.picker
+  if not pk then return end
+  pk.list, pk.slots = C.posesFor(), {}
+  local shown = {}
+  for _, p in ipairs(pk.list) do shown[p.key] = true end
+  for _, b in ipairs(pk.items) do if shown[b.pose.key] then b:Show() else b:Hide() end end
+  C.placePicker()
+  C.markPicker()
+  pk.t, pk.closing = 0, false
+  pk:Show()
+  C.pickerTick(0)
+  if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOn", 856) end
+end
+
+function C.closePicker()
+  local pk = C.picker
+  if not (pk and pk:IsShown()) or pk.closing then return end
+  if C.previewing then C.previewing = nil C.playPose() end
+  pk.closing, pk.t = true, 0
+end
+
+-- One frame of the picker opening or closing: each choice eased from the icon to its place (closing, back), its
+-- size and alpha with it; the dark behind fading in and out.
+local function backOut(u) local s = 1.4 u = u - 1 return 1 + u * u * ((s + 1) * u + s) end
+function C.pickerTick(elapsed)
+  local pk = C.picker
+  pk.t = pk.t + elapsed
+  local P = C.PICK
+  local all
+  if pk.closing then
+    all = math.min(1, pk.t / P.close)
+    if all >= 1 then pk:Hide() pk.closing = false return end
+  end
+  local n = #pk.list
+  local shade = 0
+  for i, p in ipairs(pk.list) do
+    local b
+    for _, it in ipairs(pk.items) do if it.pose == p then b = it end end
+    local u
+    if pk.closing then u = 1 - all
+    else u = math.max(0, math.min(1, (pk.t - (i - 1) * P.stagger) / P.open)) end
+    local e = pk.closing and u * u or backOut(u)
+    local s = pk.slots[p.key]
+    local px, py = pk.from.x + (s.x - pk.from.x) * e, pk.from.y + (s.y - pk.from.y) * e
+    b:ClearAllPoints()
+    b:SetPoint("CENTER", C.box, "CENTER", px, py)
+    local k = 0.55 + 0.45 * math.min(1, e)
+    b.icon:SetSize(P.icon * k, P.icon * k)
+    b.ring:SetSize(P.ring * k, P.ring * k)
+    b.current:SetSize(P.ring * 1.45 * k, P.ring * 1.45 * k)
+    b:SetAlpha(u >= 1 and 1 or math.min(1, u * 1.8))
+    if i == n or i == 1 then shade = math.max(shade, u) end
+  end
+  pk.catcher.shade:SetAlpha(P.shade * math.min(1, shade))
 end
 
 -- The particles: each kind its texture, where it starts, how it moves (CharData's SPEC_LOOK names them).
@@ -973,12 +1323,15 @@ function C.heroTick(elapsed)
       else C.facing = C.facing + d * math.min(1, elapsed * 2.2) end
       pcall(m.SetFacing, m, C.facing)
     end
-    -- a battle roar now and then, the ready stance between
-    local pose = C.pose()
-    if pose.key == "roar" and C.poseAt then
-      local since = t - C.poseAt
-      if since > 2 and not C.roarDone then C.roarDone = true pcall(m.SetAnimation, m, C.readyAnim()) end
-      if since > 8 then C.roarDone = false C.playPose() end
+    -- an emote now and then (a battle roar, a cheer...), the calm stance between: timed by the frames passed
+    local pose = C.shownPose()
+    C.poseClock = (C.poseClock or 0) + elapsed
+    if pose.once then
+      if not C.poseRest and C.poseClock >= pose.once then
+        C.poseRest = true
+        pcall(m.SetAnimation, m, pose.between == "ready" and C.readyAnim() or 0)
+      end
+      if C.poseClock >= C.POSE_AGAIN then C.playPose() end
     end
   end
   local look, box = C.lookNow, C.box
@@ -992,7 +1345,7 @@ function C.heroTick(elapsed)
     if mi:IsShown() then
       local dx = sin(clock * 0.07 * (mood.speed or 1) + i * 2.1) * C.boxW * 0.06
       mi:ClearAllPoints()
-      mi:SetPoint("CENTER", box, "BOTTOM", dx + (i == 1 and -20 or 20), 30 + i * 6)
+      mi:SetPoint("CENTER", box, "BOTTOM", dx + (i == 1 and -20 or 20), (C.feetAt or 40) - 8 + i * 6)
     end
   end
   if look.fx.burst or mood.bursts then
@@ -1035,6 +1388,12 @@ function C.heroTick(elapsed)
   end
 end
 
+-- The soft light behind the hero: the spec's, a little more for the casting pose, never a veil over the painting.
+function C.glowAlpha()
+  local fx, mood = C.lookNow.fx, C.lookNow.mood
+  C.box.glow:SetAlpha(math.min(0.15, (fx.glow or 0.35) * (C.pose().glow or 1) * (mood.bright or 1) * C.SOFT * 0.5))
+end
+
 -- The hero page drawn for who you are now: the title block, the painting, the light, the effects, the model.
 function C.drawHero()
   local hero, box = C.hero, C.box
@@ -1052,12 +1411,19 @@ function C.drawHero()
   local _, raceName = C.race()
   local className = ui.className(look.class)
   hero.name:SetText(x.readName())
+  ui.classTexture(hero.crest, look.class)
   local D = ns.charData
   local epithet = look.voice and D.EPITHETS[look.voice]
   hero.epithet:SetText(epithet or "")
-  hero.line:ClearAllPoints()
-  hero.line:SetPoint("TOPLEFT", epithet and hero.epithet or hero.name, "BOTTOMLEFT", epithet and -1 or 1, -3)
-  hero.line:SetText("Level " .. level .. " " .. raceName .. " " .. (look.spec and (look.spec .. " ") or "") .. className)
+  -- the name in the banner beside the crest: with an epithet the two lines centred, alone the name centred
+  hero.name:ClearAllPoints()
+  local nh = num(try(hero.name.GetStringHeight, hero.name), 30)
+  local eh = epithet and num(try(hero.epithet.GetStringHeight, hero.epithet), 15) or 0
+  hero.name:SetPoint("TOPLEFT", hero.banner, "TOPLEFT", 60, -floor((C.BANNER_H - nh - eh) / 2 + 0.5) - 1)
+  local cc = classColor(look.class)
+  cc = { ui.legible(cc[1], cc[2], cc[3], C.INK.card) }
+  hero.line:SetText("Level " .. level .. " " .. raceName .. " " .. (look.spec and (look.spec .. " ") or "")
+    .. ui.colorCode(cc[1], cc[2], cc[3]) .. className .. "|r")
   local guild, rank = try(GetGuildInfo, "player")
   hero.rank:SetText(guild and (str(rank) ~= "" and (rank .. " of " .. guild) or guild) or "")
   local ilvl, n = 0, 0
@@ -1065,25 +1431,47 @@ function C.drawHero()
     if r.item and r.item.level and r.key ~= "ranged" and not r.def.look then ilvl, n = ilvl + r.item.level, n + 1 end
   end
   local health, mana = try(UnitHealthMax, "player"), try(UnitPowerMax, "player", 0)
-  local parts = {}
-  if health then parts[#parts + 1] = health .. " health" end
-  if mana and num(mana, 0) > 0 then parts[#parts + 1] = mana .. " mana" end
-  if n > 0 then parts[#parts + 1] = "item level " .. floor(ilvl / n + 0.5) end
-  hero.glance:SetText(table.concat(parts, "  \194\183  "))
+  if secret(health) then health = C.lastStat.health end
+  if secret(mana) then mana = C.lastStat.mana end
+  C.lastStat.health, C.lastStat.mana = health, mana
+  -- the figures: the game's health green, its mana blue (lifted to read on the dark), the gold of item level
+  local figs = {}
+  if health then figs[#figs + 1] = { tostring(health), "health", { 0.4, 0.92, 0.36 } } end
+  if mana and num(mana, 0) > 0 then figs[#figs + 1] = { tostring(mana), "mana", { ui.legible(0.2, 0.5, 1, C.INK.well) } } end
+  if n > 0 then figs[#figs + 1] = { tostring(floor(ilvl / n + 0.5)), "item level", C.INK.gold } end
+  for i, fig in ipairs(hero.figs) do
+    local d = figs[i]
+    if d then
+      fig.value:SetText(d[1])
+      fig.value:SetTextColor(d[3][1], d[3][2], d[3][3])
+      fig.label:SetText(d[2])
+      -- the number and its name centred together in the frame
+      local vw = num(try(fig.value.GetStringWidth, fig.value), 30)
+      local lw = num(try(fig.label.GetStringWidth, fig.label), 30)
+      fig.value:ClearAllPoints()
+      fig.value:SetPoint("LEFT", fig, "CENTER", -floor((vw + 4 + lw) / 2), 0)
+      fig:Show()
+    else
+      fig:Hide()
+    end
+  end
   -- the painting, cropped to the box, and over it the spec's grade and the painting's haze
   -- the file holds the picture already cut to the list view's box (392 x 450), squeezed into 512 x 512 (Media/SOURCES.md);
   -- C.placeHero cuts it to the view's box
   box.art:SetTexture(MEDIA .. art.file)
+  -- over the painting only touches, so it keeps its own colour and contrast (the Director, 17 Dec: "the bg looks like
+  -- it's washed out"): the spec's grade a light tint, the haze a soft fade at the feet in the painting's air (set as a
+  -- fade: a vertex colour flattened it into a pale band over the lower half, with a hard line at its top), the rays
+  -- and the light behind the hero faint
   local g = fx.grade or { 0, 0, 0, 0 }
-  box.grade:SetVertexColor(g[1], g[2], g[3], (g[4] or 0.15) * (mood.grade or 1))
-  local fog = art.fog
-  box.haze:SetVertexColor(fog[1], fog[2], fog[3], 0.35)
+  box.grade:SetVertexColor(g[1], g[2], g[3], (g[4] or 0.15) * (mood.grade or 1) * 0.5)
+  setFade(box.haze, art.fog, 0.22, "up")
   local rim = mood.rim or fx.tint
   box.rays:SetVertexColor(fx.raysTint and fx.raysTint[1] or rim[1], fx.raysTint and fx.raysTint[2] or rim[2], fx.raysTint and fx.raysTint[3] or rim[3])
-  C.raysAlpha = math.min(1, (fx.rays or 0.2) * (mood.rays or 1) * C.SOFT)
+  C.raysAlpha = math.min(0.22, (fx.rays or 0.2) * (mood.rays or 1) * C.SOFT)
   box.rays:SetAlpha(C.raysAlpha)
   box.glow:SetVertexColor(rim[1], rim[2], rim[3])
-  box.glow:SetAlpha(math.min(1, (fx.glow or 0.35) * (C.pose().glow or 1) * (mood.bright or 1) * C.SOFT))
+  C.glowAlpha()
   box.burst:SetVertexColor(fx.tint[1], fx.tint[2], fx.tint[3])
   if fx.runes or mood.runes then
     box.runes:SetVertexColor(fx.tint[1], fx.tint[2], fx.tint[3])
@@ -1101,6 +1489,7 @@ function C.drawHero()
   local v = math.min(1, 0.75 * (mood.vignette or 1))
   box.vTop:SetAlpha(v) box.vBottom:SetAlpha(v) box.vLeft:SetAlpha(v) box.vRight:SetAlpha(v)
   if C.poseButton then C.poseButton.icon:SetTexture(C.pose().icon) C.poseButton.hl:SetTexture(C.pose().icon) end
+  C.placeGround()
   if C.backdropButton then C.backdropButton:SetShown(#C.backdrops() > 1) end
   if C.viewButton then
     local fight = try(InCombatLockdown) and true or false
@@ -1571,7 +1960,7 @@ end
 -- -------------------------------------------------------------- the chevron --
 -- The tip by a slot's chevron: the best enchants for your class and role there, what each gives, where its formula
 -- comes from, who in the guild can make it, and Request. Hovering shows it; a click keeps it open (for Request).
-C.TIP_W = 250 -- the stats column's width, less a margin: the tip lies over it
+C.TIP_W = 250
 function C.makeTip(f)
   local p = x.newFrame("Frame", "FantasyForceCharTip", f)
   p:SetSize(C.TIP_W, 200)
@@ -1622,10 +2011,14 @@ function C.requestEnchant(e)
   if not C.ask(e) then ns.print(e.name .. ": nobody in the guild has shared this formula yet.") end
 end
 
-function C.showTip(row, pin)
+-- keep: drawn again where it is (the page's refresh)
+function C.showTip(row, pin, keep)
   local p, r = C.tipView, row.data
   if not p or not r or not r.kind then return end
-  if C.tipPinned and C.tipPinned ~= row and not pin then return end -- a kept tip stays until closed
+  -- a kept tip stays where it is while its own chevron is hovered again; another chevron moves it there
+  local stay = C.tipPinned == row and p:IsShown() and not pin
+  if stay then return end
+  local moved = not keep and (C.tipRow ~= row or not p:IsShown() or pin)
   C.tipPinned = pin and row or nil
   C.tipRow = row
   local class, role = C.class(), C.role()
@@ -1681,14 +2074,59 @@ function C.showTip(row, pin)
   end
   p:SetHeight(-y + 4)
   if p.close then if pin then p.close:Show() else p.close:Hide() end end
-  -- over the stats column, level with the row (lower when it would run past the panel's foot), so the chevron and
-  -- the row stay in sight
-  local fTop, fBottom = num(try(C.frame.GetTop, C.frame), 0), num(try(C.frame.GetBottom, C.frame), 0)
-  local off = math.min(0, num(try(row.GetTop, row), fTop) + 8 - fTop)
-  off = math.max(off, (fBottom - fTop) + 10 - y + 4)
-  p:ClearAllPoints()
-  p:SetPoint("TOPLEFT", C.frame, "TOPLEFT", 6 + (C.statsX or C.HERO_W + C.GEAR_W + 16) + 4, off)
+  if moved then C.placeTip(p) end
   p:Show()
+end
+
+-- The tip at the mouse, as a tooltip (the Director, 17 Dec: "show the enchant near where you hover / click like mouse
+-- position with bottom right align not in stats tab"): its top left a few px off the pointer, so it lies below and to
+-- the right, flipped to the pointer's left or above it where it would run off the screen's right or bottom edge.
+C.TIP_OFF = 6
+function C.cursorAt(f)
+  local s = num(try(f.GetEffectiveScale, f), 1)
+  local cx, cy = try(GetCursorPosition)
+  return num(cx, 0) / s, num(cy, 0) / s, s
+end
+
+function C.placeTip(p)
+  local cx, cy, s = C.cursorAt(p)
+  local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local sw = num(try(UIParent.GetRight, UIParent), 1440) * us / s
+  local sh = num(try(UIParent.GetTop, UIParent), 870) * us / s
+  local w, h = num(try(p.GetWidth, p), C.TIP_W), num(try(p.GetHeight, p), 200)
+  local l, t = cx + C.TIP_OFF, cy - C.TIP_OFF
+  if l + w > sw then l = cx - C.TIP_OFF - w end
+  if t - h < 0 then t = cy + C.TIP_OFF + h end
+  l, t = math.max(0, l), math.min(sh, t)
+  p:ClearAllPoints()
+  p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+end
+
+-- Is the mouse over a frame now (its rect; any client).
+function C.mouseIn(f)
+  if not (f and f.IsVisible and f:IsVisible()) then return false end
+  local cx, cy = C.cursorAt(f)
+  local l, r, t, b = try(f.GetLeft, f), try(f.GetRight, f), try(f.GetTop, f), try(f.GetBottom, f)
+  if not (l and r and t and b) then return false end
+  return cx >= l and cx <= r and cy >= b and cy <= t
+end
+
+-- A click anywhere (the game's GLOBAL_MOUSE_DOWN): one off the kept tip and the chevrons closes it; one off the hero's
+-- box closes the picker.
+function C.clickedAnywhere()
+  if C.tipPinned and C.tipView and C.tipView:IsShown() and not C.mouseIn(C.tipView) then
+    local onChevron = false
+    for _, w in ipairs(C.allSlots or {}) do if C.mouseIn(w.chevron) then onChevron = true end end
+    if not onChevron then C.hideTip(true) end
+  end
+  if C.picker and C.picker:IsShown() and not C.mouseIn(C.box) then C.closePicker() end
+end
+
+-- Escape on the page: the picker or a tip first, the page after.
+function C.closeLayer()
+  if C.picker and C.picker:IsShown() and not C.picker.closing then C.closePicker() return true end
+  if C.tipView and C.tipView:IsShown() then C.hideTip(true) return true end
+  return false
 end
 
 function C.leaveTip()
@@ -1858,7 +2296,7 @@ function C.refresh()
   pcall(C.drawStats)
   pcall(C.drawHero)
   if C.autoButton then ui.setToggle(C.autoButton, C.settings().withCharacter and true or false, false) end
-  if C.tipView and C.tipView:IsShown() and C.tipRow then pcall(C.showTip, C.tipRow, C.tipPinned ~= nil) end
+  if C.tipView and C.tipView:IsShown() and C.tipRow then pcall(C.showTip, C.tipRow, C.tipPinned ~= nil, true) end
 end
 
 -- A redraw a moment from now, once however many changes come (gear swaps fire several).
@@ -1958,7 +2396,12 @@ if C.watch then
     pcall(C.watch.RegisterEvent, C.watch, ev)
   end
   pcall(C.watch.RegisterEvent, C.watch, "PLAYER_LOGIN") -- a Hero View a /reload cut short (C.heroMark)
+  pcall(C.watch.RegisterEvent, C.watch, "GLOBAL_MOUSE_DOWN") -- a click elsewhere closes a kept tip or the picker
   C.watch:SetScript("OnEvent", function(_, event, unit)
+    if event == "GLOBAL_MOUSE_DOWN" then
+      if C.frame and C.frame:IsVisible() then pcall(C.clickedAnywhere) end
+      return
+    end
     if event == "PLAYER_LOGIN" then
       local alpha = type(FantasyForceCharDB) == "table" and tonumber(FantasyForceCharDB.heroView)
       if alpha and not (C.hv and C.hv.on) then
@@ -2012,11 +2455,26 @@ end
 -- Your character in the world, in the game's own light: the interface dimmed away (UIParent:SetAlpha(0), the one call
 -- on anything of the game's, and its alpha put back after; never UIParent:Hide or :Show, which would run every game
 -- frame's OnHide and OnShow from our code, tainted, and leave the game's own buttons blocked), the camera turned to
--- face you, brought in to show you whole and turning slowly, and the pose's emote. The camera is put back exactly
--- from a saved view (C.VIEW, the game's view 5, whatever the player kept there replaced). A click anywhere, Escape,
--- moving, a fight starting (PLAYER_REGEN_DISABLED, before the game's lockdown), closing the page, or 40 seconds ends
--- it; a /reload or logout mid-view, at the next login. Out of a fight only.
-C.VIEW, C.VIEW_DIST, C.VIEW_SPIN, C.VIEW_MAX = 5, 8, 0.05, 40
+-- face you, brought in to show you whole and turning slowly round you, and the picked animation's emote. The camera
+-- is put back exactly from a saved view (C.VIEW, the game's view 5, whatever the player kept there replaced), the
+-- game blending it back. A click anywhere, Escape, moving, a fight starting (PLAYER_REGEN_DISABLED, before the game's
+-- lockdown), closing the page, or 40 seconds ends it; a /reload or logout mid-view, at the next login. Out of a
+-- fight only.
+-- The turn (the Director, 17 Dec: "the camera rotation is really slow and not great"): the game's camera turned by us
+-- each frame (FlipCameraYaw, by the time passed, so it's as smooth at any frame rate), never a cut or the game's
+-- MoveView spin (it crawled at 9 degrees a second). 180 degrees in C.TURN seconds, eased in from still, running on
+-- into the orbit at its speed, C.ORBIT degrees a second (a full turn in 24 s): one motion, no stop between.
+C.VIEW, C.VIEW_DIST, C.VIEW_MAX = 5, 8, 40
+C.TURN, C.ORBIT = 0.8, 15
+
+-- Degrees turned t seconds in: a cubic from still to C.ORBIT a second over the turn (its speed peaks at about 330
+-- degrees a second, halfway), then the orbit.
+function C.heroTurnAt(t)
+  if t <= 0 then return 0 end
+  if t >= C.TURN then return 180 + (t - C.TURN) * C.ORBIT end
+  local u = t / C.TURN
+  return 180 * (3 * u * u - 2 * u * u * u) + C.ORBIT * C.TURN * (u * u * u - u * u)
+end
 
 -- While Hero View is on, the per-character file says so (FantasyForceCharDB.heroView: the interface's alpha before),
 -- so a /reload or logout mid-view ends it at the next login: the game builds its interface again, but keeps its
@@ -2073,9 +2531,16 @@ function C.heroView(on)
     b:SetScript("OnUpdate", function(self, elapsed)
       self.age = (self.age or 0) + num(elapsed, 0)
       self.hint:SetAlpha(math.max(0, 1 - math.max(0, self.age - 3) / 2))
-      if self.age > C.VIEW_MAX then C.heroView(false) end
+      if self.age > C.VIEW_MAX then C.heroView(false) return end
       local speed = try(GetUnitSpeed, "player")
-      if num(speed, 0) > 0 then C.heroView(false) end
+      if num(speed, 0) > 0 then C.heroView(false) return end
+      -- the turn, then the orbit
+      local hv2 = C.hv
+      if hv2 and hv2.on then
+        local to = C.heroTurnAt(self.age)
+        if to > hv2.turned then pcall(FlipCameraYaw, to - hv2.turned) end
+        hv2.turned = to
+      end
     end)
     b:Hide()
     hv.catcher = b
@@ -2095,12 +2560,11 @@ function C.heroView(on)
   pcall(SaveView, C.VIEW)
   C.heroMark(hv.alpha)
   try(UIParent.SetAlpha, UIParent, 0)
-  pcall(FlipCameraYaw, 180)
+  hv.turned = 0 -- the catcher's frames turn the camera from here (C.heroTurnAt)
   local zoom = tonumber((try(GetCameraZoom)))
   if zoom then
     if zoom > C.VIEW_DIST then pcall(CameraZoomIn, zoom - C.VIEW_DIST) else pcall(CameraZoomOut, C.VIEW_DIST - zoom) end
   end
-  pcall(MoveViewRightStart, C.VIEW_SPIN)
   local emote = C.pose().emote
   if emote then pcall(DoEmote, emote) end
 end

@@ -273,11 +273,16 @@ function FakeGame.newClient(o)
   function Frame.GetTexture(f) return f._texture end
   function Frame.SetColorTexture(f, r, g, b, a) f._colorTex, f._texture = { r, g, b, a or 1 }, nil end
   function Frame.SetTexCoord(f, ...) f._texCoord = { ... } end
-  function Frame.SetVertexColor(f, r, g, b, a) f._vertex = { r, g, b, a or 1 } end
+  -- A texture's colour and a fade both set its corners' colours, as in the game: the last call wins. A vertex colour
+  -- set after a fade flattens it into one colour (a hard-edged band where the fade was), and a fade set after a
+  -- vertex colour replaces it.
+  function Frame.SetVertexColor(f, r, g, b, a) f._vertex, f._gradient = { r, g, b, a or 1 }, nil end
   -- "HORIZONTAL" runs left to right, "VERTICAL" bottom to top, between two CreateColor colours
   function Frame.SetGradient(f, orientation, from, to)
-    f._gradient = { orientation, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a }
+    f._gradient, f._vertex = { orientation, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a }, nil
   end
+  -- a texture shown through another's alpha (a round icon through the game's round mask)
+  function Frame.SetMask(f, path) f._mask = path end
   function Frame.SetDesaturated(f, on) f._desaturated = on and true or false end
   function Frame.SetBlendMode(f, mode) f._blend = mode end
   function Frame.SetDrawLayer(f, layer, sub) f._layer, f._sublevel = layer, sub or 0 end
@@ -520,6 +525,13 @@ function FakeGame.newClient(o)
   function Frame.SetUnit(f, unit) f._modelUnit = unit end
   -- a model frame's pose, turn and light, as recorded
   function Frame.SetAnimation(f, anim) f._anim = anim end
+  -- whether the model has an animation: every one, unless opts.modelAnims lists those it has (an empty list: the
+  -- model isn't loaded yet, so it says it has none)
+  function Frame.HasAnimation(f, anim)
+    local has = client.opts.modelAnims
+    if not has then return true end
+    return has[anim] == true
+  end
   function Frame.SetFacing(f, r) f._facing = r end
   function Frame.GetFacing(f) return f._facing or 0 end
   function Frame.SetCamDistanceScale(f, s) f._camScale = s end
@@ -1005,15 +1017,20 @@ function FakeGame.newClient(o)
     return "Tree " .. i, "icon", pts, "background"
   end
   -- the camera, as Hero View moves it: client.camera = { zoom, yaw, spin (MoveViewRight's speed, false when still),
-  -- views = { [n] = saved } }; emotes done (client.emotes); the player's speed (client.speed, 0 standing). A /reload
-  -- builds the interface again but keeps the game's camera: opts.camera, the old client's.
-  client.camera = o.camera or { zoom = 15, yaw = 0, spin = false, views = {} }
+  -- views = { [n] = saved }, flips (every FlipCameraYaw turn, in order) }; emotes done (client.emotes); the player's
+  -- speed (client.speed, 0 standing). A /reload builds the interface again but keeps the game's camera: opts.camera,
+  -- the old client's.
+  client.camera = o.camera or { zoom = 15, yaw = 0, spin = false, views = {}, flips = {} }
   client.emotes = {}
   local cam = client.camera
+  cam.flips = cam.flips or {}
   env.GetCameraZoom = function() return cam.zoom end
   env.CameraZoomIn = function(n) cam.zoom = math.max(0, cam.zoom - (tonumber(n) or 0)) end
   env.CameraZoomOut = function(n) cam.zoom = math.min(39, cam.zoom + (tonumber(n) or 0)) end
-  env.FlipCameraYaw = function(deg) cam.yaw = (cam.yaw + (tonumber(deg) or 0)) % 360 end
+  env.FlipCameraYaw = function(deg)
+    cam.flips[#cam.flips + 1] = tonumber(deg) or 0
+    cam.yaw = (cam.yaw + (tonumber(deg) or 0)) % 360
+  end
   env.SaveView = function(n) cam.views[n] = { zoom = cam.zoom, yaw = cam.yaw } end
   env.SetView = function(n)
     local v = cam.views[n]

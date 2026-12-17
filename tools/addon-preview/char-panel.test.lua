@@ -366,6 +366,33 @@ do
   check(plain(s.rows[2].name:GetText()) == "Spell Power" and s.rows[2].line:GetText() == "More damage from every spell", "then Spell Power, plainly")
   check(plain(s.little:GetText()):find("Strength", 1, true) and s.little:GetAlpha() < 1, "what does little, faded")
   check(not visible(s.chips[1]), "a mage has one role: no role switch")
+  -- Hit as Forever's own character sheet counts it: the hit rating's bonus as well as the hit modifier (the Director's
+  -- mage in game, 17 Dec: GetSpellHitModifier 6, GetCombatRatingBonus(CR_HIT_SPELL) 5, the melee rating's 5 with a
+  -- hit modifier of 0: 11% spell hit, where the page said 6%)
+  A.env.CR_HIT_MELEE, A.env.CR_HIT_SPELL = 6, 8
+  A.env.GetCombatRatingBonus = function(cr) return (cr == 8 or cr == 6) and 5 or 0 end
+  local hitMod = A.env.GetHitModifier
+  A.env.GetHitModifier = function() return 0 end
+  C.drawStats()
+  check(s.rows[1].value:GetText() == "11%", "a caster's Hit: 6 + the spell hit rating's 5: " .. s.rows[1].value:GetText())
+  check(C.READ.hit("melee") == "5%", "a fighter's: 0 + the melee rating's 5: " .. tostring(C.READ.hit("melee")))
+  A.env.GetHitModifier = hitMod
+  -- in a fight the game may hide a unit's stats (secret values, which can't be counted with): the page keeps the last
+  -- it read, never a blank or an error
+  local int = s.rows[5].value:GetText()
+  check(plain(s.rows[5].name:GetText()) == "Intellect" and int ~= "", "(Intellect read: " .. int .. ")")
+  local SECRET = setmetatable({}, { __add = function() error("attempt to perform arithmetic on a secret value") end })
+  local unitStat = A.env.UnitStat
+  A.env.issecretvalue = function(v) return v == SECRET end
+  A.env.C_Secrets = { ShouldUnitStatsBeSecret = function() return true end }
+  A.env.UnitStat = function() return SECRET, SECRET end
+  C.drawStats()
+  check(s.rows[5].value:GetText() == int, "stats hidden: the last read kept: " .. tostring(s.rows[5].value:GetText()))
+  A.env.C_Secrets = nil
+  C.drawStats()
+  check(s.rows[5].value:GetText() == int, "a hidden value read anyway is never shown: " .. tostring(s.rows[5].value:GetText()))
+  A.env.UnitStat, A.env.issecretvalue, A.env.GetCombatRatingBonus = unitStat, nil, nil
+  C.drawStats()
   -- equipment changes: enchant the bracers and the panel says so
   GEAR[9] = { 16683, 1883 }
   A.opts.enchantLines[1883] = "+7 Intellect"
@@ -472,6 +499,81 @@ do
   A.slash("char")
 end
 
+-- The chevron's tip opens at the mouse, as a tooltip does: its top left at the pointer, below and to the right of it,
+-- flipped to stay on the screen near its right or bottom edge. A click keeps it there; another chevron moves it;
+-- Escape or a click elsewhere closes it. The stats column keeps showing the stats.
+do
+  A.slash("char")
+  local f = A.env.FantasyForceCharPanel
+  check(visible(f) and C.view() == "around", "(the page open, round the hero)")
+  local tip, s = C.tipView, C.statsView
+  local wrist, hands = C.aroundView.slots.wrist, C.aroundView.slots.hands
+  local function at(x, y) A.opts.cursor = function() return x, y end end
+  local function edges(fr) local l, b, w, h = FakeGame.rect(A, fr) return l, b + h, l + w, b end -- left, top, right, bottom
+  local sl, st, sr, sb = edges(s)
+  local function clearOfStats(what)
+    -- the stats stay shown where they are; the tip is placed by the pointer, never at the stats column's place
+    local l = edges(tip)
+    local nl, nt, nr, nb = edges(s)
+    check(visible(s) and nl == sl and nt == st and plain(s.rows[1].name:GetText()) == "Hit", what .. ": the stats column as it was")
+    check(math.abs(l - (sl + 4)) > 2, what .. ": the tip not at the stats column's place")
+  end
+  at(300, 420)
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  local l, t, r, b = edges(tip)
+  check(visible(tip) and plain(tip.title:GetText()) == "Best for your Bracers", "hovering a chevron opens its tip")
+  check(l >= 300 and l <= 312 and t <= 420 and t >= 408, "its top left at the pointer: " .. l .. ", " .. t)
+  check(r > l + 100 and b < t - 60, "below and to the right of it")
+  clearOfStats("by the bracers")
+  check(visible(s) and plain(s.rows[1].name:GetText()) == "Hit", "the stats column still shows the stats")
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  run(1)
+  check(not visible(tip), "it goes when the mouse leaves")
+  -- near the screen's right edge it opens to the pointer's left; near the bottom, above it
+  at(A.screenW - 30, 420)
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  l, t, r, b = edges(tip)
+  check(r <= A.screenW - 30 and r >= A.screenW - 44 and l >= 0 and t <= 420 and t >= 408, "flipped left at the right edge: " .. l .. " to " .. r)
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  run(1)
+  at(300, 30)
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  l, t, r, b = edges(tip)
+  check(b >= 30 and b <= 44 and t <= A.screenH and l >= 300, "flipped up at the bottom: " .. b .. " to " .. t)
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  run(1)
+  -- a click keeps it where it opened, the mouse gone
+  at(300, 420)
+  FakeGame.click(A, wrist.chevron)
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  run(1)
+  l, t = edges(tip)
+  check(visible(tip) and visible(tip.close) and l >= 300 and l <= 312, "a click keeps it there, with a close button")
+  -- another chevron moves it there, with that slot's enchants
+  at(900, 600)
+  hands.chevron._scripts.OnEnter(hands.chevron)
+  l, t = edges(tip)
+  check(plain(tip.title:GetText()) == "Best for your Gloves" and l >= 900 and l <= 912 and t <= 600 and t >= 588,
+    "another chevron moves it: " .. plain(tip.title:GetText()) .. " at " .. l .. ", " .. t)
+  clearOfStats("by the gloves")
+  -- Escape closes the tip and leaves the page open
+  FakeGame.click(A, hands.chevron)
+  check(visible(tip), "(kept)")
+  FakeGame.pressEscape(A)
+  check(not visible(tip) and visible(f), "Escape closes the tip, the page stays")
+  -- a click elsewhere closes it; a click on it doesn't
+  FakeGame.click(A, hands.chevron)
+  l, t, r, b = edges(tip)
+  at((l + r) / 2, (t + b) / 2)
+  A.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+  check(visible(tip), "a click on the tip keeps it")
+  at(40, 40)
+  A.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+  check(not visible(tip), "a click elsewhere closes it")
+  A.opts.cursor = nil
+  A.slash("char")
+end
+
 -- a class with roles: a priest healer sees the role chips, and picking Caster changes the list
 do
   local P = mk("Mirelle Dawnsong", "PRIEST", { stats = { int = 300, spi = 260, sp = 180, heal = 520, crit = 4, spellCrit = 7, mp5 = 30 },
@@ -536,16 +638,145 @@ do
   local live = 0
   for _, p in ipairs(C.parts.list) do if p.on then live = live + 1 end end
   check(live > 0, "the spec's particles drift: " .. live)
-  -- the pose: a click goes to the next, kept for this character
-  check(C.pose().key == "ready", "ready first")
+  -- the animation: one icon (the playing animation's own picture) opens a radial of the animations this model plays,
+  -- each with its picture and name, the current one marked; a pick plays at once, kept for this character. Idle, the
+  -- calm one, until one is picked.
+  local me = "Azujin Rimetusk"
+  check(C.pose().key == "idle" and C.model._anim == 0, "never picked: Idle, the calm default: " .. tostring(C.pose().key))
+  check(A.db().charPanel.hero[me].anim == nil, "and nothing kept for it")
+  check(C.poseButton.icon._texture == C.pose().icon, "the icon shows the animation playing")
+  local pk = C.picker
+  check(pk and not visible(pk), "the picker starts closed")
   FakeGame.click(A, C.poseButton)
-  check(C.pose().key == "casting" and C.model._anim == 52, "a click: casting")
-  check(A.db().charPanel.hero["Azujin Rimetusk"].pose == "casting", "kept for this character")
+  check(visible(pk), "a click on the icon opens the picker")
+  local first = pk.items[1]
+  local a0 = first:GetAlpha()
+  FakeGame.update(A, 0.05)
+  check(a0 < 1 and first:GetAlpha() > a0, "it opens animated, the choices fanning out: " .. a0 .. " then " .. first:GetAlpha())
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  local function item(key) for _, it in ipairs(pk.items) do if it.pose and it.pose.key == key then return it end end end
+  local function shownKeys()
+    local keys = {}
+    for _, it in ipairs(pk.items) do if it:IsShown() then keys[#keys + 1] = it.pose.key end end
+    return table.concat(keys, " ")
+  end
+  check(shownKeys() == "idle ready casting roar salute flex cheer laugh dance kneel sit",
+    "every animation the model plays, Idle first: " .. shownKeys())
+  local bl, bb, bw, bh = FakeGame.rect(A, C.box)
+  local placed = {}
+  for _, it in ipairs(pk.items) do
+    if it:IsShown() then
+      local k = it.pose.key
+      check(it:GetAlpha() == 1, k .. " in place, fully shown")
+      check(it.icon._texture == it.pose.icon and plain(it.label:GetText()) == it.pose.name, k .. ": its picture and its name")
+      local l, b, w, h = FakeGame.rect(A, it)
+      check(l >= bl and l + w <= bl + bw and b >= bb and b + h <= bb + bh, k .. " inside the hero's frame")
+      local ll, lb, lw, lh = FakeGame.rect(A, it.label)
+      check(ll >= bl and ll + lw <= bl + bw and lb >= bb, k .. "'s name inside it too")
+      for _, o in ipairs(placed) do
+        check(ll + lw <= o[1] or o[1] + o[3] <= ll or lb + lh <= o[2] or o[2] + o[4] <= lb, k .. "'s name clear of " .. o[5] .. "'s")
+      end
+      placed[#placed + 1] = { ll, lb, lw, lh, k }
+    end
+  end
+  check(item("idle").current:IsShown() and not item("cheer").current:IsShown(), "the current one marked")
+  -- hovering one plays it on the hero at once, to see before picking; leaving goes back
+  item("dance")._scripts.OnEnter(item("dance"))
+  check(C.model._anim == 69, "hovering Dance: the hero dances")
+  item("dance")._scripts.OnLeave(item("dance"))
+  check(C.model._anim == 0, "the mouse gone: Idle again")
+  FakeGame.click(A, item("cheer"))
+  check(C.pose().key == "cheer" and C.model._anim == 68, "a pick plays at once: a cheer")
+  check(A.db().charPanel.hero[me].anim == "cheer", "kept for this character")
+  check(C.poseButton.icon._texture == item("cheer").pose.icon, "the icon shows it")
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  check(not visible(pk), "the picker closes")
+  -- an emote now and then, the calm stance between
+  for _ = 1, 30 do FakeGame.update(A, 0.1) end
+  check(C.model._anim == 0, "after the cheer, standing calm")
+  for _ = 1, 60 do FakeGame.update(A, 0.1) end
+  check(C.model._anim == 68, "then the cheer again")
+  -- open again: the cheer is marked; a click outside, or the icon again, closes it with nothing picked
   FakeGame.click(A, C.poseButton)
-  check(C.model._anim == 55, "then a battle roar")
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  check(item("cheer").current:IsShown() and not item("idle").current:IsShown(), "the cheer marked now")
+  FakeGame.click(A, pk.catcher)
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  check(not visible(pk) and C.pose().key == "cheer", "a click beside the choices closes it, nothing picked")
   FakeGame.click(A, C.poseButton)
   FakeGame.click(A, C.poseButton)
-  check(C.pose().key == "ready" and C.model._anim == 27, "round to ready: a two-hander's stance")
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  check(not visible(pk), "the icon again closes it")
+  -- Escape closes the picker, the page stays open
+  FakeGame.click(A, C.poseButton)
+  FakeGame.pressEscape(A)
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  check(not visible(pk) and visible(A.env.FantasyForceCharPanel), "Escape closes the picker, the page stays")
+  -- Ready takes the stance for what's in the hands
+  FakeGame.click(A, C.poseButton)
+  FakeGame.click(A, item("ready"))
+  check(C.pose().key == "ready" and C.model._anim == 27, "Ready: a two-hander's stance")
+  -- Idle, the default, keeps nothing
+  FakeGame.click(A, C.poseButton)
+  FakeGame.click(A, item("idle"))
+  check(C.model._anim == 0 and A.db().charPanel.hero[me].anim == nil, "Idle again keeps nothing")
+  -- only what this model plays: one without a dance has no Dance; one not loaded yet (it says none) shows them all
+  local all = {}
+  for _, p in ipairs(C.POSES) do if type(p.anim) == "number" then all[p.anim] = true end end
+  for _, id in ipairs({ 25, 26, 27 }) do all[id] = true end
+  all[69] = nil
+  A.opts.modelAnims = all
+  FakeGame.click(A, C.poseButton)
+  check(not shownKeys():find("dance", 1, true) and shownKeys():find("cheer", 1, true), "no dance on this model: " .. shownKeys())
+  FakeGame.click(A, C.poseButton)
+  A.opts.modelAnims = {}
+  FakeGame.click(A, C.poseButton)
+  check(shownKeys():find("dance", 1, true), "a model that isn't loaded yet: all of them")
+  FakeGame.click(A, C.poseButton)
+  A.opts.modelAnims = nil
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  -- another character on the account: Idle, its own; one that kept the old default (Ready, once written for everyone)
+  -- is calm too; one that picked another keeps it
+  local old = A.db().charPanel.hero
+  old["Grosh Redfang"] = { pose = "ready" }
+  old["Brakka Ironhide"] = { pose = "roar" }
+  local G = mk("Grosh Redfang", "WARRIOR", { db = A.db(), race = { "Orc", "Orc" } })
+  check(G.ns.char.pose().key == "idle", "the old default kept: Idle now")
+  local K = mk("Brakka Ironhide", "WARRIOR", { db = A.db(), race = { "Orc", "Orc" } })
+  check(K.ns.char.pose().key == "roar", "an old pick kept: " .. K.ns.char.pose().key)
+  check(C.pose().key == "idle", "this one keeps its own")
+  -- the painting in its own colour: nothing over it but a soft haze at the hero's feet, a fade (a vertex colour set on
+  -- a fade flattens it, in the game, into a band with a hard top edge: the washed-out half with a line across)
+  local hz = C.box.haze
+  check(hz._gradient and not hz._vertex, "the haze is a fade, never a flat band")
+  check(hz._gradient[5] <= 0.3 and hz._gradient[9] == 0, "soft at the feet, clear at its top: " .. hz._gradient[5])
+  local _, _, _, hzh = FakeGame.rect(A, hz)
+  check(hzh <= bh * 0.3, "only round the feet: " .. hzh .. " of " .. bh)
+  for _, t in ipairs({ C.box.vTop, C.box.vBottom, C.box.vLeft, C.box.vRight }) do
+    check(t._gradient and not t._vertex, "the vignette's fades kept as fades")
+  end
+  check(C.box.glow:GetAlpha() <= 0.15, "the light behind the hero soft, not a milky veil: " .. C.box.glow:GetAlpha())
+  -- the feet on the ground: the shadow on the line the model's feet stand on (C.FEET of the model's height below its
+  -- middle, the game's framing, measured on the Director's screenshot), at every zoom
+  local model = C.model
+  for _, z in ipairs({ C.HERO.minZoom, 1, C.HERO.maxZoom }) do
+    C.heroState().zoom = z
+    C.placeGround()
+    local _, mb, _, mh = FakeGame.rect(A, model)
+    local _, fb, _, fh = FakeGame.rect(A, C.box.floor)
+    local feet = mb + mh / 2 - C.FEET * mh / z
+    check(math.abs(fb + fh / 2 - feet) < 1, "the shadow at the feet, zoom " .. z .. ": " .. (fb + fh / 2) .. " for " .. feet)
+    check(fb >= bb, "inside the frame")
+  end
+  C.heroState().zoom = 1
+  model._scripts.OnMouseWheel(model, -1)
+  local _, mb, _, mh = FakeGame.rect(A, model)
+  local _, fb, _, fh = FakeGame.rect(A, C.box.floor)
+  check(math.abs(fb + fh / 2 - (mb + mh / 2 - C.FEET * mh / C.heroState().zoom)) < 1, "the wheel moves the shadow with the feet")
+  C.heroState().zoom = 1
+  C.drawHero()
+  -- a cheer for Hero View below
+  C.setPose("cheer")
   -- the backdrop: a race with two places (a troll: Sen'jin Village, then Stranglethorn's troll ruins) has a switch; a
   -- click shows the next place at once, kept for this character
   local pb = C.backdropButton
@@ -606,9 +837,28 @@ do
   check(catcher and catcher:IsVisible(), "Hero View: our full-screen catcher shows")
   check(dimmed(), "the interface dims away, still shown: " .. ui())
   check(#FakeGame.tainted(A) == 0, "nothing of the game's hidden or shown: " .. table.concat(FakeGame.tainted(A), "; "))
-  check(cam.yaw == 180 and cam.zoom == C.VIEW_DIST, "the camera turns to face you, framed whole")
-  check(cam.spin and cam.spin > 0 and cam.spin < 0.2, "turning slowly")
-  check(A.emotes[#A.emotes] == "SALUTE", "the pose's emote (ready: salute)")
+  check(cam.zoom == C.VIEW_DIST, "the camera comes in to frame you whole")
+  -- the turn to face you: eased in and out, under a second, at 60 frames a second; it runs on into a slow, even orbit
+  -- at the speed it ends on (no stop, no jump, no crawl); the game's own slow spin (MoveViewRightStart) isn't used
+  local f0 = #cam.flips
+  for _ = 1, 150 do FakeGame.update(A, 1 / 60) end
+  local d, sum, top, faced = {}, 0, 0, nil
+  for i = f0 + 1, #cam.flips do
+    d[#d + 1] = cam.flips[i]
+    sum = sum + cam.flips[i]
+    if cam.flips[i] > top then top = cam.flips[i] end
+    if not faced and sum >= 180 - 1e-6 then faced = #d end
+  end
+  check(faced and faced <= 60, "facing you within a second: frame " .. tostring(faced))
+  check(d[1] < 1 and d[1] < top / 8, "eased in, never a jump: " .. d[1] .. " first, " .. top .. " at most")
+  check(top < 7, "no frame turns far at 60 fps: " .. top)
+  for i = 1, #d do check(d[i] > 0, "never stops between the turn and the orbit: frame " .. i) end
+  local orbit = d[#d]
+  check(orbit * 60 >= 8 and orbit * 60 <= 30, "then a slow, even orbit: " .. orbit * 60 .. " degrees a second")
+  for i = faced + 3, #d do check(math.abs(d[i] - orbit) < 1e-6, "even, frame " .. i .. ": " .. d[i]) end
+  for i = 2, #d do check(math.abs(d[i] - d[i - 1]) < 0.5, "no judder: frames " .. (i - 1) .. " to " .. i) end
+  check(not cam.spin, "no MoveView crawl")
+  check(A.emotes[#A.emotes] == "CHEER", "the picked animation's emote: a cheer")
   check(not visible(A.env.FantasyForceCharPanel), "the panel steps aside")
   -- Escape ends it, and puts everything back as it was
   FakeGame.pressEscape(A)
@@ -704,12 +954,17 @@ do
   check(#FakeGame.tainted(R) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(R), "; "))
   -- (the old client, gone in the game, ends its own so the checks below run as before)
   FakeGame.pressEscape(A)
-  -- the casting pose flexes
-  C.heroState().pose = "casting"
+  -- each animation's emote in the world; Idle, the calm one, none
+  C.setPose("salute")
   start()
-  check(A.emotes[#A.emotes] == "FLEX", "casting: flex")
+  check(A.emotes[#A.emotes] == "SALUTE", "a salute")
   FakeGame.pressEscape(A)
-  C.heroState().pose = "ready"
+  local n = #A.emotes
+  C.setPose("idle")
+  start()
+  check(#A.emotes == n, "Idle: no emote")
+  FakeGame.pressEscape(A)
+  check(cam.yaw == 0 and cam.zoom == 15, "and back as it was")
 end
 
 -- ------------------------------------------------------------ swapping gear --
