@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Fantasy Force
-## Notes: The Fantasy Force guild window (/ff): guild bank, crafting, guildmates and their alts, the Tithe (who the guild saves what for), Force Favors (the guild's thanks for deeds), kill on sight, toxic and GOATED marks, the website, and accents.
+## Notes: The Fantasy Force guild window (/ff): guild bank, crafting, guildmates and their alts, the Tithe (who the guild saves what for), Force Favors (the guild's thanks for deeds), kill on sight, toxic and GOATED marks, the website, accents, and RP lines (/rp).
 ## Author: Fantasy Force
 ## Version: @project-version@
 ## SavedVariables: FantasyForceDB
@@ -9,6 +9,7 @@
 
 Sync.lua
 Accent.lua
+RpLines.lua
 FantasyForce.lua
 TitheData.lua
 Tithe.lua

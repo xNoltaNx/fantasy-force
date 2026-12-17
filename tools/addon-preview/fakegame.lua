@@ -118,6 +118,8 @@ function FakeGame.newClient(o)
   local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true }
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
+  ADDON_FILES["@RpLines.lua"] = true
+  ADDON_FILES["@RpChat.lua"] = true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do

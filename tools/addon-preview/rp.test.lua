@@ -1,0 +1,251 @@
+-- RP lines (RpLines.lua, RpChat.lua) on a pretend troll mage (run by kos.test.ts): the lines themselves, the shuffle
+-- bag, /rp, the bar and its picker, editing and restore, and lines going out exactly as written, accent or not.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local function mk(name, race, extra)
+  local opts = { name = name, class = "MAGE", race = race, faction = "Horde", sources = SOURCES, db = {}, charDB = {},
+    time = function() return now end, now = function() return now end, after = after,
+    roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  c.fire("GUILD_ROSTER_UPDATE")
+  run(30)
+  return c
+end
+
+local function said(c, from)
+  local out = {}
+  for i = from or 1, #(c.said or {}) do out[#out + 1] = c.said[i] end
+  return out
+end
+
+local function printed(c, text, from)
+  for i = from or 1, #c.chat do
+    if tostring(c.chat[i]):find(text, 1, true) then return true end
+  end
+  return false
+end
+
+local function shown(f) return f and f._shown and true or false end
+
+-- a dice that gives what it's told, in turn (1 when it runs out): math.random's shape
+local function dice(list)
+  local i = 0
+  return function(n)
+    i = i + 1
+    local v = list[i] or 1
+    if v > n then v = n end
+    return v
+  end
+end
+
+local Z = mk("Zuljin Ashtusk", { "Troll", "Troll" })
+local R = Z.ns.RpLines
+check(R, "RpLines.lua loads")
+
+-- ------------------------------------------------------------ the lines --
+do
+  local set = R.builtin("troll")
+  check(#set >= 12 and #set <= 14, "12 to 14 troll situations, not " .. #set)
+  local keys, labels = {}, {}
+  for _, s in ipairs(set) do
+    check(not keys[s.key], "one situation per command: " .. s.key)
+    keys[s.key] = true
+    check(not R.RESERVED[s.key] and s.key:match("^%l+$"), "a plain one-word command: " .. s.key)
+    check(s.label:match("^[%a ]+$"), "a label in plain words: " .. s.label)
+    check(#s.lines >= 8, s.label .. " has about 10 lines, not " .. #s.lines)
+    local kinds, texts = {}, {}
+    for _, l in ipairs(s.lines) do
+      kinds[l.kind] = (kinds[l.kind] or 0) + 1
+      check(not texts[l.text], "no line twice in " .. s.label .. ": " .. l.text)
+      texts[l.text] = true
+      check(#l.text <= R.LIMIT, "fits chat: " .. l.text)
+      check(R.problem(l) == nil, "a line the editor would keep: " .. l.text .. " (" .. tostring(R.problem(l)) .. ")")
+      check(not l.text:find("[\128-\255]"), "plain letters: " .. l.text)
+      if l.kind == "emote" then
+        check(l.text:match("^%l"), "an emote reads after the name, in the third person: " .. l.text)
+        check(not (" " .. l.text .. " "):find("[%s%p][Hh]is[%s%p]") and not (" " .. l.text .. " "):find("[%s%p][Hh]er[%s%p]"),
+          "an emote fits any character: " .. l.text)
+      end
+    end
+    check((kinds.say or 0) > 0 and (kinds.emote or 0) > 0, s.label .. " mixes spoken lines and emotes")
+  end
+  check(keys.mage, "the Director's example first: offering a mage's services")
+  check(set[1].key == "mage", "and it's the first button")
+  local taunt = select(1, R.find(set, "taunt"))
+  local emotes, anims = 0, 0
+  for _, l in ipairs(taunt.lines) do
+    if l.kind == "emote" then emotes = emotes + 1 end
+    if l.anim then anims = anims + 1 end
+  end
+  check(emotes > #taunt.lines / 2 and anims == #taunt.lines,
+    "taunts are mostly emotes, each with an animation the Alliance can read")
+  check(not R.SETS.troll[1][3][1].kind, "the built-in set stays as written (builtin hands out copies)")
+end
+
+-- ----------------------------------------------------------- the voice --
+do
+  check(R.voiceOf("Troll", "Troll") == "troll", "a troll speaks troll")
+  check(R.voiceOf("Orc", "Orc") == "orc" and R.voiceOf("Scourge", "Undead") == "undead", "other Horde races have a voice too")
+  check(R.voiceOf("Human", "Human") == "off", "Alliance races have none, as /accent auto")
+  check(#R.situations({}, "orc") == 0, "only troll ships lines")
+end
+
+-- ----------------------------------------------------- the shuffle bag --
+do
+  local db = {}
+  local sit = select(1, R.find(R.situations(db, "troll"), "mage"))
+  local n = #sit.lines
+  local seen, last = {}, nil
+  math.randomseed(7)
+  for round = 1, 5 do
+    local this = {}
+    for _ = 1, n do
+      local line = R.next(db, "troll", sit, math.random)
+      check(line ~= last, "never the same line twice in a row (round " .. round .. ")")
+      check(not this[line.text], "every line once before any repeats (round " .. round .. ")")
+      this[line.text], last = true, line
+      seen[line.text] = true
+    end
+  end
+  local count = 0
+  for _ in pairs(seen) do count = count + 1 end
+  check(count == n, "every line comes up")
+
+  -- a dice set on repeating: the first of a new round would be the last of the old one
+  local db2 = {}
+  local two = { key = "two", label = "Two", lines = { { kind = "say", text = "A" }, { kind = "say", text = "B" } } }
+  local got = {}
+  local rng = dice({ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 })
+  for i = 1, 6 do got[i] = R.next(db2, "troll", two, rng).text end
+  for i = 2, 6 do check(got[i] ~= got[i - 1], "two lines alternate, whatever the dice: " .. table.concat(got, "")) end
+  local one = { key = "one", label = "One", lines = { { kind = "say", text = "Only" } } }
+  check(R.next(db2, "troll", one).text == "Only" and R.next(db2, "troll", one).text == "Only", "one line repeats, as it must")
+  check(R.next(db2, "troll", { key = "none", label = "None", lines = {} }) == nil, "no lines, no line")
+end
+
+-- an edit mid-bag: a deleted line never comes, a new one joins
+do
+  local db = {}
+  local list = R.own(db, "troll")
+  local sit = list[1]
+  R.next(db, "troll", sit, math.random) -- a bag in progress
+  local gone = db.rpLines.bags.troll[sit.key].left[1]
+  for i, l in ipairs(sit.lines) do if l.text == gone then R.removeLine(db, "troll", sit.key, i) break end end
+  check(R.addLine(db, "troll", sit.key, { kind = "say", text = "A brand new line, mon." }), "a line added")
+  local seen = {}
+  for _ = 1, #sit.lines * 2 do
+    local l = R.next(db, "troll", sit, math.random)
+    check(l.text ~= gone, "a deleted line never comes from the bag")
+    seen[l.text] = true
+  end
+  check(seen["A brand new line, mon."], "a new line joins when the bag refills")
+end
+
+-- ------------------------------------------------- finding and parsing --
+do
+  local list = R.situations({}, "troll")
+  check(R.find(list, "mage").key == "mage" and R.find(list, "WATER").key == "water", "a situation by its command, any case")
+  check(R.find(list, "Victory").key == "victory", "or by its label")
+  check(R.find(list, "int").key == "intellect", "or the start of one command alone")
+  check(R.find(list, "w") == nil, "never a guess between two (water, welcome)")
+  check(R.find(list, "nope") == nil and R.find(list, "") == nil, "nothing for an unknown word")
+
+  local p = R.parse("")
+  check(p.verb == "toggle", "/rp alone shows or hides the bar")
+  p = R.parse("  Mage  ")
+  check(p.verb == "send" and p.key == "mage" and p.n == nil, "/rp mage: a random mage line")
+  p = R.parse("mage 3")
+  check(p.verb == "send" and p.key == "mage" and p.n == 3, "/rp mage 3: the third")
+  for _, w in ipairs({ "edit", "list", "help", "restore" }) do
+    check(R.parse(w).verb == w, "/rp " .. w)
+  end
+end
+
+-- ------------------------------------------------------------ editing --
+do
+  local db = {}
+  check(not R.edited(db, "troll"), "built-in until something changes")
+  local before = #R.situations(db, "troll")[1].lines
+  check(R.addLine(db, "troll", "mage", { kind = "emote", text = "  waggles both ears.  ", anim = "wave" }), "add a line")
+  check(R.edited(db, "troll") and db.rpLines.sets.troll, "the set's own copy is saved")
+  local mage = R.situations(db, "troll")[1]
+  check(#mage.lines == before + 1, "it's there")
+  local l = mage.lines[#mage.lines]
+  check(l.text == "waggles both ears." and l.kind == "emote" and l.anim == "WAVE", "kept trimmed, its animation as the game names it")
+  check(#R.builtin("troll")[1].lines == before and #R.SETS.troll[1][3] == before, "the built-in set is untouched")
+
+  local function refused(line, why)
+    local ok, err = R.addLine(db, "troll", "mage", line)
+    check(not ok and err and err:find(why, 1, true), "refused (" .. why .. "): " .. tostring(err))
+  end
+  refused({ kind = "say", text = "   " }, "Type the line")
+  refused({ kind = "say", text = string.rep("x", R.LIMIT + 1) }, "Too long")
+  refused({ kind = "shout", text = "Hi" }, "Say or Emote")
+  refused({ kind = "say", text = "Hi", anim = "moonwalk" }, "No animation")
+  refused({ kind = "emote", text = "waggles both ears." }, "there already")
+
+  check(R.setLine(db, "troll", "mage", #mage.lines, { kind = "say", text = "Ears be waggled, mon." }), "change a line")
+  check(mage.lines[#mage.lines].text == "Ears be waggled, mon." and mage.lines[#mage.lines].anim == nil, "changed")
+  check(R.setLine(db, "troll", "mage", #mage.lines, { kind = "say", text = "Ears be waggled, mon." }), "kept as it was")
+  check(R.removeLine(db, "troll", "mage", #mage.lines) and #mage.lines == before, "delete a line")
+
+  local s = R.addSituation(db, "troll", "Fishing trip")
+  check(s and s.key == "fishing" and s.label == "Fishing trip" and #s.lines == 0, "a new situation, its command from its name")
+  check(R.addSituation(db, "troll", "fishing!").key == "fishing2", "a command that's taken gets a number")
+  check(R.addSituation(db, "troll", "Edit").key == "edit2", "never one of /rp's own words")
+  check(not R.addSituation(db, "troll", "  "), "a situation needs a name")
+  check(R.renameSituation(db, "troll", "fishing", "Gone fishin'") and R.find(R.situations(db, "troll"), "fishing").label == "Gone fishin'",
+    "renamed, the command stays (macros keep working)")
+  check(R.removeSituation(db, "troll", "fishing"), "deleted")
+  for _, x in ipairs(R.situations(db, "troll")) do check(x.key ~= "fishing", "and gone") end
+
+  check(R.restore(db, "troll") and not R.edited(db, "troll"), "restore: back to the built-in set")
+  check(#R.situations(db, "troll") == #R.builtin("troll") and not R.find(R.situations(db, "troll"), "fishing2"), "with nothing of ours left")
+
+  -- another voice can be written from nothing
+  local orc = R.addSituation(db, "orc", "War cry")
+  check(orc and R.addLine(db, "orc", orc.key, { kind = "say", text = "Lok'tar!" }) and #R.situations(db, "orc") == 1,
+    "an orc writes their own")
+end
+
+-- ---------------------------------------------------- what goes out --
+do
+  local say, emote = { kind = "say", text = "Hey, mon." }, { kind = "emote", text = "grins." }
+  local o = R.outgoing(say)
+  check(o.chatType == "SAY" and o.text == "Hey, mon.", "said where you stand")
+  o = R.outgoing(emote)
+  check(o.chatType == "EMOTE" and o.text == "grins.", "an emote, as /e")
+  o = R.outgoing(emote, "PARTY")
+  check(o.chatType == "PARTY" and o.text == "*grins.*", "an emote to the group goes as *it*")
+  o = R.outgoing(say, "RAID")
+  check(o.chatType == "RAID" and o.text == "Hey, mon.", "a spoken line to the raid as written")
+  check(R.reads(emote, "Zuljin Ashtusk") == "Zuljin Ashtusk grins." and R.reads(say, "Zuljin") == "Zuljin says: Hey, mon.",
+    "how each reads in chat")
+end
