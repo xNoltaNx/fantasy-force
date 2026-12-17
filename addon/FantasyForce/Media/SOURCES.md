@@ -52,6 +52,17 @@ What each card shows (the subjects the cards' prompts start from):
 - **Bargain** (card): A hooded figure seated at a small stone table in a crypt, rolling bone dice against a cloaked spectral figure made of pale mist with two glowing eyes, stacked coins and a lantern between them. The living figure's face hidden in the hood. Tall composition, the subject centred.
 - **Walk** (card): A cloaked figure walking calmly between leaning gravestones under a huge pale moon, ravens perched on the stones, wisps of ghostly blue light drifting alongside like old companions. Seen from behind, the face never shown. Tall composition, the subject centred.
 
+### The welcome's painting (RpWelcome.tga)
+
+The wizard's welcome (17 Dec): the Crossroads in the Barrens at golden dusk, seen from far back, the whole camp small in a
+wide landscape: the Crossroads' horned watchtower with its red Horde banners, a hide tent and a teepee, a spiked
+palisade with torches, and just above the middle a small campfire with four Horde travellers round it (a troll, a
+tauren, an orc and a Forsaken), flat golden savanna and far red mesas sinking into haze, the bottom third open ground
+for the wizard's row of voices. Painted the same way (Gemini on a plan; ours to ship) from in-game shots of a Horde
+camp's campfire at sunset in WoW Forever, the Crossroads from above, and a Horde camp in Forever's light (stacked on one
+board), with an earlier take of the scene for its look, in the portraits' style line. `make-rp-wizard-art.mjs --from`
+cuts it 16:9 and squeezes it to 1024x512; the wizard shows a 2.48:1 part of it.
+
 ## Toxic.ogg (a toxic player nearby)
 
 A "womp womp wooomp" with gas sizzling and popping up to its last beat, played together with the game's own coughs, which the

@@ -365,6 +365,117 @@ const RP_WIZ_CLIP_FRAME = `
   P.update(1 / c.fps)
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
+// The wizard's welcome: the wheel's first open for a character with no voice (rp.firstWizard), let settle, cropped round
+// its window. P.settle(sec) runs that long at 60 frames a second.
+const RP_WEL = RP + `
+  local Wz = client.ns.rpWizard
+  rp.charDB().rpWizardSeen = nil
+  function P.settle(sec) for _ = 1, math.floor((sec or 1.25) * 60 + 0.5) do P.update(1 / 60) end end
+  W.open()
+  P.settle(5)
+  P.crop({ Wz.frame }, 34)
+`;
+// a voice under the mouse: its glint, its lift, a line in its voice over it
+const rpWelHover = (voice) => RP_WEL + `
+  for _, b in ipairs(Wz.welcome.faces) do
+    if b.voice == "${voice}" then
+      b._scripts.OnEnter(b)
+      P.settle(0.6)
+      local x, y = b:GetCenter()
+      _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 6, y - 8
+    end
+  end
+`;
+// The player's path, four stills at one crop (round the icon, its open wheel and the window): 1 the icon pressed, nothing
+// open yet; 2 the welcome, the mouse on its red button; 3 question 1 after it, the mouse on the window's X; 4 closed,
+// the wheel again: its Find your voice slot under the mouse, with its tooltip.
+const RP_PATH = RP + `
+  local Wz = client.ns.rpWizard
+  rp.charDB().rpWizardSeen = nil
+  function P.settle(sec) for _ = 1, math.floor((sec or 1.25) * 60 + 0.5) do P.update(1 / 60) end end
+  local win = Wz.make()
+  local cx, cy = W.icon:GetCenter()
+  local box = client.env.CreateFrame("Frame", nil, UI)
+  box:SetPoint("CENTER", UI, "BOTTOMLEFT", cx, cy)
+  box:SetSize(330, 330)
+  P.crop({ box, win }, 24)
+  function P.at(f, dx, dy) local x, y = f:GetCenter() _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + (dx or 6), y - (dy or 8) end
+`;
+const RP_PATH_2 = RP_PATH + `
+  W.open()
+  P.settle(5)
+  Wz.welcome.go._scripts.OnEnter(Wz.welcome.go)
+  P.settle(0.3)
+  P.at(Wz.welcome.go, 40, 6)
+`;
+const RP_PATH_3 = RP_PATH_2 + `
+  Fake.click(client, Wz.welcome.go)
+  P.settle(1.5)
+  P.at(Wz.view.close, 0, 2)
+`;
+const RP_PATH_4 = RP_PATH_3 + `
+  win:Hide()
+  W.open()
+  P.settle(0.6)
+  local spot
+  for _, b in ipairs(W.slices) do if b.sit and b.sit.voiceSpot then spot = b end end
+  spot._scripts.OnEnter(spot)
+  P.settle(0.3)
+  P.at(spot)
+  _G.SCENE_TIP = true
+`;
+// The first open, at real speed (30 frames a second): the icon is pressed and the welcome opens like a moment; at rest
+// the embers rise and the button's glow breathes; the mouse goes to Grim, who glints and says a line.
+const RP_WEL_FPS = 30;
+const RP_WEL_CLIP_SETUP = RP + `
+  local Wz = client.ns.rpWizard
+  rp.charDB().rpWizardSeen = nil
+  local function settle() for _ = 1, 300 do P.update(1 / 60) end end
+  W.open()
+  settle()
+  local face
+  for _, b in ipairs(Wz.welcome.faces) do if b.voice == "grim" then face = b end end
+  local fx, fy = face:GetCenter()
+  local gx, gy = Wz.welcome.go:GetCenter()
+  Wz.frame:Hide()
+  rp.charDB().rpWizardSeen = nil
+  Wz.used, Wz.pools = {}, {}
+  client.env.GameTooltip:Hide()
+  P.crop({ Wz.frame }, 34)
+  P.clip = { hover = nil, fps = ${RP_WEL_FPS}, keys = {
+    { 0, gx + 260, gy + 24 }, { 4.0, gx + 260, gy + 24 }, { 4.6, fx + 4, fy - 4 }, { 6.6, fx + 4, fy - 4 } },
+    openAt = 0.2 }
+`;
+const RP_WEL_CLIP_FRAME = `
+  local c, Wz = P.clip, client.ns.rpWizard
+  local t = FRAME / c.fps
+  local function ease(u) return u * u * (3 - 2 * u) end
+  local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
+  for i = 1, #c.keys - 1 do
+    local a, b = c.keys[i], c.keys[i + 1]
+    if t >= a[1] and t < b[1] then
+      local u = ease((t - a[1]) / (b[1] - a[1]))
+      x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+    end
+  end
+  P.cursor(x, client.screenH - y)
+  if math.abs(t - c.openAt) < 0.5 / c.fps then client.ns.rpWheel.open() end -- the wheel's first open: the welcome
+  -- what the mouse is over: a voice, the red button or Later
+  local w = Wz.welcome
+  local over
+  if Wz.frame:IsVisible() then
+    for _, list in ipairs({ w.faces, { w.go, w.later } }) do
+      for _, b in ipairs(list) do if b:IsVisible() and b:IsMouseOver() then over = b end end
+    end
+  end
+  if over ~= c.hover then
+    if c.hover and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+    if over and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+    c.hover = over
+  end
+  P.update(1 / c.fps)
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
+`;
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -419,4 +530,11 @@ export const SCENES = {
   ...Object.fromEntries(['honorable', 'boisterous', 'mystic', 'spiritual', 'cunning', 'grim', 'jovial']
     .map((v) => [`rp-voice-${v}`, ['/ff bank', rpVoice(v), 'P.rpCrop']])),
   'rp-wiz-clip': ['/ff bank', RP_WIZ_CLIP_SETUP, 'P.rpCrop', { frames: Math.round(13.6 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
+  'rp-welcome': ['/ff bank', RP_WEL, 'P.rpCrop'],
+  'rp-welcome-hover': ['/ff bank', rpWelHover('grim'), 'P.rpCrop'],
+  'rp-welcome-clip': ['/ff bank', RP_WEL_CLIP_SETUP, 'P.rpCrop', { frames: Math.round(6.6 * RP_WEL_FPS), each: RP_WEL_CLIP_FRAME }],
+  'rp-path-1': ['/ff bank', RP_PATH + 'P.at(W.icon, 4, 4)', 'P.rpCrop'],
+  'rp-path-2': ['/ff bank', RP_PATH_2, 'P.rpCrop'],
+  'rp-path-3': ['/ff bank', RP_PATH_3, 'P.rpCrop'],
+  'rp-path-4': ['/ff bank', RP_PATH_4, 'P.rpCrop'],
 };

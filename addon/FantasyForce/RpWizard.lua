@@ -245,7 +245,7 @@ local function place(f)
   f:SetAlpha(e * (1 - f.out))
   if f.glow then f.glow:SetAlpha(f.picked and 1 or smooth(f.lift) * 0.9) end
   if f.bright then f.bright:SetAlpha(smooth(f.lift) * 0.22 + f.flashV * 0.6) end
-  if f.flash then f.flash:SetAlpha(f.flashV) end
+  if f.flash then f.flash:SetAlpha(f.flashV * (f.flashMax or 1)) end
 end
 
 -- One frame of everything moving; true while anything still is.
@@ -623,11 +623,11 @@ end
 local WEL = {
   art = MEDIA .. "RpWelcome", aspect = 16 / 9, -- the painting's own shape (its TGA squeezes it to 2:1)
   disc = MEDIA .. "RpDisc",                    -- a soft white disc: the embers, the motes, the fire's light
-  stage = { x = 28, y = -30, w = 744, h = 300 },
+  stage = { x = 28, y = -30, w = 744, h = 316 },
   rest = { u = 0.5, v = 0.517 },               -- the middle of the painting's part shown at rest (texcoords)
   from = { u = 0.53, v = 0.47 }, zoom = 1.1,   -- where its drift starts, and how near
   fire = { u = 0.491, v = 0.714 },             -- its campfire, where the embers rise from
-  faces = { y = -318, size = 44, step = 96 },  -- the voices' row: its middle's height, a slot's picture, apart
+  faces = { y = -334, size = 44, step = 96 },  -- the voices' row: its middle's height, a slot's picture, apart
   crest = 54, embers = 12, motes = 6,
   sceneT = 1.2, driftT = 3.4, embersAt = 0.5, crestAt = 0.7, nameAt = 0.8, facesAt = 1.0, faceSpread = 0.11,
   flipT = 0.34, linesAt = 1.85, goAt = 2.1, laterAt = 2.25, breathT = 2.6,
@@ -658,9 +658,9 @@ local function spawn(e)
     e.x0, e.y0 = 60 + rnd() * (WEL.stage.w - 120), -WEL.stage.h * (0.3 + rnd() * 0.45)
     e.rise, e.drift = 24 + rnd() * 30, 16 + rnd() * 26
   else
-    e.life, e.size, e.bright = 1.8 + rnd() * 1.6, 3 + rnd() * 3.5, 0.9
-    e.x0, e.y0 = (rnd() - 0.5) * 16, 0
-    e.rise, e.drift = 60 + rnd() * 80, (rnd() - 0.5) * 34
+    e.life, e.size, e.bright = 1.6 + rnd() * 1.6, 2 + rnd() * 2.5, 0.85
+    e.x0, e.y0 = (rnd() - 0.5) * 14, 0
+    e.rise, e.drift = 50 + rnd() * 90, (rnd() - 0.5) * 40
   end
 end
 
@@ -698,7 +698,7 @@ local function buildWelcome(view)
   for i = 1, WEL.embers + WEL.motes do
     local e = { mote = i > WEL.embers, tex = tex(st, "OVERLAY", WEL.disc) }
     try(e.tex.SetBlendMode, e.tex, "ADD")
-    if e.mote then e.tex:SetVertexColor(1, 0.9, 0.6) else e.tex:SetVertexColor(1, 0.6, 0.22) end
+    if e.mote then e.tex:SetVertexColor(1, 0.9, 0.6) else e.tex:SetVertexColor(1, 0.5, 0.15) end
     e.tex:SetAlpha(0)
     w.embers[i] = e
   end
@@ -716,6 +716,7 @@ local function buildWelcome(view)
     b:SetSize(F.size, F.size)
     try(b.SetFrameLevel, b, lvl + 5)
     b.voice, b.liftBy, b.rise, b.easeT = v.key, 4, 18, WEL.flipT
+    b.flashMax = 0.5 -- a glint, the portrait still showing through it
     b.icon = tex(b, "ARTWORK", MEDIA .. v.art)
     b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.icon:SetSize(F.size, F.size)
@@ -771,11 +772,11 @@ local function buildWelcome(view)
   c.face:SetPoint("CENTER", c, "CENTER", 0, 0)
   c.ring = tex(c, "OVERLAY", GAME.ring)
   c.ring:SetPoint("CENTER", c, "CENTER", 0, 0)
-  own(c, "TOP", 0, -366, WEL.crestAt)
+  own(c, "TOP", 0, -382, WEL.crestAt)
   w.crest = c
   local nf = newFrame("Frame", nil, page)
   nf:SetSize(300, 40)
-  own(nf, "TOP", 0, -373, WEL.nameAt)
+  own(nf, "TOP", 0, -389, WEL.nameAt)
   w.nameF = nf
   w.name = heading(nf, 30)
   w.name:SetPoint("CENTER", nf, "CENTER", 0, 0)
@@ -795,14 +796,14 @@ local function buildWelcome(view)
     try(s.SetShadowOffset, s, 1, -1)
     return s
   end
-  w.line1 = line(-420, 14, 0.94, 0.87, 0.72, WEL.linesAt)
-  w.line2 = line(-442, 13, 1, 0.82, 0.35, WEL.linesAt + Wz.EASE_SPREAD)
+  w.line1 = line(-436, 14, 0.94, 0.87, 0.72, WEL.linesAt)
+  w.line2 = line(-458, 13, 1, 0.82, 0.35, WEL.linesAt + Wz.EASE_SPREAD)
 
   -- the red button into the first question, its glow breathing; Later beside it
   w.go = glueButton(page, 210, 44, "Find my voice", function() Wz.begin() end, true)
-  own(w.go, "TOPLEFT", (W - 210) / 2, -468, WEL.goAt)
+  own(w.go, "TOPLEFT", (W - 210) / 2, -484, WEL.goAt)
   w.later = quietButton(page, "Later", function() Wz.later() end, true)
-  own(w.later, "TOPLEFT", (W + 210) / 2 + 22, -479, WEL.laterAt)
+  own(w.later, "TOPLEFT", (W + 210) / 2 + 22, -495, WEL.laterAt)
 end
 
 -- One frame of the welcome: the painting drifting into place, the embers and motes, the fire's light, the voices'
