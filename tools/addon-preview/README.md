@@ -27,6 +27,12 @@ watch anything move. Neither is the game: check there what only it can say.
   window from the addon (plain frame and tabs). Without a screenshot it is drawn that way too.
 - **A new view** in the addon gets a scene in `still/scenes.mjs`; a new game template gets a stand-in in
   `still/draw.py`'s `draw_frame`.
+- **Something that moves** (the RP wheel) gets a clip scene: a fourth entry `{ frames, each }`, its Lua run before each
+  frame (`FRAME` is its number; `P.update(1 / 60)` runs the frames' OnUpdate), drawn as `name-000.png` ... for ffmpeg
+  (`rp-clip` is the wheel opening, hovered and closing). `all` leaves clips out. A scene draws the game's tooltip when it
+  sets `_G.SCENE_TIP = true`, and a mouse pointer at `_G.SCENE_CURSOR_X`, `_G.SCENE_CURSOR_Y`.
+- **The game's icons** are the browser preview's (`node_modules/.cache/addon-preview-icons`), or any folder of
+  `<name>.jpg` with `--icons <folder>`.
 
 ## In a browser
 

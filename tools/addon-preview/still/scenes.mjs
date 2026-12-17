@@ -160,7 +160,7 @@ const RP_CLIP_SETUP = RP + `
   local wx, wy = at("water")
   local px, py = at("portal")
   local nx, ny = at("intellect")
-  local ox, oy = ix + 120, iy + 175 -- somewhere off the wheel
+  local ox, oy = ix + 300, iy + 60 -- somewhere off the wheel
   -- the mouse's path: { time, x, y } keys, eased between; and the presses: { time, "down" | "up" }
   P.clip = { hover = nil, keys = {
     { 0, ix + 95, iy - 80 }, { 0.35, ix, iy }, { 1.05, ix, iy }, { 1.45, wx, wy }, { 2.05, wx, wy }, { 2.3, px, py },
