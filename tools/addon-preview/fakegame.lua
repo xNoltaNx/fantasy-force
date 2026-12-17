@@ -58,7 +58,7 @@ FakeGame.QUALITY_COLORS = {
   [3] = { r = 0, g = 0.44, b = 0.87 }, [4] = { r = 0.64, g = 0.21, b = 0.93 }, [5] = { r = 1, g = 0.5, b = 0 },
 }
 local FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall", "GameFontHighlightSmall",
-  "GameFontDisableSmall", "GameFontNormalLarge", "GameFontHighlightLarge", "GameFontDisable", "ChatFontNormal",
+  "GameFontDisableSmall", "GameFontNormalLarge", "GameFontHighlightLarge", "GameFontNormalHuge", "GameFontDisable", "ChatFontNormal",
   "NumberFontNormal", "NumberFontNormalSmall" }
 
 local function copy(t)
@@ -220,6 +220,12 @@ function FakeGame.newClient(o)
   end
   function Frame.SetFontObject(f, fo) f._font = fontName(fo) or f._font end
   function Frame.GetFontObject(f) return env[f._font or ""] end
+  -- a font file at a size: drawn in the game's font at that size (the font named "@<size>")
+  function Frame.SetFont(f, file, size)
+    if not tonumber(size) then return false end
+    f._fontFile, f._font = file, "@" .. math.floor(tonumber(size) + 0.5)
+    return true
+  end
   function Frame.SetTextColor(f, r, g, b, a) f._color = { r, g, b, a or 1 } end
   function Frame.GetTextColor(f) local c = f._color or { 1, 1, 1, 1 } return c[1], c[2], c[3], c[4] end
   function Frame.SetJustifyH(f, j) f._justifyH = j end
@@ -805,9 +811,9 @@ function FakeGame.newClient(o)
   -- client.targetHostile: the target is an enemy; client.targetDead: it's dead
   env.UnitExists = function(unit) return unit == "player" or (unit == "target" and client.targetName ~= nil) end
   env.UnitCanAttack = function(_, unit) return unit == "target" and client.targetName ~= nil and client.targetHostile and true or false end
-  -- spells: opts.spells = { [name] = true } the character knows (client.spells; change it and fire SPELLS_CHANGED);
-  -- without it, every spell is known. client.casts: every spell cast, { spell, unit }.
-  client.spells = o.spells
+  -- spells known: opts.known = { [name] = true } (client.spells; change it and fire SPELLS_CHANGED); without it, every
+  -- spell is known. client.casts: every spell cast, { spell, unit }. (opts.spells is the spells by id, above.)
+  client.spells = o.known
   env.GetSpellInfo = function(spell)
     if type(spell) ~= "string" or spell == "" then return nil end
     if client.spells and not client.spells[spell] then return nil end

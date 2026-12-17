@@ -32,13 +32,14 @@ end
 const FONTS = {
   GameFontNormal: [12], GameFontHighlight: [12], GameFontDisable: [12],
   GameFontNormalSmall: [10], GameFontHighlightSmall: [10], GameFontDisableSmall: [10],
-  GameFontNormalLarge: [16], GameFontHighlightLarge: [16], ChatFontNormal: [14, true],
+  GameFontNormalLarge: [16], GameFontHighlightLarge: [16], GameFontNormalHuge: [20], ChatFontNormal: [14, true],
   NumberFontNormal: [13, true], NumberFontNormalSmall: [11, true],
 };
 const WIDE = 1.05; // the game spaces letters on whole pixels: 1.05 times the font's widths on a real screenshot
 
 function measurer(widths) {
-  const fontOf = (name) => FONTS[name] || FONTS.GameFontNormal;
+  // "@28": a font set by size (SetFont), the game's font at 28
+  const fontOf = (name) => FONTS[name] || (/^@\d+$/.test(name || '') ? [Number(name.slice(1))] : FONTS.GameFontNormal);
   const textWidth = (s, font) => {
     const [size, chat] = fontOf(font), table = widths[chat ? 'chat' : 'friz'];
     let w = 0;

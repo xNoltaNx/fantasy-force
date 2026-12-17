@@ -281,6 +281,11 @@ function Wz.make()
   r.side:SetSize(Wz.W - Wz.PORTRAIT - 64, 250)
   eased(r.side, "TOPLEFT", Wz.PORTRAIT + 44, -44, Wz.EASE_SPREAD * 2)
   Wz.moving[#Wz.moving + 1] = r.side
+  -- the lines on a dark card, as chat sits on its dark panel (the emote colour reads there)
+  local card = r.side:CreateTexture(nil, "BACKGROUND")
+  card:SetPoint("TOPLEFT", r.side, "TOPLEFT", -10, 10)
+  card:SetPoint("BOTTOMRIGHT", r.side, "TOPRIGHT", 10, -142)
+  card:SetColorTexture(0.05, 0.04, 0.03, 0.85)
   r.samples = {}
   for i = 1, 2 do
     local s = r.side:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

@@ -20,7 +20,8 @@ ARGS = args.parse_args()
 FONTS = {
     "GameFontNormal": (12, "#ffd100"), "GameFontHighlight": (12, "#ffffff"), "GameFontDisable": (12, "#808080"),
     "GameFontNormalSmall": (10, "#ffd100"), "GameFontHighlightSmall": (10, "#ffffff"), "GameFontDisableSmall": (10, "#808080"),
-    "GameFontNormalLarge": (16, "#ffd100"), "GameFontHighlightLarge": (16, "#ffffff"), "ChatFontNormal": (14, "#ffffff", True),
+    "GameFontNormalLarge": (16, "#ffd100"), "GameFontHighlightLarge": (16, "#ffffff"), "GameFontNormalHuge": (20, "#ffd100"),
+    "ChatFontNormal": (14, "#ffffff", True),
     "NumberFontNormal": (13, "#ffffff", True), "NumberFontNormalSmall": (11, "#ffffff", True),
     "GameTooltipHeaderText": (14, "#ffffff"), "GameTooltipText": (12, "#ffffff"),
 }
@@ -199,6 +200,9 @@ def runs(text, base):
 def text_lines(n):
     """The text's lines as laid out (wrapped or cut at its width): [(x, top, width, glyphs)], and their font."""
     f = FONTS.get(n.get("font")) or FONTS["GameFontNormal"]
+    # "@28": a font set by size (SetFont), the game's font at 28
+    if str(n.get("font") or "").startswith("@") and str(n["font"])[1:].isdigit():
+        f = (int(n["font"][1:]), "#ffd100")
     size, color, chat = f[0], f[1], len(f) > 2
     base = tuple(round(v * 255) for v in n["c"][:3]) if n.get("c") else hexrgb(color)
     fw = 1.0 if chat else WIDE

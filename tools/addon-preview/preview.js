@@ -19,10 +19,12 @@
   const FONTS = {
     GameFontNormal: [12, '#ffd100'], GameFontHighlight: [12, '#ffffff'], GameFontDisable: [12, '#808080'],
     GameFontNormalSmall: [10, '#ffd100'], GameFontHighlightSmall: [10, '#ffffff'], GameFontDisableSmall: [10, '#808080'],
-    GameFontNormalLarge: [16, '#ffd100'], GameFontHighlightLarge: [16, '#ffffff'], ChatFontNormal: [14, '#ffffff', true],
+    GameFontNormalLarge: [16, '#ffd100'], GameFontHighlightLarge: [16, '#ffffff'], GameFontNormalHuge: [20, '#ffd100'],
+    ChatFontNormal: [14, '#ffffff', true],
     NumberFontNormal: [13, '#ffffff', true], NumberFontNormalSmall: [11, '#ffffff', true],
   };
-  const fontOf = (name) => FONTS[name] || FONTS.GameFontNormal;
+  // "@28": a font set by size (SetFont), the game's font at 28
+  const fontOf = (name) => FONTS[name] || (/^@\d+$/.test(name || '') ? [Number(name.slice(1)), '#ffd100'] : FONTS.GameFontNormal);
   const fontCss = (name) => { const f = fontOf(name); return `${f[0]}px ${f[2] ? CHATFONT : FRIZ}`; };
   const lineHeight = (name) => Math.round(fontOf(name)[0] * 1.25);
 

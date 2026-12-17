@@ -32,7 +32,7 @@ end
 local cursor = { x = 100, y = 300 }
 local function mk(name, class, spells, extra)
   local opts = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
-    charDB = { rpWizardSeen = true }, spells = spells, hardware = true,
+    charDB = { rpWizardSeen = true }, known = spells, hardware = true,
     time = function() return now end, now = function() return now end, after = after,
     cursor = function() return cursor.x, cursor.y end,
     roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end }

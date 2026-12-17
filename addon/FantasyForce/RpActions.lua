@@ -199,7 +199,7 @@ function A.flyLayout(n, slice)
   local dx, dy = d > 0 and sx / d or 0, d > 0 and sy / d or 1
   local px, py = dy, -dx -- across, clockwise
   local step = wheel.BTN + A.FLY_GAP
-  local out = d + wheel.BTN + A.FLY_GAP + 4
+  local out = d + wheel.BTN + A.FLY_GAP + 12
   local spots = {}
   for i = 1, n do
     local t = (i - (n + 1) / 2) * step

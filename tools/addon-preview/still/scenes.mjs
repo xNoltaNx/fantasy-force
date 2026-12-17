@@ -52,8 +52,10 @@ const GUILDFAVORS = `
 // sits at first. P.crop(frames, pad, extraRight) makes P.rpCrop, a frame round them all, to crop the picture to.
 const RP = `
   client.env.UnitRace = function() return "Troll", "Troll" end
+  client.env.UnitClass = function() return "Mage", "MAGE" end -- (the preview's player is a hunter)
   panel.frame:Hide()
   local rp, W = client.ns.rp, client.ns.rpWheel
+  rp.charDB().rpWizardSeen = true -- the wheel opens (the voice wizard has its own scenes)
   rp.showIcon(true)
   local UI = client.env.UIParent
   function P.crop(frames, pad, right)
@@ -210,6 +212,152 @@ const RP_CLIP_FRAME = `
   P.update(1 / 60)
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
+// Portal's three cities flown out, the mouse on Orgrimmar (its tooltip beside the wheel); Undercity greyed (not learned)
+const RP_FLY = RP + RP_ALL + `
+  client.env.GetSpellInfo = function(s) if s == "Portal: Undercity" then return nil end return s end
+  P.openWheel()
+  Fake.click(client, P.slice("portal"))
+  for _ = 1, 30 do P.update(1 / 60) end
+  local A = client.ns.rpActions
+  local org = A.flyButtons[1]
+  org._scripts.OnEnter(org)
+  for _ = 1, 12 do P.update(1 / 60) end
+  local x, y = org:GetCenter()
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6
+  P.crop(wheelParts(A.flyButtons), 16, 430)
+`;
+// The fly-out's clip: the wheel open, the mouse goes to Portal and clicks (the cities fly out from it), rests on
+// Orgrimmar (its tooltip), then Undercity (greyed: not learned).
+const RP_FLY_CLIP_SETUP = RP + RP_ALL + `
+  client.env.GetSpellInfo = function(s) if s == "Portal: Undercity" then return nil end return s end
+  P.openWheel()
+  local A = client.ns.rpActions
+  local portal = P.slice("portal")
+  Fake.click(client, portal)
+  for _ = 1, 30 do P.update(1 / 60) end
+  local function at(f) local x, y = f:GetCenter() return x, y end
+  local px, py = at(portal)
+  local ox, oy = at(A.flyButtons[1])
+  local ux, uy = at(A.flyButtons[2])
+  P.crop(wheelParts(A.flyButtons), 16, 430)
+  client.ns.rp.closeFlyout(true)
+  client.env.GameTooltip:Hide()
+  for _ = 1, 3 do P.update(1 / 60) end
+  P.clip = { hover = nil, keys = { { 0, px - 60, py + 70 }, { 0.5, px, py }, { 0.95, px, py }, { 1.4, ox, oy }, { 2.4, ox, oy },
+    { 2.8, ux, uy }, { 3.6, ux, uy } }, presses = { { 0.7, "down" }, { 0.78, "up" } } }
+`;
+const RP_FLY_CLIP_FRAME = `
+  local c, W, A = P.clip, client.ns.rpWheel, client.ns.rpActions
+  local t = FRAME / 60
+  local function ease(u) return u * u * (3 - 2 * u) end
+  local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
+  for i = 1, #c.keys - 1 do
+    local a, b = c.keys[i], c.keys[i + 1]
+    if t >= a[1] and t < b[1] then
+      local u = ease((t - a[1]) / (b[1] - a[1]))
+      x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+    end
+  end
+  P.cursor(x, client.screenH - y)
+  local over
+  for _, b in ipairs(W.slices or {}) do
+    if b.sit and b:IsShown() and b:IsMouseEnabled() and b:IsMouseOver() then over = b end
+  end
+  for _, b in ipairs(A.flyButtons or {}) do
+    if b:IsShown() and b:IsMouseEnabled() and b:IsMouseOver() then over = b end
+  end
+  if over ~= c.hover then
+    if c.hover and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+    if over and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+    c.hover = over
+  end
+  for _, p in ipairs(c.presses) do
+    if math.abs(t - p[1]) < 0.5 / 60 then
+      client.mouseDown = p[2] == "down"
+      if p[2] == "up" and over then Fake.click(client, over, "LeftButton") end
+    end
+  end
+  P.update(1 / 60)
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
+`;
+// the voice wizard, open at its first screen (its easing run through)
+const RP_WIZ = RP + `
+  local Wz = client.ns.rpWizard
+  function P.settle() for _ = 1, 45 do P.update(1 / 60) end end
+  rp.openWizard()
+  P.settle()
+`;
+// a voice's result screen, for a troll
+const rpVoice = (key) => RP_WIZ + `Wz.race = "troll" Wz.voice = "${key}" Wz.go("result") P.settle()`;
+// The wizard's clip, 60 frames a second: the mouse picks Troll, then a card in each of the four questions (Call the
+// spirits, Read the flames, Secrets, Stand firm: Mystic), switches the accent to Thick, looks at Cunning in the row of
+// voices and comes back to Mystic. Every frame runs the window's OnUpdate for 1/60 s.
+const RP_WIZ_CLIP_SETUP = RP + `
+  local Wz = client.ns.rpWizard
+  local function settle() for _ = 1, 45 do P.update(1 / 60) end end
+  local function at(f, dy) local x, y = f:GetCenter() return x, y + (dy or 0) end
+  rp.openWizard()
+  settle()
+  local rx, ry = at(Wz.raceButtons[1])
+  Wz.pickRace("troll")
+  settle()
+  local card = {}
+  for i = 1, 4 do card[i] = { at(Wz.cards[i], 13) } end -- the picture's middle (the name is under it)
+  Wz.voice = "mystic"
+  Wz.go("result")
+  settle()
+  local tx, ty = at(Wz.result.strength.buttons[2])
+  local cx, cy = at(Wz.result.voices[4])
+  local mx, my = at(Wz.result.voices[3])
+  Wz.frame:Hide()
+  rp.openWizard()
+  client.env.GameTooltip:Hide()
+  P.crop({ Wz.frame }, 0)
+  local c1, c2, c3, c4 = card[4], card[3], card[3], card[2]
+  P.clip = { hover = nil, keys = {
+    { 0, rx + 140, ry - 110 }, { 0.7, rx, ry }, { 1.1, rx, ry }, { 1.6, c1[1], c1[2] }, { 2.05, c1[1], c1[2] },
+    { 2.6, c2[1], c2[2] }, { 3.05, c2[1], c2[2] }, { 3.5, c3[1], c3[2] }, { 4.05, c3[1], c3[2] }, { 4.5, c4[1], c4[2] },
+    { 5.05, c4[1], c4[2] }, { 5.6, tx, ty }, { 6.2, tx, ty }, { 6.7, cx, cy }, { 7.3, cx, cy }, { 7.6, mx, my },
+    { 8.4, mx, my } },
+    presses = { { 0.95, "down" }, { 1.03, "up" }, { 1.9, "down" }, { 1.98, "up" }, { 2.9, "down" }, { 2.98, "up" },
+      { 3.9, "down" }, { 3.98, "up" }, { 4.9, "down" }, { 4.98, "up" }, { 5.95, "down" }, { 6.03, "up" },
+      { 7.0, "down" }, { 7.08, "up" }, { 7.95, "down" }, { 8.03, "up" } } }
+`;
+const RP_WIZ_CLIP_FRAME = `
+  local c, Wz = P.clip, client.ns.rpWizard
+  local t = FRAME / 60
+  local function ease(u) return u * u * (3 - 2 * u) end
+  local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
+  for i = 1, #c.keys - 1 do
+    local a, b = c.keys[i], c.keys[i + 1]
+    if t >= a[1] and t < b[1] then
+      local u = ease((t - a[1]) / (b[1] - a[1]))
+      x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+    end
+  end
+  P.cursor(x, client.screenH - y)
+  -- what the mouse is over: a race, a card, a voice in the row, Light or Thick, Keep or Try again
+  local r = Wz.result
+  local over
+  for _, list in ipairs({ Wz.raceButtons, Wz.cards, r.voices, r.strength.buttons, { r.keep, r.again } }) do
+    for _, b in ipairs(list) do
+      if b and b:IsVisible() and b:IsMouseOver() then over = b end
+    end
+  end
+  if over ~= c.hover then
+    if c.hover and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+    if over and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+    c.hover = over
+  end
+  for _, p in ipairs(c.presses) do
+    if math.abs(t - p[1]) < 0.5 / 60 then
+      client.mouseDown = p[2] == "down"
+      if p[2] == "up" and over then Fake.click(client, over, "LeftButton") end
+    end
+  end
+  P.update(1 / 60)
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
+`;
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -256,4 +404,15 @@ export const SCENES = {
   'rp-editor': ['/ff bank', RP_EDIT, 'client.ns.rp.edit.frame'],
   'rp-pictures': ['/ff bank', RP_PICTURES, 'P.rpCrop'],
   'rp-clip': ['/ff bank', RP_CLIP_SETUP, 'P.rpCrop', { frames: 372, each: RP_CLIP_FRAME }],
+  'rp-flyout': ['/ff bank', RP_FLY, 'P.rpCrop'],
+  'rp-fly-clip': ['/ff bank', RP_FLY_CLIP_SETUP, 'P.rpCrop', { frames: 216, each: RP_FLY_CLIP_FRAME }],
+  'rp-wiz-race': ['/ff bank', RP_WIZ, 'client.ns.rpWizard.frame'],
+  'rp-wiz-cards': ['/ff bank', RP_WIZ + 'Wz.pickRace("troll") P.settle()', 'client.ns.rpWizard.frame'],
+  'rp-voice-honorable': ['/ff bank', rpVoice('honorable'), 'client.ns.rpWizard.frame'],
+  'rp-voice-boisterous': ['/ff bank', rpVoice('boisterous'), 'client.ns.rpWizard.frame'],
+  'rp-voice-mystic': ['/ff bank', rpVoice('mystic'), 'client.ns.rpWizard.frame'],
+  'rp-voice-cunning': ['/ff bank', rpVoice('cunning'), 'client.ns.rpWizard.frame'],
+  'rp-voice-grim': ['/ff bank', rpVoice('grim'), 'client.ns.rpWizard.frame'],
+  'rp-voice-jovial': ['/ff bank', rpVoice('jovial'), 'client.ns.rpWizard.frame'],
+  'rp-wiz-clip': ['/ff bank', RP_WIZ_CLIP_SETUP, 'P.rpCrop', { frames: 504, each: RP_WIZ_CLIP_FRAME }],
 };
