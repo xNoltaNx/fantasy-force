@@ -186,6 +186,7 @@ function rp.togglePicker(sit, anchor, place, onSaid)
       if said then print_(said) elseif onSaid then onSaid() end
     end }
   end
+  entries[#entries + 1] = { label = "Put on action bar", run = function() rp.toBar(sit.key) end }
   if not ui.openMenu(rp.menu, entries, anchor, sit.key, rp.PICK_W, sit.label .. ": pick a line") then return false end
   if place then place(rp.menu) end
   return true
@@ -203,7 +204,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 432, 20, 15, 11
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 460, 20, 15, 11
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -288,7 +289,7 @@ function rp.makeEditor()
 
   -- the picked situation
   local X = 176
-  ui.area(f, L.detail, X - 2, -28, rp.ED_W - 8, -54) -- the answer's warm card: the name row, and the form below
+  ui.area(f, L.detail, X - 2, -28, rp.ED_W - 8, -82) -- the answer's warm card: the name and spell rows, and the form below
   label(f, "Name", X + 4, -34)
   p.name = ui.inputBox(f, X + 40, -30, 150, 24, "The situation's name on the wheel.", "Name")
   local function rename()
@@ -316,9 +317,20 @@ function rp.makeEditor()
   p.picture = ui.iconButton(f, R.ICON_DIR .. R.ICON_NONE, 22, "Picture", "Its picture on the wheel: click to pick another.",
     function(self) rp.togglePictures(self) end)
   if p.picture then p.picture:SetPoint("TOPRIGHT", f, "TOPRIGHT", -42, -30) end
+  -- on an action bar: a macro of yours with its picture, picked up to drop on a bar (RpActions.lua)
+  p.toBar = ui.button(f, rp.ED_W - 178, -31, 96, "To action bar", function() if p.key then rp.toBar(p.key) end end,
+    "Put on action bar: a macro of your character's with this situation's picture, picked up to drop on a bar.")
+
+  -- what it casts: one of the class's spells, or nothing (a menu of them); a fly-out says what flies out
+  p.action = ui.button(f, X, -58, 220, "Casts: nothing", function(self) rp.toggleSpells(self) end,
+    "A spell a click casts as well as saying a line (out of combat): one of your class's.")
+  p.flyText = ui.quietText(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.flyText:SetPoint("TOPLEFT", f, "TOPLEFT", X + 4, -62)
+  p.flyText:SetWidth(rp.ED_W - X - 20)
+  p.flyText:SetJustifyH("LEFT")
 
   -- its lines
-  local top, linesH = -56, rp.ED_LINES * rp.ED_ROW
+  local top, linesH = -84, rp.ED_LINES * rp.ED_ROW
   ui.area(f, L.list, X - 2, top, rp.ED_W - 8, top - 2 - linesH)
   for i = 1, rp.ED_LINES do
     local r = edRow(f, rp.ED_W - X - 12, function(self)
@@ -448,6 +460,27 @@ function rp.drawEditor()
       p.picture:Hide()
     end
   end
+  -- what it casts: a fly-out's spells named; else its spell, when the class has spells to give
+  if p.action then
+    local spells = R.spells(rp.who())
+    if sit and sit.flyout then
+      local names = {}
+      for _, f in ipairs(sit.flyout) do names[#names + 1] = str(f.label) end
+      p.flyText:SetText("Flies out: " .. table.concat(names, ", ") .. ".")
+      p.flyText:Show()
+      p.action:Hide()
+    else
+      p.flyText:Hide()
+      if sit and (#spells > 0 or sit.action) then
+        local sp = sit.action and sit.action.spell
+        if type(sp) == "table" then sp = sp[#sp] end
+        p.action:SetText("Casts: " .. (sp and str(sp) or "nothing"))
+        p.action:Show()
+      else
+        p.action:Hide()
+      end
+    end
+  end
   if sit then
     if not try(p.name.HasFocus, p.name) then p.name:SetText(sit.label) end
     p.command:SetText("/rp " .. sit.key)
@@ -474,6 +507,32 @@ function rp.drawEditor()
       r:Hide()
     end
   end
+end
+
+-- ------------------------------------------------------------- its spell --
+-- The picked situation's spell: Nothing, then the class's spells (RpClasses' C.SPELLS), in our own menu.
+
+function rp.toggleSpells(anchor)
+  local p = rp.edit
+  if not (p and p.key) then return end
+  if not rp.spellMenu then rp.spellMenu = ui.menuFrame("FantasyForceRpSpells", "Casts") or false end
+  local m = rp.spellMenu
+  if not m then return end
+  if ui.menuOpenFor(m, p.key) then
+    m:Hide()
+    return
+  end
+  local key = p.key
+  local function set(spell)
+    local ok, why = R.setAction(initDB(), rp.who(), key, spell)
+    if not ok then return rp.status(why) end
+    rp.changed()
+  end
+  local entries = { { label = "Nothing", run = function() set(nil) end } }
+  for _, s in ipairs(R.spells(rp.who())) do
+    entries[#entries + 1] = { label = s, run = function() set(s) end }
+  end
+  ui.openMenu(m, entries, anchor, key, 220, "Casts")
 end
 
 -- ------------------------------------------------------------ the pictures --
@@ -577,6 +636,19 @@ rp.COMMANDS = {
 -- first open for a character who has never seen it, opens it instead (true), running thenDo after Keep.
 function rp.openWizard() return "the voice wizard can't be made here." end
 function rp.firstWizard(thenDo) return false end
+
+-- Casting (RpActions.lua) fills these in: each wheel frame (dt); whether the mouse is on the fly-out; the fly-out
+-- folded back (now: at once); a fly-out situation's slice clicked; what a situation casts, for its tooltip (nil: none);
+-- a situation or fly-out spell put on an action bar (nil, or why not; it says which in chat).
+function rp.wheelStep(dt) end
+function rp.flyoutMouseOver() return false end
+function rp.closeFlyout(now) end
+function rp.toggleFlyout(slice) end
+function rp.castNote(sit) return nil end
+function rp.toBar(key)
+  print_("action bars can't take RP lines here.")
+  return "action bars can't take RP lines here."
+end
 
 -- "mage, hello, bye ...": the situations' commands, for /rp list.
 function rp.listLine()

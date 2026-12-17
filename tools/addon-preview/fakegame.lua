@@ -121,6 +121,9 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpLines.lua"] = true
   ADDON_FILES["@RpChat.lua"] = true
   ADDON_FILES["@RpWheel.lua"] = true
+  ADDON_FILES["@RpVoices.lua"] = true
+  ADDON_FILES["@RpWizard.lua"] = true
+  ADDON_FILES["@RpActions.lua"] = true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -558,6 +561,9 @@ function FakeGame.newClient(o)
     f.Instructions._isInstructions = true
   end
   function TEMPLATES.BackdropTemplate() end
+  -- a secure action button: a click runs its action (FakeGame.secureClick) from its type and macrotext or spell
+  -- attributes; addon code can't show, hide, move, size or set attributes on one in combat (below)
+  function TEMPLATES.SecureActionButtonTemplate(f) rawset(f, "_secure", true) end
   -- a bag slot: its icon, its stack count, and a quality border shown for green and up
   function TEMPLATES.ItemButtonTemplate(f)
     f:SetSize(37, 37)
@@ -602,6 +608,24 @@ function FakeGame.newClient(o)
   env.C_Timer = { After = function(sec, fn) o.after(sec, fn) end, NewTicker = o.ticker }
   env.unpack = env.unpack or table.unpack
   for _, f in ipairs(FONTS) do env[f] = { _font = f } end
+
+  -- a secure frame (SecureActionButtonTemplate) can't be shown, hidden, moved, sized or given attributes by addon code
+  -- in combat: the game blocks the call (client.blocked) and fires ADDON_ACTION_BLOCKED
+  client.blocked = {}
+  for _, m in ipairs({ "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetAllPoints", "SetSize", "SetWidth",
+    "SetHeight", "SetAttribute", "EnableMouse", "SetFrameLevel", "SetFrameStrata", "RegisterForClicks" }) do
+    local plain = Frame[m]
+    if plain then
+      Frame[m] = function(f, ...)
+        if rawget(f, "_secure") and client.combat and fromAddon(2) then
+          client.blocked[#client.blocked + 1] = m .. " on " .. tostring(rawget(f, "_name") or "a secure button")
+          if client.fire then client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", m .. "()") end
+          return
+        end
+        return plain(f, ...)
+      end
+    end
+  end
 
   env.CreateFrame = function(kind, fname, parent, template)
     local f = mock(kind, fname, parent)
@@ -778,6 +802,54 @@ function FakeGame.newClient(o)
     return client.hoverName
   end
   env.UnitIsPlayer = function(unit) return not (unit == "target" and client.targetNpc) end
+  -- client.targetHostile: the target is an enemy; client.targetDead: it's dead
+  env.UnitExists = function(unit) return unit == "player" or (unit == "target" and client.targetName ~= nil) end
+  env.UnitCanAttack = function(_, unit) return unit == "target" and client.targetName ~= nil and client.targetHostile and true or false end
+  -- spells: opts.spells = { [name] = true } the character knows (client.spells; change it and fire SPELLS_CHANGED);
+  -- without it, every spell is known. client.casts: every spell cast, { spell, unit }.
+  client.spells = o.spells
+  env.GetSpellInfo = function(spell)
+    if type(spell) ~= "string" or spell == "" then return nil end
+    if client.spells and not client.spells[spell] then return nil end
+    return spell, nil, "Interface\\Icons\\INV_Misc_QuestionMark", 0, 0, 0, 1
+  end
+  -- macros: account ones 1 to 120, this character's 121 to 138 (as the game numbers them); opts.charMacros: how many of
+  -- the character's are taken already. PickupMacro puts one on the cursor (client.cursorMacro). Not in combat.
+  env.MAX_ACCOUNT_MACROS, env.MAX_CHARACTER_MACROS = 120, 18
+  client.macros = {}
+  for i = 1, o.charMacros or 0 do client.macros[120 + i] = { name = "Mine " .. i, icon = "INV_Misc_QuestionMark", body = "/dance", char = true } end
+  env.GetNumMacros = function()
+    local a, c = 0, 0
+    for i in pairs(client.macros) do if i > 120 then c = c + 1 else a = a + 1 end end
+    return a, c
+  end
+  env.GetMacroIndexByName = function(n)
+    for i, m in pairs(client.macros) do if m.name == n then return i end end
+    return 0
+  end
+  env.GetMacroInfo = function(i)
+    local m = client.macros[i]
+    if m then return m.name, m.icon, m.body end
+  end
+  env.CreateMacro = function(n, icon, body, perChar)
+    if client.combat then error("CreateMacro: not in combat", 2) end
+    local from, to = perChar and 121 or 1, perChar and 138 or 120
+    for i = from, to do
+      if not client.macros[i] then
+        client.macros[i] = { name = n, icon = icon, body = body, char = perChar and true or false }
+        return i
+      end
+    end
+    error("Too many macros", 2)
+  end
+  env.EditMacro = function(i, n, icon, body)
+    if client.combat then error("EditMacro: not in combat", 2) end
+    local m = client.macros[i]
+    if not m then return nil end
+    m.name, m.icon, m.body = n or m.name, icon or m.icon, body or m.body
+    return i
+  end
+  env.PickupMacro = function(i) client.cursorMacro = i end
   env.UnitFullName = function() return ownName, "Realm" end
   env.UnitLevel = function() return o.level or 60 end
   env.UnitClass = function() return o.className or o.class, o.class end
@@ -833,6 +905,12 @@ function FakeGame.newClient(o)
       return 0
     end,
     SendChatMessage = (not o.noSendChat) and function(msg, chatType, lang, target)
+      -- opts.hardware: as the game outside instances, /say and /yell go only from a click, key or typed command
+      if o.hardware and (chatType == "SAY" or chatType == "YELL") and (client.hardware or 0) == 0 then
+        client.blocked[#client.blocked + 1] = "SendChatMessage " .. chatType .. " without a click or key"
+        client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SendChatMessage()")
+        return
+      end
       client.said = client.said or {}
       client.said[#client.said + 1] = { msg = msg, chatType = chatType, target = target }
       if o.onSend then o.onSend(msg, chatType, lang, target) end
@@ -1175,12 +1253,125 @@ end
 
 -- ----------------------------------------------------------------- input --
 
--- A click as the game does it: a check button flips first, then OnClick runs.
+-- A click as the game does it, a hardware event (client.hardware): a check button flips first, then PreClick, the
+-- click itself (a secure button's action, else OnClick), then PostClick.
 function FakeGame.click(client, f, button)
   if f._disabled then return end
-  if f._kind == "CheckButton" then f._checked = not f._checked end
-  local s = f._scripts.OnClick
-  if s then s(f, button or "LeftButton", false) end
+  button = button or "LeftButton"
+  client.hardware = (client.hardware or 0) + 1
+  local ok, err = pcall(function()
+    if f._kind == "CheckButton" then f._checked = not f._checked end
+    if f._scripts.PreClick then f._scripts.PreClick(f, button, false) end
+    if rawget(f, "_secure") then
+      FakeGame.secureClick(client, f, button)
+    elseif f._scripts.OnClick then
+      f._scripts.OnClick(f, button, false)
+    end
+    if f._scripts.PostClick then f._scripts.PostClick(f, button, false) end
+  end)
+  client.hardware = client.hardware - 1
+  if not ok then error(err, 0) end
+end
+
+-- A secure button's attribute for a click, as SecureButton_GetModifiedAttribute reads it: alt-/ctrl-/shift- held,
+-- then any (*), then plain; the mouse button's number (1 left, 2 right) after it, then none.
+local function modAttr(client, f, name, button)
+  local n = button == "RightButton" and "2" or (button == "MiddleButton" and "3" or "1")
+  local mods = (client.alt and "alt-" or "") .. (client.ctrl and "ctrl-" or "") .. (client.shift and "shift-" or "")
+  for _, k in ipairs({ mods .. name .. n, "*" .. name .. n, name .. n, mods .. name, "*" .. name, name }) do
+    local v = f._attrs and f._attrs[k]
+    if v ~= nil then return v end
+  end
+end
+
+function FakeGame.secureClick(client, f, button)
+  local t = modAttr(client, f, "type", button)
+  if t == "macro" then
+    FakeGame.runMacroText(client, modAttr(client, f, "macrotext", button) or "")
+  elseif t == "spell" then
+    FakeGame.cast(client, modAttr(client, f, "spell", button), modAttr(client, f, "unit", button))
+  end
+end
+
+-- A cast: recorded in client.casts { spell, unit } when the character knows the spell; false when not.
+function FakeGame.cast(client, spell, unit)
+  if not client.env.GetSpellInfo(spell) then return false end
+  client.casts = client.casts or {}
+  client.casts[#client.casts + 1] = { spell = spell, unit = unit }
+  return true
+end
+
+-- One [condition] group of a /cast: whether it holds, and the unit it names (@target, target=target).
+local function holds(client, group)
+  local unit
+  for c in group:gmatch("[^,]+") do
+    c = c:gsub("^%s+", ""):gsub("%s+$", "")
+    local u = c:match("^@(%w+)$") or c:match("^target=(%w+)$")
+    if u then
+      unit = u
+    else
+      local on = unit or "target"
+      local exists = on == "player" or (on == "target" and client.targetName ~= nil)
+      if (c == "help" or c == "harm" or c == "nodead" or c == "dead" or c == "exists") and not exists then return false end
+      if on == "target" then
+        if c == "help" and client.targetHostile then return false end
+        if c == "harm" and not client.targetHostile then return false end
+        if c == "nodead" and client.targetDead then return false end
+        if c == "dead" and not client.targetDead then return false end
+      elseif c == "harm" or c == "dead" then
+        return false
+      end
+    end
+  end
+  return true, unit
+end
+
+-- A macro's text, line by line, as the game runs it: /cast (with [conditions]: the first group that holds picks the
+-- unit; none holding, no cast) and any other slash command.
+function FakeGame.runMacroText(client, text)
+  for line in (tostring(text) .. "\n"):gmatch("(.-)\r?\n") do
+    local verb, rest = line:match("^%s*(/%a+)%s*(.-)%s*$")
+    if verb == "/cast" or verb == "/use" then
+      local groups, spell = {}, rest
+      while true do
+        local g, after = spell:match("^%[(.-)%]%s*(.*)$")
+        if not g then break end
+        groups[#groups + 1] = g
+        spell = after
+      end
+      if #groups == 0 then
+        FakeGame.cast(client, spell, nil)
+      else
+        for _, g in ipairs(groups) do
+          local ok, unit = holds(client, g)
+          if ok then FakeGame.cast(client, spell, unit) break end
+        end
+      end
+    elseif verb then
+      FakeGame.runSlash(client, line, client.chatBox)
+    end
+  end
+end
+
+-- A key bound to an action bar slot holding macro index pressed: the macro runs, a hardware event.
+function FakeGame.runMacro(client, index)
+  local m = client.macros[index]
+  if not m then return false end
+  client.hardware = (client.hardware or 0) + 1
+  local ok, err = pcall(FakeGame.runMacroText, client, m.body)
+  client.hardware = client.hardware - 1
+  if not ok then error(err, 0) end
+  return true
+end
+
+-- Combat as the game starts and ends it: PLAYER_REGEN_DISABLED runs before the lockdown, PLAYER_REGEN_ENABLED after.
+function FakeGame.enterCombat(client)
+  client.fire("PLAYER_REGEN_DISABLED")
+  client.combat = true
+end
+function FakeGame.leaveCombat(client)
+  client.combat = false
+  client.fire("PLAYER_REGEN_ENABLED")
 end
 
 -- Escape: an override binding of the key clicks its button; else the game hides the shown frames named in
@@ -1227,7 +1418,11 @@ function FakeGame.runSlash(client, text, box)
       local s = env["SLASH_" .. key .. i]
       if not s then break end
       if s:lower() == cmd then
-        fn(rest, box)
+        -- typed and sent with Enter: a hardware event
+        client.hardware = (client.hardware or 0) + 1
+        local ok, err = pcall(fn, rest, box)
+        client.hardware = client.hardware - 1
+        if not ok then error(err, 0) end
         return true
       end
     end

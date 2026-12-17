@@ -1,0 +1,455 @@
+-- Casting from the wheel (RpActions.lua), on pretend characters (run by kos.test.ts): a situation with a spell casts it
+-- through a secure button of ours laid over its slice once the wheel is open, out of combat only, and says its line
+-- in that same click (PostClick); a fly-out of 2 to 5 spells; in combat or for a spell not learned, it only speaks.
+-- And any situation or fly-out spell put on an action bar as a macro of the character's.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local cursor = { x = 100, y = 300 }
+local function mk(name, class, spells, extra)
+  local opts = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
+    charDB = { rpWizardSeen = true }, spells = spells, hardware = true,
+    time = function() return now end, now = function() return now end, after = after,
+    cursor = function() return cursor.x, cursor.y end,
+    roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  c.fire("GUILD_ROSTER_UPDATE")
+  run(30)
+  return c
+end
+
+local function slash(c, text) return FakeGame.runSlash(c, text, c.chatBox) end
+local function shown(f) return f and f:IsVisible() and true or false end
+local function tick(c, sec)
+  for _ = 1, math.floor(sec * 60 + 0.5) do FakeGame.update(c, 1 / 60) end
+end
+local function press(c, f, button)
+  if f._scripts.OnMouseDown then f._scripts.OnMouseDown(f, button or "LeftButton") end
+  if f._scripts.OnMouseUp then f._scripts.OnMouseUp(f, button or "LeftButton") end
+  FakeGame.click(c, f, button or "LeftButton")
+end
+local function printed(c, text, from)
+  for i = from or 1, #c.chat do
+    if tostring(c.chat[i]):find(text, 1, true) then return true end
+  end
+  return false
+end
+local function centre(c, f)
+  local l, b, w, h = FakeGame.rect(c, f)
+  return l + w / 2, b + h / 2
+end
+local function sliceFor(c, key)
+  for _, b in ipairs(c.ns.rpWheel.slices or {}) do if b.sit and b.sit.key == key then return b end end
+  error("no " .. key .. " button", 2)
+end
+local function overlay(c, key) return c.env["FantasyForceRpCast_" .. key] end
+local function lastCast(c) return c.casts and c.casts[#c.casts] end
+-- the line of a situation (or fly-out spell) that went out as messages n+1 on, to /say
+local function sentLine(c, key, n, chat)
+  local R = c.ns.RpLines
+  local sit = R.find(c.ns.rp.list(), key)
+  local got = {}
+  for i = n + 1, #(c.said or {}) do got[#got + 1] = c.said[i].chatType .. ":" .. c.said[i].msg end
+  local target = c.ns.rp.target()
+  for _, l in ipairs(sit and sit.lines or {}) do
+    local want = {}
+    for _, m in ipairs(R.outgoing(l, chat or "SAY")) do want[#want + 1] = m.chatType .. ":" .. R.withTarget(m.text, target) end
+    if #want > 0 and table.concat(want, "|") == table.concat(got, "|") then return l end
+  end
+  return nil
+end
+local function openWheel(c)
+  if not shown(c.env.FantasyForceRpIcon) then slash(c, "/rp") end
+  press(c, c.env.FantasyForceRpIcon)
+  tick(c, 0.4)
+end
+local function closeWheel(c)
+  c.ns.rpWheel.close(true)
+  tick(c, 0.3)
+end
+
+local MAGE = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true, ["Portal: Thunder Bluff"] = true }
+local Z = mk("Zuljin Ashtusk", "MAGE", MAGE)
+local A = Z.ns.rpActions
+check(A, "RpActions.lua loads")
+local W = Z.ns.rpWheel
+
+-- ---------------------------------------------------- which slices cast --
+do
+  openWheel(Z)
+  local water, intellect = overlay(Z, "water"), overlay(Z, "intellect")
+  check(shown(water) and water._secure, "Water casts through a secure button of ours, named for good: FantasyForceRpCast_water")
+  check(water:GetAttribute("*type1") == "macro" and water:GetAttribute("*macrotext1") == "/cast Conjure Water",
+    "it casts Conjure Water: " .. tostring(water:GetAttribute("*macrotext1")))
+  check(shown(intellect) and intellect:GetAttribute("*macrotext1") == "/cast [@target,help,nodead][@player] Arcane Intellect",
+    "Intellect on your friendly target, else yourself: " .. tostring(intellect:GetAttribute("*macrotext1")))
+  check(not shown(overlay(Z, "hello")) and not shown(overlay(Z, "portal")), "Hello only speaks; Portal flies out")
+  check(not water:GetAttribute("*type2") and not water:GetAttribute("type"), "a right-click casts nothing")
+  -- laid over its slice, whole
+  local sx, sy = centre(Z, sliceFor(Z, "water"))
+  local ox, oy = centre(Z, water)
+  check(math.abs(sx - ox) < 1 and math.abs(sy - oy) < 1 and water:GetWidth() >= W.BTN, "over the Water slice")
+  check(water:GetFrameStrata() == "HIGH", "above the wheel")
+  -- the mouse on it: the slice's own tooltip and growth, and what it casts
+  water._scripts.OnEnter(water)
+  local tip = table.concat(Z.tooltip._lines, " ")
+  check(Z.tooltip._text == "Water" and tip:find("Casts Conjure Water", 1, true), "its tooltip says what it casts: " .. tip)
+  check(sliceFor(Z, "water").hover, "and the slice grows")
+  water._scripts.OnLeave(water)
+
+  -- a click: the spell, then its line, in the same click; the wheel closes and the button goes
+  local n = #(Z.said or {})
+  press(Z, water)
+  check(lastCast(Z) and lastCast(Z).spell == "Conjure Water", "a click casts Conjure Water")
+  check(sentLine(Z, "water", n), "and says a Water line in the same click (PostClick)")
+  check(not W.shown(), "the wheel closes")
+  tick(Z, 0.3)
+  check(not shown(water) and not shown(intellect), "the secure buttons go with the wheel")
+
+  -- on a friend, else yourself
+  openWheel(Z)
+  Z.targetName = "Brightly"
+  press(Z, overlay(Z, "intellect"))
+  check(lastCast(Z).spell == "Arcane Intellect" and lastCast(Z).unit == "target", "a friend targeted: on them")
+  Z.targetName = nil
+  openWheel(Z)
+  press(Z, overlay(Z, "intellect"))
+  check(lastCast(Z).unit == "player", "nobody targeted: on yourself")
+  tick(Z, 0.3)
+
+  -- right-click: the picker, nothing cast
+  openWheel(Z)
+  local casts = #Z.casts
+  press(Z, overlay(Z, "water"), "RightButton")
+  check(shown(Z.env.FantasyForceRpMenu) and #Z.casts == casts and W.shown(), "a right-click opens the picker, casts nothing")
+  Z.env.FantasyForceRpMenu:Hide()
+  closeWheel(Z)
+  check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
+end
+
+-- ----------------------------------------------------------------- combat --
+-- In combat nothing secure is touched: the buttons go at the fight's start, the slices only speak, and they come back
+-- when it ends.
+do
+  openWheel(Z)
+  FakeGame.enterCombat(Z)
+  check(not shown(overlay(Z, "water")), "a fight starting hides the secure buttons (before the lockdown)")
+  local water = sliceFor(Z, "water")
+  water._scripts.OnEnter(water)
+  check(table.concat(Z.tooltip._lines, " "):find("Casts out of combat", 1, true), "the tooltip says it casts out of combat")
+  water._scripts.OnLeave(water)
+  local n, casts = #(Z.said or {}), #Z.casts
+  press(Z, water)
+  check(sentLine(Z, "water", n) and #Z.casts == casts, "in combat a click only speaks")
+  tick(Z, 0.3)
+  openWheel(Z)
+  tick(Z, 0.4)
+  check(not shown(overlay(Z, "water")), "opened in combat: no secure button")
+  check(#Z.blocked == 0, "and nothing secure touched in combat: " .. table.concat(Z.blocked, "; "))
+  FakeGame.leaveCombat(Z)
+  tick(Z, 0.05)
+  check(shown(overlay(Z, "water")), "the fight over, the wheel still open: back")
+  closeWheel(Z)
+end
+
+-- --------------------------------------------------------- not learned --
+do
+  local L = mk("Lowly Mage", "MAGE", { ["Conjure Water"] = true })
+  openWheel(L)
+  check(shown(overlay(L, "water")) and not shown(overlay(L, "intellect")), "a spell not learned yet gets no secure button")
+  local int = sliceFor(L, "intellect")
+  int._scripts.OnEnter(int)
+  check(table.concat(L.tooltip._lines, " "):find("not learned", 1, true), "its tooltip says so")
+  int._scripts.OnLeave(int)
+  local n = #(L.said or {})
+  press(L, int)
+  check(sentLine(L, "intellect", n) and not L.casts, "a click speaks, as any situation")
+  tick(L, 0.3)
+end
+
+-- ---------------------------------------------------------------- fly-out --
+do
+  openWheel(Z)
+  local portal = sliceFor(Z, "portal")
+  local px, py = centre(Z, portal)
+  press(Z, portal)
+  check(W.shown(), "a click on Portal keeps the wheel open")
+  local fly = A.flyButtons
+  check(#fly == 3, "three cities fly out: " .. #fly)
+  tick(Z, 0.03)
+  local fx, fy = centre(Z, fly[1])
+  check(fly[1].p > 0 and fly[1].p < 1, "on their way out")
+  tick(Z, 0.4)
+  local R = Z.ns.RpLines
+  local icx, icy = centre(Z, Z.env.FantasyForceRpIcon)
+  for i, b in ipairs(fly) do
+    local x, y = centre(Z, b)
+    check(b.p == 1 and shown(b), b.opt.label .. " is out")
+    check(b.icon._texture == R.ICON_DIR .. b.opt.icon, b.opt.label .. " wears its city's portal")
+    check(math.sqrt((x - px) ^ 2 + (y - py) ^ 2) > W.BTN, b.opt.label .. " clear of the Portal slice")
+    check(math.sqrt((x - icx) ^ 2 + (y - icy) ^ 2) > math.sqrt((px - icx) ^ 2 + (py - icy) ^ 2), b.opt.label .. " further out than Portal")
+    for j = i + 1, #fly do
+      local x2, y2 = centre(Z, fly[j])
+      check(math.sqrt((x - x2) ^ 2 + (y - y2) ^ 2) >= W.BTN, "apart: " .. i .. ", " .. j)
+    end
+  end
+  check(math.sqrt((fx - px) ^ 2 + (fy - py) ^ 2) < math.sqrt((centre(Z, fly[1]) - px) ^ 2 + (select(2, centre(Z, fly[1])) - py) ^ 2),
+    "they came out from the Portal slice")
+  local org, uc = fly[1], fly[2]
+  check(org.opt.key == "orgrimmar" and uc.opt.key == "undercity", "Orgrimmar, Undercity, Thunder Bluff")
+  check(uc.icon._desaturated and not org.icon._desaturated, "a city not learned yet is greyed")
+  check(shown(overlay(Z, "orgrimmar")) and overlay(Z, "orgrimmar"):GetAttribute("*macrotext1") == "/cast Portal: Orgrimmar",
+    "a learned city casts its portal")
+  check(not shown(overlay(Z, "undercity")), "an unlearned one doesn't")
+  uc._scripts.OnEnter(uc)
+  check(table.concat(Z.tooltip._lines, " "):find("not learned", 1, true), "its tooltip says why")
+  uc._scripts.OnLeave(uc)
+  local n, c0 = #(Z.said or {}), #Z.chat
+  press(Z, uc)
+  check(#(Z.said or {}) == n and printed(Z, "Portal: Undercity", c0 + 1), "its click says why in one line, and nothing goes")
+  -- a learned city: the portal and its own line, the wheel closes
+  press(Z, overlay(Z, "orgrimmar"))
+  check(lastCast(Z).spell == "Portal: Orgrimmar" and sentLine(Z, "orgrimmar", n), "Orgrimmar: the portal, and an Orgrimmar line")
+  check(not W.shown(), "the wheel closes")
+  tick(Z, 0.3)
+  check(not shown(org) and not shown(overlay(Z, "orgrimmar")), "the cities go with it")
+  -- a second click on Portal folds them back
+  openWheel(Z)
+  press(Z, sliceFor(Z, "portal"))
+  tick(Z, 0.4)
+  press(Z, sliceFor(Z, "portal"))
+  tick(Z, 0.4)
+  check(not shown(A.flyButtons[1]) and W.shown(), "Portal again folds them back")
+  closeWheel(Z)
+  -- /rp names a city too
+  n = #(Z.said or {})
+  slash(Z, "/rp thunderbluff")
+  check(sentLine(Z, "thunderbluff", n), "/rp thunderbluff says a Thunder Bluff line")
+end
+
+-- ------------------------------------------------- a fly-out of five, edges --
+do
+  local K = mk("Kal Lock", "TESTLOCK", { ["Summon Imp"] = true, ["Summon Voidwalker"] = true, ["Summon Succubus"] = true,
+    ["Summon Felhunter"] = true })
+  local C = K.ns.RpClasses
+  C.CLASSES.TESTLOCK = { { key = "demons", label = "Demons", icon = "Spell_Shadow_SummonImp", flyout = {
+    { key = "imp", label = "Imp", spell = "Summon Imp", icon = "Spell_Shadow_SummonImp" },
+    { key = "voidwalker", label = "Voidwalker", spell = "Summon Voidwalker", icon = "Spell_Shadow_SummonVoidWalker" },
+    { key = "succubus", label = "Succubus", spell = "Summon Succubus", icon = "Spell_Shadow_SummonSuccubus" },
+    { key = "felhunter", label = "Felhunter", spell = "Summon Felhunter", icon = "Spell_Shadow_SummonFelHunter" },
+    { key = "sacrifice", label = "Sacrifice", spell = "Demonic Sacrifice", icon = "Spell_Shadow_PsychicScream" } } } }
+  local lines = {}
+  for _, k in ipairs({ "demons", "imp", "voidwalker", "succubus", "felhunter", "sacrifice" }) do lines[k] = { jovial = { { "say", k .. "!" } } } end
+  C.LINES.TESTLOCK = lines
+  K.ns.RpLines.cache = {}
+  local SW, SH = K.env.UIParent:GetWidth(), K.env.UIParent:GetHeight()
+  for _, at in ipairs({ { 300, 400, "the middle" }, { 30, 400, "the left edge" }, { SW - 30, SH - 30, "the top right" },
+    { SW / 2, 30, "the bottom" } }) do
+    if not shown(K.env.FantasyForceRpIcon) then slash(K, "/rp") end
+    local icon = K.env.FantasyForceRpIcon
+    icon:ClearAllPoints()
+    icon:SetPoint("CENTER", K.env.UIParent, "BOTTOMLEFT", at[1], at[2])
+    openWheel(K)
+    press(K, sliceFor(K, "demons"))
+    tick(K, 0.4)
+    local fly = K.ns.rpActions.flyButtons
+    check(#fly == 5, "five demons: " .. #fly)
+    local icx, icy = centre(K, icon)
+    for i, b in ipairs(fly) do
+      local x, y = centre(K, b)
+      local r = W.BTN / 2
+      check(x - r >= 0 and x + r <= SW and y - r >= 0 and y + r <= SH, "at " .. at[3] .. ", " .. b.opt.label .. " whole on the screen")
+      check(math.sqrt((x - icx) ^ 2 + (y - icy) ^ 2) >= (W.BTN + W.ICON) / 2, "at " .. at[3] .. ", " .. b.opt.label .. " off the icon")
+      for j = i + 1, #fly do
+        local x2, y2 = centre(K, fly[j])
+        check(math.sqrt((x - x2) ^ 2 + (y - y2) ^ 2) >= W.BTN, "at " .. at[3] .. ", apart: " .. i .. ", " .. j)
+      end
+    end
+    check(fly[5].icon._desaturated and not shown(overlay(K, "sacrifice")), "a talent not taken (Demonic Sacrifice) is greyed")
+    closeWheel(K)
+  end
+  C.CLASSES.TESTLOCK, C.LINES.TESTLOCK = nil, nil
+end
+
+-- --------------------------------------------- enemies, friends, ranks --
+do
+  local War = mk("Gor Warrior", "WARRIOR", nil)
+  openWheel(War)
+  local charge = overlay(War, "charge")
+  check(shown(charge) and charge:GetAttribute("*macrotext1") == "/cast [@target,harm,nodead] Charge",
+    "Charge at your hostile target: " .. tostring(charge and charge:GetAttribute("*macrotext1")))
+  War.targetName, War.targetHostile = "Brightblade", true
+  local n = #(War.said or {})
+  press(War, charge)
+  check(lastCast(War) and lastCast(War).spell == "Charge" and lastCast(War).unit == "target", "an enemy targeted: Charge")
+  check(sentLine(War, "charge", n), "and its line")
+  War.targetName, War.targetHostile = nil, nil
+  openWheel(War)
+  local casts = #War.casts
+  n = #(War.said or {})
+  press(War, overlay(War, "charge"))
+  check(#War.casts == casts and sentLine(War, "charge", n), "no enemy: no Charge, only the line")
+  tick(War, 0.3)
+
+  local Pal = mk("Sun Paladin", "PALADIN", nil)
+  openWheel(Pal)
+  press(Pal, sliceFor(Pal, "blessings"))
+  tick(Pal, 0.4)
+  check(overlay(Pal, "might"):GetAttribute("*macrotext1") == "/cast [@target,help,nodead][@player] Blessing of Might",
+    "a fly-out blessing on your friend, else yourself")
+  closeWheel(Pal)
+
+  local spells = { ["Bear Form"] = true, ["Cat Form"] = true }
+  local Dru = mk("Moon Druid", "DRUID", spells)
+  openWheel(Dru)
+  press(Dru, sliceFor(Dru, "forms"))
+  tick(Dru, 0.4)
+  check(overlay(Dru, "bear"):GetAttribute("*macrotext1") == "/cast Bear Form", "a spell by rank: the one you know")
+  closeWheel(Dru)
+  spells["Dire Bear Form"] = true
+  Dru.fire("SPELLS_CHANGED")
+  openWheel(Dru)
+  press(Dru, sliceFor(Dru, "forms"))
+  tick(Dru, 0.4)
+  check(overlay(Dru, "bear"):GetAttribute("*macrotext1") == "/cast Dire Bear Form", "learned the better one: that one")
+  closeWheel(Dru)
+  check(#War.blocked == 0 and #Pal.blocked == 0 and #Dru.blocked == 0, "nothing blocked")
+end
+
+-- ------------------------------------------- the editor: what it casts --
+-- A situation of the class's may be given a spell from the class's short list (RpClasses' C.SPELLS), or none.
+do
+  local E = mk("Ed Mage", "MAGE", nil)
+  slash(E, "/rp edit")
+  local p = E.ns.rp.edit
+  local function pick(key) for _, r in ipairs(p.sitRows) do if r.sit and r.sit.key == key then press(E, r) end end end
+  pick("water")
+  check(shown(p.action) and p.action:GetText() == "Casts: Conjure Water", "the editor says what Water casts: " .. tostring(p.action:GetText()))
+  pick("hello")
+  check(p.action:GetText() == "Casts: nothing", "Hello casts nothing")
+  press(E, p.action)
+  local m = E.env.FantasyForceRpSpells
+  local rows = {}
+  for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
+  check(shown(m) and #rows == #E.ns.RpClasses.SPELLS.MAGE + 1 and rows[1].text._text == "Nothing", "Nothing, then the mage's spells")
+  local slow
+  for _, r in ipairs(rows) do if r.text._text == "Slow Fall" then slow = r end end
+  press(E, slow)
+  local R = E.ns.RpLines
+  check(R.find(E.ns.rp.list(), "hello").action.spell == "Slow Fall" and p.action:GetText() == "Casts: Slow Fall", "Hello casts Slow Fall now")
+  E.env.FantasyForceRpEdit:Hide()
+  openWheel(E)
+  check(shown(overlay(E, "hello")) and overlay(E, "hello"):GetAttribute("*macrotext1") == "/cast Slow Fall", "and the wheel casts it")
+  closeWheel(E)
+  slash(E, "/rp edit")
+  pick("hello")
+  press(E, p.action)
+  for _, r in ipairs(m.buttons) do if r._shown and r.text._text == "Nothing" then press(E, r) end end
+  check(not R.find(E.ns.rp.list(), "hello").action and p.action:GetText() == "Casts: nothing", "Nothing takes it off")
+  check(not R.setAction(E.db(), E.ns.rp.who(), "hello", "Pyroblast of Doom"), "only a spell from the class's list")
+  pick("portal")
+  check(not shown(p.action) and shown(p.flyText) and p.flyText._text:find("Orgrimmar", 1, true), "a fly-out says what flies out")
+  E.env.FantasyForceRpEdit:Hide()
+end
+
+-- ------------------------------------------------------------ action bars --
+-- Any situation or fly-out spell: a macro of the character's (made, or the one made before), picked up to drop on a
+-- bar. A key pressed on it runs the macro: the cast and the line from that one key.
+do
+  local P = mk("Pip Mage", "MAGE", MAGE)
+  openWheel(P)
+  press(P, sliceFor(P, "water"), "RightButton")
+  local m = P.env.FantasyForceRpMenu
+  local last
+  for _, r in ipairs(m.buttons) do if r._shown then last = r end end
+  check(last and last.text._text == "Put on action bar", "the picker ends with Put on action bar")
+  local c0 = #P.chat
+  press(P, last)
+  local idx = P.env.GetMacroIndexByName("RP water")
+  local mac = P.macros[idx]
+  check(idx > 120 and mac and mac.char, "a macro of this character's")
+  check(mac.icon == "INV_Drink_18" and mac.body == "/cast Conjure Water\n/rp water", "with Water's picture, casting and saying: " ..
+    tostring(mac and mac.body))
+  check(P.cursorMacro == idx, "picked up, to drop on a bar")
+  check(printed(P, "action bar", c0 + 1) and printed(P, "1 of 18", c0 + 1), "one line says so, and how many macros that makes")
+  -- again: the same macro, not a new one
+  local _, before = P.env.GetNumMacros()
+  closeWheel(P)
+  openWheel(P)
+  press(P, sliceFor(P, "water"), "RightButton")
+  for _, r in ipairs(m.buttons) do if r._shown then last = r end end
+  press(P, last)
+  local _, after2 = P.env.GetNumMacros()
+  check(after2 == before and P.env.GetMacroIndexByName("RP water") == idx, "again: the same macro")
+  closeWheel(P)
+
+  -- a key on it: the cast and the line, from the one key (a hardware event); Alt: the emote only; Shift: /say
+  local n = #(P.said or {})
+  FakeGame.runMacro(P, idx)
+  check(lastCast(P).spell == "Conjure Water" and sentLine(P, "water", n), "a key on the bar casts and says its line")
+  P.alt = true
+  n = #(P.said or {})
+  FakeGame.runMacro(P, idx)
+  check(#P.said > n and P.said[#P.said].chatType == "EMOTE" and P.said[n + 1].chatType == "EMOTE", "Alt held: the emote only")
+  P.alt = false
+  P.chatBox._attrs = { chatType = "GUILD" }
+  P.shift = true
+  n = #P.said
+  FakeGame.runMacro(P, idx)
+  check(sentLine(P, "water", n, "SAY"), "Shift held: /say, whatever the chat box is on")
+  P.shift, P.chatBox._attrs = false, { chatType = "SAY" }
+  check(#P.blocked == 0, "nothing blocked from the key: " .. table.concat(P.blocked, "; "))
+
+  -- a situation that only speaks, and a fly-out spell
+  slash(P, "/rp edit")
+  local p = P.ns.rp.edit
+  for _, r in ipairs(p.sitRows) do if r.sit and r.sit.key == "hello" then press(P, r) end end
+  check(p.toBar, "the editor has Put on action bar")
+  press(P, p.toBar)
+  check(P.macros[P.env.GetMacroIndexByName("RP hello")].body == "/rp hello", "Hello: /rp hello")
+  P.env.FantasyForceRpEdit:Hide()
+  openWheel(P)
+  press(P, sliceFor(P, "portal"))
+  tick(P, 0.4)
+  press(P, P.ns.rpActions.flyButtons[1], "RightButton")
+  for _, r in ipairs(m.buttons) do if r._shown then last = r end end
+  press(P, last)
+  check(P.macros[P.env.GetMacroIndexByName("RP orgrimmar")].body == "/cast Portal: Orgrimmar\n/rp orgrimmar", "a city: its portal and its line")
+  closeWheel(P)
+
+  -- full macro slots: it says so and makes nothing; in combat: out of combat only
+  local F = mk("Full Mage", "MAGE", MAGE, { charMacros = 18 })
+  c0 = #F.chat
+  check(F.ns.rp.toBar("water"), "full: it says why")
+  check(F.env.GetMacroIndexByName("RP water") == 0 and printed(F, "18", c0 + 1), "nothing made, and the line names the limit")
+  FakeGame.enterCombat(P)
+  check(P.ns.rp.toBar("intellect") and P.env.GetMacroIndexByName("RP intellect") == 0, "in combat: nothing made")
+  FakeGame.leaveCombat(P)
+  check(#FakeGame.tainted(P) == 0 and #FakeGame.tainted(Z) == 0, "nothing of the game's touched")
+end

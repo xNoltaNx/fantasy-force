@@ -165,7 +165,8 @@ function R.own(db, who)
   return st.sets[key]
 end
 
--- A situation by its command, its label (any case), or the start of one command alone ("int": intellect).
+-- A situation by its command, its label (any case), or the start of one command alone ("int": intellect); else a
+-- fly-out spell of one ("orgrimmar", "Thunder Bluff"), by its key or label. A fly-out spell's place is nil.
 function R.find(list, word)
   word = strlower(trim(word))
   if word == "" then return nil end
@@ -179,7 +180,13 @@ function R.find(list, word)
       hit, at = s, i
     end
   end
-  return hit, at
+  if hit then return hit, at end
+  for _, s in ipairs(list) do
+    for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
+      if f.key == word or strlower(tostring(f.label or "")) == word then return f, nil end
+    end
+  end
+  return nil
 end
 
 -- 1..n, from rng (math.random's shape).
@@ -331,6 +338,31 @@ function R.addSituation(db, who, label)
   local sit = { key = R.keyFor(list, label), label = label, lines = {}, icon = icon }
   list[#list + 1] = sit
   return sit
+end
+
+-- The spells a situation of who's class may be given (RpClasses' C.SPELLS): names, maybe none.
+function R.spells(who)
+  local C = type(ns) == "table" and ns.RpClasses
+  local list = C and C.SPELLS and C.SPELLS[R.who(who).class]
+  return type(list) == "table" and list or {}
+end
+
+-- What a situation casts, from the class's list (nil or "": nothing). Never on a fly-out situation.
+function R.setAction(db, who, key, spell)
+  local sit = ownSit(db, who, key)
+  if not sit then return nil, "No such situation." end
+  if sit.flyout then return nil, "Its spells fly out." end
+  if spell == nil or spell == "" then
+    sit.action = nil
+    return true
+  end
+  for _, s in ipairs(R.spells(who)) do
+    if s == spell then
+      sit.action = { spell = spell }
+      return true
+    end
+  end
+  return nil, "Pick one of your class's spells."
 end
 
 -- A situation's picture: one of R.ICON_CHOICES (by file name or path).

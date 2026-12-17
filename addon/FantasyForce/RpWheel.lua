@@ -189,6 +189,9 @@ local function sizeRound(b, s, g)
   b.glow:SetAlpha((g or 0) * 0.6)
 end
 
+-- Shared with the fly-out (RpActions.lua): one look for every round button.
+wheel.roundButton, wheel.sizeRound, wheel.outCubic, wheel.outBack = roundButton, sizeRound, outCubic, outBack
+
 -- -------------------------------------------------------------------- the icon --
 
 -- Where the icon sits: where it was dropped (for the account), else left of the middle, where the whole wheel fits.
@@ -439,6 +442,7 @@ function wheel.close(now)
   wheel.isOpen = false
   if not f or not f:IsShown() then return end
   if rp.menu and rp.menu:IsShown() then rp.menu:Hide() end
+  pcall(rp.closeFlyout, now)
   if was then hideTooltip() end
   if wheel.escape and wheel.escape:IsShown() then wheel.escape:Hide() end
   local n = #wheel.list
@@ -506,6 +510,8 @@ function wheel.step(elapsed)
     sum, n = sum + b.p, n + 1
   end
   f.backing:SetAlpha(n > 0 and (sum / n) * wheel.BACKING or 0)
+  -- the fly-out's buttons and the secure buttons over the slices (RpActions.lua) follow
+  pcall(rp.wheelStep, dt)
   if not open then
     if not moving then
       f:Hide()
@@ -537,6 +543,7 @@ function wheel.mouseOver()
     local b = wheel.slices[i]
     if b:IsShown() and try(b.IsMouseOver, b, 4, -4, -4, 4) then return true end
   end
+  if rp.flyoutMouseOver() then return true end
   local m = rp.menu
   return (m and m:IsShown() and try(m.IsMouseOver, m)) and true or false
 end
@@ -561,10 +568,21 @@ function wheel.tip(b)
   else
     try(tt.SetPoint, tt, "RIGHT", f, "CENTER", -f.radius - 4 - past, 0)
   end
+  wheel.tipLines(tt, s)
+end
+
+-- A situation's (or a fly-out spell's) tooltip text: its name, its first line, what it casts, what each click does.
+function wheel.tipLines(tt, s)
   try(tt.SetText, tt, s.label)
   if s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
-  try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to the chat you're typing in. Shift: /say. Alt: emote only. "
-    .. "Right-click: pick one.", 1, 0.82, 0, true)
+  local cast = rp.castNote(s)
+  if cast then try(tt.AddLine, tt, cast, 0.5, 0.85, 1, true) end
+  if s.flyout then
+    try(tt.AddLine, tt, "Click: its spells fly out. Right-click: pick a line.", 1, 0.82, 0, true)
+  else
+    try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to the chat you're typing in. Shift: /say. Alt: emote only. "
+      .. "Right-click: pick one.", 1, 0.82, 0, true)
+  end
   try(tt.AddLine, tt, "In a macro: /rp " .. s.key, 0.6, 0.6, 0.6, true)
   try(tt.Show, tt)
 end
@@ -591,6 +609,7 @@ function wheel.click(b, mouse)
     rp.togglePicker(s, b, wheel.placePicker, function() wheel.close() end)
     return
   end
+  if s.flyout then return rp.toggleFlyout(b) end -- its spells fly out (RpActions.lua); the wheel stays open
   local said = rp.send(s.key, nil, rp.shift(), rp.alt())
   if said then print_(said) else wheel.close() end
 end

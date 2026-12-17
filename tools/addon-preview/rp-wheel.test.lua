@@ -369,7 +369,7 @@ do
   local rows = {}
   for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
   local lines = R.find(list, "portal").lines
-  check(#rows == #lines, "every portal line: " .. #rows)
+  check(#rows == #lines + 1 and rows[#rows].text._text == "Put on action bar", "every portal line, then Put on action bar: " .. #rows)
   local mr = rectOf(C, m)
   for _, x in ipairs(slices(C)) do check(not overlap(mr, rectOf(C, x)), "the picker is beside the wheel, not over " .. x.sit.label) end
   check(not overlap(rectOf(C, m), rectOf(C, b)), "nor over the icon")
@@ -419,13 +419,13 @@ do
   check(CW.shown(), "a press on a situation is that situation's click, not a click outside")
 
   -- in a fight it works too (fight lines are for fights)
-  C.combat = true
-  C.fire("PLAYER_REGEN_DISABLED")
+  FakeGame.enterCombat(C)
   check(CW.shown(), "a fight starting leaves it open")
   n = #C.said
   press(C, sliceFor(C, "fight"))
   check(#C.said > n, "a fight line goes in combat")
-  C.combat = false
+  FakeGame.leaveCombat(C)
+  check(#C.blocked == 0, "nothing blocked: " .. table.concat(C.blocked, "; "))
   tick(C, 0.3)
 
   -- the screen edge: dragged into the top left corner, it opens whole on the screen
