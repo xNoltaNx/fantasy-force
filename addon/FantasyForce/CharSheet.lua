@@ -852,6 +852,239 @@ C.sheetMakers[#C.sheetMakers + 1] = function(s)
 end
 C.sheetDraw.sets = function() C.drawSets() end
 
+-- --------------------------------------------------------------------- a bar --
+-- A bar in the game's status-bar art (its fill coloured), on a dark well with a fine edge, its words over it: the
+-- pet's experience, a reputation's standing, a skill's rank. b:set(fraction, colour, text).
+function C.bar(parent, w, h)
+  local b = x.newFrame("Frame", nil, parent)
+  b:SetSize(w, h)
+  b.well = C.tex(b, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  b.well:SetAllPoints(b)
+  b.well:SetVertexColor(0.02, 0.02, 0.02, 0.9)
+  b.fill = C.tex(b, "ARTWORK", 0, "Interface\\TargetingFrame\\UI-StatusBar")
+  b.fill:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  b.fill:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
+  C.edge(b, { 0.55, 0.45, 0.26, 0.8 }, 1, 0)
+  b.text = C.text(b, "body", math.max(9, h - 5), C.INK.text)
+  b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.text:SetJustifyH("CENTER")
+  b.value = 0
+  function b.set(self, frac, c, text)
+    frac = math.max(0, math.min(1, tonumber(frac) or 0))
+    self.value = frac
+    local fw = (num(try(self.GetWidth, self), w) - 2) * frac
+    self.fill:SetWidth(math.max(0.01, fw))
+    try(self.fill.SetTexCoord, self.fill, 0, math.max(0.01, frac), 0, 1)
+    if fw < 0.5 then self.fill:Hide() else self.fill:Show() end
+    c = c or C.INK.gold
+    self.fill:SetVertexColor(c[1], c[2], c[3], 1)
+    self.text:SetText(text or "")
+  end
+  return b
+end
+
+-- A sheet's title and what's under it, at the column's title row (as Best stats).
+local function sheetTitle(S, s, text)
+  local t = C.text(S, "heading", 18, C.INK.gold)
+  t:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad, -10 + C.STATS.top)
+  t:SetWidth(s.w - 2 * C.STATS.pad)
+  try(t.SetWordWrap, t, false)
+  t:SetText(text or "")
+  return t
+end
+
+-- ----------------------------------------------------------------- the titles --
+-- The game's titles pane: the ones you've earned (No title first, the rest by name), the one worn checked; a click
+-- wears it (SetCurrentTitle; -1 for none). Your name as others see it (UnitPVPName) at the top.
+C.TITLES = { row = 24, top = -96 }
+function C.makeTitlesSheet(s)
+  local T = C.sheets.titles
+  C.titlesSheet = T
+  T.w, T.rows = s.w, {}
+  T.title = sheetTitle(T, s, "Titles")
+  T.now = C.text(T, "body", 13, C.INK.text)
+  T.now:SetPoint("TOPLEFT", T.title, "BOTTOMLEFT", 0, -3)
+  T.now:SetWidth(s.w - 2 * C.STATS.pad)
+  try(T.now.SetWordWrap, T.now, false)
+  local clip = x.newFrame("Frame", nil, T)
+  clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, C.TITLES.top + C.STATS.top + 50)
+  clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, C.INNER)
+  clip.view = s.h + C.TITLES.top + C.STATS.top + 50 - C.INNER
+  T.list = x.newFrame("Frame", nil, clip)
+  T.list:SetSize(s.w, 10)
+  C.scrolls(clip, T.list)
+  T.clip = clip
+  T.empty = C.text(T.list, "body", 12, C.INK.quiet)
+  T.empty:SetWidth(s.w - 2 * C.STATS.pad - 8)
+  T.empty:SetJustifyH("CENTER")
+  T.empty:SetText("No titles yet. The titles you earn show here, to wear the one you like.")
+end
+
+function C.knownTitles()
+  local list = {}
+  for i = 1, num(try(GetNumTitles), 0) do
+    if try(IsTitleKnown, i) then
+      local name, isTitle = try(GetTitleName, i)
+      if type(name) == "string" and isTitle then
+        list[#list + 1] = { id = i, name = (name:gsub("^%s+", ""):gsub("%s+$", "")) }
+      end
+    end
+  end
+  table.sort(list, function(a, b) return a.name < b.name end)
+  return list
+end
+
+function C.drawTitles()
+  local T = C.titlesSheet
+  if not T then return end
+  local P = C.TITLES
+  T.now:SetText(str(try(UnitPVPName, "player")) ~= "" and try(UnitPVPName, "player") or x.readName())
+  local list = C.knownTitles()
+  local cur = num(try(GetCurrentTitle), -1)
+  local rows = {}
+  if #list > 0 then
+    rows[1] = { id = -1, name = "No title" }
+    for _, t in ipairs(list) do rows[#rows + 1] = t end
+  end
+  local worn = -1
+  for _, t in ipairs(list) do if t.id == cur then worn = cur end end
+  local y = -2
+  for i, t in ipairs(rows) do
+    local r = T.rows[i]
+    if not r then
+      r = x.newFrame("Button", nil, T.list)
+      r:SetSize(T.w - 2 * C.SETS.pad, P.row)
+      local hl = C.tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+      hl:SetAllPoints(r)
+      hl:SetVertexColor(1, 0.9, 0.7, 0.06)
+      r.lit = C.tex(r, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+      r.lit:SetAllPoints(r)
+      r.lit:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.12)
+      r.check = C.tex(r, "OVERLAY", 0, "Interface\\Buttons\\UI-CheckBox-Check")
+      r.check:SetSize(18, 18)
+      r.check:SetPoint("LEFT", r, "LEFT", 4, 0)
+      r.name = C.text(r, "body", 13, C.INK.text)
+      r.name:SetPoint("LEFT", r, "LEFT", 26, 0)
+      r.name:SetWidth(T.w - 2 * C.SETS.pad - 32)
+      try(r.name.SetWordWrap, r.name, false)
+      r:SetScript("OnClick", function(self)
+        if not self.titleId then return end
+        try(SetCurrentTitle, self.titleId)
+        if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOff", 857) end
+        C.hooked(C.drawTitles)
+      end)
+      T.rows[i] = r
+    end
+    r.titleId = t.id
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", T.list, "TOPLEFT", C.SETS.pad, y)
+    r.name:SetText(t.name)
+    local on = t.id == worn
+    local c = on and C.INK.gold or (t.id == -1 and C.INK.quiet or C.INK.text)
+    r.name:SetTextColor(c[1], c[2], c[3])
+    if on then r.check:Show() r.lit:Show() else r.check:Hide() r.lit:Hide() end
+    r:Show()
+    y = y - P.row
+  end
+  for i = #rows + 1, #T.rows do T.rows[i]:Hide() T.rows[i].titleId = nil end
+  if #rows == 0 then
+    T.empty:ClearAllPoints()
+    T.empty:SetPoint("TOP", T.list, "TOPLEFT", T.w / 2, y - 8)
+    T.empty:Show()
+    y = y - 8 - num(try(T.empty.GetStringHeight, T.empty), 30)
+  else T.empty:Hide() end
+  T.list.length = -y + 4
+  T.clip.scrollTo(T.clip.offset)
+end
+C.sheetDraw.titles = function() C.drawTitles() end
+
+-- -------------------------------------------------------------------- the pet --
+-- The game's pet sheet: its name, level and family; its experience on a bar; loyalty and happiness (the game's words,
+-- in its colours); its stats.
+local HAPPY = { { "Unhappy", C.INK.amber }, { "Content", { 1, 0.86, 0.3 } }, { "Happy", C.INK.green } }
+C.PET_STATS = { { "Strength", 1 }, { "Agility", 2 }, { "Stamina", 3 }, { "Intellect", 4 }, { "Spirit", 5 },
+  { "Health" }, { "Armor" }, { "Attack Power" }, { "Damage" } }
+function C.makePetSheet(s)
+  local P = C.sheets.pet
+  C.petSheet = P
+  P.name = sheetTitle(P, s, "")
+  P.sub = C.text(P, "body", 12, C.INK.quiet)
+  P.sub:SetPoint("TOPLEFT", P.name, "BOTTOMLEFT", 0, -3)
+  local pad = C.STATS.pad
+  P.xpLabel = C.text(P, "body", 11, C.INK.quiet)
+  P.xpLabel:SetPoint("TOPLEFT", s, "TOPLEFT", pad, C.STATS.top - 52)
+  P.xpLabel:SetText("Experience")
+  P.xp = C.bar(P, s.w - 2 * pad, 16)
+  P.xp:SetPoint("TOPLEFT", s, "TOPLEFT", pad, C.STATS.top - 68)
+  P.loyalty = C.text(P, "body", 12, C.INK.text)
+  P.loyalty:SetPoint("TOPLEFT", s, "TOPLEFT", pad, C.STATS.top - 94)
+  P.happy = C.text(P, "body", 12, C.INK.green)
+  P.happy:SetPoint("TOPRIGHT", s, "TOPRIGHT", -pad, C.STATS.top - 94)
+  P.happy:SetJustifyH("RIGHT")
+  P.rows = {}
+  for i, st in ipairs(C.PET_STATS) do
+    local y = C.STATS.top - 124 - (i - 1) * 20
+    local r = {}
+    r.name = C.text(P, "body", 13, C.INK.text)
+    r.name:SetPoint("TOPLEFT", s, "TOPLEFT", pad + 4, y)
+    r.value = C.text(P, "body", 13, C.INK.gold)
+    r.value:SetPoint("TOPRIGHT", s, "TOPRIGHT", -pad - 4, y)
+    r.value:SetJustifyH("RIGHT")
+    r.name:SetText(st[1])
+    P.rows[i] = r
+  end
+end
+
+function C.drawPet()
+  local P = C.petSheet
+  if not P then return end
+  local name = try(UnitName, "pet")
+  P.name:SetText(str(name))
+  local family = str(try(UnitCreatureFamily, "pet"))
+  local level = try(UnitLevel, "pet")
+  P.sub:SetText("Level " .. tostring(level or "?") .. (family ~= "" and (" " .. family) or ""))
+  local cur, max = try(GetPetExperience)
+  cur, max = num(cur, 0), num(max, 0)
+  if max > 0 then
+    P.xp:set(cur / max, { 0.58, 0.0, 0.55 }, cur .. " / " .. max)
+    P.xp:Show() P.xpLabel:Show()
+  else P.xp:Hide() P.xpLabel:Hide() end
+  local loyalty = try(GetPetLoyalty) or (type(C_PetInfo) == "table" and try(C_PetInfo.GetPetLoyalty))
+  P.loyalty:SetText(str(loyalty))
+  local h = HAPPY[num((try(GetPetHappiness)), 0)]
+  if h then
+    P.happy:SetText(h[1])
+    P.happy:SetTextColor(h[2][1], h[2][2], h[2][3])
+    P.happy:Show()
+  else P.happy:Hide() end
+  -- a value the game hides in a fight is left blank, never counted with
+  local function whole(v)
+    if C.secret(v) then return "" end
+    v = tonumber(v)
+    return v and tostring(floor(v + 0.5)) or ""
+  end
+  for i, st in ipairs(C.PET_STATS) do
+    local v
+    if st[2] then local _, eff = try(UnitStat, "pet", st[2]) v = whole(eff)
+    elseif st[1] == "Health" then v = whole((try(UnitHealthMax, "pet")))
+    elseif st[1] == "Armor" then local _, eff = try(UnitArmor, "pet") v = whole(eff)
+    elseif st[1] == "Attack Power" then
+      local base, pos, neg = try(UnitAttackPower, "pet")
+      v = whole(num(base, 0) + num(pos, 0) + num(neg, 0))
+    elseif st[1] == "Damage" then
+      local lo, hi = try(UnitDamage, "pet")
+      v = (tonumber(lo) and tonumber(hi)) and (whole(lo) .. " - " .. whole(hi)) or ""
+    end
+    P.rows[i].value:SetText(v or "")
+  end
+end
+C.sheetDraw.pet = function() C.drawPet() end
+
+C.sheetMakers[#C.sheetMakers + 1] = function(s)
+  C.makeTitlesSheet(s)
+  C.makePetSheet(s)
+end
+
 -- ------------------------------------------------------------------ the sheets --
 
 table.insert(C.hooks.make, function(f, page)
@@ -883,7 +1116,7 @@ end)
 C.sheetWatch = x.newFrame("Frame", nil, UIParent)
 if C.sheetWatch then
   for _, ev in ipairs({ "UNIT_PET", "PET_UI_UPDATE", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
-    "PLAYER_REGEN_ENABLED" }) do
+    "PLAYER_REGEN_ENABLED", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE" }) do
     pcall(C.sheetWatch.RegisterEvent, C.sheetWatch, ev)
   end
   C.sheetWatch:SetScript("OnEvent", function(_, ev, a, b)

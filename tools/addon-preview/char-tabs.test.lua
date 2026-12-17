@@ -456,4 +456,78 @@ do
   check(visible(S.empty) and plain(S.empty:GetText()) ~= "" and visible(S.newRow), "an empty list says so, New set ready")
 end
 
+-- ----------------------------------------------------------------- the titles --
+-- Titles: the ones you've earned as the game's pane lists them (No title first, the rest by name), the one worn
+-- marked; a click wears it (the game's SetCurrentTitle, -1 for none); your name as others see it at the top. None
+-- earned (the Director's character): it says so.
+local function shownNames(rows)
+  local out = {}
+  for _, r in ipairs(rows) do if r:IsShown() then out[#out + 1] = plain(r.name:GetText()) end end
+  return table.concat(out, ", ")
+end
+do
+  A.slash("char")
+  FakeGame.click(A, C.columnButton("titles"))
+  local T = C.titlesSheet
+  check(T and visible(T) and visible(T.empty) and plain(T.empty:GetText()) ~= "", "no titles yet: it says so")
+  check(shownNames(T.rows) == "", "and lists nothing: " .. shownNames(T.rows))
+  check(plain(T.now:GetText()) == "Azujin Rimetusk", "your name as others see it: " .. plain(T.now:GetText()))
+  A.opts.titles = { [1] = { name = "Private " }, [5] = { name = " the Explorer" }, [9] = { name = "Scout ", known = false },
+    [12] = { name = "Sergeant " } }
+  A.fire("KNOWN_TITLES_UPDATE")
+  run(1)
+  check(shownNames(T.rows) == "No title, Private, Sergeant, the Explorer", "the earned ones, the game's order: "
+    .. shownNames(T.rows))
+  check(not visible(T.empty), "no empty line now")
+  check(T.rows[1].check:IsShown() and not T.rows[3].check:IsShown(), "none worn: No title marked")
+  FakeGame.click(A, T.rows[3])
+  check(A.titleCalls[#A.titleCalls] == 12, "a click wears it: " .. tostring(A.titleCalls[#A.titleCalls]))
+  run(1)
+  check(T.rows[3].check:IsShown() and not T.rows[1].check:IsShown(), "it's marked")
+  check(plain(T.now:GetText()) == "Sergeant Azujin Rimetusk", "your name with it: " .. plain(T.now:GetText()))
+  FakeGame.click(A, T.rows[1])
+  run(1)
+  check(A.titleCalls[#A.titleCalls] == -1 and plain(T.now:GetText()) == "Azujin Rimetusk", "No title takes it off")
+  A.opts.titles = {}
+  A.fire("KNOWN_TITLES_UPDATE")
+  FakeGame.click(A, C.columnButton("stats"))
+  A.slash("char")
+end
+
+-- -------------------------------------------------------------------- the pet --
+-- Pet (only with one): its name, level and family; its experience on a bar; its loyalty and happiness (in the game's
+-- words and colours); its stats as the game's pet sheet has them.
+do
+  A.opts.pet = { name = "Kazak", level = 58, family = "Wolf", xp = 4200, xpMax = 9000, loyalty = "Loyalty Level 6",
+    happiness = 3, stats = { str = 120, agi = 80, sta = 200, int = 40, spi = 60 }, armor = 2400, ap = 640, health = 4100,
+    power = 100 }
+  A.fire("UNIT_PET", "player")
+  run(1)
+  A.slash("char")
+  FakeGame.click(A, C.columnButton("pet"))
+  local P = C.petSheet
+  check(P and visible(P), "the pet's sheet")
+  check(plain(P.name:GetText()) == "Kazak" and plain(P.sub:GetText()) == "Level 58 Wolf", "its name, level and family: "
+    .. plain(P.sub:GetText()))
+  check(visible(P.xp) and math.abs(P.xp.value - 4200 / 9000) < 0.001, "its experience on a bar")
+  check(plain(P.xp.text:GetText()) == "4200 / 9000", "with the numbers: " .. plain(P.xp.text:GetText()))
+  check(plain(P.loyalty:GetText()) == "Loyalty Level 6", "its loyalty")
+  check(plain(P.happy:GetText()) == "Happy", "its happiness: " .. plain(P.happy:GetText()))
+  local r, g = P.happy:GetTextColor()
+  check(g > r, "happy in green")
+  local function stat(name)
+    for _, row in ipairs(P.rows) do if row.name:IsShown() and plain(row.name:GetText()) == name then return plain(row.value:GetText()) end end
+  end
+  check(stat("Strength") == "120" and stat("Stamina") == "200", "its stats: " .. tostring(stat("Strength")))
+  check(stat("Armor") == "2400" and stat("Attack Power") == "640" and stat("Health") == "4100", "armor, attack power, health")
+  A.opts.pet.happiness = 1
+  A.fire("UNIT_HAPPINESS", "pet")
+  run(1)
+  check(plain(P.happy:GetText()) == "Unhappy", "unhappy, said: " .. plain(P.happy:GetText()))
+  A.opts.pet = nil
+  A.fire("UNIT_PET", "player")
+  run(1)
+  A.slash("char")
+end
+
 print("char-tabs: all checks passed")
