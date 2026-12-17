@@ -160,7 +160,40 @@ function M.reagentsOf(e)
 end
 
 -- How many crafts make qty, and so what each reagent's count is multiplied by.
-function M.crafts_(t) return math.max(1, ceil(num(t.qty, 1) / math.max(1, num(t.makes, 1)))) end
+function M.craftsFor(t) return math.max(1, ceil(num(t.qty, 1) / math.max(1, num(t.makes, 1)))) end
+
+-- How many of an item you have: bags and bank (where the game gives the bank's count), bags alone, the bank's.
+function M.count(item)
+  local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if item == nil or type(fn) ~= "function" then return 0, 0, 0 end
+  local bags = num(try(fn, item, false), 0)
+  local all = math.max(bags, num(try(fn, item, true), bags))
+  return all, bags, all - bags
+end
+
+-- The gear a craft is for, as shown: an item id as its link (its name until the game has it), a link or words as given.
+function M.onText(on)
+  local id = tonumber(on)
+  if id then return itemLink(id) or itemName(id) end
+  local s = str(on)
+  return s ~= "" and s or nil
+end
+
+-- One tracked craft as the tracker shows it: { t, name, on, ready (everything in hand), lines = { { item, name, icon,
+-- have, bags, bank, need, done } } }.
+function M.view(t)
+  local v = { t = t, name = str(t.name), on = M.onText(t.on), lines = {}, ready = true }
+  local times = M.craftsFor(t)
+  for _, g in ipairs(type(t.reagents) == "table" and t.reagents or {}) do
+    local need = num(g.count, 1) * times
+    local have, bags, bank = M.count(g.item)
+    local n = (g.item and itemName(g.item)) or str(g.name)
+    v.lines[#v.lines + 1] = { item = g.item, name = n ~= "" and n or ("Item " .. tostring(g.item)), need = need,
+      icon = g.item and x.itemIcon(g.item) or x.QUESTION_ICON, have = have, bags = bags, bank = bank, done = have >= need }
+    if have < need then v.ready = false end
+  end
+  return v
+end
 
 -- Something changed: the tracker redraws (and whatever else listens, e.g. the guild window's Track mats).
 function M.changed()
@@ -211,3 +244,281 @@ end
 function M.isTracked(what) return M.find(what) ~= nil end
 
 ff.trackMats, ff.untrackMats, ff.isMatsTracked = M.track, M.untrack, M.isTracked
+
+-- --------------------------------------------------------------- tracker --
+-- Our own frame, built like a module of the game's quest tracker (Blizzard_ObjectiveTracker: its header band, collapse
+-- button, fonts, colours, dash and tick, its 260 width and 20 indent), sitting under what the quest tracker shows.
+
+M.W, M.INDENT, M.GAP, M.BLOCK_GAP = 260, 20, 4, 10
+M.HEADER = "Mats"
+-- the tracker's colours where the game hasn't its own (OBJECTIVE_TRACKER_COLOR)
+M.COLORS = { Normal = { 0.8, 0.8, 0.8 }, NormalHighlight = { 1, 1, 1 }, Header = { 0.75, 0.61, 0 },
+  HeaderHighlight = { 1, 0.82, 0 }, Complete = { 0.6, 0.6, 0.6 }, Failed = { 0.8, 0.1, 0.1 } }
+
+function M.color(key)
+  local c = type(OBJECTIVE_TRACKER_COLOR) == "table" and OBJECTIVE_TRACKER_COLOR[key]
+  if type(c) == "table" and tonumber(c.r) then return c.r, c.g, c.b end
+  local d = M.COLORS[key] or M.COLORS.Normal
+  return d[1], d[2], d[3]
+end
+
+-- The tracker's fonts, the game's own when its tracker is loaded.
+local function lineFont() return type(ObjectiveTrackerLineFont) == "table" and "ObjectiveTrackerLineFont" or "GameFontHighlight" end
+local function headerFont() return type(ObjectiveTrackerHeaderFont) == "table" and "ObjectiveTrackerHeaderFont" or "GameFontNormalLarge" end
+
+-- One of the game's atlas pieces on a texture; false when this client hasn't it.
+function M.atlas(tex, name, useSize)
+  if not (tex and tex.SetAtlas) or not try(C_Texture and C_Texture.GetAtlasInfo, name) then return false end
+  tex:SetAtlas(name, useSize)
+  return true
+end
+
+function M.collapsed() return M.data().collapsed and true or false end
+
+function M.setCollapsed(on)
+  M.data().collapsed = on and true or nil
+  pcall(M.redraw)
+end
+
+function M.make()
+  if M.frame then return M.frame end
+  local f = x.newFrame("Frame", "FantasyForceMatTracker", UIParent)
+  if not f then return nil end
+  M.frame = f
+  f:SetSize(M.W, 26)
+  try(f.SetFrameStrata, f, "LOW")
+  f:Hide()
+  f.blocks = {}
+  -- the header: the band the game draws behind Quests and Professions, the name, the collapse button on its right
+  local h = x.newFrame("Frame", nil, f)
+  f.header = h
+  h:SetSize(M.W, 26)
+  h:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  h.bg = h:CreateTexture(nil, "BACKGROUND")
+  h.bg:SetPoint("CENTER", h, "CENTER", 0, 0)
+  if not M.atlas(h.bg, "UI-QuestTracker-Secondary-Objective-Header", true) then
+    h.bg:SetSize(M.W, 26)
+    h.bg:SetColorTexture(0, 0, 0, 0.45)
+  end
+  h.text = h:CreateFontString(nil, "ARTWORK", headerFont())
+  h.text:SetPoint("LEFT", h, "LEFT", 7, 0)
+  h.text:SetWidth(200)
+  h.text:SetJustifyH("LEFT")
+  h.text:SetText(M.HEADER)
+  local b = x.newFrame("Button", nil, h)
+  h.button = b
+  b:SetSize(16, 16)
+  b:SetPoint("RIGHT", h, "RIGHT", 1, 0)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints()
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+  b.hl:SetAllPoints()
+  if not M.atlas(b.hl, "ui-questtrackerbutton-yellow-highlight", false) then
+    b.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+  end
+  try(b.hl.SetBlendMode, b.hl, "ADD")
+  b:SetScript("OnClick", function() M.setCollapsed(not M.collapsed()) end)
+  -- where the quest tracker ends can change any time (quests come and go): looked at twice a second while shown
+  f.since = 0
+  f:SetScript("OnUpdate", function(self, elapsed)
+    self.since = self.since + (tonumber(elapsed) or 0)
+    if self.since >= 0.5 then
+      self.since = 0
+      pcall(M.place)
+    end
+  end)
+  return f
+end
+
+-- Under the quest tracker's last line, at its left edge, as the game puts its next module (its NineSlice, the backdrop
+-- behind what it shows, ends there); at its top when it shows nothing; right of the screen without one. Read only:
+-- nothing of the game's is anchored to or changed.
+function M.place()
+  local f = M.frame
+  if not f then return end
+  local ot = ObjectiveTrackerFrame
+  local left = type(ot) == "table" and try(ot.GetLeft, ot)
+  local top = type(ot) == "table" and try(ot.GetTop, ot)
+  f:ClearAllPoints()
+  if not (left and top) then
+    f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -26, -236)
+    return
+  end
+  local nine = try(ot.IsVisible, ot) and ot.NineSlice or nil
+  local bottom = type(nine) == "table" and try(nine.GetBottom, nine) or nil
+  local y = bottom or top
+  -- no room below it: beside it, on its left
+  if y - num(try(f.GetHeight, f), 0) < 40 then
+    f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - 12, top)
+    return
+  end
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, y)
+end
+
+-- A line in a block: a button (for its hover and click) with the dash, the tick that takes its place when it's met,
+-- an icon and the text.
+function M.line(b, j)
+  local l = b.lines[j]
+  if l then return l end
+  l = x.newFrame("Button", nil, b)
+  b.lines[j] = l
+  l:SetWidth(M.W - M.INDENT - 10)
+  l.dash = l:CreateFontString(nil, "ARTWORK", lineFont())
+  l.dash:SetPoint("TOPLEFT", l, "TOPLEFT", 0, 1)
+  l.dash:SetText(type(QUEST_DASH) == "string" and QUEST_DASH or "- ")
+  l.tick = l:CreateTexture(nil, "ARTWORK")
+  l.tick:SetSize(16, 16)
+  l.tick:SetPoint("TOPLEFT", l, "TOPLEFT", -10, 2)
+  if not M.atlas(l.tick, "ui-questtracker-tracker-check", false) then l.tick:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready") end
+  l.icon = l:CreateTexture(nil, "ARTWORK")
+  l.icon:SetSize(12, 12)
+  l.text = l:CreateFontString(nil, "ARTWORK", lineFont())
+  l.text:SetJustifyH("LEFT")
+  l:SetScript("OnEnter", function(self) pcall(M.enterLine, self) end)
+  l:SetScript("OnLeave", function(self) pcall(M.leaveLine, self) end)
+  l:SetScript("OnClick", function(self, button) pcall(M.clickLine, self, button) end)
+  try(l.RegisterForClicks, l, "LeftButtonUp", "RightButtonUp")
+  return l
+end
+
+-- One tracked craft: its name (a button: hover lights it), then its lines.
+function M.block(i)
+  local f = M.frame
+  local b = f.blocks[i]
+  if b then return b end
+  b = x.newFrame("Frame", nil, f)
+  f.blocks[i] = b
+  b:SetWidth(M.W - M.INDENT)
+  b.lines = {}
+  b.head = x.newFrame("Button", nil, b)
+  b.head:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+  b.head:SetWidth(M.W - M.INDENT - 10)
+  b.head.text = b.head:CreateFontString(nil, "ARTWORK", lineFont())
+  b.head.text:SetPoint("TOPLEFT", b.head, "TOPLEFT", 0, 0)
+  b.head.text:SetWidth(M.W - M.INDENT - 10)
+  b.head.text:SetJustifyH("LEFT")
+  b.head.block = b
+  b.head:SetScript("OnEnter", function(self) pcall(M.enterHead, self) end)
+  b.head:SetScript("OnLeave", function(self) pcall(M.leaveHead, self) end)
+  b.head:SetScript("OnClick", function(self, button) pcall(M.clickHead, self, button) end)
+  try(b.head.RegisterForClicks, b.head, "LeftButtonUp", "RightButtonUp")
+  return b
+end
+
+-- Fills line l: spec = { kind ("for", "status", "result", "reagent"), text, color (a COLORS key), r (a reagent's
+-- view line), dash, tick, icon }; returns its height.
+function M.fillLine(l, spec)
+  l.spec = spec
+  local width = M.W - M.INDENT - 10
+  local tx = 0
+  if spec.dash then
+    l.dash:Show()
+    tx = num(try(l.dash.GetStringWidth, l.dash), 8)
+  else
+    l.dash:Hide()
+  end
+  if spec.tick then l.tick:Show() else l.tick:Hide() end
+  if spec.icon then
+    l.icon:ClearAllPoints()
+    l.icon:SetPoint("TOPLEFT", l, "TOPLEFT", tx, 0)
+    l.icon:SetTexture(spec.icon)
+    l.icon:Show()
+    tx = tx + 15
+  else
+    l.icon:Hide()
+  end
+  local right = l.ask and l.ask:IsShown() and (num(try(l.ask.GetWidth, l.ask), 0) + 4) or 0
+  l.text:ClearAllPoints()
+  l.text:SetPoint("TOPLEFT", l, "TOPLEFT", tx, 0)
+  l.text:SetWidth(width - tx - right)
+  l.text:SetText(spec.text or "")
+  l.text:SetTextColor(M.color(l.hot and spec.hot or spec.color or "Normal"))
+  local h = math.max(12, num(try(l.text.GetStringHeight, l.text), 12))
+  if l.ask and l.ask:IsShown() then h = math.max(h, num(try(l.ask.GetHeight, l.ask), 18)) end
+  l:SetHeight(h)
+  l:Show()
+  return h
+end
+
+-- What each tracked craft shows, as line specs (the status and result lines come in the next part).
+function M.specs(v)
+  local out = {}
+  if v.on then out[#out + 1] = { kind = "for", text = "For " .. v.on, color = "Normal" } end
+  for _, r in ipairs(v.lines) do
+    local text = string.format(type(PROFESSIONS_TRACKER_REAGENT_FORMAT) == "string" and PROFESSIONS_TRACKER_REAGENT_FORMAT or "%s %s",
+      string.format(type(PROFESSIONS_TRACKER_REAGENT_COUNT_FORMAT) == "string" and PROFESSIONS_TRACKER_REAGENT_COUNT_FORMAT or "%d/%d",
+        math.min(r.have, r.need), r.need), r.name)
+    out[#out + 1] = { kind = "reagent", r = r, text = text, color = r.done and "Complete" or "Normal",
+      hot = "NormalHighlight", dash = not r.done, tick = r.done, icon = r.icon }
+  end
+  return out
+end
+
+-- Draws the tracker: hidden with nothing tracked; collapsed, its header alone.
+function M.redraw()
+  local list = M.data().list
+  local f = M.frame
+  if #list == 0 then
+    if f then f:Hide() end
+    return
+  end
+  f = f or M.make()
+  if not f then return end
+  local collapsed = M.collapsed()
+  local btn = f.header.button
+  if not M.atlas(btn.icon, collapsed and "ui-questtrackerbutton-secondary-expand" or "ui-questtrackerbutton-secondary-collapse", false) then
+    btn.icon:SetTexture(collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+  end
+  local y = -26 - 10 -- under the header, as far down as the game's first block
+  local shown = 0
+  for i, t in ipairs(collapsed and {} or list) do
+    local v = M.view(t)
+    local b = M.block(i)
+    b.view = v
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", M.INDENT, y)
+    b.head.text:SetText(v.name)
+    b.head.text:SetTextColor(M.color(b.head.hot and "HeaderHighlight" or "Header"))
+    local hh = math.max(12, num(try(b.head.text.GetStringHeight, b.head.text), 12))
+    b.head:SetHeight(hh)
+    local by = -hh
+    local specs = M.specs(v)
+    for j, spec in ipairs(specs) do
+      local l = M.line(b, j)
+      l:ClearAllPoints()
+      l:SetPoint("TOPLEFT", b, "TOPLEFT", 0, by - M.GAP)
+      by = by - M.GAP - M.fillLine(l, spec)
+    end
+    for j = #specs + 1, #b.lines do b.lines[j]:Hide() end
+    b:SetHeight(-by)
+    b:Show()
+    y = y + by - M.BLOCK_GAP
+    shown = i
+  end
+  for i = shown + 1, #f.blocks do f.blocks[i]:Hide() end
+  f:SetHeight(collapsed and 26 or -y)
+  M.place()
+  f:Show()
+end
+
+-- Bags and bank: the counts follow (the game says once when a batch of bag changes is done).
+local ev = CreateFrame and CreateFrame("Frame") or nil
+if ev then
+  for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
+    "PLAYERBANKSLOTS_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
+    pcall(ev.RegisterEvent, ev, e)
+  end
+  ev:SetScript("OnEvent", function(_, event)
+    if event == "GET_ITEM_INFO_RECEIVED" then
+      -- names and icons arriving, maybe many at once: one redraw for them
+      if M.namesQueued then return end
+      M.namesQueued = true
+      after(0.3, function()
+        M.namesQueued = false
+        pcall(M.redraw)
+      end)
+      return
+    end
+    pcall(M.redraw)
+  end)
+end

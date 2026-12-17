@@ -59,10 +59,15 @@ FakeGame.QUALITY_COLORS = {
 }
 -- The atlases the addon asks for, at their size: the crafting toast's plate (the game's NewRecipeLearnedAlertFrame
 -- shows it at its own size, centred on its 312 x 89 frame). opts.noAtlases = { [name] = true }: a client without one.
-FakeGame.ATLASES = { ["recipetoast-bg"] = { 312, 89 } }
+-- The quest tracker's (Blizzard_ObjectiveTracker's): a module's header band, its collapse and expand buttons and their
+-- highlight, and the tick on a met objective (sizes as near as known; the game's own come with useSize).
+FakeGame.ATLASES = { ["recipetoast-bg"] = { 312, 89 },
+  ["UI-QuestTracker-Secondary-Objective-Header"] = { 266, 26 },
+  ["ui-questtrackerbutton-secondary-collapse"] = { 16, 16 }, ["ui-questtrackerbutton-secondary-expand"] = { 16, 16 },
+  ["ui-questtrackerbutton-yellow-highlight"] = { 16, 16 }, ["ui-questtracker-tracker-check"] = { 18, 18 } }
 local FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall", "GameFontHighlightSmall",
   "GameFontDisableSmall", "GameFontNormalLarge", "GameFontHighlightLarge", "GameFontDisable", "ChatFontNormal",
-  "NumberFontNormal", "NumberFontNormalSmall" }
+  "NumberFontNormal", "NumberFontNormalSmall", "ObjectiveTrackerLineFont", "ObjectiveTrackerHeaderFont" }
 
 local function copy(t)
   local out = {}
@@ -642,6 +647,28 @@ function FakeGame.newClient(o)
   env.Minimap:SetPoint("CENTER", env.UIParent, "TOPRIGHT", -mm.x, -mm.y)
   env.Minimap._strata, env.Minimap._level = "LOW", 2
   env.UISpecialFrames = {}
+  -- The quest tracker (ObjectiveTrackerFrame): right of the screen under the minimap, 260 wide and as tall as edit mode
+  -- lets it be. Shown while it tracks something, its NineSlice (the backdrop behind its quests) reaching down to the
+  -- last one; hidden with nothing to track, as the game's is. client.questTracker(height): what its quests take
+  -- (nil or 0: none); opts.questTracker = height to start with.
+  env.ObjectiveTrackerFrame = gameFrame(mock("Frame", "ObjectiveTrackerFrame", env.UIParent))
+  local quests = env.ObjectiveTrackerFrame
+  quests:SetSize(260, 600)
+  quests:SetPoint("TOPRIGHT", env.UIParent, "TOPRIGHT", -22, -236)
+  quests._strata = "LOW"
+  quests.NineSlice = mock("Frame", nil, quests)
+  quests.NineSlice:SetPoint("TOPLEFT", quests, "TOPLEFT", -30, 0)
+  quests.NineSlice:SetPoint("TOPRIGHT", quests, "TOPRIGHT", 5, 0)
+  function client.questTracker(height)
+    height = tonumber(height) or 0
+    quests.NineSlice:SetHeight(height)
+    quests._shown = height > 0
+  end
+  client.questTracker(o.questTracker)
+  -- the tracker's colours (Blizzard_ObjectiveTrackerShared.lua)
+  env.OBJECTIVE_TRACKER_COLOR = { Normal = { r = 0.8, g = 0.8, b = 0.8 }, NormalHighlight = { r = 1, g = 1, b = 1 },
+    Header = { r = 0.75, g = 0.61, b = 0 }, HeaderHighlight = { r = 1, g = 0.82, b = 0 }, Complete = { r = 0.6, g = 0.6, b = 0.6 },
+    Failed = { r = 0.8, g = 0.1, b = 0.1 } }
   -- opts.gamepad: Forever's controller interface (GamepadMode) is in the game. opts.menus: the game's right-click
   -- menus take addon lines (Menu.ModifyMenu); client.menus[tag] = { callbacks }.
   if o.gamepad then env.GamepadMode = { FrameControlsManager = { shownFrames = {} } } end
@@ -844,7 +871,22 @@ function FakeGame.newClient(o)
       if o.onSend then o.onSend(msg, chatType, lang, target) end
     end or nil,
   }
+  -- How many of an item the player has: the bags (opts.bags), and with includeBank the bank too (opts.bank =
+  -- { { id, count } }), as the game's GetItemCount(item, includeBank) answers (an id, or an item link)
+  local function itemCount(id, includeBank)
+    id = tonumber(id) or tonumber(tostring(id):match("item:(%d+)"))
+    local n = 0
+    for _, bag in pairs(o.bags or {}) do
+      for _, s in pairs(bag) do if s and s.id == id then n = n + s.count end end
+    end
+    if includeBank then
+      for _, s in ipairs(o.bank or {}) do if s and s.id == id then n = n + s.count end end
+    end
+    return n
+  end
+  env.GetItemCount = itemCount
   env.C_Item = {
+    GetItemCount = itemCount,
     -- an item marked uncached has no name or info until the test loads it (then GET_ITEM_INFO_RECEIVED)
     GetItemNameByID = function(id) local it = item(id) return it and not it.uncached and it.name or nil end,
     GetItemIconByID = function(id) local it = item(id) return it and it.icon or 134400 end,

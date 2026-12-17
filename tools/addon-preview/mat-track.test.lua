@@ -113,3 +113,70 @@ check(ff.isMatsTracked(HEALTH) == false, "and it isn't tracked")
 -- untracking
 check(ff.untrackMats(CRUSADER) == true and ff.isMatsTracked(CRUSADER) == false, "untrackMats takes it off")
 check(ff.untrackMats(CRUSADER) == false, "untracking what isn't tracked says so")
+
+-- ------------------------------------------------------------- the tracker --
+-- What the tracker shows, top to bottom: { text, fs (the font string), frame (the frame it's on) }, shown ones only.
+local function tracker(c) return c.env.FantasyForceMatTracker end
+local function shownLines(c)
+  local out = {}
+  local function visit(f)
+    if not f:IsVisible() then return end
+    for _, r in ipairs(f._regions) do
+      if r._kind == "FontString" and r._shown and tostring(r._text or "") ~= "" then
+        local l, b, _, h = FakeGame.rect(c, r)
+        out[#out + 1] = { text = tostring(r._text), fs = r, frame = f, top = b and (b + h) or 0, left = l or 0 }
+      end
+    end
+    for _, ch in ipairs(f._children) do visit(ch) end
+  end
+  if tracker(c) then visit(tracker(c)) end
+  table.sort(out, function(a, b) if a.top ~= b.top then return a.top > b.top end return a.left < b.left end)
+  return out
+end
+local function lineWith(c, text)
+  for _, l in ipairs(shownLines(c)) do
+    if l.text:find(text, 1, true) then return l end
+  end
+end
+local function allText(c)
+  local t = {}
+  for _, l in ipairs(shownLines(c)) do t[#t + 1] = l.text end
+  return table.concat(t, " | ")
+end
+local function bagsChanged(c)
+  c.fire("BAG_UPDATE")
+  c.fire("BAG_UPDATE_DELAYED")
+  run(1)
+end
+
+check(not tracker(G) or not tracker(G):IsShown(), "with nothing tracked, no tracker")
+-- Minor Stamina, three of them: 2 Strange Dust each, 6 in all; Grukka carries 1
+check(ff.trackMats("Enchant Bracer - Minor Stamina", { qty = 3, on = 16735 }), "tracked by its name")
+run(1)
+check(tracker(G) and tracker(G):IsShown(), "the tracker shows")
+check(lineWith(G, "Mats"), "headed Mats, like the game's Quests and Professions: " .. allText(G))
+check(lineWith(G, "Enchant Bracer - Minor Stamina"), "the craft's name: " .. allText(G))
+check(lineWith(G, "For ") and lineWith(G, "For ").text:find("Bracers of Valor", 1, true), "and the gear it's for: " .. allText(G))
+local dust = lineWith(G, "Strange Dust")
+check(dust and dust.text == "1/6 Strange Dust", "each reagent as have/need, the need for all three: " .. allText(G))
+local normal = dust.fs._color
+check(normal and math.abs(normal[1] - 0.8) < 0.01, "in the tracker's own grey: " .. FakeGame.serialize(normal))
+-- its icon beside it
+local icon
+for _, r in ipairs(dust.frame._regions) do if r._kind == "Texture" and r._texture == 132858 and r._shown then icon = r end end
+check(icon, "with the reagent's icon")
+-- the bags change: the count follows
+G.opts.bags[0][1].count = 4
+bagsChanged(G)
+check(lineWith(G, "Strange Dust").text == "4/6 Strange Dust", "looting some ticks it up: " .. allText(G))
+-- the bank counts too, where the game gives it (GetItemCount's bank count)
+G.opts.bank = { { id = 10940, count = 2 } }
+bagsChanged(G)
+dust = lineWith(G, "Strange Dust")
+check(dust.text == "6/6 Strange Dust", "and the bank's: " .. allText(G))
+-- enough: done-coloured and ticked, as the game's tracker does it
+local done = dust.fs._color
+check(done and math.abs(done[1] - 0.6) < 0.01, "done-coloured once there's enough: " .. FakeGame.serialize(done))
+local tick
+for _, r in ipairs(dust.frame._regions) do if r._atlas == "ui-questtracker-tracker-check" and r._shown then tick = r end end
+check(tick, "with the game's tracker tick")
