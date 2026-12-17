@@ -481,12 +481,13 @@ C.CLASSES.WARLOCK = {
     { key = "voidwalker", label = "Voidwalker", spell = "Summon Voidwalker", icon = "Spell_Shadow_SummonVoidWalker" },
     { key = "succubus", label = "Succubus", spell = "Summon Succubus", icon = "Spell_Shadow_SummonSuccubus" },
     { key = "felhunter", label = "Felhunter", spell = "Summon Felhunter", icon = "Spell_Shadow_SummonFelHunter" },
+    { key = "sacrifice", label = "Sacrifice", spell = "Demonic Sacrifice", icon = "Spell_Shadow_PsychicScream" },
   } },
 }
 C.SPELLS.WARLOCK = { "Ritual of Summoning", "Create Healthstone", "Create Soulstone", "Summon Imp",
   "Summon Voidwalker", "Summon Succubus", "Summon Incubus", "Summon Felhunter", "Summon Felsteed",
   "Summon Dreadsteed", "Unending Breath", "Detect Invisibility", "Eye of Kilrogg", "Create Firestone",
-  "Create Spellstone", "Demon Armor" }
+  "Create Spellstone", "Demon Armor", "Demonic Sacrifice" }
 
 -- @lines (written by the class-sets builder's build.mjs from each voice's lines)
 C.LINES.WARLOCK = {
@@ -912,6 +913,50 @@ C.LINES.WARLOCK = {
       { "emote", "scratches under the felhunter's jaw while its tentacles wiggle happily." },
       { "say", "Casters beware. My hound has a nose for spells, and an appetite to match.", "POINT" },
       { "emote", "throws a glowing rune to the felhunter and it gulps it down in one bite. \"Fetch! No, wait, not the whole thing.\"" },
+    },
+  },
+  sacrifice = {
+    honorable = {
+      { "emote", "lays a hand on the demon's brow and speaks the words of release. \"You served, and now you give the last of it. I will not waste the gift.\"", "BOW" },
+      { "emote", "draws the bound demon into the circle's flare, and its essence pours into the warlock's own veins." },
+      { "say", "A pact is a pact. The servant is spent, and its strength is mine to carry with honor.", "NOD" },
+      { "emote", "closes a fist as the demon's light gutters out, and stands taller for it. \"Its power will answer for us in the battle ahead.\"", "SALUTE" },
+      { "emote", "bows the head as the last ember of the servant fades. \"No bargain is free. Remember what this one paid.\"" },
+    },
+    boisterous = {
+      { "emote", "grabs the demon by the scruff and hurls it into a roaring violet blaze. \"Into the fire with you! Your power is MINE now, and I am using ALL of it!\"", "ROAR" },
+      { "emote", "thumps the chest as the demon's essence crashes in, eyes blazing fel green.", "FLEX" },
+      { "say", "SACRIFICE! The demon goes poof and I get stronger! Best deal in the whole Twisting Nether!", "CHEER" },
+      { "emote", "flexes as the sacrificed demon's power crackles up both arms. \"Look at this! I could punch a mountain flat!\"", "FLEX" },
+      { "emote", "salutes the smoking spot where the demon stood. \"So long, helper! You will not be missed! Much!\"", "LAUGH" },
+    },
+    mystic = {
+      { "emote", "whispers a name the demon never knew it had, and it unravels into violet smoke, drawn in with one breath. \"Nothing is lost. It only changes hands.\"" },
+      { "emote", "watches the demon's shape thin like mist at dawn, and breathes in what remains." },
+      { "say", "Every pact ends this way. I saw it in the smoke the day we bound it.", "TALK" },
+      { "emote", "opens both palms as the demon's essence coils into them. \"Fire turns to shadow, shadow to fire. The bargain remembers its own.\"" },
+      { "say", "Sleep, servant. Your strength walks on in me.", "BOW" },
+    },
+    cunning = {
+      { "emote", "taps the demon on the shoulder and points to a clause in very small print. \"Section nine, servant. Read it and weep. Then vanish.\"", "CHUCKLE" },
+      { "emote", "pockets the demon's essence like a coin lifted from a careless purse." },
+      { "say", "Every contract has an exit clause. Mine happens to be the demon.", "CHUCKLE" },
+      { "emote", "rolls the shoulders as the stolen power settles in. \"Why pay for an army when you can cash one in?\"" },
+      { "emote", "smiles thinly as the bound demon dissolves into smoke. \"It signed. They always sign.\"", "SHY" },
+    },
+    grim = {
+      { "emote", "closes a fist, and the demon burns away to nothing. \"Served its purpose.\"" },
+      { "say", "Demons are tools. Tools break. This one broke usefully.", "NOD" },
+      { "emote", "breathes in the last of the demon's smoke without a word." },
+      { "emote", "flexes cold fingers as the sacrifice's power settles deep. \"Stronger. That is all that matters.\"" },
+      { "say", "It will not be mourned. Neither will I." },
+    },
+    jovial = {
+      { "emote", "pats the demon on the head one last time and snaps the fingers. \"You were a fine helper, buddy! I will take it from here!\"", "WAVE" },
+      { "say", "Do not cry for the demon, {pal}. It went out with a bang, and I feel wonderful!", "LAUGH" },
+      { "emote", "rubs both hands together as the demon fizzles into a warm violet glow that sinks into the skin." },
+      { "emote", "does a quick hop as the sacrifice's power fizzes up both arms. \"Ooh, that tickles! Fire, shadow, who knows? It is all mine now!\"", "CHEER" },
+      { "say", "Out with the old demon, in with the new power! I will summon another one later. Promise.", "CHUCKLE" },
     },
   },
 }

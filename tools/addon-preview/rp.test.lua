@@ -380,7 +380,7 @@ do
   check(#Z.said == n and printed(Z, "/rp list", c + 1), "an unknown situation says where to look")
   c = #Z.chat
   slash(Z, "/rp mage 99")
-  check(#Z.said == n and printed(Z, "1 to 10", c + 1), "a line that isn't there says which are")
+  check(#Z.said == n and printed(Z, "1 to 13", c + 1), "a line that isn't there says which are (10 voice lines, 3 troll)")
   c = #Z.chat
   local db = Z.db()
   local empty = R.addSituation(db, W, "Quiet")
@@ -425,12 +425,12 @@ do
     return out
   end
   local function situation(key) return R.find(E.ns.rp.list(), key) end
-  check(#lineRows() == #situation("mage").lines, "the first situation's lines are listed")
+  check(#lineRows() == math.min(#situation("mage").lines, rp.ED_LINES), "the first situation's lines are listed (it scrolls past ED_LINES)")
 
   FakeGame.click(E, sitRow("Water"))
   local p = rp.edit
   check(p.name._text == "Water" and p.command._text:find("/rp water", 1, true), "a situation's name and its command")
-  check(#lineRows() == #situation("water").lines, "and its lines")
+  check(#lineRows() == math.min(#situation("water").lines, rp.ED_LINES), "and its lines")
 
   -- a new line
   local count = #situation("water").lines
@@ -445,7 +445,7 @@ do
   local added = water.lines[#water.lines]
   check(added.kind == "emote" and added.anim == "LAUGH" and added.text:find("^rattles"), "as typed")
   check(E.db().rpLines.sets[R.setKey(E.ns.rp.who())], "kept in the saved file")
-  check(#lineRows() == #water.lines, "and listed: " .. #lineRows() .. " rows for " .. #water.lines .. " lines, of " .. #rp.edit.lineRows)
+  check(#lineRows() == math.min(#water.lines, rp.ED_LINES), "and listed: " .. #lineRows() .. " rows for " .. #water.lines .. " lines, of " .. #rp.edit.lineRows)
 
   -- refused, with why
   FakeGame.click(E, p.newLine)
@@ -457,7 +457,9 @@ do
   FakeGame.click(E, p.save)
   check(p.status._text:find("No animation", 1, true), "an unknown animation says why")
 
-  -- change one
+  -- change one (from the top of the list: race lines make it longer than its rows)
+  p.lineOffset = 0
+  rp.drawEditor()
   FakeGame.click(E, lineRows()[1])
   check(p.text._text == situation("water").lines[1].text and p.kind.value == situation("water").lines[1].kind, "a click loads a line")
   p.text:SetText("Water! Cold water! Get ya water, mon!")
