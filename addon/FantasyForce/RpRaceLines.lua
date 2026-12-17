@@ -9,8 +9,8 @@
 --          the race's file token or its name, case, spaces and punctuation aside, so "Skyborne" works whatever
 --          Forever's own token for it is, and "Undead" or "Forsaken" work as "Scourge" does. Any other race ("Human",
 --          "NightElf") may have lines too: they're picked by the character's own race.
---   voice  a voice of RpVoices.VOICES (honorable boisterous mystic cunning grim jovial). A voice missing has no race
---          lines there (never another voice's).
+--   voice  a voice of RpVoices.VOICES (honorable boisterous mystic cunning grim jovial spiritual). A voice missing
+--          has no race lines there (never another voice's).
 --   Which race: the one picked in the voice wizard (the character's RP profile; their own unless they changed it).
 --
 -- A line: { "say" or "emote", text, anim }, the shapes C.LINES uses (RpClasses.lua's note has them all):
@@ -71,6 +71,11 @@ RL.RACE_LINES.SHARED.hello = {
       { "say", "Come, sit by the fire! The Echo Isles had the best fish, and I will tell you all about it, I swear!", "CHEER" },
       { "emote", "drapes a long arm over the shoulders of %t, laughing. \"Look at you! Sen'jin would have shared the last fruit on the Echo Isles with you, {pal}.\"" },
     },
+    spiritual = {
+      { "emote", "presses a hand to the juju at the belt, then lifts it high. \"Praise the loa, {pal}! They sent a friend down my road today.\"", "WAVE" },
+      { "say", "Every friend is a gift of the loa, and I give them a song for each one. You are getting a loud song." },
+      { "emote", "touches a tusk, then the heart, and bows to %t. \"The loa smile on this meeting, {pal}. I will leave them fruit for it.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -102,6 +107,11 @@ RL.RACE_LINES.SHARED.hello = {
       { "emote", "booms a laugh that rattles the tusks and claps %t on the shoulder. \"Throm-Ka, {pal}! Sit! The boar is roasting and the grog is warm!\"", "CHEER" },
       { "emote", "waves a mug so wide that half the grog lands in the Durotar dust. \"Zug zug! A new face! I was nearly bored of my own jokes.\"" },
       { "say", "Throm-Ka! Grommash Hold is grand, but the finest welcome in Orgrimmar is a loud orc laugh!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "strikes a fist to the chest and lifts it to the sky. \"The ancestors are with us, {pal}. Praise them, a friend has come.\"", "SALUTE" },
+      { "say", "Well met. The ancestors walked every road before us, and they sent you down mine. I am grateful." },
+      { "emote", "bows to %t and touches the earth. \"The spirits of earth and sky greet you, {pal}, and so do I.\"", "BOW" },
     },
   },
   Tauren = {
@@ -135,6 +145,11 @@ RL.RACE_LINES.SHARED.hello = {
       { "emote", "gives %t a hug that lifts them off the ground, hooves stamping with delight. \"There! The plains grow smaller every time a friend turns up!\"" },
       { "say", "Greetings, {pal}! Thunder Bluff has so many rope bridges, and not one of them is half as good as meeting you!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "lowers the horns and lays a palm on the grass. \"The Earth Mother brought us together, {pal}. Praise be.\"", "BOW" },
+      { "say", "Well met beneath An'she's light. Every friend is a gift from the Earth Mother." },
+      { "emote", "lifts both hands to the sky, then opens them to %t. \"Blessings of the Earth Mother on you, {pal}.\"", "WAVE" },
+    },
   },
   Scourge = {
     honorable = {
@@ -167,6 +182,11 @@ RL.RACE_LINES.SHARED.hello = {
       { "say", "Well, look at you, all warm and full of pulse! Come in, the Undercity is lovely this time of year!", "LAUGH" },
       { "emote", "bows low and catches the head before it rolls. \"Brill sends its regards, and so do the pumpkins!\"" },
     },
+    spiritual = {
+      { "emote", "touches two cold fingers to the brow, then to the silent heart. \"The Forgotten Shadow keeps you, {pal}. Well met.\"", "BOW" },
+      { "say", "Greetings. I prayed in the dark this morning, and the Shadow answered with a friend. Praise be." },
+      { "emote", "lifts a bony hand to %t. \"Blessings of the Forgotten Shadow, {pal}. It remembers everyone.\"", "WAVE" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -198,6 +218,11 @@ RL.RACE_LINES.SHARED.hello = {
       { "emote", "beams at %t and waves with both hands, feathers fluttering. \"Hello, friend! The Horde keeps surprising me, and the best surprise is people greeting me back!\"", "WAVE" },
       { "emote", "stumbles on the dusty path, laughs, and bows anyway. \"Forgive me, I am still learning where the floor is! Hello, {pal}.\"", "LAUGH" },
       { "say", "Hello! Skycutters from Valanaar to Thunder Bluff, and I never tired of the view. Neither will you!" },
+    },
+    spiritual = {
+      { "emote", "lifts an open palm to the breeze before offering it in greeting. \"The winds brought you, {pal}. Praise them.\"", "WAVE" },
+      { "say", "Well met. Every breeze that carries a friend to me is a blessing from the wind spirits, wherever they have gone." },
+      { "emote", "touches the feathers in the hair, then bows to %t. \"Blessings of the four winds on you, {pal}.\"", "BOW" },
     },
   },
 }
@@ -233,6 +258,11 @@ RL.RACE_LINES.SHARED.bye = {
       { "say", "Off you go! Tell everyone in Sen'jin Village that I am still the handsomest troll in Durotar!", "LAUGH" },
       { "emote", "claps a big hand on the shoulder of %t. \"Until next time, {pal}. Save me some rum!\"" },
     },
+    spiritual = {
+      { "emote", "ties a small feather charm to the pack of the departing traveler. \"Gonk run with you, and the loa keep you.\"" },
+      { "say", "Go with the loa, {pal}. I will pour a little rum on the shrine tonight and say your name.", "WAVE" },
+      { "emote", "lays both palms on the shoulders of %t. \"May every loa you pass bless your steps, {pal}.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -264,6 +294,11 @@ RL.RACE_LINES.SHARED.bye = {
       { "emote", "thumps a fist on the chest and bellows across the Valley of Honor. \"Come back with scars and stories, {pal}! I will keep the grog warm!\"", "WAVE" },
       { "emote", "waves so hard that a nearby wolf wags its tail at %t. \"Safe roads! Bring me a boar leg from the Barrens next time!\"" },
       { "say", "Off you go! Razor Hill will be quieter without you, and I hate quiet!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "pours a splash of grog onto the red dust. \"For the ancestors, so they walk your road with you.\"" },
+      { "say", "May the spirits of earth, fire, water and wind keep you, {pal}. I will speak your name at the fire.", "WAVE" },
+      { "emote", "grips the forearm of %t. \"Go with the ancestors, {pal}. They never leave a warrior alone.\"", "SALUTE" },
     },
   },
   Tauren = {
@@ -297,6 +332,11 @@ RL.RACE_LINES.SHARED.bye = {
       { "emote", "bumps horns gently with %t and laughs. \"Go on, then! The kodo will miss you, and so will I.\"" },
       { "say", "Off you trot! May the grass be sweet under your hooves, and the feast sweeter at the end of it!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "presses a palm to the earth, then to the heart. \"May the Earth Mother cradle every step you take.\"" },
+      { "say", "May An'she light your road by day and Mu'sha keep you by night, {pal}.", "WAVE" },
+      { "emote", "rests a broad hand on the shoulder of %t. \"The Earth Mother walks with you, {pal}. Come back to us whole.\"", "BOW" },
+    },
   },
   Scourge = {
     honorable = {
@@ -329,6 +369,11 @@ RL.RACE_LINES.SHARED.bye = {
       { "say", "Off you go! Mind the Scarlets, they have no sense of humor, and I have plenty for both!", "LAUGH" },
       { "emote", "waves a bony hand at %t, fingers clicking like applause. \"Until next time! I will keep the crypt warm.\"" },
     },
+    spiritual = {
+      { "emote", "traces the sign of the Forgotten Shadow over the traveler with one grey finger. \"Walk in its keeping.\"" },
+      { "say", "May the Shadow cover you, {pal}. It never once turned its back on us.", "WAVE" },
+      { "emote", "bows to %t, slow and creaking. \"The Shadow goes with you, {pal}. So do my prayers, for what they are worth.\"", "BOW" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -360,6 +405,11 @@ RL.RACE_LINES.SHARED.bye = {
       { "emote", "waves with a whole arm, feathers bobbing, and calls after %t. \"Bye, {pal}! Come back and tell me everything!\"", "WAVE" },
       { "emote", "hops from foot to foot as though about to glide away. \"Off I drift! Save me a seat at the fire, and a loaf if the Horde has loaves!\"", "CHEER" },
       { "say", "Bye for now! Zephras Isle will still be floating when you return, and so will I!" },
+    },
+    spiritual = {
+      { "emote", "lets a small feather go on the breeze toward the traveler. \"May the wind spirits carry you, and carry you back.\"" },
+      { "say", "The winds go everywhere, {pal}. So do my prayers for you.", "WAVE" },
+      { "emote", "lays a light hand on the shoulder of %t. \"Walk where the wind is kind, {pal}. I will pray it always is.\"", "BOW" },
     },
   },
 }
@@ -395,6 +445,11 @@ RL.RACE_LINES.SHARED.thanks = {
       { "say", "You are a kind soul! I will bring fruit to the shrine and say your name to the loa." },
       { "emote", "lifts %t clean off the ground in a hug. \"Sen'jin would have liked you, {pal}, and he was picky! I am in your debt!\"" },
     },
+    spiritual = {
+      { "say", "Praise the loa for a kind heart like yours! I will leave the best fish of the day at the shrine for you.", "THANK" },
+      { "emote", "claps both hands together and lifts them to the sky. \"The loa saw that, {pal}. They will remember it, and so will I.\"" },
+      { "emote", "bows deep to %t, tusks nearly touching the ground. \"Bless you, {pal}. A gift like that deserves an offering.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -426,6 +481,11 @@ RL.RACE_LINES.SHARED.thanks = {
       { "emote", "grabs %t in a bone-crushing hug and lifts clean off the ground. \"Dabu, {pal}! The ancestors smile on you, and so does this belly!\"", "CHEER" },
       { "emote", "slams a mug down to toast the kindness. \"Dabu! A drink on me, and the best slice of boar!\"" },
       { "say", "Ha! Orcs repay a kindness in axes or in roast boar. I choose the boar!", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "The ancestors saw your kindness, {pal}. I will tell them your name at the fire tonight." },
+      { "emote", "presses a fist to the heart and bows. \"Dabu, {pal}. The spirits of my fathers are grateful with me.\"", "BOW" },
+      { "emote", "lays a hand on the shoulder of %t and lifts the other to the sky. \"Blessed be your clan, {pal}, and your ancestors.\"" },
     },
   },
   Tauren = {
@@ -459,6 +519,11 @@ RL.RACE_LINES.SHARED.thanks = {
       { "emote", "folds %t into an enormous hug, gentle as a spring breeze. \"You are a good soul. The Earth Mother made you with extra care.\"" },
       { "say", "A feast for you, {pal}, with a whole spit of roast boar! I insist, I insist, I insist!", "CHEER" },
     },
+    spiritual = {
+      { "say", "The Earth Mother sees every kindness, {pal}, and yours made her smile today." },
+      { "emote", "bows the great horned head low. \"Bless you, {pal}. I will remember your name at the Spirit Rise.\"", "BOW" },
+      { "emote", "lays a hand over the heart and bows to %t. \"Your kindness honors the Earth Mother, {pal}. I give praise for you both.\"" },
+    },
   },
   Scourge = {
     honorable = {
@@ -491,6 +556,11 @@ RL.RACE_LINES.SHARED.thanks = {
       { "say", "Bless you, {pal}! Well, the Light would sting, so thank you instead!", "LAUGH" },
       { "emote", "does a little jig that rattles every rib. \"I would buy you a drink to thank you, but I am dead, and it all leaks out!\"", "DANCE" },
     },
+    spiritual = {
+      { "say", "Bless you, {pal}. The Forgotten Shadow saw your kindness. It sees everything the Light forgot." },
+      { "emote", "presses a cold hand over the silent heart and bows. \"Praise the Shadow for friends like you.\"", "BOW" },
+      { "emote", "lays a hand on the arm of %t and bows the head. \"I will name you in my prayers, {pal}. I have time. I do not sleep.\"" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -522,6 +592,11 @@ RL.RACE_LINES.SHARED.thanks = {
       { "emote", "clasps the hands of %t and shakes them with great enthusiasm, feathers fluttering. \"Thank you, {pal}! You have lifted me higher than a Galestrider on a good updraft!\"", "THANK" },
       { "emote", "presses both hands to the chest and bows, grinning. \"Thank you! On Zephras Isle we would bake you a cake. I cannot bake. I would try, though!\"" },
       { "say", "Thanks! The Horde keeps surprising me with kindness. Valanaar would be proud.", "CHEER" },
+    },
+    spiritual = {
+      { "say", "The winds saw your kindness, {pal}. I will speak of it at the Shrine of the Four Winds." },
+      { "emote", "presses a hand to the heart and bows with a flutter of feathers. \"Bless you, {pal}. The sky is brighter for it.\"", "BOW" },
+      { "emote", "lifts both hands to the breeze, then lays them on the shoulders of %t. \"Praise the winds for sending you, {pal}.\"" },
     },
   },
 }
@@ -557,6 +632,11 @@ RL.RACE_LINES.SHARED.group = {
       { "say", "A group! Just like the old days on the Echo Isles, only with fewer murlocs. Lead on!" },
       { "emote", "slaps %t on the back and falls in step. \"Do not worry, {pal}. I regenerate, so you can lean on me.\"" },
     },
+    spiritual = {
+      { "emote", "sprinkles a little rum on the earth before falling in with the group. \"One for the loa. Now we can go.\"" },
+      { "say", "Sen'jin always asked the loa to bless a war band before it set out. I am asking now. Done!", "SALUTE" },
+      { "emote", "draws a small loa sign in ash on the shoulder of %t. \"For luck and blessing, {pal}. The loa ride with us.\"", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -588,6 +668,11 @@ RL.RACE_LINES.SHARED.group = {
       { "emote", "barrels into the group and nearly knocks %t over with a shoulder-bump. \"Zug zug! Room for one more orc and a very large appetite!\"", "CHEER" },
       { "emote", "swings a roasted boar leg over a shoulder like a banner. \"Lok'tar! I have brought supper for the whole party!\"" },
       { "say", "Where we go, the wolves go quiet and the Alliance goes pale. I am coming!", "ROAR" },
+    },
+    spiritual = {
+      { "emote", "scoops up a handful of red dust and lets the wind take it. \"Ancestors, watch over this war band.\"" },
+      { "say", "The old shamans of Draenor blessed every war band before the march. I will do the same. Throm-Ka!", "SALUTE" },
+      { "emote", "presses a thumb of ash to the brow of %t. \"The ancestors know you now, {pal}. We march together.\"", "NOD" },
     },
   },
   Tauren = {
@@ -621,6 +706,11 @@ RL.RACE_LINES.SHARED.group = {
       { "emote", "stamps a hoof in delight and beams at %t. \"Together we are a whole herd! Lead on and I will follow, singing.\"" },
       { "say", "A group! The best thing since the first spring thaw on Mulgore! Count me in, {pal}!", "WAVE" },
     },
+    spiritual = {
+      { "emote", "kneels, touches the grass, and rises to join the group. \"Earth Mother, walk with this company.\"" },
+      { "say", "The shu'halo never set out without a blessing. Earth Mother, keep us, and keep us together.", "SALUTE" },
+      { "emote", "draws a small sun sign on the arm of %t with a thumb of ochre. \"An'she will watch over you, {pal}.\"", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -653,6 +743,11 @@ RL.RACE_LINES.SHARED.group = {
       { "say", "I am with you, {pal}! I never tire, never sleep, and I tell excellent stories about my own funeral!", "CHEER" },
       { "emote", "falls into step, whistling through the gaps in the jaw." },
     },
+    spiritual = {
+      { "emote", "bows the head over the company in a short, dry prayer. \"Forgotten Shadow, keep these few.\"" },
+      { "say", "I prayed to the Shadow for good company on this road. It sent the living, and you. Close enough.", "SALUTE" },
+      { "emote", "marks the brow of %t with a smudge of grave dust. \"The Shadow knows you now, {pal}. We walk together.\"", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -684,6 +779,11 @@ RL.RACE_LINES.SHARED.group = {
       { "emote", "bounces on the toes beside %t, feathers swinging. \"I am with you, {pal}! Wherever you walk, I shall glide a little, to be fair.\"", "CHEER" },
       { "emote", "takes a spot in the group and beams down the whole line. \"What a lovely crew! Someone tell the Horde the Windshapers have arrived, with snacks!\"" },
       { "say", "Together, then! I once rode a skycutter with forty strangers and a goat. This is far better." },
+    },
+    spiritual = {
+      { "emote", "tosses a pinch of dust into the air and watches the wind take it. \"The winds go before us. Good.\"" },
+      { "say", "The Windshapers bless every journey before it begins. Winds, keep this company together.", "SALUTE" },
+      { "emote", "ties a small blessed feather to the gear of %t. \"For the winds to know you by, {pal}.\"", "NOD" },
     },
   },
 }
@@ -719,6 +819,11 @@ RL.RACE_LINES.SHARED.fight = {
       { "say", "For the Darkspear! Somebody bring snacks, because this is going to be fun!", "CHEER" },
       { "emote", "grins at %t and bounces on both big toes. \"Do not be scared, {pal}! It only hurts a lot!\"" },
     },
+    spiritual = {
+      { "say", "Loa of the Darkspear, look upon us! We fight in your name!", "ROAR" },
+      { "emote", "drums both fists on the chest like the shrine drums at night. \"Bless my arm, Gonk! Bless my axe!\"", "FLEX" },
+      { "emote", "points at %t, then lifts the juju high. \"The loa are watching, {pal}! Show them nothing but courage!\"", "POINT" },
+    },
   },
   Orc = {
     honorable = {
@@ -750,6 +855,11 @@ RL.RACE_LINES.SHARED.fight = {
       { "emote", "cracks both knuckles and roars with laughter at %t. \"For the Horde! Come, taste an orc fist before supper!\"", "ROAR" },
       { "emote", "beats on the chest like a Warsong drum and bares tusks in a grin. \"A duel? A dozen? Whatever you bring, orcs have two fists for each!\"" },
       { "say", "Lok'tar ogar! I smell the Alliance! They smell of wet linen and worry!", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "Ancestors, witness us! Lok'tar ogar!", "ROAR" },
+      { "emote", "slams both fists into the dust and rises roaring. \"Earth, give me strength! Fire, give me fury!\"", "FLEX" },
+      { "emote", "points at %t and calls to the sky. \"My ancestors are watching, {pal}! Make them proud of the fight you give!\"", "POINT" },
     },
   },
   Tauren = {
@@ -783,6 +893,11 @@ RL.RACE_LINES.SHARED.fight = {
       { "emote", "grins at %t and stamps a hoof, dust flying. \"Come on, then! I have been looking forward to this since breakfast!\"" },
       { "say", "By the Earth Mother, a proper fight at last! Make some room, {pal}, and tell the drummers to hurry!", "ROAR" },
     },
+    spiritual = {
+      { "say", "Earth Mother, give me strength! For the shu'halo!", "ROAR" },
+      { "emote", "stamps a hoof so hard the ground shakes, and lifts both fists to the sky. \"Bless this fight, Earth Mother!\"", "FLEX" },
+      { "emote", "points at %t and lowers the horns. \"The Earth Mother is watching, {pal}! Fight with honor!\"", "POINT" },
+    },
   },
   Scourge = {
     honorable = {
@@ -815,6 +930,11 @@ RL.RACE_LINES.SHARED.fight = {
       { "say", "A warning, {pal}: I have no nerves, no fear, and absolutely no sense of occasion! Charge!", "ROAR" },
       { "emote", "rolls a neck held on by stitches, which makes a worrying noise, then bounces on the toes." },
     },
+    spiritual = {
+      { "say", "For the Forgotten Shadow, and for the Dark Lady!", "ROAR" },
+      { "emote", "lifts a rusted blade and bows the head once. \"Shadow, keep my bones together for one more fight.\"", "FLEX" },
+      { "emote", "points a skeletal finger at %t. \"The Shadow will judge you, {pal}. I will only introduce you.\"", "POINT" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -846,6 +966,11 @@ RL.RACE_LINES.SHARED.fight = {
       { "emote", "grins at %t and rolls both shoulders, feathers flaring. \"Shall we dance? Fair warning, I lead, and I never stop moving!\"", "DANCE" },
       { "emote", "whoops and bounces on the toes like a young Galestrider before a flight. \"Up and at them! The wind is in our favour and the sky is watching!\"", "CHEER" },
       { "say", "Big grin, steady hands, a good gale at the back! Today's story is going to be wonderful." },
+    },
+    spiritual = {
+      { "say", "Winds of Skywall, lend us your strength!", "ROAR" },
+      { "emote", "spreads both arms as a sudden gust rises round the feet. \"The winds are with us! Praise them, and strike!\"", "FLEX" },
+      { "emote", "points at %t, the hair whipping in a rising wind. \"The winds are watching, {pal}. Fight well, or not at all.\"", "POINT" },
     },
   },
 }
@@ -881,6 +1006,11 @@ RL.RACE_LINES.SHARED.victory = {
       { "say", "Ha! Did you see that? Sen'jin Village will hear this story by sunrise, and it will grow on the way!", "LAUGH" },
       { "emote", "scoops up %t and spins around in a victory dance. \"You were wonderful, {pal}!\"" },
     },
+    spiritual = {
+      { "emote", "dances a quick, glad step of thanksgiving, the way the Darkspear do round the shrine fire.", "CHEER" },
+      { "say", "Praise the loa! Tonight the drums play for them, and the best fruit goes on the shrine." },
+      { "emote", "clasps the arms of %t and lifts them high. \"The loa fought beside us, {pal}! Give them praise!\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -912,6 +1042,11 @@ RL.RACE_LINES.SHARED.victory = {
       { "emote", "hoists %t onto a shoulder and spins around. \"Lok'tar ogar! Hah! Who is thirsty? I am thirsty!\"", "CHEER" },
       { "emote", "roars with laughter and pounds a fist on the chest. \"That was a proper brawl! My ancestors are cheering in the clouds!\"" },
       { "say", "Roast boar for everyone, and the first slice goes to whoever bled the most!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "kneels in the dust and lays the weapon flat before the ancestors. \"For you. All of it.\"", "KNEEL" },
+      { "say", "Lok'tar ogar! The ancestors fought beside us today. Pour the grog and praise them!", "CHEER" },
+      { "emote", "clasps the arm of %t and raises it high. \"The ancestors saw your courage, {pal}. Praise be!\"", "BOW" },
     },
   },
   Tauren = {
@@ -945,6 +1080,11 @@ RL.RACE_LINES.SHARED.victory = {
       { "emote", "slaps %t on the back, nearly knocking them flat, and roars with laughter. \"Nicely done! The drums will be playing tonight!\"" },
       { "say", "A fine fight, a fine day, and a fine appetite! Who wants a feast, {pal}? The first roast is on me!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "kneels on the field and lays both palms on the earth. \"Praise the Earth Mother. We are kept.\"", "KNEEL" },
+      { "say", "An'she shone on us today! Praise the Earth Mother, and let the drums sound!", "CHEER" },
+      { "emote", "clasps the hands of %t. \"The Earth Mother held us both, {pal}. Praise be!\"", "BOW" },
+    },
   },
   Scourge = {
     honorable = {
@@ -977,6 +1117,11 @@ RL.RACE_LINES.SHARED.victory = {
       { "say", "Ha! That was diverting! I have not felt this lively since Deathknell!", "CHEER" },
       { "emote", "performs a stiff victory dance that clicks from the ankles up, bones and all.", "DANCE" },
     },
+    spiritual = {
+      { "emote", "kneels among the fallen and bows the head. \"Praise the Shadow. We stand, and they do not.\"", "KNEEL" },
+      { "say", "The Forgotten Shadow was with us today! Praise it, all of you, even the breathing ones!", "CHEER" },
+      { "emote", "clasps the hand of %t with cold fingers. \"The Shadow kept us both, {pal}. Give it praise.\"", "BOW" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -1008,6 +1153,11 @@ RL.RACE_LINES.SHARED.victory = {
       { "emote", "throws both arms skyward, spins once laughing, then claps %t on the shoulder. \"We did it! Did you see me? No? Then I shall tell it three times!\"", "CHEER" },
       { "emote", "flops onto the dust, giggling, feathers everywhere. \"Marvelous! Valanaar will not believe a word of this.\"" },
       { "say", "Sky-high work, everyone! Someone find me water, or a song, or both!", "APPLAUD" },
+    },
+    spiritual = {
+      { "emote", "kneels and lifts both open palms to the sky. \"Praise the winds. We are still standing.\"", "KNEEL" },
+      { "say", "The wind spirits fought beside us today! I felt them, I am sure of it! Praise be!", "CHEER" },
+      { "emote", "clasps the hands of %t as the breeze stirs round them both. \"The winds kept us, {pal}. Give them praise.\"", "BOW" },
     },
   },
 }
@@ -1043,6 +1193,11 @@ RL.RACE_LINES.SHARED.death = {
       { "say", "Not dead, only resting! A troll regenerates, you know, and I am regenerating very dramatically." },
       { "emote", "sits up, brushes dirt off the crest, and beams at %t. \"You brought me back, {pal}! The first rum is on me!\"" },
     },
+    spiritual = {
+      { "say", "Bwonsamdi, keeper of the dead, be gentle with me. I have always left you a cup of rum." },
+      { "emote", "wakes with a long breath and touches both tusks. \"Bwonsamdi let me go! Praise the loa, I owe that one a drink.\"" },
+      { "emote", "grips the hand of %t and presses it to the heart. \"The loa sent you to fetch me back, {pal}. Bless you!\"", "THANK" },
+    },
   },
   Orc = {
     honorable = {
@@ -1074,6 +1229,11 @@ RL.RACE_LINES.SHARED.death = {
       { "emote", "drops flat in the dust and gives %t a weak thumbs up. \"Ha! Tell the ancestors to save me a seat. And the boar!\"", "LAUGH" },
       { "emote", "flops onto the red rock and laughs until the ribs ache. \"Ow. Ow! Do that again! I felt the Warsong drums!\"" },
       { "say", "I am up, I am up! You cannot keep a stubborn orc down for long!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Ancestors, I come to your fire. Keep a seat warm for me." },
+      { "emote", "wakes with a gasp and presses a palm to the earth. \"The ancestors sent me back. There is more to do.\"" },
+      { "emote", "grips the hand of %t and rises. \"The spirits answered, and they sent you, {pal}. Dabu. Praise them.\"" },
     },
   },
   Tauren = {
@@ -1107,6 +1267,11 @@ RL.RACE_LINES.SHARED.death = {
       { "emote", "heaves upright on wobbly hooves and wraps %t in a huge, grateful hug. \"You brought me back! I will tell the elders of Thunder Bluff you are a hero!\"" },
       { "say", "Back already? The ancestors said the feast was not cooked yet, so they sent me home to help!", "LAUGH" },
     },
+    spiritual = {
+      { "say", "Earth Mother, I return to you. Hold me gently." },
+      { "emote", "wakes with a long breath and presses a palm to the grass. \"The Earth Mother is not finished with me. Praise be.\"" },
+      { "emote", "takes the hand of %t and rises slowly. \"The Earth Mother sent you to me, {pal}. Bless you.\"" },
+    },
   },
   Scourge = {
     honorable = {
@@ -1139,6 +1304,11 @@ RL.RACE_LINES.SHARED.death = {
       { "say", "Dead again! At this rate I will be owed a discount!", "LAUGH" },
       { "emote", "sits up, pops the jaw back in, and beams at %t. \"Up and about! Thank you, {pal}, I was just getting comfortable down there!\"" },
     },
+    spiritual = {
+      { "say", "Back to the Shadow, then. It always has room for one more." },
+      { "emote", "rises with a creak of old bones and bows the head. \"The Shadow sent me back. It is not done with me.\"" },
+      { "emote", "grips the hand of %t and stands. \"You called me back from the dark, {pal}. Bless you, and praise the Shadow.\"", "THANK" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -1170,6 +1340,11 @@ RL.RACE_LINES.SHARED.death = {
       { "emote", "collapses flat with a cheerful sigh, then waves weakly to %t. \"Tell the sky I fell with style! And that I was heroic. And handsome!\"" },
       { "emote", "sits up, blinking, and pats down the feathers one by one. \"Still here! Walk on Air would have been a lovely thing to have a moment ago!\"", "LAUGH" },
       { "say", "Ow! Hard dust, harder lesson. Zephras Isle never hit that hard! Help me up and I shall laugh about it by supper!" },
+    },
+    spiritual = {
+      { "say", "Winds, carry me gently. I am not afraid." },
+      { "emote", "wakes with a long breath and smiles at the breeze on the face. \"The winds blew me back. Praise them.\"" },
+      { "emote", "grips the hand of %t and rises lightly. \"The winds sent you to me, {pal}. Bless you.\"", "THANK" },
     },
   },
 }
@@ -1205,6 +1380,11 @@ RL.RACE_LINES.SHARED.welcome = {
       { "say", "Another one for the tribe! The Darkspear always said the more the merrier, and the loa agree!" },
       { "emote", "tosses a ripe fruit to %t and laughs. \"Welcome, {pal}! Catch! That is how we say it on the Echo Isles.\"" },
     },
+    spiritual = {
+      { "emote", "hangs a small blessed charm round the newcomer's neck. \"From the shrine, {pal}. The loa welcome you, and so do the Darkspear.\"", "CHEER" },
+      { "say", "Welcome! Sen'jin taught us that a new friend is a blessing from the loa. We are blessed again today." },
+      { "emote", "sprinkles a pinch of sacred ash over %t. \"Now the loa know your face, {pal}. Welcome among us.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -1236,6 +1416,11 @@ RL.RACE_LINES.SHARED.welcome = {
       { "emote", "sweeps %t into a huge, back-thumping hug. \"Welcome, welcome! Everyone who joins gets a bowl of boar stew!\"", "CHEER" },
       { "emote", "slides a full mug of grog down the table. \"Drink! We are a loud bunch, but a loyal one. Zug zug!\"" },
       { "say", "Another face! The more the merrier! Lok'tar!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "marks the newcomer's brow with a thumb of red Durotar clay. \"Now the ancestors know your face. Welcome!\"", "CHEER" },
+      { "say", "Welcome to the fire, {pal}. Our ancestors are your ancestors now. That is the Horde way." },
+      { "emote", "sprinkles ash over the shoulders of %t. \"The spirits of the clans welcome you, {pal}. Be blessed among us.\"", "BOW" },
     },
   },
   Tauren = {
@@ -1269,6 +1454,11 @@ RL.RACE_LINES.SHARED.welcome = {
       { "emote", "drums a happy rhythm on a barrel for %t, hooves stamping time. \"A new face! Pull up a seat by the fire, we saved you the softest one!\"" },
       { "say", "Welcome to the herd, {pal}! There is room at the fire, room at the table, and always room for a laugh!", "WAVE" },
     },
+    spiritual = {
+      { "emote", "ties a small totem charm to the newcomer's belt. \"Carved in Thunder Bluff and blessed by the Earth Mother. Welcome!\"", "CHEER" },
+      { "say", "Welcome, {pal}. The Earth Mother sends us the ones we need. You are one of them." },
+      { "emote", "lays a broad hand on the head of %t. \"The Earth Mother welcomes you to this family, {pal}, and so do I.\"", "BOW" },
+    },
   },
   Scourge = {
     honorable = {
@@ -1301,6 +1491,11 @@ RL.RACE_LINES.SHARED.welcome = {
       { "say", "Welcome to Fantasy Force! The company is lively, and that is a miracle in the Forsaken line of work!", "CHEER" },
       { "emote", "shakes a hand so eagerly the rotted wrist comes loose, then hands it back with an apologetic bow." },
     },
+    spiritual = {
+      { "emote", "presses a small carved bone charm into the newcomer's hand. \"Blessed in the Undercity. Welcome among us.\"", "CHEER" },
+      { "say", "Welcome, {pal}. We were forsaken once. Here, no one is. Praise the Shadow for that." },
+      { "emote", "bows to %t with grave courtesy. \"The Forgotten Shadow welcomes you, {pal}, and so do the Forsaken.\"", "BOW" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -1332,6 +1527,11 @@ RL.RACE_LINES.SHARED.welcome = {
       { "emote", "sweeps a low bow to %t, feathers nodding. \"Welcome, welcome! The dust is terrible and the company is wonderful!\"", "BOW" },
       { "emote", "pulls out a chair with a flourish. \"Come in, come in! We have room for one more, and for a very silly hat.\"" },
       { "say", "Welcome to the guild! I used to live on a floating island, and this is nearly as nice as Zephras Isle!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "ties a blessed feather into the newcomer's hair. \"Now the winds will know you. Welcome!\"", "CHEER" },
+      { "say", "Welcome, {pal}. The wind spirits lifted our island so we would never be alone. Neither will you." },
+      { "emote", "bows to %t, feathers stirring in a gentle breeze. \"The winds welcome you to this family, {pal}, and so do I.\"", "BOW" },
     },
   },
 }
@@ -1367,6 +1567,11 @@ RL.RACE_LINES.SHARED.recruit = {
       { "say", "Join Fantasy Force! The Darkspear say a bigger fire is a warmer fire!" },
       { "emote", "bounces up to %t on both big toes. \"Looking for a guild, {pal}? Fantasy Force is the best! I am a little biased.\"" },
     },
+    spiritual = {
+      { "say", "Fantasy Force, {pal}! We share our fires, our fights and our offerings. Even the loa approve.", "TALK" },
+      { "emote", "holds up a carved juju painted with the guild's colors. \"Blessed at the shrine. Fantasy Force has room for you.\"" },
+      { "emote", "offers %t a ripe fruit from the shrine basket. \"A gift of the loa, {pal}. Come and share many more with Fantasy Force.\"", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -1398,6 +1603,11 @@ RL.RACE_LINES.SHARED.recruit = {
       { "emote", "bellows at the crowd and waves %t closer with a mug. \"Fantasy Force wants you! Fine company, fine loot, and Horde stories louder than a war drum!\"", "CHEER" },
       { "emote", "hoists a Fantasy Force banner and shakes it like a Warsong pennant. \"Join us! We have wolves, we have boar, we have one very loud orc!\"" },
       { "say", "Come join Fantasy Force! The Horde laughs louder than the Alliance can scream! Lok'tar!", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "Fantasy Force keeps the old ways, {pal}. We honor the ancestors and stand together.", "TALK" },
+      { "emote", "holds a guild banner up to the wind. \"The spirits of the air carry our name. Come and stand under it.\"" },
+      { "emote", "offers %t a cup of grog, then pours a splash on the dust first. \"For the ancestors. The rest is for you, if you join us.\"", "NOD" },
     },
   },
   Tauren = {
@@ -1431,6 +1641,11 @@ RL.RACE_LINES.SHARED.recruit = {
       { "emote", "throws a huge arm around %t, grinning. \"Join Fantasy Force, {pal}! We have bread, we have drums, and we have plenty of room.\"" },
       { "say", "Fantasy Force has fine friends, fine fires, and fine feasts! Come and see, {pal}!", "WAVE" },
     },
+    spiritual = {
+      { "say", "Fantasy Force walks the path of the Earth Mother, {pal}: gentle with friends, fierce for the Horde.", "TALK" },
+      { "emote", "plants a small carved totem in the earth beside the road. \"Fantasy Force. A tribe of good hearts, blessed and strong.\"" },
+      { "emote", "offers %t a hand, palm up. \"The Earth Mother made us to live in tribes, {pal}. Fantasy Force could be yours.\"", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -1463,6 +1678,11 @@ RL.RACE_LINES.SHARED.recruit = {
       { "say", "Looking for a guild? Come to Fantasy Force! We are so friendly we welcome the dead and the living alike!", "CHEER" },
       { "emote", "waves a flyer that is mostly Undercity mold, grinning with a loose jaw." },
     },
+    spiritual = {
+      { "say", "Fantasy Force takes in the forgotten, {pal}, just as the Shadow took us in. Come and be remembered.", "TALK" },
+      { "emote", "holds up a guild tabard, careful not to tear it with bony fingers. \"Fantasy Force. Faithful to the end, and past it.\"" },
+      { "emote", "offers %t a cold, open hand. \"The Shadow keeps the forsaken, {pal}. Fantasy Force keeps its friends. Join us.\"", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -1494,6 +1714,11 @@ RL.RACE_LINES.SHARED.recruit = {
       { "emote", "waves a feather like a banner at %t. \"Fantasy Force wants you! We have laughter, battle, and, once a week, cake!\"", "WAVE" },
       { "emote", "spreads both hands as if showing a whole sky of choices. \"Come fly with us, {pal}! Fantasy Force has a place with your name on it!\"" },
       { "say", "Looking for a guild? Fantasy Force has laughs, friends, and not once have I been bored since leaving the skies!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Fantasy Force welcomes every soul the winds bring, {pal}. Perhaps they brought you to us.", "TALK" },
+      { "emote", "holds the guild banner up into the breeze and lets it fly. \"The winds carry our name. Follow it, and join us.\"" },
+      { "emote", "offers %t a hand, palm up like a feather. \"The winds blew you this way for a reason, {pal}. Fantasy Force is the reason.\"", "NOD" },
     },
   },
 }
@@ -1529,6 +1754,11 @@ RL.RACE_LINES.SHARED.taunt = {
       { "emote", "dances a little Darkspear jig at the Alliance, arms flapping. \"Come and catch me!\"", "DANCE" },
       { "emote", "waves cheerfully at %t, tusks grinning wide. \"Bye bye!\"", "WAVE" },
     },
+    spiritual = {
+      { "emote", "laughs and points at the Alliance. \"Not one of your gods would last a night with the loa!\"", "LAUGH" },
+      { "emote", "shakes the head at the Alliance and taps the juju at the belt. \"Bwonsamdi is waiting for you. Be polite to him.\"", "NO" },
+      { "emote", "points at %t, then at the sky. \"The loa have seen your face, {pal}. Pray they forget it.\"", "POINT" },
+    },
   },
   Orc = {
     honorable = {
@@ -1560,6 +1790,11 @@ RL.RACE_LINES.SHARED.taunt = {
       { "emote", "doubles over with laughter at %t and slaps a knee. \"Ha! Is this all the Alliance has? Lok'tar!\"", "LAUGH" },
       { "emote", "flexes both arms and flashes a huge tusky grin at the Alliance.", "FLEX" },
       { "emote", "stomps a Durotar jig, tusks wagging. \"Lok'tar! Come dance with me!\"", "DANCE" },
+    },
+    spiritual = {
+      { "emote", "laughs at the Alliance and thumps the chest. \"My ancestors fought yours. Mine are still laughing!\"", "LAUGH" },
+      { "emote", "slams a fist into the dust and roars. \"The earth itself is Horde, Alliance! It does not want you here!\"", "ROAR" },
+      { "emote", "points at %t, then down at the ground. \"The ancestors will judge you, {pal}. Pray they are kind.\"", "POINT" },
     },
   },
   Tauren = {
@@ -1593,6 +1828,11 @@ RL.RACE_LINES.SHARED.taunt = {
       { "emote", "waggles two fingers on either side of the head like horns and prances in a happy circle. \"Come and get it, little ones!\"", "DANCE" },
       { "emote", "puffs out the chest at %t and flexes both arms, horns gleaming, grinning. \"Is that all your kingdom has to offer?\"", "FLEX" },
     },
+    spiritual = {
+      { "emote", "stamps a hoof and bellows at the Alliance. \"The Earth Mother does not know your names!\"", "ROAR" },
+      { "emote", "shakes the horned head slowly at the Alliance, like an elder at a foolish calf.", "NO" },
+      { "emote", "points at %t, then at the sky. \"An'she sees everything you do, {pal}. She is not impressed.\"", "POINT" },
+    },
   },
   Scourge = {
     honorable = {
@@ -1625,6 +1865,11 @@ RL.RACE_LINES.SHARED.taunt = {
       { "emote", "does a little jig and flicks a rib at the Alliance for luck.", "DANCE" },
       { "emote", "falls over laughing, jaw hanging, then points at the Alliance and rises again. \"Is that all, Alliance? We have died of worse!\"", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "laughs a dry, rattling laugh at the Alliance. \"Your Light forgot us. It will forget you too!\"", "LAUGH" },
+      { "emote", "points at the Alliance, then at the ground. \"Pray, if you like. The Shadow is already waiting for you.\"", "POINT" },
+      { "emote", "shakes the head at %t, a jaw creaking. \"I will pray for you, {pal}. The Shadow takes everyone in the end.\"", "NO" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -1656,6 +1901,11 @@ RL.RACE_LINES.SHARED.taunt = {
       { "emote", "doubles over laughing at %t, wiping a tear with a feather. \"Alliance! I came all the way from the sky for this!\"", "LAUGH" },
       { "emote", "bounces on the toes and blows a loud, wobbly raspberry at the Alliance. \"Wind Blessed, and I still caught you flat-footed!\"", "RUDE" },
       { "say", "Bring your best, Alliance! I will bring snacks and the laughter of Zephras Isle!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "laughs and lets the wind toss a handful of dust at the Alliance. \"The winds do not like you either!\"", "LAUGH" },
+      { "emote", "waves the Alliance off with a flick of the fingers, and a sudden gust follows. \"Off you blow.\"", "WAVE" },
+      { "emote", "points at %t as the wind rises. \"The winds have your scent, {pal}. They will tell us where you hide.\"", "POINT" },
     },
   },
 }
@@ -1694,6 +1944,11 @@ RL.RACE_LINES.MAGE.mage = {
       { "say", "Need water, bread or a door to Orgrimmar? Just holler, {pal}! This troll conjures with a smile." },
       { "emote", "sets a little spark dancing between two tusks. \"Fire, frost and a very good story. All three are free if you ask nicely!\"" },
     },
+    spiritual = {
+      { "emote", "lays a hand on the spellbook and bows to the loa before opening it. \"Even mojo with books needs a blessing.\"" },
+      { "say", "The loa gave this troll a quick mind and a strange gift for the arcane. I praise them for both, {pal}.", "TALK" },
+      { "emote", "hangs a small juju from the end of the staff. \"So the loa keep watch on every spell.\"", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -1726,6 +1981,11 @@ RL.RACE_LINES.MAGE.mage = {
       { "emote", "conjures a puff of smoke that smells of roasting boar and bows with a flourish. \"Your cheerful orc mage is here!\"" },
       { "say", "Need a spell? Need a portal? Need a laugh? I am your orc, Horde style!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "sets the spellbook down and bows to the ancestors before opening it. \"The clans laughed. The ancestors did not.\"" },
+      { "say", "The spirits gave this orc a gift no one expected, {pal}. I honor it by sharing it.", "TALK" },
+      { "emote", "presses a fist to the heart before every spell. \"For the ancestors, who saw something in me.\"", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -1757,6 +2017,11 @@ RL.RACE_LINES.MAGE.mage = {
       { "emote", "juggles three sparks and one very small bone. \"Mage for hire! Portals, water, and the occasional accidental sheep!\"" },
       { "say", "Need a mage? I trained before things got a little dead! I still have the touch!", "CHEER" },
       { "emote", "makes a spark dance between two bare finger bones, grinning with a jaw hanging loose." },
+    },
+    spiritual = {
+      { "emote", "bows the head over the spellbook in a short prayer to the Shadow. \"I was a mage of Lordaeron once. I am one still, by grace.\"" },
+      { "say", "The plague took my breath, {pal}, but the Shadow left me my spells. I give praise by sharing them.", "TALK" },
+      { "emote", "lets a pale flame burn in a bony palm. \"Every spell is a prayer the Light never heard.\"", "NOD" },
     },
   },
 }
@@ -1792,6 +2057,11 @@ RL.RACE_LINES.MAGE.water = {
       { "say", "Come get it, {pal}! A mage never lets an ally go thirsty, and a troll never lets one go hungry!" },
       { "emote", "juggles conjured rolls, then tosses one high to catch between the tusks. \"Fresh bread! Who wants a bite?\"" },
     },
+    spiritual = {
+      { "emote", "sets the first cup of conjured water at the foot of a small loa shrine. \"For you first, always.\"" },
+      { "say", "Water from nothing, bread from nothing! The loa are generous, {pal}, and so am I." },
+      { "emote", "pours a drop of conjured water on the earth and hums a short song for the loa. \"Now drink, {pal}.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -1824,6 +2094,11 @@ RL.RACE_LINES.MAGE.water = {
       { "emote", "pops a flask open with a thumb and sprays the nearest peon. \"Hah! Too much magic! Drink up, drink up!\"" },
       { "say", "Bread and water from empty air! The ancestors are impressed, and so is my orc stomach!" },
     },
+    spiritual = {
+      { "emote", "pours the first conjured cup onto the red dust. \"For the ancestors, who crossed the desert thirsty.\"" },
+      { "say", "Water in Durotar is a blessing, {pal}. Conjured water is a blessing twice over." },
+      { "emote", "hands out conjured water with a short prayer to the spirits of water. \"Drink, and remember who gave it.\"", "BOW" },
+    },
   },
   Scourge = {
     honorable = {
@@ -1855,6 +2130,11 @@ RL.RACE_LINES.MAGE.water = {
       { "emote", "conjures bread and water with a flourish, then looks briefly wistful. \"On the house! I would join you, but I am dead and my insides are on holiday!\"" },
       { "say", "Eat up, {pal}! I conjure it, you eat it, and I enjoy the smell from a safe distance!", "CHEER" },
       { "emote", "hands out bread and water with a bow that nearly clatters the skull loose.", "BOW" },
+    },
+    spiritual = {
+      { "emote", "conjures a cup of water and sets the first one down for the Shadow. \"I cannot drink it. Someone should be blessed by it.\"" },
+      { "say", "Water and bread for the living, {pal}. I have no use for either, but I praise the Shadow for every cup." },
+      { "emote", "hands out conjured water with a creak and a quiet blessing. \"Drink. Remember the dead who served you.\"", "BOW" },
     },
   },
 }
@@ -1890,6 +2170,11 @@ RL.RACE_LINES.MAGE.portal = {
       { "say", "A magic door! The loa never made one of these, so I take full credit!", "LAUGH" },
       { "emote", "bounces on both big troll toes beside the shimmering door. \"Everybody in! The line starts here and ends somewhere great!\"" },
     },
+    spiritual = {
+      { "emote", "chalks a loa sign beside the portal before stepping back. \"The loa watch every road, even this kind.\"" },
+      { "say", "I asked the loa to bless this doorway, {pal}. They did. Probably." },
+      { "emote", "drums a quick blessing on the staff as the portal swirls open. \"Go with the loa.\"", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -1922,6 +2207,11 @@ RL.RACE_LINES.MAGE.portal = {
       { "emote", "jumps through the portal and back, laughing, tusks intact. \"Still orc-shaped! Come, come! All limbs accounted for!\"" },
       { "say", "Step in, step out, and tell no one in the Horde how scared you were! Ha!" },
     },
+    spiritual = {
+      { "emote", "draws the portal and bows to the four winds. \"Spirits of the air, carry them safely.\"" },
+      { "say", "The ancestors crossed from Draenor through a portal of fire and blood, {pal}. Mine are kinder. Praise be." },
+      { "emote", "presses a palm to the earth as the portal opens, as if asking the ground for leave.", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -1953,6 +2243,11 @@ RL.RACE_LINES.MAGE.portal = {
       { "emote", "spins a hand and a portal pops open with a flourish. \"One portal, coming right up! Mind the gap, and my fingers, they fell off in the plague!\"" },
       { "say", "The portal is open! The trip is quick, and you almost always arrive in one piece! Unlike me, but that is the plague's doing!", "CHEER" },
       { "emote", "bows to the portal like a crypt doorman, skull nodding a beat late.", "BOW" },
+    },
+    spiritual = {
+      { "emote", "traces the sign of the Shadow beside the portal before it opens. \"Carry them safely.\"" },
+      { "say", "Every door between places is a small mercy, {pal}. The Shadow taught me to value mercies." },
+      { "emote", "holds the portal open with both grey hands raised in prayer.", "NOD" },
     },
   },
 }
@@ -1988,6 +2283,11 @@ RL.RACE_LINES.MAGE.intellect = {
       { "say", "A little thinking juice! Drink it up, {pal}, and the spellbooks will finally make sense!" },
       { "emote", "taps %t gently on the brow, blue sparks dancing. \"Smarter already! I can tell! You look very wise, {pal}.\"" },
     },
+    spiritual = {
+      { "emote", "touches two fingers to the brow, then to the juju at the belt. \"Sharp minds are a gift of the loa. Here is yours.\"" },
+      { "say", "The loa love a clever troll. Now they will love you too, {pal}.", "TALK" },
+      { "emote", "taps the brow of %t with a painted fingertip. \"Bright thoughts, blessed by the loa, {pal}. Use them well.\"" },
+    },
   },
   Orc = {
     honorable = {
@@ -2020,6 +2320,11 @@ RL.RACE_LINES.MAGE.intellect = {
       { "emote", "taps a tusk and raises both brows with a grin. \"Think big, think bold, think fast! You can do it!\"" },
       { "say", "Magic for the mind! This orc made a boar disappear last week. Do not ask where it went." },
     },
+    spiritual = {
+      { "emote", "lays a hand on a brow and murmurs to the ancestors. \"Wisdom of the old shamans, light this mind.\"" },
+      { "say", "The ancestors were wise, {pal}. Here is some of their wisdom, for you." },
+      { "emote", "touches two fingers to the brow of %t. \"Clear thoughts, {pal}, blessed by the spirits of my fathers.\"" },
+    },
   },
   Scourge = {
     honorable = {
@@ -2051,6 +2356,11 @@ RL.RACE_LINES.MAGE.intellect = {
       { "emote", "gives %t a joyful tap on the forehead. \"Smart as a spellbook now, {pal}! Do not let it go to your head!\"" },
       { "say", "Mana up, mind up! Any sharper and you will have to join the Royal Apothecary Society!", "LAUGH" },
       { "emote", "sprinkles a bit of arcane glitter on the head and beams, grave dirt falling from the sleeve." },
+    },
+    spiritual = {
+      { "emote", "lays a cold finger on a brow. \"A clear mind, by the Shadow's grace. Mine still works, thank the dark.\"" },
+      { "say", "The Shadow kept my mind when the plague took the rest, {pal}. Here is a share of its gift." },
+      { "emote", "touches the brow of %t with a bony finger. \"Bright thoughts, {pal}, blessed in the dark.\"" },
     },
   },
 }
@@ -2086,6 +2396,11 @@ RL.RACE_LINES.MAGE.orgrimmar = {
       { "say", "To the Valley of Strength and good rum, {pal}! Everyone through!" },
       { "emote", "waves the group toward the portal with a long arm. \"Last one through buys the first rum in Orgrimmar!\"" },
     },
+    spiritual = {
+      { "emote", "opens the way to Orgrimmar and bows toward Sen'jin Village. \"The loa keep our neighbors close.\"" },
+      { "say", "Orgrimmar, {pal}. The Darkspear swore to the Horde, and the loa blessed the oath. Step through." },
+      { "emote", "drums a short blessing on the staff as the red walls of Orgrimmar shimmer beyond the portal.", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -2118,6 +2433,11 @@ RL.RACE_LINES.MAGE.orgrimmar = {
       { "emote", "stamps both feet in a happy rhythm beside the portal. \"Home to the Valley of Honor! Grog is waiting, and so is the dancing!\"" },
       { "say", "Orgrimmar, here we come! Race you to the boar! Lok'tar!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "opens the way to Orgrimmar and bows toward the Valley of Wisdom. \"The ancestors keep the Warchief's city.\"" },
+      { "say", "Orgrimmar, {pal}. Raised out of the red rock with the blessing of the earth spirits. Step through." },
+      { "emote", "salutes the shimmering walls of Orgrimmar beyond the portal. \"Home of the clans. Praise be.\"", "SALUTE" },
+    },
   },
   Scourge = {
     honorable = {
@@ -2149,6 +2469,11 @@ RL.RACE_LINES.MAGE.orgrimmar = {
       { "emote", "conjures a portal glowing the deep red of Durotar. \"Next stop, Orgrimmar! The orcs shout so loud, I almost feel a pulse again!\"" },
       { "say", "To Orgrimmar! Give the Warchief a wave for me, and mind the grunts, they hug like they have never smelled a corpse and I am fond of them anyway!", "WAVE" },
       { "emote", "waves everyone into the portal with a bony hand. \"Lok'tar, everybody! I am practising!\"" },
+    },
+    spiritual = {
+      { "emote", "opens the way to Orgrimmar and bows to the warm red walls beyond. \"The Shadow keeps our allies too.\"" },
+      { "say", "Orgrimmar, {pal}. The orcs took us in when no one else would. I pray for them often." },
+      { "emote", "murmurs a prayer to the Shadow as the portal to Orgrimmar blooms open.", "NOD" },
     },
   },
 }
@@ -2184,6 +2509,11 @@ RL.RACE_LINES.MAGE.undercity = {
       { "say", "Down we go, {pal}! The Forsaken make wonderful hosts, as long as you do not stare at the stitches!" },
       { "emote", "waves a hand in front of the nose and chuckles. \"Bring a ripe jungle fruit to hide the smell! Come on through!\"" },
     },
+    spiritual = {
+      { "emote", "opens the way to the Undercity and leaves a small offering at its edge. \"For Bwonsamdi. He has many friends there.\"" },
+      { "say", "The Undercity, {pal}. Bwonsamdi keeps the dead, and the loa keep us. Step through without fear." },
+      { "emote", "bows to the green glow beyond the portal. \"Even the restless dead deserve a blessing.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -2216,6 +2546,11 @@ RL.RACE_LINES.MAGE.undercity = {
       { "emote", "pretends to hold the breath as the green swirl begins. \"Down to the Dark Lady's halls! Wave at the bats for the Horde!\"" },
       { "say", "Undercity! Dead or alive, everyone laughs at orc jokes eventually!" },
     },
+    spiritual = {
+      { "emote", "opens the way to the Undercity and pours a drop of grog at its edge. \"For the restless dead below.\"" },
+      { "say", "The Undercity, {pal}. Even there the ancestors can find you. Step through without fear." },
+      { "emote", "murmurs a short prayer to the ancestors as the green portal opens.", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -2247,6 +2582,11 @@ RL.RACE_LINES.MAGE.undercity = {
       { "emote", "spins up a green portal and spreads both arms. \"To the Undercity, {pal}! Lovely canals, wonderful bats, and a smell you will never forget!\"" },
       { "say", "Back to the Undercity, to the sludge canals! There is nothing like a green sunrise to start the day!", "CHEER" },
       { "emote", "sweeps a bony hand toward the green glow of the Undercity like a tour guide.", "BOW" },
+    },
+    spiritual = {
+      { "emote", "opens the way to the Undercity and bows the head. \"Home, where the Shadow keeps us.\"" },
+      { "say", "The Undercity, {pal}. The Dark Lady's halls, and the Forgotten Shadow's chapels. Step through, and be blessed." },
+      { "emote", "bows deep to the green glow beyond the portal. \"Praise the Shadow. Our city waits.\"", "BOW" },
     },
   },
 }
@@ -2282,6 +2622,11 @@ RL.RACE_LINES.MAGE.thunderbluff = {
       { "say", "Up and away to the mesas! Trolls and tauren have always shared a good fire!" },
       { "emote", "grins at the portal and does a little hop. \"Do not look down from the rope bridges! I have climbed jungle trees taller, but do not tell!\"" },
     },
+    spiritual = {
+      { "emote", "opens the way to Thunder Bluff and lifts a hand to the high mesas. \"The loa and the Earth Mother are old friends.\"" },
+      { "say", "Thunder Bluff, {pal}! Good grass, high winds, and gentle folk. The loa bless the road there." },
+      { "emote", "hums a song for the loa as the portal to Thunder Bluff blooms open.", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -2314,6 +2659,11 @@ RL.RACE_LINES.MAGE.thunderbluff = {
       { "emote", "rocks to the beat of a distant kodo drum. \"The tauren know a feast when they see one! Step through, step through!\"" },
       { "say", "Up the mesa we go! Mind the heights. This orc once dropped a boar leg from up there." },
     },
+    spiritual = {
+      { "emote", "opens the way to Thunder Bluff and lifts a hand to the wind. \"The spirits of the air are strong up there.\"" },
+      { "say", "Thunder Bluff, {pal}. The tauren honor their ancestors as we honor ours. You will be welcome." },
+      { "emote", "bows to the high mesas beyond the portal. \"Kin of the Horde, and kin of the spirits.\"", "BOW" },
+    },
   },
   Scourge = {
     honorable = {
@@ -2345,6 +2695,11 @@ RL.RACE_LINES.MAGE.thunderbluff = {
       { "emote", "conjures a portal as green as Mulgore, waving at the bridges beyond. \"Thunder Bluff! The tauren are the kindest hosts, and they never once mention the smell of the grave!\"" },
       { "say", "Up to the bluff, {pal}! If anyone falls off a rope bridge, I promise it will be funny!", "LAUGH" },
       { "emote", "tips an imaginary hat to the sky and waves everyone toward the portal, jaw clacking a cheery tune." },
+    },
+    spiritual = {
+      { "emote", "opens the way to Thunder Bluff and shades the empty eyes from the sun beyond. \"Even there, the Shadow follows.\"" },
+      { "say", "Thunder Bluff, {pal}. The tauren pray to their Earth Mother. I pray the sun is kind to my skin." },
+      { "emote", "murmurs a blessing as the bright portal to Thunder Bluff opens.", "NOD" },
     },
   },
 }
@@ -2383,6 +2738,11 @@ RL.RACE_LINES.WARLOCK.summon = {
       { "say", "Anyone free to click? I promise no offering to the loa! Mostly no offering!", "LAUGH" },
       { "emote", "waves toward the swirling circle and calls to %t. \"Come on over, {pal}! Your ride is here, and it is shiny!\"" },
     },
+    spiritual = {
+      { "emote", "sets a little rum and a fish at the edge of the ritual circle. \"For the loa, so they let our friend pass.\"" },
+      { "say", "The demons do the pulling, {pal}, but I ask the loa to watch over whoever comes through." },
+      { "emote", "lifts the juju over the circle as %t is drawn through it. \"The loa brought you safely, {pal}. Praise them.\"", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -2415,6 +2775,11 @@ RL.RACE_LINES.WARLOCK.summon = {
       { "emote", "bounces on the toes beside the ritual circle, tusks bobbing. \"Two clickers, any two! Orc warlock service, free of charge!\"" },
       { "say", "Summoning! Click it! It is like a wolf ride, but with more screaming!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "kneels by the ritual circle and asks the ancestors to forgive it. \"This one is for the Horde. Bring our friend safely.\"" },
+      { "say", "The old Horde used these arts for blood, {pal}. I use them to bring a friend home, and pray over every word." },
+      { "emote", "lifts both hands as %t is drawn through the circle. \"The ancestors watched you come, {pal}. Welcome.\"", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -2446,6 +2811,11 @@ RL.RACE_LINES.WARLOCK.summon = {
       { "emote", "claps and beckons %t into the swirl. \"Summoning, summoning! Click the stone, {pal}, and I promise it only tickles!\"" },
       { "say", "Two more hands on the stone, please! Hauling folks out of the grave is my specialty!", "CHEER" },
       { "emote", "swirls a hand through the green fire, humming a funeral tune cheerfully." },
+    },
+    spiritual = {
+      { "emote", "kneels at the ritual circle and prays to the Shadow. \"Bring our friend through the dark, and safely.\"" },
+      { "say", "The Shadow knows every dark road, {pal}. I ask it to guide whoever walks this one." },
+      { "emote", "lifts both hands over the circle as %t comes through. \"The Shadow brought you, {pal}. Praise it.\"", "NOD" },
     },
   },
 }
@@ -2481,6 +2851,11 @@ RL.RACE_LINES.WARLOCK.healthstone = {
       { "say", "Take one, {pal}! The loa said I might, and then the loa went quiet, so I assume that is a blessing!" },
       { "emote", "tosses a green stone to an ally and laughs. \"Catch! It fixes a scrape almost as fast as troll blood!\"" },
     },
+    spiritual = {
+      { "emote", "blesses each Healthstone with a dab of shrine paint before handing it out. \"The loa approved. Mostly.\"" },
+      { "say", "A stone full of life, {pal}. I asked Bwonsamdi first. He said he will collect later." },
+      { "emote", "holds up the glowing green stone to the sky. \"Loa, forgive where this came from, and bless who carries it.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -2513,6 +2888,11 @@ RL.RACE_LINES.WARLOCK.healthstone = {
       { "emote", "bows and presents the stone like a prize boar leg. \"One green rock for every orc! Stay healthy and keep laughing!\"" },
       { "say", "Not even a Frostwolf would chew it. But it heals better than boar stew!" },
     },
+    spiritual = {
+      { "emote", "blesses each Healthstone with a pinch of red dust. \"The earth spirits will steady whoever holds it.\"" },
+      { "say", "The ancestors would not like how I make these, {pal}. They would like them saving your life." },
+      { "emote", "hands out the glowing stones with a short prayer for each.", "BOW" },
+    },
   },
   Scourge = {
     honorable = {
@@ -2544,6 +2924,11 @@ RL.RACE_LINES.WARLOCK.healthstone = {
       { "emote", "juggles a glowing stone, then tosses it up. \"Healthstone! Fresh from the grave! Well, from someone, and it works!\"" },
       { "say", "Have a healthstone, {pal}! The life in it is slightly used, like everything about me, and good as new!", "CHEER" },
       { "emote", "hands out glowing stones like an Undercity baker with fresh rolls, rot and all." },
+    },
+    spiritual = {
+      { "emote", "blesses each Healthstone with a whispered word to the Shadow. \"May it mend the flesh I no longer have.\"" },
+      { "say", "Healing in a stone, {pal}. I cannot use it, but I pray over every one I make." },
+      { "emote", "hands out the glowing stones with a creaking bow. \"From the dead, for the living. The Shadow approves.\"", "BOW" },
     },
   },
 }
@@ -2579,6 +2964,11 @@ RL.RACE_LINES.WARLOCK.soulstone = {
       { "say", "If you fall, I will pull you right back up, and the loa can wait! That is what friends are for!" },
       { "emote", "ties a faint glowing thread to %t and tugs gently. \"All tied up, {pal}! Do not wander off to meet the loa without telling me!\"" },
     },
+    spiritual = {
+      { "emote", "wraps the Soulstone in a strip of blessed cloth before binding it. \"Bwonsamdi, keep your hands off this one.\"" },
+      { "say", "I bargain with demons, {pal}, but I pray to the loa. The prayer is the part that keeps your soul safe." },
+      { "emote", "presses the Soulstone into the hands of %t. \"If you fall, the loa will hand you back, {pal}. I asked nicely.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -2611,6 +3001,11 @@ RL.RACE_LINES.WARLOCK.soulstone = {
       { "emote", "tosses the stone from hand to hand with a gleeful whoop. \"Soul in a rock! It gets you out of death like an orc out of a bath!\"" },
       { "say", "If you fall, the stone says up! The ancestors say it is bossy!" },
     },
+    spiritual = {
+      { "emote", "holds the Soulstone up to the sky. \"Ancestors, guard this soul until it is needed.\"" },
+      { "say", "Soul magic shamed the old clans, {pal}. I use it to keep the clans alive. I pray it is enough." },
+      { "emote", "presses the Soulstone into the hands of %t. \"Your soul is kept, {pal}, and the ancestors will see it home.\"", "BOW" },
+    },
   },
   Scourge = {
     honorable = {
@@ -2642,6 +3037,11 @@ RL.RACE_LINES.WARLOCK.soulstone = {
       { "emote", "taps the stone to %t's head with a cheerful pop. \"There! One soul, bound and ready! Dying is so much easier with a spare! Trust me, I am a professional corpse!\"" },
       { "say", "Soul bound! I know a fair bit about coming back from the grave, and it is far more diverting with a stone!", "LAUGH" },
       { "emote", "polishes the stone on a ragged burial-shroud sleeve and beams at its glow." },
+    },
+    spiritual = {
+      { "emote", "holds the Soulstone up to the dark and murmurs a prayer. \"Keep this soul, Shadow, as you kept mine.\"" },
+      { "say", "I know what it is to lose a soul, {pal}. The Shadow returned mine. I will not let yours wander." },
+      { "emote", "presses the Soulstone into the hands of %t. \"Your soul is kept, {pal}, in the Shadow's keeping.\"", "BOW" },
     },
   },
 }
@@ -2677,6 +3077,11 @@ RL.RACE_LINES.WARLOCK.demons = {
       { "say", "The loa say demons have bad manners. I say they are good company, if you feed them!" },
       { "emote", "shoos a snarling shape and ruffles the crest. \"Behave, now! The nice troll is only borrowing you!\"" },
     },
+    spiritual = {
+      { "emote", "sprinkles shrine ash over the summoning circle. \"Loa, forgive me this company. It serves the Darkspear.\"" },
+      { "say", "A demon is a loa with no manners and no shrine, {pal}. I keep it on a short chain and pray for patience." },
+      { "emote", "bows to the loa before every summoning, and glares at the demon after.", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -2709,6 +3114,11 @@ RL.RACE_LINES.WARLOCK.demons = {
       { "emote", "pats a demon's invisible head and chuckles. \"They bite, they burn, and they never beg for the last of the boar!\"" },
       { "say", "Ooh, a demon! Do not tell the Warchief this orc is enjoying it." },
     },
+    spiritual = {
+      { "emote", "kneels before every summoning and touches the earth. \"Ancestors, forgive me. It is for the Horde this time.\"" },
+      { "say", "The Shadow Council chained the clans to demons, {pal}. I chain the demons to the clans. I pray that is better." },
+      { "emote", "binds the demon with a prayer to the spirits, and keeps an eye on it.", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -2740,6 +3150,11 @@ RL.RACE_LINES.WARLOCK.demons = {
       { "emote", "pats a snarling demon on the head as if it were a puppy. \"Meet my companion! It is only a little bit cursed, and a little bit dead, like me!\"" },
       { "say", "Demons! Bad manners, worse breath, excellent company, and they never ask what is in the Apothecarium pantry!", "LAUGH" },
       { "emote", "introduces everybody to the demon with a flourish and a gentle bow, the jaw clicking.", "BOW" },
+    },
+    spiritual = {
+      { "emote", "bows the head before every summoning. \"Forgotten Shadow, these are tools, not gods.\"" },
+      { "say", "The Lich King made me a slave, {pal}. I bind demons, but I bow only to the Shadow." },
+      { "emote", "binds the demon with a dry prayer and a firmer chain.", "NOD" },
     },
   },
 }
@@ -2775,6 +3190,11 @@ RL.RACE_LINES.WARLOCK.imp = {
       { "say", "Hir'eek, you have competition for most annoying flyer, and you are a bat!" },
       { "emote", "catches a tiny firebolt in a palm and tosses it back. \"Good shot, little one! Do that to Hakkar's cult next time!\"" },
     },
+    spiritual = {
+      { "emote", "summons an imp and dabs a loa sign on its forehead. \"Now behave. They are watching.\"" },
+      { "say", "The imp asked if it could have a shrine too. I said yes, a very small one, under my boot.", "LAUGH" },
+      { "emote", "offers the imp a single fruit from the loa's basket, then snatches it back when it sneers." },
+    },
   },
   Orc = {
     honorable = {
@@ -2807,6 +3227,11 @@ RL.RACE_LINES.WARLOCK.imp = {
       { "emote", "ducks as the imp flings a flame past the orcish ear. \"Careful, tiny pest! Orc ears are for hearing, not roasting!\"" },
       { "say", "Imp! Go on, shout something rude about the Alliance! Lok'tar!" },
     },
+    spiritual = {
+      { "emote", "summons the imp and gives it a stern look. \"The ancestors are watching. Behave.\"" },
+      { "say", "An imp, {pal}! It mocks the spirits and burns my boots. I pray for patience every day.", "LAUGH" },
+      { "emote", "lets the imp sit on a shoulder and murmurs a short prayer for the fire it carries." },
+    },
   },
   Scourge = {
     honorable = {
@@ -2838,6 +3263,11 @@ RL.RACE_LINES.WARLOCK.imp = {
       { "emote", "summons a squealing imp that lands on a shoulder and cackles. \"My imp! It insults everyone, including my jaw, and I find it adorable!\"" },
       { "say", "Meet the imp! Do not mind the fire, it only burns the things it likes, and I am rather well done already!", "LAUGH" },
       { "emote", "scratches the imp behind the horns and gets bitten on a finger bone, laughing." },
+    },
+    spiritual = {
+      { "emote", "summons the imp and glares at it with empty sockets. \"Even you are seen by the Shadow. Behave.\"" },
+      { "say", "An imp, {pal}. It mocks my prayers and sets fire to my robes. The Shadow is testing me.", "LAUGH" },
+      { "emote", "lets the imp perch on a bony shoulder and murmurs a prayer for patience." },
     },
   },
 }
@@ -2873,6 +3303,11 @@ RL.RACE_LINES.WARLOCK.voidwalker = {
       { "say", "Even the loa could not hold a door like this fellow! Do not worry, {pal}, it is gentle! Mostly!" },
       { "emote", "stands on tiptoe to pat the void shape on the head. \"Good lad! Take a hit for the Darkspear!\"" },
     },
+    spiritual = {
+      { "emote", "lays a blessed charm on the voidwalker's chain. \"Guard us well, big one. The loa will not forget.\"" },
+      { "say", "Even this sad giant needs something to believe in, {pal}. I told it about the loa. It did not blink." },
+      { "emote", "bows to the loa as the voidwalker rises. \"May it shield the Darkspear, and no one else.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -2905,6 +3340,11 @@ RL.RACE_LINES.WARLOCK.voidwalker = {
       { "emote", "tries to hug the voidwalker and gets a very flat stare. \"Do not worry, big fellow. You get the first slice of Horde boar.\"" },
       { "say", "A mountain with chains! The Alliance will bounce right off!" },
     },
+    spiritual = {
+      { "emote", "calls up the voidwalker and bows to the ancestors. \"Let it shield the clans, and nothing more.\"" },
+      { "say", "A creature of the void, {pal}, guarding an orc who prays to the ancestors. The world is strange." },
+      { "emote", "lays a hand on the voidwalker's chain. \"Serve the Horde well.\"", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -2936,6 +3376,11 @@ RL.RACE_LINES.WARLOCK.voidwalker = {
       { "emote", "pats the voidwalker on the arm with a bony hand, which echoes. \"Here is my big, sad, lovable companion! We are both a little hollow on the inside, and both once bound!\"" },
       { "say", "Voidwalker! It cannot speak, but it has the best listening face I have met since Deathknell!", "CHEER" },
       { "emote", "stands on tiptoe to straighten the voidwalker's chains with a fond smile." },
+    },
+    spiritual = {
+      { "emote", "calls up the voidwalker and bows to it, one dark thing to another. \"Guard us, and the Shadow will keep you.\"" },
+      { "say", "The voidwalker is the closest thing to the Shadow I can summon, {pal}. I treat it with respect." },
+      { "emote", "lays a hand on the voidwalker's chain and murmurs a blessing.", "NOD" },
     },
   },
 }
@@ -2971,6 +3416,11 @@ RL.RACE_LINES.WARLOCK.succubus = {
       { "say", "She is cheeky, she is cruel and she is fabulous! Even the loa blushed, and that never happens!" },
       { "emote", "sidesteps a swing of the demon's whip and chuckles. \"Careful with that, dear! Hir'eek the bat flies slower than that whip!\"" },
     },
+    spiritual = {
+      { "emote", "wags a finger at the succubus. \"Not near the shrine. The loa have standards.\"", "NO" },
+      { "say", "I asked the loa to bless the succubus, {pal}. They laughed for an hour." },
+      { "emote", "hangs a juju round the succubus's whip and smiles sweetly. \"There. Now you are blessed too.\"" },
+    },
   },
   Orc = {
     honorable = {
@@ -3003,6 +3453,11 @@ RL.RACE_LINES.WARLOCK.succubus = {
       { "emote", "flinches as the whip cracks near the orcish ear and cheers anyway. \"Whoo! Orc ears are tough, girl! Now go be mean to the Alliance!\"" },
       { "say", "She winks, she lashes, she dances! The most cheerful torment in Durotar!" },
     },
+    spiritual = {
+      { "emote", "wags a finger at the succubus. \"Not in front of the ancestors.\"", "NO" },
+      { "say", "The ancestors are blushing, {pal}. I asked them to look away for this one." },
+      { "emote", "summons the succubus and mutters a prayer for patience under the breath." },
+    },
   },
   Scourge = {
     honorable = {
@@ -3034,6 +3489,11 @@ RL.RACE_LINES.WARLOCK.succubus = {
       { "emote", "summons the succubus and bows with a very formal flourish. \"Meet my lovely succubus! It says I am charming, for a corpse, which proves how strong its magic is!\"" },
       { "say", "She whips, I laugh! It is the healthiest relationship I have had since the plague!", "LAUGH" },
       { "emote", "fans the face with a bony hand as the succubus sashays by, grinning." },
+    },
+    spiritual = {
+      { "emote", "shakes the head at the succubus. \"Not in front of the Shadow.\"", "NO" },
+      { "say", "The succubus asked about my faith, {pal}. I told her the Shadow does not blush. She was disappointed." },
+      { "emote", "summons the succubus and mutters a short prayer for the Alliance's dignity." },
     },
   },
 }
@@ -3069,6 +3529,11 @@ RL.RACE_LINES.WARLOCK.felhunter = {
       { "say", "It sniffs out mages like a raptor sniffs out dinner! Good boy!" },
       { "emote", "tosses a raptor bone and the hound snaps it from the air. \"Good catch! Now go eat a spell!\"" },
     },
+    spiritual = {
+      { "emote", "summons the felhunter and points it far away from the loa shrine. \"Eat their magic. Not ours.\"" },
+      { "say", "A good hound sniffs out curses, {pal}. Gonk would be proud of this one. A little." },
+      { "emote", "scratches the felhunter's ridges and murmurs a blessing. \"Hunt well, and the loa will smile.\"", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -3101,6 +3566,11 @@ RL.RACE_LINES.WARLOCK.felhunter = {
       { "emote", "tosses a scrap of boar, and the felhunter swallows it, tentacles and all. \"Hah! Not the dinner, boy! The Alliance casters!\"" },
       { "say", "Sniff, sniff, sniff! Any Alliance casters about? Find them for the Horde!" },
     },
+    spiritual = {
+      { "emote", "summons the felhunter and points it at the enemy casters. \"Hunt the dark arts. The spirits will be grateful.\"" },
+      { "say", "A felhunter devours fel magic, {pal}. Even the ancestors would approve of that hunger." },
+      { "emote", "pats the felhunter's head and murmurs a blessing. \"Good hound. For the clans.\"", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -3132,6 +3602,11 @@ RL.RACE_LINES.WARLOCK.felhunter = {
       { "emote", "summons a felhunter, which snuffles and wiggles like a tentacled puppy. \"Who is a good hound? You are! You eat spells like a champion, and the Scarlets' most of all!\"" },
       { "say", "This is my felhunter! It only eats magic, so the Apothecaries and their plagues are perfectly safe!", "LAUGH" },
       { "emote", "throws a ball of arcane energy with a bony arm and watches the felhunter bound after it." },
+    },
+    spiritual = {
+      { "emote", "summons the felhunter and points it at the enemy casters. \"Hunt the false Light, and leave the Shadow be.\"" },
+      { "say", "A felhunter eats magic, {pal}. It sniffs at my prayers and slinks away. The Shadow is not food." },
+      { "emote", "pats the felhunter's ridged head. \"Good hound. Hunt for the Dark Lady.\"", "NOD" },
     },
   },
 }
@@ -3167,6 +3642,11 @@ RL.RACE_LINES.WARLOCK.sacrifice = {
       { "say", "A hearty meal for my mojo! Thank you, demon, and sorry about the bargain!" },
       { "emote", "flexes both arms as dark power swirls around them. \"Ha ha! Look at those muscles! Even Bwonsamdi is jealous!\"" },
     },
+    spiritual = {
+      { "emote", "gives the demon a last offering of shrine fruit before the sacrifice. \"Go to whoever takes demons. Not Bwonsamdi.\"" },
+      { "say", "Every sacrifice belongs to the loa in the end, {pal}. I only borrow the power until they ask for it." },
+      { "emote", "bows to the loa as the demon's power floods in. \"Bless this strength, and let it serve the Darkspear.\"", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -3199,6 +3679,11 @@ RL.RACE_LINES.WARLOCK.sacrifice = {
       { "emote", "flexes with newfound power, tusks quivering. \"Whoa! That tingles! Poor demon, but oh, the muscles!\"" },
       { "say", "Out goes the minion, in comes the power! Hah! The ancestors would roar!" },
     },
+    spiritual = {
+      { "emote", "bows to the ancestors, then opens both hands as the demon unravels. \"Its strength is ours now. Forgive the cost.\"" },
+      { "say", "Grom gave his life to free us of the demons, {pal}. I give a demon's life to serve the Horde. The ancestors understand." },
+      { "emote", "lifts the eyes skyward as the demon's power rushes in. \"Let it serve, and never rule.\"" },
+    },
   },
   Scourge = {
     honorable = {
@@ -3230,6 +3715,11 @@ RL.RACE_LINES.WARLOCK.sacrifice = {
       { "emote", "gives the demon a final pat, then a tearful wave as it burns away. \"Farewell, old companion! You gave me everything, and I will treasure it until I am a pile of bones!\"" },
       { "say", "Sacrificed! Do not worry, it was thrilled, mostly! Look how powerful this corpse is now!", "CHEER" },
       { "emote", "dabs imaginary tears from empty eye sockets, then beams at the new power." },
+    },
+    spiritual = {
+      { "emote", "lays a hand on the demon's brow and speaks a dry prayer of release. \"Into the Shadow with you.\"" },
+      { "say", "Every sacrifice feeds the Shadow, {pal}. I only take the strength left behind." },
+      { "emote", "bows the head as the demon's power fills the hollow chest. \"Praise the Shadow. It gives, even now.\"" },
     },
   },
 }
@@ -3268,6 +3758,11 @@ RL.RACE_LINES.PRIEST.fortitude = {
       { "say", "A little extra toughness for the road, {pal}! The loa say you will need it!" },
       { "emote", "pats %t on the chest, light spreading outward. \"Strong as a Darkspear! Go on, do something dangerous!\"" },
     },
+    spiritual = {
+      { "emote", "dabs shrine paint on a brow and murmurs to the loa. \"Strong as the jungle trees, by the loa's blessing.\"" },
+      { "say", "Fortitude, {pal}! The loa are generous to those who give praise. Today I give it for you." },
+      { "emote", "lays a hand on the chest of %t and sings a short loa hymn. \"Hale and blessed, {pal}.\"", "BOW" },
+    },
   },
   Scourge = {
     honorable = {
@@ -3299,6 +3794,11 @@ RL.RACE_LINES.PRIEST.fortitude = {
       { "emote", "gives %t a hearty pat that rattles a few teeth loose. \"Fortitude! Stout as the dead, only with more blood!\"" },
       { "say", "Tough as old bone, {pal}! You will be sturdier than me, which, to be fair, is only a matter of a heartbeat!", "CHEER" },
       { "emote", "sprinkles a dash of grave dust in blessing, grinning." },
+    },
+    spiritual = {
+      { "emote", "lays a cold hand on a shoulder and murmurs to the Forgotten Shadow. \"Strength for the flesh, by the Shadow's grace.\"" },
+      { "say", "The Shadow gave me back a will, {pal}. It can give you back some stamina." },
+      { "emote", "traces the sign of the Shadow on the brow of %t. \"Hale and kept, {pal}. Praise the dark.\"", "BOW" },
     },
   },
 }
@@ -3334,6 +3834,11 @@ RL.RACE_LINES.PRIEST.shield = {
       { "say", "Bubble up, {pal}! Do not pop it before the enemy does!" },
       { "emote", "pats the air around %t and a golden glow springs up. \"Safe and sound! Now go be brave like a Darkspear!\"" },
     },
+    spiritual = {
+      { "emote", "throws up a shield and calls to the loa in one breath. \"Guard this one!\"" },
+      { "say", "The loa shield the faithful, {pal}! I just make the shield glow!", "TALKEX" },
+      { "emote", "throws a shimmering ward over %t and slaps the juju at the belt. \"The loa have you now, {pal}!\"" },
+    },
   },
   Scourge = {
     honorable = {
@@ -3365,6 +3870,11 @@ RL.RACE_LINES.PRIEST.shield = {
       { "emote", "blows a bubble of light over %t, grinning like a child. \"Shielded! Go be brave, {pal}! I am too dead to worry!\"" },
       { "say", "A bubble for you! I have always wanted one, but my rotten skin keeps popping them!", "LAUGH" },
       { "emote", "taps the shield with a fingertip, pleased as a gravedigger at a funeral." },
+    },
+    spiritual = {
+      { "emote", "throws up a dark-edged shield with a dry prayer. \"The Shadow guards its own!\"" },
+      { "say", "The Light would not shield the dead, {pal}. The Shadow shields anyone I ask it to!", "TALKEX" },
+      { "emote", "flings a shimmering ward over %t. \"The Shadow has you, {pal}! Fight on!\"" },
     },
   },
 }
@@ -3400,6 +3910,11 @@ RL.RACE_LINES.PRIEST.resurrect = {
       { "say", "Dead again? Bwonsamdi is going to start charging rent! Come on, up, up!" },
       { "emote", "claps both hands over %t and beams. \"Welcome back, {pal}! Bwonsamdi sends regards, and wants those bones back.\"" },
     },
+    spiritual = {
+      { "emote", "kneels and sings to Bwonsamdi over the fallen. \"Not this one. Not yet. I will bring you rum.\"" },
+      { "say", "Bwonsamdi keeps the dead, {pal}, but he can be persuaded. I always bring something to persuade him." },
+      { "emote", "pulls %t up by both hands and lifts them toward the sky. \"Bwonsamdi let you go, {pal}! Praise the loa!\"", "THANK" },
+    },
   },
   Scourge = {
     honorable = {
@@ -3431,6 +3946,11 @@ RL.RACE_LINES.PRIEST.resurrect = {
       { "emote", "claps once and beams at the fallen. \"Rise and shine, %t! I rose from the grave myself, and look how well it turned out!\"" },
       { "say", "Back to the living, {pal}! It is far better than the alternative, and I speak from experience!", "CHEER" },
       { "emote", "shakes the fallen by the shoulder with a bony hand and hums a Brill tavern song until they stir." },
+    },
+    spiritual = {
+      { "emote", "kneels by the fallen and prays to the Forgotten Shadow. \"Send them back. The grave can wait.\"" },
+      { "say", "I know the dark beyond death, {pal}. The Shadow will not keep you there. I asked it nicely." },
+      { "emote", "pulls %t up by both hands. \"The Shadow let you go, {pal}! Praise it!\"", "THANK" },
     },
   },
 }
@@ -3466,6 +3986,11 @@ RL.RACE_LINES.PRIEST.prayers = {
       { "say", "A song, a prayer, a little dance. The Darkspear do not skimp on blessings, {pal}!", "DANCE" },
       { "emote", "tosses a handful of glowing voodoo dust to the crowd. \"Free blessings! Get them while they are warm!\"" },
     },
+    spiritual = {
+      { "emote", "kneels before a small loa shrine and lays out fruit, fish and a cup of rum. \"Hear me, loa. I pray for this company.\"" },
+      { "say", "Troll priests serve the loa, {pal}. The prayers are the same. The offerings are tastier." },
+      { "emote", "drums softly on the shrine and murmurs prayers to each loa in turn.", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -3497,6 +4022,11 @@ RL.RACE_LINES.PRIEST.prayers = {
       { "emote", "folds the hands piously, then peeks one eye open to check who is watching. \"Blessings for all! I have had practice in the Forgotten Shadow, and it is quite friendly!\"" },
       { "say", "Pray with me, {pal}! The Light may sting, but the shadow is warm and listens to everybody!", "CHEER" },
       { "emote", "hums a hymn so cheerfully off-key every Undercity bat sings along." },
+    },
+    spiritual = {
+      { "emote", "kneels in the dark and murmurs the old prayers of the Forgotten Shadow, the ones the Light never answered." },
+      { "say", "The Shadow hears every prayer the Light ignored, {pal}. That is why I serve it." },
+      { "emote", "bows the head in prayer, a hand pressed to a heart that no longer beats. \"Ask, and the Shadow gives.\"", "NOD" },
     },
   },
 }
@@ -3532,6 +4062,11 @@ RL.RACE_LINES.PRIEST.spirit = {
       { "say", "Feeling low? Not for long, {pal}! A troll's blessing lifts a mood like a bat takes flight!" },
       { "emote", "taps the forehead of %t and a glow spreads. \"There! A bit brighter already, {pal}! Hir'eek flies in your honor!\"" },
     },
+    spiritual = {
+      { "emote", "sings a bright loa song, and the spirits of the company lift with it. \"Hear that? The loa are glad.\"" },
+      { "say", "A lifted spirit is the loa's favorite offering, {pal}. Here is one for you." },
+      { "emote", "lays a painted hand on the heart of %t. \"The loa lift you up, {pal}! Feel it!\"", "CHEER" },
+    },
   },
   Scourge = {
     honorable = {
@@ -3563,6 +4098,11 @@ RL.RACE_LINES.PRIEST.spirit = {
       { "emote", "beams at %t and gives a spirited fist bump. \"Spirit up, {pal}! If the dead can have it, so can you!\"" },
       { "say", "Feeling better? That is the Forgotten Shadow talking! Do not worry, it is polite for a dead thing!", "LAUGH" },
       { "emote", "bumps knuckles with a bony fist and clatters happily." },
+    },
+    spiritual = {
+      { "emote", "sings a low, rasping hymn of the Shadow, and the spirits of the company lift with it. \"Even the dead can sing.\"" },
+      { "say", "A lifted spirit, {pal}. The Shadow lifted mine when the Light let it fall." },
+      { "emote", "lays a cold hand on the heart of %t. \"The Shadow lifts you, {pal}. Feel it.\"", "CHEER" },
     },
   },
 }
@@ -3598,6 +4138,11 @@ RL.RACE_LINES.PRIEST.shadowprot = {
       { "say", "Shadow magic, go away! A troll says so! A troll with a very big stick!" },
       { "emote", "tucks a tiny spider charm into the belt of %t. \"From Shadra herself! Well, near enough, {pal}!\"" },
     },
+    spiritual = {
+      { "emote", "traces a loa ward in ash over the company. \"Shadra knows the dark. She will not let it bite you.\"" },
+      { "say", "The loa have seen every shadow, {pal}. They will not let one curse touch you." },
+      { "emote", "dabs a ward of shrine ash on the brow of %t. \"Kept from the dark, {pal}, by every loa I know.\"" },
+    },
   },
   Scourge = {
     honorable = {
@@ -3629,6 +4174,11 @@ RL.RACE_LINES.PRIEST.shadowprot = {
       { "emote", "drapes a shimmering ward around %t like a cloak. \"Shadow ward! The dark is only a very large, very shy corpse!\"" },
       { "say", "Warded against shadow! I would know, I live in the Undercity, and the neighbours are charming!", "CHEER" },
       { "emote", "pats the ward into place like tucking a corpse into a coffin." },
+    },
+    spiritual = {
+      { "emote", "traces the sign of the Shadow over the company. \"The Shadow knows its own. It will not harm you.\"" },
+      { "say", "Who better to ward you from shadow than one who prays to it, {pal}?" },
+      { "emote", "lays a hand on the brow of %t and murmurs a dark ward. \"The Shadow passes over you, {pal}.\"" },
     },
   },
 }
@@ -3664,6 +4214,11 @@ RL.RACE_LINES.PRIEST.fearward = {
       { "say", "Go on and be brave, {pal}! I have your back, and the loa have your front!" },
       { "emote", "pats the arm of %t and the ward sparkles. \"Fearless! Now go and smack that thing like a Darkspear berserker!\"" },
     },
+    spiritual = {
+      { "emote", "lifts the juju high and calls on the loa for courage. \"No fear today!\"" },
+      { "say", "Fear belongs to those without loa, {pal}. You have mine now." },
+      { "emote", "taps the chest of %t with the juju. \"The loa stand behind you, {pal}. Nothing will make you run.\"", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -3695,6 +4250,11 @@ RL.RACE_LINES.PRIEST.fearward = {
       { "emote", "gives %t a big fearless thumbs up and a grin. \"Fear Ward on! Nothing can frighten you now, not even a Forsaken, and I have been practising!\"" },
       { "say", "Ward up! Even the Will of the Forsaken would be proud!", "CHEER" },
       { "emote", "wiggles bony fingers in a mock-scary way, then sets the ward with a wink." },
+    },
+    spiritual = {
+      { "emote", "lifts a bony hand in blessing. \"We fear nothing now. The Shadow taught us that.\"" },
+      { "say", "Will of the Forsaken, {pal}, and the Shadow's blessing on top. Fear has no hold on us." },
+      { "emote", "taps the brow of %t with a cold finger. \"No fear, {pal}. The Shadow stands behind you.\"", "NOD" },
     },
   },
 }
@@ -3733,6 +4293,11 @@ RL.RACE_LINES.DRUID.mark = {
       { "emote", "taps a glowing paw print onto %t, chuckling. \"Now you smell like Mulgore after the rain! Everyone will want to stand near you!\"" },
       { "say", "A little bark on the skin, a little leaf on the soul! The Earth Mother gives and gives, {pal}!", "WAVE" },
     },
+    spiritual = {
+      { "emote", "kneels and lays both palms on the earth, and green light rises into them. \"The Earth Mother's blessing, for all.\"" },
+      { "say", "Mark of the Wild, {pal}. Every leaf and every hoof belongs to the Earth Mother. Now so does this blessing." },
+      { "emote", "rests a broad palm on the brow of %t. \"You are marked as a child of the Earth Mother, {pal}.\"", "BOW" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -3764,6 +4329,11 @@ RL.RACE_LINES.DRUID.mark = {
       { "emote", "taps the shoulder of %t, leaving a feather-shaped glow of green. \"Mark of the Wild! You look better already, {pal}! Sturdier, with a hint of sparkle!\"", "CHEER" },
       { "emote", "sprinkles drifting green light like scattered seed over the group. \"A blessing from the wild! Skyborne druids hand them out like sweets!\"" },
       { "say", "Marked and ready! The wild is on your side, the wind is on your side, and so am I!", "WAVE" },
+    },
+    spiritual = {
+      { "emote", "lifts both hands into the breeze, and green light rides the wind over the company. \"Blessed by the wild and the winds.\"" },
+      { "say", "Mark of the Wild, {pal}. Every leaf on Zephras Isle grew in the wind's keeping. Now so do you." },
+      { "emote", "lays a light palm on the brow of %t. \"The winds and the wild bless you, {pal}.\"", "BOW" },
     },
   },
 }
@@ -3799,6 +4369,11 @@ RL.RACE_LINES.DRUID.innervate = {
       { "emote", "pats %t on the back as a swirl of green energy flows in. \"A gift from the Earth Mother! She likes you best of all, I think!\"" },
       { "say", "Out of mana already? That means you worked hard! Here, have some of mine, with a Mulgore smile on top!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "lifts both arms to An'she, and a rush of green light pours down. \"Earth Mother, renew this one.\"" },
+      { "say", "The Earth Mother never runs dry, {pal}. Neither will you, while I am here." },
+      { "emote", "lays both hands on the shoulders of %t, and the Earth Mother's strength floods in. \"Be renewed, {pal}.\"", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -3830,6 +4405,11 @@ RL.RACE_LINES.DRUID.innervate = {
       { "emote", "blows a big green puff of air at %t with a laugh. \"Innervate! Drink up, {pal}! It is the finest mana in all of Zephras Isle!\"", "CHEER" },
       { "emote", "swirls both hands in a spiral, and the green wind spins around the caster like a happy puppy. \"There! A burst of the wild's best! Now cast something wonderful!\"" },
       { "say", "Back on your feet and brimming like a storm cloud! Cast away, and keep me in mind at supper!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "lifts both arms to the sky, and a rush of green light pours down on the wind. \"Winds, renew this one.\"" },
+      { "say", "The winds never stop, {pal}, and neither will your mana. Praise them." },
+      { "emote", "lays both hands on the shoulders of %t, and the wild's strength rushes in. \"Be renewed, {pal}.\"", "NOD" },
     },
   },
 }
@@ -3865,6 +4445,11 @@ RL.RACE_LINES.DRUID.rebirth = {
       { "emote", "calls up a burst of green life, flowers springing open round the fallen. \"Rebirth! Welcome back, {pal}! You missed nothing, but I saved you the best seat anyway!\"", "CHEER" },
       { "say", "Fallen? Not on my watch! Rebirth, with an extra flower from the Earth Mother, just because!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "kneels in the fight and presses a palm to the earth. \"Earth Mother, give this one back to us.\"" },
+      { "say", "Every spring the Earth Mother wakes the grass, {pal}. Today she wakes a friend." },
+      { "emote", "helps %t up from the grass. \"The Earth Mother gave you back, {pal}. Praise be!\"", "THANK" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -3896,6 +4481,11 @@ RL.RACE_LINES.DRUID.rebirth = {
       { "emote", "throws open both arms over %t as green light erupts in a swirl of petals. \"Rebirth! Up you get, {pal}! You missed the best part, and I shall tell you all of it!\"", "CHEER" },
       { "emote", "claps the hands and does a happy little spin, feathers whirling. \"The cycle turns again! Wonderful! Welcome back!\"" },
       { "say", "Feels lovely, does it not? New breath, new sky, new day! You are welcome!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "kneels in the fight and breathes a prayer into the wind. \"Winds, carry this spirit back to us.\"" },
+      { "say", "The winds lifted a whole island once, {pal}. They can lift one fallen friend." },
+      { "emote", "helps %t up as a soft breeze stirs. \"The winds gave you back, {pal}. Praise them!\"", "THANK" },
     },
   },
 }
@@ -3931,6 +4521,11 @@ RL.RACE_LINES.DRUID.forms = {
       { "emote", "wiggles both hands as fur and feathers flicker through the arms, horns bobbing, giggling." },
       { "say", "Bear, cat, stag, seal! A tauren druid has more coats than a Thunder Bluff market has stalls!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "bows the horns to the earth before shifting. \"Earth Mother, lend me another of your children's shapes.\"" },
+      { "say", "The Runetotem teach that every beast is the Earth Mother's child, {pal}. I am honored to borrow their shapes." },
+      { "emote", "touches the earth with both hands and gives praise as the change begins." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -3962,6 +4557,11 @@ RL.RACE_LINES.DRUID.forms = {
       { "emote", "spins in place, feathers fluttering, and shimmers into a new shape. \"Sparkle! Skyborne druids have bird-like shapes, and I look wonderful in all of them!\"", "CHEER" },
       { "emote", "wriggles all over as the body reshapes, feathers poofing, giggling. \"Tickles every time! Hold still, I am about to be enormous!\"" },
       { "say", "Who wants to see me become a bear? It is the most fun anyone can have under the sky!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "bows to the wind before shifting, feathers ruffling. \"Every shape is a gift. Mine come with feathers.\"" },
+      { "say", "The winds gave the Skyborne druids shapes like the birds of Zephras, {pal}. I praise them for every one." },
+      { "emote", "spreads both arms to the breeze as the change begins." },
     },
   },
 }
@@ -3997,6 +4597,11 @@ RL.RACE_LINES.DRUID.bear = {
       { "emote", "rises on the hind legs, growls, then sniffs the Mulgore air for honey. \"Is that honey? I smell honey! My favourite smell, after the plains in spring!\"" },
       { "say", "Time to be a great shaggy bear! Hug anyone who needs one, and growl at the Venture Company!", "ROAR" },
     },
+    spiritual = {
+      { "emote", "rises as a great shaggy bear and roars toward An'she. \"Earth Mother, make me strong!\"", "ROAR" },
+      { "say", "The bear is the Earth Mother's guardian, {pal}. Today I guard for her." },
+      { "emote", "settles into bear form and bows the heavy head to the grass." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -4028,6 +4633,11 @@ RL.RACE_LINES.DRUID.bear = {
       { "emote", "plops down into a great shaggy bear with a happy rumble and a few feathers still sticking out. \"Look at me! The biggest, fluffiest tank on Zephras Isle!\"", "CHEER" },
       { "emote", "stretches both paws overhead and growls cheerfully. \"Hungry! Is there honey in Durotar? Or whatever the dust grows? Zephras Isle never had a hunger like this!\"" },
       { "say", "Big bear, big heart! Hug anyone who needs it, as gently as the wind!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "rises as a huge feathered bear and roars at the sky. \"Winds, make me strong!\"", "ROAR" },
+      { "say", "Even the bear of Zephras has a crest of feathers, {pal}. The winds touch everything they love." },
+      { "emote", "settles into bear form and bows the heavy feathered head to the breeze." },
     },
   },
 }
@@ -4063,6 +4673,11 @@ RL.RACE_LINES.DRUID.cat = {
       { "emote", "stretches long, yawns to show great teeth, and curls up in a warm patch of sunlight. \"Even a cat deserves a nap in the sun, {pal}.\"" },
       { "say", "Meow! Er, I mean, rawr! A mighty stealthy rawr, straight from the Earth Mother!", "CHUCKLE" },
     },
+    spiritual = {
+      { "emote", "slips into the shape of a great cat and bows low to the grass. \"Quiet feet, Earth Mother. Bless them.\"" },
+      { "say", "Even the cat gives praise to the Earth Mother, {pal}. It just does it very quietly." },
+      { "emote", "pads softly through the grass, eyes bright under Mu'sha's light.", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -4094,6 +4709,11 @@ RL.RACE_LINES.DRUID.cat = {
       { "emote", "leaps into a sleek cat form, stretches with a big yawn, and purrs loudly. \"Meow, as they say! Is there a sunbeam about, or a nice windy ledge?\"", "LAUGH" },
       { "emote", "pounces on a drifting feather and rolls over, delighted. \"Got it! The most dangerous thing in all of Zephras Isle!\"" },
       { "say", "Cat form is the best! You get to nap in the sun and be fierce at the same time, like a sky-cat!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "slips into the shape of a sleek, feathered cat and bows low. \"Quiet paws, blessed by the winds.\"" },
+      { "say", "The cat walks softly so it can hear the wind, {pal}. I am listening for the spirits too." },
+      { "emote", "pads lightly through the grass, ears turned to the breeze.", "NOD" },
     },
   },
 }
@@ -4129,6 +4749,11 @@ RL.RACE_LINES.DRUID.travel = {
       { "emote", "bounds across the grass, ears flapping, whooping with joy." },
       { "say", "Across Mulgore in a single breath! The wind itself is jealous of this form!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "shifts into a swift-legged travel form and lifts the head to An'she. \"The plains of Mulgore await!\"" },
+      { "say", "The Earth Mother made the plains wide, {pal}, and gave her children swift legs to cross them." },
+      { "emote", "runs off across the grass with a joyful call to the sky." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -4160,6 +4785,11 @@ RL.RACE_LINES.DRUID.travel = {
       { "emote", "shimmers into a bird-like traveler's form, flaps happily, and takes off in a bound. \"Wheee! Travel Form, the best way to see Kalimdor without dust in my teeth!\"", "CHEER" },
       { "emote", "stretches the feathered limbs and springs on the spot. \"Catch me if you can! You cannot! I am so swift, I could outpace a skycutter!\"" },
       { "say", "Whoosh! The Horde has roads. I have feathers and the wind. I think I win!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "shifts into a swift, bird-like form and lifts the head to the sky. \"The winds are calling! Praise them!\"" },
+      { "say", "The winds lend me wings for the road, {pal}. I will not waste a single gust." },
+      { "emote", "bounds into the breeze with a joyful cry to the sky." },
     },
   },
 }
@@ -4195,6 +4825,11 @@ RL.RACE_LINES.DRUID.aquatic = {
       { "emote", "spins and rolls in a Mulgore river, blowing happy bubbles." },
       { "say", "Aquatic Form! The water is wonderful and the fish are rude! Let us race, {pal}!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "blesses the water before slipping into it as a sleek seal. \"Earth Mother, hold me in your rivers.\"" },
+      { "say", "The rivers are the Earth Mother's veins, {pal}. Swimming them is a kind of prayer." },
+      { "emote", "surfaces with a happy splash and bows to Mu'sha's reflection in the water." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -4226,6 +4861,11 @@ RL.RACE_LINES.DRUID.aquatic = {
       { "emote", "splashes in as a round, glossy seal and surfaces, grinning. \"Splash! Who knew the Horde had water? I love it! Fish! Wonderful!\"", "CHEER" },
       { "emote", "twirls underwater like a happy seal, bubbles streaming. \"I am the swiftest seal in all of Azeroth, and also the only one with feathers!\"" },
       { "say", "Blub blub! That is how a Skyborne says I am having a lovely time!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "blesses the water before slipping into it, sleek and swift. \"The winds made the waves. I give them praise.\"" },
+      { "say", "Every wave is the wind's footprint, {pal}. I swim in its keeping." },
+      { "emote", "surfaces with a happy splash and lifts the face to the breeze." },
     },
   },
 }
@@ -4264,6 +4904,11 @@ RL.RACE_LINES.SHAMAN.totems = {
       { "say", "The spirits and the loa get along better than people think! They share rum!", "LAUGH" },
       { "emote", "pats a totem like an old ally. \"Good totem! Strong totem! The best totem on the Echo Isles!\"" },
     },
+    spiritual = {
+      { "emote", "sets down the totems and hangs a loa charm on each one. \"The elements and the loa, side by side.\"" },
+      { "say", "The elements speak, and the loa listen, {pal}. A troll shaman praises them both." },
+      { "emote", "bows to each totem in turn, humming a shrine song for the loa.", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -4295,6 +4940,11 @@ RL.RACE_LINES.SHAMAN.totems = {
       { "emote", "pounds a totem into the ground and dances around it. \"Elements! Ancestors! Come out and play! The Horde has boar!\"", "DANCE" },
       { "emote", "grins at the totem and thumps a war drum rhythm on the thigh. \"Look at that! Wood, paint, and a rumble of thunder! Marvellous!\"" },
       { "say", "The Warchief is a shaman, so this orc keeps fine company!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "plants the four totems one by one and bows to each element. \"Earth, fire, water, air. The Horde honors you.\"" },
+      { "say", "The Warchief brought the spirits back to the orcs, {pal}. Every totem I plant is a prayer of gratitude." },
+      { "emote", "touches the earth at the foot of each totem and murmurs to the ancestors.", "BOW" },
     },
   },
   Tauren = {
@@ -4328,6 +4978,11 @@ RL.RACE_LINES.SHAMAN.totems = {
       { "emote", "spins the totem once like a toy, grinning broad as the plains." },
       { "say", "Elements, assemble! The party is about to start, and the Earth Mother says you are all invited!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "plants the totems in a circle and kneels in the middle. \"Earth Mother, your elements serve the shu'halo.\"" },
+      { "say", "Every totem is carved with the story of the tribe, {pal}, and every story begins with the Earth Mother." },
+      { "emote", "bows to each totem in turn, humming a song of the Spirit Rise.", "BOW" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -4359,6 +5014,11 @@ RL.RACE_LINES.SHAMAN.totems = {
       { "emote", "plants an ornate elven brazier with a flourish and a little bow. \"Behold! The fanciest totem ever to light up the Horde's dust, straight from Zephras Isle!\"", "BOW" },
       { "emote", "pats the totem fondly as if it were a pet, feathers fluttering. \"Good totem! Very elegant! Do not tell the wind, but you are my favorite.\"" },
       { "say", "Totems! In Valanaar they look like candlesticks and fight like warriors. I adore them!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "plants the totems like four slender braziers and kneels in the middle. \"Spirits of the elements, the Windshapers honor you.\"" },
+      { "say", "Every totem is a prayer for the wind spirits to return, {pal}. I plant them with hope." },
+      { "emote", "bows to each totem in turn, longest to the one for the air.", "BOW" },
     },
   },
 }
@@ -4394,6 +5054,11 @@ RL.RACE_LINES.SHAMAN.ancestral = {
       { "say", "Dead again? Bwonsamdi knows your name by now! Come on, the fire is warm!", "LAUGH" },
       { "emote", "taps a knucklebone to the brow of %t and bounces on both toes. \"Welcome back, {pal}! The spirits missed you, but not as much as I did!\"" },
     },
+    spiritual = {
+      { "emote", "kneels and calls to the loa and the ancestors together. \"Bring this spirit back across the water.\"" },
+      { "say", "Bwonsamdi holds the gate, {pal}, but the ancestors know the way back. I ask them both." },
+      { "emote", "lifts %t up by the hands. \"The loa and the ancestors sent you back, {pal}. Praise them!\"", "THANK" },
+    },
   },
   Orc = {
     honorable = {
@@ -4425,6 +5090,11 @@ RL.RACE_LINES.SHAMAN.ancestral = {
       { "emote", "thumps the ground and beams down at %t. \"Up! Up! The ancestors say you owe them a joke!\"", "CHEER" },
       { "emote", "grins at the sky and waves at the clan spirits. \"Dabu, ancestors! Put them back on their feet!\"" },
       { "say", "Up on your feet! The boar will not eat itself! Lok'tar!" },
+    },
+    spiritual = {
+      { "emote", "kneels by the fallen and calls the ancestors by the old words. \"Send this spirit back to us.\"" },
+      { "say", "The ancestors know every warrior who falls, {pal}. I only ask them to send this one back." },
+      { "emote", "lifts %t from the ground. \"The ancestors have returned you, {pal}. Praise them, and fight on.\"", "THANK" },
     },
   },
   Tauren = {
@@ -4458,6 +5128,11 @@ RL.RACE_LINES.SHAMAN.ancestral = {
       { "emote", "dances a slow circle round the fallen as pale spirit-light swirls through the totem. \"Grandmothers and grandfathers of the shu'halo, send this one back, please! They owe me a feast!\"", "TALKEX" },
       { "say", "Ancestors, ancestors, we need one back! No take-backs, and certainly no sulking in the afterlife!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "kneels by the fallen and calls to the ancestors of the Spirit Rise. \"Send this spirit back to the Earth Mother's light.\"" },
+      { "say", "The ancestors of the Spirit Rise are kind, {pal}. They will send this one back." },
+      { "emote", "lifts %t up by both hands. \"The ancestors heard me, {pal}. Praise the Earth Mother!\"", "THANK" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -4489,6 +5164,11 @@ RL.RACE_LINES.SHAMAN.ancestral = {
       { "emote", "beams at %t and flourishes a feather in a swirl of calling wind. \"Ancestral Spirit! Come on up, {pal}! The sky has missed your face!\"", "CHEER" },
       { "emote", "claps the hands, and the ghost-light swirls into the body on a warm gust. \"Welcome back! You are only a little pale!\"" },
       { "say", "Wake up, wake up! The ancestors of Zephras Isle said you could stay for the party!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "kneels by the fallen and calls on the winds. \"Spirits of the air, carry this soul back to us.\"" },
+      { "say", "The Windshapers give our dead to the winds, {pal}. Today I ask the winds to give one back." },
+      { "emote", "lifts %t up by both hands as a breeze stirs. \"The winds returned you, {pal}! Praise them!\"", "THANK" },
     },
   },
 }
@@ -4524,6 +5204,11 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
       { "say", "Run, run, run! A troll in wolf shape is a very silly sight!" },
       { "emote", "bounds off as a glowing wolf, tongue lolling. \"Race you to Sen'jin Village!\"" },
     },
+    spiritual = {
+      { "emote", "becomes a ghost wolf and gives a howl like a shrine song. \"The loa run with me!\"" },
+      { "say", "Gonk runs fast, {pal}, but the wolf spirit is not bad either. Praise them both!" },
+      { "emote", "lopes off as a spirit wolf, a juju still swinging from the neck." },
+    },
   },
   Orc = {
     honorable = {
@@ -4555,6 +5240,11 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
       { "emote", "drops to all fours and howls with glee. \"Awoooo! Race you to Razor Hill!\"", "ROAR" },
       { "emote", "sprints in a pale wolf blur, tail waving wildly. \"Wolf-shaped orc and loving it!\"" },
       { "say", "Wolves are fine company and fine runners, and now I am both! Lok'tar!" },
+    },
+    spiritual = {
+      { "emote", "becomes a ghost wolf and howls like the Frostwolves of the north. \"The spirit of the wolf runs with me!\"" },
+      { "say", "Every orc has a wolf in the heart, {pal}. The spirits just let mine out." },
+      { "emote", "lopes away as a spirit wolf, pausing once to bow toward the ancestors." },
     },
   },
   Tauren = {
@@ -4588,6 +5278,11 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
       { "emote", "lets out a happy, echoing howl at the sun and the moon alike. \"Awooo! The Earth Mother's two eyes are both open!\"" },
       { "say", "Awooo! Do I look scary? No? Good, I am just here for the run, {pal}!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "becomes a ghost wolf and gives a howl to Mu'sha. \"Earth Mother, lend me swift feet!\"" },
+      { "say", "The wolf spirit runs for the Earth Mother, {pal}. Today it runs for me." },
+      { "emote", "lopes off across the grass as a spirit wolf, the horns still faintly showing." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -4619,6 +5314,11 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
       { "emote", "shivers into a glowing ghost wolf and howls a long, silly note. \"Awoooo! A wolf! A Windshaper wolf! Is that not splendid?\"", "CHEER" },
       { "emote", "bounds in a circle, chasing the pale tail. \"Wheee! I have never had a tail before! On Zephras Isle we only had feathers! I am doing it wrong and loving it!\"" },
       { "say", "Wolf form! The Horde has wolves, and now so do I! I still have the feathers, too!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "becomes a ghost wolf and lifts the muzzle to the wind. \"Winds, run with me!\"" },
+      { "say", "The wolf runs below and the wind runs above it, {pal}. Together they are very swift." },
+      { "emote", "lopes off as a spirit wolf, feathers still drifting where it stood." },
     },
   },
 }
@@ -4654,6 +5354,11 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
       { "say", "No swimming for you! Though a troll loves a good swim, so I might join you!", "LAUGH" },
       { "emote", "splashes lightly beside %t and laughs. \"Look at you! Standing on the sea like a loa, {pal}!\"" },
     },
+    spiritual = {
+      { "emote", "pours a little rum into the lake as an offering. \"Hold us up, sea loa. We are friends.\"" },
+      { "say", "The loa of the waters are kind to the Darkspear, {pal}. Walk on, and give praise." },
+      { "emote", "lays a hand on the shoulder of %t and blesses the waves. \"The loa will carry you, {pal}.\"", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -4685,6 +5390,11 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
       { "emote", "taps the boots of %t, laughing at the shimmering surface. \"Up you go! Walk on water! Do not tell the fish, they get jealous! Even Horde fish!\"", "LAUGH" },
       { "emote", "bounces on the water's surface with a big splash, tusks dripping. \"Boing! Hah! Marvellous! Who needs a boat?\"" },
       { "say", "Walking on water! My orc grandmother would have fainted, and then been proud!" },
+    },
+    spiritual = {
+      { "emote", "blesses the water with a palm laid flat on its surface. \"Spirit of water, carry us across.\"" },
+      { "say", "The water spirits are generous to the orcs, {pal}. Walk on, and do not forget to praise them." },
+      { "emote", "lays a hand on the shoulder of %t and blesses the waves. \"The water will hold you, {pal}.\"", "NOD" },
     },
   },
   Tauren = {
@@ -4718,6 +5428,11 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
       { "emote", "stamps a hoof and watches the ripples turn firm, grinning. \"No soggy hooves today, {pal}!\"" },
       { "say", "A bridge made of the Earth Mother's good humour! Step lightly, {pal}!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "lays a palm flat on the surface of the water. \"Earth Mother, hold my friends up.\"" },
+      { "say", "The waters are the Earth Mother's too, {pal}. She will not let you sink." },
+      { "emote", "lays a hand on the shoulder of %t and blesses the waves. \"Walk on, {pal}. The Earth Mother carries you.\"", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -4749,6 +5464,11 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
       { "emote", "taps the boot of %t and watches the ripples smooth out, delighted. \"Water Walking! You can stroll on the lake! Do a little skip, {pal}!\"", "CHEER" },
       { "emote", "giggles and dips a toe, which stays dry. \"I walk on air, you walk on water! We are practically heroes of the sky and sea!\"" },
       { "say", "Splash? No splash! Marvelous! Even Zephras Isle never had a lake this friendly!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "lays a palm on the water's surface and breathes a prayer to the wind. \"Hold my friends up.\"" },
+      { "say", "The winds lift whole islands, {pal}. Holding you up on a lake is nothing to them." },
+      { "emote", "lays a hand on the shoulder of %t and blesses the water. \"Walk on, {pal}. The winds have you.\"", "NOD" },
     },
   },
 }
@@ -4784,6 +5504,11 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
       { "say", "Feel that strength, {pal}? That is the earth wishing us a good morning! Mind your toes, it is heavy!" },
       { "emote", "pounds the dirt twice and a low rumble answers. \"Ha! The earth laughs at my jokes, like the loa!\"" },
     },
+    spiritual = {
+      { "emote", "presses a palm to the earth beside the totem. \"Earth of the Echo Isles, the loa bless your strength.\"" },
+      { "say", "The earth holds up the jungle and the shrines both, {pal}. Praise it, and stand strong." },
+      { "emote", "taps the earth totem with a painted juju, and strength rises from the ground.", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -4815,6 +5540,11 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
       { "emote", "stomps the earth and laughs at the shaking totem. \"Strong as the Durotar mountains! Stronger than an orc uncle after boar stew!\"", "LAUGH" },
       { "emote", "pats the totem like the head of a faithful wolf. \"Fine rock! Mighty rock! You and I lift the whole clan's spirits!\"" },
       { "say", "Earth spirits, hear this orc! Make the war party strong!" },
+    },
+    spiritual = {
+      { "emote", "presses both palms to the red dust beside the totem. \"Spirit of earth, lend us your strength.\"" },
+      { "say", "The earth of Durotar is hard, {pal}, and it makes hard orcs. Praise it." },
+      { "emote", "bows to the earth totem as strength rises up from the ground.", "NOD" },
     },
   },
   Tauren = {
@@ -4848,6 +5578,11 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
       { "emote", "pats the stone totem like the flank of a favourite kodo." },
       { "say", "Strong as the hills, sturdy as a kodo, and twice as handsome! Stand tall, {pal}!", "FLEX" },
     },
+    spiritual = {
+      { "emote", "presses a palm to the earth beside the totem. \"Earth Mother, lend us your strength.\"" },
+      { "say", "The earth is the Earth Mother's own body, {pal}. Stand on her, and be strong." },
+      { "emote", "bows the horns as strength rises from the ground.", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -4879,6 +5614,11 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
       { "emote", "plants the stone brazier with a happy thump and a wobble. \"Strength of Earth! Feel that? You are mightier already, {pal}!\"", "CHEER" },
       { "emote", "gives the totem a pat as the rocks rumble pleasantly. \"Solid, strong, and very handsome stone! The Shen'dar Highlands have nothing on this!\"" },
       { "say", "I grew up above the clouds, and now the soil is my favorite thing!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "presses a palm to the solid earth beside the totem. \"Spirits of the earth, lend us your strength.\"" },
+      { "say", "Solid earth still feels strange, far from the winds, {pal}. But the earth spirits are kind to strangers. Praise them." },
+      { "emote", "bows to the earth totem as strength rises from the soil beneath it.", "NOD" },
     },
   },
 }
@@ -4914,6 +5654,11 @@ RL.RACE_LINES.SHAMAN.firetotem = {
       { "say", "A cozy fire for a cozy fight! Roast a fish if you must, {pal}!" },
       { "emote", "tosses a berry toward the totem and watches it sizzle. \"Mmm! Sizzles just like Echo Isles fish!\"" },
     },
+    spiritual = {
+      { "emote", "plants the searing totem and drops a pinch of shrine incense into its flame. \"Burn sweetly, and burn hot.\"" },
+      { "say", "Fire is a gift from the loa, {pal}. The Alliance is about to receive it." },
+      { "emote", "bows to the crackling totem and drums a short prayer on the chest." },
+    },
   },
   Orc = {
     honorable = {
@@ -4945,6 +5690,11 @@ RL.RACE_LINES.SHAMAN.firetotem = {
       { "emote", "warms both hands over the totem and whoops. \"Ha ha! Fire! The finest thing since roast boar!\"", "CHEER" },
       { "emote", "roasts a boar leg over the totem, humming an old clan tune. \"The Alliance burns, and the Horde eats well! Everyone wins!\"" },
       { "say", "Burn, burn, burn! Roast those Alliance rascals! Lok'tar!" },
+    },
+    spiritual = {
+      { "emote", "plants the searing totem and feeds its flame a pinch of red dust. \"Spirit of fire, burn for the clans.\"" },
+      { "say", "The fire spirits forgave the orcs, {pal}. Now they burn our enemies. Praise them!" },
+      { "emote", "bows to the crackling totem with a fist over the heart." },
     },
   },
   Tauren = {
@@ -4978,6 +5728,11 @@ RL.RACE_LINES.SHAMAN.firetotem = {
       { "emote", "holds out a hand to warm it, humming an old kodo drum tune." },
       { "say", "Hot enough for you, {pal}? Wait until the enemy tries it!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "plants the searing totem and bows to the flame. \"An'she's fire, burn for the shu'halo!\"" },
+      { "say", "Fire is a piece of An'she's light, {pal}. Let it burn our enemies." },
+      { "emote", "lifts both hands to the crackling totem and gives praise." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -5009,6 +5764,11 @@ RL.RACE_LINES.SHAMAN.firetotem = {
       { "emote", "lights the brazier and claps both hands as it spits fire into the breeze. \"Searing Totem! Does it not sparkle? Look! It sparkles on them!\"", "CHEER" },
       { "emote", "warms both hands over the flame, feathers aglow. \"Cozy, cheerful, and dangerous to the enemy! The finest brazier in the sky!\"" },
       { "say", "Burn, little totem, burn! Make them regret picking on the Windshapers!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "plants the searing totem, and its flame leans with the breeze. \"Fire, burn bright, and let the wind feed you.\"" },
+      { "say", "Fire and wind are old friends, {pal}. Together they burn our enemies. Praise them both." },
+      { "emote", "bows to the crackling brazier of a totem and lifts both palms." },
     },
   },
 }
@@ -5044,6 +5804,11 @@ RL.RACE_LINES.SHAMAN.watertotem = {
       { "say", "Mana for everyone! Just like the sea breeze at Sen'jin Village, except wetter!" },
       { "emote", "dips both big toes in the totem's tiny pool and sighs happily. \"Ahh! That is much better! Pass the rum!\"" },
     },
+    spiritual = {
+      { "emote", "sets the water totem down and pours a drop of rum beside it. \"For the loa of the sea.\"" },
+      { "say", "The sea fed the Darkspear on the Echo Isles, {pal}. Praise the loa, the waters still keep us." },
+      { "emote", "kneels by the bubbling spring and sings softly to the loa.", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -5075,6 +5840,11 @@ RL.RACE_LINES.SHAMAN.watertotem = {
       { "emote", "splashes a hand in the spring and flicks drops at the nearest orc. \"Bubbling, babbling, brilliant! Drink up, Horde spellcasters!\"", "LAUGH" },
       { "emote", "slurps from the spring with a noise like a thirsty wolf. \"Mmm! No grog, but welcome!\"" },
       { "say", "Spring totem! Free mana! Free splash! Free orc laughter!" },
+    },
+    spiritual = {
+      { "emote", "sets the water totem down and pours a drop of water on the dust. \"Spirit of water, heal us.\"" },
+      { "say", "Water is precious in Durotar, {pal}. The spirits share it freely. So should we." },
+      { "emote", "kneels by the bubbling spring and murmurs a prayer to the water spirits.", "NOD" },
     },
   },
   Tauren = {
@@ -5108,6 +5878,11 @@ RL.RACE_LINES.SHAMAN.watertotem = {
       { "emote", "splashes a little water at the nearest ally and laughs when it lands, horns dripping." },
       { "say", "The spring is singing! Do you hear it, {pal}? It sounds like a river dancing downhill!", "DANCE" },
     },
+    spiritual = {
+      { "emote", "sets the water totem down and pours a little water on the grass. \"Earth Mother, bless this spring.\"" },
+      { "say", "The springs of Mulgore heal the tribes, {pal}. Here is a little Mulgore for you." },
+      { "emote", "kneels by the bubbling totem and murmurs a prayer to the Earth Mother.", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -5139,6 +5914,11 @@ RL.RACE_LINES.SHAMAN.watertotem = {
       { "emote", "plops down a bubbling totem and splashes the nearest ally. \"Mana Spring! Fresh, cool, and not at all dusty! Drink up, {pal}!\"", "CHEER" },
       { "emote", "dips a finger in and sprinkles the group with glittering drops. \"Refreshing! I miss the mist of Zephras Isle, but this is a good second!\"" },
       { "say", "Glug glug glug! That is the sound of a happy Windshaper spellcaster!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "sets the water totem down and sprinkles a few drops into the breeze. \"Spirits of water, heal us.\"" },
+      { "say", "Rain falls from the sky the winds keep, {pal}. Every drop is a gift." },
+      { "emote", "kneels by the bubbling spring and murmurs a prayer to the water spirits.", "NOD" },
     },
   },
 }
@@ -5174,6 +5954,11 @@ RL.RACE_LINES.SHAMAN.airtotem = {
       { "say", "Faster, faster! Even Hir'eek the bat cannot keep up with this wind!", "LAUGH" },
       { "emote", "lifts both arms as a gust ruffles the crest. \"Ha! Hold on to your hats, or your tusks!\"" },
     },
+    spiritual = {
+      { "emote", "raises the air totem, and the wind catches every feather on the juju. \"Hir'eek, lend us your speed!\"" },
+      { "say", "The wind is quick and the loa are quicker, {pal}. Strike fast, and give praise." },
+      { "emote", "lifts both arms as the gusts swirl round the totem, laughing for joy." },
+    },
   },
   Orc = {
     honorable = {
@@ -5205,6 +5990,11 @@ RL.RACE_LINES.SHAMAN.airtotem = {
       { "emote", "spins in the gust of the totem, tusks flapping. \"Whee! The wind loves my axe! It loves it twice!\"", "LAUGH" },
       { "emote", "lets a wild breeze toss the orcish braids about and whoops. \"Faster, faster! Swing twice as hard!\"" },
       { "say", "Windfury! Hit them twice, laugh three times! Lok'tar!" },
+    },
+    spiritual = {
+      { "emote", "raises the air totem high and lets the wind sing through it. \"Spirit of air, quicken our blades!\"" },
+      { "say", "The wind blew across the plains of Nagrand when the first shamans prayed, {pal}. It still answers us." },
+      { "emote", "lifts both arms into the gusting wind, laughing for joy." },
     },
   },
   Tauren = {
@@ -5238,6 +6028,11 @@ RL.RACE_LINES.SHAMAN.airtotem = {
       { "emote", "spreads both arms wide and lets the wind of Mulgore ruffle everything." },
       { "say", "Hold on to your hats, {pal}! The wind spirits are in a good mood, and that is dangerous!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "raises the air totem high and lets the wind sing through it. \"Winds of the Earth Mother, quicken us!\"" },
+      { "say", "The winds of Thunder Bluff carry the prayers of the shu'halo, {pal}. Today they carry our blades." },
+      { "emote", "lifts both arms into the rushing wind, mane blowing, and laughs with joy." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -5269,6 +6064,11 @@ RL.RACE_LINES.SHAMAN.airtotem = {
       { "emote", "plants a swirling brazier and whoops as the gale rushes in. \"Windfury Totem! The wind is back, at least a little! Hit them twice, {pal}!\"", "CHEER" },
       { "emote", "spins in the breeze with both arms out and a delighted laugh. \"Wind Blessed and windfuried! Look at us all soar!\"" },
       { "say", "Breeze! Gale! Gust! Oh, I love every word for wind there is!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "raises the air totem high, and the wind rushes to it like an old friend. \"Wind spirits, are you there? Bless our blades!\"" },
+      { "say", "Every Windfury is a prayer that the wind spirits hear us, {pal}. Today, I think they do!" },
+      { "emote", "lifts both arms into the gusting wind and laughs with joy and hope." },
     },
   },
 }
@@ -5307,6 +6107,11 @@ RL.RACE_LINES.PALADIN.blessings = {
       { "say", "The Light and a corpse, together at last! Gather round, {pal}, it is a miracle and a bit of a scandal!", "CHEER" },
       { "emote", "blows on a smoking finger bone and beams, jaw swinging." },
     },
+    spiritual = {
+      { "emote", "bows the head before giving any blessing, and the Light stings the grey skin. \"It burns. I give praise anyway.\"" },
+      { "say", "The Light answers the dead, {pal}. I do not understand why, but I am grateful every day." },
+      { "emote", "lifts both hands as a golden glow gathers, wincing and smiling at once. \"A faith that hurts is still faith.\"" },
+    },
   },
 }
 RL.RACE_LINES.PALADIN.redemption = {
@@ -5340,6 +6145,11 @@ RL.RACE_LINES.PALADIN.redemption = {
       { "emote", "kneels over the fallen with a theatrical flourish. \"Rise, %t! I am dead, you are dead, and between us we make one very fine almost-living person!\"" },
       { "say", "A dead paladin reviving the dead! If the Scarlets heard, they would fall over, so up you get!", "LAUGH" },
       { "emote", "pats the fallen's cheek with a bony hand and beams as they stir." },
+    },
+    spiritual = {
+      { "emote", "kneels by the fallen and prays as the Light gathers, burning the dead hands that call it. \"Come back.\"" },
+      { "say", "The Light raises the fallen through dead hands, {pal}. I do not ask why. I only give praise." },
+      { "emote", "helps %t up with smoking hands. \"The Light answered a corpse's prayer, {pal}. Praise it, and walk.\"", "THANK" },
     },
   },
 }
@@ -5375,6 +6185,11 @@ RL.RACE_LINES.PALADIN.bubble = {
       { "say", "Safe in my bubble! Even the Scourge would be impressed, and they are hard to impress!", "CHEER" },
       { "emote", "presses both bony hands to the glow and makes a silly, loose-jawed face at the enemy.", "RUDE" },
     },
+    spiritual = {
+      { "emote", "kneels inside a golden dome that sizzles against the grey skin. \"Kept. It stings, but I am kept.\"" },
+      { "say", "Divine Shield, {pal}. The Light wraps me up like a gift. A slightly burnt gift." },
+      { "emote", "folds both bony hands in prayer within the golden bubble, unmoved by the blows outside." },
+    },
   },
 }
 RL.RACE_LINES.PALADIN.steed = {
@@ -5408,6 +6223,11 @@ RL.RACE_LINES.PALADIN.steed = {
       { "emote", "summons a clattering skeletal charger and hugs its neck. \"My Forsaken Charger! The only mount that matches my figure!\"" },
       { "say", "Giddy up, {pal}! It is all bone, no biscuits, and it loves the road!", "CHEER" },
       { "emote", "swings onto the charger and nearly slides off the other side, bones rattling, laughing." },
+    },
+    spiritual = {
+      { "emote", "calls the Forsaken Charger with a dry prayer. \"Come, faithful bones.\"" },
+      { "say", "My steed is as dead as I am, {pal}, and just as devoted. The Light keeps us both." },
+      { "emote", "lays a hand on the charger's bony neck and bows the head before mounting.", "NOD" },
     },
   },
 }
@@ -5443,6 +6263,11 @@ RL.RACE_LINES.PALADIN.might = {
       { "say", "Strength for you, {pal}! I would take it myself, but the Light stings and my stitching splits!", "LAUGH" },
       { "emote", "flexes a bony arm and points proudly at the glowing one." },
     },
+    spiritual = {
+      { "emote", "grips a fighter's arm as the Light flows through. \"Strike hard. The Light is generous, even to me.\"" },
+      { "say", "Blessing of Might, {pal}. The Light burns my hands to give it. It is worth it." },
+      { "emote", "lays a hand on the shoulder of %t, and golden strength flows in. \"Blessed by a dead paladin, {pal}. Use it well.\"", "NOD" },
+    },
   },
 }
 RL.RACE_LINES.PALADIN.wisdom = {
@@ -5476,6 +6301,11 @@ RL.RACE_LINES.PALADIN.wisdom = {
       { "emote", "gives %t a light thump on the head, which glows. \"Wisdom! A little for you, and the rest I keep for later, in a jar, next to the embalming fluid!\"" },
       { "say", "Wiser by the minute, {pal}! I would share more, but mine mostly says: do not eat the green stuff!", "LAUGH" },
       { "emote", "twirls a glowing finger bone over the caster's head like a tiny halo." },
+    },
+    spiritual = {
+      { "emote", "lays a cold hand on a caster's brow as the golden glow settles. \"The Light gives wisdom to the dead. Imagine that.\"" },
+      { "say", "Blessing of Wisdom, {pal}. I prayed for wisdom in the grave. The Light finally answered." },
+      { "emote", "touches the brow of %t, and the Light settles there gently. \"Clear thoughts, {pal}, from one who has had time to think.\"", "NOD" },
     },
   },
 }
@@ -5511,6 +6341,11 @@ RL.RACE_LINES.PALADIN.kings = {
       { "say", "A crown of Light for you! I would wear one myself, but it burns, and I am dead!", "LAUGH" },
       { "emote", "bows deeply and kneels, bones creaking." },
     },
+    spiritual = {
+      { "emote", "raises both hands, and the Light gathers in them, smoking faintly on the dead skin. \"A blessing fit for kings.\"" },
+      { "say", "Blessing of Kings, {pal}. I served a king once, before the plague. Now I serve the Light that forgave me." },
+      { "emote", "bows to %t as the regal blessing settles. \"Wear it well, {pal}. It cost me some skin.\"", "BOW" },
+    },
   },
 }
 RL.RACE_LINES.PALADIN.protection = {
@@ -5544,6 +6379,11 @@ RL.RACE_LINES.PALADIN.protection = {
       { "emote", "pops a golden bubble over %t with a fingertip. \"Protection! You are untouchable! I am rather jealous, being so very touchable and dead!\"" },
       { "say", "You are immune for a bit, {pal}! Go ahead, stand in the fire, it is wonderful!", "CHEER" },
       { "emote", "giggles as the bubble wobbles, then steadies it with a bony hand." },
+    },
+    spiritual = {
+      { "emote", "throws out a grey hand, and a golden ward closes round a friend. \"Kept! The Light keeps even the living.\"" },
+      { "say", "The Light protected no one in Lordaeron, {pal}. It protects you now. I pray that is a beginning." },
+      { "emote", "spreads the Light over %t with a hiss of burning skin. \"You are kept, {pal}. Praise be.\"" },
     },
   },
 }
@@ -5582,6 +6422,11 @@ RL.RACE_LINES.HUNTER.aspects = {
       { "say", "The beasts of the jungle are the best teachers, and their jokes are excellent!" },
       { "emote", "flaps both arms, then pounces, then howls. \"Gonk, Hir'eek, Shadra, you are all invited!\"" },
     },
+    spiritual = {
+      { "emote", "touches the juju at the belt and asks the loa of the beasts for their gifts. \"Teach me, and I will honor you.\"" },
+      { "say", "Every beast has its loa, {pal}. Gonk for the raptor, Hir'eek for the bat. I give them all praise." },
+      { "emote", "bows to the wild with a hand on the heart, then takes up the beast's aspect.", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -5613,6 +6458,11 @@ RL.RACE_LINES.HUNTER.aspects = {
       { "emote", "flaps both arms like a hawk and then like a monkey, tusks grinning. \"I am a hawk! I am a monkey! I am an orc hungry for roast boar!\"", "LAUGH" },
       { "emote", "roars and leaps in a goofy circle like a wolf pup. \"The beasts lend me their gifts! They get a belly rub in return!\"" },
       { "say", "Wolf, hawk, boar. And I promise not to eat the boar spirit." },
+    },
+    spiritual = {
+      { "emote", "touches the earth and asks the spirits of the beasts for their gifts. \"Teach me, and I will honor you.\"" },
+      { "say", "The ancestors hunted with the beasts as kin, {pal}. Their spirits are still generous." },
+      { "emote", "bows to the wild with a fist over the heart, then takes up the aspect.", "BOW" },
     },
   },
   Tauren = {
@@ -5646,6 +6496,11 @@ RL.RACE_LINES.HUNTER.aspects = {
       { "emote", "thumps the chest and stamps both hooves as the wild spirit rushes in." },
       { "say", "Thank you, spirit of the beast! I promise to eat only what I hunt, and share it with the whole tribe!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "kneels and asks the spirits of the beasts for their gifts. \"Children of the Earth Mother, teach me.\"" },
+      { "say", "Every beast is the Earth Mother's child, {pal}. I honor them by taking their gifts with care." },
+      { "emote", "bows the horns to the wild and takes up the aspect.", "BOW" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -5677,6 +6532,11 @@ RL.RACE_LINES.HUNTER.aspects = {
       { "emote", "shakes out the arms and feathers as a rush of beast-spirit tingles through, laughing. \"Oooh! Aspects are the best! I am a hawk! Or maybe a monkey! Surprise me!\"", "CHEER" },
       { "emote", "flutters the feathers in a cheerful shiver as the aspect arrives. \"Hunting beasts of every kind, from Zephras Isle to the dust of Durotar and back again!\"" },
       { "say", "Pick an aspect, any aspect! I look splendid in all of them, from the sky to the soil!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "lifts the face to the breeze and asks the spirits of the beasts for their gifts. \"Teach me, and I will honor you.\"" },
+      { "say", "The winds carry the scent of every beast, {pal}. They also carry my prayers to them." },
+      { "emote", "bows to the wild, feathers stirring, and takes up the aspect.", "BOW" },
     },
   },
 }
@@ -5712,6 +6572,11 @@ RL.RACE_LINES.HUNTER.revive = {
       { "say", "Never scare me like that again! I have a treat for you, and a hug, and a very loud thank you to the loa!" },
       { "emote", "scratches behind the ears as the beast stirs and licks a tusk. \"Good beast! Best beast!\"" },
     },
+    spiritual = {
+      { "emote", "kneels by the fallen beast and sings to Gonk. \"Send my friend back, great raptor. I will hunt for you.\"" },
+      { "say", "Bwonsamdi does not get this one, {pal}. I have already promised the loa a fat fish for it." },
+      { "emote", "presses the forehead to the beast's as it stirs. \"Praise Gonk! You are back, old friend!\"" },
+    },
   },
   Orc = {
     honorable = {
@@ -5743,6 +6608,11 @@ RL.RACE_LINES.HUNTER.revive = {
       { "emote", "drops down and smothers the pet with a gigantic orc hug. \"Ha! There you are! Back from the ancestors, and still drooling!\"", "LAUGH" },
       { "emote", "feeds the pet a hunk of roast boar. \"Eat, eat! You must be famished after all that dying!\"" },
       { "say", "Up you get, lazy bones! The Horde hunt is not over!" },
+    },
+    spiritual = {
+      { "emote", "kneels by the fallen beast and calls on the spirits. \"Do not take this one yet. It hunts for the clans.\"" },
+      { "say", "My wolf has a spirit like any orc, {pal}. The ancestors sent it back. Praise them!" },
+      { "emote", "presses the forehead to the beast's as it stirs. \"The spirits are kind today, old friend.\"" },
     },
   },
   Tauren = {
@@ -5776,6 +6646,11 @@ RL.RACE_LINES.HUNTER.revive = {
       { "emote", "kneels, scratching the beast behind the ear while the Earth Mother's light fades from the spell." },
       { "say", "Up you get, you lazy thing! There are plenty of snacks to share, and a Great Hunt ahead!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "kneels by the fallen beast and lays a hand on its flank. \"Earth Mother, this one is your child too. Give it back.\"" },
+      { "say", "The Great Hunt taught me to honor every beast, {pal}. This one most of all." },
+      { "emote", "presses the broad forehead to the beast's as it stirs. \"Praise the Earth Mother. Welcome back, old friend.\"" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -5807,6 +6682,11 @@ RL.RACE_LINES.HUNTER.revive = {
       { "emote", "drops to the knees and hugs the beast with both arms, feathers everywhere. \"You are back! My best friend! I will get you a treat! A big one! The biggest!\"", "CHEER" },
       { "emote", "bounces on the heels as the companion shakes itself awake. \"There you are, sleepyhead! I knew you were only napping in a cloud!\"" },
       { "say", "Good companion! Best companion! Revived and fabulous, the finest in Zephras Isle!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "kneels by the fallen beast and breathes a prayer into the wind. \"Winds, bring my friend back.\"" },
+      { "say", "The winds take every breath in the end, {pal}. I asked them nicely to give this one back." },
+      { "emote", "presses the forehead to the beast's as it stirs. \"Praise the winds! Welcome back, old friend.\"" },
     },
   },
 }
@@ -5842,6 +6722,11 @@ RL.RACE_LINES.HUNTER.huntersmark = {
       { "say", "A red arrow! For everyone to see! Do not miss, {pal}!" },
       { "emote", "winks at %t and taps the air. \"Everyone, aim at this one! The Darkspear say it is the shiny one!\"" },
     },
+    spiritual = {
+      { "emote", "marks the prey and lifts the juju high. \"Gonk, this one is for you.\"" },
+      { "say", "The loa see the prey, {pal}. Now everyone does." },
+      { "emote", "points at %t, and the red mark flares above. \"The loa have marked you, {pal}. Pray to yours.\"", "POINT" },
+    },
   },
   Orc = {
     honorable = {
@@ -5873,6 +6758,11 @@ RL.RACE_LINES.HUNTER.huntersmark = {
       { "emote", "points a thick finger at %t and a bright red arrow pops up with a happy ping. \"Hah! You are the lucky one! Every Horde axe hits you now!\"", "LAUGH" },
       { "emote", "slaps a huge, glowing sticker on the foe, as if tagging a boar. \"You are it! Run, run!\"" },
       { "say", "Marked and loud! Now where is my axe, Orgrimmar?" },
+    },
+    spiritual = {
+      { "emote", "marks the prey and calls to the sky. \"Ancestors, see the prey!\"" },
+      { "say", "The ancestors taught us to honor the prey, {pal}. I honor this one by not missing." },
+      { "emote", "points at %t, and the red mark burns above. \"The ancestors see you now, {pal}.\"", "POINT" },
     },
   },
   Tauren = {
@@ -5906,6 +6796,11 @@ RL.RACE_LINES.HUNTER.huntersmark = {
       { "emote", "paints a glowing red arrow over the quarry and claps both hands. \"Hunter's Mark! The biggest red arrow on the plains! You cannot miss it, {pal}!\"", "CHEER" },
       { "say", "That one! The one with the silly face! Everyone, aim for the silly face! The Earth Mother approves!", "POINT" },
     },
+    spiritual = {
+      { "emote", "marks the prey and lifts a hand to An'she. \"Earth Mother, I honor this hunt.\"" },
+      { "say", "The Great Hunt is sacred, {pal}. Every mark is made with respect." },
+      { "emote", "points at %t, and the red mark burns above. \"An'she sees you now, {pal}. So does everyone else.\"", "POINT" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -5937,6 +6832,11 @@ RL.RACE_LINES.HUNTER.huntersmark = {
       { "emote", "waves a finger at %t, a bright red mark appearing like a little hat. \"Marked! Hunter's Mark! Look, you have a lovely red arrow, how festive!\"", "LAUGH" },
       { "emote", "giggles as the mark pops up above the enemy, feathers bouncing. \"Peek-a-boo! I see you! Everyone sees you, even from Valanaar!\"" },
       { "say", "Red arrow, big target! Team, aim at the funny one, as bright as a sky-flare!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "marks the prey and lifts a hand to the sky. \"Winds, carry every arrow to this one.\"" },
+      { "say", "The winds will find the prey, {pal}. They always know where it hides." },
+      { "emote", "points at %t, and the red mark burns above. \"The winds have marked you, {pal}. Pray to yours.\"", "POINT" },
     },
   },
 }
@@ -5972,6 +6872,11 @@ RL.RACE_LINES.HUNTER.feign = {
       { "say", "Dead! Totally dead! A troll would never fake it! I will just wiggle a toe!" },
       { "emote", "peeks one eye open over a tusk and raises a thumb. \"Is it over? Great! I am alive again!\"" },
     },
+    spiritual = {
+      { "emote", "collapses with a dramatic groan. \"Bwonsamdi! Oh, not yet? I will just lie here, then.\"" },
+      { "say", "Even Bwonsamdi laughs at this trick, {pal}. He knows I will come back." },
+      { "emote", "rises slowly, dusts off, and bows to the loa. \"Thank the loa for gullible enemies.\"" },
+    },
   },
   Orc = {
     honorable = {
@@ -6003,6 +6908,11 @@ RL.RACE_LINES.HUNTER.feign = {
       { "emote", "flops over like a fallen log, tongue lolling past the tusks. \"Ow. Oh no. I am dead. Remember me as handsome.\"", "LAUGH" },
       { "emote", "lies flat with a smile pasted on, one tusk twitching. \"Shh! I am dead. Do not tell the Alliance. They would be very sad.\"" },
       { "say", "A dead orc is a quiet orc! The first time in years! Lok'tar!" },
+    },
+    spiritual = {
+      { "emote", "drops to the dust and lies still. \"Ancestors, I am not coming yet. I am only pretending.\"" },
+      { "say", "The ancestors are laughing at me, {pal}. That is fine. They laugh at all the best tricks." },
+      { "emote", "rises, dusts off the red sand, and bows to the sky. \"The spirits keep their jokes, too.\"" },
     },
   },
   Tauren = {
@@ -6036,6 +6946,11 @@ RL.RACE_LINES.HUNTER.feign = {
       { "emote", "peeks out of one eye and giggles into a hoof." },
       { "say", "Shh, I am dead. Do not tell anyone. I am a very convincing corpse, {pal}. Ask the kodo.", "CHUCKLE" },
     },
+    spiritual = {
+      { "emote", "drops to the grass with a heavy thud. \"Earth Mother, catch me. I am only pretending.\"" },
+      { "say", "The Earth Mother knows I am faking, {pal}. She is too kind to tell anyone." },
+      { "emote", "rises, brushes the grass from the fur, and bows to the sky. \"Praise be. They left.\"" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -6067,6 +6982,11 @@ RL.RACE_LINES.HUNTER.feign = {
       { "emote", "flops over with a loud, dramatic gasp, tongue lolling, feathers fluttering. \"Oh no! I have been slain! Tell my feathers I loved them!\"", "LAUGH" },
       { "emote", "peeks one eye open, waves at the group, then closes it with a giggle. \"Nope, still dead! Very convincingly! A sky-high performance!\"" },
       { "say", "Boom, I fall! Do I look dead? I think I look splendid, even from the sky!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "drifts down like a falling feather and lies still. \"Winds, cover me.\"" },
+      { "say", "The winds whisper that I am dead, {pal}. The enemy believes them." },
+      { "emote", "rises lightly, brushes off the dust, and bows to the breeze. \"Praise be. They flew off.\"" },
     },
   },
 }
@@ -6102,6 +7022,11 @@ RL.RACE_LINES.HUNTER.hawk = {
       { "say", "Sharp eyes, sharper aim! Watch the whole jungle fall quiet, {pal}!" },
       { "emote", "spins an arrow between two fingers, a tusk gleaming in a wink. \"Hawk eyes! I never miss a fish!\"" },
     },
+    spiritual = {
+      { "emote", "lifts the bow to the sky and murmurs to the loa. \"Keen eyes, as the hawk has. Bless my aim.\"" },
+      { "say", "The loa gave the hawk sharp eyes, {pal}. Today they lend them to me." },
+      { "emote", "squints down the arrow with the hawk's gift and smiles. \"Praise the loa.\"", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -6133,6 +7058,11 @@ RL.RACE_LINES.HUNTER.hawk = {
       { "emote", "squints at a far-off boar and licks the tusks. \"Hawk eyes! I can see supper from here!\"", "LAUGH" },
       { "emote", "bobs the head like a hawk and lets out a shrill orcish whistle. \"Sharp eyes! Sharp shots! Sharp appetite!\"" },
       { "say", "Hawk! Hawk! Hit it right between the grin, Horde style!" },
+    },
+    spiritual = {
+      { "emote", "lifts the bow to the sky. \"Spirit of the hawk, make my eye as keen as the old hunters of Nagrand.\"" },
+      { "say", "The ancestors' arrows never missed, {pal}. With the hawk's blessing, mine will not either." },
+      { "emote", "draws the bow with a short prayer as the hawk's aspect settles.", "NOD" },
     },
   },
   Tauren = {
@@ -6166,6 +7096,11 @@ RL.RACE_LINES.HUNTER.hawk = {
       { "emote", "shades both eyes between the horns and squints into the distance, delighted." },
       { "say", "Hawks have the best view in all of Kalimdor, {pal}! Come and see! Do not worry about the height!", "WAVE" },
     },
+    spiritual = {
+      { "emote", "lifts the bow toward An'she. \"Earth Mother, give me the eyes of your hawk.\"" },
+      { "say", "The hawk soars close to An'she, {pal}. It sees what the sun sees." },
+      { "emote", "draws the bow with a short prayer to the Earth Mother.", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -6197,6 +7132,11 @@ RL.RACE_LINES.HUNTER.hawk = {
       { "emote", "blinks rapidly as the world sharpens, then grins and waves at something very far away. \"I can see a rock from here! A very good rock! A great rock! A sky-high rock!\"", "WAVE" },
       { "emote", "spreads both arms and swoops in a lazy circle, feathers fluttering, giggling. \"Hawk aspect! Free as the wind, and with excellent aim!\"" },
       { "say", "Watch me! I can hit a feather at a hundred paces, even in a gale! Probably! Let us try!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "lifts the bow to the sky. \"Winds, give me the eyes of your hawk.\"" },
+      { "say", "The hawk rides the wind as the Skyborne once did, {pal}. It sees what the winds see." },
+      { "emote", "draws the bow with a short prayer to the winds.", "NOD" },
     },
   },
 }
@@ -6232,6 +7172,11 @@ RL.RACE_LINES.HUNTER.monkey = {
       { "say", "Try and hit this troll! I will wait! Over there!" },
       { "emote", "swings from an imaginary vine and cackles. \"Wheee! Stranglethorn style!\"" },
     },
+    spiritual = {
+      { "emote", "grins and hops onto one foot, then the other. \"The loa of the jungle teach the monkey to dance. I am learning.\"" },
+      { "say", "The monkey is the loa's little joke, {pal}. Quick, cheeky and never where the blade is!", "LAUGH" },
+      { "emote", "dodges a pretend blow and bows to the jungle loa." },
+    },
   },
   Orc = {
     honorable = {
@@ -6263,6 +7208,11 @@ RL.RACE_LINES.HUNTER.monkey = {
       { "emote", "hops from foot to foot, scratching a pit like a monkey. \"Ook! Ook! Come hit me, you will have to be quick, Alliance! No orc is this nimble, and yet!\"", "LAUGH" },
       { "emote", "somersaults awkwardly and lands on the rear with a thud felt in Orgrimmar. \"Ouch! That was graceful! Probably! Hah!\"" },
       { "say", "Nimble as a monkey, loud as an orc! A marvellous mix!" },
+    },
+    spiritual = {
+      { "emote", "hops and dodges, grinning. \"The spirit of the monkey is a strange one, but a blessing all the same.\"" },
+      { "say", "Even the ancestors would laugh at this aspect, {pal}. They would also dodge better.", "LAUGH" },
+      { "emote", "ducks a pretend blow and bows to the spirits of the jungle." },
     },
   },
   Tauren = {
@@ -6296,6 +7246,11 @@ RL.RACE_LINES.HUNTER.monkey = {
       { "emote", "cartwheels, nearly flattening a Mulgore bush, and lands with a thud that shakes the hills." },
       { "say", "Light on my hooves! Tauren are graceful, did you not know? Do not look at the bush!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "hops lightly on both hooves, surprisingly nimble. \"Even the Earth Mother laughs at this one.\"" },
+      { "say", "A tauren on the monkey's aspect, {pal}! The Earth Mother has a sense of humor!", "LAUGH" },
+      { "emote", "dodges a pretend blow and bows to the sky, grinning." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -6327,6 +7282,11 @@ RL.RACE_LINES.HUNTER.monkey = {
       { "emote", "hops on one foot, then the other, making a cheerful monkey noise, feathers bouncing. \"Ooh ooh! Watch me dodge! You cannot touch me! I am a very silly Windshaper!\"", "DANCE" },
       { "emote", "cartwheels in a circle and finishes with a little bow. \"Monkey Aspect! Highly recommended! Great for parties in the sky!\"" },
       { "say", "They swing, I duck, they swing, I duck! This is better than a skycutter ride!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "hops lightly and dodges, feathers bobbing. \"The winds keep me light on my feet.\"" },
+      { "say", "Even the monkey is graceful in the wind, {pal}! Nearly as graceful as me!", "LAUGH" },
+      { "emote", "ducks a pretend blow and bows to the breeze, grinning." },
     },
   },
 }
@@ -6362,6 +7322,11 @@ RL.RACE_LINES.HUNTER.cheetah = {
       { "say", "Faster! Faster! The loa could not catch me now! Wait, I forgot my hat!" },
       { "emote", "zips in a happy circle, kicking up dust. \"I could outrun a raptor! Probably! Do not tell Gonk!\"" },
     },
+    spiritual = {
+      { "emote", "sprints off on the cheetah's aspect with a whoop. \"Gonk, I am faster than your raptors today!\"" },
+      { "say", "Swift feet are a blessing, {pal}. Praise the loa, and try to keep up." },
+      { "emote", "touches the juju for speed before running.", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -6393,6 +7358,11 @@ RL.RACE_LINES.HUNTER.cheetah = {
       { "emote", "takes off with a whoop, tusks flapping in the breeze. \"Zoom! Orcs run fast when supper is at stake!\"", "CHEER" },
       { "emote", "leaps over a rock and kicks up a wake of dust. \"Faster than a wolf! Probably! Race me, Durotar!\"" },
       { "say", "Cheetah! Cheetah! Do not touch this orc, or I get all dizzy!" },
+    },
+    spiritual = {
+      { "emote", "takes off on the cheetah's aspect with a roar to the sky. \"Swift feet, blessed by the spirits!\"" },
+      { "say", "The wind spirits run with the cheetah, {pal}. Today they run with me." },
+      { "emote", "touches the earth for luck before sprinting off.", "NOD" },
     },
   },
   Tauren = {
@@ -6426,6 +7396,11 @@ RL.RACE_LINES.HUNTER.cheetah = {
       { "emote", "skids to a stop in a cloud of dust, laughs, and bolts off again, hooves flying." },
       { "say", "Oh, I love this one! The whole of Mulgore is a racetrack! Race me, {pal}!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "sprints off across the plains on the cheetah's aspect. \"Swift hooves, by the Earth Mother's grace!\"" },
+      { "say", "The Earth Mother made the plains wide, {pal}, and the cheetah to cross them. Praise be!" },
+      { "emote", "touches the grass for luck before running.", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -6457,6 +7432,11 @@ RL.RACE_LINES.HUNTER.cheetah = {
       { "emote", "takes off in a streak, whooping, feathers streaming behind. \"Zoooom! I am a cheetah! I am a Galestrider! I am a very swift elf!\"", "CHEER" },
       { "emote", "skids to a stop, spins, and grins, feathers still fluttering. \"Did you see that? I did not! I was too swift!\"" },
       { "say", "Race you to Orgrimmar! Last one there buys the grog, and no gliding!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "sprints off on the cheetah's aspect with the wind at the back. \"Swift feet, blessed by the winds!\"" },
+      { "say", "The winds run beside the cheetah, {pal}. Today they run beside me." },
+      { "emote", "lifts a hand to the breeze for luck before sprinting.", "NOD" },
     },
   },
 }
@@ -6492,6 +7472,11 @@ RL.RACE_LINES.HUNTER.pack = {
       { "say", "Pack up, everyone! Anyone who is slow gets a nickname from the loa!", "LAUGH" },
       { "emote", "sprints ahead, then circles back to herd the group onward. \"Come on, come on! The jungle will not run itself!\"" },
     },
+    spiritual = {
+      { "emote", "gathers the company and blesses them like a raptor pack. \"Gonk runs with the pack. So do we!\"" },
+      { "say", "A troll alone is quick, {pal}. A troll pack blessed by Gonk is quicker!" },
+      { "emote", "lifts the juju high as the pack's aspect spreads through the group.", "CHEER" },
+    },
   },
   Orc = {
     honorable = {
@@ -6523,6 +7508,11 @@ RL.RACE_LINES.HUNTER.pack = {
       { "emote", "howls like a wolf and pounds both fists on the chest. \"Awoooo! Run with the pack! Last one to Razor Hill buys the grog!\"", "ROAR" },
       { "emote", "spins with arms flung wide and leads the clan in a loud sprint. \"All together, all together! We look ridiculous and I love it!\"" },
       { "say", "One pack, one howl, one very hungry orc stomach!" },
+    },
+    spiritual = {
+      { "emote", "howls to gather the company like a wolf pack. \"The spirit of the pack runs with the clans!\"" },
+      { "say", "Orcs hunt as a pack, {pal}, as our ancestors did on Draenor. Stay close!" },
+      { "emote", "lifts a fist as the pack's aspect spreads through the group.", "CHEER" },
     },
   },
   Tauren = {
@@ -6556,6 +7546,11 @@ RL.RACE_LINES.HUNTER.pack = {
       { "emote", "trots in a happy circle around the group like a kodo herd-keeper, urging them on." },
       { "say", "We run, we laugh, we gallop! The whole herd, shoulder to shoulder, {pal}!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "gathers the company like a kodo herd. \"The Earth Mother keeps the herds together. So do we!\"" },
+      { "say", "A herd runs as one, {pal}. Stay close, and let the Earth Mother guide us." },
+      { "emote", "lifts a hand as the pack's aspect spreads through the group.", "CHEER" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -6587,6 +7582,11 @@ RL.RACE_LINES.HUNTER.pack = {
       { "emote", "waves everyone forward, laughing as the group speeds up together, feathers flying. \"Pack aspect! Everyone, hold hands! Not literally! Actually, a little bit literally!\"", "CHEER" },
       { "emote", "skips ahead with an arm out, urging the party on. \"Come on, come on! A swift pack is a happy pack, and the sky is wide!\"" },
       { "say", "A whole party gliding at once! Valanaar's skycutters have nothing on us!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "gathers the company with a whistle. \"The winds carry the pack together. Stay close!\"" },
+      { "say", "A flock flies as one, {pal}, and so does a pack. The winds bless both." },
+      { "emote", "lifts a hand as the pack's aspect spreads through the group.", "CHEER" },
     },
   },
 }
@@ -6622,6 +7622,11 @@ RL.RACE_LINES.HUNTER.wild = {
       { "say", "Nothing in the wild will harm you today! Well, nothing that the loa can stop!", "LAUGH" },
       { "emote", "tosses a handful of jungle leaves in the air and beams. \"Free nature! Everybody gets some!\"" },
     },
+    spiritual = {
+      { "emote", "kneels, touches the jungle earth, and asks the loa to shield the company. \"Kept by the wild, kept by the loa.\"" },
+      { "say", "The loa of the jungle have seen every poison and every sting, {pal}. They will keep them off you." },
+      { "emote", "bows to the green world as the aspect of the wild settles over everyone.", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -6653,6 +7658,11 @@ RL.RACE_LINES.HUNTER.wild = {
       { "emote", "sniffs a handful of wildflowers and sneezes loudly enough to scatter wolves. \"Aspect of the Wild! Nature is on our side, and so is the boar!\"", "LAUGH" },
       { "emote", "fans the war party with a leafy branch. \"Poison ivy? Not today! The wild loves a loud orc!\"" },
       { "say", "Green, growing, glorious! A shield from the wild itself, Horde style!" },
+    },
+    spiritual = {
+      { "emote", "kneels, scoops up a handful of earth and lets it fall. \"Spirits of the wild, keep this band.\"" },
+      { "say", "The wild was cruel to the orcs once, {pal}. Now the spirits shield us from it. Praise them." },
+      { "emote", "bows the head as the aspect of the wild settles over the company.", "BOW" },
     },
   },
   Tauren = {
@@ -6686,6 +7696,11 @@ RL.RACE_LINES.HUNTER.wild = {
       { "emote", "plucks a daisy from the Mulgore grass and tucks it behind a horn." },
       { "say", "The Earth Mother protects her own! Come, stand under the green!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "kneels and lays both palms on the earth. \"Earth Mother, keep this company safe from harm.\"" },
+      { "say", "The wild is the Earth Mother's own, {pal}. She will not let it hurt her children." },
+      { "emote", "bows the horns as the aspect of the wild settles over the company.", "BOW" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -6717,6 +7732,11 @@ RL.RACE_LINES.HUNTER.wild = {
       { "emote", "twirls and sprinkles a green glimmer over the whole party, feathers fluttering. \"Aspect of the Wild! You are all a little more leafy now, which is lovely!\"", "CHEER" },
       { "emote", "pats the shoulders in turn as a leafy shimmer lands on each. \"Everyone resists nature, which is lucky, since a Skyborne loves it so much!\"" },
       { "say", "Wild aspect! Very nice! Very green! Very protective! Zephras Isle never had so much green!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "kneels and lets the breeze run through both hands. \"Winds, keep this company safe.\"" },
+      { "say", "The winds of Zephras Isle shielded us for thousands of years, {pal}. They can shield us for one fight." },
+      { "emote", "bows as the aspect of the wild settles over the company.", "BOW" },
     },
   },
 }
@@ -6755,6 +7775,11 @@ RL.RACE_LINES.ROGUE.lockpick = {
       { "say", "Click, click, open! A headhunter's favorite song, {pal}!", "LAUGH" },
       { "emote", "bends over a stubborn lock, tongue out past a tusk. \"Open up, you stubborn thing! I know you have treasure!\"" },
     },
+    spiritual = {
+      { "emote", "kisses the lockpick and touches it to the juju at the belt. \"Shadra, guide my fingers.\"" },
+      { "say", "Every lock has its loa, {pal}. I just ask nicely. And then I pick it." },
+      { "emote", "gives the opened box a respectful nod. \"Blessed and open. The loa get a share.\"", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -6786,6 +7811,11 @@ RL.RACE_LINES.ROGUE.lockpick = {
       { "emote", "jiggles the pick with a clumsy flourish and bursts into laughter. \"Box? Chest? Door? Bring them all! Two big orc hands and one very dainty pick!\"", "LAUGH" },
       { "emote", "pops the lock and tosses the pick in the air with a whoop. \"Open sesame, Orgrimmar style! Tips welcome, in coin or in boar!\"" },
       { "say", "Locks are riddles with teeth, and orcs love a riddle! Hah!" },
+    },
+    spiritual = {
+      { "emote", "touches the lockpick to the brow and murmurs to the ancestors. \"Steady hands, by your blessing.\"" },
+      { "say", "The Shattered Hand say even a thief can pray, {pal}. I pray I find gold in this box." },
+      { "emote", "gives the opened box a respectful nod. \"Open. The spirits approve of patience.\"", "NOD" },
     },
   },
   Scourge = {
@@ -6819,6 +7849,11 @@ RL.RACE_LINES.ROGUE.lockpick = {
       { "say", "A locked box is just a present that has not been rude yet! Hand it over, {pal}!", "CHEER" },
       { "emote", "clicks a lock open and gives a tiny, rattling cheer, finger bones clacking.", "CHEER" },
     },
+    spiritual = {
+      { "emote", "bends close to the lock and murmurs to the Shadow. \"Guide these stiff fingers.\"" },
+      { "say", "The Shadow hides many things, {pal}, and reveals a few. Like what is in this box." },
+      { "emote", "gives the opened box a slow, creaking nod. \"Open. Praise the dark.\"", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -6850,6 +7885,11 @@ RL.RACE_LINES.ROGUE.lockpick = {
       { "emote", "spins a pick like a tiny sword and bows to the box, feathers fluttering. \"Lockbox! Chest! Door! Bring them all! I adore a good click!\"", "CHEER" },
       { "emote", "sticks out the tongue in concentration, the pick wriggling. \"Almost... almost... Ta... it popped open! Tips are welcome, {pal}! Even a feather will do!\"" },
       { "say", "Boxes opened here! No lock too fancy, no chest too grumpy, no sky too high!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "bends close to the lock and feels for the draft through the keyhole. \"Winds, guide my fingers.\"" },
+      { "say", "Every lock has a weak spot, {pal}, and the wind can always find it. I just follow the breeze." },
+      { "emote", "gives the opened box a light nod. \"Open. Praise the winds.\"", "NOD" },
     },
   },
 }
@@ -6885,6 +7925,11 @@ RL.RACE_LINES.ROGUE.stealth = {
       { "say", "Stealthy troll, coming through! Do not tell the loa, they will gossip!" },
       { "emote", "tucks into a corner and tries to look small, which for a troll is very hard. \"Shh! Is this working? Am I invisible yet?\"" },
     },
+    spiritual = {
+      { "emote", "murmurs a prayer to Hir'eek and fades into the dark. \"Bat of the night, hide me.\"" },
+      { "say", "Hir'eek rules the night, {pal}. I just walk in it, very quietly." },
+      { "emote", "touches the juju for luck and slips into the shadows." },
+    },
   },
   Orc = {
     honorable = {
@@ -6916,6 +7961,11 @@ RL.RACE_LINES.ROGUE.stealth = {
       { "emote", "tiptoes with giant, comical steps and a finger to the lips, tusks jutting. \"Shh! I am being sneaky! Do you see me? No? Perfect!\"", "SHY" },
       { "emote", "presses against a wall far too thin to hide an orc. \"Surely no peon can see me! Hah!\"" },
       { "say", "Sneaky orc! Silent orc! Hungry orc! Quiet, quiet, quiet!" },
+    },
+    spiritual = {
+      { "emote", "murmurs a prayer to the spirits of the night and fades into the shadows." },
+      { "say", "The ancestors see me even in the Cleft of Shadow, {pal}. I hope no one else does." },
+      { "emote", "touches the earth for luck and slips out of sight. \"Quiet, now.\"" },
     },
   },
   Scourge = {
@@ -6949,6 +7999,11 @@ RL.RACE_LINES.ROGUE.stealth = {
       { "say", "Sneaking, sneaking! The best part of being dead is that no one notices me, except the bats!", "LAUGH" },
       { "emote", "peeks from behind a crypt pillar, then ducks back with a rattling giggle." },
     },
+    spiritual = {
+      { "emote", "murmurs a prayer to the Forgotten Shadow and fades into the dark. \"Keep me, as you always have.\"" },
+      { "say", "The Shadow hides the faithful, {pal}. I am very faithful." },
+      { "emote", "bows the head and is gone into the shadows." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -6980,6 +8035,11 @@ RL.RACE_LINES.ROGUE.stealth = {
       { "emote", "tiptoes with exaggerated care, grinning, and vanishes behind a post, feathers poking out. \"Shh! I am hiding! Very quietly! Do not tell anyone!\"", "LAUGH" },
       { "emote", "presses a finger to the lips and gives a huge, silly wink before fading. \"Peek-a-boo! You will never find me, not even with the whole sky to search! Unless you look!\"" },
       { "say", "Stealth! Thrilling! I can hear my own feathers!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "murmurs a prayer to the winds and fades into the shadows. \"Hide my scent, old friends.\"" },
+      { "say", "The winds hide the faithful, {pal}. They hid Zephras Isle for thousands of years. They can hide me." },
+      { "emote", "bows the head to the breeze and is gone." },
     },
   },
 }
@@ -7015,6 +8075,11 @@ RL.RACE_LINES.ROGUE.sap = {
       { "say", "Ha! Did not see me coming! Nobody does, because a Darkspear headhunter is wonderful at this!" },
       { "emote", "pats %t gently on the head with a headhunter's club after the bonk. \"There, there. Have a nap.\"" },
     },
+    spiritual = {
+      { "emote", "murmurs a prayer to Shadra and slips the blade back into its sheath. \"Sleep, but do not die. Not today.\"" },
+      { "say", "Shadra taught me patience, {pal}. A quiet tap, and a prayer for the one who naps." },
+      { "emote", "saps %t and sets a small fruit offering beside the sleeping body. \"For the loa, {pal}, so you sleep sweetly.\"" },
+    },
   },
   Orc = {
     honorable = {
@@ -7046,6 +8111,11 @@ RL.RACE_LINES.ROGUE.sap = {
       { "emote", "taps %t on the head with a floppy sap and giggles. \"Bonk! Sweet dreams, sleepy one! The Horde sends its love!\"", "LAUGH" },
       { "emote", "tiptoes up with a comically large cosh, tusks quivering, and swings. \"Bonk! I told you an orc could be sneaky!\"" },
       { "say", "Nap time! Lok'tar, and sweet dreams to the Alliance!" },
+    },
+    spiritual = {
+      { "emote", "murmurs a short prayer to the ancestors before the blow. \"Sleep, but do not die. Not today.\"" },
+      { "say", "Even a sap deserves a prayer, {pal}. The ancestors frown on needless killing." },
+      { "emote", "saps %t and lays them down gently. \"Rest, {pal}. The ancestors will watch you sleep.\"" },
     },
   },
   Scourge = {
@@ -7079,6 +8149,11 @@ RL.RACE_LINES.ROGUE.sap = {
       { "say", "Bonk! Rest easy, {pal}! The dead take plenty of naps, and we love every one!", "LAUGH" },
       { "emote", "tucks the sapped body into a neat, undignified pose, humming a Brill tavern tune." },
     },
+    spiritual = {
+      { "emote", "murmurs a dry prayer to the Shadow before the blow. \"Sleep. The dark is kind.\"" },
+      { "say", "A deathstalker spares a foe now and then, {pal}. The Shadow likes a little mercy." },
+      { "emote", "saps %t and lays them down gently. \"Rest, {pal}. The Shadow will watch over you while you sleep.\"" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -7110,6 +8185,11 @@ RL.RACE_LINES.ROGUE.sap = {
       { "emote", "taps %t on the head with a quick, gentle bonk, feathers fluttering. \"Bonk! Nighty night! Sweet dreams of floating islands!\"", "LAUGH" },
       { "emote", "catches the toppling foe with a gentle hand and props them against a wall. \"There we are! Comfy? Do not move, very important! Windshapers can be gentle!\"" },
       { "say", "Sleepy time! Quietest battle I have ever won, even in the sky!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "murmurs a prayer to the winds before the blow. \"Sleep. Let the breeze soothe your head.\"" },
+      { "say", "A light tap, a long nap, {pal}. The winds approve of quiet work." },
+      { "emote", "saps %t and lays them down gently in the grass. \"Rest, {pal}. The winds will fan you while you sleep.\"" },
     },
   },
 }
@@ -7145,6 +8225,11 @@ RL.RACE_LINES.ROGUE.vanish = {
       { "say", "Gone like a bat at sunrise! Hir'eek taught me!" },
       { "emote", "vanishes in a puff, then pokes a tusk out of the smoke. \"Boo! Just kidding, I am still gone.\"" },
     },
+    spiritual = {
+      { "emote", "vanishes in a puff of smoke with a quick cry to Hir'eek. \"Hide me, bat of the night!\"" },
+      { "say", "The loa love a clever exit, {pal}. Praise Hir'eek, I am gone." },
+      { "emote", "disappears, leaving only a single bat feather drifting to the ground." },
+    },
   },
   Orc = {
     honorable = {
@@ -7176,6 +8261,11 @@ RL.RACE_LINES.ROGUE.vanish = {
       { "emote", "waves a handful of smoke and disappears with a loud orcish cough. \"Abracadabra! Hah! I am not here! Look elsewhere!\"", "LAUGH" },
       { "emote", "bursts into a puff and peeks out, tusks first, grinning. \"Boo! Wait. I am meant to be gone! Poof!\"" },
       { "say", "Gone! Back for supper! Do not eat my boar, Orgrimmar!" },
+    },
+    spiritual = {
+      { "emote", "vanishes in a puff of smoke with a quick prayer to the spirits of the air. \"Carry me off!\"" },
+      { "say", "The wind spirits owe me a favor, {pal}. I just called it in." },
+      { "emote", "disappears, leaving only a swirl of red dust behind." },
     },
   },
   Scourge = {
@@ -7209,6 +8299,11 @@ RL.RACE_LINES.ROGUE.vanish = {
       { "say", "Vanished! That is the best trick I know, apart from the one with the jaw!", "LAUGH" },
       { "emote", "waves and disappears, leaving only a faint, bony cackle." },
     },
+    spiritual = {
+      { "emote", "vanishes into the dark with a quick prayer to the Shadow. \"Take me in!\"" },
+      { "say", "The Shadow takes in the forgotten, {pal}. Today it took me in. Quickly." },
+      { "emote", "disappears, leaving only a faint scent of grave dirt behind." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -7240,6 +8335,11 @@ RL.RACE_LINES.ROGUE.vanish = {
       { "emote", "tosses a puff of powder, giggles, and pops out of sight. \"Poof! I am a cloud! Bye bye! Do tell the sky I said thank you!\"", "WAVE" },
       { "emote", "spins in the smoke with arms out, then is gone, leaving a feather. \"Magic! Wait, no, not magic! Much better! Air!\"" },
       { "say", "Now you see me, now you do not! Admit it, that was lovely, and swift as a gale!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "vanishes in a swirl of wind and feathers with a quick prayer. \"Carry me off!\"" },
+      { "say", "The winds owe the Skyborne much, {pal}. Today they paid a little back." },
+      { "emote", "disappears, leaving only a single feather drifting on the breeze." },
     },
   },
 }
@@ -7278,6 +8378,11 @@ RL.RACE_LINES.WARRIOR.shouts = {
       { "say", "A good shout clears the lungs and the enemy! The loa love it!", "LAUGH" },
       { "emote", "thumps the chest and hollers at the sky. \"Hir'eek, you hear that? That is a shout!\"" },
     },
+    spiritual = {
+      { "emote", "fills the lungs and roars a shrine chant loud enough for every loa to hear. \"Hear the Darkspear!\"" },
+      { "say", "The loa like a loud prayer, {pal}. That is why trolls shout so much." },
+      { "emote", "bows to the sky after every war cry, just to be polite.", "BOW" },
+    },
   },
   Orc = {
     honorable = {
@@ -7309,6 +8414,11 @@ RL.RACE_LINES.WARRIOR.shouts = {
       { "emote", "takes the deepest breath in Durotar and lets it out in a thundering roar. \"AAAAARGH! Hah! Shouted so loud the scorpids ran away!\"", "ROAR" },
       { "emote", "beats a Warsong rhythm on the chest and howls with laughter. \"Shout! Shout! Let the Alliance hear us in Stormwind!\"" },
       { "say", "I have lungs like a Horde war drum, and I use them!" },
+    },
+    spiritual = {
+      { "emote", "fills the lungs and roars loud enough for every ancestor to hear. \"Hear the clans!\"" },
+      { "say", "I shout so the ancestors can hear me, {pal}. They are far away, and very old." },
+      { "emote", "bows to the sky after the shout, fist over the heart.", "BOW" },
     },
   },
   Tauren = {
@@ -7342,6 +8452,11 @@ RL.RACE_LINES.WARRIOR.shouts = {
       { "emote", "cups both hands round the mouth and shouts down a Thousand Needles canyon, hooves braced, then laughs at the echo." },
       { "say", "Hear me, plains, hear me, sky, hear me, grumpy Grimtotem neighbour!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "fills the lungs and bellows a war song of the tribes. \"Hear us, Earth Mother!\"" },
+      { "say", "The Earth Mother hears every war song of the shu'halo, {pal}. I sing mine loud." },
+      { "emote", "bows the horns to the sky after the war cry.", "BOW" },
+    },
   },
   Scourge = {
     honorable = {
@@ -7374,6 +8489,11 @@ RL.RACE_LINES.WARRIOR.shouts = {
       { "say", "Shouting is my favourite thing! No breath required, no throat sore, no voice to lose!", "CHEER" },
       { "emote", "bellows until the bats flutter and the pumpkin patch shakes." },
     },
+    spiritual = {
+      { "emote", "fills a chest with no breath in it and roars anyway. \"Hear the Forsaken!\"" },
+      { "say", "I have no lungs to speak of, {pal}, but the Shadow lends me a voice." },
+      { "emote", "bows to the dark after the war cry, jaw creaking.", "BOW" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -7405,6 +8525,11 @@ RL.RACE_LINES.WARRIOR.shouts = {
       { "emote", "takes a monstrous breath and bellows a note that wobbles the feathers. \"Can you hear me all the way in Valanaar? I hope so! I did my best!\"", "CHEER" },
       { "emote", "cups both hands and lets out a mighty, wobbly cry. \"A proper Skyborne bellow! Not as loud as an orc, but with better manners!\"" },
       { "say", "Shouts! Loud! Louder! Loudest! I could do this all day, until the wind brings back the echoes!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "fills the lungs and shouts into the wind. \"Hear the Skyborne!\"" },
+      { "say", "The winds carry a shout farther than any prayer, {pal}. So I shout my prayers." },
+      { "emote", "bows to the sky after the war cry, feathers settling.", "BOW" },
     },
   },
 }
@@ -7440,6 +8565,11 @@ RL.RACE_LINES.WARRIOR.stances = {
       { "say", "Feet apart, tusks up, grin wide! That is a stance, {pal}!" },
       { "emote", "strikes a ridiculous pose and holds it like a carved totem. \"Behold! The Darkspear Dancer stance!\"", "DANCE" },
     },
+    spiritual = {
+      { "emote", "touches the juju before every change of stance. \"Loa, steady my feet.\"" },
+      { "say", "A berserker keeps the loa close, {pal}. Calm or wild, they are always watching." },
+      { "emote", "bows briefly to the loa, then settles into the new stance.", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -7471,6 +8601,11 @@ RL.RACE_LINES.WARRIOR.stances = {
       { "emote", "wiggles through three poses, then picks the silliest, tusks wobbling. \"Stance! Stance! Which one is my favourite? The one with snacks!\"", "LAUGH" },
       { "emote", "flexes in a series of absurd orcish poses. \"Look at me, I am a statue in the Valley of Honor! A very hungry statue!\"" },
       { "say", "Stand, stride, stomp! An orc picks the stance that suits the mood!" },
+    },
+    spiritual = {
+      { "emote", "presses a fist to the heart before every change of stance. \"Ancestors, guide my feet.\"" },
+      { "say", "The ancestors taught every stance, {pal}. I honor them by holding each one well." },
+      { "emote", "bows briefly to the sky, then settles into the new stance.", "NOD" },
     },
   },
   Tauren = {
@@ -7504,6 +8639,11 @@ RL.RACE_LINES.WARRIOR.stances = {
       { "emote", "shimmies the shoulders and lowers into a crouch, horns bobbing, grinning." },
       { "say", "Left hoof, right hoof, shake the horns! That is how a tauren starts a battle!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "presses a palm to the earth before every change of stance. \"Earth Mother, steady my hooves.\"" },
+      { "say", "The braves of Mulgore learn every stance under An'she's eye, {pal}." },
+      { "emote", "bows the horns briefly, then settles into the new stance.", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -7536,6 +8676,11 @@ RL.RACE_LINES.WARRIOR.stances = {
       { "say", "Look at my form! I trained in life, and it remains in death! Mostly in the knees!", "LAUGH" },
       { "emote", "wobbles into a stance and clicks every bony vertebra." },
     },
+    spiritual = {
+      { "emote", "bows the head to the Shadow before every change of stance. \"Steady these old bones.\"" },
+      { "say", "I stood in these stances as a soldier of Lordaeron, {pal}. The Shadow kept them in my bones." },
+      { "emote", "settles into a new stance with a creak and a short prayer.", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -7567,6 +8712,11 @@ RL.RACE_LINES.WARRIOR.stances = {
       { "emote", "strikes a series of silly poses before settling into a stance, feathers swaying. \"Stances! Pose, pose, pose! I like the one with the flourish!\"", "DANCE" },
       { "emote", "plants the feet, wobbles like a gust-struck kite, regains balance, and grins. \"Steady! Very steady! Hardly wobbling at all!\"" },
       { "say", "Three stances, three moods! I have not yet decided which is my favorite, sky or soil!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "lifts a hand to the breeze before every change of stance. \"Winds, steady my feet.\"" },
+      { "say", "The Empyrean Blades learn every stance in the wind of Zephras Isle, {pal}. It teaches balance." },
+      { "emote", "bows briefly to the sky, then settles into the new stance.", "NOD" },
     },
   },
 }
@@ -7602,6 +8752,11 @@ RL.RACE_LINES.WARRIOR.aggro = {
       { "say", "Yoo-hoo! Not them, me! I am the fun troll!" },
       { "emote", "bows at %t and pats the chest. \"Pick on this troll instead! I regenerate!\"" },
     },
+    spiritual = {
+      { "emote", "bangs the shield and calls to the loa. \"Here! Leave the others alone, beast!\"" },
+      { "say", "Nobody falls on my watch, {pal}. The loa and I have an arrangement." },
+      { "emote", "points the axe at %t. \"Over here, {pal}! The loa want to see you face a troll!\"", "POINT" },
+    },
   },
   Orc = {
     honorable = {
@@ -7633,6 +8788,11 @@ RL.RACE_LINES.WARRIOR.aggro = {
       { "emote", "jabs a thick finger at %t and roars with delight. \"Over here, big fella! I am the funny orc! Hit me!\"", "POINT" },
       { "emote", "waves both arms and does a goofy orc jig. \"Over here, over here! I am the loud one, the big one, the one with the axe!\"" },
       { "say", "Come on, come on! Pick on the orc! I have more to offer!" },
+    },
+    spiritual = {
+      { "emote", "bangs the shield and calls to the ancestors. \"Here! Leave the others alone, beast!\"" },
+      { "say", "No one falls on my watch, {pal}. The ancestors would never forgive me." },
+      { "emote", "points the axe at %t. \"Over here, {pal}! The ancestors want to see you face an orc!\"", "POINT" },
     },
   },
   Tauren = {
@@ -7666,6 +8826,11 @@ RL.RACE_LINES.WARRIOR.aggro = {
       { "emote", "whistles and waves, then points proudly at the horns. \"Yoo-hoo! I am the loud one! Come and get me!\"" },
       { "say", "Excuse me! Excuse me! The nice healer is busy! Please talk to the large tauren instead!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "bangs the shield and bellows. \"Here! Leave the others be, and face a child of the Earth Mother!\"" },
+      { "say", "No one falls while I stand, {pal}. The Earth Mother would never forgive me." },
+      { "emote", "points the weapon at %t. \"Over here, {pal}! The Earth Mother wants to see you face a tauren!\"", "POINT" },
+    },
   },
   Scourge = {
     honorable = {
@@ -7698,6 +8863,11 @@ RL.RACE_LINES.WARRIOR.aggro = {
       { "say", "You there! Leave my friends alone, I am much more fun!", "POINT" },
       { "emote", "sticks out a grey, rotted tongue, which is worrying, and beckons." },
     },
+    spiritual = {
+      { "emote", "bangs the shield and calls out. \"Here! Leave the living alone and face the dead!\"" },
+      { "say", "No one falls on my watch, {pal}. The Shadow keeps the dead busy enough." },
+      { "emote", "points the blade at %t. \"Over here, {pal}! The Shadow wants to see you face a Forsaken!\"", "POINT" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -7729,6 +8899,11 @@ RL.RACE_LINES.WARRIOR.aggro = {
       { "emote", "shouts at %t and waves both arms with a huge grin. \"Over here! Yes, you! Look at the pretty feathers!\"", "WAVE" },
       { "emote", "bounces forward and smacks the shield, laughing. \"Yoo-hoo, big fellow! Come say it to my face, I can see you from Zephras Isle!\"" },
       { "say", "Taunt! Pick me! Pick me! I am much more fun than a cloud!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "bangs the shield and calls out. \"Here! Leave the others be!\"" },
+      { "say", "No one falls while the wind is at my back, {pal}. I promised the spirits." },
+      { "emote", "points the blade at %t. \"Over here, {pal}! The winds want to see you face a Skyborne!\"", "POINT" },
     },
   },
 }
@@ -7764,6 +8939,11 @@ RL.RACE_LINES.WARRIOR.charge = {
       { "say", "Wheee! This part is my favorite! Hold my rum!" },
       { "emote", "barrels into %t with arms spread. \"Surprise troll hug! With an axe!\"" },
     },
+    spiritual = {
+      { "emote", "shouts the name of Gonk and charges like a raptor. \"Swift and blessed!\"" },
+      { "say", "Run with me, {pal}! The loa love a good charge!", "ROAR" },
+      { "emote", "charges at %t with a whoop to the loa. \"Here I come, {pal}! Pray to your gods!\"" },
+    },
   },
   Orc = {
     honorable = {
@@ -7795,6 +8975,11 @@ RL.RACE_LINES.WARRIOR.charge = {
       { "emote", "takes off at %t with a roar and a jig, tusks flapping. \"LOK'TAR OGAR! Hah, hah, hah! Here I come!\"", "ROAR" },
       { "emote", "gallops across the field, arms pumping and laughing. \"Look out! Orc coming through! Brakes are optional!\"" },
       { "say", "Charge! Charge! Charge! Has anyone seen my brakes? Horde, duck!" },
+    },
+    spiritual = {
+      { "emote", "roars the name of the ancestors and charges across the dust. \"Lok'tar ogar!\"" },
+      { "say", "The spirits of the wind run with me, {pal}! Charge!", "ROAR" },
+      { "emote", "charges at %t with a roar to the ancestors. \"Face me, {pal}, and pray to yours!\"" },
     },
   },
   Tauren = {
@@ -7828,6 +9013,11 @@ RL.RACE_LINES.WARRIOR.charge = {
       { "emote", "stampedes across the plain like a joyful avalanche, dust flying. \"Hoofbeats! Hoofbeats! Here comes the thunder!\"", "CHEER" },
       { "say", "Clear the road, clear the road! A tauren is coming, and nobody knows how to steer!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "lowers the horns and charges like a kodo bull. \"For the Earth Mother!\"" },
+      { "say", "Run with me, {pal}! An'she lights the way!", "ROAR" },
+      { "emote", "charges at %t with a bellow to the Earth Mother. \"Face me, {pal}!\"" },
+    },
   },
   Scourge = {
     honorable = {
@@ -7860,6 +9050,11 @@ RL.RACE_LINES.WARRIOR.charge = {
       { "say", "Out of the way! Coming through! Dead man running!", "CHEER" },
       { "emote", "skids to a stop in a cloud of grave dust, grinning." },
     },
+    spiritual = {
+      { "emote", "charges headlong with a grave cry to the Shadow. \"For the Dark Lady!\"" },
+      { "say", "Run with me, {pal}! The dead are faster than you think!", "ROAR" },
+      { "emote", "charges at %t with a rattling cry to the Shadow. \"Face me, {pal}!\"" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -7891,6 +9086,11 @@ RL.RACE_LINES.WARRIOR.charge = {
       { "emote", "whoops and charges at %t with arms wide and a battle cry like a very excited goose. \"Charge! Charge! Charge! Wheeeee! Like a gale in a bottle!\"", "ROAR" },
       { "emote", "bounds forward in great leaps, feathers flying. \"Here I come, ready or not! Like a gale!\"" },
       { "say", "Charge! It is much better than a skycutter!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "charges headlong with the wind at the back. \"Carry me, winds!\"" },
+      { "say", "Ride the gale with me, {pal}! Charge!", "ROAR" },
+      { "emote", "charges at %t on a rush of wind. \"Face me, {pal}, and the winds!\"" },
     },
   },
 }
@@ -7926,6 +9126,11 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "say", "Charge! Smash! Eat dinner, troll style! In that order!", "LAUGH" },
       { "emote", "pounds on the chest like a drum by the fire. \"Let us show them what troll drums can do!\"" },
     },
+    spiritual = {
+      { "emote", "roars a war hymn of the Darkspear, and every arm grows stronger. \"For the loa!\"" },
+      { "say", "Shadow hunters and berserkers, all of you! The loa bless your arms today!", "ROAR" },
+      { "emote", "beats the shield like a shrine drum. \"Strong arms, blessed arms!\"" },
+    },
   },
   Orc = {
     honorable = {
@@ -7957,6 +9162,11 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "emote", "roars at the sky and swings the axe like a banner. \"For the Horde! And for roast boar!\"", "CHEER" },
       { "emote", "grins and thumps the chest like a war drum. \"Louder! Louder! My ancestors cannot hear you!\"" },
       { "say", "Axes up, tusks out, lungs open! Lok'tar ogar!" },
+    },
+    spiritual = {
+      { "emote", "roars a war cry of the old clans, and every arm grows stronger. \"For the ancestors!\"" },
+      { "say", "The ancestors fight with us today! Feel their strength in your arms!", "ROAR" },
+      { "emote", "beats a fist on the chest like a war drum. \"Strong arms, blessed arms!\"" },
     },
   },
   Tauren = {
@@ -7990,6 +9200,11 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "emote", "leaps in the air with a joyful roar and lands with a hoof-thump that shakes everyone's knees." },
       { "say", "Come on, friends! We are the loudest, happiest war party on the plains!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "bellows a war song of the shu'halo, and every arm grows stronger. \"For the Earth Mother!\"" },
+      { "say", "The Earth Mother lends us strength today! Feel it in your arms!", "ROAR" },
+      { "emote", "stamps a hoof and beats the chest like a kodo drum." },
+    },
   },
   Scourge = {
     honorable = {
@@ -8022,6 +9237,11 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "say", "Rally, rally! I have been through death already, so the rest is a party!", "ROAR" },
       { "emote", "pounds a bony fist on the chest, which sounds like knocking on a door." },
     },
+    spiritual = {
+      { "emote", "roars a battle hymn of the Forsaken, and every arm grows stronger. \"For the Shadow, and the Dark Lady!\"" },
+      { "say", "The Shadow lends strength to the faithful! Feel it, all of you!", "ROAR" },
+      { "emote", "beats a bony fist on a dented breastplate. \"Strong arms! Blessed arms!\"" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -8053,6 +9273,11 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "emote", "leaps and punches the sky with a happy bellow. \"Battle Shout! Everyone hits harder! Is that not marvelous?\"", "CHEER" },
       { "emote", "thumps both fists on the chest, grinning at the allies, feathers fluttering. \"You are all doing wonderfully! Do it louder!\"" },
       { "say", "Charge, strike, laugh, repeat! That is the Skyborne way, wind at the back!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "sings out a war cry of the Empyrean Blades, and every arm grows stronger. \"For the winds!\"" },
+      { "say", "The winds lend us strength today! Feel them in your arms!", "ROAR" },
+      { "emote", "lifts the blade to the sky as a strong gust sweeps over the line." },
     },
   },
 }
@@ -8088,6 +9313,11 @@ RL.RACE_LINES.WARRIOR.demoshout = {
       { "say", "Is that all you have? Even a baby raptor hits harder!" },
       { "emote", "makes a face at the enemy and wiggles the tusks. \"Boo!\"" },
     },
+    spiritual = {
+      { "emote", "roars at the enemy with the full fury of the Darkspear. \"The loa turn their faces from you!\"" },
+      { "say", "Hear that, weaklings? Not one loa will help you now!", "ROAR" },
+      { "emote", "bellows a curse in Zandali, then a quick blessing on the friends behind." },
+    },
   },
   Orc = {
     honorable = {
@@ -8119,6 +9349,11 @@ RL.RACE_LINES.WARRIOR.demoshout = {
       { "emote", "booms a belly laugh at the foe and points a thick finger. \"Look at their faces! Drooping like old boar jowls!\"", "LAUGH" },
       { "emote", "roars out a rude Horde drinking song and wags a finger. \"Your boots are too big! Your sword is too tiny! Go home, cub!\"" },
       { "say", "Ha! Alliance cowards! Does your mother know you are out of Stormwind? Lok'tar!" },
+    },
+    spiritual = {
+      { "emote", "roars at the enemy, a sound like the earth breaking. \"The spirits turn from you!\"" },
+      { "say", "Hear that, cowards? Not one ancestor will stand with you!", "ROAR" },
+      { "emote", "bellows at the foes until their arms sag, then bows briefly to the sky." },
     },
   },
   Tauren = {
@@ -8152,6 +9387,11 @@ RL.RACE_LINES.WARRIOR.demoshout = {
       { "emote", "lets out a long, mournful bellow like a lost kodo calf, and grins." },
       { "say", "Hear that, Alliance? That is the sound of all your plans going wrong! The plains are laughing!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "bellows at the enemy like a thundering herd. \"The Earth Mother turns from you!\"" },
+      { "say", "Hear that? The Earth Mother does not bless the wicked!", "ROAR" },
+      { "emote", "roars until the foes' arms sag, then bows the horns briefly to the sky." },
+    },
   },
   Scourge = {
     honorable = {
@@ -8184,6 +9424,11 @@ RL.RACE_LINES.WARRIOR.demoshout = {
       { "say", "You look terrified! I would offer you a blanket, but the Undercity ones are mostly mold!", "LAUGH" },
       { "emote", "makes a silly face at the enemy and wiggles a rotted ear, which promptly drops off." },
     },
+    spiritual = {
+      { "emote", "roars at the enemy with a voice like a crypt door. \"The Shadow sees your fear!\"" },
+      { "say", "Hear that? The Shadow does not bless the Alliance!", "ROAR" },
+      { "emote", "rattles a roar at the foes until their arms sag, then bows the head to the dark." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -8215,6 +9460,11 @@ RL.RACE_LINES.WARRIOR.demoshout = {
       { "emote", "bellows in mock sorrow and waggles a finger at the foes. \"Oh dear! Oh dear! Is that really all you brought? Even a Zephras Isle sparrow has more bite!\"", "LAUGH" },
       { "emote", "clutches the chest, pretending to weep for them. \"Poor things! Tiny blades! Tiny hearts! Off with you and rethink, or I will tell Valanaar!\"" },
       { "say", "I have seen braver feathers on a molting gull in the sky!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "shouts at the enemy, and a cold wind follows the words. \"The winds turn from you!\"" },
+      { "say", "Hear that? The winds do not carry the Alliance!", "ROAR" },
+      { "emote", "shouts until the foes' arms sag, then bows briefly to the breeze." },
     },
   },
 }
@@ -8250,6 +9500,11 @@ RL.RACE_LINES.WARRIOR.intimidating = {
       { "say", "Ha! Look at them go! Like murlocs from the tide, back on the Echo Isles!" },
       { "emote", "flexes both arms and stomps once, tusks gleaming. \"Is the scary face working? Tell me it is working!\"" },
     },
+    spiritual = {
+      { "emote", "lets out a roar that shakes the leaves of the jungle. \"Run! The loa ride with me!\"" },
+      { "say", "Flee, all of you! Bwonsamdi is behind me, and he is hungry!", "ROAR" },
+      { "emote", "bellows like an angry loa, tusks bared, and the enemies scatter." },
+    },
   },
   Orc = {
     honorable = {
@@ -8281,6 +9536,11 @@ RL.RACE_LINES.WARRIOR.intimidating = {
       { "emote", "screws a tusky face into the scariest grimace and roars. \"BOO! Ha! Look at them run! Hah, hah, hah!\"", "LAUGH" },
       { "emote", "flexes and lets out a bellow like Durotar thunder. \"Run, run, run! I will wave to you as you go!\"" },
       { "say", "They fled! They fled! Shall we chase them? Eh, the boar is nearly roasted." },
+    },
+    spiritual = {
+      { "emote", "lets out a roar that shakes the dust from the rocks. \"Run! The ancestors are with me!\"" },
+      { "say", "Flee, all of you! The spirits of the clans are angry!", "ROAR" },
+      { "emote", "roars like the earth splitting open, and the enemies scatter." },
     },
   },
   Tauren = {
@@ -8314,6 +9574,11 @@ RL.RACE_LINES.WARRIOR.intimidating = {
       { "emote", "stamps a hoof and watches the enemy dash for cover, chuckling." },
       { "say", "Did you see them go? It is the best part of being a tauren! Run, you silly things!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "lets out a bellow like a stampede, and the ground trembles. \"Run! The Earth Mother shakes!\"" },
+      { "say", "Flee, all of you! The shu'halo are angry!", "ROAR" },
+      { "emote", "roars and stamps both hooves, and the enemies scatter like quilboar." },
+    },
   },
   Scourge = {
     honorable = {
@@ -8346,6 +9611,11 @@ RL.RACE_LINES.WARRIOR.intimidating = {
       { "say", "Run away, run away! I am a corpse and I am proud of it!", "LAUGH" },
       { "emote", "rolls the dead eyes back until only the whites show and cackles through a loose jaw." },
     },
+    spiritual = {
+      { "emote", "lets out a shriek like a banshee, and the enemies scatter. \"Run! The Shadow is coming!\"" },
+      { "say", "Flee, all of you! Death walks with me, and it is in a terrible mood!", "ROAR" },
+      { "emote", "roars with a jaw hanging loose, and the foes break and run." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -8377,6 +9647,11 @@ RL.RACE_LINES.WARRIOR.intimidating = {
       { "emote", "puffs out the chest and feathers and tries the fiercest face possible, wobbling. \"Rawr! Did it work? Are you scared? A little? Please?\"", "ROAR" },
       { "emote", "spreads both arms wide and stomps loudly, feathers flaring. \"Scatter, scatter! I am enormous and slightly terrifying, like a storm!\"" },
       { "say", "Boo! Get it? Boo! They fled! It works every time, even in the sky!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "lets out a cry like a storm, and the enemies scatter. \"Flee! The storm is coming!\"" },
+      { "say", "Flee, all of you! The winds are angry today!", "ROAR" },
+      { "emote", "roars as a fierce gust whips across the field, and the foes break and flee." },
     },
   },
 }
@@ -8412,6 +9687,11 @@ RL.RACE_LINES.WARRIOR.challenging = {
       { "say", "Look at me! Look at me! I am the best troll to hit! Honest!" },
       { "emote", "waves both arms like a deranged bat. \"Yoo-hoo! The big troll! Over here!\"" },
     },
+    spiritual = {
+      { "emote", "spreads both arms and roars at every foe. \"Come to me! The loa want to see you try!\"" },
+      { "say", "All of you! Face a troll blessed by the loa!", "ROAR" },
+      { "emote", "plants both feet and calls every enemy near, a juju swinging at the neck." },
+    },
   },
   Orc = {
     honorable = {
@@ -8443,6 +9723,11 @@ RL.RACE_LINES.WARRIOR.challenging = {
       { "emote", "booms at the entire battlefield and thumps a fist on the orcish chest. \"You lot! Over here! I am the loudest target!\"", "ROAR" },
       { "emote", "laughs and holds both arms open, tusks bared. \"Come at me, all of you! There is plenty of orc to go round!\"" },
       { "say", "Who wants an orc hug? Who wants a Horde axe? I have both!" },
+    },
+    spiritual = {
+      { "emote", "spreads both arms and roars at every foe. \"Come to me! The ancestors are watching!\"" },
+      { "say", "All of you! Face an orc with the ancestors at the back!", "ROAR" },
+      { "emote", "plants both feet in the dust and calls every enemy near with a single roar." },
     },
   },
   Tauren = {
@@ -8476,6 +9761,11 @@ RL.RACE_LINES.WARRIOR.challenging = {
       { "emote", "waggles a finger at the gathering enemy, horns bobbing, beaming." },
       { "say", "Everybody look at me! Do not look at the nice healer, look at the very large, very handsome tauren!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "spreads both arms and bellows at every foe. \"Come to me! The Earth Mother wants to see you try!\"" },
+      { "say", "All of you! Face a brave of the shu'halo!", "ROAR" },
+      { "emote", "plants both hooves and calls every enemy near with a single bellow." },
+    },
   },
   Scourge = {
     honorable = {
@@ -8508,6 +9798,11 @@ RL.RACE_LINES.WARRIOR.challenging = {
       { "say", "Come at me, everyone! I have all the time in the grave and none of the common sense!", "CHEER" },
       { "emote", "does a little come-hither wave with all ten finger bones." },
     },
+    spiritual = {
+      { "emote", "spreads both arms wide and rattles a roar at every foe. \"Come to me! The Shadow wants to see you try!\"" },
+      { "say", "All of you! Face the Forsaken!", "ROAR" },
+      { "emote", "plants both feet and calls every enemy near with a single grave cry." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -8539,6 +9834,11 @@ RL.RACE_LINES.WARRIOR.challenging = {
       { "emote", "beats a happy rhythm on the shield and shouts to every foe, feathers bouncing. \"Come on, everyone! Party at me! Bring your swords, your hats, your hopes!\"", "CHEER" },
       { "emote", "hops forward and waves both arms like a fool in a crowd. \"Over here! Look at me! I am extremely hittable, from the sky down!\"" },
       { "say", "Challenging Shout! I will hold you all, if you promise to be fun!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "spreads both arms and calls every foe like a gathering storm. \"Come to me! The winds want to see you try!\"" },
+      { "say", "All of you! Face a Skyborne with the wind at the back!", "ROAR" },
+      { "emote", "plants both feet as the wind rises, and calls every enemy near." },
     },
   },
 }
@@ -8574,6 +9874,11 @@ RL.RACE_LINES.WARRIOR.battlestance = {
       { "say", "Not too fancy, not too plain! Just right, like a good Echo Isles fish stew!", "LAUGH" },
       { "emote", "bounces on both big troll toes and swings an axe. \"Ready when you are!\"" },
     },
+    spiritual = {
+      { "emote", "lifts the axe to the sky in salute to the loa, then sets the feet. \"Ready, and blessed.\"" },
+      { "say", "Battle Stance, {pal}. The loa like a troll who is ready for anything." },
+      { "emote", "rolls the shoulders and hums a short shrine song." },
+    },
   },
   Orc = {
     honorable = {
@@ -8605,6 +9910,11 @@ RL.RACE_LINES.WARRIOR.battlestance = {
       { "emote", "grins and puts up both orc fists like a brawler. \"Come on then! A fair brawl! Probably!\"", "LAUGH" },
       { "emote", "bounces on the toes and tosses the axe overhead. \"Battle stance! Nice and cosy! Mind the tusks!\"" },
       { "say", "Shoulders back, tusks forward, mouth open for Orgrimmar supper!" },
+    },
+    spiritual = {
+      { "emote", "lifts the axe to the sky in salute to the ancestors, then sets the feet. \"Ready, and blessed.\"" },
+      { "say", "Battle Stance, {pal}. The ancestors stood just like this on the plains of Nagrand." },
+      { "emote", "rolls the shoulders and murmurs an old war prayer." },
     },
   },
   Tauren = {
@@ -8638,6 +9948,11 @@ RL.RACE_LINES.WARRIOR.battlestance = {
       { "emote", "bounces on the hooves, itching to charge, grinning." },
       { "say", "Right! Let us have a good battle, {pal}! A clean one, with a feast after!", "FLEX" },
     },
+    spiritual = {
+      { "emote", "lifts the weapon toward An'she, then sets both hooves. \"Ready, and blessed.\"" },
+      { "say", "Battle Stance, {pal}. The Earth Mother likes a brave who is ready for anything." },
+      { "emote", "rolls the great shoulders and murmurs a war prayer of the tribes." },
+    },
   },
   Scourge = {
     honorable = {
@@ -8670,6 +9985,11 @@ RL.RACE_LINES.WARRIOR.battlestance = {
       { "say", "Ready for anything, {pal}! Short of a good night's sleep!", "CHEER" },
       { "emote", "spins the weapon in a flourish and nearly drops it with a loose finger bone, catching it laughing." },
     },
+    spiritual = {
+      { "emote", "lifts the blade in salute to the dark, then sets the feet. \"Ready, and kept.\"" },
+      { "say", "Battle Stance, {pal}. The dead never tire. The Shadow made sure of that." },
+      { "emote", "rolls the shoulders with a crack and murmurs an old soldier's prayer." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -8701,6 +10021,11 @@ RL.RACE_LINES.WARRIOR.battlestance = {
       { "emote", "plants both feet and gives a jaunty salute, feathers aflutter. \"Battle Stance! Feels right! Like a warm gust, but with more swords!\"", "SALUTE" },
       { "emote", "shifts side to side, grinning, ready to dance. \"Light on the feet, light as a feather! Let us begin!\"" },
       { "say", "Balanced! Poised! Fabulous! Come, who is first, high or low?", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "lifts the blade in salute to the winds, then sets the feet. \"Ready, and blessed.\"" },
+      { "say", "Battle Stance, {pal}. Light as the wind, and just as sudden." },
+      { "emote", "rolls the shoulders as the breeze stirs the feathers in the hair." },
     },
   },
 }
@@ -8736,6 +10061,11 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
       { "say", "A good shield, a good grin, and the best tusks in Durotar! Behind me, friends!", "CHEER" },
       { "emote", "taps the shield and listens to it ring like a drum. \"Ding! Fantastic!\"" },
     },
+    spiritual = {
+      { "emote", "raises the shield and taps a loa charm hung on its rim. \"Behind me. The loa have made this a wall.\"" },
+      { "say", "The Darkspear protect their own, {pal}, and the loa protect the Darkspear. Stay behind me." },
+      { "emote", "plants both feet with the shield up and murmurs a prayer for the weak.", "NOD" },
+    },
   },
   Orc = {
     honorable = {
@@ -8767,6 +10097,11 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
       { "emote", "bangs the shield with a cheery clang. \"Behind me, {pal}! The wall of orc is up!\"", "CHEER" },
       { "emote", "ducks behind the shield and sticks out a tongue between the tusks. \"Hah! Missed me! Missed me!\"" },
       { "say", "Orcs are tougher than boar jerky! Hit me again!" },
+    },
+    spiritual = {
+      { "emote", "raises the shield and plants both feet in the dust. \"Behind me. The earth spirits will hold this line.\"" },
+      { "say", "An orc protects the clan, {pal}. The ancestors demand it, and I agree." },
+      { "emote", "digs both heels into the red dust behind the shield. \"The ancestors hold this line with me.\"", "NOD" },
     },
   },
   Tauren = {
@@ -8800,6 +10135,11 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
       { "emote", "knocks twice on the shield like a door and chuckles, hooves shuffling." },
       { "say", "Nobody gets past this wall, {pal}, not even the Venture Company!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "raises the shield and plants both hooves. \"Behind me. The Earth Mother made me broad for a reason.\"" },
+      { "say", "The shu'halo protect the weak, {pal}. The Earth Mother asks it of us." },
+      { "emote", "sets the shield like a standing stone and murmurs a prayer to the Earth Mother.", "NOD" },
+    },
   },
   Scourge = {
     honorable = {
@@ -8832,6 +10172,11 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
       { "say", "Safe behind the shield, {pal}! I will take the dents, a dead man has plenty of room!", "LAUGH" },
       { "emote", "taps on the shield with a bony knuckle and sticks out a grey tongue." },
     },
+    spiritual = {
+      { "emote", "raises the shield and plants both feet. \"Behind me. The Shadow keeps this wall standing.\"" },
+      { "say", "The Forsaken protect their own, {pal}. The Shadow asks it of us." },
+      { "emote", "braces the shield with both bony arms. \"Nothing passes. The Shadow holds this line.\"", "NOD" },
+    },
   },
   Skyborne = {
     honorable = {
@@ -8863,6 +10208,11 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
       { "emote", "hunkers down behind the shield and peeks out, feathers sticking over the rim. \"Defensive Stance! Safe! Cozy! Nothing gets past me, including snacks!\"", "LAUGH" },
       { "emote", "knocks twice on the shield, listening, grinning. \"Solid! Strong! Like a very polite wall, with a pretty view of the sky!\"" },
       { "say", "Hit me! I do not mind! Much! Very much, actually, but I will manage! The wind helps!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "raises the shield and plants both feet as the wind rises. \"Behind me. The winds will break against this wall.\"" },
+      { "say", "The Windshapers shelter the weak, {pal}, as the winds once sheltered us." },
+      { "emote", "braces behind the shield, feathers flat in the gale. \"Shelter here, all of you. The winds will pass us by.\"", "NOD" },
     },
   },
 }
@@ -8898,6 +10248,11 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
       { "say", "Rage! Rage! Rage! Is it troll dinner time yet?", "LAUGH" },
       { "emote", "stomps on the ground and roars, tusks gleaming. \"I am a very grumpy troll now!\"" },
     },
+    spiritual = {
+      { "emote", "lets the berserker fury rise, eyes wide, and roars to the loa. \"Give me your strength!\"" },
+      { "say", "The loa love a berserker, {pal}! Watch what they gave me!", "ROAR" },
+      { "emote", "howls a jungle cry and drops into a wild, furious stance." },
+    },
   },
   Orc = {
     honorable = {
@@ -8929,6 +10284,11 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
       { "emote", "roars, tusks bared, rolls the eyes as if losing control, then winks. \"RAAAAGH! Hah! Do not worry. I am only half mad!\"", "ROAR" },
       { "emote", "stomps in a red-faced, giggling fury. \"Warsong berserker! Ha ha! Somebody stop me! Or do not!\"" },
       { "say", "An orc gets a bit mad when hungry. And tonight, I am very hungry!" },
+    },
+    spiritual = {
+      { "emote", "lets the fury rise and roars to the ancestors. \"Give me the strength of the Warsong!\"" },
+      { "say", "The ancestors love a warrior's fury, {pal}! Watch them guide it!", "ROAR" },
+      { "emote", "howls a war cry of the old clans and drops into a wild stance." },
     },
   },
   Tauren = {
@@ -8962,6 +10322,11 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
       { "emote", "whirls a weapon and whoops in sheer, delighted fury, horns waggling." },
       { "say", "Time to see a tauren in a rage! It is a lot like a tauren in a good mood, only with more flailing!", "CHEER" },
     },
+    spiritual = {
+      { "emote", "lets the fury rise like a summer storm and bellows to the sky. \"Earth Mother, forgive what comes next!\"" },
+      { "say", "Even the Earth Mother has storms, {pal}! I am one of them!", "ROAR" },
+      { "emote", "stamps both hooves and drops into a wild, furious stance." },
+    },
   },
   Scourge = {
     honorable = {
@@ -8994,6 +10359,11 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
       { "say", "Rage mode! I will get so mad my grave bandages will come loose!", "ROAR" },
       { "emote", "stomps and beats the hollow ribs, which gong like a drum." },
     },
+    spiritual = {
+      { "emote", "lets the cold fury rise and bows once to the dark. \"Shadow, forgive what comes next.\"" },
+      { "say", "The Shadow lends me fury, {pal}! I have nothing left to lose!", "ROAR" },
+      { "emote", "rattles a wild cry and drops into a furious stance." },
+    },
   },
   Skyborne = {
     honorable = {
@@ -9025,6 +10395,11 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
       { "emote", "whoops and starts swinging wildly, laughing the whole time, feathers flying. \"Berserker Stance! Whee! I cannot stop! Please clear a path!\"", "ROAR" },
       { "emote", "stomps and spins, red-faced and delighted. \"Fury! Marvelous fury! Even a gale cannot match it! Anybody want to dance?\"" },
       { "say", "Smash, smash, smash! I do apologize in advance, as a Skyborne guest of the Horde!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "lets the fury rise like a storm over Skywall. \"Winds, forgive what comes next!\"" },
+      { "say", "Even the gentlest wind can become a storm, {pal}! Watch!", "ROAR" },
+      { "emote", "cries out like a gale and drops into a wild, furious stance." },
     },
   },
 }

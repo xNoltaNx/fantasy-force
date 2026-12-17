@@ -263,12 +263,41 @@ do
   end
 end
 
--- Spiritual, the seventh voice (open faith and praise). A voice with no line for a situation speaks its nearest
--- voice's there (Spiritual: Mystic's), else the default voice's: never an empty situation.
+-- Spiritual, the seventh voice (open faith and praise), with its own lines everywhere a voice has some: every shared
+-- situation, every class's own and their fly-outs, and every race's flair where Mystic has flair. A voice with no
+-- line for a situation would speak its nearest voice's (Spiritual: Mystic's), else the default voice's: never an
+-- empty situation; with Spiritual's own in, that never happens for a built-in one.
 do
   check(#V.VOICES == 7, "seven voices: " .. #V.VOICES)
   local sp = V.voice("spiritual")
   check(sp and sp.name == "Spiritual" and sp.art == "RpVoiceSpiritual", "Spiritual, with its own portrait")
+  local C, RL = Z.ns.RpClasses, Z.ns.RpRaceLines
+  local function has(list) return type(list) == "table" and #list > 0 end
+  local missing = {}
+  for _, s in ipairs(V.SITUATIONS) do
+    if not has(V.LINES.spiritual and V.LINES.spiritual[s[1]]) then missing[#missing + 1] = s[1] end
+  end
+  for class, byKey in pairs(C.LINES) do
+    for key, byVoice in pairs(byKey) do
+      if not has(byVoice.spiritual) then missing[#missing + 1] = class .. " " .. key end
+    end
+  end
+  for scope, byKey in pairs(RL.RACE_LINES) do
+    for key, byRace in pairs(byKey) do
+      for race, byVoice in pairs(byRace) do
+        if has(byVoice.mystic) and not has(byVoice.spiritual) then missing[#missing + 1] = scope .. " " .. key .. " " .. race end
+      end
+    end
+  end
+  check(#missing == 0, "Spiritual has its own lines everywhere: none for " .. table.concat(missing, ", "))
+
+  -- the fallback, with Spiritual's own lines set aside (put back after)
+  local aside = {}
+  local function setAside(byVoice)
+    if type(byVoice) == "table" and byVoice.spiritual then aside[#aside + 1] = { byVoice, byVoice.spiritual } byVoice.spiritual = nil end
+  end
+  for _, byKey in pairs(C.LINES) do for _, byVoice in pairs(byKey) do setAside(byVoice) end end
+  for _, byKey in pairs(RL.RACE_LINES) do for _, byRace in pairs(byKey) do for _, byVoice in pairs(byRace) do setAside(byVoice) end end end
   -- (a voice's own lines, its race flair aside: flair is each voice's own, or its near voice's)
   local function texts(set)
     local out = {}
@@ -300,8 +329,14 @@ do
   check(texts(V.build(who("spiritual"))).bye == texts(V.build(who(V.DEFAULT))).bye, "with Mystic's gone too, the default voice's")
   check(texts(V.build(who("mystic"))).bye == texts(V.build(who(V.DEFAULT))).bye, "and so for Mystic")
   V.LINES.mystic.bye, V.LINES.spiritual = bye, own
-  -- as the voice it is now: never an empty situation
-  for _, s in ipairs(V.build(who("spiritual"))) do check(#s.lines > 0 or s.flyout, "Spiritual " .. s.key .. " has lines") end
+  for _, a in ipairs(aside) do a[1].spiritual = a[2] end
+  check(#aside > 0, "(Spiritual's own class and race lines were set aside: " .. #aside .. ")")
+  -- as the voice it is now: never an empty situation, none of them Mystic's
+  local set, mystic = texts(V.build(who("spiritual"))), texts(V.build(who("mystic")))
+  for _, s in ipairs(V.build(who("spiritual"))) do
+    check(#s.lines > 0 or s.flyout, "Spiritual " .. s.key .. " has lines")
+    check(set[s.key] ~= mystic[s.key], "Spiritual's own " .. s.key .. ", not Mystic's")
+  end
 end
 
 -- every voice, made for every race at both strengths, for a mage: lines chat takes, nothing left unfilled, an emote
