@@ -217,8 +217,15 @@ check(m.to == "Azujin Rimetusk" and total == 20 and m.body:find("20 Runecloth: y
 check(TG.onWay("Azujin Rimetusk", 14047) == 20, "on its way to him")
 check(not rowFor("Azujin Rimetusk"), "so Tithes to send has nothing left for him")
 -- a reagent two want: the one who asked first, then raid supplies, both marked
-G.altClick(bagButton(3)) -- Golden Sansam
+G.altClick(bagButton(3)) -- Golden Sansam, in the bag's third column
 pk = picker()
+do -- beside the bag, covering none of it, level with the item
+  local _, bb, _, bh = FakeGame.rect(G, bagButton(3))
+  local fl = FakeGame.rect(G, G.env.ContainerFrame1)
+  local l, b, w, h = FakeGame.rect(G, pk)
+  check(l + w <= fl + 2 and l + w >= fl - 24 and b <= bb and b + h >= bb + bh, "beside the bag, level with the item: "
+    .. (l + w) .. " / " .. fl)
+end
 check(pk.list[1].name == "Mira Dawnfeather" and pk.list[1].tag:GetText() == "asked 10", "Mira asked: "
   .. tostring(pk.list[1].name) .. " " .. tostring(pk.list[1].tag:GetText()))
 check(pk.list[2].name == "Vexa Brewmoor" and tostring(pk.list[2].tag:GetText()):find("raid supplies", 1, true),
@@ -233,6 +240,14 @@ check(#G.mail.sent == sent0 and tostring(pk.status:GetText()):find("guild", 1, t
 -- its X, and the mailbox closing, put it away
 FakeGame.click(G, pk.close)
 check(not picker(), "its X closes it")
+-- asked for more than you carry: marked with what they still want, the count all you have
+M.ns.tithe.ask(8925, 40, "Alchemy", "vials")
+run(10)
+G.altClick(bagButton(5)) -- Crystal Vial, 10 of them
+pk = picker()
+check(pk and pk.list[1].name == "Mira Dawnfeather" and pk.list[1].tag:GetText() == "asked 40", "Mira, asked 40: "
+  .. tostring(pk and pk.list[1].name) .. " " .. tostring(pk and pk.list[1].tag:GetText()))
+check(pk.countBox:GetText() == "10", "all you carry: " .. tostring(pk.countBox:GetText()))
 G.altClick(bagButton(5))
 check(picker(), "open again")
 G.closeMail()

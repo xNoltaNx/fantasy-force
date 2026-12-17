@@ -304,6 +304,8 @@ function P.snapshot()
               if r._w then rn.fw = true end
             else
               if type(r._texture) == "string" or type(r._texture) == "number" then rn.tex = r._texture end
+              if r._atlas then rn.atl = r._atlas end
+              if r._mask then rn.mask = r._mask end
               rn.col = color(r._colorTex)
               rn.tc = r._texCoord
               rn.vc = color(r._vertex)
@@ -327,11 +329,20 @@ end
 -- ----------------------------------------------------------------- input --
 function P.enter(id) local f = frameOf(id) if f and f._scripts.OnEnter then f._scripts.OnEnter(f, true) end end
 function P.leave(id) local f = frameOf(id) if f and f._scripts.OnLeave then f._scripts.OnLeave(f, true) end end
-function P.click(id, button, shift)
+-- A click as the game sends it: the mouse-down and mouse-up every frame hears (GLOBAL_MOUSE_DOWN/UP, with what's
+-- under the mouse and the Alt key) round the frame's own click.
+function P.click(id, button, shift, alt)
   local f = frameOf(id)
   client.shift = shift and true or false
+  client.mouseFocus, client.alt = f or client.mouseFocus, alt and true or false
+  client.fire("GLOBAL_MOUSE_DOWN", button or "LeftButton")
   if f then FakeGame.click(client, f, button) end
-  client.shift = false
+  client.fire("GLOBAL_MOUSE_UP", button or "LeftButton")
+  client.shift, client.alt = false, false
+end
+-- The backpack, opened (or closed): the game's own bag window, drawn from the player's bags.
+function P.bags(open)
+  if open == false then client.closeBags() else client.openBags() end
 end
 function P.wheel(id, delta) local f = frameOf(id) if f and f._scripts.OnMouseWheel then f._scripts.OnMouseWheel(f, delta) end end
 function P.dragStart(id) local f = frameOf(id) if f and f._scripts.OnDragStart then f._scripts.OnDragStart(f, "LeftButton") end end
@@ -428,17 +439,39 @@ function P.mail(open)
   local env = client.env
   local f = env.MailFrame
   if not f._dressed then
+    -- the game's Send Mail page, roughly: its window frame, To and Subject, the letter, the attachment slots
     f._dressed = true
     f._strata, f._level = "MEDIUM", 5
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.12, 0.1, 0.08, 0.96)
+    f._template = "ButtonFrameTemplate"
+    local function box(l, t, w, h, r, g, b, a)
+      local x = f:CreateTexture(nil, "BACKGROUND")
+      x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      x:SetSize(w, h)
+      x:SetColorTexture(r, g, b, a)
+      return x
+    end
+    local function text(s, font, l, t)
+      local x = f:CreateFontString(nil, "OVERLAY", font)
+      x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      x:SetText(s)
+      return x
+    end
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOP", f, "TOP", 0, -8)
+    title:SetPoint("TOP", f, "TOP", 0, -4)
     title:SetText("Send Mail")
-    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("CENTER", f, "CENTER", 0, 0)
-    hint:SetText("(the game's mail window)")
+    text("To:", "GameFontNormal", 16, 38)
+    box(52, 34, 170, 20, 0, 0, 0, 0.55)
+    text("Subject:", "GameFontNormal", 16, 64)
+    box(76, 60, 246, 20, 0, 0, 0, 0.55)
+    box(14, 90, 310, 196, 0.32, 0.27, 0.19, 0.9)
+    text("(the game's Send Mail)", "GameFontDisableSmall", 104, 180)
+    for i = 0, 11 do
+      box(19 + (i % 6) * 51, 296 + math.floor(i / 6) * 42, 37, 37, 0.06, 0.05, 0.04, 1)
+    end
+    box(180, 392, 70, 22, 0.42, 0.06, 0.02, 1)
+    text("Send", "GameFontHighlight", 200, 396)
+    box(254, 392, 70, 22, 0.42, 0.06, 0.02, 1)
+    text("Cancel", "GameFontHighlight", 268, 396)
   end
   if open == false then client.closeMail() else client.openMail() end
 end

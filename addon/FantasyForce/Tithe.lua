@@ -760,11 +760,13 @@ function T.outbox(bags)
     for _, o in ipairs(r.items) do
       if o.item == item and o.kind == e.kind then
         o.n = skip and math.min(o.n + n, left[item]) or o.n + n
+        o.want = o.want + want
         if o.goal ~= e.goal then o.goal = nil end
         return
       end
     end
-    e.n, e.skip = n, skip
+    -- n: what goes from these bags; want: how many they still want (math.huge for an ask of any number)
+    e.n, e.skip, e.want = n, skip, want
     r.items[#r.items + 1] = e
   end
   local bankAlt = T.bankAlt()
@@ -1640,7 +1642,9 @@ function T.drawPicker(typed)
       r.text:SetText((m.online and ONLINE_ICON or "") .. T.nameText(m.name))
       if m.e then
         local asked = m.e.kind == "ask"
-        r.tag:SetText(asked and ("asked " .. m.n) or "raid supplies")
+        -- how many they asked for and still want (not what you carry), or just "asked" for any number
+        local want = num(m.e.want, m.n)
+        r.tag:SetText(asked and (want < math.huge and ("asked " .. want) or "asked") or "raid supplies")
         if asked then r.tag:SetTextColor(0.4, 1, 0.4) else r.tag:SetTextColor(1, 0.82, 0) end
       else
         r.tag:SetText("")
@@ -1679,9 +1683,13 @@ function T.openPicker(button, bag, slot, item)
   p.nameBox:SetText(first and first.name or "")
   T.setCount(first and first.n or stack)
   T.drawPicker("")
-  -- by the item: at its left, a little above it (the button's place, read in the screen's units)
+  -- by the item: beside the bag's window (the button's parent) so it covers none of the bag, level with the item and
+  -- a little above it, in the screen's units; at the item's own left when that window isn't a plain one round it
   p:ClearAllPoints()
   local l, top = try(button.GetLeft, button), try(button.GetTop, button)
+  local bagWindow = try(button.GetParent, button)
+  local bl = bagWindow and try(bagWindow.GetLeft, bagWindow)
+  if l and bl and bl <= l and l - bl <= 400 then l = bl end
   if l and top then
     local s = num(try(button.GetEffectiveScale, button), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
     p:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", l * s - 6, top * s + 40)
