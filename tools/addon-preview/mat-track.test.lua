@@ -263,4 +263,89 @@ FakeGame.click(G, orb.frame, "LeftButton")
 G.shift = false
 local said = G.ns.AccentChat.describeLine()
 check(tostring(said):find("Righteous Orb", 1, true), "shift-click links it (in the addon's chat line): " .. tostring(said))
+
+-- --------------------------------------------------------- per character --
+-- It collapses like the game's tracker: the header alone
+FakeGame.click(G, tracker(G).header.button)
+check(lineWith(G, "Mats") and not lineWith(G, "Crusader"), "collapsed, the header alone: " .. allText(G))
+local function relogin(c, name, charDB, extra)
+  for i, o in ipairs(clients) do if o == c then table.remove(clients, i) break end end
+  local opts = { db = c.db(), charDB = charDB, bags = c.opts.bags, bank = c.opts.bank }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local n = mk(name, "WARRIOR", opts)
+  n.fire("PLAYER_LOGIN")
+  n.fire("PLAYER_ENTERING_WORLD")
+  n.fire("GUILD_ROSTER_UPDATE")
+  run(5)
+  return n
+end
+-- another character on the same account has its own (none)
+local Alt = relogin(G, "Grukka Twohands", {})
+check(Alt.ns.ff.isMatsTracked(CRUSADER) == false and not (tracker(Alt) and tracker(Alt):IsShown()),
+  "another character on the account tracks nothing of Grukka's")
+-- Grukka again, after a reload: still tracked, still collapsed; open it again
+G = relogin(Alt, "Grukka Bonesaw", G.env.FantasyForceCharDB, { questTracker = 140 })
+ff = G.ns.ff
+check(ff.isMatsTracked(CRUSADER) and tracker(G):IsShown() and not lineWith(G, "Crusader"), "kept per character, collapsed: "
+  .. allText(G))
+FakeGame.click(G, tracker(G).header.button)
+check(lineWith(G, "Crusader"), "and open again: " .. allText(G))
+
+-- ----------------------------------------------------- by the quest tracker --
+-- under the quest tracker's last line, at its left edge; never anchored to it or written on
+local ot = G.env.ObjectiveTrackerFrame
+local otL, otB, _, otH = FakeGame.rect(G, ot)
+local nl, nb = FakeGame.rect(G, ot.NineSlice)
+local tl, tb, _, th = FakeGame.rect(G, tracker(G))
+check(math.abs(tl - otL) < 1 and math.abs((tb + th) - nb) < 1, "under the quest tracker's quests: "
+  .. FakeGame.serialize({ tl, tb + th, otL, nb }))
+for i = 1, tracker(G):GetNumPoints() do
+  local _, rel = tracker(G):GetPoint(i)
+  check(rel == G.env.UIParent, "placed on the screen, not anchored to the game's tracker")
+end
+G.questTracker(0) -- no quests: the game hides its tracker; ours moves up to where it starts
+FakeGame.update(G, 1)
+tl, tb, _, th = FakeGame.rect(G, tracker(G))
+check(math.abs((tb + th) - (otB + otH)) < 1, "with no quests, at the quest tracker's top")
+
+-- ------------------------------------------------------ the guild window --
+local cw = ff.views.Crafts
+ff.panel.open("Crafts")
+run(1)
+local function detailLine(e, label)
+  for _, l in ipairs(cw.describe(cw, e).lines) do
+    if l.button and l.button.label == label then return l end
+  end
+end
+local byKey = G.ns.matTrack.crafts().byKey
+local stam = byKey["Enchanting#s" .. STAMINA]
+local trackLine = detailLine(stam, "Track mats")
+check(trackLine and trackLine.text == "Need the mats?", "beside Request, Track mats: " .. FakeGame.serialize(trackLine))
+trackLine.button.onClick()
+run(1)
+check(ff.isMatsTracked(STAMINA) and lineWith(G, "Minor Stamina"), "it tracks the recipe's mats: " .. allText(G))
+local untrack = detailLine(stam, "Untrack")
+check(untrack and untrack.text == "Tracking its mats", "and says so, with Untrack: " .. FakeGame.serialize(untrack))
+untrack.button.onClick()
+check(not ff.isMatsTracked(STAMINA), "Untrack stops it")
+local unknown = detailLine(byKey["Enchanting#s" .. HEALTH], "Track mats")
+check(unknown and unknown.button.enabled == false and unknown.text == "Its reagents aren't known yet.",
+  "a recipe whose reagents nobody knows can't be tracked, and says why: " .. FakeGame.serialize(unknown))
+
+-- ---------------------------------------------------------------- /ff track --
+local n0 = #G.chat
+G.slash("track Enchant Bracer - Minor Stamina")
+check(ff.isMatsTracked(STAMINA), "/ff track <name> tracks it")
+check(tostring(G.chat[#G.chat]):find("Enchant Bracer - Minor Stamina", 1, true), "and says so: " .. tostring(G.chat[#G.chat]))
+G.slash("track |cff71d5ff|Hspell:20026|h[Enchant Chest - Major Health]|h|r")
+check(tostring(G.chat[#G.chat]):find("Its reagents aren't known yet.", 1, true), "a link it can't track says why: "
+  .. tostring(G.chat[#G.chat]))
+G.slash("untrack Enchant Bracer - Minor Stamina")
+check(not ff.isMatsTracked(STAMINA) and #G.chat > n0, "/ff untrack stops it")
+
+-- ------------------------------------------------------------ no taint --
+for _, cl in ipairs(clients) do
+  local t = FakeGame.tainted(cl)
+  check(#t == 0, cl.name .. ": nothing tainting: " .. table.concat(t, ", "))
+end
 check(not pop:IsShown(), "and asks nothing")

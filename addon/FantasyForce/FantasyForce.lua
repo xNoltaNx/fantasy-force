@@ -4579,6 +4579,9 @@ function craftsWindow.describe(w, e)
     lines[#lines + 1] = { text = "Want it made?", color = "GRAY", button = { label = "Request",
       tip = "Ask the guild's crafters to make it for you.", onClick = function() craftsWindow.openForm(w, e) end } }
   end
+  -- Track mats, beside Request: its reagents on the tracker by the quest tracker (MatTrack.lua)
+  local track = craftsWindow.trackLine and craftsWindow.trackLine(w, e)
+  if track then lines[#lines + 1] = track end
   lines[#lines + 1] = { head = true, text = "Crafters", a = "Level", b = "Skill" }
   -- the whisper Whisper writes: "Could you make [Thorium Grenade] x10?" (the count when you've asked for some)
   local ask = "Could you make " .. (recipeLink(e) or ui.itemText(nil, recipeName(e)))
@@ -9955,6 +9958,8 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       -- names and reasons as typed
       local line = ns.favors.command((typed:gsub("^%S+%s*", "")))
       if line then print_(line) end
+    elseif (msg:match("^track$") or msg:match("^track ") or msg:match("^untrack")) and ns.matTrack then
+      print_(ns.matTrack.command(typed)) -- names and links as typed (MatTrack.lua)
     elseif msg == "" then
       if not panel.toggle(nil) then ui.printSummary() end
     elseif TAB_COMMANDS[msg] then

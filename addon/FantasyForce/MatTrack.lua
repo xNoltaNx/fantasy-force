@@ -254,6 +254,11 @@ function M.track(what, opts)
   opts = type(opts) == "table" and opts or {}
   local e, why, crafter = M.recipe(what, opts)
   if not e then return false, why end
+  return M.trackEntry(e, opts, crafter)
+end
+
+-- Tracks a Crafting entry (the guild window's recipe), for crafter (a full name) if given.
+function M.trackEntry(e, opts, crafter)
   local reagents, makes = M.reagentsOf(e)
   if not reagents then return false, "Its reagents aren't known yet." end
   local d = M.data()
@@ -287,6 +292,59 @@ end
 function M.isTracked(what) return M.find(what) ~= nil end
 
 ff.trackMats, ff.untrackMats, ff.isMatsTracked = M.track, M.untrack, M.isTracked
+
+-- The tracked entry for a recipe key (the Crafting tab's), and its place in the list.
+function M.byKey(key)
+  for i, t in ipairs(M.data().list) do
+    if type(t) == "table" and t.key == key then return t, i end
+  end
+  return nil
+end
+
+-- /ff track <name or link> and /ff untrack <name or link>: what chat says back.
+function M.command(typed)
+  local verb, rest = str(typed):match("^(%S+)%s*(.-)%s*$")
+  verb, rest = str(verb):lower(), str(rest)
+  if rest == "" then return "which recipe? /ff " .. verb .. " <its name or link>" end
+  if verb == "untrack" then
+    local t = M.find(rest)
+    if not t or not M.untrack(rest) then return "that isn't tracked." end
+    return "stopped tracking " .. str(t.name) .. "."
+  end
+  local ok, t = M.track(rest)
+  if not ok then return t end
+  return "tracking what " .. str(t.name) .. " takes: Mats, by the quest tracker."
+end
+
+-- The guild window's Crafting detail, beside Request: "Need the mats?" and Track mats; once tracked, "Tracking its
+-- mats" and Untrack. A recipe whose reagents nobody knows says so, its button off.
+if craftsWindow then
+  function craftsWindow.trackLine(w, e)
+    if type(e) ~= "table" or not e.key then return nil end
+    local function redraw() pcall(ui.render, w) end
+    if M.byKey(e.key) then
+      return { text = "Tracking its mats", color = "GRAY", button = { label = "Untrack",
+        tip = "Take its mats off the tracker by the quest tracker.", onClick = function()
+          local _, i = M.byKey(e.key)
+          if i then
+            table.remove(M.data().list, i)
+            M.changed()
+          end
+          redraw()
+        end } }
+    end
+    local known = M.reagentsOf(e) ~= nil
+    return { text = known and "Need the mats?" or "Its reagents aren't known yet.", color = "GRAY",
+      button = { label = "Track mats", width = 76, enabled = known,
+        tip = known and "Its reagents by the quest tracker, counted as you gather them."
+          or "Nobody in the guild has shared what it takes.",
+        onClick = function()
+          local ok, why = M.trackEntry(e, {})
+          if not ok then print_(why) end
+          redraw()
+        end } }
+  end
+end
 
 -- --------------------------------------------------------------- tracker --
 -- Our own frame, built like a module of the game's quest tracker (Blizzard_ObjectiveTracker: its header band, collapse
