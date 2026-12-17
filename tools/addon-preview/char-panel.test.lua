@@ -644,7 +644,7 @@ local function swapper(name, class, gear, bag, extra)
     local out = {}
     for _, d in ipairs(P.ns.charData.SLOTS) do
       local w = s.slot(d.key)
-      if w.glow:IsShown() then out[#out + 1] = d.key end
+      if w.lit:IsShown() then out[#out + 1] = d.key end
     end
     return table.concat(out, " ")
   end
@@ -664,8 +664,10 @@ do
   -- what lights, by the kind of item held
   S.hold(1)
   check(S.lit() == "wrist", "bracers held: the wrist lights: " .. S.lit())
-  check(S.row("wrist").glow:IsShown() and S.row("wrist").wash:IsShown() and not S.row("head").glow:IsShown(),
-    "and its list row, softly")
+  check(S.row("wrist").lit:IsShown() and not S.row("head").lit:IsShown(), "and its list row")
+  local lr, lb, lw, lh = FakeGame.rect(P, S.slot("wrist").lit)
+  local ir, ib, iw, ih = FakeGame.rect(P, S.slot("wrist").icon)
+  check(lr == ir and lb == ib and lw == iw and lh == ih, "the light on the icon only, nothing behind the names")
   P.env.ClearCursor()
   FakeGame.update(P, 0.25)
   check(S.lit() == "", "put back: nothing lit")

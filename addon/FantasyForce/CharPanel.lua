@@ -1097,21 +1097,23 @@ function C.makeGear(page, l, t, w, h)
 end
 
 -- One gear slot, in either view (a list row, or a slot round the hero): a button with the item's icon in its rarity's
--- border, its name and enchant, the enchant chevron, a soft gold highlight while what's on the cursor can go there,
--- and the mouse as the game's own character window has it (C.wireSlot). fade: the highlight's way, from the icon out.
-function C.slotParts(w, size, nameSize, fade)
-  w.wash = fadeTex(w, "BACKGROUND", 1, C.INK.gold, 0.16, fade)
-  w.wash:SetAllPoints(w)
-  w.wash:Hide()
+-- border, its name and enchant, the enchant chevron, a soft gold light on the icon while what's on the cursor can go
+-- there, and the mouse as the game's own character window has it (C.wireSlot).
+function C.slotParts(w, size, nameSize)
   w.icon = tex(w, "ARTWORK", 0)
   w.icon:SetSize(size, size)
   w.border = tex(w, "ARTWORK", 1, "Interface\\Common\\WhiteIconFrame")
   w.border:SetAllPoints(w.icon)
-  -- the game's own slot highlight: its character window lights the slots the cursor's item fits with it
-  w.glow = tex(w, "OVERLAY", 2, "Interface\\Buttons\\CheckButtonHilight", "ADD")
-  w.glow:SetAllPoints(w.icon)
-  w.glow:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
-  w.glow:Hide()
+  -- the light: the game's glow on the icon, in gold, and a thin gold frame round it; nothing behind the text, which
+  -- stays as easy to read as ever
+  local lit = x.newFrame("Frame", nil, w)
+  lit:SetAllPoints(w.icon)
+  local glow = tex(lit, "OVERLAY", 0, "Interface\\Buttons\\CheckButtonHilight", "ADD")
+  glow:SetAllPoints(lit)
+  glow:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.8)
+  edge(lit, C.INK.gold, 2, 0)
+  lit:Hide()
+  w.lit = lit
   w.name = C.text(w, "body", nameSize)
   try(w.name.SetWordWrap, w.name, false)
   w.sub = C.text(w, "body", 11)
@@ -1176,7 +1178,7 @@ function C.gearRow(g, i, w)
   row.slot = C.text(row, "body", 10, C.INK.quiet)
   row.slot:SetPoint("LEFT", row, "LEFT", 6, 0)
   row.slot:SetWidth(60)
-  C.slotParts(row, 24, 13, "right")
+  C.slotParts(row, 24, 13)
   row.icon:SetPoint("LEFT", row, "LEFT", 68, 0)
   row.name:SetWidth(w - 99 - 62)
   row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 99, 3)
@@ -1231,7 +1233,7 @@ function C.aroundSlot(a, side, width)
   local s = A.icon
   if side == "bottom" then
     w:SetSize(width, s + 34)
-    C.slotParts(w, s, 12, "down")
+    C.slotParts(w, s, 12)
     w.icon:SetPoint("TOP", w, "TOP", 0, 0)
     for _, fs in ipairs({ w.name, w.sub }) do
       fs:SetJustifyH("CENTER")
@@ -1246,7 +1248,7 @@ function C.aroundSlot(a, side, width)
   local out, edge = left and -1 or 1, left and "LEFT" or "RIGHT" -- outward, away from the hero; the icon's outer edge
   local textW = width - s - A.gap - 2
   w:SetSize(width, s)
-  C.slotParts(w, s, 12, left and "left" or "right")
+  C.slotParts(w, s, 12)
   w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", 0, 0)
   w.name:SetWidth(textW)
   w.sub:SetWidth(textW - 18) -- the chevron beside it, by the icon
@@ -1409,8 +1411,7 @@ function C.drawCursor()
   local id = C.cursorItem()
   C.cursorNow = id
   for _, w in ipairs(C.allSlots or {}) do
-    if id and w.data and C.canTake(w.data.slot) then w.glow:Show() w.wash:Show()
-    else w.glow:Hide() w.wash:Hide() end
+    if id and w.data and C.canTake(w.data.slot) then w.lit:Show() else w.lit:Hide() end
   end
 end
 

@@ -108,7 +108,22 @@ def stock(path):
             f = os.path.join(ARGS.icons, name + ".jpg")
             if os.path.exists(f):
                 return Image.open(f).convert("RGBA")
+    if p == "interface\\buttons\\checkbuttonhilight" and not os.path.exists(os.path.join(ARGS.art, *p.split("\\")) + ".blp"):
+        return glow_square()
     return game_file(p)
+
+
+def glow_square():
+    """A stand-in for the game's square glow (CheckButtonHilight): warm white, brightest at the edges, a third in the middle."""
+    if "glow_square" not in _cache:
+        im = Image.new("RGBA", (64, 64))
+        px = im.load()
+        for y in range(64):
+            for x in range(64):
+                d = min(x, y, 63 - x, 63 - y) / 16
+                px[x, y] = (255, 244, 214, int(255 * (0.33 + 0.67 * (1 - min(d, 1)) ** 2)))
+        _cache["glow_square"] = im
+    return _cache["glow_square"]
 
 
 def tiled(tex, w, h):

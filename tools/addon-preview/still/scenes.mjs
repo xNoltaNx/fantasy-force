@@ -133,10 +133,17 @@ export const SCENES = {
   chronicle: ['/ff bank', DEEDS + 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   'chronicle-empty': ['/ff bank', 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   mail: ['/ff bank', 'panel.frame:Hide() P.mail(true)', 'T.mailPanel'],
-  // the character panel: a Troll Arcane mage (Mystic voice), two enchants missing; then a chevron's tip kept open;
-  // a Tauren Restoration druid's (Honorable) and a Forsaken Shadow priest's (Grim) stats and hero pages
+  // the character panel: a Troll Arcane mage (Mystic voice), two enchants missing, the gear round the hero; the same
+  // as the list; a ring picked up from the bags, the slots it can go in lit; a chevron's tip kept open; a Tauren
+  // Restoration druid's (Honorable) and a Forsaken Shadow priest's (Grim) stats and hero pages
   char: ['/ff char', MAGE, CHAR],
-  'char-tip': ['/ff char', MAGE + `for _, r in ipairs(C.gearView.rows) do if r.data.key == "wrist" then Fake.click(client, r.chevron) end end`, CHAR],
+  'char-list': ['/ff char', MAGE + 'C.setView("list") C.refresh()', CHAR],
+  'char-drag': ['/ff char', MAGE + `
+    o.items[19147] = { name = "Ring of Spell Power", quality = 4, ilvl = 66, equip = "INVTYPE_FINGER", icon = I .. "inv_jewelry_ring_38" }
+    o.bags = { [0] = { { id = 19147, count = 1 }, false } }
+    client.env.C_Container.PickupContainerItem(0, 1)
+    for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
+  'char-tip': ['/ff char', MAGE + 'Fake.click(client, C.aroundView.slots.wrist.chevron)', CHAR],
   'char-druid': ['/ff char', DRUID, CHAR],
   'char-priest': ['/ff char', PRIEST, CHAR],
   'char-hero-mage': ['/ff char', MAGE, 'client.ns.char.hero'],
