@@ -1,6 +1,7 @@
 // What still.mjs draws. A scene is a slash command, then Lua run in the pretend game (client, ff, ui, T, F, panel,
 // views, Fake, now, P are in reach). A third entry, a Lua expression naming a frame, crops the picture to that frame;
 // without it the picture is the whole window. Add a scene here when the addon gets a new view.
+import { readFileSync } from 'node:fs';
 
 // a few players marked, with kills and who marked them, and two attackers
 const MARKS = `
@@ -464,6 +465,207 @@ const RP_WEL_CLIP_FRAME = `
   P.update(1 / c.fps)
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
+// The RP pie (RpPie.lua): the pie key (Q here) held opens the wheel at the mouse. Its scenes keep their own clock
+// (GetTime, P.clock), so a tap is a tap however long a frame takes to draw. The pictures don't draw the preview's chat
+// log, so the lines said show in a stand-in of the game's chat window where it sits; the key and what's happening are
+// burned in at the top left.
+const PIE = RP + `
+  rp.showIcon(false) -- the pie needs no icon
+  local env = client.env
+  P.clock = 1000
+  env.GetTime = function() return P.clock end
+  env.SetBinding("Q", "CLICK FantasyForceRpPie:LeftButton")
+  function P.step(dt) P.clock = P.clock + dt P.update(dt) end
+  local function tex(f, layer, sub, r, g, b, a)
+    local t = f:CreateTexture(nil, layer, nil, sub)
+    t:SetColorTexture(r, g, b, a)
+    return t
+  end
+  -- the chat window: the last three messages said
+  local chat = env.CreateFrame("Frame", nil, UI)
+  chat:SetAllPoints(env.ChatFrame1)
+  tex(chat, "BACKGROUND", 0, 0, 0, 0, 0.45):SetAllPoints()
+  chat.lines = {}
+  for i = 1, 3 do
+    local fs = chat:CreateFontString(nil, "OVERLAY", "ChatFontNormal")
+    fs:SetWidth(env.ChatFrame1:GetWidth() - 20)
+    fs:SetJustifyH("LEFT")
+    if i == 1 then fs:SetPoint("BOTTOMLEFT", chat, "BOTTOMLEFT", 10, 8) else fs:SetPoint("BOTTOMLEFT", chat.lines[i - 1], "TOPLEFT", 0, 4) end
+    chat.lines[i] = fs
+  end
+  local SAID = { SAY = { " says: ", 1, 1, 1 }, YELL = { " yells: ", 1, 0.25, 0.25 }, EMOTE = { " ", 1, 0.5, 0.25 } }
+  function P.drawChat()
+    local said = client.said or {}
+    for i = 1, 3 do
+      local m, fs = said[#said - i + 1], chat.lines[i]
+      local k = m and (SAID[m.chatType] or SAID.SAY)
+      fs:SetText(m and ("Kettle" .. k[1] .. m.msg) or "")
+      if k then fs:SetTextColor(k[2], k[3], k[4]) end
+    end
+  end
+  P.drawChat()
+  -- the key, lit while held, and what's happening
+  local key = env.CreateFrame("Frame", nil, UI)
+  key:SetFrameStrata("DIALOG")
+  key:SetSize(40, 40)
+  P.keyCap = key
+  tex(key, "BACKGROUND", 0, 0.85, 0.66, 0.25, 1):SetAllPoints()
+  key.face = tex(key, "BORDER", 0, 0.1, 0.08, 0.06, 1)
+  key.face:SetPoint("TOPLEFT", key, "TOPLEFT", 2, -2)
+  key.face:SetPoint("BOTTOMRIGHT", key, "BOTTOMRIGHT", -2, 2)
+  key.text = key:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+  key.text:SetPoint("CENTER", key, "CENTER", 0, 0)
+  key.text:SetText("Q")
+  key.text:SetTextColor(1, 1, 1)
+  P.caption = key:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+  P.caption:SetPoint("LEFT", key, "RIGHT", 12, 0)
+  function P.keyHeld(on)
+    key.face:SetColorTexture(on and 0.95 or 0.1, on and 0.78 or 0.08, on and 0.3 or 0.06, 1)
+    key.text:SetTextColor(on and 0.12 or 1, on and 0.08 or 1, on and 0.02 or 1)
+  end
+  -- the picture: from the chat window up past the pie, with room for a tooltip either side
+  function P.pieCrop(cx, cy)
+    P.rpCrop = env.CreateFrame("Frame", nil, UI)
+    P.rpCrop:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", 10, 50)
+    P.rpCrop:SetSize(cx + 470, cy + 210 - 50)
+    key:SetPoint("TOPLEFT", UI, "BOTTOMLEFT", 30, cy + 210 - 18)
+  end
+`;
+// The pie's clip at 60 frames a second, in three beats: hold Q, move toward Water and let go (the line says, the pie
+// folds), at real speed, then the same at half speed; then a tap of Q (it stays open), the mouse onto Hello (its
+// tooltip) and a click.
+const PIE_CX = 560, PIE_CY = 470;
+const PIE_FRAMES = Math.round(2.1 * 60) + Math.round((2.1 / 0.5) * 60) + Math.round(3.4 * 60); // as P.clip.frames
+const PIE_CLIP_SETUP = PIE + `
+  local cx, cy = ${PIE_CX}, ${PIE_CY}
+  P.pieCrop(cx, cy)
+  -- where Water and Hello sit round the mouse: open once, read their places, close
+  P.cursor(cx, client.screenH - cy)
+  Fake.keyDown(client, "Q")
+  for _ = 1, 30 do P.step(1 / 60) end
+  local function dir(key, d)
+    local b = P.slice(key)
+    local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+    return cx + b.spot.x / r * d, cy + b.spot.y / r * d
+  end
+  local wx, wy = dir("water", 66) -- only part way out: the direction picks, not the mouse on the slice
+  local hx, hy = dir("hello", math.sqrt(P.slice("hello").spot.x ^ 2 + P.slice("hello").spot.y ^ 2))
+  W.close(true)
+  Fake.keyUp(client, "Q")
+  for _ = 1, 30 do P.step(1 / 60) end
+  client.said = {}
+  P.drawChat()
+  client.env.GameTooltip:Hide()
+  local FLICK = { len = 2.1, keys = { { 0, cx, cy }, { 0.55, cx, cy }, { 0.72, wx, wy } },
+    events = { { 0.25, "down" }, { 0.95, "up" } },
+    captions = { { 0, "Hold Q" }, { 0.3, "Hold Q: the pie opens at the mouse" }, { 0.55, "Move toward Water" },
+      { 0.95, "Let go: Water's line" } } }
+  local TAP = { len = 3.4, keys = { { 0, cx, cy }, { 0.75, cx, cy }, { 1.3, hx, hy } },
+    events = { { 0.25, "down" }, { 0.35, "up" }, { 2.2, "click" } },
+    captions = { { 0, "Tap Q" }, { 0.4, "A tap: it stays open, to click" }, { 1.3, "Its tooltip, as on the wheel" },
+      { 2.2, "Click: Hello's line" } } }
+  P.clip = { hover = nil, beats = { { FLICK, 1, "" }, { FLICK, 0.5, "Half speed: " }, { TAP, 1, "" } } }
+  P.clip.frames = 0
+  for _, b in ipairs(P.clip.beats) do
+    b.start = P.clip.frames
+    P.clip.frames = P.clip.frames + math.floor(b[1].len / b[2] * 60 + 0.5)
+  end
+`;
+const PIE_CLIP_FRAME = `
+  local c = P.clip
+  local beat
+  for _, b in ipairs(c.beats) do if FRAME >= b.start then beat = b end end
+  local B, speed, prefix = beat[1], beat[2], beat[3]
+  local t = (FRAME - beat.start) / 60 * speed
+  local last = FRAME > beat.start and (FRAME - 1 - beat.start) / 60 * speed or -1
+  local function ease(u) return u * u * (3 - 2 * u) end
+  local x, y = B.keys[#B.keys][2], B.keys[#B.keys][3]
+  for i = 1, #B.keys - 1 do
+    local a, b = B.keys[i], B.keys[i + 1]
+    if t >= a[1] and t < b[1] then
+      local u = ease((t - a[1]) / (b[1] - a[1]))
+      x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+    end
+  end
+  P.clock = P.clock + (FRAME > 0 and speed / 60 or 0)
+  P.cursor(x, client.screenH - y)
+  local W = client.ns.rpWheel
+  -- what the mouse is over (the slices take it only once the pie's key is let go)
+  local over
+  for _, b in ipairs(W.slices or {}) do
+    if b.sit and b:IsShown() and b:IsMouseEnabled() and b:IsMouseOver() then over = b end
+  end
+  if over ~= c.hover then
+    if c.hover and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+    if over and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+    c.hover = over
+  end
+  for _, e in ipairs(B.events) do
+    if e[1] > last and e[1] <= t then
+      if e[2] == "down" then Fake.keyDown(client, "Q") P.keyHeld(true)
+      elseif e[2] == "up" then Fake.keyUp(client, "Q") P.keyHeld(false)
+      elseif over then
+        client.mouseDown = true
+        P.update(0)
+        client.mouseDown = false
+        Fake.click(client, over, "LeftButton")
+      end
+    end
+  end
+  local cap = ""
+  for _, k in ipairs(B.captions) do if t >= k[1] then cap = k[2] end end
+  P.caption:SetText(prefix .. cap)
+  P.update(speed / 60)
+  P.drawChat()
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
+`;
+// The editor's Pie key spot: Q set, the mouse on it (its tooltip); and waiting for a key after a click.
+const PIE_KEY = PIE + `
+  rp.openEditor()
+  local s = rp.edit.pieKey
+  s._scripts.OnEnter(s)
+  local x, y = s:GetCenter()
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 20, y - 4
+  P.keyCap:Hide()
+`;
+const PIE_KEY_WAIT = PIE + `
+  rp.openEditor()
+  local s = rp.edit.pieKey
+  Fake.click(client, s)
+  local x, y = s:GetCenter()
+  _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 20, y - 4
+  P.keyCap:Hide()
+`;
+// The game's Key Bindings window can't be drawn here: a plain stand-in of its Fantasy Force rows, from Bindings.xml in
+// its order, each binding's name as the addon gives it and its key (Q set for the pie).
+const BINDINGS = [...readFileSync(new URL('../../../addon/FantasyForce/Bindings.xml', import.meta.url), 'utf8')
+  .matchAll(/<Binding\s+name="([^"]+)"/g)].map((m) => m[1]);
+const PIE_BINDINGS = PIE + `
+  P.keyCap:Hide()
+  local names = { ${BINDINGS.map((n) => JSON.stringify(n)).join(', ')} }
+  local box = env.CreateFrame("Frame", nil, UI)
+  box:SetFrameStrata("DIALOG")
+  box:SetPoint("CENTER", UI, "CENTER", 0, 0)
+  box:SetSize(420, 46 + #names * 24)
+  tex(box, "BACKGROUND", 0, 0.05, 0.05, 0.06, 0.96):SetAllPoints()
+  local head = box:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  head:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -12)
+  head:SetText(env.BINDING_HEADER_FANTASYFORCE)
+  for i, n in ipairs(names) do
+    local nm = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    nm:SetPoint("TOPLEFT", box, "TOPLEFT", 24, -18 - i * 24)
+    nm:SetText(env["BINDING_NAME_" .. n] or n)
+    local k = box:CreateFontString(nil, "OVERLAY", env.GetBindingKey(n) and "GameFontHighlight" or "GameFontDisable")
+    k:SetPoint("TOPLEFT", box, "TOPLEFT", 290, -18 - i * 24)
+    k:SetText(env.GetBindingKey(n) or "Not Bound")
+    if n:find("RpPie", 1, true) then
+      local mark = tex(box, "BORDER", 0, 1, 0.82, 0, 0.16)
+      mark:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -14 - i * 24)
+      mark:SetSize(404, 22)
+    end
+  end
+  P.crop({ box }, 10)
+`;
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -524,4 +726,8 @@ export const SCENES = {
   'rp-path-1': ['/ff bank', RP_PATH + 'P.at(W.icon, 4, 4)', 'P.rpCrop'],
   'rp-path-2': ['/ff bank', RP_PATH_2, 'P.rpCrop'],
   'rp-path-3': ['/ff bank', RP_PATH_3, 'P.rpCrop'],
+  'rp-pie-clip': ['/ff bank', PIE_CLIP_SETUP, 'P.rpCrop', { frames: PIE_FRAMES, each: PIE_CLIP_FRAME }],
+  'rp-pie-key': ['/ff bank', PIE_KEY, 'client.ns.rp.edit.frame'],
+  'rp-pie-key-wait': ['/ff bank', PIE_KEY_WAIT, 'client.ns.rp.edit.frame'],
+  'rp-pie-bindings': ['/ff bank', PIE_BINDINGS, 'P.rpCrop'],
 };
