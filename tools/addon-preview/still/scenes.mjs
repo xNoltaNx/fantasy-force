@@ -474,7 +474,7 @@ const PIE = RP + `
   local env = client.env
   P.clock = 1000
   env.GetTime = function() return P.clock end
-  env.SetBinding("Q", "CLICK FantasyForceRpPie:LeftButton")
+  client.ns.rpPie.setKey("Q")
   function P.step(dt) P.clock = P.clock + dt P.update(dt) end
   local function tex(f, layer, sub, r, g, b, a)
     local t = f:CreateTexture(nil, layer, nil, sub)
@@ -619,22 +619,76 @@ const PIE_CLIP_FRAME = `
   P.drawChat()
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
-// The editor's Pie key spot: Q set, the mouse on it (its tooltip); and waiting for a key after a click.
-const PIE_KEY = PIE + `
+// The editor's Pie key spot: fresh login default T, the mouse on it (its tooltip); and waiting for a key after a click.
+const PIE_KEY = RP + `
+  rp.showIcon(false)
   rp.openEditor()
   local s = rp.edit.pieKey
   s._scripts.OnEnter(s)
   local x, y = s:GetCenter()
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 20, y - 4
-  P.keyCap:Hide()
 `;
-const PIE_KEY_WAIT = PIE + `
+const PIE_KEY_WAIT = RP + `
+  rp.showIcon(false)
   rp.openEditor()
   local s = rp.edit.pieKey
   Fake.click(client, s)
   local x, y = s:GetCenter()
   _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 20, y - 4
-  P.keyCap:Hide()
+`;
+// The RP icon with the mouse on it: its tooltip names the default pie key T.
+const PIE_ICON_TIP = RP + `
+  W.icon._scripts.OnEnter(W.icon)
+  local x, y = W.icon:GetCenter()
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 6, y - 6
+  local box = client.env.CreateFrame("Frame", nil, UI)
+  box:SetPoint("BOTTOMLEFT", W.icon, "BOTTOMLEFT", -36, -32)
+  box:SetSize(420, 195)
+  P.crop({ box }, 8)
+`;
+// Both T (Attack Target) and G (Target Last Hostile) already taken at login: binds nothing and prints one short line
+// in chat pointing to the Pie key spot.
+const PIE_TAKEN = RP + `
+  rp.showIcon(false)
+  local env = client.env
+  client.ns.rpPie.setKey(nil)
+  rp.charDB().rpPieDefault = nil
+  client.bindings.ATTACKTARGET = { "T" }
+  client.bindings.TARGETLASTHOSTILE = { "G" }
+  env.BINDING_NAME_ATTACKTARGET = "Attack Target"
+  client.chat = {}
+  client.fire("PLAYER_LOGIN")
+  local box = env.CreateFrame("Frame", nil, UI)
+  box:SetFrameStrata("DIALOG")
+  box:SetPoint("CENTER", UI, "CENTER", 0, 0)
+  box:SetSize(680, 74)
+  local bg = box:CreateTexture(nil, "BACKGROUND")
+  bg:SetColorTexture(0.03, 0.03, 0.04, 0.88)
+  bg:SetAllPoints()
+  local tab = env.CreateFrame("Frame", nil, UI)
+  tab:SetFrameStrata("DIALOG")
+  tab:SetSize(74, 22)
+  tab:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, 2)
+  local tbg = tab:CreateTexture(nil, "BACKGROUND")
+  tbg:SetColorTexture(0.05, 0.05, 0.07, 0.92)
+  tbg:SetAllPoints()
+  local tfs = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  tfs:SetPoint("CENTER", tab, "CENTER", 0, 0)
+  tfs:SetText("General")
+  local msg = ""
+  for _, line in ipairs(client.chat) do
+    if tostring(line):find("RP pie", 1, true) then msg = tostring(line) break end
+  end
+  local fs = box:CreateFontString(nil, "OVERLAY", "ChatFontNormal")
+  fs:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -14)
+  fs:SetWidth(652)
+  fs:SetJustifyH("LEFT")
+  fs:SetTextColor(1, 1, 1)
+  fs:SetText(msg)
+  local note = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  note:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 14, 12)
+  note:SetText("T = Attack Target, G = Target Last Hostile (neither changed; RP pie left unbound)")
+  P.crop({ box, tab }, 14)
 `;
 // The game's Key Bindings window can't be drawn here: a plain stand-in of its Fantasy Force rows, from Bindings.xml in
 // its order, each binding's name as the addon gives it and its key (Q set for the pie).
@@ -729,5 +783,7 @@ export const SCENES = {
   'rp-pie-clip': ['/ff bank', PIE_CLIP_SETUP, 'P.rpCrop', { frames: PIE_FRAMES, each: PIE_CLIP_FRAME }],
   'rp-pie-key': ['/ff bank', PIE_KEY, 'client.ns.rp.edit.frame'],
   'rp-pie-key-wait': ['/ff bank', PIE_KEY_WAIT, 'client.ns.rp.edit.frame'],
+  'rp-pie-icon-tip': ['/ff bank', PIE_ICON_TIP, 'P.rpCrop'],
+  'rp-pie-taken': ['/ff bank', PIE_TAKEN, 'P.rpCrop'],
   'rp-pie-bindings': ['/ff bank', PIE_BINDINGS, 'P.rpCrop'],
 };

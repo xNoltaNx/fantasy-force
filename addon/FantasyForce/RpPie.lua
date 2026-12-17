@@ -5,9 +5,10 @@
 -- click as the icon's wheel; Escape or a click elsewhere closes it. The key again while it's open closes it. No voice
 -- kept yet: the voice wizard's welcome, as the RP icon.
 --
--- The key has none of its own: the player sets it in the game's Key Bindings window (RP pie, under Fantasy Force) or
--- the editor's Pie key spot (click, press a key; Escape clears), which sets the same binding (SetBinding, SaveBindings),
--- out of combat only.
+-- Once per character at login (out of combat; else right after combat ends), if the pie has no key yet it takes T
+-- when T is free, else G when G is free, and saves bindings; if both are taken it binds nothing and prints one line.
+-- The player can change or clear it anytime in Key Bindings (RP pie, under Fantasy Force) or the editor's Pie key spot
+-- (click, press a key; Escape clears), out of combat only; a cleared key stays cleared.
 --
 -- Only the game's secure buttons may cast for an addon, and only from a click or key. So the key is bound straight to
 -- one of ours (Bindings.xml: "CLICK FantasyForceRpPie:LeftButton"), registered for the key going down and coming up.
@@ -22,7 +23,7 @@ local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.rpActions or not ns.ff or not ns.ffx then return end
 local rp, wheel, A, ff, x = ns.rp, ns.rpWheel, ns.rpActions, ns.ff, ns.ffx
 local ui = ff.ui
-local try, str = ns.try, ns.str
+local try, str, print_ = ns.try, ns.str, ns.print
 local num, newFrame = x.num, x.newFrame
 local type, ipairs, pcall = type, ipairs, pcall
 
@@ -139,6 +140,11 @@ function P.keyText(key)
 end
 function rp.pieKeyText() return P.keyText() end
 
+local function actionName(action)
+  local name = _G["BINDING_NAME_" .. action]
+  return type(name) == "string" and name ~= "" and name or action
+end
+
 -- Sets the pie's key (nil: none), as the game's Key Bindings window does: one key only, saved to the bindings in use.
 -- Returns the line to show: what happened, what the key did before, or why not.
 function P.setKey(key)
@@ -153,10 +159,35 @@ function P.setKey(key)
   if not key then return "No pie key now." end
   local text = P.keyText(key)
   if was ~= "" and was ~= P.COMMAND then
-    local name = _G["BINDING_NAME_" .. was]
-    return text .. " was " .. (type(name) == "string" and name or was) .. ": it holds the pie now."
+    return text .. " was " .. actionName(was) .. ": it holds the pie now."
   end
   return text .. " holds the pie."
+end
+
+-- Once per character, at login (out of combat; else right after it ends), if the pie has no key yet: bind T if free,
+-- else G if free, and save bindings; if both are taken, bind nothing and print one short line.
+function P.applyDefault()
+  local c = rp.charDB()
+  if c.rpPieDefault then P.defaultPending = false return end
+  if inCombat() then P.defaultPending = true return end
+  P.defaultPending = false
+  if P.key() then c.rpPieDefault = true return end
+  if type(SetBinding) ~= "function" then return end
+  local tAct = str(try(GetBindingAction, "T"))
+  local pick
+  if tAct == "" then
+    pick = "T"
+  elseif str(try(GetBindingAction, "G")) == "" then
+    pick = "G"
+  end
+  c.rpPieDefault = true
+  if pick then
+    try(SetBinding, pick, P.COMMAND)
+    try(SaveBindings, num(try(GetCurrentBindingSet), 1))
+    P.drawSpot()
+  else
+    print_("RP pie: T is already " .. actionName(tAct) .. " (and G is taken). Set one in /rp edit (Pie key).")
+  end
 end
 
 -- ------------------------------------------------------------- the key spot --
@@ -241,8 +272,12 @@ function P.event(event)
     if P.listening then P.listen(false) end
   elseif event == "UPDATE_BINDINGS" then
     P.drawSpot()
+  elseif event == "PLAYER_LOGIN" then
+    P.make()
+    P.applyDefault()
   else
     P.make()
+    if P.defaultPending then P.applyDefault() end
   end
 end
 

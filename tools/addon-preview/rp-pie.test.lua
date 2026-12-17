@@ -38,8 +38,10 @@ local function mk(name, extra)
     charDB = { rpVoice = { voice = "jovial" } }, hardware = true, bindingsXml = BINDINGS_XML,
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
-  for k, v in pairs(extra or {}) do opts[k] = v end
+  local beforeLogin = extra and extra.beforeLogin
+  for k, v in pairs(extra or {}) do if k ~= "beforeLogin" then opts[k] = v end end
   local c = FakeGame.newClient(opts)
+  if beforeLogin then beforeLogin(c) end
   c.fire("PLAYER_LOGIN")
   c.fire("GUILD_ROSTER_UPDATE")
   run(30)
@@ -103,7 +105,8 @@ end
 local function wheelFrame(c) return c.env.FantasyForceRpWheel end
 
 -- ------------------------------------------------------------- the binding --
--- One binding in Bindings.xml, RP pie, among Fantasy Force's in the game's Key Bindings window, with no key of its own.
+-- One binding in Bindings.xml, RP pie, among Fantasy Force's in the game's Key Bindings window. On a fresh character
+-- at login it takes T by default (falling back to G if T is taken, never overwriting a key in use).
 -- It clicks a secure button of ours (only those may cast), which takes the key going down and coming up, and casts on
 -- the release.
 do
@@ -118,7 +121,9 @@ do
   local mine = false
   for _, n in ipairs(Z.bindingOrder) do if n == COMMAND then mine = true end end
   check(mine, "listed with them")
-  check(Z.env.GetBindingKey(COMMAND) == nil, "no key until the player gives it one (it never takes a player's key)")
+  check(Z.env.GetBindingKey(COMMAND) == "T", "a fresh character gets T by default: " .. tostring((Z.env.GetBindingKey(COMMAND))))
+  check(Z.env.GetBindingAction("T") == COMMAND, "T runs the pie command")
+  check(Z.savedBindings and Z.savedBindings.set == Z.env.GetCurrentBindingSet(), "default key saved with current binding set")
   local b = Z.env.FantasyForceRpPie
   check(b and b._secure, "the key clicks a secure button of ours: FantasyForceRpPie")
   local clicks = table.concat(b._clicks or {}, " ")
@@ -131,7 +136,7 @@ end
 -- --------------------------------------------------- hold, flick, release --
 local Z = mk("Zuljin Ashtusk")
 local W, A = Z.ns.rpWheel, Z.ns.rpActions
-Z.env.SetBinding("Q", COMMAND)
+Z.ns.rpPie.setKey("Q")
 Z.targetName = "Rokhan" -- a few lines name your target
 local CX, CY = 720, 430
 
@@ -519,7 +524,15 @@ do
   local spot = p.edit.pieKey
   check(spot and shown(spot), "a Pie key spot in the editor")
   check(spot.label and spot.label._text == "Pie key", "named Pie key")
-  check(spot:GetText() == "None", "no key yet: " .. tostring(spot:GetText()))
+  check(spot:GetText() == "T", "fresh character's default key is T: " .. tostring(spot:GetText()))
+  -- icon's tooltip shows T on a fresh character too
+  E.ns.rp.showIcon(true)
+  local eIcon = E.env.FantasyForceRpIcon
+  eIcon._scripts.OnEnter(eIcon)
+  local eTip = table.concat(E.tooltip._lines, " ")
+  check(eTip:find("Pie key: T", 1, true), "the icon's tooltip names default key T: " .. eTip)
+  eIcon._scripts.OnLeave(eIcon)
+  E.ns.rp.showIcon(false)
   -- the mouse on it: what it does
   spot._scripts.OnEnter(spot)
   local tip = table.concat(E.tooltip._lines, " ")
@@ -626,4 +639,123 @@ do
   tick(K, 0.5)
   for _, b in ipairs(slices(K)) do check(b:IsMouseEnabled(), "open to click") end
   check(#FakeGame.tainted(K) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(K), "; "))
+end
+
+-- ------------------------------------------------------------ default key --
+-- Once per character, at login (out of combat; else right after combat ends), when the pie has no key yet:
+-- bind T if T is free, else G if G is free; if both are taken, bind nothing and print one short line naming what T is
+-- doing and pointing to the Pie key spot. Never takes a key in use; never runs twice.
+
+-- T taken -> falls back to G, leaving T alone
+do
+  local C = mk("Tusk Fallback", {
+    beforeLogin = function(c)
+      c.bindings.ATTACKTARGET = { "T" }
+      c.env.BINDING_NAME_ATTACKTARGET = "Attack Target"
+    end,
+  })
+  check(C.env.GetBindingAction("T") == "ATTACKTARGET", "T stays Attack Target, never overwritten")
+  check(C.env.GetBindingKey(COMMAND) == "G", "T taken, so G gets the pie: " .. tostring((C.env.GetBindingKey(COMMAND))))
+  check(C.env.GetBindingAction("G") == COMMAND, "G runs the pie command")
+  check(C.savedBindings and C.savedBindings.set == C.env.GetCurrentBindingSet(), "G saved with current binding set")
+  check(not printed(C, "RP pie"), "no warning line when G took the default")
+  check(#FakeGame.tainted(C) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(C), "; "))
+end
+
+-- both T and G taken -> binds nothing, leaves both alone, prints one short line naming what T does and pointing to Pie key
+do
+  local B = mk("Both Taken", {
+    beforeLogin = function(c)
+      c.bindings.ATTACKTARGET = { "T" }
+      c.bindings.TARGETLASTHOSTILE = { "G" }
+      c.env.BINDING_NAME_ATTACKTARGET = "Attack Target"
+    end,
+  })
+  check(B.env.GetBindingKey(COMMAND) == nil, "both taken: nothing bound: " .. tostring((B.env.GetBindingKey(COMMAND))))
+  check(B.env.GetBindingAction("T") == "ATTACKTARGET", "T stays Attack Target")
+  check(B.env.GetBindingAction("G") == "TARGETLASTHOSTILE", "G stays Target Last Hostile")
+  check(B.savedBindings == nil, "SaveBindings not called when nothing bound")
+  local hits = {}
+  for _, line in ipairs(B.chat) do
+    if tostring(line):find("RP pie", 1, true) then hits[#hits + 1] = tostring(line) end
+  end
+  check(#hits == 1, "one short line printed: got " .. #hits)
+  check(hits[1]:find("Attack Target", 1, true), "line names what T is already doing: " .. hits[1])
+  check(hits[1]:find("Pie key", 1, true) and hits[1]:find("/rp edit", 1, true), "line points to the Pie key spot: " .. hits[1])
+  check(#FakeGame.tainted(B) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(B), "; "))
+  -- without BINDING_NAME_*: falls back to the raw action name
+  local B2 = mk("Both Raw", {
+    beforeLogin = function(c)
+      c.bindings.ATTACKTARGET = { "T" }
+      c.bindings.TARGETLASTHOSTILE = { "G" }
+    end,
+  })
+  check(printed(B2, "ATTACKTARGET") and printed(B2, "Pie key"), "falls back to the action name when BINDING_NAME_ is absent")
+end
+
+-- never runs twice: a cleared key stays cleared across reloads/logins, an existing key stays put, and the both-taken
+-- line prints once per character
+do
+  local savedChar = { rpVoice = { voice = "jovial" } }
+  local C1 = mk("Once Only", { charDB = savedChar })
+  check(C1.env.GetBindingKey(COMMAND) == "T", "first login gets T")
+  -- player clears the key via the Pie key spot
+  C1.ns.rp.openEditor()
+  press(C1, C1.ns.rp.edit.pieKey)
+  FakeGame.pressEscape(C1)
+  check(C1.env.GetBindingKey(COMMAND) == nil, "cleared by player")
+  -- second login on the same character (same charDB, T free): stays cleared
+  local C2 = mk("Once Only", { charDB = savedChar })
+  check(C2.env.GetBindingKey(COMMAND) == nil, "cleared key stays cleared on next login: " .. tostring((C2.env.GetBindingKey(COMMAND))))
+  check(C2.env.GetBindingAction("T") == "", "T stays free")
+  check(C2.savedBindings == nil, "SaveBindings not called on second login")
+  check(not printed(C2, "RP pie"), "no message on second login")
+  check(#FakeGame.tainted(C2) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(C2), "; "))
+
+  -- both taken once: even if T is freed later, it never runs a second time on that character
+  local bothChar = { rpVoice = { voice = "jovial" } }
+  local N1 = mk("Both Once", {
+    charDB = bothChar,
+    beforeLogin = function(c)
+      c.bindings.ATTACKTARGET = { "T" }
+      c.bindings.TARGETLASTHOSTILE = { "G" }
+      c.env.BINDING_NAME_ATTACKTARGET = "Attack Target"
+    end,
+  })
+  check(printed(N1, "Attack Target"), "prints once when both are taken")
+  local N2 = mk("Both Once", { charDB = bothChar })
+  check(N2.env.GetBindingKey(COMMAND) == nil, "never binds on a later login after the one-time check ran")
+  check(not printed(N2, "RP pie"), "never prints a second time")
+
+  -- character already has a pie key before first login: keeps it, never overwrites, and clearing later stays cleared
+  local hasChar = { rpVoice = { voice = "jovial" } }
+  local H1 = mk("Already Bound", {
+    charDB = hasChar,
+    beforeLogin = function(c) c.bindings[COMMAND] = { "Q" } end,
+  })
+  check(H1.env.GetBindingKey(COMMAND) == "Q", "existing key Q stays put: " .. tostring((H1.env.GetBindingKey(COMMAND))))
+  check(H1.env.GetBindingAction("T") == "", "T not taken when pie already has a key")
+  check(H1.savedBindings == nil, "SaveBindings not called when already bound")
+  local H2 = mk("Already Bound", { charDB = hasChar })
+  check(H2.env.GetBindingKey(COMMAND) == nil, "cleared existing key stays cleared on later login")
+end
+
+-- in combat at login: waits for combat to end, nothing blocked, nothing tainted, and runs only once
+do
+  local F = mk("Fight Login", {
+    beforeLogin = function(c) c.combat = true end,
+  })
+  check(F.env.GetBindingKey(COMMAND) == nil, "in combat at login: nothing bound yet: " .. tostring((F.env.GetBindingKey(COMMAND))))
+  check(#F.blocked == 0, "nothing blocked in combat at login: " .. table.concat(F.blocked, "; "))
+  check(#FakeGame.tainted(F) == 0, "nothing tainted in combat: " .. table.concat(FakeGame.tainted(F), "; "))
+  FakeGame.leaveCombat(F)
+  check(F.env.GetBindingKey(COMMAND) == "T", "right after combat ends: T is bound: " .. tostring((F.env.GetBindingKey(COMMAND))))
+  check(F.savedBindings and F.savedBindings.set == F.env.GetCurrentBindingSet(), "saved after combat ends")
+  check(#F.blocked == 0, "nothing blocked after combat: " .. table.concat(F.blocked, "; "))
+  check(#FakeGame.tainted(F) == 0, "nothing tainted after combat: " .. table.concat(FakeGame.tainted(F), "; "))
+  -- player clears it, enters and leaves another fight: stays cleared
+  F.ns.rpPie.setKey(nil)
+  FakeGame.enterCombat(F)
+  FakeGame.leaveCombat(F)
+  check(F.env.GetBindingKey(COMMAND) == nil, "stays cleared across later fights")
 end
