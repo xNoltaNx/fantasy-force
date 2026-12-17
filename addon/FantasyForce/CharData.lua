@@ -280,6 +280,15 @@ D.BEST_STATS = {
 -- An enchant's id (the second number in an item link) to the green line it puts on the item, as Forever words it.
 -- Wowhead's Classic and Forever spell pages give each id [WH] [WHF]; Forever's own numbers where it changed them [RB].
 -- An id whose Forever wording no page gives is left out: the panel reads it off the item's tooltip instead.
+-- The PvP ranks 1 to 14 by faction, as the game's honor system named them (their badges are
+-- Interface\PvPRankBadges\PvPRank01 to 14): the PvP page names Forever's season rank with them.
+D.PVP_RANKS = {
+  Horde = { "Scout", "Grunt", "Sergeant", "Senior Sergeant", "First Sergeant", "Stone Guard", "Blood Guard",
+    "Legionnaire", "Centurion", "Champion", "Lieutenant General", "General", "Warlord", "High Warlord" },
+  Alliance = { "Private", "Corporal", "Sergeant", "Master Sergeant", "Sergeant Major", "Knight", "Knight-Lieutenant",
+    "Knight-Captain", "Knight-Champion", "Lieutenant Commander", "Commander", "Marshal", "Field Marshal", "Grand Marshal" },
+}
+
 -- The few too long for a slot's one line round the hero, said shorter there (the full words stay everywhere else).
 D.ENCHANT_SHORT = { ["+1% Attack and Casting Speed"] = "+1% Haste" }
 D.ENCHANT_TEXT = {

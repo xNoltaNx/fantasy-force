@@ -530,4 +530,177 @@ do
   A.slash("char")
 end
 
+-- ---------------------------------------------------------------- the pages --
+-- Reputation, Skills, PvP, Currency and Statistics: each a list in the page's look on the hero's side (headers that
+-- fold as the game's, the game's own data), the picked line's details in the right-hand column. An empty one says so.
+local function pageRows(p)
+  local out = {}
+  for _, r in ipairs(p.rows) do if r:IsShown() then out[#out + 1] = r end end
+  return out
+end
+local function pageRow(p, name)
+  for _, r in ipairs(pageRows(p)) do if plain(r.name:GetText()) == name then return r end end
+end
+local PAGE_REACH = { ["Interface\\DialogFrame\\UI-DialogBox-Gold-Border"] = 6.5 / 16,
+  ["Interface\\Tooltips\\UI-Tooltip-Border"] = 5 / 16 }
+local function clearOfLines(c, p, what)
+  local bad = {}
+  for _, t in ipairs(FakeGame.tangents(c, p, PAGE_REACH, c.ns.char.CLEAR)) do bad[#bad + 1] = plain(t.text) .. " " .. t.side end
+  check(#bad == 0, what .. ": text clear of every line: " .. table.concat(bad, "; "))
+end
+
+-- Reputation: the game's headers and factions (the Director's 22 lines), each faction's standing in the game's words
+-- and its bar in the standing's colour; a header folds; a faction picked: its details, at war, inactive, and watched
+-- on the experience bar, each the game's own switch.
+do
+  A.slash("char")
+  press(C.tabButton("reputation"))
+  local p = C.tabPages.reputation
+  check(visible(p) and visible(p.list) and visible(p.detail), "the Reputation page: the list and the details")
+  check(#pageRows(p) == 22, "the Director's 22 lines: " .. #pageRows(p))
+  local horde = pageRow(p, "Horde")
+  check(horde and horde.data.header and visible(horde.toggle), "a header, with its fold")
+  local og = pageRow(p, "Orgrimmar")
+  check(og and plain(og.right:GetText()) == "Honored" and visible(og.bar), "a faction: its standing, its bar")
+  check(math.abs(og.bar.value - (13200 - 9000) / (21000 - 9000)) < 0.001 and plain(og.bar.text:GetText()) == "4200 / 12000",
+    "how far into Honored: " .. plain(og.bar.text:GetText()))
+  local c = A.env.FACTION_BAR_COLORS[6]
+  local v = og.bar.fill._vertex
+  check(v[1] == c.r and v[2] == c.g and v[3] == c.b, "in the game's colour for Honored")
+  local bb = pageRow(p, "Bloodsail Buccaneers")
+  check(plain(bb.right:GetText()) == "Hostile", "Hostile, said")
+  FakeGame.click(A, horde)
+  run(1)
+  check(#pageRows(p) == 18 and not pageRow(p, "Orgrimmar") and pageRow(p, "Horde").data.collapsed, "a click folds the header")
+  FakeGame.click(A, pageRow(p, "Horde"))
+  run(1)
+  check(#pageRows(p) == 22 and pageRow(p, "Orgrimmar"), "and opens it again")
+  local d = p.detail
+  check(visible(d.empty), "nothing picked: the details say what to do")
+  FakeGame.click(A, pageRow(p, "Booty Bay"))
+  check(plain(d.title:GetText()) == "Booty Bay" and plain(d.sub:GetText()):find("Friendly", 1, true), "picked: its details")
+  check(pageRow(p, "Booty Bay").lit:IsShown(), "the line lit")
+  local war, inactive, watch = d.checks[1], d.checks[2], d.checks[3]
+  check(plain(war.label:GetText()) == "At war" and war:IsEnabled() and not war:GetChecked(), "At war, off")
+  check(plain(inactive.label:GetText()) == "Inactive" and plain(watch.label:GetText()) == "Show as experience bar", "Inactive, watched")
+  FakeGame.click(A, watch)
+  run(1)
+  check(A.opts.factions[10].watched and not A.opts.factions[15].watched, "watched: the game's SetWatchedFactionByIndex")
+  FakeGame.click(A, war)
+  run(1)
+  check(A.opts.factions[10].atWar, "at war: the game's ToggleFactionAtWar")
+  FakeGame.click(A, war)
+  run(1)
+  FakeGame.click(A, pageRow(p, "Orgrimmar"))
+  check(not d.checks[1]:IsEnabled(), "a home city can't be at war")
+  clearOfLines(A, p, "Reputation")
+  A.slash("char")
+end
+
+-- Skills: the game's headers and skills, each its rank on a bar; a header folds; a skill picked: its details.
+do
+  A.slash("char")
+  press(C.tabButton("skills"))
+  local p = C.tabPages.skills
+  check(visible(p), "the Skills page")
+  local ench = pageRow(p, "Enchanting")
+  check(ench and plain(ench.bar.text:GetText()) == "285 / 300" and math.abs(ench.bar.value - 0.95) < 0.001, "a skill's rank on a bar")
+  check(pageRow(p, "Professions").data.header, "under its header")
+  FakeGame.click(A, pageRow(p, "Weapon Skills"))
+  run(1)
+  check(not pageRow(p, "Staves"), "a header folds")
+  FakeGame.click(A, pageRow(p, "Weapon Skills"))
+  run(1)
+  FakeGame.click(A, pageRow(p, "Fishing"))
+  check(plain(p.detail.title:GetText()) == "Fishing" and plain(p.detail.sub:GetText()):find("42 / 75", 1, true), "its details")
+  clearOfLines(A, p, "Skills")
+  A.slash("char")
+end
+
+-- PvP: Forever's season rank (its hidden faction 2800): at rank 0, honestly none yet, how to start, and when the season
+-- ends; ranked: the rank's name and badge, how far to the next on a bar, the most this week lets you reach, the next
+-- rank's reward.
+do
+  A.slash("char")
+  press(C.tabButton("pvp"))
+  local p = C.tabPages.pvp
+  check(visible(p), "the PvP page")
+  check(plain(p.rank:GetText()) == "No rank yet", "rank 0, said honestly: " .. plain(p.rank:GetText()))
+  check(plain(p.season:GetText()) == "The season ends in 38 days", "when the season ends: " .. plain(p.season:GetText()))
+  check(not visible(p.badge), "no badge without a rank")
+  local rank = A.opts.pvpRank -- (the client reads this one table)
+  rank.level, rank.earned, rank.weekMax, rank.seasonEnd = 5, 400, 7, 86400 * 3 + 3600
+  rank.rewards = { [6] = { { icon = 133784, description = "A Stone Guard's tabard" } } }
+  A.fire("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", 2800)
+  run(1)
+  check(plain(p.rank:GetText()) == "Rank 5: First Sergeant", "the rank and its name for the Horde: " .. plain(p.rank:GetText()))
+  check(visible(p.badge) and p.badge._texture == "Interface\\PvPRankBadges\\PvPRank05", "its badge")
+  check(math.abs(p.bar.value - 0.4) < 0.001 and plain(p.bar.text:GetText()) == "400 / 1000", "how far to rank 6")
+  check(plain(p.week:GetText()) == "This week you can reach rank 7", "the week's cap: " .. plain(p.week:GetText()))
+  check(plain(p.reward:GetText()):find("Stone Guard's tabard", 1, true), "the next rank's reward: " .. plain(p.reward:GetText()))
+  check(plain(p.season:GetText()) == "The season ends in 3 days", "3 days left: " .. plain(p.season:GetText()))
+  clearOfLines(A, p, "PvP")
+  rank.level, rank.earned, rank.weekMax, rank.seasonEnd, rank.rewards = 0, 0, nil, 86400 * 38, nil
+  A.slash("char")
+end
+
+-- Currency: the game's headers and currencies (the Director's three), each its icon and count; a header folds; one
+-- picked: its details and the game's Show on backpack.
+do
+  A.slash("char")
+  press(C.tabButton("currency"))
+  local p = C.tabPages.currency
+  check(visible(p), "the Currency page")
+  local real = pageRow(p, "Tarnished Undermine Real")
+  check(real and plain(real.right:GetText()) == "12" and real.icon._texture == "Interface\\Icons\\INV_Misc_Coin_01", "its count and icon")
+  check(pageRow(p, "Dungeon and Raid").data.header and pageRow(p, "Honor Points") and pageRow(p, "Merchant's Favor"),
+    "under the game's headers")
+  FakeGame.click(A, pageRow(p, "Player vs. Player"))
+  run(1)
+  check(not pageRow(p, "Honor Points"), "a header folds: the game's ExpandCurrencyList")
+  FakeGame.click(A, pageRow(p, "Player vs. Player"))
+  run(1)
+  FakeGame.click(A, pageRow(p, "Tarnished Undermine Real"))
+  local d = p.detail
+  check(plain(d.title:GetText()) == "Tarnished Undermine Real" and plain(d.body:GetText()):find("Undermine", 1, true), "its details")
+  check(plain(d.checks[1].label:GetText()) == "Show on backpack" and not d.checks[1]:GetChecked(), "Show on backpack, off")
+  FakeGame.click(A, d.checks[1])
+  run(1)
+  check(A.opts.currencies[2].backpack == true, "the game's SetCurrencyBackpack")
+  clearOfLines(A, p, "Currency")
+  A.slash("char")
+end
+
+-- Statistics: the game's categories, each a header with its statistics and values; a category folds.
+do
+  A.slash("char")
+  press(C.tabButton("statistics"))
+  local p = C.tabPages.statistics
+  check(visible(p), "the Statistics page")
+  local deaths = pageRow(p, "Total deaths")
+  check(deaths and plain(deaths.right:GetText()) == "31", "a statistic and its value")
+  check(pageRow(p, "Deaths").data.header, "under its category")
+  FakeGame.click(A, pageRow(p, "Deaths"))
+  check(not pageRow(p, "Total deaths"), "a category folds")
+  FakeGame.click(A, pageRow(p, "Deaths"))
+  check(pageRow(p, "Total deaths"), "and opens")
+  clearOfLines(A, p, "Statistics")
+  A.slash("char")
+end
+
+-- an empty page says so, in the page's look
+do
+  local E = mk("Grukka Bonesaw", "WARRIOR", { currencies = {}, factions = {}, race = { "Orc", "Orc" } })
+  E.slash("char")
+  local EC = E.ns.char
+  press(EC.tabButton("currency"))
+  local p = EC.tabPages.currency
+  check(visible(p) and visible(p.empty) and plain(p.empty:GetText()) ~= "" and #pageRows(p) == 0, "no currencies: it says so")
+  press(EC.tabButton("reputation"))
+  check(visible(EC.tabPages.reputation.empty), "no reputations: it says so")
+  -- the rest, their own taint check: nothing of the game's written
+  check(#FakeGame.tainted(E) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(E), "; "))
+end
+check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
+
 print("char-tabs: all checks passed")

@@ -186,17 +186,528 @@ function C.makeTabPage(key, page)
   return p
 end
 
+-- ------------------------------------------------------------- a list page --
+-- One part for the list pages: on the hero's side a list in the page's framed look (its title and what it holds at the
+-- top; headers that fold, the game's own +/-, each line its name and on its right a word, a bar or a count and its
+-- icon; the picked line lit; the wheel scrolls it), the picked line's details in the right-hand column where the stats
+-- are on Character (its title, a line under it, the words, the game's own switches). An empty list says so.
+--   spec = { title, empty (what an empty list says), hint (the details before a pick), lines = function() -> { { key,
+--   name, header, collapsed, fold = function(), word, bar = { frac, colour, text }, count, icon, quiet, red } },
+--   sub = function(lines) -> the line under the title, detail = function(d, line) (fills d; d.say(title, sub, body),
+--   d.check(i, label, on, enabled, onClick, tip)) }
+C.LIST = { row = 24, pad = 16, top = -58, barW = 168, barH = 15, indent = 22 }
+local floor = math.floor
+
+local function listRow(p, i)
+  local r = p.rows[i]
+  if r then return r end
+  local L = p.L
+  r = x.newFrame("Button", nil, p.content)
+  r:SetSize(p.rowW, L.row)
+  try(r.RegisterForClicks, r, "LeftButtonUp")
+  local hl = C.tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetAllPoints(r)
+  hl:SetVertexColor(1, 0.9, 0.7, 0.06)
+  r.stripe = C.tex(r, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  r.stripe:SetAllPoints(r)
+  r.stripe:SetVertexColor(1, 1, 1, C.INK.stripe[4])
+  r.lit = C.tex(r, "BACKGROUND", 1, "Interface\\Buttons\\WHITE8X8")
+  r.lit:SetAllPoints(r)
+  r.lit:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.12)
+  r.lit:Hide()
+  r.toggle = C.tex(r, "ARTWORK", 0, "Interface\\Buttons\\UI-MinusButton-Up")
+  r.toggle:SetSize(14, 14)
+  r.toggle:SetPoint("LEFT", r, "LEFT", 2, 0)
+  r.name = C.text(r, "body", 13, C.INK.text)
+  try(r.name.SetWordWrap, r.name, false)
+  r.icon = C.tex(r, "ARTWORK", 0)
+  r.icon:SetSize(16, 16)
+  r.icon:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+  r.right = C.text(r, "body", 12, C.INK.quiet)
+  r.right:SetJustifyH("RIGHT")
+  r.bar = C.bar(r, L.barW, L.barH)
+  r.bar:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+  r:SetScript("OnClick", function(self)
+    local line = self.data
+    if not line then return end
+    if line.header then
+      if line.fold then line.fold() end
+      if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOn", 856) end
+      C.hooked(p.draw)
+      return
+    end
+    p.picked = line.key
+    C.hooked(p.draw)
+  end)
+  p.rows[i] = r
+  return r
+end
+
+-- The details column's parts, made once: d.say(title, sub, body, icon) and d.check(i, label, on, enabled, onClick).
+local function makeDetail(p)
+  local s = C.statsView
+  local d = C.framed(p, C.EDGES.gold, 16, C.INK.side, { 1, 0.86, 0.5, 1 }, 4)
+  d:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
+  d:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, 0)
+  local pad, w = C.STATS.pad, s.w
+  d.icon = C.tex(d, "ARTWORK", 0)
+  d.icon:SetSize(40, 40)
+  d.icon:SetPoint("TOPLEFT", d, "TOPLEFT", pad, -16)
+  d.iconFrame = C.tex(d, "BORDER", 0, "Interface\\Buttons\\UI-Quickslot2")
+  d.iconFrame:SetSize(40 * 1.62, 40 * 1.62)
+  d.iconFrame:SetPoint("CENTER", d.icon, "CENTER", 0, -1)
+  d.title = C.text(d, "heading", 18, C.INK.gold)
+  d.title:SetWidth(w - 2 * pad)
+  d.sub = C.text(d, "body", 12, C.INK.quiet)
+  d.sub:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -3)
+  d.sub:SetWidth(w - 2 * pad)
+  d.body = C.text(d, "body", 13, C.INK.text)
+  d.body:SetPoint("TOPLEFT", d.sub, "BOTTOMLEFT", 0, -10)
+  d.body:SetWidth(w - 2 * pad)
+  try(d.body.SetSpacing, d.body, 2)
+  d.empty = C.text(d, "body", 12, C.INK.quiet)
+  d.empty:SetPoint("TOP", d, "TOP", 0, -40)
+  d.empty:SetWidth(w - 2 * pad - 10)
+  d.empty:SetJustifyH("CENTER")
+  d.checks = {}
+  function d.say(title, sub, body, icon)
+    d.title:ClearAllPoints()
+    if icon then
+      d.icon:SetTexture(icon)
+      d.icon:Show() d.iconFrame:Show()
+      d.title:SetPoint("TOPLEFT", d, "TOPLEFT", pad, -66)
+    else
+      d.icon:Hide() d.iconFrame:Hide()
+      d.title:SetPoint("TOPLEFT", d, "TOPLEFT", pad, -16)
+    end
+    d.title:SetText(title or "")
+    d.sub:SetText(sub or "")
+    d.body:SetText(body or "")
+    for _, fs in ipairs({ d.title, d.sub, d.body }) do fs:Show() end
+    d.empty:Hide()
+  end
+  function d.check(i, label, on, enabled, onClick, tip)
+    local cb = d.checks[i]
+    if not cb then
+      cb = ui.check(d, 0, 0, label, function(v) if cb.onClick then cb.onClick(v) end end, tip)
+      cb.label:SetFontObject(C.font("body", 12))
+      d.checks[i] = cb
+    end
+    cb.onClick = onClick
+    cb.label:SetText(label)
+    cb:SetChecked(on and true or false)
+    cb:SetEnabled(enabled ~= false)
+    cb.label:SetAlpha(enabled == false and 0.5 or 1)
+    cb:ClearAllPoints()
+    local bh = num(try(d.body.GetStringHeight, d.body), 0)
+    local top = (d.icon:IsShown() and 66 or 16) + num(try(d.title.GetStringHeight, d.title), 21) + 3
+      + num(try(d.sub.GetStringHeight, d.sub), 14) + 10 + bh + 14
+    cb:SetPoint("TOPLEFT", d, "TOPLEFT", pad - 4, -top - (i - 1) * 28)
+    cb:Show()
+  end
+  function d.clear(hint)
+    for _, fs in ipairs({ d.title, d.sub, d.body }) do fs:Hide() end
+    d.icon:Hide() d.iconFrame:Hide()
+    for _, cb in ipairs(d.checks) do cb:Hide() end
+    d.empty:SetText(hint or "")
+    d.empty:Show()
+  end
+  p.detail = d
+  return d
+end
+
+function C.listPage(p, spec)
+  local L = C.LIST
+  p.L, p.spec, p.rows = L, spec, {}
+  local w, h = C.statsX - 8, C.pageH - 4
+  local list = C.framed(p, C.EDGES.gold, 16, C.INK.side, { 1, 0.86, 0.5, 1 }, 4)
+  list:SetPoint("TOPLEFT", p, "TOPLEFT", 2, -2)
+  list:SetSize(w, h)
+  p.list = list
+  p.rowW = w - 2 * L.pad
+  p.title = C.text(list, "heading", 20, C.INK.gold)
+  p.title:SetPoint("TOPLEFT", list, "TOPLEFT", L.pad, -16)
+  p.title:SetText(spec.title)
+  p.sub = C.text(list, "body", 12, C.INK.quiet)
+  p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
+  p.sub:SetWidth(w - 2 * L.pad)
+  local clip = x.newFrame("Frame", nil, list)
+  clip:SetPoint("TOPLEFT", list, "TOPLEFT", 0, L.top)
+  clip:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, C.INNER)
+  clip.view = h + L.top - C.INNER
+  p.content = x.newFrame("Frame", nil, clip)
+  p.content:SetSize(w, 10)
+  C.scrolls(clip, p.content)
+  p.clip = clip
+  p.empty = C.text(list, "body", 13, C.INK.quiet)
+  p.empty:SetPoint("TOP", list, "TOP", 0, -110)
+  p.empty:SetWidth(w - 120)
+  p.empty:SetJustifyH("CENTER")
+  p.empty:SetText(spec.empty or "")
+  makeDetail(p)
+  p.draw = function() C.drawList(p) end
+  return p
+end
+
+function C.drawList(p)
+  local spec, L = p.spec, p.L
+  local lines = spec.lines() or {}
+  p.sub:SetText(spec.sub and spec.sub(lines) or "")
+  local y, picked, n = -2, nil, 0
+  for i, line in ipairs(lines) do
+    local r = listRow(p, i)
+    r.data = line
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", p.content, "TOPLEFT", L.pad, y)
+    r.name:ClearAllPoints()
+    r.right:ClearAllPoints()
+    r.name:SetText(line.name or "")
+    if line.header then
+      r.toggle:SetTexture(line.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+      r.toggle:Show()
+      r.name:SetFontObject(C.font("heading", 13))
+      r.name:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
+      r.name:SetPoint("LEFT", r, "LEFT", L.indent, 0)
+      r.name:SetWidth(p.rowW - L.indent - 8)
+      r.bar:Hide() r.icon:Hide() r.right:Hide() r.lit:Hide() r.stripe:Hide()
+      n = 0
+    else
+      n = n + 1
+      r.toggle:Hide()
+      r.name:SetFontObject(C.font("body", 13))
+      local c = line.red and { 1, 0.42, 0.36 } or (line.quiet and C.INK.quiet or C.INK.text)
+      r.name:SetTextColor(c[1], c[2], c[3])
+      r.name:SetPoint("LEFT", r, "LEFT", L.indent + (line.depth or 0) * 12, 0)
+      -- what's on the right: a bar (its word left of it), or a count with its icon, or a word
+      local rightEdge = -4
+      if line.bar then
+        r.bar:set(line.bar[1], line.bar[2], line.bar[3])
+        r.bar:Show()
+        rightEdge = -4 - L.barW - 8
+      else r.bar:Hide() end
+      if line.icon then
+        r.icon:SetTexture(line.icon)
+        r.icon:Show()
+        rightEdge = -4 - 16 - 5
+      else r.icon:Hide() end
+      local word = line.word or line.count
+      r.right:SetText(word and tostring(word) or "")
+      r.right:SetPoint("RIGHT", r, "RIGHT", rightEdge, 0)
+      local rc = line.count and C.INK.text or C.INK.quiet
+      r.right:SetTextColor(rc[1], rc[2], rc[3])
+      r.right:Show()
+      local rw = word and num(try(r.right.GetStringWidth, r.right), 40) + 10 or 0
+      r.name:SetWidth(math.max(40, p.rowW + rightEdge - rw - L.indent - 6))
+      if n % 2 == 0 then r.stripe:Show() else r.stripe:Hide() end
+      if p.picked ~= nil and line.key == p.picked then picked = line r.lit:Show() else r.lit:Hide() end
+    end
+    r:Show()
+    y = y - L.row
+  end
+  for i = #lines + 1, #p.rows do p.rows[i]:Hide() p.rows[i].data = nil end
+  if #lines == 0 then p.empty:Show() else p.empty:Hide() end
+  p.content.length = -y + 4
+  p.clip.scrollTo(p.clip.offset)
+  for _, cb in ipairs(p.detail.checks) do cb:Hide() end
+  if picked and spec.detail then
+    spec.detail(p.detail, picked)
+  else
+    p.picked = nil
+    p.detail.clear(#lines > 0 and spec.hint or "")
+  end
+end
+
+-- --------------------------------------------------------------- reputation --
+-- a standing in the game's own words (Hated ... Exalted)
+local function standing(reaction)
+  local words = { FACTION_STANDING_LABEL1, FACTION_STANDING_LABEL2, FACTION_STANDING_LABEL3, FACTION_STANDING_LABEL4,
+    FACTION_STANDING_LABEL5, FACTION_STANDING_LABEL6, FACTION_STANDING_LABEL7, FACTION_STANDING_LABEL8 }
+  return str(words[tonumber(reaction) or 0])
+end
+local function barColour(reaction)
+  local c = type(FACTION_BAR_COLORS) == "table" and FACTION_BAR_COLORS[reaction]
+  if type(c) == "table" and c.r then return { c.r, c.g, c.b } end
+  return C.INK.gold
+end
+
+function C.reputationLines()
+  local R, out = C_Reputation, {}
+  if not api(R, "GetNumFactions") then return out end
+  for i = 1, num(try(R.GetNumFactions), 0) do
+    local f = try(R.GetFactionDataByIndex, i)
+    if type(f) == "table" and str(f.name) ~= "" then
+      local line = { key = f.factionID or f.name, name = f.name, index = i, data = f }
+      if f.isHeader and not f.isHeaderWithRep then
+        line.header, line.collapsed = true, f.isCollapsed and true or false
+        line.fold = function()
+          if f.isCollapsed then try(R.ExpandFactionHeader, i) else try(R.CollapseFactionHeader, i) end
+        end
+      else
+        local lo, hi, v = num(f.currentReactionThreshold, 0), num(f.nextReactionThreshold, 0), num(f.currentStanding, 0)
+        local span = hi - lo
+        line.word = standing(f.reaction)
+        line.bar = { span > 0 and (v - lo) / span or 1, barColour(f.reaction), span > 0 and ((v - lo) .. " / " .. span) or "" }
+        line.red = f.atWarWith and true or false
+        line.quiet = api(R, "IsFactionActive") and try(R.IsFactionActive, i) == false or false
+        line.depth = f.isChild and 1 or 0
+      end
+      out[#out + 1] = line
+    end
+  end
+  return out
+end
+
+-- ------------------------------------------------------------------- skills --
+function C.skillLines()
+  local S, out = C_SkillInfo, {}
+  if not api(S, "GetNumSkillLines") then return out end
+  for i = 1, num(try(S.GetNumSkillLines), 0) do
+    local s = try(S.GetSkillLineInfo, i)
+    if type(s) == "table" and str(s.name) ~= "" then
+      local line = { key = s.skillID or s.name, name = s.name, index = i, data = s }
+      if s.isHeader then
+        line.header, line.collapsed = true, s.isCollapsed and true or false
+        line.fold = function()
+          if s.isCollapsed then try(S.ExpandSkillHeader, i) else try(S.CollapseSkillHeader, i) end
+        end
+      else
+        local rank, max, mod = num(s.rank, 0), num(s.maxRank, 0), num(s.modifier, 0)
+        local text = max > 0 and (rank .. " / " .. max) or tostring(rank)
+        if mod ~= 0 then text = text .. (mod > 0 and " (+" or " (") .. mod .. ")" end
+        line.bar = { max > 0 and rank / max or 1, { 0.25, 0.4, 0.85 }, text }
+        line.rankText = text
+      end
+      out[#out + 1] = line
+    end
+  end
+  return out
+end
+
+-- ----------------------------------------------------------------- currency --
+function C.currencyLines()
+  local K, out = C_CurrencyInfo, {}
+  if not api(K, "GetCurrencyListSize") then return out end
+  for i = 1, num(try(K.GetCurrencyListSize), 0) do
+    local c = try(K.GetCurrencyListInfo, i)
+    if type(c) == "table" and str(c.name) ~= "" then
+      local line = { key = (c.currencyID and c.currencyID > 0) and c.currencyID or c.name, name = c.name, index = i, data = c }
+      if c.isHeader then
+        line.header, line.collapsed = true, not c.isHeaderExpanded
+        line.fold = function() try(K.ExpandCurrencyList, i, not c.isHeaderExpanded) end
+      else
+        local q, max = num(c.quantity, 0), num(c.maxQuantity, 0)
+        line.count = max > 0 and (q .. " / " .. max) or tostring(q)
+        line.icon = c.iconFileID
+      end
+      out[#out + 1] = line
+    end
+  end
+  return out
+end
+
+-- --------------------------------------------------------------- statistics --
+-- Folded categories are the page's own (the game keeps none for these), kept while the game runs.
+C.statsFolded = {}
+function C.statisticLines()
+  local out = {}
+  if type(GetStatisticsCategoryList) ~= "function" then return out end
+  for _, id in ipairs(try(GetStatisticsCategoryList) or {}) do
+    local name = try(GetCategoryInfo, id)
+    if str(name) ~= "" then
+      local folded = C.statsFolded[id] and true or false
+      out[#out + 1] = { key = "c" .. id, name = name, header = true, collapsed = folded,
+        fold = function() C.statsFolded[id] = not C.statsFolded[id] or nil end }
+      if not folded then
+        for i = 1, num((try(GetCategoryNumAchievements, id)), 0) do
+          local value, skip, statID = try(GetStatistic, id, i)
+          if not skip and statID then
+            local _, sname = try(GetAchievementInfo, statID)
+            if str(sname) ~= "" then
+              local v = value
+              if v == nil or v == "" or v == "--" then v = "0" end
+              out[#out + 1] = { key = statID, name = sname, word = tostring(v) }
+            end
+          end
+        end
+      end
+    end
+  end
+  return out
+end
+
+local function countOf(lines, what)
+  local n = 0
+  for _, l in ipairs(lines) do if not l.header then n = n + 1 end end
+  return n .. " " .. what .. (n == 1 and "" or "s")
+end
+
+-- the pages' specs
+C.PAGES = {
+  reputation = { title = "Reputation", empty = "No reputations yet. The factions you meet show here, and how they see you.",
+    hint = "Pick a faction to see where you stand with it.",
+    lines = function() return C.reputationLines() end,
+    sub = function(lines) return countOf(lines, "faction") end,
+    detail = function(d, line)
+      local f, R, i = line.data, C_Reputation, line.index
+      local lo, hi, v = num(f.currentReactionThreshold, 0), num(f.nextReactionThreshold, 0), num(f.currentStanding, 0)
+      local into = hi > lo and ("  \194\183  " .. (v - lo) .. " / " .. (hi - lo)) or ""
+      d.say(f.name, standing(f.reaction) .. into, str(f.description))
+      d.check(1, "At war", f.atWarWith, f.canToggleAtWar and true or false,
+        function() try(R.ToggleFactionAtWar, i) end, "At war with them: their guards attack you, and you them.")
+      local active = not api(R, "IsFactionActive") or try(R.IsFactionActive, i) ~= false
+      d.check(2, "Inactive", not active, f.canSetInactive ~= false,
+        function(on) try(R.SetFactionActive, i, not on) end, "Move it to the Inactive list, out of the way.")
+      d.check(3, "Show as experience bar", f.isWatched, true,
+        function(on) try(R.SetWatchedFactionByIndex, on and i or 0) end, "Its standing on the bar under your action bars.")
+    end },
+  skills = { title = "Skills", empty = "No skills yet.", hint = "Pick a skill to see more of it.",
+    lines = function() return C.skillLines() end,
+    sub = function(lines) return countOf(lines, "skill") end,
+    detail = function(d, line) d.say(line.name, line.rankText, str(line.data.description)) end },
+  currency = { title = "Currency", empty = "No currencies yet. Tokens, marks and honor you earn show here.",
+    hint = "Pick a currency to see what it's for.",
+    lines = function() return C.currencyLines() end,
+    sub = function(lines) return (countOf(lines, "currency"):gsub("currencys", "currencies")) end,
+    detail = function(d, line)
+      local c, K = line.data, C_CurrencyInfo
+      d.say(line.name, "You have " .. line.count, str(c.description), c.iconFileID)
+      if api(K, "SetCurrencyBackpack") then
+        d.check(1, "Show on backpack", c.isShowInBackpack, true,
+          function(on) try(K.SetCurrencyBackpack, line.index, on) end, "Its count at the foot of your backpack.")
+      end
+    end },
+  statistics = { title = "Statistics", empty = "No statistics yet.", hint = "Your character's statistics, as the game keeps them.",
+    lines = function() return C.statisticLines() end,
+    sub = function(lines) return countOf(lines, "statistic") end },
+}
+
+-- ---------------------------------------------------------------------- PvP --
+-- Forever's season rank (its hidden faction 2800, the game's own PvP tab's): the rank's name and badge as the game's
+-- honor ranks, how far to the next on a bar, the most this week lets you reach, the next rank's reward, when the
+-- season ends. At rank 0 it says so. The details column: the ranks, yours lit.
+function C.pvpInfo()
+  local M = C_MajorFactions
+  if not api(M, "GetMajorFactionProgressionInfo") then return nil end
+  local info = try(M.GetMajorFactionProgressionInfo, C.PVP_FACTION)
+  return type(info) == "table" and info or nil
+end
+
+function C.makePvpPage(p)
+  local L = C.LIST
+  local w, h = C.statsX - 8, C.pageH - 4
+  local list = C.framed(p, C.EDGES.gold, 16, C.INK.side, { 1, 0.86, 0.5, 1 }, 4)
+  list:SetPoint("TOPLEFT", p, "TOPLEFT", 2, -2)
+  list:SetSize(w, h)
+  p.list = list
+  p.title = C.text(list, "heading", 20, C.INK.gold)
+  p.title:SetPoint("TOPLEFT", list, "TOPLEFT", L.pad, -16)
+  p.title:SetText("PvP")
+  p.sub = C.text(list, "body", 12, C.INK.quiet)
+  p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
+  p.sub:SetText("This season's rank")
+  p.badge = C.tex(list, "ARTWORK", 0)
+  p.badge:SetSize(64, 64)
+  p.badge:SetPoint("TOP", list, "TOP", 0, -96)
+  p.rank = C.text(list, "heading", 24, C.INK.gold)
+  p.rank:SetPoint("TOP", list, "TOP", 0, -172)
+  p.rank:SetJustifyH("CENTER")
+  p.rank:SetWidth(w - 2 * L.pad)
+  p.how = C.text(list, "body", 13, C.INK.quiet)
+  p.how:SetPoint("TOP", p.rank, "BOTTOM", 0, -6)
+  p.how:SetJustifyH("CENTER")
+  p.how:SetWidth(w - 2 * L.pad - 40)
+  p.bar = C.bar(list, 320, 18)
+  p.bar:SetPoint("TOP", list, "TOP", 0, -240)
+  p.week = C.text(list, "body", 13, C.INK.text)
+  p.week:SetPoint("TOP", p.bar, "BOTTOM", 0, -14)
+  p.week:SetJustifyH("CENTER")
+  p.reward = C.text(list, "body", 13, C.INK.green)
+  p.reward:SetPoint("TOP", p.week, "BOTTOM", 0, -8)
+  p.reward:SetJustifyH("CENTER")
+  p.reward:SetWidth(w - 2 * L.pad - 40)
+  p.season = C.text(list, "body", 13, C.INK.quiet)
+  p.season:SetPoint("BOTTOM", list, "BOTTOM", 0, 22)
+  p.season:SetJustifyH("CENTER")
+  makeDetail(p)
+  p.ladder = {}
+  for i = 1, 14 do
+    local fs = C.text(p.detail, "body", 12, C.INK.quiet)
+    fs:SetPoint("TOPLEFT", p.detail, "TOPLEFT", C.STATS.pad + 4, -72 - (i - 1) * 19)
+    p.ladder[i] = fs
+  end
+  p.draw = function() C.drawPvp(p) end
+end
+
+function C.drawPvp(p)
+  local info = C.pvpInfo() or {}
+  local D = ns.charData
+  local alliance = try(UnitFactionGroup, "player") == "Alliance"
+  local names = D.PVP_RANKS[alliance and "Alliance" or "Horde"]
+  local level, max = num(info.renownLevel, 0), num(info.maxLevel, 14)
+  local earned, need = num(info.renownReputationEarned, 0), num(info.renownLevelThreshold, 0)
+  if level > 0 then
+    p.rank:SetText("Rank " .. level .. (names[level] and (": " .. names[level]) or ""))
+    p.badge:SetTexture(string.format("Interface\\PvPRankBadges\\PvPRank%02d", math.min(14, level)))
+    p.badge:Show()
+    p.how:SetText("")
+  else
+    p.rank:SetText("No rank yet")
+    p.badge:Hide()
+    p.how:SetText("Fight in PvP this season to earn your first rank.")
+  end
+  if level < max and need > 0 then
+    p.bar:set(earned / need, { 0.78, 0.18, 0.12 }, earned .. " / " .. need)
+    p.bar:Show()
+  else p.bar:Hide() end
+  local week = num(info.currentWeekProgressiveMaxLevel, 0)
+  p.week:SetText(week > 0 and ("This week you can reach rank " .. week) or "")
+  local rewards = level < max and api(C_MajorFactions, "GetRenownRewardsForLevel")
+    and try(C_MajorFactions.GetRenownRewardsForLevel, C.PVP_FACTION, level + 1)
+  local first = type(rewards) == "table" and rewards[1]
+  local what = type(first) == "table" and (str(first.name) ~= "" and first.name or str(first.description)) or ""
+  p.reward:SetText(what ~= "" and ("At rank " .. (level + 1) .. ": " .. what) or "")
+  local left = type(C_SeasonInfo) == "table" and num(try(C_SeasonInfo.GetTimeUntilCurrentPVPSeasonEnd), 0) or 0
+  if left > 0 then
+    local days = floor(left / 86400)
+    p.season:SetText(days >= 1 and ("The season ends in " .. days .. (days == 1 and " day" or " days"))
+      or ("The season ends in " .. math.max(1, floor(left / 3600)) .. " hours"))
+  else p.season:SetText("") end
+  local d = p.detail
+  d.say("Ranks", alliance and "The Alliance's" or "The Horde's", "")
+  for i, fs in ipairs(p.ladder) do
+    fs:SetText(i .. "  " .. (names[i] or ""))
+    local c = i == level and C.INK.gold or (i < level and C.INK.text or C.INK.quiet)
+    fs:SetTextColor(c[1], c[2], c[3])
+  end
+end
+
 table.insert(C.hooks.make, function(f, page)
   C.sideTabs, C.tabPages = {}, {}
   for _, t in ipairs(C.TABS) do
     local b = C.sideTab(f, t)
     if b then
       C.sideTabs[#C.sideTabs + 1] = { key = t.key, button = b }
-      if t.key ~= "character" then C.makeTabPage(t.key, page) end
+      if t.key ~= "character" then
+        local p = C.makeTabPage(t.key, page)
+        if C.PAGES[t.key] then C.hooked(C.listPage, p, C.PAGES[t.key])
+        elseif t.key == "pvp" then C.hooked(C.makePvpPage, p) end
+      end
     end
   end
   C.placeSideTabs()
 end)
+
+-- what changes a page: the game's own events for each; the shown page drawn again (the page's refresh)
+C.tabWatch = x.newFrame("Frame", nil, UIParent)
+if C.tabWatch then
+  for _, ev in ipairs({ "UPDATE_FACTION", "SKILL_LINES_CHANGED", "CURRENCY_DISPLAY_UPDATE",
+    "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "CHAT_MSG_SKILL" }) do
+    pcall(C.tabWatch.RegisterEvent, C.tabWatch, ev)
+  end
+  C.tabWatch:SetScript("OnEvent", function()
+    if C.tab and C.tab() ~= "character" then C.refreshSoon() end
+  end)
+end
 
 table.insert(C.hooks.refresh, function()
   C.placeSideTabs()
