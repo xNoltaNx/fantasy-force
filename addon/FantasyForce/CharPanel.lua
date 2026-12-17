@@ -23,6 +23,15 @@ local type, pcall, pairs, ipairs, tostring, tonumber = type, pcall, pairs, ipair
 
 local C = {}
 ns.char = C
+-- What the files loaded after this one add to the page (CharSheet.lua, CharTabs.lua): each make(f, page) runs once as
+-- the page is made, each refresh() with the page's own refresh.
+C.hooks = { make = {}, refresh = {} }
+-- a hook's error never stops the page; the last is kept (C.hookError) for the tests to see
+function C.hooked(fn, ...)
+  local ok, err = pcall(fn, ...)
+  if not ok then C.hookError = err end
+  return ok
+end
 
 -- ---------------------------------------------------------------- items --
 
@@ -627,6 +636,7 @@ function C.make()
   C.makeStats(page, statsX, -2, C.W - 12 - statsX - 2, pageH - 4)
   C.makeTip(f)
   C.makeNote(f)
+  for _, fn in ipairs(C.hooks.make) do C.hooked(fn, f, page) end
   C.applyView()
   f:SetScript("OnShow", function()
     if not C.quiet then ff.panel.sound("IG_CHARACTER_INFO_OPEN", 839) end
@@ -691,7 +701,10 @@ function C.applyView()
   local A, list = C.AROUND, C.view() == "list"
   if list then C.placeHero(2, -2, C.HERO_W, C.pageH - 4)
   else C.placeHero(C.heroX(), -2, A.boxW, C.TITLE_H + C.aroundBoxH()) end
-  if list then C.gearView:Show() C.aroundView:Hide() else C.gearView:Hide() C.aroundView:Show() end
+  -- another side tab's page shows (CharTabs.lua): neither view
+  local here = not C.tab or C.tab() == "character"
+  if list and here then C.gearView:Show() else C.gearView:Hide() end
+  if not list and here then C.aroundView:Show() else C.aroundView:Hide() end
   C.hideTip(true)
   local b = C.switchButton
   if b then
@@ -2364,6 +2377,7 @@ function C.refresh()
   pcall(C.drawGear)
   pcall(C.drawStats)
   pcall(C.drawHero)
+  for _, fn in ipairs(C.hooks.refresh) do C.hooked(fn) end
   if C.autoButton then ui.setToggle(C.autoButton, C.settings().withCharacter and true or false, false) end
   if C.tipView and C.tipView:IsShown() and C.tipRow then pcall(C.showTip, C.tipRow, C.tipPinned ~= nil, true) end
 end

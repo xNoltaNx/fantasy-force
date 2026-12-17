@@ -121,6 +121,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
   ADDON_FILES["@CharData.lua"], ADDON_FILES["@CharPanel.lua"] = true, true
+  ADDON_FILES["@CharSheet.lua"], ADDON_FILES["@CharTabs.lua"] = true, true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -283,6 +284,13 @@ function FakeGame.newClient(o)
   end
   -- a texture shown through another's alpha (a round icon through the game's round mask)
   function Frame.SetMask(f, path) f._mask = path end
+  -- a named piece of one of the game's texture sheets (C_Texture.GetAtlasInfo says which exist)
+  function Frame.SetAtlas(f, name, useSize)
+    if client.opts.noAtlas then error("SetAtlas: no atlases in this client", 2) end
+    f._atlas, f._texture, f._colorTex = name, nil, nil
+    if useSize and not f._w then f._w, f._h = 64, 64 end
+  end
+  function Frame.GetAtlas(f) return f._atlas end
   function Frame.SetDesaturated(f, on) f._desaturated = on and true or false end
   function Frame.SetBlendMode(f, mode) f._blend = mode end
   function Frame.SetDrawLayer(f, layer, sub) f._layer, f._sublevel = layer, sub or 0 end
@@ -640,6 +648,45 @@ function FakeGame.newClient(o)
     f.Instructions._isInstructions = true
   end
   function TEMPLATES.BackdropTemplate() end
+  -- Forever's side tab (its character window's six, down its right edge): a frame, not a button, its icon over the
+  -- tab art (common-sidetab), the picked one lit (SelectedTexture); a press runs the handler given it on the mouse
+  -- coming up (SidePanelTabButtonMixin), and its tooltip is tooltipText.
+  function TEMPLATES.LargeSideTabButtonTemplate(f)
+    f:SetSize(52, 50)
+    f._mouse = true
+    f.Background = f:CreateTexture(nil, "BACKGROUND")
+    f.Background._atlas = "common-sidetab"
+    f.Background:SetAllPoints(f)
+    f.Icon = f:CreateTexture(nil, "ARTWORK")
+    f.Icon:SetSize(36, 36)
+    f.Icon:SetPoint("CENTER", f, "CENTER", -4, 0)
+    f.SelectedTexture = f:CreateTexture(nil, "OVERLAY")
+    f.SelectedTexture._atlas = "common-sidetab-selected"
+    f.SelectedTexture:SetAllPoints(f)
+    f.SelectedTexture._shown = false
+    f.HighlightTexture = f:CreateTexture(nil, "HIGHLIGHT")
+    f.HighlightTexture._atlas = "common-sidetab-hover"
+    f.HighlightTexture:SetAllPoints(f)
+    f.SetChecked = function(self, on)
+      self._checked = on and true or false
+      if on then self.SelectedTexture:Show() else self.SelectedTexture:Hide() end
+    end
+    f.GetChecked = function(self) return self._checked end
+    f.SetCustomOnMouseUpHandler = function(self, fn) self.customMouseUpHandler = fn end
+    f.SetFillToInterior = function(self, fill, extent)
+      if fill then self.Icon:SetSize(extent or 36, extent or 36) end
+    end
+    f:SetScript("OnMouseUp", function(self, button, upInside)
+      if self.customMouseUpHandler then self.customMouseUpHandler(self, button, upInside ~= false) end
+    end)
+    f:SetScript("OnEnter", function(self)
+      if not self.tooltipText then return end
+      env.GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      env.GameTooltip:SetText(self.tooltipText)
+      env.GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function() env.GameTooltip:Hide() end)
+  end
   -- a tooltip of the addon's own: its lines' font strings by name (<name>TextLeft1...), as the game makes them
   function TEMPLATES.GameTooltipTemplate(f)
     f._scanLeft = {}
@@ -1368,6 +1415,392 @@ function FakeGame.newClient(o)
   env.CanDualWield = function() return o.dualWield and true or false end
   env.UnitAffectingCombat = function(unit) return unit == "player" and client.combat and true or false end
   if o.cursorCanGo then env.CursorCanGoInSlot = function(slot) return o.cursorCanGo(client.cursor, slot) end end
+  -- An item from the bags put on by its id or name (the game's EquipItemByName), as a drop on the slot does: armour
+  -- only out of a fight.
+  env.EquipItemByName = function(what, slot)
+    local want = tonumber(what)
+    for bag = 0, 4 do
+      for bs = 1, bagSize(bag) do
+        local it = o.bags[bag][bs]
+        local info = it and item(it.id)
+        if it and (it.id == want or (info and info.name == what)) then
+          client.cursor = { bag = bag, slot = bs, id = it.id, count = it.count }
+          putOn(slot or (FITS[equipOf(it.id)] or {})[1])
+          client.cursor = nil
+          return
+        end
+      end
+    end
+  end
+
+  -- ------------------------------------------------ the character window's other parts --
+  -- The rest of what the game's character window shows, as Forever's client has it, each only when the test gives
+  -- it (a client without it has none): equipment sets (opts.sets), titles (opts.titles, opts.title), a pet (opts.pet),
+  -- reputations (opts.factions), skills (opts.skills), currencies (opts.currencies), achievement statistics
+  -- (opts.statistics) and the season's PvP rank (opts.pvpRank). Each is read when asked, so a test can change it.
+
+  -- Equipment sets: opts.sets = { { id, name, icon, items = { [slot] = item id } } }. Every call that changes one is
+  -- kept in client.setCalls ({ "use", id }, { "save", id, icon }...). UseEquipmentSet puts the set's items on from
+  -- the bags; in a fight it changes nothing if any armour would have to (the game's rule) and says so.
+  client.setCalls = {}
+  if o.sets then
+    local function setCall(...) client.setCalls[#client.setCalls + 1] = { ... } end
+    local function setOf(id) for _, s in ipairs(o.sets) do if s.id == id then return s end end end
+    local function inBags(id)
+      for bag = 0, 4 do
+        for bs = 1, bagSize(bag) do
+          local it = o.bags[bag][bs]
+          if it and it.id == id then return bag, bs end
+        end
+      end
+    end
+    local function counts(s)
+      local n, worn, bags = 0, 0, 0
+      for slot, id in pairs(s.items or {}) do
+        n = n + 1
+        local e = gear()[slot]
+        if e and e[1] == id then worn = worn + 1 elseif inBags(id) then bags = bags + 1 end
+      end
+      return n, worn, bags
+    end
+    local function wornNow()
+      local items = {}
+      for slot, e in pairs(gear()) do items[slot] = e[1] end
+      return items
+    end
+    env.C_EquipmentSet = {
+      CanUseEquipmentSets = function() return not o.setsOff end,
+      GetNumEquipmentSets = function() return #o.sets end,
+      GetEquipmentSetIDs = function()
+        local ids = {}
+        for i, s in ipairs(o.sets) do ids[i] = s.id end
+        return ids
+      end,
+      -- name, icon, id, worn, items, worn items, in the bags, missing, ignored
+      GetEquipmentSetInfo = function(id)
+        local s = setOf(id)
+        if not s then return nil end
+        local n, worn, bags = counts(s)
+        return s.name, s.icon or 134400, s.id, n > 0 and worn == n, n, worn, bags, n - worn - bags, 0
+      end,
+      GetEquipmentSetID = function(name) for _, s in ipairs(o.sets) do if s.name == name then return s.id end end end,
+      GetItemIDs = function(id)
+        local s, out = setOf(id), {}
+        for slot, it in pairs(s and s.items or {}) do out[slot] = it end
+        return out
+      end,
+      UseEquipmentSet = function(id)
+        setCall("use", id)
+        local s = setOf(id)
+        if not s then return false end
+        if client.combat then
+          for slot, it in pairs(s.items) do
+            local e = gear()[slot]
+            if not WEAPON[slot] and not (e and e[1] == it) then refuse("You can't do that while in combat.") return false end
+          end
+        end
+        local changed = {}
+        for slot, it in pairs(s.items) do
+          local e = gear()[slot]
+          if not (e and e[1] == it) then
+            local bag, bs = inBags(it)
+            if bag then
+              local held = o.bags[bag][bs]
+              o.bags[bag][bs] = e and { id = e[1], count = 1, enchant = e[2] } or false
+              gear()[slot] = { held.id, held.enchant }
+              changed[#changed + 1] = slot
+            end
+          end
+        end
+        moved(changed)
+        client.fire("EQUIPMENT_SWAP_FINISHED", true, id)
+        return true
+      end,
+      CreateEquipmentSet = function(name, icon)
+        setCall("create", name, icon)
+        local top = -1
+        for _, s in ipairs(o.sets) do top = math.max(top, s.id) end
+        o.sets[#o.sets + 1] = { id = top + 1, name = name, icon = icon, items = wornNow() }
+        client.fire("EQUIPMENT_SETS_CHANGED")
+      end,
+      SaveEquipmentSet = function(id, icon)
+        setCall("save", id, icon)
+        local s = setOf(id)
+        if s then
+          s.items = wornNow()
+          if icon then s.icon = icon end
+        end
+        client.fire("EQUIPMENT_SETS_CHANGED")
+      end,
+      ModifyEquipmentSet = function(id, name, icon)
+        setCall("modify", id, name, icon)
+        local s = setOf(id)
+        if s then
+          s.name = name
+          if icon then s.icon = icon end
+        end
+        client.fire("EQUIPMENT_SETS_CHANGED")
+      end,
+      DeleteEquipmentSet = function(id)
+        setCall("delete", id)
+        for i, s in ipairs(o.sets) do if s.id == id then table.remove(o.sets, i) break end end
+        client.fire("EQUIPMENT_SETS_CHANGED")
+      end,
+      -- onto the cursor, for the action bars
+      PickupEquipmentSet = function(id) setCall("pickup", id) end,
+    }
+  end
+
+  -- Titles: opts.titles = { [id] = { name = "Scout " or " the Explorer", known } }, opts.title the one worn (-1 none).
+  if o.titles then
+    env.GetNumTitles = function()
+      local n = 0
+      for id in pairs(o.titles) do n = math.max(n, id) end
+      return n
+    end
+    env.IsTitleKnown = function(i) local t = o.titles[i] return t ~= nil and t.known ~= false end
+    env.GetTitleName = function(i) local t = o.titles[i] if t then return t.name, true end end
+    env.GetCurrentTitle = function() return o.title or -1 end
+    env.SetCurrentTitle = function(i)
+      client.titleCalls = client.titleCalls or {}
+      client.titleCalls[#client.titleCalls + 1] = i
+      o.title = (tonumber(i) and i > 0 and env.IsTitleKnown(i)) and i or -1
+      client.fire("UNIT_NAME_UPDATE", "player")
+    end
+  end
+  env.UnitPVPName = function()
+    local t = o.titles and o.title and o.title > 0 and o.titles[o.title]
+    if not t then return ownName end
+    if t.name:match("^%s") then return ownName .. t.name end
+    return t.name .. ownName
+  end
+
+  -- A pet: opts.pet = { name, level, family, xp, xpMax, loyalty, happiness (1 to 3), health, power, armor, ap, stats =
+  -- { str, agi, sta, int, spi } }, read each call (nil: no pet).
+  local function pet() return client.opts.pet end
+  env.HasPetUI = function() return pet() ~= nil end
+  env.UnitExists = function(unit)
+    if unit == "pet" then return pet() ~= nil end
+    if unit == "player" then return true end
+    return nil
+  end
+  env.GetPetExperience = function() local p = pet() if p then return p.xp or 0, p.xpMax or 0 end return 0, 0 end
+  env.UnitCreatureFamily = function(unit) local p = unit == "pet" and pet() if p then return p.family end end
+  env.C_PetInfo = { GetPetLoyalty = function() local p = pet() return p and p.loyalty or nil end }
+  env.GetPetHappiness = function() local p = pet() if p then return p.happiness or 3, 0, 0 end end
+  local forPet = function(name, fn)
+    local player = env[name]
+    env[name] = function(unit, ...)
+      if unit == "pet" then local p = pet() if p then return fn(p, ...) end return nil end
+      return player(unit, ...)
+    end
+  end
+  forPet("UnitName", function(p) return p.name end)
+  forPet("UnitLevel", function(p) return p.level or 60 end)
+  forPet("UnitStat", function(p, i) local v = (p.stats or {})[STAT_KEYS[i]] or 0 return v, v, 0, 0 end)
+  forPet("UnitHealthMax", function(p) return p.health or 3000 end)
+  forPet("UnitPowerMax", function(p) return p.power or 100 end)
+  forPet("UnitArmor", function(p) local v = p.armor or 2000 return v, v, v, 0, 0 end)
+  forPet("UnitAttackPower", function(p) return p.ap or 600, 0, 0 end)
+  forPet("UnitDamage", function(p) return p.dmgMin or 60, p.dmgMax or 80, 0, 0, 0, 0, 1 end)
+  forPet("UnitAttackSpeed", function(p) return p.speed or 2 end)
+
+  -- Reputations: opts.factions = { { name, header, collapsed, child, reaction (1 Hated to 8 Exalted), min, max, value,
+  -- atWar, canWar, inactive, watched, description } } in the game's order; a collapsed header hides the rows after it
+  -- until the next header, as the game's list does. Each change fires UPDATE_FACTION.
+  env.FACTION_BAR_COLORS = { { r = 0.8, g = 0.3, b = 0.22 }, { r = 0.8, g = 0.3, b = 0.22 }, { r = 0.75, g = 0.27, b = 0 },
+    { r = 0.9, g = 0.7, b = 0 }, { r = 0, g = 0.6, b = 0.1 }, { r = 0, g = 0.6, b = 0.1 }, { r = 0, g = 0.6, b = 0.1 },
+    { r = 0, g = 0.6, b = 0.1 } }
+  for i, s in ipairs({ "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }) do
+    env["FACTION_STANDING_LABEL" .. i] = s
+  end
+  if o.factions then
+    local function shownFactions()
+      local out, hide = {}, false
+      for _, f in ipairs(o.factions) do
+        if f.header then out[#out + 1] = f hide = f.collapsed and true or false
+        elseif not hide then out[#out + 1] = f end
+      end
+      return out
+    end
+    local function changed() client.fire("UPDATE_FACTION") end
+    local function at(i) return shownFactions()[tonumber(i) or 0] end
+    local function data(f, i)
+      if not f then return nil end
+      return { factionID = f.id or i, name = f.name, description = f.description or "", reaction = f.reaction or 4,
+        currentReactionThreshold = f.min or 0, nextReactionThreshold = f.max or 3000, currentStanding = f.value or 0,
+        atWarWith = f.atWar and true or false, canToggleAtWar = f.canWar and true or false, isChild = f.child and true or false,
+        isHeader = f.header and true or false, isHeaderWithRep = false, isCollapsed = f.collapsed and true or false,
+        isWatched = f.watched and true or false, hasBonusRepGain = false, canSetInactive = not f.header, isAccountWide = false }
+    end
+    env.C_Reputation = {
+      GetNumFactions = function() return #shownFactions() end,
+      GetFactionDataByIndex = function(i) return data(at(i), i) end,
+      ExpandFactionHeader = function(i) local f = at(i) if f then f.collapsed = false end changed() end,
+      CollapseFactionHeader = function(i) local f = at(i) if f then f.collapsed = true end changed() end,
+      SetWatchedFactionByIndex = function(i)
+        for _, f in ipairs(o.factions) do f.watched = false end
+        local f = at(i)
+        if f then f.watched = true end
+        changed()
+      end,
+      ToggleFactionAtWar = function(i) local f = at(i) if f and f.canWar then f.atWar = not f.atWar end changed() end,
+      IsFactionActive = function(i) local f = at(i) return f ~= nil and not f.inactive end,
+      SetFactionActive = function(i, on) local f = at(i) if f then f.inactive = not on end changed() end,
+      GetWatchedFactionData = function()
+        for i, f in ipairs(shownFactions()) do if f.watched then return data(f, i) end end
+      end,
+    }
+  end
+
+  -- Skills: opts.skills = { { name, header, collapsed, rank, max, modifier, description } }, as C_SkillInfo gives them.
+  if o.skills then
+    local function shownSkills()
+      local out, hide = {}, false
+      for _, s in ipairs(o.skills) do
+        if s.header then out[#out + 1] = s hide = s.collapsed and true or false
+        elseif not hide then out[#out + 1] = s end
+      end
+      return out
+    end
+    env.C_SkillInfo = {
+      GetNumSkillLines = function() return #shownSkills() end,
+      GetSkillLineInfo = function(i)
+        local s = shownSkills()[tonumber(i) or 0]
+        if not s then return nil end
+        return { skillID = s.id or i, name = s.name, isHeader = s.header and true or false, isCollapsed = s.collapsed and true or false,
+          rank = s.rank or 0, tempPoints = 0, modifier = s.modifier or 0, maxRank = s.max or 0, isAbandonable = false,
+          stepCost = 0, rankCost = 0, minLevel = 0, costType = 0, parentSkillLineID = 0, skillLineCategoryID = 0,
+          description = s.description or "" }
+      end,
+      ExpandSkillHeader = function(i) local s = shownSkills()[i] if s then s.collapsed = false end client.fire("SKILL_LINES_CHANGED") end,
+      CollapseSkillHeader = function(i) local s = shownSkills()[i] if s then s.collapsed = true end client.fire("SKILL_LINES_CHANGED") end,
+    }
+  end
+
+  -- Currencies: opts.currencies = { { name, header, collapsed, quantity, max, icon, description, backpack, id } }.
+  if o.currencies then
+    local function shownCurrencies()
+      local out, hide = {}, false
+      for _, c in ipairs(o.currencies) do
+        if c.header then out[#out + 1] = c hide = c.collapsed and true or false
+        elseif not hide then out[#out + 1] = c end
+      end
+      return out
+    end
+    env.C_CurrencyInfo = {
+      GetCurrencyListSize = function() return #shownCurrencies() end,
+      GetCurrencyListInfo = function(i)
+        local c = shownCurrencies()[tonumber(i) or 0]
+        if not c then return nil end
+        return { name = c.name, description = c.description or "", currencyID = c.id or 0, isHeader = c.header and true or false,
+          isHeaderExpanded = not c.collapsed, currencyListDepth = c.header and 0 or 1, isTypeUnused = false,
+          isShowInBackpack = c.backpack and true or false, quantity = c.quantity or 0, trackedQuantity = 0,
+          iconFileID = c.icon or 134400, maxQuantity = c.max or 0, canEarnPerWeek = false, quantityEarnedThisWeek = 0,
+          isTradeable = false, quality = 1, maxWeeklyQuantity = 0, totalEarned = 0, discovered = true, useTotalEarnedForMaxQty = false }
+      end,
+      ExpandCurrencyList = function(i, expand)
+        local c = shownCurrencies()[i]
+        if c then c.collapsed = not expand end
+        client.fire("CURRENCY_DISPLAY_UPDATE")
+      end,
+      SetCurrencyBackpack = function(i, on)
+        local c = shownCurrencies()[i]
+        if c then c.backpack = on and true or false end
+        client.fire("CURRENCY_DISPLAY_UPDATE")
+      end,
+    }
+  end
+
+  -- Statistics: opts.statistics = { { id, name, parent (-1 at the top), stats = { { id, name, value } } } }, read as
+  -- Forever's own Statistics page reads them (GetStatistic(category, i) gives value, skip, the statistic's id).
+  if o.statistics then
+    local function cat(id) for _, c in ipairs(o.statistics) do if c.id == id then return c end end end
+    env.GetStatisticsCategoryList = function()
+      local ids = {}
+      for i, c in ipairs(o.statistics) do ids[i] = c.id end
+      return ids
+    end
+    env.GetCategoryInfo = function(id) local c = cat(id) if c then return c.name, c.parent or -1, 0 end end
+    env.GetCategoryNumAchievements = function(id) local c = cat(id) local n = c and #(c.stats or {}) or 0 return n, n, 0 end
+    env.GetStatistic = function(id, i)
+      local s = (cat(id) or { stats = {} }).stats[i]
+      if not s then return nil end
+      return s.value, false, s.id
+    end
+    env.GetAchievementInfo = function(id)
+      for _, c in ipairs(o.statistics) do
+        for _, s in ipairs(c.stats or {}) do if s.id == id then return id, s.name end end
+      end
+    end
+  end
+
+  -- The season's PvP rank, Forever's progress on its hidden faction 2800: opts.pvpRank = { level, earned, threshold,
+  -- weekMax, lastWeekMax, max, total = { [rank] = points to reach it }, rewards = { [rank] = { { icon, description } } },
+  -- seasonEnd (seconds) }.
+  if o.pvpRank then
+    local p = o.pvpRank
+    local function total(rank) return (p.total or {})[rank] or (rank or 0) * (p.threshold or 1000) end
+    env.C_MajorFactions = {
+      GetMajorFactionProgressionInfo = function(id)
+        if id ~= 2800 then return nil end
+        return { renownLevel = p.level or 0, renownReputationEarned = p.earned or 0, renownLevelThreshold = p.threshold or 1000,
+          currentWeekProgressiveMaxLevel = p.weekMax or 0, previousWeekProgressiveMaxLevel = p.lastWeekMax or 0, maxLevel = p.max or 14 }
+      end,
+      GetTotalReputationForRenownLevel = function(_, rank) return total(rank) end,
+      GetRenownRewardsForLevel = function(_, rank) return (p.rewards or {})[rank] or {} end,
+    }
+    env.C_SeasonInfo = { GetTimeUntilCurrentPVPSeasonEnd = function() return p.seasonEnd or 0 end }
+  end
+
+  -- An atlas (the game's named piece of a texture sheet): C_Texture.GetAtlasInfo says it exists, SetAtlas draws it
+  -- (kept as _atlas); a client without atlases (opts.noAtlas) has neither.
+  if not o.noAtlas then
+    env.C_Texture = { GetAtlasInfo = function(name)
+      if type(name) ~= "string" or name == "" then return nil end
+      return { width = 64, height = 64, file = "atlas:" .. name, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
+    end }
+  end
+  -- a unit's portrait drawn into a texture
+  env.SetPortraitTexture = function(tex, unit) tex._portrait = unit tex._texture = "Portrait:" .. tostring(unit) end
+
+  -- The player's own key bindings set by addon code (a key capture of its own; the game's Key Bindings window does
+  -- the same): out of combat only, as the game's. SetBinding(key) alone unbinds the key. SaveBindings keeps them
+  -- (client.savedBindings = { set, count }) and fires UPDATE_BINDINGS. (As the rp-lines branch has them.)
+  client.blocked = client.blocked or {}
+  env.ACCOUNT_BINDINGS, env.CHARACTER_BINDINGS = 1, 2
+  env.GetCurrentBindingSet = function() return client.bindingSet or 2 end
+  local function blockedInCombat(name)
+    client.blocked[#client.blocked + 1] = name
+    client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", name .. "()")
+    error(name .. " is blocked in combat", 3)
+  end
+  env.SetBinding = function(key, command)
+    if client.combat and fromAddon(2) then blockedInCombat("SetBinding") end
+    if type(key) ~= "string" or key == "" then return false end
+    for cmd, keys in pairs(client.bindings) do
+      for i = #keys, 1, -1 do if keys[i] == key then table.remove(keys, i) end end
+      if #keys == 0 then client.bindings[cmd] = nil end
+    end
+    if type(command) == "string" and command ~= "" then
+      client.bindings[command] = client.bindings[command] or {}
+      table.insert(client.bindings[command], key)
+    end
+    return true
+  end
+  env.SaveBindings = function(set)
+    if client.combat and fromAddon(2) then blockedInCombat("SaveBindings") end
+    client.savedBindings = { set = set, count = (client.savedBindings and client.savedBindings.count or 0) + 1 }
+    client.fire("UPDATE_BINDINGS")
+  end
+  -- a key as the game names it to players: the mouse's buttons in words, the rest as written
+  local KEY_WORDS = { BUTTON3 = "Middle Mouse", BUTTON4 = "Mouse Button 4", BUTTON5 = "Mouse Button 5" }
+  env.GetBindingText = function(key)
+    if type(key) ~= "string" then return "" end
+    return (key:gsub("[^%-]+$", function(k) return KEY_WORDS[k] or k end))
+  end
+  env.IsAltKeyDown = function() return client.alt end
+  env.IsControlKeyDown = function() return client.ctrl end
   client.editBox = function(text, chatType, attrs)
     local e = gameFrame(mock("EditBox"), true)
     e._text = text

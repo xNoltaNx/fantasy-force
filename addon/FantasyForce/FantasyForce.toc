@@ -17,3 +17,4 @@ Favors.lua
 AccentChat.lua
 CharData.lua
 CharPanel.lua
+CharTabs.lua
