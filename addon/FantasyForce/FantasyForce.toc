@@ -17,3 +17,4 @@ FavorsFx.lua
 Favors.lua
 AccentChat.lua
 RpChat.lua
+RpWheel.lua
