@@ -492,6 +492,14 @@ function FakeGame.newClient(o)
   end
   -- a 3D model frame of the addon's own: whose model it shows
   function Frame.SetUnit(f, unit) f._modelUnit = unit end
+  -- a model frame's pose, turn and light, as recorded
+  function Frame.SetAnimation(f, anim) f._anim = anim end
+  function Frame.SetFacing(f, r) f._facing = r end
+  function Frame.GetFacing(f) return f._facing or 0 end
+  function Frame.SetCamDistanceScale(f, s) f._camScale = s end
+  function Frame.SetSheathed(f, s) f._sheathed = s end
+  function Frame.SetLight(f, on, ...) f._light = { on = on, ... } end
+  function Frame.SetFogColor(f, r, g, b) f._fog = { r, g, b } end
   -- a line of text's own font (SetFont) rather than a font object's
   function Frame.SetFont(f, path, size, flags) f._fontFile, f._fontSize, f._fontFlags = path, size, flags return true end
   function Frame.SetSpellByID(f, id)
@@ -959,6 +967,35 @@ function FakeGame.newClient(o)
   env.CharacterFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
   env.CharacterFrame._shown = false
   client.wornLink = wornLink
+  -- the world under the interface (the parent of nothing of the addon's)
+  env.WorldFrame = gameFrame(mock("Frame", "WorldFrame"))
+  env.WorldFrame:SetAllPoints(env.UIParent)
+  -- talents: opts.talents = { points in each tree, in the talent window's order }; opts.talentStyle "new" gives the
+  -- newer return order (id, name, description, icon, points)
+  env.GetNumTalentTabs = function() return client.opts.talents and #client.opts.talents or 3 end
+  env.GetTalentTabInfo = function(i)
+    local pts = client.opts.talents and client.opts.talents[i] or 0
+    if client.opts.talentStyle == "new" then return i, "Tree " .. i, "", "icon", pts end
+    return "Tree " .. i, "icon", pts, "background"
+  end
+  -- the camera, as Hero View moves it: client.camera = { zoom, yaw, spin (MoveViewRight's speed, false when still),
+  -- views = { [n] = saved } }; emotes done (client.emotes); the player's speed (client.speed, 0 standing)
+  client.camera = { zoom = 15, yaw = 0, spin = false, views = {} }
+  client.emotes = {}
+  local cam = client.camera
+  env.GetCameraZoom = function() return cam.zoom end
+  env.CameraZoomIn = function(n) cam.zoom = math.max(0, cam.zoom - (tonumber(n) or 0)) end
+  env.CameraZoomOut = function(n) cam.zoom = math.min(39, cam.zoom + (tonumber(n) or 0)) end
+  env.FlipCameraYaw = function(deg) cam.yaw = (cam.yaw + (tonumber(deg) or 0)) % 360 end
+  env.SaveView = function(n) cam.views[n] = { zoom = cam.zoom, yaw = cam.yaw } end
+  env.SetView = function(n)
+    local v = cam.views[n]
+    if v then cam.zoom, cam.yaw = v.zoom, v.yaw end
+  end
+  env.MoveViewRightStart = function(speed) cam.spin = tonumber(speed) or 1 end
+  env.MoveViewRightStop = function() cam.spin = false end
+  env.DoEmote = function(token) client.emotes[#client.emotes + 1] = token end
+  env.GetUnitSpeed = function() return client.speed or 0 end
   -- the game's fonts made by an addon (CreateFont) and set on a line of text (SetFont)
   env.CreateFont = function(fname)
     local fo = { _font = fname }

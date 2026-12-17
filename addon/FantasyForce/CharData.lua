@@ -284,3 +284,145 @@ D.ENCHANT_TEXT = {
   -- necklace, off-hand
   [8218] = "+6 Spell Power", [8219] = "+11 Healing, +4 Spell Damage", [7661] = "+6 Intellect, +5 Spirit",
 }
+
+-- ------------------------------------------------------------ the hero page --
+-- Three layers: the race picks the painting (RACE_ART), the spec the light and effects over it (SPEC_LOOK, the class's
+-- CLASS_LOOK under level 10 or with two trees level), the RP voice the mood (MOODS). Colours are 0-1 RGB.
+
+-- Each class's talent trees, in the talent window's order (GetTalentTabInfo's index).
+D.SPECS = {
+  WARRIOR = { "Arms", "Fury", "Protection" }, PALADIN = { "Holy", "Protection", "Retribution" },
+  HUNTER = { "Beast Mastery", "Marksmanship", "Survival" }, ROGUE = { "Assassination", "Combat", "Subtlety" },
+  PRIEST = { "Discipline", "Holy", "Shadow" }, SHAMAN = { "Elemental", "Enhancement", "Restoration" },
+  MAGE = { "Arcane", "Fire", "Frost" }, WARLOCK = { "Affliction", "Demonology", "Destruction" },
+  DRUID = { "Balance", "Feral Combat", "Restoration" },
+}
+
+-- The race's painting: the file (Media, 512 x 512), the fog colour the model and the haze take from it, and what it is.
+-- Skyborne: Zephras Isle, their home, floats in the Plane of Air [SKY]. Any other race: the neutral painting.
+D.RACE_ART = {
+  Troll = { file = "CharLandTroll", fog = { 0.32, 0.52, 0.5 }, name = "A jungle shore at dusk" },
+  Orc = { file = "CharLandOrc", fog = { 0.66, 0.36, 0.22 }, name = "Red canyons under a hot sky" },
+  Tauren = { file = "CharLandTauren", fog = { 0.74, 0.64, 0.44 }, name = "Golden plains and tall mesas" },
+  Scourge = { file = "CharLandForsaken", fog = { 0.33, 0.38, 0.34 }, name = "A gloomy forest of dead trees" },
+  Skyborne = { file = "CharLandSkyborne", fog = { 0.6, 0.72, 0.9 }, name = "A floating isle high above the clouds" },
+  neutral = { file = "CharLandNeutral", fog = { 0.38, 0.4, 0.5 }, name = "Mountains under a twilight sky" },
+}
+D.RACE_ART.Undead = D.RACE_ART.Scourge
+
+-- The spec's light and effects. tint: the light all round the model, the rim glow, the rune ring and the particles
+-- (partTint for the particles alone); grade: a colour wash over the painting { r, g, b, alpha }; parts: the particles
+-- (motes, sparks, embers, snow, smoke, wisps); rate: particles a second; rays and glow: the god rays' and rim glow's
+-- strength; runes: a slow rune ring at the feet; mist: low mist round the feet (mistTint); burst: a ring of light now and
+-- then; smoke: the smoke's colour.
+local function look(t) return t end
+D.SPEC_LOOK = {
+  MAGE = {
+    Arcane = look { tint = { 0.72, 0.5, 1 }, grade = { 0.32, 0.14, 0.55, 0.2 }, parts = { "motes", "sparks" }, rate = 3,
+      rays = 0.25, glow = 0.45, runes = true },
+    Fire = look { tint = { 1, 0.52, 0.16 }, grade = { 0.6, 0.2, 0.04, 0.2 }, parts = { "embers", "embers", "wisps" },
+      partTint = { 1, 0.6, 0.2 }, rate = 6, rays = 0.18, glow = 0.5 },
+    Frost = look { tint = { 0.62, 0.86, 1 }, grade = { 0.2, 0.4, 0.7, 0.22 }, parts = { "snow" }, rate = 4, rays = 0.15,
+      glow = 0.4, mist = true, mistTint = { 0.78, 0.92, 1 } },
+  },
+  WARLOCK = {
+    Affliction = look { tint = { 0.56, 0.9, 0.3 }, grade = { 0.18, 0.32, 0.05, 0.22 }, parts = { "smoke", "wisps" },
+      smoke = { 0.08, 0.14, 0.04 }, rate = 2, rays = 0.08, glow = 0.35, mist = true, mistTint = { 0.45, 0.7, 0.25 } },
+    Demonology = look { tint = { 0.72, 0.32, 1 }, grade = { 0.32, 0.08, 0.42, 0.22 }, parts = { "embers", "motes" },
+      partTint = { 0.62, 1, 0.32 }, rate = 3, rays = 0.12, glow = 0.45, runes = true },
+    Destruction = look { tint = { 0.55, 1, 0.25 }, grade = { 0.22, 0.38, 0.04, 0.2 }, parts = { "embers" }, rate = 6,
+      rays = 0.12, glow = 0.5, burst = true },
+  },
+  PRIEST = {
+    Discipline = look { tint = { 1, 0.95, 0.8 }, grade = { 0.45, 0.42, 0.3, 0.12 }, parts = { "motes", "sparks" }, rate = 2.5,
+      rays = 0.35, glow = 0.45, runes = true },
+    Holy = look { tint = { 1, 0.86, 0.46 }, grade = { 0.55, 0.46, 0.2, 0.15 }, parts = { "motes" }, rate = 2.5, rays = 0.6,
+      raysTint = { 1, 0.9, 0.62 }, glow = 0.55 },
+    Shadow = look { tint = { 0.6, 0.36, 0.95 }, grade = { 0.24, 0.05, 0.4, 0.3 }, parts = { "smoke", "wisps" },
+      smoke = { 0.12, 0.04, 0.2 }, rate = 2, rays = 0.06, glow = 0.4, mist = true, mistTint = { 0.36, 0.16, 0.56 } },
+  },
+  PALADIN = {
+    Holy = look { tint = { 1, 0.88, 0.52 }, grade = { 0.55, 0.45, 0.18, 0.14 }, parts = { "motes" }, rate = 2.5, rays = 0.55,
+      glow = 0.5 },
+    Protection = look { tint = { 0.76, 0.86, 1 }, grade = { 0.3, 0.36, 0.5, 0.14 }, parts = { "sparks", "motes" }, rate = 2,
+      rays = 0.3, glow = 0.45, runes = true },
+    Retribution = look { tint = { 1, 0.62, 0.26 }, grade = { 0.5, 0.26, 0.06, 0.16 }, parts = { "embers", "sparks" }, rate = 3,
+      rays = 0.35, glow = 0.5, burst = true },
+  },
+  DRUID = {
+    Balance = look { tint = { 0.58, 0.62, 1 }, grade = { 0.18, 0.2, 0.5, 0.2 }, parts = { "sparks", "motes" }, rate = 3,
+      rays = 0.25, raysTint = { 0.8, 0.85, 1 }, glow = 0.45 },
+    ["Feral Combat"] = look { tint = { 0.96, 0.66, 0.3 }, grade = { 0.45, 0.25, 0.05, 0.18 }, parts = { "motes" },
+      partTint = { 1, 0.78, 0.4 }, rate = 2, rays = 0.15, glow = 0.4 },
+    Restoration = look { tint = { 0.52, 1, 0.5 }, grade = { 0.15, 0.42, 0.15, 0.15 }, parts = { "motes", "wisps" }, rate = 2.5,
+      rays = 0.3, glow = 0.45 },
+  },
+  SHAMAN = {
+    Elemental = look { tint = { 0.46, 0.7, 1 }, grade = { 0.1, 0.2, 0.5, 0.22 }, parts = { "sparks" }, rate = 5, rays = 0.15,
+      glow = 0.5, burst = true },
+    Enhancement = look { tint = { 0.42, 0.86, 1 }, grade = { 0.12, 0.3, 0.45, 0.18 }, parts = { "wisps", "sparks" }, rate = 3,
+      rays = 0.18, glow = 0.45 },
+    Restoration = look { tint = { 0.36, 0.86, 0.9 }, grade = { 0.08, 0.35, 0.4, 0.18 }, parts = { "motes", "wisps" },
+      rate = 2.5, rays = 0.25, glow = 0.45, mist = true, mistTint = { 0.5, 0.85, 0.9 } },
+  },
+  HUNTER = {
+    ["Beast Mastery"] = look { tint = { 0.96, 0.72, 0.36 }, grade = { 0.4, 0.26, 0.08, 0.16 }, parts = { "motes" }, rate = 2,
+      rays = 0.2, glow = 0.4 },
+    Marksmanship = look { tint = { 0.86, 0.9, 1 }, grade = { 0.25, 0.3, 0.4, 0.14 }, parts = { "sparks" }, rate = 2,
+      rays = 0.4, glow = 0.4 },
+    Survival = look { tint = { 0.62, 0.86, 0.4 }, grade = { 0.18, 0.32, 0.1, 0.16 }, parts = { "motes", "wisps" }, rate = 2,
+      rays = 0.15, glow = 0.4, mist = true, mistTint = { 0.6, 0.75, 0.5 } },
+  },
+  ROGUE = {
+    Assassination = look { tint = { 0.56, 0.96, 0.36 }, grade = { 0.12, 0.28, 0.06, 0.2 }, parts = { "wisps", "motes" },
+      rate = 2, rays = 0.08, glow = 0.35 },
+    Combat = look { tint = { 1, 0.76, 0.36 }, grade = { 0.4, 0.28, 0.08, 0.15 }, parts = { "sparks" }, rate = 3, rays = 0.2,
+      glow = 0.45, burst = true },
+    Subtlety = look { tint = { 0.52, 0.46, 0.76 }, grade = { 0.1, 0.08, 0.2, 0.32 }, parts = { "smoke" },
+      smoke = { 0.05, 0.04, 0.1 }, rate = 1.5, rays = 0.04, glow = 0.3, mist = true, mistTint = { 0.3, 0.28, 0.45 } },
+  },
+  WARRIOR = {
+    Arms = look { tint = { 0.96, 0.56, 0.3 }, grade = { 0.4, 0.22, 0.08, 0.16 }, parts = { "embers", "motes" }, rate = 2.5,
+      rays = 0.2, glow = 0.45 },
+    Fury = look { tint = { 1, 0.3, 0.2 }, grade = { 0.5, 0.08, 0.04, 0.2 }, parts = { "embers" }, rate = 6, rays = 0.15,
+      glow = 0.5, burst = true },
+    Protection = look { tint = { 0.72, 0.8, 0.96 }, grade = { 0.25, 0.3, 0.42, 0.14 }, parts = { "sparks" }, rate = 2,
+      rays = 0.3, glow = 0.45, runes = true },
+  },
+}
+
+-- The class's look, for no spec (under level 10, or two trees level): its colour, gently.
+D.CLASS_LOOK = {
+  MAGE = look { tint = { 0.46, 0.72, 1 }, grade = { 0.15, 0.25, 0.5, 0.16 }, parts = { "motes" }, rate = 2, rays = 0.2, glow = 0.4 },
+  WARLOCK = look { tint = { 0.48, 1, 0.36 }, grade = { 0.15, 0.3, 0.08, 0.18 }, parts = { "motes" }, rate = 2, rays = 0.12, glow = 0.4 },
+  PRIEST = look { tint = { 1, 0.94, 0.74 }, grade = { 0.4, 0.38, 0.28, 0.12 }, parts = { "motes" }, rate = 2, rays = 0.35, glow = 0.4 },
+  PALADIN = look { tint = { 1, 0.84, 0.42 }, grade = { 0.45, 0.36, 0.14, 0.14 }, parts = { "motes" }, rate = 2, rays = 0.4, glow = 0.45 },
+  DRUID = look { tint = { 0.52, 0.96, 0.46 }, grade = { 0.15, 0.36, 0.12, 0.15 }, parts = { "motes" }, rate = 2, rays = 0.2, glow = 0.4 },
+  SHAMAN = look { tint = { 0.36, 0.66, 1 }, grade = { 0.1, 0.22, 0.45, 0.16 }, parts = { "sparks" }, rate = 2, rays = 0.2, glow = 0.4 },
+  HUNTER = look { tint = { 0.72, 0.9, 0.42 }, grade = { 0.22, 0.3, 0.1, 0.14 }, parts = { "motes" }, rate = 2, rays = 0.2, glow = 0.4 },
+  ROGUE = look { tint = { 0.96, 0.88, 0.45 }, grade = { 0.15, 0.13, 0.1, 0.2 }, parts = { "motes" }, rate = 1.5, rays = 0.1, glow = 0.35 },
+  WARRIOR = look { tint = { 1, 0.5, 0.32 }, grade = { 0.4, 0.15, 0.08, 0.15 }, parts = { "motes" }, rate = 2, rays = 0.2, glow = 0.45 },
+  default = look { tint = { 1, 0.86, 0.6 }, grade = { 0.3, 0.25, 0.15, 0.12 }, parts = { "motes" }, rate = 2, rays = 0.2, glow = 0.4 },
+}
+
+-- The RP voice's mood (the voice picked in the RP voice wizard). key and keyPower: the key light's colour and strength;
+-- ambient: how much of the spec's colour lights the model; rim: the glow and rays' colour (else the spec's); speed and
+-- rate: how fast effects move and how many come; bright: the effects' strength; rays, grade and vignette: multiply the
+-- spec's; parts: particles added to the spec's; runes, mist, bursts: added effects.
+D.MOODS = {
+  neutral = { key = { 1, 0.88, 0.7 }, keyPower = 1.1, ambient = 0.55 },
+  honorable = { key = { 1, 0.9, 0.72 }, keyPower = 1.15, ambient = 0.55, rim = { 1, 0.8, 0.4 }, rays = 2, speed = 0.7,
+    rate = 0.9 },
+  boisterous = { key = { 1, 0.86, 0.62 }, keyPower = 1.25, ambient = 0.6, speed = 1.5, rate = 1.5, bright = 1.25,
+    bursts = true },
+  mystic = { key = { 0.86, 0.86, 1 }, keyPower = 1, ambient = 0.6, runes = true, parts = { "sparks" }, speed = 0.8 },
+  cunning = { key = { 0.74, 0.84, 1 }, keyPower = 0.85, ambient = 0.4, rays = 0.4, vignette = 1.3, mist = true },
+  grim = { key = { 0.78, 0.78, 0.78 }, keyPower = 0.7, ambient = 0.35, parts = { "smoke" }, bright = 0.75, rays = 0.5,
+    grade = 1.4, vignette = 1.4 },
+  jovial = { key = { 1, 0.84, 0.58 }, keyPower = 1.2, ambient = 0.65, rim = { 1, 0.76, 0.46 }, parts = { "motes" },
+    rate = 1.3, speed = 1.2, bright = 1.15 },
+}
+
+-- The line under the name for each RP voice.
+D.EPITHETS = { honorable = "the Honorable", boisterous = "the Boisterous", mystic = "the Mystic", cunning = "the Cunning",
+  grim = "the Grim", jovial = "the Jovial" }

@@ -240,4 +240,290 @@ do
   end
 end
 
+-- -------------------------------------------------------- opening and closing --
+local function shown(f) return f and f._shown and true or false end
+local function visible(f) return f and f:IsVisible() and true or false end
+do
+  local uiBefore = #A.env.UISpecialFrames
+  A.slash("char")
+  local f = A.env.FantasyForceCharPanel
+  check(visible(f), "/ff char opens the panel")
+  A.slash("char")
+  check(not visible(f), "and again closes it")
+  check(type(A.env.FantasyForce_ToggleCharPanel) == "function" and A.env.BINDING_NAME_FANTASYFORCE_CHARPANEL
+    and BINDINGS_XML:find("FANTASYFORCE_CHARPANEL", 1, true), "a key binding opens and closes it")
+  A.env.FantasyForce_ToggleCharPanel()
+  check(visible(f), "the key opens it")
+  FakeGame.pressEscape(A)
+  check(not visible(f), "Escape closes it")
+  check(#A.env.UISpecialFrames == uiBefore, "without writing to the game's list of windows Escape closes")
+  -- the FF window's header has a button for it
+  A.slash("")
+  local b = A.ns.ff.panel.charButton
+  check(visible(b), "the FF window's header has the character panel's button")
+  FakeGame.click(A, b)
+  check(visible(f), "which opens it")
+  A.slash("char")
+  A.slash("")
+  -- beside the game's character window, when the player asks for that
+  check(not C.settings().withCharacter, "off until asked")
+  A.slash("char auto on")
+  check(C.settings().withCharacter, "/ff char auto on: it opens with the character window")
+  A.env.CharacterFrame:Show()
+  FakeGame.update(A, 0.5)
+  check(visible(f), "the character window opened: so does the panel")
+  check(math.abs(f:GetLeft() - A.env.CharacterFrame:GetRight()) < 40, "beside it, on its right")
+  A.env.CharacterFrame:Hide()
+  FakeGame.update(A, 0.5)
+  check(not visible(f), "and closes with it")
+  A.slash("char")
+  A.env.CharacterFrame:Show()
+  FakeGame.update(A, 0.5)
+  A.env.CharacterFrame:Hide()
+  FakeGame.update(A, 0.5)
+  check(visible(f), "opened by hand, it stays when the character window closes")
+  A.slash("char")
+  A.slash("char auto off")
+  A.env.CharacterFrame:Show()
+  FakeGame.update(A, 0.5)
+  check(not visible(f), "off again: the character window opens alone")
+  A.env.CharacterFrame:Hide()
+end
+
+-- ------------------------------------------------------------ what it shows --
+local function rowOf(key)
+  for _, r in ipairs(C.gearView.rows) do if r.data and r.data.key == key then return r end end
+end
+local function fontFile(fs)
+  local fo = A.env[fs._font or ""]
+  return type(fo) == "table" and fo._fontFile or ""
+end
+do
+  A.slash("char")
+  local f = A.env.FantasyForceCharPanel
+  check(visible(f), "open for a look")
+  -- each part draws without an error (the panel's own refresh would hide one)
+  C.drawGear()
+  C.drawStats()
+  C.drawHero()
+  local wrist, back, neck, head, chest = rowOf("wrist"), rowOf("back"), rowOf("neck"), rowOf("head"), rowOf("chest")
+  check(wrist.name:GetText() == "Magister's Bindings", "each slot's item by name")
+  local r, g, b = wrist.name:GetTextColor()
+  check(b > r and b > 0.8, "in its rarity's colour: rare blue")
+  r, g, b = chest.name:GetTextColor()
+  check(r > g and b > g, "an epic purple")
+  check(wrist.level:GetText() == "57", "its item level")
+  check(plain(wrist.sub:GetText()) == "No enchant" and visible(wrist.chevron), "a missing enchant says so, by its chevron")
+  local c = wrist.chevron.icon._vertex
+  check(c[1] == 1 and c[3] < 0.4, "an amber chevron")
+  check(plain(back.sub:GetText()) == "+5 All Resistances", "an enchant, named")
+  r, g, b = back.sub:GetTextColor()
+  check(g > 0.8 and r < 0.5, "in green")
+  check(plain(neck.sub:GetText()) == "+6 Spell Power", "one the table doesn't know, named from the item's tooltip")
+  check(not visible(head.chevron) and visible(back.chevron), "a chevron only where Enchanting goes")
+  check(plain(C.gearView.summary:GetText()) == "2 enchants missing", "how many are missing, at the top")
+  check(fontFile(wrist.name):find("CharBody.ttf", 1, true), "the panel's own reading font")
+  check(fontFile(C.hero.name):find("CharHeading.ttf", 1, true), "and its heading font for the name")
+  -- hovering an item shows the game's own tooltip for it
+  wrist._scripts.OnEnter(wrist)
+  check(A.tooltip._shown and A.tooltip._owner == wrist and plain(A.tooltip._text):find("Magister's Bindings", 1, true),
+    "hovering an item shows its game tooltip")
+  wrist._scripts.OnLeave(wrist)
+  -- the chevron's tip: the best for a mage's bracers, what each gives, where it comes from, who can make it
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  local tip = C.tipView
+  check(visible(tip), "hovering the chevron opens its tip")
+  check(plain(tip.title:GetText()) == "Best for your Bracers", "titled by the slot: " .. plain(tip.title:GetText()))
+  check(plain(tip.sub:GetText()):find("No enchant", 1, true), "it says this one has none")
+  local first = tip.entries[1]
+  check(plain(first.name:GetText()):find("Greater Spellpower", 1, true) and plain(first.effect:GetText()):find("+16 Spell Power", 1, true),
+    "the best first, with what it gives")
+  check(plain(first.source:GetText()):find("Beneris", 1, true), "and where its formula comes from")
+  check(plain(first.who:GetText()):find("Pip Ashwhistle", 1, true) and visible(first.ask), "who in the guild can make it, and Request")
+  check(not visible(tip.entries[2].ask) or plain(tip.entries[2].who:GetText()):find("Guild", 1, true), "Request only where someone can make it")
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  run(1)
+  check(not visible(tip), "it goes when the mouse leaves")
+  -- a click keeps it; Request opens the Crafting tab's own request wizard with that enchant picked
+  FakeGame.click(A, wrist.chevron)
+  check(visible(tip) and visible(tip.close), "a click keeps it open, with a close button")
+  FakeGame.click(A, tip.entries[1].ask)
+  local w = A.ns.ff.views.Crafts
+  check(visible(A.ns.ff.panel.frame) and A.ns.ff.panel.current == "Crafts", "Request opens the Crafting tab")
+  check(w.wizard and visible(w.wizard) and w.wiz.key == "Enchanting#s1220624" and w.wiz.step == 2,
+    "on its request wizard, step 2, Greater Spellpower picked: " .. tostring(w.wiz and w.wiz.key))
+  check(not visible(tip), "and the tip closes")
+  A.ns.ff.panel.frame:Hide()
+  -- the stats: a mage's best in order, numbered, each with its line and value; then what else counts
+  local s = C.statsView
+  check(plain(s.rows[1].name:GetText()) == "Hit" and s.rows[1].num:GetText() == "1" and s.rows[1].value:GetText() == "6%",
+    "a mage's best stat first, numbered, with its value: " .. plain(s.rows[1].name:GetText()))
+  check(plain(s.rows[2].name:GetText()) == "Spell Power" and s.rows[2].line:GetText() == "More damage from every spell", "then Spell Power, plainly")
+  check(plain(s.little:GetText()):find("Strength", 1, true) and s.little:GetAlpha() < 1, "what does little, faded")
+  check(not visible(s.chips[1]), "a mage has one role: no role switch")
+  -- equipment changes: enchant the bracers and the panel says so
+  GEAR[9] = { 16683, 1883 }
+  A.opts.enchantLines[1883] = "+7 Intellect"
+  A.fire("PLAYER_EQUIPMENT_CHANGED", 9, false)
+  run(1)
+  check(plain(rowOf("wrist").sub:GetText()) == "+7 Intellect", "a new enchant shows at once: " .. plain(rowOf("wrist").sub:GetText()))
+  check(plain(C.gearView.summary:GetText()) == "1 enchant missing", "and the count follows")
+  GEAR[9] = { 16683 }
+  A.fire("PLAYER_EQUIPMENT_CHANGED", 9, false)
+  run(1)
+  A.slash("char")
+end
+
+-- a class with roles: a priest healer sees the role chips, and picking Caster changes the list
+do
+  local P = mk("Mirelle Dawnsong", "PRIEST", { stats = { int = 300, spi = 260, sp = 180, heal = 520, crit = 4, spellCrit = 7, mp5 = 30 },
+    talents = { 21, 30, 0 } })
+  local PC = P.ns.char
+  P.slash("char")
+  check(P.env.FantasyForceCharPanel:IsVisible(), "a priest's panel opens")
+  PC.drawStats()
+  local s = PC.statsView
+  check(visible(s.chips[1]) and visible(s.chips[2]) and plain(s.chips[1].text:GetText()) == "Healer", "a priest's roles to pick from")
+  check(plain(s.rows[1].name:GetText()) == "Healing", "a healer's best first: " .. plain(s.rows[1].name:GetText()))
+  FakeGame.click(P, s.chips[2])
+  run(1)
+  PC.drawStats()
+  check(plain(s.rows[1].name:GetText()) == "Hit", "picking Caster: a caster's best first: " .. plain(s.rows[1].name:GetText()))
+  check(PC.spec() == "Holy", "the spec from the tree with the most points")
+end
+
+-- --------------------------------------------------------------- the hero --
+do
+  check(C.model and C.model._modelUnit == "player", "the hero page shows your own character in 3D")
+  check(C.model._sheathed == false, "weapons drawn")
+  check(plain(C.hero.name:GetText()) == "Azujin Rimetusk", "your name, big")
+  check(plain(C.hero.line:GetText()):find("Level 60 Troll", 1, true) and plain(C.hero.line:GetText()):find("Mage", 1, true),
+    "level, race and class: " .. plain(C.hero.line:GetText()))
+  check(plain(C.hero.rank:GetText()) == "Officer of Fantasy Force", "and your guild rank")
+  check(plain(C.hero.epithet:GetText()) == "", "no epithet without an RP voice")
+  -- the race picks the painting, the spec the light and effects, the RP voice the mood
+  check(C.box.art._texture:find("CharLandTroll", 1, true), "a troll's painting")
+  check(C.look().spec == nil and C.look().fx == A.ns.charData.CLASS_LOOK.MAGE, "no talents: the class's look")
+  A.opts.talents = { 31, 0, 20 }
+  A.env.FantasyForceCharDB.rpVoice = { voice = "mystic" }
+  A.fire("CHARACTER_POINTS_CHANGED", 0)
+  run(1)
+  C.drawHero()
+  check(C.look().spec == "Arcane" and C.look().fx == A.ns.charData.SPEC_LOOK.MAGE.Arcane, "talents: the spec's look")
+  check(plain(C.hero.epithet:GetText()) == "the Mystic", "the RP voice's epithet under the name")
+  check(plain(C.hero.line:GetText()):find("Arcane Mage", 1, true), "the spec in the title line")
+  check(C.box.runes:IsShown(), "arcane and mystic: the rune ring")
+  A.opts.talents = { 20, 20, 0 }
+  check(C.spec() == nil, "two trees level: no spec")
+  A.opts.talents = { 31, 0, 20 }
+  -- every spec of every class has a look, every race's painting is in the data, every voice a mood
+  local D = A.ns.charData
+  for class, specs in pairs(D.SPECS) do
+    for _, sp in ipairs(specs) do
+      local fx = D.SPEC_LOOK[class] and D.SPEC_LOOK[class][sp]
+      check(fx and fx.tint and fx.parts and #fx.parts > 0, class .. " " .. sp .. " has its look")
+    end
+    check(D.CLASS_LOOK[class], class .. " has a look with no spec")
+  end
+  for _, race in ipairs({ "Troll", "Orc", "Tauren", "Scourge", "Skyborne", "neutral" }) do
+    check(D.RACE_ART[race] and D.RACE_ART[race].file and D.RACE_ART[race].fog, race .. " has its painting")
+  end
+  for _, v in ipairs({ "honorable", "boisterous", "mystic", "cunning", "grim", "jovial" }) do
+    check(D.MOODS[v] and D.EPITHETS[v], v .. " has its mood and epithet")
+  end
+  -- the particles move and come back
+  A.slash("char")
+  for _ = 1, 30 do FakeGame.update(A, 0.1) end
+  local live = 0
+  for _, p in ipairs(C.parts.list) do if p.on then live = live + 1 end end
+  check(live > 0, "the spec's particles drift: " .. live)
+  -- the pose: a click goes to the next, kept for this character
+  check(C.pose().key == "ready", "ready first")
+  FakeGame.click(A, C.poseButton)
+  check(C.pose().key == "casting" and C.model._anim == 52, "a click: casting")
+  check(A.db().charPanel.hero["Azujin Rimetusk"].pose == "casting", "kept for this character")
+  FakeGame.click(A, C.poseButton)
+  check(C.model._anim == 55, "then a battle roar")
+  FakeGame.click(A, C.poseButton)
+  FakeGame.click(A, C.poseButton)
+  check(C.pose().key == "ready" and C.model._anim == 27, "round to ready: a two-hander's stance")
+  -- drag to turn, and it turns back to face you
+  A.opts.cursor = function() return 100, 300 end
+  C.model._scripts.OnMouseDown(C.model, "LeftButton")
+  A.opts.cursor = function() return 160, 300 end
+  FakeGame.update(A, 0.05)
+  check(math.abs(C.model._facing - C.HERO.facing) > 0.3, "dragging turns the character")
+  C.model._scripts.OnMouseUp(C.model, "LeftButton")
+  run(2)
+  for _ = 1, 60 do FakeGame.update(A, 0.1) end
+  check(math.abs(C.model._facing - C.HERO.facing) < 0.01, "and it turns back to its hero angle")
+  A.opts.cursor = nil
+end
+
+-- --------------------------------------------------------------- Hero View --
+do
+  local cam = A.camera
+  local function start()
+    FakeGame.click(A, C.viewButton)
+  end
+  check(visible(C.viewButton), "the hero page has Hero View")
+  start()
+  local catcher = A.env.FantasyForceHeroView
+  check(catcher and catcher:IsVisible(), "Hero View: our full-screen catcher shows")
+  check(not A.env.UIParent:IsShown(), "the interface hides")
+  check(cam.yaw == 180 and cam.zoom == C.VIEW_DIST, "the camera turns to face you, framed whole")
+  check(cam.spin and cam.spin > 0 and cam.spin < 0.2, "turning slowly")
+  check(A.emotes[#A.emotes] == "SALUTE", "the pose's emote (ready: salute)")
+  check(not visible(A.env.FantasyForceCharPanel), "the panel steps aside")
+  -- Escape ends it, and puts everything back as it was
+  FakeGame.pressEscape(A)
+  check(A.env.UIParent:IsShown() and not catcher:IsShown(), "Escape brings the interface back")
+  check(cam.yaw == 0 and cam.zoom == 15 and not cam.spin, "and the camera as it was")
+  check(visible(A.env.FantasyForceCharPanel), "and the panel")
+  check(A.keyCommand("ESCAPE") ~= "CLICK FantasyForceHeroView:LeftButton", "Escape is the game's again")
+  -- a click ends it
+  start()
+  FakeGame.click(A, catcher)
+  check(A.env.UIParent:IsShown() and cam.zoom == 15, "a click ends it")
+  -- moving ends it
+  start()
+  A.speed = 7
+  FakeGame.update(A, 0.1)
+  check(A.env.UIParent:IsShown() and not cam.spin, "moving ends it")
+  A.speed = 0
+  start()
+  A.fire("PLAYER_STARTED_MOVING")
+  check(A.env.UIParent:IsShown(), "so does the game saying you moved")
+  -- a fight ends it, and it won't start in one
+  start()
+  A.fire("PLAYER_REGEN_DISABLED")
+  A.combat = true
+  check(A.env.UIParent:IsShown() and cam.yaw == 0, "a fight starting ends it")
+  start()
+  check(A.env.UIParent:IsShown() and not catcher:IsShown(), "and it won't start in a fight")
+  A.combat = false
+  A.fire("PLAYER_REGEN_ENABLED")
+  -- it ends by itself after a while
+  start()
+  for _ = 1, 45 do FakeGame.update(A, 1) end
+  check(A.env.UIParent:IsShown(), "it ends by itself")
+  -- the casting pose flexes
+  C.heroState().pose = "casting"
+  start()
+  check(A.emotes[#A.emotes] == "FLEX", "casting: flex")
+  FakeGame.pressEscape(A)
+  C.heroState().pose = "ready"
+end
+
+-- ------------------------------------------------------------ never the game's --
+do
+  check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
+  for _, n in ipairs(A.env.UISpecialFrames) do
+    check(not n:find("Char", 1, true) and not n:find("HeroView", 1, true), "never in the game's list of windows: " .. n)
+  end
+  for k in pairs(A.env.CharacterFrame) do
+    check(type(k) ~= "string" or k:sub(1, 1) == "_", "nothing written on the game's character window: " .. tostring(k))
+  end
+end
+
 print("char-panel: all checks passed")
