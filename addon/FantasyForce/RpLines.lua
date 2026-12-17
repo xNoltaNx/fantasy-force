@@ -204,7 +204,8 @@ end
 
 -- The next line for a situation from its shuffle bag: every line once before any comes again, and never the same
 -- one twice in a row. The bag holds lines by their text, so an edit (or a new strength) can't send a stale one: a line
--- no longer there is skipped, a new one joins when the bag refills. Returns the line and its place.
+-- no longer there is skipped, a new one joins when the bag refills. A line with an id (a mail's, whose text changes
+-- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
 function R.next(db, who, sit, rng, target)
@@ -225,14 +226,17 @@ function R.next(db, who, sit, rng, target)
     bags[set][bagKey] = bag
   end
   local at = {}
-  for k, l in ipairs(lines) do at[l.text] = at[l.text] or k end
+  for k, l in ipairs(lines) do
+    local id = l.id or l.text
+    at[id] = at[id] or k
+  end
   local left = {}
   for _, t in ipairs(bag.left) do
     if at[t] then left[#left + 1] = t end
   end
   if #left == 0 then
     local all = {}
-    for _, l in ipairs(lines) do all[#all + 1] = l.text end
+    for _, l in ipairs(lines) do all[#all + 1] = l.id or l.text end
     left = shuffled(all, rng)
     -- the first of a new round is never the last of the round before
     if #left > 1 and left[1] == bag.last then
@@ -452,6 +456,147 @@ function R.actionFor(sit, rng, target)
   end
   if #pool == 0 then return nil end
   return pool[roll(rng, #pool)]
+end
+
+-- ------------------------------------------------------------------ mail --
+-- The Tithe's mails in your voice: R.mailNote(ctx) gives a subject and a body, nil until you've kept a voice in the
+-- wizard (the Tithe's plain note goes then). ctx = { kind = "ask" (what they asked for), "gift" (unasked) or "bank" (a
+-- tithe for the guild's stores or raid supplies); item (a name or a link); count; more (how many other items go in
+-- the same mail); to (their name); why (the picker's few words, "Alchemist, uses it"), prof ("Alchemy"), toClass
+-- ("MAGE"), toRace ("Troll"); pick (the third value of an earlier call: the same lines again, made with this ctx's
+-- item and count) }. Tests and previews may pass who (R.who's) and db in place of the kept ones, and rng.
+--   A voice's mail lines are RpVoiceLines.lua's V.MAIL[voice][kind] = { subjects, bodies }: plain words, a body's
+--   lines split by \n, with the race's {tokens} and the mail's own: {what} ("5 Peacebloom", "an Arcanite Bar", "and 2
+--   more" after it), {item} (its name), {to} (their first name), {craft} (theirs, when the why or prof says: "alchemy"),
+--   {class} (theirs: "mage"), {kin} (your race's word, when they're your race too). A capital ({What}) starts its word
+--   with one. A line naming what isn't known never comes. Each line goes once through your race's accent at your
+--   strength, the mail's tokens put in after (the accent never touches braces, so a name is never accented).
+--   Lines come from a shuffle bag for each kind and person (R.next): never the same one twice running to them.
+R.MAIL_SUBJECT, R.MAIL_BODY = 64, 500 -- the letters Send Mail's Subject and Body boxes take
+R.MAIL_KINDS = { "ask", "gift", "bank" }
+-- The crafter a why names, as a letter says their craft.
+R.MAIL_CRAFT = { Alchemist = "alchemy", Blacksmith = "smithing", Enchanter = "enchanting", Engineer = "engineering",
+  Leatherworker = "leatherworking", Tailor = "tailoring", Cook = "cooking", ["First aider"] = "first aid",
+  Jeweler = "jewelcrafting", Scribe = "inscription", Miner = "mining", Fisher = "fishing" }
+R.mailDB = {} -- the bags, when there's no saved table (a preview)
+
+-- An item as its name: a link's (or [Name]'s), else the words given.
+local function mailItem(item)
+  local s = tostring(item or "")
+  local inside = s:match("|h%[(.-)%]|h") or s:match("^%s*%[(.-)%]%s*$")
+  if inside then return trim(inside) end
+  return trim((s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+end
+
+-- What's sent, counted as a letter says it: "5 Peacebloom", "an Arcanite Bar", "... and 2 more".
+local function mailWhat(ctx)
+  local name = mailItem(ctx.item)
+  local n = floor(tonumber(ctx.count) or 1)
+  local what
+  if n > 1 then what = n .. " " .. name
+  else what = (name:find("^[AEIOUaeiou]") and "an " or "a ") .. name end
+  local more = floor(tonumber(ctx.more) or 0)
+  if more > 0 then what = what .. " and " .. more .. " more" end
+  return what
+end
+
+-- Their craft from ctx.prof or the why words ("Alchemist, uses it", "your Alchemy ask", "for your Alchemy"); nil.
+local function mailCraft(ctx)
+  if type(ctx.prof) == "string" and trim(ctx.prof) ~= "" then return strlower(trim(ctx.prof)) end
+  local why = trim(ctx.why)
+  local person = why:match("^(.-), uses it")
+  if person and R.MAIL_CRAFT[person] then return R.MAIL_CRAFT[person] end
+  local prof = why:match("^your (.-) ask$") or why:match("^for your (.-)$")
+  if prof and prof:find("^%u[%a ]*$") then return strlower(prof) end
+  return nil
+end
+
+-- Their race is yours: your race's word for {kin} ("troll"; a plain race's own name), else nil.
+local function mailKin(ctx, who)
+  local V = voices()
+  if not V or type(ctx.toRace) ~= "string" or trim(ctx.toRace) == "" then return nil end
+  local theirs = V.raceOf(ctx.toRace, ctx.toRace)
+  if who.race ~= "plain" then return theirs == who.race and V.WORDS[who.race].race or nil end
+  local mine = strlower(trim(who.raceName or ""))
+  return theirs == "plain" and mine ~= "" and strlower(trim(ctx.toRace)) == mine and mine or nil
+end
+
+-- The words for the mail's tokens; a token with no word (nil) keeps its lines out.
+local function mailWords(ctx, who)
+  local to = trim(ctx.to):gsub("%-.*$", "")
+  local class = type(ctx.toClass) == "string" and ctx.toClass:find("^%a+$") and strlower(ctx.toClass) or nil
+  return { what = mailWhat(ctx), item = mailItem(ctx.item), to = to ~= "" and (to:match("^%S+")) or nil,
+    craft = mailCraft(ctx), class = class, kin = mailKin(ctx, who) }
+end
+
+-- A mail line made for who: each of its lines through the accent once, then the mail's tokens put in. Nil when a token
+-- has no word, or it's longer than limit.
+local function mailMake(text, who, words, limit)
+  local V = voices()
+  local out, missing = {}, false
+  for line in (tostring(text) .. "\n"):gmatch("(.-)\n") do
+    local made = V and V.make(line, who.race, who.strength, who.raceName) or line
+    made = made:gsub("{(%a+)}", function(token)
+      local key = strlower(token)
+      if words[key] == nil then
+        if key == "what" or key == "item" or key == "to" or key == "craft" or key == "class" or key == "kin" then
+          missing = true
+        end
+        return nil
+      end
+      local w = words[key]
+      if token:sub(1, 1):find("%u") then w = strupper(w:sub(1, 1)) .. w:sub(2) end
+      return w
+    end)
+    out[#out + 1] = made
+  end
+  local made = table.concat(out, "\n")
+  if missing or #made > limit then return nil end
+  return made
+end
+
+-- The mail lines of who's voice (else the default voice's) for a kind: { subjects, bodies }, or nil.
+local function mailLines(who, kind)
+  local V = voices()
+  local all = V and type(V.MAIL) == "table" and V.MAIL or {}
+  local mine = all[who.voice] or all[V and V.DEFAULT or "jovial"]
+  local lines = type(mine) == "table" and mine[kind] or nil
+  return type(lines) == "table" and lines or nil
+end
+
+-- One of a list's lines made for this mail: the one picked before (id), else the next from its bag. The line, its id.
+local function mailPick(list, prefix, who, words, limit, db, bagKey, id, rng)
+  local made = {}
+  for i, text in ipairs(type(list) == "table" and list or {}) do
+    local t = mailMake(text, who, words, limit)
+    if t then made[#made + 1] = { kind = "say", text = t, id = prefix .. i } end
+  end
+  for _, l in ipairs(made) do
+    if l.id == id then return l.text, l.id end
+  end
+  local l = R.next(db, who, { key = bagKey, lines = made }, rng)
+  if not l then return nil end
+  return l.text, l.id
+end
+
+function R.mailNote(ctx)
+  ctx = type(ctx) == "table" and ctx or {}
+  local rp = type(ns) == "table" and ns.rp
+  local who, db = ctx.who, ctx.db
+  if not who and rp and rp.kept then who, db = rp.kept() end
+  if not who then return nil end
+  who = R.who(who)
+  db = type(db) == "table" and db or R.mailDB
+  local kind = (ctx.kind == "ask" or ctx.kind == "bank") and ctx.kind or "gift"
+  local lines = mailLines(who, kind)
+  if not lines then return nil end
+  local words = mailWords(ctx, who)
+  local pick = type(ctx.pick) == "table" and ctx.pick.voice == who.voice and ctx.pick.kind == kind and ctx.pick or {}
+  local bag = "mail:" .. kind .. "@" .. strlower(trim(ctx.to))
+  local subject, sid = mailPick(lines.subjects, "s", who, words, R.MAIL_SUBJECT, db, bag .. ":subject", pick.subject, ctx.rng)
+  local body, bid = mailPick(lines.bodies, "b", who, words, R.MAIL_BODY, db, bag, pick.body, ctx.rng)
+  if not subject or not body then return nil end
+  return subject, body, { voice = who.voice, kind = kind, subject = sid, body = bid }
 end
 
 -- How a line reads in chat: Grukka says: Hey, mon.  /  Grukka grins.

@@ -40,6 +40,13 @@ function rp.raceName()
   return str(name)
 end
 
+-- Who you are as you kept it (rp.who()) and the saved table, once this character has kept a voice in the wizard; nil
+-- before. Your mail's RP note (RpLines.mailNote) is written for it.
+function rp.kept()
+  if type(rp.charDB().rpVoice) ~= "table" then return nil end
+  return rp.who(), initDB()
+end
+
 -- Keeps a voice for this character (the wizard's Keep): your lines are its from now on.
 function rp.setVoice(voice)
   local c = rp.charDB()

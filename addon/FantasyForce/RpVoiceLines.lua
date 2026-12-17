@@ -1108,3 +1108,53 @@ V.LINES.spiritual = {
     { "emote", "murmurs a blessing over a fireball, then smiles at the Alliance. \"It is blessed. It still burns.\"", "CHUCKLE", "mage" },
   },
 }
+
+-- ================================================================= mail ==
+-- V.MAIL[voice][kind] = { subjects = { text }, bodies = { text } }: the Tithe's mails in each voice (RpLines.mailNote).
+--   kind: "ask" (what they asked the guild for), "gift" (unasked: something they could use), "bank" (a tithe for the
+--   guild's stores or its raid supplies, to the bank or to whoever crafts them).
+--   Plain words, as above, with the race's {tokens} and the mail's own: {what} ("5 Peacebloom", "an Arcanite Bar"),
+--   {item} (its name), {to} (their first name), {craft} ("alchemy"), {class} ("mage"), {kin} (your race, when it's
+--   theirs too). A line with {craft}, {class} or {kin} comes only when that's known.
+--   A subject: a few words (the box takes 64 letters, an item's name in it). A body: one to three lines (\n between),
+--   warm and in character. {what} reads with no word before it ("these {what}" can't say "these an Arcanite Bar"),
+--   and never as the subject of is or are. Words an accent rewrites oddly in a letter are left out: home, just, maybe,
+--   please, sure, yes, victory, love, hello, thanks.
+
+V.MAIL.spiritual = {
+  ask = {
+    subjects = { "Your prayer, answered", "As you asked, {to}", "{Item}, with a blessing", "A blessed delivery" },
+    bodies = {
+      "{To},\nYou asked, and {spirits} provided: {what}, with my blessing on every bit of it.\nGo in peace.",
+      "Your ask reached me, {to}, and I give praise that I could answer it.\n{What}, sent with a prayer.",
+      "Blessings, {to}! I prayed you would find what you need, and then I found it in my own bags.\n{What}, with praise to {spirits}.",
+      "{To},\nMay {spirits} bless the hands that use what is in this letter: {what}, as you asked.\nYou are in my prayers.",
+      "Your ask is answered, {pal}. I send {what} with a blessing, and give praise to {spirits} for the chance to give.",
+      "{To},\nHere is what you asked for: {what}. May {spirits} guide your {craft}, and bless all it makes.",
+    },
+  },
+  gift = {
+    subjects = { "A blessing for you", "A gift, {to}", "{Item}, with a blessing", "An offering, with praise" },
+    bodies = {
+      "{To},\n{Spirits} put {what} in my path today, and my heart said it was meant for you.\nReceive it with a blessing.",
+      "A small offering, {to}: {what}. There is no need to thank me. Give your praise to {spirits}, who sent it.",
+      "Blessings, {to}! I had {what} to spare, and a gift kept back is a blessing wasted.\nMay it serve you well.",
+      "{To},\nI give praise for good friends, so I am sending {what} to one.\nMay {spirits} keep you.",
+      "With praise to {spirits}: {what}, for you.\nEvery gift given is a prayer said out loud, {pal}.",
+      "{To},\n{What}, for your {craft}. I said a prayer over the gift, so all you make from it is blessed.",
+      "{To},\nEvery {class} deserves the favor of {spirits}, and today it comes as {what}.\nBlessings on you.",
+      "{To},\nOne {kin} to another: {what}, and a blessing from {spirits} to go with it.",
+    },
+  },
+  bank = {
+    subjects = { "An offering for the guild", "{Item} for our stores", "A tithe, with praise", "Blessings on the guild" },
+    bodies = {
+      "{To},\nAn offering for the guild: {what}. May {spirits} bless all who draw on it.",
+      "For the guild's stores, with praise to {spirits}: {what}.\nLet it go where the guild needs it most.",
+      "A tithe for Fantasy Force, {to}: {what}.\nI give praise that I had it to give.",
+      "{To},\nThe guild has given me much, so I give back: {what}, with a prayer for every raid it supplies.",
+      "Blessings on the guild's stores, {pal}. {What}, freely given, as {spirits} gave to us.",
+      "{To},\nOne {kin} to another: {what} for the guild's stores.\nPraise be.",
+    },
+  },
+}
