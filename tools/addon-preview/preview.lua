@@ -270,6 +270,17 @@ function P.snapshot()
         if f._disabled then n.dis = true end
         if f._hitInsets then n.hit = f._hitInsets end
         if f._backdrop then n.bd = f._backdrop.edgeFile or f._backdrop.bgFile or "plain" end
+        -- a 3D model (only the game draws it): whose, its pose, turn and light, for a stand-in
+        if f._modelUnit then
+          local l, amb, key = f._light or {}, nil, nil
+          if type(l[1]) == "table" then -- SetLight's table form
+            local c, d = l[1].ambientColor, l[1].diffuseColor
+            amb, key = c and { c.r, c.g, c.b }, d and { d.r, d.g, d.b }
+          elseif l[6] then -- its older list form: ..., ambient r g b, diffuse intensity, r g b
+            amb, key = { l[6], l[7], l[8] }, { l[10], l[11], l[12] }
+          end
+          n.mdl = { unit = f._modelUnit, anim = f._anim, facing = f._facing, amb = amb, key = key, fog = f._fog }
+        end
         if f._kind == "EditBox" then
           n.txt = f._text or ""
           n.font = f._font
@@ -307,6 +318,9 @@ function P.snapshot()
               rn.jh = r._justifyH
               rn.jv = r._justifyV
               rn.sp = r._spacing
+              -- a font the addon ships (CreateFont + SetFont): its file and size
+              local fo = client.env[r._font or ""]
+              if type(fo) == "table" and rawget(fo, "_fontFile") then rn.ff, rn.fz = fo._fontFile, fo._fontSize or 12 end
               if r._wrap == false then rn.nw = true end
               if r._w then rn.fw = true end
             else
@@ -317,6 +331,7 @@ function P.snapshot()
               rn.gr = r._gradient
               if r._desaturated then rn.ds = true end
               if r._blend then rn.bl = r._blend end
+              if r._rotation and r._rotation ~= 0 then rn.rot = r._rotation end
             end
             nodes[#nodes + 1] = rn
           end

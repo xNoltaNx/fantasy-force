@@ -1,0 +1,837 @@
+-- The character panel (CharPanel.lua, CharData.lua): your gear by slot with its rarity colour and enchant, the
+-- enchant chevrons (missing ones, the best for your class and role, who in the guild can make them), your stats with
+-- your class's best at the top, the portrait, and its ways in and out (/ff char, the key, the FF window's button, the
+-- game's character window). Never a write to anything of the game's.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+bit = { band = function(a, b) return a & b end }
+CombatLogGetCurrentEventInfo = function() return nil end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+-- text as the player reads it: no colours, inline icons or link codes
+local function plain(s)
+  return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|H.-|h", ""):gsub("|h", ""))
+end
+
+-- A level 60 mage's gear as Forever has it today (dungeon sets, Onyxia): the bracers and the staff without an
+-- enchant, the rest enchanted.
+local ITEMS = {
+  [16686] = { name = "Magister's Crown", quality = 3, ilvl = 61, equip = "INVTYPE_HEAD" },
+  [17109] = { name = "Choker of Enlightenment", quality = 4, ilvl = 66, equip = "INVTYPE_NECK" },
+  [16689] = { name = "Magister's Mantle", quality = 3, ilvl = 59, equip = "INVTYPE_SHOULDER" },
+  [17078] = { name = "Sapphiron Drape", quality = 4, ilvl = 63, equip = "INVTYPE_CLOAK" },
+  [14152] = { name = "Robe of the Archmage", quality = 4, ilvl = 62, equip = "INVTYPE_ROBE" },
+  [16683] = { name = "Magister's Bindings", quality = 3, ilvl = 57, equip = "INVTYPE_WRIST" },
+  [16684] = { name = "Magister's Gloves", quality = 3, ilvl = 59, equip = "INVTYPE_HAND" },
+  [16685] = { name = "Magister's Belt", quality = 3, ilvl = 58, equip = "INVTYPE_WAIST" },
+  [16687] = { name = "Magister's Leggings", quality = 3, ilvl = 60, equip = "INVTYPE_LEGS" },
+  [16682] = { name = "Magister's Boots", quality = 3, ilvl = 59, equip = "INVTYPE_FEET" },
+  [18406] = { name = "Dragonslayer's Signet", quality = 4, ilvl = 74, equip = "INVTYPE_FINGER" },
+  [13001] = { name = "Maiden's Circle", quality = 3, ilvl = 63, equip = "INVTYPE_FINGER" },
+  [12930] = { name = "Briarwood Reed", quality = 3, ilvl = 65, equip = "INVTYPE_TRINKET" },
+  [13968] = { name = "Eye of the Beast", quality = 3, ilvl = 62, equip = "INVTYPE_TRINKET" },
+  [18534] = { name = "Rod of the Ogre Magi", quality = 3, ilvl = 62, equip = "INVTYPE_2HWEAPON" },
+  [13938] = { name = "Bonecreeper Stylus", quality = 3, ilvl = 61, equip = "INVTYPE_RANGED" },
+  [12345] = { name = "Draconian Deflector", quality = 3, ilvl = 60, equip = "INVTYPE_SHIELD" },
+  [12346] = { name = "Ironfoe", quality = 4, ilvl = 60, equip = "INVTYPE_WEAPONMAINHAND" },
+}
+-- slot id -> { item id, enchant id }: wrist (9) and the staff (16) have none; the robe has Greater Stats (1891), the
+-- cloak +5 all resistances (1888), the gloves and boots one each, the necklace a Forever enchant the table doesn't
+-- know (its name comes from the item's tooltip)
+local GEAR = {
+  [1] = { 16686 }, [2] = { 17109, 7501 }, [3] = { 16689 }, [15] = { 17078, 1888 }, [5] = { 14152, 1891 },
+  [9] = { 16683 }, [10] = { 16684, 931 }, [6] = { 16685 }, [7] = { 16687 }, [8] = { 16682, 929 },
+  [11] = { 18406 }, [12] = { 13001 }, [13] = { 12930 }, [14] = { 13968 }, [16] = { 18534 }, [18] = { 13938 },
+}
+-- the green line each enchant puts on the item's tooltip, as the game shows it
+local ENCHANT_LINES = { [1888] = "+5 All Resistances", [1891] = "+4 All Stats", [931] = "+1% Attack and Casting Speed",
+  [929] = "+7 Stamina", [7501] = "+6 Spell Power" }
+
+local function mk(name, class, extra)
+  local opts = { name = name, class = class, sources = SOURCES, db = {}, charDB = {}, items = ITEMS, level = 60,
+    race = { "Troll", "Troll" }, rankName = "Officer", rankIndex = 1,
+    time = function() return now end, now = function() return now end, after = after,
+    roster = function() return {} end, sendAddon = function() return 0 end, equipped = GEAR, enchantLines = ENCHANT_LINES }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  run(30)
+  return c
+end
+
+local A = mk("Azujin Rimetusk", "MAGE")
+local C = A.ns.char
+check(type(C) == "table", "CharPanel.lua gives ns.char")
+
+-- ---------------------------------------------------------------- item links --
+do
+  local l = C.parseLink("|cffa335ee|Hitem:17078:1888:0:0:0:0:0:0:60:0:0:0:0|h[Sapphiron Drape]|h|r")
+  check(l and l.id == 17078, "the item id from a link")
+  check(l.enchant == 1888, "the enchant id is the link's second field: " .. tostring(l.enchant))
+  check(l.quality == 4, "the quality: " .. tostring(l.quality))
+  l = C.parseLink("|cff0070dd|Hitem:99999:::::::|h[Unknown Thing]|h|r")
+  check(l.quality == 3, "the quality from the link's colour when the game hasn't the item yet: " .. tostring(l.quality))
+  l = C.parseLink("|cff0070dd|Hitem:16683::::::::60:::::|h[Magister's Bindings]|h|r")
+  check(l.id == 16683 and l.enchant == nil, "an empty enchant field is no enchant")
+  l = C.parseLink("|cffffffff|Hitem:2589:0:0:0|h[Linen Cloth]|h|r")
+  check(l.enchant == nil, "a zero enchant field is no enchant")
+  check(C.parseLink(nil) == nil and C.parseLink("|Hspell:123|h[x]|h") == nil, "no item, no answer")
+end
+
+-- -------------------------------------------------------- gear and enchants --
+local function rowOf(c, key)
+  for _, r in ipairs(c.ns.char.gear()) do if r.key == key then return r end end
+end
+do
+  local rows = C.gear()
+  check(#rows == 19, "a row for every slot, head to ranged, the shirt and tabard too: " .. #rows)
+  check(rows[1].key == "head" and rows[#rows].key == "ranged", "in the game's order, head first, ranged last")
+  local looks = {}
+  for _, r in ipairs(rows) do if r.def.look then looks[#looks + 1] = r.key end end
+  check(table.concat(looks, " ") == "shirt tabard", "the shirt and tabard are worn for their look: " .. table.concat(looks, " "))
+  local wrist, staff, cloak, neck = rowOf(A, "wrist"), rowOf(A, "mainhand"), rowOf(A, "back"), rowOf(A, "neck")
+  check(wrist.item and wrist.item.name == "Magister's Bindings", "the item in the slot")
+  check(wrist.enchantable and wrist.missing, "bracers with no enchant are missing one")
+  check(staff.missing and staff.kind == "2h", "a two-hander is a 2H weapon, and missing its enchant")
+  check(cloak.enchantable and not cloak.missing and cloak.enchantText == "+5 All Resistances",
+    "an enchanted cloak names its enchant from the table: " .. tostring(cloak.enchantText))
+  check(not neck.missing and neck.enchantText == "+6 Spell Power",
+    "an enchant the table doesn't know is named from the item's tooltip: " .. tostring(neck.enchantText))
+  local head, ranged, offhand = rowOf(A, "head"), rowOf(A, "ranged"), rowOf(A, "offhand")
+  check(not head.enchantable and not head.missing, "Enchanting can't enchant a helm: no chevron, never missing")
+  check(not ranged.enchantable, "nor a wand")
+  check(offhand.item == nil and not offhand.missing, "an empty slot is never missing an enchant")
+  local n = 0
+  for _, r in ipairs(rows) do if r.missing then n = n + 1 end end
+  check(n == 2, "two slots missing an enchant: " .. n)
+  check(C.missingCount() == 2, "and the count says so")
+end
+-- a warrior's shield and one-hander
+do
+  local W = mk("Grukka Bonesaw", "WARRIOR", { race = { "Orc", "Orc" },
+    equipped = { [16] = { 12346, 1900 }, [17] = { 12345 }, [5] = { 14152 } } })
+  local mh, oh = rowOf(W, "mainhand"), rowOf(W, "offhand")
+  check(mh.kind == "weapon" and not mh.missing and mh.enchantText == "Crusader", "a one-hander with Crusader")
+  check(oh.kind == "shield" and oh.missing, "a shield without an enchant is missing one")
+end
+
+-- ------------------------------------------------------------ best enchants --
+local function names(list)
+  local out = {}
+  for _, e in ipairs(list) do out[#out + 1] = e.name end
+  return table.concat(out, ", ")
+end
+do
+  check(C.role() == "caster", "a mage is a caster: " .. tostring(C.role()))
+  local bracer = C.bestEnchants("bracer", "MAGE", "caster")
+  check(bracer[1] and bracer[1].name == "Greater Spellpower" and bracer[1].effect == "+16 Spell Power",
+    "a mage's best bracer enchant is Greater Spellpower: " .. names(bracer))
+  check(#bracer <= 3, "three at most")
+  local staff = C.bestEnchants("2h", "MAGE", "caster")
+  check(staff[1].name == "Spellblasting", "a caster's two-hander: Spellblasting first: " .. names(staff))
+  local gloves = names(C.bestEnchants("gloves", "MAGE", "caster"))
+  check(gloves:find("Minor Haste", 1, true) and gloves:find("Arcane Power", 1, true), "a mage's gloves: Minor Haste and Arcane Power: " .. gloves)
+  check(not gloves:find("Fire Power", 1, true), "never a formula nobody can get today (Ahn'Qiraj isn't open)")
+  check(not names(C.bestEnchants("weapon", "MAGE", "caster")):find("^Spell Power"), "nor Molten Core's")
+  check(not names(C.bestEnchants("gloves", "SHAMAN", "caster")):find("Arcane Power", 1, true), "Arcane Power is for mages and druids")
+  -- every entry says what it gives, where its formula comes from, and its recipe
+  for kind, list in pairs(A.ns.charData.ENCHANTS) do
+    for _, e in ipairs(list) do
+      check(e.name and e.effect and e.source and e.recipe and e.spell, "enchant " .. kind .. " " .. tostring(e.name) .. " is whole")
+    end
+  end
+  -- other classes and roles
+  check(C.bestEnchants("weapon", "WARRIOR", "melee")[1].name == "Crusader", "a warrior's weapon: Crusader")
+  check(C.bestEnchants("gloves", "WARRIOR", "melee")[1].name == "Superior Strength", "a warrior's gloves: Superior Strength")
+  check(C.bestEnchants("gloves", "ROGUE", "agility")[1].name == "Greater Agility", "a rogue's gloves: Greater Agility")
+  check(C.bestEnchants("2h", "PRIEST", "healer")[1].name == "Mighty Healing Power", "a healer's staff: Mighty Healing Power")
+  check(C.bestEnchants("bracer", "PRIEST", "healer")[1].name == "Healing Power", "a healer's bracers: Healing Power")
+  check(C.bestEnchants("shield", "WARRIOR", "tank")[1].name == "Greater Stamina", "a tank's shield: Greater Stamina")
+  check(C.bestEnchants("back", "WARRIOR", "tank")[1] == nil, "kinds, not slots: no list for 'back'")
+  check(C.bestEnchants("cloak", "WARRIOR", "tank")[1].name == "Superior Defense", "a tank's cloak: Superior Defense")
+  check(C.bestEnchants("2h", "HUNTER", "hunter")[1].name == "Agility", "a hunter's two-hander: +25 Agility")
+  check(C.bestEnchants("offhand", "WARRIOR", "melee")[1] ~= nil, "a slot with nothing for the role still shows what there is")
+  -- roles from the spec and the roles the player set
+  check(C.roleFor("SHAMAN", "Enhancement", {}) == "melee" and C.roleFor("SHAMAN", "Elemental", {}) == "caster", "shamans by spec")
+  check(C.roleFor("DRUID", "Feral Combat", { "dps" }) == "agility" and C.roleFor("DRUID", "Feral Combat", { "tank" }) == "tank", "druids by spec and role")
+  check(C.roleFor("WARRIOR", "Protection", { "tank" }) == "tank" and C.roleFor("WARRIOR", "Arms", { "dps" }) == "melee", "warriors")
+  check(C.roleFor("PRIEST", "Shadow", { "dps" }) == "caster" and C.roleFor("PRIEST", "", {}) == "healer", "priests")
+  check(C.roleFor("PALADIN", "Retribution", { "dps" }) == "melee" and C.roleFor("HUNTER", "", {}) == "hunter", "paladins, hunters")
+end
+-- who in the guild can make each: a guildmate's shared crafting, and this account's own
+do
+  A.db().shared.crafters["Pip Ashwhistle"] = { class = "PRIEST", updated = now,
+    professions = { Enchanting = { skill = 300, recipes = { { id = 1220624 }, { id = 13948 } } } } }
+  A.db().characters["Azujin Rimetusk"].professions = { { name = "Enchanting", skill = 300 } }
+  A.db().characters["Azujin Rimetusk"].recipes = { Enchanting = { { id = 13948 } } }
+  A.ns.ff.ui.crafts = nil
+  local gsp = C.bestEnchants("bracer", "MAGE", "caster")[1]
+  local m = C.makers(gsp)
+  check(#m.guild == 1 and m.guild[1].name == "Pip Ashwhistle" and not m.own, "a guildmate who can make it: " .. #m.guild)
+  local haste
+  for _, e in ipairs(C.bestEnchants("gloves", "MAGE", "caster")) do if e.name == "Minor Haste" then haste = e end end
+  m = C.makers(haste)
+  check(m.own and #m.guild == 1, "you can make it yourself, and so can a guildmate")
+  local si
+  for _, e in ipairs(C.bestEnchants("bracer", "MAGE", "caster")) do if e.name == "Superior Intellect" then si = e end end
+  check(si and #C.makers(si).guild == 0, "nobody in the guild can make it")
+end
+
+-- ------------------------------------------------------------------- stats --
+local function keys(list)
+  local out = {}
+  for _, s in ipairs(list) do out[#out + 1] = s.key end
+  return table.concat(out, " ")
+end
+local function find(list, key)
+  for _, s in ipairs(list) do if s.key == key then return s end end
+end
+do
+  A.opts.stats = { str = 40, agi = 45, sta = 180, int = 280, spi = 150, armor = 900, sp = 210, heal = 60, crit = 6,
+    spellCrit = 9.5, hit = 3, spellHit = 6, mp5 = 10, haste = 1 }
+  local s = C.stats("MAGE", "caster")
+  check(keys(s.best):find("^hit sp crit haste int spi"), "a mage's best stats, in order: " .. keys(s.best))
+  check(s.best[1].rank == 1 and s.best[2].rank == 2, "each numbered")
+  check(find(s.best, "sp").line == "More damage from every spell", "Spell Power, plainly: " .. tostring(find(s.best, "sp").line))
+  check(find(s.best, "int").line:find("mana pool", 1, true) and find(s.best, "int").line:find("crit", 1, true),
+    "Intellect: a bigger mana pool and more spell crit")
+  check(find(s.best, "sp").value == "210" and find(s.best, "hit").value == "6%" and find(s.best, "crit").value == "9.5%",
+    "the values the game gives, as the character sheet shows them")
+  for _, list in ipairs({ s.best, s.also }) do
+    for _, row in ipairs(list) do
+      check(row.name and row.line and #row.line <= 60, "one short line for " .. tostring(row.key) .. ": " .. tostring(row.line))
+    end
+  end
+  check(find(s.little, "str") and find(s.little, "agi") and not find(s.best, "str"), "Strength and Agility do little for a mage")
+  check(not find(s.also, "parry") and not find(s.little, "parry"), "a tank's stats don't clutter a mage's list")
+  local w = C.stats("WARRIOR", "melee")
+  check(w.best[1].key == "hit" and find(w.best, "str"), "a warrior: Hit first, Strength among the best: " .. keys(w.best))
+  check(find(w.little, "int"), "Intellect does little for a warrior")
+  check(find(w.best, "hit").line ~= find(s.best, "hit").line, "Hit means something else to a warrior than a mage")
+  local t = C.stats("WARRIOR", "tank")
+  check(t.best[1].key == "sta" and find(t.best, "defense"), "a warrior tank: Stamina first, Defense among the best: " .. keys(t.best))
+  local h = C.stats("PRIEST", "healer")
+  check(h.best[1].key == "heal", "a healer: Healing first")
+  check(C.stats("ROGUE", "agility").best[1].key == "weapon", "a rogue: weapon damage first")
+  -- every class's every role has a list, from the data
+  for class, roles in pairs(A.ns.charData.CLASS_ROLES) do
+    for _, role in ipairs(roles) do
+      check(#C.stats(class, role).best >= 4, class .. " " .. role .. " has its best stats")
+    end
+  end
+end
+
+-- -------------------------------------------------------- opening and closing --
+local function shown(f) return f and f._shown and true or false end
+local function visible(f) return f and f:IsVisible() and true or false end
+do
+  local uiBefore = #A.env.UISpecialFrames
+  A.slash("char")
+  local f = A.env.FantasyForceCharPanel
+  check(visible(f), "/ff char opens the panel")
+  A.slash("char")
+  check(not visible(f), "and again closes it")
+  check(type(A.env.FantasyForce_ToggleCharPanel) == "function" and A.env.BINDING_NAME_FANTASYFORCE_CHARPANEL
+    and BINDINGS_XML:find("FANTASYFORCE_CHARPANEL", 1, true), "a key binding opens and closes it")
+  A.env.FantasyForce_ToggleCharPanel()
+  check(visible(f), "the key opens it")
+  FakeGame.pressEscape(A)
+  check(not visible(f), "Escape closes it")
+  check(#A.env.UISpecialFrames == uiBefore, "without writing to the game's list of windows Escape closes")
+  -- the FF window's header has a button for it
+  A.slash("")
+  local b = A.ns.ff.panel.charButton
+  check(visible(b), "the FF window's header has the character panel's button")
+  FakeGame.click(A, b)
+  check(visible(f), "which opens it")
+  A.slash("char")
+  A.slash("")
+  -- beside the game's character window, when the player asks for that
+  check(not C.settings().withCharacter, "off until asked")
+  A.slash("char auto on")
+  check(C.settings().withCharacter, "/ff char auto on: it opens with the character window")
+  A.env.CharacterFrame:Show()
+  FakeGame.update(A, 0.5)
+  check(visible(f), "the character window opened: so does the panel")
+  check(math.abs(f:GetLeft() - A.env.CharacterFrame:GetRight()) < 40, "beside it, on its right")
+  A.env.CharacterFrame:Hide()
+  FakeGame.update(A, 0.5)
+  check(not visible(f), "and closes with it")
+  A.slash("char")
+  A.env.CharacterFrame:Show()
+  FakeGame.update(A, 0.5)
+  A.env.CharacterFrame:Hide()
+  FakeGame.update(A, 0.5)
+  check(visible(f), "opened by hand, it stays when the character window closes")
+  A.slash("char")
+  A.slash("char auto off")
+  A.env.CharacterFrame:Show()
+  FakeGame.update(A, 0.5)
+  check(not visible(f), "off again: the character window opens alone")
+  A.env.CharacterFrame:Hide()
+end
+
+-- ------------------------------------------------------------ what it shows --
+local function rowOf(key)
+  for _, r in ipairs(C.gearView.rows) do if r.data and r.data.key == key then return r end end
+end
+local function fontFile(fs)
+  local fo = A.env[fs._font or ""]
+  return type(fo) == "table" and fo._fontFile or ""
+end
+do
+  A.slash("char")
+  local f = A.env.FantasyForceCharPanel
+  check(visible(f), "open for a look")
+  C.setView("list")
+  check(#C.gearView.rows == 17 and not rowOf("shirt") and not rowOf("tabard"), "the list leaves out the shirt and tabard")
+  -- each part draws without an error (the panel's own refresh would hide one)
+  C.drawGear()
+  C.drawStats()
+  C.drawHero()
+  local wrist, back, neck, head, chest = rowOf("wrist"), rowOf("back"), rowOf("neck"), rowOf("head"), rowOf("chest")
+  check(wrist.name:GetText() == "Magister's Bindings", "each slot's item by name")
+  local r, g, b = wrist.name:GetTextColor()
+  check(b > r and b > 0.8, "in its rarity's colour: rare blue")
+  r, g, b = chest.name:GetTextColor()
+  check(r > g and b > g, "an epic purple")
+  check(wrist.level:GetText() == "57", "its item level")
+  check(plain(wrist.sub:GetText()) == "No enchant" and visible(wrist.chevron), "a missing enchant says so, by its chevron")
+  local c = wrist.chevron.icon._vertex
+  check(c[1] == 1 and c[3] < 0.4, "an amber chevron")
+  check(plain(back.sub:GetText()) == "+5 All Resistances", "an enchant, named")
+  r, g, b = back.sub:GetTextColor()
+  check(g > 0.8 and r < 0.5, "in green")
+  check(plain(neck.sub:GetText()) == "+6 Spell Power", "one the table doesn't know, named from the item's tooltip")
+  check(not visible(head.chevron) and visible(back.chevron), "a chevron only where Enchanting goes")
+  check(plain(C.gearView.summary:GetText()) == "2 enchants missing", "how many are missing, at the top")
+  check(fontFile(wrist.name):find("CharBody.ttf", 1, true), "the panel's own reading font")
+  check(fontFile(C.hero.name):find("CharHeading.ttf", 1, true), "and its heading font for the name")
+  -- hovering an item shows the game's own tooltip for it
+  wrist._scripts.OnEnter(wrist)
+  check(A.tooltip._shown and A.tooltip._owner == wrist and plain(A.tooltip._text):find("Magister's Bindings", 1, true),
+    "hovering an item shows its game tooltip")
+  wrist._scripts.OnLeave(wrist)
+  -- the chevron's tip: the best for a mage's bracers, what each gives, where it comes from, who can make it
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  local tip = C.tipView
+  check(visible(tip), "hovering the chevron opens its tip")
+  check(plain(tip.title:GetText()) == "Best for your Bracers", "titled by the slot: " .. plain(tip.title:GetText()))
+  check(plain(tip.sub:GetText()):find("No enchant", 1, true), "it says this one has none")
+  local first = tip.entries[1]
+  check(plain(first.name:GetText()):find("Greater Spellpower", 1, true) and plain(first.effect:GetText()):find("+16 Spell Power", 1, true),
+    "the best first, with what it gives")
+  check(plain(first.source:GetText()):find("Beneris", 1, true), "and where its formula comes from")
+  check(plain(first.who:GetText()):find("Pip Ashwhistle", 1, true) and visible(first.ask), "who in the guild can make it, and Request")
+  check(not visible(tip.entries[2].ask) or plain(tip.entries[2].who:GetText()):find("Guild", 1, true), "Request only where someone can make it")
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  run(1)
+  check(not visible(tip), "it goes when the mouse leaves")
+  -- a click keeps it; Request opens the Crafting tab's own request wizard with that enchant picked
+  FakeGame.click(A, wrist.chevron)
+  check(visible(tip) and visible(tip.close), "a click keeps it open, with a close button")
+  FakeGame.click(A, tip.entries[1].ask)
+  local w = A.ns.ff.views.Crafts
+  check(visible(A.ns.ff.panel.frame) and A.ns.ff.panel.current == "Crafts", "Request opens the Crafting tab")
+  check(w.wizard and visible(w.wizard) and w.wiz.key == "Enchanting#s1220624" and w.wiz.step == 2,
+    "on its request wizard, step 2, Greater Spellpower picked: " .. tostring(w.wiz and w.wiz.key))
+  check(not visible(tip), "and the tip closes")
+  A.ns.ff.panel.frame:Hide()
+  -- the stats: a mage's best in order, numbered, each with its line and value; then what else counts
+  local s = C.statsView
+  check(plain(s.rows[1].name:GetText()) == "Hit" and s.rows[1].num:GetText() == "1" and s.rows[1].value:GetText() == "6%",
+    "a mage's best stat first, numbered, with its value: " .. plain(s.rows[1].name:GetText()))
+  check(plain(s.rows[2].name:GetText()) == "Spell Power" and s.rows[2].line:GetText() == "More damage from every spell", "then Spell Power, plainly")
+  check(plain(s.little:GetText()):find("Strength", 1, true) and s.little:GetAlpha() < 1, "what does little, faded")
+  check(not visible(s.chips[1]), "a mage has one role: no role switch")
+  -- equipment changes: enchant the bracers and the panel says so
+  GEAR[9] = { 16683, 1883 }
+  A.opts.enchantLines[1883] = "+7 Intellect"
+  A.fire("PLAYER_EQUIPMENT_CHANGED", 9, false)
+  run(1)
+  check(plain(rowOf("wrist").sub:GetText()) == "+7 Intellect", "a new enchant shows at once: " .. plain(rowOf("wrist").sub:GetText()))
+  check(plain(C.gearView.summary:GetText()) == "1 enchant missing", "and the count follows")
+  GEAR[9] = { 16683 }
+  A.fire("PLAYER_EQUIPMENT_CHANGED", 9, false)
+  run(1)
+  A.slash("char")
+end
+
+-- ---------------------------------------------------------- round the hero --
+-- The game's own character window: the left column head to wrist, the right hands to the trinkets, the weapons along
+-- the bottom, each slot by its inventory id, round the model; each item's name on the slot's outer side, its enchant
+-- under it, and the chevron. One icon in the header switches it with the list, at once, kept per character.
+local function slotOf(key) return C.aroundView and C.aroundView.slots[key] end
+local LEFT = { { "head", 1 }, { "neck", 2 }, { "shoulder", 3 }, { "back", 15 }, { "chest", 5 }, { "shirt", 4 },
+  { "tabard", 19 }, { "wrist", 9 } }
+local RIGHT = { { "hands", 10 }, { "waist", 6 }, { "legs", 7 }, { "feet", 8 }, { "finger1", 11 }, { "finger2", 12 },
+  { "trinket1", 13 }, { "trinket2", 14 } }
+local BOTTOM = { { "mainhand", 16 }, { "offhand", 17 }, { "ranged", 18 } }
+do
+  local f = A.env.FantasyForceCharPanel
+  C.setView("around")
+  A.slash("char")
+  check(visible(C.aroundView) and not visible(C.gearView), "round the hero, the list hidden")
+  local bl, bb, bw, bh = FakeGame.rect(A, C.box)
+  check(bl and bw > 250, "the hero stays the centrepiece: " .. tostring(bw))
+  local function place(list, side)
+    local last
+    for _, s in ipairs(list) do
+      local w = slotOf(s[1])
+      check(w and visible(w) and w.data and w.data.slot == s[2], s[1] .. " is inventory slot " .. s[2] .. ", shown")
+      local l, b, iw, ih = FakeGame.rect(A, w.icon)
+      local nl, nb, nw, nh = FakeGame.rect(A, w.name)
+      if side == "left" then
+        check(l + iw <= bl + 1, s[1] .. " sits left of the hero")
+        check(nl + nw <= l + 1, s[1] .. "'s name on its outer side, left of the icon")
+        check(not last or b + ih <= last, s[1] .. " in the game's order, top to bottom")
+        last = b
+      elseif side == "right" then
+        check(l >= bl + bw - 1, s[1] .. " sits right of the hero")
+        check(nl >= l + iw - 1, s[1] .. "'s name on its outer side, right of the icon")
+        check(not last or b + ih <= last, s[1] .. " in the game's order, top to bottom")
+        last = b
+      else
+        check(b + ih <= bb + 1, s[1] .. " sits below the hero")
+        check(nb + nh <= b + 1, s[1] .. "'s name on its outer side, under the icon")
+        check(not last or l >= last, s[1] .. " in the game's order, left to right")
+        last = l + iw
+      end
+    end
+  end
+  place(LEFT, "left")
+  place(RIGHT, "right")
+  place(BOTTOM, "bottom")
+  -- the same items, colours and enchants as the list
+  local wrist, back, head, chest = slotOf("wrist"), slotOf("back"), slotOf("head"), slotOf("chest")
+  check(wrist.name:GetText() == "Magister's Bindings", "each slot's item by name")
+  local r, g, b = wrist.name:GetTextColor()
+  check(b > r and b > 0.8, "in its rarity's colour")
+  r, g, b = chest.name:GetTextColor()
+  check(r > g and b > g, "an epic purple")
+  check(plain(wrist.sub:GetText()) == "No enchant" and visible(wrist.chevron), "a missing enchant under it, and its chevron")
+  local c = wrist.chevron.icon._vertex
+  check(c[1] == 1 and c[3] < 0.4, "an amber chevron")
+  check(plain(back.sub:GetText()) == "+5 All Resistances", "an enchant, named")
+  r, g, b = back.sub:GetTextColor()
+  check(g > 0.8 and r < 0.5, "in green")
+  check(not visible(head.chevron) and visible(back.chevron), "a chevron only where Enchanting goes")
+  check(plain(slotOf("shirt").name:GetText()) == "Shirt", "an empty slot says what goes there")
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  check(visible(C.tipView) and plain(C.tipView.title:GetText()) == "Best for your Bracers", "the chevron's tip, as in the list")
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  run(1)
+  wrist._scripts.OnEnter(wrist)
+  check(A.tooltip._shown and A.tooltip._owner == wrist, "hovering a slot shows the item's game tooltip")
+  wrist._scripts.OnLeave(wrist)
+  -- the switch: one icon in the header, live (no reload), kept per character
+  local sw = C.switchButton
+  check(visible(sw) and sw.icon._texture == "Interface\\Icons\\INV_Misc_Note_01", "the header's switch shows the list's icon")
+  sw._scripts.OnEnter(sw)
+  check(plain(A.tooltip._text) == "List", "its tooltip names the view it switches to")
+  sw._scripts.OnLeave(sw)
+  local model = C.model
+  FakeGame.click(A, sw)
+  check(visible(C.gearView) and not visible(C.aroundView), "a click: the list, at once")
+  check(C.model == model and visible(f), "the same window and hero, nothing made again")
+  local lbw = select(3, FakeGame.rect(A, C.box))
+  check(lbw > bw, "the hero takes its list-view size again")
+  check(A.db().charPanel.views["Azujin Rimetusk"] == "list", "kept for this character")
+  check(sw.icon._texture ~= "Interface\\Icons\\INV_Misc_Note_01", "and the switch now shows round the hero")
+  -- another character on the account opens round the hero, and keeps its own
+  local B = mk("Brakka Ironhide", "WARRIOR", { db = A.db(), race = { "Orc", "Orc" },
+    equipped = { [16] = { 12346, 1900 }, [17] = { 12345 } } })
+  B.slash("char")
+  check(B.ns.char.view() == "around" and visible(B.ns.char.aroundView), "another character: round the hero first")
+  B.slash("char")
+  check(C.view() == "list", "this one keeps the list")
+  FakeGame.click(A, sw)
+  check(C.view() == "around" and A.db().charPanel.views["Azujin Rimetusk"] == nil, "round the hero again, the default")
+  A.slash("char")
+end
+
+-- a class with roles: a priest healer sees the role chips, and picking Caster changes the list
+do
+  local P = mk("Mirelle Dawnsong", "PRIEST", { stats = { int = 300, spi = 260, sp = 180, heal = 520, crit = 4, spellCrit = 7, mp5 = 30 },
+    talents = { 21, 30, 0 } })
+  local PC = P.ns.char
+  P.slash("char")
+  check(P.env.FantasyForceCharPanel:IsVisible(), "a priest's panel opens")
+  PC.drawStats()
+  local s = PC.statsView
+  check(visible(s.chips[1]) and visible(s.chips[2]) and plain(s.chips[1].text:GetText()) == "Healer", "a priest's roles to pick from")
+  check(plain(s.rows[1].name:GetText()) == "Healing", "a healer's best first: " .. plain(s.rows[1].name:GetText()))
+  FakeGame.click(P, s.chips[2])
+  run(1)
+  PC.drawStats()
+  check(plain(s.rows[1].name:GetText()) == "Hit", "picking Caster: a caster's best first: " .. plain(s.rows[1].name:GetText()))
+  check(PC.spec() == "Holy", "the spec from the tree with the most points")
+end
+
+-- --------------------------------------------------------------- the hero --
+do
+  check(C.model and C.model._modelUnit == "player", "the hero page shows your own character in 3D")
+  check(C.model._sheathed == false, "weapons drawn")
+  check(plain(C.hero.name:GetText()) == "Azujin Rimetusk", "your name, big")
+  check(plain(C.hero.line:GetText()):find("Level 60 Troll", 1, true) and plain(C.hero.line:GetText()):find("Mage", 1, true),
+    "level, race and class: " .. plain(C.hero.line:GetText()))
+  check(plain(C.hero.rank:GetText()) == "Officer of Fantasy Force", "and your guild rank")
+  check(plain(C.hero.epithet:GetText()) == "", "no epithet without an RP voice")
+  -- the race picks the painting, the spec the light and effects, the RP voice the mood
+  check(C.box.art._texture:find("CharLandTroll", 1, true), "a troll's painting")
+  check(C.look().spec == nil and C.look().fx == A.ns.charData.CLASS_LOOK.MAGE, "no talents: the class's look")
+  A.opts.talents = { 31, 0, 20 }
+  A.env.FantasyForceCharDB.rpVoice = { voice = "mystic" }
+  A.fire("CHARACTER_POINTS_CHANGED", 0)
+  run(1)
+  C.drawHero()
+  check(C.look().spec == "Arcane" and C.look().fx == A.ns.charData.SPEC_LOOK.MAGE.Arcane, "talents: the spec's look")
+  check(plain(C.hero.epithet:GetText()) == "the Mystic", "the RP voice's epithet under the name")
+  check(plain(C.hero.line:GetText()):find("Arcane Mage", 1, true), "the spec in the title line")
+  check(C.box.runes:IsShown(), "arcane and mystic: the rune ring")
+  A.opts.talents = { 20, 20, 0 }
+  check(C.spec() == nil, "two trees level: no spec")
+  A.opts.talents = { 31, 0, 20 }
+  -- every spec of every class has a look, every race's painting is in the data, every voice a mood
+  local D = A.ns.charData
+  for class, specs in pairs(D.SPECS) do
+    for _, sp in ipairs(specs) do
+      local fx = D.SPEC_LOOK[class] and D.SPEC_LOOK[class][sp]
+      check(fx and fx.tint and fx.parts and #fx.parts > 0, class .. " " .. sp .. " has its look")
+    end
+    check(D.CLASS_LOOK[class], class .. " has a look with no spec")
+  end
+  for _, race in ipairs({ "Troll", "Orc", "Tauren", "Scourge", "Skyborne", "neutral" }) do
+    local first = D.RACE_ART[race] and D.RACE_ART[race][1]
+    check(first and first.file and first.fog and first.name, race .. " has its painting, its first place the default")
+  end
+  for _, v in ipairs({ "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }) do
+    check(D.MOODS[v] and D.EPITHETS[v], v .. " has its mood and epithet")
+  end
+  -- the particles move and come back
+  A.slash("char")
+  for _ = 1, 30 do FakeGame.update(A, 0.1) end
+  local live = 0
+  for _, p in ipairs(C.parts.list) do if p.on then live = live + 1 end end
+  check(live > 0, "the spec's particles drift: " .. live)
+  -- the pose: a click goes to the next, kept for this character
+  check(C.pose().key == "ready", "ready first")
+  FakeGame.click(A, C.poseButton)
+  check(C.pose().key == "casting" and C.model._anim == 52, "a click: casting")
+  check(A.db().charPanel.hero["Azujin Rimetusk"].pose == "casting", "kept for this character")
+  FakeGame.click(A, C.poseButton)
+  check(C.model._anim == 55, "then a battle roar")
+  FakeGame.click(A, C.poseButton)
+  FakeGame.click(A, C.poseButton)
+  check(C.pose().key == "ready" and C.model._anim == 27, "round to ready: a two-hander's stance")
+  -- the backdrop: a race with two places (a troll: Sen'jin Village, then Stranglethorn's troll ruins) has a switch; a
+  -- click shows the next place at once, kept for this character
+  local pb = C.backdropButton
+  check(visible(pb), "a troll has the backdrop switch")
+  check(C.box.art._texture:find("CharLandTroll$"), "Sen'jin first: " .. C.box.art._texture)
+  pb._scripts.OnEnter(pb)
+  check(plain(A.tooltip._text) == "Backdrop: Sen'jin Village", "its tooltip names the place shown: " .. plain(A.tooltip._text))
+  check(plain(A.tooltip._lines[1]):find("Stranglethorn", 1, true), "and the one a click goes to: " .. plain(A.tooltip._lines[1]))
+  pb._scripts.OnLeave(pb)
+  local model = C.model
+  FakeGame.click(A, pb)
+  check(C.box.art._texture:find("CharLandTrollStranglethorn", 1, true), "a click: Stranglethorn's ruins, at once: " .. C.box.art._texture)
+  check(C.model == model, "nothing made again")
+  check(A.db().charPanel.hero["Azujin Rimetusk"].backdrop == "stranglethorn", "kept for this character")
+  check(C.look().art.name:find("Stranglethorn", 1, true), "the hero's look takes the place's painting and fog")
+  FakeGame.click(A, pb)
+  check(C.box.art._texture:find("CharLandTroll$"), "round to Sen'jin")
+  check(A.db().charPanel.hero["Azujin Rimetusk"].backdrop == nil, "Sen'jin, the default, keeps nothing")
+  -- a race with one place has no switch
+  local O = mk("Grosh Redfang", "WARRIOR", { race = { "Orc", "Orc" } })
+  O.slash("char")
+  check(not visible(O.ns.char.backdropButton), "an orc, one place: no switch")
+  check(O.ns.char.box.art._texture:find("CharLandOrc", 1, true), "an orc's painting")
+  O.slash("char")
+  -- drag to turn, and it turns back to face you
+  A.opts.cursor = function() return 100, 300 end
+  C.model._scripts.OnMouseDown(C.model, "LeftButton")
+  A.opts.cursor = function() return 160, 300 end
+  FakeGame.update(A, 0.05)
+  check(math.abs(C.model._facing - C.HERO.facing) > 0.3, "dragging turns the character")
+  C.model._scripts.OnMouseUp(C.model, "LeftButton")
+  run(2)
+  for _ = 1, 60 do FakeGame.update(A, 0.1) end
+  check(math.abs(C.model._facing - C.HERO.facing) < 0.01, "and it turns back to its hero angle")
+  A.opts.cursor = nil
+end
+
+-- --------------------------------------------------------------- Hero View --
+do
+  local cam = A.camera
+  local function start()
+    FakeGame.click(A, C.viewButton)
+  end
+  check(visible(C.viewButton), "the hero page has Hero View")
+  start()
+  local catcher = A.env.FantasyForceHeroView
+  check(catcher and catcher:IsVisible(), "Hero View: our full-screen catcher shows")
+  check(not A.env.UIParent:IsShown(), "the interface hides")
+  check(cam.yaw == 180 and cam.zoom == C.VIEW_DIST, "the camera turns to face you, framed whole")
+  check(cam.spin and cam.spin > 0 and cam.spin < 0.2, "turning slowly")
+  check(A.emotes[#A.emotes] == "SALUTE", "the pose's emote (ready: salute)")
+  check(not visible(A.env.FantasyForceCharPanel), "the panel steps aside")
+  -- Escape ends it, and puts everything back as it was
+  FakeGame.pressEscape(A)
+  check(A.env.UIParent:IsShown() and not catcher:IsShown(), "Escape brings the interface back")
+  check(cam.yaw == 0 and cam.zoom == 15 and not cam.spin, "and the camera as it was")
+  check(visible(A.env.FantasyForceCharPanel), "and the panel")
+  check(A.keyCommand("ESCAPE") ~= "CLICK FantasyForceHeroView:LeftButton", "Escape is the game's again")
+  -- a click ends it
+  start()
+  FakeGame.click(A, catcher)
+  check(A.env.UIParent:IsShown() and cam.zoom == 15, "a click ends it")
+  -- moving ends it
+  start()
+  A.speed = 7
+  FakeGame.update(A, 0.1)
+  check(A.env.UIParent:IsShown() and not cam.spin, "moving ends it")
+  A.speed = 0
+  start()
+  A.fire("PLAYER_STARTED_MOVING")
+  check(A.env.UIParent:IsShown(), "so does the game saying you moved")
+  -- a fight ends it, and it won't start in one
+  start()
+  A.fire("PLAYER_REGEN_DISABLED")
+  A.combat = true
+  check(A.env.UIParent:IsShown() and cam.yaw == 0, "a fight starting ends it")
+  start()
+  check(A.env.UIParent:IsShown() and not catcher:IsShown(), "and it won't start in a fight")
+  A.combat = false
+  A.fire("PLAYER_REGEN_ENABLED")
+  -- it ends by itself after a while
+  start()
+  for _ = 1, 45 do FakeGame.update(A, 1) end
+  check(A.env.UIParent:IsShown(), "it ends by itself")
+  -- the casting pose flexes
+  C.heroState().pose = "casting"
+  start()
+  check(A.emotes[#A.emotes] == "FLEX", "casting: flex")
+  FakeGame.pressEscape(A)
+  C.heroState().pose = "ready"
+end
+
+-- ------------------------------------------------------------ swapping gear --
+-- An item dragged from the bags onto a slot (round the hero or its list row) goes on; the slots that can take what's
+-- held light softly; a slot dragged to the bags, or right-clicked, comes off. Only the game's own calls; in a fight
+-- only the weapons change, and a press that can't do anything says why in one short line.
+local BAG_ITEMS = {
+  [18497] = { name = "Sublime Wristguards", quality = 3, ilvl = 61, equip = "INVTYPE_WRIST" },
+  [19147] = { name = "Ring of Spell Power", quality = 4, ilvl = 66, equip = "INVTYPE_FINGER" },
+  [22267] = { name = "Spellweaver's Turban", quality = 3, ilvl = 63, equip = "INVTYPE_HEAD" },
+  [13964] = { name = "Witchblade", quality = 3, ilvl = 61, equip = "INVTYPE_WEAPON" },
+  [11904] = { name = "Spirit of Aquementas", quality = 3, ilvl = 54, equip = "INVTYPE_HOLDABLE" },
+  [12940] = { name = "Dal'Rend's Sacred Charge", quality = 3, ilvl = 63, equip = "INVTYPE_WEAPONMAINHAND" },
+  [12939] = { name = "Dal'Rend's Tribal Guardian", quality = 3, ilvl = 63, equip = "INVTYPE_WEAPONOFFHAND" },
+}
+for id, it in pairs(ITEMS) do BAG_ITEMS[id] = BAG_ITEMS[id] or it end
+local function swapper(name, class, gear, bag, extra)
+  local opts = { items = BAG_ITEMS, equipped = gear, bags = { [0] = bag } }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local P = mk(name, class, opts)
+  P.slash("char")
+  local PC = P.ns.char
+  local s = {}
+  s.P, s.C = P, PC
+  s.slot = function(key) return PC.aroundView.slots[key] end
+  s.row = function(key) for _, r in ipairs(PC.gearView.rows) do if r.data.key == key then return r end end end
+  -- the bag's own pick-up (the player's doing), then the panel reads the cursor
+  s.hold = function(bagSlot) P.env.C_Container.PickupContainerItem(0, bagSlot) FakeGame.update(P, 0.25) end
+  -- the slots lit round the hero, in the game's order
+  s.lit = function()
+    local out = {}
+    for _, d in ipairs(P.ns.charData.SLOTS) do
+      local w = s.slot(d.key)
+      if w.lit:IsShown() then out[#out + 1] = d.key end
+    end
+    return table.concat(out, " ")
+  end
+  s.worn = function(slot) local e = P.opts.equipped[slot] return e and e[1] end
+  s.held = function() local kind, id = P.env.GetCursorInfo() return kind == "item" and id or nil end
+  s.note = function() local n = PC.noteView return n and n:IsVisible() and plain(n.text:GetText()) or nil end
+  return s
+end
+do
+  local G = { [1] = { 16686 }, [9] = { 16683 }, [10] = { 16684, 931 }, [11] = { 18406 }, [16] = { 18534 }, [18] = { 13938 } }
+  local S = swapper("Ysolde Frostwhisper", "MAGE", G, { { id = 18497, count = 1 }, { id = 19147, count = 1 },
+    { id = 22267, count = 1 }, { id = 13964, count = 1 }, { id = 11904, count = 1 }, { id = 12345, count = 1 },
+    { id = 12940, count = 1 }, false })
+  local P, PC = S.P, S.C
+  local hooks = #P.hooks
+  check(S.lit() == "", "nothing held: nothing lit")
+  -- what lights, by the kind of item held
+  S.hold(1)
+  check(S.lit() == "wrist", "bracers held: the wrist lights: " .. S.lit())
+  check(S.row("wrist").lit:IsShown() and not S.row("head").lit:IsShown(), "and its list row")
+  local lr, lb, lw, lh = FakeGame.rect(P, S.slot("wrist").lit)
+  local ir, ib, iw, ih = FakeGame.rect(P, S.slot("wrist").icon)
+  check(lr == ir and lb == ib and lw == iw and lh == ih, "the light on the icon only, nothing behind the names")
+  P.env.ClearCursor()
+  FakeGame.update(P, 0.25)
+  check(S.lit() == "", "put back: nothing lit")
+  S.hold(2)
+  check(S.lit() == "finger1 finger2", "a ring: both ring slots: " .. S.lit())
+  P.env.ClearCursor()
+  S.hold(4)
+  check(S.lit() == "mainhand", "a one-hander, for a mage who can't wield two: the main hand only: " .. S.lit())
+  P.env.ClearCursor()
+  S.hold(5)
+  check(S.lit() == "offhand", "a held-in-off-hand item: the off hand: " .. S.lit())
+  P.env.ClearCursor()
+  S.hold(6)
+  check(S.lit() == "", "a shield, for a mage: nowhere: " .. S.lit())
+  P.env.ClearCursor()
+  FakeGame.update(P, 0.25)
+  check(table.concat(PC.dropSlots(18534), " ") == "16", "a two-hander: the main hand only")
+  check(table.concat(PC.dropSlots(12940), " ") == "16" and table.concat(PC.dropSlots(12939), " ") == "",
+    "a main-hand weapon: the main hand; an off-hand weapon, for one who can't wield two: nowhere")
+  check(table.concat(PC.dropSlots(16686), " ") == "1" and #PC.dropSlots(2589) == 0, "a helm: the head; cloth: nowhere")
+  -- dropped on its slot: it goes on, what was there goes where it came from
+  S.hold(1)
+  local wrist = S.slot("wrist")
+  wrist._scripts.OnReceiveDrag(wrist)
+  run(1)
+  check(S.worn(9) == 18497 and not S.held(), "dropped on the wrist: the new bracers go on: " .. tostring(S.worn(9)))
+  check(P.opts.bags[0][1].id == 16683, "the old ones go where the new came from")
+  check(wrist.name:GetText() == "Sublime Wristguards", "and the panel shows them at once")
+  check(S.lit() == "", "nothing held, nothing lit")
+  -- dropped where it doesn't go: it stays held, the slots it fits still lit, and one short line says so
+  S.hold(3)
+  local neck = S.slot("neck")
+  neck._scripts.OnReceiveDrag(neck)
+  check(S.held() == 22267 and S.worn(2) == nil, "a helm dropped on the neck: still held, nothing changed")
+  check(S.note() == "That doesn't go there.", "one short line says so: " .. tostring(S.note()))
+  check(S.lit() == "head", "the head still lit")
+  for _ = 1, 40 do FakeGame.update(P, 0.1) end
+  check(not S.note(), "the line fades")
+  -- a click with it held puts it on, as the game's own slot does; in the list too
+  PC.setView("list")
+  FakeGame.click(P, S.row("head"))
+  run(1)
+  check(S.worn(1) == 22267 and P.opts.bags[0][3].id == 16686, "clicked on the list's head row: the helm goes on")
+  -- dropped on the hero: where the game puts it (an empty ring slot first)
+  PC.setView("around")
+  S.hold(2)
+  PC.model._scripts.OnReceiveDrag(PC.model)
+  run(1)
+  check(S.worn(12) == 19147 and S.worn(11) == 18406, "a ring dropped on the hero goes on the empty ring slot")
+  -- right-click: off, into the bag's first empty slot
+  FakeGame.click(P, S.slot("wrist"), "RightButton")
+  run(1)
+  check(S.worn(9) == nil and P.opts.bags[0][2] and P.opts.bags[0][2].id == 18497, "right-click: the bracers off, into the bag")
+  check(S.slot("wrist").name:GetText() == "Wrist", "the slot shows empty")
+  -- a drag from a slot lifts it onto the cursor, for a bag (or another slot)
+  local hands = S.slot("hands")
+  hands._scripts.OnDragStart(hands)
+  check(S.held() == 16684, "dragging the gloves lifts them")
+  check(S.lit() == "hands", "their own slot lit, to put them back")
+  P.env.PutItemInBackpack() -- the backpack takes them, as when they're dropped on it
+  run(1)
+  check(S.worn(10) == nil and not S.held(), "dropped on the bags: off")
+  -- a ring dragged to the other ring slot: the two change places
+  local r1 = S.slot("finger1")
+  r1._scripts.OnDragStart(r1)
+  S.slot("finger2")._scripts.OnReceiveDrag(S.slot("finger2"))
+  run(1)
+  check(S.worn(11) == 19147 and S.worn(12) == 18406, "the rings change places")
+  -- the bags full: right-click says so and it stays on
+  P.opts.bags[0] = { { id = 2589, count = 20 } }
+  FakeGame.click(P, S.slot("head"), "RightButton")
+  check(S.worn(1) == 22267 and not S.held() and S.note() == "Your bags are full.", "bags full: it stays on, and says so")
+  check(#P.errors == 0, "the game never had to refuse: " .. table.concat(P.errors, "; "))
+  -- in a fight: armour can't change, weapons can
+  P.opts.bags[0] = { { id = 22267, count = 1 }, { id = 12940, count = 1 }, false, false }
+  P.opts.equipped[1] = { 16686 }
+  P.fire("PLAYER_EQUIPMENT_CHANGED", 1, true)
+  run(1)
+  P.combat = true
+  P.fire("PLAYER_REGEN_DISABLED")
+  run(1)
+  S.hold(1)
+  check(S.lit() == "", "a helm held in a fight: nothing lights")
+  S.slot("head")._scripts.OnReceiveDrag(S.slot("head"))
+  check(S.worn(1) == 16686 and not S.held(), "dropped on the head: nothing changes, it goes back to the bag")
+  check(S.note() == "Only weapons change in a fight.", "one short line says why: " .. tostring(S.note()))
+  FakeGame.click(P, S.slot("head"), "RightButton")
+  check(S.worn(1) == 16686 and S.note() == "Only weapons change in a fight.", "right-click in a fight: the same line")
+  S.slot("head")._scripts.OnDragStart(S.slot("head"))
+  check(not S.held() and S.worn(1) == 16686, "nor does a drag lift armour")
+  S.hold(1)
+  PC.model._scripts.OnReceiveDrag(PC.model)
+  check(S.worn(1) == 16686 and not S.held() and S.note() == "Only weapons change in a fight.", "nor on the hero")
+  S.hold(2)
+  check(S.lit() == "mainhand", "a weapon held in a fight: the main hand lights: " .. S.lit())
+  S.slot("mainhand")._scripts.OnReceiveDrag(S.slot("mainhand"))
+  run(1)
+  check(S.worn(16) == 12940 and P.opts.bags[0][2].id == 18534, "weapons swap in a fight")
+  P.combat = false
+  P.fire("PLAYER_REGEN_ENABLED")
+  check(#P.errors == 0, "the game never had to refuse: " .. table.concat(P.errors, "; "))
+  -- only the game's calls: nothing of its written, no hook on anything of its
+  check(#FakeGame.tainted(P) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(P), "; "))
+  check(#P.hooks == hooks, "no hook on anything of the game's")
+end
+-- a warrior who wields two: a one-hander lights both hands; a shield the off hand; the game's own answer comes first
+do
+  local S = swapper("Grukka Stonefist", "WARRIOR", { [16] = { 12346 } }, { { id = 13964, count = 1 }, { id = 12345, count = 1 },
+    { id = 12939, count = 1 }, { id = 18534, count = 1 }, false }, { dualWield = true, race = { "Orc", "Orc" } })
+  local P = S.P
+  S.hold(1)
+  check(S.lit() == "mainhand offhand", "a one-hander, for one who wields two: both hands: " .. S.lit())
+  P.env.ClearCursor()
+  S.hold(2)
+  check(S.lit() == "offhand", "a shield, for a warrior: the off hand: " .. S.lit())
+  S.slot("offhand")._scripts.OnReceiveDrag(S.slot("offhand"))
+  run(1)
+  check(S.worn(17) == 12345, "on it goes")
+  S.hold(4)
+  check(S.lit() == "mainhand", "a two-hander: the main hand: " .. S.lit())
+  S.slot("mainhand")._scripts.OnReceiveDrag(S.slot("mainhand"))
+  run(1)
+  check(S.worn(16) == 18534 and S.worn(17) == nil, "a two-hander on: the shield comes off (the game's doing)")
+  -- where the game judges itself (CursorCanGoInSlot), its answer counts
+  local W = swapper("Thrall Rockhide", "WARRIOR", {}, { { id = 13964, count = 1 }, false }, { dualWield = true,
+    cursorCanGo = function(cur, slot) return slot == 17 end })
+  W.hold(1)
+  check(W.lit() == "offhand", "the game's own answer: " .. W.lit())
+end
+
+-- ------------------------------------------------------------ never the game's --
+do
+  check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
+  for _, n in ipairs(A.env.UISpecialFrames) do
+    check(not n:find("Char", 1, true) and not n:find("HeroView", 1, true), "never in the game's list of windows: " .. n)
+  end
+  for k in pairs(A.env.CharacterFrame) do
+    check(type(k) ~= "string" or k:sub(1, 1) == "_", "nothing written on the game's character window: " .. tostring(k))
+  end
+end
+
+print("char-panel: all checks passed")

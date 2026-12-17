@@ -24,3 +24,5 @@ RpChat.lua
 RpWheel.lua
 RpWizard.lua
 RpActions.lua
+CharData.lua
+CharPanel.lua

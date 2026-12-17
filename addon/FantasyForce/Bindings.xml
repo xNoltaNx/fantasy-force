@@ -20,4 +20,7 @@
   <Binding name="FANTASYFORCE_TAGMENU" category="ADDONS">
     FantasyForce_TagMenu()
   </Binding>
+  <Binding name="FANTASYFORCE_CHARPANEL" category="ADDONS">
+    FantasyForce_ToggleCharPanel()
+  </Binding>
 </Bindings>

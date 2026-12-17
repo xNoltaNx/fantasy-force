@@ -77,22 +77,25 @@ export function paint(w, h, f, ss = SS) {
   return px;
 }
 
-// TGA: BGRA, rows bottom-up, as the addon's other TGAs. rgba is w x h (SIZE x SIZE unless said).
-export function tga(rgba, w = SIZE, h = w) {
-  const px = Buffer.alloc(w * h * 4);
+// TGA: BGRA, rows bottom-up, as the addon's other TGAs. rgba is w x h (SIZE x SIZE unless said). bits 24: no alpha
+// (a painting), a quarter smaller.
+export function tga(rgba, w = SIZE, h = w, bits = 32) {
+  const n = bits === 24 ? 3 : 4;
+  const px = Buffer.alloc(w * h * n);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const from = (y * w + x) * 4;
-      const to = ((h - 1 - y) * w + x) * 4;
-      px[to] = rgba[from + 2]; px[to + 1] = rgba[from + 1]; px[to + 2] = rgba[from]; px[to + 3] = rgba[from + 3];
+      const to = ((h - 1 - y) * w + x) * n;
+      px[to] = rgba[from + 2]; px[to + 1] = rgba[from + 1]; px[to + 2] = rgba[from];
+      if (n === 4) px[to + 3] = rgba[from + 3];
     }
   }
   const header = Buffer.alloc(18);
   header[2] = 2; // uncompressed true colour
   header.writeUInt16LE(w, 12);
   header.writeUInt16LE(h, 14);
-  header[16] = 32;
-  header[17] = 8; // 8 alpha bits, bottom-left origin (like Icon.tga)
+  header[16] = n * 8;
+  header[17] = n === 4 ? 8 : 0; // 8 alpha bits (or none), bottom-left origin (like Icon.tga)
   return Buffer.concat([header, px]);
 }
 

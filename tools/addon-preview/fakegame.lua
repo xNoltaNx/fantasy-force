@@ -124,6 +124,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpVoices.lua"] = true
   ADDON_FILES["@RpWizard.lua"] = true
   ADDON_FILES["@RpActions.lua"] = true
+  ADDON_FILES["@CharData.lua"], ADDON_FILES["@CharPanel.lua"] = true, true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -232,14 +233,23 @@ function FakeGame.newClient(o)
   function Frame.SetJustifyV(f, j) f._justifyV = j end
   function Frame.SetWordWrap(f, on) f._wrap = on and true or false end
   function Frame.SetSpacing(f, s) f._spacing = s end
-  function Frame.GetStringWidth(f) return (measure(f._text or "", f._font, nil, f._spacing)) end
+  -- The font measure is given: a font object's name, or "@<file>|<size>" for a font the addon made (CreateFont,
+  -- SetFont), so the preview measures it in that font.
+  local function measureFont(f)
+    local fo = env[f._font or ""]
+    if type(fo) == "table" and rawget(fo, "_fontFile") then return "@" .. fo._fontFile .. "|" .. (fo._fontSize or 12) end
+    if rawget(f, "_fontFile") then return "@" .. f._fontFile .. "|" .. (f._fontSize or 12) end
+    return f._font
+  end
+  client.measureFont = measureFont
+  function Frame.GetStringWidth(f) return (measure(f._text or "", measureFont(f), nil, f._spacing)) end
   -- as the game: a line with a width and word wrap on (the default) is as tall as its wrapped text
   function Frame.GetStringHeight(f)
-    local _, h = measure(f._text or "", f._font, f._wrap ~= false and f._w or nil, f._spacing)
+    local _, h = measure(f._text or "", measureFont(f), f._wrap ~= false and f._w or nil, f._spacing)
     return h
   end
   function Frame.GetFontString(f) return rawget(f, "Text") or f end
-  function Frame.GetTextWidth(f) local fs = rawget(f, "Text") or f return (measure(fs._text or "", fs._font, nil)) end
+  function Frame.GetTextWidth(f) local fs = rawget(f, "Text") or f return (measure(fs._text or "", measureFont(fs), nil)) end
 
   -- regions
   function Frame.CreateTexture(f, _, layer, _, sublevel) return mock("Texture", nil, f, layer or "ARTWORK", sublevel) end
@@ -458,15 +468,52 @@ function FakeGame.newClient(o)
     local c = FakeGame.QUALITY_COLORS[it and it.quality or 1]
     f._textColor = { c.r, c.g, c.b }
     f._lines, f._colors = {}, {}
+    -- a tooltip of the addon's own (GameTooltipTemplate): its lines as text, the enchant's green line under the name
+    local left = rawget(f, "_scanLeft")
+    if left then
+      local enchant = f._linkEnchant and o.enchantLines and o.enchantLines[f._linkEnchant]
+      f._linkEnchant = nil
+      local lines = { { f._text, c.r, c.g, c.b } }
+      for _, l in ipairs(it and it.lines or {}) do lines[#lines + 1] = { l, 1, 1, 1 } end
+      if enchant then lines[#lines + 1] = { enchant, 0.12, 1, 0 } end
+      lines[#lines + 1] = { "Durability 50 / 50", 1, 1, 1 }
+      for i, fs in ipairs(left) do
+        local l = lines[i]
+        fs._text = l and l[1] or ""
+        fs._color = l and { l[2], l[3], l[4], 1 } or nil
+      end
+      for i = 2, #lines do f._lines[i - 1] = lines[i][1] end
+      return
+    end
     -- the game's item post-calls (TooltipDataProcessor), run once the item is set, as the game does
     if client.ttItemPost then client.ttItemPost(f, { id = tonumber(id) }) end
   end
   function Frame.SetHyperlink(f, link)
     local kind, id = tostring(link):match("(%a+):(%d+)")
+    f._linkEnchant = kind == "item" and tonumber(tostring(link):match("item:%d+:(%d+)")) or nil
     if kind == "item" then return f:SetItemByID(tonumber(id)) end
     if kind == "spell" then return f:SetSpellByID(tonumber(id)) end
     error("unknown link " .. tostring(link))
   end
+  -- the item worn in a slot, as its link says it (enchant and all)
+  function Frame.SetInventoryItem(f, unit, slot)
+    local link = unit == "player" and client.wornLink and client.wornLink(slot)
+    if not link then return false end
+    f:SetHyperlink(link:match("|H(item:[^|]+)|h"))
+    return true
+  end
+  -- a 3D model frame of the addon's own: whose model it shows
+  function Frame.SetUnit(f, unit) f._modelUnit = unit end
+  -- a model frame's pose, turn and light, as recorded
+  function Frame.SetAnimation(f, anim) f._anim = anim end
+  function Frame.SetFacing(f, r) f._facing = r end
+  function Frame.GetFacing(f) return f._facing or 0 end
+  function Frame.SetCamDistanceScale(f, s) f._camScale = s end
+  function Frame.SetSheathed(f, s) f._sheathed = s end
+  function Frame.SetLight(f, on, ...) f._light = { on = on, ... } end
+  function Frame.SetFogColor(f, r, g, b) f._fog = { r, g, b } end
+  -- a line of text's own font (SetFont) rather than a font object's
+  function Frame.SetFont(f, path, size, flags) f._fontFile, f._fontSize, f._fontFlags = path, size, flags return true end
   function Frame.SetSpellByID(f, id)
     local s = spell(id)
     if not s then error("unknown spell " .. tostring(id)) end
@@ -570,6 +617,16 @@ function FakeGame.newClient(o)
   -- a secure action button: a click runs its action (FakeGame.secureClick) from its type and macrotext or spell
   -- attributes; addon code can't show, hide, move, size or set attributes on one in combat (below)
   function TEMPLATES.SecureActionButtonTemplate(f) rawset(f, "_secure", true) end
+  -- a tooltip of the addon's own: its lines' font strings by name (<name>TextLeft1...), as the game makes them
+  function TEMPLATES.GameTooltipTemplate(f)
+    f._scanLeft = {}
+    for i = 1, 30 do
+      local fs = fontString(f, "GameTooltipText")
+      f._scanLeft[i] = fs
+      if f._name then env[f._name .. "TextLeft" .. i] = fs end
+    end
+    f._shown = false
+  end
   -- a bag slot: its icon, its stack count, and a quality border shown for green and up
   function TEMPLATES.ItemButtonTemplate(f)
     f:SetSize(37, 37)
@@ -933,8 +990,12 @@ function FakeGame.newClient(o)
     GetItemQualityByID = function(id) local it = item(id) return it and not it.uncached and it.quality or nil end,
     -- name, link, quality, item level, required level (items say ilvl and level)
     GetItemInfo = function(id)
+      if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
       local it = item(id)
-      if it and not it.uncached then return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0 end
+      if it and not it.uncached then
+        return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0, it.type or "", it.sub or "", 1,
+          it.equip or "", it.icon or 134400
+      end
     end,
     RequestLoadItemDataByID = function(id)
       client.itemRequests = client.itemRequests or {}
@@ -944,10 +1005,114 @@ function FakeGame.newClient(o)
     GetItemInfoInstant = function(id)
       local it = item(id)
       if not it then return nil end
-      return tonumber(id), it.type or "", it.sub or "", "", it.icon or 134400, it.classID, it.subclassID
+      return tonumber(id), it.type or "", it.sub or "", it.equip or "", it.icon or 134400, it.classID, it.subclassID
     end,
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
+
+  -- The character panel's game: what's worn (opts.equipped = { [slot] = { itemId, enchantId } }, read each call so a
+  -- test can change it, then fire PLAYER_EQUIPMENT_CHANGED), the green line each enchant puts on an item's tooltip
+  -- (opts.enchantLines = { [enchantId] = "+5 All Resistances" }), the character's stats (opts.stats, below), and
+  -- the game's character window (CharacterFrame, hidden until a test shows it).
+  local SLOT_IDS = { HeadSlot = 1, NeckSlot = 2, ShoulderSlot = 3, ShirtSlot = 4, ChestSlot = 5, WaistSlot = 6, LegsSlot = 7,
+    FeetSlot = 8, WristSlot = 9, HandsSlot = 10, Finger0Slot = 11, Finger1Slot = 12, Trinket0Slot = 13, Trinket1Slot = 14,
+    BackSlot = 15, MainHandSlot = 16, SecondaryHandSlot = 17, RangedSlot = 18, TabardSlot = 19 }
+  local function worn(slot)
+    local e = client.opts.equipped and client.opts.equipped[tonumber(slot) or 0]
+    if not e or not item(e[1]) then return nil end
+    return e
+  end
+  local function wornLink(slot)
+    local e = worn(slot)
+    if not e then return nil end
+    local it = item(e[1])
+    local c = FakeGame.QUALITY_COLORS[it.quality or 1] or FakeGame.QUALITY_COLORS[1]
+    return hex(c.r, c.g, c.b) .. "|Hitem:" .. e[1] .. ":" .. (e[2] or "") .. "::::::60:::::|h[" .. it.name .. "]|h|r"
+  end
+  env.GetInventorySlotInfo = function(name) return SLOT_IDS[name], nil end
+  env.GetInventoryItemLink = function(unit, slot) if unit == "player" then return wornLink(slot) end end
+  env.GetInventoryItemID = function(unit, slot) local e = unit == "player" and worn(slot) return e and e[1] or nil end
+  env.GetInventoryItemTexture = function(unit, slot)
+    local e = unit == "player" and worn(slot)
+    return e and (item(e[1]).icon or 134400) or nil
+  end
+  env.GetInventoryItemQuality = function(unit, slot)
+    local e = unit == "player" and worn(slot)
+    return e and (item(e[1]).quality or 1) or nil
+  end
+  -- opts.stats: str agi sta int spi armor ap rap crit spellCrit rangedCrit hit spellHit sp heal mp5 defense dodge parry
+  -- block health mana haste expertise; each read by the game's own call for it
+  local function stat(k, d) local s = client.opts.stats or {} return s[k] or d or 0 end
+  local STAT_KEYS = { "str", "agi", "sta", "int", "spi" }
+  env.UnitStat = function(_, i) local v = stat(STAT_KEYS[i]) return v, v, 0, 0 end
+  env.UnitArmor = function() local v = stat("armor") return v, v, v, 0, 0 end
+  env.UnitAttackPower = function() return stat("ap"), 0, 0 end
+  env.UnitRangedAttackPower = function() return stat("rap"), 0, 0 end
+  env.GetCritChance = function() return stat("crit") end
+  env.GetRangedCritChance = function() return stat("rangedCrit", stat("crit")) end
+  env.GetSpellCritChance = function() return stat("spellCrit", stat("crit")) end
+  env.GetSpellBonusDamage = function() return stat("sp") end
+  env.GetSpellBonusHealing = function() return stat("heal") end
+  env.GetHitModifier = function() return stat("hit") end
+  env.GetSpellHitModifier = function() return stat("spellHit", stat("hit")) end
+  env.GetManaRegen = function() return stat("mp5") / 5, stat("mp5") / 5 end
+  env.UnitDefense = function() return stat("defense", 300), 0 end
+  env.GetDodgeChance = function() return stat("dodge") end
+  env.GetParryChance = function() return stat("parry") end
+  env.GetBlockChance = function() return stat("block") end
+  env.UnitHealthMax = function() return stat("health", 4000) end
+  env.UnitPowerMax = function() return stat("mana", 6000) end
+  env.UnitPowerType = function() return 0, "MANA" end
+  env.UnitDamage = function() return stat("dmgMin", 80), stat("dmgMax", 120), 0, 0, 0, 0, 1 end
+  env.UnitAttackSpeed = function() return stat("speed", 2.6) end
+  if client.opts.stats and client.opts.stats.haste then env.GetHaste = function() return stat("haste") end end
+  if client.opts.stats and client.opts.stats.expertise then env.GetExpertise = function() return stat("expertise") end end
+  env.CharacterFrame = gameFrame(mock("Frame", "CharacterFrame", env.UIParent))
+  env.CharacterFrame:SetSize(384, 512)
+  env.CharacterFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
+  env.CharacterFrame._shown = false
+  client.wornLink = wornLink
+  -- the world under the interface (the parent of nothing of the addon's)
+  env.WorldFrame = gameFrame(mock("Frame", "WorldFrame"))
+  env.WorldFrame:SetAllPoints(env.UIParent)
+  -- talents: opts.talents = { points in each tree, in the talent window's order }; opts.talentStyle "new" gives the
+  -- newer return order (id, name, description, icon, points)
+  env.GetNumTalentTabs = function() return client.opts.talents and #client.opts.talents or 3 end
+  env.GetTalentTabInfo = function(i)
+    local pts = client.opts.talents and client.opts.talents[i] or 0
+    if client.opts.talentStyle == "new" then return i, "Tree " .. i, "", "icon", pts end
+    return "Tree " .. i, "icon", pts, "background"
+  end
+  -- the camera, as Hero View moves it: client.camera = { zoom, yaw, spin (MoveViewRight's speed, false when still),
+  -- views = { [n] = saved } }; emotes done (client.emotes); the player's speed (client.speed, 0 standing)
+  client.camera = { zoom = 15, yaw = 0, spin = false, views = {} }
+  client.emotes = {}
+  local cam = client.camera
+  env.GetCameraZoom = function() return cam.zoom end
+  env.CameraZoomIn = function(n) cam.zoom = math.max(0, cam.zoom - (tonumber(n) or 0)) end
+  env.CameraZoomOut = function(n) cam.zoom = math.min(39, cam.zoom + (tonumber(n) or 0)) end
+  env.FlipCameraYaw = function(deg) cam.yaw = (cam.yaw + (tonumber(deg) or 0)) % 360 end
+  env.SaveView = function(n) cam.views[n] = { zoom = cam.zoom, yaw = cam.yaw } end
+  env.SetView = function(n)
+    local v = cam.views[n]
+    if v then cam.zoom, cam.yaw = v.zoom, v.yaw end
+  end
+  env.MoveViewRightStart = function(speed) cam.spin = tonumber(speed) or 1 end
+  env.MoveViewRightStop = function() cam.spin = false end
+  env.DoEmote = function(token) client.emotes[#client.emotes + 1] = token end
+  env.GetUnitSpeed = function() return client.speed or 0 end
+  -- the game's fonts made by an addon (CreateFont) and set on a line of text (SetFont)
+  env.CreateFont = function(fname)
+    local fo = { _font = fname }
+    function fo.SetFont(self, path, size, flags) self._fontFile, self._fontSize, self._fontFlags = path, size, flags return true end
+    function fo.GetFont(self) return self._fontFile, self._fontSize, self._fontFlags end
+    function fo.SetTextColor(self, r, g, b) self._color = { r, g, b, 1 } end
+    function fo.SetShadowColor() end
+    function fo.SetShadowOffset() end
+    function fo.SetSpacing(self, s) self._spacing = s end
+    if fname then env[fname] = fo end
+    return fo
+  end
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
     PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
   env.TOOLTIP_DEFAULT_BACKGROUND_COLOR = { r = 0, g = 0, b = 0 }
@@ -1135,6 +1300,131 @@ function FakeGame.newClient(o)
     env.MailFrame:Hide()
     client.fire("MAIL_CLOSED")
   end
+
+  -- Gear on the cursor, as the game moves it (the character panel's drag and drop). The cursor holds a bag's item
+  -- (PickupContainerItem, the bag's own doing: { bag, slot, id, count }) or a worn one (PickupInventoryItem with
+  -- nothing held: { inv, id, enchant }); nothing moves until it's put down, and ClearCursor sends it back.
+  -- EquipCursorItem(slot), or PickupInventoryItem(slot) with an item held, puts it on: what was worn there goes where
+  -- the held item came from (two worn items change places); a two-hander sends the off hand to the bags, an off-hand
+  -- item the two-hander. AutoEquipCursorItem puts it in the first slot it goes in (an empty one first).
+  -- PutItemInBackpack and PutItemInBag(the bag's inventory slot, 20 to 23) put a held worn item in that bag's first
+  -- empty slot (bag slots may be false: empty). What can't be done stays held and the game says why
+  -- (client.errors, UI_ERROR_MESSAGE): an item where it doesn't go, a one-hander in the off hand without opts.dualWield,
+  -- armour in a fight (only the weapon slots, 16 to 18, change in one), a full bag. CursorCanGoInSlot (the game's own
+  -- judgement) is left out unless opts.cursorCanGo(cursor, slot) says what it answers.
+  local FITS = { INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_BODY = { 4 },
+    INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 },
+    INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 },
+    INVTYPE_CLOAK = { 15 }, INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 },
+    INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 },
+    INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_TABARD = { 19 } }
+  local WEAPON = { [16] = true, [17] = true, [18] = true }
+  local function equipOf(id) local it = item(id) return it and it.equip or "" end
+  local function goesIn(id, slot)
+    local e = equipOf(id)
+    if slot == 17 and (e == "INVTYPE_WEAPON" or e == "INVTYPE_WEAPONOFFHAND") and not o.dualWield then return false end
+    for _, s in ipairs(FITS[e] or {}) do if s == slot then return true end end
+    return false
+  end
+  client.errors = {}
+  local function refuse(msg)
+    client.errors[#client.errors + 1] = msg
+    client.fire("UI_ERROR_MESSAGE", 0, msg)
+  end
+  local function gear() o.equipped = o.equipped or {} return o.equipped end
+  local function bagSize(bag) local b = o.bags and o.bags[bag] return b and #b or 0 end
+  local function emptyIn(bag)
+    for s = 1, bagSize(bag) do if not o.bags[bag][s] then return s end end
+  end
+  local function emptyBagSlot()
+    for bag = 0, 4 do
+      local s = emptyIn(bag)
+      if s then return bag, s end
+    end
+  end
+  local function moved(slots)
+    for _, s in ipairs(slots) do client.fire("PLAYER_EQUIPMENT_CHANGED", s, gear()[s] ~= nil) end
+    client.fire("BAG_UPDATE", 0)
+    client.fire("BAG_UPDATE_DELAYED")
+  end
+  local function putOn(slot)
+    local c = client.cursor
+    if not c then return end
+    slot = tonumber(slot) or 0
+    if not goesIn(c.id, slot) then refuse("That item doesn't go in that slot.") return end
+    if client.combat and not (WEAPON[slot] and (not c.inv or WEAPON[c.inv])) then
+      refuse("You can't do that while in combat.")
+      return
+    end
+    local g = gear()
+    local old = g[slot]
+    if c.inv then
+      if c.inv ~= slot then
+        if old and not goesIn(old[1], c.inv) then refuse("That item doesn't go in that slot.") return end
+        g[slot], g[c.inv] = g[c.inv], old
+        moved({ slot, c.inv })
+      end
+      client.cursor = nil
+      return
+    end
+    local extra -- a two-hander takes the off hand off; an off-hand item, the two-hander
+    if equipOf(c.id) == "INVTYPE_2HWEAPON" and g[17] then extra = 17
+    elseif slot == 17 and g[16] and equipOf(g[16][1]) == "INVTYPE_2HWEAPON" then extra = 16 end
+    if extra then
+      local bag, s = emptyBagSlot()
+      if not bag then refuse("Inventory is full.") return end
+      o.bags[bag][s] = { id = g[extra][1], count = 1, enchant = g[extra][2] }
+      g[extra] = nil
+    end
+    local held = o.bags[c.bag][c.slot]
+    g[slot] = { held.id, held.enchant }
+    o.bags[c.bag][c.slot] = old and { id = old[1], count = 1, enchant = old[2] } or false
+    client.cursor = nil
+    moved(extra and { slot, extra } or { slot })
+  end
+  env.EquipCursorItem = putOn
+  env.AutoEquipCursorItem = function()
+    local c = client.cursor
+    if not c then return end
+    local fits = {}
+    for _, s in ipairs(FITS[equipOf(c.id)] or {}) do if goesIn(c.id, s) then fits[#fits + 1] = s end end
+    for _, s in ipairs(fits) do if not gear()[s] then return putOn(s) end end
+    if fits[1] then return putOn(fits[1]) end
+    refuse("You can't equip that.")
+  end
+  env.PickupInventoryItem = function(slot)
+    if client.cursor then return putOn(slot) end
+    slot = tonumber(slot) or 0
+    local e = gear()[slot]
+    if e then client.cursor = { inv = slot, id = e[1], enchant = e[2] } end
+  end
+  local function putInBag(bag)
+    local c = client.cursor
+    if not (c and c.inv) then return end -- a bag's own item onto a bag: not needed here
+    if client.combat and not WEAPON[c.inv] then refuse("You can't do that while in combat.") return end
+    local s = emptyIn(bag)
+    if not s then refuse("That bag is full.") return end
+    o.bags[bag][s] = { id = c.id, count = 1, enchant = c.enchant }
+    gear()[c.inv] = nil
+    client.cursor = nil
+    moved({ c.inv })
+  end
+  env.PutItemInBackpack = function() putInBag(0) end
+  env.PutItemInBag = function(invSlot) putInBag((tonumber(invSlot) or 0) - 19) end
+  env.C_Container.ContainerIDToInventoryID = function(bag) return 19 + bag end
+  env.C_Container.GetContainerNumFreeSlots = function(bag)
+    local n = 0
+    for s = 1, bagSize(bag) do if not o.bags[bag][s] then n = n + 1 end end
+    return n, 0
+  end
+  env.GetCursorInfo = function()
+    local c = client.cursor
+    if c then return "item", c.id, itemLink(c.id) end
+  end
+  env.CursorHasItem = function() return client.cursor ~= nil end
+  env.CanDualWield = function() return o.dualWield and true or false end
+  env.UnitAffectingCombat = function(unit) return unit == "player" and client.combat and true or false end
+  if o.cursorCanGo then env.CursorCanGoInSlot = function(slot) return o.cursorCanGo(client.cursor, slot) end end
   client.editBox = function(text, chatType, attrs)
     local e = gameFrame(mock("EditBox"), true)
     e._text = text
@@ -1240,13 +1530,14 @@ local function resolve(client, f, depth)
         local size = explicit or intrinsic() or 0
         return a[2] - a[1] * size, size
       end
+      local font = isText and client.measureFont(f) or nil
       l, w = axis(xs, f._w, function()
-        if isText then return (client.measure(f._text or "", f._font, nil, f._spacing)) end
+        if isText then return (client.measure(f._text or "", font, nil, f._spacing)) end
       end)
       b, h = axis(ys, f._h, function()
         if isText then
           local wrapW = f._wrap ~= false and (f._w or w) and w or nil -- a line that's cut short is one line tall
-          local _, th = client.measure(f._text or "", f._font, wrapW, f._spacing)
+          local _, th = client.measure(f._text or "", font, wrapW, f._spacing)
           return th
         end
       end)

@@ -162,6 +162,18 @@ One press says an in-character line for a situation, in your character's own voi
 - **As written:** RP lines go out exactly as written, never through your accent (they're in voice already), straight from the click, key or macro: the game lets an addon `/say` outside instances only from one. Never through the game's chat box.
 - **Personal:** your lines are yours, never shared with the guild. Restore built-in puts back your voice's lines. The built-in lines are plain tables, easy to edit: the voices' shared lines in `RpVoiceLines.lua`, each class's set in `RpClasses.lua` (its format is at the top), and race flair in `RpRaceLines.lua`. The race words are in `RpVoices.lua`.
 
+## Character panel
+
+Your character on one readable page, in its own clear fonts. Open it with `/ff char`, a key (Key Bindings > Fantasy Force > Character panel), the class icon in the window's header, or beside the game's character window: `/ff char auto on` (or the chest icon in the panel's header). Escape closes it.
+
+- **Gear:** each slot's item in its rarity's colour and its enchant in green. Hover for the game's own tooltip; shift-click to link it. Two views, switched by the icon in the panel's header and kept for each character: around your hero (the slots where the game's character window has them, the shirt and tabard too; the first) or a list with item levels.
+- **Swapping gear:** drag an item from your bags onto its slot (or onto your hero) to wear it; the slots it can go in light up while you hold it. Drag a slot to your bags, or right-click it, to take it off. In a fight only weapons change, as in the game.
+- **Enchants:** a chevron on each slot Enchanting can reach on Forever today (necklace, back, chest, wrists, hands, feet, weapons, shield or off-hand), amber with "No enchant" when one's missing. Hover it for the best enchants there for your class and role: what each gives, where its formula comes from, and who in the guild can make it; click to keep it open, then Request opens the Crafting tab's request with that enchant picked.
+- **Best stats:** your class's best stats for your role, numbered in order, each with its value and one plain line on what it does; then the others that count, and what does little for you, faded. A class with more than one role picks the role there; it starts on the one your spec and roles say.
+- **Hero page:** your character, full length, in 3D: drag to turn it (it turns back to face you), the wheel to come closer. Your race picks the landscape behind you, your spec (the talent tree with the most points) the light and effects, and your RP voice the mood and the line under your name. The small icon switches the pose (Ready, Casting, Battle roar, Idle), kept per character.
+- **Hero View** (the eye icon, out of a fight): the interface hides and the camera turns to face you, framed whole and turning slowly, and you salute, flex or roar for your pose. A click, Escape, moving or a fight brings everything back as it was (the camera comes back from the game's saved view 5, which Hero View uses).
+- Nothing of the game's is changed: its character window is only read (open or not).
+
 ## Names
 
 On WoW Forever characters have a first and a last name, and the guild roster, chat and whispers use both ("Azujin Rimetusk"). Everything the addon records and shares uses the full name: the saved file's characters, mains, roles, requests and banks, and what goes over the guild channel. The game's own name functions may give the first name alone, so the addon takes the full name from the first one that gives it, else from the guild roster (the online member with your first name, class and level), and remembers it per character; until it's known, nothing is shared. Records an older version kept under a first name alone move to the full name at login (yours) or when the roster comes (a guildmate's, when only one member has that first name). The site's import matches names case-insensitively, as full names.
@@ -288,6 +300,7 @@ To try the window without the game, `npm run addon-preview` (in the repo) builds
 - `/ff loot rare` records rare (blue) raid loot too; `/ff loot epic` returns to epic only.
 - `/ff minimap off|on` hides or shows the minimap button.
 - `/ff scale` puts the window back to its usual size (the grip in its bottom right corner scales it).
+- `/ff char` opens or closes the character panel; `/ff char auto on|off` opens it with the game's character window.
 - `/ff reset` clears everything recorded, and what guildmates shared. It asks first: press Confirm, or type `/ff reset` again within a minute.
 - `/accent` turns your accent on or off; `/accent status`, `/accent help`, `/accent <name>`, `/accent light|thick`, `/accent chat <type> on|off`, and `/troll ...`: see Accents above.
 - `/rp` shows or hides the RP lines icon (`/rp show`, `/rp hide`); `/rp <situation>` says a random line (`/rp mage`, `/rp water`; with Shift held, to `/say`; with Alt held, the emote only); `/rp <situation> <n>` its nth line; a fly-out spell by name too (`/rp thunderbluff`); `/rp list` names your situations; `/rp edit` opens the editor; `/rp voice` opens the voice wizard; `/rp restore` puts the built-in lines back (it asks first); `/rp help` lists these. `/rplines` is the same. See RP lines above.
