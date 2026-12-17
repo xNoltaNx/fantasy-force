@@ -153,3 +153,93 @@ FakeGame.click(G, tab)
 check(shown(p) and not shown(tab), "and does")
 local _, _, _, h2 = FakeGame.rect(G, p)
 check(h2 == p.hBefore, "the same size: " .. h2)
+
+-- ----------------------------------------------------- Alt-click any item --
+-- At the mailbox, Alt-click an item in your bags: a small picker opens by it, in the game's dialog look.
+local bagButton = function(i) return G.bagButtons[i] end
+G.openBags()
+local function picker() return TG.picker and TG.picker:IsShown() and TG.picker or nil end
+G.mouseClick(bagButton(1), "LeftButton", false)
+check(not picker(), "a plain click is the game's own")
+G.altClick(G.env.MailFrame)
+check(not picker(), "Alt-clicking something else opens nothing")
+G.altClick(bagButton(1)) -- Runecloth, 20 of it in this slot (30 in the bags)
+local pk = picker()
+check(pk, "Alt-click opens the picker")
+do
+  local bl, bb, bw, bh = FakeGame.rect(G, bagButton(1))
+  local l, b, w, h = FakeGame.rect(G, pk)
+  check(l + w <= bl + 2 and l + w >= bl - 24 and b <= bb + bh and b + h >= bb, "by the item, at its left: "
+    .. (l + w) .. " / " .. bl .. ", " .. b .. "-" .. (b + h) .. " / " .. bb)
+end
+check(pk.item == 14047 and tostring(pk.itemName:GetText()):find("Runecloth", 1, true), "about Runecloth")
+-- who asked for it first, marked; their name filled in, and as many as they still want
+local first = pk.list[1]
+check(first:IsShown() and first.name == "Azujin Rimetusk" and first.tag:GetText() == "asked 20", "Azujin first, marked: "
+  .. tostring(first.name) .. " " .. tostring(first.tag:GetText()))
+check(pk.nameBox:GetText() == "Azujin Rimetusk", "his name filled in: " .. tostring(pk.nameBox:GetText()))
+check(pk.countBox:GetText() == "20", "20, as he asked: " .. tostring(pk.countBox:GetText()))
+-- names fill in as you type
+pk.nameBox:Type("mi")
+check(pk.list[1].name == "Mira Dawnfeather" and pk.list[2].name == "Miro Stonehide", "typing narrows the names: "
+  .. tostring(pk.list[1].name) .. ", " .. tostring(pk.list[2].name))
+pk.nameBox._scripts.OnEnterPressed(pk.nameBox)
+check(pk.nameBox:GetText() == "Mira Dawnfeather", "Enter takes the first: " .. tostring(pk.nameBox:GetText()))
+-- the count: the arrows, or typed
+FakeGame.click(G, pk.minus)
+check(pk.countBox:GetText() == "19", "the left arrow takes one off: " .. tostring(pk.countBox:GetText()))
+pk.countBox:Type("50")
+FakeGame.update(G, 0.1)
+check(pk.countBox:GetText() == "30", "never more than the bags hold: " .. tostring(pk.countBox:GetText()))
+pk.countBox:Type("5")
+-- Send: mailed with a short note, counted as on its way, the picker gone
+local sent0 = #G.mail.sent
+FakeGame.click(G, pk.send)
+run(2)
+local m = G.mail.sent[#G.mail.sent]
+check(#G.mail.sent == sent0 + 1 and m.to == "Mira Dawnfeather", "mailed to Mira: " .. FakeGame.serialize(m))
+check(#m.items == 1 and m.items[1].id == 14047 and m.items[1].count == 5, "5 Runecloth in it: " .. FakeGame.serialize(m.items))
+check(m.body:find("5 Runecloth: a gift", 1, true) and m.body:find("From Grukka Bonesaw", 1, true), "with a short note: " .. m.body)
+check(TG.onWay("Mira Dawnfeather", 14047) == 5, "counted as on its way")
+check(not picker(), "and the picker closes")
+check(said(G, "sent Mira Dawnfeather 5"), "the chat says it went")
+-- again, to the one who asked, as it opens: Send at once
+G.altClick(bagButton(1))
+pk = picker()
+check(pk and pk.nameBox:GetText() == "Azujin Rimetusk" and pk.countBox:GetText() == "20", "Azujin and 20 again")
+FakeGame.click(G, pk.send)
+run(2)
+m = G.mail.sent[#G.mail.sent]
+local total = 0
+for _, it in ipairs(m.items) do if it.id == 14047 then total = total + it.count end end
+check(m.to == "Azujin Rimetusk" and total == 20 and m.body:find("20 Runecloth: your Tailoring ask", 1, true),
+  "mailed to Azujin (20 in all, from two stacks), for his ask: " .. FakeGame.serialize(m))
+check(TG.onWay("Azujin Rimetusk", 14047) == 20, "on its way to him")
+check(not rowFor("Azujin Rimetusk"), "so Tithes to send has nothing left for him")
+-- a reagent two want: the one who asked first, then raid supplies, both marked
+G.altClick(bagButton(3)) -- Golden Sansam
+pk = picker()
+check(pk.list[1].name == "Mira Dawnfeather" and pk.list[1].tag:GetText() == "asked 10", "Mira asked: "
+  .. tostring(pk.list[1].name) .. " " .. tostring(pk.list[1].tag:GetText()))
+check(pk.list[2].name == "Vexa Brewmoor" and tostring(pk.list[2].tag:GetText()):find("raid supplies", 1, true),
+  "Vexa for raid supplies: " .. tostring(pk.list[2].name) .. " " .. tostring(pk.list[2].tag:GetText()))
+-- someone not in the guild: said, nothing sent
+pk.nameBox:Type("Nobody Atall")
+sent0 = #G.mail.sent
+FakeGame.click(G, pk.send)
+run(2)
+check(#G.mail.sent == sent0 and tostring(pk.status:GetText()):find("guild", 1, true), "not in the guild: "
+  .. tostring(pk.status:GetText()))
+-- its X, and the mailbox closing, put it away
+FakeGame.click(G, pk.close)
+check(not picker(), "its X closes it")
+G.altClick(bagButton(5))
+check(picker(), "open again")
+G.closeMail()
+check(not picker(), "the mailbox closing closes it")
+G.altClick(bagButton(5))
+check(not picker(), "and away from the mailbox, Alt-click is the game's own")
+
+-- ------------------------------------------------------------ no taint --
+local t = FakeGame.tainted(G)
+check(#t == 0, "nothing tainting: " .. table.concat(t, ", "))
