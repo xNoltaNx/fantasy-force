@@ -573,6 +573,7 @@ local function first(name) return str(name):match("^(%S+)") or str(name) end
 -- Asks the crafter to make it, with your mats (ns.ff.requestFrom, so they alone get the pop-up); the tracker shows
 -- the answer.
 function M.ask(t)
+  x.hideTooltip() -- (the button's: it goes with the answer)
   local who = M.crafterFor(t)
   if not who then
     M.results[t.key] = { text = "Nobody else in the guild can make it.", bad = true }
@@ -615,6 +616,12 @@ function M.specs(v)
   if v.on then out[#out + 1] = { kind = "for", text = "For " .. v.on, color = "Normal" } end
   out[#out + 1] = M.status(v)
   local res = M.results[v.t.key]
+  -- an ask of the guild bank is news until that reagent is in hand
+  for _, r in ipairs(v.lines) do
+    if res and res.item == r.item and r.done then
+      M.results[v.t.key], res = nil, nil
+    end
+  end
   if res then out[#out + 1] = { kind = "result", text = res.text, color = res.bad and "Failed" or "Normal" } end
   for _, r in ipairs(v.lines) do
     local text = string.format(type(PROFESSIONS_TRACKER_REAGENT_FORMAT) == "string" and PROFESSIONS_TRACKER_REAGENT_FORMAT or "%s %s",
@@ -771,6 +778,7 @@ end
 
 -- A small question by the tracker, in the addon's pop-up: a title, an icon and a line, and OK or Cancel.
 function M.offer(anchor, title, icon, text, color, okLabel, onOk)
+  x.hideTooltip()
   local p = M.pop
   if not p then
     p = ui.popup(UIParent, 220, 84)
@@ -797,7 +805,8 @@ function M.offer(anchor, title, icon, text, color, okLabel, onOk)
   p:Show()
 end
 
--- Hovering a line: it lights, as the game's do; a reagent's tooltip says what you have and where to get the rest.
+-- Hovering a line: it lights, as the game's do; a reagent's tooltip says what you have and where to get the rest,
+-- beside the tracker on its left (above the line, clear of the tracker's other lines).
 function M.enterLine(l)
   local spec = l.spec
   if not spec then return end
@@ -809,14 +818,14 @@ function M.enterLine(l)
     -- the gear it's for: its own tooltip
     local id = spec.kind == "for" and (tonumber(l.block.view.t.on) or tonumber(str(l.block.view.t.on):match("|Hitem:(%d+)")))
     if id then
-      tt:SetOwner(l, "ANCHOR_LEFT")
+      tt:SetOwner(l, "ANCHOR_LEFT", -(M.INDENT + 8), 0)
       try(tt.SetItemByID, tt, id)
       tt:Show()
     end
     return
   end
   local r = spec.r
-  tt:SetOwner(l, "ANCHOR_LEFT")
+  tt:SetOwner(l, "ANCHOR_LEFT", -(M.INDENT + 8), 0)
   local cr, cg, cb = 1, 1, 1
   if r.item then cr, cg, cb = x.itemQualityColor(r.item) end
   tt:SetText(r.name, cr, cg, cb)
@@ -854,7 +863,7 @@ function M.clickLine(l, button)
   if not n then return end
   M.offer(l, "Ask the guild bank", r.icon, n .. " " .. r.name, { x.itemQualityColor(r.item) }, "Ask", function()
     if not ns.tithe.bankAsk(r.item, n) then return end
-    M.results[t.key] = { text = "Asked the guild bank for " .. n .. " " .. r.name .. "." }
+    M.results[t.key] = { text = "Asked the guild bank for " .. n .. " " .. r.name .. ".", item = r.item }
     M.redraw()
   end)
 end

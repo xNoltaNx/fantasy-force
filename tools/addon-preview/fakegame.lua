@@ -62,7 +62,7 @@ FakeGame.QUALITY_COLORS = {
 -- The quest tracker's (Blizzard_ObjectiveTracker's): a module's header band, its collapse and expand buttons and their
 -- highlight, and the tick on a met objective (sizes as near as known; the game's own come with useSize).
 FakeGame.ATLASES = { ["recipetoast-bg"] = { 312, 89 },
-  ["UI-QuestTracker-Secondary-Objective-Header"] = { 266, 26 },
+  ["ui-questtracker-primary-objective-header"] = { 266, 32 }, ["UI-QuestTracker-Secondary-Objective-Header"] = { 266, 26 },
   ["ui-questtrackerbutton-secondary-collapse"] = { 16, 16 }, ["ui-questtrackerbutton-secondary-expand"] = { 16, 16 },
   ["ui-questtrackerbutton-yellow-highlight"] = { 16, 16 }, ["ui-questtracker-tracker-check"] = { 18, 18 } }
 local FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall", "GameFontHighlightSmall",
@@ -452,7 +452,11 @@ function FakeGame.newClient(o)
   function Frame.SetBackdropBorderColor(f, r, g, b, a) f._backdropBorder = { r, g, b, a or 1 } end
 
   -- tooltips (GameTooltip)
-  function Frame.SetOwner(f, owner, anchor) f._lines, f._colors, f._text, f._owner, f._anchor = {}, {}, "", owner, anchor end
+  -- (x, y: the anchor's offset, right and up, as the game's SetOwner takes them)
+  function Frame.SetOwner(f, owner, anchor, x, y)
+    f._lines, f._colors, f._text, f._owner, f._anchor = {}, {}, "", owner, anchor
+    f._anchorOfs = (x or y) and { tonumber(x) or 0, tonumber(y) or 0 } or nil
+  end
   function Frame.IsOwned(f, owner) return f._shown and f._owner == owner or false end
   function Frame.AddLine(f, text, r, g, b, wrap)
     f._lines[#f._lines + 1] = text

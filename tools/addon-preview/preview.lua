@@ -133,6 +133,42 @@ local function shareGuild()
   end
 end
 
+-- The game's quest tracker, roughly (its own atlases, fonts and colours, from Blizzard_ObjectiveTracker): All
+-- Objectives, the Quests header and two quests, so what the addon puts under it (Mats) is seen where it sits.
+local function dressQuests()
+  local env = client.env
+  local ot = env.ObjectiveTrackerFrame
+  if not ot or ot._dressed then return end
+  ot._dressed = true
+  local C = env.OBJECTIVE_TRACKER_COLOR
+  local function band(atlas, label, top, height, font)
+    local bg = ot:CreateTexture(nil, "BACKGROUND")
+    bg:SetPoint("CENTER", ot, "TOPLEFT", 130, top - height / 2)
+    bg:SetAtlas(atlas, true)
+    local t = ot:CreateFontString(nil, "ARTWORK", font)
+    t:SetPoint("LEFT", ot, "TOPLEFT", 7, top - height / 2)
+    t:SetText(label)
+    local b = ot:CreateTexture(nil, "ARTWORK")
+    b:SetSize(16, 16)
+    b:SetPoint("RIGHT", ot, "TOPRIGHT", -1, top - height / 2)
+    b:SetAtlas("ui-questtrackerbutton-secondary-collapse")
+  end
+  local function line(text, top, color, x)
+    local t = ot:CreateFontString(nil, "ARTWORK", "ObjectiveTrackerLineFont")
+    t:SetPoint("TOPLEFT", ot, "TOPLEFT", x or 20, top)
+    t:SetText(text)
+    t:SetTextColor(color.r, color.g, color.b)
+  end
+  band("ui-questtracker-primary-objective-header", "All Objectives", 0, 32, "ObjectiveTrackerHeaderFont")
+  band("UI-QuestTracker-Secondary-Objective-Header", "Quests", -36, 26, "ObjectiveTrackerHeaderFont")
+  line("Deadwood of the North", -72, C.Header)
+  line("- 6/10 Deadwood Pathfinder slain", -88, C.Normal)
+  line("- 3/10 Deadwood Gardener slain", -104, C.Normal)
+  line("Collection of the Corrupt Water", -124, C.Header)
+  line("- Fill the Empty Cleansing Bowl", -140, C.Normal)
+  client.questTracker(164)
+end
+
 -- settings: race, officer, blocked, data ("full" or "empty"); saved: the SavedVariables of the last
 -- session (a /reload keeps them) or "" for a first start.
 function P.start(race, officer, blocked, data, savedDB, savedChar, openTab, screenW, screenH)
@@ -186,6 +222,7 @@ function P.start(race, officer, blocked, data, savedDB, savedChar, openTab, scre
     client.fire("GUILD_ROSTER_UPDATE")
     shareGuild()
     for _, l in ipairs(world.guildChat) do chatEvent("GUILD", l[1], l[2]) end
+    dressQuests()
   end
   if openTab ~= "" then
     local panel = client.ns.ff and client.ns.ff.panel
@@ -243,7 +280,7 @@ function P.snapshot()
         lines[i] = { text = text, r = c[1], g = c[2], b = c[3], wrap = c[4] }
       end
       tooltip = { title = f._text or "", color = color(f._textColor), lines = lines, anchor = f._anchor or "ANCHOR_RIGHT",
-        owner = ol and { ol, H - (ob + oh), ow, oh } or nil }
+        owner = ol and { ol, H - (ob + oh), ow, oh } or nil, ofs = f._anchorOfs }
     else
       local l, b, w, h = FakeGame.rect(client, f)
       if f._scripts.OnUpdate and f:IsVisible() then anyUpdate = true end
@@ -431,6 +468,49 @@ function P.ask()
     name = not (pick.r.id or pick.r.item) and pick.r.name or nil, qty = ({ 10, 1, 5, 2 })[(asked - 1) % 4 + 1],
     mats = asked % 2 == 1, note = notes[(asked - 1) % #notes + 1], state = "open", created = now, updated = now }
   deliver("Q", id, now, S.encodeCraftRequest(id, r), who[1])
+end
+
+-- A crafter answers the player's newest open craft request, as their addon would over the guild channel: "claimed"
+-- (they take it) or "done" (they made it).
+function P.answer(state)
+  local S, db, now = client.ns.Sync, client.env.FantasyForceDB, HOST_time()
+  local best, bestId
+  for id, r in pairs(type(db) == "table" and db.requests or {}) do
+    if r.asker == world.player.name and S.requestActive(r, now) and (not best or r.created > best.created) then
+      best, bestId = r, id
+    end
+  end
+  if not best then return end
+  local who = best.claimer or best.to or "Pip Ashwhistle"
+  local r = copy(best)
+  r.state, r.claimer, r.updated = state, who, math.max(now, (best.updated or 0) + 1)
+  deliver("Q", bestId, r.updated, S.encodeCraftRequest(bestId, r), who)
+end
+
+-- Looting: count of an item goes into the backpack (onto its stack, else a free slot), with the game's chat line
+-- ("You receive loot: [Large Brilliant Shard]x2.") and its bag events.
+function P.loot(id, count)
+  id, count = tonumber(id), math.floor(tonumber(count) or 1)
+  if not id then return end
+  id = math.floor(id)
+  local o = client.opts
+  o.bags = o.bags or {}
+  o.bags[0] = o.bags[0] or {}
+  local bag, put = o.bags[0], false
+  for _, s in ipairs(bag) do
+    if s and s.id == id then s.count, put = s.count + count, true break end
+  end
+  if not put then
+    for i = 1, math.max(16, #bag + 1) do
+      if not bag[i] then bag[i] = { id = id, count = count } break end
+    end
+  end
+  local link = client.itemLink(id) or ("[item " .. id .. "]")
+  chatOut[#chatOut + 1] = { text = "You receive loot: " .. link .. (count > 1 and ("x" .. count) or "") .. ".",
+    r = 0, g = 0.67, b = 0 }
+  if client.env.ContainerFrame1:IsShown() then client.drawBags() end
+  client.fire("BAG_UPDATE", 0)
+  client.fire("BAG_UPDATE_DELAYED")
 end
 
 -- The mailbox, opened (or closed): the game's mail window stands in as a plain box with its title, so what the addon

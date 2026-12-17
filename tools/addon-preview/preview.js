@@ -21,6 +21,8 @@
     GameFontNormalSmall: [10, '#ffd100'], GameFontHighlightSmall: [10, '#ffffff'], GameFontDisableSmall: [10, '#808080'],
     GameFontNormalLarge: [16, '#ffd100'], GameFontHighlightLarge: [16, '#ffffff'], ChatFontNormal: [14, '#ffffff', true],
     NumberFontNormal: [13, '#ffffff', true], NumberFontNormalSmall: [11, '#ffffff', true],
+    // the quest tracker's (Blizzard_ObjectiveTrackerFonts.xml: 12 and 14, the header in the game's gold)
+    ObjectiveTrackerLineFont: [12, '#cccccc'], ObjectiveTrackerHeaderFont: [14, '#ffd100'],
   };
   const fontOf = (name) => FONTS[name] || FONTS.GameFontNormal;
   const fontCss = (name) => { const f = fontOf(name); return `${f[0]}px ${f[2] ? CHATFONT : FRIZ}`; };
@@ -82,7 +84,19 @@
     'interface\\questframe\\ui-questtitlehighlight': svg('<defs><linearGradient id="q" x1="0" x2="1"><stop offset="0" stop-color="#d8e4ff" stop-opacity="0"/><stop offset=".2" stop-color="#d8e4ff" stop-opacity=".38"/><stop offset=".8" stop-color="#d8e4ff" stop-opacity=".38"/><stop offset="1" stop-color="#d8e4ff" stop-opacity="0"/></linearGradient></defs><rect width="32" height="32" fill="url(#q)"/>', '0 0 32 32" preserveAspectRatio="none'),
   };
   // Lookalikes for the game's atlas pieces the addon names (FakeGame.ATLASES).
+  // The quest tracker's header bands: a dark bar behind the name, soft at its ends, a thin warm line along its foot
+  // (the primary one, behind All Objectives, a little taller and brighter).
+  const trackerBand = (h, lit) => svg(`<defs><linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".15"/><stop offset=".04" stop-color="#000" stop-opacity="${lit ? '.7' : '.6'}"/><stop offset=".7" stop-color="#000" stop-opacity="${lit ? '.55' : '.4'}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><linearGradient id="l" x1="0" x2="1"><stop offset="0" stop-color="#c8a050" stop-opacity="0"/><stop offset=".08" stop-color="#c8a050" stop-opacity="${lit ? '.9' : '.6'}"/><stop offset=".75" stop-color="#c8a050" stop-opacity="${lit ? '.6' : '.35'}"/><stop offset="1" stop-color="#c8a050" stop-opacity="0"/></linearGradient></defs><rect x="0" y="2" width="266" height="${h - 5}" rx="3" fill="url(#b)"/><rect x="0" y="${h - 3}" width="266" height="1.4" fill="url(#l)"/>`, `0 0 266 ${h}" preserveAspectRatio="none`);
+  // its small collapse and expand buttons: a dark square in a gold rim, a gold bar (and cross bar)
+  const trackerButton = (plus) => svg(`<rect x="1.5" y="1.5" width="13" height="13" rx="2.5" fill="#1d150b" stroke="#b8933f" stroke-width="1.4"/><path d="M4.8 8h6.4${plus ? 'M8 4.8v6.4' : ''}" stroke="#ffd100" stroke-width="1.8" stroke-linecap="round"/>`, '0 0 16 16');
   const ATLAS = {
+    'ui-questtracker-primary-objective-header': trackerBand(32, true),
+    'UI-QuestTracker-Secondary-Objective-Header': trackerBand(26, false),
+    'ui-questtrackerbutton-secondary-collapse': trackerButton(false),
+    'ui-questtrackerbutton-secondary-expand': trackerButton(true),
+    'ui-questtrackerbutton-yellow-highlight': svg('<rect x="1" y="1" width="14" height="14" rx="3" fill="#ffd100" fill-opacity=".35" stroke="#ffe680" stroke-width="1.2"/>', '0 0 16 16'),
+    // the tick on a met objective: a gold check with a dark edge
+    'ui-questtracker-tracker-check': svg('<path d="M3.5 9.2l3.4 3.4L13 4.6" fill="none" stroke="#2a1d00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 9.2l3.4 3.4L13 4.6" fill="none" stroke="#ffd100" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>', '0 0 16 16'),
     // the crafting toast's plate ("New recipe learned"): a dark banner in gold trim with a round socket on its left,
     // open in the middle for the icon drawn beneath it
     'recipetoast-bg': svg('<defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d2c18"/><stop offset=".45" stop-color="#1b1209"/><stop offset="1" stop-color="#2b1e10"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".28" stop-color="#d9b25a"/><stop offset=".55" stop-color="#7a5a22"/><stop offset=".8" stop-color="#d8b25a"/><stop offset="1" stop-color="#5e4718"/></linearGradient><mask id="h"><rect width="312" height="89" fill="#fff"/><circle cx="50" cy="44.5" r="30.5" fill="#000"/></mask></defs><g mask="url(#h)"><rect x="34" y="11" width="266" height="67" rx="9" fill="url(#p)" stroke="#120d05" stroke-width="4"/><rect x="34" y="11" width="266" height="67" rx="9" fill="none" stroke="url(#g)" stroke-width="2.2"/><rect x="39" y="16" width="256" height="57" rx="6" fill="none" stroke="#8d6e2e" stroke-opacity=".55" stroke-width="1"/><circle cx="50" cy="44.5" r="38" fill="#140d06" stroke="#120d05" stroke-width="4"/><circle cx="50" cy="44.5" r="35" fill="none" stroke="url(#g)" stroke-width="5"/><circle cx="50" cy="44.5" r="31.6" fill="none" stroke="#2a1e08" stroke-width="1.4"/></g>', '0 0 312 89'),
@@ -438,6 +452,8 @@
     if (t.anchor === 'ANCHOR_TOP') { x = o[0] + o[2] / 2 - w / 2; y = o[1] - h - 4; }
     else if (t.anchor === 'ANCHOR_LEFT') { x = o[0] - w; y = o[1] - h; }
     else { x = o[0] + o[2]; y = o[1] - h; }
+    // SetOwner's offset: right and up
+    if (t.ofs) { x += t.ofs[0]; y -= t.ofs[1]; }
     x = Math.max(4, Math.min(SCREEN_W - w - 4, x));
     y = Math.max(4, Math.min(SCREEN_H - h - 4, y));
     tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
