@@ -179,10 +179,53 @@ function M.onText(on)
   return s ~= "" and s or nil
 end
 
+-- Who Ask asks: the crafter it was tracked for, else the guild's best maker (online first, then one with an alt
+-- online, then skill), never this account's own characters. Nil, and whether one of yours can make it, when nobody
+-- else can.
+function M.crafterFor(t)
+  local chars = x.initDB().characters
+  if t.crafter and not chars[t.crafter] then return t.crafter end
+  local e = M.crafts().byKey[t.key]
+  if not (e and craftsWindow) then return nil, false end
+  local yours = false
+  for _, c in ipairs(craftsWindow.who(e, x.onlineNames(), M.crafts().groups or {})) do
+    if not chars[c.name] then return c.name end
+    yours = true
+  end
+  return nil, yours
+end
+
+-- A request made for it (by Ask, or by the guild window's Request) is followed: made (done), the craft drops off the
+-- list; cancelled or run out, it's forgotten and the craft can be asked for again.
+function M.settle()
+  local list, reqs = M.data().list, x.initDB().requests
+  local Sync, me, now = ns.Sync, readName(), time()
+  for i = #list, 1, -1 do
+    local t = list[i]
+    if type(t) ~= "table" then
+      table.remove(list, i)
+    else
+      local id = t.request or Sync.craftRequestId(me, t.key)
+      local r = reqs[id]
+      if t.request and type(r) == "table" and r.state == "done" then
+        table.remove(list, i)
+        M.results[t.key] = nil
+      elseif Sync.requestActive(r, now) and asks.mine(r) then
+        t.request = id
+      else
+        t.request = nil
+      end
+    end
+  end
+end
+M.results = {} -- [key] = { text, bad }: what the craft's last action (Ask, asking the bank) answered
+
 -- One tracked craft as the tracker shows it: { t, name, on, ready (everything in hand), lines = { { item, name, icon,
--- have, bags, bank, need, done } } }.
+-- have, bags, bank, need, done } }, request (its open request), crafter (who Ask asks), yours (only you can make it) }.
 function M.view(t)
   local v = { t = t, name = str(t.name), on = M.onText(t.on), lines = {}, ready = true }
+  v.request = t.request and x.initDB().requests[t.request] or nil
+  v.crafter, v.yours = M.crafterFor(t)
   local times = M.craftsFor(t)
   for _, g in ipairs(type(t.reagents) == "table" and t.reagents or {}) do
     local need = num(g.count, 1) * times
@@ -427,23 +470,93 @@ function M.fillLine(l, spec)
   else
     l.icon:Hide()
   end
-  local right = l.ask and l.ask:IsShown() and (num(try(l.ask.GetWidth, l.ask), 0) + 4) or 0
-  l.text:ClearAllPoints()
-  l.text:SetPoint("TOPLEFT", l, "TOPLEFT", tx, 0)
+  -- a button on its right (Ask): the game's red button, its label's width
+  local btn = spec.button
+  if btn and not l.ask then
+    l.ask = x.newFrame("Button", nil, l, "UIPanelButtonTemplate")
+    if l.ask then
+      l.ask:SetHeight(20)
+      l.ask:SetScript("OnClick", function(self) if self.spec and self.spec.onClick then pcall(self.spec.onClick) end end)
+      ui.tip(l.ask, function() return l.ask.spec and l.ask.spec.label end, function() return l.ask.spec and l.ask.spec.tip end)
+    end
+  end
+  local right = 0
+  if l.ask then
+    if btn then
+      l.ask.spec = btn
+      l.ask:SetText(btn.label)
+      local fs = l.ask.Text or try(l.ask.GetFontString, l.ask)
+      l.ask:SetWidth(math.max(56, num(fs and try(fs.GetStringWidth, fs), 40) + 24))
+      l.ask:ClearAllPoints()
+      l.ask:SetPoint("TOPRIGHT", l, "TOPRIGHT", 0, 0)
+      l.ask:Show()
+      right = num(try(l.ask.GetWidth, l.ask), 56) + 4
+    else
+      l.ask:Hide()
+    end
+  end
   l.text:SetWidth(width - tx - right)
   l.text:SetText(spec.text or "")
   l.text:SetTextColor(M.color(l.hot and spec.hot or spec.color or "Normal"))
-  local h = math.max(12, num(try(l.text.GetStringHeight, l.text), 12))
-  if l.ask and l.ask:IsShown() then h = math.max(h, num(try(l.ask.GetHeight, l.ask), 18)) end
+  local th = math.max(12, num(try(l.text.GetStringHeight, l.text), 12))
+  local h = btn and math.max(th, 20) or th
+  -- beside a button, the text level with its label
+  l.text:ClearAllPoints()
+  l.text:SetPoint("TOPLEFT", l, "TOPLEFT", tx, -floor((h - th) / 2))
   l:SetHeight(h)
   l:Show()
   return h
 end
 
--- What each tracked craft shows, as line specs (the status and result lines come in the next part).
+-- A guildmate's first name ("Ask Mira").
+local function first(name) return str(name):match("^(%S+)") or str(name) end
+
+-- Asks the crafter to make it, with your mats (ns.ff.requestFrom, so they alone get the pop-up); the tracker shows
+-- the answer.
+function M.ask(t)
+  local who = M.crafterFor(t)
+  if not who then
+    M.results[t.key] = { text = "Nobody else in the guild can make it.", bad = true }
+    return M.redraw()
+  end
+  local what = t.spell or t.item or t.name
+  local ok, id, why = ff.requestFrom(who, what, { qty = t.qty, mats = true, on = t.on, prof = t.prof,
+    spell = t.spell and true or nil, item = (not t.spell and t.item) and true or nil, quiet = true })
+  if ok then
+    t.request = id
+    M.results[t.key] = nil
+  else
+    M.results[t.key] = { text = str(why), bad = true }
+  end
+  M.redraw()
+end
+
+-- The craft's state, under its name: asked (to whom, or who's making it), or everything in hand with Ask.
+function M.status(v)
+  local r = v.request
+  if type(r) == "table" then
+    if r.state == "claimed" and r.claimer then return { kind = "status", text = r.claimer .. " will make it", color = "Normal" } end
+    local to = r.to and (r.to .. (x.onlineNames()[r.to] and "" or " (offline)")) or "the guild"
+    return { kind = "status", text = "Asked " .. to, color = "Normal" }
+  end
+  if not v.ready then return nil end
+  local spec = { kind = "status", text = "All mats in hand", color = "NormalHighlight" }
+  if v.crafter then
+    spec.button = { label = "Ask " .. first(v.crafter), onClick = function() M.ask(v.t) end,
+      tip = "Ask " .. v.crafter .. " to make it: you have the mats." }
+  elseif v.yours then
+    spec.text = "All mats in hand: you can make it"
+  end
+  return spec
+end
+
+-- What each tracked craft shows, as line specs: what it's for, its state, the last action's answer, its reagents.
 function M.specs(v)
   local out = {}
   if v.on then out[#out + 1] = { kind = "for", text = "For " .. v.on, color = "Normal" } end
+  out[#out + 1] = M.status(v)
+  local res = M.results[v.t.key]
+  if res then out[#out + 1] = { kind = "result", text = res.text, color = res.bad and "Failed" or "Normal" } end
   for _, r in ipairs(v.lines) do
     local text = string.format(type(PROFESSIONS_TRACKER_REAGENT_FORMAT) == "string" and PROFESSIONS_TRACKER_REAGENT_FORMAT or "%s %s",
       string.format(type(PROFESSIONS_TRACKER_REAGENT_COUNT_FORMAT) == "string" and PROFESSIONS_TRACKER_REAGENT_COUNT_FORMAT or "%d/%d",
@@ -456,6 +569,7 @@ end
 
 -- Draws the tracker: hidden with nothing tracked; collapsed, its header alone.
 function M.redraw()
+  M.settle()
   local list = M.data().list
   local f = M.frame
   if #list == 0 then
@@ -499,6 +613,15 @@ function M.redraw()
   f:SetHeight(collapsed and 26 or -y)
   M.place()
   f:Show()
+end
+
+-- Craft requests changed (asked, taken, made, cancelled; ours or arriving from the guild): the tracker follows.
+do
+  local changed = asks.changed
+  asks.changed = function(...)
+    changed(...)
+    pcall(M.redraw)
+  end
 end
 
 -- Bags and bank: the counts follow (the game says once when a batch of bag changes is done).

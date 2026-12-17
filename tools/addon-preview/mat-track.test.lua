@@ -180,3 +180,36 @@ check(done and math.abs(done[1] - 0.6) < 0.01, "done-coloured once there's enoug
 local tick
 for _, r in ipairs(dust.frame._regions) do if r._atlas == "ui-questtracker-tracker-check" and r._shown then tick = r end end
 check(tick, "with the game's tracker tick")
+
+-- ------------------------------------------------------- everything in hand --
+-- Minor Stamina has all it takes: the craft says so, and offers to ask the guild's best maker (Mira, online)
+check(lineWith(G, "All mats in hand"), "everything in hand, said plainly: " .. allText(G))
+local askBtn = lineWith(G, "Ask Mira")
+check(askBtn and askBtn.frame:IsVisible(), "with Ask, for its crafter: " .. allText(G))
+-- Crusader, asked for Mira by name, needs 4 Large Brilliant Shards and 2 Righteous Orbs: nothing yet, so no Ask for it
+local ok2, crus = ff.trackMats(CRUSADER, { on = 12784, crafter = "Mira", prof = "Enchanting" })
+check(ok2 and crus.crafter == "Mira Dawnfeather", "the crafter is kept by their full name: " .. FakeGame.serialize(crus))
+run(1)
+check(lineWith(G, "0/4 Large Brilliant Shard") and lineWith(G, "0/2 Righteous Orb"), "Crusader's lines: " .. allText(G))
+local readies = 0
+for _, l in ipairs(shownLines(G)) do if l.text == "All mats in hand" then readies = readies + 1 end end
+check(readies == 1, "only Minor Stamina is ready: " .. allText(G))
+-- Ask: a request to Mira for three, with the mats, saying what it's for
+FakeGame.click(G, askBtn.frame)
+run(10)
+local id = G.ns.Sync.craftRequestId("Grukka Bonesaw", "Enchanting#s" .. STAMINA)
+local req = G.db().requests[id]
+check(req and req.mats == true and req.to == "Mira Dawnfeather" and req.qty == 3 and req.note == "On Bracers of Valor",
+  "Ask makes the request: mats ready, to Mira, three, for the bracers: " .. FakeGame.serialize(req))
+check(M.db().requests[id] and M.db().requests[id].state == "open", "and it reaches Mira")
+check(lineWith(G, "Asked Mira Dawnfeather") and not lineWith(G, "Ask Mira"), "the tracker says who was asked: " .. allText(G))
+check(ff.isMatsTracked(STAMINA), "asked, it stays tracked")
+-- Mira takes it, then makes it: once made it drops off
+M.ns.ff.asks.set(id, "claimed")
+run(10)
+check(lineWith(G, "Mira Dawnfeather will make it"), "taken: " .. allText(G))
+check(ff.isMatsTracked(STAMINA), "taken, it stays tracked")
+M.ns.ff.asks.set(id, "done")
+run(10)
+check(not ff.isMatsTracked(STAMINA) and not lineWith(G, "Minor Stamina"), "made, it drops off: " .. allText(G))
+check(lineWith(G, "Crusader"), "and the rest stay: " .. allText(G))
