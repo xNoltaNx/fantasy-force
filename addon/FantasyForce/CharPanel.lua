@@ -806,11 +806,11 @@ function C.makeModel(box)
     if button ~= "RightButton" then C.drag = { x = cursorX(), facing = C.facing or C.HERO.facing } end
   end)
   m:SetScript("OnMouseUp", function()
-    if not C.drag and C.cursorItem() then pcall(C.dropOn, nil) return end
+    if not C.drag and C.cursorItem() then C.act(C.dropOn, nil) return end
     C.drag = nil
     C.returnAt = now() + 1.2
   end)
-  m:SetScript("OnReceiveDrag", function() pcall(C.dropOn, nil) end)
+  m:SetScript("OnReceiveDrag", function() C.act(C.dropOn, nil) end)
   m:SetScript("OnMouseWheel", function(_, delta)
     local s = C.heroState()
     s.zoom = math.max(C.HERO.minZoom, math.min(C.HERO.maxZoom, s.zoom - num(delta, 0) * 0.05))
@@ -1149,9 +1149,15 @@ function C.wireSlot(w)
     try(tt.Show, tt)
   end)
   w:SetScript("OnLeave", x.hideTooltip)
-  w:SetScript("OnClick", function(self, button) pcall(C.slotClick, self, button) end)
-  w:SetScript("OnDragStart", function(self) pcall(C.lift, self) end)
-  w:SetScript("OnReceiveDrag", function(self) pcall(C.dropOn, self) end)
+  w:SetScript("OnClick", function(self, button) C.act(C.slotClick, self, button) end)
+  w:SetScript("OnDragStart", function(self) C.act(C.lift, self) end)
+  w:SetScript("OnReceiveDrag", function(self) C.act(C.dropOn, self) end)
+end
+
+-- A press on a slot or the hero, then the highlights redrawn at once for what's held now.
+function C.act(fn, ...)
+  pcall(fn, ...)
+  pcall(C.drawCursor)
 end
 
 -- A list row: the slot's name, the icon, the item's name and enchant, its item level, the chevron at the end.

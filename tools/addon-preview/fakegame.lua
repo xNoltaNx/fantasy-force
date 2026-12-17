@@ -1194,6 +1194,131 @@ function FakeGame.newClient(o)
     env.MailFrame:Hide()
     client.fire("MAIL_CLOSED")
   end
+
+  -- Gear on the cursor, as the game moves it (the character panel's drag and drop). The cursor holds a bag's item
+  -- (PickupContainerItem, the bag's own doing: { bag, slot, id, count }) or a worn one (PickupInventoryItem with
+  -- nothing held: { inv, id, enchant }); nothing moves until it's put down, and ClearCursor sends it back.
+  -- EquipCursorItem(slot), or PickupInventoryItem(slot) with an item held, puts it on: what was worn there goes where
+  -- the held item came from (two worn items change places); a two-hander sends the off hand to the bags, an off-hand
+  -- item the two-hander. AutoEquipCursorItem puts it in the first slot it goes in (an empty one first).
+  -- PutItemInBackpack and PutItemInBag(the bag's inventory slot, 20 to 23) put a held worn item in that bag's first
+  -- empty slot (bag slots may be false: empty). What can't be done stays held and the game says why
+  -- (client.errors, UI_ERROR_MESSAGE): an item where it doesn't go, a one-hander in the off hand without opts.dualWield,
+  -- armour in a fight (only the weapon slots, 16 to 18, change in one), a full bag. CursorCanGoInSlot (the game's own
+  -- judgement) is left out unless opts.cursorCanGo(cursor, slot) says what it answers.
+  local FITS = { INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_BODY = { 4 },
+    INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 },
+    INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 },
+    INVTYPE_CLOAK = { 15 }, INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 },
+    INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 },
+    INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_TABARD = { 19 } }
+  local WEAPON = { [16] = true, [17] = true, [18] = true }
+  local function equipOf(id) local it = item(id) return it and it.equip or "" end
+  local function goesIn(id, slot)
+    local e = equipOf(id)
+    if slot == 17 and (e == "INVTYPE_WEAPON" or e == "INVTYPE_WEAPONOFFHAND") and not o.dualWield then return false end
+    for _, s in ipairs(FITS[e] or {}) do if s == slot then return true end end
+    return false
+  end
+  client.errors = {}
+  local function refuse(msg)
+    client.errors[#client.errors + 1] = msg
+    client.fire("UI_ERROR_MESSAGE", 0, msg)
+  end
+  local function gear() o.equipped = o.equipped or {} return o.equipped end
+  local function bagSize(bag) local b = o.bags and o.bags[bag] return b and #b or 0 end
+  local function emptyIn(bag)
+    for s = 1, bagSize(bag) do if not o.bags[bag][s] then return s end end
+  end
+  local function emptyBagSlot()
+    for bag = 0, 4 do
+      local s = emptyIn(bag)
+      if s then return bag, s end
+    end
+  end
+  local function moved(slots)
+    for _, s in ipairs(slots) do client.fire("PLAYER_EQUIPMENT_CHANGED", s, gear()[s] ~= nil) end
+    client.fire("BAG_UPDATE", 0)
+    client.fire("BAG_UPDATE_DELAYED")
+  end
+  local function putOn(slot)
+    local c = client.cursor
+    if not c then return end
+    slot = tonumber(slot) or 0
+    if not goesIn(c.id, slot) then refuse("That item doesn't go in that slot.") return end
+    if client.combat and not (WEAPON[slot] and (not c.inv or WEAPON[c.inv])) then
+      refuse("You can't do that while in combat.")
+      return
+    end
+    local g = gear()
+    local old = g[slot]
+    if c.inv then
+      if c.inv ~= slot then
+        if old and not goesIn(old[1], c.inv) then refuse("That item doesn't go in that slot.") return end
+        g[slot], g[c.inv] = g[c.inv], old
+        moved({ slot, c.inv })
+      end
+      client.cursor = nil
+      return
+    end
+    local extra -- a two-hander takes the off hand off; an off-hand item, the two-hander
+    if equipOf(c.id) == "INVTYPE_2HWEAPON" and g[17] then extra = 17
+    elseif slot == 17 and g[16] and equipOf(g[16][1]) == "INVTYPE_2HWEAPON" then extra = 16 end
+    if extra then
+      local bag, s = emptyBagSlot()
+      if not bag then refuse("Inventory is full.") return end
+      o.bags[bag][s] = { id = g[extra][1], count = 1, enchant = g[extra][2] }
+      g[extra] = nil
+    end
+    local held = o.bags[c.bag][c.slot]
+    g[slot] = { held.id, held.enchant }
+    o.bags[c.bag][c.slot] = old and { id = old[1], count = 1, enchant = old[2] } or false
+    client.cursor = nil
+    moved(extra and { slot, extra } or { slot })
+  end
+  env.EquipCursorItem = putOn
+  env.AutoEquipCursorItem = function()
+    local c = client.cursor
+    if not c then return end
+    local fits = {}
+    for _, s in ipairs(FITS[equipOf(c.id)] or {}) do if goesIn(c.id, s) then fits[#fits + 1] = s end end
+    for _, s in ipairs(fits) do if not gear()[s] then return putOn(s) end end
+    if fits[1] then return putOn(fits[1]) end
+    refuse("You can't equip that.")
+  end
+  env.PickupInventoryItem = function(slot)
+    if client.cursor then return putOn(slot) end
+    slot = tonumber(slot) or 0
+    local e = gear()[slot]
+    if e then client.cursor = { inv = slot, id = e[1], enchant = e[2] } end
+  end
+  local function putInBag(bag)
+    local c = client.cursor
+    if not (c and c.inv) then return end -- a bag's own item onto a bag: not needed here
+    if client.combat and not WEAPON[c.inv] then refuse("You can't do that while in combat.") return end
+    local s = emptyIn(bag)
+    if not s then refuse("That bag is full.") return end
+    o.bags[bag][s] = { id = c.id, count = 1, enchant = c.enchant }
+    gear()[c.inv] = nil
+    client.cursor = nil
+    moved({ c.inv })
+  end
+  env.PutItemInBackpack = function() putInBag(0) end
+  env.PutItemInBag = function(invSlot) putInBag((tonumber(invSlot) or 0) - 19) end
+  env.C_Container.ContainerIDToInventoryID = function(bag) return 19 + bag end
+  env.C_Container.GetContainerNumFreeSlots = function(bag)
+    local n = 0
+    for s = 1, bagSize(bag) do if not o.bags[bag][s] then n = n + 1 end end
+    return n, 0
+  end
+  env.GetCursorInfo = function()
+    local c = client.cursor
+    if c then return "item", c.id, itemLink(c.id) end
+  end
+  env.CursorHasItem = function() return client.cursor ~= nil end
+  env.CanDualWield = function() return o.dualWield and true or false end
+  env.UnitAffectingCombat = function(unit) return unit == "player" and client.combat and true or false end
+  if o.cursorCanGo then env.CursorCanGoInSlot = function(slot) return o.cursorCanGo(client.cursor, slot) end end
   client.editBox = function(text, chatType, attrs)
     local e = gameFrame(mock("EditBox"), true)
     e._text = text

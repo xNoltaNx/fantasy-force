@@ -613,6 +613,189 @@ do
   C.heroState().pose = "ready"
 end
 
+-- ------------------------------------------------------------ swapping gear --
+-- An item dragged from the bags onto a slot (round the hero or its list row) goes on; the slots that can take what's
+-- held light softly; a slot dragged to the bags, or right-clicked, comes off. Only the game's own calls; in a fight
+-- only the weapons change, and a press that can't do anything says why in one short line.
+local BAG_ITEMS = {
+  [18497] = { name = "Sublime Wristguards", quality = 3, ilvl = 61, equip = "INVTYPE_WRIST" },
+  [19147] = { name = "Ring of Spell Power", quality = 4, ilvl = 66, equip = "INVTYPE_FINGER" },
+  [22267] = { name = "Spellweaver's Turban", quality = 3, ilvl = 63, equip = "INVTYPE_HEAD" },
+  [13964] = { name = "Witchblade", quality = 3, ilvl = 61, equip = "INVTYPE_WEAPON" },
+  [11904] = { name = "Spirit of Aquementas", quality = 3, ilvl = 54, equip = "INVTYPE_HOLDABLE" },
+  [12940] = { name = "Dal'Rend's Sacred Charge", quality = 3, ilvl = 63, equip = "INVTYPE_WEAPONMAINHAND" },
+  [12939] = { name = "Dal'Rend's Tribal Guardian", quality = 3, ilvl = 63, equip = "INVTYPE_WEAPONOFFHAND" },
+}
+for id, it in pairs(ITEMS) do BAG_ITEMS[id] = BAG_ITEMS[id] or it end
+local function swapper(name, class, gear, bag, extra)
+  local opts = { items = BAG_ITEMS, equipped = gear, bags = { [0] = bag } }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local P = mk(name, class, opts)
+  P.slash("char")
+  local PC = P.ns.char
+  local s = {}
+  s.P, s.C = P, PC
+  s.slot = function(key) return PC.aroundView.slots[key] end
+  s.row = function(key) for _, r in ipairs(PC.gearView.rows) do if r.data.key == key then return r end end end
+  -- the bag's own pick-up (the player's doing), then the panel reads the cursor
+  s.hold = function(bagSlot) P.env.C_Container.PickupContainerItem(0, bagSlot) FakeGame.update(P, 0.25) end
+  -- the slots lit round the hero, in the game's order
+  s.lit = function()
+    local out = {}
+    for _, d in ipairs(P.ns.charData.SLOTS) do
+      local w = s.slot(d.key)
+      if w.glow:IsShown() then out[#out + 1] = d.key end
+    end
+    return table.concat(out, " ")
+  end
+  s.worn = function(slot) local e = P.opts.equipped[slot] return e and e[1] end
+  s.held = function() local kind, id = P.env.GetCursorInfo() return kind == "item" and id or nil end
+  s.note = function() local n = PC.noteView return n and n:IsVisible() and plain(n.text:GetText()) or nil end
+  return s
+end
+do
+  local G = { [1] = { 16686 }, [9] = { 16683 }, [10] = { 16684, 931 }, [11] = { 18406 }, [16] = { 18534 }, [18] = { 13938 } }
+  local S = swapper("Ysolde Frostwhisper", "MAGE", G, { { id = 18497, count = 1 }, { id = 19147, count = 1 },
+    { id = 22267, count = 1 }, { id = 13964, count = 1 }, { id = 11904, count = 1 }, { id = 12345, count = 1 },
+    { id = 12940, count = 1 }, false })
+  local P, PC = S.P, S.C
+  local hooks = #P.hooks
+  check(S.lit() == "", "nothing held: nothing lit")
+  -- what lights, by the kind of item held
+  S.hold(1)
+  check(S.lit() == "wrist", "bracers held: the wrist lights: " .. S.lit())
+  check(S.row("wrist").glow:IsShown() and S.row("wrist").wash:IsShown() and not S.row("head").glow:IsShown(),
+    "and its list row, softly")
+  P.env.ClearCursor()
+  FakeGame.update(P, 0.25)
+  check(S.lit() == "", "put back: nothing lit")
+  S.hold(2)
+  check(S.lit() == "finger1 finger2", "a ring: both ring slots: " .. S.lit())
+  P.env.ClearCursor()
+  S.hold(4)
+  check(S.lit() == "mainhand", "a one-hander, for a mage who can't wield two: the main hand only: " .. S.lit())
+  P.env.ClearCursor()
+  S.hold(5)
+  check(S.lit() == "offhand", "a held-in-off-hand item: the off hand: " .. S.lit())
+  P.env.ClearCursor()
+  S.hold(6)
+  check(S.lit() == "", "a shield, for a mage: nowhere: " .. S.lit())
+  P.env.ClearCursor()
+  FakeGame.update(P, 0.25)
+  check(table.concat(PC.dropSlots(18534), " ") == "16", "a two-hander: the main hand only")
+  check(table.concat(PC.dropSlots(12940), " ") == "16" and table.concat(PC.dropSlots(12939), " ") == "",
+    "a main-hand weapon: the main hand; an off-hand weapon, for one who can't wield two: nowhere")
+  check(table.concat(PC.dropSlots(16686), " ") == "1" and #PC.dropSlots(2589) == 0, "a helm: the head; cloth: nowhere")
+  -- dropped on its slot: it goes on, what was there goes where it came from
+  S.hold(1)
+  local wrist = S.slot("wrist")
+  wrist._scripts.OnReceiveDrag(wrist)
+  run(1)
+  check(S.worn(9) == 18497 and not S.held(), "dropped on the wrist: the new bracers go on: " .. tostring(S.worn(9)))
+  check(P.opts.bags[0][1].id == 16683, "the old ones go where the new came from")
+  check(wrist.name:GetText() == "Sublime Wristguards", "and the panel shows them at once")
+  check(S.lit() == "", "nothing held, nothing lit")
+  -- dropped where it doesn't go: it stays held, the slots it fits still lit, and one short line says so
+  S.hold(3)
+  local neck = S.slot("neck")
+  neck._scripts.OnReceiveDrag(neck)
+  check(S.held() == 22267 and S.worn(2) == nil, "a helm dropped on the neck: still held, nothing changed")
+  check(S.note() == "That doesn't go there.", "one short line says so: " .. tostring(S.note()))
+  check(S.lit() == "head", "the head still lit")
+  for _ = 1, 40 do FakeGame.update(P, 0.1) end
+  check(not S.note(), "the line fades")
+  -- a click with it held puts it on, as the game's own slot does; in the list too
+  PC.setView("list")
+  FakeGame.click(P, S.row("head"))
+  run(1)
+  check(S.worn(1) == 22267 and P.opts.bags[0][3].id == 16686, "clicked on the list's head row: the helm goes on")
+  -- dropped on the hero: where the game puts it (an empty ring slot first)
+  PC.setView("around")
+  S.hold(2)
+  PC.model._scripts.OnReceiveDrag(PC.model)
+  run(1)
+  check(S.worn(12) == 19147 and S.worn(11) == 18406, "a ring dropped on the hero goes on the empty ring slot")
+  -- right-click: off, into the bag's first empty slot
+  FakeGame.click(P, S.slot("wrist"), "RightButton")
+  run(1)
+  check(S.worn(9) == nil and P.opts.bags[0][2] and P.opts.bags[0][2].id == 18497, "right-click: the bracers off, into the bag")
+  check(S.slot("wrist").name:GetText() == "Wrist", "the slot shows empty")
+  -- a drag from a slot lifts it onto the cursor, for a bag (or another slot)
+  local hands = S.slot("hands")
+  hands._scripts.OnDragStart(hands)
+  check(S.held() == 16684, "dragging the gloves lifts them")
+  check(S.lit() == "hands", "their own slot lit, to put them back")
+  P.env.PutItemInBackpack() -- the backpack takes them, as when they're dropped on it
+  run(1)
+  check(S.worn(10) == nil and not S.held(), "dropped on the bags: off")
+  -- a ring dragged to the other ring slot: the two change places
+  local r1 = S.slot("finger1")
+  r1._scripts.OnDragStart(r1)
+  S.slot("finger2")._scripts.OnReceiveDrag(S.slot("finger2"))
+  run(1)
+  check(S.worn(11) == 19147 and S.worn(12) == 18406, "the rings change places")
+  -- the bags full: right-click says so and it stays on
+  P.opts.bags[0] = { { id = 2589, count = 20 } }
+  FakeGame.click(P, S.slot("head"), "RightButton")
+  check(S.worn(1) == 22267 and not S.held() and S.note() == "Your bags are full.", "bags full: it stays on, and says so")
+  check(#P.errors == 0, "the game never had to refuse: " .. table.concat(P.errors, "; "))
+  -- in a fight: armour can't change, weapons can
+  P.opts.bags[0] = { { id = 22267, count = 1 }, { id = 12940, count = 1 }, false, false }
+  P.opts.equipped[1] = { 16686 }
+  P.fire("PLAYER_EQUIPMENT_CHANGED", 1, true)
+  run(1)
+  P.combat = true
+  P.fire("PLAYER_REGEN_DISABLED")
+  run(1)
+  S.hold(1)
+  check(S.lit() == "", "a helm held in a fight: nothing lights")
+  S.slot("head")._scripts.OnReceiveDrag(S.slot("head"))
+  check(S.worn(1) == 16686 and not S.held(), "dropped on the head: nothing changes, it goes back to the bag")
+  check(S.note() == "Only weapons change in a fight.", "one short line says why: " .. tostring(S.note()))
+  FakeGame.click(P, S.slot("head"), "RightButton")
+  check(S.worn(1) == 16686 and S.note() == "Only weapons change in a fight.", "right-click in a fight: the same line")
+  S.slot("head")._scripts.OnDragStart(S.slot("head"))
+  check(not S.held() and S.worn(1) == 16686, "nor does a drag lift armour")
+  S.hold(1)
+  PC.model._scripts.OnReceiveDrag(PC.model)
+  check(S.worn(1) == 16686 and not S.held() and S.note() == "Only weapons change in a fight.", "nor on the hero")
+  S.hold(2)
+  check(S.lit() == "mainhand", "a weapon held in a fight: the main hand lights: " .. S.lit())
+  S.slot("mainhand")._scripts.OnReceiveDrag(S.slot("mainhand"))
+  run(1)
+  check(S.worn(16) == 12940 and P.opts.bags[0][2].id == 18534, "weapons swap in a fight")
+  P.combat = false
+  P.fire("PLAYER_REGEN_ENABLED")
+  check(#P.errors == 0, "the game never had to refuse: " .. table.concat(P.errors, "; "))
+  -- only the game's calls: nothing of its written, no hook on anything of its
+  check(#FakeGame.tainted(P) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(P), "; "))
+  check(#P.hooks == hooks, "no hook on anything of the game's")
+end
+-- a warrior who wields two: a one-hander lights both hands; a shield the off hand; the game's own answer comes first
+do
+  local S = swapper("Grukka Stonefist", "WARRIOR", { [16] = { 12346 } }, { { id = 13964, count = 1 }, { id = 12345, count = 1 },
+    { id = 12939, count = 1 }, { id = 18534, count = 1 }, false }, { dualWield = true, race = { "Orc", "Orc" } })
+  local P = S.P
+  S.hold(1)
+  check(S.lit() == "mainhand offhand", "a one-hander, for one who wields two: both hands: " .. S.lit())
+  P.env.ClearCursor()
+  S.hold(2)
+  check(S.lit() == "offhand", "a shield, for a warrior: the off hand: " .. S.lit())
+  S.slot("offhand")._scripts.OnReceiveDrag(S.slot("offhand"))
+  run(1)
+  check(S.worn(17) == 12345, "on it goes")
+  S.hold(4)
+  check(S.lit() == "mainhand", "a two-hander: the main hand: " .. S.lit())
+  S.slot("mainhand")._scripts.OnReceiveDrag(S.slot("mainhand"))
+  run(1)
+  check(S.worn(16) == 18534 and S.worn(17) == nil, "a two-hander on: the shield comes off (the game's doing)")
+  -- where the game judges itself (CursorCanGoInSlot), its answer counts
+  local W = swapper("Thrall Rockhide", "WARRIOR", {}, { { id = 13964, count = 1 }, false }, { dualWield = true,
+    cursorCanGo = function(cur, slot) return slot == 17 end })
+  W.hold(1)
+  check(W.lit() == "offhand", "the game's own answer: " .. W.lit())
+end
+
 -- ------------------------------------------------------------ never the game's --
 do
   check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
