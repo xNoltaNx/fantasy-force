@@ -334,7 +334,6 @@ V.LINES.mystic = {
   },
   bye = {
     { "say", "Our paths part, but the threads remain. {Farewell}, {pal}.", "WAVE" },
-    { "emote", "closes the eyes and breathes out slowly. \"Travel with a blessing on the wind.\"" },
     { "say", "We will meet again. I have already seen it.", "NOD" },
     { "say", "May the stars light your road, {pal}.", "BOW" },
     { "emote", "traces a small symbol in the air between us. \"For luck.\"" },
@@ -349,7 +348,6 @@ V.LINES.mystic = {
   },
   thanks = {
     { "say", "You are kind, {pal}. I saw this kindness in a dream.", "THANK" },
-    { "emote", "places a hand over the heart and bows the head. \"Gratitude.\"" },
     { "say", "What is given returns in time. The wheel always turns.", "BOW" },
     { "say", "{Spirits} will remember this, and so will I." },
     { "emote", "closes the eyes a moment and nods slowly." },
@@ -359,7 +357,6 @@ V.LINES.mystic = {
     { "say", "I am grateful, %t. The wheel will turn kindly for you.", "THANK" },
     { "emote", "bows to %t. \"Your kindness was foretold, and still it surprises me.\"", "BOW" },
     { "say", "%t, you have shifted a thread today. I will not forget.", "NOD" },
-    { "emote", "lets a drop of conjured water fall, glittering, from a fingertip. \"A blessing returned.\"", nil, "mage" },
     { "say", "May the arcane keep your path bright, {pal}, as you have brightened mine.", "BOW", "mage" },
   },
   group = {
@@ -981,6 +978,7 @@ V.LINES.spiritual = {
     { "say", "{Farewell}, {pal}. You are never alone under the eyes of {spirits}.", "WAVE" },
     { "emote", "kneels a moment in the road and asks a blessing for the one leaving. \"There. Now go in peace.\"" },
     { "say", "Walk gently, and give praise when the road is kind to you. It will be, {pal}." },
+    { "emote", "closes the eyes and breathes out slowly. \"Travel with a blessing on the wind.\"" },
     { "say", "Go with {spirits}, %t. I will pray for your road.", "WAVE" },
     { "emote", "bows to %t, a hand over the heart. \"My prayers go with you, {pal}.\"", "BOW" },
     { "say", "May {spirits} keep you, %t, and bring you back to us whole." },
@@ -996,11 +994,13 @@ V.LINES.spiritual = {
     { "say", "A kindness given is a prayer answered. I am grateful, {pal}.", "THANK" },
     { "emote", "lays a hand on the heart and bows the head in a short, glad prayer." },
     { "say", "May {spirits} repay you tenfold, {pal}. I will ask it in every prayer." },
+    { "emote", "places a hand over the heart and bows the head. \"Gratitude.\"" },
     { "say", "Bless you, %t. Your kindness is an answered prayer.", "THANK" },
     { "emote", "bows to %t with palms pressed together. \"Praise {spirits} for you, {pal}.\"", "BOW" },
     { "say", "May {spirits} repay you tenfold, %t." },
     { "emote", "conjures a cup of clear water, pours the first drop on the earth as an offering, and gives the rest away. \"Bless you.\"", nil, "mage" },
     { "say", "I am grateful, {pal}. Should you ever need water, it is yours, as {spirits} gave it freely to me.", "BOW", "mage" },
+    { "emote", "lets a drop of conjured water fall, glittering, from a fingertip. \"A blessing returned.\"", nil, "mage" },
   },
   group = {
     { "say", "I am with you, {pal}. May {spirits} bless this company and every road it walks.", "SALUTE" },

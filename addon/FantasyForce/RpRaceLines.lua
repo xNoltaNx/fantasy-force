@@ -500,8 +500,6 @@ RL.RACE_LINES.SHARED.thanks = {
       { "say", "Ha! That was well done! Thunder Bluff will hear of it before sundown!", "APPLAUD" },
     },
     mystic = {
-      { "emote", "touches the brow to the ground, quiet as a prayer. \"The wind brought you at the needed hour. The Earth Mother does nothing by chance.\"" },
-      { "emote", "breathes slowly onto a palm and opens it toward %t, as if releasing a small spirit. \"Take my gratitude upon the wind, like seed over the plains. It will find you again.\"" },
       { "say", "A kindness is a seed, and the Earth Mother keeps the whole field. I will watch what grows from yours." },
     },
     cunning = {
@@ -523,6 +521,8 @@ RL.RACE_LINES.SHARED.thanks = {
       { "say", "The Earth Mother sees every kindness, {pal}, and yours made her smile today." },
       { "emote", "bows the great horned head low. \"Bless you, {pal}. I will remember your name at the Spirit Rise.\"", "BOW" },
       { "emote", "lays a hand over the heart and bows to %t. \"Your kindness honors the Earth Mother, {pal}. I give praise for you both.\"" },
+      { "emote", "touches the brow to the ground, quiet as a prayer. \"The wind brought you at the needed hour. The Earth Mother does nothing by chance.\"" },
+      { "emote", "breathes slowly onto a palm and opens it toward %t, as if releasing a small spirit. \"Take my gratitude upon the wind, like seed over the plains. It will find you again.\"" },
     },
   },
   Scourge = {
@@ -1136,7 +1136,6 @@ RL.RACE_LINES.SHARED.victory = {
     },
     mystic = {
       { "emote", "stands very still amid the quiet and listens to the dust settle around %t. \"Hear that? The air is easier now. It thanks us.\"" },
-      { "say", "A victory is only a wind that blew our way, {pal}. Be grateful it did, and quiet.", "TALK" },
       { "emote", "scatters a pinch of dust on the breeze and watches it rise. \"For those who did not make it. The wind will carry them on.\"" },
     },
     cunning = {
@@ -1158,6 +1157,7 @@ RL.RACE_LINES.SHARED.victory = {
       { "emote", "kneels and lifts both open palms to the sky. \"Praise the winds. We are still standing.\"", "KNEEL" },
       { "say", "The wind spirits fought beside us today! I felt them, I am sure of it! Praise be!", "CHEER" },
       { "emote", "clasps the hands of %t as the breeze stirs round them both. \"The winds kept us, {pal}. Give them praise.\"", "BOW" },
+      { "say", "A victory is only a wind that blew our way, {pal}. Be grateful it did, and quiet.", "TALK" },
     },
   },
 }
@@ -2039,7 +2039,6 @@ RL.RACE_LINES.MAGE.water = {
     },
     mystic = {
       { "emote", "draws a wet sign in the air and clear water fills a cup from nothing. \"Water remembers the South Seas it came from. Drink, and remember the Echo Isles with it.\"", "TALK" },
-      { "emote", "breaks a loaf and murmurs a blessing to the loa of the harvest. \"Bread that was never baked. The loa find this very funny.\"" },
       { "say", "Cool water for the thirsty, {pal}. The spring that fills it is older than the Gurubashi." },
     },
     cunning = {
@@ -2061,6 +2060,7 @@ RL.RACE_LINES.MAGE.water = {
       { "emote", "sets the first cup of conjured water at the foot of a small loa shrine. \"For you first, always.\"" },
       { "say", "Water from nothing, bread from nothing! The loa are generous, {pal}, and so am I." },
       { "emote", "pours a drop of conjured water on the earth and hums a short song for the loa. \"Now drink, {pal}.\"", "BOW" },
+      { "emote", "breaks a loaf and murmurs a blessing to the loa of the harvest. \"Bread that was never baked. The loa find this very funny.\"" },
     },
   },
   Orc = {
@@ -4313,7 +4313,6 @@ RL.RACE_LINES.DRUID.mark = {
     mystic = {
       { "emote", "draws a leaf through the air and the green light follows, settling softly on %t. \"The wild knew you before the mark did. I only reminded it.\"" },
       { "say", "Roots reach down, wind reaches up, and you stand between them, {pal}. The mark remembers that.", "TALK" },
-      { "emote", "breathes out slowly, and a small green wind curls round the ankles of the group. \"Shadowgale Forest taught me this blessing. It asks only that you listen.\"" },
     },
     cunning = {
       { "emote", "presses a finger to the brow of %t, and a green light settles there like a feather. \"Mark of the Wild. Consider it a small loan against future favours.\"" },
@@ -4334,6 +4333,7 @@ RL.RACE_LINES.DRUID.mark = {
       { "emote", "lifts both hands into the breeze, and green light rides the wind over the company. \"Blessed by the wild and the winds.\"" },
       { "say", "Mark of the Wild, {pal}. Every leaf on Zephras Isle grew in the wind's keeping. Now so do you." },
       { "emote", "lays a light palm on the brow of %t. \"The winds and the wild bless you, {pal}.\"", "BOW" },
+      { "emote", "breathes out slowly, and a small green wind curls round the ankles of the group. \"Shadowgale Forest taught me this blessing. It asks only that you listen.\"" },
     },
   },
 }
@@ -5598,7 +5598,6 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
     mystic = {
       { "emote", "kneels and presses an ear to the earth beside the totem. \"The stone has been listening to the wind for ten thousand years. It has opinions.\"" },
       { "say", "Even the lowlands have a heartbeat, {pal}. Strength of Earth is only learning to hear it.", "TALK" },
-      { "emote", "runs the fingers through the dust and lets it fall around the foot of the totem like a quiet blessing, a feather resting atop." },
     },
     cunning = {
       { "emote", "presses a squat stone brazier into the soil, grinning as the stone hums. \"Strength of Earth. Your strength, my little investment.\"" },
@@ -5619,6 +5618,7 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
       { "emote", "presses a palm to the solid earth beside the totem. \"Spirits of the earth, lend us your strength.\"" },
       { "say", "Solid earth still feels strange, far from the winds, {pal}. But the earth spirits are kind to strangers. Praise them." },
       { "emote", "bows to the earth totem as strength rises from the soil beneath it.", "NOD" },
+      { "emote", "runs the fingers through the dust and lets it fall around the foot of the totem like a quiet blessing, a feather resting atop." },
     },
   },
 }
@@ -6088,7 +6088,6 @@ RL.RACE_LINES.PALADIN.blessings = {
       { "emote", "bathes the party in golden glow, a corpse smoking a little at the edges. \"Do not worry, the smoke is mine!\"" },
     },
     mystic = {
-      { "emote", "holds out a hand where Light and Shadow seem to meet, golden and green. \"Even the dead are touched, if the faith runs deep enough. Here is a little.\"" },
       { "say", "The Light does not ask what you were. It did not ask me, even dead. It only asks if you will carry it.", "TALK" },
       { "emote", "murmurs into the glow, and a faint golden glitter hangs in the cold air of the crypt." },
     },
@@ -6111,6 +6110,7 @@ RL.RACE_LINES.PALADIN.blessings = {
       { "emote", "bows the head before giving any blessing, and the Light stings the grey skin. \"It burns. I give praise anyway.\"" },
       { "say", "The Light answers the dead, {pal}. I do not understand why, but I am grateful every day." },
       { "emote", "lifts both hands as a golden glow gathers, wincing and smiling at once. \"A faith that hurts is still faith.\"" },
+      { "emote", "holds out a hand where Light and Shadow seem to meet, golden and green. \"Even the dead are touched, if the faith runs deep enough. Here is a little.\"" },
     },
   },
 }
@@ -6322,8 +6322,6 @@ RL.RACE_LINES.PALADIN.kings = {
       { "emote", "bows with an exaggerated sweep, and every companion gains a sparkling crown. \"Your majesties! Of the Undercity, at least!\"" },
     },
     mystic = {
-      { "emote", "traces a crown of pale gold above %t, the eye sockets alight. \"The old kings are dust, but their blessing is not. It wishes to rest on you.\"" },
-      { "say", "Crowns fall, bloodlines end, but the blessing endures. It chooses a head, and today it chose yours. Lordaeron's last gift.", "TALK" },
       { "emote", "breathes a soft glow onto the whole company, a ghost of Lordaeron's court." },
     },
     cunning = {
@@ -6345,6 +6343,8 @@ RL.RACE_LINES.PALADIN.kings = {
       { "emote", "raises both hands, and the Light gathers in them, smoking faintly on the dead skin. \"A blessing fit for kings.\"" },
       { "say", "Blessing of Kings, {pal}. I served a king once, before the plague. Now I serve the Light that forgave me." },
       { "emote", "bows to %t as the regal blessing settles. \"Wear it well, {pal}. It cost me some skin.\"", "BOW" },
+      { "emote", "traces a crown of pale gold above %t, the eye sockets alight. \"The old kings are dust, but their blessing is not. It wishes to rest on you.\"" },
+      { "say", "Crowns fall, bloodlines end, but the blessing endures. It chooses a head, and today it chose yours. Lordaeron's last gift.", "TALK" },
     },
   },
 }
@@ -7603,7 +7603,6 @@ RL.RACE_LINES.HUNTER.wild = {
       { "say", "Poison? Thorns? Venom? Shadra's webs? A troll just laughs, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "emote", "breathes out a gentle green mist, which swirls around the whole group. \"The jungle is a mother, a hunter and a ghost. All three bless you.\"", "TALK" },
       { "emote", "plants a bundle of herbs at the center of the group and hums. \"Shadra's venom and the wild's fury both know your scent now, {pal}.\"" },
       { "say", "Green things whisper, and a troll has listened a long, long time. The loa taught us how." },
     },
@@ -7626,6 +7625,7 @@ RL.RACE_LINES.HUNTER.wild = {
       { "emote", "kneels, touches the jungle earth, and asks the loa to shield the company. \"Kept by the wild, kept by the loa.\"" },
       { "say", "The loa of the jungle have seen every poison and every sting, {pal}. They will keep them off you." },
       { "emote", "bows to the green world as the aspect of the wild settles over everyone.", "BOW" },
+      { "emote", "breathes out a gentle green mist, which swirls around the whole group. \"The jungle is a mother, a hunter and a ghost. All three bless you.\"", "TALK" },
     },
   },
   Orc = {
@@ -8546,7 +8546,6 @@ RL.RACE_LINES.WARRIOR.stances = {
       { "say", "Left foot, right foot, two big toes! A troll is the best at stances!", "LAUGH" },
     },
     mystic = {
-      { "emote", "stands completely still and the shadows lean in, as if listening. \"A stance is a prayer for the body, to the loa. Some prayers are answered.\"", "TALK" },
       { "emote", "shifts a heel and the dust swirls once, then settles. \"I step where the loa step, {pal}. They are very good dancers.\"" },
       { "say", "The fight is a drum, and the stance is the beat I choose to follow." },
     },
@@ -8569,6 +8568,7 @@ RL.RACE_LINES.WARRIOR.stances = {
       { "emote", "touches the juju before every change of stance. \"Loa, steady my feet.\"" },
       { "say", "A berserker keeps the loa close, {pal}. Calm or wild, they are always watching." },
       { "emote", "bows briefly to the loa, then settles into the new stance.", "NOD" },
+      { "emote", "stands completely still and the shadows lean in, as if listening. \"A stance is a prayer for the body, to the loa. Some prayers are answered.\"", "TALK" },
     },
   },
   Orc = {
@@ -8996,7 +8996,6 @@ RL.RACE_LINES.WARRIOR.charge = {
     mystic = {
       { "emote", "closes the distance to %t in the blink of an eye, a blur like the shadow of a cloud over the plains. \"You looked away for a heartbeat. That was all I needed.\"" },
       { "emote", "treads the earth lightly, then thunderously as the stride grows. \"The ground trembles before the horns arrive.\"", "TALK" },
-      { "say", "Every charge is a prayer, and the Earth Mother will catch you." },
     },
     cunning = {
       { "emote", "drops the horns and bolts for %t, a slow smile growing as the distance closes. \"Charge! Notice I did not announce it until now.\"" },
@@ -9017,6 +9016,7 @@ RL.RACE_LINES.WARRIOR.charge = {
       { "emote", "lowers the horns and charges like a kodo bull. \"For the Earth Mother!\"" },
       { "say", "Run with me, {pal}! An'she lights the way!", "ROAR" },
       { "emote", "charges at %t with a bellow to the Earth Mother. \"Face me, {pal}!\"" },
+      { "say", "Every charge is a prayer, and the Earth Mother will catch you." },
     },
   },
   Scourge = {
@@ -9109,7 +9109,6 @@ RL.RACE_LINES.WARRIOR.battleshout = {
     mystic = {
       { "emote", "chants a low war song in the old tongue, and a faint red glow rises around the group. \"The old drums echo in this voice. They remember how to fight.\"", "TALK" },
       { "emote", "raises both hands and the shadow of a great raptor passes over the group. \"Gonk watches the hunt, {pal}. He likes what he sees.\"" },
-      { "say", "A war cry is only a prayer to the loa spoken at full speed." },
     },
     cunning = {
       { "emote", "raises a throwing axe and bellows a rallying cry, tusks gleaming. \"Fight hard, friends! The winners keep the loot, and a troll counts the loot!\"" },
@@ -9130,6 +9129,7 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "emote", "roars a war hymn of the Darkspear, and every arm grows stronger. \"For the loa!\"" },
       { "say", "Shadow hunters and berserkers, all of you! The loa bless your arms today!", "ROAR" },
       { "emote", "beats the shield like a shrine drum. \"Strong arms, blessed arms!\"" },
+      { "say", "A war cry is only a prayer to the loa spoken at full speed." },
     },
   },
   Orc = {
@@ -9256,7 +9256,6 @@ RL.RACE_LINES.WARRIOR.battleshout = {
     },
     mystic = {
       { "emote", "lifts the voice in a clear, strange note and the air itself seems to answer with a hum. \"The old winds sang before us. We only join the chorus.\"" },
-      { "say", "Listen, {pal}. Every war cry is a prayer, and every prayer is a kind of wind.", "TALK" },
       { "emote", "raises one hand, and a faint breeze rises round the company as the shout fades." },
     },
     cunning = {
@@ -9278,6 +9277,7 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "emote", "sings out a war cry of the Empyrean Blades, and every arm grows stronger. \"For the winds!\"" },
       { "say", "The winds lend us strength today! Feel them in your arms!", "ROAR" },
       { "emote", "lifts the blade to the sky as a strong gust sweeps over the line." },
+      { "say", "Listen, {pal}. Every war cry is a prayer, and every prayer is a kind of wind.", "TALK" },
     },
   },
 }
@@ -9855,7 +9855,6 @@ RL.RACE_LINES.WARRIOR.battlestance = {
       { "say", "Swing hard, swing true, swing OFTEN, {pal}!", "ROAR" },
     },
     mystic = {
-      { "emote", "settles into a stance and murmurs a prayer to Gonk under the breath. \"The hunt begins with the first careful step. This is mine.\"", "TALK" },
       { "emote", "balances on the big toes and watches the enemy with half-closed eyes. \"All fights are the same fight, {pal}. Only the faces change.\"" },
       { "say", "Battle is a river. A troll chooses to stand in it, as Sen'jin did." },
     },
@@ -9878,6 +9877,7 @@ RL.RACE_LINES.WARRIOR.battlestance = {
       { "emote", "lifts the axe to the sky in salute to the loa, then sets the feet. \"Ready, and blessed.\"" },
       { "say", "Battle Stance, {pal}. The loa like a troll who is ready for anything." },
       { "emote", "rolls the shoulders and hums a short shrine song." },
+      { "emote", "settles into a stance and murmurs a prayer to Gonk under the breath. \"The hunt begins with the first careful step. This is mine.\"", "TALK" },
     },
   },
   Orc = {

@@ -1013,7 +1013,6 @@ C.LINES.WARLOCK = {
       { "emote", "kneels as a tentacled hound pads from the shadow, nostrils flaring at the air. \"Peace, hunter of spells. There is nothing here to eat... yet.\"" },
       { "emote", "tilts the head as the felhunter sniffs at the sky. \"It smells magic like a hound smells rain. Pity the casters.\"", "CHUCKLE" },
       { "emote", "holds out a palm and the felhunter licks the arcane spark from it, shuddering happily." },
-      { "emote", "scratches the felhunter behind an ear-ridge and listens to its low, rumbling content. \"Faithful hound. Hunt well.\"" },
       { "say", "Let them cast. It will eat every word of it.", "POINT" },
     },
     cunning = {
@@ -1041,6 +1040,7 @@ C.LINES.WARLOCK = {
       { "say", "A felhunter eats magic, {pal}. It sniffs at my prayers but never bites them." },
       { "emote", "pats the felhunter's ridged head. \"Good hound. Seek out the wicked.\"", "NOD" },
       { "say", "Even a fel beast can serve a good purpose. This one hunts the curses that hunt us.", "TALK" },
+      { "emote", "scratches the felhunter behind an ear-ridge and listens to its low, rumbling content. \"Faithful hound. Hunt well.\"" },
     },
   },
   sacrifice = {
@@ -1138,7 +1138,6 @@ C.LINES.PRIEST = {
     },
     mystic = {
       { "emote", "lays two fingers on the brow and a pale gold warmth spreads through the frame. \"Be sturdy, {pal}. The road is long, and the body must be patient.\"" },
-      { "say", "Endure, {pal}. That is all this blessing asks.", "NOD" },
       { "emote", "closes the eyes and breathes light into the group like warm bread on a cold night. \"Breathe it in. It will keep you standing.\"" },
       { "emote", "raises a hand and a quiet gold shimmer thickens around the frame. \"Fortitude is only the patience of the flesh. I lend you mine.\"" },
       { "say", "A long road needs a deep well of strength. Drink, {pal}.", "TALK" },
@@ -1188,6 +1187,7 @@ C.LINES.PRIEST = {
       { "emote", "lifts both hands in prayer, and a glow of fortitude spreads over the whole company." },
       { "say", "I pray for your strength every morning. Today I can give you some of it." },
       { "emote", "touches the brow, then the heart, and the blessing takes hold. \"Stand firm, {pal}. You are kept.\"", "NOD" },
+      { "say", "Endure, {pal}. That is all this blessing asks.", "NOD" },
       { "say", "Fortitude upon you, %t. May {spirits} keep you standing.", "BOW" },
       { "emote", "rests a hand on the head of %t and murmurs a blessing. \"Strength for the road, {pal}.\"" },
       { "say", "%t, you are blessed. Hardier now, and prayed for besides." },
@@ -1222,7 +1222,6 @@ C.LINES.PRIEST = {
       { "say", "The Light is a patient wall. Lean on it.", "NOD" },
       { "emote", "weaves a quick pale ward in the air, humming a lullaby to the oncoming blow." },
       { "emote", "raises both palms and a shimmer of gold rings the one in danger. \"I saw this blow in a dream. It does not land.\"" },
-      { "say", "Steel breaks upon prayer more often than steel expects.", "CHUCKLE" },
       { "emote", "closes a bright bubble around %t with a gentle gesture. \"Rest within it. The storm will not know you.\"" },
       { "say", "%t, you will be shielded before the strike. I already saw it fall.", "TALKEX" },
       { "emote", "touches the air before %t and a pale shield blooms there. \"Stay a moment inside the light.\"" },
@@ -1270,6 +1269,7 @@ C.LINES.PRIEST = {
       { "emote", "stretches out a hand to the friend in trouble, and a gleaming ward wraps round them. \"Not today. Not while I pray.\"" },
       { "say", "Prayer is a shield too, {pal}. Mine just happens to glow." },
       { "emote", "holds the shield steady with a quiet hymn, eyes never leaving the fight.", "NOD" },
+      { "say", "Steel breaks upon prayer more often than steel expects.", "CHUCKLE" },
       { "say", "Shield on %t! {Spirits} will not let you fall today!", "TALKEX" },
       { "emote", "flings a shield of light over %t. \"Kept safe, {pal}! Keep fighting!\"" },
       { "say", "%t, you are shielded and prayed for. Now be brave." },
@@ -1376,7 +1376,6 @@ C.LINES.PRIEST = {
     },
     mystic = {
       { "emote", "folds the hands and murmurs a prayer that smells faintly of rain and candle smoke. \"Every blessing is a seed. Plant it, and wait.\"" },
-      { "say", "A prayer is only a hope that has learned how to be heard.", "TALK" },
       { "emote", "traces a luminous sign upon the air and lets it drift gently over the company. \"Be blessed.\"" },
       { "emote", "bows the head and listens to something above the clouds. \"The Light listens. It is an excellent listener.\"" },
       { "say", "Which blessing will you need today, {pal}? I have already guessed.", "TALKQ" },
@@ -1416,6 +1415,7 @@ C.LINES.PRIEST = {
       { "say", "I pray for this company every day. Some days the prayers glow." },
       { "emote", "touches the brow of each companion in turn, a blessing for each.", "NOD" },
       { "say", "Faith is not quiet, {pal}. It sings, it shields, and it gets you back on your feet." },
+      { "say", "A prayer is only a hope that has learned how to be heard.", "TALK" },
     },
   },
   spirit = {
@@ -1710,7 +1710,6 @@ C.LINES.DRUID = {
       { "say", "A precious gift, rarely given. Spend it as the stars would.", "NOD" },
       { "emote", "sends a bright green stream toward %t, laughing softly. \"Fill your cup. I will not need mine for a while.\"" },
       { "say", "%t, your well was empty. I dreamed of rain, and here it is.", "BOW" },
-      { "emote", "points at %t and the whole forest seems to lean in, offering up its breath." },
       { "emote", "lifts a hand toward the glow. \"Heal on, %t. The wild is pouring through you.\"" },
     },
     cunning = {
@@ -1756,6 +1755,7 @@ C.LINES.DRUID = {
       { "emote", "presses both hands to the shoulders of %t, and a green rush fills them. \"Drink deep, {pal}.\"" },
       { "say", "%t, you are renewed. Heal us well, and give praise." },
       { "emote", "bows to %t as the wild energy floods in. \"A blessing, freely given.\"", "BOW" },
+      { "emote", "points at %t and the whole forest seems to lean in, offering up its breath." },
     },
   },
   rebirth = {
@@ -2348,8 +2348,6 @@ C.LINES.SHAMAN = {
     },
     mystic = {
       { "emote", "touches the surface of a pool and it firms like glass beneath the fingers. \"Step lightly, {pal}. The water will hold you.\"" },
-      { "say", "Faith is a bridge. Water is only a very honest bridge.", "TALK" },
-      { "emote", "blesses the soles of the feet with a gentle breath of mist. \"Mist, hold.\"" },
       { "emote", "waves over the lake and the ripples turn quiet and flat. \"Walk where the fish may not.\"" },
       { "say", "A dry traveler is a happy traveler. Cross, {pal}.", "POINT" },
       { "emote", "waves a damp hand over the feet of %t and the water below turns firm. \"Walk. The lake will carry you.\"" },
@@ -2397,6 +2395,8 @@ C.LINES.SHAMAN = {
       { "emote", "kneels and touches the lake's surface in prayer, and it grows firm underfoot." },
       { "say", "Rivers and seas carry the faithful. Today they carry you on top!" },
       { "emote", "sprinkles a few drops of water as an offering before casting.", "NOD" },
+      { "say", "Faith is a bridge. Water is only a very honest bridge.", "TALK" },
+      { "emote", "blesses the soles of the feet with a gentle breath of mist. \"Mist, hold.\"" },
       { "say", "Water Walking on %t. The waters will hold you; give them praise.", "TALK" },
       { "emote", "lays a hand on the shoulder of %t and blesses the lake ahead. \"Walk on, {pal}.\"" },
       { "say", "%t, walk on the waters, and be grateful for every dry step." },
@@ -2634,12 +2634,10 @@ C.LINES.PALADIN = {
     },
     mystic = {
       { "emote", "raises a pale hand and lets a thread of golden light rest upon the company. \"The Light still finds the dead. I am proof of that.\"" },
-      { "say", "A blessing is a hand held out in the dark. Take it, {pal}.", "NOD" },
       { "emote", "closes the eyes and murmurs a vow older than the body. \"Be steadied.\"" },
       { "emote", "traces a sign of the Light in the air and it lingers like a candle flame. \"Four gifts, and each the Light's own. Choose.\"" },
       { "say", "I did not expect the Light to want me. It seems to have a sense of humor.", "CHUCKLE" },
       { "emote", "bows the head as the glow settles upon the shoulders of everyone near. \"Peace on all of you.\"" },
-      { "say", "To bless is to remember someone is worth the effort.", "TALK" },
       { "emote", "lowers the hand and the golden shimmer fades slowly, content." },
     },
     cunning = {
@@ -2674,6 +2672,8 @@ C.LINES.PALADIN = {
       { "say", "A blessing kept is a blessing wasted. I give them all away." },
       { "emote", "touches the brow of each in the company. \"Blessed, all of you, by {spirits} and by me.\"", "NOD" },
       { "say", "Even the humblest hands can give a blessing, {pal}. Mine are proof of it." },
+      { "say", "A blessing is a hand held out in the dark. Take it, {pal}.", "NOD" },
+      { "say", "To bless is to remember someone is worth the effort.", "TALK" },
     },
   },
   redemption = {
@@ -2705,7 +2705,6 @@ C.LINES.PALADIN = {
       { "emote", "closes both eyes and a clean golden light falls upon the still form like warm rain. \"Be patient, bone and breath.\"" },
       { "emote", "kneels, folding cold fingers around the hand of the fallen. \"Return to the living. They are less dull than the dead.\"" },
       { "say", "Death is only a long silence. The Light has a very loud voice.", "TALK" },
-      { "emote", "lays a hand upon %t and prays a slow, certain prayer. \"Rise. The Light has not forgotten your name.\"" },
       { "say", "%t, I dreamed this. You, awake, complaining. Begin.", "CHUCKLE" },
       { "emote", "lifts the brow of %t and a gentle gold glow chases the pallor away." },
       { "emote", "waits calmly as gold light flickers over %t, then smiles. \"Breathe. It is overrated, but I recommend it.\"", "NOD" },
@@ -2754,6 +2753,7 @@ C.LINES.PALADIN = {
       { "emote", "kneels beside %t and prays until the glow takes hold. \"Return, {pal}.\"" },
       { "say", "%t, accept the blessing. You are not finished yet." },
       { "emote", "helps %t up and bows the head. \"Welcome back. Give praise.\"", "BOW" },
+      { "emote", "lays a hand upon %t and prays a slow, certain prayer. \"Rise. The Light has not forgotten your name.\"" },
     },
   },
   bubble = {
@@ -2921,7 +2921,6 @@ C.LINES.PALADIN = {
     mystic = {
       { "emote", "brings a fist to the chest and a red-gold glow gathers in the arms. \"Strike truly, {pal}. The Light is behind the blow.\"" },
       { "say", "Might is only mercy that has chosen a side.", "FLEX" },
-      { "emote", "shakes the wrist and a pulse of crimson light rolls up the arm. \"Feel that? That is faith.\"" },
       { "emote", "lays a hand on the shoulder of %t and a bright strength flows into the arm. \"Hit hard. The Light approves.\"" },
       { "say", "%t, may every blow you strike land like a bell.", "CHEER" },
       { "emote", "flexes the fingers, watching the red glow dance." },
@@ -2951,6 +2950,7 @@ C.LINES.PALADIN = {
       { "emote", "lays a hand on a fighter's arm with a prayer for strength. \"Strike hard, and strike for the righteous.\"" },
       { "say", "Blessing of Might, {pal}. Strength is a gift; spend it well." },
       { "emote", "lifts a fist to the sky, and a gleam of Might falls over the warriors." },
+      { "emote", "shakes the wrist and a pulse of crimson light rolls up the arm. \"Feel that? That is faith.\"" },
       { "say", "Might upon you, %t! Fight with a grateful heart!", "TALKEX" },
       { "emote", "grips the forearm of %t, and strength flows through. \"Blessed be your arm, {pal}.\"", "NOD" },
     },
@@ -2972,7 +2972,6 @@ C.LINES.PALADIN = {
     },
     mystic = {
       { "emote", "lays two fingers upon the brow and blue light pours softly through the thoughts. \"Be still, {pal}. Wisdom is only calm that has learned to listen.\"" },
-      { "say", "Mana is a prayer the mind keeps making. Let it keep making it.", "TALK" },
       { "emote", "traces a pale blue circle and a hush falls upon the company." },
       { "emote", "folds the hands and closes the eyes. \"The wise ask quietly and are heard.\"" },
       { "emote", "touches the temple of %t and a blue calm spreads outward. \"Think clearly. The Light will not rush you.\"" },
@@ -3003,6 +3002,7 @@ C.LINES.PALADIN = {
       { "emote", "lays a hand on a caster's brow and murmurs a prayer for clear thought. \"May your well never run dry.\"" },
       { "say", "Blessing of Wisdom, {pal}. A clear mind is a sacred thing." },
       { "emote", "bows the head, and a soft glow of Wisdom settles over the healers." },
+      { "say", "Mana is a prayer the mind keeps making. Let it keep making it.", "TALK" },
       { "say", "Wisdom upon you, %t. Your mana returns; give praise for it.", "TALK" },
       { "emote", "touches the brow of %t. \"Clear thoughts and a full well, {pal}.\"", "NOD" },
     },
@@ -3529,7 +3529,6 @@ C.LINES.HUNTER = {
     },
     mystic = {
       { "emote", "bends low and the legs blur into a streak of spotted speed. \"The wind will have to run to keep up.\"" },
-      { "say", "To run is to pray with the feet.", "TALK" },
       { "emote", "bursts forward, kicking up dust, and returns before the dust has settled. \"Watch my dust.\"" },
       { "emote", "stretches the legs in a graceful lunge. \"Let nothing strike me while I run. I am fragile at speed.\"" },
       { "say", "Swift as a thought, {pal}, and as hard to catch.", "CHEER" },
@@ -3560,6 +3559,7 @@ C.LINES.HUNTER = {
       { "say", "Bless the cheetah, {pal}. The land is wide and we are late." },
       { "emote", "breathes a quick prayer for the road and dashes away on the cheetah's aspect." },
       { "say", "Speed is a gift. So is caution. I have only asked for the first.", "TALK" },
+      { "say", "To run is to pray with the feet.", "TALK" },
     },
   },
   pack = {
@@ -3770,7 +3770,6 @@ C.LINES.ROGUE = {
       { "emote", "steps into a pool of shadow and the shape fades like breath on glass. \"The shadows and I have an understanding.\"" },
       { "say", "To be unseen is not to vanish. It is to be patient with the light.", "TALK" },
       { "emote", "presses a finger to the lips and dissolves into the dark. \"Shh.\"" },
-      { "emote", "creeps along the wall on silent feet, humming no tune. \"Quiet is a kind of prayer.\"" },
       { "say", "Look, and you will find nothing. That is the point.", "CHUCKLE" },
       { "emote", "melts into the corner and leaves only a vague feeling of being watched." },
       { "say", "The night is an old companion, {pal}. It keeps my secrets.", "NOD" },
@@ -3815,6 +3814,7 @@ C.LINES.ROGUE = {
       { "say", "Bless my soft feet and my quiet breath." },
       { "emote", "fades into the gloom with a murmured blessing." },
       { "say", "Pray for whoever is on the other side of these shadows." },
+      { "emote", "creeps along the wall on silent feet, humming no tune. \"Quiet is a kind of prayer.\"" },
     },
   },
   sap = {

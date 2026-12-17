@@ -339,6 +339,119 @@ do
   end
 end
 
+-- the 32 Mystic lines of praise and prayer moved to Spiritual (17 Dec): each sits in Spiritual's list and no longer
+-- Mystic's, builds cleanly under Spiritual (tokens such as {pal} filled, %t kept, mage-only kept for mages), and
+-- leaves no Mystic situation, cast or race flair empty
+do
+  local C, RL = Z.ns.RpClasses, Z.ns.RpRaceLines
+  local MOVED = {
+    { "DRUID", "innervate", nil, "points at %t and the whole forest seems to lean in, offering up its breath." },
+    { "HUNTER", "cheetah", nil, "To run is to pray with the feet." },
+    { "PALADIN", "blessings", nil, "A blessing is a hand held out in the dark. Take it, {pal}." },
+    { "PALADIN", "blessings", nil, "To bless is to remember someone is worth the effort." },
+    { "PALADIN", "might", nil, "shakes the wrist and a pulse of crimson light rolls up the arm. \"Feel that? That is faith.\"" },
+    { "PALADIN", "redemption", nil, "lays a hand upon %t and prays a slow, certain prayer. \"Rise. The Light has not forgotten your name.\"" },
+    { "PALADIN", "wisdom", nil, "Mana is a prayer the mind keeps making. Let it keep making it." },
+    { "PRIEST", "fortitude", nil, "Endure, {pal}. That is all this blessing asks." },
+    { "PRIEST", "prayers", nil, "A prayer is only a hope that has learned how to be heard." },
+    { "PRIEST", "shield", nil, "Steel breaks upon prayer more often than steel expects." },
+    { "ROGUE", "stealth", nil, "creeps along the wall on silent feet, humming no tune. \"Quiet is a kind of prayer.\"" },
+    { "SHAMAN", "waterwalk", nil, "Faith is a bridge. Water is only a very honest bridge." },
+    { "SHAMAN", "waterwalk", nil, "blesses the soles of the feet with a gentle breath of mist. \"Mist, hold.\"" },
+    { "SHARED", "bye", nil, "closes the eyes and breathes out slowly. \"Travel with a blessing on the wind.\"" },
+    { "SHARED", "thanks", nil, "lets a drop of conjured water fall, glittering, from a fingertip. \"A blessing returned.\"", "mage" },
+    { "SHARED", "thanks", nil, "places a hand over the heart and bows the head. \"Gratitude.\"" },
+    { "WARLOCK", "felhunter", nil, "scratches the felhunter behind an ear-ridge and listens to its low, rumbling content. \"Faithful hound. Hunt well.\"" },
+    { "DRUID", "mark", "Skyborne", "breathes out slowly, and a small green wind curls round the ankles of the group. \"Shadowgale Forest taught me this blessing. It asks only that you listen.\"" },
+    { "HUNTER", "wild", "Troll", "breathes out a gentle green mist, which swirls around the whole group. \"The jungle is a mother, a hunter and a ghost. All three bless you.\"" },
+    { "MAGE", "water", "Troll", "breaks a loaf and murmurs a blessing to the loa of the harvest. \"Bread that was never baked. The loa find this very funny.\"" },
+    { "PALADIN", "blessings", "Scourge", "holds out a hand where Light and Shadow seem to meet, golden and green. \"Even the dead are touched, if the faith runs deep enough. Here is a little.\"" },
+    { "PALADIN", "kings", "Scourge", "traces a crown of pale gold above %t, the eye sockets alight. \"The old kings are dust, but their blessing is not. It wishes to rest on you.\"" },
+    { "PALADIN", "kings", "Scourge", "Crowns fall, bloodlines end, but the blessing endures. It chooses a head, and today it chose yours. Lordaeron's last gift." },
+    { "SHAMAN", "earthtotem", "Skyborne", "runs the fingers through the dust and lets it fall around the foot of the totem like a quiet blessing, a feather resting atop." },
+    { "SHARED", "thanks", "Tauren", "touches the brow to the ground, quiet as a prayer. \"The wind brought you at the needed hour. The Earth Mother does nothing by chance.\"" },
+    { "SHARED", "thanks", "Tauren", "breathes slowly onto a palm and opens it toward %t, as if releasing a small spirit. \"Take my gratitude upon the wind, like seed over the plains. It will find you again.\"" },
+    { "SHARED", "victory", "Skyborne", "A victory is only a wind that blew our way, {pal}. Be grateful it did, and quiet." },
+    { "WARRIOR", "battleshout", "Skyborne", "Listen, {pal}. Every war cry is a prayer, and every prayer is a kind of wind." },
+    { "WARRIOR", "battleshout", "Troll", "A war cry is only a prayer to the loa spoken at full speed." },
+    { "WARRIOR", "battlestance", "Troll", "settles into a stance and murmurs a prayer to Gonk under the breath. \"The hunt begins with the first careful step. This is mine.\"" },
+    { "WARRIOR", "charge", "Tauren", "Every charge is a prayer, and the Earth Mother will catch you." },
+    { "WARRIOR", "stances", "Troll", "stands completely still and the shadows lean in, as if listening. \"A stance is a prayer for the body, to the loa. Some prayers are answered.\"" },
+  }
+  check(#MOVED == 32, "32 moved praise lines")
+
+  local RACE_KEY = { Troll = "troll", Orc = "orc", Tauren = "tauren", Scourge = "undead", Skyborne = "skyborne" }
+  local function countIn(list, text)
+    local n = 0
+    for _, e in ipairs(list or {}) do if e[2] == text then n = n + 1 end end
+    return n
+  end
+  local function builtLines(who, key)
+    for _, s in ipairs(V.build(who)) do
+      if s.key == key then return s.lines end
+      for _, f in ipairs(s.flyout or {}) do if f.key == key then return f.lines end end
+    end
+    return {}
+  end
+  local function hasBuilt(list, text)
+    for _, l in ipairs(list) do if l.text == text then return l end end
+  end
+
+  for _, m in ipairs(MOVED) do
+    local scope, key, race, text, onlyClass = m[1], m[2], m[3], m[4], m[5]
+    local where = (race and ("race " .. scope .. " " .. key .. " " .. race) or (scope .. " " .. key))
+    local listM, listS
+    if race then
+      local byV = RL.RACE_LINES[scope] and RL.RACE_LINES[scope][key] and RL.RACE_LINES[scope][key][race]
+      listM, listS = byV and byV.mystic, byV and byV.spiritual
+    elseif scope == "SHARED" then
+      listM, listS = V.LINES.mystic and V.LINES.mystic[key], V.LINES.spiritual and V.LINES.spiritual[key]
+    else
+      local byV = C.LINES[scope] and C.LINES[scope][key]
+      listM, listS = byV and byV.mystic, byV and byV.spiritual
+    end
+    check(countIn(listS, text) == 1, "in Spiritual (" .. where .. "): " .. text)
+    check(countIn(listM, text) == 0, "no longer in Mystic (" .. where .. "): " .. text)
+
+    local rKey = race and RACE_KEY[race] or "troll"
+    local rName = race or "Troll"
+    local class = scope == "SHARED" and "MAGE" or scope
+    local filled = V.fill(text, rKey, rName)
+    local made = V.make(text, rKey, "light", rName)
+    check(not made:find("[{}]"), "tokens filled under Spiritual (" .. where .. "): " .. made)
+    if text:find("%%t") then check(made:find("%%t"), "%t kept under Spiritual (" .. where .. "): " .. made) end
+    if text:find("{pal}") then
+      local wantPal = V.WORDS[rKey].pal
+      check(filled:find(wantPal, 1, true), "{pal} filled as " .. wantPal .. " under Spiritual (" .. where .. "): " .. filled)
+    end
+    check(hasBuilt(builtLines({ voice = "spiritual", race = rKey, strength = "light", class = class, raceName = rName }, key), made),
+      "V.build includes moved line for Spiritual (" .. where .. "): " .. made)
+    check(not hasBuilt(builtLines({ voice = "mystic", race = rKey, strength = "light", class = class, raceName = rName }, key), made),
+      "V.build drops moved line from Mystic (" .. where .. "): " .. made)
+    if onlyClass == "mage" then
+      check(not hasBuilt(builtLines({ voice = "spiritual", race = rKey, strength = "light", class = "WARRIOR", raceName = rName }, key), made),
+        "mage-only line stays mage-only under Spiritual: " .. made)
+    end
+  end
+
+  -- no shared situation, class cast/fly-out or race flair Mystic had is left with none
+  for _, s in ipairs(V.SITUATIONS) do
+    check(type(V.LINES.mystic[s[1]]) == "table" and #V.LINES.mystic[s[1]] > 0, "Mystic still has lines for shared " .. s[1])
+  end
+  for class, byKey in pairs(C.LINES) do
+    for key, byVoice in pairs(byKey) do
+      check(type(byVoice.mystic) == "table" and #byVoice.mystic > 0, "Mystic still has lines for " .. class .. " " .. key)
+    end
+  end
+  for scope, byKey in pairs(RL.RACE_LINES) do
+    for key, byRace in pairs(byKey) do
+      for race, byVoice in pairs(byRace) do
+        check(type(byVoice.mystic) == "table" and #byVoice.mystic > 0, "Mystic still has race lines for " .. scope .. " " .. key .. " " .. race)
+      end
+    end
+  end
+end
+
 -- every voice, made for every race at both strengths, for a mage: lines chat takes, nothing left unfilled, an emote
 -- reading after the name and ending in its quote, a few lines that name the target in each shared situation
 do
