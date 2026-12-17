@@ -9,6 +9,9 @@
 
 Sync.lua
 Accent.lua
+RpVoices.lua
+RpVoiceLines.lua
+RpClasses.lua
 RpLines.lua
 FantasyForce.lua
 TitheData.lua

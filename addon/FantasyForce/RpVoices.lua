@@ -1,0 +1,180 @@
+-- FantasyForce RP voices: each character picks a personal voice (Honorable, Boisterous, Mystic, Cunning, Grim, Jovial)
+-- in a short wizard (RpWizard.lua), and its RP lines are that voice's, tuned to the character's race. Plain Lua 5.1
+-- with no game API calls, so it can be tested outside the game.
+--
+--   A voice's lines (RpVoiceLines.lua) are written once, in plain words with {tokens}: {spirits}, {home}, {pal} ...
+--   Each race fills the tokens with its own words (V.WORDS), then the line goes once through Accent.lua's engine for
+--   that race, at the character's strength (Light or Thick, the accent's own setting), when the set is made. It is
+--   never accented again: RP lines go out exactly as made, past the accent line's rewrite.
+--   Races Accent.lua has no accent for get plain words, and no accent.
+--   A situation or a line marked mage shows only for mages (Water, Portal, Intellect, a line about conjuring).
+--   The wizard: the race first, then four questions, each answer adding to two voices; the most points wins.
+
+local _, ns = ...
+local V = {}
+if type(ns) == "table" then ns.RpVoices = V end
+
+local type, ipairs, pairs, tostring = type, ipairs, pairs, tostring
+local strlower, strupper, strsub, strfind = string.lower, string.upper, string.sub, string.find
+
+-- ---------------------------------------------------------------- voices --
+-- In the order the wizard's row shows them. art: the portrait (Media\<art>.tga).
+V.VOICES = {
+  { key = "honorable", name = "Honorable", art = "RpVoiceHonorable" },
+  { key = "boisterous", name = "Boisterous", art = "RpVoiceBoisterous" },
+  { key = "mystic", name = "Mystic", art = "RpVoiceMystic" },
+  { key = "cunning", name = "Cunning", art = "RpVoiceCunning" },
+  { key = "grim", name = "Grim", art = "RpVoiceGrim" },
+  { key = "jovial", name = "Jovial", art = "RpVoiceJovial" },
+}
+-- A character who hasn't picked one speaks Jovial: the troll lines the addon first shipped, folded into it.
+V.DEFAULT = "jovial"
+
+local BY_KEY = {}
+for i, v in ipairs(V.VOICES) do BY_KEY[v.key], v.index = v, i end
+function V.voice(key) return BY_KEY[key] end
+
+-- ----------------------------------------------------------------- races --
+-- The races with their own words, as Accent.lua names their accents, in the order the wizard's first screen shows
+-- them; any other race is "plain".
+V.RACES = {
+  { key = "troll", name = "Troll" }, { key = "orc", name = "Orc" }, { key = "tauren", name = "Tauren" },
+  { key = "undead", name = "Forsaken" }, { key = "skyborne", name = "Skyborne" },
+}
+local RACE_NAME = { plain = "Plain" }
+for _, r in ipairs(V.RACES) do RACE_NAME[r.key] = r.name end
+function V.raceName(race) return RACE_NAME[race] or "Plain" end
+
+-- The tokens a line may hold, and each race's words for them. Never the subject of a verb that changes with the
+-- word (the loa watch, the Earth Mother watches): lines say "may {spirits} watch", "by {spirits}", "{spirits} will".
+--   spirits   who watches over you          home      where you're from        folk   your people (plural)
+--   race      what you are (one)            pal       a friendly word for someone   warcry  a shout, with its !
+--   farewell  a parting wish                feature   what shows when you grin (plural)  land   the wild you know
+--   tongue    the old language you mutter in
+V.TOKENS = { "spirits", "home", "folk", "race", "pal", "warcry", "farewell", "feature", "land", "tongue" }
+V.WORDS = {
+  troll = { spirits = "the loa", home = "the Echo Isles", folk = "the Darkspear", race = "troll", pal = "mon",
+    warcry = "For the Darkspear!", farewell = "walk with the loa", feature = "tusks", land = "the jungle", tongue = "Zandali" },
+  orc = { spirits = "the ancestors", home = "Orgrimmar", folk = "the clans", race = "orc", pal = "friend",
+    warcry = "Lok'tar ogar!", farewell = "strength and honor", feature = "tusks", land = "the red sands", tongue = "Orcish" },
+  tauren = { spirits = "the Earth Mother", home = "Thunder Bluff", folk = "the tribes", race = "tauren", pal = "friend",
+    warcry = "For the Earth Mother!", farewell = "walk with the Earth Mother", feature = "horns", land = "the plains", tongue = "Taur-ahe" },
+  undead = { spirits = "the shadows", home = "the Undercity", folk = "the Forsaken", race = "Forsaken", pal = "friend",
+    warcry = "For the Forsaken!", farewell = "until the grave", feature = "bones", land = "the graveyards", tongue = "Gutterspeak" },
+  skyborne = { spirits = "the winds", home = "the high nest", folk = "the Skyborne", race = "Skyborne", pal = "friend",
+    warcry = "Ride the storm!", farewell = "fair winds", feature = "feathers", land = "the open sky", tongue = "the old sky-tongue" },
+  -- any other race: plain words, its own name for {race}
+  plain = { spirits = "the spirits", home = "my homeland", folk = "my people", race = "adventurer", pal = "friend",
+    warcry = "For glory!", farewell = "farewell", feature = "teeth", land = "the wilds", tongue = "an old tongue" },
+}
+
+-- The race a character is (UnitRace's file name and name): its accent's name, else "plain".
+function V.raceOf(raceFile, raceName)
+  local A = type(ns) == "table" and ns.Accent
+  local accent = A and A.forRace and A.forRace(raceFile, raceName) or "off"
+  return V.WORDS[accent] and accent or "plain"
+end
+
+-- A line's tokens in a race's words. {Token} (a capital) starts its word with one. raceName: a plain race's own name
+-- for {race} ("Night Elf": night elf). An unknown token stays as written.
+function V.fill(text, race, raceName)
+  if not V.WORDS[race] then race = "plain" end
+  local words = V.WORDS[race]
+  return (tostring(text or ""):gsub("{(%a+)}", function(token)
+    local key = strlower(token)
+    local w = words[key]
+    if key == "race" and race == "plain" and type(raceName) == "string" then
+      local own = strlower(raceName):gsub("^%s+", ""):gsub("%s+$", "")
+      if own ~= "" then w = own end
+    end
+    if not w then return nil end
+    if strfind(strsub(token, 1, 1), "%u") then w = strupper(strsub(w, 1, 1)) .. strsub(w, 2) end
+    return w
+  end))
+end
+
+-- ------------------------------------------------------------ situations --
+-- The situations every character has, { key (the /rp word), label (the wheel's name) }, in order: every voice has
+-- lines for each (RpVoiceLines.lua). A class's own (RpClasses.lua) go after Thanks, or first.
+V.SITUATIONS = {
+  { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "group", "Group" }, { "fight", "Fight" },
+  { "victory", "Victory" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" }, { "taunt", "Taunt" },
+}
+V.CLASS_AFTER = "thanks"
+-- RpVoiceLines.lua: V.LINES[voice][situation or city] = { { "say" or "emote", text, anim, "mage" (mages only) } }.
+V.LINES = {}
+V.LIMIT = 253 -- as RpLines.LIMIT: what chat takes, less the two stars round an emote sent to a group
+
+-- A line as it goes out for a race: its tokens filled, then once through the race's accent at strength ("light" or
+-- "thick"), never with a closing line (it would land outside an emote's quote). A race with no accent: filled only.
+function V.make(text, race, strength, raceName)
+  local filled = V.fill(text, race, raceName)
+  local A = type(ns) == "table" and ns.Accent
+  if not (A and A.valid and A.valid(race)) then return filled end
+  return A.fit(filled, race, strength == "thick" and "thick" or "light", V.LIMIT, { noTags = true })
+end
+
+-- One line list made for who: lines marked for a class (a shared situation's 4th field, "mage") only for that class.
+local function made(list, who)
+  local out = {}
+  local class = strlower(who.class or "")
+  for _, e in ipairs(type(list) == "table" and list or {}) do
+    if e[4] == nil or strlower(tostring(e[4])) == class then
+      local anim = type(e[3]) == "string" and e[3] ~= "" and strupper(e[3]) or nil
+      out[#out + 1] = { kind = e[1], text = V.make(e[2], who.race, who.strength, who.raceName), anim = anim }
+    end
+  end
+  return out
+end
+
+-- A class situation's lines in who's voice (else Jovial's).
+local function classLines(lines, key, who)
+  local byVoice = type(lines) == "table" and lines[key]
+  if type(byVoice) ~= "table" then return {} end
+  return made(byVoice[who.voice] or byVoice[V.DEFAULT], who)
+end
+
+-- A class situation as the wheel uses it: its lines made, its action and fly-out copied (each button's lines made).
+local function classSituation(s, lines, who)
+  local sit = { key = s.key, label = s.label, icon = s.icon, lines = classLines(lines, s.key, who) }
+  if type(s.action) == "table" and s.action.spell then sit.action = { spell = s.action.spell, on = s.action.on } end
+  if type(s.flyout) == "table" then
+    sit.flyout = {}
+    for _, f in ipairs(s.flyout) do
+      sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = f.spell, icon = f.icon, lines = classLines(lines, f.key, who) }
+    end
+  end
+  return sit
+end
+
+-- A voice's set for a character, made: who = { voice, race, strength, class, raceName }. Situations { key, label,
+-- icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
+-- class's others after Thanks. A fresh copy (callers may change it).
+function V.build(who)
+  local src = V.LINES[who.voice] or V.LINES[V.DEFAULT] or {}
+  local R = type(ns) == "table" and ns.RpLines
+  local C = type(ns) == "table" and ns.RpClasses
+  local mine = C and C.CLASSES and C.CLASSES[who.class or ""] or {}
+  local lines = C and C.LINES and C.LINES[who.class or ""] or {}
+  local first, rest = {}, {}
+  for _, s in ipairs(mine) do
+    local sit = classSituation(s, lines, who)
+    if #sit.lines > 0 or sit.flyout then
+      if s.first then first[#first + 1] = sit else rest[#rest + 1] = sit end
+    end
+  end
+  local out = {}
+  for _, sit in ipairs(first) do out[#out + 1] = sit end
+  for _, s in ipairs(V.SITUATIONS) do
+    local sit = { key = s[1], label = s[2], icon = R and R.ICONS and R.ICONS[s[1]], lines = made(src[s[1]], who) }
+    if #sit.lines > 0 then out[#out + 1] = sit end
+    if s[1] == V.CLASS_AFTER then
+      for _, r in ipairs(rest) do out[#out + 1] = r end
+      rest = {}
+    end
+  end
+  for _, r in ipairs(rest) do out[#out + 1] = r end
+  return out
+end
+
+return V

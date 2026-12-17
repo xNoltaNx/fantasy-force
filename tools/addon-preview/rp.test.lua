@@ -69,10 +69,12 @@ end
 local Z = mk("Zuljin Ashtusk", { "Troll", "Troll" })
 local R = Z.ns.RpLines
 check(R, "RpLines.lua loads")
+-- the set a troll mage speaks before picking a voice: Jovial, light
+local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 
 -- ------------------------------------------------------------ the lines --
 do
-  local set = R.builtin("troll")
+  local set = R.builtin(W)
   check(#set >= 12 and #set <= 14, "12 to 14 troll situations, not " .. #set)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
@@ -107,13 +109,13 @@ do
   end
   check(emotes > #taunt.lines / 2 and anims == #taunt.lines,
     "taunts are mostly emotes, each with an animation the Alliance can read")
-  check(not R.SETS.troll[1][3][1].kind, "the built-in set stays as written (builtin hands out copies)")
+  check(R.builtin(W)[1] ~= set[1], "builtin hands out copies")
 end
 
 -- ------------------------------------------------------------ the icons --
 -- Every situation shows the game's picture for it: the built-in ones each their own, from the picker's choices.
 do
-  local set = R.builtin("troll")
+  local set = R.builtin(W)
   local seen = {}
   for _, s in ipairs(set) do
     local icon = R.iconOf(s)
@@ -138,42 +140,43 @@ do
 
   -- a new situation gets a picture no other situation has; any can be changed to another choice
   local db = {}
-  local fish = R.addSituation(db, "troll", "Fishing")
+  local fish = R.addSituation(db, W, "Fishing")
   local icon = R.iconOf(fish)
-  for _, s in ipairs(R.situations(db, "troll")) do
+  for _, s in ipairs(R.situations(db, W)) do
     check(s == fish or R.iconOf(s) ~= icon, "a new situation's icon is its own, not " .. s.label .. "'s")
   end
   check(R.choice(icon), "and one of the choices")
   local drum = "Interface\\Icons\\INV_Misc_Drum_01"
   check(R.choice(drum), "drums are a choice")
-  check(R.setIcon(db, "troll", "fishing", drum) and R.iconOf(R.find(R.situations(db, "troll"), "fishing")) == drum, "the icon changes")
-  local ok, why = R.setIcon(db, "troll", "fishing", "Interface\\Icons\\Nope_Not_Real")
+  check(R.setIcon(db, W, "fishing", drum) and R.iconOf(R.find(R.situations(db, W), "fishing")) == drum, "the icon changes")
+  local ok, why = R.setIcon(db, W, "fishing", "Interface\\Icons\\Nope_Not_Real")
   check(not ok and why, "only the picker's choices: " .. tostring(why))
-  check(R.setIcon(db, "troll", "water", drum), "a built-in situation's picture can change too")
-  check(R.iconOf(R.builtin("troll")[5]) == "Interface\\Icons\\INV_Drink_18", "the built-in set is untouched")
-  R.restore(db, "troll")
-  check(R.iconOf(R.find(R.situations(db, "troll"), "water")) == "Interface\\Icons\\INV_Drink_18", "restore puts the built-in pictures back")
+  check(R.setIcon(db, W, "water", drum), "a built-in situation's picture can change too")
+  check(R.iconOf(R.builtin(W)[5]) == "Interface\\Icons\\INV_Drink_18", "the built-in set is untouched")
+  R.restore(db, W)
+  check(R.iconOf(R.find(R.situations(db, W), "water")) == "Interface\\Icons\\INV_Drink_18", "restore puts the built-in pictures back")
 end
 
 -- ----------------------------------------------------------- the voice --
 do
-  check(R.voiceOf("Troll", "Troll") == "troll", "a troll speaks troll")
-  check(R.voiceOf("Orc", "Orc") == "orc" and R.voiceOf("Scourge", "Undead") == "undead", "other Horde races have a voice too")
-  check(R.voiceOf("Human", "Human") == "off", "Alliance races have none, as /accent auto")
-  check(#R.situations({}, "orc") == 0, "only troll ships lines")
+  local V = Z.ns.RpVoices
+  check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
+  check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
+  check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
+  check(#R.situations({}, R.who({ race = "orc", class = "WARRIOR" })) == 10, "every race has lines: the shared ten for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --
 do
   local db = {}
-  local sit = select(1, R.find(R.situations(db, "troll"), "mage"))
+  local sit = select(1, R.find(R.situations(db, W), "mage"))
   local n = #sit.lines
   local seen, last = {}, nil
   math.randomseed(7)
   for round = 1, 5 do
     local this = {}
     for _ = 1, n do
-      local line = R.next(db, "troll", sit, math.random)
+      local line = R.next(db, W, sit, math.random)
       check(line ~= last, "never the same line twice in a row (round " .. round .. ")")
       check(not this[line.text], "every line once before any repeats (round " .. round .. ")")
       this[line.text], last = true, line
@@ -189,25 +192,25 @@ do
   local two = { key = "two", label = "Two", lines = { { kind = "say", text = "A" }, { kind = "say", text = "B" } } }
   local got = {}
   local rng = dice({ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 })
-  for i = 1, 6 do got[i] = R.next(db2, "troll", two, rng).text end
+  for i = 1, 6 do got[i] = R.next(db2, W, two, rng).text end
   for i = 2, 6 do check(got[i] ~= got[i - 1], "two lines alternate, whatever the dice: " .. table.concat(got, "")) end
   local one = { key = "one", label = "One", lines = { { kind = "say", text = "Only" } } }
-  check(R.next(db2, "troll", one).text == "Only" and R.next(db2, "troll", one).text == "Only", "one line repeats, as it must")
-  check(R.next(db2, "troll", { key = "none", label = "None", lines = {} }) == nil, "no lines, no line")
+  check(R.next(db2, W, one).text == "Only" and R.next(db2, W, one).text == "Only", "one line repeats, as it must")
+  check(R.next(db2, W, { key = "none", label = "None", lines = {} }) == nil, "no lines, no line")
 end
 
 -- an edit mid-bag: a deleted line never comes, a new one joins
 do
   local db = {}
-  local list = R.own(db, "troll")
+  local list = R.own(db, W)
   local sit = list[1]
-  R.next(db, "troll", sit, math.random) -- a bag in progress
-  local gone = db.rpLines.bags.troll[sit.key].left[1]
-  for i, l in ipairs(sit.lines) do if l.text == gone then R.removeLine(db, "troll", sit.key, i) break end end
-  check(R.addLine(db, "troll", sit.key, { kind = "say", text = "A brand new line, mon." }), "a line added")
+  R.next(db, W, sit, math.random) -- a bag in progress
+  local gone = db.rpLines.bags[R.setKey(W)][sit.key].left[1]
+  for i, l in ipairs(sit.lines) do if l.text == gone then R.removeLine(db, W, sit.key, i) break end end
+  check(R.addLine(db, W, sit.key, { kind = "say", text = "A brand new line, mon." }), "a line added")
   local seen = {}
   for _ = 1, #sit.lines * 2 do
-    local l = R.next(db, "troll", sit, math.random)
+    local l = R.next(db, W, sit, math.random)
     check(l.text ~= gone, "a deleted line never comes from the bag")
     seen[l.text] = true
   end
@@ -216,7 +219,7 @@ end
 
 -- ------------------------------------------------- finding and parsing --
 do
-  local list = R.situations({}, "troll")
+  local list = R.situations({}, W)
   check(R.find(list, "mage").key == "mage" and R.find(list, "WATER").key == "water", "a situation by its command, any case")
   check(R.find(list, "Victory").key == "victory", "or by its label")
   check(R.find(list, "int").key == "intellect", "or the start of one command alone")
@@ -237,18 +240,18 @@ end
 -- ------------------------------------------------------------ editing --
 do
   local db = {}
-  check(not R.edited(db, "troll"), "built-in until something changes")
-  local before = #R.situations(db, "troll")[1].lines
-  check(R.addLine(db, "troll", "mage", { kind = "emote", text = "  waggles both ears.  ", anim = "wave" }), "add a line")
-  check(R.edited(db, "troll") and db.rpLines.sets.troll, "the set's own copy is saved")
-  local mage = R.situations(db, "troll")[1]
+  check(not R.edited(db, W), "built-in until something changes")
+  local before = #R.situations(db, W)[1].lines
+  check(R.addLine(db, W, "mage", { kind = "emote", text = "  waggles both ears.  ", anim = "wave" }), "add a line")
+  check(R.edited(db, W) and db.rpLines.sets[R.setKey(W)], "the set's own copy is saved")
+  local mage = R.situations(db, W)[1]
   check(#mage.lines == before + 1, "it's there")
   local l = mage.lines[#mage.lines]
   check(l.text == "waggles both ears." and l.kind == "emote" and l.anim == "WAVE", "kept trimmed, its animation as the game names it")
-  check(#R.builtin("troll")[1].lines == before and #R.SETS.troll[1][3] == before, "the built-in set is untouched")
+  check(#R.builtin(W)[1].lines == before, "the built-in set is untouched")
 
   local function refused(line, why)
-    local ok, err = R.addLine(db, "troll", "mage", line)
+    local ok, err = R.addLine(db, W, "mage", line)
     check(not ok and err and err:find(why, 1, true), "refused (" .. why .. "): " .. tostring(err))
   end
   refused({ kind = "say", text = "   " }, "Type the line")
@@ -257,28 +260,29 @@ do
   refused({ kind = "say", text = "Hi", anim = "moonwalk" }, "No animation")
   refused({ kind = "emote", text = "waggles both ears." }, "there already")
 
-  check(R.setLine(db, "troll", "mage", #mage.lines, { kind = "say", text = "Ears be waggled, mon." }), "change a line")
+  check(R.setLine(db, W, "mage", #mage.lines, { kind = "say", text = "Ears be waggled, mon." }), "change a line")
   check(mage.lines[#mage.lines].text == "Ears be waggled, mon." and mage.lines[#mage.lines].anim == nil, "changed")
-  check(R.setLine(db, "troll", "mage", #mage.lines, { kind = "say", text = "Ears be waggled, mon." }), "kept as it was")
-  check(R.removeLine(db, "troll", "mage", #mage.lines) and #mage.lines == before, "delete a line")
+  check(R.setLine(db, W, "mage", #mage.lines, { kind = "say", text = "Ears be waggled, mon." }), "kept as it was")
+  check(R.removeLine(db, W, "mage", #mage.lines) and #mage.lines == before, "delete a line")
 
-  local s = R.addSituation(db, "troll", "Fishing trip")
+  local s = R.addSituation(db, W, "Fishing trip")
   check(s and s.key == "fishing" and s.label == "Fishing trip" and #s.lines == 0, "a new situation, its command from its name")
-  check(R.addSituation(db, "troll", "fishing!").key == "fishing2", "a command that's taken gets a number")
-  check(R.addSituation(db, "troll", "Edit").key == "edit2", "never one of /rp's own words")
-  check(not R.addSituation(db, "troll", "  "), "a situation needs a name")
-  check(R.renameSituation(db, "troll", "fishing", "Gone fishin'") and R.find(R.situations(db, "troll"), "fishing").label == "Gone fishin'",
+  check(R.addSituation(db, W, "fishing!").key == "fishing2", "a command that's taken gets a number")
+  check(R.addSituation(db, W, "Edit").key == "edit2", "never one of /rp's own words")
+  check(not R.addSituation(db, W, "  "), "a situation needs a name")
+  check(R.renameSituation(db, W, "fishing", "Gone fishin'") and R.find(R.situations(db, W), "fishing").label == "Gone fishin'",
     "renamed, the command stays (macros keep working)")
-  check(R.removeSituation(db, "troll", "fishing"), "deleted")
-  for _, x in ipairs(R.situations(db, "troll")) do check(x.key ~= "fishing", "and gone") end
+  check(R.removeSituation(db, W, "fishing"), "deleted")
+  for _, x in ipairs(R.situations(db, W)) do check(x.key ~= "fishing", "and gone") end
 
-  check(R.restore(db, "troll") and not R.edited(db, "troll"), "restore: back to the built-in set")
-  check(#R.situations(db, "troll") == #R.builtin("troll") and not R.find(R.situations(db, "troll"), "fishing2"), "with nothing of ours left")
+  check(R.restore(db, W) and not R.edited(db, W), "restore: back to the built-in set")
+  check(#R.situations(db, W) == #R.builtin(W) and not R.find(R.situations(db, W), "fishing2"), "with nothing of ours left")
 
   -- another voice can be written from nothing
-  local orc = R.addSituation(db, "orc", "War cry")
-  check(orc and R.addLine(db, "orc", orc.key, { kind = "say", text = "Lok'tar!" }) and #R.situations(db, "orc") == 1,
-    "an orc writes their own")
+  local OW = R.who({ race = "orc", class = "WARRIOR" })
+  local orc = R.addSituation(db, OW, "War cry")
+  check(orc and R.addLine(db, OW, orc.key, { kind = "say", text = "Lok'tar!" }) and #R.situations(db, OW) == 11,
+    "an orc warrior adds their own to the shared ten")
 end
 
 -- ---------------------------------------------------- what goes out --
@@ -300,7 +304,7 @@ end
 
 local function slash(c, text) return FakeGame.runSlash(c, text, c.chatBox) end
 local function lineOf(c, key, text)
-  local sit = R.find(R.situations(c.db(), "troll"), key)
+  local sit = R.find(c.ns.rp.list(), key)
   for _, l in ipairs(sit.lines) do if l.text == text then return l end end
   return nil
 end
@@ -324,7 +328,7 @@ do
   run(1) -- the animations of the lines above play first
   local emotes = {}
   Z.env.DoEmote = function(token, unit) emotes[#emotes + 1] = token end
-  local hello = R.find(R.situations(Z.db(), "troll"), "hello")
+  local hello = R.find(Z.ns.rp.list(), "hello")
   local n = #Z.said
   slash(Z, "/rp hello 1")
   check(Z.said[n + 1].msg == hello.lines[1].text, "/rp hello 1 says the first hello line")
@@ -337,13 +341,14 @@ do
   Z.ns.AccentChat.setStrength("thick")
   local mine = "Thank you, friend, I am going with you to the bank. Hello!"
   check(Z.ns.AccentChat.convertOutgoing(mine, "SAY") ~= mine, "the accent would change it")
-  R.addLine(Z.db(), "troll", "hello", { kind = "say", text = mine })
-  local list = R.situations(Z.db(), "troll")
+  R.addLine(Z.db(), Z.ns.rp.who(), "hello", { kind = "say", text = mine })
+  local list = Z.ns.rp.list()
   local at = #R.find(list, "hello").lines
   slash(Z, "/rp hello " .. at)
   check(Z.said[#Z.said].msg == mine, "an RP line never goes through the accent: " .. Z.said[#Z.said].msg)
-  R.restore(Z.db(), "troll")
+  R.restore(Z.db(), Z.ns.rp.who())
   Z.ns.AccentChat.setAccent("off")
+  Z.ns.AccentChat.setStrength("light")
 
   -- in a fight it still goes: fight lines are for fights
   Z.combat = true
@@ -364,17 +369,17 @@ do
   check(#Z.said == n and printed(Z, "1 to 10", c + 1), "a line that isn't there says which are")
   c = #Z.chat
   local db = Z.db()
-  local empty = R.addSituation(db, "troll", "Quiet")
+  local empty = R.addSituation(db, W, "Quiet")
   slash(Z, "/rp quiet")
   check(#Z.said == n and printed(Z, "no lines", c + 1), "a situation with no lines says so")
-  R.restore(db, "troll")
+  R.restore(db, W)
 
   local H = mk("Brightly Human", { "Human", "Human" })
   slash(H, "/rp mage")
-  check(#(H.said or {}) == 0 and printed(H, "your race", 1), "a race with no voice says so")
+  check(#(H.said or {}) == 1, "another race speaks in plain words")
   local O = mk("Grok Orcson", { "Orc", "Orc" })
   slash(O, "/rp mage")
-  check(#(O.said or {}) == 0 and printed(O, "/rp edit", 1), "an orc is told to write their own")
+  check(#(O.said or {}) == 1, "an orc speaks in its own words")
 
   -- the game blocks the send: one line says so, and the accent line stays on
   local send = Z.env.C_ChatInfo.SendChatMessage
@@ -405,7 +410,7 @@ do
     for _, r in ipairs(rp.edit.lineRows) do if r._shown then out[#out + 1] = r end end
     return out
   end
-  local function situation(key) return R.find(R.situations(E.db(), "troll"), key) end
+  local function situation(key) return R.find(E.ns.rp.list(), key) end
   check(#lineRows() == #situation("mage").lines, "the first situation's lines are listed")
 
   FakeGame.click(E, sitRow("Water"))
@@ -425,7 +430,7 @@ do
   check(#water.lines == count + 1, "Save adds it: " .. #water.lines)
   local added = water.lines[#water.lines]
   check(added.kind == "emote" and added.anim == "LAUGH" and added.text:find("^rattles"), "as typed")
-  check(E.db().rpLines.sets.troll, "kept in the saved file")
+  check(E.db().rpLines.sets[R.setKey(E.ns.rp.who())], "kept in the saved file")
   check(#lineRows() == #water.lines, "and listed: " .. #lineRows() .. " rows for " .. #water.lines .. " lines, of " .. #rp.edit.lineRows)
 
   -- refused, with why
@@ -451,12 +456,12 @@ do
   check(#situation("water").lines == count and situation("water").lines[1].text ~= "Water! Cold water! Get ya water, mon!", "Delete removes it")
 
   -- a new situation, renamed; it gets a button on the wheel, named as renamed
-  local before = #R.situations(E.db(), "troll")
+  local before = #E.ns.rp.list()
   FakeGame.click(E, p.newSit)
-  check(#R.situations(E.db(), "troll") == before + 1, "New situation adds one")
+  check(#E.ns.rp.list() == before + 1, "New situation adds one")
   p.name:SetText("Fishing")
   p.name._scripts.OnEnterPressed(p.name)
-  local fish = R.situations(E.db(), "troll")[before + 1]
+  local fish = E.ns.rp.list()[before + 1]
   check(fish.label == "Fishing", "renamed: " .. fish.label)
   local wheel = E.ns.rpWheel
   wheel.open()
@@ -488,7 +493,7 @@ do
   for _, c in ipairs(cells) do if c.picked then mine = c end end
   check(mine and mine.icon._texture == R.iconOf(fish), "the situation's own is marked")
   FakeGame.click(E, drum)
-  fish = R.find(R.situations(E.db(), "troll"), "fishing")
+  fish = R.find(E.ns.rp.list(), "fishing")
   check(R.iconOf(fish) == "Interface\\Icons\\INV_Misc_Drum_01", "picking one sets it: " .. R.iconOf(fish))
   check(not shown(grid) and pic.icon._texture == R.iconOf(fish), "the pictures close, the editor shows it")
   wheel.open()
@@ -503,22 +508,22 @@ do
   -- delete a situation: it asks first
   FakeGame.click(E, p.deleteSit)
   local ask = E.ns.ff.ui.confirmPopup
-  check(shown(ask) and #R.situations(E.db(), "troll") == before + 1, "deleting a situation asks first")
+  check(shown(ask) and #E.ns.rp.list() == before + 1, "deleting a situation asks first")
   FakeGame.click(E, ask.ok)
-  check(#R.situations(E.db(), "troll") == before, "Confirm deletes it")
+  check(#E.ns.rp.list() == before, "Confirm deletes it")
 
   -- restore: it asks first, then the built-in set is back
   FakeGame.click(E, p.restore)
   check(shown(ask), "restore asks first")
   FakeGame.click(E, ask.ok)
-  check(not R.edited(E.db(), "troll") and #situation("water").lines == count, "Confirm puts the built-in lines back")
+  check(not R.edited(E.db(), E.ns.rp.who()) and #situation("water").lines == count, "Confirm puts the built-in lines back")
 
   -- /rp restore asks too, and typed again confirms
-  R.addLine(E.db(), "troll", "mage", { kind = "say", text = "Mine, mon." })
+  R.addLine(E.db(), E.ns.rp.who(), "mage", { kind = "say", text = "Mine, mon." })
   slash(E, "/rp restore")
-  check(R.edited(E.db(), "troll") and shown(ask), "/rp restore asks first")
+  check(R.edited(E.db(), E.ns.rp.who()) and shown(ask), "/rp restore asks first")
   slash(E, "/rp restore")
-  check(not R.edited(E.db(), "troll"), "typed again, it restores")
+  check(not R.edited(E.db(), E.ns.rp.who()), "typed again, it restores")
 
   -- /rp help and /rp list
   local c = #E.chat

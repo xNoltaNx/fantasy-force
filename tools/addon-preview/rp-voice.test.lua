@@ -1,0 +1,212 @@
+-- Voices (RpVoices.lua, RpVoiceLines.lua) and the voice wizard (RpWizard.lua) on pretend characters (run by
+-- kos.test.ts): the race words a voice's lines are filled with, the accent run once when a line is made, the wizard's
+-- steps and scoring, the mage-only situations, and each character's voice kept for that character.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local function mk(name, race, extra)
+  local opts = { name = name, class = "MAGE", race = race, faction = "Horde", sources = SOURCES, db = {}, charDB = {},
+    time = function() return now end, now = function() return now end, after = after,
+    roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  c.fire("GUILD_ROSTER_UPDATE")
+  run(30)
+  return c
+end
+
+local Z = mk("Zuljin Ashtusk", { "Troll", "Troll" })
+local V, R, A = Z.ns.RpVoices, Z.ns.RpLines, Z.ns.Accent
+check(V, "RpVoices.lua loads")
+
+-- ------------------------------------------------------------ race words --
+-- A voice's lines are written once, in plain words with {tokens}; each race fills them with its own.
+do
+  local line = "May {spirits} watch over {home}, {pal}."
+  check(V.fill(line, "troll") == "May the loa watch over the Echo Isles, mon.", V.fill(line, "troll"))
+  check(V.fill(line, "orc") == "May the ancestors watch over Orgrimmar, friend.", V.fill(line, "orc"))
+  check(V.fill(line, "tauren") == "May the Earth Mother watch over Thunder Bluff, friend.", V.fill(line, "tauren"))
+  check(V.fill(line, "undead") == "May the shadows watch over the Undercity, friend.", V.fill(line, "undead"))
+  check(V.fill(line, "skyborne") == "May the winds watch over the high nest, friend.", V.fill(line, "skyborne"))
+  check(V.fill(line, "plain") == "May the spirits watch over my homeland, friend.", "another race gets plain words: " .. V.fill(line, "plain"))
+  -- a capital token at the start of a sentence: its word starts with a capital
+  check(V.fill("{Farewell}, {pal}!", "orc") == "Strength and honor, friend!", V.fill("{Farewell}, {pal}!", "orc"))
+  check(V.fill("{Spirits} saw it.", "troll") == "The loa saw it.", "capitalised")
+  -- a plain race's own word is its name
+  check(V.fill("this {race} mage", "plain", "Night Elf") == "this night elf mage", V.fill("this {race} mage", "plain", "Night Elf"))
+  check(V.fill("this {race} mage", "undead") == "this Forsaken mage", "the Forsaken by their name")
+  -- every race has every word
+  for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
+    for _, token in ipairs(V.TOKENS) do
+      local w = V.fill("{" .. token .. "}", race, "Human")
+      check(w ~= "" and not w:find("[{}]"), race .. " has a word for {" .. token .. "}: " .. w)
+    end
+  end
+  check(#V.TOKENS >= 6, "spirits, home, people, war cry, farewell and the like: " .. #V.TOKENS)
+  -- the race a character is, as Accent.lua names it, else plain
+  check(V.raceOf("Troll", "Troll") == "troll" and V.raceOf("Scourge", "Undead") == "undead", "a Horde race is its accent's")
+  check(V.raceOf("Human", "Human") == "plain", "another race is plain")
+end
+
+-- ------------------------------------------------------- making a line --
+-- Filled, then through the race's accent once, at the character's strength; no closing line tacked on.
+do
+  local line = "I am going with you to {home}, {pal}."
+  check(V.make(line, "troll", "light") == "I be going with ya to da Echo Isles, mon.", V.make(line, "troll", "light"))
+  check(V.make(line, "troll", "thick") == "I be goin' wit ya to da Echo Isles, mon.", V.make(line, "troll", "thick"))
+  check(V.make(line, "tauren", "thick") == "I am going with you to Thunder Bluff, kindred.", V.make(line, "tauren", "thick"))
+  check(V.make(line, "plain", "thick", "Human") == "I am going with you to my homeland, friend.", "plain words, no accent")
+  -- never a closing line: "Ya mon!" after an emote's quote would read wrong
+  for seed = 1, 30 do
+    local l = "grins. \"Line " .. string.rep("a", seed) .. ", {pal}.\""
+    check(V.make(l, "troll", "thick"):sub(-1) == "\"", "no closing line on " .. V.make(l, "troll", "thick"))
+  end
+end
+
+-- ------------------------------------------------------- a voice's set --
+-- The shared situations, and the class's own (RpClasses.lua): first ones at the top, the rest after Thanks, each with
+-- its picture, its action or fly-out; a shared line marked for a class only for that class.
+do
+  local C = Z.ns.RpClasses
+  V.LINES.testy = {
+    hello = { { "say", "Hello from {home}!", "WAVE" }, { "emote", "nods.", nil, "tester" }, { "emote", "waves." } },
+    thanks = { { "say", "Thanks!" } },
+    taunt = { { "emote", "laughs.", "LAUGH" } },
+  }
+  C.CLASSES.TESTER = {
+    { key = "trick", label = "Trick", icon = "Spell_Fire_Fire", first = true },
+    { key = "brew", label = "Brew", icon = "INV_Drink_04", action = { spell = "Brew Tea" } },
+    { key = "hop", label = "Hop", icon = "INV_Misc_Map_01", flyout = {
+      { key = "near", label = "Near", spell = "Hop: Near", icon = "INV_Misc_Map_01" },
+      { key = "far", label = "Far", spell = "Hop: Far", icon = "INV_Misc_Book_09" } } },
+  }
+  C.LINES.TESTER = {
+    trick = { testy = { { "say", "Watch this, {pal}." } } },
+    brew = { testy = { { "emote", "pours. \"Tea?\"" } } },
+    hop = { jovial = { { "say", "Off we hop!" } } }, -- a voice without its own speaks Jovial's
+    near = { testy = { { "say", "Next door!" } } },
+    far = { testy = { { "say", "To {home}!" } } },
+  }
+  local function keys(set)
+    local out = {}
+    for _, s in ipairs(set) do out[#out + 1] = s.key end
+    return table.concat(out, ",")
+  end
+  local mine = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
+  check(keys(mine) == "trick,hello,thanks,brew,hop,taunt", "the class's first at the top, its others after Thanks: " .. keys(mine))
+  check(mine[2].label == "Hello" and mine[2].icon == R.ICONS.hello, "each with its label and picture")
+  check(mine[2].lines[1].text == "Hello from da Echo Isles!" and mine[2].lines[1].anim == "WAVE" and mine[2].lines[1].kind == "say",
+    "its lines made for the race: " .. mine[2].lines[1].text)
+  check(#mine[2].lines == 3, "a line marked for the class is there for it")
+  check(mine[1].icon == "Spell_Fire_Fire" and mine[1].lines[1].text == "Watch dis, mon.", "a class situation, made: " .. mine[1].lines[1].text)
+  check(mine[4].action and mine[4].action.spell == "Brew Tea", "its action")
+  check(mine[5].lines[1].text == "Off we hop!", "a voice without its own lines speaks Jovial's")
+  local fly = mine[5].flyout
+  check(fly and #fly == 2 and fly[1].spell == "Hop: Near" and fly[2].lines[1].text == "To da Echo Isles!", "a fly-out, each button with its spell and lines")
+  check(not mine[2].lines[1].mage, "a made line is plain: kind, text, anim")
+  local other = V.build({ voice = "testy", race = "troll", strength = "light", class = "WARRIOR" })
+  check(keys(other) == "hello,thanks,taunt", "another class: only the shared ones: " .. keys(other))
+  check(#other[1].lines == 2 and other[1].lines[2].text == "waves.", "and no line marked for another class")
+  local fresh = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
+  check(fresh[1] ~= mine[1] and fresh[1].lines ~= mine[1].lines, "a fresh copy each time (callers may change it)")
+  V.LINES.testy, C.CLASSES.TESTER, C.LINES.TESTER = nil, nil, nil
+end
+
+-- the mage's set: Mage first, Water, Portal (its three cities) and Intellect after Thanks
+do
+  local mage = V.build({ voice = "grim", race = "orc", strength = "thick", class = "MAGE" })
+  local function at(key) for i, s in ipairs(mage) do if s.key == key then return i, s end end end
+  check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("portal") == 6 and at("intellect") == 7 and #mage == 14,
+    "a mage's fourteen")
+  local _, portal = at("portal")
+  check(#portal.flyout == 3 and portal.flyout[2].spell == "Portal: Undercity" and #portal.flyout[3].lines >= 5, "Portal flies out three cities")
+  check(select(2, at("water")).action.spell == "Conjure Water", "Water casts Conjure Water")
+  check(select(2, at("intellect")).action.on == "friend", "Intellect on a friend, else yourself")
+  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "ROGUE" }) == 10, "a rogue has the shared ten (for now)")
+end
+
+-- every voice, made for every race at both strengths, for a mage: lines chat takes, nothing left unfilled, an emote
+-- reading after the name and ending in its quote, a few lines that name the target in each shared situation
+do
+  local QUOTE = '"'
+  for _, voice in ipairs(V.VOICES) do
+    for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
+      for _, strength in ipairs({ "light", "thick" }) do
+        local set = V.build({ voice = voice.key, race = race, strength = strength, class = "MAGE", raceName = "Night Elf" })
+        check(#set == 14, voice.name .. " has every situation for a " .. race .. " mage: " .. #set)
+        for _, sit in ipairs(set) do
+          local all, named = {}, 0
+          for _, l in ipairs(sit.lines) do all[#all + 1] = l end
+          for _, f in ipairs(sit.flyout or {}) do for _, l in ipairs(f.lines) do all[#all + 1] = l end end
+          check(#all >= 8, voice.name .. " " .. sit.label .. ": at least 8 lines")
+          for _, l in ipairs(all) do
+            local where = voice.name .. " " .. race .. " " .. strength .. " " .. sit.label .. ": " .. l.text
+            check(#l.text:gsub("%%t", "Zuljin Ashtusk") <= R.LIMIT, "fits chat with a long name in: " .. where)
+            check(not l.text:find("[{}]"), "no token left: " .. where)
+            check(R.problem(l) == nil, "a line the editor would keep: " .. where)
+            if l.kind == "emote" then
+              check(l.text:match("^%l"), "an emote reads after the name: " .. where)
+              local q = select(2, l.text:gsub(QUOTE, ""))
+              check(q == 0 or (q == 2 and l.text:sub(-1) == QUOTE), "an emote's speech is one quote at its end: " .. where)
+            end
+            if l.text:find("%%t") then named = named + 1 end
+          end
+          if not R.ICONS[sit.key] or sit.key == "mage" or sit.action or sit.flyout then
+          elseif V.LINES[voice.key][sit.key] then
+            check(named >= 2, voice.name .. " " .. sit.label .. ": a few lines name the target (%t): " .. named)
+          end
+        end
+      end
+    end
+  end
+end
+
+-- the accent runs once per line, when the set is made, and never on send
+do
+  local C = mk("Kettle Brewgut", { "Troll", "Troll" })
+  local CV, CR, CA = C.ns.RpVoices, C.ns.RpLines, C.ns.Accent
+  C.ns.AccentChat.setStrength("thick")
+  local fit, calls = CA.fit, 0
+  CA.fit = function(...) calls = calls + 1 return fit(...) end
+  local who = C.ns.rp.who()
+  local list = CR.situations(C.db(), who)
+  local lines = 0
+  for _, s in ipairs(list) do
+    lines = lines + #s.lines
+    for _, f in ipairs(s.flyout or {}) do lines = lines + #f.lines end -- Portal's cities
+  end
+  check(lines > 0 and calls == lines, "one accent pass per line: " .. calls .. " for " .. lines)
+  calls = 0
+  CR.situations(C.db(), who)
+  check(calls == 0, "made once, then kept")
+  local n = #(C.said or {})
+  FakeGame.runSlash(C, "/rp hello 1", C.chatBox)
+  check(calls == 0, "nothing accented on send")
+  check(C.said[n + 1].msg == CR.find(list, "hello").lines[1].text, "the line goes exactly as made")
+  CA.fit = fit
+end

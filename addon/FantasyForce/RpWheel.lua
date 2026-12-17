@@ -269,7 +269,6 @@ end
 
 -- Shows or hides the icon (and keeps the choice for this character). Nil, or the line to print when it can't show.
 function rp.showIcon(on)
-  if on and rp.voice() == "off" then return "RP lines speak in a Horde race's voice, and your race has none." end
   rp.charDB().rpIcon = on and true or false
   local b = on and wheel.makeIcon() or wheel.icon
   if not b then return on and "the RP lines icon can't be made here." or nil end

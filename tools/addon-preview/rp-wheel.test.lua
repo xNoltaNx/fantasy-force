@@ -194,7 +194,7 @@ do
 
   local H = mk("Brightly Human", { "Human", "Human" })
   slash(H, "/rp")
-  check(not shown(icon(H)) and printed(H, "your race", 1), "no icon for a race without a voice, and it says why")
+  check(shown(icon(H)), "every race has lines now: the icon shows for a human too")
   check(#FakeGame.tainted(Z) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(Z), "; "))
 end
 
@@ -214,7 +214,7 @@ local function tick(c, sec)
   for _ = 1, math.floor(sec * 60 + 0.5) do FakeGame.update(c, 1 / 60) end
 end
 local function lineOf(c, key, text)
-  local sit = R.find(R.situations(c.db(), "troll"), key)
+  local sit = R.find(c.ns.rp.list(), key)
   for _, l in ipairs(sit.lines) do if l.text == text then return l end end
   return nil
 end
@@ -237,7 +237,7 @@ do
   slash(C, "/rp")
   local b = icon(C)
   local CW = C.ns.rpWheel
-  local list = R.situations(C.db(), "troll")
+  local list = C.ns.rp.list()
 
   -- click: the situations fan out round the icon
   press(C, b)
@@ -426,7 +426,7 @@ do
   tick(C, 0.3)
 
   -- a new situation in the editor gets a button on the wheel, with its own picture
-  R.addSituation(C.db(), "troll", "Fishing")
+  R.addSituation(C.db(), C.ns.rp.who(), "Fishing")
   C.ns.rp.changed()
   press(C, b)
   tick(C, 0.3)

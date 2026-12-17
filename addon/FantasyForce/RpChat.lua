@@ -9,8 +9,8 @@
 -- SlashCmdList global itself.
 
 local _, ns = ...
-if type(ns) ~= "table" or not ns.RpLines or not ns.ff or not ns.ffx or not ns.AccentChat or not ns.try then return end
-local R, ff, x, chat = ns.RpLines, ns.ff, ns.ffx, ns.AccentChat
+if type(ns) ~= "table" or not ns.RpLines or not ns.RpVoices or not ns.ff or not ns.ffx or not ns.AccentChat or not ns.try then return end
+local R, V, ff, x, chat = ns.RpLines, ns.RpVoices, ns.ff, ns.ffx, ns.AccentChat
 local ui = ff.ui
 local try, str, print_, after = ns.try, ns.str, ns.print, ns.after
 local num, initDB, newFrame, hideTooltip = x.num, x.initDB, x.newFrame, x.hideTooltip
@@ -23,14 +23,34 @@ ns.rp = rp
 
 -- --------------------------------------------------------------- sending --
 
--- Your voice (your race, as /accent auto picks the accent): "troll", or "off" for a race without one.
-function rp.voice()
+-- Who your lines are made for (RpLines' who): the voice you kept in the voice wizard (FantasyForceCharDB.rpVoice:
+-- { voice, race }, for this character), else the default; the race you picked there, else yours; the accent's
+-- strength (the accent's own Light or Thick); and your class.
+function rp.who()
+  local c = rp.charDB()
   local name, file = try(UnitRace, "player")
-  return R.voiceOf(file, name)
+  local _, class = try(UnitClass, "player")
+  local saved = type(c.rpVoice) == "table" and c.rpVoice or {}
+  local race = V.WORDS[saved.race] and saved.race or V.raceOf(file, name)
+  return R.who({ voice = saved.voice, race = race, strength = c.strength, class = class, raceName = name })
+end
+
+-- Your race's name from the game ("Troll", "Human"), for the wizard's first screen.
+function rp.raceName()
+  local name = try(UnitRace, "player")
+  return str(name)
+end
+
+-- Keeps a voice and race for this character (the wizard's Keep): your lines are theirs from now on.
+function rp.setVoice(voice, race)
+  local c = rp.charDB()
+  c.rpVoice = { voice = V.voice(voice) and voice or V.DEFAULT, race = V.WORDS[race] and race or nil }
+  c.rpWizardSeen = true
+  rp.changed()
 end
 
 function rp.list()
-  return R.situations(initDB(), rp.voice())
+  return R.situations(initDB(), rp.who())
 end
 
 -- Why a send didn't go, in one line.
@@ -76,10 +96,9 @@ end
 -- /rp <key> [n]: a random line of a situation (its shuffle bag), or its nth; toGroup: to your group's chat (shift).
 -- Nil when it went, else the line to print.
 function rp.send(key, n, toGroup)
-  local voice = rp.voice()
-  if voice == "off" then return "RP lines speak in a Horde race's voice, and your race has none." end
+  local who = rp.who()
   local list = rp.list()
-  if #list == 0 then return "no RP lines for your race yet: /rp edit to write your own." end
+  if #list == 0 then return "no RP lines here yet: /rp edit to write your own." end
   local sit = R.find(list, key)
   if not sit then return "there's no /rp " .. str(key) .. ": /rp list shows them." end
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end
@@ -88,7 +107,7 @@ function rp.send(key, n, toGroup)
   end
   local group, why = rp.where(toGroup)
   if why then return why end
-  return rp.say(sit.lines[n] or R.next(initDB(), voice, sit), group)
+  return rp.say(sit.lines[n] or R.next(initDB(), who, sit), group)
 end
 
 function rp.shift() return try(IsShiftKeyDown) and true or false end
@@ -223,7 +242,7 @@ function rp.makeEditor()
     end
   end
   p.newSit = ui.button(f, 8, -36 - listH, 156, "New situation", function()
-    local sit, why = R.addSituation(initDB(), rp.voice(), "New")
+    local sit, why = R.addSituation(initDB(), rp.who(), "New")
     if not sit then return rp.status(why) end
     p.key, p.lineOffset = sit.key, 0
     rp.formFor(nil)
@@ -233,7 +252,7 @@ function rp.makeEditor()
   end, "A situation of your own, with a button on the wheel and its own /rp command.")
   p.restore = ui.button(f, 8, -62 - listH, 156, "Restore built-in", function()
     ui.confirm("Put back the built-in lines? Your own lines and situations go.", function()
-      R.restore(initDB(), rp.voice())
+      R.restore(initDB(), rp.who())
       p.key = nil
       rp.formFor(nil)
       rp.changed()
@@ -247,7 +266,7 @@ function rp.makeEditor()
   p.name = ui.inputBox(f, X + 40, -30, 150, 24, "The situation's name on the wheel.", "Name")
   local function rename()
     if not p.key then return end
-    local ok, why = R.renameSituation(initDB(), rp.voice(), p.key, str(p.name:GetText()))
+    local ok, why = R.renameSituation(initDB(), rp.who(), p.key, str(p.name:GetText()))
     if not ok then rp.status(why) end
     rp.changed()
   end
@@ -259,7 +278,7 @@ function rp.makeEditor()
       local sit = p.key and R.find(rp.list(), p.key)
       if not sit then return end
       ui.confirm("Delete " .. sit.label .. " and its " .. #sit.lines .. " lines?", function()
-        R.removeSituation(initDB(), rp.voice(), sit.key)
+        R.removeSituation(initDB(), rp.who(), sit.key)
         p.key = nil
         rp.formFor(nil)
         rp.changed()
@@ -309,7 +328,7 @@ function rp.makeEditor()
   p.save = ui.button(f, rp.ED_W - 220, y - 68, 64, "Save", function() rp.saveForm() end, "Keep this line.")
   p.delete = ui.button(f, rp.ED_W - 152, y - 68, 64, "Delete", function()
     if not (p.key and p.index) then return end
-    R.removeLine(initDB(), rp.voice(), p.key, p.index)
+    R.removeLine(initDB(), rp.who(), p.key, p.index)
     rp.formFor(nil)
     rp.changed()
   end, "Delete this line.")
@@ -350,9 +369,9 @@ function rp.saveForm()
   local line = { kind = p.kind.value or "say", text = str(p.text:GetText()), anim = str(p.anim:GetText()) }
   local ok, why
   if p.index then
-    ok, why = R.setLine(initDB(), rp.voice(), p.key, p.index, line)
+    ok, why = R.setLine(initDB(), rp.who(), p.key, p.index, line)
   else
-    ok, why = R.addLine(initDB(), rp.voice(), p.key, line)
+    ok, why = R.addLine(initDB(), rp.who(), p.key, line)
   end
   if not ok then return rp.status(why) end
   local sit = R.find(rp.list(), p.key)
@@ -388,7 +407,10 @@ function rp.drawEditor()
       r:Hide()
     end
   end
-  local voice = rp.voice()
+  if p.voiceButton then
+    local v = V.voice(rp.who().voice)
+    p.voiceButton:SetText("Voice: " .. (v and v.name or "?"))
+  end
   if p.picture then
     local tex = sit and R.iconOf(sit)
     if tex then
@@ -404,7 +426,7 @@ function rp.drawEditor()
     p.command:SetText("/rp " .. sit.key)
   else
     p.name:SetText("")
-    p.command:SetText(voice == "off" and "Your race has no voice." or "No situations: New situation starts one.")
+    p.command:SetText("No situations: New situation starts one.")
   end
   local lines = sit and sit.lines or {}
   p.lineOffset = math.max(0, math.min(p.lineOffset, #lines - rp.ED_LINES))
@@ -497,14 +519,13 @@ function rp.pickPicture(file)
   local p = rp.edit
   if rp.pictures then rp.pictures:Hide() end
   if not (p and p.key) then return end
-  local ok, why = R.setIcon(initDB(), rp.voice(), p.key, file)
+  local ok, why = R.setIcon(initDB(), rp.who(), p.key, file)
   if not ok then return rp.status(why) end
   rp.changed()
 end
 
 -- /rp edit, and a right-click on the icon. Nil, or the line to print when it can't open.
 function rp.openEditor()
-  if rp.voice() == "off" then return "RP lines speak in a Horde race's voice, and your race has none." end
   local p = rp.makeEditor()
   if not p then return "the RP lines editor can't be made here." end
   p.frame:Show()
@@ -521,16 +542,18 @@ rp.COMMANDS = {
   { "/rp <situation> <n>", "That situation's nth line" },
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
-  { "/rp restore", "Back to the built-in lines (it asks first)" },
+  { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },
+  { "/rp restore", "Back to your voice's built-in lines (it asks first)" },
 }
+
+-- The voice wizard (RpWizard.lua) fills this in: opens it (nil, or the line to print when it can't).
+function rp.openWizard() return "the voice wizard can't be made here." end
 
 -- "mage, hello, bye ...": the situations' commands, for /rp list.
 function rp.listLine()
-  local voice = rp.voice()
-  if voice == "off" then return "RP lines speak in a Horde race's voice, and your race has none." end
   local keys = {}
   for _, s in ipairs(rp.list()) do keys[#keys + 1] = s.key end
-  if #keys == 0 then return "no RP lines for your race yet: /rp edit to write your own." end
+  if #keys == 0 then return "no RP lines here yet: /rp edit to write your own." end
   return "RP lines: " .. table.concat(keys, ", ") .. ". /rp <one> says a random line, /rp <one> <n> its nth."
 end
 
@@ -551,11 +574,11 @@ if type(SlashCmdList) == "table" then
         said = rp.listLine()
       elseif p.verb == "edit" then
         said = rp.openEditor()
+      elseif p.verb == "voice" then
+        said = rp.openWizard()
       elseif p.verb == "restore" then
-        if rp.voice() == "off" then
-          said = "RP lines speak in a Horde race's voice, and your race has none."
-        elseif ui.confirmTyped("rprestore", "Put back the built-in lines? Your own lines and situations go.", function()
-          R.restore(initDB(), rp.voice())
+        if ui.confirmTyped("rprestore", "Put back the built-in lines? Your own lines and situations go.", function()
+          R.restore(initDB(), rp.who())
           rp.changed()
         end) then
           said = "the built-in lines are back."
