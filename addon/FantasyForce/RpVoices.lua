@@ -61,8 +61,8 @@ V.WORDS = {
     warcry = "For the Earth Mother!", farewell = "walk with the Earth Mother", feature = "horns", land = "the plains", tongue = "Taur-ahe" },
   undead = { spirits = "the shadows", home = "the Undercity", folk = "the Forsaken", race = "Forsaken", pal = "friend",
     warcry = "For the Forsaken!", farewell = "until the grave", feature = "bones", land = "the graveyards", tongue = "Gutterspeak" },
-  skyborne = { spirits = "the winds", home = "the high nest", folk = "the Skyborne", race = "Skyborne", pal = "friend",
-    warcry = "Ride the storm!", farewell = "fair winds", feature = "feathers", land = "the open sky", tongue = "the old sky-tongue" },
+  skyborne = { spirits = "the winds", home = "Zephras Isle", folk = "the Skyborne", race = "Skyborne", pal = "friend",
+    warcry = "Ride the storm!", farewell = "fair winds", feature = "feathers", land = "the open sky", tongue = "Darnassian" },
   -- any other race: plain words, its own name for {race}
   plain = { spirits = "the spirits", home = "my homeland", folk = "my people", race = "adventurer", pal = "friend",
     warcry = "For glory!", farewell = "farewell", feature = "teeth", land = "the wilds", tongue = "an old tongue" },

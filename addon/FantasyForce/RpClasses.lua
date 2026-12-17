@@ -862,7 +862,7 @@ C.LINES.WARLOCK = {
       { "emote", "watches a succubus step from the smoke, whip curled and eyes mocking. \"Succubus. Vain, cruel, and skilled with a whip.\"" },
       { "say", "She charms the enemy. I charm no one. We balance out.", "CHUCKLE" },
       { "emote", "rolls both eyes as the succubus preens and flicks the lash." },
-      { "emote", "steps aside as the succubus laughs low and sweet. \"Do not flirt back. It only encourages her.\"" },
+      { "emote", "steps aside as the succubus laughs low and sweet. \"Do not flirt back. It only encourages the demon.\"" },
     },
     jovial = {
       { "emote", "snaps the fingers and a sleek, whip-wielding demon sashays out of the flames. \"Behave, darling. Company is watching.\"", "POINT" },

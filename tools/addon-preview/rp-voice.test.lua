@@ -52,7 +52,7 @@ do
   check(V.fill(line, "orc") == "May the ancestors watch over Orgrimmar, friend.", V.fill(line, "orc"))
   check(V.fill(line, "tauren") == "May the Earth Mother watch over Thunder Bluff, friend.", V.fill(line, "tauren"))
   check(V.fill(line, "undead") == "May the shadows watch over the Undercity, friend.", V.fill(line, "undead"))
-  check(V.fill(line, "skyborne") == "May the winds watch over the high nest, friend.", V.fill(line, "skyborne"))
+  check(V.fill(line, "skyborne") == "May the winds watch over Zephras Isle, friend.", V.fill(line, "skyborne"))
   check(V.fill(line, "plain") == "May the spirits watch over my homeland, friend.", "another race gets plain words: " .. V.fill(line, "plain"))
   -- a capital token at the start of a sentence: its word starts with a capital
   check(V.fill("{Farewell}, {pal}!", "orc") == "Strength and honor, friend!", V.fill("{Farewell}, {pal}!", "orc"))

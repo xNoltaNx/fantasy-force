@@ -27,7 +27,7 @@
 --
 -- Example:
 --   RL.RACE_LINES.SHARED.hello = {
---     Troll = { jovial = { { "emote", "touches a tusk in greeting. \"Da loa be smilin' on us, {pal}.\"", "WAVE" } } },
+--     Troll = { jovial = { { "emote", "touches a tusk in greeting. \"The loa are smiling on us, {pal}.\"", "WAVE" } } },
 --   }
 --   RL.RACE_LINES.MAGE.orgrimmar = { Orc = { grim = { { "say", "Orgrimmar. Home, and the Warchief's walls." } } } }
 
