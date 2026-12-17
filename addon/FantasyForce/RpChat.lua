@@ -631,10 +631,13 @@ rp.COMMANDS = {
   { "/rp restore", "Back to your voice's built-in lines (it asks first)" },
 }
 
--- The voice wizard (RpWizard.lua) fills these in: opens it (nil, or the line to print when it can't); on the wheel's
--- first open for a character who has never seen it, opens it instead (true), running thenDo after Keep.
+-- The voice wizard (RpWizard.lua) fills these in: opens it on its first question, or on its welcome (nil, or the line
+-- to print when it can't); on the wheel's first open for a character who has never seen it, opens its welcome instead
+-- (true), running thenDo after Keep or Later; the wheel's slot back to it while no voice is kept (nil: none).
 function rp.openWizard() return "the voice wizard can't be made here." end
+function rp.openWelcome(thenDo) return "the voice wizard can't be made here." end
 function rp.firstWizard(thenDo) return false end
+function rp.voiceSpot() return nil end
 
 -- Casting (RpActions.lua) fills these in: each wheel frame (dt); whether the mouse is on the fly-out; the fly-out
 -- folded back (now: at once); a fly-out situation's slice clicked; what a situation casts, for its tooltip (nil: none);

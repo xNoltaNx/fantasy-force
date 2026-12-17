@@ -1,12 +1,15 @@
 // The voice wizard's pictures (RpWizard.lua): a painting for each of the 16 cards and a portrait for each of the seven
-// voices, 256x256, 24-bit TGA (what the game reads; power of two), rows bottom-up as the addon's other TGAs:
+// voices, 256x256, and the welcome's painting, 1024x512; 24-bit TGA (what the game reads; power of two), rows
+// bottom-up as the addon's other TGAs:
 //   addon/FantasyForce/Media/RpCard<Key>.tga    the cards (cut 3:4, squeezed square; the wizard shows them 3:4)
 //   addon/FantasyForce/Media/RpVoice<Name>.tga  the portraits (cut square)
+//   addon/FantasyForce/Media/RpWelcome.tga      the welcome's painting (cut 16:9, squeezed to 2:1; shown 16:9)
 //   node tools/make-rp-wizard-art.mjs                 stand-ins: a dusk gradient and a soft glow in each card's own
 //                                                     colour, until the paintings are made
-//   node tools/make-rp-wizard-art.mjs --from <dir>    the paintings: <dir>/cards/<Key>.png and <dir>/voices/<Name>.png
-//                                                     (any size and shape: ffmpeg cuts the middle to the shape the
-//                                                     wizard shows, then scales it), each written over its stand-in
+//   node tools/make-rp-wizard-art.mjs --from <dir>    the paintings: <dir>/cards/<Key>.png, <dir>/voices/<Name>.png and
+//                                                     <dir>/welcome/Welcome.png (any size and shape: ffmpeg cuts the
+//                                                     middle to the shape the wizard shows, then scales it), each
+//                                                     written over its stand-in; a missing one is kept as it is
 //   add --preview <dir> to either for <dir>/rp-wizard-art.png: every picture on one sheet
 // The paintings' prompts and their shared style line are in Media/SOURCES.md.
 import { execFileSync } from 'node:child_process';
@@ -70,27 +73,34 @@ function standIn(i, total, portrait, hue = (i * 360) / total + 18) {
 
 const at = (flag) => { const i = process.argv.indexOf(flag); return i > 0 ? process.argv[i + 1] : null; };
 const from = at('--from');
-const all = [...CARDS.map((k) => ['cards', k, 'RpCard' + k]), ...VOICES.map((k) => ['voices', k, 'RpVoice' + k])];
+// The welcome's painting is the one that isn't N x N: the whole 16:9 painting squeezed to 1024x512 (power of two; the
+// wizard knows its shape and shows a 2.48:1 part of it).
+const WELCOME = { w: 1024, h: 512, aw: 16, ah: 9 };
+const all = [...CARDS.map((k) => ['cards', k, 'RpCard' + k]), ...VOICES.map((k) => ['voices', k, 'RpVoice' + k]),
+  ['welcome', 'Welcome', 'RpWelcome']];
 const sheet = [];
 all.forEach(([group, key, file], i) => {
   let rgba;
+  const welcome = group === 'welcome';
+  const [w, h] = welcome ? [WELCOME.w, WELCOME.h] : [N, N];
   if (from) {
     const src = join(from, group, key + '.png');
     if (!existsSync(src)) { console.log('no painting yet, kept as it is:', src); return; }
-    // the middle cut to the wizard's shape (a card 3:4, a portrait square), then squeezed to N x N
-    const [aw, ah] = group === 'cards' ? [3, 4] : [1, 1];
+    // the middle cut to the wizard's shape (a card 3:4, a portrait square, the welcome 16:9), then squeezed to w x h
+    const [aw, ah] = group === 'cards' ? [3, 4] : welcome ? [WELCOME.aw, WELCOME.ah] : [1, 1];
     const cut = `crop='min(iw,ih*${aw}/${ah})':'min(ih,iw*${ah}/${aw})'`;
-    const rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', src, '-vf', `${cut},scale=${N}:${N}:flags=lanczos`, '-frames:v', '1',
+    const rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', src, '-vf', `${cut},scale=${w}:${h}:flags=lanczos`, '-frames:v', '1',
       '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 << 20 });
-    if (rgb.length !== N * N * 3) throw new Error(`${src}: ffmpeg gave ${rgb.length} bytes`);
-    rgba = Buffer.alloc(N * N * 4);
-    for (let p = 0; p < N * N; p++) { rgb.copy(rgba, p * 4, p * 3, p * 3 + 3); rgba[p * 4 + 3] = 255; }
+    if (rgb.length !== w * h * 3) throw new Error(`${src}: ffmpeg gave ${rgb.length} bytes`);
+    rgba = Buffer.alloc(w * h * 4);
+    for (let p = 0; p < w * h; p++) { rgb.copy(rgba, p * 4, p * 3, p * 3 + 3); rgba[p * 4 + 3] = 255; }
   } else {
     const isVoice = group === 'voices';
-    rgba = paint(N, N, isVoice ? standIn(VOICE_GRAIN[key], 1, true, VOICE_HUES[key]) : standIn(i, CARDS.length, false), 1);
+    rgba = paint(w, h, welcome ? standIn(0, 1, false, 28) : isVoice ? standIn(VOICE_GRAIN[key], 1, true, VOICE_HUES[key])
+      : standIn(i, CARDS.length, false), 1);
   }
-  writeFile(join(media, file + '.tga'), tga24(rgba, N, N));
-  sheet.push(rgba);
+  writeFile(join(media, file + '.tga'), tga24(rgba, w, h));
+  if (!welcome) sheet.push(rgba);
 });
 
 const preview = at('--preview');

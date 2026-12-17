@@ -110,7 +110,8 @@ do
 end
 
 -- ------------------------------------------------------------- first open --
--- The first time this character opens the wheel: the wizard, starting at your race, your own picked.
+-- The first time this character opens the wheel: the wizard's welcome (rp-welcome.test.lua), then the questions, for
+-- your race (the game's).
 do
   slash(Z, "/rp")
   local icon = Z.env.FantasyForceRpIcon
@@ -118,8 +119,12 @@ do
   local f = Z.env.FantasyForceRpVoice
   check(shown(f), "the first open of the wheel opens the wizard")
   check(not Z.ns.rpWheel.shown(), "and not the wheel")
-  -- no race to pick: the game knows it (UnitRace), so the first screen is the first question
-  check(Wz.screen == 1 and Wz.title._text == Wz.QUESTIONS[1].title, "it opens on the first question: " .. tostring(Wz.screen))
+  check(Wz.screen == "welcome", "on its welcome: " .. tostring(Wz.screen))
+  tick(Z, 4)
+  press(Z, Wz.welcome.go)
+  for _ = 1, 60 do if Wz.screen ~= "welcome" then break end FakeGame.update(Z, 1 / 60) end
+  -- no race to pick: the game knows it (UnitRace), so the welcome's button goes to the first question
+  check(Wz.screen == 1 and Wz.title._text == Wz.QUESTIONS[1].title, "then the first question: " .. tostring(Wz.screen))
   check(Wz.race == "troll", "your race from the game: " .. tostring(Wz.race))
   check(Wz.raceButtons == nil and Wz.pickRace == nil, "no race screen")
   check(#Wz.cards == 4, "four cards")

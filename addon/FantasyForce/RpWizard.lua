@@ -227,9 +227,11 @@ Wz.KNOB_T = 0.3
 local function ease(p) p = min(1, max(0, p)) return 1 - (1 - p) ^ 3 end
 local function smooth(p) p = min(1, max(0, p)) return p * p * (3 - 2 * p) end
 local function toward(v, to, step) if v < to then return min(to, v + step) end return max(to, v - step) end
+local restart -- (the screens, below)
 
 -- A thing that eases in: kept at (xo, yo) from its point on the page; risen to it as it fades in, lifted under the
--- mouse, faded when another is picked. Its glow and flash textures (if any) follow.
+-- mouse, faded when another is picked. Its glow and flash textures (if any) follow. Its own rise (f.rise) and easing
+-- time (f.easeT), if it has them, in place of EASE_RISE and EASE_T.
 local function mover(f, point, xo, yo, delay)
   f.easePoint, f.easeX, f.easeY, f.baseDelay = point, xo, yo, delay or 0
   f.delay, f.p, f.lift, f.liftTo, f.out, f.outTo, f.flashV = f.baseDelay, 0, 0, 0, 0, 0, 0
@@ -239,7 +241,7 @@ end
 local function place(f)
   local e = ease(f.p)
   f:ClearAllPoints()
-  f:SetPoint(f.easePoint, f.page, f.easePoint, f.easeX, f.easeY - Wz.EASE_RISE * (1 - e) + (f.liftBy or Wz.LIFT) * smooth(f.lift))
+  f:SetPoint(f.easePoint, f.page, f.easePoint, f.easeX, f.easeY - (f.rise or Wz.EASE_RISE) * (1 - e) + (f.liftBy or Wz.LIFT) * smooth(f.lift))
   f:SetAlpha(e * (1 - f.out))
   if f.glow then f.glow:SetAlpha(f.picked and 1 or smooth(f.lift) * 0.9) end
   if f.bright then f.bright:SetAlpha(smooth(f.lift) * 0.22 + f.flashV * 0.6) end
@@ -253,13 +255,13 @@ local function advance(f, dt)
     f.delay = f.delay - dt
     moving = true
   elseif f.p < 1 then
-    f.p = min(1, f.p + dt / Wz.EASE_T)
+    f.p = min(1, f.p + dt / (f.easeT or Wz.EASE_T))
     moving = true
   end
   if f.lift ~= f.liftTo then f.lift = toward(f.lift, f.liftTo, dt / Wz.LIFT_T) moving = true end
   if f.out ~= f.outTo then f.out = toward(f.out, f.outTo, dt / Wz.FADE_T) moving = true end
   if f.flashV > 0 then f.flashV = max(0, f.flashV - dt / Wz.FLASH_T) moving = true end
-  place(f)
+  if moving then place(f) end -- (a thing at rest is left as it was drawn)
   return moving
 end
 
@@ -291,6 +293,10 @@ function Wz.step(dt)
     t.p = toward(t.p, t.target, dt / Wz.KNOB_T)
     t.place()
     busy = true
+  end
+  if Wz.screen == "welcome" and view and view.welcome then
+    Wz.stepWelcome(dt)
+    busy = true -- the welcome lives while it's open: its embers, its fire's light, its button's glow
   end
   if Wz.pending then
     Wz.pending.t = Wz.pending.t - dt
@@ -379,19 +385,25 @@ local function glueButton(page, w, h, label, onClick, primary)
   return b
 end
 
--- Try again: quiet, a word and the game's turning arrow, brighter under the mouse.
-local function quietButton(page, label, onClick)
+-- Try again: quiet, a word and the game's turning arrow, brighter under the mouse. plain: the word alone (Later).
+local function quietButton(page, label, onClick, plain)
   local b = newFrame("Button", nil, page)
-  b.icon = tex(b, "ARTWORK", GAME.again)
-  b.icon:SetSize(14, 14)
-  b.icon:SetPoint("LEFT", b, "LEFT", 0, 0)
   b.label = text(b, 13, "OVERLAY")
-  b.label:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
   b.label:SetText(label)
-  b:SetSize(19 + num(try(b.label.GetStringWidth, b.label), 60), 20)
+  local w = num(try(b.label.GetStringWidth, b.label), 60)
+  if plain then
+    b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b:SetSize(w + 16, 22)
+  else
+    b.icon = tex(b, "ARTWORK", GAME.again)
+    b.icon:SetSize(14, 14)
+    b.icon:SetPoint("LEFT", b, "LEFT", 0, 0)
+    b.label:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
+    b:SetSize(19 + w, 20)
+  end
   local function color(on)
     if on then b.label:SetTextColor(1, 1, 1) else b.label:SetTextColor(0.85, 0.72, 0.45) end
-    b.icon:SetAlpha(on and 1 or 0.75)
+    if b.icon then b.icon:SetAlpha(on and 1 or 0.75) end
   end
   color(false)
   b.page, b.liftBy = page, 0
@@ -452,10 +464,11 @@ end
 -- bright, flash and bubble; the row's are Buttons with icon and voice.
 Wz.W, Wz.H = 800, 560
 
--- A card's line, under it while the mouse is on it: the game's chat bubble, its tail turned up at the card. It shows
--- by its fade (out) and a small rise (lift), kept inside the window, as tall as its words.
+-- A card's line, under it while the mouse is on it: the game's chat bubble, its tail turned up at the card (above:
+-- over it instead, its tail down, as a voice's line on the welcome). It shows by its fade (out) and a small rise
+-- (lift), kept inside the window, as tall as its words.
 local BUBBLE = { w = 330, pad = 13, size = 13, gap = 18 }
-local function bubble(view, c, x, w, h)
+local function bubble(view, c, x, w, h, above)
   local L = BUBBLE
   local centre = x + w / 2
   local left = min(max(centre - L.w / 2, 26), view.W - 26 - L.w)
@@ -464,14 +477,18 @@ local function bubble(view, c, x, w, h)
   b:SetSize(L.w, 40)
   try(b.SetFrameLevel, b, num(try(c.GetFrameLevel, c), 1) + 8)
   b.page, b.liftBy = c, 6
-  mover(b, "TOP", -tip, -(h + L.gap) - 6, 0)
+  if above then mover(b, "BOTTOM", -tip, h + L.gap - 2, 0) else mover(b, "TOP", -tip, -(h + L.gap) - 6, 0) end
   b.p, b.out, b.outTo = 1, 1, 1 -- always in place: shown by its fade
   pcall(b.SetBackdrop, b, { bgFile = GAME.bubbleBg, edgeFile = GAME.bubbleEdge, tile = true, tileSize = 16, edgeSize = 16,
     insets = { left = 4, right = 4, top = 4, bottom = 4 } })
   b.tail = tex(b, "OVERLAY", GAME.bubbleTail)
-  b.tail:SetTexCoord(0, 1, 1, 0) -- the tail turned up, its point over the card's middle
   b.tail:SetSize(28, 28)
-  b.tail:SetPoint("BOTTOM", b, "TOP", tip - 5, -9)
+  if above then
+    b.tail:SetPoint("TOP", b, "BOTTOM", tip - 5, 9) -- the tail as the game draws it, its point at the voice
+  else
+    b.tail:SetTexCoord(0, 1, 1, 0) -- the tail turned up, its point over the card's middle
+    b.tail:SetPoint("BOTTOM", b, "TOP", tip - 5, -9)
+  end
   b.text = text(b, L.size, "OVERLAY")
   b.text:SetPoint("TOP", b, "TOP", 0, -L.pad)
   b.text:SetWidth(L.w - 2 * L.pad - 8)
@@ -590,6 +607,320 @@ local function card3x4(view, i, x, y, w, artH)
   view.cards[i] = c
   view.moving[#view.moving + 1] = c
   return c
+end
+
+-- ------------------------------------------------------------- the welcome --
+-- The first open's welcome, before any question (the Director, 17 Dec: "an exciting jumping off point to picking your
+-- character with nice art and animation"): a painting of a Horde gathering place (the Crossroads at dusk, travellers
+-- round its fire: Media/RpWelcome) in a gold edge; your name and race crest (the game's, never asked); the seven
+-- voices in action-button slots on its ground, each saying a line in its voice under the mouse; what RP lines does,
+-- in two lines; the glue screens' red button into the first question, and a quiet Later.
+-- It opens like a moment (WELCOME's times, in seconds from the open): the painting fades in as it drifts into place
+-- and embers start rising off its fire; the crest arrives with the cooldown flare, then your name; the voices flip
+-- into their slots one by one, each landing with a glint; then the words and the button. While it's open the embers
+-- rise, the fire's light flickers and the button's glow breathes: the window's one OnUpdate, on a fixed set of
+-- textures (nothing is made while it runs). Off the welcome, or closed, all of that stops.
+local WEL = {
+  art = MEDIA .. "RpWelcome", aspect = 16 / 9, -- the painting's own shape (its TGA squeezes it to 2:1)
+  disc = MEDIA .. "RpDisc",                    -- a soft white disc: the embers, the motes, the fire's light
+  stage = { x = 28, y = -30, w = 744, h = 300 },
+  rest = { u = 0.5, v = 0.517 },               -- the middle of the painting's part shown at rest (texcoords)
+  from = { u = 0.53, v = 0.47 }, zoom = 1.1,   -- where its drift starts, and how near
+  fire = { u = 0.491, v = 0.714 },             -- its campfire, where the embers rise from
+  faces = { y = -318, size = 44, step = 96 },  -- the voices' row: its middle's height, a slot's picture, apart
+  crest = 54, embers = 12, motes = 6,
+  sceneT = 1.2, driftT = 3.4, embersAt = 0.5, crestAt = 0.7, nameAt = 0.8, facesAt = 1.0, faceSpread = 0.11,
+  flipT = 0.34, linesAt = 1.85, goAt = 2.1, laterAt = 2.25, breathT = 2.6,
+}
+Wz.WELCOME = WEL
+
+-- your race's words, for the welcome's first line (a race key, RpVoices')
+local RACE_WORDS = { troll = "a Troll's", orc = "an Orc's", tauren = "a Tauren's", undead = "the Forsaken's", skyborne = "the Skyborne's" }
+
+-- What the welcome says, for race: what RP lines does, and what the questions are for.
+function Wz.welcomeLines(race)
+  local words = RACE_WORDS[str(race)]
+  local what = "One press on the wheel, and you speak in character: a line in your own voice"
+  return what .. (words and (", in " .. words .. " words.") or "."), "Four questions find that voice."
+end
+
+-- the welcome's own dice, the same every open (a clip or a test sees what the game shows)
+local seed = 1
+local function rnd() seed = seed * 16807 % 2147483647 return seed / 2147483647 end
+local function outBack(u) u = u - 1 return 1 + 2.7 * u * u * u + 1.7 * u * u end
+local sin, cos, pi = math.sin, math.cos, math.pi
+
+-- An ember (off the fire) or a mote (dust in the light, anywhere over the ground) born again: its life, path and size.
+local function spawn(e)
+  e.age, e.phase = 0, rnd() * 6.28
+  if e.mote then
+    e.life, e.size, e.bright = 6 + rnd() * 4, 3 + rnd() * 3, 0.3
+    e.x0, e.y0 = 60 + rnd() * (WEL.stage.w - 120), -WEL.stage.h * (0.3 + rnd() * 0.45)
+    e.rise, e.drift = 24 + rnd() * 30, 16 + rnd() * 26
+  else
+    e.life, e.size, e.bright = 1.8 + rnd() * 1.6, 3 + rnd() * 3.5, 0.9
+    e.x0, e.y0 = (rnd() - 0.5) * 16, 0
+    e.rise, e.drift = 60 + rnd() * 80, (rnd() - 0.5) * 34
+  end
+end
+
+local function buildWelcome(view)
+  local page, W, S, F = view.page, view.W, WEL.stage, WEL.faces
+  local lvl = num(try(page.GetFrameLevel, page), 1)
+  local w = { all = {}, embers = {}, faces = {} }
+  view.welcome = w
+  local function own(f, point, xo, yo, delay)
+    f.page = f.page or page
+    mover(f, point, xo, yo, delay)
+    w.all[#w.all + 1] = f
+    view.moving[#view.moving + 1] = f
+    return f
+  end
+
+  -- the stage: the painting in a gold edge, darker at its foot; the fire's light, the embers and the motes over it
+  local st = newFrame("Frame", nil, page)
+  st:SetSize(S.w, S.h)
+  try(st.SetFrameLevel, st, lvl + 1)
+  st.rise, st.easeT = 0, WEL.sceneT
+  own(st, "TOPLEFT", S.x, S.y, 0)
+  w.stage = st
+  w.scene = tex(st, "BACKGROUND", WEL.art)
+  w.scene:SetAllPoints(st)
+  local foot = fade(st, "BORDER", { 0, 0, 0, 0 }, { 0, 0, 0, 0.6 })
+  foot:SetPoint("BOTTOMLEFT", st, "BOTTOMLEFT") foot:SetPoint("BOTTOMRIGHT", st, "BOTTOMRIGHT") foot:SetHeight(80)
+  local sky = fade(st, "BORDER", { 0, 0, 0, 0.3 }, { 0, 0, 0, 0 })
+  sky:SetPoint("TOPLEFT", st, "TOPLEFT") sky:SetPoint("TOPRIGHT", st, "TOPRIGHT") sky:SetHeight(50)
+  w.fireGlow = tex(st, "ARTWORK", WEL.disc)
+  try(w.fireGlow.SetBlendMode, w.fireGlow, "ADD")
+  w.fireGlow:SetVertexColor(1, 0.55, 0.2)
+  w.fireGlow:SetSize(64, 40)
+  w.fireGlow:SetAlpha(0)
+  for i = 1, WEL.embers + WEL.motes do
+    local e = { mote = i > WEL.embers, tex = tex(st, "OVERLAY", WEL.disc) }
+    try(e.tex.SetBlendMode, e.tex, "ADD")
+    if e.mote then e.tex:SetVertexColor(1, 0.9, 0.6) else e.tex:SetVertexColor(1, 0.6, 0.22) end
+    e.tex:SetAlpha(0)
+    w.embers[i] = e
+  end
+  local rim = newFrame("Frame", nil, st, "BackdropTemplate")
+  rim:SetPoint("TOPLEFT", st, "TOPLEFT", -6, 6)
+  rim:SetPoint("BOTTOMRIGHT", st, "BOTTOMRIGHT", 6, -6)
+  edge(rim, GAME.goldEdge, 16, 4)
+  try(rim.SetFrameLevel, rim, lvl + 3)
+
+  -- the seven voices, flipping into their slots on its ground: "who will you be?"
+  local n = #V.VOICES
+  local x0 = (W - (n - 1) * F.step) / 2
+  for i, v in ipairs(V.VOICES) do
+    local b = newFrame("Button", nil, page)
+    b:SetSize(F.size, F.size)
+    try(b.SetFrameLevel, b, lvl + 5)
+    b.voice, b.liftBy, b.rise, b.easeT = v.key, 4, 18, WEL.flipT
+    b.icon = tex(b, "ARTWORK", MEDIA .. v.art)
+    b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.icon:SetSize(F.size, F.size)
+    b.slot = tex(b, "OVERLAY", GAME.slot)
+    b.slot:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.slot:SetSize(F.size * 64 / 36, F.size * 64 / 36)
+    b.glow = tex(b, "OVERLAY", GAME.glow, 1)
+    try(b.glow.SetBlendMode, b.glow, "ADD")
+    b.glow:SetPoint("TOPLEFT", b, "TOPLEFT", -3, 3)
+    b.glow:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
+    b.glow:SetAlpha(0)
+    b.flash = tex(b, "OVERLAY", GAME.flare, 2)
+    try(b.flash.SetBlendMode, b.flash, "ADD")
+    b.flash:SetSize(F.size * 2.4, F.size * 2.4)
+    b.flash:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.flash:SetAlpha(0)
+    b.name = text(b, 11, "OVERLAY")
+    b.name:SetPoint("TOP", b, "BOTTOM", 0, -10)
+    b.name:SetText(v.name)
+    b.name:SetTextColor(0.85, 0.72, 0.45)
+    try(b.name.SetShadowColor, b.name, 0, 0, 0, 1)
+    try(b.name.SetShadowOffset, b.name, 1, -1)
+    local x = x0 + (i - 1) * F.step - F.size / 2
+    own(b, "TOPLEFT", x, F.y + F.size / 2, WEL.facesAt + (i - 1) * WEL.faceSpread)
+    bubble(view, b, x, F.size, F.size, true)
+    b:SetScript("OnEnter", function(self)
+      if self.p < 1 or Wz.pending then return end
+      self.liftTo, self.flashV = 1, 1
+      self.name:SetTextColor(1, 1, 1)
+      pcall(Wz.sayVoice, self)
+      Wz.wake()
+    end)
+    b:SetScript("OnLeave", function(self)
+      self.liftTo = 0
+      self.name:SetTextColor(0.85, 0.72, 0.45)
+      self.bubble.outTo, self.bubble.liftTo = 1, 0
+      Wz.wake()
+    end)
+    w.faces[i] = b
+  end
+
+  -- your race's crest in a gold ring, arriving with the cooldown flare; your name beside it
+  local c = newFrame("Frame", nil, page)
+  c:SetSize(WEL.crest, WEL.crest)
+  try(c.SetFrameLevel, c, lvl + 4)
+  c.liftBy, c.rise, c.easeT = 0, 0, 0.5
+  c.flash = tex(c, "BACKGROUND", GAME.flare)
+  try(c.flash.SetBlendMode, c.flash, "ADD")
+  c.flash:SetSize(WEL.crest * 2.8, WEL.crest * 2.8)
+  c.flash:SetPoint("CENTER", c, "CENTER", 0, 0)
+  c.flash:SetAlpha(0)
+  c.face = tex(c, "ARTWORK", GAME.races)
+  c.face:SetPoint("CENTER", c, "CENTER", 0, 0)
+  c.ring = tex(c, "OVERLAY", GAME.ring)
+  c.ring:SetPoint("CENTER", c, "CENTER", 0, 0)
+  own(c, "TOP", 0, -366, WEL.crestAt)
+  w.crest = c
+  local nf = newFrame("Frame", nil, page)
+  nf:SetSize(300, 40)
+  own(nf, "TOP", 0, -373, WEL.nameAt)
+  w.nameF = nf
+  w.name = heading(nf, 30)
+  w.name:SetPoint("CENTER", nf, "CENTER", 0, 0)
+
+  -- what it is, in two lines
+  local function line(y, size, r, g, b, delay)
+    local f = newFrame("Frame", nil, page)
+    f:SetSize(W - 100, 20)
+    own(f, "TOP", 0, y, delay)
+    local s = text(f, size, "OVERLAY")
+    s:SetPoint("TOP", f, "TOP", 0, 0)
+    s:SetWidth(W - 100)
+    s:SetJustifyH("CENTER")
+    try(s.SetWordWrap, s, true)
+    s:SetTextColor(r, g, b)
+    try(s.SetShadowColor, s, 0, 0, 0, 1)
+    try(s.SetShadowOffset, s, 1, -1)
+    return s
+  end
+  w.line1 = line(-420, 14, 0.94, 0.87, 0.72, WEL.linesAt)
+  w.line2 = line(-442, 13, 1, 0.82, 0.35, WEL.linesAt + Wz.EASE_SPREAD)
+
+  -- the red button into the first question, its glow breathing; Later beside it
+  w.go = glueButton(page, 210, 44, "Find my voice", function() Wz.begin() end, true)
+  own(w.go, "TOPLEFT", (W - 210) / 2, -468, WEL.goAt)
+  w.later = quietButton(page, "Later", function() Wz.later() end, true)
+  own(w.later, "TOPLEFT", (W + 210) / 2 + 22, -479, WEL.laterAt)
+end
+
+-- One frame of the welcome: the painting drifting into place, the embers and motes, the fire's light, the voices'
+-- flips and the crest's arrival, the red button's glow. No tables or strings are made here.
+function Wz.stepWelcome(dt)
+  local view = Wz.view
+  local w = view and view.welcome
+  if not w then return end
+  w.t = w.t + dt
+  local t, S, F = w.t, WEL.stage, WEL.faces
+  -- the painting: nearer and off to one side at first, settling as it fades in (texcoords), then still
+  local d = ease(t / WEL.driftT)
+  if d < 1 or not w.u0 then
+    local z = WEL.zoom + (1 - WEL.zoom) * d
+    local hu, hv = 0.5 / z, 0.5 * WEL.aspect * S.h / S.w / z
+    local cu = min(1 - hu, max(hu, WEL.from.u + (WEL.rest.u - WEL.from.u) * d))
+    local cv = min(1 - hv, max(hv, WEL.from.v + (WEL.rest.v - WEL.from.v) * d))
+    w.u0, w.u1, w.v0, w.v1 = cu - hu, cu + hu, cv - hv, cv + hv
+    w.scene:SetTexCoord(w.u0, w.u1, w.v0, w.v1)
+    w.fx = (WEL.fire.u - w.u0) / (w.u1 - w.u0) * S.w
+    w.fy = -(WEL.fire.v - w.v0) / (w.v1 - w.v0) * S.h
+    w.fireGlow:ClearAllPoints()
+    w.fireGlow:SetPoint("CENTER", w.stage, "TOPLEFT", w.fx, w.fy + 4)
+  end
+  -- the embers rise off the fire, the motes drift up in the light; the fire's light flickers
+  local on = min(1, max(0, (t - WEL.embersAt) / 0.8))
+  w.fireGlow:SetAlpha(on * (0.42 + 0.1 * sin(t * 7.3) + 0.07 * sin(t * 12.7 + 1.3)))
+  for _, e in ipairs(w.embers) do
+    e.age = e.age + dt
+    if e.age >= e.life then spawn(e) end
+    local tx = e.tex
+    if e.age < 0 or on <= 0 then
+      tx:SetAlpha(0)
+    else
+      local u = e.age / e.life
+      local x, y
+      if e.mote then
+        x, y = e.x0 + e.drift * u + sin(e.phase + t * 0.6) * 5, e.y0 + e.rise * u
+      else
+        x, y = w.fx + e.x0 + e.drift * u + sin(e.phase + u * 8) * 4 * u, w.fy + e.rise * u
+      end
+      local s = e.size * (1 - 0.45 * u)
+      tx:SetSize(s, s)
+      tx:ClearAllPoints()
+      tx:SetPoint("CENTER", w.stage, "TOPLEFT", x, y)
+      tx:SetAlpha(on * sin(pi * u) * e.bright)
+    end
+  end
+  -- the voices flip into their slots (a glint as each lands); the crest arrives, a little past its size and back
+  for _, b in ipairs(w.faces) do
+    local k = b.p >= 1 and 1 or max(0.02, outBack(b.p))
+    if k ~= b.drawnK then
+      b.drawnK = k
+      b.icon:SetSize(F.size * k, F.size)
+      b.slot:SetSize(F.size * 64 / 36 * k, F.size * 64 / 36)
+    end
+    if b.p >= 1 and not b.landed then b.landed, b.flashV = true, 1 end
+  end
+  local c = w.crest
+  local k = c.p >= 1 and 1 or (0.45 + 0.55 * outBack(c.p))
+  if k ~= c.drawnK then
+    c.drawnK = k
+    c.ring:SetSize(WEL.crest * k, WEL.crest * k)
+    c.face:SetSize(WEL.crest * 0.72 * k, WEL.crest * 0.72 * k)
+  end
+  if c.p >= 1 and not c.landed then c.landed, c.flashV = true, 1 end
+  -- the red button's glow breathes
+  if t > WEL.goAt then w.go.halo:SetAlpha(0.3 + 0.7 * (0.5 - 0.5 * cos(2 * pi * (t - WEL.goAt) / WEL.breathT))) end
+end
+
+-- The welcome as it opens: your name and crest, your race's words, everything back at its start.
+function Wz.drawWelcome()
+  local w = Wz.view.welcome
+  w.t, w.u0 = 0, nil
+  seed = 20261217
+  local name = str(try(UnitName, "player"))
+  w.name:SetText(name)
+  local l1, l2 = Wz.welcomeLines(Wz.race)
+  w.line1:SetText(l1)
+  w.line2:SetText(l2)
+  -- the crest and the name, centred together
+  local c, face = w.crest, Wz.face()
+  local nw = num(try(w.name.GetStringWidth, w.name), 120)
+  w.nameF:SetWidth(nw + 10)
+  if face then
+    c.face:SetTexCoord(face[1], face[2], face[3], face[4])
+    local total = WEL.crest + 12 + nw
+    c.easeX, w.nameF.easeX = -total / 2 + WEL.crest / 2, -total / 2 + WEL.crest + 12 + nw / 2
+  else
+    c.easeX, w.nameF.easeX = 0, 0
+  end
+  for _, b in ipairs(w.faces) do
+    b.landed, b.heardAt, b.drawnK = nil, nil, nil
+    b.name:SetTextColor(0.85, 0.72, 0.45)
+    local bb = b.bubble
+    bb.out, bb.outTo, bb.lift, bb.liftTo = 1, 1, 0, 0
+    place(bb)
+  end
+  c.landed, c.drawnK = nil, nil
+  restart(w.all)
+  if not face then c:Hide() end
+  w.go.halo:SetAlpha(1)
+  for _, e in ipairs(w.embers) do
+    spawn(e)
+    e.age = -rnd() * e.life
+  end
+  Wz.stepWelcome(0)
+end
+
+-- A voice's line on the welcome, under the mouse: picked the first time it's hovered, the same after.
+function Wz.sayVoice(b)
+  local bb = b.bubble
+  if b.heardAt ~= Wz.turn then
+    b.heardAt = Wz.turn
+    bb.text:SetText(Wz.sample(b.voice) or "")
+    bb.fit()
+  end
+  if str(bb.text:GetText()) ~= "" then bb.outTo, bb.liftTo = 0, 1 end
 end
 
 -- The page, in the game's own frames.
@@ -729,6 +1060,8 @@ local function build(view)
     r.voices[i] = b
     view.moving[#view.moving + 1] = b
   end
+
+  buildWelcome(view)
 end
 
 -- -------------------------------------------------------------- the window --
@@ -773,6 +1106,7 @@ function Wz.make()
   build(view)
   for _, f in ipairs(view.moving) do f.page = f.page or page end
   Wz.view, Wz.cards, Wz.result, Wz.title, Wz.progress = view, view.cards, view.result, view.title, view.progress
+  Wz.welcome = view.welcome
   return win
 end
 
@@ -783,7 +1117,7 @@ local function showAll(list, on)
 end
 
 -- A screen's things ease in again, each after the one before.
-local function restart(list, spread)
+function restart(list, spread)
   for i, f in ipairs(list) do
     f.p, f.lift, f.liftTo, f.out, f.outTo, f.flashV, f.picked = 0, 0, 0, 0, 0, 0, nil
     f.delay = spread and (i - 1) * spread or f.baseDelay or 0
@@ -791,18 +1125,21 @@ local function restart(list, spread)
   end
 end
 
--- screen: 1 to 4 (a question), or "result".
+-- screen: "welcome", 1 to 4 (a question), or "result".
 function Wz.go(screen)
   Wz.screen = screen
   Wz.pending = nil
   Wz.turn = (Wz.turn or 0) + 1 -- each screen shown: the cards' lines are picked afresh
   local view, r = Wz.view, Wz.result
   local q = type(screen) == "number" and Wz.QUESTIONS[screen]
+  local welcome, result = screen == "welcome", screen == "result"
   showAll(view.cards, q and true or false)
   showAll(view.progress, q and true or false)
   local res = { r.frame, r.side, r.toggleRow, r.keep, r.again }
-  showAll(res, not q)
-  showAll(r.voices, not q)
+  showAll(res, result)
+  showAll(r.voices, result)
+  showAll(view.welcome.all, welcome)
+  view.header:SetText(welcome and "Welcome" or "Your Voice")
   hideTooltip()
   local so = view.soFar
   if q and screen > 1 and Wz.soFar then
@@ -827,6 +1164,10 @@ function Wz.go(screen)
     end
     restart(view.cards, Wz.EASE_SPREAD)
     view.paintProgress(screen)
+  elseif welcome then
+    view.title:SetText("")
+    view.title:Hide()
+    Wz.drawWelcome()
   else
     view.title:SetText("")
     view.title:Hide()
@@ -932,25 +1273,55 @@ function Wz.closed()
   if Wz.frame then Wz.frame:SetScript("OnUpdate", nil) end
 end
 
--- Opens the wizard on the first question, for your race (the game's). thenDo: run after Keep. Nil, or the line to
--- print.
-function Wz.open(thenDo)
+-- The welcome's red button: the welcome fades, then the first question eases in.
+function Wz.begin()
+  if Wz.pending or Wz.screen ~= "welcome" then return end
+  for _, f in ipairs(Wz.view.welcome.all) do f.outTo = 1 end
+  hideTooltip()
+  Wz.pending = { t = Wz.FADE_T + 0.05, to = 1 }
+  Wz.wake()
+end
+
+-- The welcome's Later: closed as the window's X closes it (it won't open by itself again; the default voice stays),
+-- then the wheel opens when the wheel brought it up.
+function Wz.later()
+  local thenDo = Wz.thenDo
+  Wz.frame:Hide()
+  if thenDo then pcall(thenDo) end
+end
+
+-- Opens the wizard for your race (the game's): on its welcome, else on the first question. thenDo: run after Keep (and
+-- the welcome's Later). Nil, or the line to print.
+function Wz.open(thenDo, welcome)
   local f = Wz.make()
   if not f then return "the voice wizard can't be made here." end
   Wz.thenDo, Wz.kept = thenDo, false
   Wz.race = rp.who().race
   Wz.answers, Wz.voice, Wz.soFar, Wz.used, Wz.pools = {}, nil, nil, {}, {}
   f:Show()
-  Wz.go(1)
+  Wz.go(welcome and "welcome" or 1)
   return nil
 end
 
+-- The editor's Voice button and /rp voice: straight to the first question.
 function rp.openWizard() return Wz.open(nil) end
 
--- The wheel's first open for a character with no voice kept who never closed the wizard: the wizard instead, and the
--- wheel after Keep. True when it opened.
+-- The welcome, then the questions (the wheel's Find your voice). thenDo: as Wz.open's.
+function rp.openWelcome(thenDo) return Wz.open(thenDo, true) end
+
+-- The wheel's first open for a character with no voice kept who never closed the wizard: the welcome instead, and the
+-- wheel after Keep or Later. True when it opened.
 function rp.firstWizard(thenDo)
   local c = rp.charDB()
   if type(c.rpVoice) == "table" or c.rpWizardSeen then return false end
-  return Wz.open(thenDo) == nil
+  return Wz.open(thenDo, true) == nil
+end
+
+-- Until a voice is kept, the wheel's way back to the welcome (RpWheel.lua): a slot in its ring wearing your voice's
+-- portrait, nil once one is kept.
+local SPOT = { key = "findvoice", label = "Find your voice", voiceSpot = true }
+function rp.voiceSpot()
+  if type(rp.charDB().rpVoice) == "table" then return nil end
+  SPOT.art = MEDIA .. (V.voice(rp.who().voice) or V.voice(V.DEFAULT)).art
+  return SPOT
 end
