@@ -23,8 +23,9 @@
 -- game frame, hooking the game's chat box path, putting text in the game's chat box, replacing a game function
 -- or adding to UISpecialFrames is recorded (client.taint, FakeGame.tainted); the game then blocks its own
 -- chat box (typeInChat fires ADDON_ACTION_BLOCKED naming the addon and sends nothing), as the real one did.
--- items may also say classID, subclassID, type and sub (GetItemInfoInstant); tradeskill recipes may say
--- reagents = { { id, count } }.
+-- items may also say classID, subclassID, type, sub and equip (GetItemInfoInstant), ilvl and level (GetItemInfo's
+-- item and required level), bound and quest (every bag slot of it soulbound, or a quest item); a bag slot may say
+-- bound or quest itself; tradeskill recipes may say reagents = { { id, count } }.
 -- Frames keep their state in underscore fields (_text, _shown, _checked, _scripts, _lines, _points ...), which
 -- the tests read directly.
 
@@ -825,10 +826,19 @@ function FakeGame.newClient(o)
   env.GetMoney = function() return o.money or 5000000 end
   env.C_Container = {
     GetContainerNumSlots = function(bag) local b = o.bags and o.bags[bag] return b and #b or 0 end,
+    -- a slot may say bound (soulbound) or quest (a quest item); an item may say either for every slot of it
     GetContainerItemInfo = function(bag, slot)
       local s = o.bags and o.bags[bag] and o.bags[bag][slot]
       if not s then return nil end
-      return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id }
+      local it = item(s.id) or {}
+      return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id,
+        isBound = (s.bound or it.bound) and true or false, quality = it.quality or 1 }
+    end,
+    GetContainerItemQuestInfo = function(bag, slot)
+      local s = o.bags and o.bags[bag] and o.bags[bag][slot]
+      if not s then return nil end
+      local it = item(s.id) or {}
+      return { isQuestItem = (s.quest or it.quest) and true or false, isActive = false }
     end,
   }
   env.C_ChatInfo = {
@@ -857,11 +867,12 @@ function FakeGame.newClient(o)
       client.itemRequests = client.itemRequests or {}
       client.itemRequests[tonumber(id) or 0] = true
     end,
-    -- id, type, subtype, equip slot, icon, class id, subclass id (items say classID and sub)
+    -- id, type, subtype, equip slot, icon, class id, subclass id (items say classID, subclassID, sub and equip,
+    -- "INVTYPE_CHEST")
     GetItemInfoInstant = function(id)
       local it = item(id)
       if not it then return nil end
-      return tonumber(id), it.type or "", it.sub or "", "", it.icon or 134400, it.classID, it.subclassID
+      return tonumber(id), it.type or "", it.sub or "", it.equip or "", it.icon or 134400, it.classID, it.subclassID
     end,
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant

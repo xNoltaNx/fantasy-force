@@ -649,8 +649,20 @@ local function containerApi()
     C.SplitContainerItem or SplitContainerItem
 end
 
--- What this character carries now, read from the bags themselves: [item] = { count, slots = { { bag, slot, count } } }.
--- A slot locked mid-move is left out.
+-- Whether what's in a bag slot can go in the mail, as the game says: not soulbound (info: the slot's
+-- GetContainerItemInfo table, where this client gives one), not a quest item.
+function T.mailable(bag, slot, item, info)
+  if type(info) == "table" and info.isBound then return false end
+  local C = type(C_Container) == "table" and C_Container or {}
+  -- a table now; older clients: isQuestItem, questId, isActive
+  local q = try(C.GetContainerItemQuestInfo or GetContainerItemQuestInfo, bag, slot)
+  if (type(q) == "table" and q.isQuestItem) or (type(q) ~= "table" and q) then return false end
+  local _, _, _, _, _, classID = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, item)
+  return tonumber(classID) ~= 12 -- the game's Quest items
+end
+
+-- What this character carries now that can go in the mail, read from the bags themselves: [item] = { count, slots =
+-- { { bag, slot, count } } }. A slot locked mid-move is left out, and so is anything soulbound or a quest item.
 function T.liveBags()
   local getSlots, getInfo, getId = containerApi()
   local out = {}
@@ -664,7 +676,7 @@ function T.liveBags()
         count, locked = floor(num(b, 1)), c -- older clients: icon, count, locked...
       end
       if a ~= nil and not item then item = tonumber(try(getId, bag, slot)) end
-      if item and not locked then
+      if item and not locked and T.mailable(bag, slot, item, a) then
         local e = out[item] or { count = 0, slots = {} }
         out[item] = e
         e.count = e.count + count
@@ -1037,6 +1049,203 @@ function T.bankWanted()
   return n
 end
 
+-- ---------------------------------------------------------- who could use it --
+-- Who might want an item you carry, best first, each with a few words of why, from what the addon already knows
+-- (never asking you): who asked for it (then the raid supplies it goes to), then the guild's crafters whose
+-- profession uses it, then for gear whoever's class wears that armour or uses that weapon at their level. Within
+-- each, online before offline; anyone not seen for a month is left out (unless they asked); never you or your own
+-- characters. Tithes to send and Alt-click pick from the same list (the picker, below).
+
+T.PROF_PERSON = { Alchemy = "Alchemist", Blacksmithing = "Blacksmith", Enchanting = "Enchanter", Engineering = "Engineer",
+  Leatherworking = "Leatherworker", Tailoring = "Tailor", Cooking = "Cook", ["First Aid"] = "First aider",
+  Jewelcrafting = "Jeweler", Inscription = "Scribe", Mining = "Miner", Fishing = "Fisher" }
+T.STALE_DAYS = 30
+
+-- Who wants an item you carry, as Tithes to send has it (rows: T.outbox()'s, else worked out now):
+-- { { name, e (its entry), n } }, asks first.
+function T.wanting(item, rows)
+  local out, seen = {}, {}
+  for _, r in ipairs(rows or T.outbox()) do
+    for _, e in ipairs(r.items) do
+      if e.item == item and not e.skip and e.n > 0 and not seen[r.name] then
+        seen[r.name] = true
+        out[#out + 1] = { name = r.name, e = e, n = e.n }
+      end
+    end
+  end
+  return out
+end
+
+-- What the ranking reads once for many items: the guild (x.guildView.people()), your characters and Tithes to send's
+-- rows.
+function T.rankContext(rows)
+  return { people = (x.guildView.people()), chars = initDB().characters, me = readName(), rows = rows or T.outbox() }
+end
+
+-- "asked 20", "asked" (any number), "bank ask" or "raid supplies": why someone in Tithes to send wants it.
+function T.wantWords(e, n)
+  if e.kind == "ask" and e.ask and e.ask.bank then return "bank ask" end
+  if e.kind == "ask" then
+    local want = num(e.want, n)
+    return want < math.huge and ("asked " .. want) or "asked"
+  end
+  return "raid supplies"
+end
+
+-- The list: { { name, class, level, online, seen (days since, when offline and known), tier (1 wanted, 2 crafter,
+-- 3 gear), why, e (tier 1: the entry Tithes to send has), n (tier 1: how many they still want), entry (what a mail
+-- to them says it's for: T.whyText's) } }.
+function T.rankFor(item, ctx)
+  ctx = ctx or T.rankContext()
+  item = tonumber(item)
+  local out, seen, people = {}, {}, ctx.people or {}
+  local function add(w)
+    if seen[w.name] or w.name == ctx.me or ctx.chars[w.name] then return end
+    local c = people[w.name]
+    w.class = w.class or (c and str(c.class) ~= "" and c.class) or nil
+    w.level = c and num(c.level, 0) > 0 and c.level or nil
+    w.online = x.onlineNames()[w.name] and true or (c and c.online) and true or false
+    w.seen = not w.online and c and tonumber(c.lastOnline) or nil
+    if w.tier > 1 and w.seen and w.seen > T.STALE_DAYS then return end
+    seen[w.name] = true
+    out[#out + 1] = w
+  end
+  -- 1: who asked, then the raid supplies it goes to, as Tithes to send has them
+  for _, w in ipairs(T.wanting(item, ctx.rows)) do
+    add({ name = w.name, tier = 1, why = T.wantWords(w.e, w.n), e = w.e, n = w.n, entry = w.e })
+  end
+  local first = #out
+  -- 2: the guild's crafters whose recipes use it (most recipes, then most skill, first)
+  for _, u in pairs(T.index().uses[item] or {}) do
+    add({ name = u.name, class = str(u.class) ~= "" and u.class or nil, tier = 2, score = num(u.recipes, 0) * 1000 + num(u.skill, 0),
+      why = (T.PROF_PERSON[u.prof] or u.prof) .. ", uses it", entry = { item = item, kind = "use", prof = u.prof } })
+  end
+  -- 3: gear, to whoever's class wears or wields it at about its level (who can now before who soon can; nearest level
+  -- first)
+  local gear = T.gearOf(item)
+  if gear then
+    for name, c in pairs(people) do
+      local level, class = num(c.level, 0), str(c.class)
+      if level > 0 and class ~= "" and level >= gear.req - T.SOON and level <= gear.req + T.OUTGROWN
+        and gear.fits(class, math.max(level, gear.req)) then
+        local who = T.className(class) .. " " .. level .. ", "
+        local now = level >= gear.req
+        add({ name = name, tier = 3, bucket = now and 0 or 1, score = -math.abs(level - gear.req),
+          why = who .. (now and (gear.weapon and "can use it" or "can wear it")
+            or ((gear.weapon and "uses it at " or "wears it at ") .. gear.req)),
+          entry = { item = item, kind = "gear", weapon = gear.weapon } })
+      end
+    end
+  end
+  local rest = {}
+  for i = first + 1, #out do rest[#rest + 1] = out[i] end
+  table.sort(rest, function(a, b)
+    if a.tier ~= b.tier then return a.tier < b.tier end
+    if num(a.bucket, 0) ~= num(b.bucket, 0) then return num(a.bucket, 0) < num(b.bucket, 0) end
+    if a.online ~= b.online then return a.online end
+    if num(a.score, 0) ~= num(b.score, 0) then return num(a.score, 0) > num(b.score, 0) end
+    return a.name < b.name
+  end)
+  for i, w in ipairs(rest) do out[first + i] = w end
+  return out
+end
+
+-- A class as the game names it ("Mage"), from its token ("MAGE").
+function T.className(class)
+  local n = type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[class]
+  if type(n) == "string" and n ~= "" then return n end
+  class = str(class):lower()
+  return class:sub(1, 1):upper() .. class:sub(2)
+end
+
+-- Gear and who it fits, from the game's item info: what each class wears and wields as WoW Forever (classic) trains
+-- them, mail and plate from level 40. Uncommon or better only (a common piece is vendor fare); a cloak, neck, ring or
+-- trinket fits anyone; a shirt or tabard fits nobody in particular. Wearable from 3 levels under its level, outgrown
+-- 10 over it.
+T.SOON, T.OUTGROWN = 3, 10
+T.ANY_SLOT = { INVTYPE_CLOAK = true, INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true }
+T.ARMOUR_SLOT = { INVTYPE_HEAD = true, INVTYPE_SHOULDER = true, INVTYPE_CHEST = true, INVTYPE_ROBE = true,
+  INVTYPE_WAIST = true, INVTYPE_LEGS = true, INVTYPE_FEET = true, INVTYPE_WRIST = true, INVTYPE_HAND = true }
+T.CASTERS = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
+T.SHIELDS = { WARRIOR = true, PALADIN = true, SHAMAN = true }
+T.RELICS = { [7] = "PALADIN", [8] = "DRUID", [9] = "SHAMAN" } -- libram, idol, totem
+-- weapon subclasses: 0 1h axe, 1 2h axe, 2 bow, 3 gun, 4 1h mace, 5 2h mace, 6 polearm, 7 1h sword, 8 2h sword,
+-- 10 staff, 13 fist, 15 dagger, 16 thrown, 18 crossbow, 19 wand
+local function set(list) local s = {} for _, v in ipairs(list) do s[v] = true end return s end
+T.WIELDS = { WARRIOR = set({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18 }), PALADIN = set({ 0, 1, 4, 5, 6, 7, 8 }),
+  HUNTER = set({ 0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18 }), ROGUE = set({ 2, 3, 4, 7, 13, 15, 16, 18 }),
+  PRIEST = set({ 4, 10, 15, 19 }), SHAMAN = set({ 0, 1, 4, 5, 10, 13, 15 }), MAGE = set({ 7, 10, 15, 19 }),
+  WARLOCK = set({ 7, 10, 15, 19 }), DRUID = set({ 4, 5, 10, 13, 15 }) }
+
+-- The armour a class wears at a level: 1 cloth, 2 leather, 3 mail, 4 plate.
+function T.armourOf(class, level)
+  if class == "MAGE" or class == "PRIEST" or class == "WARLOCK" then return 1 end
+  if class == "ROGUE" or class == "DRUID" then return 2 end
+  if class == "HUNTER" or class == "SHAMAN" then return level >= 40 and 3 or 2 end
+  if class == "WARRIOR" or class == "PALADIN" then return level >= 40 and 4 or 3 end
+  return nil
+end
+
+-- { req (the level it's for), weapon (true for a weapon), fits(class, level) } for gear, else nil.
+function T.gearOf(item)
+  local _, _, _, equip, _, classID, sub = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, item)
+  classID, sub, equip = tonumber(classID), tonumber(sub), str(equip)
+  if classID ~= 2 and classID ~= 4 then return nil end
+  local _, _, quality, ilvl, minLevel = try((C_Item and C_Item.GetItemInfo) or GetItemInfo, item)
+  if num(quality, 0) < 2 then return nil end
+  local req = num(minLevel, 0) > 0 and minLevel or math.max(1, num(ilvl, 0) - 5)
+  local fits
+  if classID == 2 then
+    fits = function(class) return T.WIELDS[class] and T.WIELDS[class][sub] or false end
+  elseif T.ANY_SLOT[equip] then
+    fits = function(class) return T.WIELDS[class] ~= nil end
+  elseif equip == "INVTYPE_HOLDABLE" then
+    fits = function(class) return T.CASTERS[class] or false end
+  elseif sub == 6 then
+    fits = function(class) return T.SHIELDS[class] or false end
+  elseif T.RELICS[sub] then
+    fits = function(class) return T.RELICS[sub] == class end
+  elseif sub and sub >= 1 and sub <= 4 and T.ARMOUR_SLOT[equip] then
+    fits = function(class, level) return T.armourOf(class, level) == sub end
+  else
+    return nil
+  end
+  return { req = req, weapon = classID == 2, fits = fits }
+end
+
+-- What else you carry that someone could use, beside Tithes to send's rows (an item in a row is left to it):
+-- { { item, n (all you carry), ranked (T.rankFor's) } }, the best quality first, then by name.
+function T.offers(rows, bags, ctx)
+  bags = bags or T.liveBags()
+  rows = rows or T.outbox(bags)
+  local inRows, out = {}, {}
+  for _, r in ipairs(rows) do
+    for _, e in ipairs(r.items) do inRows[e.item] = true end
+  end
+  ctx = ctx or T.rankContext(rows)
+  for item, b in pairs(bags) do
+    if not inRows[item] then
+      local ranked = T.rankFor(item, ctx)
+      if #ranked > 0 then out[#out + 1] = { item = item, n = b.count, ranked = ranked, name = T.name(item) } end
+    end
+  end
+  table.sort(out, function(a, b)
+    local qa, qb = num(T.quality(a.item), 1), num(T.quality(b.item), 1)
+    if qa ~= qb then return qa > qb end
+    if a.name ~= b.name then return a.name < b.name end
+    return a.item < b.item
+  end)
+  return out
+end
+
+-- An item's quality, from the game (nil before it's loaded).
+function T.quality(item)
+  local q = try(C_Item and C_Item.GetItemQualityByID, item)
+  if q then return q end
+  local _, _, quality = try((C_Item and C_Item.GetItemInfo) or GetItemInfo, item)
+  return quality
+end
+
 -- ---------------------------------------------------------- tithes to send --
 -- Beside the mail window, in its own frame (the game's portrait window, as tall as the mail window and its top
 -- level with it, one size whatever it shows): a row per guildmate (their name, why in a word or two, Send, then the
@@ -1238,14 +1447,88 @@ function T.mailSlot(r, j)
   return b
 end
 
--- Draws Tithes to send, or hides it: shown at a mailbox while there's something to send (and until its X; then the
--- tab that brings it back).
+-- Guildmates could use: what else you carry that someone could use, under the rows (T.offers): its heading, then the
+-- items (icon and how many), each opening the picker beside the panel (who could use it, best first).
+function T.makeMore(p)
+  local m = newFrame("Frame", nil, p)
+  if not m then return nil end
+  local RW = T.MAIL_W - 40
+  m:SetWidth(RW)
+  m.divider = ui.fill(m, -3, ui.LOOK.divider, 0, 3, RW, 2)
+  m.head = m:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  m.head:SetPoint("TOPLEFT", m, "TOPLEFT", 2, -4)
+  m.head:SetText("Guildmates could use")
+  m.slots = {}
+  p.more = m
+  return m
+end
+
+function T.moreSlot(m, j)
+  local b = m.slots[j]
+  if b then return b end
+  b = ui.itemButton(m, T.SLOT)
+  if not b then return nil end
+  try(b.RegisterForClicks, b, "LeftButtonUp")
+  b:SetScript("OnClick", function(self)
+    if self.entry then pcall(T.openPickerBy, self, self.entry.item) end
+  end)
+  b:SetScript("OnEnter", function(self)
+    local e, tt = self.entry, GameTooltip
+    if not e or not tt then return end
+    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    if not try(tt.SetItemByID, tt, e.item) then try(tt.SetText, tt, T.name(e.item)) end
+    try(tt.AddLine, tt, " ")
+    for i, w in ipairs(e.ranked or {}) do
+      if i > 3 then break end
+      try(tt.AddDoubleLine, tt, T.nameText(w.name, w.class), w.why, 1, 1, 1, 1, 0.82, 0)
+    end
+    try(tt.AddLine, tt, "Click: pick who gets it.", 0.6, 1, 0.6)
+    try(tt.Show, tt)
+  end)
+  b:SetScript("OnLeave", hideTooltip)
+  m.slots[j] = b
+  return b
+end
+
+-- How tall Guildmates could use is for n items.
+function T.moreHeight(n)
+  return 24 + ceil(n / T.PER_LINE) * (T.SLOT + 4) + 6
+end
+
+-- Guildmates could use at y on the panel (a line above it unless it's the first thing shown).
+function T.drawMore(p, offers, y, divider, height)
+  local m = p.more or T.makeMore(p)
+  if not m then return end
+  m:ClearAllPoints()
+  m:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
+  m:SetHeight(height)
+  if divider then m.divider:Show() else m.divider:Hide() end
+  for j, o in ipairs(offers) do
+    local b = T.moreSlot(m, j)
+    if b then
+      b.entry = o
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", m, "TOPLEFT", ((j - 1) % T.PER_LINE) * (T.SLOT + 4), -24 - floor((j - 1) / T.PER_LINE) * (T.SLOT + 4))
+      ui.fillItemButton(b, o.item, o.n)
+      b:Show()
+    end
+  end
+  for j = #offers + 1, #m.slots do m.slots[j]:Hide() end
+  m:Show()
+end
+
+-- Draws Tithes to send, or hides it: shown at a mailbox while there's something to send, asked for or that someone
+-- could use (and until its X; then the tab that brings it back).
 function T.drawMail()
   local open = T.mailOpen()
-  local all = open and T.outbox() or {}
+  local bags = open and T.liveBags() or {}
+  local all = open and T.outbox(bags) or {}
+  local offers = open and T.offers(all, bags) or {}
   local rows = (open and not T.mailDismissed) and all or {}
+  local more = (open and not T.mailDismissed) and offers or {}
   local p = T.mailPanel
-  local tabOn = open and T.mailDismissed and #all > 0
+  local tabOn = open and T.mailDismissed and (#all > 0 or #offers > 0)
+  T.offerCount = #offers
   if tabOn and not T.reopen then T.reopen = T.makeReopen() end
   if T.reopen then
     if tabOn then
@@ -1260,7 +1543,7 @@ function T.drawMail()
       T.reopen:Hide()
     end
   end
-  if #rows == 0 and not T.queue and not T.mailStatus then
+  if #rows == 0 and #more == 0 and not T.queue and not T.mailStatus then
     if p then
       T.hidingMail = true
       p:Hide()
@@ -1273,22 +1556,25 @@ function T.drawMail()
   p = p or T.makeMailPanel()
   T.mailPanel = p
   if not p then return end
+  p.offers = more
   -- beside the mail window, its top level with it, as tall as it: one size, whatever it shows
   local H = num(try(MailFrame.GetHeight, MailFrame), 424)
   p:ClearAllPoints()
   p:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, 0)
   p:SetSize(T.MAIL_W, H)
-  -- rows that don't fit scroll; Send all stays put
+  -- the rows, then Guildmates could use as one more: what doesn't fit scrolls; Send all stays put
   local bank = T.bankWanted()
   local room = math.max(80, H + p.top - T.FOOT_H - (bank > 0 and 12 or 0))
-  local heights, first = {}, #rows + 1
+  local heights = {}
   for i, row in ipairs(rows) do heights[i] = 24 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 6 end
-  local h = 0
-  for i = #rows, 1, -1 do
+  local n = #rows + (#more > 0 and 1 or 0)
+  if #more > 0 then heights[n] = T.moreHeight(#more) end
+  local h, first = 0, n + 1
+  for i = n, 1, -1 do
     if h + heights[i] > room then break end
     h, first = h + heights[i], i
   end
-  local maxOffset = math.max(0, math.min(#rows - 1, first - 1))
+  local maxOffset = math.max(0, math.min(n - 1, first - 1))
   p.offset = math.max(0, math.min(p.offset or 0, maxOffset))
   local over = maxOffset > 0 and p.scroll
   if p.scroll then
@@ -1305,7 +1591,7 @@ function T.drawMail()
   end
   -- the rows shown: from the scroll's first, as many as fit
   local last, used = p.offset, 0
-  for i = p.offset + 1, #rows do
+  for i = p.offset + 1, n do
     if i > p.offset + 1 and used + heights[i] > room then break end
     used, last = used + heights[i], i
   end
@@ -1313,6 +1599,10 @@ function T.drawMail()
   local y = p.top
   for i = p.offset + 1, last do
     local row = rows[i]
+    if not row then
+      T.drawMore(p, more, y, i > p.offset + 1, heights[i])
+      break
+    end
     local r = T.mailRow(p, i)
     if not r then break end
     r:ClearAllPoints()
@@ -1345,12 +1635,14 @@ function T.drawMail()
     y = y - heights[i]
   end
   for i = #rows + 1, #p.rows do p.rows[i]:Hide() end
+  if p.more and (#more == 0 or last < n) then p.more:Hide() end
   local mails = 0
   for _, row in ipairs(rows) do if #T.sendable(row) > 0 then mails = mails + 1 end end
   p.count = #rows
-  p.head:SetText(#rows > 0 and ("For " .. #rows .. (#rows == 1 and " guildmate" or " guildmates")) or "")
+  p.head:SetText(#rows > 0 and ("For " .. #rows .. (#rows == 1 and " guildmate" or " guildmates")) or "Nothing asked for")
   p.note:SetText(bank > 0 and ("Your bank has " .. bank .. (bank == 1 and " item" or " items")
-    .. " guildmates want: take them out at a banker to send them too.") or "Click an item to leave it out.")
+    .. " guildmates want: take them out at a banker to send them too.")
+    or (#rows > 0 and "Click an item to leave it out." or "Click an item to pick who gets it."))
   p.status:SetText(T.mailStatus or "")
   if p.sendAll then
     p.sendAll.text:SetText(mails > 0 and ("Send all (" .. mails .. ")") or "Send all")
@@ -1416,20 +1708,6 @@ function T.mouseUp(button)
   T.pressed = nil
   if not p or button ~= "LeftButton" or T.mouseFocus() ~= p.f or try(GetCursorInfo) then return end
   pcall(T.openPicker, p.f, p.bag, p.slot, p.item)
-end
-
--- Who wants an item you carry, as Tithes to send has it: { { name, e (its entry), n } }, asks first.
-function T.wanting(item)
-  local out, seen = {}, {}
-  for _, r in ipairs(T.outbox()) do
-    for _, e in ipairs(r.items) do
-      if e.item == item and not e.skip and e.n > 0 and not seen[r.name] then
-        seen[r.name] = true
-        out[#out + 1] = { name = r.name, e = e, n = e.n }
-      end
-    end
-  end
-  return out
 end
 
 -- The names the picker offers for what's typed: who wants the item (marked), then guildmates, online first. A name
