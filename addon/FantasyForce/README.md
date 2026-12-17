@@ -1,6 +1,6 @@
 # FantasyForce
 
-A small addon for World of Warcraft: Forever that quietly records your characters and your guild roster so the Fantasy Force website can import them. In game it shows the guild bank and your guildmates' crafting anywhere, puts a guildmate's main in front of what they say on an alt, and can make you talk in your race's accent. No chat spam.
+A small addon for World of Warcraft: Forever that quietly records your characters and your guild roster so the Fantasy Force website can import them. In game it shows the guild bank and your guildmates' crafting anywhere, puts a guildmate's main in front of what they say on an alt, can make you talk in your race's accent, and says in-character RP lines at a press. No chat spam.
 
 ## What it records
 
@@ -135,6 +135,19 @@ Talk like your race, for fun. Off until you pick one; it's saved per character. 
 - The word lists are tables at the top of `Accent.lua`, easy to edit. Skyborne is new in Forever, so its accent (sky, wind and wings) is a placeholder until the race has a voice of its own.
 - If the game ever blocks the addon, one line says what it blocked and the accent line sends as typed; `/troll <message>` and the mail button still work.
 
+## RP lines
+
+One press says an in-character line for a situation, in your race's voice: a random one, or one you pick from the list. Only trolls have lines so far (14 situations, about 10 lines each); the voice is your race's, picked as `/accent auto` picks the accent, and anyone with a Horde voice can write their own in the editor.
+
+- **The situations:** Mage (offering a mage's services: "If ya ever be needin' a mage, mon, ya just holler..."), Hello, Bye, Thanks, Water (selling water and food), Portal, Intellect (Arcane Intellect), Group (joining one), Fight (pulling, going in), Victory, Death (dying, being rezzed), Welcome (a new guildmate), Recruit (for Fantasy Force) and Taunt (the Alliance).
+- **A line** is spoken (`/say`) or an emote (`/e`, after your name: "Kettle taps a tusk and grins."), and may play one of the game's animated emotes (bow, wave, laugh, flex...) a moment after it, with the game's own line for it ("Kettle waves."). The other faction can't read Orcish `/say`, and sees a custom emote only as "makes some strange gestures", so every taunt plays an animation they can see ("Kettle laughs at you.").
+- **The bar:** `/rp` shows a small window with a button per situation (off until you ask for it; shown or not is kept per character, where it sits for the account). Click a button for a random line: every line of a situation comes once before any comes again, never the same one twice in a row. Right-click for the situation's lines as they read in chat, and click one to say it. Shift-click sends to your group's chat instead (raid, else party; an emote goes as \*it\*). Hover a button for its macro command. The header has the editor's note and the X (hidden until `/rp`).
+- **Macros:** `/rp mage` says a random Mage line, `/rp mage 3` its third. Put either in a macro for an action bar or a key; with Shift held it goes to your group. Each situation's command is the word on its button; a unique start works too (`/rp int`). `/rplines` does the same as `/rp`, in case another addon has `/rp`.
+- **When it can't:** a press always says something: the line, or one short line on why not (no such situation or line, no lines yet, a race without a voice, not in a group for Shift, the game blocking the send). Lines go in a fight too: fight lines are for fights.
+- **The editor** (`/rp edit`, or the note on the bar): situations on the left, the picked one's name, its command and its lines on the right, and under them a form for one line: Say or Emote, an animation (blank for none), the text; Save, Delete, New line. New situation adds one of your own (its command is the first word of its name, kept when you rename it, so macros keep working); the red X deletes one (it asks first). Restore built-in puts the shipped lines back (it asks first; so does `/rp restore`, or type it twice). A line that can't be kept says why (empty, longer than chat takes, an animation the game doesn't have, there already).
+- **As written:** RP lines go out exactly as written, never through your accent (they're in voice already), straight from the click, key or macro: the game lets an addon `/say` outside instances only from one. Never through the game's chat box.
+- **Personal:** your lines are yours, never shared with the guild. The built-in lines are tables at the top of `RpLines.lua`, easy to edit; another race's set is one more entry there.
+
 ## Names
 
 On WoW Forever characters have a first and a last name, and the guild roster, chat and whispers use both ("Azujin Rimetusk"). Everything the addon records and shares uses the full name: the saved file's characters, mains, roles, requests and banks, and what goes over the guild channel. The game's own name functions may give the first name alone, so the addon takes the full name from the first one that gives it, else from the guild roster (the online member with your first name, class and level), and remembers it per character; until it's known, nothing is shared. Records an older version kept under a first name alone move to the full name at login (yours) or when the roster comes (a guildmate's, when only one member has that first name). The site's import matches names case-insensitively, as full names.
@@ -228,7 +241,15 @@ FantasyForceDB.personal["Kettle"] = { class = "HUNTER",
 
 The Guild tab reads the same guild roster record the site imports (`FantasyForceDB.guild.members`; zones and officer notes are never in it). `FantasyForceDB.itemFacts` holds item facts for sorting; the site doesn't need it.
 
-Accent settings are in a second, per-character file, `WTF\Account\<ACCOUNT>\<Realm>\<Character>\SavedVariables\FantasyForce.lua` (`FantasyForceCharDB`); the site doesn't need it.
+RP lines you've edited, by voice (absent: the built-in lines), and each situation's shuffle bag (the lines still to come this round, by text, and the last one said); the site ignores both:
+
+```lua
+FantasyForceDB.rpLines.sets.troll = { { key = "mage", label = "Mage",
+  lines = { { kind = "say", text = "If ya ever be needin' a mage, mon, ya just holler.", anim = "TALKEX" } } } }
+FantasyForceDB.rpLines.bags.troll.mage = { left = { "...", "..." }, last = "..." }
+```
+
+Accent settings are in a second, per-character file, `WTF\Account\<ACCOUNT>\<Realm>\<Character>\SavedVariables\FantasyForce.lua` (`FantasyForceCharDB`), with whether the RP lines bar is up (`rpBar`); the site doesn't need it.
 
 ## Install
 
@@ -253,3 +274,4 @@ To try the window without the game, `npm run addon-preview` (in the repo) builds
 - `/ff scale` puts the window back to its usual size (the grip in its bottom right corner scales it).
 - `/ff reset` clears everything recorded, and what guildmates shared. It asks first: press Confirm, or type `/ff reset` again within a minute.
 - `/accent` turns your accent on or off; `/accent status`, `/accent help`, `/accent <name>`, `/accent light|thick`, `/accent chat <type> on|off`, and `/troll ...`: see Accents above.
+- `/rp` shows or hides the RP lines bar (`/rp show`, `/rp hide`); `/rp <situation>` says a random line (`/rp mage`, `/rp water`; with Shift held, to your group); `/rp <situation> <n>` its nth line; `/rp list` names your situations; `/rp edit` opens the editor; `/rp restore` puts the built-in lines back (it asks first); `/rp help` lists these. `/rplines` is the same. See RP lines above.

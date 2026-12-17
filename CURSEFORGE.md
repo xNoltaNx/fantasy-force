@@ -1,6 +1,6 @@
 # Fantasy Force
 
-**A guild window for World of Warcraft: Forever.** It shows your guild's bank, who can craft what, and every guildmate's main and alts. It shows who the guild is saving which reagents for, and the raid supplies it's farming towards. It thanks members for their deeds in Force Favors. It keeps the guild's shared lists of players: kill on sight, toxic, and GOATED for the good ones. It can even rewrite your chat in your race's accent. Open it anywhere with `/ff` or the minimap button.
+**A guild window for World of Warcraft: Forever.** It shows your guild's bank, who can craft what, and every guildmate's main and alts. It shows who the guild is saving which reagents for, and the raid supplies it's farming towards. It thanks members for their deeds in Force Favors. It keeps the guild's shared lists of players: kill on sight, toxic, and GOATED for the good ones. It can even rewrite your chat in your race's accent, and say in-character RP lines at a press. Open it anywhere with `/ff` or the minimap button.
 
 Fantasy Force was made for the Horde guild of the same name, but it works in **any guild**. Each feature gets better as more of your guild installs it, because the addon shares information only with guildmates who also run it. It uses the guild's hidden addon channel and never whispers, public channels or other guilds.
 
@@ -85,6 +85,13 @@ Talk like your race. Choose **Troll, Orc, Tauren, Forsaken** or **Skyborne**, in
 - Press **Shift+Enter** to type a line in your accent. Your normal chat box is never touched, so regular chat and slash commands work exactly as before.
 - Item links, player names, numbers, raid icons and web addresses are never changed.
 - The mail window gets an **Accent** button that rewrites your letter. `/troll <message>` sends a single message in troll.
+
+### 🎭 RP lines
+One press says an in-character line for the moment, in your race's voice. Trolls have 14 situations with about 10 lines each: Mage (*"If ya ever be needin' a mage, mon, ya just holler."*), Hello, Bye, Thanks, Water, Portal, Intellect, Group, Fight, Victory, Death, Welcome, Recruit and Taunt.
+- `/rp` shows a small bar with a button for each. **Click** for a random line (every line comes once before any repeats), **right-click** to pick one from the list, **Shift-click** to send it to your group.
+- Lines are spoken or emoted, and many play an animation too (bow, wave, laugh, flex). Taunts always play one, so the Alliance can see it.
+- `/rp mage` in a macro says a random Mage line, so any situation can go on an action bar.
+- Write your own lines and situations in the editor (`/rp edit`), and put the built-in ones back any time. Your lines are yours alone.
 
 ### 📋 Raid records
 While you're in a raid, the addon records attendance, boss kills with who was present, and epic loot (or rares too, with `/ff loot rare`). It keeps the last 60 raids. It stays out of your way while you fight: bag changes, guild messages and skill-ups are gathered and handled a few seconds apart, not each as it comes.
@@ -179,6 +186,16 @@ Type `/ff help` to see these in game. `<name>` and `<item>` are yours to fill in
 | `/accent debug` | Details to send us if the accent isn't working |
 | `/troll` | Turn the troll accent on or off |
 | `/troll <message>` | Say one thing in troll |
+
+### 🎭 RP lines
+| Command | What it does |
+|---|---|
+| `/rp` | Show or hide the RP lines bar |
+| `/rp <situation>` | Say a random line: `/rp mage`, `/rp water` (hold Shift: to your group) |
+| `/rp <situation> <n>` | Say that situation's line number n |
+| `/rp list` | Your situations, in chat |
+| `/rp edit` | Add, change or delete lines and situations |
+| `/rp restore` | Put the built-in lines back (it asks first) |
 
 ### ⚙️ Your character and settings
 | Command | What it does |
