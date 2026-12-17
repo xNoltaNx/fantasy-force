@@ -163,7 +163,7 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "WARRIOR" })) == 10, "every race has lines: the shared ten for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 10, "every race has lines: the shared ten for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --
@@ -281,8 +281,8 @@ do
   -- another voice can be written from nothing
   local OW = R.who({ race = "orc", class = "WARRIOR" })
   local orc = R.addSituation(db, OW, "War cry")
-  check(orc and R.addLine(db, OW, orc.key, { kind = "say", text = "Lok'tar!" }) and #R.situations(db, OW) == 11,
-    "an orc warrior adds their own to the shared ten")
+  check(orc and R.addLine(db, OW, orc.key, { kind = "say", text = "Lok'tar!" }) and #R.situations(db, OW) == #R.builtin(OW) + 1,
+    "an orc warrior adds their own to their set")
 end
 
 -- ---------------------------------------------------- what goes out --

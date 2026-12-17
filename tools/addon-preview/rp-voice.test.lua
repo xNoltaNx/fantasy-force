@@ -140,7 +140,7 @@ do
   check(R.iconOf(mine[6]) == R.ICON_DIR .. "Ability_Warrior_Charge", "a class situation shows its own picture: " .. R.iconOf(mine[6]))
   check(R.iconOf({ key = "x", icon = "..\\..\\Something" }) == R.ICON_DIR .. R.ICON_NONE, "never a path out of the icons")
   check(not mine[2].lines[1].mage, "a made line is plain: kind, text, anim")
-  local other = V.build({ voice = "testy", race = "troll", strength = "light", class = "WARRIOR" })
+  local other = V.build({ voice = "testy", race = "troll", strength = "light", class = "NOBODY" })
   check(keys(other) == "hello,thanks,taunt", "another class: only the shared ones: " .. keys(other))
   check(#other[1].lines == 2 and other[1].lines[2].text == "waves.", "and no line marked for another class")
   local fresh = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
@@ -158,7 +158,41 @@ do
   check(#portal.flyout == 3 and portal.flyout[2].spell == "Portal: Undercity" and #portal.flyout[3].lines >= 5, "Portal flies out three cities")
   check(select(2, at("water")).action.spell == "Conjure Water", "Water casts Conjure Water")
   check(select(2, at("intellect")).action.on == "friend", "Intellect on a friend, else yourself")
-  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "ROGUE" }) == 10, "a rogue has the shared ten (for now)")
+  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 10, "a class with no set of its own has the shared ten")
+end
+
+-- every class's set (RpClasses.lua) builds in every voice: lines made, every token filled, short enough for chat, a
+-- fly-out of 2 to 5, each spell a name or a list of names
+do
+  local C = Z.ns.RpClasses
+  for class in pairs(C.CLASSES) do
+    for _, v in ipairs(V.VOICES) do
+      local set = V.build({ voice = v.key, race = "troll", strength = "thick", class = class, raceName = "Troll" })
+      for _, s in ipairs(set) do
+        local function spellOk(sp)
+          if type(sp) == "string" then return sp ~= "" end
+          if type(sp) ~= "table" or #sp == 0 then return false end
+          for _, n in ipairs(sp) do if type(n) ~= "string" or n == "" then return false end end
+          return true
+        end
+        local function linesOk(lines, what)
+          check(#lines >= 3, class .. " " .. v.key .. " " .. what .. " has lines: " .. #lines)
+          for _, l in ipairs(lines) do
+            check(l.text ~= "" and not l.text:find("[{}]") and #l.text <= R.LIMIT, class .. " " .. v.key .. " " .. what .. ": " .. l.text)
+          end
+        end
+        linesOk(s.lines, s.key)
+        if s.action then check(spellOk(s.action.spell), class .. " " .. s.key .. "'s spell") end
+        if s.flyout then
+          check(#s.flyout >= 2 and #s.flyout <= 5, class .. " " .. s.key .. ": a fly-out of 2 to 5")
+          for _, f in ipairs(s.flyout) do
+            check(spellOk(f.spell), class .. " " .. f.key .. "'s spell")
+            linesOk(f.lines, f.key)
+          end
+        end
+      end
+    end
+  end
 end
 
 -- every voice, made for every race at both strengths, for a mage: lines chat takes, nothing left unfilled, an emote
