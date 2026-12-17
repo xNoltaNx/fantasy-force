@@ -683,6 +683,12 @@ function FakeGame.newClient(o)
   env.SOUNDKIT = { IG_QUEST_LIST_OPEN = 875 }
   client.sounds = {}
   env.PlaySound = function(kit) client.sounds[#client.sounds + 1] = kit return true end
+  -- the addon's own sound files, only counted too (client.soundFiles = { { path, channel }, ... })
+  client.soundFiles = {}
+  env.PlaySoundFile = function(path, channel)
+    client.soundFiles[#client.soundFiles + 1] = { path = path, channel = channel }
+    return true, #client.soundFiles
+  end
   -- the game's round portrait from a picture (tex._round: the still pictures cut it round)
   env.SetPortraitToTexture = function(tex, path)
     tex:SetTexture(path)

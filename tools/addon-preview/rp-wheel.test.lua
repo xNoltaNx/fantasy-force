@@ -485,3 +485,52 @@ do
   check(not shown(m) and not PW.shown(), "then the picker and the wheel close")
   P.env.C_ChatInfo.SendChatMessage, P.env.ClearOverrideBindings, P.env.SetOverrideBindingClick = send, clear, set
 end
+
+-- The RP button's own sound (the Director's pick, 17 Dec: parchment and gold): an open from its bag as the wheel fans
+-- out, a close as it folds back, on the SFX channel and in place of the game's menu clicks. Never the same take twice
+-- running; the rare fifth open now and then.
+do
+  local C = mk("Kettle Brewgut", { "Troll", "Troll" })
+  slash(C, "/rp")
+  local b = icon(C)
+  local CW = C.ns.rpWheel
+  local MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
+  local opens, closes, seen = {}, {}, {}
+  local function took(kind)
+    local got = C.soundFiles[#C.soundFiles]
+    check(got and got.channel == "SFX", kind .. " plays on the SFX channel")
+    local prefix = MEDIA .. (kind == "open" and "RpOpen" or "RpClose")
+    local n = got.path:sub(1, #prefix) == prefix and got.path:sub(#prefix + 1):match("^(%d)%.ogg$")
+    check(n, kind .. " plays one of its takes: " .. tostring(got.path))
+    return tonumber(n)
+  end
+  for i = 1, 40 do
+    local files, kits = #C.soundFiles, #C.sounds
+    press(C, b)
+    check(CW.shown(), "press " .. i .. " opens the wheel")
+    check(#C.soundFiles == files + 1, "one sound as it opens")
+    opens[#opens + 1] = took("open")
+    tick(C, 0.3)
+    files = #C.soundFiles
+    press(C, b)
+    check(not CW.shown(), "press " .. i .. " closes it")
+    check(#C.soundFiles == files + 1, "one sound as it closes")
+    closes[#closes + 1] = took("close")
+    tick(C, 0.3)
+    for k = kits + 1, #C.sounds do
+      check(C.sounds[k] ~= 850 and C.sounds[k] ~= 851, "and no longer the game's menu clicks")
+    end
+  end
+  local rare = 0
+  for i, n in ipairs(opens) do
+    check(n >= 1 and n <= 5, "an open is take 1 to 5")
+    if i > 1 then check(n ~= opens[i - 1], "never the same open twice running: " .. table.concat(opens, " ")) end
+    if n == 5 then rare = rare + 1 else seen[n] = true end
+  end
+  check(rare >= 1 and rare <= 20, "the fifth is the rare one: " .. rare .. " of 40")
+  check(seen[1] and seen[2] and seen[3] and seen[4], "and every everyday take turns up")
+  for i, n in ipairs(closes) do
+    check(n >= 1 and n <= 4, "a close is take 1 to 4")
+    if i > 1 then check(n ~= closes[i - 1], "never the same close twice running: " .. table.concat(closes, " ")) end
+  end
+end

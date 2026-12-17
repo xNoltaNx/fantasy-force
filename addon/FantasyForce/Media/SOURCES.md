@@ -4,7 +4,8 @@ The `.tga` marks are drawn by the scripts in `tools/` (`make-kos-icon.mjs`, `mak
 The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` but `Favor.tga`) are drawn by
 `tools/make-favor-fx.mjs`; its sounds are the game's own (stock SOUNDKIT sounds), so there's nothing to license.
 The RP wheel's ring and soft disc (`RpRing.tga`, `RpDisc.tga`) are drawn by `tools/make-rp-wheel-art.mjs`; its pictures
-and its open and close sounds are the game's own icons and stock sounds, named by path, never shipped.
+are the game's own icons, named by path, never shipped. Its open and close sounds are our own (RpOpen*.ogg, RpClose*.ogg,
+below).
 
 ## The voice wizard's pictures (RpCard*.tga, RpVoice*.tga)
 
@@ -87,3 +88,19 @@ by `tools/make-toxic-sound.mjs` (the Director's pick, 15 December 2026). All che
   (`tools/make-goat-bleat.mjs`), then tuned and scored by `tools/make-goat-sound.mjs`, candidate A (the Director's
   pick, 14 December 2026): a celesta twinkle in D major that the goat answers, landing on D4, with sparkle, as loud as the toxic sound. The
   music and sparkle are synthesized by that script.
+
+## RpOpen1-5.ogg, RpClose1-4.ogg (the RP button: the wheel opening and closing)
+
+A parchment flip with its crack rounded off, then a warm gold bell (a celesta note with a brass finger cymbal's colour under
+it, kept under 4.5 kHz) as the wheel lands; the close is the page rolling back and a soft bell tick. Four opens with a small
+pitch and level spread plus a rare fifth, and four closes, so a button pressed often doesn't tire. Recordings only, cut,
+layered and levelled to the game's own menu-open sound by `tools/make-rp-sound.mjs --pick b` (the Director's pick,
+17 December 2026, "parchment and gold"). Its sources stay out of git (their licences forbid passing the files on); the
+script's sources list names each:
+
+- **Sonniss #GameAudioGDC bundles** (royalty-free, no attribution required; the raw files may not be passed on):
+  - "Page_Turn_14" (CB Sounddesign, Infographic SFX, GDC 2020);
+  - "Paper_Pergament_Pages_Turn_Flip_20" (The Soundcatcher, Paperlife, GDC 2017);
+  - "CATALOGUE_Page_Turn_9" (Touchdown Audio, The White Stuff, GDC 2019).
+- **Native Instruments, Maschine 2 Factory Library:** "Celesta C6" and "FingerCym Kingdom", only ever inside this designed
+  sound, never as files of their own (their licence).
