@@ -32,7 +32,8 @@ end
 local SIDEBAR = "Interface\\PaperDollInfoFrame\\PaperDollSidebarTabs"
 C.COLUMNS = {
   { key = "stats", name = "Stats", portrait = true },
-  { key = "sets", name = "Equipment sets", file = SIDEBAR, coords = { 0.015625, 0.53125, 0.46875, 0.60546875 } },
+  { key = "sets", name = "Equipment sets", file = SIDEBAR, coords = { 0.015625, 0.53125, 0.46875, 0.60546875 },
+    has = function() return C.setsReady() end },
   { key = "titles", name = "Titles", file = SIDEBAR, coords = { 0.015625, 0.53125, 0.32421875, 0.4609375 } },
   { key = "pet", name = "Pet", atlas = "paw-icon", icon = "Interface\\Icons\\Ability_Hunter_BeastCall",
     has = function() return try(HasPetUI) and true or false end },
@@ -394,8 +395,464 @@ function C.drawAllStats()
   a.scrollTo(a.offset)
 end
 
+-- ------------------------------------------------------------------- the sets --
+-- The game's own Equipment Manager (C_EquipmentSet), shared with its window: each set its icon, its name and what it
+-- needs (Worn, so many in your bags, so many missing); a click picks one, a double-click puts it on; Equip and Save
+-- (asked first) for the picked one, as the game's pane has them, both waiting while it's worn; New set and the picked
+-- set's cog open the set card (the game's: a name and an icon picker; Delete, asked first, for an old set). A set drags
+-- to the action bars. In a fight the armour can't change: the weapons go on at once (EquipItemByName, as the game's
+-- /equip), the rest when the fight ends.
+C.SETS = { top = -94, row = 44, icon = 32, pad = 12, cell = 30, cellGap = 4, across = 6, icons = 24 }
+C.sheetDraw, C.sheetMakers = C.sheetDraw or {}, C.sheetMakers or {}
+local SET_WEAPONS = { 16, 17, 18 }
+-- the icon picker's own, after your gear's, where the client hasn't the game's icon lists (GetMacroIcons)
+local SET_ICONS = { "INV_Chest_Cloth_17", "INV_Staff_08", "Spell_Fire_FlameBolt", "Spell_Frost_FrostBolt02",
+  "Spell_Arcane_Blast", "Spell_Holy_MagicalSentry", "Spell_Nature_Polymorph", "Spell_Shadow_ShadowBolt",
+  "INV_Shield_06", "INV_Sword_27", "Ability_Warrior_DefensiveStance", "Ability_Rogue_Ambush", "INV_Misc_Book_09",
+  "INV_Misc_Bag_10", "INV_Misc_Gem_Pearl_04", "INV_Fishingpole_02", "Trade_Engraving", "INV_Misc_Head_Dragon_01",
+  "Ability_Mount_Raptor", "INV_Misc_Rune_01", "Spell_Nature_HealingTouch", "INV_Helmet_08", "Ability_Hunter_SniperShot",
+  "INV_Misc_QuestionMark" }
+
+function C.setsReady()
+  local E = C_EquipmentSet
+  if type(E) ~= "table" or type(E.GetEquipmentSetIDs) ~= "function" then return false end
+  if type(E.CanUseEquipmentSets) == "function" and try(E.CanUseEquipmentSets) == false then return false end
+  return true
+end
+
+-- Every set as the game lists it: { id, key, name, icon, worn, items, bags, missing }.
+function C.equipmentSets()
+  local out = {}
+  if not C.setsReady() then return out end
+  for _, id in ipairs(try(C_EquipmentSet.GetEquipmentSetIDs) or {}) do
+    local name, icon, setID, worn, n, _, bags, lost = try(C_EquipmentSet.GetEquipmentSetInfo, id)
+    if name then
+      local sid = tonumber(setID) or id
+      out[#out + 1] = { id = sid, key = sid, name = name, icon = icon, worn = worn and true or false, items = num(n, 0),
+        bags = num(bags, 0), missing = num(lost, 0) }
+    end
+  end
+  return out
+end
+
+-- The set on you: the last one put on while it's all still worn, else the first worn; nil when none is.
+function C.wornSet()
+  local first
+  for _, s in ipairs(C.equipmentSets()) do
+    if s.worn then
+      if s.id == C.lastSet then return s end
+      first = first or s
+    end
+  end
+  return first
+end
+
+local function inFight() return try(InCombatLockdown) or try(UnitAffectingCombat, "player") end
+
+-- Puts a set on. In a fight: its weapons now, the rest when the fight ends (C.pendingSet).
+function C.equipSet(id)
+  if not C.setsReady() or id == nil then return end
+  if inFight() then
+    local items = try(C_EquipmentSet.GetItemIDs, id) or {}
+    for _, slot in ipairs(SET_WEAPONS) do
+      local want = tonumber(items[slot])
+      if want and want > 1 and try(GetInventoryItemID, "player", slot) ~= want then try(EquipItemByName, want, slot) end
+    end
+    C.pendingSet = id
+    C.drawSetsSoon()
+    return
+  end
+  C.pendingSet = nil
+  C.lastSet = id
+  try(C_EquipmentSet.UseEquipmentSet, id)
+  C.drawSetsSoon()
+end
+
+function C.drawSetsSoon()
+  if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end
+  C.hooked(C.drawSetsButton)
+end
+
+-- A set's line: its icon in the item-slot frame, its name, what it needs; lit when picked; the cog when picked.
+local function setRow(S, i)
+  local r = S.rows[i]
+  if r then return r end
+  local P, w = C.SETS, S.w
+  r = x.newFrame("Button", nil, S.list)
+  r:SetSize(w - 2 * P.pad, P.row)
+  try(r.RegisterForClicks, r, "LeftButtonUp")
+  try(r.RegisterForDrag, r, "LeftButton")
+  local hl = C.tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetAllPoints(r)
+  hl:SetVertexColor(1, 0.9, 0.7, 0.06)
+  -- picked: the game's selected bar, in the page's gold
+  r.lit = C.tex(r, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  r.lit:SetAllPoints(r)
+  r.lit:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.12)
+  r.lit:Hide()
+  r.icon = C.tex(r, "ARTWORK", 0)
+  r.icon:SetSize(P.icon, P.icon)
+  r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
+  r.frame = C.tex(r, "BORDER", 0, "Interface\\Buttons\\UI-Quickslot2")
+  r.frame:SetSize(P.icon * 1.62, P.icon * 1.62)
+  r.frame:SetPoint("CENTER", r.icon, "CENTER", 0, -1)
+  r.name = C.text(r, "body", 14, C.INK.text)
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", P.icon + 16, -6)
+  r.name:SetWidth(w - 2 * P.pad - P.icon - 16 - 30)
+  try(r.name.SetWordWrap, r.name, false)
+  r.state = C.text(r, "body", 11, C.INK.quiet)
+  r.state:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+  r.state:SetWidth(w - 2 * P.pad - P.icon - 16 - 30)
+  try(r.state.SetWordWrap, r.state, false)
+  -- worn: the game's check
+  r.check = C.tex(r, "OVERLAY", 0, "Interface\\Buttons\\UI-CheckBox-Check")
+  r.check:SetSize(18, 18)
+  r.check:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.cog = x.newFrame("Button", nil, r)
+  r.cog:SetSize(18, 18)
+  r.cog:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.cog.icon = C.tex(r.cog, "ARTWORK", 0, "Interface\\Buttons\\UI-OptionsButton")
+  r.cog.icon:SetAllPoints(r.cog)
+  r.cog:SetScript("OnClick", function() if r.data then C.openSetCard(r.data) end end)
+  ui.tip(r.cog, "Name and icon", "Change this set's name or icon, or delete it.")
+  r.cog:Hide()
+  r:SetScript("OnClick", function(self)
+    if not self.data then return end
+    S.selected = self.data.id
+    C.hideSetLayers()
+    C.drawSets()
+  end)
+  r:SetScript("OnDoubleClick", function(self) if self.data then C.equipSet(self.data.id) end end)
+  r:SetScript("OnDragStart", function(self) if self.data then try(C_EquipmentSet.PickupEquipmentSet, self.data.id) end end)
+  ui.tip(r, function() return r.data and r.data.name end, function()
+    return "Click: pick it (Equip, Save). Double-click: put it on. Drag it to your action bars."
+  end)
+  S.rows[i] = r
+  return r
+end
+
+function C.makeSetsSheet(s)
+  local S = C.sheets.sets
+  local P = C.SETS
+  C.setsSheet = S
+  S.w, S.rows = s.w, {}
+  S.title = C.text(S, "heading", 18, C.INK.gold)
+  S.title:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad, -10 + C.STATS.top)
+  S.title:SetText("Equipment sets")
+  -- Equip and Save, the game's, for the picked set
+  S.equip = ui.button(S, 0, 0, 70, "Equip", function() if S.selected then C.equipSet(S.selected) end end,
+    "Put on the picked set. In a fight, its weapons now and the rest when the fight ends.")
+  S.save = ui.button(S, 0, 0, 70, "Save", function() C.askSaveSet() end,
+    "Put what you wear now in the picked set.")
+  for i, b in ipairs({ S.equip, S.save }) do
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad + (i - 1) * 74, -36 + C.STATS.top)
+  end
+  local clip = x.newFrame("Frame", nil, S)
+  clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, P.top + C.STATS.top + 50)
+  clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, C.INNER)
+  clip.view = s.h + P.top + C.STATS.top + 50 - C.INNER
+  S.list = x.newFrame("Frame", nil, clip)
+  S.list:SetSize(s.w, 10)
+  C.scrolls(clip, S.list)
+  S.clip = clip
+  -- New set: the game's plus, in its green
+  local n = x.newFrame("Button", nil, S.list)
+  n:SetSize(s.w - 2 * P.pad, P.row)
+  local hl = C.tex(n, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetAllPoints(n)
+  hl:SetVertexColor(1, 0.9, 0.7, 0.06)
+  n.icon = C.tex(n, "ARTWORK", 0, "Interface\\PaperDollInfoFrame\\Character-Plus")
+  n.icon:SetSize(P.icon - 4, P.icon - 4)
+  n.icon:SetPoint("LEFT", n, "LEFT", 8, 0)
+  n.name = C.text(n, "body", 14, C.INK.green)
+  n.name:SetPoint("LEFT", n, "LEFT", P.icon + 16, 0)
+  n.name:SetText("New set")
+  n:SetScript("OnClick", function() C.openSetCard(nil) end)
+  ui.tip(n, "New set", "A set of what you wear now: give it a name and an icon.")
+  S.newRow = n
+  S.empty = C.text(S.list, "body", 12, C.INK.quiet)
+  S.empty:SetWidth(s.w - 2 * P.pad - 8)
+  S.empty:SetJustifyH("CENTER")
+  S.empty:SetText("No sets yet. Make one of what you wear now, and put it all on again in one click.")
+  C.makeSetCard(S, s)
+  C.makeSetConfirm(S, s)
+end
+
+-- The list drawn again: each set, the picked one lit, Equip and Save waiting where the game's do.
+function C.drawSets()
+  local S = C.setsSheet
+  if not S then return end
+  local P = C.SETS
+  local sets = C.equipmentSets()
+  local y, found = -2, false
+  for i, set in ipairs(sets) do
+    local r = setRow(S, i)
+    r.data = set
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", S.list, "TOPLEFT", P.pad, y)
+    r.icon:SetTexture(set.icon or x.QUESTION_ICON)
+    r.name:SetText(set.name)
+    local text, c
+    if C.pendingSet == set.id then text, c = "Goes on when the fight ends", C.INK.amber
+    elseif set.worn then text, c = "Worn", C.INK.green
+    else
+      local parts = {}
+      if set.bags > 0 then parts[#parts + 1] = set.bags .. " in your bags" end
+      if set.missing > 0 then parts[#parts + 1] = set.missing .. " missing" end
+      text, c = #parts > 0 and table.concat(parts, ", ") or "", set.missing > 0 and C.INK.amber or C.INK.quiet
+    end
+    r.state:SetText(text)
+    r.state:SetTextColor(c[1], c[2], c[3])
+    local picked = S.selected == set.id
+    if picked then found = true r.lit:Show() r.cog:Show() else r.lit:Hide() r.cog:Hide() end
+    if set.worn and not picked then r.check:Show() else r.check:Hide() end
+    r:Show()
+    y = y - P.row - 2
+  end
+  for i = #sets + 1, #S.rows do S.rows[i]:Hide() S.rows[i].data = nil end
+  if not found then S.selected = nil end
+  if #sets == 0 then
+    S.empty:ClearAllPoints()
+    S.empty:SetPoint("TOP", S.list, "TOPLEFT", S.w / 2, y - 8)
+    S.empty:Show()
+    y = y - 8 - num(try(S.empty.GetStringHeight, S.empty), 30) - 10
+  else S.empty:Hide() end
+  S.newRow:ClearAllPoints()
+  S.newRow:SetPoint("TOPLEFT", S.list, "TOPLEFT", P.pad, y)
+  y = y - P.row
+  S.list.length = -y + 4
+  S.clip.scrollTo(S.clip.offset)
+  local sel
+  for _, set in ipairs(sets) do if set.id == S.selected then sel = set end end
+  local ready = sel ~= nil and not sel.worn
+  S.equip:SetEnabled(ready and C.pendingSet ~= sel.id)
+  S.save:SetEnabled(ready)
+end
+
+function C.hideSetLayers()
+  local S = C.setsSheet
+  if not S then return end
+  if S.card then S.card:Hide() end
+  if S.confirm then S.confirm:Hide() end
+end
+
+-- Asked first, as the game's own popups: a line and two buttons over the column's foot.
+function C.makeSetConfirm(S, s)
+  local f = C.framed(S, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)
+  try(f.SetFrameLevel, f, num(try(S.GetFrameLevel, S), 1) + 20)
+  f:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", 10, 14)
+  f:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -10, 14)
+  f:SetHeight(84)
+  try(f.EnableMouse, f, true)
+  f.text = C.text(f, "body", 13, C.INK.text)
+  f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -12)
+  f.text:SetWidth(s.w - 20 - 24)
+  f.yes = ui.button(f, 0, 0, 80, "Save", function() local fn = f.onYes f:Hide() if fn then fn() end end)
+  f.no = ui.button(f, 0, 0, 80, "Cancel", function() f:Hide() end)
+  f.yes:ClearAllPoints()
+  f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -3, 12)
+  f.no:ClearAllPoints()
+  f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 3, 12)
+  f:Hide()
+  S.confirm = f
+end
+
+local function confirmSet(text, yes, onYes)
+  local f = C.setsSheet.confirm
+  f.text:SetText(text)
+  f.yes:SetText(yes)
+  f.onYes = onYes
+  f:Show()
+end
+
+function C.askSaveSet()
+  local S = C.setsSheet
+  local id = S and S.selected
+  if not id then return end
+  local name = try(C_EquipmentSet.GetEquipmentSetInfo, id) or ""
+  C.hideSetLayers()
+  confirmSet("Put what you wear now in " .. name .. "?", "Save", function()
+    try(C_EquipmentSet.SaveEquipmentSet, id)
+    C.drawSetsSoon()
+  end)
+end
+
+-- The set card (the game's GearManagerPopupFrame): the set's name, an icon picker of your gear's icons and the game's
+-- own, Save; Delete (asked first) for an old set. A name that another set has asks for another.
+function C.makeSetCard(S, s)
+  local P = C.SETS
+  local f = C.framed(S, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)
+  try(f.SetFrameLevel, f, num(try(S.GetFrameLevel, S), 1) + 15)
+  f:SetPoint("TOPLEFT", s, "TOPLEFT", 10, C.STATS.top - 6)
+  f:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -10, 14)
+  try(f.EnableMouse, f, true)
+  f.title = C.text(f, "heading", 15, C.INK.gold)
+  f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -12)
+  f.title:SetWidth(s.w - 20 - 24)
+  try(f.title.SetWordWrap, f.title, false)
+  f.label = C.text(f, "body", 11, C.INK.quiet)
+  f.label:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -38)
+  f.label:SetText("Name")
+  f.name = ui.inputBox(f, 18, -54, s.w - 20 - 36, 16)
+  f.name:SetScript("OnTextChanged", function() C.checkSetCard() end)
+  f.name:SetScript("OnEnterPressed", function() if f.save:IsEnabled() then C.saveSetCard() end end)
+  f.name:SetScript("OnEscapePressed", function() f:Hide() end)
+  f.note = C.text(f, "body", 11, C.INK.amber)
+  f.note:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -78)
+  f.note:SetWidth(s.w - 20 - 24)
+  f.iconLabel = C.text(f, "body", 11, C.INK.quiet)
+  f.iconLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -96)
+  f.iconLabel:SetText("Icon")
+  f.icons = {}
+  local gridW = P.across * P.cell + (P.across - 1) * P.cellGap
+  local x0 = floor((s.w - 20 - gridW) / 2)
+  for i = 1, P.icons do
+    local b = x.newFrame("Button", nil, f)
+    b:SetSize(P.cell, P.cell)
+    local col, row = (i - 1) % P.across, floor((i - 1) / P.across)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", x0 + col * (P.cell + P.cellGap), -114 - row * (P.cell + P.cellGap))
+    b.icon = C.tex(b, "ARTWORK", 0)
+    b.icon:SetAllPoints(b)
+    b.lit = C.tex(b, "OVERLAY", 0, "Interface\\Buttons\\CheckButtonHilight", "ADD")
+    b.lit:SetAllPoints(b)
+    b.lit:Hide()
+    local hl = C.tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    hl:SetAllPoints(b)
+    b:SetScript("OnClick", function(self)
+      f.icon = self.path
+      C.checkSetCard()
+    end)
+    f.icons[i] = b
+  end
+  f.save = ui.button(f, 0, 0, 70, "Save", function() C.saveSetCard() end)
+  f.cancel = ui.button(f, 0, 0, 70, "Cancel", function() f:Hide() end)
+  f.delete = ui.button(f, 0, 0, 70, "Delete", function() C.askDeleteSet() end)
+  f.save:ClearAllPoints()
+  f.save:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 12)
+  f.cancel:ClearAllPoints()
+  f.cancel:SetPoint("RIGHT", f.save, "LEFT", -4, 0)
+  f.delete:ClearAllPoints()
+  f.delete:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 12)
+  f:Hide()
+  S.card = f
+end
+
+-- The picker's icons: your gear's first, then the game's own list (GetMacroIcons), else the card's own few.
+function C.setIcons()
+  local out, seen = {}, {}
+  local function add(v)
+    if v ~= nil and v ~= "" and not seen[v] and #out < C.SETS.icons then seen[v] = true out[#out + 1] = v end
+  end
+  for slot = 1, 19 do add(try(GetInventoryItemTexture, "player", slot)) end
+  local game = type(GetMacroIcons) == "function" and try(GetMacroIcons)
+  if type(game) == "table" then for _, v in ipairs(game) do add(v) end end
+  for _, name in ipairs(SET_ICONS) do add("Interface\\Icons\\" .. name) end
+  return out
+end
+
+function C.openSetCard(set)
+  local S = C.setsSheet
+  local f = S.card
+  C.hideSetLayers()
+  f.set = set
+  f.title:SetText(set and set.name or "New set")
+  f.name:SetText(set and set.name or "")
+  local icons = C.setIcons()
+  f.icon = set and set.icon or icons[1]
+  for i, b in ipairs(f.icons) do
+    b.path = icons[i]
+    if b.path then b.icon:SetTexture(b.path) b:Show() else b:Hide() end
+  end
+  if set then f.delete:Show() else f.delete:Hide() end
+  f:Show()
+  try(f.name.SetFocus, f.name)
+  C.checkSetCard()
+end
+
+-- Save waits for a name no other set has, saying why.
+function C.checkSetCard()
+  local f = C.setsSheet.card
+  local name = (str(f.name:GetText()):gsub("^%s+", ""):gsub("%s+$", ""))
+  local other = name ~= "" and try(C_EquipmentSet.GetEquipmentSetID, name)
+  local taken = other ~= nil and other ~= false and not (f.set and other == f.set.id)
+  f.note:SetText(taken and "A set by that name is saved already." or "")
+  f.save:SetEnabled(name ~= "" and not taken)
+  for _, b in ipairs(f.icons) do if b.path ~= nil and b.path == f.icon then b.lit:Show() else b.lit:Hide() end end
+end
+
+function C.saveSetCard()
+  local f = C.setsSheet.card
+  local name = (str(f.name:GetText()):gsub("^%s+", ""):gsub("%s+$", ""))
+  if name == "" or not f.save:IsEnabled() then return end
+  if f.set then try(C_EquipmentSet.ModifyEquipmentSet, f.set.id, name, f.icon)
+  else try(C_EquipmentSet.CreateEquipmentSet, name, f.icon) end
+  f:Hide()
+  C.drawSetsSoon()
+end
+
+function C.askDeleteSet()
+  local S = C.setsSheet
+  local set = S.card.set
+  if not set then return end
+  confirmSet("Delete " .. set.name .. "? Its gear stays where it is.", "Delete", function()
+    try(C_EquipmentSet.DeleteEquipmentSet, set.id)
+    S.card:Hide()
+    if S.selected == set.id then S.selected = nil end
+    C.drawSetsSoon()
+  end)
+end
+
+-- The sets over the hero: one small icon (the worn set's own; the game's sets picture when none is worn) by the
+-- hero's top left, opening the sets as a radial round the hero (C.radial, the animation picker's part): each its icon
+-- and name, the worn one marked; a click puts it on as Equip does.
+function C.makeSetsButton()
+  local rim = C.box and C.box.rim
+  if not rim then return end
+  local b = ui.iconButton(rim, SIDEBAR, 26, function()
+    local w = C.wornSet()
+    return "Equipment sets" .. (w and (": " .. w.name) or "")
+  end, "Click: put on another set. Kept as the game's own sets.", function() C.toggleRadial(C.setsRadial) x.hideTooltip() end)
+  if not b then return end
+  b:SetPoint("TOPLEFT", rim, "TOPLEFT", 10, -10)
+  local f = C.tex(b, "OVERLAY", 0, "Interface\\Buttons\\UI-Quickslot2")
+  f:SetPoint("CENTER", b, "CENTER", 0, -1)
+  f:SetSize(46, 46)
+  C.setsButton = b
+  C.setsRadial = C.radial(C.box, {
+    from = b,
+    choices = function() return C.equipmentSets() end,
+    current = function() local w = C.wornSet() return w and w.id end,
+    pick = function(set) C.equipSet(set.id) end })
+end
+
+function C.drawSetsButton()
+  local b = C.setsButton
+  if not b then return end
+  if not C.setsReady() or #C.equipmentSets() == 0 then
+    b:Hide()
+    if C.setsRadial and C.setsRadial:IsShown() then C.setsRadial:Hide() end
+    return
+  end
+  local w = C.wornSet()
+  if w and w.icon then
+    b.icon:SetTexture(w.icon)
+    try(b.icon.SetTexCoord, b.icon, 0, 1, 0, 1)
+    if b.hl then b.hl:SetTexture(w.icon) end
+  else
+    b.icon:SetTexture(SIDEBAR)
+    try(b.icon.SetTexCoord, b.icon, 0.015625, 0.53125, 0.46875, 0.60546875)
+  end
+  b:Show()
+end
+
+C.sheetMakers[#C.sheetMakers + 1] = function(s)
+  C.makeSetsSheet(s)
+  C.makeSetsButton()
+end
+C.sheetDraw.sets = function() C.drawSets() end
+
 -- ------------------------------------------------------------------ the sheets --
-C.sheetDraw = {}
 
 table.insert(C.hooks.make, function(f, page)
   local s = C.statsView
@@ -418,11 +875,25 @@ end)
 
 table.insert(C.hooks.refresh, function()
   C.applyColumn()
+  C.drawSetsButton()
 end)
 
--- what changes the column: a pet coming or going
+-- what changes the column: a pet coming or going; the sets changed (here or in the game's window), one put on; a
+-- fight's end puts on the set that waited for it
 C.sheetWatch = x.newFrame("Frame", nil, UIParent)
 if C.sheetWatch then
-  for _, ev in ipairs({ "UNIT_PET", "PET_UI_UPDATE" }) do pcall(C.sheetWatch.RegisterEvent, C.sheetWatch, ev) end
-  C.sheetWatch:SetScript("OnEvent", function() C.refreshSoon() end)
+  for _, ev in ipairs({ "UNIT_PET", "PET_UI_UPDATE", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
+    "PLAYER_REGEN_ENABLED" }) do
+    pcall(C.sheetWatch.RegisterEvent, C.sheetWatch, ev)
+  end
+  C.sheetWatch:SetScript("OnEvent", function(_, ev, a, b)
+    if ev == "PLAYER_REGEN_ENABLED" then
+      local id = C.pendingSet
+      if id then C.equipSet(id) end
+      return
+    end
+    if ev == "EQUIPMENT_SWAP_FINISHED" and a then C.lastSet = tonumber(b) or C.lastSet end
+    if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() return end
+    C.refreshSoon()
+  end)
 end

@@ -272,4 +272,188 @@ do
   A.slash("char")
 end
 
+-- ------------------------------------------------------------------- the sets --
+-- Sets: the game's own Equipment Manager (C_EquipmentSet), shared with the game's window. Each set its icon, its name
+-- and what it needs (Worn, so many in your bags, so many missing); a click picks one; Equip puts it on; Save puts what
+-- you wear in it (asked first); New set and a set's cog open the game's set card: its name and an icon picker, and
+-- Delete (asked first). A set drags to the action bars. In a fight the armour waits for it to end: the weapons go on
+-- at once, the rest when it's over, and the row says so.
+local function setRow(S, name)
+  for _, r in ipairs(S.rows) do if r:IsShown() and r.data and r.data.name == name then return r end end
+end
+do
+  A.slash("char")
+  FakeGame.click(A, C.columnButton("sets"))
+  local S = C.setsSheet
+  check(S and visible(S), "the Sets sheet")
+  local raid = setRow(S, "Raid")
+  check(raid and raid.icon._texture == "Interface\\Icons\\INV_Chest_Cloth_17" and plain(raid.name:GetText()) == "Raid",
+    "a set: its icon and name")
+  check(plain(raid.state:GetText()) == "Worn", "what you wear now: Worn: " .. plain(raid.state:GetText()))
+  check(visible(S.newRow) and plain(S.newRow.name:GetText()) == "New set", "New set under them")
+  -- a set saved in the game's own window shows here at once
+  A.opts.sets[2] = { id = 1, name = "Spellweave", icon = "Interface\\Icons\\INV_Helmet_29",
+    items = { [1] = 22267, [16] = 13964, [17] = 11904 } }
+  A.fire("EQUIPMENT_SETS_CHANGED")
+  run(1)
+  local sw = setRow(S, "Spellweave")
+  check(sw and plain(sw.state:GetText()) == "3 in your bags", "one from the game's window, at once: "
+    .. (sw and plain(sw.state:GetText()) or "none"))
+  -- pick, Equip
+  check(not S.equip:IsEnabled(), "nothing picked: Equip waits")
+  FakeGame.click(A, sw)
+  check(S.selected == 1 and sw.lit:IsShown() and not raid.lit:IsShown(), "a click picks it, lit")
+  check(S.equip:IsEnabled(), "Equip ready")
+  FakeGame.click(A, S.equip)
+  local last = A.setCalls[#A.setCalls]
+  check(last[1] == "use" and last[2] == 1, "Equip: the game's own UseEquipmentSet")
+  run(1)
+  check(plain(setRow(S, "Spellweave").state:GetText()) == "Worn", "it says Worn")
+  check(plain(setRow(S, "Raid").state:GetText()) == "2 in your bags", "and the other what it needs: "
+    .. plain(setRow(S, "Raid").state:GetText()))
+  -- drag a set to the action bars
+  sw._scripts.OnDragStart(sw)
+  last = A.setCalls[#A.setCalls]
+  check(last[1] == "pickup" and last[2] == 1, "a set drags to the bars")
+  -- in a fight: the weapons now, the armour when it ends
+  A.combat = true
+  A.fire("PLAYER_REGEN_DISABLED")
+  run(1)
+  local calls = #A.setCalls
+  FakeGame.click(A, setRow(S, "Raid"))
+  FakeGame.click(A, S.equip)
+  run(1)
+  check(#A.setCalls == calls, "in a fight the set isn't put on yet")
+  check(A.opts.equipped[16][1] == 18534, "the weapons go on at once: " .. tostring(A.opts.equipped[16][1]))
+  check(A.opts.equipped[1][1] == 22267, "the armour waits")
+  check(plain(setRow(S, "Raid").state:GetText()) == "Goes on when the fight ends", "the row says so: "
+    .. plain(setRow(S, "Raid").state:GetText()))
+  check(#A.errors == 0, "the game never had to refuse: " .. table.concat(A.errors, "; "))
+  A.combat = false
+  A.fire("PLAYER_REGEN_ENABLED")
+  run(1)
+  last = A.setCalls[#A.setCalls]
+  check(last[1] == "use" and last[2] == 0, "the fight over: the set goes on")
+  check(A.opts.equipped[1][1] == 16686 and plain(setRow(S, "Raid").state:GetText()) == "Worn", "all of it")
+  -- Save: what you wear into the picked set, asked first
+  FakeGame.click(A, setRow(S, "Spellweave"))
+  FakeGame.click(A, S.save)
+  check(visible(S.confirm) and plain(S.confirm.text:GetText()):find("Spellweave", 1, true), "Save asks first, naming the set")
+  calls = #A.setCalls
+  FakeGame.click(A, S.confirm.no)
+  check(not visible(S.confirm) and #A.setCalls == calls, "Cancel: nothing saved")
+  FakeGame.click(A, S.save)
+  FakeGame.click(A, S.confirm.yes)
+  last = A.setCalls[#A.setCalls]
+  check(last[1] == "save" and last[2] == 1, "yes: the game's SaveEquipmentSet")
+  run(1)
+  check(plain(setRow(S, "Spellweave").state:GetText()) == "Worn", "it holds what you wear now")
+  -- New set: the set card, a name and an icon
+  FakeGame.click(A, S.newRow)
+  local card = S.card
+  check(visible(card) and card.name:GetText() == "" and plain(card.title:GetText()) == "New set", "New set: the set card")
+  check(#card.icons >= 12 and visible(card.icons[1]), "an icon picker: " .. #card.icons)
+  check(card.icons[1].icon._texture == A.env.GetInventoryItemTexture("player", 1), "your gear's icons first")
+  check(not card.save:IsEnabled(), "no name yet: Save waits")
+  card.name:Type("Fire")
+  FakeGame.click(A, card.icons[3])
+  check(card.icons[3].lit:IsShown() and not card.icons[1].lit:IsShown(), "the icon picked, lit")
+  check(card.save:IsEnabled() and not visible(card.delete), "a name: Save ready; no Delete for a new set")
+  FakeGame.click(A, card.save)
+  last = A.setCalls[#A.setCalls]
+  check(last[1] == "create" and last[2] == "Fire" and last[3] == card.icons[3].path, "the game's CreateEquipmentSet")
+  run(1)
+  check(not visible(card) and setRow(S, "Fire"), "the card closes, the new set listed")
+  -- a name in use asks for another
+  FakeGame.click(A, S.newRow)
+  card.name:Type("Raid")
+  check(not card.save:IsEnabled() and plain(card.note:GetText()) ~= "", "a name in use: Save waits, saying why")
+  FakeGame.click(A, card.cancel)
+  check(not visible(card), "Cancel closes it")
+  -- a set's cog: its card, to rename, a new icon, or Delete
+  local fire = setRow(S, "Fire")
+  FakeGame.click(A, fire)
+  check(visible(fire.cog), "the picked set's cog")
+  FakeGame.click(A, fire.cog)
+  check(visible(card) and card.name:GetText() == "Fire" and plain(card.title:GetText()) == "Fire", "its card, its name in")
+  card.name:Type("Frost")
+  FakeGame.click(A, card.save)
+  last = A.setCalls[#A.setCalls]
+  check(last[1] == "modify" and last[3] == "Frost", "renamed: the game's ModifyEquipmentSet")
+  run(1)
+  local frost = setRow(S, "Frost")
+  local frostId = frost.data.id
+  FakeGame.click(A, frost)
+  FakeGame.click(A, frost.cog)
+  check(visible(card.delete), "an old set's card has Delete")
+  FakeGame.click(A, card.delete)
+  check(visible(S.confirm) and plain(S.confirm.text:GetText()):find("Frost", 1, true), "Delete asks first")
+  FakeGame.click(A, S.confirm.yes)
+  last = A.setCalls[#A.setCalls]
+  check(last[1] == "delete" and last[2] == frostId, "the game's DeleteEquipmentSet")
+  run(1)
+  check(not setRow(S, "Frost") and not visible(card), "gone, the card closed")
+  -- text clear of the column's gold
+  local REACH = { ["Interface\\DialogFrame\\UI-DialogBox-Gold-Border"] = 6.5 / 16,
+    ["Interface\\Tooltips\\UI-Tooltip-Border"] = 5 / 16 }
+  local bad = {}
+  for _, t in ipairs(FakeGame.tangents(A, C.statsView, REACH, C.CLEAR)) do bad[#bad + 1] = plain(t.text) .. " " .. t.side end
+  check(#bad == 0, "the sets' text clear of the column's lines: " .. table.concat(bad, "; "))
+  FakeGame.click(A, C.columnButton("stats"))
+  A.slash("char")
+end
+-- the sets over the hero: one small icon (the worn set's own) opens the sets as a radial round the hero, each its
+-- icon and name, the worn one marked; a click puts it on (in a fight, as Equip does)
+do
+  A.slash("char")
+  local b = C.setsButton
+  check(visible(b), "the sets' icon over the hero")
+  check(b.icon._texture == "Interface\\Icons\\INV_Chest_Cloth_17", "showing the worn set's icon: " .. tostring(b.icon._texture))
+  local pk = C.setsRadial
+  FakeGame.click(A, b)
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  check(visible(pk), "a click opens the radial")
+  local names, marked = {}, nil
+  for _, it in ipairs(pk.items) do
+    if it:IsShown() then
+      names[#names + 1] = plain(it.label:GetText())
+      if it.current:IsShown() then marked = plain(it.label:GetText()) end
+    end
+  end
+  check(table.concat(names, " ") == "Raid Spellweave", "every set: " .. table.concat(names, " "))
+  check(marked == "Raid", "the worn one marked: " .. tostring(marked))
+  check(pk.items[2].icon._texture == "Interface\\Icons\\INV_Helmet_29", "each its icon")
+  local shared = 0
+  for _, r in ipairs(C.radials) do if r == pk or r == C.picker then shared = shared + 1 end end
+  check(C.picker ~= pk and shared == 2, "the same radial part as the animations'")
+  FakeGame.click(A, pk.items[2])
+  last = A.setCalls[#A.setCalls]
+  check(last[1] == "use" and last[2] == 1, "a click puts it on")
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  run(1)
+  check(not visible(pk) and b.icon._texture == "Interface\\Icons\\INV_Helmet_29", "closed; the icon shows it")
+  -- the picker and the sets: one open at a time; Escape closes it, the page stays
+  FakeGame.click(A, b)
+  FakeGame.click(A, C.poseButton)
+  check(visible(C.picker) and not visible(pk), "one radial at a time")
+  FakeGame.pressEscape(A)
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  check(not visible(C.picker) and visible(A.env.FantasyForceCharPanel), "Escape closes it")
+  A.slash("char")
+end
+-- a client without sets, or a character with none: no Sets tab, no icon over the hero
+do
+  local B = mk("Brakka Ironhide", "WARRIOR", { sets = false, race = { "Orc", "Orc" } })
+  B.slash("char")
+  check(sheetKeys(B.ns.char) == "stats titles", "no sets on this client: no Sets tab: " .. sheetKeys(B.ns.char))
+  check(not visible(B.ns.char.setsButton), "nor the icon over the hero")
+  local N = mk("Grukka Bonesaw", "WARRIOR", { sets = {}, race = { "Orc", "Orc" } })
+  N.slash("char")
+  check(sheetKeys(N.ns.char) == "stats sets titles", "sets, none saved: the tab, to make one")
+  check(not visible(N.ns.char.setsButton), "no icon over the hero till there's a set")
+  FakeGame.click(N, N.ns.char.columnButton("sets"))
+  local S = N.ns.char.setsSheet
+  check(visible(S.empty) and plain(S.empty:GetText()) ~= "" and visible(S.newRow), "an empty list says so, New set ready")
+end
+
 print("char-tabs: all checks passed")

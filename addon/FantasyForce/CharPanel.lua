@@ -962,6 +962,7 @@ function C.makeHero(page)
       x.hideTooltip()
     end)
   if C.poseButton then
+    C.picker.spec.from = C.poseButton
     C.poseButton:SetPoint("TOPRIGHT", rim, "TOPRIGHT", -10, -10)
     -- the game's item-button frame round it
     local f = tex(C.poseButton, "OVERLAY", 0, "Interface\\Buttons\\UI-Quickslot2")
@@ -1020,7 +1021,7 @@ function C.placeHero(l, t, w, h)
   box.runes:SetSize(bw * 0.72, bw * 0.2)
   box.floor:SetSize(bw * 0.62, 46)
   C.placeGround()
-  if C.picker and C.picker:IsShown() then C.placePicker() end
+  for _, pk in ipairs(C.radials) do if pk:IsShown() then C.placeRadial(pk) end end
   box.vTop:SetHeight(bh * 0.22)
   box.vBottom:SetHeight(bh * 0.2)
   box.vLeft:SetWidth(bw * 0.2)
@@ -1178,130 +1179,148 @@ function C.posesFor()
   return list
 end
 
--- --------------------------------------------------------------- the picker --
--- The animations as one icon that opens a radial round the hero (the House's in-game tools: one icon, an animated
--- radial, each choice its own picture): each its picture in a gold ring with its name under it, the one picked
--- marked with the game's glowing ring. Hovering one plays it on the hero, to see; a click keeps it for this
--- character; a click beside them, the icon again or Escape closes it. It opens from the icon, the choices fanning out
--- to their places on a ring round the hero (C.PICK.open seconds, eased with a little overshoot, each a moment after
--- the one before), and folds back into the icon when it closes.
+-- --------------------------------------------------------------- the radials --
+-- One small icon over the hero that opens a radial round the hero (the House's in-game tools: one icon, an animated
+-- radial, each choice its own picture): each choice its picture in a gold ring with its name under it, the current one
+-- marked with the game's glowing ring. A click picks it and closes; a click beside them, the icon again or Escape
+-- closes it. It opens from the icon, the choices fanning out to their places on a ring round the hero (C.PICK.open
+-- seconds, eased with a little overshoot, each a moment after the one before), and folds back into the icon when it
+-- closes. One part for every radial on the hero (the animations, the equipment sets):
+--   spec = { from = the icon (a frame), choices = function() -> { { key, icon, name }... }, current = function() ->
+--   the current key, pick = function(choice), hover = function(choice or nil) (optional), as = the field each choice's
+--   button keeps it in besides .choice (optional) }
 C.PICK = { open = 0.24, close = 0.14, stagger = 0.014, icon = 34, ring = 46, shade = 0.62 }
+C.radials = {}
 
-function C.makePicker(box)
+function C.radial(box, spec)
   local pk = x.newFrame("Frame", nil, box)
   pk:SetAllPoints(box)
   try(pk.SetFrameLevel, pk, num(try(box.GetFrameLevel, box), 1) + 7)
-  -- the dark behind the choices, so their names read on the painting; a click on it closes the picker
+  pk.spec = spec
+  -- the dark behind the choices, so their names read on the painting; a click on it closes the radial
   local catcher = x.newFrame("Button", nil, pk)
   catcher:SetAllPoints(pk)
   try(catcher.RegisterForClicks, catcher, "AnyUp")
   catcher.shade = tex(catcher, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
   catcher.shade:SetAllPoints(catcher)
   catcher.shade:SetVertexColor(0, 0, 0, 1)
-  catcher:SetScript("OnClick", function() C.closePicker() end)
+  catcher:SetScript("OnClick", function() C.closeRadial(pk) end)
   pk.catcher = catcher
-  pk.items = {}
-  for i, p in ipairs(C.POSES) do
-    local b = x.newFrame("Button", nil, pk)
-    b:SetSize(C.PICK.ring, C.PICK.ring)
-    try(b.SetFrameLevel, b, num(try(pk.GetFrameLevel, pk), 1) + 2)
-    b.pose = p
-    b.icon = tex(b, "ARTWORK", 0, p.icon)
-    b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
-    try(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
-    b.ring = tex(b, "ARTWORK", 1, "Interface\\Common\\GoldRing")
-    b.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
-    -- the one picked: the game's glowing ring round it, in gold
-    b.current = tex(b, "OVERLAY", 0, "Interface\\Buttons\\IconBorder-GlowRing", "ADD")
-    b.current:SetPoint("CENTER", b, "CENTER", 0, 0)
-    b.current:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 1)
-    local hl = tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\IconBorder-GlowRing", "ADD")
-    hl:SetAllPoints(b)
-    -- the name under the glow ring (C.PICK.ring * 1.45 across), never on it, so it reads on the dark
-    b.label = C.text(b, "body", 12, C.INK.text)
-    b.label:SetPoint("TOP", b, "BOTTOM", 0, -9)
-    b.label:SetJustifyH("CENTER")
-    b.label:SetText(p.name)
-    b:SetScript("OnEnter", function(self)
-      C.preview(self.pose)
-      self.label:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
-    end)
-    b:SetScript("OnLeave", function(self)
-      C.preview(nil)
-      C.markPicker()
-    end)
-    b:SetScript("OnClick", function(self)
-      C.setPose(self.pose.key)
-      C.closePicker()
-    end)
-    pk.items[i] = b
-  end
-  pk:SetScript("OnUpdate", function(_, elapsed) pcall(C.pickerTick, elapsed or 0) end)
+  pk.items, pk.list, pk.slots = {}, {}, {}
+  pk:SetScript("OnUpdate", function(_, elapsed) pcall(C.radialTick, pk, elapsed or 0) end)
   pk:Hide()
-  C.picker = pk
+  C.radials[#C.radials + 1] = pk
+  return pk
 end
 
--- The picked one marked, its name in gold.
-function C.markPicker()
-  local key = C.pose().key
-  for _, b in ipairs(C.picker.items) do
-    local on = b.pose.key == key
+-- The radial's i-th choice button, made the first time it's needed.
+local function radialItem(pk, i)
+  local b = pk.items[i]
+  if b then return b end
+  b = x.newFrame("Button", nil, pk)
+  b:SetSize(C.PICK.ring, C.PICK.ring)
+  try(b.SetFrameLevel, b, num(try(pk.GetFrameLevel, pk), 1) + 2)
+  b.icon = tex(b, "ARTWORK", 0)
+  b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+  try(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  b.ring = tex(b, "ARTWORK", 1, "Interface\\Common\\GoldRing")
+  b.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
+  -- the current one: the game's glowing ring round it, in gold
+  b.current = tex(b, "OVERLAY", 0, "Interface\\Buttons\\IconBorder-GlowRing", "ADD")
+  b.current:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.current:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 1)
+  local hl = tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\IconBorder-GlowRing", "ADD")
+  hl:SetAllPoints(b)
+  -- the name under the glow ring (C.PICK.ring * 1.45 across), never on it, so it reads on the dark
+  b.label = C.text(b, "body", 12, C.INK.text)
+  b.label:SetPoint("TOP", b, "BOTTOM", 0, -9)
+  b.label:SetJustifyH("CENTER")
+  b:SetScript("OnEnter", function(self)
+    if pk.spec.hover and self.choice then pk.spec.hover(self.choice) end
+    self.label:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
+  end)
+  b:SetScript("OnLeave", function()
+    if pk.spec.hover then pk.spec.hover(nil) end
+    C.markRadial(pk)
+  end)
+  b:SetScript("OnClick", function(self)
+    if self.choice then pk.spec.pick(self.choice) end
+    C.closeRadial(pk)
+  end)
+  pk.items[i] = b
+  return b
+end
+
+-- The current one marked, its name in gold.
+function C.markRadial(pk)
+  local key = pk.spec.current()
+  for _, b in ipairs(pk.items) do
+    local on = b.choice ~= nil and b.choice.key == key
     if on then b.current:Show() else b.current:Hide() end
     local c = on and C.INK.gold or C.INK.text
     b.label:SetTextColor(c[1], c[2], c[3])
   end
 end
 
--- Each shown choice's place on the ring (an ellipse inside the box, Idle at the top, on round clockwise), and where
+-- Each choice's place on the ring (an ellipse inside the box, the first at the top, on round clockwise), and where
 -- they all start from: the icon, as offsets from the box's middle.
-function C.placePicker()
-  local pk, bw, bh = C.picker, C.boxW, C.boxH
-  local list = pk.list or {}
+function C.placeRadial(pk)
+  local bw, bh = C.boxW, C.boxH
   local rx, ry = bw / 2 - C.PICK.ring / 2 - 12, bh / 2 - C.PICK.ring / 2 - 22
   local cy = 6 -- a little above the middle: room for the names under the lowest
-  for i, p in ipairs(list) do
-    local a = pi / 2 - (i - 1) * 2 * pi / #list
+  for i, p in ipairs(pk.list) do
+    local a = pi / 2 - (i - 1) * 2 * pi / #pk.list
     pk.slots[p.key] = { x = rx * cos(a), y = cy + ry * sin(a) }
   end
-  local b = C.poseButton
-  local bx, by = num(try(b.GetLeft, b), 0), num(try(b.GetTop, b), 0)
+  local b = pk.spec.from
+  local bx, by = num(b and try(b.GetLeft, b), 0), num(b and try(b.GetTop, b), 0)
+  local bs = num(b and try(b.GetWidth, b), 26) / 2
   local ox, oy = num(try(C.box.GetLeft, C.box), 0), num(try(C.box.GetTop, C.box), 0)
-  pk.from = { x = bx + 13 - ox - bw / 2, y = by - 13 - oy + bh / 2 }
+  pk.from = { x = bx + bs - ox - bw / 2, y = by - bs - oy + bh / 2 }
 end
 
-function C.togglePicker()
-  local pk = C.picker
-  if pk and pk:IsShown() and not pk.closing then C.closePicker() else C.openPicker() end
+function C.toggleRadial(pk)
+  if pk and pk:IsShown() and not pk.closing then C.closeRadial(pk) else C.openRadial(pk) end
 end
 
-function C.openPicker()
-  local pk = C.picker
+function C.openRadial(pk)
   if not pk then return end
-  pk.list, pk.slots = C.posesFor(), {}
-  local shown = {}
-  for _, p in ipairs(pk.list) do shown[p.key] = true end
-  for _, b in ipairs(pk.items) do if shown[b.pose.key] then b:Show() else b:Hide() end end
-  C.placePicker()
-  C.markPicker()
+  -- one radial at a time
+  for _, o in ipairs(C.radials) do if o ~= pk and o:IsShown() then o:Hide() o.closing = false end end
+  pk.list, pk.slots = pk.spec.choices() or {}, {}
+  for i, p in ipairs(pk.list) do
+    local b = radialItem(pk, i)
+    b.choice = p
+    if pk.spec.as then b[pk.spec.as] = p end
+    b.icon:SetTexture(p.icon or x.QUESTION_ICON)
+    b.label:SetText(p.name or "")
+    b:Show()
+  end
+  for i = #pk.list + 1, #pk.items do
+    local b = pk.items[i]
+    b.choice = nil
+    if pk.spec.as then b[pk.spec.as] = nil end
+    b:Hide()
+  end
+  C.placeRadial(pk)
+  C.markRadial(pk)
   pk.t, pk.closing = 0, false
   pk:Show()
-  C.pickerTick(0)
+  C.radialTick(pk, 0)
   if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOn", 856) end
 end
 
-function C.closePicker()
-  local pk = C.picker
+function C.closeRadial(pk)
   if not (pk and pk:IsShown()) or pk.closing then return end
-  if C.previewing then C.preview(nil) end
+  if pk.spec.hover then pk.spec.hover(nil) end
   pk.closing, pk.t = true, 0
 end
 
--- One frame of the picker opening or closing: each choice eased from the icon to its place (closing, back), its
--- size and alpha with it; each name coming in over the second half of its choice's flight and gone in the first third
--- of the close, so the names never pile on the icon; the dark behind fading in and out.
+-- One frame of a radial opening or closing: each choice eased from the icon to its place (closing, back), its size
+-- and alpha with it; each name coming in over the second half of its choice's flight and gone in the first third of
+-- the close, so the names never pile on the icon; the dark behind fading in and out.
 local function backOut(u) local s = 1.4 u = u - 1 return 1 + u * u * ((s + 1) * u + s) end
-function C.pickerTick(elapsed)
-  local pk = C.picker
+function C.radialTick(pk, elapsed)
   pk.t = pk.t + elapsed
   local P = C.PICK
   local all
@@ -1312,8 +1331,7 @@ function C.pickerTick(elapsed)
   local n = #pk.list
   local shade = 0
   for i, p in ipairs(pk.list) do
-    local b
-    for _, it in ipairs(pk.items) do if it.pose == p then b = it end end
+    local b = pk.items[i]
     local u
     if pk.closing then u = 1 - all
     else u = math.max(0, math.min(1, (pk.t - (i - 1) * P.stagger) / P.open)) end
@@ -1337,6 +1355,25 @@ function C.pickerTick(elapsed)
   end
   pk.catcher.shade:SetAlpha(P.shade * math.min(1, shade))
 end
+
+-- The animation picker: the animations this model plays, Idle first; hovering one plays it on the hero, to see; a
+-- click keeps it for this character.
+function C.makePicker(box)
+  C.picker = C.radial(box, { as = "pose",
+    from = nil, -- C.poseButton, set once it's made
+    choices = function() return C.posesFor() end,
+    current = function() return C.pose().key end,
+    pick = function(p) C.setPose(p.key) end,
+    hover = function(p)
+      if p then C.preview(p) elseif C.previewing then C.preview(nil) end
+    end })
+end
+function C.markPicker() C.markRadial(C.picker) end
+function C.placePicker() C.placeRadial(C.picker) end
+function C.togglePicker() C.toggleRadial(C.picker) end
+function C.openPicker() C.openRadial(C.picker) end
+function C.closePicker() C.closeRadial(C.picker) end
+function C.pickerTick(elapsed) C.radialTick(C.picker, elapsed) end
 
 -- The particles: each kind its texture, where it starts, how it moves (CharData's SPEC_LOOK names them).
 local KINDS = {
@@ -2339,12 +2376,16 @@ function C.clickedAnywhere()
     for _, w in ipairs(C.allSlots or {}) do if C.mouseIn(w.chevron) then onChevron = true end end
     if not onChevron then C.hideTip(true) end
   end
-  if C.picker and C.picker:IsShown() and not C.mouseIn(C.box) then C.closePicker() end
+  for _, pk in ipairs(C.radials) do
+    if pk:IsShown() and not C.mouseIn(C.box) then C.closeRadial(pk) end
+  end
 end
 
--- Escape on the page: the picker or a tip first, the page after.
+-- Escape on the page: a radial or a tip first, the page after.
 function C.closeLayer()
-  if C.picker and C.picker:IsShown() and not C.picker.closing then C.closePicker() return true end
+  for _, pk in ipairs(C.radials) do
+    if pk:IsShown() and not pk.closing then C.closeRadial(pk) return true end
+  end
   if C.tipView and C.tipView:IsShown() then C.hideTip(true) return true end
   return false
 end
