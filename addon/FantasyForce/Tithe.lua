@@ -1255,7 +1255,8 @@ end
 -- opens with the mailbox whenever there's something to send, its glow flashing once; closed with its X, a tab on the
 -- mail window's side (the Tithe's bag, with how many guildmates) brings it back. Where this client has no portrait
 -- window, our popup in its place.
-T.CONTENT_TOP, T.FOOT_H = -64, 92
+T.CONTENT_TOP, T.FOOT_H, T.MORE_H = -64, 92, 62 -- MORE_H: Guildmates could use, over the foot
+T.CARD_INSET = { 4, 60, 6, 4 } -- where the portrait window's inset is: under the header, to the frame's sides
 
 function T.makeMailPanel()
   local W = T.MAIL_W
@@ -1269,6 +1270,9 @@ function T.makeMailPanel()
     end
     ui.setPortrait(p, T.ICON)
     p.top, p.close = T.CONTENT_TOP, p.CloseButton
+    -- under the header, the card (shared with the picker) in place of the template's marble inset
+    if p.Inset then p.Inset:Hide() end
+    p.card = ui.card(p, T.CARD_INSET)
   else
     p = ui.popup(UIParent, W, 424)
     if not p then return nil end
@@ -1454,12 +1458,28 @@ end
 function T.makeMore(p)
   local m = newFrame("Frame", nil, p)
   if not m then return nil end
-  local RW = T.MAIL_W - 40
-  m:SetWidth(RW)
+  local RW = T.MAIL_W - 24
+  m:SetSize(RW, T.MORE_H - 4)
+  m:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, T.FOOT_H + 4)
   m.divider = ui.fill(m, -3, ui.LOOK.divider, 0, 3, RW, 2)
   m.head = m:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   m.head:SetPoint("TOPLEFT", m, "TOPLEFT", 2, -4)
   m.head:SetText("Guildmates could use")
+  -- more than a line: the stack split's arrows, at the heading's right
+  m.prev, m.next = newFrame("Button", nil, m), newFrame("Button", nil, m)
+  for i, b in ipairs({ m.prev, m.next }) do
+    b:SetSize(16, 16)
+    b:SetNormalTexture(T.ARROWS[i * 3 - 2])
+    try(b.SetPushedTexture, b, T.ARROWS[i * 3 - 1])
+    try(b.SetDisabledTexture, b, T.ARROWS[i * 3])
+    b:SetScript("OnClick", function()
+      m.page = (m.page or 0) + (i == 1 and -1 or 1)
+      pcall(T.drawMail)
+    end)
+    b:Hide()
+  end
+  m.next:SetPoint("TOPRIGHT", m, "TOPRIGHT", -2, -2)
+  m.prev:SetPoint("RIGHT", m.next, "LEFT", -4, 0)
   m.slots = {}
   p.more = m
   return m
@@ -1492,30 +1512,36 @@ function T.moreSlot(m, j)
   return b
 end
 
--- How tall Guildmates could use is for n items.
-function T.moreHeight(n)
-  return 24 + ceil(n / T.PER_LINE) * (T.SLOT + 4) + 6
-end
-
--- Guildmates could use at y on the panel (a line above it unless it's the first thing shown).
-function T.drawMore(p, offers, y, divider, height)
+-- Guildmates could use, a line of items over Send all (more than a line: its arrows page them), always in view.
+function T.drawMore(p, offers)
   local m = p.more or T.makeMore(p)
   if not m then return end
-  m:ClearAllPoints()
-  m:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
-  m:SetHeight(height)
-  if divider then m.divider:Show() else m.divider:Hide() end
-  for j, o in ipairs(offers) do
-    local b = T.moreSlot(m, j)
+  local per = T.PER_LINE
+  local pages = math.max(1, ceil(#offers / per))
+  m.page = math.max(0, math.min(m.page or 0, pages - 1))
+  local from = m.page * per
+  for j = 1, per do
+    local o = offers[from + j]
+    local b = o and T.moreSlot(m, j)
     if b then
       b.entry = o
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", m, "TOPLEFT", ((j - 1) % T.PER_LINE) * (T.SLOT + 4), -24 - floor((j - 1) / T.PER_LINE) * (T.SLOT + 4))
+      b:SetPoint("TOPLEFT", m, "TOPLEFT", (j - 1) * (T.SLOT + 4), -22)
       ui.fillItemButton(b, o.item, o.n)
       b:Show()
+    elseif m.slots[j] then
+      m.slots[j]:Hide()
     end
   end
-  for j = #offers + 1, #m.slots do m.slots[j]:Hide() end
+  if pages > 1 then
+    m.prev:Show()
+    m.next:Show()
+    if m.page > 0 then m.prev:Enable() else m.prev:Disable() end
+    if m.page < pages - 1 then m.next:Enable() else m.next:Disable() end
+  else
+    m.prev:Hide()
+    m.next:Hide()
+  end
   m:Show()
 end
 
@@ -1564,13 +1590,13 @@ function T.drawMail()
   p:ClearAllPoints()
   p:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, 0)
   p:SetSize(T.MAIL_W, H)
-  -- the rows, then Guildmates could use as one more: what doesn't fit scrolls; Send all stays put
+  -- the rows: what doesn't fit scrolls; Guildmates could use (when there's any) and Send all stay put under them
   local bank = T.bankWanted()
-  local room = math.max(80, H + p.top - T.FOOT_H - (bank > 0 and 12 or 0))
+  local room = math.max(80, H + p.top - T.FOOT_H - (bank > 0 and 12 or 0) - (#more > 0 and T.MORE_H or 0))
   local heights = {}
   for i, row in ipairs(rows) do heights[i] = 24 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 6 end
-  local n = #rows + (#more > 0 and 1 or 0)
-  if #more > 0 then heights[n] = T.moreHeight(#more) end
+  local n = #rows
+  if #more > 0 then T.drawMore(p, more) elseif p.more then p.more:Hide() end
   local h, first = 0, n + 1
   for i = n, 1, -1 do
     if h + heights[i] > room then break end
@@ -1601,10 +1627,6 @@ function T.drawMail()
   local y = p.top
   for i = p.offset + 1, last do
     local row = rows[i]
-    if not row then
-      T.drawMore(p, more, y, i > p.offset + 1, heights[i])
-      break
-    end
     local r = T.mailRow(p, i)
     if not r then break end
     r:ClearAllPoints()
@@ -1637,7 +1659,6 @@ function T.drawMail()
     y = y - heights[i]
   end
   for i = #rows + 1, #p.rows do p.rows[i]:Hide() end
-  if p.more and (#more == 0 or last < n) then p.more:Hide() end
   local mails = 0
   for _, row in ipairs(rows) do if #T.sendable(row) > 0 then mails = mails + 1 end end
   p.count = #rows
@@ -1811,12 +1832,11 @@ function T.makePicker()
   try(p.SetFrameStrata, p, "DIALOG")
   try(p.SetClampedToScreen, p, true)
   try(p.EnableMouse, p, true)
-  -- the game's dialog box (its confirm dialogs' background and border)
+  -- the game's dialog edge (its confirm dialogs' border) round Tithes to send's card, not the dialog's marble
   if p.SetBackdrop then
-    pcall(p.SetBackdrop, p, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-      edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32, edgeSize = 32,
-      insets = { left = 11, right = 12, top = 12, bottom = 11 } })
+    pcall(p.SetBackdrop, p, { edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32 })
   end
+  p.card = ui.card(p, 10)
   p.icon = ui.itemButton(p, 37)
   if p.icon then
     p.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 18, -18)
@@ -2075,14 +2095,16 @@ function T.openPicker(button, item, stack, side)
   local s = num(try(button.GetEffectiveScale, button), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
   local panel = side == "panel" and T.mailPanel or nil
   local pr = panel and try(panel.GetRight, panel)
+  -- its top: a little above the item, but all of it on the screen (an item low in the bag would put its foot below)
+  local y = top and math.max(T.PICK_H + 8, math.min(top * s + 40, num(try(UIParent.GetHeight, UIParent), 768) - 8))
   if pr and top then
     local ps = num(try(panel.GetEffectiveScale, panel), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
-    p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pr * ps + 6, top * s + 40)
+    p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pr * ps + 6, y)
   elseif l and top then
     local bagWindow = try(button.GetParent, button)
     local bl = bagWindow and try(bagWindow.GetLeft, bagWindow)
     if bl and bl <= l and l - bl <= 400 then l = bl end
-    p:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", l * s - 6, top * s + 40)
+    p:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", l * s - 6, y)
   else
     p:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   end

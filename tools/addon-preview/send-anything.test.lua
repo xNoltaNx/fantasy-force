@@ -157,6 +157,14 @@ check(offered[7110] == 1 and offered[765] == 20 and offered[3371] == 10, "the ro
   .. FakeGame.serialize(offered))
 check(not offered[6948] and not offered[5880], "never the soulbound Hearthstone or a quest item: " .. FakeGame.serialize(offered))
 check(not offered[2447], "Peacebloom is in Mira's row, not here: " .. FakeGame.serialize(offered))
+do -- always in view, no scrolling: a strip of its own above Send all, under the rows
+  local _, mb, _, mh = FakeGame.rect(G, more)
+  local _, sb, _, sh = FakeGame.rect(G, p.sendAll)
+  check(mb >= sb + sh, "above Send all: " .. mb .. " / " .. (sb + sh))
+  for _, r in ipairs(p.rows) do
+    if shown(r) then check(r:GetBottom() >= mb + mh, "the rows end above it: " .. r:GetBottom() .. " / " .. (mb + mh)) end
+  end
+end
 G.closeMail()
 -- with nothing asked for, it still opens for what someone could use
 G.opts.bags = { [0] = { { id = 7110, count = 1 }, { id = 6948, count = 1 } } }
@@ -267,6 +275,87 @@ FakeGame.click(G, pk.moreButton)
 check(#rows(pk) == 3 and listed(pk) ~= firstFive, "More shows the other three: " .. listed(pk))
 G.closeMail()
 check(not picker(), "the mailbox closing closes it")
+
+-- -------------------------------------------- many to offer, and many asks --
+-- With five guildmates asking, Guildmates could use is still there at once; nine robes in one line of seven: the
+-- arrows page to the rest.
+local ROBES = {}
+for i = 1, 9 do
+  local id = 90000 + i
+  ITEMS[id] = { name = "Robe " .. i, quality = 2, type = "Armor", sub = "Cloth", classID = 4, subclassID = 1,
+    equip = "INVTYPE_ROBE", level = 28, ilvl = 33 }
+  ROBES[#ROBES + 1] = { id = id, count = 1 }
+end
+for i = 1, 5 do
+  local name = "Saver " .. string.char(64 + i) .. "olstead"
+  G.db().tithes[G.ns.Sync.titheId("ask", name, 3371)] = { kind = "ask", by = name, item = 3371, qty = 1, have = 0,
+    state = "open", created = now, updated = now }
+end
+ROBES[#ROBES + 1] = { id = 3371, count = 10 }
+G.opts.bags = { [0] = ROBES }
+G.fire("BAG_UPDATE_DELAYED")
+run(15)
+TG.changed()
+G.openMail()
+run(0.1)
+p = TG.mailPanel
+local function onShow()
+  local out = {}
+  for _, b in ipairs(p.more.slots) do if b:IsShown() then out[#out + 1] = b.entry.item end end
+  return out
+end
+check(#TG.outbox() == 5 and shown(p.more) and #onShow() == 7, "five rows, and seven of the nine robes in view: "
+  .. #TG.outbox() .. " rows, " .. #onShow() .. " robes")
+check(shown(p.more.next) and not p.more.prev:IsEnabled(), "an arrow to the rest")
+local firstPage = table.concat(onShow(), ",")
+FakeGame.click(G, p.more.next)
+check(#onShow() == 2 and table.concat(onShow(), ",") ~= firstPage and p.more.prev:IsEnabled(), "the other two: "
+  .. table.concat(onShow(), ","))
+-- a robe low in the bag: the picker still all on the screen
+G.openBags()
+G.altClick(G.bagButtons[9])
+pk = picker()
+do
+  local l, b, w, h = FakeGame.rect(G, pk)
+  local _, _, sw, sh = FakeGame.rect(G, G.env.UIParent)
+  check(pk.item == 90009 and b >= 0 and b + h <= sh, "on the screen: " .. b .. "-" .. (b + h) .. " of " .. sh)
+end
+FakeGame.click(G, pk.close)
+G.closeMail()
+for i = 1, 5 do G.db().tithes[G.ns.Sync.titheId("ask", "Saver " .. string.char(64 + i) .. "olstead", 3371)] = nil end
+TG.changed()
+
+-- ------------------------------------------------------------------ the look --
+-- No marble behind either: Tithes to send and the picker wear one look, the window's card (Ink's warm brown with its
+-- bronze edge), solid so it replaces what's under it, from one shared part.
+G.openMail()
+run(0.1)
+p = TG.mailPanel
+G.altClick(G.bagButtons[2])
+pk = picker()
+check(shown(p) and pk, "both open")
+check(not shown(p.Inset), "Tithes to send: the game's marble inset is gone")
+check(type(pk._backdrop) == "table" and pk._backdrop.bgFile == nil and pk._backdrop.edgeFile, "the picker: the dialog's edge, "
+  .. "not its marble: " .. FakeGame.serialize(pk._backdrop))
+local card = G.ns.ff.ui.LOOK.detail
+local function wears(f, what)
+  check(f.card and shown(f.card.fill), what .. " wears the card")
+  local g = f.card.fill._gradient
+  check(g and math.abs(g[6] - card.fill[1]) < 0.01 and math.abs(g[7] - card.fill[2]) < 0.01 and g[5] == 1 and g[9] == 1,
+    what .. ": the card's warm brown, solid: " .. FakeGame.serialize(g))
+  check(f.card.edges and #f.card.edges == 4 and shown(f.card.edges[1]), what .. ": with its edge")
+  return g
+end
+local g1, g2 = wears(p, "Tithes to send"), wears(pk, "the picker")
+check(FakeGame.serialize(g1) == FakeGame.serialize(g2), "the same look on both")
+do -- the card fills Tithes to send under its header, to its sides
+  local pl, pb, pw, ph = FakeGame.rect(G, p)
+  local l, b, w, h = FakeGame.rect(G, p.card.fill)
+  check(l <= pl + 8 and l + w >= pl + pw - 10 and b <= pb + 8 and b + h >= pb + ph - 66, "under the header, side to side: "
+    .. table.concat({ l, b, w, h }, ",") .. " in " .. table.concat({ pl, pb, pw, ph }, ","))
+end
+FakeGame.click(G, pk.close)
+G.closeMail()
 
 -- ------------------------------------------------------------ no taint --
 local t = FakeGame.tainted(G)

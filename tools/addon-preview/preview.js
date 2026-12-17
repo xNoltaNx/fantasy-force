@@ -328,6 +328,7 @@
       if (n.tp) n.tp.split(/[,\s]+/).forEach((t) => cls.push('tpl-' + cssClass(t)));
       if (n.nm === 'Minimap') cls.push('minimap');
       if (n.bd) cls.push(/sliderbar/i.test(n.bd) ? 'bd-slider' : /tooltip/i.test(n.bd) ? 'bd-tooltip' : /gold-border/i.test(n.bd) ? 'bd-gold' : 'bd-dialog');
+      if (n.bd && n.bde) cls.push('bd-edge');
       for (const f of ['chk', 'sel', 'lock', 'dis']) if (n[f]) cls.push(f);
       if (n.m || n.wh) cls.push('mouse');
       el.className = cls.join(' ');

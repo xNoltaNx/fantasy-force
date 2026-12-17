@@ -262,7 +262,10 @@ function P.snapshot()
         if f._lockHighlight then n.lock = true end
         if f._disabled then n.dis = true end
         if f._hitInsets then n.hit = f._hitInsets end
-        if f._backdrop then n.bd = f._backdrop.edgeFile or f._backdrop.bgFile or "plain" end
+        if f._backdrop then
+          n.bd = f._backdrop.edgeFile or f._backdrop.bgFile or "plain"
+          if not f._backdrop.bgFile then n.bde = true end -- an edge alone: nothing drawn inside it
+        end
         if f._kind == "EditBox" then
           n.txt = f._text or ""
           n.font = f._font
@@ -439,32 +442,41 @@ function P.mail(open)
   local env = client.env
   local f = env.MailFrame
   if not f._dressed then
-    -- the game's Send Mail page, roughly: its window frame, To and Subject, the letter, the attachment slots
+    -- the game's Send Mail page, roughly: its window frame, To and Subject over the frame's stone, then its inset (the
+    -- game's dark marble, from 80 down with the button bar showing, as MailFrame.lua puts it), the letter's parchment
+    -- stationery, the attachment slots, Send and Cancel
     f._dressed = true
     f._strata, f._level = "MEDIUM", 5
     f._template = "ButtonFrameTemplate"
+    local inset = client.env.CreateFrame("Frame", nil, f)
+    inset._template = "Inset"
+    inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -80)
+    inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 26)
+    -- the page's pieces on a frame of their own, drawn over the inset
+    local page = client.env.CreateFrame("Frame", nil, f)
+    page:SetAllPoints(f)
     local function box(l, t, w, h, r, g, b, a)
-      local x = f:CreateTexture(nil, "BACKGROUND")
+      local x = page:CreateTexture(nil, "ARTWORK")
       x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
       x:SetSize(w, h)
       x:SetColorTexture(r, g, b, a)
       return x
     end
     local function text(s, font, l, t)
-      local x = f:CreateFontString(nil, "OVERLAY", font)
+      local x = page:CreateFontString(nil, "OVERLAY", font)
       x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
       x:SetText(s)
       return x
     end
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local title = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOP", f, "TOP", 0, -4)
     title:SetText("Send Mail")
     text("To:", "GameFontNormal", 16, 38)
     box(52, 34, 170, 20, 0, 0, 0, 0.55)
     text("Subject:", "GameFontNormal", 16, 64)
     box(76, 60, 246, 20, 0, 0, 0, 0.55)
-    box(14, 90, 310, 196, 0.32, 0.27, 0.19, 0.9)
-    text("(the game's Send Mail)", "GameFontDisableSmall", 104, 180)
+    box(10, 84, 314, 204, 0.79, 0.71, 0.55, 1)
+    text("(the game's Send Mail)", "GameFontDisableSmall", 104, 180):SetTextColor(0.29, 0.21, 0.12)
     for i = 0, 11 do
       box(19 + (i % 6) * 51, 296 + math.floor(i / 6) * 42, 37, 37, 0.06, 0.05, 0.04, 1)
     end

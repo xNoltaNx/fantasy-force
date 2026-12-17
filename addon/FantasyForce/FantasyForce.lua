@@ -2461,28 +2461,45 @@ function ui.area(host, spec, l, t, r, b)
   ui.fill(host, -4, e, r - 1, t, r, b)
 end
 
--- A frame of its own as a panel, whatever size it's given later: the fill and edge `inset` in from its sides, and over
--- them a title band `head` tall with its rule (nil: none). The band is the card's.
-function ui.panel(f, spec, inset, head)
+-- A frame of its own as a panel, whatever size it's given later: the fill and edge `inset` in from its sides (a
+-- number, or { left, top, right, bottom }), and over them a title band `head` tall with its rule (nil: none). The band
+-- is the card's. lift raises it all that many sublevels, over what the frame itself draws at the back (a portrait
+-- window's stone). Returns { fill, edges = { top, bottom, left, right } }.
+function ui.panel(f, spec, inset, head, lift)
+  lift = lift or 0
   local function tex(sub, c, points)
-    local t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, sub + lift)
     ui.paint(t, c)
     for _, p in ipairs(points) do t:SetPoint(p[1], f, p[1], p[2], p[3]) end
     return t
   end
-  local i, e = inset, spec.edge
-  tex(-6, spec.fill, { { "TOPLEFT", i, -i }, { "BOTTOMRIGHT", -i, i } })
+  local l, t, r, b = inset, inset, inset, inset
+  if type(inset) == "table" then l, t, r, b = inset[1], inset[2], inset[3], inset[4] end
+  local e = spec.edge
+  local out = { fill = tex(-6, spec.fill, { { "TOPLEFT", l, -t }, { "BOTTOMRIGHT", -r, b } }), edges = {} }
   if e then
-    tex(-4, e, { { "TOPLEFT", i, -i }, { "TOPRIGHT", -i, -i } }):SetHeight(1)
-    tex(-4, e, { { "BOTTOMLEFT", i, i }, { "BOTTOMRIGHT", -i, i } }):SetHeight(1)
-    tex(-4, e, { { "TOPLEFT", i, -i }, { "BOTTOMLEFT", i, i } }):SetWidth(1)
-    tex(-4, e, { { "TOPRIGHT", -i, -i }, { "BOTTOMRIGHT", -i, i } }):SetWidth(1)
+    out.edges[1] = tex(-4, e, { { "TOPLEFT", l, -t }, { "TOPRIGHT", -r, -t } })
+    out.edges[2] = tex(-4, e, { { "BOTTOMLEFT", l, b }, { "BOTTOMRIGHT", -r, b } })
+    out.edges[3] = tex(-4, e, { { "TOPLEFT", l, -t }, { "BOTTOMLEFT", l, b } })
+    out.edges[4] = tex(-4, e, { { "TOPRIGHT", -r, -t }, { "BOTTOMRIGHT", -r, b } })
+    out.edges[1]:SetHeight(1)
+    out.edges[2]:SetHeight(1)
+    out.edges[3]:SetWidth(1)
+    out.edges[4]:SetWidth(1)
   end
   if head then
-    local d, top = ui.LOOK.detail, i + (e and 1 or 0)
-    tex(-5, d.band, { { "TOPLEFT", top, -top }, { "TOPRIGHT", -top, -top } }):SetHeight(head)
-    tex(-3, d.bandRule, { { "TOPLEFT", top, -top - head }, { "TOPRIGHT", -top, -top - head } }):SetHeight(1)
+    local d, edge = ui.LOOK.detail, e and 1 or 0
+    tex(-5, d.band, { { "TOPLEFT", l + edge, -t - edge }, { "TOPRIGHT", -r - edge, -t - edge } }):SetHeight(head)
+    tex(-3, d.bandRule, { { "TOPLEFT", l + edge, -t - edge - head }, { "TOPRIGHT", -r - edge, -t - edge - head } }):SetHeight(1)
   end
+  return out
+end
+
+-- The card, as a surface of its own inside a frame: Ink's warm brown with its bronze edge, solid, so it replaces
+-- whatever is under it (a portrait window's marble inset, a dialog's marble). inset as ui.panel's. Tithes to send and
+-- its picker both wear it, beside the game's Send Mail.
+function ui.card(f, inset)
+  return ui.panel(f, ui.LOOK.detail, inset, nil, 1)
 end
 
 -- A list tab's areas, drawn behind it: the left list (where it has one), the list under its search and column labels,
