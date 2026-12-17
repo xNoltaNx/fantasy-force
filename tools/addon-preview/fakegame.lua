@@ -57,6 +57,9 @@ FakeGame.QUALITY_COLORS = {
   [0] = { r = 0.62, g = 0.62, b = 0.62 }, [1] = { r = 1, g = 1, b = 1 }, [2] = { r = 0.12, g = 1, b = 0 },
   [3] = { r = 0, g = 0.44, b = 0.87 }, [4] = { r = 0.64, g = 0.21, b = 0.93 }, [5] = { r = 1, g = 0.5, b = 0 },
 }
+-- The atlases the addon asks for, at their size: the crafting toast's plate (the game's NewRecipeLearnedAlertFrame
+-- shows it at its own size, centred on its 312 x 89 frame). opts.noAtlases = { [name] = true }: a client without one.
+FakeGame.ATLASES = { ["recipetoast-bg"] = { 312, 89 } }
 local FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall", "GameFontHighlightSmall",
   "GameFontDisableSmall", "GameFontNormalLarge", "GameFontHighlightLarge", "GameFontDisable", "ChatFontNormal",
   "NumberFontNormal", "NumberFontNormalSmall" }
@@ -236,6 +239,17 @@ function FakeGame.newClient(o)
     fs._font = fontName(inherits) or "GameFontNormal"
     return fs
   end
+  -- an atlas (a named piece of one of the game's texture sheets, FakeGame.ATLASES): its name is kept, and with
+  -- useSize the texture takes the piece's size, as the game's SetAtlas does
+  function Frame.SetAtlas(f, name, useSize)
+    local a = FakeGame.ATLASES[name]
+    if not a or (o.noAtlases and o.noAtlases[name]) then return end
+    f._atlas, f._texture, f._colorTex = name, nil, nil
+    if useSize then f._w, f._h = a[1], a[2] end
+  end
+  function Frame.GetAtlas(f) return f._atlas end
+  -- a mask over a texture (the game's round portrait mask makes an icon round)
+  function Frame.SetMask(f, path) f._mask = path end
   function Frame.SetTexture(f, path, g, b, a)
     if type(path) == "number" and type(g) == "number" then
       f._colorTex, f._texture = { path, g, b, a or 1 }, nil
@@ -647,7 +661,13 @@ function FakeGame.newClient(o)
   env.SlashCmdList = {}
   env.InCombatLockdown = function() return client.combat and true or false end
   -- sounds are only counted, never played (client.sounds = { soundKitID, ... })
-  env.SOUNDKIT = { IG_QUEST_LIST_OPEN = 875 }
+  -- (the recipe toast's id here is the pretend game's own; the addon asks for it by name)
+  env.SOUNDKIT = { IG_QUEST_LIST_OPEN = 875, IG_QUEST_LIST_COMPLETE = 878, UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST = 73919 }
+  env.C_Texture = { GetAtlasInfo = function(name)
+    local a = FakeGame.ATLASES[name]
+    if not a or (o.noAtlases and o.noAtlases[name]) then return nil end
+    return { width = a[1], height = a[2] }
+  end }
   client.sounds = {}
   env.PlaySound = function(kit) client.sounds[#client.sounds + 1] = kit return true end
   env.SetPortraitToTexture = function(tex, path) tex:SetTexture(path) end

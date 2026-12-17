@@ -13,6 +13,9 @@
 
 local addonName, ns = ...
 if type(ns) ~= "table" then ns = {} end
+-- the curves and the game-sound call are FantasyForce.lua's, shared with its craft pop-ups: without them, no moment
+-- (Favors.lua then plays none)
+if type(ns.curves) ~= "table" or type(ns.gameSound) ~= "function" then return end
 
 local fx = {}
 ns.favorsFx = fx
@@ -28,14 +31,10 @@ local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local PX = 768 / 720
 
 -- ------------------------------------------------------------------ curves --
-local function clamp01(x) return x < 0 and 0 or (x > 1 and 1 or x) end
-local function seg(t, a, b) return clamp01((t - a) / (b - a)) end -- progress of t through [a, b]
-local function lerp(a, b, t) return a + (b - a) * t end
-local function smooth(a, b, x) local u = clamp01((x - a) / (b - a)) return u * u * (3 - 2 * u) end
-local function outBack(u, k) k = k or 1.70158; u = u - 1; return 1 + (k + 1) * u * u * u + k * u * u end
-local function outCubic(u) return 1 - (1 - u) ^ 3 end
-local function inCubic(u) return u * u * u end
-local function inOutSine(u) return 0.5 - 0.5 * cos(pi * u) end
+-- the shared ones (FantasyForce.lua's ui.curves), by the mock's names; the rest are this moment's own
+local C = ns.curves
+local clamp01, seg, lerp, smooth, outBack = C.clamp01, C.seg, C.lerp, C.smooth, C.outBack -- seg: t's progress through [a, b]
+local outCubic, inCubic, inOutSine = C.outCubic, C.inCubic, C.inOutSine
 local function launch(u) return 0.3 * u + 0.7 * u * u end -- leaves moving, accelerates in
 local function sway(t, a, k, hz) return -a * exp(-t * k) * cos(2 * pi * hz * t) end
 local function punch(t, a) return 1 + a * exp(-t * 11) * cos(t * 24) end
@@ -76,12 +75,8 @@ local function fighting()
   return (try(InCombatLockdown) or try(UnitAffectingCombat, "player")) and true or false
 end
 
--- A game sound by its SOUNDKIT name (the next name, then an id, when this client's SOUNDKIT lacks it).
-local function sound(name, orName, id)
-  local kits = type(SOUNDKIT) == "table" and SOUNDKIT or {}
-  local kit = kits[name] or (orName and kits[orName]) or id
-  if kit then try(PlaySound, kit, "SFX") end
-end
+-- A game sound by its SOUNDKIT name (the next name, then an id, when this client's SOUNDKIT lacks it): the shared call.
+local function sound(name, orName, id) ns.gameSound(name, orName, id) end
 -- Stock sounds until the chime is made: the loot window's coin; the softer coin pick-up in combat and for the
 -- earlier landings of several; the quest-complete jingle as the banner unfurls.
 local function chime() sound("LOOT_WINDOW_COIN_SOUND", nil, 120) end

@@ -2113,6 +2113,31 @@ local QUESTION_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local ONLINE_ICON = "|TInterface\\FriendsFrame\\StatusIcon-Online:12:12|t"
 local ui = { windows = {}, onlineAt = 0, redrawQueued = false }
 
+-- The easing curves every animation here shares (the craft pop-ups; FavorsFx.lua's receive moment, whose mock named
+-- them): t's progress through [a, b], and eases of u in 0..1.
+ui.curves = {}
+do
+  local C = ui.curves
+  local cos, pi = math.cos, math.pi
+  function C.clamp01(x) return x < 0 and 0 or (x > 1 and 1 or x) end
+  function C.seg(t, a, b) return C.clamp01((t - a) / (b - a)) end
+  function C.lerp(a, b, t) return a + (b - a) * t end
+  function C.smooth(a, b, x) local u = C.clamp01((x - a) / (b - a)) return u * u * (3 - 2 * u) end
+  function C.outBack(u, k) k = k or 1.70158; u = u - 1; return 1 + (k + 1) * u * u * u + k * u * u end
+  function C.outCubic(u) return 1 - (1 - u) ^ 3 end
+  function C.inCubic(u) return u * u * u end
+  function C.inOutSine(u) return 0.5 - 0.5 * cos(pi * u) end
+end
+
+-- A game sound by its SOUNDKIT name (the next name, then an id, when this client's SOUNDKIT lacks it), on the
+-- effects channel. Only the game's own sounds: nothing to license. Shared with FavorsFx.lua.
+function ui.gameSound(name, orName, id)
+  local kits = type(SOUNDKIT) == "table" and SOUNDKIT or {}
+  local kit = kits[name] or (orName and kits[orName]) or id
+  if kit then try(PlaySound, kit, "SFX") end
+  return kit
+end
+
 local function itemInfo(id)
   return try((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
 end
@@ -4383,6 +4408,7 @@ function craftsWindow.build(w)
   end
   ui.loadState(w)
   if asks.pointed then w.master, w.offset, asks.pointed = asks.REQ, 0, nil end
+  if w.master == asks.REQ then asks.seeAll() end -- the requests are in front of you: nothing's missed now
   local idx = ui.crafts
   local known, counts = { [asks.REQ] = true }, { All = 0 }
   for _, p in ipairs(idx.profs) do known[p] = true end
@@ -6693,14 +6719,15 @@ function panel.makeOptions(page)
   s = section("chat", "Chat")
   o.tags = check(s, LEFT, -30, "Mains in chat", function(on) cmd.tags(on) end,
     "Show a guildmate's main in front of what they say on an alt.")
-  o.alerts = check(s, LEFT, -54, "Request alerts", function(on)
+  o.alerts = check(s, LEFT, -54, "Craft pop-ups", function(on)
     if on then initDB().requestAlerts = nil else initDB().requestAlerts = false end
     panel.refreshOptions()
-  end, "A small notice at the top of the screen when someone asks for something you can make, and when yours is taken or made.")
+  end, "The game's crafting toast at the top of the screen when someone asks for something you can make, and when "
+    .. "yours is claimed or made. The chat line shows either way.")
   -- under the tick it belongs to
-  o.alertSound = check(s, LEFT + 22, -78, "Alert sound", function(on)
+  o.alertSound = check(s, LEFT + 22, -78, "Pop-up sound", function(on)
     if on then initDB().alertSound = nil else initDB().alertSound = false end
-  end, "A soft sound with the notice.")
+  end, "The game's recipe toast sound with the pop-up.")
   o.kosAlerts = check(s, RIGHT, -30, "Kill-on-sight alerts", function(on)
     if on then initDB().kosAlerts = nil else initDB().kosAlerts = false end
   end, "A chat line and a warning sound when a marked player is near, and the chat line and notice when an enemy "
@@ -7131,14 +7158,21 @@ function ui.makeMinimap()
   try(b.SetHighlightTexture, b, "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   try(b.RegisterForClicks, b, "LeftButtonUp")
   b:RegisterForDrag("LeftButton")
-  b:SetScript("OnClick", function() pcall(panel.toggle, nil) end)
+  -- a pop-up faded before you looked: the click opens it
+  b:SetScript("OnClick", function()
+    local id = asks.newestUnseen()
+    if id then pcall(asks.openRequest, id) else pcall(panel.toggle, nil) end
+  end)
   b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", function() pcall(dragMinimap) end) end)
   b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
   ui.tip(b, "Fantasy Force", function()
     local n = asks.count or 0
     local favors = ns.favors and ns.favors.tipLine and try(ns.favors.tipLine)
-    return (favors and (favors .. "\n") or "") .. "Click: open. Drag: move."
+    local missed = 0
+    for _ in pairs(asks.unseen) do missed = missed + 1 end
+    return (favors and (favors .. "\n") or "") .. (missed > 0 and "Click: see what you missed. " or "Click: open. ") .. "Drag: move."
       .. (n > 0 and ("\n" .. n .. (n == 1 and " craft request" or " craft requests") .. " you can make: Crafting, Requests.") or "")
+      .. (missed > 0 and ("\n" .. missed .. (missed == 1 and " craft notice" or " craft notices") .. " faded before you looked.") or "")
   end)
   ui.minimapButton = b
   ui.placeMinimap()
@@ -7157,25 +7191,66 @@ function ui.badge(f, n, x, y)
   if n > 0 then f.ffBadge:Show() else f.ffBadge:Hide() end
 end
 
--- How many open craft requests this account can make: on the minimap button and the Crafting tab.
+-- How many open craft requests this account can make: on the minimap button and the Crafting tab. The minimap
+-- button also counts the claim and made notices that faded before you looked, and glows while any pop-up did.
 function asks.badges()
   asks.count = #asks.view().forYou
-  ui.badge(ui.minimapButton, asks.count, -2, -2)
+  ui.badge(ui.minimapButton, asks.count + asks.unseenCount(), -2, -2)
   for i, t in ipairs(panel.TABS) do
     if t.key == "Crafts" then ui.badge(panel.tabs[i], asks.count, -8, -2) end
   end
+  pcall(asks.pendingGlow, next(asks.unseen) ~= nil)
+end
+
+-- The minimap button's glow while something faded unseen: the alert glow, gold and breathing slowly (its own small
+-- frame's OnUpdate, so the button's drag keeps its own).
+function asks.pendingGlow(on)
+  local b = ui.minimapButton
+  if not b then return end
+  local g = b.ffPending
+  if not g and on then
+    g = newFrame("Frame", nil, b)
+    if not g then return end
+    g:SetAllPoints(b)
+    g.tex = g:CreateTexture(nil, "OVERLAY")
+    g.tex:SetTexture(asks.GLOW)
+    g.tex:SetBlendMode("ADD")
+    g.tex:SetTexCoord(0, 0.78125, 0, 0.66796875)
+    g.tex:SetSize(54, 40)
+    g.tex:SetPoint("CENTER", b, "TOPLEFT", 16, -15)
+    g.t = 0
+    g:SetScript("OnUpdate", function(self, elapsed)
+      self.t = self.t + math.min(num(elapsed, 0), 0.1)
+      try(self.tex.SetAlpha, self.tex, 0.55 + 0.3 * math.sin(self.t * 2 * math.pi / asks.GLOW_PERIOD))
+    end)
+    b.ffPending = g
+  end
+  if g then if on then g:Show() else g:Hide() end end
 end
 
 -- ---------------------------------------------------------- request alerts --
--- When a request comes in that one of this account's characters can make: one chat line with the recipe's link
--- and a small toast at the top of the screen in the game's alert look (dark plate, gold trim, the recipe's icon).
--- The asker gets the same when someone takes theirs and when it's made. A burst (the requests that arrive at
--- login) is gathered for a second: three lines and three toasts at most, the rest one "+N more". In the first
--- minutes after login, new requests make the one login line instead of a line each. Our own frames: the game's
--- AlertFrame would take an addon's toasts only by adding to its own lists. Never in combat: toasts and their
--- sound wait for it to end. Each request is alerted about once (what was told is kept in the saved file).
-asks.TOAST_SECONDS, asks.TOAST_MAX, asks.TOAST_TOP, asks.TOAST_GAP = 8, 3, -200, 64
+-- When a request comes in that one of this account's characters can make: one chat line with the recipe's link,
+-- and a pop-up near the top of the screen in the game's own crafting toast (its "New recipe learned" alert, by the
+-- same parts and timings: the recipetoast-bg plate, the recipe's icon big and round in its socket, the alert glow
+-- flashing in and its shine sweeping across once, the recipe toast's sound). A few words: "Craft request" ("Request
+-- for you" when it names one of your characters), the recipe, who asks, and how many as a number on the icon. The
+-- asker gets the same when someone takes theirs ("Claimed") and when it's made ("Made", with Thank). After the flash a
+-- soft glow stays on it. Clicking it opens that request on the Crafting tab; its X or a right-click puts it away; left
+-- alone it stays TOAST_SECONDS (more while the mouse is on it), then fades into a badge on the minimap button, which
+-- glows until you look. Up to three stack under each other (the ones below move up as one goes), the rest one
+-- "+N more". A burst (the requests that arrive at login) is gathered for a second: three chat lines at most; in the
+-- first minutes after login, new requests make the one login line instead of a line each. Never in combat: pop-ups
+-- and their sound wait for it to end. Options' Craft pop-ups turns them off (the chat line stays). Our own frames
+-- wearing the game's parts: its AlertFrame would take an addon's alerts only by adding to its own lists. Each
+-- request is alerted about once (what was told is kept in the saved file).
+asks.TOAST_SECONDS, asks.TOAST_MAX, asks.TOAST_TOP, asks.TOAST_GAP = 25, 3, -200, 94
+asks.TOAST_W, asks.TOAST_H, asks.TOAST_DROP, asks.FADE_SECONDS, asks.AWAY_SECONDS = 312, 89, 14, 1.5, 0.25
+asks.TOAST_ATLAS = "recipetoast-bg"
+asks.GLOW = "Interface\\AchievementFrame\\UI-Achievement-Alert-Glow"
+asks.GLOW_SOFT, asks.GLOW_BREATHE, asks.GLOW_PERIOD = 0.32, 0.08, 2.4
+asks.ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 asks.alerts, asks.toastQueue, asks.toastsShown, asks.toastFrames, asks.toastMore = {}, {}, {}, {}, 0
+asks.unseen = {} -- [request id] = the alert: faded (or never shown, past the three) before you looked
 
 function asks.alertsOn() return initDB().requestAlerts ~= false end
 function asks.soundOn() return initDB().alertSound ~= false end
@@ -7210,28 +7285,49 @@ function asks.alert(id, r)
   end
 end
 
--- What a toast and the chat line say about a request.
+-- A guildmate's name in their class colour (the request's, else the roster's).
+function asks.nameText(name, class)
+  name = str(name)
+  if str(class) == "" then
+    local g = initDB().guild
+    for _, m in ipairs(type(g) == "table" and type(g.members) == "table" and g.members or {}) do
+      if type(m) == "table" and m.name == name then class = m.class break end
+    end
+  end
+  return ui.nameHex(class) .. name .. "|r"
+end
+
+-- What a pop-up and the chat line say about a request: { headline, what, who, line, e }.
 function asks.words(a)
   local r, e = a.r, craftsWindow.entryFor(a.r)
   local name = recipeName(e)
   local qty = num(r.qty, 1) > 1 and (" x" .. num(r.qty, 1)) or ""
   local claimer = str(r.claimer)
+  local w = { e = e, what = name }
   if a.kind == "new" then
-    return name .. qty .. " from " .. r.asker .. (r.mats and (" " .. ui.TICK) or ""),
-      "Craft request: " .. (recipeLink(e) or name) .. qty .. " from " .. r.asker .. ", /ff crafts", e
+    local forYou = r.to ~= nil and initDB().characters[r.to] ~= nil
+    w.headline = forYou and "Request for you" or "Craft request"
+    w.who = "from " .. asks.nameText(r.asker, r.class) .. (r.mats and ("  " .. ui.TICK) or "")
+    w.line = (forYou and "Craft request for you: " or "Craft request: ") .. (recipeLink(e) or name) .. qty .. " from "
+      .. r.asker .. ", /ff crafts"
   elseif a.kind == "claimed" then
-    return claimer .. " will make your " .. name, claimer .. " will make your " .. name .. ".", e
+    w.headline, w.who = "Claimed", "by " .. asks.nameText(claimer)
+    w.line = claimer .. " will make your " .. name .. "."
+  else
+    w.headline, w.who = "Made", "by " .. asks.nameText(claimer)
+    w.line = claimer .. " made your " .. name .. "."
+    if asks.canThank and asks.canThank(a.id) then w.line = w.line .. " Thank them: /ff crafts" end
   end
-  local line = claimer .. " made your " .. name .. "."
-  if asks.canThank and asks.canThank(a.id) then line = line .. " Thank them: /ff crafts" end
-  return claimer .. " made your " .. name, line, e
+  return w
 end
 
 -- A made-it notice's Thank, while there's a crafter still to thank.
 function asks.toastThank(f)
   if not f.thank then return end
-  if f.alert and f.alert.kind == "made" and asks.canThank and asks.canThank(f.alert.id) then f.thank:Show()
-  else f.thank:Hide() end
+  local on = f.alert and f.alert.kind == "made" and asks.canThank and asks.canThank(f.alert.id)
+  if on then f.thank:Show() else f.thank:Hide() end
+  -- the who line keeps clear of Thank
+  if f.who and f.textW then f.who:SetWidth(on and (f.textW - 60) or f.textW) end
 end
 
 -- /ff crafts after "Thank them": opens on that request. False when there's nothing to thank for, or Crafting is
@@ -7258,8 +7354,7 @@ function asks.flushAlerts()
     if a.kind == "new" then st.requestsTold[a.id] = a.r.created end
     if not (folded and a.kind == "new") then
       if said < asks.TOAST_MAX then
-        local _, line = asks.words(a)
-        print_(line)
+        print_(asks.words(a).line)
         if a.kind == "made" then asks.toThank = a.id end
         said = said + 1
       else
@@ -7274,55 +7369,81 @@ function asks.flushAlerts()
   end
 end
 
--- One toast: a plate the size of the game's alerts, built once and reused.
+-- One pop-up, built once and reused: the game's crafting toast (NewRecipeLearnedAlertFrameTemplate's pieces, at its
+-- size and places), or on a client without that plate its dialog's dark gold-bordered one with a square icon.
 function asks.toastFrame(i)
   local f = asks.toastFrames[i]
   if f then return f end
-  f = newFrame("Frame", "FantasyForceToast" .. i, UIParent, "BackdropTemplate") or newFrame("Frame", "FantasyForceToastB" .. i, UIParent)
+  f = newFrame("Button", "FantasyForceToast" .. i, UIParent, "BackdropTemplate") or newFrame("Button", "FantasyForceToastB" .. i, UIParent)
   if not f then return nil end
-  f:SetSize(300, 58)
+  local W = asks.TOAST_W
+  f:SetSize(W, asks.TOAST_H)
   try(f.SetFrameStrata, f, "DIALOG")
   try(f.SetClampedToScreen, f, true)
-  try(f.EnableMouse, f, false)
-  if f.SetBackdrop then
-    pcall(f.SetBackdrop, f, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-      edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 32, edgeSize = 16,
-      insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+  try(f.RegisterForClicks, f, "LeftButtonUp", "RightButtonUp")
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  try(f.SetDontSavePosition, f, true)
+  f:RegisterForDrag("LeftButton")
+  local plate = type(C_Texture) == "table" and try(C_Texture.GetAtlasInfo, asks.TOAST_ATLAS) and true or false
+  f.plate = plate
+  f.bg = f:CreateTexture(nil, "BACKGROUND")
+  f.icon = f:CreateTexture(nil, "BACKGROUND", nil, -1) -- under the plate, in its round socket
+  if plate then
+    try(f.bg.SetAtlas, f.bg, asks.TOAST_ATLAS, true)
+    f.bg:SetPoint("CENTER", f, "CENTER", 0, 0)
+    f.icon:SetSize(64, 64)
+    f.icon:SetPoint("LEFT", f, "LEFT", 18, 0)
+    try(f.icon.SetMask, f.icon, asks.ROUND_MASK)
   else
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    setColor(bg, 0.05, 0.04, 0.02, 0.92)
+    f.bg:Hide()
+    if f.SetBackdrop then
+      pcall(f.SetBackdrop, f, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 32, edgeSize = 16,
+        insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    end
+    try(f.icon.SetDrawLayer, f.icon, "ARTWORK", 0)
+    f.icon:SetSize(60, 60)
+    f.icon:SetPoint("LEFT", f, "LEFT", 18, 0)
   end
-  f.icon = f:CreateTexture(nil, "ARTWORK")
-  f.icon:SetSize(36, 36)
-  f.icon:SetPoint("LEFT", f, "LEFT", 12, 0)
-  f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 58, -11)
-  f.title:SetText("Craft request")
-  f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 58, -29)
-  f.text:SetWidth(230)
-  f.text:SetJustifyH("LEFT")
-  try(f.text.SetWordWrap, f.text, false)
-  f.handle = ui.dragHandle(f, f.title, 150, function() asks.toastsMoved(f) end)
-  f.open = ui.stockButton(f, 18)
-  if f.open then
-    f.open.text:SetText("Open")
-    f.open:SetWidth(52)
-    f.open:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, -6)
-    f.open:SetScript("OnClick", function()
-      if f.alert then asks.openRequest(f.alert.id) end
-      asks.dropToast(f)
-    end)
-    ui.tip(f.open, "Open the request")
+  -- how many, as the game shows a stack: a number on the icon's corner
+  f.count = f:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+  f.count:SetPoint("BOTTOMRIGHT", f.icon, "BOTTOMRIGHT", -3, 5)
+  -- the words where the game's toast has its title and name: the headline, then what and who
+  local TEXT_L, TEXT_W = 98, W - 98 - 32
+  f.headline = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  f.headline:SetPoint("TOP", f, "TOP", 31, -15)
+  f.what = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  f.what:SetPoint("TOPLEFT", f, "TOPLEFT", TEXT_L, -35)
+  f.who = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  f.who:SetPoint("TOPLEFT", f, "TOPLEFT", TEXT_L, -55)
+  for _, fs in ipairs({ f.what, f.who }) do
+    fs:SetWidth(TEXT_W)
+    fs:SetJustifyH("CENTER")
+    try(fs.SetWordWrap, fs, false)
   end
+  f.textW = TEXT_W
+  -- the glow and the shine: the game's alert glow file, by the toast's own pieces of it
+  f.glow = f:CreateTexture(nil, "OVERLAY")
+  f.glow:SetTexture(asks.GLOW)
+  f.glow:SetBlendMode("ADD")
+  f.glow:SetSize(400, 171)
+  f.glow:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.glow:SetTexCoord(0, 0.78125, 0, 0.66796875)
+  f.shine = f:CreateTexture(nil, "OVERLAY")
+  f.shine:SetTexture(asks.GLOW)
+  f.shine:SetBlendMode("ADD")
+  f.shine:SetSize(67, 82)
+  f.shine:SetTexCoord(0.78125, 0.912109375, 0, 0.28125)
+  f.shine:Hide()
+  -- Thank (a made notice, while there's a crafter still to thank), under the X where the plate's text ends
   f.thank = ui.stockButton(f, 18)
   if f.thank then
     f.thank.text:SetText("Thank")
     f.thank:SetWidth(52)
-    f.thank:SetPoint("TOPRIGHT", f, "TOPRIGHT", -78, -6)
+    f.thank:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 14)
     f.thank:SetScript("OnClick", function()
-      if f.alert and asks.thank and asks.thank(f.alert.id) then asks.dropToast(f) end
+      if f.alert and asks.thank and asks.thank(f.alert.id) then asks.putAway(f) end
     end)
     ui.tip(f.thank, "Give them 2 Force Favors")
     f.thank:Hide()
@@ -7331,14 +7452,114 @@ function asks.toastFrame(i)
   local close = newFrame("Button", nil, f, "UIPanelCloseButton")
   if close then
     close:SetSize(20, 20)
-    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
-    close:SetScript("OnClick", function() asks.dropToast(f) end)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+    close:SetScript("OnClick", function() asks.putAway(f) end)
     f.close = close
   end
-  f.text:SetWidth(214) -- clear of the X
+  f:SetScript("OnClick", function(_, button)
+    if not f.alert or f.leaving then return end
+    if button ~= "RightButton" then asks.openRequest(f.alert.id) end
+    asks.putAway(f)
+  end)
+  -- dragged anywhere, the column moves with it (and starts there from now on)
+  f:SetScript("OnDragStart", function()
+    f.dragging = true
+    hideTooltip()
+    f:StartMoving()
+  end)
+  f:SetScript("OnDragStop", function()
+    f:StopMovingOrSizing()
+    f.dragging = false
+    pcall(asks.toastsMoved, f)
+  end)
+  f:SetScript("OnEnter", function()
+    f.hover = true
+    local tt = GameTooltip
+    if not tt or not f.alert then return end
+    try(tt.SetOwner, tt, f, "ANCHOR_BOTTOM")
+    try(tt.SetText, tt, recipeName(craftsWindow.entryFor(f.alert.r)), gameColor("NORMAL"))
+    local r, g, b = gameColor("HIGHLIGHT")
+    for _, line in ipairs(craftsWindow.requestFacts(f.alert.r)) do try(tt.AddLine, tt, line, r, g, b, true) end
+    try(tt.AddLine, tt, "Click: open it. Right-click: put it away. Drag: move them.", 0.6, 1, 0.6, true)
+    try(tt.Show, tt)
+  end)
+  f:SetScript("OnLeave", function()
+    f.hover = false
+    f.left = math.max(num(f.left, 0), 2) -- as the game's alerts: a moment more once the mouse leaves
+    if GameTooltip and try(GameTooltip.IsOwned, GameTooltip, f) then hideTooltip() end
+  end)
+  f:SetScript("OnUpdate", function(_, elapsed) pcall(asks.toastUpdate, f, elapsed) end)
   f:Hide()
   asks.toastFrames[i] = f
   return f
+end
+
+-- One frame of a pop-up: in (the game's 0.2 s fade, dropping the last few pixels into place), the glow (flashing in
+-- with it, settling over half a second to a soft glow that breathes slowly), the shine once across, its place in the
+-- stack eased to (one above it went), and out (left alone: the game's 1.5 s fade, then the badge; put away: a quick
+-- one).
+function asks.toastUpdate(f, elapsed)
+  if not f.alert then return end
+  local C = ui.curves
+  local dt = math.max(0, math.min(num(elapsed, 0), 0.1))
+  f.t = num(f.t, 0) + dt
+  local t = f.t
+  if not f.leaving then
+    if not f.hover then f.left = num(f.left, asks.TOAST_SECONDS) - dt end
+    if f.left <= 0 then
+      f.leaving = { at = t, dur = asks.FADE_SECONDS, pending = true }
+      asks.unstack(f)
+    end
+  end
+  local a = C.seg(t, 0, 0.2)
+  if f.leaving then
+    local u = C.seg(t, f.leaving.at, f.leaving.at + f.leaving.dur)
+    if u >= 1 then
+      asks.dropToast(f, f.leaving.pending)
+      return
+    end
+    a = a * (1 - C.inOutSine(u))
+  end
+  try(f.SetAlpha, f, a)
+  local g
+  if t < 0.2 then g = C.seg(t, 0, 0.2)
+  elseif t < 0.7 then g = C.lerp(1, asks.GLOW_SOFT, C.smooth(0.2, 0.7, t))
+  else g = asks.GLOW_SOFT + asks.GLOW_BREATHE * math.sin((t - 0.7) * 2 * math.pi / asks.GLOW_PERIOD) end
+  try(f.glow.SetAlpha, f.glow, g)
+  if t < 0.85 then
+    f.shine:ClearAllPoints()
+    f.shine:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 240 * C.seg(t, 0.2, 0.85), 3)
+    try(f.shine.SetAlpha, f.shine, t < 0.2 and C.seg(t, 0, 0.2) or (1 - C.seg(t, 0.45, 0.9)))
+    f.shine:Show()
+  else
+    f.shine:Hide()
+  end
+  f.y = num(f.y, 0) + (num(f.targetY, 0) - num(f.y, 0)) * (1 - math.exp(-dt * 12))
+  asks.placeToast(f, asks.TOAST_DROP * (1 - C.outCubic(C.seg(t, 0, 0.3))))
+end
+
+-- Puts a pop-up where it is in the column (drop: pixels above it, coming in).
+function asks.placeToast(f, drop)
+  if f.dragging then return end
+  local point, relPoint, x, y = asks.toastHome()
+  f:ClearAllPoints()
+  f:SetPoint(point, UIParent, relPoint, x, y + num(f.y, 0) + num(drop, 0))
+end
+
+-- Opened, thanked or closed: it fades quickly, and the ones under it move up.
+function asks.putAway(f)
+  if not f.alert or f.leaving then return end
+  f.leaving = { at = num(f.t, 0), dur = asks.AWAY_SECONDS }
+  if GameTooltip and try(GameTooltip.IsOwned, GameTooltip, f) then hideTooltip() end
+  asks.unstack(f)
+end
+
+-- Takes a pop-up out of the column (it may still be fading where it was).
+function asks.unstack(f)
+  for i, s in ipairs(asks.toastsShown) do
+    if s == f then table.remove(asks.toastsShown, i) break end
+  end
+  pcall(asks.layoutToasts)
 end
 
 -- "+N more requests" under the toasts, clicked to open the list.
@@ -7347,7 +7568,7 @@ function asks.moreFrame()
   if f then return f end
   f = newFrame("Button", "FantasyForceToastMore", UIParent, "BackdropTemplate") or newFrame("Button", "FantasyForceToastMoreB", UIParent)
   if not f then return nil end
-  f:SetSize(300, 26)
+  f:SetSize(asks.TOAST_W - 24, 26)
   try(f.SetFrameStrata, f, "DIALOG")
   if f.SetBackdrop then
     pcall(f.SetBackdrop, f, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
@@ -7385,32 +7606,26 @@ function asks.toastHome()
   return "TOP", "TOP", 0, asks.TOAST_TOP
 end
 
--- One notice was dragged: the column moves with it, and starts there from now on.
+-- One pop-up was dragged: the column moves with it, and starts there from now on.
 function asks.toastsMoved(f)
   local left, top = try(f.GetLeft, f), try(f.GetTop, f)
   if left and top then
-    for i, s in ipairs(asks.toastsShown) do
-      if s == f then
-        ui.state().CraftNotice = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = left, y = top + (i - 1) * asks.TOAST_GAP }
-      end
-    end
+    ui.state().CraftNotice = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = left, y = top - num(f.targetY, 0) }
+    f.y = num(f.targetY, 0)
   end
   asks.layoutToasts()
 end
 
--- Puts the shown toasts in a column, the "+N more" under them.
+-- Gives each pop-up in the column its place (they ease there), the "+N more" under them.
 function asks.layoutToasts()
   local point, relPoint, x, y = asks.toastHome()
-  for i, f in ipairs(asks.toastsShown) do
-    f:ClearAllPoints()
-    f:SetPoint(point, UIParent, relPoint, x, y - (i - 1) * asks.TOAST_GAP)
-  end
+  for i, f in ipairs(asks.toastsShown) do f.targetY = -(i - 1) * asks.TOAST_GAP end
   local m = asks.toastMore > 0 and asks.moreFrame() or asks.toastFrames.more
   if m then
     if asks.toastMore > 0 then
       m.text:SetText("+" .. asks.toastMore .. (asks.toastMore == 1 and " more request" or " more requests"))
       m:ClearAllPoints()
-      m:SetPoint(point, UIParent, relPoint, x, y - #asks.toastsShown * asks.TOAST_GAP)
+      m:SetPoint(point, UIParent, relPoint, x + (point:find("LEFT") and 12 or 0), y - #asks.toastsShown * asks.TOAST_GAP)
       m:Show()
     else
       m:Hide()
@@ -7418,38 +7633,68 @@ function asks.layoutToasts()
   end
 end
 
--- Shows what's queued (after combat, if in it): up to three toasts, the rest counted in "+N more"; one sound.
+-- What a pop-up says and shows for an alert.
+function asks.fillToast(f, a)
+  local w = asks.words(a)
+  f.alert, f.gen = a, num(f.gen, 0) + 1
+  f.headline:SetText(w.headline)
+  f.what:SetText(w.what)
+  f.who:SetText(w.who)
+  f.icon:SetTexture(recipeIcon(w.e))
+  local q = num(a.r.qty, 1)
+  f.count:SetText(q > 1 and tostring(q) or "")
+  if q > 1 then f.count:Show() else f.count:Hide() end
+  pcall(asks.toastThank, f)
+end
+
+-- The sound a burst gets, once: the game's recipe toast for a request and for something made, its softer quest-log
+-- page for a claim.
+asks.SOUND_RANK = { new = 3, made = 2, claimed = 1 }
+function asks.alertSound(kind)
+  if kind == "claimed" then return ui.gameSound("IG_QUEST_LIST_OPEN", nil, 875) end
+  return ui.gameSound("UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST", "UI_PROFESSIONS_WINDOW_OPEN", 875)
+end
+
+-- Shows what's queued (after combat, if in it): up to three pop-ups, the rest counted in "+N more" (and on the
+-- badge); one sound.
 function asks.showToasts()
   if #asks.toastQueue == 0 then return end
   if asks.fighting() then return end -- PLAYER_REGEN_ENABLED calls again
   local queue = asks.toastQueue
   asks.toastQueue = {}
+  local loudest
   for _, a in ipairs(queue) do
-    if #asks.toastsShown < asks.TOAST_MAX then
-      local f
+    local f, same
+    -- one pop-up a request: news of one already up (Claimed, then Made) changes it where it is, flashing again
+    for _, s in ipairs(asks.toastsShown) do
+      if s.alert and s.alert.id == a.id then same = s break end
+    end
+    if not same and #asks.toastsShown < asks.TOAST_MAX then
       for i = 1, asks.TOAST_MAX do
         local c = asks.toastFrame(i)
         if c and not c.alert then f = c break end
       end
-      if f then
-        local text, _, e = asks.words(a)
-        f.alert, f.gen = a, num(f.gen, 0) + 1
-        f.text:SetText(text)
-        f.title:SetText(a.kind == "new" and "Craft request" or "Your craft request")
-        f.icon:SetTexture(recipeIcon(e))
-        pcall(asks.toastThank, f)
-        try(f.SetAlpha, f, 1)
-        f:Show()
-        asks.toastsShown[#asks.toastsShown + 1] = f
-        asks.expire(f, f.gen, asks.TOAST_SECONDS)
-      else
-        asks.toastMore = asks.toastMore + 1
-      end
+    end
+    if same then
+      asks.fillToast(same, a)
+      same.t, same.left = 0.2, asks.TOAST_SECONDS
+    elseif f then
+      asks.fillToast(f, a)
+      asks.toastsShown[#asks.toastsShown + 1] = f
+      f.targetY = -(#asks.toastsShown - 1) * asks.TOAST_GAP
+      f.y, f.t, f.left, f.leaving, f.hover, f.dragging = f.targetY, 0, asks.TOAST_SECONDS, nil, false, false
+      try(f.SetAlpha, f, 0)
+      try(f.glow.SetAlpha, f.glow, 0)
+      asks.placeToast(f, asks.TOAST_DROP)
+      f:Show()
     else
       asks.toastMore = asks.toastMore + 1
+      asks.unseen[a.id] = a
     end
+    if not loudest or asks.SOUND_RANK[a.kind] > asks.SOUND_RANK[loudest] then loudest = a.kind end
   end
   asks.layoutToasts()
+  asks.badges()
   if asks.toastMore > 0 then
     asks.moreGen = num(asks.moreGen, 0) + 1
     local gen = asks.moreGen
@@ -7457,40 +7702,43 @@ function asks.showToasts()
       if gen == asks.moreGen then asks.toastMore = 0 pcall(asks.layoutToasts) end
     end)
   end
-  if asks.soundOn() then
-    local kit = type(SOUNDKIT) == "table" and (SOUNDKIT.UI_PROFESSIONS_WINDOW_OPEN or SOUNDKIT.IG_QUEST_LIST_OPEN) or nil
-    if kit then try(PlaySound, kit, "SFX") end
-  end
+  if loudest and asks.soundOn() then asks.alertSound(loudest) end
 end
 
--- After its time a toast fades and goes (not while the mouse is on it).
-function asks.expire(f, gen, sec)
-  after(sec, function()
-    if f.gen ~= gen or not f.alert then return end
-    if try(f.IsMouseOver, f) or try(MouseIsOver, f) then asks.expire(f, gen, 2) return end
-    local step = 0
-    local function fade()
-      if f.gen ~= gen or not f.alert then return end
-      step = step + 1
-      if step >= 5 then asks.dropToast(f) return end
-      try(f.SetAlpha, f, 1 - step * 0.2)
-      after(0.1, fade)
-    end
-    fade()
-  end)
-end
-
-function asks.dropToast(f)
-  f.alert, f.gen = nil, num(f.gen, 0) + 1
-  if GameTooltip and ((f.open and try(GameTooltip.IsOwned, GameTooltip, f.open))
-    or (f.thank and try(GameTooltip.IsOwned, GameTooltip, f.thank))
-    or (f.handle and try(GameTooltip.IsOwned, GameTooltip, f.handle))) then hideTooltip() end -- its tooltip goes with it
-  try(f.StopMovingOrSizing, f) -- gone mid-drag, it lets go of the mouse
+-- Gone: hidden, out of the column, and (faded unseen) onto the minimap button's badge.
+function asks.dropToast(f, pending)
+  if pending and f.alert then asks.unseen[f.alert.id] = f.alert end
+  f.alert, f.gen, f.leaving, f.hover = nil, num(f.gen, 0) + 1, nil, false
+  if GameTooltip and (try(GameTooltip.IsOwned, GameTooltip, f) or (f.thank and try(GameTooltip.IsOwned, GameTooltip, f.thank))
+    or (f.close and try(GameTooltip.IsOwned, GameTooltip, f.close))) then hideTooltip() end -- its tooltip goes with it
+  if f.dragging then try(f.StopMovingOrSizing, f) end -- gone mid-drag, it lets go of the mouse
+  f.dragging = false
   f:Hide()
-  for i, s in ipairs(asks.toastsShown) do
-    if s == f then table.remove(asks.toastsShown, i) break end
+  asks.unstack(f)
+  if pending then pcall(asks.badges) end
+end
+
+-- What faded before you looked: how many of them aren't already counted as requests you can make.
+function asks.unseenCount()
+  local n = 0
+  for _, a in pairs(asks.unseen) do if a.kind ~= "new" then n = n + 1 end end
+  return n
+end
+
+-- You've looked: the badge's glow goes.
+function asks.seeAll()
+  if next(asks.unseen) == nil then return end
+  asks.unseen = {}
+  pcall(asks.badges)
+end
+
+-- The newest request among what faded unseen, or nil.
+function asks.newestUnseen()
+  local best
+  for id, a in pairs(asks.unseen) do
+    if not best or num(a.r.updated, 0) > num(best.r.updated, 0) then best = a end
   end
-  pcall(asks.layoutToasts)
+  return best and best.id or nil
 end
 
 -- Opens the window on Crafting > Requests, with that request picked (nil: the list as it is).
@@ -7501,6 +7749,7 @@ function asks.openRequest(id)
   ui.state()[w.masterKey] = asks.REQ
   if id then w.reqPick = "req:" .. id end
   w.keepPick = true
+  asks.seeAll()
   panel.open("Crafts")
 end
 
@@ -9651,6 +9900,7 @@ end end
 if type(ns) == "table" then
   ns.try, ns.str, ns.print, ns.after = try, str, print_, after
   ns.printHelp, ns.onSettingChanged = ui.printHelp, ui.changed
+  ns.curves, ns.gameSound = ui.curves, ui.gameSound -- for FavorsFx.lua: the shared easing curves and game-sound call
   ns.fullName = names.fullOf -- a member's full name from a first name typed alone (the accent line's /w)
   ns.ff = { ui = ui, panel = panel, cmd = cmd, asks = asks, names = names, kos = kos, toxic = toxic, goat = goat,
     views = { Bank = bankWindow, Crafts = craftsWindow, Guild = guildView, Kos = kosView, Site = siteView } }
