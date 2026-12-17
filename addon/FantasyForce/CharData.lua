@@ -314,7 +314,7 @@ D.RACE_ART = {
   Tauren = { { key = "mulgore", file = "CharLandTauren", fog = { 0.76, 0.65, 0.5 }, name = "Mulgore and Thunder Bluff" } },
   Scourge = { { key = "tirisfal", file = "CharLandForsaken", fog = { 0.38, 0.42, 0.35 }, name = "Tirisfal Glades" } },
   Skyborne = { { key = "zephras", file = "CharLandSkyborne", fog = { 0.72, 0.74, 0.7 }, name = "Zephras Isle" } },
-  neutral = { { key = "stonetalon", file = "CharLandNeutral", fog = { 0.67, 0.52, 0.47 }, name = "The Stonetalon Mountains at dusk" } },
+  neutral = { { key = "stonetalon", file = "CharLandNeutral", fog = { 0.70, 0.53, 0.47 }, name = "The Stonetalon Mountains at dusk" } },
 }
 D.RACE_ART.Undead = D.RACE_ART.Scourge
 
