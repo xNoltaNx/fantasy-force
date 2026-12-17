@@ -249,3 +249,95 @@ do
   check(R.reads(emote, "Zuljin Ashtusk") == "Zuljin Ashtusk grins." and R.reads(say, "Zuljin") == "Zuljin says: Hey, mon.",
     "how each reads in chat")
 end
+
+-- ================================================================ in game --
+
+local function slash(c, text) return FakeGame.runSlash(c, text, c.chatBox) end
+local function lineOf(c, key, text)
+  local sit = R.find(R.situations(c.db(), "troll"), key)
+  for _, l in ipairs(sit.lines) do if l.text == text then return l end end
+  return nil
+end
+
+-- ---------------------------------------------------------- /rp <situation> --
+do
+  check(Z.env.SLASH_FANTASYFORCERP1 == "/rp" and type(Z.env.SlashCmdList.FANTASYFORCERP) == "function", "/rp is ours")
+  check(#FakeGame.tainted(Z) == 0, "registered without touching the game's own: " .. table.concat(FakeGame.tainted(Z), "; "))
+  local n = #(Z.said or {})
+  check(slash(Z, "/rp mage"), "/rp runs")
+  local out = said(Z, n + 1)
+  check(#out == 1, "one press, one line: " .. #out)
+  local l = lineOf(Z, "mage", out[1].msg)
+  check(l, "a mage line, exactly as written: " .. tostring(out[1].msg))
+  check(out[1].chatType == (l.kind == "emote" and "EMOTE" or "SAY"), "said aloud, or emoted: " .. out[1].chatType)
+  check(slash(Z, "/rplines mage") and #said(Z, n + 1) == 2, "/rplines too, in case another addon has /rp")
+end
+
+-- the nth line, the animation after it, and never through the accent
+do
+  run(1) -- the animations of the lines above play first
+  local emotes = {}
+  Z.env.DoEmote = function(token, unit) emotes[#emotes + 1] = token end
+  local hello = R.find(R.situations(Z.db(), "troll"), "hello")
+  local n = #Z.said
+  slash(Z, "/rp hello 1")
+  check(Z.said[n + 1].msg == hello.lines[1].text, "/rp hello 1 says the first hello line")
+  check(hello.lines[1].anim == "WAVE" and #emotes == 0, "its wave waits a moment (the game slows emotes sent together)")
+  run(1)
+  check(emotes[1] == "WAVE" and #emotes == 1, "then the wave plays")
+
+  -- the thickest accent on: a line of our own full of words it would change still goes as written
+  Z.ns.AccentChat.setAccent("troll")
+  Z.ns.AccentChat.setStrength("thick")
+  local mine = "Thank you, friend, I am going with you to the bank. Hello!"
+  check(Z.ns.AccentChat.convertOutgoing(mine, "SAY") ~= mine, "the accent would change it")
+  R.addLine(Z.db(), "troll", "hello", { kind = "say", text = mine })
+  local list = R.situations(Z.db(), "troll")
+  local at = #R.find(list, "hello").lines
+  slash(Z, "/rp hello " .. at)
+  check(Z.said[#Z.said].msg == mine, "an RP line never goes through the accent: " .. Z.said[#Z.said].msg)
+  R.restore(Z.db(), "troll")
+  Z.ns.AccentChat.setAccent("off")
+
+  -- in a fight it still goes: fight lines are for fights
+  Z.combat = true
+  n = #Z.said
+  slash(Z, "/rp fight")
+  check(#Z.said == n + 1, "a line in combat goes too")
+  Z.combat = false
+  run(1)
+end
+
+-- a press is never silently ignored
+do
+  local n, c = #Z.said, #Z.chat
+  slash(Z, "/rp nope")
+  check(#Z.said == n and printed(Z, "/rp list", c + 1), "an unknown situation says where to look")
+  c = #Z.chat
+  slash(Z, "/rp mage 99")
+  check(#Z.said == n and printed(Z, "1 to 10", c + 1), "a line that isn't there says which are")
+  c = #Z.chat
+  local db = Z.db()
+  local empty = R.addSituation(db, "troll", "Quiet")
+  slash(Z, "/rp quiet")
+  check(#Z.said == n and printed(Z, "no lines", c + 1), "a situation with no lines says so")
+  R.restore(db, "troll")
+
+  local H = mk("Brightly Human", { "Human", "Human" })
+  slash(H, "/rp mage")
+  check(#(H.said or {}) == 0 and printed(H, "your race", 1), "a race with no voice says so")
+  local O = mk("Grok Orcson", { "Orc", "Orc" })
+  slash(O, "/rp mage")
+  check(#(O.said or {}) == 0 and printed(O, "/rp edit", 1), "an orc is told to write their own")
+
+  -- the game blocks the send: one line says so, and the accent line stays on
+  local send = Z.env.C_ChatInfo.SendChatMessage
+  Z.env.C_ChatInfo.SendChatMessage = function() Z.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SendChatMessage()") end
+  c = #Z.chat
+  slash(Z, "/rp mage")
+  Z.env.C_ChatInfo.SendChatMessage = send
+  local lines = #Z.chat - c
+  check(lines == 1 and printed(Z, "blocked", c + 1) and printed(Z, "SendChatMessage", c + 1),
+    "one line on what the game blocked: " .. tostring(Z.chat[#Z.chat]))
+  check(not Z.ns.AccentChat.hooks.blocked, "the accent line stays on")
+end

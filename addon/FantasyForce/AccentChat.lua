@@ -66,6 +66,20 @@ local function sendFn()
   return (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
 end
 
+-- One chat line out, exactly as given: the one call every send makes (the accent line, /troll, RP lines), straight
+-- from the key press or click that asked for it. True, or false and what stopped it: the action the game blocked
+-- (as its ADDON_ACTION_BLOCKED names it), else the error. quiet: the caller tells the player itself (RP lines), so
+-- a block doesn't turn the accent line off.
+local function sendRaw(text, chatType, target, quiet)
+  hooks.inSend, hooks.quietSend, hooks.sendBlocked = true, quiet and true or false, nil
+  local ok, err = pcall(sendFn(), text, chatType, nil, target)
+  local blocked = hooks.sendBlocked
+  hooks.inSend, hooks.quietSend, hooks.sendBlocked = false, false, nil
+  if blocked then return false, blocked end
+  if not ok then return false, tostring(err) end
+  return true
+end
+
 local function changed()
   if type(ns.onSettingChanged) == "function" then pcall(ns.onSettingChanged) end
   if line.refresh then pcall(line.refresh) end
@@ -80,10 +94,7 @@ local function sendOne(msg, editBox, accent)
   if chatType == "WHISPER" then target = try(editBox.GetAttribute, editBox, "tellTarget")
   elseif chatType == "CHANNEL" then target = try(editBox.GetAttribute, editBox, "channelTarget") end
   local _, strength = current()
-  local out = Accent.fit(msg, accent, strength, CHAT_LIMIT)
-  hooks.inSend = true
-  pcall(sendFn(), out, chatType, nil, target)
-  hooks.inSend = false
+  sendRaw(Accent.fit(msg, accent, strength, CHAT_LIMIT), chatType, target)
 end
 
 -- ------------------------------------------------------------ the accent line --
@@ -223,9 +234,7 @@ function line.send()
   local out = convertOutgoing(text, line.chatType)
   try(f.AddHistoryLine, f, text)
   local target = (line.chatType == "WHISPER" or line.chatType == "CHANNEL") and line.target or nil
-  hooks.inSend = true
-  local ok = pcall(sendFn(), out, line.chatType, nil, target)
-  hooks.inSend = false
+  local ok = sendRaw(out, line.chatType, target)
   if hooks.debug then
     hooks.debug = false
     print_("accent debug: the accent line sent " .. line.chatType .. (out ~= text and ", in the accent" or ", as typed")
@@ -418,6 +427,8 @@ function line.onBlocked(event, arg1, arg2)
   table.insert(hooks.seen, 1, { who = who ~= "" and who or "?", what = what })
   hooks.seen[6] = nil
   local low = who:lower():gsub("%s", "")
+  if hooks.inSend and low == "fantasyforce" then hooks.sendBlocked = what end -- the line being sent: sendRaw says so
+  if hooks.quietSend then return end -- an RP line: its press says why, and the accent line stays
   if event ~= "MACRO_ACTION_BLOCKED" and low == "fantasyforce" then
     hooks.blocked = true -- nothing is converted from now on; what you type goes out as typed
     hooks.blockedWhat = what
@@ -662,7 +673,7 @@ ns.AccentChat = { installHooks = installHooks, hooks = hooks, current = current,
   setEnterOpens = setEnterOpens, enterOpens = function() return charDB().enterOpens ~= false end,
   shiftTaken = function() return line.shiftTaken() end,
   statusText = statusText, shortStatus = shortStatus, canConvert = canConvert, preview = preview, SAMPLE = SAMPLE,
-  line = line, openLine = line.open, insertLink = line.insertLink, debugText = debugText,
+  line = line, openLine = line.open, insertLink = line.insertLink, debugText = debugText, send = sendRaw,
   -- what the line holds, as typed in chat: "/w Grukka Hi!" for a whisper, else the text
   describeLine = function()
     local f = line.frame
