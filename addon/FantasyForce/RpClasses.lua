@@ -26,7 +26,7 @@
 -- C.SPELLS[CLASS] = { spell names }: the editor's short list of actions a situation of this class can be given.
 --
 -- C.LINES[CLASS][key][voice] = { line, ... }: every situation's and fly-out button's lines, in every voice of
---   RpVoices.VOICES (honorable boisterous mystic cunning grim jovial); a voice missing speaks Jovial's.
+--   RpVoices.VOICES (honorable boisterous mystic cunning grim jovial spiritual); a voice missing speaks Jovial's.
 --   A line: { "say" or "emote", text, anim }
 --   - "say" is speech: it goes as /say (a chat bubble over you) or to the chat your chat box is on.
 --   - "emote" is an action ("cracks the knuckles."), sent as /e after your name, third person, starting lower case,
@@ -126,6 +126,16 @@ C.LINES.MAGE = {
       { "emote", "pulls a loaf of conjured bread out of thin air and holds it out. \"Free sample. Call me for more.\"" },
       { "say", "Whisper me any time, {pal}. This {race} mage always answers the call.", "BOW" },
     },
+    spiritual = {
+      { "say", "My gifts come from {spirits}, {pal}, and a gift kept to oneself is a gift wasted. Ask, and I will serve.", "BOW" },
+      { "emote", "lifts a hand where a warm flame burns, then bows over it. \"Water, fire, portals. All of it blessed, and all of it yours.\"" },
+      { "say", "Every spell I cast is a prayer with a purpose. Need water, bread or a door to the city? Whisper me.", "TALK" },
+      { "emote", "touches the staff to the brow in a short prayer before offering it in service. \"Blessed be the work. What do you need?\"", "NOD" },
+      { "say", "{Spirits} gave this {race} the arcane for a reason, {pal}. I think the reason is you." },
+      { "emote", "kneels briefly, then rises with arcane light gathered in both palms. \"Praise be. A mage at your service.\"" },
+      { "say", "A mage for hire, paid in prayers and kind words! Gold is welcome too, {pal}.", "CHEER" },
+      { "emote", "bows with open palms, a faint blue glow rising from each. \"Whatever I conjure, I conjure in gratitude.\"", "BOW" },
+    },
   },
   water = {
     honorable = {
@@ -189,6 +199,16 @@ C.LINES.MAGE = {
       { "emote", "taps a staff twice and a little fountain of sparkling water bubbles up into a waiting bottle. \"Drink up!\"" },
       { "say", "Bring your bags, {pal}. I conjure until you can't carry any more.", "LAUGH" },
       { "say", "Water for the guild, and a little gold from everybody else. That is the {race} way, {pal}." },
+    },
+    spiritual = {
+      { "emote", "conjures a cup of clear water and spills the first drop on the earth. \"The first sip for {spirits}, always. The rest is for you.\"" },
+      { "say", "Water and bread, blessed and freely given. Drink, {pal}, and be grateful with me.", "BOW" },
+      { "emote", "lays a hand over a stack of conjured bread and murmurs a short grace before handing it out." },
+      { "say", "Every cup I conjure is an answered prayer for somebody's thirst. Take one, {pal}." },
+      { "emote", "holds out a frosty flask in both hands, like an offering at a shrine. \"Drink, and be blessed.\"", "NOD" },
+      { "say", "Blessed are the thirsty, for they have a mage nearby. Come and drink, {pal}!", "TALK" },
+      { "emote", "blesses a basket of warm conjured bread and sets it where all may reach. \"Eat. There is plenty, by grace.\"" },
+      { "say", "Water for the weary! Bread for the hungry! And praise for {spirits}, who gave me the gift!", "CHEER" },
     },
   },
   portal = {
@@ -254,6 +274,16 @@ C.LINES.MAGE = {
       { "say", "Hold still, {pal}. First time through, your belly might turn a little funny." },
       { "emote", "steps aside from the swirling portal with a grand sweep of the hand. \"After you.\"" },
     },
+    spiritual = {
+      { "emote", "draws a ring of arcane light and speaks a blessing over it as it opens. \"May every road through here be safe.\"" },
+      { "say", "A portal is a door between places, {pal}, and every door deserves a blessing.", "TALK" },
+      { "emote", "bows before the shimmering gate as before a shrine, then steps aside. \"Go in peace.\"", "BOW" },
+      { "say", "I pray over every portal I open. Nobody arrives in pieces on my watch, {pal}." },
+      { "emote", "lifts both hands, and the portal blooms between them, bright as a temple lamp. \"Praise be. The way is open.\"" },
+      { "say", "Where do you need to be, {pal}? Name the city, and I will bless the way.", "NOD" },
+      { "emote", "presses a palm to the portal's edge and murmurs a prayer. \"Carry them gently.\"" },
+      { "say", "Step through with a glad heart! {Spirits} will see you safely across.", "CHEER" },
+    },
   },
   intellect = {
     honorable = {
@@ -318,6 +348,16 @@ C.LINES.MAGE = {
       { "say", "Fresh Intellect, {pal}! Now you have no excuse for skipping the quest text.", "TALKEX" },
       { "say", "Buff up, {pal}. A smart fighter is a living fighter." },
     },
+    spiritual = {
+      { "emote", "lays two fingers on a brow, and a soft arcane glow settles in. \"A clearer mind, blessed by {spirits}.\"" },
+      { "say", "Wisdom is a gift from {spirits}, {pal}. I only pass it along.", "TALK" },
+      { "emote", "bows the head in a short prayer, and arcane light spreads over the group like morning sun.", "BOW" },
+      { "say", "May your thoughts run clear and your mana run deep. Praise be." },
+      { "emote", "touches each brow in turn with a blessing of bright arcane. \"Sharper now. Use it well.\"", "NOD" },
+      { "say", "A sharp mind is a sacred thing, {pal}, and yours just grew sharper." },
+      { "emote", "raises both hands, and a shimmer of Arcane Intellect falls like a blessing. \"Think clearly, and give praise.\"" },
+      { "say", "Intellect for all! Every bright thought is an answered prayer!", "CHEER" },
+    },
   },
   orgrimmar = {
     honorable = {
@@ -367,6 +407,14 @@ C.LINES.MAGE = {
       { "say", "Orgrimmar: the loudest drums and the busiest auction house anywhere. In you hop!", "LAUGH" },
       { "emote", "fans away the heat pouring out of the portal. \"Orgrimmar is warm today. Orgrimmar is always warm.\"" },
       { "say", "Off to Orgrimmar! If a goblin in the Drag offers you a cheap sword, keep walking.", "CHUCKLE" },
+    },
+    spiritual = {
+      { "emote", "opens a portal to Orgrimmar and bows to the red walls beyond. \"May the ancestors watch over its gates.\"" },
+      { "say", "Orgrimmar, city of strength. Step through, and may {spirits} walk the Valley of Strength with you.", "TALK" },
+      { "emote", "speaks a blessing over the shimmering way to Orgrimmar. \"Go with grace, through the dust and the drums.\"" },
+      { "say", "The portal to Orgrimmar stands open. Give praise for safe roads, {pal}, and step in." },
+      { "emote", "holds the Orgrimmar portal steady with both hands raised in prayer.", "NOD" },
+      { "say", "Orgrimmar! Warm fires and the Horde's own walls. May the journey be blessed!", "CHEER" },
     },
   },
   undercity = {
@@ -418,6 +466,14 @@ C.LINES.MAGE = {
       { "emote", "opens a portal that drips green slime. \"Undercity! Mind the puddles. Especially the glowing ones.\"" },
       { "say", "The Undercity: cold, dark and full of bats. Bring a sweater, {pal}!", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "opens a portal to the Undercity and bows the head for the restless dead below. \"Peace to them.\"" },
+      { "say", "The Undercity. Cold halls, but faithful hearts walk them too. Step through, {pal}.", "TALK" },
+      { "emote", "murmurs a prayer over the green-lit portal. \"Keep the travelers warm where the sun cannot reach.\"" },
+      { "say", "Step through to the Undercity, {pal}, and may {spirits} keep you company in the dark." },
+      { "emote", "holds the Undercity portal steady, palms raised in quiet prayer.", "NOD" },
+      { "say", "Even beneath the ruins of Lordaeron there is grace to be found. Step through and find it, {pal}.", "BOW" },
+    },
   },
   thunderbluff = {
     honorable = {
@@ -467,6 +523,14 @@ C.LINES.MAGE = {
       { "say", "Off to Thunder Bluff! Fresh air, tall totems and very long drops. Watch your step.", "POINT" },
       { "emote", "holds on tight as the wind howls through the portal. \"Thunder Bluff is breezy today!\"" },
       { "say", "Thunder Bluff, coming up! Mind the rope bridges, {pal}. They sway when it is windy." },
+    },
+    spiritual = {
+      { "emote", "opens a portal to Thunder Bluff and bows to the high mesas beyond. \"The Earth Mother holds that city close.\"" },
+      { "say", "Thunder Bluff, where the wind is clean and the sky is wide. Step through, and give praise, {pal}.", "TALK" },
+      { "emote", "speaks a blessing over the portal, and the scent of grass drifts through it. \"Walk gently there.\"" },
+      { "say", "The way to Thunder Bluff is open. May {spirits} bless every rope bridge you cross." },
+      { "emote", "holds the portal to Thunder Bluff open, both hands raised in gratitude.", "NOD" },
+      { "say", "Thunder Bluff! Fresh grass, high mesas and kind hearts. Blessed be the way!", "CHEER" },
     },
   },
 }
@@ -560,6 +624,17 @@ C.LINES.WARLOCK = {
       { "emote", "pats the edge of the portal like an old friend's shoulder." },
       { "emote", "waves everyone closer to the glowing circle. \"Gather round, gather round! Watch me pull a whole adventurer out of thin air.\"", "WAVE" },
     },
+    spiritual = {
+      { "emote", "kneels at the ritual circle and bows the head. \"Bring our friend safely to us, and I will give praise for it.\"" },
+      { "say", "Click the portal, friends, and say a prayer while you do. Every soul arrives faster with one.", "TALK" },
+      { "emote", "chalks the summoning circle with careful, reverent hands. \"Two more hands, please, and one blessing.\"" },
+      { "say", "Help me finish the ritual, {pal}, and our friend will be here. Praise be for willing hands." },
+      { "emote", "lifts both palms over the swirling portal. \"Safe passage, by the grace of {spirits}.\"", "NOD" },
+      { "say", "Summoning %t. Click the portal, and may {spirits} guide them to us.", "TALK" },
+      { "emote", "murmurs a prayer over the circle as %t is drawn through it. \"Welcome back among us.\"" },
+      { "say", "Hold fast, %t. I am bringing you to us with a prayer on every word." },
+      { "emote", "bows as %t steps out of the circle. \"Praise be. Safely here.\"", "BOW" },
+    },
   },
   healthstone = {
     honorable = {
@@ -623,6 +698,16 @@ C.LINES.WARLOCK = {
       { "emote", "juggles three healthstones, drops one, and pretends that was the plan." },
       { "say", "A healthstone a day keeps the grave away, {pal}.", "CHEER" },
       { "say", "Do not worry, {pal}. The life in it was donated. Mostly.", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "holds up a glowing green stone and speaks a short blessing over it. \"May you never need it. But keep it close.\"" },
+      { "say", "A Healthstone, {pal}, with a prayer pressed into it. Carry it into the fight.", "TALK" },
+      { "emote", "hands out Healthstones one by one, a quiet blessing with each." },
+      { "say", "Where the healing in this stone came from is between me and {spirits}. Take it, {pal}." },
+      { "emote", "cups a Healthstone in both hands like an offering, then gives it away. \"Bless you. Use it if you must.\"", "NOD" },
+      { "say", "Every stone is a gift of grace for a bad moment. Take two if you need them." },
+      { "emote", "sets out a row of Healthstones and bows the head over them. \"Keep them close, and keep the faith.\"" },
+      { "say", "Healthstones for the faithful! And for the faithless too. I do not check, {pal}.", "CHEER" },
     },
   },
   soulstone = {
@@ -693,6 +778,17 @@ C.LINES.WARLOCK = {
       { "say", "Your soul is bound to the stone, {pal}. I promise to give it back when you are done with it." },
       { "say", "Bound! %t, consider this a ticket for one free comeback.", "CHEER" },
     },
+    spiritual = {
+      { "emote", "holds a violet Soulstone and bows the head over it. \"May no one need you. But if they do, be ready.\"" },
+      { "say", "A soul bound in this stone is kept safe for a while. I pray we never have to use it.", "TALK" },
+      { "emote", "presses a Soulstone to the heart for a breath before binding it. \"Watched over, and kept.\"" },
+      { "say", "Even a soul needs shelter, {pal}. This stone is mine to give." },
+      { "emote", "binds a soul to the stone with a gentle prayer instead of a curse.", "NOD" },
+      { "say", "Your soul is in safe keeping, %t. I said a prayer over it too.", "TALK" },
+      { "emote", "rests the Soulstone in the hands of %t. \"If you fall, rise again with a glad heart.\"" },
+      { "say", "%t, if you fall, this stone will bring you back. Give praise when it does." },
+      { "emote", "bows to %t as the Soulstone glows. \"Kept safe, by {spirits} and by me.\"", "BOW" },
+    },
   },
   demons = {
     honorable = {
@@ -748,6 +844,14 @@ C.LINES.WARLOCK = {
       { "emote", "peers into a swirling rift in the air and calls a name from the Twisting Nether. \"Rise and shine down there. Overtime today!\"", "LAUGH" },
       { "emote", "lets a trail of brimstone smoke curl round the boots and grins." },
     },
+    spiritual = {
+      { "emote", "binds the demon with words of iron and a prayer for protection. \"Serve, and do no harm to the faithful.\"" },
+      { "say", "Even a demon can serve the righteous, {pal}, if it is bound tightly enough.", "TALK" },
+      { "emote", "chalks a warding circle before every summoning, out of habit and out of faith. \"Now. Come.\"" },
+      { "say", "May {spirits} forgive me the company I keep. It is all for the Horde." },
+      { "emote", "lays a hand on the bound demon's chain and bows the head. \"A servant, nothing more.\"", "NOD" },
+      { "say", "Pray for my demons, {pal}. Somebody should, and they will never do it themselves." },
+    },
   },
   imp = {
     honorable = {
@@ -790,6 +894,12 @@ C.LINES.WARLOCK = {
       { "say", "Do not mind the insults, {pal}. It says rude things to everybody. It means well." },
       { "emote", "pinches the imp's nose as it blows a raspberry at the group. \"Manners!\"", "RUDE" },
     },
+    spiritual = {
+      { "emote", "summons an imp and gives it a stern look. \"Behave, little one, and you may yet be blessed.\"" },
+      { "say", "An imp! Fire, cheek, and not one grateful bone in its body. I pray for it anyway." },
+      { "emote", "blesses the imp, which sneezes sparks in protest." },
+      { "say", "Even an imp has a place in the order of things. A very rude place, near the bottom.", "LAUGH" },
+    },
   },
   voidwalker = {
     honorable = {
@@ -830,6 +940,12 @@ C.LINES.WARLOCK = {
       { "say", "Big, silent and loyal. Everything I look for in a bodyguard, {pal}. And in a drinking companion." },
       { "emote", "straightens the chains on the voidwalker with a pat. \"Steady, big one. Stand in front of me, will you?\"", "TALK" },
       { "emote", "listens to the deep, rumbling quiet of the voidwalker, then nods. \"It says it is hungry. At least I think so.\"" },
+    },
+    spiritual = {
+      { "emote", "calls up the voidwalker and lays a calm hand on its chains. \"Guard us well, and be at peace.\"" },
+      { "say", "A voidwalker never complains, never sleeps and never prays. I do the praying for both of us." },
+      { "emote", "bows the head as the hulking voidwalker rises. \"Stand between the faithful and harm.\"", "BOW" },
+      { "say", "Poor sorrowful thing. Shield us well, and I will say a kind word for you to {spirits}.", "TALK" },
     },
   },
   succubus = {
@@ -873,6 +989,12 @@ C.LINES.WARLOCK = {
       { "emote", "holds up a hand to shield the eyes. \"Put the whip away, you. Not at the dinner table.\"", "LAUGH" },
       { "emote", "fans away a cloud of sulfur-sweet perfume and sneezes." },
     },
+    spiritual = {
+      { "emote", "summons the succubus and holds up a warning finger. \"No mischief with the faithful. I mean it.\"" },
+      { "say", "A succubus, {pal}. Pray for your enemies, for they are about to be very distracted." },
+      { "emote", "shakes the head at the preening succubus. \"Vanity is a sin, you know. Spend it on the Alliance.\"", "NO" },
+      { "say", "I bless every demon I bind. This one rolls its eyes every time.", "CHUCKLE" },
+    },
   },
   felhunter = {
     honorable = {
@@ -913,6 +1035,12 @@ C.LINES.WARLOCK = {
       { "emote", "scratches under the felhunter's jaw while its tentacles wiggle happily." },
       { "say", "Casters beware. My hound has a nose for spells, and an appetite to match.", "POINT" },
       { "emote", "throws a glowing rune to the felhunter and it gulps it down in one bite. \"Fetch! No, wait, not the whole thing.\"" },
+    },
+    spiritual = {
+      { "emote", "summons the felhunter and points it at the enemy casters. \"Hunt their dark spells, and leave our prayers alone.\"" },
+      { "say", "A felhunter eats magic, {pal}. It sniffs at my prayers but never bites them." },
+      { "emote", "pats the felhunter's ridged head. \"Good hound. Seek out the wicked.\"", "NOD" },
+      { "say", "Even a fel beast can serve a good purpose. This one hunts the curses that hunt us.", "TALK" },
     },
   },
   sacrifice = {
@@ -957,6 +1085,13 @@ C.LINES.WARLOCK = {
       { "emote", "rubs both hands together as the demon fizzles into a warm violet glow that sinks into the skin." },
       { "emote", "does a quick hop as the sacrifice's power fizzes up both arms. \"Ooh, that tickles! Fire, shadow, who knows? It is all mine now!\"", "CHEER" },
       { "say", "Out with the old demon, in with the new power! I will summon another one later. Promise.", "CHUCKLE" },
+    },
+    spiritual = {
+      { "emote", "rests both palms on the demon's head and prays for its release. \"Go. Your strength serves the faithful now.\"" },
+      { "say", "Every sacrifice deserves a prayer, {pal}. Even a demon's." },
+      { "emote", "bows the head as the demon's essence pours in, and offers a word of gratitude to the empty air.", "BOW" },
+      { "say", "I did not ask {spirits} for this power, but I will spend it on the righteous.", "TALK" },
+      { "emote", "closes a fist as the demon fades, and lifts the eyes skyward. \"May the cost be forgiven.\"" },
     },
   },
 }
@@ -1047,6 +1182,17 @@ C.LINES.PRIEST = {
       { "say", "Extra health on the house, %t!", "CHEER" },
       { "emote", "beams as a golden glow settles over the whole party." },
     },
+    spiritual = {
+      { "emote", "lays a hand on a shoulder and speaks a prayer, and warm strength settles into the bones. \"Be hale, by the grace of {spirits}.\"" },
+      { "say", "Fortitude, freely given. A strong body is a gift from {spirits}, {pal}. Use it well.", "TALK" },
+      { "emote", "lifts both hands in prayer, and a glow of fortitude spreads over the whole company." },
+      { "say", "I pray for your strength every morning. Today I can give you some of it." },
+      { "emote", "touches the brow, then the heart, and the blessing takes hold. \"Stand firm, {pal}. You are kept.\"", "NOD" },
+      { "say", "Fortitude upon you, %t. May {spirits} keep you standing.", "BOW" },
+      { "emote", "rests a hand on the head of %t and murmurs a blessing. \"Strength for the road, {pal}.\"" },
+      { "say", "%t, you are blessed. Hardier now, and prayed for besides." },
+      { "emote", "opens both palms over %t, and the glow sinks in like warm sun." },
+    },
   },
   shield = {
     honorable = {
@@ -1118,6 +1264,17 @@ C.LINES.PRIEST = {
       { "say", "Fear not, {pal}. It blocks damage, though it will not block my terrible jokes.", "LAUGH" },
       { "emote", "winks as a thin gold shimmer spreads across both shoulders." },
     },
+    spiritual = {
+      { "emote", "throws up a shimmering shield with a quick prayer. \"Kept! Now hold the line.\"" },
+      { "say", "A shield of faith! Let them strike; it will not break.", "TALKEX" },
+      { "emote", "stretches out a hand to the friend in trouble, and a gleaming ward wraps round them. \"Not today. Not while I pray.\"" },
+      { "say", "Prayer is a shield too, {pal}. Mine just happens to glow." },
+      { "emote", "holds the shield steady with a quiet hymn, eyes never leaving the fight.", "NOD" },
+      { "say", "Shield on %t! {Spirits} will not let you fall today!", "TALKEX" },
+      { "emote", "flings a shield of light over %t. \"Kept safe, {pal}! Keep fighting!\"" },
+      { "say", "%t, you are shielded and prayed for. Now be brave." },
+      { "emote", "bows quickly toward %t as the shield takes the blow. \"Praise be.\"", "BOW" },
+    },
   },
   resurrect = {
     honorable = {
@@ -1188,6 +1345,17 @@ C.LINES.PRIEST = {
       { "emote", "smiles down at %t and offers a hand to help them up. \"Welcome back. You missed nothing. Well, almost.\"" },
       { "say", "Quiet first, rez second. The Light does not like to be rushed." },
     },
+    spiritual = {
+      { "emote", "kneels by the fallen and folds both hands in prayer. \"Come back to us. Your work is not finished.\"" },
+      { "say", "Rise, {pal}. It was not your time, by the grace of {spirits}.", "TALK" },
+      { "emote", "lays both hands on a still chest and prays until the warmth returns." },
+      { "say", "Every soul is precious to {spirits}. Accept the prayer, {pal}, and come back." },
+      { "emote", "lifts the eyes to the sky as the spirit is called back. \"Praise be. Breathe now.\"", "NOD" },
+      { "say", "Rise, %t. Your prayers were heard, and so were mine.", "TALK" },
+      { "emote", "kneels beside %t and prays softly over the body. \"Come back, {pal}. We still need you.\"" },
+      { "say", "%t, accept the rez. {Spirits} sent you back to us. Give praise!" },
+      { "emote", "helps %t up and bows the head. \"Welcome back among us. Praise be.\"", "BOW" },
+    },
   },
   prayers = {
     honorable = {
@@ -1241,6 +1409,14 @@ C.LINES.PRIEST = {
       { "emote", "counts three fingers in the air. \"Spirit for the soul, a ward against shadows, and courage against fear. Pick your poison, {pal}.\"" },
       { "emote", "taps a holy symbol twice for luck." },
     },
+    spiritual = {
+      { "emote", "folds both hands and bows the head. \"Which blessing do you need, {pal}? I have a prayer for every hardship.\"" },
+      { "say", "A prayer for the spirit, a prayer against the dark, a prayer against fear. Ask, and receive.", "TALK" },
+      { "emote", "lifts both palms to the sky in a long, glad prayer." },
+      { "say", "I pray for this company every day. Some days the prayers glow." },
+      { "emote", "touches the brow of each companion in turn, a blessing for each.", "NOD" },
+      { "say", "Faith is not quiet, {pal}. It sings, it shields, and it gets you back on your feet." },
+    },
   },
   spirit = {
     honorable = {
@@ -1286,6 +1462,13 @@ C.LINES.PRIEST = {
       { "say", "Breathe in, {pal}. That is the Light making your breath a bit sweeter.", "LAUGH" },
       { "emote", "hums a gentle tune and sprinkles a handful of tiny white sparks." },
       { "emote", "folds both hands and bows the head toward a weary face. \"Mind clear, spirit lifted. Now you can heal while you sit and chat.\"", "TALK" },
+    },
+    spiritual = {
+      { "emote", "lays a hand on the heart and lifts the spirit with a glad prayer. \"Your heart is lighter now.\"" },
+      { "say", "Divine Spirit, {pal}. A lifted heart is the best gift I know." },
+      { "emote", "sings a few bright words of praise, and the spirit of the company lifts with them." },
+      { "say", "Your spirit is lifted, %t. Give praise, and let it carry you.", "TALK" },
+      { "emote", "blesses %t with a warm hand on the shoulder. \"A brighter spirit, freely given.\"", "NOD" },
     },
   },
   shadowprot = {
@@ -1333,6 +1516,13 @@ C.LINES.PRIEST = {
       { "emote", "holds a palm up and the shadows flinch back like cats from water. \"No dark tricks today!\"" },
       { "emote", "shines a quick light into a dark corner. Nothing there. Probably." },
     },
+    spiritual = {
+      { "emote", "speaks a prayer of warding, and a dusky veil settles over the company. \"No curse will find you here.\"" },
+      { "say", "A ward against the dark, {pal}. Faith is a lamp no curse can put out." },
+      { "emote", "lifts both hands, and a shadowy shimmer wraps the group in protection." },
+      { "say", "%t, you are warded against shadow. Walk boldly.", "TALK" },
+      { "emote", "lays a hand on the brow of %t and murmurs a ward. \"Kept from the dark, {pal}.\"", "NOD" },
+    },
   },
   fearward = {
     honorable = {
@@ -1379,6 +1569,13 @@ C.LINES.PRIEST = {
       { "say", "Let the boss roar all it likes, {pal}. Your nerve is protected.", "CHEER" },
       { "emote", "squares up to an imaginary monster and sticks out the tongue to show off the courage. \"See? Nothing to fear.\"" },
       { "say", "Fear Ward is up! Run away if you must, but only because you want to.", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "lays a hand over the heart of the one in front and prays for courage. \"Fear has no hold on you now.\"" },
+      { "say", "Fear Ward, {pal}. Faith walks in where fear cannot." },
+      { "emote", "lifts the eyes skyward and asks a blessing of courage for the whole company." },
+      { "say", "%t, you are warded! Let them roar. You will not run.", "TALKEX" },
+      { "emote", "presses a palm to the brow of %t. \"Courage, {pal}. You do not stand alone.\"", "NOD" },
     },
   },
 }
@@ -1470,6 +1667,17 @@ C.LINES.DRUID = {
       { "emote", "draws a glowing paw print in the air toward %t. \"Wild enough for you? Then you are all set.\"" },
       { "say", "Nature gave me the spell, {pal}, and I am giving it to you for free." },
     },
+    spiritual = {
+      { "emote", "kneels, touches the earth, and rises with green light in both hands. \"The wild blesses you, {pal}.\"" },
+      { "say", "Mark of the Wild, a gift from {spirits} to all who walk the land. Wear it with gratitude.", "TALK" },
+      { "emote", "lifts both arms, and a paw print of green light settles over the whole company. \"Blessed, every one.\"" },
+      { "say", "Every leaf and every creature gives praise in its own way. This blessing is mine." },
+      { "emote", "presses a palm to the earth, then to the heart, and the Mark spreads warm and green.", "NOD" },
+      { "say", "Mark of the Wild upon you, %t. May {spirits} keep you strong.", "BOW" },
+      { "emote", "lays a hand on the brow of %t, and green light blooms. \"Blessed by the wild, {pal}.\"" },
+      { "say", "%t, the wild has blessed you. Give praise for it when you can." },
+      { "emote", "bows to %t as the paw print of light settles over the heart." },
+    },
   },
   innervate = {
     honorable = {
@@ -1537,6 +1745,17 @@ C.LINES.DRUID = {
       { "emote", "beams at %t as a rush of green energy fills them up. \"Mana is back! Time to heal like you mean it.\"", "CHEER" },
       { "say", "%t, that is the best stuff I have got. Do not waste a drop." },
       { "say", "Mana is a precious thing, {pal}. Spend it like you mean it." },
+    },
+    spiritual = {
+      { "emote", "lays a hand on a weary caster and prays, and a rush of green energy pours in. \"Be renewed.\"" },
+      { "say", "Innervate, {pal}! A gift from {spirits}: drink deep and heal on.", "TALK" },
+      { "emote", "raises both hands to the sky, and nature's strength flows down through them into a tired healer." },
+      { "say", "The wild never runs dry, {pal}. Neither should you." },
+      { "emote", "touches the heart in gratitude as the gift is given. \"Use it well.\"", "NOD" },
+      { "say", "Innervate on %t! Be renewed, and give praise!", "TALKEX" },
+      { "emote", "presses both hands to the shoulders of %t, and a green rush fills them. \"Drink deep, {pal}.\"" },
+      { "say", "%t, you are renewed. Heal us well, and give praise." },
+      { "emote", "bows to %t as the wild energy floods in. \"A blessing, freely given.\"", "BOW" },
     },
   },
   rebirth = {
@@ -1606,6 +1825,17 @@ C.LINES.DRUID = {
       { "emote", "wipes a sweaty brow after the green light fades." },
       { "say", "Mid-fight rez, no waiting, {pal}! Nature does not do coffee breaks.", "CHEER" },
     },
+    spiritual = {
+      { "emote", "kneels in the fight and prays over the fallen, and green light blooms beneath them. \"Rise. The cycle is not done with you.\"" },
+      { "say", "Rebirth! By the grace of {spirits}, rise!", "TALKEX" },
+      { "emote", "plants a glowing seed in the earth beside the fallen and bows the head." },
+      { "say", "Life returns to the land every spring, {pal}. Today it returns to you." },
+      { "emote", "lifts both hands as the fallen stir. \"Praise be. Breathe.\"", "NOD" },
+      { "say", "Rise, %t! The wild is not done with you yet!", "TALKEX" },
+      { "emote", "kneels beside %t, and green light wraps them like new leaves. \"Come back to us, {pal}.\"" },
+      { "say", "%t, the earth gave you back. Give praise, and fight on." },
+      { "emote", "bows to %t as the breath floods back in. \"Blessed be the cycle.\"", "BOW" },
+    },
   },
   forms = {
     honorable = {
@@ -1658,6 +1888,14 @@ C.LINES.DRUID = {
       { "emote", "twists the neck with a pop, and for one heartbeat the face is not quite a face. \"Do not stare.\"" },
       { "say", "Fur, claws and fins: {land} gave me all of them, {pal}.", "TALK" },
     },
+    spiritual = {
+      { "emote", "bows the head to the wild before shifting. \"Every shape is a gift. I take this one with gratitude.\"" },
+      { "say", "The wild lends me its shapes, {pal}, and I give praise for each one.", "TALK" },
+      { "emote", "kneels, touches the earth in a short prayer, and begins to change." },
+      { "say", "Bear, cat, stag or seal: all of them are blessings. I just pick the one the day needs." },
+      { "emote", "lifts the face to the sky a moment before the change takes hold.", "NOD" },
+      { "say", "Praise the wild for every shape it shares, {pal}. I never take one for granted." },
+    },
   },
   bear = {
     honorable = {
@@ -1699,6 +1937,12 @@ C.LINES.DRUID = {
       { "say", "Anyone have honey? A bear gets cranky, {pal}.", "LAUGH" },
       { "emote", "scratches a huge back against a rock with a happy rumble. \"Ah, that is the spot.\"" },
       { "emote", "rumbles a low growl that rattles loose stones." },
+    },
+    spiritual = {
+      { "emote", "bows to the bear spirit and rises in its shape, huge and shaggy and grateful. \"Blessed be the strong.\"" },
+      { "say", "Bless the bear, {pal}! Thick hide, big heart, and teeth for the wicked." },
+      { "emote", "gives a deep, reverent roar as the bear's shape settles in.", "ROAR" },
+      { "say", "The bear guards what it cherishes. Today, that is all of you.", "TALK" },
     },
   },
   cat = {
@@ -1742,6 +1986,12 @@ C.LINES.DRUID = {
       { "emote", "grooms a paw and gives the nearest enemy a lazy stare. \"Do not mind me. Only here to claw something.\"" },
       { "emote", "slinks silently along a wall, tail swaying." },
     },
+    spiritual = {
+      { "emote", "bows low to the wild and slips into the shape of a sleek cat with a grateful purr." },
+      { "say", "Bless the cat, {pal}: quiet feet, sharp claws, and patience." },
+      { "emote", "stretches long in cat form, eyes bright, as if giving praise in its own way. \"Graceful, and grateful.\"", "NOD" },
+      { "say", "Every hunter in the wild gives praise in silence. I will try to do the same.", "TALK" },
+    },
   },
   travel = {
     honorable = {
@@ -1784,6 +2034,12 @@ C.LINES.DRUID = {
       { "emote", "leaps a fallen log in a single bound, then looks back for applause. \"Told you.\"" },
       { "emote", "lowers the head and bursts away across the open in a blur of dust." },
     },
+    spiritual = {
+      { "emote", "bows the head and shifts into a swift-legged travel form. \"The land is wide. Praise be.\"" },
+      { "say", "The wild lends me swift legs, {pal}. I am grateful for every mile." },
+      { "emote", "lifts the head to the wind in a quiet prayer, then bounds away." },
+      { "say", "Every road is a pilgrimage if you travel it with gratitude.", "TALK" },
+    },
   },
   aquatic = {
     honorable = {
@@ -1825,6 +2081,12 @@ C.LINES.DRUID = {
       { "say", "The fish are looking tasty today. Do not tell them I said so.", "LAUGH" },
       { "emote", "surfaces, spits a stream of water in the air, and honks. \"Nice and cool!\"" },
       { "emote", "skims along right under the surface, whiskers twitching." },
+    },
+    spiritual = {
+      { "emote", "blesses the water with a touch before slipping into it as a sleek seal. \"Bless the deep.\"" },
+      { "say", "Water carries all of us in the end, {pal}. Today it carries me." },
+      { "emote", "dives in seal form and surfaces with a happy splash, as if in praise." },
+      { "say", "The rivers are a gift from {spirits}. I swim them with a grateful heart.", "TALK" },
     },
   },
 }
@@ -1898,6 +2160,14 @@ C.LINES.SHAMAN = {
       { "say", "Stand close to my totems, {pal}. Stand far from my enemies.", "POINT" },
       { "emote", "shakes a rattle of bones and shells at the sky." },
     },
+    spiritual = {
+      { "emote", "kneels, plants a totem, and bows the head to the elements. \"Earth, fire, water, air. I give you praise.\"" },
+      { "say", "Every totem is a shrine, {pal}. The elements come when they are honored.", "TALK" },
+      { "emote", "touches each totem in turn with a quiet word of gratitude." },
+      { "say", "The elements are generous to those who ask with respect. I always ask." },
+      { "emote", "lifts both palms to the sky as the totems hum to life. \"Blessed be the elements.\"", "NOD" },
+      { "say", "Give praise to the elements, {pal}, and they will stand beside you." },
+    },
   },
   ancestral = {
     honorable = {
@@ -1967,6 +2237,17 @@ C.LINES.SHAMAN = {
       { "emote", "holds %t's hand to the chest, and a soft blue light flows in. \"Breathe. Only breathe.\"", "TALK" },
       { "say", "{Spirits} had their chat with you, {pal}. Now come back and tell me what they said." },
     },
+    spiritual = {
+      { "emote", "kneels by the fallen and calls on the ancestors and the elements together. \"Bring this spirit back to us.\"" },
+      { "say", "Return, {pal}. {Spirits} and the elements will light your way back.", "TALK" },
+      { "emote", "lifts both hands as a soft glow gathers over the body. \"The ancestors have answered. Praise be.\"" },
+      { "say", "No spirit is lost while someone prays for it. Come back to us." },
+      { "emote", "bows the head as the spirit returns, and touches the earth in gratitude.", "NOD" },
+      { "say", "Come back, %t. The ancestors have sent you back to us.", "TALK" },
+      { "emote", "lays a hand on the chest of %t and prays. \"Return, {pal}. You are called.\"" },
+      { "say", "%t, accept the call. Your spirit is welcome among us." },
+      { "emote", "helps %t to stand and bows the head. \"Praise the ancestors. Welcome back.\"", "BOW" },
+    },
   },
   ghostwolf = {
     honorable = {
@@ -2030,6 +2311,16 @@ C.LINES.SHAMAN = {
       { "say", "Blink and you will miss it, {pal}. Blink twice and I am gone." },
       { "emote", "plants all four feet and looks around with glowing eyes. \"This way, {pal}. I smell adventure.\"" },
       { "emote", "paces a silver circle, ears flicking, spirit mist rolling off the back." },
+    },
+    spiritual = {
+      { "emote", "bows the head and becomes a ghost wolf, pale and swift. \"Run with the spirits.\"" },
+      { "say", "The wolf spirit lends me its legs, {pal}. Praise be to the wolf!" },
+      { "emote", "drops to all fours as a spectral wolf, and lets out a howl like a hymn." },
+      { "say", "Every journey goes faster with the spirits beside you. Try to keep up!", "TALK" },
+      { "emote", "pauses as a ghost wolf to look back, grateful, before bounding on.", "NOD" },
+      { "say", "Bless the wolf, swift and faithful. I will be there before you know it." },
+      { "emote", "shimmers into the shape of a spirit wolf and bows the pale head. \"Guide my steps, old friend.\"" },
+      { "say", "{Spirits} gave me four fast feet today. I mean to use them, {pal}." },
     },
   },
   waterwalk = {
@@ -2100,6 +2391,17 @@ C.LINES.SHAMAN = {
       { "emote", "grins at a lake as ripples settle into a perfect, glassy shimmer. \"Lovely day for a stroll across the sea.\"" },
       { "emote", "steps lightly across a puddle without a splash, then bows at the empty air." },
     },
+    spiritual = {
+      { "emote", "blesses the water's edge and the whole company with a sweep of the hand. \"Walk on it as on solid stone.\"" },
+      { "say", "Water Walking, {pal}. The waters are kind to the faithful. Mind your step anyway.", "TALK" },
+      { "emote", "kneels and touches the lake's surface in prayer, and it grows firm underfoot." },
+      { "say", "Rivers and seas carry the faithful. Today they carry you on top!" },
+      { "emote", "sprinkles a few drops of water as an offering before casting.", "NOD" },
+      { "say", "Water Walking on %t. The waters will hold you; give them praise.", "TALK" },
+      { "emote", "lays a hand on the shoulder of %t and blesses the lake ahead. \"Walk on, {pal}.\"" },
+      { "say", "%t, walk on the waters, and be grateful for every dry step." },
+      { "emote", "bows to %t, then to the water. \"The lake will carry you.\"", "BOW" },
+    },
   },
   earthtotem = {
     honorable = {
@@ -2141,6 +2443,12 @@ C.LINES.SHAMAN = {
       { "say", "Stand next to the stone and feel yourself grow, {pal}." },
       { "emote", "thumps the chest, and the stone totem answers with a low rumble. \"Mountain strong!\"" },
       { "emote", "brushes a bit of dust off the totem like a fine statue." },
+    },
+    spiritual = {
+      { "emote", "sets the earth totem down and presses a palm to the soil in reverence. \"Lend us your strength, mountain.\"" },
+      { "say", "Praise the earth beneath us, {pal}. It holds us up, and now it makes us strong." },
+      { "emote", "bows the head as the totem hums, strength rising from the earth like warmth." },
+      { "say", "Strength of Earth, a gift from the stone itself. Stand tall and be grateful.", "TALK" },
     },
   },
   firetotem = {
@@ -2184,6 +2492,12 @@ C.LINES.SHAMAN = {
       { "emote", "strikes a spark off a flint and lights the totem with a flourish. \"Light the fire, light the night!\"", "CHEER" },
       { "emote", "flinches as a flame pops past the ear." },
     },
+    spiritual = {
+      { "emote", "plants a searing totem and bows to the flame within it. \"Burn for the righteous.\"" },
+      { "say", "Bless the fire, {pal}. It warms our camp, and it burns our enemies." },
+      { "emote", "murmurs a prayer to the flame as the totem crackles to life." },
+      { "say", "Fire, I honor you! Now scorch the wicked!", "TALKEX" },
+    },
   },
   watertotem = {
     honorable = {
@@ -2226,6 +2540,12 @@ C.LINES.SHAMAN = {
       { "emote", "listens to the burbling of the spring and sighs. \"Ah, now this is nice.\"" },
       { "emote", "sits cross-legged by the spring, dangling the boots in it." },
     },
+    spiritual = {
+      { "emote", "sets down the water totem and sprinkles a few drops on it in offering. \"Flow freely, and heal us.\"" },
+      { "say", "Praise the waters, {pal}. They never stop giving, and neither will this spring." },
+      { "emote", "kneels by the bubbling totem and bows the head in gratitude." },
+      { "say", "Mana Spring, a blessing from the rivers. Drink deep, all of you.", "TALK" },
+    },
   },
   airtotem = {
     honorable = {
@@ -2267,6 +2587,12 @@ C.LINES.SHAMAN = {
       { "say", "Storm in a totem! Hit them once, then hit them again, then say thank you.", "LAUGH" },
       { "emote", "spins in the swirling breeze with arms wide. \"Wind in the face! Wheee!\"" },
       { "emote", "holds up a wetted finger to test the breeze, then plants the totem firmly." },
+    },
+    spiritual = {
+      { "emote", "raises the air totem high and lets the wind catch it. \"Swift wind, bless our blades.\"" },
+      { "say", "Praise the wind, {pal}. It moves our arms faster than we could ever ask." },
+      { "emote", "bows to the gusting totem as the breeze lifts every cloak." },
+      { "say", "Windfury! The wind is generous today. Strike twice and give praise!", "TALKEX" },
     },
   },
 }
@@ -2341,6 +2667,14 @@ C.LINES.PALADIN = {
       { "say", "Blessings are like biscuits, {pal}: best fresh, best shared." },
       { "emote", "polishes a holy symbol on a sleeve." },
     },
+    spiritual = {
+      { "emote", "bows the head before giving any blessing. \"Every gift I give was given to me first.\"" },
+      { "say", "Might, Wisdom, Kings or Protection. Ask, {pal}, and be blessed.", "TALK" },
+      { "emote", "lifts both hands, and a warm glow gathers in them, ready to be given." },
+      { "say", "A blessing kept is a blessing wasted. I give them all away." },
+      { "emote", "touches the brow of each in the company. \"Blessed, all of you, by {spirits} and by me.\"", "NOD" },
+      { "say", "Even the humblest hands can give a blessing, {pal}. Mine are proof of it." },
+    },
   },
   redemption = {
     honorable = {
@@ -2410,6 +2744,17 @@ C.LINES.PALADIN = {
       { "emote", "smooths the coat on a fallen shape and waits for the light to settle." },
       { "say", "No rez in the fight, {pal}. Wait for the quiet, then I am yours." },
     },
+    spiritual = {
+      { "emote", "kneels by the fallen and prays aloud, and a golden glow answers. \"Come back, and be welcome.\"" },
+      { "say", "Redemption, {pal}. No one is beyond grace, not even the dead.", "TALK" },
+      { "emote", "lays both hands on the still body and bows the head in prayer." },
+      { "say", "Every soul is worth a prayer, {pal}. Rise, and be welcome." },
+      { "emote", "lifts the eyes as the fallen stir. \"Praise be. Up you get.\"", "NOD" },
+      { "say", "Rise, %t. Grace has called you back to us.", "TALK" },
+      { "emote", "kneels beside %t and prays until the glow takes hold. \"Return, {pal}.\"" },
+      { "say", "%t, accept the blessing. You are not finished yet." },
+      { "emote", "helps %t up and bows the head. \"Welcome back. Give praise.\"", "BOW" },
+    },
   },
   bubble = {
     honorable = {
@@ -2474,6 +2819,16 @@ C.LINES.PALADIN = {
       { "emote", "blows a kiss at a pursuing enemy through the golden dome. \"Better luck next time!\"", "LAUGH" },
       { "emote", "peers out through the glowing wall of the dome with a smug smile." },
     },
+    spiritual = {
+      { "emote", "folds both hands in prayer as a golden dome closes round. \"Kept. Truly kept.\"" },
+      { "say", "Divine Shield! Faith made solid, {pal}. Nothing gets through." },
+      { "emote", "kneels inside the golden bubble and gives praise while the enemy hammers at it." },
+      { "say", "They can strike all they like. I am busy praying in here.", "LAUGH" },
+      { "emote", "bows serenely within the glowing shield. \"Grace has walls, it seems.\"", "NOD" },
+      { "say", "A moment of safety is a gift, {pal}. I mean to spend it wisely, and possibly far away.", "TALK" },
+      { "emote", "sits inside the shield with palms together, smiling like a pilgrim at a shrine." },
+      { "say", "Blessed be the bubble, and blessed be my hearthstone." },
+    },
   },
   steed = {
     honorable = {
@@ -2537,6 +2892,16 @@ C.LINES.PALADIN = {
       { "say", "The Light gave me a horse. I asked for a cart. This will do.", "LAUGH" },
       { "emote", "strokes the mane, which glows faintly gold." },
     },
+    spiritual = {
+      { "emote", "bows the head and calls the steed with a prayer. \"Come, faithful one.\"" },
+      { "say", "My steed answers a prayer, {pal}, not a whistle. Blessed beast." },
+      { "emote", "lays a hand on the steed's neck and murmurs a blessing before mounting." },
+      { "say", "Ride with me, {pal}, and give praise for swift hooves!", "CHEER" },
+      { "emote", "mounts the summoned steed and lifts a hand to the sky in gratitude.", "NOD" },
+      { "say", "Every journey is better with a faithful companion beneath you.", "TALK" },
+      { "emote", "rides out with head held high, the steed's hooves ringing like temple bells." },
+      { "say", "Bless the road and bless the steed. Onward!" },
+    },
   },
   might = {
     honorable = {
@@ -2581,6 +2946,13 @@ C.LINES.PALADIN = {
       { "emote", "raises a fist and a golden glow wraps around the nearest warrior. \"Might for the mighty! And for the not-so-mighty.\"" },
       { "emote", "nods approvingly at a flexing arm. \"Stronger arms, {pal}! The Light has opinions about enemy faces.\"", "LAUGH" },
       { "emote", "thumps both fists together and watches a golden spark jump between them." },
+    },
+    spiritual = {
+      { "emote", "lays a hand on a fighter's arm with a prayer for strength. \"Strike hard, and strike for the righteous.\"" },
+      { "say", "Blessing of Might, {pal}. Strength is a gift; spend it well." },
+      { "emote", "lifts a fist to the sky, and a gleam of Might falls over the warriors." },
+      { "say", "Might upon you, %t! Fight with a grateful heart!", "TALKEX" },
+      { "emote", "grips the forearm of %t, and strength flows through. \"Blessed be your arm, {pal}.\"", "NOD" },
     },
   },
   wisdom = {
@@ -2627,6 +2999,13 @@ C.LINES.PALADIN = {
       { "emote", "taps a temple and nods toward a robed caster. \"A mind full of Light is a mind full of mana, {pal}. Sip slowly.\"" },
       { "emote", "sprinkles a pinch of blue light over the casters like salt." },
     },
+    spiritual = {
+      { "emote", "lays a hand on a caster's brow and murmurs a prayer for clear thought. \"May your well never run dry.\"" },
+      { "say", "Blessing of Wisdom, {pal}. A clear mind is a sacred thing." },
+      { "emote", "bows the head, and a soft glow of Wisdom settles over the healers." },
+      { "say", "Wisdom upon you, %t. Your mana returns; give praise for it.", "TALK" },
+      { "emote", "touches the brow of %t. \"Clear thoughts and a full well, {pal}.\"", "NOD" },
+    },
   },
   kings = {
     honorable = {
@@ -2672,6 +3051,13 @@ C.LINES.PALADIN = {
       { "emote", "straightens the shoulders like a proud herald. \"Strength, stamina, wits, all up. Kings does it all, {pal}. Try not to let it swell your head.\"", "LAUGH" },
       { "emote", "picks an invisible crown from the air and places it on an invisible head." },
     },
+    spiritual = {
+      { "emote", "raises both hands, and a regal glow settles over the company. \"Blessed, every part of you.\"" },
+      { "say", "Blessing of Kings, {pal}. A gift fit for the faithful." },
+      { "emote", "kneels a moment, then rises and spreads the blessing wide with open arms." },
+      { "say", "Kings upon you, %t. Stronger in every way, by grace.", "TALK" },
+      { "emote", "bows to %t as the blessing takes hold. \"Wear it with gratitude, {pal}.\"", "BOW" },
+    },
   },
   protection = {
     honorable = {
@@ -2716,6 +3102,13 @@ C.LINES.PALADIN = {
       { "emote", "shields the eyes as a blinding white sphere wraps around an endangered ally. \"Out of harm's way! Wait it out, {pal}.\"" },
       { "emote", "holds up a finger in warning. \"Physical harm cannot reach you now, {pal}. Magic is a separate conversation.\"" },
       { "emote", "gives the bubble a firm tap, like knocking on a hard-boiled egg." },
+    },
+    spiritual = {
+      { "emote", "throws out a hand, and a gleaming ward wraps the one in danger. \"No blade will touch you now!\"" },
+      { "say", "Blessing of Protection! Kept safe, by grace!", "TALKEX" },
+      { "emote", "prays aloud as the shield of Protection gleams over a faltering friend." },
+      { "say", "Protection on %t! Rest a moment, {pal}. You are kept.", "TALKEX" },
+      { "emote", "holds a hand toward %t until the danger passes. \"Safe now. Praise be.\"", "NOD" },
     },
   },
 }
@@ -2790,6 +3183,14 @@ C.LINES.HUNTER = {
       { "emote", "sniffs the air like a hound and nods. \"The wild is calling.\"" },
       { "emote", "crouches low and watches a distant bird until it flies off." },
     },
+    spiritual = {
+      { "emote", "bows the head to the spirits of the beasts before taking on an aspect. \"Lend me your gift.\"" },
+      { "say", "Every beast has a gift, {pal}, and every gift deserves praise.", "TALK" },
+      { "emote", "touches the earth, then the heart, and the beast's aspect settles over the shoulders." },
+      { "say", "The beasts share their spirit with the humble. I try to be humble." },
+      { "emote", "lifts the face to the wind and offers a word of gratitude to the wild.", "NOD" },
+      { "say", "Hawk, monkey, cheetah, pack or wild: each a blessing, each a teacher." },
+    },
   },
   revive = {
     honorable = {
@@ -2853,6 +3254,16 @@ C.LINES.HUNTER = {
       { "say", "Do not you dare leave me, you. I would be so bored without you.", "LAUGH" },
       { "emote", "wipes the eyes quickly and pretends it was dust. \"Dust. Only dust.\"", "LAUGH" },
       { "emote", "scratches a companion between the shoulders as it rises with a wag." },
+    },
+    spiritual = {
+      { "emote", "kneels beside the fallen companion and strokes its head with a prayer. \"Come back to me, faithful one.\"" },
+      { "say", "No beast who fought so bravely should stay down. Rise, my friend.", "TALK" },
+      { "emote", "lays both hands on the beast's flank and bows the head until it stirs." },
+      { "say", "Every loyal creature is a blessing, {pal}. This one is mine, and I want it back." },
+      { "emote", "scratches behind the companion's ears as it rises, and gives quiet praise.", "NOD" },
+      { "say", "It lives! Praise be, and an extra treat tonight!", "CHEER" },
+      { "emote", "presses the forehead to the beast's as it wakes. \"We are kept, you and I.\"" },
+      { "say", "May {spirits} keep my companion safer next time. I will try to as well." },
     },
   },
   huntersmark = {
@@ -2922,6 +3333,17 @@ C.LINES.HUNTER = {
       { "say", "%t! Fancy a game of tag? You are it.", "LAUGH" },
       { "emote", "flicks the wrist and a red mark sticks on the enemy like a bad hat. \"Mark up! Fire at will.\"" },
     },
+    spiritual = {
+      { "emote", "points at the prey and murmurs a short prayer for the hunt. \"Forgive me. You are marked.\"" },
+      { "say", "The prey is marked. May the hunt be swift and clean, {pal}.", "TALK" },
+      { "emote", "raises a hand over the target as the red mark appears. \"Seen, and judged.\"" },
+      { "say", "Every hunt begins with a prayer and ends in gratitude. This one has begun." },
+      { "emote", "lifts the eyes to the sky a moment before marking the foe.", "NOD" },
+      { "say", "%t is marked! Strike true, all of you!", "POINT" },
+      { "emote", "points a hand at %t, and the red mark burns above. \"Nothing hides from the hunt.\"" },
+      { "say", "%t, you are marked. I will pray for you afterwards." },
+      { "emote", "marks %t with a quick prayer. \"Swift and clean.\"", "POINT" },
+    },
   },
   feign = {
     honorable = {
@@ -2985,6 +3407,16 @@ C.LINES.HUNTER = {
       { "say", "Do not mind me, I am a statue. A very dead statue." },
       { "emote", "lies perfectly still while a beetle crawls across the nose." },
     },
+    spiritual = {
+      { "emote", "collapses with arms folded peacefully over the chest, like a saint at rest." },
+      { "say", "Pray for me! I am quite dead. Do not look too closely." },
+      { "emote", "drops flat and lies still, lips moving in what might be a prayer." },
+      { "say", "A moment of rest in the arms of {spirits}. Nothing more.", "TALK" },
+      { "emote", "lies perfectly still, then opens one eye and gives quiet praise that the enemy wandered off." },
+      { "say", "I have risen! It is a miracle! Praise be!", "LAUGH" },
+      { "emote", "sits up, brushes off the dust, and bows the head. \"Grace comes in many forms.\"" },
+      { "say", "Sometimes the bravest prayer is lying very, very still." },
+    },
   },
   hawk = {
     honorable = {
@@ -3026,6 +3458,12 @@ C.LINES.HUNTER = {
       { "say", "Aim true, aim true. That is the hawk's whole secret, {pal}.", "TALK" },
       { "emote", "spreads both arms like wings and swoops in a circle. \"Eeeee!\"", "LAUGH" },
       { "emote", "shades the eyes and scans the horizon, as sharp as a dive." },
+    },
+    spiritual = {
+      { "emote", "lifts the eyes to the sky and asks the hawk's blessing. \"Keen eyes, true aim.\"" },
+      { "say", "Bless the hawk, {pal}. It sees far and strikes true." },
+      { "emote", "draws the bow with a short prayer as the hawk's aspect sharpens the eye." },
+      { "say", "The hawk's eye is a gift. I will not waste a single arrow of it.", "TALK" },
     },
   },
   monkey = {
@@ -3069,6 +3507,12 @@ C.LINES.HUNTER = {
       { "emote", "cartwheels sideways out of the way of nothing in particular. \"Whoa! Was that a sword?\"" },
       { "emote", "swings from a low branch and lands lightly on the feet." },
     },
+    spiritual = {
+      { "emote", "bows to the monkey's spirit with a grin. \"Quick feet and a quicker heart, I pray.\"" },
+      { "say", "Bless the monkey! Nimble, cheeky, and never where the blade lands.", "LAUGH" },
+      { "emote", "ducks and weaves under the monkey's aspect, light as a prayer." },
+      { "say", "Even the monkey gives praise, {pal}. It just does it upside down." },
+    },
   },
   cheetah = {
     honorable = {
@@ -3110,6 +3554,12 @@ C.LINES.HUNTER = {
       { "say", "Faster than a rumour, quicker than a bill collector. That is the cheetah, {pal}.", "CHEER" },
       { "emote", "stops dead and looks back at the trail of dust. \"Wait, did I leave something behind? Yes, the dust.\"", "LAUGH" },
       { "emote", "stretches out low and flat, as sleek as a streak." },
+    },
+    spiritual = {
+      { "emote", "bows to the cheetah's spirit and takes off running. \"Swift feet, blessed feet!\"" },
+      { "say", "Bless the cheetah, {pal}. The land is wide and we are late." },
+      { "emote", "breathes a quick prayer for the road and dashes away on the cheetah's aspect." },
+      { "say", "Speed is a gift. So is caution. I have only asked for the first.", "TALK" },
     },
   },
   pack = {
@@ -3153,6 +3603,12 @@ C.LINES.HUNTER = {
       { "emote", "howls with the group, and for a moment every voice sounds like one. \"Awoooo!\"" },
       { "emote", "trots along at the back, counting heads and finding all of them." },
     },
+    spiritual = {
+      { "emote", "gathers the company and asks the pack's blessing for all. \"Together, swift and faithful.\"" },
+      { "say", "The pack runs as one, {pal}, and so do the faithful. Stay close!" },
+      { "emote", "lifts a hand to the whole group as the pack's aspect spreads among them." },
+      { "say", "Bless the pack! Run together, and do not get hit!", "CHEER" },
+    },
   },
   wild = {
     honorable = {
@@ -3194,6 +3650,12 @@ C.LINES.HUNTER = {
       { "say", "Green is the colour of safe, {pal}. Stand in the wild and let it carry you." },
       { "emote", "pats a tree trunk as if thanking an old companion. \"Thanks, old tree.\"", "THANK" },
       { "emote", "lets a few leaves fall into an open palm and tucks them in a pocket for luck." },
+    },
+    spiritual = {
+      { "emote", "kneels, touches the earth, and the wild's protection rises over the group. \"Kept by the wild.\"" },
+      { "say", "Aspect of the Wild, {pal}. Nature guards those who honor it." },
+      { "emote", "bows the head to the green world as the aspect settles over the company." },
+      { "say", "The wild is not cruel to those who give it praise. Today it shields us.", "TALK" },
     },
   },
 }
@@ -3272,6 +3734,16 @@ C.LINES.ROGUE = {
       { "emote", "slides a pick in, twists once, and a lid pops up with a soft click. \"Done. Whatever is inside is yours, I swear. Mostly.\"" },
       { "say", "%t, thanks for the box. I did not even rattle it. Well, once.", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "kneels before the lockbox like a pilgrim at a shrine and gets to work. \"Bless this lock.\"" },
+      { "say", "Lockboxes opened, and every one blessed on the way out. Tips go to the shrine, {pal}.", "TALK" },
+      { "emote", "murmurs a short prayer as the lock gives a satisfying click." },
+      { "say", "Every locked box is a test of patience. I pray for patience. I pray quickly." },
+      { "emote", "hands back the opened box with a bow. \"Open, and blessed.\"", "NOD" },
+      { "say", "Bring me your boxes, {pal}. No lock resists a steady hand and a steady faith." },
+      { "emote", "taps the lock three times, says a quick prayer, and slips the pick in." },
+      { "say", "Click! Praise be! What is inside is yours, {pal}.", "CHEER" },
+    },
   },
   stealth = {
     honorable = {
@@ -3333,6 +3805,16 @@ C.LINES.ROGUE = {
       { "say", "Nobody looks up, nobody looks behind, and nobody ever looks at me. Perfect." },
       { "emote", "peeks round a corner, ducks back, and gives a thumbs-up to no one." },
       { "emote", "presses a finger to the lips toward no one. \"Quiet as a mouse, sneaky as a cat, {pal}.\"" },
+    },
+    spiritual = {
+      { "emote", "bows the head in a short prayer and fades into the shadows." },
+      { "say", "Even in the dark, {spirits} can see me. I hope no one else can." },
+      { "emote", "slips from sight with palms pressed together. \"Unseen, but not alone.\"" },
+      { "say", "Every step in the dark is taken in faith, {pal}. Off I go.", "TALK" },
+      { "emote", "touches the heart, then melts away into the shadows.", "NOD" },
+      { "say", "Bless my soft feet and my quiet breath." },
+      { "emote", "fades into the gloom with a murmured blessing." },
+      { "say", "Pray for whoever is on the other side of these shadows." },
     },
   },
   sap = {
@@ -3403,6 +3885,17 @@ C.LINES.ROGUE = {
       { "emote", "dusts off the sap and tucks it back in the belt. \"Another job done.\"", "BOW" },
       { "emote", "winks at the snoring victim." },
     },
+    spiritual = {
+      { "emote", "slips up behind the foe and murmurs a quick prayer before the blow. \"Rest now.\"" },
+      { "say", "A gentle tap, a long nap. Forgive me, and sleep well." },
+      { "emote", "taps the enemy on the head, then lays them down softly. \"Peace be with you, for a while.\"" },
+      { "say", "Sapped, and prayed for. That is more mercy than most rogues offer.", "TALK" },
+      { "emote", "bows over the sleeping foe and steps quietly past.", "NOD" },
+      { "say", "Sleep well, %t. I will pray you wake in a better mood." },
+      { "emote", "saps %t with a quick, apologetic blow. \"Forgive me. Rest.\"" },
+      { "say", "%t is resting peacefully. Praise be.", "CHUCKLE" },
+      { "emote", "bows to the slumped form of %t. \"Rest easy, {pal}.\"", "BOW" },
+    },
   },
   vanish = {
     honorable = {
@@ -3464,6 +3957,16 @@ C.LINES.ROGUE = {
       { "say", "Now you see me. Now you do not. Mostly the second one, {pal}.", "LAUGH" },
       { "emote", "tips an invisible hat and fades into thin air." },
       { "emote", "whips the cloak across the face in a swirl. \"Vanish is a lovely spell, {pal}. Never lose an argument again, leave.\"" },
+    },
+    spiritual = {
+      { "emote", "vanishes in a puff of smoke with a quick prayer of gratitude." },
+      { "say", "Praise be for smoke and fast feet!" },
+      { "emote", "bows the head, and is gone. \"Kept safe.\"" },
+      { "say", "Every escape is an answered prayer, {pal}. I say a lot of them.", "TALK" },
+      { "emote", "disappears mid-fight, leaving behind only the faint echo of a blessing.", "NOD" },
+      { "say", "{Spirits} gave me a way out. I took it." },
+      { "emote", "throws down the smoke with a hurried prayer. \"Forgive me for leaving!\"" },
+      { "say", "I will pray for you from somewhere safer!" },
     },
   },
 }
@@ -3542,6 +4045,14 @@ C.LINES.WARRIOR = {
       { "say", "Loud is a skill, {pal}. I have practiced since before I could walk.", "FLEX" },
       { "emote", "shakes the dust off after the echo has died away." },
     },
+    spiritual = {
+      { "emote", "fills the lungs and lifts a war shout like a hymn of praise. \"Hear us!\"" },
+      { "say", "I pray loudly, {pal}, so {spirits} can hear me over the fighting.", "TALK" },
+      { "emote", "raises the weapon to the sky and bellows a blessing over the line." },
+      { "say", "Let {spirits} hear us from here!" },
+      { "emote", "takes a deep breath and gives praise at the top of the lungs.", "NOD" },
+      { "say", "Raise your voices, all of you! Faith is louder than fear!", "ROAR" },
+    },
   },
   stances = {
     honorable = {
@@ -3593,6 +4104,14 @@ C.LINES.WARRIOR = {
       { "emote", "takes a deep breath and settles the shoulders like a mountain. \"Discipline is a muscle, too.\"" },
       { "say", "Position is everything, {pal}. A well-placed boot is worth ten swings.", "TALK" },
       { "emote", "cracks the neck left and right, twice." },
+    },
+    spiritual = {
+      { "emote", "shifts into a new stance and bows the head briefly. \"Steady my feet.\"" },
+      { "say", "I give praise before every stance, {pal}. Steady feet are a gift.", "TALK" },
+      { "emote", "sets the feet and lifts the blade in salute to the sky." },
+      { "say", "Discipline is a kind of devotion. Ask any warrior." },
+      { "emote", "settles into a stance with eyes raised, a short prayer on the lips.", "NOD" },
+      { "say", "Balance, defense or fury. Bless whichever the moment needs." },
     },
   },
   aggro = {
@@ -3663,6 +4182,17 @@ C.LINES.WARRIOR = {
       { "emote", "stamps a foot hard on the earth, sending dust flying." },
       { "say", "Oi, hairy! Over here! The one with the hat.", "LAUGH" },
     },
+    spiritual = {
+      { "emote", "steps between the foe and a friend with a quick prayer. \"Here! Leave the faithful alone!\"" },
+      { "say", "Over here! You want a fight? Fight someone who is prayed for!", "TALKEX" },
+      { "emote", "bangs the shield and calls the beast's attention with a booming hymn." },
+      { "say", "No one falls on my watch. {Spirits} and I agree on that." },
+      { "emote", "plants both feet, eyes on the enemy, lips moving in prayer.", "NOD" },
+      { "say", "%t! Look at me! Leave the others be!", "POINT" },
+      { "emote", "slams the shield toward %t. \"Me! Over here, and repent!\"" },
+      { "say", "%t, your quarrel is with me now. Come and be judged.", "TALKEX" },
+      { "emote", "points at %t and roars a challenge. \"Face the faithful!\"", "POINT" },
+    },
   },
   charge = {
     honorable = {
@@ -3731,6 +4261,17 @@ C.LINES.WARRIOR = {
       { "say", "Do not blink, {pal}, or you will miss the start." },
       { "emote", "digs in a heel and launches forward like a stone from a catapult." },
     },
+    spiritual = {
+      { "emote", "shouts a short prayer and charges headlong. \"For {spirits}!\"" },
+      { "say", "Bless my feet and my blade! Charge!", "ROAR" },
+      { "emote", "lowers the shoulder and rushes in, a hymn on the lips." },
+      { "say", "Faith runs fast, {pal}! Try to keep up!" },
+      { "emote", "touches the brow in a swift blessing, then breaks into a sprint.", "NOD" },
+      { "say", "%t! Here I come, with a prayer and a blade!", "ROAR" },
+      { "emote", "charges at %t with a roar of praise. \"For {spirits}!\"" },
+      { "say", "%t, pray quickly. I am faster than you think!" },
+      { "emote", "thunders across the field toward %t. \"Judgment comes!\"", "ROAR" },
+    },
   },
   battleshout = {
     honorable = {
@@ -3771,6 +4312,12 @@ C.LINES.WARRIOR = {
       { "emote", "thumps the chest and the whole line stands taller. \"Ready? Ready!\"" },
       { "emote", "grins at the ranks. \"Hit harder, shout louder, that is the plan, {pal}.\"", "FLEX" },
       { "emote", "raises a fist and the others raise theirs." },
+    },
+    spiritual = {
+      { "emote", "roars a battle hymn, and every arm in the company grows stronger. \"Fight for the faithful!\"" },
+      { "say", "Battle Shout! Strength from {spirits}, for every one of you!", "ROAR" },
+      { "emote", "raises the weapon high and bellows a blessing over the whole line." },
+      { "say", "Be strong, be brave, and give praise when it is done!" },
     },
   },
   demoshout = {
@@ -3815,6 +4362,12 @@ C.LINES.WARRIOR = {
       { "say", "Did you hear that? That was the sound of their courage leaving.", "LAUGH" },
       { "emote", "mimes crying with two fists at the eyes." },
     },
+    spiritual = {
+      { "emote", "bellows at the enemy, a stern sermon in a single roar. \"Repent!\"" },
+      { "say", "Hear me, wicked ones! Your strength is leaving you!", "ROAR" },
+      { "emote", "roars so fiercely that the foes' arms sag, as if their own faith had failed them." },
+      { "say", "The wicked always lose heart in the end. I am only hurrying it along." },
+    },
   },
   intimidating = {
     honorable = {
@@ -3856,6 +4409,12 @@ C.LINES.WARRIOR = {
       { "say", "Feel your knees shaking? That is wisdom talking. Run." },
       { "emote", "roars the way a starving boar might, and nearby enemies scatter like pigeons. \"Hah! Pigeons!\"", "LAUGH" },
       { "emote", "grins at the empty space where the enemies had been." },
+    },
+    spiritual = {
+      { "emote", "lets out a terrible roar, and the enemies scatter like sinners at judgment. \"Flee, then!\"" },
+      { "say", "Run, all of you, and pray as you run!", "ROAR" },
+      { "emote", "bellows so loudly the earth shakes, and the foes break and flee." },
+      { "say", "Fear is the beginning of wisdom. You are all very wise now." },
     },
   },
   challenging = {
@@ -3899,6 +4458,12 @@ C.LINES.WARRIOR = {
       { "emote", "bangs a weapon on the armor and hops foot to foot. \"Look at me, look at me, look at me!\"" },
       { "emote", "spits on both hands and rubs them together." },
     },
+    spiritual = {
+      { "emote", "spreads both arms wide and roars at every foe in sight. \"All of you! Come to me, and leave the faithful be!\"" },
+      { "say", "Here! Every one of you! I am kept, and I am not afraid!", "ROAR" },
+      { "emote", "plants the feet and calls every enemy near with a single defiant roar." },
+      { "say", "Let them all come. {Spirits} will be with me." },
+    },
   },
   battlestance = {
     honorable = {
@@ -3940,6 +4505,12 @@ C.LINES.WARRIOR = {
       { "say", "Eyes up, feet apart, weapon out. Welcome to battle stance, {pal}.", "TALK" },
       { "emote", "gestures at the enemy with two fingers, inviting them closer. \"Come on, then, do not be shy.\"" },
       { "emote", "spins the weapon once, catches it neatly, and nods." },
+    },
+    spiritual = {
+      { "emote", "drops into a balanced stance and touches the blade to the brow. \"Ready, and blessed.\"" },
+      { "say", "Battle Stance. Feet firm, heart open, blade raised in praise." },
+      { "emote", "takes up the warrior's stance with a short prayer and a steady breath." },
+      { "say", "A balanced stance and a faithful heart. Let us begin.", "TALK" },
     },
   },
   defensivestance = {
@@ -3983,6 +4554,12 @@ C.LINES.WARRIOR = {
       { "emote", "taps the chest twice, then holds up a hand to stop an imaginary charge. \"Halt! That will be one coin.\"", "LAUGH" },
       { "emote", "leans into an imaginary blow and does not budge an inch." },
     },
+    spiritual = {
+      { "emote", "raises the shield and plants both feet. \"Behind me, all of you. I am kept, and so are you.\"" },
+      { "say", "Defensive Stance. I am a wall, {pal}, and every stone of it is a prayer." },
+      { "emote", "sets the shield and bows the head behind it. \"Hold fast.\"" },
+      { "say", "The faithful shelter those who cannot stand alone. That is why I stand here.", "TALK" },
+    },
   },
   berserkerstance = {
     honorable = {
@@ -4024,6 +4601,12 @@ C.LINES.WARRIOR = {
       { "say", "Red mist, red mist, everywhere red mist! Hold my drink!", "LAUGH" },
       { "emote", "froths slightly at the corners of the mouth, then wipes it politely away. \"Pardon me. Rage makes me drool.\"" },
       { "emote", "grits the teeth and shakes with the effort of not hitting something." },
+    },
+    spiritual = {
+      { "emote", "lets out a wild cry of praise and drops into a furious stance. \"Glory!\"" },
+      { "say", "Berserker Stance! Forgive me now, for I will not stop to ask later!", "ROAR" },
+      { "emote", "lifts the blade to the sky with blazing eyes, then lowers it toward the foe." },
+      { "say", "Fury, blessed and pointed in the right direction!" },
     },
   },
 }

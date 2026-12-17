@@ -26,6 +26,7 @@ V.VOICES = {
   { key = "cunning", name = "Cunning", art = "RpVoiceCunning" },
   { key = "grim", name = "Grim", art = "RpVoiceGrim" },
   { key = "jovial", name = "Jovial", art = "RpVoiceJovial" },
+  { key = "spiritual", name = "Spiritual", art = "RpVoiceMystic" }, -- local stand-in for the test runs only
 }
 -- A character who hasn't picked one speaks Jovial: the troll lines the addon first shipped, folded into it.
 V.DEFAULT = "jovial"
