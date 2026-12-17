@@ -28,3 +28,27 @@ by `tools/make-toxic-sound.mjs` (the Director's pick, 15 December 2026). All che
   (`tools/make-goat-bleat.mjs`), then tuned and scored by `tools/make-goat-sound.mjs`, candidate A (the Director's
   pick, 14 December 2026): a celesta twinkle in D major that the goat answers, landing on D4, with sparkle, as loud as the toxic sound. The
   music and sparkle are synthesized by that script.
+
+## The character panel's fonts (CharBody.ttf, CharHeading.ttf)
+
+Both under the SIL Open Font License 1.1, each licence beside it (`CharBody-OFL.txt`, `CharHeading-OFL.txt`). Taken
+from the fontsource packages' latin WOFF files and repacked as TrueType unchanged (only the file's wrapper and name
+differ; the font's own name and glyphs are the authors'). Checked 16 December 2026.
+
+- **CharBody.ttf:** Nunito SemiBold (600), "Copyright 2014 The Nunito Project Authors
+  (https://github.com/googlefonts/nunito)", from `@fontsource/nunito` 5.3.0, `nunito-latin-600-normal.woff`. The guild
+  website's body font.
+- **CharHeading.ttf:** Cinzel Bold (700), "Copyright 2020 The Cinzel Project Authors
+  (https://github.com/NDISCOVER/Cinzel)", from `@fontsource/cinzel` 5.3.1, `cinzel-latin-700-normal.woff`.
+
+## The character panel's textures (Char*.tga)
+
+`CharChevron`, `CharBadge`, `CharEmber`, `CharSnow`, `CharWisp` and `CharRunes` (its glyphs are our own, strokes on a
+grid from a seed, no real script's letters) are drawn by `tools/make-char-art.mjs`. The hero page also reuses the
+Force Favors moment's glow, rays, ring and twinkle (`Favor*.tga`, above).
+
+The race paintings (`CharLandTroll`, `CharLandOrc`, `CharLandTauren`, `CharLandForsaken`, `CharLandSkyborne`,
+`CharLandNeutral`; 512 x 512, 24-bit) are, for now, stand-ins drawn by `tools/make-char-art.mjs --stand-ins`: simple
+layered landscapes. The painted ones replace them under the same names and sizes, so the addon needs only a
+`/reload`: each wholly original (no Blizzard characters, logos, places or screenshots), made with GPT Image through
+the Codex plan; their prompts go here when they land.

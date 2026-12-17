@@ -1,10 +1,12 @@
 -- FantasyForce: the character panel (/ff char, a key binding, the FF window's button, or beside the game's own character
 -- window). Your gear by slot (its rarity colour, item level and enchant), a chevron on each slot Enchanting can enchant
 -- (amber when it has none; its tip: the best enchants on Forever today for your class and role, who in the guild can make
--- each, and Ask, which opens the Crafting tab's request wizard), your stats with your class's best at the top, and a
--- heroic portrait. Its data (enchants by slot and role, stats by class) is CharData.lua's, each line's source in
+-- each, and Request, which opens the Crafting tab's request wizard), your stats with your class's best at the top, and
+-- the hero page (your 3D model against your race's painting, in your spec's light and your RP voice's mood) with Hero
+-- View. Its data (enchants by slot and role, stats by class, the looks) is CharData.lua's, each line's source in
 -- docs/research/char-panel-data.md. Loaded after FantasyForce.lua, which hands it its pieces (ns.ff, ns.ffx).
--- Nothing of the game's is written, hooked or replaced: its character window is only read (shown or not).
+-- Nothing of the game's is written, hooked or replaced: its character window is only read (shown or not). Hero View
+-- alone hides UIParent and moves the camera, and puts both back.
 -- Plain Lua 5.1; API calls are guarded.
 
 local _, ns = ...

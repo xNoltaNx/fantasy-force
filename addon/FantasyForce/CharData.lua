@@ -173,7 +173,7 @@ D.ENCHANTS = {
 -- ------------------------------------------------------------------ stats --
 -- Forever's stats [M-ITEM] [WT-STATS]: one Hit and one Crit for melee, ranged and spells; Haste (faster attacks and casts),
 -- Expertise (in place of weapon skill) and Spell Piercing (in place of spell penetration) are new. Raid bosses are level
--- 63: 17% Hit for spells, 8% for attacks [M]. Stamina gives 15 health a point above 20 since the 1 December hotfix [WT-HF1].
+-- 63: 17% Hit for spells, 8% for attacks [M-CG]. Stamina gives 15 health a point above 20 since the 1 December hotfix [WT-HF1].
 D.STAT_NAMES = { str = "Strength", agi = "Agility", sta = "Stamina", int = "Intellect", spi = "Spirit", armor = "Armor",
   ap = "Attack Power", rap = "Ranged Attack Power", crit = "Crit", hit = "Hit", haste = "Haste", expertise = "Expertise",
   sp = "Spell Power", heal = "Healing", mp5 = "Mana regen", pierce = "Spell Piercing", defense = "Defense",
@@ -231,7 +231,7 @@ D.STAT_POOLS = {
 D.NO_MANA = { WARRIOR = true, ROGUE = true }
 D.MANA_STATS = { int = true, spi = true, mp5 = true, sp = true, heal = true, pierce = true }
 
--- Each class's best stats for a role, best first, from Forever guides [M] (Timesaver for Marksmanship [TS-MM]).
+-- Each class's best stats for a role, best first, from Forever guides [M-CG] (Timesaver for Marksmanship [TS-MM]).
 D.BEST_STATS = {
   MAGE = { caster = { "hit", "sp", "crit", "haste", "int", "spi" } },
   WARLOCK = { caster = { "hit", "sp", "pierce", "crit", "int", "haste" } },

@@ -135,6 +135,17 @@ Talk like your race, for fun. Off until you pick one; it's saved per character. 
 - The word lists are tables at the top of `Accent.lua`, easy to edit. Skyborne is new in Forever, so its accent (sky, wind and wings) is a placeholder until the race has a voice of its own.
 - If the game ever blocks the addon, one line says what it blocked and the accent line sends as typed; `/troll <message>` and the mail button still work.
 
+## Character panel
+
+Your character on one readable page, in its own clear fonts. Open it with `/ff char`, a key (Key Bindings > Fantasy Force > Character panel), the class icon in the window's header, or beside the game's character window: `/ff char auto on` (or the chest icon in the panel's header). Escape closes it.
+
+- **Gear:** each slot's item in its rarity's colour, its item level, and its enchant in green. Hover for the game's own tooltip; shift-click to link it.
+- **Enchants:** a chevron on each slot Enchanting can reach on Forever today (necklace, back, chest, wrists, hands, feet, weapons, shield or off-hand), amber with "No enchant" when one's missing. Hover it for the best enchants there for your class and role: what each gives, where its formula comes from, and who in the guild can make it; click to keep it open, then Request opens the Crafting tab's request with that enchant picked.
+- **Best stats:** your class's best stats for your role, numbered in order, each with its value and one plain line on what it does; then the others that count, and what does little for you, faded. A class with more than one role picks the role there; it starts on the one your spec and roles say.
+- **Hero page:** your character, full length, in 3D: drag to turn it (it turns back to face you), the wheel to come closer. Your race picks the landscape behind you, your spec (the talent tree with the most points) the light and effects, and your RP voice the mood and the line under your name. The small icon switches the pose (Ready, Casting, Battle roar, Idle), kept per character.
+- **Hero View** (the eye icon, out of a fight): the interface hides and the camera turns to face you, framed whole and turning slowly, and you salute, flex or roar for your pose. A click, Escape, moving or a fight brings everything back as it was (the camera comes back from the game's saved view 5, which Hero View uses).
+- Nothing of the game's is changed: its character window is only read (open or not).
+
 ## Names
 
 On WoW Forever characters have a first and a last name, and the guild roster, chat and whispers use both ("Azujin Rimetusk"). Everything the addon records and shares uses the full name: the saved file's characters, mains, roles, requests and banks, and what goes over the guild channel. The game's own name functions may give the first name alone, so the addon takes the full name from the first one that gives it, else from the guild roster (the online member with your first name, class and level), and remembers it per character; until it's known, nothing is shared. Records an older version kept under a first name alone move to the full name at login (yours) or when the roster comes (a guildmate's, when only one member has that first name). The site's import matches names case-insensitively, as full names.
@@ -251,5 +262,6 @@ To try the window without the game, `npm run addon-preview` (in the repo) builds
 - `/ff loot rare` records rare (blue) raid loot too; `/ff loot epic` returns to epic only.
 - `/ff minimap off|on` hides or shows the minimap button.
 - `/ff scale` puts the window back to its usual size (the grip in its bottom right corner scales it).
+- `/ff char` opens or closes the character panel; `/ff char auto on|off` opens it with the game's character window.
 - `/ff reset` clears everything recorded, and what guildmates shared. It asks first: press Confirm, or type `/ff reset` again within a minute.
 - `/accent` turns your accent on or off; `/accent status`, `/accent help`, `/accent <name>`, `/accent light|thick`, `/accent chat <type> on|off`, and `/troll ...`: see Accents above.
