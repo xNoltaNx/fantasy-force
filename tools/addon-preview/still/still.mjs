@@ -1,8 +1,9 @@
 // Draws the addon's window without a browser: its real Lua in the preview's pretend game (snap.mjs), drawn with
 // Pillow using the installed game's own textures and fonts (draw.py), plus a contact sheet. See ../README.md.
 //   node tools/addon-preview/still/still.mjs <repo or worktree> <out folder> [scene,scene... | all]
-//     [--python <python with Pillow>] [--game <the game's folder>] [--cache <art folder>] [--frame <window screenshot> | --plain]
-import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from 'node:fs';
+//     [--python <python with Pillow>] [--game <the game's folder>] [--cache <art folder>] [--icons <jpg icons folder>]
+//     [--frame <window screenshot> | --plain]
+import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,7 @@ const { values: opt, positionals } = parseArgs({
     python: { type: 'string', default: 'E:/Proofer/Proofer/backend/.venv/Scripts/python.exe' },
     game: { type: 'string', default: 'E:/Games/World of Warcraft' },
     cache: { type: 'string' },
+    icons: { type: 'string' },
     frame: { type: 'string' },
     plain: { type: 'boolean', default: false },
   },
@@ -69,7 +71,11 @@ function python(script, ...args) {
 const FONTS = ['Fonts\\FRIZQT__.TTF', 'Fonts\\ARIALN.TTF'];
 const noFonts = fetchArt(FONTS);
 const widthsFile = join(cache, noFonts.length ? 'widths-standin.json' : 'widths.json');
-if (noFonts.length || !existsSync(widthsFile)) python('widths.py', gameCache, widthsFile);
+// the addon's own fonts (Media/*.ttf) are measured too; a widths file without one of them is made again
+const mediaDir = join(root, 'addon', 'FantasyForce', 'Media');
+const ownFonts = readdirSync(mediaDir).filter((f) => /\.ttf$/i.test(f)).map((f) => f.toLowerCase());
+const stale = () => { const w = JSON.parse(readFileSync(widthsFile, 'utf8')); return ownFonts.some((f) => !w.media || !w.media[f]); };
+if (noFonts.length || !existsSync(widthsFile) || stale()) python('widths.py', gameCache, widthsFile, mediaDir);
 const results = snapScenes(root, names, JSON.parse(readFileSync(widthsFile, 'utf8')), out);
 let bad = 0;
 for (const { name, errors } of results) {
@@ -109,7 +115,7 @@ if (!existsSync(kept) && existsSync(SEED)) copyFileSync(SEED, kept);
 const frame = opt.plain ? null : opt.frame ? resolve(opt.frame) : existsSync(kept) ? kept : null;
 if (!opt.plain && !frame) console.log(`no window screenshot at ${kept}: the window's own frame is drawn plain`);
 
-const flags = ['--art', gameCache, '--media', join(root, 'addon', 'FantasyForce', 'Media'), '--icons', join(modules, '.cache', 'addon-preview-icons')];
+const flags = ['--art', gameCache, '--media', mediaDir, '--icons', resolve(opt.icons ?? join(modules, '.cache', 'addon-preview-icons'))];
 python('draw.py', out, names.join(','), ...flags, ...(frame ? ['--frame', frame] : []));
 python('sheet.py', join(out, 'sheet.png'), '4', '600', ...names.map((n) => join(out, `${n}.png`)));
 console.log(`${names.length} scenes, ${bad} with errors`);

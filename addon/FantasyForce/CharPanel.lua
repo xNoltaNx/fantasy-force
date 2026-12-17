@@ -407,11 +407,12 @@ end
 local MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
 local floor, sin, cos, pi, random = math.floor, math.sin, math.cos, math.pi, math.random
 C.W, C.H, C.TOP = 1010, 640, -62
-C.HERO_W, C.GEAR_W, C.ROW_H, C.TITLE_H = 392, 340, 30, 104
+C.HERO_W, C.GEAR_W, C.ROW_H, C.TITLE_H = 392, 330, 30, 118
 -- a reading page: charcoal, off-white text, one warm gold
 C.INK = {
   page = { 0.094, 0.098, 0.11, 1 }, well = { 0.063, 0.065, 0.074, 1 }, side = { 0.125, 0.13, 0.145, 1 },
   tip = { 0.11, 0.104, 0.097, 1 }, edge = { 0.62, 0.5, 0.26, 0.55 }, stripe = { 1, 1, 1, 0.035 },
+  row = { 0.12, 0.12, 0.13 }, -- the lightest a gear row gets (striped, under the mouse): rarity colours are lifted to read on it
   text = { 0.93, 0.9, 0.85 }, quiet = { 0.66, 0.64, 0.6 }, gold = { 1, 0.82, 0.45 }, amber = { 1, 0.64, 0.24 },
   green = { 0.36, 0.93, 0.46 },
 }
@@ -489,7 +490,7 @@ local function quality(q)
     local rr, gg, bb = try(GetItemQualityColor, q)
     if rr then r, g, b = rr, gg, bb end
   end
-  return ui.legible(r, g, b, C.INK.well)
+  return ui.legible(r, g, b, C.INK.row)
 end
 
 local function classColor(class)
@@ -520,6 +521,7 @@ function C.make()
   C.page = page
   local pageH = C.H + C.TOP - 6
   local statsX = C.HERO_W + C.GEAR_W + 16
+  C.statsX = statsX
   C.makeHeader(f)
   C.makeHero(page, 2, -2, C.HERO_W, pageH - 4)
   C.makeGear(page, C.HERO_W + 8, -2, C.GEAR_W, pageH - 4)
@@ -560,6 +562,9 @@ C.POSES = {
   { key = "idle", name = "Idle", anim = 0, icon = "Interface\\Icons\\Spell_Nature_Sleep", emote = "SALUTE" },
 }
 C.HERO = { facing = 0.45, pitch = -0.12, zoom = 1, minZoom = 0.78, maxZoom = 1.2 }
+-- how strong the added light is (rays, glow, bursts, particles): soft and subdued, never a glare (the Director, 17 Dec:
+-- "soft subdued heroic paintings not hyper hdr")
+C.SOFT = 0.6
 -- the game's stances by what's in the hands: a two-hander, a one-hander, nothing
 C.READY = { ["2h"] = 27, weapon = 26, none = 25 }
 
@@ -614,9 +619,14 @@ function C.makeHero(page, l, t, w, h)
   box.haze:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
   box.haze:SetHeight(bh * 0.55)
   local fx = ns.favorsFx and ns.favorsFx.MEDIA or MEDIA
+  -- everything drawn over the painting stays inside the box: what's on frames of its own is clipped where the game can
+  -- (SetClipsChildren), and the rays are cut to the box: their fan's centre a little below its top, as if the fan
+  -- were 1.5 times the box's width
+  try(box.SetClipsChildren, box, true)
   box.rays = tex(box, "BORDER", 0, fx .. "FavorRays", "ADD")
-  box.rays:SetSize(bw * 1.5, bw * 1.5)
-  box.rays:SetPoint("CENTER", box, "TOP", 0, -bh * 0.18)
+  box.rays:SetAllPoints(box)
+  local span = bw * 1.5
+  box.rays:SetTexCoord(0.5 - bw / 2 / span, 0.5 + bw / 2 / span, 0.5 - bh * 0.18 / span, 0.5 + bh * 0.82 / span)
   box.glow = tex(box, "BORDER", 1, fx .. "FavorGlow", "ADD")
   box.glow:SetSize(bw * 0.8, bh * 0.85)
   box.glow:SetPoint("CENTER", box, "CENTER", 0, 4)
@@ -652,7 +662,7 @@ function C.makeHero(page, l, t, w, h)
   box.mist = {}
   for i = 1, 2 do
     local m = tex(box.front, "ARTWORK", 0, MEDIA .. "CharWisp")
-    m:SetSize(bw * 0.9, 70)
+    m:SetSize(bw * 0.7, 70)
     box.mist[i] = m
   end
   local rim = x.newFrame("Frame", nil, box)
@@ -768,11 +778,11 @@ end
 
 -- The particles: each kind its texture, where it starts, how it moves (CharData's SPEC_LOOK names them).
 local KINDS = {
-  motes = { file = "FavorGlow", fx = true, add = true, size = { 5, 11 }, life = { 6, 10 }, from = "low", vy = { 7, 15 }, sway = 6 },
+  motes = { file = "FavorGlow", fx = true, add = true, size = { 4, 8 }, life = { 6, 10 }, from = "low", vy = { 7, 15 }, sway = 6 },
   sparks = { file = "FavorTwinkle", fx = true, add = true, size = { 8, 16 }, life = { 2.5, 4.5 }, from = "any", vy = { -2, 4 }, twinkle = true },
   embers = { file = "CharEmber", add = true, size = { 5, 10 }, life = { 2.5, 4.5 }, from = "feet", vy = { 22, 42 }, sway = 10, flicker = true },
   snow = { file = "CharSnow", add = true, size = { 5, 10 }, life = { 9, 14 }, from = "top", vy = { -24, -12 }, sway = 12 },
-  smoke = { file = "CharWisp", size = { 70, 130 }, life = { 8, 12 }, from = "feet", vy = { 5, 10 }, sway = 4, grow = 0.5, alpha = 0.3, dark = true },
+  smoke = { file = "CharWisp", size = { 60, 100 }, life = { 8, 12 }, from = "feet", vy = { 5, 10 }, sway = 4, grow = 0.4, alpha = 0.3, dark = true },
   wisps = { file = "CharWisp", add = true, size = { 26, 44 }, life = { 6, 9 }, from = "low", vy = { 4, 9 }, sway = 8, alpha = 0.35 },
 }
 
@@ -801,7 +811,7 @@ function C.spawn(kindKey, front)
   p.size = rand(k.size[1], k.size[2])
   p.vy = rand(k.vy[1], k.vy[2]) * (look.mood.speed or 1)
   p.phase = random() * pi * 2
-  if k.from == "top" then p.x, p.y = rand(-bw * 0.45, bw * 0.45), bh * 0.5
+  if k.from == "top" then p.x, p.y = rand(-bw * 0.42, bw * 0.42), bh * 0.46
   elseif k.from == "feet" then p.x, p.y = rand(-bw * 0.28, bw * 0.28), -bh * 0.42
   elseif k.from == "low" then p.x, p.y = rand(-bw * 0.42, bw * 0.42), rand(-bh * 0.48, 0)
   else p.x, p.y = rand(-bw * 0.42, bw * 0.42), rand(-bh * 0.4, bh * 0.4) end
@@ -838,13 +848,14 @@ function C.heroTick(elapsed)
   local mood = look.mood
   C.parts.clock = C.parts.clock + elapsed
   local clock = C.parts.clock
-  box.rays:SetRotation(clock * 0.03 * (mood.speed or 1))
+  -- the rays breathe slowly (they're cut to the box, so they don't turn)
+  box.rays:SetAlpha((C.raysAlpha or 0) * (0.8 + 0.2 * sin(clock * 0.35 * (mood.speed or 1))))
   if box.runes:IsShown() then box.runes:SetRotation(-clock * 0.12) end
   for i, mi in ipairs(box.mist) do
     if mi:IsShown() then
-      local dx = sin(clock * 0.07 * (mood.speed or 1) + i * 2.1) * C.boxW * 0.12
+      local dx = sin(clock * 0.07 * (mood.speed or 1) + i * 2.1) * C.boxW * 0.06
       mi:ClearAllPoints()
-      mi:SetPoint("CENTER", box, "BOTTOM", dx + (i == 1 and -30 or 30), 30 + i * 6)
+      mi:SetPoint("CENTER", box, "BOTTOM", dx + (i == 1 and -20 or 20), 30 + i * 6)
     end
   end
   if look.fx.burst or mood.bursts then
@@ -853,12 +864,12 @@ function C.heroTick(elapsed)
     if u <= 1 then
       local s = C.boxW * (0.3 + 0.7 * u)
       box.burst:SetSize(s, s)
-      box.burst:SetAlpha((1 - u) * 0.5 * (mood.bright or 1))
+      box.burst:SetAlpha((1 - u) * 0.5 * (mood.bright or 1) * C.SOFT)
       box.burst:Show()
     else box.burst:Hide() end
   else box.burst:Hide() end
   -- particles
-  local bright = mood.bright or 1
+  local bright = (mood.bright or 1) * (0.4 + C.SOFT)
   for _, p in ipairs(C.parts.list) do
     if p.on then
       p.age = p.age + elapsed
@@ -923,19 +934,19 @@ function C.drawHero()
   if n > 0 then parts[#parts + 1] = "item level " .. floor(ilvl / n + 0.5) end
   hero.glance:SetText(table.concat(parts, "  \194\183  "))
   -- the painting, cropped to the box, and over it the spec's grade and the painting's haze
+  -- the file holds the picture already cut to the box's shape (392 x 450), squeezed into 512 x 512 (Media/SOURCES.md)
   box.art:SetTexture(MEDIA .. art.file)
-  local aspect = C.boxW / C.boxH
-  local cut = (1 - aspect) / 2
-  box.art:SetTexCoord(cut, 1 - cut, 0, 1)
+  box.art:SetTexCoord(0, 1, 0, 1)
   local g = fx.grade or { 0, 0, 0, 0 }
   box.grade:SetVertexColor(g[1], g[2], g[3], (g[4] or 0.15) * (mood.grade or 1))
   local fog = art.fog
   box.haze:SetVertexColor(fog[1], fog[2], fog[3], 0.35)
   local rim = mood.rim or fx.tint
   box.rays:SetVertexColor(fx.raysTint and fx.raysTint[1] or rim[1], fx.raysTint and fx.raysTint[2] or rim[2], fx.raysTint and fx.raysTint[3] or rim[3])
-  box.rays:SetAlpha(math.min(1, (fx.rays or 0.2) * (mood.rays or 1)))
+  C.raysAlpha = math.min(1, (fx.rays or 0.2) * (mood.rays or 1) * C.SOFT)
+  box.rays:SetAlpha(C.raysAlpha)
   box.glow:SetVertexColor(rim[1], rim[2], rim[3])
-  box.glow:SetAlpha(math.min(1, (fx.glow or 0.35) * (C.pose().glow or 1) * (mood.bright or 1)))
+  box.glow:SetAlpha(math.min(1, (fx.glow or 0.35) * (C.pose().glow or 1) * (mood.bright or 1) * C.SOFT))
   box.burst:SetVertexColor(fx.tint[1], fx.tint[2], fx.tint[3])
   if fx.runes or mood.runes then
     box.runes:SetVertexColor(fx.tint[1], fx.tint[2], fx.tint[3])
@@ -1109,7 +1120,7 @@ end
 -- -------------------------------------------------------------- the chevron --
 -- The tip by a slot's chevron: the best enchants for your class and role there, what each gives, where its formula
 -- comes from, who in the guild can make it, and Request. Hovering shows it; a click keeps it open (for Request).
-C.TIP_W = 300
+C.TIP_W = 250 -- the stats column's width, less a margin: the tip lies over it
 function C.makeTip(f)
   local p = x.newFrame("Frame", "FantasyForceCharTip", f)
   p:SetSize(C.TIP_W, 200)
@@ -1140,12 +1151,14 @@ local function tipEntry(p, i)
   if e then return e end
   e = {}
   e.name = C.text(p, "body", 13, C.INK.text)
+  e.name:SetWidth(C.TIP_W - 24 - 84) -- clear of Request beside it
+  try(e.name.SetWordWrap, e.name, false)
   e.effect = C.text(p, "body", 12, C.INK.green)
   e.source = C.text(p, "body", 11, C.INK.quiet)
   e.source:SetWidth(C.TIP_W - 24)
   try(e.source.SetSpacing, e.source, 2)
   e.who = C.text(p, "body", 11, C.INK.text)
-  e.who:SetWidth(C.TIP_W - 24 - 84)
+  e.who:SetWidth(C.TIP_W - 24)
   e.ask = ui.button(p, 0, 0, 76, "Request", function() if e.data then C.requestEnchant(e.data) end end,
     "Ask the guild's enchanters for it: the Crafting tab's request, with this enchant picked.")
   if e.ask then e.ask:SetHeight(20) end
@@ -1182,7 +1195,9 @@ function C.showTip(row, pin)
     w.name:SetText((e.new and "|cffffd173New|r  " or "") .. e.name)
     w.effect:ClearAllPoints()
     w.effect:SetPoint("TOPLEFT", w.name, "BOTTOMLEFT", 0, -2)
-    w.effect:SetText(e.effect .. (e.note and ("  |cffa8a399" .. e.note .. "|r") or ""))
+    -- a note says who it's best for: shown to that role only
+    local note = e.note and e.roles and e.roles[role] == 1 and e.note
+    w.effect:SetText(e.effect .. (note and ("  |cffa8a399" .. note .. "|r") or ""))
     w.source:ClearAllPoints()
     w.source:SetPoint("TOPLEFT", w.effect, "BOTTOMLEFT", 0, -3)
     w.source:SetText(e.source)
@@ -1215,12 +1230,13 @@ function C.showTip(row, pin)
   end
   p:SetHeight(-y + 4)
   if p.close then if pin then p.close:Show() else p.close:Hide() end end
+  -- over the stats column, level with the row (lower when it would run past the panel's foot), so the chevron and
+  -- the row stay in sight
+  local fTop, fBottom = num(try(C.frame.GetTop, C.frame), 0), num(try(C.frame.GetBottom, C.frame), 0)
+  local off = math.min(0, num(try(row.GetTop, row), fTop) + 8 - fTop)
+  off = math.max(off, (fBottom - fTop) + 10 - y + 4)
   p:ClearAllPoints()
-  p:SetPoint("TOPLEFT", row.chevron, "TOPRIGHT", 6, 8)
-  if (num(try(row.GetBottom, row), 400) - num(try(C.frame.GetBottom, C.frame), 0)) < -y then
-    p:ClearAllPoints()
-    p:SetPoint("BOTTOMLEFT", row.chevron, "BOTTOMRIGHT", 6, -8)
-  end
+  p:SetPoint("TOPLEFT", C.frame, "TOPLEFT", 6 + (C.statsX or C.HERO_W + C.GEAR_W + 16) + 4, off)
   p:Show()
 end
 
@@ -1341,14 +1357,16 @@ function C.drawStats()
     r.value:SetPoint("TOPRIGHT", s, "TOPRIGHT", -10, y - 1)
     r.value:SetFontObject(C.font("body", ranked and 13 or 12))
     r.value:SetText(row.value or "")
+    -- a ranked stat says what it does under it; the others are one line each, name and value
     r.line:ClearAllPoints()
     r.line:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
-    r.line:SetText(row.line)
-    local a = faded and 0.75 or 1
+    r.line:SetText(ranked and row.line or "")
+    local a = faded and 0.8 or 1
     for _, fs in ipairs({ r.name, r.value, r.line }) do fs:SetAlpha(a) fs:Show() end
     if ranked then r.value:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
     else r.value:SetTextColor(C.INK.text[1], C.INK.text[2], C.INK.text[3]) end
-    y = y - (ranked and 16 or 15) - num(try(r.line.GetStringHeight, r.line), 13) - (ranked and 8 or 6)
+    if ranked then y = y - 16 - num(try(r.line.GetStringHeight, r.line), 13) - 8
+    else y = y - 19 end
   end
   head("Your best, in order")
   for _, row in ipairs(st.best) do put(row, true) end
@@ -1365,7 +1383,7 @@ function C.drawStats()
   -- what does little: one faded line
   if #st.little > 0 then
     y = y - 4
-    head("Little use to a " .. (spec and (spec .. " ") or "") .. className)
+    head("Little use to you")
     local parts = {}
     for _, row in ipairs(st.little) do parts[#parts + 1] = row.name .. (row.value and (" " .. row.value) or "") end
     if not s.little then

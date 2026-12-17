@@ -48,6 +48,54 @@ const GUILDFAVORS = `
   end
   F.changed()
 `;
+// The character panel's player: a level 60 Troll mage in Forever's dungeon sets and Onyxia's ring, the bracers and the
+// staff without an enchant; a guild enchanter who can make the bracers' best; then a class, spec (talent points), race
+// and RP voice of the scene's own. The panel opens on it, its particles moving a few seconds.
+const charSetup = (cls, clsName, race, talents, voice, stats) => `
+  local o = client.opts
+  local I = "Interface\\\\Icons\\\\"
+  local items = { [16686] = { "Magister's Crown", 3, 61, "INVTYPE_HEAD", "inv_helmet_70" },
+    [17109] = { "Choker of Enlightenment", 4, 66, "INVTYPE_NECK", "inv_jewelry_necklace_09" },
+    [16689] = { "Magister's Mantle", 3, 59, "INVTYPE_SHOULDER", "inv_shoulder_23" },
+    [17078] = { "Sapphiron Drape", 4, 63, "INVTYPE_CLOAK", "inv_misc_cape_16" },
+    [14152] = { "Robe of the Archmage", 4, 62, "INVTYPE_ROBE", "inv_chest_cloth_25" },
+    [16683] = { "Magister's Bindings", 3, 57, "INVTYPE_WRIST", "inv_bracer_07" },
+    [16684] = { "Magister's Gloves", 3, 59, "INVTYPE_HAND", "inv_gauntlets_14" },
+    [16685] = { "Magister's Belt", 3, 58, "INVTYPE_WAIST", "inv_belt_10" },
+    [16687] = { "Magister's Leggings", 3, 60, "INVTYPE_LEGS", "inv_pants_08" },
+    [16682] = { "Magister's Boots", 3, 59, "INVTYPE_FEET", "inv_boots_07" },
+    [18406] = { "Dragonslayer's Signet", 4, 74, "INVTYPE_FINGER", "inv_jewelry_ring_27" },
+    [13001] = { "Maiden's Circle", 3, 63, "INVTYPE_FINGER", "inv_jewelry_ring_15" },
+    [12930] = { "Briarwood Reed", 3, 65, "INVTYPE_TRINKET", "inv_misc_root_01" },
+    [13968] = { "Eye of the Beast", 3, 62, "INVTYPE_TRINKET", "inv_misc_eye_01" },
+    [18534] = { "Rod of the Ogre Magi", 3, 62, "INVTYPE_2HWEAPON", "inv_staff_08" },
+    [13938] = { "Bonecreeper Stylus", 3, 61, "INVTYPE_RANGED", "inv_wand_07" } }
+  for id, it in pairs(items) do o.items[id] = { name = it[1], quality = it[2], ilvl = it[3], equip = it[4], icon = I .. it[5] } end
+  o.equipped = { [1] = { 16686 }, [2] = { 17109, 7501 }, [3] = { 16689 }, [15] = { 17078, 1888 }, [5] = { 14152, 1891 },
+    [9] = { 16683 }, [10] = { 16684, 931 }, [6] = { 16685 }, [7] = { 16687 }, [8] = { 16682, 929 },
+    [11] = { 18406 }, [12] = { 13001 }, [13] = { 12930 }, [14] = { 13968 }, [16] = { 18534 }, [18] = { 13938 } }
+  o.enchantLines = { [7501] = "+6 Spell Power" }
+  o.class, o.className, o.talents = "${cls}", "${clsName}", { ${talents} }
+  o.stats = { ${stats} }
+  client.env.GetHaste = function() return o.stats.haste or 0 end
+  client.env.UnitRace = function() return "${race}", "${race}" end
+  client.env.FantasyForceCharDB = client.env.FantasyForceCharDB or {}
+  client.env.FantasyForceCharDB.rpVoice = ${voice ? `{ voice = "${voice}" }` : 'nil'}
+  client.db().shared.crafters["Pip Ashwhistle"] = { class = "PRIEST", updated = now,
+    professions = { Enchanting = { skill = 300, recipes = { { id = 1220624 }, { id = 13948 }, { id = 1219580 }, { id = 1248636 } } } } }
+  ui.crafts = nil
+  local C = client.ns.char
+  C.refresh()
+  for _ = 1, 40 do Fake.update(client, 0.1) end
+`;
+const MAGE = charSetup('MAGE', 'Mage', 'Troll', '31, 0, 20', 'mystic',
+  'str = 40, agi = 45, sta = 180, int = 296, spi = 150, armor = 920, sp = 236, heal = 60, crit = 6, spellCrit = 9.5, hit = 3, spellHit = 6, mp5 = 10, haste = 1, health = 4210, mana = 6890');
+const DRUID = charSetup('DRUID', 'Druid', 'Tauren', '11, 0, 40', 'honorable',
+  'str = 70, agi = 50, sta = 210, int = 260, spi = 240, armor = 1400, sp = 120, heal = 610, crit = 4, spellCrit = 8, mp5 = 42, haste = 1, health = 4800, mana = 6200');
+const PRIEST = charSetup('PRIEST', 'Priest', 'Scourge', '13, 0, 38', 'grim',
+  'str = 30, agi = 40, sta = 190, int = 270, spi = 210, armor = 800, sp = 340, heal = 120, crit = 5, spellCrit = 8, hit = 4, spellHit = 9, mp5 = 12, haste = 1, health = 4300, mana = 6500');
+const CHAR = 'client.env.FantasyForceCharPanel';
+
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -85,4 +133,13 @@ export const SCENES = {
   chronicle: ['/ff bank', DEEDS + 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   'chronicle-empty': ['/ff bank', 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   mail: ['/ff bank', 'panel.frame:Hide() P.mail(true)', 'T.mailPanel'],
+  // the character panel: a Troll Arcane mage (Mystic voice), two enchants missing; then a chevron's tip kept open;
+  // a Tauren Restoration druid's (Honorable) and a Forsaken Shadow priest's (Grim) stats and hero pages
+  char: ['/ff char', MAGE, CHAR],
+  'char-tip': ['/ff char', MAGE + `for _, r in ipairs(C.gearView.rows) do if r.data.key == "wrist" then Fake.click(client, r.chevron) end end`, CHAR],
+  'char-druid': ['/ff char', DRUID, CHAR],
+  'char-priest': ['/ff char', PRIEST, CHAR],
+  'char-hero-mage': ['/ff char', MAGE, 'client.ns.char.hero'],
+  'char-hero-druid': ['/ff char', DRUID + 'C.heroState().pose = "casting" C.refresh()', 'client.ns.char.hero'],
+  'char-hero-priest': ['/ff char', PRIEST, 'client.ns.char.hero'],
 };

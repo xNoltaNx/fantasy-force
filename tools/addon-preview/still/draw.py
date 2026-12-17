@@ -8,7 +8,7 @@ import math
 import os
 import re
 
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 args = argparse.ArgumentParser()
 for a in ("folder", "names"):
@@ -156,11 +156,25 @@ _fonts = {}
 
 
 def pil_font(chat, size):
+    """The game's font (chat: Arial Narrow, else Friz Quadrata), or a font the addon ships (chat: its file name)."""
     k = (chat, size)
     if k not in _fonts:
-        p = os.path.join(ARGS.art, "fonts", "arialn.ttf" if chat else "frizqt__.ttf")
+        if isinstance(chat, str):
+            p = os.path.join(ARGS.media, chat)
+        else:
+            p = os.path.join(ARGS.art, "fonts", "arialn.ttf" if chat else "frizqt__.ttf")
         _fonts[k] = ImageFont.truetype(p if os.path.exists(p) else r"C:\Windows\Fonts\arial.ttf", size)
     return _fonts[k]
+
+
+def own_font(n):
+    """A text's font the addon ships (SetFont): its file name in the addon's Media, and its size; None for the game's."""
+    ff = n.get("ff")
+    if not ff:
+        return None
+    name = re.split(r"[\\/]", str(ff))[-1]
+    found = next((f for f in os.listdir(ARGS.media) if f.lower() == name.lower()), None)
+    return (found, n.get("fz") or 12) if found and found.lower() in WIDTHS.get("media", {}) else None
 
 
 def runs(text, base):
@@ -202,6 +216,10 @@ def text_lines(n):
     base = tuple(round(v * 255) for v in n["c"][:3]) if n.get("c") else hexrgb(color)
     fw = 1.0 if chat else WIDE
     table = WIDTHS["chat" if chat else "friz"]
+    own = own_font(n)
+    if own:  # measured as snap.mjs measured it, drawn in that font
+        chat, size, fw = own[0], own[1], 1.0
+        table = WIDTHS["media"][own[0].lower()]
     cw = lambda ch: table.get(str(ord(ch)), table["63"]) * size / 100 * fw
     gsize = lambda g: float((g[0][1:].split(":") + ["", "", ""])[2] or (g[0][1:].split(":") + ["", ""])[1] or size)
     width = lambda gs: sum(gsize(g) if g[0].startswith("\t") else cw(g[0]) for g in gs)
@@ -366,7 +384,13 @@ def draw_texture(n):
     if tex is None:
         return
     if n.get("gr"):
-        paste(gradient(w, h, n["gr"]), x, y, a)
+        g = gradient(w, h, n["gr"])
+        if n.get("vc"):  # the game multiplies a gradient by the texture's colour too
+            vc = n["vc"]
+            al = g.getchannel("A")
+            g = ImageChops.multiply(g, Image.new("RGBA", g.size, tuple(round(v * 255) for v in vc[:3]) + (255,)))
+            g.putalpha(al.point(lambda v: int(v * (vc[3] if len(vc) > 3 else 1))))
+        paste(g, x, y, a)
         return
     im = stock("interface\\icons\\inv_misc_questionmark" if isinstance(tex, (int, float)) else tex)
     if im is None:
@@ -380,6 +404,8 @@ def draw_texture(n):
         if tc[3] < tc[2]:
             im = im.transpose(Image.FLIP_TOP_BOTTOM)
     im = im.resize((w, h), Image.LANCZOS)
+    if n.get("rot"):  # SetRotation: turned about its centre, counter-clockwise
+        im = im.rotate(math.degrees(n["rot"]), resample=Image.BICUBIC)
     if n.get("ds"):
         al = im.getchannel("A")
         im = im.convert("L").convert("RGBA")
@@ -397,12 +423,75 @@ def draw_texture(n):
     paste(im, x, y, a)
 
 
+def draw_model(n):
+    """A 3D model frame: only the game draws the character, so a stand-in figure full length in its box (a robed caster
+    with a staff, feet near the box's foot), lit as the frame's light says: its key light on the front, the all-round
+    colour as a rim. The casting pose (animation 52) raises the free hand, glowing softly."""
+    m = n["mdl"]
+    b = box(n)
+    x0, y0, x1, y1 = b
+    w, h = int(round(x1 - x0)), int(round(y1 - y0))
+    if w <= 0 or h <= 0:
+        return
+    key = tuple(m.get("key") or (1, 0.88, 0.7))
+    amb = tuple(m.get("amb") or (0.7, 0.7, 0.9))
+    fh = h * 0.84  # the figure's height; its feet 14 px above the frame's foot
+    cx, top = w * 0.5, h - 14 * S - fh
+    P = lambda px, py: (cx + px * fh, top + py * fh)
+    mask = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(mask)
+    casting = m.get("anim") == 52
+    poly = lambda pts: d.polygon([P(*p) for p in pts], fill=255)
+    ell = lambda px, py, rx, ry: d.ellipse([P(px - rx, py - ry), P(px + rx, py + ry)], fill=255)
+    line = lambda pts, wd: d.line([P(*p) for p in pts], fill=255, width=max(1, int(wd * fh)), joint="curve")
+    poly([(-0.12, 0.17), (0.12, 0.17), (0.2, 0.95), (0.02, 0.985), (-0.21, 0.96)])  # the cloak behind
+    ell(0, 0.075, 0.04, 0.05)  # the head
+    poly([(-0.055, 0.1), (0, -0.01), (0.055, 0.1)])  # the hood's peak
+    ell(-0.105, 0.17, 0.065, 0.04)  # the shoulders
+    ell(0.105, 0.17, 0.065, 0.04)
+    poly([(-0.11, 0.16), (0.11, 0.16), (0.075, 0.42), (-0.075, 0.42)])  # the chest
+    poly([(-0.075, 0.41), (0.075, 0.41), (0.15, 0.95), (0.07, 0.975), (-0.07, 0.975), (-0.15, 0.95)])  # the robe
+    ell(-0.06, 0.978, 0.04, 0.014)  # the feet, a little apart
+    ell(0.07, 0.978, 0.04, 0.014)
+    line([(-0.12, 0.18), (-0.16, 0.33), (-0.19, 0.5)], 0.042)  # the staff arm
+    line([(-0.2, 0.025), (-0.185, 0.99)], 0.014)  # the staff
+    ell(-0.2, 0.025, 0.022, 0.022)
+    hand = (0.25, 0.12) if casting else (0.22, 0.47)
+    line([(0.12, 0.18), (0.2, 0.28 if casting else 0.33), hand], 0.042)  # the free arm
+    # light: lit from behind, so the body is near black; a thin warm edge on the key light's side (left, low in front)
+    # and a thin rim in the spec's colour on the far side
+    k = max(1, int(fh * 0.012))
+    rim = ImageChops.subtract(mask, ImageChops.offset(mask, -k, k)).filter(ImageFilter.GaussianBlur(k * 0.5))
+    lit = ImageChops.subtract(mask, ImageChops.offset(mask, k, -k)).filter(ImageFilter.GaussianBlur(k * 0.8))
+    fig = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    body = tuple(round(v * 255 * 0.05 + 12) for v in amb)
+    fig.paste(Image.new("RGBA", (w, h), body + (255,)), (0, 0), mask)
+    warm = Image.new("RGBA", (w, h), tuple(round(v * 255) for v in key) + (255,))
+    fig = Image.composite(Image.blend(fig, warm, 0.45), fig, lit.point(lambda v: int(v * 0.8)))
+    cool = Image.new("RGBA", (w, h), tuple(round(v * 255) for v in amb) + (255,))
+    fig = Image.composite(Image.blend(fig, cool, 0.7), fig, rim)
+    fig.putalpha(mask)
+    paste(fig, x0, y0, n.get("a", 1))
+    if casting:  # a soft light in the raised hand
+        g = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        hx, hy = P(*hand)
+        r = fh * 0.05
+        for i in range(10, 0, -1):
+            rr = r * i / 4
+            ImageDraw.Draw(g).ellipse([hx - rr, hy - rr, hx + rr, hy + rr],
+                                      fill=tuple(round(v * 255) for v in amb) + (int(14 + 6 * (10 - i)),))
+        g = g.filter(ImageFilter.GaussianBlur(r * 0.6))
+        paste(g, x0, y0, 0.8)
+
+
 def draw(snap, texts=True):
     """A snapshot, drawn; texts=False leaves them out (for the contrast check)."""
     global img
     img = Image.new("RGBA", (int(SW * S), int(SH * S)), (30, 22, 18, 255))
     for n in snap["nodes"]:
-        if n["t"] == "F":
+        if n["t"] == "F" and n.get("mdl"):
+            draw_model(n)
+        elif n["t"] == "F":
             draw_frame(n)
         elif n["t"] == "T":
             draw_texture(n)

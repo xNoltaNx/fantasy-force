@@ -126,8 +126,13 @@ const RUNES = paint(256, 256, (nx, ny) => {
 
 // ---- the race paintings' stand-ins: sky, then ridges back to front, each lost into the fog with distance
 // ridge(nx) -> the ridge's top (0 top .. 1 bottom); a layer is { top, color(nx, ny), fog (0..1) }
+// A painting's file holds the picture cut to the hero page's box (392 x 450: CharPanel.lua's HERO_W by its height
+// under the title) squeezed into 512 x 512, so the panel shows it whole and in proportion. The scenes below are drawn
+// on a square; the file takes the middle of it, the box's width.
+const HERO_ASPECT = 392 / 450;
 function land({ sky, layers, extra, fog, seed }) {
-  return paint(512, 512, (nx, ny) => {
+  return paint(512, 512, (px, ny) => {
+    const nx = 0.5 + (px - 0.5) * HERO_ASPECT;
     let c = sky(nx, ny);
     for (const L of layers) {
       const top = L.top(nx);

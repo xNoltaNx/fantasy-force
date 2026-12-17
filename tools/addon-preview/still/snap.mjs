@@ -38,9 +38,16 @@ const FONTS = {
 const WIDE = 1.05; // the game spaces letters on whole pixels: 1.05 times the font's widths on a real screenshot
 
 function measurer(widths) {
-  const fontOf = (name) => FONTS[name] || FONTS.GameFontNormal;
+  // a font the addon ships, as fakegame names one set with SetFont: "@<its path>|<size>" (widths.py's "media" tables)
+  const own = (name) => {
+    const m = /^@(.*)\|(\d+(?:\.\d+)?)$/.exec(String(name));
+    const table = m && widths.media && widths.media[m[1].split(/[\\/]/).pop().toLowerCase()];
+    return table ? { size: +m[2], table } : null;
+  };
+  const fontOf = (name) => { const o = own(name); return o ? [o.size, true] : FONTS[name] || FONTS.GameFontNormal; };
   const textWidth = (s, font) => {
-    const [size, chat] = fontOf(font), table = widths[chat ? 'chat' : 'friz'];
+    const o = own(font);
+    const [size, chat] = fontOf(font), table = o ? o.table : widths[chat ? 'chat' : 'friz'];
     let w = 0;
     for (const ch of s) w += table[ch.codePointAt(0)] ?? table[63] ?? 50;
     return (w * size * (chat ? 1 : WIDE)) / 100;
