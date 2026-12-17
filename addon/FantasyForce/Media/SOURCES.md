@@ -49,6 +49,7 @@ Force Favors moment's glow, rays, ring and twinkle (`Favor*.tga`, above).
 
 The race paintings (`CharLandTroll`, `CharLandOrc`, `CharLandTauren`, `CharLandForsaken`, `CharLandSkyborne`,
 `CharLandNeutral`; 512 x 512, 24-bit) are, for now, stand-ins drawn by `tools/make-char-art.mjs --stand-ins`: simple
-layered landscapes. The painted ones replace them under the same names and sizes, so the addon needs only a
-`/reload`: each wholly original (no Blizzard characters, logos, places or screenshots), made with GPT Image through
-the Codex plan; their prompts go here when they land.
+layered landscapes. Each file holds its picture cut to the hero page's art box (392 x 450) and squeezed into
+512 x 512, so the panel shows it whole and in proportion. The painted ones replace them under the same names
+(`python tools/char-painting.py <painting.png> <Race>` cuts and squeezes one), so the addon needs only a `/reload`:
+each wholly original (no Blizzard characters, logos or screenshots); their source and prompts go here when they land.
