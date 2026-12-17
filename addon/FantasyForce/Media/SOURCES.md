@@ -9,14 +9,31 @@ and its open and close sounds are the game's own icons and stock sounds, named b
 ## The voice wizard's pictures (RpCard*.tga, RpVoice*.tga)
 
 Sixteen cards (`RpCard<Key>.tga`, the wizard's questions) and seven portraits (`RpVoice<Name>.tga`, one per voice), 256x256,
-24-bit, written by `tools/make-rp-wizard-art.mjs`. **Stand-ins for now** (a dusk gradient and a glow in each picture's own
-colour, painted by that script, ours). The paintings come once their style is settled (16 Dec: the Director is trying
-an upscaled look in the game's own colours), from Proofer's image tool on a plan (the generator's own original work,
-ours to ship); `node tools/make-rp-wizard-art.mjs --from <dir>` then cuts each to the wizard's shape (a card 3:4, a
-portrait square) and scales it over its stand-in, so they swap in with a `/reload`. Each painting's full prompt goes
-here when it's made.
+24-bit, written by `tools/make-rp-wizard-art.mjs`. **The portraits are paintings (17 Dec); the cards are stand-ins for
+now** (a dusk gradient and a glow in each picture's own colour, painted by that script, ours) till theirs are painted.
+The paintings are Proofer's image tool on a plan (Gemini; the generator's own original work, ours to ship), each
+repainting in-game screenshots of a real place in the game's own look; `node tools/make-rp-wizard-art.mjs --from <dir>`
+cuts each to the wizard's shape (a card 3:4, a portrait square) and scales it over its stand-in, so they swap in with a
+`/reload`.
 
-What each picture shows (the subjects the prompts start from):
+The portraits' shared style line: "Repaint this as an upscaled, painterly version of a World of Warcraft in-game
+screenshot of <the place>, in the game's own colours, shapes and light: its chunky stylised forms,
+saturated-but-soft hand-painted textures, warm sun with soft rays. Strong atmospheric depth: the far distance fades into
+pale haze, and only the near ground carries detail. No text, no logos. Not photographic, not hyper-detailed, no HDR, no
+glow, no high contrast. Soft, subdued and heroic, like the painted reference's brushwork. Square framing for a small
+portrait: one clear focal figure or group in the game's chunky stylised proportions, seen from behind or in silhouette
+with no face shown, so they could be any race; big simple shapes that still read when small, the mood carried by the
+light." Each was given in-game screenshots of its place (and of its light), and a painted scene for the brushwork only.
+
+- **Honorable:** Thunder Bluff's mesas seen across Mulgore's plains at sunrise. A lone warrior seen from behind, standing tall on a grassy rise with a war banner on a spear planted beside them, facing the sunrise over Thunder Bluff's tall flat-topped mesas, their rope bridges and tents, across Mulgore's golden grass plains and dark pines; slow golden god rays through the morning haze. Light: a golden dawn sun with slow, soft god rays.
+- **Boisterous:** a Horde camp at the Crossroads in the Barrens. A rowdy Horde camp at the Crossroads: a big crackling bonfire in the middle, a small crowd of burly silhouetted figures around it raising tankards and axes and roaring with laughter, the spiked Horde watchtower, hide tents and red banners behind, the Barrens' savanna fading into hot dusty haze. Light: a hot, bright high sun, with warm firelight on the figures.
+- **Mystic:** Mount Hyjal's moonlit woods and a still lake at night. A robed seer with a tall staff, seen from behind, standing at the edge of a still lake at night under a huge pale moon and a sky full of stars; faint blue-violet motes of light drift over the water, dark pines and great ancient trees fade into blue mist. Light: cool blue-violet moonlight and starlight, soft and dim.
+- **Spiritual:** Spirit Rise, on Thunder Bluff's mesas, at first light. A robed figure seen from behind, arms raised in open praise toward the dawn sky, standing among tall painted tauren totem poles and hide tepees with crossed poles on the grassy mesa top, a rope bridge to the next mesa, pale spirit wisps rising softly into the sky, morning mist filling the plains far below. Light: pale pearl-and-rose first light before the sun, soft and calm.
+- **Cunning:** a foggy village of dark pines in Silverpine Forest at night. A hooded figure in a dark cloak, half in shadow at the corner of a timber house, looking back over one shoulder with the face hidden in the hood, in a foggy night village of dark pines and steep pointed rooftops; one small warm lantern in a far window; cold blue fog swallows the distance. Light: cold blue night fog and low moonlight, one small warm lantern far off.
+- **Grim:** Lordaeron's misty lakeshore in the rain. A lone cloaked figure seen from behind on a wet cliff road in grey rain, looking out over a misty lake to a ruined stone keep on a crag, dark pines along the shore, everything fading into grey fog. Light: flat overcast grey light, soft rain and fog.
+- **Jovial:** a traveller's camp in the Barrens at sunset. A cosy traveller's camp in the Barrens at sunset: a canvas tent, a crackling campfire with a cooking pot and a roasting spit, two silhouetted friends sharing mugs and laughing beside it, a big spreading tree and the Barrens' flat-topped trees against a warm orange sunset. Light: a warm, low sunset sun and golden campfire light.
+
+What each card shows (the subjects the cards' prompts start from):
 
 - **Charge** (card): A lone warrior in heavy fur-and-iron armour charging headlong down a grassy hill toward a distant battle line, a great axe raised high, war banners streaming behind, dust and sparks flying. Seen from behind and below, the face never shown. Tall composition, the subject centred.
 - **Hold** (card): A shield wall of battered round shields locked rim to rim in a narrow stone mountain pass, spear points bristling over the shields, one tall standard planted in the ground, enemy torches massing beyond in the dusk. Seen from just behind the defenders, no faces shown. Tall composition, the subject centred.
@@ -34,13 +51,6 @@ What each picture shows (the subjects the prompts start from):
 - **Stand** (card): A lone armoured warrior standing firm on a rocky outcrop, blade raised, facing a vast dark storm-tide of shadow with a great skeletal shape inside it, a break of golden light behind the warrior. Seen from behind, the face never shown. Tall composition, the subject centred.
 - **Bargain** (card): A hooded figure seated at a small stone table in a crypt, rolling bone dice against a cloaked spectral figure made of pale mist with two glowing eyes, stacked coins and a lantern between them. The living figure's face hidden in the hood. Tall composition, the subject centred.
 - **Walk** (card): A cloaked figure walking calmly between leaning gravestones under a huge pale moon, ravens perched on the stones, wisps of ghostly blue light drifting alongside like old companions. Seen from behind, the face never shown. Tall composition, the subject centred.
-- **Honorable** (portrait): A portrait of an honourable champion: a tall armoured warrior standing on a hilltop at dawn, a banner on a pole in one hand and a sword point-down before them in the other, a cape stirring, the sunrise behind making a halo of gold light. The face hidden by a closed helm. The figure centred, from the waist up.
-- **Boisterous** (portrait): A portrait of a boisterous brawler: a huge figure mid-roar, one fist raising an overflowing tankard, the other hefting a great axe over the shoulder, foam and sparks flying, a roaring feast hall behind. The face in deep shadow under a horned helm. The figure centred, from the waist up.
-- **Mystic** (portrait): A portrait of a mystic: a robed figure floating cross-legged above a ring of standing stones at night, two eyes glowing beneath a deep hood, swirling spirit lights, a crescent moon and drifting carved totems around them. The figure centred.
-- **Spiritual** (portrait): A portrait of a devout spirit-speaker: a robed figure standing with arms lifted in open praise before a sacred fire at a carved shrine, garlands, beads and feathers hung from the staff in one hand, sparks of warm golden light rising like a blessing, a dawn sky behind. The face hidden under a hood. The figure centred, from the waist up.
-- **Cunning** (portrait): A portrait of a cunning rogue: a hooded figure leaning in a shadowed stone archway, flipping a gold coin off one thumb, a dagger half-hidden behind the back, only a sly glint of eyes under the hood, lantern light and rooftops behind. The figure centred, from the waist up.
-- **Grim** (portrait): A portrait of a grim warrior: a dark armoured figure alone in cold rain on a battlefield at dusk, a notched greatsword resting on one shoulder, a tattered cloak, ravens circling, the eye slits of a skull-faced helm glowing faintly. The figure centred, from the waist up.
-- **Jovial** (portrait): A portrait of a jovial adventurer: a cheerful robed figure laughing with head thrown back, juggling three small glowing orbs of fire, frost and arcane light, lanterns strung overhead and bright sparks around, a busy festival market behind. The face hidden under a wide hood. The figure centred, from the waist up.
 
 ## Toxic.ogg (a toxic player nearby)
 

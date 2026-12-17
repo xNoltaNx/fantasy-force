@@ -1,4 +1,4 @@
-// The voice wizard's pictures (RpWizard.lua): a painting for each of the 16 cards and a portrait for each of the six
+// The voice wizard's pictures (RpWizard.lua): a painting for each of the 16 cards and a portrait for each of the seven
 // voices, 256x256, 24-bit TGA (what the game reads; power of two), rows bottom-up as the addon's other TGAs:
 //   addon/FantasyForce/Media/RpCard<Key>.tga    the cards (cut 3:4, squeezed square; the wizard shows them 3:4)
 //   addon/FantasyForce/Media/RpVoice<Name>.tga  the portraits (cut square)
