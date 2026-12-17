@@ -681,7 +681,9 @@ do
   local a0 = first:GetAlpha()
   FakeGame.update(A, 0.05)
   check(a0 < 1 and first:GetAlpha() > a0, "it opens animated, the choices fanning out: " .. a0 .. " then " .. first:GetAlpha())
+  check(first.label:GetAlpha() < 0.5, "each name comes in as its choice arrives, never mid-flight: " .. first.label:GetAlpha())
   for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  check(first.label:GetAlpha() == 1, "open, every name shown")
   local function item(key) for _, it in ipairs(pk.items) do if it.pose and it.pose.key == key then return it end end end
   local function shownKeys()
     local keys = {}
@@ -724,6 +726,9 @@ do
   check(C.pose().key == "cheer" and C.model._anim == 68, "a pick plays at once: a cheer")
   check(A.db().charPanel.hero[me].anim == "cheer", "kept for this character")
   check(C.poseButton.icon._texture == item("cheer").pose.icon, "the icon shows it")
+  FakeGame.update(A, 0.05)
+  check(visible(pk) and item("sit"):GetAlpha() > 0 and item("sit").label:GetAlpha() == 0,
+    "folding away, the names go first, never piled on the icon: " .. item("sit").label:GetAlpha())
   for _ = 1, 20 do FakeGame.update(A, 0.03) end
   check(not visible(pk), "the picker closes")
   -- an emote now and then, the calm stance between

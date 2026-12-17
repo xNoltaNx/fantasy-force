@@ -1242,7 +1242,8 @@ function C.closePicker()
 end
 
 -- One frame of the picker opening or closing: each choice eased from the icon to its place (closing, back), its
--- size and alpha with it; the dark behind fading in and out.
+-- size and alpha with it; each name coming in over the second half of its choice's flight and gone in the first third
+-- of the close, so the names never pile on the icon; the dark behind fading in and out.
 local function backOut(u) local s = 1.4 u = u - 1 return 1 + u * u * ((s + 1) * u + s) end
 function C.pickerTick(elapsed)
   local pk = C.picker
@@ -1270,7 +1271,13 @@ function C.pickerTick(elapsed)
     b.icon:SetSize(P.icon * k, P.icon * k)
     b.ring:SetSize(P.ring * k, P.ring * k)
     b.current:SetSize(P.ring * 1.45 * k, P.ring * 1.45 * k)
-    b:SetAlpha(u >= 1 and 1 or math.min(1, u * 1.8))
+    if pk.closing then
+      b:SetAlpha(u)
+      b.label:SetAlpha(math.max(0, 1 - all * 3))
+    else
+      b:SetAlpha(u >= 1 and 1 or math.min(1, u * 1.8))
+      b.label:SetAlpha(math.max(0, math.min(1, (u - 0.5) * 2)))
+    end
     if i == n or i == 1 then shade = math.max(shade, u) end
   end
   pk.catcher.shade:SetAlpha(P.shade * math.min(1, shade))
