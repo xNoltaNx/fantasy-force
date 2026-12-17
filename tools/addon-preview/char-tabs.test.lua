@@ -688,6 +688,72 @@ do
   A.slash("char")
 end
 
+-- ------------------------------------------------------------------- the keys --
+-- The page's own key, in its header: a key spot as the RP pie's (click it, press a key, with Shift, Ctrl or Alt if you
+-- like; Escape clears it; out of combat only). And "Open this page with my character key", off to start: on, the
+-- game's character-window keys (the Director's F1) open this page, and the game's window moves to Shift and that key
+-- if it's free; off, both go back exactly. Out of combat only; a key the player has since put on something else is
+-- left alone, and a Shift key in use is never taken.
+do
+  A.slash("char")
+  local spot, opt = C.keySpot, C.charKeyButton
+  check(spot and visible(spot) and spot:GetText() == "None", "the page's key spot, no key yet: " .. tostring(spot and spot:GetText()))
+  check(opt and visible(opt) and not opt.on, "the character-key option, off to start")
+  check(A.bindings.TOGGLECHARACTER0[1] == "F1", "(F1 opens the game's character window)")
+  -- the spot
+  FakeGame.click(A, spot)
+  check(spot:GetText() == "Press a key" and spot._keyboard, "a click: it waits for a key")
+  spot._scripts.OnKeyDown(spot, "LCTRL")
+  check(spot:GetText() == "Press a key", "a lone Ctrl waits on")
+  A.ctrl = true
+  spot._scripts.OnKeyDown(spot, "P")
+  A.ctrl = nil
+  check(A.bindings.FANTASYFORCE_CHARPANEL and A.bindings.FANTASYFORCE_CHARPANEL[1] == "CTRL-P", "Ctrl-P opens the page")
+  check(spot:GetText() == "CTRL-P" and not spot._keyboard, "the spot shows it, done waiting")
+  check(A.savedBindings and A.savedBindings.set == 2, "saved to the bindings in use")
+  FakeGame.click(A, spot)
+  spot._scripts.OnKeyDown(spot, "ESCAPE")
+  check(A.bindings.FANTASYFORCE_CHARPANEL == nil and spot:GetText() == "None", "Escape clears it")
+  -- in a fight: neither changes anything
+  A.combat = true
+  A.fire("PLAYER_REGEN_DISABLED")
+  FakeGame.click(A, spot)
+  check(spot:GetText() == "None" and not spot._keyboard, "in a fight the spot won't wait for a key")
+  FakeGame.click(A, opt)
+  check(not opt.on and A.bindings.TOGGLECHARACTER0[1] == "F1" and #A.blocked == 0, "the option refuses in a fight, nothing blocked")
+  A.combat = false
+  A.fire("PLAYER_REGEN_ENABLED")
+  -- on
+  FakeGame.click(A, opt)
+  check(opt.on and A.bindings.FANTASYFORCE_CHARPANEL[1] == "F1", "on: F1 opens this page")
+  check(#A.bindings.TOGGLECHARACTER0 == 1 and A.bindings.TOGGLECHARACTER0[1] == "SHIFT-F1", "the game's window on Shift-F1")
+  check(spot:GetText() == "F1", "the spot shows F1: " .. spot:GetText())
+  local kept = A.env.FantasyForceCharDB.charKey
+  check(A.db().charPanel.charKey == nil and kept and kept.on, "kept with this character's keys (their own key set)")
+  -- off: exactly as before
+  FakeGame.click(A, opt)
+  check(not opt.on and #A.bindings.TOGGLECHARACTER0 == 1 and A.bindings.TOGGLECHARACTER0[1] == "F1", "off: F1 the game's again")
+  check(A.bindings.FANTASYFORCE_CHARPANEL == nil and A.env.GetBindingAction("SHIFT-F1") == "", "Shift-F1 free again")
+  -- Shift-F1 in use: never taken; the game's window keeps no key while the option's on, and says so
+  A.env.SetBinding("SHIFT-F1", "TOGGLEBACKPACK")
+  FakeGame.click(A, opt)
+  check(opt.on and A.bindings.FANTASYFORCE_CHARPANEL[1] == "F1", "on again")
+  check(A.bindings.TOGGLEBACKPACK[1] == "SHIFT-F1" and A.bindings.TOGGLECHARACTER0 == nil, "Shift-F1 left as it was")
+  -- the player puts F1 on something else meanwhile: off leaves it there
+  A.env.SetBinding("F1", "TOGGLEWORLDMAP")
+  FakeGame.click(A, opt)
+  check(not opt.on and A.bindings.TOGGLEWORLDMAP[1] == "F1" and A.bindings.TOGGLEBACKPACK[1] == "SHIFT-F1",
+    "off: a key since put on something else is left alone")
+  check(A.bindings.TOGGLECHARACTER0 == nil and A.bindings.FANTASYFORCE_CHARPANEL == nil, "and nothing else made up")
+  -- no character key at all: it says so and stays off
+  FakeGame.click(A, opt)
+  check(not opt.on, "no key on the game's window: the option stays off")
+  A.env.SetBinding("F1", "TOGGLECHARACTER0")
+  A.env.SetBinding("SHIFT-F1")
+  check(#A.blocked == 0, "nothing blocked: " .. table.concat(A.blocked, "; "))
+  A.slash("char")
+end
+
 -- an empty page says so, in the page's look
 do
   local E = mk("Grukka Bonesaw", "WARRIOR", { currencies = {}, factions = {}, race = { "Orc", "Orc" } })

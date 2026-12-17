@@ -681,7 +681,199 @@ function C.drawPvp(p)
   end
 end
 
+-- ------------------------------------------------------------------- the keys --
+-- In the page's header: the page's own key, a key spot as the RP pie's (click it, press a key, with Shift, Ctrl or Alt
+-- if you like, or a mouse's middle or side button; Escape clears it; a click again stops waiting), and "Open this
+-- page with my character key" (off to start): on, the keys of the game's character window (TOGGLECHARACTER0; the
+-- Director's F1) open this page, and the game's window moves to Shift and that key if that's free; off, both go back
+-- exactly. Kept with the key set in use (this character's, or the account's). Keys change out of combat only, as the
+-- game's own Key Bindings; a key the player has since put on something else is left alone, and a Shift key that's in
+-- use is never taken (the game's window then has no key while the option's on, and the page says so).
+C.PAGE_COMMAND, C.GAME_COMMAND = "FANTASYFORCE_CHARPANEL", "TOGGLECHARACTER0"
+local FIGHT = "Not in a fight: keys change out of combat."
+local LONE = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true,
+  RMETA = true, UNKNOWN = true }
+local MOUSE = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
+
+local function fight() return try(InCombatLockdown) and true or false end
+local function keysOf(command)
+  local out = {}
+  for _, k in ipairs({ try(GetBindingKey, command) }) do if type(k) == "string" and k ~= "" then out[#out + 1] = k end end
+  return out
+end
+local function saveKeys() try(SaveBindings, num(try(GetCurrentBindingSet), 1)) end
+local function withMods(key)
+  return (try(IsAltKeyDown) and "ALT-" or "") .. (try(IsControlKeyDown) and "CTRL-" or "")
+    .. (try(IsShiftKeyDown) and "SHIFT-" or "") .. key
+end
+function C.keyText(key)
+  local t = try(GetBindingText, key)
+  return (type(t) == "string" and t ~= "") and t or key
+end
+local function actionName(action)
+  local name = type(_G) == "table" and _G["BINDING_NAME_" .. action]
+  return type(name) == "string" and name ~= "" and name or action
+end
+-- a key with Shift added, its modifiers in the game's order (ALT-CTRL-SHIFT-key); nil when it has Shift already
+local function shifted(key)
+  local mods, base = key:match("^(.-)([^%-]+%-?)$")
+  if not base or mods:find("SHIFT%-") then return nil end
+  return (mods:find("ALT%-") and "ALT-" or "") .. (mods:find("CTRL%-") and "CTRL-" or "") .. "SHIFT-" .. base
+end
+
+-- What the option moved, kept with the key set in use: this character's (FantasyForceCharDB) or the account's.
+function C.keyRecord()
+  if num(try(GetCurrentBindingSet), 2) == 1 then
+    local s = C.settings()
+    if type(s.charKey) ~= "table" then s.charKey = {} end
+    return s.charKey
+  end
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.charKey) ~= "table" then FantasyForceCharDB.charKey = {} end
+  return FantasyForceCharDB.charKey
+end
+function C.charKeyOn() return C.keyRecord().on and true or false end
+
+-- The option on or off. Returns the line to show.
+function C.setCharKey(on)
+  if fight() then return FIGHT end
+  if type(SetBinding) ~= "function" then return "This game won't let addons set keys: set Character panel in Key Bindings." end
+  local rec = C.keyRecord()
+  if on then
+    if rec.on then return nil end
+    local keys = keysOf(C.GAME_COMMAND)
+    if #keys == 0 then return "Your character window has no key: give it one in Key Bindings first." end
+    rec.moved, rec.shift = {}, nil
+    for _, k in ipairs(keys) do
+      try(SetBinding, k, C.PAGE_COMMAND)
+      rec.moved[#rec.moved + 1] = k
+    end
+    local sk = shifted(keys[1])
+    local was = sk and str(try(GetBindingAction, sk)) or ""
+    local line
+    if sk and (was == "" or was == C.PAGE_COMMAND) then
+      try(SetBinding, sk, C.GAME_COMMAND)
+      rec.shift = { key = sk, was = was }
+      line = C.keyText(keys[1]) .. " opens this page, " .. C.keyText(sk) .. " the game's character window."
+    else
+      line = C.keyText(keys[1]) .. " opens this page. " .. (sk and (C.keyText(sk) .. " is " .. actionName(was) .. ", so ") or "")
+        .. "the game's character window has no key while this is on: give it one in Key Bindings."
+    end
+    rec.on = true
+    saveKeys()
+    return line
+  end
+  if not rec.on then return nil end
+  for _, k in ipairs(rec.moved or {}) do
+    if str(try(GetBindingAction, k)) == C.PAGE_COMMAND then try(SetBinding, k, C.GAME_COMMAND) end
+  end
+  local s = rec.shift
+  if type(s) == "table" and s.key and str(try(GetBindingAction, s.key)) == C.GAME_COMMAND then
+    if str(s.was) ~= "" then try(SetBinding, s.key, s.was) else try(SetBinding, s.key) end
+  end
+  rec.on, rec.moved, rec.shift = nil, nil, nil
+  saveKeys()
+  return "Your character key opens the game's window again."
+end
+
+-- The page's own key (nil: none), as the game's Key Bindings sets one: the keys the option moved stay the page's.
+function C.setPageKey(key)
+  if fight() then return FIGHT end
+  if type(SetBinding) ~= "function" then return "This game won't let addons set keys: set Character panel in Key Bindings." end
+  local rec, keep = C.keyRecord(), {}
+  for _, k in ipairs(rec.on and rec.moved or {}) do keep[k] = true end
+  local was = key and str(try(GetBindingAction, key)) or ""
+  for _, k in ipairs(keysOf(C.PAGE_COMMAND)) do if not keep[k] then try(SetBinding, k) end end
+  if key then try(SetBinding, key, C.PAGE_COMMAND) end
+  saveKeys()
+  if not key then return "No key of its own for this page now." end
+  if was ~= "" and was ~= C.PAGE_COMMAND then return C.keyText(key) .. " was " .. actionName(was) .. ": it opens this page now." end
+  return C.keyText(key) .. " opens this page."
+end
+
+local function say(line) if line and line ~= "" then ns.print(line) end end
+
+function C.drawKeys()
+  local b, o = C.keySpot, C.charKeyButton
+  if b and not C.keyListening then
+    local names = {}
+    for _, k in ipairs(keysOf(C.PAGE_COMMAND)) do names[#names + 1] = C.keyText(k) end
+    b:SetText(#names > 0 and table.concat(names, ", ") or "None")
+  end
+  if o then ui.setToggle(o, C.charKeyOn(), true) end
+end
+
+function C.listenKey(on)
+  local b = C.keySpot
+  if not b then return end
+  C.keyListening = on and true or false
+  try(b.EnableKeyboard, b, C.keyListening)
+  if C.keyListening then
+    if not fight() then try(b.SetPropagateKeyboardInput, b, false) end
+    b:SetText("Press a key")
+  else C.drawKeys() end
+end
+
+local function takeKey(key)
+  C.listenKey(false)
+  say(C.setPageKey(key))
+  C.drawKeys()
+end
+
+function C.makeKeys(f)
+  local o = ui.toggleIcon(f, 20, function(t) t:SetTexture("Interface\\Icons\\INV_Misc_Key_03") end,
+    "Open this page with my character key",
+    function()
+      local rec = C.keyRecord()
+      if rec.on then
+        local s = type(rec.shift) == "table" and rec.shift.key
+        return "On: " .. C.keyText(str((rec.moved or {})[1])) .. " opens this page"
+          .. (s and (", " .. C.keyText(s) .. " the game's window") or "") .. ". Click: put them back."
+      end
+      local k = keysOf(C.GAME_COMMAND)[1]
+      local s = k and shifted(k)
+      return "Off. Click: your character key" .. (k and (" (" .. C.keyText(k) .. ")") or "") .. " opens this page, and the game's "
+        .. "window moves to " .. (s and C.keyText(s) or "Shift and that key") .. " if that's free."
+    end,
+    function() say(C.setCharKey(not C.charKeyOn())) C.drawKeys() end)
+  if o then o:SetPoint("TOPRIGHT", f, "TOPRIGHT", -72, -30) end
+  C.charKeyButton = o
+  local b = ui.button(f, 0, 0, 76, "None", function()
+    if C.keyListening then return C.listenKey(false) end
+    if fight() then return say(FIGHT) end
+    C.listenKey(true)
+  end)
+  if not b then return end
+  b:SetHeight(20)
+  b:ClearAllPoints()
+  b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -100, -30)
+  ui.tip(b, "This page's key", "Click, then press the key to open this page (with Shift, Ctrl or Alt if you like). "
+    .. "Escape clears it. The game's Key Bindings has it too, under Fantasy Force.")
+  b:SetScript("OnKeyDown", function(_, key)
+    if not C.keyListening or LONE[key] then return end
+    pcall(takeKey, key ~= "ESCAPE" and withMods(key) or nil)
+  end)
+  b:HookScript("OnMouseDown", function(_, button)
+    if C.keyListening and MOUSE[button] then pcall(takeKey, withMods(MOUSE[button])) end
+  end)
+  b.label = C.text(f, "body", 11, C.INK.quiet)
+  b.label:SetPoint("RIGHT", b, "LEFT", -6, 0)
+  b.label:SetText("Key")
+  C.keySpot = b
+  C.drawKeys()
+end
+
+C.keyWatch = x.newFrame("Frame", nil, UIParent)
+if C.keyWatch then
+  for _, ev in ipairs({ "UPDATE_BINDINGS", "PLAYER_REGEN_DISABLED" }) do pcall(C.keyWatch.RegisterEvent, C.keyWatch, ev) end
+  C.keyWatch:SetScript("OnEvent", function(_, ev)
+    if ev == "PLAYER_REGEN_DISABLED" and C.keyListening then C.listenKey(false) end
+    C.drawKeys()
+  end)
+end
+
 table.insert(C.hooks.make, function(f, page)
+  C.makeKeys(f)
   C.sideTabs, C.tabPages = {}, {}
   for _, t in ipairs(C.TABS) do
     local b = C.sideTab(f, t)
