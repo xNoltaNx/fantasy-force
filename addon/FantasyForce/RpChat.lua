@@ -266,6 +266,10 @@ function rp.makeEditor()
       end)
     end)
   if p.deleteSit then p.deleteSit:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -32) end
+  -- its picture on the wheel: an icon; a click opens the choices
+  p.picture = ui.iconButton(f, R.ICON_DIR .. R.ICON_NONE, 22, "Picture", "Its picture on the wheel: click to pick another.",
+    function(self) rp.togglePictures(self) end)
+  if p.picture then p.picture:SetPoint("TOPRIGHT", f, "TOPRIGHT", -42, -30) end
 
   -- its lines
   local top, linesH = -56, rp.ED_LINES * rp.ED_ROW
@@ -385,6 +389,16 @@ function rp.drawEditor()
     end
   end
   local voice = rp.voice()
+  if p.picture then
+    local tex = sit and R.iconOf(sit)
+    if tex then
+      p.picture.icon:SetTexture(tex)
+      if p.picture.hl then p.picture.hl:SetTexture(tex) end
+      p.picture:Show()
+    else
+      p.picture:Hide()
+    end
+  end
   if sit then
     if not try(p.name.HasFocus, p.name) then p.name:SetText(sit.label) end
     p.command:SetText("/rp " .. sit.key)
@@ -411,6 +425,81 @@ function rp.drawEditor()
       r:Hide()
     end
   end
+end
+
+-- ------------------------------------------------------------ the pictures --
+-- The picked situation's picture: a short grid of the game's icons (RpLines' choices), in our own menu frame (Escape,
+-- a click elsewhere or a fight starting closes it, as the picker). The situation's own is marked; a click picks one.
+
+rp.PIC_COLS, rp.PIC_CELL, rp.PIC_GAP = 8, 30, 4
+
+function rp.makePictures()
+  if rp.pictures ~= nil then return rp.pictures or nil end
+  local g = ui.menuFrame("FantasyForceRpPictures", "Pick a picture")
+  rp.pictures = g or false
+  if not g then return nil end
+  g.cells = {}
+  local cols, cell, gap = rp.PIC_COLS, rp.PIC_CELL, rp.PIC_GAP
+  for i, c in ipairs(R.ICON_CHOICES) do
+    local b = newFrame("Button", nil, g)
+    if b then
+      b:SetSize(cell, cell)
+      b:SetPoint("TOPLEFT", g, "TOPLEFT", 8 + ((i - 1) % cols) * (cell + gap), -24 - math.floor((i - 1) / cols) * (cell + gap))
+      b.icon = b:CreateTexture(nil, "ARTWORK")
+      b.icon:SetAllPoints()
+      b.icon:SetTexture(R.ICON_DIR .. c[1])
+      local hl = b:CreateTexture(nil, "HIGHLIGHT")
+      hl:SetAllPoints()
+      hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+      try(hl.SetBlendMode, hl, "ADD")
+      b.mark = b:CreateTexture(nil, "OVERLAY")
+      b.mark:SetPoint("TOPLEFT", b, "TOPLEFT", -3, 3)
+      b.mark:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
+      b.mark:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+      try(b.mark.SetBlendMode, b.mark, "ADD")
+      b.mark:Hide()
+      b.choice = c
+      ui.tip(b, c[2])
+      b:SetScript("OnClick", function() pcall(rp.pickPicture, c[1]) end)
+      g.cells[#g.cells + 1] = b
+    end
+  end
+  local rows = math.ceil(#R.ICON_CHOICES / cols)
+  g:SetSize(16 + cols * cell + (cols - 1) * gap, 32 + rows * cell + (rows - 1) * gap)
+  return g
+end
+
+-- Opens (or, open already, closes) the pictures for the editor's situation, under anchor.
+function rp.togglePictures(anchor)
+  local p = rp.edit
+  local sit = p and p.key and R.find(rp.list(), p.key)
+  if not sit then return end
+  local g = rp.makePictures()
+  if not g then return end
+  if g:IsShown() then
+    g:Hide()
+    return
+  end
+  local mine = R.iconOf(sit)
+  for _, b in ipairs(g.cells) do
+    b.picked = R.ICON_DIR .. b.choice[1] == mine
+    if b.picked then b.mark:Show() else b.mark:Hide() end
+  end
+  g:ClearAllPoints()
+  g:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
+  g.owner, g.opener, g.idle = sit.key, anchor, 0
+  g.down = try(IsMouseButtonDown) and true or false -- a button already held is no click elsewhere
+  hideTooltip()
+  g:Show()
+end
+
+function rp.pickPicture(file)
+  local p = rp.edit
+  if rp.pictures then rp.pictures:Hide() end
+  if not (p and p.key) then return end
+  local ok, why = R.setIcon(initDB(), rp.voice(), p.key, file)
+  if not ok then return rp.status(why) end
+  rp.changed()
 end
 
 -- /rp edit, and a right-click on the icon. Nil, or the line to print when it can't open.

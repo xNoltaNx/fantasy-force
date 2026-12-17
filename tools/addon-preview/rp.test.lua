@@ -465,6 +465,41 @@ do
   check(onWheel, "the wheel has its button")
   wheel.close(true)
 
+  -- its picture: an icon beside its name; a click opens a short grid of the game's icons to pick from
+  local pic = p.picture
+  check(pic and shown(pic) and pic.icon._texture == R.iconOf(fish), "the situation's picture is in the editor")
+  check(not (pic.text and pic.text._text and pic.text._text ~= ""), "as an icon, no word on it")
+  FakeGame.click(E, pic)
+  local grid = E.env.FantasyForceRpPictures
+  check(shown(grid), "a click opens the pictures")
+  local cells = {}
+  for _, c in ipairs(grid.cells) do if c._shown then cells[#cells + 1] = c end end
+  check(#cells == #R.ICON_CHOICES, "one per choice: " .. #cells)
+  local drum
+  for i, c in ipairs(cells) do
+    check(c.icon._texture == R.ICON_DIR .. R.ICON_CHOICES[i][1], "each shows its picture")
+    if R.ICON_CHOICES[i][2] == "Drum" then drum = c end
+  end
+  check(cells[1]._scripts.OnEnter, "each has a tooltip")
+  cells[1]._scripts.OnEnter(cells[1])
+  check(E.tooltip._text == R.ICON_CHOICES[1][2], "naming it plainly: " .. tostring(E.tooltip._text))
+  cells[1]._scripts.OnLeave(cells[1])
+  local mine
+  for _, c in ipairs(cells) do if c.picked then mine = c end end
+  check(mine and mine.icon._texture == R.iconOf(fish), "the situation's own is marked")
+  FakeGame.click(E, drum)
+  fish = R.find(R.situations(E.db(), "troll"), "fishing")
+  check(R.iconOf(fish) == "Interface\\Icons\\INV_Misc_Drum_01", "picking one sets it: " .. R.iconOf(fish))
+  check(not shown(grid) and pic.icon._texture == R.iconOf(fish), "the pictures close, the editor shows it")
+  wheel.open()
+  for _, b in ipairs(wheel.slices) do
+    if b.sit and b.sit.key == "fishing" then check(b.icon._texture == R.iconOf(fish), "and so does the wheel") end
+  end
+  wheel.close(true)
+  FakeGame.click(E, pic)
+  FakeGame.pressEscape(E)
+  check(not shown(grid), "Escape closes the pictures")
+
   -- delete a situation: it asks first
   FakeGame.click(E, p.deleteSit)
   local ask = E.ns.ff.ui.confirmPopup
