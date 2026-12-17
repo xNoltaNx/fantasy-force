@@ -713,7 +713,14 @@ do
   check(C.model._anim == 69, "hovering Dance: the hero dances")
   item("dance")._scripts.OnLeave(item("dance"))
   check(C.model._anim == 0, "the mouse gone: Idle again")
+  -- picking the one already playing under the mouse goes on with it, never back to its first frame (a pop); the mouse
+  -- leaving it as the picker folds away keeps it going too
+  item("cheer")._scripts.OnEnter(item("cheer"))
+  for _ = 1, 5 do FakeGame.update(A, 0.1) end
   FakeGame.click(A, item("cheer"))
+  check(C.model._anim == 68 and C.poseClock >= 0.45, "the cheer hovered, then picked: it goes on (" .. tostring(C.poseClock) .. " s in)")
+  item("cheer")._scripts.OnLeave(item("cheer"))
+  check(C.model._anim == 68 and C.poseClock >= 0.45, "and the mouse leaving it as the picker folds: still going")
   check(C.pose().key == "cheer" and C.model._anim == 68, "a pick plays at once: a cheer")
   check(A.db().charPanel.hero[me].anim == "cheer", "kept for this character")
   check(C.poseButton.icon._texture == item("cheer").pose.icon, "the icon shows it")

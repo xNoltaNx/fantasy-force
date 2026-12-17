@@ -780,9 +780,18 @@ function C.shownPose() return C.previewing or C.pose() end
 -- Picks an animation for this character (Idle, the default, keeps nothing) and plays it at once.
 function C.setPose(key)
   if not C.poseOf(key) then return end
+  local was = C.shownPose()
   C.heroState().anim = key ~= "idle" and key or nil
   C.previewing = nil
-  C.applyPose()
+  C.applyPose(C.shownPose() ~= was)
+end
+
+-- The picker's choice under the mouse on the hero (nil: the picked one again), started only when what shows changes:
+-- picking or leaving the one already playing goes on with it, never back to its first frame.
+function C.preview(p)
+  local was = C.shownPose()
+  C.previewing = p
+  if C.shownPose() ~= was then C.playPose() end
 end
 
 -- The hero page is made once, without a size: C.placeHero puts it where the view has it, at the view's size.
@@ -1085,14 +1094,15 @@ function C.playPose()
   C.poseClock, C.poseRest = 0, false
 end
 
--- The picked animation on the hero, its icon on the button and its light, without making the model again.
-function C.applyPose()
+-- The picked animation on the hero, its icon on the button and its light, without making the model again; replay
+-- false: what plays goes on (it was already the one shown).
+function C.applyPose(replay)
   local p = C.pose()
   local b = C.poseButton
   if b then b.icon:SetTexture(p.icon) b.hl:SetTexture(p.icon) end
   if C.picker then C.markPicker() end
   if C.lookNow and C.box then C.glowAlpha() end
-  C.playPose()
+  if replay ~= false then C.playPose() end
 end
 
 -- The animations this model has: the game's answer (HasAnimation) for each; all of them while it has none to give
@@ -1158,13 +1168,11 @@ function C.makePicker(box)
     b.label:SetJustifyH("CENTER")
     b.label:SetText(p.name)
     b:SetScript("OnEnter", function(self)
-      C.previewing = self.pose
-      C.playPose()
+      C.preview(self.pose)
       self.label:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
     end)
     b:SetScript("OnLeave", function(self)
-      C.previewing = nil
-      C.playPose()
+      C.preview(nil)
       C.markPicker()
     end)
     b:SetScript("OnClick", function(self)
@@ -1229,7 +1237,7 @@ end
 function C.closePicker()
   local pk = C.picker
   if not (pk and pk:IsShown()) or pk.closing then return end
-  if C.previewing then C.previewing = nil C.playPose() end
+  if C.previewing then C.preview(nil) end
   pk.closing, pk.t = true, 0
 end
 
