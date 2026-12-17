@@ -1255,7 +1255,8 @@ end
 -- opens with the mailbox whenever there's something to send, its glow flashing once; closed with its X, a tab on the
 -- mail window's side (the Tithe's bag, with how many guildmates) brings it back. Where this client has no portrait
 -- window, our popup in its place.
-T.CONTENT_TOP, T.FOOT_H, T.MORE_H = -64, 92, 62 -- MORE_H: Guildmates could use, over the foot
+-- MORE_H: Guildmates could use, over the foot (its heading and a line of items; with it, three rows still fit)
+T.CONTENT_TOP, T.FOOT_H, T.MORE_H = -64, 92, 58
 T.CARD_INSET = { 4, 60, 6, 4 } -- where the portrait window's inset is: under the header, to the frame's sides
 
 function T.makeMailPanel()
@@ -1526,7 +1527,7 @@ function T.drawMore(p, offers)
     if b then
       b.entry = o
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", m, "TOPLEFT", (j - 1) * (T.SLOT + 4), -22)
+      b:SetPoint("TOPLEFT", m, "TOPLEFT", (j - 1) * (T.SLOT + 4), -18)
       ui.fillItemButton(b, o.item, o.n)
       b:Show()
     elseif m.slots[j] then
