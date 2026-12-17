@@ -8906,10 +8906,14 @@ function ui.menuRow(f, i)
   hl:SetAllPoints()
   setColor(hl, 1, 0.82, 0, 0.2)
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  -- What the row does runs first, then the menu closes (unless what it did opened it again). Closing first ran the
+  -- menu's OnHide inside the click (the tooltip's hide, and on the controller interface our Escape binding's change),
+  -- and the game then blocked a chat line sent after it: an RP line picked from the picker failed with
+  -- "Interface action failed because of an AddOn" (UNKNOWN()).
   b:SetScript("OnClick", function()
-    local run = b.run
-    f:Hide()
-    if run then run() end
+    local run, opened = b.run, f.opened
+    if run then pcall(run) end
+    if f.opened == opened then f:Hide() end
   end)
   f.buttons[i] = b
   return b
@@ -8953,6 +8957,7 @@ function ui.openMenu(f, entries, anchor, owner, width, title)
   f:ClearAllPoints()
   f:SetPoint("TOPLEFT", anchor or UIParent, anchor and "TOPRIGHT" or "CENTER", 4, 0)
   f.owner, f.opener, f.idle = owner, anchor, 0
+  f.opened = (f.opened or 0) + 1 -- each opening counted: a row's click closes the menu only if it didn't open it again
   f.down = try(IsMouseButtonDown) and true or false -- a button already held is no click
   hideTooltip()
   f:Show()

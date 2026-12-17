@@ -434,3 +434,34 @@ do
   check(shown(fish) and fish.icon._texture == R.iconOf(fish.sit), "a situation of your own is on the wheel")
   check(#FakeGame.tainted(C) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(C), "; "))
 end
+
+-- A line picked from the picker goes first thing in the row's own click, before the picker closes. Closing it first
+-- ran its OnHide in the click: the tooltip's hide and, on Forever's controller interface, our Escape binding's change
+-- (ClearOverrideBindings). The game then blocked the line ("Interface action failed because of an AddOn", and our
+-- "the game blocked that line (UNKNOWN())"), while a plain click on a situation, which sends first, went.
+do
+  local P = mk("Pad Picker", { "Troll", "Troll" }, { gamepad = true })
+  slash(P, "/rp")
+  local b = icon(P)
+  local PW = P.ns.rpWheel
+  press(P, b)
+  tick(P, 0.3)
+  press(P, sliceFor(P, "portal"), "RightButton")
+  local m = P.env.FantasyForceRpMenu
+  check(shown(m), "the picker is open")
+  local order = {}
+  local send, clear, set = P.env.C_ChatInfo.SendChatMessage, P.env.ClearOverrideBindings, P.env.SetOverrideBindingClick
+  P.env.C_ChatInfo.SendChatMessage = function(...) order[#order + 1] = "send" return send(...) end
+  P.env.ClearOverrideBindings = function(...) order[#order + 1] = "binding" return clear(...) end
+  P.env.SetOverrideBindingClick = function(...) order[#order + 1] = "binding" return set(...) end
+  m:HookScript("OnHide", function() order[#order + 1] = "picker hidden" end)
+  local row
+  for _, r in ipairs(m.buttons) do if r._shown then row = r break end end
+  local n, pending = #(P.said or {}), #timers
+  FakeGame.click(P, row)
+  check(#P.said == n + 1, "the picked line went: " .. (#P.said - n))
+  check(order[1] == "send", "it went first in the row's click, before the picker closed: " .. table.concat(order, ", "))
+  check(#timers <= pending + 1, "and in the click itself, not after a timer (only its animation waits)")
+  check(not shown(m) and not PW.shown(), "then the picker and the wheel close")
+  P.env.C_ChatInfo.SendChatMessage, P.env.ClearOverrideBindings, P.env.SetOverrideBindingClick = send, clear, set
+end
