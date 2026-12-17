@@ -27,9 +27,12 @@ local function check(cond, msg)
   if not cond then error(msg, 2) end
 end
 
+local cursor = { x = 100, y = 300 } -- where the mouse is, in screen units from the bottom left
+
 local function mk(name, race, extra)
   local opts = { name = name, class = "MAGE", race = race, faction = "Horde", sources = SOURCES, db = {}, charDB = {},
     time = function() return now end, now = function() return now end, after = after,
+    cursor = function() return cursor.x, cursor.y end,
     roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
   for k, v in pairs(extra or {}) do opts[k] = v end
   local c = FakeGame.newClient(opts)
@@ -113,4 +116,296 @@ do
   for _, p in ipairs(W.layout(14, SW / 2, SH - 26, SW, SH)) do check(p.y < 0.5, "at the top no button is above the icon") end
   local high = W.layout(14, SW - 26, SH / 2, SW, SH)
   check(high[1].y > 0 and high[1].y >= high[14].y, "at the right edge the first situation is still the highest")
+end
+
+-- ================================================================ in game --
+
+local function slash(c, text) return FakeGame.runSlash(c, text, c.chatBox) end
+local function shown(f) return f and f:IsVisible() and true or false end
+local function icon(c) return c.env.FantasyForceRpIcon end
+local function printed(c, text, from)
+  for i = from or 1, #c.chat do
+    if tostring(c.chat[i]):find(text, 1, true) then return true end
+  end
+  return false
+end
+-- a press as the mouse makes it: down, up, then the click
+local function press(c, f, button)
+  if f._scripts.OnMouseDown then f._scripts.OnMouseDown(f, button or "LeftButton") end
+  if f._scripts.OnMouseUp then f._scripts.OnMouseUp(f, button or "LeftButton") end
+  FakeGame.click(c, f, button or "LeftButton")
+end
+local function centre(c, f)
+  local l, b, w, h = FakeGame.rect(c, f)
+  return l + w / 2, b + h / 2
+end
+
+-- ---------------------------------------------------------------- the icon --
+do
+  check(not shown(icon(Z)), "no icon until /rp (the whole guild runs this addon)")
+  check(not Z.env.FantasyForceRpBar, "and the old bar is gone")
+  slash(Z, "/rp")
+  local b = icon(Z)
+  check(shown(b) and Z.env.FantasyForceCharDB.rpIcon == true, "/rp shows the icon, remembered for this character")
+  check(b:GetWidth() == W.ICON and b:GetHeight() == W.ICON, "one round icon, " .. W.ICON .. " across")
+  check(b.icon and b.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\Icon", "the addon's own icon")
+  check(b.ring and b.ring._texture == "Interface\\AddOns\\FantasyForce\\Media\\RpRing", "in a gold ring")
+  check(b:IsMovable() and b._clamped and b._drag, "it drags anywhere, and stays on the screen")
+
+  -- hovering: its name and how to use it
+  b._scripts.OnEnter(b)
+  local tip = table.concat(Z.tooltip._lines, " ")
+  check(Z.tooltip._shown and Z.tooltip._text == "RP lines", "the tooltip names it: " .. tostring(Z.tooltip._text))
+  check(tip:find("Click", 1, true) and tip:find("Right-click", 1, true) and tip:find("Drag", 1, true) and tip:find("/rp", 1, true),
+    "and says how to use it: " .. tip)
+  b._scripts.OnLeave(b)
+
+  -- dragged: it stays where it's dropped, for the account
+  b._scripts.OnDragStart(b, "LeftButton")
+  b._points[1].x, b._points[1].y = 300, 500
+  b._scripts.OnDragStop(b)
+  local x, y = centre(Z, b)
+  local pos = Z.db().windows and Z.db().windows.RpIcon
+  check(pos and pos.point, "where it was dropped is saved")
+  check(math.abs(x - (300 + W.ICON / 2)) < 1 and math.abs(y - (500 - W.ICON / 2)) < 1, "and it's there: " .. x .. ", " .. y)
+
+  -- after a reload: shown, in the same place
+  local Z2 = mk("Zuljin Ashtusk", { "Troll", "Troll" }, { db = Z.db(), charDB = Z.env.FantasyForceCharDB })
+  check(shown(icon(Z2)), "the icon is back after a reload")
+  local x2, y2 = centre(Z2, icon(Z2))
+  check(math.abs(x2 - x) < 1 and math.abs(y2 - y) < 1, "where it was left: " .. x2 .. ", " .. y2)
+  -- another character on the account: hidden (shown is per character), but it would sit in the same place
+  local Alt = mk("Vol Alt", { "Troll", "Troll" }, { db = Z.db() })
+  check(not shown(icon(Alt)), "another character's stays hidden until their own /rp")
+
+  -- right-click: the editor
+  FakeGame.click(Z, b, "LeftButton")
+  check(not (Z.ns.rpWheel.shown()), "the press that ended a drag opens nothing")
+  press(Z, b, "RightButton")
+  check(shown(Z.env.FantasyForceRpEdit), "right-clicking the icon opens the editor")
+  Z.env.FantasyForceRpEdit:Hide()
+
+  slash(Z2, "/rp")
+  check(not shown(icon(Z2)) and Z2.env.FantasyForceCharDB.rpIcon == false, "/rp again hides it")
+  slash(Z2, "/rp show")
+  check(shown(icon(Z2)), "/rp show shows it")
+  slash(Z2, "/rp hide")
+  check(not shown(icon(Z2)), "/rp hide hides it")
+
+  local H = mk("Brightly Human", { "Human", "Human" })
+  slash(H, "/rp")
+  check(not shown(icon(H)) and printed(H, "your race", 1), "no icon for a race without a voice, and it says why")
+  check(#FakeGame.tainted(Z) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(Z), "; "))
+end
+
+-- --------------------------------------------------------------- the wheel --
+local R = Z.ns.RpLines
+local function slices(c)
+  local out = {}
+  for _, b in ipairs(c.ns.rpWheel.slices or {}) do if b.sit then out[#out + 1] = b end end
+  return out
+end
+local function sliceFor(c, key)
+  for _, b in ipairs(slices(c)) do if b.sit.key == key then return b end end
+  error("no " .. key .. " button", 2)
+end
+-- the game's frames going by: OnUpdate at 60 a second
+local function tick(c, sec)
+  for _ = 1, math.floor(sec * 60 + 0.5) do FakeGame.update(c, 1 / 60) end
+end
+local function lineOf(c, key, text)
+  local sit = R.find(R.situations(c.db(), "troll"), key)
+  for _, l in ipairs(sit.lines) do if l.text == text then return l end end
+  return nil
+end
+local function rectOf(c, f)
+  local l, b, w, h = FakeGame.rect(c, f)
+  return { l = l, b = b, r = l + w, t = b + h }
+end
+local function overlap(a, b) return a.l < b.r and b.l < a.r and a.b < b.t and b.b < a.t end
+-- a press and release of the mouse where the cursor is, seen by the frames' OnUpdate
+local function clickAt(c, x, y)
+  cursor.x, cursor.y = x, y
+  c.mouseDown = true
+  tick(c, 0.05)
+  c.mouseDown = false
+  tick(c, 0.02)
+end
+
+do
+  local C = mk("Kettle Brewgut", { "Troll", "Troll" })
+  slash(C, "/rp")
+  local b = icon(C)
+  local CW = C.ns.rpWheel
+  local list = R.situations(C.db(), "troll")
+
+  -- click: the situations fan out round the icon
+  press(C, b)
+  check(CW.shown(), "a click on the icon opens the wheel")
+  local s = slices(C)
+  check(#s == #list, "a button per situation: " .. #s)
+  local icons = {}
+  for i, x in ipairs(s) do
+    check(x.sit.key == list[i].key, "in order: " .. x.sit.key)
+    check(x.icon._texture == R.iconOf(list[i]), list[i].label .. " shows its picture: " .. tostring(x.icon._texture))
+    check(not icons[x.icon._texture], list[i].label .. "'s picture is its own")
+    icons[x.icon._texture] = true
+    check(x.ring._texture == "Interface\\AddOns\\FantasyForce\\Media\\RpRing", "in the gold ring")
+    check(x.label._text == list[i].label, "with its name, for the mouse")
+  end
+
+  -- the opening: out from the icon, growing and fading in, the first ahead of the last, open in 0.2 to 0.3 s
+  check(CW.OPEN_T + CW.OPEN_SPREAD >= 0.2 and CW.OPEN_T + CW.OPEN_SPREAD <= 0.3, "the opening takes 0.2 to 0.3 s")
+  local cx, cy = centre(C, b)
+  tick(C, 0.05)
+  local first, last = s[1], s[#s]
+  check(shown(first) and first:GetAlpha() < 1, "the first is on its way, still fading in: " .. first:GetAlpha())
+  local fx, fy = centre(C, first)
+  local far = math.sqrt(first.spot.x ^ 2 + first.spot.y ^ 2)
+  check(math.sqrt((fx - cx) ^ 2 + (fy - cy) ^ 2) < far and first:GetWidth() < W.BTN, "short of its place, and smaller")
+  check(last.p < first.p, "the last starts after the first")
+  tick(C, 0.25)
+  for _, x in ipairs(s) do
+    local x0, y0 = centre(C, x)
+    check(x.p == 1 and x:GetAlpha() == 1 and math.abs(x:GetWidth() - W.BTN) < 0.01, x.sit.label .. " is open by 0.3 s")
+    check(math.abs(x0 - (cx + x.spot.x)) < 0.01 and math.abs(y0 - (cy + x.spot.y)) < 0.01, x.sit.label .. " in its place")
+    check(x.label:GetAlpha() == 0, "names hidden until the mouse is on one")
+  end
+  check(C.env.FantasyForceRpIcon:GetFrameStrata() == "HIGH", "the icon over the wheel's backing while it's open")
+
+  -- under the mouse: a little larger, its name, and a tooltip with its name, a line and the three clicks
+  local water = sliceFor(C, "water")
+  water._scripts.OnEnter(water)
+  tick(C, 0.15)
+  check(water:GetWidth() > W.BTN * 1.1 and water:GetWidth() <= W.BTN * 1.2, "under the mouse a button grows a little: " .. water:GetWidth())
+  check(water.label:GetAlpha() == 1, "and its name shows")
+  local tip = table.concat(C.tooltip._lines, " ")
+  check(C.tooltip._shown and C.tooltip._text == "Water", "the tooltip names it: " .. tostring(C.tooltip._text))
+  check(tip:find(R.find(list, "water").lines[1].text, 1, true), "with a sample line: " .. tip)
+  check(tip:find("Click", 1, true) and tip:find("Right-click", 1, true) and tip:find("Shift-click", 1, true), "and what each click does")
+  local tt = rectOf(C, C.tooltip)
+  water._scripts.OnLeave(water)
+  tick(C, 0.15)
+  check(math.abs(water:GetWidth() - W.BTN) < 0.01 and water.label:GetAlpha() == 0, "back when the mouse leaves")
+
+  -- click: a random line of that situation, and the wheel closes
+  local n = #(C.said or {})
+  press(C, water)
+  check(#C.said == n + 1 and lineOf(C, "water", C.said[n + 1].msg), "a click says a water line")
+  check(not CW.shown(), "and the wheel closes")
+  -- the closing: the same played back, the last first, faster
+  check(CW.CLOSE_T + CW.CLOSE_SPREAD < CW.OPEN_T + CW.OPEN_SPREAD, "closing is quicker than opening")
+  tick(C, 0.04)
+  check(shown(C.env.FantasyForceRpWheel) and s[#s].p < s[1].p, "folding back, the last first")
+  tick(C, 0.14)
+  check(not shown(C.env.FantasyForceRpWheel), "gone by 0.18 s")
+  check(C.env.FantasyForceRpIcon:GetFrameStrata() == "MEDIUM", "and the icon back under your windows")
+
+  -- shift-click: to your group's chat; alone, one line says why and the wheel stays open
+  press(C, b)
+  tick(C, 0.3)
+  C.shift = true
+  local c0 = #C.chat
+  press(C, sliceFor(C, "portal"))
+  check(#C.said == n + 1 and printed(C, "not in a group", c0 + 1) and CW.shown(), "alone, shift-click says it needs a group")
+  C.env.IsInGroup = function() return true end
+  press(C, sliceFor(C, "portal"))
+  local last2 = C.said[#C.said]
+  check(last2.chatType == "PARTY" and lineOf(C, "portal", (last2.msg:gsub("^%*(.*)%*$", "%1"))), "in a party, to party chat")
+  check(not CW.shown(), "and the wheel closes")
+  C.shift, C.env.IsInGroup = false, nil
+  tick(C, 0.3)
+
+  -- right-click: that situation's picker, beside the wheel; picking a line says it and closes the wheel
+  press(C, b)
+  tick(C, 0.3)
+  local portal = sliceFor(C, "portal")
+  press(C, portal, "RightButton")
+  local m = C.env.FantasyForceRpMenu
+  check(shown(m) and CW.shown(), "right-click opens the situation's picker, the wheel stays open")
+  local rows = {}
+  for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
+  local lines = R.find(list, "portal").lines
+  check(#rows == #lines, "every portal line: " .. #rows)
+  local mr = rectOf(C, m)
+  for _, x in ipairs(slices(C)) do check(not overlap(mr, rectOf(C, x)), "the picker is beside the wheel, not over " .. x.sit.label) end
+  check(not overlap(rectOf(C, m), rectOf(C, b)), "nor over the icon")
+  check(rows[3].text._text:find(lines[3].text, 1, true), "each line as it reads")
+  press(C, portal, "RightButton")
+  check(not shown(m) and CW.shown(), "a second right-click closes the picker")
+  press(C, portal, "RightButton")
+  check(shown(m), "and a third opens it again")
+  check(C.ns.ff.ui.openMenu and C.ns.ff.ui.menuFrame, "one menu part for the tag menu and the picker")
+  n = #C.said
+  FakeGame.click(C, rows[3])
+  check(#C.said == n + 1 and C.said[n + 1].msg == lines[3].text, "picking a line says it")
+  check(not CW.shown() and not shown(m), "and the wheel closes")
+  tick(C, 0.3)
+
+  -- closing: the icon again
+  press(C, b)
+  tick(C, 0.3)
+  press(C, b)
+  check(not CW.shown(), "clicking the icon again closes it")
+  tick(C, 0.3)
+  -- Escape
+  press(C, b)
+  tick(C, 0.3)
+  check(FakeGame.pressEscape(C), "Escape is taken")
+  check(not CW.shown(), "Escape closes it")
+  tick(C, 0.05)
+  check(shown(C.env.FantasyForceRpWheel), "with its animation")
+  tick(C, 0.3)
+  check(not shown(C.env.FantasyForceRpWheel), "then it's gone")
+  -- a click anywhere else
+  press(C, b)
+  tick(C, 0.3)
+  clickAt(C, 1300, 760)
+  check(not CW.shown(), "a click anywhere else closes it")
+  tick(C, 0.3)
+  -- but a press on one of its buttons, or the press that opened it, doesn't
+  cursor.x, cursor.y = cx, cy
+  C.mouseDown = true
+  press(C, b)
+  tick(C, 0.3)
+  C.mouseDown = false
+  tick(C, 0.05)
+  check(CW.shown(), "the press that opened it is no click outside")
+  local hx, hy = centre(C, sliceFor(C, "hello"))
+  clickAt(C, hx, hy)
+  check(CW.shown(), "a press on a situation is that situation's click, not a click outside")
+
+  -- in a fight it works too (fight lines are for fights)
+  C.combat = true
+  C.fire("PLAYER_REGEN_DISABLED")
+  check(CW.shown(), "a fight starting leaves it open")
+  n = #C.said
+  press(C, sliceFor(C, "fight"))
+  check(#C.said == n + 1, "a fight line goes in combat")
+  C.combat = false
+  tick(C, 0.3)
+
+  -- the screen edge: dragged into the top left corner, it opens whole on the screen
+  b._scripts.OnMouseDown(b, "LeftButton")
+  b._scripts.OnDragStart(b, "LeftButton")
+  b._points[1].x, b._points[1].y = 0, SH
+  b._scripts.OnDragStop(b)
+  press(C, b)
+  tick(C, 0.3)
+  for _, x in ipairs(slices(C)) do
+    local r = rectOf(C, x)
+    check(r.l >= 0 and r.r <= SW and r.b >= 0 and r.t <= SH, x.sit.label .. " whole on the screen in the corner")
+    check(not overlap(r, rectOf(C, b)), x.sit.label .. " clear of the icon")
+  end
+  press(C, b)
+  tick(C, 0.3)
+
+  -- a new situation in the editor gets a button on the wheel, with its own picture
+  R.addSituation(C.db(), "troll", "Fishing")
+  C.ns.rp.changed()
+  press(C, b)
+  tick(C, 0.3)
+  local fish = sliceFor(C, "fishing")
+  check(shown(fish) and fish.icon._texture == R.iconOf(fish.sit), "a situation of your own is on the wheel")
+  check(#FakeGame.tainted(C) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(C), "; "))
 end

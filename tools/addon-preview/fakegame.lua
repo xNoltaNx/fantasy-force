@@ -720,6 +720,14 @@ function FakeGame.newClient(o)
     if o.cursor then return o.cursor() end
     return 100, 300
   end
+  -- a mouse button held (client.mouseDown, set by tests and the preview), and whether the cursor is over a frame
+  env.IsMouseButtonDown = function() return client.mouseDown and true or false end
+  function Frame.IsMouseOver(f)
+    local l, b, w, h = FakeGame.rect(client, f)
+    if not l or not f:IsVisible() then return false end
+    local x, y = env.GetCursorPosition()
+    return x >= l and x <= l + w and y >= b and y <= b + h
+  end
   env.ReloadUI = function()
     client.reloaded = true
     if o.reload then o.reload() end

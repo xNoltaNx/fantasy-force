@@ -6178,7 +6178,7 @@ local COMMANDS = {
   { "/troll", "Troll on or off" },
   { "/troll <message>", "Say one thing in troll" },
   { "Shift+Enter", "Talk in your accent (while one is on)" },
-  { "/rp", "RP lines: the bar (/rp help: the rest)" },
+  { "/rp", "RP lines: the icon (/rp help: the rest)" },
 }
 ui.COMMANDS = COMMANDS
 

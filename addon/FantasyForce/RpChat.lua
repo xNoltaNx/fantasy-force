@@ -1,6 +1,6 @@
--- FantasyForce RP lines, game side: /rp <situation> says a line, the bar has a button for each situation (click: a
--- random line; right-click: pick one; shift-click: to your group), and the editor changes the lines. The lines and
--- their rules are in RpLines.lua.
+-- FantasyForce RP lines, game side: /rp <situation> says a line, a situation's picker lists its lines to pick one,
+-- shift sends to your group, and the editor changes the lines and pictures. The lines and their rules are in
+-- RpLines.lua; the floating icon and its wheel of situations are RpWheel.lua's.
 --
 -- A line goes out exactly as written, through AccentChat's one send (never through the accent: the lines are already
 -- in voice), straight from the click, key press or macro that asked for it: outside instances the game lets an addon
@@ -93,110 +93,18 @@ end
 
 function rp.shift() return try(IsShiftKeyDown) and true or false end
 
--- ---------------------------------------------------------------- the bar --
--- A small window of buttons, one per situation, in two columns: click says a random line, right-click lists them to
--- pick one, shift-click sends to your group. Off until /rp (the whole guild runs this addon); shown or not is kept per
--- character (FantasyForceCharDB.rpBar), where it sits for the account (FantasyForceDB.windows.RpBar).
-
-rp.COLS, rp.BTN_W, rp.BTN_H, rp.GAP, rp.TOP, rp.PAD = 2, 86, 20, 2, 28, 8
-rp.EDIT_ICON = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up"
-rp.PICK_W = 400
-
 function rp.charDB() return chat.charDB() end
 
-function rp.makeBar()
-  if rp.bar ~= nil then return rp.bar or nil end
-  local placed = type(initDB().windows) == "table" and type(initDB().windows.RpBar) == "table"
-  local f = ui.makeChrome("RpBar", "RP lines", 190, 100)
-  rp.bar = f or false
-  if not f then return nil end
-  try(f.SetFrameStrata, f, "MEDIUM") -- a bar you keep up: under windows you open
-  if not placed then
-    f:ClearAllPoints()
-    f:SetPoint("LEFT", UIParent, "LEFT", 24, 60)
-  end
-  -- the X hides it for good (until /rp); the header's other button is the editor's, an icon with a tooltip
-  if f.CloseButton then f.CloseButton:HookScript("OnClick", function() rp.charDB().rpBar = false end) end
-  rp.editButton = ui.iconButton(f, rp.EDIT_ICON, 16, "Edit lines", "Add, change or delete lines and situations.",
-    function() rp.openEditor() end)
-  if rp.editButton then rp.editButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -4) end
-  f.page = rp.page(f)
-  f.empty = f.page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", rp.PAD + 2, -rp.TOP - 2)
-  f.empty:SetWidth(170)
-  f.empty:SetJustifyH("LEFT")
-  f.empty:SetText("No lines yet: the note at the top writes some.")
-  rp.buttons = {}
-  return f
-end
-
-function rp.button(i)
-  local b = rp.buttons[i]
-  if b then return b end
-  b = ui.stockButton(rp.bar.page, rp.BTN_H)
-  if not b then return nil end
-  b:SetWidth(rp.BTN_W)
-  try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
-  b:SetScript("OnClick", function(self, mouse) pcall(rp.click, self, mouse) end)
-  ui.tip(b, function() return b.sit and b.sit.label end, function()
-    local s = b.sit
-    if not s then return nil end
-    return "Click: a random line (" .. #s.lines .. "). Right-click: pick one. Shift-click: to your group.\nIn a macro: /rp "
-      .. s.key
-  end)
-  rp.buttons[i] = b
-  return b
-end
-
--- The buttons for the situations now, the window sized round them.
-function rp.drawBar()
-  local f = rp.bar
-  if not f then return end
-  local list = rp.list()
-  for i, s in ipairs(list) do
-    local b = rp.button(i)
-    if b then
-      b.sit = s
-      b.text:SetText(s.label)
-      local col, row = (i - 1) % rp.COLS, math.floor((i - 1) / rp.COLS)
-      b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", f, "TOPLEFT", rp.PAD + col * (rp.BTN_W + rp.GAP), -rp.TOP - row * (rp.BTN_H + rp.GAP))
-      b:Show()
-    end
-  end
-  for i = #list + 1, #rp.buttons do rp.buttons[i]:Hide() end
-  local rows = math.max(1, math.ceil(#list / rp.COLS))
-  f:SetSize(rp.PAD * 2 + rp.COLS * rp.BTN_W + (rp.COLS - 1) * rp.GAP, rp.TOP + rows * (rp.BTN_H + rp.GAP) - rp.GAP + rp.PAD)
-  if #list == 0 then f.empty:Show() else f.empty:Hide() end
-end
-
--- Shows or hides the bar (and keeps the choice). Nil, or the line to print when it can't show.
-function rp.showBar(on)
-  if on and rp.voice() == "off" then return "RP lines speak in a Horde race's voice, and your race has none." end
-  rp.charDB().rpBar = on and true or false
-  local f = on and rp.makeBar() or rp.bar
-  if not f then return on and "the RP lines bar can't be made here." or nil end
-  if on then
-    rp.drawBar()
-    f:Show()
-  else
-    f:Hide()
-    if rp.menu then rp.menu:Hide() end
-  end
-  return nil
-end
-
-function rp.barShown() return rp.bar and rp.bar:IsShown() and true or false end
-
-function rp.click(b, mouse)
-  if not b.sit then return end
-  if mouse == "RightButton" then return rp.togglePicker(b) end
-  local said = rp.send(b.sit.key, nil, rp.shift())
-  if said then print_(said) end
-end
+-- The icon and the wheel (RpWheel.lua) fill these in: shown or hidden (nil, or the line to print when it can't show),
+-- whether it's up, and the wheel's buttons redrawn after the situations change.
+function rp.showIcon() return "the RP lines icon can't be made here." end
+function rp.iconShown() return false end
+function rp.redraw() end
 
 -- ---------------------------------------------------------------- the picker --
--- Right-click: the situation's lines in our own menu (the tag menu's part), each as it reads in chat; a click says it.
+-- Right-click a situation: its lines in our own menu (the tag menu's part), each as it reads in chat; a click says it.
+
+rp.PICK_W = 400
 
 -- A line as the list shows it: "said" in white, an emote after your name in the emote colour, its animation after.
 function rp.lineLabel(line)
@@ -213,44 +121,43 @@ function rp.lineLabel(line)
   return text
 end
 
-function rp.togglePicker(b)
-  local sit = b.sit
+-- Opens (or, open for it already, closes) sit's picker, opened by anchor. place(menu): where it goes (nil: beside
+-- anchor). onSaid(): after a line from it went. True when it opened.
+function rp.togglePicker(sit, anchor, place, onSaid)
   if not rp.menu then rp.menu = ui.menuFrame("FantasyForceRpMenu", "RP lines") or false end
-  if not rp.menu then return end
+  if not rp.menu then return false end
   if ui.menuOpenFor(rp.menu, sit.key) then
     rp.menu:Hide()
-    return
+    return false
   end
   if #sit.lines == 0 then
-    print_(sit.label .. " has no lines yet: the note at the top of the bar writes some.")
-    return
+    print_(sit.label .. " has no lines yet: right-click the icon to write some.")
+    return false
   end
   local entries = {}
   for _, line in ipairs(sit.lines) do
     entries[#entries + 1] = { label = rp.lineLabel(line), wrap = true, run = function()
       local group, why = rp.where(rp.shift())
       local said = why or rp.say(line, group)
-      if said then print_(said) end
+      if said then print_(said) elseif onSaid then onSaid() end
     end }
   end
-  if ui.openMenu(rp.menu, entries, b, sit.key, rp.PICK_W, sit.label .. ": pick a line") then
-    -- beside the bar, not over its other buttons
-    rp.menu:ClearAllPoints()
-    rp.menu:SetPoint("TOPLEFT", rp.bar, "TOPRIGHT", 2, 0)
-  end
+  if not ui.openMenu(rp.menu, entries, anchor, sit.key, rp.PICK_W, sit.label .. ": pick a line") then return false end
+  if place then place(rp.menu) end
+  return true
 end
 
--- Something changed the situations (the editor, restore): the bar and the editor show it.
+-- Something changed the situations (the editor, restore): the wheel and the editor show it.
 function rp.changed()
   if rp.menu then rp.menu:Hide() end
-  if rp.barShown() then rp.drawBar() end
+  pcall(rp.redraw)
   if rp.edit and rp.edit.frame:IsShown() then pcall(rp.drawEditor) end
 end
 
 -- -------------------------------------------------------------- the editor --
 -- Situations on the left (New situation, Restore built-in under them); the picked one's name, its command and its
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
--- Every change is saved at once (RpLines' edits) and the bar follows.
+-- Every change is saved at once (RpLines' edits) and the wheel follows.
 
 rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 432, 20, 15, 11
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
@@ -323,7 +230,7 @@ function rp.makeEditor()
     rp.changed()
     try(p.name.SetFocus, p.name)
     try(p.name.HighlightText, p.name)
-  end, "A situation of your own, with a button on the bar and its own /rp command.")
+  end, "A situation of your own, with a button on the wheel and its own /rp command.")
   p.restore = ui.button(f, 8, -62 - listH, 156, "Restore built-in", function()
     ui.confirm("Put back the built-in lines? Your own lines and situations go.", function()
       R.restore(initDB(), rp.voice())
@@ -337,7 +244,7 @@ function rp.makeEditor()
   local X = 176
   ui.area(f, L.detail, X - 2, -28, rp.ED_W - 8, -54) -- the answer's warm card: the name row, and the form below
   label(f, "Name", X + 4, -34)
-  p.name = ui.inputBox(f, X + 40, -30, 150, 24, "The button's word on the bar.", "Name")
+  p.name = ui.inputBox(f, X + 40, -30, 150, 24, "The situation's name on the wheel.", "Name")
   local function rename()
     if not p.key then return end
     local ok, why = R.renameSituation(initDB(), rp.voice(), p.key, str(p.name:GetText()))
@@ -506,7 +413,7 @@ function rp.drawEditor()
   end
 end
 
--- /rp edit, and the bar's note. Nil, or the line to print when it can't open.
+-- /rp edit, and a right-click on the icon. Nil, or the line to print when it can't open.
 function rp.openEditor()
   if rp.voice() == "off" then return "RP lines speak in a Horde race's voice, and your race has none." end
   local p = rp.makeEditor()
@@ -520,7 +427,7 @@ end
 
 -- /rp help (the window's command list has /rp alone: it's full).
 rp.COMMANDS = {
-  { "/rp", "The RP lines bar on or off (also /rp show, /rp hide)" },
+  { "/rp", "The RP lines icon on or off (also /rp show, /rp hide)" },
   { "/rp <situation>", "A random line: /rp mage, /rp water ... (with Shift held: to your group)" },
   { "/rp <situation> <n>", "That situation's nth line" },
   { "/rp list", "Your situations' commands, in chat" },
@@ -548,9 +455,9 @@ if type(SlashCmdList) == "table" then
       if p.verb == "send" then
         said = rp.send(p.key, p.n, rp.shift()) -- a macro run with shift held goes to your group
       elseif p.verb == "toggle" then
-        said = rp.showBar(not rp.barShown())
+        said = rp.showIcon(not rp.iconShown())
       elseif p.verb == "show" or p.verb == "hide" then
-        said = rp.showBar(p.verb == "show")
+        said = rp.showIcon(p.verb == "show")
       elseif p.verb == "list" then
         said = rp.listLine()
       elseif p.verb == "edit" then
@@ -575,14 +482,3 @@ if type(SlashCmdList) == "table" then
   end
 end
 
--- ----------------------------------------------------------------- events --
-
-local frame = CreateFrame and CreateFrame("Frame") or nil
-if frame then
-  pcall(frame.RegisterEvent, frame, "PLAYER_LOGIN")
-  frame:SetScript("OnEvent", function()
-    pcall(function()
-      if rp.charDB().rpBar then rp.showBar(true) end
-    end)
-  end)
-end

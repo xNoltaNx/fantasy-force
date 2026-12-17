@@ -1,5 +1,6 @@
 -- RP lines (RpLines.lua, RpChat.lua) on a pretend troll mage (run by kos.test.ts): the lines themselves, the shuffle
--- bag, /rp, the bar and its picker, editing and restore, and lines going out exactly as written, accent or not.
+-- bag, /rp, the pictures, editing and restore, and lines going out exactly as written, accent or not. The floating
+-- icon, its wheel and the picker are in rp-wheel.test.lua.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -223,7 +224,7 @@ do
   check(R.find(list, "nope") == nil and R.find(list, "") == nil, "nothing for an unknown word")
 
   local p = R.parse("")
-  check(p.verb == "toggle", "/rp alone shows or hides the bar")
+  check(p.verb == "toggle", "/rp alone shows or hides the icon")
   p = R.parse("  Mage  ")
   check(p.verb == "send" and p.key == "mage" and p.n == nil, "/rp mage: a random mage line")
   p = R.parse("mage 3")
@@ -387,105 +388,6 @@ do
   check(not Z.ns.AccentChat.hooks.blocked, "the accent line stays on")
 end
 
--- ---------------------------------------------------------------- the bar --
-local function bar(c) return c.env.FantasyForceRpBar end
-local function button(c, label)
-  for _, b in ipairs(c.ns.rp.buttons or {}) do
-    if b._shown and b.text._text == label then return b end
-  end
-  error("no " .. label .. " button", 2)
-end
-local function menu(c) return c.env.FantasyForceRpMenu end
-local function menuRows(c)
-  local out = {}
-  for _, b in ipairs(menu(c).buttons) do
-    if b._shown then out[#out + 1] = b end
-  end
-  return out
-end
-
-do
-  run(1)
-  check(not shown(bar(Z)), "no bar until it's asked for (the whole guild runs this addon)")
-  slash(Z, "/rp")
-  check(shown(bar(Z)) and Z.env.FantasyForceCharDB.rpBar == true, "/rp shows the bar, and it's remembered")
-  local list = R.situations(Z.db(), "troll")
-  local labels = {}
-  for _, b in ipairs(Z.ns.rp.buttons) do if b._shown then labels[#labels + 1] = b.text._text end end
-  local want = {}
-  for _, s in ipairs(list) do want[#want + 1] = s.label end
-  check(table.concat(labels, ",") == table.concat(want, ","), "a button per situation, in order: " .. table.concat(labels, ","))
-
-  -- the header: icons with a tooltip, never words
-  local edit = Z.ns.rp.editButton
-  check(edit and shown(edit) and edit.icon and not (edit.text and edit.text._text), "the editor's button is an icon")
-  edit._scripts.OnEnter(edit)
-  check(Z.tooltip._shown and Z.tooltip._text ~= "", "with a tooltip")
-  edit._scripts.OnLeave(edit)
-
-  -- click: a random line of that situation; its tooltip says what each click does
-  local water = button(Z, "Water")
-  water._scripts.OnEnter(water)
-  check(Z.tooltip._text == "Water" and table.concat(Z.tooltip._lines, " "):find("/rp water", 1, true),
-    "a button's tooltip names its macro command")
-  water._scripts.OnLeave(water)
-  local n = #Z.said
-  FakeGame.click(Z, water, "LeftButton")
-  check(#Z.said == n + 1 and lineOf(Z, "water", Z.said[n + 1].msg), "a click says a water line")
-
-  -- shift-click: to your group's chat
-  Z.shift = true
-  local c = #Z.chat
-  FakeGame.click(Z, water, "LeftButton")
-  check(#Z.said == n + 1 and printed(Z, "not in a group", c + 1), "alone, shift-click says it needs a group")
-  Z.env.IsInGroup = function() return true end
-  FakeGame.click(Z, water, "LeftButton")
-  local last = Z.said[#Z.said]
-  check(last.chatType == "PARTY" and lineOf(Z, "water", (last.msg:gsub("^%*(.*)%*$", "%1"))), "in a party, to party chat")
-  Z.env.IsInRaid = function() return true end
-  FakeGame.click(Z, water, "LeftButton")
-  check(Z.said[#Z.said].chatType == "RAID", "in a raid, to raid chat")
-  Z.shift, Z.env.IsInGroup, Z.env.IsInRaid = false, nil, nil
-
-  -- right-click: the list, to pick one
-  local portal = button(Z, "Portal")
-  FakeGame.click(Z, portal, "RightButton")
-  local sit = R.find(list, "portal")
-  local rows = menuRows(Z)
-  check(shown(menu(Z)) and #rows == #sit.lines, "right-click lists the situation's lines: " .. #rows)
-  check(rows[3].text._text:find(sit.lines[3].text, 1, true), "each as it reads")
-  n = #Z.said
-  FakeGame.click(Z, rows[3])
-  check(#Z.said == n + 1 and Z.said[n + 1].msg == sit.lines[3].text and not shown(menu(Z)), "picking one says it, and the list closes")
-  FakeGame.click(Z, portal, "RightButton")
-  FakeGame.click(Z, portal, "RightButton")
-  check(not shown(menu(Z)), "a second right-click closes it")
-  Z.combat = true
-  FakeGame.click(Z, portal, "RightButton")
-  check(shown(menu(Z)), "the list opens in a fight too")
-  FakeGame.pressEscape(Z)
-  Z.combat = false
-  menu(Z):Hide()
-
-  -- the tag menu shares the same menu part
-  check(Z.ns.ff.ui.openMenu and Z.ns.ff.ui.menuFrame, "one menu part for the tag menu and the picker")
-
-  slash(Z, "/rp")
-  check(not shown(bar(Z)) and Z.env.FantasyForceCharDB.rpBar == false, "/rp again hides it")
-  slash(Z, "/rp show")
-  check(shown(bar(Z)), "/rp show shows it")
-
-  -- after a reload it's back where it was
-  local Z2 = mk("Zuljin Ashtusk", { "Troll", "Troll" }, { db = Z.db(), charDB = Z.env.FantasyForceCharDB })
-  check(shown(bar(Z2)), "the bar is back after a reload")
-  slash(Z2, "/rp hide")
-  check(not shown(bar(Z2)), "/rp hide hides it")
-
-  local H = mk("Another Human", { "Human", "Human" })
-  slash(H, "/rp")
-  check(not shown(bar(H)) and printed(H, "your race", 1), "no bar for a race without a voice, and it says why")
-end
-
 -- ------------------------------------------------------------- the editor --
 do
   local E = mk("Vol Editor", { "Troll", "Troll" })
@@ -548,7 +450,7 @@ do
   FakeGame.click(E, p.delete)
   check(#situation("water").lines == count and situation("water").lines[1].text ~= "Water! Cold water! Get ya water, mon!", "Delete removes it")
 
-  -- a new situation, renamed; it gets a button on the bar
+  -- a new situation, renamed; it gets a button on the wheel, named as renamed
   local before = #R.situations(E.db(), "troll")
   FakeGame.click(E, p.newSit)
   check(#R.situations(E.db(), "troll") == before + 1, "New situation adds one")
@@ -556,9 +458,12 @@ do
   p.name._scripts.OnEnterPressed(p.name)
   local fish = R.situations(E.db(), "troll")[before + 1]
   check(fish.label == "Fishing", "renamed: " .. fish.label)
-  local onBar = false
-  for _, b in ipairs(rp.buttons) do if b._shown and b.text._text == "Fishing" then onBar = true end end
-  check(onBar, "the bar has its button")
+  local wheel = E.ns.rpWheel
+  wheel.open()
+  local onWheel = false
+  for _, b in ipairs(wheel.slices) do if b.sit and b.label._text == "Fishing" then onWheel = true end end
+  check(onWheel, "the wheel has its button")
+  wheel.close(true)
 
   -- delete a situation: it asks first
   FakeGame.click(E, p.deleteSit)

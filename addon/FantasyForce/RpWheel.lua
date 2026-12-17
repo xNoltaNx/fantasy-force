@@ -9,13 +9,16 @@
 -- while it opens, closes or eases under the mouse. Nothing takes the mouse but our own buttons, nothing is hooked, and
 -- no game frame is written to.
 
-local _, ns = ...
-if type(ns) ~= "table" or not ns.rp or not ns.RpLines then return end
-local rp, R = ns.rp, ns.RpLines
+local addonName, ns = ...
+if type(ns) ~= "table" or not ns.rp or not ns.RpLines or not ns.ff or not ns.ffx then return end
+local rp, R, ff, x = ns.rp, ns.RpLines, ns.ff, ns.ffx
+local ui, panel = ff.ui, ff.panel
+local try, print_ = ns.try, ns.print
+local num, initDB, newFrame, hideTooltip = x.num, x.initDB, x.newFrame, x.hideTooltip
 local wheel = {}
 ns.rpWheel = wheel
 
-local type, ipairs, pairs, pcall = type, ipairs, pairs, pcall
+local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
 local sin, cos, sqrt, floor, min, max, pi = math.sin, math.cos, math.sqrt, math.floor, math.min, math.max, math.pi
 
 -- ------------------------------------------------------------------ the layout --
@@ -127,4 +130,463 @@ function wheel.layout(n, cx, cy, sw, sh)
   -- a screen too small for them all: one ring round the icon
   place(out, n, max(wheel.R_MIN, n * ringStep / TAU), "all")
   return out
+end
+
+-- -------------------------------------------------------------------- the look --
+local MEDIA = "Interface\\AddOns\\" .. (type(addonName) == "string" and addonName or "FantasyForce") .. "\\Media\\"
+wheel.ICON_TEX, wheel.RING_TEX, wheel.DISC_TEX = MEDIA .. "Icon", MEDIA .. "RpRing", MEDIA .. "RpDisc"
+-- The picture under the ring, as a fraction of the button: a game icon's square corners stay under the ring's opaque
+-- band (tools/make-rp-wheel-art.mjs); the Fantasy Force icon is round already. CROP trims a game icon's own border.
+wheel.ICON_FRAC, wheel.LOGO_FRAC, wheel.CROP = 0.68, 0.7, 0.07
+-- Under the mouse a button grows to HOVER; pressed, its ring and picture shrink to PRESS. BACKING: the dark disc behind
+-- the open wheel, how dark.
+wheel.HOVER, wheel.PRESS, wheel.BACKING = 1.15, 0.9, 0.45
+-- Seconds: one button's grow, and the stagger from the first button to the last; closing is the same played back,
+-- faster; a button easing larger under the mouse. The whole opening: OPEN_T + OPEN_SPREAD.
+wheel.OPEN_T, wheel.OPEN_SPREAD, wheel.CLOSE_T, wheel.CLOSE_SPREAD, wheel.HOVER_T = 0.18, 0.1, 0.1, 0.05, 0.08
+
+local function clamp01(u) return u < 0 and 0 or (u > 1 and 1 or u) end
+local function outCubic(u) return 1 - (1 - u) ^ 3 end
+local function outBack(u) local k = 1.4 u = u - 1 return 1 + (k + 1) * u * u * u + k * u * u end
+local function smooth(u) return u * u * (3 - 2 * u) end
+
+local function paintColor(tex, r, g, b, a)
+  if tex.SetColorTexture then
+    tex:SetColorTexture(r, g, b, a)
+  else
+    tex:SetTexture("Interface\\Buttons\\WHITE8X8")
+    try(tex.SetVertexColor, tex, r, g, b, a)
+  end
+end
+
+-- A round button's look: a warm glow behind it (under the mouse), its picture, and the gold ring over the picture.
+local function roundButton(b, picture, frac, crop)
+  b.glow = b:CreateTexture(nil, "BACKGROUND")
+  b.glow:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.glow:SetTexture(wheel.DISC_TEX)
+  try(b.glow.SetVertexColor, b.glow, 1, 0.8, 0.35, 1)
+  try(b.glow.SetBlendMode, b.glow, "ADD")
+  b.glow:SetAlpha(0)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.icon:SetTexture(picture)
+  if crop then b.icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop) end
+  b.ring = b:CreateTexture(nil, "OVERLAY")
+  b.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.ring:SetTexture(wheel.RING_TEX)
+  b.frac = frac
+end
+
+-- A round button s across: its ring and picture (smaller while pressed), and its glow at g (0..1).
+local function sizeRound(b, s, g)
+  b:SetSize(s, s)
+  local inner = s * (b.pressed and wheel.PRESS or 1)
+  b.ring:SetSize(inner, inner)
+  b.icon:SetSize(inner * b.frac, inner * b.frac)
+  b.glow:SetSize(s * 1.7, s * 1.7)
+  b.glow:SetAlpha((g or 0) * 0.6)
+end
+
+-- -------------------------------------------------------------------- the icon --
+
+-- Where the icon sits: where it was dropped (for the account), else left of the middle, where the whole wheel fits.
+function wheel.place()
+  local b = wheel.icon
+  if not b then return end
+  local pos = type(initDB().windows) == "table" and initDB().windows.RpIcon
+  b:ClearAllPoints()
+  if type(pos) == "table" and type(pos.point) == "string" then
+    b:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, num(pos.x, 0), num(pos.y, 0))
+  else
+    b:SetPoint("CENTER", UIParent, "LEFT", 220, 80)
+  end
+end
+
+local function restyleIcon(b) sizeRound(b, wheel.ICON, b.lit) end
+
+function wheel.makeIcon()
+  if wheel.icon ~= nil then return wheel.icon or nil end
+  local b = newFrame("Button", "FantasyForceRpIcon", UIParent)
+  wheel.icon = b or false
+  if not b then return nil end
+  b:SetSize(wheel.ICON, wheel.ICON)
+  try(b.SetFrameStrata, b, "MEDIUM") -- an icon you keep up: under windows you open
+  try(b.SetFrameLevel, b, 20)
+  try(b.SetClampedToScreen, b, true)
+  try(b.SetDontSavePosition, b, true) -- its place is ours (FantasyForceDB), not the game's layout file
+  b:SetMovable(true)
+  b:EnableMouse(true)
+  b:RegisterForDrag("LeftButton")
+  try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
+  roundButton(b, wheel.ICON_TEX, wheel.LOGO_FRAC)
+  b.lit = 0
+  restyleIcon(b)
+  b:SetScript("OnMouseDown", function(self)
+    self.pressed, self.dragged = true, false
+    restyleIcon(self)
+  end)
+  b:SetScript("OnMouseUp", function(self)
+    self.pressed = false
+    restyleIcon(self)
+  end)
+  b:SetScript("OnDragStart", function(self)
+    self.dragged = true -- the press that ends this drag is no click
+    pcall(wheel.close, true)
+    self:StartMoving()
+  end)
+  b:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    self.pressed = false
+    restyleIcon(self)
+    ui.saveWindow(self, "RpIcon")
+  end)
+  b:SetScript("OnClick", function(self, mouse) pcall(wheel.iconClick, self, mouse) end)
+  b:SetScript("OnEnter", function(self) self.lit = 1 restyleIcon(self) end)
+  b:SetScript("OnLeave", function(self) self.lit = 0 restyleIcon(self) end)
+  -- no tooltip while the wheel is open: it would lie over the situations
+  ui.tip(b, function() if not wheel.isOpen then return "RP lines" end end,
+    "Click: your situations, to say a line. Right-click: edit lines. Drag: move.\n/rp hides it.")
+  wheel.place()
+  b:Hide()
+  return b
+end
+
+function wheel.iconClick(b, mouse)
+  if b.dragged then
+    b.dragged = false
+    return
+  end
+  if mouse == "RightButton" then
+    wheel.close()
+    local why = rp.openEditor()
+    if why then print_(why) end
+    return
+  end
+  wheel.toggle()
+end
+
+-- Shows or hides the icon (and keeps the choice for this character). Nil, or the line to print when it can't show.
+function rp.showIcon(on)
+  if on and rp.voice() == "off" then return "RP lines speak in a Horde race's voice, and your race has none." end
+  rp.charDB().rpIcon = on and true or false
+  local b = on and wheel.makeIcon() or wheel.icon
+  if not b then return on and "the RP lines icon can't be made here." or nil end
+  if on then
+    b:Show()
+  else
+    wheel.close(true)
+    b:Hide()
+  end
+  return nil
+end
+
+function rp.iconShown() return wheel.icon and wheel.icon:IsShown() and true or false end
+
+-- ------------------------------------------------------------------- the wheel --
+
+function wheel.makeWheel()
+  if wheel.frame ~= nil then return wheel.frame or nil end
+  local f = newFrame("Frame", "FantasyForceRpWheel", UIParent)
+  wheel.frame = f or false
+  if not f then return nil end
+  try(f.SetFrameStrata, f, "HIGH") -- over the windows you have open
+  try(f.SetFrameLevel, f, 10)
+  f:SetSize(1, 1)
+  f.radius = 0
+  f.backing = f:CreateTexture(nil, "BACKGROUND")
+  f.backing:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.backing:SetTexture(wheel.DISC_TEX)
+  try(f.backing.SetVertexColor, f.backing, 0, 0, 0, 1)
+  f.backing:SetAlpha(0)
+  f:SetScript("OnUpdate", function(_, elapsed) pcall(wheel.step, elapsed) end) -- runs only while it's shown
+  f:Hide()
+  wheel.slices, wheel.list = {}, {}
+  -- Escape: a stand-in frame the game's close (or our Escape binding on the controller interface) hides, so the
+  -- wheel closes with its animation rather than at once
+  local esc = newFrame("Frame", "FantasyForceRpWheelClose", UIParent)
+  if esc then
+    esc:SetSize(1, 1)
+    esc:Hide()
+    esc:SetScript("OnShow", function() end)
+    esc:SetScript("OnHide", function() if wheel.isOpen then pcall(wheel.close) end end)
+    ui.closeOnEscape(esc)
+    wheel.escape = esc
+  end
+  return f
+end
+
+-- One situation's button: its picture in the gold ring, its name beside it under the mouse.
+function wheel.slice(i)
+  local b = wheel.slices[i]
+  if b then return b end
+  b = newFrame("Button", nil, wheel.frame)
+  if not b then return nil end
+  roundButton(b, R.ICON_DIR .. R.ICON_NONE, wheel.ICON_FRAC, wheel.CROP)
+  try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
+  try(b.SetHitRectInsets, b, -4, -4, -4, -4) -- no dead gap between two buttons
+  b.p, b.h, b.delay = 0, 0, 0
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  b.plate = b:CreateTexture(nil, "BORDER")
+  paintColor(b.plate, 0, 0, 0, 1)
+  b.plate:SetPoint("TOPLEFT", b.label, "TOPLEFT", -5, 3)
+  b.plate:SetPoint("BOTTOMRIGHT", b.label, "BOTTOMRIGHT", 5, -3)
+  b.label:SetAlpha(0)
+  b.plate:SetAlpha(0)
+  b:SetScript("OnClick", function(self, mouse) pcall(wheel.click, self, mouse) end)
+  b:SetScript("OnEnter", function(self)
+    self.hover = true
+    pcall(wheel.tip, self)
+  end)
+  b:SetScript("OnLeave", function(self)
+    self.hover = false
+    hideTooltip()
+  end)
+  b:SetScript("OnMouseDown", function(self) self.pressed = true end)
+  b:SetScript("OnMouseUp", function(self) self.pressed = false end)
+  b:Hide()
+  wheel.slices[i] = b
+  return b
+end
+
+-- A name goes outward from the wheel: beside a button on the left or right, above or below one at the top or bottom.
+local function placeLabel(b)
+  local sx, sy = b.spot.x, b.spot.y
+  local d = sqrt(sx * sx + sy * sy)
+  local dx, dy = d > 0 and sx / d or 0, d > 0 and sy / d or 1
+  b.label:ClearAllPoints()
+  if dx > 0.6 then b.label:SetPoint("LEFT", b, "RIGHT", 8, 0)
+  elseif dx < -0.6 then b.label:SetPoint("RIGHT", b, "LEFT", -8, 0)
+  elseif dy >= 0 then b.label:SetPoint("BOTTOM", b, "TOP", 0, 7)
+  else b.label:SetPoint("TOP", b, "BOTTOM", 0, -7) end
+end
+
+-- The buttons for the situations now, laid out round the icon where it sits.
+function wheel.refresh()
+  local f, icon = wheel.frame, wheel.icon
+  if not (f and icon) then return end
+  local list = rp.list()
+  wheel.list = list
+  local cx, cy = icon:GetCenter()
+  local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
+  local spots = wheel.layout(#list, num(cx, sw / 2), num(cy, sh / 2), sw, sh)
+  local far = 0
+  for i, s in ipairs(list) do
+    local b = wheel.slice(i)
+    if not b then break end
+    b.sit, b.spot = s, spots[i]
+    -- a picture this client lacks: the question mark, never an empty ring
+    if b.icon:SetTexture(R.iconOf(s)) == false then b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+    b.label:SetText(s.label)
+    placeLabel(b)
+    far = max(far, sqrt(b.spot.x ^ 2 + b.spot.y ^ 2))
+  end
+  for i = #list + 1, #wheel.slices do
+    local b = wheel.slices[i]
+    b.sit, b.p, b.delay = nil, 0, 0
+    b:Hide()
+  end
+  f.radius = far + wheel.BTN / 2 + 18
+  f.backing:SetSize(f.radius * 2, f.radius * 2)
+end
+
+-- Whether the wheel is open (or opening).
+function wheel.shown() return wheel.isOpen and true or false end
+
+function wheel.toggle()
+  if wheel.isOpen then wheel.close() else wheel.open() end
+end
+
+-- The situations fan out from the icon, each a moment after the one before.
+function wheel.open()
+  local f, icon = wheel.makeWheel(), wheel.icon
+  if not (f and icon) then return end
+  if #rp.list() == 0 then
+    print_("no RP lines for your race yet: right-click the icon to write your own.")
+    return
+  end
+  wheel.refresh()
+  local n = #wheel.list
+  for i = 1, n do
+    local b = wheel.slices[i]
+    -- one still on its way in from a close carries on from where it is
+    b.delay = b.p > 0 and 0 or (n > 1 and (i - 1) * wheel.OPEN_SPREAD / (n - 1) or 0)
+    b.hover, b.pressed = false, false
+    b:EnableMouse(true)
+  end
+  wheel.isOpen = true
+  f.down = try(IsMouseButtonDown) and true or false -- a button already held is no click outside
+  f:ClearAllPoints()
+  f:SetPoint("CENTER", icon, "CENTER", 0, 0)
+  -- the icon over the wheel's dark backing while it's open
+  try(icon.SetFrameStrata, icon, "HIGH")
+  try(icon.SetFrameLevel, icon, 40)
+  hideTooltip()
+  f:Show()
+  if wheel.escape then wheel.escape:Show() end
+  wheel.step(0)
+  panel.sound("IG_MAINMENU_OPEN", 850)
+end
+
+-- The situations fold back into the icon, the last first, faster than they came; now: at once (no animation).
+function wheel.close(now)
+  local f = wheel.frame
+  local was = wheel.isOpen
+  wheel.isOpen = false
+  if not f or not f:IsShown() then return end
+  if rp.menu and rp.menu:IsShown() then rp.menu:Hide() end
+  if was then hideTooltip() end
+  if wheel.escape and wheel.escape:IsShown() then wheel.escape:Hide() end
+  local n = #wheel.list
+  for i = 1, n do
+    local b = wheel.slices[i]
+    b.delay = (now or n < 2) and 0 or (n - i) * wheel.CLOSE_SPREAD / (n - 1)
+    b.hover = false
+    b:EnableMouse(false)
+    if now then b.p = 0 end
+  end
+  wheel.step(0)
+  if was and not now then panel.sound("IG_MAINMENU_CLOSE", 851) end
+end
+
+-- One button as it is now: out from the icon as far as it has come (a little past, then back), growing and fading in,
+-- larger under the mouse, its name showing.
+function wheel.draw(b)
+  local p = b.p
+  if p <= 0 then
+    if b:IsShown() then b:Hide() end
+    return
+  end
+  if not b:IsShown() then b:Show() end
+  local d = outBack(p)
+  local s = wheel.BTN * (0.35 + 0.65 * outCubic(p)) * (1 + (wheel.HOVER - 1) * smooth(b.h))
+  b:ClearAllPoints()
+  b:SetPoint("CENTER", wheel.frame, "CENTER", b.spot.x * d, b.spot.y * d)
+  sizeRound(b, s, b.h)
+  b:SetAlpha(outCubic(clamp01(p * 1.6)))
+  b.label:SetAlpha(b.h)
+  b.plate:SetAlpha(b.h * 0.65)
+end
+
+-- One frame: every button a step nearer open or closed (after its stagger), and nearer its size under the mouse.
+function wheel.step(elapsed)
+  local f = wheel.frame
+  if not f then return end
+  local dt = min(num(elapsed, 0), 0.05) -- a long frame (a loading screen) doesn't jump the animation
+  local open = wheel.isOpen
+  local moving, sum, n = false, 0, 0
+  for i = 1, #wheel.list do
+    local b = wheel.slices[i]
+    local t = dt
+    if b.delay > 0 then -- still waiting its turn; what's left of the frame after it moves it
+      b.delay = b.delay - dt
+      if b.delay > 0 then t = 0 else t, b.delay = -b.delay, 0 end
+    end
+    if open then b.p = min(1, b.p + t / wheel.OPEN_T) else b.p = max(0, b.p - t / wheel.CLOSE_T) end
+    if b.delay > 0 or (open and b.p < 1) or (not open and b.p > 0) then moving = true end
+    local want = (open and b.hover) and 1 or 0
+    if b.h < want then b.h = min(want, b.h + dt / wheel.HOVER_T)
+    elseif b.h > want then b.h = max(want, b.h - dt / wheel.HOVER_T) end
+    wheel.draw(b)
+    sum, n = sum + b.p, n + 1
+  end
+  f.backing:SetAlpha(n > 0 and (sum / n) * wheel.BACKING or 0)
+  if not open then
+    if not moving then
+      f:Hide()
+      local icon = wheel.icon
+      if icon then
+        try(icon.SetFrameStrata, icon, "MEDIUM")
+        try(icon.SetFrameLevel, icon, 20)
+      end
+    end
+    return
+  end
+  wheel.watch()
+end
+
+-- A press anywhere but the icon, a situation or its picker closes the wheel. The mouse is only read (no hook on any
+-- frame of the game's, no frame of ours over the world taking its clicks).
+function wheel.watch()
+  local f = wheel.frame
+  local down = try(IsMouseButtonDown) and true or false
+  local pressed = down and not f.down
+  f.down = down
+  if pressed and not wheel.mouseOver() then wheel.close() end
+end
+
+function wheel.mouseOver()
+  local icon = wheel.icon
+  if icon and try(icon.IsMouseOver, icon) then return true end
+  for i = 1, #wheel.list do
+    local b = wheel.slices[i]
+    if b:IsShown() and try(b.IsMouseOver, b, 4, -4, -4, 4) then return true end
+  end
+  local m = rp.menu
+  return (m and m:IsShown() and try(m.IsMouseOver, m)) and true or false
+end
+
+-- A situation's tooltip, beside the wheel (never over its other buttons or a name): its name, its first line as it
+-- reads, and what each click does.
+function wheel.tip(b)
+  local tt, s, f = GameTooltip, b.sit, wheel.frame
+  if not (tt and s) then return end
+  try(tt.SetOwner, tt, b, "ANCHOR_NONE")
+  try(tt.ClearAllPoints, tt)
+  local cx = wheel.icon:GetCenter()
+  if num(cx, 0) < num(try(UIParent.GetWidth, UIParent), 1024) / 2 then
+    try(tt.SetPoint, tt, "LEFT", f, "CENTER", f.radius + 4, 0)
+  else
+    try(tt.SetPoint, tt, "RIGHT", f, "CENTER", -f.radius - 4, 0)
+  end
+  try(tt.SetText, tt, s.label)
+  if s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
+  try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "). Right-click: pick one. Shift-click: to your group.", 1, 0.82, 0, true)
+  try(tt.AddLine, tt, "In a macro: /rp " .. s.key, 0.6, 0.6, 0.6, true)
+  try(tt.Show, tt)
+end
+
+-- Picker beside the wheel, on the side with more room.
+function wheel.placePicker(menu)
+  local f = wheel.frame
+  local cx = wheel.icon:GetCenter()
+  menu:ClearAllPoints()
+  if num(cx, 0) < num(try(UIParent.GetWidth, UIParent), 1024) / 2 then
+    menu:SetPoint("LEFT", f, "CENTER", f.radius + 4, 0)
+  else
+    menu:SetPoint("RIGHT", f, "CENTER", -f.radius - 4, 0)
+  end
+end
+
+-- Click: a random line, and the wheel closes. Right-click: that situation's picker. Shift: to your group's chat.
+-- Every press says something: the line, or one short line on why not (and the wheel stays open to try another).
+function wheel.click(b, mouse)
+  local s = b.sit
+  if not s or not wheel.isOpen then return end
+  if mouse == "RightButton" then
+    rp.togglePicker(s, b, wheel.placePicker, function() wheel.close() end)
+    return
+  end
+  local said = rp.send(s.key, nil, rp.shift())
+  if said then print_(said) else wheel.close() end
+end
+
+-- The editor or restore changed the situations: an open wheel shows them (a new one fans out).
+function rp.redraw()
+  if wheel.isOpen then wheel.refresh() end
+end
+
+-- --------------------------------------------------------------------- events --
+
+local ev = newFrame("Frame")
+if ev then
+  pcall(ev.RegisterEvent, ev, "PLAYER_LOGIN")
+  ev:SetScript("OnEvent", function()
+    pcall(function()
+      local c = rp.charDB()
+      -- the test build's bar kept its shown-or-not as rpBar
+      if c.rpIcon == nil and c.rpBar ~= nil then c.rpIcon = c.rpBar end
+      c.rpBar = nil
+      if c.rpIcon then rp.showIcon(true) end
+    end)
+  end)
 end
