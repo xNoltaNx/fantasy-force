@@ -8,13 +8,16 @@ ns.charData = D
 -- The slots, in the game's order (its character window, left column, right column, then the weapons). id: the game's
 -- inventory slot. enchant: what Enchanting puts there ("weapon" and "offhand" are worked out from the item: a
 -- two-hander takes 2H enchants, a shield shield ones, a held-in-off-hand item the off-hand ones). Head, shoulders and
--- legs are left out: no Forever source for an enchant there that's open today [M].
+-- legs are left out: no Forever source for an enchant there that's open today [M]. look: worn for its look (the shirt
+-- and tabard): round the hero, as the game's window has them, but not in the list.
 D.SLOTS = {
   { key = "head", id = 1, label = "Head" },
   { key = "neck", id = 2, label = "Neck", enchant = "neck" },
   { key = "shoulder", id = 3, label = "Shoulders" },
   { key = "back", id = 15, label = "Back", enchant = "cloak" },
   { key = "chest", id = 5, label = "Chest", enchant = "chest" },
+  { key = "shirt", id = 4, label = "Shirt", look = true },
+  { key = "tabard", id = 19, label = "Tabard", look = true },
   { key = "wrist", id = 9, label = "Wrist", enchant = "bracer" },
   { key = "hands", id = 10, label = "Hands", enchant = "gloves" },
   { key = "waist", id = 6, label = "Waist" },

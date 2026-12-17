@@ -47,14 +47,20 @@ end
 -- a shield, a held-in-off-hand item); nil when nothing can go there or the game hasn't said what the item is yet.
 local OFFHAND_KINDS = { INVTYPE_SHIELD = "shield", INVTYPE_HOLDABLE = "offhand", INVTYPE_WEAPON = "weapon",
   INVTYPE_WEAPONOFFHAND = "weapon", INVTYPE_WEAPONMAINHAND = "weapon" }
-function C.enchantKind(slot, itemId)
-  if slot.enchant ~= "weapon" and slot.enchant ~= "offhand" then return slot.enchant end
+
+-- Where an item is worn, as the game names it ("INVTYPE_2HWEAPON"); "" when it isn't worn or the game hasn't said.
+function C.equipLoc(itemId)
   local _, _, _, equip = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, itemId)
   if type(equip) ~= "string" or equip == "" then
     local info = { x.itemInfo(itemId) }
     equip = info[9]
   end
-  equip = str(equip)
+  return str(equip)
+end
+
+function C.enchantKind(slot, itemId)
+  if slot.enchant ~= "weapon" and slot.enchant ~= "offhand" then return slot.enchant end
+  local equip = C.equipLoc(itemId)
   if slot.enchant == "weapon" then
     if equip == "INVTYPE_2HWEAPON" then return "2h" end
     return "weapon"
@@ -162,12 +168,13 @@ function C.class()
   return str(class)
 end
 
--- The panel's settings, kept per account (FantasyForceDB.charPanel): the role looked at per character, and whether it
--- opens with the game's character window.
+-- The panel's settings, kept per account (FantasyForceDB.charPanel): the role looked at and the gear's view, each per
+-- character, and whether it opens with the game's character window.
 function C.settings()
   local db = x.initDB()
   if type(db.charPanel) ~= "table" then db.charPanel = {} end
   if type(db.charPanel.roles) ~= "table" then db.charPanel.roles = {} end
+  if type(db.charPanel.views) ~= "table" then db.charPanel.views = {} end
   return db.charPanel
 end
 
@@ -408,6 +415,15 @@ local MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
 local floor, sin, cos, pi, random = math.floor, math.sin, math.cos, math.pi, math.random
 C.W, C.H, C.TOP = 1010, 640, -62
 C.HERO_W, C.GEAR_W, C.ROW_H, C.TITLE_H = 392, 330, 30, 118
+-- Round the hero, as the game's own character window: the slots in its columns and along the bottom, each name on the
+-- slot's outer side; the hero between them, smaller (its painting's shape kept: 392 x 450).
+C.AROUND = {
+  left = { "head", "neck", "shoulder", "back", "chest", "shirt", "tabard", "wrist" },
+  right = { "hands", "waist", "legs", "feet", "finger1", "finger2", "trinket1", "trinket2" },
+  bottom = { "mainhand", "offhand", "ranged" },
+  icon = 40, boxW = 320, gap = 6, bottomW = 156, bottomPitch = 162,
+}
+C.ART_ASPECT = 392 / 450 -- the race painting's shape (Media/SOURCES.md)
 -- a reading page: charcoal, off-white text, one warm gold
 C.INK = {
   page = { 0.094, 0.098, 0.11, 1 }, well = { 0.063, 0.065, 0.074, 1 }, side = { 0.125, 0.13, 0.145, 1 },
@@ -521,12 +537,16 @@ function C.make()
   C.page = page
   local pageH = C.H + C.TOP - 6
   local statsX = C.HERO_W + C.GEAR_W + 16
-  C.statsX = statsX
+  C.statsX, C.pageH = statsX, pageH
+  C.allSlots = {} -- both views' slots (C.slotParts)
   C.makeHeader(f)
-  C.makeHero(page, 2, -2, C.HERO_W, pageH - 4)
+  C.makeHero(page)
   C.makeGear(page, C.HERO_W + 8, -2, C.GEAR_W, pageH - 4)
+  C.makeAround(page)
   C.makeStats(page, statsX, -2, C.W - 12 - statsX - 2, pageH - 4)
   C.makeTip(f)
+  C.makeNote(f)
+  C.applyView()
   f:SetScript("OnShow", function()
     if not C.quiet then ff.panel.sound("IG_CHARACTER_INFO_OPEN", 839) end
     pcall(C.refresh)
@@ -540,7 +560,8 @@ function C.make()
   return f
 end
 
--- The header band beside the window's portrait: the switch that opens the panel with the game's character window.
+-- The header band beside the window's portrait: the gear's view switch, and the switch that opens the panel with the
+-- game's character window.
 function C.makeHeader(f)
   local b = ui.toggleIcon(f, 20, function(t) t:SetTexture("Interface\\Icons\\INV_Chest_Cloth_17") end,
     "Open with your character window",
@@ -549,6 +570,58 @@ function C.makeHeader(f)
     function() C.setWithCharacter(not C.settings().withCharacter) end)
   if b then b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -30) end
   C.autoButton = b
+  -- an icon showing the view it switches to, as the Bank tab's switch (your class's circle: round the hero; a note:
+  -- the list)
+  local v = ui.iconButton(f, C.VIEW_ICONS.list, 20, function() return C.VIEW_NAMES[C.otherView()] end,
+    function()
+      return (C.otherView() == "list" and "Your gear as a list, with item levels." or
+        "Your gear round your hero, as the game's character window has it.") .. " Kept for this character."
+    end, function(self)
+      C.setView(C.otherView())
+      local onEnter = self:GetScript("OnEnter")
+      if onEnter then onEnter(self) end
+    end)
+  if v then v:SetPoint("TOPRIGHT", f, "TOPRIGHT", -44, -30) end
+  C.switchButton = v
+end
+
+-- ------------------------------------------------------------- the views --
+-- The gear's two views, kept per character: round the hero (as the game's own character window; the first) or the
+-- list. Switched in place, no reload: the hero moves and takes the view's size, and the other view's slots hide.
+C.VIEW_NAMES = { around = "Around the hero", list = "List" }
+C.VIEW_ICONS = { list = "Interface\\Icons\\INV_Misc_Note_01" }
+
+function C.view()
+  return C.settings().views[x.readName()] == "list" and "list" or "around"
+end
+
+function C.otherView() return C.view() == "list" and "around" or "list" end
+
+function C.setView(v)
+  C.settings().views[x.readName()] = v == "list" and "list" or nil
+  C.applyView()
+end
+
+function C.applyView()
+  if not C.frame then return end
+  local A, list = C.AROUND, C.view() == "list"
+  if list then C.placeHero(2, -2, C.HERO_W, C.pageH - 4)
+  else C.placeHero(C.heroX(), -2, A.boxW, C.TITLE_H + C.aroundBoxH()) end
+  if list then C.gearView:Show() C.aroundView:Hide() else C.gearView:Hide() C.aroundView:Show() end
+  C.hideTip(true)
+  local b = C.switchButton
+  if b then
+    if list then
+      ui.classTexture(b.icon, C.class())
+      ui.classTexture(b.hl, C.class())
+    else
+      for _, t in ipairs({ b.icon, b.hl }) do
+        t:SetTexture(C.VIEW_ICONS.list)
+        try(t.SetTexCoord, t, 0, 1, 0, 1)
+      end
+    end
+  end
+  pcall(C.drawCursor)
 end
 
 -- ---------------------------------------------------------------- the hero --
@@ -586,14 +659,12 @@ function C.pose()
   return C.POSES[1], 1
 end
 
-function C.makeHero(page, l, t, w, h)
+-- The hero page is made once, without a size: C.placeHero puts it where the view has it, at the view's size.
+function C.makeHero(page)
   local hero = x.newFrame("Frame", nil, page)
-  hero:SetPoint("TOPLEFT", page, "TOPLEFT", l, t)
-  hero:SetSize(w, h)
   C.hero = hero
   hero.name = C.text(hero, "heading", 24, C.INK.gold)
   hero.name:SetPoint("TOPLEFT", hero, "TOPLEFT", 10, -6)
-  hero.name:SetWidth(w - 20)
   try(hero.name.SetWordWrap, hero.name, false)
   hero.epithet = C.text(hero, "heading", 13, C.INK.gold)
   hero.epithet:SetPoint("TOPLEFT", hero.name, "BOTTOMLEFT", 1, -1)
@@ -607,8 +678,6 @@ function C.makeHero(page, l, t, w, h)
   box:SetPoint("TOPLEFT", hero, "TOPLEFT", 0, -C.TITLE_H)
   box:SetPoint("BOTTOMRIGHT", hero, "BOTTOMRIGHT", 0, 0)
   C.box = box
-  local bw, bh = w, h - C.TITLE_H
-  C.boxW, C.boxH = bw, bh
   -- behind the model: the painting, its fog, the spec's rays and glow, the rune ring, the floor's shadow
   box.art = tex(box, "BACKGROUND", -8)
   box.art:SetAllPoints(box)
@@ -617,39 +686,32 @@ function C.makeHero(page, l, t, w, h)
   box.haze = fadeTex(box, "BACKGROUND", -5, { 1, 1, 1 }, 0.5, "up")
   box.haze:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
   box.haze:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
-  box.haze:SetHeight(bh * 0.55)
   local fx = ns.favorsFx and ns.favorsFx.MEDIA or MEDIA
   -- everything drawn over the painting stays inside the box: what's on frames of its own is clipped where the game can
-  -- (SetClipsChildren), and the rays are cut to the box: their fan's centre a little below its top, as if the fan
-  -- were 1.5 times the box's width
+  -- (SetClipsChildren), and the rays are cut to the box (C.placeHero)
   try(box.SetClipsChildren, box, true)
   box.rays = tex(box, "BORDER", 0, fx .. "FavorRays", "ADD")
   box.rays:SetAllPoints(box)
-  local span = bw * 1.5
-  box.rays:SetTexCoord(0.5 - bw / 2 / span, 0.5 + bw / 2 / span, 0.5 - bh * 0.18 / span, 0.5 + bh * 0.82 / span)
   box.glow = tex(box, "BORDER", 1, fx .. "FavorGlow", "ADD")
-  box.glow:SetSize(bw * 0.8, bh * 0.85)
   box.glow:SetPoint("CENTER", box, "CENTER", 0, 4)
   box.burst = tex(box, "BORDER", 2, fx .. "FavorRing", "ADD")
   box.burst:SetPoint("CENTER", box, "CENTER", 0, 10)
   box.burst:Hide()
   box.runes = tex(box, "ARTWORK", 0, MEDIA .. "CharRunes", "ADD")
-  box.runes:SetSize(bw * 0.72, bw * 0.2)
   box.runes:SetPoint("CENTER", box, "BOTTOM", 0, 44)
   box.floor = tex(box, "ARTWORK", 1, fx .. "FavorGlow")
   box.floor:SetVertexColor(0, 0, 0, 0.8)
-  box.floor:SetSize(bw * 0.62, 46)
   box.floor:SetPoint("CENTER", box, "BOTTOM", 0, 40)
   -- the vignette: dark edges, darker at the foot
   local black = { 0, 0, 0 }
   box.vTop = fadeTex(box, "ARTWORK", 3, black, 0.7, "down")
-  box.vTop:SetPoint("TOPLEFT") box.vTop:SetPoint("TOPRIGHT") box.vTop:SetHeight(bh * 0.22)
+  box.vTop:SetPoint("TOPLEFT") box.vTop:SetPoint("TOPRIGHT")
   box.vBottom = fadeTex(box, "ARTWORK", 3, black, 0.85, "up")
-  box.vBottom:SetPoint("BOTTOMLEFT") box.vBottom:SetPoint("BOTTOMRIGHT") box.vBottom:SetHeight(bh * 0.2)
+  box.vBottom:SetPoint("BOTTOMLEFT") box.vBottom:SetPoint("BOTTOMRIGHT")
   box.vLeft = fadeTex(box, "ARTWORK", 3, black, 0.65, "right")
-  box.vLeft:SetPoint("TOPLEFT") box.vLeft:SetPoint("BOTTOMLEFT") box.vLeft:SetWidth(bw * 0.2)
+  box.vLeft:SetPoint("TOPLEFT") box.vLeft:SetPoint("BOTTOMLEFT")
   box.vRight = fadeTex(box, "ARTWORK", 3, black, 0.65, "left")
-  box.vRight:SetPoint("TOPRIGHT") box.vRight:SetPoint("BOTTOMRIGHT") box.vRight:SetWidth(bw * 0.2)
+  box.vRight:SetPoint("TOPRIGHT") box.vRight:SetPoint("BOTTOMRIGHT")
   -- the particles behind the model
   box.back = x.newFrame("Frame", nil, box)
   box.back:SetAllPoints(box)
@@ -660,11 +722,7 @@ function C.makeHero(page, l, t, w, h)
   box.front:SetAllPoints(box)
   try(box.front.SetFrameLevel, box.front, num(try(box.GetFrameLevel, box), 1) + 6)
   box.mist = {}
-  for i = 1, 2 do
-    local m = tex(box.front, "ARTWORK", 0, MEDIA .. "CharWisp")
-    m:SetSize(bw * 0.7, 70)
-    box.mist[i] = m
-  end
+  for i = 1, 2 do box.mist[i] = tex(box.front, "ARTWORK", 0, MEDIA .. "CharWisp") end
   local rim = x.newFrame("Frame", nil, box)
   rim:SetAllPoints(box)
   try(rim.SetFrameLevel, rim, num(try(box.GetFrameLevel, box), 1) + 8)
@@ -694,6 +752,41 @@ function C.makeHero(page, l, t, w, h)
   hero:SetScript("OnUpdate", function(_, elapsed) pcall(C.heroTick, elapsed or 0) end)
 end
 
+-- The hero page at (l, t) on the page, w by h: the title block, then the box below it, everything in the box sized to
+-- it (the painting cut to the box's shape, the rays' fan centred a little below its top as if 1.5 times its width).
+function C.placeHero(l, t, w, h)
+  local hero, box = C.hero, C.box
+  hero:ClearAllPoints()
+  hero:SetPoint("TOPLEFT", C.page, "TOPLEFT", l, t)
+  hero:SetSize(w, h)
+  hero.name:SetWidth(w - 20)
+  local bw, bh = w, h - C.TITLE_H
+  C.boxW, C.boxH = bw, bh
+  box.haze:SetHeight(bh * 0.55)
+  local span = bw * 1.5
+  box.rays:SetTexCoord(0.5 - bw / 2 / span, 0.5 + bw / 2 / span, 0.5 - bh * 0.18 / span, 0.5 + bh * 0.82 / span)
+  box.glow:SetSize(bw * 0.8, bh * 0.85)
+  box.runes:SetSize(bw * 0.72, bw * 0.2)
+  box.floor:SetSize(bw * 0.62, 46)
+  box.vTop:SetHeight(bh * 0.22)
+  box.vBottom:SetHeight(bh * 0.2)
+  box.vLeft:SetWidth(bw * 0.2)
+  box.vRight:SetWidth(bw * 0.2)
+  for _, m in ipairs(box.mist) do m:SetSize(bw * 0.7, 70) end
+  local a = bw / bh
+  if a > C.ART_ASPECT then
+    local f = C.ART_ASPECT / a
+    box.art:SetTexCoord(0, 1, (1 - f) / 2, (1 + f) / 2)
+  else
+    local f = a / C.ART_ASPECT
+    box.art:SetTexCoord((1 - f) / 2, (1 + f) / 2, 0, 1)
+  end
+end
+
+-- Round the hero: the hero's box keeps the painting's shape; the hero sits midway between the slots' columns.
+function C.aroundBoxH() return floor(C.AROUND.boxW / C.ART_ASPECT + 0.5) end
+function C.heroX() return 2 + floor((C.statsX - 10 - C.AROUND.boxW) / 2) end
+
 -- The model: a dress-up model shows what you wear and can draw your weapons; a plain player model if not.
 function C.makeModel(box)
   local m
@@ -707,19 +800,24 @@ function C.makeModel(box)
   try(m.SetFrameLevel, m, num(try(box.GetFrameLevel, box), 1) + 3)
   try(m.EnableMouse, m, true)
   try(m.EnableMouseWheel, m, true)
+  -- an item held and dropped (or clicked) on the hero goes on where the game puts it
   m:SetScript("OnMouseDown", function(_, button)
+    if C.cursorItem() then return end
     if button ~= "RightButton" then C.drag = { x = cursorX(), facing = C.facing or C.HERO.facing } end
   end)
   m:SetScript("OnMouseUp", function()
+    if not C.drag and C.cursorItem() then pcall(C.dropOn, nil) return end
     C.drag = nil
     C.returnAt = now() + 1.2
   end)
+  m:SetScript("OnReceiveDrag", function() pcall(C.dropOn, nil) end)
   m:SetScript("OnMouseWheel", function(_, delta)
     local s = C.heroState()
     s.zoom = math.max(C.HERO.minZoom, math.min(C.HERO.maxZoom, s.zoom - num(delta, 0) * 0.05))
     pcall(m.SetCamDistanceScale, m, s.zoom)
   end)
-  ui.tip(m, "Your character", "Drag to turn, the mouse wheel to come closer. It turns back to face you when you let go.")
+  ui.tip(m, "Your character", "Drag to turn, the mouse wheel to come closer. It turns back to face you when you let go. "
+    .. "Drop an item from your bags here to wear it.")
   C.model = m
   return m
 end
@@ -925,7 +1023,7 @@ function C.drawHero()
   hero.rank:SetText(guild and (str(rank) ~= "" and (rank .. " of " .. guild) or guild) or "")
   local ilvl, n = 0, 0
   for _, r in ipairs(C.gear()) do
-    if r.item and r.item.level and r.key ~= "ranged" then ilvl, n = ilvl + r.item.level, n + 1 end
+    if r.item and r.item.level and r.key ~= "ranged" and not r.def.look then ilvl, n = ilvl + r.item.level, n + 1 end
   end
   local health, mana = try(UnitHealthMax, "player"), try(UnitPowerMax, "player", 0)
   local parts = {}
@@ -934,9 +1032,9 @@ function C.drawHero()
   if n > 0 then parts[#parts + 1] = "item level " .. floor(ilvl / n + 0.5) end
   hero.glance:SetText(table.concat(parts, "  \194\183  "))
   -- the painting, cropped to the box, and over it the spec's grade and the painting's haze
-  -- the file holds the picture already cut to the box's shape (392 x 450), squeezed into 512 x 512 (Media/SOURCES.md)
+  -- the file holds the picture already cut to the list view's box (392 x 450), squeezed into 512 x 512 (Media/SOURCES.md);
+  -- C.placeHero cuts it to the view's box
   box.art:SetTexture(MEDIA .. art.file)
-  box.art:SetTexCoord(0, 1, 0, 1)
   local g = fx.grade or { 0, 0, 0, 0 }
   box.grade:SetVertexColor(g[1], g[2], g[3], (g[4] or 0.15) * (mood.grade or 1))
   local fog = art.fog
@@ -992,10 +1090,71 @@ function C.makeGear(page, l, t, w, h)
   rule:SetPoint("TOPRIGHT", g, "TOPRIGHT", -6, -32)
   rule:SetHeight(1)
   g.rows = {}
-  for i = 1, #ns.charData.SLOTS do g.rows[i] = C.gearRow(g, i, w - 8) end
+  for _, s in ipairs(ns.charData.SLOTS) do
+    if not s.look then g.rows[#g.rows + 1] = C.gearRow(g, #g.rows + 1, w - 8) end
+  end
   C.gearView = g
 end
 
+-- One gear slot, in either view (a list row, or a slot round the hero): a button with the item's icon in its rarity's
+-- border, its name and enchant, the enchant chevron, a soft gold highlight while what's on the cursor can go there,
+-- and the mouse as the game's own character window has it (C.wireSlot). fade: the highlight's way, from the icon out.
+function C.slotParts(w, size, nameSize, fade)
+  w.wash = fadeTex(w, "BACKGROUND", 1, C.INK.gold, 0.16, fade)
+  w.wash:SetAllPoints(w)
+  w.wash:Hide()
+  w.icon = tex(w, "ARTWORK", 0)
+  w.icon:SetSize(size, size)
+  w.border = tex(w, "ARTWORK", 1, "Interface\\Common\\WhiteIconFrame")
+  w.border:SetAllPoints(w.icon)
+  -- the game's own slot highlight: its character window lights the slots the cursor's item fits with it
+  w.glow = tex(w, "OVERLAY", 2, "Interface\\Buttons\\CheckButtonHilight", "ADD")
+  w.glow:SetAllPoints(w.icon)
+  w.glow:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
+  w.glow:Hide()
+  w.name = C.text(w, "body", nameSize)
+  try(w.name.SetWordWrap, w.name, false)
+  w.sub = C.text(w, "body", 11)
+  try(w.sub.SetWordWrap, w.sub, false)
+  local ch = x.newFrame("Button", nil, w)
+  ch:SetSize(20, 20)
+  ch.icon = tex(ch, "ARTWORK", 0, MEDIA .. "CharChevron")
+  ch.icon:SetAllPoints(ch)
+  local chl = tex(ch, "HIGHLIGHT", 0, MEDIA .. "CharChevron", "ADD")
+  chl:SetAllPoints(ch)
+  ch:SetScript("OnEnter", function() C.showTip(w, false) end)
+  ch:SetScript("OnLeave", function() C.leaveTip() end)
+  ch:SetScript("OnClick", function() C.showTip(w, C.tipPinned ~= w or not C.tipView:IsShown()) end)
+  w.chevron = ch
+  C.wireSlot(w)
+  C.allSlots[#C.allSlots + 1] = w
+  return w
+end
+
+-- The mouse on a slot: the game's tooltip for what's worn; with an item held, a click or a drop puts it on there;
+-- a drag (or a click) lifts what's worn onto the cursor, for a bag or another slot; right-click takes it off into a
+-- bag; shift-click links it in chat.
+function C.wireSlot(w)
+  try(w.RegisterForClicks, w, "LeftButtonUp", "RightButtonUp")
+  try(w.RegisterForDrag, w, "LeftButton")
+  w:SetScript("OnEnter", function(self)
+    local tt = GameTooltip
+    if not tt or not self.data then return end
+    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    if not (self.data.item and try(tt.SetInventoryItem, tt, "player", self.data.slot)) then
+      try(tt.SetText, tt, self.data.label)
+      local r, g, b = ui.quiet()
+      try(tt.AddLine, tt, "Nothing worn here", r, g, b)
+    end
+    try(tt.Show, tt)
+  end)
+  w:SetScript("OnLeave", x.hideTooltip)
+  w:SetScript("OnClick", function(self, button) pcall(C.slotClick, self, button) end)
+  w:SetScript("OnDragStart", function(self) pcall(C.lift, self) end)
+  w:SetScript("OnReceiveDrag", function(self) pcall(C.dropOn, self) end)
+end
+
+-- A list row: the slot's name, the icon, the item's name and enchant, its item level, the chevron at the end.
 function C.gearRow(g, i, w)
   local row = x.newFrame("Button", nil, g)
   row:SetSize(w, C.ROW_H)
@@ -1011,110 +1170,352 @@ function C.gearRow(g, i, w)
   row.slot = C.text(row, "body", 10, C.INK.quiet)
   row.slot:SetPoint("LEFT", row, "LEFT", 6, 0)
   row.slot:SetWidth(60)
-  row.icon = tex(row, "ARTWORK", 0)
-  row.icon:SetSize(24, 24)
+  C.slotParts(row, 24, 13, "right")
   row.icon:SetPoint("LEFT", row, "LEFT", 68, 0)
-  row.border = tex(row, "ARTWORK", 1, "Interface\\Common\\WhiteIconFrame")
-  row.border:SetAllPoints(row.icon)
-  row.name = C.text(row, "body", 13)
-  row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 99, -2)
   row.name:SetWidth(w - 99 - 62)
-  try(row.name.SetWordWrap, row.name, false)
-  row.sub = C.text(row, "body", 11)
   row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 99, 3)
   row.sub:SetWidth(w - 99 - 40)
-  try(row.sub.SetWordWrap, row.sub, false)
   row.level = C.text(row, "body", 11, C.INK.quiet)
   row.level:SetPoint("TOPRIGHT", row, "TOPRIGHT", -26, -4)
   row.level:SetJustifyH("RIGHT")
-  local ch = x.newFrame("Button", nil, row)
-  ch:SetSize(20, 20)
-  ch:SetPoint("RIGHT", row, "RIGHT", -3, 0)
-  ch.icon = tex(ch, "ARTWORK", 0, MEDIA .. "CharChevron")
-  ch.icon:SetAllPoints(ch)
-  local chl = tex(ch, "HIGHLIGHT", 0, MEDIA .. "CharChevron", "ADD")
-  chl:SetAllPoints(ch)
-  ch:SetScript("OnEnter", function() C.showTip(row, false) end)
-  ch:SetScript("OnLeave", function() C.leaveTip() end)
-  ch:SetScript("OnClick", function() C.showTip(row, C.tipPinned ~= row or not C.tipView:IsShown()) end)
-  row.chevron = ch
-  row:SetScript("OnEnter", function(self)
-    local tt = GameTooltip
-    if not tt or not self.data then return end
-    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
-    if not (self.data.item and try(tt.SetInventoryItem, tt, "player", self.data.slot)) then
-      try(tt.SetText, tt, self.data.label)
-      local r, g2, b = ui.quiet()
-      try(tt.AddLine, tt, "Nothing worn here", r, g2, b)
-    end
-    try(tt.Show, tt)
-  end)
-  row:SetScript("OnLeave", x.hideTooltip)
-  row:SetScript("OnClick", function(self)
-    if x.shiftDown() and self.data and self.data.item then x.linkInChat(self.data.item.link) end
-  end)
+  row.chevron:SetPoint("RIGHT", row, "RIGHT", -3, 0)
+  -- the name sits in the middle when there's no second line
+  row.arrange = function(self)
+    self.name:ClearAllPoints()
+    if self.sub:GetText() == "" then self.name:SetPoint("LEFT", self, "LEFT", 99, 0)
+    else self.name:SetPoint("TOPLEFT", self, "TOPLEFT", 99, -2) end
+  end
   return row
 end
 
+-- Round the hero: the slots over the hero's side of the page, as the game's character window has them (C.AROUND),
+-- the hero between the columns (C.applyView puts it there): the columns run from the top to the hero's foot, the
+-- weapons sit under it.
+function C.makeAround(page)
+  local a = x.newFrame("Frame", nil, page)
+  a:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+  a:SetSize(C.statsX - 6, C.pageH)
+  a.slots = {}
+  local A = C.AROUND
+  local heroX = C.heroX()
+  local foot = 2 + C.TITLE_H + C.aroundBoxH() -- the hero's foot, down from the page's top
+  local sideW = heroX - A.gap - 2
+  local pitch = (foot - 6 - A.icon) / (#A.left - 1)
+  for _, side in ipairs({ "left", "right" }) do
+    for i, key in ipairs(A[side]) do
+      local w = C.aroundSlot(a, side, sideW)
+      w:SetPoint("TOPLEFT", a, "TOPLEFT", side == "left" and 2 or heroX + A.boxW + A.gap, -6 - floor((i - 1) * pitch + 0.5))
+      a.slots[key] = w
+    end
+  end
+  local mid = heroX + A.boxW / 2
+  for i, key in ipairs(A.bottom) do
+    local w = C.aroundSlot(a, "bottom", A.bottomW)
+    w:SetPoint("TOP", a, "TOPLEFT", mid + (i - 2) * A.bottomPitch, -(foot + 8))
+    a.slots[key] = w
+  end
+  C.aroundView = a
+end
+
+-- A slot round the hero: its icon on the hero's side, its name and enchant on the outer side (left of a left column
+-- icon, right of a right one, under a weapon), the chevron by the enchant.
+function C.aroundSlot(a, side, width)
+  local A = C.AROUND
+  local w = x.newFrame("Button", nil, a)
+  local s = A.icon
+  if side == "bottom" then
+    w:SetSize(width, s + 34)
+    C.slotParts(w, s, 12, "down")
+    w.icon:SetPoint("TOP", w, "TOP", 0, 0)
+    for _, fs in ipairs({ w.name, w.sub }) do
+      fs:SetJustifyH("CENTER")
+      fs:SetWidth(width)
+    end
+    w.name:SetPoint("TOP", w.icon, "BOTTOM", 0, -4)
+    w.sub:SetPoint("TOP", w.name, "BOTTOM", 0, -1)
+    w.chevron:SetPoint("LEFT", w.icon, "RIGHT", 4, 0)
+    return w
+  end
+  local left = side == "left"
+  local out, edge = left and -1 or 1, left and "LEFT" or "RIGHT" -- outward, away from the hero; the icon's outer edge
+  local textW = width - s - A.gap - 2
+  w:SetSize(width, s)
+  C.slotParts(w, s, 12, left and "left" or "right")
+  w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", 0, 0)
+  w.name:SetWidth(textW)
+  w.sub:SetWidth(textW - 18) -- the chevron beside it, by the icon
+  try(w.sub.SetWordWrap, w.sub, true) -- a long enchant takes a second line ("+1% Attack and Casting Speed")
+  for _, fs in ipairs({ w.name, w.sub }) do fs:SetJustifyH(left and "RIGHT" or "LEFT") end
+  w.chevron:SetSize(16, 16)
+  -- the name and enchant centred on the icon, the chevron level with the enchant
+  local corner = left and "TOPRIGHT" or "TOPLEFT"
+  w.arrange = function(self)
+    self.name:ClearAllPoints()
+    self.sub:ClearAllPoints()
+    self.chevron:ClearAllPoints()
+    if self.sub:GetText() == "" then
+      self.name:SetPoint(left and "RIGHT" or "LEFT", self.icon, edge, out * A.gap, 0)
+      return
+    end
+    local nh = num(try(self.name.GetStringHeight, self.name), 15)
+    local sh = num(try(self.sub.GetStringHeight, self.sub), 14)
+    local top = floor((nh + 1 + sh) / 2 + 0.5)
+    self.name:SetPoint(corner, self.icon, edge, out * A.gap, top)
+    self.sub:SetPoint(corner, self.icon, edge, out * (A.gap + 18), top - nh - 1)
+    self.chevron:SetPoint(left and "RIGHT" or "LEFT", self.icon, edge, out * (A.gap - 2), top - nh - 1 - floor(sh / 2))
+  end
+  return w
+end
+
+-- A slot painted from its gear row (C.gear's): the item in its rarity's colour, or the empty slot; its enchant in
+-- green, or "No enchant" in amber where one could go; the chevron where Enchanting goes. w.arrange places the text.
+local SLOT_NAMES = { head = "HeadSlot", neck = "NeckSlot", shoulder = "ShoulderSlot", back = "BackSlot", chest = "ChestSlot",
+  shirt = "ShirtSlot", tabard = "TabardSlot", wrist = "WristSlot", hands = "HandsSlot", waist = "WaistSlot", legs = "LegsSlot",
+  feet = "FeetSlot", finger1 = "Finger0Slot", finger2 = "Finger1Slot", trinket1 = "Trinket0Slot", trinket2 = "Trinket1Slot",
+  mainhand = "MainHandSlot", offhand = "SecondaryHandSlot", ranged = "RangedSlot" }
+function C.paintSlot(w, r)
+  w.data = r
+  if w.slot then w.slot:SetText(r.label) end
+  if r.item then
+    w.icon:SetTexture(r.item.icon or x.QUESTION_ICON)
+    try(w.icon.SetDesaturated, w.icon, false)
+    w.icon:SetAlpha(1)
+    local cr, cg, cb = quality(r.item.quality)
+    w.border:SetVertexColor(cr, cg, cb, r.item.quality and r.item.quality >= 2 and 1 or 0.35)
+    w.border:Show()
+    w.name:SetText(r.item.name or "")
+    w.name:SetTextColor(cr, cg, cb)
+    if w.level then w.level:SetText(r.item.level and tostring(r.item.level) or "") end
+  else
+    local _, empty = try(GetInventorySlotInfo, SLOT_NAMES[r.key])
+    w.icon:SetTexture(empty or x.QUESTION_ICON)
+    try(w.icon.SetDesaturated, w.icon, true)
+    w.icon:SetAlpha(0.45)
+    w.border:Hide()
+    -- a list row names its slot already; round the hero, the empty slot says what goes there
+    w.name:SetText(w.slot and "Empty" or r.label)
+    w.name:SetTextColor(C.INK.quiet[1], C.INK.quiet[2], C.INK.quiet[3])
+    if w.level then w.level:SetText("") end
+  end
+  if r.missing then
+    w.sub:SetText("No enchant")
+    w.sub:SetTextColor(C.INK.amber[1], C.INK.amber[2], C.INK.amber[3])
+  elseif r.enchantText then
+    w.sub:SetText(r.enchantText)
+    w.sub:SetTextColor(C.INK.green[1], C.INK.green[2], C.INK.green[3])
+  else
+    w.sub:SetText("")
+  end
+  if r.enchantable and r.item then
+    local c = r.missing and C.INK.amber or C.INK.gold
+    w.chevron.icon:SetVertexColor(c[1], c[2], c[3], r.missing and 1 or 0.7)
+    w.chevron:Show()
+  else
+    w.chevron:Hide()
+  end
+  if w.arrange then w.arrange(w) end
+end
+
+-- Both views painted from the same gear rows (the list leaves out the shirt and tabard).
 function C.drawGear()
-  local g = C.gearView
+  local g, a = C.gearView, C.aroundView
   if not g then return end
-  local rows = C.gear()
-  local missing = 0
-  for i, r in ipairs(rows) do
-    local row = g.rows[i]
-    row.data = r
-    row.slot:SetText(r.label)
-    if r.item then
-      row.icon:SetTexture(r.item.icon or x.QUESTION_ICON)
-      try(row.icon.SetDesaturated, row.icon, false)
-      row.icon:SetAlpha(1)
-      local cr, cg, cb = quality(r.item.quality)
-      row.border:SetVertexColor(cr, cg, cb, r.item.quality and r.item.quality >= 2 and 1 or 0.35)
-      row.border:Show()
-      row.name:SetText(r.item.name or "")
-      row.name:SetTextColor(cr, cg, cb)
-      row.level:SetText(r.item.level and tostring(r.item.level) or "")
-    else
-      local _, empty = try(GetInventorySlotInfo, ({ head = "HeadSlot", neck = "NeckSlot", shoulder = "ShoulderSlot",
-        back = "BackSlot", chest = "ChestSlot", wrist = "WristSlot", hands = "HandsSlot", waist = "WaistSlot", legs = "LegsSlot",
-        feet = "FeetSlot", finger1 = "Finger0Slot", finger2 = "Finger1Slot", trinket1 = "Trinket0Slot", trinket2 = "Trinket1Slot",
-        mainhand = "MainHandSlot", offhand = "SecondaryHandSlot", ranged = "RangedSlot" })[r.key])
-      row.icon:SetTexture(empty or x.QUESTION_ICON)
-      try(row.icon.SetDesaturated, row.icon, true)
-      row.icon:SetAlpha(0.45)
-      row.border:Hide()
-      row.name:SetText("Empty")
-      row.name:SetTextColor(C.INK.quiet[1], C.INK.quiet[2], C.INK.quiet[3])
-      row.level:SetText("")
+  local missing, i = 0, 0
+  for _, r in ipairs(C.gear()) do
+    if r.missing then missing = missing + 1 end
+    if not r.def.look then
+      i = i + 1
+      if g.rows[i] then C.paintSlot(g.rows[i], r) end
     end
-    if r.missing then
-      missing = missing + 1
-      row.sub:SetText("No enchant")
-      row.sub:SetTextColor(C.INK.amber[1], C.INK.amber[2], C.INK.amber[3])
-    elseif r.enchantText then
-      row.sub:SetText(r.enchantText)
-      row.sub:SetTextColor(C.INK.green[1], C.INK.green[2], C.INK.green[3])
-    else
-      row.sub:SetText("")
-    end
-    -- the name sits in the middle when there's no second line
-    row.name:ClearAllPoints()
-    if row.sub:GetText() == "" then row.name:SetPoint("LEFT", row, "LEFT", 99, 0)
-    else row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 99, -2) end
-    if r.enchantable and r.item then
-      local c = r.missing and C.INK.amber or C.INK.gold
-      row.chevron.icon:SetVertexColor(c[1], c[2], c[3], r.missing and 1 or 0.7)
-      row.chevron:Show()
-    else
-      row.chevron:Hide()
-    end
+    if a and a.slots[r.key] then C.paintSlot(a.slots[r.key], r) end
   end
   if missing > 0 then
     g.summary:SetText(missing == 1 and "1 enchant missing" or (missing .. " enchants missing"))
   else
     g.summary:SetText("")
   end
+  C.drawCursor()
+end
+
+-- ---------------------------------------------------------- swapping gear --
+-- Gear changes only through the game's own calls, as its character window makes them: what's held goes on with
+-- EquipCursorItem (dropped on a slot) or AutoEquipCursorItem (dropped on the hero: where the game puts it, as a
+-- right-click in the bags does); PickupInventoryItem lifts a slot's item onto the cursor; a right-click puts it in the
+-- first bag with room (PutItemInBackpack, PutItemInBag). Right-clicking in the bags is left to the game: it equips the
+-- item already. In a fight only the weapons change (the game's rule); a press that can't do anything says why.
+C.WEAPON_SLOTS = { [16] = true, [17] = true, [18] = true }
+-- where each kind of item goes (the game's inventory slots)
+C.FITS = { INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_BODY = { 4 },
+  INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 },
+  INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 },
+  INVTYPE_CLOAK = { 15 }, INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 },
+  INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 },
+  INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 }, INVTYPE_TABARD = { 19 } }
+C.SHIELD_CLASSES = { WARRIOR = true, PALADIN = true, SHAMAN = true }
+C.DUAL_CLASSES = { WARRIOR = true, ROGUE = true, HUNTER = true } -- when the game won't say (CanDualWield)
+C.SAY = { fight = "Only weapons change in a fight.", wrong = "That doesn't go there.", full = "Your bags are full." }
+
+-- The item held on the cursor (its id), or nil.
+function C.cursorItem()
+  local kind, id = try(GetCursorInfo)
+  if kind == "item" then return tonumber(id) end
+  return nil
+end
+
+function C.fighting()
+  return (try(InCombatLockdown) or try(UnitAffectingCombat, "player")) and true or false
+end
+
+-- Can a slot's gear change now: always out of a fight, only the weapons in one.
+function C.canChange(slot) return (C.WEAPON_SLOTS[slot] or not C.fighting()) and true or false end
+
+function C.dualWield()
+  local can = try(CanDualWield)
+  if can ~= nil then return can and true or false end
+  return C.DUAL_CLASSES[C.class()] or false
+end
+
+-- The slots an item can go in for this character, by its kind: a one-hander in the off hand only for one who wields
+-- two, a shield only for a class that carries one. Empty for what isn't worn.
+function C.dropSlots(itemId)
+  local equip, out = C.equipLoc(itemId), {}
+  for _, s in ipairs(C.FITS[equip] or {}) do
+    local ok = true
+    if s == 17 and (equip == "INVTYPE_WEAPON" or equip == "INVTYPE_WEAPONOFFHAND") then ok = C.dualWield() end
+    if equip == "INVTYPE_SHIELD" then ok = C.SHIELD_CLASSES[C.class()] or false end
+    if ok then out[#out + 1] = s end
+  end
+  return out
+end
+
+-- Can what's held go in this slot now: the game's own answer where it has one (CursorCanGoInSlot, as its character
+-- window asks), else by the item's kind; never armour in a fight.
+function C.canTake(slot)
+  local id = C.cursorItem()
+  if not id or not slot or not C.canChange(slot) then return false end
+  if type(CursorCanGoInSlot) == "function" then return try(CursorCanGoInSlot, slot) and true or false end
+  for _, s in ipairs(C.dropSlots(id)) do if s == slot then return true end end
+  return false
+end
+
+-- The soft highlight on every slot (both views) that what's held can go in; none when nothing is.
+function C.drawCursor()
+  local id = C.cursorItem()
+  C.cursorNow = id
+  for _, w in ipairs(C.allSlots or {}) do
+    if id and w.data and C.canTake(w.data.slot) then w.glow:Show() w.wash:Show()
+    else w.glow:Hide() w.wash:Hide() end
+  end
+end
+
+-- What's held, put on in this slot (w: the slot's button), or where the game puts it (w nil: dropped on the hero).
+function C.dropOn(w)
+  local id = C.cursorItem()
+  if not id then return false end
+  local slot = w and w.data and w.data.slot
+  if slot then
+    if not C.canChange(slot) then
+      try(ClearCursor) -- back where it came from: nothing here takes it in a fight
+      C.say(w, C.SAY.fight)
+    elseif not C.canTake(slot) then
+      C.say(w, C.SAY.wrong) -- still held, the slots it goes in lit
+    elseif type(EquipCursorItem) == "function" then try(EquipCursorItem, slot)
+    else try(PickupInventoryItem, slot) end
+    return true
+  end
+  local fits = C.dropSlots(id)
+  if #fits == 0 then C.say(nil, C.SAY.wrong) return true end
+  if not C.canChange(fits[1]) then
+    try(ClearCursor)
+    C.say(nil, C.SAY.fight)
+  elseif type(AutoEquipCursorItem) == "function" then try(AutoEquipCursorItem)
+  else
+    local pick = fits[1]
+    for _, s in ipairs(fits) do
+      if not try(GetInventoryItemLink, "player", s) then pick = s break end
+    end
+    try(EquipCursorItem, pick)
+  end
+  return true
+end
+
+-- A slot's item onto the cursor (a drag, or a click as the game's own slot), to drop on a bag or another slot.
+function C.lift(w)
+  local r = w and w.data
+  if not (r and r.item) then return end
+  if not C.canChange(r.slot) then C.say(w, C.SAY.fight) return end
+  try(PickupInventoryItem, r.slot)
+end
+
+-- The first bag (the backpack, then bags 1 to 4) with an empty slot that takes anything (not a quiver or the like).
+function C.roomyBag()
+  local free = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
+  for bag = 0, num(NUM_BAG_SLOTS, 4) do
+    local n, family = try(free, bag)
+    if num(n, 0) > 0 and num(family, 0) == 0 then return bag end
+  end
+  return nil
+end
+
+-- Right-click: the slot's item off, into the first bag with room.
+function C.takeOff(w)
+  local r = w and w.data
+  if not (r and r.item) then return end
+  if not C.canChange(r.slot) then C.say(w, C.SAY.fight) return end
+  local bag = C.roomyBag()
+  if not bag then C.say(w, C.SAY.full) return end
+  try(PickupInventoryItem, r.slot)
+  if bag == 0 then try(PutItemInBackpack)
+  else
+    local toInv = (C_Container and C_Container.ContainerIDToInventoryID) or ContainerIDToInventoryID
+    try(PutItemInBag, try(toInv, bag) or (19 + bag)) -- the bags' inventory slots follow the tabard's (19)
+  end
+  if C.cursorItem() then
+    try(ClearCursor)
+    C.say(w, C.SAY.full)
+  end
+end
+
+function C.slotClick(w, button)
+  if C.cursorItem() then C.dropOn(w) return end
+  if button == "RightButton" then C.takeOff(w) return end
+  if x.shiftDown() then
+    if w.data and w.data.item then x.linkInChat(w.data.item.link) end
+    return
+  end
+  C.lift(w)
+end
+
+-- One short line by the slot pressed (or at the hero's foot), for a press that can't do what it asks; it fades.
+function C.makeNote(f)
+  local n = x.newFrame("Frame", nil, f)
+  n:SetSize(200, 24)
+  try(n.SetFrameStrata, n, "DIALOG")
+  ui.panel(n, { fill = C.INK.tip, edge = C.INK.gold }, 0)
+  n.text = C.text(n, "body", 12, C.INK.text)
+  n.text:SetPoint("CENTER", n, "CENTER", 0, 0)
+  n.text:SetJustifyH("CENTER")
+  n:SetScript("OnUpdate", function(self, elapsed)
+    self.age = (self.age or 0) + num(elapsed, 0)
+    local a = math.max(0, 1 - math.max(0, self.age - 2) / 0.6)
+    self:SetAlpha(a)
+    if a <= 0 then self:Hide() end
+  end)
+  n:Hide()
+  C.noteView = n
+end
+
+function C.say(w, text)
+  local n = C.noteView
+  if not n then return end
+  n.text:SetText(text)
+  n:SetWidth(num(try(n.text.GetStringWidth, n.text), 160) + 24)
+  n:ClearAllPoints()
+  if w and w.icon then n:SetPoint("BOTTOM", w.icon, "TOP", 0, 4)
+  else n:SetPoint("BOTTOM", C.box, "BOTTOM", 0, 14) end
+  n.age = 0
+  n:SetAlpha(1)
+  n:Show()
 end
 
 -- -------------------------------------------------------------- the chevron --
@@ -1480,6 +1881,8 @@ if C.watch then
     wait = wait - num(elapsed, 0)
     if wait > 0 then return end
     wait = 0.2
+    -- what's held on the cursor, read while the panel shows (the game's cursor events may not reach every client)
+    if C.frame and C.frame:IsVisible() and C.cursorItem() ~= C.cursorNow then pcall(C.drawCursor) end
     local cf = CharacterFrame
     local open = cf and cf.IsShown and cf:IsShown() and true or false
     if open == C.charOpen then return end
@@ -1493,10 +1896,14 @@ if C.watch then
   -- what changes the panel: gear, stats, talents, level, item data arriving
   for _, ev in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED", "UNIT_STATS", "UNIT_AURA", "PLAYER_LEVEL_UP",
     "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "GET_ITEM_INFO_RECEIVED", "PLAYER_GUILD_UPDATE",
-    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_STARTED_MOVING" }) do
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_STARTED_MOVING", "CURSOR_CHANGED", "CURSOR_UPDATE" }) do
     pcall(C.watch.RegisterEvent, C.watch, ev)
   end
   C.watch:SetScript("OnEvent", function(_, event, unit)
+    if event == "CURSOR_CHANGED" or event == "CURSOR_UPDATE" then
+      if C.frame and C.frame:IsVisible() then pcall(C.drawCursor) end
+      return
+    end
     if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_STARTED_MOVING" then
       pcall(C.heroView, false)
       if event == "PLAYER_STARTED_MOVING" then return end

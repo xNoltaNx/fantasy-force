@@ -106,8 +106,11 @@ local function rowOf(c, key)
 end
 do
   local rows = C.gear()
-  check(#rows == 17, "a row for every slot, head to ranged: " .. #rows)
+  check(#rows == 19, "a row for every slot, head to ranged, the shirt and tabard too: " .. #rows)
   check(rows[1].key == "head" and rows[#rows].key == "ranged", "in the game's order, head first, ranged last")
+  local looks = {}
+  for _, r in ipairs(rows) do if r.def.look then looks[#looks + 1] = r.key end end
+  check(table.concat(looks, " ") == "shirt tabard", "the shirt and tabard are worn for their look: " .. table.concat(looks, " "))
   local wrist, staff, cloak, neck = rowOf(A, "wrist"), rowOf(A, "mainhand"), rowOf(A, "back"), rowOf(A, "neck")
   check(wrist.item and wrist.item.name == "Magister's Bindings", "the item in the slot")
   check(wrist.enchantable and wrist.missing, "bracers with no enchant are missing one")
@@ -302,6 +305,8 @@ do
   A.slash("char")
   local f = A.env.FantasyForceCharPanel
   check(visible(f), "open for a look")
+  C.setView("list")
+  check(#C.gearView.rows == 17 and not rowOf("shirt") and not rowOf("tabard"), "the list leaves out the shirt and tabard")
   -- each part draws without an error (the panel's own refresh would hide one)
   C.drawGear()
   C.drawStats()
@@ -371,6 +376,99 @@ do
   GEAR[9] = { 16683 }
   A.fire("PLAYER_EQUIPMENT_CHANGED", 9, false)
   run(1)
+  A.slash("char")
+end
+
+-- ---------------------------------------------------------- round the hero --
+-- The game's own character window: the left column head to wrist, the right hands to the trinkets, the weapons along
+-- the bottom, each slot by its inventory id, round the model; each item's name on the slot's outer side, its enchant
+-- under it, and the chevron. One icon in the header switches it with the list, at once, kept per character.
+local function slotOf(key) return C.aroundView and C.aroundView.slots[key] end
+local LEFT = { { "head", 1 }, { "neck", 2 }, { "shoulder", 3 }, { "back", 15 }, { "chest", 5 }, { "shirt", 4 },
+  { "tabard", 19 }, { "wrist", 9 } }
+local RIGHT = { { "hands", 10 }, { "waist", 6 }, { "legs", 7 }, { "feet", 8 }, { "finger1", 11 }, { "finger2", 12 },
+  { "trinket1", 13 }, { "trinket2", 14 } }
+local BOTTOM = { { "mainhand", 16 }, { "offhand", 17 }, { "ranged", 18 } }
+do
+  local f = A.env.FantasyForceCharPanel
+  C.setView("around")
+  A.slash("char")
+  check(visible(C.aroundView) and not visible(C.gearView), "round the hero, the list hidden")
+  local bl, bb, bw, bh = FakeGame.rect(A, C.box)
+  check(bl and bw > 250, "the hero stays the centrepiece: " .. tostring(bw))
+  local function place(list, side)
+    local last
+    for _, s in ipairs(list) do
+      local w = slotOf(s[1])
+      check(w and visible(w) and w.data and w.data.slot == s[2], s[1] .. " is inventory slot " .. s[2] .. ", shown")
+      local l, b, iw, ih = FakeGame.rect(A, w.icon)
+      local nl, nb, nw, nh = FakeGame.rect(A, w.name)
+      if side == "left" then
+        check(l + iw <= bl + 1, s[1] .. " sits left of the hero")
+        check(nl + nw <= l + 1, s[1] .. "'s name on its outer side, left of the icon")
+        check(not last or b + ih <= last, s[1] .. " in the game's order, top to bottom")
+        last = b
+      elseif side == "right" then
+        check(l >= bl + bw - 1, s[1] .. " sits right of the hero")
+        check(nl >= l + iw - 1, s[1] .. "'s name on its outer side, right of the icon")
+        check(not last or b + ih <= last, s[1] .. " in the game's order, top to bottom")
+        last = b
+      else
+        check(b + ih <= bb + 1, s[1] .. " sits below the hero")
+        check(nb + nh <= b + 1, s[1] .. "'s name on its outer side, under the icon")
+        check(not last or l >= last, s[1] .. " in the game's order, left to right")
+        last = l + iw
+      end
+    end
+  end
+  place(LEFT, "left")
+  place(RIGHT, "right")
+  place(BOTTOM, "bottom")
+  -- the same items, colours and enchants as the list
+  local wrist, back, head, chest = slotOf("wrist"), slotOf("back"), slotOf("head"), slotOf("chest")
+  check(wrist.name:GetText() == "Magister's Bindings", "each slot's item by name")
+  local r, g, b = wrist.name:GetTextColor()
+  check(b > r and b > 0.8, "in its rarity's colour")
+  r, g, b = chest.name:GetTextColor()
+  check(r > g and b > g, "an epic purple")
+  check(plain(wrist.sub:GetText()) == "No enchant" and visible(wrist.chevron), "a missing enchant under it, and its chevron")
+  local c = wrist.chevron.icon._vertex
+  check(c[1] == 1 and c[3] < 0.4, "an amber chevron")
+  check(plain(back.sub:GetText()) == "+5 All Resistances", "an enchant, named")
+  r, g, b = back.sub:GetTextColor()
+  check(g > 0.8 and r < 0.5, "in green")
+  check(not visible(head.chevron) and visible(back.chevron), "a chevron only where Enchanting goes")
+  check(plain(slotOf("shirt").name:GetText()) == "Shirt", "an empty slot says what goes there")
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  check(visible(C.tipView) and plain(C.tipView.title:GetText()) == "Best for your Bracers", "the chevron's tip, as in the list")
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  run(1)
+  wrist._scripts.OnEnter(wrist)
+  check(A.tooltip._shown and A.tooltip._owner == wrist, "hovering a slot shows the item's game tooltip")
+  wrist._scripts.OnLeave(wrist)
+  -- the switch: one icon in the header, live (no reload), kept per character
+  local sw = C.switchButton
+  check(visible(sw) and sw.icon._texture == "Interface\\Icons\\INV_Misc_Note_01", "the header's switch shows the list's icon")
+  sw._scripts.OnEnter(sw)
+  check(plain(A.tooltip._text) == "List", "its tooltip names the view it switches to")
+  sw._scripts.OnLeave(sw)
+  local model = C.model
+  FakeGame.click(A, sw)
+  check(visible(C.gearView) and not visible(C.aroundView), "a click: the list, at once")
+  check(C.model == model and visible(f), "the same window and hero, nothing made again")
+  local lbw = select(3, FakeGame.rect(A, C.box))
+  check(lbw > bw, "the hero takes its list-view size again")
+  check(A.db().charPanel.views["Azujin Rimetusk"] == "list", "kept for this character")
+  check(sw.icon._texture ~= "Interface\\Icons\\INV_Misc_Note_01", "and the switch now shows round the hero")
+  -- another character on the account opens round the hero, and keeps its own
+  local B = mk("Brakka Ironhide", "WARRIOR", { db = A.db(), race = { "Orc", "Orc" },
+    equipped = { [16] = { 12346, 1900 }, [17] = { 12345 } } })
+  B.slash("char")
+  check(B.ns.char.view() == "around" and visible(B.ns.char.aroundView), "another character: round the hero first")
+  B.slash("char")
+  check(C.view() == "list", "this one keeps the list")
+  FakeGame.click(A, sw)
+  check(C.view() == "around" and A.db().charPanel.views["Azujin Rimetusk"] == nil, "round the hero again, the default")
   A.slash("char")
 end
 
