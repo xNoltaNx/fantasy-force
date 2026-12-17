@@ -6422,7 +6422,8 @@ function ui.tip(f, title, text)
   if not f or not title then return end
   local function enter(self)
     local tt = GameTooltip
-    local head = type(title) == "function" and title() or title
+    local head = title
+    if type(title) == "function" then head = title() end
     if not tt or not head then return end -- a title function with nothing to say: no tooltip
     try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
     try(tt.SetText, tt, head)

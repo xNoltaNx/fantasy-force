@@ -88,10 +88,11 @@ Talk like your race. Choose **Troll, Orc, Tauren, Forsaken** or **Skyborne**, in
 
 ### 🎭 RP lines
 One press says an in-character line for the moment, in your race's voice. Trolls have 14 situations with about 10 lines each: Mage (*"If ya ever be needin' a mage, mon, ya just holler."*), Hello, Bye, Thanks, Water, Portal, Intellect, Group, Fight, Victory, Death, Welcome, Recruit and Taunt.
-- `/rp` shows a small bar with a button for each. **Click** for a random line (every line comes once before any repeats), **right-click** to pick one from the list, **Shift-click** to send it to your group.
+- `/rp` shows one round Fantasy Force icon you can drag anywhere. **Click it** and the situations fan out round it, each with its own game icon: a staff for Mage, the Hearthstone for Bye, Conjured Crystal Water for Water, a portal for Portal.
+- **Click** a situation for a random line (every line comes once before any repeats), **right-click** to pick one from the list, **Shift-click** to send it to your group.
 - Lines are spoken or emoted, and many play an animation too (bow, wave, laugh, flex). Taunts always play one, so the Alliance can see it.
 - `/rp mage` in a macro says a random Mage line, so any situation can go on an action bar.
-- Write your own lines and situations in the editor (`/rp edit`), and put the built-in ones back any time. Your lines are yours alone.
+- Write your own lines and situations in the editor (`/rp edit`, or right-click the icon), pick each one's icon, and put the built-in ones back any time. Your lines are yours alone.
 
 ### 📋 Raid records
 While you're in a raid, the addon records attendance, boss kills with who was present, and epic loot (or rares too, with `/ff loot rare`). It keeps the last 60 raids. It stays out of your way while you fight: bag changes, guild messages and skill-ups are gathered and handled a few seconds apart, not each as it comes.
@@ -190,7 +191,7 @@ Type `/ff help` to see these in game. `<name>` and `<item>` are yours to fill in
 ### 🎭 RP lines
 | Command | What it does |
 |---|---|
-| `/rp` | Show or hide the RP lines bar |
+| `/rp` | Show or hide the RP lines icon |
 | `/rp <situation>` | Say a random line: `/rp mage`, `/rp water` (hold Shift: to your group) |
 | `/rp <situation> <n>` | Say that situation's line number n |
 | `/rp list` | Your situations, in chat |

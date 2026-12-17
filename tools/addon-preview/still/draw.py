@@ -22,6 +22,7 @@ FONTS = {
     "GameFontNormalSmall": (10, "#ffd100"), "GameFontHighlightSmall": (10, "#ffffff"), "GameFontDisableSmall": (10, "#808080"),
     "GameFontNormalLarge": (16, "#ffd100"), "GameFontHighlightLarge": (16, "#ffffff"), "ChatFontNormal": (14, "#ffffff", True),
     "NumberFontNormal": (13, "#ffffff", True), "NumberFontNormalSmall": (11, "#ffffff", True),
+    "GameTooltipHeaderText": (14, "#ffffff"), "GameTooltipText": (12, "#ffffff"),
 }
 WIDE = 1.05  # the game spaces letters on whole pixels: 1.05 times the font's own widths on a real screenshot
 S = 2.0
@@ -397,6 +398,63 @@ def draw_texture(n):
     paste(im, x, y, a)
 
 
+TIP_POINTS = {"TOPLEFT": (0, 1), "TOP": (0.5, 1), "TOPRIGHT": (1, 1), "LEFT": (0, 0.5), "CENTER": (0.5, 0.5),
+              "RIGHT": (1, 0.5), "BOTTOMLEFT": (0, 0), "BOTTOM": (0.5, 0), "BOTTOMRIGHT": (1, 0)}
+
+
+def draw_tooltip(t):
+    """The game's tooltip, as the browser preview draws it: a dark box with a grey edge, the title, then each line
+    (wrapped ones at most 302 wide, at least 200), placed by its anchor or by hand (t["at"])."""
+    if not t or not t.get("title"):
+        return
+    px, pt, pb, most = 9, 7, 8, 302
+    rows = [("GameTooltipHeaderText", t["title"], t.get("color"), False)]
+    rows += [("GameTooltipText", ln["text"], [ln["r"], ln["g"], ln["b"], 1], ln.get("wrap")) for ln in t.get("lines", [])]
+
+    def node(font, text, c, wrap, w):
+        return {"x": 0, "y": 0, "w": w, "h": 0, "text": text, "font": font, "c": c, "fw": bool(wrap), "jh": "LEFT", "jv": "TOP"}
+
+    w = 0
+    for font, text, c, wrap in rows:
+        placed = text_lines(node(font, text, c, False, 9999))[0]
+        tw = max((p[2] for p in placed), default=0)
+        w = max(w, max(min(tw, most), min(200, tw)) if wrap else tw)
+    heights = []
+    for font, text, c, wrap in rows:
+        placed, lh = text_lines(node(font, text, c, wrap, w))[:2]
+        heights.append(len(placed) * lh)
+    bw, bh = w + px * 2, sum(heights) + pt + pb
+    o = t.get("owner") or [SW / 2, SH / 2, 0, 0]
+    at = t.get("at")
+    if at and at.get("point") in TIP_POINTS:
+        fx, fy = TIP_POINTS[at["point"]]
+        x, y = at["x"] - fx * bw, at["y"] - (1 - fy) * bh
+    elif t.get("anchor") == "ANCHOR_LEFT":
+        x, y = o[0] - bw, o[1] - bh
+    else:
+        x, y = o[0] + o[2], o[1] - bh
+    x, y = max(4, min(SW - bw - 4, x)), max(4, min(SH - bh - 4, y))
+    fill((x * S, y * S, (x + bw) * S, (y + bh) * S), (6, 6, 14, 242), 1, 4, (178, 178, 178, 255), 1)
+    top = y + pt
+    for (font, text, c, wrap), h in zip(rows, heights):
+        n = node(font, text, c, wrap, w)
+        n.update(x=x + px, y=top, h=h)
+        draw_text(n)
+        top += h
+
+
+def draw_cursor(at):
+    """The mouse pointer (the clips' stand-in for the game's gauntlet): a white arrow with a dark edge, its tip on at."""
+    x, y = at["x"] * S, at["y"] * S
+    k = S * 1.1
+    pts = [(0, 0), (0, 17), (4.2, 13.2), (7, 19.5), (9.6, 18.4), (6.9, 12.2), (12.2, 12.2)]
+    im = layer((int(30 * k), int(30 * k)))
+    d = ImageDraw.Draw(im)
+    poly = [(2 * k + px * k, 2 * k + py * k) for px, py in pts]
+    d.polygon(poly, fill=(255, 255, 255, 255), outline=(10, 8, 6, 255), width=max(1, int(1.4 * k)))
+    paste(im, x - 2 * k, y - 2 * k)
+
+
 def draw(snap, texts=True):
     """A snapshot, drawn; texts=False leaves them out (for the contrast check)."""
     global img
@@ -408,6 +466,10 @@ def draw(snap, texts=True):
             draw_texture(n)
         elif n["t"] == "S" and n.get("text") and texts:
             draw_text(n)
+    if texts and snap.get("showTooltip"):
+        draw_tooltip(snap.get("tooltip"))
+    if texts and snap.get("cursor"):
+        draw_cursor(snap["cursor"])
     return img
 
 

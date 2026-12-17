@@ -2,6 +2,9 @@
 // Pillow using the installed game's own textures and fonts (draw.py), plus a contact sheet. See ../README.md.
 //   node tools/addon-preview/still/still.mjs <repo or worktree> <out folder> [scene,scene... | all]
 //     [--python <python with Pillow>] [--game <the game's folder>] [--cache <art folder>] [--frame <window screenshot> | --plain]
+//     [--icons <folder of the game's icons as .jpg>]
+//   A clip scene (scenes.mjs: a fourth entry, { frames, each }) draws name-000.png, name-001.png ... for a video; "all"
+//   leaves the clips out (name them to draw them).
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -18,6 +21,7 @@ const { values: opt, positionals } = parseArgs({
     python: { type: 'string', default: 'E:/Proofer/Proofer/backend/.venv/Scripts/python.exe' },
     game: { type: 'string', default: 'E:/Games/World of Warcraft' },
     cache: { type: 'string' },
+    icons: { type: 'string' },
     frame: { type: 'string' },
     plain: { type: 'boolean', default: false },
   },
@@ -29,7 +33,7 @@ if (!rootArg || !outArg) {
 }
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(rootArg), out = resolve(outArg);
-const names = only === 'all' ? Object.keys(SCENES) : only.split(',');
+const names = only === 'all' ? Object.keys(SCENES).filter((n) => !SCENES[n][3]) : only.split(',');
 const unknown = names.filter((n) => !SCENES[n]);
 if (unknown.length) {
   console.error(`no such scene: ${unknown.join(', ')}\nscenes: ${Object.keys(SCENES).join(', ')}`);
@@ -72,8 +76,10 @@ const widthsFile = join(cache, noFonts.length ? 'widths-standin.json' : 'widths.
 if (noFonts.length || !existsSync(widthsFile)) python('widths.py', gameCache, widthsFile);
 const results = snapScenes(root, names, JSON.parse(readFileSync(widthsFile, 'utf8')), out);
 let bad = 0;
-for (const { name, errors } of results) {
-  if (errors.length) { bad++; console.log(name, 'ERRORS:\n' + errors.slice(0, 4).join('\n---\n')); }
+const told = new Set(); // a clip's errors once, not once a frame
+for (const { name, errors, clip } of results) {
+  const scene = clip ? name.replace(/-\d+$/, '') : name;
+  if (errors.length && !told.has(scene)) { told.add(scene); bad++; console.log(scene, 'ERRORS:\n' + errors.slice(0, 4).join('\n---\n')); }
 }
 
 // ---- the textures the snapshots name, and those draw.py's stand-ins for the game's templates use
@@ -109,8 +115,11 @@ if (!existsSync(kept) && existsSync(SEED)) copyFileSync(SEED, kept);
 const frame = opt.plain ? null : opt.frame ? resolve(opt.frame) : existsSync(kept) ? kept : null;
 if (!opt.plain && !frame) console.log(`no window screenshot at ${kept}: the window's own frame is drawn plain`);
 
-const flags = ['--art', gameCache, '--media', join(root, 'addon', 'FantasyForce', 'Media'), '--icons', join(modules, '.cache', 'addon-preview-icons')];
-python('draw.py', out, names.join(','), ...flags, ...(frame ? ['--frame', frame] : []));
-python('sheet.py', join(out, 'sheet.png'), '4', '600', ...names.map((n) => join(out, `${n}.png`)));
-console.log(`${names.length} scenes, ${bad} with errors`);
+const icons = resolve(opt.icons ?? join(modules, '.cache', 'addon-preview-icons'));
+const flags = ['--art', gameCache, '--media', join(root, 'addon', 'FantasyForce', 'Media'), '--icons', icons];
+const drawn = results.map((r) => r.name);
+python('draw.py', out, drawn.join(','), ...flags, ...(frame ? ['--frame', frame] : []));
+const stills = results.filter((r) => !r.clip).map((r) => r.name); // a clip's frames stay out of the contact sheet
+if (stills.length) python('sheet.py', join(out, 'sheet.png'), '4', '600', ...stills.map((n) => join(out, `${n}.png`)));
+console.log(`${names.length} scenes (${drawn.length} pictures), ${bad} with errors`);
 process.exitCode = bad ? 1 : 0;

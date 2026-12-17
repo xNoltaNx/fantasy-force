@@ -48,31 +48,167 @@ const GUILDFAVORS = `
   end
   F.changed()
 `;
-// RP lines: the pretend player as a troll (the preview's is an orc), the window out of the way, the bar up
+// RP lines: the pretend player as a troll (the preview's is an orc), the window out of the way, the icon up where it
+// sits at first. P.crop(frames, pad, extraRight) makes P.rpCrop, a frame round them all, to crop the picture to.
 const RP = `
   client.env.UnitRace = function() return "Troll", "Troll" end
   panel.frame:Hide()
-  local rp = client.ns.rp
-  rp.showBar(true)
+  local rp, W = client.ns.rp, client.ns.rpWheel
+  rp.showIcon(true)
+  local UI = client.env.UIParent
+  function P.crop(frames, pad, right)
+    local l, b, r, t = 1e9, 1e9, -1e9, -1e9
+    for _, f in ipairs(frames) do
+      local fl, fb, fw, fh = f:GetRect()
+      if fl then l, b, r, t = math.min(l, fl), math.min(b, fb), math.max(r, fl + fw), math.max(t, fb + fh) end
+    end
+    P.rpCrop = client.env.CreateFrame("Frame", nil, UI)
+    P.rpCrop:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", l - pad, b - pad)
+    P.rpCrop:SetSize(r - l + pad * 2 + (right or 0), t - b + pad * 2)
+  end
+  -- the wheel, open (its animation run through)
+  function P.openWheel()
+    W.open()
+    for _ = 1, 40 do P.update(1 / 60) end
+  end
+  function P.slice(key) for _, b in ipairs(W.slices) do if b.sit and b.sit.key == key then return b end end end
+  -- a square as wide as the open wheel, round the icon
+  function P.wheelBox(pad, right)
+    local f = W.frame
+    local cx, cy = W.icon:GetCenter()
+    local box = client.env.CreateFrame("Frame", nil, UI)
+    box:SetPoint("CENTER", UI, "BOTTOMLEFT", cx, cy)
+    box:SetSize(f.radius * 2, f.radius * 2)
+    P.crop({ box }, pad, right)
+  end
 `;
-// a frame round the bar and its picker, to crop to both
-const RP_PICK = RP + `
-  local b
-  for _, x in ipairs(rp.buttons) do if x.text._text == "Mage" then b = x end end
-  Fake.click(client, b, "RightButton")
-  local m = client.env.FantasyForceRpMenu
-  local bl, bb, bw, bh = rp.bar:GetRect()
-  local ml, mb, mw, mh = m:GetRect()
-  local l, t, r, btm = math.min(bl, ml), math.max(bb + bh, mb + mh), math.max(bl + bw, ml + mw), math.min(bb, mb)
-  P.rpCrop = client.env.CreateFrame("Frame", nil, client.env.UIParent)
-  P.rpCrop:SetPoint("BOTTOMLEFT", client.env.UIParent, "BOTTOMLEFT", l - 6, btm - 6)
-  P.rpCrop:SetSize(r - l + 12, t - btm + 12)
+// every situation's name shown at once (in game a name shows under the mouse), for checking each picture at a glance
+const RP_NAMES = RP + `
+  P.openWheel()
+  local fs = { W.icon }
+  for _, b in ipairs(W.slices) do
+    if b.sit then
+      b.label:SetAlpha(1)
+      b.plate:SetAlpha(0.65)
+      fs[#fs + 1] = b
+      fs[#fs + 1] = b.plate
+    end
+  end
+  P.crop(fs, 14)
+`;
+// every slice, for a crop round the whole wheel
+const RP_ALL = `
+  local function wheelParts(more)
+    local fs = { W.icon }
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, f in ipairs(more or {}) do fs[#fs + 1] = f end
+    return fs
+  end
+`;
+// the mouse on Water: larger, its name, its tooltip beside the wheel
+const RP_HOVER = RP + `
+  P.openWheel()
+  local b = P.slice("water")
+  b._scripts.OnEnter(b)
+  for _ = 1, 12 do P.update(1 / 60) end
+  local x, y = b:GetCenter()
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6
+  P.wheelBox(16, 430)
+`;
+// right-click Portal: its lines beside the wheel
+const RP_PICK = RP + RP_ALL + `
+  P.openWheel()
+  Fake.click(client, P.slice("portal"), "RightButton")
+  P.crop(wheelParts({ client.env.FantasyForceRpMenu }), 12)
+`;
+// dragged to the left edge: the situations fan out on the open side, in two arcs
+const RP_EDGE = RP + RP_ALL + `
+  W.icon:ClearAllPoints()
+  W.icon:SetPoint("LEFT", UI, "LEFT", 4, 40)
+  P.openWheel()
+  P.crop(wheelParts(), 12)
+`;
+// in the top left corner: three arcs
+const RP_CORNER = RP + RP_ALL + `
+  W.icon:ClearAllPoints()
+  W.icon:SetPoint("TOPLEFT", UI, "TOPLEFT", 6, -6)
+  P.openWheel()
+  P.crop(wheelParts(), 12)
 `;
 const RP_EDIT = RP + `
   rp.openEditor()
   local p = rp.edit
   for _, r in ipairs(p.sitRows) do if r.sit and r.sit.key == "water" then Fake.click(client, r) end end
   Fake.click(client, p.lineRows[5])
+`;
+// the editor's picture for Water, its choices open
+const RP_PICTURES = RP_EDIT + `
+  Fake.click(client, rp.edit.picture)
+  P.crop({ rp.edit.frame, client.env.FantasyForceRpPictures }, 8)
+`;
+// The clip: 60 frames a second. The mouse comes onto the icon and clicks (the wheel opens), glides over Water, Portal
+// and Intellect (each grows, names itself, its tooltip beside the wheel), back to the icon and clicks (it closes), opens
+// it again and clicks off it (it closes). Every frame the pretend game runs the wheel's OnUpdate for 1/60 s.
+const RP_CLIP_SETUP = RP + `
+  P.openWheel()
+  P.wheelBox(18, 420)
+  W.close(true)
+  for _ = 1, 3 do P.update(1 / 60) end
+  client.env.GameTooltip:Hide()
+  local ix, iy = W.icon:GetCenter()
+  local function at(key) local b = P.slice(key) local x, y = W.frame:GetCenter() return x + b.spot.x, y + b.spot.y end
+  local wx, wy = at("water")
+  local px, py = at("portal")
+  local nx, ny = at("intellect")
+  local ox, oy = ix + 120, iy + 175 -- somewhere off the wheel
+  -- the mouse's path: { time, x, y } keys, eased between; and the presses: { time, "down" | "up" }
+  P.clip = { hover = nil, keys = {
+    { 0, ix + 95, iy - 80 }, { 0.35, ix, iy }, { 1.05, ix, iy }, { 1.45, wx, wy }, { 2.05, wx, wy }, { 2.3, px, py },
+    { 2.9, px, py }, { 3.15, nx, ny }, { 3.75, nx, ny }, { 4.1, ix, iy }, { 4.75, ix, iy }, { 5.2, ox, oy }, { 6.2, ox, oy } },
+    presses = { { 0.5, "down" }, { 0.58, "up" }, { 4.25, "down" }, { 4.33, "up" }, { 4.6, "down" }, { 4.68, "up" },
+      { 5.4, "down" }, { 5.48, "up" } } }
+`;
+const RP_CLIP_FRAME = `
+  local c, W = P.clip, client.ns.rpWheel
+  local t = FRAME / 60
+  local function ease(u) return u * u * (3 - 2 * u) end
+  local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
+  for i = 1, #c.keys - 1 do
+    local a, b = c.keys[i], c.keys[i + 1]
+    if t >= a[1] and t < b[1] then
+      local u = ease((t - a[1]) / (b[1] - a[1]))
+      x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+    end
+  end
+  P.cursor(x, client.screenH - y)
+  -- what the mouse is over, as the game picks it: the icon (it lies over the wheel), else a situation taking the mouse
+  local over
+  if W.icon:IsMouseOver() then
+    over = W.icon
+  else
+    for _, b in ipairs(W.slices or {}) do
+      if b.sit and b:IsShown() and b:IsMouseEnabled() and b:IsMouseOver() then over = b end
+    end
+  end
+  if over ~= c.hover then
+    if c.hover and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+    if over and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+    c.hover = over
+  end
+  for _, p in ipairs(c.presses) do
+    if math.abs(t - p[1]) < 0.5 / 60 then
+      if p[2] == "down" then
+        client.mouseDown = true
+        if over and over._scripts.OnMouseDown then over._scripts.OnMouseDown(over, "LeftButton") end
+      else
+        client.mouseDown = false
+        if over and over._scripts.OnMouseUp then over._scripts.OnMouseUp(over, "LeftButton") end
+        if over then Fake.click(client, over, "LeftButton") end
+      end
+    end
+  end
+  P.update(1 / 60)
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
 // picks a list row by its name
 const pick = (view, name) => `
@@ -111,7 +247,13 @@ export const SCENES = {
   chronicle: ['/ff bank', DEEDS + 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   'chronicle-empty': ['/ff bank', 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   mail: ['/ff bank', 'panel.frame:Hide() P.mail(true)', 'T.mailPanel'],
-  'rp-bar': ['/ff bank', RP, 'client.ns.rp.bar'],
+  'rp-icon': ['/ff bank', RP + 'P.crop({ W.icon }, 40)', 'P.rpCrop'],
+  'rp-wheel': ['/ff bank', RP_NAMES, 'P.rpCrop'],
+  'rp-hover': ['/ff bank', RP_HOVER, 'P.rpCrop'],
   'rp-picker': ['/ff bank', RP_PICK, 'P.rpCrop'],
+  'rp-edge': ['/ff bank', RP_EDGE, 'P.rpCrop'],
+  'rp-corner': ['/ff bank', RP_CORNER, 'P.rpCrop'],
   'rp-editor': ['/ff bank', RP_EDIT, 'client.ns.rp.edit.frame'],
+  'rp-pictures': ['/ff bank', RP_PICTURES, 'P.rpCrop'],
+  'rp-clip': ['/ff bank', RP_CLIP_SETUP, 'P.rpCrop', { frames: 372, each: RP_CLIP_FRAME }],
 };

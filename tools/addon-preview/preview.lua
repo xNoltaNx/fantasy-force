@@ -244,6 +244,13 @@ function P.snapshot()
       end
       tooltip = { title = f._text or "", color = color(f._textColor), lines = lines, anchor = f._anchor or "ANCHOR_RIGHT",
         owner = ol and { ol, H - (ob + oh), ow, oh } or nil }
+      -- placed by hand (ANCHOR_NONE, then SetPoint): its point and where that point goes, in pixels from the top left
+      local p = f._anchor == "ANCHOR_NONE" and f._points[1]
+      if p then
+        local rl, rb, rw, rh = FakeGame.rect(client, p.rel or client.root)
+        local rp = FakeGame.POINTS[p.relPoint]
+        if rl and rp then tooltip.at = { point = p.point, x = rl + rp[1] * rw + p.x, y = H - (rb + rp[2] * rh + p.y) } end
+      end
     else
       local l, b, w, h = FakeGame.rect(client, f)
       if f._scripts.OnUpdate and f:IsVisible() then anyUpdate = true end

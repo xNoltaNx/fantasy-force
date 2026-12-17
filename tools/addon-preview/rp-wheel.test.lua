@@ -272,6 +272,20 @@ do
     check(x.label:GetAlpha() == 0, "names hidden until the mouse is on one")
   end
   check(C.env.FantasyForceRpIcon:GetFrameStrata() == "HIGH", "the icon over the wheel's backing while it's open")
+  C.tooltip:Hide()
+  b._scripts.OnEnter(b)
+  check(not C.tooltip._shown, "no tooltip on the icon while the wheel is open: " .. tostring(C.tooltip._text))
+  b._scripts.OnLeave(b)
+
+  -- a button sweeping out under a resting mouse takes it only once it's nearly in place (no tooltip flashing by)
+  press(C, b)
+  check(not s[1]:IsMouseEnabled(), "closing: the buttons take no mouse")
+  tick(C, 0.3)
+  press(C, b)
+  tick(C, 1 / 60)
+  check(not s[1]:IsMouseEnabled(), "a button just setting out takes no mouse")
+  tick(C, 0.3)
+  for _, x in ipairs(s) do check(x:IsMouseEnabled(), x.sit.label .. " takes the mouse once open") end
 
   -- under the mouse: a little larger, its name, and a tooltip with its name, a line and the three clicks
   local water = sliceFor(C, "water")
@@ -283,7 +297,18 @@ do
   check(C.tooltip._shown and C.tooltip._text == "Water", "the tooltip names it: " .. tostring(C.tooltip._text))
   check(tip:find(R.find(list, "water").lines[1].text, 1, true), "with a sample line: " .. tip)
   check(tip:find("Click", 1, true) and tip:find("Right-click", 1, true) and tip:find("Shift-click", 1, true), "and what each click does")
-  local tt = rectOf(C, C.tooltip)
+  -- the tooltip lies beside the wheel, clear of the button's name, and the button over its neighbours
+  local tp = C.tooltip._points[1]
+  local tl, tb, tw, th = FakeGame.rect(C, tp.rel)
+  local tipX = tl + FakeGame.POINTS[tp.relPoint][1] * tw + tp.x
+  local name = rectOf(C, water.label)
+  check((tp.point == "LEFT" and tipX >= name.r) or (tp.point == "RIGHT" and tipX <= name.l), "the tooltip leaves its name in sight")
+  check(water:GetFrameLevel() > sliceFor(C, "portal"):GetFrameLevel(), "a button under the mouse lies over its neighbours")
+  -- on the left of the wheel, with room on the right: the tooltip goes right, the far side
+  local death = sliceFor(C, "death")
+  death._scripts.OnEnter(death)
+  check(C.tooltip._points[1].point == "LEFT", "a button on the left: its tooltip on the right of the wheel")
+  death._scripts.OnLeave(death)
   water._scripts.OnLeave(water)
   tick(C, 0.15)
   check(math.abs(water:GetWidth() - W.BTN) < 0.01 and water.label:GetAlpha() == 0, "back when the mouse leaves")

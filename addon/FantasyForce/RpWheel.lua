@@ -141,6 +141,8 @@ wheel.ICON_FRAC, wheel.LOGO_FRAC, wheel.CROP = 0.68, 0.7, 0.07
 -- Under the mouse a button grows to HOVER; pressed, its ring and picture shrink to PRESS. BACKING: the dark disc behind
 -- the open wheel, how dark.
 wheel.HOVER, wheel.PRESS, wheel.BACKING = 1.15, 0.9, 0.45
+-- How far open (0..1) a button is before it takes the mouse.
+wheel.MOUSE_AT = 0.7
 -- Seconds: one button's grow, and the stagger from the first button to the last; closing is the same played back,
 -- faster; a button easing larger under the mouse. The whole opening: OPEN_T + OPEN_SPREAD.
 wheel.OPEN_T, wheel.OPEN_SPREAD, wheel.CLOSE_T, wheel.CLOSE_SPREAD, wheel.HOVER_T = 0.18, 0.1, 0.1, 0.05, 0.08
@@ -333,12 +335,15 @@ function wheel.slice(i)
   b.label:SetAlpha(0)
   b.plate:SetAlpha(0)
   b:SetScript("OnClick", function(self, mouse) pcall(wheel.click, self, mouse) end)
+  -- under the mouse a button (and its name) lies over its neighbours
   b:SetScript("OnEnter", function(self)
     self.hover = true
+    try(self.SetFrameLevel, self, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 8)
     pcall(wheel.tip, self)
   end)
   b:SetScript("OnLeave", function(self)
     self.hover = false
+    try(self.SetFrameLevel, self, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 1)
     hideTooltip()
   end)
   b:SetScript("OnMouseDown", function(self) self.pressed = true end)
@@ -411,7 +416,6 @@ function wheel.open()
     -- one still on its way in from a close carries on from where it is
     b.delay = b.p > 0 and 0 or (n > 1 and (i - 1) * wheel.OPEN_SPREAD / (n - 1) or 0)
     b.hover, b.pressed = false, false
-    b:EnableMouse(true)
   end
   wheel.isOpen = true
   f.down = try(IsMouseButtonDown) and true or false -- a button already held is no click outside
@@ -442,6 +446,7 @@ function wheel.close(now)
     b.delay = (now or n < 2) and 0 or (n - i) * wheel.CLOSE_SPREAD / (n - 1)
     b.hover = false
     b:EnableMouse(false)
+    b.mouse = false
     if now then b.p = 0 end
   end
   wheel.step(0)
@@ -465,6 +470,12 @@ function wheel.draw(b)
   b:SetAlpha(outCubic(clamp01(p * 1.6)))
   b.label:SetAlpha(b.h)
   b.plate:SetAlpha(b.h * 0.65)
+  -- it takes the mouse once nearly in place, so one sweeping out under a resting mouse doesn't flash its tooltip
+  local mouse = wheel.isOpen and p >= wheel.MOUSE_AT
+  if b.mouse ~= mouse then
+    b.mouse = mouse
+    b:EnableMouse(mouse)
+  end
 end
 
 -- One frame: every button a step nearer open or closed (after its stagger), and nearer its size under the mouse.
@@ -525,18 +536,25 @@ function wheel.mouseOver()
   return (m and m:IsShown() and try(m.IsMouseOver, m)) and true or false
 end
 
--- A situation's tooltip, beside the wheel (never over its other buttons or a name): its name, its first line as it
--- reads, and what each click does.
+-- A situation's tooltip, beside the wheel (never over its buttons): on the far side from the button under the mouse,
+-- so its name stays in sight; on its own side only when the screen's edge leaves no room, then past its name. Its
+-- name, its first line as it reads, and what each click does.
+wheel.TIP_ROOM, wheel.NAME_ROOM = 320, 80
 function wheel.tip(b)
   local tt, s, f = GameTooltip, b.sit, wheel.frame
   if not (tt and s) then return end
   try(tt.SetOwner, tt, b, "ANCHOR_NONE")
   try(tt.ClearAllPoints, tt)
-  local cx = wheel.icon:GetCenter()
-  if num(cx, 0) < num(try(UIParent.GetWidth, UIParent), 1024) / 2 then
-    try(tt.SetPoint, tt, "LEFT", f, "CENTER", f.radius + 4, 0)
+  local cx = num((wheel.icon:GetCenter()), 0)
+  local sw = num(try(UIParent.GetWidth, UIParent), 1024)
+  local right = b.spot.x < 0
+  if right and cx + f.radius + wheel.TIP_ROOM > sw then right = false
+  elseif not right and cx - f.radius - wheel.TIP_ROOM < 0 then right = true end
+  local past = ((right and b.spot.x > 0.5) or (not right and b.spot.x < -0.5)) and wheel.NAME_ROOM or 0
+  if right then
+    try(tt.SetPoint, tt, "LEFT", f, "CENTER", f.radius + 4 + past, 0)
   else
-    try(tt.SetPoint, tt, "RIGHT", f, "CENTER", -f.radius - 4, 0)
+    try(tt.SetPoint, tt, "RIGHT", f, "CENTER", -f.radius - 4 - past, 0)
   end
   try(tt.SetText, tt, s.label)
   if s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end

@@ -416,7 +416,11 @@
     const o = t.owner || [SCREEN_W / 2, SCREEN_H / 2, 0, 0];
     const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
     let x, y;
-    if (t.anchor === 'ANCHOR_TOP') { x = o[0] + o[2] / 2 - w / 2; y = o[1] - h - 4; }
+    // placed by hand: its point (as fractions of its own size, from the bottom left) goes on t.at
+    const PTS = { TOPLEFT: [0, 1], TOP: [0.5, 1], TOPRIGHT: [1, 1], LEFT: [0, 0.5], CENTER: [0.5, 0.5], RIGHT: [1, 0.5],
+      BOTTOMLEFT: [0, 0], BOTTOM: [0.5, 0], BOTTOMRIGHT: [1, 0] };
+    if (t.at && PTS[t.at.point]) { x = t.at.x - PTS[t.at.point][0] * w; y = t.at.y - (1 - PTS[t.at.point][1]) * h; }
+    else if (t.anchor === 'ANCHOR_TOP') { x = o[0] + o[2] / 2 - w / 2; y = o[1] - h - 4; }
     else if (t.anchor === 'ANCHOR_LEFT') { x = o[0] - w; y = o[1] - h; }
     else { x = o[0] + o[2]; y = o[1] - h; }
     x = Math.max(4, Math.min(SCREEN_W - w - 4, x));

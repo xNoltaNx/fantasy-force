@@ -107,8 +107,8 @@ export function snapScenes(root, names, widths, out) {
   };
   const measure = measurer(widths);
 
-  return names.map((name) => {
-    const [cmd, src, at] = SCENES[name];
+  return names.flatMap((name) => {
+    const [cmd, src, at, clip] = SCENES[name];
     const errors = [];
     const t0 = Date.now();
     let skew = 0; // seconds the scene's clock is ahead, to let timers run
@@ -163,15 +163,35 @@ export function snapScenes(root, names, widths, out) {
     call('run', `for i = 1, 6 do for _, n in ipairs({ "FantasyForceToast" .. i, "FantasyForceToastMore" }) do
       local f = client.env[n] if f and f.Hide then f:Hide() end end end`);
     if (at) call('run', `_G.SCENE_CROP = (${at})._id`); // the frame to crop to
-    const snap = call('snapshot') || { nodes: [] };
-    if (at) {
-      lua.lua_getglobal(L, to_luastring('SCENE_CROP'));
-      snap.crop = lua.lua_tonumber(L, -1);
+    const global = (k) => {
+      lua.lua_getglobal(L, to_luastring(k));
+      const v = lua.lua_isnil(L, -1) ? null : lua.lua_isboolean(L, -1) ? lua.lua_toboolean(L, -1) : lua.lua_tonumber(L, -1);
       lua.lua_pop(L, 1);
+      return v;
+    };
+    // one picture: the scene's own globals say whether to draw the tooltip (SCENE_TIP) and the mouse pointer
+    // (SCENE_CURSOR_X, SCENE_CURSOR_Y, in the game's units from the bottom left)
+    const shot = (label) => {
+      const snap = call('snapshot') || { nodes: [] };
+      if (at) snap.crop = global('SCENE_CROP');
+      snap.tab = TABS[cmd];
+      if (global('SCENE_TIP')) snap.showTooltip = true;
+      const cx = global('SCENE_CURSOR_X');
+      if (cx != null) snap.cursor = { x: cx, y: SCREEN_H - global('SCENE_CURSOR_Y') };
+      if (out) writeFileSync(join(out, `${label}.json`), JSON.stringify(snap));
+      return { name: label, snap };
+    };
+    // a clip ({ frames, each }): each frame runs `each` (FRAME is its number, from 0), then is pictured as name-000 ...
+    const shots = [];
+    if (clip) {
+      for (let i = 0; i < clip.frames; i++) {
+        call('run', `FRAME = ${i}\n${clip.each}`);
+        shots.push(shot(`${name}-${String(i).padStart(3, '0')}`));
+      }
+    } else {
+      shots.push(shot(name));
     }
-    snap.tab = TABS[cmd];
     lua.lua_close(L);
-    if (out) writeFileSync(join(out, `${name}.json`), JSON.stringify(snap));
-    return { name, snap, errors: [...new Set(errors)] };
+    return shots.map((s) => ({ ...s, clip: !!clip, errors: [...new Set(errors)] }));
   });
 }
