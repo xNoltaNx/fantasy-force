@@ -9,14 +9,18 @@
 --                                hide voice) nor a shared situation's (hello bye thanks group fight victory death
 --                                welcome recruit taunt)
 --     label  = "Water",          its name on the wheel
---     icon   = "INV_Drink_18",   its picture: a game icon, Interface\Icons\<icon>
+--     icon   = "INV_Drink_18",   its picture: any game icon, Interface\Icons\<icon> (letters, digits, _ and - only)
 --     first  = true,             optional: first on the wheel, before Hello (else after Thanks, in this order)
 --     action = { spell = "Conjure Water" },  optional: a click casts it (by name: the highest rank known) and says a
---                                line. on = "friend": your friendly target, else yourself (a buff).
+--                                line. on = "friend": your friendly target, else yourself (a buff). on = "enemy": your
+--                                hostile target; with none, it only speaks. No on: cast as the spell itself would.
 --     flyout = { { key = "orgrimmar", label = "Orgrimmar", spell = "Portal: Orgrimmar", icon = "..." }, ... },
 --                                optional, 2 to 5: a click flies these out round it; each casts its spell and says one
---                                of its own lines (C.LINES[CLASS][its key]). A spell not known yet shows greyed.
+--                                of its own lines (C.LINES[CLASS][its key]). A spell not known yet shows greyed. A
+--                                button may take on = "friend" or "enemy" too.
 --   }
+--   spell: a name, or a list of names for a spell the client names by rank or swaps at a level, the best first:
+--     spell = { "Dire Bear Form", "Bear Form" }: the first one the character knows is cast; none known, it only speaks.
 --   Casting goes only through the wheel's secure buttons, out of combat; in combat, or for a spell the character
 --   doesn't know, the situation only speaks (and says why it didn't cast).
 -- C.SPELLS[CLASS] = { spell names }: the editor's short list of actions a situation of this class can be given.

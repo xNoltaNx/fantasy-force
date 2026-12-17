@@ -63,10 +63,15 @@ function R.choice(icon)
   return CHOICE[strlower((icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "")))]
 end
 
--- A situation's picture, as a texture path: its own choice, else the built-in one for its command, else the question mark.
+-- A situation's picture, as a texture path: its own choice, else the built-in one for its command, else the icon a
+-- class situation names (any Interface\Icons name, RpClasses.lua), else the question mark.
 function R.iconOf(sit)
-  local c = type(sit) == "table" and (R.choice(sit.icon) or R.choice(R.ICONS[sit.key]))
-  return R.ICON_DIR .. (c and c[1] or R.ICON_NONE)
+  if type(sit) ~= "table" then return R.ICON_DIR .. R.ICON_NONE end
+  local c = R.choice(sit.icon) or R.choice(R.ICONS[sit.key])
+  if c then return R.ICON_DIR .. c[1] end
+  local own = type(sit.icon) == "string" and sit.icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "")
+  if own and own:find("^[%w_%-]+$") then return R.ICON_DIR .. own end
+  return R.ICON_DIR .. R.ICON_NONE
 end
 
 -- ------------------------------------------------------------- the engine --
@@ -193,18 +198,27 @@ end
 -- The next line for a situation from its shuffle bag: every line once before any comes again, and never the same
 -- one twice in a row. The bag holds lines by their text, so an edit (or a new strength) can't send a stale one: a line
 -- no longer there is skipped, a new one joins when the bag refills. Returns the line and its place.
-function R.next(db, who, sit, rng)
-  local lines = sit.lines
-  if #lines == 0 then return nil end
+-- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
+-- situation has any; with no target such a line never comes (nil when every line names one).
+function R.next(db, who, sit, rng, target)
+  local named, plain = {}, {}
+  for i, l in ipairs(sit.lines) do
+    if R.named(l) then named[#named + 1] = i else plain[#plain + 1] = i end
+  end
+  local pick, bagKey = plain, sit.key
+  if target and #named > 0 then pick, bagKey = named, sit.key .. "@target" end
+  if #pick == 0 then return nil end
+  local lines = {}
+  for k, i in ipairs(pick) do lines[k] = sit.lines[i] end
   local bags, set = R.store(db).bags, R.setKey(who)
   if type(bags[set]) ~= "table" then bags[set] = {} end
-  local bag = bags[set][sit.key]
+  local bag = bags[set][bagKey]
   if type(bag) ~= "table" or type(bag.left) ~= "table" then
     bag = { left = {} }
-    bags[set][sit.key] = bag
+    bags[set][bagKey] = bag
   end
   local at = {}
-  for i, l in ipairs(lines) do at[l.text] = at[l.text] or i end
+  for k, l in ipairs(lines) do at[l.text] = at[l.text] or k end
   local left = {}
   for _, t in ipairs(bag.left) do
     if at[t] then left[#left + 1] = t end
@@ -221,7 +235,7 @@ function R.next(db, who, sit, rng)
   end
   local text = table.remove(left, 1)
   bag.left, bag.last = left, text
-  return lines[at[text]], at[text]
+  return lines[at[text]], pick[at[text]]
 end
 
 -- /rp's words: { verb = "toggle" | "edit" | "list" | "help" | "restore" | "voice" | "show" | "hide" | "send", key, n }.
@@ -354,13 +368,58 @@ function R.restore(db, who)
   return true
 end
 
--- What goes out for a line: { text, chatType }. group: "PARTY" or "RAID" (nil: where you stand, as said or emoted).
--- An emote can't go to a group's chat, so there it goes as *the emote*.
-function R.outgoing(line, group)
-  if group then
-    return { text = line.kind == "emote" and ("*" .. line.text .. "*") or line.text, chatType = group }
+-- A line's two parts, action and speech (either may be nil): a say is speech; an emote is an action, and with one
+-- quoted part at its end ("taps a tusk. \"Name it, mon.\"") action and speech. An action ending in a comma or colon
+-- before its quote ends in a full stop, as it goes out alone.
+local QUOTE = '"'
+function R.split(line)
+  local text = trim(line and line.text)
+  if line.kind == "say" then return nil, text ~= "" and text or nil end
+  local at = text:find(QUOTE, 1, true)
+  if not at or at == #text or text:sub(-1) ~= QUOTE or text:find(QUOTE, at + 1, true) ~= #text then
+    return text ~= "" and text or nil, nil
   end
-  return { text = line.text, chatType = line.kind == "emote" and "EMOTE" or "SAY" }
+  local act = (trim(text:sub(1, at - 1)):gsub("[,:;]$", "."))
+  local said = trim(text:sub(at + 1, -2))
+  return act ~= "" and act or nil, said ~= "" and said or nil
+end
+
+-- The chats a line can follow (the game's chat box): where you stand, or one message to a group or the guild.
+R.HERE = { SAY = true, YELL = true }
+R.GROUP = { PARTY = true, RAID = true, GUILD = true, OFFICER = true }
+
+-- What goes out for a line, in order: { { text, chatType } }. chat: SAY or YELL (the action as /e, then the speech
+-- as its own message, which shows a chat bubble), PARTY, RAID, GUILD or OFFICER (one message: *action* speech);
+-- anything else is SAY. alt: the action alone, as /e (nothing when the line has none).
+function R.outgoing(line, chat, alt)
+  local act, said = R.split(line)
+  if alt then return act and { { text = act, chatType = "EMOTE" } } or {} end
+  if R.GROUP[chat] then
+    local text = act and ("*" .. act .. "*" .. (said and (" " .. said) or "")) or said
+    return text and { { text = text, chatType = chat } } or {}
+  end
+  chat = R.HERE[chat] and chat or "SAY"
+  local out = {}
+  if act then out[#out + 1] = { text = act, chatType = "EMOTE" } end
+  if said then out[#out + 1] = { text = said, chatType = chat } end
+  return out
+end
+
+-- Whether a line names the target (holds %t), and its text with the target's name put in.
+function R.named(line) return type(line) == "table" and type(line.text) == "string" and line.text:find("%%t") ~= nil end
+function R.withTarget(text, name)
+  return (tostring(text or ""):gsub("%%t", function() return tostring(name or "") end))
+end
+
+-- A line of sit's to send with Alt (one with an action), for a speech-only line: any but those naming a target when
+-- there's none. Nil when it has none.
+function R.actionFor(sit, rng, target)
+  local pool = {}
+  for _, l in ipairs(sit and sit.lines or {}) do
+    if R.split(l) and (target or not R.named(l)) then pool[#pool + 1] = l end
+  end
+  if #pool == 0 then return nil end
+  return pool[roll(rng, #pool)]
 end
 
 -- How a line reads in chat: Grukka says: Hey, mon.  /  Grukka grins.

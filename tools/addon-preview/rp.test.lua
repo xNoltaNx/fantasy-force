@@ -288,13 +288,13 @@ end
 -- ---------------------------------------------------- what goes out --
 do
   local say, emote = { kind = "say", text = "Hey, mon." }, { kind = "emote", text = "grins." }
-  local o = R.outgoing(say)
+  local o = R.outgoing(say, "SAY")[1]
   check(o.chatType == "SAY" and o.text == "Hey, mon.", "said where you stand")
-  o = R.outgoing(emote)
+  o = R.outgoing(emote, "SAY")[1]
   check(o.chatType == "EMOTE" and o.text == "grins.", "an emote, as /e")
-  o = R.outgoing(emote, "PARTY")
+  o = R.outgoing(emote, "PARTY")[1]
   check(o.chatType == "PARTY" and o.text == "*grins.*", "an emote to the group goes as *it*")
-  o = R.outgoing(say, "RAID")
+  o = R.outgoing(say, "RAID")[1]
   check(o.chatType == "RAID" and o.text == "Hey, mon.", "a spoken line to the raid as written")
   check(R.reads(emote, "Zuljin Ashtusk") == "Zuljin Ashtusk grins." and R.reads(say, "Zuljin") == "Zuljin says: Hey, mon.",
     "how each reads in chat")
@@ -303,6 +303,18 @@ end
 -- ================================================================ in game --
 
 local function slash(c, text) return FakeGame.runSlash(c, text, c.chatBox) end
+-- the line of a situation that went out as messages n+1 on: its messages (to chat, /say by default) are what was sent
+local function sentLine(c, key, n, chat)
+  local sit = R.find(c.ns.rp.list(), key)
+  local got = {}
+  for i = n + 1, #(c.said or {}) do got[#got + 1] = c.said[i].chatType .. ":" .. c.said[i].msg end
+  for _, l in ipairs(sit and sit.lines or {}) do
+    local want = {}
+    for _, m in ipairs(R.outgoing(l, chat or "SAY")) do want[#want + 1] = m.chatType .. ":" .. m.text end
+    if #want > 0 and table.concat(want, "|") == table.concat(got, "|") then return l end
+  end
+  return nil
+end
 local function lineOf(c, key, text)
   local sit = R.find(c.ns.rp.list(), key)
   for _, l in ipairs(sit.lines) do if l.text == text then return l end end
@@ -316,11 +328,12 @@ do
   local n = #(Z.said or {})
   check(slash(Z, "/rp mage"), "/rp runs")
   local out = said(Z, n + 1)
-  check(#out == 1, "one press, one line: " .. #out)
-  local l = lineOf(Z, "mage", out[1].msg)
+  check(#out >= 1 and #out <= 2, "one press, one line (its action and its speech): " .. #out)
+  local l = sentLine(Z, "mage", n)
   check(l, "a mage line, exactly as written: " .. tostring(out[1].msg))
   check(out[1].chatType == (l.kind == "emote" and "EMOTE" or "SAY"), "said aloud, or emoted: " .. out[1].chatType)
-  check(slash(Z, "/rplines mage") and #said(Z, n + 1) == 2, "/rplines too, in case another addon has /rp")
+  local m = #Z.said
+  check(slash(Z, "/rplines mage") and sentLine(Z, "mage", m), "/rplines too, in case another addon has /rp")
 end
 
 -- the nth line, the animation after it, and never through the accent
@@ -331,7 +344,7 @@ do
   local hello = R.find(Z.ns.rp.list(), "hello")
   local n = #Z.said
   slash(Z, "/rp hello 1")
-  check(Z.said[n + 1].msg == hello.lines[1].text, "/rp hello 1 says the first hello line")
+  check(sentLine(Z, "hello", n) == hello.lines[1], "/rp hello 1 says the first hello line")
   check(hello.lines[1].anim == "WAVE" and #emotes == 0, "its wave waits a moment (the game slows emotes sent together)")
   run(1)
   check(emotes[1] == "WAVE" and #emotes == 1, "then the wave plays")
@@ -354,7 +367,7 @@ do
   Z.combat = true
   n = #Z.said
   slash(Z, "/rp fight")
-  check(#Z.said == n + 1, "a line in combat goes too")
+  check(#Z.said > n, "a line in combat goes too")
   Z.combat = false
   run(1)
 end
@@ -376,10 +389,10 @@ do
 
   local H = mk("Brightly Human", { "Human", "Human" })
   slash(H, "/rp mage")
-  check(#(H.said or {}) == 1, "another race speaks in plain words")
+  check(#(H.said or {}) >= 1, "another race speaks in plain words")
   local O = mk("Grok Orcson", { "Orc", "Orc" })
   slash(O, "/rp mage")
-  check(#(O.said or {}) == 1, "an orc speaks in its own words")
+  check(#(O.said or {}) >= 1, "an orc speaks in its own words")
 
   -- the game blocks the send: one line says so, and the accent line stays on
   local send = Z.env.C_ChatInfo.SendChatMessage

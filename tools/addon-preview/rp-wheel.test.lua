@@ -218,6 +218,18 @@ local function lineOf(c, key, text)
   for _, l in ipairs(sit.lines) do if l.text == text then return l end end
   return nil
 end
+-- the line of a situation that went out as messages n+1 on: its messages (to chat, /say by default) are what was sent
+local function sentLine(c, key, n, chat)
+  local sit = R.find(c.ns.rp.list(), key)
+  local got = {}
+  for i = n + 1, #(c.said or {}) do got[#got + 1] = c.said[i].chatType .. ":" .. c.said[i].msg end
+  for _, l in ipairs(sit and sit.lines or {}) do
+    local want = {}
+    for _, m in ipairs(R.outgoing(l, chat or "SAY")) do want[#want + 1] = m.chatType .. ":" .. m.text end
+    if #want > 0 and table.concat(want, "|") == table.concat(got, "|") then return l end
+  end
+  return nil
+end
 local function rectOf(c, f)
   local l, b, w, h = FakeGame.rect(c, f)
   return { l = l, b = b, r = l + w, t = b + h }
@@ -296,7 +308,9 @@ do
   local tip = table.concat(C.tooltip._lines, " ")
   check(C.tooltip._shown and C.tooltip._text == "Water", "the tooltip names it: " .. tostring(C.tooltip._text))
   check(tip:find(R.find(list, "water").lines[1].text, 1, true), "with a sample line: " .. tip)
-  check(tip:find("Click", 1, true) and tip:find("Right-click", 1, true) and tip:find("Shift-click", 1, true), "and what each click does")
+  check(tip:find("Click", 1, true) and tip:find("Right-click: pick", 1, true) and tip:find("Shift: /say", 1, true)
+    and tip:find("Alt: emote only", 1, true), "and what each click does: " .. tip)
+  check(not tip:find("group", 1, true), "Shift no longer sends to your group")
   -- the tooltip lies beside the wheel, clear of the button's name, and the button over its neighbours
   local tp = C.tooltip._points[1]
   local tl, tb, tw, th = FakeGame.rect(C, tp.rel)
@@ -316,7 +330,7 @@ do
   -- click: a random line of that situation, and the wheel closes
   local n = #(C.said or {})
   press(C, water)
-  check(#C.said == n + 1 and lineOf(C, "water", C.said[n + 1].msg), "a click says a water line")
+  check(sentLine(C, "water", n), "a click says a water line")
   check(not CW.shown(), "and the wheel closes")
   -- the closing: the same played back, the last first, faster
   check(CW.CLOSE_T + CW.CLOSE_SPREAD < CW.OPEN_T + CW.OPEN_SPREAD, "closing is quicker than opening")
@@ -326,19 +340,22 @@ do
   check(not shown(C.env.FantasyForceRpWheel), "gone by 0.18 s")
   check(C.env.FantasyForceRpIcon:GetFrameStrata() == "MEDIUM", "and the icon back under your windows")
 
-  -- shift-click: to your group's chat; alone, one line says why and the wheel stays open
+  -- the chat box on guild: a click goes to guild chat, as one message; shift-click to /say
+  press(C, b)
+  tick(C, 0.3)
+  C.chatBox._attrs = { chatType = "GUILD" }
+  n = #C.said
+  press(C, sliceFor(C, "hello"))
+  check(#C.said == n + 1 and C.said[n + 1].chatType == "GUILD" and sentLine(C, "hello", n, "GUILD"), "the chat box on guild: to guild chat")
+  check(not CW.shown(), "and the wheel closes")
+  tick(C, 0.3)
   press(C, b)
   tick(C, 0.3)
   C.shift = true
-  local c0 = #C.chat
-  press(C, sliceFor(C, "portal"))
-  check(#C.said == n + 1 and printed(C, "not in a group", c0 + 1) and CW.shown(), "alone, shift-click says it needs a group")
-  C.env.IsInGroup = function() return true end
-  press(C, sliceFor(C, "portal"))
-  local last2 = C.said[#C.said]
-  check(last2.chatType == "PARTY" and lineOf(C, "portal", (last2.msg:gsub("^%*(.*)%*$", "%1"))), "in a party, to party chat")
-  check(not CW.shown(), "and the wheel closes")
-  C.shift, C.env.IsInGroup = false, nil
+  n = #C.said
+  press(C, sliceFor(C, "hello"))
+  check(sentLine(C, "hello", n, "SAY") and C.said[#C.said].chatType ~= "GUILD", "shift-click: /say, whatever the chat box is on")
+  C.shift, C.chatBox._attrs = false, { chatType = "SAY" }
   tick(C, 0.3)
 
   -- right-click: that situation's picker, beside the wheel; picking a line says it and closes the wheel
@@ -363,7 +380,7 @@ do
   check(C.ns.ff.ui.openMenu and C.ns.ff.ui.menuFrame, "one menu part for the tag menu and the picker")
   n = #C.said
   FakeGame.click(C, rows[3])
-  check(#C.said == n + 1 and C.said[n + 1].msg == lines[3].text, "picking a line says it")
+  check(sentLine(C, "portal", n) == lines[3], "picking a line says it")
   check(not CW.shown() and not shown(m), "and the wheel closes")
   tick(C, 0.3)
 
@@ -406,7 +423,7 @@ do
   check(CW.shown(), "a fight starting leaves it open")
   n = #C.said
   press(C, sliceFor(C, "fight"))
-  check(#C.said == n + 1, "a fight line goes in combat")
+  check(#C.said > n, "a fight line goes in combat")
   C.combat = false
   tick(C, 0.3)
 
@@ -459,7 +476,7 @@ do
   for _, r in ipairs(m.buttons) do if r._shown then row = r break end end
   local n, pending = #(P.said or {}), #timers
   FakeGame.click(P, row)
-  check(#P.said == n + 1, "the picked line went: " .. (#P.said - n))
+  check(#P.said > n, "the picked line went: " .. (#P.said - n))
   check(order[1] == "send", "it went first in the row's click, before the picker closed: " .. table.concat(order, ", "))
   check(#timers <= pending + 1, "and in the click itself, not after a timer (only its animation waits)")
   check(not shown(m) and not PW.shown(), "then the picker and the wheel close")

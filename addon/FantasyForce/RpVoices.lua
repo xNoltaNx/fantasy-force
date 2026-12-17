@@ -135,13 +135,22 @@ local function classLines(lines, key, who)
 end
 
 -- A class situation as the wheel uses it: its lines made, its action and fly-out copied (each button's lines made).
+-- A spell: its name, or a list of names (a spell named by rank, highest first), copied.
+local function spellOf(spell)
+  if type(spell) ~= "table" then return spell end
+  local out = {}
+  for i, n in ipairs(spell) do out[i] = n end
+  return out
+end
+
 local function classSituation(s, lines, who)
   local sit = { key = s.key, label = s.label, icon = s.icon, lines = classLines(lines, s.key, who) }
-  if type(s.action) == "table" and s.action.spell then sit.action = { spell = s.action.spell, on = s.action.on } end
+  if type(s.action) == "table" and s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on } end
   if type(s.flyout) == "table" then
     sit.flyout = {}
     for _, f in ipairs(s.flyout) do
-      sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = f.spell, icon = f.icon, lines = classLines(lines, f.key, who) }
+      sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
+        lines = classLines(lines, f.key, who) }
     end
   end
   return sit

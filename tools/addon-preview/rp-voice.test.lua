@@ -102,8 +102,9 @@ do
     { key = "trick", label = "Trick", icon = "Spell_Fire_Fire", first = true },
     { key = "brew", label = "Brew", icon = "INV_Drink_04", action = { spell = "Brew Tea" } },
     { key = "hop", label = "Hop", icon = "INV_Misc_Map_01", flyout = {
-      { key = "near", label = "Near", spell = "Hop: Near", icon = "INV_Misc_Map_01" },
-      { key = "far", label = "Far", spell = "Hop: Far", icon = "INV_Misc_Book_09" } } },
+      { key = "near", label = "Near", spell = "Hop: Near", icon = "INV_Misc_Map_01", on = "friend" },
+      { key = "far", label = "Far", spell = { "Hop: Farther", "Hop: Far" }, icon = "INV_Misc_Book_09" } } },
+    { key = "poke", label = "Poke", icon = "Ability_Warrior_Charge", action = { spell = "Poke", on = "enemy" } },
   }
   C.LINES.TESTER = {
     trick = { testy = { { "say", "Watch this, {pal}." } } },
@@ -111,6 +112,7 @@ do
     hop = { jovial = { { "say", "Off we hop!" } } }, -- a voice without its own speaks Jovial's
     near = { testy = { { "say", "Next door!" } } },
     far = { testy = { { "say", "To {home}!" } } },
+    poke = { testy = { { "emote", "pokes %t." } } },
   }
   local function keys(set)
     local out = {}
@@ -118,7 +120,7 @@ do
     return table.concat(out, ",")
   end
   local mine = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
-  check(keys(mine) == "trick,hello,thanks,brew,hop,taunt", "the class's first at the top, its others after Thanks: " .. keys(mine))
+  check(keys(mine) == "trick,hello,thanks,brew,hop,poke,taunt", "the class's first at the top, its others after Thanks: " .. keys(mine))
   check(mine[2].label == "Hello" and mine[2].icon == R.ICONS.hello, "each with its label and picture")
   check(mine[2].lines[1].text == "Hello from da Echo Isles!" and mine[2].lines[1].anim == "WAVE" and mine[2].lines[1].kind == "say",
     "its lines made for the race: " .. mine[2].lines[1].text)
@@ -128,6 +130,15 @@ do
   check(mine[5].lines[1].text == "Off we hop!", "a voice without its own lines speaks Jovial's")
   local fly = mine[5].flyout
   check(fly and #fly == 2 and fly[1].spell == "Hop: Near" and fly[2].lines[1].text == "To da Echo Isles!", "a fly-out, each button with its spell and lines")
+  check(fly[1].on == "friend" and fly[2].on == nil, "a fly-out button cast on a friend keeps its on")
+  check(type(fly[2].spell) == "table" and fly[2].spell[1] == "Hop: Farther" and fly[2].spell[2] == "Hop: Far",
+    "a spell named by rank: the list, highest first")
+  check(fly[2].spell ~= C.CLASSES.TESTER[3].flyout[2].spell, "the list copied, not shared")
+  check(mine[6].action.on == "enemy", "an action cast on your hostile target")
+  -- a class situation's own picture, any Interface\Icons name, though not one of the choices for your own
+  check(not R.choice("Ability_Warrior_Charge"), "(not one of the choices)")
+  check(R.iconOf(mine[6]) == R.ICON_DIR .. "Ability_Warrior_Charge", "a class situation shows its own picture: " .. R.iconOf(mine[6]))
+  check(R.iconOf({ key = "x", icon = "..\\..\\Something" }) == R.ICON_DIR .. R.ICON_NONE, "never a path out of the icons")
   check(not mine[2].lines[1].mage, "a made line is plain: kind, text, anim")
   local other = V.build({ voice = "testy", race = "troll", strength = "light", class = "WARRIOR" })
   check(keys(other) == "hello,thanks,taunt", "another class: only the shared ones: " .. keys(other))

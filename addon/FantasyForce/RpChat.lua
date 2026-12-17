@@ -72,20 +72,45 @@ function rp.groupChat()
   return nil
 end
 
--- Where a line goes: nil (where you stand), your group's chat when toGroup, or nil and why not.
-function rp.where(toGroup)
-  if not toGroup then return nil end
-  local group = rp.groupChat()
-  if not group then return nil, "shift sends to your group's chat, and you're not in a group." end
-  return group
+-- Where a line goes: the chat the game's chat box is on (read as the accent line reads it, AccentChat's
+-- line.gameChat), when it's say, yell, party, raid, guild or officer; anything else (a whisper, Trade, General ...)
+-- goes to /say, so a random line never lands in a public channel or a whisper. Party or raid chat with no group is
+-- /say too (a raid's chat in a party is the party's). shift: /say, whatever the chat box is on.
+function rp.channel(shift)
+  if shift then return "SAY" end
+  local line = chat.line
+  local t = line and line.gameChat and line.gameChat() or "SAY"
+  if not (R.HERE[t] or R.GROUP[t]) then return "SAY" end
+  if t == "PARTY" or t == "RAID" then
+    local group = rp.groupChat()
+    if not group then return "SAY" end
+    if t == "RAID" and group ~= "RAID" then return "PARTY" end
+  end
+  if (t == "GUILD" or t == "OFFICER") and type(IsInGuild) == "function" and not try(IsInGuild) then return "SAY" end
+  return t
 end
 
--- Says a line, exactly as written (never through the accent), to group (a group's chat) or where you stand, and
--- plays its animation a moment after. Nil when it went, else the line to print.
-function rp.say(line, group)
-  local out = R.outgoing(line, group)
-  local ok, why = chat.send(out.text, out.chatType, nil, true)
-  if not ok then return rp.whyNot(why) end
+-- Your target's name when it's a player (friend or foe), else nil: what %t says.
+function rp.target()
+  if not try(UnitIsPlayer, "target") then return nil end
+  local name = str((try(UnitName, "target")))
+  return name ~= "" and name or nil
+end
+
+-- Says a line to chat (rp.channel's: the action as /e then the speech, or one message to a group), the target's name
+-- in for %t, and plays its animation a moment after. alt: the action alone, as /e; a line of speech alone sends an
+-- action from sit instead. Every message goes from this same press. Nil when it went, else the line to print.
+function rp.say(line, where, alt, sit)
+  local target = rp.target()
+  if R.named(line) and not target then return "that line names your target: target a player first." end
+  if alt and not (R.split(line)) then
+    line = R.actionFor(sit, nil, target)
+    if not line then return "Alt sends an emote, and " .. str(sit and sit.label or "this") .. " has none." end
+  end
+  for _, m in ipairs(R.outgoing(line, where, alt)) do
+    local ok, why = chat.send(R.withTarget(m.text, target), m.chatType, nil, true)
+    if not ok then return rp.whyNot(why) end
+  end
   if line.anim then
     local anim = line.anim
     after(rp.ANIM_DELAY, function() try(DoEmote, anim) end)
@@ -93,9 +118,9 @@ function rp.say(line, group)
   return nil
 end
 
--- /rp <key> [n]: a random line of a situation (its shuffle bag), or its nth; toGroup: to your group's chat (shift).
--- Nil when it went, else the line to print.
-function rp.send(key, n, toGroup)
+-- /rp <key> [n]: a random line of a situation (its shuffle bag; with a player targeted, a line naming them first), or
+-- its nth. shift: /say; alt: the action alone. Nil when it went, else the line to print.
+function rp.send(key, n, shift, alt)
   local who = rp.who()
   local list = rp.list()
   if #list == 0 then return "no RP lines here yet: /rp edit to write your own." end
@@ -105,12 +130,13 @@ function rp.send(key, n, toGroup)
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
   end
-  local group, why = rp.where(toGroup)
-  if why then return why end
-  return rp.say(sit.lines[n] or R.next(initDB(), who, sit), group)
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.target())
+  if not line then return sit.label .. "'s lines all name a target: target a player first." end
+  return rp.say(line, rp.channel(shift), alt, sit)
 end
 
 function rp.shift() return try(IsShiftKeyDown) and true or false end
+function rp.alt() return try(IsAltKeyDown) and true or false end
 
 function rp.charDB() return chat.charDB() end
 
@@ -156,8 +182,7 @@ function rp.togglePicker(sit, anchor, place, onSaid)
   local entries = {}
   for _, line in ipairs(sit.lines) do
     entries[#entries + 1] = { label = rp.lineLabel(line), wrap = true, run = function()
-      local group, why = rp.where(rp.shift())
-      local said = why or rp.say(line, group)
+      local said = rp.say(line, rp.channel(rp.shift()), rp.alt(), sit)
       if said then print_(said) elseif onSaid then onSaid() end
     end }
   end
@@ -538,7 +563,7 @@ end
 -- /rp help (the window's command list has /rp alone: it's full).
 rp.COMMANDS = {
   { "/rp", "The RP lines icon on or off (also /rp show, /rp hide)" },
-  { "/rp <situation>", "A random line: /rp mage, /rp water ... (with Shift held: to your group)" },
+  { "/rp <situation>", "A random line, to the chat you're typing in: /rp mage, /rp water ... (Shift held: /say; Alt: emote only)" },
   { "/rp <situation> <n>", "That situation's nth line" },
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
@@ -565,7 +590,7 @@ if type(SlashCmdList) == "table" then
       local p = R.parse(msg)
       local said
       if p.verb == "send" then
-        said = rp.send(p.key, p.n, rp.shift()) -- a macro run with shift held goes to your group
+        said = rp.send(p.key, p.n, rp.shift(), rp.alt()) -- a macro run with Shift held: /say; Alt: the emote alone
       elseif p.verb == "toggle" then
         said = rp.showIcon(not rp.iconShown())
       elseif p.verb == "show" or p.verb == "hide" then

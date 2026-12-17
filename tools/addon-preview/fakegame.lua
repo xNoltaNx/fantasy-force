@@ -770,8 +770,14 @@ function FakeGame.newClient(o)
   -- firstNameOnly: like WoW Forever, the character's own name functions give the first name alone, while the
   -- guild roster, chat and whispers use "First Last"
   local ownName = o.firstNameOnly and (name:match("^(%S+)") or name) or name
-  env.UnitName = function(unit) if unit == nil or unit == "player" then return ownName end return client.hoverName end
-  env.UnitIsPlayer = function() return true end
+  -- client.targetName: who's targeted (else the hovered name stands in, as the kill-on-sight tests use it);
+  -- client.targetNpc: the target is no player
+  env.UnitName = function(unit)
+    if unit == nil or unit == "player" then return ownName end
+    if unit == "target" and client.targetName then return client.targetName end
+    return client.hoverName
+  end
+  env.UnitIsPlayer = function(unit) return not (unit == "target" and client.targetNpc) end
   env.UnitFullName = function() return ownName, "Realm" end
   env.UnitLevel = function() return o.level or 60 end
   env.UnitClass = function() return o.className or o.class, o.class end
@@ -890,6 +896,7 @@ function FakeGame.newClient(o)
     return true
   end
   env.IsShiftKeyDown = function() return client.shift end
+  env.IsAltKeyDown = function() return client.alt end
   if o.tradeskill then
     local ts = o.tradeskill
     env.GetTradeSkillLine = function() return ts.prof end

@@ -1,6 +1,6 @@
 -- FantasyForce RP lines, the wheel: one round Fantasy Force icon that floats on the screen (drag it anywhere), and the
 -- situations fanning out round it when it's clicked, each a round button with the game's picture for it. Click a
--- situation: a random line. Right-click: pick one. Shift-click: to your group. Escape, the icon again or a click
+-- situation: a random line. Shift: /say. Alt: emote only. Right-click: pick one. Escape, the icon again or a click
 -- anywhere else closes it. Sending, the picker, the editor and /rp are RpChat.lua's; the lines are RpLines.lua's.
 --
 -- Hidden until /rp (the whole guild runs this addon); shown or not is kept per character (FantasyForceCharDB.rpIcon),
@@ -561,7 +561,8 @@ function wheel.tip(b)
   end
   try(tt.SetText, tt, s.label)
   if s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
-  try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "). Right-click: pick one. Shift-click: to your group.", 1, 0.82, 0, true)
+  try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to the chat you're typing in. Shift: /say. Alt: emote only. "
+    .. "Right-click: pick one.", 1, 0.82, 0, true)
   try(tt.AddLine, tt, "In a macro: /rp " .. s.key, 0.6, 0.6, 0.6, true)
   try(tt.Show, tt)
 end
@@ -578,7 +579,8 @@ function wheel.placePicker(menu)
   end
 end
 
--- Click: a random line, and the wheel closes. Right-click: that situation's picker. Shift: to your group's chat.
+-- Click: a random line, to the chat the chat box is on, and the wheel closes. Shift: /say. Alt: the action alone, as
+-- /e. Right-click: that situation's picker.
 -- Every press says something: the line, or one short line on why not (and the wheel stays open to try another).
 function wheel.click(b, mouse)
   local s = b.sit
@@ -587,7 +589,7 @@ function wheel.click(b, mouse)
     rp.togglePicker(s, b, wheel.placePicker, function() wheel.close() end)
     return
   end
-  local said = rp.send(s.key, nil, rp.shift())
+  local said = rp.send(s.key, nil, rp.shift(), rp.alt())
   if said then print_(said) else wheel.close() end
 end
 
