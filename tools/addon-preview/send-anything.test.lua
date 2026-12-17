@@ -166,3 +166,108 @@ G.openMail()
 run(0.1)
 check(shown(TG.mailPanel) and shown(TG.mailPanel.more), "Tithes to send opens for the robe alone")
 G.closeMail()
+
+-- ------------------------------------------------ the picker, from Tithes to send --
+-- Click the robe: the picker opens beside Tithes to send, the names ranked with why; nobody picked yet. Pick Pip, Send:
+-- the robe goes to him with a note saying what for.
+G.opts.bags = { [0] = { { id = 7110, count = 1 }, { id = 765, count = 20 }, { id = 2447, count = 40 }, { id = 5997, count = 5 },
+  { id = 6948, count = 1 } } }
+G.fire("BAG_UPDATE_DELAYED")
+run(15)
+G.openMail()
+run(0.1)
+p = TG.mailPanel
+local function slotFor(item)
+  for _, b in ipairs(p.more.slots) do if b:IsShown() and b.entry.item == item then return b end end
+end
+local function picker() return TG.picker and TG.picker:IsShown() and TG.picker or nil end
+local function rows(pk)
+  local out = {}
+  for _, r in ipairs(pk.list) do if r:IsShown() then out[#out + 1] = r end end
+  return out
+end
+local function listed(pk)
+  local out = {}
+  for i, r in ipairs(rows(pk)) do out[i] = tostring(r.name) .. " (" .. tostring(r.why:GetText()) .. ")" end
+  return table.concat(out, ", ")
+end
+FakeGame.click(G, slotFor(7110))
+local pk = picker()
+check(pk and pk.item == 7110, "clicking the robe opens the picker for it")
+do
+  local pl, pb, pw, ph = FakeGame.rect(G, p)
+  local l = FakeGame.rect(G, pk)
+  check(l >= pl + pw and l <= pl + pw + 24, "beside Tithes to send: " .. l .. " / " .. (pl + pw))
+end
+local r1 = rows(pk)[1]
+check(r1 and r1.name == "Pip Frostcoil" and r1.why:GetText() == "Mage 28, can wear it", "Pip first, saying why: " .. listed(pk))
+check(#rows(pk) == 3 and rows(pk)[3].why:GetText() == "Warlock 26, wears it at 28", "then Orla and Wren: " .. listed(pk))
+check(not pk.chosen and not pk.send:IsEnabled(), "nobody picked yet, so Send waits")
+FakeGame.click(G, r1)
+check(pk.chosen == "Pip Frostcoil" and r1.lit:IsShown() and pk.send:IsEnabled(), "Pip picked, his row lit")
+local sent0 = #G.mail.sent
+FakeGame.click(G, pk.send)
+run(2)
+local m = G.mail.sent[#G.mail.sent]
+check(#G.mail.sent == sent0 + 1 and m.to == "Pip Frostcoil" and m.items[1].id == 7110, "the robe went to Pip: "
+  .. FakeGame.serialize(m))
+check(m.body:find("1 Silver-thread Robe: for you to wear", 1, true), "saying what for: " .. m.body)
+check(not picker(), "and the picker closes")
+
+-- -------------------------------------------------------- the picker, from Alt-click --
+-- The same picker: Silverleaf, by the bag: the alchemists, Vexa (online) first. (The robe's slot, the bag's first,
+-- is empty now; the rest stay where they were.)
+G.openBags()
+G.altClick(G.bagButtons[2]) -- Silverleaf
+local pk2 = picker()
+check(pk2 == pk and pk2.item == 765, "Alt-click opens the same picker, for Silverleaf")
+check(rows(pk2)[1].name == "Vexa Brewmoor" and rows(pk2)[1].why:GetText() == "Alchemist, uses it"
+  and rows(pk2)[2].name == "Tamsin Duskhorn", "the alchemists, online first: " .. listed(pk2))
+-- Peacebloom: Mira asked, so she's first and picked, with as many as she asked for
+G.altClick(G.bagButtons[3])
+check(pk.item == 2447 and rows(pk)[1].name == "Mira Dawnfeather" and rows(pk)[1].why:GetText() == "asked 10", "Mira asked: "
+  .. listed(pk))
+check(pk.chosen == "Mira Dawnfeather" and rows(pk)[1].lit:IsShown() and pk.countBox:GetText() == "10", "her, 10, ready to send")
+-- typing a name is still there: someone nobody ranked
+pk.nameBox:Type("bra")
+check(rows(pk)[1].name == "Brakka Longsight", "typing finds anyone in the guild: " .. listed(pk))
+pk.nameBox._scripts.OnEnterPressed(pk.nameBox)
+check(pk.chosen == "Brakka Longsight", "Enter takes him: " .. tostring(pk.chosen))
+-- nobody plausible: said plainly, and the name box ready to type in
+G.altClick(G.bagButtons[4]) -- Elixir of Minor Defense: no ask, nobody's recipes use it, not gear
+check(pk.item == 5997 and #rows(pk) == 0 and shown(pk.none) and tostring(pk.none:GetText()):find("Nobody", 1, true),
+  "nobody plausible, said so: " .. tostring(pk.none:GetText()))
+check(pk.nameBox:HasFocus(), "and the name box has the keyboard")
+-- the soulbound Hearthstone: no picker, the chat says why
+FakeGame.click(G, pk.close)
+G.altClick(G.bagButtons[5])
+check(not picker(), "nothing opens for the Hearthstone")
+local said = false
+for _, line in ipairs(G.chat) do if tostring(line):find("Hearthstone can't go in the mail", 1, true) then said = true end end
+check(said, "the chat says it can't go in the mail")
+
+-- ------------------------------------------------------------- more, a tap away --
+-- Eight alchemists use Silverleaf: five show, and More shows the rest.
+for i = 1, 6 do
+  local name = "Brewer " .. string.char(64 + i) .. "ndrel"
+  ROSTER[#ROSTER + 1] = { name = name, class = "PRIEST", level = 50, online = false, lastOnline = 1, rank = "Member", rankIndex = 3 }
+  G.db().shared.crafters[name] = { class = "PRIEST", updated = now, professions = ALCHEMY }
+end
+G.fire("GUILD_ROSTER_UPDATE")
+run(30)
+G.ns.ff.ui.crafts = nil
+G.ns.ff.ui.online = nil
+TG.changed()
+G.altClick(G.bagButtons[2])
+pk = picker()
+check(#rows(pk) == 5 and shown(pk.moreButton) and tostring(pk.moreButton.text:GetText()):find("3 more", 1, true),
+  "five names, and 3 more a tap away: " .. listed(pk) .. " / " .. tostring(pk.moreButton.text:GetText()))
+local firstFive = listed(pk)
+FakeGame.click(G, pk.moreButton)
+check(#rows(pk) == 3 and listed(pk) ~= firstFive, "More shows the other three: " .. listed(pk))
+G.closeMail()
+check(not picker(), "the mailbox closing closes it")
+
+-- ------------------------------------------------------------ no taint --
+local t = FakeGame.tainted(G)
+check(#t == 0, "nothing tainting: " .. table.concat(t, ", "))

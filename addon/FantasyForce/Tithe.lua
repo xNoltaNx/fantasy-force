@@ -650,15 +650,16 @@ local function containerApi()
 end
 
 -- Whether what's in a bag slot can go in the mail, as the game says: not soulbound (info: the slot's
--- GetContainerItemInfo table, where this client gives one), not a quest item.
+-- GetContainerItemInfo table, where this client gives one), not a quest item. False and why when it can't.
 function T.mailable(bag, slot, item, info)
-  if type(info) == "table" and info.isBound then return false end
+  if type(info) == "table" and info.isBound then return false, "it's soulbound" end
   local C = type(C_Container) == "table" and C_Container or {}
   -- a table now; older clients: isQuestItem, questId, isActive
   local q = try(C.GetContainerItemQuestInfo or GetContainerItemQuestInfo, bag, slot)
-  if (type(q) == "table" and q.isQuestItem) or (type(q) ~= "table" and q) then return false end
+  if (type(q) == "table" and q.isQuestItem) or (type(q) ~= "table" and q) then return false, "it's a quest item" end
   local _, _, _, _, _, classID = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, item)
-  return tonumber(classID) ~= 12 -- the game's Quest items
+  if tonumber(classID) == 12 then return false, "it's a quest item" end -- the game's Quest items
+  return true
 end
 
 -- What this character carries now that can go in the mail, read from the bags themselves: [item] = { count, slots =
@@ -735,9 +736,10 @@ function T.bankAlt()
 end
 
 -- Why someone gets an item, as the mail and the tooltip say it ("your Alchemy ask", "for Major Healing Potion,
--- raid supplies"; kind "use": a crafter who uses it, unasked).
+-- raid supplies"; kind "use": a crafter who uses it, unasked; "gear": gear their class wears or wields).
 function T.whyText(e)
   if e.kind == "gift" then return "a gift" end
+  if e.kind == "gear" then return e.weapon and "for you to use" or "for you to wear" end
   if e.kind == "ask" and e.ask and e.ask.bank then return "your ask of the guild bank" end
   if e.kind == "ask" then return e.prof and ("your " .. e.prof .. " ask") or "your ask" end
   if e.kind == "use" then return e.prof and ("for your " .. e.prof) or "a gift" end
@@ -1653,15 +1655,18 @@ function T.drawMail()
 end
 
 -- ------------------------------------------------------------- quick tithe --
--- At a mailbox, Alt-click any item in your bags to tithe it: a small picker opens by it, in the game's dialog look (its
--- dialog box, the stack split's arrows round the count, the game's button). Whoever wants that item comes first,
--- marked ("asked 20", "raid supplies"), then the guild by name, online first, narrowing as you type; the first who
--- asked is filled in already, with as many as they still want (Enter, Tab or a click takes the first name shown).
--- Send mails it the way Tithes to send does (T.send) with a short note saying what it's for, or "a gift", and it
--- counts as on its way the same. How it hears the click: the game's GLOBAL_MOUSE_DOWN and UP events (only while the
--- mailbox is open) and GetMouseFoci, reading the bag button's slot and bag; nothing is hooked or written on the
--- game's bag buttons, and with Alt held the game's own click on a bag item does nothing, so nothing else happens.
-T.PICK_W, T.PICK_H, T.PICK_ROWS, T.PICK_ROW_H = 246, 256, 4, 18
+-- One picker, wherever you send from: Alt-click any item in your bags at a mailbox (it opens beside the bag), or click
+-- an item under Guildmates could use in Tithes to send (it opens beside that). Send to: who could use the item, best
+-- first, each with a few words of why (T.rankFor: "asked 20", "Alchemist, uses it", "Mage 28, can wear it"), five at
+-- a time with More for the rest; the first who asked is picked already, with as many as they still want, else a click
+-- picks one. Or type a name: anyone in the guild (Enter or Tab takes the first shown). With nobody likely to need it,
+-- it says so and the name box has the keyboard. The stack split's arrows round the count, the game's button. Send
+-- mails it the way Tithes to send does (T.send), with a short note saying what it's for ("your Alchemy ask", "for your
+-- Alchemy", "for you to wear", or "a gift"), counted as on its way the same. How it hears the Alt-click: the game's
+-- GLOBAL_MOUSE_DOWN and UP events (only while the mailbox is open) and GetMouseFoci, reading the bag button's slot and
+-- bag; nothing is hooked or written on the game's bag buttons, and with Alt held the game's own click on a bag item
+-- does nothing, so nothing else happens.
+T.PICK_W, T.PICK_H, T.PICK_ROWS, T.PICK_ROW_H = 300, 330, 5, 20
 T.ARROWS = { "Interface\\MoneyFrame\\Arrow-Left-Up", "Interface\\MoneyFrame\\Arrow-Left-Down",
   "Interface\\MoneyFrame\\Arrow-Left-Disabled", "Interface\\MoneyFrame\\Arrow-Right-Up",
   "Interface\\MoneyFrame\\Arrow-Right-Down", "Interface\\MoneyFrame\\Arrow-Right-Disabled" }
@@ -1707,15 +1712,17 @@ function T.mouseUp(button)
   local p = T.pressed
   T.pressed = nil
   if not p or button ~= "LeftButton" or T.mouseFocus() ~= p.f or try(GetCursorInfo) then return end
-  pcall(T.openPicker, p.f, p.bag, p.slot, p.item)
+  pcall(T.openFromBag, p.f, p.bag, p.slot, p.item)
 end
 
--- The names the picker offers for what's typed: who wants the item (marked), then guildmates, online first. A name
--- matches when it, or any word of it, starts with what's typed.
-function T.pickNames(item, typed)
+-- The names the picker shows for what's typed: nothing typed, who could use the item (T.rankFor's, best first);
+-- typed, those of them whose name matches, then anyone else in the guild who matches, online first. A name matches
+-- when it, or any word of it, starts with what's typed. ranked: T.rankFor's list, when it's to hand.
+function T.pickNames(item, typed, ranked)
   typed = (str(typed):lower():gsub("^%s+", ""):gsub("%s+$", ""))
+  ranked = ranked or T.rankFor(item)
+  if typed == "" then return ranked end
   local function matches(name)
-    if typed == "" then return true end
     local l = name:lower()
     if l:sub(1, #typed) == typed then return true end
     for word in l:gmatch("%S+") do
@@ -1724,7 +1731,7 @@ function T.pickNames(item, typed)
     return false
   end
   local out, seen, chars, me = {}, {}, initDB().characters, readName()
-  for _, w in ipairs(T.wanting(item)) do
+  for _, w in ipairs(ranked) do
     if matches(w.name) then
       seen[w.name] = true
       out[#out + 1] = w
@@ -1761,6 +1768,41 @@ function T.memberName(typed)
   return nil
 end
 
+-- One of the picker's name rows: who (online mark, class colour) and why, lit when they're the one picked.
+function T.pickRow(p, i)
+  local W = T.PICK_W
+  local r = newFrame("Button", nil, p)
+  r:SetSize(W - 40, T.PICK_ROW_H)
+  r:SetPoint("TOPLEFT", p, "TOPLEFT", 20, -82 - (i - 1) * T.PICK_ROW_H)
+  r.lit = r:CreateTexture(nil, "BACKGROUND", nil, 2)
+  ui.paint(r.lit, ui.LOOK.pick)
+  r.lit:SetAllPoints()
+  r.lit:Hide()
+  r.bar = r:CreateTexture(nil, "BORDER")
+  ui.paint(r.bar, ui.LOOK.pickBar)
+  r.bar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.bar:SetWidth(2)
+  r.bar:Hide()
+  local hl = r:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+  try(hl.SetBlendMode, hl, "ADD")
+  r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.text:SetPoint("LEFT", r, "LEFT", 6, 0)
+  r.text:SetWidth(122)
+  r.text:SetJustifyH("LEFT")
+  try(r.text.SetWordWrap, r.text, false)
+  r.why = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  r.why:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+  r.why:SetWidth(W - 40 - 132)
+  r.why:SetJustifyH("RIGHT")
+  try(r.why.SetWordWrap, r.why, false)
+  r:SetScript("OnClick", function(self) if self.name then T.choose(self.name) end end)
+  r:Hide()
+  return r
+end
+
 function T.makePicker()
   local W, H = T.PICK_W, T.PICK_H
   local p = newFrame("Frame", "FantasyForceTithePicker", UIParent, "BackdropTemplate") or newFrame("Frame", "FantasyForceTithePickerB", UIParent)
@@ -1795,46 +1837,53 @@ function T.makePicker()
     close:SetScript("OnClick", function() p:Hide() end)
     p.close = close
   end
-  -- To: the name, and the names under it
+  -- Send to: who could use it, five at a time, More for the rest
   p.toLabel = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  p.toLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 20, -70)
-  p.toLabel:SetText("To")
-  p.nameBox = ui.inputBox(p, 50, -64, W - 50 - 24, 40, "The guildmate to mail it to: type, then Enter or a name below.", "To")
+  p.toLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 20, -66)
+  p.toLabel:SetText("Send to")
+  p.list = {}
+  for i = 1, T.PICK_ROWS do p.list[i] = T.pickRow(p, i) end
+  p.none = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.none:SetPoint("TOPLEFT", p, "TOPLEFT", 24, -88)
+  p.none:SetWidth(W - 48)
+  p.none:SetJustifyH("LEFT")
+  p.none:Hide()
+  p.moreButton = newFrame("Button", nil, p)
+  p.moreButton:SetSize(120, 16)
+  p.moreButton:SetPoint("TOPRIGHT", p, "TOPRIGHT", -20, -84 - T.PICK_ROWS * T.PICK_ROW_H)
+  p.moreButton.text = p.moreButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  p.moreButton.text:SetPoint("RIGHT", p.moreButton, "RIGHT", -2, 0)
+  p.moreButton.text:SetJustifyH("RIGHT")
+  local mhl = p.moreButton:CreateTexture(nil, "HIGHLIGHT")
+  mhl:SetAllPoints()
+  mhl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+  try(mhl.SetBlendMode, mhl, "ADD")
+  p.moreButton:SetScript("OnClick", function()
+    local left = #(p.names or {}) - ((p.page or 0) + 1) * T.PICK_ROWS
+    p.page = left > 0 and (p.page or 0) + 1 or 0
+    pcall(T.drawPicker)
+  end)
+  p.moreButton:Hide()
+  -- or anyone, by name
+  p.typeLabel = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.typeLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 20, -212)
+  p.typeLabel:SetText("Or type a name")
+  p.nameBox = ui.inputBox(p, 112, -206, W - 112 - 24, 40, "Anyone in the guild: type, then Enter or a name above.", "Name")
   p.nameBox:SetScript("OnTextChanged", function(self, userInput)
-    if userInput then pcall(T.drawPicker, self:GetText()) end
+    if not userInput then return end
+    p.chosen, p.page = nil, 0 -- what's typed is who it goes to now, until a name is picked
+    pcall(T.drawPicker, self:GetText())
   end)
   p.nameBox:SetScript("OnEnterPressed", function(self)
     local typed = self:GetText()
     local exact = T.memberName(typed)
     if exact and exact:lower() == (typed:gsub("^%s+", ""):gsub("%s+$", "")):lower() then pcall(T.pickerSend) return end
-    if p.list[1] and p.list[1].name then T.pickName(p.list[1].name) end
+    if p.names and p.names[1] then T.pickName(p.names[1].name) end
   end)
   p.nameBox:SetScript("OnTabPressed", function()
-    if p.list[1] and p.list[1].name then T.pickName(p.list[1].name) end
+    if p.names and p.names[1] then T.pickName(p.names[1].name) end
   end)
   p.nameBox:SetScript("OnEscapePressed", function() p:Hide() end)
-  p.list = {}
-  for i = 1, T.PICK_ROWS do
-    local r = newFrame("Button", nil, p)
-    r:SetSize(W - 40, T.PICK_ROW_H)
-    r:SetPoint("TOPLEFT", p, "TOPLEFT", 20, -88 - (i - 1) * T.PICK_ROW_H)
-    local hl = r:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    try(hl.SetBlendMode, hl, "ADD")
-    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    r.text:SetPoint("LEFT", r, "LEFT", 4, 0)
-    r.text:SetWidth(W - 40 - 96)
-    r.text:SetJustifyH("LEFT")
-    try(r.text.SetWordWrap, r.text, false)
-    r.tag = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    r.tag:SetPoint("RIGHT", r, "RIGHT", -4, 0)
-    r.tag:SetWidth(90)
-    r.tag:SetJustifyH("RIGHT")
-    r:SetScript("OnClick", function(self) if self.name then T.pickName(self.name) end end)
-    r:Hide()
-    p.list[i] = r
-  end
   -- the count: the stack split's arrows round a box you can type in, out of what you carry
   p.minus = newFrame("Button", nil, p)
   p.plus = newFrame("Button", nil, p)
@@ -1845,11 +1894,12 @@ function T.makePicker()
     try(b.SetDisabledTexture, b, T.ARROWS[i * 3])
     b:SetScript("OnClick", function() T.setCount(T.count() + (i == 1 and -1 or 1)) end)
   end
+  local cy = -240
   p.countLabel = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  p.countLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 20, -174)
+  p.countLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 20, cy - 4)
   p.countLabel:SetText("How many")
-  p.minus:SetPoint("TOPLEFT", p, "TOPLEFT", 84, -172)
-  p.countBox = ui.inputBox(p, 106, -170, 44, 4, "How many to send: the arrows, or type it.", "How many")
+  p.minus:SetPoint("TOPLEFT", p, "TOPLEFT", 84, cy - 2)
+  p.countBox = ui.inputBox(p, 106, cy, 44, 4, "How many to send: the arrows, or type it.", "How many")
   try(p.countBox.SetNumeric, p.countBox, true)
   try(p.countBox.SetJustifyH, p.countBox, "CENTER")
   p.countBox:SetScript("OnTextChanged", function(self, userInput)
@@ -1859,9 +1909,9 @@ function T.makePicker()
   end)
   p.countBox:SetScript("OnEnterPressed", function() pcall(T.pickerSend) end)
   p.countBox:SetScript("OnEscapePressed", function() p:Hide() end)
-  p.plus:SetPoint("TOPLEFT", p, "TOPLEFT", 156, -172)
+  p.plus:SetPoint("TOPLEFT", p, "TOPLEFT", 156, cy - 2)
   p.of = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  p.of:SetPoint("TOPLEFT", p, "TOPLEFT", 178, -175)
+  p.of:SetPoint("TOPLEFT", p, "TOPLEFT", 178, cy - 5)
   -- Send, the game's button, and what happened
   p.send = ui.stockButton(p, 24)
   if p.send then
@@ -1895,57 +1945,113 @@ function T.setCount(n)
   if n >= num(p.max, 1) then p.plus:Disable() else p.plus:Enable() end
 end
 
--- A name taken (Enter, Tab or a click): filled in, and if they want it, as many as they still want.
+-- Who could use it, as the picker ranked them: their entry, or nil.
+function T.rankedOne(name)
+  for _, w in ipairs(T.picker and T.picker.ranked or {}) do
+    if w.name == name then return w end
+  end
+  return nil
+end
+
+-- A name picked from the list (a click): lit, and if they asked, as many as they still want.
+function T.choose(name)
+  local p = T.picker
+  if not p then return end
+  p.chosen = name
+  local w = T.rankedOne(name)
+  if w and w.tier == 1 and w.n then T.setCount(w.n) end
+  p.status:SetText("")
+  pcall(T.drawPicker)
+end
+
+-- A name taken from the box (Enter or Tab): filled in, and picked.
 function T.pickName(name)
   local p = T.picker
   if not p then return end
   p.nameBox:SetText(name)
   try(p.nameBox.SetCursorPosition, p.nameBox, #name)
-  for _, w in ipairs(T.wanting(p.item)) do
-    if w.name == name then T.setCount(w.n) end
-  end
-  p.status:SetText("")
-  pcall(T.drawPicker, name)
+  T.choose(name)
 end
 
--- The names under the box, for what's typed.
+-- The names in the list, for what's typed (nil: what the box holds), five a page; the one picked lit.
 function T.drawPicker(typed)
   local p = T.picker
   if not p or not p.item then return end
-  local names = T.pickNames(p.item, typed)
+  if typed == nil then typed = p.nameBox:GetText() end
+  local names = T.pickNames(p.item, typed, p.ranked)
+  p.names = names
+  local per = T.PICK_ROWS
+  p.page = math.max(0, math.min(p.page or 0, math.max(0, ceil(#names / per) - 1)))
+  local from = p.page * per
   for i, r in ipairs(p.list) do
-    local m = names[i]
+    local m = names[from + i]
     r.name = m and m.name or nil
     if m then
-      r.text:SetText((m.online and ONLINE_ICON or "") .. T.nameText(m.name))
-      if m.e then
-        local asked = m.e.kind == "ask"
-        -- how many they asked for and still want (not what you carry), or just "asked" for any number
-        local want = num(m.e.want, m.n)
-        r.tag:SetText(asked and (want < math.huge and ("asked " .. want) or "asked") or "raid supplies")
-        if asked then r.tag:SetTextColor(0.4, 1, 0.4) else r.tag:SetTextColor(1, 0.82, 0) end
-      else
-        r.tag:SetText("")
-      end
+      r.text:SetText((m.online and ONLINE_ICON or "") .. T.nameText(m.name, m.class))
+      r.why:SetText(m.why or "")
+      -- who asked in green, as the game marks what's wanted; every other why in the game's gold
+      if m.tier == 1 and m.e and m.e.kind == "ask" then r.why:SetTextColor(0.4, 1, 0.4) else r.why:SetTextColor(1, 0.82, 0) end
+      if p.chosen == m.name then r.lit:Show() r.bar:Show() else r.lit:Hide() r.bar:Hide() end
       r:Show()
     else
-      r.tag:SetText("")
+      r.why:SetText("")
+      r.lit:Hide()
+      r.bar:Hide()
       r:Hide()
     end
   end
+  local left = #names - (from + per)
+  if left > 0 then
+    p.moreButton.text:SetText(left .. " more")
+    p.moreButton:Show()
+  elseif p.page > 0 then
+    p.moreButton.text:SetText("Back to the top")
+    p.moreButton:Show()
+  else
+    p.moreButton:Hide()
+  end
+  if #names == 0 then
+    p.none:SetText(str(typed):match("%S") and "Nobody in the guild by that name."
+      or "Nobody in the guild looks to need it.\nType a name below to send it anyway.")
+    p.none:Show()
+  else
+    p.none:Hide()
+  end
   local busy = T.sending or T.queue
-  if p.send then if busy then p.send:Disable() else p.send:Enable() end end
+  local who = p.chosen or str(typed):match("%S")
+  if p.send then if busy or not who then p.send:Disable() else p.send:Enable() end end
 end
 
--- Opens the picker for the item in a bag slot, by its button.
-function T.openPicker(button, bag, slot, item)
+-- Alt-click on a bag item at the mailbox: the picker, beside the bag; something that can't go in the mail says why in
+-- the chat instead.
+function T.openFromBag(button, bag, slot, item)
+  local _, getInfo = containerApi()
+  local a, b = try(getInfo, bag, slot)
+  local ok, why = T.mailable(bag, slot, item, a)
+  if not ok then
+    print_(T.name(item) .. " can't go in the mail" .. (why and (": " .. why) or "") .. ".")
+    return
+  end
+  T.openPicker(button, item, type(a) == "table" and num(a.stackCount, 1) or num(b, 1), "bag")
+end
+
+-- A click on an item under Guildmates could use: the picker, beside Tithes to send.
+function T.openPickerBy(button, item)
+  T.openPicker(button, item, nil, "panel")
+end
+
+-- Opens the picker for an item you carry, by the button clicked: beside the bag (side "bag") or beside Tithes to send
+-- ("panel"). The first who asked is picked already with as many as they still want; else nobody is, and the count is
+-- stack (the stack clicked), else all you carry.
+function T.openPicker(button, item, stack, side)
   local p = T.picker or T.makePicker()
   T.picker = p
   if not p then return end
   local bags = T.liveBags()
   local carried = bags[item] and bags[item].count or 0
   if carried <= 0 then return end
-  p.item, p.max = item, carried
+  p.item, p.max, p.page, p.chosen = item, carried, 0, nil
+  p.ranked = T.rankFor(item)
   if p.icon then ui.fillItemButton(p.icon, item, 1) end
   p.itemName:SetText(T.name(item))
   local qr, qg, qb = itemQualityColor(item)
@@ -1953,40 +2059,51 @@ function T.openPicker(button, bag, slot, item)
   p.carry:SetText("You carry " .. carried)
   p.of:SetText("of " .. carried)
   p.status:SetText("")
-  -- the first who wants it, filled in with as many as they still want; else the stack clicked
-  local first = T.wanting(item)[1]
-  local _, getInfo = containerApi()
-  local a, b = try(getInfo, bag, slot)
-  local stack = type(a) == "table" and num(a.stackCount, 1) or num(b, 1)
-  p.nameBox:SetText(first and first.name or "")
-  T.setCount(first and first.n or stack)
+  p.nameBox:SetText("")
+  local first = p.ranked[1]
+  if first and first.tier == 1 then
+    p.chosen = first.name
+    T.setCount(first.n)
+  else
+    T.setCount(stack or carried)
+  end
   T.drawPicker("")
-  -- by the item: beside the bag's window (the button's parent) so it covers none of the bag, level with the item and
-  -- a little above it, in the screen's units; at the item's own left when that window isn't a plain one round it
+  -- by the item: beside the bag's window (the button's parent) so it covers none of the bag, or beside Tithes to send;
+  -- level with the item and a little above it, in the screen's units
   p:ClearAllPoints()
   local l, top = try(button.GetLeft, button), try(button.GetTop, button)
-  local bagWindow = try(button.GetParent, button)
-  local bl = bagWindow and try(bagWindow.GetLeft, bagWindow)
-  if l and bl and bl <= l and l - bl <= 400 then l = bl end
-  if l and top then
-    local s = num(try(button.GetEffectiveScale, button), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local s = num(try(button.GetEffectiveScale, button), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local panel = side == "panel" and T.mailPanel or nil
+  local pr = panel and try(panel.GetRight, panel)
+  if pr and top then
+    local ps = num(try(panel.GetEffectiveScale, panel), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
+    p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pr * ps + 6, top * s + 40)
+  elseif l and top then
+    local bagWindow = try(button.GetParent, button)
+    local bl = bagWindow and try(bagWindow.GetLeft, bagWindow)
+    if bl and bl <= l and l - bl <= 400 then l = bl end
     p:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", l * s - 6, top * s + 40)
   else
     p:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   end
   p:Show()
-  try(p.nameBox.SetFocus, p.nameBox)
-  try(p.nameBox.HighlightText, p.nameBox) -- typing replaces the name filled in
+  -- nobody likely to need it: straight to typing a name
+  if #p.ranked == 0 then
+    try(p.nameBox.SetFocus, p.nameBox)
+  else
+    try(p.nameBox.ClearFocus, p.nameBox)
+  end
 end
 
--- The picker's Send: to a guild member, as many as the box says (what they want marks why; else a gift).
+-- The picker's Send: to the one picked, else the guild member typed, as many as the box says (why they could use it
+-- says what for; else a gift).
 function T.pickerSend()
   local p = T.picker
   if not p or not p.item or not p:IsShown() then return end
   local typed = p.nameBox:GetText()
-  local name = T.memberName(typed)
+  local name = p.chosen or T.memberName(typed)
   if not name then
-    p.status:SetText(str(typed) == "" and "Who to? Type a name." or "Not in the guild: check the name.")
+    p.status:SetText(str(typed):match("%S") and "Not in the guild: check the name." or "Who to? Pick a name.")
     return
   end
   if initDB().characters[name] or name == readName() then
@@ -1995,13 +2112,12 @@ function T.pickerSend()
   end
   local n = math.min(T.count(), num(p.max, 1))
   local entry = { item = p.item, kind = "gift" }
-  for _, w in ipairs(T.wanting(p.item)) do
-    if w.name == name then
-      entry = {}
-      for k, v in pairs(w.e) do entry[k] = v end
-    end
+  local w = T.rankedOne(name)
+  if w and w.entry then
+    entry = {}
+    for k, v in pairs(w.entry) do entry[k] = v end
   end
-  entry.n, entry.skip = n, nil
+  entry.item, entry.n, entry.skip = p.item, n, nil
   p.status:SetText("Sending...")
   if p.send then p.send:Disable() end
   local item = p.item

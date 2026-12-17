@@ -1,7 +1,8 @@
 -- Fast tithe at the mailbox, on pretend clients (run by kos.test.ts): Tithes to send opens beside the mail window
 -- whenever there's something to send, its rows reading at a glance (who, why, the items and counts) over a big Send
--- all; and Alt-click on any item in your bags opens a small picker by it (who asked for it first, marked; names
--- filling in as you type; the count to send), whose Send mails it with a short note, counted as on its way.
+-- all; and Alt-click on any item in your bags opens a small picker by it (who asked for it first, marked and picked;
+-- anyone in the guild by typing a name; the count to send), whose Send mails it with a short note, counted as on its
+-- way. (Who else could use it, ranked: send-anything.test.lua.)
 -- Grukka is at the mailbox; Azujin asks for Runecloth, Mira for Golden Sansam; Vexa (online, never a client here)
 -- makes the guild's healing potions, whose reagents Grukka carries.
 
@@ -173,18 +174,19 @@ do
     .. (l + w) .. " / " .. bl .. ", " .. b .. "-" .. (b + h) .. " / " .. bb)
 end
 check(pk.item == 14047 and tostring(pk.itemName:GetText()):find("Runecloth", 1, true), "about Runecloth")
--- who asked for it first, marked; their name filled in, and as many as they still want
+-- who asked for it first, marked; picked already, and as many as they still want
 local first = pk.list[1]
-check(first:IsShown() and first.name == "Azujin Rimetusk" and first.tag:GetText() == "asked 20", "Azujin first, marked: "
-  .. tostring(first.name) .. " " .. tostring(first.tag:GetText()))
-check(pk.nameBox:GetText() == "Azujin Rimetusk", "his name filled in: " .. tostring(pk.nameBox:GetText()))
+check(first:IsShown() and first.name == "Azujin Rimetusk" and first.why:GetText() == "asked 20", "Azujin first, marked: "
+  .. tostring(first.name) .. " " .. tostring(first.why:GetText()))
+check(pk.chosen == "Azujin Rimetusk" and first.lit:IsShown(), "him picked: " .. tostring(pk.chosen))
 check(pk.countBox:GetText() == "20", "20, as he asked: " .. tostring(pk.countBox:GetText()))
 -- names fill in as you type
 pk.nameBox:Type("mi")
 check(pk.list[1].name == "Mira Dawnfeather" and pk.list[2].name == "Miro Stonehide", "typing narrows the names: "
   .. tostring(pk.list[1].name) .. ", " .. tostring(pk.list[2].name))
 pk.nameBox._scripts.OnEnterPressed(pk.nameBox)
-check(pk.nameBox:GetText() == "Mira Dawnfeather", "Enter takes the first: " .. tostring(pk.nameBox:GetText()))
+check(pk.nameBox:GetText() == "Mira Dawnfeather" and pk.chosen == "Mira Dawnfeather", "Enter takes the first: "
+  .. tostring(pk.nameBox:GetText()))
 -- the count: the arrows, or typed
 FakeGame.click(G, pk.minus)
 check(pk.countBox:GetText() == "19", "the left arrow takes one off: " .. tostring(pk.countBox:GetText()))
@@ -206,7 +208,7 @@ check(said(G, "sent Mira Dawnfeather 5"), "the chat says it went")
 -- again, to the one who asked, as it opens: Send at once
 G.altClick(bagButton(1))
 pk = picker()
-check(pk and pk.nameBox:GetText() == "Azujin Rimetusk" and pk.countBox:GetText() == "20", "Azujin and 20 again")
+check(pk and pk.chosen == "Azujin Rimetusk" and pk.countBox:GetText() == "20", "Azujin and 20 again")
 FakeGame.click(G, pk.send)
 run(2)
 m = G.mail.sent[#G.mail.sent]
@@ -226,10 +228,10 @@ do -- beside the bag, covering none of it, level with the item
   check(l + w <= fl + 2 and l + w >= fl - 24 and b <= bb and b + h >= bb + bh, "beside the bag, level with the item: "
     .. (l + w) .. " / " .. fl)
 end
-check(pk.list[1].name == "Mira Dawnfeather" and pk.list[1].tag:GetText() == "asked 10", "Mira asked: "
-  .. tostring(pk.list[1].name) .. " " .. tostring(pk.list[1].tag:GetText()))
-check(pk.list[2].name == "Vexa Brewmoor" and tostring(pk.list[2].tag:GetText()):find("raid supplies", 1, true),
-  "Vexa for raid supplies: " .. tostring(pk.list[2].name) .. " " .. tostring(pk.list[2].tag:GetText()))
+check(pk.list[1].name == "Mira Dawnfeather" and pk.list[1].why:GetText() == "asked 10", "Mira asked: "
+  .. tostring(pk.list[1].name) .. " " .. tostring(pk.list[1].why:GetText()))
+check(pk.list[2].name == "Vexa Brewmoor" and tostring(pk.list[2].why:GetText()):find("raid supplies", 1, true),
+  "Vexa for raid supplies: " .. tostring(pk.list[2].name) .. " " .. tostring(pk.list[2].why:GetText()))
 -- someone not in the guild: said, nothing sent
 pk.nameBox:Type("Nobody Atall")
 sent0 = #G.mail.sent
@@ -245,8 +247,8 @@ M.ns.tithe.ask(8925, 40, "Alchemy", "vials")
 run(10)
 G.altClick(bagButton(5)) -- Crystal Vial, 10 of them
 pk = picker()
-check(pk and pk.list[1].name == "Mira Dawnfeather" and pk.list[1].tag:GetText() == "asked 40", "Mira, asked 40: "
-  .. tostring(pk and pk.list[1].name) .. " " .. tostring(pk and pk.list[1].tag:GetText()))
+check(pk and pk.list[1].name == "Mira Dawnfeather" and pk.list[1].why:GetText() == "asked 40", "Mira, asked 40: "
+  .. tostring(pk and pk.list[1].name) .. " " .. tostring(pk and pk.list[1].why:GetText()))
 check(pk.countBox:GetText() == "10", "all you carry: " .. tostring(pk.countBox:GetText()))
 G.altClick(bagButton(5))
 check(picker(), "open again")
