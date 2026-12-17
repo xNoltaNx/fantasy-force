@@ -7753,6 +7753,88 @@ function asks.openRequest(id)
   panel.open("Crafts")
 end
 
+-- ---------------------------------------------------------- one crafter --
+-- ns.ff.requestFrom(name, what, opts): asks one guildmate to make something. It's the addon's own craft request, as
+-- the request wizard sends it with a crafter picked: addressed to them alone, they get the pop-up ("Request for
+-- you"), and the guild's other crafters who could make it see it as someone else's. Made for the character page's
+-- enchant chevrons; its name, arguments and answers stay as they are.
+--   name  the crafter's character name: "Mira Dawnfeather", a first name alone ("Mira") or with a realm.
+--   what  what to make: a recipe's spell id (an enchant's), an item id, a link (item, spell or enchant) or a
+--         recipe's name (any case).
+--   opts  optional: { qty = 1 (up to 999), mats = false (you bring the mats), note = "" (a few words), on = what it
+--         goes on (an item link, an item id or a few words: "On <it>: " leads the note), prof = "Enchanting" (only that
+--         profession's recipes), spell = true or item = true (a number is only that kind), quiet = true (no chat line) }.
+-- Returns true, requestId, info: info = { crafter (their full name), online, seen ("Last seen 3 days ago", offline
+-- only, when the roster says), updated (your open request for it was changed, not a new one made) }. Asking again for
+-- the same recipe changes your open request for it (who, how many, mats, note). An offline crafter is asked all the
+-- same: it reaches them when they log in. Returns false, why when it can't, why one sentence for chat ("Vexa Brewmoor
+-- can't make that, as far as the guild knows.").
+function asks.requestFrom(name, what, opts)
+  if type(opts) ~= "table" then opts = {} end
+  if not Sync then return false, "Craft requests aren't loaded." end
+  local typed = stripRealm((str(name):gsub("^%s+", ""):gsub("%s+$", "")))
+  if typed == "" then return false, "Name a crafter." end
+  local full = names.fullOf(typed)
+  if initDB().characters[full] then return false, "That's you." end
+  -- what's asked for: a spell (a recipe's, an enchant's), an item, or a recipe's name
+  local spell, item, wanted
+  local n = tonumber(what)
+  if n then
+    if not opts.item then spell = n end
+    if not opts.spell then item = n end
+  elseif type(what) == "string" then
+    spell = tonumber(what:match("|Henchant:(%d+)") or what:match("|Hspell:(%d+)"))
+    item = not spell and tonumber(what:match("|Hitem:(%d+)")) or nil
+    if not spell and not item then wanted = (what:gsub("^%s+", ""):gsub("%s+$", "")):lower() end
+  end
+  if not spell and not item and str(wanted) == "" then return false, "Say what to make." end
+  if not ui.crafts then
+    local list, profs, groups, byKey = craftsIndex()
+    ui.crafts = { list = list, profs = profs, groups = groups, byKey = byKey }
+  end
+  -- their recipes; a spell's match first, then an item's, then a name's
+  local lower, crafter, bySpell, byItem, byName = full:lower(), nil, nil, nil, nil
+  for _, e in ipairs(ui.crafts.list) do
+    for _, c in ipairs(e.crafters) do
+      if c.name:lower() == lower then
+        crafter = c.name
+        if not opts.prof or e.prof == opts.prof then
+          if spell and e.id == spell then bySpell = bySpell or e end
+          if item and e.item == item then byItem = byItem or e end
+          if wanted and recipeName(e):lower() == wanted then byName = byName or e end
+        end
+      end
+    end
+  end
+  if not crafter then return false, full .. " isn't a crafter the guild knows." end
+  local e = bySpell or byItem or byName
+  if not e then
+    local thing = (spell and spellName(spell)) or (item and itemName(item)) or (wanted and str(what)) or nil
+    return false, crafter .. " can't make " .. (thing or "that") .. ", as far as the guild knows."
+  end
+  -- what it goes on leads the note
+  local note = str(opts.note)
+  if opts.on ~= nil then
+    local on = tonumber(opts.on) and itemName(tonumber(opts.on)) or str(opts.on):match("|h%[(.-)%]|h") or str(opts.on)
+    if str(on) ~= "" then note = "On " .. on .. (note ~= "" and (": " .. note) or "") end
+  end
+  local qty = math.max(1, math.min(Sync.QTY_MAX, floor(num(opts.qty, 1))))
+  local ok, id, updated = asks.request(e, qty, opts.mats, note, crafter)
+  if not ok then return false, "That request couldn't be made." end
+  local online = onlineNames()[crafter] and true or false
+  local seen
+  if not online then
+    for _, m in ipairs((guildView.roster())) do
+      if type(m) == "table" and m.name == crafter then seen = guildView.lastSeen(m.lastOnline) end
+    end
+  end
+  if not opts.quiet then
+    print_("Asked " .. crafter .. " to make " .. (qty > 1 and (qty .. " ") or "") .. recipeName(e)
+      .. (online and "" or (" (offline" .. (seen and (", " .. seen:gsub("^Last", "last")) or "") .. ")")) .. ".")
+  end
+  return true, id, { crafter = crafter, online = online, seen = seen, updated = updated and true or false }
+end
+
 -- ----------------------------------------------------------- kill on sight --
 -- A mark shows wherever you meet the player: our badge (Media\Kos, a skull on a red crosshair) on the target and
 -- focus frames' portraits and over their nameplate, and a red "Kill on sight" line on their tooltip with who
@@ -9903,7 +9985,9 @@ if type(ns) == "table" then
   ns.curves, ns.gameSound = ui.curves, ui.gameSound -- for FavorsFx.lua: the shared easing curves and game-sound call
   ns.fullName = names.fullOf -- a member's full name from a first name typed alone (the accent line's /w)
   ns.ff = { ui = ui, panel = panel, cmd = cmd, asks = asks, names = names, kos = kos, toxic = toxic, goat = goat,
-    views = { Bank = bankWindow, Crafts = craftsWindow, Guild = guildView, Kos = kosView, Site = siteView } }
+    views = { Bank = bankWindow, Crafts = craftsWindow, Guild = guildView, Kos = kosView, Site = siteView },
+    -- a craft request addressed to one crafter (the character page's enchant chevrons): see asks.requestFrom
+    requestFrom = asks.requestFrom }
   -- for Tithe.lua (loaded after this file): the pieces of this one it builds on
   ns.ffx = { initDB = initDB, num = num, readName = readName, myGuild = myGuild, isOfficer = isOfficer,
     gameColor = gameColor, classHex = classHex, ago = ago, newFrame = newFrame, hideTooltip = hideTooltip,
