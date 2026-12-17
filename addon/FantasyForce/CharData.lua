@@ -180,7 +180,22 @@ D.ENCHANTS = {
 D.STAT_NAMES = { str = "Strength", agi = "Agility", sta = "Stamina", int = "Intellect", spi = "Spirit", armor = "Armor",
   ap = "Attack Power", rap = "Ranged Attack Power", crit = "Crit", hit = "Hit", haste = "Haste", expertise = "Expertise",
   sp = "Spell Power", heal = "Healing", mp5 = "Mana regen", pierce = "Spell Piercing", defense = "Defense",
-  dodge = "Dodge", parry = "Parry", block = "Block", weapon = "Weapon damage" }
+  dodge = "Dodge", parry = "Parry", block = "Block", weapon = "Weapon damage",
+  -- the rest of the game's own sheet (its All stats)
+  health = "Health", power = "Mana", speed = "Movement Speed", mainhand = "Main Hand", offhand = "Off Hand",
+  ranged = "Ranged", armorpen = "Armor Pen" }
+-- The game's own character sheet, in its order (Forever's PaperDollFrameStats): each heading and its stats. hideZero:
+-- shown only when it's something (a ranged weapon's damage, block with a shield...), as the game's sheet.
+D.ALL_STATS = {
+  { head = "General", rows = { "health", "power", "speed" } },
+  { head = "Attributes", rows = { "str", "agi", "sta", "int", "spi" } },
+  { head = "Weapons", rows = { "mainhand", "offhand", "ranged", "ap", "rap" } },
+  { head = "Modifiers", rows = { "hit", "crit", "haste", "expertise", "armorpen", "sp", "heal", "pierce", "mp5" } },
+  { head = "Defense", rows = { "defense", "dodge", "parry", "block", "armor" } },
+}
+D.ALL_HIDE_ZERO = { offhand = true, ranged = true, rap = true, expertise = true, armorpen = true, parry = true, block = true }
+-- the resistances on one line, by the game's index (UnitResistance)
+D.RESISTANCES = { { 6, "Arcane" }, { 2, "Fire" }, { 4, "Frost" }, { 3, "Nature" }, { 5, "Shadow" } }
 -- Each stat's little picture on the stats panel: a game icon that shows it (the buff or ability it's known by: Arcane
 -- Intellect, Fortitude, Prayer of Spirit...).
 D.STAT_ICONS = { str = "Spell_Nature_Strength", agi = "Ability_Rogue_Sprint", sta = "Spell_Holy_WordFortitude",

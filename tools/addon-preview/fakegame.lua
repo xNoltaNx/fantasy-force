@@ -1050,6 +1050,10 @@ function FakeGame.newClient(o)
   env.UnitPowerType = function() return 0, "MANA" end
   env.UnitDamage = function() return stat("dmgMin", 80), stat("dmgMax", 120), 0, 0, 0, 0, 1 end
   env.UnitAttackSpeed = function() return stat("speed", 2.6) end
+  -- resistances by the game's index (1 holy, 2 fire, 3 nature, 4 frost, 5 shadow, 6 arcane): opts.stats resist2...;
+  -- a ranged weapon's speed and damage (opts.stats rangedSpeed, rangedMin, rangedMax: none without one)
+  env.UnitResistance = function(_, i) local v = stat("resist" .. tostring(i), 5) return v, v, 0, 0 end
+  env.UnitRangedDamage = function() return stat("rangedSpeed"), stat("rangedMin"), stat("rangedMax"), 0, 0, 1 end
   if client.opts.stats and client.opts.stats.haste then env.GetHaste = function() return stat("haste") end end
   if client.opts.stats and client.opts.stats.expertise then env.GetExpertise = function() return stat("expertise") end end
   env.CharacterFrame = gameFrame(mock("Frame", "CharacterFrame", env.UIParent))

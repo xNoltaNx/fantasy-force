@@ -298,18 +298,26 @@ end
 
 -- The stats for a class and role: best (its best, in order, each ranked), also (the rest that matter to the role) and
 -- little (base stats that do little for it, shown faded). Each { key, name, value, line, rank }.
+-- One stat's value as the sheet shows it, for a role (nil when this game doesn't say); while the game hides the stats,
+-- the last read. hidden: C.statsHidden(), when the caller has it already.
+function C.readStat(key, role, hidden)
+  if hidden == nil then hidden = C.statsHidden() end
+  local read, value = C.READ[key], nil
+  if not hidden then
+    local ok, v = pcall(read or function() end, role)
+    if ok and v ~= nil and not secret(v) then value = v end
+  end
+  local kept = key .. " " .. tostring(role)
+  if value ~= nil then C.lastStat[kept] = value else value = C.lastStat[kept] end
+  return value
+end
+
 function C.stats(class, role)
   local D = ns.charData
   local hidden = C.statsHidden()
   local function row(key, rank)
-    local read, value = C.READ[key], nil
-    if not hidden then
-      local ok, v = pcall(read or function() end, role)
-      if ok and v ~= nil and not secret(v) then value = v end
-    end
-    local kept = key .. " " .. role
-    if value ~= nil then C.lastStat[kept] = value else value = C.lastStat[kept] end
-    return { key = key, name = D.STAT_NAMES[key] or key, value = value, line = C.statLine(key, class, role), rank = rank }
+    return { key = key, name = D.STAT_NAMES[key] or key, value = C.readStat(key, role, hidden),
+      line = C.statLine(key, class, role), rank = rank }
   end
   local out, used = { best = {}, also = {}, little = {} }, {}
   local order = (D.BEST_STATS[class] or {})[role] or {}
@@ -611,6 +619,9 @@ local function cursorX()
 end
 
 local function now() return num(try(GetTime), 0) end
+-- the page's drawing helpers, for the files after this one (CharSheet.lua, CharTabs.lua)
+C.tex, C.fadeTex, C.setFade, C.framed, C.frameEdge, C.edge = tex, fadeTex, setFade, framed, backdrop, edge
+C.quality, C.classColor, C.now, C.secret = quality, classColor, now, secret
 
 -- --------------------------------------------------------------- the frame --
 function C.make()
@@ -2174,17 +2185,26 @@ end
 -- best each on its line with its rank on a gold medallion (the game's), its picture (C.STAT_ICONS), its name, its
 -- value large in gold, and what it does under it; "Also counts" smaller and quieter, a picture and a value each;
 -- "Little use to you" one faded line.
-C.STATS = { pad = 14, medal = 24, icon = 22, nameX = 72 }
+-- top: where the stats start, under the column's own tabs (CharSheet.lua). The stats are drawn on the column's body
+-- (s.body), one of its sheets.
+C.STATS = { pad = 14, medal = 24, icon = 22, nameX = 72, top = -50 }
 function C.makeStats(page, l, t, w, h)
   local s = framed(page, C.EDGES.gold, 16, C.INK.side, { 1, 0.86, 0.5, 1 }, 4)
   s:SetPoint("TOPLEFT", page, "TOPLEFT", l, t)
   s:SetSize(w, h)
-  s.w = w
+  s.w, s.h = w, h
   local P = C.STATS
-  s.title = C.text(s, "heading", 18, C.INK.gold)
-  s.title:SetPoint("TOPLEFT", s, "TOPLEFT", P.pad, -14)
+  -- the Stats sheet (s.sheet: your best, s.body, or all of them, CharSheet.lua's)
+  local sheet = x.newFrame("Frame", nil, s)
+  sheet:SetAllPoints(s)
+  s.sheet = sheet
+  local body = x.newFrame("Frame", nil, sheet)
+  body:SetAllPoints(s)
+  s.body = body
+  s.title = C.text(body, "heading", 18, C.INK.gold)
+  s.title:SetPoint("TOPLEFT", s, "TOPLEFT", P.pad, -14 + P.top)
   s.title:SetText("Best stats")
-  s.sub = C.text(s, "body", 11, C.INK.quiet)
+  s.sub = C.text(body, "body", 11, C.INK.quiet)
   s.sub:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 0, -2)
   s.sub:SetWidth(w - 2 * P.pad)
   s.chips = {}
@@ -2196,7 +2216,7 @@ end
 local function statRule(s, i, y)
   local t = s.rules[i]
   if not t then
-    t = tex(s, "ARTWORK", 0, "Interface\\DialogFrame\\UI-DialogBox-Divider")
+    t = tex(s.body or s, "ARTWORK", 0, "Interface\\DialogFrame\\UI-DialogBox-Divider")
     t:SetTexCoord(0, 0.75, 0, 0.5)
     s.rules[i] = t
   end
@@ -2212,20 +2232,21 @@ local function statRow(s, i)
   local r = s.rows[i]
   if r then return r end
   local P = C.STATS
+  local b = s.body or s
   r = {}
-  r.badge = tex(s, "ARTWORK", 0, "Interface\\Buttons\\GoldRing64")
+  r.badge = tex(b, "ARTWORK", 0, "Interface\\Buttons\\GoldRing64")
   r.badge:SetSize(P.medal, P.medal)
-  r.num = C.text(s, "heading", 13, { 0.16, 0.09, 0.02 })
+  r.num = C.text(b, "heading", 13, { 0.16, 0.09, 0.02 })
   r.num:SetPoint("CENTER", r.badge, "CENTER", 0, 0)
   r.num:SetJustifyH("CENTER")
   try(r.num.SetShadowColor, r.num, 1, 0.9, 0.6, 0.35)
-  r.icon = tex(s, "ARTWORK", 0)
+  r.icon = tex(b, "ARTWORK", 0)
   try(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
-  r.iconFrame = tex(s, "ARTWORK", 1, "Interface\\Buttons\\UI-Quickslot2")
-  r.name = C.text(s, "body", 14, C.INK.text)
-  r.value = C.text(s, "body", 16, C.INK.gold)
+  r.iconFrame = tex(b, "ARTWORK", 1, "Interface\\Buttons\\UI-Quickslot2")
+  r.name = C.text(b, "body", 14, C.INK.text)
+  r.value = C.text(b, "body", 16, C.INK.gold)
   r.value:SetJustifyH("RIGHT")
-  r.line = C.text(s, "body", 11, C.INK.quiet)
+  r.line = C.text(b, "body", 11, C.INK.quiet)
   r.line:SetWidth(s.w - P.nameX - P.pad)
   try(r.line.SetSpacing, r.line, 1)
   s.rows[i] = r
@@ -2235,7 +2256,7 @@ end
 local function statHead(s, i)
   local h = s.heads[i]
   if h then return h end
-  h = C.text(s, "heading", 12, C.INK.gold)
+  h = C.text(s.body or s, "heading", 12, C.INK.gold)
   h:SetWidth(s.w - 2 * C.STATS.pad)
   s.heads[i] = h
   return h
@@ -2252,11 +2273,11 @@ function C.drawStats()
   local P = C.STATS
   -- the role chips, for a class with more than one role
   local roles = D.CLASS_ROLES[class] or {}
-  local y = -54
+  local y = -54 + P.top
   for i, rk in ipairs(roles) do
     local b = s.chips[i]
     if not b then
-      b = ui.choiceButton(s, 18)
+      b = ui.choiceButton(s.body, 18)
       if b then
         b.text:SetFontObject(C.font("body", 11))
         b:SetScript("OnClick", function(self) C.setRole(self.role) end)
@@ -2357,7 +2378,7 @@ function C.drawStats()
     local parts = {}
     for _, row in ipairs(st.little) do parts[#parts + 1] = row.name .. (row.value and (" " .. row.value) or "") end
     if not s.little then
-      s.little = C.text(s, "body", 11, C.INK.quiet)
+      s.little = C.text(s.body, "body", 11, C.INK.quiet)
       s.little:SetWidth(s.w - 2 * P.pad)
     end
     s.little:ClearAllPoints()

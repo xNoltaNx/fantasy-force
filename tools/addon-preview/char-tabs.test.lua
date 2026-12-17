@@ -192,4 +192,84 @@ do
   B.slash("char")
 end
 
+-- ------------------------------------------------------- the column's own tabs --
+-- In Character, the stats column has the game's four small tabs at its top: Stats, Sets, Titles, and Pet only with a
+-- pet. Each its picture and tooltip; a click shows its sheet in the column; kept per character. Stats switches
+-- between your best (as before) and every stat the game's own sheet has, in its order, your best marked.
+local function sheetKeys(CC, cl)
+  local out = {}
+  for _, t in ipairs(CC.columnTabs) do if visible(t.button) then out[#out + 1] = t.key end end
+  return table.concat(out, " ")
+end
+do
+  A.slash("char")
+  local s = C.statsView
+  check(sheetKeys(C) == "stats sets titles", "Stats, Sets, Titles; no Pet without a pet: " .. sheetKeys(C))
+  local sl, sb, sw, sh = FakeGame.rect(A, s)
+  for _, t in ipairs(C.columnTabs) do
+    if visible(t.button) then
+      local l, b, w, h = FakeGame.rect(A, t.button)
+      check(l >= sl and l + w <= sl + sw and b + h <= sb + sh and b + h >= sb + sh - 60, t.key .. " at the column's top")
+      t.button._scripts.OnEnter(t.button)
+      check(A.tooltip._shown and plain(A.tooltip._text) ~= "", t.key .. " has a tooltip")
+      t.button._scripts.OnLeave(t.button)
+    end
+  end
+  check(C.column() == "stats" and C.columnButton("stats")._checked, "Stats first, lit")
+  check(visible(C.sheets.stats) and not visible(C.sheets.sets), "the stats shown")
+  -- the stats sit under the tabs
+  local _, tb = FakeGame.rect(A, C.columnButton("stats"))
+  local _, nb, _, nh = FakeGame.rect(A, s.title)
+  check(nb + nh <= tb, "the stats' title under the tabs")
+  FakeGame.click(A, C.columnButton("sets"))
+  check(C.column() == "sets" and visible(C.sheets.sets) and not visible(C.sheets.stats), "a click: Sets")
+  check(C.columnButton("sets")._checked and not C.columnButton("stats")._checked, "lit")
+  check(A.db().charPanel.columns["Azujin Rimetusk"] == "sets", "kept for this character")
+  FakeGame.click(A, C.columnButton("titles"))
+  check(visible(C.sheets.titles) and not visible(C.sheets.sets), "Titles")
+  FakeGame.click(A, C.columnButton("stats"))
+  check(A.db().charPanel.columns["Azujin Rimetusk"] == nil, "Stats, the first, keeps nothing")
+  -- a pet: its tab; it gone: the tab hides and its sheet with it
+  A.opts.pet = { name = "Kazak", level = 60, family = "Wolf", xp = 4200, xpMax = 9000, loyalty = "Loyalty Level 6", happiness = 3 }
+  A.fire("UNIT_PET", "player")
+  run(1)
+  check(sheetKeys(C) == "stats sets titles pet", "with a pet, its tab: " .. sheetKeys(C))
+  FakeGame.click(A, C.columnButton("pet"))
+  check(visible(C.sheets.pet), "the pet's sheet")
+  A.opts.pet = nil
+  A.fire("UNIT_PET", "player")
+  run(1)
+  check(sheetKeys(C) == "stats sets titles" and C.column() == "stats" and visible(C.sheets.stats), "no pet: back to Stats")
+  -- Best | All, live, kept per character
+  check(C.statsMode() == "best" and visible(s.body) and not visible(C.allStats), "Best first: your best, as before")
+  FakeGame.click(A, C.modeButtons.all)
+  check(C.statsMode() == "all" and visible(C.allStats) and not visible(s.body), "All: the game's full sheet")
+  check(A.db().charPanel.statsAll["Azujin Rimetusk"] == true, "kept for this character")
+  local heads = {}
+  for _, h in ipairs(C.allStats.heads) do if h:IsShown() then heads[#heads + 1] = plain(h:GetText()) end end
+  check(table.concat(heads, ", ") == "Item Level, General, Attributes, Weapons, Modifiers, Defense, Resistances",
+    "the game's own order: " .. table.concat(heads, ", "))
+  local function allRow(name)
+    for _, r in ipairs(C.allStats.rows) do if r.name:IsShown() and plain(r.name:GetText()) == name then return r end end
+  end
+  check(allRow("Intellect") and allRow("Intellect").value:GetText() == "334", "Intellect 334")
+  check(allRow("Hit").value:GetText() == "11%", "a mage's Hit as the game's sheet: 6 + 5: " .. allRow("Hit").value:GetText())
+  check(allRow("Spell Power").value:GetText() == "365" and allRow("Health").value:GetText() == "3145", "Spell Power, Health")
+  check(allRow("Hit").badge:IsShown() and allRow("Hit").num:GetText() == "1", "your best wear their rank: Hit 1")
+  check(not allRow("Strength").badge:IsShown(), "the rest none")
+  check(plain(C.allStats.resist:GetText()):find("Arcane", 1, true), "the resistances on one line")
+  -- in a fight with the stats hidden (secret), the last values read stay
+  local SECRET = setmetatable({}, { __add = function() error("secret") end })
+  local unitStat = A.env.UnitStat
+  A.env.issecretvalue = function(v) return v == SECRET end
+  A.env.C_Secrets = { ShouldUnitStatsBeSecret = function() return true end }
+  A.env.UnitStat = function() return SECRET, SECRET end
+  C.drawAllStats()
+  check(allRow("Intellect").value:GetText() == "334", "stats hidden: the last read kept")
+  A.env.UnitStat, A.env.issecretvalue, A.env.C_Secrets = unitStat, nil, nil
+  FakeGame.click(A, C.modeButtons.best)
+  check(C.statsMode() == "best" and visible(s.body) and A.db().charPanel.statsAll["Azujin Rimetusk"] == nil, "Best again")
+  A.slash("char")
+end
+
 print("char-tabs: all checks passed")
