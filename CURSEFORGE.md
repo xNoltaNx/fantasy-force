@@ -88,7 +88,7 @@ Talk like your race. Choose **Troll, Orc, Tauren, Forsaken** or **Skyborne**, in
 
 ### 🎭 RP lines
 One press says an in-character line for the moment, in your character's own voice and your race's words, and casts the spell that goes with it.
-- **Your voice:** a short picture wizard finds it: Honorable, Boisterous, Mystic, Spiritual, Cunning, Grim or Jovial. Troll, Orc, Tauren, Forsaken and Skyborne each get their own words and accent (da loa, the ancestors, the Earth Mother...), and every class has its own situations besides Hello, Bye, Thanks, Group, Fight, Victory, Death, Welcome, Recruit and Taunt.
+- **Your voice:** a short picture wizard finds it: Honorable, Boisterous, Mystic, Spiritual, Cunning, Grim or Jovial. You hear each one as you pick, in your own race's words. Troll, Orc, Tauren, Forsaken and Skyborne each get their own words and accent (da loa, the ancestors, the Earth Mother...), and every class has its own situations besides Hello, Bye, Thanks, Group, Fight, Victory, Death, Welcome, Recruit and Taunt.
 - `/rp` shows one round Fantasy Force icon you can drag anywhere. **Click it** and the situations fan out round it, each with its own game icon: the Hearthstone for Bye, Conjured Crystal Water for a mage's Water, a portal for Portal.
 - **Casting:** out of combat, Water casts Conjure Water, Intellect casts Arcane Intellect, and Portal flies out Orgrimmar, Undercity and Thunder Bluff, each saying its own line. In a fight they only speak.
 - **Action bars:** put any situation on a bar as a macro, then a key casts and speaks at once.

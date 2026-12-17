@@ -280,34 +280,31 @@ const RP_FLY_CLIP_FRAME = `
   P.update(1 / 60)
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
-// the voice wizard in a look ("A" or "B"), open at its first question (its easing run through), cropped round its
-// window with room for what hangs over its edge
-const rpWiz = (look) => RP + `
+// the voice wizard, open at its first question (its easing run through), cropped round its window with room for what
+// hangs over its edge
+const RP_WIZ = RP + `
   local Wz = client.ns.rpWizard
   function P.settle() for _ = 1, 75 do P.update(1 / 60) end end
-  Wz.look = "${look}"
   rp.openWizard()
   P.settle()
   P.crop({ Wz.frame }, 34)
 `;
-const RP_WIZ = rpWiz('A');
 // a card under the mouse
-const rpWizHover = (look, i) => rpWiz(look) + `Wz.cards[${i}]._scripts.OnEnter(Wz.cards[${i}]) P.settle()`;
+const rpWizHover = (i) => RP_WIZ + `Wz.cards[${i}]._scripts.OnEnter(Wz.cards[${i}]) P.settle()`;
 // the second question after Call the spirits: the voice so far along the foot, a card's line under the mouse
-const rpWizSoFar = (look, i) => rpWiz(look) + `Wz.answer(4) P.settle() P.settle()
+const rpWizSoFar = (i) => RP_WIZ + `Wz.answer(4) P.settle() P.settle()
   Wz.cards[${i}]._scripts.OnEnter(Wz.cards[${i}]) P.settle()`;
 // a voice's result screen, for a troll
-const rpVoice = (key, look = 'A') => rpWiz(look) + `Wz.voice = "${key}" Wz.go("result") P.settle()`;
-// The wizard's clip in a look, at real speed, 30 frames a second (each runs the window's OnUpdate for 1/30 s): the
-// first question eases in; the mouse rests on Call the spirits long enough to read its line, and picks it; then Share
-// the meal (passing over Read the flames), My faith and Stand firm (Spiritual), the voice so far along the foot after
-// each; the result eases in, and the mouse presses Keep.
+const rpVoice = (key) => RP_WIZ + `Wz.voice = "${key}" Wz.go("result") P.settle()`;
+// The wizard's clip, at real speed, 30 frames a second (each runs the window's OnUpdate for 1/30 s): the first
+// question eases in; the mouse rests on Call the spirits long enough to read its line, and picks it; then Share the meal
+// (passing over Read the flames), My faith and Stand firm (Spiritual), the voice so far along the foot after each; the
+// result eases in, and the mouse presses Keep.
 const RP_WIZ_FPS = 30;
-const rpWizClipSetup = (look) => RP + `
+const RP_WIZ_CLIP_SETUP = RP + `
   local Wz = client.ns.rpWizard
   local function settle() for _ = 1, 75 do P.update(1 / 60) end end
   local function at(f, dy) local x, y = f:GetCenter() return x, y + (dy or 0) end
-  Wz.look = "${look}"
   rp.openWizard()
   settle()
   local card = {}
@@ -417,15 +414,9 @@ export const SCENES = {
   'rp-flyout': ['/ff bank', RP_FLY, 'P.rpCrop'],
   'rp-fly-clip': ['/ff bank', RP_FLY_CLIP_SETUP, 'P.rpCrop', { frames: 216, each: RP_FLY_CLIP_FRAME }],
   'rp-wiz-cards': ['/ff bank', RP_WIZ, 'P.rpCrop'],
-  'rp-wiz-hover': ['/ff bank', rpWizHover('A', 2), 'P.rpCrop'],
-  'rp-wiz-b-cards': ['/ff bank', rpWiz('B'), 'P.rpCrop'],
-  'rp-wiz-b-hover': ['/ff bank', rpWizHover('B', 2), 'P.rpCrop'],
-  'rp-wiz-so-far': ['/ff bank', rpWizSoFar('A', 1), 'P.rpCrop'],
-  'rp-wiz-b-so-far': ['/ff bank', rpWizSoFar('B', 4), 'P.rpCrop'],
-  'rp-voice-b-spiritual': ['/ff bank', rpVoice('spiritual', 'B'), 'P.rpCrop'],
-  'rp-voice-b-grim': ['/ff bank', rpVoice('grim', 'B'), 'P.rpCrop'],
+  'rp-wiz-hover': ['/ff bank', rpWizHover(2), 'P.rpCrop'],
+  'rp-wiz-so-far': ['/ff bank', rpWizSoFar(1), 'P.rpCrop'],
   ...Object.fromEntries(['honorable', 'boisterous', 'mystic', 'spiritual', 'cunning', 'grim', 'jovial']
     .map((v) => [`rp-voice-${v}`, ['/ff bank', rpVoice(v), 'P.rpCrop']])),
-  'rp-wiz-clip': ['/ff bank', rpWizClipSetup('A'), 'P.rpCrop', { frames: Math.round(13.6 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
-  'rp-wiz-b-clip': ['/ff bank', rpWizClipSetup('B'), 'P.rpCrop', { frames: Math.round(13.6 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
+  'rp-wiz-clip': ['/ff bank', RP_WIZ_CLIP_SETUP, 'P.rpCrop', { frames: Math.round(13.6 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
 };

@@ -1,7 +1,8 @@
--- The voice wizard (RpWizard.lua) on pretend characters (run by kos.test.ts): your race first, four questions of four
--- picture cards, then your voice: its name over its portrait, two of its lines in your race's words, Light or Thick,
--- Keep, Try again and every voice in a row. It opens the first time a character opens the wheel, and again from the
--- editor or /rp voice; what you keep is saved for that character.
+-- The voice wizard (RpWizard.lua) on pretend characters (run by kos.test.ts): four questions of four picture cards
+-- (your race the game's, never asked; a card's line under the mouse, the voice so far after each answer), then your
+-- voice: its name over its portrait, two of its lines in your race's words, Light or Thick, Keep, Try again and every
+-- voice in a row. It opens the first time a character opens the wheel, and again from the editor or /rp voice; what
+-- you keep is saved for that character.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -297,7 +298,7 @@ do
   for i, c in ipairs(Sw.cards) do check(c.bubble and c.bubble:GetAlpha() == 0, "card " .. i .. " at rest: no line, a clean card") end
   check(not shown(Sw.view.soFar), "no voice so far before an answer")
 
-  -- Call the spirits leans Spiritual: its line is Spiritual's (Mystic's, till Spiritual has lines of its own)
+  -- Call the spirits leans Spiritual: its line is Spiritual's
   local spirits
   for i, cd in ipairs(Sw.QUESTIONS[1].cards) do if cd.voices[1] == "spiritual" then spirits = i end end
   local c = Sw.cards[spirits]
@@ -421,8 +422,9 @@ do
   Alt.env.FantasyForceRpVoice:Hide()
 end
 
--- ----------------------------------------------- the two looks, a dev switch --
--- Look A (the game's own frames) and look B (cinematic) run the same wizard; /rpwizlook a or b switches in place.
+-- ------------------------------------------------- nothing of the game's --
+-- A whole run, Try again and Keep: no global of the game's written (no slash command but our own either), nothing
+-- tainted; one look only, its window the game's own frames.
 do
   local B = mk("Vol Brightspear", { "Troll", "Troll" }, { charDB = { rpWizardSeen = true } })
   local Bw = B.ns.rpWizard
@@ -430,39 +432,25 @@ do
   for k in pairs(B.env) do before[k] = true end
   slash(B, "/rp voice")
   local f = B.env.FantasyForceRpVoice
-  check(Bw.look == "A", "look A unless switched")
-  answer(B, Bw.cards[1])
-  local aCard = Bw.cards[1]
-  slash(B, "/rpwizlook b")
-  check(Bw.look == "B" and shown(f) and Bw.screen == 2, "switched in place, on the same question")
-  check(Bw.cards[1] ~= aCard and shown(Bw.cards[1]) and not shown(aCard), "B's own cards, A's hidden")
-  tick(B, 1)
-  check(shown(Bw.view.soFar) and Bw.view.soFar:GetAlpha() == 1 and plain(Bw.view.soFar.line._text) ~= "", "B: the voice so far")
-  Bw.cards[3]._scripts.OnEnter(Bw.cards[3])
-  tick(B, 0.4)
-  check(Bw.cards[3].bubble:GetAlpha() == 1 and plain(Bw.cards[3].bubble.text._text) ~= "" and f._scripts.OnUpdate == nil,
-    "B: a card's line under the mouse, then at rest")
-  Bw.cards[3]._scripts.OnLeave(Bw.cards[3])
-  for _ = 2, 4 do answer(B, Bw.cards[1]) end
-  check(Bw.screen == "result", "B: the result")
+  check(Bw.LOOKS == nil and Bw.setLook == nil and B.env.SLASH_FANTASYFORCERPWIZLOOK1 == nil, "one look, no switch")
+  check(f:GetWidth() == Bw.W and f:GetHeight() == Bw.H, "the window its page's size")
+  for _ = 1, 4 do answer(B, Bw.cards[1]) end
+  check(Bw.screen == "result", "the result")
   local r = Bw.result
   check(shown(r.name) and shown(r.portrait) and shown(r.crest) and shown(r.toggle) and #r.voices == 7,
-    "B: the name, portrait, crest, switch and every voice")
+    "the name, portrait, crest, switch and every voice")
   tick(B, 1.5)
-  check(f._scripts.OnUpdate == nil, "B at rest: nothing redraws")
+  check(f._scripts.OnUpdate == nil, "at rest: nothing redraws")
   press(B, r.again)
-  check(Bw.screen == 1, "B: Try again, the first question")
+  check(Bw.screen == 1, "Try again, the first question")
   for _ = 1, 4 do answer(B, Bw.cards[2]) end
   local v = Bw.voice
   press(B, r.keep)
-  check(not shown(f) and B.env.FantasyForceCharDB.rpVoice.voice == v, "B: Keep keeps it")
-  -- nothing of the game's written: no global but our own, the chat box untainted
+  check(not shown(f) and B.env.FantasyForceCharDB.rpVoice.voice == v, "Keep keeps it")
   for k in pairs(B.env) do
     check(before[k] or tostring(k):find("^FantasyForce"), "a global of the game's written: " .. tostring(k))
   end
   check(#FakeGame.tainted(B) == 0, "nothing tainted")
-  slash(B, "/rpwizlook a")
-  check(Bw.look == "A", "and back to A")
 end
 
 -- ---------------------------------------------------------- a plain race --
