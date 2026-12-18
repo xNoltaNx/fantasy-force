@@ -220,7 +220,7 @@ end
 -- A spot's name before its button (Spell lines, Wheel key): this wide, so the editor's buttons line up.
 rp.SPOT_LABEL = 60
 rp.REST_TIP = "How often a spell's line goes with its cast (Conjure Water, a buff, a portal): every cast, or once in "
-  .. "a while, the cast going quietly between. Each situation keeps its own; what only speaks always speaks. Ctrl held "
+  .. "a while, the cast going quietly between. Each spell keeps its own; what only speaks always speaks. Ctrl held "
   .. "as you cast says it anyway."
 function rp.restSpot(parent, px, py, width)
   local p = rp.edit

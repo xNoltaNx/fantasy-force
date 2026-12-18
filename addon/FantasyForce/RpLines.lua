@@ -511,9 +511,10 @@ end
 -- ------------------------------------------------------------------ the rest --
 -- A spell cast often (Conjure Water, a buff, a portal) casts every time, but the line that goes with it rests a while
 -- once said (the Director, build 14, 17 Dec: "let's make a cooldown on how often we do lore messages with spells like
--- water etc things you cast a lot"). The rest is a situation's: Water's doesn't quiet Portal, and a fly-out's spells
--- share their situation's (one portal line a rest, whichever city). What only speaks never rests. R.RESTS: the choices,
--- in seconds (0: every cast); R.REST: the rest unless one is picked.
+-- water etc things you cast a lot"). The rest is per spell (the Director, 18 Dec: "if the spell is different we should
+-- say a line again ignoring cooldown"): Water's doesn't quiet a portal, and Portal: Undercity's doesn't quiet Portal:
+-- Thunder Bluff. What only speaks never rests. R.RESTS: the choices, in seconds (0: every cast); R.REST: the rest
+-- unless one is picked.
 R.RESTS = { 0, 60, 180, 300, 600 }
 R.REST = 300
 
@@ -529,15 +530,14 @@ function R.restName(sec)
   return floor(sec / 60) .. " min"
 end
 
--- Whose rest sit's line keeps, in list (the situations): its own for a situation with a spell or a fly-out, its
--- fly-out's for one of its spells; nil for one that only speaks.
+-- Whose rest sit's line keeps, in list (the situations): its own key for a situation with a spell, its parent's and
+-- its own ("portal/undercity") for a fly-out's spell; nil for a fly-out itself or one that only speaks.
 function R.restKey(list, sit)
   if type(sit) ~= "table" or type(sit.key) ~= "string" then return nil end
-  if type(sit.flyout) == "table" and #sit.flyout > 0 then return sit.key end
   if type(sit.action) == "table" and sit.action.spell then return sit.key end
   for _, s in ipairs(type(list) == "table" and list or {}) do
     for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
-      if f == sit or f.key == sit.key then return s.key end
+      if f == sit or f.key == sit.key then return s.key .. "/" .. (f.key or sit.key) end
     end
   end
   return nil
