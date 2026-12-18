@@ -2149,13 +2149,13 @@ end
 -- The Director, 17 Dec (build 12, the troll over Sen'jin's bright, busy village): "let's have a soft vignette behind our
 -- character to make it a little more in focus"; of a veil of air behind the figure, "i want to darken the bg not
 -- brighten it only behind the player"; and, picking 78% of one darker toward its edges, "i don't like how this is
--- lowering the contrast of the bg. i just want a multiply slightly darker bg". So one plain multiply: black at one even
--- alpha over the painting (and the one fading out), under the model, never on it: no gradient, no tint, no blend but
--- the plain one, so every pixel of the painting is scaled alike and keeps its own contrast. x0.9 by default (the 78%
--- picked averaged x0.96 over the painting, its edges x0.82: x0.9 the nearest step that reads as slightly darker); x0.8,
--- x0.7 and x0.6 on a switch that changes it in place, kept for the account. The same over every backdrop, a swap
--- touching nothing of the model; the 3D view's size in both views. (live_prep2.py checks it on the painting as drawn:
--- every region's brightness the factor of its own.)
+-- lowering the contrast of the bg. i just want a multiply slightly darker bg"; and of that, "something more like this
+-- with radial falloff", circling the figure. So one multiply: black over the painting (and the one fading out), under
+-- the model, never on it, its alpha our falloff (CharFalloff, char-art.test.mjs: none inside the oval round the figure,
+-- easing smoothly to full at every edge and corner): each pixel of the painting scaled by its own factor, x1 round the
+-- figure, never brighter, no tint, no blend but the plain one, so it keeps its own contrast. The edges x0.9 by default;
+-- x0.8, x0.7 and x0.6 on a switch that changes it in place, kept for the account. The same over every backdrop, a swap
+-- touching nothing of the model; the 3D view's size in both views. (live_prep4.py checks it on the painting as drawn.)
 do
   local V = mk("Kettle Vignette", "MAGE")
   local VC = V.ns.char
@@ -2163,9 +2163,11 @@ do
   run(0.3)
   local box = VC.box
   local v = box.darken
-  check(v and v._kind == "Texture" and v._texture == "Interface\\Buttons\\WHITE8X8", "a plain layer on the hero's box")
+  check(v and v._kind == "Texture" and tostring(v._texture):find("FantasyForce\\Media\\CharFalloff$"),
+    "our falloff on the hero's box: " .. tostring(v and v._texture))
   check(v._vertex and v._vertex[1] == 0 and v._vertex[2] == 0 and v._vertex[3] == 0 and v._vertex[4] == 1
-    and not v._gradient and (v._blend == nil or v._blend == "BLEND"), "black, even, no gradient, the plain blend")
+    and not v._gradient and (v._blend == nil or v._blend == "BLEND"), "black, no tint or gradient, the plain blend")
+  check(not v._texCoord or table.concat(v._texCoord, " ") == "0 1 0 1", "the whole falloff over the box")
   -- over the whole backdrop drawn on the box (the painting and the one fading out, its grade and haze, the spec's light
   -- and rays, the runes, the floor's shadow, the edges' fades), so all of it is scaled alike; under the model, the
   -- rim and the buttons, which are frames over the box

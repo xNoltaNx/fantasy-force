@@ -1,5 +1,6 @@
 // Draws the character panel's textures (CharPanel.lua) into addon/FantasyForce/Media: the gear rows' chevron, the
-// stats' rank badge, and the hero page's ember, snowflake, wisp and rune ring (light drawn white, tinted in the game),
+// stats' rank badge, the hero backdrop's falloff, and the hero page's ember, snowflake, wisp and rune ring (light drawn
+// white, tinted in the game),
 // as power-of-two 32-bit TGAs. With --stand-ins it also draws a stand-in for each race's painting (CharLand*.tga,
 // 512 x 512, 24-bit): simple layered landscapes, to be replaced by the painted ones under the same names (see
 // Media/SOURCES.md), so the addon needs only a /reload when they come. Drawn with tools/icon-kit.mjs.
@@ -61,6 +62,23 @@ const BADGE = paint(64, 64, (nx, ny) => {
   const r = Math.hypot(nx - 0.5, ny - 0.5) * 2;
   const v = 1 - 0.38 * smooth(0.7, 0.78, r) - 0.32 * smooth(0.86, 0.94, r);
   return [v, v, v, 1 - smooth(0.95, 1, r)];
+});
+// The hero backdrop's falloff (the Director, 17 Dec: "something more like this with radial falloff", an oval drawn round
+// the figure, x 0.22 to 0.82 and y 0.24 to 0.89 of the box; centred across, where the model stands): black, its alpha
+// the share of the darkening each pixel gets. None inside the oval; outside, along each line out from its centre, from
+// the oval to the box's edge (a rectangle with softly rounded corners, so no crease runs to them) the share eases from
+// none to all on a smoothstep, flat at both ends, so no ring shows; all of it at the edges and in the corners. The
+// game stretches it over the box, so the oval stays in the box's own proportions.
+const OVAL = { cx: 0.5, cy: 0.5605, rx: 0.301, ry: 0.324 };
+const FALLOFF = paint(256, 256, (nx, ny) => {
+  const u = nx - OVAL.cx, v = ny - OVAL.cy;
+  const r = Math.hypot(u / OVAL.rx, v / OVAL.ry); // 1 on the oval
+  if (r <= 1) return [0, 0, 0, 0];
+  const p = 4; // the box, as a rounded rectangle: 1 on its edges, past 1 in its corners
+  const b = ((Math.abs(u) / (u < 0 ? OVAL.cx : 1 - OVAL.cx)) ** p + (Math.abs(v) / (v < 0 ? OVAL.cy : 1 - OVAL.cy)) ** p) ** (1 / p);
+  // how far out between the oval (0) and the box's edge (1) along this line: both grow alike along it
+  const t = (b * (r - 1)) / Math.max(1e-6, r - b);
+  return [0, 0, 0, b >= 1 ? 1 : smooth(0, 1, t)];
 });
 // an ember: a hot core with a short soft tail upward (tinted by the spec)
 const EMBER = paint(32, 32, (nx, ny) => {
@@ -355,6 +373,7 @@ const LANDS = {
 const FILES = [
   ['CharChevron', CHEVRON, 32, 32, true],
   ['CharBadge', BADGE, 64, 64],
+  ['CharFalloff', FALLOFF, 256, 256],
   ['CharEmber', EMBER, 32, 32, true],
   ['CharSnow', SNOW, 32, 32, true],
   ['CharWisp', WISP, 128, 128, true],

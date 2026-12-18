@@ -47,7 +47,8 @@ the two item weights 17 December 2026.
 
 ## The character panel's textures (Char*.tga)
 
-`CharChevron`, `CharBadge`, `CharEmber`, `CharSnow`, `CharWisp` and `CharRunes` (its glyphs are our own, strokes on a
+`CharChevron`, `CharBadge`, `CharFalloff` (the hero backdrop's darkening, none round the figure), `CharEmber`,
+`CharSnow`, `CharWisp` and `CharRunes` (its glyphs are our own, strokes on a
 grid from a seed, no real script's letters) are drawn by `tools/make-char-art.mjs`. The hero page also reuses the
 Force Favors moment's glow, rays, ring and twinkle (`Favor*.tga`, above).
 

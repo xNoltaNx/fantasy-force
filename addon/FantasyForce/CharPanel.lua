@@ -1197,9 +1197,10 @@ function C.makeHero(page)
   box.vLeft:SetPoint("TOPLEFT") box.vLeft:SetPoint("BOTTOMLEFT")
   box.vRight = fadeTex(box, "ARTWORK", 3, black, 0.65, "left")
   box.vRight:SetPoint("TOPRIGHT") box.vRight:SetPoint("BOTTOMRIGHT")
-  -- the backdrop a step darker (C.DARKEN): over all of it drawn on the box (the painting, its light and rays, the
-  -- runes, the fades), so every pixel of it is scaled alike; under the particles, the model, the rim and the buttons
-  box.darken = tex(box, "ARTWORK", 7, "Interface\\Buttons\\WHITE8X8")
+  -- the backdrop darker away from the figure (C.DARKEN): over all of it drawn on the box (the painting, its light and
+  -- rays, the runes, the fades), so every pixel of it is only scaled; under the particles, the model, the rim and the
+  -- buttons
+  box.darken = tex(box, "ARTWORK", 7, MEDIA .. "CharFalloff")
   box.darken:SetVertexColor(0, 0, 0, 1)
   box.darken:SetAllPoints(box)
   box.darken:SetAlpha(1 - C.darken())
@@ -1841,11 +1842,12 @@ end
 -- The hero's painting a step darker, so the figure sits in front of it (the Director, 17 Dec: "let's have a soft
 -- vignette behind our character to make it a little more in focus"; then, of a veil of air behind the figure, "i want
 -- to darken the bg not brighten it only behind the player", and of one darker toward its edges, "i don't like how this
--- is lowering the contrast of the bg. i just want a multiply slightly darker bg"): one plain multiply over the
--- painting, under the model: black at one even alpha, which scales every pixel of it alike, so it keeps all its own
--- contrast. C.DARKEN: the painting's brightness, x0.9 by default (the 78% they picked of the edged one averaged x0.96,
--- its edges x0.82; x0.9 the nearest step that reads as slightly darker); C.setDarken switches in place, kept for the
--- account.
+-- is lowering the contrast of the bg. i just want a multiply slightly darker bg"; then of that, "something more like
+-- this with radial falloff", circling the figure): one multiply over the painting, under the model: black, its alpha
+-- our falloff (CharFalloff: none in an oval round the figure, easing smoothly to all of it at the box's edges and
+-- corners), so each pixel is scaled by its own factor, x1 round the figure, never lightened, and keeps its own contrast.
+-- C.DARKEN: the painting's brightness at the edges, x0.9 by default; C.setDarken switches in place (the layer's alpha),
+-- kept for the account.
 C.DARKEN, C.DARKEN_DEFAULT = { 0.9, 0.8, 0.7, 0.6 }, 0.9
 function C.darken()
   local f = tonumber(C.settings().darken)
