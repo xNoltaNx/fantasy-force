@@ -7,6 +7,11 @@
 --              higher quality, then the bigger stack. From the item's class and subclass (GetItemInfoInstant), else
 --              from what the addon knows (who gathers, makes and uses it: TitheData.lua), else its name.
 --              ns.bankSort.groupOf and ns.bankSort.less; the guild window's Bank tab folds its items the same way.
+--   The rows:  each family (a group: Herbs, Cloth, Potions ...) starts a row as the player sees it, where there's room
+--              (ns.bankSort.rows: each window's width, from the game's own UI; ns.bankSort.lay: where things go). When
+--              room is short, the breaks between the big sections (trade goods, consumables, gear, recipes, the rest)
+--              come first, then those between families, the larger first, and the rest packs tight. The Bank tab's
+--              Grid shows the same rows.
 -- Nothing of the game's is written to or hooked. Plain Lua 5.1; API calls are guarded.
 
 local _, ns = ...
@@ -805,9 +810,11 @@ end
 local function tipText()
   if BS.atBank then
     return "Puts your bank and bags in the guild bank's order: herbs, metal and stone, cloth and the other trade goods, "
-      .. "then flasks, potions and food, gear, recipes, bags, quest items, and grey junk last."
+      .. "then flasks, potions and food, gear, recipes, bags, quest items, and grey junk last. Each kind starts a row "
+      .. "where there's room."
   end
-  return "Puts your bags in the guild bank's order (and your bank too, while it's open)."
+  return "Puts your bags in the guild bank's order (and your bank too, while it's open), each kind starting a row where "
+    .. "there's room."
 end
 
 -- A Sort button, w by h (the game's is 28 by 26).
