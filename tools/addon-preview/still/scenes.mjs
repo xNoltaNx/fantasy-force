@@ -122,6 +122,16 @@ const DURA = (worn, hover) => `
   ${hover ? 'client.opts.repairCost = 41382 client.fire("MERCHANT_SHOW") C.hero.dura._scripts.OnEnter(C.hero.dura)' : ''}
 `;
 
+// a side tab of the character page picked, and a row of its list picked by its name
+const TAB = (key) => `
+  C.setTab("${key}")
+  for _ = 1, 3 do Fake.update(client, 0.1) end`;
+const PICK_ROW = (key, name) => `
+  for _, r in ipairs(C.tabPages.${key}.rows) do
+    if r:IsShown() and r.data and r.data.name == "${name}" then r._scripts.OnClick(r) end
+  end
+  for _ = 1, 3 do Fake.update(client, 0.1) end`;
+
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -163,6 +173,12 @@ export const SCENES = {
   // as the list; a ring picked up from the bags, the slots it can go in lit; a chevron's tip kept open; a Tauren
   // Restoration druid's (Honorable) and a Forsaken Shadow priest's (Grim) stats and hero pages
   char: ['/ff char', MAGE, CHAR],
+  // the side tabs' pages as in the Director's shots (18 Dec): Reputation with Gadgetzan picked, Skills; and the
+  // Character and Reputation pages in the text look c (the small text in the game's own font)
+  'char-rep': ['/ff char', MAGE + TAB('reputation') + PICK_ROW('reputation', 'Gadgetzan'), CHAR],
+  'char-skills': ['/ff char', MAGE + TAB('skills'), CHAR],
+  'char-font-c': ['/ff char', MAGE + 'C.setCharFont("c")', CHAR],
+  'char-rep-font-c': ['/ff char', MAGE + 'C.setCharFont("c")' + TAB('reputation') + PICK_ROW('reputation', 'Gadgetzan'), CHAR],
   'char-list': ['/ff char', MAGE + 'C.setView("list") C.refresh()', CHAR],
   'char-drag': ['/ff char', MAGE + RING_HELD, CHAR],
   'char-list-drag': ['/ff char', MAGE + 'C.setView("list") C.refresh()' + RING_HELD, CHAR],

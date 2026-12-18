@@ -370,6 +370,52 @@ return function(now)
       reason = "gold seller, whispers everyone" },
   }
 
+  -- the character page's Reputation and Skills tabs: the Director's own rows (their shots, 18 Dec), the skills as the
+  -- game gives them (each profession twice, itself and its child line; the class skills at 1 / 1)
+  local function rep(name, reaction, min, max, into, extra)
+    local f = { name = name, reaction = reaction, min = min, max = max, value = min + into, canWar = true }
+    for k, v in pairs(extra or {}) do f[k] = v end
+    return f
+  end
+  W.factions = {
+    { name = "Horde", header = true },
+    rep("Darkspear Trolls", 6, 9000, 21000, 10044, { canWar = false }), rep("Orgrimmar", 7, 21000, 42000, 3690, { canWar = false }),
+    rep("Thunder Bluff", 6, 9000, 21000, 7024, { canWar = false }), rep("Undercity", 6, 9000, 21000, 6629, { canWar = false }),
+    { name = "Steamwheedle Cartel", header = true },
+    rep("Booty Bay", 5, 3000, 9000, 3699), rep("Everlook", 5, 3000, 9000, 3058),
+    rep("Gadgetzan", 5, 3000, 9000, 4523, { description = "Capital of the Steamwheedle Cartel and home to goblinhood's finest engineers, alchemists and merchants." }),
+    rep("Powderfuse", 5, 3000, 9000, 4098), rep("Ratchet", 5, 3000, 9000, 4788),
+    { name = "Other", header = true },
+    rep("Argent Dawn", 7, 21000, 42000, 5386), rep("Barkskin Burrow", 4, 0, 3000, 1139),
+    rep("Bloodsail Buccaneers", 1, -42000, -6000, 28125, { atWar = true }), rep("Bolder'ok Clan", 5, 3000, 9000, 361),
+    rep("Cenarion Circle", 4, 0, 3000, 1348), rep("Durotar Supply and Logistics", 6, 9000, 21000, 1350),
+    rep("Earthen Ring", 4, 0, 3000, 2100), rep("Ravasaur Trainers", 4, 0, 3000, 51), rep("Shen'dralar", 4, 0, 3000, 612),
+    rep("Timbermaw Hold", 2, -3000, 0, 2375, { atWar = true }),
+  }
+  W.skills = {
+    { name = "Class Skills", header = true, id = 7 },
+    { name = "Arcane", rank = 1, max = 1, id = 237, category = 7 }, { name = "Fire", rank = 1, max = 1, id = 8, category = 7 },
+    { name = "Frost", rank = 1, max = 1, id = 6, category = 7 },
+    { name = "Professions", header = true, id = 11 },
+    { name = "Enchanting", rank = 300, max = 300, id = 333, category = 11 },
+    { name = "Enchanting", rank = 300, max = 300, id = 2494, category = 11, parent = 333 },
+    { name = "Tailoring", rank = 291, max = 300, id = 197, category = 11 },
+    { name = "Tailoring", rank = 291, max = 300, id = 2540, category = 11, parent = 197 },
+    { name = "Secondary Skills", header = true, id = 9 },
+    { name = "Comprehension", rank = 281, max = 300, id = 2830, category = 9 },
+    { name = "Cooking", rank = 300, max = 300, id = 185, category = 9 },
+    { name = "Cooking", rank = 300, max = 300, id = 2548, category = 9, parent = 185 },
+    { name = "First Aid", rank = 292, max = 300, id = 129, category = 9 },
+    { name = "First Aid", rank = 292, max = 300, id = 2551, category = 9, parent = 129 },
+    { name = "Fishing", rank = 248, max = 300, id = 356, category = 9 },
+    { name = "Fishing", rank = 248, max = 300, id = 2591, category = 9, parent = 356 },
+    { name = "Riding", rank = 75, max = 75, id = 762, category = 9 },
+    { name = "Weapon Skills", header = true, id = 6 },
+    { name = "Daggers", rank = 142, max = 300, id = 173, category = 6 }, { name = "Defense", rank = 299, max = 300, id = 95, category = 6 },
+    { name = "Staves", rank = 112, max = 300, id = 136, category = 6 }, { name = "Swords", rank = 180, max = 300, id = 43, category = 6 },
+    { name = "Wands", rank = 251, max = 300, id = 228, category = 6 },
+  }
+
   -- a few lines already in guild chat when the preview starts (alts get their main in front)
   W.guildChat = {
     { "Grukka Stonefist", "Raid invites at 7:15, bring fire resist." },
