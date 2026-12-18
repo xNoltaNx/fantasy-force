@@ -468,7 +468,15 @@ def draw_texture(n):
         im = stock("interface\\icons\\inv_misc_questionmark" if isinstance(tex, (int, float)) else tex)
     if im is None:
         return
-    if tc and len(tc) >= 4:
+    if tc and len(tc) >= 8:
+        # the game's corner form (upper left, lower left, upper right, lower right, each x and y): the texture's
+        # quadrilateral there drawn onto the rectangle, so a turned or mirrored piece comes out as the game draws it
+        ulx, uly, llx, lly, urx, ury, lrx, lry = tc[:8]
+        W, H = im.width, im.height
+        im = im.transform((max(1, round(abs(urx - ulx) * W + abs(ury - uly) * H)),
+                           max(1, round(abs(llx - ulx) * W + abs(lly - uly) * H))), Image.QUAD,
+                          (ulx * W, uly * H, llx * W, lly * H, lrx * W, lry * H, urx * W, ury * H), Image.BILINEAR)
+    elif tc and len(tc) >= 4:
         l, r, t, bt = min(tc[0], tc[1]), max(tc[0], tc[1]), min(tc[2], tc[3]), max(tc[2], tc[3])
         im = im.crop((int(l * im.width), int(t * im.height), max(int(l * im.width) + 1, int(r * im.width)), max(int(t * im.height) + 1, int(bt * im.height))))
         if tc[1] < tc[0]:
