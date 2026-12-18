@@ -2153,8 +2153,9 @@ end
 -- with radial falloff", circling the figure. So one multiply: black over the painting (and the one fading out), under
 -- the model, never on it, its alpha our falloff (CharFalloff, char-art.test.mjs: none inside the oval round the figure,
 -- easing smoothly to full at every edge and corner): each pixel of the painting scaled by its own factor, x1 round the
--- figure, never brighter, no tint, no blend but the plain one, so it keeps its own contrast. The edges x0.9 by default;
--- x0.8, x0.7 and x0.6 on a switch that changes it in place, kept for the account. The same over every backdrop, a swap
+-- figure, never brighter, no tint, no blend but the plain one, so it keeps its own contrast. The edges x0.8 by default
+-- (the Director's pick on the knob: "Backdrop edges darker 20%"); x0.9, x0.7 and x0.6 on a switch that changes it in
+-- place, kept for the account. The same over every backdrop, a swap
 -- touching nothing of the model; the 3D view's size in both views. (live_prep4.py checks it on the painting as drawn.)
 do
   local V = mk("Kettle Vignette", "MAGE")
@@ -2193,17 +2194,18 @@ do
   check(same(v, box), "round the hero: the box's size")
   VC.setView("list")
   check(same(v, box), "the list: the box's size")
-  -- x0.9 by default (black at 0.1); x0.8, x0.7, x0.6 in place (nothing made again), kept for the account
+  -- x0.8 by default (black at 0.2), nothing kept; x0.9, x0.7, x0.6 in place (nothing made again), kept for the account
   local function near(a, b) return math.abs(a - b) < 1e-9 end
-  check(VC.darken() == 0.9 and near(v:GetAlpha(), 0.1), "x0.9 by default: black at " .. v:GetAlpha())
+  check(VC.darken() == 0.8 and near(v:GetAlpha(), 0.2), "x0.8 by default: black at " .. v:GetAlpha())
+  check((V.db().charPanel or {}).darken == nil, "the default keeps nothing")
   check(table.concat(VC.DARKEN, " ") == "0.9 0.8 0.7 0.6", "the steps: " .. table.concat(VC.DARKEN, " "))
-  for _, f in ipairs({ 0.8, 0.7, 0.6, 0.9 }) do
+  for _, f in ipairs({ 0.9, 0.7, 0.6, 0.8 }) do
     VC.setDarken(f)
     check(box.darken == v and VC.darken() == f and near(v:GetAlpha(), 1 - f), "x" .. f .. " in place: " .. v:GetAlpha())
-    check(V.db().charPanel.darken == (f ~= 0.9 and f or nil), "kept for the account: " .. f)
+    check(V.db().charPanel.darken == (f ~= 0.8 and f or nil), "kept for the account: " .. f)
   end
   VC.setDarken(0.75)
-  check(VC.darken() == 0.9, "no step but its own")
+  check(VC.darken() == 0.8, "no step but its own")
   -- the same over the next backdrop, untinted, the model untouched
   local n, alpha = #V.modelCalls, v:GetAlpha()
   FakeGame.click(V, VC.backdropButton)

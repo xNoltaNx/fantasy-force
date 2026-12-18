@@ -1850,9 +1850,9 @@ end
 -- this with radial falloff", circling the figure): one multiply over the painting, under the model: black, its alpha
 -- our falloff (CharFalloff: none in an oval round the figure, easing smoothly to all of it at the box's edges and
 -- corners), so each pixel is scaled by its own factor, x1 round the figure, never lightened, and keeps its own contrast.
--- C.DARKEN: the painting's brightness at the edges, x0.9 by default; C.setDarken switches in place (the layer's alpha),
--- kept for the account.
-C.DARKEN, C.DARKEN_DEFAULT = { 0.9, 0.8, 0.7, 0.6 }, 0.9
+-- C.DARKEN: the painting's brightness at the edges, x0.8 by default (the Director's pick on the knob, 17 Dec: "Backdrop
+-- edges darker 20%"); C.setDarken switches in place (the layer's alpha), kept for the account.
+C.DARKEN, C.DARKEN_DEFAULT = { 0.9, 0.8, 0.7, 0.6 }, 0.8
 function C.darken()
   local f = tonumber(C.settings().darken)
   for _, v in ipairs(C.DARKEN) do if v == f then return v end end
