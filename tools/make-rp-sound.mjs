@@ -51,7 +51,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  R, RAW, add, dB, ease, encodeAsIs, ffmpeg, hp, hz, level, loudness, lp, lu, mulberry, readF32, reverb, reversed,
+  R, RAW, add, biquad, dB, ease, encodeAsIs, ffmpeg, hp, hz, level, loudness, lp, lu, mulberry, readF32, reverb, reversed,
   shape, soften, st, vari, writeF32,
 } from './sound-kit.mjs';
 
@@ -281,9 +281,9 @@ function welcomeBeats() {
 // The wizard's cues. Each: file (RpWiz<Cue>, a bag's takes numbered), takes (a bag's; rare: one more, the rare one),
 // spread (a bag take's pitch, either side, in semitones), level (its loudest 200 ms as heard, K-weighted: the button's
 // open is -29.5), len, room, top (the low-pass it ends under), and make(take, j) the bus.
-// Levels: the welcome and the result carry the weight (the welcome 3.5 dB over the button's open, the result 5.5;
-// still 10 dB under the game's own level-up, heard at -13.8); Find my voice as the open; a pick 2 dB under it; Keep
-// between; the voice so far barely there.
+// Levels: the welcome and the result carry the weight (the welcome 3.5 dB over the button's open, the result 7.5 and
+// 4 over the welcome; still 8 dB under the game's own level-up, heard at -13.8); Find my voice as the open; a pick 2 dB
+// under it; Keep between; the voice so far barely there.
 const RESULT_LEN = 3.2;
 const WIZARD = {
   // The welcome: the book opens on its painting; a choir's breath and the harp sweep up into the crest's arrival (the
@@ -293,22 +293,25 @@ const WIZARD = {
     file: 'RpWizWelcome', level: -26, len: 4.0, room: 0.24, top: 7000,
     make() {
       const bus = new Float32Array(Math.round(this.len * R)), B = welcomeBeats();
-      add(bus, level(lp(hp(shape(read('book-open.wav', 0.25, 0.8), 0.004, 0.45, 0.75), 60), 5000), -1), 0);
+      // (the book's paper lifted 3 dB at 2.5 kHz: its thump alone sat in the music's bass)
+      add(bus, level(biquad(lp(hp(shape(read('book-open.wav', 0.262, 0.8), 0.004, 0.45, 0.75), 60), 5000), 'peaking', 2500, 0.8, 3), -1), 0);
       add(bus, level(soften(lp(hp(shape(read('parchment-flip.wav', 0.08, 0.5), 0.004, 0.22, 0.45), 250), 5500), 9), -3), 0.05);
       // the choir: a reversed note's swell, from where it sings G (its 2 to 3.5 s; 8 cents flat), cut on the crest
       const swell = B.crest - 0.15;
       const choir = shape(vari(read('revchoir-hexen.wav', 3.45 - swell, swell + 0.05), st(0.08)), swell * 0.6, swell - 0.04, swell);
       add(bus, level(lp(hp(choir, 120), 3500), -9), 0.15);
       add(bus, level(glissUp(), -6), B.crest - GLISS_TOP);
-      // (the crest's ring kept short and the glints over it, so each voice's string is heard)
-      bell(bus, B.crest, 'G6', 0, 0, 0.7);
-      bell(bus, B.crest, 'G5', -4, 0, 0.7);
+      // (the crest's ring kept short and the glints over it from D5 up, so each voice's string is heard: a B4 first
+      // was lost in the crest's ring, no attack over 1.5 kHz)
+      bell(bus, B.crest, 'G6', 0, 0, 0.55);
+      bell(bus, B.crest, 'G5', -4, 0, 0.55);
       add(bus, level(harp('G3', 1.6), -5), B.crest);
       add(bus, level(harp('D4', 1.6), -8), B.crest + 0.015);
-      const up = ['B4', 'D5', 'E5', 'G5', 'A5', 'B5', 'D6', 'E6', 'G6'];
-      B.faces.forEach((at, i) => add(bus, level(harp(up[i % up.length], 1.0), -4 + 0.3 * i), at));
-      ['G3', 'D4', 'B4', 'G5'].forEach((n, i) => add(bus, level(harp(n, 1.8), -5 - i), B.go + 0.03 * i));
-      bell(bus, B.go + 0.1, 'G6', -8, 0, 1.4);
+      const up = ['D5', 'E5', 'G5', 'A5', 'B5', 'D6', 'E6', 'G6', 'A6'];
+      B.faces.forEach((at, i) => add(bus, level(harp(up[i % up.length], 1.0), (i ? -4 : -2) + 0.3 * i), at));
+      // (the bell on the button's first frame: the harp's low G rises slowly, so a chord alone was first heard 90 ms late)
+      ['G3', 'D4', 'B4', 'G5'].forEach((n, i) => add(bus, level(harp(n, 1.8), -5 - i), B.go + 0.02 * i));
+      bell(bus, B.go, 'G6', -8, 0, 1.4);
       add(bus, level(lp(shape(read('chimes-awakearise.wav', 0, 1.6), 0.005, 0.8, 1.5), 7000), -16), B.go + 0.05);
       return bus;
     },
@@ -319,9 +322,10 @@ const WIZARD = {
     file: 'RpWizBegin', level: -29.5, len: 1.0, room: 0.2, top: 6500,
     make() {
       const bus = new Float32Array(Math.round(this.len * R));
-      add(bus, level(soften(lp(hp(shape(read('page-turn.wav', 0.11, 0.6), 0.004, 0.3, 0.55), 220), 5500), 9), 0), 0);
-      add(bus, level(harp('G4', 0.9), -4), 0.02);
-      add(bus, level(harp('D5', 0.9), -3), 0.12);
+      // (the first string on the press's frame, the page's snap 50 ms on as it turns: the snap alone came 70 ms late)
+      add(bus, level(soften(lp(hp(shape(read('page-turn.wav', 0.13, 0.6), 0.004, 0.3, 0.55), 220), 5500), 9), 0), 0);
+      add(bus, level(harp('G4', 0.9), -4), 0);
+      add(bus, level(harp('D5', 0.9), -3), 0.1);
       return bus;
     },
   },
@@ -331,24 +335,28 @@ const WIZARD = {
     file: 'RpWizPick', takes: 4, rare: true, spread: 0.1, level: -31.5, len: 0.8, room: 0.16, top: 6500,
     make(take, j) {
       const bus = new Float32Array(Math.round(this.len * R));
-      const [card, from] = [['card-place-1.ogg', 0.12], ['card-place-2.ogg', 0.11], ['card-place-4.ogg', 0.22],
-        ['card-place-3.ogg', 0.35], ['card-place-1.ogg', 0.12]][take - 1];
-      add(bus, level(lp(hp(shape(read(card, from, 0.3), 0.003, 0.1, 0.26), 180), 6000), 0), 0);
+      // (each take's card a little higher or lower, so the takes differ in more than their strings; each read from 5 ms
+      // before its loudest slap, and the first string on the click's frame: the slaps had come 30 to 100 ms late)
+      const [card, from, cardSt] = [['card-place-1.ogg', 0.145, 0], ['card-place-2.ogg', 0.185, 1.5], ['card-place-4.ogg', 0.305, -1],
+        ['card-place-3.ogg', 0.44, 1], ['card-place-1.ogg', 0.145, -1.5]][take - 1];
+      add(bus, level(lp(hp(shape(vari(read(card, from, 0.3), st(cardSt)), 0.003, 0.1, 0.26), 180), 6000), 0), 0);
       const [lo, hi] = [['G4', 'D5'], ['B4', 'G5'], ['D5', 'A5'], ['E5', 'B5'], ['G4', 'D5']][take - 1];
-      add(bus, level(harp(lo, 0.75, j), -3), 0.015);
-      add(bus, level(harp(hi, 0.75, j), -6), 0.04);
-      if (take === 5) bell(bus, 0.05, 'G6', -7, j, 0.5);
+      add(bus, level(harp(lo, 0.75, j), -3), 0);
+      add(bus, level(harp(hi, 0.75, j), -6), 0.025);
+      if (take === 5) bell(bus, 0.035, 'G6', -7, j, 0.5);
       return bus;
     },
   },
   // The voice so far, along a question's foot: a quill's two short strokes, as if it were written.
   soFar: {
-    // (-37 was lost under the Barrens' day music at its loudest, 2-6 kHz -0.5 dB over it: 2 dB up)
-    file: 'RpWizSoFar', takes: 3, spread: 0.35, level: -35, len: 0.5, room: 0.12, top: 5000,
+    // (-37 was lost under the Barrens' day music at its loudest, 2-6 kHz -0.5 dB over it: 2 dB up; then its scratch
+    // opened up to 7 kHz and lifted at 3.8 kHz, 2-6 kHz having been 13 dB under the rest: a thud, not a pen)
+    file: 'RpWizSoFar', takes: 3, spread: 0.35, level: -34, len: 0.5, room: 0.12, top: 7000,
     make(take, j) {
       const bus = new Float32Array(Math.round(this.len * R));
-      [[0.05, 0.42], [0.25, 0.68], [0.56, 0.78]][take - 1].forEach((from, i) => {
-        const stroke = soften(lp(hp(shape(vari(read('quill.wav', from, 0.2), st(j)), 0.008, 0.1, 0.16), 500), 4500), 6);
+      [[0.065, 0.42], [0.25, 0.68], [0.56, 0.78]][take - 1].forEach((from, i) => {
+        const pen = lp(hp(hp(shape(vari(read('quill.wav', from, 0.2), st(j)), 0.008, 0.1, 0.16), 900), 900), 7000);
+        const stroke = soften(biquad(pen, 'peaking', 4000, 0.8, 6), 6);
         add(bus, level(stroke, -3 * i), 0.13 * i);
       });
       return bus;
@@ -359,9 +367,10 @@ const WIZARD = {
     file: 'RpWizAgain', level: -32, len: 0.9, room: 0.18, top: 6000,
     make() {
       const bus = new Float32Array(Math.round(this.len * R));
-      add(bus, level(lp(hp(shape(read('book-riffle.wav', 0.2, 0.5), 0.01, 0.3, 0.45), 200), 5000), 0), 0);
-      add(bus, level(harp('D5', 0.8), -4), 0.02);
-      add(bus, level(harp('G4', 0.8), -3), 0.12);
+      // (the first string on the press's frame, the riffle's first burst 45 ms on: it had come 140 ms late)
+      add(bus, level(lp(hp(shape(read('book-riffle.wav', 0.29, 0.5), 0.01, 0.3, 0.45), 200), 5000), 0), 0);
+      add(bus, level(harp('D5', 0.8), -4), 0);
+      add(bus, level(harp('G4', 0.8), -3), 0.1);
       return bus;
     },
   },
@@ -376,7 +385,8 @@ const WIZARD = {
       add(bus, level(timpani('timpani-g1.wav', 1.4), -7), 0);
       add(bus, level(harp('G3', 1.4), -4), 0.01);
       add(bus, level(harp('D4', 1.4), -8), 0.025);
-      bell(bus, 0.03, 'G5', -5, 0, 0.8);
+      // (2 dB back: with the wheel's open over it, the two bells blurred into one glint)
+      bell(bus, 0.03, 'G5', -7, 0, 0.8);
       return bus;
     },
   },
@@ -392,9 +402,10 @@ const RESULTS = {
       const bus = new Float32Array(Math.round(RESULT_LEN * R)), at = GLISS_TOP;
       add(bus, level(timpani('timpani-g1.wav', 2.5), -5), 0);
       add(bus, level(glissUp(), -4), 0);
-      bell(bus, at, 'G6', 0, 0, 1.6);
-      bell(bus, at, 'G5', -3, 0, 1.6);
-      bell(bus, at + 0.11, 'B6', -9, 0, 1.2);
+      // (the bells 3 dB under the harp and gone by 1.5 s: rung 1.6 s, their 3.1 and 4.3 kHz partials whistled)
+      bell(bus, at, 'G6', -3, 0, 1.2);
+      bell(bus, at, 'G5', -6, 0, 1.2);
+      bell(bus, at + 0.11, 'B6', -12, 0, 1.0);
       ['G3', 'D4', 'G4', 'B4', 'D5'].forEach((n, i) => add(bus, level(harp(n, 2.6), -3 - i), at + 0.022 * i));
       add(bus, level(lp(shape(read('chimes-awakearise.wav', 0, 2.0), 0.005, 1.0, 1.9), 7500), -13), at);
       return bus;
@@ -413,7 +424,8 @@ const RESULTS = {
       bell(bus, at, 'G5', -3, 0, 1.6);
       bell(bus, at + 0.11, 'D6', -8, 0, 1.2);
       ['D4', 'G4', 'B4'].forEach((n, i) => add(bus, level(harp(n, 2.4), -6 - i), at + 0.03 * i));
-      return bus;
+      // (nothing under 35 Hz and 4 dB less round 75 Hz: the gong's boom outweighed its middle and sat on the music's bass)
+      return biquad(biquad(bus, 'highpass', 35), 'peaking', 75, 0.9, -4);
     },
   },
   // C, the spirits: a choir's breath on G blooms as the portrait comes (the reversed note played forward, as it was
@@ -433,7 +445,7 @@ const RESULTS = {
     },
   },
 };
-const resultCue = (key) => ({ file: 'RpWizResult', level: -24, len: RESULT_LEN, room: 0.26, top: 7000, make: RESULTS[key].make });
+const resultCue = (key) => ({ file: 'RpWizResult', level: -22, len: RESULT_LEN, room: 0.26, top: 7000, make: RESULTS[key].make });
 
 // A wizard cue's take, the way render() makes a button's: mixed in its room, its ends faded, levelled. A bag's first
 // take sits on the note at its level; the others a little either side (spread) and up to 0.8 dB either way.
