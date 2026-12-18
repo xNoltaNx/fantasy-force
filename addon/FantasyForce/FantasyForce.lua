@@ -6762,6 +6762,21 @@ function panel.makeOptions(page)
       o.keyStatus = l
       panel.optionsStatus()
     end)
+    -- which of your class's spells the pie and the wheel hold (RpWheelSpells.lua): its panel beside this window. At
+    -- the right end of the title band, where the other sections have More (the row under it is full).
+    o.wheelSpells = ui.stockButton(s, 20)
+    if o.wheelSpells then
+      local b = o.wheelSpells
+      b:SetText("Wheel spells")
+      b:SetWidth(num(try(b.text.GetStringWidth, b.text), 60) + 24)
+      b:SetPoint("TOPRIGHT", s, "TOPRIGHT", -3, -2)
+      b:SetScript("OnClick", function()
+        local why = rp.openWheelSpells and rp.openWheelSpells(panel.frame)
+        if why then print_(why) end
+      end)
+      ui.tip(b, "Wheel spells", "Your class's spells on the RP pie and wheel: tick to put one on, untick to take it off "
+        .. "(its lines kept).")
+    end
   end
 
   -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch;

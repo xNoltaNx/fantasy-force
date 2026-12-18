@@ -286,7 +286,7 @@ function rp.toBar(key)
     print_(line)
     return line
   end
-  local s = R.find(rp.list(), key)
+  local s = R.find(rp.all(), key)
   if not s then return say("there's no /rp " .. str(key) .. ".") end
   if inCombat() then return say("macros can't be made in a fight: put " .. s.label .. " on a bar once it's over.") end
   if type(CreateMacro) ~= "function" or type(PickupMacro) ~= "function" then return say("this game won't let addons make macros.") end
@@ -332,7 +332,7 @@ function A.refreshMacros()
   A.macrosDirty = false
   local c = rp.charDB()
   if type(c.rpMacros) ~= "table" or type(EditMacro) ~= "function" then return end
-  local list = rp.list()
+  local list = rp.all() -- a spell off the wheel keeps its macro
   for key, name in pairs(c.rpMacros) do
     local idx = num(try(GetMacroIndexByName, name), 0)
     local s = R.find(list, key)

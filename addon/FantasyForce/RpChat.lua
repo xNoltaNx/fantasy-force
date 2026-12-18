@@ -60,8 +60,23 @@ function rp.setVoice(voice)
   rp.changed()
 end
 
-function rp.list()
+-- Every situation of yours, every spell among them (on the wheel or not): what /rp, a macro and the rests read.
+function rp.all()
   return R.situations(initDB(), rp.who())
+end
+
+-- The character's pick of the wheel's spells (RpLines' R.onWheel), kept: FantasyForceCharDB.rpOff (nil: as it comes).
+function rp.offKept()
+  local off = rp.charDB().rpOff
+  return type(off) == "table" and off or nil
+end
+-- The pick the wheel shows now: the kept one; in a fight, the one it began with (RpWheelSpells.lua holds it).
+function rp.off() return rp.offKept() end
+
+-- What the pie and the wheel hold: your situations, the spells taken off them gone (RpLines' R.onWheel). Talk, the
+-- rings, smart buffs and the editor read it, so they all agree.
+function rp.list()
+  return R.onWheel(rp.all(), rp.off())
 end
 
 -- Why a send didn't go, in one line.
@@ -156,7 +171,8 @@ end
 -- the press, unless Ctrl is held (rp.force). Nil when it went or rests, else the line to print.
 function rp.send(key, n, shift, alt, cast)
   local who = rp.who()
-  local list = rp.list()
+  -- every situation: a spell taken off the wheel still answers its /rp and its macro on a bar
+  local list = rp.all()
   if #list == 0 then return "no RP lines here yet: /rp edit to write your own." end
   local sit = R.find(list, key)
   if not sit then return "there's no /rp " .. str(key) .. ": /rp list shows them." end
@@ -188,13 +204,13 @@ function rp.restLength() return R.restLength(rp.charDB().rpRest) end
 
 -- Seconds left before sit's line goes with its cast again (0: it goes).
 function rp.restLeft(sit)
-  local key = R.restKey(rp.list(), sit)
+  local key = R.restKey(rp.all(), sit)
   return key and R.restLeft(rp.rested[key], rp.restLength(), now()) or 0
 end
 
 -- A line of sit's went (any way: a cast, a click in a fight, the picker, Ctrl): its rest starts again.
 function rp.restFrom(sit)
-  local key = R.restKey(rp.list(), sit)
+  local key = R.restKey(rp.all(), sit)
   if key then rp.rested[key] = now() end
 end
 
@@ -804,7 +820,7 @@ end
 -- "mage, hello, bye ...": the situations' commands, for /rp list.
 function rp.listLine()
   local keys = {}
-  for _, s in ipairs(rp.list()) do keys[#keys + 1] = s.key end
+  for _, s in ipairs(rp.all()) do keys[#keys + 1] = s.key end
   if #keys == 0 then return "no RP lines here yet: /rp edit to write your own." end
   return "RP lines: " .. table.concat(keys, ", ") .. ". /rp <one> says a random line, /rp <one> <n> its nth."
 end

@@ -409,7 +409,8 @@ function R.removeSituation(db, who, key)
 end
 
 -- The built-in situations who's own copy lacks (one added since the copy was made, as Grats, or one deleted), in the
--- built-in order: { key, label }. None while the set isn't edited (the built-in set has them all).
+-- built-in order: { key, label }. None while the set isn't edited (the built-in set has them all). Not an extra: those
+-- come in with Wheel spells (R.addExtras).
 function R.missing(db, who)
   local own = R.store(db).sets[R.setKey(who)]
   if type(own) ~= "table" then return {} end
@@ -417,9 +418,43 @@ function R.missing(db, who)
   for _, s in ipairs(own) do if type(s) == "table" and s.key then have[s.key] = true end end
   local out = {}
   for _, s in ipairs(R.builtin(who)) do
-    if not have[s.key] then out[#out + 1] = { key = s.key, label = s.label } end
+    if not have[s.key] and not s.extra then out[#out + 1] = { key = s.key, label = s.label } end
   end
   return out
+end
+
+-- The built-in extras (a slice, or a ring's spell) who's own copy lacks, put in as shipped (off the wheel until
+-- they're picked: R.onWheel): an extra slice after the nearest built-in one before it that the copy has, a ring's after
+-- its nearest one. A set not edited has them all. Returns how many went in.
+function R.addExtras(db, who)
+  local own = R.store(db).sets[R.setKey(who)]
+  if type(own) ~= "table" then return 0 end
+  local n = 0
+  local built = R.builtin(who)
+  for i, s in ipairs(built) do
+    local mine
+    for _, o in ipairs(own) do if o.key == s.key then mine = o break end end
+    if not mine and s.extra then
+      if R.addBuiltin(db, who, s.key) then n = n + 1 end
+    elseif mine and type(mine.flyout) == "table" and type(s.flyout) == "table" then
+      for j, f in ipairs(s.flyout) do
+        local has = false
+        for _, g in ipairs(mine.flyout) do if g.key == f.key then has = true break end end
+        if not has and f.extra then
+          local pos = 1
+          for k = j - 1, 1, -1 do
+            for at, g in ipairs(mine.flyout) do
+              if g.key == s.flyout[k].key then pos = at + 1 break end
+            end
+            if pos > 1 then break end
+          end
+          table.insert(mine.flyout, pos, f)
+          n = n + 1
+        end
+      end
+    end
+  end
+  return n
 end
 
 -- A built-in situation put into who's own copy as shipped (its lines, picture and spell), after the nearest built-in
@@ -508,6 +543,58 @@ function R.actionFor(sit, rng, target)
   end
   if #pool == 0 then return nil end
   return pool[roll(rng, #pool)]
+end
+
+-- ------------------------------------------------------------ the wheel's spells --
+-- Each character picks which of its class's spells the pie and the wheel hold (the Director, 18 Dec: "let's allow
+-- people to add / remove their spells from the pie in our options"; RpWheelSpells.lua is the panel). The pick is a
+-- table, FantasyForceCharDB.rpOff, by R.wheelKey: true, off the wheel; false, an extra put on it; nothing, as it comes.
+-- A spell taken off keeps its lines and comes back as it was. An extra (RpClasses' extra = true: a spell left off the
+-- pie for room) is off until it's put on.
+
+-- A spell's key in the pick: a slice's or a ring's own ("water", "portal"); a ring's spell after its ring's
+-- ("portal/undercity", as its rest: R.restKey).
+function R.wheelKey(ring, spell)
+  if type(ring) == "table" then ring = ring.key end
+  if type(spell) == "table" then spell = spell.key end
+  return spell and (tostring(ring) .. "/" .. tostring(spell)) or tostring(ring)
+end
+
+-- Whether one is on the wheel by the pick (off): true there, off; false, on; else on, unless it's an extra.
+function R.onWheelNow(off, key, extra)
+  local v = type(off) == "table" and off[key] or nil
+  if v == nil then return not extra end
+  return v == false
+end
+
+-- The situations the wheel holds (list: who's set, in order; off: the pick): one taken off gone, a ring holding only its
+-- spells still on (none left: gone; one left: still a ring), an extra only once put on. A situation left whole is the
+-- same table; a ring thinned is a copy of it (the set itself is never changed).
+function R.onWheel(list, off)
+  local out = {}
+  for _, s in ipairs(type(list) == "table" and list or {}) do
+    if type(s) == "table" and R.onWheelNow(off, R.wheelKey(s), s.extra) then
+      if type(s.flyout) == "table" and #s.flyout > 0 then
+        local kept, thinned = {}, false
+        for _, f in ipairs(s.flyout) do
+          if R.onWheelNow(off, R.wheelKey(s, f), f.extra) then kept[#kept + 1] = f else thinned = true end
+        end
+        if #kept > 0 then
+          if thinned then
+            local copy = {}
+            for k, v in pairs(s) do copy[k] = v end
+            copy.flyout = kept
+            out[#out + 1] = copy
+          else
+            out[#out + 1] = s
+          end
+        end
+      else
+        out[#out + 1] = s
+      end
+    end
+  end
+  return out
 end
 
 -- ------------------------------------------------------------------ the rest --
