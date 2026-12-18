@@ -3094,6 +3094,8 @@ local function drawStatBar(s, r, i, b, y, row)
   local inner = num(try(bf.GetWidth, bf), s.w - P.nameX - P.pad)
   local c = b.color
   bf:set(b.value / b.max, c)
+  -- no words on it: the stat's own colour, not deepened as the shared bar deepens one for its words
+  bf.fill:SetVertexColor(c[1], c[2], c[3], 1)
   local xf = math.min(1, (b.value + b.extra) / b.max)
   if b.extra > 0 then
     local k = B.lighter

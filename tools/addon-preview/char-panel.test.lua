@@ -1397,14 +1397,14 @@ do
   bar._scripts.OnLeave(bar)
   check(math.abs(bl - (sl + P.nameX)) < 1 and math.abs(bl + bw - (sl + s.w - P.pad)) < 1 and bh <= 8,
     string.format("slim, across the row: %.0f to %.0f, %.0f high", bl - sl, bl + bw - sl, bh))
-  -- the page's one bar (C.statusBar, the game's skill-bar art), filled to 11 of its 19 in Hit's colour (as the shared
-  -- bar colours it); Arcane Focus's 5 a lighter fill past it, under it
+  -- the page's one bar (C.statusBar, the game's skill-bar art), filled to 11 of its 19 in Hit's own colour (no words on
+  -- it to deepen it for); Arcane Focus's 5 a lighter fill past it, under it
   check(bar.fill._texture == MC.BAR.fill and bar.frame and bar.frame[1]._texture == MC.BAR.frame, "the page's one bar")
   local b = MC.stats("MAGE", "caster").best[1].bars[1]
   local fl, _, fw = FakeGame.rect(M, bar.fill)
   check(math.abs(fl - bl) < 0.5 and math.abs(fw - bw * 11 / b.max) < 1.5, string.format("filled to 11%%: %.1f of %.1f", fw, bw))
   local c = D.STAT_COLORS.hit
-  local fc = MC.barColour(c)
+  local fc = c
   check(bar.fill._vertex[1] == fc[1] and bar.fill._vertex[2] == fc[2] and bar.fill._vertex[3] == fc[3], "in Hit's colour")
   local x = bar.extraFill
   local xl, _, xw = FakeGame.rect(M, x)
