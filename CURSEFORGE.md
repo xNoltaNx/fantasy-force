@@ -18,7 +18,8 @@ Every command is at the bottom of this page, and in game with `/ff help`.
 
 ### 🏦 Guild bank, from anywhere
 Forever has no guild bank, so most guilds keep a **bank alt**. An officer presses **Set bank alt** on that character (or types `/ff bankalt`), confirms, and its bags and bank are shared with the whole guild. It works on an officer's alt too, so the bank alt needn't be an officer itself.
-- Any guildmate can browse the bank at any time, even when the bank alt is offline. Items are sorted into categories (Consumables, Trade Goods, Armor, Weapons, Recipes...) and can be sorted by name, rarity, level or count, or shown as a grid of bag slots.
+- Any guildmate can browse the bank at any time, even when the bank alt is offline. Items are grouped in one logical order, so the bank is easy to read: trade goods by profession (herbs, metal and stone, cloth, leather, enchanting, cooking, elemental), consumables by kind (flasks, elixirs, potions, food and drink, bandages, stones and oils, scrolls), weapons and then armour by slot, recipes by profession, bags, quest items and keys, other, and grey junk last. Within a group they sort by name, rarity, level or count, or show as a grid of bag slots.
+- **Sort** keeps the bank alt's real bags and bank in that same order, so the window and the bags match: a broom beside the bags and bank windows (and on the Bank tab, or `/ff sort`) moves things into place one at a time, stacking partial stacks together and filling herb, enchanting and other special bags with what fits them first. Never in combat; it stops cleanly if you pick something up or close the bank. Tick **Sort the bank when I open it** in Options to have it sort itself each time the bank alt opens the bank.
 - Each item shows how many there are, where they are (Bags 12, Bank 38) and what changed since the last scan ("+20 since 2 days ago").
 - **Ask** on any item asks the bank alt for it by mail: say how many, and it's waiting at their next mailbox visit, ready to send with one click, even if they were offline when you asked.
 - The **Mine** view adds up the bags and banks of every character on your account, so you can see which alt holds your Thorium Bars without logging in to each one. Mine is private and is never shared.
@@ -188,6 +189,7 @@ Type `/ff help` to see these in game. `<name>` and `<item>` are yours to fill in
 |---|---|
 | `/ff main` | Make this character your main |
 | `/ff bankalt` | Make this character the guild bank alt, or stop (officers; it asks first) |
+| `/ff sort` | On the bank alt: sort your bags, and your bank while it's open, into the guild bank's order |
 | `/ff tags off` or `on` | Hide or show mains in guild chat |
 | `/ff minimap off` or `on` | Hide or show the minimap button |
 | `/ff loot rare` or `epic` | The lowest quality of raid loot to record |

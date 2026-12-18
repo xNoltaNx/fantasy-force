@@ -85,7 +85,7 @@ local MADE_CONSUMABLE = { Cooking = "food", ["First Aid"] = "bandages", Blacksmi
 BS.TRADE_WORDS = { { "^Elemental ", "elemental" }, { "^Essence of ", "elemental" }, { "^Heart of ", "elemental" },
   { "^Breath of ", "elemental" }, { "^Globe of ", "elemental" }, { "^Living Essence", "elemental" }, { " Core$", "elemental" },
   { " Dust$", "enchanting" }, { " Essence$", "enchanting" }, { " Shard$", "enchanting" }, { "^Nexus Crystal", "enchanting" },
-  { " Cloth$", "cloth" }, { "^Bolt of ", "cloth" }, { " Leather$", "leather" }, { " Hide$", "leather" },
+  { "[Cc]loth$", "cloth" }, { "^Bolt of ", "cloth" }, { " Leather$", "leather" }, { " Hide$", "leather" },
   { " Bar$", "metal" }, { " Ore$", "metal" }, { " Stone$", "metal" } }
 BS.CONSUMABLE_WORDS = { { "^Flask of ", "flasks" }, { "Elixir", "elixirs" }, { "Potion", "potions" },
   { "Bandage", "bandages" }, { "Sharpening Stone", "stones" }, { "Weightstone", "stones" }, { " Oil$", "stones" },
@@ -630,10 +630,13 @@ end
 BS.OPEN_DELAY = 0.5 -- the bank's things arrive a moment after it opens
 
 -- ----------------------------------------------------------------- buttons --
--- Sort is the game's clean-up broom, an icon with a tooltip: on the Bank tab (bankWindow.make puts it at the right of
--- the search row), and beside the game's bag and bank windows while they're open: our own frames on UIParent, placed
--- by reading where those windows are (their left, right and top), nothing written to them. Each shows its line beside
--- it: how far it's got, then the result, for a few seconds. Only on the bank alt.
+-- Sort is the game's own clean-up button (its bag window's BagItemAutoSortButton: the broom atlas, pressed and
+-- highlighted as that one is; the broom icon where the game has no such atlas), with a tooltip: on the Bank tab
+-- (bankWindow.make puts it at the right of the search row), and beside the game's bag and bank windows while they're
+-- open: our own frames on UIParent, placed by reading where those windows are (their left, right and top), nothing
+-- written to them. Each shows its line beside it: how far it's got, then the result, for a few seconds. Only on the
+-- bank alt.
+BS.ATLAS, BS.ATLAS_DOWN = "bags-button-autosort-up", "bags-button-autosort-down"
 BS.ICON, BS.SHOW_FOR = "Interface\\Icons\\INV_Pet_Broom", 6
 local ui = ns.ff.ui
 
@@ -652,18 +655,32 @@ local function tipText()
   return "Puts your bags in the guild bank's order (and your bank too, while it's open)."
 end
 
-function BS.makeButton(parent, size, name)
-  return ui.iconButton(parent, BS.ICON, size, "Sort", tipText, function()
+-- A Sort button, w by h (the game's is 28 by 26).
+function BS.makeButton(parent, w, h, name)
+  local b = ui.iconButton(parent, BS.ICON, h, "Sort", tipText, function()
     local ok, why = BS.start("button")
     if not ok and not BS.run then say(why) end
   end, name)
+  if not b then return nil end
+  local atlas = type(C_Texture) == "table" and try(C_Texture.GetAtlasInfo, BS.ATLAS)
+  if atlas then
+    b:SetSize(w, h)
+    b.icon:SetAtlas(BS.ATLAS)
+    b.hl:ClearAllPoints()
+    b.hl:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.hl:SetSize(w * 24 / 28, h * 23 / 26)
+    b.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    b:SetScript("OnMouseDown", function(self) self.icon:SetAtlas(BS.ATLAS_DOWN) end)
+    b:SetScript("OnMouseUp", function(self) self.icon:SetAtlas(BS.ATLAS) end)
+  end
+  return b
 end
 
 local sides = {}
 local function sideButton(which)
   local b = sides[which]
   if b or not UIParent then return b end
-  b = BS.makeButton(UIParent, 24, "FantasyForceSort" .. which)
+  b = BS.makeButton(UIParent, 28, 26, "FantasyForceSort" .. which)
   if not b then return nil end
   try(b.SetFrameStrata, b, "HIGH")
   b.line = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

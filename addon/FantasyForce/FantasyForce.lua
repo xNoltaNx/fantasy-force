@@ -4303,8 +4303,8 @@ function bankWindow.make(w, host)
   ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 378)
   -- the bank alt's Sort, at the right of the search row (BankSort.lua)
   if ns.bankSort then
-    w.sortButton = ns.bankSort.makeButton(host, 20)
-    if w.sortButton then w.sortButton:SetPoint("TOPLEFT", host, "TOPLEFT", 484, -4) end
+    w.sortButton = ns.bankSort.makeButton(host, 24, 22)
+    if w.sortButton then w.sortButton:SetPoint("TOPLEFT", host, "TOPLEFT", 482, -3) end
   end
 end
 
@@ -6261,7 +6261,7 @@ local COMMANDS = {
   { "/ff main", "Make this character your main" },
   { "/ff tags off | on", "Mains in guild chat" },
   { "/ff bankalt", "This character is the bank alt, or not (officers; it asks first)" },
-  { "/ff sort", "The bank alt's bags, and bank while it's open, into the guild bank's order" },
+  { "/ff sort", "Bank alt: sort bags, and bank while it's open" },
   { "/ff loot rare | epic", "Raid loot to record" },
   { "/ff minimap off | on", "Minimap button" },
   { "/ff scale", "The window back to its usual size (the corner grip scales it)" },

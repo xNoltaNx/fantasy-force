@@ -66,7 +66,9 @@ FakeGame.QUALITY_COLORS = {
 FakeGame.ATLASES = { ["recipetoast-bg"] = { 312, 89 },
   ["ui-questtracker-primary-objective-header"] = { 266, 32 }, ["UI-QuestTracker-Secondary-Objective-Header"] = { 266, 26 },
   ["ui-questtrackerbutton-secondary-collapse"] = { 16, 16 }, ["ui-questtrackerbutton-secondary-expand"] = { 16, 16 },
-  ["ui-questtrackerbutton-yellow-highlight"] = { 16, 16 }, ["ui-questtracker-tracker-check"] = { 18, 18 } }
+  ["ui-questtrackerbutton-yellow-highlight"] = { 16, 16 }, ["ui-questtracker-tracker-check"] = { 18, 18 },
+  -- the bag window's clean-up button (BagItemAutoSortButton), up and pressed
+  ["bags-button-autosort-up"] = { 28, 26 }, ["bags-button-autosort-down"] = { 28, 26 } }
 local FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall", "GameFontHighlightSmall",
   "GameFontDisableSmall", "GameFontNormalLarge", "GameFontHighlightLarge", "GameFontDisable", "ChatFontNormal",
   "NumberFontNormal", "NumberFontNormalSmall", "ObjectiveTrackerLineFont", "ObjectiveTrackerHeaderFont" }

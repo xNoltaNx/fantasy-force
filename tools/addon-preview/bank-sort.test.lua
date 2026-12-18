@@ -167,6 +167,10 @@ for _, x in ipairs(messy) do check(not BS.less(x, x), "nothing sorts before itse
 -- a group's rank says where it goes
 check(BS.groupOf(13463).rank < BS.groupOf(13446).rank and BS.groupOf(13446).rank < BS.groupOf(12640).rank
   and BS.groupOf(12640).rank < BS.groupOf(3300, 0).rank, "herbs, then potions, then gear, junk last")
+-- an item the game can't say yet goes by its name: any cloth (Runecloth, Felcloth, Mageweave Cloth) is cloth
+for i, n in ipairs({ "Runecloth", "Felcloth", "Mageweave Cloth" }) do
+  check(BS.groupOf(990000 + i, 1, n).label == "Cloth", n .. " by its name: " .. BS.groupOf(990000 + i, 1, n).label)
+end
 
 print("bank-sort: the order ok")
 
@@ -486,9 +490,9 @@ check(O.env.FantasyForceCharDB.sortOnOpen == true, "kept per character")
 print("bank-sort: the option ok")
 
 -- -------------------------------------------------------------- the buttons --
--- Sort is an icon (the game's clean-up broom) with a tooltip: beside the game's bags and bank windows while they're
--- open (our own frames, placed by reading where those windows are: nothing written to them), and on the Bank tab.
--- Only on the bank alt.
+-- Sort looks like the game's own clean-up button (the bag window's broom, 28 by 26), with a tooltip: beside the game's
+-- bags and bank windows while they're open (our own frames, placed by reading where those windows are: nothing
+-- written to them), and on the Bank tab. Only on the bank alt.
 O.closeBank()
 BS.setSortsOnOpen(false)
 run(5)
@@ -500,7 +504,18 @@ local sb, top = side(O, "Bags"), O.env.ContainerFrame2
 check(shown(sb) and shown(top), "opening the bags shows Sort beside them")
 check(sb:GetRight() <= top:GetLeft() and sb:GetRight() >= top:GetLeft() - 8 and sb:GetTop() <= top:GetTop()
   and sb:GetTop() >= top:GetTop() - 40, "just left of the topmost bag window, at its top")
-check(sb:GetParent() ~= top and sb.icon and sb.icon._texture == "Interface\\Icons\\INV_Pet_Broom", "our own frame, the broom")
+check(sb:GetParent() ~= top and sb.icon and sb.icon._atlas == "bags-button-autosort-up", "our own frame, the game's broom")
+check(sb:GetWidth() == 28 and sb:GetHeight() == 26, "at the game's size")
+sb._scripts.OnMouseDown(sb)
+check(sb.icon._atlas == "bags-button-autosort-down", "pressed as the game's is")
+sb._scripts.OnMouseUp(sb)
+check(sb.icon._atlas == "bags-button-autosort-up", "and back up")
+-- a client without that atlas gets the broom icon
+O.opts.noAtlases = { ["bags-button-autosort-up"] = true }
+local plain = BS.makeButton(O.env.UIParent, 28, 26)
+check(plain.icon._texture == "Interface\\Icons\\INV_Pet_Broom" and not plain.icon._atlas, "without it, the broom icon")
+plain:Hide()
+O.opts.noAtlases = nil
 O.closeBags()
 check(not shown(sb), "closing the bags hides it")
 -- the bank's, right of the bank window at its top; clicking it sorts
@@ -543,7 +558,7 @@ messy()
 O.slash("bank")
 local ov = O.ns.ff.panel.views.Bank
 O.ns.ff.ui.render(ov)
-check(shown(ov.sortButton) and ov.sortButton.icon._texture == "Interface\\Icons\\INV_Pet_Broom", "the Bank tab has Sort")
+check(shown(ov.sortButton) and ov.sortButton.icon._atlas == "bags-button-autosort-up", "the Bank tab has Sort")
 check(ov.sortButton:GetLeft() > ov.groupsBox:GetLeft(), "right of Groups")
 O.moves = 0
 FakeGame.click(O, ov.sortButton)
