@@ -138,6 +138,8 @@ function P.release(d)
   if d.ring then return ns.rpPieRing.released() end
   if not (d.slice or d.tap) then return wheel.close() end
   wheel.letGo()
+  -- a buff nobody needs (RpBuffs.lua): nothing cast, no line, one line on why, the pie open to try another
+  if d.pick and d.pick.why then return print_(d.pick.why) end
   if d.slice then wheel.click(d.slice, "LeftButton", d.cast) end
 end
 

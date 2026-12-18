@@ -55,10 +55,40 @@ function B.auras(unit)
   return out
 end
 
--- What the game says of a unit for this buff: { unit, name, class, left (seconds of it left; nil: missing) }, or nil
--- for nobody to buff there (no player, an enemy).
-function B.read(unit, spec)
+-- Whether you may help the unit (never an enemy): the game's UnitCanAssist, else not one you can attack.
+function B.friend(unit)
+  if type(UnitCanAssist) == "function" then return try(UnitCanAssist, "player", unit) and true or false end
+  return not try(UnitCanAttack, "player", unit)
+end
+
+-- Whether the unit is in the spell's range: the game's spell range, else a group member's 40 yards (UnitInRange);
+-- when the game can't say, it's tried.
+function B.inRange(unit, spell)
+  if unit == "player" then return true end
+  local r
+  if type(C_Spell) == "table" and C_Spell.IsSpellInRange then r = try(C_Spell.IsSpellInRange, spell, unit) end
+  if r == nil and type(IsSpellInRange) == "function" then
+    local v = try(IsSpellInRange, spell, unit)
+    if v ~= nil then r = v == 1 or v == true end
+  end
+  if r ~= nil then return r and true or false end
+  local yes, checked = try(UnitInRange, unit)
+  if checked then return yes and true or false end
+  return true
+end
+
+-- Whether the game says yes, or has no such call.
+local function yes(fn, ...)
+  if type(fn) ~= "function" then return true end
+  return try(fn, ...) and true or false
+end
+
+-- What the game says of a unit for this buff: { unit, name, class, dead, left (seconds of it left; nil: missing),
+-- reach (alive, or dead for a resurrection; connected, visible and in range) }, or nil for nobody to buff there (no
+-- player, an enemy).
+function B.read(unit, spec, spell)
   if not try(UnitExists, unit) or not try(UnitIsPlayer, unit) then return nil end
+  if unit ~= "player" and not B.friend(unit) then return nil end
   local name = str((try(UnitName, unit)))
   if name == "" then return nil end
   local _, class = try(UnitClass, unit)
@@ -70,7 +100,10 @@ function B.read(unit, spec)
       if not left or l > left then left = l end
     end
   end
-  return { unit = unit, name = name, class = str(class), left = left }
+  local dead = try(UnitIsDeadOrGhost, unit) and true or false
+  local reach = dead == (spec.dead and true or false) and (unit == "player" or (yes(UnitIsConnected, unit)
+    and yes(UnitIsVisible, unit) and B.inRange(unit, spell)))
+  return { unit = unit, name = name, class = str(class), dead = dead, left = left, reach = reach }
 end
 
 -- Whether r's class takes it: mana users only, or only the others, or anyone.
@@ -82,20 +115,46 @@ end
 
 -- ------------------------------------------------------------------ the pick --
 
--- What a press of e casts now: { spell, unit, name (nil: you), line (the macro line) }; nil when e isn't a smart one.
-function B.pick(e)
-  local spec, spell = B.spec(e)
-  if not spec then return nil end
-  local seen = {}
+-- REFRESH: with everyone buffed, the one with least left gets it again under this (seconds).
+B.REFRESH = 300
+
+-- Those it may go on, in order, once each: { r ... } (B.read's) whose class takes it, in reach; and whether any who
+-- lack it are out of reach.
+function B.candidates(spec, spell)
+  local out, seen, away = {}, {}, false
   for _, unit in ipairs(B.units()) do
-    local r = B.read(unit, spec)
+    local r = B.read(unit, spec, spell)
     if r and not seen[r.name] then
       seen[r.name] = true
-      if not r.left and B.fits(spec, r) then
-        return { spell = spell, unit = unit, name = unit ~= "player" and r.name or nil,
-          line = "/cast [@" .. unit .. (unit == "player" and "" or ",help,nodead") .. "] " .. spell }
+      if B.fits(spec, r) then
+        if r.reach then out[#out + 1] = r elseif not r.left then away = true end
       end
     end
   end
-  return nil
+  return out, away
+end
+
+-- The pick going on r.
+local function on(spell, r)
+  local unit = r.unit
+  return { spell = spell, unit = unit, name = unit ~= "player" and r.name or nil,
+    line = "/cast [@" .. unit .. (unit == "player" and "" or ",help,nodead") .. "] " .. spell }
+end
+
+-- What a press of e casts now: { spell, unit, name (nil: you), line (the macro line) }, or { why } (the one line to
+-- say when nobody needs it); nil when e isn't a smart one. The first missing it; else the one with least left, under
+-- REFRESH; else nothing.
+function B.pick(e)
+  local spec, spell = B.spec(e)
+  if not spec then return nil end
+  local list, away = B.candidates(spec, spell)
+  for _, r in ipairs(list) do
+    if not r.left then return on(spell, r) end
+  end
+  local least
+  for _, r in ipairs(list) do
+    if r.left < B.REFRESH and (not least or r.left < least.left) then least = r end
+  end
+  if least then return on(spell, least) end
+  return { spell = spell, why = "Everyone " .. (away and "in reach " or "") .. "has " .. spell .. "." }
 end

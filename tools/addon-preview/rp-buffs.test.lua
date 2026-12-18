@@ -109,6 +109,11 @@ local function flick(c, key)
   tick(c, 0.3)
   return got
 end
+-- Who this press of the pie's key slice cast on (nil: no cast), and what the release did.
+local function buffed(c, key)
+  local got = flick(c, key)
+  return got.cast and castOn(c) or nil, got
+end
 
 local MAGE = { ["Arcane Intellect"] = true, ["Conjure Water"] = true }
 
@@ -125,4 +130,71 @@ do
   check(castOn(Z) == "Sylvi", "on Sylvi, the priest who needs it, not the warrior nor you: " .. tostring(castOn(Z)))
   check(got.said, "and says its line")
   check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
+end
+
+-- -------------------------------------------------- target, you, the group --
+-- Your friendly target first when it needs it, then you, then the party; one press buffs one, the next finds the next.
+-- Never an enemy, nor anyone not a player.
+do
+  local group = { members = { { name = "Thrall", class = "SHAMAN" }, { name = "Sylvi", class = "PRIEST" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group })
+  Z.targetName = "Sylvi"
+  local who = buffed(Z, "intellect")
+  check(who == "Sylvi", "your target first, though Thrall comes before her in the party: " .. tostring(who))
+  who = buffed(Z, "intellect")
+  check(who == "Zuljin", "she has it: you next: " .. tostring(who))
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "you have it: the party: " .. tostring(who))
+
+  group.members[1].auras = {}
+  Z.targetName, Z.targetHostile, Z.targetClass = "Brightblade", true, "MAGE"
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "an enemy mage targeted: never on them: " .. tostring(who))
+  group.members[1].auras = {}
+  Z.targetHostile, Z.targetNpc = nil, true
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "a friendly creature targeted: not a player, never on it: " .. tostring(who))
+  Z.targetName, Z.targetNpc, Z.targetClass = nil, nil, nil
+end
+
+-- --------------------------------------------------------- everyone has it --
+-- Everyone who takes it has it: the one with least left, if under 5 minutes; else nothing cast, no line, one short
+-- line on why.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" },
+    { name = "Sylvi", class = "PRIEST", auras = { ["Arcane Intellect"] = 1700 } } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local who, got = buffed(Z, "intellect")
+  check(not who and not got.cast, "everyone has it (the warrior doesn't take it): nothing cast")
+  check(not got.said, "and no line")
+  check(printed(Z, "Everyone has Arcane Intellect.", got.chat + 1), "one line says why")
+  group.members[2].auras["Arcane Intellect"] = 200
+  Z.auras["Arcane Intellect"] = 250
+  who = buffed(Z, "intellect")
+  check(who == "Sylvi", "under 5 minutes left: the one with least, refreshed: " .. tostring(who))
+  who = buffed(Z, "intellect")
+  check(who == "Zuljin", "then the next least: " .. tostring(who))
+  -- a buff with no end (an aura that never runs out) is had
+  group.members[1].auras = {}
+  Z.auras["Arcane Intellect"], group.members[2].auras["Arcane Intellect"] = 0, 0
+  who, got = buffed(Z, "intellect")
+  check(not who and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1), "one that never ends counts as had")
+end
+
+-- ------------------------------------------------------------- out of reach --
+-- Only the alive, connected, visible and in range: those missing it out of reach are passed by, and the line says so.
+do
+  local group = { members = { { name = "Vol", class = "MAGE", dead = true }, { name = "Sen", class = "PRIEST", offline = true },
+    { name = "Rok", class = "SHAMAN", far = true }, { name = "Sylvi", class = "PRIEST", hidden = true } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local who, got = buffed(Z, "intellect")
+  check(not who, "the dead, the offline, the far and the unseen: no cast: " .. tostring(who))
+  check(printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1), "and the line says in reach")
+  for _, step in ipairs({ { 4, "hidden", "Sylvi" }, { 3, "far", "Rok" }, { 2, "offline", "Sen" }, { 1, "dead", "Vol" } }) do
+    group.members[step[1]][step[2]] = nil
+    who = buffed(Z, "intellect")
+    check(who == step[3], "no longer " .. step[2] .. ": " .. step[3] .. " gets it: " .. tostring(who))
+  end
+  who, got = buffed(Z, "intellect")
+  check(not who and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1), "then everyone has it")
 end
