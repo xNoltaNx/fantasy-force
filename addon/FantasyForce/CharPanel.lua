@@ -1242,8 +1242,7 @@ function C.makeHero(page)
   C.viewButton = ui.iconButton(rim, "Interface\\Icons\\Spell_Holy_MindVision", 26, "Hero View", function()
     if try(InCombatLockdown) then return "Not in a fight." end
     return "See your character in the world, in the game's own light: the interface hides and the camera turns to you. "
-      .. "A click, Escape, moving or a fight brings everything back as it was.\n"
-      .. "It uses camera view 5, replacing any view you saved there."
+      .. "A click, Escape, moving or a fight brings everything back as it was."
   end, function() C.heroView(true) end)
   if C.viewButton then C.viewButton:SetPoint("TOPRIGHT", rim, "TOPRIGHT", -10, -42) end
   -- the backdrop, for a race with more than one place (C.drawHero shows it): a click goes to the next
@@ -3468,17 +3467,22 @@ if C.watch then
   end
   local TALENTS = { TRAIT_CONFIG_UPDATED = true, ACTIVE_TALENT_GROUP_CHANGED = true, PLAYER_TALENT_UPDATE = true,
     CHARACTER_POINTS_CHANGED = true }
-  pcall(C.watch.RegisterEvent, C.watch, "PLAYER_LOGIN") -- a Hero View a /reload cut short (C.heroMark)
+  pcall(C.watch.RegisterEvent, C.watch, "PLAYER_ENTERING_WORLD") -- a Hero View a /reload cut short (C.heroMark)
   pcall(C.watch.RegisterEvent, C.watch, "GLOBAL_MOUSE_DOWN") -- a click elsewhere closes a kept tip or the picker
-  C.watch:SetScript("OnEvent", function(_, event, unit)
+  C.watch:SetScript("OnEvent", function(_, event, unit, second)
     if event == "GLOBAL_MOUSE_DOWN" then
       if C.frame and C.frame:IsVisible() then pcall(C.clickedAnywhere) end
       return
     end
-    if event == "PLAYER_LOGIN" then
-      local alpha = type(FantasyForceCharDB) == "table" and tonumber(FantasyForceCharDB.heroView)
-      if alpha and not (C.hv and C.hv.on) then
-        C.hv = { on = true, alpha = alpha }
+    if event == "PLAYER_ENTERING_WORLD" then
+      -- (isInitialLogin, isReloadingUi): after a /reload the camera is as Hero View left it, so it's put back; a
+      -- fresh login starts it afresh, so the mark is only cleared (an older build's mark: the alpha alone)
+      local mark = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.heroView
+      if mark and not (C.hv and C.hv.on) then
+        local m = type(mark) == "table" and mark or { alpha = tonumber(mark) }
+        local reload = second and true or false
+        C.hv = { on = true, alpha = tonumber(m.alpha) or 1, turned = reload and num(m.turned, 0) or 0,
+          zoom = reload and tonumber(m.zoom) or nil, zoomTo = reload and tonumber(m.zoomTo) or nil }
         pcall(C.heroView, false)
       end
       return
@@ -3490,7 +3494,7 @@ if C.watch then
     -- the talents changed: their ranks read again, out of a fight (C.talentRank)
     if TALENTS[event] then C.ranksStale = true end
     if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_STARTED_MOVING" then
-      pcall(C.heroView, false)
+      pcall(C.heroView, false, event == "PLAYER_STARTED_MOVING")
       if event == "PLAYER_STARTED_MOVING" then return end
     end
     if (event == "UNIT_INVENTORY_CHANGED" or event == "UNIT_STATS" or event == "UNIT_AURA" or event == "UNIT_MODEL_CHANGED")
@@ -3535,17 +3539,23 @@ end
 -- Your character in the world, in the game's own light: the interface dimmed away (UIParent:SetAlpha(0), the one call
 -- on anything of the game's, and its alpha put back after; never UIParent:Hide or :Show, which would run every game
 -- frame's OnHide and OnShow from our code, tainted, and leave the game's own buttons blocked), the camera turned to
--- face you, brought in to show you whole and turning slowly round you, and the picked animation's emote. The camera
--- is put back exactly from a saved view (C.VIEW, the game's view 5, whatever the player kept there replaced), the
--- game blending it back. A click anywhere, Escape, moving, a fight starting (PLAYER_REGEN_DISABLED, before the game's
--- lockdown), closing the page, or 40 seconds ends it; a /reload or logout mid-view, at the next login. Out of a
--- fight only.
+-- face you, brought in to show you whole and turning slowly round you, and the picked animation's emote. A click
+-- anywhere, Escape, moving, a fight starting (PLAYER_REGEN_DISABLED, before the game's lockdown), closing the page, or
+-- 40 seconds ends it; a /reload mid-view, as you come back in. Out of a fight only.
+-- The camera is put back by undoing exactly what Hero View did, and nothing else: the turn turned back (the short way
+-- round), eased over C.TURN_BACK seconds standing still or at once while you move, and the zoom back where it was. No
+-- saved view is read or written (the Director, 17 Dec, build 12: "something seems to have broken my character forward
+-- direction whne i hold right mouse / walk forward to reset camera behind me", "its like sligthly off to the side",
+-- "reload fixed it": it saved the camera in the game's view 5 and set it back from there, which left the game in view
+-- 5, bringing the camera back as you walked to that view's turn, a little off behind if it was when Hero View started,
+-- and wrote over the player's own view 5). After it nothing runs or stays set: the catcher hidden (its frames stop),
+-- its keys given back, the turn-back's frame hidden once done, hv.on and hv.turned reset.
 -- The turn (the Director, 17 Dec: "the camera rotation is really slow and not great"): the game's camera turned by us
 -- each frame (FlipCameraYaw, by the time passed, so it's as smooth at any frame rate), never a cut or the game's
 -- MoveView spin (it crawled at 9 degrees a second). 180 degrees in C.TURN seconds, eased in from still, running on
 -- into the orbit at its speed, C.ORBIT degrees a second (a full turn in 24 s): one motion, no stop between.
-C.VIEW, C.VIEW_DIST, C.VIEW_MAX = 5, 8, 40
-C.TURN, C.ORBIT = 0.8, 15
+C.VIEW_DIST, C.VIEW_MAX = 8, 40
+C.TURN, C.ORBIT, C.TURN_BACK = 0.8, 15, 0.3
 
 -- Degrees turned t seconds in: a cubic from still to C.ORBIT a second over the turn (its speed peaks at about 330
 -- degrees a second, halfway), then the orbit.
@@ -3556,28 +3566,73 @@ function C.heroTurnAt(t)
   return 180 * (3 * u * u - 2 * u * u * u) + C.ORBIT * C.TURN * (u * u * u - u * u)
 end
 
--- While Hero View is on, the per-character file says so (FantasyForceCharDB.heroView: the interface's alpha before),
--- so a /reload or logout mid-view ends it at the next login: the game builds its interface again, but keeps its
--- camera turned, close and turning.
-function C.heroMark(alpha)
+-- While Hero View is on, the per-character file says so (FantasyForceCharDB.heroView = { alpha: the interface's
+-- before, zoom: the camera's before, zoomTo: where Hero View took it, turned: the degrees turned so far, kept each
+-- frame }), so a /reload mid-view ends it as you come back in (PLAYER_ENTERING_WORLD): the game builds its interface
+-- again but keeps its camera turned and close, so it's turned and zoomed back. A fresh login starts the camera afresh
+-- behind you: the mark is only cleared. nil: none.
+function C.heroMark(hv)
   if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
-  FantasyForceCharDB.heroView = alpha
+  FantasyForceCharDB.heroView = hv and { alpha = hv.alpha, zoom = hv.zoom, zoomTo = hv.zoomTo, turned = 0 } or nil
+  return FantasyForceCharDB.heroView
 end
 
-function C.heroView(on)
+-- The camera back as Hero View found it: the degrees it turned turned back (the short way round) and the zoom back
+-- (the inverse of Hero View's own zoom, so to the very zoom it found). now (you're moving: the game's follow has the
+-- camera then): at once; else eased over C.TURN_BACK seconds on a frame of ours (hv.back, no parent, so it runs while
+-- the interface comes back), which hides itself when done. hv.turned is 0 after.
+function C.heroCameraBack(hv, now)
+  local r = num(hv.turned, 0) % 360
+  local back = r > 180 and (360 - r) or -r
+  hv.turned = 0
+  local out = hv.zoom and hv.zoomTo and (hv.zoom - hv.zoomTo)
+  hv.zoom, hv.zoomTo = nil, nil
+  if out and out > 0 then pcall(CameraZoomOut, out) elseif out and out < 0 then pcall(CameraZoomIn, -out) end
+  if math.abs(back) < 1e-9 then return end
+  if now then pcall(FlipCameraYaw, back) return end
+  if not hv.back then
+    local f = x.newFrame("Frame", nil, nil)
+    if not f then pcall(FlipCameraYaw, back) return end
+    f:SetScript("OnUpdate", function(self, elapsed)
+      self.t = self.t + num(elapsed, 0)
+      -- moving now: the rest at once
+      local u = num(try(GetUnitSpeed, "player"), 0) > 0 and 1 or math.min(1, self.t / C.TURN_BACK)
+      local at = self.total * u * u * (3 - 2 * u)
+      if at ~= self.done then pcall(FlipCameraYaw, at - self.done) end
+      self.done = at
+      if u >= 1 then self:Hide() end
+    end)
+    hv.back = f
+  end
+  hv.back.total, hv.back.done, hv.back.t = back, 0, 0
+  hv.back:Show()
+end
+
+-- A turn back still running (Hero View started again at once): the rest of it now.
+function C.heroBackNow(hv)
+  local f = hv.back
+  if f and f:IsShown() then
+    if f.total ~= f.done then pcall(FlipCameraYaw, f.total - f.done) end
+    f.done = f.total
+    f:Hide()
+  end
+end
+
+-- on: Hero View on; else off (moving: you're moving, so the camera's put back at once).
+function C.heroView(on, moving)
   local hv = C.hv or {}
   C.hv = hv
   if not on then
     if not hv.on then return end
     hv.on = false
-    pcall(MoveViewRightStop)
-    pcall(SetView, C.VIEW)
     try(UIParent.SetAlpha, UIParent, hv.alpha)
     C.heroMark(nil)
+    hv.mark = nil
     if hv.catcher then
       try(ClearOverrideBindings, hv.catcher)
       hv.catcher:Hide()
     end
+    C.heroCameraBack(hv, moving)
     if hv.panel and C.frame then
       C.quiet = true
       C.frame:Show()
@@ -3589,10 +3644,11 @@ function C.heroView(on)
   end
   if hv.on then return end
   if try(InCombatLockdown) then ns.print("Hero View waits for the fight to end.") return end
-  if type(SaveView) ~= "function" or type(SetView) ~= "function" or type(FlipCameraYaw) ~= "function" then
+  if type(FlipCameraYaw) ~= "function" then
     ns.print("this game can't turn its camera for Hero View.")
     return
   end
+  C.heroBackNow(hv)
   if not hv.catcher then
     -- a frame of ours with no parent, so it shows while the interface is dimmed: it catches Escape, and every click
     -- and mouseover on the screen (the dimmed interface still takes the mouse, so the catcher is over all of it, the
@@ -3604,6 +3660,9 @@ function C.heroView(on)
     try(b.EnableMouse, b, true)
     try(b.RegisterForClicks, b, "AnyUp")
     b:SetScript("OnClick", function() C.heroView(false) end)
+    -- the wheel too, so nothing else moves the camera's zoom while it's on (it goes back to the very zoom it found)
+    try(b.EnableMouseWheel, b, true)
+    b:SetScript("OnMouseWheel", function() end)
     b.hint = C.text(b, "body", 14, C.INK.text)
     b.hint:SetPoint("BOTTOM", b, "BOTTOM", 0, 60)
     b.hint:SetJustifyH("CENTER")
@@ -3613,13 +3672,14 @@ function C.heroView(on)
       self.hint:SetAlpha(math.max(0, 1 - math.max(0, self.age - 3) / 2))
       if self.age > C.VIEW_MAX then C.heroView(false) return end
       local speed = try(GetUnitSpeed, "player")
-      if num(speed, 0) > 0 then C.heroView(false) return end
-      -- the turn, then the orbit
+      if num(speed, 0) > 0 then C.heroView(false, true) return end
+      -- the turn, then the orbit (what's turned so far kept in the mark, for a /reload)
       local hv2 = C.hv
       if hv2 and hv2.on then
         local to = C.heroTurnAt(self.age)
         if to > hv2.turned then pcall(FlipCameraYaw, to - hv2.turned) end
         hv2.turned = to
+        if hv2.mark then hv2.mark.turned = to end
       end
     end)
     b:Hide()
@@ -3637,14 +3697,15 @@ function C.heroView(on)
   hv.catcher:Show()
   try(hv.catcher.Raise, hv.catcher)
   try(SetOverrideBindingClick, hv.catcher, true, "ESCAPE", "FantasyForceHeroView")
-  pcall(SaveView, C.VIEW)
-  C.heroMark(hv.alpha)
   try(UIParent.SetAlpha, UIParent, 0)
   hv.turned = 0 -- the catcher's frames turn the camera from here (C.heroTurnAt)
+  -- the zoom it finds, and in to show you whole
   local zoom = tonumber((try(GetCameraZoom)))
+  hv.zoom, hv.zoomTo = zoom, zoom and C.VIEW_DIST or nil
   if zoom then
     if zoom > C.VIEW_DIST then pcall(CameraZoomIn, zoom - C.VIEW_DIST) else pcall(CameraZoomOut, C.VIEW_DIST - zoom) end
   end
+  hv.mark = C.heroMark(hv)
   local emote = C.pose().emote
   if emote then pcall(DoEmote, emote) end
 end

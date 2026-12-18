@@ -1137,14 +1137,19 @@ function FakeGame.newClient(o)
     if client.opts.talentStyle == "new" then return i, "Tree " .. i, "", "icon", pts end
     return "Tree " .. i, "icon", pts, "background"
   end
-  -- the camera, as Hero View moves it: client.camera = { zoom, yaw, spin (MoveViewRight's speed, false when still),
-  -- views = { [n] = saved }, flips (every FlipCameraYaw turn, in order) }; emotes done (client.emotes); the player's
+  -- the camera, as Hero View moves it: client.camera = { zoom, yaw (degrees from straight behind you), spin
+  -- (MoveViewRight's speed, false when still), views = { [n] = saved }, view (the one in use), rest (the yaw the game
+  -- brings the camera back to as you walk: behind you, 0, in the game's own view; a saved view's yaw once SetView puts
+  -- you in it, which is how a view saved a little off to the side leaves "behind you" off to the side), flips (every
+  -- FlipCameraYaw turn, in order), calls (SaveView and SetView, counted) }; emotes done (client.emotes); the player's
   -- speed (client.speed, 0 standing). A /reload builds the interface again but keeps the game's camera: opts.camera,
   -- the old client's.
   client.camera = o.camera or { zoom = 15, yaw = 0, spin = false, views = {}, flips = {} }
   client.emotes = {}
   local cam = client.camera
   cam.flips = cam.flips or {}
+  cam.calls = cam.calls or { SaveView = 0, SetView = 0 }
+  cam.view, cam.rest = cam.view or 0, cam.rest or 0
   env.GetCameraZoom = function() return cam.zoom end
   env.CameraZoomIn = function(n) cam.zoom = math.max(0, cam.zoom - (tonumber(n) or 0)) end
   env.CameraZoomOut = function(n) cam.zoom = math.min(39, cam.zoom + (tonumber(n) or 0)) end
@@ -1152,10 +1157,15 @@ function FakeGame.newClient(o)
     cam.flips[#cam.flips + 1] = tonumber(deg) or 0
     cam.yaw = (cam.yaw + (tonumber(deg) or 0)) % 360
   end
-  env.SaveView = function(n) cam.views[n] = { zoom = cam.zoom, yaw = cam.yaw } end
+  env.SaveView = function(n)
+    cam.calls.SaveView = cam.calls.SaveView + 1
+    cam.views[n] = { zoom = cam.zoom, yaw = cam.yaw }
+  end
   env.SetView = function(n)
+    cam.calls.SetView = cam.calls.SetView + 1
     local v = cam.views[n]
-    if v then cam.zoom, cam.yaw = v.zoom, v.yaw end
+    cam.view = n
+    if v then cam.zoom, cam.yaw, cam.rest = v.zoom, v.yaw, v.yaw end
   end
   env.MoveViewRightStart = function(speed) cam.spin = tonumber(speed) or 1 end
   env.MoveViewRightStop = function() cam.spin = false end

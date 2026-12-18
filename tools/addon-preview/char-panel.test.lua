@@ -2149,9 +2149,40 @@ end
 -- --------------------------------------------------------------- Hero View --
 -- The interface is dimmed away (UIParent:SetAlpha(0)), never hidden: UIParent hidden or shown from the addon's call
 -- runs every game frame's OnHide or OnShow tainted, and the game's own buttons then say an addon stopped them.
+-- The camera (the Director, 17 Dec, build 12: "something seems to have broken my character forward direction whne i
+-- hold right mouse / walk forward to reset camera behind me", "its like sligthly off to the side"; "reload fixed it"):
+-- Hero View kept the camera in the game's saved view 5 (SaveView, SetView), so the game brought it back, as you
+-- walked, to that view's turn, a little off behind if it was when Hero View started; and wrote over the player's own
+-- view 5. Now it touches no saved view: it turns back exactly what it turned (eased over a moment, or at once while you
+-- move) and zooms back to where you were; after it nothing runs or stays set.
 do
   local cam = A.camera
   local UI = A.env.UIParent
+  -- the camera a little off straight behind (as a player's often is), and the player's own view 5
+  cam.yaw = 7
+  cam.views[5] = { zoom = 20, yaw = 30 }
+  local YAW0, ZOOM0 = 7, 15
+  local function ang(a, b) local d = math.abs((a - b) % 360) return math.min(d, 360 - d) end
+  -- as it was: its turn and zoom, behind you still straight behind you, the view in use and the player's view 5 as
+  -- they were, no saved view read or written, nothing turning
+  local function home(c)
+    c = c or cam
+    return ang(c.yaw, YAW0) < 1e-6 and c.zoom == ZOOM0 and not c.spin and c.rest == 0 and c.view == 0
+      and c.calls.SaveView == 0 and c.calls.SetView == 0 and c.views[5].yaw == 30 and c.views[5].zoom == 20
+  end
+  local function says(c)
+    c = c or cam
+    return string.format("yaw %.4f, zoom %s, rest %s, view %s, SaveView %d, SetView %d", c.yaw, tostring(c.zoom),
+      tostring(c.rest), tostring(c.view), c.calls.SaveView, c.calls.SetView)
+  end
+  -- after it, nothing left: off, nothing turned, and no frame of its still turning the camera
+  local function still(what)
+    check(C.hv.on == false and C.hv.turned == 0, what .. ": off, nothing turned: " .. tostring(C.hv.turned))
+    local n = #cam.flips
+    for _ = 1, 30 do FakeGame.update(A, 1 / 60) end
+    check(#cam.flips == n and not cam.spin, what .. ": nothing turns after: " .. (#cam.flips - n))
+  end
+  local function settle() for _ = 1, 30 do FakeGame.update(A, 1 / 60) end end
   local function start()
     FakeGame.click(A, C.viewButton)
   end
@@ -2159,10 +2190,11 @@ do
   local function back(alpha) return UI:IsShown() and UI:GetAlpha() == (alpha or 1) end
   local function ui() return "shown " .. tostring(UI:IsShown()) .. ", alpha " .. tostring(UI:GetAlpha()) end
   check(visible(C.viewButton), "the hero page has Hero View")
-  -- its tooltip says it takes the game's camera view 5, whatever the player kept there
+  -- its tooltip names no saved view (it uses none)
   C.viewButton._scripts.OnEnter(C.viewButton)
   local said = plain(table.concat(A.tooltip._lines, "\n"))
-  check(said:find("camera view 5", 1, true) and said:find("replac", 1, true), "the eye's tooltip names view 5: " .. said)
+  check(said:find("Click: see your character", 1, true) or said:find("See your character", 1, true), "(its tooltip)")
+  check(not said:find("view 5", 1, true) and not said:find("replac", 1, true), "the eye's tooltip names no saved view: " .. said)
   C.viewButton._scripts.OnLeave(C.viewButton)
   start()
   local catcher = A.env.FantasyForceHeroView
@@ -2192,10 +2224,16 @@ do
   check(not cam.spin, "no MoveView crawl")
   check(A.emotes[#A.emotes] == "CHEER", "the picked animation's emote: a cheer")
   check(not visible(A.env.FantasyForceCharPanel), "the panel steps aside")
-  -- Escape ends it, and puts everything back as it was
+  -- Escape ends it, and puts everything back as it was: the camera turned back the way it came, eased over a moment
+  -- (you're standing still), never a cut
   FakeGame.pressEscape(A)
   check(back() and not catcher:IsShown(), "Escape brings the interface back: " .. ui())
-  check(cam.yaw == 0 and cam.zoom == 15 and not cam.spin, "and the camera as it was")
+  local fb = #cam.flips
+  settle()
+  check(home(), "and the camera as it was: " .. says())
+  check(#cam.flips - fb >= 8, "turned back over a moment, not at once: " .. (#cam.flips - fb) .. " turns")
+  for i = fb + 2, #cam.flips do check(math.abs(cam.flips[i]) < 40, "eased, never a jump: " .. cam.flips[i]) end
+  still("after Escape")
   check(visible(A.env.FantasyForceCharPanel), "and the panel")
   check(A.keyCommand("ESCAPE") ~= "CLICK FantasyForceHeroView:LeftButton", "Escape is the game's again")
   -- while it's dimmed, the catcher takes every click and mouseover on the screen, so nothing unseen is clicked: the
@@ -2224,24 +2262,39 @@ do
   FakeGame.pressEscape(A)
   check(back(0.8), "and back to 0.8: " .. ui())
   UI:SetAlpha(1)
-  -- a click ends it
+  -- a click ends it: mid-orbit (well past the half turn), the camera comes back where it started
+  settle()
   start()
+  for _ = 1, 150 do FakeGame.update(A, 1 / 60) end
+  check(C.hv.turned > 200, "(into the orbit: " .. C.hv.turned .. ")")
   FakeGame.click(A, catcher)
-  check(back() and cam.zoom == 15, "a click ends it: " .. ui())
-  -- moving ends it
+  check(back(), "a click ends it: " .. ui())
+  settle()
+  check(home(), "a click mid-orbit: the camera back where it started: " .. says())
+  still("after a click")
+  -- moving ends it: W pressed mid-turn puts the camera back at once (the game's own follow then has it)
   start()
+  for _ = 1, 20 do FakeGame.update(A, 1 / 60) end
+  check(ang(cam.yaw, YAW0) > 20, "(mid-turn: " .. cam.yaw .. ")")
   A.speed = 7
-  FakeGame.update(A, 0.1)
+  local fm = #cam.flips
+  FakeGame.update(A, 1 / 60)
   check(back() and not cam.spin, "moving ends it: " .. ui())
+  check(home() and #cam.flips - fm == 1, "W mid-turn: back where it started, at once: " .. says() .. ", "
+    .. (#cam.flips - fm) .. " turns")
+  still("after moving")
   A.speed = 0
   start()
+  for _ = 1, 30 do FakeGame.update(A, 1 / 60) end
   A.fire("PLAYER_STARTED_MOVING")
-  check(back(), "so does the game saying you moved: " .. ui())
+  check(back() and home(), "so does the game saying you moved, at once: " .. ui() .. "; " .. says())
+  still("after the game said you moved")
   -- a fight ends it (the game says so before its lockdown), and it won't start in one
   start()
   A.fire("PLAYER_REGEN_DISABLED")
   A.combat = true
-  check(back() and cam.yaw == 0, "a fight starting ends it: " .. ui())
+  settle()
+  check(back() and home(), "a fight starting ends it: " .. ui() .. "; " .. says())
   start()
   check(back() and not catcher:IsShown(), "and it won't start in a fight: " .. ui())
   A.combat = false
@@ -2255,7 +2308,8 @@ do
   A.env.FantasyForce_ToggleCharPanel()
   check(back() and not catcher:IsShown(), "the page's key ends it: " .. ui())
   check(not visible(A.env.FantasyForceCharPanel), "and closes the page")
-  check(cam.yaw == 0 and cam.zoom == 15 and not cam.spin, "the camera as it was")
+  settle()
+  check(home(), "the camera as it was: " .. says())
   A.slash("char")
   check(visible(C.viewButton), "(the page open again)")
   start()
@@ -2275,17 +2329,33 @@ do
   C.setWithCharacter(auto)
   A.slash("char")
   check(visible(C.viewButton), "(the page open again)")
-  -- a /reload mid-view: the game builds its interface again (shown, alpha 1) and keeps its camera where Hero View left
-  -- it; back in, the camera is put back as it was
+  -- a /reload mid-view (well into the orbit): the game builds its interface again (shown, alpha 1) and keeps its
+  -- camera where Hero View left it; back in, the camera is put back as it was. (The new client gets the camera as the
+  -- old one left it, a copy: the old one, gone in the game, ends its own below.)
+  settle()
   start()
-  local R = mk("Azujin Rimetusk", "MAGE", { db = A.db(), charDB = A.env.FantasyForceCharDB, camera = cam })
+  for _ = 1, 100 do FakeGame.update(A, 1 / 60) end
+  local function copy(t) local o = {} for k, v in pairs(t) do o[k] = type(v) == "table" and copy(v) or v end return o end
+  local camR = copy(cam)
+  local R = mk("Azujin Rimetusk", "MAGE", { db = A.db(), charDB = copy(A.env.FantasyForceCharDB), camera = camR })
+  R.fire("PLAYER_ENTERING_WORLD", false, true)
+  for _ = 1, 30 do FakeGame.update(R, 1 / 60) end
   check(R.env.UIParent:IsShown() and R.env.UIParent:GetAlpha() == 1, "after a /reload mid-view, the interface is back")
-  check(cam.yaw == 0 and cam.zoom == 15 and not cam.spin, "and the camera as it was: yaw " .. cam.yaw .. ", zoom "
-    .. cam.zoom .. ", turning " .. tostring(cam.spin))
-  check(A.env.FantasyForceCharDB.heroView == nil, "nothing kept once it's put back")
+  check(home(camR), "and the camera as it was: " .. says(camR))
+  check(R.env.FantasyForceCharDB.heroView == nil, "nothing kept once it's put back")
   check(#FakeGame.tainted(R) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(R), "; "))
-  -- (the old client, gone in the game, ends its own so the checks below run as before)
+  -- a fresh login (not a /reload): the game starts its camera afresh behind you, so nothing is turned, only the mark
+  -- cleared
+  local camL = copy(cam)
+  camL.yaw, camL.zoom, camL.flips = YAW0, ZOOM0, {}
+  local L2 = mk("Azujin Rimetusk", "MAGE", { db = A.db(), charDB = copy(A.env.FantasyForceCharDB), camera = camL })
+  L2.fire("PLAYER_ENTERING_WORLD", true, false)
+  for _ = 1, 30 do FakeGame.update(L2, 1 / 60) end
+  check(#camL.flips == 0 and home(camL) and L2.env.FantasyForceCharDB.heroView == nil,
+    "a fresh login: nothing turned, the mark cleared: " .. says(camL))
   FakeGame.pressEscape(A)
+  settle()
+  check(home(), "(the old client's own ended: " .. says() .. ")")
   -- each animation's emote in the world; Idle, the calm one, none
   C.setPose("salute")
   start()
@@ -2296,7 +2366,10 @@ do
   start()
   check(#A.emotes == n, "Idle: no emote")
   FakeGame.pressEscape(A)
-  check(cam.yaw == 0 and cam.zoom == 15, "and back as it was")
+  settle()
+  check(home(), "and back as it was: " .. says())
+  still("at the end")
+  cam.yaw = 0
 end
 
 -- ------------------------------------------------------------ swapping gear --
