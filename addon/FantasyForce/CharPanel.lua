@@ -481,7 +481,7 @@ end
 local MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
 local floor, sin, cos, pi, random = math.floor, math.sin, math.cos, math.pi, math.random
 C.W, C.H, C.TOP = 1010, 640, -62
-C.HERO_W, C.GEAR_W, C.ROW_H, C.TITLE_H = 392, 330, 30, 138
+C.HERO_W, C.GEAR_W, C.ROW_H = 392, 330, 30
 -- Round the hero, as the game's own character window: the slots in its columns and the weapons in a row under the
 -- hero, each slot a plate of its own (the icon in the game's item-slot frame, its name and enchant beside it on the
 -- slot's outer side): eight rows of plates down each side, the hero between the columns (its painting's shape kept:
@@ -516,20 +516,63 @@ C.INK = {
 C.EDGES = { gold = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tooltip = "Interface\\Tooltips\\UI-Tooltip-Border" }
 C.FONT = { body = MEDIA .. "CharBody.ttf", heading = MEDIA .. "CharHeading.ttf" }
 
--- Our two fonts at a size, made once (CreateFont); the game's own font if ours won't load.
+-- The gear's names and enchant lines, in both views: heavier than the page's body, a size up, on a full shadow (the
+-- Director, 17 Dec: "I want a more readable font for our item fonts it's a bit hard on the eyes, too thin"). One of
+-- three, picked in the header (C.itemFontButton) and switched in place; kept for the account (charPanel.itemFont).
+C.ITEM_FONTS = {
+  { key = "bold", name = "Nunito Bold", file = MEDIA .. "CharItemBold.ttf" },
+  { key = "heavy", name = "Nunito ExtraBold", file = MEDIA .. "CharItemHeavy.ttf" },
+  { key = "game", name = "Friz Quadrata, the game's own", file = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" },
+}
+C.ITEM_FONT_DEFAULT = "heavy" -- the heaviest: the one that read best on the plates at the Director's 0.6 scale
+C.ITEM_SIZE = { plate = 13, list = 14, sub = 12 } -- a plate's name (C.fitName takes a long one down), a list row's, an enchant's
+
+function C.itemFont()
+  local want = C.settings().itemFont or C.ITEM_FONT_DEFAULT
+  local default
+  for _, c in ipairs(C.ITEM_FONTS) do
+    if c.key == want then return c end
+    if c.key == C.ITEM_FONT_DEFAULT then default = c end
+  end
+  return default or C.ITEM_FONTS[1]
+end
+
+-- Our fonts at a size, made once (CreateFont); the game's own font if ours won't load. "item": the item font picked.
 C.fonts = {}
 function C.font(kind, size)
-  local key = kind .. size
+  local file, name, shadow = C.FONT[kind], (kind == "heading" and "Heading" or "Body"), 0.85
+  if kind == "item" then
+    local c = C.itemFont()
+    file, name, shadow = c.file, "Item" .. c.key:sub(1, 1):upper() .. c.key:sub(2), 1
+  end
+  local key = name .. size
   if C.fonts[key] then return C.fonts[key] end
-  local fo = try(CreateFont, "FantasyForceChar" .. (kind == "heading" and "Heading" or "Body") .. size)
+  local fo = try(CreateFont, "FantasyForceChar" .. key)
   if fo then
-    local ok, set = pcall(fo.SetFont, fo, C.FONT[kind], size, "")
+    local ok, set = pcall(fo.SetFont, fo, file, size, "")
     if not ok or set == false then pcall(fo.SetFont, fo, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "") end
-    pcall(fo.SetShadowColor, fo, 0, 0, 0, 0.85)
+    pcall(fo.SetShadowColor, fo, 0, 0, 0, shadow)
     pcall(fo.SetShadowOffset, fo, 1, -1)
   end
   C.fonts[key] = fo or GameFontHighlight
   return C.fonts[key]
+end
+
+-- The item font switched: every gear line takes it at its own size, then the gear is painted again (a plate's long
+-- name fitted again). The same frames: nothing made again, no reload.
+C.itemTexts = {} -- { font string, size } of every gear line (C.slotParts)
+function C.setItemFont(key)
+  C.settings().itemFont = key ~= C.ITEM_FONT_DEFAULT and key or nil
+  for _, t in ipairs(C.itemTexts) do t[1]:SetFontObject(C.font("item", t[2])) end
+  pcall(C.drawGear)
+end
+
+function C.nextItemFont()
+  local at = C.itemFont().key
+  for i, c in ipairs(C.ITEM_FONTS) do
+    if c.key == at then return C.ITEM_FONTS[i % #C.ITEM_FONTS + 1] end
+  end
+  return C.ITEM_FONTS[1]
 end
 
 function C.text(parent, kind, size, color, layer)
@@ -722,6 +765,17 @@ function C.makeHeader(f)
     end)
   if v then v:SetPoint("TOPRIGHT", f, "TOPRIGHT", -44, -30) end
   C.switchButton = v
+  -- the item font: a click goes on to the next (C.ITEM_FONTS), the page redrawn in place
+  local t = ui.iconButton(f, "Interface\\Icons\\INV_Misc_Book_09", 20,
+    function() return "Item names: " .. C.itemFont().name end,
+    function() return "Click: " .. C.nextItemFont().name .. ". For all your characters." end,
+    function(self)
+      C.setItemFont(C.nextItemFont().key)
+      local onEnter = self:GetScript("OnEnter")
+      if onEnter then onEnter(self) end
+    end)
+  if t then t:SetPoint("TOPRIGHT", f, "TOPRIGHT", -72, -30) end
+  C.itemFontButton = t
 end
 
 -- ------------------------------------------------------------- the views --
@@ -745,7 +799,7 @@ function C.applyView()
   if not C.frame then return end
   local A, list = C.AROUND, C.view() == "list"
   if list then C.placeHero(2, -2, C.HERO_W, C.pageH - 4)
-  else C.placeHero(C.heroX(), -2, A.boxW, C.TITLE_H + C.aroundBoxH()) end
+  else C.placeHero(C.heroX(), -2, A.boxW, C.aroundCardH()) end
   -- another side tab's page shows (CharTabs.lua): neither view
   local here = not C.tab or C.tab() == "character"
   if list and here then C.gearView:Show() else C.gearView:Hide() end
@@ -774,11 +828,18 @@ end
 -- AnimationData ids, which the model frame's SetAnimation plays; Ready takes the stance for what's in the hands), its
 -- picture (a game icon that shows it), the emote Hero View does in the world, and for an emote, how long it plays
 -- before the calm stance between (the one named by `between`, else standing), coming again C.POSE_AGAIN seconds
--- after it started. The picker shows only those the model has (HasAnimation).
+-- after it started. A stance with a `beat` holds its anim, the beat played over `beatFor` seconds at the pick and as
+-- often as an emote, where the model has it. The picker shows only those the model has (HasAnimation).
+-- Casting is a mage's cast (the Director, 17 Dec: "casting doesn't seem to play the cast animation like we do when
+-- casting mage spells either, it's more of the cast for hearthstone? do we have both?"): the hands held to cast
+-- (ReadySpellDirected, 51), the spell let go (SpellCastDirected, 53); the hearthstone's arms-wide stance
+-- (ReadySpellOmni, 52) is Channelling. Ids from the game's AnimationData (wow.tools' list, via wow.export's AnimMapper).
 C.POSES = {
   { key = "idle", name = "Idle", anim = 0, icon = "Interface\\Icons\\Spell_Holy_DivineSpirit" },
   { key = "ready", name = "Ready", ready = true, icon = "Interface\\Icons\\Ability_Warrior_OffensiveStance" },
-  { key = "casting", name = "Casting", anim = 52, icon = "Interface\\Icons\\Spell_Holy_SearingLight", glow = 1.5 },
+  { key = "casting", name = "Casting", anim = 51, beat = 53, beatFor = 1, icon = "Interface\\Icons\\Spell_Fire_FlameBolt",
+    glow = 1.5 },
+  { key = "channelling", name = "Channelling", anim = 52, icon = "Interface\\Icons\\Spell_Holy_SearingLight", glow = 1.5 },
   { key = "roar", name = "Battle roar", anim = 55, icon = "Interface\\Icons\\Ability_Warrior_BattleShout", emote = "ROAR",
     once = 2, between = "ready" },
   { key = "salute", name = "Salute", anim = 113, icon = "Interface\\Icons\\INV_BannerPVP_01", emote = "SALUTE", once = 2.2 },
@@ -853,12 +914,15 @@ function C.preview(p)
 end
 
 -- The hero page is made once, without a size: C.placeHero puts it where the view has it, at the view's size.
--- The title block, the page's centrepiece: the name in the gold heading font on the game's gold-edged dialog plate,
--- the class's crest in a gold ring beside it and the RP voice's epithet under it; then level, race and class (the
--- class in its colour), the guild rank on its own line, and health, mana and item level as three small framed
--- figures. The hero's card (the block and the painting under it) sits on a warm plate in a gold frame, apart from
--- the slots round it. Every line of it sits clear of the frames' gold (C.CLEAR): C.HERO_PAD in from the card's sides.
+-- The hero's card, the page's centrepiece, top to bottom (the Director, 17 Dec: "let's put the 'troll mage and health
+-- stats at the bottom and have the 3d view in the middle of the title and the level"): the name in the gold heading
+-- font on the game's gold-edged dialog plate, the class's crest in a gold ring beside it and the RP voice's epithet
+-- under it; the painting with the 3D hero; then at its foot level, race and class (the class in its colour), the guild
+-- rank on its own line, and health, mana and item level as three small framed figures. The card sits on a warm plate
+-- in a gold frame, apart from the slots round it. Every line of it sits clear of the frames' gold (C.CLEAR):
+-- C.HERO_PAD in from the card's sides, the figures C.FIG_UP above its foot.
 C.BANNER_H, C.HERO_PAD, C.FIG_H, C.NAME_X = 62, 16, 30, 64
+C.FOOT_H, C.FIG_UP, C.LINE_DOWN = 89, 12, 8 -- the foot's height; the figures up from the card's foot; the line down from the 3D view
 function C.makeHero(page)
   local hero = x.newFrame("Frame", nil, page)
   C.hero = hero
@@ -883,7 +947,7 @@ function C.makeHero(page)
   hero.epithet:SetPoint("TOPLEFT", hero.name, "BOTTOMLEFT", 1, 0)
   hero.line = C.text(hero, "body", 13, C.INK.text)
   try(hero.line.SetWordWrap, hero.line, false)
-  hero.line:SetPoint("TOPLEFT", banner, "BOTTOMLEFT", C.HERO_PAD, -6)
+  hero.line:SetPoint("TOPLEFT", hero, "BOTTOMLEFT", C.HERO_PAD, C.FOOT_H - C.LINE_DOWN)
   hero.rank = C.text(hero, "body", 12, C.INK.quiet)
   try(hero.rank.SetWordWrap, hero.rank, false)
   hero.rank:SetPoint("TOPLEFT", hero.line, "BOTTOMLEFT", 0, -2)
@@ -901,8 +965,8 @@ function C.makeHero(page)
   end
 
   local box = x.newFrame("Frame", nil, hero)
-  box:SetPoint("TOPLEFT", hero, "TOPLEFT", 0, -C.TITLE_H)
-  box:SetPoint("BOTTOMRIGHT", hero, "BOTTOMRIGHT", 0, 0)
+  box:SetPoint("TOPLEFT", hero, "TOPLEFT", 0, -C.BANNER_H)
+  box:SetPoint("BOTTOMRIGHT", hero, "BOTTOMRIGHT", 0, C.FOOT_H)
   C.box = box
   -- behind the model: the painting, its fog, the spec's rays and glow, the rune ring, the floor's shadow
   box.art = tex(box, "BACKGROUND", -8)
@@ -1005,8 +1069,8 @@ function C.makeHero(page)
   hero:SetScript("OnUpdate", function(_, elapsed) pcall(C.heroTick, elapsed or 0) end)
 end
 
--- The hero page at (l, t) on the page, w by h: the title block, then the box below it, everything in the box sized to
--- it (the painting cut to the box's shape, the rays' fan centred a little below its top as if 1.5 times its width).
+-- The hero page at (l, t) on the page, w by h: the name's plate, the box, the foot; everything in the box sized to it
+-- (the painting cut to the box's shape, the rays' fan centred a little below its top as if 1.5 times its width).
 function C.placeHero(l, t, w, h)
   local hero, box = C.hero, C.box
   hero:ClearAllPoints()
@@ -1016,14 +1080,14 @@ function C.placeHero(l, t, w, h)
   hero.name:SetWidth(w - C.NAME_X - pad)
   hero.line:SetWidth(w - 2 * pad)
   hero.rank:SetWidth(w - 2 * pad)
-  -- the three figures share the width under the rank, as far in as the text
+  -- the three figures share the width under the rank, as far in as the text, at the card's foot
   local fw = floor((w - 2 * pad - 2 * 6) / 3)
   for i, fig in ipairs(hero.figs) do
     fig:ClearAllPoints()
-    fig:SetPoint("TOPLEFT", hero, "TOPLEFT", pad + (i - 1) * (fw + 6), -(C.TITLE_H - C.FIG_H - 6))
+    fig:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", pad + (i - 1) * (fw + 6), C.FIG_UP)
     fig:SetWidth(fw)
   end
-  local bw, bh = w, h - C.TITLE_H
+  local bw, bh = w, h - C.BANNER_H - C.FOOT_H
   C.boxW, C.boxH = bw, bh
   box.haze:SetHeight(bh * 0.24)
   local span = bw * 1.5
@@ -1050,8 +1114,12 @@ function C.placeHero(l, t, w, h)
   end
 end
 
--- Round the hero: the hero's box keeps the painting's shape; the hero sits midway between the slots' columns.
-function C.aroundBoxH() return floor(C.AROUND.boxW / C.ART_ASPECT + 0.5) end
+-- Round the hero: the hero's card runs from the page's top to a gutter above the weapons' band (the painting cut to
+-- the box's shape); the hero sits midway between the slots' columns.
+function C.aroundCardH()
+  local A = C.AROUND
+  return C.pageH - A.margin - A.plateH - C.GUTTER - 2 -- the card's top is 2 down the page
+end
 -- Round the hero, left to right: a column of plates, a gutter, the hero's card, a gutter, a column, a gutter before
 -- the stats column. A column's width, and where the card starts.
 function C.sideW() return floor((C.statsX - 2 - 3 * C.GUTTER - C.AROUND.boxW) / 2) end
@@ -1076,11 +1144,12 @@ function C.placeGround()
   box.runes:SetPoint("CENTER", box, "BOTTOM", 0, up + 2)
 end
 
--- The model: a dress-up model shows what you wear and can draw your weapons; a plain player model if not.
+-- The model: a dress-up model shows what you wear and can draw your weapons; a plain player model if not. Named, so
+-- a /run line can ask it (FantasyForceCharModel:HasAnimation(124)).
 function C.makeModel(box)
   local m
   for _, kind in ipairs({ "DressUpModel", "PlayerModel" }) do
-    local ok, made = pcall(CreateFrame, kind, nil, box)
+    local ok, made = pcall(CreateFrame, kind, "FantasyForceCharModel", box)
     if ok and made then m = made break end
   end
   if not m then return nil end
@@ -1176,11 +1245,21 @@ function C.animOf(p)
   return p.anim
 end
 
--- The animation shown starts again from its beginning (an emote's clock too, C.heroTick).
+-- Whether the model plays an animation: the game's answer (HasAnimation); yes when it can't say.
+function C.hasAnim(id)
+  local m = C.model
+  if not (m and m.HasAnimation) then return true end
+  local ok, h = pcall(m.HasAnimation, m, id)
+  return not ok or h == nil or h and true or false
+end
+
+-- The animation shown starts again from its beginning (an emote's clock too, C.heroTick); a stance with a beat the
+-- model has starts on the beat.
 function C.playPose()
   local m, pose = C.model, C.shownPose()
   if not m then return end
-  pcall(m.SetAnimation, m, C.animOf(pose))
+  C.poseBeat = pose.beat and C.hasAnim(pose.beat) and pose.beat or nil
+  pcall(m.SetAnimation, m, C.poseBeat or C.animOf(pose))
   C.poseClock, C.poseRest = 0, false
 end
 
@@ -1470,13 +1549,15 @@ function C.heroTick(elapsed)
       else C.facing = C.facing + d * math.min(1, elapsed * 2.2) end
       pcall(m.SetFacing, m, C.facing)
     end
-    -- an emote now and then (a battle roar, a cheer...), the calm stance between: timed by the frames passed
+    -- an emote now and then (a battle roar, a cheer...), the calm stance between; a stance's beat (a spell let go),
+    -- the stance between: timed by the frames passed
     local pose = C.shownPose()
     C.poseClock = (C.poseClock or 0) + elapsed
-    if pose.once then
-      if not C.poseRest and C.poseClock >= pose.once then
+    local beat = C.poseBeat and pose.beat == C.poseBeat
+    if pose.once or beat then
+      if not C.poseRest and C.poseClock >= (beat and pose.beatFor or pose.once) then
         C.poseRest = true
-        pcall(m.SetAnimation, m, pose.between == "ready" and C.readyAnim() or 0)
+        pcall(m.SetAnimation, m, beat and pose.anim or pose.between == "ready" and C.readyAnim() or 0)
       end
       if C.poseClock >= C.POSE_AGAIN then C.playPose() end
     end
@@ -1720,10 +1801,12 @@ function C.slotParts(w, size, nameSize)
   edge(lit, C.INK.gold, 2, 0)
   lit:Hide()
   w.lit = lit
-  w.name = C.text(w, "body", nameSize)
+  w.name = C.text(w, "item", nameSize)
   try(w.name.SetWordWrap, w.name, false)
-  w.sub = C.text(w, "body", 11)
+  w.sub = C.text(w, "item", C.ITEM_SIZE.sub)
   try(w.sub.SetWordWrap, w.sub, false)
+  C.itemTexts[#C.itemTexts + 1] = { w.name, nameSize }
+  C.itemTexts[#C.itemTexts + 1] = { w.sub, C.ITEM_SIZE.sub }
   local ch = x.newFrame("Button", nil, w)
   ch:SetSize(20, 20)
   ch.icon = tex(ch, "ARTWORK", 0, MEDIA .. "CharChevron")
@@ -1784,7 +1867,7 @@ function C.gearRow(g, i, w)
   row.slot = C.text(row, "body", 10, C.INK.quiet)
   row.slot:SetPoint("LEFT", row, "LEFT", 6, 0)
   row.slot:SetWidth(60)
-  C.slotParts(row, 24, 13)
+  C.slotParts(row, 24, C.ITEM_SIZE.list)
   row.icon:SetPoint("LEFT", row, "LEFT", 68, 0)
   row.name:SetWidth(w - 99 - 62)
   row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 99, 3)
@@ -1845,8 +1928,8 @@ function C.aroundSlot(a, side, width)
   local out, edge = left and -1 or 1, left and "LEFT" or "RIGHT" -- outward, away from the hero; the icon's outer edge
   local textW = width - s - A.pad - A.gap - 8
   w:SetSize(width, A.plateH)
-  C.slotParts(w, s, 12)
-  w.fit = 12 -- a long name a size or two smaller (C.fitName)
+  C.slotParts(w, s, C.ITEM_SIZE.plate)
+  w.fit = C.ITEM_SIZE.plate -- a long name a size or two smaller (C.fitName)
   -- the icon inside the plate, A.pad in from its edge on the hero's side
   w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", out * A.pad, 0)
   -- the game's item-slot frame round the icon (ItemButtonTemplate's)
@@ -1937,7 +2020,7 @@ end
 function C.fitName(fs, size)
   local room = num(try(fs.GetWidth, fs), 0)
   for s = size, size - 2, -1 do
-    fs:SetFontObject(C.font("body", s))
+    fs:SetFontObject(C.font("item", s))
     local w = num(try(fs.GetUnboundedStringWidth, fs) or try(fs.GetStringWidth, fs), 0)
     if room <= 0 or w <= room then return s end
   end

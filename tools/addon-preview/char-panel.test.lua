@@ -327,7 +327,8 @@ do
   check(plain(neck.sub:GetText()) == "+6 Spell Power", "one the table doesn't know, named from the item's tooltip")
   check(not visible(head.chevron) and visible(back.chevron), "a chevron only where Enchanting goes")
   check(plain(C.gearView.summary:GetText()) == "2 enchants missing", "how many are missing, at the top")
-  check(fontFile(wrist.name):find("CharBody.ttf", 1, true), "the panel's own reading font")
+  check(fontFile(wrist.name):find("CharItemHeavy.ttf", 1, true), "the gear in the item font, Nunito ExtraBold to start")
+  check(fontFile(C.gearView.summary):find("CharBody.ttf", 1, true), "the rest in the panel's own reading font")
   check(fontFile(C.hero.name):find("CharHeading.ttf", 1, true), "and its heading font for the name")
   -- hovering an item shows the game's own tooltip for it
   wrist._scripts.OnEnter(wrist)
@@ -689,8 +690,9 @@ do
   local neck, head = MC.aroundView.slots.neck, MC.aroundView.slots.head
   local nw = M.measure(neck.name:GetText(), M.measureFont(neck.name))
   check(nw <= neck.name:GetWidth(), "Choker of Enlightenment whole on its plate: " .. nw .. " of " .. neck.name:GetWidth())
-  check(size(neck.name) == 11, "a size smaller: " .. tostring(size(neck.name)))
-  check(size(head.name) == 12, "Magister's Crown fits: the plates' size")
+  local plate = MC.ITEM_SIZE.plate
+  check(size(neck.name) < plate and size(neck.name) >= plate - 2, "a size or two smaller: " .. tostring(size(neck.name)))
+  check(size(head.name) == plate, "Magister's Crown fits: the plates' size")
   bad = tangents(M, f)
   check(#bad == 0, "round the hero, a smaller name still clear of every line: " .. table.concat(bad, "; "))
   MC.setView("list")
@@ -862,7 +864,7 @@ do
     for _, it in ipairs(pk.items) do if it:IsShown() then keys[#keys + 1] = it.pose.key end end
     return table.concat(keys, " ")
   end
-  check(shownKeys() == "idle ready casting roar salute flex cheer laugh dance kneel sit",
+  check(shownKeys() == "idle ready casting channelling roar salute flex cheer laugh dance kneel sit",
     "every animation the model plays, Idle first: " .. shownKeys())
   local bl, bb, bw, bh = FakeGame.rect(A, C.box)
   local placed = {}
@@ -947,6 +949,44 @@ do
   FakeGame.click(A, C.poseButton)
   A.opts.modelAnims = nil
   for _ = 1, 20 do FakeGame.update(A, 0.03) end
+  -- Casting is a mage's cast (the Director, 17 Dec: "casting doesn't seem to play the cast animation like we do when
+  -- casting mage spells either, it's more of the cast for hearthstone? do we have both?"): the hands held to cast
+  -- (the game's ReadySpellDirected, 51), the spell let go at the pick and now and then after (SpellCastDirected, 53).
+  -- The hearthstone's arms-wide stance (ReadySpellOmni, 52) stays, as Channelling, after it.
+  check(C.poseOf("casting").name == "Casting" and C.poseOf("channelling").name == "Channelling", "both, by name")
+  check(C.poseOf("casting").icon ~= C.poseOf("channelling").icon, "each its own picture")
+  FakeGame.click(A, C.poseButton)
+  FakeGame.click(A, item("casting"))
+  check(C.model._anim == 53, "Casting: the spell let go at once: " .. tostring(C.model._anim))
+  for _ = 1, 12 do FakeGame.update(A, 0.1) end
+  check(C.model._anim == 51, "then the hands held, ready to cast: " .. tostring(C.model._anim))
+  for _ = 1, 60 do FakeGame.update(A, 0.1) end
+  check(C.model._anim == 51, "held a while")
+  for _ = 1, 10 do FakeGame.update(A, 0.1) end
+  check(C.model._anim == 53, "then let go again")
+  check(A.db().charPanel.hero[me].anim == "casting", "kept for this character")
+  FakeGame.click(A, C.poseButton)
+  FakeGame.click(A, item("channelling"))
+  check(C.model._anim == 52, "Channelling: the arms-wide stance (52)")
+  for _ = 1, 100 do FakeGame.update(A, 0.1) end
+  check(C.model._anim == 52, "held, no beat")
+  -- a model without the cast's let-go: the hands held, nothing else; one with neither: no Casting
+  local held = {}
+  for k in pairs(all) do held[k] = true end
+  held[69], held[53] = true, nil
+  A.opts.modelAnims = held
+  C.setPose("casting")
+  check(C.model._anim == 51, "no let-go on this model: the hands held: " .. tostring(C.model._anim))
+  for _ = 1, 100 do FakeGame.update(A, 0.1) end
+  check(C.model._anim == 51, "and only that")
+  held[51] = nil
+  A.opts.modelAnims = held
+  FakeGame.click(A, C.poseButton)
+  check(not shownKeys():find("casting", 1, true) and shownKeys():find("channelling", 1, true), "no Casting on a model without it: " .. shownKeys())
+  FakeGame.click(A, C.poseButton)
+  A.opts.modelAnims = nil
+  C.setPose("idle")
+  for _ = 1, 20 do FakeGame.update(A, 0.03) end
   -- another character on the account: Idle, its own; one that kept the old default (Ready, once written for everyone)
   -- is calm too; one that picked another keeps it
   local old = A.db().charPanel.hero
@@ -1024,6 +1064,102 @@ do
   for _ = 1, 60 do FakeGame.update(A, 0.1) end
   check(math.abs(C.model._facing - C.HERO.facing) < 0.01, "and it turns back to its hero angle")
   A.opts.cursor = nil
+end
+
+-- -------------------------------------------------------- the hero's card, top to bottom --
+-- The Director, 17 Dec (game build 11): "let's put the 'troll mage and health stats at the bottom and have the 3d view
+-- in the middle of the title and the level". The card, top to bottom, in both views: the name's plate, the 3D view,
+-- then level, race and class, the guild rank and the three figures at its foot, clear of the card's gold.
+do
+  local H = mk("Kettle Stacker", "MAGE", { measure = FakeGame.sizedMeasure })
+  local HC = H.ns.char
+  for _, view in ipairs({ "around", "list" }) do
+    HC.setView(view)
+    if not visible(H.env.FantasyForceCharPanel) then H.slash("char") end
+    run(1)
+    local hero = HC.hero
+    local _, hb, _, hh = FakeGame.rect(H, hero)
+    local top = hb + hh
+    local _, nb, _, nh = FakeGame.rect(H, hero.banner)
+    local bl, bb, bw, bh = FakeGame.rect(H, HC.box)
+    local _, lb, _, lh = FakeGame.rect(H, hero.line)
+    local _, rb, _, rh = FakeGame.rect(H, hero.rank)
+    check(nb + nh == top, view .. ": the name's plate at the top")
+    check(bb + bh <= nb and bb + bh >= nb - 6, view .. ": the 3D view right under it: " .. (nb - bb - bh))
+    check(lb + lh <= bb - 4, view .. ": level, race and class under the 3D view: " .. (bb - lb - lh))
+    check(rb + rh <= lb, view .. ": the guild rank under that")
+    local left
+    for i, fig in ipairs(hero.figs) do
+      local fl, fb, fw, fh = FakeGame.rect(H, fig)
+      check(fb + fh <= rb, view .. ": figure " .. i .. " under the rank")
+      check(fb - hb >= HC.INNER, view .. ": figure " .. i .. " clear of the card's gold foot: " .. (fb - hb))
+      check(not left or fl >= left, view .. ": the figures side by side")
+      left = fl + fw
+    end
+    check(plain(hero.line:GetText()):find("Level 60 Troll", 1, true), view .. ": (the line's text as before)")
+    check(bh >= hh * 0.62, view .. ": the 3D view still most of the card: " .. bh .. " of " .. hh)
+  end
+  -- round the hero the card ends where it did: the weapons' band a gutter under it
+  HC.setView("around")
+  local _, hb = FakeGame.rect(H, HC.hero)
+  local _, mb, _, mh = FakeGame.rect(H, HC.aroundView.slots.mainhand)
+  check(hb - (mb + mh) >= HC.GUTTER, "the weapons a gutter under the card: " .. (hb - mb - mh))
+  H.slash("char")
+end
+
+-- -------------------------------------------------------------- the item font --
+-- The Director, 17 Dec (game build 11): "I want a more readable font for our item fonts it's a bit hard on the eyes,
+-- too thin." The gear's names and enchant lines (round the hero and in the list) were the page's body font, Nunito
+-- SemiBold, at 12 and 11. Now a heavier one a size up, with a full shadow, of three: Nunito Bold, Nunito ExtraBold or
+-- the game's own (Friz Quadrata, as its bags and tooltips). A switch in the header goes round them in place: the page
+-- redrawn, nothing made again, no reload. Kept for the account.
+do
+  local F = mk("Kettle Fontwise", "MAGE")
+  local FC = F.ns.char
+  F.slash("char")
+  run(1)
+  local function font(fs)
+    local file, size = F.measureFont(fs):match("^@(.-)|([%d%.]+)$")
+    return file, tonumber(size)
+  end
+  local function fontObj(fs) return F.env[fs._font] end
+  local keys = {}
+  for i, c in ipairs(FC.ITEM_FONTS) do keys[i] = c.key end
+  check(table.concat(keys, ",") == "bold,heavy,game", "three: " .. table.concat(keys, ","))
+  check(FC.itemFont().key == FC.ITEM_FONT_DEFAULT, "the default until one's picked")
+  local head, frame = FC.aroundView.slots.head, FC.frame
+  local listRow
+  for _, r in ipairs(FC.gearView.rows or {}) do if r.data and r.data.key == "head" then listRow = r end end
+  check(listRow, "the list's head row")
+  local b = FC.itemFontButton
+  check(visible(b), "a switch in the header")
+  local _, _, bw = FakeGame.rect(F, b)
+  check(bw <= 22, "an icon, no word: " .. bw)
+  for i, c in ipairs(FC.ITEM_FONTS) do
+    if FC.itemFont().key ~= c.key then FakeGame.click(F, b) end
+    if FC.itemFont().key ~= c.key then FakeGame.click(F, b) end
+    check(FC.itemFont().key == c.key, "round to " .. c.key)
+    check(F.db().charPanel.itemFont == (c.key ~= FC.ITEM_FONT_DEFAULT and c.key or nil), "kept for the account: " .. c.key)
+    local file, size = font(head.name)
+    check(file == c.file and size == 13, c.name .. " on a plate's name, a size up: " .. tostring(file) .. " " .. tostring(size))
+    file, size = font(head.sub)
+    check(file == c.file and size == 12, "and its enchant line: " .. tostring(size))
+    file, size = font(listRow.name)
+    check(file == c.file and size == 14, "the list's names too: " .. tostring(size))
+    local fo = fontObj(head.name)
+    check(fo._shadow and fo._shadow[4] == 1, "a full shadow under it")
+    check(FC.frame == frame and FC.aroundView.slots.head == head, "switched in place: nothing made again")
+    b._scripts.OnEnter(b)
+    check(plain(F.tooltip._text):find(c.name, 1, true), "its tip names the one on: " .. plain(F.tooltip._text))
+    b._scripts.OnLeave(b)
+    -- a long name still whole (a size or two smaller), never past its plate
+    local neck = FC.aroundView.slots.neck
+    local _, ns = font(neck.name)
+    check(ns >= 11 and ns <= 13, "Choker of Enlightenment fitted: " .. ns)
+  end
+  check(FC.ITEM_FONTS[3].file == (F.env.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"), "the game's own: its standard font")
+  F.db().charPanel.itemFont = nil
+  F.slash("char")
 end
 
 -- ------------------------------------------------------- the model holds still --

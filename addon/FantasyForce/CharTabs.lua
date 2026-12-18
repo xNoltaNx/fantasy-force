@@ -841,7 +841,7 @@ function C.makeKeys(f)
         .. "window moves to " .. (s and C.keyText(s) or "Shift and that key") .. " if that's free."
     end,
     function() say(C.setCharKey(not C.charKeyOn())) C.drawKeys() end)
-  if o then o:SetPoint("TOPRIGHT", f, "TOPRIGHT", -72, -30) end
+  if o then o:SetPoint("TOPRIGHT", f, "TOPRIGHT", -100, -30) end
   C.charKeyButton = o
   local b = ui.button(f, 0, 0, 76, "None", function()
     if C.keyListening then return C.listenKey(false) end
@@ -851,7 +851,7 @@ function C.makeKeys(f)
   if not b then return end
   b:SetHeight(20)
   b:ClearAllPoints()
-  b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -100, -30)
+  b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -128, -30)
   ui.tip(b, "This page's key", "Click, then press the key to open this page (with Shift, Ctrl or Alt if you like). "
     .. "Escape clears it. The game's Key Bindings has it too, under Fantasy Force.")
   b:SetScript("OnKeyDown", function(_, key)

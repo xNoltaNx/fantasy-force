@@ -39,10 +39,16 @@ const WIDE = 1.05; // the game spaces letters on whole pixels: 1.05 times the fo
 
 function measurer(widths) {
   // a font the addon ships, as fakegame names one set with SetFont: "@<its path>|<size>" (widths.py's "media" tables)
+  // the game's own fonts set by their file (SetFont) measure as the game's tables, at the size set
+  const GAME = { 'frizqt__.ttf': 'friz', 'arialn.ttf': 'chat' };
   const own = (name) => {
     const m = /^@(.*)\|(\d+(?:\.\d+)?)$/.exec(String(name));
-    const table = m && widths.media && widths.media[m[1].split(/[\\/]/).pop().toLowerCase()];
-    return table ? { size: +m[2], table } : null;
+    if (!m) return null;
+    const file = m[1].split(/[\\/]/).pop().toLowerCase();
+    const table = widths.media && widths.media[file];
+    if (table) return { size: +m[2], table, wide: 1 };
+    if (GAME[file]) return { size: +m[2], table: widths[GAME[file]], wide: GAME[file] === 'friz' ? WIDE : 1 };
+    return null;
   };
   const fontOf = (name) => { const o = own(name); return o ? [o.size, true] : FONTS[name] || FONTS.GameFontNormal; };
   const textWidth = (s, font) => {
@@ -50,7 +56,7 @@ function measurer(widths) {
     const [size, chat] = fontOf(font), table = o ? o.table : widths[chat ? 'chat' : 'friz'];
     let w = 0;
     for (const ch of s) w += table[ch.codePointAt(0)] ?? table[63] ?? 50;
-    return (w * size * (chat ? 1 : WIDE)) / 100;
+    return (w * size * (o ? o.wide : chat ? 1 : WIDE)) / 100;
   };
   const plainLines = (text, size) => {
     const lines = [{ s: '', extra: 0 }];

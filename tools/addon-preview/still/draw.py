@@ -192,6 +192,12 @@ def own_font(n):
     return (found, n.get("fz") or 12) if found and found.lower() in WIDTHS.get("media", {}) else None
 
 
+def game_font(n):
+    """A text set by file to one of the game's own fonts: "friz" (Friz Quadrata) or "chat" (Arial Narrow), else None."""
+    name = re.split(r"[\\/]", str(n.get("ff") or ""))[-1].lower()
+    return {"frizqt__.ttf": "friz", "arialn.ttf": "chat"}.get(name)
+
+
 def runs(text, base):
     out, stack, i = [], [base], 0
     s = str(text)
@@ -235,6 +241,9 @@ def text_lines(n):
     if own:  # measured as snap.mjs measured it, drawn in that font
         chat, size, fw = own[0], own[1], 1.0
         table = WIDTHS["media"][own[0].lower()]
+    elif game_font(n):  # the game's own font set by its file (SetFont): that font at that size
+        chat = game_font(n) == "chat"
+        size, fw, table = n.get("fz") or 12, 1.0 if chat else WIDE, WIDTHS["chat" if chat else "friz"]
     cw = lambda ch: table.get(str(ord(ch)), table["63"]) * size / 100 * fw
     gsize = lambda g: float((g[0][1:].split(":") + ["", "", ""])[2] or (g[0][1:].split(":") + ["", ""])[1] or size)
     width = lambda gs: sum(gsize(g) if g[0].startswith("\t") else cw(g[0]) for g in gs)

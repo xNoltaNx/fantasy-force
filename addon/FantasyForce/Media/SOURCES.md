@@ -29,15 +29,19 @@ by `tools/make-toxic-sound.mjs` (the Director's pick, 15 December 2026). All che
   pick, 14 December 2026): a celesta twinkle in D major that the goat answers, landing on D4, with sparkle, as loud as the toxic sound. The
   music and sparkle are synthesized by that script.
 
-## The character panel's fonts (CharBody.ttf, CharHeading.ttf)
+## The character panel's fonts (CharBody.ttf, CharItemBold.ttf, CharItemHeavy.ttf, CharHeading.ttf)
 
-Both under the SIL Open Font License 1.1, each licence beside it (`CharBody-OFL.txt`, `CharHeading-OFL.txt`). Taken
-from the fontsource packages' latin WOFF files and repacked as TrueType unchanged (only the file's wrapper and name
-differ; the font's own name and glyphs are the authors'). Checked 16 December 2026.
+All under the SIL Open Font License 1.1, each family's licence beside it (`CharBody-OFL.txt` for the three Nunito
+weights, `CharHeading-OFL.txt`). Taken from the fontsource packages' latin WOFF files and repacked as TrueType unchanged
+(only the file's wrapper and name differ; the font's own name and glyphs are the authors'). Checked 16 December 2026;
+the two item weights 17 December 2026.
 
 - **CharBody.ttf:** Nunito SemiBold (600), "Copyright 2014 The Nunito Project Authors
   (https://github.com/googlefonts/nunito)", from `@fontsource/nunito` 5.3.0, `nunito-latin-600-normal.woff`. The guild
   website's body font.
+- **CharItemBold.ttf, CharItemHeavy.ttf:** Nunito Bold (700) and ExtraBold (800), the same authors and package,
+  `nunito-latin-700-normal.woff` and `nunito-latin-800-normal.woff`. The gear's names and enchants (two of the three
+  item fonts; the third is the game's own).
 - **CharHeading.ttf:** Cinzel Bold (700), "Copyright 2020 The Cinzel Project Authors
   (https://github.com/NDISCOVER/Cinzel)", from `@fontsource/cinzel` 5.3.1, `cinzel-latin-700-normal.woff`.
 

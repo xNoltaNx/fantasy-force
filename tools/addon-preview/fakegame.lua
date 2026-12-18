@@ -1121,8 +1121,8 @@ function FakeGame.newClient(o)
     function fo.SetFont(self, path, size, flags) self._fontFile, self._fontSize, self._fontFlags = path, size, flags return true end
     function fo.GetFont(self) return self._fontFile, self._fontSize, self._fontFlags end
     function fo.SetTextColor(self, r, g, b) self._color = { r, g, b, 1 } end
-    function fo.SetShadowColor() end
-    function fo.SetShadowOffset() end
+    function fo.SetShadowColor(self, r, g, b, a) self._shadow = { r, g, b, a or 1 } end
+    function fo.SetShadowOffset(self, x, y) self._shadowOffset = { x, y } end
     function fo.SetSpacing(self, s) self._spacing = s end
     if fname then env[fname] = fo end
     return fo
