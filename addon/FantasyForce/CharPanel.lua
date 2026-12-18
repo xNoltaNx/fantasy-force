@@ -1885,7 +1885,7 @@ function C.slotParts(w, size, nameSize)
   ch.icon:SetAllPoints(ch)
   local chl = tex(ch, "HIGHLIGHT", 0, MEDIA .. "CharChevron", "ADD")
   chl:SetAllPoints(ch)
-  ch:SetScript("OnEnter", function() C.showTip(w, false) end)
+  ch:SetScript("OnEnter", function() C.hoverChevron(w) end)
   ch:SetScript("OnLeave", function() C.leaveTip() end)
   ch:SetScript("OnClick", function() C.showTip(w, C.tipPinned ~= w or not C.tipView:IsShown()) end)
   w.chevron = ch
@@ -1903,6 +1903,9 @@ function C.wireSlot(w)
   w:SetScript("OnEnter", function(self)
     local tt = GameTooltip
     if not tt or not self.data then return end
+    -- the enchant tip up: the item's own tooltip waits (the Director, 17 Dec: "it's easy to move your mouse off and
+    -- just see the item like gloves")
+    if C.tipView and C.tipView:IsShown() then return end
     try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
     if not (self.data.item and try(tt.SetInventoryItem, tt, "player", self.data.slot)) then
       try(tt.SetText, tt, self.data.label)
@@ -2273,6 +2276,7 @@ function C.makeNote(f)
   local n = x.newFrame("Frame", nil, f)
   n:SetSize(200, 24)
   try(n.SetFrameStrata, n, "DIALOG")
+  try(n.SetFrameLevel, n, C.TIP_LEVEL + 10) -- over the tip's scrim
   ui.panel(n, { fill = C.INK.tip, edge = C.INK.gold }, 0)
   n.text = C.text(n, "body", 12, C.INK.text)
   n.text:SetPoint("CENTER", n, "CENTER", 0, 0)
@@ -2302,13 +2306,21 @@ end
 
 -- -------------------------------------------------------------- the chevron --
 -- The tip by a slot's chevron: the best enchants for your class and role there, what each gives, where its formula
--- comes from, who in the guild can make it, and Request. Hovering shows it; a click keeps it open (for Request).
-C.TIP_W = 250
+-- comes from (or, for an item enchant, where you get it and what it takes), who in the guild can make it, and Request.
+-- Hovering shows it; a click keeps it open (for Request). While it's up the page dims behind it (C.scrim) and the
+-- items' own tooltips wait; the mouse can travel from the chevron into it without losing it (C.leaveTip).
+C.TIP_W = 280
+-- the scrim's darkness over the page, and how long it takes to come and go (nothing pops)
+C.SCRIM = { alpha = 0.55, ease = 0.15 }
+-- the tip and the scrim in the window's dialog layer, the tip always above
+C.TIP_LEVEL, C.SCRIM_LEVEL = 50, 40
 function C.makeTip(f)
   local p = x.newFrame("Frame", "FantasyForceCharTip", f, "BackdropTemplate") or x.newFrame("Frame", "FantasyForceCharTip", f)
   p:SetSize(C.TIP_W, 200)
   try(p.SetFrameStrata, p, "DIALOG")
+  try(p.SetFrameLevel, p, C.TIP_LEVEL)
   try(p.EnableMouse, p, true)
+  C.makeScrim(f)
   -- in the game's tooltip frame, its edge in gold
   backdrop(p, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)
   p.title = C.text(p, "heading", 14, C.INK.gold)
@@ -2324,20 +2336,57 @@ function C.makeTip(f)
     p.close:SetScript("OnClick", function() C.hideTip(true) end)
   end
   p.entries = {}
-  p:SetScript("OnEnter", function() C.tipHover = true end)
+  p:SetScript("OnEnter", function() C.tipHover = true C.tipLeft = nil end)
   p:SetScript("OnLeave", function() C.tipHover = false C.leaveTip() end)
   p:Hide()
   C.tipView = p
+end
+
+-- The scrim: the whole window dimmed while the tip's up (the Director, 17 Dec: "we should dim the character panel while
+-- hovering"), a dark fill under the tip that the mouse goes through, so the chevrons and slots under it still answer.
+-- It eases in and out (C.SCRIM.ease).
+function C.makeScrim(f)
+  local s = x.newFrame("Frame", nil, f)
+  s:SetAllPoints(f)
+  try(s.SetFrameStrata, s, "DIALOG")
+  try(s.SetFrameLevel, s, C.SCRIM_LEVEL)
+  try(s.EnableMouse, s, false)
+  s.fill = tex(s, "BACKGROUND", 0)
+  s.fill:SetAllPoints(s)
+  s.fill:SetColorTexture(0, 0, 0, C.SCRIM.alpha)
+  s.want = 0
+  s:SetAlpha(0)
+  s:SetScript("OnUpdate", function(self, elapsed)
+    local a = num(try(self.GetAlpha, self), 0)
+    local step = num(elapsed, 0) / C.SCRIM.ease
+    a = self.want > a and math.min(self.want, a + step) or math.max(self.want, a - step)
+    self:SetAlpha(a)
+    if a <= 0 and self.want <= 0 then self:Hide() end
+  end)
+  s:Hide()
+  C.scrim = s
+end
+
+function C.dim(on)
+  local s = C.scrim
+  if not s then return end
+  s.want = on and 1 or 0
+  if on and not s:IsShown() then
+    s:SetAlpha(0)
+    s:Show()
+  end
 end
 
 local function tipEntry(p, i)
   local e = p.entries[i]
   if e then return e end
   e = {}
+  -- every line wraps inside the tip, whole (the Director, 17 Dec: "make sure text always stays in the box")
   e.name = C.text(p, "body", 13, C.INK.text)
-  e.name:SetWidth(C.TIP_W - 24 - 84) -- clear of Request beside it
-  try(e.name.SetWordWrap, e.name, false)
+  e.name:SetWidth(C.TIP_W - 24) -- clear of Request beside it when it shows (showTip narrows it)
   e.effect = C.text(p, "body", 12, C.INK.green)
+  e.effect:SetWidth(C.TIP_W - 24)
+  try(e.effect.SetSpacing, e.effect, 2)
   e.source = C.text(p, "body", 11, C.INK.quiet)
   e.source:SetWidth(C.TIP_W - 24)
   try(e.source.SetSpacing, e.source, 2)
@@ -2352,6 +2401,7 @@ local function tipEntry(p, i)
   if e.ask then e.ask:SetHeight(20) end
   e.makers = {}
   e.more = C.text(p, "body", 11, C.INK.quiet)
+  e.more:SetWidth(C.TIP_W - 32)
   -- Track mats: the guild's mat tracker (ns.ff.trackMats), when it's there
   e.track = ui.button(p, 0, 0, 84, "Track mats", function() C.trackEnchant(e) end)
   if e.track then
@@ -2489,8 +2539,13 @@ function C.showTip(row, pin, keep)
   for i, e in ipairs(list) do
     local w = tipEntry(p, i)
     w.data = e
+    local m = C.makers(e)
+    -- each maker asked on their own (ns.ff.requestFrom), else the guild's request as before
+    local oneByOne = type(ff.requestFrom) == "function" and #m.guild > 0
+    local request = #m.guild > 0 and not oneByOne
     w.name:ClearAllPoints()
     w.name:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
+    w.name:SetWidth(C.TIP_W - 24 - (request and 84 or 0)) -- clear of Request beside it
     local on = wornId and e.enchant == wornId
     w.name:SetText((e.new and "|cffffd173New|r  " or "") .. e.name .. (on and "  |cff5ced75On it|r" or ""))
     w.effect:ClearAllPoints()
@@ -2516,9 +2571,6 @@ function C.showTip(row, pin, keep)
     end
     w.who:ClearAllPoints()
     w.who:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -3)
-    local m = C.makers(e)
-    -- each maker asked on their own (ns.ff.requestFrom), else the guild's request as before
-    local oneByOne = type(ff.requestFrom) == "function" and #m.guild > 0
     local names = {}
     for j, c in ipairs(m.guild) do
       if j <= 3 then names[#names + 1] = (c.online and x.ONLINE_ICON or "") .. ui.nameHex(c.class) .. c.name .. "|r" end
@@ -2533,7 +2585,7 @@ function C.showTip(row, pin, keep)
     if w.ask then
       w.ask:ClearAllPoints()
       w.ask:SetPoint("TOPRIGHT", p, "TOPRIGHT", -10, y - 2)
-      if #m.guild > 0 and not oneByOne then w.ask:Show() else w.ask:Hide() end
+      if request then w.ask:Show() else w.ask:Hide() end
     end
     for _, fs in ipairs({ w.name, w.effect, w.source }) do fs:Show() end
     if m.none then w.who:Hide() else w.who:Show() end
@@ -2603,6 +2655,12 @@ function C.showTip(row, pin, keep)
   if p.close then if pin then p.close:Show() else p.close:Hide() end end
   if moved then C.placeTip(p) end
   p:Show()
+  C.dim(true)
+  -- an item's own tooltip, if one of the slots had it up, goes: the tip is what's being read
+  local tt = GameTooltip
+  for _, s in ipairs(C.allSlots or {}) do
+    if tt and try(tt.IsOwned, tt, s) then x.hideTooltip() break end
+  end
 end
 
 -- The tip at the mouse, as a tooltip (the Director, 17 Dec: "show the enchant near where you hover / click like mouse
@@ -2638,10 +2696,10 @@ function C.mouseIn(f)
   return cx >= l and cx <= r and cy >= b and cy <= t
 end
 
--- A click anywhere (the game's GLOBAL_MOUSE_DOWN): one off the kept tip and the chevrons closes it; one off the hero's
--- box closes the picker.
+-- A click anywhere (the game's GLOBAL_MOUSE_DOWN): one off the tip and the chevrons closes it, kept or not; one off
+-- the hero's box closes the picker.
 function C.clickedAnywhere()
-  if C.tipPinned and C.tipView and C.tipView:IsShown() and not C.mouseIn(C.tipView) then
+  if C.tipView and C.tipView:IsShown() and not C.mouseIn(C.tipView) then
     local onChevron = false
     for _, w in ipairs(C.allSlots or {}) do if C.mouseIn(w.chevron) then onChevron = true end end
     if not onChevron then C.hideTip(true) end
@@ -2660,17 +2718,107 @@ function C.closeLayer()
   return false
 end
 
+-- Hover intent (the Director, 17 Dec: "make it easier to not 'lose' the hover over window"). The tip stays while the
+-- mouse is on its chevron or on it. Off both, it lingers a moment (C.TIP_LINGER), and longer (to C.TIP_GRACE) while the
+-- mouse is on its way to it: inside the shape from where it left to the tip's corners (C.onTheWay). A chevron crossed
+-- on the way doesn't take the tip; one the mouse rests on (C.TIP_SWITCH) does. A click pins it: then only Escape, its X
+-- or a click elsewhere closes it.
+C.TIP_LINGER, C.TIP_GRACE, C.TIP_SWITCH, C.TIP_POLL = 0.35, 1.2, 0.2, 0.05
+
+-- Is the mouse on the tip or on the chevron it's for.
+function C.overTip()
+  local row = C.tipRow
+  return C.mouseIn(C.tipView) or (row and row.chevron and C.mouseIn(row.chevron)) or false
+end
+
+-- Is the point (x, y) on the way from where the mouse left (from) to the tip: in the tip, or inside the shape the leave
+-- point and the tip's four corners make (any triangle of the leave point and two corners). Never the leave point itself:
+-- a mouse that's stopped isn't on its way.
+local function inTriangle(px, py, a, b, c)
+  local function side(p1x, p1y, p2x, p2y, p3x, p3y) return (p1x - p3x) * (p2y - p3y) - (p2x - p3x) * (p1y - p3y) end
+  local d1, d2, d3 = side(px, py, a[1], a[2], b[1], b[2]), side(px, py, b[1], b[2], c[1], c[2]), side(px, py, c[1], c[2], a[1], a[2])
+  local neg, pos = d1 < 0 or d2 < 0 or d3 < 0, d1 > 0 or d2 > 0 or d3 > 0
+  return not (neg and pos)
+end
+C.TIP_PAD = 12 -- the way is that much wider than the tip, so a mouse sliding along beside it still counts
+function C.onTheWay(fromX, fromY, x2, y2)
+  local p = C.tipView
+  if not (p and p:IsShown()) then return false end
+  local l, r, t, b = try(p.GetLeft, p), try(p.GetRight, p), try(p.GetTop, p), try(p.GetBottom, p)
+  if not (l and r and t and b) then return false end
+  if x2 >= l and x2 <= r and y2 >= b and y2 <= t then return true end
+  if (x2 - fromX) ^ 2 + (y2 - fromY) ^ 2 < 9 then return false end
+  local d = C.TIP_PAD
+  l, r, t, b = l - d, r + d, t + d, b - d
+  if x2 >= l and x2 <= r and y2 >= b and y2 <= t then return true end
+  local from, corners = { fromX, fromY }, { { l, t }, { r, t }, { r, b }, { l, b } }
+  for i = 1, 4 do
+    for j = i + 1, 4 do
+      if inTriangle(x2, y2, from, corners[i], corners[j]) then return true end
+    end
+  end
+  return false
+end
+
+-- The mouse left the chevron or the tip: watch where it goes (a few times a second) until it's back on one of them, or
+-- the linger and the grace are over.
 function C.leaveTip()
   if C.tipPinned then return end
-  local function hide()
-    if not C.tipPinned and not C.tipHover then C.hideTip(false) end
+  local p = C.tipView
+  if not (p and p:IsShown()) then return end
+  local cx, cy = C.cursorAt(p)
+  C.tipLeft = { x = cx, y = cy, at = now(), n = ((C.tipLeft and C.tipLeft.n) or 0) + 1 }
+  C.tipWatch()
+end
+
+function C.tipWatch()
+  local t = C.tipLeft
+  if not t then return end
+  if not ns.after then return C.tipCheck() end
+  ns.after(C.TIP_POLL, function()
+    if C.tipLeft == t then C.tipCheck() end
+  end)
+end
+
+function C.tipCheck()
+  local p, t = C.tipView, C.tipLeft
+  if not t or not (p and p:IsShown()) or C.tipPinned then C.tipLeft = nil return end
+  -- back on the chevron or the tip: it stays, nothing more to watch
+  if C.overTip() then C.tipLeft = nil return end
+  local age = now() - t.at
+  local cx, cy = C.cursorAt(p)
+  if age < C.TIP_LINGER or (age < C.TIP_GRACE and C.onTheWay(t.x, t.y, cx, cy)) then return C.tipWatch() end
+  C.tipLeft = nil
+  C.hideTip(false)
+end
+
+-- The mouse on a slot's chevron: its tip. On the way to the tip already up for another slot, it waits a moment and
+-- moves only if the mouse is still on this chevron then.
+function C.hoverChevron(w)
+  local p, t = C.tipView, C.tipLeft
+  if t and p and p:IsShown() and C.tipRow ~= w and not C.tipPinned then
+    local cx, cy = C.cursorAt(p)
+    if now() - t.at < C.TIP_GRACE and C.onTheWay(t.x, t.y, cx, cy) and ns.after then
+      ns.after(C.TIP_SWITCH, function()
+        if C.mouseIn(w.chevron) and C.tipRow ~= w then
+          C.tipLeft = nil
+          C.showTip(w, false)
+        end
+      end)
+      return
+    end
   end
-  if ns.after then ns.after(0.2, hide) else hide() end
+  C.tipLeft = nil
+  C.showTip(w, false)
 end
 
 function C.hideTip(all)
   if all then C.tipPinned = nil end
-  if C.tipView and not C.tipPinned then C.tipView:Hide() end
+  if C.tipView and not C.tipPinned then
+    C.tipView:Hide()
+    C.tipLeft = nil
+    C.dim(false)
+  end
 end
 
 -- ---------------------------------------------------------------- the stats --

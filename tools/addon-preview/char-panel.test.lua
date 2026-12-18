@@ -940,6 +940,223 @@ do
   A.slash("char")
 end
 
+-- Text in its box (the Director, 17 Dec, build 11: "we need to make sure text always stays in the box like the minor
+-- haste text over runs the box"): every shown line of text lies inside the frame it's drawn on, side to side, and top
+-- to bottom where nothing scrolls it. A line cut short with the game's "..." stays in its box; a tip's lines are whole.
+-- Measured with each font's own size, a little on the large side.
+local function overflows(c, root, whole)
+  local out = {}
+  local function walk(f, clipped)
+    if not f:IsVisible() then return end
+    clipped = clipped or rawget(f, "_clips")
+    local fl, fb, fw, fh = FakeGame.rect(c, f)
+    for _, r in ipairs(f._regions) do
+      if fl and r._kind == "FontString" and r:IsVisible() and plain(r._text) ~= "" then
+        local gl, gb, gw, gh = FakeGame.glyphs(c, r)
+        if gl then
+          local what = string.format("%q", plain(r._text):sub(1, 40))
+          if gl < fl - 0.5 or gl + gw > fl + fw + 0.5 then
+            out[#out + 1] = what .. string.format(" past its box's side (%.0f to %.0f in %.0f to %.0f)", gl, gl + gw, fl, fl + fw)
+          end
+          if not clipped and (gb < fb - 0.5 or gb + gh > fb + fh + 0.5) then
+            out[#out + 1] = what .. string.format(" past its box's top or foot (%.0f to %.0f in %.0f to %.0f)", gb, gb + gh, fb, fb + fh)
+          end
+          if whole and r._w and r._wrap == false and c.measure(r._text, c.measureFont(r)) > r._w + 0.5 then
+            out[#out + 1] = what .. " cut short"
+          end
+        end
+      end
+    end
+    for _, ch in ipairs(f._children) do walk(ch, clipped) end
+  end
+  walk(root)
+  return out
+end
+
+-- The enchant tip, from the Director's Notes in game (17 Dec, build 11): "It's also too hard to see just the hover over
+-- window we should dim the character panel while hovering and make it easier to not 'lose' the hover over window right
+-- now only the chevron shows it so it's easy to move your mouse off and just see the item like gloves".
+do
+  local T = mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure })
+  local TC = T.ns.char
+  local function visible(f) return f and f:IsVisible() and true or false end
+  T.slash("char")
+  local f = T.env.FantasyForceCharPanel
+  check(visible(f) and TC.view() == "around", "(the page open, round the hero)")
+  -- text in its box: the whole page, both views, and every chevron's tip with its makers and Track mats
+  local bad = overflows(T, f)
+  check(#bad == 0, "round the hero, every line in its box: " .. table.concat(bad, "; "))
+  TC.setView("list")
+  bad = overflows(T, f)
+  check(#bad == 0, "the list, every line in its box: " .. table.concat(bad, "; "))
+  TC.setView("around")
+  T.db().shared.crafters["Pip Ashwhistle"] = { class = "PRIEST", updated = now,
+    professions = { Enchanting = { skill = 300, recipes = { { id = 1220624 }, { id = 13948 }, { id = 1213626 } } } } }
+  T.ns.ff.ui.crafts = nil
+  T.ns.ff.requestFrom = function() return true, 1, {} end
+  T.ns.ff.trackMats = function() return true end
+  T.ns.ff.isMatsTracked = function() return false end
+  local tip = TC.tipView
+  local seen = 0
+  for key, w in pairs(TC.aroundView.slots) do
+    if visible(w.chevron) then
+      w.chevron._scripts.OnEnter(w.chevron)
+      check(visible(tip), "(" .. key .. "'s tip open)")
+      seen = seen + 1
+      bad = overflows(T, tip, true)
+      check(#bad == 0, key .. "'s tip, every line whole and in its box: " .. table.concat(bad, "; "))
+      local _, _, tw = FakeGame.rect(T, tip)
+      check(tw <= 300, key .. "'s tip a tooltip's width: " .. tw)
+      TC.hideTip(true)
+    end
+  end
+  check(seen >= 8, "(every chevron's tip looked at: " .. seen .. ")")
+  -- the gloves' Minor Haste, the line the Director saw run past the edge, wraps inside it
+  local hands = TC.aroundView.slots.hands
+  hands.chevron._scripts.OnEnter(hands.chevron)
+  local haste
+  for _, e in ipairs(tip.entries) do if e.data and e.data.name == "Minor Haste" then haste = e end end
+  check(haste and plain(haste.effect:GetText()):find("Faster casts and swings", 1, true), "(Minor Haste's line and its note)")
+  local tl, _, tw = FakeGame.rect(T, tip)
+  local el, _, ew = FakeGame.glyphs(T, haste.effect)
+  check(el + ew <= tl + tw - 4, "Minor Haste's line inside the tip: " .. (el + ew) .. " of " .. (tl + tw))
+  -- (the check sees build 11's fault: the same line given no width runs past the tip's side)
+  haste.effect:SetWidth(0)
+  bad = overflows(T, tip, true)
+  check(#bad > 0 and bad[1]:find("past its box's side", 1, true), "(the check catches a line past its box)")
+  haste.effect:SetWidth(TC.TIP_W - 24)
+  TC.hideTip(true)
+  T.ns.ff.requestFrom, T.ns.ff.trackMats, T.ns.ff.isMatsTracked = nil, nil, nil
+
+  -- the page dims behind the tip: a dark scrim over the whole window, the tip bright above it, the mouse going through
+  -- it (the chevrons and slots under it still answer); it eases in and out
+  local function at(x, y) T.opts.cursor = function() return x, y end end
+  local function mid(fr) local l, b, w, h = FakeGame.rect(T, fr) return l + w / 2, b + h / 2 end
+  local wrist = TC.aroundView.slots.wrist
+  at(mid(wrist.chevron))
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  for _ = 1, 10 do FakeGame.update(T, 0.03) end
+  local scrim = TC.scrim
+  check(visible(scrim), "a scrim while the tip is up")
+  local sl, sb, sw, sh = FakeGame.rect(T, scrim)
+  local fl, fb, fw, fh = FakeGame.rect(T, f)
+  check(sl <= fl and sb <= fb and sl + sw >= fl + fw and sb + sh >= fb + fh, "over the whole window")
+  check(scrim.fill and scrim.fill._colorTex and scrim.fill._colorTex[1] < 0.1 and scrim:GetAlpha() * scrim.fill._colorTex[4] >= 0.45,
+    "dark, about half over the page: " .. scrim:GetAlpha() * ((scrim.fill and scrim.fill._colorTex or { 0, 0, 0, 0 })[4]))
+  local S = FakeGame.STRATA
+  local function above(a, b)
+    local sa, sb2 = S[FakeGame.strata(a)], S[FakeGame.strata(b)]
+    if sa ~= sb2 then return sa > sb2 end
+    return FakeGame.level(a) > FakeGame.level(b)
+  end
+  check(above(tip, scrim), "the tip above it")
+  check(above(scrim, TC.page) and above(scrim, TC.hero) and above(scrim, TC.statsView) and above(scrim, wrist), "the page under it")
+  check(not scrim:IsMouseEnabled(), "the mouse goes through it")
+  check(FakeGame.mouseAt(T, mid(wrist.chevron)) == wrist.chevron, "the chevron under it still takes the mouse")
+  check(tip:GetAlpha() == 1, "the tip itself bright")
+
+  -- hover intent: off the chevron toward the tip, the tip waits; on the tip, it stays. The tip opens a few units below
+  -- and right of the pointer; the mouse slides off the chevron's right side and along over the plate, beside the tip's
+  -- top, before dropping into it.
+  local cx, cy = mid(wrist.chevron)
+  local cl, cb, cw, ch = FakeGame.rect(T, wrist.chevron)
+  local l, b, w, h = FakeGame.rect(T, tip)
+  local function off(dx, dy) return cl + cw + dx, cy + dy end -- right of the chevron
+  local function onTip(x, y) return x >= l and x <= l + w and y >= b and y <= b + h end
+  local function onChevron(x, y) return x >= cl and x <= cl + cw and y >= cb and y <= cb + ch end
+  local px, py = off(24, 1)
+  check(not onTip(px, py) and not onChevron(px, py), "(along the way: on neither)")
+  at(off(1, 0))
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  -- partway along the way, over the bracers' own plate
+  at(off(12, 1))
+  wrist._scripts.OnEnter(wrist)
+  check(not (T.tooltip._shown and T.tooltip._owner == wrist), "the bracers' own tooltip doesn't show while the tip is up")
+  run(0.3)
+  at(off(24, 1))
+  run(0.3)
+  check(visible(tip), "on its way to the tip, the tip waits (past the moment's grace)")
+  at(l + w / 2, b + h / 2)
+  tip._scripts.OnEnter(tip)
+  run(3)
+  check(visible(tip) and visible(scrim), "on the tip, it stays")
+  -- over a button in it (its own OnLeave fires as the mouse goes onto the button), still on the tip
+  tip._scripts.OnLeave(tip)
+  run(1)
+  check(visible(tip), "on a button in the tip, it stays")
+  -- off it, away from both: a moment, then it goes, and the scrim with it
+  at(fl + 10, fb + 10)
+  tip._scripts.OnLeave(tip)
+  run(0.1)
+  check(visible(tip), "off the tip, a moment's grace")
+  run(1)
+  for _ = 1, 10 do FakeGame.update(T, 0.03) end
+  check(not visible(tip) and not visible(scrim), "then it goes, the scrim with it")
+  -- back on the item, its own tooltip again
+  at(mid(wrist))
+  wrist._scripts.OnEnter(wrist)
+  check(T.tooltip._shown and T.tooltip._owner == wrist, "the tip gone, the item's tooltip again")
+  wrist._scripts.OnLeave(wrist)
+  -- off the chevron the other way, away from the tip: it goes after the moment
+  at(mid(wrist.chevron))
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  check(visible(tip), "(open again)")
+  l, b, w, h = FakeGame.rect(T, tip)
+  at(cl - 1, cy)
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  at(cl - 30, cy + 20)
+  run(1)
+  check(not visible(tip), "off the chevron, away from the tip: it goes")
+  -- on the way but never arriving: it goes once the grace is over
+  at(mid(wrist.chevron))
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  l, b, w, h = FakeGame.rect(T, tip)
+  at(off(1, 0))
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  at(off(30, 1))
+  run(0.6)
+  check(visible(tip), "(waiting on the way)")
+  run(3)
+  check(not visible(tip), "stopped on the way, it goes in time")
+  -- on the way, passing over another chevron doesn't take the tip there
+  at(mid(wrist.chevron))
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  l, b, w, h = FakeGame.rect(T, tip)
+  at(off(1, 0))
+  wrist.chevron._scripts.OnLeave(wrist.chevron)
+  local other = TC.aroundView.slots.chest
+  at(off(20, 1))
+  other.chevron._scripts.OnEnter(other.chevron)
+  check(plain(tip.title:GetText()) == "Best for your Bracers", "crossing another chevron on the way: the tip stays the bracers'")
+  other.chevron._scripts.OnLeave(other.chevron)
+  at(l + w / 2, b + h / 2)
+  tip._scripts.OnEnter(tip)
+  run(1)
+  check(visible(tip) and plain(tip.title:GetText()) == "Best for your Bracers", "and reaches it")
+  -- a click pins it: leaving both, it stays; Escape closes it, and the scrim
+  FakeGame.click(T, wrist.chevron)
+  at(fl + 10, fb + 10)
+  tip._scripts.OnLeave(tip)
+  run(2)
+  check(visible(tip) and visible(tip.close), "pinned: it stays, with its X")
+  FakeGame.pressEscape(T)
+  for _ = 1, 10 do FakeGame.update(T, 0.03) end
+  check(not visible(tip) and not visible(scrim) and visible(f), "Escape closes it and the scrim, the page stays")
+  -- a click outside closes a pinned tip; a click on the page outside an unpinned one closes it too
+  at(mid(wrist.chevron))
+  FakeGame.click(T, wrist.chevron)
+  at(fl + 10, fb + 10)
+  T.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+  check(not visible(tip), "a click outside closes it")
+  at(mid(wrist.chevron))
+  wrist.chevron._scripts.OnEnter(wrist.chevron)
+  at(fl + 10, fb + 10)
+  T.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+  check(not visible(tip), "and an unpinned one")
+  T.opts.cursor = nil
+  T.slash("char")
+end
+
 -- a class with roles: a priest healer sees the role chips, and picking Caster changes the list
 do
   local P = mk("Mirelle Dawnsong", "PRIEST", { stats = { int = 300, spi = 260, sp = 180, heal = 520, crit = 4, spellCrit = 7, mp5 = 30 },
