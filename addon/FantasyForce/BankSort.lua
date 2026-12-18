@@ -20,11 +20,12 @@ local BS = {}
 ns.bankSort = BS
 
 -- ------------------------------------------------------------------ groups --
--- The groups in their order: { key, label }; each gets its rank (its place) as it's listed.
+-- The groups in their order: { key, label, section }; each gets its rank (its place) as it's listed. The sections
+-- are the big parts of the order: trade goods, consumables, gear, recipes and the rest.
 BS.GROUPS = {}
 local byKey, byLabel = {}, {}
-local function group(key, label)
-  local g = { key = key, label = label, rank = #BS.GROUPS + 1 }
+local function group(key, label, section)
+  local g = { key = key, label = label, rank = #BS.GROUPS + 1, section = section }
   BS.GROUPS[#BS.GROUPS + 1] = g
   byKey[key], byLabel[label] = g, g
   return g
@@ -35,26 +36,31 @@ function BS.rankOf(label)
   local g = byLabel[label]
   return g and g.rank or #BS.GROUPS + 1
 end
-for _, g in ipairs({
+for _, part in ipairs({
   -- trade goods, by profession
-  { "herbs", "Herbs" }, { "metal", "Metal and stone" }, { "cloth", "Cloth" }, { "leather", "Leather" },
-  { "enchanting", "Enchanting" }, { "cooking", "Cooking" }, { "elemental", "Elemental" }, { "tradegoods", "Other trade goods" },
+  { "trade", { { "herbs", "Herbs" }, { "metal", "Metal and stone" }, { "cloth", "Cloth" }, { "leather", "Leather" },
+    { "enchanting", "Enchanting" }, { "cooking", "Cooking" }, { "elemental", "Elemental" },
+    { "tradegoods", "Other trade goods" } } },
   -- consumables, by kind
-  { "flasks", "Flasks" }, { "elixirs", "Elixirs" }, { "potions", "Potions" }, { "food", "Food and drink" },
-  { "bandages", "Bandages" }, { "stones", "Stones and oils" }, { "scrolls", "Scrolls" }, { "consumables", "Other consumables" },
+  { "consumables", { { "flasks", "Flasks" }, { "elixirs", "Elixirs" }, { "potions", "Potions" }, { "food", "Food and drink" },
+    { "bandages", "Bandages" }, { "stones", "Stones and oils" }, { "scrolls", "Scrolls" },
+    { "consumables", "Other consumables" } } },
   -- gear: weapons, then armour by slot, as the character sheet has them
-  { "weapons", "Weapons" }, { "head", "Head" }, { "neck", "Neck" }, { "shoulder", "Shoulders" }, { "back", "Cloaks" },
-  { "chest", "Chest" }, { "shirt", "Shirts" }, { "tabard", "Tabards" }, { "wrist", "Wrists" }, { "hands", "Hands" },
-  { "waist", "Waist" }, { "legs", "Legs" }, { "feet", "Feet" }, { "finger", "Rings" }, { "trinket", "Trinkets" },
-  { "offhand", "Off-hands" }, { "shield", "Shields" }, { "relic", "Relics" }, { "gear", "Other gear" },
+  { "gear", { { "weapons", "Weapons" }, { "head", "Head" }, { "neck", "Neck" }, { "shoulder", "Shoulders" },
+    { "back", "Cloaks" }, { "chest", "Chest" }, { "shirt", "Shirts" }, { "tabard", "Tabards" }, { "wrist", "Wrists" },
+    { "hands", "Hands" }, { "waist", "Waist" }, { "legs", "Legs" }, { "feet", "Feet" }, { "finger", "Rings" },
+    { "trinket", "Trinkets" }, { "offhand", "Off-hands" }, { "shield", "Shields" }, { "relic", "Relics" },
+    { "gear", "Other gear" } } },
   -- recipes, by profession
-  { "r:Alchemy", "Alchemy recipes" }, { "r:Blacksmithing", "Blacksmithing recipes" }, { "r:Cooking", "Cooking recipes" },
-  { "r:Enchanting", "Enchanting recipes" }, { "r:Engineering", "Engineering recipes" }, { "r:First Aid", "First Aid recipes" },
-  { "r:Fishing", "Fishing recipes" }, { "r:Jewelcrafting", "Jewelcrafting recipes" },
-  { "r:Leatherworking", "Leatherworking recipes" }, { "r:Tailoring", "Tailoring recipes" }, { "recipes", "Other recipes" },
+  { "recipes", { { "r:Alchemy", "Alchemy recipes" }, { "r:Blacksmithing", "Blacksmithing recipes" },
+    { "r:Cooking", "Cooking recipes" }, { "r:Enchanting", "Enchanting recipes" }, { "r:Engineering", "Engineering recipes" },
+    { "r:First Aid", "First Aid recipes" }, { "r:Fishing", "Fishing recipes" }, { "r:Jewelcrafting", "Jewelcrafting recipes" },
+    { "r:Leatherworking", "Leatherworking recipes" }, { "r:Tailoring", "Tailoring recipes" }, { "recipes", "Other recipes" } } },
   -- the rest
-  { "bags", "Bags" }, { "quest", "Quest items and keys" }, { "other", "Other" }, { "junk", "Junk" },
-}) do group(g[1], g[2]) end
+  { "rest", { { "bags", "Bags" }, { "quest", "Quest items and keys" }, { "other", "Other" }, { "junk", "Junk" } } },
+}) do
+  for _, g in ipairs(part[2]) do group(g[1], g[2], part[1]) end
+end
 
 -- Item classes and subclasses (Enum.ItemClass and its subclass enums).
 local CLASS = { CONSUMABLE = 0, CONTAINER = 1, WEAPON = 2, GEM = 3, ARMOR = 4, REAGENT = 5, PROJECTILE = 6,
@@ -321,6 +327,56 @@ function BS.rows(area, view)
   return rows
 end
 
+-- ------------------------------------------------------------------ layout --
+-- Where a run of things in the order goes in a run of places (the bank alt's slots, or the Bank tab's grid): each
+-- family starts a row as the player sees it where there's room, the rest of the row before it left empty; the order
+-- stays the same, only the gaps change. groups[i]: the i-th thing's group (BS.GROUPS); places[j]: { row } (places in
+-- one row share it). Returns at[i], the i-th thing's place; nil only when there are more things than places.
+-- Without room for every break, they're kept in turn while they fit: those between the big sections first, then
+-- those between families; within each, the larger blocks' first (the bigger of the two it sits between), then the
+-- earlier. What's left packs tight.
+function BS.lay(groups, places)
+  local n = #places
+  local function starts(j) return j == 1 or places[j].row ~= places[j - 1].row end
+  local function place(keep)
+    local at, j = {}, 1
+    for i = 1, #groups do
+      if keep[i] then
+        while j <= n and not starts(j) do j = j + 1 end
+      end
+      if j > n then return nil end
+      at[i], j = j, j + 1
+    end
+    return at
+  end
+  -- each family's and section's size, and the breaks between them
+  local size = {}
+  for _, g in ipairs(groups) do
+    size[g] = (size[g] or 0) + 1
+    size[g.section] = (size[g.section] or 0) + 1
+  end
+  local breaks = {}
+  for i = 2, #groups do
+    local a, b = groups[i - 1], groups[i]
+    if a ~= b then
+      local section = a.section ~= b.section
+      local ka, kb = section and a.section or a, section and b.section or b
+      breaks[#breaks + 1] = { i = i, tier = section and 1 or 2, size = math.max(size[ka], size[kb]) }
+    end
+  end
+  table.sort(breaks, function(x, y)
+    if x.tier ~= y.tier then return x.tier < y.tier end
+    if x.size ~= y.size then return x.size > y.size end
+    return x.i < y.i
+  end)
+  local keep = {}
+  for _, br in ipairs(breaks) do
+    keep[br.i] = true
+    if not place(keep) then keep[br.i] = nil end
+  end
+  return place(keep)
+end
+
 -- ----------------------------------------------------------------- planner --
 -- An area (the bags, or the bank) is sorted on its own: { { bag, size, family } } in the game's order, family the
 -- bag family a special bag holds (GetContainerNumFreeSlots' second answer: 32 herbs, 64 enchanting ...; 0 plain).
@@ -362,13 +418,18 @@ local function same(a, b)
   return a.id == b.id and a.count == b.count
 end
 
--- The positions of an area, special bags' first: { bag, slot, family, n (its place in the game's order) }.
+-- The positions of an area, special bags' first: { bag, slot, family, n (its place in the game's order), row (the row
+-- the player sees it in: BS.rows, by area.view) }.
 local function positions(area)
+  local rowOf = {}
+  for r, row in ipairs(BS.rows(area, area.view)) do
+    for _, q in ipairs(row) do rowOf[q.bag .. ":" .. q.slot] = r end
+  end
   local list, n = {}, 0
   for _, c in ipairs(area) do
     for slot = 1, num(c.size, 0) do
       n = n + 1
-      list[#list + 1] = { bag = c.bag, slot = slot, family = num(c.family, 0), n = n }
+      list[#list + 1] = { bag = c.bag, slot = slot, family = num(c.family, 0), n = n, row = rowOf[c.bag .. ":" .. slot] }
     end
   end
   local special, plainOnes = {}, {}
@@ -443,7 +504,8 @@ function BS.plan(area, contents, limit)
     end
   end
 
-  -- 2. where each stack goes: special bags take what fits them first (in the order), then the plain bags the rest
+  -- 2. where each stack goes: special bags take what fits them first (in the order), then the plain bags the rest,
+  -- each family starting a row where there's room (BS.lay)
   local stacks = {}
   for _, p in ipairs(all) do if cur[p] then stacks[#stacks + 1] = cur[p] end end
   table.sort(stacks, BS.less)
@@ -456,13 +518,16 @@ function BS.plan(area, contents, limit)
       end
     end
   end
-  local k = 1
-  for _, p in ipairs(plainOnes) do
-    while placed[k] do k = k + 1 end
-    if stacks[k] then
-      want[p], placed[k] = stacks[k], true
-      k = k + 1
+  local rest, groups = {}, {}
+  for i, st in ipairs(stacks) do
+    if not placed[i] then
+      rest[#rest + 1] = st
+      groups[#rest] = BS.GROUPS[BS.key(st).rank]
     end
+  end
+  local at = BS.lay(groups, plainOnes) or {}
+  for i, st in ipairs(rest) do
+    if at[i] then want[plainOnes[at[i]]] = st end
   end
 
   -- 3. each slot in turn (special bags' first) gets its stack from wherever one like it is: a swap when it's full,
@@ -523,9 +588,9 @@ BS.atBank = false
 
 local function container() return type(C_Container) == "table" and C_Container or {} end
 
--- An area's containers: { bag, size, family }.
-function BS.area(ids)
-  local C, out = container(), {}
+-- An area's containers: { bag, size, family }, and how it's seen (out.view: BS.VIEWS' name).
+function BS.area(ids, view)
+  local C, out = container(), { view = view }
   for _, bag in ipairs(ids or {}) do
     local size = num(try(C.GetContainerNumSlots or GetContainerNumSlots, bag), 0)
     if size > 0 then
@@ -562,15 +627,19 @@ function BS.read(area)
   return contents, locked
 end
 
--- The areas a sort covers now: the bank and reagent bank while the bank is open, then the bags.
+-- The areas a sort covers now: the bank and reagent bank while the bank is open, then the bags; each with how the
+-- game shows it (BS.viewOf).
 function BS.areas()
   local list = {}
-  if BS.atBank then
-    list[#list + 1] = { name = "bank", ids = x.bankTabIds(), bank = true }
-    local r = x.reagentIds()
-    if #r > 0 then list[#list + 1] = { name = "reagents", ids = r, bank = true } end
+  local function add(name, ids, bank)
+    list[#list + 1] = { name = name, ids = ids, bank = bank, view = BS.viewOf(name, ids) }
   end
-  list[#list + 1] = { name = "bags", ids = x.bagIds() }
+  if BS.atBank then
+    add("bank", x.bankTabIds(), true)
+    local r = x.reagentIds()
+    if #r > 0 then add("reagents", r, true) end
+  end
+  add("bags", x.bagIds())
   return list
 end
 
@@ -619,7 +688,7 @@ function BS.start(how)
   if not ok then return false, why end
   local run = { areas = {}, i = 1, done = 0, total = 0, waits = 0, how = how }
   for _, a in ipairs(BS.areas()) do
-    local area = BS.area(a.ids)
+    local area = BS.area(a.ids, a.view)
     if #area > 0 then
       run.total = run.total + #BS.plan(area, (BS.read(area)))
       run.areas[#run.areas + 1] = a
@@ -646,7 +715,7 @@ function BS.step()
     return finish(run.done == 0 and "Already in order" or ("Sorted: " .. run.done .. (run.done == 1 and " move" or " moves")))
   end
   if a.bank and not BS.atBank then return BS.stop("Stopped: the bank closed.") end
-  local area = BS.area(a.ids)
+  local area = BS.area(a.ids, a.view)
   local contents, locked = BS.read(area)
   if locked then
     run.waits = run.waits + 1

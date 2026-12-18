@@ -356,6 +356,80 @@ O.opts.cvars, O.opts.bankTabsApart = nil, nil
 
 print("bank-sort: the rows ok")
 
+-- ---------------------------------------------------------- families on rows --
+-- With room, each family (Herbs, Cloth, Potions ...) starts a row as the player sees it, the rest of the row before
+-- it left empty; the order is the same. An area says how it's seen (area.view; the bag windows' without one).
+local function rowsOf(final, area)
+  local out = {}
+  for _, r in ipairs(BS.rows(area, area.view)) do
+    local cells = {}
+    for _, p in ipairs(r) do
+      local st = final[p.bag] and final[p.bag][p.slot]
+      cells[#cells + 1] = st and (ITEMS[st.id].name .. " " .. st.count) or "-"
+    end
+    out[#out + 1] = table.concat(cells, ", ")
+  end
+  return table.concat(out, " | ")
+end
+-- a bag's slots, listed (the rest empty)
+local function bagOf(size, list)
+  local out = {}
+  for i = 1, size do out[i] = list[i] or false end
+  return out
+end
+-- the backpack: herbs, cloth, a potion and a helm, each family on its own row
+local R1 = { plain(0, 16) }
+moves, final = BS.plan(R1, { [0] = bagOf(16, { s(12640), s(14047, 20), false, s(13463, 20), s(13446, 5), s(2447, 14) }) })
+sameRows(rowsOf(final, R1), "Dreamfoil 20, Peacebloom 14, -, - | Runecloth 20, -, -, - | Major Healing Potion 5, -, -, - | "
+  .. "Lionheart Helm 1, -, -, -", "each family on its own row of the backpack")
+-- a 14-slot bag's top row holds 2: the herbs start there and run on, the cloth starts the next row
+local R2 = { plain(2, 14) }
+moves, final = BS.plan(R2, { [2] = bagOf(14, { s(14047, 20), s(2447, 14), s(13464, 6), false, s(13463, 20) }) })
+sameRows(rowsOf(final, R2), "Dreamfoil 20, Golden Sansam 6 | Peacebloom 14, -, -, - | Runecloth 20, -, -, - | -, -, -, -",
+  "a part-filled top row starts a row too")
+-- the combined bag window, 10 a row, its top row 2: herbs fill it, cloth and the potion start the next rows
+local R3 = { plain(0, 16), plain(1, 6), view = "combined" }
+moves, final = BS.plan(R3, { [0] = bagOf(16, { s(13446, 5), false, s(14047, 20), s(13463, 20) }), [1] = bagOf(6, { s(2447, 14) }) })
+sameRows(rowsOf(final, R3), "Dreamfoil 20, Peacebloom 14 | Runecloth 20, -, -, -, -, -, -, -, -, - | "
+  .. "Major Healing Potion 5, -, -, -, -, -, -, -, -, -", "rows of the combined window")
+-- the bank's tabs as one grid, 8 a row: the second tab goes on along the first's last row, and a family starts where
+-- a row does, whichever tab that is
+local R4 = { plain(6, 12), plain(7, 6), view = "bank" }
+moves, final = BS.plan(R4, { [6] = bagOf(12, { s(13510, 2), s(12359, 20), false, s(14047, 20), s(10620, 18) }),
+  [7] = bagOf(6, {}) })
+sameRows(rowsOf(final, R4), "Thorium Bar 20, Thorium Ore 18, -, -, -, -, -, - | Runecloth 20, -, -, -, -, -, -, - | "
+  .. "Flask of the Titans 2, -", "rows of the bank's grid, across its tabs")
+-- special bags still take what fits them first; the rows are the plain bags'
+local R5 = { plain(0, 8), { bag = 1, size = 4, family = 32 } }
+moves, final = BS.plan(R5, { [0] = bagOf(8, { s(14047, 20), s(13463, 20), s(13446, 5), s(2447, 14) }), [1] = bagOf(4, {}) })
+sameRows(rowsOf(final, R5), "Runecloth 20, -, -, - | Major Healing Potion 5, -, -, - | Dreamfoil 20, Peacebloom 14, -, -",
+  "the herb bag first, then each family on its own row")
+
+print("bank-sort: families on rows ok")
+
+-- -------------------------------------------------------- when room is short --
+-- Without room for every family's rows: the breaks between the big sections (trade goods, consumables, gear, recipes,
+-- the rest) first; then those between families, the larger families' first; the rest packed. A sort never fails
+-- for want of room, and the order is the same either way.
+-- 8 slots, 5 stacks: trade goods (metal, cloth, leather) and consumables (an elixir, a potion). The consumables get
+-- their own row; no family break fits after that.
+local F1 = { plain(0, 8) }
+moves, final = BS.plan(F1, { [0] = bagOf(8, { s(13446, 20), s(15417, 9), s(13452, 5), s(14047, 20), s(12359, 20) }) })
+sameRows(rowsOf(final, F1), "Thorium Bar 20, Runecloth 20, Devilsaur Leather 9, - | Elixir of the Mongoose 5, "
+  .. "Major Healing Potion 20, -, -", "the sections' break first")
+-- the bank's grid, 16 slots: herbs (1 stack), metal (1), cloth (5). One family break fits: the cloth's, the largest.
+local F2 = { plain(6, 16), view = "bank" }
+moves, final = BS.plan(F2, { [6] = bagOf(16, { s(14047, 20), s(13463, 20), s(14047, 20), s(14048, 4), s(12359, 20),
+  s(14047, 20), s(14047, 20) }) })
+sameRows(rowsOf(final, F2), "Dreamfoil 20, Thorium Bar 20, -, -, -, -, -, - | Bolt of Runecloth 4, Runecloth 20, "
+  .. "Runecloth 20, Runecloth 20, Runecloth 20, -, -, -", "the largest family's break next")
+-- full: no room for any break, packed in the order
+local F3 = { plain(0, 4) }
+moves, final = BS.plan(F3, { [0] = { s(13446, 20), s(12640), s(14047, 20), s(13463, 20) } })
+sameRows(rowsOf(final, F3), "Dreamfoil 20, Runecloth 20, Major Healing Potion 20, Lionheart Helm 1", "full: packed")
+
+print("bank-sort: when room is short ok")
+
 -- ------------------------------------------------------------------ the Sort --
 -- The bank alt's Sort moves their real bags and bank into the order, one move at a time: each pickup and drop waits for
 -- the last move's slots to unlock (the server's answer). Orla's backpack (8 slots) and herb bag (4), and her bank's
@@ -370,12 +444,15 @@ local function messy()
 end
 O.opts.bagFamilies = { [1] = 32 }
 O.opts.bankBags = { 6 }
+-- The bags are seen as bag windows, 4 a row: the backpack's two rows hold the cloth, then the consumables' row (room
+-- for the one section break only). The bank's tab is seen 8 a row: the trade goods' row, then the consumables' (and
+-- the gear, with no room for a third row).
 local BAGS = { plain(0, 8), { bag = 1, size = 4, family = 32 } }
-local BANK = { plain(6, 12) }
-local SORTED_BAGS = "0: Runecloth 20, Runecloth 12, Major Healing Potion 20, Lionheart Helm 1, Rabbit's Foot 1, -, -, - | "
+local BANK = { plain(6, 12), view = "bank" }
+local SORTED_BAGS = "0: Runecloth 20, Runecloth 12, -, -, Major Healing Potion 20, Lionheart Helm 1, Rabbit's Foot 1, - | "
   .. "1: Dreamfoil 20, Peacebloom 14, -, -"
 local SORTED_BANK = "6: Thorium Bar 20, Thorium Ore 18, Devilsaur Leather 9, Large Brilliant Shard 3, Elemental Fire 12, "
-  .. "Flask of the Titans 2, Elixir of the Mongoose 5, Arcanite Reaper 1, -, -, -, -"
+  .. "-, -, -, Flask of the Titans 2, Elixir of the Mongoose 5, Arcanite Reaper 1, -"
 local function said(c, text, from)
   for i = (from or 0) + 1, #c.chat do
     if tostring(c.chat[i]):find(text, 1, true) then return true end
