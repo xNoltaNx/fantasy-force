@@ -141,16 +141,30 @@ function A.overlay(key)
   o:SetScript("OnLeave", pass("OnLeave"))
   o:SetScript("OnMouseDown", pass("OnMouseDown"))
   o:SetScript("OnMouseUp", pass("OnMouseUp"))
+  o:SetScript("PreClick", function(self, mouse) pcall(A.preClick, self, mouse) end)
   o:SetScript("PostClick", function(self, mouse) pcall(A.clicked, self, mouse) end)
   return o
 end
 
--- What a click casts (left button only; out of combat).
+-- What a click casts (left button only; out of combat; nil: nothing).
 function A.setCast(o, text)
   if o.castText == text or inCombat() then return end
-  o:SetAttribute("*type1", "macro")
+  o:SetAttribute("*type1", text and "macro" or nil)
   o:SetAttribute("*macrotext1", text)
   o.castText = text
+end
+
+-- Just before a left-click, out of combat: a long buff or a resurrection set on whoever needs it now (A.castNow), the
+-- pick kept for the click's line (A.clicked). The wheel's next frame sets its usual cast back (rp.wheelStep).
+function A.preClick(o, mouse)
+  o.pick = nil
+  local b = o.visual
+  local s = b and (b.opt or b.sit)
+  if mouse == "RightButton" or not s or inCombat() then return end
+  local text, pick = A.castNow(s)
+  if not pick then return end
+  o.pick = pick
+  A.setCast(o, text)
 end
 
 -- o laid over button b where b is now, as large as b takes the mouse (its hit area, 4 past each edge) (out of combat).
@@ -168,10 +182,13 @@ function A.lay(o, b)
 end
 
 -- After the spell: the line (PostClick, the same click), resting a while after it went (rp.send's cast). The button's
--- own click: a slice's, or a ring's spell's.
+-- own click: a slice's, or a ring's spell's. A buff nobody needed (A.preClick): nothing went, one line on why, the
+-- wheel open to try another.
 function A.clicked(o, mouse)
-  local b = o.visual
+  local b, pick = o.visual, o.pick
+  o.pick = nil
   if not b then return end
+  if pick and pick.why and mouse ~= "RightButton" then return print_(pick.why) end
   local cast = mouse ~= "RightButton" and o.castText ~= nil
   if b.opt then return A.optionClick(b, mouse, cast) end
   return wheel.click(b, mouse, cast)

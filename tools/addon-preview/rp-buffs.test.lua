@@ -382,3 +382,55 @@ do
   who, got = buffed(Ana, "resurrect")
   check(not who and printed(Ana, "Nobody's dead.", got.chat + 1), "nobody dead: nothing, and why")
 end
+
+-- ------------------------------------------------------- the wheel, clicked --
+-- The wheel open to click (the RP icon's, or the pie tapped): a slice's secure button and a ring's spell's pick the
+-- same way, at the click.
+local function shown(f) return f and f:IsVisible() and true or false end
+local function press(c, f, button)
+  if f._scripts.OnMouseDown then f._scripts.OnMouseDown(f, button or "LeftButton") end
+  if f._scripts.OnMouseUp then f._scripts.OnMouseUp(f, button or "LeftButton") end
+  FakeGame.click(c, f, button or "LeftButton")
+end
+local function openWheel(c)
+  if not shown(c.env.FantasyForceRpIcon) then FakeGame.runSlash(c, "/rp", c.chatBox) end
+  press(c, c.env.FantasyForceRpIcon)
+  tick(c, 0.4)
+end
+local function overlay(c, key) return c.env["FantasyForceRpCast_" .. key] end
+-- a click on key's secure button: who it cast on (nil: no cast), and what it did
+local function clicked(c, key)
+  local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
+  press(c, overlay(c, key))
+  local got = { cast = #(c.casts or {}) > casts and lastCast(c) or nil, said = #(c.said or {}) > said, chat = chat,
+    open = c.ns.rpWheel.shown() }
+  return got.cast and castOn(c) or nil, got
+end
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  openWheel(Z)
+  local who, got = clicked(Z, "intellect")
+  check(who == "Sylvi" and got.said, "a click on Intellect: on Sylvi, with its line: " .. tostring(who))
+  check(not got.open, "and the wheel closes")
+  tick(Z, 0.3)
+  openWheel(Z)
+  who, got = clicked(Z, "intellect")
+  check(not who and not got.said and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1),
+    "everyone has it: nothing, no line, one line on why: " .. tostring(who))
+  check(got.open, "the wheel stays open to try another")
+  Z.ns.rpWheel.close(true)
+  tick(Z, 0.3)
+  check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
+
+  local Sun = mk("Sun", "PALADIN", { group = group, auras = { ["Blessing of Wisdom"] = 1500 } })
+  openWheel(Sun)
+  press(Sun, sliceFor(Sun, "blessings"))
+  tick(Sun, 0.4)
+  who, got = clicked(Sun, "wisdom")
+  check(got.cast and got.cast.spell == "Blessing of Wisdom" and who == "Sylvi",
+    "a ring's Wisdom clicked: Sylvi, the mana user who needs it: " .. tostring(who))
+  Sun.ns.rpWheel.close(true)
+  tick(Sun, 0.3)
+  check(#Sun.blocked == 0, "nothing blocked: " .. table.concat(Sun.blocked, "; "))
+end
