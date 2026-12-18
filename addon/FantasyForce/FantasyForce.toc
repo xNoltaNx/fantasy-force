@@ -30,3 +30,4 @@ RpPie.lua
 RpPieRing.lua
 RpPieSets.lua
 RpPieTalk.lua
+RpFlight.lua
