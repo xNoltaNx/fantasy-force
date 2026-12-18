@@ -9746,4 +9746,6 @@ if type(ns) == "table" then
     REQUEST_EVERY = REQUEST_EVERY, kosView = kosView, guildView = guildView, unqueue = unqueue,
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
     refresh = function(what) if refreshWindows then refreshWindows(what) end end }
+  -- the talent trees and their points (RpBuffs.lua's spec, for a double tap's self-buff)
+  ns.ffx.readTrees = readTrees
 end

@@ -29,8 +29,9 @@ local try, str, print_ = ns.try, ns.str, ns.print
 local num, newFrame = x.num, x.newFrame
 local type, ipairs, pcall = type, ipairs, pcall
 
--- TAP: a press let go within this (seconds), never out of the middle, leaves the pie open to click.
-local P = { BUTTON = "FantasyForceRpPie", TAP = 0.2 }
+-- TAP: a press let go within this (seconds), never out of the middle, leaves the pie open to click. DOUBLE: the key
+-- pressed again within this (seconds) of a tap's release is a double tap: your next buff (RpBuffs.lua's B.up).
+local P = { BUTTON = "FantasyForceRpPie", TAP = 0.2, DOUBLE = 0.35 }
 P.COMMAND = "CLICK " .. P.BUTTON .. ":LeftButton"
 ns.rpPie = P
 -- Players read it as the RP wheel and its key as the Wheel key (the Director, 18 Dec: "their rp wheel key"); the
@@ -83,6 +84,8 @@ function P.preClick(down)
   local s = d and d.slice and d.slice.sit
   local text, pick
   if s and not s.flyout then text, pick = A.castNow(s) end
+  -- a double tap: your next buff, out of combat (RpBuffs.lua)
+  if d and d.buff and ns.rpBuffs then text, pick = ns.rpBuffs.upNow() end
   P.setCast(text)
   if d then d.cast, d.pick = text ~= nil and not inCombat(), pick end
   -- a ring out: its long buffs on whoever needs them now, for the snippet's pick (RpPieRing.lua)
@@ -108,13 +111,18 @@ end
 -- ------------------------------------------------------------------ the pie --
 
 -- The key going down: the pie opens at the mouse, held. With it open already, it closes (that press's release does
--- nothing).
+-- nothing). Within DOUBLE of a tap's release, a double tap: the tap's pie closes, and this press's release casts your
+-- next buff.
 function P.press()
   P.state = nil
   local ring = ns.rpPieRing
-  if wheel.isOpen then
-    wheel.close()
+  local tapped = P.tappedAt
+  P.tappedAt = nil
+  local double = tapped ~= nil and now() - tapped <= P.DOUBLE
+  if wheel.isOpen or double then
+    if wheel.isOpen then wheel.close() end
     if ring then pcall(ring.cancelled) end
+    if double then P.state = "buff" end
     return
   end
   local mx, my = wheel.cursor()
@@ -124,11 +132,13 @@ function P.press()
 end
 
 -- What the release does, read where the mouse is now: the slice it's toward ({ slice }), a tap ({ tap = true }), else
--- it closes ({}). Nil when the press opened nothing (the welcome, the key again) or the pie closed meanwhile.
+-- it closes ({}); a double tap's, your next buff ({ buff = true }). Nil when the press opened nothing (the welcome, the
+-- key again) or the pie closed meanwhile.
 function P.decide()
-  local held = P.state == "held"
+  local state = P.state
   P.state = nil
-  if not (held and wheel.isOpen and wheel.held) then return nil end
+  if state == "buff" then return { buff = true } end
+  if not (state == "held" and wheel.isOpen and wheel.held) then return nil end
   -- a ring out (RpPieRing.lua): the release is the ring's, its snippet picks
   local ring = ns.rpPieRing
   if ring and ring.held() then return { ring = true } end
@@ -139,11 +149,13 @@ function P.decide()
 end
 
 -- The release: the picked slice's left-click (the wheel's own: its line and closing, or its ring with the pie open), or
--- open to click after a tap, or closed.
+-- open to click after a tap, or closed; a double tap's: its buff's line, or why none went (RpBuffs.lua).
 function P.release(d)
   if not d then return end
+  if d.buff then return ns.rpBuffs and ns.rpBuffs.upDone(d.pick, d.cast) end
   if d.ring then return ns.rpPieRing.released() end
   if not (d.slice or d.tap) then return wheel.close() end
+  if d.tap then P.tappedAt = now() end
   wheel.letGo()
   -- a buff nobody needs (RpBuffs.lua): nothing cast, no line, one line on why, the pie open to try another
   if d.pick and d.pick.why then return print_(d.pick.why) end

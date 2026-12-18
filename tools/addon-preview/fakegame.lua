@@ -11,6 +11,7 @@
 --   now() (GetTime), time() (epoch seconds), date(), after(sec, fn) (C_Timer.After), ticker(sec, fn),
 --   roster() -> { { name, class, level, online, rank, rankIndex, note } }, profs = { { name, skill, max } },
 --   tradeskill = { prof, list = { { name, id, item } } }, bags = { [bag] = { { id, count } } }, money,
+--   talents = { points in each talent tree, in order } (GetTalentTabInfo),
 --   items = { [id] = "Name" or { name, quality, icon } }, spells = { [id] = "Name" or { name, icon } },
 --   sendAddon(prefix, msg, chan) -> code, onSend(msg, chatType, lang, target), onChat(text, r, g, b),
 --   openChat(text), insertLink(link), reload(), cursor() -> x, y (else FakeGame.moveCursor's), bindingsXml (the
@@ -1196,6 +1197,16 @@ function FakeGame.newClient(o)
       return m.class, m.class
     end
     return o.className or o.class, o.class
+  end
+  -- talents: opts.talents = { points in each tree, in the game's order }, as Classic's GetTalentTabInfo gives them
+  -- (name, icon, points spent, background); without it, no talent calls
+  if o.talents then
+    env.GetNumTalentTabs = function() return #o.talents end
+    env.GetTalentTabInfo = function(i)
+      local p = o.talents[i]
+      if not p then return nil end
+      return "Tree " .. i, 136096, p, "Tree" .. i
+    end
   end
   env.UnitRace = function() return race[1], race[2] end
   env.UnitFactionGroup = function() return o.faction or "Alliance" end

@@ -87,6 +87,52 @@ C.BUFFS = {
   ["Rebirth"] = { dead = true },
 }
 
+-- C.BUFF_UP: what a double tap of the Wheel key keeps up on the group after your own self-buff (RpBuffs' B.up), in
+-- this order: each a C.BUFFS name, cast when your class knows it, on whoever needs it.
+C.BUFF_UP = {
+  { spell = "Arcane Intellect" },
+  { spell = "Power Word: Fortitude" },
+  { spell = "Divine Spirit" },
+  { spell = "Mark of the Wild" },
+}
+
+-- C.SELF[CLASS] = { the long self-buff a spec keeps up, by talent tree in the game's order (the tree with most points;
+--   none spent, the first) }, cast by a double tap of the Wheel key before the group's when it's missing or under 5
+--   minutes (RpBuffs' B.up): { spell = a name, or a list the best first (the first known is cast), auras = what counts
+--   as having it (else the spell cast) }. Warriors and rogues keep none.
+-- Sources: Icy Veins' Classic and WoW Forever class guides (icy-veins.com/wow-classic/..., /wow-forever/...), and the
+-- spells as Wowhead Classic and warcraft.wiki.gg's "Mage abilities (Forever)" list them.
+local MAGE_ARMOR = { spell = { "Mage Armor", "Ice Armor", "Frost Armor" } }
+local ICE_ARMOR = { spell = { "Ice Armor", "Frost Armor" } }
+local INNER_FIRE = { spell = "Inner Fire" }
+local DEMON = { spell = { "Demon Armor", "Demon Skin" } }
+local LIGHTNING = { spell = "Lightning Shield" }
+local OMEN = { spell = "Omen of Clarity" }
+local HAWK = { spell = "Aspect of the Hawk" }
+local AURAS = { "Devotion Aura", "Retribution Aura", "Concentration Aura", "Sanctity Aura", "Shadow Resistance Aura",
+  "Frost Resistance Aura", "Fire Resistance Aura" }
+C.SELF = {
+  -- Arcane and Fire: Mage Armor, its mana regeneration while casting being what a caster runs short of (Icy Veins'
+  -- Classic mage guide: Ice Armor is "barely used in PvE"). Frost: Ice Armor, the survival tree's (Frost Warding raises
+  -- its armour, and its chill slows whatever hits you). Below 34 (Mage Armor) and 30 (Ice Armor), the best known.
+  MAGE = { MAGE_ARMOR, MAGE_ARMOR, ICE_ARMOR },
+  -- Discipline, Holy, Shadow: Inner Fire
+  PRIEST = { INNER_FIRE, INNER_FIRE, INNER_FIRE },
+  -- Affliction, Demonology, Destruction: Demon Armor (20), else Demon Skin
+  WARLOCK = { DEMON, DEMON, DEMON },
+  -- Elemental, Enhancement, Restoration: Lightning Shield
+  SHAMAN = { LIGHTNING, LIGHTNING, LIGHTNING },
+  -- Balance, Feral, Restoration: Omen of Clarity, once talented (a Balance talent in Classic)
+  DRUID = { OMEN, OMEN, OMEN },
+  -- Beast Mastery, Marksmanship, Survival: Aspect of the Hawk, the ranged aspect for a fight (out of one: buffs only)
+  HUNTER = { HAWK, HAWK, HAWK },
+  -- Holy: Devotion Aura (Icy Veins' Classic holy paladin guide: the default; Concentration is situational).
+  -- Protection: Righteous Fury, the tank's threat. Retribution: Sanctity Aura once talented, else Retribution Aura.
+  -- Any paladin aura up already counts: one at a time, and the group may have asked for another.
+  PALADIN = { { spell = "Devotion Aura", auras = AURAS }, { spell = "Righteous Fury" },
+    { spell = { "Sanctity Aura", "Retribution Aura", "Devotion Aura" }, auras = AURAS } },
+}
+
 -- ------------------------------------------------------------------ Mage --
 C.CLASSES.MAGE = {
   { key = "mage", label = "Mage", icon = "INV_Staff_13", first = true },

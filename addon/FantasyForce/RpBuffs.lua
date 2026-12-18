@@ -285,3 +285,86 @@ function B.pick(e)
   pick.tip = "Casts " .. pick.spell .. " on " .. (pick.name or "you") .. more .. "."
   return pick
 end
+
+-- ----------------------------------------------------------------- buff up --
+-- A double tap of the Wheel key (RpPie.lua) casts the next buff you need: your own self-buff for your spec (RpClasses'
+-- C.SELF) when it's missing or under REFRESH, then each long group buff of C.BUFF_UP your class knows, on whoever
+-- needs it (B.pick). One per double tap; nothing needed, one line. Out of combat only.
+
+B.ALL = "All buffed."
+B.FIGHT = "Buffs wait till the fight's over."
+
+-- Your spec: the number of the talent tree with most points, in the game's order (FantasyForce.lua's readTrees: the
+-- talent tabs, or the specializations); else the active specialization's; nil when neither says.
+function B.tree()
+  local ok, trees = pcall(ns.ffx.readTrees)
+  local best, most = nil, 0
+  for i, t in ipairs(ok and type(trees) == "table" and trees or {}) do
+    if num(t.points, 0) > most then best, most = i, num(t.points, 0) end
+  end
+  if best then return best end
+  local S = type(C_SpecializationInfo) == "table" and C_SpecializationInfo or nil
+  local idx = num(try(S and S.GetSpecialization or GetSpecialization), 0)
+  return idx > 0 and idx or nil
+end
+
+-- Your own self-buff for your spec (C.SELF, the best known), when it's missing or under REFRESH and wasn't tried a
+-- moment ago: its pick, on you (as B.pick's); else nil.
+function B.selfPick()
+  local _, class = try(UnitClass, "player")
+  local specs = type(C.SELF) == "table" and C.SELF[str(class)] or nil
+  if type(specs) ~= "table" then return nil end
+  local row = specs[B.tree() or 1] or specs[1]
+  local spell = row and A.known(row.spell)
+  if not spell then return nil end
+  local spec = { auras = row.auras or { spell } }
+  local r = B.read("player", spec, spell)
+  if not r or not r.reach or B.skipped(spell, r) or (r.left and r.left >= B.REFRESH) then return nil end
+  local pick = on(spec, spell, r)
+  pick.left = r.left
+  return pick
+end
+
+-- What a double tap casts now: a pick (B.pick's), or { why } when nothing's needed.
+function B.up()
+  local mine = B.selfPick()
+  if mine then return mine end
+  for _, row in ipairs(C.BUFF_UP or {}) do
+    local pick = B.pick({ spell = row.spell })
+    if pick and pick.line then return pick end
+  end
+  return { why = B.ALL }
+end
+
+-- Just before the double tap's release (its PreClick): out of combat, B.up's macro line and pick, the pick counted as
+-- tried; in a fight no line, and the pick says why.
+function B.upNow()
+  if try(InCombatLockdown) then return nil, { why = B.FIGHT } end
+  local ok, pick = pcall(B.up)
+  if not ok or type(pick) ~= "table" then return nil, nil end
+  B.tried(pick)
+  return pick.line, pick
+end
+
+-- The key of the situation or fly-out spell that casts spell (by the name it casts), for its line; nil for none.
+function B.lineKey(spell)
+  for _, s in ipairs(ns.rp.list()) do
+    for _, e in ipairs(s.flyout or { s }) do
+      local en = A.entry(e)
+      if en and A.known(en.spell) == spell then return e.key end
+    end
+  end
+  return nil
+end
+
+-- The double tap's release, after its click (cast: the buff went): why nothing went, else the buff's own line as its
+-- slice or fly-out spell would say it (resting a while after it went: rp.send), when one casts it.
+function B.upDone(pick, cast)
+  if type(pick) ~= "table" then return end
+  if pick.why then return ns.print(pick.why) end
+  local key = B.lineKey(pick.base)
+  if not key then return end
+  local rp = ns.rp
+  local said = rp.send(key, nil, rp.shift(), rp.alt(), cast)
+  if said then ns.print(said) end
+end
