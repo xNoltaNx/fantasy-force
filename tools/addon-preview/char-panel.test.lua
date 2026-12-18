@@ -1026,6 +1026,99 @@ do
   A.opts.cursor = nil
 end
 
+-- ------------------------------------------------------- the model holds still --
+-- The Director, 17 Dec (game build 11): "I was seeing our 3d view in the character panel flashing weird"; "can we just
+-- swap out the bg instead of replaying the character animation when swapping backdrops?"; "let's remove the hover over
+-- when hoving in the 3d view also". Every page refresh (a stat, an aura, item data arriving, a fight's edge; 0.2 s
+-- apart at most) set the model again: SetUnit, which the game answers by loading it afresh (a blank frame, then the
+-- model), its camera and facing put back and its animation started over; the backdrop's switch the same. Now the model
+-- is set once per real change (the page opening, a piece of gear, the outfit, the game saying the model changed), and
+-- nothing else touches it: no frame, refresh, bag, backdrop or mouse over it. The 3D view has no hover at all.
+local function modelCalls(c, from, names)
+  local out = {}
+  for i = from + 1, #c.modelCalls do
+    local n = c.modelCalls[i][1]
+    if not names or names[n] then out[#out + 1] = n end
+  end
+  return out
+end
+local LOADS = { SetUnit = true, RefreshUnit = true, ClearModel = true }
+do
+  local H = mk("Kettle Brewgut", "MAGE")
+  local HC = H.ns.char
+  local function settle() run(0.3) for _ = 1, 6 do FakeGame.update(H, 0.05) end end
+  H.slash("char")
+  settle()
+  local m = HC.model
+  check(#modelCalls(H, 0, LOADS) == 1, "opened: the model set once: " .. table.concat(modelCalls(H, 0), ","))
+  check(m._anim == 0, "Idle, from the start")
+  -- frames passing, standing still: not one model call
+  local n = #H.modelCalls
+  for _ = 1, 180 do FakeGame.update(H, 1 / 60) end
+  check(#modelCalls(H, n) == 0, "three seconds of frames: the model untouched: " .. table.concat(modelCalls(H, n), ","))
+  -- what refreshes the page, but never changes how you look: the model left as it is
+  for _, ev in ipairs({ { "UNIT_AURA", "player" }, { "UNIT_STATS", "player" }, { "GET_ITEM_INFO_RECEIVED", 16686 },
+    { "BAG_UPDATE", 0 }, { "BAG_UPDATE_DELAYED" }, { "UNIT_INVENTORY_CHANGED", "player" }, { "PLAYER_REGEN_DISABLED" },
+    { "PLAYER_REGEN_ENABLED" }, { "CHARACTER_POINTS_CHANGED" }, { "PLAYER_GUILD_UPDATE" }, { "UNIT_PET", "player" },
+    { "EQUIPMENT_SETS_CHANGED" }, { "UNIT_MODEL_CHANGED", "target" }, { "CURSOR_CHANGED" } }) do
+    n = #H.modelCalls
+    H.fire(ev[1], ev[2])
+    settle()
+    check(#modelCalls(H, n) == 0, ev[1] .. " (" .. tostring(ev[2]) .. "): no model call: " .. table.concat(modelCalls(H, n), ","))
+  end
+  -- many at once (an aura storm in a fight): still none
+  n = #H.modelCalls
+  for _ = 1, 40 do H.fire("UNIT_AURA", "player") FakeGame.update(H, 1 / 60) run(1 / 60) end
+  settle()
+  check(#modelCalls(H, n) == 0, "forty auras: none")
+  -- the mouse over the 3D view: nothing at all (no tip, no highlight), and nothing set
+  check(m._scripts.OnEnter == nil and m._scripts.OnLeave == nil, "no hover on the 3D view")
+  check(m._scripts.OnMouseDown and m._scripts.OnMouseWheel and m._scripts.OnReceiveDrag, "its drag, wheel and drop kept")
+  -- the backdrop's switch: the painting and the fog only, the old place fading out under the new
+  n = #H.modelCalls
+  local animWas, facingWas = m._anim, m._facing
+  FakeGame.click(H, HC.backdropButton)
+  check(HC.box.art._texture:find("Stranglethorn", 1, true), "the new place at once")
+  check(visible(HC.box.artWas) and HC.box.artWas._texture:find("CharLandTroll$") and HC.box.artWas:GetAlpha() > 0.9,
+    "the old one over it, to fade")
+  FakeGame.update(H, 0.1)
+  local mid = HC.box.artWas:GetAlpha()
+  check(mid > 0.05 and mid < 0.95, "fading: " .. mid)
+  for _ = 1, 30 do FakeGame.update(H, 1 / 60) end
+  check(not visible(HC.box.artWas), "faded away")
+  check(#modelCalls(H, n) == 0, "a backdrop switch: no model call at all: " .. table.concat(modelCalls(H, n), ","))
+  check(m._anim == animWas and m._facing == facingWas, "its animation and turn go on")
+  local fog = HC.look().art.fog
+  check(m._fog and m._fog[1] == fog[1] and m._fog[2] == fog[2], "the model takes the new place's air")
+  FakeGame.click(H, HC.backdropButton)
+  for _ = 1, 40 do FakeGame.update(H, 1 / 60) end
+  -- a real change: set again, once each
+  for _, ev in ipairs({ { "PLAYER_EQUIPMENT_CHANGED", 1 }, { "UNIT_MODEL_CHANGED", "player" },
+    { "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" } }) do
+    n = #H.modelCalls
+    H.fire(ev[1], ev[2])
+    H.fire("UNIT_INVENTORY_CHANGED", "player")
+    settle()
+    check(#modelCalls(H, n, LOADS) == 1, ev[1] .. ": set again, once: " .. table.concat(modelCalls(H, n), ","))
+    check(m._anim == 0, "its animation back on")
+  end
+  -- a gear swap's burst (several slots, several events): once
+  n = #H.modelCalls
+  for slot = 1, 5 do H.fire("PLAYER_EQUIPMENT_CHANGED", slot) H.fire("UNIT_INVENTORY_CHANGED", "player") end
+  settle()
+  check(#modelCalls(H, n, LOADS) == 1, "five pieces in one swap: once")
+  -- closed: nothing; opened again: once
+  H.slash("char")
+  n = #H.modelCalls
+  H.fire("PLAYER_EQUIPMENT_CHANGED", 1)
+  settle()
+  check(#modelCalls(H, n) == 0, "closed: nothing")
+  H.slash("char")
+  settle()
+  check(#modelCalls(H, n, LOADS) == 1, "opened again: once")
+  H.slash("char")
+end
+
 -- --------------------------------------------------------------- Hero View --
 -- The interface is dimmed away (UIParent:SetAlpha(0)), never hidden: UIParent hidden or shown from the addon's call
 -- runs every game frame's OnHide or OnShow tainted, and the game's own buttons then say an addon stopped them.

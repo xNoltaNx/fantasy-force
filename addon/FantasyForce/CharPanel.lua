@@ -455,13 +455,15 @@ function C.backdrop()
   return list[1], 1
 end
 
--- The next backdrop round, kept for this character (the first keeps nothing), drawn at once.
+-- The next backdrop round, kept for this character (the first keeps nothing): only the painting and its air change,
+-- the place before fading out over it; the model goes on as it was (the Director, 17 Dec: "can we just swap out the bg
+-- instead of replaying the character animation when swapping backdrops?").
 function C.nextBackdrop()
   local list = C.backdrops()
   local _, i = C.backdrop()
   local i2 = i % #list + 1
   C.heroState().backdrop = i2 > 1 and list[i2].key or nil
-  C.drawHero()
+  C.showBackdrop(true)
 end
 
 -- The hero page's look: the race's painting, the spec's light and effects (the class's when no spec), the voice's mood.
@@ -682,6 +684,7 @@ function C.make()
   C.applyView()
   f:SetScript("OnShow", function()
     if not C.quiet then ff.panel.sound("IG_CHARACTER_INFO_OPEN", 839) end
+    C.modelStale = true -- opened: your model as it is now
     pcall(C.refresh)
   end)
   f:SetScript("OnHide", function()
@@ -904,6 +907,10 @@ function C.makeHero(page)
   -- behind the model: the painting, its fog, the spec's rays and glow, the rune ring, the floor's shadow
   box.art = tex(box, "BACKGROUND", -8)
   box.art:SetAllPoints(box)
+  -- the backdrop shown before, fading out over the new one (C.showBackdrop)
+  box.artWas = tex(box, "BACKGROUND", -7)
+  box.artWas:SetAllPoints(box)
+  box.artWas:Hide()
   box.grade = tex(box, "BACKGROUND", -6, "Interface\\Buttons\\WHITE8X8")
   box.grade:SetAllPoints(box)
   -- a soft haze round the feet only, in the painting's air (its colour set as a fade, C.drawHero)
@@ -1032,12 +1039,14 @@ function C.placeHero(l, t, w, h)
   box.vRight:SetWidth(bw * 0.2)
   for _, m in ipairs(box.mist) do m:SetSize(bw * 0.7, 70) end
   local a = bw / bh
-  if a > C.ART_ASPECT then
-    local f = C.ART_ASPECT / a
-    box.art:SetTexCoord(0, 1, (1 - f) / 2, (1 + f) / 2)
-  else
-    local f = a / C.ART_ASPECT
-    box.art:SetTexCoord((1 - f) / 2, (1 + f) / 2, 0, 1)
+  for _, t in ipairs({ box.art, box.artWas }) do
+    if a > C.ART_ASPECT then
+      local f = C.ART_ASPECT / a
+      t:SetTexCoord(0, 1, (1 - f) / 2, (1 + f) / 2)
+    else
+      local f = a / C.ART_ASPECT
+      t:SetTexCoord((1 - f) / 2, (1 + f) / 2, 0, 1)
+    end
   end
 end
 
@@ -1098,27 +1107,40 @@ function C.makeModel(box)
     pcall(m.SetCamDistanceScale, m, s.zoom)
     C.placeGround()
   end)
-  ui.tip(m, "Your character", "Drag to turn, the mouse wheel to come closer. It turns back to face you when you let go. "
-    .. "Drop an item from your bags here to wear it.")
+  -- no hover on it: no tip, no highlight (the Director, 17 Dec: "let's remove the hover over when hoving in the 3d
+  -- view also"); drag, wheel and drop as ever
   C.model = m
   return m
 end
 
+-- The model is set (SetUnit, which the game answers by loading it afresh: a blank frame, then the model, its
+-- animation from the start) only when how you look really changed: the page opening, a piece of gear, the outfit, the
+-- game saying the model changed (C.modelStale, set by those events). A refresh for a stat, an aura, item data or a
+-- bag, the backdrop's switch, the mouse: never (the Director, 17 Dec: "I was seeing our 3d view in the character
+-- panel flashing weird": every refresh set it again).
+C.modelStale = true
+
 -- Light, fog and pose on the model: a warm key light from low in front, the spec's colour all round (one light is all
--- a model frame has), the painting's colour as a light fog, and the pose's animation, weapons drawn.
+-- a model frame has), the painting's colour as a light fog; set afresh, the pose's animation, weapons drawn, the camera
+-- and its turn.
 function C.dressModel()
   local m = C.model
   if not m then return end
-  local look, pose = C.look(), C.pose()
-  pcall(m.SetUnit, m, "player")
-  pcall(m.SetSheathed, m, false)
-  pcall(m.SetPortraitZoom, m, 0)
-  pcall(m.SetCamDistanceScale, m, C.heroState().zoom)
-  pcall(m.SetPosition, m, 0, 0, 0)
-  C.facing = C.facing or C.HERO.facing
-  pcall(m.SetFacing, m, C.facing)
-  pcall(m.SetPitch, m, C.HERO.pitch)
+  local look = C.look()
+  if C.modelStale then
+    C.modelStale = false
+    pcall(m.SetUnit, m, "player")
+    pcall(m.SetSheathed, m, false)
+    pcall(m.SetPortraitZoom, m, 0)
+    pcall(m.SetCamDistanceScale, m, C.heroState().zoom)
+    pcall(m.SetPosition, m, 0, 0, 0)
+    C.facing = C.facing or C.HERO.facing
+    pcall(m.SetFacing, m, C.facing)
+    pcall(m.SetPitch, m, C.HERO.pitch)
+    C.playPose()
+  end
   local key, tint, mood = look.mood.key or { 1, 0.86, 0.66 }, look.fx.tint, look.mood
+  local pose = C.pose()
   local amb = (pose.glow or 1) * (mood.ambient or 0.55)
   local lit = false
   if type(CreateVector3D) == "function" and type(CreateColor) == "function" then
@@ -1129,12 +1151,17 @@ function C.dressModel()
   if not lit then
     pcall(m.SetLight, m, true, false, -0.55, 0.3, -0.45, amb, tint[1], tint[2], tint[3], mood.keyPower or 1.1, key[1], key[2], key[3])
   end
-  -- the painting's air on the model only far off, a breath of it: near, it milked the hero over
-  local fog = look.art.fog
+  C.modelFog(look.art)
+end
+
+-- The painting's air on the model only far off, a breath of it: near, it milked the hero over.
+function C.modelFog(art)
+  local m = C.model
+  if not m then return end
+  local fog = art.fog
   pcall(m.SetFogColor, m, fog[1], fog[2], fog[3])
   pcall(m.SetFogNear, m, 12)
   pcall(m.SetFogFar, m, 60)
-  C.playPose()
 end
 
 function C.readyAnim()
@@ -1456,6 +1483,13 @@ function C.heroTick(elapsed)
   end
   local look, box = C.lookNow, C.box
   local mood = look.mood
+  -- the backdrop before, fading out over the new one
+  if C.artFade then
+    C.artFade = C.artFade + elapsed
+    local u = math.min(1, C.artFade / C.ART_FADE)
+    box.artWas:SetAlpha(1 - u * u * (3 - 2 * u))
+    if u >= 1 then box.artWas:Hide() C.artFade = nil end
+  end
   C.parts.clock = C.parts.clock + elapsed
   local clock = C.parts.clock
   -- the rays breathe slowly (they're cut to the box, so they don't turn)
@@ -1512,6 +1546,29 @@ end
 function C.glowAlpha()
   local fx, mood = C.lookNow.fx, C.lookNow.mood
   C.box.glow:SetAlpha(math.min(0.15, (fx.glow or 0.35) * (C.pose().glow or 1) * (mood.bright or 1) * C.SOFT * 0.5))
+end
+
+-- The painting, the haze at the feet and the fog on the model, for the backdrop kept; fade: the one shown before fades
+-- out over it (C.ART_FADE seconds, C.heroTick).
+C.ART_FADE = 0.35
+function C.showBackdrop(fade)
+  local box = C.box
+  if not box then return end
+  local art = C.look().art
+  if C.lookNow then C.lookNow.art = art end
+  local file = MEDIA .. art.file
+  local was = box.art:GetTexture()
+  if fade and was and was ~= file then
+    box.artWas:SetTexture(was)
+    box.artWas:SetAlpha(1)
+    box.artWas:Show()
+    C.artFade = 0
+  end
+  -- the file holds the picture already cut to the list view's box (392 x 450), squeezed into 512 x 512
+  -- (Media/SOURCES.md); C.placeHero cuts it to the view's box
+  box.art:SetTexture(file)
+  setFade(box.haze, art.fog, 0.22, "up")
+  C.modelFog(art)
 end
 
 -- The hero page drawn for who you are now: the title block, the painting, the light, the effects, the model.
@@ -1576,16 +1633,13 @@ function C.drawHero()
     end
   end
   -- the painting, cropped to the box, and over it the spec's grade and the painting's haze
-  -- the file holds the picture already cut to the list view's box (392 x 450), squeezed into 512 x 512 (Media/SOURCES.md);
-  -- C.placeHero cuts it to the view's box
-  box.art:SetTexture(MEDIA .. art.file)
+  C.showBackdrop(false)
   -- over the painting only touches, so it keeps its own colour and contrast (the Director, 17 Dec: "the bg looks like
   -- it's washed out"): the spec's grade a light tint, the haze a soft fade at the feet in the painting's air (set as a
   -- fade: a vertex colour flattened it into a pale band over the lower half, with a hard line at its top), the rays
   -- and the light behind the hero faint
   local g = fx.grade or { 0, 0, 0, 0 }
   box.grade:SetVertexColor(g[1], g[2], g[3], (g[4] or 0.15) * (mood.grade or 1) * 0.5)
-  setFade(box.haze, art.fog, 0.22, "up")
   local rim = mood.rim or fx.tint
   box.rays:SetVertexColor(fx.raysTint and fx.raysTint[1] or rim[1], fx.raysTint and fx.raysTint[2] or rim[2], fx.raysTint and fx.raysTint[3] or rim[3])
   C.raysAlpha = math.min(0.22, (fx.rays or 0.2) * (mood.rays or 1) * C.SOFT)
@@ -2757,7 +2811,8 @@ if C.watch then
   -- what changes the panel: gear, stats, talents, level, item data arriving
   for _, ev in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED", "UNIT_STATS", "UNIT_AURA", "PLAYER_LEVEL_UP",
     "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "GET_ITEM_INFO_RECEIVED", "PLAYER_GUILD_UPDATE",
-    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_STARTED_MOVING", "CURSOR_CHANGED", "CURSOR_UPDATE" }) do
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_STARTED_MOVING", "CURSOR_CHANGED", "CURSOR_UPDATE",
+    "UNIT_MODEL_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" }) do
     pcall(C.watch.RegisterEvent, C.watch, ev)
   end
   pcall(C.watch.RegisterEvent, C.watch, "PLAYER_LOGIN") -- a Hero View a /reload cut short (C.heroMark)
@@ -2783,7 +2838,12 @@ if C.watch then
       pcall(C.heroView, false)
       if event == "PLAYER_STARTED_MOVING" then return end
     end
-    if (event == "UNIT_INVENTORY_CHANGED" or event == "UNIT_STATS" or event == "UNIT_AURA") and unit ~= "player" then return end
+    if (event == "UNIT_INVENTORY_CHANGED" or event == "UNIT_STATS" or event == "UNIT_AURA" or event == "UNIT_MODEL_CHANGED")
+      and unit ~= "player" then return end
+    -- how you look changed: the model set again at the redraw (once, however many come)
+    if event == "PLAYER_EQUIPMENT_CHANGED" or event == "UNIT_MODEL_CHANGED" or event == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then
+      C.modelStale = true
+    end
     C.refreshSoon()
   end)
 end

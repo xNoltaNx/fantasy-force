@@ -294,7 +294,18 @@ function FakeGame.newClient(o)
   function Frame.SetDesaturated(f, on) f._desaturated = on and true or false end
   function Frame.SetBlendMode(f, mode) f._blend = mode end
   function Frame.SetDrawLayer(f, layer, sub) f._layer, f._sublevel = layer, sub or 0 end
-  function Frame.SetAlpha(f, a) f._alpha = a end
+  -- every call that loads, poses, places or fades a model frame (a DressUpModel or PlayerModel), in order:
+  -- client.modelCalls = { { name, ... } }, so a test sees what reloads or resets it
+  client.modelCalls = {}
+  local MODEL = { DressUpModel = true, PlayerModel = true }
+  local function modelCall(f, name, ...)
+    if MODEL[f._kind] then client.modelCalls[#client.modelCalls + 1] = { name, ... } end
+  end
+  client.modelCall = modelCall
+  function Frame.SetAlpha(f, a)
+    f._alpha = a
+    modelCall(f, "SetAlpha", a)
+  end
   function Frame.GetAlpha(f) return f._alpha end
   -- a texture's turn about its centre, radians counter-clockwise (layout ignores it, as it does scale)
   function Frame.SetRotation(f, r) f._rotation = r end
@@ -533,9 +544,14 @@ function FakeGame.newClient(o)
     return true
   end
   -- a 3D model frame of the addon's own: whose model it shows
-  function Frame.SetUnit(f, unit) f._modelUnit = unit end
+  function Frame.SetUnit(f, unit) f._modelUnit = unit client.modelCall(f, "SetUnit", unit) end
+  function Frame.RefreshUnit(f) client.modelCall(f, "RefreshUnit") end
+  function Frame.ClearModel(f) f._modelUnit = nil client.modelCall(f, "ClearModel") end
   -- a model frame's pose, turn and light, as recorded
-  function Frame.SetAnimation(f, anim) f._anim = anim end
+  function Frame.SetAnimation(f, anim) f._anim = anim client.modelCall(f, "SetAnimation", anim) end
+  function Frame.SetPosition(f, px, py, pz) f._position = { px, py, pz } client.modelCall(f, "SetPosition", px, py, pz) end
+  function Frame.SetPitch(f, r) f._pitch = r client.modelCall(f, "SetPitch", r) end
+  function Frame.SetPortraitZoom(f, z) f._portraitZoom = z client.modelCall(f, "SetPortraitZoom", z) end
   -- whether the model has an animation: every one, unless opts.modelAnims lists those it has (an empty list: the
   -- model isn't loaded yet, so it says it has none)
   function Frame.HasAnimation(f, anim)
@@ -543,9 +559,9 @@ function FakeGame.newClient(o)
     if not has then return true end
     return has[anim] == true
   end
-  function Frame.SetFacing(f, r) f._facing = r end
+  function Frame.SetFacing(f, r) f._facing = r client.modelCall(f, "SetFacing", r) end
   function Frame.GetFacing(f) return f._facing or 0 end
-  function Frame.SetCamDistanceScale(f, s) f._camScale = s end
+  function Frame.SetCamDistanceScale(f, s) f._camScale = s client.modelCall(f, "SetCamDistanceScale", s) end
   function Frame.SetSheathed(f, s) f._sheathed = s end
   function Frame.SetLight(f, on, ...) f._light = { on = on, ... } end
   function Frame.SetFogColor(f, r, g, b) f._fog = { r, g, b } end
