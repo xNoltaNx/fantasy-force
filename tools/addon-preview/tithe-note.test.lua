@@ -1,8 +1,9 @@
 -- The note a Tithe mail carries, on pretend clients (run by kos.test.ts): in your RP voice when the RP lines can write
--- one (RpLines.mailNote gives a subject and a body), else today's plain note exactly (a line per item saying what it's
--- for, and who sent it). Whatever goes, Send Mail's own Subject and Body boxes show it (their own SetText); the picker
--- shows it under the name before it goes, with a reroll for another line in your voice; Send all writes each mail its
--- own. Here mailNote is a stand-in that says which line it gave and what it was asked for.
+-- one (RpLines.mailNote gives a subject and a letter), else the plain note: the plainest letter ("Mira," a blank line,
+-- a line per item saying what it's for, a blank line, your character's name), inside the mail's 500 letters. Whatever
+-- goes, Send Mail's own Subject and Body boxes show it (their own SetText); the picker shows the whole letter under the
+-- name before it goes, line for line, with a reroll for another in your voice; Send all writes each mail its own. Here
+-- mailNote is a stand-in that says which line it gave and what it was asked for.
 -- Grukka is at the mailbox with Peacebloom and Silverleaf; Mira asks for 10 Peacebloom, Azujin for 5 Silverleaf; Vexa
 -- is an alchemist.
 
@@ -127,17 +128,28 @@ local function sendRow(name)
 end
 local boxes = function() return G.env.SendMailSubjectEditBox:GetText(), G.env.SendMailBodyEditBox:GetText() end
 
--- ------------------------------------------------------ today's note, unchanged --
--- No RP note (no mailNote; one that gives nothing; one that fails): the plain note, exactly as before.
+-- ------------------------------------------------------- the plain letter --
+-- No RP note (no mailNote; one that gives nothing; one that fails): the plain note, as the plainest letter: her first
+-- name, a blank line, what each item is for, a blank line, your character's name.
 local PLAIN_SUBJECT = "Tithe: Peacebloom"
-local PLAIN_BODY = "10 Peacebloom: your Alchemy ask\nFrom Grukka Bonesaw, by Fantasy Force's Tithe."
+local PLAIN_BODY = "Mira,\n\n10 Peacebloom: your Alchemy ask\n\nGrukka Bonesaw"
 for _, case in ipairs({ { "no mailNote", nil }, { "mailNote gives nothing", function() return nil end },
   { "mailNote fails", function() error("broken") end } }) do
   RL.mailNote = case[2]
   local m = sendRow("Mira Dawnfeather")
-  check(m.subject == PLAIN_SUBJECT and m.body == PLAIN_BODY, case[1] .. ": today's note: " .. m.subject .. " / " .. m.body)
+  check(m.subject == PLAIN_SUBJECT and m.body == PLAIN_BODY, case[1] .. ": the plain letter: " .. m.subject .. " / " .. m.body)
   local s, b = boxes()
   check(s == PLAIN_SUBJECT and b == PLAIN_BODY, case[1] .. ": Send Mail's boxes show it: " .. s .. " / " .. b)
+end
+-- however many items go in one mail, inside Send Mail's 500 letters: as many lines as fit, then how many more
+do
+  RL.mailNote = nil
+  local put = {}
+  for i = 1, 12 do put[i] = { item = 5997, n = 20 + i, kind = "reagent", goal = 5997 } end
+  local note = TG.note("Mira Dawnfeather", put)
+  check(#note.body <= 500, "12 items: inside 500: " .. #note.body)
+  check(note.body:find("^Mira,\n\n21 Elixir of Minor Defense: ") and note.body:find("\nand %d+ more\n\nGrukka Bonesaw$"),
+    "the first ones, how many more, and your name: " .. note.body)
 end
 
 -- ---------------------------------------------------------- in your RP voice --
@@ -166,9 +178,9 @@ do
 end
 
 -- -------------------------------------------------------------- the picker --
--- Alt-click the Peacebloom: Mira asked, so she's picked, and the note that would go shows under the names (its subject
--- over its body, on one run of lines); the reroll gives another line; how many changes the count in the same line;
--- another name gets a line of their own, saying why they could use it; Send sends the line shown.
+-- Alt-click the Peacebloom: Mira asked, so she's picked, and the letter that would go shows under the names (its
+-- subject over the whole letter, line for line, small); the reroll gives another; how many changes the count in the
+-- same letter; another name gets one of their own, saying why they could use it; Send sends the letter shown.
 local function rows(pk)
   local out = {}
   for _, r in ipairs(pk.list) do if r:IsShown() then out[#out + 1] = r end end
@@ -187,12 +199,12 @@ do
   check(pk and pk:IsShown() and pk.item == 2447 and pk.chosen == "Mira Dawnfeather", "the picker, Mira picked")
   heightRP = pk:GetHeight()
   local s1, b1 = shownNote(pk)
-  check(s1:find("^Subject, line %d+$") and b1:find("^Body, line %d+, to Mira Dawnfeather: 10 Peacebloom$"),
-    "her note shows, before it goes: " .. tostring(s1) .. " / " .. tostring(b1))
+  check(s1:find("^Subject, line %d+$") and b1:find("^Body, line %d+, to Mira Dawnfeather:\n10 Peacebloom$"),
+    "her letter shows, line for line, before it goes: " .. tostring(s1) .. " / " .. tostring(b1))
   check(pk.reroll:IsShown(), "with a reroll beside it")
   FakeGame.click(G, pk.reroll)
   local s2, b2 = shownNote(pk)
-  check(b2 ~= b1 and s2 ~= s1 and b2:find("to Mira Dawnfeather: 10 Peacebloom$"), "the reroll: another line: " .. b2)
+  check(b2 ~= b1 and s2 ~= s1 and b2:find("to Mira Dawnfeather:\n10 Peacebloom$"), "the reroll: another line: " .. b2)
   FakeGame.click(G, pk.minus)
   local s3, b3 = shownNote(pk)
   check(s3 == s2 and b3 == (b2:gsub("10 Peacebloom", "9 Peacebloom")), "one fewer: the same line, 9 in it: " .. b3)
@@ -210,8 +222,14 @@ do
   run(2)
   local m = G.mail.sent[#G.mail.sent]
   check(#G.mail.sent == n + 1 and m.to == "Mira Dawnfeather", "sent to Mira")
-  check(m.subject == sm and m.body:gsub("\n", " ") == bm, "the line shown went: " .. m.subject .. " / " .. m.body
+  check(m.subject == sm and m.body == bm, "the letter shown went: " .. m.subject .. " / " .. m.body
     .. " (shown: " .. sm .. " / " .. bm .. ")")
+  -- room for a whole letter: eleven lines of the small font (a greeting, a blank, five of body, a blank, a farewell,
+  -- your name, and one to spare) between the subject and Send
+  local _, nb, _, nh = FakeGame.rect(G, pk.noteBody)
+  local _, sb, _, sh = FakeGame.rect(G, pk.send)
+  check(nh >= 11 * 12 and nb >= sb + sh, "the letter's room: " .. nh .. " tall, its foot at " .. nb .. ", Send's top at "
+    .. (sb + sh))
 end
 
 -- With no RP note, the picker shows the plain note that would go, and no reroll; one size either way.
@@ -222,8 +240,8 @@ do
   G.altClick(G.bagButtons[1])
   pk = TG.picker
   local s, b = shownNote(pk)
-  check(s == "Tithe: Peacebloom" and b == "10 Peacebloom: your Alchemy ask From Grukka Bonesaw, by Fantasy Force's Tithe.",
-    "the plain note shows: " .. tostring(s) .. " / " .. tostring(b))
+  check(s == "Tithe: Peacebloom" and b == "Mira,\n\n10 Peacebloom: your Alchemy ask\n\nGrukka Bonesaw",
+    "the plain letter shows: " .. tostring(s) .. " / " .. tostring(b))
   check(not pk.reroll:IsShown(), "no reroll for it")
   check(pk:GetHeight() == heightRP, "the picker keeps one size: " .. pk:GetHeight() .. " / " .. heightRP)
   FakeGame.click(G, pk.close)

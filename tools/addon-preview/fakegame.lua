@@ -23,6 +23,8 @@
 -- game frame, hooking the game's chat box path, putting text in the game's chat box, replacing a game function
 -- or adding to UISpecialFrames is recorded (client.taint, FakeGame.tainted); the game then blocks its own
 -- chat box (typeInChat fires ADDON_ACTION_BLOCKED naming the addon and sends nothing), as the real one did.
+-- Every hook on the game's (a function through hooksecurefunc, a script of a frame the addon didn't make through
+-- HookScript) is kept with the addon file that made it: client.gameHooks = { { what, by = "@Tithe.lua" } }.
 -- items may also say classID, subclassID, type, sub and equip (GetItemInfoInstant), ilvl and level (GetItemInfo's
 -- item and required level), bound and quest (every bag slot of it soulbound, or a quest item); a bag slot may say
 -- bound or quest itself; tradeskill recipes may say reagents = { { id, count } }.
@@ -125,16 +127,26 @@ function FakeGame.newClient(o)
   ADDON_FILES["@Tithe.lua"] = true
   ADDON_FILES["@TitheData.lua"] = true
   client.taint = {}
-  local function fromAddon(level)
+  -- the addon file the code n levels up is ("@Tithe.lua"), through any of the game's C calls (pcall: "=[C]" in the
+  -- game's Lua, "=[JS]" under fengari), else nil
+  local function addonSource(level)
     for l = level + 1, level + 3 do
       local info = debug.getinfo(l, "S")
-      if not info then return false end
-      if ADDON_FILES[info.source] then return true end
-      if info.source ~= "=[C]" then return false end
+      if not info then return nil end
+      if ADDON_FILES[info.source] then return info.source end
+      if info.source ~= "=[C]" and info.source ~= "=[JS]" then return nil end
     end
-    return false
+    return nil
   end
+  local function fromAddon(level) return addonSource(level + 1) ~= nil end
   client.fromAddon = fromAddon
+  -- what the addon hooked of the game's, and which file did: { { what, by } } (a function, hooksecurefunc's; a script
+  -- of a frame the addon didn't make, HookScript's)
+  client.gameHooks = {}
+  local function gameHook(what, level)
+    local by = addonSource(level + 1)
+    if by then client.gameHooks[#client.gameHooks + 1] = { what = what, by = by } end
+  end
   local function taint(what) client.taint[#client.taint + 1] = what end
   -- the game's own frames: a field the addon writes onto one taints it
   local gameMt = { __index = mt.__index, __newindex = function(t, k, v)
@@ -184,6 +196,7 @@ function FakeGame.newClient(o)
   function Frame.GetScript(f, s) return f._scripts[s] end
   function Frame.HasScript() return true end
   function Frame.HookScript(f, s, fn)
+    if not rawget(f, "_byAddon") then gameHook(tostring(rawget(f, "_name") or "a game frame") .. ":" .. tostring(s), 2) end
     local old = f._scripts[s]
     f:SetScript(s, old and function(...) old(...) fn(...) end or fn)
   end
@@ -620,6 +633,7 @@ function FakeGame.newClient(o)
   env.CreateFrame = function(kind, fname, parent, template)
     local f = mock(kind, fname, parent)
     f._template = template
+    f._byAddon = fromAddon(2) or nil -- the addon's own (its scripts are its to hook)
     if kind == "Button" or kind == "CheckButton" then f._font = "GameFontNormal" end
     if kind == "EditBox" then f._font = "ChatFontNormal" f._autoFocus = true end
     for t in tostring(template or ""):gmatch("[^,%s]+") do
@@ -943,6 +957,7 @@ function FakeGame.newClient(o)
     local tbl, key, fn
     if type(a) == "string" then tbl, key, fn = env, a, b else tbl, key, fn = a, b, c end
     client.hooks[#client.hooks + 1] = key
+    gameHook(tostring(key), 2)
     if fromAddon(2) and (key == "ParseText" or tostring(key):match("^ChatEdit_") or tbl == env.ChatFrameUtil
       or (type(tbl) == "table" and rawget(tbl, "_chatBox"))) then
       taint("a hook on the chat box (" .. tostring(key) .. ")")

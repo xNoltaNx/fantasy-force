@@ -836,9 +836,9 @@ function T.sendable(r)
 end
 
 -- The note a mail carries: in your RP voice when the RP lines can write one (RpLines.mailNote: once you've kept a
--- voice), else the plain note, a line per item saying what it's for and who sent it. { subject, body, pick (the RP
--- line's, to make the same one again), rp (true for an RP note) }. why: the picker's few words for who it's to; pick:
--- an RP line shown before (the picker's), made again with what really goes.
+-- voice: a letter with a greeting, a farewell and your name), else the plain note, the plainest letter (T.plainLetter).
+-- { subject, body, pick (the RP line's, to make the same one again), rp (true for an RP note) }. why: the picker's few
+-- words for who it's to; pick: an RP line shown before (the picker's), made again with what really goes.
 function T.note(name, put, why, pick)
   local R = ns.RpLines
   if type(R) == "table" and type(R.mailNote) == "function" then
@@ -849,9 +849,32 @@ function T.note(name, put, why, pick)
   end
   local lines = {}
   for _, e in ipairs(put) do lines[#lines + 1] = e.n .. " " .. T.name(e.item) .. ": " .. T.whyText(e) end
-  lines[#lines + 1] = "From " .. readName() .. ", by Fantasy Force's Tithe."
   return { subject = "Tithe: " .. T.name(put[1].item) .. (#put > 1 and (" and " .. (#put - 1) .. " more") or ""),
-    body = table.concat(lines, "\n") }
+    body = T.plainLetter(name, lines) }
+end
+
+T.MAIL_BODY = 500 -- the letters Send Mail's Body box takes
+
+-- The plain note as the plainest letter, laid out as the game's open mail shows it (each \n a line, \n\n a blank
+-- one): their first name ("Mira,"), a blank line, a line per item, a blank line, your character's name (the game's).
+-- Inside the Body box's 500 letters: as many item lines as fit, then how many more.
+function T.plainLetter(name, lines)
+  local first = str(name):gsub("%-.*$", ""):match("^%S+") or str(name)
+  local me = str(try(UnitName, "player"))
+  if me == "" then me = readName() end
+  local function make(n)
+    local body = {}
+    for i = 1, n do body[i] = lines[i] end
+    if n < #lines then body[#body + 1] = "and " .. (#lines - n) .. " more" end
+    return first .. ",\n\n" .. table.concat(body, "\n") .. "\n\n" .. me
+  end
+  local n = #lines
+  local letter = make(n)
+  while #letter > T.MAIL_BODY and n > 1 do
+    n = n - 1
+    letter = make(n)
+  end
+  return letter
 end
 
 -- The note for a mail (T.note's), put in Send Mail's own To, Subject and Body boxes through their own SetText.
@@ -1726,10 +1749,11 @@ end
 -- Alchemy", "for you to wear", or "a gift"), counted as on its way the same. How it hears the Alt-click: the game's
 -- GLOBAL_MOUSE_DOWN and UP events (only while the mailbox is open) and GetMouseFoci, reading the bag button's slot and
 -- bag; nothing is hooked or written on the game's bag buttons, and with Alt held the game's own click on a bag item
--- does nothing, so nothing else happens. Over Send, the note that would go (T.note): its subject in the game's gold over
--- its body, in your RP voice with a reroll beside it for another line, else the plain note; the same line while the
--- name stays, the count put in afresh. The picker is one size whatever it shows.
-T.PICK_W, T.PICK_H, T.PICK_ROWS, T.PICK_ROW_H = 300, 404, 5, 20
+-- does nothing, so nothing else happens. Over Send, the letter that would go (T.note): its subject in the game's gold
+-- over the whole letter, small, line for line as the mail shows it, in your RP voice with a reroll beside it for
+-- another (its body line, greeting and farewell), else the plain letter; the same letter while the name stays, the
+-- count put in afresh. The picker is one size whatever it shows, with room for a letter of T.NOTE_LINES lines.
+T.PICK_W, T.PICK_H, T.PICK_ROWS, T.PICK_ROW_H, T.NOTE_LINES = 300, 486, 5, 20, 11
 T.REROLL = "Interface\\Buttons\\UI-RefreshButton"
 T.ARROWS = { "Interface\\MoneyFrame\\Arrow-Left-Up", "Interface\\MoneyFrame\\Arrow-Left-Down",
   "Interface\\MoneyFrame\\Arrow-Left-Disabled", "Interface\\MoneyFrame\\Arrow-Right-Up",
@@ -1989,15 +2013,16 @@ function T.makePicker()
   p.reroll:SetNormalTexture(T.REROLL)
   try(p.reroll.SetHighlightTexture, p.reroll, T.REROLL, "ADD")
   p.reroll:SetScript("OnClick", function() pcall(T.drawNote, true) end)
-  ui.tip(p.reroll, "Another line", "The same mail in another of your voice's lines.")
+  ui.tip(p.reroll, "Another letter", "The same mail in another of your voice's lines, with another farewell.")
   p.reroll:Hide()
+  -- the whole letter, line for line as the mail shows it, small: room for T.NOTE_LINES (a longer one ends in "...")
   p.noteBody = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   p.noteBody:SetPoint("TOPLEFT", p, "TOPLEFT", 20, ny - 16)
   p.noteBody:SetWidth(W - 40)
   p.noteBody:SetJustifyH("LEFT")
   try(p.noteBody.SetJustifyV, p.noteBody, "TOP")
-  p.noteBody:SetHeight(50) -- four lines; a longer one ends in the game's "..."
-  try(p.noteBody.SetMaxLines, p.noteBody, 4)
+  p.noteBody:SetHeight(T.NOTE_LINES * 12)
+  try(p.noteBody.SetMaxLines, p.noteBody, T.NOTE_LINES)
   -- Send, the game's button, and what happened
   p.send = ui.stockButton(p, 24)
   if p.send then
@@ -2062,7 +2087,7 @@ function T.drawNote(fresh)
   end
   p.note = note
   p.noteSubject:SetText(note and note.subject or "")
-  p.noteBody:SetText(note and (note.body:gsub("\n", " ")) or "")
+  p.noteBody:SetText(note and note.body or "")
   if note and note.rp then p.reroll:Show() else p.reroll:Hide() end
 end
 
@@ -2722,8 +2747,8 @@ function view.after(w, data)
 end
 
 -- ------------------------------------------------------------------ form --
--- New ask / New goal: the item (typed, or shift-clicked in from bags or chat), how many, for which profession
--- (asks) or who makes it (goals), and a note.
+-- New ask / New goal: the item (typed, shift-clicked in from your bags, or dragged onto its box: T.formMouseDown,
+-- T.dropOnBox), how many, for which profession (asks) or who makes it (goals), and a note.
 
 -- The item a box holds: a link's id, a number, or a name the catalogue or the game knows; nil when none.
 function T.itemFrom(text)
@@ -2767,7 +2792,7 @@ function T.makeForm(w)
     return l
   end
   label("Item", -36)
-  p.item = ui.inputBox(p, 80, -32, 200, nil, "Type its name, or shift-click it in from your bags or chat.", "Item")
+  p.item = ui.inputBox(p, 80, -32, 200, nil, "Type its name, shift-click it in your bags, or drag it here.", "Item")
   p.pickedIcon = p:CreateTexture(nil, "ARTWORK")
   p.pickedIcon:SetSize(16, 16)
   p.pickedIcon:SetPoint("TOPLEFT", p, "TOPLEFT", 76, -55)
@@ -2788,7 +2813,11 @@ function T.makeForm(w)
   if p.item then
     p.item:SetScript("OnTextChanged", function() pcall(T.drawForm, w) end)
     p.item:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    -- an item dragged onto it, or clicked onto it from the cursor (T.dropOnBox)
+    p.item:SetScript("OnReceiveDrag", function(self) pcall(T.dropOnBox, self) end)
+    p.item:SetScript("OnMouseDown", function(self) pcall(T.dropOnBox, self) end)
   end
+  p:HookScript("OnHide", function() T.listenForLinks(p, false) end)
   return p
 end
 
@@ -2833,6 +2862,7 @@ function T.openForm(w, kind, item)
   if p.note then p.note:SetText(open and str(t.note) or "") end
   T.drawForm(w)
   p:Show()
+  if p.item then T.listenForLinks(p, true) end -- shift-click in your bags (T.formMouseDown)
   if p.item and not item then try(p.item.SetFocus, p.item) end
 end
 
@@ -2961,15 +2991,51 @@ function T.saveBankAsk(w)
     .. " sends them by mail.")
 end
 
--- Shift-click on an item while a form box has the keyboard puts its link there (the game's own chat box first).
-function T.hookLinks()
-  if type(hooksecurefunc) ~= "function" or type(ChatEdit_InsertLink) ~= "function" then return end
-  pcall(hooksecurefunc, "ChatEdit_InsertLink", function(link)
-    local p = view.form
-    if p and ui.visible(p) and p.item and try(p.item.HasFocus, p.item) and type(link) == "string" then
-      p.item:SetText(link)
-    end
-  end)
+-- An item into the form's Item box, with nothing of the game's hooked: shift-click it in your bags while the box has
+-- the keyboard, heard as Alt-click at the mailbox is (the game's GLOBAL_MOUSE_DOWN, only while the form is open, and
+-- GetMouseFoci reading the bag button's bag and slot); or drag it onto the box, or click the box with it on the cursor
+-- (the box's own OnReceiveDrag and OnMouseDown, the game's cursor, put back after). A link clicked in chat doesn't
+-- reach it: that would take a hook on the game's chat box.
+
+-- Puts an item in a box as its link (the bag's own, else the item's).
+function T.putItem(box, item, link)
+  item = tonumber(item)
+  if not box or not item then return end
+  box:SetText(type(link) == "string" and link:find("|Hitem:", 1, true) and link or itemLink(item) or T.name(item))
+end
+
+-- The game's chat-link click is down (its CHATLINK modifier: shift, unless the player changed it).
+function T.linkClick()
+  if type(IsModifiedClick) == "function" then return try(IsModifiedClick, "CHATLINK") and true or false end
+  return try(IsShiftKeyDown) and true or false
+end
+
+-- The left button down with the chat-link key on one of your bag items, while the form's Item box has the keyboard.
+function T.formMouseDown(p, button)
+  if button ~= "LeftButton" or not ui.visible(p) or not p.item or not try(p.item.HasFocus, p.item) then return end
+  if not T.linkClick() then return end
+  local bag, slot, item = T.bagSlotOf(T.mouseFocus())
+  if not item then return end
+  local getLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
+  T.putItem(p.item, item, type(getLink) == "function" and try(getLink, bag, slot) or nil)
+end
+
+-- The item on the cursor, dropped on the box: it goes in, and back to where it came from.
+function T.dropOnBox(box)
+  local kind, item, link = try(GetCursorInfo)
+  if kind ~= "item" then return end
+  T.putItem(box, item, link)
+  try(ClearCursor)
+  try(box.SetFocus, box)
+end
+
+-- Hears the mouse for the form (on: while it's open).
+function T.listenForLinks(p, on)
+  T.linkEv = T.linkEv or newFrame("Frame")
+  local ev = T.linkEv
+  if not ev then return end
+  ev:SetScript("OnEvent", function(_, _, button) pcall(T.formMouseDown, p, button) end)
+  pcall(on and ev.RegisterEvent or ev.UnregisterEvent, ev, "GLOBAL_MOUSE_DOWN")
 end
 
 -- --------------------------------------------------------------- command --
@@ -3036,7 +3102,6 @@ panel.views.Tithe = view
 view.form = nil
 
 T.hookTooltips()
-T.hookLinks()
 
 -- the guild bank changed (refreshWindows): the plan counts against it
 ui.planStale = function() T.cache = nil end

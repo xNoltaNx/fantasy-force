@@ -201,7 +201,7 @@ run(2)
 local m = G.mail.sent[#G.mail.sent]
 check(#G.mail.sent == sent0 + 1 and m.to == "Mira Dawnfeather", "mailed to Mira: " .. FakeGame.serialize(m))
 check(#m.items == 1 and m.items[1].id == 14047 and m.items[1].count == 5, "5 Runecloth in it: " .. FakeGame.serialize(m.items))
-check(m.body:find("5 Runecloth: a gift", 1, true) and m.body:find("From Grukka Bonesaw", 1, true), "with a short note: " .. m.body)
+check(m.body:find("5 Runecloth: a gift", 1, true) and m.body:find("\n\nGrukka Bonesaw$"), "with a short note, signed: " .. m.body)
 check(TG.onWay("Mira Dawnfeather", 14047) == 5, "counted as on its way")
 check(not picker(), "and the picker closes")
 check(said(G, "sent Mira Dawnfeather 5"), "the chat says it went")
