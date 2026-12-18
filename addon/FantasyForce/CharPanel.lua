@@ -716,7 +716,7 @@ C.ITEM_FONTS = {
   { key = "game", name = "Friz Quadrata, the game's own", file = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" },
 }
 C.ITEM_FONT_DEFAULT = "bold" -- the Director's pick of the three (qr_01MA3DAT5J0SW9NNT11S83: "B", Nunito Bold)
-C.ITEM_SIZE = { plate = 13, list = 14, sub = 12 } -- a plate's name (C.fitName takes a long one down), a list row's, an enchant's
+C.ITEM_SIZE = { plate = 13, list = 14, sub = 12 } -- a plate's name, a list row's, an enchant's: one size each, never fitted
 
 function C.itemFont()
   local want = C.settings().itemFont or C.ITEM_FONT_DEFAULT
@@ -2135,7 +2135,6 @@ function C.aroundSlot(a, side, width)
   local textW = width - s - A.pad - A.gap - 8
   w:SetSize(width, A.plateH)
   C.slotParts(w, s, C.ITEM_SIZE.plate)
-  w.fit = C.ITEM_SIZE.plate -- a long name a size or two smaller (C.fitName)
   -- the icon inside the plate, A.pad in from its edge on the hero's side
   w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", out * A.pad, 0)
   -- the game's item-slot frame round the icon (ItemButtonTemplate's)
@@ -2149,13 +2148,19 @@ function C.aroundSlot(a, side, width)
   try(w.sub.SetWordWrap, w.sub, false)
   for _, fs in ipairs({ w.name, w.sub }) do fs:SetJustifyH(left and "RIGHT" or "LEFT") end
   w.chevron:SetSize(16, 16)
-  -- the name and enchant centred on the icon, the chevron level with the enchant
+  -- the name and enchant centred on the icon, the chevron level with the enchant. Every plate's name the one size (the
+  -- Director, 17 Dec: "i don't think i like text being different sizes in these boxes"): a long one wraps to a second
+  -- line at that size, and past two ends in the game's "..."; over an enchant line the plate has room for one, so a
+  -- long name there ends in "..." on its first.
   local corner = left and "TOPRIGHT" or "TOPLEFT"
   w.arrange = function(self)
     self.name:ClearAllPoints()
     self.sub:ClearAllPoints()
     self.chevron:ClearAllPoints()
-    if self.sub:GetText() == "" then
+    local alone = self.sub:GetText() == ""
+    try(self.name.SetWordWrap, self.name, alone)
+    try(self.name.SetMaxLines, self.name, alone and 2 or 1)
+    if alone then
       self.name:SetPoint(left and "RIGHT" or "LEFT", self.icon, edge, out * A.gap, 0)
       return
     end
@@ -2217,20 +2222,7 @@ function C.paintSlot(w, r)
   else
     w.chevron:Hide()
   end
-  if w.fit then C.fitName(w.name, w.fit) end
   if w.arrange then w.arrange(w) end
-end
-
--- A plate's name too long for its line: a size smaller, then one more, so it reads whole; past that the game ends it
--- in "...". From size down to size - 2.
-function C.fitName(fs, size)
-  local room = num(try(fs.GetWidth, fs), 0)
-  for s = size, size - 2, -1 do
-    fs:SetFontObject(C.font("item", s))
-    local w = num(try(fs.GetUnboundedStringWidth, fs) or try(fs.GetStringWidth, fs), 0)
-    if room <= 0 or w <= room then return s end
-  end
-  return size - 2
 end
 
 -- Both views painted from the same gear rows (the list leaves out the shirt and tabard).

@@ -323,6 +323,7 @@ function P.snapshot()
               if type(fo) == "table" and rawget(fo, "_fontFile") then rn.ff, rn.fz = fo._fontFile, fo._fontSize or 12 end
               if r._wrap == false then rn.nw = true end
               if r._w then rn.fw = true end
+              if (r._maxLines or 0) > 0 then rn.ml = r._maxLines end
             else
               if type(r._texture) == "string" or type(r._texture) == "number" then rn.tex = r._texture end
               rn.col = color(r._colorTex)

@@ -252,10 +252,29 @@ function FakeGame.newClient(o)
     return f._font
   end
   client.measureFont = measureFont
+  -- Text as the game sets it in its box: wrapped at wrapW (word wrap on and a width), at most its max lines (SetMaxLines;
+  -- 0 for no cap), the last one ending in "..." when there's more, as a line with word wrap off ends when it's wider
+  -- than its box. Gives its width, its height, its lines and whether it's cut short.
+  function client.textBox(f, wrapW)
+    local font = measureFont(f)
+    local tw, th = client.measure(f._text or "", font, wrapW, f._spacing)
+    local _, one = client.measure("X", font, nil, nil)
+    local sp = f._spacing or 0
+    local lines = (one and one > 0) and math.max(1, math.floor((th + sp) / (one + sp) + 0.5)) or 1
+    local cut = not wrapW and (f._w or 0) > 0 and tw > f._w + 0.5
+    local n = f._maxLines
+    if n and n > 0 and lines > n then lines, th, cut = n, n * one + (n - 1) * sp, true end
+    return tw, th, lines, cut and true or false
+  end
+  local function wrapOf(f) return f._wrap ~= false and f._w or nil end
+  function Frame.SetMaxLines(f, n) f._maxLines = tonumber(n) or 0 end
+  function Frame.GetMaxLines(f) return f._maxLines or 0 end
+  function Frame.GetNumLines(f) local _, _, n = client.textBox(f, wrapOf(f)) return n end
+  function Frame.IsTruncated(f) local _, _, _, cut = client.textBox(f, wrapOf(f)) return cut end
   function Frame.GetStringWidth(f) return (measure(f._text or "", measureFont(f), nil, f._spacing)) end
-  -- as the game: a line with a width and word wrap on (the default) is as tall as its wrapped text
+  -- as the game: a line with a width and word wrap on (the default) is as tall as its wrapped text, to its max lines
   function Frame.GetStringHeight(f)
-    local _, h = measure(f._text or "", measureFont(f), f._wrap ~= false and f._w or nil, f._spacing)
+    local _, h = client.textBox(f, wrapOf(f))
     return h
   end
   function Frame.GetFontString(f) return rawget(f, "Text") or f end
@@ -2077,7 +2096,7 @@ local function resolve(client, f, depth)
       b, h = axis(ys, f._h, function()
         if isText then
           local wrapW = f._wrap ~= false and (f._w or w) and w or nil -- a line that's cut short is one line tall
-          local _, th = client.measure(f._text or "", font, wrapW, f._spacing)
+          local _, th = client.textBox(f, wrapW)
           return th
         end
       end)
@@ -2114,7 +2133,7 @@ end
 function FakeGame.glyphs(client, fs)
   local l, b, w, h = resolve(client, fs, 0)
   if not l then return nil end
-  local gw, gh = client.measure(fs._text or "", client.measureFont(fs), fs._wrap ~= false and fs._w or nil, fs._spacing)
+  local gw, gh = client.textBox(fs, fs._wrap ~= false and fs._w or nil)
   gw, gh = math.min(gw, w), math.min(gh, h)
   local j, v = fs._justifyH or "CENTER", fs._justifyV or "MIDDLE"
   local gl = j == "LEFT" and l or j == "RIGHT" and l + w - gw or l + (w - gw) / 2

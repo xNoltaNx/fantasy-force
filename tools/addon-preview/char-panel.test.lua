@@ -867,17 +867,16 @@ do
   for key, w in pairs(MC.aroundView.slots) do
     check(FakeGame.rect(M, w) >= pl, key .. " inside the page")
   end
-  -- the gutters narrowed the plates: a name too long for its line goes a size smaller (11, then 10) and reads whole,
-  -- the game's "..." only past that; one that fits keeps the plates' size
+  -- the gutters narrowed the plates: a name too long for its line keeps the plates' size (the one-size block below has
+  -- the rest); over its enchant line, Choker of Enlightenment ends in the game's "..."
   local function size(fs) return tonumber(M.measureFont(fs):match("|([%d%.]+)$")) end
   local neck, head = MC.aroundView.slots.neck, MC.aroundView.slots.head
-  local nw = M.measure(neck.name:GetText(), M.measureFont(neck.name))
-  check(nw <= neck.name:GetWidth(), "Choker of Enlightenment whole on its plate: " .. nw .. " of " .. neck.name:GetWidth())
   local plate = MC.ITEM_SIZE.plate
-  check(size(neck.name) < plate and size(neck.name) >= plate - 2, "a size or two smaller: " .. tostring(size(neck.name)))
-  check(size(head.name) == plate, "Magister's Crown fits: the plates' size")
+  check(size(neck.name) == plate and neck.name:IsTruncated(), "the Choker the plates' size, its long name cut short: "
+    .. tostring(size(neck.name)))
+  check(size(head.name) == plate, "Magister's Crown the plates' size")
   bad = tangents(M, f)
-  check(#bad == 0, "round the hero, a smaller name still clear of every line: " .. table.concat(bad, "; "))
+  check(#bad == 0, "round the hero, a long name still clear of every line: " .. table.concat(bad, "; "))
   MC.setView("list")
   bad = tangents(M, f)
   check(#bad == 0, "the list, text clear of every frame's line: " .. table.concat(bad, "; "))
@@ -990,6 +989,114 @@ local function overflows(c, root, whole)
   end
   walk(root)
   return out
+end
+
+-- One size in a set of boxes (the Director, 17 Dec, build 12, of two plates: "i don't think i like text being different
+-- sizes in these boxes": "Rune of the Dawn" big beside "Royal Seal of Eldre'T..." made smaller and still cut short).
+-- Every item name in the slot boxes is one size, in both views; a long name never shrinks: it wraps to a second line at
+-- the same size, and only past two lines ends in "...". A plate with an enchant line under its name has the room for
+-- one line of it (a long one ends in "..."). Nothing on the page sizes its text to fit: the same page with the
+-- Director's gear and with the longest names there are has every line of text in the same font and size.
+do
+  local items = {}
+  for id, it in pairs(ITEMS) do items[id] = it end
+  items[18468] = { name = "Royal Seal of Eldre'Thalas", quality = 3, ilvl = 62, equip = "INVTYPE_TRINKET" }
+  items[19812] = { name = "Rune of the Dawn", quality = 3, ilvl = 63, equip = "INVTYPE_TRINKET" }
+  items[21207] = { name = "Signet Ring of the Bronze Dragonflight", quality = 4, ilvl = 70, equip = "INVTYPE_FINGER" }
+  items[19019] = { name = "Thunderfury, Blessed Blade of the Windseeker", quality = 5, ilvl = 80,
+    equip = "INVTYPE_WEAPONMAINHAND" }
+  items[18814] = { name = "Choker of the Fire Lord", quality = 4, ilvl = 78, equip = "INVTYPE_NECK" }
+  -- (a name longer than any the game has: past two lines)
+  items[99001] = { name = "Ancient Petrified Leaf of the Eternal Grove's Keepers", quality = 4, ilvl = 70,
+    equip = "INVTYPE_TRINKET" }
+  -- the Director's: their enchants (chest, wrist, hands), the seal and the rune as trinkets
+  local gear = {}
+  for slot, g in pairs(GEAR) do gear[slot] = { g[1], g[2] } end
+  gear[5], gear[9], gear[10] = { 14152, 913 }, { 16683, 927 }, { 16684, 8492 }
+  gear[13], gear[14] = { 18468 }, { 19812 }
+  local L = mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure, items = items, equipped = gear })
+  local LC = L.ns.char
+  LC.setView("around")
+  L.slash("char")
+  local f = L.env.FantasyForceCharPanel
+  check(visible(f), "(the page open)")
+  local function fontOf(fs) return L.measureFont(fs) end
+  -- every line of text on the page, in both views and every column, and its font
+  local function fonts()
+    local out = {}
+    local function walk(fr)
+      for _, r in ipairs(fr._regions) do if r._kind == "FontString" then out[r] = fontOf(r) end end
+      for _, ch in ipairs(fr._children) do walk(ch) end
+    end
+    walk(f)
+    return out
+  end
+  local plates, rows = LC.aroundView.slots, {}
+  for _, r in ipairs(LC.gearView.rows or {}) do if r.data then rows[r.data.key] = r end end
+  local plate, list = "|" .. LC.ITEM_SIZE.plate, "|" .. LC.ITEM_SIZE.list
+  local function oneSize(what)
+    local odd = {}
+    for key, w in pairs(plates) do
+      if not fontOf(w.name):find(plate, 1, true) then odd[#odd + 1] = key .. " " .. fontOf(w.name) end
+    end
+    for key, r in pairs(rows) do
+      if not fontOf(r.name):find(list, 1, true) then odd[#odd + 1] = "list " .. key .. " " .. fontOf(r.name) end
+    end
+    table.sort(odd)
+    check(#odd == 0, what .. ", every name its boxes' one size: " .. table.concat(odd, "; "))
+  end
+  oneSize("the Director's gear")
+  local before = fonts()
+  -- the seal wraps to a second line at the plates' size, whole, inside its plate; the rune on one line
+  local seal, rune = plates.trinket1, plates.trinket2
+  check(plain(seal.name:GetText()) == "Royal Seal of Eldre'Thalas", "(the seal on the first trinket)")
+  check(seal.name:GetNumLines() == 2 and not seal.name:IsTruncated(),
+    "the seal's long name on two lines, whole: " .. seal.name:GetNumLines() .. " lines, cut " .. tostring(seal.name:IsTruncated()))
+  check(rune.name:GetNumLines() == 1 and not rune.name:IsTruncated(), "Rune of the Dawn on one line")
+  local _, gb, _, gh = FakeGame.glyphs(L, seal.name)
+  local _, pb, _, ph = FakeGame.rect(L, seal)
+  check(gb >= pb + 3.8 + LC.CLEAR - 0.5 and gb + gh <= pb + ph - 3.8 - LC.CLEAR + 0.5,
+    string.format("both lines inside the plate's gold: %.1f to %.1f in %.1f to %.1f", gb, gb + gh, pb, pb + ph))
+  local bad = overflows(L, f)
+  check(#bad == 0, "round the hero, every line in its box: " .. table.concat(bad, "; "))
+  LC.setView("list")
+  bad = overflows(L, f)
+  check(#bad == 0, "the list, every line in its box: " .. table.concat(bad, "; "))
+  LC.setView("around")
+  -- the longest names: one size still, nothing on the page changed its font or size
+  L.opts.equipped[11], L.opts.equipped[16], L.opts.equipped[2], L.opts.equipped[13] = { 21207 }, { 19019 }, { 18814 }, { 99001 }
+  L.opts.equipped[17] = nil
+  L.fire("PLAYER_EQUIPMENT_CHANGED", 16)
+  run(1)
+  check(plain(plates.mainhand.name:GetText()):find("Thunderfury", 1, true), "(the longest names worn)")
+  oneSize("the longest names")
+  local changed = {}
+  for fs, font in pairs(fonts()) do
+    if before[fs] and before[fs] ~= font then changed[#changed + 1] = plain(fs:GetText()):sub(1, 30) .. " " .. before[fs] .. " to " .. font end
+  end
+  check(#changed == 0, "nothing on the page sizes its text to fit: " .. table.concat(changed, "; "))
+  -- past two lines, the game's "..." on the second; where the enchant line takes the room, one line and its "..."
+  local leaf = plates.trinket1
+  check(leaf.name:GetNumLines() == 2 and leaf.name:IsTruncated(), "a name past two lines ends on the second")
+  local tf = plates.mainhand
+  check(plain(tf.sub:GetText()) ~= "" and tf.name:GetNumLines() == 1 and tf.name:IsTruncated(),
+    "over an enchant line, one line of name: " .. tf.name:GetNumLines())
+  bad = overflows(L, f)
+  check(#bad == 0, "the longest names, every line in its box: " .. table.concat(bad, "; "))
+  LC.setView("list")
+  bad = overflows(L, f)
+  check(#bad == 0, "the list, the longest names in their boxes: " .. table.concat(bad, "; "))
+  LC.setView("around")
+  -- no shrink-to-fit left in the page's code
+  local looked = 0
+  for _, s in ipairs(SOURCES) do
+    if s.name:find("Char", 1, true) then
+      looked = looked + 1
+      check(not s.src:find("%f[%w_]fitName%f[^%w_]"), s.name .. ": no name fitted by a smaller size")
+    end
+  end
+  check(looked >= 4, "(the page's files looked through: " .. looked .. ")")
+  L.slash("char")
 end
 
 -- The enchant tip, from the Director's Notes in game (17 Dec, build 11): "It's also too hard to see just the hover over
@@ -1839,10 +1946,10 @@ do
     b._scripts.OnEnter(b)
     check(plain(F.tooltip._text):find(c.name, 1, true), "its tip names the one on: " .. plain(F.tooltip._text))
     b._scripts.OnLeave(b)
-    -- a long name still whole (a size or two smaller), never past its plate
+    -- a long name the plates' one size in every font, never fitted smaller
     local neck = FC.aroundView.slots.neck
     local _, ns = font(neck.name)
-    check(ns >= 11 and ns <= 13, "Choker of Enlightenment fitted: " .. ns)
+    check(ns == 13, "Choker of Enlightenment the plates' size: " .. ns)
   end
   check(FC.ITEM_FONTS[3].file == (F.env.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"), "the game's own: its standard font")
   F.db().charPanel.itemFont = nil

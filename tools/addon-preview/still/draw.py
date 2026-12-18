@@ -277,6 +277,17 @@ def text_lines(n):
                 row += wd; roww += ww
             wrapped.append(row)
         lines = wrapped
+        # at most its max lines (SetMaxLines), the last ending in the game's "..." when there's more
+        ml = n.get("ml") or 0
+        if ml and len(lines) > ml:
+            # the last line runs on with the rest (a wrapped row keeps its trailing space), cut where "..." fits
+            ln = [g for row in lines[ml - 1:] for g in row]
+            lines = lines[:ml - 1]
+            while ln and width(ln) + cw(".") * 3 > maxw:
+                ln = ln[:-1]
+            while ln and ln[-1][0] == " ":
+                ln = ln[:-1]
+            lines.append(ln + [(".", ln[-1][1] if ln else base)] * 3)
     elif n.get("fw"):
         out = []
         for ln in lines:
