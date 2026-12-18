@@ -327,7 +327,9 @@ do
   check(plain(neck.sub:GetText()) == "+6 Spell Power", "one the table doesn't know, named from the item's tooltip")
   check(not visible(head.chevron) and visible(back.chevron), "a chevron only where Enchanting goes")
   check(plain(C.gearView.summary:GetText()) == "2 enchants missing", "how many are missing, at the top")
-  check(fontFile(wrist.name):find("CharItemHeavy.ttf", 1, true), "the gear in the item font, Nunito ExtraBold to start")
+  -- the Director's pick of the three, on qr_01MA3DAT5J0SW9NNT11S83: B, Nunito Bold
+  check(fontFile(wrist.name):find("CharItemBold.ttf", 1, true), "the gear in the item font, Nunito Bold to start")
+  check(C.ITEM_FONT_DEFAULT == "bold", "Bold, the default: " .. tostring(C.ITEM_FONT_DEFAULT))
   check(fontFile(C.gearView.summary):find("CharBody.ttf", 1, true), "the rest in the panel's own reading font")
   check(fontFile(C.hero.name):find("CharHeading.ttf", 1, true), "and its heading font for the name")
   -- hovering an item shows the game's own tooltip for it

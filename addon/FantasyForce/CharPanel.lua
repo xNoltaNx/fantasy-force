@@ -524,7 +524,7 @@ C.ITEM_FONTS = {
   { key = "heavy", name = "Nunito ExtraBold", file = MEDIA .. "CharItemHeavy.ttf" },
   { key = "game", name = "Friz Quadrata, the game's own", file = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" },
 }
-C.ITEM_FONT_DEFAULT = "heavy" -- the heaviest: the one that read best on the plates at the Director's 0.6 scale
+C.ITEM_FONT_DEFAULT = "bold" -- the Director's pick of the three (qr_01MA3DAT5J0SW9NNT11S83: "B", Nunito Bold)
 C.ITEM_SIZE = { plate = 13, list = 14, sub = 12 } -- a plate's name (C.fitName takes a long one down), a list row's, an enchant's
 
 function C.itemFont()
