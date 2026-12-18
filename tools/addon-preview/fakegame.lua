@@ -1610,6 +1610,39 @@ function FakeGame.newClient(o)
     }
   end
 
+  -- Transmog outfits, as Forever's C_TransmogOutfitInfo has them (its TransmogOutfitInfoDocumentation.lua): saved at a
+  -- transmogrifier, put on anywhere by ChangeToOutfit (the game's /outfit and its secure "outfit" action call it, by
+  -- the player-facing index; no cost). opts.outfits = { { id, name, icon, index, disabled, event } }, opts.outfit the
+  -- one on (its id, 0 none), opts.transmogOff: IsTransmogEnabled false. ChangeToOutfit is kept in client.outfitCalls
+  -- ({ index, allowRemove }); the one on already, with allowRemove, comes off (the game's /outfit toggles so).
+  -- (Whether the game allows it in a fight isn't in its source: the page never asks it there.)
+  client.outfitCalls = {}
+  if o.outfits then
+    env.C_TransmogOutfitInfo = {
+      IsTransmogEnabled = function() return not o.transmogOff end,
+      GetOutfitsInfo = function()
+        local out = {}
+        for i, f in ipairs(o.outfits) do
+          out[i] = { outfitID = f.id, name = f.name, icon = f.icon or 134400, situationCategories = {},
+            isEventOutfit = f.event and true or false, isDisabled = f.disabled and true or false,
+            playerFacingOutfitIndex = f.index }
+        end
+        return out
+      end,
+      GetActiveOutfitID = function() return o.outfit or 0 end,
+      ChangeToOutfit = function(index, allowRemove)
+        client.outfitCalls[#client.outfitCalls + 1] = { index, allowRemove }
+        for _, f in ipairs(o.outfits) do
+          if f.index == index and not f.disabled then
+            if o.outfit == f.id and allowRemove then o.outfit = 0 else o.outfit = f.id end
+            client.fire("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+            return
+          end
+        end
+      end,
+    }
+  end
+
   -- Titles: opts.titles = { [id] = { name = "Scout " or " the Explorer", known } }, opts.title the one worn (-1 none).
   if o.titles then
     env.GetNumTitles = function()

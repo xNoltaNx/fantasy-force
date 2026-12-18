@@ -645,6 +645,259 @@ do
   A.slash("char")
 end
 
+-- ------------------------------------------------------------ a look with a set --
+-- The Director, 17 Dec: "let's have transmog as an option for equip sets too. I think those can be set if i remember
+-- right. so we'd have talents, gear, mogs tied to a set." Forever has the modern outfits (C_TransmogOutfitInfo): saved
+-- at a transmogrifier, put on anywhere by the game's own ChangeToOutfit (what its /outfit and its secure "outfit"
+-- action call), at no cost. The set card's With this set: Gear, Talents and Look (None, or one of your saved outfits by
+-- its name and icon, the one on now marked). Kept per character beside the talents (by the set's id and name); putting
+-- the set on, from the page, the radial or the RP pie (ns.ff.applySetLook), puts its look on too, never toggling it
+-- off; in a fight, once it's over, said in a few words. The Director's first set has id 0 and a space in its name.
+local function lookRow(card, label)
+  for _, r in ipairs(card.lookRows or {}) do if r:IsShown() and plain(r.name:GetText()) == label then return r end end
+end
+local function outfits()
+  return { { id = 11, name = "Sunfire", icon = "Interface\\Icons\\Spell_Fire_SunKey", index = 1 },
+    { id = 14, name = "Rime", icon = "Interface\\Icons\\Spell_Frost_FrostArmor02", index = 2 },
+    { id = 20, name = "Trial of Style", index = 0, event = true } }
+end
+local function shownLabels(rows)
+  local out = {}
+  for _, r in ipairs(rows or {}) do if r:IsShown() then out[#out + 1] = plain(r.name:GetText()) end end
+  return table.concat(out, ", ")
+end
+do
+  local DUAL = { trees = { "Arcane", "Fire", "Frost" }, active = 1, groups = { { 32, 16, 3 }, { 17, 34, 0 } } }
+  local K = mk("Kettle Brewgut", "MAGE", { talents = DUAL, outfits = outfits(), outfit = 0,
+    sets = { { id = 0, name = "FishFry Normal", icon = 134400, items = { [1] = 16686, [5] = 14152, [9] = 16683, [15] = 17078, [16] = 18534 } },
+      { id = 1, name = "Spellweave", icon = "Interface\\Icons\\INV_Helmet_29", items = { [1] = 22267, [16] = 13964, [17] = 11904 } } } })
+  local KC = K.ns.char
+  K.slash("char")
+  FakeGame.click(K, KC.columnButton("sets"))
+  local S = KC.setsSheet
+  local card = S.card
+  -- a new set's card: With this set, then its gear, talents and look, one under another, above Save
+  FakeGame.click(K, S.newRow)
+  check(visible(card.withLabel) and plain(card.withLabel:GetText()) == "With this set", "the card says With this set")
+  check(visible(card.gearLabel) and plain(card.gearLabel:GetText()) == "Gear" and plain(card.gearText:GetText()) == "What you wear now",
+    "Gear: what you wear now: " .. plain(card.gearText:GetText()))
+  check(visible(card.talentsLabel) and visible(card.lookLabel) and plain(card.lookLabel:GetText()) == "Look", "Talents and Look")
+  check(shownLabels(card.lookRows) == "None, Sunfire, Rime", "None, then each saved outfit by name (no event outfit): "
+    .. shownLabels(card.lookRows))
+  check(lookRow(card, "Sunfire").icon:GetTexture() == "Interface\\Icons\\Spell_Fire_SunKey", "each with its own icon")
+  check(visible(lookRow(card, "None").check), "a new set: None picked")
+  check(not visible(lookRow(card, "Sunfire").now) and not visible(lookRow(card, "Rime").now), "none on now: none marked")
+  local function top(f) local _, b, _, h = FakeGame.rect(K, f) return b + h end
+  local function bottom(f) local _, b = FakeGame.rect(K, f) return b end
+  check(bottom(card.withLabel) >= top(card.gearLabel) and bottom(card.gearLabel) >= top(card.talentsLabel) - 1
+    and bottom(card.talentRows[#card.talentRows]) >= top(card.lookLabel) - 1, "gear, talents, look, in that order down")
+  local sb = top(card.save)
+  for _, r in ipairs(card.lookRows) do
+    if r:IsShown() then check(bottom(r) >= sb + 4, plain(r.name:GetText()) .. " above Save, not on it") end
+  end
+  local REACH = { ["Interface\\DialogFrame\\UI-DialogBox-Gold-Border"] = 6.5 / 16, ["Interface\\Tooltips\\UI-Tooltip-Border"] = 5 / 16 }
+  local bad = {}
+  for _, tg in ipairs(FakeGame.tangents(K, card, REACH, KC.CLEAR)) do bad[#bad + 1] = plain(tg.text) .. " " .. tg.side end
+  check(#bad == 0, "the card's text clear of its lines: " .. table.concat(bad, "; "))
+  FakeGame.click(K, card.cancel)
+
+  -- FishFry Normal (set 0, a space in its name): the Fire talents and the Sunfire look
+  local fish = setRow(S, "FishFry Normal")
+  check(fish and fish.data.id == 0, "set 0 listed")
+  FakeGame.click(K, fish)
+  FakeGame.click(K, fish.cog)
+  check(plain(card.gearText:GetText()) == "5 pieces", "an old set's gear: how many pieces: " .. plain(card.gearText:GetText()))
+  check(visible(talentRow(card, "None").check) and visible(lookRow(card, "None").check), "neither tied: None and None")
+  FakeGame.click(K, talentRow(card, "Fire 17/34/0"))
+  FakeGame.click(K, lookRow(card, "Sunfire"))
+  check(visible(lookRow(card, "Sunfire").check) and not visible(lookRow(card, "None").check), "Sunfire picked, checked")
+  FakeGame.click(K, card.save)
+  run(1)
+  local looks = K.env.FantasyForceCharDB.setLooks
+  check(looks and looks[0] and looks[0].name == "FishFry Normal" and looks[0].outfit == 11 and looks[0].outfitName == "Sunfire",
+    "kept for this character beside the talents: by the set's id (0) and name, the outfit's id and name")
+  check(K.env.FantasyForceCharDB.setTalents[0] and K.env.FantasyForceCharDB.setTalents[0].group == 2, "its talents too")
+  local look = K.ns.ff.setLook(0)
+  check(look and look.outfit == 11 and look.name == "Sunfire" and look.index == 1, "ns.ff.setLook(0) gives it")
+  check(K.ns.ff.setTalents(0) and K.ns.ff.setTalents(0).group == 2, "ns.ff.setTalents(0): set 0 is a set")
+  check(K.ns.ff.setLook(1) == nil, "a set with no look: nil")
+  fish = setRow(S, "FishFry Normal")
+  check(visible(fish.look) and fish.look:GetTexture() == "Interface\\Icons\\Spell_Fire_SunKey", "its row shows its look's icon")
+  check(plain(fish.state:GetText()):find("Fire 17/34/0", 1, true), "and its talents: " .. plain(fish.state:GetText()))
+  -- both on its card again
+  FakeGame.click(K, fish)
+  FakeGame.click(K, fish.cog)
+  check(visible(talentRow(card, "Fire 17/34/0").check) and visible(lookRow(card, "Sunfire").check), "both ties checked")
+  FakeGame.click(K, card.cancel)
+
+  -- Equip: worn already, but its talents and look aren't on: Equip puts them on
+  check(S.equip:IsEnabled(), "worn, its talents and look not on: Equip ready")
+  FakeGame.click(K, S.equip)
+  check(K.specCalls[1] == 2, "the talents switch")
+  check(#K.outfitCalls == 1 and K.outfitCalls[1][1] == 1 and K.outfitCalls[1][2] == false,
+    "the look goes on: the game's ChangeToOutfit(1, false), never a toggle off")
+  check(K.opts.outfit == 11, "(Sunfire on)")
+  run(6)
+  check(not S.equip:IsEnabled(), "all on: Equip waits")
+  FakeGame.click(K, setRow(S, "FishFry Normal"))
+  KC.equipSet(0)
+  check(#K.outfitCalls == 1 and #K.specCalls == 1, "on already: nothing asked again")
+
+  -- Spellweave: a look alone (Rime), its talents None
+  local sw = setRow(S, "Spellweave")
+  FakeGame.click(K, sw)
+  FakeGame.click(K, sw.cog)
+  FakeGame.click(K, lookRow(card, "Rime"))
+  FakeGame.click(K, card.save)
+  run(1)
+  FakeGame.click(K, setRow(S, "Spellweave"))
+  FakeGame.click(K, setRow(S, "Spellweave").cog)
+  check(visible(talentRow(card, "None").check) and visible(lookRow(card, "Rime").check), "either: talents None, look Rime")
+  check(visible(lookRow(card, "Sunfire").now) and plain(lookRow(card, "Sunfire").now:GetText()) == "Worn",
+    "the outfit on now marked: " .. plain(lookRow(card, "Sunfire").now:GetText()))
+  FakeGame.click(K, card.cancel)
+  FakeGame.click(K, setRow(S, "Spellweave"))
+  FakeGame.click(K, S.equip)
+  run(1)
+  check(K.outfitCalls[2][1] == 2 and K.opts.outfit == 14, "Spellweave: Rime on")
+  check(#K.specCalls == 1, "no talents tied: none switched")
+  -- from the radial over the hero: FishFry, its look with it
+  FakeGame.click(K, KC.setsButton)
+  for _ = 1, 20 do FakeGame.update(K, 0.03) end
+  local item
+  for _, it in ipairs(KC.setsRadial.items) do if it:IsShown() and plain(it.label:GetText()) == "FishFry Normal" then item = it end end
+  FakeGame.click(K, item)
+  run(6)
+  check(K.outfitCalls[3][1] == 1 and K.opts.outfit == 11, "from the radial: Sunfire again")
+
+  -- in a fight: no change is asked of the game; one line says when; the fight over, it goes on
+  K.opts.outfit = 14
+  K.combat = true
+  K.fire("PLAYER_REGEN_DISABLED")
+  local n = #K.outfitCalls
+  FakeGame.click(K, setRow(S, "FishFry Normal"))
+  FakeGame.click(K, S.equip)
+  check(#K.outfitCalls == n, "in a fight the look isn't asked for")
+  check(plain(KC.noteView.text:GetText()):find("Sunfire look once the fight's over", 1, true),
+    "it says so: " .. plain(KC.noteView.text:GetText()))
+  K.combat = false
+  K.fire("PLAYER_REGEN_ENABLED")
+  run(1)
+  check(#K.outfitCalls == n + 1 and K.opts.outfit == 11, "the fight over: Sunfire, once")
+  run(6)
+  -- the pie's way in (ns.ff.applySetLook): in a fight a line, then the look; on already: nothing
+  K.opts.outfit = 0
+  K.combat = true
+  local line = K.ns.ff.applySetLook(0)
+  check(type(line) == "string" and line:find("fight", 1, true) and line:find("Sunfire", 1, true), "for the pie, in a fight: "
+    .. tostring(line))
+  K.combat = false
+  K.fire("PLAYER_REGEN_ENABLED")
+  run(1)
+  check(K.opts.outfit == 11, "then on")
+  n = #K.outfitCalls
+  check(K.ns.ff.applySetLook(0) == nil and #K.outfitCalls == n, "on already: nothing to do or say")
+  K.opts.outfit = 0
+  check(K.ns.ff.applySetLook(0) == nil and K.opts.outfit == 11, "out of a fight: on at once, nothing to say (no cost, no cast)")
+  check(K.ns.ff.applySetLook(1234) == nil, "no such set: nothing")
+
+  -- the outfit renamed at the transmogrifier: the tie follows its id; gone: no look
+  K.opts.outfits[1].name = "Sunfire Regalia"
+  check(K.ns.ff.setLook(0).name == "Sunfire Regalia", "renamed: the look by its new name")
+  local kept = table.remove(K.opts.outfits, 1)
+  check(K.ns.ff.setLook(0) == nil, "no longer saved: no look")
+  table.insert(K.opts.outfits, 1, kept)
+  -- the set renamed: the ties stay; picked None: gone; deleted: gone; another set by that id: never the old one's
+  FakeGame.click(K, setRow(S, "FishFry Normal"))
+  FakeGame.click(K, setRow(S, "FishFry Normal").cog)
+  card.name:Type("FishFry Heroic")
+  FakeGame.click(K, card.save)
+  run(1)
+  check(K.ns.ff.setLook(0) and K.env.FantasyForceCharDB.setLooks[0].name == "FishFry Heroic", "renamed: still tied")
+  FakeGame.click(K, setRow(S, "FishFry Heroic"))
+  FakeGame.click(K, setRow(S, "FishFry Heroic").cog)
+  FakeGame.click(K, lookRow(card, "None"))
+  FakeGame.click(K, card.save)
+  run(1)
+  check(K.ns.ff.setLook(0) == nil and K.ns.ff.setTalents(0) ~= nil, "Look None: untied, its talents kept")
+  K.env.FantasyForceCharDB.setLooks[0] = { name = "FishFry Heroic", outfit = 11, outfitName = "Sunfire" }
+  FakeGame.click(K, setRow(S, "FishFry Heroic"))
+  FakeGame.click(K, setRow(S, "FishFry Heroic").cog)
+  FakeGame.click(K, card.delete)
+  FakeGame.click(K, S.confirm.yes)
+  run(1)
+  check(K.env.FantasyForceCharDB.setLooks[0] == nil and K.env.FantasyForceCharDB.setTalents[0] == nil, "deleted: both ties gone")
+  K.env.FantasyForceCharDB.setLooks[1] = { name = "Spellweave", outfit = 14, outfitName = "Rime" }
+  for _, s in ipairs(K.opts.sets) do if s.id == 1 then s.name = "Fishing" end end
+  K.fire("EQUIPMENT_SETS_CHANGED")
+  run(1)
+  check(K.ns.ff.setLook(1) == nil, "another set by that id: not its look")
+  -- a new set made with a look: tied once the game gives it its id
+  FakeGame.click(K, S.newRow)
+  card.name:Type("Bare")
+  check(visible(lookRow(card, "None").check) and visible(talentRow(card, "None").check), "neither: None and None")
+  FakeGame.click(K, lookRow(card, "Rime"))
+  FakeGame.click(K, card.save)
+  run(1)
+  local bare = setRow(S, "Bare")
+  check(bare and K.ns.ff.setLook(bare.data.id) and K.ns.ff.setLook(bare.data.id).name == "Rime", "a new set: its look kept")
+  K.slash("char")
+
+  -- many outfits: the card holds still, its With this set scrolls, every outfit reachable
+  local M = mk("Grukka Manylooks", "MAGE", { talents = DUAL, outfit = 0, outfits = {
+    { id = 1, name = "Sunfire", index = 1 }, { id = 2, name = "Rime", index = 2 }, { id = 3, name = "Court", index = 3 },
+    { id = 4, name = "Fishing", index = 4 }, { id = 5, name = "Pilgrim", index = 5 }, { id = 6, name = "Raider", index = 6 },
+    { id = 7, name = "Tavern", index = 7 }, { id = 8, name = "Wedding", index = 8 } } })
+  local MC = M.ns.char
+  M.slash("char")
+  FakeGame.click(M, MC.columnButton("sets"))
+  local mcard = MC.setsSheet.card
+  FakeGame.click(M, MC.setsSheet.newRow)
+  local _, cb, _, ch = FakeGame.rect(M, mcard)
+  local wedding = lookRow(mcard, "Wedding")
+  check(wedding, "the eighth outfit listed")
+  local clip = mcard.withClip
+  check(clip and (clip.content.length or 0) > (clip.view or 0), "more than fits: it scrolls")
+  clip.scrollTo(1e6)
+  local _, wb = FakeGame.rect(M, wedding)
+  local _, kb = FakeGame.rect(M, clip)
+  check(wb >= kb - 1, "scrolled down: the last outfit in view")
+  local _, sb2, _, sh2 = FakeGame.rect(M, mcard.save)
+  check(kb >= sb2 + sh2 + 4, "the list ends above Save")
+  FakeGame.click(M, wedding)
+  check(visible(wedding.check), "picked")
+  local _, cb2, _, ch2 = FakeGame.rect(M, mcard)
+  check(cb2 == cb and ch2 == ch, "the card's size never changes")
+  FakeGame.click(M, mcard.cancel)
+  M.slash("char")
+
+  -- transmog off, none saved, a client without outfits: no fake choice
+  local T = mk("Grukka Plain", "MAGE", { outfits = outfits(), transmogOff = true })
+  T.slash("char")
+  FakeGame.click(T, T.ns.char.columnButton("sets"))
+  FakeGame.click(T, T.ns.char.setsSheet.newRow)
+  check(not visible(T.ns.char.setsSheet.card.lookLabel), "transmog off: no Look")
+  check(T.ns.ff.setLook(0) == nil and T.ns.ff.applySetLook(0) == nil, "and nothing tied or put on")
+  T.slash("char")
+  local E = mk("Grukka Unmogged", "MAGE", { outfits = {} })
+  E.slash("char")
+  FakeGame.click(E, E.ns.char.columnButton("sets"))
+  FakeGame.click(E, E.ns.char.setsSheet.newRow)
+  local ec = E.ns.char.setsSheet.card
+  check(visible(ec.lookLabel) and visible(ec.lookNote) and plain(ec.lookNote:GetText()):find("transmogrifier", 1, true),
+    "none saved: one line where they're made: " .. plain(ec.lookNote:GetText()))
+  check(shownLabels(ec.lookRows) == "", "nothing to pick")
+  E.slash("char")
+  A.slash("char")
+  FakeGame.click(A, C.columnButton("sets"))
+  FakeGame.click(A, C.setsSheet.newRow)
+  check(not visible(C.setsSheet.card.lookLabel), "a client without outfits: no Look on the card")
+  check(A.ns.ff.setLook(0) == nil, "nor a look")
+  FakeGame.click(A, C.setsSheet.card.cancel)
+  FakeGame.click(A, C.columnButton("stats"))
+  A.slash("char")
+end
+
 -- ----------------------------------------------------------------- the titles --
 -- Titles: the ones you've earned as the game's pane lists them (No title first, the rest by name), the one worn
 -- marked; a click wears it (the game's SetCurrentTitle, -1 for none); your name as others see it at the top. None

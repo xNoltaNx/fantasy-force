@@ -405,7 +405,10 @@ end
 -- to the action bars. In a fight the armour can't change: the weapons go on at once (EquipItemByName, as the game's
 -- /equip), the rest when the fight ends.
 -- listTop: where the list starts, under the title and Equip and Save (from the column's tabs, as C.STATS.top)
-C.SETS = { listTop = -72, row = 44, icon = 32, pad = 12, cell = 30, cellGap = 4, across = 6, icons = 24 }
+-- The set card's With this set: its choices withX in from its labels, a row each withRow high; withFoot: where its
+-- scrolling ends, above Save.
+C.SETS = { listTop = -72, row = 44, icon = 32, pad = 12, cell = 30, cellGap = 4, across = 6, icons = 24, withX = 50,
+  withRow = 21, withFoot = 40 }
 C.sheetDraw, C.sheetMakers = C.sheetDraw or {}, C.sheetMakers or {}
 local SET_WEAPONS = { 16, 17, 18 }
 -- the icon picker's own, after your gear's, where the client hasn't the game's icon lists (GetMacroIcons)
@@ -452,8 +455,8 @@ end
 
 local function inFight() return try(InCombatLockdown) or try(UnitAffectingCombat, "player") end
 
--- Puts a set on, its tied talents with it (C.applySetTalents, its line by the hero's foot). In a fight: its weapons
--- now, the rest when the fight ends (C.pendingSet).
+-- Puts a set on, its tied talents and look with it (C.applySetTalents, C.applySetLook; what they say, one line by the
+-- hero's foot). In a fight: its weapons now, the rest when the fight ends (C.pendingSet).
 function C.equipSet(id)
   if not C.setsReady() or id == nil then return end
   if inFight() then
@@ -468,8 +471,12 @@ function C.equipSet(id)
     C.lastSet = id
     try(C_EquipmentSet.UseEquipmentSet, id)
   end
-  local line = C.applySetTalents(id)
-  if line then C.say(nil, line) end
+  local said = {}
+  for _, apply in ipairs({ C.applySetTalents, C.applySetLook }) do
+    local line = apply(id)
+    if line then said[#said + 1] = line end
+  end
+  if #said > 0 then C.say(nil, table.concat(said, " ")) end
   C.drawSetsSoon()
 end
 
@@ -578,6 +585,102 @@ end
 ff.setTalents = function(id) return C.setTalents(id) end
 ff.applySetTalents = function(id) return C.applySetTalents(id) end
 
+-- ------------------------------------------------------------- a look with a set --
+-- Forever's transmog outfits, as its own transmog frame has them (C_TransmogOutfitInfo, Blizzard_Transmog): saved at
+-- a transmogrifier, where any cost is paid; put on anywhere by C_TransmogOutfitInfo.ChangeToOutfit, by the outfit's
+-- player-facing number, as the game's own /outfit and its secure "outfit" action do (SlashCommands.lua,
+-- SecureTemplates.lua), with no cost. A set may have one tied to it (the Director, 17 Dec: "let's have transmog as an
+-- option for equip sets too ... so we'd have talents, gear, mogs tied to a set"), kept for the character beside its
+-- talents: FantasyForceCharDB.setLooks[set id] = { name = the set's name, outfit = the outfit's id, outfitName }.
+-- Putting the set on, from the page, the radial or the RP pie (ns.ff.applySetLook), puts its look on too, never
+-- toggling it off (allowRemoveOutfit false); in a fight, once it's over (the game's source doesn't say a fight allows
+-- it, so it's never asked there).
+
+-- Whether this client has outfits on (C_TransmogOutfitInfo's list and ChangeToOutfit; transmog enabled).
+function C.looksReady()
+  local T = C_TransmogOutfitInfo
+  if type(T) ~= "table" or type(T.GetOutfitsInfo) ~= "function" or type(T.ChangeToOutfit) ~= "function" then return false end
+  if type(T.IsTransmogEnabled) == "function" and try(T.IsTransmogEnabled) == false then return false end
+  return true
+end
+
+-- Your saved outfits, in the transmog frame's order: { id, name, icon, index }; no event outfit (the Trial of
+-- Style's), none the game has disabled.
+function C.outfits()
+  local out = {}
+  if not C.looksReady() then return out end
+  for _, o in ipairs(try(C_TransmogOutfitInfo.GetOutfitsInfo) or {}) do
+    local index = type(o) == "table" and tonumber(o.playerFacingOutfitIndex)
+    if index and o.outfitID ~= nil and not o.isEventOutfit and not o.isDisabled then
+      out[#out + 1] = { id = o.outfitID, name = str(o.name), icon = o.icon, index = index }
+    end
+  end
+  table.sort(out, function(a, b) return a.index < b.index end)
+  return out
+end
+
+-- The outfit on now (its id), or nil.
+function C.activeOutfit() return C.looksReady() and tonumber(try(C_TransmogOutfitInfo.GetActiveOutfitID)) or nil end
+
+local function lookTies()
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.setLooks) ~= "table" then FantasyForceCharDB.setLooks = {} end
+  return FantasyForceCharDB.setLooks
+end
+
+-- A set's tied look: { outfit, name, label, icon, index }, as the game has the outfit now (renamed: its new name);
+-- nil when none is, the outfit isn't saved any more, or another set has that id since.
+function C.setLook(id)
+  id = tonumber(id)
+  local kept = id and type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setLooks) == "table"
+    and FantasyForceCharDB.setLooks[id]
+  if type(kept) ~= "table" or not C.looksReady() then return nil end
+  if C.setsReady() and try(C_EquipmentSet.GetEquipmentSetInfo, id) ~= kept.name then return nil end
+  for _, o in ipairs(C.outfits()) do
+    if o.id == kept.outfit then return { outfit = o.id, name = o.name, label = o.name, icon = o.icon, index = o.index } end
+  end
+  return nil
+end
+
+-- Ties an outfit (its id) to a set (nil: none).
+function C.tieLook(id, name, outfit)
+  id = tonumber(id)
+  if id == nil then return end
+  local found
+  for _, o in ipairs(outfit ~= nil and C.outfits() or {}) do if o.id == outfit then found = o end end
+  lookTies()[id] = found and { name = name, outfit = found.id, outfitName = found.name } or nil
+end
+
+-- A set's look on, when it isn't: at once (no cost, no cast: nothing to say); in a fight, once it's over. The line to
+-- show, or nil.
+function C.applySetLook(id)
+  local look = C.setLook(id)
+  if not look or look.outfit == C.activeOutfit() then return nil end
+  if inFight() then
+    C.pendingLook = look.outfit
+    return look.name .. " look once the fight's over."
+  end
+  C.wearLook(look)
+  return nil
+end
+
+function C.wearLook(look)
+  C.pendingLook = nil
+  try(C_TransmogOutfitInfo.ChangeToOutfit, look.index, false)
+end
+
+-- The fight over: the look a set asked for in it.
+function C.wearPendingLook()
+  local want = C.pendingLook
+  C.pendingLook = nil
+  if want == nil or want == C.activeOutfit() then return end
+  for _, o in ipairs(C.outfits()) do if o.id == want then return C.wearLook(o) end end
+end
+
+-- For the RP pie (RpPieSets.lua): a set's tied look, and putting it on with it.
+ff.setLook = function(id) return C.setLook(id) end
+ff.applySetLook = function(id) return C.applySetLook(id) end
+
 function C.drawSetsSoon()
   if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end
   C.hooked(C.drawSetsButton)
@@ -624,8 +727,15 @@ local function setRow(S, i)
   r.cog.icon = C.tex(r.cog, "ARTWORK", 0, "Interface\\Buttons\\UI-OptionsButton")
   r.cog.icon:SetAllPoints(r.cog)
   r.cog:SetScript("OnClick", function() if r.data then C.openSetCard(r.data) end end)
-  ui.tip(r.cog, "Name and icon", "Change this set's name or icon, or delete it.")
+  ui.tip(r.cog, "Name and icon", "Change this set's name, icon, talents or look, or delete it.")
   r.cog:Hide()
+  -- its look, when one is tied: the outfit's own icon, left of the check
+  r.look = C.tex(r, "ARTWORK", 0)
+  r.look:SetSize(18, 18)
+  r.look:SetPoint("RIGHT", r, "RIGHT", -30, 0)
+  try(r.look.SetTexCoord, r.look, 0.07, 0.93, 0.07, 0.93)
+  r.look:Hide()
+  r.textW = w - 2 * P.pad - P.icon - 16 - 30
   r:SetScript("OnClick", function(self)
     if not self.data then return end
     S.selected = self.data.id
@@ -635,7 +745,13 @@ local function setRow(S, i)
   r:SetScript("OnDoubleClick", function(self) if self.data then C.equipSet(self.data.id) end end)
   r:SetScript("OnDragStart", function(self) if self.data then try(C_EquipmentSet.PickupEquipmentSet, self.data.id) end end)
   ui.tip(r, function() return r.data and r.data.name end, function()
-    return "Click: pick it (Equip, Save). Double-click: put it on. Drag it to your action bars."
+    local with = {}
+    local t = r.data and C.setTalents(r.data.id)
+    local l = r.data and C.setLook(r.data.id)
+    if t then with[#with + 1] = t.label .. " talents" end
+    if l then with[#with + 1] = "the " .. l.name .. " look" end
+    return (#with > 0 and ("With it: " .. table.concat(with, ", ") .. ".\n") or "")
+      .. "Click: pick it (Equip, Save). Double-click: put it on. Drag it to your action bars."
   end)
   S.rows[i] = r
   return r
@@ -714,6 +830,11 @@ function C.drawSets()
     end
     local tie = C.setTalents(set.id)
     if tie then text = (text ~= "" and (text .. " · ") or "") .. tie.label end
+    local look = C.setLook(set.id)
+    if look then r.look:SetTexture(look.icon or x.QUESTION_ICON) r.look:Show() else r.look:Hide() end
+    local tw = r.textW - (look and 22 or 0)
+    r.name:SetWidth(tw)
+    r.state:SetWidth(tw)
     r.state:SetText(text)
     r.state:SetTextColor(c[1], c[2], c[3])
     local picked = S.selected == set.id
@@ -738,10 +859,12 @@ function C.drawSets()
   local sel
   for _, set in ipairs(sets) do if set.id == S.selected then sel = set end end
   local ready = sel ~= nil and not sel.worn
-  -- worn, but its talents aren't on: Equip puts them on
+  -- worn, but its talents or look aren't on: Equip puts them on
   local tie = sel and C.setTalents(sel.id)
   local talents = tie ~= nil and tie.group ~= C.activeTalents() and tie.group ~= C.switching
-  S.equip:SetEnabled((ready or talents) and C.pendingSet ~= sel.id)
+  local look = sel and C.setLook(sel.id)
+  local lookOff = look ~= nil and look.outfit ~= C.activeOutfit()
+  S.equip:SetEnabled((ready or talents or lookOff) and C.pendingSet ~= sel.id)
   S.save:SetEnabled(ready)
 end
 
@@ -840,16 +963,37 @@ function C.makeSetCard(S, s)
     end)
     f.icons[i] = b
   end
-  -- Talents: None, or each of your groups by its points, the active one marked (C.drawSetCardTalents); one group
-  -- only: a line why there's nothing to pick
+  -- With this set: its Gear, its Talents (None, or each of your groups by its points, the active one marked; one group
+  -- only: a line why) and its Look (None, or each saved outfit by its icon and name, the one on now marked; none
+  -- saved: a line where they're made), each a label at the left and its choices beside it (C.drawSetCardWith). The
+  -- card keeps its size: more than fits scrolls.
   local ty = -114 - math.ceil(P.icons / P.across) * (P.cell + P.cellGap) - 8
-  f.talentsLabel = C.text(f, "body", 11, C.INK.quiet)
-  f.talentsLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 12, ty)
-  f.talentsLabel:SetText("Talents")
-  f.talentsNote = C.text(f, "body", 12, C.INK.quiet)
-  f.talentsNote:SetPoint("TOPLEFT", f, "TOPLEFT", 14, ty - 18)
-  f.talentsNote:SetWidth(s.w - 20 - 28)
-  f.talentsTop, f.talentRows = ty - 16, {}
+  f.withLabel = C.text(f, "body", 11, C.INK.quiet)
+  f.withLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 12, ty)
+  f.withLabel:SetText("With this set")
+  local cardH = s.h + C.STATS.top - 6 - 14
+  local clip = x.newFrame("Frame", nil, f)
+  clip:SetPoint("TOPLEFT", f, "TOPLEFT", 8, ty - 18)
+  clip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, P.withFoot)
+  clip.view = cardH + ty - 18 - P.withFoot
+  local list = x.newFrame("Frame", nil, clip)
+  list:SetSize(s.w - 20 - 16, 10)
+  C.scrolls(clip, list)
+  f.withClip, f.withList, f.withW = clip, list, s.w - 20 - 16
+  local function label(text)
+    local t = C.text(list, "body", 11, C.INK.quiet)
+    t:SetText(text)
+    return t
+  end
+  f.gearLabel, f.talentsLabel, f.lookLabel = label("Gear"), label("Talents"), label("Look")
+  f.gearText = C.text(list, "body", 12, C.INK.text)
+  f.gearText:SetWidth(f.withW - P.withX - 4)
+  try(f.gearText.SetWordWrap, f.gearText, false)
+  f.talentsNote = C.text(list, "body", 12, C.INK.quiet)
+  f.talentsNote:SetWidth(f.withW - P.withX - 4)
+  f.lookNote = C.text(list, "body", 12, C.INK.quiet)
+  f.lookNote:SetWidth(f.withW - P.withX - 4)
+  f.talentRows, f.lookRows = {}, {}
   f.save = ui.button(f, 0, 0, 70, "Save", function() C.saveSetCard() end)
   f.cancel = ui.button(f, 0, 0, 70, "Cancel", function() f:Hide() end)
   f.delete = ui.button(f, 0, 0, 70, "Delete", function() C.askDeleteSet() end)
@@ -892,63 +1036,134 @@ function C.openSetCard(set)
   if set then f.delete:Show() else f.delete:Hide() end
   local tie = set and C.setTalents(set.id)
   f.talents = tie and tie.group or 0
-  C.drawSetCardTalents()
+  local look = set and C.setLook(set.id)
+  f.look = look and look.outfit or 0
+  C.drawSetCardWith()
   f:Show()
   try(f.name.SetFocus, f.name)
   C.checkSetCard()
 end
 
--- One of the card's Talents rows: the game's check when picked, the group's name, "Active" on the one on now.
-local function talentRow(f, i)
-  local r = f.talentRows[i]
+-- One of the card's choice rows (a talent group, an outfit): the game's check when picked, its picture (outfits),
+-- its name, and a green mark on the one on now ("Active", "Worn"). pick(r) when clicked.
+local function choiceRow(f, rows, i, picture, now, pick)
+  local r = rows[i]
   if r then return r end
-  local w = f:GetWidth() - 24
-  r = x.newFrame("Button", nil, f)
-  r:SetSize(w, 22)
-  r:SetPoint("TOPLEFT", f, "TOPLEFT", 12, f.talentsTop - 2 - (i - 1) * 24)
+  local P = C.SETS
+  r = x.newFrame("Button", nil, f.withList)
+  r:SetSize(f.withW - P.withX, P.withRow - 1)
   local hl = C.tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
   hl:SetAllPoints(r)
   hl:SetVertexColor(1, 0.9, 0.7, 0.06)
   r.check = C.tex(r, "OVERLAY", 0, "Interface\\Buttons\\UI-CheckBox-Check")
   r.check:SetSize(16, 16)
-  r.check:SetPoint("LEFT", r, "LEFT", 2, 0)
-  r.name = C.text(r, "body", 13, C.INK.text)
-  r.name:SetPoint("LEFT", r, "LEFT", 22, 0)
+  r.check:SetPoint("LEFT", r, "LEFT", 0, 0)
+  local nameX = 18
+  if picture then
+    r.icon = C.tex(r, "ARTWORK", 0)
+    r.icon:SetSize(16, 16)
+    r.icon:SetPoint("LEFT", r, "LEFT", 18, 0)
+    try(r.icon.SetTexCoord, r.icon, 0.07, 0.93, 0.07, 0.93)
+    nameX = 38
+  end
   r.now = C.text(r, "body", 11, C.INK.green)
-  r.now:SetPoint("RIGHT", r, "RIGHT", -4, 0)
-  r.now:SetText("Active")
+  r.now:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+  r.now:SetText(now)
+  r.name = C.text(r, "body", 13, C.INK.text)
+  r.name:SetPoint("LEFT", r, "LEFT", nameX, 0)
+  r.name:SetWidth(f.withW - P.withX - nameX - 40)
+  try(r.name.SetWordWrap, r.name, false)
   r:SetScript("OnClick", function(self)
-    f.talents = self.group
+    pick(self)
     C.checkSetCard()
   end)
-  f.talentRows[i] = r
+  rows[i] = r
   return r
 end
 
--- The card's Talents: none on a client without the calls; one group: a line why; two: None and each group.
-function C.drawSetCardTalents()
+-- The card's With this set, laid out down its list: Gear (what you wear now, or the set's pieces); Talents (none on a
+-- client without the calls; one group: a line why; two: None and each group); Look (none on a client without
+-- outfits, or with transmog off; none saved: a line where they're made; else None and each outfit). A label at the
+-- left of each, its choices beside it; more than fits scrolls.
+function C.drawSetCardWith()
   local f = C.setsSheet.card
-  local groups = C.talentGroups()
+  local P = C.SETS
+  local list, y = f.withList, 0
+  local function place(label, h)
+    label:ClearAllPoints()
+    label:SetPoint("TOPLEFT", list, "TOPLEFT", 4, y - 4)
+    label:Show()
+  end
+  local function row(r)
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", list, "TOPLEFT", P.withX, y)
+    r:Show()
+    y = y - P.withRow
+  end
+  local function note(t, text)
+    t:SetText(text)
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", list, "TOPLEFT", P.withX, y - 3)
+    t:Show()
+    y = y - math.max(P.withRow, num(try(t.GetStringHeight, t), 14) + 7)
+  end
+  -- Gear
+  local set = f.set
+  local n = set and select(5, try(C_EquipmentSet.GetEquipmentSetInfo, set.id))
+  n = tonumber(n)
+  place(f.gearLabel)
+  f.gearText:SetText(not set and "What you wear now" or (n and (n .. (n == 1 and " piece" or " pieces"))) or "Its gear")
+  f.gearText:ClearAllPoints()
+  f.gearText:SetPoint("TOPLEFT", list, "TOPLEFT", P.withX, y - 3)
+  y = y - P.withRow - 4
+  -- Talents
   for _, r in ipairs(f.talentRows) do r:Hide() end
   f.talentsNote:Hide()
+  local groups = C.talentGroups()
   if not C.talentsReady() or groups < 1 then
     f.talentsLabel:Hide()
-    return
+  else
+    place(f.talentsLabel)
+    if groups < 2 then
+      note(f.talentsNote, "One set of talents: dual spec isn't unlocked.")
+    else
+      local active = C.activeTalents()
+      for i = 0, groups do
+        local r = choiceRow(f, f.talentRows, i + 1, false, "Active", function(self) f.talents = self.group end)
+        r.group = i
+        r.name:SetText(i == 0 and "None" or C.talentLabel(i))
+        if i > 0 and i == active then r.now:Show() else r.now:Hide() end
+        row(r)
+      end
+    end
+    y = y - 4
   end
-  f.talentsLabel:Show()
-  if groups < 2 then
-    f.talentsNote:SetText("One set of talents: dual spec isn't unlocked.")
-    f.talentsNote:Show()
-    return
+  -- Look
+  for _, r in ipairs(f.lookRows) do r:Hide() end
+  f.lookNote:Hide()
+  if not C.looksReady() then
+    f.lookLabel:Hide()
+  else
+    place(f.lookLabel)
+    local outfits = C.outfits()
+    if #outfits == 0 then
+      note(f.lookNote, "None saved yet: save one at a transmogrifier.")
+    else
+      local on = C.activeOutfit()
+      for i = 0, #outfits do
+        local o = outfits[i]
+        local r = choiceRow(f, f.lookRows, i + 1, true, "Worn", function(self) f.look = self.outfit end)
+        r.outfit = o and o.id or 0
+        r.name:SetText(o and o.name or "None")
+        r.icon:SetTexture(o and (o.icon or x.QUESTION_ICON) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+        if o and o.id == on then r.now:Show() else r.now:Hide() end
+        row(r)
+      end
+    end
   end
-  local active = C.activeTalents()
-  for i = 0, groups do
-    local r = talentRow(f, i + 1)
-    r.group = i
-    r.name:SetText(i == 0 and "None" or C.talentLabel(i))
-    if i > 0 and i == active then r.now:Show() else r.now:Hide() end
-    r:Show()
-  end
+  list.length = -y + 4
+  list:SetHeight(math.max(10, list.length))
+  f.withClip.scrollTo(0)
 end
 
 -- Save waits for a name no other set has, saying why.
@@ -961,9 +1176,10 @@ function C.checkSetCard()
   f.save:SetEnabled(name ~= "" and not taken)
   for _, b in ipairs(f.icons) do if b.path ~= nil and b.path == f.icon then b.lit:Show() else b.lit:Hide() end end
   for _, r in ipairs(f.talentRows) do if r.group == (f.talents or 0) then r.check:Show() else r.check:Hide() end end
+  for _, r in ipairs(f.lookRows) do if r.outfit == (f.look or 0) then r.check:Show() else r.check:Hide() end end
 end
 
--- Save: the game's set (made or changed), and its talents kept beside it when the card offered them.
+-- Save: the game's set (made or changed), and its talents and look kept beside it when the card offered them.
 function C.saveSetCard()
   local f = C.setsSheet.card
   local name = (str(f.name:GetText()):gsub("^%s+", ""):gsub("%s+$", ""))
@@ -976,9 +1192,14 @@ function C.saveSetCard()
     try(C_EquipmentSet.CreateEquipmentSet, name, f.icon)
     id = try(C_EquipmentSet.GetEquipmentSetID, name)
   end
-  if C.talentGroups() >= 2 then
-    local g = (f.talents or 0) > 0 and f.talents or nil
-    if id then C.tieTalents(id, name, g) elseif g then C.pendingTie = { name = name, group = g } end
+  local g = C.talentGroups() >= 2 and (f.talents or 0) > 0 and f.talents or nil
+  local look = C.looksReady() and (f.look or 0) ~= 0 and f.look or nil
+  if id ~= nil then
+    if C.talentGroups() >= 2 then C.tieTalents(id, name, g) end
+    if C.looksReady() then C.tieLook(id, name, look) end
+  elseif g or look then
+    -- a set just made: tied once the game gives it its id
+    C.pendingTie = { name = name, group = g, look = look }
   end
   f:Hide()
   C.drawSetsSoon()
@@ -991,6 +1212,7 @@ function C.askDeleteSet()
   confirmSet("Delete " .. set.name .. "? Its gear stays where it is.", "Delete", function()
     try(C_EquipmentSet.DeleteEquipmentSet, set.id)
     C.tieTalents(set.id, nil, nil)
+    C.tieLook(set.id, nil, nil)
     S.card:Hide()
     if S.selected == set.id then S.selected = nil end
     C.drawSetsSoon()
@@ -1311,7 +1533,7 @@ C.sheetWatch = x.newFrame("Frame", nil, UIParent)
 if C.sheetWatch then
   for _, ev in ipairs({ "UNIT_PET", "PET_UI_UPDATE", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
     "PLAYER_REGEN_ENABLED", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE",
-    "ACTIVE_TALENT_GROUP_CHANGED" }) do
+    "ACTIVE_TALENT_GROUP_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRANSMOG_OUTFITS_CHANGED" }) do
     pcall(C.sheetWatch.RegisterEvent, C.sheetWatch, ev)
   end
   C.sheetWatch:SetScript("OnEvent", function(_, ev, a, b)
@@ -1320,6 +1542,7 @@ if C.sheetWatch then
       local g = C.pendingTalents
       C.pendingTalents = nil
       if g and g ~= C.activeTalents() then C.switchTalents(g) end
+      C.wearPendingLook()
       local id = C.pendingSet
       if id then C.equipSet(id) end
       return
@@ -1330,11 +1553,16 @@ if C.sheetWatch then
       return
     end
     if ev == "EQUIPMENT_SETS_CHANGED" and C.pendingTie then
-      -- a set just made: its talents beside it, once the game has given it an id
+      -- a set just made: its talents and look beside it, once the game has given it an id
       local t = C.pendingTie
       local id = try(C_EquipmentSet.GetEquipmentSetID, t.name)
-      if id then C.pendingTie = nil C.tieTalents(id, t.name, t.group) end
+      if id ~= nil then
+        C.pendingTie = nil
+        if t.group then C.tieTalents(id, t.name, t.group) end
+        if t.look then C.tieLook(id, t.name, t.look) end
+      end
     end
+    if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" or ev == "TRANSMOG_OUTFITS_CHANGED" then C.drawSetsSoon() return end
     if ev == "EQUIPMENT_SWAP_FINISHED" and a then C.lastSet = tonumber(b) or C.lastSet end
     if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() return end
     C.refreshSoon()
