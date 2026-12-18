@@ -683,6 +683,7 @@ function G.open(mode, ring)
     layout = geo and "bubble" or "ring" }
   local ox, oy = rx - cx, ry - cy
   local r = geo and geo.r or G.radius(#items)
+  local stagger = #items > 1 and min(0.03, wheel.OPEN_SPREAD / (#items - 1)) or 0
   for j, item in ipairs(items) do
     local rb = G.button(j)
     if not rb then break end
@@ -703,8 +704,8 @@ function G.open(mode, ring)
       rb.label:SetPoint("RIGHT", rb, "LEFT", -8, 0)
     end
     rb.p, rb.h, rb.hover, rb.pressed = 0, 0, false, false
-    -- out of the bubble's middle once it's on its way; round a ring, out of its slice
-    rb.delay = (geo and G.B_LAG or 0) + (j - 1) * 0.03
+    -- out of the bubble's middle once it's on its way; round a ring, out of its slice (stagger capped at OPEN_SPREAD)
+    rb.delay = (geo and G.B_LAG or 0) + (j - 1) * stagger
   end
   if geo then G.bubbleOut(ox - geo.x, oy - geo.y, ox, oy, geo) end
   for j = #items + 1, #G.buttons do

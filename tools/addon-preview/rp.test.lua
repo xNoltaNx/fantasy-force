@@ -76,13 +76,13 @@ local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 -- ------------------------------------------------------------ the lines --
 do
   local set = R.builtin(W)
-  check(#set >= 12 and #set <= 15, "12 to 15 troll situations, not " .. #set)
+  check(#set >= 12 and #set <= 16, "12 to 16 troll situations, not " .. #set)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
     keys[s.key] = true
     check(not R.RESERVED[s.key] and s.key:match("^%l+$"), "a plain one-word command: " .. s.key)
-    check(s.label:match("^[%a ]+$"), "a label in plain words: " .. s.label)
+    check(s.label:match("^[%a ']+$"), "a label in plain words: " .. s.label)
     check(#s.lines >= 8, s.label .. " has about 10 lines, not " .. #s.lines)
     local kinds, texts = {}, {}
     for _, l in ipairs(s.lines) do
@@ -153,7 +153,7 @@ do
   local ok, why = R.setIcon(db, W, "fishing", "Interface\\Icons\\Nope_Not_Real")
   check(not ok and why, "only the picker's choices: " .. tostring(why))
   check(R.setIcon(db, W, "water", drum), "a built-in situation's picture can change too")
-  check(R.iconOf(R.builtin(W)[5]) == "Interface\\Icons\\INV_Drink_18", "the built-in set is untouched")
+  check(R.iconOf(R.find(R.builtin(W), "water")) == "Interface\\Icons\\INV_Drink_18", "the built-in set is untouched")
   R.restore(db, W)
   check(R.iconOf(R.find(R.situations(db, W), "water")) == "Interface\\Icons\\INV_Drink_18", "restore puts the built-in pictures back")
 end
@@ -164,7 +164,7 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 11, "every race has lines: the shared eleven for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 12, "every race has lines: the shared twelve for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --
