@@ -360,6 +360,55 @@ do
   n = #C.said
   press(C, sliceFor(C, "hello"))
   check(sentLine(C, "hello", n, "SAY") and C.said[#C.said].chatType ~= "PARTY", "shift-click: /say, that once")
+  -- tooltip in Group mode (party and raid) says Shift goes to /say
+  tick(C, 0.3)
+  press(C, b)
+  tick(C, 0.3)
+  local hs = sliceFor(C, "hello")
+  hs._scripts.OnEnter(hs)
+  local gtip = table.concat(C.tooltip._lines, " ")
+  check(gtip:find("to your party. Shift: /say.", 1, true), "Group tooltip in party: " .. gtip)
+  C.env.IsInRaid = function() return true end
+  hs._scripts.OnEnter(hs)
+  gtip = table.concat(C.tooltip._lines, " ")
+  check(gtip:find("to your raid. Shift: /say.", 1, true), "Group tooltip in raid: " .. gtip)
+  hs._scripts.OnLeave(hs)
+  -- Say in raid / party / solo: Shift-click inverts to RAID / PARTY / SAY
+  C.ns.rp.setChatWay("say")
+  n = #C.said
+  press(C, hs)
+  check(sentLine(C, "hello", n, "RAID"), "Say in raid, shift-click: RAID")
+  tick(C, 0.3)
+  C.env.IsInRaid = nil
+  press(C, b)
+  tick(C, 0.3)
+  n = #C.said
+  press(C, sliceFor(C, "hello"))
+  check(sentLine(C, "hello", n, "PARTY"), "Say in party, shift-click: PARTY")
+  tick(C, 0.3)
+  -- picker row click: Say + Shift -> PARTY, Group + Shift -> SAY
+  press(C, b)
+  tick(C, 0.3)
+  press(C, sliceFor(C, "hello"), "RightButton")
+  n = #C.said
+  FakeGame.click(C, C.env.FantasyForceRpMenu.buttons[1])
+  check(sentLine(C, "hello", n, "PARTY"), "Say in party, Shift-click in picker: PARTY")
+  tick(C, 0.3)
+  C.ns.rp.setChatWay("group")
+  press(C, b)
+  tick(C, 0.3)
+  press(C, sliceFor(C, "hello"), "RightButton")
+  n = #C.said
+  FakeGame.click(C, C.env.FantasyForceRpMenu.buttons[1])
+  check(sentLine(C, "hello", n, "SAY") and C.said[#C.said].chatType ~= "PARTY", "Group in party, Shift-click in picker: SAY")
+  tick(C, 0.3)
+  C.ns.rp.setChatWay("say")
+  C.env.IsInGroup = nil
+  press(C, b)
+  tick(C, 0.3)
+  n = #C.said
+  press(C, sliceFor(C, "hello"))
+  check(sentLine(C, "hello", n, "SAY"), "Say solo, shift-click: SAY fallback")
   C.shift, C.env.IsInGroup = false, nil
   C.ns.rp.setChatWay("say")
   tick(C, 0.3)

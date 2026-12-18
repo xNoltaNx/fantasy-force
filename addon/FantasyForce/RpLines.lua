@@ -23,9 +23,12 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true }
 
--- The game's animated emotes a line may play (DoEmote tokens), as they're shown in the editor.
+-- The game's animated emotes a line may play (DoEmote tokens), as they're shown in the editor. TALK / TALKEX / TALKQ
+-- are left out: DoEmote always prints their chat text ("You want to talk things over with <target>."), out of context
+-- after a spoken line or spell cast, and /say already plays the character's talking animation on its own.
 R.ANIMS = { "bow", "wave", "laugh", "chuckle", "cheer", "applaud", "congratulate", "salute", "flex", "roar", "dance",
-  "point", "talk", "talkex", "talkq", "thank", "nod", "no", "kneel", "beg", "cry", "shy", "kiss", "chicken", "rude" }
+  "point", "thank", "nod", "no", "kneel", "beg", "cry", "shy", "kiss", "chicken", "rude" }
+R.TALK_ANIMS = { TALK = true, TALKEX = true, TALKQ = true }
 
 -- ---------------------------------------------------------------- the icons --
 -- Every situation's button shows one of the game's own pictures (Interface\Icons), so each is clear at a glance. These
@@ -114,6 +117,16 @@ function R.setKey(who)
   return who.voice .. ":" .. who.race .. ":" .. (who.class ~= "" and strlower(who.class) or "all")
 end
 
+-- A line's playable DoEmote token (upper case), or nil (none, or a talk-text token skipped by R.TALK_ANIMS, including
+-- any kept in an older saved edited set).
+function R.animOf(line)
+  local anim = type(line) == "table" and line.anim or nil
+  if type(anim) ~= "string" or anim == "" then return nil end
+  anim = strupper(anim)
+  if R.TALK_ANIMS[anim] then return nil end
+  return anim
+end
+
 -- A line as { kind, text, anim }: from the built-in shape ({ "say", text, anim }) or a saved one.
 function R.norm(e)
   if type(e) ~= "table" then return nil end
@@ -121,6 +134,7 @@ function R.norm(e)
   if kind ~= "say" and kind ~= "emote" then return nil end
   if type(text) ~= "string" or text == "" then return nil end
   anim = type(anim) == "string" and anim ~= "" and strupper(anim) or nil
+  if anim and R.TALK_ANIMS[anim] then anim = nil end
   return { kind = kind, text = text, anim = anim }
 end
 

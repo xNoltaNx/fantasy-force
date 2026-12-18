@@ -1007,8 +1007,8 @@ function wheel.tipLines(tt, s)
     try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "
       .. "Right-click: pick a line.", 1, 0.82, 0, true)
   else
-    local other = rp.chatWay() == "group" and "/say" or "your group"
-    try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo() .. ". Shift: " .. other
+    local other = rp.wayFor(s) == "group" and "/say" or "your group"
+    try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo(false, s) .. ". Shift: " .. other
       .. ". Alt: emote only. Right-click: pick one.", 1, 0.82, 0, true)
   end
   try(tt.AddLine, tt, "In a macro: /rp " .. s.key, 0.6, 0.6, 0.6, true)

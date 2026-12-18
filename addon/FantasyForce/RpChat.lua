@@ -113,9 +113,17 @@ function rp.setChatWay(way)
   rp.drawChat()
 end
 
--- Where a line goes (rp.chatWay's); shift: that one press the other way.
-function rp.channel(shift)
-  local way = rp.chatWay()
+-- Where a situation's lines go: its own way when it names one ("group" or "say": Flight names "group", RpFlight.lua),
+-- else the toggle's (rp.chatWay).
+function rp.wayFor(sit)
+  local own = type(sit) == "table" and sit.chatWay
+  if own == "group" or own == "say" then return own end
+  return rp.chatWay()
+end
+
+-- Where a line goes (rp.wayFor(sit)'s); shift: that one press the other way.
+function rp.channel(shift, sit)
+  local way = rp.wayFor(sit)
   if shift then way = way == "group" and "say" or "group" end
   return way == "group" and rp.groupChat() or "SAY"
 end
@@ -130,7 +138,7 @@ end
 
 -- Where a line goes, in words for a tooltip: "/say", "your party", "your raid".
 local TO = { SAY = "/say", PARTY = "your party", RAID = "your raid" }
-function rp.chatTo(shift) return TO[rp.channel(shift)] or "/say" end
+function rp.chatTo(shift, sit) return TO[rp.channel(shift, sit)] or "/say" end
 
 -- The way's colour, the game's own for that chat (ChatTypeInfo: Say white, Party blue, Raid orange).
 rp.CHAT_COLORS = { SAY = { 1, 1, 1 }, PARTY = { 0.67, 0.67, 1 }, RAID = { 1, 0.5, 0 } }
@@ -264,8 +272,8 @@ function rp.say(line, where, alt, sit)
   end
   if target and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(target) end
   rp.restFrom(sit)
-  if line.anim then
-    local anim = line.anim
+  local anim = R.animOf(line)
+  if anim then
     after(rp.ANIM_DELAY, function() try(DoEmote, anim) end)
   end
   return nil
@@ -291,11 +299,11 @@ function rp.send(key, n, shift, alt, cast)
   end
   local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.targetFor(sit))
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
-  return rp.say(line, rp.channel(shift), alt, sit)
+  return rp.say(line, rp.channel(shift, sit), alt, sit)
 end
 
-function rp.shift() return try(IsShiftKeyDown) and true or false end
-function rp.alt() return try(IsAltKeyDown) and true or false end
+function rp.shift() return try(IsShiftKeyDown) and not rp.shiftTaken and true or false end
+function rp.alt() return try(IsAltKeyDown) and not rp.altTaken and true or false end
 -- Ctrl held: a resting line goes anyway (Shift is the other way and Alt the emote alone; Ctrl was free). Not while the
 -- key being let go holds Ctrl itself (a pie key of Ctrl-T: RpPie.lua sets rp.ctrlTaken for its release).
 function rp.force() return try(IsControlKeyDown) and not rp.ctrlTaken and true or false end
@@ -390,7 +398,8 @@ function rp.lineLabel(line)
   else
     text = "|cffffffff\"" .. line.text .. "\"|r"
   end
-  if line.anim then text = text .. "  " .. ui.quiet(true) .. "(" .. line.anim:lower() .. ")|r" end
+  local anim = R.animOf(line)
+  if anim then text = text .. "  " .. ui.quiet(true) .. "(" .. anim:lower() .. ")|r" end
   return text
 end
 
@@ -410,7 +419,7 @@ function rp.togglePicker(sit, anchor, place, onSaid)
   local entries = {}
   for _, line in ipairs(sit.lines) do
     entries[#entries + 1] = { label = rp.lineLabel(line), wrap = true, run = function()
-      local said = rp.say(line, rp.channel(rp.shift()), rp.alt(), sit)
+      local said = rp.say(line, rp.channel(rp.shift(), sit), rp.alt(), sit)
       if said then print_(said) elseif onSaid then onSaid() end
     end }
   end
@@ -652,7 +661,8 @@ function rp.formFor(i)
   p.index = line and i or nil
   p.kind.set(line and line.kind or "say")
   p.kind.value = line and line.kind or "say"
-  p.anim:SetText(line and line.anim and line.anim:lower() or "")
+  local anim = R.animOf(line)
+  p.anim:SetText(anim and anim:lower() or "")
   p.text:SetText(line and line.text or "")
   p.formTitle:SetText(line and ("Line " .. i) or "New line")
   if p.delete then if line then p.delete:Enable() else p.delete:Disable() end end
@@ -767,7 +777,8 @@ function rp.drawEditor()
       local tag = l.kind == "emote" and "|cffff8040[emote]|r " or "|cffffffff[say]|r "
       r.label:SetText(tag .. l.text)
       r.label:SetTextColor(0.9, 0.9, 0.9)
-      r.right:SetText(l.anim and l.anim:lower() or "")
+      local anim = R.animOf(l)
+      r.right:SetText(anim and anim:lower() or "")
       ui.quietText(r.right)
       r.picked = p.index == idx
       ui.markRow(r, i % 2 == 0)

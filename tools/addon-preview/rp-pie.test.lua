@@ -326,7 +326,33 @@ do
   check(sentLine(Z, "hello", n, "RAID"), "Shift let go before the release: the raid, as the toggle says")
   tick(Z, 0.3)
   Z.ns.rp.setChatWay("say")
+  -- Say, in a raid / party: Shift held at the release inverts to RAID / PARTY
+  Z.ns.rp.setChatWay("say")
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "hello"), CX, CY, 100)
+  tick(Z, 0.1)
+  Z.shift = true
+  n = #Z.said
+  FakeGame.keyUp(Z, "Q")
+  Z.shift = false
+  check(sentLine(Z, "hello", n, "RAID"), "Say in a raid, Shift held at the release: RAID")
+  tick(Z, 0.3)
   Z.env.IsInRaid = nil
+  Z.env.IsInGroup = function() return true end
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "Q")
+  tick(Z, 0.3)
+  toward(Z, sliceFor(Z, "hello"), CX, CY, 100)
+  tick(Z, 0.1)
+  Z.shift = true
+  n = #Z.said
+  FakeGame.keyUp(Z, "Q")
+  Z.shift = false
+  check(sentLine(Z, "hello", n, "PARTY"), "Say in a party, Shift held at the release: PARTY")
+  tick(Z, 0.3)
+  Z.env.IsInGroup = nil
   -- Alt at the release: the emote alone
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "Q")
@@ -608,6 +634,22 @@ do
   local n = #(E.said or {})
   FakeGame.keyUp(E, "F")
   check(sentLine(E, "hello", n), "and flicks a line")
+  -- releasing a SHIFT- key while Shift is still held obeys the toggle without inverting
+  E.ns.rp.setChatWay("say")
+  E.env.IsInGroup = function() return true end
+  tick(E, 0.3)
+  mouse(E, CX, CY)
+  E.shift = true
+  FakeGame.keyDown(E, "F")
+  tick(E, 0.3)
+  toward(E, sliceFor(E, "hello"), CX, CY, 100)
+  tick(E, 0.1)
+  n = #(E.said or {})
+  FakeGame.keyUp(E, "F")
+  E.shift = false
+  check(sentLine(E, "hello", n, "SAY") and E.said[#E.said].chatType ~= "PARTY",
+    "Shift-F's own Shift does not invert Say to PARTY: " .. tostring(E.said[#E.said] and E.said[#E.said].chatType))
+  E.env.IsInGroup = nil
   tick(E, 0.3)
   -- a key that did something else: it's the pie's now, and the line says what it was
   press(E, spot)
