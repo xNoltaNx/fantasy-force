@@ -751,9 +751,14 @@ function rp.drawEditor()
     else
       p.flyText:Hide()
       if sit and (#spells > 0 or sit.action) then
-        local sp = sit.action and sit.action.spell
-        if type(sp) == "table" then sp = sp[#sp] end
-        p.action:SetText("Casts: " .. (sp and str(sp) or "nothing"))
+        local e = sit.action
+        if e and e.item then
+          p.action:SetText("Uses: " .. str(e.name or ("item:" .. str(e.item))))
+        else
+          local sp = e and e.spell
+          if type(sp) == "table" then sp = sp[#sp] end
+          p.action:SetText("Casts: " .. (sp and str(sp) or "nothing"))
+        end
         p.action:Show()
       else
         p.action:Hide()

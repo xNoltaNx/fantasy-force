@@ -55,7 +55,7 @@ R.ICON_CHOICES = {
   { "Spell_Frost_FrostBolt02", "Frostbolt" }, { "Spell_Fire_FlameBolt", "Fireball" }, { "INV_Misc_Trophy_Argent", "Trophy" },
 }
 -- The built-in situations' pictures.
-R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Rune_01", thanks = "INV_ValentinesCard01",
+R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Map_01", thanks = "INV_ValentinesCard01",
   water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
   group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Coin_02",
   death = "INV_Misc_Bone_HumanSkull_01",
@@ -63,8 +63,9 @@ R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_M
 -- A situation with no picture yet (one of your own saved before situations had them).
 R.ICON_NONE = "INV_Misc_QuestionMark"
 -- A built-in picture since changed: an edited set's own copy, saved with the old one, shows the new one (Grats went
--- from a trophy to gold, the Director, 17 Dec: "make it an icon of gold or something").
-R.ICONS_WAS = { grats = "INV_Misc_Trophy_Argent" }
+-- from a trophy to gold, the Director, 17 Dec: "make it an icon of gold or something"; Bye moved from the Hearthstone
+-- rune to Map so Hearthstone wears INV_Misc_Rune_01).
+R.ICONS_WAS = { grats = "INV_Misc_Trophy_Argent", bye = "INV_Misc_Rune_01" }
 
 local CHOICE = {}
 for _, c in ipairs(R.ICON_CHOICES) do CHOICE[strlower(c[1])] = c end
@@ -647,11 +648,11 @@ function R.restName(sec)
   return floor(sec / 60) .. " min"
 end
 
--- Whose rest sit's line keeps, in list (the situations): its own key for a situation with a spell, its parent's and
+-- Whose rest sit's line keeps, in list (the situations): its own key for a situation with a spell or item, its parent's and
 -- its own ("portal/undercity") for a fly-out's spell; nil for a fly-out itself or one that only speaks.
 function R.restKey(list, sit)
   if type(sit) ~= "table" or type(sit.key) ~= "string" then return nil end
-  if type(sit.action) == "table" and sit.action.spell then return sit.key end
+  if type(sit.action) == "table" and (sit.action.spell or sit.action.item) then return sit.key end
   for _, s in ipairs(type(list) == "table" and list or {}) do
     for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
       if f == sit or f.key == sit.key then return s.key .. "/" .. (f.key or sit.key) end

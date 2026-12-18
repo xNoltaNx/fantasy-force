@@ -125,7 +125,7 @@ local MAGE = { ["Conjure Water"] = true, ["Conjure Food"] = true, ["Arcane Intel
   ["Portal: Orgrimmar"] = true, ["Portal: Undercity"] = true, ["Portal: Thunder Bluff"] = true,
   ["Teleport: Orgrimmar"] = true, ["Teleport: Undercity"] = true, ["Teleport: Thunder Bluff"] = true,
   ["Ice Armor"] = true, ["Mage Armor"] = true }
-local PIE = "talk,water,conjure,portal,teleport,intellect,slowfall,armor"
+local PIE = "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone"
 
 -- ------------------------------------------------- Options: the button, the panel --
 -- The Roleplay section's Wheel spells opens the panel beside the FF window: a row for each slice and each ring, a
@@ -156,7 +156,7 @@ do
   for _, r in ipairs(S.rows()) do labels[#labels + 1] = (r.depth == 1 and "  " or "") .. r.label end
   check(table.concat(labels, "|") == "Water|Conjure|  Food|  Mana Gem|Portal|  Orgrimmar|  Undercity|  Thunder Bluff|"
     .. "Teleport|  Orgrimmar|  Undercity|  Thunder Bluff|Intellect|Slow Fall|Dampen Magic|Amplify Magic|Armor|"
-    .. "  Ice Armor|  Mage Armor", "the rows: " .. table.concat(labels, "|"))
+    .. "  Ice Armor|  Mage Armor|Hearthstone", "the rows: " .. table.concat(labels, "|"))
   local water = S.rowFor("water")
   check(water and shown(water.check) and water.check:GetChecked(), "Water ticked")
   check(water.icon and water.icon._texture == R.ICON_DIR .. "INV_Drink_18", "with its picture: " .. tostring(water.icon and water.icon._texture))
@@ -188,7 +188,7 @@ do
   FakeGame.click(Z, water.check)
   check(not water.check:GetChecked(), "Water unticked")
   check(rp.charDB().rpOff and rp.charDB().rpOff.water == true, "kept: rpOff.water")
-  check(keysOf(W.items(true)) == "talk,conjure,portal,teleport,intellect,slowfall,armor", "off the pie: " .. keysOf(W.items(true)))
+  check(keysOf(W.items(true)) == "talk,conjure,portal,teleport,intellect,slowfall,armor,hearthstone", "off the pie: " .. keysOf(W.items(true)))
   check(not find(W.items(false), "water"), "off the wheel")
   local kept = R.find(rp.all(), "water")
   check(kept and lines > 0 and #kept.lines == lines, "its lines kept")
@@ -271,7 +271,7 @@ do
   FakeGame.click(Z, tickOf("water"))
   FakeGame.click(Z, tickOf("armor/magearmor"))
   FakeGame.click(Z, tickOf("conjure"))
-  check(keysOf(W.items(true)) == "talk,portal,teleport,intellect,slowfall,armor", "three off: " .. keysOf(W.items(true)))
+  check(keysOf(W.items(true)) == "talk,portal,teleport,intellect,slowfall,armor,hearthstone", "three off: " .. keysOf(W.items(true)))
   check(S.allOnButton and S.allOnButton:GetText() == "All on", "an All on button")
   FakeGame.click(Z, S.allOnButton)
   check(keysOf(W.items(true)) == PIE and flyKeys(find(rp.list(), "armor")) == "icearmor,magearmor", "All on: every spell back")
@@ -287,7 +287,7 @@ end
 do
   local A = mk("Aska Picky", "MAGE", MAGE, { charDB = { rpVoice = { voice = "grim" },
     rpOff = { water = true, ["portal/undercity"] = true } } })
-  check(keysOf(A.ns.rpWheel.items(true)) == "talk,conjure,portal,teleport,intellect,slowfall,armor", "its pick at login: "
+  check(keysOf(A.ns.rpWheel.items(true)) == "talk,conjure,portal,teleport,intellect,slowfall,armor,hearthstone", "its pick at login: "
     .. keysOf(A.ns.rpWheel.items(true)))
   check(flyKeys(find(A.ns.rp.list(), "portal")) == "orgrimmar,thunderbluff", "Portal without Undercity")
   check(A.env.FantasyForceDB.rpOff == nil and A.env.FantasyForceCharDB.rpOff.water == true, "the character's own table, never the account's")
@@ -312,14 +312,14 @@ do
     "Intellect's cast over its slice (a smart buff)")
   -- Intellect off with the pie open: gone from it at once, its cast with it
   FakeGame.click(Z, S.rowFor("intellect").check)
-  check(W.shown() and keysOf(W.list) == "talk,water,conjure,portal,teleport,slowfall,armor", "in place: " .. keysOf(W.list))
+  check(W.shown() and keysOf(W.list) == "talk,water,conjure,portal,teleport,slowfall,armor,hearthstone", "in place: " .. keysOf(W.list))
   tick(Z, 0.4)
-  check(#slices(Z) == 7, "seven slices out: " .. #slices(Z))
+  check(#slices(Z) == 8, "eight slices out: " .. #slices(Z))
   check(not A.overlays.intellect:IsShown(), "no cast left for Intellect")
   -- and back, in place
   FakeGame.click(Z, S.rowFor("intellect").check)
   tick(Z, 0.4)
-  check(W.shown() and keysOf(W.list) == PIE and #slices(Z) == 8, "back in place: " .. keysOf(W.list))
+  check(W.shown() and keysOf(W.list) == PIE and #slices(Z) == 9, "back in place: " .. keysOf(W.list))
   W.close(true)
   tick(Z, 0.3)
   -- in a fight: kept, the pie as the fight began, the panel saying why
@@ -429,7 +429,7 @@ do
   for _, r in ipairs(S.rows()) do labels[#labels + 1] = (r.depth == 1 and "  " or "") .. r.label end
   check(table.concat(labels, "|") == "Aspects|  Hawk|  Monkey|  Cheetah|  Pack|  Wild|  Beast|Pets|  Call Pet|"
     .. "  Dismiss Pet|  Revive Pet|  Mend Pet|  Feed Pet|  Tame Beast|Hunter's Mark|Feign Death|Sight|  Eagle Eye|"
-    .. "  Eyes of the Beast|Tracking|  Beasts|  Humanoids|  Undead|  Hidden|  Elementals|  Demons|  Giants|  Dragonkin",
+    .. "  Eyes of the Beast|Tracking|  Beasts|  Humanoids|  Undead|  Hidden|  Elementals|  Demons|  Giants|  Dragonkin|Hearthstone",
     "a hunter's rows, the extras in their rings: " .. table.concat(labels, "|"))
   for _, key in ipairs(EXTRAS.HUNTER) do
     check(not S.rowFor(key).check:GetChecked(), key .. ": offered unticked")
@@ -496,7 +496,7 @@ do
   check(S.rowFor("dampen") and S.rowFor("amplify") and not S.rowFor("dampen").check:GetChecked(), "Dampen and Amplify offered")
   check(S.rowFor("dampen").label == "Dampen Magic" and S.rowFor("amplify").label == "Amplify Magic", "by their names")
   FakeGame.click(M, S.rowFor("amplify").check)
-  check(keysOf(M.ns.rpWheel.items(true)) == "talk,water,conjure,portal,teleport,intellect,slowfall,amplify,armor",
+  check(keysOf(M.ns.rpWheel.items(true)) == "talk,water,conjure,portal,teleport,intellect,slowfall,amplify,armor,hearthstone",
     "Amplify on the pie: " .. keysOf(M.ns.rpWheel.items(true)))
   local amp = R.find(rp.list(), "amplify")
   check(amp.action.spell == "Amplify Magic" and amp.action.on == "friend", "cast on your friend")

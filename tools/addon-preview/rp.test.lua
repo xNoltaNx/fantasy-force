@@ -77,9 +77,9 @@ local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 do
   local set = R.builtin(W)
   -- on the wheel as it comes (the extras, Dampen and Amplify Magic, off till ticked: their lines are checked below too;
-  -- Professions, every class's, one more)
+  -- Hearthstone and Professions, every class's, two more)
   local onWheel = R.onWheel(set, nil)
-  check(#onWheel >= 12 and #onWheel <= 20, "12 to 20 troll situations, not " .. #onWheel)
+  check(#onWheel >= 12 and #onWheel <= 21, "12 to 21 troll situations, not " .. #onWheel)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
@@ -169,8 +169,8 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 12,
-    "every race has lines: the shared eleven and Professions for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 13,
+    "every race has lines: the shared eleven, Hearthstone and Professions for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --

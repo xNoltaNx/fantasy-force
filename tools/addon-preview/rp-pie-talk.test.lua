@@ -153,7 +153,7 @@ check(T and T.on and T.fold and T.set and T.KIND, "the Talk part is there (RpPie
 do
   check(rp.charDB().rpTalk == nil and T.on(), "a fresh character: talk in one bubble, nothing kept")
   local main = W.items(true)
-  check(keysOf(main) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor", "a mage's pie: Talk, then the spells: " .. keysOf(main))
+  check(keysOf(main) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone", "a mage's pie: Talk, then the spells: " .. keysOf(main))
   local talk = main[1]
   check(talk.label == "Talk" and talk.talk, "the first slice is Talk")
   check(talk.texture == T.ICON and (T.ICON:find("Gossip", 1, true) or T.ICON:find("Chat", 1, true)) ~= nil,
@@ -161,7 +161,7 @@ do
   check(keysOf(talk.items) == TALK_MAGE, "Talk holds every line that only speaks, in order: " .. keysOf(talk.items))
   check(#talk.items == 12, "a mage has 12 to say: " .. #talk.items)
   -- the wheel (the icon's) the same
-  check(keysOf(W.items(false)) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor", "the wheel too: " .. keysOf(W.items(false)))
+  check(keysOf(W.items(false)) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone", "the wheel too: " .. keysOf(W.items(false)))
 end
 
 -- Every class: nothing lost, nothing twice; a situation with a spell or a fly-out on the pie, the rest in Talk. The
@@ -192,7 +192,7 @@ do
     for _, s in ipairs(crp.list()) do check(seen[s.key], class .. ": " .. s.key .. " lost") end
     -- every class's spells (18 Dec): Talk and the spells 9 at most, Professions (every class's, this character's own)
     -- the 10th, Sets the 11th (rp-voice.test.lua counts them)
-    check(#main <= 10, class .. ": a short pie: " .. keysOf(main))
+    check(#main <= 11, class .. ": a short pie: " .. keysOf(main))
     check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, class .. ": nothing of the game's touched")
   end
   check(most == 12, "the most a class has to say: 12 (" .. table.concat(counts, ", ") .. ")")
@@ -392,7 +392,7 @@ do
   local icon = W.icon
   FakeGame.click(Z, icon)
   tick(Z, 0.4)
-  check(W.shown() and keysOf(W.list) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor", "the icon's wheel: Talk and the spells: " .. keysOf(W.list))
+  check(W.shown() and keysOf(W.list) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone", "the icon's wheel: Talk and the spells: " .. keysOf(W.list))
   local talk = sliceFor(Z, "talk")
   mouse(Z, centre(Z, talk))
   FakeGame.mouseClick(Z)
@@ -500,13 +500,13 @@ do
   FakeGame.keyDown(E, "T")
   FakeGame.keyUp(E, "T")
   tick(E, 0.4)
-  check(keysOf(EW.list) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,sets", "open: Talk, the spells, Sets: " .. keysOf(EW.list))
+  check(keysOf(EW.list) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone,sets", "open: Talk, the spells, Sets: " .. keysOf(EW.list))
   FakeGame.click(E, box)
   check(Erp.charDB().rpTalk == false and not ET.on(), "off: kept for this character")
   tick(E, 0.4)
   check(EW.shown() and keysOf(EW.list) == "mage,hello,bye,thanks,water,conjure,portal,teleport,intellect,slowfall,armor,"
-    .. "group,fight,victory,grats,death,welcome,recruit,taunt,sets", "in place: the flat pie, as before: " .. keysOf(EW.list))
-  check(#slices(E) == 20, "every slice out: " .. #slices(E))
+    .. "group,fight,victory,grats,death,welcome,recruit,taunt,hearthstone,sets", "in place: the flat pie, as before: " .. keysOf(EW.list))
+  check(#slices(E) == 21, "every slice out: " .. #slices(E))
   local frames = #E.frames -- the flat pie's slices made once: switching back and forth makes no more
   -- flat: a flick toward Grats says it, as before
   EW.close(true)
@@ -529,12 +529,12 @@ do
   FakeGame.click(E, box)
   check(Erp.charDB().rpTalk == nil and ET.on(), "on again")
   tick(E, 0.4)
-  check(EW.shown() and keysOf(EW.list) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,sets", "in place: Talk again: " .. keysOf(EW.list))
+  check(EW.shown() and keysOf(EW.list) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone,sets", "in place: Talk again: " .. keysOf(EW.list))
   FakeGame.click(E, box)
   tick(E, 0.4)
   FakeGame.click(E, box)
   tick(E, 0.4)
-  check(ET.on() and keysOf(EW.list) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,sets", "off and on again in place")
+  check(ET.on() and keysOf(EW.list) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone,sets", "off and on again in place")
   check(#E.frames == frames, "no second pie made: " .. (#E.frames - frames) .. " frames")
   EW.close(true)
   tick(E, 0.3)

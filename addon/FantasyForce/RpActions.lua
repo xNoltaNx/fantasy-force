@@ -27,7 +27,7 @@ local rp, wheel, R, x = ns.rp, ns.rpWheel, ns.RpLines, ns.ffx
 local try, str, print_ = ns.try, ns.str, ns.print
 local num, newFrame = x.num, x.newFrame
 local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
-local floor = math.floor
+local floor, ceil = math.floor, math.ceil
 
 local A = { MACRO_PREFIX = "RP " }
 ns.rpActions = A
@@ -56,26 +56,52 @@ function A.known(spell)
   return name and spell or nil
 end
 
--- What a situation or fly-out spell casts: { spell, on }, or nil.
-function A.entry(s)
-  if type(s) ~= "table" then return nil end
-  if type(s.action) == "table" and s.action.spell then return s.action end
-  if s.spell then return s end
+-- Whether the character carries item id in their bags.
+function A.hasItem(id)
+  if type(id) ~= "number" or id <= 0 then return false end
+  local count = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  return type(count) == "function" and num(try(count, id), 0) > 0
+end
+
+-- Remaining cooldown text for item id ("42m" or "1:25"), or nil when ready.
+function A.itemCooldown(id)
+  if type(id) ~= "number" or id <= 0 then return nil end
+  local getCD = (type(C_Container) == "table" and C_Container.GetItemCooldown) or GetItemCooldown
+  if type(getCD) ~= "function" then return nil end
+  local start, dur = try(getCD, id)
+  start, dur = num(start, 0), num(dur, 0)
+  local t = num(try(GetTime), 0)
+  if start > 0 and dur > 0 and start + dur > t then
+    local rem = start + dur - t
+    if rem >= 120 then return ceil(rem / 60) .. "m" end
+    return R.restClock(rem)
+  end
   return nil
 end
 
--- A spell's name to show: a list's plainest (its last).
+-- What a situation or fly-out casts: { spell, on } or { item, name }, or nil.
+function A.entry(s)
+  if type(s) ~= "table" then return nil end
+  if type(s.action) == "table" and (s.action.spell or s.action.item) then return s.action end
+  if s.spell or s.item then return s end
+  return nil
+end
+
+-- A spell's or item's name to show: a list's plainest (its last).
 local function shown(e)
+  if e.item then return tostring(e.name or ("item:" .. tostring(e.item))) end
   local sp = e.spell
   return type(sp) == "table" and tostring(sp[#sp]) or tostring(sp)
 end
 A.spellName = shown
 
--- The macro line that casts it: on = "friend" your friendly target, else you; "enemy" your hostile target, none: no
--- cast. Nil when it casts nothing (no spell, or none learned).
+-- The macro line that casts or uses it: an item uses "/use item:<id>" when carried; a spell casts with on = "friend"
+-- your friendly target else you, "enemy" your hostile target. Nil when it casts nothing (unlearned or not carried).
 function A.castLine(s)
   local e = A.entry(s)
-  local spell = e and A.known(e.spell)
+  if not e then return nil end
+  if e.item then return A.hasItem(e.item) and ("/use item:" .. e.item) or nil end
+  local spell = A.known(e.spell)
   if not spell then return nil end
   if e.on == "friend" then return "/cast [@target,help,nodead][@player] " .. spell end
   if e.on == "enemy" then return "/cast [@target,harm,nodead] " .. spell end
@@ -102,10 +128,18 @@ function A.pickFor(s)
   return ok and pick or nil
 end
 
--- What it casts, for its tooltip.
+-- What it casts or uses, for its tooltip.
 function rp.castNote(s)
   local e = A.entry(s)
   if not e then return nil end
+  if e.item then
+    if not A.hasItem(e.item) then return shown(e) .. ": not in your bags." end
+    if inCombat() then return "Uses out of combat: in a fight it only speaks." end
+    local loc = str(try(GetBindLocation)):gsub("^%s+", ""):gsub("%s+$", "")
+    local base = loc ~= "" and ("Returns you to " .. loc .. ".") or ("Uses " .. shown(e) .. ".")
+    local cd = A.itemCooldown(e.item)
+    return cd and (base .. " (" .. cd .. " cooldown)") or base
+  end
   local spell = A.known(e.spell)
   if not spell then
     if s.spell or s.silent then return shown(e) .. ": not learned yet." end
@@ -363,7 +397,7 @@ function A.event(event)
       if o:IsShown() then o:Hide() end
       o.visual = nil
     end
-  elseif event == "SPELLS_CHANGED" then
+  elseif event == "SPELLS_CHANGED" or event == "BAG_UPDATE_DELAYED" then
     A.refreshMacros()
   elseif event == "PLAYER_REGEN_ENABLED" then
     if A.macrosDirty then A.refreshMacros() end
@@ -372,6 +406,6 @@ end
 
 local ev = newFrame("Frame")
 if ev then
-  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED", "BAG_UPDATE_DELAYED" }) do pcall(ev.RegisterEvent, ev, e) end
   ev:SetScript("OnEvent", function(_, event) pcall(A.event, event) end)
 end

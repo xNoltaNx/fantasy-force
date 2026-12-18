@@ -1234,6 +1234,12 @@ function FakeGame.newClient(o)
   end
   env.GetProfessionInfo = function(i) local p = o.profs and o.profs[i] if p then return p.name, 0, p.skill, p.max end end
   env.GetMoney = function() return o.money or 5000000 end
+  client.bindLocation = o.bindLocation
+  client.itemCooldowns = o.itemCooldowns or {}
+  env.GetBindLocation = function()
+    if client.bindLocation ~= nil then return client.bindLocation end
+    return o.faction == "Alliance" and "Stormwind City" or "Orgrimmar"
+  end
   env.C_Container = {
     GetContainerNumSlots = function(bag) local b = o.bags and o.bags[bag] return b and #b or 0 end,
     GetContainerItemInfo = function(bag, slot)
@@ -1241,7 +1247,13 @@ function FakeGame.newClient(o)
       if not s then return nil end
       return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id }
     end,
+    GetItemCooldown = function(id)
+      local cd = client.itemCooldowns and client.itemCooldowns[tonumber(id) or 0]
+      if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enable or 1 end
+      return 0, 0, 1
+    end,
   }
+  env.GetItemCooldown = env.C_Container.GetItemCooldown
   env.C_ChatInfo = {
     RegisterAddonMessagePrefix = function() return true end,
     SendAddonMessage = function(prefix, msg, chan)
@@ -1297,6 +1309,7 @@ function FakeGame.newClient(o)
     end,
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
+  env.GetItemCount = env.C_Item.GetItemCount
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
     PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
   env.TOOLTIP_DEFAULT_BACKGROUND_COLOR = { r = 0, g = 0, b = 0 }
@@ -1763,12 +1776,18 @@ function FakeGame.secureClick(client, f, button, down, byKey)
   end
 end
 
--- A cast: recorded in client.casts { spell, unit } when the character knows the spell; false when not. opts.onCast
--- (spell, unit), when given: what the cast does (a test's buff landing on its member).
+-- A cast: recorded in client.casts { spell, item, unit } when the character knows the spell (or carries the item for
+-- /use item:<id>); false when not. opts.onCast (spell, unit), when given: what the cast does (a test's buff landing).
 function FakeGame.cast(client, spell, unit)
-  if not client.env.GetSpellInfo(spell) then return false end
+  local itemId = type(spell) == "string" and tonumber(spell:match("^item:(%d+)$"))
+  if itemId then
+    local count = (client.env.C_Item and client.env.C_Item.GetItemCount) or client.env.GetItemCount
+    if not count or (count(itemId) or 0) <= 0 then return false end
+  elseif not client.env.GetSpellInfo(spell) then
+    return false
+  end
   client.casts = client.casts or {}
-  client.casts[#client.casts + 1] = { spell = spell, unit = unit }
+  client.casts[#client.casts + 1] = { spell = spell, item = itemId, unit = unit }
   if client.opts.onCast then client.opts.onCast(spell, unit) end
   return true
 end

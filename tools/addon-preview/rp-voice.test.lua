@@ -122,7 +122,7 @@ do
   local mine = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
   -- (the shared situations testy has no lines for are Jovial's: a voice never has an empty one)
   check(keys(mine) == "trick,hello,bye,thanks,brew,hop,poke,group,fight,victory,grats,death,welcome,recruit,taunt,"
-    .. "professions", "the class's first at the top, its others after Thanks, every class's (Professions) last: "
+    .. "hearthstone,professions", "the class's first at the top, its others after Thanks, every class's (Hearthstone, Professions) last: "
     .. keys(mine))
   local function sit(k) for _, s in ipairs(mine) do if s.key == k then return s end end end
   check(mine[2].label == "Hello" and mine[2].icon == R.ICONS.hello, "each with its label and picture")
@@ -145,7 +145,7 @@ do
   check(R.iconOf({ key = "x", icon = "..\\..\\Something" }) == R.ICON_DIR .. R.ICON_NONE, "never a path out of the icons")
   check(not mine[2].lines[1].mage, "a made line is plain: kind, text, anim")
   local other = V.build({ voice = "testy", race = "troll", strength = "light", class = "NOBODY" })
-  check(keys(other) == "hello,bye,thanks,group,fight,victory,grats,death,welcome,recruit,taunt,professions",
+  check(keys(other) == "hello,bye,thanks,group,fight,victory,grats,death,welcome,recruit,taunt,hearthstone,professions",
     "another class: only the shared ones and every class's: " .. keys(other))
   check(#other[1].lines == 2 and other[1].lines[2].text == "waves.", "and no line marked for another class")
   local fresh = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
@@ -160,8 +160,8 @@ do
   local function at(key) for i, s in ipairs(mage) do if s.key == key then return i, s end end end
   check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("conjure") == 6 and at("portal") == 7
     and at("teleport") == 8 and at("intellect") == 9 and at("slowfall") == 10 and at("dampen") == 11
-    and at("amplify") == 12 and at("armor") == 13 and at("professions") == 22 and #mage == 22,
-    "a mage's twenty-one, and Professions (every class's) last")
+    and at("amplify") == 12 and at("armor") == 13 and at("hearthstone") == 22 and at("professions") == 23 and #mage == 23,
+    "a mage's twenty-one, Hearthstone and Professions (every class's) last")
   check(select(2, at("dampen")).extra and select(2, at("amplify")).extra and not select(2, at("water")).extra,
     "Dampen and Amplify the extras")
   local _, portal = at("portal")
@@ -198,8 +198,8 @@ do
   end
   check(select(2, at("water")).action.spell == "Conjure Water", "Water casts Conjure Water")
   check(select(2, at("intellect")).action.on == "friend", "Intellect on a friend, else yourself")
-  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 12,
-    "a class with no set of its own has the shared eleven and Professions")
+  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 13,
+    "a class with no set of its own has the shared eleven, Hearthstone and Professions")
 end
 
 -- your own side (the brief, 18 Dec: "Portal and Teleport list your own faction's cities, never the other side's"): a
@@ -341,8 +341,8 @@ do
     local out = {}
     for _, s in ipairs(V.build({ voice = "grim", race = "plain", strength = "light", class = class, faction = faction })) do
       local mark = s.extra and "+" or ""
-      if s.known then
-        -- every class's, the character's own (Professions): rp-professions.test.lua
+      if s.known or (s.action and s.action.item) then
+        -- every class's (Hearthstone, Professions): rp-hearthstone.test.lua, rp-professions.test.lua
       elseif s.flyout then
         local keys = {}
         for _, f in ipairs(s.flyout) do keys[#keys + 1] = (f.extra and "+" or "") .. f.key end
@@ -416,7 +416,7 @@ do
           check(#s.flyout >= 2 and #s.flyout <= 5, class .. " " .. s.key .. ": a ring of 2 to 5 for the " .. side)
         elseif s.action then slices = slices + 1 end
       end
-      check(slices <= 11 and rings <= G.MAX, class .. ": " .. slices .. " slices, " .. rings .. " rings")
+      check(slices <= 12 and rings <= G.MAX, class .. ": " .. slices .. " slices, " .. rings .. " rings")
     end
   end
 end
@@ -442,7 +442,10 @@ do
           end
         end
         linesOk(s.lines, s.key)
-        if s.action then check(spellOk(s.action.spell), class .. " " .. s.key .. "'s spell") end
+        if s.action then
+          check((s.action.spell and spellOk(s.action.spell)) or (type(s.action.item) == "number" and s.action.item > 0),
+            class .. " " .. s.key .. "'s spell or item")
+        end
         if s.flyout then
           -- 2 to 5 as it comes; with every extra ticked, 8 at most (the hunter's Tracking)
           local base = 0
@@ -657,7 +660,7 @@ do
     for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
       for _, strength in ipairs({ "light", "thick" }) do
         local set = V.build({ voice = voice.key, race = race, strength = strength, class = "MAGE", raceName = "Night Elf" })
-        check(#set == 22, voice.name .. " has every situation for a " .. race .. " mage, its two extras and Professions "
+        check(#set == 23, voice.name .. " has every situation for a " .. race .. " mage, its two extras, Hearthstone and Professions "
           .. "too: " .. #set)
         for _, sit in ipairs(set) do
           local all, named = {}, 0

@@ -1003,6 +1003,33 @@ const SPELLS_PROF = MAGE_SPELLS + FOUR_PROFS + `
   P.hover(S.rowFor("professions").check, true)
   P.crop({ S.frame }, 8, 0, 330)
 `;
+// Hearthstone (every class's): the T pie tapped open with Hearthstone hovered (its rune icon and bind-location tooltip)
+const HS_PIE = PIE + FOUR_PROFS + `
+  local cx, cy = ${PIE_CX}, ${PIE_CY}
+  client.bindLocation = "Orgrimmar"
+  P.cursor(cx, client.screenH - cy)
+  Fake.keyDown(client, "Q")
+  P.step(1 / 60)
+  Fake.keyUp(client, "Q")
+  for _ = 1, 30 do P.step(1 / 60) end
+  P.keyCap:Hide()
+  local b = P.slice("hearthstone")
+  b._scripts.OnEnter(b)
+  for _ = 1, 12 do P.step(1 / 60) end
+  local x, y = b:GetCenter()
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6
+  local box = client.env.CreateFrame("Frame", nil, UI)
+  box:SetPoint("CENTER", UI, "BOTTOMLEFT", cx, cy)
+  box:SetSize(W.frame.radius * 2 + 120, W.frame.radius * 2 + 30)
+  P.crop({ box, b.plate }, 12, 310)
+`;
+// the Wheel spells panel with Hearthstone's tick (and Professions below it), the mouse on Hearthstone
+const SPELLS_HS = MAGE_SPELLS + FOUR_PROFS + `
+  panel.frame:Hide()
+  S.toggle(nil)
+  P.hover(S.rowFor("hearthstone").check, true)
+  P.crop({ S.frame }, 14, 330)
+`;
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -1100,4 +1127,7 @@ export const SCENES = {
   // Professions (every class's): the pie with its bubble open on four professions; the Wheel spells list with its tick
   'rp-professions': ['/ff bank', PROF_PIE, 'P.rpCrop'],
   'rp-spells-professions': ['/ff options', SPELLS_PROF, 'P.rpCrop'],
+  // Hearthstone (every class's): the T pie with Hearthstone hovered & tooltip; Wheel spells with Hearthstone's tick
+  'rp-hearthstone': ['/ff bank', HS_PIE, 'P.rpCrop'],
+  'rp-spells-hearthstone': ['/ff options', SPELLS_HS, 'P.rpCrop'],
 };
