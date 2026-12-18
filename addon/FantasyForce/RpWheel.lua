@@ -807,7 +807,8 @@ function wheel.tip(b)
 end
 
 -- While a button's tooltip is up with a rest in it: drawn again as its clock changes, once a second (and its rest
--- line gone once it's over). Looked at TIP_TICK apart, not every frame.
+-- line gone once it's over); and as what it casts changes (a long buff's: who needs it now, RpBuffs.lua). Looked at
+-- TIP_TICK apart, not every frame.
 wheel.TIP_TICK = 0.25
 function wheel.tickTip(dt)
   local b, tt = wheel.tipped, GameTooltip
@@ -819,7 +820,7 @@ function wheel.tickTip(dt)
     wheel.tipped = nil
     return
   end
-  if wheel.restClock(b.sit) ~= wheel.tipClock then wheel.tip(b) end
+  if wheel.restClock(b.sit) ~= wheel.tipClock or rp.castNote(b.sit) ~= wheel.tipNote then wheel.tip(b) end
 end
 
 -- A rest's clock for s's tooltip ("3:12"), while its line rests (rp.restLeft); nil when it doesn't.
@@ -831,11 +832,12 @@ end
 -- A situation's (or a fly-out spell's) tooltip text: its name, its first line, what it casts, how long its line rests
 -- (counting down while it's up: wheel.step), what each click does.
 function wheel.tipLines(tt, s)
-  wheel.tipClock = nil
+  wheel.tipClock, wheel.tipNote = nil, nil
   if s.tip then return s.tip(tt, s) end -- a slice of its own (the pie's Sets)
   try(tt.SetText, tt, s.label)
   if s.lines and s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
   local cast = rp.castNote(s)
+  wheel.tipNote = cast
   if cast then try(tt.AddLine, tt, cast, 0.5, 0.85, 1, true) end
   local clock = wheel.restClock(s)
   wheel.tipClock = clock
