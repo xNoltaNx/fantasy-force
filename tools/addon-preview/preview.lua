@@ -309,6 +309,8 @@ function P.snapshot()
               rn.sp = r._spacing
               if r._wrap == false then rn.nw = true end
               if r._w then rn.fw = true end
+              -- its letters writing in (SetAlphaGradient): whole before start, fading over the next len
+              if r._gradient then rn.ag = { r._gradient.start, r._gradient.len } end
             else
               if type(r._texture) == "string" or type(r._texture) == "number" then rn.tex = r._texture end
               rn.col = color(r._colorTex)

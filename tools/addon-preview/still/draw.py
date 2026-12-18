@@ -328,6 +328,8 @@ def draw_text(n):
     alpha = n.get("a", 1) * (n["c"][3] if n.get("c") and len(n["c"]) > 3 else 1)
     font = file_font(n.get("ff"), int(round(size * S))) or pil_font(chat, int(round(size * S)))
     asc, desc = font.getmetrics()
+    # its letters writing in (SetAlphaGradient, ag = [start, len]): whole before start, fading out over the next len
+    ag, k = n.get("ag"), 0
     for lx, ly, lw, ln in placed:
         im = layer((int((lw + 8) * S), int((lh + 8) * S)))
         d = ImageDraw.Draw(im)
@@ -343,8 +345,13 @@ def draw_text(n):
                     im.alpha_composite(t, (int(x), max(0, int(base_y - gw * S * 0.85))))
                 x += gw * S
                 continue
-            d.text((x + S, base_y + S), ch, font=font, fill=(0, 0, 0, 255), anchor="ls")
-            d.text((x, base_y), ch, font=font, fill=rgb + (255,), anchor="ls")
+            ca = 255
+            if ag:
+                ca = 255 if k < ag[0] else int(255 * max(0.0, 1.0 - (k - ag[0] + 1) / max(ag[1], 1e-6)))
+            k += 1
+            if ca > 0:
+                d.text((x + S, base_y + S), ch, font=font, fill=(0, 0, 0, ca), anchor="ls")
+                d.text((x, base_y), ch, font=font, fill=rgb + (ca,), anchor="ls")
             x += cw(ch) * S
         paste(im, ox, oy, alpha)
 
