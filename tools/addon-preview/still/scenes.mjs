@@ -571,6 +571,40 @@ const RP_SND_FRAME = `
   first("wheel", W.shown() and W.slices[1] and W.slices[1]:IsVisible())
   _G.SCENE_EVENTS = table.concat(events, "\\n")
 `;
+// The wizard's last two answers and its result, with sound, at 60 frames a second (each frame as RP_SND_FRAME: the
+// sounds started on it and what first drew on it kept for laying its audio): on the third question after Call the
+// spirits and Share the meal, the mouse picks My faith; the voice so far writes in with its quill along the fourth's
+// foot; Stand firm; the result: its banner unrolls with the choir and Spiritual lands on it; its five lines by their
+// buttons; the mouse comes to rest by them.
+const RP_RES_FPS = 60;
+const RP_RES_SETUP = RP + `
+  local Wz = client.ns.rpWizard
+  local function settle() for _ = 1, 300 do P.update(1 / 60) end end
+  local function at(f, dy) local x, y = f:GetCenter() return x, y + (dy or 0) end
+  rp.openWizard()
+  settle()
+  Wz.answer(4) settle() -- Call the spirits
+  Wz.answer(2) settle() -- Share the meal
+  local card = {}
+  for i = 1, 4 do card[i] = { at(Wz.cards[i], 30) } end
+  client.env.GameTooltip:Hide()
+  P.crop({ Wz.frame }, 34)
+  local l, b = Wz.frame:GetRect()
+  local rx, ry = l + 560, b + 250 -- by the result's lines, over no button
+  local c3, c4 = card[1], card[2] -- My faith, then Stand firm
+  P.clip = { hover = nil, fps = ${RP_RES_FPS}, heard = #client.soundFiles, seen = {}, keys = {
+    { 0, l + 400, b + 40 }, { 0.3, l + 400, b + 40 }, { 0.9, c3[1], c3[2] }, { 1.3, c3[1], c3[2] },
+    { 3.0, c3[1], c3[2] }, { 3.5, c4[1], c4[2] }, { 3.9, c4[1], c4[2] }, { 5.2, c4[1], c4[2] }, { 6.0, rx, ry }, { 9.0, rx, ry } },
+    presses = { { 1.2, "down" }, { 1.25, "up" }, { 3.8, "down" }, { 3.85, "up" } } }
+`;
+// The welcome's banner and its two lines as one of the names and lines offered (17 Dec): t, its title; s, its plain
+// subtitle; a and b, its lines (NAME: your name).
+const rpWelOption = (t, s, a, b) => RP_WEL + `
+  local me = client.env.UnitName("player")
+  local w = Wz.welcome
+  w.banner.name:SetText("${t}") w.banner.sub:SetText("${s}")
+  w.line1:SetText((("${a}"):gsub("NAME", me))) w.line2:SetText((("${b}"):gsub("NAME", me)))
+`;
 // The RP pie (RpPie.lua): the pie key (Q here) held opens the wheel at the mouse. Its scenes keep their own clock
 // (GetTime, P.clock), so a tap is a tap however long a frame takes to draw. The pictures don't draw the preview's chat
 // log, so the lines said show in a stand-in of the game's chat window where it sits; the key and what's happening are
@@ -884,6 +918,11 @@ export const SCENES = {
   'rp-welcome-hover': ['/ff bank', rpWelHover('grim'), 'P.rpCrop'],
   'rp-welcome-clip': ['/ff bank', RP_WEL_CLIP_SETUP, 'P.rpCrop', { frames: Math.round(6.6 * RP_WEL_FPS), each: RP_WEL_CLIP_FRAME }],
   'rp-wizard-sound-clip': ['/ff bank', RP_SND_SETUP, 'P.rpCrop', { frames: Math.round(18.6 * RP_SND_FPS), each: RP_SND_FRAME }],
+  'rp-result-clip': ['/ff bank', RP_RES_SETUP, 'P.rpCrop', { frames: Math.round(9 * RP_RES_FPS), each: RP_SND_FRAME }],
+  'rp-welcome-b': ['/ff bank', rpWelOption("The Storyteller's Fire", 'RP Character Setup',
+    'Four quick questions, and your RP wheel speaks like NAME.', ''), 'P.rpCrop'],
+  'rp-welcome-c': ['/ff bank', rpWelOption('Find Your Voice', 'Roleplay Profile', 'Answer four questions.',
+    'Then one press of your wheel says something only NAME would.'), 'P.rpCrop'],
   'rp-path-1': ['/ff bank', RP_PATH + 'P.at(W.icon, 4, 4)', 'P.rpCrop'],
   'rp-path-2': ['/ff bank', RP_PATH_2, 'P.rpCrop'],
   'rp-path-3': ['/ff bank', RP_PATH_3, 'P.rpCrop'],

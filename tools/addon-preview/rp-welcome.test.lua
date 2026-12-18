@@ -74,7 +74,23 @@ do
   check(not Z.ns.rpWheel.shown(), "and not the wheel")
   check(Wz.screen == "welcome", "on its welcome, before any question: " .. tostring(Wz.screen))
   local w = Wz.welcome
-  check(Wz.view.header._text == "Welcome", "the header plate says Welcome: " .. tostring(Wz.view.header._text))
+  -- a banner across its top (the Director, 17 Dec: "a banner that clearly shows it's the RP character wizard"), in
+  -- place of the header plate: the wizard's name big, and under it, plainly, that this is your roleplay character
+  check(w.banner and shown(w.banner) and w.banner.name._text == "Fireside Tales", "the wizard's name on its banner: " ..
+    tostring(w.banner and w.banner.name._text))
+  check(w.banner.sub._text == "Roleplay Character", "and plainly what it is: " .. tostring(w.banner.sub._text))
+  check(not shown(Wz.view.header) and not shown(Wz.view.plate), "the banner in place of the header plate")
+  for _, t in ipairs(w.banner.cloth) do
+    check(t._texture == "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Banner", "character creation's own banner")
+  end
+  -- it unrolls as the welcome opens, and its name lands before yours comes: one big word at a time
+  local titled, named
+  for k = 1, 90 do
+    FakeGame.update(Z, 1 / 60)
+    if not titled and w.banner.name:GetAlpha() > 0 then titled = k / 60 end
+    if not named and w.nameF:GetAlpha() > 0 then named = k / 60 end
+  end
+  check(titled and named and titled < named, "the title lands before your name comes: " .. tostring(titled) .. ", " .. tostring(named))
   for i, c in ipairs(Wz.cards) do check(not shown(c), "no question's card yet: " .. i) end
   check(not shown(Wz.title), "no question's title yet")
   tick(Z, 5)
@@ -85,6 +101,7 @@ do
   press(Z, w.go)
   check(reach(Z, Wz, 1),"the red button goes on to the first question: " .. tostring(Wz.screen))
   check(Wz.title._text == Wz.QUESTIONS[1].title and Wz.view.header._text == "Your Voice", "question 1, under Your Voice")
+  check(shown(Wz.view.header) and shown(Wz.view.plate) and not shown(w.banner), "the header plate back, the banner gone")
   for i, c in ipairs(Wz.cards) do check(shown(c), "card " .. i .. " shows") end
   check(not shown(w.scene) and not shown(w.go), "the welcome gone")
   f:Hide()
@@ -184,13 +201,15 @@ do
 end
 
 -- ------------------------------------------------------- what the game knows --
--- Your name and race are the game's (UnitName, UnitRace), never asked: the greeting, the crest, the race's words.
+-- Your name and race are the game's (UnitName, UnitRace), never asked: the greeting, the crest, and what it's for in
+-- warm, plain words with your name in them (the Director, 17 Dec, of the line before: "this line needs work it's robot
+-- speak"): no colons, no race's words.
 do
-  for _, t in ipairs({ { "Mooka Hornhoof", { "Tauren", "Tauren" }, "a Tauren's words", { 0, 1 } },
-    { "Grukka Stonefist", { "Orc", "Orc" }, "an Orc's words", { 3, 1 } },
-    { "Sylas Mournwick", { "Undead", "Scourge" }, "the Forsaken's words", { 1, 1 } },
-    { "Zephyra Windborne", { "Skyborne", "Skyborne" }, "the Skyborne's words", nil },
-    { "Brightly Human", { "Human", "Human" }, nil, { 0, 0 } } }) do
+  for _, t in ipairs({ { "Mooka Hornhoof", { "Tauren", "Tauren" }, { 0, 1 } },
+    { "Grukka Stonefist", { "Orc", "Orc" }, { 3, 1 } },
+    { "Sylas Mournwick", { "Undead", "Scourge" }, { 1, 1 } },
+    { "Zephyra Windborne", { "Skyborne", "Skyborne" }, nil },
+    { "Brightly Human", { "Human", "Human" }, { 0, 0 } } }) do
     local c = mk(t[1], t[2])
     local Wz = c.ns.rpWizard
     slash(c, "/rp")
@@ -198,18 +217,16 @@ do
     tick(c, 4)
     local w = Wz.welcome
     check(w.name._text == t[1], "greeted by name: " .. tostring(w.name._text))
-    local l1 = plain(w.line1._text)
-    if t[3] then
-      check(l1:find(t[3], 1, true), t[2][1] .. ": in " .. t[3] .. ": " .. l1)
-    else
-      check(not l1:find("words", 1, true), t[2][1] .. ": no race's words for a race without its own: " .. l1)
+    local l1, l2 = plain(w.line1._text), plain(w.line2._text)
+    check(l1 == "Answer four questions by the fire.", "what the questions are: " .. l1)
+    check(l2 == "Then every press of your RP wheel speaks in " .. t[1] .. "'s voice.", "and what they're for: " .. l2)
+    for _, l in ipairs({ l1, l2 }) do
+      check(not l:find(":", 1, true) and not l:find("words", 1, true), "plain, no colons, no race's words: " .. l)
     end
-    check(l1:find("wheel", 1, true) and l1:find("voice", 1, true), "what RP lines does: " .. l1)
-    check(plain(w.line2._text) == "Four questions find that voice.", "and what the questions are for: " .. plain(w.line2._text))
-    if t[4] then
+    if t[3] then
       local tc = w.crest.face._texCoord
       check(shown(w.crest) and w.crest.face._texture:find("CHARACTERCREATE%-RACESROUND"), t[2][1] .. ": the race's crest")
-      check(math.abs(tc[1] - t[4][1] * 0.125) < 1e-6 and math.abs(tc[3] - t[4][2] * 0.25) < 1e-6, t[2][1] .. ": its own face on the sheet")
+      check(math.abs(tc[1] - t[3][1] * 0.125) < 1e-6 and math.abs(tc[3] - t[3][2] * 0.25) < 1e-6, t[2][1] .. ": its own face on the sheet")
     else
       check(not shown(w.crest), t[2][1] .. ": no crest on the sheet, none shown")
     end

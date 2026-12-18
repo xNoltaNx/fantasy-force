@@ -1,8 +1,9 @@
--- FantasyForce RP lines, the voice wizard: four questions of four tall picture cards, then your voice: its name big
--- by its portrait, two of its lines as they'd be spoken, the accent's Light or Thick, Keep, Try again and every voice
--- in a row. Your race is the game's (UnitRace): never asked. Headings of one to three words: the pictures do the
--- asking, and you hear the voice as you pick: a card under the mouse says a line in the voice it leans to most, and
--- after each answer a line in the voice leading so far shows along the foot (real lines, in your race's words).
+-- FantasyForce RP lines, the voice wizard: four questions of four tall picture cards, then your voice: its name on a
+-- banner by its portrait, five of its lines as they'd be spoken, each by the RP wheel's button that says it, the
+-- accent's Light or Thick, Keep, Try again and every voice in a row. Your race is the game's (UnitRace): never asked.
+-- Headings of one to three words: the pictures do the asking, and you hear the voice as you pick: a card under the
+-- mouse says a line in the voice it leans to most, and after each answer a line in the voice leading so far writes
+-- itself in along the foot as its quill is heard (real lines, in your race's words).
 --
 -- Until a character keeps a voice (FantasyForceCharDB.rpVoice), pressing the RP icon opens the wizard on a welcome
 -- before the questions (the welcome, below) every time; the editor's Voice button and /rp voice go straight to the
@@ -11,8 +12,9 @@
 -- their lines and the race words are RpVoices.lua's.
 --
 -- It wears the game's own frames (the Director's pick, 17 Dec, over a frameless cinematic look): a gold-edged stone
--- window under a header plate, framed cards on plaques, a card's line in the game's chat bubble, the result's lines on
--- parchment, the glue screens' red button for Keep, the voices in action-button slots. Everything eases (about half a
+-- window under a header plate (the welcome under its banner), framed cards on plaques, a card's line in the game's chat
+-- bubble, character creation's cloth banners, the result's lines on parchment, the glue screens' red button for Keep,
+-- the voices in action-button slots. Everything eases (about half a
 -- second; a hover faster) by one OnUpdate on the window, which turns itself off once nothing is moving: an open wizard
 -- at rest redraws nothing, but for the welcome, whose embers and button glow live while it's open. The game's own
 -- textures are named in GAME; each is in WoW Forever's client.
@@ -770,11 +772,13 @@ end
 
 -- ------------------------------------------------------------- the welcome --
 -- The welcome, before any question (until a voice is kept; the Director, 17 Dec: "an exciting jumping off point to
--- picking your character with nice art and animation"): a painting of a Horde gathering place (the Crossroads at dusk,
--- travellers round its fire: Media/RpWelcome) in a gold edge; your name and race crest (the game's, never asked); the
--- seven voices in action-button slots on its ground, each saying a line in its voice under the mouse; what RP lines
--- does, in two lines; the glue screens' red button into the first question, and a quiet Later.
--- It opens like a moment (WELCOME's times, in seconds from the open): the painting fades in as it drifts into place
+-- picking your character with nice art and animation"): the wizard's name on a banner across the top (WELCOME_TITLE);
+-- a painting of a Horde gathering place (the Crossroads at dusk, travellers round its fire: Media/RpWelcome) in a gold
+-- edge; your name and race crest (the game's, never asked); the seven voices in action-button slots on its ground, each
+-- saying a line in its voice under the mouse; what the questions are for, in two plain lines; the glue screens' red
+-- button into the first question, and a quiet Later.
+-- It opens like a moment (WELCOME's times, in seconds from the open): its banner unrolls with the book's opening, its
+-- name landing before yours comes; the painting fades in as it drifts into place
 -- and embers start rising off its fire; the crest arrives with the cooldown flare, then your name; the voices flip
 -- into their slots one by one, each landing with a glint; then the words and the button. While it's open the embers
 -- rise, the fire's light flickers and the button's glow breathes: the window's one OnUpdate, on a fixed set of
@@ -790,17 +794,21 @@ local WEL = {
   crest = 54, embers = 12, motes = 6,
   sceneT = 1.2, driftT = 3.4, embersAt = 0.5, crestAt = 0.7, crestT = 0.5, nameAt = 0.8, facesAt = 1.0, faceSpread = 0.11,
   flipT = 0.34, linesAt = 1.85, goAt = 2.1, laterAt = 2.25, breathT = 2.6,
+  -- its banner across the top, hung from the window's edge over the painting's sky: unrolling with the book's opening,
+  -- its title landing before your name comes
+  banner = { w = 380, h = 104, y = 8, dye = { 0.72, 0.17, 0.12 } }, bannerAt = 0.05, bannerT = 0.45,
 }
 Wz.WELCOME = WEL
+-- The wizard's name on the welcome's banner, and plainly what it is (the Director, 17 Dec: "a banner that clearly
+-- shows it's the RP character wizard (find a good name)"): the painting is travellers round the Crossroads' fire.
+Wz.WELCOME_TITLE = { "Fireside Tales", "Roleplay Character" }
 
--- your race's words, for the welcome's first line (a race key, RpVoices')
-local RACE_WORDS = { troll = "a Troll's", orc = "an Orc's", tauren = "a Tauren's", undead = "the Forsaken's", skyborne = "the Skyborne's" }
-
--- What the welcome says, for race: what RP lines does, and what the questions are for.
-function Wz.welcomeLines(race)
-  local words = RACE_WORDS[str(race)]
-  local what = "One press on the wheel, and you speak in character: a line in your own voice"
-  return what .. (words and (", in " .. words .. " words.") or "."), "Four questions find that voice."
+-- What the welcome says, for your name: what the questions are, and what they're for, in a game's warm, plain words
+-- (the Director, 17 Dec, of the line before: "this line needs work it's robot speak").
+function Wz.welcomeLines(name)
+  name = str(name)
+  return "Answer four questions by the fire.",
+    "Then every press of your RP wheel speaks in " .. (name ~= "" and (name .. "'s") or "your own") .. " voice."
 end
 
 -- the welcome's own dice, the same every open (a clip or a test sees what the game shows)
@@ -835,6 +843,16 @@ local function buildWelcome(view)
     view.moving[#view.moving + 1] = f
     return f
   end
+
+  -- the wizard's name on its banner, across the top in place of the header plate, Horde red
+  local bn = WEL.banner
+  w.banner = banner(page, bn.w, bn.h, 30, 13)
+  try(w.banner.SetFrameLevel, w.banner, lvl + 14)
+  w.banner.dye(bn.dye)
+  w.banner.name:SetText(Wz.WELCOME_TITLE[1])
+  w.banner.sub:SetText(Wz.WELCOME_TITLE[2])
+  own(w.banner, "TOP", 0, bn.y, WEL.bannerAt)
+  w.banner.easeT = WEL.bannerT
 
   -- the stage: the painting in a gold edge, darker at its foot; the fire's light, the embers and the motes over it
   local st = newFrame("Frame", nil, page)
@@ -1041,7 +1059,7 @@ function Wz.drawWelcome()
   seed = 20261217
   local name = str(try(UnitName, "player"))
   w.name:SetText(name)
-  local l1, l2 = Wz.welcomeLines(Wz.race)
+  local l1, l2 = Wz.welcomeLines(name)
   w.line1:SetText(l1)
   w.line2:SetText(l2)
   -- the crest and the name, centred together
@@ -1115,6 +1133,7 @@ local function build(view)
   plate:SetTexCoord(0.2305, 0.7656, 0.0156, 0.6094)
   plate:SetSize(250, 70)
   plate:SetPoint("TOP", page, "TOP", 0, 26)
+  view.plate = plate
   view.header = text(view.edge, 16, "OVERLAY")
   try(view.header.SetDrawLayer, view.header, "OVERLAY", 7)
   view.header:SetPoint("CENTER", plate, "CENTER", 0, 0)
@@ -1326,7 +1345,9 @@ function Wz.go(screen)
   showAll(res, result)
   showAll(r.voices, result)
   showAll(view.welcome.all, welcome)
-  view.header:SetText(welcome and "Welcome" or "Your Voice")
+  -- the header plate, but on the welcome: its banner is there instead
+  view.header:SetText("Your Voice")
+  if welcome then view.plate:Hide() view.header:Hide() else view.plate:Show() view.header:Show() end
   hideTooltip()
   local so = view.soFar
   if q and screen > 1 and Wz.soFar then
