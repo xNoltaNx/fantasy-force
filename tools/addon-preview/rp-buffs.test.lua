@@ -95,19 +95,21 @@ end
 
 local CX, CY = 720, 430
 -- The pie key (T) held, a flick toward key's slice, let go: what the release did.
+-- (A fast flick: the release reads only the direction, so the pie needn't have fanned out.)
 local function flick(c, key)
   FakeGame.moveCursor(c, CX, CY)
   FakeGame.keyDown(c, "T")
-  tick(c, 0.3)
+  tick(c, 2 / 60)
   local b = sliceFor(c, key)
   local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
   FakeGame.moveCursor(c, CX + b.spot.x / r * 120, CY + b.spot.y / r * 120)
-  tick(c, 0.1)
+  tick(c, 1 / 60)
   local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
   FakeGame.keyUp(c, "T")
   local got = { cast = #(c.casts or {}) > casts and lastCast(c) or nil, said = #(c.said or {}) > said, chat = chat }
   c.ns.rpWheel.close(true)
   tick(c, 0.3)
+  run(0.4) -- the time a player takes between presses
   return got
 end
 -- Who this press of the pie's key slice cast on (nil: no cast), and what the release did.
@@ -565,6 +567,27 @@ do
     for _, a in ipairs(spec.auras or {}) do if a == name then has = true end end
     check(spec.dead or has, name .. " counts as having it")
   end
+end
+
+-- ------------------------------------------------------- an older aura call --
+-- A client without C_UnitAuras reads the buffs with UnitAura, the same.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST", auras = { ["Arcane Brilliance"] = 1700 } },
+    { name = "Thrall", class = "SHAMAN" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  Z.env.C_UnitAuras = nil
+  Z.env.UnitAura = function(unit, i, filter)
+    local m = Z.unit(unit)
+    if not (m and m.auras) or (filter and not filter:find("HELPFUL", 1, true)) then return nil end
+    local names = {}
+    for n in pairs(m.auras) do names[#names + 1] = n end
+    table.sort(names)
+    local n = names[i]
+    if not n then return nil end
+    return n, 136096, 0, nil, 1800, now + m.auras[n]
+  end
+  local who = buffed(Z, "intellect")
+  check(who == "Thrall", "UnitAura says Sylvi has Brilliance: Thrall: " .. tostring(who))
 end
 
 -- --------------------------------------------------------- the Greater Blessings --

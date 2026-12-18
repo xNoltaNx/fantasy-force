@@ -73,15 +73,22 @@ function B.carries(ids)
   return false
 end
 
--- A unit's buffs: { [name] = when it ends (GetTime's; huge: never) }.
+-- A unit's buffs: { [name] = when it ends (GetTime's; huge: never) }. The game's C_UnitAuras, else UnitAura.
 function B.auras(unit)
   local out = {}
-  local U = type(C_UnitAuras) == "table" and C_UnitAuras or nil
+  local byIndex = type(C_UnitAuras) == "table" and C_UnitAuras.GetAuraDataByIndex or nil
   for i = 1, 40 do
-    local d = U and try(U.GetAuraDataByIndex, unit, i, "HELPFUL")
-    if type(d) ~= "table" or not d.name then break end
-    local ends = num(d.expirationTime, 0)
-    out[d.name] = ends > 0 and ends or huge
+    local name, ends
+    if byIndex then
+      local d = try(byIndex, unit, i, "HELPFUL")
+      if type(d) == "table" then name, ends = d.name, d.expirationTime end
+    else
+      local n, _, _, _, _, e = try(UnitAura, unit, i, "HELPFUL")
+      name, ends = n, e
+    end
+    if type(name) ~= "string" then break end
+    ends = num(ends, 0)
+    out[name] = ends > 0 and ends or huge
   end
   return out
 end
