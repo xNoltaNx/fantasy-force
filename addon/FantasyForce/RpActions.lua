@@ -16,6 +16,10 @@
 -- before, picked up to drop on a bar. A key on it runs the macro: the cast and the line from the one key, Shift and Alt
 -- read as they're held. Macros, not "/click" of our buttons: a bound /click misses on clients that run keys on the way
 -- down, and a macro casts without any button of ours.
+--
+-- Smart buffs: a long buff or a resurrection (RpClasses' C.BUFFS) goes on whoever needs it, set on the button just
+-- before the click (its PreClick: A.castNow, RpBuffs.lua's pick), out of combat. An action bar's macro and a fight
+-- keep the cast as above (castLine).
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.RpLines or not ns.ff or not ns.ffx then return end

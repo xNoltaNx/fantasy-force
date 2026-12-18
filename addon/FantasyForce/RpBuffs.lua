@@ -1,21 +1,32 @@
 -- FantasyForce RP lines, smart buffs: a long buff on the pie or the wheel (RpClasses' C.BUFFS: Arcane Intellect,
 -- Fortitude, Mark of the Wild, the Blessings ...) goes on whoever needs it, picked at the moment of the click, out of
--- combat: your friendly target if it needs it, else you, else the group (your party, then the raid).
+-- combat: your friendly target if it needs it, else you, else the group (your party; in a raid your own group, then
+-- the rest). Whoever is alive, connected, visible and in range, missing it (any rank, its group version too), and of
+-- a class that takes it (Arcane Intellect and Divine Spirit only mana users, Wisdom mana users and Might the others).
+-- No pets, never an enemy. One press buffs one; one tried a moment ago who still lacks it is passed by for SKIP
+-- seconds. Everyone has it: the one with least left, under REFRESH; else nothing and one line on why. Knowing the
+-- group version, carrying its reagent, and GROUP_AT or more of a party needing it: the group version on one of them.
+-- A resurrection goes on whoever's dead the same way.
 --
 -- One part the pie's release (RpPie.lua), the wheel's secure buttons (RpActions.lua) and the rings (RpPieRing.lua) all
 -- ask: B.pick(entry) says what this press casts, on whom, and why nothing when nobody needs it. Only the game's own
--- reads (auras, range, class); the cast itself is our own secure button's macro, set just before the click.
+-- reads (auras, range, class); the cast itself is our own secure button's macro, set just before the click. In a
+-- fight nothing secure may change, so there it casts as it always did (RpActions' castLine).
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpActions or not ns.RpClasses or not ns.ffx then return end
-local rp, A, C = ns.rp, ns.rpActions, ns.RpClasses
+local A, C = ns.rpActions, ns.RpClasses
 local try, str = ns.try, ns.str
 local num = ns.ffx.num
-local type, ipairs, pairs = type, ipairs, pairs
+local type, ipairs = type, ipairs
 local huge = math.huge
 
-local B = {}
+-- REFRESH: with everyone buffed, the one with least left gets it again under this (seconds). SKIP: one tried this
+-- long ago (seconds) who still lacks it (out of sight, out of range) is passed by. GROUP_AT: this many in one party
+-- needing it (of one class, for the Greater Blessings) takes the group version.
+local B = { REFRESH = 300, SKIP = 5, GROUP_AT = 3 }
 ns.rpBuffs = B
+B.triedAt = {} -- when each was last tried, by spell and name: this session only
 
 -- Who uses mana, by class (a druid in bear form still does).
 B.MANA = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, PALADIN = true, SHAMAN = true, HUNTER = true }
@@ -157,14 +168,7 @@ function B.fits(spec, r)
   return true
 end
 
--- ------------------------------------------------------------------ the pick --
-
--- REFRESH: with everyone buffed, the one with least left gets it again under this (seconds). SKIP: one tried this
--- long ago (seconds) who still lacks it (out of sight, out of range) is passed by.
-B.REFRESH, B.SKIP = 300, 5
-B.triedAt = {} -- when each was last tried, by spell and name: this session only
-
--- --------------------------------------------------------------- tried --
+-- ------------------------------------------------------------------- tried --
 
 -- Whether the spell can go now: not cast while another is (UnitCastingInfo), nor on its cooldown (the global one).
 function B.ready(spell)
@@ -190,6 +194,8 @@ function B.skipped(spell, r)
   return t ~= nil and now() - t < B.SKIP
 end
 
+-- ------------------------------------------------------------------ the pick --
+
 -- Those it may go on, in order, once each: { r ... } (B.read's) whose class takes it, in reach; and whether any who
 -- need it are out of reach.
 function B.candidates(spec, spell)
@@ -207,9 +213,6 @@ function B.candidates(spec, spell)
   end
   return out, away
 end
-
--- GROUP_AT: this many in one party needing it (of one class, for the Greater Blessings) takes the group version.
-B.GROUP_AT = 3
 
 -- The group version for r, when it's known, its reagent carried and GROUP_AT or more in r's party (or of r's class)
 -- among list need it: its name; else nil.
