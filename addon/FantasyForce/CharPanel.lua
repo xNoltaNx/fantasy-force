@@ -1,7 +1,8 @@
 -- FantasyForce: the character panel (/ff char, a key binding, the FF window's button, or beside the game's own character
 -- window). Your gear by slot, round the hero as the game's character window has it or as a list (its rarity colour,
 -- item level and enchant), swapped by dragging items on and off or picked from each slot's swap list (what in the bags
--- goes there, the game's own calls); a chevron on each slot
+-- goes there, the game's own calls), an item with a Use effect used by a right-click (a secure button of ours over its
+-- icon: the one secure frame here, parented to UIParent); a chevron on each slot
 -- Enchanting can enchant (amber when it has none; its tip, at the mouse: the best enchants on Forever today for your
 -- class and role, who in the guild can make each, and Request, which opens the Crafting tab's request wizard; it lets
 -- go at once when the mouse pulls away fast or far), your gear's durability (the lowest's percent on the hero's card,
@@ -147,6 +148,7 @@ function C.gear()
       row.kind = C.enchantKind(s, item.id)
       row.enchantable = row.kind ~= nil and C.hasEnchants(row.kind)
       row.enchantText = C.enchantText(s.id, item)
+      row.use = C.hasUse(s.id, item)
       -- missing only where something's made for your role (a scope isn't missing from a warrior's bow)
       row.missing = row.enchantable and not item.enchant and not C.bestEnchants(row.kind, class, role, 1).other
     else
@@ -1005,6 +1007,7 @@ function C.make()
     C.closeSwap()
     x.hideTooltip()
     C.hideTip(true)
+    pcall(C.syncUse) -- the secure buttons go with it (out of a fight; in one they can't)
   end)
   ui.closeOnEscape(f, true)
   -- Escape (our own button, bound while the page shows) closes the picker or a tip before the page
@@ -2255,6 +2258,12 @@ function C.slotParts(w, size, nameSize)
   -- under the mouse: the game's own item-button sheen on the icon
   local hover = tex(w, "HIGHLIGHT", 0, "Interface\\Buttons\\ButtonHilight-Square", "ADD")
   hover:SetAllPoints(w.icon)
+  -- the item's cooldown: the game's own swipe over the icon (C.drawCooldown)
+  local okCd, cd = pcall(CreateFrame, "Cooldown", nil, w, "CooldownFrameTemplate")
+  if okCd and cd then
+    cd:SetAllPoints(w.icon)
+    w.cooldown = cd
+  end
   -- the light: the game's glow on the icon, in gold, and a thin gold frame round it; nothing behind the text, which
   -- stays as easy to read as ever
   local lit = x.newFrame("Frame", nil, w)
@@ -2307,6 +2316,8 @@ function C.wireSlot(w)
       try(tt.SetText, tt, self.data.label)
       local r, g, b = ui.quiet()
       try(tt.AddLine, tt, "Nothing worn here", r, g, b)
+    elseif self.data.use then
+      C.useLine(tt, self)
     end
     try(tt.Show, tt)
   end)
@@ -2500,6 +2511,24 @@ function C.paintSlot(w, r)
     w.chevron:Hide()
   end
   if w.arrange then w.arrange(w) end
+  C.drawCooldown(w)
+end
+
+-- The slot's cooldown swipe, as the game's own slot sets it (GetInventoryItemCooldown); none for an empty slot or an
+-- item not cooling down.
+function C.drawCooldown(w)
+  local cd, r = w.cooldown, w.data
+  if not cd then return end
+  local start, duration, enable
+  if r and r.item then start, duration, enable = try(GetInventoryItemCooldown, "player", r.slot) end
+  local on = enable == nil or enable == true or num(enable, 0) ~= 0
+  if on and num(start, 0) > 0 and num(duration, 0) > 0 then
+    try(cd.SetCooldown, cd, start, duration)
+  elseif cd.Clear then
+    try(cd.Clear, cd)
+  else
+    try(cd.SetCooldown, cd, 0, 0)
+  end
 end
 
 -- Both views painted from the same gear rows (the list leaves out the shirt and tabard).
@@ -2663,7 +2692,11 @@ end
 
 function C.slotClick(w, button)
   if C.cursorItem() then C.dropOn(w) return end
-  if button == "RightButton" then C.takeOff(w) return end
+  if button == "RightButton" then
+    if w.data and w.data.item and w.data.use then C.useHere(w) return end
+    C.takeOff(w)
+    return
+  end
   if x.shiftDown() then
     if w.data and w.data.item then x.linkInChat(w.data.item.link) end
     return
@@ -2702,6 +2735,168 @@ function C.say(w, text)
   n.age = 0
   n:SetAlpha(1)
   n:Show()
+end
+
+-- ------------------------------------------------------------- using items --
+-- The Director, 18 Dec (build 16): "I can't activate trinkets and necks and stuff ... from the new character ui". A
+-- right-click on a slot whose item has a Use effect uses it, as the game's own character window does. Using an item is
+-- the game's protected call (UseInventoryItem), so only a secure button may make it: one of ours for each such slot
+-- (SecureActionButtonTemplate, named FantasyForceCharUse<slot>; a right-click on it runs "/use <slot>"), parented to
+-- UIParent, never to the page (a page holding a secure button couldn't open or close in a fight), and laid over the
+-- slot's icon out of a fight. It sits in the DIALOG strata, low: over the page (which rises above everything in its
+-- own strata each time it's clicked), under the page's tip, swap list and lines. The mouse on it is the mouse on the
+-- slot under it: its tooltip and light, the left button's click, drag and drop, all passed on to the slot's own.
+C.USE = { strata = "DIALOG", level = 1 }
+C.useButtons = {} -- the secure buttons, by inventory slot
+C.SAY.useFight = "Open the page before a fight to use it."
+C.SAY.useIcon = "Right-click its icon to use it."
+
+local function lockedDown() return try(InCombatLockdown) and true or false end
+
+-- Has the item a Use effect (a trinket's, an engineer's helm's): the game's answer (GetItemSpell names its spell).
+function C.hasUse(slotId, item)
+  if not item then return false end
+  local spellOf = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+  return try(spellOf, item.link) ~= nil
+end
+
+-- The slot a secure button lies over: the one it was laid on, while that's still shown, still this slot's and still
+-- right there (a fight can't move the button after it); nil when not.
+function C.useTarget(o)
+  local w = o.w
+  if not (w and w:IsVisible() and w.data and w.data.slot == o.slot) then return nil end
+  local cx, cy = C.iconSpot(w)
+  if not cx or floor(cx + 0.5) .. ":" .. floor(cy + 0.5) ~= o.at then return nil end
+  return w
+end
+
+-- One of the slot's own scripts, run for the mouse on its secure button (light: its highlight on, off or as it is).
+local function passOn(script, light)
+  return function(self, ...)
+    if light == false and self.lit then
+      try(self.lit.UnlockHighlight, self.lit)
+      self.lit = nil
+    end
+    local w = C.useTarget(self)
+    if not w then return end
+    if light then
+      try(w.LockHighlight, w)
+      self.lit = w
+    end
+    local fn = w:GetScript(script)
+    if fn then pcall(fn, w, ...) end
+  end
+end
+
+-- The secure button for an inventory slot: made once, out of a fight only (nil in one).
+function C.useButton(slot)
+  local o = C.useButtons[slot]
+  if o or lockedDown() then return o end
+  o = x.newFrame("Button", "FantasyForceCharUse" .. slot, UIParent, "SecureActionButtonTemplate")
+  if not o then return nil end
+  o.slot = slot
+  o:Hide()
+  o:SetFrameStrata(C.USE.strata)
+  o:SetFrameLevel(C.USE.level)
+  o:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  o:RegisterForDrag("LeftButton")
+  -- on the release, as the slot's own clicks: unset, the game's ActionButtonUseKeyDown setting (on by default) would
+  -- have it act on the press, which a button registered for the release never gets
+  o:SetAttribute("useOnKeyDown", false)
+  o:SetAttribute("*type2", "macro")
+  o:SetAttribute("*macrotext2", "/use " .. slot)
+  o:SetScript("OnEnter", passOn("OnEnter", true))
+  o:SetScript("OnLeave", passOn("OnLeave", false))
+  o:SetScript("OnDragStart", passOn("OnDragStart"))
+  o:SetScript("OnReceiveDrag", passOn("OnReceiveDrag"))
+  -- a right-click is the use (its secure action, before this); any other click is the slot's own
+  local click = passOn("OnClick")
+  o:SetScript("PostClick", function(self, button)
+    if button == "RightButton" then pcall(C.drawCursor) return end
+    click(self, button)
+  end)
+  C.useButtons[slot] = o
+  return o
+end
+
+-- Where a slot's icon is now in UIParent's units: its middle, its width and height; nil when it has no place.
+function C.iconSpot(w)
+  local ic = w.icon
+  local cx, cy = ic:GetCenter()
+  if not cx then return nil end
+  local k = num(try(w.GetEffectiveScale, w), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  return cx * k, cy * k, num(ic:GetWidth(), 0) * k, num(ic:GetHeight(), 0) * k
+end
+
+-- o laid over slot w's icon where it is now (out of a fight); false when the icon has no place.
+function C.layUse(o, w)
+  local cx, cy, iw, ih = C.iconSpot(w)
+  if not cx then return false end
+  local at = floor(cx + 0.5) .. ":" .. floor(cy + 0.5)
+  if o.w == w and o.at == at and o:IsShown() then return true end
+  o.w, o.at = w, at
+  o:ClearAllPoints()
+  o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
+  o:SetSize(iw, ih)
+  o:Show()
+  return true
+end
+
+-- Why slot w's Use item can't be used from here now: a fight, and no secure button of ours over it (the page was opened
+-- in it); nil when it can.
+function C.cantUse(w)
+  if not lockedDown() then return nil end
+  local o = C.useButtons[w.data.slot]
+  if o and o:IsShown() and C.useTarget(o) == w then return nil end
+  return C.SAY.useFight
+end
+
+-- The line under a Use item's tooltip: "Right-click to use" in the game's green, or why it can't be, quiet.
+function C.useLine(tt, w)
+  local why = C.cantUse(w)
+  if why then
+    local r, g, b = ui.quiet()
+    try(tt.AddLine, tt, why, r, g, b, true)
+  else
+    try(tt.AddLine, tt, "Right-click to use", 0.1, 1, 0.1)
+  end
+end
+
+-- A right-click that reached a Use item's slot itself, not the secure button over its icon: off the icon (its name),
+-- one short line pointing to it; with no button there and a fight on (the page was opened in it), one short line why;
+-- out of a fight the button is laid now, for the next click (a moment's gap).
+function C.useHere(w)
+  local o = C.useButtons[w.data.slot]
+  if o and o:IsShown() and C.useTarget(o) == w then C.say(w, C.SAY.useIcon) return end
+  if lockedDown() then C.say(w, C.SAY.useFight) return end
+  pcall(C.syncUse)
+  C.say(w, C.SAY.busy)
+end
+
+-- Out of a fight: a secure button over the icon of every shown slot whose item has a Use effect, none anywhere else.
+-- Run on each refresh, as the page closes, as a fight starts (PLAYER_REGEN_DISABLED comes before the game's lockdown,
+-- so the buttons laid then stay for the fight, working while the page stays open) and ends, and a few times a second
+-- while the page is open (a view or tab switched, the page moved). In a fight it does nothing: nothing secure may move,
+-- show or hide then.
+function C.syncUse()
+  if lockedDown() then return end
+  local want = {}
+  if C.frame and C.frame:IsVisible() then
+    for _, w in ipairs(C.allSlots or {}) do
+      local r = w.data
+      if r and r.item and r.use and w:IsVisible() then want[r.slot] = w end
+    end
+  end
+  for slot, w in pairs(want) do
+    local o = C.useButton(slot)
+    if o and not C.layUse(o, w) then want[slot] = nil end
+  end
+  for slot, o in pairs(C.useButtons) do
+    if not want[slot] and o:IsShown() then
+      o:Hide()
+      o.w, o.at = nil, nil
+    end
+  end
 end
 
 -- ------------------------------------------------------------- the swap list --
@@ -4057,6 +4252,7 @@ function C.refresh()
   for _, fn in ipairs(C.hooks.refresh) do C.hooked(fn) end
   if C.autoButton then ui.setToggle(C.autoButton, C.settings().withCharacter and true or false, false) end
   if C.tipView and C.tipView:IsShown() and C.tipRow then pcall(C.showTip, C.tipRow, C.tipPinned ~= nil, true) end
+  pcall(C.syncUse)
 end
 
 -- A redraw a moment from now, once however many changes come (gear swaps fire several).
@@ -4139,6 +4335,8 @@ if C.watch then
     wait = 0.2
     -- what's held on the cursor, read while the panel shows (the game's cursor events may not reach every client)
     if C.frame and C.frame:IsVisible() and C.cursorItem() ~= C.cursorNow then pcall(C.drawCursor) end
+    -- the secure buttons kept over their slots as views, tabs and the page move (out of a fight: C.syncUse)
+    if C.frame and C.frame:IsVisible() then pcall(C.syncUse) end
     local cf = CharacterFrame
     local open = cf and cf.IsShown and cf:IsShown() and true or false
     if open == C.charOpen then return end
@@ -4161,6 +4359,7 @@ if C.watch then
   pcall(C.watch.RegisterEvent, C.watch, "PLAYER_ENTERING_WORLD") -- a Hero View a /reload cut short (C.heroMark)
   pcall(C.watch.RegisterEvent, C.watch, "GLOBAL_MOUSE_DOWN") -- a click elsewhere closes a kept tip or the picker
   pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_DELAYED") -- the bags changed: an open swap list read again
+  pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_COOLDOWN") -- an item's cooldown began or ended: the swipes
   -- durability changed (C.drawDurability); a merchant's window open or shut (the repair cost on its hover)
   local DURA = { UPDATE_INVENTORY_DURABILITY = true, UPDATE_INVENTORY_ALERTS = true }
   for _, ev in ipairs({ "UPDATE_INVENTORY_DURABILITY", "UPDATE_INVENTORY_ALERTS", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
@@ -4179,6 +4378,12 @@ if C.watch then
     if event == "BAG_UPDATE_DELAYED" then
       local p = C.swapView
       if p and p:IsShown() and p.from then pcall(C.fillSwap, p, p.from) end
+      return
+    end
+    if event == "BAG_UPDATE_COOLDOWN" then
+      if C.frame and C.frame:IsVisible() then
+        for _, w in ipairs(C.allSlots or {}) do pcall(C.drawCooldown, w) end
+      end
       return
     end
     if event == "PLAYER_ENTERING_WORLD" then
@@ -4204,6 +4409,8 @@ if C.watch then
       pcall(C.heroView, false, event == "PLAYER_STARTED_MOVING")
       if event == "PLAYER_STARTED_MOVING" then return end
     end
+    -- the secure buttons laid as a fight starts stay for it; laid afresh as it ends (C.syncUse)
+    if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then pcall(C.syncUse) end
     if (event == "UNIT_INVENTORY_CHANGED" or event == "UNIT_STATS" or event == "UNIT_AURA" or event == "UNIT_MODEL_CHANGED")
       and unit ~= "player" then return end
     -- how you look changed: the model set again at the redraw (once, however many come)

@@ -31,8 +31,9 @@
 -- HookScript) is kept with the addon file that made it: client.gameHooks = { { what, by = "@Tithe.lua" } }.
 -- items may also say classID, subclassID, type, sub and equip (GetItemInfoInstant), ilvl and level (GetItemInfo's
 -- item and required level), bound and quest (every bag slot of it soulbound, or a quest item), family (the bags
--- they fit: GetItemFamily), stack (GetItemMaxStackSizeByID) and spell (GetItemSpell); a bag slot may say bound or
--- quest itself; tradeskill recipes may say reagents = { { id, count } }.
+-- they fit: GetItemFamily), stack (GetItemMaxStackSizeByID), spell (GetItemSpell), and use, useId and cooldown (a
+-- Use effect: GetItemSpell, UseInventoryItem, below); a bag slot may say bound or quest itself; tradeskill recipes
+-- may say reagents = { { id, count } }.
 -- Frames keep their state in underscore fields (_text, _shown, _checked, _scripts, _lines, _points ...), which
 -- the tests read directly.
 
@@ -544,6 +545,12 @@ function FakeGame.newClient(o)
   function Frame.UnlockHighlight(f) f._lockHighlight = false end
   function Frame.SetHitRectInsets(f, l, r, t, b) f._hitInsets = { l or 0, r or 0, t or 0, b or 0 } end
   function Frame.GetHighlightTexture(f) return f._highlightTex end
+  -- a cooldown swipe (CooldownFrameTemplate): the one it shows, or none
+  function Frame.SetCooldown(f, start, duration)
+    if (tonumber(start) or 0) > 0 and (tonumber(duration) or 0) > 0 then f._cooldown = { start, duration }
+    else f._cooldown = nil end
+  end
+  function Frame.Clear(f) f._cooldown = nil end
 
   -- edit boxes
   function Frame.SetAutoFocus(f, on) f._autoFocus = on and true or false end
@@ -806,6 +813,8 @@ function FakeGame.newClient(o)
   -- a secure action button: a click runs its action (FakeGame.secureClick) from its type and macrotext or spell
   -- attributes; addon code can't show, hide, move, size or set attributes on one in combat (below)
   function TEMPLATES.SecureActionButtonTemplate(f) rawset(f, "_secure", true) end
+  -- the game's cooldown swipe (a Cooldown frame): what it shows is kept in _cooldown = { start, duration }
+  function TEMPLATES.CooldownFrameTemplate() end
   -- Forever's side tab (its character window's six, down its right edge): a frame, not a button, its icon over the
   -- tab art (common-sidetab), the picked one lit (SelectedTexture); a press runs the handler given it on the mouse
   -- coming up (SidePanelTabButtonMixin), and its tooltip is tooltipText.
@@ -1642,8 +1651,7 @@ function FakeGame.newClient(o)
       local c = it.classID
       return (c == 1 or c == 2 or c == 4 or c == 9) and 1 or 20
     end,
-    -- what using it casts (items say spell: "Food", "Drink" ...)
-    GetItemSpell = function(id) local it = item(id) if it and it.spell then return it.spell, it.spellID or 1 end end,
+    -- GetItemSpell: below, with using what's worn (one stub for both: a worn item's use, a bag item's spell)
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
 
@@ -1676,6 +1684,52 @@ function FakeGame.newClient(o)
   env.GetInventoryItemQuality = function(unit, slot)
     local e = unit == "player" and worn(slot)
     return e and (item(e[1]).quality or 1) or nil
+  end
+  -- Using what's worn. An item with a Use effect says use = "Spell" (useId, cooldown in seconds: 120 unless said);
+  -- the game's GetItemSpell names it, by id, name or link, as it names what a bag item casts (items say spell:
+  -- "Food", "Drink" ..., spellID). UseInventoryItem is protected: only the game's own secure
+  -- code may call it (a secure button's click), and from addon code it's forbidden (client.forbidden,
+  -- ADDON_ACTION_FORBIDDEN). Used, the item's spell goes (client.used keeps each slot used, a number, beside
+  -- UseContainerItem's "bag:slot") and its cooldown starts (GetInventoryItemCooldown, BAG_UPDATE_COOLDOWN); one
+  -- still cooling down is refused, as the game does.
+  client.used, client.forbidden, client.itemCooldowns = {}, {}, {}
+  local function itemOf(v)
+    if type(v) == "string" then v = v:match("item:(%d+)") or v end
+    local id = tonumber(v)
+    if not id and type(v) == "string" then
+      for k, it in pairs(o.items or {}) do if type(it) == "table" and it.name == v then id = k end end
+    end
+    return item(id)
+  end
+  env.C_Item.GetItemSpell = function(v)
+    local it = itemOf(v)
+    if it and it.use then return it.use, it.useId or 0 end
+    if it and it.spell then return it.spell, it.spellID or 1 end
+  end
+  env.GetItemSpell = env.C_Item.GetItemSpell
+  env.GetInventoryItemCooldown = function(unit, slot)
+    local cd = unit == "player" and client.itemCooldowns[tonumber(slot) or 0]
+    if cd and cd.start + cd.duration > env.GetTime() then return cd.start, cd.duration, 1 end
+    return 0, 0, 1
+  end
+  env.UseInventoryItem = function(slot)
+    if fromAddon(2) then
+      client.forbidden[#client.forbidden + 1] = "UseInventoryItem"
+      client.fire("ADDON_ACTION_FORBIDDEN", "FantasyForce", "UseInventoryItem()")
+      return
+    end
+    slot = tonumber(slot) or 0
+    local e = worn(slot)
+    local it = e and item(e[1])
+    if not (it and it.use) then return end
+    if select(2, env.GetInventoryItemCooldown("player", slot)) > 0 then
+      client.errors[#client.errors + 1] = "Item is not ready yet."
+      client.fire("UI_ERROR_MESSAGE", 0, "Item is not ready yet.")
+      return
+    end
+    client.used[#client.used + 1] = slot
+    client.itemCooldowns[slot] = { start = env.GetTime(), duration = it.cooldown or 120 }
+    client.fire("BAG_UPDATE_COOLDOWN")
   end
   -- Durability (opts.durability = { [slot] = { current, max } }, read each call; a test changes it, then fires
   -- UPDATE_INVENTORY_DURABILITY): the worn item's, nothing for a slot without one. Each read is counted
@@ -2074,7 +2128,8 @@ function FakeGame.newClient(o)
   -- A slot used, as the game's right-click on a bank slot makes it (Forever's BankPanelItemButtonMixin:OnClick) while
   -- the bank is open: a bank slot's stack goes to the bags, a bag slot's to the bank, onto stacks of it with room
   -- first, then into the first free slot it fits; what finds no room stays, with the game's red line. Every slot
-  -- touched locks until the server answers, as a move's do. Each call is kept in client.used ("bag:slot").
+  -- touched locks until the server answers, as a move's do. Each call is kept in client.used ("bag:slot"; UseInventoryItem's slot
+  -- numbers go in the same list).
   env.C_Container.UseContainerItem = function(bag, slot)
     client.used = client.used or {}
     client.used[#client.used + 1] = bag .. ":" .. slot
@@ -3472,10 +3527,11 @@ end
 -- branch forever, Blizzard_FrameXML/SecureTemplates.lua): an addon's button is never told a click came from the mouse
 -- (SecureTemplates.xml: "for now AddOns won't be able to have isKeyPress or isSecureAction set"), so a mouse click acts
 -- as a key does: on the press when the button's useOnKeyDown attribute says so or, unset, the ActionButtonUseKeyDown
--- setting (on by default); else on the release. The other half does nothing secure. (byKey: unused, as in the game.)
+-- setting (client.cvars, on by default); else on the release. The other half does nothing secure: a button
+-- registered for the release alone, with the setting on, does nothing. (byKey: unused, as in the game.)
 function FakeGame.actsOn(client, f, byKey)
   local use = f._attrs and f._attrs.useOnKeyDown
-  if use == nil then use = client.cvars.ActionButtonUseKeyDown ~= "0" end
+  if use == nil then use = (client.cvars or {}).ActionButtonUseKeyDown ~= "0" end
   return use and "down" or "up"
 end
 
@@ -3531,12 +3587,15 @@ local function holds(client, group)
   return true, unit
 end
 
--- A macro's text, line by line, as the game runs it: /cast (with [conditions]: the first group that holds picks the
--- unit; none holding, no cast) and any other slash command.
+-- A macro's text, line by line, as the game runs it: /use with an inventory slot's number uses what's worn there
+-- (UseInventoryItem, from the game's own code), /cast and any other /use (with [conditions]: the first group that
+-- holds picks the unit; none holding, no cast) and any other slash command.
 function FakeGame.runMacroText(client, text)
   for line in (tostring(text) .. "\n"):gmatch("(.-)\r?\n") do
     local verb, rest = line:match("^%s*(/%a+)%s*(.-)%s*$")
-    if verb == "/cast" or verb == "/use" then
+    if verb == "/use" and rest:match("^%d+$") then
+      client.env.UseInventoryItem(tonumber(rest))
+    elseif verb == "/cast" or verb == "/use" then
       local groups, spell = {}, rest
       while true do
         local g, after = spell:match("^%[(.-)%]%s*(.*)$")
