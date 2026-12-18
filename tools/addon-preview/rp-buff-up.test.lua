@@ -147,8 +147,8 @@ do
   tick(Z, 2 / 60)
   local water
   for _, b in ipairs(W.slices or {}) do if b.sit and b.sit.key == "water" then water = b end end
-  local r = math.sqrt(water.spot.x ^ 2 + water.spot.y ^ 2)
-  FakeGame.moveCursor(Z, CX + water.spot.x / r * 120, CY + water.spot.y / r * 120)
+  -- move onto Water's own spot (with Talk off and 20 slices the flat pie splits into two rings, so 120 px overshoots)
+  FakeGame.moveCursor(Z, CX + water.spot.x, CY + water.spot.y)
   tick(Z, 1 / 60)
   FakeGame.keyUp(Z, "T")
   check(lastCast(Z).spell == "Conjure Water", "a hold and flick: the slice's spell: " .. tostring(lastCast(Z).spell))
