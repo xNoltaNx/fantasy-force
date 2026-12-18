@@ -948,7 +948,7 @@ function FakeGame.newClient(o)
   -- chat filters, unit tooltips, the chat box and the mail window
   client.filters = {}
   env.ChatFrame_AddMessageEventFilter = function(ev, fn) client.filters[ev] = fn end
-  env.Enum = { TooltipDataType = { Item = 0, Unit = 2 } }
+  env.Enum = { TooltipDataType = { Item = 0, Unit = 2 }, PlayerInteractionType = { MailInfo = 17 } }
   env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
     if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
   end }
@@ -983,12 +983,45 @@ function FakeGame.newClient(o)
   -- the mailbox (client.openMail() / closeMail()): items picked up or split off a bag slot onto the cursor, put in
   -- the send form's attachments, and taken from the bags when SendMail goes (MAIL_SEND_SUCCESS a moment later, or
   -- MAIL_FAILED while client.mailFails). client.mail.sent = { { to, subject, body, items = { { id, count } } } }.
+  -- It opens and closes as Forever's own UI runs it (Blizzard_MailFrame and PlayerInteractionFrameManager in the
+  -- game's source): the client starts and ends the mail interaction, sending PLAYER_INTERACTION_MANAGER_FRAME_SHOW and
+  -- _HIDE (Enum.PlayerInteractionType.MailInfo), and the game's own handler of those (registered before any addon's,
+  -- so it hears them first) shows and hides MailFrame. MAIL_SHOW and MAIL_CLOSED come too, but nothing of the game's
+  -- listens for them. MailFrame is a UI panel: Escape (pressEscape, as the game's CloseAllWindows), its X
+  -- (MailFrame.CloseButton) and another panel taking its place hide it, and its own OnHide calls CloseMail().
+  --   client.closeMail(how): how the mailbox closes. "walk" (the default: walking away, or another interaction taking
+  --     over) and "loading" (a loading screen) are the client ending it: MAIL_CLOSED while the window is still up,
+  --     then the interaction's HIDE, which hides it. "escape", "x" and "panel" are the game's UI hiding the window
+  --     first; its OnHide calls CloseMail(), which sends addons client.closeMailSends (default none: what Forever sends
+  --     there can't be read from its source, and on build 11 the addon's MAIL_CLOSED handler never heard it).
   env.ATTACHMENTS_MAX_SEND = 12
   client.mail = { attach = {}, sent = {} }
   env.MailFrame = gameFrame(mock("Frame", "MailFrame", env.UIParent))
   env.MailFrame:SetSize(338, 424)
   env.MailFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
   env.MailFrame._shown = false
+  env.MailFrame.CloseButton = env.CreateFrame("Button", nil, env.MailFrame, "UIPanelCloseButton")
+  env.MailFrame.CloseButton:SetPoint("TOPRIGHT", env.MailFrame, "TOPRIGHT", 4, 5)
+  client.panels = { env.MailFrame } -- the game's UI panels Escape closes
+  client.closeMailSends = {}
+  local function mailEvent(e)
+    if e == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+      env.MailFrame:Hide() -- the game's MailFrame_Hide, before any addon hears it
+      client.fire(e, env.Enum.PlayerInteractionType.MailInfo)
+    else
+      client.fire(e)
+    end
+  end
+  -- the interaction ends: byUI, from CloseMail() (the window already hidden); else the client ends it
+  local function endMail(byUI)
+    if not client.mail.open then return end
+    client.mail.open = false
+    for _, e in ipairs(byUI and client.closeMailSends or { "MAIL_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
+      mailEvent(e)
+    end
+  end
+  env.CloseMail = function() endMail(true) end
+  env.MailFrame._scripts.OnHide = function() env.CloseMail() end -- MailMixin:OnHide
   env.SendMailNameEditBox = gameFrame(mock("EditBox", "SendMailNameEditBox", env.MailFrame))
   env.MailFrameTab_OnClick = function(_, tab) client.mail.tab = tab end
   local function slotOf(bag, slot) return o.bags and o.bags[bag] and o.bags[bag][slot] or nil end
@@ -1144,13 +1177,26 @@ function FakeGame.newClient(o)
   end
   client.altClick = function(f, button) client.mouseClick(f, button, true) end
   client.openMail = function()
+    client.mail.open = true
     env.MailFrame:Show()
     client.fire("MAIL_SHOW")
+    client.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", env.Enum.PlayerInteractionType.MailInfo)
     client.fire("MAIL_INBOX_UPDATE")
   end
-  client.closeMail = function()
-    env.MailFrame:Hide()
-    client.fire("MAIL_CLOSED")
+  client.closeMail = function(how)
+    if how == "escape" then
+      FakeGame.pressEscape(client)
+    elseif how == "x" then
+      FakeGame.click(client, env.MailFrame.CloseButton)
+    elseif how == "panel" then
+      env.MailFrame:Hide() -- the panel manager, putting another window in its place
+    elseif how == "loading" then
+      client.fire("LOADING_SCREEN_ENABLED")
+      endMail(false)
+      client.fire("LOADING_SCREEN_DISABLED")
+    else
+      endMail(false)
+    end
   end
   client.editBox = function(text, chatType, attrs)
     local e = gameFrame(mock("EditBox"), true)
@@ -1288,8 +1334,8 @@ function FakeGame.click(client, f, button)
   if s then s(f, button or "LeftButton", false) end
 end
 
--- Escape: an override binding of the key clicks its button; else the game hides the shown frames named in
--- UISpecialFrames.
+-- Escape: an override binding of the key clicks its button; else the game hides its shown UI panels (the mail
+-- window: client.panels) and the shown frames named in UISpecialFrames, as its CloseAllWindows does.
 function FakeGame.pressEscape(client)
   local command = client.keyCommand("ESCAPE")
   local target, button = tostring(command or ""):match("^CLICK (.-):(.*)$")
@@ -1306,6 +1352,12 @@ function FakeGame.pressEscape(client)
       f._scripts.OnKeyDown(f, "ESCAPE")
       closed = true
       if f._propagate == false then return true end
+    end
+  end
+  for _, f in ipairs(client.panels or {}) do
+    if f:IsShown() then
+      f:Hide()
+      closed = true
     end
   end
   for _, n in ipairs(client.env.UISpecialFrames) do

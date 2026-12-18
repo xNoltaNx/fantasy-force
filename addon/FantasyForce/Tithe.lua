@@ -1738,6 +1738,19 @@ function T.drawMail()
   if fresh then T.flashMail(p) end
 end
 
+-- The mailbox closed: Tithes to send, its tab and the picker go at once, whatever the mail window still shows (the
+-- game can say so while it's still up), and the next visit starts fresh.
+function T.mailClosed()
+  T.skips, T.queue, T.sending, T.mailStatus, T.pressed = {}, nil, nil, nil, nil
+  if T.picker then T.picker:Hide() end
+  if T.reopen then T.reopen:Hide() end
+  if T.mailPanel then
+    T.hidingMail = true
+    T.mailPanel:Hide()
+    T.hidingMail = false
+  end
+end
+
 -- ------------------------------------------------------------- quick tithe --
 -- One picker, wherever you send from: Alt-click any item in your bags at a mailbox (it opens beside the bag), or click
 -- an item under Guildmates could use in Tithes to send (it opens beside that). Send to: who could use the item, best
@@ -3151,12 +3164,10 @@ if ev then
         -- Alt-click a bag item: heard only while the mailbox is open
         pcall(ev.RegisterEvent, ev, "GLOBAL_MOUSE_DOWN")
         pcall(ev.RegisterEvent, ev, "GLOBAL_MOUSE_UP")
-      else -- closed: gone at once, and a new visit starts fresh
-        T.skips, T.queue, T.sending, T.mailStatus, T.pressed = {}, nil, nil, nil, nil
+      else -- closed
         pcall(ev.UnregisterEvent, ev, "GLOBAL_MOUSE_DOWN")
         pcall(ev.UnregisterEvent, ev, "GLOBAL_MOUSE_UP")
-        if T.picker then T.picker:Hide() end
-        pcall(T.drawMail)
+        pcall(T.mailClosed)
       end
       x.refresh("view") -- nothing changed: the Tithe tab's Mail buttons come and go
     end
