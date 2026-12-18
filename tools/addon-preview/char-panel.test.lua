@@ -662,6 +662,27 @@ do
   check(#bad == 0, "the chevron's tip, text clear of its lines: " .. table.concat(bad, "; "))
   wrist.chevron._scripts.OnLeave(wrist.chevron)
   run(1)
+  -- and no frame touches its neighbour (the Director, 17 Dec: "need margins on the sides here"): round the hero,
+  -- every slot's plate (its item-slot frame's gold as far as the art reaches: 0.625 of the texture, measured), the
+  -- hero's card and the stats column keep MC.GUTTER apart, side to side and row to row
+  check(MC.GUTTER and MC.GUTTER >= 12, "a gutter between frames: " .. tostring(MC.GUTTER))
+  local frames, names = { MC.hero, MC.statsView }, { "the hero's card", "the stats column" }
+  for key, w in pairs(MC.aroundView.slots) do
+    frames[#frames + 1], names[#names + 1] = w, key
+  end
+  local close = {}
+  for _, p in ipairs(FakeGame.crowding(M, frames, MC.GUTTER, { ["Interface\\Buttons\\UI-Quickslot2"] = 0.625 }, names)) do
+    close[#close + 1] = string.format("%s and %s %.1f apart", p.a, p.b, p.gap)
+  end
+  table.sort(close)
+  check(#close == 0, "round the hero, each frame " .. MC.GUTTER .. " from the next: " .. table.concat(close, "; "))
+  -- the gutters come out of the slots' plates, not past the page: the stats column where it was, the plates inside
+  local pl = FakeGame.rect(M, MC.page)
+  local sl = FakeGame.rect(M, MC.statsView)
+  check(sl == pl + MC.statsX, "the stats column where it was")
+  for key, w in pairs(MC.aroundView.slots) do
+    check(FakeGame.rect(M, w) >= pl, key .. " inside the page")
+  end
   MC.setView("list")
   bad = tangents(M, f)
   check(#bad == 0, "the list, text clear of every frame's line: " .. table.concat(bad, "; "))

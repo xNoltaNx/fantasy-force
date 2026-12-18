@@ -1965,6 +1965,50 @@ function FakeGame.glyphs(client, fs)
   return gl, gb, gw, gh
 end
 
+-- Neighbouring frames crowding each other (the Director, 17 Dec: "need margins on the sides here"): for every two of
+-- frames whose rects don't nest, the gap between them where they face each other must be at least gap units. A frame
+-- is as far as it's drawn: its rect, and any of its own textures' art past it (art: the fraction of a texture's half-
+-- size its visible art reaches, by file; measured on the game's art, as UI-Quickslot2's 0.625). Gives
+-- { a, b, gap } for each pair too close (a and b: the frames' names, from names when given).
+function FakeGame.crowding(client, frames, gap, art, names)
+  art = art or {}
+  local function extent(f)
+    local l, b, w, h = resolve(client, f, 0)
+    if not l then return nil end
+    local x0, y0, x1, y1 = l, b, l + w, b + h
+    for _, r in ipairs(f._regions) do
+      local reach = r._kind == "Texture" and r:IsVisible() and art[r._texture or ""]
+      if reach then
+        local tl, tb, tw, th = resolve(client, r, 0)
+        if tl then
+          local cx, cy, rx, ry = tl + tw / 2, tb + th / 2, tw / 2 * reach, th / 2 * reach
+          x0, y0, x1, y1 = math.min(x0, cx - rx), math.min(y0, cy - ry), math.max(x1, cx + rx), math.max(y1, cy + ry)
+        end
+      end
+    end
+    return { x0, y0, x1, y1 }
+  end
+  local boxes = {}
+  for i, f in ipairs(frames) do
+    if f:IsVisible() then
+      local e = extent(f)
+      if e then boxes[#boxes + 1] = { e = e, name = names and names[i] or tostring(f._name or i) } end
+    end
+  end
+  local function nests(a, c) return a[1] >= c[1] and a[2] >= c[2] and a[3] <= c[3] and a[4] <= c[4] end
+  local out = {}
+  for i = 1, #boxes do
+    for j = i + 1, #boxes do
+      local a, c = boxes[i].e, boxes[j].e
+      if not nests(a, c) and not nests(c, a) then
+        local d = math.max(c[1] - a[3], a[1] - c[3], c[2] - a[4], a[2] - c[4])
+        if d < gap - 0.01 then out[#out + 1] = { a = boxes[i].name, b = boxes[j].name, gap = d } end
+      end
+    end
+  end
+  return out
+end
+
 -- Text touching a frame's line ("tangents"): each shown line of text over a frame with edge art (a backdrop whose
 -- edge file is in reach: units its art reaches in per unit of edge size) that is on that frame or beside it (on the
 -- frame's parent, or in it) must keep clear more units inside where the art reaches. Text a clipping frame cuts is

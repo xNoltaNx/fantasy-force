@@ -489,8 +489,12 @@ C.AROUND = {
   left = { "head", "neck", "shoulder", "back", "chest", "shirt", "tabard", "wrist" },
   right = { "hands", "waist", "legs", "feet", "finger1", "finger2", "trinket1", "trinket2" },
   weapons = { "mainhand", "offhand", "ranged" },
-  icon = 40, boxW = 312, gap = 6, plateH = 52, pad = 6, margin = 12, bandGap = 8,
+  icon = 40, boxW = 312, gap = 6, plateH = 50, pad = 6, margin = 12,
 }
+-- No frame touches its neighbour (the Director, 17 Dec: "need margins on the sides here"): round the hero, the slots'
+-- plates (their icons inside them), the hero's card and the stats column keep C.GUTTER units apart, side to side and
+-- row to row; the gutters come out of the plates' width, so the page keeps its own.
+C.GUTTER = 12
 -- Text never touches a frame's line (the Director, 17 Dec: "need ui margins on the text that's causing tangents"):
 -- it keeps C.CLEAR units clear of where the frame's edge art reaches in (measured on the game's own art: its gold
 -- dialog edge 6.5 units in at size 16, its tooltip edge 3.8 at size 12).
@@ -1039,7 +1043,10 @@ end
 
 -- Round the hero: the hero's box keeps the painting's shape; the hero sits midway between the slots' columns.
 function C.aroundBoxH() return floor(C.AROUND.boxW / C.ART_ASPECT + 0.5) end
-function C.heroX() return 2 + floor((C.statsX - 10 - C.AROUND.boxW) / 2) end
+-- Round the hero, left to right: a column of plates, a gutter, the hero's card, a gutter, a column, a gutter before
+-- the stats column. A column's width, and where the card starts.
+function C.sideW() return floor((C.statsX - 2 - 3 * C.GUTTER - C.AROUND.boxW) / 2) end
+function C.heroX() return 2 + C.sideW() + C.GUTTER end
 
 -- Where the model's feet stand, up from the box's foot, at this character's zoom (C.FEET); the shadow, the rune ring
 -- and the mist are put there, so the hero stands on the ground in every race's model and at every zoom.
@@ -1751,11 +1758,11 @@ function C.makeAround(page)
   a:SetSize(C.statsX - 6, C.pageH)
   a.slots = {}
   local A = C.AROUND
-  local heroX = C.heroX()
-  local sideW = heroX - A.gap - 2
-  local rightX = heroX + A.boxW + A.gap
+  local G = C.GUTTER
+  local heroX, sideW = C.heroX(), C.sideW()
+  local rightX = heroX + A.boxW + G
   local bandY = C.pageH - A.margin - A.plateH
-  local pitch = floor((bandY - A.bandGap - 2 - A.plateH) / 7)
+  local pitch = floor((bandY - G - 2 - A.plateH) / 7)
   local function put(key, side, at, y)
     local w = C.aroundSlot(a, side, sideW)
     w:SetPoint("TOPLEFT", a, "TOPLEFT", at, -y)
@@ -1763,9 +1770,9 @@ function C.makeAround(page)
   end
   for i, key in ipairs(A.left) do put(key, "left", 2, 2 + (i - 1) * pitch) end
   for i, key in ipairs(A.right) do put(key, "right", rightX, 2 + (i - 1) * pitch) end
-  local rowW = #A.weapons * sideW + (#A.weapons - 1) * A.gap
+  local rowW = #A.weapons * sideW + (#A.weapons - 1) * G
   local x0 = heroX + floor((A.boxW - rowW) / 2)
-  for i, key in ipairs(A.weapons) do put(key, "right", x0 + (i - 1) * (sideW + A.gap), bandY) end
+  for i, key in ipairs(A.weapons) do put(key, "right", x0 + (i - 1) * (sideW + G), bandY) end
   C.aroundView = a
 end
 
@@ -1785,7 +1792,8 @@ function C.aroundSlot(a, side, width)
   local textW = width - s - A.pad - A.gap - 8
   w:SetSize(width, A.plateH)
   C.slotParts(w, s, 12)
-  w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", -out * A.pad, 0)
+  -- the icon inside the plate, A.pad in from its edge on the hero's side
+  w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", out * A.pad, 0)
   -- the game's item-slot frame round the icon (ItemButtonTemplate's)
   w.slotFrame = tex(w, "BORDER", 0, "Interface\\Buttons\\UI-Quickslot2")
   w.slotFrame:SetSize(s * 1.62, s * 1.62)
