@@ -59,10 +59,12 @@ export function biquad(x, type, f0, q = 0.707, db = 0) {
 }
 
 // Freeverb (mono): eight damped combs into four allpasses; returns the wet signal alone
-export function reverb(x, room = 0.72, damp = 0.5) {
+export const reverb = (x, room = 0.72, damp = 0.5) => freeverb(x, room, damp, 0);
+// (`spread` lengthens every comb and allpass: Freeverb's right channel is its left 23 samples longer)
+function freeverb(x, room, damp, spread) {
   const fb = room * 0.28 + 0.7, d = damp * 0.4;
-  const combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617].map((n) => ({ buf: new Float32Array(n), i: 0, store: 0 }));
-  const passes = [556, 441, 341, 225].map((n) => ({ buf: new Float32Array(n), i: 0 }));
+  const combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617].map((n) => ({ buf: new Float32Array(n + spread), i: 0, store: 0 }));
+  const passes = [556, 441, 341, 225].map((n) => ({ buf: new Float32Array(n + spread), i: 0 }));
   const y = new Float32Array(x.length);
   for (let n = 0; n < x.length; n++) {
     const input = x[n] * 0.015;
@@ -88,8 +90,14 @@ export function reverb(x, room = 0.72, damp = 0.5) {
 // a lookahead peak limiter: the gain each sample needs, held over +-2 ms, averaged over +-2 ms (so it is down before
 // the peak arrives), and released over 60 ms
 export function limit(x, ceiling) {
+  const g = limitGain(x, ceiling), y = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) y[i] = x[i] * g[i];
+  return y;
+}
+// the gain the limiter gives each sample, for a signal whose size is x's
+function limitGain(x, ceiling) {
   const n = x.length, L = Math.round(0.002 * R), rel = Math.exp(-1 / (0.06 * R));
-  const need = new Float32Array(n), hold = new Float32Array(n), y = new Float32Array(n);
+  const need = new Float32Array(n), hold = new Float32Array(n), gain = new Float64Array(n);
   for (let i = 0; i < n; i++) need[i] = Math.min(1, ceiling / Math.max(Math.abs(x[i]), 1e-9));
   for (let i = 0; i < n; i++) { let m = 1; for (let j = Math.max(0, i - L); j <= Math.min(n - 1, i + L); j++) m = Math.min(m, need[j]); hold[i] = m; }
   let g = 1;
@@ -98,9 +106,9 @@ export function limit(x, ceiling) {
     for (let j = Math.max(0, i - L); j <= Math.min(n - 1, i + L); j++) { s += hold[j]; c++; }
     const want = s / c;
     g = want < g ? want : want + (g - want) * rel;
-    y[i] = x[i] * g;
+    gain[i] = g;
   }
-  return y;
+  return gain;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -197,8 +205,8 @@ export function loudness(path, input = []) {
 }
 
 // raw samples to OGG Vorbis. bitexact and no tags: the same input gives the same bytes
-function encode(wav, out) {
-  ffmpeg([...RAW, '-i', wav, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libvorbis', '-q:a', '6', out]);
+function encode(wav, out, raw = RAW) {
+  ffmpeg([...raw, '-i', wav, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libvorbis', '-q:a', '6', out]);
 }
 
 // encoded at the level it has, for a sound played along with others; its peaks held under -2 dB
@@ -206,6 +214,67 @@ export function encodeAsIs(x, out, tmp) {
   const wav = join(tmp, 'asis.f32');
   writeF32(wav, limit(x, 10 ** (-2 / 20)));
   encode(wav, out);
+  return loudness(out);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Stereo (the voice wizard's sounds): a sound is a pair, [left, right], each a Float32Array
+
+export const RAW2 = ['-f', 'f32le', '-ar', String(R), '-ac', '2'];
+export function deinterleave(x) {
+  const n = x.length >> 1, l = new Float32Array(n), r = new Float32Array(n);
+  for (let i = 0; i < n; i++) { l[i] = x[2 * i]; r[i] = x[2 * i + 1]; }
+  return [l, r];
+}
+function interleave([l, r]) {
+  const y = new Float32Array(l.length * 2);
+  for (let i = 0; i < l.length; i++) { y[2 * i] = l[i]; y[2 * i + 1] = r[i]; }
+  return y;
+}
+// both speakers through the same steps
+export const both = (p, f) => [f(p[0]), f(p[1])];
+// set in the stereo field, -1 left to 1 right, at constant power: the middle as it is, a side up to 3 dB louder
+export function bal([l, r], p = 0) {
+  const a = ((p + 1) * Math.PI) / 4, gl = Math.cos(a) * Math.SQRT2, gr = Math.sin(a) * Math.SQRT2;
+  return [l.map((v) => v * gl), r.map((v) => v * gr)];
+}
+export function add2(bus, sig, at, gain = 1) { add(bus[0], sig[0], at, gain); add(bus[1], sig[1], at, gain); }
+// K-weighted loudest 200 ms per speaker (the two speakers' mean power: a mono sound in both reads as lu() reads it alone)
+export function lu2([l, r]) {
+  const n = Math.max(l.length, Math.round(0.25 * R));
+  const k = (x) => { const y = new Float32Array(n); y.set(x); return biquad(biquad(y, 'highshelf', 1682, 0.707, 4), 'highpass', 38, 0.5); };
+  const kl = k(l), kr = k(r), w = Math.round(0.2 * R);
+  let m = 0;
+  for (let i = 0; i + w <= n; i += 441) { let e = 0; for (let j = 0; j < w; j++) e += kl[i + j] ** 2 + kr[i + j] ** 2; m = Math.max(m, e / (2 * w)); }
+  return -0.691 + 10 * Math.log10(m || 1e-18);
+}
+// a layer at `rel` dB (lu2) before the sound is levelled as a whole
+export const level2 = (p, rel) => { const g = dB(rel - lu2(p)); return both(p, (x) => x.map((v) => v * g)); };
+// the side (left less right) scaled by `w` (0 mono, 1 as it is), none of it under `low` Hz: the low end in the middle
+export function width([l, r], w = 1, low = 0) {
+  const m = l.map((v, i) => (v + r[i]) / 2);
+  let s = l.map((v, i) => ((v - r[i]) / 2) * w);
+  if (low) s = biquad(biquad(s, 'highpass', low), 'highpass', low);
+  return [m.map((v, i) => v + s[i]), m.map((v, i) => v - s[i])];
+}
+// how wide: the side's energy over the mid's above `above` Hz, in dB (-Infinity for mono, 0 for unrelated speakers)
+export function sideOverMid([l, r], above = 150) {
+  const e = (x) => biquad(biquad(x, 'highpass', above), 'highpass', above).reduce((a, v) => a + v * v, 0);
+  const m = e(l.map((v, i) => (v + r[i]) / 2)), s = e(l.map((v, i) => (v - r[i]) / 2));
+  return 10 * Math.log10((s || 1e-30) / (m || 1e-30));
+}
+// Freeverb in stereo from one input: the left as reverb() gives it, the right with Freeverb's 23-sample spread
+export const reverb2 = (x, room = 0.72, damp = 0.5) => [freeverb(x, room, damp, 0), freeverb(x, room, damp, 23)];
+// the limiter on both speakers at once: the gain the louder of the two needs, on both
+export function limit2([l, r], ceiling) {
+  const g = limitGain(l.map((v, i) => Math.max(Math.abs(v), Math.abs(r[i]))), ceiling);
+  return [l.map((v, i) => v * g[i]), r.map((v, i) => v * g[i])];
+}
+// a pair encoded as stereo OGG at the level it has, its peaks held under -2 dB
+export function encodeAsIs2(p, out, tmp) {
+  const wav = join(tmp, 'asis2.f32');
+  writeF32(wav, interleave(limit2(p, 10 ** (-2 / 20))));
+  encode(wav, out, RAW2);
   return loudness(out);
 }
 
