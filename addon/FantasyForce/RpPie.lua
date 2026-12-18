@@ -94,8 +94,10 @@ function P.postClick(down)
   P.decision = nil
   P.setCast(nil)
   rp.ctrlTaken = (P.key() or ""):find("CTRL-", 1, true) ~= nil
+  -- a line naming its target names the one the buff went on (RpChat's rp.targetFor; a ring's sets its own)
+  rp.castOn = d and d.pick and d.pick.line and d.pick or nil
   pcall(P.release, d)
-  rp.ctrlTaken = nil
+  rp.ctrlTaken, rp.castOn = nil, nil
   -- the rings' snippets back on the pie's usual shape, for the next press (RpPieRing.lua; out of combat)
   if ns.rpPieRing and not inCombat() then pcall(ns.rpPieRing.arm) end
 end

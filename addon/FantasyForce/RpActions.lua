@@ -193,8 +193,11 @@ function A.clicked(o, mouse)
   if not b then return end
   if pick and pick.why and mouse ~= "RightButton" then return print_(pick.why) end
   local cast = mouse ~= "RightButton" and o.castText ~= nil
-  if b.opt then return A.optionClick(b, mouse, cast) end
-  return wheel.click(b, mouse, cast)
+  -- a line naming its target names the one the buff went on (RpChat's rp.targetFor)
+  rp.castOn = cast and pick or nil
+  local ok, err = pcall(b.opt and A.optionClick or wheel.click, b, mouse, cast)
+  rp.castOn = nil
+  if not ok then error(err, 0) end
 end
 
 -- Whether a macro's /cast of s's spell goes before its line (A.macroBody: when its spell is known).

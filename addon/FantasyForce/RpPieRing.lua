@@ -1022,7 +1022,11 @@ G.FLYOUT = G.kind({
     item.pick = nil
     if pick and pick.why then return print_(pick.why) end
     if pick then ns.rpBuffs.tried(pick) end
+    -- a line naming its target names the one it went on (rp.targetFor)
+    local was = rp.castOn
+    rp.castOn = pick
     local said = rp.send(item.opt.key, nil, rp.shift(), rp.alt(), (pick and pick.line or item.macro) ~= nil)
+    rp.castOn = was
     if said then print_(said) end
   end,
   -- clicked: out of combat its secure button over it cast it first (RpActions.lua); its line, or why not

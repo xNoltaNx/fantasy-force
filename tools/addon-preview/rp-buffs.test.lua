@@ -464,3 +464,39 @@ do
   Z.ns.rpWheel.close(true)
   tick(Z, 0.3)
 end
+
+-- ------------------------------------------------------- the line names them --
+-- A line that names its target names the one buffed; buffing yourself, a line that names nobody.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local sit = Z.ns.RpLines.find(Z.ns.rp.list(), "intellect")
+  sit.lines = { { kind = "say", text = "A sharp mind for you, %t." } }
+  Z.targetName = "Garrosh"
+  local who, got = buffed(Z, "intellect")
+  local said = Z.said[#Z.said].msg
+  check(who == "Sylvi" and got.said and said:find("Sylvi", 1, true) and not said:find("Garrosh", 1, true),
+    "on Sylvi, your target a warrior: the line names Sylvi: " .. said)
+  -- from the ring too, and the wheel's click
+  run(10)
+  group.members[2].auras = {}
+  openWheel(Z)
+  who, got = clicked(Z, "intellect")
+  said = Z.said[#Z.said].msg
+  check(who == "Sylvi" and said:find("Sylvi", 1, true), "clicked: the line names Sylvi: " .. said)
+  tick(Z, 0.3)
+  -- you: a line naming nobody
+  run(10)
+  Z.auras = {}
+  sit.lines = { { kind = "say", text = "A sharp mind for you, %t." }, { kind = "say", text = "Knowledge is power." } }
+  who, got = buffed(Z, "intellect")
+  said = Z.said[#Z.said].msg
+  check(who == "Zuljin" and said:find("Knowledge", 1, true), "on you: the line naming nobody: " .. said)
+  Z.targetName = nil
+
+  local Sun = mk("Sun", "PALADIN", { group = group })
+  Sun.ns.RpLines.find(Sun.ns.rp.list(), "might").lines = { { kind = "say", text = "Strength to your arm, %t." } }
+  who, got = ringed(Sun, "blessings", "might")
+  said = Sun.said[#Sun.said].msg
+  check(who == "Garrosh" and said:find("Garrosh", 1, true), "a ring's Might: the line names Garrosh: " .. said)
+end
