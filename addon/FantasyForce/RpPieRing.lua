@@ -1024,6 +1024,7 @@ G.FLYOUT = G.kind({
     item.pick = nil
     if pick and pick.why then return print_(pick.why) end
     if pick then ns.rpBuffs.tried(pick) end
+    if item.opt and item.opt.silent then return end
     local cast = (pick and pick.line or item.macro) ~= nil
     if cast and ns.rpBuffs and ns.rpBuffs.isBuff(item.opt, pick)
       and not ns.rpBuffs.castConfirmed(pick, sent) then return end

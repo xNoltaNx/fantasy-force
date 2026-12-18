@@ -28,6 +28,8 @@
 --                                Wheel spells (RpWheelSpells.lua); its lines as any other's
 --     known  = true,             optional, on a fly-out situation: its fly-out holds only the spells the character
 --                                knows (none greyed), none known, no slice; any number in the data (Professions)
+--     silent = true,             optional, on a fly-out button (or situation): casts/opens its spell from the pie,
+--                                wheel or action bar without saying an RP line (its lines stay for /rp and right-click)
 --   }
 -- C.ALL = { situation, ... }: what every class has, after its own (Professions), the same shape; its lines in
 --   C.LINES.ALL.
@@ -9020,16 +9022,16 @@ C.LINES.WARRIOR = {
 -- Its picture is the Crafting window's for every profession (the book), none of its own choices'.
 C.ALL = {
   { key = "professions", label = "Professions", icon = "INV_Misc_Book_09", known = true, flyout = {
-    { key = "alchemy", label = "Alchemy", spell = "Alchemy", icon = "Trade_Alchemy" },
-    { key = "blacksmithing", label = "Blacksmithing", spell = "Blacksmithing", icon = "Trade_BlackSmithing" },
-    { key = "enchanting", label = "Enchanting", spell = "Enchanting", icon = "Trade_Engraving" },
+    { key = "alchemy", label = "Alchemy", spell = "Alchemy", icon = "Trade_Alchemy", silent = true },
+    { key = "blacksmithing", label = "Blacksmithing", spell = "Blacksmithing", icon = "Trade_BlackSmithing", silent = true },
+    { key = "enchanting", label = "Enchanting", spell = "Enchanting", icon = "Trade_Engraving", silent = true },
     { key = "disenchant", label = "Disenchant", spell = "Disenchant", icon = "Spell_Holy_RemoveCurse" },
-    { key = "engineering", label = "Engineering", spell = "Engineering", icon = "Trade_Engineering" },
-    { key = "leatherworking", label = "Leatherworking", spell = "Leatherworking", icon = "INV_Misc_ArmorKit_17" },
-    { key = "tailoring", label = "Tailoring", spell = "Tailoring", icon = "Trade_Tailoring" },
-    { key = "smelting", label = "Smelting", spell = "Smelting", icon = "Spell_Fire_FlameBlades" },
-    { key = "cooking", label = "Cooking", spell = "Cooking", icon = "INV_Misc_Food_15" },
-    { key = "firstaid", label = "First Aid", spell = "First Aid", icon = "Spell_Holy_SealOfSacrifice" },
+    { key = "engineering", label = "Engineering", spell = "Engineering", icon = "Trade_Engineering", silent = true },
+    { key = "leatherworking", label = "Leatherworking", spell = "Leatherworking", icon = "INV_Misc_ArmorKit_17", silent = true },
+    { key = "tailoring", label = "Tailoring", spell = "Tailoring", icon = "Trade_Tailoring", silent = true },
+    { key = "smelting", label = "Smelting", spell = "Smelting", icon = "Spell_Fire_FlameBlades", silent = true },
+    { key = "cooking", label = "Cooking", spell = "Cooking", icon = "INV_Misc_Food_15", silent = true },
+    { key = "firstaid", label = "First Aid", spell = "First Aid", icon = "Spell_Holy_SealOfSacrifice", silent = true },
     { key = "fishing", label = "Fishing", spell = "Fishing", icon = "Trade_Fishing" },
   } },
 }

@@ -108,13 +108,17 @@ function rp.castNote(s)
   if not e then return nil end
   local spell = A.known(e.spell)
   if not spell then
-    if s.spell then return shown(e) .. ": not learned yet." end
+    if s.spell or s.silent then return shown(e) .. ": not learned yet." end
     return shown(e) .. ": not learned yet, so it only speaks."
   end
-  if inCombat() then return "Casts out of combat: in a fight it only speaks." end
+  if inCombat() then
+    if s.silent then return "Opens out of combat." end
+    return "Casts out of combat: in a fight it only speaks."
+  end
   -- a long buff or a resurrection: who it goes on now, or that nobody needs it (RpBuffs.lua)
   local pick = A.pickFor(s)
   if pick then return pick.tip end
+  if s.silent then return "Opens " .. spell .. "." end
   local on = e.on == "friend" and " on your friend, else you." or (e.on == "enemy" and " at your enemy." or ".")
   return "Casts " .. spell .. on
 end
@@ -265,15 +269,20 @@ function A.optionClick(fb, mouse, cast)
     print_("you haven't learned " .. shown(opt) .. " yet.")
     return
   end
+  if opt.silent then
+    wheel.close()
+    return
+  end
   local said = rp.send(opt.key, nil, rp.shift(), rp.alt(), cast)
   if said then print_(said) else wheel.close() end
 end
 
 -- ------------------------------------------------------------- action bars --
 
--- A macro's text for s: its cast (when it has a spell learned), then its line.
+-- A macro's text for s: its cast (when it has a spell learned), then its line (silent options cast only).
 function A.macroBody(s)
   local cast = A.castLine(s)
+  if type(s) == "table" and s.silent then return cast or "" end
   return (cast and (cast .. "\n") or "") .. "/rp " .. s.key
 end
 
@@ -299,15 +308,15 @@ function rp.toBar(key)
   if type(c.rpMacros) ~= "table" then c.rpMacros = {} end
   local name = (A.MACRO_PREFIX .. s.key):sub(1, 16)
   local idx = num(try(GetMacroIndexByName, name), 0)
+  local body, icon = A.macroBody(s), A.macroIcon(s)
   -- a macro of that name that isn't ours (and doesn't say this line): ours gets another name
   if idx > 0 and c.rpMacros[s.key] ~= name then
-    local _, _, body = try(GetMacroInfo, idx)
-    if not str(body):find("/rp " .. s.key, 1, true) then
+    local _, _, cur = try(GetMacroInfo, idx)
+    if not str(cur):find("/rp " .. s.key, 1, true) and cur ~= body then
       name = name:sub(1, 15) .. "+"
       idx = num(try(GetMacroIndexByName, name), 0)
     end
   end
-  local body, icon = A.macroBody(s), A.macroIcon(s)
   local most = num(MAX_CHARACTER_MACROS, 18)
   if idx > 0 then
     local ok, why = pcall(EditMacro, idx, name, icon, body)
