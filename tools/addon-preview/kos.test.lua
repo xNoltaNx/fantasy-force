@@ -159,11 +159,15 @@ check(not shown(kosA.frames.target), "no badge before he's marked")
 local markButton = kosA.frames.target.markButton
 check(shown(markButton), "an unmarked enemy gets the mark button on the portrait")
 FakeGame.click(A, markButton)
-check(A.db().kos["itz shifty"].state == "kos" and not shown(markButton) and shown(kosA.frames.target),
-  "clicking it marks them: the button goes, the badge shows")
+local markBox = A.env.FantasyForceMarkBox
+check(shown(markBox) and markBox.title._text == "Kill on sight: Itz" and not A.db().kos["itz shifty"],
+  "clicking it asks why (portrait-marks.test.lua has the box)")
+markBox.edit._scripts.OnEnterPressed(markBox.edit)
+check(A.db().kos["itz shifty"].state == "kos" and markButton.icon._alpha == 0 and shown(kosA.frames.target),
+  "Enter marks them: the button turns into the badge")
 A.slash("kos clear")
-check(A.db().kos["itz shifty"].state == "cleared" and shown(markButton) and not shown(kosA.frames.target),
-  "cleared: the button is back")
+check(A.db().kos["itz shifty"].state == "cleared" and shown(markButton) and markButton.icon._alpha > 0
+  and not shown(kosA.frames.target), "cleared: the button is back")
 A.slash("kos - ganks lowbies at the crossroads")
 local k = A.db().kos["itz shifty"]
 check(k and k.state == "kos" and k.reason == "ganks lowbies at the crossroads" and k.class == "DRUID" and k.level == 32

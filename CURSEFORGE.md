@@ -59,7 +59,7 @@ Met a great healer, a patient questing partner, or just a good person? Target th
 
 ### 🖱️ Three ways to mark someone
 - **Type it.** With a player targeted, everything after `/ff kos`, `/ff toxic` or `/ff goat` is the reason: `/ff toxic ninja looted the Lionheart Helm`. With nobody targeted, give their name, then a dash, then why: `/ff toxic Jerk Face - ninja looter`.
-- **Click it.** A **Fantasy Force** menu marks or clears all three and adds a reason: in the right-click menu where the game allows it, and on Forever from a small button on their portrait.
+- **Click it.** Their portrait has small faded buttons: a friendly player gets the **toxic** badge at the top left and the **goat** on the right, an enemy the **skull** at the top left. Click one, type why (or don't), press Enter. Click a badge later to change why or clear it. A **Fantasy Force** menu also marks or clears all three: in the right-click menu where the game allows it, and from its key.
 - **Press a key.** Set one for each kind of mark under Key Bindings > Fantasy Force.
 
 ### 🌿 Tithe: who the guild is saving what for

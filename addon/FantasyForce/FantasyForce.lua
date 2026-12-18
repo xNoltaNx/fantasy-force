@@ -8252,11 +8252,42 @@ function kos.dress(b, k)
 end
 
 kos.UNIT_FRAMES = { target = "TargetFrame", focus = "FocusFrame" }
+-- what the box and the buttons call a mark, and its badge
+kos.label, kos.rgb, kos.badgeWord = "Kill on sight", { 1, 0.19, 0.19 }, "the skull"
 
--- The mark button: a small faded skull on the portrait's ring, where the badge goes, while an enemy player who
--- isn't marked is targeted; click it to mark them (it then turns into the badge). Our own plain button, so it
--- works in combat too.
-function kos.makeMarkButton(host, unit, size)
+-- Whether a list's mark button shows for a player (kos.unitInfo's) and their mark on it (nil for none). A mark that's
+-- set has it, over its badge, to change why or clear it. Else an enemy gets the skull, and anyone else the toxic
+-- button and the goat, where each may be set: never you or your guild (kos.refuse, goat.refused).
+function kos.buttonShows(list, info, mark)
+  if not info or info.me then return false end
+  if mark then return true end
+  if list == kos then return kos.enemy(info) and not kos.refuse(info) end
+  if kos.enemy(info) then return false end
+  if list == goat then return not goat.refused(info) end
+  return not kos.refuse(info)
+end
+
+-- Whether the skull or its button is on a unit frame's portrait now (the toxic badge then moves aside from its spot).
+function kos.skullShown(unit)
+  local s = kos.frames[unit]
+  return s and (s:IsShown() or (s.markButton and s.markButton:IsShown())) and true or false
+end
+
+-- A mark button as its player stands: faded on the portrait's ring, or over the badge unseen (covered) once marked.
+function kos.showButton(mb, list, info, mark)
+  if not mb then return end
+  mb.covered = mark and true or false
+  try(mb.icon.SetDesaturated, mb.icon, true)
+  try(mb.icon.SetAlpha, mb.icon, mb.covered and 0 or 0.75)
+  if mb.ring then if mb.covered then mb.ring:Hide() else mb.ring:Show() end end
+  if kos.buttonShows(list, info, mark) then mb:Show() else mb:Hide() end
+end
+
+-- A mark button: a small faded picture of its list's badge (list: kos, toxic or goat) on the portrait's ring, where
+-- the badge goes; click it to say why and mark them (kos.openBox), and it turns into the badge. Our own plain button,
+-- so it works in combat and with a controller.
+function kos.makeMarkButton(host, unit, size, list)
+  list = list or kos
   local b = newFrame("Button", nil, host)
   if not b then return nil end
   b:SetSize(size, size)
@@ -8269,10 +8300,10 @@ function kos.makeMarkButton(host, unit, size)
   b.ring = ring
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetAllPoints()
-  b.icon:SetTexture(kos.ICON)
+  b.icon:SetTexture(list.ICON)
   try(b.icon.SetDesaturated, b.icon, true)
   try(b.icon.SetAlpha, b.icon, 0.75)
-  -- covered: a badge is in this spot, and the button lies over it unseen (Forever, where it opens the tag menu)
+  -- covered: the badge is in this spot, and the button lies over it unseen
   b:SetScript("OnEnter", function(self)
     if not self.covered then
       try(self.icon.SetDesaturated, self.icon, false)
@@ -8281,14 +8312,18 @@ function kos.makeMarkButton(host, unit, size)
     local tt = GameTooltip
     if not tt then return end
     local info = kos.unitInfo(unit)
+    local m = info and list.find(info.name, info.class, info.guid)
+    local c = list.rgb
     try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
-    if ui.padClient() then
-      try(tt.SetText, tt, "Fantasy Force", gameColor("NORMAL"))
-      try(tt.AddLine, tt, "Tag " .. (info and info.name or "them") .. " for the guild.", gameColor("HIGHLIGHT"))
-    else
-      try(tt.SetText, tt, "Mark kill on sight", 1, 0.19, 0.19)
-      try(tt.AddLine, tt, (info and info.name or "Them") .. " gets the skull for everyone in the guild with the addon.",
+    if m then
+      try(tt.SetText, tt, list.label, c[1], c[2], c[3])
+      try(tt.AddLine, tt, "Marked by " .. str(m.by) .. (str(m.reason) ~= "" and (": " .. m.reason) or ""),
         gameColor("HIGHLIGHT"))
+      try(tt.AddLine, tt, "Click to change why, or clear it.", gameColor("GRAY"))
+    else
+      try(tt.SetText, tt, "Mark " .. (list == kos and "kill on sight" or list.label), c[1], c[2], c[3])
+      try(tt.AddLine, tt, (info and info.name or "Them") .. " gets " .. list.badgeWord
+        .. " for everyone in the guild with the addon.", gameColor("HIGHLIGHT"))
     end
     try(tt.Show, tt)
   end)
@@ -8302,12 +8337,7 @@ function kos.makeMarkButton(host, unit, size)
   b:SetScript("OnClick", function(self)
     pcall(function()
       hideTooltip()
-      if ui.padClient() then
-        kos.toggleMenu(unit, self)
-        return
-      end
-      local info = kos.unitInfo(unit)
-      if info then print_(kos.markInfo(info)) end
+      kos.toggleBox(list, unit, self)
     end)
   end)
   b:Hide()
@@ -8352,23 +8382,28 @@ function kos.follow(f, host, mouse)
   end)
 end
 
+-- A list's mark button for a unit frame's badge b, in the badge's spot (b.spot: point, x, y on the portrait).
+function kos.addMarkButton(b, unit, list)
+  b.markButton = kos.makeMarkButton(UIParent, unit, 20, list)
+  if b.markButton then
+    b.markButton:SetPoint("CENTER", kos.portraitOf(b.host), b.spot[1], b.spot[2], b.spot[3])
+    kos.follow(b.markButton, b.host, true)
+  end
+end
+
 -- The target's or focus's skull and mark button: our own frames on UIParent laid over the portrait, never children of
 -- the game's unit frame. On Forever the controller's navigation rescans a game window from inside the call that
 -- makes a frame in it, and a button inside one is a stop on its path: either runs the game's controller code from ours.
+-- The skull's spot is the ring's top left; the toxic badge's is low on the left, the goat's high on the right (theirs).
 function kos.makeUnitBadge(unit)
   local host = _G[kos.UNIT_FRAMES[unit] or ""]
   if type(host) ~= "table" then return false end
   local b = kos.makeBadge(UIParent, 28)
   if not b then return false end
-  local portrait = kos.portraitOf(host)
-  b.host = host
-  b:SetPoint("CENTER", portrait, "TOPLEFT", 6, -6)
+  b.host, b.spot = host, { "TOPLEFT", 6, -6 }
+  b:SetPoint("CENTER", kos.portraitOf(host), b.spot[1], b.spot[2], b.spot[3])
   kos.follow(b, host)
-  b.markButton = kos.makeMarkButton(UIParent, unit, 20)
-  if b.markButton then
-    b.markButton:SetPoint("CENTER", portrait, "TOPLEFT", 6, -6)
-    kos.follow(b.markButton, host, true)
-  end
+  kos.addMarkButton(b, unit, kos)
   return b
 end
 
@@ -8378,8 +8413,9 @@ function kos.updateUnit(unit)
     b = kos.makeUnitBadge(unit)
     kos.frames[unit] = b
   end
-  local info = kos.unitInfo(unit) -- read even with nobody marked: the mark button needs it
+  local info = kos.unitInfo(unit) -- read even with nobody marked: the mark buttons need it
   local k = kos.forUnit(unit, info or false)
+  if kos.box and kos.box:IsShown() then pcall(kos.boxMoved, unit, info or false) end
   if b then
     kos.over(b, b.host)
     if k then
@@ -8388,20 +8424,9 @@ function kos.updateUnit(unit)
     else
       b:Hide()
     end
-    local mb = b.markButton
-    if mb then
-      kos.over(mb, b.host)
-      local show
-      if ui.padClient() then
-        -- the tag menu: any player with something to set or clear
-        show = info and not info.me and #kos.menuEntries(info) > 0
-        mb.covered = show and k and true or false
-        try(mb.icon.SetAlpha, mb.icon, mb.covered and 0 or 0.75)
-        if mb.ring then if mb.covered then mb.ring:Hide() else mb.ring:Show() end end
-      else
-        show = not k and info and kos.enemy(info) and not kos.refuse(info)
-      end
-      if show then mb:Show() else mb:Hide() end
+    if b.markButton then
+      kos.over(b.markButton, b.host)
+      kos.showButton(b.markButton, kos, info, k)
     end
   end
   if k then kos.spotted(k, info) end
@@ -8907,15 +8932,17 @@ end
 kos.NEAR_GAP = 5 -- seconds between one nearby sound and the next, toxic or GOATED
 
 -- What toxic and GOATED do alike, for a list made by kos.sideList. style: { icon, word ("toxic"), now ("is now
--- marked toxic"), cmd ("toxic", as in /ff toxic), label, color, rgb, tint, size, point and x, y (the badge's place
--- on the portrait), plateX (its place beside other badges on a nameplate), tooltip (tt, k), refused (info) -> the
+-- marked toxic"), cmd ("toxic", as in /ff toxic), label, color, rgb, tint, badge ("the toxic badge"), size, point and
+-- x, y (the badge's and its mark button's place on the portrait), aside ({ point, x, y }: their place while the skull
+-- or its button is in that one), plateX (its place beside other badges on a nameplate), tooltip (tt, k), refused
+-- (info) -> the
 -- line that says why not, and for the nearby alert: sound (its parts, played together: { our file or one of the game's by
 -- its id, seconds it starts late }), switch (its tick's field in FantasyForceDB), seen (the field of when each player was
 -- last announced), near (k) prints the line }.
 function kos.sideUI(list, style)
   list.ICON = style.icon
   list.ICON_TEXT = "|T" .. style.icon .. ":14:14|t"
-  list.color, list.label, list.rgb = style.color, style.label, style.rgb
+  list.color, list.label, list.rgb, list.badgeWord = style.color, style.label, style.rgb, style.badge
   list.frames = {}
   list.plates = setmetatable({}, { __mode = "k" })
   list.SOUND = style.sound
@@ -8931,7 +8958,7 @@ function kos.sideUI(list, style)
     return list.find(info.name, info.class, info.guid), info
   end
 
-  -- The target's or focus's badge, made the first time (false where the game has no such frame).
+  -- The target's or focus's badge and its mark button, made the first time (false where the game has no such frame).
   function list.updateUnit(unit, info)
     local b = list.frames[unit]
     if b == nil then
@@ -8940,20 +8967,35 @@ function kos.sideUI(list, style)
       if type(host) == "table" then
         b = kos.makeBadge(UIParent, style.size, style.icon, style.tint) or false
         if b then
-          b.host = host
+          b.host, b.spot = host, { style.point, style.x, style.y }
           b:SetPoint("CENTER", kos.portraitOf(host), style.point, style.x, style.y)
           kos.follow(b, host)
+          kos.addMarkButton(b, unit, list)
         end
       end
       list.frames[unit] = b
     end
-    local k
-    k, info = list.forUnit(unit, info)
+    -- a list with nothing marked doesn't read the unit, but its button needs what the game says of them
+    if info == nil then info = kos.unitInfo(unit) or false end
+    local k = list.forUnit(unit, info)
     if b then
+      -- its spot, or style.aside while the skull (shown just before, in kos.updateUnit) is in it
+      local spot = style.aside and kos.skullShown(unit) and style.aside or b.spot
+      if b.at ~= spot then
+        b.at = spot
+        for _, f in ipairs({ b, b.markButton }) do
+          f:ClearAllPoints()
+          f:SetPoint("CENTER", kos.portraitOf(b.host), spot[1], spot[2], spot[3])
+        end
+      end
       kos.over(b, b.host)
       if k then b:Show() else b:Hide() end
+      if b.markButton then
+        kos.over(b.markButton, b.host)
+        kos.showButton(b.markButton, list, info or nil, k)
+      end
     end
-    if k then list.spotted(k, info) end
+    if k then list.spotted(k, info or nil) end
   end
 
   -- A nameplate's badge: over the plate, moved aside (style.plateX) when another badge is there (shared). Returns
@@ -9183,8 +9225,10 @@ end
 
 kos.sideUI(toxic, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Toxic", word = "toxic", now = "is now marked toxic", cmd = "toxic",
-  label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 },
-  size = 24, point = "BOTTOMLEFT", x = 6, y = 6, plateX = 26,
+  label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 }, badge = "the toxic badge",
+  -- the ring's top left, where an enemy's skull goes (a friendly player never has it: the Director, 18 Dec); with the
+  -- skull there too (an enemy marked both), low on the left (seven o'clock), under the ends of the bars
+  size = 24, point = "TOPLEFT", x = 6, y = -6, aside = { "BOTTOMLEFT", 13, 1 }, plateX = 26,
   -- our "womp womp wooomp" with a sizzle building up to its last beat, and the game's own coughs (chokinggasses_impact_oneshot):
   -- one to open it, fading so it's softer, and two as the last womp dies away (tools/make-toxic-sound.mjs)
   sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 4650556, 0, 350 }, { 4650566, 1.58 }, { 4650564, 1.9 } },
@@ -9261,8 +9305,9 @@ end
 
 kos.sideUI(goat, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Goat", word = "GOATED", now = "is now GOATED", cmd = "goat",
-  label = "GOATED", color = "|cffffd100", rgb = { 1, 0.82, 0 }, tint = { 1, 0.72, 0.1 },
-  size = 26, point = "TOPRIGHT", x = -6, y = -6, plateX = -26,
+  label = "GOATED", color = "|cffffd100", rgb = { 1, 0.82, 0 }, tint = { 1, 0.72, 0.1 }, badge = "the golden goat",
+  -- the ring's right, high (two o'clock): between the raid mark at the top and the PvP icon and level below
+  size = 26, point = "TOPRIGHT", x = -1, y = -13, plateX = -26,
   sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Goat.ogg" } }, switch = "goatAlerts", seen = "goatSeen",
   near = function(k)
     local why = str(k.reason):gsub("[%.%s]+$", "")
@@ -9494,6 +9539,163 @@ function FantasyForce_TagMenu()
   end)
 end
 BINDING_NAME_FANTASYFORCE_TAGMENU = "Tag menu for target"
+
+-- ------------------------------------------------------ the box that asks why --
+-- A mark button on a portrait (kos.makeMarkButton: the skull, the toxic badge's, the goat) opens our own small box
+-- beside the portrait, in the game's dialog look: "Toxic: Rauffle", one line to type why in (optional, and typed in at
+-- once), Mark and Cancel. Enter marks, Escape cancels. A mark already set opens it with its reason: Save a new one, or
+-- Clear the mark. It marks and clears with the Marked tab's own calls, so the guild gets it the same way. Our own frame
+-- and plain buttons, never the game's popups or its Escape list: it works in a fight and with a controller. In a fight
+-- the line isn't typed in by itself, and a fight starting takes the typing away, so the keys stay the game's.
+kos.BOX_W, kos.BOX_H = 260, 102
+
+function kos.boxFrame()
+  if kos.box ~= nil then return kos.box or nil end
+  local f = newFrame("Frame", "FantasyForceMarkBox", UIParent, "BackdropTemplate")
+    or newFrame("Frame", "FantasyForceMarkBox", UIParent)
+  kos.box = f or false
+  if not f then return nil end
+  f:SetSize(kos.BOX_W, kos.BOX_H)
+  try(f.SetFrameStrata, f, "DIALOG")
+  try(f.SetClampedToScreen, f, true)
+  try(f.EnableMouse, f, true)
+  if f.SetBackdrop then
+    pcall(f.SetBackdrop, f, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+      edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 32, edgeSize = 16,
+      insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+  else
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    setColor(bg, 0.05, 0.04, 0.03, 0.94)
+  end
+  f.icon = f:CreateTexture(nil, "ARTWORK")
+  f.icon:SetSize(24, 24)
+  f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -11)
+  f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  f.title:SetPoint("LEFT", f.icon, "RIGHT", 7, 0)
+  f.title:SetWidth(kos.BOX_W - 66)
+  f.title:SetJustifyH("LEFT")
+  try(f.title.SetWordWrap, f.title, false)
+  f.edit = ui.inputBox(f, 22, -42, kos.BOX_W - 40, Sync and Sync.NOTE_MAX or 60)
+  if f.edit then
+    f.hint = f.edit:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.hint:SetPoint("LEFT", f.edit, "LEFT", 1, 0)
+    f.hint:SetText("Why? (optional)")
+    f.edit:SetScript("OnTextChanged", function(self)
+      if str(self:GetText()) == "" then f.hint:Show() else f.hint:Hide() end
+    end)
+    f.edit:SetScript("OnEnterPressed", function() pcall(kos.boxDone, f) end)
+    f.edit:SetScript("OnEscapePressed", function() f:Hide() end)
+  end
+  f.ok = ui.button(f, 0, -70, 80, "Mark", function() kos.boxDone(f) end)
+  f.clear = ui.button(f, 0, -70, 80, "Clear", function() kos.boxClear(f) end)
+  f.cancel = ui.button(f, 0, -70, 80, "Cancel", function() f:Hide() end)
+  f:SetScript("OnHide", function(self)
+    if self.edit then try(self.edit.ClearFocus, self.edit) end
+    self.list, self.info, self.unit, self.mark = nil, nil, nil, nil
+  end)
+  -- Escape with the line not typed in: on Forever a binding of ours while it's open (ui.closeOnEscape); elsewhere that
+  -- would mean writing our name into the game's Escape list, so there Cancel (or the button again) closes it
+  if ui.padClient() then ui.closeOnEscape(f) end
+  pcall(f.RegisterEvent, f, "PLAYER_REGEN_DISABLED")
+  f:SetScript("OnEvent", function(self) if self.edit then try(self.edit.ClearFocus, self.edit) end end)
+  f:Hide()
+  return f
+end
+
+-- The box beside a unit frame's portrait, past the icons on its right: placed once on UIParent from where the portrait
+-- is now (never anchored to the game's frame), else above the middle of the screen.
+function kos.boxPlace(f, unit)
+  f:ClearAllPoints()
+  local host = _G[kos.UNIT_FRAMES[unit] or ""]
+  local p = type(host) == "table" and kos.portraitOf(host) or nil
+  local right, top = p and num(try(p.GetRight, p), 0) or 0, p and num(try(p.GetTop, p), 0) or 0
+  local s = p and num(try(host.GetEffectiveScale, host), 0) or 0
+  local u = num(try(UIParent.GetEffectiveScale, UIParent), 0)
+  if right > 0 and s > 0 and u > 0 then
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", right * s / u + 26, top * s / u + 12)
+  else
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 140)
+  end
+end
+
+-- Opens the box for a list's mark on the player in unit (kos, toxic or goat). False when there's nobody to mark.
+function kos.openBox(list, unit)
+  local info = kos.unitInfo(unit)
+  if not info or info.me then return false end
+  local mark = list.find(info.name, info.class, info.guid)
+  if not mark then
+    local why = list == goat and goat.refused(info) or kos.refuse(info)
+    if why then
+      print_(list == goat and why or ("can't mark " .. info.name .. ": " .. why))
+      return false
+    end
+  end
+  local f = kos.boxFrame()
+  if not f then return false end
+  local copy = {}
+  for k, v in pairs(info) do copy[k] = v end
+  f.list, f.info, f.unit, f.mark = list, copy, unit, mark and mark.name or nil
+  f.icon:SetTexture(list == kos and mark and kos.iconOf(mark) or list.ICON)
+  f.title:SetText(list.label .. ": " .. (info.name:match("^(%S+)") or info.name))
+  -- Mark and Cancel, or Save, Clear and Cancel, in the middle
+  local row = mark and { f.ok, f.clear, f.cancel } or { f.ok, f.cancel }
+  local w, gap = mark and 74 or 84, 8
+  local x = floor((kos.BOX_W - (#row * w + (#row - 1) * gap)) / 2)
+  for _, b in ipairs(row) do
+    b:SetWidth(w)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -68)
+    x = x + w + gap
+  end
+  if f.clear then if mark then f.clear:Show() else f.clear:Hide() end end
+  if f.ok then f.ok:SetText(mark and "Save" or "Mark") end
+  if f.edit then f.edit:SetText(mark and str(mark.reason) or "") end
+  kos.boxPlace(f, unit)
+  hideTooltip()
+  f:Show()
+  if f.edit and not try(InCombatLockdown) then f.edit:SetFocus() end
+  return true
+end
+
+-- A second click on the button that opened it closes it; another button's click opens it for that mark.
+function kos.toggleBox(list, unit)
+  local f = kos.box
+  if f and f:IsShown() and f.list == list and f.unit == unit then
+    f:Hide()
+    return true
+  end
+  return kos.openBox(list, unit)
+end
+
+-- Mark (or Save): the same as the Marked tab's buttons and its reason box. A reason that hasn't changed sends nothing.
+function kos.boxDone(f)
+  local list, info = f.list, f.info
+  if not list or not info then return f:Hide() end
+  local text = f.edit and str(f.edit:GetText()) or ""
+  local now = f.mark and list.marks()[Sync.kosKey(f.mark)]
+  f:Hide()
+  if type(now) == "table" and now.state ~= "cleared" then
+    if str(now.reason) == Sync.cleanNote(text) then return end
+    print_(list.markInfo({ name = now.name }, text))
+    return
+  end
+  print_(list.markInfo(info, text))
+end
+
+function kos.boxClear(f)
+  local list, name = f.list, f.mark
+  f:Hide()
+  if list and name then print_(list.command("clear " .. name)) end
+end
+
+-- The target (or focus) is someone else now, or nobody (info: kos.unitInfo's, false for nobody): the box was for
+-- whoever it was.
+function kos.boxMoved(unit, info)
+  local f = kos.box
+  if not (f and f:IsShown() and f.unit == unit) then return end
+  if not info or Sync.kosKey(info.name) ~= Sync.kosKey(f.info.name) then f:Hide() end
+end
 
 -- ---------------------------------------------------------- the Marked tab --
 -- Who attacked you this session and isn't marked, then everyone marked, newest first; the picked one on the right,

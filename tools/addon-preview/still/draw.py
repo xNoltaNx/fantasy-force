@@ -90,12 +90,26 @@ def game_file(path):
     return _cache[path]
 
 
+def have(path):
+    """Whether the game's own file is in the cache."""
+    return os.path.exists(os.path.join(ARGS.art, *path.lower().split("\\")) + ".blp")
+
+
+def disc():
+    """A soft white disc: TempPortraitAlphaMask's stand-in (the round mask our badges' glow and rings are drawn with)."""
+    im = layer((64, 64))
+    ImageDraw.Draw(im).ellipse((2, 2, 61, 61), fill=(255, 255, 255, 255))
+    return im
+
+
 def stock(path):
     """A texture by its path in the game (None: nothing to draw)."""
     p = str(path).lower().replace("/", "\\")
     p = re.sub(r"\.(blp|tga)$", "", p)
     if "previewportraitring" in p:
         return None
+    if p.endswith("tempportraitalphamask") and not have(p):
+        return disc()
     if p.endswith("white8x8"):
         return Image.new("RGBA", (8, 8), (255, 255, 255, 255))
     m = re.match(r"^interface\\addons\\fantasyforce\\media\\([^.]+)", p)
@@ -356,6 +370,89 @@ def draw_text(n):
         paste(im, ox, oy, alpha)
 
 
+# ---- Forever's target frame (target-scenes.mjs's PreviewTargetFrame): the Director's screenshot of it, target.png
+# in the cache (never in git: the game's art), copied from Scratch the first time, with our old grey skull button
+# taken off its portrait, on the screenshot's own ground carried on round it
+SHOT_SEED = "E:/Proofer/Scratch/wow-mage-macros/2026-12-18-marks/director-target-frame.png"
+SHOT_PX = 1.16  # the screenshot's pixels to one of the game's units
+SHOT_AT = (20.8, 21.5)  # the frame's top left corner in it
+SHOT_SKULL = (199.5, 50.5, 17)  # the old skull button in it, and its shadow
+SHOT_RING_X = 229.5  # the ring's upright axis: what's under the skull is the ring's other side, mirrored
+SHOT_PORTRAIT = (226, 77, 33)  # the portrait's circle: inside it, the model's black background
+SHOT_BAR = (185, 47, 65)  # the name bar's last column clear of the skull, and the rows it runs over
+
+
+def target_png():
+    """The screenshot's path in the cache, None when there's none."""
+    import shutil
+    p = os.path.join(ARGS.art, "..", "target.png")
+    if not os.path.exists(p) and os.path.exists(SHOT_SEED):
+        shutil.copyfile(SHOT_SEED, p)
+    return p if os.path.exists(p) else None
+
+
+def target_shot(hostile):
+    im = Image.open(target_png()).convert("RGB")
+    px, out = im.load(), im.copy()
+    o = out.load()
+    cx, cy, r = SHOT_SKULL
+    for y in range(int(cy - r - 1), int(cy + r + 2)):
+        for x in range(int(cx - r - 1), int(cx + r + 2)):
+            if (x - cx) ** 2 + (y - cy) ** 2 > r * r:
+                continue
+            if (x - SHOT_PORTRAIT[0]) ** 2 + (y - SHOT_PORTRAIT[1]) ** 2 < (SHOT_PORTRAIT[2] - 1) ** 2:
+                o[x, y] = (0, 0, 0)
+            elif x < SHOT_BAR[0] + 7 and SHOT_BAR[1] <= y <= SHOT_BAR[2]:
+                o[x, y] = px[SHOT_BAR[0], y]
+            else:
+                o[x, y] = px[int(2 * SHOT_RING_X - x), y]
+    if hostile:  # an enemy's name bar is red
+        for y in range(36, 72):
+            for x in range(20, 196):
+                rr, gg, bb = o[x, y]
+                if gg > rr + 12 and gg > bb + 12:
+                    o[x, y] = (min(255, int(gg * 1.5)), rr // 2, bb)
+    return out
+
+
+def draw_dialog(n):
+    """The game's dialog look (a UI-DialogBox backdrop: the box that asks why, the attacked-by notice): its dark
+    background and its gold edge."""
+    x0, y0, x1, y1 = box(n)
+    a = n.get("a", 1)
+    fill((x0 + 4 * S, y0 + 4 * S, x1 - 4 * S, y1 - 4 * S), (10, 9, 9, 240), a)
+    if have("interface\\dialogframe\\ui-dialogbox-gold-border"):
+        paste(nine(template("dialogframe\\ui-dialogbox-gold-border"), int(x1 - x0), int(y1 - y0), 16), x0, y0, a)
+    else:
+        fill((x0 + 2 * S, y0 + 2 * S, x1 - 2 * S, y1 - 2 * S), (0, 0, 0, 0), a, radius=4, outline=(70, 52, 20, 255), width=4)
+        fill((x0 + 2 * S, y0 + 2 * S, x1 - 2 * S, y1 - 2 * S), (0, 0, 0, 0), a, radius=4, outline=(222, 178, 72, 255), width=2)
+
+
+def draw_target(n, hostile):
+    if not target_png():  # a plain stand-in: bars and a ringed portrait
+        x, y = n["x"], n["y"]
+        fill((x * S, y * S, (x + 560) * S, (y + 160) * S), (84, 64, 48, 255))
+        fill(((x + 22) * S, (y + 26) * S, (x + 156) * S, (y + 60) * S), (40, 90, 40, 255))
+        fill(((x + 146) * S, (y + 17) * S, (x + 208) * S, (y + 79) * S), (0, 0, 0, 255), radius=31, outline=(190, 150, 70, 255), width=3)
+        return
+    shot = target_shot(hostile)
+    z = S / SHOT_PX
+    big = shot.resize((int(shot.width * z), int(shot.height * z)), Image.LANCZOS).convert("RGBA")
+    x0, y0 = n["x"] * S - SHOT_AT[0] * z, n["y"] * S - SHOT_AT[1] * z
+    edge = [shot.getpixel((x, y)) for x in range(shot.width) for y in (0, 1, shot.height - 2, shot.height - 1)]
+    edge += [shot.getpixel((x, y)) for y in range(shot.height) for x in (0, 1, shot.width - 2, shot.width - 1)]
+    ground = tuple(sorted(c[i] for c in edge)[len(edge) // 2] for i in range(3)) + (255,)
+    fill((x0 - 60 * S, y0 - 60 * S, x0 + 620 * S, y0 + 240 * S), ground)
+    # the screenshot's edges faded into that ground
+    f = int(16 * S)
+    mask = Image.new("L", big.size, 255)
+    d = ImageDraw.Draw(mask)
+    for i in range(f):
+        d.rectangle((i, i, big.width - 1 - i, big.height - 1 - i), outline=int(255 * i / f))
+    big.putalpha(mask)
+    paste(big, x0, y0)
+
+
 # ---- frames: stand-ins for the game's templates
 def draw_frame(n):
     tp = n.get("tp") or ""
@@ -363,6 +460,12 @@ def draw_frame(n):
     a = n.get("a", 1)
     x0, y0, x1, y1 = b
     w, h = int(round(x1 - x0)), int(round(y1 - y0))
+    if "PreviewTargetFrame" in tp:
+        draw_target(n, "Hostile" in tp)
+        return
+    if "ui-dialogbox" in str(n.get("bd") or "").lower() and not tp.strip(", ").replace("BackdropTemplate", ""):
+        draw_dialog(n)
+        return
     if tp == "BasicFrameTemplateWithInset":  # the Chronicle's window: a plain dark frame with a title bar
         fill(b, (30, 27, 24, 255), a, outline=(120, 92, 46, 255), width=2)
         fill((x0 + 2 * S, y0 + 2 * S, x1 - 2 * S, y0 + 22 * S), (52, 43, 33, 255), a)
@@ -393,7 +496,11 @@ def draw_frame(n):
         paste(tiled(template("framegeneral\\ui-background-marble"), w, h), x0, y0, a)
         fill(b, (0, 0, 0, 0), a, outline=(52, 48, 42, 255), width=1)
     elif "UIPanelButtonTemplate" in tp:
-        paste(three_slice(template("buttons\\ui-panel-button-disabled" if n.get("dis") else "buttons\\ui-panel-button-up"), w, h), x0, y0, a)
+        art = "interface\\buttons\\ui-panel-button-disabled" if n.get("dis") else "interface\\buttons\\ui-panel-button-up"
+        if have(art):
+            paste(three_slice(game_file(art), w, h), x0, y0, a)
+        else:  # the game's red button, drawn plain
+            fill(b, (92, 64, 52, 255) if n.get("dis") else (128, 18, 8, 255), a, radius=3, outline=(176, 136, 64, 255), width=1)
     elif "UICheckButtonTemplate" in tp:
         paste(template("buttons\\ui-checkbox-up").resize((w, h), Image.LANCZOS), x0, y0, a)
         if n.get("chk"):

@@ -1006,6 +1006,8 @@ const pick = (view, name) => `
   for _, d in ipairs(w.items) do if not d.header and (d.name == "${name}" or d.text == "${name}") then w.pick = d.key or d.e.key end end
   ui.render(w)`;
 
+// the target frame's: the marks on its portrait, and the box that asks why
+import { TARGET_SCENES } from './target-scenes.mjs';
 export const SCENES = {
   bank: ['/ff bank', 'views.Bank.pick = 14047 ui.render(views.Bank)'],
   'bank-list': ['/ff bank', 'ui.state().bankList = true ui.render(views.Bank)' + pick('views.Bank', 'Runecloth')],
@@ -1026,6 +1028,7 @@ export const SCENES = {
   marked: ['/ff marked', MARKS + 'local w = views.Kos w.pick = "k:zugthar skullsplit" ui.render(w)'],
   'marked-attacker': ['/ff marked', MARKS + 'local w = views.Kos w.pick = "a:Player-9-1" ui.render(w)'],
   'marked-filter': ['/ff marked', MARKS + 'local w = views.Kos w.pick = "t:jerk face" Fake.click(client, w.toxicButton) ui.render(w)'],
+  ...TARGET_SCENES,
   site: ['/ff site', ''],
   options: ['/ff options', ''],
   'options-more': ['/ff options', 'local o = panel.options Fake.click(client, o.moreCharacter) Fake.click(client, o.moreAccent) client.ns.AccentChat.setAccent("troll") panel.refresh()'],
