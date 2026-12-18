@@ -307,6 +307,22 @@ const rpWizSoFar = (i) => RP_WIZ + `Wz.answer(4) P.settle() P.settle()
   Wz.cards[${i}]._scripts.OnEnter(Wz.cards[${i}]) P.settle()`;
 // a voice's result screen, for a troll
 const rpVoice = (key) => RP_WIZ + `Wz.voice = "${key}" Wz.go("result") P.settle()`;
+// The result's Wheel key (the Director, 18 Dec: "change their rp wheel key at the end of the wizard"): at rest (the
+// login default T), waiting for a key after a click, and after a mouse's side button is set.
+const RP_KEY = rpVoice('jovial');
+const RP_KEY_WAIT = RP_KEY + `
+  local k = Wz.result.key
+  Fake.click(client, k)
+  P.settle()
+  local x, y = k:GetCenter()
+  _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 30, y - 4
+`;
+const RP_KEY_SET = RP_KEY + `
+  local k = Wz.result.key
+  Fake.click(client, k)
+  k._scripts.OnMouseDown(k, "Button4")
+  P.settle()
+`;
 // The wizard's clip, at real speed, 30 frames a second (each runs the window's OnUpdate for 1/30 s): the first
 // question eases in; the mouse rests on Call the spirits long enough to read its line, and picks it; then Share the meal
 // (passing over Read the flames), My faith and Stand firm (Spiritual), the voice so far along the foot after each; the
@@ -827,7 +843,7 @@ const PIE_TAKEN = RP + `
   tfs:SetText("General")
   local msg = ""
   for _, line in ipairs(client.chat) do
-    if tostring(line):find("RP pie", 1, true) then msg = tostring(line) break end
+    if tostring(line):find("RP wheel", 1, true) then msg = tostring(line) break end
   end
   local fs = box:CreateFontString(nil, "OVERLAY", "ChatFontNormal")
   fs:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -14)
@@ -837,7 +853,7 @@ const PIE_TAKEN = RP + `
   fs:SetText(msg)
   local note = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   note:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 14, 12)
-  note:SetText("T = Attack Target, G = Target Last Hostile (neither changed; RP pie left unbound)")
+  note:SetText("T = Attack Target, G = Target Last Hostile: the game's own defaults, so the wheel takes T")
   P.crop({ box, tab }, 14)
 `;
 // The game's Key Bindings window can't be drawn here: a plain stand-in of its Fantasy Force rows, from Bindings.xml in
@@ -899,6 +915,10 @@ export const SCENES = {
   site: ['/ff site', ''],
   options: ['/ff options', ''],
   'options-more': ['/ff options', 'local o = panel.options Fake.click(client, o.moreCharacter) Fake.click(client, o.moreAccent) client.ns.AccentChat.setAccent("troll") panel.refresh()'],
+  // Roleplay with a voice kept and a long key (a mouse's side button) set from it: the footer says so
+  'options-roleplay': ['/ff options', 'local o = panel.options client.ns.rp.charDB().rpVoice = { voice = "boisterous" } panel.refreshOptions() Fake.click(client, o.wheelKey) o.wheelKey._scripts.OnMouseDown(o.wheelKey, "Button4")'],
+  // Roleplay's Wheel key clicked: it waits, the footer says how
+  'options-wheel-key': ['/ff options', 'local o = panel.options Fake.click(client, o.wheelKey) local x, y = o.wheelKey:GetCenter() _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 24, y - 4'],
   help: ['/ff bank', 'Fake.click(client, panel.helpButton)'],
   'form-ask': ['/ff tithe', 'T.openForm(T.view, "ask", 12365)'],
   'form-goal': ['/ff tithe', 'T.openForm(T.view, "goal", nil)'],
@@ -929,6 +949,9 @@ export const SCENES = {
   'rp-wiz-so-far': ['/ff bank', rpWizSoFar(1), 'P.rpCrop'],
   ...Object.fromEntries(['honorable', 'boisterous', 'mystic', 'spiritual', 'cunning', 'grim', 'jovial']
     .map((v) => [`rp-voice-${v}`, ['/ff bank', rpVoice(v), 'P.rpCrop']])),
+  'rp-result-key': ['/ff bank', RP_KEY, 'P.rpCrop'],
+  'rp-result-key-wait': ['/ff bank', RP_KEY_WAIT, 'P.rpCrop'],
+  'rp-result-key-set': ['/ff bank', RP_KEY_SET, 'P.rpCrop'],
   'rp-wiz-clip': ['/ff bank', RP_WIZ_CLIP_SETUP, 'P.rpCrop', { frames: Math.round(13.6 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
   'rp-welcome': ['/ff bank', RP_WEL, 'P.rpCrop'],
   'rp-welcome-hover': ['/ff bank', rpWelHover('grim'), 'P.rpCrop'],

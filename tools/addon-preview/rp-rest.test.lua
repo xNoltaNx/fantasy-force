@@ -226,7 +226,7 @@ end
 -- a pie key of Ctrl-T: the Ctrl held for the key itself isn't asking for the line
 do
   local K = mk("Ctrl Key")
-  check(K.ns.rpPie.setKey("CTRL-T"):find("holds the pie"), "the pie on Ctrl-T")
+  check(K.ns.rpPie.setKey("CTRL-T"):find("holds the wheel"), "the pie on Ctrl-T")
   K.ctrl = true
   local n = sent(K)
   flick(K, "water")

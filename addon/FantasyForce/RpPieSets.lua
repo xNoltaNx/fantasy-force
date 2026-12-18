@@ -23,7 +23,7 @@ local type, ipairs, pcall, tonumber = type, ipairs, pcall, tonumber
 
 local S = { ICON = "Interface\\Icons\\INV_Chest_Cloth_17" }
 ns.rpPieSets = S
-S.FIGHT_CLICK = "In a fight, hold the pie key and flick to a set: a click can't put one on there."
+S.FIGHT_CLICK = "In a fight, hold the wheel key and flick to a set: a click can't put one on there."
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 

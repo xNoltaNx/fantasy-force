@@ -201,8 +201,10 @@ function rp.setRest(sec)
   if p and p.rest then p.rest:SetText(R.restName(rp.restLength())) end
 end
 
--- The editor's spot for it: "Spell lines [ 5 min ]" at x, y in parent, width across, as the Pie key's. A click: the
+-- The editor's spot for it: "Spell lines [ 5 min ]" at x, y in parent, width across, as the Wheel key's. A click: the
 -- choices, the one kept in gold; a click on one keeps it.
+-- A spot's name before its button (Spell lines, Wheel key): this wide, so the editor's buttons line up.
+rp.SPOT_LABEL = 60
 rp.REST_TIP = "How often a spell's line goes with its cast (Conjure Water, a buff, a portal): every cast, or once in "
   .. "a while, the cast going quietly between. Each situation keeps its own; what only speaks always speaks. Ctrl held "
   .. "as you cast says it anyway."
@@ -212,7 +214,7 @@ function rp.restSpot(parent, px, py, width)
   local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
   label:SetText("Spell lines")
-  local b = ui.button(parent, px + 52, py, num(width, 156) - 52, R.restName(rp.restLength()),
+  local b = ui.button(parent, px + rp.SPOT_LABEL, py, num(width, 156) - rp.SPOT_LABEL, R.restName(rp.restLength()),
     function(self) rp.toggleRest(self) end)
   if not b then return nil end
   b.label = label
@@ -291,11 +293,14 @@ function rp.togglePicker(sit, anchor, place, onSaid)
   return true
 end
 
--- Something changed the situations (the editor, restore): the wheel and the editor show it.
+-- Something changed the situations or the voice (the editor, restore, the wizard's Keep): the wheel, the editor and the
+-- FF window's Options (its Roleplay section) show it.
 function rp.changed()
   if rp.menu then rp.menu:Hide() end
   pcall(rp.redraw)
   if rp.edit and rp.edit.frame:IsShown() then pcall(rp.drawEditor) end
+  local pn = ff.panel
+  if pn and pn.current == "Options" and pn.options then pcall(pn.refreshOptions) end
 end
 
 -- -------------------------------------------------------------- the editor --
@@ -394,7 +399,7 @@ function rp.makeEditor()
   end, "Back to the lines the addon came with.")
   p.voiceButton = ui.button(f, 8, -88 - listH, 156, "Voice", function() rp.openWizard() end,
     "Your character's voice: the wizard finds it.")
-  -- the RP pie's key (RpPie.lua): click it, press a key
+  -- the RP wheel's key, Wheel key (RpPie.lua): click it, press a key
   p.pieKey = rp.pieKeySpot(f, 8, -114 - listH, 156)
   -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
   p.nested = rp.nestedSpot(f, 8, -142 - listH)
@@ -775,10 +780,14 @@ function rp.castNote(sit) return nil end
 -- whether a macro's /cast of sit's spell goes before its /rp (its spell known: RpActions' macro has the /cast)
 function rp.casts(sit) return false end
 
--- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none), and the editor's Pie key spot, made in
--- parent at x, y, width across (nil when it can't be).
+-- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none); a Wheel key spot in the editor's look,
+-- parent's own, made at x, y, width across, its lines to status(line) (the editor's status line unless given); and a
+-- button of the caller's made a Wheel key spot, in its own look (RpPie's P.attach), nil when they can't be; and a spot
+-- stopping waiting for a key.
 function rp.pieKeyText() return nil end
-function rp.pieKeySpot(parent, x, y, width) return nil end
+function rp.pieKeySpot(parent, x, y, width, status) return nil end
+function rp.pieKeyOn(button, look) return nil end
+function rp.pieKeyStop(button) end
 -- The pie's rings (RpPieRing.lua) fill this in: the editor's Nested choices (Ring / Bubble), made in parent at x, y.
 function rp.nestedSpot(parent, x, y) return nil end
 -- The pie's Talk (RpPieTalk.lua) fills this in: the editor's Talk in one bubble, made in parent at x, y.

@@ -316,7 +316,7 @@ function wheel.makeIcon()
   ui.tip(b, function() if not wheel.isOpen then return "RP lines" end end, function()
     local key = rp.pieKeyText()
     return "Click: your situations, to say a line. Right-click: edit lines. Drag: move.\n"
-      .. (key and ("Pie key: " .. key .. ". Hold it, move toward a situation, let go.\n") or "") .. "/rp hides it."
+      .. (key and ("Wheel key: " .. key .. ". Hold it, move toward a situation, let go.\n") or "") .. "/rp hides it."
   end)
   wheel.place()
   b:Hide()
@@ -841,7 +841,7 @@ function wheel.tipLines(tt, s)
   wheel.tipClock = clock
   if clock then try(tt.AddLine, tt, "Line rests " .. clock .. ". Ctrl: say it now.", 0.7, 0.7, 0.7, true) end
   if s.flyout then
-    try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held pie key: flick to it, then on to a spell. "
+    try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "
       .. "Right-click: pick a line.", 1, 0.82, 0, true)
   else
     try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to the chat you're typing in. Shift: /say. Alt: emote only. "

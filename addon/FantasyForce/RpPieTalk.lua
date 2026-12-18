@@ -105,7 +105,7 @@ function T.tip(tt, s)
   local names = {}
   for _, t in ipairs(s.items or {}) do names[#names + 1] = t.label end
   try(tt.AddLine, tt, table.concat(names, ", "), 1, 1, 1, true)
-  try(tt.AddLine, tt, "Click: what you can say, to click. Held pie key: flick to Talk, then to one.", 1, 0.82, 0, true)
+  try(tt.AddLine, tt, "Click: what you can say, to click. Held wheel key: flick to Talk, then to one.", 1, 0.82, 0, true)
   try(tt.Show, tt)
 end
 
