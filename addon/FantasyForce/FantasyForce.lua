@@ -7902,10 +7902,10 @@ function kos.addMarkButton(b, unit, list)
 end
 
 -- A mark's spot on the portrait's ring (point, x, y), for its button and then its badge. The top left is the skull's on
--- an enemy and the toxic badge's on anyone else, as the two never show on one player; the goat's is its mirror at the
--- top right, at the same height (the Director, 18 Dec). The game's raid mark sits between them at the top, and its PvP
+-- an enemy and the toxic badge's on anyone else, as the two never show on one player; the goat's is mirrored about the
+-- visible gold ring's centre (~2.5 units right of Portrait's), at the same height (the Director, 18 Dec). The game's raid mark sits clear between them, and its PvP
 -- icon and level below the goat.
-kos.SPOT_LEFT, kos.SPOT_RIGHT = { "TOPLEFT", 6, -6 }, { "TOPRIGHT", -6, -6 }
+kos.SPOT_LEFT, kos.SPOT_RIGHT = { "TOPLEFT", 6, -6 }, { "TOPRIGHT", -1, -6 }
 
 -- The target's or focus's skull and mark button: our own frames on UIParent laid over the portrait, never children of
 -- the game's unit frame. On Forever the controller's navigation rescans a game window from inside the call that
