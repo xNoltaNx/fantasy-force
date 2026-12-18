@@ -371,11 +371,12 @@ do
   tick(Z, 0.05)
   check(not W.shown(), "a click anywhere else closes it")
   tick(Z, 0.3)
-  -- the key again while it's open: it closes, and that press's release does nothing
+  -- the key again while it's open: it closes, and that press's release does nothing (later than a double tap's
+  -- 0.35 s, which casts your next buff: rp-buff-up.test.lua)
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "Q")
   FakeGame.keyUp(Z, "Q")
-  tick(Z, 0.3)
+  tick(Z, 0.5)
   check(W.shown(), "open")
   n = #Z.said
   FakeGame.keyDown(Z, "Q")
