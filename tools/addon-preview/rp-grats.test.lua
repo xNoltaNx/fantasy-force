@@ -213,20 +213,36 @@ do
   check(accented >= 6, "in the troll's words and accent: " .. accented)
 end
 
--- every class's pie still opens as one ring in the middle of the screen: its situations, Grats among them, and Sets
+-- every class's pie still opens as one ring in the middle of the screen, as it starts: Talk (Grats in it, with every
+-- situation that only speaks), the spells and Sets (the Director, 17 Dec). With Talk off, every situation its own slice
+-- (a mage's 20, a warlock's 21, since every class's spells, 18 Dec): two rings at most.
 do
   local W = Z.ns.rpWheel
   local SW, SH = Z.env.UIParent:GetWidth(), Z.env.UIParent:GetHeight()
+  local function rings(spots)
+    local radii = {}
+    for _, p in ipairs(spots) do
+      local r, seen = math.sqrt(p.x ^ 2 + p.y ^ 2), false
+      for _, q in ipairs(radii) do if math.abs(q - r) < 0.5 then seen = true end end
+      if not seen then radii[#radii + 1] = r end
+    end
+    return #radii
+  end
   local most, who = 0, ""
   for class in pairs(C.CLASSES) do
-    local n = #V.build({ voice = "jovial", race = "troll", strength = "light", class = class }) + 1
-    if n > most then most, who = n, class end
+    local set = V.build({ voice = "jovial", race = "troll", strength = "light", class = class })
+    local casts = 0
+    for _, s in ipairs(set) do if s.action or s.flyout then casts = casts + 1 end end
+    local n = casts + 2 -- Talk and Sets
     local spots = W.layout(n, SW / 2, SH / 2, SW, SH)
     local r1 = math.sqrt(spots[1].x ^ 2 + spots[1].y ^ 2)
     for i, p in ipairs(spots) do
       check(math.abs(math.sqrt(p.x ^ 2 + p.y ^ 2) - r1) < 0.5, class .. ": one ring, slice " .. i .. " of " .. n)
     end
     check(r1 <= W.R1_MAX, class .. ": a compact ring, radius " .. r1)
+    local flat = #set + 1
+    if flat > most then most, who = flat, class end
+    check(rings(W.layout(flat, SW / 2, SH / 2, SW, SH)) <= 2, class .. ": Talk off, " .. flat .. " slices in two rings at most")
   end
   check(most >= 16, "(the most: " .. who .. "'s " .. most .. ")")
 end

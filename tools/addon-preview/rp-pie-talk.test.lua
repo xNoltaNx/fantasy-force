@@ -190,7 +190,8 @@ do
       end
     end
     for _, s in ipairs(crp.list()) do check(seen[s.key], class .. ": " .. s.key .. " lost") end
-    check(#main <= 7, class .. ": a short pie: " .. keysOf(main))
+    -- every class's spells (18 Dec): Talk and the spells 9 at most, Sets the 10th (rp-voice.test.lua counts it)
+    check(#main <= 9, class .. ": a short pie: " .. keysOf(main))
     check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, class .. ": nothing of the game's touched")
   end
   check(most == 12, "the most a class has to say: 12 (" .. table.concat(counts, ", ") .. ")")

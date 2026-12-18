@@ -445,7 +445,7 @@ do
   clearOfPie(K, "demons")
   local keys = {}
   for _, rb in ipairs(out(K)) do keys[#keys + 1] = rb.item.opt.key end
-  check(table.concat(keys, ",") == "imp,voidwalker,succubus,felhunter,sacrifice", "five demons: " .. table.concat(keys, ","))
+  check(table.concat(keys, ",") == "imp,voidwalker,succubus,incubus,felhunter", "five demons: " .. table.concat(keys, ","))
   FakeGame.keyUp(K, "T")
   tick(K, 0.4)
   for _, pick in ipairs({ "imp", "voidwalker", "succubus", "felhunter" }) do

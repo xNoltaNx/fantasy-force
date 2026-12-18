@@ -86,7 +86,7 @@ const RP = `
   end
 `;
 // every situation's name shown at once (in game a name shows under the mouse), for checking each picture at a glance
-const RP_NAMES = RP + `
+const NAMES_SHOW = `
   P.openWheel()
   local fs = { W.icon }
   for _, b in ipairs(W.slices) do
@@ -99,6 +99,7 @@ const RP_NAMES = RP + `
   end
   P.crop(fs, 14)
 `;
+const RP_NAMES = RP + NAMES_SHOW;
 // every slice, for a crop round the whole wheel
 const RP_ALL = `
   local function wheelParts(more)
@@ -220,24 +221,36 @@ const RP_RING = `
   local function ringParts() local fs = {} for _, rb in ipairs(G.buttons) do if rb.item then fs[#fs + 1] = rb end end return fs end
   local function ringFor(key) for _, rb in ipairs(G.buttons) do if rb.item and rb.item.opt.key == key then return rb end end end
 `;
-const FLY_SHOW = `
-  client.env.GetSpellInfo = function(s) if s == "Portal: Undercity" then return nil end return s end
+// slice's fly-out open, the mouse on its button hover (its tooltip beside the wheel); grey: a spell not learned
+const flyShow = (slice, hover, grey) => `
+  client.env.GetSpellInfo = function(s) if s == ${JSON.stringify(grey ?? '')} then return nil end return s end
   P.openWheel()
-  Fake.click(client, P.slice("portal"))
+  Fake.click(client, P.slice("${slice}"))
   for _ = 1, 30 do P.update(1 / 60) end
-  local org = ringFor("orgrimmar")
-  org._scripts.OnEnter(org)
+  local hov = ringFor("${hover}")
+  hov._scripts.OnEnter(hov)
   for _ = 1, 12 do P.update(1 / 60) end
-  local x, y = org:GetCenter()
+  local x, y = hov:GetCenter()
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6
   local parts = ringParts()
   if G.bub and G.bub:IsShown() then parts[#parts + 1] = G.bub end
   P.crop(wheelParts(parts), 16, 430)
 `;
+const FLY_SHOW = flyShow('portal', 'orgrimmar', 'Portal: Undercity');
 // (Ring picked in the editor: the bubble is the default for nested choices, the Director's pick, 17 Dec.)
 const RP_FLY = RP + RP_ALL + RP_RING + 'G.setLayout("ring")' + FLY_SHOW;
 // the same in the default layout for nested choices: the cities in a bubble of their own, out past Portal
 const RP_BUBBLE = RP + RP_ALL + RP_RING + 'G.setLayout("bubble")' + FLY_SHOW;
+// Every class's spells (18 Dec): the mage's Teleport open in the default layout, the mouse on Orgrimmar
+const RP_TELEPORT = RP + RP_ALL + RP_RING + 'G.setLayout("bubble")' + flyShow('teleport', 'tporgrimmar');
+// Each class's wheel as it starts (Talk on), every name shown, a Horde race of the class (Forever's paladins are
+// Forsaken): rp-class-mage ... rp-class-warrior
+const CLASS_RACE = { MAGE: 'Troll', WARLOCK: 'Orc', PRIEST: 'Troll', DRUID: 'Tauren', SHAMAN: 'Troll',
+  PALADIN: 'Scourge', HUNTER: 'Troll', ROGUE: 'Troll', WARRIOR: 'Orc' };
+const rpClass = (cls) => RP + `
+  client.env.UnitRace = function() return ${JSON.stringify(CLASS_RACE[cls] === 'Scourge' ? 'Undead' : CLASS_RACE[cls])}, "${CLASS_RACE[cls]}" end
+  client.env.UnitClass = function() return "${cls[0] + cls.slice(1).toLowerCase()}", "${cls}" end
+` + NAMES_SHOW;
 // The ring's clip (Ring picked): the wheel open, the mouse goes to Portal and clicks (the cities open round it, the
 // wheel set back), rests on Orgrimmar (its tooltip), then Undercity (greyed: not learned).
 const RP_FLY_CLIP_SETUP = RP + RP_ALL + RP_RING + 'G.setLayout("ring")' + `
@@ -934,6 +947,8 @@ export const SCENES = {
   'rp-clip': ['/ff bank', RP_CLIP_SETUP, 'P.rpCrop', { frames: 372, each: RP_CLIP_FRAME }],
   'rp-flyout': ['/ff bank', RP_FLY, 'P.rpCrop'],
   'rp-bubble': ['/ff bank', RP_BUBBLE, 'P.rpCrop'],
+  'rp-teleport': ['/ff bank', RP_TELEPORT, 'P.rpCrop'],
+  ...Object.fromEntries(Object.keys(CLASS_RACE).map((c) => [`rp-class-${c.toLowerCase()}`, ['/ff bank', rpClass(c), 'P.rpCrop']])),
   'rp-fly-clip': ['/ff bank', RP_FLY_CLIP_SETUP, 'P.rpCrop', { frames: 216, each: RP_FLY_CLIP_FRAME }],
   'rp-wiz-cards': ['/ff bank', RP_WIZ, 'P.rpCrop'],
   'rp-wiz-hover': ['/ff bank', rpWizHover(2), 'P.rpCrop'],
