@@ -500,3 +500,83 @@ do
   said = Sun.said[#Sun.said].msg
   check(who == "Garrosh" and said:find("Garrosh", 1, true), "a ring's Might: the line names Garrosh: " .. said)
 end
+
+-- ------------------------------------------------------------------ in a fight --
+-- Nothing secure may change in a fight, so it's as it always was: the pie's slice only speaks, a ring casts what it
+-- was armed with (your friendly target, else you), and nothing of ours is touched. Action-bar macros are as before.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  FakeGame.enterCombat(Z)
+  local who, got = buffed(Z, "intellect")
+  check(not who and got.said, "the pie's Intellect in a fight: only its line: " .. tostring(who))
+  check(#Z.blocked == 0, "nothing secure touched: " .. table.concat(Z.blocked, "; "))
+  FakeGame.leaveCombat(Z)
+  check(Z.ns.rp.toBar("intellect") == nil, "Intellect goes on a bar")
+  local mac = Z.macros[Z.env.GetMacroIndexByName("RP intellect")]
+  check(mac and mac.body == "/cast [@target,help,nodead][@player] Arcane Intellect\n/rp intellect",
+    "its macro as before: " .. tostring(mac and mac.body))
+
+  local Sun = mk("Sun", "PALADIN", { group = group })
+  Sun.auras = { ["Blessing of Wisdom"] = 1500 }
+  FakeGame.enterCombat(Sun)
+  who, got = ringed(Sun, "blessings", "wisdom")
+  check(got.cast and got.cast.spell == "Blessing of Wisdom" and who == "Sun",
+    "a ring's Wisdom in a fight: as armed, on you (nobody targeted), though Sylvi needs it: " .. tostring(who))
+  check(#Sun.blocked == 0, "nothing secure touched: " .. table.concat(Sun.blocked, "; "))
+  FakeGame.leaveCombat(Sun)
+  who = ringed(Sun, "blessings", "wisdom")
+  check(who == "Sylvi", "the fight over: Sylvi: " .. tostring(who))
+  check(#FakeGame.tainted(Sun) == 0 and #FakeGame.tainted(Z) == 0, "nothing of the game's touched")
+end
+
+-- ------------------------------------------------------- which spells are smart --
+-- The long party buffs and the resurrections in every class's set (and the editor's lists) are smart; what's aimed on
+-- purpose isn't. Every smart one is a spell some class casts, spelt as it is there.
+do
+  local Z = mk("Zuljin", "MAGE")
+  local B, C = Z.ns.rpBuffs, Z.ns.RpClasses
+  local SMART = { intellect = "buff", fortitude = "buff", spirit = "buff", shadowprot = "buff", mark = "buff",
+    might = "buff", wisdom = "buff", kings = "buff", resurrect = "dead", rebirth = "dead", ancestral = "dead",
+    redemption = "dead" }
+  local AIMED = { shield = true, fearward = true, innervate = true, protection = true, waterwalk = true, summon = true }
+  local casts = {}
+  for class, list in pairs(C.CLASSES) do
+    for _, s in ipairs(list) do
+      local entries = s.flyout or { s.action and { key = s.key, spell = s.action.spell } or nil }
+      for _, e in ipairs(entries) do
+        local spec = B.spec(e)
+        if type(e.spell) == "string" then casts[e.spell] = true end
+        if SMART[e.key] then
+          check(spec and (SMART[e.key] == "dead") == (spec.dead == true), class .. "'s " .. e.key .. " is smart")
+        elseif AIMED[e.key] then
+          check(not spec, class .. "'s " .. e.key .. " goes where it's aimed")
+        end
+      end
+    end
+    for _, n in ipairs(C.SPELLS[class] or {}) do casts[n] = true end
+  end
+  for _, n in ipairs({ "Thorns", "Arcane Brilliance", "Prayer of Fortitude", "Gift of the Wild" }) do
+    check(B.spec({ spell = n }), n .. " (the editor's) is smart")
+  end
+  for name, spec in pairs(C.BUFFS) do
+    check(casts[name], name .. " is a spell some class casts, spelt the same")
+    local has = false
+    for _, a in ipairs(spec.auras or {}) do if a == name then has = true end end
+    check(spec.dead or has, name .. " counts as having it")
+  end
+end
+
+-- --------------------------------------------------------- the Greater Blessings --
+-- A Greater Blessing goes on everyone of one class: three or more of a class needing it, with a Symbol of Kings.
+do
+  local raid = { raid = true, members = { { name = "W1", class = "WARRIOR" }, { name = "W2", class = "WARRIOR" },
+    { name = "W3", class = "WARRIOR", sub = 2 }, { name = "Sylvi", class = "PRIEST" } } }
+  local Sun = mk("Sun", "PALADIN", { group = raid, bags = { [0] = { { id = 21177, count = 10 } } },
+    known = { ["Blessing of Kings"] = true, ["Greater Blessing of Kings"] = true } })
+  local who, got = ringed(Sun, "blessings", "kings")
+  check(who == "Sun" and got.cast.spell == "Blessing of Kings", "you, the only paladin: Kings: " .. tostring(got.cast and got.cast.spell))
+  who, got = ringed(Sun, "blessings", "kings")
+  check(who == "W1" and got.cast.spell == "Greater Blessing of Kings",
+    "three warriors need it, across two groups: Greater Blessing of Kings on one: " .. tostring(got.cast and got.cast.spell))
+end
