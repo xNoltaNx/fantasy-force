@@ -82,15 +82,20 @@ end
 -- needs it (RpBuffs.lua's pick: its line, nil when nobody does, and the pick itself; that one counts as tried);
 -- anything else, and in a fight, castLine's (and should the pick ever fail, castLine's: the press still casts).
 function A.castNow(s)
-  local B = ns.rpBuffs
-  if B and not inCombat() then
-    local ok, pick = pcall(B.pick, A.entry(s))
-    if ok and pick then
-      B.tried(pick)
-      return pick.line, pick
-    end
+  local pick = A.pickFor(s)
+  if pick then
+    ns.rpBuffs.tried(pick)
+    return pick.line, pick
   end
   return A.castLine(s), nil
+end
+
+-- Out of combat, a long buff's or a resurrection's pick for s now (RpBuffs.lua), nobody marked tried; else nil.
+function A.pickFor(s)
+  local B = ns.rpBuffs
+  if not B or inCombat() then return nil end
+  local ok, pick = pcall(B.pick, A.entry(s))
+  return ok and pick or nil
 end
 
 -- What it casts, for its tooltip.

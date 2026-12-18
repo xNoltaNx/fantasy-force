@@ -557,6 +557,24 @@ function G.heldRing()
 end
 function G.held() return G.heldRing() ~= nil end
 
+-- Just before the key's release with a ring out (RpPie.lua's PreClick), out of combat: each long buff or resurrection
+-- in it set on whoever needs it now (RpActions' pickFor, RpBuffs.lua), for the release's snippet to run if it picks
+-- it (nothing when nobody needs it); the pick kept on its item for its line. In a fight the armed macros stay.
+function G.preRelease()
+  local r = G.heldRing()
+  local ring = r and G.armed[r]
+  if not ring then return end
+  local b, fight = P.button, inCombat()
+  for j, item in ipairs(ring.items) do
+    item.pick = nil
+    local pick = not fight and item.opt and not item.grey and A.pickFor(item.opt) or nil
+    if pick then
+      item.pick = pick
+      b:SetAttribute("ff-r" .. r .. "m" .. j, pick.line)
+    end
+  end
+end
+
 -- The release with a ring out: the snippet's pick ran its macro in this same click; the kind says the rest (a spell's
 -- line, a set's talents and look), then the pie closes. The line goes first: on the controller interface (always in
 -- Forever) closing the pie changes our Escape binding, and the game then blocks a /say sent after it in the same key
@@ -996,10 +1014,15 @@ G.FLYOUT = G.kind({
     return out
   end,
   -- the key let go on it: its cast ran in that same click; its line now (resting a while after it went, the
-  -- fly-out's spells sharing one rest: rp.send), or why not
+  -- fly-out's spells sharing one rest: rp.send), or why not. A long buff nobody needed (G.preRelease): nothing went,
+  -- one line on why; else the one it went on counts as tried (RpBuffs.lua).
   released = function(item)
     if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
-    local said = rp.send(item.opt.key, nil, rp.shift(), rp.alt(), item.macro ~= nil)
+    local pick = item.pick
+    item.pick = nil
+    if pick and pick.why then return print_(pick.why) end
+    if pick then ns.rpBuffs.tried(pick) end
+    local said = rp.send(item.opt.key, nil, rp.shift(), rp.alt(), (pick and pick.line or item.macro) ~= nil)
     if said then print_(said) end
   end,
   -- clicked: out of combat its secure button over it cast it first (RpActions.lua); its line, or why not

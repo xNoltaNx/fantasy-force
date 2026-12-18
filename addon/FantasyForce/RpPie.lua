@@ -82,6 +82,8 @@ function P.preClick(down)
   if s and not s.flyout then text, pick = A.castNow(s) end
   P.setCast(text)
   if d then d.cast, d.pick = text ~= nil and not inCombat(), pick end
+  -- a ring out: its long buffs on whoever needs them now, for the snippet's pick (RpPieRing.lua)
+  if d and d.ring and ns.rpPieRing then pcall(ns.rpPieRing.preRelease) end
 end
 
 -- After the click: the press opens the pie; the release does what was decided, and the cast comes off. Ctrl held for

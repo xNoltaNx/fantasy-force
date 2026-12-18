@@ -114,6 +114,30 @@ local function buffed(c, key)
   local got = flick(c, key)
   return got.cast and castOn(c) or nil, got
 end
+-- The pie key held, flicked out past slice's ring and on toward its key: who the release cast on, and what it did.
+local function ringed(c, slice, key)
+  FakeGame.moveCursor(c, CX, CY)
+  FakeGame.keyDown(c, "T")
+  tick(c, 0.3)
+  local b = sliceFor(c, slice)
+  local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+  FakeGame.moveCursor(c, CX + b.spot.x * 0.5, CY + b.spot.y * 0.5)
+  tick(c, 1 / 60)
+  FakeGame.moveCursor(c, CX + b.spot.x * (r + 12) / r, CY + b.spot.y * (r + 12) / r)
+  tick(c, 0.4)
+  local G, rb = c.ns.rpPieRing, nil
+  for _, o in ipairs(G.buttons) do if o.item and o.item.opt and o.item.opt.key == key and o.p > 0 then rb = o end end
+  check(rb, "no " .. key .. " in " .. slice .. "'s ring")
+  local rx, ry = G.ringCentre()
+  FakeGame.moveCursor(c, rx + math.sin(rb.angle) * 70, ry + math.cos(rb.angle) * 70)
+  tick(c, 0.1)
+  local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
+  FakeGame.keyUp(c, "T")
+  local got = { cast = #(c.casts or {}) > casts and lastCast(c) or nil, said = #(c.said or {}) > said, chat = chat }
+  c.ns.rpWheel.close(true)
+  tick(c, 0.3)
+  return got.cast and castOn(c) or nil, got
+end
 
 local MAGE = { ["Arcane Intellect"] = true, ["Conjure Water"] = true }
 
@@ -303,4 +327,32 @@ do
     .. "Brilliance for them: " .. tostring(got.cast and got.cast.spell) .. " on " .. tostring(who))
   check(raid.members[6].auras["Arcane Brilliance"] and not raid.members[5].auras["Arcane Brilliance"],
     "group 1 has it, group 2 not")
+end
+
+-- ----------------------------------------------------------- the Blessings --
+-- In the paladin's ring (the pie key flicked out past Blessings, on to one): Wisdom on mana users, Might on the
+-- others, Kings on anyone. Protection isn't smart: it goes where you aim, as before.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" },
+    { name = "Shade", class = "ROGUE" } } }
+  local Sun = mk("Sun", "PALADIN", { group = group })
+  local who, got = ringed(Sun, "blessings", "wisdom")
+  check(got.cast and got.cast.spell == "Blessing of Wisdom" and who == "Sun", "Wisdom: you first, a mana user: " .. tostring(who))
+  check(got.said, "and Wisdom's line")
+  who = ringed(Sun, "blessings", "wisdom")
+  check(who == "Sylvi", "then Sylvi, never the warrior: " .. tostring(who))
+  who, got = ringed(Sun, "blessings", "wisdom")
+  check(not who and printed(Sun, "Everyone has Blessing of Wisdom.", got.chat + 1), "then nobody: " .. tostring(who))
+  who = ringed(Sun, "blessings", "might")
+  check(who == "Garrosh", "Might: not you, a mana user: the warrior: " .. tostring(who))
+  who = ringed(Sun, "blessings", "might")
+  check(who == "Shade", "then the rogue: " .. tostring(who))
+  Sun.targetName = "Garrosh"
+  who, got = ringed(Sun, "blessings", "protection")
+  check(got.cast and got.cast.spell == "Blessing of Protection" and who == "Garrosh",
+    "Protection goes where you aim: " .. tostring(who))
+  Sun.targetName = nil
+  who = ringed(Sun, "blessings", "protection")
+  check(who == "Sun", "nobody aimed at: you, as before: " .. tostring(who))
+  check(#Sun.blocked == 0, "nothing blocked: " .. table.concat(Sun.blocked, "; "))
 end
