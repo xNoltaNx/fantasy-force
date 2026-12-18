@@ -202,6 +202,17 @@ export const SCENES = {
   // the side tabs' pages as in the Director's shots (18 Dec): Reputation with Gadgetzan picked, Skills; and the
   // Character and Reputation pages in the text look c (the small text in the game's own font)
   'char-rep': ['/ff char', MAGE + TAB('reputation') + PICK_ROW('reputation', 'Gadgetzan'), CHAR],
+  // Reputation with two pinned (Gadgetzan, Cenarion Circle), Gadgetzan picked from Favorites; and Gadgetzan's tooltip on hover
+  'char-rep-favorites': ['/ff char', MAGE + TAB('reputation') + `
+  C.toggleRepPin(369) C.toggleRepPin(609) C.hooked(C.tabPages.reputation.draw)
+  C.tabPages.reputation.picked = "fav:369" C.hooked(C.tabPages.reputation.draw)
+  for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
+  'char-rep-favorites-tip': ['/ff char', MAGE + TAB('reputation') + `
+  C.toggleRepPin(369) C.toggleRepPin(609) C.hooked(C.tabPages.reputation.draw)
+  for _, r in ipairs(C.tabPages.reputation.rows) do
+    if r:IsShown() and r.data and r.data.key == "fav:369" then r._scripts.OnEnter(r) break end
+  end
+  for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
   'char-skills': ['/ff char', MAGE + TAB('skills'), CHAR],
   // Statistics with two pinned (Baron Rivendare kills, Total deaths), and Baron Rivendare's tooltip on hover
   'char-statistics': ['/ff char', MAGE + TAB('statistics') + `

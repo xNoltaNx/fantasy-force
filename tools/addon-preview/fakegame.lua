@@ -1973,9 +1973,21 @@ function FakeGame.newClient(o)
     end
     local function changed() client.fire("UPDATE_FACTION") end
     local function at(i) return shownFactions()[tonumber(i) or 0] end
-    local function data(f, i)
+    local function idOf(f)
+      if o.noFactionID or f.id == false then return nil end
+      if f.id then return f.id end
+      for idx, item in ipairs(o.factions) do if item == f then return idx end end
+      return nil
+    end
+    local function byId(id)
+      id = tonumber(id)
+      if not id then return nil end
+      for _, f in ipairs(o.factions) do if idOf(f) == id then return f end end
+      return nil
+    end
+    local function data(f)
       if not f then return nil end
-      return { factionID = f.id or i, name = f.name, description = f.description or "", reaction = f.reaction or 4,
+      return { factionID = idOf(f), name = f.name, description = f.description or "", reaction = f.reaction or 4,
         currentReactionThreshold = f.min or 0, nextReactionThreshold = f.max or 3000, currentStanding = f.value or 0,
         atWarWith = f.atWar and true or false, canToggleAtWar = f.canWar and true or false, isChild = f.child and true or false,
         isHeader = f.header and true or false, isHeaderWithRep = false, isCollapsed = f.collapsed and true or false,
@@ -1983,7 +1995,8 @@ function FakeGame.newClient(o)
     end
     env.C_Reputation = {
       GetNumFactions = function() return #shownFactions() end,
-      GetFactionDataByIndex = function(i) return data(at(i), i) end,
+      GetFactionDataByIndex = function(i) return data(at(i)) end,
+      GetFactionDataByID = not o.noFactionDataByID and function(id) return data(byId(id)) end or nil,
       ExpandFactionHeader = function(i) local f = at(i) if f then f.collapsed = false end changed() end,
       CollapseFactionHeader = function(i) local f = at(i) if f then f.collapsed = true end changed() end,
       SetWatchedFactionByIndex = function(i)
@@ -1992,11 +2005,17 @@ function FakeGame.newClient(o)
         if f then f.watched = true end
         changed()
       end,
+      SetWatchedFactionByID = not o.noFactionDataByID and function(id)
+        for _, f in ipairs(o.factions) do f.watched = false end
+        local f = byId(id)
+        if f then f.watched = true end
+        changed()
+      end or nil,
       ToggleFactionAtWar = function(i) local f = at(i) if f and f.canWar then f.atWar = not f.atWar end changed() end,
       IsFactionActive = function(i) local f = at(i) return f ~= nil and not f.inactive end,
       SetFactionActive = function(i, on) local f = at(i) if f then f.inactive = not on end changed() end,
       GetWatchedFactionData = function()
-        for i, f in ipairs(shownFactions()) do if f.watched then return data(f, i) end end
+        for _, f in ipairs(shownFactions()) do if f.watched then return data(f) end end
       end,
     }
   end

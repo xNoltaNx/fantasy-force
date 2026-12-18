@@ -379,18 +379,18 @@ return function(now)
   end
   W.factions = {
     { name = "Horde", header = true },
-    rep("Darkspear Trolls", 6, 9000, 21000, 10044, { canWar = false }), rep("Orgrimmar", 7, 21000, 42000, 3690, { canWar = false }),
-    rep("Thunder Bluff", 6, 9000, 21000, 7024, { canWar = false }), rep("Undercity", 6, 9000, 21000, 6629, { canWar = false }),
+    rep("Darkspear Trolls", 6, 9000, 21000, 10044, { id = 530, canWar = false }), rep("Orgrimmar", 7, 21000, 42000, 3690, { id = 76, canWar = false }),
+    rep("Thunder Bluff", 6, 9000, 21000, 7024, { id = 81, canWar = false }), rep("Undercity", 6, 9000, 21000, 6629, { id = 68, canWar = false }),
     { name = "Steamwheedle Cartel", header = true },
-    rep("Booty Bay", 5, 3000, 9000, 3699), rep("Everlook", 5, 3000, 9000, 3058),
-    rep("Gadgetzan", 5, 3000, 9000, 4523, { description = "Capital of the Steamwheedle Cartel and home to goblinhood's finest engineers, alchemists and merchants." }),
-    rep("Powderfuse", 5, 3000, 9000, 4098), rep("Ratchet", 5, 3000, 9000, 4788),
+    rep("Booty Bay", 5, 3000, 9000, 3699, { id = 21 }), rep("Everlook", 5, 3000, 9000, 3058, { id = 577 }),
+    rep("Gadgetzan", 5, 3000, 9000, 4523, { id = 369, description = "Capital of the Steamwheedle Cartel and home to goblinhood's finest engineers, alchemists and merchants." }),
+    rep("Powderfuse", 5, 3000, 9000, 4098, { id = 2901 }), rep("Ratchet", 5, 3000, 9000, 4788, { id = 470 }),
     { name = "Other", header = true },
-    rep("Argent Dawn", 7, 21000, 42000, 5386), rep("Barkskin Burrow", 4, 0, 3000, 1139),
-    rep("Bloodsail Buccaneers", 1, -42000, -6000, 28125, { atWar = true }), rep("Bolder'ok Clan", 5, 3000, 9000, 361),
-    rep("Cenarion Circle", 4, 0, 3000, 1348), rep("Durotar Supply and Logistics", 6, 9000, 21000, 1350),
-    rep("Earthen Ring", 4, 0, 3000, 2100), rep("Ravasaur Trainers", 4, 0, 3000, 51), rep("Shen'dralar", 4, 0, 3000, 612),
-    rep("Timbermaw Hold", 2, -3000, 0, 2375, { atWar = true }),
+    rep("Argent Dawn", 7, 21000, 42000, 5386, { id = 529 }), rep("Barkskin Burrow", 4, 0, 3000, 1139, { id = 2902 }),
+    rep("Bloodsail Buccaneers", 1, -42000, -6000, 28125, { id = 87, atWar = true }), rep("Bolder'ok Clan", 5, 3000, 9000, 361, { id = 2903 }),
+    rep("Cenarion Circle", 4, 0, 3000, 1348, { id = 609, description = "Druids of Moonglade watching over Silithus and the natural balance." }), rep("Durotar Supply and Logistics", 6, 9000, 21000, 1350, { id = 2587 }),
+    rep("Earthen Ring", 4, 0, 3000, 2100, { id = 2904 }), rep("Ravasaur Trainers", 4, 0, 3000, 51, { id = 2905 }), rep("Shen'dralar", 4, 0, 3000, 612, { id = 809 }),
+    rep("Timbermaw Hold", 2, -3000, 0, 2375, { id = 576, atWar = true }),
   }
   W.skills = {
     { name = "Class Skills", header = true, id = 7 },

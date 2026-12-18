@@ -28,6 +28,7 @@ WIDE = 1.05  # the game spaces letters on whole pixels: 1.05 times the font's ow
 S = 2.0
 SW, SH = 1440, 870
 img = None
+CLIP = None
 # the widths snap.mjs measured with, so text lands where the addon laid it out
 _standin = not all(os.path.exists(os.path.join(ARGS.art, "fonts", f)) for f in ("frizqt__.ttf", "arialn.ttf"))
 with open(os.path.join(ARGS.art, "..", "widths-standin.json" if _standin else "widths.json"), encoding="utf-8") as _f:
@@ -52,10 +53,20 @@ def layer(size):
 
 
 def paste(im, x, y, alpha=1.0):
+    ix, iy = int(round(x)), int(round(y))
+    if CLIP is not None:
+        cx0, cy0, cx1, cy1 = (int(round(v * S)) for v in CLIP)
+        lx0, ly0 = max(ix, cx0), max(iy, cy0)
+        lx1, ly1 = min(ix + im.width, cx1), min(iy + im.height, cy1)
+        if lx1 <= lx0 or ly1 <= ly0:
+            return
+        if lx0 != ix or ly0 != iy or lx1 != ix + im.width or ly1 != iy + im.height:
+            im = im.crop((lx0 - ix, ly0 - iy, lx1 - ix, ly1 - iy))
+            ix, iy = lx0, ly0
     if alpha < 1:
         im = im.copy()
         im.putalpha(im.getchannel("A").point(lambda v: int(v * alpha)))
-    img.alpha_composite(im, (int(round(x)), int(round(y))))
+    img.alpha_composite(im, (ix, iy))
 
 
 def fill(b, color, alpha=1.0, radius=0, outline=None, width=0):
@@ -622,9 +633,10 @@ def draw_model(n):
 
 def draw(snap, texts=True):
     """A snapshot, drawn; texts=False leaves them out (for the contrast check)."""
-    global img
+    global img, CLIP
     img = Image.new("RGBA", (int(SW * S), int(SH * S)), (30, 22, 18, 255))
     for n in snap["nodes"]:
+        CLIP = n.get("clip")
         if n["t"] == "F" and n.get("mdl"):
             draw_model(n)
         elif n["t"] == "F":
@@ -633,6 +645,7 @@ def draw(snap, texts=True):
             draw_texture(n)
         elif n["t"] == "S" and n.get("text") and texts:
             draw_text(n)
+    CLIP = None
     if texts and snap.get("tooltip"):
         draw_tooltip(snap["tooltip"])
     return img
