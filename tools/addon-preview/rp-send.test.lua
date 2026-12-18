@@ -1,8 +1,8 @@
 -- How an RP line goes out (RpLines.lua, RpChat.lua), on a pretend troll mage (run by kos.test.ts): a line is an action,
 -- speech, or both (an emote ending in its quote); the action goes as /e and the speech as its own message (a chat
--- bubble), to the chat the game's chat box is on (say, yell, party or raid; guild and officer chat take one message,
--- *action* speech); Shift sends to /say, Alt sends the action only; a line naming the target (%t) is picked with a
--- player targeted, with the name put in, and never without one.
+-- bubble), to /say or your group as the Say or Group toggle says (R.outgoing still knows yell, and guild and officer
+-- chat's one message, *action* speech); Shift sends the other way, Alt sends the action only; a line naming the target
+-- (%t) is picked with a player targeted, with the name put in, and never without one.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -114,25 +114,20 @@ local function press(line, extra)
   return sent(Z, n)
 end
 
--- the chat box's chat: say, yell, party, raid, guild, officer; anything else is /say
+-- where it goes is the Say or Group toggle's (rp-say-toggle.test.lua), never the chat box's: whatever the chat box is
+-- on (a whisper, Trade, guild), Say is /say; Group in a group is the group's chat, each kind of line as it should go
 do
   local function on(chatType) Z.chatBox._attrs = { chatType = chatType } end
+  for _, t in ipairs({ "SAY", "GUILD", "YELL", "WHISPER", "CHANNEL", "RAID_WARNING", "PARTY" }) do
+    on(t)
+    check(table.concat(press(3), " / ") == "EMOTE: grins. / SAY: Both, mon.", "Say, the chat box on " .. t .. ": /e, then /say: "
+      .. table.concat(press(3), " / "))
+  end
   on("SAY")
-  check(table.concat(press(3), " / ") == "EMOTE: grins. / SAY: Both, mon.", "on say: /e, then /say: " .. table.concat(press(3), " / "))
-  on("GUILD")
-  check(table.concat(press(3), " / ") == "GUILD: *grins.* Both, mon.", "on guild: one message to the guild")
-  on("YELL")
-  check(table.concat(press(1), " / ") == "YELL: Just words.", "on yell: yelled")
-  on("WHISPER")
-  check(table.concat(press(1), " / ") == "SAY: Just words.", "a whisper never: /say")
-  on("CHANNEL")
-  check(table.concat(press(1), " / ") == "SAY: Just words.", "Trade or General never: /say")
-  on("RAID_WARNING")
-  check(table.concat(press(1), " / ") == "SAY: Just words.", "anything else: /say")
-  on("PARTY")
-  check(table.concat(press(1), " / ") == "SAY: Just words.", "on party but in no group: /say")
+  Z.ns.rp.setChatWay("group")
+  check(table.concat(press(1), " / ") == "SAY: Just words.", "Group but in no group: /say")
   Z.env.IsInGroup = function() return true end
-  check(table.concat(press(1), " / ") == "PARTY: Just words.", "in a group: to the party")
+  check(table.concat(press(1), " / ") == "PARTY: Just words.", "Group in a group: to the party")
   check(table.concat(press(3), " / ") == "EMOTE: grins. / PARTY: Both, mon.", "in a group, both: a real /e, then the party: "
     .. table.concat(press(3), " / "))
   check(table.concat(press(2), " / ") == "EMOTE: waves.", "in a group, an action alone: the /e alone")
@@ -140,15 +135,13 @@ do
   check(table.concat(press(3), " / ") == "EMOTE: grins.", "in a group, Alt: the action alone")
   Z.alt = false
   Z.env.IsInRaid = function() return true end
-  on("RAID")
   check(table.concat(press(3), " / ") == "EMOTE: grins. / RAID: Both, mon.", "in a raid: a real /e, then the raid")
   Z.env.IsInRaid = nil
-  on("PARTY")
-  -- Shift: /say, whatever the chat box is on
+  -- Shift: the other way, /say
   Z.shift = true
   check(table.concat(press(3), " / ") == "EMOTE: grins. / SAY: Both, mon.", "Shift: where you stand")
   Z.shift, Z.env.IsInGroup = false, nil
-  on("SAY")
+  Z.ns.rp.setChatWay("say")
 end
 
 -- Alt: the action only, never a bubble; speech alone takes an action from the situation

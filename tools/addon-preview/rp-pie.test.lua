@@ -256,7 +256,9 @@ end
 
 -- Shift and Alt as held at the release: what they mean on a click
 do
-  Z.chatBox._attrs = { chatType = "GUILD" }
+  -- Group in a raid (the toggle: rp-say-toggle.test.lua): the raid, as a click
+  Z.ns.rp.setChatWay("group")
+  Z.env.IsInRaid = function() return true end
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "Q")
   tick(Z, 0.3)
@@ -264,9 +266,9 @@ do
   tick(Z, 0.1)
   local n = #(Z.said or {})
   FakeGame.keyUp(Z, "Q")
-  check(sentLine(Z, "hello", n, "GUILD"), "the chat box on guild: to guild chat, as a click")
+  check(sentLine(Z, "hello", n, "RAID"), "Group in a raid: to the raid, as a click")
   tick(Z, 0.3)
-  -- Shift pressed while held, at the release: /say
+  -- Shift pressed while held, at the release: the other way, /say
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "Q")
   tick(Z, 0.3)
@@ -275,10 +277,10 @@ do
   Z.shift = true
   n = #Z.said
   FakeGame.keyUp(Z, "Q")
-  check(sentLine(Z, "hello", n, "SAY") and Z.said[#Z.said].chatType ~= "GUILD", "Shift held at the release: /say")
+  check(sentLine(Z, "hello", n, "SAY") and Z.said[#Z.said].chatType ~= "RAID", "Shift held at the release: /say")
   Z.shift = false
   tick(Z, 0.3)
-  -- Shift held as it went down but let go before the release: as the chat box says
+  -- Shift held as it went down but let go before the release: as the toggle says
   Z.shift = true
   mouse(Z, CX, CY)
   check(FakeGame.keyDown(Z, "Q") == COMMAND, "Shift-Q with nothing bound to it is Q, as in the game")
@@ -288,9 +290,10 @@ do
   tick(Z, 0.1)
   n = #Z.said
   FakeGame.keyUp(Z, "Q")
-  check(sentLine(Z, "hello", n, "GUILD"), "Shift let go before the release: guild chat, as the chat box says")
+  check(sentLine(Z, "hello", n, "RAID"), "Shift let go before the release: the raid, as the toggle says")
   tick(Z, 0.3)
-  Z.chatBox._attrs = { chatType = "SAY" }
+  Z.ns.rp.setChatWay("say")
+  Z.env.IsInRaid = nil
   -- Alt at the release: the emote alone
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "Q")

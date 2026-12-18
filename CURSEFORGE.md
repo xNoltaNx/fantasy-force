@@ -94,7 +94,8 @@ One press says an in-character line for the moment, in your character's own voic
 - **Casting:** out of combat, Water casts Conjure Water and Intellect casts Arcane Intellect, each saying its own line; in a fight they only speak.
 - **Nested choices:** Portal opens Orgrimmar, Undercity and Thunder Bluff in a bubble of their own out past the slice, the pie faded behind; a warlock's Demons, a warrior's Stances and your equipment Sets do the same. Hold the wheel key, flick to Portal, on to a city and let go: the portal and its line, in a fight too. Or click Portal, then a city. Prefer them round the slice itself? Set Nested choices to Ring in `/rp edit`.
 - **Action bars:** put any situation on a bar as a macro, then a key casts and speaks at once.
-- **Click** a situation for a random line (every line comes once before any repeats), to the chat you're typing in: say, yell, party, raid, guild or officer. **Shift-click** sends it to `/say`, **Alt-click** sends the emote only, and **right-click** picks one from the list.
+- **Click** a situation for a random line (every line comes once before any repeats). **Shift-click** sends it the other way (below), **Alt-click** sends the emote only, and **right-click** picks one from the list.
+- **Say or Group:** your lines go to `/say` to start; flip to Group and they go to your party's chat in a party, the raid's in a raid. One click on the small chip under the wheel's middle (it reads Say, Party or Raid), or Lines to in `/ff options` or `/rp edit`. Kept per character.
 - Most lines are an action and speech: the action as an emote ("Kettle taps a tusk and grins."), then the words in a chat bubble over you. With a player targeted, lines that name them come first.
 - Lines are spoken or emoted, and many play an animation too (bow, wave, laugh, flex). Taunts always play one, so the Alliance can see it.
 - `/rp mage` in a macro says a random Mage line.
