@@ -214,7 +214,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 460, 20, 15, 11
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 460, 20, 13, 11
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -298,6 +298,9 @@ function rp.makeEditor()
     "Your character's voice: the wizard finds it.")
   -- the RP pie's key (RpPie.lua): click it, press a key
   p.pieKey = rp.pieKeySpot(f, 8, -114 - listH, 156)
+  -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
+  p.nested = rp.nestedSpot(f, 8, -142 - listH)
+  p.nestedLabel = p.nested and p.nested.label
 
   -- the picked situation
   local X = 176
@@ -660,6 +663,8 @@ function rp.castNote(sit) return nil end
 -- parent at x, y, width across (nil when it can't be).
 function rp.pieKeyText() return nil end
 function rp.pieKeySpot(parent, x, y, width) return nil end
+-- The pie's rings (RpPieRing.lua) fill this in: the editor's Nested choices (Ring / Bubble), made in parent at x, y.
+function rp.nestedSpot(parent, x, y) return nil end
 function rp.toBar(key)
   print_("action bars can't take RP lines here.")
   return "action bars can't take RP lines here."

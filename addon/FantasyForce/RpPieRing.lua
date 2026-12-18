@@ -21,11 +21,22 @@
 -- round: out of combat our code lays the gates where the slices really are and turns a ring to stay on the screen; in
 -- a fight the snippet knows only the pie's usual shape, so there a ring opens only away from the edge.
 -- Nothing of the game's is written to: our own frames, our own attributes, the game's own calls.
+--
+-- Two layouts of the nested level, one part (the editor's "Nested choices: Ring / Bubble", kept per character,
+-- FantasyForceCharDB.rpNested; the ring until the Director picks). Ring: the choices fan round the slice itself, as
+-- above. Bubble (the Director, 17 Dec, on the warlock's Demons ring: "can we try a version that keeps [the] responses
+-- to a nested bubble?"): a round bubble pops out along the slice's line from the pie's middle, clear of the whole pie,
+-- a tail of beads back to its slice; its choices sit round its own middle (its own dead zone, with a glint pointing
+-- the way as the pie's middle has), and none where its tail meets it, so the flick comes in picking nothing. The
+-- snippets know where it is (each ring's bubble, as an offset from its slice, and the angle of its tail) and pick
+-- from its middle, so flick and click are as the ring's, in a fight too. The switch is live: the snippets' picture is
+-- set again at once (out of combat; else once the fight's over) and a nested level open now moves into the new one.
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.rpPie or not ns.rpActions or not ns.RpLines or not ns.ff
   or not ns.ffx then return end
 local rp, wheel, P, A, R, x = ns.rp, ns.rpWheel, ns.rpPie, ns.rpActions, ns.RpLines, ns.ffx
+local ui = ns.ff.ui
 local try, print_ = ns.try, ns.print
 local num, newFrame, hideTooltip = x.num, x.newFrame, x.hideTooltip
 local type, ipairs, pcall, tostring, tonumber = type, ipairs, pcall, tostring, tonumber
@@ -44,9 +55,28 @@ G.kinds = {} -- what a ring can be: a fly-out's spells, the character's sets
 G.buttons = {} -- the ring's round buttons, made once
 G.gates = {} -- each ring's gate, made once
 G.armed = {} -- the rings as the snippets know them, in order
-G.cur = nil -- the ring out now: { mode = "held" or "tap", ring, slice, rx, ry, angles }
+G.cur = nil -- the ring out now: { mode = "held" or "tap", ring, slice, rx, ry, angles, layout, geo (a bubble's) }
+
+-- The bubble. B_DEAD: its middle, where nothing is picked; B_RING: its choices' least radius round its middle (more
+-- when they'd touch); B_PAD: from a choice at its largest to the rim; B_NECK: the least room from its slice to it, for
+-- its tail; B_CLEAR: kept clear round the whole pie; B_REACH: the most its tail stretches past B_NECK when it turns to
+-- stay on the screen; B_LAG: its choices come out of its middle this long after it starts out of the slice. B_TEX: its
+-- dark disc and thin gold rim (tools/make-rp-wheel-art.mjs), the rim's outer edge B_RIM of the way out, a soft shadow
+-- past it.
+G.B_DEAD, G.B_RING, G.B_PAD, G.B_NECK, G.B_CLEAR, G.B_REACH, G.B_LAG, G.B_RIM = 18, 56, 8, 30, 6, 120, 0.06, 0.97
+G.B_TEX = (wheel.DISC_TEX or ""):gsub("RpDisc$", "RpBubble")
+G.LAYOUTS = { "ring", "bubble" }
 
 local function inCombat() return try(InCombatLockdown) and true or false end
+
+-- The character's pick for nested choices: "ring" (the default) or "bubble".
+function G.layout()
+  local ok, c = pcall(rp.charDB)
+  return (ok and type(c) == "table" and c.rpNested == "bubble") and "bubble" or "ring"
+end
+
+-- What's drawn now: the layout the snippets were last set for (in a fight the pick waits for its end).
+function G.mode() return G.armedLayout or G.layout() end
 
 -- ------------------------------------------------------------------- kinds --
 
@@ -120,18 +150,75 @@ function G.fit(k, out, rx, ry)
   return out
 end
 
--- The one a direction (dx, dy) from the ring's middle picks: by its angle alone; one only: it; nil in the middle.
--- Mirrors the release snippet's own pick (G.CLICK), which is what casts.
-function G.pick(angles, dx, dy)
+-- The one a direction (dx, dy) from the ring's middle picks: by its angle alone; one only: it; nil in the middle
+-- (dead across, G.DEAD unless said), or toward gap (a bubble's tail, where none sits). Mirrors the release snippet's
+-- own pick (G.CLICK), which is what casts.
+function G.pick(angles, dx, dy, gap, dead)
   local k = #angles
   if k == 1 then return 1 end
-  if dx * dx + dy * dy < G.DEAD * G.DEAD then return nil end
+  dead = dead or G.DEAD
+  if dx * dx + dy * dy < dead * dead then return nil end
   local a, best, pick = atan2(dx, dy), nil, nil
   for j = 1, k do
     local off = abs((angles[j] - a + pi) % TAU - pi)
     if not best or off < best then best, pick = off, j end
   end
+  if gap and abs((gap - a + pi) % TAU - pi) < best then return nil end
   return pick
+end
+
+-- A bubble's size for k choices: their radius round its middle (r: k + 1 places round it, one left empty where its
+-- tail meets it, the choices never touching nor over its middle) and its own (R).
+function G.bubbleSize(k)
+  local big = wheel.BTN * wheel.HOVER / 2 -- a choice at its largest, half across
+  local r = max(G.B_RING, G.B_DEAD + big + 4, (wheel.BTN + wheel.GAP) / (2 * sin(TAU / (k + 1) / 2)))
+  return r, r + big + G.B_PAD
+end
+
+-- Where the bubble goes, for k choices from the slice at s (its offset from the pie's middle), the pie's slices at
+-- spots: out along the slice's line from the pie's middle, its tail at least B_NECK long, clear of the whole pie (every
+-- slice at its largest, and B_CLEAR more). screen ({ x, y, w, h }: the pie's middle on the screen and the screen's
+-- size): turned round the slice the least that keeps it whole on the screen (10 degrees at a time, its tail stretching
+-- at most B_REACH to stay clear of the pie); as it falls when no turn does. Returns { x, y (its middle, from the
+-- slice), R, r, dead, angles (each choice's round its middle, clockwise from straight up, from its tail on), gap (the
+-- angle toward the slice), dir (the way out from the slice) }.
+function G.bubble(k, s, spots, screen)
+  local r, R = G.bubbleSize(k)
+  local big = wheel.BTN * wheel.HOVER / 2
+  local far = sqrt(s.x * s.x + s.y * s.y)
+  for _, o in ipairs(spots or {}) do far = max(far, sqrt(o.x * o.x + o.y * o.y)) end
+  local clear = far + big + G.B_CLEAR + R -- its middle at least this far from the pie's
+  local least = big + G.B_NECK + R -- and this far from its slice's
+  local d2 = s.x * s.x + s.y * s.y
+  local function place(dir)
+    local ux, uy = sin(dir), cos(dir)
+    local along = s.x * ux + s.y * uy
+    local len = max(least, -along + sqrt(max(0, along * along - d2 + clear * clear)))
+    return ux * len, uy * len, len
+  end
+  local function whole(bx, by)
+    if not screen then return true end
+    local px, py, m = screen.x + s.x + bx, screen.y + s.y + by, wheel.MARGIN
+    return px - R >= m and px + R <= screen.w - m and py - R >= m and py + R <= screen.h - m
+  end
+  local out = d2 > 0 and atan2(s.x, s.y) or 0
+  local dir = out
+  local bx, by = place(out)
+  if not whole(bx, by) then
+    local found = false
+    for t = 1, 18 do
+      for _, sg in ipairs({ t, -t }) do
+        local d = out + sg * pi / 18
+        local tx, ty, len = place(d)
+        if len <= least + G.B_REACH and whole(tx, ty) then dir, bx, by, found = d, tx, ty, true break end
+      end
+      if found then break end
+    end
+  end
+  local gap = (dir + pi) % TAU
+  local step, angles = TAU / (k + 1), {}
+  for j = 1, k do angles[j] = (gap + j * step) % TAU end
+  return { x = bx, y = by, R = R, r = r, dead = G.B_DEAD, angles = angles, gap = gap, dir = dir % TAU }
 end
 
 -- Where the pie's slices sit away from any edge (the shape the snippets know in a fight), for n slices.
@@ -158,8 +245,8 @@ end
 -- Restricted Lua (no function keyword, no braces): self, the key's button; owner, the header.
 
 -- The key's click. Its press: the pie's middle (the mouse), and each ring's gate out from its slice when the pie's
--- usual shape fits. Its release: the one picked from the open ring's middle, by angle, as our own button (ffring)
--- running its macro.
+-- usual shape fits. Its release: the one picked from the open ring's middle (a bubble's), by angle, none in its middle
+-- (ff-dead) nor toward a bubble's tail (ff-r<r>g), as our own button (ffring) running its macro.
 G.CLICK = [[
 local n = self:GetAttribute("ff-rings") or 0
 owner:GetFrameRef("back"):Hide()
@@ -204,6 +291,10 @@ elseif dx * dx + dy * dy >= self:GetAttribute("ff-dead") ^ 2 then
       best, pick = off, j
     end
   end
+  local gap = self:GetAttribute("ff-r" .. r .. "g")
+  if gap and math.abs((gap - a + math.pi) % (2 * math.pi) - math.pi) < best then
+    pick = nil
+  end
 end
 self:SetAttribute("ff-picked", pick or 0)
 if not pick then return end
@@ -214,15 +305,15 @@ return "ffring"
 ]]
 
 -- The mouse passing into ring r's gate (r: set before it, per gate): the ring opens round the gate's middle (where its
--- slice is), and the pie's middle waits to shut it.
+-- slice is; a bubble's middle out from it), and the pie's middle waits to shut it.
 G.ENTER = [[
 local pie = owner:GetFrameRef("pie")
 if pie:GetAttribute("ff-ring") then return end
 local gate, back = owner:GetFrameRef("gate" .. r), owner:GetFrameRef("back")
 local l, b, w, h = gate:GetRect()
 if not l then return end
-pie:SetAttribute("ff-rx", l + w / 2)
-pie:SetAttribute("ff-ry", b + h / 2)
+pie:SetAttribute("ff-rx", l + w / 2 + (pie:GetAttribute("ff-r" .. r .. "bx") or 0))
+pie:SetAttribute("ff-ry", b + h / 2 + (pie:GetAttribute("ff-r" .. r .. "by") or 0))
 pie:SetAttribute("ff-ring", r)
 back:ClearAllPoints()
 back:SetPoint("CENTER", pie, "BOTTOMLEFT", pie:GetAttribute("ff-cx"), pie:GetAttribute("ff-cy"))
@@ -317,14 +408,17 @@ local function hideGates()
 end
 
 -- What the snippets need, out of combat (else once the fight's over; last at a fight's start): each ring's macros and
--- angles and where its slice sits, for the pie's usual shape. live (the pie open at the mouse, its key held): for where
--- its slices really are, each ring turned to stay on the screen, and the gates placed there.
+-- angles and where its slice sits (and its bubble, in that layout), for the pie's usual shape. live (the pie open at
+-- the mouse, its key held): for where its slices really are, each ring (bubble) turned to stay on the screen, and the
+-- gates placed there.
 function G.arm(live)
   local b = P.button
   if not b or not G.header then return end
   if inCombat() then G.dirty = true return end
   G.dirty = false
   live = live or (wheel.isOpen and wheel.held and wheel.at) and true or false
+  local layout = G.layout()
+  G.armedLayout = layout
   local list, spots, usual, cx, cy
   if live then
     list, spots = {}, {}
@@ -335,23 +429,34 @@ function G.arm(live)
     spots = G.usualSpots(#list)
     usual = spots
   end
+  local screen = live and { x = cx, y = cy, w = num(try(UIParent.GetWidth, UIParent), 1024),
+    h = num(try(UIParent.GetHeight, UIParent), 768) } or nil
   -- what the last arming set
   for r, old in ipairs(G.armed) do
     for j = 1, #old.items do
       b:SetAttribute("ff-r" .. r .. "a" .. j, nil)
       b:SetAttribute("ff-r" .. r .. "m" .. j, nil)
     end
-    b:SetAttribute("ff-r" .. r .. "n", nil)
+    for _, k in ipairs({ "n", "bx", "by", "g" }) do b:SetAttribute("ff-r" .. r .. k, nil) end
   end
+  b:SetAttribute("ff-dead", layout == "bubble" and G.B_DEAD or G.DEAD)
   local armed = {}
   for r, ring in ipairs(G.ringsOf(list)) do
     local g = G.gate(r)
     if not g then break end
     local s = spots[ring.at]
     local d = sqrt(s.x * s.x + s.y * s.y)
-    local out = atan2(s.x, s.y)
-    if live then out = G.fit(#ring.items, out, cx + s.x, cy + s.y) end
-    ring.spot, ring.angles = s, G.angles(#ring.items, out)
+    if layout == "bubble" then
+      ring.geo = G.bubble(#ring.items, s, spots, screen)
+      ring.spot, ring.angles = s, ring.geo.angles
+      b:SetAttribute("ff-r" .. r .. "bx", ring.geo.x)
+      b:SetAttribute("ff-r" .. r .. "by", ring.geo.y)
+      b:SetAttribute("ff-r" .. r .. "g", ring.geo.gap)
+    else
+      local out = atan2(s.x, s.y)
+      if live then out = G.fit(#ring.items, out, cx + s.x, cy + s.y) end
+      ring.spot, ring.angles = s, G.angles(#ring.items, out)
+    end
     b:SetAttribute("ff-r" .. r .. "n", #ring.items)
     b:SetAttribute("ff-r" .. r .. "x", s.x)
     b:SetAttribute("ff-r" .. r .. "y", s.y)
@@ -478,14 +583,28 @@ function G.click(rb, mouse)
   if rb.item and rb.kind and G.cur and G.cur.mode == "tap" then return rb.kind.clicked(rb, mouse) end
 end
 
--- The ring opens. held: the armed ring the snippet opened, round where it opened it; tap: the clicked slice's, round it.
--- One only (a single set): nothing to open.
+-- A bubble's choice's name: on the side its place round the bubble's middle faces, never back toward its tail (the
+-- pie): above or below it then.
+local SIDES = { { "LEFT", "RIGHT", 8, 0, 1, 0 }, { "RIGHT", "LEFT", -8, 0, -1, 0 }, { "BOTTOM", "TOP", 0, 7, 0, 1 },
+  { "TOP", "BOTTOM", 0, -7, 0, -1 } }
+local function bubbleLabel(rb, a, gap)
+  local ax, ay, gx, gy = sin(a), cos(a), sin(gap), cos(gap)
+  local best, score
+  for _, s in ipairs(SIDES) do
+    local v = s[5] * ax + s[6] * ay - 2 * max(0, s[5] * gx + s[6] * gy - 0.2)
+    if not score or v > score then best, score = s, v end
+  end
+  rb.label:SetPoint(best[1], rb, best[2], best[3], best[4])
+end
+
+-- The ring opens. held: the armed ring the snippet opened, round where it opened it (a bubble's middle); tap: the
+-- clicked slice's, round it or in its bubble. One only (a single set): nothing to open.
 function G.open(mode, ring)
   local cx, cy = wheel.centre()
   if not (wheel.frame and cx) then return end
-  local slice, items, kind, rx, ry, angles
+  local slice, items, kind, rx, ry, angles, geo
   if mode == "held" then
-    slice, items, kind = sliceOf(ring.sit), ring.items, ring.kind
+    slice, items, kind, geo = sliceOf(ring.sit), ring.items, ring.kind, ring.geo
     local b = P.button
     rx, ry, angles = num(b:GetAttribute("ff-rx"), 0), num(b:GetAttribute("ff-ry"), 0), ring.angles
   else
@@ -495,12 +614,21 @@ function G.open(mode, ring)
     local ok, got = pcall(kind.items, slice.sit)
     items = ok and got or {}
     rx, ry = cx + slice.spot.x, cy + slice.spot.y
-    angles = G.angles(#items, G.fit(#items, atan2(slice.spot.x, slice.spot.y), rx, ry))
+    if G.mode() == "bubble" then
+      local spots = {}
+      for i = 1, #(wheel.list or {}) do spots[i] = wheel.slices[i].spot end
+      geo = G.bubble(#items, slice.spot, spots, { x = cx, y = cy, w = num(try(UIParent.GetWidth, UIParent), 1024),
+        h = num(try(UIParent.GetHeight, UIParent), 768) })
+      rx, ry, angles = rx + geo.x, ry + geo.y, geo.angles
+    else
+      angles = G.angles(#items, G.fit(#items, atan2(slice.spot.x, slice.spot.y), rx, ry))
+    end
   end
   if #items < 2 then return end
-  G.cur = { mode = mode, ring = ring, slice = slice, rx = rx, ry = ry, angles = angles }
+  G.cur = { mode = mode, ring = ring, slice = slice, rx = rx, ry = ry, angles = angles, geo = geo,
+    layout = geo and "bubble" or "ring" }
   local ox, oy = rx - cx, ry - cy
-  local r = G.radius(#items)
+  local r = geo and geo.r or G.radius(#items)
   for j, item in ipairs(items) do
     local rb = G.button(j)
     if not rb then break end
@@ -512,10 +640,18 @@ function G.open(mode, ring)
     try(rb.icon.SetDesaturated, rb.icon, item.grey and true or false)
     rb.label:SetText(item.label)
     rb.label:ClearAllPoints()
-    if sin(angles[j]) >= 0 then rb.label:SetPoint("LEFT", rb, "RIGHT", 8, 0) else rb.label:SetPoint("RIGHT", rb, "LEFT", -8, 0) end
+    if geo then
+      bubbleLabel(rb, angles[j], geo.gap)
+    elseif sin(angles[j]) >= 0 then
+      rb.label:SetPoint("LEFT", rb, "RIGHT", 8, 0)
+    else
+      rb.label:SetPoint("RIGHT", rb, "LEFT", -8, 0)
+    end
     rb.p, rb.h, rb.hover, rb.pressed = 0, 0, false, false
-    rb.delay = (j - 1) * 0.03
+    -- out of the bubble's middle once it's on its way; round a ring, out of its slice
+    rb.delay = (geo and G.B_LAG or 0) + (j - 1) * 0.03
   end
+  if geo then G.bubbleOut(ox - geo.x, oy - geo.y, ox, oy, geo) end
   for j = #items + 1, #G.buttons do
     local rb = G.buttons[j]
     rb.item, rb.kind, rb.opt, rb.sit, rb.p = nil, nil, nil, nil, 0
@@ -531,6 +667,11 @@ function G.fold(now)
     rb.hover = false
     if rb.mouse then rb:EnableMouse(false) rb.mouse = false end
     if now then rb.p = 0 rb:Hide() end
+  end
+  local f = G.bub
+  if now and f then
+    f.p = 0
+    f:Hide()
   end
 end
 
@@ -558,11 +699,13 @@ function G.step(dt)
     if want then G.open(want, ring) end
   end
   c = G.cur
-  local aimed
+  local aimed, mx, my
   if c and c.mode == "held" then
-    local mx, my = wheel.cursor()
-    aimed = G.pick(c.angles, mx - c.rx, my - c.ry)
+    mx, my = wheel.cursor()
+    local geo = c.geo
+    aimed = G.pick(c.angles, mx - c.rx, my - c.ry, geo and geo.gap, geo and geo.dead)
   end
+  G.stepBubble(dt, c, mx, my)
   for j, rb in ipairs(G.buttons) do
     if rb.item then
       local t = dt
@@ -602,11 +745,184 @@ function G.draw(rb)
   end
 end
 
+-- ---------------------------------------------------------------- the bubble --
+-- One frame on the wheel, made once: the dark disc with its thin gold rim, its middle as the pie's (a small gold ring
+-- the size of its dead zone on a dark disc, a glint on its rim pointing the way while the key is held), and its tail,
+-- two beads back to its slice, small by the slice and larger by the bubble, as a thought's. Under the choices, over
+-- the pie. It takes no mouse.
+
+-- BEADS: each bead's size across and where it sits, from the bubble's rim (0) to its slice's (1).
+G.BEADS = { { 16, 0.28 }, { 11, 0.72 } }
+
+local function tint(tex, r, g, b) try(tex.SetVertexColor, tex, r, g, b, 1) end
+
+function G.makeBubble()
+  if G.bub then return G.bub end
+  local f = wheel.frame and newFrame("Frame", nil, wheel.frame)
+  if not f then return nil end
+  f:SetSize(1, 1)
+  try(f.SetFrameLevel, f, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 10)
+  f.disc = f:CreateTexture(nil, "BACKGROUND")
+  f.disc:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.disc:SetTexture(G.B_TEX)
+  f.hubDisc = f:CreateTexture(nil, "BORDER")
+  f.hubDisc:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.hubDisc:SetTexture(wheel.DISC_TEX)
+  tint(f.hubDisc, 0, 0, 0)
+  f.hub = f:CreateTexture(nil, "ARTWORK")
+  f.hub:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.hub:SetTexture(wheel.RING_TEX)
+  f.aimDot = f:CreateTexture(nil, "OVERLAY")
+  f.aimDot:SetTexture(wheel.DISC_TEX)
+  tint(f.aimDot, 1, 0.82, 0.4)
+  try(f.aimDot.SetBlendMode, f.aimDot, "ADD")
+  f.aimDot:SetSize(wheel.DOT, wheel.DOT)
+  f.aimDot:Hide()
+  f.beads = {}
+  for i, spec in ipairs(G.BEADS) do
+    local bead = newFrame("Frame", nil, f)
+    if bead then
+      bead:SetSize(spec[1], spec[1])
+      bead.disc = bead:CreateTexture(nil, "BACKGROUND")
+      bead.disc:SetAllPoints(bead)
+      bead.disc:SetTexture(wheel.DISC_TEX)
+      tint(bead.disc, 0, 0, 0)
+      bead.ring = bead:CreateTexture(nil, "ARTWORK")
+      bead.ring:SetAllPoints(bead)
+      bead.ring:SetTexture(wheel.RING_TEX)
+      f.beads[i] = bead
+    end
+  end
+  f.p = 0
+  f:EnableMouse(false)
+  f:Hide()
+  G.bub = f
+  return f
+end
+
+-- A bubble on its way out: from the slice at (sx, sy) to its middle at (bx, by), offsets from the wheel's middle.
+function G.bubbleOut(sx, sy, bx, by, geo)
+  local f = G.makeBubble()
+  if not f then return end
+  if f.geo ~= geo then f.p = 0 end
+  f.geo, f.sx, f.sy, f.bx, f.by = geo, sx, sy, bx, by
+end
+
+-- One frame of the bubble: nearer out while a bubble's open (c), else back into its slice; its glint toward the mouse
+-- (mx, my) while the key is held.
+function G.stepBubble(dt, c, mx, my)
+  local f = G.bub
+  if not f then return end
+  local out = c and c.geo ~= nil and f.geo == c.geo
+  if out then f.p = min(1, f.p + dt / wheel.OPEN_T) else f.p = max(0, f.p - dt / wheel.CLOSE_T) end
+  f.closing = not out
+  G.drawBubble(f, out and c.mode == "held" and mx and (mx - c.rx), out and c.mode == "held" and my and (my - c.ry))
+end
+
+-- Opening, it travels out of its slice and grows; closing, it shrinks where it is, its choices folding into its middle.
+function G.drawBubble(f, dx, dy)
+  if f.p <= 0 or not f.geo then
+    if f:IsShown() then f:Hide() end
+    return
+  end
+  if not f:IsShown() then f:Show() end
+  local geo, e = f.geo, f.closing and 1 or wheel.outBack(f.p)
+  local x, y = f.sx + (f.bx - f.sx) * e, f.sy + (f.by - f.sy) * e
+  local grow = 0.3 + 0.7 * wheel.outCubic(f.p)
+  local size = geo.R * 2 * grow
+  f:ClearAllPoints()
+  f:SetPoint("CENTER", wheel.frame, "CENTER", x, y)
+  f:SetSize(size, size)
+  f.disc:SetSize(size / G.B_RIM, size / G.B_RIM)
+  local hub = geo.dead * 2 * grow
+  f.hub:SetSize(hub, hub)
+  f.hubDisc:SetSize(hub, hub)
+  f.hubDisc:SetAlpha(wheel.HUB_DARK)
+  f:SetAlpha(wheel.outCubic(min(1, f.p * 1.6)))
+  -- the tail: along the line back to the slice, between the bubble's rim and the slice's
+  local tx, ty = f.sx - x, f.sy - y
+  local d = sqrt(tx * tx + ty * ty)
+  local ux, uy = d > 0 and tx / d or 0, d > 0 and ty / d or -1
+  local from, to = size / 2, max(size / 2, d - wheel.BTN * wheel.HOVER / 2)
+  for i, bead in ipairs(f.beads) do
+    local at = from + (to - from) * G.BEADS[i][2]
+    bead:ClearAllPoints()
+    bead:SetPoint("CENTER", f, "CENTER", ux * at, uy * at)
+    if not bead:IsShown() then bead:Show() end
+  end
+  -- the glint on the middle's rim, toward the mouse, outside the dead zone
+  local dot = f.aimDot
+  local m = dx and sqrt(dx * dx + dy * dy) or 0
+  if m < geo.dead then
+    if dot:IsShown() then dot:Hide() end
+  else
+    local r = hub / 2 - 1
+    dot:ClearAllPoints()
+    dot:SetPoint("CENTER", f, "CENTER", dx / m * r, dy / m * r)
+    if not dot:IsShown() then dot:Show() end
+  end
+end
+
+-- The mouse on the nested level: on one of its buttons, or anywhere in an open bubble (a click there keeps the pie).
 function G.mouseOver()
   for _, rb in ipairs(G.buttons) do
     if rb.item and rb:IsShown() and try(rb.IsMouseOver, rb, 4, -4, -4, 4) then return true end
   end
+  local c = G.cur
+  if c and c.geo then
+    local mx, my = wheel.cursor()
+    if (mx - c.rx) ^ 2 + (my - c.ry) ^ 2 <= c.geo.R ^ 2 then return true end
+  end
   return false
+end
+
+-- ------------------------------------------------------------- the switch --
+
+-- Nested choices: "ring" or "bubble", kept for this character, in place: the snippets' picture of the rings set again
+-- (out of combat; in a fight, once it's over, and the pie stays as the fight began), and a nested level open now moves
+-- into the new layout without the pie closing. Nil, or a line to show on why it waits.
+function G.setLayout(v)
+  v = v == "bubble" and "bubble" or "ring"
+  rp.charDB().rpNested = v
+  if G.spot then G.spot.set(v) end
+  if inCombat() then
+    G.dirty = true
+    if G.mode() ~= v then return "Nested choices: the " .. v .. " once the fight's over." end
+    return nil
+  end
+  local c = G.cur
+  local held = c and c.mode == "held" and G.heldRing()
+  if G.header then G.arm() end
+  if held and G.armed[held] then
+    -- the snippet opened it where the old layout had it: its middle moves with the new one
+    local b, ring = P.button, G.armed[held]
+    local sx, sy = c.rx - (c.geo and c.geo.x or 0), c.ry - (c.geo and c.geo.y or 0)
+    b:SetAttribute("ff-rx", sx + (ring.geo and ring.geo.x or 0))
+    b:SetAttribute("ff-ry", sy + (ring.geo and ring.geo.y or 0))
+  end
+  if c then G.fold() end
+  return nil
+end
+
+-- The editor's spot for it (RpChat.lua): "Nested choices" over Ring and Bubble, at x, y in parent.
+G.SPOT_TIP = "How a slice's own choices open (a mage's Portal, a warlock's Demons, your Sets): %s"
+function rp.nestedSpot(parent, px, py)
+  if G.spot then return G.spot end
+  local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py)
+  label:SetText("Nested choices")
+  local row = ui.choiceRow(parent, px, py - 14, {
+    { "ring", "Ring", G.SPOT_TIP:format("in a ring round it.") },
+    { "bubble", "Bubble", G.SPOT_TIP:format("in a bubble of their own, out past it.") } },
+    function(v)
+      local why = G.setLayout(v)
+      if why then rp.status(why) end
+    end)
+  if not row then return nil end
+  row.label = label
+  row.set(G.layout())
+  G.spot = row
+  return row
 end
 
 -- --------------------------------------------------------------- the fly-outs --
@@ -646,7 +962,9 @@ function G.event(event)
     G.make()
     if G.dirty then G.arm() end
   elseif event == "PLAYER_LOGIN" then
-    G.make()
+    -- the character's saved settings are in now: their pick for nested choices
+    if G.make() then G.arm() end
+    if G.spot then G.spot.set(G.layout()) end
   elseif G.header and not (wheel.isOpen and wheel.held) then
     -- spells learned, the sets or the voice changed: the snippets' picture of them
     G.arm()

@@ -3,7 +3,8 @@
 The `.tga` marks are drawn by the scripts in `tools/` (`make-kos-icon.mjs`, `make-toxic-icon.mjs`, `make-goat-icon.mjs`).
 The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` but `Favor.tga`) are drawn by
 `tools/make-favor-fx.mjs`; its sounds are the game's own (stock SOUNDKIT sounds), so there's nothing to license.
-The RP wheel's ring and soft disc (`RpRing.tga`, `RpDisc.tga`) are drawn by `tools/make-rp-wheel-art.mjs`; its pictures
+The RP wheel's ring and soft disc (`RpRing.tga`, `RpDisc.tga`), and the pie's bubble for nested choices
+(`RpBubble.tga`), are drawn by `tools/make-rp-wheel-art.mjs`; its pictures
 are the game's own icons, named by path, never shipped. Its open and close sounds are our own (RpOpen*.ogg, RpClose*.ogg,
 below), and so are the voice wizard's (RpWiz*.ogg, below them).
 

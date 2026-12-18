@@ -1,10 +1,12 @@
-// Draws the RP wheel's two textures (RpWheel.lua):
+// Draws the RP wheel's three textures (RpWheel.lua, RpPieRing.lua):
 //   addon/FantasyForce/Media/RpRing.tga  the gold ring round every round button (the Fantasy Force icon and each
 //                                        situation): a bevelled gold band in the game's minimap-button colours, a dark
 //                                        rim outside and a dark line inside, the middle clear for the icon under it
 //   addon/FantasyForce/Media/RpDisc.tga  a soft white disc, tinted in game: the dark backing behind the open wheel
 //                                        and the warm glow behind a button under the mouse
-// 128x128, 32-bit TGA (what the game reads), supersampled.
+//   addon/FantasyForce/Media/RpBubble.tga  the nested choices' bubble: a soft dark disc, a thin gold rim in the ring's
+//                                        gold, a soft shadow outside it (256x256)
+// 128x128 (the bubble 256x256), 32-bit TGA (what the game reads), supersampled.
 //   node tools/make-rp-wheel-art.mjs                  writes the files above
 //   node tools/make-rp-wheel-art.mjs --preview <dir>  also writes <dir>/rp-wheel-art.png: both on the game's dark grey
 import { dirname, join } from 'node:path';
@@ -28,13 +30,9 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const GOLD_LIGHT = hex('#fff0b8'), GOLD = hex('#d9b25a'), GOLD_DARK = hex('#7a5a22'), GOLD_DEEP = hex('#4a3410');
 const RIM = hex('#120d05'), LINE = hex('#2a1e08');
 
-function ring(nx, ny) {
-  const x = nx * 2 - 1, y = ny * 2 - 1, d = Math.hypot(x, y);
-  if (d < RING.HOLE || d > RING.RIM_OUT) return [0, 0, 0, 0];
-  if (d < RING.LINE) return [...LINE, 1];
-  if (d > RING.BAND_OUT) return [...RIM, 1];
-  // the band: lit from the top left, a rounded bevel across its width
-  const across = (d - RING.LINE) / (RING.BAND_OUT - RING.LINE); // 0 inner edge .. 1 outer edge
+// A gold band's colour at (x, y) (-1..1, y down), across it from its inner edge (0) to its outer (1): lit from the top
+// left, a rounded bevel across its width. The ring's band and the bubble's rim, one look.
+function gold(x, y, across) {
   const light = clamp01(0.5 - (x + y) * 0.35); // top left bright, bottom right dark
   const bevel = Math.sin(across * Math.PI); // brightest in the band's middle
   let c = mix(GOLD_DEEP, GOLD_DARK, smooth(0, 0.35, light));
@@ -42,7 +40,15 @@ function ring(nx, ny) {
   c = mix(c, GOLD_LIGHT, smooth(0.6, 1, light) * 0.85);
   c = mix(c, GOLD_LIGHT, bevel * 0.25 * light);
   c = mix(c, GOLD_DEEP, (1 - bevel) * 0.35);
-  return [...c, 1];
+  return c;
+}
+
+function ring(nx, ny) {
+  const x = nx * 2 - 1, y = ny * 2 - 1, d = Math.hypot(x, y);
+  if (d < RING.HOLE || d > RING.RIM_OUT) return [0, 0, 0, 0];
+  if (d < RING.LINE) return [...LINE, 1];
+  if (d > RING.BAND_OUT) return [...RIM, 1];
+  return [...gold(x, y, (d - RING.LINE) / (RING.BAND_OUT - RING.LINE)), 1];
 }
 
 function disc(nx, ny) {
@@ -50,10 +56,29 @@ function disc(nx, ny) {
   return [1, 1, 1, 1 - smooth(0.62, 0.99, d)];
 }
 
+// The bubble's radii as fractions of the texture's half width: a dark line inside the gold, the thin gold rim, a dark
+// rim outside it (RIM_OUT: the bubble's edge, RpPieRing.lua's B_RIM), and a soft shadow past it to the texture's edge.
+export const BUBBLE = { LINE: 0.928, BAND_IN: 0.938, BAND_OUT: 0.96, RIM_OUT: 0.97 };
+const FILL_MID = hex('#19130c'), FILL_EDGE = hex('#0b0805');
+function bubble(nx, ny) {
+  const x = nx * 2 - 1, y = ny * 2 - 1, d = Math.hypot(x, y);
+  if (d > 1) return [0, 0, 0, 0];
+  if (d > BUBBLE.RIM_OUT) return [0, 0, 0, 0.5 * (1 - smooth(BUBBLE.RIM_OUT, 1, d))];
+  if (d > BUBBLE.BAND_OUT) return [...RIM, 1];
+  if (d > BUBBLE.BAND_IN) return [...gold(x, y, (d - BUBBLE.BAND_IN) / (BUBBLE.BAND_OUT - BUBBLE.BAND_IN)), 1];
+  if (d > BUBBLE.LINE) return [...LINE, 1];
+  // the inside: dark and see-through, a little warmer and lighter toward the middle, darker by the rim
+  const t = smooth(0.2, BUBBLE.LINE, d);
+  return [...mix(FILL_MID, FILL_EDGE, t), 0.8 + 0.1 * t];
+}
+
 const ringPx = paint(N, N, ring, 4);
 const discPx = paint(N, N, disc, 4);
+const B = 256; // the bubble is drawn up to about 240 across: its rim stays a thin line
+const bubblePx = paint(B, B, bubble, 4);
 writeFile(join(media, 'RpRing.tga'), tga(ringPx, N, N));
 writeFile(join(media, 'RpDisc.tga'), tga(discPx, N, N));
+writeFile(join(media, 'RpBubble.tga'), tga(bubblePx, B, B));
 
 const at = process.argv.indexOf('--preview');
 if (at > 0 && process.argv[at + 1]) {

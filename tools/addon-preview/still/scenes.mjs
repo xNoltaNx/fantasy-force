@@ -220,7 +220,7 @@ const RP_RING = `
   local function ringParts() local fs = {} for _, rb in ipairs(G.buttons) do if rb.item then fs[#fs + 1] = rb end end return fs end
   local function ringFor(key) for _, rb in ipairs(G.buttons) do if rb.item and rb.item.opt.key == key then return rb end end end
 `;
-const RP_FLY = RP + RP_ALL + RP_RING + `
+const FLY_SHOW = `
   client.env.GetSpellInfo = function(s) if s == "Portal: Undercity" then return nil end return s end
   P.openWheel()
   Fake.click(client, P.slice("portal"))
@@ -230,8 +230,13 @@ const RP_FLY = RP + RP_ALL + RP_RING + `
   for _ = 1, 12 do P.update(1 / 60) end
   local x, y = org:GetCenter()
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6
-  P.crop(wheelParts(ringParts()), 16, 430)
+  local parts = ringParts()
+  if G.bub and G.bub:IsShown() then parts[#parts + 1] = G.bub end
+  P.crop(wheelParts(parts), 16, 430)
 `;
+const RP_FLY = RP + RP_ALL + RP_RING + FLY_SHOW;
+// the same in the editor's other layout for nested choices: the cities in a bubble of their own, out past Portal
+const RP_BUBBLE = RP + RP_ALL + RP_RING + 'G.setLayout("bubble")' + FLY_SHOW;
 // The ring's clip: the wheel open, the mouse goes to Portal and clicks (the cities open round it, the wheel set back),
 // rests on Orgrimmar (its tooltip), then Undercity (greyed: not learned).
 const RP_FLY_CLIP_SETUP = RP + RP_ALL + RP_RING + `
@@ -911,6 +916,7 @@ export const SCENES = {
   'rp-pictures': ['/ff bank', RP_PICTURES, 'P.rpCrop'],
   'rp-clip': ['/ff bank', RP_CLIP_SETUP, 'P.rpCrop', { frames: 372, each: RP_CLIP_FRAME }],
   'rp-flyout': ['/ff bank', RP_FLY, 'P.rpCrop'],
+  'rp-bubble': ['/ff bank', RP_BUBBLE, 'P.rpCrop'],
   'rp-fly-clip': ['/ff bank', RP_FLY_CLIP_SETUP, 'P.rpCrop', { frames: 216, each: RP_FLY_CLIP_FRAME }],
   'rp-wiz-cards': ['/ff bank', RP_WIZ, 'P.rpCrop'],
   'rp-wiz-hover': ['/ff bank', rpWizHover(2), 'P.rpCrop'],
