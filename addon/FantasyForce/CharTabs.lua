@@ -323,7 +323,21 @@ end
 -- (its art 17.5 tall, clear of the row's edges); names and amounts in the item font at 13, a bar's words at 12.
 C.LIST = { row = 22, pad = 16, top = -58, barW = 240, barH = 12, indent = 22, depth = 12, text = 13, barText = 12,
   icon = 16, gap = 10, edge = 4 }
+-- The game's own reputation star sheet (Forever's ReputationFrame uses it); its top-left quadrant is a gold star.
+C.FAV_STAR = "Interface\\Common\\ReputationStar"
 local floor = math.floor
+
+local function showRowTip(p, r)
+  local tt, line = GameTooltip, r.data
+  if not tt or not line or line.header or not p.spec.tip then return end
+  try(tt.SetOwner, tt, r, "ANCHOR_RIGHT")
+  p.spec.tip(tt, line)
+  try(tt.Show, tt)
+end
+local function hideRowTip(r)
+  local tt = GameTooltip
+  if tt and (not tt.IsOwned or try(tt.IsOwned, tt, r)) then try(tt.Hide, tt) end
+end
 
 local function listRow(p, i)
   local r = p.rows[i]
@@ -331,7 +345,7 @@ local function listRow(p, i)
   local L = p.L
   r = x.newFrame("Button", nil, p.content)
   r:SetSize(p.rowW, L.row)
-  try(r.RegisterForClicks, r, "LeftButtonUp")
+  try(r.RegisterForClicks, r, "LeftButtonUp", "RightButtonUp")
   r.stripe = C.tex(r, "BACKGROUND", 0, WHITE)
   r.stripe:SetAllPoints(r)
   r.stripe:SetVertexColor(1, 1, 1, C.INK.stripe[4])
@@ -354,11 +368,19 @@ local function listRow(p, i)
   r.toggle = C.tex(r, "ARTWORK", 0, "Interface\\Buttons\\UI-MinusButton-Up")
   r.toggle:SetSize(14, 14)
   r.toggle:SetPoint("LEFT", r, "LEFT", L.edge, 0)
+  r.star = C.tex(r, "ARTWORK", 0, C.FAV_STAR)
+  r.star:SetSize(14, 14)
+  r.star:SetPoint("LEFT", r, "LEFT", L.edge, 0)
+  try(r.star.SetTexCoord, r.star, 0, 0.5, 0, 0.5)
+  r.star:Hide()
   r.head = C.text(r, "heading", L.text, C.INK.gold)
   r.head:SetPoint("LEFT", r, "LEFT", L.indent, 0)
   r.head:SetWidth(p.rowW - L.indent - L.gap)
   try(r.head.SetWordWrap, r.head, false)
   r.name = C.text(r, "item", L.text, C.INK.text)
+  r.note = C.text(r, "body", 11, C.INK.quiet)
+  try(r.note.SetWordWrap, r.note, false)
+  r.note:Hide()
   try(r.name.SetWordWrap, r.name, false)
   r.icon = C.tex(r, "ARTWORK", 0)
   r.icon:SetSize(L.icon, L.icon)
@@ -376,11 +398,19 @@ local function listRow(p, i)
     if on and r.data and not r.data.header then r.hover:Show() else r.hover:Hide() end
     r.bar:light(on or r.picked)
   end
-  r:SetScript("OnEnter", function() hover(true) end)
-  r:SetScript("OnLeave", function() hover(false) end)
-  r:SetScript("OnClick", function(self)
+  r:SetScript("OnEnter", function() hover(true) showRowTip(p, r) end)
+  r:SetScript("OnLeave", function() hover(false) hideRowTip(r) end)
+  r:SetScript("OnClick", function(self, button)
     local line = self.data
     if not line then return end
+    if button == "RightButton" then
+      if not line.header and line.onRightClick then
+        line.onRightClick()
+        if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOn", 856) end
+        C.hooked(p.draw)
+      end
+      return
+    end
     if line.header then
       if line.fold then line.fold() end
       if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOn", 856) end
@@ -547,11 +577,12 @@ function C.drawList(p)
       r.toggle:SetTexture(line.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
       r.head:SetText(line.name or "")
       for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Show() end
-      for _, t in ipairs({ r.name, r.bar, r.icon, r.amount, r.lit, r.stripe, r.hover }) do t:Hide() end
+      for _, t in ipairs({ r.name, r.note, r.star, r.bar, r.icon, r.amount, r.lit, r.stripe, r.hover }) do t:Hide() end
       n = 0
     else
       n = n + 1
       for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Hide() end
+      if line.starred then r.star:Show() else r.star:Hide() end
       r.name:SetText(line.name or "")
       local c = line.red and { 1, 0.42, 0.36 } or (line.quiet and C.INK.quiet or C.INK.text)
       r.name:SetTextColor(c[1], c[2], c[3])
@@ -582,17 +613,56 @@ function C.drawList(p)
         r.amount:SetText("")
         r.amount:Hide()
       end
-      r.name:SetWidth(math.max(40, p.rowW - nameX - taken - L.gap))
+      local avail = math.max(40, p.rowW - nameX - taken - L.gap)
+      if str(line.note) ~= "" then
+        r.note:SetText(line.note)
+        try(r.name.SetWidth, r.name, 0)
+        try(r.note.SetWidth, r.note, 0)
+        local nw = num(try(r.name.GetUnboundedStringWidth, r.name), num(try(r.name.GetStringWidth, r.name), 0))
+        local cw = num(try(r.note.GetUnboundedStringWidth, r.note), num(try(r.note.GetStringWidth, r.note), 0))
+        local gap = 8
+        local nameW = math.ceil(nw) + 2
+        local noteW = avail - nameW - gap
+        if noteW < 36 and avail > 120 then
+          local wantNote = math.min(math.ceil(cw) + 2, math.floor(avail * 0.35))
+          nameW = math.max(40, avail - wantNote - gap)
+          noteW = avail - nameW - gap
+        end
+        if noteW >= 24 then
+          r.name:SetWidth(nameW)
+          r.note:ClearAllPoints()
+          r.note:SetPoint("LEFT", r, "LEFT", nameX + nameW + gap, 0)
+          r.note:SetWidth(noteW)
+          r.note:Show()
+        else
+          r.name:SetWidth(avail)
+          r.note:SetText("")
+          r.note:Hide()
+        end
+      else
+        r.name:SetWidth(avail)
+        r.note:SetText("")
+        r.note:Hide()
+      end
       if n % 2 == 0 then r.stripe:Show() else r.stripe:Hide() end
       r.picked = p.picked ~= nil and line.key == p.picked
       if r.picked then picked = line r.lit:Show() else r.lit:Hide() end
       if r.hovered then r.hover:Show() else r.hover:Hide() end
     end
     r.bar:light(r.picked or (r.hovered and not line.header))
+    if r.hovered and GameTooltip and try(GameTooltip.IsOwned, GameTooltip, r) then
+      if line.header or not spec.tip then hideRowTip(r) else showRowTip(p, r) end
+    end
     r:Show()
     y = y - L.row
   end
-  for i = #lines + 1, #p.rows do p.rows[i]:Hide() p.rows[i].data = nil end
+  for i = #lines + 1, #p.rows do
+    local r = p.rows[i]
+    r.hovered = false
+    hideRowTip(r)
+    r:Hide()
+    r.data = nil
+  end
   if #lines == 0 then p.empty:Show() else p.empty:Hide() end
   p.content.length = -y + 4
   p.clip.scrollTo(p.clip.offset)
@@ -717,32 +787,101 @@ end
 -- --------------------------------------------------------------- statistics --
 -- Folded categories are the page's own (the game keeps none for these), kept while the game runs.
 C.statsFolded = {}
+-- Pinned statistics for this character (kept in FantasyForceDB.charPanel.statPins, by statistic id, in order pinned).
+function C.statPins()
+  local s = C.settings()
+  if type(s.statPins) ~= "table" then return {} end
+  local list = s.statPins[x.readName()]
+  if type(list) ~= "table" then return {} end
+  local out = {}
+  for _, id in ipairs(list) do out[#out + 1] = id end
+  return out
+end
+
+function C.statPinned(id)
+  if id == nil then return false end
+  for _, kept in ipairs(C.statPins()) do if kept == id then return true end end
+  return false
+end
+
+function C.toggleStatPin(id)
+  if id == nil then return false end
+  local s = C.settings()
+  if type(s.statPins) ~= "table" then s.statPins = {} end
+  local who = x.readName()
+  local list = type(s.statPins[who]) == "table" and s.statPins[who] or {}
+  for i, kept in ipairs(list) do
+    if kept == id then
+      table.remove(list, i)
+      s.statPins[who] = #list > 0 and list or nil
+      return false
+    end
+  end
+  list[#list + 1] = id
+  s.statPins[who] = list
+  return true
+end
+
 function C.statisticLines()
   local out = {}
   if type(GetStatisticsCategoryList) ~= "function" then return out end
+  local pins, pinSet = C.statPins(), {}
+  for _, pid in ipairs(pins) do pinSet[pid] = true end
+  local hasPins = #pins > 0
+  local cats, byId = {}, {}
   for _, id in ipairs(try(GetStatisticsCategoryList) or {}) do
     local name = try(GetCategoryInfo, id)
     if str(name) ~= "" then
       local folded = C.statsFolded[id] and true or false
-      out[#out + 1] = { key = "c" .. id, name = name, header = true, collapsed = folded,
+      cats[#cats + 1] = { key = "c" .. id, name = name, header = true, collapsed = folded,
         fold = function() C.statsFolded[id] = not C.statsFolded[id] or nil end }
-      if not folded then
+      if not folded or hasPins then
         for i = 1, num((try(GetCategoryNumAchievements, id)), 0) do
           local value, skip, statID = try(GetStatistic, id, i)
           if not skip and statID then
-            local _, sname = try(GetAchievementInfo, statID)
-            if str(sname) ~= "" then
-              local v = value
-              if v == nil or v == "" or v == "--" then v = "0" end
-              out[#out + 1] = { key = statID, name = sname, amount = tostring(v) }
+            local isPin = pinSet[statID] and true or false
+            if not folded or isPin then
+              local _, sname = try(GetAchievementInfo, statID)
+              if str(sname) ~= "" then
+                local v = value
+                if v == nil or v == "" or v == "--" then v = "0" end
+                local amount = tostring(v)
+                if isPin and not byId[statID] then
+                  byId[statID] = { id = statID, name = sname, amount = amount, category = name }
+                end
+                if not folded then
+                  cats[#cats + 1] = { key = statID, statID = statID, name = sname, amount = amount, category = name,
+                    starred = isPin, onRightClick = function() C.toggleStatPin(statID) end }
+                end
+              end
             end
           end
         end
       end
     end
   end
+  local favs = {}
+  for _, pid in ipairs(pins) do
+    local info = byId[pid]
+    if info then
+      local sid = info.id
+      favs[#favs + 1] = { key = "fav:" .. sid, statID = sid, name = info.name, amount = info.amount,
+        category = info.category, note = info.category, starred = true, favRow = true,
+        onRightClick = function() C.toggleStatPin(sid) end }
+    end
+  end
+  if #favs > 0 then
+    local favFolded = C.statsFolded.favorites and true or false
+    out[#out + 1] = { key = "cfav", name = "Favorites", header = true, collapsed = favFolded,
+      fold = function() C.statsFolded.favorites = not C.statsFolded.favorites or nil end }
+    if not favFolded then
+      for _, row in ipairs(favs) do out[#out + 1] = row end
+    end
+  end
+  for _, row in ipairs(cats) do out[#out + 1] = row end
   return out
 end
+
 
 -- ------------------------------------------------------------ Fantasy Force --
 -- This character's Fantasy Force things, each read and changed through what the FF window's Options uses (so a change
@@ -867,7 +1006,7 @@ C.FF_DETAILS = {
 
 local function countOf(lines, what)
   local n = 0
-  for _, l in ipairs(lines) do if not l.header then n = n + 1 end end
+  for _, l in ipairs(lines) do if not l.header and not l.favRow then n = n + 1 end end
   return n .. " " .. what .. (n == 1 and "" or "s")
 end
 
@@ -906,7 +1045,14 @@ C.PAGES = {
     end },
   statistics = { title = "Statistics", empty = "No statistics yet.", hint = "Your character's statistics, as the game keeps them.",
     lines = function() return C.statisticLines() end,
-    sub = function(lines) return countOf(lines, "statistic") end },
+    sub = function(lines) return countOf(lines, "statistic") end,
+    tip = function(tt, line)
+      try(tt.SetText, tt, line.name)
+      local sub = line.category and (line.category .. "  \194\183  " .. line.amount) or line.amount
+      if sub and sub ~= "" then try(tt.AddLine, tt, sub, 1, 1, 1) end
+      local r, g, b = ui.quiet()
+      try(tt.AddLine, tt, line.starred and "Right-click: unpin" or "Right-click: pin to the top", r, g, b)
+    end },
   ff = { title = "Fantasy Force", empty = "",
     hint = "Pick one to change it here. They're the same as in Fantasy Force's Options.",
     lines = function() return C.ffLines() end,
@@ -1239,10 +1385,11 @@ end)
 C.tabWatch = x.newFrame("Frame", nil, UIParent)
 if C.tabWatch then
   for _, ev in ipairs({ "UPDATE_FACTION", "SKILL_LINES_CHANGED", "CURRENCY_DISPLAY_UPDATE",
-    "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "CHAT_MSG_SKILL" }) do
+    "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "CHAT_MSG_SKILL", "CRITERIA_UPDATE" }) do
     pcall(C.tabWatch.RegisterEvent, C.tabWatch, ev)
   end
-  C.tabWatch:SetScript("OnEvent", function()
+  C.tabWatch:SetScript("OnEvent", function(_, ev)
+    if ev == "CRITERIA_UPDATE" and (not C.tab or C.tab() ~= "statistics") then return end
     if C.tab and C.tab() ~= "character" then C.refreshSoon() end
   end)
 end

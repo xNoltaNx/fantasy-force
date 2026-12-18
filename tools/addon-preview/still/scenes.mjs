@@ -203,6 +203,16 @@ export const SCENES = {
   // Character and Reputation pages in the text look c (the small text in the game's own font)
   'char-rep': ['/ff char', MAGE + TAB('reputation') + PICK_ROW('reputation', 'Gadgetzan'), CHAR],
   'char-skills': ['/ff char', MAGE + TAB('skills'), CHAR],
+  // Statistics with two pinned (Baron Rivendare kills, Total deaths), and Baron Rivendare's tooltip on hover
+  'char-statistics': ['/ff char', MAGE + TAB('statistics') + `
+  C.toggleStatPin(1091) C.toggleStatPin(1060) C.hooked(C.tabPages.statistics.draw)
+  for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
+  'char-statistics-tip': ['/ff char', MAGE + TAB('statistics') + `
+  C.toggleStatPin(1091) C.toggleStatPin(1060) C.hooked(C.tabPages.statistics.draw)
+  for _, r in ipairs(C.tabPages.statistics.rows) do
+    if r:IsShown() and r.data and r.data.key == "fav:1091" then r._scripts.OnEnter(r) break end
+  end
+  for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
   'char-font-c': ['/ff char', MAGE + 'C.setCharFont("c")', CHAR],
   'char-rep-font-c': ['/ff char', MAGE + 'C.setCharFont("c")' + TAB('reputation') + PICK_ROW('reputation', 'Gadgetzan'), CHAR],
   // the Fantasy Force tab (the seventh side tab): its page with Accent picked; and with the RP files' parts (stubbed
