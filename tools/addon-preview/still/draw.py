@@ -678,6 +678,8 @@ def draw_tooltip(tt):
     anchor = tt.get("anchor") or "ANCHOR_RIGHT"
     if anchor == "ANCHOR_TOP":
         x, y = o[0] + o[2] / 2 - w / 2, o[1] - h
+    elif anchor == "ANCHOR_LEFT":
+        x, y = o[0] - w, o[1] - h
     elif anchor == "ANCHOR_BOTTOMLEFT":
         x, y = o[0] - w, o[1] + o[3]
     else:

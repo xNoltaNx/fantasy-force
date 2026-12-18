@@ -256,4 +256,12 @@ export const SCENES = {
   'char-dura-worn': ['/ff char', MAGE + DURA('[5] = { 46, 100 }, [10] = { 4, 30 }'), CHAR],
   'char-dura-broken': ['/ff char', MAGE + DURA('[5] = { 46, 100 }, [10] = { 4, 30 }, [8] = { 0, 40 }', true), CHAR],
   'char-list-dura': ['/ff char', MAGE + 'C.setView("list") C.refresh()' + DURA('[5] = { 46, 100 }, [10] = { 4, 30 }, [8] = { 0, 40 }'), CHAR],
+  // Spell Power hover tooltip: Fire boosted (+276) over base (+236) across all six spell schools
+  'char-sp-tip': ['/ff char', MAGE + `
+  client.opts.stats.spSchools = { [3] = 276 }
+  C.refresh()
+  for _, r in ipairs(C.statsView.rows) do
+    if r.hit and r.hit:IsShown() and r.hit.statKey == "sp" then r.hit._scripts.OnEnter(r.hit) break end
+  end
+  for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
 };

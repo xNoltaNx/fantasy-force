@@ -232,11 +232,20 @@ end
 
 -- ----------------------------------------------------------------- stats --
 -- Each stat as the game gives it (nil when this game doesn't say), formatted as the character sheet shows it.
-local SPELL_SCHOOLS = { 2, 3, 4, 5, 6, 7 }
+-- Each spell school's game index (GetSpellBonusDamage / GetSpellCritChance: 2 Holy, 3 Fire, 4 Nature, 5 Frost,
+-- 6 Shadow, 7 Arcane), in alphabetical order, with a readable school tint for the Spell Power hover tooltip.
+C.SPELL_SCHOOLS = {
+  { id = 7, name = "Arcane", color = { 0.96, 0.76, 1.00 } },
+  { id = 3, name = "Fire",   color = { 1.00, 0.62, 0.36 } },
+  { id = 5, name = "Frost",  color = { 0.56, 0.86, 1.00 } },
+  { id = 2, name = "Holy",   color = { 1.00, 0.93, 0.60 } },
+  { id = 4, name = "Nature", color = { 0.54, 0.94, 0.54 } },
+  { id = 6, name = "Shadow", color = { 0.78, 0.62, 1.00 } },
+}
 local function best(fn)
   local top
-  for _, s in ipairs(SPELL_SCHOOLS) do
-    local v = tonumber((try(fn, s)))
+  for _, s in ipairs(C.SPELL_SCHOOLS) do
+    local v = tonumber((try(fn, s.id)))
     if v and (not top or v > top) then top = v end
   end
   return top
@@ -285,7 +294,10 @@ C.READ = {
     return pct(tonumber((try(GetMeleeHaste))))
   end,
   expertise = function() return pct(tonumber((try(GetExpertise)))) end,
-  sp = function() return whole(best(GetSpellBonusDamage)) end,
+  sp = function()
+    local _, _, hi = C.spellPowerSchools(false)
+    return hi and tostring(hi) or nil
+  end,
   heal = function() return whole(tonumber((try(GetSpellBonusHealing)))) end,
   mp5 = function()
     local _, casting = try(GetManaRegen)
@@ -372,6 +384,30 @@ function C.readStat(key, role, hidden)
   local kept = key .. " " .. tostring(role)
   if value ~= nil then C.lastStat[kept] = value else value = C.lastStat[kept] end
   return value
+end
+
+-- Per-school spell power for the hover tooltip, in C.SPELL_SCHOOLS order, matching whole(best(GetSpellBonusDamage)).
+-- Returns { { id, name, value, text, color }, ... }, min, max; while unit stats are hidden, uses the last read.
+function C.spellPowerSchools(hidden)
+  if hidden == nil then hidden = C.statsHidden() end
+  local out, lo, hi = {}, nil, nil
+  for _, s in ipairs(C.SPELL_SCHOOLS) do
+    local v = nil
+    if not hidden then
+      local raw = try(GetSpellBonusDamage, s.id)
+      if not secret(raw) then v = tonumber(raw) end
+    end
+    local kept = "spSchool" .. s.id
+    if v ~= nil then C.lastStat[kept] = v else v = C.lastStat[kept] end
+    if v ~= nil then
+      local n = math.floor(v + 0.5)
+      local text = (n >= 0 and "+" or "") .. tostring(n)
+      out[#out + 1] = { id = s.id, name = s.name, value = n, text = text, color = s.color }
+      if not lo or n < lo then lo = n end
+      if not hi or n > hi then hi = n end
+    end
+  end
+  return out, lo, hi
 end
 
 -- A stat's target for a class and role (CharData's STAT_TARGETS: the class and role's own first), nil when it has none.
@@ -3942,12 +3978,43 @@ function C.showRank(r, rank)
   r.ring:SetShown(rank == 1)
 end
 
+-- Spell Power's hover: what it does and each of the six spell schools, highlighting any school above the lowest in
+-- crisp green so school-specific gear pops at a glance.
+function C.spTip(owner, lineText)
+  local tt = GameTooltip
+  if not (tt and owner) then return end
+  try(tt.SetOwner, tt, owner, "ANCHOR_LEFT")
+  try(tt.SetText, tt, (ns.charData and ns.charData.STAT_NAMES and ns.charData.STAT_NAMES.sp) or "Spell Power")
+  local desc = lineText
+  if desc == nil then desc = C.statLine("sp", C.class(), C.role()) end
+  if type(desc) == "string" and desc ~= "" then
+    local dr, dg, db = ui.legible(C.INK.quiet[1], C.INK.quiet[2], C.INK.quiet[3], C.GAME_TIP_BG)
+    try(tt.AddLine, tt, desc, dr, dg, db, true)
+  end
+  local schools, lo = C.spellPowerSchools()
+  local nr, ng, nb = C.INK.text[1], C.INK.text[2], C.INK.text[3]
+  for _, e in ipairs(schools) do
+    local sr, sg, sb = ui.legible(e.color[1], e.color[2], e.color[3], C.GAME_TIP_BG)
+    local boosted = lo ~= nil and e.value > lo
+    local vr, vg, vb = boosted and 0.2 or nr, boosted and 1 or ng, boosted and 0.2 or nb
+    try(tt.AddDoubleLine, tt, e.name, e.text, sr, sg, sb, vr, vg, vb)
+  end
+  try(tt.Show, tt)
+end
+
 local function statRow(s, i)
   local r = s.rows[i]
   if r then return r end
   local P = C.STATS
   local b = s.list or s
   r = {}
+  r.hit = x.newFrame("Frame", nil, b)
+  r.hit:EnableMouse(true)
+  r.hit:SetScript("OnEnter", function(self)
+    if self.statKey == "sp" then pcall(C.spTip, self, self.statLine) end
+  end)
+  r.hit:SetScript("OnLeave", x.hideTooltip)
+  r.hit:Hide()
   C.rankBadge(r, b, P.medal)
   r.icon = tex(b, "ARTWORK", 0)
   try(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
@@ -3979,7 +4046,13 @@ local function statBar(s, r, i)
   local w = s.w - P.nameX - P.pad
   bf = C.statusBar(L, w, C.STAT_BAR.h)
   bf:EnableMouse(true)
-  ui.tip(bf, function() return bf.tipTitle end, function() return bf.tipText end)
+  try(bf.SetFrameLevel, bf, num(try(L.GetFrameLevel, L), 1) + 2)
+  ui.tip(bf, function() return bf.statKey ~= "sp" and bf.tipTitle or nil end, function() return bf.tipText end)
+  if bf.HookScript then
+    bf:HookScript("OnEnter", function(self)
+      if self.statKey == "sp" then pcall(C.spTip, self, self.tipText) end
+    end)
+  end
   bf.extraFill = tex(bf, "ARTWORK", -1, C.BAR.fill)
   bf.extraFill:SetPoint("TOPLEFT", bf, "TOPLEFT", 0, 0)
   bf.extraFill:SetPoint("BOTTOMLEFT", bf, "BOTTOMLEFT", 0, 0)
@@ -4015,6 +4088,7 @@ local function drawStatBar(s, r, i, b, y, row)
   local bf = statBar(s, r, i)
   bf:ClearAllPoints()
   bf:SetPoint("TOPLEFT", L, "TOPLEFT", P.nameX, y)
+  bf.statKey = row.key
   bf.tipTitle, bf.tipText = b.label or row.name, not b.label and row.line ~= "" and row.line or nil
   bf:Show()
   local inner = num(try(bf.GetWidth, bf), s.w - P.nameX - P.pad)
@@ -4072,6 +4146,7 @@ end
 
 local function hideStatBars(r, from)
   for i = from, #r.bars do
+    r.bars[i].statKey = nil
     r.bars[i]:Hide()
     r.splits[i]:Hide()
     r.captions[i]:Hide()
@@ -4140,6 +4215,7 @@ function C.drawStats()
     y = y - (quiet and 17 or 20)
   end
   local function put(row, ranked)
+    local y0 = y
     n = n + 1
     local r = statRow(s, n)
     local icon = D.STAT_ICONS and D.STAT_ICONS[row.key]
@@ -4199,6 +4275,16 @@ function C.drawStats()
       if ranked then y = y - math.max(rowH, 19 + num(try(r.line.GetStringHeight, r.line), 13)) - 4
       else y = y - 18 end
     end
+    if row.key == "sp" then
+      r.hit.statKey, r.hit.statLine = row.key, row.line
+      r.hit:ClearAllPoints()
+      r.hit:SetPoint("TOPLEFT", L, "TOPLEFT", P.pad - 2, y0 + 2)
+      r.hit:SetSize(s.w - 2 * P.pad + 4, math.max(16, y0 - y))
+      r.hit:Show()
+    else
+      r.hit.statKey, r.hit.statLine = nil, nil
+      r.hit:Hide()
+    end
   end
   -- your best, numbered on their medals (no heading: the title says it)
   rule()
@@ -4212,9 +4298,26 @@ function C.drawStats()
     local r = s.rows[i]
     for _, fs in ipairs({ r.name, r.value, r.line, r.target }) do fs:Hide() end
     hideStatBars(r, 1)
+    r.hit.statKey, r.hit.statLine = nil, nil
+    r.hit:Hide()
     C.showRank(r, nil)
     r.icon:Hide()
     r.iconFrame:Hide()
+  end
+  local tt = GameTooltip
+  if tt then
+    for i = 1, n do
+      local r = s.rows[i]
+      if r.hit and r.hit.statKey == "sp" and try(tt.IsOwned, tt, r.hit) then
+        pcall(C.spTip, r.hit, r.hit.statLine)
+        break
+      end
+      local bf = r.bars[1]
+      if bf and bf.statKey == "sp" and try(tt.IsOwned, tt, bf) then
+        pcall(C.spTip, bf, bf.tipText)
+        break
+      end
+    end
   end
   -- what does little: one faded line, its own words first
   if #st.little > 0 then
