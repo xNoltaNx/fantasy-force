@@ -101,7 +101,8 @@ function R.who(t)
   local race = V and V.WORDS[t.race] and t.race or "plain"
   return { voice = voice, race = race, strength = t.strength == "thick" and "thick" or "light",
     class = type(t.class) == "string" and strupper(t.class) or "",
-    raceName = race == "plain" and type(t.raceName) == "string" and t.raceName or nil }
+    raceName = race == "plain" and type(t.raceName) == "string" and t.raceName or nil,
+    faction = (t.faction == "Horde" or t.faction == "Alliance") and t.faction or nil }
 end
 
 -- The set's name in the saved file: its voice, race and class ("jovial:troll:mage"; "all" when the class is unknown).
@@ -161,7 +162,7 @@ function R.situations(db, who)
   who = R.who(who)
   local own = R.store(db).sets[R.setKey(who)]
   if type(own) == "table" then return own end
-  local key = R.setKey(who) .. ":" .. who.strength .. ":" .. (who.raceName or "")
+  local key = R.setKey(who) .. ":" .. who.strength .. ":" .. (who.raceName or "") .. ":" .. (who.faction or "")
   if not R.cache[key] then R.cache[key] = R.builtin(who) end
   return R.cache[key]
 end

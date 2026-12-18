@@ -17,7 +17,9 @@
 --     flyout = { { key = "orgrimmar", label = "Orgrimmar", spell = "Portal: Orgrimmar", icon = "..." }, ... },
 --                                optional, 2 to 5: a click flies these out round it; each casts its spell and says one
 --                                of its own lines (C.LINES[CLASS][its key]). A spell not known yet shows greyed. A
---                                button may take on = "friend" or "enemy" too.
+--                                button may take on = "friend" or "enemy" too, and faction = "Horde" or "Alliance":
+--                                only that side's characters have it (Portal's and Teleport's cities); 2 to 5 for each
+--                                side.
 --   }
 --   spell: a name, or a list of names for a spell the client names by rank or swaps at a level, the best first:
 --     spell = { "Dire Bear Form", "Bear Form" }: the first one the character knows is cast; none known, it only speaks.
@@ -35,7 +37,8 @@
 --
 -- C.LINES[CLASS][key][voice] = { line, ... }: every situation's and fly-out button's lines, in every voice of
 --   RpVoices.VOICES (honorable boisterous mystic cunning grim jovial spiritual); a voice missing speaks Jovial's.
---   A line: { "say" or "emote", text, anim }
+--   A line: { "say" or "emote", text, anim, side }; side, optional: "Horde" or "Alliance", a line naming that side's
+--   cities, said by that side only.
 --   - "say" is speech: it goes as /say (a chat bubble over you) or to the chat your chat box is on.
 --   - "emote" is an action ("cracks the knuckles."), sent as /e after your name, third person, starting lower case,
 --     fitting anyone (never he, she, his or her). With one quoted part at its end it is action and speech:
@@ -262,7 +265,7 @@ C.LINES.MAGE = {
       { "say", "The way is open. Step through, {pal}, and I will follow last.", "BOW" },
       { "emote", "raises both hands with solemn care, and a portal opens, humming softly. \"The way is open.\"" },
       { "say", "I will hold the gate until every one of you has passed. None is left behind.", "TALK" },
-      { "say", "Orgrimmar, Thunder Bluff, the Undercity: name the city, and I will open the way.", "POINT" },
+      { "say", "Orgrimmar, Thunder Bluff, the Undercity: name the city, and I will open the way.", "POINT", "Horde" },
       { "emote", "inclines the head, and traces a bright circle in the air with steady fingers." },
       { "say", "This portal is a trust, {pal}. I ask only that you walk through it with care." },
       { "emote", "steps aside from the shimmering gate and gestures toward it with an open hand. \"After you.\"" },
@@ -291,7 +294,7 @@ C.LINES.MAGE = {
     cunning = {
       { "say", "One portal, one fee, no refunds. Where to, {pal}?", "TALK" },
       { "emote", "draws a glowing circle in the air and holds out a hand, palm up. \"Toll first, scenery after.\"" },
-      { "say", "Orgrimmar, Undercity, Thunder Bluff. I name the city, you name a figure.", "TALKQ" },
+      { "say", "Orgrimmar, Undercity, Thunder Bluff. I name the city, you name a figure.", "TALKQ", "Horde" },
       { "say", "Step through, {pal}. The portal is free. The fine print is behind you.", "POINT" },
       { "emote", "tears open a shimmering door and winks. \"Shortcuts are my specialty.\"" },
       { "say", "Why walk and wear out your boots when I can wear out your purse? Portal open!", "CHUCKLE" },
@@ -301,7 +304,7 @@ C.LINES.MAGE = {
     grim = {
       { "say", "Portal open. Step in. Do not dawdle.", "POINT" },
       { "emote", "traces a ring of blue light in the dark. \"Step in.\"" },
-      { "say", "Orgrimmar, the Undercity, Thunder Bluff. Pick one. We all end up somewhere.", "TALK" },
+      { "say", "Orgrimmar, the Undercity, Thunder Bluff. Pick one. We all end up somewhere.", "TALK", "Horde" },
       { "say", "It will close behind you. Do not look back.", "NOD" },
       { "emote", "mutters a word in {tongue} and the air tears open. \"Quickly.\"" },
       { "say", "Walking would kill you. This might not." },
@@ -311,7 +314,7 @@ C.LINES.MAGE = {
     jovial = {
       { "say", "Portal going up! Everybody step in, and mind your heads.", "TALKEX" },
       { "emote", "draws a big glowing circle in the air, muttering in {tongue}. A portal swirls open. \"In you hop!\"" },
-      { "say", "Orgrimmar, Undercity, Thunder Bluff. Pick your city, {pal}, and I open the door." },
+      { "say", "Orgrimmar, Undercity, Thunder Bluff. Pick your city, {pal}, and I open the door.", nil, "Horde" },
       { "say", "Step through quick, {pal}. The portal won't wait, and neither will {spirits}.", "POINT" },
       { "emote", "cracks the knuckles, wiggles the fingers, and tears a shimmering hole in the world. \"Anybody for a trip?\"" },
       { "say", "Why walk when the arcane can carry you? Portal open, {pal}!", "CHEER" },

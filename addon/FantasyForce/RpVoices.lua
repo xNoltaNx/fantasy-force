@@ -133,12 +133,17 @@ function V.make(text, race, strength, raceName)
   return A.fit(filled, race, strength == "thick" and "thick" or "light", V.LIMIT, { noTags = true })
 end
 
--- One line list made for who: lines marked for a class (a shared situation's 4th field, "mage") only for that class.
+-- The side who plays: the game's "Horde" or "Alliance"; outside the game (none said), the Horde's, the guild's own.
+local function sideOf(who) return who.faction == "Alliance" and "Alliance" or "Horde" end
+
+-- One line list made for who: lines marked for a class (a shared situation's 4th field, "mage") only for that class,
+-- and lines marked for a side (a class line's 4th field, "Horde" or "Alliance": one naming that side's cities) only
+-- for that side.
 local function made(list, who)
   local out = {}
-  local class = strlower(who.class or "")
+  local class, side = strlower(who.class or ""), sideOf(who)
   for _, e in ipairs(type(list) == "table" and list or {}) do
-    if e[4] == nil or strlower(tostring(e[4])) == class then
+    if e[4] == nil or strlower(tostring(e[4])) == class or e[4] == side then
       local anim = type(e[3]) == "string" and e[3] ~= "" and strupper(e[3]) or nil
       out[#out + 1] = { kind = e[1], text = V.make(e[2], who.race, who.strength, who.raceName), anim = anim }
     end
@@ -202,14 +207,17 @@ local function classSituation(s, lines, who)
   if type(s.flyout) == "table" then
     sit.flyout = {}
     for _, f in ipairs(s.flyout) do
-      sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
-        lines = classLines(lines, f.key, who) }
+      -- a button for one side (a city's portal) only for that side
+      if not f.faction or f.faction == sideOf(who) then
+        sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
+          faction = f.faction, lines = classLines(lines, f.key, who) }
+      end
     end
   end
   return sit
 end
 
--- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair }. Situations { key,
+-- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair, faction }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
 -- class's others after Thanks. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
 -- wizard's samples prefer them); else every line is plain.

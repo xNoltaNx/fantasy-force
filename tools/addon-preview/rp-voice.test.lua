@@ -194,6 +194,51 @@ do
   check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 11, "a class with no set of its own has the shared eleven")
 end
 
+-- your own side (the brief, 18 Dec: "Portal and Teleport list your own faction's cities, never the other side's"): a
+-- fly-out button or a class line marked Horde or Alliance is there for that side only; outside the game (no side
+-- said) the Horde's, the guild's own
+do
+  local C = Z.ns.RpClasses
+  C.CLASSES.TESTER = { { key = "hop", label = "Hop", icon = "INV_Misc_Map_01", flyout = {
+    { key = "near", label = "Near", spell = "Hop: Near", icon = "INV_Misc_Map_01", faction = "Horde" },
+    { key = "far", label = "Far", spell = "Hop: Far", icon = "INV_Misc_Book_09", faction = "Alliance" },
+    { key = "both", label = "Both", spell = "Hop: Both", icon = "INV_Misc_Book_09" } } } }
+  C.LINES.TESTER = {
+    hop = { grim = { { "say", "Hop." }, { "say", "To the Valley of Strength.", nil, "Horde" }, { "say", "To the canals.", nil, "Alliance" } } },
+    near = { grim = { { "say", "Near." } } }, far = { grim = { { "say", "Far." } } }, both = { grim = { { "say", "Both." } } },
+  }
+  local function hop(faction)
+    for _, s in ipairs(V.build({ voice = "grim", race = "plain", strength = "light", class = "TESTER", faction = faction })) do
+      if s.key == "hop" then
+        local keys, texts = {}, {}
+        for _, f in ipairs(s.flyout) do keys[#keys + 1] = f.key end
+        for _, l in ipairs(s.lines) do texts[#texts + 1] = l.text end
+        return table.concat(keys, ","), table.concat(texts, "|")
+      end
+    end
+  end
+  local k, t = hop("Horde")
+  check(k == "near,both" and t == "Hop.|To the Valley of Strength.", "the Horde's: " .. k .. " / " .. t)
+  k, t = hop("Alliance")
+  check(k == "far,both" and t == "Hop.|To the canals.", "the Alliance's: " .. k .. " / " .. t)
+  k, t = hop(nil)
+  check(k == "near,both" and t == "Hop.|To the Valley of Strength.", "no side said: the Horde's, the guild's own: " .. k)
+  -- a character's side is the game's, and a set made for one side is never handed to the other
+  check(Z.ns.rp.who().faction == "Horde", "a Horde character's who: " .. tostring(Z.ns.rp.who().faction))
+  local Rl = Z.ns.RpLines
+  check(Rl.who({ faction = "Alliance" }).faction == "Alliance" and Rl.who({ faction = "Pirates" }).faction == nil, "R.who keeps a side")
+  local db = {}
+  local h = Rl.situations(db, { voice = "grim", race = "plain", class = "TESTER", faction = "Horde" })
+  local a = Rl.situations(db, { voice = "grim", race = "plain", class = "TESTER", faction = "Alliance" })
+  check(h ~= a and Rl.find(h, "hop").flyout[1].key == "near" and Rl.find(a, "hop").flyout[1].key == "far",
+    "each side's set made and kept apart")
+  C.CLASSES.TESTER, C.LINES.TESTER = nil, nil
+end
+do
+  local Al = mk("Aldric Brightwater", { "Human", "Human" }, { faction = "Alliance" })
+  check(Al.ns.rp.who().faction == "Alliance", "an Alliance character's who: " .. tostring(Al.ns.rp.who().faction))
+end
+
 -- race flair (RpRaceLines.lua): a race's lines join the situation's own, for that race and voice only, made in its words
 do
   local RL = Z.ns.RpRaceLines
