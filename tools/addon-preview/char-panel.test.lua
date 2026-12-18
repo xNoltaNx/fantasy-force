@@ -1165,7 +1165,44 @@ do
   T.ns.ff.trackMats = function() return true end
   T.ns.ff.isMatsTracked = function() return false end
   local tip = TC.tipView
-  local seen = 0
+  -- its buttons (the Director, 17 Dec, build 12, of Request jammed against the tip's edge with "Faster casts" running
+  -- under it: "needs more margin"): each the tip's full inner margin (its text's, 12) in from its right, and no line
+  -- of text under or over one: a line beside a button wraps before it. (The pinned tip's X sits on its corner, as a
+  -- window's does.)
+  local function buttonsClear(c, what)
+    local tl, _, tw = FakeGame.rect(c, tip)
+    local btns, texts, out = {}, {}, {}
+    local function walk(f)
+      for _, r in ipairs(f._regions) do
+        if r._kind == "FontString" and r:IsVisible() and plain(r._text) ~= "" then texts[#texts + 1] = r end
+      end
+      for _, ch in ipairs(f._children) do
+        if ch:IsVisible() then
+          if ch._kind == "Button" and ch ~= tip.close then btns[#btns + 1] = ch end
+          walk(ch)
+        end
+      end
+    end
+    walk(tip)
+    for _, b in ipairs(btns) do
+      local bl, bb, bw, bh = FakeGame.rect(c, b)
+      local name = plain(b:GetText() or "?")
+      if bl + bw > tl + tw - 12 + 0.5 then
+        out[#out + 1] = string.format("%s %.1f in from the tip's right", name, tl + tw - bl - bw)
+      end
+      for _, fs in ipairs(texts) do
+        if fs:GetParent() ~= b then
+          local gl, gb, gw, gh = FakeGame.glyphs(c, fs)
+          if gl and gl < bl + bw - 0.5 and gl + gw > bl + 0.5 and gb < bb + bh - 0.5 and gb + gh > bb + 0.5 then
+            out[#out + 1] = string.format("%q under %s", plain(fs._text):sub(1, 30), name)
+          end
+        end
+      end
+    end
+    check(#out == 0, what .. ", its buttons clear: " .. table.concat(out, "; "))
+    return #btns
+  end
+  local seen, buttons = 0, 0
   for key, w in pairs(TC.aroundView.slots) do
     if visible(w.chevron) then
       w.chevron._scripts.OnEnter(w.chevron)
@@ -1173,12 +1210,29 @@ do
       seen = seen + 1
       bad = overflows(T, tip, true)
       check(#bad == 0, key .. "'s tip, every line whole and in its box: " .. table.concat(bad, "; "))
+      buttons = buttons + buttonsClear(T, key .. "'s tip")
       local _, _, tw = FakeGame.rect(T, tip)
       check(tw <= 300, key .. "'s tip a tooltip's width: " .. tw)
       TC.hideTip(true)
     end
   end
   check(seen >= 8, "(every chevron's tip looked at: " .. seen .. ")")
+  -- and where the guild's request is one Request button (no asking makers one by one), as the Director's build had it
+  local requestFrom = T.ns.ff.requestFrom
+  T.ns.ff.requestFrom = nil
+  local requests = 0
+  for key, w in pairs(TC.aroundView.slots) do
+    if visible(w.chevron) then
+      w.chevron._scripts.OnEnter(w.chevron)
+      for _, e in ipairs(tip.entries) do if e.ask and e.ask:IsVisible() then requests = requests + 1 end end
+      buttonsClear(T, key .. "'s tip with Request")
+      bad = overflows(T, tip, true)
+      check(#bad == 0, key .. "'s tip with Request, every line whole and in its box: " .. table.concat(bad, "; "))
+      TC.hideTip(true)
+    end
+  end
+  check(buttons >= 3 and requests >= 2, "(buttons looked at: " .. buttons .. ", Request " .. requests .. ")")
+  T.ns.ff.requestFrom = requestFrom
   -- the gloves' Minor Haste, the line the Director saw run past the edge, wraps inside it
   local hands = TC.aroundView.slots.hands
   hands.chevron._scripts.OnEnter(hands.chevron)

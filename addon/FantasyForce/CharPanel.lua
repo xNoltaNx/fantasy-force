@@ -2460,6 +2460,8 @@ end
 -- Hovering shows it; a click keeps it open (for Request). While it's up the page dims behind it (C.scrim) and the
 -- items' own tooltips wait; the mouse can travel from the chevron into it without losing it (C.leaveTip).
 C.TIP_W = 280
+-- the tip's inner margin: its text's from the left, its buttons' from the right; Request's width
+C.TIP_IN, C.REQUEST_W = 12, 76
 -- the scrim's darkness over the page, and how long it takes to come and go (nothing pops)
 C.SCRIM = { alpha = 0.55, ease = 0.15 }
 -- the tip and the scrim in the window's dialog layer, the tip always above
@@ -2533,7 +2535,7 @@ local function tipEntry(p, i)
   e = {}
   -- every line wraps inside the tip, whole (the Director, 17 Dec: "make sure text always stays in the box")
   e.name = C.text(p, "body", 13, C.INK.text)
-  e.name:SetWidth(C.TIP_W - 24) -- clear of Request beside it when it shows (showTip narrows it)
+  e.name:SetWidth(C.TIP_W - 24) -- clear of Request beside it when it shows (showTip narrows it and the effect)
   e.effect = C.text(p, "body", 12, C.INK.green)
   e.effect:SetWidth(C.TIP_W - 24)
   try(e.effect.SetSpacing, e.effect, 2)
@@ -2546,7 +2548,7 @@ local function tipEntry(p, i)
   try(e.takes.SetSpacing, e.takes, 2)
   e.who = C.text(p, "body", 11, C.INK.text)
   e.who:SetWidth(C.TIP_W - 24)
-  e.ask = ui.button(p, 0, 0, 76, "Request", function() if e.data then C.requestEnchant(e.data) end end,
+  e.ask = ui.button(p, 0, 0, C.REQUEST_W, "Request", function() if e.data then C.requestEnchant(e.data) end end,
     "Ask the guild's enchanters for it: the Crafting tab's request, with this enchant picked.")
   if e.ask then e.ask:SetHeight(20) end
   e.makers = {}
@@ -2574,7 +2576,7 @@ local function tipMaker(p, e, j)
   if m then return m end
   m = {}
   m.name = C.text(p, "body", 12, C.INK.text)
-  m.name:SetWidth(C.TIP_W - 24 - 8 - 50)
+  m.name:SetWidth(C.TIP_W - 20 - C.TIP_IN - 46 - 8) -- from 20 in, clear of its Ask (46) by 8
   try(m.name.SetWordWrap, m.name, false)
   m.ask = ui.button(p, 0, 0, 46, "Ask", function() C.askMaker(e, m) end)
   if m.ask then
@@ -2693,9 +2695,13 @@ function C.showTip(row, pin, keep)
     -- each maker asked on their own (ns.ff.requestFrom), else the guild's request as before
     local oneByOne = type(ff.requestFrom) == "function" and #m.guild > 0
     local request = #m.guild > 0 and not oneByOne
+    -- Request at the top right, the tip's full inner margin in (the Director, 17 Dec, build 12: "needs more margin"),
+    -- its width kept clear in the lines beside it (the name and its effect), so they wrap before it, never under it
+    local beside = C.TIP_W - 2 * C.TIP_IN - (request and (C.REQUEST_W + 8) or 0)
     w.name:ClearAllPoints()
-    w.name:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
-    w.name:SetWidth(C.TIP_W - 24 - (request and 84 or 0)) -- clear of Request beside it
+    w.name:SetPoint("TOPLEFT", p, "TOPLEFT", C.TIP_IN, y)
+    w.name:SetWidth(beside)
+    w.effect:SetWidth(beside)
     local on = wornId and e.enchant == wornId
     w.name:SetText((e.new and "|cffffd173New|r  " or "") .. e.name .. (on and "  |cff5ced75On it|r" or ""))
     w.effect:ClearAllPoints()
@@ -2734,7 +2740,7 @@ function C.showTip(row, pin, keep)
     w.who:SetText(m.none and "" or line)
     if w.ask then
       w.ask:ClearAllPoints()
-      w.ask:SetPoint("TOPRIGHT", p, "TOPRIGHT", -10, y - 2)
+      w.ask:SetPoint("TOPRIGHT", p, "TOPRIGHT", -C.TIP_IN, y - 2)
       if request then w.ask:Show() else w.ask:Hide() end
     end
     for _, fs in ipairs({ w.name, w.effect, w.source }) do fs:Show() end
@@ -2754,7 +2760,7 @@ function C.showTip(row, pin, keep)
       mk.name:Show()
       if mk.ask then
         mk.ask:ClearAllPoints()
-        mk.ask:SetPoint("RIGHT", p, "TOPRIGHT", -10, y - 4 - 10)
+        mk.ask:SetPoint("RIGHT", p, "TOPRIGHT", -C.TIP_IN, y - 4 - 10)
         mk.ask:Show()
       end
       y = y - 21
