@@ -485,6 +485,166 @@ do
   check(visible(S.empty) and plain(S.empty:GetText()) ~= "" and visible(S.newRow), "an empty list says so, New set ready")
 end
 
+-- --------------------------------------------------------- talents with a set --
+-- Talents tied to a set (the Director, 17 Dec: "can we tie talent's to gear sets too? so we swap talents and gear?").
+-- Forever has dual spec: two groups of talents, one active, switched by the game's own C_SpecializationInfo.
+-- SetActiveSpecGroup, a short cast, never in a fight (its talent frame's Activate; no loadouts, no /usetalents). The
+-- set card's Talents: None, or each of your groups by its trees' points ("Arcane 32/16/3"), the active one marked.
+-- Kept per character beside the set (by its id and name); putting the set on, from the page or the radial, switches
+-- them too, saying so in a few words; in a fight, once it's over. ns.ff.setTalents and ns.ff.applySetTalents give the
+-- RP pie the same.
+local function talentRow(card, label)
+  for _, r in ipairs(card.talentRows or {}) do if r:IsShown() and plain(r.name:GetText()) == label then return r end end
+end
+do
+  local DUAL = { trees = { "Arcane", "Fire", "Frost" }, active = 1, groups = { { 32, 16, 3 }, { 0, 51, 0 } } }
+  local K = mk("Kettle Brewgut", "MAGE", { talents = DUAL })
+  local KC = K.ns.char
+  K.slash("char")
+  FakeGame.click(K, KC.columnButton("sets"))
+  local S = KC.setsSheet
+  -- the card: Talents, None and both groups by their points, the active one marked
+  FakeGame.click(K, S.newRow)
+  local card = S.card
+  check(visible(card.talentsLabel) and plain(card.talentsLabel:GetText()) == "Talents", "the set card has Talents")
+  local names = {}
+  for _, r in ipairs(card.talentRows) do if r:IsShown() then names[#names + 1] = plain(r.name:GetText()) end end
+  check(table.concat(names, ", ") == "None, Arcane 32/16/3, Fire 0/51/0", "None, then each group by its points: "
+    .. table.concat(names, ", "))
+  check(visible(talentRow(card, "None").check), "a new set: None picked")
+  check(visible(talentRow(card, "Arcane 32/16/3").now) and not visible(talentRow(card, "Fire 0/51/0").now),
+    "the active group marked")
+  -- a new set, Fire, with the Fire talents
+  card.name:Type("Fire")
+  FakeGame.click(K, talentRow(card, "Fire 0/51/0"))
+  check(visible(talentRow(card, "Fire 0/51/0").check) and not visible(talentRow(card, "None").check), "picked, checked")
+  FakeGame.click(K, card.save)
+  run(1)
+  local fire = setRow(S, "Fire")
+  check(fire, "the set saved")
+  local id = fire.data.id
+  local kept = K.env.FantasyForceCharDB.setTalents and K.env.FantasyForceCharDB.setTalents[id]
+  check(kept and kept.group == 2 and kept.name == "Fire", "kept for this character, by the set's id and name")
+  local t = K.ns.ff.setTalents(id)
+  check(t and t.group == 2 and t.label == "Fire 0/51/0", "ns.ff.setTalents gives it: " .. tostring(t and t.label))
+  check(K.ns.ff.setTalents(0) == nil, "a set with none tied: nil")
+  check(plain(fire.state:GetText()):find("Fire 0/51/0", 1, true), "its row says which: " .. plain(fire.state:GetText()))
+  -- its card again: the tie checked
+  FakeGame.click(K, fire)
+  FakeGame.click(K, fire.cog)
+  check(visible(talentRow(card, "Fire 0/51/0").check), "its card: the Fire talents checked")
+  FakeGame.click(K, card.cancel)
+  -- Equip: the gear and the talents
+  K.specCalls = {}
+  FakeGame.click(K, setRow(S, "Fire"))
+  FakeGame.click(K, S.equip)
+  check(K.specCalls[1] == 2, "Equip switches the talents too: the game's SetActiveSpecGroup(2)")
+  check(visible(KC.noteView) and plain(KC.noteView.text:GetText()):find("Fire 0/51/0", 1, true),
+    "a few words: " .. plain(KC.noteView.text:GetText()))
+  run(6)
+  check(DUAL.active == 2, "(the cast done: Fire active)")
+  -- a set whose talents are on already: nothing to switch
+  FakeGame.click(K, setRow(S, "Raid"))
+  FakeGame.click(K, S.equip)
+  run(1)
+  FakeGame.click(K, setRow(S, "Fire"))
+  FakeGame.click(K, S.equip)
+  check(#K.specCalls == 1, "Fire's talents active already: no switch")
+  -- Raid has none tied: no switch from it
+  FakeGame.click(K, setRow(S, "Raid"))
+  FakeGame.click(K, S.equip)
+  check(#K.specCalls == 1, "a set with no talents tied switches none")
+  -- the Arcane talents back by hand; then Fire from the radial over the hero switches them again
+  DUAL.active = 1
+  FakeGame.click(K, KC.setsButton)
+  for _ = 1, 20 do FakeGame.update(K, 0.03) end
+  local item
+  for _, it in ipairs(KC.setsRadial.items) do if it:IsShown() and plain(it.label:GetText()) == "Fire" then item = it end end
+  FakeGame.click(K, item)
+  check(K.specCalls[2] == 2, "from the radial too")
+  run(6)
+  -- in a fight: the talents wait for its end, and say so
+  DUAL.active = 1
+  K.combat = true
+  K.fire("PLAYER_REGEN_DISABLED")
+  FakeGame.click(K, setRow(S, "Fire"))
+  FakeGame.click(K, S.equip)
+  check(#K.specCalls == 2, "in a fight no switch is tried")
+  check(plain(KC.noteView.text:GetText()):find("fight", 1, true), "it says: once the fight's over: "
+    .. plain(KC.noteView.text:GetText()))
+  K.combat = false
+  K.fire("PLAYER_REGEN_ENABLED")
+  run(1)
+  check(#K.specCalls == 3 and K.specCalls[3] == 2, "the fight over: the switch, once: " .. table.concat(K.specCalls, ","))
+  run(6)
+  -- the pie's way in, in a fight: ns.ff.applySetTalents says what the game will do, and does it after
+  DUAL.active = 1
+  K.combat = true
+  local line = K.ns.ff.applySetTalents(id)
+  check(type(line) == "string" and line:find("fight", 1, true), "for the pie, in a fight: a line: " .. tostring(line))
+  K.combat = false
+  K.fire("PLAYER_REGEN_ENABLED")
+  run(1)
+  check(K.specCalls[#K.specCalls] == 2 and #K.specCalls == 4, "then the switch")
+  run(6)
+  check(K.ns.ff.applySetTalents(0) == nil, "no talents tied: nothing to say")
+  -- renamed on its card: the tie stays with it; picked None: gone
+  FakeGame.click(K, setRow(S, "Fire"))
+  FakeGame.click(K, setRow(S, "Fire").cog)
+  card.name:Type("Pyre")
+  FakeGame.click(K, card.save)
+  run(1)
+  check(K.ns.ff.setTalents(id) and K.env.FantasyForceCharDB.setTalents[id].name == "Pyre", "renamed: still tied")
+  FakeGame.click(K, setRow(S, "Pyre"))
+  FakeGame.click(K, setRow(S, "Pyre").cog)
+  FakeGame.click(K, talentRow(card, "None"))
+  FakeGame.click(K, card.save)
+  run(1)
+  check(K.ns.ff.setTalents(id) == nil, "None: untied")
+  -- a set deleted and another made in its place (the game may give it the same id): never the old one's talents
+  K.env.FantasyForceCharDB.setTalents[id] = { name = "Pyre", group = 2 }
+  for _, s in ipairs(K.opts.sets) do if s.id == id then s.name = "Fishing" end end
+  K.fire("EQUIPMENT_SETS_CHANGED")
+  run(1)
+  check(K.ns.ff.setTalents(id) == nil, "another set by that id: not tied")
+  -- the card's text clear of its lines, its rows above its buttons
+  FakeGame.click(K, S.newRow)
+  local REACH = { ["Interface\\DialogFrame\\UI-DialogBox-Gold-Border"] = 6.5 / 16,
+    ["Interface\\Tooltips\\UI-Tooltip-Border"] = 5 / 16 }
+  local bad = {}
+  for _, tg in ipairs(FakeGame.tangents(K, card, REACH, KC.CLEAR)) do bad[#bad + 1] = plain(tg.text) .. " " .. tg.side end
+  check(#bad == 0, "the card's text clear of its lines: " .. table.concat(bad, "; "))
+  local _, sb, _, sh = FakeGame.rect(K, card.save)
+  for _, r in ipairs(card.talentRows) do
+    if r:IsShown() then
+      local _, rb = FakeGame.rect(K, r)
+      check(rb >= sb + sh + 4, plain(r.name:GetText()) .. " above Save, not on it")
+    end
+  end
+  FakeGame.click(K, card.cancel)
+  K.slash("char")
+  -- one group only (dual spec not unlocked): nothing to choose, one line why
+  local O = mk("Grukka Bonesaw", "MAGE", { talents = { trees = { "Arcane", "Fire", "Frost" }, active = 1, groups = { { 31, 20, 0 } } } })
+  local OC = O.ns.char
+  O.slash("char")
+  FakeGame.click(O, OC.columnButton("sets"))
+  FakeGame.click(O, OC.setsSheet.newRow)
+  local oc = OC.setsSheet.card
+  local any = false
+  for _, r in ipairs(oc.talentRows or {}) do if r:IsShown() then any = true end end
+  check(not any, "one group of talents: nothing to pick")
+  check(visible(oc.talentsNote) and plain(oc.talentsNote:GetText()):find("dual spec", 1, true),
+    "one line why: " .. plain(oc.talentsNote:GetText()))
+  -- a client without the talent calls: no Talents at all
+  A.slash("char")
+  FakeGame.click(A, C.columnButton("sets"))
+  FakeGame.click(A, C.setsSheet.newRow)
+  check(not visible(C.setsSheet.card.talentsLabel), "no talent calls: no Talents on the card")
+  FakeGame.click(A, C.setsSheet.card.cancel)
+  FakeGame.click(A, C.columnButton("stats"))
+  A.slash("char")
+end
+
 -- ----------------------------------------------------------------- the titles --
 -- Titles: the ones you've earned as the game's pane lists them (No title first, the rest by name), the one worn
 -- marked; a click wears it (the game's SetCurrentTitle, -1 for none); your name as others see it at the top. None

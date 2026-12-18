@@ -452,7 +452,8 @@ end
 
 local function inFight() return try(InCombatLockdown) or try(UnitAffectingCombat, "player") end
 
--- Puts a set on. In a fight: its weapons now, the rest when the fight ends (C.pendingSet).
+-- Puts a set on, its tied talents with it (C.applySetTalents, its line by the hero's foot). In a fight: its weapons
+-- now, the rest when the fight ends (C.pendingSet).
 function C.equipSet(id)
   if not C.setsReady() or id == nil then return end
   if inFight() then
@@ -462,14 +463,120 @@ function C.equipSet(id)
       if want and want > 1 and try(GetInventoryItemID, "player", slot) ~= want then try(EquipItemByName, want, slot) end
     end
     C.pendingSet = id
-    C.drawSetsSoon()
-    return
+  else
+    C.pendingSet = nil
+    C.lastSet = id
+    try(C_EquipmentSet.UseEquipmentSet, id)
   end
-  C.pendingSet = nil
-  C.lastSet = id
-  try(C_EquipmentSet.UseEquipmentSet, id)
+  local line = C.applySetTalents(id)
+  if line then C.say(nil, line) end
   C.drawSetsSoon()
 end
+
+-- ------------------------------------------------------------ talents with a set --
+-- Forever's dual spec, as its own talent frame has it (Blizzard_PlayerSpells/Camelot): two groups of talents, one
+-- active, switched by C_SpecializationInfo.SetActiveSpecGroup (a short cast, never in a fight; Forever has no loadouts
+-- and no /usetalents). A set may have one tied to it (the Director, 17 Dec: "can we tie talent's to gear sets too? so
+-- we swap talents and gear?"), kept for the character beside the set: FantasyForceCharDB.setTalents[set id] =
+-- { name = the set's name, group }. Putting the set on, from the page, the radial or the RP pie (ns.ff.applySetTalents),
+-- switches them too; in a fight, once it's over.
+
+-- Whether this client has the calls (GetNumSpecGroups and C_SpecializationInfo's active group, read and set).
+function C.talentsReady()
+  local S = C_SpecializationInfo
+  return type(GetNumSpecGroups) == "function" and type(S) == "table" and type(S.GetActiveSpecGroup) == "function"
+    and type(S.SetActiveSpecGroup) == "function"
+end
+function C.talentGroups() return C.talentsReady() and num(try(GetNumSpecGroups), 0) or 0 end
+function C.activeTalents() return C.talentsReady() and tonumber(try(C_SpecializationInfo.GetActiveSpecGroup)) or nil end
+
+-- A group's points in each tree, as the talent frame's tree headers read them: { { name, spent } } in the trees'
+-- order; nil when the client won't say.
+function C.talentTrees(group)
+  local S, T = C_SpecializationInfo, C_Traits
+  if type(S) ~= "table" or type(T) ~= "table" or type(S.GetCombatConfigIDForSpecGroup) ~= "function" then return nil end
+  local cfg = try(S.GetCombatConfigIDForSpecGroup, group)
+  local info = cfg and try(T.GetConfigInfo, cfg)
+  local tree = type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs[1]
+  if not tree then return nil end
+  local shown = try(T.GetGroupDisplayInfoByTreeID, tree)
+  if type(shown) ~= "table" or #shown == 0 then return nil end
+  local list, ids = {}, {}
+  for i, d in ipairs(shown) do list[i] = d end
+  table.sort(list, function(a, b) return num(a.orderIndex, 0) < num(b.orderIndex, 0) end)
+  for i, d in ipairs(list) do ids[i] = d.groupID end
+  local spent = {}
+  for _, g in ipairs(try(T.GetGroupCurrencyInfo, cfg, ids) or {}) do
+    local c = type(g) == "table" and type(g.currencyInfos) == "table" and g.currencyInfos[1]
+    if c then spent[g.traitNodeGroupID] = num(c.spent, 0) end
+  end
+  local out = {}
+  for i, d in ipairs(list) do out[i] = { name = str(d.displayName), spent = spent[d.groupID] or 0 } end
+  return out
+end
+
+-- A group as players say it: the tree it's deepest in, and its points ("Arcane 32/16/3"); none spent (or the client
+-- won't say): the game's own name for it.
+function C.talentLabel(group)
+  local trees = C.talentTrees(group)
+  if trees then
+    local top, pts, total = nil, {}, 0
+    for i, t in ipairs(trees) do
+      pts[i] = tostring(t.spent)
+      total = total + t.spent
+      if not top or t.spent > top.spent then top = t end
+    end
+    if total > 0 then return top.name .. " " .. table.concat(pts, "/") end
+  end
+  local own = group == 1 and DUAL_SPEC_PRIMARY or DUAL_SPEC_SECONDARY
+  return (type(own) == "string" and own ~= "") and own or ("Talents " .. tostring(group))
+end
+
+local function ties()
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.setTalents) ~= "table" then FantasyForceCharDB.setTalents = {} end
+  return FantasyForceCharDB.setTalents
+end
+
+-- A set's tied talents: { group, label }; nil when none are, the group is gone, or another set has that id since.
+function C.setTalents(id)
+  id = tonumber(id)
+  local kept = id and type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setTalents) == "table"
+    and FantasyForceCharDB.setTalents[id]
+  local g = type(kept) == "table" and tonumber(kept.group)
+  if not g or g > C.talentGroups() then return nil end
+  if C.setsReady() and try(C_EquipmentSet.GetEquipmentSetInfo, id) ~= kept.name then return nil end
+  return { group = g, label = C.talentLabel(g) }
+end
+
+-- Ties a group to a set (group nil: none).
+function C.tieTalents(id, name, group)
+  id = tonumber(id)
+  if not id then return end
+  ties()[id] = group and { name = name, group = group } or nil
+end
+
+-- A set's talents on, when they aren't: a short cast (the game's own bar shows it); in a fight, once it's over. The
+-- line to show, or nil.
+function C.applySetTalents(id)
+  local t = C.setTalents(id)
+  if not t or t.group == C.activeTalents() or t.group == C.switching then return nil end
+  if inFight() then
+    C.pendingTalents = t.group
+    return t.label .. " talents once the fight's over."
+  end
+  return C.switchTalents(t.group)
+end
+
+function C.switchTalents(group)
+  C.switching = group
+  try(C_SpecializationInfo.SetActiveSpecGroup, group)
+  return C.talentLabel(group) .. " talents: a short cast, stand still."
+end
+
+-- For the RP pie (RpPieSets.lua): a set's tied talents, and switching them with it.
+ff.setTalents = function(id) return C.setTalents(id) end
+ff.applySetTalents = function(id) return C.applySetTalents(id) end
 
 function C.drawSetsSoon()
   if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end
@@ -605,6 +712,8 @@ function C.drawSets()
       if set.missing > 0 then parts[#parts + 1] = set.missing .. " missing" end
       text, c = #parts > 0 and table.concat(parts, ", ") or "", set.missing > 0 and C.INK.amber or C.INK.quiet
     end
+    local tie = C.setTalents(set.id)
+    if tie then text = (text ~= "" and (text .. " · ") or "") .. tie.label end
     r.state:SetText(text)
     r.state:SetTextColor(c[1], c[2], c[3])
     local picked = S.selected == set.id
@@ -629,7 +738,10 @@ function C.drawSets()
   local sel
   for _, set in ipairs(sets) do if set.id == S.selected then sel = set end end
   local ready = sel ~= nil and not sel.worn
-  S.equip:SetEnabled(ready and C.pendingSet ~= sel.id)
+  -- worn, but its talents aren't on: Equip puts them on
+  local tie = sel and C.setTalents(sel.id)
+  local talents = tie ~= nil and tie.group ~= C.activeTalents() and tie.group ~= C.switching
+  S.equip:SetEnabled((ready or talents) and C.pendingSet ~= sel.id)
   S.save:SetEnabled(ready)
 end
 
@@ -728,6 +840,16 @@ function C.makeSetCard(S, s)
     end)
     f.icons[i] = b
   end
+  -- Talents: None, or each of your groups by its points, the active one marked (C.drawSetCardTalents); one group
+  -- only: a line why there's nothing to pick
+  local ty = -114 - math.ceil(P.icons / P.across) * (P.cell + P.cellGap) - 8
+  f.talentsLabel = C.text(f, "body", 11, C.INK.quiet)
+  f.talentsLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 12, ty)
+  f.talentsLabel:SetText("Talents")
+  f.talentsNote = C.text(f, "body", 12, C.INK.quiet)
+  f.talentsNote:SetPoint("TOPLEFT", f, "TOPLEFT", 14, ty - 18)
+  f.talentsNote:SetWidth(s.w - 20 - 28)
+  f.talentsTop, f.talentRows = ty - 16, {}
   f.save = ui.button(f, 0, 0, 70, "Save", function() C.saveSetCard() end)
   f.cancel = ui.button(f, 0, 0, 70, "Cancel", function() f:Hide() end)
   f.delete = ui.button(f, 0, 0, 70, "Delete", function() C.askDeleteSet() end)
@@ -768,9 +890,65 @@ function C.openSetCard(set)
     if b.path then b.icon:SetTexture(b.path) b:Show() else b:Hide() end
   end
   if set then f.delete:Show() else f.delete:Hide() end
+  local tie = set and C.setTalents(set.id)
+  f.talents = tie and tie.group or 0
+  C.drawSetCardTalents()
   f:Show()
   try(f.name.SetFocus, f.name)
   C.checkSetCard()
+end
+
+-- One of the card's Talents rows: the game's check when picked, the group's name, "Active" on the one on now.
+local function talentRow(f, i)
+  local r = f.talentRows[i]
+  if r then return r end
+  local w = f:GetWidth() - 24
+  r = x.newFrame("Button", nil, f)
+  r:SetSize(w, 22)
+  r:SetPoint("TOPLEFT", f, "TOPLEFT", 12, f.talentsTop - 2 - (i - 1) * 24)
+  local hl = C.tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetAllPoints(r)
+  hl:SetVertexColor(1, 0.9, 0.7, 0.06)
+  r.check = C.tex(r, "OVERLAY", 0, "Interface\\Buttons\\UI-CheckBox-Check")
+  r.check:SetSize(16, 16)
+  r.check:SetPoint("LEFT", r, "LEFT", 2, 0)
+  r.name = C.text(r, "body", 13, C.INK.text)
+  r.name:SetPoint("LEFT", r, "LEFT", 22, 0)
+  r.now = C.text(r, "body", 11, C.INK.green)
+  r.now:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+  r.now:SetText("Active")
+  r:SetScript("OnClick", function(self)
+    f.talents = self.group
+    C.checkSetCard()
+  end)
+  f.talentRows[i] = r
+  return r
+end
+
+-- The card's Talents: none on a client without the calls; one group: a line why; two: None and each group.
+function C.drawSetCardTalents()
+  local f = C.setsSheet.card
+  local groups = C.talentGroups()
+  for _, r in ipairs(f.talentRows) do r:Hide() end
+  f.talentsNote:Hide()
+  if not C.talentsReady() or groups < 1 then
+    f.talentsLabel:Hide()
+    return
+  end
+  f.talentsLabel:Show()
+  if groups < 2 then
+    f.talentsNote:SetText("One set of talents: dual spec isn't unlocked.")
+    f.talentsNote:Show()
+    return
+  end
+  local active = C.activeTalents()
+  for i = 0, groups do
+    local r = talentRow(f, i + 1)
+    r.group = i
+    r.name:SetText(i == 0 and "None" or C.talentLabel(i))
+    if i > 0 and i == active then r.now:Show() else r.now:Hide() end
+    r:Show()
+  end
 end
 
 -- Save waits for a name no other set has, saying why.
@@ -782,14 +960,26 @@ function C.checkSetCard()
   f.note:SetText(taken and "A set by that name is saved already." or "")
   f.save:SetEnabled(name ~= "" and not taken)
   for _, b in ipairs(f.icons) do if b.path ~= nil and b.path == f.icon then b.lit:Show() else b.lit:Hide() end end
+  for _, r in ipairs(f.talentRows) do if r.group == (f.talents or 0) then r.check:Show() else r.check:Hide() end end
 end
 
+-- Save: the game's set (made or changed), and its talents kept beside it when the card offered them.
 function C.saveSetCard()
   local f = C.setsSheet.card
   local name = (str(f.name:GetText()):gsub("^%s+", ""):gsub("%s+$", ""))
   if name == "" or not f.save:IsEnabled() then return end
-  if f.set then try(C_EquipmentSet.ModifyEquipmentSet, f.set.id, name, f.icon)
-  else try(C_EquipmentSet.CreateEquipmentSet, name, f.icon) end
+  local id
+  if f.set then
+    id = f.set.id
+    try(C_EquipmentSet.ModifyEquipmentSet, id, name, f.icon)
+  else
+    try(C_EquipmentSet.CreateEquipmentSet, name, f.icon)
+    id = try(C_EquipmentSet.GetEquipmentSetID, name)
+  end
+  if C.talentGroups() >= 2 then
+    local g = (f.talents or 0) > 0 and f.talents or nil
+    if id then C.tieTalents(id, name, g) elseif g then C.pendingTie = { name = name, group = g } end
+  end
   f:Hide()
   C.drawSetsSoon()
 end
@@ -800,6 +990,7 @@ function C.askDeleteSet()
   if not set then return end
   confirmSet("Delete " .. set.name .. "? Its gear stays where it is.", "Delete", function()
     try(C_EquipmentSet.DeleteEquipmentSet, set.id)
+    C.tieTalents(set.id, nil, nil)
     S.card:Hide()
     if S.selected == set.id then S.selected = nil end
     C.drawSetsSoon()
@@ -1119,14 +1310,30 @@ end)
 C.sheetWatch = x.newFrame("Frame", nil, UIParent)
 if C.sheetWatch then
   for _, ev in ipairs({ "UNIT_PET", "PET_UI_UPDATE", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
-    "PLAYER_REGEN_ENABLED", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE" }) do
+    "PLAYER_REGEN_ENABLED", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE",
+    "ACTIVE_TALENT_GROUP_CHANGED" }) do
     pcall(C.sheetWatch.RegisterEvent, C.sheetWatch, ev)
   end
   C.sheetWatch:SetScript("OnEvent", function(_, ev, a, b)
     if ev == "PLAYER_REGEN_ENABLED" then
+      -- the talents a set asked for in the fight, then the set that waited (its talents on their way already)
+      local g = C.pendingTalents
+      C.pendingTalents = nil
+      if g and g ~= C.activeTalents() then C.switchTalents(g) end
       local id = C.pendingSet
       if id then C.equipSet(id) end
       return
+    end
+    if ev == "ACTIVE_TALENT_GROUP_CHANGED" then
+      C.switching = nil
+      C.drawSetsSoon()
+      return
+    end
+    if ev == "EQUIPMENT_SETS_CHANGED" and C.pendingTie then
+      -- a set just made: its talents beside it, once the game has given it an id
+      local t = C.pendingTie
+      local id = try(C_EquipmentSet.GetEquipmentSetID, t.name)
+      if id then C.pendingTie = nil C.tieTalents(id, t.name, t.group) end
     end
     if ev == "EQUIPMENT_SWAP_FINISHED" and a then C.lastSet = tonumber(b) or C.lastSet end
     if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() return end

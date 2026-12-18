@@ -1558,6 +1558,58 @@ function FakeGame.newClient(o)
     }
   end
 
+  -- Talents, as Forever's own talent frame reads them (Blizzard_PlayerSpells/Camelot): dual spec, opts.talents =
+  -- { trees = { names, in order }, active = group, groups = { { points per tree }, ... } }. GetNumSpecGroups, the
+  -- active group (C_SpecializationInfo), each group's config (GetCombatConfigIDForSpecGroup), its tree
+  -- (C_Traits.GetConfigInfo), the tree's groups by name (GetGroupDisplayInfoByTreeID) and the points spent in each
+  -- (GetGroupCurrencyInfo). SetActiveSpecGroup is kept in client.specCalls and is a cast: the group changes 5 seconds on
+  -- (ACTIVE_TALENT_GROUP_CHANGED); in a fight the game refuses it (client.errors).
+  client.specCalls = {}
+  if o.talents then
+    local T = o.talents
+    local TREE = 790
+    env.GetNumSpecGroups = function() return #T.groups end
+    env.C_SpecializationInfo = {
+      GetActiveSpecGroup = function() return T.active end,
+      GetCombatConfigIDForSpecGroup = function(g) return T.groups[g] and (1000 + g) or nil end,
+      SetActiveSpecGroup = function(g)
+        client.specCalls[#client.specCalls + 1] = g
+        if client.combat then
+          client.errors[#client.errors + 1] = "You can't do that while in combat."
+          return
+        end
+        o.after(5, function()
+          if T.groups[g] then
+            local was = T.active
+            T.active = g
+            client.fire("ACTIVE_TALENT_GROUP_CHANGED", g, was)
+          end
+        end)
+      end,
+    }
+    local function groupOf(cfg) return T.groups[cfg - 1000] end
+    env.C_Traits = {
+      GetConfigInfo = function(cfg)
+        if not groupOf(cfg) then return nil end
+        return { ID = cfg, type = 1, name = "", treeIDs = { TREE }, usesSharedActionBars = true }
+      end,
+      GetGroupDisplayInfoByTreeID = function(tree)
+        local out = {}
+        if tree ~= TREE then return out end
+        for i, n in ipairs(T.trees) do out[i] = { groupID = 40 + i, treeID = TREE, skillLineID = 0, orderIndex = i, displayName = n, icon = 0 } end
+        return out
+      end,
+      GetGroupCurrencyInfo = function(cfg, ids)
+        local pts, out = groupOf(cfg), {}
+        for _, gid in ipairs(ids or {}) do
+          local spent = pts and pts[gid - 40] or 0
+          out[#out + 1] = { traitNodeGroupID = gid, currencyInfos = { { traitCurrencyID = 1, quantity = 0, spent = spent } } }
+        end
+        return out
+      end,
+    }
+  end
+
   -- Titles: opts.titles = { [id] = { name = "Scout " or " the Explorer", known } }, opts.title the one worn (-1 none).
   if o.titles then
     env.GetNumTitles = function()
