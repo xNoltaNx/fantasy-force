@@ -1108,3 +1108,303 @@ V.LINES.spiritual = {
     { "emote", "murmurs a blessing over a fireball, then smiles at the Alliance. \"It is blessed. It still burns.\"", "CHUCKLE", "mage" },
   },
 }
+
+-- ================================================================= mail ==
+-- V.MAIL[voice][kind] = { subjects = { text }, bodies = { text } }: the Tithe's mails in each voice (RpLines.mailNote);
+-- V.MAIL[voice].greetings and .farewells = { text }: the letter round them, in the voice.
+--   kind: "ask" (what they asked the guild for), "gift" (unasked: something they could use), "bank" (a tithe for the
+--   guild's stores or its raid supplies, to the bank or to whoever crafts them).
+--   Plain words, as above, with the race's {tokens} and the mail's own: {what} ("5 Peacebloom", "an Arcanite Bar"),
+--   {item} (its name), {to} (their first name), {craft} ("alchemy"), {class} ("mage"), {kin} (your race, when it's
+--   theirs too). A line with {craft}, {class} or {kin} comes only when that's known.
+--   A subject: a few words (the box takes 64 letters, an item's name in it). A body: one to three lines (\n between),
+--   warm and in character. {what} reads with no word before it ("these {what}" can't say "these an Arcanite Bar"),
+--   and never as the subject of is or are. Words an accent rewrites oddly in a letter are left out: home, just, maybe,
+--   please, sure, yes, victory, love, hello, hey, hi, good (orc: "strong"), fast (tauren: "swift"), thanks, soon, go
+--   (before another verb), raid (as a verb).
+--   The letter round a body (RpLines.mailNote lays it out): one of the voice's greetings, which says their name
+--   ({to}: the only place it's said, so a body never names or greets them), and under the body one of its farewells
+--   (never the same words as a body of its voice), then your name. Curt voices greet curtly.
+
+-- Dignified, sincere: the guild as sworn kin, a request honored, a share given.
+V.MAIL.honorable = {
+  greetings = { "Well met, {to},", "Honored {to},", "Hail, {to}," },
+  farewells = { "Stand firm,", "In your service,", "Your ally in arms,", "{Farewell},", "Until we ride again," },
+  ask = {
+    subjects = { "Your request, fulfilled", "As promised, {to}", "{Item}, as asked", "A debt of honor" },
+    bodies = {
+      "You asked, and I am glad to answer. {What}, with my respect.\nWe stand together.",
+      "I keep my word to the guild: {what}, as you asked.\nUse the gift with honor.",
+      "A request from a sworn companion is no small thing. I send {what}, and gladly.",
+      "Your ask is fulfilled, {pal}: {what}.\nShould you need more, you have only to say so.",
+      "It is an honor to help. {What}, from my own bags, with the respect of {folk}.",
+      "{What}, as you asked. May your {craft} bring honor to the guild.",
+    },
+  },
+  gift = {
+    subjects = { "A gift, with respect", "For you, {to}", "{Item}, freely given", "From one ally to another" },
+    bodies = {
+      "I had {what} and no better hands to put it in than yours.\nTake it, with my respect.",
+      "A gift: {what}. No debt comes with it. The guild looks after its own.",
+      "We stand together, and so we share. {What}, freely given.",
+      "A gift for you, {pal}: {what}.\nUse it well, and with honor.",
+      "I saw a companion who could use {what}, and I would not let the chance pass.\nMay {spirits} keep you.",
+      "{What}, for your {craft}. Good work deserves good supplies.",
+      "A {class} should never ride to battle poorly supplied. {What}, with my respect.",
+      "From one {kin} to another: {what}. We look after our own.",
+    },
+  },
+  bank = {
+    subjects = { "For the guild", "A tithe, with honor", "{Item} for our stores", "My share, given" },
+    bodies = {
+      "For the guild's stores: {what}. I give my share gladly.",
+      "A tithe, with honor: {what}.\nMay it serve the guild well in the battles to come.",
+      "The guild has stood by me, and I stand by the guild. {What}, for our stores.",
+      "My oath is to the guild, {pal}, and here is my share of it: {what}.",
+      "{What}, for whoever has need of it. That is what a guild is for.",
+    },
+  },
+}
+
+-- Loud, brash, generous to a fault, every gift the grandest ever.
+V.MAIL.boisterous = {
+  greetings = { "{To}!", "Ho there, {to}!", "{To}, old friend!" },
+  farewells = { "Raise a mug for me,", "LOUDLY yours,", "Until the next brawl,", "Your biggest fan,", "Onward to glory," },
+  ask = {
+    subjects = { "You asked, I DELIVER!", "{Item}! Ha!", "Special delivery!", "Ask and RECEIVE, {to}!" },
+    bodies = {
+      "You asked for {what}, and here it comes, faster than a charging kodo! Ha!",
+      "Ha! {What}, as asked! Tell everyone who sent it, {pal}, and tell them LOUDLY!",
+      "Ask and you shall RECEIVE! {What}, the finest in all of {land}. Probably!",
+      "Your ask, answered! {What}, and not a moment too late.\nNow do something worth a song!",
+      "You magnificent rascal! {What}, straight from my bags to yours.\nYou owe me a drink!",
+      "{What} for your {craft}! Make something ENORMOUS with it!",
+    },
+  },
+  gift = {
+    subjects = { "A GIFT! For YOU!", "Ha! {Item}!", "Surprise, {to}!", "Something grand" },
+    bodies = {
+      "I found {what} in my bags and thought, who deserves this? YOU do! Ha!",
+      "Surprise, {pal}! {What}, for nothing!\nWell, for a drink at the next feast.",
+      "A gift! {What}! Do not thank me. Tell the whole guild how generous I am!",
+      "Ha! {What} for my favourite guildmate. Do not tell the others.\nActually, TELL THEM!",
+      "This letter is heavy with {what}! Open it with both hands!",
+      "{What} for your {craft}! Make me something so grand the bards weep!",
+      "The mightiest {class} in the guild deserves {what}! That is you, obviously!",
+      "One {kin} to another: {what}! Now THAT is family!",
+    },
+  },
+  bank = {
+    subjects = { "For the guild! HA!", "A mighty tithe", "{Item} for the hoard", "Fill the vaults!" },
+    bodies = {
+      "{What} for the guild's hoard! May it be the BIGGEST hoard in all of {land}!",
+      "Ha! A tithe for the guild: {what}! Pile it high, {pal}!",
+      "For the guild: {what}! Next time I will send twice as much!",
+      "Make room in the vaults! {What}, coming through!",
+      "{Warcry}\n{What} for the guild's stores. Fight well, and fight LOUD!",
+    },
+  },
+}
+
+-- Calm and a little cryptic: the gift was foretold, the threads and the stars knew.
+V.MAIL.mystic = {
+  greetings = { "{To},", "Dear {to},", "Kindred {to}," },
+  farewells = { "Until the stars align,", "Until our paths cross,", "May the winds guide you,", "As it was written,",
+    "The threads remember," },
+  ask = {
+    subjects = { "As foretold", "{Item}, as the stars said", "What you sought", "The threads answer" },
+    bodies = {
+      "I dreamed you would ask, and so I had {what} ready.\nThe threads are kind today.",
+      "What you sought has found you: {what}.\nNothing arrives before its time, {pal}.",
+      "The stars said this letter would reach you at the right moment. {What}, as you asked.",
+      "Your ask drifted to me on the wind. {What}, with the quiet blessing of {spirits}.",
+      "The wheel turns, and your ask is answered: {what}.\nUse the gift wisely. It was always meant for you.",
+      "{What}, for your {craft}. I have seen what you will make with it. It is good.",
+    },
+  },
+  gift = {
+    subjects = { "An omen, for you", "{Item}, unasked", "The wheel turns", "A small sign" },
+    bodies = {
+      "I saw {what} in a dream, and your face beside it.\nWho am I to argue with a dream?",
+      "The winds said you would need {what}, {pal}. I did not ask why. I rarely do.",
+      "A small gift shifts the whole pattern: {what}.\nLet us see where the threads lead now.",
+      "{What}, for you. Do not thank me. Thank the omen that brought it.",
+      "This was always going to be yours: {what}. I only carried it a while.",
+      "{What}, for your {craft}. The smoke showed me your hands at work, and something fine in them.",
+      "The stars favor the {class} today, and they told me to send {what}.",
+      "The threads of {folk} run close together. One {kin} to another: {what}.",
+    },
+  },
+  bank = {
+    subjects = { "For the guild's fate", "A tithe, foretold", "{Item} for our stores", "The pattern needs this" },
+    bodies = {
+      "For the guild's stores: {what}.\nI have seen the battle it will turn.",
+      "A tithe, as foretold: {what}.\nThe guild's road is long, {pal}, and it will need this.",
+      "{What} for the guild. Somewhere ahead, a raid is already grateful.",
+      "The wheel brought {what} to me, and now it passes to the guild.\nThat is the pattern.",
+      "Put {what} where the guild can reach it. The stars will say when.",
+    },
+  },
+}
+
+-- Sly and charming: every gift a deal, a favour in the ledger, the fine print smiling.
+V.MAIL.cunning = {
+  greetings = { "My dear {to},", "Esteemed {to},", "{To}, my friend," },
+  farewells = { "Yours, for a price,", "Your favourite creditor,", "Discreetly yours,", "Ever at your service,",
+    "Your partner in profit," },
+  ask = {
+    subjects = { "Delivered, as agreed", "{Item}, no charge", "Your order, {to}", "A favour, in writing" },
+    bodies = {
+      "You asked, I delivered: {what}. No charge.\nI will only remember it. Fondly. Forever.",
+      "{What}, as requested. Consider it a favour, {pal}. I keep a ledger, but I am charming about it.",
+      "Your order has arrived: {what}.\nThe fine print says you owe me a smile. Read it twice.",
+      "Here you are: {what}.\nDo not ask where it came from. Legally, it came from me.",
+      "{What}, as you asked. A deal is a deal, and this one is very good for you.",
+      "{What} for your {craft}. When you make your fortune, remember who supplied it.",
+    },
+  },
+  gift = {
+    subjects = { "No strings attached", "{Item}, on the house", "A small investment", "For you, {to}. Mostly." },
+    bodies = {
+      "{What}, on the house. No strings attached.\nWell, one string. A very small one.",
+      "A gift, {pal}: {what}. I find generosity pays very well in the long run.",
+      "I had {what} going spare and a hunch you could use it. My hunches are rarely free, but this one is.",
+      "Consider {what} an investment in you. I expect excellent returns.",
+      "Nobody needs to know I was kind. Enjoy {what}, and keep it between us.",
+      "{What} for your {craft}. Make something worth a fortune, and remember my name.",
+      "A {class} with good supplies is a {class} who wins, and I like backing winners. {What}, for you.",
+      "One {kin} to another, a little something: {what}.\nFamily discount. That means free.",
+    },
+  },
+  bank = {
+    subjects = { "A deposit", "For the guild's ledger", "{Item}, banked", "An investment in us" },
+    bodies = {
+      "A deposit for the guild: {what}. Write my name in the ledger. In ink.",
+      "{What}, for the guild's stores. Call it an investment, {pal}. The returns are triumphs.",
+      "The guild's vault was looking thin, so I am sending {what}.\nDo tell the officers.",
+      "A tithe for the guild: {what}.\nGenerous, I know. Do try to remember it at loot time.",
+      "{What} for our stores. A good guild is the best deal I ever made.",
+    },
+  },
+}
+
+-- Terse and deadpan: few words, the long war, quietly loyal.
+V.MAIL.grim = {
+  greetings = { "{To}.", "{To}," },
+  farewells = { "Stay sharp,", "Watch your back,", "Until the next war,", "Until the end,", "Eyes open," },
+  ask = {
+    subjects = { "As asked", "{Item}", "Yours", "Sent. Do not waste it." },
+    bodies = {
+      "{What}. As asked.\nStay alive long enough to use it.",
+      "You asked. Here: {what}.\nDo not thank me. Do not die.",
+      "{What}. The road is long. You will need it.",
+      "Your ask: {what}.\nFew help without wanting something. I want you breathing.",
+      "{What}. That is all.",
+      "{What} for your {craft}. Make something that keeps us alive.",
+    },
+  },
+  gift = {
+    subjects = { "For you", "{Item}. Take it.", "Do not argue", "Something useful" },
+    bodies = {
+      "{What}. You need it more than I do.\nDo not argue.",
+      "{What}, for you. It was in my bags. Now it is in yours.\nThat is the whole story.",
+      "The war is long and the nights are cold. {What}. Use it.",
+      "A gift. {What}.\nI will not say it twice.",
+      "Take {what}. Someone should get some use out of it before the end.",
+      "{What} for your {craft}. Make something worth surviving for.",
+      "A {class} without supplies is a {class} in a grave. {What}. Take it.",
+      "One {kin} to another. {What}.\nWe bury our own, so stay alive.",
+    },
+  },
+  bank = {
+    subjects = { "For the guild", "Supplies", "{Item}, banked", "For the next war" },
+    bodies = {
+      "{What} for the guild's stores. There is always another war.",
+      "Supplies: {what}.\nFor the raid. For whoever comes back.",
+      "{What}. For the guild. Someone will need it before the end.",
+      "A tithe. {What}.\nThe vault keeps us alive, {pal}. Keep it full.",
+      "For the stores: {what}. Do not let it gather dust.",
+    },
+  },
+}
+
+-- Warm and playful: a grin in every letter, generous for the fun of it.
+V.MAIL.jovial = {
+  greetings = { "Hiya, {to}!", "Dear {to},", "{To}, you star!" },
+  farewells = { "Cheers,", "Your pal,", "Until the next round,", "Warmly,", "Keep smiling," },
+  ask = {
+    subjects = { "Here you go!", "{Item}, as asked!", "Ask and receive", "For you, {to}!" },
+    bodies = {
+      "You asked, so I am sending {what} your way. {Spirits} told me you would be needing it!",
+      "Look what the mail brought you, {pal}: {what}, as you asked!",
+      "{What}, fresh from my bags to yours.\nNow make something good with it!",
+      "There you go! {What}.\nDo not spend it all in one place. Or do! I will not tell anyone.",
+      "Your ask is answered: {what}. That makes me smile almost as much as it makes you smile.",
+      "{What} for your {craft}! Show me whatever you make, eh?",
+    },
+  },
+  gift = {
+    subjects = { "A little something", "{Item} for you!", "Surprise, {to}!", "Because why not!" },
+    bodies = {
+      "I had {what} and thought of you straight away.\nA little something, from me to you!",
+      "Surprise, {pal}! {What}, for no reason at all. Every day needs a gift in it.",
+      "{What}, with a big grin from me. May {spirits} smile on you as wide as I am smiling now!",
+      "A little something for you: {what}.\nDo not thank me. Wave next time we pass!",
+      "{What} for you, and a hug that did not fit in the mail. I owe you that one!",
+      "{What} for your {craft}. Make something wonderful and show me!",
+      "Every {class} I know could use {what}, and you are my favourite {class}!",
+      "One {kin} to another: {what}! We look after our own, eh?",
+    },
+  },
+  bank = {
+    subjects = { "For the guild!", "{Item} for the pile!", "A little tithe", "Stock up!" },
+    bodies = {
+      "{What} for the guild. Pile it up nice and high!",
+      "A little tithe for the guild, {pal}: {what}.\nRaids go better with full bags!",
+      "{What}, for the guild's stores. Somebody will be glad of it, and that makes me glad!",
+      "Coming your way for the guild: {what}!\nDo not let the officers hog it all.",
+      "For the guild, with a grin: {what}.\nMay {spirits} keep the vault full!",
+    },
+  },
+}
+
+-- Warm and reverent: every gift an offering, blessed and prayed over, with praise to {spirits}.
+V.MAIL.spiritual = {
+  greetings = { "Blessings, {to},", "Dear {to},", "Beloved {to}," },
+  farewells = { "Walk with {spirits},", "Blessed be,", "With prayers for you,", "Peace be with you,", "In peace and praise," },
+  ask = {
+    subjects = { "Your prayer, answered", "As you asked, {to}", "{Item}, with a blessing", "A blessed delivery" },
+    bodies = {
+      "You asked, and {spirits} provided: {what}, with my blessing on every bit of it.\nGo in peace.",
+      "Your ask reached me, and I give praise that I could answer it.\n{What}, sent with a prayer.",
+      "I prayed you would find what you need, and then I found it in my own bags.\n{What}, with praise to {spirits}.",
+      "May {spirits} bless the hands that use what is in this letter: {what}, as you asked.\nYou are in my prayers.",
+      "Your ask is answered, {pal}. I send {what} with a blessing, and give praise to {spirits} for the chance to give.",
+      "Here is what you asked for: {what}. May {spirits} guide your {craft}, and bless all it makes.",
+    },
+  },
+  gift = {
+    subjects = { "A blessing for you", "A gift, {to}", "{Item}, with a blessing", "An offering, with praise" },
+    bodies = {
+      "{Spirits} put {what} in my path today, and my heart said it was meant for you.\nReceive it with a blessing.",
+      "A small offering: {what}. There is no need to thank me. Give your praise to {spirits}, who sent it.",
+      "I had {what} to spare, and a gift kept back is a blessing wasted.\nMay it serve you well.",
+      "I give praise for good friends, so I am sending {what} to one.\nMay {spirits} keep you.",
+      "With praise to {spirits}: {what}, for you.\nEvery gift given is a prayer said out loud, {pal}.",
+      "{What}, for your {craft}. I said a prayer over the gift, so all you make from it is blessed.",
+      "Every {class} deserves the favor of {spirits}, and today it comes as {what}.\nBlessings on you.",
+      "One {kin} to another: {what}, and a blessing from {spirits} to go with it.",
+    },
+  },
+  bank = {
+    subjects = { "An offering for the guild", "{Item} for our stores", "A tithe, with praise", "Blessings on the guild" },
+    bodies = {
+      "An offering for the guild: {what}. May {spirits} bless all who draw on it.",
+      "For the guild's stores, with praise to {spirits}: {what}.\nLet it go where the guild needs it most.",
+      "A tithe for Fantasy Force: {what}.\nI give praise that I had it to give.",
+      "The guild has given me much, so I give back: {what}, with a prayer for every raid it supplies.",
+      "Blessings on the guild's stores, {pal}. {What}, freely given, as {spirits} gave to us.",
+      "One {kin} to another: {what} for the guild's stores.\nPraise be.",
+    },
+  },
+}
