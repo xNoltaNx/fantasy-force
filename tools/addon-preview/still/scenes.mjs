@@ -118,6 +118,23 @@ const RP_HOVER = RP + `
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6
   P.wheelBox(16, 430)
 `;
+// Say or Group: the chip under the wheel's middle, on Say (where every character starts)
+const RP_CHIP = RP + `
+  P.openWheel()
+  P.wheelBox(16)
+`;
+// in a party, flipped to Group: the chip reads Party, the mouse on it, its tooltip beside the wheel
+const RP_CHIP_PARTY = RP + `
+  client.env.IsInGroup = function() return true end
+  rp.setChatWay("group")
+  P.openWheel()
+  local c = W.chip
+  c._scripts.OnEnter(c)
+  for _ = 1, 6 do P.update(1 / 60) end
+  local x, y = c:GetCenter()
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 6, y - 5
+  P.wheelBox(16, 430)
+`;
 // right-click Portal: its lines beside the wheel
 const RP_PICK = RP + RP_ALL + `
   P.openWheel()
@@ -307,6 +324,22 @@ const rpWizSoFar = (i) => RP_WIZ + `Wz.answer(4) P.settle() P.settle()
   Wz.cards[${i}]._scripts.OnEnter(Wz.cards[${i}]) P.settle()`;
 // a voice's result screen, for a troll
 const rpVoice = (key) => RP_WIZ + `Wz.voice = "${key}" Wz.go("result") P.settle()`;
+// The result's Wheel key (the Director, 18 Dec: "change their rp wheel key at the end of the wizard"): at rest (the
+// login default T), waiting for a key after a click, and after a mouse's side button is set.
+const RP_KEY = rpVoice('jovial');
+const RP_KEY_WAIT = RP_KEY + `
+  local k = Wz.result.key
+  Fake.click(client, k)
+  P.settle()
+  local x, y = k:GetCenter()
+  _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 30, y - 4
+`;
+const RP_KEY_SET = RP_KEY + `
+  local k = Wz.result.key
+  Fake.click(client, k)
+  k._scripts.OnMouseDown(k, "Button4")
+  P.settle()
+`;
 // The wizard's clip, at real speed, 30 frames a second (each runs the window's OnUpdate for 1/30 s): the first
 // question eases in; the mouse rests on Call the spirits long enough to read its line, and picks it; then Share the meal
 // (passing over Read the flames), My faith and Stand firm (Spiritual), the voice so far along the foot after each; the
@@ -870,6 +903,24 @@ const PIE_CLIP_FRAME = `
   P.drawChat()
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
+// The RP wheel tapped open in a raid, on Group: the chip under its middle reads Raid, to click.
+const PIE_CHIP = PIE + `
+  local cx, cy = ${PIE_CX}, ${PIE_CY}
+  client.env.IsInRaid = function() return true end
+  rp.setChatWay("group")
+  P.cursor(cx, client.screenH - cy)
+  Fake.keyDown(client, "Q")
+  P.step(1 / 60)
+  Fake.keyUp(client, "Q")
+  for _ = 1, 30 do P.step(1 / 60) end
+  client.env.GameTooltip:Hide()
+  P.keyCap:Hide()
+  local fs = { W.chip }
+  for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+  P.crop(fs, 40)
+  local x, y = W.chip:GetCenter()
+  _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 30, y + 18
+`;
 // The editor's Pie key spot: fresh login default T, the mouse on it (its tooltip); and waiting for a key after a click.
 const PIE_KEY = RP + `
   rp.showIcon(false)
@@ -928,7 +979,7 @@ const PIE_TAKEN = RP + `
   tfs:SetText("General")
   local msg = ""
   for _, line in ipairs(client.chat) do
-    if tostring(line):find("RP pie", 1, true) then msg = tostring(line) break end
+    if tostring(line):find("RP wheel", 1, true) then msg = tostring(line) break end
   end
   local fs = box:CreateFontString(nil, "OVERLAY", "ChatFontNormal")
   fs:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -14)
@@ -938,7 +989,7 @@ const PIE_TAKEN = RP + `
   fs:SetText(msg)
   local note = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   note:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 14, 12)
-  note:SetText("T = Attack Target, G = Target Last Hostile (neither changed; RP pie left unbound)")
+  note:SetText("T = Attack Target, G = Target Last Hostile: the game's own defaults, so the wheel takes T")
   P.crop({ box, tab }, 14)
 `;
 // The game's Key Bindings window can't be drawn here: a plain stand-in of its Fantasy Force rows, from Bindings.xml in
@@ -995,6 +1046,14 @@ export const SCENES = {
   site: ['/ff site', ''],
   options: ['/ff options', ''],
   'options-more': ['/ff options', 'local o = panel.options Fake.click(client, o.moreCharacter) Fake.click(client, o.moreAccent) client.ns.AccentChat.setAccent("troll") panel.refresh()'],
+  // Roleplay with a voice kept and a long key (a mouse's side button) set from it: the footer says so
+  'options-roleplay': ['/ff options', 'local o = panel.options client.ns.rp.charDB().rpVoice = { voice = "boisterous" } panel.refreshOptions() Fake.click(client, o.wheelKey) o.wheelKey._scripts.OnMouseDown(o.wheelKey, "Button4")'],
+  // Roleplay's Lines to (Say or Group), at its title's right end, the mouse on it: its tooltip
+  'options-lines-to': ['/ff options', 'local o = panel.options o.chatWay._scripts.OnEnter(o.chatWay) local x, y = o.chatWay:GetCenter() _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 12, y - 4'],
+  // the same, cropped to the Roleplay row and its tooltip
+  'options-lines-to-row': ['/ff options', 'local o = panel.options o.chatWay._scripts.OnEnter(o.chatWay) local x, y = o.chatWay:GetCenter() _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 12, y - 4 local l, b = o.roleplaySection:GetRect() local fl, _, fw = o.favorsSection:GetRect() local _, _, _, h = o.roleplaySection:GetRect() local UI = client.env.UIParent P.rpCrop = client.env.CreateFrame("Frame", nil, UI) P.rpCrop:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", l - 8, b - 8) P.rpCrop:SetSize(fl + fw - l + 16, h + 16 + 60)', 'P.rpCrop'],
+  // Roleplay's Wheel key clicked: it waits, the footer says how
+  'options-wheel-key': ['/ff options', 'local o = panel.options Fake.click(client, o.wheelKey) local x, y = o.wheelKey:GetCenter() _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 24, y - 4'],
   help: ['/ff bank', 'Fake.click(client, panel.helpButton)'],
   'form-ask': ['/ff tithe', 'T.openForm(T.view, "ask", 12365)'],
   'form-goal': ['/ff tithe', 'T.openForm(T.view, "goal", nil)'],
@@ -1010,6 +1069,9 @@ export const SCENES = {
   mail: ['/ff bank', 'panel.frame:Hide() P.mail(true)', 'T.mailPanel'],
   'rp-icon': ['/ff bank', RP + 'P.crop({ W.icon }, 40)', 'P.rpCrop'],
   'rp-wheel': ['/ff bank', RP_NAMES, 'P.rpCrop'],
+  'rp-chip-say': ['/ff bank', RP_CHIP, 'P.rpCrop'],
+  'rp-chip-party': ['/ff bank', RP_CHIP_PARTY, 'P.rpCrop'],
+  'rp-chip-pie': ['/ff bank', PIE_CHIP, 'P.rpCrop'],
   'rp-hover': ['/ff bank', RP_HOVER, 'P.rpCrop'],
   'rp-picker': ['/ff bank', RP_PICK, 'P.rpCrop'],
   'rp-edge': ['/ff bank', RP_EDGE, 'P.rpCrop'],
@@ -1028,6 +1090,9 @@ export const SCENES = {
   'rp-wiz-so-far': ['/ff bank', rpWizSoFar(1), 'P.rpCrop'],
   ...Object.fromEntries(['honorable', 'boisterous', 'mystic', 'spiritual', 'cunning', 'grim', 'jovial']
     .map((v) => [`rp-voice-${v}`, ['/ff bank', rpVoice(v), 'P.rpCrop']])),
+  'rp-result-key': ['/ff bank', RP_KEY, 'P.rpCrop'],
+  'rp-result-key-wait': ['/ff bank', RP_KEY_WAIT, 'P.rpCrop'],
+  'rp-result-key-set': ['/ff bank', RP_KEY_SET, 'P.rpCrop'],
   'rp-wiz-clip': ['/ff bank', RP_WIZ_CLIP_SETUP, 'P.rpCrop', { frames: Math.round(13.6 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
   'rp-welcome': ['/ff bank', RP_WEL, 'P.rpCrop'],
   'rp-welcome-hover': ['/ff bank', rpWelHover('grim'), 'P.rpCrop'],

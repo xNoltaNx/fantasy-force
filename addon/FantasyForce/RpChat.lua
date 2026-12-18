@@ -1,6 +1,7 @@
--- FantasyForce RP lines, game side: /rp <situation> says a line, a situation's picker lists its lines to pick one,
--- shift sends to your group, and the editor changes the lines and pictures. The lines and their rules are in
--- RpLines.lua; the floating icon and its wheel of situations are RpWheel.lua's.
+-- FantasyForce RP lines, game side: /rp <situation> says a line, a situation's picker lists its lines to pick one, one
+-- toggle sends them to /say or your group (Say or Group; Shift the other way), and the editor changes the lines and
+-- pictures. The lines and their rules are in RpLines.lua; the floating icon and its wheel of situations are
+-- RpWheel.lua's.
 --
 -- A line goes out exactly as written, through AccentChat's one send (never through the accent: the lines are already
 -- in voice), straight from the click, key press or macro that asked for it: outside instances the game lets an addon
@@ -92,22 +93,127 @@ function rp.groupChat()
   return nil
 end
 
--- Where a line goes: the chat the game's chat box is on (read as the accent line reads it, AccentChat's
--- line.gameChat), when it's say, yell, party, raid, guild or officer; anything else (a whisper, Trade, General ...)
--- goes to /say, so a random line never lands in a public channel or a whisper. Party or raid chat with no group is
--- /say too (a raid's chat in a party is the party's). shift: /say, whatever the chat box is on.
+-- Where your lines go, one toggle (the Director, 18 Dec: "let's have a toggle for say vs party/raid chat"; "default to
+-- say for all lines"): "say", every line to /say; or "group", your party's chat in a party, the raid's in a raid, /say
+-- with no group. Kept per character (FantasyForceCharDB.rpChat), Say to start. The game's chat box has no say in it.
+function rp.chatWay()
+  return rp.charDB().rpChat == "group" and "group" or "say"
+end
+
+-- Keeps the way ("say" or "group"; anything else is Say), and every toggle shows it at once.
+function rp.setChatWay(way)
+  rp.charDB().rpChat = way == "group" and "group" or "say"
+  rp.drawChat()
+end
+
+-- Where a line goes (rp.chatWay's); shift: that one press the other way.
 function rp.channel(shift)
-  if shift then return "SAY" end
-  local line = chat.line
-  local t = line and line.gameChat and line.gameChat() or "SAY"
-  if not (R.HERE[t] or R.GROUP[t] or R.GUILD[t]) then return "SAY" end
-  if t == "PARTY" or t == "RAID" then
-    local group = rp.groupChat()
-    if not group then return "SAY" end
-    if t == "RAID" and group ~= "RAID" then return "PARTY" end
+  local way = rp.chatWay()
+  if shift then way = way == "group" and "say" or "group" end
+  return way == "group" and rp.groupChat() or "SAY"
+end
+
+-- The way's word, as a toggle reads it: "Say", or the group a line really goes to ("Party", "Raid"; "Group" with no
+-- group yet, a line going to /say till you join one).
+function rp.chatName()
+  if rp.chatWay() ~= "group" then return "Say" end
+  local g = rp.groupChat()
+  return g == "RAID" and "Raid" or g == "PARTY" and "Party" or "Group"
+end
+
+-- Where a line goes, in words for a tooltip: "/say", "your party", "your raid".
+local TO = { SAY = "/say", PARTY = "your party", RAID = "your raid" }
+function rp.chatTo(shift) return TO[rp.channel(shift)] or "/say" end
+
+-- The way's colour, the game's own for that chat (ChatTypeInfo: Say white, Party blue, Raid orange).
+rp.CHAT_COLORS = { SAY = { 1, 1, 1 }, PARTY = { 0.67, 0.67, 1 }, RAID = { 1, 0.5, 0 } }
+function rp.chatColor()
+  local t = rp.chatWay() == "group" and (rp.groupChat() or "PARTY") or "SAY"
+  local c = type(ChatTypeInfo) == "table" and ChatTypeInfo[t]
+  if type(c) == "table" and type(c.r) == "number" then return c.r, c.g, c.b end
+  local d = rp.CHAT_COLORS[t]
+  return d[1], d[2], d[3]
+end
+
+-- A toggle's tooltip: where lines go now, what a click does, and Shift.
+function rp.chatTip()
+  if rp.chatWay() ~= "group" then
+    return "Say", "Your lines go to /say. Click: your party or raid instead. Shift as one goes: your group, that once."
   end
-  if (t == "GUILD" or t == "OFFICER") and type(IsInGuild) == "function" and not try(IsInGuild) then return "SAY" end
-  return t
+  local where = rp.groupChat() and rp.chatTo() or "your party or raid; with no group, /say"
+  return rp.chatName(), "Your lines go to " .. where .. ". Click: /say instead. Shift as one goes: /say, that once."
+end
+
+-- ------------------------------------------------------------ the toggle --
+-- One part, wherever it shows: the icon's wheel and a tapped-open pie (RpWheel.lua's chip), the editor and the FF
+-- window's Options (rp.chatSpot). A plain click flips it in place, in a fight too: nothing secure changes. Every one
+-- shows the way, wherever it changed, and the group as it changes.
+rp.chatToggles = {}
+
+-- One toggle drawn: its word (rp.chatName) through its own look, and its tooltip again while it's up.
+function rp.drawChatOne(b)
+  if not b then return end
+  if b.drawChat then pcall(b.drawChat, b, rp.chatName()) else b:SetText(rp.chatName()) end
+  local tt = GameTooltip
+  if tt and try(tt.IsOwned, tt, b) then rp.chatTipOn(b) end
+end
+function rp.drawChat()
+  for _, b in ipairs(rp.chatToggles) do rp.drawChatOne(b) end
+end
+
+-- The tooltip on b (b.placeTip(tt): where it goes; else at its right).
+function rp.chatTipOn(b)
+  local tt = GameTooltip
+  if not tt then return end
+  local title, text = rp.chatTip()
+  try(tt.SetOwner, tt, b, b.placeTip and "ANCHOR_NONE" or "ANCHOR_RIGHT")
+  if b.placeTip then pcall(b.placeTip, tt) end
+  try(tt.SetText, tt, title)
+  local r, g, bl = 1, 0.82, 0
+  try(tt.AddLine, tt, text, r, g, bl, true)
+  try(tt.Show, tt)
+end
+
+-- Makes b, a Button of the caller's, a toggle. draw(b, word): its own look (else b:SetText(word)); placeTip(tt): where
+-- its tooltip goes.
+function rp.chatOn(b, draw, placeTip)
+  if not b then return nil end
+  b.drawChat, b.placeTip = draw, placeTip
+  b:SetScript("OnClick", function() pcall(rp.setChatWay, rp.chatWay() == "group" and "say" or "group") end)
+  b:HookScript("OnShow", function(self) pcall(rp.drawChatOne, self) end)
+  b:HookScript("OnEnter", function(self) pcall(rp.chatTipOn, self) end)
+  b:HookScript("OnLeave", function() hideTooltip() end)
+  rp.chatToggles[#rp.chatToggles + 1] = b
+  rp.drawChatOne(b)
+  return b
+end
+
+-- The editor's look, "Lines to [ Say ]" at x, y in parent, width across, as the Wheel key's (the FF window's Options
+-- has the same): parent's own, made once. Its name a shade lighter than the quiet grey (the look's subtitle), so it
+-- reads on Options' title band and at the editor's foot alike.
+rp.chatSpots = {}
+function rp.chatSpot(parent, px, py, width)
+  if not parent then return nil end
+  if rp.chatSpots[parent] then return rp.chatSpots[parent] end
+  local label = ui.textIn(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.subtitle)
+  label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
+  label:SetText("Lines to")
+  local b = ui.button(parent, px + rp.SPOT_LABEL, py, num(width, 156) - rp.SPOT_LABEL, "Say", function() end)
+  if not b then return nil end
+  b.label = label
+  rp.chatSpots[parent] = b
+  return rp.chatOn(b)
+end
+
+-- The group changing (joining, leaving, a party made a raid): every toggle reads the group it goes to now.
+do
+  local ev = newFrame("Frame")
+  if ev then
+    for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE" }) do
+      pcall(ev.RegisterEvent, ev, e)
+    end
+    ev:SetScript("OnEvent", function() pcall(rp.drawChat) end)
+  end
 end
 
 -- Your target's name when it's a player (friend or foe), else nil: what %t says.
@@ -132,7 +238,7 @@ function rp.targetFor(sit)
   return rp.target()
 end
 
--- Says a line to chat (rp.channel's: the action as /e then the speech, or one message to the guild), the target's name
+-- Says a line to chat (where: rp.channel's, /say or your group: the action as /e then the speech), the target's name
 -- in for %t (sit's: rp.targetFor), and plays its animation a moment after. alt: the action alone, as /e; a line of
 -- speech alone sends an action from sit instead. Every message goes from this same press. Nil when it went, else the
 -- line to print. A grats that named someone names them only once (RpGrats).
@@ -157,9 +263,10 @@ function rp.say(line, where, alt, sit)
 end
 
 -- /rp <key> [n]: a random line of a situation (its shuffle bag; with a player targeted, a line naming them first), or
--- its nth. shift: /say; alt: the action alone. cast: this press cast its spell (true), or a macro's /cast went before it
--- ("macro": when its spell is known); then a random line resting (rp.restLeft) stays unsaid, the cast having answered
--- the press, unless Ctrl is held (rp.force). Nil when it went or rests, else the line to print.
+-- its nth. shift: the other way (rp.channel); alt: the action alone. cast: this press cast its spell (true), or a
+-- macro's /cast went before it ("macro": when its spell is known); then a random line resting (rp.restLeft) stays
+-- unsaid, the cast having answered the press, unless Ctrl is held (rp.force). Nil when it went or rests, else the line
+-- to print.
 function rp.send(key, n, shift, alt, cast)
   local who = rp.who()
   local list = rp.list()
@@ -179,8 +286,8 @@ end
 
 function rp.shift() return try(IsShiftKeyDown) and true or false end
 function rp.alt() return try(IsAltKeyDown) and true or false end
--- Ctrl held: a resting line goes anyway (Shift is /say and Alt the emote alone; Ctrl was free). Not while the key
--- being let go holds Ctrl itself (a pie key of Ctrl-T: RpPie.lua sets rp.ctrlTaken for its release).
+-- Ctrl held: a resting line goes anyway (Shift is the other way and Alt the emote alone; Ctrl was free). Not while the
+-- key being let go holds Ctrl itself (a pie key of Ctrl-T: RpPie.lua sets rp.ctrlTaken for its release).
 function rp.force() return try(IsControlKeyDown) and not rp.ctrlTaken and true or false end
 
 -- ------------------------------------------------------------------ the rest --
@@ -211,10 +318,12 @@ function rp.setRest(sec)
   if p and p.rest then p.rest:SetText(R.restName(rp.restLength())) end
 end
 
--- The editor's spot for it: "Spell lines [ 5 min ]" at x, y in parent, width across, as the Pie key's. A click: the
+-- The editor's spot for it: "Spell lines [ 5 min ]" at x, y in parent, width across, as the Wheel key's. A click: the
 -- choices, the one kept in gold; a click on one keeps it.
+-- A spot's name before its button (Spell lines, Wheel key): this wide, so the editor's buttons line up.
+rp.SPOT_LABEL = 60
 rp.REST_TIP = "How often a spell's line goes with its cast (Conjure Water, a buff, a portal): every cast, or once in "
-  .. "a while, the cast going quietly between. Each situation keeps its own; what only speaks always speaks. Ctrl held "
+  .. "a while, the cast going quietly between. Each spell keeps its own; what only speaks always speaks. Ctrl held "
   .. "as you cast says it anyway."
 function rp.restSpot(parent, px, py, width)
   local p = rp.edit
@@ -222,7 +331,7 @@ function rp.restSpot(parent, px, py, width)
   local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
   label:SetText("Spell lines")
-  local b = ui.button(parent, px + 52, py, num(width, 156) - 52, R.restName(rp.restLength()),
+  local b = ui.button(parent, px + rp.SPOT_LABEL, py, num(width, 156) - rp.SPOT_LABEL, R.restName(rp.restLength()),
     function(self) rp.toggleRest(self) end)
   if not b then return nil end
   b.label = label
@@ -301,11 +410,14 @@ function rp.togglePicker(sit, anchor, place, onSaid)
   return true
 end
 
--- Something changed the situations (the editor, restore): the wheel and the editor show it.
+-- Something changed the situations or the voice (the editor, restore, the wizard's Keep): the wheel, the editor and the
+-- FF window's Options (its Roleplay section) show it.
 function rp.changed()
   if rp.menu then rp.menu:Hide() end
   pcall(rp.redraw)
   if rp.edit and rp.edit.frame:IsShown() then pcall(rp.drawEditor) end
+  local pn = ff.panel
+  if pn and pn.current == "Options" and pn.options then pcall(pn.refreshOptions) end
 end
 
 -- -------------------------------------------------------------- the editor --
@@ -313,7 +425,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 510, 20, 13, 13
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 536, 20, 13, 13
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -404,7 +516,7 @@ function rp.makeEditor()
   end, "Back to the lines the addon came with.")
   p.voiceButton = ui.button(f, 8, -88 - listH, 156, "Voice", function() rp.openWizard() end,
     "Your character's voice: the wizard finds it.")
-  -- the RP pie's key (RpPie.lua): click it, press a key
+  -- the RP wheel's key, Wheel key (RpPie.lua): click it, press a key
   p.pieKey = rp.pieKeySpot(f, 8, -114 - listH, 156)
   -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
   p.nested = rp.nestedSpot(f, 8, -142 - listH)
@@ -413,6 +525,8 @@ function rp.makeEditor()
   p.talk = rp.talkSpot(f, 6, -176 - listH)
   -- how often a spell's line goes with its cast: every cast, or once a rest
   p.rest = rp.restSpot(f, 8, -202 - listH, 156)
+  -- where lines go, Say or Group (the toggle: the wheel's chip and the FF window's Options show the same)
+  p.chat = rp.chatSpot(f, 8, -228 - listH, 156)
 
   -- the picked situation
   local X = 176
@@ -763,7 +877,8 @@ end
 -- /rp help (the window's command list has /rp alone: it's full).
 rp.COMMANDS = {
   { "/rp", "The RP lines icon on or off (also /rp show, /rp hide)" },
-  { "/rp <situation>", "A random line, to the chat you're typing in: /rp mage, /rp water ... (Shift held: /say; Alt: emote only)" },
+  { "/rp <situation>", "A random line, to /say or your group (Lines to): /rp mage, /rp water ... (Shift: the other way; "
+    .. "Alt: emote only)" },
   { "/rp <situation> <n>", "That situation's nth line" },
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
@@ -785,10 +900,14 @@ function rp.castNote(sit) return nil end
 -- whether a macro's /cast of sit's spell goes before its /rp (its spell known: RpActions' macro has the /cast)
 function rp.casts(sit) return false end
 
--- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none), and the editor's Pie key spot, made in
--- parent at x, y, width across (nil when it can't be).
+-- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none); a Wheel key spot in the editor's look,
+-- parent's own, made at x, y, width across, its lines to status(line) (the editor's status line unless given); and a
+-- button of the caller's made a Wheel key spot, in its own look (RpPie's P.attach), nil when they can't be; and a spot
+-- stopping waiting for a key.
 function rp.pieKeyText() return nil end
-function rp.pieKeySpot(parent, x, y, width) return nil end
+function rp.pieKeySpot(parent, x, y, width, status) return nil end
+function rp.pieKeyOn(button, look) return nil end
+function rp.pieKeyStop(button) end
 -- The pie's rings (RpPieRing.lua) fill this in: the editor's Nested choices (Ring / Bubble), made in parent at x, y.
 function rp.nestedSpot(parent, x, y) return nil end
 -- The pie's Talk (RpPieTalk.lua) fills this in: the editor's Talk in one bubble, made in parent at x, y.
@@ -814,8 +933,9 @@ if type(SlashCmdList) == "table" then
       local p = R.parse(msg)
       local said
       if p.verb == "send" then
-        -- a macro run with Shift held: /say; Alt: the emote alone. After its /cast (RpActions' macro, "/cast Conjure
-        -- Water" then "/rp water"), a resting line stays unsaid (Ctrl: it goes); typed, the same (it can't tell)
+        -- a macro run with Shift held: the other way (rp.channel); Alt: the emote alone. After its /cast (RpActions'
+        -- macro, "/cast Conjure Water" then "/rp water"), a resting line stays unsaid (Ctrl: it goes); typed, the same
+        -- (it can't tell)
         said = rp.send(p.key, p.n, rp.shift(), rp.alt(), "macro")
       elseif p.verb == "toggle" then
         said = rp.showIcon(not rp.iconShown())

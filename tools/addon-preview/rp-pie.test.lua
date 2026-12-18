@@ -117,7 +117,7 @@ do
   local Z = mk("Zuljin Ashtusk")
   local def = Z.bindingDefs[COMMAND]
   check(def, "a binding in Bindings.xml for the pie: " .. COMMAND)
-  check(Z.env["BINDING_NAME_" .. COMMAND] == "RP pie", "named RP pie in the game's Key Bindings: "
+  check(Z.env["BINDING_NAME_" .. COMMAND] == "RP wheel", "named RP wheel in the game's Key Bindings: "
     .. tostring(Z.env["BINDING_NAME_" .. COMMAND]))
   local first = Z.bindingDefs[Z.bindingOrder[1]]
   check(first.header == "FANTASYFORCE" and Z.env.BINDING_HEADER_FANTASYFORCE == "Fantasy Force" and def.category == "ADDONS",
@@ -256,7 +256,9 @@ end
 
 -- Shift and Alt as held at the release: what they mean on a click
 do
-  Z.chatBox._attrs = { chatType = "GUILD" }
+  -- Group in a raid (the toggle: rp-say-toggle.test.lua): the raid, as a click
+  Z.ns.rp.setChatWay("group")
+  Z.env.IsInRaid = function() return true end
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "Q")
   tick(Z, 0.3)
@@ -264,9 +266,9 @@ do
   tick(Z, 0.1)
   local n = #(Z.said or {})
   FakeGame.keyUp(Z, "Q")
-  check(sentLine(Z, "hello", n, "GUILD"), "the chat box on guild: to guild chat, as a click")
+  check(sentLine(Z, "hello", n, "RAID"), "Group in a raid: to the raid, as a click")
   tick(Z, 0.3)
-  -- Shift pressed while held, at the release: /say
+  -- Shift pressed while held, at the release: the other way, /say
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "Q")
   tick(Z, 0.3)
@@ -275,10 +277,10 @@ do
   Z.shift = true
   n = #Z.said
   FakeGame.keyUp(Z, "Q")
-  check(sentLine(Z, "hello", n, "SAY") and Z.said[#Z.said].chatType ~= "GUILD", "Shift held at the release: /say")
+  check(sentLine(Z, "hello", n, "SAY") and Z.said[#Z.said].chatType ~= "RAID", "Shift held at the release: /say")
   Z.shift = false
   tick(Z, 0.3)
-  -- Shift held as it went down but let go before the release: as the chat box says
+  -- Shift held as it went down but let go before the release: as the toggle says
   Z.shift = true
   mouse(Z, CX, CY)
   check(FakeGame.keyDown(Z, "Q") == COMMAND, "Shift-Q with nothing bound to it is Q, as in the game")
@@ -288,9 +290,10 @@ do
   tick(Z, 0.1)
   n = #Z.said
   FakeGame.keyUp(Z, "Q")
-  check(sentLine(Z, "hello", n, "GUILD"), "Shift let go before the release: guild chat, as the chat box says")
+  check(sentLine(Z, "hello", n, "RAID"), "Shift let go before the release: the raid, as the toggle says")
   tick(Z, 0.3)
-  Z.chatBox._attrs = { chatType = "SAY" }
+  Z.ns.rp.setChatWay("say")
+  Z.env.IsInRaid = nil
   -- Alt at the release: the emote alone
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "Q")
@@ -514,12 +517,12 @@ do
   local icon = Z.env.FantasyForceRpIcon
   icon._scripts.OnEnter(icon)
   local tip = table.concat(Z.tooltip._lines, " ")
-  check(tip:find("Pie key: Q", 1, true), "the icon's tooltip names the pie key: " .. tip)
+  check(tip:find("Wheel key: Q", 1, true), "the icon's tooltip names the wheel key: " .. tip)
   icon._scripts.OnLeave(icon)
   Z.env.SetBinding("Q")
   icon._scripts.OnEnter(icon)
   tip = table.concat(Z.tooltip._lines, " ")
-  check(not tip:find("Pie key", 1, true), "no key, no line about it: " .. tip)
+  check(not tip:find("Wheel key", 1, true), "no key, no line about it: " .. tip)
   icon._scripts.OnLeave(icon)
   Z.ns.rp.showIcon(false)
 end
@@ -533,14 +536,14 @@ do
   check(not p.openEditor(), "the editor opens")
   local spot = p.edit.pieKey
   check(spot and shown(spot), "a Pie key spot in the editor")
-  check(spot.label and spot.label._text == "Pie key", "named Pie key")
+  check(spot.label and spot.label._text == "Wheel key", "named Wheel key")
   check(spot:GetText() == "T", "fresh character's default key is T: " .. tostring(spot:GetText()))
   -- icon's tooltip shows T on a fresh character too
   E.ns.rp.showIcon(true)
   local eIcon = E.env.FantasyForceRpIcon
   eIcon._scripts.OnEnter(eIcon)
   local eTip = table.concat(E.tooltip._lines, " ")
-  check(eTip:find("Pie key: T", 1, true), "the icon's tooltip names default key T: " .. eTip)
+  check(eTip:find("Wheel key: T", 1, true), "the icon's tooltip names default key T: " .. eTip)
   eIcon._scripts.OnLeave(eIcon)
   E.ns.rp.showIcon(false)
   -- the mouse on it: what it does
@@ -717,10 +720,10 @@ do
   check(S.savedBindings and S.savedBindings.set == S.env.GetCurrentBindingSet(), "saved with the current binding set")
   local hits = {}
   for _, line in ipairs(S.chat) do
-    if tostring(line):find("RP pie", 1, true) then hits[#hits + 1] = tostring(line) end
+    if tostring(line):find("RP wheel", 1, true) then hits[#hits + 1] = tostring(line) end
   end
   check(#hits == 1, "one line: got " .. #hits)
-  check(hits[1]:find("Attack Target", 1, true) and hits[1]:find("Pie key", 1, true),
+  check(hits[1]:find("Attack Target", 1, true) and hits[1]:find("Wheel key", 1, true),
     "it says what T was and where to change it: " .. hits[1])
   -- moving the pie to another key gives T back to Attack Target
   S.ns.rp.openEditor()
@@ -743,7 +746,7 @@ do
   check(C.env.GetBindingKey(COMMAND) == "G", "T taken, so G gets the pie: " .. tostring((C.env.GetBindingKey(COMMAND))))
   check(C.env.GetBindingAction("G") == COMMAND, "G runs the pie command")
   check(C.savedBindings and C.savedBindings.set == C.env.GetCurrentBindingSet(), "G saved with current binding set")
-  check(not printed(C, "RP pie"), "no warning line when G took the default")
+  check(not printed(C, "RP wheel"), "no warning line when G took the default")
   check(#FakeGame.tainted(C) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(C), "; "))
 end
 
@@ -763,11 +766,11 @@ do
   check(B.savedBindings == nil, "SaveBindings not called when nothing bound")
   local hits = {}
   for _, line in ipairs(B.chat) do
-    if tostring(line):find("RP pie", 1, true) then hits[#hits + 1] = tostring(line) end
+    if tostring(line):find("RP wheel", 1, true) then hits[#hits + 1] = tostring(line) end
   end
   check(#hits == 1, "one short line printed: got " .. #hits)
   check(hits[1]:find("Toggle Autorun", 1, true), "line names what T is already doing: " .. hits[1])
-  check(hits[1]:find("Pie key", 1, true) and hits[1]:find("/rp edit", 1, true), "line points to the Pie key spot: " .. hits[1])
+  check(hits[1]:find("Wheel key", 1, true) and hits[1]:find("/ff options", 1, true), "line points to the Wheel key spot: " .. hits[1])
   check(#FakeGame.tainted(B) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(B), "; "))
   -- without BINDING_NAME_*: falls back to the raw action name
   local B2 = mk("Both Raw", {
@@ -776,7 +779,7 @@ do
       c.bindings.ASSISTTARGET = { "G" }
     end,
   })
-  check(printed(B2, "TOGGLEAUTORUN") and printed(B2, "Pie key"), "falls back to the action name when BINDING_NAME_ is absent")
+  check(printed(B2, "TOGGLEAUTORUN") and printed(B2, "Wheel key"), "falls back to the action name when BINDING_NAME_ is absent")
 end
 
 -- never runs twice: a cleared key stays cleared across reloads/logins, an existing key stays put, and the both-taken
@@ -795,7 +798,7 @@ do
   check(C2.env.GetBindingKey(COMMAND) == nil, "cleared key stays cleared on next login: " .. tostring((C2.env.GetBindingKey(COMMAND))))
   check(C2.env.GetBindingAction("T") == "", "T stays free")
   check(C2.savedBindings == nil, "SaveBindings not called on second login")
-  check(not printed(C2, "RP pie"), "no message on second login")
+  check(not printed(C2, "RP wheel"), "no message on second login")
   check(#FakeGame.tainted(C2) == 0, "nothing tainted: " .. table.concat(FakeGame.tainted(C2), "; "))
 
   -- both taken once: even if T is freed later, it never runs a second time on that character
@@ -811,7 +814,7 @@ do
   check(printed(N1, "Toggle Autorun"), "prints once when both are taken")
   local N2 = mk("Both Once", { charDB = bothChar })
   check(N2.env.GetBindingKey(COMMAND) == nil, "never binds on a later login after the one-time check ran")
-  check(not printed(N2, "RP pie"), "never prints a second time")
+  check(not printed(N2, "RP wheel"), "never prints a second time")
 
   -- character already has a pie key before first login: keeps it, never overwrites, and clearing later stays cleared
   local hasChar = { rpVoice = { voice = "jovial" } }

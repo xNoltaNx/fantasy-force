@@ -6630,21 +6630,27 @@ local CHAT_LABELS = { { "SAY", "Say" }, { "YELL", "Yell" }, { "GUILD", "Guild" }
   { "PARTY", "Party" }, { "RAID", "Raid" }, { "WHISPER", "Whisper" } }
 
 -- The page's sections, each a charcoal panel of its own under the one before (so one that opens its More moves the
--- rest down), with two columns of controls.
-panel.SECTION_H = { character = 92, chat = 108, accent = 102, favors = 62, more = 26 }
+-- rest down), with two columns of controls. Roleplay and Force Favors share the last row, each half across: with both
+-- More open the page has no room for another row under the window's footer.
+panel.SECTION_H = { character = 92, chat = 108, accent = 102, roleplay = 62, favors = 62, more = 26 }
 function panel.makeOptions(page)
   local o, LEFT, RIGHT = {}, 12, 376
   panel.options = o
   local above
-  local function section(key, text)
+  -- beside: the section this one sits to the right of, in its row (both half across); else it's under the one before
+  local function section(key, text, beside)
     local s = newFrame("Frame", nil, page)
-    s:SetSize(panel.W - 16, panel.SECTION_H[key])
-    if above then s:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -6) else s:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2) end
+    local full, half = panel.W - 16, floor((panel.W - 16 - 6) / 2)
+    s:SetSize((beside or key == "roleplay" and ns.favors) and half or full, panel.SECTION_H[key])
+    if beside then s:SetPoint("TOPLEFT", beside, "TOPRIGHT", 6, 0)
+    elseif above then s:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -6)
+    else s:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2) end
     ui.panel(s, ui.LOOK.side, 0, 22)
     local h = s:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     h:SetPoint("LEFT", s, "TOPLEFT", LEFT - 2, -12)
     h:SetText(text)
-    above = s
+    s.title = h
+    if not beside then above = s end
     o[key .. "Section"] = s
     return s
   end
@@ -6744,23 +6750,53 @@ function panel.makeOptions(page)
     end)
   end
 
-  -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch
-  if ns.favors then
-    s = section("favors", "Force Favors")
-    o.favors = line(s, LEFT, -37, 206)
-    o.chronicle = ui.button(s, 226, -32, 90, "Chronicle", function() ns.favors.toggleChronicle() end,
-      "Your deed lines, newest first.")
-    o.herald = check(s, RIGHT, -31, "Weekly herald", function(on) ns.favors.setHerald(on) panel.refreshOptions() end,
-      "Once a week, after Tuesday's reset, one officer's addon names the week's top three in guild chat. Officers switch "
-      .. "it for the whole guild.")
+  -- Roleplay (RpChat.lua and on): your voice with Change voice (the voice wizard), and the RP wheel's key (RpPie.lua's
+  -- Wheel key spot; its lines on the footer). The Director, 18 Dec: "make it easy from the ff addon".
+  local rp = ns.rp
+  if rp then
+    s = section("roleplay", "Roleplay")
+    o.voice = line(s, LEFT, -37, 90)
+    o.changeVoice = ui.button(s, LEFT + 94, -32, 90, "Change voice", function() rp.openWizard() end,
+      "The voice wizard: four questions, and your character's voice.")
+    o.wheelKey = rp.pieKeySpot(s, LEFT + 194, -32, 155, function(l)
+      o.keyStatus = l
+      panel.optionsStatus()
+    end)
+    -- where lines go, Say or Group (RpChat's toggle, as the editor's and the wheel's chip), at the title's right end
+    if rp.chatSpot then o.chatWay = rp.chatSpot(s, floor(s:GetWidth()) - 124, -1, 120) end
   end
 
-  -- what to press, where the other tabs have their footer
+  -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch;
+  -- beside Roleplay, its three nearer together
+  if ns.favors then
+    local beside = o.roleplaySection
+    s = section("favors", "Force Favors", beside)
+    o.favors = line(s, LEFT, -37, beside and 140 or 206)
+    o.chronicle = ui.button(s, beside and LEFT + 148 or 226, -32, 90, "Chronicle", function() ns.favors.toggleChronicle() end,
+      "Your deed lines, newest first.")
+    o.herald = check(s, beside and LEFT + 250 or RIGHT, -31, "Weekly herald", function(on)
+      ns.favors.setHerald(on)
+      panel.refreshOptions()
+    end, "Once a week, after Tuesday's reset, one officer's addon names the week's top three in guild chat. Officers "
+      .. "switch it for the whole guild.")
+  end
+
+  -- what to press, where the other tabs have their footer (a Wheel key's line over it while it's new)
   o.status = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   o.status:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 8, 4)
   o.status:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -8, 4)
   o.status:SetJustifyH("LEFT")
   ui.textIn(o.status, ui.LOOK.footer)
+  page:HookScript("OnHide", function()
+    o.keyStatus = nil
+    panel.optionsStatus()
+  end)
+end
+
+-- The Options footer: the Wheel key's last line, else what the accent says to press.
+function panel.optionsStatus()
+  local o = panel.options
+  if o and o.status then o.status:SetText(o.keyStatus or o.accentStatus or "") end
 end
 
 local function setChecked(cb, on)
@@ -6804,6 +6840,14 @@ function panel.refreshOptions()
   setChecked(o.titheTips, db.titheTips ~= false)
   setChecked(o.toxicAlerts, db.toxicAlerts ~= false)
   setChecked(o.goatAlerts, db.goatAlerts ~= false)
+  -- your voice as kept in the wizard (none yet: Find my voice, the welcome's own words)
+  local rp, V = ns.rp, ns.RpVoices
+  if o.voice and rp and V then
+    local kept = rp.kept()
+    local v = kept and V.voice(kept.voice)
+    o.voice:SetText(v and ("Voice: " .. v.name) or "No voice yet")
+    if o.changeVoice then o.changeVoice:SetText(v and "Change voice" or "Find my voice") end
+  end
   if o.favors and ns.favors then
     o.favors:SetText((ns.favors.tipLine():gsub("^Force Favors: ", ""))) -- the section's heading says it
     setChecked(o.herald, ns.favors.heraldOn())
@@ -6828,7 +6872,8 @@ function panel.refreshOptions()
         or "Chat can't be changed here: use /troll <message>."
     end
   end
-  o.status:SetText(status)
+  o.accentStatus = status
+  panel.optionsStatus()
 end
 
 function panel.refresh()
