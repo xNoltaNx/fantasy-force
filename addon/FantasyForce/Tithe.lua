@@ -1393,21 +1393,31 @@ function T.makeMailPanel()
   end)
   -- the game's alert glow, flashing once as it opens (the craft pop-ups' glow)
   p.glow = ui.alertGlow and ui.alertGlow(p, W + 110, 424 + 90)
-  return p
-end
-
--- The glow flashes in and goes (ui.glowAt with nothing to settle to), then the panel stops updating.
-function T.flashMail(p)
-  if not p.glow then return end
-  p.flashT = 0
+  -- each frame it's up: gone with the mail window (T.followMail), and the glow while it flashes
   p:SetScript("OnUpdate", function(self, elapsed)
+    if T.followMail() or not self.flashT then return end
     self.flashT = self.flashT + math.min(num(elapsed, 0), 0.1)
     try(self.glow.SetAlpha, self.glow, ui.glowAt(self.flashT, 0))
     if self.flashT >= 0.7 then
       try(self.glow.SetAlpha, self.glow, 0)
-      self:SetScript("OnUpdate", nil)
+      self.flashT = nil
     end
   end)
+  return p
+end
+
+-- The glow flashes in and goes (ui.glowAt with nothing to settle to).
+function T.flashMail(p)
+  if p.glow then p.flashT = 0 end
+end
+
+-- Run each frame by Tithes to send, its tab and the picker while they're up: the moment the mail window isn't shown,
+-- they all go (T.mailClosed). Escape and the mail window's X hide the window first, and the game may tell the addon
+-- nothing then. Reads the mail window only. True when they went.
+function T.followMail()
+  if T.mailOpen() then return false end
+  pcall(T.mailClosed)
+  return true
 end
 
 -- The tab on the mail window's side that brings Tithes to send back once its X closed it: the Tithe's bag in the
@@ -1426,6 +1436,7 @@ function T.makeReopen()
     local n = T.mailPanel and T.mailPanel.count or 0
     return n .. (n == 1 and " guildmate wants" or " guildmates want") .. " what you carry. Click: open it again."
   end)
+  b:SetScript("OnUpdate", T.followMail)
   b:Hide()
   return b
 end
@@ -2050,6 +2061,7 @@ function T.makePicker()
   p.status:SetWidth(W - 40)
   try(p.status.SetWordWrap, p.status, false)
   p:SetScript("OnHide", function() p.item = nil hideTooltip() end)
+  p:SetScript("OnUpdate", T.followMail) -- gone with the mail window
   p:Hide()
   return p
 end
