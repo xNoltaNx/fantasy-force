@@ -856,7 +856,7 @@ const PIE_TAKEN = RP + `
   tfs:SetText("General")
   local msg = ""
   for _, line in ipairs(client.chat) do
-    if tostring(line):find("RP pie", 1, true) then msg = tostring(line) break end
+    if tostring(line):find("RP wheel", 1, true) then msg = tostring(line) break end
   end
   local fs = box:CreateFontString(nil, "OVERLAY", "ChatFontNormal")
   fs:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -14)
@@ -866,7 +866,7 @@ const PIE_TAKEN = RP + `
   fs:SetText(msg)
   local note = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   note:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 14, 12)
-  note:SetText("T = Attack Target, G = Target Last Hostile (neither changed; RP pie left unbound)")
+  note:SetText("T = Attack Target, G = Target Last Hostile: the game's own defaults, so the wheel takes T")
   P.crop({ box, tab }, 14)
 `;
 // The game's Key Bindings window can't be drawn here: a plain stand-in of its Fantasy Force rows, from Bindings.xml in
@@ -923,6 +923,10 @@ export const SCENES = {
   site: ['/ff site', ''],
   options: ['/ff options', ''],
   'options-more': ['/ff options', 'local o = panel.options Fake.click(client, o.moreCharacter) Fake.click(client, o.moreAccent) client.ns.AccentChat.setAccent("troll") panel.refresh()'],
+  // Roleplay with a voice kept and a long key (a mouse's side button) set from it: the footer says so
+  'options-roleplay': ['/ff options', 'local o = panel.options client.ns.rp.charDB().rpVoice = { voice = "boisterous" } panel.refreshOptions() Fake.click(client, o.wheelKey) o.wheelKey._scripts.OnMouseDown(o.wheelKey, "Button4")'],
+  // Roleplay's Wheel key clicked: it waits, the footer says how
+  'options-wheel-key': ['/ff options', 'local o = panel.options Fake.click(client, o.wheelKey) local x, y = o.wheelKey:GetCenter() _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 24, y - 4'],
   help: ['/ff bank', 'Fake.click(client, panel.helpButton)'],
   'form-ask': ['/ff tithe', 'T.openForm(T.view, "ask", 12365)'],
   'form-goal': ['/ff tithe', 'T.openForm(T.view, "goal", nil)'],

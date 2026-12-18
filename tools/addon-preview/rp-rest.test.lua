@@ -1,9 +1,9 @@
 -- The rest on spell lines (run by kos.test.ts): a spell cast often still casts every time, but its line goes at most
 -- once a rest (the Director, build 14, 17 Dec: "let's make a cooldown on how often we do lore messages with spells like
--- water etc things you cast a lot"). Each situation rests on its own (Water's doesn't quiet Portal); a fly-out's spells
--- share their situation's (one portal line a rest, whichever city). What only speaks (Talk's) never rests. Ctrl held
--- says the line anyway. The macro on an action bar rests the same. The editor's Spell lines picks the rest (every cast,
--- 1, 3, 5 or 10 minutes; 5 unless picked), kept per character, live. The wheel's tooltip says "Line rests 3:12".
+-- water etc things you cast a lot"). Each spell rests on its own (Water's doesn't quiet a portal, and Portal:
+-- Undercity's doesn't quiet Portal: Thunder Bluff: the Director, 18 Dec). What only speaks (Talk's) never rests. Ctrl
+-- held says the line anyway. The macro on an action bar rests the same. The editor's Spell lines picks the rest (every
+-- cast, 1, 3, 5 or 10 minutes; 5 unless picked), kept per character, live. The wheel's tooltip says "Line rests 3:12".
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -74,7 +74,7 @@ local function ringFor(c, key)
 end
 local function casts(c) return #(c.casts or {}) end
 local function lastCast(c) return c.casts and c.casts[#c.casts] and c.casts[#c.casts].spell end
--- the lines that went (a line is its /e and its /say: one SAY or one EMOTE starts each), from send n+1 on
+-- the lines from one press (its /e and its /say are one line), from send n+1 on
 local function said(c, n)
   local k = 0
   local s = c.said or {}
@@ -85,6 +85,12 @@ local function said(c, n)
   return k
 end
 local function sent(c) return #(c.said or {}) end
+-- count lines per press so an emote-only line followed by a say-only line on the next press never merges into one
+local function countPress(c, fn)
+  local n = sent(c)
+  fn()
+  return said(c, n)
+end
 
 local CX, CY = 720, 430
 -- the key held, the mouse toward a slice (past it: its nested level opens), let go unless told
@@ -143,31 +149,50 @@ local Z = mk("Zuljin Rest")
 local rp, R = Z.ns.rp, Z.ns.RpLines
 check(R.RESTS and R.REST == 300, "the rests: every cast, 1, 3, 5, 10 minutes; 5 unless picked")
 do
-  local n, c0 = sent(Z), casts(Z)
-  flick(Z, "water")
+  local list = rp.list()
+  check(R.restKey(list, R.find(list, "water")) == "water", "one-spell situation keeps its key")
+  check(R.restKey(list, R.find(list, "portal")) == nil, "a fly-out itself has no shared rest")
+  check(R.restKey(list, R.find(list, "undercity")) == "portal/undercity", "a fly-out spell keys as parent/spell")
+  check(R.restKey(list, R.find(list, "thunderbluff")) == "portal/thunderbluff", "another city gets its own key")
+  check(R.restKey(list, R.find(list, "hello")) == nil, "what only speaks has no rest key")
+end
+do
+  local lines, c0 = 0, casts(Z)
+  lines = lines + countPress(Z, function() flick(Z, "water") end)
   run(20)
-  check(tapClick(Z, "water") == Z.env.FantasyForceRpCast_water, "the click lands on Water's secure button")
+  local hit
+  lines = lines + countPress(Z, function() hit = tapClick(Z, "water") end)
+  check(hit == Z.env.FantasyForceRpCast_water, "the click lands on Water's secure button")
   run(20)
-  flick(Z, "water")
+  lines = lines + countPress(Z, function() flick(Z, "water") end)
   check(casts(Z) == c0 + 3 and lastCast(Z) == "Conjure Water", "three casts of Conjure Water: " .. casts(Z) - c0)
-  check(said(Z, n) == 1, "and one line: " .. said(Z, n))
+  check(lines == 1, "and one line: " .. lines)
   check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
   local chat = #Z.chat
   flick(Z, "water")
   check(#Z.chat == chat, "a quiet cast prints nothing in chat")
 end
 
--- ------------------------------------------------ Portal right after Water still speaks --
+-- ---------------------------------------- each portal rests on its own: different spells both speak --
 do
   local n = sent(Z)
-  flickSpell(Z, "portal", "orgrimmar")
-  check(lastCast(Z) == "Portal: Orgrimmar" and said(Z, n) == 1, "Portal right after Water: cast and its line")
-  -- its cities share its rest: one portal line a rest, whichever city
+  flickSpell(Z, "portal", "undercity")
+  check(lastCast(Z) == "Portal: Undercity" and said(Z, n) == 1, "Portal: Undercity right after Water: cast and its line")
+  -- another portal right after still speaks, ignoring Undercity's rest
   n = sent(Z)
   local c0 = casts(Z)
   flickSpell(Z, "portal", "thunderbluff")
   check(casts(Z) == c0 + 1 and lastCast(Z) == "Portal: Thunder Bluff", "Thunder Bluff cast")
-  check(said(Z, n) == 0, "Thunder Bluff right after Orgrimmar: no line, Portal's rest")
+  check(said(Z, n) == 1, "Portal: Thunder Bluff right after Undercity: speaks too")
+  -- the same portal again within its rest stays quiet
+  n, c0 = sent(Z), casts(Z)
+  flickSpell(Z, "portal", "undercity")
+  check(casts(Z) == c0 + 1 and lastCast(Z) == "Portal: Undercity", "Undercity casts again")
+  check(said(Z, n) == 0, "Undercity again within its rest: quiet")
+  n, c0 = sent(Z), casts(Z)
+  flickSpell(Z, "portal", "thunderbluff")
+  check(casts(Z) == c0 + 1 and lastCast(Z) == "Portal: Thunder Bluff", "Thunder Bluff casts again")
+  check(said(Z, n) == 0, "Thunder Bluff again within its rest: quiet")
 end
 
 -- ------------------------------------------------------------ the tooltip says it, quietly --
@@ -197,6 +222,35 @@ do
   intellect._scripts.OnEnter(intellect)
   tick(Z, 0.1)
   check(not tipText(Z):find("rests", 1, true), "Intellect, not said yet: no rest in its tooltip: " .. tipText(Z))
+  intellect._scripts.OnLeave(intellect)
+  -- Portal itself has no shared rest; each city inside its bubble keeps its own countdown
+  local portal = sliceFor(Z, "portal")
+  mouse(Z, centre(Z, portal))
+  portal._scripts.OnEnter(portal)
+  tick(Z, 0.1)
+  check(not tipText(Z):find("rests", 1, true), "Portal slice itself has no shared rest: " .. tipText(Z))
+  portal._scripts.OnLeave(portal)
+  FakeGame.mouseClick(Z)
+  tick(Z, 0.4)
+  local ucOver = Z.env.FantasyForceRpCast_undercity
+  check(ucOver and ucOver:IsShown(), "Undercity's secure button is up in the nested level")
+  ucOver._scripts.OnEnter(ucOver)
+  tick(Z, 0.1)
+  local ucText = tipText(Z)
+  local um, us = ucText:match("Line rests (%d+):(%d%d)")
+  check(um, "Undercity's tooltip says its line rests: " .. ucText)
+  local uleft = tonumber(um) * 60 + tonumber(us)
+  check(uleft > 180 and uleft <= 300, "Undercity has about four minutes left: " .. um .. ":" .. us)
+  tick(Z, 2)
+  local um2, us2 = tipText(Z):match("Line rests (%d+):(%d%d)")
+  check(um2 and tonumber(um2) * 60 + tonumber(us2) <= uleft - 1, "Undercity's tooltip counts down: " .. tipText(Z))
+  ucOver._scripts.OnLeave(ucOver)
+  local orgOver = Z.env.FantasyForceRpCast_orgrimmar
+  check(orgOver and orgOver:IsShown(), "Orgrimmar's secure button is up in the nested level")
+  orgOver._scripts.OnEnter(orgOver)
+  tick(Z, 0.1)
+  check(not tipText(Z):find("rests", 1, true), "Orgrimmar, not cast yet: no rest in its tooltip: " .. tipText(Z))
+  orgOver._scripts.OnLeave(orgOver)
   Z.ns.rpWheel.close(true)
   tick(Z, 0.3)
 end
@@ -215,24 +269,29 @@ do
   local c0 = casts(Z)
   flick(Z, "water")
   check(casts(Z) == c0 + 1 and said(Z, n) == 0, "then quiet again: the forced line began a new rest")
-  -- a nested flick with Ctrl
+  -- a nested flick with Ctrl on a resting city, then quiet again, while another city still speaks
   n = sent(Z)
   Z.ctrl = true
   flickSpell(Z, "portal", "undercity")
   Z.ctrl = false
-  check(lastCast(Z) == "Portal: Undercity" and said(Z, n) == 1, "Ctrl on a city: its line")
+  check(lastCast(Z) == "Portal: Undercity" and said(Z, n) == 1, "Ctrl on a resting city: its line")
+  n, c0 = sent(Z), casts(Z)
+  flickSpell(Z, "portal", "undercity")
+  check(casts(Z) == c0 + 1 and said(Z, n) == 0, "Undercity quiet again: the forced line began a new rest")
+  n = sent(Z)
+  flickSpell(Z, "portal", "orgrimmar")
+  check(lastCast(Z) == "Portal: Orgrimmar" and said(Z, n) == 1, "Orgrimmar still speaks while Undercity rests")
 end
 
 -- a pie key of Ctrl-T: the Ctrl held for the key itself isn't asking for the line
 do
   local K = mk("Ctrl Key")
-  check(K.ns.rpPie.setKey("CTRL-T"):find("holds the pie"), "the pie on Ctrl-T")
+  check(K.ns.rpPie.setKey("CTRL-T"):find("holds the wheel"), "the pie on Ctrl-T")
   K.ctrl = true
-  local n = sent(K)
-  flick(K, "water")
-  flick(K, "water")
+  local lines = countPress(K, function() flick(K, "water") end)
+    + countPress(K, function() flick(K, "water") end)
   K.ctrl = false
-  check(casts(K) == 2 and said(K, n) == 1, "Ctrl-T twice: two casts, one line: " .. said(K, n))
+  check(casts(K) == 2 and lines == 1, "Ctrl-T twice: two casts, one line: " .. lines)
 end
 
 -- ------------------------------------------------- the rest runs out: the line comes back --
@@ -245,18 +304,20 @@ end
 
 -- ------------------------------------------------------------- Talk's lines never rest --
 do
-  local n = sent(Z)
+  local lines = 0
   for _ = 1, 3 do
-    flick(Z, "talk", true, true)
-    tick(Z, 0.3)
-    local rb = ringFor(Z, "hello")
-    local rx, ry = Z.ns.rpPieRing.ringCentre()
-    mouse(Z, rx + sin(rb.angle) * 90, ry + cos(rb.angle) * 90)
-    tick(Z, 0.1)
-    FakeGame.keyUp(Z, "T")
-    tick(Z, 0.4)
+    lines = lines + countPress(Z, function()
+      flick(Z, "talk", true, true)
+      tick(Z, 0.3)
+      local rb = ringFor(Z, "hello")
+      local rx, ry = Z.ns.rpPieRing.ringCentre()
+      mouse(Z, rx + sin(rb.angle) * 90, ry + cos(rb.angle) * 90)
+      tick(Z, 0.1)
+      FakeGame.keyUp(Z, "T")
+      tick(Z, 0.4)
+    end)
   end
-  check(said(Z, n) == 3, "Hello three times: three lines, never resting: " .. said(Z, n))
+  check(lines == 3, "Hello three times: three lines, never resting: " .. lines)
 end
 
 -- ----------------------------------------------------------- the macro on an action bar --
@@ -264,17 +325,23 @@ do
   local M = mk("Macro Rest")
   check(M.ns.rp.toBar("water") == nil, "RP water made")
   local idx = M.env.GetMacroIndexByName("RP water")
-  local n, c0 = sent(M), casts(M)
+  local lines, c0 = 0, casts(M)
   for _ = 1, 3 do
-    FakeGame.runMacro(M, idx)
+    lines = lines + countPress(M, function() FakeGame.runMacro(M, idx) end)
     run(10)
   end
-  check(casts(M) == c0 + 3 and said(M, n) == 1, "the macro three times: three casts, one line: " .. said(M, n))
-  n = sent(M)
+  check(casts(M) == c0 + 3 and lines == 1, "the macro three times: three casts, one line: " .. lines)
+  local n = sent(M)
   M.ctrl = true
   FakeGame.runMacro(M, idx)
   M.ctrl = false
   check(said(M, n) == 1, "Ctrl-click on the macro: its line")
+  -- two portal macros rest per spell too
+  check(M.ns.rp.toBar("undercity") == nil and M.ns.rp.toBar("thunderbluff") == nil, "portal macros made")
+  local ucIdx, tbIdx = M.env.GetMacroIndexByName("RP undercity"), M.env.GetMacroIndexByName("RP thunderbluff")
+  check(countPress(M, function() FakeGame.runMacro(M, ucIdx) end) == 1, "Undercity macro speaks")
+  check(countPress(M, function() FakeGame.runMacro(M, tbIdx) end) == 1, "Thunder Bluff macro speaks right after")
+  check(countPress(M, function() FakeGame.runMacro(M, ucIdx) end) == 0, "Undercity macro again within its rest: quiet")
   -- its line by number (picked, not random) always goes
   n = sent(M)
   FakeGame.runSlash(M, "/rp water 1")
@@ -319,20 +386,19 @@ do
   local cdb = E.env.FantasyForceCharDB
   check(cdb.rpRest == 60 and p.rest:GetText() == "1 min", "1 min kept for this character, shown: " .. tostring(cdb.rpRest))
   p.frame:Hide()
-  local n = sent(E)
-  flick(E, "water")
+  local lines = countPress(E, function() flick(E, "water") end)
   run(30)
-  flick(E, "water")
-  check(said(E, n) == 1, "1 min: one line in half a minute")
+  lines = lines + countPress(E, function() flick(E, "water") end)
+  check(lines == 1, "1 min: one line in half a minute")
   run(31)
-  n = sent(E)
+  local n = sent(E)
   flick(E, "water")
   check(said(E, n) == 1, "a minute on: its line again")
   -- every cast: today's behaviour
   E.ns.rp.setRest(0)
-  n = sent(E)
-  for _ = 1, 3 do flick(E, "water") end
-  check(said(E, n) == 3, "every cast: a line each time: " .. said(E, n))
+  lines = 0
+  for _ = 1, 3 do lines = lines + countPress(E, function() flick(E, "water") end) end
+  check(lines == 3, "every cast: a line each time: " .. lines)
   -- a setting from an older build that isn't one of the choices: 5 minutes
   cdb.rpRest = 42
   check(E.ns.rp.restLength() == 300, "an unknown rest reads as 5 minutes")

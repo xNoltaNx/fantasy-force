@@ -692,8 +692,8 @@ end
 -- in its middle. RpPie.lua makes it a Wheel key spot (rp.pieKeyOn): a click waits for a key, the switch's gold glow
 -- and fill on it while it does; what happened on a line under it. It's there if wanted: Keep doesn't touch it.
 local function paintKey(k)
-  if k.waiting then k.text:SetTextColor(1, 0.86, 0.3)
-  elseif k.hasKey or k.hover then k.text:SetTextColor(1, 1, 1)
+  -- white as the switch's side that's on (waiting: under its glow too); no key, quiet as its side that's off
+  if k.waiting or k.hasKey or k.hover then k.text:SetTextColor(1, 1, 1)
   else k.text:SetTextColor(0.62, 0.55, 0.42) end
   k.glow:SetAlpha(k.waiting and 1 or k.hover and 0.5 or 0)
   k.fill:SetAlpha(k.waiting and 1 or 0)
