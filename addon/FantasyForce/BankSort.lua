@@ -330,22 +330,33 @@ end
 -- ------------------------------------------------------------------ layout --
 -- Where a run of things in the order goes in a run of places (the bank alt's slots, or the Bank tab's grid): each
 -- family starts a row as the player sees it where there's room, the rest of the row before it left empty; the order
--- stays the same, only the gaps change. groups[i]: the i-th thing's group (BS.GROUPS); places[j]: { row } (places in
--- one row share it). Returns at[i], the i-th thing's place; nil only when there are more things than places.
--- Without room for every break, they're kept in turn while they fit: those between the big sections first, then
--- those between families; within each, the larger blocks' first (the bigger of the two it sits between), then the
--- earlier. What's left packs tight.
+-- stays the same, only the gaps change. groups[i]: the i-th thing's group (BS.GROUPS); places[j]: { row, tab } (places
+-- in one row share its row; tab only where a bank's tabs are seen one at a time). Returns at[i], the i-th thing's
+-- place; nil only when there are more things than places.
+-- Without room for every break, they're kept in turn while they fit: where tabs are seen apart, a big section on a
+-- tab of its own (when it fits whole in it); then the breaks between the big sections; then those between families;
+-- within each, the larger blocks' first (the bigger of the two it sits between), then the earlier. What's left packs
+-- tight.
 function BS.lay(groups, places)
   local n = #places
-  local function starts(j) return j == 1 or places[j].row ~= places[j - 1].row end
+  local function starts(j, field) return j == 1 or places[j][field] ~= places[j - 1][field] end
   local function place(keep)
     local at, j = {}, 1
     for i = 1, #groups do
-      if keep[i] then
-        while j <= n and not starts(j) do j = j + 1 end
+      local field = keep[i]
+      if field then
+        while j <= n and not starts(j, field) do j = j + 1 end
       end
       if j > n then return nil end
       at[i], j = j, j + 1
+    end
+    -- a section on its own tab stays in it
+    for i, field in pairs(keep) do
+      if field == "tab" then
+        local last = i
+        while groups[last + 1] and groups[last + 1].section == groups[i].section do last = last + 1 end
+        if places[at[last]].tab ~= places[at[i]].tab then return nil end
+      end
     end
     return at
   end
@@ -355,13 +366,16 @@ function BS.lay(groups, places)
     size[g] = (size[g] or 0) + 1
     size[g.section] = (size[g.section] or 0) + 1
   end
+  local tabs = n > 0 and places[1].tab ~= nil
   local breaks = {}
   for i = 2, #groups do
     local a, b = groups[i - 1], groups[i]
     if a ~= b then
       local section = a.section ~= b.section
       local ka, kb = section and a.section or a, section and b.section or b
-      breaks[#breaks + 1] = { i = i, tier = section and 1 or 2, size = math.max(size[ka], size[kb]) }
+      local sz = math.max(size[ka], size[kb])
+      if section and tabs then breaks[#breaks + 1] = { i = i, field = "tab", tier = 0, size = sz } end
+      breaks[#breaks + 1] = { i = i, field = "row", tier = section and 1 or 2, size = sz }
     end
   end
   table.sort(breaks, function(x, y)
@@ -371,8 +385,10 @@ function BS.lay(groups, places)
   end)
   local keep = {}
   for _, br in ipairs(breaks) do
-    keep[br.i] = true
-    if not place(keep) then keep[br.i] = nil end
+    if not keep[br.i] then
+      keep[br.i] = br.field
+      if not place(keep) then keep[br.i] = nil end
+    end
   end
   return place(keep)
 end
@@ -419,17 +435,19 @@ local function same(a, b)
 end
 
 -- The positions of an area, special bags' first: { bag, slot, family, n (its place in the game's order), row (the row
--- the player sees it in: BS.rows, by area.view) }.
+-- the player sees it in: BS.rows, by area.view), tab (its bag, where the bank's tabs are seen one at a time) }.
 local function positions(area)
   local rowOf = {}
   for r, row in ipairs(BS.rows(area, area.view)) do
     for _, q in ipairs(row) do rowOf[q.bag .. ":" .. q.slot] = r end
   end
+  local apart = (BS.VIEWS[area.view] or BS.VIEWS.bags).apart
   local list, n = {}, 0
   for _, c in ipairs(area) do
     for slot = 1, num(c.size, 0) do
       n = n + 1
-      list[#list + 1] = { bag = c.bag, slot = slot, family = num(c.family, 0), n = n, row = rowOf[c.bag .. ":" .. slot] }
+      list[#list + 1] = { bag = c.bag, slot = slot, family = num(c.family, 0), n = n, row = rowOf[c.bag .. ":" .. slot],
+        tab = apart and c.bag or nil }
     end
   end
   local special, plainOnes = {}, {}

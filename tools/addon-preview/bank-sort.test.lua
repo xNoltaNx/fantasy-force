@@ -430,6 +430,38 @@ sameRows(rowsOf(final, F3), "Dreamfoil 20, Runecloth 20, Major Healing Potion 20
 
 print("bank-sort: when room is short ok")
 
+-- ------------------------------------------------------------------ the tabs --
+-- Forever's bank shows its tabs as one grid (8 a row, 88 a page), so a tab's edge can't be seen: a section starts a
+-- row, never a tab. A bank whose tabs are seen one at a time gives each big section its own tab, in the order, when
+-- it fits whole in one; else rows.
+local function dashes(n)
+  local out = {}
+  for i = 1, n do out[i] = "-" end
+  return table.concat(out, ", ")
+end
+-- Forever's: two tabs of 12, as one grid. The potions start the second row, in the first tab.
+local T1 = { plain(6, 12), plain(7, 12), view = "bank" }
+moves, final = BS.plan(T1, { [6] = bagOf(12, { s(13446, 20), false, s(2447, 14) }), [7] = bagOf(12, { s(13457, 4), s(13463, 20) }) })
+sameRows(rowsOf(final, T1), "Dreamfoil 20, Peacebloom 14, " .. dashes(6) .. " | Greater Fire Protection Potion 4, "
+  .. "Major Healing Potion 20, " .. dashes(6) .. " | " .. dashes(8), "Forever's bank: the consumables start a row, not a tab")
+-- tabs seen apart, two of 28: the consumables take the second tab
+local T2 = { plain(6, 28), plain(7, 28), view = "tabs" }
+moves, final = BS.plan(T2, { [6] = bagOf(28, { s(13446, 20), s(13464, 6), s(2447, 14) }), [7] = bagOf(28, { s(13457, 4), s(13463, 20) }) })
+sameRows(rowsOf(final, T2), "Dreamfoil 20, Golden Sansam 6, Peacebloom 14, " .. dashes(11) .. " | " .. dashes(14) .. " | "
+  .. "Greater Fire Protection Potion 4, Major Healing Potion 20, " .. dashes(12) .. " | " .. dashes(14),
+  "tabs seen apart: the consumables' own tab")
+-- tabs of 28 and 14, 15 potions: too many for the second tab whole, so they start the next row instead
+local T3 = { plain(6, 28), plain(7, 14), view = "tabs" }
+local pots = { s(2447, 14), s(13463, 20) }
+for i = 1, 15 do pots[#pots + 1] = s(13446, 20) end
+moves, final = BS.plan(T3, { [6] = bagOf(28, pots), [7] = bagOf(14, {}) })
+local fifteen = {}
+for i = 1, 14 do fifteen[i] = "Major Healing Potion 20" end
+sameRows(rowsOf(final, T3), "Dreamfoil 20, Peacebloom 14, " .. dashes(12) .. " | " .. table.concat(fifteen, ", ") .. " | "
+  .. "Major Healing Potion 20, " .. dashes(13), "a section too big for a tab: rows")
+
+print("bank-sort: the tabs ok")
+
 -- ------------------------------------------------------------------ the Sort --
 -- The bank alt's Sort moves their real bags and bank into the order, one move at a time: each pickup and drop waits for
 -- the last move's slots to unlock (the server's answer). Orla's backpack (8 slots) and herb bag (4), and her bank's
