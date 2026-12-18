@@ -1269,36 +1269,8 @@ C.sheetMakers[#C.sheetMakers + 1] = function(s)
 end
 C.sheetDraw.sets = function() C.drawSets() end
 
--- --------------------------------------------------------------------- a bar --
--- A bar in the game's status-bar art (its fill coloured), on a dark well with a fine edge, its words over it: the
--- pet's experience, a reputation's standing, a skill's rank. b:set(fraction, colour, text).
-function C.bar(parent, w, h)
-  local b = x.newFrame("Frame", nil, parent)
-  b:SetSize(w, h)
-  b.well = C.tex(b, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
-  b.well:SetAllPoints(b)
-  b.well:SetVertexColor(0.02, 0.02, 0.02, 0.9)
-  b.fill = C.tex(b, "ARTWORK", 0, "Interface\\TargetingFrame\\UI-StatusBar")
-  b.fill:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  b.fill:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
-  C.edge(b, { 0.55, 0.45, 0.26, 0.8 }, 1, 0)
-  b.text = C.text(b, "body", math.max(9, h - 5), C.INK.text)
-  b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
-  b.text:SetJustifyH("CENTER")
-  b.value = 0
-  function b.set(self, frac, c, text)
-    frac = math.max(0, math.min(1, tonumber(frac) or 0))
-    self.value = frac
-    local fw = (num(try(self.GetWidth, self), w) - 2) * frac
-    self.fill:SetWidth(math.max(0.01, fw))
-    try(self.fill.SetTexCoord, self.fill, 0, math.max(0.01, frac), 0, 1)
-    if fw < 0.5 then self.fill:Hide() else self.fill:Show() end
-    c = c or C.INK.gold
-    self.fill:SetVertexColor(c[1], c[2], c[3], 1)
-    self.text:SetText(text or "")
-  end
-  return b
-end
+-- (A bar is CharTabs.lua's C.statusBar, one part for every bar on the page: the pet's experience, a reputation's
+-- standing, a skill's rank, a best stat's target.)
 
 -- A sheet's title and what's under it, at the column's title row (as Best stats).
 local function sheetTitle(S, s, text)
@@ -1431,7 +1403,7 @@ function C.makePetSheet(s)
   P.xpLabel = C.text(P, "body", 11, C.INK.quiet)
   P.xpLabel:SetPoint("TOPLEFT", s, "TOPLEFT", pad, C.STATS.top - 52)
   P.xpLabel:SetText("Experience")
-  P.xp = C.bar(P, s.w - 2 * pad, 16)
+  P.xp = C.statusBar(P, s.w - 2 * pad, C.LIST.barH, C.LIST.barText)
   P.xp:SetPoint("TOPLEFT", s, "TOPLEFT", pad, C.STATS.top - 68)
   P.loyalty = C.text(P, "body", 12, C.INK.text)
   P.loyalty:SetPoint("TOPLEFT", s, "TOPLEFT", pad, C.STATS.top - 94)

@@ -1397,17 +1397,20 @@ do
   bar._scripts.OnLeave(bar)
   check(math.abs(bl - (sl + P.nameX)) < 1 and math.abs(bl + bw - (sl + s.w - P.pad)) < 1 and bh <= 8,
     string.format("slim, across the row: %.0f to %.0f, %.0f high", bl - sl, bl + bw - sl, bh))
-  -- filled to 11 of the bar's 19, in Hit's colour; Arcane Focus's 5 a lighter fill past it, under it
+  -- the page's one bar (C.statusBar, the game's skill-bar art), filled to 11 of its 19 in Hit's colour (as the shared
+  -- bar colours it); Arcane Focus's 5 a lighter fill past it, under it
+  check(bar.fill._texture == MC.BAR.fill and bar.frame and bar.frame[1]._texture == MC.BAR.frame, "the page's one bar")
   local b = MC.stats("MAGE", "caster").best[1].bars[1]
   local fl, _, fw = FakeGame.rect(M, bar.fill)
-  check(math.abs(fw - (bw - 2) * 11 / b.max) < 1.5, string.format("filled to 11%%: %.1f of %.1f", fw, bw - 2))
+  check(math.abs(fl - bl) < 0.5 and math.abs(fw - bw * 11 / b.max) < 1.5, string.format("filled to 11%%: %.1f of %.1f", fw, bw))
   local c = D.STAT_COLORS.hit
-  check(bar.fill._vertex[1] == c[1] and bar.fill._vertex[2] == c[2] and bar.fill._vertex[3] == c[3], "in Hit's colour")
+  local fc = MC.barColour(c)
+  check(bar.fill._vertex[1] == fc[1] and bar.fill._vertex[2] == fc[2] and bar.fill._vertex[3] == fc[3], "in Hit's colour")
   local x = bar.extraFill
   local xl, _, xw = FakeGame.rect(M, x)
-  check(visible(x) and math.abs(xl - fl) < 0.5 and math.abs(xw - (bw - 2) * 16 / b.max) < 1.5,
+  check(visible(x) and math.abs(xl - fl) < 0.5 and math.abs(xw - bw * 16 / b.max) < 1.5,
     string.format("the lighter fill to 16%%: %.1f", xw))
-  check(x._vertex[1] >= c[1] and x._vertex[2] > c[2] and x._vertex[3] > c[3], "lighter")
+  check(x._vertex[1] >= fc[1] and x._vertex[2] > fc[2] and x._vertex[3] > fc[3], "lighter")
   check(x._layer == bar.fill._layer and x._sublevel < bar.fill._sublevel, "under the sheet's fill")
   -- the ticks: Players 4% and a raid boss 17%, in Hit's colour, each where its value is
   local ticks = {}
@@ -1415,7 +1418,7 @@ do
   check(#ticks == 2, "two ticks: " .. #ticks)
   for i, want in ipairs({ 4, 17 }) do
     local tl, _, tw = FakeGame.rect(M, ticks[i].line)
-    check(math.abs(tl + tw / 2 - (bl + 1 + (bw - 2) * want / b.max)) < 1.5, "the " .. want .. "% tick where 17% is")
+    check(math.abs(tl + tw / 2 - (bl + bw * want / b.max)) < 1.5, "the " .. want .. "% tick where " .. want .. "% is")
     check(ticks[i].line._vertex[1] == c[1] and ticks[i].line._vertex[4] == 1, "a cap in Hit's colour")
     local _, tb, _, th = FakeGame.rect(M, ticks[i].line)
     check(th > bh and tb < bb, "standing out of the bar")

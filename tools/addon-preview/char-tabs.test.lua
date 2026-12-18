@@ -954,8 +954,9 @@ do
   check(P and visible(P), "the pet's sheet")
   check(plain(P.name:GetText()) == "Kazak" and plain(P.sub:GetText()) == "Level 58 Wolf", "its name, level and family: "
     .. plain(P.sub:GetText()))
-  check(visible(P.xp) and math.abs(P.xp.value - 4200 / 9000) < 0.001, "its experience on a bar")
-  check(plain(P.xp.text:GetText()) == "4200 / 9000", "with the numbers: " .. plain(P.xp.text:GetText()))
+  check(visible(P.xp) and math.abs(P.xp.frac - 4200 / 9000) < 0.001, "its experience on a bar")
+  check(plain(P.xp.value:GetText()) == "4200 / 9000", "with the numbers: " .. plain(P.xp.value:GetText()))
+  check(P.xp.fill._texture == C.BAR.fill and P.xp.frame[1]._texture == C.BAR.frame, "the page's one bar, in the game's art")
   check(plain(P.loyalty:GetText()) == "Loyalty Level 6", "its loyalty")
   check(plain(P.happy:GetText()) == "Happy", "its happiness: " .. plain(P.happy:GetText()))
   local r, g = P.happy:GetTextColor()
@@ -1196,12 +1197,11 @@ do
     for _, b in ipairs(list) do check(isStatusBar(b), key .. ": every bar the one bar part") bars = bars + 1 end
   end
   check(bars == 18 + 11 + 1, "the bars on the three pages (18 factions, 11 skills, the season's rank): " .. bars)
-  -- the one bar left on another part: the pet's experience (CharSheet.lua's C.bar, outside this branch's files); it
-  -- moves onto C.statusBar when the two branches meet
+  -- no bar on another part: the pet's experience and the best stats' targets are on C.statusBar too (the old C.bar
+  -- is gone)
   for _, s in ipairs(SOURCES) do
-    local n = select(2, s.src:gsub("C%.bar%(", "")) - select(2, s.src:gsub("function C%.bar%(", ""))
-    local allowed = s.name == "CharSheet.lua" and 1 or 0
-    check(n <= allowed, s.name .. ": a bar not on the shared part (" .. n .. " calls of C.bar)")
+    local n = select(2, s.src:gsub("C%.bar%(", ""))
+    check(n == 0, s.name .. ": a bar not on the shared part (" .. n .. " of C.bar)")
   end
 
   -- every row C.LIST.row tall, one under the other, headers too; each bar's frame inside its row

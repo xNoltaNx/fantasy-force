@@ -3040,10 +3040,10 @@ local function statRow(s, i)
   return r
 end
 
--- A best stat's bar [ST], in the game's status-bar art (C.bar): the sheet's value filled in the stat's colour, a
--- talent it leaves out a lighter fill past it (extraFill, under the fill), each breakpoint a tick standing out of it
--- (named on hover: a cap in the stat's colour on a dark edge, a guide quieter); under it the schools apart (split) and
--- what's to go (caption).
+-- A best stat's bar [ST], the page's one bar (CharTabs.lua's C.statusBar, in the game's skill-bar art): the sheet's
+-- value filled in the stat's colour, a talent it leaves out a lighter fill past it (extraFill, under the fill), each
+-- breakpoint a tick standing out of it (named on hover: a cap in the stat's colour on a dark edge, a guide quieter);
+-- under it the schools apart (split) and what's to go (caption).
 -- The bar takes the place of the stat's plain line, which shows on its hover (a picture, not a sentence).
 C.STAT_BAR = { top = 19, h = 6, lighter = 0.55, tick = 10 }
 local function statBar(s, r, i)
@@ -3051,12 +3051,12 @@ local function statBar(s, r, i)
   if bf then return bf end
   local P, L = C.STATS, s.list or s
   local w = s.w - P.nameX - P.pad
-  bf = C.bar(L, w, C.STAT_BAR.h)
+  bf = C.statusBar(L, w, C.STAT_BAR.h)
   bf:EnableMouse(true)
   ui.tip(bf, function() return bf.tipTitle end, function() return bf.tipText end)
-  bf.extraFill = tex(bf, "ARTWORK", -1, "Interface\\TargetingFrame\\UI-StatusBar")
-  bf.extraFill:SetPoint("TOPLEFT", bf, "TOPLEFT", 1, -1)
-  bf.extraFill:SetPoint("BOTTOMLEFT", bf, "BOTTOMLEFT", 1, 1)
+  bf.extraFill = tex(bf, "ARTWORK", -1, C.BAR.fill)
+  bf.extraFill:SetPoint("TOPLEFT", bf, "TOPLEFT", 0, 0)
+  bf.extraFill:SetPoint("BOTTOMLEFT", bf, "BOTTOMLEFT", 0, 0)
   bf.ticks = {}
   r.bars[i] = bf
   r.splits[i] = C.text(L, "body", 11, C.INK.quiet)
@@ -3091,9 +3091,9 @@ local function drawStatBar(s, r, i, b, y, row)
   bf:SetPoint("TOPLEFT", L, "TOPLEFT", P.nameX, y)
   bf.tipTitle, bf.tipText = b.label or row.name, not b.label and row.line ~= "" and row.line or nil
   bf:Show()
-  local inner = num(try(bf.GetWidth, bf), s.w - P.nameX - P.pad) - 2
+  local inner = num(try(bf.GetWidth, bf), s.w - P.nameX - P.pad)
   local c = b.color
-  bf:set(b.value / b.max, c, "")
+  bf:set(b.value / b.max, c)
   local xf = math.min(1, (b.value + b.extra) / b.max)
   if b.extra > 0 then
     local k = B.lighter
@@ -3109,7 +3109,7 @@ local function drawStatBar(s, r, i, b, y, row)
     t.title = m.label .. " " .. amount(m.value, b.unit)
     t.text = isCap and "A cap: more does nothing past it" or "A guide's aim, not a cap"
     t:ClearAllPoints()
-    t:SetPoint("CENTER", bf, "LEFT", 1 + inner * math.min(1, m.value / b.max), 0)
+    t:SetPoint("CENTER", bf, "LEFT", inner * math.min(1, m.value / b.max), 0)
     t.line:SetSize(2, th)
     t.back:SetSize(4, th + 2)
     if isCap then
