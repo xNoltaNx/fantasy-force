@@ -291,11 +291,14 @@ function rp.togglePicker(sit, anchor, place, onSaid)
   return true
 end
 
--- Something changed the situations (the editor, restore): the wheel and the editor show it.
+-- Something changed the situations or the voice (the editor, restore, the wizard's Keep): the wheel, the editor and the
+-- FF window's Options (its Roleplay section) show it.
 function rp.changed()
   if rp.menu then rp.menu:Hide() end
   pcall(rp.redraw)
   if rp.edit and rp.edit.frame:IsShown() then pcall(rp.drawEditor) end
+  local pn = ff.panel
+  if pn and pn.current == "Options" and pn.options then pcall(pn.refreshOptions) end
 end
 
 -- -------------------------------------------------------------- the editor --

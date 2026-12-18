@@ -219,6 +219,81 @@ do
   check(#FakeGame.tainted(W) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(W), "; "))
 end
 
+-- --------------------------------------------------------- the FF window's Options --
+-- A Roleplay section after Accent, beside Force Favors (the page fits the window with both More open): your voice
+-- with Change voice (the wizard), and the Wheel key spot, its lines on the page's footer.
+do
+  local O = mk("Kettle Options")
+  local rp, panel, Wz = O.ns.rp, O.ns.ff.panel, O.ns.rpWizard
+  O.slash("options")
+  local o = panel.options
+  local sec = o.roleplaySection
+  check(sec and shown(sec) and sec.title and sec.title._text == "Roleplay", "a Roleplay section")
+  check(rect(O, sec).t < rect(O, o.accentSection).b, "after Accent")
+  check(math.abs(rect(O, o.favorsSection).t - rect(O, sec).t) < 1 and rect(O, o.favorsSection).l > rect(O, sec).r,
+    "Force Favors beside it")
+  -- your voice, and Change voice
+  check(o.voice._text == "Voice: Jovial", "your voice: " .. tostring(o.voice._text))
+  check(o.changeVoice:GetText() == "Change voice", "and Change voice")
+  within(O, o.voice, sec, "the voice in its section")
+  within(O, o.changeVoice, sec, "Change voice in its section")
+  press(O, o.changeVoice)
+  check(shown(Wz.frame) and Wz.screen == 1, "Change voice: the wizard, on its first question")
+  Wz.voice = "grim"
+  Wz.go("result")
+  tick(O, 1.5)
+  press(O, Wz.result.keep)
+  check(o.voice._text == "Voice: Grim", "a voice kept: Options shows it: " .. tostring(o.voice._text))
+  -- the wheel key
+  local k = o.wheelKey
+  check(k and shown(k) and k:GetText() == "T", "the Wheel key spot, showing the key")
+  within(O, k, sec, "the Wheel key in its section")
+  within(O, k.label, sec, "its name in its section")
+  apart(O, k.label, o.changeVoice, "its name clear of Change voice")
+  check(#takers(O) == 0, "at rest Options takes no keys")
+  press(O, k)
+  check(k:GetText() == "Press a key" and takers(O)[1] == k, "a click: it waits")
+  check(o.status._text:find("Escape", 1, true), "the footer says how: " .. tostring(o.status._text))
+  FakeGame.keyDown(O, "K")
+  check(key(O) == "K" and k:GetText() == "K", "K holds the wheel")
+  check(o.status._text:find("K holds", 1, true), "the footer says so: " .. tostring(o.status._text))
+  check(#takers(O) == 0, "and lets go of the keyboard")
+  -- the editor's spot shows it too
+  rp.openEditor()
+  check(rp.edit.pieKey:GetText() == "K", "the editor's spot shows it")
+  rp.edit.frame:Hide()
+  -- in a fight: why not, on the footer
+  FakeGame.enterCombat(O)
+  press(O, k)
+  check(#takers(O) == 0 and o.status._text:find("fight", 1, true), "in a fight: why not: " .. tostring(o.status._text))
+  FakeGame.leaveCombat(O)
+  -- another tab and back: the footer is the page's own again
+  O.slash("bank")
+  O.slash("options")
+  check(not o.status._text:find("fight", 1, true), "back on Options: the old line is gone: " .. tostring(o.status._text))
+  check(#FakeGame.tainted(O) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(O), "; "))
+end
+
+-- no voice kept yet: Find my voice
+do
+  local N = mk("Kettle Novoice", { charDB = {} })
+  N.slash("options")
+  local o = N.ns.ff.panel.options
+  check(o.voice._text == "No voice yet" and o.changeVoice:GetText() == "Find my voice",
+    "no voice yet: " .. tostring(o.voice._text) .. ", " .. tostring(o.changeVoice:GetText()))
+end
+
+-- without the RP files: no Roleplay section, and Force Favors across the page as before
+do
+  local only = {}
+  for _, f in ipairs(SOURCES) do if not f.name:find("^Rp") then only[#only + 1] = f end end
+  local X = mk("Kettle Plainui", { sources = only })
+  X.slash("options")
+  local o = X.ns.ff.panel.options
+  check(o and not o.roleplaySection and not o.wheelKey, "no RP: no Roleplay section")
+  check(math.abs(rect(X, o.favorsSection).r - rect(X, o.accentSection).r) < 1, "Force Favors across the page")
+end
+
 -- a race without an accent: no switch, the key in its place
 do
   local H = mk("Brightly Keyed", { race = { "Human", "Human" } })
