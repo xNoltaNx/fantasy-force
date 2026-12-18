@@ -633,24 +633,17 @@ end
 
 -- A mail line made for who: each of its lines through the accent once, then the mail's tokens put in. Nil when a token
 -- has no word, or it's longer than limit.
+local MAIL_TOKENS = { what = true, item = true, to = true, craft = true, class = true, kin = true }
 local function mailMake(text, who, words, limit)
   local V = voices()
+  if not V then return nil end
   local out, missing = {}, false
   for line in (tostring(text) .. "\n"):gmatch("(.-)\n") do
-    local made = V and V.make(line, who.race, who.strength, who.raceName) or line
-    made = made:gsub("{(%a+)}", function(token)
-      local key = strlower(token)
-      if words[key] == nil then
-        if key == "what" or key == "item" or key == "to" or key == "craft" or key == "class" or key == "kin" then
-          missing = true
-        end
-        return nil
-      end
-      local w = words[key]
-      if token:sub(1, 1):find("%u") then w = strupper(w:sub(1, 1)) .. w:sub(2) end
-      return w
+    -- the mail's tokens through the voices' one filler (RpVoices' V.put)
+    out[#out + 1] = V.put(V.make(line, who.race, who.strength, who.raceName), function(key)
+      if words[key] == nil and MAIL_TOKENS[key] then missing = true end
+      return words[key]
     end)
-    out[#out + 1] = made
   end
   local made = table.concat(out, "\n")
   if missing or #made > limit then return nil end

@@ -697,6 +697,107 @@ const PIE = RP + `
     key:SetPoint("TOPLEFT", UI, "BOTTOMLEFT", 30, cy + 210 - 18)
   end
 `;
+// Flight (RpFlight.lua): on a flight path from the Crossroads to Orgrimmar, 70 s in, the route flown before in 237 s (so
+// 2:47 left); Q tapped at the mouse and Talk clicked: Flight first in Talk's bubble. The clock held still for the picture.
+const FLIGHT = RP + `
+  rp.showIcon(false)
+  local env = client.env
+  P.clock = 1000
+  env.GetTime = function() return P.clock end
+  client.ns.rpPie.setKey("Q")
+  function P.step(dt) P.clock = P.clock + dt P.update(dt) end
+  local FT = 1793000000
+  env.time = function() return FT end
+  client.onTaxi = true
+  rp.charDB().rpFlight = { from = "Crossroads, The Barrens", to = "Orgrimmar, Durotar", yards = 3831, start = FT - 70, timed = true }
+  client.ns.ffx.initDB().rpFlights = { ["Crossroads, The Barrens > Orgrimmar, Durotar"] = { t = 237, n = 3, yards = 3831 } }
+  local cx, cy = 560, 330
+  P.cursor(cx, client.screenH - cy)
+  Fake.keyDown(client, "Q")
+  Fake.keyUp(client, "Q")
+  for _ = 1, 30 do P.step(1 / 60) end
+  local talk
+  for _, b in ipairs(W.slices) do if b.sit and b.sit.talk then talk = b end end
+  local tx, ty = talk:GetCenter()
+  P.cursor(tx, client.screenH - ty)
+  Fake.click(client, talk, "LeftButton")
+  for _ = 1, 45 do P.step(1 / 60) end
+  function P.flightButton()
+    for _, rb in ipairs(client.ns.rpPieRing.buttons) do
+      if rb.item and rb.p > 0 and rb.item.sit and rb.item.sit.key == "flight" then return rb end
+    end
+  end
+  -- the picture: the pie set back, Talk's bubble out past it, room for a tooltip
+  function P.flightCrop(right)
+    local fs = {}
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, rb in ipairs(client.ns.rpPieRing.buttons) do if rb.item and rb.p > 0 then fs[#fs + 1] = rb end end
+    P.crop(fs, 40, right)
+  end
+`;
+// Flight's name shown in the bubble (in game it shows under the mouse)
+const FLIGHT_TALK = FLIGHT + `
+  local rb = P.flightButton()
+  rb.label:SetAlpha(1)
+  rb.plate:SetAlpha(0.65)
+  P.flightCrop(120)
+`;
+const FLIGHT_TIP = FLIGHT + `
+  local rb = P.flightButton()
+  local x, y = rb:GetCenter()
+  P.cursor(x, client.screenH - y)
+  rb._scripts.OnEnter(rb)
+  for _ = 1, 12 do P.step(1 / 60) end
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6
+  P.flightCrop(420)
+`;
+// A sample Flight line from each voice as a Troll says it, Light then Thick (the same line), as chat shows it: where
+// to Orgrimmar, flown 1:10, 2:47 left.
+const FLIGHT_VOICES = RP + `
+  rp.showIcon(false)
+  local env, V, F, R = client.env, client.ns.RpVoices, client.ns.rpFlight, client.ns.RpLines
+  local facts = { dest = "Orgrimmar", flown = 70, left = 167 }
+  local me = env.UnitName("player")
+  local box = env.CreateFrame("Frame", nil, UI)
+  box:SetFrameStrata("DIALOG")
+  box:SetPoint("TOPLEFT", UI, "TOPLEFT", 30, -30)
+  local BW = 1100
+  local bg = box:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  bg:SetColorTexture(0.05, 0.04, 0.03, 0.94)
+  local y = -14
+  local function text(s, font, r, g, b, x)
+    local fs = box:CreateFontString(nil, "OVERLAY", font)
+    fs:SetPoint("TOPLEFT", box, "TOPLEFT", x, y)
+    fs:SetWidth(BW - x - 16)
+    fs:SetJustifyH("LEFT")
+    fs:SetText(s)
+    fs:SetTextColor(r, g, b)
+    y = y - fs:GetStringHeight() - 4
+    return fs
+  end
+  text("Flight, as a Troll says it: to Orgrimmar, 1:10 flown, 2:47 left", "GameFontNormalLarge", 1, 0.82, 0, 16)
+  y = y - 6
+  for _, voice in ipairs(V.VOICES) do
+    text(voice.name, "GameFontNormal", 1, 0.82, 0, 16)
+    local pick
+    for _, strength in ipairs({ "light", "thick" }) do
+      local lines = V.lines("flight", { voice = voice.key, race = "troll", strength = strength, class = "MAGE", raceName = "Troll" })
+      local fit = {}
+      for _, l in ipairs(lines) do if F.fits(l.text, facts) then fit[#fit + 1] = l end end
+      pick = pick or (#fit >= 2 and 2 or 1)
+      local l = fit[pick]
+      local line = { kind = l.kind, text = F.fill(l.text, facts) }
+      local label = strength == "light" and "Light" or "Thick"
+      local r, g, b = 1, 1, 1
+      if l.kind == "emote" then r, g, b = 1, 0.5, 0.25 end
+      local fs = text(label .. ":  " .. R.reads(line, me), "ChatFontNormal", r, g, b, 30)
+    end
+    y = y - 6
+  end
+  box:SetSize(BW, -y + 10)
+  P.crop({ box }, 6)
+`;
 // The pie's clip at 60 frames a second, in three beats: hold Q, move toward Water and let go (the line says, the pie
 // folds), at real speed, then the same at half speed; then a tap of Q (it stays open), the mouse onto Hello (its
 // tooltip) and a click.
@@ -944,6 +1045,9 @@ export const SCENES = {
   'rp-flyout': ['/ff bank', RP_FLY, 'P.rpCrop'],
   'rp-bubble': ['/ff bank', RP_BUBBLE, 'P.rpCrop'],
   'rp-fly-clip': ['/ff bank', RP_FLY_CLIP_SETUP, 'P.rpCrop', { frames: 216, each: RP_FLY_CLIP_FRAME }],
+  'rp-flight-talk': ['/ff bank', FLIGHT_TALK, 'P.rpCrop'],
+  'rp-flight-tip': ['/ff bank', FLIGHT_TIP, 'P.rpCrop'],
+  'rp-flight-voices': ['/ff bank', FLIGHT_VOICES, 'P.rpCrop'],
   'rp-wiz-cards': ['/ff bank', RP_WIZ, 'P.rpCrop'],
   'rp-wiz-hover': ['/ff bank', rpWizHover(2), 'P.rpCrop'],
   'rp-wiz-so-far': ['/ff bank', rpWizSoFar(1), 'P.rpCrop'],

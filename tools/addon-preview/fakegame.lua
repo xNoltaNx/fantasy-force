@@ -152,6 +152,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpPieRing.lua"] = true
   ADDON_FILES["@RpPieSets.lua"] = true
   ADDON_FILES["@RpPieTalk.lua"] = true
+  ADDON_FILES["@RpFlight.lua"] = true
   ADDON_FILES["@CharData.lua"], ADDON_FILES["@CharPanel.lua"] = true, true
   ADDON_FILES["@CharSheet.lua"], ADDON_FILES["@CharTabs.lua"] = true, true
   ADDON_FILES["@Tithe.lua"] = true
@@ -1875,6 +1876,40 @@ function FakeGame.newClient(o)
   end
   env.FantasyForceDB = o.db
   env.FantasyForceCharDB = o.charDB
+
+  -- Flight paths. o.taxi, a flight master's map: { map = its uiMapID, size = { w, h } (its yards), nodes = { { name, x,
+  -- y (0..1 on the map), type ("CURRENT", "REACHABLE", "DISTANT", "NONE") } }, routes = { [slot] = { slot, slot ... } }
+  -- (the nodes a flight to slot passes, from the current one) }. FakeGame.openTaxi opens it (TAXIMAP_OPENED); the
+  -- game's own button calls TakeTaxiNode (FakeGame.takeTaxi), and the flight starts a moment later as the game's does
+  -- (the map closes, control goes, UnitOnTaxi); FakeGame.land ends it. The map's reads give nothing once it's closed.
+  -- o.onTaxi: on a flight path as the client loads (a /reload mid-flight).
+  client.onTaxi = o.onTaxi and true or false
+  local function taxiMap() return client.taxiOpen and o.taxi or nil end
+  local function taxiNode(i) local t = taxiMap() return t and t.nodes[tonumber(i) or 0] end
+  env.UnitOnTaxi = function(unit) return unit == "player" and client.onTaxi and true or false end
+  env.NumTaxiNodes = function() local t = taxiMap() return t and #t.nodes or 0 end
+  env.TaxiNodeName = function(i) local n = taxiNode(i) return n and n.name or "INVALID" end
+  env.TaxiNodeGetType = function(i) local n = taxiNode(i) return n and n.type or "NONE" end
+  env.TaxiNodePosition = function(i) local n = taxiNode(i) if n then return n.x, n.y end return 0, 0 end
+  env.GetNumRoutes = function(i)
+    local t = taxiMap()
+    local r = t and t.routes and t.routes[i]
+    return r and #r - 1 or 0
+  end
+  env.TaxiGetNodeSlot = function(i, hop, isSource)
+    local t = taxiMap()
+    local r = t and t.routes and t.routes[i]
+    return r and r[isSource and hop or hop + 1] or 0
+  end
+  env.GetTaxiMapID = function() local t = taxiMap() return t and t.map or nil end
+  env.C_Map = { GetMapWorldSize = function(id)
+    if o.taxi and o.taxi.size and id == o.taxi.map then return o.taxi.size[1], o.taxi.size[2] end
+    return 0, 0
+  end }
+  env.TakeTaxiNode = function(i)
+    local n = taxiNode(i)
+    if n and n.type == "REACHABLE" then client.taxiTaken = i end
+  end
 
   -- chat filters, unit tooltips, the chat box and the mail window
   client.filters = {}
@@ -3836,6 +3871,37 @@ function FakeGame.typeInChat(client, text, chatType, target)
 end
 
 -- Runs OnUpdate scripts on shown frames.
+-- The flight master's map opens (client.opts.taxi).
+function FakeGame.openTaxi(client)
+  client.taxiOpen = true
+  client.fire("TAXIMAP_OPENED", 1)
+end
+
+-- A node of the open map clicked, as the game's own button does (TakeTaxiNode, through any hook on it). Taken: the map
+-- closes and control goes; on the taxi at once, or lag seconds later (UnitOnTaxi lagging the event, as it may). The
+-- slot taken, or nil.
+function FakeGame.takeTaxi(client, slot, lag)
+  client.taxiTaken = nil
+  client.env.TakeTaxiNode(slot)
+  local taken = client.taxiTaken
+  if not taken then return nil end
+  client.taxiOpen = false
+  client.fire("TAXIMAP_CLOSED")
+  if lag and lag > 0 then
+    client.opts.after(lag, function() client.onTaxi = true end)
+  else
+    client.onTaxi = true
+  end
+  client.fire("PLAYER_CONTROL_LOST")
+  return taken
+end
+
+-- The flight lands: off the taxi, control back.
+function FakeGame.land(client)
+  client.onTaxi = false
+  client.fire("PLAYER_CONTROL_GAINED")
+end
+
 function FakeGame.update(client, elapsed)
   local any = false
   for f, fn in pairs(client.updaters) do

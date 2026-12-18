@@ -470,12 +470,18 @@ function wheel.cursor()
   return num(x, 0) / s, num(y, 0) / s
 end
 
--- What the wheel holds: the character's situations (those that only speak in one Talk slice first, unless the
--- character turned that off: RpPieTalk.lua) and, on the pie (opened at the mouse), their equipment sets after every
--- one (RpPieSets.lua). The pie's rings (RpPieRing.lua) read the same list.
+-- What the wheel holds: the character's situations, Flight first while on a flight path (RpFlight.lua), those that
+-- only speak in one Talk slice first (unless the character turned that off: RpPieTalk.lua) and, on the pie (opened at
+-- the mouse), their equipment sets after every one (RpPieSets.lua). The pie's rings (RpPieRing.lua) read the same list.
 function wheel.items(pie)
   local list = {}
   for i, s in ipairs(rp.list()) do list[i] = s end
+  -- on a flight path, Flight first (RpFlight.lua): it only speaks, so it goes in Talk
+  local flight = ns.rpFlight
+  if flight then
+    local ok, sit = pcall(flight.situation)
+    if ok and type(sit) == "table" then table.insert(list, 1, sit) end
+  end
   local talk = ns.rpPieTalk
   if talk then
     local ok, folded = pcall(talk.fold, list)
@@ -823,8 +829,10 @@ function wheel.tickTip(dt)
   if wheel.restClock(b.sit) ~= wheel.tipClock or rp.castNote(b.sit) ~= wheel.tipNote then wheel.tip(b) end
 end
 
--- A rest's clock for s's tooltip ("3:12"), while its line rests (rp.restLeft); nil when it doesn't.
+-- The clock in s's tooltip, drawn again as it changes (wheel.tickTip): its own when it has one (Flight's, how long till
+-- you land: RpFlight.lua), else a rest's ("3:12") while its line rests (rp.restLeft); nil when it has none.
 function wheel.restClock(s)
+  if type(s) == "table" and type(s.clock) == "function" then return s.clock(s) end
   local left = type(s) == "table" and rp.restLeft(s) or 0
   return left > 0 and R.restClock(left) or nil
 end
@@ -835,13 +843,17 @@ function wheel.tipLines(tt, s)
   wheel.tipClock, wheel.tipNote = nil, nil
   if s.tip then return s.tip(tt, s) end -- a slice of its own (the pie's Sets)
   try(tt.SetText, tt, s.label)
-  if s.lines and s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
+  -- what it's about now in plain words, in place of its first line (Flight's: where to and how long, RpFlight.lua)
+  local about = type(s.about) == "function" and s.about(s) or nil
+  if type(about) == "table" then
+    for _, l in ipairs(about) do try(tt.AddLine, tt, l[1], l[2] or 1, l[3] or 1, l[4] or 1, true) end
+  elseif s.lines and s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
   local cast = rp.castNote(s)
   wheel.tipNote = cast
   if cast then try(tt.AddLine, tt, cast, 0.5, 0.85, 1, true) end
   local clock = wheel.restClock(s)
   wheel.tipClock = clock
-  if clock then try(tt.AddLine, tt, "Line rests " .. clock .. ". Ctrl: say it now.", 0.7, 0.7, 0.7, true) end
+  if clock and not s.clock then try(tt.AddLine, tt, "Line rests " .. clock .. ". Ctrl: say it now.", 0.7, 0.7, 0.7, true) end
   if s.flyout then
     try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "
       .. "Right-click: pick a line.", 1, 0.82, 0, true)

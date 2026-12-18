@@ -63,6 +63,16 @@ function rp.list()
   return R.situations(initDB(), rp.who())
 end
 
+-- A situation by its word (R.find's, in your set), else Flight as it is now while you're on a flight path
+-- (RpFlight.lua). Nil and why not.
+function rp.find(word)
+  local sit = R.find(rp.list(), word)
+  if sit then return sit end
+  local flight = ns.rpFlight
+  if flight then return flight.find(word) end
+  return nil
+end
+
 -- Why a send didn't go, in one line.
 function rp.whyNot(why)
   why = str(why)
@@ -157,8 +167,8 @@ function rp.send(key, n, shift, alt, cast)
   local who = rp.who()
   local list = rp.list()
   if #list == 0 then return "no RP lines here yet: /rp edit to write your own." end
-  local sit = R.find(list, key)
-  if not sit then return "there's no /rp " .. str(key) .. ": /rp list shows them." end
+  local sit, why = rp.find(key)
+  if not sit then return why or ("there's no /rp " .. str(key) .. ": /rp list shows them.") end
   if cast == "macro" then cast = rp.casts(sit) end
   if cast and not n and rp.restLeft(sit) > 0 and not rp.force() then return nil end
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end

@@ -87,22 +87,32 @@ function V.raceOf(raceFile, raceName)
   return V.WORDS[accent] and accent or "plain"
 end
 
+-- A line's {tokens} put in: each token's word from words (a table, or a function of the token's name in lower case),
+-- a capital token ({Spirits}) starting its word with one; a token with no word stays as written. The one filler for a
+-- race's words, a mail's (RpLines.mailNote) and a flight's (RpFlight.lua).
+function V.put(text, words)
+  return (tostring(text or ""):gsub("{(%a+)}", function(token)
+    local key = strlower(token)
+    local w
+    if type(words) == "function" then w = words(key) elseif type(words) == "table" then w = words[key] end
+    if type(w) ~= "string" then return nil end
+    if strfind(strsub(token, 1, 1), "%u") then w = strupper(strsub(w, 1, 1)) .. strsub(w, 2) end
+    return w
+  end))
+end
+
 -- A line's tokens in a race's words. {Token} (a capital) starts its word with one. raceName: a plain race's own name
 -- for {race} ("Night Elf": night elf). An unknown token stays as written.
 function V.fill(text, race, raceName)
   if not V.WORDS[race] then race = "plain" end
   local words = V.WORDS[race]
-  return (tostring(text or ""):gsub("{(%a+)}", function(token)
-    local key = strlower(token)
-    local w = words[key]
+  return V.put(text, function(key)
     if key == "race" and race == "plain" and type(raceName) == "string" then
       local own = strlower(raceName):gsub("^%s+", ""):gsub("%s+$", "")
-      if own ~= "" then w = own end
+      if own ~= "" then return own end
     end
-    if not w then return nil end
-    if strfind(strsub(token, 1, 1), "%u") then w = strupper(strsub(w, 1, 1)) .. strsub(w, 2) end
-    return w
-  end))
+    return words[key]
+  end)
 end
 
 -- ------------------------------------------------------------ situations --
@@ -209,6 +219,12 @@ local function classSituation(s, lines, who)
   return sit
 end
 
+-- A shared situation's lines (V.LINES[voice][key]) made for who: its voice's, else its near voice's, else the default
+-- voice's, with its race flair. What the sets hold, and Flight's (RpFlight.lua), which no set holds.
+function V.lines(key, who)
+  return withRace(made(sharedLines(key, who.voice), who), "SHARED", key, who)
+end
+
 -- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
 -- class's others after Thanks. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
@@ -228,8 +244,7 @@ function V.build(who)
   local out = {}
   for _, sit in ipairs(first) do out[#out + 1] = sit end
   for _, s in ipairs(V.SITUATIONS) do
-    local sit = { key = s[1], label = s[2], icon = R and R.ICONS and R.ICONS[s[1]],
-      lines = withRace(made(sharedLines(s[1], who.voice), who), "SHARED", s[1], who) }
+    local sit = { key = s[1], label = s[2], icon = R and R.ICONS and R.ICONS[s[1]], lines = V.lines(s[1], who) }
     if #sit.lines > 0 then out[#out + 1] = sit end
     if s[1] == V.CLASS_AFTER then
       for _, r in ipairs(rest) do out[#out + 1] = r end

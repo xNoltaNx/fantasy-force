@@ -1516,3 +1516,98 @@ V.MAIL.spiritual = {
     },
   },
 }
+
+-- =============================================================== flight ==
+-- V.LINES[voice].flight: Flight's lines (RpFlight.lua), said on a flight path; no set holds them. Plain words, as
+-- above, with the race's {tokens} and the flight's own, put in as it's said: {dest} (where you're going: "Crossroads"),
+-- {flown} (how long you've flown: "under a minute", "a minute and a half", "two minutes") and {left} (how long till
+-- you land: "about two minutes", "under a minute"). A line says all that's known and nothing that isn't, so each
+-- voice has three kinds: {dest}, {flown} and {left} (the usual); {dest} and {flown} (no time known for that route);
+-- {flown} alone (where to isn't known: a quest's ride). {Flown} and {Left} begin a sentence; {left} reads after "in"
+-- or before "more" or "to"; {flown} before "in the air", "up" or "so far", never after "after" or "for".
+
+V.LINES.honorable.flight = {
+  { "say", "{Flown} in the air, {pal}. {Dest} in {left}, and I will be ready when we land." },
+  { "emote", "sits tall in the saddle, eyes on the horizon. \"{Flown} aloft. {Dest} in {left}.\"" },
+  { "say", "We have flown {flown}. {Dest} lies {left} ahead. Hold steady." },
+  { "say", "{Left} to {dest}, {pal}. {Flown} behind us, and not a moment wasted." },
+  { "say", "May {spirits} keep the wind kind. {Flown} up, {dest} in {left}." },
+  { "say", "{Flown} in the air, bound for {dest}. We arrive when we arrive, and with honor." },
+  { "emote", "rests a hand on the mount's neck. \"{Flown} aloft. {Dest} waits for us.\"" },
+  { "say", "{Flown} in the air, {pal}. I am ready for wherever we land." },
+  { "emote", "keeps a steady watch over the land below. \"{Flown} aloft, and all is well.\"" },
+}
+
+V.LINES.boisterous.flight = {
+  { "say", "Ha! {Flown} in the air and I have not fallen off once! {Dest} in {left}!" },
+  { "say", "{Flown} up and {dest} in {left}, {pal}! Somebody tell them to start the feast!" },
+  { "emote", "whoops into the wind, arms flung wide. \"{Flown} up! {Left} to {dest}! Faster, beast!\"" },
+  { "say", "{Flown} of the finest view in the world! {Dest} in {left}, and I want a drink waiting!" },
+  { "say", "Ha ha! {Left} to {dest}, {pal}! {Flown} up and I could fly this thing faster myself!" },
+  { "say", "{Flown} in the air and loving every moment! {Dest}, here I come!" },
+  { "emote", "bellows a song into the wind. \"{Flown} up, bound for {dest}! Sing with me!\"" },
+  { "say", "{Flown} in the air! Wherever we land, they had better be ready for me!" },
+  { "emote", "laughs out loud at the clouds rushing by. \"{Flown} up and I want more!\"" },
+}
+
+V.LINES.mystic.flight = {
+  { "say", "{Flown} upon the winds. The clouds whisper that {dest} is {left} away." },
+  { "emote", "gazes into the passing clouds as if reading them. \"{Flown} aloft. {Dest} in {left}. So it is written.\"" },
+  { "say", "I foresaw this road, {pal}. {Flown} flown, and {dest} in {left}." },
+  { "say", "The stars mark our way. {Left} to {dest}, {flown} behind us." },
+  { "say", "{Flown} in the air. {Dest} stirs in my sight, {left} ahead." },
+  { "say", "{Flown} upon the winds. {Dest} waits beyond the clouds, as the threads foretold." },
+  { "emote", "traces a slow sign against the wind. \"{Flown} aloft. {Dest} draws near.\"" },
+  { "say", "{Flown} upon the winds. Where they carry us is a secret they keep." },
+  { "emote", "closes the eyes and listens to the wind. \"{Flown} aloft. The way is hidden, but sure.\"" },
+}
+
+V.LINES.spiritual.flight = {
+  { "say", "{Flown} in the air, carried by the grace of {spirits}. {Dest} in {left}, praise be." },
+  { "emote", "lifts an open hand to the passing sky. \"{Flown} aloft, {pal}. {Dest} in {left}. Blessings on the wind.\"" },
+  { "say", "Praise for safe skies. {Left} to {dest}, and {flown} already behind us." },
+  { "say", "{Dest} in {left}. {Flown} of blessed sky so far, and I am grateful for each moment." },
+  { "say", "May {spirits} keep this beast's wings strong. {Flown} up, {dest} in {left}." },
+  { "say", "{Flown} in the air, bound for {dest}. {Spirits} will set us down gently." },
+  { "emote", "murmurs a prayer of thanks for the steady wind. \"{Flown} aloft, bound for {dest}. Praise be.\"" },
+  { "say", "{Flown} in the air, held up by {spirits}. Blessed be the sky." },
+  { "emote", "bows the head in a short prayer for safe skies. \"{Flown} aloft. We are in caring hands.\"" },
+}
+
+V.LINES.cunning.flight = {
+  { "say", "{Flown} in the air. {Dest} in {left}. I paid for this view, so I am enjoying every moment of it." },
+  { "say", "{Flown} up, {left} to {dest}. Wager you a gold piece we land early." },
+  { "emote", "leans back in the saddle with a sly smile. \"{Flown} up. {Dest} in {left}. Plenty of time to plan.\"" },
+  { "say", "{Dest} in {left}, {pal}. {Flown} up here, and not one creditor can reach me." },
+  { "say", "{Flown} in the air. {Left} to {dest}, and nobody down there knows I am coming." },
+  { "say", "{Flown} in the air, bound for {dest}. When we get there, let me do the talking." },
+  { "emote", "counts the coins in a pouch while the land rolls by. \"{Flown} up. {Dest}, and business.\"" },
+  { "say", "{Flown} in the air. Where to? That is my business, {pal}." },
+  { "emote", "taps the nose and winks at the passing clouds. \"{Flown} up, and nobody the wiser.\"" },
+}
+
+V.LINES.grim.flight = {
+  { "say", "{Flown} in the air. {Dest} in {left}." },
+  { "say", "{Flown} up. {Left} to {dest}, if the beast holds." },
+  { "emote", "watches the ground slide past below. \"{Flown} gone. {Dest} in {left}.\"" },
+  { "say", "{Dest} in {left}. {Flown} of nothing but wind so far." },
+  { "say", "{Flown} on this beast. {Dest} in {left}. Then back to work." },
+  { "say", "{Flown} on this beast. A portal would have been quicker. {Dest} in {left}.", nil, "mage" },
+  { "say", "{Flown} in the air. {Dest} when we get there." },
+  { "emote", "grips the saddle and says nothing for a while. \"{Flown} up. {Dest}, eventually.\"" },
+  { "say", "{Flown} in the air. The ground has not missed me yet." },
+  { "emote", "glances down at the long drop. \"{Flown} up. Fine.\"" },
+}
+
+V.LINES.jovial.flight = {
+  { "say", "Hold your mugs, {pal}! {Flown} up already, and {dest} in {left}!" },
+  { "say", "{Flown} in the air and the view is wonderful! {Dest} in {left}, {pal}!" },
+  { "emote", "waves down at the tiny folk on the road below. \"{Flown} up! {Left} to {dest}!\"" },
+  { "say", "{Dest} in {left}! {Flown} of sky so far, and not one bird has hit me yet!" },
+  { "say", "Wheee! {Flown} up, {pal}, and {left} to {dest}. Who brought the snacks?" },
+  { "say", "{Flown} up! I could have made a portal, but where is the fun in that? {Dest} in {left}!", nil, "mage" },
+  { "say", "{Flown} in the air, bound for {dest}! What a ride, {pal}!" },
+  { "emote", "grins into the wind, {feature} showing. \"{Flown} up, {dest} ahead!\"" },
+  { "say", "{Flown} in the air and loving it! Wherever we land, I will be smiling." },
+  { "emote", "laughs as the wind tugs at everything loose. \"{Flown} up! Hold on to your hat, {pal}!\"" },
+}
