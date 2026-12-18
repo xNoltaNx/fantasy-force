@@ -604,3 +604,161 @@ do
   check(who == "W1" and got.cast.spell == "Greater Blessing of Kings",
     "three warriors need it, across two groups: Greater Blessing of Kings on one: " .. tostring(got.cast and got.cast.spell))
 end
+
+-- ------------------------------------------ silent when out of range or uncheckable --
+-- IsSpellInRange returning numeric 0 (Classic style) or nil with UnitInRange (false, false) or (false, true) must
+-- treat the unit as out of reach: no cast and no RP line spoken in chat. When IsSpellInRange takes a spell ID but
+-- returns nil for a spell name, the spell ID fallback still checks range.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST", far = true } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  Z.env.C_Spell.IsSpellInRange = function() return 0 end
+  local who, got = buffed(Z, "intellect")
+  check(not who and not got.cast and not got.said,
+    "IsSpellInRange 0 (numeric false) on pie flick: no cast, no RP line: who=" .. tostring(who) .. " said=" .. tostring(got.said))
+  check(printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1), "local why line only")
+
+  openWheel(Z)
+  who, got = clicked(Z, "intellect")
+  check(not who and not got.cast and not got.said,
+    "IsSpellInRange 0 on wheel click: no cast, no RP line")
+  Z.ns.rpWheel.close(true)
+  tick(Z, 0.3)
+
+  Z.env.C_Spell.IsSpellInRange = function() return nil end
+  Z.env.UnitInRange = function() return false, false end
+  who, got = buffed(Z, "intellect")
+  check(not who and not got.cast and not got.said,
+    "IsSpellInRange nil + UnitInRange (false, false) on pie flick: no cast, no RP line: who=" .. tostring(who) .. " said=" .. tostring(got.said))
+  check(printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1), "local why line only")
+
+  Z.env.UnitInRange = function() return false, true end
+  who, got = buffed(Z, "intellect")
+  check(not who and not got.cast and not got.said,
+    "IsSpellInRange nil + UnitInRange (false, true): no cast, no RP line")
+
+  -- non-party friendly target with IsSpellInRange nil + UnitInRange (false, false): not assumed in range
+  Z.env.UnitInRange = function() return false, false end
+  Z.targetName, Z.targetClass, Z.targetFar = "Wanderer", "PRIEST", true
+  who, got = buffed(Z, "intellect")
+  check(not who and not got.cast and not got.said,
+    "non-party target uncheckable: no cast, no RP line: who=" .. tostring(who))
+  Z.targetName, Z.targetClass, Z.targetFar = nil, nil, nil
+
+  -- spellID fallback when C_Spell.IsSpellInRange rejects spell name string (returns nil) but answers numeric spellID
+  group.members[1].far = nil
+  Z.env.C_Spell.IsSpellInRange = function(id, unit)
+    if type(id) ~= "number" then return nil end
+    local m = Z.unit(unit)
+    return m and not m.far
+  end
+  who, got = buffed(Z, "intellect")
+  check(who == "Sylvi" and got.cast and got.said, "spellID fallback finds Sylvi in range: " .. tostring(who))
+end
+
+-- ----------------------------------- silent on GCD, casting, or blocked cast --
+-- Across wheel click, pie flick, ring flick and ring click: when the buff is on GCD / player is casting
+-- (pick.ready == false), or the game rejects the cast for any reason (OOR beyond spell range, OOM, stronger buff:
+-- UNIT_SPELLCAST_SENT never fires), NO RP line goes to chat (SendChatMessage not called). Non-smart friendly buffs
+-- (Blessing of Protection) and self-buffs stay silent when their cast is rejected too; everyone already buffed (solo,
+-- party, group buff like Arcane Brilliance) stays silent across every entry point.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Garrosh", class = "WARRIOR" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+
+  -- 1. On GCD: pie flick and wheel click speak nothing
+  local busy = true
+  Z.env.C_Spell.GetSpellCooldown = function()
+    return { startTime = busy and now or 0, duration = busy and 1.5 or 0, isEnabled = true }
+  end
+  local _, got = buffed(Z, "intellect")
+  check(not got.said, "on GCD, pie flick: no RP line spoken")
+  openWheel(Z)
+  _, got = clicked(Z, "intellect")
+  check(not got.said, "on GCD, wheel click: no RP line spoken")
+  Z.ns.rpWheel.close(true)
+  tick(Z, 0.3)
+  busy = false
+
+  -- 2. Mid-cast (UnitCastingInfo): pie flick speaks nothing
+  Z.env.UnitCastingInfo = function() return "Frostbolt" end
+  _, got = buffed(Z, "intellect")
+  check(not got.said, "mid-cast, pie flick: no RP line spoken")
+  Z.env.UnitCastingInfo = nil
+
+  -- 3. Game rejects cast (UNIT_SPELLCAST_SENT never fires: e.g. 35 yd target with 40 yd UnitInRange, OOM, stronger buff)
+  Z.castBlocked = true
+  _, got = buffed(Z, "intellect")
+  check(not got.said, "blocked cast, pie flick: no RP line spoken")
+  run(6)
+  openWheel(Z)
+  _, got = clicked(Z, "intellect")
+  check(not got.said, "blocked cast, wheel click: no RP line spoken")
+  Z.ns.rpWheel.close(true)
+  tick(Z, 0.3)
+  Z.castBlocked = false
+  run(6)
+
+  -- 4. Ring flick and ring click: silent on GCD, blocked cast, OOR, and everyone already buffed
+  local Sun = mk("Sun", "PALADIN", { group = group, auras = { ["Blessing of Wisdom"] = 1500 } })
+  Sun.castBlocked = true
+  _, got = ringed(Sun, "blessings", "wisdom")
+  check(not got.said, "blocked cast, ring flick: no RP line spoken")
+  run(6)
+  openWheel(Sun)
+  press(Sun, sliceFor(Sun, "blessings"))
+  tick(Sun, 0.4)
+  _, got = clicked(Sun, "wisdom")
+  check(not got.said, "blocked cast, ring click: no RP line spoken")
+  Sun.ns.rpWheel.close(true)
+  tick(Sun, 0.3)
+  Sun.castBlocked = false
+  run(6)
+
+  -- non-smart friendly buff (Blessing of Protection) on out-of-range target: cast rejected, no RP line
+  group.members[1].far = true
+  Sun.targetName = "Sylvi"
+  _, got = ringed(Sun, "blessings", "protection")
+  check(not got.cast and not got.said, "non-smart buff on OOR target (ring flick): no cast, no RP line")
+  openWheel(Sun)
+  press(Sun, sliceFor(Sun, "blessings"))
+  tick(Sun, 0.4)
+  _, got = clicked(Sun, "protection")
+  check(not got.cast and not got.said, "non-smart buff on OOR target (ring click): no cast, no RP line")
+  Sun.ns.rpWheel.close(true)
+  tick(Sun, 0.3)
+  Sun.targetName = nil
+  group.members[1].far = nil
+
+  -- everyone already has buff (solo + party + Arcane Brilliance): wheel click, pie flick, ring flick, ring click all silent
+  local Solo = mk("Solomage", "MAGE", { known = MAGE, auras = { ["Arcane Brilliance"] = 3000 } })
+  _, got = buffed(Solo, "intellect")
+  check(not got.cast and not got.said, "solo with Arcane Brilliance, pie flick: no cast, no RP line")
+  openWheel(Solo)
+  _, got = clicked(Solo, "intellect")
+  check(not got.cast and not got.said, "solo with Arcane Brilliance, wheel click: no cast, no RP line")
+  Solo.ns.rpWheel.close(true)
+  tick(Solo, 0.3)
+
+  group.members[1].auras = { ["Blessing of Wisdom"] = 1500 }
+  _, got = ringed(Sun, "blessings", "wisdom")
+  check(not got.cast and not got.said, "everyone buffed, ring flick: no cast, no RP line")
+  openWheel(Sun)
+  press(Sun, sliceFor(Sun, "blessings"))
+  tick(Sun, 0.4)
+  _, got = clicked(Sun, "wisdom")
+  check(not got.cast and not got.said, "everyone buffed, ring click: no cast, no RP line")
+  Sun.ns.rpWheel.close(true)
+  tick(Sun, 0.3)
+
+  -- self-buff (Mage Armor) or editor-assigned buff (Slow Fall) whose cast is blocked by the game: stays silent
+  local E = mk("Ed", "MAGE", { known = { ["Mage Armor"] = true, ["Slow Fall"] = true, ["Conjure Water"] = true } })
+  E.ns.RpLines.setAction(E.db(), E.ns.rp.who(), "hello", "Mage Armor")
+  E.ns.rp.changed()
+  E.castBlocked = true
+  _, got = buffed(E, "hello")
+  check(not got.cast and not got.said, "self-buff Mage Armor blocked: no RP line")
+  E.castBlocked = false
+  _, got = buffed(E, "hello")
+  check(got.cast and got.cast.spell == "Mage Armor" and got.said, "self-buff Mage Armor sent: speaks")
+end

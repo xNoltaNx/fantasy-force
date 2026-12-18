@@ -169,9 +169,11 @@ function A.preClick(o, mouse)
   local s = b and (b.opt or b.sit)
   if mouse == "RightButton" or not s or inCombat() then return end
   local text, pick = A.castNow(s)
-  if not pick then return end
-  o.pick = pick
-  A.setCast(o, text)
+  if pick then
+    o.pick = pick
+    A.setCast(o, text)
+  end
+  if o.castText ~= nil and ns.rpBuffs then ns.rpBuffs.watchStart() end
 end
 
 -- o laid over button b where b is now, as large as b takes the mouse (its hit area, 4 past each edge) (out of combat).
@@ -190,13 +192,16 @@ end
 
 -- After the spell: the line (PostClick, the same click), resting a while after it went (rp.send's cast). The button's
 -- own click: a slice's, or a ring's spell's. A buff nobody needed (A.preClick): nothing went, one line on why, the
--- wheel open to try another.
+-- wheel open to try another. A buff whose cast didn't send (out of range, GCD, blocked): silent.
 function A.clicked(o, mouse)
+  local sent = ns.rpBuffs and ns.rpBuffs.watchStop() or false
   local b, pick = o.visual, o.pick
   o.pick = nil
   if not b then return end
   if pick and pick.why and mouse ~= "RightButton" then return print_(pick.why) end
   local cast = mouse ~= "RightButton" and o.castText ~= nil
+  local s = b.opt or b.sit
+  if cast and ns.rpBuffs and ns.rpBuffs.isBuff(s, pick) and not ns.rpBuffs.castConfirmed(pick, sent) then return end
   -- a line naming its target names the one the buff went on (RpChat's rp.targetFor)
   rp.castOn = cast and pick or nil
   local ok, err = pcall(b.opt and A.optionClick or wheel.click, b, mouse, cast)

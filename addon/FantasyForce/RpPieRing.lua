@@ -580,13 +580,13 @@ end
 -- line, a set's talents and look), then the pie closes. The line goes first: on the controller interface (always in
 -- Forever) closing the pie changes our Escape binding, and the game then blocks a /say sent after it in the same key
 -- (the Director, build 14: a portal's line, "the game blocked that line (UNKNOWN())"; the picker had the same, 17 Dec).
-function G.released()
+function G.released(sent)
   local b = P.button
   local r = b and tonumber(b:GetAttribute("ff-ring"))
   local j = b and tonumber(b:GetAttribute("ff-picked"))
   local ring = r and G.armed[r]
   local item = ring and j and j > 0 and ring.items[j] or nil
-  if item then pcall(ring.kind.released, item) end
+  if item then pcall(ring.kind.released, item, sent) end
   wheel.close()
 end
 
@@ -1017,16 +1017,19 @@ G.FLYOUT = G.kind({
   -- the key let go on it: its cast ran in that same click; its line now (resting a while after it went, each spell
   -- keeping its own rest: rp.send), or why not. A long buff nobody needed (G.preRelease): nothing went, one line on
   -- why; else the one it went on counts as tried (RpBuffs.lua).
-  released = function(item)
+  released = function(item, sent)
     if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
     local pick = item.pick
     item.pick = nil
     if pick and pick.why then return print_(pick.why) end
     if pick then ns.rpBuffs.tried(pick) end
+    local cast = (pick and pick.line or item.macro) ~= nil
+    if cast and ns.rpBuffs and ns.rpBuffs.isBuff(item.opt, pick)
+      and not ns.rpBuffs.castConfirmed(pick, sent) then return end
     -- a line naming its target names the one it went on (rp.targetFor)
     local was = rp.castOn
     rp.castOn = pick
-    local said = rp.send(item.opt.key, nil, rp.shift(), rp.alt(), (pick and pick.line or item.macro) ~= nil)
+    local said = rp.send(item.opt.key, nil, rp.shift(), rp.alt(), cast)
     rp.castOn = was
     if said then print_(said) end
   end,

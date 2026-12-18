@@ -3594,13 +3594,35 @@ function FakeGame.secureClick(client, f, button, down, byKey)
   end
 end
 
--- A cast: recorded in client.casts { spell, unit } when the character knows the spell; false when not. opts.onCast
--- (spell, unit), when given: what the cast does (a test's buff landing on its member).
+-- A cast: recorded in client.casts { spell, unit } when the character knows the spell and the game lets it go; false
+-- when unknown, blocked (client.castBlocked) or aimed at an out-of-range unit (m.far). Fires UNIT_SPELLCAST_SENT
+-- synchronously for "player" (before PostClick, as the game does) unless the player is casting/channeling or the
+-- spell is on cooldown. opts.onCast(spell, unit), when given: what the cast does (a test's buff landing).
 function FakeGame.cast(client, spell, unit)
-  if not client.env.GetSpellInfo(spell) then return false end
+  if not client.env.GetSpellInfo(spell) or client.castBlocked then return false end
+  local m = unit and unit ~= "player" and client.unit(unit) or nil
+  if m and m.far then return false end
   client.casts = client.casts or {}
   client.casts[#client.casts + 1] = { spell = spell, unit = unit }
-  if client.opts.onCast then client.opts.onCast(spell, unit) end
+  local env = client.env
+  local busy = (type(env.UnitCastingInfo) == "function" and env.UnitCastingInfo("player") ~= nil)
+    or (type(env.UnitChannelInfo) == "function" and env.UnitChannelInfo("player") ~= nil)
+  if not busy then
+    local start, dur
+    if type(env.C_Spell) == "table" and type(env.C_Spell.GetSpellCooldown) == "function" then
+      local cd = env.C_Spell.GetSpellCooldown(spell)
+      if type(cd) == "table" then start, dur = cd.startTime, cd.duration end
+    elseif type(env.GetSpellCooldown) == "function" then
+      start, dur = env.GetSpellCooldown(spell)
+    end
+    local t = tonumber(env.GetTime and env.GetTime() or 0) or 0
+    if (tonumber(start) or 0) > 0 and (tonumber(dur) or 0) > 0 and start + dur > t then busy = true end
+  end
+  if not busy then
+    local target = unit and env.UnitName(unit) or ""
+    client.fire("UNIT_SPELLCAST_SENT", "player", target, "Cast-" .. #client.casts, 1)
+    if client.opts.onCast then client.opts.onCast(spell, unit) end
+  end
   return true
 end
 
