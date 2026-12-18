@@ -162,7 +162,19 @@ One press says an in-character line for a situation, in your character's own voi
 - **When it can't:** a press always says something: the line, or one short line on why not (no such situation or line, no lines yet, a line naming your target with nobody targeted, the game blocking the send). Lines go in a fight too: fight lines are for fights.
 - **The editor** (`/rp edit`, or right-click the icon): it edits your voice's lines. Situations on the left, with New situation, Restore built-in and Voice under them. On the right: the picked situation's name, its command, To action bar, its picture, what it casts (Casts: one of your class's spells, or nothing; a fly-out names its spells), and its lines; under them a form for one line: Say or Emote, an animation (blank for none), the text; Save, Delete, New line. Click the picture to pick another from 32 of the game's icons. New situation adds one of your own (its command is the first word of its name, kept when you rename it, so macros keep working; its picture is one no other situation has); the red X deletes one (it asks first). Restore built-in puts the shipped lines and pictures back (it asks first; so does `/rp restore`, or type it twice). A line that can't be kept says why (empty, longer than chat takes, an animation the game doesn't have, there already).
 - **As written:** RP lines go out exactly as written, never through your accent (they're in voice already), straight from the click, key or macro: the game lets an addon `/say` outside instances only from one. Never through the game's chat box.
-- **Mail in your voice:** once you've kept a voice, the mails the Tithe sends you write (`ns.RpLines.mailNote(ctx)`) are in it: a subject of a few words and a body of one to three lines, made for your race at your accent's strength, with the item, how many and their first name put in ("Vexa, / Da loa put 5 Peacebloom in my path today, and my heart said it was meant for ya. / Receive it with a blessing."). Each voice has its own for an ask answered, a gift and a tithe for the guild, a few naming their craft, class or race when it's known. Never the same line twice running to one person. Before a voice is kept, the Tithe's plain note goes. The lines are `V.MAIL` in `RpVoiceLines.lua`.
+- **Mail in your voice:** once you've kept a voice, the mails the Tithe sends you write (`ns.RpLines.mailNote(ctx)`) are in it: a subject of a few words, and a short letter laid out as the game's open mail shows one: a greeting with their first name, a blank line, a body of one to three lines, a blank line, a farewell, and your character's name under it (the game's own, never accented), all inside the mail's 500 letters. Made for your race at your accent's strength, with the item, how many and their name put in:
+
+  ```
+  Blessings, Vexa,
+
+  Da loa put 5 Peacebloom in my path today, and my heart said it was meant for ya.
+  Receive it with a blessing.
+
+  Walk with da loa,
+  Zuljin
+  ```
+
+  Each voice has its own lines for an ask answered, a gift and a tithe for the guild (a few naming their craft, class or race when it's known), its own greetings (curt for Grim: "Vexa.") and five farewells ("Stay sharp," "Walk with the loa,"). Only the greeting names them. Never the same line, greeting or farewell twice running to one person. Before a voice is kept, the Tithe's plain note goes. The lines are `V.MAIL` in `RpVoiceLines.lua`.
 - **Personal:** your lines are yours, never shared with the guild. Restore built-in puts back your voice's lines. The built-in lines are plain tables, easy to edit: the voices' shared lines in `RpVoiceLines.lua`, each class's set in `RpClasses.lua` (its format is at the top), and race flair in `RpRaceLines.lua`. The race words are in `RpVoices.lua`.
 
 ## Names

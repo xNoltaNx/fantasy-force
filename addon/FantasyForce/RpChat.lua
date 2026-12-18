@@ -34,6 +34,11 @@ function rp.who()
   return R.who({ voice = saved.voice, race = V.raceOf(file, name), strength = c.strength, class = class, raceName = name })
 end
 
+-- Your character's name from the game (what a letter in your voice is signed with).
+function rp.me()
+  return str(try(UnitName, "player"))
+end
+
 -- Your race's name from the game ("Troll", "Human"): a plain race's own word for {race}.
 function rp.raceName()
   local name = try(UnitRace, "player")

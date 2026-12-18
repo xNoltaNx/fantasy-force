@@ -459,19 +459,25 @@ function R.actionFor(sit, rng, target)
 end
 
 -- ------------------------------------------------------------------ mail --
--- The Tithe's mails in your voice: R.mailNote(ctx) gives a subject and a body, nil until you've kept a voice in the
--- wizard (the Tithe's plain note goes then). ctx = { kind = "ask" (what they asked for), "gift" (unasked) or "bank" (a
--- tithe for the guild's stores or raid supplies); item (a name or a link); count; more (how many other items go in
--- the same mail); to (their name); why (the picker's few words, "Alchemist, uses it"), prof ("Alchemy"), toClass
--- ("MAGE"), toRace ("Troll"); pick (the third value of an earlier call: the same lines again, made with this ctx's
--- item and count) }. Tests and previews may pass who (R.who's) and db in place of the kept ones, and rng.
---   A voice's mail lines are RpVoiceLines.lua's V.MAIL[voice][kind] = { subjects, bodies }: plain words, a body's
---   lines split by \n, with the race's {tokens} and the mail's own: {what} ("5 Peacebloom", "an Arcanite Bar", "and 2
---   more" after it), {item} (its name), {to} (their first name), {craft} (theirs, when the why or prof says: "alchemy"),
---   {class} (theirs: "mage"), {kin} (your race's word, when they're your race too). A capital ({What}) starts its word
---   with one. A line naming what isn't known never comes. Each line goes once through your race's accent at your
---   strength, the mail's tokens put in after (the accent never touches braces, so a name is never accented).
---   Lines come from a shuffle bag for each kind and person (R.next): never the same one twice running to them.
+-- The Tithe's mails in your voice: R.mailNote(ctx) gives a subject and a letter (Send Mail's Body), nil until you've
+-- kept a voice in the wizard (the Tithe's plain note goes then). ctx = { kind = "ask" (what they asked for), "gift"
+-- (unasked) or "bank" (a tithe for the guild's stores or raid supplies); item (a name or a link); count; more (how many
+-- other items go in the same mail); to (their name); why (the picker's few words, "Alchemist, uses it"), prof
+-- ("Alchemy"), toClass ("MAGE"), toRace ("Troll"); pick (the third value of an earlier call: the same lines again,
+-- made with this ctx's item and count) }. Tests and previews may pass who (R.who's), db and from (the name it's signed
+-- with) in place of the kept ones and the game's, and rng.
+--   The letter, as the game's open mail shows it (each \n a new line, \n\n a blank one): a greeting with their first
+--   name, a blank line, the body, a blank line, a farewell, and your character's name on the line under it (the game's
+--   own, never accented). Inside Send Mail's 500 letters: the body is one that fits with the rest round it.
+--   A voice's mail lines are RpVoiceLines.lua's V.MAIL[voice][kind] = { subjects, bodies } and V.MAIL[voice].greetings
+--   and .farewells: plain words, a body's lines split by \n, with the race's {tokens} and the mail's own: {what} ("5
+--   Peacebloom", "an Arcanite Bar", "and 2 more" after it), {item} (its name), {to} (their first name: a greeting's, and
+--   a subject's), {craft} (theirs, when the why or prof says: "alchemy"), {class} (theirs: "mage"), {kin} (your race's
+--   word, when they're your race too). A capital ({What}) starts its word with one. A line naming what isn't known never
+--   comes. Each line goes once through your race's accent at your strength, the mail's tokens put in after (the accent
+--   never touches braces, so a name is never accented).
+--   Lines come from a shuffle bag for each kind and person (R.next): never the same one twice running to them; the
+--   greetings and farewells from a bag for each person.
 R.MAIL_SUBJECT, R.MAIL_BODY = 64, 500 -- the letters Send Mail's Subject and Body boxes take
 R.MAIL_KINDS = { "ask", "gift", "bank" }
 -- The crafter a why names, as a letter says their craft.
@@ -555,13 +561,32 @@ local function mailMake(text, who, words, limit)
   return made
 end
 
--- The mail lines of who's voice (else the default voice's) for a kind: { subjects, bodies }, or nil.
+-- The mail lines of who's voice (else the default voice's): V.MAIL[voice], and its lines for a kind ({ subjects,
+-- bodies }), or nil.
 local function mailLines(who, kind)
   local V = voices()
   local all = V and type(V.MAIL) == "table" and V.MAIL or {}
   local mine = all[who.voice] or all[V and V.DEFAULT or "jovial"]
   local lines = type(mine) == "table" and mine[kind] or nil
-  return type(lines) == "table" and lines or nil
+  if type(lines) ~= "table" then return nil end
+  return mine, lines
+end
+
+-- A letter's parts as the game's open mail lays them out: the greeting, a blank line, the body, a blank line, the
+-- farewell with the name under it. A part that's missing (nil or "") is left out with its blank line.
+function R.letter(greeting, body, farewell, from)
+  local close = {}
+  for _, s in ipairs({ farewell or "", from or "" }) do if s ~= "" then close[#close + 1] = s end end
+  local out = {}
+  for _, s in ipairs({ greeting or "", body or "", table.concat(close, "\n") }) do if s ~= "" then out[#out + 1] = s end end
+  return table.concat(out, "\n\n")
+end
+
+-- The name a letter is signed with: ctx.from, else your character's (the game's, through RpChat).
+local function mailFrom(ctx)
+  if type(ctx.from) == "string" then return trim(ctx.from) end
+  local rp = type(ns) == "table" and ns.rp
+  return rp and type(rp.me) == "function" and trim(rp.me()) or ""
 end
 
 -- One of a list's lines made for this mail: the one picked before (id), else the next from its bag. The line, its id.
@@ -589,15 +614,24 @@ function R.mailNote(ctx)
   who = R.who(who)
   db = type(db) == "table" and db or R.mailDB
   local kind = (ctx.kind == "ask" or ctx.kind == "bank") and ctx.kind or "gift"
-  local lines = mailLines(who, kind)
+  local voice, lines = mailLines(who, kind)
   if not lines then return nil end
   local words = mailWords(ctx, who)
   local pick = type(ctx.pick) == "table" and ctx.pick.voice == who.voice and ctx.pick.kind == kind and ctx.pick or {}
-  local bag = "mail:" .. kind .. "@" .. strlower(trim(ctx.to))
+  local person = strlower(trim(ctx.to))
+  local bag = "mail:" .. kind .. "@" .. person
   local subject, sid = mailPick(lines.subjects, "s", who, words, R.MAIL_SUBJECT, db, bag .. ":subject", pick.subject, ctx.rng)
-  local body, bid = mailPick(lines.bodies, "b", who, words, R.MAIL_BODY, db, bag, pick.body, ctx.rng)
+  local greeting, gid = mailPick(voice.greetings, "g", who, words, R.MAIL_SUBJECT, db, "mail:greeting@" .. person,
+    pick.greeting, ctx.rng)
+  local farewell, fid = mailPick(voice.farewells, "f", who, words, R.MAIL_SUBJECT, db, "mail:farewell@" .. person,
+    pick.farewell, ctx.rng)
+  local from = mailFrom(ctx)
+  -- the body: one that fits Send Mail's Body with the greeting, farewell and name round it
+  local room = R.MAIL_BODY - #R.letter(greeting, "", farewell, from) - ((greeting or farewell or from ~= "") and 2 or 0)
+  local body, bid = mailPick(lines.bodies, "b", who, words, room, db, bag, pick.body, ctx.rng)
   if not subject or not body then return nil end
-  return subject, body, { voice = who.voice, kind = kind, subject = sid, body = bid }
+  return subject, R.letter(greeting, body, farewell, from),
+    { voice = who.voice, kind = kind, subject = sid, body = bid, greeting = gid, farewell = fid }
 end
 
 -- How a line reads in chat: Grukka says: Hey, mon.  /  Grukka grins.

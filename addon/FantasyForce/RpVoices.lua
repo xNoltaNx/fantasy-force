@@ -115,7 +115,8 @@ V.CLASS_AFTER = "thanks"
 -- RpVoiceLines.lua: V.LINES[voice][situation or city] = { { "say" or "emote", text, anim, "mage" (mages only) } }.
 V.LINES = {}
 -- RpVoiceLines.lua too: V.MAIL[voice][kind] = { subjects = { text }, bodies = { text } }, the Tithe's mails in each
--- voice (kind "ask", "gift" or "bank"; RpLines.mailNote makes them).
+-- voice (kind "ask", "gift" or "bank"; RpLines.mailNote makes them), and V.MAIL[voice].greetings and .farewells, the
+-- letter round them.
 V.MAIL = {}
 V.LIMIT = 253 -- as RpLines.LIMIT: what chat takes, less the two stars round an emote sent to a group
 
