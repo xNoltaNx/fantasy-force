@@ -230,6 +230,11 @@ Wz.EASE_T, Wz.EASE_SPREAD, Wz.EASE_RISE = 0.45, 0.06, 16
 Wz.LIFT, Wz.LIFT_T = 8, 0.18
 Wz.PICK_T, Wz.FADE_T, Wz.FLASH_T = 0.4, 0.25, 0.45
 Wz.KNOB_T = 0.3
+-- WRITE_T: the voice so far's line written in, left to right, as its quill is heard (the Director, 17 Dec: the note
+-- writing 2.5 times longer); BANNER_T: the result's banner unfurling, its voice's name landing on the choir's bloom.
+-- tools/rp-wizard-cues.mjs reads both: the sounds are laid on them.
+Wz.WRITE_T = 1.1
+Wz.BANNER_T = 0.33
 
 local function ease(p) p = min(1, max(0, p)) return 1 - (1 - p) ^ 3 end
 local function smooth(p) p = min(1, max(0, p)) return p * p * (3 - 2 * p) end

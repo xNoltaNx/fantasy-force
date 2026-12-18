@@ -27,7 +27,8 @@
 // every direction (a book opened on the welcome's painting, pages, a card laid down, a quill, the book shut on its clasp)
 // under one of three musical layers (MUSIC, below): A, Horde drums and wood; B, brass and metal; C, low strings and
 // voices. Each in a stone hall, in stereo, every result carried by a low choir. The welcome lands on its animation's
-// beats, read from RpWizard.lua's WEL (welcomeBeats, below). The recordings: Sonniss (a book, pages, a quill, an anvil),
+// beats, read from RpWizard.lua's WEL (rp-wizard-cues.mjs's wizardBeats, with the cue map). The recordings: Sonniss (a
+// book, pages, a quill, an anvil),
 // Native Instruments (drums, a struck log, a wooden flute, a gourd and shakers; trombones, trumpets, horns, a timpani
 // and a cymbal; the low strings; a choir) and Kenney (CC0: cards, a book shut, a latch).
 //
@@ -56,6 +57,7 @@ import {
   level2, limit2, loudness, lp, lu, lu2, mulberry, readF32, reverb, reverb2, reversed, shape, sideOverMid, soften, st,
   vari, width, writeF32,
 } from './sound-kit.mjs';
+import { QUILL, WIZARD, wizardBeats } from './rp-wizard-cues.mjs';
 
 // The work folder is never in this repo: the Sonniss and Native Instruments licences forbid passing the recordings on, and
 // the repo's own src/ is the guild site.
@@ -284,8 +286,9 @@ const timpani = (file, len) => drum(file, len, 0.32);
 const shake = (file, len, from = 0) => both(read2(file, from, len), (x) => lp(shape(x, 0.001, len * 0.6, len), 6000));
 // a layer into the bus: at `at` s, `rel` dB (lu2, before the cue is levelled as a whole), `p` across the stereo field
 const put = (bus, at, rel, sig, p = 0) => add2(bus, bal(level2(sig, rel), p), at);
-// the result blooms as the portrait lands: it has eased 97% of the way by 0.33 s
-const BLOOM = 0.33;
+// the result blooms as its banner lands unfurled with the voice's name (RpWizard.lua's BANNER_T, 0.33 s: the portrait
+// has eased 97% of the way by then)
+const BLOOM = wizardBeats().bloom;
 
 // The instruments (Native Instruments' samples, only ever inside these designed sounds). Every direction's result:
 // a low choir, men's and mixed voices on "ah" (Maschine 2 Factory Library; named an octave under what they sound),
@@ -335,23 +338,7 @@ const SUS = instrument([['bass-sus-g1.wav', 31.05], ['cello-sus-g1.wav', 43], ['
   ['cello-sus-d2.wav', 49.95], ['cello-sus-g2.wav', 55.05]], { from: 0.3, a: 0.05, hold: 0.55 });
 const BASS = instrument([['bass-sus-g1.wav', 31.05]], { from: 0.3, a: 0.04, hold: 0.55 });
 
-// The welcome's beats, in seconds from its open: where its animation lands (RpWizard.lua's WEL and its seven voices,
-// read here so the two can't drift): the crest's arrival (crestAt + crestT), each voice landing in its slot (facesAt,
-// one each faceSpread, each flipping in over flipT), and the red button coming in (goAt). rp-welcome.test.lua checks the
-// welcome draws each on these times.
-function welcomeBeats() {
-  const addon = join(here, 'addon', 'FantasyForce');
-  const wel = /\nlocal WEL = \{([\s\S]*?)\n\}/.exec(readFileSync(join(addon, 'RpWizard.lua'), 'utf8'));
-  if (!wel) throw new Error('RpWizard.lua has no WEL table');
-  const num = (k) => {
-    const m = new RegExp(`\\b${k} = ([\\d.]+)`).exec(wel[1]);
-    if (!m) throw new Error(`RpWizard.lua's WEL has no ${k}`);
-    return Number(m[1]);
-  };
-  const voices = /\nV\.VOICES = \{([\s\S]*?)\n\}/.exec(readFileSync(join(addon, 'RpVoices.lua'), 'utf8'))[1].match(/\{ key = /g).length;
-  const faces = Array.from({ length: voices }, (_, i) => num('facesAt') + i * num('faceSpread') + num('flipT'));
-  return { crest: num('crestAt') + num('crestT'), faces, go: num('goAt') };
-}
+// The welcome's beats (where its animation lands) are rp-wizard-cues.mjs's wizardBeats, read from RpWizard.lua.
 // where the i-th of n voices sits in the welcome's row, left to right: -0.6 to 0.6 across the stereo field
 const rowPan = (i, n) => -0.6 + (1.2 * i) / Math.max(1, n - 1);
 
@@ -374,13 +361,15 @@ const FOLEY = {
       ['card-place-3.ogg', 0.44, 1], ['card-place-1.ogg', 0.145, -1.5]][take - 1];
     put(bus, 0, 0, both(read2(card, from, 0.3), (x) => lp(hp(shape(vari(x, st(cardSt)), 0.003, 0.1, 0.26), 180), 6000)));
   },
-  // the voice so far, along a question's foot: a quill's two short strokes, as if it were written (its scratch open to
-  // 7 kHz and lifted 3 dB at 4 kHz, nothing under 900 Hz: a thud before, not a pen; 6 dB lifted, it out-shone the picks)
+  // the voice so far, along a question's foot: the pen writing the whole line as it's written in (QUILL's pieces of the
+  // recording, each faded in 6 ms and out 30 ms; its scratch open to 7 kHz and lifted 3 dB at 4 kHz, nothing under
+  // 900 Hz: a thud before, not a pen; 6 dB lifted, it out-shone the picks)
   soFar(bus, take, j) {
-    [[0.065, 0.42], [0.25, 0.68], [0.56, 0.78]][take - 1].forEach((from, i) => {
-      put(bus, 0.13 * i, -3 * i, both(read2('quill.wav', from, 0.2), (x) =>
-        soften(biquad(lp(hp(hp(shape(vari(x, st(j)), 0.008, 0.1, 0.16), 900), 900), 7000), 'peaking', 4000, 0.8, 3), 6)));
-    });
+    for (const [from, to, at] of QUILL[take - 1]) {
+      const len = to - from;
+      put(bus, at, 0, both(read2('quill.wav', from, len + 0.02), (x) =>
+        soften(biquad(lp(hp(hp(shape(vari(x, st(j)), 0.006, len - 0.03, len), 900), 900), 7000), 'peaking', 4000, 0.8, 3), 6)));
+    }
   },
   // Try again: the pages riffled back (the riffle's first burst 45 ms on)
   again(bus) {
@@ -633,28 +622,7 @@ const MUSIC = {
 // the addon's own: the direction --wizard --media writes unless told
 const WIRED = 'c';
 
-// The wizard's cues. Each: file (RpWiz<Cue>, a bag's takes numbered), takes (a bag's; rare: one more, the rare one),
-// spread (a bag take's pitch, either side, in semitones), level (its loudest 200 ms as heard, K-weighted, per speaker:
-// the button's open is -29.5), len (its tail let ring and faded out over its last quarter), hall (the stone hall: its
-// size and how much of it) and top (the low-pass it ends under); music (its music against its foley: gain dB and eq,
-// peaking filters [Hz, Q, dB]), eq (the whole cue's) and tame (its peaks held that many dB down before it's levelled).
-// Levels: the result 4 dB up on the last round, -18, still 2.7 dB under the game's quest complete as heard (-15.3) and
-// 4.2 under its level-up (-13.8); the welcome and Keep 2 up, -24 and -26; the rest as they were: Find my voice as the
-// button's open, -29.5; a pick -31.5; Try again -32; the voice so far barely there, -34.
-// From the critic's pass (17 Dec): a pick's music 5 dB up on its card (the card hid which direction it was) and its
-// card's slap held 4 dB down (its crest was 19-24 dB, the game's own paper 14-18); Keep's music lifted 4 dB at
-// 300-1500 Hz (its middle sat level with the game's music); the result's body lifted 3 dB at 220 Hz and its choir's
-// 550 Hz 2 dB down (its 177-354 Hz octave sat 6-7 dB under the next: hollow).
-const WIZARD = {
-  welcome: { file: 'RpWizWelcome', level: -24, len: 4.6, hall: [0.8, 0.3], top: 8000 },
-  begin: { file: 'RpWizBegin', level: -29.5, len: 1.3, hall: [0.6, 0.22], top: 7000 },
-  pick: { file: 'RpWizPick', takes: 4, rare: true, spread: 0.1, level: -31.5, len: 1.0, hall: [0.5, 0.2], top: 7000,
-    music: { gain: 5 }, tame: 4 },
-  soFar: { file: 'RpWizSoFar', takes: 3, spread: 0.35, level: -34, len: 0.6, hall: [0.45, 0.12], top: 7000 },
-  result: { file: 'RpWizResult', level: -18, len: 4.2, hall: [0.82, 0.32], top: 8000, eq: [[220, 0.9, 3], [550, 1, -2]] },
-  keep: { file: 'RpWizKeep', level: -26, len: 2.2, hall: [0.75, 0.26], top: 7000, music: { eq: [[670, 0.5, 4]] } },
-  again: { file: 'RpWizAgain', level: -32, len: 1.2, hall: [0.6, 0.2], top: 7000 },
-};
+// The wizard's cues (WIZARD: each one's file, takes, level, length, hall and eq) are rp-wizard-cues.mjs's.
 
 // A wizard cue's take in direction `key`: its foley and its music, in the hall (18 ms behind the dry sound, so each hit
 // stays clear), no wider than WIDEST, its low end in the middle (no side under 120 Hz), its tail faded, levelled. A
@@ -671,7 +639,7 @@ function renderCue(name, cue, take, key) {
   FOLEY[name]?.(bus, take, j);
   if (music) {
     const mus = [new Float32Array(n), new Float32Array(n)];
-    name === 'welcome' ? music(mus, welcomeBeats()) : music(mus, take, j);
+    name === 'welcome' ? music(mus, wizardBeats()) : music(mus, take, j);
     add2(bus, cue.music?.eq ? both(mus, (x) => eqs(x, cue.music.eq)) : mus, 0, dB(cue.music?.gain ?? 0));
   }
   const [room, wet] = cue.hall, pre = Math.round(0.018 * R);

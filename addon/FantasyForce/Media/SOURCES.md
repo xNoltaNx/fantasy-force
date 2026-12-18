@@ -120,7 +120,8 @@ script's `WIRED`.
 - `RpWizBegin.ogg`: Find my voice, a page turned and two notes, G then D.
 - `RpWizPick1-5.ogg`: a card picked, laid down with two notes, a different pair each take; the fifth, the rare one,
   adds a colour of its own.
-- `RpWizSoFar1-3.ogg`: the voice so far, a quill's two short strokes (no music).
+- `RpWizSoFar1-3.ogg`: the voice so far, a pen writing the whole line as it's written in (1.1 s, no music): pieces of
+  the one fountain pen recording, played as recorded, never stretched (`tools/rp-wizard-cues.mjs`'s `QUILL`).
 - `RpWizResult.ogg`: the result, the reward: a pickup as the portrait comes, then the low choir's G major chord over the
   direction's big drums and low notes.
 - `RpWizKeep.ogg`: Keep, the book shut on its clasp over a low drum and note (the button's own open plays over it when
@@ -138,8 +139,8 @@ The three musical layers:
   moments), the male choir, an orchestral bass drum and a timpani.
 
 Levels, each file's loudest 200 ms K-weighted, per speaker: the welcome -24, Find my voice -29.5, a card -31.5 (with a
-small spread), the voice so far -34, the result -18 (2.7 dB under the game's quest complete as it's heard, 4.2 under its
-level-up), Keep -26, Try again -32. Each at most 4 dB less wide than it is deep (its side under its middle), the bass
+small spread), the voice so far -34, the result -20.5 (the Director's Note, 17 Dec: "a bit quieter"; 5.2 dB under the
+game's quest complete as it's heard, 6.7 under its level-up), Keep -26, Try again -32. Each at most 4 dB less wide than it is deep (its side under its middle), the bass
 under 120 Hz in the middle.
 
 Recordings only, cut, tuned, layered and levelled by `tools/make-rp-sound.mjs --wizard`, against the button's own levels
