@@ -207,11 +207,21 @@ do
       inner, outer = math.min(inner, q), math.max(outer, q)
     end
     local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+    -- an outer slice just behind an inner one with a ring: that ring's gate runs out through the outer slice's near
+    -- side (RpPieRing's strip, out along its slice), so the flick goes past it
+    local atan2 = math.atan2 or math.atan
+    local behind = false
+    for _, o in ipairs(slices(Z)) do
+      if o ~= b and o.sit.flyout and math.sqrt(o.spot.x ^ 2 + o.spot.y ^ 2) < r - 1 then
+        local d = math.abs(atan2(o.spot.x, o.spot.y) - atan2(b.spot.x, b.spot.y)) % (2 * math.pi)
+        if math.min(d, 2 * math.pi - d) < 0.35 then behind = true end
+      end
+    end
     local far = (i % 2 == 0) and 50 or 380
     if outer - inner > 20 then
       local even = i % 2 == 0
       if r < outer - 1 then far = (even or s.flyout) and 50 or math.floor(r + 10)
-      else far = (even and not s.flyout) and math.floor(r - 10) or 380 end
+      else far = (even and not s.flyout and not behind) and math.floor(r - 10) or 380 end
     end
     toward(Z, b, CX, CY, far)
     tick(Z, 0.1)
@@ -221,6 +231,8 @@ do
     end
     check(not Z.tooltip._shown, "no tooltip while flicking")
     local n, casts = #(Z.said or {}), #(Z.casts or {})
+    local cur = Z.ns.rpPieRing.cur
+    local ringOut = cur and cur.ring and cur.ring.sit and cur.ring.sit.key
     FakeGame.keyUp(Z, "Q")
     if s.flyout then
       -- let go on it (never into its ring): its ring stays open round it, to click, the pie open (RpPieRing.lua)
@@ -232,7 +244,8 @@ do
       W.close(true)
       tick(Z, 0.3)
     else
-      check(sentLine(Z, s.key, n), "toward " .. s.label .. " and let go: a " .. s.label .. " line")
+      check(sentLine(Z, s.key, n), "toward " .. s.label .. " (" .. far .. " out) and let go: a " .. s.label .. " line, not "
+        .. tostring(Z.said and Z.said[n + 1] and Z.said[n + 1].msg) .. (ringOut and " (" .. ringOut .. "'s ring out)" or ""))
       check(not W.shown(), "and the pie closes")
       local cast = A.castLine(s)
       if cast then

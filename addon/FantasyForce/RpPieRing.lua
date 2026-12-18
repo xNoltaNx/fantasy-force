@@ -49,8 +49,9 @@ local TAU = 2 * pi
 -- DEAD: the ring's middle, where nothing is picked. RING: the ring's radius (more when its buttons would touch). STEP:
 -- the most angle between two, so a few sit outward from the pie; SPREAD: the most a ring fans round its slice, so five
 -- or more never wrap back over the pie's middle. GATES, GATE_STEP: each gate's strip, how many frames and how far
--- apart, out from its slice. MAX: the most rings one pie holds. GREY: how faint a spell not learned yet stands.
-local G = { DEAD = 16, RING = 64, STEP = 72 * pi / 180, SPREAD = 220 * pi / 180, GATES = 7, GATE_STEP = 22, MAX = 6,
+-- apart, out from its slice. MAX: the most rings one pie holds (the class audit's 6, and Professions for every class).
+-- GREY: how faint a spell not learned yet stands.
+local G = { DEAD = 16, RING = 64, STEP = 72 * pi / 180, SPREAD = 220 * pi / 180, GATES = 7, GATE_STEP = 22, MAX = 7,
   GREY = 0.55, BUTTON = "ffring" }
 ns.rpPieRing = G
 G.kinds = {} -- what a ring can be: a fly-out's spells, the character's sets, what only speaks (Talk)

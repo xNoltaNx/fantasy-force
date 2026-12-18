@@ -6547,15 +6547,22 @@ end
 
 local function accentApi() return type(ns) == "table" and ns.AccentChat or nil end
 
--- A tooltip on any frame: a title and a line (either may be a function, read when shown).
-function ui.tip(f, title, text)
+-- A tooltip on any frame: a title and a line (either may be a function, read when shown). place, if given, puts it
+-- somewhere else than the frame's top right: place(tt, f), after it's owned with ANCHOR_NONE (as the wheel's own).
+function ui.tip(f, title, text, place)
   if not f or not title then return end
   local function enter(self)
     local tt = GameTooltip
     local head = title
     if type(title) == "function" then head = title() end
     if not tt or not head then return end -- a title function with nothing to say: no tooltip
-    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    if type(place) == "function" then
+      try(tt.SetOwner, tt, self, "ANCHOR_NONE")
+      try(tt.ClearAllPoints, tt)
+      pcall(place, tt, self)
+    else
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    end
     try(tt.SetText, tt, head)
     local t = type(text) == "function" and text() or text
     if t then
@@ -6920,8 +6927,23 @@ function panel.makeOptions(page)
       o.keyStatus = l
       panel.optionsStatus()
     end)
-    -- where lines go, Say or Group (RpChat's toggle, as the editor's), at the title's right end
+    -- where lines go, Say or Group (RpChat's toggle, as the editor's and the tapped pie's chip), at the title's right end
     if rp.chatSpot then o.chatWay = rp.chatSpot(s, floor(s:GetWidth()) - 124, -1, 120) end
+    -- which of your class's spells the pie and the wheel hold (RpWheelSpells.lua): its panel beside this window. In
+    -- the title band, where the other sections have More (the row under it is full), just left of Lines to.
+    o.wheelSpells = ui.stockButton(s, 20)
+    if o.wheelSpells then
+      local b = o.wheelSpells
+      b:SetText("Wheel spells")
+      b:SetWidth(num(try(b.text.GetStringWidth, b.text), 60) + 24)
+      b:SetPoint("TOPRIGHT", s, "TOPRIGHT", o.chatWay and -130 or -3, -2)
+      b:SetScript("OnClick", function()
+        local why = rp.openWheelSpells and rp.openWheelSpells(panel.frame)
+        if why then print_(why) end
+      end)
+      ui.tip(b, "Wheel spells", "Your class's spells on the RP pie and wheel: tick to put one on, untick to take it off "
+        .. "(its lines kept).")
+    end
   end
 
   -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch;

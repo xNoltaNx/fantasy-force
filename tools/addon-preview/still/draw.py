@@ -82,11 +82,21 @@ def gradient(w, h, g):
 _cache = {}
 
 
+def stand_in(path):
+    """What's drawn for a game file that isn't there: a flat box; a check box's tick drawn as a gold stroke, so a
+    ticked box and an unticked one still differ."""
+    if path.endswith("ui-checkbox-check"):
+        im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        ImageDraw.Draw(im).line([(16, 33), (28, 46), (50, 17)], fill=(255, 209, 0, 255), width=8, joint="curve")
+        return im
+    return Image.new("RGBA", (64, 64), (96, 88, 76, 140))
+
+
 def game_file(path):
-    """A texture from the game's cache; a flat stand-in if it isn't there (still.mjs names what's missing)."""
+    """A texture from the game's cache; a stand-in if it isn't there (still.mjs names what's missing)."""
     if path not in _cache:
         p = os.path.join(ARGS.art, *path.split("\\")) + ".blp"
-        _cache[path] = Image.open(p).convert("RGBA") if os.path.exists(p) else Image.new("RGBA", (64, 64), (96, 88, 76, 140))
+        _cache[path] = Image.open(p).convert("RGBA") if os.path.exists(p) else stand_in(path)
     return _cache[path]
 
 

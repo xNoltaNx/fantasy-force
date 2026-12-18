@@ -10,6 +10,9 @@
 --                                death welcome recruit taunt)
 --     label  = "Water",          its name on the wheel
 --     icon   = "INV_Drink_18",   its picture: any game icon, Interface\Icons\<icon> (letters, digits, _ and - only)
+--     icons  = { Alliance = "..." },  optional: that side's own picture in place of icon (the mage's Portal and
+--                                Teleport wear their side's capital: Orgrimmar's for the Horde, Stormwind's for the
+--                                Alliance)
 --     first  = true,             optional: first on the wheel, before Hello (else after Thanks, in this order)
 --     action = { spell = "Conjure Water" },  optional: a click casts it (by name: the highest rank known) and says a
 --                                line. on = "friend": your friendly target, else yourself (a buff). on = "enemy": your
@@ -19,8 +22,15 @@
 --                                of its own lines (C.LINES[CLASS][its key]). A spell not known yet shows greyed. A
 --                                button may take on = "friend" or "enemy" too, and faction = "Horde" or "Alliance":
 --                                only that side's characters have it (Portal's and Teleport's cities); 2 to 5 for each
---                                side.
+--                                side, the extras aside.
+--     extra  = true,             optional, on a situation or a fly-out button: an extra, a spell left off the pie for
+--                                room (the class audit's), off the pie and the wheel until the character ticks it in
+--                                Wheel spells (RpWheelSpells.lua); its lines as any other's
+--     known  = true,             optional, on a fly-out situation: its fly-out holds only the spells the character
+--                                knows (none greyed), none known, no slice; any number in the data (Professions)
 --   }
+-- C.ALL = { situation, ... }: what every class has, after its own (Professions), the same shape; its lines in
+--   C.LINES.ALL.
 --   spell: a name, or a list of names for a spell the client names by rank or swaps at a level, the best first:
 --     spell = { "Dire Bear Form", "Bear Form" }: the first one the character knows is cast; none known, it only speaks.
 --   Casting goes only through the wheel's secure buttons, out of combat; in combat, or for a spell the character
@@ -159,7 +169,7 @@ C.CLASSES.MAGE = {
     { key = "managem", label = "Mana Gem", spell = { "Conjure Mana Ruby", "Conjure Mana Citrine", "Conjure Mana Jade",
       "Conjure Mana Agate" }, icon = "INV_Misc_Gem_Ruby_01" },
   } },
-  { key = "portal", label = "Portal", icon = "Spell_Arcane_PortalOrgrimmar", flyout = {
+  { key = "portal", label = "Portal", icon = "Spell_Arcane_PortalOrgrimmar", icons = { Alliance = "Spell_Arcane_PortalStormWind" }, flyout = {
     { key = "orgrimmar", label = "Orgrimmar", spell = "Portal: Orgrimmar", icon = "Spell_Arcane_PortalOrgrimmar", faction = "Horde" },
     { key = "undercity", label = "Undercity", spell = "Portal: Undercity", icon = "Spell_Arcane_PortalUnderCity", faction = "Horde" },
     { key = "thunderbluff", label = "Thunder Bluff", spell = "Portal: Thunder Bluff", icon = "Spell_Arcane_PortalThunderBluff", faction = "Horde" },
@@ -167,7 +177,7 @@ C.CLASSES.MAGE = {
     { key = "ironforge", label = "Ironforge", spell = "Portal: Ironforge", icon = "Spell_Arcane_PortalIronForge", faction = "Alliance" },
     { key = "darnassus", label = "Darnassus", spell = "Portal: Darnassus", icon = "Spell_Arcane_PortalDarnassus", faction = "Alliance" },
   } },
-  { key = "teleport", label = "Teleport", icon = "Spell_Arcane_TeleportOrgrimmar", flyout = {
+  { key = "teleport", label = "Teleport", icon = "Spell_Arcane_TeleportOrgrimmar", icons = { Alliance = "Spell_Arcane_TeleportStormWind" }, flyout = {
     { key = "tporgrimmar", label = "Orgrimmar", spell = "Teleport: Orgrimmar", icon = "Spell_Arcane_TeleportOrgrimmar", faction = "Horde" },
     { key = "tpundercity", label = "Undercity", spell = "Teleport: Undercity", icon = "Spell_Arcane_TeleportUnderCity", faction = "Horde" },
     { key = "tpthunderbluff", label = "Thunder Bluff", spell = "Teleport: Thunder Bluff", icon = "Spell_Arcane_TeleportThunderBluff",
@@ -178,6 +188,10 @@ C.CLASSES.MAGE = {
   } },
   { key = "intellect", label = "Intellect", icon = "Spell_Holy_MagicalSentry", action = { spell = "Arcane Intellect", on = "friend" } },
   { key = "slowfall", label = "Slow Fall", icon = "Spell_Magic_FeatherFall", action = { spell = "Slow Fall", on = "friend" } },
+  { key = "dampen", label = "Dampen Magic", icon = "Spell_Nature_AbolishMagic", action = { spell = "Dampen Magic", on = "friend" },
+    extra = true },
+  { key = "amplify", label = "Amplify Magic", icon = "Spell_Holy_FlashHeal", action = { spell = "Amplify Magic", on = "friend" },
+    extra = true },
   { key = "armor", label = "Armor", icon = "Spell_Frost_FrostArmor02", flyout = {
     { key = "icearmor", label = "Ice Armor", spell = { "Ice Armor", "Frost Armor" }, icon = "Spell_Frost_FrostArmor02" },
     { key = "magearmor", label = "Mage Armor", spell = "Mage Armor", icon = "Spell_MageArmor" },
@@ -1652,6 +1666,164 @@ C.LINES.MAGE = {
       { "emote", "whispers a prayer over a spent rune as the air bends around the caster. \"Blessings on all of you. The moon is waiting.\"", "TALK" },
       { "emote", "opens both hands in gratitude and vanishes in a ripple of arcane light. \"No long boat for me today. Praise be!\"" },
       { "emote", "bows to the fading rune and is carried off in a violet hush." },
+    },
+  },
+  dampen = {
+    honorable = {
+      { "emote", "draws a slow circle in the air, and a dull grey haze settles over the shoulders. \"Hostile spells will strike softer now. Healing will reach me softer too. A fair price.\"", "NOD" },
+      { "emote", "lowers a hand as if to calm a storm, and the hum of magic nearby goes quiet. \"Let their casters do their worst. Their fire will land as a whisper.\"" },
+      { "emote", "breathes a word of warding, and the air turns heavy and still.", "BOW" },
+      { "say", "A shield against sorcery, given with honor. Stand firm behind it." },
+      { "emote", "steadies the breath and draws a muffling veil over the body. \"I take less from their spells, and less from our healers. Mind me closely.\"" },
+      { "emote", "lays a hand on the shoulder of %t, and a pale haze settles over them. \"Their spells will bite less, {pal}. So will the healing. Fight wisely.\"", "NOD" },
+      { "say", "%t, I quiet the magic round you. Walk into that hall without fear.", "TALK" },
+      { "emote", "bows to %t and weaves a grey veil before them. \"May their curses fall dull against you.\"" },
+      { "say", "Stand still, %t. Their sorcerers will find you a hard mark today.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "waves both arms, and a thick grey fog of magic settles round the body. \"Throw your spells! They will bounce off me like pebbles off a mountain!\"", "FLEX" },
+      { "emote", "pounds the chest, and the arcane goes muffled and dull. \"DAMPENED! Your fireballs are candles now! Ha!\"", "LAUGH" },
+      { "emote", "snaps the fingers, and the hum of nearby magic drops to a mumble.", "CHUCKLE" },
+      { "say", "Healing lands softer too, so heal me TWICE as hard!" },
+      { "emote", "spins a slow circle with the hands out, and a grey haze follows. \"Let every sorcerer in the land try me! I am wrapped in BORING magic!\"" },
+      { "emote", "claps %t on the back, and a heavy grey haze clings to them. \"Now you are spell-proof! Well, spell-RESISTANT! Close enough!\"", "LAUGH" },
+      { "say", "%t! March right up to that warlock and laugh in its face! You are dampened!", "POINT" },
+      { "emote", "wraps %t in a cloud of dull grey light with a mighty flourish. \"Their curses will tickle! TICKLE, I say!\"" },
+      { "say", "Tell the healers to shout louder, %t! You are muffled now!" },
+    },
+    mystic = {
+      { "emote", "draws a grey veil from the air like mist from a lake. \"The arcane sleeps around me now. Their spells will arrive as whispers.\"", "TALK" },
+      { "emote", "lowers the voice to a hush, and the glow of nearby magic dims. \"Silence is a shield few understand.\"" },
+      { "emote", "closes the eyes, and the hum of the world's magic falls quiet." },
+      { "say", "I have seen the fire that waits ahead. It will be gentler now.", "NOD" },
+      { "emote", "traces a slow rune of quiet in the air. \"Muffled spells, muffled healing. The balance holds.\"" },
+      { "emote", "breathes a pale mist over %t, and it settles like dew. \"Their sorcery will struggle to find you. So will ours. Be careful.\"", "TALK" },
+      { "say", "%t, I have hushed the magic around you. Walk softly." },
+      { "emote", "touches the air before %t, and a grey shimmer gathers. \"The omens speak of fire tonight. This veil will help.\"" },
+      { "say", "Hold still, %t. I am folding a quiet around you.", "NOD" },
+    },
+    cunning = {
+      { "emote", "draws a grey haze over the shoulders like a well tailored coat. \"Spells hit softer now. A wise purchase before visiting any warlock.\"", "CHUCKLE" },
+      { "emote", "snaps the fingers, and the arcane round the body goes dull. \"Less damage, less healing. Every deal has its fine print.\"" },
+      { "emote", "taps the side of the nose and lets a muffling veil settle in.", "NOD" },
+      { "say", "A dampened mage is a mage who stays in business. Remember that." },
+      { "emote", "smooths a grey shimmer over the sleeves with a satisfied look. \"Let them waste their fire on me. I charge by the spell.\"" },
+      { "emote", "drapes a grey veil over %t with a wink. \"Spell insurance, {pal}. Premium rate, but I will take it out of your share.\"", "CHUCKLE" },
+      { "say", "%t, that warlock will find you a poor investment now." },
+      { "emote", "pats %t on the arm, and a dull haze settles in. \"You are muffled. Their spells will barely leave a mark.\"" },
+      { "say", "Hold still, %t. This one is on the house. The next one is not.", "POINT" },
+    },
+    grim = {
+      { "emote", "pulls a dull grey haze tight round the body. \"Their spells will bite softer. Not soft enough.\"", "NOD" },
+      { "emote", "mutters a word, and the magic in the air goes dead and quiet. \"Less fire. Less healing. There is always a cost.\"" },
+      { "emote", "breathes out, and a cold grey veil settles over the shoulders." },
+      { "say", "Dampened. Now I burn slower. That is something." },
+      { "emote", "stares at the dulled glow on the hands without expression. \"Muffled. Like a voice through a coffin lid.\"" },
+      { "emote", "sets a hand on %t, and a grey shroud falls over them. \"It will not save you. It will help.\"", "NOD" },
+      { "say", "%t. Dampened. Try not to need the healers." },
+      { "emote", "draws a grey veil over %t with a weary gesture. \"Their curses will hurt less. Count yourself lucky.\"" },
+      { "say", "Hold still, %t. A shroud before the storm.", "TALK" },
+    },
+    jovial = {
+      { "emote", "fluffs a soft grey haze over the shoulders like a warm blanket. \"All cozy! Their fireballs will feel like warm toast now.\"", "CHUCKLE" },
+      { "emote", "pats the air flat, and the hum of magic goes soft. \"Turned the magic down, like a stew on a low fire.\"" },
+      { "emote", "wraps up in a grey shimmer and gives a contented sigh." },
+      { "say", "Softer spells, softer heals. Bring extra bread, healers!", "LAUGH" },
+      { "emote", "wiggles the fingers, and a quiet mist curls round the body. \"Muffled magic! Like talking through a loaf of bread.\"" },
+      { "emote", "tucks a grey haze round %t like a scarf. \"There you are, {pal}! Wrapped up snug against their nasty spells.\"", "CHUCKLE" },
+      { "say", "%t, you are dampened! Spells will bounce off like peas off a plate." },
+      { "emote", "boops %t on the nose, and a grey shimmer settles in. \"Now their curses are about as scary as cold porridge.\"" },
+      { "say", "Stand still, %t. One dampening, coming right up!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "raises a hand in blessing, and a soft grey veil settles round the body. \"May every hostile spell fall gently upon me today.\"", "TALK" },
+      { "emote", "murmurs a prayer of shelter, and the hum of magic softens. \"A quiet blessing against the storm. Praise be.\"" },
+      { "emote", "folds both hands as a calm haze gathers like morning mist.", "NOD" },
+      { "say", "Healing will touch me softly too, so I ask our healers for an extra prayer." },
+      { "emote", "draws a gentle circle in the air as an offering to {spirits}. \"Shelter me from fire and frost, and I will give praise.\"" },
+      { "emote", "lays a blessing on the brow of %t, and a grey haze settles over them. \"May their curses fall soft upon you, {pal}.\"", "BOW" },
+      { "say", "%t, you are sheltered. Walk in with a glad heart." },
+      { "emote", "smiles at %t and wraps them in a quiet veil. \"Be shielded, and be blessed.\"" },
+      { "say", "Hostile spells will find %t a gentle mark today. Praise be!", "CHEER" },
+    },
+  },
+  amplify = {
+    honorable = {
+      { "emote", "lifts both hands, and the air begins to hum with bright arcane force. \"Healing will find me stronger now. So will every spell they hurl. I accept the bargain.\"", "NOD" },
+      { "emote", "opens a palm, and a crackle of blue light races up the arm. \"Heal me, and the healing will count twice. Strike me, and so will that.\"" },
+      { "emote", "speaks a clear word of power, and the light around the body brightens.", "TALK" },
+      { "say", "Magic made louder is a gift to our healers and a test of nerve. I accept both." },
+      { "emote", "draws a bright rune over the heart. \"Our healers asked for strength. Here it is, freely given.\"" },
+      { "emote", "touches two fingers to the brow of %t, and a bright shimmer runs over them. \"Every healing word will land twice as sure on you. Guard yourself from their casters.\"", "BOW" },
+      { "say", "%t, I lend you this light. Let our healers make the most of it." },
+      { "emote", "nods to %t and turns the arcane up bright around them. \"A gift with an edge, {pal}. Use it with honor.\"" },
+      { "say", "Stand in the light, %t. Your mending will come quickly now.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "throws both hands up, and a crackle of blue sparks dances across the shoulders. \"AMPLIFIED! Heal me now and watch the numbers fly!\"", "CHEER" },
+      { "emote", "rubs the hands together as the air buzzes like a storm. \"Louder magic! Brighter magic! The healers will cheer for me!\"" },
+      { "emote", "flexes, and the arcane light around the body flares up bright.", "FLEX" },
+      { "say", "Spells hit harder too? Then I will simply dodge them all! Ha!", "LAUGH" },
+      { "emote", "slaps a palm on the chest, and a bright hum rings out. \"Turn the magic UP! Every bandage, every prayer, twice as mighty!\"" },
+      { "emote", "grabs %t by the shoulders and shakes a bright crackle of magic into them. \"Now every heal on you counts DOUBLE! Stand by the priest!\"", "CHEER" },
+      { "say", "%t, you are AMPLIFIED! Mind the fireballs, they are amplified too!", "LAUGH" },
+      { "emote", "points at %t, and a crackle of blue light leaps across the gap. \"Shining like a lantern! A healer's favorite target!\"", "POINT" },
+      { "say", "Heal %t, somebody! The magic is turned all the way up!" },
+    },
+    mystic = {
+      { "emote", "spreads the fingers, and the air sings with a high, bright note. \"The arcane is wide awake around me now. Every spell will ring true.\"", "TALK" },
+      { "emote", "gazes into a spark dancing in the palm. \"What heals will heal deeper. What burns will burn deeper. Such is the bargain.\"" },
+      { "emote", "whispers to the light around the body until it shines brighter." },
+      { "say", "The healers' prayers will reach me as a shout. I have foreseen it." },
+      { "emote", "draws a bright rune with one fingertip and lets it sink into the skin. \"The weave is louder now. Listen.\"", "NOD" },
+      { "emote", "lays a glowing hand over the heart of %t. \"Mending will flow into you like a river after rain. Mind the storms as well.\"", "TALK" },
+      { "say", "%t, the arcane hears you more clearly now. For better and for worse." },
+      { "emote", "turns a slow circle around %t, and the light brightens with each step. \"There. You shine like a beacon in the weave.\"" },
+      { "say", "I see a healer smiling at you soon, %t. Very soon.", "NOD" },
+    },
+    cunning = {
+      { "emote", "rubs the hands together, and a bright crackle of magic leaps between them. \"Every heal counts double now. The healers will think they are geniuses.\"", "CHUCKLE" },
+      { "emote", "flicks a spark into the air and catches it again. \"More healing in, more fire in. A gamble, and I like these odds.\"" },
+      { "emote", "winks as a bright shimmer runs over the skin." },
+      { "say", "Amplified. Buy one heal, get the second free.", "NOD" },
+      { "emote", "draws a bright sigil and taps it like a stamp on a contract. \"Signed and sealed. The arcane works harder for me now.\"" },
+      { "emote", "taps %t on the shoulder, and a crackle of light follows the finger. \"Your healers got a raise. Do not tell them who paid.\"", "CHUCKLE" },
+      { "say", "%t, every bandage on you is worth twice the price now. Spend wisely." },
+      { "emote", "leans toward %t with a sly grin, and the air brightens around them. \"A loan of light, {pal}. Interest payable later.\"" },
+      { "say", "Stand near the priest, %t. You are the best value in the room now.", "POINT" },
+    },
+    grim = {
+      { "emote", "lets a harsh blue crackle crawl up the arms. \"Healing hits harder. So does everything else. Fair.\"", "NOD" },
+      { "emote", "watches the light flare bright round the body without a smile. \"Amplified. A brighter target. Wonderful.\"" },
+      { "emote", "clenches a fist, and the air around it hums too loudly." },
+      { "say", "More healing, more harm. Magic always takes its share." },
+      { "emote", "traces a cold rune in the air and lets it burn out. \"Let the healers work. I have made it easier for them.\"" },
+      { "emote", "jabs two fingers at %t, and a bright crackle leaps across. \"Heals land harder on you now. So will fire. Stay behind me.\"", "POINT" },
+      { "say", "%t. Amplified. Do not stand in the fire." },
+      { "emote", "looks %t over and turns the arcane up bright around them. \"Now the priest can actually keep you standing.\"" },
+      { "say", "%t, you shine. Hope the enemy does not notice.", "NOD" },
+    },
+    jovial = {
+      { "emote", "claps the hands, and a bright sparkle bursts around the body. \"Amplified! Healers, heal me now, it is half price!\"", "CHEER" },
+      { "emote", "turns an invisible dial up with a grin, and the air hums brightly. \"Louder magic, like a tavern on payday!\"", "LAUGH" },
+      { "emote", "shakes out the hands as a shimmer of blue light crackles." },
+      { "say", "Spells sting more now too, so I will be hiding behind the tank." },
+      { "emote", "sprinkles sparkling dust over the head like salt on a roast. \"Seasoned with magic! Every heal tastes twice as nice.\"" },
+      { "emote", "taps %t with a glowing finger, and a bright crackle follows. \"You are amplified! The healers will think they are wizards.\"", "LAUGH" },
+      { "say", "%t, you are shining! Stay away from the angry casters." },
+      { "emote", "beams at %t as a bright shimmer settles over them. \"There! Glowing like a lantern at the harvest fair.\"" },
+      { "say", "Heal %t first! I made it extra tasty for you.", "POINT" },
+    },
+    spiritual = {
+      { "emote", "lifts both hands to the sky, and a bright glow blooms around the body. \"Let every healing prayer land twice as sweet! Praise be!\"", "CHEER" },
+      { "emote", "smiles as the air begins to sing with light. \"The arcane is a gift, and today the gift is louder.\"" },
+      { "emote", "gives quiet praise as a shimmer of blue light runs down the arms." },
+      { "say", "Spells will strike me harder too, so I trust in {spirits} and our healers both.", "NOD" },
+      { "emote", "draws a bright blessing in the air and steps into it. \"Heal me, and the healing will shine. Bless you all.\"" },
+      { "emote", "lays both hands on the shoulders of %t, and a bright glow follows. \"Every blessing given to you will shine twice as bright.\"", "BOW" },
+      { "say", "%t, you are lit like a lantern for every healer here. Rejoice!", "CHEER" },
+      { "emote", "blesses %t with a spark of arcane light. \"Receive mending with an open heart, and guard against the fire.\"" },
+      { "say", "Healers, look to %t! The light is strong upon them." },
     },
   },
 }
@@ -3498,6 +3670,7 @@ C.LINES.PRIEST = {
 C.CLASSES.DRUID = {
   { key = "mark", label = "Mark", icon = "Spell_Nature_Regeneration", action = { spell = "Mark of the Wild", on = "friend" } },
   { key = "thorns", label = "Thorns", icon = "Spell_Nature_Thorns", action = { spell = "Thorns", on = "friend" } },
+  { key = "omen", label = "Omen of Clarity", icon = "Spell_Nature_CrystalBall", action = { spell = "Omen of Clarity" }, extra = true },
   { key = "innervate", label = "Innervate", icon = "Spell_Nature_Lightning", action = { spell = "Innervate", on = "friend" } },
   { key = "rebirth", label = "Rebirth", icon = "Spell_Nature_Reincarnation", action = { spell = "Rebirth", on = "friend" } },
   { key = "revive", label = "Revive", icon = "Ability_Druid_LunarGuidance", action = { spell = "Revive", on = "friend" } },
@@ -3512,7 +3685,7 @@ C.CLASSES.DRUID = {
 }
 C.SPELLS.DRUID = { "Mark of the Wild", "Gift of the Wild", "Thorns", "Innervate", "Rebirth", "Revive", "Bear Form",
   "Dire Bear Form", "Cat Form", "Travel Form", "Aquatic Form", "Moonkin Form", "Prowl", "Teleport: Moonglade",
-  "Remove Curse", "Abolish Poison", "Tranquility" }
+  "Omen of Clarity", "Remove Curse", "Abolish Poison", "Tranquility" }
 
 -- @lines (written by the class-sets builder's build.mjs from each voice's lines)
 C.LINES.DRUID = {
@@ -4279,6 +4452,78 @@ C.LINES.DRUID = {
       { "say", "To the sacred glade, with a thankful heart and an open mind.", "WAVE" },
       { "emote", "kneels once in prayer and is carried off on a ribbon of silver. \"Praise be for a short path to the quiet.\"" },
       { "emote", "bows to the moon and vanishes with a whisper of leaves." },
+    },
+  },
+  omen = {
+    honorable = {
+      { "emote", "closes the eyes and listens to the wind in the leaves until the mind goes clear. \"Nature grants me clarity. I will not waste its gift.\"", "NOD" },
+      { "emote", "breathes in slowly as a soft glow gathers at the brow. \"A clear mind is a promise to {spirits}. I keep it.\"" },
+      { "emote", "kneels and lays both palms flat on the earth, waiting for a sign. \"The wild speaks in quiet signs. I am listening.\"", "KNEEL" },
+      { "emote", "watches a leaf turn slowly in the air and smiles gravely." },
+      { "say", "Calm in the heart, clarity in the hand. Such is the druid's way.", "BOW" },
+      { "emote", "touches a carved token at the neck, and the eyes brighten. \"The omen is clear. My next working will come freely.\"" },
+      { "say", "Nature lends its insight to those who honor it. I honor it gladly." },
+      { "emote", "stands tall as the breeze stirs round in a quiet circle. \"I am at peace, and my magic flows unbidden.\"", "TALK" },
+    },
+    boisterous = {
+      { "emote", "stretches both arms wide as a soft glow sparks at the fingertips. \"Omen of Clarity! My mind is sharp as a thorn and twice as pointy!\"", "FLEX" },
+      { "emote", "slaps a tree trunk and grins as a leaf drifts down. \"A sign! Nature says my next spell is FREE! Ha ha!\"", "LAUGH" },
+      { "emote", "taps the temple and winks at nobody in particular. \"Clear as a mountain spring up here! Nothing gets past me now!\"" },
+      { "emote", "throws back the head and laughs as a breeze swirls round." },
+      { "say", "Free spells, clear thoughts, and a loud voice! The wilds spoil me rotten!", "CHEER" },
+      { "emote", "breathes in deep, and the eyes shine bright green. \"I can see the next ten moves! Well, the next one! Still impressive!\"" },
+      { "say", "Nature gives me one free spell now and then, and I intend to spend it LOUDLY!" },
+      { "emote", "pounds the chest once, and a ripple of green light fades from the skin. \"The omen is on me! Watch this!\"", "ROAR" },
+    },
+    mystic = {
+      { "emote", "watches a feather settle on an open palm and smiles faintly. \"An omen. The next working will cost me nothing.\"", "NOD" },
+      { "emote", "breathes slowly as the eyes take on a faint green light. \"The fog lifts. I see the threads clearly now.\"" },
+      { "emote", "reads the pattern of leaves on the earth like a page." },
+      { "say", "Clarity comes to those who wait in stillness. I have waited.", "TALK" },
+      { "emote", "touches the brow with two fingers, and a faint glow lingers. \"Nature has whispered a secret to me. I will keep it until the right moment.\"" },
+      { "say", "Signs in the bark, signs in the wind. I see them all now." },
+      { "emote", "listens to an owl call twice and nods slowly. \"That was the sign. My mind is clear.\"" },
+      { "emote", "sits very still while a calm settles over the face. \"In the quiet between heartbeats, I find my power renewed.\"", "TALK" },
+    },
+    cunning = {
+      { "emote", "catches a falling leaf and pockets it with a grin. \"Nature gave me a free spell. I never turn down free.\"", "CHUCKLE" },
+      { "emote", "taps the temple and narrows the eyes. \"A clear head is worth more than gold. I have both today.\"" },
+      { "emote", "listens to the wind like a merchant listening for gossip." },
+      { "say", "The wild offers a discount now and then. I always collect.", "NOD" },
+      { "emote", "flexes the fingers as a soft green glow gathers. \"The next spell is on the house. The forest knows a loyal customer.\"" },
+      { "say", "Clarity is cheap when it falls from the trees. I pick it up gladly." },
+      { "emote", "smiles slowly as a calm settles over the face. \"Sharp mind, light purse. Wait, no. Sharp mind, free spell.\"", "CHUCKLE" },
+      { "emote", "bows to an old oak with a sly wink. \"A pleasure doing business, old timber.\"" },
+    },
+    grim = {
+      { "emote", "closes the eyes, and the world goes still and sharp. \"Clarity. Something like peace. It will not last.\"", "NOD" },
+      { "emote", "watches a dead leaf spin to the earth. \"An omen. My next spell costs nothing. Death still costs everything.\"" },
+      { "emote", "breathes slow and steady while a faint glow settles on the brow." },
+      { "say", "Nature grants clarity. I use it before it fades." },
+      { "emote", "sits among the roots in silence until the mind is cold and clear. \"Focused. Enough.\"" },
+      { "say", "Clear eyes in a dark wood. That is all I ask.", "TALK" },
+      { "emote", "flexes the fingers as a pale green glow comes and fades. \"One free spell. I will spend it on something that needs killing.\"" },
+      { "emote", "stares into the trees without blinking. \"The forest speaks plainly to me now. It says beware.\"" },
+    },
+    jovial = {
+      { "emote", "catches a falling leaf and holds it up proudly. \"Look! An omen! My next spell is free, like samples at the market!\"", "CHEER" },
+      { "emote", "stretches with a wide yawn as a green glow fills the eyes. \"Ah, clear as a mountain morning!\"" },
+      { "emote", "taps the temple and grins. \"Everything is so clear up here. I could find a lost spoon in the dark.\"" },
+      { "emote", "hums along as the leaves rustle round in a slow dance.", "DANCE" },
+      { "say", "Nature sends its best wishes, and a free spell. What a day!", "LAUGH" },
+      { "emote", "sniffs a wildflower, and the eyes sparkle. \"Clarity smells like honey. Who knew?\"" },
+      { "say", "My head is as clear as a fresh spring. Who wants a free heal?" },
+      { "emote", "pats an old tree on the bark. \"You are a kind old tree. Thank you for the omen.\"", "BOW" },
+    },
+    spiritual = {
+      { "emote", "kneels and lays an offering of seeds on the earth. \"{Spirits} grant me clarity, and I give praise in return.\"", "KNEEL" },
+      { "emote", "lifts both palms to the sky as a soft glow gathers there. \"A blessing of the wild! My mind is clear and glad.\"" },
+      { "emote", "smiles as a leaf drifts down and lands at the feet. \"There is my sign. Praise be.\"" },
+      { "emote", "hums a hymn to the growing things as calm settles over the face." },
+      { "say", "Nature gives freely to those who give praise. My next spell is a gift.", "TALK" },
+      { "emote", "breathes in the green scent of the forest, and the eyes shine. \"Clarity, like rain after drought. Blessed be the wild.\"" },
+      { "say", "May {spirits} keep my thoughts clear and my heart open." },
+      { "emote", "touches a carved totem and bows to the trees. \"The omen is a kindness. I accept it humbly.\"", "BOW" },
     },
   },
 }
@@ -6155,11 +6400,13 @@ C.CLASSES.HUNTER = {
     { key = "cheetah", label = "Cheetah", spell = "Aspect of the Cheetah", icon = "Ability_Mount_JungleTiger" },
     { key = "pack", label = "Pack", spell = "Aspect of the Pack", icon = "Ability_Mount_WhiteTiger" },
     { key = "wild", label = "Wild", spell = "Aspect of the Wild", icon = "Spell_Nature_ProtectionformNature" },
+    { key = "beast", label = "Beast", spell = "Aspect of the Beast", icon = "Ability_Mount_PinkTiger", extra = true },
   } },
   { key = "pets", label = "Pets", icon = "Ability_Hunter_BeastCall", flyout = {
     { key = "callpet", label = "Call Pet", spell = "Call Pet", icon = "Ability_Hunter_BeastCall" },
     { key = "dismisspet", label = "Dismiss Pet", spell = "Dismiss Pet", icon = "Spell_Nature_SpiritWolf" },
     { key = "revive", label = "Revive Pet", spell = "Revive Pet", icon = "Ability_Hunter_BeastSoothe" },
+    { key = "mendpet", label = "Mend Pet", spell = "Mend Pet", icon = "Ability_Hunter_MendPet", extra = true },
     { key = "feedpet", label = "Feed Pet", spell = "Feed Pet", icon = "Ability_Hunter_BeastTraining" },
     { key = "tame", label = "Tame Beast", spell = "Tame Beast", icon = "Ability_Hunter_BeastTaming", on = "enemy" },
   } },
@@ -6175,12 +6422,16 @@ C.CLASSES.HUNTER = {
     { key = "trackundead", label = "Undead", spell = "Track Undead", icon = "Spell_Shadow_DarkSummoning" },
     { key = "trackhidden", label = "Hidden", spell = "Track Hidden", icon = "Ability_Stealth" },
     { key = "trackelementals", label = "Elementals", spell = "Track Elementals", icon = "Spell_Frost_SummonWaterElemental" },
+    { key = "trackdemons", label = "Demons", spell = "Track Demons", icon = "Spell_Shadow_SummonFelHunter", extra = true },
+    { key = "trackgiants", label = "Giants", spell = "Track Giants", icon = "Ability_Racial_Avatar", extra = true },
+    { key = "trackdragonkin", label = "Dragonkin", spell = "Track Dragonkin", icon = "INV_Misc_Head_Dragon_01", extra = true },
   } },
 }
 C.SPELLS.HUNTER = { "Aspect of the Hawk", "Aspect of the Monkey", "Aspect of the Cheetah", "Aspect of the Pack",
   "Aspect of the Wild", "Aspect of the Beast", "Revive Pet", "Call Pet", "Dismiss Pet", "Mend Pet", "Feed Pet",
   "Tame Beast", "Hunter's Mark", "Feign Death", "Eagle Eye", "Eyes of the Beast", "Flare", "Track Beasts",
-  "Track Humanoids", "Track Undead", "Track Hidden", "Track Elementals" }
+  "Track Humanoids", "Track Undead", "Track Hidden", "Track Elementals", "Track Demons", "Track Giants",
+  "Track Dragonkin" }
 
 -- @lines (written by the class-sets builder's build.mjs from each voice's lines)
 C.LINES.HUNTER = {
@@ -7368,6 +7619,226 @@ C.LINES.HUNTER = {
       { "emote", "touches the brow as a tremor of living stone ripples past. \"Blessed be the powers beneath and above.\"" },
     },
   },
+  beast = {
+    honorable = {
+      { "emote", "lowers into a crouch and breathes slow and deep until the wild seems to forget anyone is there. \"The beasts of {land} will not mark my passing. I walk among them as one of their own.\"", "NOD" },
+      { "emote", "rolls the shoulders like a prowling cat and moves without a sound. \"I take the beast's way, and I owe it the beast's respect.\"" },
+      { "say", "No wolf will catch my scent today. I honor the hunt by leaving no trail.", "TALK" },
+      { "emote", "touches the earth, then the heart, and the wild settles round in silence." },
+    },
+    boisterous = {
+      { "emote", "drops low and prowls in a circle, growling happily. \"Look at me! The wolves think I am one of them! Not ONE of them can track me!\"", "ROAR" },
+      { "emote", "sniffs the air with enormous drama and paws at the dirt. \"Aspect of the Beast! I am wild, I am free, and I smell like a bear!\"", "LAUGH" },
+      { "say", "No beast in {land} can find me now! I am the SNEAKIEST loud hunter there ever was!", "FLEX" },
+      { "emote", "throws back the head and howls, then grins as nothing answers." },
+    },
+    mystic = {
+      { "emote", "closes the eyes, and the breath slows to the rhythm of a sleeping wolf. \"The beasts dream of me as one of their own. They will not see me pass.\"", "TALK" },
+      { "emote", "sheds the scent of the hunter like a cloak and steps into the shadows. \"I wear the beast's spirit now. The wild cannot find what it believes it already is.\"" },
+      { "say", "Every creature of {land} knows its own kind. Today I am counted among them." },
+      { "emote", "tilts the head as a wild creature would and listens to something far off.", "NOD" },
+    },
+    cunning = {
+      { "emote", "melts into the brush with a sly grin. \"The beasts cannot track me now. Very useful, when one owes money to a bear.\"", "CHUCKLE" },
+      { "emote", "rubs a handful of moss on the sleeves and sniffs, satisfied. \"No scent, no trail, no witnesses. Exactly how I like it.\"" },
+      { "say", "Aspect of the Beast. Cheaper than a disguise, and the wolves never ask questions." },
+      { "emote", "slinks past a grazing beast that never looks up, and winks.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "goes quiet and still, breath slow as a stalking wolf. \"The beasts cannot smell me now. Fewer of them will die surprised.\"", "NOD" },
+      { "emote", "smears ash over the wrists and fades into the brush. \"No trail. No scent. Nothing to follow but silence.\"" },
+      { "say", "The beast's aspect. The wild forgets I am here. So much the better." },
+      { "emote", "crouches among the roots, unmoving, until a wolf passes by." },
+    },
+    jovial = {
+      { "emote", "drops to all fours and pads about, grinning. \"Look, {pal}, I am a bear now! The deer have no idea!\"", "LAUGH" },
+      { "emote", "sniffs the air with keen interest and wiggles the nose. \"Beast mode! No wolf will sniff me out, and I smell like pine needles!\"", "CHUCKLE" },
+      { "say", "The animals think I am one of them. I hope they share their berries." },
+      { "emote", "tiptoes past a dozing boar and gives it a cheerful wave." },
+    },
+    spiritual = {
+      { "emote", "bows to the wild and asks the beasts for their blessing. \"Let me walk among the creatures of {land} as kin. Praise the wild!\"", "BOW" },
+      { "emote", "lays a hand over the heart and moves with a beast's soft step. \"Blessed are the beasts, and blessed is the hunter they cannot find.\"" },
+      { "say", "May {spirits} hide my trail from every hungry nose. I give praise for it.", "TALK" },
+      { "emote", "murmurs a prayer to the wild as the scent of the hunter fades away." },
+    },
+  },
+  mendpet = {
+    honorable = {
+      { "emote", "kneels beside the companion and holds both hands over its wounds as a green light flows in. \"Be still. You bled for me; now I mend you.\"", "KNEEL" },
+      { "emote", "steadies the beast with one hand and keeps the healing flowing with the other. \"Your courage is not forgotten, companion. Rest while the wound closes.\"" },
+      { "emote", "rests a palm on the beast's flank until the last of the hurt fades." },
+      { "say", "A hunter tends the one who guards the flank. That is the oath between us.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "slaps a glowing hand on the pet's side and pours healing in by the bucket. \"Up you get, champion! Nobody bleeds on MY watch!\"", "CHEER" },
+      { "emote", "scratches the beast behind both ears while green light closes its wounds. \"Who is the toughest pet in the whole land? YOU are! Ha!\"", "LAUGH" },
+      { "emote", "kneels and bellows encouragement as the wounds knit shut." },
+      { "say", "Hold still, you brave lump! The healing is coming whether you like it or not!" },
+    },
+    mystic = {
+      { "emote", "cups the beast's head in both hands as a green glow seeps into its wounds. \"I saw this wound in the stars before it came. I saw it heal, too.\"", "TALK" },
+      { "emote", "hums an old tune while the companion's breathing slows and steadies. \"Rest, old one. The world knits itself back together.\"" },
+      { "emote", "traces a slow spiral over the beast's flank, and the torn fur closes." },
+      { "say", "Our spirits are bound. What hurts you, I mend.", "NOD" },
+    },
+    cunning = {
+      { "emote", "patches the pet up with a green glow and a pat on the head. \"Fit as a fiddle. Well, nearly. Do not tell the stable master.\"", "CHUCKLE" },
+      { "emote", "holds the healing steady and counts silently under the breath. \"Every bite you take for me is a debt I pay in healing. Fair trade.\"" },
+      { "emote", "slips the beast a treat while the wounds close." },
+      { "say", "Mended, and not a copper spent on bandages. I do enjoy a bargain.", "NOD" },
+    },
+    grim = {
+      { "emote", "kneels by the beast and holds a steady green light over its wounds. \"Hold still. You are not done yet.\"", "KNEEL" },
+      { "emote", "presses a hand to the bleeding flank, jaw set. \"I will not bury you today.\"" },
+      { "emote", "watches the wounds close one by one without a word." },
+      { "say", "Bleed less. I need you on your feet.", "NOD" },
+    },
+    jovial = {
+      { "emote", "kneels beside the companion with a glowing hand and a treat in the other. \"There we are, all better! Medicine first, snack second.\"", "KNEEL" },
+      { "emote", "rubs the pet's ears as green light knits the scratches shut. \"Who took a beating for me? Brave beast! Bravest beast!\"", "LAUGH" },
+      { "emote", "hums a cheerful tune while the healing flows into the pet." },
+      { "say", "Hold still, furball. The healing tickles, I know." },
+    },
+    spiritual = {
+      { "emote", "kneels beside the companion and prays softly as green light flows into its wounds. \"Heal, faithful one. You are blessed, and you are cherished.\"", "KNEEL" },
+      { "emote", "strokes the beast's head and gives quiet praise as the wounds close. \"{Spirits} be praised, you are mending.\"" },
+      { "emote", "says a blessing over the pet and holds it close until the bleeding stops." },
+      { "say", "Every loyal beast deserves a healer. Today, I am yours.", "NOD" },
+    },
+  },
+  trackdemons = {
+    honorable = {
+      { "emote", "breathes in and the jaw tightens at a smell of sulfur. \"Demons walk here. I will know every step they take.\"", "POINT" },
+      { "emote", "scans the scorched earth with narrowed eyes. \"Fel creatures leave a stain on the land. I will follow it to its end.\"" },
+      { "say", "No demon hides from a hunter who has sworn to find it." },
+      { "emote", "marks a blackened claw print and draws a slow breath.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "sniffs loudly and wrinkles the nose. \"Demons! I can smell the brimstone from HERE! Let them come!\"", "ROAR" },
+      { "emote", "points at a scorched patch of earth and laughs. \"A fel beast walked here! Horns, hooves, and soon a VERY bad day for it!\"", "POINT" },
+      { "emote", "cracks the knuckles and scans the horizon with a wild grin." },
+      { "say", "Every imp in {land} is on my list now! Hide, you fire rats! It will not help!", "LAUGH" },
+    },
+    mystic = {
+      { "emote", "shivers as a cold whisper brushes the mind. \"Something from the Twisting Nether walks near. I feel its hunger.\"", "TALK" },
+      { "emote", "holds a hand over a patch of blackened earth, and the fingers tingle. \"Fel fire leaves a scar that only some can see. I see it.\"" },
+      { "emote", "breathes in sulfur and ash and narrows the eyes." },
+      { "say", "Demons cast long shadows in the spirit world. I follow them.", "NOD" },
+    },
+    cunning = {
+      { "emote", "sniffs the air and smirks at the reek of sulfur. \"Demons about. Someone summoned them, and someone will pay me to say who.\"", "POINT" },
+      { "emote", "flicks a bit of ash off a stone and studies it. \"Fel creatures. Rare hides, rare horns, rare prices.\"" },
+      { "say", "Track the demon, find the warlock, sell the news. Simple business." },
+      { "emote", "marks a scorched print in a worn notebook with a satisfied nod.", "NOD" },
+    },
+    grim = {
+      { "emote", "sniffs the air once and spits. \"Sulfur. Demons. Of course.\"", "NOD" },
+      { "emote", "crouches over a blackened print and stares a long while. \"It came from somewhere worse than this. It will leave in pieces.\"" },
+      { "say", "Demons near. Keep your blade close and your prayers closer." },
+      { "emote", "turns slowly, eyes on the shadows where the fel stink is strongest." },
+    },
+    jovial = {
+      { "emote", "sniffs the air and pulls a face. \"Who left the brimstone on the stove? Demons, that is who.\"", "LAUGH" },
+      { "emote", "pokes at a smoldering print with a stick. \"Still warm! Demons nearby, {pal}. Keep your snacks close.\"" },
+      { "say", "Imps, felhounds, the whole fiery family. Somebody fetch a bucket of water." },
+      { "emote", "holds the nose with one hand and points the way with the other.", "POINT" },
+    },
+    spiritual = {
+      { "emote", "makes a warding sign and narrows the eyes at the scorched earth. \"Demons walk here. May {spirits} keep us from their fire.\"", "TALK" },
+      { "emote", "whispers a prayer against the smell of sulfur. \"Blessed eyes find what the fel would hide.\"" },
+      { "say", "I will find every demon in this place, and I will pray over the land when they are gone." },
+      { "emote", "lifts a charm to the sky and turns slowly toward the darkness.", "NOD" },
+    },
+  },
+  trackgiants = {
+    honorable = {
+      { "emote", "stands in a footprint as wide as a pond and looks up at the hills. \"Giants pass this way. We give them room, and respect.\"", "POINT" },
+      { "emote", "lays a hand on a split boulder. \"Old and mighty things walk near. I will know where they stand.\"" },
+      { "emote", "feels the earth tremble under the boots and nods solemnly.", "NOD" },
+      { "say", "Where the giants tread, the wise hunter treads with care." },
+    },
+    boisterous = {
+      { "emote", "leaps into a footprint the size of a pond and spreads both arms. \"GIANTS! Look at the size of this! I want to wrestle one!\"", "FLEX" },
+      { "emote", "presses an ear to the earth and grins at the rumble. \"Hear that? Thud, thump, thud! A giant is out for a stroll!\"", "LAUGH" },
+      { "emote", "measures a snapped tree trunk against the chest and whistles." },
+      { "say", "The taller they stand, the louder I cheer when they fall! Ha!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "lays a palm on a mossy boulder and listens. \"The stones remember the giants. They are near, and they are old.\"", "NOD" },
+      { "emote", "watches a pond ripple though no wind blows. \"A slow heartbeat moves under the hills. Giants walk.\"" },
+      { "say", "In the dreaming, the giants are mountains that learned to wander." },
+      { "emote", "steps round a footprint the size of a hut, murmuring a warding." },
+    },
+    cunning = {
+      { "emote", "paces out a footprint and lets out a low whistle. \"Giants. The trick is to know where they are and be somewhere else.\"", "CHUCKLE" },
+      { "emote", "peers at a toppled tree with a calculating look. \"Whatever knocked this over would make a fine bodyguard, if the pay were right.\"" },
+      { "say", "Giants never hide their tracks. Honest creatures. Bad for business, though." },
+      { "emote", "taps a cracked boulder and nods to nobody in particular." },
+    },
+    grim = {
+      { "emote", "stands in a footprint the size of a grave and looks up. \"Giants. Large enough to step on us and never notice.\"", "POINT" },
+      { "emote", "feels the earth shudder and shakes the head. \"They walk slow. They hit hard. Stay out of reach.\"" },
+      { "say", "Giants near. We are ants to them. Act like it." },
+      { "emote", "counts the snapped trees in silence.", "NOD" },
+    },
+    jovial = {
+      { "emote", "hops into a footprint the size of a pond and splashes about. \"Giants! Imagine the size of their soup pots!\"", "LAUGH" },
+      { "emote", "feels the earth rumble and grins. \"Either a giant is close, or someone is very hungry.\"" },
+      { "say", "Giant tracks to the north. I say we head south and have lunch." },
+      { "emote", "pretends to prop up a toppled tree, then lets it fall again.", "CHUCKLE" },
+    },
+    spiritual = {
+      { "emote", "bows to a footprint the size of a pond. \"Praise the old giants of the world. Let them pass in peace, and us with them.\"", "BOW" },
+      { "emote", "feels the earth tremble and smiles in wonder. \"So mighty a creature, and still part of the blessed world.\"" },
+      { "say", "May {spirits} grant us wisdom, and a wide path round the giants." },
+      { "emote", "lays an offering of herbs beside a toppled tree and moves on quietly." },
+    },
+  },
+  trackdragonkin = {
+    honorable = {
+      { "emote", "lifts a shed scale to the light and turns it slowly. \"Dragonkin. Proud blood, old blood. I will track it with care.\"", "TALK" },
+      { "emote", "studies a wide scorch mark across the stones. \"Wings passed overhead not long ago. I will mark their road.\"" },
+      { "say", "A dragon's trail is a test of patience, and I have sworn to be patient." },
+      { "emote", "watches the sky for the beat of distant wings.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "holds up a shed scale and bites it like a gold coin. \"Dragon scale! REAL dragon scale! The beast that dropped this is close!\"", "CHEER" },
+      { "emote", "spots a scorch mark and slaps the thigh. \"Fire on the rocks, smoke in the air! Dragonkin, and I found them FIRST!\"", "LAUGH" },
+      { "say", "Whelps, drakes, the whole scaly family! Come out and meet your favorite hunter!" },
+      { "emote", "shades the eyes and watches the sky for wings, bouncing on the heels." },
+    },
+    mystic = {
+      { "emote", "turns a dark scale between the fingers and watches it shimmer. \"This scale still dreams of fire. Its owner is not far.\"", "TALK" },
+      { "emote", "gazes at the clouds as if reading a page written in smoke. \"Wings cut the sky here. The air remembers.\"" },
+      { "emote", "breathes on cold ash and watches it stir like something waking." },
+      { "say", "Dragonkin carry old secrets in their blood. I would hear them, from a distance.", "NOD" },
+    },
+    cunning = {
+      { "emote", "pockets a shed scale before anyone else notices. \"Dragonkin nearby, and they shed. Free money lying about.\"", "CHUCKLE" },
+      { "emote", "sniffs the smoky air and rubs the hands together. \"Where there are drakes, there are hoards. Where there are hoards, there is me.\"" },
+      { "say", "Track the whelps, avoid the mother. That is the whole trick." },
+      { "emote", "tilts a scale to catch the light and weighs it in the palm with a grin.", "NOD" },
+    },
+    grim = {
+      { "emote", "flicks a burnt scale off a rock with the toe of a boot. \"Dragonkin. Fire and teeth. Watch the sky.\"", "POINT" },
+      { "emote", "studies the ash and smoke drifting low. \"Something with wings burned this. It will burn more.\"" },
+      { "say", "Drakes nearby. Pray they are hunting someone else." },
+      { "emote", "keeps one eye on the clouds and one hand on the bow." },
+    },
+    jovial = {
+      { "emote", "holds up a shed scale and squints through it. \"A dragon lost a button! Dragonkin about, {pal}!\"", "LAUGH" },
+      { "emote", "sniffs the smoky air and licks the lips. \"Smells like a cookfire. Smells like dragonkin, too. Hm.\"" },
+      { "say", "Whelps nearby! Tiny, scaly, and very bitey. Mind your fingers." },
+      { "emote", "waves at a distant speck in the sky, then thinks better of it and ducks.", "CHUCKLE" },
+    },
+    spiritual = {
+      { "emote", "holds up a shed scale and gives praise for its beauty. \"Such splendor! The dragonkin are near. Let us walk with care.\"", "TALK" },
+      { "emote", "blesses a scorch mark on the stones with a quiet word. \"Fire passed here, and we are spared. Praise be.\"" },
+      { "say", "May {spirits} watch over us while we track wings and smoke." },
+      { "emote", "watches the sky with wide, hopeful eyes, whispering a prayer.", "NOD" },
+    },
+  },
 }
 
 -- ----------------------------------------------------------------- Rogue --
@@ -8536,6 +9007,574 @@ C.LINES.WARRIOR = {
       { "say", "Berserker Stance! Forgive me now, for I will not stop to ask later!", "ROAR" },
       { "emote", "lifts the blade to the sky with blazing eyes, then lowers it toward the foe." },
       { "say", "Fury, blessed and pointed in the right direction!" },
+    },
+  },
+}
+
+-- ------------------------------------------------------------ every class --
+-- Professions (the Director, 18 Dec: "let's add a professions bubble to the pie (able to be disabled too)"): the
+-- character's own professions that do something when cast, in one ring: the ones that open their window (Smelting is
+-- Mining's), Disenchant for an enchanter, and Fishing; only those known (each cast by name: the best rank). Forever
+-- has the original professions and no Jewelcrafting (wowhead.com/forever, warcraft.wiki.gg's WoW Forever; the site's
+-- own Forever recipe catalogue agrees). Gathering that casts nothing (Herbalism, Skinning, Mining's tracking) isn't here.
+-- Its picture is the Crafting window's for every profession (the book), none of its own choices'.
+C.ALL = {
+  { key = "professions", label = "Professions", icon = "INV_Misc_Book_09", known = true, flyout = {
+    { key = "alchemy", label = "Alchemy", spell = "Alchemy", icon = "Trade_Alchemy" },
+    { key = "blacksmithing", label = "Blacksmithing", spell = "Blacksmithing", icon = "Trade_BlackSmithing" },
+    { key = "enchanting", label = "Enchanting", spell = "Enchanting", icon = "Trade_Engraving" },
+    { key = "disenchant", label = "Disenchant", spell = "Disenchant", icon = "Spell_Holy_RemoveCurse" },
+    { key = "engineering", label = "Engineering", spell = "Engineering", icon = "Trade_Engineering" },
+    { key = "leatherworking", label = "Leatherworking", spell = "Leatherworking", icon = "INV_Misc_ArmorKit_17" },
+    { key = "tailoring", label = "Tailoring", spell = "Tailoring", icon = "Trade_Tailoring" },
+    { key = "smelting", label = "Smelting", spell = "Smelting", icon = "Spell_Fire_FlameBlades" },
+    { key = "cooking", label = "Cooking", spell = "Cooking", icon = "INV_Misc_Food_15" },
+    { key = "firstaid", label = "First Aid", spell = "First Aid", icon = "Spell_Holy_SealOfSacrifice" },
+    { key = "fishing", label = "Fishing", spell = "Fishing", icon = "Trade_Fishing" },
+  } },
+}
+
+C.LINES.ALL = {
+  professions = {
+    honorable = {
+      { "emote", "rolls back both sleeves with a knight's care and sets the tools in a neat row. \"A craft honestly learned is a vow kept every day. Let us see what can be made.\"", "NOD" },
+      { "emote", "squares the shoulders before the workbench as if before a lord. \"Proper work is its own kind of valor.\"" },
+      { "say", "A knight who cannot mend his own gear is only half armed. To work, then." },
+      { "emote", "bows once to the bench, then reaches for the tools.", "BOW" },
+      { "emote", "flexes tired fingers and surveys the materials with a steady eye. \"I give my word that nothing made by these hands will be shoddy.\"", "TALK" },
+      { "emote", "sets a hand over the heart, then over the toolkit. \"Craft well and serve well. The two are one oath.\"" },
+    },
+    boisterous = {
+      { "emote", "rolls up both sleeves with a flourish and slaps the nearest table. \"Right! Who wants to see a REAL craftsman at work? Stand back and be amazed!\"", "FLEX" },
+      { "emote", "cracks the knuckles one at a time, loud as a tavern door. \"Tools out, friends! Whatever you need made, I will make it BIGGER!\"", "LAUGH" },
+      { "say", "A hundred crafters in {land}, and I am the one you will toast tonight! Ha!" },
+      { "emote", "bangs a fist on the workbench and grins at the whole room.", "CHEER" },
+      { "emote", "pulls out the tools, kisses the best one, and spins it in the air. \"Make way, make way! The finest hands in {land} are going to work!\"", "ROAR" },
+      { "say", "Hold my ale, {pal}! I have something useful to make, and a bragging story to follow!" },
+    },
+    mystic = {
+      { "emote", "pushes back the sleeves and studies the lines of the palm before touching anything. \"The omens favor honest work today. Let us see what the pattern makes of us.\"", "TALK" },
+      { "emote", "spreads the tools on a cloth and watches how they fall. \"Crooked, and pointing north. A fine sign for a crafter.\"" },
+      { "say", "A craft is a spell with calluses. I will make something the stars did not expect." },
+      { "emote", "blows once on the tools, as if waking them from a long dream.", "NOD" },
+      { "emote", "rolls up the sleeves, and a faint spark jumps between the fingers. \"The work calls. I heard it in the smoke.\"", "POINT" },
+      { "emote", "squints at the bench, reading it like a page of runes." },
+    },
+    cunning = {
+      { "emote", "rolls up the sleeves and eyes the workbench with a sly grin. \"Time to turn a few scraps into a tidy profit.\"", "CHUCKLE" },
+      { "emote", "cracks the knuckles and lays out the tools in a neat row. \"Every craft is an angle. Let me find this one.\"", "TALK" },
+      { "say", "Let me see what I can make of this. And what someone will pay for it." },
+      { "emote", "tucks a coin purse out of sight and gets to work.", "NOD" },
+      { "emote", "glances over each shoulder, then pulls up a stool. \"Trade secrets stay secret. That is rather the point.\"" },
+      { "emote", "taps the side of the nose and smirks at the pile of materials." },
+    },
+    grim = {
+      { "emote", "rolls up the sleeves with the air of someone digging a grave. \"Work. It is all that stands between us and the dark.\"", "NOD" },
+      { "emote", "lays out the tools in a neat, grim row. \"Let me see what can be made of this. Not much, I expect.\"" },
+      { "say", "Hands busy, mind quiet. That is the only mercy a craft gives." },
+      { "emote", "squints at the bench and sighs the long sigh of the overworked." },
+      { "emote", "cracks the knuckles one at a time. \"Everything breaks. Someone has to mend it. Today, that is me.\"", "TALK" },
+      { "emote", "sets to work without a word and without a smile. \"Pride is for the living. I have a task.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "rolls up both sleeves and rubs the hands together with a grin. \"Let me see what I can make of this.\"", "CHUCKLE" },
+      { "emote", "pats the pack and hums a cheerful tune. \"Tools, check! Snacks, check! Now we can be useful, {pal}.\"", "CHEER" },
+      { "say", "A day's work starts with a laugh. Let us get busy!" },
+      { "emote", "sets out every tool in a neat row and admires the lineup." },
+      { "emote", "cracks the knuckles with a flourish. \"Stand back, everyone. Something wonderful is about to be made!\"", "FLEX" },
+      { "say", "Everything useful began as a pile of odds and ends. Time to make a pile useful!", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "rolls up both sleeves and bows the head over the tools. \"Bless these hands, and bless the work they are about to do.\"", "BOW" },
+      { "emote", "lays out the tools one by one with a quiet word of praise. \"A craft is a gift. Let me honor it by doing it well.\"" },
+      { "say", "May {spirits} guide my hands, and may what I make serve others well." },
+      { "emote", "touches the tools to the brow as if they were holy things. \"Grant me patience and a steady eye. Praise be.\"", "NOD" },
+      { "emote", "breathes a short prayer of gratitude for the skill in these fingers." },
+      { "say", "Let me see what I can make of this, with a grateful heart.", "TALK" },
+    },
+  },
+  alchemy = {
+    honorable = {
+      { "emote", "grinds herbs in a mortar and tips the powder into a bubbling flask. \"A potion is a promise to the one who drinks it. I will not break it with careless measures.\"", "NOD" },
+      { "emote", "holds a vial to the light and swirls it with steady care. \"Steady hands, clear eyes. That is the honor of the alembic.\"" },
+      { "say", "If this fizzes, I shall bear it bravely. If it explodes, I shall bear it with courtesy." },
+      { "emote", "corks a flask with a pop and gives it a respectful nod.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "grinds herbs in a mortar so hard the whole bench shakes. \"Another round of potions! Drink one and you will punch a mountain!\"", "LAUGH" },
+      { "emote", "swirls a bubbling flask under the nose and sneezes loudly. \"Fizz, pop, and a bad smell! That means it is working!\"", "CHUCKLE" },
+      { "say", "Lead into gold? Pah! I can turn a dull day into a feast with one flask!" },
+      { "emote", "holds a glowing vial up to the light and cheers when it does not explode.", "CHEER" },
+    },
+    mystic = {
+      { "emote", "drops a pinch of herb into the flask, and the liquid turns the color of twilight. \"The bubbles spell out a word. I will not say which.\"", "TALK" },
+      { "emote", "grinds petals in the mortar, humming under the breath. \"Every potion is a secret told in steam.\"" },
+      { "say", "Fizz, pop, and a purple cloud. The omens never lie about a fine brew." },
+      { "emote", "holds a vial to the light and watches a shape swirl inside.", "NOD" },
+    },
+    cunning = {
+      { "emote", "grinds a handful of herbs in a mortar and sniffs the green smoke. \"A pinch of this, a drop of that, and a potion worth three times the cost.\"", "CHUCKLE" },
+      { "emote", "holds a bubbling vial up to the light with a wink. \"Drink it and find out. The first sip is free, the second is not.\"" },
+      { "say", "Transmutation: turning one thing into a more expensive thing. My favourite kind of magic." },
+      { "emote", "corks a fizzing flask and slips it into a hidden pocket.", "NOD" },
+    },
+    grim = {
+      { "emote", "grinds herbs in the mortar with a joyless, steady hand. \"Poison or cure. The difference is mostly the dose.\"", "NOD" },
+      { "emote", "holds a bubbling vial to the light and frowns. \"It fizzes. That is either a good sign or the last one.\"" },
+      { "say", "Drink it. If it kills you, at least the flask is empty." },
+      { "emote", "corks a smoking flask and sets it far from the face.", "TALK" },
+    },
+    jovial = {
+      { "emote", "grinds herbs in a mortar and sniffs the green powder with delight. \"Smells like a garden having a party!\"", "LAUGH" },
+      { "emote", "tips a bubbling vial and watches the colors swirl. \"A dash of this, a pinch of that, and fizz! It is mostly safe.\"" },
+      { "say", "If it turns purple, we cheer. If it turns green, we duck. Either way, a fun time!" },
+      { "emote", "gives the flask a gentle shake and jumps when it pops.", "CHUCKLE" },
+    },
+    spiritual = {
+      { "emote", "grinds herbs in the mortar and whispers a blessing over each pinch. \"Gentle leaves, give up your strength, and be praised for it.\"", "BOW" },
+      { "emote", "holds a bubbling flask to the light with a look of wonder. \"Behold, a wonder from the humblest weed. {Spirits} be praised!\"" },
+      { "say", "May this draft heal and never harm. I offer it with open hands.", "NOD" },
+      { "emote", "ducks as a vial fizzes and pops, then laughs and feels grateful it was only steam.", "LAUGH" },
+    },
+  },
+  blacksmithing = {
+    honorable = {
+      { "emote", "lays a glowing bar on the anvil and raises the hammer. \"Each blow is a vow. Strike true, and the blade will serve its bearer true.\"", "FLEX" },
+      { "emote", "plunges the iron into the trough in a roar of steam. \"Fire made it, water set it, and honor shall wield it.\"" },
+      { "say", "A knight is only as true as his steel, and steel is only as true as its smith." },
+      { "emote", "wipes soot from the brow and inspects the edge with a critical eye.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "swings the hammer in a wide arc and the anvil rings like a bell. \"Hear that, {pal}? That is the sound of a blade being born!\"", "ROAR" },
+      { "emote", "plunges red iron into the bucket and bellows through the hissing steam. \"Hot iron and cold ale! The two best things in the world!\"", "LAUGH" },
+      { "say", "I could forge you a sword so sharp it cuts the rumors out of the room!" },
+      { "emote", "wipes the soot from the brow and slaps the anvil like a faithful hound.", "FLEX" },
+    },
+    mystic = {
+      { "emote", "lifts the hammer, and sparks scatter like a handful of tiny stars. \"Read the sparks. They tell of a blade that will never break.\"", "TALK" },
+      { "emote", "plunges the hot iron into water and listens to the hiss. \"The steam whispers its name. I will keep it to myself.\"" },
+      { "say", "The anvil rings, and the metal remembers what it was meant to be." },
+      { "emote", "stares into the forge until the embers seem to blink back.", "NOD" },
+    },
+    cunning = {
+      { "emote", "swings the hammer and sends sparks across the anvil. \"A fine blade, and the price rises with every strike.\"", "FLEX" },
+      { "emote", "plunges hot iron into the barrel and grins at the hiss. \"Quenched, tempered, and fit to be overcharged for.\"" },
+      { "say", "Plate is only metal until somebody is afraid to be without it. Then it is profit." },
+      { "emote", "runs a thumb along a fresh edge and nods, pleased.", "NOD" },
+    },
+    grim = {
+      { "emote", "drags a glowing bar from the coals and sets it on the anvil. \"Iron does not complain. I envy it.\"", "NOD" },
+      { "emote", "brings the hammer down, again and again, sparks dying in the dark. \"Each blow is one more day of the same.\"" },
+      { "say", "A blade for the wars. Another one for the funeral." },
+      { "emote", "plunges hot steel into the barrel, and the hiss echoes like a last breath." },
+    },
+    jovial = {
+      { "emote", "swings the hammer and sends a shower of cheerful sparks flying. \"Clang, clang! The anvil sings, and so do I!\"", "CHEER" },
+      { "emote", "plunges hot iron into the water and beams at the hiss. \"Hear that? That is the sound of a job well done.\"" },
+      { "say", "Plate armor is a very sturdy hug for the whole body." },
+      { "emote", "taps the anvil in time to a merry tune and hums along.", "DANCE" },
+    },
+    spiritual = {
+      { "emote", "raises the hammer high and offers gratitude for the fire before the first blow. \"Bless this iron, bless this flame, and bless whoever bears what I forge.\"", "THANK" },
+      { "emote", "quenches a glowing blade in a hiss of steam and bows to it. \"Rise from the fire, strong and true. Praise be.\"" },
+      { "say", "May every blade I make defend the faithful and spare the innocent." },
+      { "emote", "listens to the ring of the hammer as though it were a hymn.", "NOD" },
+    },
+  },
+  enchanting = {
+    honorable = {
+      { "emote", "traces a glowing rune in the air and lets it sink into the blade. \"Bind this edge to a noble purpose. Let it never be raised in shame.\"", "TALK" },
+      { "emote", "scatters a pinch of shimmering dust, and soft light settles on the cloak. \"Magic is a gift, and gifts are owed to a worthy cause.\"" },
+      { "say", "A true enchantment is spoken softly and kept faithfully." },
+      { "emote", "lifts the runed rod and speaks a quiet word of binding.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "flicks glittering dust over the blade and blows on it with a big grin. \"Sparkle, sparkle, and now it hits TWICE as hard! Ha!\"", "CHEER" },
+      { "emote", "waves the runed rod about, nearly knocking over a mug. \"Mind the glow, friends! It bites and it bites loudly!\"", "LAUGH" },
+      { "say", "A pinch of magic in the steel and a lot of boasting after! That is how it is done!" },
+      { "emote", "holds a freshly bound cloak up for all to admire and spins it with pride.", "FLEX" },
+    },
+    mystic = {
+      { "emote", "draws a glowing rune in the air, and the dust begins to drift in a slow circle. \"The rune knows its place already. I only remind it.\"", "TALK" },
+      { "emote", "sprinkles shimmering dust over the blade and murmurs a binding. \"Sleep within the steel, tiny spark, and wake when needed.\"", "POINT" },
+      { "say", "Magic wants a door to step through. I only draw it." },
+      { "emote", "tilts the rod until the runes flare, then dim, like a slow breath." },
+    },
+    cunning = {
+      { "emote", "traces a glowing rune over the gear with a rod and a sly smile. \"A modest sparkle, and the price doubles. Magic is wonderful that way.\"", "CHUCKLE" },
+      { "emote", "sprinkles shimmering dust and whispers a word into the fabric." },
+      { "say", "Bound in magic, signed in shadow, and sold to the highest bidder." },
+      { "emote", "steps back to admire the glow, then quietly checks the market. \"Beautiful work. Now, who is buying?\"", "TALK" },
+    },
+    grim = {
+      { "emote", "traces a pale rune into the air with the rod, and it gutters like a dying candle. \"Bound. For a while. Everything fades.\"", "TALK" },
+      { "emote", "sifts glittering dust between the fingers, expression flat. \"Magic in a sleeve. Pretty. Short lived.\"" },
+      { "say", "A charm on the blade. May it outlast its owner." },
+      { "emote", "murmurs a word, and a faint glow settles into the gear.", "NOD" },
+    },
+    jovial = {
+      { "emote", "sprinkles glittering dust and watches the runes begin to glow. \"Sparkles make everything better. That is a known fact.\"", "CHUCKLE" },
+      { "emote", "waves the rod in a looping flourish and giggles at the shimmer. \"A pinch of magic for the road, and no extra charge!\"" },
+      { "say", "Bind a wish into the weave and tie it with a ribbon of light." },
+      { "emote", "holds the blade up to the shine and nods, quite pleased.", "NOD" },
+    },
+    spiritual = {
+      { "emote", "traces a glowing rune with the rod and breathes a prayer over it. \"Let this blessing take root in the weave and never fade.\"", "TALK" },
+      { "emote", "sprinkles shimmering dust over the gear and smiles in awe. \"Light of the unseen, rest here. We are grateful for you.\"" },
+      { "say", "May {spirits} bless what I bind, and may it keep its bearer safe." },
+      { "emote", "holds a fading glow in cupped hands and offers up quiet praise.", "BOW" },
+    },
+  },
+  disenchant = {
+    honorable = {
+      { "emote", "holds the old gear aloft, then lets it crumble into glittering dust. \"Farewell, faithful steel. You served well, and your essence will serve again.\"", "BOW" },
+      { "emote", "sweeps the shimmering shards into a pouch with a solemn nod. \"Nothing is wasted. Even a fallen blade leaves something worthy behind.\"" },
+      { "say", "A moment of silence for the craftsman who made it. Now, to the dust." },
+      { "emote", "watches the last glimmer fade and bows the head.", "KNEEL" },
+    },
+    boisterous = {
+      { "emote", "crushes a magic trinket with a mighty clap, and sparkling dust rains down. \"Ha! One fine blade, now one fine pile of glitter! Worth every coin!\"", "LAUGH" },
+      { "emote", "scoops up the shining shards and counts them with a greedy grin. \"Off you crumble, pretty thing! Hurrah for shopping money!\"", "CHUCKLE" },
+      { "say", "Do not weep over the sword, {pal}! The dust will buy the whole tavern a round!" },
+      { "emote", "sweeps the glittering powder into a pouch and pats it like a prize pig.", "CHEER" },
+    },
+    mystic = {
+      { "emote", "taps the item once, and it sighs into a heap of glittering dust. \"Its dream is over. The sparkle goes on to dream another.\"", "TALK" },
+      { "emote", "sifts the shards through the fingers and frowns at what the pattern shows. \"A pity. But nothing in the arcane is truly lost.\"" },
+      { "say", "Unmade, yet not ended. The omens call it a turning of the page.", "NOD" },
+      { "emote", "gathers the fine dust into a pouch, glancing guiltily at the empty spot where a treasure lay." },
+    },
+    cunning = {
+      { "emote", "holds the item up with a pang of regret, then smirks as it crumbles to dust. \"Such a shame. The dust is worth more, though.\"", "CHUCKLE" },
+      { "emote", "scoops up the glittering shards and weighs them in a palm. \"One man's old gear is another's essence of profit.\"" },
+      { "say", "Nothing is wasted. It only changes into something easier to sell." },
+      { "emote", "sweeps the sparkling remains into a pouch with a satisfied nod.", "NOD" },
+    },
+    grim = {
+      { "emote", "holds the gear up, sighs, and crushes the glow out of it. \"It was fine once. Now it is dust. Such is the way.\"", "NOD" },
+      { "emote", "watches the item crumble into glittering powder. \"Gone. Rather like everything else I have ever owned.\"" },
+      { "say", "Good things are made to be broken down. I understand that better than most." },
+      { "emote", "sweeps the shards into a pouch with a flat, tired look.", "SHY" },
+    },
+    jovial = {
+      { "emote", "taps the old piece of gear and it crumbles into a sparkling heap. \"Farewell, old boots! You made such pretty dust.\"", "BOW" },
+      { "emote", "scoops up the glittering shards with a cheerful sniff. \"Nothing is wasted. Today's boots are tomorrow's sparkles!\"" },
+      { "say", "A moment of silence for the sword, then a loud cheer for the dust!", "APPLAUD" },
+      { "emote", "dabs a tear from the eye, then pockets the shards with a grin." },
+    },
+    spiritual = {
+      { "emote", "lays the old gear down gently and speaks a farewell over it. \"You served well. Now return your light to the world.\"", "BOW" },
+      { "emote", "watches the item crumble to shining dust with a soft sigh. \"Nothing is lost. It becomes a blessing for another day.\"" },
+      { "say", "Forgive me for unmaking you. I am grateful for all you were." },
+      { "emote", "gathers the sparkling dust with reverence and a soft prayer.", "THANK" },
+    },
+  },
+  engineering = {
+    honorable = {
+      { "emote", "tightens a bolt, adjusts the goggles and eyes a ticking contraption with suspicion. \"I do not fear the enemy's blade, but this device has a worrying hum.\"", "TALKQ" },
+      { "emote", "ducks behind the workbench as a puff of smoke rises. \"A knight must be brave in all things. Even in tinkering.\"" },
+      { "say", "Gears and powder, wits and patience. Stand back, gentle sirs, I give no guarantees." },
+      { "emote", "gives the gadget a firm tap and listens to it rattle.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "tightens one last bolt and steps back from a smoking contraption. \"Stand clear! It may fly, it may sing, or it may blow like a barrel of powder!\"", "LAUGH" },
+      { "emote", "pushes the goggles up the forehead and rattles a handful of gears. \"Nobody builds a louder gadget than I do! Not one soul!\"", "FLEX" },
+      { "say", "A pinch of blasting powder for luck, and a tankard for courage! Now, where did the thing land?" },
+      { "emote", "ducks as a spring pings across the room and bursts out laughing.", "ROAR" },
+    },
+    mystic = {
+      { "emote", "tightens a bolt, and a gear spins up with a thin, unsteady whine. \"The cogs foretell a loud afternoon. I am prepared.\"", "TALK" },
+      { "emote", "pulls the goggles down and peers at a smoking contraption. \"The smoke curls left. That means it will explode to the left.\"" },
+      { "say", "A gadget is only a prophecy with moving parts." },
+      { "emote", "leans well away from the device and flicks the switch.", "CHUCKLE" },
+    },
+    cunning = {
+      { "emote", "adjusts the goggles and tightens a bolt on a smoking gadget. \"It might explode. That is why I charge a deposit.\"", "LAUGH" },
+      { "emote", "tosses a gear in the air and catches it behind the back. \"Gears, powder and a clever scheme. Everything a business needs.\"" },
+      { "say", "If it works, I take the credit. If it blows up, nobody saw me." },
+      { "emote", "ducks behind the workbench as something fizzes, then peeks out with a wink.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "tightens a bolt, then steps well back from the contraption. \"It will work. Or it will not. Either way, someone is leaving.\"", "POINT" },
+      { "emote", "peers through the goggles at a ticking, smoking tangle of gears. \"I have buried colleagues for less.\"" },
+      { "say", "Gears, powder and doom. A fine trade." },
+      { "emote", "pats the machine once, with no affection whatsoever.", "CHUCKLE" },
+    },
+    jovial = {
+      { "emote", "tightens a bolt, pulls the goggles down and gives the gadget a wary poke. \"It ticks, which is a promising sign. Mostly.\"", "CHUCKLE" },
+      { "emote", "ducks behind a crate as the contraption lets out a puff of smoke. \"That was supposed to happen! Probably!\"", "LAUGH" },
+      { "say", "Gears, springs, and a heap of hope. That is all it takes!" },
+      { "emote", "wipes oily hands on a rag and beams at the whirring machine." },
+    },
+    spiritual = {
+      { "emote", "tightens a bolt and mutters a hopeful prayer to the heavens. \"Bless this contraption, and let it not explode. Hear me, {spirits}.\"", "TALK" },
+      { "emote", "adjusts the goggles and peers at a smoking gadget with wide eyes. \"It works! Praise be, it works, and nothing is on fire!\"", "CHEER" },
+      { "say", "May every gear turn true, and every spark stay where it belongs." },
+      { "emote", "pats the whirring machine as if it were a faithful beast and praises it quietly." },
+    },
+  },
+  leatherworking = {
+    honorable = {
+      { "emote", "stretches a cured hide across the table and draws the awl through it. \"Boots and jerkins are the quiet armor of the realm. I shall stitch them as if for a king.\"", "NOD" },
+      { "emote", "pulls the thread tight and trims the seam with a flourish. \"A strong stitch holds when oaths are tested.\"" },
+      { "say", "The hide gave its all. The least I can do is shape it with respect." },
+      { "emote", "tests the strap with a sharp tug and smiles at the result.", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "slaps a thick hide onto the table, raising a cloud of dust. \"Now THAT is a hide! Boots, jerkins, and a belt so big it hugs a whole feast!\"", "CHEER" },
+      { "emote", "jabs the awl through the leather and pulls the thread tight. \"Stitch it twice and nothing in {land} will tear it!\"", "FLEX" },
+      { "say", "I make armor tough enough to bounce a boar and soft enough for a nap!" },
+      { "emote", "holds up a finished boot and stamps it on the floor with a thud.", "LAUGH" },
+    },
+    mystic = {
+      { "emote", "stretches a cured hide flat and traces the grain with one finger. \"Every hide holds the shape of the beast that wore it. I merely listen.\"", "TALK" },
+      { "emote", "pulls the thread tight, and the awl glints in the dim light. \"Stitch by stitch, the pattern shows itself.\"" },
+      { "say", "These boots will walk roads I have only glimpsed in dreams.", "NOD" },
+      { "emote", "smooths a seam and presses an ear to the leather as if it might answer." },
+    },
+    cunning = {
+      { "emote", "stretches a cured hide across the table and pulls the thread tight. \"Sturdy boots, sturdy price. Nobody haggles over comfort.\"", "NOD" },
+      { "emote", "pushes an awl through the leather with careful, quiet precision. \"Every stitch hides a secret pocket. Do not tell the customers.\"" },
+      { "say", "Beast hides turned to fine armor. The beasts never see a copper of it." },
+      { "emote", "buffs a finished jerkin with a sleeve and holds it up to admire.", "CHEER" },
+    },
+    grim = {
+      { "emote", "pulls the thread tight through a stiff, dark hide. \"Something died for this. The least I can do is stitch it well.\"", "NOD" },
+      { "emote", "pushes the awl through the leather with grim patience. \"Strong boots. You will need them for the walk to the grave.\"" },
+      { "say", "A good jerkin keeps the claws off. For a time." },
+      { "emote", "scrapes a hide clean and hangs it to cure, humming something morbid.", "TALK" },
+    },
+    jovial = {
+      { "emote", "pulls a thread tight through the hide and pats the seam. \"Sturdy and snug. Like a cozy jacket for a bear!\"", "NOD" },
+      { "emote", "hums over the awl, punching neat tiny holes in the leather. \"Poke, poke, stitch. Somebody is getting new boots!\"" },
+      { "say", "A fine hide never goes to waste. Bring me the wolf, and I will bring you a hat!", "LAUGH" },
+      { "emote", "sniffs the cured leather and smiles at the warm smell." },
+    },
+    spiritual = {
+      { "emote", "runs a palm over the cured hide and offers gratitude to the beast it came from. \"Your gift will not be wasted. We honor you with every stitch.\"", "BOW" },
+      { "emote", "pulls the thread through with the awl and hums a gentle hymn. \"Strong seams, steady heart. Praise be to the maker of all hides.\"" },
+      { "say", "May these boots carry their wearer over every road, safe and blessed." },
+      { "emote", "holds up the finished jerkin with quiet pride and nods with gratitude.", "NOD" },
+    },
+  },
+  tailoring = {
+    honorable = {
+      { "emote", "unrolls a bolt of cloth and measures it with a careful eye. \"Even the humblest robe deserves a straight seam and an honest hem.\"", "NOD" },
+      { "emote", "threads the needle on the first try and presses on with calm. \"A knight's patience is not only for the battlefield.\"" },
+      { "say", "Silk and thread, as courteous as a bow. Let us make something worthy." },
+      { "emote", "holds up the finished cloth and brushes away a stray thread.", "TALK" },
+    },
+    boisterous = {
+      { "emote", "snaps a bolt of cloth open with a crack and measures it across both arms. \"Robes for the whole tavern! Roomy ones, for the feast days!\"", "LAUGH" },
+      { "emote", "threads the needle at the first try and cheers at no one in particular. \"Straight seams, steady hands, and a very loud song while I work!\"", "CHEER" },
+      { "say", "Silk so fine it makes a king jealous! Come on, feel it, I dare you!" },
+      { "emote", "shakes out a new bag and peers inside as if expecting a feast to be in there.", "CHUCKLE" },
+    },
+    mystic = {
+      { "emote", "threads the needle on the first try and glances at the sky as if thanking it. \"The cloth wants to be a robe. The thread already knows.\"", "TALK" },
+      { "emote", "measures a bolt of silk and holds it up against the light. \"Do you see the pattern woven in the weave? Few ever do.\"" },
+      { "say", "A neat seam is a ward against the unseen." },
+      { "emote", "snips the thread, and the last loose strand curls into a tiny spiral.", "NOD" },
+    },
+    cunning = {
+      { "emote", "snips a thread with a flourish and smooths a bolt of silk. \"A neat seam shows an honest trade. A hidden one shows a clever trade.\"", "CHUCKLE" },
+      { "emote", "measures a length of cloth twice and pockets the spare scrap. \"Waste not, want not. Sell the scraps.\"" },
+      { "say", "A robe, a bag, a bargain. Pick any two, and I will find a way to charge for the third." },
+      { "emote", "threads a needle in one smooth motion and grins.", "TALK" },
+    },
+    grim = {
+      { "emote", "measures the cloth twice and cuts once, as the dead would advise. \"A neat seam. It will outlive the wearer.\"", "NOD" },
+      { "emote", "threads the needle on the first try, with no pleasure at all. \"Robes for the doomed. At least they will die well dressed.\"" },
+      { "say", "Silk and dread, stitched together. Fine work, in its way." },
+      { "emote", "bites off the thread and glares at the finished hem.", "SHY" },
+    },
+    jovial = {
+      { "emote", "measures a length of cloth and snips it with a cheerful snap. \"Measure twice, cut once, snack in between.\"", "CHUCKLE" },
+      { "emote", "threads the needle on the first try and does a tiny jig. \"Did you see that? First try! Nobody saw. Still a triumph.\"", "DANCE" },
+      { "say", "Silk for the robes, wool for the cozy socks, and a pocket for pie." },
+      { "emote", "holds up a finished bag and gives the stitching a proud tug." },
+    },
+    spiritual = {
+      { "emote", "smooths a bolt of cloth across the table and blesses it with a murmur. \"Soft cloth, hold fast. May you warm the one who wears you.\"", "BOW" },
+      { "emote", "draws the needle through in a neat, steady line. \"Each stitch is a soft prayer. {Spirits} willing, this robe will last.\"" },
+      { "say", "Let every seam be true, and every thread be blessed." },
+      { "emote", "shakes out the finished robe and offers gratitude with a glad sigh.", "THANK" },
+    },
+  },
+  smelting = {
+    honorable = {
+      { "emote", "stokes the forge until the ore glows and flows into the mold. \"Fire proves what is pure. May we all be tested as well as this ore.\"", "NOD" },
+      { "emote", "skims the slag from a molten bar and sets it to cool. \"Only the dross is cast off, and the true metal remains.\"" },
+      { "say", "Copper, iron, mithril. Each must be honored, or it will not serve." },
+      { "emote", "wipes the sweat from the brow and grins at the gleaming bars.", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "heaves a heavy ore into the roaring forge and leaps back from the sparks. \"Melt, you stubborn rock! Give me bars worth bragging about!\"", "ROAR" },
+      { "emote", "ladles glowing metal into a mould and wipes the sweat with a rag. \"Hot enough to roast a boar! Perhaps I will roast one while I wait!\"", "LAUGH" },
+      { "say", "Copper, iron, mithril, all the same to me! They all hit the fire and come out shiny!" },
+      { "emote", "raises a glowing bar high and stamps a boot in triumph.", "CHEER" },
+    },
+    mystic = {
+      { "emote", "feeds the ore into the roaring forge and watches the glow climb. \"Stone gives up its heart in fire. The omens call it fair.\"", "TALK" },
+      { "emote", "skims the slag and reads the swirls it leaves in the crucible. \"Molten, bright, and full of secrets.\"" },
+      { "say", "From the dark earth, a bar of light. Remember this when the days grow dim." },
+      { "emote", "tips the crucible, and the metal pours like a slow, glowing river.", "NOD" },
+    },
+    cunning = {
+      { "emote", "tips glowing ore into the crucible and squints at the molten glare. \"Rock goes in, bars come out. That is the best exchange rate in the world.\"", "CHUCKLE" },
+      { "emote", "skims the slag off the top with a ladle and clucks the tongue." },
+      { "say", "Copper, iron, mithril, thorium. Every bar is a coin that has not been spent yet." },
+      { "emote", "stacks the cooling bars in a careful pile and counts them twice. \"Twice, so nobody can say I was careless.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "feeds raw ore to the roaring forge and stares into the glow. \"Everything ends in fire. Ore at least becomes something.\"", "NOD" },
+      { "emote", "skims black slag off the molten surface. \"Waste. Pour it away. There is always more.\"" },
+      { "say", "Copper, iron, mithril. The earth gives it up as grudgingly as I do." },
+      { "emote", "pours a glowing bar into the mould, face lit red and hollow.", "TALK" },
+    },
+    jovial = {
+      { "emote", "feeds ore into the forge and leans back from the glow. \"Hot rock goes in, shiny bars come out. Magic, really!\"", "CHEER" },
+      { "emote", "ladles molten metal into a mold and whistles along. \"Mind the slag, {pal}. It bites worse than a mean cousin.\"" },
+      { "say", "Copper, iron, mithril. Every bar is a gift from the earth!" },
+      { "emote", "wipes the brow and admires a row of cooling bars.", "THANK" },
+    },
+    spiritual = {
+      { "emote", "feeds the ore into the roaring forge and speaks a blessing to the flame. \"Fire of the deep, free what the earth has held. We are grateful.\"", "BOW" },
+      { "emote", "watches molten metal pour in a bright ribbon, awed and silent. \"Out of stone, a gift. Praise be to the mountain.\"" },
+      { "say", "May this iron become something worthy, and may nothing be wasted." },
+      { "emote", "lifts a glowing bar with the tongs and nods in deep gratitude.", "NOD" },
+    },
+  },
+  cooking = {
+    honorable = {
+      { "emote", "turns the meat on the spit and breathes in the smell of supper. \"A warm meal is the host's oath to the weary traveler. Sit, and be welcome.\"", "TALK" },
+      { "emote", "sprinkles spice over the pan with a courtly flourish. \"The feast table is no place for stinginess.\"" },
+      { "say", "Hunger conquers more knights than dragons ever did. I shall defend you from it." },
+      { "emote", "tastes from the ladle, considers gravely, and nods approval.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "tosses a haunch of meat onto the flames and sniffs the smoke with delight. \"Supper is coming, {pal}! Bring your appetite and a very big plate!\"", "CHEER" },
+      { "emote", "tastes the stew, smacks the lips, and throws in a fistful more spice. \"Needs more fire! And more meat! And possibly more ale!\"", "LAUGH" },
+      { "say", "The best feasts end with grease on the chin and a song on the lips! Come eat!" },
+      { "emote", "bangs a ladle on a pot until the whole camp comes running.", "ROAR" },
+    },
+    mystic = {
+      { "emote", "turns the meat over the flame and inhales the smoke as if it were a message. \"Supper is written in the smoke. It says: salt.\"", "TALK" },
+      { "emote", "scatters spices into the pot and murmurs a blessing over the steam. \"A hot meal outlasts any curse on the road.\"" },
+      { "say", "The fire hums while the stew thinks about being done. It will tell me when." },
+      { "emote", "tastes from the ladle, pauses, and nods slowly at nothing in particular.", "NOD" },
+    },
+    cunning = {
+      { "emote", "sprinkles a secret spice over the sizzling meat and sniffs deeply. \"A hot meal on the road is worth a few extra coins. Hunger is a loyal customer.\"", "CHUCKLE" },
+      { "emote", "turns the spit and winks at the crowd gathering by the fire. \"Supper is almost done. And of course there is a price.\"" },
+      { "say", "The recipe is a secret. The smell is free advertising." },
+      { "emote", "tastes the stew, smacks the lips and quietly raises the price.", "NOD" },
+    },
+    grim = {
+      { "emote", "turns the spit over the flames, expression unmoved. \"Supper. A meal before the next doom, if nothing else.\"", "NOD" },
+      { "emote", "tastes the stew, winces, and adds more salt. \"It will not kill you. Probably. That is the best I offer.\"" },
+      { "say", "Eat while it is hot. Everything else is cold." },
+      { "emote", "sets a steaming plate down like laying a wreath.", "TALK" },
+    },
+    jovial = {
+      { "emote", "sniffs the sizzling pan and sighs with pure joy. \"Now that is the smell of a glorious supper!\"", "CHEER" },
+      { "emote", "tastes the stew, adds a pinch of spice and tastes it again. \"Needs more care. And more salt.\"", "LAUGH" },
+      { "say", "A full belly is the best armor there is. Come, {pal}, sit and eat!" },
+      { "emote", "flips the meat over the flames and licks the lips.", "CHUCKLE" },
+    },
+    spiritual = {
+      { "emote", "holds both hands over the fire and offers gratitude for the meal to come. \"Bless this food and all who will share it. Praise be.\"", "THANK" },
+      { "emote", "sprinkles spice over the sizzling meat and breathes in the smell with a smile. \"Supper is a prayer we can taste. Come, eat and be grateful.\"" },
+      { "say", "May every hungry traveler find a warm fire and a full bowl." },
+      { "emote", "tastes the stew, closes both eyes, and murmurs a hymn of praise.", "CHEER" },
+    },
+  },
+  firstaid = {
+    honorable = {
+      { "emote", "winds linen around a wound with quick and gentle hands. \"Hold still, brave one. A wound tended swiftly is a battle won.\"", "KNEEL" },
+      { "emote", "ties off the bandage and pats it firm. \"There. No knight is shamed by needing aid.\"" },
+      { "say", "To bind the hurts of an ally is as noble as any charge." },
+      { "emote", "tears a clean strip from the cloth and kneels beside the wounded.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "tears a length of linen with the teeth and winds it round a wound with lightning speed. \"Hold still! A tight bandage and a loud story fix any hurt!\"", "FLEX" },
+      { "emote", "ties off the bandage with a big knot and gives the patient a hearty slap. \"There! Fixed up and grinning! Now fetch another scar to brag about!\"", "LAUGH" },
+      { "say", "Do not cry over a scratch, {pal}! I have wrapped worse, and I did it laughing!" },
+      { "emote", "rolls bandages by the armful and stacks them like firewood.", "CHUCKLE" },
+    },
+    mystic = {
+      { "emote", "tears a length of linen and winds it with slow, careful hands. \"Hold still. I saw this wound mend before it ever opened.\"", "TALK" },
+      { "emote", "ties off the bandage and taps it twice for luck. \"The cloth remembers how to hold. So do you.\"" },
+      { "say", "Linen, wool, silk, and a quiet word. That is the oldest charm there is." },
+      { "emote", "folds the last bandage and tucks it away, glancing at the stars.", "NOD" },
+    },
+    cunning = {
+      { "emote", "winds a clean bandage tight with a brisk, businesslike snap. \"Linen, wool or silk. Better materials, better rates.\"", "NOD" },
+      { "emote", "tears a strip of cloth and glances at the wound with a raised brow. \"Hold still. It will sting, and so will the bill.\"" },
+      { "say", "Healing for a fair fee. Dying for free, but nobody ever picks that option." },
+      { "emote", "ties off the bandage with a cheerful tap and holds out a palm.", "BEG" },
+    },
+    grim = {
+      { "emote", "winds linen round the wound with quick, practised hands. \"Hold still. I have seen worse. I have buried worse.\"", "KNEEL" },
+      { "emote", "tears a strip of bandage and ties it off tight. \"There. You may bleed a bit less. Try to be grateful.\"" },
+      { "say", "Bandaged. Death can wait its turn." },
+      { "emote", "dabs the cut with anti-venom and mutters a curse at the snake.", "NOD" },
+    },
+    jovial = {
+      { "emote", "rolls out a clean bandage with a gentle smile. \"Hold still, {pal}. This will be over before you can say ouch.\"", "NOD" },
+      { "emote", "wraps a bandage in a neat bow and pats it flat. \"Fancy! Now the wound looks very well dressed.\"", "CHUCKLE" },
+      { "say", "A bandage, a kind word, and a biscuit. That fixes nearly everything." },
+      { "emote", "snips a strip of linen and tucks the roll away for later." },
+    },
+    spiritual = {
+      { "emote", "winds a clean bandage with careful hands and whispers a blessing. \"Be healed, be whole. May {spirits} watch over you.\"", "KNEEL" },
+      { "emote", "cuts a length of linen and gives a quiet prayer for whoever needs it. \"No wound is too deep for mercy. Hold still, and be at peace.\"" },
+      { "say", "Every bandage is a gentle kindness. I offer it gladly." },
+      { "emote", "ties off the wrap and bows in gratitude as the bleeding stops.", "BOW" },
+    },
+  },
+  fishing = {
+    honorable = {
+      { "emote", "casts the line in a long arc and settles beside the water. \"Patience is a knight's quiet virtue. The fish will come when they are willing to meet me.\"", "NOD" },
+      { "emote", "watches the bobber with a steady eye, not moving a muscle. \"Courtesy toward the water, and the water may be courteous in return.\"" },
+      { "say", "It was this long, I swear on my honor. Hold your hands apart farther still.", "LAUGH" },
+      { "emote", "feels a sudden tug and braces both feet, then reels in.", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "casts the line in a long whistling arc and plants both feet on the shore. \"This one will be the size of a barrel! Mark my words!\"", "FLEX" },
+      { "emote", "watches the bobber with a huge grin, then jerks the pole up at the splash. \"Got you! Come here, you slippery coward!\"", "CHEER" },
+      { "say", "The one that got away was twice as big, and I will tell the tale for years!" },
+      { "emote", "waits, humming a loud tavern song, and frightens every fish for a mile around.", "LAUGH" },
+    },
+    mystic = {
+      { "emote", "casts the line in a long, silver arc and goes still as a stone. \"The water holds a secret. Soon it will bite.\"", "TALK" },
+      { "emote", "watches the bobber as though it were a crystal ball. \"It dips for those who stop wanting it to.\"" },
+      { "say", "Somewhere below, a fish dreams of me. I will wake it gently." },
+      { "emote", "reels in a tangle, studies the knots, and finds a message in them.", "CHUCKLE" },
+    },
+    cunning = {
+      { "emote", "flicks the line out over the water and settles back in the shade. \"Patience is only waiting for a profit to bite.\"", "CHUCKLE" },
+      { "emote", "watches the bobber with half-closed eyes, then yanks hard. \"There it is! Dinner, or a nice sale at the market.\"" },
+      { "say", "The one that got away was probably worth a fortune. They always are." },
+      { "emote", "pulls up an empty hook and glares at the water with a sly squint.", "RUDE" },
+    },
+    grim = {
+      { "emote", "casts the line into black water and settles in for a long wait. \"Patience is just despair that learned to sit down.\"", "TALK" },
+      { "emote", "stares at the bobber for a very long time. \"Nothing bites. Nothing ever does.\"" },
+      { "say", "A bite! No, a weed. Naturally." },
+      { "emote", "reels in a limp, gasping fish and meets its eye with understanding.", "NOD" },
+    },
+    jovial = {
+      { "emote", "casts the line in a long lazy arc and settles in with a contented sigh. \"Now we wait. Best part of the day, if you ask me!\"", "TALK" },
+      { "emote", "jerks the pole as the bobber dips, then reels in with a whoop. \"I have got one! It is a whopper! Or a boot!\"", "CHEER" },
+      { "say", "The one that got away was enormous, I tell you. Wider than a barn!", "LAUGH" },
+      { "emote", "watches the bobber float with a patient smile and hums a song." },
+    },
+    spiritual = {
+      { "emote", "casts the line out over the water and bows to the stillness. \"Quiet water, give what you will. I am grateful for whatever comes.\"", "BOW" },
+      { "emote", "watches the bobber with patient, reverent eyes. \"Patience is its own blessing. Praise be to the deep.\"" },
+      { "say", "A bite! {Spirits} be praised... oh, it slipped away. I am grateful anyway.", "LAUGH" },
+      { "emote", "reels in a flopping catch and holds it up with a prayer of gratitude.", "CHEER" },
     },
   },
 }

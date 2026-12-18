@@ -332,7 +332,7 @@ function A.refreshMacros()
   A.macrosDirty = false
   local c = rp.charDB()
   if type(c.rpMacros) ~= "table" or type(EditMacro) ~= "function" then return end
-  local list = rp.list()
+  local list = rp.all() -- a spell off the wheel keeps its macro
   for key, name in pairs(c.rpMacros) do
     local idx = num(try(GetMacroIndexByName, name), 0)
     local s = R.find(list, key)

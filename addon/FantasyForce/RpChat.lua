@@ -61,14 +61,30 @@ function rp.setVoice(voice)
   rp.changed()
 end
 
-function rp.list()
+-- Every situation of yours, every spell among them (on the wheel or not): what /rp, a macro and the rests read.
+function rp.all()
   return R.situations(initDB(), rp.who())
 end
 
--- A situation by its word (R.find's, in your set), else Flight as it is now while you're on a flight path
--- (RpFlight.lua). Nil and why not.
+-- The character's pick of the wheel's spells (RpLines' R.onWheel), kept: FantasyForceCharDB.rpOff (nil: as it comes).
+function rp.offKept()
+  local off = rp.charDB().rpOff
+  return type(off) == "table" and off or nil
+end
+-- The pick the wheel shows now: the kept one; in a fight, the one it began with (RpWheelSpells.lua holds it).
+function rp.off() return rp.offKept() end
+
+-- What the pie and the wheel hold: your situations, the spells taken off them gone, Professions only what you know
+-- (RpLines' R.onWheel). Talk, the rings, smart buffs and the editor read it, so they all agree.
+function rp.list()
+  local A = ns.rpActions
+  return R.onWheel(rp.all(), rp.off(), A and A.known)
+end
+
+-- A situation by its word (R.find's, in every situation including spells taken off the wheel), else Flight as it is now
+-- while you're on a flight path (RpFlight.lua). Nil and why not.
 function rp.find(word)
-  local sit = R.find(rp.list(), word)
+  local sit = R.find(rp.all(), word)
   if sit then return sit end
   local flight = ns.rpFlight
   if flight then return flight.find(word) end
@@ -154,7 +170,7 @@ function rp.chatTip()
 end
 
 -- ------------------------------------------------------------ the toggle --
--- One part, wherever it shows: the editor and the FF window's Options (rp.chatSpot). A plain click flips it in place,
+-- One part, wherever it shows: a tapped-open pie's chip (RpWheel.lua), the editor and the FF window's Options (rp.chatSpot). A plain click flips it in place,
 -- in a fight too: nothing secure changes. Every one shows the way, wherever it changed, and the group as it changes.
 rp.chatToggles = {}
 
@@ -280,7 +296,8 @@ end
 -- to print.
 function rp.send(key, n, shift, alt, cast)
   local who = rp.who()
-  local list = rp.list()
+  -- every situation: a spell taken off the wheel still answers its /rp and its macro on a bar
+  local list = rp.all()
   if #list == 0 then return "no RP lines here yet: /rp edit to write your own." end
   local sit, why = rp.find(key)
   if not sit then return why or ("there's no /rp " .. str(key) .. ": /rp list shows them.") end
@@ -312,13 +329,13 @@ function rp.restLength() return R.restLength(rp.charDB().rpRest) end
 
 -- Seconds left before sit's line goes with its cast again (0: it goes).
 function rp.restLeft(sit)
-  local key = R.restKey(rp.list(), sit)
+  local key = R.restKey(rp.all(), sit)
   return key and R.restLeft(rp.rested[key], rp.restLength(), now()) or 0
 end
 
 -- A line of sit's went (any way: a cast, a click in a fight, the picker, Ctrl): its rest starts again.
 function rp.restFrom(sit)
-  local key = R.restKey(rp.list(), sit)
+  local key = R.restKey(rp.all(), sit)
   if key then rp.rested[key] = now() end
 end
 
@@ -436,7 +453,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 536, 20, 13, 13
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 562, 20, 13, 15
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -525,19 +542,25 @@ function rp.makeEditor()
       rp.changed()
     end)
   end, "Back to the lines the addon came with.")
-  p.voiceButton = ui.button(f, 8, -88 - listH, 156, "Voice", function() rp.openWizard() end,
+  -- which of your class's spells the pie and the wheel hold: the same panel as the FF window's Options, beside this
+  -- (RpWheelSpells.lua)
+  p.wheelSpells = ui.button(f, 8, -88 - listH, 156, "Wheel spells", function()
+    local why = rp.openWheelSpells(p.frame)
+    if why then rp.status(why) end
+  end, "Your class's spells on the RP pie and wheel: tick to put one on, untick to take it off (its lines kept).")
+  p.voiceButton = ui.button(f, 8, -114 - listH, 156, "Voice", function() rp.openWizard() end,
     "Your character's voice: the wizard finds it.")
   -- the RP wheel's key, Wheel key (RpPie.lua): click it, press a key
-  p.pieKey = rp.pieKeySpot(f, 8, -114 - listH, 156)
+  p.pieKey = rp.pieKeySpot(f, 8, -140 - listH, 156)
   -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
-  p.nested = rp.nestedSpot(f, 8, -142 - listH)
+  p.nested = rp.nestedSpot(f, 8, -168 - listH)
   p.nestedLabel = p.nested and p.nested.label
   -- every situation that only speaks in one Talk bubble, or all on the pie (RpPieTalk.lua)
-  p.talk = rp.talkSpot(f, 6, -176 - listH)
+  p.talk = rp.talkSpot(f, 6, -202 - listH)
   -- how often a spell's line goes with its cast: every cast, or once a rest
-  p.rest = rp.restSpot(f, 8, -202 - listH, 156)
-  -- where lines go, Say or Group (the toggle: the FF window's Options shows the same)
-  p.chat = rp.chatSpot(f, 8, -228 - listH, 156)
+  p.rest = rp.restSpot(f, 8, -228 - listH, 156)
+  -- where lines go, Say or Group (the toggle: the tapped pie's chip and the FF window's Options show the same)
+  p.chat = rp.chatSpot(f, 8, -254 - listH, 156)
 
   -- the picked situation
   local X = 176
@@ -923,6 +946,9 @@ function rp.pieKeyStop(button) end
 function rp.nestedSpot(parent, x, y) return nil end
 -- The pie's Talk (RpPieTalk.lua) fills this in: the editor's Talk in one bubble, made in parent at x, y.
 function rp.talkSpot(parent, x, y) return nil end
+-- The wheel's spells (RpWheelSpells.lua) fill this in: its panel opened beside a window of ours (or, open beside it,
+-- closed). Nil, or the line to show when it can't be.
+function rp.openWheelSpells(beside) return "the wheel's spells can't be shown here." end
 function rp.toBar(key)
   print_("action bars can't take RP lines here.")
   return "action bars can't take RP lines here."
@@ -931,7 +957,7 @@ end
 -- "mage, hello, bye ...": the situations' commands, for /rp list.
 function rp.listLine()
   local keys = {}
-  for _, s in ipairs(rp.list()) do keys[#keys + 1] = s.key end
+  for _, s in ipairs(rp.all()) do keys[#keys + 1] = s.key end
   if #keys == 0 then return "no RP lines here yet: /rp edit to write your own." end
   return "RP lines: " .. table.concat(keys, ", ") .. ". /rp <one> says a random line, /rp <one> <n> its nth."
 end

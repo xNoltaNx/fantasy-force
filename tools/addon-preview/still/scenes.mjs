@@ -49,8 +49,23 @@ const GUILDFAVORS = `
   end
   F.changed()
 `;
+// P.crop(frames, pad, extraRight, extraLeft) makes P.rpCrop, a frame round them all, to crop the picture to (a scene's
+// third entry, 'P.rpCrop').
+const CROP = `
+  function P.crop(frames, pad, right, left)
+    local UI = client.env.UIParent
+    local l, b, r, t = 1e9, 1e9, -1e9, -1e9
+    for _, f in ipairs(frames) do
+      local fl, fb, fw, fh = f:GetRect()
+      if fl then l, b, r, t = math.min(l, fl), math.min(b, fb), math.max(r, fl + fw), math.max(t, fb + fh) end
+    end
+    P.rpCrop = client.env.CreateFrame("Frame", nil, UI)
+    P.rpCrop:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", l - pad - (left or 0), b - pad)
+    P.rpCrop:SetSize(r - l + pad * 2 + (right or 0) + (left or 0), t - b + pad * 2)
+  end
+`;
 // RP lines: the pretend player as a troll (the preview's is an orc), the window out of the way, the icon up where it
-// sits at first. P.crop(frames, pad, extraRight) makes P.rpCrop, a frame round them all, to crop the picture to.
+// sits at first; P.crop as CROP's.
 const RP = `
   client.env.UnitRace = function() return "Troll", "Troll" end
   client.env.UnitClass = function() return "Mage", "MAGE" end -- (the preview's player is a hunter)
@@ -59,16 +74,7 @@ const RP = `
   rp.charDB().rpVoice = { voice = "jovial" } -- the wheel opens (the voice wizard has its own scenes)
   rp.showIcon(true)
   local UI = client.env.UIParent
-  function P.crop(frames, pad, right)
-    local l, b, r, t = 1e9, 1e9, -1e9, -1e9
-    for _, f in ipairs(frames) do
-      local fl, fb, fw, fh = f:GetRect()
-      if fl then l, b, r, t = math.min(l, fl), math.min(b, fb), math.max(r, fl + fw), math.max(t, fb + fh) end
-    end
-    P.rpCrop = client.env.CreateFrame("Frame", nil, UI)
-    P.rpCrop:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", l - pad, b - pad)
-    P.rpCrop:SetSize(r - l + pad * 2 + (right or 0), t - b + pad * 2)
-  end
+${CROP}
   -- the wheel, open (its animation run through)
   function P.openWheel()
     W.open()
@@ -221,9 +227,11 @@ const RP_RING = `
   local function ringParts() local fs = {} for _, rb in ipairs(G.buttons) do if rb.item then fs[#fs + 1] = rb end end return fs end
   local function ringFor(key) for _, rb in ipairs(G.buttons) do if rb.item and rb.item.opt.key == key then return rb end end end
 `;
-// slice's fly-out open, the mouse on its button hover (its tooltip beside the wheel); grey: a spell not learned
+// slice's fly-out open, the mouse on its button hover (its tooltip beside the wheel); grey: a spell not learned (any
+// spell the scene took away before stays away)
 const flyShow = (slice, hover, grey) => `
-  client.env.GetSpellInfo = function(s) if s == ${JSON.stringify(grey ?? '')} then return nil end return s end
+  local was = client.env.GetSpellInfo
+  client.env.GetSpellInfo = function(s) if s == ${JSON.stringify(grey ?? '')} then return nil end return was(s) end
   P.openWheel()
   Fake.click(client, P.slice("${slice}"))
   for _ = 1, 30 do P.update(1 / 60) end
@@ -237,6 +245,22 @@ const flyShow = (slice, hover, grey) => `
   P.crop(wheelParts(parts), 16, 430)
 `;
 const FLY_SHOW = flyShow('portal', 'orgrimmar', 'Portal: Undercity');
+// Professions (every class's, RpClasses' C.ALL): of the professions' spells the character knows only those named (the
+// preview's player knows every spell); any spell the scene took away before stays away
+const PROF_SPELLS = ['Alchemy', 'Blacksmithing', 'Enchanting', 'Disenchant', 'Engineering', 'Leatherworking', 'Tailoring',
+  'Smelting', 'Cooking', 'First Aid', 'Fishing'];
+const luaList = (a) => '{' + a.map((s) => JSON.stringify(s)).join(', ') + '}';
+const profsKnown = (known) => `
+  local profs, mine = {}, {}
+  for _, n in ipairs(${luaList(PROF_SPELLS)}) do profs[n] = true end
+  for _, n in ipairs(${luaList(known)}) do mine[n] = true end
+  local was = client.env.GetSpellInfo
+  client.env.GetSpellInfo = function(s) if profs[s] and not mine[s] then return nil end return was(s) end
+`;
+// an enchanting tailor who cooks and bandages: four professions, five choices (Disenchant an enchanter's)
+const FOUR_PROFS = profsKnown(['Tailoring', 'Enchanting', 'Disenchant', 'Cooking', 'First Aid']);
+// the mage's pie with Professions open in the default layout, the mouse on Tailoring
+const PROF_PIE = RP + RP_ALL + RP_RING + 'G.setLayout("bubble")' + FOUR_PROFS + flyShow('professions', 'tailoring');
 // (Ring picked in the editor: the bubble is the default for nested choices, the Director's pick, 17 Dec.)
 const RP_FLY = RP + RP_ALL + RP_RING + 'G.setLayout("ring")' + FLY_SHOW;
 // the same in the default layout for nested choices: the cities in a bubble of their own, out past Portal
@@ -899,6 +923,42 @@ const PIE_CLIP_FRAME = `
   P.drawChat()
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
+// The tapped-open T pie with the polished Say/Group chip under its middle ring: Say (default), Party (in a party,
+// calm), and Party hovered (soft warm halo, brightened gold rim, tooltip beside the pie); plus the icon's wheel
+// without any chip.
+const pieChip = (extra, hover) => PIE + `
+  local cx, cy = ${PIE_CX}, ${PIE_CY}
+  ${extra}
+  P.cursor(cx, client.screenH - cy)
+  Fake.keyDown(client, "Q")
+  P.step(1 / 60)
+  Fake.keyUp(client, "Q")
+  for _ = 1, 30 do P.step(1 / 60) end
+  client.env.GameTooltip:Hide()
+  P.keyCap:Hide()
+  local c = W.chip
+  ${hover ? `
+  c._scripts.OnEnter(c)
+  for _ = 1, 12 do P.step(1 / 60) end
+  local x, y = c:GetCenter()
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 17, y - 5
+  local box = client.env.CreateFrame("Frame", nil, UI)
+  box:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", cx - W.frame.radius - 20, cy - W.frame.radius - 20)
+  box:SetSize(W.frame.radius * 2 + 345, W.frame.radius * 2 + 40)
+  P.crop({ box }, 8)
+  ` : `
+  local fs = { c }
+  for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+  P.crop(fs, 40)
+  `}
+`;
+const PIE_CHIP_SAY = pieChip('', false);
+const PIE_CHIP_PARTY = pieChip('client.env.IsInGroup = function() return true end rp.setChatWay("group")', false);
+const PIE_CHIP_HOVER = pieChip('client.env.IsInGroup = function() return true end rp.setChatWay("group")', true);
+const RP_CHIP_WHEEL = RP + `
+  P.openWheel()
+  P.wheelBox(16)
+`;
 // The editor's Pie key spot: fresh login default T, the mouse on it (its tooltip); and waiting for a key after a click.
 const PIE_KEY = RP + `
   rp.showIcon(false)
@@ -1000,6 +1060,50 @@ const PIE_BINDINGS = PIE + `
   end
   P.crop({ box }, 10)
 `;
+// Wheel spells (RpWheelSpells.lua): the FF window's Options as a class and race of the scene's (the preview's player
+// is a hunter), a voice kept, every spell learned but the ones named; P.crop as CROP's.
+const spellsAs = (cls, race, unlearned = []) => `
+  client.env.UnitRace = function() return "${race}", "${race}" end
+  client.env.UnitClass = function() return "${cls[0] + cls.slice(1).toLowerCase()}", "${cls}" end
+  local unlearned = {} for _, n in ipairs(${JSON.stringify(unlearned).replace('[', '{').replace(']', '}')}) do unlearned[n] = true end
+  client.env.GetSpellInfo = function(s) if unlearned[s] then return nil end return s end
+  local rp, S = client.ns.rp, client.ns.rpSpells
+  rp.charDB().rpVoice = { voice = "jovial" }
+  panel.refreshOptions()
+${CROP}
+  function P.hover(f, tip)
+    f._scripts.OnEnter(f)
+    local x, y = f:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = tip and true or false, x + 4, y - 6
+  end
+`;
+const MAGE_SPELLS = spellsAs('MAGE', 'Troll', ['Conjure Mana Ruby', 'Conjure Mana Citrine', 'Conjure Mana Jade', 'Conjure Mana Agate']);
+// Options: Roleplay's Wheel spells, under the mouse
+const SPELLS_BUTTON = MAGE_SPELLS + 'P.hover(panel.options.wheelSpells, true)';
+// its panel beside the window: a mage's, Undercity's portal unticked (the mouse on it), a mana gem not learned yet
+const SPELLS_PANEL = MAGE_SPELLS + `
+  Fake.click(client, panel.options.wheelSpells)
+  Fake.click(client, S.rowFor("portal/undercity").check)
+  P.hover(S.rowFor("portal/undercity").check, false)
+  P.crop({ panel.frame, S.frame }, 8)
+`;
+// the mage's pie with Undercity's portal off: Portal's bubble holds Orgrimmar and Thunder Bluff
+const SPELLS_PIE = RP + RP_ALL + RP_RING + 'G.setLayout("bubble") client.ns.rpSpells.set("portal/undercity", false)'
+  + flyShow('portal', 'orgrimmar');
+// a hunter's list: the extras in their rings, Aspect of the Beast ticked, the mouse on Mend Pet (an extra: its tooltip,
+// on the panel's left here, the screen's edge too near on its right)
+const SPELLS_HUNTER = spellsAs('HUNTER', 'Orc') + `
+  Fake.click(client, panel.options.wheelSpells)
+  Fake.click(client, S.rowFor("aspects/beast").check)
+  P.hover(S.rowFor("pets/mendpet").check, true)
+  P.crop({ S.frame }, 8, 0, 330)
+`;
+// the mage's list with Professions: its tick, the four professions known under it (five choices), the mouse on it
+const SPELLS_PROF = MAGE_SPELLS + FOUR_PROFS + `
+  Fake.click(client, panel.options.wheelSpells)
+  P.hover(S.rowFor("professions").check, true)
+  P.crop({ S.frame }, 8, 0, 330)
+`;
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -1055,6 +1159,10 @@ export const SCENES = {
   mail: ['/ff bank', 'panel.frame:Hide() P.mail(true)', 'T.mailPanel'],
   'rp-icon': ['/ff bank', RP + 'P.crop({ W.icon }, 40)', 'P.rpCrop'],
   'rp-wheel': ['/ff bank', RP_NAMES, 'P.rpCrop'],
+  'rp-chip-pie-say': ['/ff bank', PIE_CHIP_SAY, 'P.rpCrop'],
+  'rp-chip-pie-party': ['/ff bank', PIE_CHIP_PARTY, 'P.rpCrop'],
+  'rp-chip-pie-hover': ['/ff bank', PIE_CHIP_HOVER, 'P.rpCrop'],
+  'rp-chip-wheel': ['/ff bank', RP_CHIP_WHEEL, 'P.rpCrop'],
   'rp-hover': ['/ff bank', RP_HOVER, 'P.rpCrop'],
   'rp-picker': ['/ff bank', RP_PICK, 'P.rpCrop'],
   'rp-edge': ['/ff bank', RP_EDGE, 'P.rpCrop'],
@@ -1097,4 +1205,11 @@ export const SCENES = {
   'rp-pie-icon-tip': ['/ff bank', PIE_ICON_TIP, 'P.rpCrop'],
   'rp-pie-taken': ['/ff bank', PIE_TAKEN, 'P.rpCrop'],
   'rp-pie-bindings': ['/ff bank', PIE_BINDINGS, 'P.rpCrop'],
+  'options-wheel-spells': ['/ff options', SPELLS_BUTTON],
+  'rp-spells-panel': ['/ff options', SPELLS_PANEL, 'P.rpCrop'],
+  'rp-spells-pie': ['/ff bank', SPELLS_PIE, 'P.rpCrop'],
+  'rp-spells-hunter': ['/ff options', SPELLS_HUNTER, 'P.rpCrop'],
+  // Professions (every class's): the pie with its bubble open on four professions; the Wheel spells list with its tick
+  'rp-professions': ['/ff bank', PROF_PIE, 'P.rpCrop'],
+  'rp-spells-professions': ['/ff options', SPELLS_PROF, 'P.rpCrop'],
 };

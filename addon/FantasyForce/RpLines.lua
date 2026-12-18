@@ -30,13 +30,14 @@ R.ANIMS = { "bow", "wave", "laugh", "chuckle", "cheer", "applaud", "congratulate
 -- ---------------------------------------------------------------- the icons --
 -- Every situation's button shows one of the game's own pictures (Interface\Icons), so each is clear at a glance. These
 -- are the editor's choices: the built-in situations' first (one each, by R.ICONS, and the mage's Conjure, Teleport,
--- Slow Fall and Armor by its class set), then more for situations of your own. { file name, a plain name for its
--- tooltip }.
+-- Slow Fall and Armor by its class set; Portal and Teleport each side's own), then more for situations of your own.
+-- { file name, a plain name for its tooltip }.
 R.ICON_DIR = "Interface\\Icons\\"
 R.ICON_CHOICES = {
   { "INV_Staff_13", "Mage's staff" }, { "Spell_Holy_LayOnHands", "Raised hand" }, { "INV_Misc_Rune_01", "Hearthstone" },
   { "INV_ValentinesCard01", "Heart" }, { "INV_Drink_18", "Conjured Crystal Water" }, { "INV_Misc_Food_10", "Conjured bread" },
   { "Spell_Arcane_PortalOrgrimmar", "Portal: Orgrimmar" }, { "Spell_Arcane_TeleportOrgrimmar", "Teleport: Orgrimmar" },
+  { "Spell_Arcane_PortalStormWind", "Portal: Stormwind" }, { "Spell_Arcane_TeleportStormWind", "Teleport: Stormwind" },
   { "Spell_Holy_MagicalSentry", "Arcane Intellect" }, { "Spell_Magic_FeatherFall", "Slow Fall" },
   { "Spell_Frost_FrostArmor02", "Ice Armor" },
   { "INV_Misc_GroupNeedMore", "Group" }, { "Ability_DualWield", "Crossed swords" }, { "INV_Crown_02", "Crown" },
@@ -409,7 +410,8 @@ function R.removeSituation(db, who, key)
 end
 
 -- The built-in situations who's own copy lacks (one added since the copy was made, as Grats, or one deleted), in the
--- built-in order: { key, label }. None while the set isn't edited (the built-in set has them all).
+-- built-in order: { key, label }. None while the set isn't edited (the built-in set has them all). Not an extra: those
+-- come in with Wheel spells (R.addExtras).
 function R.missing(db, who)
   local own = R.store(db).sets[R.setKey(who)]
   if type(own) ~= "table" then return {} end
@@ -417,9 +419,45 @@ function R.missing(db, who)
   for _, s in ipairs(own) do if type(s) == "table" and s.key then have[s.key] = true end end
   local out = {}
   for _, s in ipairs(R.builtin(who)) do
-    if not have[s.key] then out[#out + 1] = { key = s.key, label = s.label } end
+    if not have[s.key] and not s.extra then out[#out + 1] = { key = s.key, label = s.label } end
   end
   return out
+end
+
+-- The built-in extras (a slice, or a ring's spell) who's own copy lacks, put in as shipped (off the wheel until
+-- they're picked: R.onWheel): an extra slice after the nearest built-in one before it that the copy has, a ring's after
+-- its nearest one. A ring of only what's known (Professions) and its spells go in the same way, on: each shows only once
+-- the character knows it. A set not edited has them all. Returns how many went in.
+function R.addExtras(db, who)
+  local own = R.store(db).sets[R.setKey(who)]
+  if type(own) ~= "table" then return 0 end
+  local n = 0
+  local built = R.builtin(who)
+  for i, s in ipairs(built) do
+    local mine
+    for _, o in ipairs(own) do if o.key == s.key then mine = o break end end
+    -- an extra, or a ring of only what's known (Professions: each one shows only once known, so none can crowd in)
+    if not mine and (s.extra or s.known) then
+      if R.addBuiltin(db, who, s.key) then n = n + 1 end
+    elseif mine and type(mine.flyout) == "table" and type(s.flyout) == "table" then
+      for j, f in ipairs(s.flyout) do
+        local has = false
+        for _, g in ipairs(mine.flyout) do if g.key == f.key then has = true break end end
+        if not has and (f.extra or s.known) then
+          local pos = 1
+          for k = j - 1, 1, -1 do
+            for at, g in ipairs(mine.flyout) do
+              if g.key == s.flyout[k].key then pos = at + 1 break end
+            end
+            if pos > 1 then break end
+          end
+          table.insert(mine.flyout, pos, f)
+          n = n + 1
+        end
+      end
+    end
+  end
+  return n
 end
 
 -- A built-in situation put into who's own copy as shipped (its lines, picture and spell), after the nearest built-in
@@ -508,6 +546,69 @@ function R.actionFor(sit, rng, target)
   end
   if #pool == 0 then return nil end
   return pool[roll(rng, #pool)]
+end
+
+-- ------------------------------------------------------------ the wheel's spells --
+-- Each character picks which of its class's spells the pie and the wheel hold (the Director, 18 Dec: "let's allow
+-- people to add / remove their spells from the pie in our options"; RpWheelSpells.lua is the panel). The pick is a
+-- table, FantasyForceCharDB.rpOff, by R.wheelKey: true, off the wheel; false, an extra put on it; nothing, as it comes.
+-- A spell taken off keeps its lines and comes back as it was. An extra (RpClasses' extra = true: a spell left off the
+-- pie for room) is off until it's put on.
+
+-- A spell's key in the pick: a slice's or a ring's own ("water", "portal"); a ring's spell after its ring's
+-- ("portal/undercity", as its rest: R.restKey).
+function R.wheelKey(ring, spell)
+  if type(ring) == "table" then ring = ring.key end
+  if type(spell) == "table" then spell = spell.key end
+  return spell and (tostring(ring) .. "/" .. tostring(spell)) or tostring(ring)
+end
+
+-- Whether one is on the wheel by the pick (off): true there, off; false, on; else on, unless it's an extra.
+function R.onWheelNow(off, key, extra)
+  local v
+  if type(off) == "table" then v = off[key] end -- false is a value here: never "off and off[key] or nil"
+  if v == nil then return not extra end
+  return v == false
+end
+
+-- Whether a ring's spell is there for the character at all: any spell of a ring, but in a ring that holds only what's
+-- known (RpClasses' known = true: Professions), one the character knows (knows(spell): RpActions' A.known; none
+-- given, every one).
+function R.hasSpell(s, f, knows)
+  if not (type(s) == "table" and s.known and type(knows) == "function") then return true end
+  return knows(f.spell) and true or false
+end
+
+-- The situations the wheel holds (list: who's set, in order; off: the pick; knows: what the character knows, for a
+-- ring of only what's known): one taken off gone, a ring holding only its spells still on (none left: gone; one left:
+-- still a ring), an extra only once put on. A situation left whole is the same table; a ring thinned is a copy of it
+-- (the set itself is never changed).
+function R.onWheel(list, off, knows)
+  local out = {}
+  for _, s in ipairs(type(list) == "table" and list or {}) do
+    if type(s) == "table" and R.onWheelNow(off, R.wheelKey(s), s.extra) then
+      if type(s.flyout) == "table" and #s.flyout > 0 then
+        local kept, thinned = {}, false
+        for _, f in ipairs(s.flyout) do
+          if R.hasSpell(s, f, knows) and R.onWheelNow(off, R.wheelKey(s, f), f.extra) then kept[#kept + 1] = f
+          else thinned = true end
+        end
+        if #kept > 0 then
+          if thinned then
+            local copy = {}
+            for k, v in pairs(s) do copy[k] = v end
+            copy.flyout = kept
+            out[#out + 1] = copy
+          else
+            out[#out + 1] = s
+          end
+        end
+      else
+        out[#out + 1] = s
+      end
+    end
+  end
+  return out
 end
 
 -- ------------------------------------------------------------------ the rest --
