@@ -152,7 +152,10 @@ function C.applyTab()
     return
   end
   C.shownTab = key
-  if key ~= "ff" then C.undockFF() end
+  if key ~= "ff" then
+    C.undockFF()
+    if C.frame:IsShown() and C.frame.ffBindEscape then C.frame.ffBindEscape() end
+  end
   for _, part in ipairs({ C.hero, C.statsView }) do
     if part then if here then part:Show() else part:Hide() end end
   end

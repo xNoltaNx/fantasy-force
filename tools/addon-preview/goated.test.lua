@@ -218,6 +218,116 @@ fresh()
 log(A, "Creature-1-N", "Nan Quill", 0xa48)
 check(#A.files == 0, "a creature of that name is nobody")
 
+-- ---------------------------------------- staying in the same group: no repeat bleats --
+-- The Director, 18 Dec: "we shouldn't play goat sound if you're in the same group with someone every 30 minutes"
+-- Once announced in your party or raid, staying continuously in the same group suppresses repeat Goat.ogg plays and
+-- chat lines even past the hourly cooldown (including across party->raid conversion and /reload); leaving and meeting
+-- them again after the cooldown resumes normal alerting.
+do
+  local function poke(c, u)
+    setTarget(c, u)
+    setTarget(c, nil)
+    c.units.mouseover = u
+    c.fire("UPDATE_MOUSEOVER_UNIT")
+    c.units.mouseover = nil
+    log(c, u.guid, u.name)
+    c.fire("GROUP_ROSTER_UPDATE")
+    run(5)
+  end
+
+  fresh()
+  local linesBefore = count(A, "is GOATED:")
+  A.units.party1 = PIP
+  A.fire("GROUP_ROSTER_UPDATE")
+  run(5)
+  check(#A.files == 1 and count(A, "is GOATED:") == linesBefore + 1, "joining party with GOATED player alerts once")
+
+  -- 35 minutes later, still in the same party: roster/target/mouseover/combat -> zero extra alerts
+  A.files = {}
+  now = now + 35 * 60
+  A.units.party2 = { name = "Kettle Black", class = "WARRIOR", level = 40, guid = "Player-1-B" }
+  poke(A, PIP)
+  check(#A.files == 0 and count(A, "is GOATED:") == linesBefore + 1, "35 min in same party: no repeat bleat or line")
+
+  -- 90 minutes total in the same party (past the 60-min cooldown!): still zero extra alerts
+  now = now + 55 * 60
+  poke(A, PIP)
+  check(#A.files == 0 and count(A, "is GOATED:") == linesBefore + 1, "90 min in same party: still no repeat bleat or line")
+
+  -- party -> raid conversion, then 70 more minutes in the same raid: still zero extra alerts
+  A.units.party1, A.units.party2 = nil, nil
+  A.units.raid7 = PIP
+  A.env.IsInRaid = function() return true end
+  A.env.GetNumGroupMembers = function() return 20 end
+  A.fire("GROUP_ROSTER_UPDATE")
+  run(5)
+  check(#A.files == 0 and count(A, "is GOATED:") == linesBefore + 1, "converting party to raid: no repeat bleat")
+  now = now + 70 * 60
+  poke(A, PIP)
+  check(#A.files == 0 and count(A, "is GOATED:") == linesBefore + 1, "70 min more in same raid: still no repeat bleat")
+
+  -- /reload mid-raid (after >2.5 hours in the same raid): stays quiet on reload and 75 min later!
+  A.fire("PLAYER_LOGOUT")
+  do
+    local R = mk("Azujin Rimetusk", "SHAMAN", "Player-1-A", { db = A.db(), sendAddon = function() return 0 end })
+    clients[#clients] = nil
+    R.units.raid7 = PIP
+    R.env.IsInRaid = function() return true end
+    R.env.GetNumGroupMembers = function() return 20 end
+    R.fire("PLAYER_LOGIN")
+    R.fire("GROUP_ROSTER_UPDATE")
+    run(5)
+    check(#R.files == 0 and count(R, "is GOATED:") == 0, "/reload mid-raid: no bleat on login")
+    now = now + 75 * 60
+    poke(R, PIP)
+    check(#R.files == 0 and count(R, "is GOATED:") == 0, "75 min after /reload in same raid: still no bleat")
+  end
+
+  -- leave the group -> short wait (within cooldown) stays quiet; past cooldown + re-group alerts once again
+  A.units.raid7 = nil
+  A.env.IsInRaid = function() return false end
+  A.env.GetNumGroupMembers = function() return 0 end
+  A.fire("GROUP_ROSTER_UPDATE")
+  run(5)
+  now = now + 5 * 60
+  setTarget(A, PIP)
+  setTarget(A, nil)
+  check(#A.files == 0, "right after leaving group: still within cooldown, no bleat")
+
+  now = now + 3601
+  A.units.party1 = PIP
+  A.fire("GROUP_ROSTER_UPDATE")
+  run(5)
+  check(#A.files == 1 and count(A, "is GOATED:") == linesBefore + 2, "after leaving + cooldown + re-grouping: alerts once again")
+
+  -- staying 70 min in the new party stays quiet again
+  A.files = {}
+  now = now + 70 * 60
+  poke(A, PIP)
+  check(#A.files == 0 and count(A, "is GOATED:") == linesBefore + 2, "70 min in new party: suppressed again")
+
+  -- marking a current groupmate GOATED mid-run: no bleat at marking, and no bleat 70 min later in same group
+  local SOL = { name = "Sol Vane", class = "PALADIN", race = "Human", level = 60, guid = "Player-1-S" }
+  A.units.party1 = SOL
+  A.fire("GROUP_ROSTER_UPDATE")
+  run(5)
+  setTarget(A, SOL)
+  A.files = {}
+  A.slash("goat clutch LoH")
+  check(#A.files == 0, "no bleat at own marking of groupmate")
+  now = now + 70 * 60
+  poke(A, SOL)
+  check(#A.files == 0, "groupmate marked mid-run stays quiet 70 min later in same group")
+  A.slash("goat clear Sol Vane")
+
+  -- clean up group state
+  A.units.party1 = nil
+  A.env.IsInRaid = nil
+  A.env.GetNumGroupMembers = nil
+  A.fire("GROUP_ROSTER_UPDATE")
+  run(5)
+end
+
 -- ------------------------------------------------------------ marking your target --
 local QUIN = { name = "Quin Ash", class = "MAGE", race = "Human", level = 55, guid = "Player-1-Q" }
 setTarget(A, QUIN)

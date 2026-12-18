@@ -3440,6 +3440,106 @@ do
   check(#FakeGame.tainted(D) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(D), "; "))
 end
 
+-- ------------------------------------------------------- Escape closes the panel --
+-- The Director, 18 Dec: "ESC should close our character panel." On Forever (gamepad client, ActionButtonUseKeyDown on),
+-- Escape fires on key-down as well as release, never writes UISpecialFrames, closes popups first (without double-firing
+-- on a press+release), re-binds after combat, and leaves no stray override bindings.
+do
+  for _, pad in ipairs({ true, false }) do
+    local tag = pad and "Forever" or "standard"
+    local E = mk("Kettle Escaper", "MAGE", { gamepad = pad, equipped = GEAR, sets = {
+      { id = 0, name = "Raid", icon = 134400, items = { [1] = 16686 } } },
+      bags = { [0] = { { id = 22267, count = 1 } } },
+      items = { [22267] = { name = "Spellweaver's Turban", quality = 3, ilvl = 63, slot = "INVTYPE_HEAD",
+        icon = "Interface\\Icons\\INV_Helmet_29" } } })
+    local EC = E.ns.char
+    local uiBefore = #E.env.UISpecialFrames
+
+    -- /ff char, key-down Escape (Forever's ActionButtonUseKeyDown / key-down click)
+    E.slash("char")
+    local f = E.env.FantasyForceCharPanel
+    check(visible(f), tag .. ": /ff char opens")
+    check(E.keyCommand("ESCAPE") == "CLICK " .. f:GetName() .. "Escape:LeftButton", tag .. ": Escape bound to CharPanel")
+    check(FakeGame.pressEscape(E, "down") and not visible(f), tag .. ": Escape key-down closes CharPanel")
+    check(E.keyCommand("ESCAPE") == nil, tag .. ": no stray Escape override after close")
+    check(#E.env.UISpecialFrames == uiBefore, tag .. ": never added to UISpecialFrames")
+
+    -- opening via key binding (C key / FantasyForce_ToggleCharPanel) and closing via full press+release and release-only
+    E.env.FantasyForce_ToggleCharPanel()
+    check(visible(f), tag .. ": key binding opens")
+    check(FakeGame.pressEscape(E) and not visible(f), tag .. ": Escape press+release closes")
+    check(E.keyCommand("ESCAPE") == nil, tag .. ": override cleared after press+release")
+    E.env.FantasyForce_ToggleCharPanel()
+    check(visible(f), tag .. ": key binding opens again")
+    check(FakeGame.pressEscape(E, "up") and not visible(f), tag .. ": Escape release-only still closes")
+
+    -- popups close first, never double-firing on a single press+release: swap list, pose picker, pinned tip, set card
+    E.slash("char")
+    local head
+    for _, w in ipairs(EC.allSlots) do if w.data and w.data.key == "head" and w:IsShown() then head = w break end end
+    check(head, tag .. ": head slot")
+    EC.openSwap(head)
+    check(visible(EC.swapView), tag .. ": swap list open")
+    check(FakeGame.pressEscape(E) and not visible(EC.swapView) and visible(f), tag .. ": 1st Escape closes swap list, panel stays")
+    check(FakeGame.pressEscape(E) and not visible(f), tag .. ": 2nd Escape closes panel")
+
+    E.slash("char")
+    EC.openPicker()
+    check(visible(EC.picker), tag .. ": pose picker open")
+    check(FakeGame.pressEscape(E) and (not visible(EC.picker) or EC.picker.closing) and visible(f),
+      tag .. ": 1st Escape closes pose picker, panel stays")
+    for _ = 1, 12 do FakeGame.update(E, 0.05) end
+    check(FakeGame.pressEscape(E) and not visible(f), tag .. ": 2nd Escape closes panel after picker")
+
+    E.slash("char")
+    local hands
+    for _, w in ipairs(EC.allSlots) do if w.data and w.data.key == "hands" and w:IsShown() then hands = w break end end
+    FakeGame.click(E, hands.chevron)
+    check(visible(EC.tipView), tag .. ": pinned tip open")
+    check(FakeGame.pressEscape(E) and not visible(EC.tipView) and visible(f), tag .. ": 1st Escape closes tip, panel stays")
+    check(FakeGame.pressEscape(E) and not visible(f), tag .. ": 2nd Escape closes panel after tip")
+
+    -- equipment set card (when name box is NOT focused): 1st Escape closes card, 2nd closes panel
+    E.slash("char")
+    FakeGame.click(E, EC.columnButton("sets"))
+    FakeGame.click(E, EC.setsSheet.newRow)
+    local card = EC.setsSheet.card
+    check(visible(card), tag .. ": set card open")
+    card.name:ClearFocus()
+    check(FakeGame.pressEscape(E) and not visible(card) and visible(f), tag .. ": 1st Escape closes set card, panel stays")
+    check(FakeGame.pressEscape(E) and not visible(f), tag .. ": 2nd Escape closes panel after set card")
+    FakeGame.click(E, EC.columnButton("stats"))
+
+    -- combat: opened mid-fight -> combat ends -> Escape binds and closes it; closed mid-fight -> combat ends -> stays clear
+    E.fire("PLAYER_REGEN_DISABLED")
+    E.combat = true
+    E.slash("char")
+    check(visible(f) and E.keyCommand("ESCAPE") == nil, tag .. ": opened in combat: no Escape override yet")
+    E.combat = false
+    E.fire("PLAYER_REGEN_ENABLED")
+    check(E.keyCommand("ESCAPE") == "CLICK " .. f:GetName() .. "Escape:LeftButton", tag .. ": combat over: Escape re-bound")
+    check(FakeGame.pressEscape(E, "down") and not visible(f) and E.keyCommand("ESCAPE") == nil, tag .. ": closes after combat")
+
+    E.slash("char")
+    E.fire("PLAYER_REGEN_DISABLED")
+    E.combat = true
+    f:Hide()
+    E.combat = false
+    E.fire("PLAYER_REGEN_ENABLED")
+    check(E.keyCommand("ESCAPE") == nil, tag .. ": closed in combat: stays unbound after combat")
+
+    -- Hero View: key-down Escape returns to CharPanel, matching key-up does NOT close restored CharPanel, next Escape closes it
+    E.slash("char")
+    EC.heroView(true)
+    check(EC.hv.on and not visible(f), tag .. ": Hero View on")
+    check(FakeGame.pressEscape(E, "down") and not EC.hv.on and visible(f), tag .. ": Hero View exits on key-down Escape")
+    check(FakeGame.pressEscape(E, "up") and visible(f), tag .. ": matching key-up does not close restored CharPanel")
+    check(FakeGame.pressEscape(E, "down") and not visible(f) and E.keyCommand("ESCAPE") == nil,
+      tag .. ": next Escape closes restored CharPanel")
+    check(#FakeGame.tainted(E) == 0, tag .. ": nothing tainted: " .. table.concat(FakeGame.tainted(E), "; "))
+  end
+end
+
 -- ------------------------------------------------------------ never the game's --
 do
   check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
