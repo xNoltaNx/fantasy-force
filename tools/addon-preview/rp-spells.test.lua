@@ -152,8 +152,8 @@ do
   local labels = {}
   for _, r in ipairs(S.rows()) do labels[#labels + 1] = (r.depth == 1 and "  " or "") .. r.label end
   check(table.concat(labels, "|") == "Water|Conjure|  Food|  Mana Gem|Portal|  Orgrimmar|  Undercity|  Thunder Bluff|"
-    .. "Teleport|  Orgrimmar|  Undercity|  Thunder Bluff|Intellect|Slow Fall|Armor|  Ice Armor|  Mage Armor",
-    "the rows: " .. table.concat(labels, "|"))
+    .. "Teleport|  Orgrimmar|  Undercity|  Thunder Bluff|Intellect|Slow Fall|Dampen Magic|Amplify Magic|Armor|"
+    .. "  Ice Armor|  Mage Armor", "the rows: " .. table.concat(labels, "|"))
   local water = S.rowFor("water")
   check(water and shown(water.check) and water.check:GetChecked(), "Water ticked")
   check(water.icon and water.icon._texture == R.ICON_DIR .. "INV_Drink_18", "with its picture: " .. tostring(water.icon and water.icon._texture))
@@ -251,7 +251,9 @@ do
   FakeGame.click(Z, S.allOnButton)
   check(keysOf(W.items(true)) == PIE and flyKeys(find(rp.list(), "armor")) == "icearmor,magearmor", "All on: every spell back")
   check(next(rp.charDB().rpOff) == nil, "nothing left taken off")
-  for _, r in ipairs(S.rows()) do check(tickOf(r.key):GetChecked(), r.key .. " ticked") end
+  for _, r in ipairs(S.rows()) do
+    check(tickOf(r.key):GetChecked() == not r.extra, r.key .. (r.extra and " an extra: still unticked" or " ticked"))
+  end
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "nothing blocked, nothing of the game's touched")
 end
 
@@ -379,4 +381,113 @@ do
   check(H.ns.RpLines.iconOf(find(H.ns.rp.list(), "portal")) == R.ICON_DIR .. "Spell_Arcane_PortalOrgrimmar"
     and H.ns.RpLines.iconOf(find(H.ns.rp.list(), "teleport")) == R.ICON_DIR .. "Spell_Arcane_TeleportOrgrimmar",
     "the Horde's: Orgrimmar's")
+end
+
+-- ------------------------------------------------------------------ the extras --
+-- The spells the class audit left off the pie for room that work out of a fight are offered unticked: the hunter's
+-- Aspect of the Beast, Mend Pet and Track Demons, Giants and Dragonkin in their rings, the mage's Dampen Magic and
+-- Amplify Magic, the druid's Omen of Clarity. Ticked, each is a real spell on the pie with its own lines in every voice:
+-- a flick casts it and says one. All on leaves them as they are.
+local EXTRAS = { HUNTER = { "aspects/beast", "pets/mendpet", "tracking/trackdemons", "tracking/trackgiants",
+  "tracking/trackdragonkin" }, MAGE = { "dampen", "amplify" }, DRUID = { "omen" } }
+do
+  local HUNTER = { ["Aspect of the Hawk"] = true, ["Aspect of the Monkey"] = true, ["Aspect of the Cheetah"] = true,
+    ["Aspect of the Beast"] = true, ["Call Pet"] = true, ["Revive Pet"] = true, ["Mend Pet"] = true,
+    ["Track Beasts"] = true, ["Track Demons"] = true, ["Hunter's Mark"] = true }
+  local H = mk("Hunra Tracker", "HUNTER", HUNTER)
+  local rp, W, R, G, V = H.ns.rp, H.ns.rpWheel, H.ns.RpLines, H.ns.rpPieRing, H.ns.RpVoices
+  local S = H.ns.rpSpells
+  S.toggle(nil)
+  local labels = {}
+  for _, r in ipairs(S.rows()) do labels[#labels + 1] = (r.depth == 1 and "  " or "") .. r.label end
+  check(table.concat(labels, "|") == "Aspects|  Hawk|  Monkey|  Cheetah|  Pack|  Wild|  Beast|Pets|  Call Pet|"
+    .. "  Dismiss Pet|  Revive Pet|  Mend Pet|  Feed Pet|  Tame Beast|Hunter's Mark|Feign Death|Sight|  Eagle Eye|"
+    .. "  Eyes of the Beast|Tracking|  Beasts|  Humanoids|  Undead|  Hidden|  Elementals|  Demons|  Giants|  Dragonkin",
+    "a hunter's rows, the extras in their rings: " .. table.concat(labels, "|"))
+  for _, key in ipairs(EXTRAS.HUNTER) do
+    check(not S.rowFor(key).check:GetChecked(), key .. ": offered unticked")
+  end
+  check(flyKeys(find(rp.list(), "aspects")) == "hawk,monkey,cheetah,pack,wild", "not on the pie as it comes")
+  check(flyKeys(find(rp.list(), "tracking")) == "trackbeasts,trackhumanoids,trackundead,trackhidden,trackelementals",
+    "Tracking as it comes")
+  -- Aspect of the Beast ticked: in the ring, kept as put on
+  FakeGame.click(H, S.rowFor("aspects/beast").check)
+  check(S.rowFor("aspects/beast").check:GetChecked() and rp.charDB().rpOff["aspects/beast"] == false, "ticked: kept as put on")
+  check(flyKeys(find(rp.list(), "aspects")) == "hawk,monkey,cheetah,pack,wild,beast", "Beast in the Aspects ring")
+  local beast = R.find(rp.list(), "beast")
+  check(beast and beast.spell == "Aspect of the Beast" and #beast.lines >= 4, "a real spell, with its lines")
+  -- its own lines in every voice (never another voice's)
+  local C = H.ns.RpClasses
+  for class, keys in pairs(EXTRAS) do
+    for _, k in ipairs(keys) do
+      local key = k:match("[^/]+$")
+      for _, v in ipairs(V.VOICES) do
+        local l = C.LINES[class][key] and C.LINES[class][key][v.key]
+        check(type(l) == "table" and #l >= 4, class .. " " .. key .. ": its own lines in " .. v.key)
+      end
+    end
+  end
+  -- flicked to and let go on: it casts and says one of its lines
+  local b = flickTo(H, "aspects")
+  check(G.isOpen() and #out(H) == 6, "the Aspects ring holds six: " .. #out(H))
+  local rb
+  for _, x in ipairs(out(H)) do if x.item.opt and x.item.opt.key == "beast" then rb = x end end
+  check(rb, "Beast on the ring")
+  local rx, ry = G.ringCentre()
+  mouse(H, rx + math.sin(rb.angle) * 70, ry + math.cos(rb.angle) * 70)
+  tick(H, 0.1)
+  local n, casts = #(H.said or {}), #(H.casts or {})
+  FakeGame.keyUp(H, "T")
+  tick(H, 0.4)
+  check(#H.casts > casts and H.casts[#H.casts].spell == "Aspect of the Beast", "it casts: "
+    .. tostring(H.casts[#H.casts] and H.casts[#H.casts].spell))
+  local said = H.said[n + 1] and H.said[n + 1].msg or ""
+  local mine = false
+  for _, l in ipairs(beast.lines) do
+    local act, sp = R.split(l)
+    if said == act or said == sp then mine = true end
+  end
+  check(#H.said > n and mine, "and says one of its lines: " .. said)
+  -- All on leaves the extras as they are; unticked, gone again
+  FakeGame.click(H, S.rowFor("tracking/trackdemons").check)
+  FakeGame.click(H, S.rowFor("huntersmark").check)
+  FakeGame.click(H, S.allOnButton)
+  check(flyKeys(find(rp.list(), "tracking")):find("trackdemons", 1, true) and find(rp.list(), "huntersmark"),
+    "All on: the extras put on stay, the rest back")
+  FakeGame.click(H, S.rowFor("aspects/beast").check)
+  check(flyKeys(find(rp.list(), "aspects")) == "hawk,monkey,cheetah,pack,wild" and rp.charDB().rpOff["aspects/beast"] == nil,
+    "unticked: off again")
+  check(#H.blocked == 0 and #FakeGame.tainted(H) == 0, "nothing blocked, nothing of the game's touched")
+end
+
+-- The mage's and the druid's extras are slices of their own; an edited set made before the extras gets them when the
+-- panel opens (off the wheel till ticked), never in the editor's list of built-ins to add.
+do
+  local M = mk("Mezz Amplify", "MAGE", MAGE)
+  local rp, R, S = M.ns.rp, M.ns.RpLines, M.ns.rpSpells
+  S.toggle(nil)
+  check(S.rowFor("dampen") and S.rowFor("amplify") and not S.rowFor("dampen").check:GetChecked(), "Dampen and Amplify offered")
+  check(S.rowFor("dampen").label == "Dampen Magic" and S.rowFor("amplify").label == "Amplify Magic", "by their names")
+  FakeGame.click(M, S.rowFor("amplify").check)
+  check(keysOf(M.ns.rpWheel.items(true)) == "talk,water,conjure,portal,teleport,intellect,slowfall,amplify,armor",
+    "Amplify on the pie: " .. keysOf(M.ns.rpWheel.items(true)))
+  local amp = R.find(rp.list(), "amplify")
+  check(amp.action.spell == "Amplify Magic" and amp.action.on == "friend", "cast on your friend")
+  -- an edited set from before
+  local db, who = M.env.FantasyForceDB, rp.who()
+  local own = R.own(db, who)
+  for i = #own, 1, -1 do if own[i].key == "dampen" or own[i].key == "amplify" then table.remove(own, i) end end
+  M.ns.rpSpells.frame:Hide()
+  check(not find(rp.list(), "amplify"), "an old edited set lacks them")
+  local missing = {}
+  for _, m in ipairs(R.missing(db, who)) do missing[#missing + 1] = m.key end
+  check(not table.concat(missing, ","):find("dampen", 1, true), "never offered among the editor's built-ins to add")
+  S.toggle(nil)
+  check(S.rowFor("dampen") and S.rowFor("amplify"), "the panel opened: they're there to pick")
+  check(find(rp.list(), "amplify"), "Amplify, picked before, back on the pie")
+  check(not find(rp.list(), "dampen"), "Dampen, never picked, off")
+  local D = mk("Dola Omen", "DRUID", { ["Omen of Clarity"] = true })
+  D.ns.rpSpells.toggle(nil)
+  check(D.ns.rpSpells.rowFor("omen") and not D.ns.rpSpells.rowFor("omen").check:GetChecked(), "the druid's Omen of Clarity offered")
+  check(not find(D.ns.rp.list(), "omen"), "not on the pie as it comes")
 end

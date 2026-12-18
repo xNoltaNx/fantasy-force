@@ -204,7 +204,8 @@ end
 local function classSituation(s, lines, who)
   -- its picture: its side's own where it has one (Portal: the side's capital), else its icon
   local icon = type(s.icons) == "table" and s.icons[sideOf(who)] or s.icon
-  local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who) }
+  -- extra: off the pie and the wheel until the character puts it on (RpLines' R.onWheel)
+  local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who), extra = s.extra or nil }
   if type(s.action) == "table" and s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on } end
   if type(s.flyout) == "table" then
     sit.flyout = {}
@@ -212,7 +213,7 @@ local function classSituation(s, lines, who)
       -- a button for one side (a city's portal) only for that side
       if not f.faction or f.faction == sideOf(who) then
         sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
-          faction = f.faction, lines = classLines(lines, f.key, who) }
+          faction = f.faction, lines = classLines(lines, f.key, who), extra = f.extra or nil }
       end
     end
   end

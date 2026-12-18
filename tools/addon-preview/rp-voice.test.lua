@@ -151,14 +151,16 @@ do
   V.LINES.testy, C.CLASSES.TESTER, C.LINES.TESTER = nil, nil, nil
 end
 
--- the mage's set: Mage first, Water, Conjure, Portal (its three cities), Teleport (its three), Intellect, Slow Fall
--- and Armor after Thanks
+-- the mage's set: Mage first, Water, Conjure, Portal (its three cities), Teleport (its three), Intellect, Slow Fall,
+-- the extras Dampen Magic and Amplify Magic (off the wheel till ticked) and Armor after Thanks
 do
   local mage = V.build({ voice = "grim", race = "orc", strength = "thick", class = "MAGE" })
   local function at(key) for i, s in ipairs(mage) do if s.key == key then return i, s end end end
   check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("conjure") == 6 and at("portal") == 7
-    and at("teleport") == 8 and at("intellect") == 9 and at("slowfall") == 10 and at("armor") == 11 and #mage == 19,
-    "a mage's nineteen")
+    and at("teleport") == 8 and at("intellect") == 9 and at("slowfall") == 10 and at("dampen") == 11
+    and at("amplify") == 12 and at("armor") == 13 and #mage == 21, "a mage's twenty-one")
+  check(select(2, at("dampen")).extra and select(2, at("amplify")).extra and not select(2, at("water")).extra,
+    "Dampen and Amplify the extras")
   local _, portal = at("portal")
   check(#portal.flyout == 3 and portal.flyout[2].spell == "Portal: Undercity" and #portal.flyout[3].lines >= 5, "Portal flies out three cities")
   local _, teleport = at("teleport")
@@ -309,22 +311,24 @@ end
 -- Every class's out-of-combat utility spells on its pie (the Director, 18 Dec: "let's double check that we have all
 -- spells for all classes", "and it needs custom lines"; the audit, class-spells/audit.md): each class's situations
 -- that cast, in order, rings as key{buttons}; each its own lines in all seven voices; every spell cast in the class's
--- editor list (C.SPELLS); no pie past what reads at a glance.
+-- editor list (C.SPELLS); no pie past what reads at a glance. An extra (+: a spell the audit left off for room, off
+-- the pie until the character ticks it in Wheel spells, RpWheelSpells.lua) has its lines too, and isn't counted.
 do
   local C = Z.ns.RpClasses
   local WANT = {
     MAGE = "water,conjure{food,managem},portal{orgrimmar,undercity,thunderbluff},"
-      .. "teleport{tporgrimmar,tpundercity,tpthunderbluff},intellect,slowfall,armor{icearmor,magearmor}",
+      .. "teleport{tporgrimmar,tpundercity,tpthunderbluff},intellect,slowfall,+dampen,+amplify,armor{icearmor,magearmor}",
     WARLOCK = "summon,stones{healthstone,soulstone,firestone,spellstone},demons{imp,voidwalker,succubus,incubus,felhunter},"
       .. "sacrifice,steed,demonarmor,breath,sight{detectinvis,eyeofkilrogg,sensedemons}",
     PRIEST = "fortitude,shield,resurrect,prayers{spirit,shadowprot,fearward,innerfire,levitate},mindvision",
-    DRUID = "mark,thorns,innervate,rebirth,revive,forms{bear,cat,travel,aquatic,moonkin},moonglade",
+    DRUID = "mark,thorns,+omen,innervate,rebirth,revive,forms{bear,cat,travel,aquatic,moonkin},moonglade",
     SHAMAN = "totems{earthtotem,firetotem,watertotem,airtotem},ancestral,ghostwolf,waters{waterwalk,waterbreathing},astral,"
       .. "farsight,lightningshield",
     PALADIN = "blessings{might,wisdom,kings,protection},redemption,bubble,steed,auras{devotion,retribution,concentration,"
       .. "sanctity},resistance{shadowres,frostres,fireres},senseundead",
-    HUNTER = "aspects{hawk,monkey,cheetah,pack,wild},pets{callpet,dismisspet,revive,feedpet,tame},huntersmark,feign,"
-      .. "sight{eagleeye,eyesbeast},tracking{trackbeasts,trackhumanoids,trackundead,trackhidden,trackelementals}",
+    HUNTER = "aspects{hawk,monkey,cheetah,pack,wild,+beast},pets{callpet,dismisspet,revive,+mendpet,feedpet,tame},"
+      .. "huntersmark,feign,sight{eagleeye,eyesbeast},tracking{trackbeasts,trackhumanoids,trackundead,trackhidden,"
+      .. "trackelementals,+trackdemons,+trackgiants,+trackdragonkin}",
     ROGUE = "lockpick,stealth,sap,vanish,pickpocket,sprint,distract",
     WARRIOR = "shouts{battleshout,demoshout,intimidating,challenging},stances{battlestance,defensivestance,berserkerstance},"
       .. "aggro,charge",
@@ -332,12 +336,13 @@ do
   local function shape(class, faction)
     local out = {}
     for _, s in ipairs(V.build({ voice = "grim", race = "plain", strength = "light", class = class, faction = faction })) do
+      local mark = s.extra and "+" or ""
       if s.flyout then
         local keys = {}
-        for _, f in ipairs(s.flyout) do keys[#keys + 1] = f.key end
-        out[#out + 1] = s.key .. "{" .. table.concat(keys, ",") .. "}"
+        for _, f in ipairs(s.flyout) do keys[#keys + 1] = (f.extra and "+" or "") .. f.key end
+        out[#out + 1] = mark .. s.key .. "{" .. table.concat(keys, ",") .. "}"
       elseif s.action then
-        out[#out + 1] = s.key
+        out[#out + 1] = mark .. s.key
       end
     end
     return table.concat(out, ",")
@@ -394,7 +399,9 @@ do
   for class in pairs(WANT) do
     for _, side in ipairs({ "Horde", "Alliance" }) do
       local slices, rings = 2, 2
-      for _, s in ipairs(V.build({ voice = "grim", race = "plain", strength = "light", class = class, faction = side })) do
+      -- the pie as it comes: the extras off (RpLines' R.onWheel)
+      for _, s in ipairs(Z.ns.RpLines.onWheel(V.build({ voice = "grim", race = "plain", strength = "light", class = class,
+        faction = side }), nil)) do
         if s.flyout then
           slices, rings = slices + 1, rings + 1
           check(#s.flyout >= 2 and #s.flyout <= 5, class .. " " .. s.key .. ": a ring of 2 to 5 for the " .. side)
@@ -428,7 +435,10 @@ do
         linesOk(s.lines, s.key)
         if s.action then check(spellOk(s.action.spell), class .. " " .. s.key .. "'s spell") end
         if s.flyout then
-          check(#s.flyout >= 2 and #s.flyout <= 5, class .. " " .. s.key .. ": a fly-out of 2 to 5")
+          -- 2 to 5 as it comes; with every extra ticked, 8 at most (the hunter's Tracking)
+          local base = 0
+          for _, f in ipairs(s.flyout) do if not f.extra then base = base + 1 end end
+          check(base >= 2 and base <= 5 and #s.flyout <= 8, class .. " " .. s.key .. ": a fly-out of 2 to 5 (8 with its extras)")
           for _, f in ipairs(s.flyout) do
             check(spellOk(f.spell), class .. " " .. f.key .. "'s spell")
             linesOk(f.lines, f.key)
@@ -636,7 +646,7 @@ do
     for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
       for _, strength in ipairs({ "light", "thick" }) do
         local set = V.build({ voice = voice.key, race = race, strength = strength, class = "MAGE", raceName = "Night Elf" })
-        check(#set == 19, voice.name .. " has every situation for a " .. race .. " mage: " .. #set)
+        check(#set == 21, voice.name .. " has every situation for a " .. race .. " mage, its two extras too: " .. #set)
         for _, sit in ipairs(set) do
           local all, named = {}, 0
           for _, l in ipairs(sit.lines) do all[#all + 1] = l end

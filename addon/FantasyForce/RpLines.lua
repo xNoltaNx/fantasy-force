@@ -563,7 +563,8 @@ end
 
 -- Whether one is on the wheel by the pick (off): true there, off; false, on; else on, unless it's an extra.
 function R.onWheelNow(off, key, extra)
-  local v = type(off) == "table" and off[key] or nil
+  local v
+  if type(off) == "table" then v = off[key] end -- false is a value here: never "off and off[key] or nil"
   if v == nil then return not extra end
   return v == false
 end

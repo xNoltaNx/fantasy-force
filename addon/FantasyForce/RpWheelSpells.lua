@@ -54,8 +54,12 @@ end
 
 -- A pick's value: on, nothing for one on as it comes (false for an extra put on); off, true (nothing for an extra).
 local function valueOf(on, extra)
-  if on then return extra and false or nil end
-  return (not extra) and true or nil
+  if on then
+    if extra then return false end
+    return nil
+  end
+  if extra then return nil end
+  return true
 end
 
 -- The rows: every slice that casts and every ring of the character's set (on the wheel or not), a ring's spells under
