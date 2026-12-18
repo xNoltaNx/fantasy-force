@@ -483,7 +483,12 @@ function M.line(b, j)
   return l
 end
 
--- One tracked craft: its name (a button: hover lights it), then its lines.
+-- The X on a tracked craft's name: the game's close atlas (its plain grey X where this client hasn't it), gold as the
+-- names, quiet until the mouse is on it or the name; the tracker's yellow highlight behind it as on its collapse button.
+M.X, M.X_SIZE, M.X_QUIET = "uitools-icon-close", 12, 0.45
+M.X_FALLBACK = "Interface\\FriendsFrame\\ClearBroadcastIcon"
+
+-- One tracked craft: its name (a button: hover lights it) with its X on the right, then its lines.
 function M.block(i)
   local f = M.frame
   local b = f.blocks[i]
@@ -492,19 +497,67 @@ function M.block(i)
   f.blocks[i] = b
   b:SetWidth(M.W - M.INDENT)
   b.lines = {}
+  local nameW = M.W - M.INDENT - 10 - M.X_SIZE - 6
   b.head = x.newFrame("Button", nil, b)
   b.head:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-  b.head:SetWidth(M.W - M.INDENT - 10)
+  b.head:SetWidth(nameW)
   b.head.text = b.head:CreateFontString(nil, "ARTWORK", lineFont())
   b.head.text:SetPoint("TOPLEFT", b.head, "TOPLEFT", 0, 0)
-  b.head.text:SetWidth(M.W - M.INDENT - 10)
+  b.head.text:SetWidth(nameW)
   b.head.text:SetJustifyH("LEFT")
   b.head.block = b
   b.head:SetScript("OnEnter", function(self) pcall(M.enterHead, self) end)
   b.head:SetScript("OnLeave", function(self) pcall(M.leaveHead, self) end)
   b.head:SetScript("OnClick", function(self, button) pcall(M.clickHead, self, button) end)
   try(b.head.RegisterForClicks, b.head, "LeftButtonUp", "RightButtonUp")
+  local c = x.newFrame("Button", nil, b)
+  if c then
+    b.close = c
+    c:SetSize(M.X_SIZE, M.X_SIZE)
+    c:SetPoint("TOPRIGHT", b, "TOPRIGHT", -10, 0)
+    c.icon = c:CreateTexture(nil, "ARTWORK")
+    c.icon:SetAllPoints()
+    if not M.atlas(c.icon, M.X, false) then c.icon:SetTexture(M.X_FALLBACK) end
+    c.icon:SetVertexColor(M.color("Header"))
+    c.hl = c:CreateTexture(nil, "HIGHLIGHT")
+    c.hl:SetPoint("TOPLEFT", c, "TOPLEFT", -2, 2)
+    c.hl:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 2, -2)
+    if not M.atlas(c.hl, "ui-questtrackerbutton-yellow-highlight", false) then
+      c.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    end
+    try(c.hl.SetBlendMode, c.hl, "ADD")
+    c:SetAlpha(M.X_QUIET)
+    c:SetScript("OnEnter", function(self)
+      self.over = true
+      pcall(M.lightX, b)
+      local tt = GameTooltip
+      if tt then
+        try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+        try(tt.SetText, tt, "Stop tracking")
+        try(tt.Show, tt)
+      end
+    end)
+    c:SetScript("OnLeave", function(self)
+      self.over = false
+      pcall(M.lightX, b)
+      x.hideTooltip()
+    end)
+    c:SetScript("OnClick", function()
+      local t = b.view and b.view.t
+      x.hideTooltip()
+      if t then M.untrack(t.spell or t.item or t.name) end
+    end)
+  end
   return b
+end
+
+-- A craft's X: lit while the mouse is on it or its name, else quiet.
+function M.lightX(b)
+  local c = b.close
+  if not c then return end
+  local on = c.over or b.head.hot
+  c:SetAlpha(on and 1 or M.X_QUIET)
+  c.icon:SetVertexColor(M.color(on and "HeaderHighlight" or "Header"))
 end
 
 -- Fills line l: spec = { kind ("for", "status", "result", "reagent"), text, color (a COLORS key), r (a reagent's
@@ -873,11 +926,13 @@ end
 function M.enterHead(h)
   h.hot = true
   h.text:SetTextColor(M.color("HeaderHighlight"))
+  M.lightX(h.block)
 end
 
 function M.leaveHead(h)
   h.hot = false
   h.text:SetTextColor(M.color("Header"))
+  M.lightX(h.block)
 end
 
 function M.link(t)

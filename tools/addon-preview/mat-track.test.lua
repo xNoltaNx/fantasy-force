@@ -332,6 +332,45 @@ local unknown = detailLine(byKey["Enchanting#s" .. HEALTH], "Track mats")
 check(unknown and unknown.button.enabled == false and unknown.text == "Its reagents aren't known yet.",
   "a recipe whose reagents nobody knows can't be tracked, and says why: " .. FakeGame.serialize(unknown))
 
+-- ------------------------------------------------------------------- the X --
+-- Each tracked craft's name has a small X on its right, in the tracker's look (the game's close atlas, gold as the
+-- names), quiet until hovered: a click stops tracking that craft, and the rest move up at once. The name's own clicks
+-- stay as they were.
+check(ff.trackMats("Enchant Bracer - Minor Stamina", { qty = 1 }) and ff.trackMats(CRUSADER, { prof = "Enchanting" }),
+  "two crafts tracked")
+run(1)
+local MT = G.ns.matTrack
+local f = tracker(G)
+local n = #MT.data().list
+check(n >= 2, "two or more: " .. n)
+local b1, b2 = f.blocks[1], f.blocks[2]
+local x1 = b1.close
+check(x1 and x1:IsVisible() and x1.icon._atlas == "uitools-icon-close", "the first craft's name has its X, the game's close: "
+  .. tostring(x1 and x1.icon._atlas))
+check(x1:GetLeft() >= b1.head:GetRight() and x1:GetRight() <= f:GetRight() and math.abs(x1:GetTop() - b1.head:GetTop()) <= 2,
+  "on its right, level with it, inside the tracker")
+check(x1:GetWidth() <= 16, "small: " .. x1:GetWidth())
+check(x1:GetAlpha() <= 0.5, "quiet: " .. x1:GetAlpha())
+x1._scripts.OnEnter(x1)
+check(x1:GetAlpha() == 1, "lit under the mouse")
+x1._scripts.OnLeave(x1)
+b1.head._scripts.OnEnter(b1.head)
+check(x1:GetAlpha() == 1, "and while its name is hovered")
+b1.head._scripts.OnLeave(b1.head)
+check(x1:GetAlpha() <= 0.5, "quiet again")
+local firstKey, secondName, firstTop = MT.data().list[1].key, b2.head.text._text, b1.head:GetTop()
+FakeGame.click(G, x1)
+check(#MT.data().list == n - 1 and MT.byKey(firstKey) == nil, "its X stops tracking it")
+check(f.blocks[1].head.text._text == secondName and f.blocks[1].head:GetTop() == firstTop,
+  "the next moves up at once: " .. tostring(f.blocks[1].head.text._text))
+-- the name's own click: still opens it in the guild window
+FakeGame.click(G, f.blocks[1].head, "LeftButton")
+check(G.ns.ff.panel.frame and G.ns.ff.panel.frame:IsShown() and G.ns.ff.panel.current == "Crafts", "the name still opens it")
+G.slash("crafts")
+for _, t in ipairs(MT.data().list) do ff.untrackMats(t.spell or t.item or t.name) end
+for _, t in ipairs(MT.data().list) do ff.untrackMats(t.spell or t.item or t.name) end
+run(1)
+
 -- ---------------------------------------------------------------- /ff track --
 local n0 = #G.chat
 G.slash("track Enchant Bracer - Minor Stamina")
