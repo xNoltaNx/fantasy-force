@@ -107,21 +107,40 @@ script's sources list names each:
 
 ## RpWiz*.ogg (the voice wizard)
 
-The RP button's parchment and gold grown for the wizard's bigger moments, all in G like the button's bell (17 December
-2026, the Director: "nice polished audio for the starting profile wizard"):
+The wizard's bigger moments (17 December 2026, the Director: "nice polished audio for the starting profile wizard"),
+re-voiced the same day after their Notes on the first set ("too magical / bardish for wow"; the choir picked for the
+result; "really hollow and lacking the full sound stage and impact"): the same foley in every direction under one of
+three musical layers, all in G, in stereo in a stone hall, every result carried by a low choir.
+`tools/make-rp-sound.mjs --wizard --direction <a|b|c> --media <Media dir>` writes any one; the files here are **C**, the
+script's `WIRED`.
 
-- `RpWizWelcome.ogg`: the welcome opening, laid on its animation's beats: a book opened on the painting with the
-  button's parchment page, a choir's breath and a harp swept up into the crest's arrival (the gold bell, an octave
-  fuller), a harp string as each voice lands in its slot, and the chord settling as the red button comes.
-- `RpWizBegin.ogg`: Find my voice, a page turned and the harp picking up, G then D.
-- `RpWizPick1-5.ogg`: a card picked, laid down with two harp strings, a different pair each take; the fifth, the rare
-  one, rings the gold bell too.
-- `RpWizSoFar1-3.ogg`: the voice so far, a quill's two short strokes.
-- `RpWizResult.ogg`: the result, the reward: a soft timpani and the harp swept up as the portrait comes, the gold bell
-  over the harp's chord and a few chimes.
-- `RpWizKeep.ogg`: Keep, the book shut on its clasp over a low harp G, a soft timpani and the bell an octave under the
-  button's (whose own open plays over it when Keep opens the wheel).
-- `RpWizAgain.ogg`: Try again, pages riffled back and the harp falling home, D to G.
+- `RpWizWelcome.ogg`: the welcome, laid on its animation's beats: a book opened on the painting with a parchment page,
+  the music building into the crest's arrival, a note as each voice lands in its slot (rising through G minor's
+  pentatonic) and a full chord as the red button comes.
+- `RpWizBegin.ogg`: Find my voice, a page turned and two notes, G then D.
+- `RpWizPick1-5.ogg`: a card picked, laid down with two notes, a different pair each take; the fifth, the rare one,
+  adds a colour of its own.
+- `RpWizSoFar1-3.ogg`: the voice so far, a quill's two short strokes (no music).
+- `RpWizResult.ogg`: the result, the reward: a pickup as the portrait comes, then the low choir's G major chord over the
+  direction's big drums and low notes.
+- `RpWizKeep.ogg`: Keep, the book shut on its clasp over a low drum and note (the button's own open plays over it when
+  Keep opens the wheel).
+- `RpWizAgain.ogg`: Try again, pages riffled back and the music falling home, D to G.
+
+The three musical layers:
+
+- **A, Horde drums and wood:** low taikos, djembes and a dununba, a struck log tuned to G minor's pentatonic, a gourd,
+  shakers and a shekere, a wooden flute on the welcome's last chord; the choir over the drums on the result.
+- **B, brass and metal:** trombones (doubling the trumpets an octave down, and on G1 and D2 in a tuba's place), trumpets
+  and low horns, a timpani and an orchestral bass drum, an anvil's ring and a reversed cymbal swell; the choir under the
+  brass chord on the result.
+- **C, low strings and voices:** cellos and double basses plucked, struck and held (the basses bowed on D2 under the big
+  moments), the male choir, an orchestral bass drum and a timpani.
+
+Levels, each file's loudest 200 ms K-weighted, per speaker: the welcome -24, Find my voice -29.5, a card -31.5 (with a
+small spread), the voice so far -34, the result -18 (2.7 dB under the game's quest complete as it's heard, 4.2 under its
+level-up), Keep -26, Try again -32. Each at most 4 dB less wide than it is deep (its side under its middle), the bass
+under 120 Hz in the middle.
 
 Recordings only, cut, tuned, layered and levelled by `tools/make-rp-sound.mjs --wizard`, against the button's own levels
 and the game's (measured over the Barrens' day music at the game's default music volume). Its sources stay out of git;
@@ -133,12 +152,16 @@ the script's sources list names each:
   - "Page_Turn_14" (CB Sounddesign, Infographic SFX, GDC 2020);
   - "PAPRMisc_Antique Books Flicking Through Pages 11" (344 Audio, Antique Books, GDC 2026);
   - "Handwriting_FountainPen_023" (SoundBits, Handwriting Sound Effects, GDC 2017);
-  - "Harp_Glissando_10b" (CB Sound Design, Dreamcatcher, GDC 2023).
+  - "Ilmarinen, blacksmith, forge, hammer, anvil, strike, loose, ringing, splash, iron, thin" (Eiravaein Works,
+    Ilmarinen, GDC 2015), in B.
 - **Native Instruments**, only ever inside these designed sounds, never as files of their own (their licence):
-  - Marble Rims Library: "Orch Harp" (its middle velocity, G3 to B6);
-  - Maschine 2 Factory Library: "Celesta C5", "Celesta C6", "FingerCym Kingdom", "Timpani G1 V1", "Chimes AwakeArise";
-  - Battery 4 Factory Library: "RevChoir Hexen".
+  - Maschine 2 Factory Library: "Male Choir" (G1, B1, D2, G2) and "Mixed Choir B2" (every direction); "Kick OrchPerc 1
+    V3", "Kick OrchPerc 2 V3", "Timpani G1 V1" and "Timpani G1 V2" (B and C); "LowTaiko 1", "LowTaiko 2", "Taiko 3",
+    "Djembe 1 V2", "Djembe 3 V2", "Djembe 5 V2", "Gourd World V2", "Gourd World V3", "Shaker Warrior", "Shekere
+    RollWith", "JungleWood" (f#2 to f#4) and "Wodden Flute" (G2, D3, G3) (A); "Trombone" (G1, Db2, E2, G2), "Trumpet"
+    (G2, Bb2, Db3, G3) and "RevCrash Gold" (B);
+  - Battery 4 Factory Library: "Dununba AfroShop 2" (A);
+  - Caribbean Current Library: "Captains Horns" (F#2, C3) (B);
+  - Marble Rims Library: "Cello Ens Pizzicato", "Cello Ens Stacc", "Cello Ens Sus", "Double Bass Pizzicato", "Double
+    Bass Sus" and "Double Ens Stacc" (C).
 - **Kenney** (CC0, kenney.nl): "card-place-1" to "card-place-4" (Casino Audio), "bookClose" and "metalLatch" (RPG Audio).
-
-The result's other directions (`--result b`, a gong; `--result c`, a choir) would add Battery 4's "TamTam Gong V3" and
-Maschine's "Timpani G1 V2" (b), or Maschine's "Chimes UpSlowly" (c).

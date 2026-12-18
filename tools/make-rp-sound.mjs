@@ -53,8 +53,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   R, RAW, RAW2, add, add2, bal, biquad, both, dB, deinterleave, ease, encodeAsIs, encodeAsIs2, ffmpeg, hp, hz, level,
-  level2, loudness, lp, lu, lu2, mulberry, readF32, reverb, reverb2, reversed, shape, sideOverMid, soften, st, vari, width,
-  writeF32,
+  level2, limit2, loudness, lp, lu, lu2, mulberry, readF32, reverb, reverb2, reversed, shape, sideOverMid, soften, st,
+  vari, width, writeF32,
 } from './sound-kit.mjs';
 
 // The work folder is never in this repo: the Sonniss and Native Instruments licences forbid passing the recordings on, and
@@ -254,15 +254,24 @@ function read2(name, from = 0, len = 1) {
   return cache2.get(key);
 }
 
+// a pair's side 10 dB down under 500 Hz: an ensemble recorded wide has its body (180-300 Hz) as loud in the side as in
+// the middle, hollow when the speakers are summed (the critic's note, 17 Dec: the strings lost 2 to 4 dB folded to mono)
+function lowSide([l, r], f = 500, g = -10) {
+  const s = l.map((v, i) => (v - r[i]) / 2), lo = lp(lp(s, f, 0.54), f, 1.31), k = dB(g) - 1;
+  return [l.map((v, i) => v + k * lo[i]), r.map((v, i) => v - k * lo[i])];
+}
+// peaking filters in a row, each [Hz, Q, dB]
+const eqs = (x, list) => list.reduce((y, [f, q, d]) => biquad(y, 'peaking', f, q, d), x);
+
 // a pitched instrument from its samples, each [file, the note it sounds as MIDI with its cents (measured), and where its
-// note speaks if not at the instrument's `from`]: a note plays from its nearest sample, rising over `a`, held to `hold`
-// of its `len`, faded by its end
+// note speaks if not at the instrument's `from`: about 20 ms before its loudest, so it lands on its frame]: a note
+// plays from its nearest sample, rising over `a`, held to `hold` of its `len`, faded by its end, its body in the middle
 function instrument(samples, dflt = {}) {
   return (note, len, j = 0, o = {}) => {
     const m = NOTE(note), s = samples.reduce((b, x) => (Math.abs(x[1] - m) < Math.abs(b[1] - m) ? x : b));
     const from = o.from ?? s[2] ?? dflt.from ?? 0, a = o.a ?? dflt.a ?? 0.002, hold = o.hold ?? dflt.hold ?? 0.45;
     const rate = st(m - s[1] + j);
-    return both(read2(s[0], from, len * rate * 1.1 + 0.1), (x) => shape(vari(x, rate), a, len * hold, len));
+    return lowSide(both(read2(s[0], from, len * rate * 1.1 + 0.1), (x) => shape(vari(x, rate), a, len * hold, len)));
   };
 }
 // a drum struck: `semis` up or down, `len` long (ringing a third of it, then faded), nothing under 30 Hz, half as wide as
@@ -281,36 +290,50 @@ const BLOOM = 0.33;
 // The instruments (Native Instruments' samples, only ever inside these designed sounds). Every direction's result:
 // a low choir, men's and mixed voices on "ah" (Maschine 2 Factory Library; named an octave under what they sound),
 // held steady from half a second in. B's and C's big moments: an orchestral bass drum (Maschine's "Kick OrchPerc",
-// 75 to 86% of it at 30-100 Hz), gran-cassa-1 ringing 3.6 s, gran-cassa-2 short.
+// 75 to 86% of it at 30-100 Hz), gran-cassa-1 ringing 3.6 s, gran-cassa-2 short: its 41 Hz kept whole (a high-pass at
+// 35 Hz took a quarter of B's sub), the 60-90 Hz over it filled by B's low trombones on G1 and D2 (a tuba's place) and
+// C's bowed basses on D2.
 const CHOIR = instrument([['choir-male-g1.wav', 43], ['choir-male-b1.wav', 47], ['choir-male-d2.wav', 50.25],
   ['choir-male-g2.wav', 55], ['choir-mixed-b2.wav', 58.9]], { from: 0.5, a: 0.05, hold: 0.55 });
-// A: a struck log (Maschine's JungleWood, a wooden marimba, each bar 25 cents sharp); a wooden flute (Maschine's
-// "Wodden Flute", named two octaves under what it sounds)
-const LOG = instrument([['junglewood-f#2.wav', 42.25], ['junglewood-c3.wav', 48.25], ['junglewood-f#3.wav', 54.25],
-  ['junglewood-c4.wav', 60.25], ['junglewood-f#4.wav', 66.25]], { hold: 0.3 });
+// A: a struck log (Maschine's JungleWood, a wooden marimba, each bar 25 cents sharp), its ring kept under 2.5 kHz and
+// let go quickly (its bars' high partials, 4.6 to 9.3 kHz, rang on like the bell that was turned down); a wooden flute
+// (Maschine's "Wodden Flute", named two octaves under what it sounds); the war drums (Maschine's low taiko and taiko),
+// their 76 Hz mode 10 dB down (it rang between D and D#, out of G) and their knock lifted 4 dB at 160 Hz (their weight
+// was all sub, gone on a small speaker)
+const LOG_ = instrument([['junglewood-f#2.wav', 42.25], ['junglewood-c3.wav', 48.25], ['junglewood-f#3.wav', 54.25],
+  ['junglewood-c4.wav', 60.25], ['junglewood-f#4.wav', 66.25]], { hold: 0.2 });
+const LOG = (note, len, j = 0, o = {}) => both(LOG_(note, len, j, o), (x) => lp(lp(x, 2500, 0.54), 2500, 1.31));
+const war = (file, len, semis = 0) => both(drum(file, len, semis), (x) => eqs(x, [[76.5, 4, -10], [160, 0.8, 4]]));
+// the dununba's knock, tuned from 76 Hz down to D2 (73.4 Hz)
+const dununba = (len) => both(drum('dununba-2.wav', len, -0.6), (x) => eqs(x, [[160, 0.8, 4]]));
 const FLUTE = instrument([['flute-wood-g2.wav', 67], ['flute-wood-d3.wav', 74.05], ['flute-wood-g3.wav', 79]],
   { from: 0.1, a: 0.06, hold: 0.5 });
 // B: trombones and trumpets (Maschine's, named an octave under what they sound, each read from where it speaks), the low
 // horns (Caribbean Current's Captains Horns, the button's D), an anvil (Eiravaein Works' Ilmarinen, a forge) struck
 // `semis` down with its ring kept under 4.5 kHz, and a crash cymbal swelling into a beat (Maschine's RevCrash Gold, a
 // crash played backward, loudest 1.166 s in): its last `len` s
-const TROMBONE = instrument([['trombone-g1.wav', 42.95], ['trombone-db2.wav', 48.9], ['trombone-e2.wav', 51.9],
-  ['trombone-g2.wav', 54.9]], { from: 0.015, a: 0.006, hold: 0.5 });
+const TROMBONE = instrument([['trombone-g1.wav', 42.95, 0.022], ['trombone-db2.wav', 48.9, 0.008],
+  ['trombone-e2.wav', 51.9, 0.024], ['trombone-g2.wav', 54.9, 0.02]], { a: 0.006, hold: 0.5 });
+// a note's name an octave down ('G3' to 'G2')
+const down = (n) => n.replace(/\d+$/, (o) => String(Number(o) - 1));
 const TRUMPET = instrument([['trumpet-g2.wav', 55, 0.04], ['trumpet-bb2.wav', 57.9, 0.03], ['trumpet-db3.wav', 61, 0.08],
   ['trumpet-g3.wav', 67]], { from: 0.02, a: 0.004, hold: 0.5 });
 const HORN = instrument([['horn-f#2.wav', 42.05], ['horn-c3.wav', 48.05]], { from: 0.02, a: 0.01, hold: 0.55 });
-const anvil = (semis, len) => both(read2('anvil-ring.wav', 0, len + 0.1), (x) =>
-  lp(lp(hp(shape(vari(x, st(semis)), 0.001, len * 0.25, len), 250), 4500, 0.54), 4500, 1.31));
+const anvil = (semis, len, top = 4500) => both(read2('anvil-ring.wav', 0, len + 0.1), (x) =>
+  lp(lp(hp(shape(vari(x, st(semis)), 0.001, len * 0.25, len), 250), top, 0.54), top, 1.31));
 const swell = (len) => both(read2('revcrash-gold.wav', 1.166 - len, len), (x) => lp(shape(x, len * 0.6, len - 0.005, len), 6000));
 // C: the low strings (Marble Rims' ensembles, dry: the cellos named an octave under what they sound, the basses as they
-// sound), plucked, struck short, and bowed
+// sound), plucked, struck short, and bowed; the basses bowed alone (BASS, their G1 read up to D2: the 60-90 Hz between
+// the bass drum's 41 Hz and the cellos was empty)
 const PIZZ = instrument([['bass-pizz-g1.wav', 31.05], ['bass-pizz-d2.wav', 38.05], ['cello-pizz-g1.wav', 42.95],
-  ['cello-pizz-d2.wav', 50.05], ['cello-pizz-e2.wav', 52.05], ['cello-pizz-g2.wav', 54.85], ['cello-pizz-a2.wav', 57.1],
-  ['cello-pizz-b2.wav', 59], ['cello-pizz-d3.wav', 61.95], ['cello-pizz-e3.wav', 64], ['cello-pizz-g3.wav', 66.95]], { hold: 0.4 });
-const STACC = instrument([['bass-stacc-g1.wav', 31.1], ['cello-stacc-g1.wav', 43], ['cello-stacc-d2.wav', 50.1],
+  ['cello-pizz-d2.wav', 50.05, 0.015], ['cello-pizz-e2.wav', 52.05], ['cello-pizz-g2.wav', 54.85, 0.008],
+  ['cello-pizz-a2.wav', 57.1, 0.04], ['cello-pizz-b2.wav', 59, 0.02], ['cello-pizz-d3.wav', 61.95, 0.01],
+  ['cello-pizz-e3.wav', 64, 0.014], ['cello-pizz-g3.wav', 66.95, 0.06]], { a: 0.003, hold: 0.4 });
+const STACC = instrument([['bass-stacc-g1.wav', 31.1, 0.035], ['cello-stacc-g1.wav', 43], ['cello-stacc-d2.wav', 50.1, 0.02],
   ['cello-stacc-g2.wav', 55.1]], { hold: 0.4 });
 const SUS = instrument([['bass-sus-g1.wav', 31.05], ['cello-sus-g1.wav', 43], ['cello-sus-b1.wav', 47],
   ['cello-sus-d2.wav', 49.95], ['cello-sus-g2.wav', 55.05]], { from: 0.3, a: 0.05, hold: 0.55 });
+const BASS = instrument([['bass-sus-g1.wav', 31.05]], { from: 0.3, a: 0.04, hold: 0.55 });
 
 // The welcome's beats, in seconds from its open: where its animation lands (RpWizard.lua's WEL and its seven voices,
 // read here so the two can't drift): the crest's arrival (crestAt + crestT), each voice landing in its slot (facesAt,
@@ -352,11 +375,11 @@ const FOLEY = {
     put(bus, 0, 0, both(read2(card, from, 0.3), (x) => lp(hp(shape(vari(x, st(cardSt)), 0.003, 0.1, 0.26), 180), 6000)));
   },
   // the voice so far, along a question's foot: a quill's two short strokes, as if it were written (its scratch open to
-  // 7 kHz and lifted at 4 kHz, nothing under 900 Hz: a thud before, not a pen)
+  // 7 kHz and lifted 3 dB at 4 kHz, nothing under 900 Hz: a thud before, not a pen; 6 dB lifted, it out-shone the picks)
   soFar(bus, take, j) {
     [[0.065, 0.42], [0.25, 0.68], [0.56, 0.78]][take - 1].forEach((from, i) => {
       put(bus, 0.13 * i, -3 * i, both(read2('quill.wav', from, 0.2), (x) =>
-        soften(biquad(lp(hp(hp(shape(vari(x, st(j)), 0.008, 0.1, 0.16), 900), 900), 7000), 'peaking', 4000, 0.8, 6), 6)));
+        soften(biquad(lp(hp(hp(shape(vari(x, st(j)), 0.008, 0.1, 0.16), 900), 900), 7000), 'peaking', 4000, 0.8, 3), 6)));
     });
   },
   // Try again: the pages riffled back (the riffle's first burst 45 ms on)
@@ -384,9 +407,9 @@ const MUSIC = {
         put(bus, B.crest + dt, -15 + 3 * i, drum('djembe-3-v2.wav', 0.3, -1 + 0.5 * i), [-0.3, 0.3, -0.2, 0.2][i]));
       put(bus, B.crest - 0.26, -14, both(read2('gourd-v3.wav', 0, 0.26), (x) => lp(shape(reversed(x), 0.15, 0.25, 0.26), 6000)));
       // the crest: the low war drum (its sub at 49 Hz), the dununba's knock, a djembe's bass, a gourd, the log's low G
-      put(bus, B.crest, 0, drum('taiko-low-1.wav', 1.8));
-      put(bus, B.crest, -6, drum('dununba-2.wav', 0.6));
-      put(bus, B.crest, -9, drum('djembe-1-v2.wav', 0.7));
+      put(bus, B.crest, 0, war('taiko-low-1.wav', 1.8));
+      put(bus, B.crest, -6, dununba(0.6));
+      put(bus, B.crest, -9, war('djembe-1-v2.wav', 0.7));
       put(bus, B.crest, -12, shake('gourd-v2.wav', 0.23), 0.3);
       put(bus, B.crest, -6, LOG('G2', 1.4));
       // a struck log as each voice lands in its slot, up the scale and across the row; a djembe's slap on every other
@@ -396,8 +419,8 @@ const MUSIC = {
         if (i % 2 === 0) put(bus, at, -15, drum('djembe-5-v2.wav', 0.25), rowPan(i, B.faces.length));
       });
       // the button: the war drum again, the log's G, D and G, a shaker, the wooden flute's G breathed once over them
-      put(bus, B.go, -1, drum('taiko-low-2.wav', 2.0));
-      put(bus, B.go, -8, drum('djembe-1-v2.wav', 0.8));
+      put(bus, B.go, -1, war('taiko-low-2.wav', 2.0));
+      put(bus, B.go, -8, war('djembe-1-v2.wav', 0.8));
       ['G2', 'D3', 'G3'].forEach((n, i) => put(bus, B.go + 0.015 * i, -5 - 2 * i, LOG(n, 1.6), [0, -0.4, 0.4][i]));
       put(bus, B.go, -13, shake('shaker-warrior.wav', 0.27), -0.3);
       put(bus, B.go + 0.08, -12, FLUTE('G4', 1.3), 0.25);
@@ -422,10 +445,11 @@ const MUSIC = {
       put(bus, 0.1, -3, LOG('G3', 0.8), -0.2);
       put(bus, 0.1, -11, drum('djembe-3-v2.wav', 0.3, -1));
     },
-    // Keep: the war drum under the clasp, the log's low G and D, the gourd
+    // Keep: the war drum under the clasp with the dununba's wooden knock, the log's low G and D, the gourd
     keep(bus) {
-      put(bus, 0, -1, drum('taiko-low-1.wav', 1.6));
-      put(bus, 0, -8, drum('djembe-1-v2.wav', 0.6));
+      put(bus, 0, -1, war('taiko-low-1.wav', 1.6));
+      put(bus, 0, -5, dununba(0.5), 0.15);
+      put(bus, 0, -8, war('djembe-1-v2.wav', 0.6));
       put(bus, 0.01, -5, LOG('G2', 1.6), -0.2);
       put(bus, 0.025, -8, LOG('D3', 1.4), 0.2);
       put(bus, 0.03, -13, shake('gourd-v2.wav', 0.23), 0.3);
@@ -436,13 +460,13 @@ const MUSIC = {
       const at = BLOOM;
       put(bus, 0, -10, drum('djembe-3-v2.wav', 0.3), -0.25);
       put(bus, 0.16, -8, drum('djembe-3-v2.wav', 0.3, 1), 0.25);
-      put(bus, at, 0, drum('taiko-low-1.wav', 2.6));
-      put(bus, at, -5, drum('taiko-3.wav', 1.6));
-      put(bus, at, -9, drum('djembe-1-v2.wav', 0.8));
+      put(bus, at, 0, war('taiko-low-1.wav', 2.6));
+      put(bus, at, -5, war('taiko-3.wav', 1.6));
+      put(bus, at, -9, war('djembe-1-v2.wav', 0.8));
       put(bus, at, -13, shake('shekere-roll.wav', 0.21), 0.4);
       ['G2', 'D3', 'G3'].forEach((n, i) => put(bus, at, -2 - 2 * i, CHOIR(n, 3.0, 0, { a: 0.015 }), [0, -0.5, 0.5][i]));
       ['G2', 'D3', 'G3', 'A#3', 'D4'].forEach((n, i) => put(bus, at + 0.03 + 0.025 * i, -9 - i, LOG(n, 2.0), -0.6 + 0.3 * i));
-      put(bus, at + 0.48, -7, drum('taiko-low-2.wav', 2.0));
+      put(bus, at + 0.48, -7, war('taiko-low-2.wav', 2.0));
     },
   },
   // B, brass and metal, the quest fanfare's family: trombones, trumpets and the low horns in G major, a timpani, a crash
@@ -457,43 +481,55 @@ const MUSIC = {
       // the crest: the brass's G major struck with the timpani and the bass drum, the anvil ringing in it
       put(bus, B.crest, -2, timpani('timpani-g1-hard.wav', 1.4));
       put(bus, B.crest, -4, drum('gran-cassa-1.wav', 1.6));
-      [['G2', TROMBONE, 0, -0.3], ['D3', TROMBONE, -3, 0.3], ['G3', TRUMPET, -4, -0.4], ['B3', TRUMPET, -7, 0.4]]
-        .forEach(([n, I, rel, p]) => put(bus, B.crest, rel, I(n, 0.7), p));
+      [['G1', TROMBONE, -4, 0], ['D2', TROMBONE, -8, 0], ['G2', TROMBONE, 0, -0.3], ['D3', TROMBONE, -3, 0.3],
+        ['G3', TRUMPET, -4, -0.4], ['B3', TRUMPET, -7, 0.4]].forEach(([n, I, rel, p]) => put(bus, B.crest, rel, I(n, 0.9), p));
       put(bus, B.crest + 0.01, -13, anvil(-5, 0.6), 0.2);
-      // a trumpet's note as each voice lands in its slot, up G's major pentatonic and across the row
+      // a trumpet's note as each voice lands in its slot, up G's major pentatonic and across the row, a trombone's
+      // under it an octave down
       const up = ['G3', 'A3', 'B3', 'D4', 'E4', 'G4', 'A4'];
-      B.faces.forEach((at, i) => put(bus, at, -6 + 0.3 * i, TRUMPET(up[i % up.length], 0.3), rowPan(i, B.faces.length)));
+      B.faces.forEach((at, i) => {
+        put(bus, at, -6 + 0.3 * i, TRUMPET(up[i % up.length], 0.3), rowPan(i, B.faces.length));
+        put(bus, at, -9 + 0.3 * i, TROMBONE(down(up[i % up.length]), 0.3), rowPan(i, B.faces.length));
+      });
       // the button: the brass's chord held over the timpani and the bass drum, the anvil once more
       put(bus, B.go, -4, timpani('timpani-g1.wav', 2.0));
       put(bus, B.go, -6, drum('gran-cassa-1.wav', 2.0));
+      put(bus, B.go, -4, TROMBONE('G1', 1.8));
+      put(bus, B.go, -8, TROMBONE('D2', 1.6));
       [['G2', TROMBONE, -1, 0], ['G2', HORN, -5, -0.5], ['D3', TROMBONE, -4, 0.5], ['G3', TRUMPET, -6, -0.3],
         ['B3', TRUMPET, -9, 0.3], ['D4', TRUMPET, -11, 0]].forEach(([n, I, rel, p], i) => put(bus, B.go + 0.012 * i, rel, I(n, 1.8), p));
       put(bus, B.go + 0.01, -15, anvil(-7, 0.8), -0.2);
     },
-    // Find my voice: a trumpet's call, G then D, a trombone's low G under it
+    // Find my voice: a trumpet's call, G then D, the trombones under it an octave down
     begin(bus) {
       put(bus, 0, -4, TRUMPET('G3', 0.3), -0.2);
       put(bus, 0.1, -3, TRUMPET('D4', 0.6), 0.2);
-      put(bus, 0, -9, TROMBONE('G2', 0.5));
+      put(bus, 0, -4, TROMBONE('G2', 0.5), -0.1);
+      put(bus, 0.1, -5, TROMBONE('D3', 0.6), 0.1);
     },
-    // a pick: a trumpet's "da-DAH", a different pair each take, a trombone's G under it; the rare one strikes the anvil
+    // a pick: a trumpet's "da-DAH", a different pair each take, the trombones doubling it an octave down; the rare one
+    // strikes the anvil, damped (it rang on like a bell)
     pick(bus, take, j) {
       const [lo, hi] = [['G3', 'D4'], ['B3', 'G4'], ['D4', 'A4'], ['E4', 'B4'], ['G3', 'D4']][take - 1];
       put(bus, 0, -4, TRUMPET(lo, 0.2, j), -0.25);
       put(bus, 0.09, -5, TRUMPET(hi, 0.5, j), 0.25);
-      put(bus, 0, -10, TROMBONE('G2', 0.4, j));
-      if (take === 5) put(bus, 0.09, -9, anvil(-3, 0.5), 0.3);
+      put(bus, 0, -5, TROMBONE(down(lo), 0.3, j), -0.15);
+      put(bus, 0.09, -7, TROMBONE(down(hi), 0.5, j), 0.15);
+      if (take === 5) put(bus, 0.09, -9, anvil(-3, 0.15, 3000), 0.3);
     },
     // Try again: the brass falling home, D to G
     again(bus) {
       put(bus, 0, -4, TRUMPET('D4', 0.25), 0.2);
       put(bus, 0.11, -3, TRUMPET('G3', 0.6), -0.2);
-      put(bus, 0.11, -8, TROMBONE('G2', 0.6));
+      put(bus, 0, -5, TROMBONE('D3', 0.25), 0.1);
+      put(bus, 0.11, -4, TROMBONE('G2', 0.6), -0.1);
     },
-    // Keep: the timpani and the bass drum under the clasp, the trombone's and the horn's low G and D, the anvil's ring
+    // Keep: the timpani and the bass drum under the clasp, the trombones' and the horn's low G and D, the anvil's ring
     keep(bus) {
       put(bus, 0, -1, timpani('timpani-g1-hard.wav', 1.6));
       put(bus, 0, -3, drum('gran-cassa-2.wav', 1.2));
+      put(bus, 0, -4, TROMBONE('G1', 1.4));
+      put(bus, 0.01, -8, TROMBONE('D2', 1.2));
       put(bus, 0.01, -3, TROMBONE('G2', 1.4), -0.2);
       put(bus, 0.02, -6, HORN('D3', 1.3), 0.3);
       put(bus, 0.03, -11, anvil(-7, 0.9), 0.2);
@@ -507,6 +543,8 @@ const MUSIC = {
       put(bus, 0, -13, swell(at));
       put(bus, at, -1, timpani('timpani-g1-hard.wav', 2.6));
       put(bus, at, -2, drum('gran-cassa-1.wav', 2.8));
+      put(bus, at, -3, TROMBONE('G1', 2.6));
+      put(bus, at, -7, TROMBONE('D2', 2.4));
       ['G2', 'D3', 'G3', 'B3'].forEach((n, i) => put(bus, at, -3 - 2 * i, CHOIR(n, 3.0), [0, -0.5, 0.5, 0][i]));
       [['G2', TROMBONE, -2, -0.3], ['D3', TROMBONE, -4, 0.3], ['G2', HORN, -6, 0], ['G4', TRUMPET, -3, 0.15],
         ['B3', TRUMPET, -7, -0.4], ['D4', TRUMPET, -7, 0.4]].forEach(([n, I, rel, p], i) => put(bus, at + 0.008 * i, rel, I(n, 2.4), p));
@@ -526,6 +564,7 @@ const MUSIC = {
       put(bus, B.crest, -4, STACC('G2', 1.0));
       put(bus, B.crest, -4, drum('gran-cassa-1.wav', 1.6));
       put(bus, B.crest, -6, timpani('timpani-g1.wav', 1.2));
+      put(bus, B.crest, -8, BASS('D2', 1.0, 0, { a: 0.02 }));
       put(bus, B.crest, -7, CHOIR('G2', 1.6, 0, { a: 0.03 }), -0.3);
       put(bus, B.crest, -9, CHOIR('D3', 1.6, 0, { a: 0.03 }), 0.3);
       // a plucked string as each voice lands in its slot, up G's minor pentatonic and across the row
@@ -534,6 +573,7 @@ const MUSIC = {
       // the button: the basses' low G plucked on the bass drum, the voices' G, D and G, the cellos' G held
       put(bus, B.go, -2, PIZZ('G1', 1.6));
       put(bus, B.go, -6, drum('gran-cassa-1.wav', 2.0));
+      put(bus, B.go, -8, BASS('D2', 2.0, 0, { a: 0.04 }));
       ['G2', 'D3', 'G3'].forEach((n, i) => put(bus, B.go + 0.02 * i, -4 - 2 * i, CHOIR(n, 2.0, 0, { a: 0.05 }), [0, -0.5, 0.5][i]));
       put(bus, B.go, -9, SUS('G2', 2.0, 0, { a: 0.08 }));
     },
@@ -563,6 +603,7 @@ const MUSIC = {
       put(bus, 0, -2, PIZZ('G1', 1.6));
       put(bus, 0, -3, drum('gran-cassa-2.wav', 1.2));
       put(bus, 0, -5, timpani('timpani-g1.wav', 1.4));
+      put(bus, 0.01, -8, BASS('D2', 1.6, 0, { a: 0.03 }));
       put(bus, 0.02, -5, CHOIR('G2', 1.8, 0, { a: 0.04 }));
       put(bus, 0.02, -9, SUS('G2', 1.6, 0, { a: 0.06 }));
     },
@@ -578,6 +619,7 @@ const MUSIC = {
       put(bus, 0, -8, timpani('timpani-g1.wav', 0.8));
       put(bus, 0, -10, CHOIR('G2', at + 0.05, 0, { a: at, hold: 1 }));
       put(bus, at, -2, drum('gran-cassa-1.wav', 2.8));
+      put(bus, at, -6, BASS('D2', 3.0, 0, { a: 0.04 }));
       put(bus, at, -2, STACC('G1', 1.4));
       put(bus, at, -4, STACC('G2', 1.4));
       put(bus, at, -4, timpani('timpani-g1-hard.wav', 2.2));
@@ -594,17 +636,23 @@ const WIRED = 'c';
 // The wizard's cues. Each: file (RpWiz<Cue>, a bag's takes numbered), takes (a bag's; rare: one more, the rare one),
 // spread (a bag take's pitch, either side, in semitones), level (its loudest 200 ms as heard, K-weighted, per speaker:
 // the button's open is -29.5), len (its tail let ring and faded out over its last quarter), hall (the stone hall: its
-// size and how much of it) and top (the low-pass it ends under).
+// size and how much of it) and top (the low-pass it ends under); music (its music against its foley: gain dB and eq,
+// peaking filters [Hz, Q, dB]), eq (the whole cue's) and tame (its peaks held that many dB down before it's levelled).
 // Levels: the result 4 dB up on the last round, -18, still 2.7 dB under the game's quest complete as heard (-15.3) and
 // 4.2 under its level-up (-13.8); the welcome and Keep 2 up, -24 and -26; the rest as they were: Find my voice as the
 // button's open, -29.5; a pick -31.5; Try again -32; the voice so far barely there, -34.
+// From the critic's pass (17 Dec): a pick's music 5 dB up on its card (the card hid which direction it was) and its
+// card's slap held 4 dB down (its crest was 19-24 dB, the game's own paper 14-18); Keep's music lifted 4 dB at
+// 300-1500 Hz (its middle sat level with the game's music); the result's body lifted 3 dB at 220 Hz and its choir's
+// 550 Hz 2 dB down (its 177-354 Hz octave sat 6-7 dB under the next: hollow).
 const WIZARD = {
   welcome: { file: 'RpWizWelcome', level: -24, len: 4.6, hall: [0.8, 0.3], top: 8000 },
   begin: { file: 'RpWizBegin', level: -29.5, len: 1.3, hall: [0.6, 0.22], top: 7000 },
-  pick: { file: 'RpWizPick', takes: 4, rare: true, spread: 0.1, level: -31.5, len: 1.0, hall: [0.5, 0.2], top: 7000 },
+  pick: { file: 'RpWizPick', takes: 4, rare: true, spread: 0.1, level: -31.5, len: 1.0, hall: [0.5, 0.2], top: 7000,
+    music: { gain: 5 }, tame: 4 },
   soFar: { file: 'RpWizSoFar', takes: 3, spread: 0.35, level: -34, len: 0.6, hall: [0.45, 0.12], top: 7000 },
-  result: { file: 'RpWizResult', level: -18, len: 4.2, hall: [0.82, 0.32], top: 8000 },
-  keep: { file: 'RpWizKeep', level: -26, len: 2.2, hall: [0.75, 0.26], top: 7000 },
+  result: { file: 'RpWizResult', level: -18, len: 4.2, hall: [0.82, 0.32], top: 8000, eq: [[220, 0.9, 3], [550, 1, -2]] },
+  keep: { file: 'RpWizKeep', level: -26, len: 2.2, hall: [0.75, 0.26], top: 7000, music: { eq: [[670, 0.5, 4]] } },
   again: { file: 'RpWizAgain', level: -32, len: 1.2, hall: [0.6, 0.2], top: 7000 },
 };
 
@@ -621,13 +669,21 @@ function renderCue(name, cue, take, key) {
   const lift = bag && take > 1 ? (rnd() * 2 - 1) * 0.8 : 0;
   const n = Math.round(cue.len * R), bus = [new Float32Array(n), new Float32Array(n)], music = MUSIC[key][name];
   FOLEY[name]?.(bus, take, j);
-  if (music) name === 'welcome' ? music(bus, welcomeBeats()) : music(bus, take, j);
+  if (music) {
+    const mus = [new Float32Array(n), new Float32Array(n)];
+    name === 'welcome' ? music(mus, welcomeBeats()) : music(mus, take, j);
+    add2(bus, cue.music?.eq ? both(mus, (x) => eqs(x, cue.music.eq)) : mus, 0, dB(cue.music?.gain ?? 0));
+  }
   const [room, wet] = cue.hall, pre = Math.round(0.018 * R);
   const hall = reverb2(bus[0].map((v, i) => (v + bus[1][i]) / 2), room, 0.45);
   let y = bus.map((x, c) => x.map((v, i) => v + (i >= pre ? wet * hall[c][i - pre] : 0)));
   const wide = sideOverMid(y);
   y = width(y, wide > WIDEST ? dB(WIDEST - wide) : 1, 120);
-  y = both(y, (x) => lp(lp(hp(x, 28), cue.top, 0.54), cue.top, 1.31));
+  y = both(y, (x) => lp(lp(hp(cue.eq ? eqs(x, cue.eq) : x, 28), cue.top, 0.54), cue.top, 1.31));
+  if (cue.tame) {
+    const peak = y.reduce((m, x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), m), 0);
+    y = limit2(y, peak * dB(-cue.tame));
+  }
   const fo = Math.round(0.25 * n);
   for (const x of y) {
     for (let i = 0; i < 88; i++) x[i] *= ease(i / 88);
