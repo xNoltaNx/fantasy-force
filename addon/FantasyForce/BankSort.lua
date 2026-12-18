@@ -253,6 +253,74 @@ function BS.less(a, b)
   return ka.count > kb.count
 end
 
+-- -------------------------------------------------------------------- rows --
+-- How the game shows an area, so each family can start a row as the player sees it. From Forever's own UI
+-- (github.com/Gethe/wow-ui-source, branch forever, Interface/AddOns/Blizzard_UIPanels_Game):
+--   bags      each bag its own window, 4 a row (Mainline/ContainerFrame.lua: ContainerFrameMixin:GetColumns), laid
+--             from its last slot at the bottom right (GridLayoutMixin.Direction.BottomRightToTopLeft), so the top row
+--             holds what's over: a 14-slot bag shows 2 on top, then rows of 4.
+--   combined  the one bag window (the game's Combined bags: the combinedBags setting): 10 a row, every bag in turn
+--             from the backpack, laid the same way.
+--   bank      the bank's tabs as one grid, as Forever's is (C_Bank.ShouldUsePlayerBagsInBank; Mainline/
+--             BankFrameTemplates.lua: BankPanelMixin:GenerateItemSlotsForSelectedTab): 8 a row from the top left,
+--             each tab going on along the row the one before ends on. 88 a page (Camelot/BankFrame.xml): 11 whole
+--             rows, so a page starts a row too.
+--   tabs      a bank whose tabs are seen one at a time: 14 a row each, from the top left.
+--   classic   a bank without tabs (no C_Bank): its own slots NUM_BANKBAGSLOTS a row from the top left
+--             (Vanilla/BankFrame.lua), its bags as bag windows.
+-- An account without an authenticator also sees 4 locked slots after the backpack's own
+-- (ContainerFrame_GetContainerNumSlots); they change no row: 4 more in its window, and before every other slot in the
+-- combined one, which is laid from the end.
+BS.VIEWS = {
+  bags = { columns = 4, fromEnd = true, each = true },
+  combined = { columns = 10, fromEnd = true },
+  bank = { columns = 8 },
+  tabs = { columns = 14, each = true, apart = true },
+  classic = { columns = 4, fromEnd = true, each = true },
+}
+
+-- The view an area is seen in: the bags' by the game's Combined bags setting, the bank's by whether it shows its tabs
+-- as one (ids: the area's containers; the classic bank's start with -1).
+function BS.viewOf(name, ids)
+  if name == "bags" then
+    local get = type(C_CVar) == "table" and C_CVar.GetCVarBool or GetCVarBool
+    return try(get, "combinedBags") == true and "combined" or "bags"
+  end
+  if name == "bank" then
+    if type(ids) == "table" and ids[1] == -1 then return "classic" end
+    return try(type(C_Bank) == "table" and C_Bank.ShouldUsePlayerBagsInBank) == false and "tabs" or "bank"
+  end
+  return "tabs"
+end
+
+-- An area's slots in rows as the player sees them, top to bottom, each window in turn: { { { bag, slot } } }.
+function BS.rows(area, view)
+  local v = BS.VIEWS[view] or BS.VIEWS.bags
+  local wins = {}
+  for _, c in ipairs(area) do
+    local w = wins[#wins]
+    if v.each or not w then
+      w = { list = {}, columns = v.columns, fromEnd = v.fromEnd }
+      if view == "classic" and c.bag == -1 then w.columns, w.fromEnd = num(NUM_BANKBAGSLOTS, 7), false end
+      wins[#wins + 1] = w
+    end
+    for slot = 1, num(c.size, 0) do w.list[#w.list + 1] = { bag = c.bag, slot = slot } end
+  end
+  local rows = {}
+  for _, w in ipairs(wins) do
+    local over = w.fromEnd and (w.columns - #w.list % w.columns) % w.columns or 0 -- the top row's empty places
+    local row
+    for i, p in ipairs(w.list) do
+      if not row or (over + i - 1) % w.columns == 0 then
+        row = {}
+        rows[#rows + 1] = row
+      end
+      row[#row + 1] = p
+    end
+  end
+  return rows
+end
+
 -- ----------------------------------------------------------------- planner --
 -- An area (the bags, or the bank) is sorted on its own: { { bag, size, family } } in the game's order, family the
 -- bag family a special bag holds (GetContainerNumFreeSlots' second answer: 32 herbs, 64 enchanting ...; 0 plain).

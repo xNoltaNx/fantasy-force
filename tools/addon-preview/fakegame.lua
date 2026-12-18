@@ -903,7 +903,13 @@ function FakeGame.newClient(o)
     local out = {}
     for i, b in ipairs(o.bankBags or {}) do out[i] = b end
     return out
-  end }
+  end,
+    -- Forever's bank shows its tabs as one grid; opts.bankTabsApart: one tab at a time, as a bank without bag slots
+    ShouldUsePlayerBagsInBank = function() return not o.bankTabsApart end }
+  -- the game's settings (opts.cvars: { combinedBags = true } is Combined bags on)
+  local function cvarBool(name) return o.cvars and o.cvars[name] and true or false end
+  env.C_CVar = { GetCVarBool = cvarBool }
+  env.GetCVarBool = cvarBool
   client.locks, client.uiErrors, client.lockViolations, client.misfits, client.maxInFlight = {}, {}, 0, 0, 0
   client.bankOpen = false
   env.C_ChatInfo = {

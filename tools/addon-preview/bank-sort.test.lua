@@ -305,6 +305,57 @@ check(lay(final, A4) == "0: Cenarion Herb Bag 1, -, - | 1: -", "a herb bag never
 
 print("bank-sort: the planner ok")
 
+-- ------------------------------------------------------------------ the rows --
+-- ns.bankSort.rows(area, view): an area's slots in rows as the player sees them (Forever's own UI, branch forever):
+-- each bag its own window, 4 a row, filled from its last slot at the bottom right, so the top row holds what's over;
+-- the combined bag window 10 a row across every bag, filled the same way; the bank's tabs as one grid, 8 a row; a bank
+-- whose tabs are seen one at a time, 14 a row each.
+local function rowsText(rows)
+  local out = {}
+  for _, r in ipairs(rows) do
+    local cells = {}
+    for _, p in ipairs(r) do cells[#cells + 1] = p.bag .. ":" .. p.slot end
+    out[#out + 1] = table.concat(cells, " ")
+  end
+  return table.concat(out, " | ")
+end
+-- "bag:a bag:a+1 ... bag:b"
+local function run_(bag, a, b)
+  local out = {}
+  for i = a, b do out[#out + 1] = bag .. ":" .. i end
+  return table.concat(out, " ")
+end
+local function sameRows(got, want, what)
+  check(got == want, what .. ":\n got  " .. got .. "\n want " .. want)
+end
+-- a 14-slot bag (a Runecloth Bag): 2 on top, then rows of 4
+sameRows(rowsText(BS.rows({ plain(2, 14) }, "bags")), "2:1 2:2 | " .. run_(2, 3, 6) .. " | " .. run_(2, 7, 10) .. " | "
+  .. run_(2, 11, 14), "a 14-slot bag")
+-- each bag window on its own: a full backpack row, then a 6-slot bag's 2 and 4
+sameRows(rowsText(BS.rows({ plain(0, 4), plain(1, 6) }, "bags")), run_(0, 1, 4) .. " | 1:1 1:2 | " .. run_(1, 3, 6),
+  "each bag its own window")
+-- the combined window: 16 + 6 = 22 slots, 10 a row, the top row holding the 2 over
+local COMBINED = { plain(0, 16), plain(1, 6) }
+sameRows(rowsText(BS.rows(COMBINED, "combined")), "0:1 0:2 | " .. run_(0, 3, 12) .. " | " .. run_(0, 13, 16) .. " "
+  .. run_(1, 1, 6), "the combined bag window")
+-- the bank: its tabs as one grid, 8 a row, the second tab going on along the row the first ends on
+sameRows(rowsText(BS.rows({ plain(6, 28), plain(7, 14) }, "bank")), run_(6, 1, 8) .. " | " .. run_(6, 9, 16) .. " | "
+  .. run_(6, 17, 24) .. " | " .. run_(6, 25, 28) .. " " .. run_(7, 1, 4) .. " | " .. run_(7, 5, 12) .. " | 7:13 7:14",
+  "the bank's tabs as one grid")
+-- tabs seen one at a time: 14 a row, each its own
+sameRows(rowsText(BS.rows({ plain(6, 20), plain(7, 14) }, "tabs")), run_(6, 1, 14) .. " | " .. run_(6, 15, 20) .. " | "
+  .. run_(7, 1, 14), "tabs seen one at a time")
+-- which view: the bags' from the game's Combined bags setting, the bank's from whether it shows its tabs as one
+check(BS.viewOf("bags") == "bags" and BS.viewOf("bank") == "bank", "separate bag windows and one bank grid: "
+  .. tostring(BS.viewOf("bags")) .. ", " .. tostring(BS.viewOf("bank")))
+O.opts.cvars = { combinedBags = true }
+O.opts.bankTabsApart = true
+check(BS.viewOf("bags") == "combined" and BS.viewOf("bank") == "tabs", "Combined bags on, and tabs apart: "
+  .. tostring(BS.viewOf("bags")) .. ", " .. tostring(BS.viewOf("bank")))
+O.opts.cvars, O.opts.bankTabsApart = nil, nil
+
+print("bank-sort: the rows ok")
+
 -- ------------------------------------------------------------------ the Sort --
 -- The bank alt's Sort moves their real bags and bank into the order, one move at a time: each pickup and drop waits for
 -- the last move's slots to unlock (the server's answer). Orla's backpack (8 slots) and herb bag (4), and her bank's
