@@ -683,6 +683,16 @@ do
   for key, w in pairs(MC.aroundView.slots) do
     check(FakeGame.rect(M, w) >= pl, key .. " inside the page")
   end
+  -- the gutters narrowed the plates: a name too long for its line goes a size smaller (11, then 10) and reads whole,
+  -- the game's "..." only past that; one that fits keeps the plates' size
+  local function size(fs) return tonumber(M.measureFont(fs):match("|([%d%.]+)$")) end
+  local neck, head = MC.aroundView.slots.neck, MC.aroundView.slots.head
+  local nw = M.measure(neck.name:GetText(), M.measureFont(neck.name))
+  check(nw <= neck.name:GetWidth(), "Choker of Enlightenment whole on its plate: " .. nw .. " of " .. neck.name:GetWidth())
+  check(size(neck.name) == 11, "a size smaller: " .. tostring(size(neck.name)))
+  check(size(head.name) == 12, "Magister's Crown fits: the plates' size")
+  bad = tangents(M, f)
+  check(#bad == 0, "round the hero, a smaller name still clear of every line: " .. table.concat(bad, "; "))
   MC.setView("list")
   bad = tangents(M, f)
   check(#bad == 0, "the list, text clear of every frame's line: " .. table.concat(bad, "; "))

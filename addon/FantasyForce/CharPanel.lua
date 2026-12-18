@@ -1792,6 +1792,7 @@ function C.aroundSlot(a, side, width)
   local textW = width - s - A.pad - A.gap - 8
   w:SetSize(width, A.plateH)
   C.slotParts(w, s, 12)
+  w.fit = 12 -- a long name a size or two smaller (C.fitName)
   -- the icon inside the plate, A.pad in from its edge on the hero's side
   w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", out * A.pad, 0)
   -- the game's item-slot frame round the icon (ItemButtonTemplate's)
@@ -1873,7 +1874,20 @@ function C.paintSlot(w, r)
   else
     w.chevron:Hide()
   end
+  if w.fit then C.fitName(w.name, w.fit) end
   if w.arrange then w.arrange(w) end
+end
+
+-- A plate's name too long for its line: a size smaller, then one more, so it reads whole; past that the game ends it
+-- in "...". From size down to size - 2.
+function C.fitName(fs, size)
+  local room = num(try(fs.GetWidth, fs), 0)
+  for s = size, size - 2, -1 do
+    fs:SetFontObject(C.font("body", s))
+    local w = num(try(fs.GetUnboundedStringWidth, fs) or try(fs.GetStringWidth, fs), 0)
+    if room <= 0 or w <= room then return s end
+  end
+  return size - 2
 end
 
 -- Both views painted from the same gear rows (the list leaves out the shirt and tabard).
