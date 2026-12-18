@@ -210,7 +210,7 @@ function P.applyDefault()
   if pick then
     try(SetBinding, pick, P.COMMAND)
     try(SaveBindings, num(try(GetCurrentBindingSet), 1))
-    P.drawSpot()
+    P.drawSpots()
     if was ~= "" then
       c.rpPieTook = { key = pick, action = was }
       print_("RP pie: " .. pick .. " opens the RP pie now (it was " .. actionName(was)
@@ -221,84 +221,122 @@ function P.applyDefault()
   end
 end
 
--- ------------------------------------------------------------- the key spot --
--- In the editor: "Pie key [ Q ]". Click it, press a key (with Shift, Ctrl or Alt if you like, or a mouse's middle or
--- side button); Escape clears it; a click again stops waiting. Out of combat only.
+-- ------------------------------------------------------------- the key spots --
+-- "Pie key [ Q ]", wherever one is made: the editor's, the voice wizard's last screen, the FF window's Options (each
+-- parent its own: rp.pieKeySpot; a button with a look of its own: rp.pieKeyOn). Click one, press a key (with Shift,
+-- Ctrl or Alt if you like, or a mouse's middle or side button); Escape clears it; a click again stops waiting. Out of
+-- combat only. Every spot shows the key, wherever it changed (another spot, the game's Key Bindings, the login
+-- default); one waits for a key at a time (P.listening). What a spot did, or why not, goes to its own status line.
 
 local LONE = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true,
   RMETA = true, UNKNOWN = true }
 local MOUSE = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
+
+P.WAIT = "Press the key to hold the pie (Escape clears it)."
+P.spots, P.spotOf = {}, {} -- every spot made; each parent's own (rp.pieKeySpot's)
 
 local function withMods(key)
   return (try(IsAltKeyDown) and "ALT-" or "") .. (try(IsControlKeyDown) and "CTRL-" or "")
     .. (try(IsShiftKeyDown) and "SHIFT-" or "") .. key
 end
 
-function rp.pieKeySpot(parent, px, py, width)
-  if P.spot then return P.spot end
+-- Makes b, a Button of the caller's, a key spot. look (all optional): draw(b, text, waiting, hasKey), its own look
+-- (b:SetText(text) is done either way); status(line), its status line (nil: clear).
+function P.attach(b, look)
+  look = type(look) == "table" and look or {}
+  b.drawKey, b.keyStatus = look.draw, look.status
+  -- no key script yet, and the keyboard off: P.listen sets both only while the spot waits for a key
+  try(b.EnableKeyboard, b, false)
+  b:SetScript("OnClick", function(self) pcall(P.toggleListen, self) end)
+  b:HookScript("OnMouseDown", function(self, button) pcall(P.mouseDown, self, button) end)
+  b:HookScript("OnShow", function(self) pcall(P.drawSpot, self) end)
+  -- hidden while it waits (its window closed): it stops, so it never comes back taking keys
+  b:HookScript("OnHide", function(self) if P.listening == self then pcall(P.listen, self, false) end end)
+  P.spots[#P.spots + 1] = b
+  P.drawSpot(b)
+  return b
+end
+function rp.pieKeyOn(b, look)
+  if not b then return nil end
+  return P.attach(b, look)
+end
+
+-- The editor's look, "Pie key [ Q ]" at x, y in parent, width across: parent's own spot (made once; the same after).
+-- status(line): where its lines go (the editor's status line unless given).
+function rp.pieKeySpot(parent, px, py, width, status)
+  if not parent then return nil end
+  if P.spotOf[parent] then return P.spotOf[parent] end
   local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
   label:SetText("Pie key")
-  local b = ui.button(parent, px + 52, py, num(width, 156) - 52, "None", function() P.toggleListen() end)
+  local b = ui.button(parent, px + 52, py, num(width, 156) - 52, "None", function() end)
   if not b then return nil end
   b.label = label
   ui.tip(b, "Pie key", P.TIP)
-  -- no key script yet, and the keyboard off: P.listen sets both only while the spot waits for a key
-  try(b.EnableKeyboard, b, false)
-  b:HookScript("OnMouseDown", function(_, button) pcall(P.mouseDown, button) end)
-  b:HookScript("OnShow", function() pcall(P.drawSpot) end)
-  P.spot = b
-  P.drawSpot()
-  return b
+  P.spotOf[parent] = b
+  return P.attach(b, { status = status or function(line) rp.status(line) end })
 end
 
--- The spot shows the key (the game's Key Bindings may have changed it), unless it's waiting for one.
-function P.drawSpot()
-  local b = P.spot
-  if b and not P.listening then b:SetText(P.keyText() or "None") end
+-- A spot shows the key (the game's Key Bindings may have changed it), or that it's waiting for one.
+function P.drawSpot(b)
+  if not b then return end
+  local waiting, k = P.listening == b, P.keyText()
+  local text = waiting and "Press a key" or k or "None"
+  b:SetText(text)
+  if b.drawKey then pcall(b.drawKey, b, text, waiting, k ~= nil) end
+end
+function P.drawSpots()
+  for _, b in ipairs(P.spots) do P.drawSpot(b) end
 end
 
--- A click on the spot: wait for a key, or stop waiting. In a fight: a plain line why not.
-function P.toggleListen()
-  if P.listening then return P.listen(false) end
-  if inCombat() then return rp.status(P.FIGHT) end
-  P.listen(true)
+-- A spot's line on its own status line (nil: clear).
+function P.say(b, line)
+  if b and b.keyStatus then pcall(b.keyStatus, line) end
 end
 
--- The spot has a key script only while it waits for a key: in the game an OnKeyDown script turns a frame's keyboard on
+-- A click on a spot: wait for a key, or stop waiting. In a fight: a plain line why not.
+function P.toggleListen(b)
+  if P.listening == b then return P.listen(b, false) end
+  if inCombat() then return P.say(b, P.FIGHT) end
+  P.listen(b, true)
+end
+
+-- A spot has a key script only while it waits for a key: in the game an OnKeyDown script turns a frame's keyboard on
 -- (EnableKeyboard), and a shown frame with it on takes every key, so with one always set the player's key bindings, and
 -- Enter to chat, did nothing while the editor was open.
-function P.spotKeyDown(_, key) pcall(P.keyDown, key) end
+function P.spotKeyDown(self, key) pcall(P.keyDown, self, key) end
 
-function P.listen(on)
-  local b = P.spot
+-- b waits for a key (on), or stops; another waiting stops first.
+function P.listen(b, on)
   if not b then return end
-  P.listening = on and true or false
-  b:SetScript("OnKeyDown", P.listening and P.spotKeyDown or nil)
-  try(b.EnableKeyboard, b, P.listening)
-  if P.listening then
+  if not on and P.listening ~= b then return end
+  if on and P.listening and P.listening ~= b then P.listen(P.listening, false) end
+  P.listening = on and b or nil
+  b:SetScript("OnKeyDown", on and P.spotKeyDown or nil)
+  try(b.EnableKeyboard, b, on and true or false)
+  if on then
     -- the key is the spot's, not a binding's or the game's Escape (out of combat only, as the game allows)
     if not inCombat() then try(b.SetPropagateKeyboardInput, b, false) end
-    b:SetText("Press a key")
-    rp.status("Press the key to hold the pie (Escape clears it).")
+    P.say(b, P.WAIT)
   else
-    P.drawSpot()
+    P.say(b, nil)
   end
+  P.drawSpot(b)
 end
 
-function P.keyDown(key)
-  if not P.listening or LONE[key] then return end
-  P.take(key ~= "ESCAPE" and withMods(key) or nil)
+function P.keyDown(b, key)
+  if P.listening ~= b or LONE[key] then return end
+  P.take(b, key ~= "ESCAPE" and withMods(key) or nil)
 end
 
-function P.mouseDown(button)
-  if P.listening and MOUSE[button] then P.take(withMods(MOUSE[button])) end
+function P.mouseDown(b, button)
+  if P.listening == b and MOUSE[button] then P.take(b, withMods(MOUSE[button])) end
 end
 
-function P.take(key)
-  P.listen(false)
-  rp.status(P.setKey(key))
-  P.drawSpot()
+function P.take(b, key)
+  P.listen(b, false)
+  P.say(b, P.setKey(key))
+  P.drawSpots()
 end
 
 -- ------------------------------------------------------------------ events --
@@ -307,9 +345,9 @@ function P.event(event)
   if event == "PLAYER_REGEN_DISABLED" then
     -- the fight is about to start: the last moment the key's button may change, and the spot stops waiting
     P.setCast(nil)
-    if P.listening then P.listen(false) end
+    if P.listening then P.listen(P.listening, false) end
   elseif event == "UPDATE_BINDINGS" then
-    P.drawSpot()
+    P.drawSpots()
   elseif event == "PLAYER_LOGIN" then
     P.make()
     P.applyDefault()

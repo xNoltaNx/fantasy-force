@@ -775,10 +775,12 @@ function rp.castNote(sit) return nil end
 -- whether a macro's /cast of sit's spell goes before its /rp (its spell known: RpActions' macro has the /cast)
 function rp.casts(sit) return false end
 
--- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none), and the editor's Pie key spot, made in
--- parent at x, y, width across (nil when it can't be).
+-- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none); a Wheel key spot in the editor's look,
+-- parent's own, made at x, y, width across, its lines to status(line) (the editor's status line unless given); and a
+-- button of the caller's made a Wheel key spot, in its own look (RpPie's P.attach). Nil when they can't be.
 function rp.pieKeyText() return nil end
-function rp.pieKeySpot(parent, x, y, width) return nil end
+function rp.pieKeySpot(parent, x, y, width, status) return nil end
+function rp.pieKeyOn(button, look) return nil end
 -- The pie's rings (RpPieRing.lua) fill this in: the editor's Nested choices (Ring / Bubble), made in parent at x, y.
 function rp.nestedSpot(parent, x, y) return nil end
 -- The pie's Talk (RpPieTalk.lua) fills this in: the editor's Talk in one bubble, made in parent at x, y.
