@@ -309,8 +309,8 @@ end
 check(#FakeGame.tainted(Z) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(Z), "; "))
 
 -- ------------------------------------------------------------ a warlock's demons --
--- Five demons, a talent not taken (Demonic Sacrifice) greyed: the ring fans round Demons without wrapping back over
--- the pie's middle, and each flick summons its own.
+-- Five demons, one not learned yet (the Incubus) greyed: the ring fans round Demons without wrapping back over the
+-- pie's middle, and each flick summons its own. (Demonic Sacrifice has its own slice: every class's spells, 18 Dec.)
 do
   local K = mk("Kal Lock", "WARLOCK", { ["Summon Imp"] = true, ["Summon Voidwalker"] = true, ["Summon Succubus"] = true,
     ["Summon Felhunter"] = true })
@@ -328,9 +328,9 @@ do
       check(d >= far * 0.9, rb.item.opt.label .. " never back inside the pie's own ring: " .. d .. " of " .. far)
     end
   end
-  check(table.concat(keys, ",") == "imp,voidwalker,succubus,felhunter,sacrifice", "five demons: " .. table.concat(keys, ","))
-  local sac = ringFor(K, "sacrifice")
-  check(sac.icon._desaturated, "Demonic Sacrifice, not taken: greyed")
+  check(table.concat(keys, ",") == "imp,voidwalker,succubus,incubus,felhunter", "five demons: " .. table.concat(keys, ","))
+  local inc = ringFor(K, "incubus")
+  check(inc.icon._desaturated, "Summon Incubus, not learned: greyed")
   toward(K, ringFor(K, "voidwalker"), 80)
   local n = #(K.said or {})
   FakeGame.keyUp(K, "T")

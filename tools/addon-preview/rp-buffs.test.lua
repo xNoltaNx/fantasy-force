@@ -101,8 +101,8 @@ local function flick(c, key)
   FakeGame.keyDown(c, "T")
   tick(c, 2 / 60)
   local b = sliceFor(c, key)
-  local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
-  FakeGame.moveCursor(c, CX + b.spot.x / r * 120, CY + b.spot.y / r * 120)
+  -- out to the slice's own ring: a flat pie of 18 or more (a mage's, Talk off) lays out in two rings
+  FakeGame.moveCursor(c, CX + b.spot.x, CY + b.spot.y)
   tick(c, 1 / 60)
   local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
   FakeGame.keyUp(c, "T")
@@ -153,7 +153,8 @@ do
   } }
   local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
   local got = flick(Z, "intellect")
-  check(got.cast and got.cast.spell == "Arcane Intellect", "the release casts Arcane Intellect")
+  check(got.cast and got.cast.spell == "Arcane Intellect", "the release casts Arcane Intellect, not "
+    .. tostring(got.cast and got.cast.spell) .. " (" .. table.concat(Z.blocked, "; ") .. ")")
   check(castOn(Z) == "Sylvi", "on Sylvi, the priest who needs it, not the warrior nor you: " .. tostring(castOn(Z)))
   check(got.said, "and says its line")
   check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))

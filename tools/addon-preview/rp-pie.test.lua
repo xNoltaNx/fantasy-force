@@ -101,9 +101,15 @@ local function sentLine(c, key, n, chat)
   return nil
 end
 local function mouse(c, x, y) FakeGame.moveCursor(c, x, y) end
--- the mouse moved from (x, y) toward a slice by d, by its direction alone
+-- the mouse moved from (x, y) toward a slice by d, by its direction alone. In two rings (this mage's pie with Talk off,
+-- since every class's spells, 18 Dec) a d nearer the other ring stops at the slice's own, as a player's flick would:
+-- among slices at nearly one angle, the ring nearer the mouse picks (RpWheel.pick).
 local function toward(c, b, x, y, d)
   local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+  for _, o in ipairs(c.ns.rpWheel.slices or {}) do
+    local q = o.sit and o.spot and math.sqrt(o.spot.x ^ 2 + o.spot.y ^ 2)
+    if q and math.abs(q - r) > 20 and math.abs(q - d) < math.abs(r - d) then d = r break end
+  end
   mouse(c, x + b.spot.x / r * d, y + b.spot.y / r * d)
 end
 local function wheelFrame(c) return c.env.FantasyForceRpWheel end
@@ -183,7 +189,10 @@ do
   check(not shown(hub), "its mark too")
 end
 
--- each direction fires its slice, near or far past the ring: the direction alone picks
+-- each direction fires its slice, near or far past the ring: the direction alone picks. In two rings (this mage's pie,
+-- Talk off: 20 slices since every class's spells, 18 Dec) the ring nearer the mouse picks among slices at nearly one
+-- angle (RpWheel.pick): the inner ring's far is just past it, the outer ring's near just inside it; a slice with a
+-- ring flicked clear of its gate (RpPieRing.lua), the inner ring's near and the outer's far.
 do
   Z.tooltip:Hide()
   local list = Z.ns.rp.list()
@@ -192,7 +201,18 @@ do
     FakeGame.keyDown(Z, "Q")
     tick(Z, 0.3)
     local b = sliceFor(Z, s.key)
+    local inner, outer = math.huge, 0
+    for _, o in ipairs(slices(Z)) do
+      local q = math.sqrt(o.spot.x ^ 2 + o.spot.y ^ 2)
+      inner, outer = math.min(inner, q), math.max(outer, q)
+    end
+    local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
     local far = (i % 2 == 0) and 50 or 380
+    if outer - inner > 20 then
+      local even = i % 2 == 0
+      if r < outer - 1 then far = (even or s.flyout) and 50 or math.floor(r + 10)
+      else far = (even and not s.flyout) and math.floor(r - 10) or 380 end
+    end
     toward(Z, b, CX, CY, far)
     tick(Z, 0.1)
     check(b.hover and b.label:GetAlpha() > 0.9, "toward " .. s.label .. " (" .. far .. " out): it's picked, its name showing")

@@ -151,12 +151,14 @@ do
   V.LINES.testy, C.CLASSES.TESTER, C.LINES.TESTER = nil, nil, nil
 end
 
--- the mage's set: Mage first, Water, Portal (its three cities), Teleport (its three) and Intellect after Thanks
+-- the mage's set: Mage first, Water, Conjure, Portal (its three cities), Teleport (its three), Intellect, Slow Fall
+-- and Armor after Thanks
 do
   local mage = V.build({ voice = "grim", race = "orc", strength = "thick", class = "MAGE" })
   local function at(key) for i, s in ipairs(mage) do if s.key == key then return i, s end end end
-  check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("portal") == 6 and at("teleport") == 7
-    and at("intellect") == 8 and #mage == 16, "a mage's sixteen")
+  check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("conjure") == 6 and at("portal") == 7
+    and at("teleport") == 8 and at("intellect") == 9 and at("slowfall") == 10 and at("armor") == 11 and #mage == 19,
+    "a mage's nineteen")
   local _, portal = at("portal")
   check(#portal.flyout == 3 and portal.flyout[2].spell == "Portal: Undercity" and #portal.flyout[3].lines >= 5, "Portal flies out three cities")
   local _, teleport = at("teleport")
@@ -302,6 +304,105 @@ do
   for _, l in ipairs(hello) do if l.flair ~= nil then plain = plain + 1 end end
   check(marked == 2 and plain == 0, "the two race lines marked when asked, else none: " .. marked .. ", " .. plain)
   RL.RACE_LINES.SHARED.hello, RL.RACE_LINES.TESTER, C.CLASSES.TESTER, C.LINES.TESTER = realHello, nil, nil, nil
+end
+
+-- Every class's out-of-combat utility spells on its pie (the Director, 18 Dec: "let's double check that we have all
+-- spells for all classes", "and it needs custom lines"; the audit, class-spells/audit.md): each class's situations
+-- that cast, in order, rings as key{buttons}; each its own lines in all seven voices; every spell cast in the class's
+-- editor list (C.SPELLS); no pie past what reads at a glance.
+do
+  local C = Z.ns.RpClasses
+  local WANT = {
+    MAGE = "water,conjure{food,managem},portal{orgrimmar,undercity,thunderbluff},"
+      .. "teleport{tporgrimmar,tpundercity,tpthunderbluff},intellect,slowfall,armor{icearmor,magearmor}",
+    WARLOCK = "summon,stones{healthstone,soulstone,firestone,spellstone},demons{imp,voidwalker,succubus,incubus,felhunter},"
+      .. "sacrifice,steed,demonarmor,breath,sight{detectinvis,eyeofkilrogg,sensedemons}",
+    PRIEST = "fortitude,shield,resurrect,prayers{spirit,shadowprot,fearward,innerfire,levitate},mindvision",
+    DRUID = "mark,thorns,innervate,rebirth,revive,forms{bear,cat,travel,aquatic,moonkin},moonglade",
+    SHAMAN = "totems{earthtotem,firetotem,watertotem,airtotem},ancestral,ghostwolf,waters{waterwalk,waterbreathing},astral,"
+      .. "farsight,lightningshield",
+    PALADIN = "blessings{might,wisdom,kings,protection},redemption,bubble,steed,auras{devotion,retribution,concentration,"
+      .. "sanctity},resistance{shadowres,frostres,fireres},senseundead",
+    HUNTER = "aspects{hawk,monkey,cheetah,pack,wild},pets{callpet,dismisspet,revive,feedpet,tame},huntersmark,feign,"
+      .. "sight{eagleeye,eyesbeast},tracking{trackbeasts,trackhumanoids,trackundead,trackhidden,trackelementals}",
+    ROGUE = "lockpick,stealth,sap,vanish,pickpocket,sprint,distract",
+    WARRIOR = "shouts{battleshout,demoshout,intimidating,challenging},stances{battlestance,defensivestance,berserkerstance},"
+      .. "aggro,charge",
+  }
+  local function shape(class, faction)
+    local out = {}
+    for _, s in ipairs(V.build({ voice = "grim", race = "plain", strength = "light", class = class, faction = faction })) do
+      if s.flyout then
+        local keys = {}
+        for _, f in ipairs(s.flyout) do keys[#keys + 1] = f.key end
+        out[#out + 1] = s.key .. "{" .. table.concat(keys, ",") .. "}"
+      elseif s.action then
+        out[#out + 1] = s.key
+      end
+    end
+    return table.concat(out, ",")
+  end
+  for class, want in pairs(WANT) do
+    check(shape(class, "Horde") == want, class .. "'s pie: " .. shape(class, "Horde"))
+  end
+  -- an Alliance mage: Portal and Teleport to the Alliance's cities, never the Horde's
+  local ally = shape("MAGE", "Alliance")
+  check(ally:find("portal{stormwind,ironforge,darnassus}", 1, true) and ally:find("teleport{tpstormwind,tpironforge,tpdarnassus}", 1, true)
+    and not ally:find("orgrimmar", 1, true), "an Alliance mage's cities: " .. ally)
+  local function opt(class, key, faction)
+    for _, s in ipairs(V.build({ voice = "grim", race = "plain", strength = "light", class = class, faction = faction })) do
+      if s.key == key then return s end
+      for _, f in ipairs(s.flyout or {}) do if f.key == key then return f end end
+    end
+  end
+  check(opt("MAGE", "tpstormwind", "Alliance").spell == "Teleport: Stormwind" and opt("MAGE", "darnassus", "Alliance").spell == "Portal: Darnassus",
+    "each city its own spell")
+  check(opt("MAGE", "slowfall").action.on == "friend" and opt("WARLOCK", "breath").action.on == "friend"
+    and opt("DRUID", "revive").action.on == "friend" and opt("HUNTER", "tame").on == "enemy" and opt("ROGUE", "pickpocket").action.on == "enemy",
+    "a spell for a friend on your friend, one at a creature at your hostile target")
+  local steed = opt("PALADIN", "steed").action.spell
+  check(steed[1] == "Summon Forsaken Charger" and steed[2] == "Summon Charger" and steed[3] == "Summon Warhorse",
+    "a paladin at 60 rides the Charger the game gave: Forsaken, else the Alliance's, else the Warhorse")
+  check(C.BUFFS and C.BUFFS["Revive"] and C.BUFFS["Revive"].dead, "Revive raises whoever's dead (rp-buffs' marker)")
+  -- every situation and button of every class: its own lines in every voice; every spell in the editor's list
+  local missing, unlisted = {}, {}
+  for class, set in pairs(C.CLASSES) do
+    local listed = {}
+    for _, sp in ipairs(C.SPELLS[class] or {}) do listed[sp] = true end
+    local function spells(sp)
+      local any = false
+      for _, n in ipairs(type(sp) == "table" and sp or { sp }) do if listed[n] then any = true end end
+      if not any then unlisted[#unlisted + 1] = class .. " " .. tostring(type(sp) == "table" and sp[1] or sp) end
+    end
+    local function own(key)
+      for _, v in ipairs(V.VOICES) do
+        local l = C.LINES[class] and C.LINES[class][key] and C.LINES[class][key][v.key]
+        if type(l) ~= "table" or #l < 4 then missing[#missing + 1] = class .. " " .. key .. " " .. v.key end
+      end
+    end
+    for _, s in ipairs(set) do
+      own(s.key)
+      if s.action then spells(s.action.spell) end
+      for _, f in ipairs(s.flyout or {}) do own(f.key) spells(f.spell) end
+    end
+  end
+  check(#missing == 0, "own lines in every voice: none for " .. table.concat(missing, ", "))
+  check(#unlisted == 0, "every spell in the editor's list: not " .. table.concat(unlisted, ", "))
+  -- what reads at a glance: Talk, the spells and Sets at most 10 slices; at most 6 rings (RpPieRing's MAX), Talk and
+  -- Sets among them
+  local G = Z.ns.rpPieRing
+  for class in pairs(WANT) do
+    for _, side in ipairs({ "Horde", "Alliance" }) do
+      local slices, rings = 2, 2
+      for _, s in ipairs(V.build({ voice = "grim", race = "plain", strength = "light", class = class, faction = side })) do
+        if s.flyout then
+          slices, rings = slices + 1, rings + 1
+          check(#s.flyout >= 2 and #s.flyout <= 5, class .. " " .. s.key .. ": a ring of 2 to 5 for the " .. side)
+        elseif s.action then slices = slices + 1 end
+      end
+      check(slices <= 10 and rings <= G.MAX, class .. ": " .. slices .. " slices, " .. rings .. " rings")
+    end
+  end
 end
 
 -- every class's set (RpClasses.lua) builds in every voice: lines made, every token filled, short enough for chat, a
@@ -535,7 +636,7 @@ do
     for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
       for _, strength in ipairs({ "light", "thick" }) do
         local set = V.build({ voice = voice.key, race = race, strength = strength, class = "MAGE", raceName = "Night Elf" })
-        check(#set == 16, voice.name .. " has every situation for a " .. race .. " mage: " .. #set)
+        check(#set == 19, voice.name .. " has every situation for a " .. race .. " mage: " .. #set)
         for _, sit in ipairs(set) do
           local all, named = {}, 0
           for _, l in ipairs(sit.lines) do all[#all + 1] = l end

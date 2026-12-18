@@ -263,9 +263,9 @@ do
   tick(Z, 0.3)
   check(not S.isOpen(), "back in the pie's middle: the ring shuts")
   for _, o in ipairs(slices(Z)) do check(o:GetAlpha() > 0.9, o.sit.label .. " back in full") end
+  -- out to Hello's own ring: the mage's pie with Talk off is two rings since every class's spells (18 Dec)
   local hello = sliceFor(Z, "hello")
-  local r = math.sqrt(hello.spot.x ^ 2 + hello.spot.y ^ 2)
-  mouse(Z, CX + hello.spot.x / r * 100, CY + hello.spot.y / r * 100)
+  mouse(Z, CX + hello.spot.x, CY + hello.spot.y)
   tick(Z, 0.1)
   local n, u = #(Z.said or {}), #uses(Z)
   FakeGame.keyUp(Z, "T")
@@ -330,10 +330,9 @@ do
     check(near(s:GetAlpha(), 1, 0.005) and grey(s.icon) == 0, s.sit.label .. " in full again, its colour back")
   end
   check(f.hub:GetAlpha() > 0.99, "the pie's middle back")
-  -- the pie's pick follows the mouse again
+  -- the pie's pick follows the mouse again (out to Hello's own ring, as above)
   local hello = sliceFor(Z, "hello")
-  local r = math.sqrt(hello.spot.x ^ 2 + hello.spot.y ^ 2)
-  mouse(Z, CX + hello.spot.x / r * 100, CY + hello.spot.y / r * 100)
+  mouse(Z, CX + hello.spot.x, CY + hello.spot.y)
   tick(Z, 0.1)
   check(hello.hover and not b.hover, "toward Hello: it's the pick again")
   mouse(Z, CX, CY)
