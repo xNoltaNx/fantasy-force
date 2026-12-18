@@ -6,8 +6,8 @@
 -- C.CLASSES[CLASS] (UnitClass's file name: "MAGE", "WARRIOR", "PRIEST" ...) = { situation, situation ... }, in order:
 --   {
 --     key    = "water",          the /rp word: one lower-case word, not one of /rp's own (edit list help restore show
---                                hide voice) nor a shared situation's (hello bye thanks group fight victory death
---                                welcome recruit taunt)
+--                                hide voice) nor a shared situation's (hello bye thanks group fight victory grats
+--                                death welcome recruit taunt)
 --     label  = "Water",          its name on the wheel
 --     icon   = "INV_Drink_18",   its picture: any game icon, Interface\Icons\<icon> (letters, digits, _ and - only)
 --     first  = true,             optional: first on the wheel, before Hello (else after Thanks, in this order)

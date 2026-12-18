@@ -2,8 +2,8 @@
 -- Lua 5.1 data; RpVoices.lua (V.build) adds them to a character's set when it's made. Empty until the writers fill it.
 --
 -- RL.RACE_LINES[scope][key][RACE][voice] = { line, ... }
---   scope  "SHARED" for the shared situations (RpVoiceLines.lua: hello bye thanks group fight victory death welcome
---          recruit taunt), or a class's token ("MAGE", "WARLOCK" ...) for that class's own situations (RpClasses.lua).
+--   scope  "SHARED" for the shared situations (RpVoiceLines.lua: hello bye thanks group fight victory grats death
+--          welcome recruit taunt), or a class's token ("MAGE", "WARLOCK" ...) for that class's own situations (RpClasses.lua).
 --   key    the situation's key, or a fly-out button's key (flat, as C.LINES has them: "orgrimmar", not "portal.orgrimmar").
 --   RACE   the race, as UnitRace's file token: "Troll", "Orc", "Tauren", "Scourge" (Forsaken), "Skyborne". A key matches
 --          the race's file token or its name, case, spaces and punctuation aside, so "Skyborne" works whatever
@@ -1251,7 +1251,7 @@ RL.RACE_LINES.SHARED.grats = {
     mystic = {
       { "emote", "lifts a hand to the wind and smiles. \"An'she shone a little brighter today. Now I know why.\"", "NOD" },
       { "emote", "traces a small circle of blessing above %t. \"The spirits of the plains walk beside you now.\"", "CONGRATULATE" },
-      { "say", "The dream told me of a good thing coming to a friend. I am glad it was you.", "BOW" },
+      { "say", "The dream told me something good was coming your way. I am glad it came.", "BOW" },
     },
     cunning = {
       { "emote", "flicks an ear and smiles slowly. \"Well done. Slow and steady takes the prize, as I always say.\"", "CHUCKLE" },
@@ -1272,7 +1272,7 @@ RL.RACE_LINES.SHARED.grats = {
       { "say", "Praise the Earth Mother! She blessed you today, {pal}!", "CHEER" },
       { "emote", "kneels and lays both palms on the earth. \"Mother, thank you for the gift you gave my friend.\"", "KNEEL" },
       { "emote", "clasps the hands of %t. \"An'she and Mu'sha both smile on you. Praise be!\"", "BOW" },
-      { "say", "Every good gift comes up from the earth, {pal}. Give her thanks with me.", "CONGRATULATE" },
+      { "say", "Every good gift comes up from the earth, {pal}. Praise her with me.", "CONGRATULATE" },
       { "emote", "lifts both hands to the sky and sings a short song of praise for a friend's good fortune.", "CHEER" },
     },
   },

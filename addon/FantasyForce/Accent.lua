@@ -39,12 +39,13 @@ A.WORDS = {
     light = {
       hello = "Throm-Ka", hi = "Throm-Ka", hey = "Throm-Ka", yes = "Dabu", ok = "Zug zug", okay = "Zug zug",
       sure = "Zug zug", bye = "Lok'tar", goodbye = "Lok'tar", thanks = "Dabu", fth = "For the Horde!",
-      victory = "Lok'tar ogar", congratulations = "honor to you",
+      victory = "Lok'tar ogar",
     },
     thick = {
       small = "puny", weak = "puny", tiny = "puny", little = "puny", kill = "crush", attack = "smash",
       good = "strong", great = "mighty", awesome = "mighty", friend = "blood-kin", friends = "blood-kin",
       please = "", just = "", maybe = "", fight = "battle", raid = "war party", boss = "warlord",
+      congratulations = "honor to you",
     },
   },
   tauren = {
@@ -54,7 +55,7 @@ A.WORDS = {
       ok = "very well", okay = "very well", ["don't"] = "do not", ["can't"] = "cannot", ["won't"] = "will not",
       ["i'm"] = "I am", ["you're"] = "you are", ["it's"] = "it is", ["isn't"] = "is not", ["we're"] = "we are",
       ["they're"] = "they are", gonna = "going to", wanna = "want to", tonight = "this night", ready = "prepared",
-      congratulations = "the Earth Mother smiles on you",
+      congratulations = "blessings upon you",
     },
     thick = {
       hello = "An'she shine upon you", hi = "An'she shine upon you", hey = "An'she shine upon you",
