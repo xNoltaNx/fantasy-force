@@ -695,7 +695,7 @@ function wheel.step(elapsed)
     end
     return
   end
-  pcall(wheel.tickTip)
+  pcall(wheel.tickTip, dt)
   wheel.watch()
 end
 
@@ -807,10 +807,14 @@ function wheel.tip(b)
 end
 
 -- While a button's tooltip is up with a rest in it: drawn again as its clock changes, once a second (and its rest
--- line gone once it's over).
-function wheel.tickTip()
+-- line gone once it's over). Looked at TIP_TICK apart, not every frame.
+wheel.TIP_TICK = 0.25
+function wheel.tickTip(dt)
   local b, tt = wheel.tipped, GameTooltip
   if not b then return end
+  wheel.tipWait = (wheel.tipWait or 0) - num(dt, 0)
+  if wheel.tipWait > 0 then return end
+  wheel.tipWait = wheel.TIP_TICK
   if not (tt and b.sit and try(tt.IsOwned, tt, b)) then
     wheel.tipped = nil
     return
