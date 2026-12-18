@@ -246,9 +246,10 @@ do
   check(#FakeGame.tainted(O) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(O), "; "))
 end
 
--- ------------------------------------ no chip on the wheel or the tapped pie --
--- The Director, 18 Dec: "i don't think i want the toggle on the wheel it's clutter".
--- Neither the icon's wheel nor the tapped-open pie makes or shows a chip; lines still follow Say or Group.
+-- ------------------------------------ chip on the tapped pie, none on the wheel --
+-- The Director, 18 Dec: "ok the say/group toggle on a t press is fine too keep actually but polish the visual."
+-- The icon's wheel stays without it; the pie tapped open with the Wheel key shows the polished chip under its middle
+-- ring (hidden while the key is held so a flick never meets it).
 local function mkPie(name)
   return mk(name, { charDB = { rpVoice = { voice = "jovial" }, rpRest = 0 }, hardware = true, bindingsXml = BINDINGS_XML })
 end
@@ -258,6 +259,61 @@ local function ringButton(c, key)
   end
   error("no " .. key .. " on the ring", 2)
 end
+-- a real click where the mouse is (the frame on top there takes it), seen by the frames' OnUpdate too
+local function clickAt(c, x, y)
+  cursor.x, cursor.y = x, y
+  FakeGame.moveCursor(c, x, y)
+  c.mouseDown = true
+  tick(c, 1 / 60)
+  local f = FakeGame.mouseClick(c, "LeftButton")
+  c.mouseDown = false
+  tick(c, 1 / 60)
+  return f
+end
+-- whether a horizontal capsule (centred at (0, cy), width w, height h, cap radius h / 2) touches a round button at
+-- (x, y) of radius rad
+local function pillOnRound(cx, cy, w, h, x, y, rad)
+  local r = h / 2
+  local half = math.max(0, w / 2 - r)
+  local nx = math.max(cx - half, math.min(x, cx + half))
+  return (nx - x) ^ 2 + (cy - y) ^ 2 < (rad + r) ^ 2
+end
+-- the chip sits clear of every slice's round button, each at its largest (under the mouse)
+local function clear(c)
+  local W = c.ns.rpWheel
+  local cx, cy = centre(c, W.chip)
+  local cw, ch = W.chip:GetWidth(), W.chip:GetHeight()
+  local fx, fy = centre(c, c.env.FantasyForceRpWheel)
+  for _, b in ipairs(slices(c)) do
+    if pillOnRound(cx, cy, cw, ch, fx + b.spot.x, fy + b.spot.y, W.BTN * W.HOVER / 2) then return false, b.sit.label end
+  end
+  return true, "-"
+end
+
+-- every pie the layout can make, near an edge or not, few slices or many: the chip pill at its widest touches none
+do
+  local W = Z.ns.rpWheel
+  check(type(W.CHIP_Y) == "number" and type(W.CHIP_H) == "number" and type(W.CHIP_MAX) == "number",
+    "chip layout constants defined")
+  local SW, SH = 1440, 870
+  for _, at in ipairs({ { SW / 2, SH / 2 }, { 26, SH / 2 }, { SW - 26, SH / 2 }, { SW / 2, 26 }, { SW / 2, SH - 26 },
+    { 26, 26 }, { SW - 26, SH - 26 }, { 120, 300 } }) do
+    for _, n in ipairs({ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18, 24, 30 }) do
+      for _, y in ipairs({ W.CHIP_Y, -W.CHIP_Y }) do
+        for i, s in ipairs(W.layout(n, at[1], at[2], SW, SH)) do
+          check(not pillOnRound(0, y, W.CHIP_MAX, W.CHIP_H, s.x, s.y, W.BTN * W.HOVER / 2),
+            "the chip pill on slice " .. i .. " of " .. n .. " at " .. at[1] .. ", " .. at[2])
+        end
+      end
+    end
+  end
+  -- sits clear of the middle ring and evenly spaced between the middle ring and the nearest slice at R_MIN
+  local hubGap = math.abs(W.CHIP_Y) - W.CHIP_H / 2 - W.DEAD
+  local sliceGap = (W.R_MIN - W.BTN / 2) - (math.abs(W.CHIP_Y) + W.CHIP_H / 2)
+  check(hubGap >= 6 and sliceGap >= 6 and math.abs(hubGap - sliceGap) <= 1,
+    "even spacing between middle ring and slice: hub=" .. hubGap .. " slice=" .. sliceGap)
+end
+
 do
   -- the icon's wheel: no chip frame made or shown
   local C = mk("Kettle Brewgut")
@@ -268,12 +324,12 @@ do
   FakeGame.click(C, icon, "LeftButton")
   tick(C, 0.4)
   check(CW.shown(), "the icon's wheel is open")
-  check(CW.chip == nil, "no chip on the wheel")
+  check(CW.chip == nil, "no chip created on the icon's wheel")
   check(#C.env.FantasyForceRpWheel._children == #CW.slices,
     "wheel has only its slice buttons, no chip frame: " .. #C.env.FantasyForceRpWheel._children .. " vs " .. #CW.slices)
   check(#crp.chatToggles == 0, "the wheel registers no chat toggle")
   local ix, iy = centre(C, icon)
-  cursor.x, cursor.y = ix, iy - 34
+  cursor.x, cursor.y = ix, iy + CW.CHIP_Y
   check(FakeGame.clickTarget(C) == nil, "nothing under the icon's middle takes a click")
   -- lines from the wheel still obey Say or Group
   party(C, true)
@@ -284,7 +340,7 @@ do
   tick(C, 0.4)
   check(#FakeGame.tainted(C) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(C), "; "))
 
-  -- the tapped-open pie: no chip frame made or shown
+  -- the pie (Wheel key): hidden while held, polished chip shown once tapped open
   local P = mkPie("Pip Tusk")
   local PW, prp = P.ns.rpWheel, P.ns.rp
   testLine(P)
@@ -292,32 +348,121 @@ do
   local CX, CY = 720, 430
   cursor.x, cursor.y = CX, CY
   FakeGame.keyDown(P, "Q")
+  tick(P, 0.3)
+  local chip = PW.chip
+  check(PW.shown() and PW.held and not shown(chip), "held: the pie, no chip")
+  -- a flick down, through where the chip would be: the slice that way, never the chip
+  local low
+  for _, b in ipairs(slices(P)) do if not low or b.spot.y < low.spot.y then low = b end end
+  cursor.x, cursor.y = CX, CY + PW.CHIP_Y
+  tick(P, 0.1)
+  check(not shown(chip) and (not chip or not chip:IsMouseEnabled()), "a flick past its place: still no chip")
+  check(low.hover, "the slice that way is picked: " .. low.sit.label)
+  cursor.x, cursor.y = CX, CY
+  FakeGame.keyUp(P, "Q")
+  tick(P, 0.4)
+  check(not PW.shown() and not shown(chip), "let go in the middle: closed")
+
+  -- a tap: open to click, chip appears
+  FakeGame.keyDown(P, "Q")
   tick(P, 0.05)
   FakeGame.keyUp(P, "Q")
   tick(P, 0.3)
+  chip = PW.chip
   check(PW.shown() and not PW.held, "a tap leaves the pie open")
-  check(PW.chip == nil, "no chip on the tapped pie")
-  check(#P.env.FantasyForceRpWheel._children == #PW.slices,
-    "tapped pie has only its slice buttons, no chip frame: " .. #P.env.FantasyForceRpWheel._children .. " vs " .. #PW.slices)
-  check(#prp.chatToggles == 0, "the pie registers no chat toggle")
-  cursor.x, cursor.y = CX, CY - 34
-  check(FakeGame.clickTarget(P) == nil, "nothing under the tapped pie's middle takes a click")
-  -- lines from the tapped pie still obey Say or Group, in a fight too
+  check(chip and shown(chip) and chip:IsMouseEnabled() and chip.text._text == "Say", "tapped open: chip reading Say")
+  check(chip.capL and chip.mid and chip.capR and chip.glow and chip.icon, "polished pill parts, glow and icon")
+  check(chip.icon._texCoord and chip.icon._texCoord[1] == 0 and chip.icon._texCoord[2] == 0.5,
+    "Say shows the speech-bubble half of the icon")
+  local ok, on = clear(P)
+  check(ok, "clear of every slice: not on " .. tostring(on))
+  -- chip sits cleanly under the middle ring with even spacing to the bottom slice
+  local fx, fy = centre(P, P.env.FantasyForceRpWheel)
+  local rc = rectOf(P, chip)
+  check(rc.t < fy - PW.DEAD, "chip sits under the middle ring")
+  -- chip's middle and inner ends take clicks (over RpActions' secure buttons), and every slice's middle stays the slice's
+  for _, pt in ipairs({ { (rc.l + rc.r) / 2, (rc.b + rc.t) / 2 }, { rc.l + 4, (rc.b + rc.t) / 2 },
+    { rc.r - 4, (rc.b + rc.t) / 2 } }) do
+    cursor.x, cursor.y = pt[1], pt[2]
+    check(FakeGame.clickTarget(P) == chip, "chip click target at " .. pt[1] .. ", " .. pt[2])
+  end
+  for _, b in ipairs(slices(P)) do
+    cursor.x, cursor.y = fx + b.spot.x, fy + b.spot.y
+    check(FakeGame.clickTarget(P) ~= chip, b.sit.label .. "'s middle is never the chip's")
+  end
+
+  -- hover lights the chip (glow rises) and shows its tooltip beside the pie; leaving calms it
+  chip._scripts.OnEnter(chip)
+  tick(P, 0.12)
+  check(chip.lit and chip.glow._alpha > 0.2, "hover raises the warm glow: " .. tostring(chip.glow._alpha))
+  local tip = table.concat(P.tooltip._lines, " ")
+  check(P.tooltip._shown and P.tooltip._text == "Say" and tip:find("/say", 1, true) and tip:find("Shift", 1, true),
+    "chip tooltip on hover: " .. tip)
+  chip._scripts.OnLeave(chip)
+  tick(P, 0.12)
+  check(not chip.lit and chip.glow._alpha < 0.05, "leave calms the glow: " .. tostring(chip.glow._alpha))
+
+  -- one click flips to Group in place (pie stays open); follows Party / Raid / Group live
+  local x, y = centre(P, chip)
+  check(clickAt(P, x, y) == chip and prp.chatWay() == "group" and chip.text._text == "Group" and PW.shown(),
+    "one click: Group (no group yet), pie stays open")
+  check(chip.icon._texCoord and chip.icon._texCoord[1] == 0.5 and chip.icon._texCoord[2] == 1,
+    "Group shows the group half of the icon")
   party(P, true)
-  prp.setChatWay("group")
+  P.fire("GROUP_ROSTER_UPDATE")
+  check(chip.text._text == "Party", "joining a party updates chip to Party")
+  raid(P, true)
+  P.fire("GROUP_ROSTER_UPDATE")
+  check(chip.text._text == "Raid", "joining a raid updates chip to Raid")
+  raid(P, false)
+  P.fire("GROUP_ROSTER_UPDATE")
+  check(chip.text._text == "Party", "back in party: Party")
+
+  -- a nested ring/bubble out (Talk clicked): chip fades back with the pie, and returns when Talk folds
+  FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
+  tick(P, 0.3)
+  check(not shown(chip) and not chip:IsMouseEnabled(), "a bubble out: chip goes with the pie behind it")
+  FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
+  tick(P, 0.4)
+  check(shown(chip) and chip:IsMouseEnabled(), "the bubble folds: chip is back")
+
+  -- the next line goes to the party
   FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
   tick(P, 0.7)
   n = #(P.said or {})
   FakeGame.click(P, ringButton(P, "test"), "LeftButton")
   check(sent(P, n) == "EMOTE: grins. / PARTY: Both, mon.", "tapped pie line obeys Group: " .. sent(P, n))
   tick(P, 0.4)
+
+  -- near the bottom edge of the screen: chip flips above the middle ring so it stays on screen
+  cursor.x, cursor.y = CX, 24
+  FakeGame.keyDown(P, "Q")
+  tick(P, 0.05)
+  FakeGame.keyUp(P, "Q")
+  tick(P, 0.3)
+  check(shown(chip) and rectOf(P, chip).b >= 0 and centre(P, chip) == CX, "bottom edge: chip on screen")
+  local _, chipY = centre(P, chip)
+  check(chipY > 24 + PW.DEAD, "bottom edge: chip flipped above middle ring")
+  PW.close(true)
+
+  -- opening the icon's wheel on the same character (after the pie already created the chip): still NO chip on the wheel
+  slash(P, "/rp")
+  FakeGame.click(P, P.env.FantasyForceRpIcon, "LeftButton")
+  tick(P, 0.4)
+  check(PW.shown() and not shown(chip) and not chip:IsMouseEnabled(),
+    "icon's wheel hides the chip even after pie made it")
+  PW.close(true)
+
+  -- in a fight: a plain click flips Say or Group in place, nothing blocked, next line obeys it
   FakeGame.enterCombat(P)
-  prp.setChatWay("say")
   cursor.x, cursor.y = CX, CY
   FakeGame.keyDown(P, "Q")
   tick(P, 0.05)
   FakeGame.keyUp(P, "Q")
   tick(P, 0.3)
+  check(shown(chip) and chip:IsMouseEnabled() and chip.text._text == "Party", "tapped open in a fight: chip on Party")
+  x, y = centre(P, chip)
+  check(clickAt(P, x, y) == chip and prp.chatWay() == "say" and chip.text._text == "Say", "in a fight, a click: Say")
   FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
   tick(P, 0.7)
   n = #P.said

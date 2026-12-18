@@ -1,17 +1,21 @@
-// Draws the RP wheel's three textures (RpWheel.lua, RpPieRing.lua):
-//   addon/FantasyForce/Media/RpRing.tga  the gold ring round every round button (the Fantasy Force icon and each
-//                                        situation): a bevelled gold band in the game's minimap-button colours, a dark
-//                                        rim outside and a dark line inside, the middle clear for the icon under it
-//   addon/FantasyForce/Media/RpDisc.tga  a soft white disc, tinted in game: the dark backing behind the open wheel
-//                                        and the warm glow behind a button under the mouse
-//   addon/FantasyForce/Media/RpBubble.tga  the nested choices' bubble: a soft dark disc, a thin gold rim in the ring's
-//                                        gold, a soft shadow outside it (256x256)
-// 128x128 (the bubble 256x256), 32-bit TGA (what the game reads), supersampled.
+// Draws the RP wheel's five textures (RpWheel.lua, RpPieRing.lua):
+//   addon/FantasyForce/Media/RpRing.tga       the gold ring round every round button (the Fantasy Force icon and each
+//                                             situation): a bevelled gold band in the game's minimap-button colours, a
+//                                             dark rim outside and a dark line inside, the middle clear for the icon
+//   addon/FantasyForce/Media/RpDisc.tga       a soft white disc, tinted in game: the dark backing behind the open wheel
+//                                             and the warm glow behind a button under the mouse
+//   addon/FantasyForce/Media/RpBubble.tga     the nested choices' bubble: a soft dark disc, a thin gold rim in the
+//                                             ring's gold, a soft shadow outside it (256x256)
+//   addon/FantasyForce/Media/RpChip.tga       the tapped pie's Say/Group pill: 3-slice horizontal capsule (128x64), the
+//                                             bubble's dark interior, thin bevelled gold rim and soft outer shadow
+//   addon/FantasyForce/Media/RpChipIcons.tga  two 64x64 monochrome glyphs (128x64), tinted in game by chat colour: left
+//                                             half speech bubble (Say), right half two-person group (Party/Raid/Group)
+// Power-of-two 32-bit TGAs (what the game reads), supersampled.
 //   node tools/make-rp-wheel-art.mjs                  writes the files above
-//   node tools/make-rp-wheel-art.mjs --preview <dir>  also writes <dir>/rp-wheel-art.png: both on the game's dark grey
+//   node tools/make-rp-wheel-art.mjs --preview <dir>  also writes <dir>/rp-wheel-art.png on the game's dark grey
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { paint, tga, png, writeFile } from './icon-kit.mjs';
+import { paint, tga, png, writeFile, ellipse, roundRect, tri } from './icon-kit.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const media = join(root, 'addon', 'FantasyForce', 'Media');
@@ -72,28 +76,88 @@ function bubble(nx, ny) {
   return [...mix(FILL_MID, FILL_EDGE, t), 0.8 + 0.1 * t];
 }
 
+// The tapped pie's Say/Group pill (128x64, 3-slice capsule: left cap 0..32, straight middle 32..96, right cap 96..128):
+// the bubble's warm dark interior, thin bevelled gold rim and soft drop shadow outside RIM_OUT (so the visible pill
+// fills the button's height and the shadow blooms softly past it). Lighting is C1-continuous across the slice seams.
+export const CHIP = { LINE: 0.635, BAND_IN: 0.675, BAND_OUT: 0.785, RIM_OUT: 0.82 };
+function chip(_nx, _ny, fx, fy) {
+  const cx = Math.max(32, Math.min(96, fx));
+  const dx = fx - cx, dy = fy - 32;
+  const d = Math.hypot(dx, dy) / 32;
+  if (d > 1) return [0, 0, 0, 0];
+  if (d > CHIP.RIM_OUT) return [0, 0, 0, 0.52 * (1 - smooth(CHIP.RIM_OUT, 1, d))];
+  if (d > CHIP.BAND_OUT) return [...RIM, 1];
+  if (d > CHIP.BAND_IN) {
+    const r = 32 * CHIP.BAND_OUT;
+    return [...gold((dx / r) * 0.6, dy / r, (d - CHIP.BAND_IN) / (CHIP.BAND_OUT - CHIP.BAND_IN)), 1];
+  }
+  if (d > CHIP.LINE) return [...LINE, 1];
+  const t = smooth(0.15, CHIP.LINE, d);
+  return [...mix(FILL_MID, FILL_EDGE, t), 0.86 + 0.08 * t];
+}
+
+// Two 64x64 white glyphs side by side (128x64), tinted in game by chat colour: left = speech bubble (Say), right = two
+// silhouettes (Party / Raid / Group), each with a subtle vertical sheen and a dark drop shadow matching WoW text.
+function sayGlyph(x, y) {
+  return ellipse(x, y, 32, 27, 23, 17.5) || tri(x, y, [17, 36], [10, 53], [31, 40]);
+}
+function groupFront(x, y) {
+  const head = ellipse(x, y, 38, 21, 9, 9);
+  const body = ellipse(x, y, 38, 52, 18.5, 19.5) && roundRect(x, y, 19.5, 32, 56.5, 52.5, 4);
+  return head || body;
+}
+function groupCut(x, y) {
+  return ellipse(x, y, 38, 21, 12.5, 12.5) || (ellipse(x, y, 38, 52, 22, 23) && y <= 55);
+}
+function groupBack(x, y) {
+  if (groupCut(x, y)) return false;
+  const head = ellipse(x, y, 19.5, 25.5, 7.5, 7.5);
+  const body = ellipse(x, y, 19.5, 51, 14.5, 15.5) && roundRect(x, y, 5, 34, 34, 50.5, 3.5);
+  return head || body;
+}
+function chipIcons(_nx, _ny, fx, fy) {
+  const right = fx >= 64;
+  const x = right ? fx - 64 : fx, y = fy;
+  const sheen = 1 - 0.14 * clamp01((y - 10) / 44);
+  if (!right) {
+    if (sayGlyph(x, y)) return [sheen, sheen, sheen, 1];
+    if (sayGlyph(x - 2.5, y - 3)) return [0, 0, 0, 0.72];
+    return [1, 1, 1, 0];
+  }
+  if (groupFront(x, y)) return [sheen, sheen, sheen, 1];
+  if (groupBack(x, y)) return [sheen * 0.84, sheen * 0.84, sheen * 0.84, 1];
+  if (groupFront(x - 2.5, y - 3) || groupBack(x - 2.5, y - 3)) return [0, 0, 0, 0.72];
+  return [1, 1, 1, 0];
+}
+
 const ringPx = paint(N, N, ring, 4);
 const discPx = paint(N, N, disc, 4);
 const B = 256; // the bubble is drawn up to about 240 across: its rim stays a thin line
 const bubblePx = paint(B, B, bubble, 4);
+const chipPx = paint(128, 64, chip, 4);
+const chipIconsPx = paint(128, 64, chipIcons, 4);
 writeFile(join(media, 'RpRing.tga'), tga(ringPx, N, N));
 writeFile(join(media, 'RpDisc.tga'), tga(discPx, N, N));
 writeFile(join(media, 'RpBubble.tga'), tga(bubblePx, B, B));
+writeFile(join(media, 'RpChip.tga'), tga(chipPx, 128, 64));
+writeFile(join(media, 'RpChipIcons.tga'), tga(chipIconsPx, 128, 64));
 
 const at = process.argv.indexOf('--preview');
 if (at > 0 && process.argv[at + 1]) {
-  // both on the game's dark grey, the disc tinted as the wheel's backing (black, 45%)
-  const W = N * 2 + 48, H = N + 32, out = Buffer.alloc(W * H * 4);
+  // all wheel art on the game's dark grey, the disc tinted as the wheel's backing (black, 45%)
+  const W = N * 3 + 64, H = N + 32, out = Buffer.alloc(W * H * 4);
   for (let i = 0; i < W * H; i++) out.set([38, 36, 34, 255], i * 4);
-  const put = (px, ox, tint) => {
-    for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) {
-        const s = (y * N + x) * 4, d = ((16 + y) * W + ox + x) * 4, a = (px[s + 3] / 255) * (tint ? tint[3] : 1);
+  const put = (px, pw, ph, ox, oy, tint) => {
+    for (let y = 0; y < ph; y++) {
+      for (let x = 0; x < pw; x++) {
+        const s = (y * pw + x) * 4, d = ((oy + y) * W + ox + x) * 4, a = (px[s + 3] / 255) * (tint ? tint[3] : 1);
         for (let c = 0; c < 3; c++) out[d + c] = Math.round((tint ? tint[c] * 255 : px[s + c]) * a + out[d + c] * (1 - a));
       }
     }
   };
-  put(ringPx, 16);
-  put(discPx, N + 32, [0, 0, 0, 0.45]);
+  put(ringPx, N, N, 16, 16);
+  put(discPx, N, N, N + 32, 16, [0, 0, 0, 0.45]);
+  put(chipPx, 128, 64, N * 2 + 48, 16);
+  put(chipIconsPx, 128, 64, N * 2 + 48, 16 + 64);
   writeFile(join(process.argv[at + 1], 'rp-wheel-art.png'), png(W, H, out));
 }
