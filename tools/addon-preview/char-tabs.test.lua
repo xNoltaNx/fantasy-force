@@ -1828,18 +1828,37 @@ do
 end
 
 -- ------------------------------------------------------------ the Fantasy Force tab --
--- The Director, 18 Dec: "add a tab for FF addon at the bottom of the character panel we've added" (their pick on the
--- card: "An FF page"). The seventh side tab, last, under Statistics, always there, the guild's own picture, its tip
--- "Fantasy Force"; its page this character's Fantasy Force settings in the page's list look (each one's details and
--- switches in the right-hand column), every switch the one the FF window's Options uses, so either shows a change made
--- in the other; and a button that opens the whole FF window.
-local function rowAmount(p, name)
-  local r = pageRow(p, name)
-  return r and visible(r.amount) and plain(r.amount:GetText()) or nil
-end
+-- The Director, 18 Dec: "add a tab for FF addon at the bottom of the character panel we've added"; then, of its page
+-- (its settings and an "Open Fantasy Force" button): "also can this ff tab just open the ff app rather than having
+-- another button?" and "open it inline?". The seventh side tab, last, under Statistics, always there, the guild's own
+-- picture, its tip "Fantasy Force". Its page is the Fantasy Force window itself, docked where the other tabs' list and
+-- details go: one window, never two (open on its own, the tab takes it in), at the page's scale, without its own
+-- chrome (title bar, close, portrait, frame and well, size grip; it doesn't drag), its tabs, header line and icons
+-- working, clear of the side tabs and the page's own key spot and icons. Another tab, or the page closing, puts it
+-- back: the standalone window at its saved place and size, open again only if it was open before. Opened another way
+-- while it's in the page (/ff bank), that tab shows there; its key, /ff or the minimap button close it, and the page
+-- with it, as its key closes it anywhere.
 do
-  A.slash("char")
   local f = A.env.FantasyForceCharPanel
+  local P = A.ns.ff.panel
+  local UI = A.env.UIParent
+  local blocked, tainted = #A.blocked, #FakeGame.tainted(A)
+  local function rect(x) return FakeGame.rect(A, x) end
+  local function within(x, box, what)
+    local l, b, w, h = rect(x)
+    check(l and l >= box[1] - 0.01 and b >= box[2] - 0.01 and l + w <= box[1] + box[3] + 0.01
+      and b + h <= box[2] + box[4] + 0.01, what .. " inside the page: " .. tostring(l) .. ", " .. tostring(b) .. ", "
+      .. tostring(w) .. " x " .. tostring(h))
+  end
+  local function apart(x, y, what)
+    local l1, b1, w1, h1 = rect(x)
+    local l2, b2, w2, h2 = rect(y)
+    check(l1 + w1 <= l2 or l2 + w2 <= l1 or b1 + h1 <= b2 or b2 + h2 <= b1, what)
+  end
+  local CHROME = { "CloseButton", "TitleContainer", "PortraitContainer", "NineSlice", "Inset" }
+  -- the FF window's own place and size, kept from before (dragged there, at 120%)
+  A.db().windows = { Window = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = 40, y = 820, scale = 1.2 } }
+  A.slash("char")
   local b = C.tabButton("ff")
   check(visible(b), "a Fantasy Force tab")
   local _, bb = FakeGame.rect(A, b)
@@ -1849,146 +1868,144 @@ do
   b._scripts.OnEnter(b)
   check(plain(A.tooltip._text) == "Fantasy Force", "its tip: " .. plain(A.tooltip._text))
   b._scripts.OnLeave(b)
+  check(P.frame == nil, "(the FF window not made yet)")
+  local sounds = #A.sounds
   press(b)
   local p = C.tabPages.ff
   check(C.tab() == "ff" and visible(p) and not visible(C.hero), "its page")
   check(plain(f.TitleContainer.TitleText:GetText()) == "Fantasy Force", "titled Fantasy Force")
   check(A.db().charPanel.tabs["Azujin Rimetusk"] == "ff", "kept for this character")
+  check(#A.sounds == sounds + 1, "one sound, the tab's: " .. (#A.sounds - sounds))
 
-  -- its rows: this character's things, each with where it stands now (no RP files on this branch: no wheel key)
-  local names = {}
-  for _, r in ipairs(pageRows(p)) do names[#names + 1] = rowName(r) end
-  local rows = (A.ns.rp and A.ns.rp.pieKeySpot) and "Voice, Wheel key, Accent, Force Favors, Main" or "Voice, Accent, Force Favors, Main"
-  check(table.concat(names, ", ") == rows, "its rows: " .. table.concat(names, ", "))
-  check(rowAmount(p, "Voice") == "None yet", "no voice yet: " .. tostring(rowAmount(p, "Voice")))
-  check(rowAmount(p, "Main") == "Azujin Rimetusk", "your main: " .. tostring(rowAmount(p, "Main")))
-  A.ns.AccentChat.setAccent("troll")
-  A.ns.AccentChat.setStrength("thick")
-  run(1)
-  check(rowAmount(p, "Accent") == "Troll, thick", "the accent, changed elsewhere, shows here: " .. tostring(rowAmount(p, "Accent")))
-  A.env.FantasyForceCharDB.rpVoice = { voice = "mystic" }
-  C.refresh()
-  check(rowAmount(p, "Voice") == "Mystic", "the voice kept: " .. tostring(rowAmount(p, "Voice")))
-  check(rowAmount(p, "Force Favors"):find("^0 ") ~= nil, "your Force Favors: " .. tostring(rowAmount(p, "Force Favors")))
-  check(not visible(p.detail.title) and plain(p.detail.empty:GetText()) ~= "", "nothing picked: a hint")
-
-  -- Accent picked: Options' own choices (its Off, Auto and races; Light and Thick), inside the column
-  local d = p.detail
-  FakeGame.click(A, pageRow(p, "Accent"))
-  check(plain(d.title:GetText()) == "Accent" and plain(d.sub:GetText()) == "Troll, thick", "its details: " .. plain(d.sub:GetText()))
-  local dl, db_, dw = FakeGame.rect(A, d)
-  local function choices(row)
-    local out = {}
-    for _, cb in ipairs(row.buttons) do
-      check(visible(cb), "(" .. cb.value .. " shown)")
-      local l, _, w = FakeGame.rect(A, cb)
-      local tw = cb.text and cb.text:GetStringWidth() or 0
-      check(l >= dl and l + w + tw <= dl + dw, cb.value .. ": inside the column")
-      out[#out + 1] = cb.value .. (cb.picked and "*" or "")
-    end
-    return table.concat(out, " ")
+  -- the window itself, in the page: no list or button of the tab's own
+  local w = P.frame
+  check(w and visible(w) and w._parent == p and P.docked == p, "the Fantasy Force window, in the page")
+  check(A.env.FantasyForceWindow == w, "one window, the FF window itself")
+  check(not p.list and not p.button, "no page of its own, no Open Fantasy Force button")
+  check(w:GetScale() == 1, "at the page's scale (its text as in its own window at 100%, never shrunk to fit)")
+  -- its chrome hidden: its frame and well, title bar, close, portrait, size grip; it doesn't drag
+  for _, k in ipairs(CHROME) do check(w[k] and not visible(w[k]), "its own " .. k .. " hidden") end
+  check(not visible(P.grip), "no size grip")
+  check(not w._drag, "it doesn't drag")
+  -- in the page's place, in the middle across; clear of the side tabs and the page's header (its key spot and icons)
+  local pl, pb, pw, ph = rect(C.page)
+  local box = { pl, pb, pw, ph }
+  within(w, box, "the window")
+  for i, tab in ipairs(P.tabs) do
+    check(visible(tab), "its tab " .. i .. " shown")
+    within(tab, box, "its tab " .. i)
   end
-  local accent, strength = d.extras.accent.accent, d.extras.accent.strength
-  check(choices(accent) == "off auto troll* orc tauren undead skyborne", "Options' accents: " .. choices(accent))
-  check(choices(strength) == "light thick*", "and its strengths: " .. choices(strength))
-  FakeGame.click(A, accent.buttons[4])
+  local wl, _, ww = rect(w)
+  check(math.abs((wl - pl) - (pl + pw - wl - ww)) <= 1, "in the middle across")
+  for _, t in ipairs(C.sideTabs) do apart(w, t.button, "clear of the side tab " .. t.key) end
+  for _, x in ipairs({ C.keySpot, C.charKeyButton, C.autoButton, C.switchButton, C.itemFontButton }) do
+    check(visible(x), "(the page's header part shown)")
+    apart(w, x, "clear of the page's header")
+  end
+  -- over the page, its parts taking the mouse there
+  check(FakeGame.level(w) > FakeGame.level(C.page), "over the page")
+  local tl, tb, tw, th = rect(P.tabs[1])
+  check(FakeGame.mouseAt(A, tl + tw / 2, tb + th / 2) == P.tabs[1], "its tab under the mouse")
+  -- its own parts working: its header line and icons, its tabs (the first, and Options), its commands
+  check(visible(P.header) and visible(P.accentButton) and visible(P.helpButton), "its header line and icons")
+  check(rect(P.header) - wl < 20, "its header line at the left, no portrait beside it")
+  FakeGame.click(A, P.tabs[1])
+  check(P.current == "Bank" and visible(P.pages.Bank) and not visible(P.pages.Options), "its first tab: Bank")
+  FakeGame.click(A, P.helpButton)
+  check(visible(P.commands), "its commands, behind the help icon")
+  FakeGame.click(A, P.helpButton)
+  local opt
+  for i, t in ipairs(P.TABS) do if t.key == "Options" then opt = P.tabs[i] end end
+  FakeGame.click(A, opt)
+  check(P.current == "Options" and visible(P.pages.Options), "Options")
+  FakeGame.click(A, P.options.accent.buttons[3])
   run(1)
-  check(A.ns.AccentChat.charDB().accent == "orc", "picked here: the accent Options uses")
-  check(rowAmount(p, "Accent") == "Orc, thick" and plain(d.sub:GetText()) == "Orc, thick", "and it shows: " .. tostring(rowAmount(p, "Accent")))
-  -- and the FF window's Options shows it too
-  A.slash("options")
-  run(1)
-  local o = A.ns.ff.panel.options
-  check(o and o.accent.buttons[4].picked and o.accent.buttons[4].value == "orc", "Options says Orc too")
-  FakeGame.click(A, o.strength.buttons[1])
-  run(1)
-  check(rowAmount(p, "Accent") == "Orc, light", "Light picked in Options: shown here: " .. tostring(rowAmount(p, "Accent")))
-  A.slash("options")
+  check(A.ns.AccentChat.charDB().accent == "troll", "Options works here: the accent picked")
   A.ns.AccentChat.setAccent("off")
+  -- opened another way while it's here: that tab, in place, the same window
+  A.slash("bank")
+  check(P.frame == w and P.docked == p and visible(w) and visible(f) and P.current == "Bank", "/ff bank: Bank, in the page")
 
-  -- Main: Options' own Set main (its cmd.main); Force Favors: your total and title, and the Chronicle
-  local guild = A.ns.ffx.myGuild()
-  A.db().mains = { [guild] = "Someone Else" }
-  FakeGame.click(A, pageRow(p, "Main"))
-  check(plain(d.title:GetText()) == "Main", "Main's details")
-  local setMain = d.extras.setMain
-  check(visible(setMain) and plain(setMain:GetText()) == "Set main", "Set main, as in Options")
-  FakeGame.click(A, setMain)
-  run(1)
-  check(A.db().mains[guild] == "Azujin Rimetusk", "Set main: this character, through Options' own command")
-  check(rowAmount(p, "Main") == "Azujin Rimetusk", "and it shows")
-  FakeGame.click(A, pageRow(p, "Force Favors"))
-  check(plain(d.title:GetText()) == "Force Favors" and plain(d.sub:GetText()) == rowAmount(p, "Force Favors"),
-    "your total and title: " .. plain(d.sub:GetText()))
-  check(not visible(setMain), "Main's button gone with its line")
-  local chron = d.extras.chronicle
-  check(visible(chron) and plain(chron:GetText()) == "Chronicle", "the Chronicle button")
-  FakeGame.click(A, chron)
-  check(A.ns.favors.chronicle and visible(A.ns.favors.chronicle), "it opens your Chronicle")
-  A.ns.favors.toggleChronicle()
-  -- the whole FF window, a button at the title's right
-  check(visible(p.button) and plain(p.button:GetText()) == "Open Fantasy Force", "Open Fantasy Force")
-  FakeGame.click(A, p.button)
-  check(A.ns.ff.panel.frame and visible(A.ns.ff.panel.frame), "it opens the FF window")
-  A.ns.ff.panel.frame:Hide()
-  for _, n in ipairs({ "Voice", "Accent", "Force Favors", "Main" }) do
-    FakeGame.click(A, pageRow(p, n))
-    clearOfLines(A, p, "Fantasy Force, " .. n)
-  end
+  -- another tab: put back, closed (it wasn't open before), at its own place and size, its chrome again
+  press(C.tabButton("reputation"))
+  check(w._parent == UI and not P.docked and not visible(w), "another tab: put back, closed")
+  A.slash("bank")
+  check(visible(w) and w._parent == UI, "opened: on its own")
+  local point, rel, relPoint, x0, y0 = w:GetPoint(1)
+  check(point == "TOPLEFT" and rel == UI and relPoint == "BOTTOMLEFT" and x0 == 40 and y0 == 820,
+    "at its saved place: " .. tostring(point) .. " " .. tostring(x0) .. ", " .. tostring(y0))
+  check(w:GetScale() == 1.2, "at its own size: " .. tostring(w:GetScale()))
+  for _, k in ipairs(CHROME) do check(visible(w[k]), "its own " .. k .. " back") end
+  check(visible(P.grip) and w._drag, "its grip, and it drags")
+  local lv = FakeGame.level
+  check(lv(w.PortraitContainer) > lv(P.pages.Bank) and lv(P.grip) > lv(P.pages.Bank), "its portrait and grip over its pages again")
+  check(math.abs(rect(P.header) - rect(w) - 70) < 1, "its header line beside its portrait again")
+
+  -- open on its own, the tab takes it in; another tab puts it back open
+  press(C.tabButton("ff"))
+  check(w._parent == p and visible(w) and P.docked == p and w:GetScale() == 1, "open on its own: the tab takes it in")
   press(C.tabButton("character"))
+  check(w._parent == UI and visible(w) and w:GetScale() == 1.2, "Character: back on its own, open, as it was")
+  check(lv(w) > lv(f) and lv(w.PortraitContainer) > lv(P.pages.Bank) and lv(P.grip) > lv(P.pages.Bank),
+    "on top, its portrait and grip over its pages")
+  -- the page closing does the same
+  press(C.tabButton("ff"))
   A.slash("char")
-end
+  check(not visible(f) and visible(w) and w._parent == UI, "the page closed: back on its own, open")
+  w:Hide()
+  -- the page opened again on its tab: the window in it
+  A.slash("char")
+  check(C.tab() == "ff" and w._parent == p and visible(w), "the page opened on its tab: the window in it")
 
--- the RP files loaded (the game's build: rp-lines with this one): Voice's Change voice opens the voice wizard, and
--- the Wheel key line holds the RP wheel's key spot (rp.pieKeySpot), its lines on the page
-do
-  local R = mk("Zuljin Rimetusk", "MAGE")
-  local RC = R.ns.char
-  local calls = {}
-  R.ns.RpVoices = { voice = function(k) return k == "mystic" and { name = "Mystic" } or nil end }
-  R.ns.rp = {
-    kept = function() return R.env.FantasyForceCharDB.rpVoice end,
-    openWizard = function() calls[#calls + 1] = "wizard" end,
-    pieKeySpot = function(parent, x0, y0, width, status)
-      if parent.spot then return parent.spot end
-      local s = R.mock("Button", nil, parent)
-      s:SetSize(width, 24)
-      s:SetPoint("TOPLEFT", parent, "TOPLEFT", x0, y0)
-      parent.spot, s.status, s.width = s, status, width
-      calls[#calls + 1] = "spot"
-      return s
-    end,
-  }
-  R.slash("char")
-  press(RC.tabButton("ff"))
-  local p, d = RC.tabPages.ff, RC.tabPages.ff.detail
-  local names = {}
-  for _, r in ipairs(pageRows(p)) do names[#names + 1] = rowName(r) end
-  check(table.concat(names, ", ") == "Voice, Wheel key, Accent, Force Favors, Main", "with RP: " .. table.concat(names, ", "))
-  FakeGame.click(R, pageRow(p, "Voice"))
-  local cv = d.extras.changeVoice
-  check(visible(cv) and plain(cv:GetText()) == "Find my voice", "no voice yet: Find my voice, as Options")
-  FakeGame.click(R, cv)
-  check(calls[#calls] == "wizard", "it opens the voice wizard")
-  R.env.FantasyForceCharDB.rpVoice = { voice = "mystic" }
-  RC.refresh()
-  check(rowAmount(p, "Voice") == "Mystic" and plain(cv:GetText()) == "Change voice", "a voice: its name, Change voice")
-  FakeGame.click(R, pageRow(p, "Wheel key"))
-  local spot = d.spot
-  check(spot and visible(spot) and spot._parent == d, "the RP wheel's key spot, in the details")
-  local sl, _, sw = FakeGame.rect(R, spot)
-  local dl, _, dw = FakeGame.rect(R, d)
-  check(sl >= dl and sl + sw <= dl + dw, "inside the column")
-  spot.status("T holds the wheel.")
-  check(plain(d.extras.keyLine:GetText()) == "T holds the wheel.", "its lines on the page")
-  FakeGame.click(R, pageRow(p, "Accent"))
-  check(not visible(spot) and not visible(cv), "gone with their lines")
-  FakeGame.click(R, pageRow(p, "Wheel key"))
-  check(visible(spot), "picked again: the spot again")
-  local spots = 0
-  for _, c in ipairs(calls) do if c == "spot" then spots = spots + 1 end end
-  check(spots == 1, "one key spot, made once: " .. spots)
-  R.slash("char")
+  -- its key while it's in the page closes it, and the page with it, as its key closes it anywhere
+  A.env.FantasyForce_ToggleWindow()
+  check(not visible(f) and not visible(w) and w._parent == UI and not P.docked, "its key: the page closes, the window with it")
+  A.env.FantasyForce_ToggleWindow()
+  check(visible(w) and w._parent == UI and not visible(f), "its key again: on its own")
+  -- /ff and the minimap button the same, and not open on its own after (its key asked it closed)
+  A.slash("char")
+  check(P.docked == p, "(in the page again)")
+  A.slash("")
+  check(not visible(f) and not visible(w), "/ff: the page closes, the window with it")
+  A.slash("char")
+  FakeGame.click(A, A.ns.ff.ui.minimapButton)
+  check(not visible(f) and not visible(w), "the minimap button: the same")
+  -- Escape closes the page; the window goes back as it was (closed)
+  A.slash("char")
+  check(FakeGame.pressEscape(A) and not visible(f) and not visible(w) and not P.docked, "Escape: the page closes, the window put back")
+  -- hidden in the page by something else (the game's Escape list in a fight): the page closes with it
+  A.slash("char")
+  w:Hide()
+  check(not visible(f) and not P.docked and w._parent == UI, "hidden on its own: the page closes too, nothing left empty")
+
+  -- in a fight: nothing in it is secure, so it goes in and back as ever, nothing blocked
+  A.fire("PLAYER_REGEN_DISABLED")
+  A.combat = true
+  A.slash("char")
+  check(P.docked == p and visible(w), "in a fight: in the page")
+  press(C.tabButton("character"))
+  check(not P.docked and not visible(w), "and back")
+  -- were anything secure in it, a fight would hold it where it is: the page says so, and it comes in at the fight's end
+  w.IsProtected = function() return true end
+  press(C.tabButton("ff"))
+  check(not P.docked and not visible(w) and visible(p.wait), "a fight holds it: the page says so")
+  A.combat = false
+  A.fire("PLAYER_REGEN_ENABLED")
+  check(P.docked == p and visible(w) and not visible(p.wait), "the fight over: in the page")
+  -- and going back waits for the fight's end too
+  A.fire("PLAYER_REGEN_DISABLED")
+  A.combat = true
+  A.slash("char")
+  check(P.docked == p and not visible(w), "a fight holds it in the closed page")
+  A.combat = false
+  A.fire("PLAYER_REGEN_ENABLED")
+  check(not P.docked and w._parent == UI and not visible(w), "the fight over: put back")
+  w.IsProtected = nil
+  A.slash("char")
+  check(#A.blocked == blocked, "nothing blocked: " .. table.concat(A.blocked, "; "))
+  check(#FakeGame.tainted(A) == tainted, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
+  A.slash("char")
+  A.db().windows.Window.scale = nil
 end
 
 -- ------------------------------------------------------- the page's text, drawn smooth --

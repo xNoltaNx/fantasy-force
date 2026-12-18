@@ -230,6 +230,32 @@ function FakeGame.newClient(o)
   end
   function Frame.GetName(f) return f._name end
   function Frame.GetParent(f) return f._parent end
+  function Frame.GetChildren(f) return table.unpack(f._children) end
+  -- A frame put under another (the game's SetParent): shown, placed and drawn with its new parent from then on. In a
+  -- fight one that is or holds a secure frame can't be moved (the game blocks it); one of the addon's put under one of
+  -- the game's own frames (UIParent aside) taints it.
+  local function holdsSecure(f)
+    if rawget(f, "_secure") then return true end
+    for _, c in ipairs(f._children or {}) do if holdsSecure(c) then return true end end
+    return false
+  end
+  function Frame.SetParent(f, parent)
+    if client.combat and holdsSecure(f) and fromAddon(2) then
+      client.blocked[#client.blocked + 1] = "SetParent on " .. tostring(rawget(f, "_name") or "a secure frame")
+      if client.fire then client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SetParent()") end
+      return
+    end
+    if type(parent) == "table" and getmetatable(parent) == gameMt and parent ~= client.root and fromAddon(2) then
+      taint("a frame of the addon's put in " .. tostring(rawget(parent, "_name") or "a game frame"))
+    end
+    local list = (f._kind == "Texture" or f._kind == "FontString") and "_regions" or "_children"
+    local old = f._parent
+    if old and old[list] then
+      for i, c in ipairs(old[list]) do if c == f then table.remove(old[list], i) break end end
+    end
+    f._parent = parent
+    if parent and parent[list] then parent[list][#parent[list] + 1] = f end
+  end
   function Frame.GetObjectType(f) return f._kind end
   function Frame.IsObjectType(f, t) return f._kind == t end
   function Frame.GetAttribute(f, k) return f._attrs and f._attrs[k] end
@@ -484,15 +510,31 @@ function FakeGame.newClient(o)
   function Frame.GetFrameStrata(f) return FakeGame.strata(f) end
   function Frame.SetFrameLevel(f, l) f._level = l end
   function Frame.GetFrameLevel(f) return FakeGame.level(f) end
-  -- as the game's: the frame's level goes above every other frame's in its strata
+  -- as the game's: the frame's level goes above every other frame's in its strata, and what's in it with it (a part
+  -- with a level of its own as far up)
   function Frame.Raise(f)
-    local s, top = FakeGame.strata(f), FakeGame.level(f)
+    local s, was = FakeGame.strata(f), FakeGame.level(f)
+    local top = was
+    local function inside(o)
+      while o do
+        if o == f then return true end
+        o = o._parent
+      end
+      return false
+    end
     for _, o in pairs(client.frames) do
-      if o ~= f and o._kind ~= "Texture" and o._kind ~= "FontString" and FakeGame.strata(o) == s then
+      if o ~= f and o._kind ~= "Texture" and o._kind ~= "FontString" and FakeGame.strata(o) == s and not inside(o) then
         top = math.max(top, FakeGame.level(o) + 1)
       end
     end
     f._level = top
+    local function lift(o)
+      for _, c in ipairs(o._children) do
+        if rawget(c, "_level") then c._level = c._level + (top - was) end
+        lift(c)
+      end
+    end
+    lift(f)
   end
 
   -- mouse, moving
@@ -739,6 +781,11 @@ function FakeGame.newClient(o)
   -- the title in a title container, the close X, an inset well and a button bar (hidden by
   -- ButtonFrameTemplate_HideButtonBar). The ring is a stand-in path the preview draws.
   function TEMPLATES.PortraitFrameTemplate(f)
+    -- the window's look is its pieces', as the game's: its dark fill (Bg) and the NineSlice's gold-trimmed edge, so a
+    -- window with them hidden shows none of it
+    f.Bg = mock("Texture", nil, f, "BACKGROUND")
+    f.Bg:SetAllPoints(f)
+    f.Bg:SetColorTexture(24 / 255, 21 / 255, 18 / 255, 1)
     f.NineSlice = mock("Frame", nil, f)
     f.NineSlice._template = "PortraitNineSlice"
     f.NineSlice:SetAllPoints(f)

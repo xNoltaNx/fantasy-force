@@ -28,8 +28,8 @@ local type, pcall, pairs, ipairs, tostring, tonumber = type, pcall, pairs, ipair
 local C = {}
 ns.char = C
 -- What the files loaded after this one add to the page (CharSheet.lua, CharTabs.lua): each make(f, page) runs once as
--- the page is made, each refresh() with the page's own refresh.
-C.hooks = { make = {}, refresh = {} }
+-- the page is made, each refresh() with the page's own refresh, each hide() as the page closes.
+C.hooks = { make = {}, refresh = {}, hide = {} }
 -- a hook's error never stops the page; the last is kept (C.hookError) for the tests to see
 function C.hooked(fn, ...)
   local ok, err = pcall(fn, ...)
@@ -1008,6 +1008,7 @@ function C.make()
     x.hideTooltip()
     C.hideTip(true)
     pcall(C.syncUse) -- the secure buttons go with it (out of a fight; in one they can't)
+    for _, fn in ipairs(C.hooks.hide) do C.hooked(fn) end
   end)
   ui.closeOnEscape(f, true)
   -- Escape (our own button, bound while the page shows) closes the picker or a tip before the page

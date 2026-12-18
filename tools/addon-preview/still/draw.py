@@ -490,8 +490,8 @@ def draw_frame(n):
             draw_text({"x": n["x"], "y": n["y"], "w": n["w"] - 4, "h": n["h"], "text": n["txt"],
                        "font": n.get("font") or "ChatFontNormal", "jh": "LEFT", "a": a, "fw": True, "nw": True})
         return
-    if "ButtonFrameTemplate" in tp or "PortraitFrameTemplate" in tp:
-        fill(b, (24, 21, 18, 255), a, outline=(96, 72, 36, 255), width=2)
+    if tp == "PortraitNineSlice":  # a portrait window's gold-trimmed edge; its dark fill is its own Bg texture
+        fill(b, (0, 0, 0, 0), a, outline=(96, 72, 36, 255), width=2)
     elif tp == "Inset":
         paste(tiled(template("framegeneral\\ui-background-marble"), w, h), x0, y0, a)
         fill(b, (0, 0, 0, 0), a, outline=(52, 48, 42, 255), width=1)

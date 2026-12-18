@@ -3003,12 +3003,13 @@ function ui.makeChrome(key, title, width, height, portrait)
     if not f then f = newFrame("Frame", name .. "B", UIParent, "BackdropTemplate") or newFrame("Frame", name .. "P", UIParent) end
     if not f then return nil end
     if f.SetBackdrop then
-      pcall(f.SetBackdrop, f, {
+      f.ffBackdrop = {
         bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
         edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
         tile = true, tileSize = 32, edgeSize = 24,
         insets = { left = 6, right = 6, top = 6, bottom = 6 },
-      })
+      }
+      pcall(f.SetBackdrop, f, f.ffBackdrop)
     else
       local bg = f:CreateTexture(nil, "BACKGROUND")
       bg:SetAllPoints()
@@ -3026,19 +3027,14 @@ function ui.makeChrome(key, title, width, height, portrait)
   f:SetMovable(true)
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+  -- (not while it's in another window: panel.dock)
+  f:SetScript("OnDragStart", function(self) if not self.ffDocked then self:StartMoving() end end)
   f:SetScript("OnDragStop", function(self)
+    if self.ffDocked then return end
     self:StopMovingOrSizing()
     ui.saveWindow(self, key)
   end)
-  local pos = type(initDB().windows) == "table" and initDB().windows[key]
-  if type(pos) == "table" and tonumber(pos.scale) then try(f.SetScale, f, ui.clampScale(pos.scale)) end
-  f:ClearAllPoints()
-  if type(pos) == "table" and type(pos.point) == "string" then
-    f:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, num(pos.x, 0), num(pos.y, 0))
-  else
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
-  end
+  ui.placeWindow(f, key)
   -- the template's own title when it has one, else the game's large gold font in the title bar
   if not (type(f.SetTitle) == "function" and pcall(f.SetTitle, f, title)) then
     local t = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
@@ -3055,7 +3051,26 @@ function ui.makeChrome(key, title, width, height, portrait)
     f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
   end
   f:SetScript("OnHide", hideTooltip)
+  -- its chrome: every part made so far (the template's frame, well, title bar, close and portrait, or our plain
+  -- frame's), which the window hides where it shows without its own (panel.dock)
+  f.ffChrome = {}
+  for _, get in ipairs({ "GetRegions", "GetChildren" }) do
+    local ok, parts = pcall(function() return { f[get](f) } end)
+    for _, part in ipairs(ok and parts or {}) do f.ffChrome[#f.ffChrome + 1] = part end
+  end
   return f, framed
+end
+
+-- A window at its saved place and size (FantasyForceDB.windows[key]), else in the middle at 100%.
+function ui.placeWindow(f, key)
+  local pos = type(initDB().windows) == "table" and initDB().windows[key]
+  try(f.SetScale, f, (type(pos) == "table" and tonumber(pos.scale)) and ui.clampScale(pos.scale) or 1)
+  f:ClearAllPoints()
+  if type(pos) == "table" and type(pos.point) == "string" then
+    f:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, num(pos.x, 0), num(pos.y, 0))
+  else
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+  end
 end
 
 -- Escape closes the window f. Call it once f's own OnShow and OnHide are set: it hooks them.
@@ -6352,8 +6367,6 @@ local panel = { pages = {}, tabs = {}, W = 760, H = 528, TOP = -62,
 -- Something a control shows changed (by a command, a control or the game): show it.
 function ui.changed()
   if panel.frame and ui.visible(panel.frame) then pcall(panel.refresh) end
-  -- the character page's Fantasy Force tab shows the same settings (CharTabs.lua): drawn again if it's open
-  if type(ns) == "table" and type(ns.char) == "table" and ns.char.refreshSoon then pcall(ns.char.refreshSoon) end
 end
 
 -- An officer: this character, or (by the guild roster) another of this account's, since a bank alt is seldom an
@@ -7126,8 +7139,11 @@ function panel.make()
     icon:SetTexture(panel.ICON)
     panel.badge = icon
   end
+  -- the grip and the badge are chrome too: hidden with the rest where the window shows without its own (panel.dock)
+  if panel.grip then f.ffChrome[#f.ffChrome + 1] = panel.grip end
+  if badge then f.ffChrome[#f.ffChrome + 1] = badge end
   panel.header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  panel.header:SetPoint("TOPLEFT", f, "TOPLEFT", 70, -32)
+  panel.header:SetPoint("TOPLEFT", f, "TOPLEFT", panel.HEADER_X, -32)
   panel.accentButton = ui.iconButton(f, "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", 22, "Accent",
     function()
       local A = accentApi()
@@ -7208,14 +7224,17 @@ function panel.make()
   panel.makeTabs(f)
   pcall(asks.badges)
   -- the game's own window sounds (the character window's), however it opens or closes: /ff, the minimap button,
-  -- Escape, the X
+  -- Escape, the X; none in the character page (its tab has its own)
   f:SetScript("OnShow", function()
-    panel.sound("IG_CHARACTER_INFO_OPEN", 839)
+    if not panel.docked and not panel.hush then panel.sound("IG_CHARACTER_INFO_OPEN", 839) end
     pcall(panel.refresh)
   end)
   f:SetScript("OnHide", function()
-    panel.sound("IG_CHARACTER_INFO_CLOSE", 840)
+    if not panel.docked and not panel.hush then panel.sound("IG_CHARACTER_INFO_CLOSE", 840) end
     hideTooltip()
+    -- hidden itself while in the character page (the game's Escape list in a fight, say), not with the page: what
+    -- it's in closes too, never left empty
+    if panel.docked and not panel.hush and not f:IsShown() then pcall(panel.closeDock) end
   end)
   ui.closeOnEscape(f)
   return true
@@ -7249,29 +7268,158 @@ function panel.select(key)
   pcall(panel.refresh)
 end
 
--- Opens the window on a tab (nil: the one last used, Options the first time).
-function panel.open(key)
-  if not panel.frame then
-    local ok, made = pcall(panel.make)
-    if not ok or not made then
-      panel.frame = nil
-      print_("couldn't open the window in this game version.")
-      return false
-    end
+-- The window, made the first time it's wanted; false when this client can't make it.
+function panel.made()
+  if panel.frame then return true end
+  local ok, made = pcall(panel.make)
+  if not ok or not made then
+    panel.frame = nil
+    print_("couldn't open the window in this game version.")
+    return false
   end
-  panel.frame:Show()
-  local db = initDB()
-  panel.select(key or (type(db.windows) == "table" and db.windows.tab) or "Options")
   return true
 end
 
--- Closes the window when it's showing that tab (or any tab, for nil), else opens it there.
+-- The tab to show: the one asked for, else the one last used (Options the first time).
+function panel.tabFor(key)
+  local db = initDB()
+  return key or (type(db.windows) == "table" and db.windows.tab) or "Options"
+end
+
+-- Opens the window on a tab (nil: the one last used, Options the first time). In the character page (panel.dock),
+-- that tab there.
+function panel.open(key)
+  if not panel.made() then return false end
+  if panel.docked and not ui.visible(panel.docked) then panel.undock(false) end
+  panel.frame:Show()
+  panel.select(panel.tabFor(key))
+  return true
+end
+
+-- Closes the window when it's showing that tab (or any tab, for nil), else opens it there. In the character page,
+-- closing it closes the page (its key, /ff and the minimap button close it wherever it shows).
 function panel.toggle(key)
   if panel.frame and ui.visible(panel.frame) and (key == nil or key == panel.current) then
-    panel.frame:Hide()
+    if panel.docked then panel.closeDock() else panel.frame:Hide() end
     return true
   end
   return panel.open(key)
+end
+
+-- ------------------------------------------------------------- in the character page --
+-- The character page's Fantasy Force side tab (CharTabs.lua) shows this window itself, in its page (the Director, 18
+-- Dec: "can this ff tab just open the ff app rather than having another button?" and "open it inline?"). One window,
+-- never two: docked, it's a child of the tab's page, at the page's scale, in its middle, without its chrome (its
+-- frame, well, title bar, close, portrait and size grip; it doesn't drag), its tabs, header line and icons as ever.
+-- Put back, it's the standalone window again, at its saved place and size, open only if it was open when the tab
+-- took it in. Out of a fight, or with nothing secure in it (there's none): moving a secure frame waits for the fight.
+panel.HEADER_X, panel.DOCKED_HEADER_X = 70, 10
+
+-- Can the window move now: not in a fight with anything secure in it (the game would block it).
+function panel.canMove()
+  return not (try(InCombatLockdown) and try(panel.frame.IsProtected, panel.frame))
+end
+
+-- Its chrome hidden (on: false) or shown again as it was.
+local function showChrome(f, on)
+  for _, part in ipairs(f.ffChrome or {}) do
+    if on then
+      if part.ffWasShown then part:Show() end
+      part.ffWasShown = nil
+    elseif part.ffWasShown == nil then
+      part.ffWasShown = part:IsShown() and true or false
+      part:Hide()
+    end
+  end
+  if f.ffBackdrop then pcall(f.SetBackdrop, f, on and f.ffBackdrop or nil) end
+end
+
+-- The window into host (a frame of ours), in its middle across, top at its top; close: what closes what host is in.
+-- True when it's there (false: this client can't make it, or a fight holds it till it ends).
+function panel.dock(host, close)
+  if not panel.made() then return false end
+  local f = panel.frame
+  if panel.docked == host then
+    panel.dockClose = close
+    if not f:IsShown() then f:Show() end
+    return true
+  end
+  if panel.docked then panel.undock(false) end
+  panel.dockClose = close
+  if not panel.canMove() then
+    panel.pending = host
+    return false
+  end
+  panel.pending = nil
+  panel.wasOpen = f:IsShown() and true or false
+  panel.levelBefore = num(try(f.GetFrameLevel, f), 1) -- its level among the windows, for when it's put back
+  panel.docked, panel.hush, f.ffDocked = host, true, true
+  f:SetParent(host)
+  try(f.SetFrameLevel, f, num(try(host.GetFrameLevel, host), 1) + 1)
+  try(f.SetToplevel, f, false)
+  try(f.SetScale, f, 1)
+  f:ClearAllPoints()
+  f:SetPoint("TOP", host, "TOP", 0, 0)
+  f:RegisterForDrag()
+  showChrome(f, false)
+  panel.header:SetPoint("TOPLEFT", f, "TOPLEFT", panel.DOCKED_HEADER_X, -32)
+  if panel.commands then try(panel.commands.SetFrameLevel, panel.commands, num(try(f.GetFrameLevel, f), 1) + 20) end
+  f:Show()
+  panel.hush = false
+  panel.select(panel.current or panel.tabFor(nil))
+  return true
+end
+
+-- The window back on its own, at its saved place and size: open when show, closed when false, as it was before the
+-- tab took it in when nil.
+function panel.undock(show)
+  local f = panel.frame
+  panel.pending = nil
+  if not (f and panel.docked) then return end
+  if not panel.canMove() then
+    panel.pending = "undock"
+    return
+  end
+  if show == nil then show = panel.wasOpen end
+  panel.docked, panel.dockClose, panel.wasOpen, panel.hush, f.ffDocked = nil, nil, nil, true, nil
+  if not show then f:Hide() end
+  f:SetParent(UIParent)
+  f:SetFrameStrata("HIGH")
+  -- its level as before (its portrait and grip over its pages again), then on top if it shows
+  try(f.SetFrameLevel, f, panel.levelBefore or 1)
+  try(f.SetToplevel, f, true)
+  f:RegisterForDrag("LeftButton")
+  showChrome(f, true)
+  panel.header:SetPoint("TOPLEFT", f, "TOPLEFT", panel.HEADER_X, -32)
+  ui.placeWindow(f, "Window")
+  if panel.commands then try(panel.commands.SetFrameLevel, panel.commands, num(try(f.GetFrameLevel, f), 1) + 20) end
+  if show then
+    f:Show()
+    try(f.Raise, f)
+  end
+  panel.hush = false
+end
+
+-- Its key (or /ff, the minimap button, its being hidden) while it's in the character page: the page closes, and the
+-- window with it (not opened again on its own after).
+function panel.closeDock()
+  local close = panel.dockClose
+  panel.wasOpen = false
+  if close then pcall(close) end
+  if panel.docked then panel.undock(false) end
+end
+
+-- what a fight held back, once it's over
+do
+  local ev = newFrame("Frame")
+  if ev then
+    pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
+    ev:SetScript("OnEvent", function()
+      local host = panel.pending
+      if host == "undock" then pcall(panel.undock, nil)
+      elseif host and ui.visible(host) then pcall(panel.dock, host, panel.dockClose) end
+    end)
+  end
 end
 
 -- -------------------------------------------------------------- minimap --
@@ -10358,7 +10506,13 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       local line = ns.bankSort.command() -- BankSort.lua: the bank alt's bags (and bank, while it's open) into the order
       if line then print_(line) end
     elseif msg == "scale" then
-      if panel.frame then ui.setWindowScale(panel.frame, "Window", 1) end
+      local w = type(initDB().windows) == "table" and initDB().windows.Window
+      -- in the character page it's at the page's size: its own size is reset for when it's on its own again
+      if panel.docked then
+        if type(w) == "table" then w.scale = nil end
+      elseif panel.frame then
+        ui.setWindowScale(panel.frame, "Window", 1)
+      end
       print_("the window is back to its usual size.")
     elseif msg == "loot rare" or msg == "loot epic" then
       print_(cmd.loot(msg == "loot rare"))
