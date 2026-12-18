@@ -2627,6 +2627,231 @@ do
   check(W.lit() == "offhand", "the game's own answer: " .. W.lit())
 end
 
+-- ------------------------------------------------------- the swap drop-down --
+-- The Director, 17 Dec: "let's add an item swap drop down on the character page that shows only items of that type to
+-- quickly swap items". Each slot has the game's own flyout tab (its equipment flyout's art) inside its plate's outer
+-- edge, clear of the enchant chevron and the text; it drops a list of what in the bags goes there for this character,
+-- by the game's own judgement (GetInventoryItemsForSlot: both ring slots every ring, the hands by the weapon rules, only
+-- what the class wears): what's worn on top, marked Worn, then the rest best first, each with its icon, its name in its
+-- rarity's colour (the bold item font, in its box), its item level and an arrow up or down against what's worn; under
+-- the mouse the item's own tooltip with the game's compare. A click puts it on in that very slot (the game's own
+-- pick-ups, as its flyout), closes the list, and the slot and the model change once; in a fight armour can't, and one
+-- plain line says why. Escape, a click elsewhere or the tab again close it; nothing in the bags says so.
+do
+  local SW = {
+    [19374] = { name = "Bracers of Arcane Accuracy", quality = 4, ilvl = 75, equip = "INVTYPE_WRIST" },
+    [19682] = { name = "Bloodvine Vest", quality = 3, ilvl = 65, equip = "INVTYPE_CHEST", classes = { MAGE = true, PRIEST = true, WARLOCK = true } },
+    [10021] = { name = "Embroidered Robe", quality = 2, ilvl = 52, equip = "INVTYPE_ROBE" },
+    [16865] = { name = "Breastplate of Might", quality = 4, ilvl = 66, equip = "INVTYPE_CHEST", classes = { WARRIOR = true } },
+    [19147] = { name = "Ring of Spell Power", quality = 4, ilvl = 66, equip = "INVTYPE_FINGER" },
+    [19403] = { name = "Band of Forced Concentration", quality = 4, ilvl = 75, equip = "INVTYPE_FINGER" },
+    [12930] = { name = "Briarwood Reed", quality = 3, ilvl = 65, equip = "INVTYPE_TRINKET" },
+    [18820] = { name = "Talisman of Ephemeral Power", quality = 4, ilvl = 66, equip = "INVTYPE_TRINKET" },
+    [18842] = { name = "Staff of Dominance", quality = 4, ilvl = 71, equip = "INVTYPE_2HWEAPON" },
+    [19356] = { name = "Staff of the Shadow Flame", quality = 5, ilvl = 81, equip = "INVTYPE_2HWEAPON" },
+    [19347] = { name = "Claw of Chromaggus", quality = 4, ilvl = 77, equip = "INVTYPE_WEAPONMAINHAND" },
+    [19366] = { name = "Master Dragonslayer's Orb", quality = 4, ilvl = 83, equip = "INVTYPE_HOLDABLE" },
+    [13964] = { name = "Witchblade", quality = 3, ilvl = 61, equip = "INVTYPE_WEAPON" },
+  }
+  for id, it in pairs(BAG_ITEMS) do SW[id] = SW[id] or it end
+  local bag = { { id = 19682, count = 1 }, { id = 10021, count = 1 }, { id = 16865, count = 1 }, { id = 19147, count = 1 },
+    { id = 19403, count = 1 }, { id = 18820, count = 1 }, { id = 18842, count = 1 }, { id = 19347, count = 1 },
+    { id = 19366, count = 1 }, { id = 13964, count = 1 }, { id = 2589, count = 20 }, false }
+  local G = {}
+  for s, e in pairs(GEAR) do G[s] = { e[1], e[2] } end
+  local P = mk("Ysolde Frostwhisper", "MAGE", { items = SW, equipped = G, bags = { [0] = bag } })
+  P.slash("char")
+  run(1)
+  local PC = P.ns.char
+  local hooks = #P.hooks
+  local function slot(key) return PC.aroundView.slots[key] end
+  local function at(x, y) P.opts.cursor = function() return x, y end end
+  local function mid(fr) local l, b, w, h = FakeGame.rect(P, fr) return l + w / 2, b + h / 2 end
+  local function rect(fr) local l, b, w, h = FakeGame.rect(P, fr) return { l = l, b = b, r = l + w, t = b + h, w = w, h = h } end
+  local function apart(a, b) return a.r <= b.l or b.r <= a.l or a.t <= b.b or b.t <= a.b end
+  local list = function() return PC.swapView end
+  -- the list as read: each shown row's name, level and its mark (Worn, up, down or nothing)
+  local function rows()
+    local out = {}
+    for _, r in ipairs(list().rows) do
+      if r:IsVisible() then
+        local mark = r.worn:IsShown() and "Worn" or (r.arrow:IsShown() and r.arrow.way) or "-"
+        out[#out + 1] = plain(r.name:GetText()) .. " " .. plain(r.level:GetText()) .. " " .. mark
+      end
+    end
+    return table.concat(out, " | ")
+  end
+  local function open(key) FakeGame.click(P, slot(key).swapTab) return rows() end
+  local function rowOf(name)
+    for _, r in ipairs(list().rows) do if r:IsVisible() and plain(r.name:GetText()) == name then return r end end
+  end
+  local function close() if visible(list()) then FakeGame.click(P, list().from.swapTab) end end
+  local worn = function(s) local e = P.opts.equipped[s] return e and e[1] end
+
+  -- the tab: the game's flyout tab on end, inside each plate's outer edge, centred on it; clear of the chevron, the text
+  -- and the icon; on every slot round the hero and every list row
+  for key, w in pairs(PC.aroundView.slots) do
+    local tab = w.swapTab
+    check(tab and visible(tab), key .. ": a tab")
+    check(tab.icon._texture == "Interface\\PaperDollInfoFrame\\UI-GearManager-FlyoutButton", key .. ": the game's flyout tab art")
+    local tr, pr = rect(tab), rect(w)
+    check(tr.h > tr.w * 2, key .. ": on end, as the game's side tabs: " .. tr.w .. " x " .. tr.h)
+    local leftSide = w.data and select(1, mid(w.icon)) > select(1, mid(w))
+    local gap = leftSide and (tr.l - pr.l) or (pr.r - tr.r)
+    check(gap >= 3 and gap <= 6, key .. ": inside the plate's outer edge: " .. gap)
+    check(math.abs(select(2, mid(tab)) - select(2, mid(w))) < 1, key .. ": centred on it")
+    check((not visible(w.chevron) or apart(tr, rect(w.chevron))) and apart(tr, rect(w.icon)),
+      key .. ": clear of the chevron and the icon")
+    for _, fs in ipairs({ w.name, w.sub }) do
+      if fs:GetText() ~= "" then
+        local gl, gb, gw, gh = FakeGame.glyphs(P, fs)
+        check(apart(tr, { l = gl - 2, b = gb, r = gl + gw + 2, t = gb + gh }), key .. ": clear of its text: " .. fs:GetText())
+      end
+    end
+  end
+  for _, r in ipairs(PC.gearView.rows) do check(r.swapTab and r.swapTab.icon._texture:find("FlyoutButton$"), "the list rows too") end
+  check(not visible(list()), "no list until asked")
+
+  -- the chest: what's worn on top, then the bags' chest pieces this mage wears, best first; not the warrior's plate,
+  -- nor anything else in the bags
+  local n0 = #P.modelCalls
+  check(open("chest") == "Robe of the Archmage 62 Worn | Bloodvine Vest 65 up | Embroidered Robe 52 down",
+    "the chest's list: " .. rows())
+  check(visible(list()) and list().from == slot("chest"), "open, from the chest")
+  local lr, cr = rect(list()), rect(slot("chest"))
+  check(lr.t <= cr.b and lr.t >= cr.b - 6 and math.abs(lr.l - cr.l) < 1, "dropped from the plate, its outer edge in line")
+  -- each row: its icon, its name in its rarity's colour in the bold item font, inside the row
+  local vest = rowOf("Bloodvine Vest")
+  check(vest.icon._texture == (SW[19682].icon or 134400), "its icon")
+  local q = FakeGame.QUALITY_COLORS[3]
+  local nr, ng, nb = vest.name:GetTextColor()
+  check(math.abs(nr - q.r) < 0.25 and math.abs(ng - q.g) < 0.25 and math.abs(nb - q.b) < 0.25, "its rarity's colour")
+  check(P.measureFont(vest.name):find("CharItemBold", 1, true), "the bold item font: " .. P.measureFont(vest.name))
+  for _, r in ipairs(list().rows) do
+    if r:IsVisible() then
+      local gl, gb, gw = FakeGame.glyphs(P, r.name)
+      local rr = rect(r)
+      check(gl >= rr.l and gl + gw <= rect(r.level).l, "the name in its box: " .. plain(r.name:GetText()))
+    end
+  end
+  check(vest.arrow.way == "up" and rowOf("Embroidered Robe").arrow.way == "down", "better up, worse down")
+  -- the mouse on a row: the item's own tooltip, compared with what's worn
+  local tt = P.env.GameTooltip
+  vest._scripts.OnEnter(vest)
+  check(visible(tt) and tt._owner == vest and tt._bagItem and tt._bagItem[1] == 0 and tt._bagItem[2] == 1 and tt._compared,
+    "its tooltip, from the bag, with the game's compare")
+  vest._scripts.OnLeave(vest)
+  local wornRow = rowOf("Robe of the Archmage")
+  wornRow._scripts.OnEnter(wornRow)
+  check(visible(tt) and tt._text == "Robe of the Archmage" and not tt._bagItem, "the worn one's own tooltip")
+  wornRow._scripts.OnLeave(wornRow)
+  check(#P.modelCalls == n0, "opening it touches nothing of the model")
+
+  -- rings: both ring slots list every ring in the bags, each against what it wears
+  close()
+  check(open("finger1") == "Dragonslayer's Signet 74 Worn | Band of Forced Concentration 75 up | Ring of Spell Power 66 down",
+    "the first ring slot: " .. rows())
+  check(open("finger2") == "Maiden's Circle 63 Worn | Band of Forced Concentration 75 up | Ring of Spell Power 66 up",
+    "the other slot's tab switches the list: the second ring slot: " .. rows())
+  check(list().from == slot("finger2"), "(from the second)")
+  close()
+  check(open("trinket1") == "Briarwood Reed 65 Worn | Talisman of Ephemeral Power 66 up", "a trinket: " .. rows())
+  close()
+  check(open("trinket2") == "Eye of the Beast 62 Worn | Talisman of Ephemeral Power 66 up", "the other trinket: " .. rows())
+  close()
+  -- the hands: two-handers and main-hand weapons in the main hand, a one-hander there too; the off hand only what a mage
+  -- holds there (no one-hander: a mage doesn't wield two)
+  check(open("mainhand") == "Rod of the Ogre Magi 62 Worn | Claw of Chromaggus 77 up | Staff of Dominance 71 up | Witchblade 61 down",
+    "the main hand: " .. rows())
+  close()
+  check(open("offhand") == "Master Dragonslayer's Orb 83 up", "the off hand, nothing worn there: " .. rows())
+  close()
+  -- nothing in the bags fits: says so, under what's worn
+  check(open("neck") == "Choker of Enlightenment 66 Worn", "the neck: " .. rows())
+  check(visible(list().empty) and plain(list().empty:GetText()) == "Nothing in your bags fits", "nothing else fits")
+  close()
+  check(open("shirt") == "" and visible(list().empty), "nothing worn, nothing to wear: the line alone")
+
+  -- closing: the tab again, Escape (the page stays), a click elsewhere; a click on the list keeps it
+  FakeGame.click(P, slot("shirt").swapTab)
+  check(not visible(list()), "the tab again closes it")
+  open("chest")
+  FakeGame.pressEscape(P)
+  check(not visible(list()) and visible(PC.frame), "Escape closes it, the page stays")
+  open("chest")
+  at(mid(list()))
+  P.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+  check(visible(list()), "a click on it keeps it")
+  at(mid(slot("legs")))
+  P.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+  check(not visible(list()), "a click elsewhere closes it")
+  P.opts.cursor = nil
+  -- the keyboard never taken: no key script on it or its tabs
+  for _, f in ipairs({ list(), slot("chest").swapTab }) do
+    check(not f._scripts.OnKeyDown and not f._scripts.OnKeyUp and not f._scripts.OnChar and not f:IsKeyboardEnabled(),
+      "no key taken")
+  end
+
+  -- a click puts it on, in that very slot: the chest
+  open("chest")
+  local n1 = #P.modelCalls
+  FakeGame.click(P, rowOf("Bloodvine Vest"))
+  check(not visible(list()), "the list closes")
+  run(1)
+  check(worn(5) == 19682 and P.opts.bags[0][1].id == 14152, "the vest on, the robe in its bag slot")
+  check(plain(slot("chest").name:GetText()) == "Bloodvine Vest", "the slot shows it")
+  check(#modelCalls(P, n1, LOADS) == 1, "the model set once: " .. table.concat(modelCalls(P, n1, LOADS), ","))
+  check(#P.errors == 0 and not P.env.GetCursorInfo(), "nothing held, no error")
+  -- the second ring slot's list puts a ring on the second ring slot, the first untouched
+  open("finger2")
+  FakeGame.click(P, rowOf("Band of Forced Concentration"))
+  run(1)
+  check(worn(12) == 19403 and worn(11) == 18406, "the band on the second ring slot, the first as it was")
+  -- a one-hander in the main hand from its list; a two-hander back over it
+  open("mainhand")
+  FakeGame.click(P, rowOf("Claw of Chromaggus"))
+  run(1)
+  check(worn(16) == 19347, "the main-hand weapon on")
+  open("offhand")
+  FakeGame.click(P, rowOf("Master Dragonslayer's Orb"))
+  run(1)
+  check(worn(17) == 19366, "the orb in the off hand")
+  check(#P.errors == 0, "the game never refused: " .. table.concat(P.errors, "; "))
+
+  -- in a fight: armour stays, one plain line says why, no error; weapons still change
+  P.combat = true
+  P.fire("PLAYER_REGEN_DISABLED")
+  run(1)
+  open("chest")
+  FakeGame.click(P, rowOf("Robe of the Archmage") or rowOf("Embroidered Robe"))
+  run(1)
+  check(worn(5) == 19682 and not P.env.GetCursorInfo(), "the chest as it was, nothing held")
+  check(visible(PC.noteView) and plain(PC.noteView.text:GetText()) == "Only weapons change in a fight.",
+    "one plain line says why: " .. tostring(PC.noteView.text:GetText()))
+  check(#P.errors == 0, "never the game's error")
+  open("mainhand")
+  FakeGame.click(P, rowOf("Staff of Dominance"))
+  run(1)
+  check(worn(16) == 18842 and worn(17) == nil, "a weapon changes in a fight (the two-hander takes the off hand)")
+  P.combat = false
+  P.fire("PLAYER_REGEN_ENABLED")
+
+  -- the list view's rows: the same tab, the same list
+  PC.setView("list")
+  local row
+  for _, r in ipairs(PC.gearView.rows) do if r.data.key == "finger1" then row = r end end
+  FakeGame.click(P, row.swapTab)
+  check(visible(list()) and list().from == row and rows():find("^Dragonslayer's Signet 74 Worn"), "from a list row: " .. rows())
+  local rr, rw = rect(row.swapTab), rect(row)
+  check(rw.r - rr.r >= 2 and rw.r - rr.r <= 6 and apart(rr, rect(row.chevron)) and apart(rr, rect(row.level)),
+    "at the row's end, clear of its chevron and level")
+  PC.setView("around")
+  check(not visible(list()), "a view switch closes it")
+
+  check(#FakeGame.tainted(P) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(P), "; "))
+  check(#P.hooks == hooks, "no hook on anything of the game's")
+end
+
 -- ------------------------------------------------------------ never the game's --
 do
   check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))

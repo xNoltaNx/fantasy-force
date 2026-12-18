@@ -1,6 +1,7 @@
 -- FantasyForce: the character panel (/ff char, a key binding, the FF window's button, or beside the game's own character
 -- window). Your gear by slot, round the hero as the game's character window has it or as a list (its rarity colour,
--- item level and enchant), swapped by dragging items on and off (the game's own calls); a chevron on each slot
+-- item level and enchant), swapped by dragging items on and off or picked from each slot's swap list (what in the bags
+-- goes there, the game's own calls); a chevron on each slot
 -- Enchanting can enchant (amber when it has none; its tip, at the mouse: the best enchants on Forever today for your
 -- class and role, who in the guild can make each, and Request, which opens the Crafting tab's request wizard), your
 -- stats with your class's best at the top, and the hero page (your 3D model against your race's painting, in your
@@ -915,6 +916,7 @@ function C.make()
   C.makeStats(page, statsX, -2, C.W - 12 - statsX - 2, pageH - 4)
   C.makeTip(f)
   C.makeNote(f)
+  C.makeSwap(f)
   for _, fn in ipairs(C.hooks.make) do C.hooked(fn, f, page) end
   C.applyView()
   f:SetScript("OnShow", function()
@@ -924,6 +926,7 @@ function C.make()
   end)
   f:SetScript("OnHide", function()
     if not C.quiet then ff.panel.sound("IG_CHARACTER_INFO_CLOSE", 840) end
+    C.closeSwap()
     x.hideTooltip()
     C.hideTip(true)
   end)
@@ -997,6 +1000,7 @@ function C.applyView()
   if list and here then C.gearView:Show() else C.gearView:Hide() end
   if not list and here then C.aroundView:Show() else C.aroundView:Hide() end
   C.hideTip(true)
+  C.closeSwap()
   local b = C.switchButton
   if b then
     if list then
@@ -2048,8 +2052,12 @@ function C.slotParts(w, size, nameSize)
   chl:SetAllPoints(ch)
   ch:SetScript("OnEnter", function() C.hoverChevron(w) end)
   ch:SetScript("OnLeave", function() C.leaveTip() end)
-  ch:SetScript("OnClick", function() C.showTip(w, C.tipPinned ~= w or not C.tipView:IsShown()) end)
+  ch:SetScript("OnClick", function()
+    C.closeSwap()
+    C.showTip(w, C.tipPinned ~= w or not C.tipView:IsShown())
+  end)
   w.chevron = ch
+  C.makeTab(w)
   C.wireSlot(w)
   C.allSlots[#C.allSlots + 1] = w
   return w
@@ -2105,13 +2113,18 @@ function C.gearRow(g, i, w)
   row.slot:SetWidth(60)
   C.slotParts(row, 24, C.ITEM_SIZE.list)
   row.icon:SetPoint("LEFT", row, "LEFT", 68, 0)
-  row.name:SetWidth(w - 99 - 62)
+  row.name:SetWidth(w - 99 - 62 - C.SWAP.rowTab)
   row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 99, 3)
-  row.sub:SetWidth(w - 99 - 40)
+  row.sub:SetWidth(w - 99 - 40 - C.SWAP.rowTab)
   row.level = C.text(row, "body", 11, C.INK.quiet)
-  row.level:SetPoint("TOPRIGHT", row, "TOPRIGHT", -26, -4)
+  row.level:SetPoint("TOPRIGHT", row, "TOPRIGHT", -26 - C.SWAP.rowTab, -4)
   row.level:SetJustifyH("RIGHT")
-  row.chevron:SetPoint("RIGHT", row, "RIGHT", -3, 0)
+  -- the swap tab at the row's end, the chevron before it
+  row.outer = "RIGHT"
+  row.swapTab:SetSize(C.SWAP.tabW - 2, C.ROW_H - 6)
+  row.swapTab:SetPoint("RIGHT", row, "RIGHT", -3, 0)
+  C.pointTab(row, false)
+  row.chevron:SetPoint("RIGHT", row, "RIGHT", -3 - C.SWAP.rowTab, 0)
   -- the name sits in the middle when there's no second line
   row.arrange = function(self)
     self.name:ClearAllPoints()
@@ -2162,9 +2175,14 @@ function C.aroundSlot(a, side, width)
   hl:SetVertexColor(1, 0.9, 0.7, 0.05)
   local left = side == "left"
   local out, edge = left and -1 or 1, left and "LEFT" or "RIGHT" -- outward, away from the hero; the icon's outer edge
-  local textW = width - s - A.pad - A.gap - 8
+  -- the text from the icon to the swap tab, C.CLEAR short of it
+  local textW = width - s - A.pad - A.gap - C.SWAP.inset - C.SWAP.tabW - C.CLEAR
   w:SetSize(width, A.plateH)
   C.slotParts(w, s, C.ITEM_SIZE.plate)
+  -- the swap tab inside the plate's outer edge, centred on it
+  w.outer = edge
+  w.swapTab:SetPoint(edge, w, edge, -out * C.SWAP.inset, 0)
+  C.pointTab(w, false)
   -- the icon inside the plate, A.pad in from its edge on the hero's side
   w.icon:SetPoint(edge == "LEFT" and "RIGHT" or "LEFT", w, edge == "LEFT" and "RIGHT" or "LEFT", out * A.pad, 0)
   -- the game's item-slot frame round the icon (ItemButtonTemplate's)
@@ -2455,6 +2473,340 @@ function C.say(w, text)
   n.age = 0
   n:SetAlpha(1)
   n:Show()
+end
+
+-- ------------------------------------------------------------- the swap list --
+-- The Director, 17 Dec: "let's add an item swap drop down on the character page that shows only items of that type to
+-- quickly swap items". Each slot has the game's own equipment flyout tab (its art and its turns, as its character
+-- window has them on a side slot) inside its outer edge, pointing out, turned back while its list is open. The list
+-- drops from the slot (above it where the page ends below): what's worn on top, marked Worn, then what in the bags can
+-- go there, best first, as the game itself judges it for this character (GetInventoryItemsForSlot, as its flyout asks:
+-- every ring in both ring slots, the hands by the weapon rules, only what the class wears), each with its icon, its name
+-- in its rarity's colour, its item level and an arrow up or down against what's worn; the mouse on one shows its own
+-- tooltip with the game's compare. A click puts it on in that slot with the game's own calls (its flyout's: the bag's
+-- item picked up, then put on the slot) and the list closes; the slot and the model follow from the game's event. In a
+-- fight only the weapons change (the game's rule): a click on armour says so in one line. Escape, a click elsewhere,
+-- the tab again or a view switch close it. Nothing of the game's is written; no key is taken.
+C.SWAP = { tabW = 12, tabH = 33, inset = 4, rowTab = 15, w = 320, rowH = 28, icon = 22, rows = 8, pad = 8 }
+C.FLYOUT_TAB = "Interface\\PaperDollInfoFrame\\UI-GearManager-FlyoutButton"
+-- the game's own corners for it on a side slot (EquipmentFlyoutPopoutButton_SetReversed): its arrow to the right, or
+-- turned back to the left; its lit half the same
+C.TAB_COORDS = {
+  right = { 0.15625, 0.5, 0.84375, 0.5, 0.15625, 0, 0.84375, 0 },
+  left = { 0.15625, 0, 0.84375, 0, 0.15625, 0.5, 0.84375, 0.5 },
+}
+C.TAB_LIT = {
+  right = { 0.15625, 1, 0.84375, 1, 0.15625, 0.5, 0.84375, 0.5 },
+  left = { 0.15625, 0.5, 0.84375, 0.5, 0.15625, 1, 0.84375, 1 },
+}
+-- our chevron (it points right) turned to point up or down: an item better or worse than what's worn
+C.WAY_COORDS = { up = { 1, 0, 0, 0, 1, 1, 0, 1 }, down = { 0, 1, 1, 1, 0, 0, 1, 0 } }
+C.WAY_INK = { up = { 0.36, 0.93, 0.46 }, down = { 0.95, 0.42, 0.36 } }
+C.SAY.busy = "Try again in a moment."
+C.SAY.none = "Nothing in your bags fits"
+
+function C.makeTab(w)
+  local tab = x.newFrame("Button", nil, w)
+  tab:SetSize(C.SWAP.tabW, C.SWAP.tabH)
+  tab.icon = tex(tab, "ARTWORK", 0, C.FLYOUT_TAB)
+  tab.icon:SetAllPoints(tab)
+  tab.lit = tex(tab, "HIGHLIGHT", 0, C.FLYOUT_TAB, "ADD")
+  tab.lit:SetAllPoints(tab)
+  tab:SetScript("OnClick", function() C.toggleSwap(w) end)
+  tab:SetScript("OnEnter", function(self)
+    local tt = GameTooltip
+    if not tt then return end
+    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    try(tt.SetText, tt, "Swap")
+    local r, g, b = ui.quiet()
+    try(tt.AddLine, tt, "What in your bags can go here", r, g, b)
+    try(tt.Show, tt)
+  end)
+  tab:SetScript("OnLeave", x.hideTooltip)
+  w.swapTab = tab
+end
+
+-- The tab's arrow: out from the page's edge, or turned back while its list is open.
+function C.pointTab(w, open)
+  local tab = w and w.swapTab
+  if not tab then return end
+  local out = w.outer == "LEFT" and "left" or "right"
+  local way = open and (out == "left" and "right" or "left") or out
+  local c, l = C.TAB_COORDS[way], C.TAB_LIT[way]
+  try(tab.icon.SetTexCoord, tab.icon, c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
+  try(tab.lit.SetTexCoord, tab.lit, l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8])
+end
+
+-- A location in the game's list (its bits, FrameXML's ITEM_INVENTORY_* constants): the bag and its slot when it's in
+-- the bags (not the bank's), else nil.
+local function bagSpot(loc)
+  loc = tonumber(loc)
+  if not loc or loc < 0 then return nil end
+  local player = num(ITEM_INVENTORY_LOCATION_PLAYER, 0x00100000)
+  local function has(flag) return math.floor(loc / flag) % 2 == 1 end
+  if not has(num(ITEM_INVENTORY_LOCATION_BAGS, 0x00200000)) or has(num(ITEM_INVENTORY_LOCATION_BANK, 0x00400000)) then
+    return nil
+  end
+  local rest, shift = loc % player, 2 ^ num(ITEM_INVENTORY_BAG_BIT_OFFSET, 8)
+  return math.floor(rest / shift), rest % shift
+end
+
+-- A bag slot's item: its link and its icon.
+function C.bagItem(bag, s)
+  local cont = C_Container or {}
+  local info = cont.GetContainerItemInfo and try(cont.GetContainerItemInfo, bag, s)
+  if type(info) == "table" then return info.hyperlink, info.iconFileID, tonumber(info.itemID) end
+  local link = try(cont.GetContainerItemLink or GetContainerItemLink, bag, s)
+  local icon = select(1, try(GetContainerItemInfo, bag, s))
+  return link, icon, link and tonumber(str(link):match("item:(%d+)")) or nil
+end
+
+local function levelOf(id)
+  local lvl = select(4, x.itemInfo(id))
+  return tonumber(lvl) and lvl > 0 and lvl or nil
+end
+
+-- What in the bags can go in a slot (its inventory id), best first: { bag, slot, id, link, name, quality, icon, level }.
+-- The game's own judgement where it gives it; else the bags read by each item's kind (C.dropSlots).
+function C.swapItems(invSlot)
+  local found = {}
+  if type(GetInventoryItemsForSlot) == "function" then
+    local t = {}
+    if pcall(GetInventoryItemsForSlot, invSlot, t) then
+      for loc, id in pairs(t) do
+        local bag, s = bagSpot(loc)
+        if bag then found[#found + 1] = { bag = bag, slot = s, id = tonumber(id) } end
+      end
+    end
+  else
+    local slots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+    for bag = 0, num(NUM_BAG_SLOTS, 4) do
+      for s = 1, num(try(slots, bag), 0) do
+        local _, _, id = C.bagItem(bag, s)
+        if id then
+          for _, fit in ipairs(C.dropSlots(id)) do
+            if fit == invSlot then found[#found + 1] = { bag = bag, slot = s, id = id } end
+          end
+        end
+      end
+    end
+  end
+  for _, e in ipairs(found) do
+    local link, icon = C.bagItem(e.bag, e.slot)
+    local it = C.parseLink(link) or {}
+    e.link, e.name, e.quality = link, it.name or select(1, x.itemInfo(e.id)) or "", it.quality or 1
+    e.icon = icon or x.itemIcon(e.id)
+    e.level = levelOf(e.id)
+  end
+  table.sort(found, function(a, b)
+    if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) > (b.level or 0) end
+    if a.quality ~= b.quality then return a.quality > b.quality end
+    if a.name ~= b.name then return a.name < b.name end
+    return a.bag * 1000 + a.slot < b.bag * 1000 + b.slot
+  end)
+  return found
+end
+
+function C.makeSwap(f)
+  local S = C.SWAP
+  local p = x.newFrame("Frame", nil, f, "BackdropTemplate") or x.newFrame("Frame", nil, f)
+  p:SetSize(S.w, 60)
+  try(p.SetFrameStrata, p, "DIALOG")
+  try(p.SetFrameLevel, p, C.TIP_LEVEL + 5)
+  try(p.EnableMouse, p, true)
+  try(p.SetClampedToScreen, p, true)
+  -- in the game's tooltip frame, its edge in gold, as the enchant tip
+  backdrop(p, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)
+  p.clip = x.newFrame("Frame", nil, p)
+  p.clip:SetPoint("TOPLEFT", p, "TOPLEFT", S.pad, -S.pad)
+  p.clip:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -S.pad, S.pad)
+  p.body = x.newFrame("Frame", nil, p.clip)
+  p.body:SetSize(S.w - 2 * S.pad, 10)
+  C.scrolls(p.clip, p.body)
+  p.rows = {}
+  p.empty = C.text(p.body, "body", 12, C.INK.quiet)
+  p.empty:SetText(C.SAY.none)
+  p:Hide()
+  C.swapView = p
+end
+
+-- One row of the list: the icon in its rarity's frame, the name, the item level, and Worn or the arrow.
+function C.swapRow(p, i)
+  local r = p.rows[i]
+  if r then return r end
+  local S = C.SWAP
+  local rw = S.w - 2 * S.pad
+  r = x.newFrame("Button", nil, p.body)
+  r:SetSize(rw, S.rowH)
+  r:SetPoint("TOPLEFT", p.body, "TOPLEFT", 0, -(i - 1) * S.rowH)
+  local hl = tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetAllPoints(r)
+  hl:SetVertexColor(1, 0.9, 0.7, 0.08)
+  r.icon = tex(r, "ARTWORK", 0)
+  r.icon:SetSize(S.icon, S.icon)
+  r.icon:SetPoint("LEFT", r, "LEFT", 4, 0)
+  r.border = tex(r, "ARTWORK", 1, "Interface\\Common\\WhiteIconFrame")
+  r.border:SetAllPoints(r.icon)
+  r.name = C.text(r, "item", C.ITEM_SIZE.plate)
+  try(r.name.SetWordWrap, r.name, false)
+  try(r.name.SetMaxLines, r.name, 1)
+  r.name:SetPoint("LEFT", r, "LEFT", 4 + S.icon + 6, 0)
+  r.name:SetWidth(rw - (4 + S.icon + 6) - 78)
+  C.itemTexts[#C.itemTexts + 1] = { r.name, C.ITEM_SIZE.plate }
+  r.level = C.text(r, "body", 12, C.INK.quiet)
+  r.level:SetJustifyH("RIGHT")
+  r.level:SetWidth(30)
+  r.level:SetPoint("RIGHT", r, "RIGHT", -40, 0)
+  r.worn = C.text(r, "body", 11, C.INK.gold)
+  r.worn:SetJustifyH("RIGHT")
+  r.worn:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+  r.worn:SetText("Worn")
+  r.arrow = tex(r, "ARTWORK", 2, MEDIA .. "CharChevron")
+  r.arrow:SetSize(14, 14)
+  r.arrow:SetPoint("RIGHT", r, "RIGHT", -12, 0)
+  r:SetScript("OnEnter", function(self)
+    local tt, e = GameTooltip, self.data
+    if not (tt and e) then return end
+    try(tt.SetOwner, tt, self, p.from and p.from.outer == "LEFT" and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
+    if e.bag then
+      try(tt.SetBagItem, tt, e.bag, e.slot)
+      try(tt.Show, tt)
+      if type(GameTooltip_ShowCompareItem) == "function" then try(GameTooltip_ShowCompareItem, tt) end
+    else
+      try(tt.SetInventoryItem, tt, "player", e.invSlot)
+      try(tt.Show, tt)
+    end
+  end)
+  r:SetScript("OnLeave", x.hideTooltip)
+  r:SetScript("OnClick", function(self) C.act(C.swapTo, self.data) end)
+  p.rows[i] = r
+  return r
+end
+
+-- A row painted from its entry (e.worn: what's worn; else a bag's item, e.way its arrow).
+function C.paintSwapRow(r, e)
+  r.data = e
+  r.icon:SetTexture(e.icon or x.QUESTION_ICON)
+  local cr, cg, cb = quality(e.quality)
+  r.border:SetVertexColor(cr, cg, cb, e.quality and e.quality >= 2 and 1 or 0.35)
+  r.name:SetText(e.name or "")
+  r.name:SetTextColor(cr, cg, cb)
+  r.level:SetText(e.level and tostring(e.level) or "")
+  if e.worn then r.worn:Show() else r.worn:Hide() end
+  local way = not e.worn and e.way
+  r.arrow.way = way or nil
+  if way then
+    local c, k = C.WAY_COORDS[way], C.WAY_INK[way]
+    try(r.arrow.SetTexCoord, r.arrow, c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
+    r.arrow:SetVertexColor(k[1], k[2], k[3], 1)
+    r.arrow:Show()
+  else
+    r.arrow:Hide()
+  end
+  r:Show()
+end
+
+-- The list for a slot: what's worn, then the bags' items with their arrows; or the line saying nothing fits.
+function C.fillSwap(p, w)
+  local S, d = C.SWAP, w.data
+  local entries = {}
+  local worn = d.item
+  if worn then
+    entries[1] = { worn = true, invSlot = d.slot, name = worn.name, quality = worn.quality, icon = worn.icon,
+      level = worn.level }
+  end
+  for _, e in ipairs(C.swapItems(d.slot)) do
+    if not worn or not worn.level or not e.level then e.way = (not worn) and "up" or nil
+    elseif e.level > worn.level then e.way = "up"
+    elseif e.level < worn.level then e.way = "down" end
+    entries[#entries + 1] = e
+  end
+  for i, e in ipairs(entries) do C.paintSwapRow(C.swapRow(p, i), e) end
+  for i = #entries + 1, #p.rows do p.rows[i]:Hide() p.rows[i].data = nil end
+  local length = #entries * S.rowH
+  p.empty:ClearAllPoints()
+  if #entries == (worn and 1 or 0) then
+    p.empty:SetPoint("TOPLEFT", p.body, "TOPLEFT", 6, -length - 6)
+    p.empty:Show()
+    length = length + 26
+  else
+    p.empty:Hide()
+  end
+  p.body.length = length
+  local view = math.min(length, S.rows * S.rowH)
+  p.clip.view = view
+  p:SetHeight(view + 2 * S.pad)
+  p.clip.scrollTo(0)
+end
+
+-- Under the slot, its outer edge in line with the list's, kept on the page; above the slot where the page ends below.
+function C.placeSwap(p, w)
+  local page = C.page
+  local pl, pt, pr, pb = page:GetLeft(), page:GetTop(), page:GetRight(), page:GetBottom()
+  local wl, wt, wr, wb = w:GetLeft(), w:GetTop(), w:GetRight(), w:GetBottom()
+  if not (pl and pt and wl and wt) then
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", w, "BOTTOMLEFT", 0, -2)
+    return
+  end
+  local W, H = p:GetWidth(), p:GetHeight()
+  local left = w.outer == "LEFT" and wl or (wr - W)
+  left = math.max(pl + 2, math.min(left, pr - 2 - W))
+  local top = wb - 2
+  if top - H < pb + 2 then top = wt + 2 + H end
+  p:ClearAllPoints()
+  p:SetPoint("TOPLEFT", page, "TOPLEFT", left - pl, top - pt)
+end
+
+function C.openSwap(w)
+  local p = C.swapView
+  if not (p and w and w.data) then return end
+  if C.tipView and C.tipView:IsShown() then C.hideTip(true) end
+  if p.from and p.from ~= w then C.pointTab(p.from, false) end
+  p.from = w
+  C.fillSwap(p, w)
+  C.placeSwap(p, w)
+  p:Show()
+  C.pointTab(w, true)
+end
+
+-- Closes the list; true when it was open.
+function C.closeSwap()
+  local p = C.swapView
+  if not (p and p:IsShown()) then return false end
+  p:Hide()
+  local tt = GameTooltip
+  for _, r in ipairs(p.rows) do
+    if tt and try(tt.IsOwned, tt, r) then x.hideTooltip() end
+  end
+  C.pointTab(p.from, false)
+  return true
+end
+
+function C.toggleSwap(w)
+  local p = C.swapView
+  if p and p:IsShown() and p.from == w then C.closeSwap() else C.openSwap(w) end
+end
+
+-- A row clicked: the list closes; a bag's item goes on in the list's slot (the bag's item picked up, then put on the
+-- slot: the game's own flyout calls); what was worn goes where it came from.
+function C.swapTo(e)
+  local p = C.swapView
+  local w = p and p.from
+  C.closeSwap()
+  if not (e and e.bag and w and w.data) then return end
+  local slot = w.data.slot
+  if not C.canChange(slot) then C.say(w, C.SAY.fight) return end
+  try(ClearCursor)
+  try((C_Container and C_Container.PickupContainerItem) or PickupContainerItem, e.bag, e.slot)
+  if not C.cursorItem() then C.say(w, C.SAY.busy) return end
+  if type(CursorCanGoInSlot) == "function" and not try(CursorCanGoInSlot, slot) then
+    try(ClearCursor)
+    C.say(w, C.SAY.wrong)
+    return
+  end
+  try(PickupInventoryItem, slot)
+  if C.cursorItem() then try(ClearCursor) end -- what didn't go on goes back to its bag
 end
 
 -- -------------------------------------------------------------- the chevron --
@@ -2858,6 +3210,12 @@ end
 -- A click anywhere (the game's GLOBAL_MOUSE_DOWN): one off the tip and the chevrons closes it, kept or not; one off
 -- the hero's box closes the picker.
 function C.clickedAnywhere()
+  -- the swap list: a click off it and off every swap tab closes it (a tab's own click opens or closes its list)
+  if C.swapView and C.swapView:IsShown() and not C.mouseIn(C.swapView) then
+    local onTab = false
+    for _, w in ipairs(C.allSlots or {}) do if C.mouseIn(w.swapTab) then onTab = true end end
+    if not onTab then C.closeSwap() end
+  end
   if C.tipView and C.tipView:IsShown() and not C.mouseIn(C.tipView) then
     local onChevron = false
     for _, w in ipairs(C.allSlots or {}) do if C.mouseIn(w.chevron) then onChevron = true end end
@@ -2868,8 +3226,9 @@ function C.clickedAnywhere()
   end
 end
 
--- Escape on the page: a radial or a tip first, the page after.
+-- Escape on the page: the swap list, a radial or a tip first, the page after.
 function C.closeLayer()
+  if C.closeSwap() then return true end
   for _, pk in ipairs(C.radials) do
     if pk:IsShown() and not pk.closing then C.closeRadial(pk) return true end
   end
@@ -3482,9 +3841,15 @@ if C.watch then
     CHARACTER_POINTS_CHANGED = true }
   pcall(C.watch.RegisterEvent, C.watch, "PLAYER_ENTERING_WORLD") -- a Hero View a /reload cut short (C.heroMark)
   pcall(C.watch.RegisterEvent, C.watch, "GLOBAL_MOUSE_DOWN") -- a click elsewhere closes a kept tip or the picker
+  pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_DELAYED") -- the bags changed: an open swap list read again
   C.watch:SetScript("OnEvent", function(_, event, unit, second)
     if event == "GLOBAL_MOUSE_DOWN" then
       if C.frame and C.frame:IsVisible() then pcall(C.clickedAnywhere) end
+      return
+    end
+    if event == "BAG_UPDATE_DELAYED" then
+      local p = C.swapView
+      if p and p:IsShown() and p.from then pcall(C.fillSwap, p, p.from) end
       return
     end
     if event == "PLAYER_ENTERING_WORLD" then

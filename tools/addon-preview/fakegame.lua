@@ -532,7 +532,10 @@ function FakeGame.newClient(o)
   function Frame.DoesClipChildren(f) return f._clips or false end
 
   -- tooltips (GameTooltip)
-  function Frame.SetOwner(f, owner, anchor) f._lines, f._colors, f._text, f._owner, f._anchor = {}, {}, "", owner, anchor end
+  function Frame.SetOwner(f, owner, anchor)
+    f._lines, f._colors, f._text, f._owner, f._anchor = {}, {}, "", owner, anchor
+    f._bagItem, f._compared = nil, nil
+  end
   function Frame.IsOwned(f, owner) return f._shown and f._owner == owner or false end
   function Frame.AddLine(f, text, r, g, b, wrap)
     f._lines[#f._lines + 1] = text
@@ -574,6 +577,14 @@ function FakeGame.newClient(o)
     if kind == "item" then return f:SetItemByID(tonumber(id)) end
     if kind == "spell" then return f:SetSpellByID(tonumber(id)) end
     error("unknown link " .. tostring(link))
+  end
+  -- an item in the bags (the game's SetBagItem): kept as _bagItem = { bag, slot }
+  function Frame.SetBagItem(f, bag, slot)
+    local s = o.bags and o.bags[bag] and o.bags[bag][slot]
+    if not s then return false end
+    f:SetItemByID(s.id)
+    f._bagItem, f._compared = { bag, slot }, nil
+    return true
   end
   -- the item worn in a slot, as its link says it (enchant and all)
   function Frame.SetInventoryItem(f, unit, slot)
@@ -1496,6 +1507,35 @@ function FakeGame.newClient(o)
   env.IsDualWielding = function() return o.dualWielding and true or false end
   env.UnitAffectingCombat = function(unit) return unit == "player" and client.combat and true or false end
   if o.cursorCanGo then env.CursorCanGoInSlot = function(slot) return o.cursorCanGo(client.cursor, slot) end end
+  -- What can go in a slot, as the game's equipment flyout asks (GetInventoryItemsForSlot(slot, t) fills t with
+  -- location -> item id): what's worn that goes there (another slot's too: the other ring) and what's in the bags, by
+  -- the game's own judgement of this character: an item's kind (as a drop is judged), a shield only for a class that
+  -- carries one, and an item that says classes = { CLASS = true } only for those (cloth, mail and plate, as the game
+  -- knows them). A location: the game's bits (FrameXML's constants) for the player, the bags and the bag, then the slot.
+  env.ITEM_INVENTORY_LOCATION_PLAYER, env.ITEM_INVENTORY_LOCATION_BAGS = 0x00100000, 0x00200000
+  env.ITEM_INVENTORY_LOCATION_BANK, env.ITEM_INVENTORY_BAG_BIT_OFFSET = 0x00400000, 8
+  local SHIELDS = { WARRIOR = true, PALADIN = true, SHAMAN = true }
+  local function wears(id, slot)
+    local it = item(id)
+    if not it or not goesIn(id, slot) then return false end
+    if it.equip == "INVTYPE_SHIELD" and not SHIELDS[o.class or "MAGE"] then return false end
+    if it.classes and not it.classes[o.class or "MAGE"] then return false end
+    return true
+  end
+  env.GetInventoryItemsForSlot = function(slot, t)
+    slot = tonumber(slot) or 0
+    for s, e in pairs(gear()) do
+      if wears(e[1], slot) then t[0x00100000 + s] = e[1] end
+    end
+    for bag = 0, 4 do
+      for bs = 1, bagSize(bag) do
+        local it = o.bags[bag][bs]
+        if it and wears(it.id, slot) then t[0x00100000 + 0x00200000 + bag * 256 + bs] = it.id end
+      end
+    end
+  end
+  -- the game's compare tooltips beside the one shown (FrameXML's GameTooltip_ShowCompareItem): kept on it
+  env.GameTooltip_ShowCompareItem = function(tt) tt._compared = true end
   -- An item from the bags put on by its id or name (the game's EquipItemByName), as a drop on the slot does: armour
   -- only out of a fight.
   env.EquipItemByName = function(what, slot)
