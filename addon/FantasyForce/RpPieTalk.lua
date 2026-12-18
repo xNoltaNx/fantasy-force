@@ -77,7 +77,7 @@ T.KIND = G.kind({
     for _, s in ipairs(sit.items or {}) do out[#out + 1] = { label = s.label, icon = R.iconOf(s), sit = s } end
     return out
   end,
-  -- the key let go on one: its line, Shift and Alt as held (the pie closed already)
+  -- the key let go on one: its line, Shift and Alt as held (the pie closes after it: RpPieRing's G.released)
   released = function(item)
     local said = rp.send(item.sit.key, nil, rp.shift(), rp.alt())
     if said then print_(said) end

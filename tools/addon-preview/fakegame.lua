@@ -883,11 +883,20 @@ function FakeGame.newClient(o)
     end
     return ""
   end
+  -- An override binding changed inside a click or key (only the addon changes them here) spends that event: a /say or
+  -- /yell after it in the same event is blocked (opts.hardware; SendChatMessage). Forever's exact rule isn't known; this is the narrowest one
+  -- that fits what the Director saw twice on the controller interface (always in Forever), where closing the wheel or
+  -- the picker clears our Escape binding: a line sent after the picker closed (17 Dec) and a portal's line after the
+  -- pie closed (build 14) were blocked with UNKNOWN(), while lines sent before anything closed went.
+  local function spend(what)
+    if (client.hardware or 0) > 0 and not client.hardwareSpent then client.hardwareSpent = what end
+  end
   env.SetOverrideBinding = function(owner, _, key, command)
     if client.combat and fromAddon(2) then
       client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SetOverrideBinding()")
       error("SetOverrideBinding is blocked in combat", 2)
     end
+    spend("SetOverrideBinding")
     client.overrides[owner] = client.overrides[owner] or {}
     client.overrides[owner][key] = command
     client.bindingChanges = (client.bindingChanges or 0) + 1
@@ -897,6 +906,7 @@ function FakeGame.newClient(o)
       client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "ClearOverrideBindings()")
       error("ClearOverrideBindings is blocked in combat", 2)
     end
+    spend("ClearOverrideBindings")
     client.overrides[owner] = nil
   end
   -- a key clicking a button by name: "CLICK name:LeftButton", as the game writes it
@@ -905,6 +915,7 @@ function FakeGame.newClient(o)
       client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SetOverrideBindingClick()")
       error("SetOverrideBindingClick is blocked in combat", 2)
     end
+    spend("SetOverrideBindingClick")
     client.overrides[owner] = client.overrides[owner] or {}
     client.overrides[owner][key] = "CLICK " .. tostring(buttonName) .. ":" .. (mouseButton or "LeftButton")
     client.bindingChanges = (client.bindingChanges or 0) + 1
@@ -1134,10 +1145,15 @@ function FakeGame.newClient(o)
       return 0
     end,
     SendChatMessage = (not o.noSendChat) and function(msg, chatType, lang, target)
-      -- opts.hardware: as the game outside instances, /say and /yell go only from a click, key or typed command
-      if o.hardware and (chatType == "SAY" or chatType == "YELL") and (client.hardware or 0) == 0 then
-        client.blocked[#client.blocked + 1] = "SendChatMessage " .. chatType .. " without a click or key"
-        client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SendChatMessage()")
+      -- opts.hardware: as the game outside instances, /say and /yell go only from a click, key or typed command, and
+      -- not once that click or key was spent (an override binding changed in it, below); the game names neither
+      -- ("Interface action failed because of an AddOn", ADDON_ACTION_BLOCKED's UNKNOWN(), as the Director saw). Emotes,
+      -- party, raid and guild go any time.
+      local spent = (client.hardware or 0) > 0 and client.hardwareSpent
+      if o.hardware and (chatType == "SAY" or chatType == "YELL") and ((client.hardware or 0) == 0 or spent) then
+        client.blocked[#client.blocked + 1] = "SendChatMessage " .. chatType
+          .. (spent and (" after " .. spent .. " in the same click or key") or " without a click or key")
+        client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "UNKNOWN()")
         return
       end
       client.said = client.said or {}
@@ -1548,6 +1564,15 @@ end
 
 -- ----------------------------------------------------------------- input --
 
+-- A hardware event (a click, a key, a typed command), as the game counts them for /say and /yell (opts.hardware):
+-- client.hardware, how many are running (one inside another: a key's click, a macro's /rp); each outermost one starts
+-- unspent (client.hardwareSpent: what spent it, below at the override bindings).
+function FakeGame.hardwareBegin(client)
+  if (client.hardware or 0) == 0 then client.hardwareSpent = nil end
+  client.hardware = (client.hardware or 0) + 1
+end
+function FakeGame.hardwareEnd(client) client.hardware = client.hardware - 1 end
+
 -- A click as the game does it, a hardware event (client.hardware): a check button flips first, then PreClick, the
 -- click itself (a secure button's action, else OnClick), then PostClick. down: the press half of a click (a key going
 -- down on a button registered for it); byKey: from a key binding (CLICK name:button), not the mouse.
@@ -1555,7 +1580,7 @@ function FakeGame.click(client, f, button, down, byKey)
   if f._disabled then return end
   button = button or "LeftButton"
   down = down and true or false
-  client.hardware = (client.hardware or 0) + 1
+  FakeGame.hardwareBegin(client)
   local ok, err = pcall(function()
     if f._kind == "CheckButton" and not down then f._checked = not f._checked end
     if f._scripts.PreClick then f._scripts.PreClick(f, button, down) end
@@ -1580,7 +1605,7 @@ function FakeGame.click(client, f, button, down, byKey)
     end
     if f._scripts.PostClick then f._scripts.PostClick(f, button, down) end
   end)
-  client.hardware = client.hardware - 1
+  FakeGame.hardwareEnd(client)
   if not ok then error(err, 0) end
 end
 
@@ -1689,9 +1714,9 @@ end
 function FakeGame.runMacro(client, index)
   local m = client.macros[index]
   if not m then return false end
-  client.hardware = (client.hardware or 0) + 1
+  FakeGame.hardwareBegin(client)
   local ok, err = pcall(FakeGame.runMacroText, client, m.body)
-  client.hardware = client.hardware - 1
+  FakeGame.hardwareEnd(client)
   if not ok then error(err, 0) end
   return true
 end
@@ -1839,9 +1864,9 @@ local function runCommand(client, command, down)
   if def then
     if not down and not def.runOnUp then return end
     local fn = assert(load("local keystate = ...\n" .. def.body, "=Bindings.xml " .. command, "t", client.env))
-    client.hardware = (client.hardware or 0) + 1
+    FakeGame.hardwareBegin(client)
     local ok, err = pcall(fn, down and "down" or "up")
-    client.hardware = client.hardware - 1
+    FakeGame.hardwareEnd(client)
     if not ok then error(err, 0) end
     return
   end
@@ -1857,9 +1882,9 @@ function FakeGame.keyDown(client, key)
   for id = client.nextId, 1, -1 do
     local f = client.frames[id]
     if f and f._keyboard and f._scripts.OnKeyDown and f:IsVisible() then
-      client.hardware = (client.hardware or 0) + 1
+      FakeGame.hardwareBegin(client)
       local ok, err = pcall(f._scripts.OnKeyDown, f, key)
-      client.hardware = client.hardware - 1
+      FakeGame.hardwareEnd(client)
       if not ok then error(err, 0) end
       if f._propagate ~= true then return true end
     end
@@ -1892,9 +1917,9 @@ function FakeGame.runSlash(client, text, box)
       if not s then break end
       if s:lower() == cmd then
         -- typed and sent with Enter: a hardware event
-        client.hardware = (client.hardware or 0) + 1
+        FakeGame.hardwareBegin(client)
         local ok, err = pcall(fn, rest, box)
-        client.hardware = client.hardware - 1
+        FakeGame.hardwareEnd(client)
         if not ok then error(err, 0) end
         return true
       end

@@ -557,16 +557,18 @@ function G.heldRing()
 end
 function G.held() return G.heldRing() ~= nil end
 
--- The release with a ring out: the snippet's pick ran its macro in this same click; the pie closes, and the kind says
--- the rest (a spell's line, a set's talents and look).
+-- The release with a ring out: the snippet's pick ran its macro in this same click; the kind says the rest (a spell's
+-- line, a set's talents and look), then the pie closes. The line goes first: on the controller interface (always in
+-- Forever) closing the pie changes our Escape binding, and the game then blocks a /say sent after it in the same key
+-- (the Director, build 14: a portal's line, "the game blocked that line (UNKNOWN())"; the picker had the same, 17 Dec).
 function G.released()
   local b = P.button
   local r = b and tonumber(b:GetAttribute("ff-ring"))
   local j = b and tonumber(b:GetAttribute("ff-picked"))
   local ring = r and G.armed[r]
   local item = ring and j and j > 0 and ring.items[j] or nil
-  wheel.close()
   if item then pcall(ring.kind.released, item) end
+  wheel.close()
 end
 
 -- A ring's slice clicked (the pie open to click): its ring, to click; again: it folds back.
