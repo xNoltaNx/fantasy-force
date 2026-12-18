@@ -112,6 +112,16 @@ const AT_CHEVRON = (key) => `
   client.opts.cursor = function() return l + w / 2, b + h / 2 end
 `;
 
+// the gear's durability ({ [slot] = { left, most } } over the mage's whole gear), as the game would say it changed;
+// hover: the mouse on the durability figure, its list up (at a merchant who repairs, with the cost)
+const DURA = (worn, hover) => `
+  client.opts.durability = { [1] = { 60, 60 }, [3] = { 50, 50 }, [5] = { 100, 100 }, [6] = { 30, 30 }, [7] = { 65, 65 },
+    [8] = { 40, 40 }, [9] = { 35, 35 }, [10] = { 30, 30 }, [16] = { 100, 100 }, [18] = { 55, 55 } }
+  for slot, d in pairs({ ${worn} }) do client.opts.durability[slot] = d end
+  client.fire("UPDATE_INVENTORY_DURABILITY")
+  ${hover ? 'client.opts.repairCost = 41382 client.fire("MERCHANT_SHOW") C.hero.dura._scripts.OnEnter(C.hero.dura)' : ''}
+`;
+
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -167,4 +177,10 @@ export const SCENES = {
   'char-hero-stranglethorn': ['/ff char', MAGE + 'C.nextBackdrop()', 'client.ns.char.hero'],
   'char-hero-druid': ['/ff char', DRUID + 'C.setPose("casting")', 'client.ns.char.hero'],
   'char-hero-priest': ['/ff char', PRIEST, 'client.ns.char.hero'],
+  // durability on the hero's card: all whole; the gloves at the game's warning (yellow); the boots broken (red), the
+  // figure's hover at a merchant; the list's slots with the boots broken
+  'char-dura': ['/ff char', MAGE + DURA(''), CHAR],
+  'char-dura-worn': ['/ff char', MAGE + DURA('[5] = { 46, 100 }, [10] = { 4, 30 }'), CHAR],
+  'char-dura-broken': ['/ff char', MAGE + DURA('[5] = { 46, 100 }, [10] = { 4, 30 }, [8] = { 0, 40 }', true), CHAR],
+  'char-list-dura': ['/ff char', MAGE + 'C.setView("list") C.refresh()' + DURA('[5] = { 46, 100 }, [10] = { 4, 30 }, [8] = { 0, 40 }'), CHAR],
 };

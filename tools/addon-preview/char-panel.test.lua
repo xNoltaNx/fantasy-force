@@ -3135,8 +3135,12 @@ do
   for _, d in ipairs(lines) do order[#order + 1] = d.left .. " " .. d.right end
   check(#lines == 10 and order[1] == "Magister's Boots 0%" and order[2] == "Magister's Gloves 13%" and order[3] == "Robe of the Archmage 46%"
     and order[4] == "Magister's Crown 100%" and order[10] == "Bonecreeper Stylus 100%", "every worn item, lowest first: " .. table.concat(order, "; "))
-  check(near(lines[1].rightColor, RED) and near(lines[2].rightColor, YELLOW) and near(lines[3].rightColor, { 1, 1, 1 }),
-    "each percent in its colour")
+  -- each percent in its colour, readable on the game's tooltip
+  local function onTip(c2) local a, b = lum(c2), lum(DC.GAME_TIP_BG) return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05) end
+  local r1, y2, w3 = lines[1].rightColor, lines[2].rightColor, lines[3].rightColor
+  check(r1[1] > 0.8 and r1[2] < 0.45 and r1[3] < 0.45 and onTip(r1) >= 4.5, "broken in the game's red: " .. table.concat(r1, ", ") .. " " .. onTip(r1))
+  check(y2[1] > 0.9 and y2[2] > 0.7 and y2[3] < 0.45 and onTip(y2) >= 4.5, "worn in its yellow: " .. table.concat(y2, ", "))
+  check(near(w3, DC.INK.text), "whole in plain text")
   check(not table.concat(tt._lines, "\n"):find("Repair", 1, true), "no merchant: no repair cost")
   fig._scripts.OnLeave(fig)
   -- at a merchant who repairs: what it all costs; at one who doesn't, or gone, nothing

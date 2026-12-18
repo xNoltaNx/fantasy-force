@@ -241,6 +241,12 @@ function P.snapshot()
       for i, text in ipairs(f._lines) do
         local c = f._colors and f._colors[i] or { 1, 0.82, 0, false }
         lines[i] = { text = text, r = c[1], g = c[2], b = c[3], wrap = c[4] }
+        -- a line with text at both sides (AddDoubleLine): its sides apart, the right one's colour
+        local d = f._doubles and f._doubles[i]
+        if d then
+          lines[i].left, lines[i].right = d.left, d.right
+          lines[i].rr, lines[i].rg, lines[i].rb = d.rightColor[1], d.rightColor[2], d.rightColor[3]
+        end
       end
       tooltip = { title = f._text or "", color = color(f._textColor), lines = lines, anchor = f._anchor or "ANCHOR_RIGHT",
         owner = ol and { ol, H - (ob + oh), ow, oh } or nil }

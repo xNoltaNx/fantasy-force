@@ -22,6 +22,7 @@ FONTS = {
     "GameFontNormalSmall": (10, "#ffd100"), "GameFontHighlightSmall": (10, "#ffffff"), "GameFontDisableSmall": (10, "#808080"),
     "GameFontNormalLarge": (16, "#ffd100"), "GameFontHighlightLarge": (16, "#ffffff"), "ChatFontNormal": (14, "#ffffff", True),
     "NumberFontNormal": (13, "#ffffff", True), "NumberFontNormalSmall": (11, "#ffffff", True),
+    "GameTooltipHeaderText": (14, "#ffffff"), "GameTooltipText": (12, "#ffffff"),
 }
 WIDE = 1.05  # the game spaces letters on whole pixels: 1.05 times the font's own widths on a real screenshot
 S = 2.0
@@ -110,7 +111,26 @@ def stock(path):
                 return Image.open(f).convert("RGBA")
     if p == "interface\\buttons\\checkbuttonhilight" and not os.path.exists(os.path.join(ARGS.art, *p.split("\\")) + ".blp"):
         return glow_square()
+    m = re.match(r"^interface\\moneyframe\\ui-(gold|silver|copper)icon$", p)
+    if m and not os.path.exists(os.path.join(ARGS.art, *p.split("\\")) + ".blp"):
+        return coin_disc(m.group(1))
     return game_file(p)
+
+
+COIN = {"gold": ((255, 215, 0), (150, 110, 0)), "silver": ((215, 215, 225), (110, 110, 120)), "copper": ((215, 120, 60), (120, 60, 25))}
+
+
+def coin_disc(kind):
+    """A stand-in for the game's coin (UI-GoldIcon and the rest): a small disc in its metal, darker at its rim."""
+    key = "coin_" + kind
+    if key not in _cache:
+        face, rim = COIN[kind]
+        big = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        d = ImageDraw.Draw(big)
+        d.ellipse((6, 6, 58, 58), fill=rim + (255,))
+        d.ellipse((12, 12, 52, 52), fill=face + (255,))
+        _cache[key] = big
+    return _cache[key]
 
 
 def glow_square():
@@ -613,7 +633,52 @@ def draw(snap, texts=True):
             draw_texture(n)
         elif n["t"] == "S" and n.get("text") and texts:
             draw_text(n)
+    if texts and snap.get("tooltip"):
+        draw_tooltip(snap["tooltip"])
     return img
+
+
+# ---- the game's tooltip (GameTooltip), where its owner put it: its title, its lines, a line's right side right-aligned
+def coins(text):
+    """A coin picture in text sized 0 is as tall as the text."""
+    return re.sub(r"(MoneyFrame\\UI-\w+Icon):0:0:", r"\1:11:11:", str(text))
+
+
+def text_width(text, font):
+    return max((lw for _, _, lw, _ in text_lines({"x": 0, "y": 0, "w": 9999, "h": 20, "text": text, "font": font})[0]), default=0)
+
+
+def draw_tooltip(tt):
+    pad, gap = 10, 20
+    rows = [("GameTooltipHeaderText", coins(tt.get("title") or ""), None, tt.get("color") or [1, 1, 1])] if tt.get("title") else []
+    for ln in tt.get("lines") or []:
+        if ln.get("right") is not None:
+            rows.append(("GameTooltipText", coins(ln["left"]), (coins(ln["right"]), [ln["rr"], ln["rg"], ln["rb"]]), [ln["r"], ln["g"], ln["b"]]))
+        else:
+            rows.append(("GameTooltipText", coins(ln["text"]), None, [ln["r"], ln["g"], ln["b"]]))
+    if not rows:
+        return
+    lh = lambda font: round(FONTS[font][0] * 1.25)
+    w = max(text_width(t, f) + ((gap + text_width(r[0], f)) if r else 0) for f, t, r, _ in rows) + 2 * pad
+    h = sum(lh(f) for f, _, _, _ in rows) + 2 * pad - 2
+    o = tt.get("owner") or [SW / 2, SH / 2, 0, 0]
+    anchor = tt.get("anchor") or "ANCHOR_RIGHT"
+    if anchor == "ANCHOR_TOP":
+        x, y = o[0] + o[2] / 2 - w / 2, o[1] - h
+    elif anchor == "ANCHOR_BOTTOMLEFT":
+        x, y = o[0] - w, o[1] + o[3]
+    else:
+        x, y = o[0] + o[2], o[1] - h
+    x, y = max(0, min(SW - w, x)), max(0, min(SH - h, y))
+    b = (x * S, y * S, (x + w) * S, (y + h) * S)
+    fill((b[0] + 3 * S, b[1] + 3 * S, b[2] - 3 * S, b[3] - 3 * S), (23, 23, 48, 235))
+    paste(nine(game_file("interface\\tooltips\\ui-tooltip-border"), int(round(w * S)), int(round(h * S)), 16), b[0], b[1])
+    ty = y + pad - 1
+    for font, text, right, c in rows:
+        draw_text({"x": x + pad, "y": ty, "w": w - 2 * pad, "h": lh(font), "text": text, "font": font, "c": c, "jh": "LEFT"})
+        if right:
+            draw_text({"x": x + pad, "y": ty, "w": w - 2 * pad, "h": lh(font), "text": right[0], "font": font, "c": right[1], "jh": "RIGHT"})
+        ty += lh(font)
 
 
 def find(snap, part):

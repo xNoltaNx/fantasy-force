@@ -2066,12 +2066,13 @@ function C.readDurability()
   return C.dura
 end
 
--- A durability's colour for text on the page: the game's, lifted to read on the dark where it must; plain text when
--- all is well.
-function C.duraInk(status)
+-- A durability's colour for text: the game's, lifted to read on what's behind it (bg: the page's dark unless said);
+-- plain text when all is well.
+C.GAME_TIP_BG = { 0.09, 0.09, 0.19 } -- the game's tooltip's fill (TOOLTIP_DEFAULT_BACKGROUND_COLOR)
+function C.duraInk(status, bg)
   local c = C.DURA_INK[status]
   if not c then return C.INK.text end
-  return { ui.legible(c[1], c[2], c[3], C.INK.well) }
+  return { ui.legible(c[1], c[2], c[3], bg or C.INK.well) }
 end
 
 -- The durability figure: false when nothing worn has any.
@@ -2131,7 +2132,7 @@ function C.duraTip(fig)
   for _, e in ipairs(d.list) do
     local item = C.parseLink(try(GetInventoryItemLink, "player", e.slot))
     local nr, ng, nb = quality(item and item.quality)
-    local c = C.DURA_INK[e.status] or { 1, 1, 1 }
+    local c = C.duraInk(e.status, C.GAME_TIP_BG)
     try(tt.AddDoubleLine, tt, item and item.name or e.label, e.pct .. "%", nr, ng, nb, c[1], c[2], c[3])
   end
   local cost = C.atMerchant and (type(CanMerchantRepair) ~= "function" or try(CanMerchantRepair)) and num(try(GetRepairAllCost), 0) or 0

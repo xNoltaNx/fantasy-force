@@ -100,6 +100,10 @@ for (const { snap } of results) {
     if (typeof n.tex === 'string') add(n.tex);
     for (const m of String(n.text ?? '').matchAll(/\|T([^:|]+)/g)) add(m[1]);
   }
+  // the game's tooltip, where one is up: the pictures in its lines (coins)
+  for (const l of snap.tooltip?.lines ?? []) {
+    for (const m of `${l.text ?? ''} ${l.right ?? ''}`.matchAll(/\|T([^:|]+)/g)) add(m[1]);
+  }
 }
 const missing = [...noFonts, ...fetchArt([...art.values()])];
 if (missing.length) {
