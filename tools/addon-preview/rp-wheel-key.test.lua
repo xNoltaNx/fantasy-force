@@ -294,6 +294,81 @@ do
   check(math.abs(rect(X, o.favorsSection).r - rect(X, o.accentSection).r) < 1, "Force Favors across the page")
 end
 
+-- ------------------------------------------------------------------ the words --
+-- The Director calls it the RP wheel key: every word a player reads of the key says Wheel key or RP wheel, never pie.
+-- The Key Bindings command stays the same, so a key players already set is kept.
+local function noPie(s, what)
+  check(not tostring(s):lower():find("%f[%a]pie%f[%A]"), what .. " says pie: " .. tostring(s))
+end
+do
+  local Wd = mk("Kettle Words")
+  local P, rp, env = Wd.ns.rpPie, Wd.ns.rp, Wd.env
+  check(P.COMMAND == COMMAND and Wd.bindingDefs[COMMAND], "the binding's command as it was: " .. P.COMMAND)
+  check(env["BINDING_NAME_" .. COMMAND] == "RP wheel", "Key Bindings names it RP wheel: " .. tostring(env["BINDING_NAME_" .. COMMAND]))
+  for name, s in pairs({ tip = P.TIP, fight = P.FIGHT, wait = P.WAIT, sets = Wd.ns.rpPieSets.FIGHT_CLICK }) do noPie(s, name) end
+  local set, cleared = P.setKey("K"), P.setKey(nil)
+  noPie(set, "a key set")
+  noPie(cleared, "a key cleared")
+  check(set == "K holds the wheel." and cleared == "No wheel key now.", "what it says: " .. set .. " / " .. cleared)
+  P.setKey("K")
+  -- the editor's spot: its name and tooltip
+  rp.openEditor()
+  local s = rp.edit.pieKey
+  check(s.label._text == "Wheel key", "the editor's spot is Wheel key: " .. tostring(s.label._text))
+  s._scripts.OnEnter(s)
+  local tip = table.concat(Wd.tooltip._lines, " ")
+  check(Wd.tooltip._text == "Wheel key", "its tooltip's title: " .. tostring(Wd.tooltip._text))
+  noPie(tip, "its tooltip")
+  s._scripts.OnLeave(s)
+  rp.edit.frame:Hide()
+  -- the icon's tooltip names the key
+  rp.showIcon(true)
+  local icon = env.FantasyForceRpIcon
+  icon._scripts.OnEnter(icon)
+  tip = table.concat(Wd.tooltip._lines, " ")
+  check(tip:find("Wheel key: K", 1, true), "the icon's tooltip names the Wheel key: " .. tip)
+  icon._scripts.OnLeave(icon)
+  -- every slice's tooltip (a fly-out's, Talk's, Sets') says how the key flicks to it, in the same words
+  local W = Wd.ns.rpWheel
+  W.open()
+  tick(Wd, 0.5)
+  local held = 0
+  for _, b in ipairs(W.slices or {}) do
+    if b.sit and b:IsShown() and b._scripts.OnEnter then
+      b._scripts.OnEnter(b)
+      tip = table.concat(Wd.tooltip._lines or {}, " ")
+      noPie(tip, b.sit.label .. "'s tooltip")
+      if tip:find("wheel key", 1, true) then held = held + 1 end
+      if b._scripts.OnLeave then b._scripts.OnLeave(b) end
+    end
+  end
+  check(held >= 2, "the fly-out's and Talk's tooltips name the held wheel key: " .. held)
+  W.close(true)
+  rp.showIcon(false)
+end
+
+-- the login default's lines: RP wheel, and where to change it
+do
+  local S = mk("Kettle Stockwords", { beforeLogin = function(c)
+    c.bindings.ATTACKTARGET = { "T" }
+    c.env.BINDING_NAME_ATTACKTARGET = "Attack Target"
+  end })
+  local line
+  for _, l in ipairs(S.chat) do if tostring(l):find("Attack Target", 1, true) then line = tostring(l) end end
+  check(line and line:find("RP wheel", 1, true) and line:find("Wheel key", 1, true) and line:find("/ff options", 1, true),
+    "taking T says so, in the wheel's words, and where to change it: " .. tostring(line))
+  noPie(line, "the default's line")
+  local B = mk("Kettle Takenwords", { beforeLogin = function(c)
+    c.bindings.TOGGLEAUTORUN = { "T" }
+    c.bindings.ASSISTTARGET = { "G" }
+  end })
+  line = nil
+  for _, l in ipairs(B.chat) do if tostring(l):find("TOGGLEAUTORUN", 1, true) then line = tostring(l) end end
+  check(line and line:find("RP wheel", 1, true) and line:find("Wheel key", 1, true) and line:find("/ff options", 1, true),
+    "T and G taken: one line, in the wheel's words, where to set one: " .. tostring(line))
+  noPie(line, "the taken line")
+end
+
 -- a race without an accent: no switch, the key in its place
 do
   local H = mk("Brightly Keyed", { race = { "Human", "Human" } })

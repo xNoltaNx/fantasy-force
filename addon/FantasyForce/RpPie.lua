@@ -7,8 +7,9 @@
 --
 -- Once per character at login (out of combat; else right after combat ends), if the pie has no key yet it takes T
 -- when T is free, else G when G is free, and saves bindings; if both are taken it binds nothing and prints one line.
--- The player can change or clear it anytime in Key Bindings (RP pie, under Fantasy Force) or the editor's Pie key spot
--- (click, press a key; Escape clears), out of combat only; a cleared key stays cleared.
+-- Players read it as the RP wheel and its Wheel key. They can change or clear it anytime in Key Bindings (RP wheel, under
+-- Fantasy Force) or a Wheel key spot (the editor's, the voice wizard's last screen, the FF window's Options: click,
+-- press a key; Escape clears), out of combat only; a cleared key stays cleared.
 --
 -- Only the game's secure buttons may cast for an addon, and only from a click or key. So the key is bound straight to
 -- one of ours (Bindings.xml: "CLICK FantasyForceRpPie:LeftButton"), registered for the key going down and coming up.
@@ -32,12 +33,14 @@ local type, ipairs, pcall = type, ipairs, pcall
 local P = { BUTTON = "FantasyForceRpPie", TAP = 0.2 }
 P.COMMAND = "CLICK " .. P.BUTTON .. ":LeftButton"
 ns.rpPie = P
-_G["BINDING_NAME_" .. P.COMMAND] = "RP pie"
+-- Players read it as the RP wheel and its key as the Wheel key (the Director, 18 Dec: "their rp wheel key"); the
+-- binding's command stays as it was, so a key already set is kept. "Pie" is the code's word only.
+_G["BINDING_NAME_" .. P.COMMAND] = "RP wheel"
 
-P.FIGHT = "Keys can't change in a fight: set the pie key once it's over."
-P.TIP = "Hold it: the pie opens at the mouse. Move toward a situation and let go to say its line; let go in the middle "
-  .. "for nothing. Tap it: the pie stays open to click.\nClick here, then press a key (Escape clears it). It's in the "
-  .. "game's Key Bindings too, under Fantasy Force."
+P.FIGHT = "Keys can't change in a fight: set the wheel key once it's over."
+P.TIP = "Hold it: your RP wheel opens at the mouse. Move toward a situation and let go to say its line; let go in the "
+  .. "middle for nothing. Tap it: the wheel stays open to click.\nClick here, then press a key (Escape clears it). It's "
+  .. "in the game's Key Bindings too, under Fantasy Force."
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 local function now() return num(try(GetTime), 0) end
@@ -166,7 +169,7 @@ end
 function P.setKey(key)
   if inCombat() then return P.FIGHT end
   if type(SetBinding) ~= "function" then
-    return "This game won't let addons set keys: set RP pie in Key Bindings, under Fantasy Force."
+    return "This game won't let addons set keys: set RP wheel in Key Bindings, under Fantasy Force."
   end
   local was = key and str(try(GetBindingAction, key)) or ""
   local took = rp.charDB().rpPieTook -- a key the default took from the game's own default: it goes back to that
@@ -177,12 +180,12 @@ function P.setKey(key)
   end
   if key then try(SetBinding, key, P.COMMAND) end
   try(SaveBindings, num(try(GetCurrentBindingSet), 1))
-  if not key then return "No pie key now." end
+  if not key then return "No wheel key now." end
   local text = P.keyText(key)
   if was ~= "" and was ~= P.COMMAND then
-    return text .. " was " .. actionName(was) .. ": it holds the pie now."
+    return text .. " was " .. actionName(was) .. ": it holds the wheel now."
   end
-  return text .. " holds the pie."
+  return text .. " holds the wheel."
 end
 
 -- The game's own default action on each key the pie's default may take. A key still doing that is the game's, not the
@@ -213,16 +216,16 @@ function P.applyDefault()
     P.drawSpots()
     if was ~= "" then
       c.rpPieTook = { key = pick, action = was }
-      print_("RP pie: " .. pick .. " opens the RP pie now (it was " .. actionName(was)
-        .. "). To use another key, /rp edit (Pie key), and " .. pick .. " goes back.")
+      print_("RP wheel: " .. pick .. " opens it now (it was " .. actionName(was)
+        .. "). To use another key, set Wheel key in /ff options, and " .. pick .. " goes back.")
     end
   else
-    print_("RP pie: T is already " .. actionName(tAct) .. " (and G is taken). Set one in /rp edit (Pie key).")
+    print_("RP wheel: T is already " .. actionName(tAct) .. " (and G is taken). Set a Wheel key in /ff options.")
   end
 end
 
 -- ------------------------------------------------------------- the key spots --
--- "Pie key [ Q ]", wherever one is made: the editor's, the voice wizard's last screen, the FF window's Options (each
+-- "Wheel key [ Q ]", wherever one is made: the editor's, the voice wizard's last screen, the FF window's Options (each
 -- parent its own: rp.pieKeySpot; a button with a look of its own: rp.pieKeyOn). Click one, press a key (with Shift,
 -- Ctrl or Alt if you like, or a mouse's middle or side button); Escape clears it; a click again stops waiting. Out of
 -- combat only. Every spot shows the key, wherever it changed (another spot, the game's Key Bindings, the login
@@ -232,7 +235,7 @@ local LONE = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = 
   RMETA = true, UNKNOWN = true }
 local MOUSE = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
 
-P.WAIT = "Press the key to hold the pie (Escape clears it)."
+P.WAIT = "Escape clears it." -- (the spot itself says "Press a key")
 P.spots, P.spotOf = {}, {} -- every spot made; each parent's own (rp.pieKeySpot's)
 
 local function withMods(key)
@@ -263,18 +266,18 @@ end
 -- b stops waiting for a key, if it was (its window left it: the game's OnHide does it too).
 function rp.pieKeyStop(b) P.listen(b, false) end
 
--- The editor's look, "Pie key [ Q ]" at x, y in parent, width across: parent's own spot (made once; the same after).
+-- The editor's look, "Wheel key [ Q ]" at x, y in parent, width across: parent's own spot (made once; the same after).
 -- status(line): where its lines go (the editor's status line unless given).
 function rp.pieKeySpot(parent, px, py, width, status)
   if not parent then return nil end
   if P.spotOf[parent] then return P.spotOf[parent] end
   local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
-  label:SetText("Pie key")
-  local b = ui.button(parent, px + 52, py, num(width, 156) - 52, "None", function() end)
+  label:SetText("Wheel key")
+  local b = ui.button(parent, px + rp.SPOT_LABEL, py, num(width, 156) - rp.SPOT_LABEL, "None", function() end)
   if not b then return nil end
   b.label = label
-  ui.tip(b, "Pie key", P.TIP)
+  ui.tip(b, "Wheel key", P.TIP)
   P.spotOf[parent] = b
   return P.attach(b, { status = status or function(line) rp.status(line) end })
 end

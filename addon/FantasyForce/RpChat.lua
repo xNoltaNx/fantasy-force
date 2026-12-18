@@ -201,8 +201,10 @@ function rp.setRest(sec)
   if p and p.rest then p.rest:SetText(R.restName(rp.restLength())) end
 end
 
--- The editor's spot for it: "Spell lines [ 5 min ]" at x, y in parent, width across, as the Pie key's. A click: the
+-- The editor's spot for it: "Spell lines [ 5 min ]" at x, y in parent, width across, as the Wheel key's. A click: the
 -- choices, the one kept in gold; a click on one keeps it.
+-- A spot's name before its button (Spell lines, Wheel key): this wide, so the editor's buttons line up.
+rp.SPOT_LABEL = 60
 rp.REST_TIP = "How often a spell's line goes with its cast (Conjure Water, a buff, a portal): every cast, or once in "
   .. "a while, the cast going quietly between. Each situation keeps its own; what only speaks always speaks. Ctrl held "
   .. "as you cast says it anyway."
@@ -212,7 +214,7 @@ function rp.restSpot(parent, px, py, width)
   local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
   label:SetText("Spell lines")
-  local b = ui.button(parent, px + 52, py, num(width, 156) - 52, R.restName(rp.restLength()),
+  local b = ui.button(parent, px + rp.SPOT_LABEL, py, num(width, 156) - rp.SPOT_LABEL, R.restName(rp.restLength()),
     function(self) rp.toggleRest(self) end)
   if not b then return nil end
   b.label = label
@@ -397,7 +399,7 @@ function rp.makeEditor()
   end, "Back to the lines the addon came with.")
   p.voiceButton = ui.button(f, 8, -88 - listH, 156, "Voice", function() rp.openWizard() end,
     "Your character's voice: the wizard finds it.")
-  -- the RP pie's key (RpPie.lua): click it, press a key
+  -- the RP wheel's key, Wheel key (RpPie.lua): click it, press a key
   p.pieKey = rp.pieKeySpot(f, 8, -114 - listH, 156)
   -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
   p.nested = rp.nestedSpot(f, 8, -142 - listH)
