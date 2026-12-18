@@ -227,7 +227,8 @@ function rp.pieKeySpot(parent, px, py, width)
   if not b then return nil end
   b.label = label
   ui.tip(b, "Pie key", P.TIP)
-  b:SetScript("OnKeyDown", function(_, key) pcall(P.keyDown, key) end)
+  -- no key script yet, and the keyboard off: P.listen sets both only while the spot waits for a key
+  try(b.EnableKeyboard, b, false)
   b:HookScript("OnMouseDown", function(_, button) pcall(P.mouseDown, button) end)
   b:HookScript("OnShow", function() pcall(P.drawSpot) end)
   P.spot = b
@@ -248,10 +249,16 @@ function P.toggleListen()
   P.listen(true)
 end
 
+-- The spot has a key script only while it waits for a key: in the game an OnKeyDown script turns a frame's keyboard on
+-- (EnableKeyboard), and a shown frame with it on takes every key, so with one always set the player's key bindings, and
+-- Enter to chat, did nothing while the editor was open.
+function P.spotKeyDown(_, key) pcall(P.keyDown, key) end
+
 function P.listen(on)
   local b = P.spot
   if not b then return end
   P.listening = on and true or false
+  b:SetScript("OnKeyDown", P.listening and P.spotKeyDown or nil)
   try(b.EnableKeyboard, b, P.listening)
   if P.listening then
     -- the key is the spot's, not a binding's or the game's Escape (out of combat only, as the game allows)

@@ -606,6 +606,50 @@ do
   check(#FakeGame.tainted(E) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(E), "; "))
 end
 
+-- ------------------------------------------------------------- the keyboard --
+-- The editor never holds the keyboard while it's up (the Director, 17 Dec: "my keybindings dont work when i have the
+-- character panel up", whose key spot had the same key script as the Pie key spot): in the game an OnKeyDown script
+-- turns a frame's keyboard on, and a shown frame with it on takes every key. With the editor open, no shown frame
+-- takes keys, and Enter and the pie's key reach their bindings; only the Pie key spot takes keys, and only while it
+-- waits for one.
+do
+  local E = mk("Kettle Keyfree")
+  local p = E.ns.rp
+  local function takers()
+    local out = {}
+    for _, f in ipairs(E.keyboardTakers()) do out[#out + 1] = tostring(f._name or f._kind) end
+    return table.concat(out, ", ")
+  end
+  E.env.SetBinding("Q", COMMAND)
+  E.env.SetBinding("ENTER", "OPENCHAT")
+  check(not p.openEditor(), "the editor opens")
+  local spot = p.edit.pieKey
+  check(shown(spot) and shown(p.edit.frame), "(the editor up, its Pie key spot shown)")
+  check(takers() == "", "the editor up: nothing takes the keyboard: " .. takers())
+  check(FakeGame.keyDown(E, "ENTER") == "OPENCHAT", "Enter reaches its binding (the chat box)")
+  FakeGame.keyUp(E, "ENTER")
+  mouse(E, CX, CY)
+  check(FakeGame.keyDown(E, "Q") == COMMAND and E.ns.rpWheel.shown(), "the pie's key opens the pie with the editor up")
+  tick(E, 0.3)
+  FakeGame.keyUp(E, "Q")
+  tick(E, 0.3)
+  -- the spot: only while it waits for a key, letting go once it has one, on a second click, or in a fight
+  press(E, spot)
+  local t = E.keyboardTakers()
+  check(#t == 1 and t[1] == spot and spot:IsKeyboardEnabled(), "waiting for a key: the spot alone takes keys")
+  FakeGame.keyDown(E, "G")
+  check(E.env.GetBindingKey(COMMAND) == "G", "the key pressed holds the pie: " .. tostring(E.env.GetBindingKey(COMMAND)))
+  check(takers() == "" and not spot:IsKeyboardEnabled(), "and the spot lets go: " .. takers())
+  press(E, spot)
+  press(E, spot)
+  check(takers() == "", "a second click: it lets go: " .. takers())
+  press(E, spot)
+  FakeGame.enterCombat(E)
+  check(takers() == "", "a fight starting: it lets go: " .. takers())
+  FakeGame.leaveCombat(E)
+  check(#E.blocked == 0, "nothing blocked: " .. table.concat(E.blocked, "; "))
+end
+
 -- ------------------------------------------------------------- no voice kept --
 -- Until a voice is kept, the key opens the voice wizard's welcome, as the RP button does; after Keep, the pie opens
 -- where the key was pressed, to click.
