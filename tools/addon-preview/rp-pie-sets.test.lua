@@ -268,6 +268,94 @@ do
   tick(Z, 0.4)
 end
 
+-- ---------------------------------------------------- the depth you're not at --
+-- The Director, 17 Dec (the sets Live, its frame 668): "more transparent on the depth you're not at". With the ring
+-- out, the pie behind it sits well back: its slices (all but Sets, the ring's middle) and its own middle fade to
+-- W.BACK_ALPHA and go grey, the ring in full; the pie's pick holds on Sets while the mouse is in the ring, so nothing
+-- behind grows or names itself. Back to the pie's middle: they come forward again, eased over W.BACK_T (as before).
+local function grey(t) return t._desaturation or (t._desaturated and 1 or 0) end
+do
+  check(W.BACK_ALPHA and W.BACK_ALPHA <= 0.15 and W.BACK_ALPHA >= 0.06,
+    "the pie behind sits well back, yet still there: " .. tostring(W.BACK_ALPHA))
+  check(W.BACK_T == 0.12, "the fade's timing as it was")
+  local b = flickToSets(Z)
+  tick(Z, 0.3)
+  local f = W.frame
+  local behind = {}
+  for _, o in ipairs(slices(Z)) do
+    if o ~= b then
+      behind[#behind + 1] = o
+      check(near(o:GetAlpha(), W.BACK_ALPHA, 0.005), o.sit.label .. " well back: " .. o:GetAlpha())
+      check(grey(o.icon) > 0.99, o.sit.label .. "'s picture greyed")
+      check(o.h == 0, o.sit.label .. " neither grows nor names itself")
+    end
+  end
+  check(near(b:GetAlpha(), 1, 0.005) and grey(b.icon) == 0, "Sets, the ring's middle, in full colour: where you came from")
+  for _, rb in ipairs(S.buttons) do
+    if rb.set then check(near(rb:GetAlpha(), 1, 0.005) and grey(rb.icon) == 0, rb.set.name .. ": the ring in full") end
+  end
+  check(f.hub:GetAlpha() <= W.BACK_ALPHA + 0.005, "the pie's middle goes back too: " .. f.hub:GetAlpha())
+  check(f.hubDisc:GetAlpha() <= W.BACK_ALPHA + 0.005, "and its dark disc")
+  -- round the ring, toward each set: the pie behind holds still, Sets still its pick
+  for _, name in ipairs({ "Raid", "Fire", "Frost" }) do
+    towardSet(Z, ringFor(Z, name), 90)
+    for _, o in ipairs(behind) do
+      check(not o.hover and o.h == 0, "toward " .. name .. ": " .. o.sit.label .. " behind stays quiet")
+      check(near(o:GetAlpha(), W.BACK_ALPHA, 0.005), "and well back")
+    end
+    check(b.hover, "Sets stays the pie's pick")
+  end
+  -- back to the pie's middle: forward again, eased, never in one frame
+  mouse(Z, CX + 2, CY + 1)
+  local o = behind[1]
+  local seen, last = {}, o:GetAlpha()
+  for _ = 1, 12 do
+    tick(Z, 1 / 60)
+    local a = o:GetAlpha()
+    check(a >= last - 1e-6, "coming forward, never back: " .. last .. " then " .. a)
+    check(a - last < 0.5, "eased, never a jump: " .. last .. " to " .. a)
+    seen[#seen + 1] = a
+    last = a
+  end
+  local between = false
+  for _, a in ipairs(seen) do if a > W.BACK_ALPHA + 0.05 and a < 0.95 then between = true end end
+  check(between, "on its way between: " .. table.concat(seen, ", "))
+  for _, s in ipairs(slices(Z)) do
+    check(near(s:GetAlpha(), 1, 0.005) and grey(s.icon) == 0, s.sit.label .. " in full again, its colour back")
+  end
+  check(f.hub:GetAlpha() > 0.99, "the pie's middle back")
+  -- the pie's pick follows the mouse again
+  local hello = sliceFor(Z, "hello")
+  local r = math.sqrt(hello.spot.x ^ 2 + hello.spot.y ^ 2)
+  mouse(Z, CX + hello.spot.x / r * 100, CY + hello.spot.y / r * 100)
+  tick(Z, 0.1)
+  check(hello.hover and not b.hover, "toward Hello: it's the pick again")
+  mouse(Z, CX, CY)
+  tick(Z, 0.1)
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.4)
+  -- out again and let go over the ring's middle: the pie folds away from where it sat, nothing pops forward first
+  flickToSets(Z)
+  tick(Z, 0.3)
+  local rx, ry = S.ringCentre()
+  mouse(Z, rx, ry)
+  tick(Z, 1 / 60)
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 1 / 60)
+  for _, s in ipairs(behind) do
+    check(s:GetAlpha() <= W.BACK_ALPHA + 0.05, s.sit.label .. " folds away from behind, no flash forward: " .. s:GetAlpha())
+  end
+  tick(Z, 0.4)
+  check(not W.shown(), "closed")
+  -- opened again: in full from the start
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  tick(Z, 0.3)
+  for _, s in ipairs(slices(Z)) do check(near(s:GetAlpha(), 1, 0.005) and grey(s.icon) == 0, s.sit.label .. " in full, opened again") end
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.4)
+end
+
 -- ---------------------------------------------------------------- in a fight --
 -- Nothing of ours may change in a fight, but the game's own restricted snippets may: the same flick, the same set.
 do
@@ -406,6 +494,115 @@ do
   check(asked[#asked] == 9 and #Z.chat == chat, "Frost has no talents tied: nothing to say")
   ff.setTalents, ff.applySetTalents = nil, nil
   tick(Z, 0.4)
+end
+
+-- ---------------------------------------------------- a look tied to a set --
+-- The Director, 17 Dec: "let's have transmog as an option for equip sets too ... so we'd have talents, gear, mogs tied
+-- to a set." The character page ties a saved outfit to a set (ns.ff.setLook) and puts it on (ns.ff.applySetLook, the
+-- game's own C_TransmogOutfitInfo.ChangeToOutfit): a set from the pie puts its look on too, after its talents, and the
+-- page's line says what the game makes of it (in a fight: once it's over).
+do
+  local ff = Z.ns.ff
+  local talents, looks = {}, {}
+  ff.setTalents = function(id) return id == 7 and { group = 2, label = "Fire 0/51/0" } or nil end
+  ff.applySetTalents = function(id) talents[#talents + 1] = id end
+  ff.setLook = function(id)
+    if id == 7 or id == 9 then return { outfit = id * 10, name = id == 7 and "Sunfire" or "Rime", label = "look" } end
+  end
+  ff.applySetLook = function(id)
+    looks[#looks + 1] = id
+    if Z.combat and (id == 7 or id == 9) then return (id == 7 and "Sunfire" or "Rime") .. " look once the fight's over." end
+  end
+  flickToSets(Z)
+  local fire, frost, raid = ringFor(Z, "Fire"), ringFor(Z, "Frost"), ringFor(Z, "Raid")
+  check(fire.label:GetText() == "Fire + talents, look", "with this set, under its name: " .. tostring(fire.label:GetText()))
+  check(frost.label:GetText() == "Frost + look", "a look alone: " .. tostring(frost.label:GetText()))
+  check(raid.label:GetText() == "Raid", "neither: its name alone: " .. tostring(raid.label:GetText()))
+  towardSet(Z, fire, 70)
+  FakeGame.keyUp(Z, "T")
+  check(talents[#talents] == 7 and looks[#looks] == 7, "Fire's talents and its look go with it")
+  tick(Z, 0.4)
+  -- Raid: nothing tied, nothing asked of it but the gear
+  flickToSets(Z)
+  towardSet(Z, ringFor(Z, "Raid"), 70)
+  FakeGame.keyUp(Z, "T")
+  check(looks[#looks] == 4, "the page is asked for any set's look (it knows Raid has none)")
+  tick(Z, 0.4)
+  -- in a fight: the look waits, and says so in the same line as the rest
+  dress(Z)
+  FakeGame.enterCombat(Z)
+  local chat = #Z.chat
+  flickToSets(Z)
+  towardSet(Z, ringFor(Z, "Frost"), 70)
+  FakeGame.keyUp(Z, "T")
+  check(looks[#looks] == 9 and printed(Z, "Rime look once the fight's over.", chat), "in a fight: its look after, said")
+  check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
+  tick(Z, 0.4)
+  FakeGame.leaveCombat(Z)
+  run(1)
+  -- a click in the ring (the pie open to click): the look with it
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.4)
+  FakeGame.click(Z, setsSlice(Z), "LeftButton")
+  tick(Z, 0.4)
+  FakeGame.click(Z, ringFor(Z, "Fire"), "LeftButton")
+  check(looks[#looks] == 7, "a click on Fire: its look too")
+  tick(Z, 0.4)
+  ff.setTalents, ff.applySetTalents, ff.setLook, ff.applySetLook = nil, nil, nil, nil
+end
+
+-- ------------------------------------------------ the game's set id 0, a spaced name --
+-- The Director's own client (17 Dec): their first set has id 0 ("FishFry Normal", 134400, 0, false, 15, 12, 2, 1, 4,
+-- C_EquipmentSet.GetEquipmentSetInfo's own order). An id of 0 is a set like any other, and a name with a space goes
+-- whole to /equipset.
+do
+  local K = mk("Kettle Fishfry", { items = ITEMS, equipped = wearing(), bags = pack(),
+    sets = { { id = 0, name = "FishFry Normal", icon = 134400, items = { [16] = 5001 } },
+      { id = 1, name = "Raid", icon = 132644, items = { [5] = 2001, [16] = 2002 } } } })
+  K.opts.bags[0][5] = { id = 5001, count = 1 }
+  local KS = K.ns.rpPieSets
+  local asked = {}
+  K.ns.ff.applySetTalents = function(id) asked[#asked + 1] = "talents " .. tostring(id) end
+  K.ns.ff.applySetLook = function(id) asked[#asked + 1] = "look " .. tostring(id) end
+  flickToSets(K)
+  check(KS.isOpen(), "two sets: the ring")
+  local fish = ringFor(K, "FishFry Normal")
+  check(fish.set.id == 0, "set 0 in the ring")
+  towardSet(K, fish, 70)
+  FakeGame.keyUp(K, "T")
+  check(K.equipsets and K.equipsets[1] == "FishFry Normal", "the whole name to /equipset: " .. tostring(K.equipsets and K.equipsets[1]))
+  check(uses(K)[1] == 0, "set 0 goes on: " .. table.concat(uses(K), ","))
+  check(K.env.GetInventoryItemID("player", 16) == 5001, "its pole in hand")
+  check(table.concat(asked, ",") == "talents 0,look 0", "its talents and look asked for by id 0: " .. table.concat(asked, ","))
+  tick(K, 0.4)
+  -- in a fight, by the game's own snippets: the same
+  FakeGame.enterCombat(K)
+  flickToSets(K)
+  towardSet(K, ringFor(K, "FishFry Normal"), 70)
+  FakeGame.keyUp(K, "T")
+  check(K.equipsets[2] == "FishFry Normal", "in a fight too")
+  check(#K.blocked == 0, "nothing blocked: " .. table.concat(K.blocked, "; "))
+  tick(K, 0.4)
+  FakeGame.leaveCombat(K)
+  run(1)
+  -- one set, id 0: the slice is that set
+  local O = mk("Kettle Onefry", { items = ITEMS, equipped = wearing(),
+    sets = { { id = 0, name = "FishFry Normal", icon = 134400, items = { [16] = 5001 } } } })
+  mouse(O, CX, CY)
+  FakeGame.keyDown(O, "T")
+  tick(O, 0.3)
+  local b = setsSlice(O)
+  check(b and b.sit.label == "FishFry Normal", "one set, id 0: the slice is that set")
+  local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+  mouse(O, CX + b.spot.x * 0.5, CY + b.spot.y * 0.5)
+  tick(O, 1 / 60)
+  mouse(O, CX + b.spot.x * (r + 10) / r, CY + b.spot.y * (r + 10) / r)
+  tick(O, 0.1)
+  FakeGame.keyUp(O, "T")
+  check(O.equipsets and O.equipsets[1] == "FishFry Normal" and uses(O)[1] == 0, "flick to it: set 0 goes on")
+  tick(O, 0.4)
 end
 
 -- ---------------------------------------------------- the sets change --

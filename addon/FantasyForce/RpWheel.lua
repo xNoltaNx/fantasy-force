@@ -143,6 +143,17 @@ end
 wheel.DEAD, wheel.TIE, wheel.DOT = 20, 0.15, 12
 -- How dark the disc under the pie's middle ring is, open.
 wheel.HUB_DARK = 0.6
+-- The pie set back behind a ring opened from one of its slices (the pie's Sets, RpPieSets.lua), as a marking menu's
+-- depths (the Director, 17 Dec: "more transparent on the depth you're not at"): its slices but that one, and its own
+-- middle, fade to BACK_ALPHA and go grey, over BACK_T; the slice the ring opened from stays in front, where you came
+-- from.
+wheel.BACK_ALPHA, wheel.BACK_T = 0.1, 0.12
+wheel.back, wheel.backTo, wheel.front = 0, 0, nil
+
+-- Sends the pie back behind a ring round slice b; nil brings it forward again. Eased each frame (wheel.step).
+function wheel.sendBack(b)
+  if b then wheel.backTo, wheel.front = 1, b else wheel.backTo = 0 end
+end
 
 -- Which slice the direction (dx, dy) from the middle picks, as Maya's marking menus: by its angle alone, however far
 -- out the mouse goes; nil inside the dead zone. spots: the slices' offsets, in order. Its index, or nil.
@@ -245,6 +256,12 @@ local function sizeRound(b, s, g)
   b.icon:SetSize(inner * b.frac, inner * b.frac)
   b.glow:SetSize(s * 1.7, s * 1.7)
   b.glow:SetAlpha((g or 0) * 0.6)
+end
+
+-- A picture greyed by g (0: its colour, 1: grey), eased where the client can (SetDesaturation, as Forever's own
+-- transmog frame uses), else at half way.
+local function greyed(tex, g)
+  if tex.SetDesaturation then try(tex.SetDesaturation, tex, g) else try(tex.SetDesaturated, tex, g >= 0.5) end
 end
 
 -- Shared with the fly-out (RpActions.lua): one look for every round button.
@@ -484,7 +501,7 @@ function wheel.refresh()
   for i, s in ipairs(list) do
     local b = wheel.slice(i)
     if not b then break end
-    b.sit, b.spot, b.drawnP, b.fade = s, spots[i], nil, 1 -- a new place: drawn again
+    b.sit, b.spot, b.drawnP, b.fade, b.grey = s, spots[i], nil, 1, 0 -- a new place: drawn again
     -- a picture this client lacks: the question mark, never an empty ring
     if b.icon:SetTexture(s.texture or R.iconOf(s)) == false then b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
     b.label:SetText(s.label)
@@ -519,6 +536,7 @@ function wheel.open(at, held)
     return
   end
   wheel.at, wheel.held, wheel.aimed, wheel.strayed = at, (at and held) and true or false, nil, false
+  wheel.back, wheel.backTo, wheel.front = 0, 0, nil
   wheel.refresh()
   local n = #wheel.list
   for i = 1, n do
@@ -543,7 +561,7 @@ function wheel.open(at, held)
     if at then t:Show() else t:Hide() end
   end
   f.aimDot:Hide()
-  f.shade, f.dotAt = nil, nil
+  f.shade, f.dotAt, f.hubFade = nil, nil, nil
   hideTooltip()
   f:Show()
   if wheel.escape then wheel.escape:Show() end
@@ -590,7 +608,12 @@ function wheel.draw(b)
   b:ClearAllPoints()
   b:SetPoint("CENTER", wheel.frame, "CENTER", b.spot.x * d, b.spot.y * d)
   sizeRound(b, s, b.h)
-  b:SetAlpha(outCubic(clamp01(p * 1.6)) * (b.fade or 1)) -- fade: behind the pie's sets ring
+  b:SetAlpha(outCubic(clamp01(p * 1.6)) * (b.fade or 1)) -- fade, grey: set back behind a ring (wheel.sendBack)
+  local g = b.grey or 0
+  if b.drawnGrey ~= g then
+    b.drawnGrey = g
+    greyed(b.icon, g)
+  end
   b.label:SetAlpha(b.h)
   b.plate:SetAlpha(b.h * 0.65)
   -- it takes the mouse once nearly in place, so one sweeping out under a resting mouse doesn't flash its tooltip; none
@@ -608,10 +631,22 @@ function wheel.step(elapsed)
   if not f then return end
   local dt = min(num(elapsed, 0), 0.05) -- a long frame (a loading screen) doesn't jump the animation
   local open = wheel.isOpen
-  if open and wheel.held then wheel.aim() end -- the pie's key held: the slice the mouse is toward
+  -- the pie's key held: the slice the mouse is toward; none changes while a ring is out in front (its pick is the ring's)
+  if open and wheel.held and wheel.backTo == 0 then wheel.aim() end
+  -- how far back the pie sits behind a ring (wheel.sendBack), eased; the slice it opened from stays in front
+  if wheel.back ~= wheel.backTo then
+    local s = dt / wheel.BACK_T
+    wheel.back = wheel.back < wheel.backTo and min(wheel.backTo, wheel.back + s) or max(wheel.backTo, wheel.back - s)
+    if wheel.back == 0 then wheel.front = nil end
+  end
+  local back = smooth(wheel.back)
+  local fadeBack = 1 - (1 - wheel.BACK_ALPHA) * back
   local moving, sum, n = false, 0, 0
   for i = 1, #wheel.list do
     local b = wheel.slices[i]
+    local fade, grey = 1, 0
+    if b ~= wheel.front then fade, grey = fadeBack, back end
+    if fade ~= b.fade or grey ~= b.grey then b.fade, b.grey, b.drawnP = fade, grey, nil end
     local t = dt
     if b.delay > 0 then -- still waiting its turn; what's left of the frame after it moves it
       b.delay = b.delay - dt
@@ -629,13 +664,15 @@ function wheel.step(elapsed)
     end
     sum, n = sum + b.p, n + 1
   end
-  -- the dark backing (and the pie's middle mark) as far in as the buttons are out
+  -- the dark backing (and the pie's middle mark) as far in as the buttons are out; the middle and its glint go back
+  -- with the pie behind a ring, the backing stays (the ring stands on it)
   local shade = n > 0 and sum / n or 0
-  if shade ~= f.shade then
-    f.shade = shade
+  if shade ~= f.shade or fadeBack ~= f.hubFade then
+    f.shade, f.hubFade = shade, fadeBack
     f.backing:SetAlpha(shade * wheel.BACKING)
-    f.hub:SetAlpha(shade)
-    f.hubDisc:SetAlpha(shade * wheel.HUB_DARK)
+    f.hub:SetAlpha(shade * fadeBack)
+    f.hubDisc:SetAlpha(shade * fadeBack * wheel.HUB_DARK)
+    f.aimDot:SetAlpha(fadeBack)
   end
   -- the fly-out's buttons and the secure buttons over the slices (RpActions.lua) follow, and the pie's sets ring
   pcall(rp.wheelStep, dt)

@@ -17,8 +17,9 @@
 -- the pie's slices move round: out of combat our code lays the gate where Sets really is; in a fight the snippet
 -- knows only the pie's usual shape, so there the ring opens only away from the edge.
 --
--- Talents tied to a set (the character page's, ns.ff.setTalents) switch with it through ns.ff.applySetTalents, when
--- the page is there; its line says what the game makes of it (a short cast, or once the fight's over).
+-- Talents and a look tied to a set (the character page's, ns.ff.setTalents and ns.ff.setLook) go on with it through
+-- ns.ff.applySetTalents and ns.ff.applySetLook, when the page is there; its line says what the game makes of it (a
+-- short cast, or once the fight's over).
 -- Nothing of the game's is written to: our own frames, our own attributes, the game's own calls.
 
 local _, ns = ...
@@ -33,8 +34,8 @@ local TAU = 2 * pi
 
 -- DEAD: the ring's middle, where nothing is picked. RING: the ring's radius (more room for many sets). STEP: the most
 -- angle between two sets, so a few sit outward from the pie, not back across it. GATE: the strip's frames, how many
--- and how far apart, out from Sets. FADE: how far the pie behind the ring fades, over FADE_T seconds.
-local S = { DEAD = 16, RING = 64, STEP = 72 * pi / 180, GATES = 7, GATE_STEP = 22, FADE = 0.25, FADE_T = 0.12,
+-- and how far apart, out from Sets. (The pie behind the ring sits back as the wheel does it: wheel.sendBack.)
+local S = { DEAD = 16, RING = 64, STEP = 72 * pi / 180, GATES = 7, GATE_STEP = 22,
   BUTTON = "ffset", ICON = "Interface\\Icons\\INV_Chest_Cloth_17" }
 ns.rpPieSets = S
 S.buttons = {} -- the ring's round buttons, made once
@@ -61,13 +62,17 @@ function S.list()
   return out
 end
 
--- A set's talents, as the character page ties them: its short name ("Fire 0/51/0"), or nil.
-function S.talentsOf(id)
-  local get = ff.setTalents
-  if type(get) ~= "function" then return nil end
-  local ok, t = pcall(get, id)
-  if not ok or not t then return nil end
-  return type(t) == "table" and (t.label or "talents") or tostring(t)
+-- What goes on with a set, as the character page ties them (ns.ff.setTalents, ns.ff.setLook): { "talents", "look" },
+-- either, or none.
+function S.withSet(id)
+  local out = {}
+  for _, w in ipairs({ { ff.setTalents, "talents" }, { ff.setLook, "look" } }) do
+    if type(w[1]) == "function" then
+      local ok, t = pcall(w[1], id)
+      if ok and t then out[#out + 1] = w[2] end
+    end
+  end
+  return out
 end
 
 -- The pie's Sets slice: none without sets; one set: that set, by its name and picture.
@@ -370,18 +375,20 @@ function S.released()
   if set then S.wentOn(set, true) end
 end
 
--- After a set was put on: in a fight, the armour the game kept off goes on once it's over; its tied talents switch.
--- Says only what needs saying, in one line.
+-- After a set was put on: in a fight, the armour the game kept off goes on once it's over; its tied talents switch,
+-- and its look goes on (the character page's, which knows what the game allows when). Says only what needs saying,
+-- in one line.
 function S.wentOn(set, byKey)
   local said = {}
   if inCombat() and byKey then
     S.pendingSet = set
     if S.armourLeft(set.id) then said[#said + 1] = set.name .. ": the rest once the fight's over." end
   end
-  local apply = ff.applySetTalents
-  if type(apply) == "function" then
-    local ok, line = pcall(apply, set.id)
-    if ok and type(line) == "string" and line ~= "" then said[#said + 1] = line end
+  for _, apply in ipairs({ ff.applySetTalents, ff.applySetLook }) do
+    if type(apply) == "function" then
+      local ok, line = pcall(apply, set.id)
+      if ok and type(line) == "string" and line ~= "" then said[#said + 1] = line end
+    end
   end
   if #said > 0 then print_(table.concat(said, " ")) end
 end
@@ -502,8 +509,8 @@ function S.open(mode)
     rb.from = { x = ox, y = oy }
     rb.spot = { x = ox + sin(angles[j]) * r, y = oy + cos(angles[j]) * r }
     rb.icon:SetTexture(set.icon or S.ICON)
-    local t = S.talentsOf(set.id)
-    rb.label:SetText(set.name .. (t and " + talents" or ""))
+    local with = S.withSet(set.id)
+    rb.label:SetText(set.name .. (#with > 0 and (" + " .. table.concat(with, ", ")) or ""))
     rb.label:ClearAllPoints()
     if sin(angles[j]) >= 0 then rb.label:SetPoint("LEFT", rb, "RIGHT", 8, 0) else rb.label:SetPoint("RIGHT", rb, "LEFT", -8, 0) end
     rb.p, rb.h, rb.hover = 0, 0, false
@@ -562,21 +569,9 @@ function S.step(dt)
       S.draw(rb)
     end
   end
-  -- the pie behind the ring fades (Sets itself stays: the ring's middle)
-  local sb = S.sliceButton()
-  local goal = open and S.FADE or 1
-  for i = 1, #(wheel.list or {}) do
-    local b = wheel.slices[i]
-    local target = (b == sb) and 1 or goal
-    local f = b.fade or 1
-    if f ~= target then
-      local stepF = dt / S.FADE_T * (1 - S.FADE)
-      if f < target then f = min(target, f + stepF) else f = max(target, f - stepF) end
-      if dt <= 0 then f = target end
-      b.fade = f
-      b.drawnP = nil -- drawn again at its new fade
-    end
-  end
+  -- the pie behind the ring sits back (Sets in front: the ring's middle, where you came from); closing, it folds away
+  -- from where it sat
+  if wheel.isOpen then wheel.sendBack(open and S.sliceButton() or nil) end
 end
 
 function S.draw(rb)

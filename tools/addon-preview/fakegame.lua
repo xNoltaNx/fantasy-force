@@ -267,7 +267,9 @@ function FakeGame.newClient(o)
   function Frame.SetGradient(f, orientation, from, to)
     f._gradient = { orientation, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a }
   end
-  function Frame.SetDesaturated(f, on) f._desaturated = on and true or false end
+  function Frame.SetDesaturated(f, on) f._desaturated, f._desaturation = on and true or false, nil end
+  -- how grey, 0..1 (the modern client's, eased; Forever's own transmog frame uses it)
+  function Frame.SetDesaturation(f, d) f._desaturation, f._desaturated = d, (tonumber(d) or 0) > 0 end
   function Frame.SetBlendMode(f, mode) f._blend = mode end
   function Frame.SetDrawLayer(f, layer, sub) f._layer, f._sublevel = layer, sub or 0 end
   function Frame.SetAlpha(f, a) f._alpha = a end
