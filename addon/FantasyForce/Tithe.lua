@@ -609,24 +609,16 @@ function T.tooltip(tt, item)
   tt:Show()
 end
 
+-- The lines go on the game's item tooltips through its TooltipDataProcessor post-call; a client without it shows
+-- none (nothing of the game's is hooked for them).
 function T.hookTooltips()
   local P = TooltipDataProcessor
   local itemType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item
-  if P and type(P.AddTooltipPostCall) == "function" and itemType ~= nil then
-    local ok = pcall(P.AddTooltipPostCall, itemType, function(tt, data)
-      if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
-      pcall(T.tooltip, tt, type(data) == "table" and data.id or nil)
-    end)
-    if ok then return end
-  end
-  for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
-    if type(tt) == "table" and tt.HookScript then
-      pcall(tt.HookScript, tt, "OnTooltipSetItem", function(self)
-        local _, link = try(self.GetItem, self)
-        pcall(T.tooltip, self, link and tonumber(str(link):match("item:(%d+)")))
-      end)
-    end
-  end
+  if not (P and type(P.AddTooltipPostCall) == "function" and itemType ~= nil) then return end
+  pcall(P.AddTooltipPostCall, itemType, function(tt, data)
+    if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+    pcall(T.tooltip, tt, type(data) == "table" and data.id or nil)
+  end)
 end
 
 -- ------------------------------------------------------------------ mail --
@@ -635,7 +627,7 @@ end
 -- Send all sends every row, each once the game says the one before went. What you've sent counts as on its way
 -- (on this account) until the ask's count shows it arrived, or for a day, so it isn't sent twice.
 
-T.SENT_FOR, T.MAIL_W, T.SLOT, T.PER_LINE = 86400, 262, 28, 7
+T.SENT_FOR, T.MAIL_W, T.SLOT, T.PER_LINE = 86400, 300, 32, 7
 T.skips = {} -- [name|item] = true: clicked off in Tithes to send, for this mailbox visit
 
 function T.mailOpen()
@@ -649,8 +641,21 @@ local function containerApi()
     C.SplitContainerItem or SplitContainerItem
 end
 
--- What this character carries now, read from the bags themselves: [item] = { count, slots = { { bag, slot, count } } }.
--- A slot locked mid-move is left out.
+-- Whether what's in a bag slot can go in the mail, as the game says: not soulbound (info: the slot's
+-- GetContainerItemInfo table, where this client gives one), not a quest item. False and why when it can't.
+function T.mailable(bag, slot, item, info)
+  if type(info) == "table" and info.isBound then return false, "it's soulbound" end
+  local C = type(C_Container) == "table" and C_Container or {}
+  -- a table now; older clients: isQuestItem, questId, isActive
+  local q = try(C.GetContainerItemQuestInfo or GetContainerItemQuestInfo, bag, slot)
+  if (type(q) == "table" and q.isQuestItem) or (type(q) ~= "table" and q) then return false, "it's a quest item" end
+  local _, _, _, _, _, classID = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, item)
+  if tonumber(classID) == 12 then return false, "it's a quest item" end -- the game's Quest items
+  return true
+end
+
+-- What this character carries now that can go in the mail, read from the bags themselves: [item] = { count, slots =
+-- { { bag, slot, count } } }. A slot locked mid-move is left out, and so is anything soulbound or a quest item.
 function T.liveBags()
   local getSlots, getInfo, getId = containerApi()
   local out = {}
@@ -664,7 +669,7 @@ function T.liveBags()
         count, locked = floor(num(b, 1)), c -- older clients: icon, count, locked...
       end
       if a ~= nil and not item then item = tonumber(try(getId, bag, slot)) end
-      if item and not locked then
+      if item and not locked and T.mailable(bag, slot, item, a) then
         local e = out[item] or { count = 0, slots = {} }
         out[item] = e
         e.count = e.count + count
@@ -723,8 +728,10 @@ function T.bankAlt()
 end
 
 -- Why someone gets an item, as the mail and the tooltip say it ("your Alchemy ask", "for Major Healing Potion,
--- raid supplies"; kind "use": a crafter who uses it, unasked).
+-- raid supplies"; kind "use": a crafter who uses it, unasked; "gear": gear their class wears or wields).
 function T.whyText(e)
+  if e.kind == "gift" then return "a gift" end
+  if e.kind == "gear" then return e.weapon and "for you to use" or "for you to wear" end
   if e.kind == "ask" and e.ask and e.ask.bank then return "your ask of the guild bank" end
   if e.kind == "ask" then return e.prof and ("your " .. e.prof .. " ask") or "your ask" end
   if e.kind == "use" then return e.prof and ("for your " .. e.prof) or "a gift" end
@@ -759,11 +766,13 @@ function T.outbox(bags)
     for _, o in ipairs(r.items) do
       if o.item == item and o.kind == e.kind then
         o.n = skip and math.min(o.n + n, left[item]) or o.n + n
+        o.want = o.want + want
         if o.goal ~= e.goal then o.goal = nil end
         return
       end
     end
-    e.n, e.skip = n, skip
+    -- n: what goes from these bags; want: how many they still want (math.huge for an ask of any number)
+    e.n, e.skip, e.want = n, skip, want
     r.items[#r.items + 1] = e
   end
   local bankAlt = T.bankAlt()
@@ -818,9 +827,74 @@ function T.sendable(r)
   return out
 end
 
+-- The note a mail carries: in your RP voice when the RP lines can write one (RpLines.mailNote: once you've kept a
+-- voice: a letter with a greeting, a farewell and your name), else the plain note, the plainest letter (T.plainLetter).
+-- { subject, body, pick (the RP line's, to make the same one again), rp (true for an RP note) }. why: the picker's few
+-- words for who it's to; pick: an RP line shown before (the picker's), made again with what really goes.
+function T.note(name, put, why, pick)
+  local R = ns.RpLines
+  if type(R) == "table" and type(R.mailNote) == "function" then
+    local ok, subject, body, picked = pcall(R.mailNote, T.noteFor(name, put, why, pick))
+    if ok and type(subject) == "string" and subject ~= "" and type(body) == "string" and body ~= "" then
+      return { subject = subject, body = body, pick = picked, rp = true }
+    end
+  end
+  local lines = {}
+  for _, e in ipairs(put) do lines[#lines + 1] = e.n .. " " .. T.name(e.item) .. ": " .. T.whyText(e) end
+  return { subject = "Tithe: " .. T.name(put[1].item) .. (#put > 1 and (" and " .. (#put - 1) .. " more") or ""),
+    body = T.plainLetter(name, lines) }
+end
+
+T.MAIL_BODY = 500 -- the letters Send Mail's Body box takes
+
+-- The plain note as the plainest letter, laid out as the game's open mail shows it (each \n a line, \n\n a blank
+-- one): their first name ("Mira,"), a blank line, a line per item, a blank line, your character's name (the game's).
+-- Inside the Body box's 500 letters: as many item lines as fit, then how many more.
+function T.plainLetter(name, lines)
+  local first = str(name):gsub("%-.*$", ""):match("^%S+") or str(name)
+  local me = str(try(UnitName, "player"))
+  if me == "" then me = readName() end
+  local function make(n)
+    local body = {}
+    for i = 1, n do body[i] = lines[i] end
+    if n < #lines then body[#body + 1] = "and " .. (#lines - n) .. " more" end
+    return first .. ",\n\n" .. table.concat(body, "\n") .. "\n\n" .. me
+  end
+  local n = #lines
+  local letter = make(n)
+  while #letter > T.MAIL_BODY and n > 1 do
+    n = n - 1
+    letter = make(n)
+  end
+  return letter
+end
+
+-- The note for a mail (T.note's), put in Send Mail's own To, Subject and Body boxes through their own SetText.
+function T.showNote(name, put, why, pick)
+  local note = T.note(name, put, why, pick)
+  try(SendMailNameEditBox.SetText, SendMailNameEditBox, name)
+  if type(SendMailSubjectEditBox) == "table" then try(SendMailSubjectEditBox.SetText, SendMailSubjectEditBox, note.subject) end
+  if type(SendMailBodyEditBox) == "table" then try(SendMailBodyEditBox.SetText, SendMailBodyEditBox, note.body) end
+  return note
+end
+
+-- What a mail is, as RpLines.mailNote asks: kind "ask" (theirs, answered), "bank" (for the guild: an ask of the guild
+-- bank, raid supplies) or "gift"; its first item (by name) and how many, how many others go with it; who to, why
+-- (the picker's words, else the plain note's), their craft, class and race (where the guild's data has them).
+function T.noteFor(name, put, why, pick)
+  local e = put[1]
+  local kind = "gift"
+  if e.kind == "ask" then kind = (e.ask and e.ask.bank) and "bank" or "ask"
+  elseif e.kind == "reagent" or e.kind == "stock" then kind = "bank" end
+  local c = (x.guildView.people())[name]
+  return { kind = kind, item = T.name(e.item), count = e.n, more = #put - 1, to = name, why = why or T.whyText(e),
+    prof = e.prof, toClass = c and str(c.class) ~= "" and c.class or nil, toRace = c and c.race or nil, pick = pick }
+end
+
 -- Sends name a mail with items ({ { item, n, kind... } }) from your bags: exact counts, as many as fit (the game's
 -- 12 attachments; the rest wait for the next). Calls done(ok, why, capped) once the game says it went, or didn't.
-function T.send(name, items, done, tries)
+-- note: { why, pick } from the picker (T.note's), for the RP line it showed.
+function T.send(name, items, done, tries, note)
   done = done or function() end
   local function fail(why) done(false, why) return false end
   if not T.mailOpen() then return fail("open a mailbox first.") end
@@ -851,7 +925,7 @@ function T.send(name, items, done, tries)
     T.sending = { waiting = true }
     after(0.5, function()
       T.sending = nil
-      T.send(name, items, done, num(tries, 0) + 1)
+      T.send(name, items, done, num(tries, 0) + 1, note)
     end)
     return true
   end
@@ -880,7 +954,9 @@ function T.send(name, items, done, tries)
     if got > 0 then put[#put + 1] = { item = e.item, n = got, kind = e.kind, prof = e.prof, goal = e.goal, ask = e.ask } end
   end
   if #put == 0 then return fail("none of it is in your bags now.") end
-  local p = { name = name, put = put, done = done, capped = capped }
+  -- the note shows in Send Mail's boxes as soon as the items are in; the same line goes (its pick), made again then
+  local shown = T.showNote(name, put, note and note.why, note and note.pick)
+  local p = { name = name, put = put, done = done, capped = capped, why = note and note.why, pick = shown.pick }
   T.sending = p
   -- the game takes a moment to put the items in
   after(0.3, function()
@@ -935,15 +1011,10 @@ function T.sendNow(p)
   try(SetSendMailCOD, 0)
   local price, money = tonumber(try(GetSendMailPrice)), tonumber(try(GetMoney))
   if price and money and money < price then return "not enough money for the postage." end
-  local lines = {}
-  for _, e in ipairs(put) do lines[#lines + 1] = e.n .. " " .. T.name(e.item) .. ": " .. T.whyText(e) end
-  lines[#lines + 1] = "From " .. readName() .. ", by Fantasy Force's Tithe."
-  local subject = "Tithe: " .. T.name(put[1].item) .. (#put > 1 and (" and " .. (#put - 1) .. " more") or "")
-  try(SendMailNameEditBox.SetText, SendMailNameEditBox, p.name)
-  if type(SendMailSubjectEditBox) == "table" then try(SendMailSubjectEditBox.SetText, SendMailSubjectEditBox, subject) end
+  local note = T.showNote(p.name, put, p.why, p.pick)
   for _, e in ipairs(put) do T.noteSent(p.name, e.item, e.n, e.ask) end
   p.noted = true
-  local ok = pcall(SendMail, p.name, subject, table.concat(lines, "\n"))
+  local ok = pcall(SendMail, p.name, note.subject, note.body)
   if not ok then
     T.unnoteSent(p)
     return "the game wouldn't send it."
@@ -1034,32 +1105,261 @@ function T.bankWanted()
   return n
 end
 
+-- ---------------------------------------------------------- who could use it --
+-- Who might want an item you carry, best first, each with a few words of why, from what the addon already knows
+-- (never asking you): who asked for it (then the raid supplies it goes to), then the guild's crafters whose
+-- profession uses it, then for gear whoever's class wears that armour or uses that weapon at their level. Within
+-- each, online before offline; anyone not seen for a month is left out (unless they asked); never you or your own
+-- characters. Tithes to send and Alt-click pick from the same list (the picker, below).
+
+T.PROF_PERSON = { Alchemy = "Alchemist", Blacksmithing = "Blacksmith", Enchanting = "Enchanter", Engineering = "Engineer",
+  Leatherworking = "Leatherworker", Tailoring = "Tailor", Cooking = "Cook", ["First Aid"] = "First aider",
+  Jewelcrafting = "Jeweler", Inscription = "Scribe", Mining = "Miner", Fishing = "Fisher" }
+T.STALE_DAYS = 30
+
+-- Who wants an item you carry, as Tithes to send has it (rows: T.outbox()'s, else worked out now):
+-- { { name, e (its entry), n } }, asks first.
+function T.wanting(item, rows)
+  local out, seen = {}, {}
+  for _, r in ipairs(rows or T.outbox()) do
+    for _, e in ipairs(r.items) do
+      if e.item == item and not e.skip and e.n > 0 and not seen[r.name] then
+        seen[r.name] = true
+        out[#out + 1] = { name = r.name, e = e, n = e.n }
+      end
+    end
+  end
+  return out
+end
+
+-- What the ranking reads once for many items: the guild (x.guildView.people()), your characters and Tithes to send's
+-- rows.
+function T.rankContext(rows)
+  return { people = (x.guildView.people()), chars = initDB().characters, me = readName(), rows = rows or T.outbox() }
+end
+
+-- "asked 20", "asked" (any number), "bank ask" or "raid supplies": why someone in Tithes to send wants it.
+function T.wantWords(e, n)
+  if e.kind == "ask" and e.ask and e.ask.bank then return "bank ask" end
+  if e.kind == "ask" then
+    local want = num(e.want, n)
+    return want < math.huge and ("asked " .. want) or "asked"
+  end
+  return "raid supplies"
+end
+
+-- The list: { { name, class, level, online, seen (days since, when offline and known), tier (1 wanted, 2 crafter,
+-- 3 gear), why, e (tier 1: the entry Tithes to send has), n (tier 1: how many they still want), entry (what a mail
+-- to them says it's for: T.whyText's) } }.
+function T.rankFor(item, ctx)
+  ctx = ctx or T.rankContext()
+  item = tonumber(item)
+  local out, seen, people = {}, {}, ctx.people or {}
+  local function add(w)
+    if seen[w.name] or w.name == ctx.me or ctx.chars[w.name] then return end
+    local c = people[w.name]
+    w.class = w.class or (c and str(c.class) ~= "" and c.class) or nil
+    w.level = c and num(c.level, 0) > 0 and c.level or nil
+    w.online = x.onlineNames()[w.name] and true or (c and c.online) and true or false
+    w.seen = not w.online and c and tonumber(c.lastOnline) or nil
+    if w.tier > 1 and w.seen and w.seen > T.STALE_DAYS then return end
+    seen[w.name] = true
+    out[#out + 1] = w
+  end
+  -- 1: who asked, then the raid supplies it goes to, as Tithes to send has them
+  for _, w in ipairs(T.wanting(item, ctx.rows)) do
+    add({ name = w.name, tier = 1, why = T.wantWords(w.e, w.n), e = w.e, n = w.n, entry = w.e })
+  end
+  local first = #out
+  -- 2: the guild's crafters whose recipes use it (most recipes, then most skill, first)
+  for _, u in pairs(T.index().uses[item] or {}) do
+    add({ name = u.name, class = str(u.class) ~= "" and u.class or nil, tier = 2, score = num(u.recipes, 0) * 1000 + num(u.skill, 0),
+      why = (T.PROF_PERSON[u.prof] or u.prof) .. ", uses it", entry = { item = item, kind = "use", prof = u.prof } })
+  end
+  -- 3: gear, to whoever's class wears or wields it at about its level (who can now before who soon can; nearest level
+  -- first)
+  local gear = T.gearOf(item)
+  if gear then
+    for name, c in pairs(people) do
+      local level, class = num(c.level, 0), str(c.class)
+      if level > 0 and class ~= "" and level >= gear.req - T.SOON and level <= gear.req + T.OUTGROWN
+        and gear.fits(class, math.max(level, gear.req)) then
+        local who = T.className(class) .. " " .. level .. ", "
+        local now = level >= gear.req
+        add({ name = name, tier = 3, bucket = now and 0 or 1, score = -math.abs(level - gear.req),
+          why = who .. (now and (gear.weapon and "can use it" or "can wear it")
+            or ((gear.weapon and "uses it at " or "wears it at ") .. gear.req)),
+          entry = { item = item, kind = "gear", weapon = gear.weapon } })
+      end
+    end
+  end
+  local rest = {}
+  for i = first + 1, #out do rest[#rest + 1] = out[i] end
+  table.sort(rest, function(a, b)
+    if a.tier ~= b.tier then return a.tier < b.tier end
+    if num(a.bucket, 0) ~= num(b.bucket, 0) then return num(a.bucket, 0) < num(b.bucket, 0) end
+    if a.online ~= b.online then return a.online end
+    if num(a.score, 0) ~= num(b.score, 0) then return num(a.score, 0) > num(b.score, 0) end
+    return a.name < b.name
+  end)
+  for i, w in ipairs(rest) do out[first + i] = w end
+  return out
+end
+
+-- A class as the game names it ("Mage"), from its token ("MAGE").
+function T.className(class)
+  local n = type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[class]
+  if type(n) == "string" and n ~= "" then return n end
+  class = str(class):lower()
+  return class:sub(1, 1):upper() .. class:sub(2)
+end
+
+-- Gear and who it fits, from the game's item info: what each class wears and wields as WoW Forever (classic) trains
+-- them, mail and plate from level 40. Uncommon or better only (a common piece is vendor fare); a cloak, neck, ring or
+-- trinket fits anyone; a shirt or tabard fits nobody in particular. Wearable from 3 levels under its level, outgrown
+-- 10 over it.
+T.SOON, T.OUTGROWN = 3, 10
+T.ANY_SLOT = { INVTYPE_CLOAK = true, INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true }
+T.ARMOUR_SLOT = { INVTYPE_HEAD = true, INVTYPE_SHOULDER = true, INVTYPE_CHEST = true, INVTYPE_ROBE = true,
+  INVTYPE_WAIST = true, INVTYPE_LEGS = true, INVTYPE_FEET = true, INVTYPE_WRIST = true, INVTYPE_HAND = true }
+T.CASTERS = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
+T.SHIELDS = { WARRIOR = true, PALADIN = true, SHAMAN = true }
+T.RELICS = { [7] = "PALADIN", [8] = "DRUID", [9] = "SHAMAN" } -- libram, idol, totem
+-- weapon subclasses: 0 1h axe, 1 2h axe, 2 bow, 3 gun, 4 1h mace, 5 2h mace, 6 polearm, 7 1h sword, 8 2h sword,
+-- 10 staff, 13 fist, 15 dagger, 16 thrown, 18 crossbow, 19 wand
+local function set(list) local s = {} for _, v in ipairs(list) do s[v] = true end return s end
+T.WIELDS = { WARRIOR = set({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18 }), PALADIN = set({ 0, 1, 4, 5, 6, 7, 8 }),
+  HUNTER = set({ 0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18 }), ROGUE = set({ 2, 3, 4, 7, 13, 15, 16, 18 }),
+  PRIEST = set({ 4, 10, 15, 19 }), SHAMAN = set({ 0, 1, 4, 5, 10, 13, 15 }), MAGE = set({ 7, 10, 15, 19 }),
+  WARLOCK = set({ 7, 10, 15, 19 }), DRUID = set({ 4, 5, 10, 13, 15 }) }
+
+-- The armour a class wears at a level: 1 cloth, 2 leather, 3 mail, 4 plate.
+function T.armourOf(class, level)
+  if class == "MAGE" or class == "PRIEST" or class == "WARLOCK" then return 1 end
+  if class == "ROGUE" or class == "DRUID" then return 2 end
+  if class == "HUNTER" or class == "SHAMAN" then return level >= 40 and 3 or 2 end
+  if class == "WARRIOR" or class == "PALADIN" then return level >= 40 and 4 or 3 end
+  return nil
+end
+
+-- { req (the level it's for), weapon (true for a weapon), fits(class, level) } for gear, else nil.
+function T.gearOf(item)
+  local _, _, _, equip, _, classID, sub = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, item)
+  classID, sub, equip = tonumber(classID), tonumber(sub), str(equip)
+  if classID ~= 2 and classID ~= 4 then return nil end
+  local _, _, quality, ilvl, minLevel = try((C_Item and C_Item.GetItemInfo) or GetItemInfo, item)
+  if num(quality, 0) < 2 then return nil end
+  local req = num(minLevel, 0) > 0 and minLevel or math.max(1, num(ilvl, 0) - 5)
+  local fits
+  if classID == 2 then
+    fits = function(class) return T.WIELDS[class] and T.WIELDS[class][sub] or false end
+  elseif T.ANY_SLOT[equip] then
+    fits = function(class) return T.WIELDS[class] ~= nil end
+  elseif equip == "INVTYPE_HOLDABLE" then
+    fits = function(class) return T.CASTERS[class] or false end
+  elseif sub == 6 then
+    fits = function(class) return T.SHIELDS[class] or false end
+  elseif T.RELICS[sub] then
+    fits = function(class) return T.RELICS[sub] == class end
+  elseif sub and sub >= 1 and sub <= 4 and T.ARMOUR_SLOT[equip] then
+    fits = function(class, level) return T.armourOf(class, level) == sub end
+  else
+    return nil
+  end
+  return { req = req, weapon = classID == 2, fits = fits }
+end
+
+-- What else you carry that someone could use, beside Tithes to send's rows (an item in a row is left to it):
+-- { { item, n (all you carry), ranked (T.rankFor's) } }, the best quality first, then by name.
+function T.offers(rows, bags, ctx)
+  bags = bags or T.liveBags()
+  rows = rows or T.outbox(bags)
+  local inRows, out = {}, {}
+  for _, r in ipairs(rows) do
+    for _, e in ipairs(r.items) do inRows[e.item] = true end
+  end
+  ctx = ctx or T.rankContext(rows)
+  for item, b in pairs(bags) do
+    if not inRows[item] then
+      local ranked = T.rankFor(item, ctx)
+      if #ranked > 0 then out[#out + 1] = { item = item, n = b.count, ranked = ranked, name = T.name(item) } end
+    end
+  end
+  table.sort(out, function(a, b)
+    local qa, qb = num(T.quality(a.item), 1), num(T.quality(b.item), 1)
+    if qa ~= qb then return qa > qb end
+    if a.name ~= b.name then return a.name < b.name end
+    return a.item < b.item
+  end)
+  return out
+end
+
+-- An item's quality, from the game (nil before it's loaded).
+function T.quality(item)
+  local q = try(C_Item and C_Item.GetItemQualityByID, item)
+  if q then return q end
+  local _, _, quality = try((C_Item and C_Item.GetItemInfo) or GetItemInfo, item)
+  return quality
+end
+
 -- ---------------------------------------------------------- tithes to send --
--- The panel beside the mail window: a row per guildmate (name, Send, then the items, each clickable off), Send all
--- and what happened at the bottom.
+-- Beside the mail window, in its own frame (the game's portrait window, as tall as the mail window and its top
+-- level with it, one size whatever it shows): a row per guildmate (their name, why in a word or two, Send, then the
+-- items with how many, each clickable off), what to know and what happened, and Send all, big, at its foot. It
+-- opens with the mailbox whenever there's something to send, its glow flashing once; closed with its X, a tab on the
+-- mail window's side (the Tithe's bag, with how many guildmates) brings it back. Where this client has no portrait
+-- window, our popup in its place.
+-- MORE_H: Guildmates could use, over the foot (its heading and a line of items; with it, three rows still fit)
+T.CONTENT_TOP, T.FOOT_H, T.MORE_H = -64, 92, 58
+T.CARD_INSET = { 4, 60, 6, 4 } -- where the portrait window's inset is: under the header, to the frame's sides
 
 function T.makeMailPanel()
-  local p = ui.popup(UIParent, T.MAIL_W, 120)
-  if not p then return nil end
-  p.title:SetText("|T" .. T.ICON .. ":14:14|t Tithes to send")
+  local W = T.MAIL_W
+  local p = ui.portraitWindow and ui.portraitWindow("FantasyForceTithesToSend")
+  if p then
+    p:SetSize(W, 424)
+    if not (type(p.SetTitle) == "function" and pcall(p.SetTitle, p, "Tithes to send")) then
+      p.title = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      p.title:SetPoint("TOP", p, "TOP", 0, -5)
+      p.title:SetText("Tithes to send")
+    end
+    ui.setPortrait(p, T.ICON)
+    p.top, p.close = T.CONTENT_TOP, p.CloseButton
+    -- under the header, the card (shared with the picker) in place of the template's marble inset
+    if p.Inset then p.Inset:Hide() end
+    p.card = ui.card(p, T.CARD_INSET)
+  else
+    p = ui.popup(UIParent, W, 424)
+    if not p then return nil end
+    p.title:SetText("|T" .. T.ICON .. ":14:14|t Tithes to send")
+    p.top = -30
+  end
+  try(p.SetFrameStrata, p, "HIGH")
+  try(p.EnableMouse, p, true)
   p.rows = {}
-  p.sendAll = ui.stockButton(p, 22)
+  -- how many guildmates, beside the portrait
+  p.head = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.head:SetPoint("TOPLEFT", p, "TOPLEFT", 70, -36)
+  p.head:SetWidth(W - 84)
+  p.head:SetJustifyH("LEFT")
+  p.sendAll = ui.stockButton(p, 30)
   if p.sendAll then
     p.sendAll.text:SetText("Send all")
-    p.sendAll:SetWidth(90)
-    p.sendAll:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 10, 10)
+    p.sendAll:SetWidth(W - 24)
+    p.sendAll:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 12)
     p.sendAll:SetScript("OnClick", function() pcall(T.sendAll) end)
     ui.tip(p.sendAll, "Send all", "Mails every guildmate here what's listed for them, one mail after another.")
   end
   p.status = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  p.status:SetPoint("LEFT", p.sendAll or p, p.sendAll and "RIGHT" or "LEFT", 8, 0)
-  p.status:SetWidth(T.MAIL_W - 116)
+  p.status:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 50)
+  p.status:SetWidth(W - 28)
   p.status:SetJustifyH("LEFT")
+  try(p.status.SetWordWrap, p.status, false)
   p.note = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 38)
-  p.note:SetWidth(T.MAIL_W - 24)
+  p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 14, 66)
+  p.note:SetWidth(W - 28)
   p.note:SetJustifyH("LEFT")
-  -- more rows than the mail window's height: the list's scroll bar at the right, a row a step, and the wheel
+  -- more rows than fit: the list's scroll bar at the right, a row a step, and the wheel
   p.offset = 0
   p.scroll = ui.scrollBar(p, function(o)
     if o ~= p.offset and not p.drawing then
@@ -1068,7 +1368,7 @@ function T.makeMailPanel()
     end
   end)
   if p.scroll then
-    p.scroll:SetPoint("TOPRIGHT", p, "TOPRIGHT", -8, -30)
+    p.scroll:SetPoint("TOPRIGHT", p, "TOPRIGHT", -8, p.top)
     p.scroll:Hide()
   end
   try(p.EnableMouseWheel, p, true)
@@ -1078,9 +1378,73 @@ function T.makeMailPanel()
   end)
   p:SetScript("OnHide", function()
     p.offset = 0
-    if not T.hidingMail then T.mailDismissed = true end
+    if not T.hidingMail then
+      T.mailDismissed = true
+      pcall(T.drawMail) -- the tab that brings it back
+    end
+  end)
+  -- the game's alert glow, flashing once as it opens (the craft pop-ups' glow)
+  p.glow = ui.alertGlow and ui.alertGlow(p, W + 110, 424 + 90)
+  -- each frame it's up: gone with the mail window (T.followMail), and the glow while it flashes
+  p:SetScript("OnUpdate", function(self, elapsed)
+    if T.followMail() or not self.flashT then return end
+    self.flashT = self.flashT + math.min(num(elapsed, 0), 0.1)
+    try(self.glow.SetAlpha, self.glow, ui.glowAt(self.flashT, 0))
+    if self.flashT >= 0.7 then
+      try(self.glow.SetAlpha, self.glow, 0)
+      self.flashT = nil
+    end
   end)
   return p
+end
+
+-- The glow flashes in and goes (ui.glowAt with nothing to settle to).
+function T.flashMail(p)
+  if p.glow then p.flashT = 0 end
+end
+
+-- Run each frame by Tithes to send, its tab and the picker while they're up: the moment the mail window isn't shown,
+-- they all go (T.mailClosed). Escape and the mail window's X hide the window first, and the game may tell the addon
+-- nothing then. Reads the mail window only. True when they went.
+function T.followMail()
+  if T.mailOpen() then return false end
+  pcall(T.mailClosed)
+  return true
+end
+
+-- The tab on the mail window's side that brings Tithes to send back once its X closed it: the Tithe's bag in the
+-- game's item button, with how many guildmates.
+function T.makeReopen()
+  local b = ui.itemButton(UIParent, 36)
+  if not b then return nil end
+  try(b.SetFrameStrata, b, "HIGH")
+  local icon = b.icon or b.Icon
+  icon:SetTexture(T.ICON)
+  b:SetScript("OnClick", function()
+    T.mailDismissed = false
+    pcall(T.drawMail)
+  end)
+  ui.tip(b, "Tithes to send", function()
+    local n = T.mailPanel and T.mailPanel.count or 0
+    return n .. (n == 1 and " guildmate wants" or " guildmates want") .. " what you carry. Click: open it again."
+  end)
+  b:SetScript("OnUpdate", T.followMail)
+  b:Hide()
+  return b
+end
+
+-- What a row's items are for, in a word or two: "asked", "raid supplies", "bank ask".
+function T.whyWords(r)
+  local words, seen = {}, {}
+  for _, e in ipairs(r.items) do
+    local w = (e.kind == "ask" and e.ask and e.ask.bank) and "bank ask" or e.kind == "ask" and "asked"
+      or e.kind == "gift" and "gift" or "raid supplies"
+    if not seen[w] then
+      seen[w] = true
+      words[#words + 1] = w
+    end
+  end
+  return table.concat(words, ", ")
 end
 
 function T.mailRow(p, i)
@@ -1088,14 +1452,21 @@ function T.mailRow(p, i)
   if r then return r end
   r = newFrame("Frame", nil, p)
   if not r then return nil end
-  r:SetWidth(T.MAIL_W - 20)
+  local RW = T.MAIL_W - 40 -- (clear of the scroll bar, when there is one)
+  r:SetWidth(RW)
   -- a thin line between one guildmate and the next (not over the first one shown)
-  r.divider = ui.fill(r, -3, ui.LOOK.divider, 0, 3, T.MAIL_W - 20, 2)
+  r.divider = ui.fill(r, -3, ui.LOOK.divider, 0, 3, RW, 2)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -3)
-  r.name:SetWidth(T.MAIL_W - 90)
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -4)
+  r.name:SetWidth(RW - 150)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
+  -- why, in a word or two, before Send
+  r.why = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  r.why:SetPoint("TOPRIGHT", r, "TOPRIGHT", -62, -6)
+  r.why:SetWidth(84)
+  r.why:SetJustifyH("RIGHT")
+  try(r.why.SetWordWrap, r.why, false)
   r.send = ui.stockButton(r, 20)
   if r.send then
     r.send.text:SetText("Send")
@@ -1148,12 +1519,125 @@ function T.mailSlot(r, j)
   return b
 end
 
--- Draws Tithes to send, or hides it: shown at a mailbox while there's something to send (and until its X).
+-- Guildmates could use: what else you carry that someone could use, under the rows (T.offers): its heading, then the
+-- items (icon and how many), each opening the picker beside the panel (who could use it, best first).
+function T.makeMore(p)
+  local m = newFrame("Frame", nil, p)
+  if not m then return nil end
+  local RW = T.MAIL_W - 24
+  m:SetSize(RW, T.MORE_H - 4)
+  m:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, T.FOOT_H + 4)
+  m.divider = ui.fill(m, -3, ui.LOOK.divider, 0, 3, RW, 2)
+  m.head = m:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  m.head:SetPoint("TOPLEFT", m, "TOPLEFT", 2, -4)
+  m.head:SetText("Guildmates could use")
+  -- more than a line: the stack split's arrows, at the heading's right
+  m.prev, m.next = newFrame("Button", nil, m), newFrame("Button", nil, m)
+  for i, b in ipairs({ m.prev, m.next }) do
+    b:SetSize(16, 16)
+    b:SetNormalTexture(T.ARROWS[i * 3 - 2])
+    try(b.SetPushedTexture, b, T.ARROWS[i * 3 - 1])
+    try(b.SetDisabledTexture, b, T.ARROWS[i * 3])
+    b:SetScript("OnClick", function()
+      m.page = (m.page or 0) + (i == 1 and -1 or 1)
+      pcall(T.drawMail)
+    end)
+    b:Hide()
+  end
+  m.next:SetPoint("TOPRIGHT", m, "TOPRIGHT", -2, -2)
+  m.prev:SetPoint("RIGHT", m.next, "LEFT", -4, 0)
+  m.slots = {}
+  p.more = m
+  return m
+end
+
+function T.moreSlot(m, j)
+  local b = m.slots[j]
+  if b then return b end
+  b = ui.itemButton(m, T.SLOT)
+  if not b then return nil end
+  try(b.RegisterForClicks, b, "LeftButtonUp")
+  b:SetScript("OnClick", function(self)
+    if self.entry then pcall(T.openPickerBy, self, self.entry.item) end
+  end)
+  b:SetScript("OnEnter", function(self)
+    local e, tt = self.entry, GameTooltip
+    if not e or not tt then return end
+    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    if not try(tt.SetItemByID, tt, e.item) then try(tt.SetText, tt, T.name(e.item)) end
+    try(tt.AddLine, tt, " ")
+    for i, w in ipairs(e.ranked or {}) do
+      if i > 3 then break end
+      try(tt.AddDoubleLine, tt, T.nameText(w.name, w.class), w.why, 1, 1, 1, 1, 0.82, 0)
+    end
+    try(tt.AddLine, tt, "Click: pick who gets it.", 0.6, 1, 0.6)
+    try(tt.Show, tt)
+  end)
+  b:SetScript("OnLeave", hideTooltip)
+  m.slots[j] = b
+  return b
+end
+
+-- Guildmates could use, a line of items over Send all (more than a line: its arrows page them), always in view.
+function T.drawMore(p, offers)
+  local m = p.more or T.makeMore(p)
+  if not m then return end
+  local per = T.PER_LINE
+  local pages = math.max(1, ceil(#offers / per))
+  m.page = math.max(0, math.min(m.page or 0, pages - 1))
+  local from = m.page * per
+  for j = 1, per do
+    local o = offers[from + j]
+    local b = o and T.moreSlot(m, j)
+    if b then
+      b.entry = o
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", m, "TOPLEFT", (j - 1) * (T.SLOT + 4), -18)
+      ui.fillItemButton(b, o.item, o.n)
+      b:Show()
+    elseif m.slots[j] then
+      m.slots[j]:Hide()
+    end
+  end
+  if pages > 1 then
+    m.prev:Show()
+    m.next:Show()
+    if m.page > 0 then m.prev:Enable() else m.prev:Disable() end
+    if m.page < pages - 1 then m.next:Enable() else m.next:Disable() end
+  else
+    m.prev:Hide()
+    m.next:Hide()
+  end
+  m:Show()
+end
+
+-- Draws Tithes to send, or hides it: shown at a mailbox while there's something to send, asked for or that someone
+-- could use (and until its X; then the tab that brings it back).
 function T.drawMail()
   local open = T.mailOpen()
-  local rows = open and not T.mailDismissed and T.outbox() or {}
+  local bags = open and T.liveBags() or {}
+  local all = open and T.outbox(bags) or {}
+  local offers = open and T.offers(all, bags) or {}
+  local rows = (open and not T.mailDismissed) and all or {}
+  local more = (open and not T.mailDismissed) and offers or {}
   local p = T.mailPanel
-  if #rows == 0 and not T.queue and not T.mailStatus then
+  local tabOn = open and T.mailDismissed and (#all > 0 or #offers > 0)
+  T.offerCount = #offers
+  if tabOn and not T.reopen then T.reopen = T.makeReopen() end
+  if T.reopen then
+    if tabOn then
+      T.reopen:ClearAllPoints()
+      T.reopen:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 4, -64)
+      ui.fillItemButton(T.reopen, 0, #all)
+      local icon = T.reopen.icon or T.reopen.Icon
+      if icon then icon:SetTexture(T.ICON) end
+      if T.reopen.IconBorder then T.reopen.IconBorder:Hide() end
+      T.reopen:Show()
+    else
+      T.reopen:Hide()
+    end
+  end
+  if #rows == 0 and #more == 0 and not T.queue and not T.mailStatus then
     if p then
       T.hidingMail = true
       p:Hide()
@@ -1162,23 +1646,29 @@ function T.drawMail()
     return
   end
   if not open or T.mailDismissed then return end
+  local fresh = not (p and p:IsShown())
   p = p or T.makeMailPanel()
   T.mailPanel = p
   if not p then return end
+  p.offers = more
+  -- beside the mail window, its top level with it, as tall as it: one size, whatever it shows
+  local H = num(try(MailFrame.GetHeight, MailFrame), 424)
   p:ClearAllPoints()
-  p:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, -12)
-  -- never taller than the mail window (its top is 12 above ours): rows that don't fit scroll, Send all stays put
+  p:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, 0)
+  p:SetSize(T.MAIL_W, H)
+  -- the rows: what doesn't fit scrolls; Guildmates could use (when there's any) and Send all stay put under them
   local bank = T.bankWanted()
-  local chrome = 30 + 52 + (bank > 0 and 12 or 0)
-  local room = math.max(80, num(try(MailFrame.GetHeight, MailFrame), 424) - 12 - chrome)
-  local heights, first = {}, #rows + 1
-  for i, row in ipairs(rows) do heights[i] = 22 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 4 end
-  local h = 0
-  for i = #rows, 1, -1 do
+  local room = math.max(80, H + p.top - T.FOOT_H - (bank > 0 and 12 or 0) - (#more > 0 and T.MORE_H or 0))
+  local heights = {}
+  for i, row in ipairs(rows) do heights[i] = 24 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 6 end
+  local n = #rows
+  if #more > 0 then T.drawMore(p, more) elseif p.more then p.more:Hide() end
+  local h, first = 0, n + 1
+  for i = n, 1, -1 do
     if h + heights[i] > room then break end
     h, first = h + heights[i], i
   end
-  local maxOffset = math.max(0, math.min(#rows - 1, first - 1))
+  local maxOffset = math.max(0, math.min(n - 1, first - 1))
   p.offset = math.max(0, math.min(p.offset or 0, maxOffset))
   local over = maxOffset > 0 and p.scroll
   if p.scroll then
@@ -1193,24 +1683,24 @@ function T.drawMail()
       p.scroll:Hide()
     end
   end
-  p:SetWidth(T.MAIL_W + (over and 16 or 0))
   -- the rows shown: from the scroll's first, as many as fit
   local last, used = p.offset, 0
-  for i = p.offset + 1, #rows do
+  for i = p.offset + 1, n do
     if i > p.offset + 1 and used + heights[i] > room then break end
     used, last = used + heights[i], i
   end
   for i, r in ipairs(p.rows) do if i <= p.offset or i > last then r:Hide() end end
-  local y = -30
+  local y = p.top
   for i = p.offset + 1, last do
     local row = rows[i]
     local r = T.mailRow(p, i)
     if not r then break end
     r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", p, "TOPLEFT", 10, y)
+    r:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
     if i > p.offset + 1 then r.divider:Show() else r.divider:Hide() end
     local online = x.onlineNames()[row.name]
     r.name:SetText((online and ONLINE_ICON or "") .. T.nameText(row.name))
+    r.why:SetText(T.whyWords(row))
     if r.send then
       r.send.row = row
       local ok = #T.sendable(row) > 0 and not T.queue and not T.sending
@@ -1221,7 +1711,7 @@ function T.drawMail()
       if b then
         b.entry, b.row = e, row
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", r, "TOPLEFT", ((j - 1) % T.PER_LINE) * (T.SLOT + 4), -22 - floor((j - 1) / T.PER_LINE) * (T.SLOT + 4))
+        b:SetPoint("TOPLEFT", r, "TOPLEFT", ((j - 1) % T.PER_LINE) * (T.SLOT + 4), -24 - floor((j - 1) / T.PER_LINE) * (T.SLOT + 4))
         ui.fillItemButton(b, e.item, e.n)
         local icon = b.icon or b.Icon
         if icon then try(icon.SetDesaturated, icon, e.skip) end
@@ -1230,23 +1720,578 @@ function T.drawMail()
       end
     end
     for j = #row.items + 1, #r.slots do r.slots[j]:Hide() end
-    local h = 22 + ceil(#row.items / T.PER_LINE) * (T.SLOT + 4) + 4
-    r:SetHeight(h)
+    r:SetHeight(heights[i])
     r:Show()
-    y = y - h
+    y = y - heights[i]
   end
   for i = #rows + 1, #p.rows do p.rows[i]:Hide() end
-  if #rows == 0 then
-    y = y - 4
-  end
+  local mails = 0
+  for _, row in ipairs(rows) do if #T.sendable(row) > 0 then mails = mails + 1 end end
+  p.count = #rows
+  p.head:SetText(#rows > 0 and ("For " .. #rows .. (#rows == 1 and " guildmate" or " guildmates")) or "Nothing asked for")
   p.note:SetText(bank > 0 and ("Your bank has " .. bank .. (bank == 1 and " item" or " items")
-    .. " guildmates want: take them out at a banker to send them too.") or "Click an item to leave it out.")
+    .. " guildmates want: take them out at a banker to send them too.")
+    or (#rows > 0 and "Click an item to leave it out." or "Click an item to pick who gets it."))
   p.status:SetText(T.mailStatus or "")
   if p.sendAll then
-    if T.queue or T.sending or #rows == 0 then p.sendAll:Disable() else p.sendAll:Enable() end
+    p.sendAll.text:SetText(mails > 0 and ("Send all (" .. mails .. ")") or "Send all")
+    if T.queue or T.sending or mails == 0 then p.sendAll:Disable() else p.sendAll:Enable() end
   end
-  p:SetHeight(over and (room + chrome) or (-y + 52 + (bank > 0 and 12 or 0)))
   p:Show()
+  if fresh then T.flashMail(p) end
+end
+
+-- The mailbox closed: Tithes to send, its tab and the picker go at once, whatever the mail window still shows (the
+-- game can say so while it's still up), and the next visit starts fresh.
+function T.mailClosed()
+  T.skips, T.queue, T.sending, T.mailStatus, T.pressed = {}, nil, nil, nil, nil
+  if T.picker then T.picker:Hide() end
+  if T.reopen then T.reopen:Hide() end
+  if T.mailPanel then
+    T.hidingMail = true
+    T.mailPanel:Hide()
+    T.hidingMail = false
+  end
+end
+
+-- ------------------------------------------------------------- quick tithe --
+-- One picker, wherever you send from: Alt-click any item in your bags at a mailbox (it opens beside the bag), or click
+-- an item under Guildmates could use in Tithes to send (it opens beside that). Send to: who could use the item, best
+-- first, each with a few words of why (T.rankFor: "asked 20", "Alchemist, uses it", "Mage 28, can wear it"), five at
+-- a time with More for the rest; the first who asked is picked already, with as many as they still want, else a click
+-- picks one. Or type a name: anyone in the guild (Enter or Tab takes the first shown). With nobody likely to need it,
+-- it says so and the name box has the keyboard. The stack split's arrows round the count, the game's button. Send
+-- mails it the way Tithes to send does (T.send), with a short note saying what it's for ("your Alchemy ask", "for your
+-- Alchemy", "for you to wear", or "a gift"), counted as on its way the same. How it hears the Alt-click: the game's
+-- GLOBAL_MOUSE_DOWN and UP events (only while the mailbox is open) and GetMouseFoci, reading the bag button's slot and
+-- bag; nothing is hooked or written on the game's bag buttons, and with Alt held the game's own click on a bag item
+-- does nothing, so nothing else happens. Over Send, the letter that would go (T.note): its subject in the game's gold
+-- over the whole letter, small, line for line as the mail shows it, in your RP voice with a reroll beside it for
+-- another (its body line, greeting and farewell), else the plain letter; the same letter while the name stays, the
+-- count put in afresh. The picker is one size whatever it shows, with room for a letter of T.NOTE_LINES lines.
+T.PICK_W, T.PICK_H, T.PICK_ROWS, T.PICK_ROW_H, T.NOTE_LINES = 300, 486, 5, 20, 11
+T.REROLL = "Interface\\Buttons\\UI-RefreshButton"
+T.ARROWS = { "Interface\\MoneyFrame\\Arrow-Left-Up", "Interface\\MoneyFrame\\Arrow-Left-Down",
+  "Interface\\MoneyFrame\\Arrow-Left-Disabled", "Interface\\MoneyFrame\\Arrow-Right-Up",
+  "Interface\\MoneyFrame\\Arrow-Right-Down", "Interface\\MoneyFrame\\Arrow-Right-Disabled" }
+
+-- The bag and slot behind one of the game's bag buttons (its own, or a bag addon's that answers the same way), and
+-- the item in it; nil for anything else. Read only.
+function T.bagSlotOf(b)
+  if type(b) ~= "table" or type(b.GetID) ~= "function" then return nil end
+  local named = type(b.GetName) == "function" and str(try(b.GetName, b)):match("^ContainerFrame%d+Item%d+$")
+  local getBag = b.GetBagID
+  local bag = type(getBag) == "function" and tonumber(try(getBag, b)) or nil
+  if bag == nil and named then
+    local parent = try(b.GetParent, b)
+    bag = parent and tonumber(try(parent.GetID, parent)) or nil
+  end
+  local slot = tonumber(try(b.GetID, b))
+  if not bag or not slot or slot < 1 then return nil end
+  local _, _, getId = containerApi()
+  local item = tonumber(try(getId, bag, slot))
+  if not item then return nil end
+  return bag, slot, item
+end
+
+-- What's under the mouse (the game's GetMouseFoci, else the older GetMouseFocus).
+function T.mouseFocus()
+  if type(GetMouseFoci) == "function" then
+    local foci = try(GetMouseFoci)
+    return type(foci) == "table" and foci[1] or nil
+  end
+  return try(GetMouseFocus)
+end
+
+-- Alt and the left button down on a bag item at the mailbox; let go on the same one, nothing on the cursor: a click.
+function T.mouseDown(button)
+  T.pressed = nil
+  if button ~= "LeftButton" or not try(IsAltKeyDown) or not T.mailOpen() then return end
+  local f = T.mouseFocus()
+  local bag, slot, item = T.bagSlotOf(f)
+  if bag then T.pressed = { f = f, bag = bag, slot = slot, item = item } end
+end
+
+function T.mouseUp(button)
+  local p = T.pressed
+  T.pressed = nil
+  if not p or button ~= "LeftButton" or T.mouseFocus() ~= p.f or try(GetCursorInfo) then return end
+  pcall(T.openFromBag, p.f, p.bag, p.slot, p.item)
+end
+
+-- The names the picker shows for what's typed: nothing typed, who could use the item (T.rankFor's, best first);
+-- typed, those of them whose name matches, then anyone else in the guild who matches, online first. A name matches
+-- when it, or any word of it, starts with what's typed. ranked: T.rankFor's list, when it's to hand.
+function T.pickNames(item, typed, ranked)
+  typed = (str(typed):lower():gsub("^%s+", ""):gsub("%s+$", ""))
+  ranked = ranked or T.rankFor(item)
+  if typed == "" then return ranked end
+  local function matches(name)
+    local l = name:lower()
+    if l:sub(1, #typed) == typed then return true end
+    for word in l:gmatch("%S+") do
+      if word:sub(1, #typed) == typed then return true end
+    end
+    return false
+  end
+  local out, seen, chars, me = {}, {}, initDB().characters, readName()
+  for _, w in ipairs(ranked) do
+    if matches(w.name) then
+      seen[w.name] = true
+      out[#out + 1] = w
+    end
+  end
+  local online, rest = x.onlineNames(), {}
+  for _, m in ipairs((x.guildView.roster())) do
+    local n = type(m) == "table" and str(m.name) or ""
+    if n ~= "" and not seen[n] and not chars[n] and n ~= me and matches(n) then
+      seen[n] = true
+      rest[#rest + 1] = { name = n, class = m.class, online = online[n] and true or false }
+    end
+  end
+  table.sort(rest, function(a, b)
+    if a.online ~= b.online then return a.online end
+    return a.name < b.name
+  end)
+  for _, m in ipairs(rest) do out[#out + 1] = m end
+  return out
+end
+
+-- A guild member's name as the roster has it, for what's typed (any case; a first name alone when it's one member's).
+function T.memberName(typed)
+  typed = (str(typed):gsub("^%s+", ""):gsub("%s+$", ""))
+  if typed == "" then return nil end
+  local full = ns.fullName and ns.fullName(typed) or typed
+  for _, m in ipairs((x.guildView.roster())) do
+    local n = type(m) == "table" and str(m.name) or ""
+    if n ~= "" and (n:lower() == typed:lower() or n == full) then return n end
+  end
+  for _, w in ipairs(T.wanting(T.picker and T.picker.item)) do
+    if w.name:lower() == typed:lower() then return w.name end
+  end
+  return nil
+end
+
+-- One of the picker's name rows: who (online mark, class colour) and why, lit when they're the one picked.
+function T.pickRow(p, i)
+  local W = T.PICK_W
+  local r = newFrame("Button", nil, p)
+  r:SetSize(W - 40, T.PICK_ROW_H)
+  r:SetPoint("TOPLEFT", p, "TOPLEFT", 20, -82 - (i - 1) * T.PICK_ROW_H)
+  r.lit = r:CreateTexture(nil, "BACKGROUND", nil, 2)
+  ui.paint(r.lit, ui.LOOK.pick)
+  r.lit:SetAllPoints()
+  r.lit:Hide()
+  r.bar = r:CreateTexture(nil, "BORDER")
+  ui.paint(r.bar, ui.LOOK.pickBar)
+  r.bar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.bar:SetWidth(2)
+  r.bar:Hide()
+  local hl = r:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+  try(hl.SetBlendMode, hl, "ADD")
+  r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.text:SetPoint("LEFT", r, "LEFT", 6, 0)
+  r.text:SetWidth(122)
+  r.text:SetJustifyH("LEFT")
+  try(r.text.SetWordWrap, r.text, false)
+  r.why = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  r.why:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+  r.why:SetWidth(W - 40 - 132)
+  r.why:SetJustifyH("RIGHT")
+  try(r.why.SetWordWrap, r.why, false)
+  r:SetScript("OnClick", function(self) if self.name then T.choose(self.name) end end)
+  r:Hide()
+  return r
+end
+
+function T.makePicker()
+  local W, H = T.PICK_W, T.PICK_H
+  local p = newFrame("Frame", "FantasyForceTithePicker", UIParent, "BackdropTemplate") or newFrame("Frame", "FantasyForceTithePickerB", UIParent)
+  if not p then return nil end
+  p:SetSize(W, H)
+  try(p.SetFrameStrata, p, "DIALOG")
+  try(p.SetClampedToScreen, p, true)
+  try(p.EnableMouse, p, true)
+  -- the game's dialog edge (its confirm dialogs' border) round Tithes to send's card, not the dialog's marble
+  if p.SetBackdrop then
+    pcall(p.SetBackdrop, p, { edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32 })
+  end
+  p.card = ui.card(p, 10)
+  p.icon = ui.itemButton(p, 37)
+  if p.icon then
+    p.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 18, -18)
+    try(p.icon.EnableMouse, p.icon, false)
+  end
+  p.itemName = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  p.itemName:SetPoint("TOPLEFT", p, "TOPLEFT", 62, -21)
+  p.itemName:SetWidth(W - 62 - 30)
+  p.itemName:SetJustifyH("LEFT")
+  try(p.itemName.SetWordWrap, p.itemName, false)
+  p.carry = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.carry:SetPoint("TOPLEFT", p, "TOPLEFT", 62, -39)
+  p.carry:SetJustifyH("LEFT")
+  local close = newFrame("Button", nil, p, "UIPanelCloseButton")
+  if close then
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -6, -6)
+    close:SetScript("OnClick", function() p:Hide() end)
+    p.close = close
+  end
+  -- Send to: who could use it, five at a time, More for the rest
+  p.toLabel = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  p.toLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 20, -66)
+  p.toLabel:SetText("Send to")
+  p.list = {}
+  for i = 1, T.PICK_ROWS do p.list[i] = T.pickRow(p, i) end
+  p.none = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.none:SetPoint("TOPLEFT", p, "TOPLEFT", 24, -88)
+  p.none:SetWidth(W - 48)
+  p.none:SetJustifyH("LEFT")
+  p.none:Hide()
+  p.moreButton = newFrame("Button", nil, p)
+  p.moreButton:SetSize(120, 16)
+  p.moreButton:SetPoint("TOPRIGHT", p, "TOPRIGHT", -20, -84 - T.PICK_ROWS * T.PICK_ROW_H)
+  p.moreButton.text = p.moreButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  p.moreButton.text:SetPoint("RIGHT", p.moreButton, "RIGHT", -2, 0)
+  p.moreButton.text:SetJustifyH("RIGHT")
+  local mhl = p.moreButton:CreateTexture(nil, "HIGHLIGHT")
+  mhl:SetAllPoints()
+  mhl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+  try(mhl.SetBlendMode, mhl, "ADD")
+  p.moreButton:SetScript("OnClick", function()
+    local left = #(p.names or {}) - ((p.page or 0) + 1) * T.PICK_ROWS
+    p.page = left > 0 and (p.page or 0) + 1 or 0
+    pcall(T.drawPicker)
+  end)
+  p.moreButton:Hide()
+  -- or anyone, by name
+  p.typeLabel = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.typeLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 20, -212)
+  p.typeLabel:SetText("Or type a name")
+  p.nameBox = ui.inputBox(p, 112, -206, W - 112 - 24, 40, "Anyone in the guild: type, then Enter or a name above.", "Name")
+  p.nameBox:SetScript("OnTextChanged", function(self, userInput)
+    if not userInput then return end
+    p.chosen, p.page = nil, 0 -- what's typed is who it goes to now, until a name is picked
+    pcall(T.drawPicker, self:GetText())
+  end)
+  p.nameBox:SetScript("OnEnterPressed", function(self)
+    local typed = self:GetText()
+    local exact = T.memberName(typed)
+    if exact and exact:lower() == (typed:gsub("^%s+", ""):gsub("%s+$", "")):lower() then pcall(T.pickerSend) return end
+    if p.names and p.names[1] then T.pickName(p.names[1].name) end
+  end)
+  p.nameBox:SetScript("OnTabPressed", function()
+    if p.names and p.names[1] then T.pickName(p.names[1].name) end
+  end)
+  p.nameBox:SetScript("OnEscapePressed", function() p:Hide() end)
+  -- the count: the stack split's arrows round a box you can type in, out of what you carry
+  p.minus = newFrame("Button", nil, p)
+  p.plus = newFrame("Button", nil, p)
+  for i, b in ipairs({ p.minus, p.plus }) do
+    b:SetSize(16, 16)
+    b:SetNormalTexture(T.ARROWS[i * 3 - 2])
+    try(b.SetPushedTexture, b, T.ARROWS[i * 3 - 1])
+    try(b.SetDisabledTexture, b, T.ARROWS[i * 3])
+    b:SetScript("OnClick", function() T.setCount(T.count() + (i == 1 and -1 or 1)) end)
+  end
+  local cy = -240
+  p.countLabel = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  p.countLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 20, cy - 4)
+  p.countLabel:SetText("How many")
+  p.minus:SetPoint("TOPLEFT", p, "TOPLEFT", 84, cy - 2)
+  p.countBox = ui.inputBox(p, 106, cy, 44, 4, "How many to send: the arrows, or type it.", "How many")
+  try(p.countBox.SetNumeric, p.countBox, true)
+  try(p.countBox.SetJustifyH, p.countBox, "CENTER")
+  p.countBox:SetScript("OnTextChanged", function(self, userInput)
+    if not userInput then return end
+    local n = tonumber(self:GetText())
+    if n and n > num(p.max, 1) then self:SetText(tostring(p.max)) end
+    pcall(T.drawNote)
+  end)
+  p.countBox:SetScript("OnEnterPressed", function() pcall(T.pickerSend) end)
+  p.countBox:SetScript("OnEscapePressed", function() p:Hide() end)
+  p.plus:SetPoint("TOPLEFT", p, "TOPLEFT", 156, cy - 2)
+  p.of = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  p.of:SetPoint("TOPLEFT", p, "TOPLEFT", 178, cy - 5)
+  -- the note that would go: its subject (the game's gold) with the reroll at its end, its body under it
+  local ny = cy - 34
+  p.noteSubject = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  p.noteSubject:SetPoint("TOPLEFT", p, "TOPLEFT", 20, ny)
+  p.noteSubject:SetWidth(W - 40 - 24)
+  p.noteSubject:SetJustifyH("LEFT")
+  try(p.noteSubject.SetWordWrap, p.noteSubject, false)
+  p.reroll = newFrame("Button", nil, p)
+  p.reroll:SetSize(16, 16)
+  p.reroll:SetPoint("TOPRIGHT", p, "TOPRIGHT", -20, ny + 3)
+  p.reroll:SetNormalTexture(T.REROLL)
+  try(p.reroll.SetHighlightTexture, p.reroll, T.REROLL, "ADD")
+  p.reroll:SetScript("OnClick", function() pcall(T.drawNote, true) end)
+  ui.tip(p.reroll, "Another letter", "The same mail in another of your voice's lines, with another farewell.")
+  p.reroll:Hide()
+  -- the whole letter, line for line as the mail shows it, small: room for T.NOTE_LINES (a longer one ends in "...")
+  p.noteBody = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.noteBody:SetPoint("TOPLEFT", p, "TOPLEFT", 20, ny - 16)
+  p.noteBody:SetWidth(W - 40)
+  p.noteBody:SetJustifyH("LEFT")
+  try(p.noteBody.SetJustifyV, p.noteBody, "TOP")
+  p.noteBody:SetHeight(T.NOTE_LINES * 12)
+  try(p.noteBody.SetMaxLines, p.noteBody, T.NOTE_LINES)
+  -- Send, the game's button, and what happened
+  p.send = ui.stockButton(p, 24)
+  if p.send then
+    p.send.text:SetText("Send")
+    p.send:SetWidth(120)
+    p.send:SetPoint("BOTTOM", p, "BOTTOM", 0, 36)
+    p.send:SetScript("OnClick", function() pcall(T.pickerSend) end)
+    ui.tip(p.send, "Send", "Mails it now, with a short note saying what it's for.")
+  end
+  p.status = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.status:SetPoint("BOTTOM", p, "BOTTOM", 0, 20)
+  p.status:SetWidth(W - 40)
+  try(p.status.SetWordWrap, p.status, false)
+  p:SetScript("OnHide", function() p.item = nil hideTooltip() end)
+  p:SetScript("OnUpdate", T.followMail) -- gone with the mail window
+  p:Hide()
+  return p
+end
+
+-- How many the count box says now (at least 1).
+function T.count()
+  local p = T.picker
+  return math.max(1, floor(num(p and tonumber(p.countBox:GetText()), 1)))
+end
+
+function T.setCount(n)
+  local p = T.picker
+  if not p then return end
+  n = math.max(1, math.min(num(p.max, 1), floor(num(n, 1))))
+  p.countBox:SetText(tostring(n))
+  if n <= 1 then p.minus:Disable() else p.minus:Enable() end
+  if n >= num(p.max, 1) then p.plus:Disable() else p.plus:Enable() end
+  pcall(T.drawNote)
+end
+
+-- What the picker sends name, n of its item: their entry as the ranking has it (what it's for), else a gift; and the
+-- ranking's few words of why (nil for a name typed).
+function T.pickerEntry(name, n)
+  local p = T.picker
+  local entry = { item = p.item, kind = "gift" }
+  local w = T.rankedOne(name)
+  if w and w.entry then
+    entry = {}
+    for k, v in pairs(w.entry) do entry[k] = v end
+  end
+  entry.item, entry.n, entry.skip = p.item, n, nil
+  return entry, w and w.why or nil
+end
+
+-- The note that would go to the one picked (else the guild member typed), over Send: the same RP line while the name
+-- stays, made again with the count; fresh: another line (the reroll). Nobody to send to: nothing shown.
+function T.drawNote(fresh)
+  local p = T.picker
+  if not p or not p.item or not p.noteSubject then return end
+  local name = p.chosen or T.memberName(p.nameBox:GetText())
+  local note
+  if name and not (initDB().characters[name] or name == readName()) then
+    local entry, why = T.pickerEntry(name, math.min(T.count(), num(p.max, 1)))
+    local last = p.note
+    local pick = not fresh and last and last.name == name and last.pick or nil
+    note = T.note(name, { entry }, why, pick)
+    note.name, note.why = name, why
+  end
+  p.note = note
+  p.noteSubject:SetText(note and note.subject or "")
+  p.noteBody:SetText(note and note.body or "")
+  if note and note.rp then p.reroll:Show() else p.reroll:Hide() end
+end
+
+-- Who could use it, as the picker ranked them: their entry, or nil.
+function T.rankedOne(name)
+  for _, w in ipairs(T.picker and T.picker.ranked or {}) do
+    if w.name == name then return w end
+  end
+  return nil
+end
+
+-- A name picked from the list (a click): lit, and if they asked, as many as they still want.
+function T.choose(name)
+  local p = T.picker
+  if not p then return end
+  p.chosen = name
+  local w = T.rankedOne(name)
+  if w and w.tier == 1 and w.n then T.setCount(w.n) end
+  p.status:SetText("")
+  pcall(T.drawPicker)
+end
+
+-- A name taken from the box (Enter or Tab): filled in, and picked.
+function T.pickName(name)
+  local p = T.picker
+  if not p then return end
+  p.nameBox:SetText(name)
+  try(p.nameBox.SetCursorPosition, p.nameBox, #name)
+  T.choose(name)
+end
+
+-- The names in the list, for what's typed (nil: what the box holds), five a page; the one picked lit.
+function T.drawPicker(typed)
+  local p = T.picker
+  if not p or not p.item then return end
+  if typed == nil then typed = p.nameBox:GetText() end
+  local names = T.pickNames(p.item, typed, p.ranked)
+  p.names = names
+  local per = T.PICK_ROWS
+  p.page = math.max(0, math.min(p.page or 0, math.max(0, ceil(#names / per) - 1)))
+  local from = p.page * per
+  for i, r in ipairs(p.list) do
+    local m = names[from + i]
+    r.name = m and m.name or nil
+    if m then
+      r.text:SetText((m.online and ONLINE_ICON or "") .. T.nameText(m.name, m.class))
+      r.why:SetText(m.why or "")
+      -- who asked in green, as the game marks what's wanted; every other why in the game's gold
+      if m.tier == 1 and m.e and m.e.kind == "ask" then r.why:SetTextColor(0.4, 1, 0.4) else r.why:SetTextColor(1, 0.82, 0) end
+      if p.chosen == m.name then r.lit:Show() r.bar:Show() else r.lit:Hide() r.bar:Hide() end
+      r:Show()
+    else
+      r.why:SetText("")
+      r.lit:Hide()
+      r.bar:Hide()
+      r:Hide()
+    end
+  end
+  local left = #names - (from + per)
+  if left > 0 then
+    p.moreButton.text:SetText(left .. " more")
+    p.moreButton:Show()
+  elseif p.page > 0 then
+    p.moreButton.text:SetText("Back to the top")
+    p.moreButton:Show()
+  else
+    p.moreButton:Hide()
+  end
+  if #names == 0 then
+    p.none:SetText(str(typed):match("%S") and "Nobody in the guild by that name."
+      or "Nobody in the guild looks to need it.\nType a name below to send it anyway.")
+    p.none:Show()
+  else
+    p.none:Hide()
+  end
+  local busy = T.sending or T.queue
+  local who = p.chosen or str(typed):match("%S")
+  if p.send then if busy or not who then p.send:Disable() else p.send:Enable() end end
+  T.drawNote()
+end
+
+-- Alt-click on a bag item at the mailbox: the picker, beside the bag; something that can't go in the mail says why in
+-- the chat instead.
+function T.openFromBag(button, bag, slot, item)
+  local _, getInfo = containerApi()
+  local a, b = try(getInfo, bag, slot)
+  local ok, why = T.mailable(bag, slot, item, a)
+  if not ok then
+    print_(T.name(item) .. " can't go in the mail" .. (why and (": " .. why) or "") .. ".")
+    return
+  end
+  T.openPicker(button, item, type(a) == "table" and num(a.stackCount, 1) or num(b, 1), "bag")
+end
+
+-- A click on an item under Guildmates could use: the picker, beside Tithes to send.
+function T.openPickerBy(button, item)
+  T.openPicker(button, item, nil, "panel")
+end
+
+-- Opens the picker for an item you carry, by the button clicked: beside the bag (side "bag") or beside Tithes to send
+-- ("panel"). The first who asked is picked already with as many as they still want; else nobody is, and the count is
+-- stack (the stack clicked), else all you carry.
+function T.openPicker(button, item, stack, side)
+  local p = T.picker or T.makePicker()
+  T.picker = p
+  if not p then return end
+  local bags = T.liveBags()
+  local carried = bags[item] and bags[item].count or 0
+  if carried <= 0 then return end
+  p.item, p.max, p.page, p.chosen, p.note = item, carried, 0, nil, nil
+  p.ranked = T.rankFor(item)
+  if p.icon then ui.fillItemButton(p.icon, item, 1) end
+  p.itemName:SetText(T.name(item))
+  local qr, qg, qb = itemQualityColor(item)
+  if qr then p.itemName:SetTextColor(qr, qg, qb) end
+  p.carry:SetText("You carry " .. carried)
+  p.of:SetText("of " .. carried)
+  p.status:SetText("")
+  p.nameBox:SetText("")
+  local first = p.ranked[1]
+  if first and first.tier == 1 then
+    p.chosen = first.name
+    T.setCount(first.n)
+  else
+    T.setCount(stack or carried)
+  end
+  T.drawPicker("")
+  -- beside Tithes to send (side "panel", tops level) or beside the bag's window (side "bag", level with the item and a
+  -- little above it), in the screen's units, keeping all of the picker on the screen
+  p:ClearAllPoints()
+  local sh = num(try(UIParent.GetHeight, UIParent), 768)
+  local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local function clampY(y) return math.max(T.PICK_H + 8, math.min(y, sh - 8)) end
+  local panel = side == "panel" and T.mailPanel or nil
+  local pr, pt = panel and try(panel.GetRight, panel), panel and try(panel.GetTop, panel)
+  local l, top = button and try(button.GetLeft, button), button and try(button.GetTop, button)
+  if pr and pt then
+    local ps = num(try(panel.GetEffectiveScale, panel), 1) / us
+    p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pr * ps + 6, clampY(pt * ps))
+  elseif l and top then
+    local s = num(try(button.GetEffectiveScale, button), 1) / us
+    local bagWindow = try(button.GetParent, button)
+    local bl = bagWindow and try(bagWindow.GetLeft, bagWindow)
+    if bl and bl <= l and l - bl <= 400 then l = bl end
+    p:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", l * s - 6, clampY(top * s + 40))
+  else
+    p:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  end
+  p:Show()
+  -- nobody likely to need it: straight to typing a name
+  if #p.ranked == 0 then
+    try(p.nameBox.SetFocus, p.nameBox)
+  else
+    try(p.nameBox.ClearFocus, p.nameBox)
+  end
+end
+
+-- The picker's Send: to the one picked, else the guild member typed, as many as the box says (why they could use it
+-- says what for; else a gift).
+function T.pickerSend()
+  local p = T.picker
+  if not p or not p.item or not p:IsShown() then return end
+  local typed = p.nameBox:GetText()
+  local name = p.chosen or T.memberName(typed)
+  if not name then
+    p.status:SetText(str(typed):match("%S") and "Not in the guild: check the name." or "Who to? Pick a name.")
+    return
+  end
+  if initDB().characters[name] or name == readName() then
+    p.status:SetText("That's you.")
+    return
+  end
+  local entry, why = T.pickerEntry(name, math.min(T.count(), num(p.max, 1)))
+  p.status:SetText("Sending...")
+  if p.send then p.send:Disable() end
+  local item = p.item
+  -- the RP line it shows is the one that goes, made with what really goes
+  local shown = p.note and p.note.name == name and p.note.pick or nil
+  T.send(name, { entry }, function(ok, failed)
+    if T.picker ~= p or p.item ~= item then return end
+    if ok then
+      p:Hide()
+    else
+      p.status:SetText("Not sent: " .. str(failed))
+      if p.send then p.send:Enable() end
+    end
+  end, nil, { why = why, pick = shown })
 end
 
 -- ------------------------------------------------------------- the window --
@@ -1720,8 +2765,8 @@ function view.after(w, data)
 end
 
 -- ------------------------------------------------------------------ form --
--- New ask / New goal: the item (typed, or shift-clicked in from bags or chat), how many, for which profession
--- (asks) or who makes it (goals), and a note.
+-- New ask / New goal: the item (typed, shift-clicked in from your bags, or dragged onto its box: T.formMouseDown,
+-- T.dropOnBox), how many, for which profession (asks) or who makes it (goals), and a note.
 
 -- The item a box holds: a link's id, a number, or a name the catalogue or the game knows; nil when none.
 function T.itemFrom(text)
@@ -1765,7 +2810,7 @@ function T.makeForm(w)
     return l
   end
   label("Item", -36)
-  p.item = ui.inputBox(p, 80, -32, 200, nil, "Type its name, or shift-click it in from your bags or chat.", "Item")
+  p.item = ui.inputBox(p, 80, -32, 200, nil, "Type its name, shift-click it in your bags, or drag it here.", "Item")
   p.pickedIcon = p:CreateTexture(nil, "ARTWORK")
   p.pickedIcon:SetSize(16, 16)
   p.pickedIcon:SetPoint("TOPLEFT", p, "TOPLEFT", 76, -55)
@@ -1786,7 +2831,11 @@ function T.makeForm(w)
   if p.item then
     p.item:SetScript("OnTextChanged", function() pcall(T.drawForm, w) end)
     p.item:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    -- an item dragged onto it, or clicked onto it from the cursor (T.dropOnBox)
+    p.item:SetScript("OnReceiveDrag", function(self) pcall(T.dropOnBox, self) end)
+    p.item:SetScript("OnMouseDown", function(self) pcall(T.dropOnBox, self) end)
   end
+  p:HookScript("OnHide", function() T.listenForLinks(p, false) end)
   return p
 end
 
@@ -1831,6 +2880,7 @@ function T.openForm(w, kind, item)
   if p.note then p.note:SetText(open and str(t.note) or "") end
   T.drawForm(w)
   p:Show()
+  if p.item then T.listenForLinks(p, true) end -- shift-click in your bags (T.formMouseDown)
   if p.item and not item then try(p.item.SetFocus, p.item) end
 end
 
@@ -1959,15 +3009,51 @@ function T.saveBankAsk(w)
     .. " sends them by mail.")
 end
 
--- Shift-click on an item while a form box has the keyboard puts its link there (the game's own chat box first).
-function T.hookLinks()
-  if type(hooksecurefunc) ~= "function" or type(ChatEdit_InsertLink) ~= "function" then return end
-  pcall(hooksecurefunc, "ChatEdit_InsertLink", function(link)
-    local p = view.form
-    if p and ui.visible(p) and p.item and try(p.item.HasFocus, p.item) and type(link) == "string" then
-      p.item:SetText(link)
-    end
-  end)
+-- An item into the form's Item box, with nothing of the game's hooked: shift-click it in your bags while the box has
+-- the keyboard, heard as Alt-click at the mailbox is (the game's GLOBAL_MOUSE_DOWN, only while the form is open, and
+-- GetMouseFoci reading the bag button's bag and slot); or drag it onto the box, or click the box with it on the cursor
+-- (the box's own OnReceiveDrag and OnMouseDown, the game's cursor, put back after). A link clicked in chat doesn't
+-- reach it: that would take a hook on the game's chat box.
+
+-- Puts an item in a box as its link (the bag's own, else the item's).
+function T.putItem(box, item, link)
+  item = tonumber(item)
+  if not box or not item then return end
+  box:SetText(type(link) == "string" and link:find("|Hitem:", 1, true) and link or itemLink(item) or T.name(item))
+end
+
+-- The game's chat-link click is down (its CHATLINK modifier: shift, unless the player changed it).
+function T.linkClick()
+  if type(IsModifiedClick) == "function" then return try(IsModifiedClick, "CHATLINK") and true or false end
+  return try(IsShiftKeyDown) and true or false
+end
+
+-- The left button down with the chat-link key on one of your bag items, while the form's Item box has the keyboard.
+function T.formMouseDown(p, button)
+  if button ~= "LeftButton" or not ui.visible(p) or not p.item or not try(p.item.HasFocus, p.item) then return end
+  if not T.linkClick() then return end
+  local bag, slot, item = T.bagSlotOf(T.mouseFocus())
+  if not item then return end
+  local getLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
+  T.putItem(p.item, item, type(getLink) == "function" and try(getLink, bag, slot) or nil)
+end
+
+-- The item on the cursor, dropped on the box: it goes in, and back to where it came from.
+function T.dropOnBox(box)
+  local kind, item, link = try(GetCursorInfo)
+  if kind ~= "item" then return end
+  T.putItem(box, item, link)
+  try(ClearCursor)
+  try(box.SetFocus, box)
+end
+
+-- Hears the mouse for the form (on: while it's open).
+function T.listenForLinks(p, on)
+  T.linkEv = T.linkEv or newFrame("Frame")
+  local ev = T.linkEv
+  if not ev then return end
+  ev:SetScript("OnEvent", function(_, _, button) pcall(T.formMouseDown, p, button) end)
+  pcall(on and ev.RegisterEvent or ev.UnregisterEvent, ev, "GLOBAL_MOUSE_DOWN")
 end
 
 -- --------------------------------------------------------------- command --
@@ -2034,7 +3120,6 @@ panel.views.Tithe = view
 view.form = nil
 
 T.hookTooltips()
-T.hookLinks()
 
 -- the guild bank changed (refreshWindows): the plan counts against it
 ui.planStale = function() T.cache = nil end
@@ -2057,29 +3142,46 @@ function T.haveSoon()
   end)
 end
 
--- bags changed: your asks' counts (debounced), and Tithes to send; the mailbox: Tithes to send and the Mail buttons
+-- bags changed: your asks' counts (debounced), and Tithes to send; the mailbox: Tithes to send and the Mail buttons.
+-- The mailbox closed: MAIL_CLOSED, or the end of the mail interaction (PLAYER_INTERACTION_MANAGER_FRAME_HIDE with
+-- Enum.PlayerInteractionType.MailInfo, what Forever's own mail window closes on); either can come, or neither (then
+-- T.followMail sees the mail window gone).
+local function mailInteraction()
+  return type(Enum) == "table" and type(Enum.PlayerInteractionType) == "table" and Enum.PlayerInteractionType.MailInfo
+    or nil
+end
 local ev = CreateFrame and CreateFrame("Frame") or nil
 if ev then
-  for _, e in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
-    "PLAYER_LOGIN" }) do
+  for _, e in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_SHOW", "MAIL_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+    "MAIL_SEND_SUCCESS", "MAIL_FAILED", "PLAYER_LOGIN" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
-  ev:SetScript("OnEvent", function(_, event)
-    if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_LOGIN" then
+  ev:SetScript("OnEvent", function(_, event, arg)
+    if event == "GLOBAL_MOUSE_DOWN" then
+      pcall(T.mouseDown, arg)
+    elseif event == "GLOBAL_MOUSE_UP" then
+      pcall(T.mouseUp, arg)
+    elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_LOGIN" then
       T.haveSoon()
       if T.mailOpen() then pcall(T.drawMail) end
     elseif event == "MAIL_SEND_SUCCESS" then
       pcall(T.mailSent, true)
     elseif event == "MAIL_FAILED" then
       pcall(T.mailSent, false)
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" and (arg == nil or arg ~= mailInteraction()) then
+      return -- another interaction's (a merchant's)
     else
       if event == "MAIL_SHOW" then
         T.mailDismissed, T.mailStatus = false, nil
         -- the game shows its mail window as it sends MAIL_SHOW: draw once it's up
         after(0, function() pcall(T.drawMail) end)
-      else -- closed: gone at once, and a new visit starts fresh
-        T.skips, T.queue, T.sending, T.mailStatus = {}, nil, nil, nil
-        pcall(T.drawMail)
+        -- Alt-click a bag item: heard only while the mailbox is open
+        pcall(ev.RegisterEvent, ev, "GLOBAL_MOUSE_DOWN")
+        pcall(ev.RegisterEvent, ev, "GLOBAL_MOUSE_UP")
+      else -- closed
+        pcall(ev.UnregisterEvent, ev, "GLOBAL_MOUSE_DOWN")
+        pcall(ev.UnregisterEvent, ev, "GLOBAL_MOUSE_UP")
+        pcall(T.mailClosed)
       end
       x.refresh("view") -- nothing changed: the Tithe tab's Mail buttons come and go
     end

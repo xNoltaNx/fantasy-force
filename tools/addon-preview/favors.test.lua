@@ -776,12 +776,15 @@ local bombs = claimed(Ask, Make, 10514, 10)
 made(Make, bombs)
 local f = toast(Ask, bombs)
 check(f and thankShown(f), "the asker's made-it notice has Thank")
-do -- along the top: the title, Thank, Open, none over another
-  local tl = FakeGame.rect(Ask, f.title)
-  local l, _, w = FakeGame.rect(Ask, f.thank)
-  local ol = FakeGame.rect(Ask, f.open)
-  local titleEnd = tl + f.title:GetStringWidth()
-  check(titleEnd <= l and l + w <= ol, "Thank fits between the title and Open: " .. titleEnd .. " | " .. l .. " " .. w .. " | " .. ol)
+do -- Thank sits clear of the pop-up's words and its X
+  local function over(a, b)
+    local al, ab, aw, ah = FakeGame.rect(Ask, a)
+    local bl, bb, bw, bh = FakeGame.rect(Ask, b)
+    return al < bl + bw and bl < al + aw and ab < bb + bh and bb < ab + ah
+  end
+  for _, part in ipairs({ f.headline, f.what, f.who, f.close }) do
+    check(not over(f.thank, part), "Thank clear of " .. tostring(part:GetText() or "the X"))
+  end
 end
 check(said(Ask, "Azujin Rimetusk made your Mithril Frag Bomb. Thank them: /ff crafts"), "and the chat line says so")
 check(not said(Make, "Thank them") and not Make.ns.ff.asks.canThank(bombs), "the crafter never sees Thank")
@@ -792,6 +795,7 @@ local tr = find(Ask, "craft", "Azujin Rimetusk")
 check(tr and tr.n == 2 and tr.by == "Grukka Bonesaw" and tr.line == "Made 10 Mithril Frag Bombs for Grukka Bonesaw.",
   "Made it, then Thank, pays the crafter 2: " .. FakeGame.serialize(tr))
 check(said(Ask, "You thanked Azujin Rimetusk: +2 Force Favors for them."), "and says so to the asker")
+for _ = 1, 10 do FakeGame.update(Ask, 0.1) end -- the pop-up fades away quickly
 check(not f:IsShown(), "and closes the notice")
 check(not Ask.ns.ff.asks.thank(bombs) and crafts(Ask) == 1, "Thank twice pays once")
 run(10)

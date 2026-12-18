@@ -12,6 +12,7 @@ local P = {}
 local client, world, settings
 local timers, chatOut, notices, errors, caught = {}, {}, {}, {}, 0
 local cursorX, cursorY = 0, 0
+local mailBoxes = nil -- the Send Mail stand-in's To, Subject and Body, from the game's boxes (P.mail makes it)
 
 local RACES = { Troll = { "Troll", "Troll" }, Orc = { "Orc", "Orc" }, Tauren = { "Tauren", "Tauren" },
   Undead = { "Undead", "Scourge" }, Skyborne = { "Skyborne", "Skyborne" }, Human = { "Human", "Human" } }
@@ -137,7 +138,7 @@ end
 -- session (a /reload keeps them) or "" for a first start.
 function P.start(race, officer, blocked, data, savedDB, savedChar, openTab, screenW, screenH)
   settings = { race = race, officer = officer, blocked = blocked, data = data }
-  timers, chatOut, notices, errors = {}, {}, {}, {}
+  timers, chatOut, notices, errors, mailBoxes = {}, {}, {}, {}, nil
   local now = HOST_time()
   world = makeWorld(now)
   local db, charDB
@@ -217,6 +218,7 @@ local function color(c) if c then return { c[1], c[2], c[3], c[4] or 1 } end end
 -- Everything shown, in drawing order, with CSS positions (pixels from the top left).
 function P.snapshot()
   local H = client.screenH
+  if mailBoxes then pcall(mailBoxes) end
   client.memo = {}
   local frames = {}
   local function visit(f)
@@ -276,10 +278,12 @@ function P.snapshot()
         if f._disabled then n.dis = true end
         if f._hitInsets then n.hit = f._hitInsets end
         if f._backdrop then n.bd = f._backdrop.edgeFile or f._backdrop.bgFile or "plain" end
-        -- a backdrop's edge size, fill inset and fill colour, for a still's drawing of it
+        if f._backdrop and not f._backdrop.bgFile then n.bde = true end -- an edge alone: nothing drawn inside it
+        -- a backdrop's edge size, fill inset and fill colour, for a still's drawing of it (integration: bdes and
+        -- bdin, as bde is the edge-alone flag above and still/snap.mjs puts the whole backdrop in bdi)
         if f._backdrop then
-          n.bde, n.bdc = f._backdrop.edgeSize, color(f._backdropColor)
-          n.bdi = type(f._backdrop.insets) == "table" and f._backdrop.insets.left or nil
+          n.bdes, n.bdc = f._backdrop.edgeSize, color(f._backdropColor)
+          n.bdin = type(f._backdrop.insets) == "table" and f._backdrop.insets.left or nil
           if f._backdropBorder then n.bdb = color(f._backdropBorder) end
         end
         -- a 3D model (only the game draws it): whose, its pose, turn and light, for a stand-in
@@ -341,6 +345,8 @@ function P.snapshot()
               if (r._maxLines or 0) > 0 then rn.ml = r._maxLines end
             else
               if type(r._texture) == "string" or type(r._texture) == "number" then rn.tex = r._texture end
+              if r._atlas then rn.atl = r._atlas end
+              if r._mask then rn.mask = r._mask end
               rn.col = color(r._colorTex)
               rn.tc = r._texCoord
               rn.vc = color(r._vertex)
@@ -367,11 +373,20 @@ end
 -- ----------------------------------------------------------------- input --
 function P.enter(id) local f = frameOf(id) if f and f._scripts.OnEnter then f._scripts.OnEnter(f, true) end end
 function P.leave(id) local f = frameOf(id) if f and f._scripts.OnLeave then f._scripts.OnLeave(f, true) end end
-function P.click(id, button, shift)
+-- A click as the game sends it: the mouse-down and mouse-up every frame hears (GLOBAL_MOUSE_DOWN/UP, with what's
+-- under the mouse and the Alt key) round the frame's own click.
+function P.click(id, button, shift, alt)
   local f = frameOf(id)
   client.shift = shift and true or false
+  client.mouseFocus, client.alt = f or client.mouseFocus, alt and true or false
+  client.fire("GLOBAL_MOUSE_DOWN", button or "LeftButton")
   if f then FakeGame.click(client, f, button) end
-  client.shift = false
+  client.fire("GLOBAL_MOUSE_UP", button or "LeftButton")
+  client.shift, client.alt = false, false
+end
+-- The backpack, opened (or closed): the game's own bag window, drawn from the player's bags.
+function P.bags(open)
+  if open == false then client.closeBags() else client.openBags() end
 end
 function P.wheel(id, delta) local f = frameOf(id) if f and f._scripts.OnMouseWheel then f._scripts.OnMouseWheel(f, delta) end end
 function P.dragStart(id) local f = frameOf(id) if f and f._scripts.OnDragStart then f._scripts.OnDragStart(f, "LeftButton") end end
@@ -468,19 +483,172 @@ function P.mail(open)
   local env = client.env
   local f = env.MailFrame
   if not f._dressed then
+    -- the game's Send Mail page, roughly: its window frame, To and Subject over the frame's stone, then its inset (the
+    -- game's dark marble, from 80 down with the button bar showing, as MailFrame.lua puts it), the letter's parchment
+    -- stationery, the attachment slots, Send and Cancel
     f._dressed = true
     f._strata, f._level = "MEDIUM", 5
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.12, 0.1, 0.08, 0.96)
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOP", f, "TOP", 0, -8)
+    f._template = "ButtonFrameTemplate"
+    local inset = client.env.CreateFrame("Frame", nil, f)
+    inset._template = "Inset"
+    inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -80)
+    inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 26)
+    -- the page's pieces on a frame of their own, drawn over the inset
+    local page = client.env.CreateFrame("Frame", nil, f)
+    page:SetAllPoints(f)
+    local function box(l, t, w, h, r, g, b, a)
+      local x = page:CreateTexture(nil, "ARTWORK")
+      x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      x:SetSize(w, h)
+      x:SetColorTexture(r, g, b, a)
+      return x
+    end
+    local function text(s, font, l, t)
+      local x = page:CreateFontString(nil, "OVERLAY", font)
+      x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      x:SetText(s)
+      return x
+    end
+    local title = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", f, "TOP", 0, -4)
     title:SetText("Send Mail")
-    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("CENTER", f, "CENTER", 0, 0)
-    hint:SetText("(the game's mail window)")
+    text("To:", "GameFontNormal", 16, 38)
+    box(52, 34, 170, 20, 0, 0, 0, 0.55)
+    text("Subject:", "GameFontNormal", 16, 64)
+    box(76, 60, 246, 20, 0, 0, 0, 0.55)
+    box(10, 84, 314, 204, 0.79, 0.71, 0.55, 1)
+    -- what the addon put in the game's To, Subject and Body boxes (their own SetText), drawn where the game shows it
+    local hint = text("(the game's Send Mail)", "GameFontDisableSmall", 104, 180)
+    hint:SetTextColor(0.29, 0.21, 0.12)
+    local to = text("", "GameFontHighlight", 58, 38)
+    local subject = text("", "GameFontHighlight", 82, 64)
+    subject:SetWidth(236)
+    subject:SetJustifyH("LEFT")
+    subject:SetWordWrap(false)
+    -- the Body box as the game's: MailTextFontNormal, 270 wide, 20 in from the stationery's edge
+    local body = text("", "MailTextFontNormal", 30, 94)
+    body:SetWidth(270)
+    body:SetJustifyH("LEFT")
+    mailBoxes = function()
+      to:SetText(env.SendMailNameEditBox:GetText() or "")
+      subject:SetText(env.SendMailSubjectEditBox:GetText() or "")
+      local b = env.SendMailBodyEditBox:GetText() or ""
+      body:SetText(b)
+      if b ~= "" then hint:Hide() else hint:Show() end
+    end
+    for i = 0, 11 do
+      box(19 + (i % 6) * 51, 296 + math.floor(i / 6) * 42, 37, 37, 0.06, 0.05, 0.04, 1)
+    end
+    box(180, 392, 70, 22, 0.42, 0.06, 0.02, 1)
+    text("Send", "GameFontHighlight", 200, 396)
+    box(254, 392, 70, 22, 0.42, 0.06, 0.02, 1)
+    text("Cancel", "GameFontHighlight", 268, 396)
   end
   if open == false then client.closeMail() else client.openMail() end
+end
+
+-- The last mail sent, as the one it's to reads it: their Inbox with it at the top, and the game's Open Mail beside it
+-- (OpenMailFrame, as MailFrame.xml lays it out: "Open Mail" over From and Subject, the letter on the stationery in the
+-- mail's own font, MailTextFontNormal, 276 wide from 10 in, line for line as the game's SimpleHTML shows its text, the
+-- attachments under it, Reply, Delete and Close). The sender's mailbox closes first: this is the other screen.
+-- P.closeLetter() puts it away.
+local letterFrames
+function P.openLetter()
+  local env = client.env
+  local m = client.mail.sent[#client.mail.sent]
+  if not m then return end
+  if env.MailFrame:IsShown() then client.closeMail() end
+  if not letterFrames then
+    local function window(name, x, title)
+      local f = env.CreateFrame("Frame", name, env.UIParent, "ButtonFrameTemplate")
+      f:SetSize(338, 424)
+      f:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", x, -104)
+      f._strata, f._level = "MEDIUM", 5
+      f:SetTitle(title)
+      f:SetPortraitToAsset("Interface\\Icons\\INV_Letter_15")
+      -- the window's pieces on a frame of their own, drawn over the template's inset (as Send Mail's stand-in)
+      f.page = env.CreateFrame("Frame", nil, f)
+      f.page:SetAllPoints(f)
+      return f
+    end
+    local function text(f, s, font, l, t, w)
+      local x = f.page:CreateFontString(nil, "OVERLAY", font)
+      x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      if w then x:SetWidth(w) x:SetJustifyH("LEFT") end
+      x:SetText(s)
+      return x
+    end
+    local function box(f, l, t, w, h, r, g, b, a)
+      local x = f.page:CreateTexture(nil, "ARTWORK")
+      x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      x:SetSize(w, h)
+      x:SetColorTexture(r, g, b, a)
+      return x
+    end
+    local function itemButton(f, l, t)
+      local b = env.CreateFrame("Button", nil, f.page, "ItemButtonTemplate")
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      return b
+    end
+    local function button(f, label, right)
+      local b = env.CreateFrame("Button", nil, f.page, "UIPanelButtonTemplate")
+      b:SetSize(80, 22)
+      b:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6 - right, 4)
+      b.Text:SetText(label)
+      return b
+    end
+    -- their Inbox: the mail at the top (its package, who from, the subject, the days left)
+    local inbox = window("InboxFrame", 16, "Inbox")
+    local row = itemButton(inbox, 20, 80)
+    local from = text(inbox, "", "GameFontNormal", 64, 84, 200)
+    local subject = text(inbox, "", "GameFontHighlightSmall", 64, 102, 200)
+    text(inbox, "29 Days", "GameFontHighlightSmall", 270, 84)
+    -- Open Mail, beside it: From and Subject, the letter on the stationery, Take Attachments and the items, the buttons
+    local open = window("OpenMailFrame", 16 + 338 + 46, "Open Mail")
+    text(open, "From:", "GameFontHighlight", 66, 36)
+    local sender = text(open, "", "GameFontNormal", 110, 36, 180)
+    text(open, "Subject:", "GameFontHighlight", 52, 58)
+    local subj = text(open, "", "GameFontNormalSmall", 110, 62, 225)
+    box(open, 8, 84, 296, 247, 0.79, 0.71, 0.55, 1)
+    local body = text(open, "", "MailTextFontNormal", 18, 94, 276)
+    body:SetJustifyV("TOP")
+    text(open, "Take Attachments", "GameFontHighlightSmall", 124, 336)
+    local items = {}
+    for i = 1, 6 do items[i] = itemButton(open, 28 + (i - 1) * 46, 352) end
+    button(open, "Close", 0)
+    button(open, "Delete", 80)
+    button(open, "Reply", 160)
+    letterFrames = { inbox = inbox, open = open, row = row, from = from, subject = subject, sender = sender, subj = subj,
+      body = body, items = items }
+  end
+  local L = letterFrames
+  local me = env.UnitName("player")
+  local first = m.items[1]
+  L.row.icon:SetTexture(first and env.C_Item.GetItemIconByID(first.id) or "Interface\\Icons\\INV_Letter_15")
+  env.SetItemButtonCount(L.row, 0)
+  L.from:SetText(me)
+  L.subject:SetText(m.subject)
+  L.sender:SetText(me)
+  L.subj:SetText(m.subject)
+  L.body:SetText(m.body)
+  for i, b in ipairs(L.items) do
+    local it = m.items[i]
+    if it then
+      b.icon:SetTexture(env.C_Item.GetItemIconByID(it.id))
+      env.SetItemButtonCount(b, it.count)
+      b:Show()
+    else
+      b:Hide()
+    end
+  end
+  L.inbox:Show()
+  L.open:Show()
+end
+function P.closeLetter()
+  if letterFrames then
+    letterFrames.inbox:Hide()
+    letterFrames.open:Hide()
+  end
 end
 
 -- What a /reload would keep, and whether the window is open (and on which tab).

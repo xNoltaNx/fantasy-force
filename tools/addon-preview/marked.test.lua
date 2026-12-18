@@ -423,7 +423,8 @@ hit(A2, "Player-1-E", "Other Stranger", "Rogue", "Undead")
 local t2 = A2.env.FantasyForceKosToast
 check(t2:GetLeft() == 100 and t2:GetTop() == 500, "it comes back there: " .. tostring(t2:GetLeft()) .. " " .. tostring(t2:GetTop()))
 
--- craft request notices, the stack of them
+-- craft request pop-ups, the stack of them: the game's alerts take the click (it opens the request), and dragged by
+-- any part, the column moves with it (craft-alerts.test.lua has the rest)
 local asks = A.ns.ff.asks
 local function queue(n)
   for i = 1, n do
@@ -432,20 +433,24 @@ local function queue(n)
   end
   asks.showToasts()
 end
+local function settle(c) for _ = 1, 20 do FakeGame.update(c, 0.1) end end -- their places ease in over a moment
 queue(2)
 local one, two = asks.toastsShown[1], asks.toastsShown[2]
-check(shown(one) and shown(two), "two notices")
-check(not one:IsMouseEnabled() and one.open and one.open:IsShown() and one.close, "clicks go through but for its buttons")
-drag(A, one.handle, one, 200, 600)
+check(shown(one) and shown(two), "two pop-ups")
+check(one._drag and one.close and one._scripts.OnClick, "dragged by any part, clicked to open, an X to close")
+drag(A, one, one, 200, 600)
+settle(A)
 local at = A.db().windows.CraftNotice
 check(at, "where they were dragged is kept")
 check(one:GetLeft() == 200 and one:GetTop() == 600, "the first stays where dropped: " .. one:GetLeft() .. " " .. one:GetTop())
 check(two:GetLeft() == 200 and two:GetTop() == 600 - asks.TOAST_GAP, "the rest follow it")
-drag(A, two.handle, two, 300, 400)
+drag(A, two, two, 300, 400)
+settle(A)
 check(two:GetLeft() == 300 and two:GetTop() == 400 and one:GetTop() == 400 + asks.TOAST_GAP,
   "dragging the second moves the stack by it")
-FakeGame.click(A, one.open)
-check(not one.alert and A.ns.ff.panel.current == "Crafts", "Open opens the request")
+FakeGame.click(A, one)
+settle(A)
+check(not one.alert and not shown(one) and A.ns.ff.panel.current == "Crafts", "a click opens the request")
 
 -- ------------------------------------------------------------- key bindings --
 local xml = BINDINGS_XML

@@ -16,7 +16,8 @@
 --   openChat(text), insertLink(link), reload(), cursor() -> x, y (else FakeGame.moveCursor's), bindingsXml (the
 --   addon's Bindings.xml, for FakeGame.keyDown and keyUp), measure(text, font, wrapWidth, spacing) -> w, h,
 --   screen = { w, h }, minimap = { x, y, size } (its centre from the screen's top right), pcall,
---   noParse (no chat box hook to post-hook), noSendChat (no SendChatMessage),
+--   noParse (no chat box hook to post-hook), noSendChat (no SendChatMessage), noTooltipProcessor (no
+--   TooltipDataProcessor: an older client),
 --   missingTemplates = { [templateName] = true } (a client without them: CreateFrame errors, as the game does),
 --   chat = "global" (the chat box parses through the global ChatEdit_ParseText; the default), "mixin" (the box's
 --   own ParseText method; the global is there but never called) or "send" (no parse step to hook: noParse).
@@ -25,8 +26,11 @@
 -- hiding or showing UIParent or adding to UISpecialFrames is recorded (client.taint, FakeGame.tainted); the game
 -- then blocks its own chat box (typeInChat fires ADDON_ACTION_BLOCKED naming the addon and sends nothing), as the
 -- real one did.
--- items may also say classID, subclassID, type and sub (GetItemInfoInstant); tradeskill recipes may say
--- reagents = { { id, count } }.
+-- Every hook on the game's (a function through hooksecurefunc, a script of a frame the addon didn't make through
+-- HookScript) is kept with the addon file that made it: client.gameHooks = { { what, by = "@Tithe.lua" } }.
+-- items may also say classID, subclassID, type, sub and equip (GetItemInfoInstant), ilvl and level (GetItemInfo's
+-- item and required level), bound and quest (every bag slot of it soulbound, or a quest item); a bag slot may say
+-- bound or quest itself; tradeskill recipes may say reagents = { { id, count } }.
 -- Frames keep their state in underscore fields (_text, _shown, _checked, _scripts, _lines, _points ...), which
 -- the tests read directly.
 
@@ -59,9 +63,12 @@ FakeGame.QUALITY_COLORS = {
   [0] = { r = 0.62, g = 0.62, b = 0.62 }, [1] = { r = 1, g = 1, b = 1 }, [2] = { r = 0.12, g = 1, b = 0 },
   [3] = { r = 0, g = 0.44, b = 0.87 }, [4] = { r = 0.64, g = 0.21, b = 0.93 }, [5] = { r = 1, g = 0.5, b = 0 },
 }
+-- The atlases the addon asks for, at their size: the crafting toast's plate (the game's NewRecipeLearnedAlertFrame
+-- shows it at its own size, centred on its 312 x 89 frame). opts.noAtlases = { [name] = true }: a client without one.
+FakeGame.ATLASES = { ["recipetoast-bg"] = { 312, 89 } }
 local FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall", "GameFontHighlightSmall",
   "GameFontDisableSmall", "GameFontNormalLarge", "GameFontHighlightLarge", "GameFontNormalHuge", "GameFontDisable", "ChatFontNormal",
-  "NumberFontNormal", "NumberFontNormalSmall" }
+  "NumberFontNormal", "NumberFontNormalSmall", "MailTextFontNormal" }
 
 local function copy(t)
   local out = {}
@@ -135,17 +142,29 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpPieTalk.lua"] = true
   ADDON_FILES["@CharData.lua"], ADDON_FILES["@CharPanel.lua"] = true, true
   ADDON_FILES["@CharSheet.lua"], ADDON_FILES["@CharTabs.lua"] = true, true
+  ADDON_FILES["@Tithe.lua"] = true
+  ADDON_FILES["@TitheData.lua"] = true
   client.taint = {}
-  local function fromAddon(level)
+  -- the addon file the code n levels up is ("@Tithe.lua"), through any of the game's C calls (pcall: "=[C]" in the
+  -- game's Lua, "=[JS]" under fengari), else nil
+  local function addonSource(level)
     for l = level + 1, level + 3 do
       local info = debug.getinfo(l, "S")
-      if not info then return false end
-      if ADDON_FILES[info.source] then return true end
-      if info.source ~= "=[C]" and info.source ~= "=[JS]" then return false end
+      if not info then return nil end
+      if ADDON_FILES[info.source] then return info.source end
+      if info.source ~= "=[C]" and info.source ~= "=[JS]" then return nil end
     end
-    return false
+    return nil
   end
+  local function fromAddon(level) return addonSource(level + 1) ~= nil end
   client.fromAddon = fromAddon
+  -- what the addon hooked of the game's, and which file did: { { what, by } } (a function, hooksecurefunc's; a script
+  -- of a frame the addon didn't make, HookScript's)
+  client.gameHooks = {}
+  local function gameHook(what, level)
+    local by = addonSource(level + 1)
+    if by then client.gameHooks[#client.gameHooks + 1] = { what = what, by = by } end
+  end
   local function taint(what) client.taint[#client.taint + 1] = what end
   -- the game's own frames: a field the addon writes onto one taints it
   local gameMt = { __index = mt.__index, __newindex = function(t, k, v)
@@ -219,6 +238,7 @@ function FakeGame.newClient(o)
   function Frame.GetScript(f, s) return f._scripts[s] end
   function Frame.HasScript() return true end
   function Frame.HookScript(f, s, fn)
+    if not rawget(f, "_byAddon") then gameHook(tostring(rawget(f, "_name") or "a game frame") .. ":" .. tostring(s), 2) end
     local old = f._scripts[s]
     f:SetScript(s, old and function(...) old(...) fn(...) end or fn)
   end
@@ -320,6 +340,17 @@ function FakeGame.newClient(o)
     fs._font = fontName(inherits) or "GameFontNormal"
     return fs
   end
+  -- an atlas (a named piece of one of the game's texture sheets, FakeGame.ATLASES): its name is kept, and with
+  -- useSize the texture takes the piece's size, as the game's SetAtlas does
+  function Frame.SetAtlas(f, name, useSize)
+    local a = FakeGame.ATLASES[name]
+    if not a or (o.noAtlases and o.noAtlases[name]) then return end
+    f._atlas, f._texture, f._colorTex = name, nil, nil
+    if useSize then f._w, f._h = a[1], a[2] end
+  end
+  function Frame.GetAtlas(f) return f._atlas end
+  -- a mask over a texture (the game's round portrait mask makes an icon round)
+  function Frame.SetMask(f, path) f._mask = path end
   function Frame.SetTexture(f, path, g, b, a)
     if type(path) == "number" and type(g) == "number" then
       f._colorTex, f._texture = { path, g, b, a or 1 }, nil
@@ -989,6 +1020,7 @@ function FakeGame.newClient(o)
   env.CreateFrame = function(kind, fname, parent, template)
     local f = mock(kind, fname, parent)
     f._template = template
+    f._byAddon = fromAddon(2) or nil -- the addon's own (its scripts are its to hook)
     if kind == "Button" or kind == "CheckButton" then f._font = "GameFontNormal" end
     if kind == "EditBox" then f._font = "ChatFontNormal" f._autoFocus = true end
     for t in tostring(template or ""):gmatch("[^,%s]+") do
@@ -1033,7 +1065,13 @@ function FakeGame.newClient(o)
   env.SlashCmdList = {}
   env.InCombatLockdown = function() return client.combat and true or false end
   -- sounds are only counted, never played (client.sounds = { soundKitID, ... })
-  env.SOUNDKIT = { IG_QUEST_LIST_OPEN = 875 }
+  -- (the recipe toast's id here is the pretend game's own; the addon asks for it by name)
+  env.SOUNDKIT = { IG_QUEST_LIST_OPEN = 875, IG_QUEST_LIST_COMPLETE = 878, UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST = 73919 }
+  env.C_Texture = { GetAtlasInfo = function(name)
+    local a = FakeGame.ATLASES[name]
+    if not a or (o.noAtlases and o.noAtlases[name]) then return nil end
+    return { width = a[1], height = a[2] }
+  end }
   client.sounds = {}
   env.PlaySound = function(kit) client.sounds[#client.sounds + 1] = kit return true end
   -- the addon's own sound files, only counted too (client.soundFiles = { { path, channel }, ... })
@@ -1333,10 +1371,19 @@ function FakeGame.newClient(o)
   env.GetMoney = function() return o.money or 5000000 end
   env.C_Container = {
     GetContainerNumSlots = function(bag) local b = o.bags and o.bags[bag] return b and #b or 0 end,
+    -- a slot may say bound (soulbound) or quest (a quest item); an item may say either for every slot of it
     GetContainerItemInfo = function(bag, slot)
       local s = o.bags and o.bags[bag] and o.bags[bag][slot]
       if not s then return nil end
-      return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id }
+      local it = item(s.id) or {}
+      return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id,
+        isBound = (s.bound or it.bound) and true or false, quality = it.quality or 1 }
+    end,
+    GetContainerItemQuestInfo = function(bag, slot)
+      local s = o.bags and o.bags[bag] and o.bags[bag][slot]
+      if not s then return nil end
+      local it = item(s.id) or {}
+      return { isQuestItem = (s.quest or it.quest) and true or false, isActive = false }
     end,
   }
   env.C_ChatInfo = {
@@ -1380,7 +1427,8 @@ function FakeGame.newClient(o)
       client.itemRequests = client.itemRequests or {}
       client.itemRequests[tonumber(id) or 0] = true
     end,
-    -- id, type, subtype, equip slot, icon, class id, subclass id (items say classID and sub)
+    -- id, type, subtype, equip slot, icon, class id, subclass id (items say classID, subclassID, sub and equip,
+    -- "INVTYPE_CHEST")
     GetItemInfoInstant = function(id)
       local it = item(id)
       if not it then return nil end
@@ -1611,15 +1659,18 @@ function FakeGame.newClient(o)
   -- chat filters, unit tooltips, the chat box and the mail window
   client.filters = {}
   env.ChatFrame_AddMessageEventFilter = function(ev, fn) client.filters[ev] = fn end
-  env.Enum = { TooltipDataType = { Item = 0, Unit = 2 } }
-  env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
-    if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
-  end }
+  env.Enum = { TooltipDataType = { Item = 0, Unit = 2 }, PlayerInteractionType = { MailInfo = 17 } }
+  if not o.noTooltipProcessor then
+    env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
+      if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
+    end }
+  end
   client.hooks = {}
   env.hooksecurefunc = function(a, b, c)
     local tbl, key, fn
     if type(a) == "string" then tbl, key, fn = env, a, b else tbl, key, fn = a, b, c end
     client.hooks[#client.hooks + 1] = key
+    gameHook(tostring(key), 2)
     if fromAddon(2) and (key == "ParseText" or tostring(key):match("^ChatEdit_") or tbl == env.ChatFrameUtil
       or (type(tbl) == "table" and rawget(tbl, "_chatBox"))) then
       taint("a hook on the chat box (" .. tostring(key) .. ")")
@@ -1645,12 +1696,45 @@ function FakeGame.newClient(o)
   -- the mailbox (client.openMail() / closeMail()): items picked up or split off a bag slot onto the cursor, put in
   -- the send form's attachments, and taken from the bags when SendMail goes (MAIL_SEND_SUCCESS a moment later, or
   -- MAIL_FAILED while client.mailFails). client.mail.sent = { { to, subject, body, items = { { id, count } } } }.
+  -- It opens and closes as Forever's own UI runs it (Blizzard_MailFrame and PlayerInteractionFrameManager in the
+  -- game's source): the client starts and ends the mail interaction, sending PLAYER_INTERACTION_MANAGER_FRAME_SHOW and
+  -- _HIDE (Enum.PlayerInteractionType.MailInfo), and the game's own handler of those (registered before any addon's,
+  -- so it hears them first) shows and hides MailFrame. MAIL_SHOW and MAIL_CLOSED come too, but nothing of the game's
+  -- listens for them. MailFrame is a UI panel: Escape (pressEscape, as the game's CloseAllWindows), its X
+  -- (MailFrame.CloseButton) and another panel taking its place hide it, and its own OnHide calls CloseMail().
+  --   client.closeMail(how): how the mailbox closes. "walk" (the default: walking away, or another interaction taking
+  --     over) and "loading" (a loading screen) are the client ending it: MAIL_CLOSED while the window is still up,
+  --     then the interaction's HIDE, which hides it. "escape", "x" and "panel" are the game's UI hiding the window
+  --     first; its OnHide calls CloseMail(), which sends addons client.closeMailSends (default none: what Forever sends
+  --     there can't be read from its source, and on build 11 the addon's MAIL_CLOSED handler never heard it).
   env.ATTACHMENTS_MAX_SEND = 12
   client.mail = { attach = {}, sent = {} }
   env.MailFrame = gameFrame(mock("Frame", "MailFrame", env.UIParent))
   env.MailFrame:SetSize(338, 424)
   env.MailFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
   env.MailFrame._shown = false
+  env.MailFrame.CloseButton = env.CreateFrame("Button", nil, env.MailFrame, "UIPanelCloseButton")
+  env.MailFrame.CloseButton:SetPoint("TOPRIGHT", env.MailFrame, "TOPRIGHT", 4, 5)
+  client.panels = { env.MailFrame } -- the game's UI panels Escape closes
+  client.closeMailSends = {}
+  local function mailEvent(e)
+    if e == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+      env.MailFrame:Hide() -- the game's MailFrame_Hide, before any addon hears it
+      client.fire(e, env.Enum.PlayerInteractionType.MailInfo)
+    else
+      client.fire(e)
+    end
+  end
+  -- the interaction ends: byUI, from CloseMail() (the window already hidden); else the client ends it
+  local function endMail(byUI)
+    if not client.mail.open then return end
+    client.mail.open = false
+    for _, e in ipairs(byUI and client.closeMailSends or { "MAIL_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
+      mailEvent(e)
+    end
+  end
+  env.CloseMail = function() endMail(true) end
+  env.MailFrame._scripts.OnHide = function() env.CloseMail() end -- MailMixin:OnHide
   env.SendMailNameEditBox = gameFrame(mock("EditBox", "SendMailNameEditBox", env.MailFrame))
   env.MailFrameTab_OnClick = function(_, tab) client.mail.tab = tab end
   local function slotOf(bag, slot) return o.bags and o.bags[bag] and o.bags[bag][slot] or nil end
@@ -1689,6 +1773,7 @@ function FakeGame.newClient(o)
     end
     client.mail.attach = {}
     client.mail.sent[#client.mail.sent + 1] = { to = to, subject = subject, body = body, items = items }
+    if client.drawBags then client.drawBags() end
     o.after(0.1, function()
       client.fire("MAIL_SEND_SUCCESS")
       client.fire("BAG_UPDATE_DELAYED")
@@ -1730,14 +1815,101 @@ function FakeGame.newClient(o)
     table.remove(client.mail.inbox, i)
     client.fire("MAIL_INBOX_UPDATE")
   end
+  -- the backpack (client.openBags() / closeBags()): the game's own bag window, ContainerFrame1 (its ID the bag, 0),
+  -- with a button per slot, ContainerFrame1Item1.. (each one's ID its slot, GetBagID its bag, as the game's
+  -- ContainerFrameItemButtonMixin answers), drawn from opts.bags[0] by the game (client.drawBags(), again after mail
+  -- takes items out). The mouse: client.mouseFocus is what's under it (GetMouseFoci), client.alt the Alt key, and
+  -- client.altClick(f) is an Alt-left-click on f as the game sends it: GLOBAL_MOUSE_DOWN, the button's own click
+  -- (with Alt held the game's bag button does nothing for it), GLOBAL_MOUSE_UP. client.cursor is what's on the cursor.
+  env.IsAltKeyDown = function() return client.alt and true or false end
+  env.IsControlKeyDown = function() return client.ctrl and true or false end
+  env.GetMouseFoci = function() return { client.mouseFocus } end
+  env.GetCursorInfo = function() if client.cursor then return "item", client.cursor.id end end
+  env.CursorHasItem = function() return client.cursor ~= nil end
+  env.NUM_BAG_SLOTS = 4
+  env.ContainerFrame1 = gameFrame(mock("Frame", "ContainerFrame1", env.UIParent))
+  local bagFrame = env.ContainerFrame1
+  bagFrame:SetSize(196, 236)
+  bagFrame:SetPoint("BOTTOMRIGHT", env.UIParent, "BOTTOMRIGHT", -24, 96)
+  bagFrame._idNum, bagFrame._shown, bagFrame._strata = 0, false, "MEDIUM"
+  bagFrame._dressed = true
+  local bagBg = bagFrame:CreateTexture(nil, "BACKGROUND")
+  bagBg:SetAllPoints()
+  bagBg:SetColorTexture(0.1, 0.08, 0.06, 0.95)
+  local bagTitle = bagFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  bagTitle:SetPoint("TOP", bagFrame, "TOP", 0, -8)
+  bagTitle:SetText("Backpack")
+  client.bagButtons = {}
+  local function bagButton(i)
+    local b = client.bagButtons[i]
+    if b then return b end
+    b = gameFrame(mock("Button", "ContainerFrame1Item" .. i, bagFrame))
+    TEMPLATES.ItemButtonTemplate(b)
+    b._idNum = i
+    rawset(b, "GetBagID", function(self) return self._parent and self._parent._idNum or 0 end)
+    b:SetPoint("TOPLEFT", bagFrame, "TOPLEFT", 12 + ((i - 1) % 4) * 43, -32 - math.floor((i - 1) / 4) * 43)
+    b:SetScript("OnEnter", function(self)
+      client.mouseFocus = self
+      local s = slotOf(0, self._idNum)
+      if s then
+        env.GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        env.GameTooltip:SetItemByID(s.id)
+        env.GameTooltip:Show()
+      end
+    end)
+    b:SetScript("OnLeave", function(self)
+      if client.mouseFocus == self then client.mouseFocus = nil end
+      env.GameTooltip:Hide()
+    end)
+    client.bagButtons[i] = b
+    return b
+  end
+  function client.drawBags()
+    local list = o.bags and o.bags[0] or {}
+    for i = 1, math.max(16, #list) do
+      local b, s = bagButton(i), list[i]
+      if s then
+        b.icon:SetTexture((item(s.id) or {}).icon or 134400)
+        env.SetItemButtonCount(b, s.count)
+        env.SetItemButtonQuality(b, (item(s.id) or {}).quality)
+      else
+        b.icon:SetTexture(nil)
+        env.SetItemButtonCount(b, 0)
+        b.IconBorder:Hide()
+      end
+    end
+  end
+  client.openBags = function() client.drawBags() bagFrame:Show() end
+  client.closeBags = function() bagFrame:Hide() end
+  client.mouseClick = function(f, button, alt)
+    client.mouseFocus, client.alt = f, alt and true or false
+    client.fire("GLOBAL_MOUSE_DOWN", button or "LeftButton")
+    if f and f._scripts.OnClick and not f._disabled then f._scripts.OnClick(f, button or "LeftButton", false) end
+    client.fire("GLOBAL_MOUSE_UP", button or "LeftButton")
+    client.alt = false
+  end
+  client.altClick = function(f, button) client.mouseClick(f, button, true) end
   client.openMail = function()
+    client.mail.open = true
     env.MailFrame:Show()
     client.fire("MAIL_SHOW")
+    client.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", env.Enum.PlayerInteractionType.MailInfo)
     client.fire("MAIL_INBOX_UPDATE")
   end
-  client.closeMail = function()
-    env.MailFrame:Hide()
-    client.fire("MAIL_CLOSED")
+  client.closeMail = function(how)
+    if how == "escape" then
+      FakeGame.pressEscape(client)
+    elseif how == "x" then
+      FakeGame.click(client, env.MailFrame.CloseButton)
+    elseif how == "panel" then
+      env.MailFrame:Hide() -- the panel manager, putting another window in its place
+    elseif how == "loading" then
+      client.fire("LOADING_SCREEN_ENABLED")
+      endMail(false)
+      client.fire("LOADING_SCREEN_DISABLED")
+    else
+      endMail(false)
+    end
   end
 
   -- Gear on the cursor, as the game moves it (the character panel's drag and drop). The cursor holds a bag's item
@@ -2920,8 +3092,8 @@ function FakeGame.mouseAt(client, x, y)
   return best
 end
 
--- Escape: an override binding of the key clicks its button; else the game hides the shown frames named in
--- UISpecialFrames.
+-- Escape: an override binding of the key clicks its button; else the game hides its shown UI panels (the mail
+-- window: client.panels) and the shown frames named in UISpecialFrames, as its CloseAllWindows does.
 function FakeGame.pressEscape(client)
   local command = client.keyCommand("ESCAPE")
   local target, button = tostring(command or ""):match("^CLICK (.-):(.*)$")
@@ -2938,6 +3110,12 @@ function FakeGame.pressEscape(client)
       f._scripts.OnKeyDown(f, "ESCAPE")
       closed = true
       if f._propagate == false then return true end
+    end
+  end
+  for _, f in ipairs(client.panels or {}) do
+    if f:IsShown() then
+      f:Hide()
+      closed = true
     end
   end
   for _, n in ipairs(client.env.UISpecialFrames) do

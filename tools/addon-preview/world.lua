@@ -111,6 +111,15 @@ local CLASSES = {
   [14047] = { 7, "Cloth" }, [4338] = { 7, "Cloth" }, [7068] = { 7, "Elemental" },
 }
 
+-- The subclass ids GetItemInfoInstant gives with those subtypes (armour 1 cloth to 4 plate; weapons by kind), and
+-- the gear's equip slots.
+local SUBCLASS_IDS = { [2] = { ["Two-Handed Axes"] = 1 }, [4] = { Miscellaneous = 0, Cloth = 1, Leather = 2, Mail = 3, Plate = 4 } }
+local EQUIP = { [2851] = "INVTYPE_WAIST", [11604] = "INVTYPE_CHEST", [12640] = "INVTYPE_HEAD", [12784] = "INVTYPE_2HWEAPON",
+  [14152] = "INVTYPE_ROBE", [14154] = "INVTYPE_ROBE", [15062] = "INVTYPE_LEGS", [15063] = "INVTYPE_HAND",
+  [16022] = "INVTYPE_TRINKET" }
+-- Soulbound wherever it is (it can't go in the mail).
+local BOUND = { [6948] = true }
+
 -- Required level and item level, as GetItemInfo gives them: [id] = { required, item level }; the rest 0, 0.
 local LEVELS = {
   [118] = { 1, 5 }, [2459] = { 0, 10 }, [3825] = { 0, 20 }, [13457] = { 48, 58 }, [13452] = { 46, 56 }, [13446] = { 45, 55 },
@@ -269,6 +278,7 @@ return function(now)
     local class = CLASSES[id] or { 7, "Trade Goods" }
     local lv = LEVELS[id] or { 0, 0 }
     W.items[id] = { name = it[1], quality = it[2], icon = "Interface\\Icons\\" .. it[3], classID = class[1], sub = class[2],
+      subclassID = SUBCLASS_IDS[class[1]] and SUBCLASS_IDS[class[1]][class[2]], equip = EQUIP[id], bound = BOUND[id],
       level = lv[1], ilvl = lv[2] }
   end
   for id, s in pairs(SPELLS) do W.spells[id] = { name = s[1], icon = "Interface\\Icons\\" .. s[2] } end
@@ -319,11 +329,13 @@ return function(now)
   }
 
   -- the player's own characters' bags and banks (Bank tab, Mine): private to this account. Kettle Duskhoof
-  -- has never opened a bank.
+  -- has never opened a bank. Kettle Brewgut carries some nobody asked for that guildmates could use (Tithes to send's
+  -- Guildmates could use): Peacebloom (the guild's alchemists), Linen Cloth (its tailors), Devilsaur Gauntlets
+  -- (leather for a druid or rogue in their fifties).
   W.personal = {
     ["Kettle Brewgut"] = { class = "HUNTER", bagsAt = now - 60, bankAt = now - 2 * 86400,
       bags = { it(15993, 4), it(10562, 12), it(12359, 20), it(13446, 5), it(6948, 1), it(13463, 20), it(13463, 6),
-        it(13464, 14), it(8846, 12), it(3713, 10) },
+        it(13464, 14), it(8846, 12), it(3713, 10), it(2447, 20), it(2589, 20), it(15063, 1) },
       bank = { it(15993, 10), it(12359, 60), it(14047, 40), it(7078, 3), it(13444, 8) } },
     ["Kettle Emberbrew"] = { class = "SHAMAN", bagsAt = now - 3 * 86400, bankAt = now - 3 * 86400,
       bags = { it(15993, 2), it(13446, 3), it(13457, 6) },

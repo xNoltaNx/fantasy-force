@@ -22,6 +22,8 @@
     GameFontNormalLarge: [16, '#ffd100'], GameFontHighlightLarge: [16, '#ffffff'], GameFontNormalHuge: [20, '#ffd100'],
     ChatFontNormal: [14, '#ffffff', true],
     NumberFontNormal: [13, '#ffffff', true], NumberFontNormalSmall: [11, '#ffffff', true],
+    // a letter's body in the game's open mail: Friz Quadrata 15, dark brown on the stationery (MailFont_Large)
+    MailTextFontNormal: [15, '#2e1f0f'],
   };
   // "@28": a font set by size (SetFont), the game's font at 28
   const fontOf = (name) => FONTS[name] || (/^@\d+$/.test(name || '') ? [Number(name.slice(1)), '#ffd100'] : FONTS.GameFontNormal);
@@ -70,6 +72,26 @@
     // the sort arrow: a small gold arrow pointing down in the texture's left 9 of 16 pixels
     'interface\\buttons\\ui-sortarrow': svg('<path d="M1.5 3h15L9 14z" fill="#ffd100" stroke="#3a2a00" stroke-width="1.2" stroke-linejoin="round"/>', '0 0 32 16" preserveAspectRatio="none'),
     'interface\\buttons\\ui-scrollbar-knob': svg('<defs><linearGradient id="k" x1="0" x2="1"><stop offset="0" stop-color="#9c8a62"/><stop offset=".5" stop-color="#e7d7a8"/><stop offset="1" stop-color="#7a6a46"/></linearGradient></defs><rect x="9" y="6" width="14" height="20" rx="4" fill="url(#k)" stroke="#1c160b" stroke-width="1.5"/>'),
+    // the achievement alert's glow (a soft gold halo round a toast, in the sheet's left 400x171) and its shine (a
+    // bright streak, at 400..467 x 0..72), drawn added onto what's under them
+    'interface\\achievementframe\\ui-achievement-alert-glow': svg('<defs><filter id="b" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="13"/></filter><radialGradient id="c"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".5"/><stop offset="1" stop-color="#ffb52e" stop-opacity="0"/></radialGradient><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff8dc" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><ellipse cx="200" cy="85.5" rx="200" ry="85.5" fill="url(#c)"/><rect x="44" y="40" width="312" height="91" rx="20" fill="none" stroke="#ffd56a" stroke-width="22" filter="url(#b)"/><path d="M428 0h22l-16 72h-22z" fill="url(#s)"/>', '0 0 512 256" preserveAspectRatio="none'),
+    // the money frame's (and the stack split's) small gold arrows: up, pushed down, disabled grey
+    'interface\\moneyframe\\arrow-left-up': svg('<path d="M21 7L9 16l12 9z" fill="#ffd100" stroke="#3a2a00" stroke-width="1.6" stroke-linejoin="round"/>'),
+    'interface\\moneyframe\\arrow-left-down': svg('<path d="M22 8L10 17l12 9z" fill="#c9a000" stroke="#3a2a00" stroke-width="1.6" stroke-linejoin="round"/>'),
+    'interface\\moneyframe\\arrow-left-disabled': svg('<path d="M21 7L9 16l12 9z" fill="#6e6e6e" stroke="#262626" stroke-width="1.6" stroke-linejoin="round"/>'),
+    'interface\\moneyframe\\arrow-right-up': svg('<path d="M11 7l12 9-12 9z" fill="#ffd100" stroke="#3a2a00" stroke-width="1.6" stroke-linejoin="round"/>'),
+    'interface\\moneyframe\\arrow-right-down': svg('<path d="M12 8l12 9-12 9z" fill="#c9a000" stroke="#3a2a00" stroke-width="1.6" stroke-linejoin="round"/>'),
+    'interface\\moneyframe\\arrow-right-disabled': svg('<path d="M11 7l12 9-12 9z" fill="#6e6e6e" stroke="#262626" stroke-width="1.6" stroke-linejoin="round"/>'),
+    // the game's refresh button: a gold arrow curling round on a dark disc (the picker's reroll)
+    'interface\\buttons\\ui-refreshbutton': svg('<circle cx="16" cy="16" r="14.5" fill="#1d150b" stroke="#8a6a1e" stroke-width="2"/><path d="M23.5 12.5A8.5 8.5 0 1 0 24.2 19" fill="none" stroke="#3a2a00" stroke-width="5" stroke-linecap="round"/><path d="M23.5 12.5A8.5 8.5 0 1 0 24.2 19" fill="none" stroke="#ffd100" stroke-width="3" stroke-linecap="round"/><path d="M26.5 6.5l-1 9-8-3.6z" fill="#ffd100" stroke="#3a2a00" stroke-width="1.2" stroke-linejoin="round"/>'),
+    // the quest log's title highlight: a soft pale bar, faded at both ends
+    'interface\\questframe\\ui-questtitlehighlight': svg('<defs><linearGradient id="q" x1="0" x2="1"><stop offset="0" stop-color="#d8e4ff" stop-opacity="0"/><stop offset=".2" stop-color="#d8e4ff" stop-opacity=".38"/><stop offset=".8" stop-color="#d8e4ff" stop-opacity=".38"/><stop offset="1" stop-color="#d8e4ff" stop-opacity="0"/></linearGradient></defs><rect width="32" height="32" fill="url(#q)"/>', '0 0 32 32" preserveAspectRatio="none'),
+  };
+  // Lookalikes for the game's atlas pieces the addon names (FakeGame.ATLASES).
+  const ATLAS = {
+    // the crafting toast's plate ("New recipe learned"): a dark banner in gold trim with a round socket on its left,
+    // open in the middle for the icon drawn beneath it
+    'recipetoast-bg': svg('<defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d2c18"/><stop offset=".45" stop-color="#1b1209"/><stop offset="1" stop-color="#2b1e10"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".28" stop-color="#d9b25a"/><stop offset=".55" stop-color="#7a5a22"/><stop offset=".8" stop-color="#d8b25a"/><stop offset="1" stop-color="#5e4718"/></linearGradient><mask id="h"><rect width="312" height="89" fill="#fff"/><circle cx="50" cy="44.5" r="30.5" fill="#000"/></mask></defs><g mask="url(#h)"><rect x="34" y="11" width="266" height="67" rx="9" fill="url(#p)" stroke="#120d05" stroke-width="4"/><rect x="34" y="11" width="266" height="67" rx="9" fill="none" stroke="url(#g)" stroke-width="2.2"/><rect x="39" y="16" width="256" height="57" rx="6" fill="none" stroke="#8d6e2e" stroke-opacity=".55" stroke-width="1"/><circle cx="50" cy="44.5" r="38" fill="#140d06" stroke="#120d05" stroke-width="4"/><circle cx="50" cy="44.5" r="35" fill="none" stroke="url(#g)" stroke-width="5"/><circle cx="50" cy="44.5" r="31.6" fill="none" stroke="#2a1e08" stroke-width="1.4"/></g>', '0 0 312 89'),
   };
   const CLASS_BY_COORD = {};
   const tgaUrls = {};
@@ -312,6 +334,7 @@
       if (n.tp) n.tp.split(/[,\s]+/).forEach((t) => cls.push('tpl-' + cssClass(t)));
       if (n.nm === 'Minimap') cls.push('minimap');
       if (n.bd) cls.push(/sliderbar/i.test(n.bd) ? 'bd-slider' : /tooltip/i.test(n.bd) ? 'bd-tooltip' : /gold-border/i.test(n.bd) ? 'bd-gold' : 'bd-dialog');
+      if (n.bd && n.bde) cls.push('bd-edge');
       for (const f of ['chk', 'sel', 'lock', 'dis']) if (n[f]) cls.push(f);
       if (n.m || n.wh) cls.push('mouse');
       el.className = cls.join(' ');
@@ -353,7 +376,7 @@
         sp.style.maxWidth = cut ? '100%' : '';
       }
     } else {
-      const url = n.tex != null && !n.gr ? textureUrl(n.tex, n.tc, n.vc) : null;
+      const url = n.atl ? ATLAS[n.atl] || null : n.tex != null && !n.gr ? textureUrl(n.tex, n.tc, n.vc) : null;
       st.backgroundColor = n.col ? rgba(n.col) : '';
       if (n.gr) {
         // a plain texture faded between two colours (SetGradient): left to right, or bottom to top
@@ -373,7 +396,8 @@
           const fx = tc[1] < tc[0], fy = tc[3] < tc[2];
           st.transform = fx || fy ? `scale(${fx ? -1 : 1}, ${fy ? -1 : 1})` : '';
         } else { st.backgroundSize = '100% 100%'; st.backgroundPosition = ''; st.transform = ''; }
-        st.borderRadius = isClass ? '50%' : '';
+        // the round portrait mask (SetMask) makes an icon round, as the class circles are
+        st.borderRadius = isClass || (n.mask && /tempportraitalphamask/i.test(n.mask)) ? '50%' : '';
       } else st.backgroundImage = '';
       st.filter = n.ds ? 'grayscale(1)' : '';
       st.mixBlendMode = n.bl === 'ADD' ? 'plus-lighter' : '';
@@ -477,7 +501,7 @@
       e.preventDefault();
       if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) document.activeElement.blur();
       const p = gamePos(e);
-      pressed = { id, x: p.x, y: p.y, button: e.button === 2 ? 'RightButton' : 'LeftButton', dragging: false, shift: e.shiftKey };
+      pressed = { id, x: p.x, y: p.y, button: e.button === 2 ? 'RightButton' : 'LeftButton', dragging: false, shift: e.shiftKey, alt: e.altKey };
       el.classList.add('down');
       if (e2.node.k === 'Slider') { pressed.slider = true; slide(id, p); }
     });
@@ -533,7 +557,7 @@
     }
     const under = document.elementFromPoint(e.clientX, e.clientY);
     const target = under && under.closest('.frame');
-    if (target && +target.dataset.id === pr.id) act('click', pr.id, pr.button, pr.shift || e.shiftKey);
+    if (target && +target.dataset.id === pr.id) act('click', pr.id, pr.button, pr.shift || e.shiftKey, pr.alt || e.altKey);
   });
 
   // ------------------------------------------------------------------- chat --
@@ -615,7 +639,14 @@
     race: document.getElementById('race'), officer: document.getElementById('officer'),
     blocked: document.getElementById('blocked'), data: document.getElementById('data'), ask: document.getElementById('ask'),
     slash: document.getElementById('slash'), reset: document.getElementById('reset'),
+    mail: document.getElementById('mail'), bags: document.getElementById('bags'),
   };
+  // The mailbox and the backpack, open or not in this game (a new game starts with both shut).
+  const shut = { mail: true, bags: true };
+  function showShut() {
+    bar.mail.textContent = shut.mail ? 'Open mailbox' : 'Close mailbox';
+    bar.bags.textContent = shut.bags ? 'Open bags' : 'Close bags';
+  }
   const DEFAULTS = { race: 'Orc', officer: false, blocked: false, data: 'full' };
   let settings = { ...DEFAULTS };
   function readHash() {
@@ -639,6 +670,7 @@
     for (const e of els.values()) e.el.remove();
     els.clear();
     hovered = null; pressed = null; updating = false;
+    shut.mail = shut.bags = true; showShut();
     drawTooltip(null);
     if (!newState()) return;
     setChatType('SAY');
@@ -655,6 +687,8 @@
   bar.blocked.addEventListener('change', () => reload({ blocked: bar.blocked.checked }));
   bar.data.addEventListener('change', () => boot({ ...settings, data: bar.data.value }, '', '', 'last'));
   bar.ask.addEventListener('click', () => act('ask'));
+  bar.mail.addEventListener('click', () => { shut.mail = !shut.mail; showShut(); act('mail', !shut.mail); });
+  bar.bags.addEventListener('click', () => { shut.bags = !shut.bags; showShut(); act('bags', !shut.bags); });
   bar.reset.addEventListener('click', () => { chatLog.innerHTML = ''; boot({ ...DEFAULTS }, '', '', 'last'); });
   bar.slash.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
@@ -676,6 +710,8 @@
     find: (text, partial) => [...els.values()].filter((e) => e.node && e.node.text != null
       && (partial ? String(e.node.text).includes(text) : e.node.text === text)).map((e) => e.el.getBoundingClientRect()),
     frameAt: (id) => els.get(id) && els.get(id).el.getBoundingClientRect(),
+    // a named frame's box (ContainerFrame1Item6, FantasyForceToast1), or null when it isn't shown
+    named: (name) => { for (const e of els.values()) if (e.node && e.node.nm === name) return e.el.getBoundingClientRect(); return null; },
     findTex: (part) => [...els.values()].filter((e) => e.node && typeof e.node.tex === 'string' && e.node.tex.toLowerCase().includes(part.toLowerCase()))
       .map((e) => e.el.getBoundingClientRect()),
   };
