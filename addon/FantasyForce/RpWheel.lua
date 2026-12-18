@@ -146,7 +146,9 @@ wheel.HUB_DARK = 0.6
 -- The pie set back behind a ring opened from one of its slices (the pie's Sets, RpPieSets.lua), as a marking menu's
 -- depths (the Director, 17 Dec: "more transparent on the depth you're not at"): its slices but that one, and its own
 -- middle, fade to BACK_ALPHA and go grey, over BACK_T; the slice the ring opened from stays in front, where you came
--- from.
+-- from. BACK_ALPHA measured on the screen (the Live's frame 668, gold rims as CIE L* off the pie's dark backing): the
+-- ring's stand 69 off it; at 0.25 the pie behind stood 28 (0.38 of the ring's, the frame the Director marked); at 0.1
+-- it stands 14 (0.21), its faintest rim 8, clearly behind yet still there; at 0.07 the faintest drops to 5.
 wheel.BACK_ALPHA, wheel.BACK_T = 0.1, 0.12
 wheel.back, wheel.backTo, wheel.front = 0, 0, nil
 
