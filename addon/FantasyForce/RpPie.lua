@@ -71,22 +71,28 @@ function P.setCast(text)
   b:SetAttribute("*macrotext1", text)
 end
 
--- Just before the release's click: what it does (P.decide), and the picked slice's cast for the secure template.
+-- Just before the release's click: what it does (P.decide), and the picked slice's cast for the secure template (out of
+-- combat: d.cast, so its line can rest a while after it went).
 function P.preClick(down)
   if down then return end
   local d = P.decide()
   P.decision = d
   local s = d and d.slice and d.slice.sit
-  P.setCast(s and not s.flyout and A.castLine(s) or nil)
+  local text = s and not s.flyout and A.castLine(s) or nil
+  P.setCast(text)
+  if d then d.cast = text ~= nil and not inCombat() end
 end
 
--- After the click: the press opens the pie; the release does what was decided, and the cast comes off.
+-- After the click: the press opens the pie; the release does what was decided, and the cast comes off. Ctrl held for
+-- the key itself (a pie key of Ctrl-T) isn't Ctrl asking for a resting line (rp.force).
 function P.postClick(down)
   if down then return P.press() end
   local d = P.decision
   P.decision = nil
   P.setCast(nil)
-  P.release(d)
+  rp.ctrlTaken = (P.key() or ""):find("CTRL-", 1, true) ~= nil
+  pcall(P.release, d)
+  rp.ctrlTaken = nil
   -- the rings' snippets back on the pie's usual shape, for the next press (RpPieRing.lua; out of combat)
   if ns.rpPieRing and not inCombat() then pcall(ns.rpPieRing.arm) end
 end
@@ -131,7 +137,7 @@ function P.release(d)
   if d.ring then return ns.rpPieRing.released() end
   if not (d.slice or d.tap) then return wheel.close() end
   wheel.letGo()
-  if d.slice then wheel.click(d.slice, "LeftButton") end
+  if d.slice then wheel.click(d.slice, "LeftButton", d.cast) end
 end
 
 -- ------------------------------------------------------------------ the key --

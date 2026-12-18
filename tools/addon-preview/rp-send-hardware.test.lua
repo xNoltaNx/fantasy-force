@@ -55,6 +55,8 @@ local function mk(name, extra)
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
   for k, v in pairs(extra or {}) do opts[k] = v end
+  -- a line with every cast: these test where each line is sent (the rest on spell lines is rp-rest.test.lua's)
+  if opts.charDB.rpRest == nil then opts.charDB.rpRest = 0 end
   local c = FakeGame.newClient(opts)
   c.fire("PLAYER_LOGIN")
   c.fire("GUILD_ROSTER_UPDATE")

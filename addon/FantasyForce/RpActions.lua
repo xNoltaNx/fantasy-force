@@ -147,13 +147,18 @@ function A.lay(o, b)
   o:Show()
 end
 
--- After the spell: the line (PostClick, the same click). The button's own click: a slice's, or a ring's spell's.
+-- After the spell: the line (PostClick, the same click), resting a while after it went (rp.send's cast). The button's
+-- own click: a slice's, or a ring's spell's.
 function A.clicked(o, mouse)
   local b = o.visual
   if not b then return end
-  if b.opt then return A.optionClick(b, mouse) end
-  return wheel.click(b, mouse)
+  local cast = mouse ~= "RightButton" and o.castText ~= nil
+  if b.opt then return A.optionClick(b, mouse, cast) end
+  return wheel.click(b, mouse, cast)
 end
+
+-- Whether a macro's /cast of s's spell goes before its line (A.macroBody: when its spell is known).
+function rp.casts(s) return A.castLine(s) ~= nil end
 
 -- Each wheel frame, out of combat: a secure button over every slice and ring's spell that casts, once it's in place;
 -- none over anything else, or once the wheel closes, or while the pie's key is held (its release casts: RpPie.lua).
@@ -196,8 +201,8 @@ end
 -- ------------------------------------------------------------- a ring's spell --
 
 -- A fly-out's spell clicked in its ring (RpPieRing.lua: its own button in combat, else through its secure button after
--- the cast): its line, or why not; the wheel closes when it went. Right-click: its lines to pick from.
-function A.optionClick(fb, mouse)
+-- the cast: cast true): its line, or why not; the wheel closes when it went. Right-click: its lines to pick from.
+function A.optionClick(fb, mouse, cast)
   local opt = fb.opt
   if not opt or not wheel.isOpen then return end
   if mouse == "RightButton" then
@@ -208,7 +213,7 @@ function A.optionClick(fb, mouse)
     print_("you haven't learned " .. shown(opt) .. " yet.")
     return
   end
-  local said = rp.send(opt.key, nil, rp.shift(), rp.alt())
+  local said = rp.send(opt.key, nil, rp.shift(), rp.alt(), cast)
   if said then print_(said) else wheel.close() end
 end
 

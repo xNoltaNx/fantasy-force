@@ -42,6 +42,8 @@ local function mk(name, extra)
     roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
   local beforeLogin = extra and extra.beforeLogin
   for k, v in pairs(extra or {}) do if k ~= "beforeLogin" then opts[k] = v end end
+  -- a line with every cast: these test the casts (the rest on spell lines is rp-rest.test.lua's)
+  if opts.charDB.rpRest == nil then opts.charDB.rpRest = 0 end
   local c = FakeGame.newClient(opts)
   if beforeLogin then beforeLogin(c) end
   c.fire("PLAYER_LOGIN")

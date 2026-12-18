@@ -138,6 +138,7 @@ function rp.say(line, where, alt, sit)
     if not ok then return rp.whyNot(why) end
   end
   if target and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(target) end
+  rp.restFrom(sit)
   if line.anim then
     local anim = line.anim
     after(rp.ANIM_DELAY, function() try(DoEmote, anim) end)
@@ -146,13 +147,17 @@ function rp.say(line, where, alt, sit)
 end
 
 -- /rp <key> [n]: a random line of a situation (its shuffle bag; with a player targeted, a line naming them first), or
--- its nth. shift: /say; alt: the action alone. Nil when it went, else the line to print.
-function rp.send(key, n, shift, alt)
+-- its nth. shift: /say; alt: the action alone. cast: this press cast its spell (true), or a macro's /cast went before it
+-- ("macro": when its spell is known); then a random line resting (rp.restLeft) stays unsaid, the cast having answered
+-- the press, unless Ctrl is held (rp.force). Nil when it went or rests, else the line to print.
+function rp.send(key, n, shift, alt, cast)
   local who = rp.who()
   local list = rp.list()
   if #list == 0 then return "no RP lines here yet: /rp edit to write your own." end
   local sit = R.find(list, key)
   if not sit then return "there's no /rp " .. str(key) .. ": /rp list shows them." end
+  if cast == "macro" then cast = rp.casts(sit) end
+  if cast and not n and rp.restLeft(sit) > 0 and not rp.force() then return nil end
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
@@ -164,6 +169,73 @@ end
 
 function rp.shift() return try(IsShiftKeyDown) and true or false end
 function rp.alt() return try(IsAltKeyDown) and true or false end
+-- Ctrl held: a resting line goes anyway (Shift is /say and Alt the emote alone; Ctrl was free). Not while the key
+-- being let go holds Ctrl itself (a pie key of Ctrl-T: RpPie.lua sets rp.ctrlTaken for its release).
+function rp.force() return try(IsControlKeyDown) and not rp.ctrlTaken and true or false end
+
+-- ------------------------------------------------------------------ the rest --
+-- When each rest's line last went (GetTime's), by R.restKey: this session only, so a /reload starts them all afresh.
+rp.rested = {}
+
+local function now() return num(try(GetTime), 0) end
+
+-- The character's rest, in seconds (R.RESTS; 0: every cast).
+function rp.restLength() return R.restLength(rp.charDB().rpRest) end
+
+-- Seconds left before sit's line goes with its cast again (0: it goes).
+function rp.restLeft(sit)
+  local key = R.restKey(rp.list(), sit)
+  return key and R.restLeft(rp.rested[key], rp.restLength(), now()) or 0
+end
+
+-- A line of sit's went (any way: a cast, a click in a fight, the picker, Ctrl): its rest starts again.
+function rp.restFrom(sit)
+  local key = R.restKey(rp.list(), sit)
+  if key then rp.rested[key] = now() end
+end
+
+-- The character's pick of rest (seconds, one of R.RESTS), kept, in place: the next cast reads it.
+function rp.setRest(sec)
+  rp.charDB().rpRest = R.restLength(sec)
+  local p = rp.edit
+  if p and p.rest then p.rest:SetText(R.restName(rp.restLength())) end
+end
+
+-- The editor's spot for it: "Spell lines [ 5 min ]" at x, y in parent, width across, as the Pie key's. A click: the
+-- choices, the one kept in gold; a click on one keeps it.
+rp.REST_TIP = "How often a spell's line goes with its cast (Conjure Water, a buff, a portal): every cast, or once in "
+  .. "a while, the cast going quietly between. Each situation keeps its own; what only speaks always speaks. Ctrl held "
+  .. "as you cast says it anyway."
+function rp.restSpot(parent, px, py, width)
+  local p = rp.edit
+  if p and p.rest then return p.rest end
+  local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
+  label:SetText("Spell lines")
+  local b = ui.button(parent, px + 52, py, num(width, 156) - 52, R.restName(rp.restLength()),
+    function(self) rp.toggleRest(self) end)
+  if not b then return nil end
+  b.label = label
+  ui.tip(b, "Spell lines", rp.REST_TIP)
+  b:HookScript("OnShow", function(self) self:SetText(R.restName(rp.restLength())) end)
+  return b
+end
+
+function rp.toggleRest(anchor)
+  if not rp.restMenu then rp.restMenu = ui.menuFrame("FantasyForceRpRest", "Spell lines") or false end
+  local m = rp.restMenu
+  if not m then return end
+  if ui.menuOpenFor(m, "rest") then
+    m:Hide()
+    return
+  end
+  local entries, kept = {}, rp.restLength()
+  for _, sec in ipairs(R.RESTS) do
+    local name = R.restName(sec)
+    entries[#entries + 1] = { label = sec == kept and ("|cffffd100" .. name .. "|r") or name, run = function() rp.setRest(sec) end }
+  end
+  ui.openMenu(m, entries, anchor, "rest", 120, "Spell lines")
+end
 
 function rp.charDB() return chat.charDB() end
 
@@ -231,7 +303,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 484, 20, 13, 12
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 510, 20, 13, 13
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -329,6 +401,8 @@ function rp.makeEditor()
   p.nestedLabel = p.nested and p.nested.label
   -- every situation that only speaks in one Talk bubble, or all on the pie (RpPieTalk.lua)
   p.talk = rp.talkSpot(f, 6, -176 - listH)
+  -- how often a spell's line goes with its cast: every cast, or once a rest
+  p.rest = rp.restSpot(f, 8, -202 - listH, 156)
 
   -- the picked situation
   local X = 176
@@ -698,6 +772,8 @@ function rp.firstWizard(thenDo) return false end
 -- a situation or fly-out spell put on an action bar (nil, or why not; it says which in chat).
 function rp.wheelStep(dt) end
 function rp.castNote(sit) return nil end
+-- whether a macro's /cast of sit's spell goes before its /rp (its spell known: RpActions' macro has the /cast)
+function rp.casts(sit) return false end
 
 -- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none), and the editor's Pie key spot, made in
 -- parent at x, y, width across (nil when it can't be).
@@ -728,7 +804,9 @@ if type(SlashCmdList) == "table" then
       local p = R.parse(msg)
       local said
       if p.verb == "send" then
-        said = rp.send(p.key, p.n, rp.shift(), rp.alt()) -- a macro run with Shift held: /say; Alt: the emote alone
+        -- a macro run with Shift held: /say; Alt: the emote alone. After its /cast (RpActions' macro, "/cast Conjure
+        -- Water" then "/rp water"), a resting line stays unsaid (Ctrl: it goes); typed, the same (it can't tell)
+        said = rp.send(p.key, p.n, rp.shift(), rp.alt(), "macro")
       elseif p.verb == "toggle" then
         said = rp.showIcon(not rp.iconShown())
       elseif p.verb == "show" or p.verb == "hide" then

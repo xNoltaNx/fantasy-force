@@ -506,6 +506,54 @@ function R.actionFor(sit, rng, target)
   return pool[roll(rng, #pool)]
 end
 
+-- ------------------------------------------------------------------ the rest --
+-- A spell cast often (Conjure Water, a buff, a portal) casts every time, but the line that goes with it rests a while
+-- once said (the Director, build 14, 17 Dec: "let's make a cooldown on how often we do lore messages with spells like
+-- water etc things you cast a lot"). The rest is a situation's: Water's doesn't quiet Portal, and a fly-out's spells
+-- share their situation's (one portal line a rest, whichever city). What only speaks never rests. R.RESTS: the choices,
+-- in seconds (0: every cast); R.REST: the rest unless one is picked.
+R.RESTS = { 0, 60, 180, 300, 600 }
+R.REST = 300
+
+-- A rest's length from what's saved: one of R.RESTS, else R.REST.
+function R.restLength(v)
+  for _, s in ipairs(R.RESTS) do if v == s then return s end end
+  return R.REST
+end
+
+-- A rest's name: "Every cast", "1 min", "10 min".
+function R.restName(sec)
+  if sec == 0 then return "Every cast" end
+  return floor(sec / 60) .. " min"
+end
+
+-- Whose rest sit's line keeps, in list (the situations): its own for a situation with a spell or a fly-out, its
+-- fly-out's for one of its spells; nil for one that only speaks.
+function R.restKey(list, sit)
+  if type(sit) ~= "table" or type(sit.key) ~= "string" then return nil end
+  if type(sit.flyout) == "table" and #sit.flyout > 0 then return sit.key end
+  if type(sit.action) == "table" and sit.action.spell then return sit.key end
+  for _, s in ipairs(type(list) == "table" and list or {}) do
+    for _, f in ipairs(type(s.flyout) == "table" and s.flyout or {}) do
+      if f == sit or f.key == sit.key then return s.key end
+    end
+  end
+  return nil
+end
+
+-- Seconds left of a rest len long, its line said at said (GetTime's), now t: 0 when it's over or there's none.
+function R.restLeft(said, len, t)
+  if type(said) ~= "number" or not len or len <= 0 then return 0 end
+  local left = said + len - (tonumber(t) or 0)
+  return left > 0 and left or 0
+end
+
+-- Seconds as a clock: "4:05" (a part second counts as a whole one).
+function R.restClock(sec)
+  local s = math.ceil(tonumber(sec) or 0)
+  return floor(s / 60) .. ":" .. string.format("%02d", s % 60)
+end
+
 -- ------------------------------------------------------------------ mail --
 -- The Tithe's mails in your voice: R.mailNote(ctx) gives a subject and a letter (Send Mail's Body), nil until you've
 -- kept a voice in the wizard (the Tithe's plain note goes then). ctx = { kind = "ask" (what they asked for), "gift"

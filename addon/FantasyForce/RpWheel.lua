@@ -695,6 +695,7 @@ function wheel.step(elapsed)
     end
     return
   end
+  pcall(wheel.tickTip)
   wheel.watch()
 end
 
@@ -801,16 +802,40 @@ function wheel.tip(b)
   else
     try(tt.SetPoint, tt, "RIGHT", f, "CENTER", -f.radius - 4 - past, 0)
   end
+  wheel.tipped = b
   wheel.tipLines(tt, s)
 end
 
--- A situation's (or a fly-out spell's) tooltip text: its name, its first line, what it casts, what each click does.
+-- While a button's tooltip is up with a rest in it: drawn again as its clock changes, once a second (and its rest
+-- line gone once it's over).
+function wheel.tickTip()
+  local b, tt = wheel.tipped, GameTooltip
+  if not b then return end
+  if not (tt and b.sit and try(tt.IsOwned, tt, b)) then
+    wheel.tipped = nil
+    return
+  end
+  if wheel.restClock(b.sit) ~= wheel.tipClock then wheel.tip(b) end
+end
+
+-- A rest's clock for s's tooltip ("3:12"), while its line rests (rp.restLeft); nil when it doesn't.
+function wheel.restClock(s)
+  local left = type(s) == "table" and rp.restLeft(s) or 0
+  return left > 0 and R.restClock(left) or nil
+end
+
+-- A situation's (or a fly-out spell's) tooltip text: its name, its first line, what it casts, how long its line rests
+-- (counting down while it's up: wheel.step), what each click does.
 function wheel.tipLines(tt, s)
+  wheel.tipClock = nil
   if s.tip then return s.tip(tt, s) end -- a slice of its own (the pie's Sets)
   try(tt.SetText, tt, s.label)
-  if s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
+  if s.lines and s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
   local cast = rp.castNote(s)
   if cast then try(tt.AddLine, tt, cast, 0.5, 0.85, 1, true) end
+  local clock = wheel.restClock(s)
+  wheel.tipClock = clock
+  if clock then try(tt.AddLine, tt, "Line rests " .. clock .. ". Ctrl: say it now.", 0.7, 0.7, 0.7, true) end
   if s.flyout then
     try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held pie key: flick to it, then on to a spell. "
       .. "Right-click: pick a line.", 1, 0.82, 0, true)
@@ -835,9 +860,10 @@ function wheel.placePicker(menu)
 end
 
 -- Click: a random line, to the chat the chat box is on, and the wheel closes. Shift: /say. Alt: the action alone, as
--- /e. Right-click: that situation's picker.
+-- /e. Right-click: that situation's picker. cast: the click cast its spell (RpActions' secure button over it, or the
+-- pie key's release): its line rests a while after it went (rp.send), the cast answering the press; Ctrl: it goes.
 -- Every press says something: the line, or one short line on why not (and the wheel stays open to try another).
-function wheel.click(b, mouse)
+function wheel.click(b, mouse, cast)
   local s = b.sit
   if not s or not wheel.isOpen then return end
   if s.click then return s.click(b, mouse) end -- a slice of its own (the pie's Sets: its ring)
@@ -848,7 +874,7 @@ function wheel.click(b, mouse)
   -- a fly-out's spells: its ring, to click (RpPieRing.lua); the wheel stays open
   local ring = ns.rpPieRing
   if ring and ring.kindOf(s) then return ring.sliceClick(b) end
-  local said = rp.send(s.key, nil, rp.shift(), rp.alt())
+  local said = rp.send(s.key, nil, rp.shift(), rp.alt(), cast)
   if said then print_(said) else wheel.close() end
 end
 
