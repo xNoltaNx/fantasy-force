@@ -115,9 +115,11 @@ local toxicButton = toxic.frames.target and toxic.frames.target.markButton
 local goatButton = goat.frames.target and goat.frames.target.markButton
 check(not shown(skull), "no skull on a friendly player")
 check(shown(toxicButton) and shown(goatButton), "a toxic button and a GOATED button on a friendly player")
-local tx = offset(A, toxicButton)
+local tx, ty = offset(A, toxicButton)
 local gx = offset(A, goatButton)
-check(tx < 0, "the toxic button on the portrait's left: " .. tx)
+check(tx < 0 and ty > 0, "the toxic button at the portrait's top left: " .. tx .. ", " .. ty)
+local kx, ky = offset(A, skull)
+check(math.abs(tx - kx) < 0.5 and math.abs(ty - ky) < 0.5, "where an enemy's skull goes (the Director, 18 Dec)")
 check(gx > 0, "the GOATED button on its right: " .. gx)
 check(toxicButton.icon._texture == toxic.ICON and goatButton.icon._texture == goat.ICON, "each with its badge's picture")
 check(toxicButton:GetParent() == A.env.UIParent and goatButton:GetParent() == A.env.UIParent,
@@ -167,7 +169,18 @@ setTarget(A, GANKER)
 A.slash("kos")
 check(shown(kos.frames.target) and shown(skull) and skull.icon._alpha == 0, "the skull's badge too")
 same(kos.frames.target, skull, "kill on sight")
+-- an enemy both kill on sight and toxic: the skull keeps the top left, and the toxic badge goes low on the left
+A.slash("toxic - spams trade")
+check(shown(kos.frames.target) and shown(toxic.frames.target), "both badges")
+local bx, by = offset(A, toxic.frames.target)
+check(bx < 0 and by < 0, "the toxic badge low on the left, clear of the skull: " .. bx .. ", " .. by)
+same(toxic.frames.target, toxicButton, "toxic beside the skull")
+A.slash("toxic clear")
 A.slash("kos clear")
+setTarget(A, RAUFFLE)
+A.slash("toxic Rauffle Earthmender - ninja looter")
+same(toxic.frames.target, skull, "a friendly's toxic badge back at the top left")
+A.slash("toxic clear Rauffle Earthmender")
 
 -- ------------------------------------------------------------ the box that asks why --
 local function box() return A.env.FantasyForceMarkBox end

@@ -7778,6 +7778,12 @@ function kos.buttonShows(list, info, mark)
   return not kos.refuse(info)
 end
 
+-- Whether the skull or its button is on a unit frame's portrait now (the toxic badge then moves aside from its spot).
+function kos.skullShown(unit)
+  local s = kos.frames[unit]
+  return s and (s:IsShown() or (s.markButton and s.markButton:IsShown())) and true or false
+end
+
 -- A mark button as its player stands: faded on the portrait's ring, or over the badge unseen (covered) once marked.
 function kos.showButton(mb, list, info, mark)
   if not mb then return end
@@ -8438,8 +8444,9 @@ kos.NEAR_GAP = 5 -- seconds between one nearby sound and the next, toxic or GOAT
 
 -- What toxic and GOATED do alike, for a list made by kos.sideList. style: { icon, word ("toxic"), now ("is now
 -- marked toxic"), cmd ("toxic", as in /ff toxic), label, color, rgb, tint, badge ("the toxic badge"), size, point and
--- x, y (the badge's and its mark button's place on the portrait), plateX (its place beside other badges on a
--- nameplate), tooltip (tt, k), refused (info) -> the
+-- x, y (the badge's and its mark button's place on the portrait), aside ({ point, x, y }: their place while the skull
+-- or its button is in that one), plateX (its place beside other badges on a nameplate), tooltip (tt, k), refused
+-- (info) -> the
 -- line that says why not, and for the nearby alert: sound (its parts, played together: { our file or one of the game's by
 -- its id, seconds it starts late }), switch (its tick's field in FantasyForceDB), seen (the field of when each player was
 -- last announced), near (k) prints the line }.
@@ -8483,6 +8490,15 @@ function kos.sideUI(list, style)
     if info == nil then info = kos.unitInfo(unit) or false end
     local k = list.forUnit(unit, info)
     if b then
+      -- its spot, or style.aside while the skull (shown just before, in kos.updateUnit) is in it
+      local spot = style.aside and kos.skullShown(unit) and style.aside or b.spot
+      if b.at ~= spot then
+        b.at = spot
+        for _, f in ipairs({ b, b.markButton }) do
+          f:ClearAllPoints()
+          f:SetPoint("CENTER", kos.portraitOf(b.host), spot[1], spot[2], spot[3])
+        end
+      end
       kos.over(b, b.host)
       if k then b:Show() else b:Hide() end
       if b.markButton then
@@ -8721,8 +8737,9 @@ end
 kos.sideUI(toxic, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Toxic", word = "toxic", now = "is now marked toxic", cmd = "toxic",
   label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 }, badge = "the toxic badge",
-  -- the ring's left, low (seven o'clock): under the ends of the bars, clear of the level
-  size = 24, point = "BOTTOMLEFT", x = 13, y = 1, plateX = 26,
+  -- the ring's top left, where an enemy's skull goes (a friendly player never has it: the Director, 18 Dec); with the
+  -- skull there too (an enemy marked both), low on the left (seven o'clock), under the ends of the bars
+  size = 24, point = "TOPLEFT", x = 6, y = -6, aside = { "BOTTOMLEFT", 13, 1 }, plateX = 26,
   -- our "womp womp wooomp" with a sizzle building up to its last beat, and the game's own coughs (chokinggasses_impact_oneshot):
   -- one to open it, fading so it's softer, and two as the last womp dies away (tools/make-toxic-sound.mjs)
   sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 4650556, 0, 350 }, { 4650566, 1.58 }, { 4650564, 1.9 } },
