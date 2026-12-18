@@ -136,7 +136,7 @@ end
 -- A side tab: the section's icon on the game's tab, its count in the corner as a stack's.
 local function makeTab(v, i)
   local host = v.opts.tabsParent or v.frame
-  local t = x.newFrame("CheckButton", nil, host)
+  local t = x.newFrame("CheckButton", v.opts.name and (v.opts.name .. "Tab" .. i) or nil, host)
   if not t then return nil end
   t:SetSize(BV.TAB, BV.TAB)
   -- the tab's plate hangs off a window's edge; inside a panel (tabsInside) the icon stands alone
@@ -606,9 +606,15 @@ function BV.makeWindow()
   BV.window = W
   if f.ffPortrait then ui.setPortrait(f, ns.ff.panel.ICON) end
   local L = ui.LOOK
-  -- the item area, a list to read: solid, over the game's marble
-  local bottom = -(BV.H - 26)
-  ui.area(f, L.list, 6, -BV.TOP + 2, BV.W - 6, bottom)
+  -- the page over the template's inset (as the guild window's pages are): the item area, a list to read, solid over
+  -- the game's marble, and the strip under it for the line at the foot
+  local page = x.newFrame("Frame", nil, f)
+  page:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -BV.TOP + 2)
+  page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
+  try(page.SetFrameLevel, page, num(try(f.GetFrameLevel, f), 1) + 4)
+  W.page = page
+  local pageW, pageH = BV.W - 12, BV.H - BV.TOP + 2 - 6
+  ui.area(page, L.list, 0, 0, pageW, -(pageH - 22))
   -- the search, then the Sort at the top right (BankSort.lua's broom)
   local sb = x.newFrame("EditBox", "FantasyForceGuildBankSearch", f, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceGuildBankSearchInput", f, "InputBoxTemplate")
@@ -626,17 +632,17 @@ function BV.makeWindow()
   end
   W.sortButton = BS.makeButton(f, 28, 26, "FantasyForceSortGuildBank")
   if W.sortButton then W.sortButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -30) end
-  W.view = BV.new(f, { live = true, width = BV.W - 20, height = BV.H - BV.TOP - 32, search = sb,
+  W.view = BV.new(page, { live = true, name = "FantasyForceGuildBank", width = pageW - 12, height = pageH - 22 - 8, search = sb,
     tabsParent = f, tabsRel = f, tabsX = -2, tabsY = -BV.TOP - 2,
     say = function(text)
       W.said, W.saidAt = text, num(try(time), 0)
       W.footer:SetText(text)
       ns.after(BV.SAY_FOR + 0.1, function() if W.frame:IsShown() then W.footer:SetText(footerText()) end end)
     end })
-  W.view.frame:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -BV.TOP - 4)
-  W.footer = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  W.footer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 8)
-  W.footer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 8)
+  W.view.frame:SetPoint("TOPLEFT", page, "TOPLEFT", 6, -4)
+  W.footer = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  W.footer:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 6, 5)
+  W.footer:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -6, 5)
   W.footer:SetJustifyH("LEFT")
   ui.textIn(W.footer, L.footer)
   W.used, W.all = 0, 0

@@ -4255,7 +4255,7 @@ function bankWindow.make(w, host)
   if ns.bankView then
     local top = w.filterTop + 2
     local right = w.width - w.rightInset + 20 -- the list's area, with its scroll bar
-    w.bankView = ns.bankView.new(host, { width = right - w.left - 2, height = w.height + top - 24, tabsInside = true,
+    w.bankView = ns.bankView.new(host, { name = "FantasyForceBankView", width = right - w.left - 2, height = w.height + top - 24, tabsInside = true,
       search = w.search, onPick = function(e) ui.setPick(w, e.key) end, picked = function() return w.pick end,
       emptyText = "Nothing here." })
     if w.bankView then
