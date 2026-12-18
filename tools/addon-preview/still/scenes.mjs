@@ -136,6 +136,12 @@ const PICK_ROW = (key, name) => `
 const FF_TAB = (key) => `
   for i, t in ipairs(panel.TABS) do if t.key == "${key}" then Fake.click(client, panel.tabs[i]) end end
   for _ = 1, 3 do Fake.update(client, 0.1) end`;
+// the character page and its side tabs down its right edge, to crop to (client.ffSpan)
+const WITH_TABS = `
+  local span = client.env.CreateFrame("Frame", nil, client.env.UIParent)
+  span:SetPoint("TOPLEFT", C.frame, "TOPLEFT", 0, 0)
+  span:SetPoint("BOTTOMRIGHT", C.frame, "BOTTOMRIGHT", 56, 0)
+  client.ffSpan = span`;
 
 // picks a list row by its name
 const pick = (view, name) => `
@@ -199,11 +205,8 @@ export const SCENES = {
   'char-ff': ['/ff char', MAGE + TAB('ff') + FF_TAB('Bank') + pick('views.Bank', 'Runecloth'), CHAR],
   'char-ff-options': ['/ff char', MAGE + TAB('ff') + FF_TAB('Options'), CHAR],
   // the same with the side tabs down the page's right edge in the picture (cropped to the page and its tabs)
-  'char-ff-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Bank') + pick('views.Bank', 'Runecloth') + `
-  local span = client.env.CreateFrame("Frame", nil, client.env.UIParent)
-  span:SetPoint("TOPLEFT", C.frame, "TOPLEFT", 0, 0)
-  span:SetPoint("BOTTOMRIGHT", C.frame, "BOTTOMRIGHT", 56, 0)
-  client.ffSpan = span`, 'client.ffSpan'],
+  'char-ff-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Bank') + pick('views.Bank', 'Runecloth') + WITH_TABS, 'client.ffSpan'],
+  'char-ff-options-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Options') + WITH_TABS, 'client.ffSpan'],
   // and the window on its own after the tab gave it back (open before, so open after), as the bank scene draws it
   'char-ff-back': ['/ff bank', MAGE + ' client.slash("char")' + TAB('ff') + TAB('character') + ' client.slash("char")'
     + pick('views.Bank', 'Runecloth')],
