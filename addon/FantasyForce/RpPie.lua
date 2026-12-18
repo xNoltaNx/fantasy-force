@@ -15,8 +15,9 @@
 -- Its press opens the pie (PostClick). Its release is the click that casts: with useOnKeyDown false the game's secure
 -- template acts on the release, and just before it (PreClick), out of combat, the button is given the picked slice's
 -- cast (RpActions' castLine); after it (PostClick), the slice's line through the wheel's own click, and the cast comes
--- off again. In a fight nothing secure may change, so the release only speaks, as the wheel's slices do. A fly-out
--- situation's spells can't be picked in one flick: its release opens the fly-out at the mouse, to click.
+-- off again. In a fight nothing secure may change, so the release only speaks, as the wheel's slices do. A slice
+-- holding more (a fly-out's spells, the Sets) opens its ring by flick, and its release casts there, in a fight too: the
+-- game's own snippets pick (RpPieRing.lua). Let go on the slice itself: its ring stays open to click.
 -- Nothing of the game's is written to: our own binding name, our own buttons, and the game's own calls for the key.
 
 local _, ns = ...
@@ -86,8 +87,8 @@ function P.postClick(down)
   P.decision = nil
   P.setCast(nil)
   P.release(d)
-  -- the sets' snippets back on the pie's usual shape, for the next press (RpPieSets.lua; out of combat)
-  if ns.rpPieSets and not inCombat() then pcall(ns.rpPieSets.arm) end
+  -- the rings' snippets back on the pie's usual shape, for the next press (RpPieRing.lua; out of combat)
+  if ns.rpPieRing and not inCombat() then pcall(ns.rpPieRing.arm) end
 end
 
 -- ------------------------------------------------------------------ the pie --
@@ -96,16 +97,16 @@ end
 -- nothing).
 function P.press()
   P.state = nil
-  local sets = ns.rpPieSets
+  local ring = ns.rpPieRing
   if wheel.isOpen then
     wheel.close()
-    if sets then pcall(sets.cancelled) end
+    if ring then pcall(ring.cancelled) end
     return
   end
   local mx, my = wheel.cursor()
   wheel.open({ x = mx, y = my }, true)
   if wheel.isOpen and wheel.held then P.state, P.t0 = "held", now() end
-  if sets then pcall(sets.pressed) end -- the sets' gate where Sets is (out of combat)
+  if ring then pcall(ring.pressed) end -- each ring's gate where its slice is (out of combat)
 end
 
 -- What the release does, read where the mouse is now: the slice it's toward ({ slice }), a tap ({ tap = true }), else
@@ -114,20 +115,20 @@ function P.decide()
   local held = P.state == "held"
   P.state = nil
   if not (held and wheel.isOpen and wheel.held) then return nil end
-  -- the sets ring out (RpPieSets.lua): the release is the sets', its snippet picks
-  local sets = ns.rpPieSets
-  if sets and sets.held() then return { sets = true } end
+  -- a ring out (RpPieRing.lua): the release is the ring's, its snippet picks
+  local ring = ns.rpPieRing
+  if ring and ring.held() then return { ring = true } end
   local i = wheel.aim()
   if i then return { slice = wheel.slices[i] } end
   if not wheel.strayed and now() - num(P.t0, 0) < P.TAP then return { tap = true } end
   return {}
 end
 
--- The release: the picked slice's left-click (the wheel's own: its line and closing, or its fly-out with the pie open),
--- or open to click after a tap, or closed.
+-- The release: the picked slice's left-click (the wheel's own: its line and closing, or its ring with the pie open), or
+-- open to click after a tap, or closed.
 function P.release(d)
   if not d then return end
-  if d.sets then return ns.rpPieSets.released() end
+  if d.ring then return ns.rpPieRing.released() end
   if not (d.slice or d.tap) then return wheel.close() end
   wheel.letGo()
   if d.slice then wheel.click(d.slice, "LeftButton") end

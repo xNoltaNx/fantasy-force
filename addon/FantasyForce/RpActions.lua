@@ -1,12 +1,15 @@
 -- FantasyForce RP lines, casting: a situation with a spell (RpClasses.lua's action) casts it as well as speaking, a
--- fly-out situation flies out 2 to 5 spells round its slice, and any situation or fly-out spell goes on an action bar.
+-- fly-out situation's 2 to 5 spells open as a ring round its slice (RpPieRing.lua), and any situation or fly-out spell
+-- goes on an action bar.
 --
 -- Only the game's secure buttons may cast for an addon. One of ours (SecureActionButtonTemplate, a stable name:
--- FantasyForceRpCast_<key>) is laid over a slice once it's in place, out of combat: a click on it casts (a macro line,
--- "/cast [@target,help,nodead][@player] Arcane Intellect"), then its PostClick says the line through the one send, from
--- that same click. Nothing secure is touched in combat (the game forbids it): the buttons go at a fight's start
--- (PLAYER_REGEN_DISABLED runs before the lockdown), the slices only speak (their tooltip says "Casts out of combat"),
--- and the buttons come back when it ends. A spell not learned yet: a slice only speaks, a fly-out spell is greyed and
+-- FantasyForceRpCast_<key>) is laid over a slice, or a ring's spell, once it's in place, out of combat: a click on it
+-- casts (a macro line, "/cast [@target,help,nodead][@player] Arcane Intellect"), then its PostClick says the line
+-- through the one send, from that same click. It acts on the release it takes (useOnKeyDown false): Forever's secure
+-- template treats an addon's click as a key, on the press while ActionButtonUseKeyDown is on. Nothing secure is touched
+-- in combat (the game forbids it): the buttons go at a fight's start (PLAYER_REGEN_DISABLED runs before the lockdown),
+-- a click only speaks (the tooltip says "Casts out of combat"; the pie's held key still casts a ring's spell there),
+-- and the buttons come back when it ends. A spell not learned yet: a slice only speaks, a ring's spell is greyed and
 -- says why. Every press answers: a line, or one line on why not.
 --
 -- Action bars: a macro of the character's ("RP water": "/cast Conjure Water" then "/rp water"), made or the one made
@@ -18,17 +21,13 @@ local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.RpLines or not ns.ff or not ns.ffx then return end
 local rp, wheel, R, x = ns.rp, ns.rpWheel, ns.RpLines, ns.ffx
 local try, str, print_ = ns.try, ns.str, ns.print
-local num, newFrame, hideTooltip = x.num, x.newFrame, x.hideTooltip
+local num, newFrame = x.num, x.newFrame
 local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
-local min, max, sqrt, floor = math.min, math.max, math.sqrt, math.floor
+local floor = math.floor
 
--- FLY_T: a fly-out spell's way out; FLY_SPREAD: each after the one before; FLY_GAP: room between two.
-local A = { FLY_T = 0.18, FLY_SPREAD = 0.05, FLY_GAP = 8, MACRO_PREFIX = "RP " }
+local A = { MACRO_PREFIX = "RP " }
 ns.rpActions = A
 A.overlays = {} -- the secure buttons, by the key of what they cast
-A.pool = {} -- the fly-out's buttons, made once
-A.flyButtons = {} -- the ones out now, in order
-A.fly = nil -- { slice, sit, open } while a fly-out is out
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 
@@ -66,6 +65,7 @@ local function shown(e)
   local sp = e.spell
   return type(sp) == "table" and tostring(sp[#sp]) or tostring(sp)
 end
+A.spellName = shown
 
 -- The macro line that casts it: on = "friend" your friendly target, else you; "enemy" your hostile target, none: no
 -- cast. Nil when it casts nothing (no spell, or none learned).
@@ -147,7 +147,7 @@ function A.lay(o, b)
   o:Show()
 end
 
--- After the spell: the line (PostClick, the same click). The button's own click: a slice's, or a fly-out spell's.
+-- After the spell: the line (PostClick, the same click). The button's own click: a slice's, or a ring's spell's.
 function A.clicked(o, mouse)
   local b = o.visual
   if not b then return end
@@ -155,10 +155,9 @@ function A.clicked(o, mouse)
   return wheel.click(b, mouse)
 end
 
--- Each wheel frame, out of combat: a secure button over every slice and fly-out spell that casts, once it's in place;
+-- Each wheel frame, out of combat: a secure button over every slice and ring's spell that casts, once it's in place;
 -- none over anything else, or once the wheel closes, or while the pie's key is held (its release casts: RpPie.lua).
 function rp.wheelStep(dt)
-  A.stepFly(dt)
   if inCombat() then return end
   local want = {}
   if wheel.isOpen and not wheel.held then
@@ -170,10 +169,12 @@ function rp.wheelStep(dt)
         if text then want[s.key] = { b, text } end
       end
     end
-    for _, fb in ipairs(A.flyButtons) do
-      if fb.opt and fb.p >= 1 and A.fly and A.fly.open then
-        local text = A.castLine(fb.opt)
-        if text then want[fb.opt.key] = { fb, text } end
+    -- a fly-out's ring open to click (RpPieRing.lua): its spells learned
+    local ring = ns.rpPieRing
+    local cur = ring and ring.cur
+    if cur and cur.mode == "tap" then
+      for _, rb in ipairs(ring.buttons) do
+        if rb.item and rb.opt and rb.item.macro and rb.p >= 1 then want[rb.opt.key] = { rb, rb.item.macro } end
       end
     end
   end
@@ -192,146 +193,10 @@ function rp.wheelStep(dt)
   end
 end
 
--- ------------------------------------------------------------- the fly-out --
+-- ------------------------------------------------------------- a ring's spell --
 
--- Where n fly-out spells go round slice (offsets from the wheel's middle, as the slices'): a row across the slice's
--- outward line, just past it, moved in whole to stay on the screen.
-function A.flyLayout(n, slice)
-  local sx, sy = slice.spot.x, slice.spot.y
-  local d = sqrt(sx * sx + sy * sy)
-  local dx, dy = d > 0 and sx / d or 0, d > 0 and sy / d or 1
-  local px, py = dy, -dx -- across, clockwise
-  local step = wheel.BTN + A.FLY_GAP
-  local out = d + wheel.BTN + A.FLY_GAP + 12
-  local spots = {}
-  for i = 1, n do
-    local t = (i - (n + 1) / 2) * step
-    spots[i] = { x = dx * out + px * t, y = dy * out + py * t }
-  end
-  local cx, cy = wheel.centre()
-  cx, cy = num(cx, 0), num(cy, 0)
-  local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
-  local m = wheel.BTN / 2 + wheel.MARGIN
-  local loX, hiX, loY, hiY = math.huge, -math.huge, math.huge, -math.huge
-  for _, p in ipairs(spots) do
-    loX, hiX = min(loX, cx + p.x), max(hiX, cx + p.x)
-    loY, hiY = min(loY, cy + p.y), max(hiY, cy + p.y)
-  end
-  local mx = loX < m and (m - loX) or (hiX > sw - m and (sw - m - hiX) or 0)
-  local my = loY < m and (m - loY) or (hiY > sh - m and (sh - m - hiY) or 0)
-  for _, p in ipairs(spots) do p.x, p.y = p.x + mx, p.y + my end
-  return spots
-end
-
-function A.flyButton(i)
-  local fb = A.pool[i]
-  if fb then return fb end
-  fb = newFrame("Button", nil, wheel.frame)
-  if not fb then return nil end
-  wheel.roundButton(fb, R.ICON_DIR .. R.ICON_NONE, wheel.ICON_FRAC, wheel.CROP)
-  try(fb.RegisterForClicks, fb, "LeftButtonUp", "RightButtonUp")
-  try(fb.SetFrameLevel, fb, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 6)
-  fb.p, fb.h, fb.delay = 0, 0, 0
-  fb:SetScript("OnClick", function(self, mouse) pcall(A.optionClick, self, mouse) end)
-  fb:SetScript("OnEnter", function(self)
-    self.hover = true
-    pcall(wheel.tip, self)
-  end)
-  fb:SetScript("OnLeave", function(self)
-    self.hover = false
-    hideTooltip()
-  end)
-  fb:SetScript("OnMouseDown", function(self) self.pressed = true end)
-  fb:SetScript("OnMouseUp", function(self) self.pressed = false end)
-  fb:Hide()
-  A.pool[i] = fb
-  return fb
-end
-
--- A fly-out situation's slice clicked: its spells fly out from it (again: they fold back).
-function rp.toggleFlyout(slice)
-  if A.fly and A.fly.slice == slice and A.fly.open then return rp.closeFlyout() end
-  rp.closeFlyout(true)
-  local opts = type(slice.sit.flyout) == "table" and slice.sit.flyout or {}
-  if #opts == 0 then return end
-  local spots = A.flyLayout(#opts, slice)
-  A.fly = { slice = slice, sit = slice.sit, open = true }
-  A.flyButtons = {}
-  for i, opt in ipairs(opts) do
-    local fb = A.flyButton(i)
-    if fb then
-      fb.opt, fb.sit, fb.spot, fb.from = opt, opt, spots[i], { x = slice.spot.x, y = slice.spot.y }
-      fb.p, fb.h, fb.delay, fb.hover, fb.pressed, fb.mouse = 0, 0, (i - 1) * A.FLY_SPREAD, false, false, nil
-      fb.known = A.known(opt.spell) and true or false
-      if fb.icon:SetTexture(R.ICON_DIR .. tostring(opt.icon or R.ICON_NONE)) == false then fb.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
-      try(fb.icon.SetDesaturated, fb.icon, not fb.known)
-      A.flyButtons[#A.flyButtons + 1] = fb
-    end
-  end
-  hideTooltip()
-end
-
--- The fly-out folds back into its slice (now: at once).
-function rp.closeFlyout(now)
-  if not A.fly then return end
-  A.fly.open = false
-  if now then
-    for _, fb in ipairs(A.flyButtons) do
-      fb.p = 0
-      fb:Hide()
-    end
-    A.flyButtons, A.fly = {}, nil
-  end
-end
-
-function rp.flyoutMouseOver()
-  for _, fb in ipairs(A.flyButtons) do
-    if fb:IsShown() and try(fb.IsMouseOver, fb, 4, -4, -4, 4) then return true end
-  end
-  return false
-end
-
-function A.drawFly(fb, open)
-  if fb.p <= 0 then
-    if fb:IsShown() then fb:Hide() end
-    return
-  end
-  if not fb:IsShown() then fb:Show() end
-  local e = wheel.outBack(fb.p)
-  fb:ClearAllPoints()
-  fb:SetPoint("CENTER", wheel.frame, "CENTER", fb.from.x + (fb.spot.x - fb.from.x) * e, fb.from.y + (fb.spot.y - fb.from.y) * e)
-  wheel.sizeRound(fb, wheel.BTN * (0.4 + 0.6 * wheel.outCubic(fb.p)) * (1 + (wheel.HOVER - 1) * fb.h), fb.h)
-  fb:SetAlpha((fb.known and 1 or 0.55) * wheel.outCubic(min(1, fb.p * 1.6)))
-  local mouse = open and fb.p >= wheel.MOUSE_AT
-  if fb.mouse ~= mouse then
-    fb.mouse = mouse
-    fb:EnableMouse(mouse)
-  end
-end
-
--- One frame of the fly-out: each spell a step nearer out (after its stagger) or back in, and nearer its size under the
--- mouse.
-function A.stepFly(dt)
-  if not A.fly then return end
-  local open = A.fly.open and wheel.isOpen
-  local any = false
-  for _, fb in ipairs(A.flyButtons) do
-    local t = dt
-    if open and fb.delay > 0 then
-      fb.delay = fb.delay - dt
-      if fb.delay > 0 then t = 0 else t, fb.delay = -fb.delay, 0 end
-    end
-    if open then fb.p = min(1, fb.p + t / A.FLY_T) else fb.p = max(0, fb.p - dt / (A.FLY_T * 0.7)) end
-    local want = (open and fb.hover) and 1 or 0
-    if fb.h < want then fb.h = min(want, fb.h + dt / wheel.HOVER_T) elseif fb.h > want then fb.h = max(want, fb.h - dt / wheel.HOVER_T) end
-    A.drawFly(fb, open)
-    if fb.p > 0 then any = true end
-  end
-  if not open and not any then A.flyButtons, A.fly = {}, nil end
-end
-
--- A fly-out spell clicked (its own button in combat, else through its secure button after the cast): its line, or why
--- not; the wheel closes when it went. Right-click: its lines to pick from.
+-- A fly-out's spell clicked in its ring (RpPieRing.lua: its own button in combat, else through its secure button after
+-- the cast): its line, or why not; the wheel closes when it went. Right-click: its lines to pick from.
 function A.optionClick(fb, mouse)
   local opt = fb.opt
   if not opt or not wheel.isOpen then return end

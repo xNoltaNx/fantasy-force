@@ -217,15 +217,22 @@ do
 end
 
 -- ---------------------------------------------------------------- fly-out --
+-- A fly-out situation's spells open as a ring round its slice (RpPieRing.lua, the pie's Sets' ring), the wheel set
+-- back behind it.
+local function ringButtons(c)
+  local out = {}
+  for _, rb in ipairs(c.ns.rpPieRing.buttons) do if rb.item then out[#out + 1] = rb end end
+  return out
+end
 do
   openWheel(Z)
   local portal = sliceFor(Z, "portal")
   local px, py = centre(Z, portal)
   press(Z, portal)
   check(W.shown(), "a click on Portal keeps the wheel open")
-  local fly = A.flyButtons
-  check(#fly == 3, "three cities fly out: " .. #fly)
   tick(Z, 0.03)
+  local fly = ringButtons(Z)
+  check(#fly == 3, "three cities, a ring round Portal: " .. #fly)
   local fx, fy = centre(Z, fly[1])
   check(fly[1].p > 0 and fly[1].p < 1, "on their way out")
   tick(Z, 0.4)
@@ -233,10 +240,11 @@ do
   local icx, icy = centre(Z, Z.env.FantasyForceRpIcon)
   for i, b in ipairs(fly) do
     local x, y = centre(Z, b)
-    check(b.p == 1 and shown(b), b.opt.label .. " is out")
-    check(b.icon._texture == R.ICON_DIR .. b.opt.icon, b.opt.label .. " wears its city's portal")
-    check(math.sqrt((x - px) ^ 2 + (y - py) ^ 2) > W.BTN, b.opt.label .. " clear of the Portal slice")
-    check(math.sqrt((x - icx) ^ 2 + (y - icy) ^ 2) > math.sqrt((px - icx) ^ 2 + (py - icy) ^ 2), b.opt.label .. " further out than Portal")
+    local opt = b.item.opt
+    check(b.p == 1 and shown(b), opt.label .. " is out")
+    check(b.icon._texture == R.ICON_DIR .. opt.icon, opt.label .. " wears its city's portal")
+    check(math.abs(math.sqrt((x - px) ^ 2 + (y - py) ^ 2) - Z.ns.rpPieRing.RING) < 1, opt.label .. " on a ring round Portal")
+    check(math.sqrt((x - icx) ^ 2 + (y - icy) ^ 2) > math.sqrt((px - icx) ^ 2 + (py - icy) ^ 2), opt.label .. " further out than Portal")
     for j = i + 1, #fly do
       local x2, y2 = centre(Z, fly[j])
       check(math.sqrt((x - x2) ^ 2 + (y - y2) ^ 2) >= W.BTN, "apart: " .. i .. ", " .. j)
@@ -244,9 +252,15 @@ do
   end
   check(math.sqrt((fx - px) ^ 2 + (fy - py) ^ 2) < math.sqrt((centre(Z, fly[1]) - px) ^ 2 + (select(2, centre(Z, fly[1])) - py) ^ 2),
     "they came out from the Portal slice")
+  -- the wheel behind sits back, Portal in front (the depth Sets measured)
+  for _, b in ipairs(W.slices) do
+    if b.sit and b ~= portal then check(math.abs(b:GetAlpha() - W.BACK_ALPHA) < 0.005, b.sit.label .. " set back: " .. b:GetAlpha()) end
+  end
+  check(portal:GetAlpha() > 0.99, "Portal in front")
   local org, uc = fly[1], fly[2]
-  check(org.opt.key == "orgrimmar" and uc.opt.key == "undercity", "Orgrimmar, Undercity, Thunder Bluff")
+  check(org.item.opt.key == "orgrimmar" and uc.item.opt.key == "undercity", "Orgrimmar, Undercity, Thunder Bluff")
   check(uc.icon._desaturated and not org.icon._desaturated, "a city not learned yet is greyed")
+  check(uc.label:GetText():find("not learned", 1, true), "and says so under its name: " .. tostring(uc.label:GetText()))
   check(shown(overlay(Z, "orgrimmar")) and overlay(Z, "orgrimmar"):GetAttribute("*macrotext1") == "/cast Portal: Orgrimmar",
     "a learned city casts its portal")
   check(not shown(overlay(Z, "undercity")), "an unlearned one doesn't")
@@ -268,7 +282,11 @@ do
   tick(Z, 0.4)
   press(Z, sliceFor(Z, "portal"))
   tick(Z, 0.4)
-  check(not shown(A.flyButtons[1]) and W.shown(), "Portal again folds them back")
+  for _, b in ipairs(ringButtons(Z)) do check(not shown(b), "Portal again folds them back") end
+  check(W.shown(), "the wheel stays")
+  for _, b in ipairs(W.slices) do
+    if b.sit then check(b:GetAlpha() > 0.99, b.sit.label .. " forward again") end
+  end
   closeWheel(Z)
   -- /rp names a city too
   n = #(Z.said or {})
@@ -301,14 +319,14 @@ do
     openWheel(K)
     press(K, sliceFor(K, "demons"))
     tick(K, 0.4)
-    local fly = K.ns.rpActions.flyButtons
+    local fly = ringButtons(K)
     check(#fly == 5, "five demons: " .. #fly)
     local icx, icy = centre(K, icon)
     for i, b in ipairs(fly) do
       local x, y = centre(K, b)
       local r = W.BTN / 2
-      check(x - r >= 0 and x + r <= SW and y - r >= 0 and y + r <= SH, "at " .. at[3] .. ", " .. b.opt.label .. " whole on the screen")
-      check(math.sqrt((x - icx) ^ 2 + (y - icy) ^ 2) >= (W.BTN + W.ICON) / 2, "at " .. at[3] .. ", " .. b.opt.label .. " off the icon")
+      check(x - r >= 0 and x + r <= SW and y - r >= 0 and y + r <= SH, "at " .. at[3] .. ", " .. b.item.opt.label .. " whole on the screen")
+      check(math.sqrt((x - icx) ^ 2 + (y - icy) ^ 2) >= (W.BTN + W.ICON) / 2, "at " .. at[3] .. ", " .. b.item.opt.label .. " off the icon")
       for j = i + 1, #fly do
         local x2, y2 = centre(K, fly[j])
         check(math.sqrt((x - x2) ^ 2 + (y - y2) ^ 2) >= W.BTN, "at " .. at[3] .. ", apart: " .. i .. ", " .. j)
@@ -460,7 +478,7 @@ do
   openWheel(P)
   press(P, sliceFor(P, "portal"))
   tick(P, 0.4)
-  press(P, P.ns.rpActions.flyButtons[1], "RightButton")
+  press(P, ringButtons(P)[1], "RightButton")
   for _, r in ipairs(m.buttons) do if r._shown then last = r end end
   press(P, last)
   check(P.macros[P.env.GetMacroIndexByName("RP orgrimmar")].body == "/cast Portal: Orgrimmar\n/rp orgrimmar", "a city: its portal and its line")

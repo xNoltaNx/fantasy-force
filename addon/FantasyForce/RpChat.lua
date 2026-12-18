@@ -651,13 +651,9 @@ function rp.openWizard() return "the voice wizard can't be made here." end
 function rp.openWelcome(thenDo) return "the voice wizard can't be made here." end
 function rp.firstWizard(thenDo) return false end
 
--- Casting (RpActions.lua) fills these in: each wheel frame (dt); whether the mouse is on the fly-out; the fly-out
--- folded back (now: at once); a fly-out situation's slice clicked; what a situation casts, for its tooltip (nil: none);
+-- Casting (RpActions.lua) fills these in: each wheel frame (dt); what a situation casts, for its tooltip (nil: none);
 -- a situation or fly-out spell put on an action bar (nil, or why not; it says which in chat).
 function rp.wheelStep(dt) end
-function rp.flyoutMouseOver() return false end
-function rp.closeFlyout(now) end
-function rp.toggleFlyout(slice) end
 function rp.castNote(sit) return nil end
 
 -- The RP pie (RpPie.lua) fills these in: its key as players read it (nil: none), and the editor's Pie key spot, made in

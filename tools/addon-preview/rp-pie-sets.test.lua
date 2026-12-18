@@ -100,10 +100,12 @@ local function sliceFor(c, key)
   for _, b in ipairs(slices(c)) do if b.sit.key == key then return b end end
   error("no " .. key .. " button", 2)
 end
+-- the set a ring button stands for (the pie's ring part, RpPieRing.lua, shared with every fly-out), or nil
+local function setOf(rb) return rb.item and rb.item.set end
 -- the ring's button for a set, by its name
 local function ringFor(c, name)
-  for _, rb in ipairs(c.ns.rpPieSets.buttons or {}) do
-    if rb.set and rb.set.name == name and rb.p and rb.p > 0 then return rb end
+  for _, rb in ipairs(c.ns.rpPieRing.buttons or {}) do
+    if setOf(rb) and setOf(rb).name == name and rb.p and rb.p > 0 then return rb end
   end
   error("no " .. name .. " in the ring", 2)
 end
@@ -131,8 +133,7 @@ local function flickToSets(c, x, y)
 end
 -- from the ring's middle toward a set, d out
 local function towardSet(c, rb, d)
-  local S = c.ns.rpPieSets
-  local rx, ry = S.ringCentre()
+  local rx, ry = c.ns.rpPieRing.ringCentre()
   mouse(c, rx + math.sin(rb.angle) * d, ry + math.cos(rb.angle) * d)
   tick(c, 0.1)
 end
@@ -153,8 +154,9 @@ end
 
 -- --------------------------------------------------------- the Sets slice --
 local Z = mk("Kettle Brewgut", { sets = copySets(SETS), items = ITEMS, equipped = wearing(), bags = pack() })
-local W, S = Z.ns.rpWheel, Z.ns.rpPieSets
-check(S, "the pie's sets are loaded (RpPieSets.lua)")
+local W, S = Z.ns.rpWheel, Z.ns.rpPieRing
+check(Z.ns.rpPieSets, "the pie's sets are loaded (RpPieSets.lua)")
+check(S, "through the pie's one ring part (RpPieRing.lua)")
 
 do
   mouse(Z, CX, CY)
@@ -188,11 +190,12 @@ do
   local names = {}
   for _, rb in ipairs(S.buttons) do
     if rb.p > 0 then
-      names[#names + 1] = rb.set.name
+      local set = setOf(rb)
+      names[#names + 1] = set.name
       local x, y = centre(Z, rb)
       local d = math.sqrt((x - rx) ^ 2 + (y - ry) ^ 2)
-      check(near(d, S.RING, 1), rb.set.name .. " on the ring, " .. S.RING .. " out: " .. d)
-      check(rb.icon:GetTexture() == rb.set.icon, rb.set.name .. " shows its own picture")
+      check(near(d, S.RING, 1), set.name .. " on the ring, " .. S.RING .. " out: " .. d)
+      check(rb.icon:GetTexture() == set.icon, set.name .. " shows its own picture")
     end
   end
   check(table.concat(names, ",") == "Raid,Fire,Frost", "the sets, in the game's order: " .. table.concat(names, ","))
@@ -206,7 +209,7 @@ do
   check(fire.hover and fire.label:GetAlpha() > 0.9 and fire.label:GetText():find("Fire", 1, true),
     "toward Fire: picked, its name showing")
   for _, rb in ipairs(S.buttons) do
-    if rb ~= fire and rb.p > 0 then check(not rb.hover, "only Fire picked, not " .. rb.set.name) end
+    if rb ~= fire and rb.p > 0 then check(not rb.hover, "only Fire picked, not " .. setOf(rb).name) end
   end
   FakeGame.keyUp(Z, "T")
   check(Z.equipsets and Z.equipsets[#Z.equipsets] == "Fire", "let go: the game's own /equipset Fire")
@@ -216,7 +219,7 @@ do
   check(not W.shown() and not S.isOpen(), "the pie and the ring close")
   check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
   tick(Z, 0.4)
-  for _, rb in ipairs(S.buttons) do check(not shown(rb), "the ring folds away: " .. tostring(rb.set and rb.set.name)) end
+  for _, rb in ipairs(S.buttons) do check(not shown(rb), "the ring folds away: " .. tostring(setOf(rb) and setOf(rb).name)) end
   check(Z.env.FantasyForceRpPie:GetAttribute("*type1") == nil, "the key's button casts nothing between presses")
   check(#Z.chat == before, "no chat line: the gear going on is the answer")
 end
@@ -292,7 +295,7 @@ do
   end
   check(near(b:GetAlpha(), 1, 0.005) and grey(b.icon) == 0, "Sets, the ring's middle, in full colour: where you came from")
   for _, rb in ipairs(S.buttons) do
-    if rb.set then check(near(rb:GetAlpha(), 1, 0.005) and grey(rb.icon) == 0, rb.set.name .. ": the ring in full") end
+    if setOf(rb) then check(near(rb:GetAlpha(), 1, 0.005) and grey(rb.icon) == 0, setOf(rb).name .. ": the ring in full") end
   end
   check(f.hub:GetAlpha() <= W.BACK_ALPHA + 0.005, "the pie's middle goes back too: " .. f.hub:GetAlpha())
   check(f.hubDisc:GetAlpha() <= W.BACK_ALPHA + 0.005, "and its dark disc")
@@ -562,14 +565,14 @@ do
     sets = { { id = 0, name = "FishFry Normal", icon = 134400, items = { [16] = 5001 } },
       { id = 1, name = "Raid", icon = 132644, items = { [5] = 2001, [16] = 2002 } } } })
   K.opts.bags[0][5] = { id = 5001, count = 1 }
-  local KS = K.ns.rpPieSets
+  local KS = K.ns.rpPieRing
   local asked = {}
   K.ns.ff.applySetTalents = function(id) asked[#asked + 1] = "talents " .. tostring(id) end
   K.ns.ff.applySetLook = function(id) asked[#asked + 1] = "look " .. tostring(id) end
   flickToSets(K)
   check(KS.isOpen(), "two sets: the ring")
   local fish = ringFor(K, "FishFry Normal")
-  check(fish.set.id == 0, "set 0 in the ring")
+  check(setOf(fish).id == 0, "set 0 in the ring")
   towardSet(K, fish, 70)
   FakeGame.keyUp(K, "T")
   check(K.equipsets and K.equipsets[1] == "FishFry Normal", "the whole name to /equipset: " .. tostring(K.equipsets and K.equipsets[1]))

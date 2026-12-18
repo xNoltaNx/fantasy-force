@@ -199,9 +199,12 @@ do
     local n, casts = #(Z.said or {}), #(Z.casts or {})
     FakeGame.keyUp(Z, "Q")
     if s.flyout then
-      check(W.shown() and A.fly and A.fly.slice == b and A.fly.open, s.label .. ": its spells fly out, the pie stays open")
+      -- let go on it (never into its ring): its ring stays open round it, to click, the pie open (RpPieRing.lua)
+      local G = Z.ns.rpPieRing
+      check(W.shown() and G.tapSlice == b, s.label .. ": let go on it, its ring stays open to click")
       tick(Z, 0.4)
-      for _, fb in ipairs(A.flyButtons) do check(shown(fb), fb.opt.label .. " out, to click") end
+      check(G.isOpen(), s.label .. "'s ring is out")
+      for _, rb in ipairs(G.buttons) do if rb.item then check(shown(rb), rb.item.opt.label .. " out, to click") end end
       W.close(true)
       tick(Z, 0.3)
     else
@@ -374,25 +377,28 @@ do
 end
 
 -- ----------------------------------------------------------- fly-out spells --
--- A fly-out situation's spells can't be picked from one flick: the release opens its fly-out at the mouse, and a click
--- on a spell casts it (out of combat), as on the wheel.
+-- Let go toward a fly-out situation, short of its ring (reaching the slice opens it: rp-pie-rings.test.lua): its ring
+-- stays open round it, and a click where a spell is casts it (out of combat), as on the wheel.
 do
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "Q")
   tick(Z, 0.3)
   local portal = sliceFor(Z, "portal")
-  toward(Z, portal, CX, CY, 100)
+  toward(Z, portal, CX, CY, 50)
   tick(Z, 0.1)
   FakeGame.keyUp(Z, "Q")
-  check(W.shown() and A.fly and A.fly.slice == portal, "Portal: its cities fly out, the pie open")
+  local G = Z.ns.rpPieRing
+  check(W.shown() and G.tapSlice == portal, "Portal: its ring of cities, the pie open")
   tick(Z, 0.4)
-  local org = A.flyButtons[1]
-  check(org.opt.key == "orgrimmar" and shown(Z.env.FantasyForceRpCast_orgrimmar), "Orgrimmar out, its secure button over it")
+  local org
+  for _, rb in ipairs(G.buttons) do if rb.item and rb.item.opt.key == "orgrimmar" then org = rb end end
+  check(org and shown(Z.env.FantasyForceRpCast_orgrimmar), "Orgrimmar out, its secure button over it")
   local ox, oy = centre(Z, org)
   local px, py = centre(Z, portal)
-  check(math.sqrt((ox - CX) ^ 2 + (oy - CY) ^ 2) > math.sqrt((px - CX) ^ 2 + (py - CY) ^ 2), "further out than Portal, round the mouse")
+  check(math.sqrt((ox - px) ^ 2 + (oy - py) ^ 2) > W.BTN, "round Portal, clear of it")
   local n = #Z.said
-  press(Z, Z.env.FantasyForceRpCast_orgrimmar)
+  mouse(Z, ox, oy)
+  FakeGame.mouseClick(Z)
   check(lastCast(Z).spell == "Portal: Orgrimmar" and sentLine(Z, "orgrimmar", n), "a click on Orgrimmar: the portal and its line")
   check(not W.shown(), "the pie closes")
   tick(Z, 0.3)

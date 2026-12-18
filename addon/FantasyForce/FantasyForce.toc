@@ -26,4 +26,5 @@ RpWheel.lua
 RpWizard.lua
 RpActions.lua
 RpPie.lua
+RpPieRing.lua
 RpPieSets.lua

@@ -127,6 +127,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpWizard.lua"] = true
   ADDON_FILES["@RpActions.lua"] = true
   ADDON_FILES["@RpPie.lua"] = true
+  ADDON_FILES["@RpPieRing.lua"] = true
   ADDON_FILES["@RpPieSets.lua"] = true
   client.taint = {}
   local function fromAddon(level)

@@ -143,12 +143,13 @@ end
 wheel.DEAD, wheel.TIE, wheel.DOT = 20, 0.15, 12
 -- How dark the disc under the pie's middle ring is, open.
 wheel.HUB_DARK = 0.6
--- The pie set back behind a ring opened from one of its slices (the pie's Sets, RpPieSets.lua), as a marking menu's
--- depths (the Director, 17 Dec: "more transparent on the depth you're not at"): its slices but that one, and its own
--- middle, fade to BACK_ALPHA and go grey, over BACK_T; the slice the ring opened from stays in front, where you came
--- from. BACK_ALPHA measured on the screen (the Live's frame 668, gold rims as CIE L* off the pie's dark backing): the
--- ring's stand 69 off it; at 0.25 the pie behind stood 28 (0.38 of the ring's, the frame the Director marked); at 0.1
--- it stands 14 (0.21), its faintest rim 8, clearly behind yet still there; at 0.07 the faintest drops to 5.
+-- The pie set back behind a ring opened from one of its slices (a fly-out's spells or the pie's Sets: RpPieRing.lua),
+-- as a marking menu's depths (the Director, 17 Dec: "more transparent on the depth you're not at"): its slices but that
+-- one, and its own middle, fade to BACK_ALPHA and go grey, over BACK_T; the slice the ring opened from stays in front,
+-- where you came from. BACK_ALPHA measured on the screen (the Sets Live's frame 668, gold rims as CIE L* off the pie's
+-- dark backing): the ring's stand 69 off it; at 0.25 the pie behind stood 28 (0.38 of the ring's, the frame the
+-- Director marked); at 0.1 it stands 14 (0.21), its faintest rim 8, clearly behind yet still there; at 0.07 the
+-- faintest drops to 5.
 wheel.BACK_ALPHA, wheel.BACK_T = 0.1, 0.12
 wheel.back, wheel.backTo, wheel.front = 0, 0, nil
 
@@ -469,18 +470,24 @@ function wheel.cursor()
   return num(x, 0) / s, num(y, 0) / s
 end
 
+-- What the wheel holds: the character's situations and, on the pie (opened at the mouse), their equipment sets after
+-- every one (RpPieSets.lua). The pie's rings (RpPieRing.lua) read the same list.
+function wheel.items(pie)
+  local list = {}
+  for i, s in ipairs(rp.list()) do list[i] = s end
+  local sets = ns.rpPieSets
+  if pie and sets then
+    local ok, more = pcall(sets.slices)
+    for _, s in ipairs(ok and more or {}) do list[#list + 1] = s end
+  end
+  return list
+end
+
 -- The buttons for the situations now, laid out round the wheel's middle (the icon, or the pie's point).
 function wheel.refresh()
   local f = wheel.frame
   if not f then return end
-  local list = {}
-  for i, s in ipairs(rp.list()) do list[i] = s end
-  -- the pie (opened at the mouse) also holds the character's equipment sets, after every situation (RpPieSets.lua)
-  local sets = ns.rpPieSets
-  if wheel.at and sets then
-    local ok, more = pcall(sets.slices)
-    for _, s in ipairs(ok and more or {}) do list[#list + 1] = s end
-  end
+  local list = wheel.items(wheel.at ~= nil)
   wheel.list = list
   local cx, cy = wheel.centre()
   local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
@@ -565,8 +572,7 @@ function wheel.close(now)
   if not f or not f:IsShown() then return end
   f.aimDot:Hide()
   if rp.menu and rp.menu:IsShown() then rp.menu:Hide() end
-  pcall(rp.closeFlyout, now)
-  if ns.rpPieSets then pcall(ns.rpPieSets.close, now) end
+  if ns.rpPieRing then pcall(ns.rpPieRing.close, now) end
   if was then hideTooltip() end
   if wheel.escape and wheel.escape:IsShown() then wheel.escape:Hide() end
   local n = #wheel.list
@@ -662,9 +668,9 @@ function wheel.step(elapsed)
     f.hubDisc:SetAlpha(shade * fadeBack * wheel.HUB_DARK)
     f.aimDot:SetAlpha(fadeBack)
   end
-  -- the fly-out's buttons and the secure buttons over the slices (RpActions.lua) follow, and the pie's sets ring
+  -- the secure buttons over the slices and a ring's spells (RpActions.lua) follow, and a slice's ring (RpPieRing.lua)
   pcall(rp.wheelStep, dt)
-  if ns.rpPieSets then pcall(ns.rpPieSets.step, dt) end
+  if ns.rpPieRing then pcall(ns.rpPieRing.step, dt) end
   if not open then
     if not moving then
       f:Hide()
@@ -757,8 +763,7 @@ function wheel.mouseOver()
     local b = wheel.slices[i]
     if b:IsShown() and try(b.IsMouseOver, b, 4, -4, -4, 4) then return true end
   end
-  if rp.flyoutMouseOver() then return true end
-  if ns.rpPieSets and ns.rpPieSets.mouseOver() then return true end
+  if ns.rpPieRing and ns.rpPieRing.mouseOver() then return true end
   local m = rp.menu
   return (m and m:IsShown() and try(m.IsMouseOver, m)) and true or false
 end
@@ -794,7 +799,8 @@ function wheel.tipLines(tt, s)
   local cast = rp.castNote(s)
   if cast then try(tt.AddLine, tt, cast, 0.5, 0.85, 1, true) end
   if s.flyout then
-    try(tt.AddLine, tt, "Click: its spells fly out. Right-click: pick a line.", 1, 0.82, 0, true)
+    try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held pie key: flick to it, then on to a spell. "
+      .. "Right-click: pick a line.", 1, 0.82, 0, true)
   else
     try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to the chat you're typing in. Shift: /say. Alt: emote only. "
       .. "Right-click: pick one.", 1, 0.82, 0, true)
@@ -826,7 +832,9 @@ function wheel.click(b, mouse)
     rp.togglePicker(s, b, wheel.placePicker, function() wheel.close() end)
     return
   end
-  if s.flyout then return rp.toggleFlyout(b) end -- its spells fly out (RpActions.lua); the wheel stays open
+  -- a fly-out's spells: its ring, to click (RpPieRing.lua); the wheel stays open
+  local ring = ns.rpPieRing
+  if ring and ring.kindOf(s) then return ring.sliceClick(b) end
   local said = rp.send(s.key, nil, rp.shift(), rp.alt())
   if said then print_(said) else wheel.close() end
 end
