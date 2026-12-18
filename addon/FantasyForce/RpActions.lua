@@ -1,6 +1,6 @@
 -- FantasyForce RP lines, casting: a situation with a spell (RpClasses.lua's action) casts it as well as speaking, a
--- fly-out situation's 2 to 5 spells open as a ring round its slice (RpPieRing.lua), and any situation or fly-out spell
--- goes on an action bar.
+-- fly-out situation's 2 to 5 spells open round its slice, as a ring or in a bubble (RpPieRing.lua), and any situation
+-- or fly-out spell goes on an action bar.
 --
 -- Only the game's secure buttons may cast for an addon. One of ours (SecureActionButtonTemplate, a stable name:
 -- FantasyForceRpCast_<key>) is laid over a slice, or a ring's spell, once it's in place, out of combat: a click on it
