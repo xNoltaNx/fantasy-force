@@ -465,6 +465,8 @@ M.env.UnitCanAttack = function() return true end
 check(labels(openMenu(ZED)[1].items):find("Mark kill on sight", 1, true), "an enemy is offered kill on sight")
 
 -- ------------------------------------------------ the tag menu: Forever's controller interface --
+-- No line of ours in the game's menus there: our own menu, opened by its key. (The portrait's buttons ask why instead:
+-- portrait-marks.test.lua.)
 local P = mk("Pad Player", "ROGUE", "Player-1-K", { menus = true, gamepad = true })
 P.fire("PLAYER_LOGIN")
 P.fire("GUILD_ROSTER_UPDATE")
@@ -473,9 +475,9 @@ setTarget(P, { name = "Mira Dawnfeather", guild = "Fantasy Force", guid = "Playe
 local portrait = P.ns.ff.kos.frames.target.markButton
 check(not shown(portrait), "no button on a guildmate")
 setTarget(P, ZED)
-check(shown(portrait) and portrait:GetParent() == P.env.UIParent, "our button on a friendly player's portrait")
 check(portrait._points[1].rel == P.env.TargetFrame.portrait and not P.ns.ff.kos.frames.target._mouse,
-  "over the badge's spot, and the badge leaves it the mouse")
+  "the skull's button over the badge's spot, and the badge leaves it the mouse")
+local function key() P.env.FantasyForce_TagMenu() end
 local function menu() return P.ns.ff.kos.menu end
 local function rows()
   local out = {}
@@ -490,41 +492,34 @@ local function row(label)
   end
   error("no " .. label .. " in the menu: " .. rows(), 2)
 end
-FakeGame.click(P, portrait)
-check(shown(menu()) and rows() == "Mark toxic,Mark GOATED", "a click opens our own menu: " .. (menu() and rows() or "none"))
+check(P.env.BINDING_NAME_FANTASYFORCE_TAGMENU and BINDINGS_XML:find("FANTASYFORCE_TAGMENU", 1, true), "a key binding")
+key()
+check(shown(menu()) and rows() == "Mark toxic,Mark GOATED", "the key opens our own menu: " .. (menu() and rows() or "none"))
 check(menu():GetParent() == P.env.UIParent and next(P.db().goated, nil) ~= "zed vane", "nothing marked yet")
-FakeGame.click(P, portrait)
-check(not shown(menu()), "a second click closes it")
-FakeGame.click(P, portrait)
+key()
+check(not shown(menu()), "pressed again, it closes")
+key()
 FakeGame.pressEscape(P)
 check(not shown(menu()) and P.keyCommand("ESCAPE") == nil, "Escape closes it, and the key goes back to the game")
-FakeGame.click(P, portrait)
+key()
 FakeGame.click(P, row("Mark GOATED"))
 check(P.db().goated["zed vane"].state == "goated" and not shown(menu()), "choosing marks and closes")
-check(shown(portrait), "the button stays, to clear it")
-FakeGame.click(P, portrait)
+key()
 check(rows() == "Mark toxic,Clear GOATED,Add a reason...", "now with Clear: " .. rows())
 setTarget(P, nil)
 check(not shown(menu()) and not shown(portrait), "a changed target closes it")
 
--- a kill-on-sight badge is in that spot: it opens the menu too
+-- kill on sight in it, for an enemy marked
 setTarget(P, ZED)
-FakeGame.click(P, portrait)
+key()
 FakeGame.click(P, row("Clear GOATED"))
 P.env.UnitCanAttack = function() return true end -- now an enemy
 P.slash("kos Zed Vane")
 check(shown(P.ns.ff.kos.frames.target) and shown(portrait), "the skull badge, with the button over it")
 check(portrait.icon._alpha == 0, "unseen, so the badge shows")
-FakeGame.click(P, portrait)
+key()
 check(rows() == "Clear kill on sight,Mark toxic,Mark GOATED,Add a reason...", "and its menu: " .. rows())
-FakeGame.click(P, portrait)
-
--- the key binding, for a controller
-check(P.env.BINDING_NAME_FANTASYFORCE_TAGMENU and BINDINGS_XML:find("FANTASYFORCE_TAGMENU", 1, true), "a key binding")
-P.env.FantasyForce_TagMenu()
-check(shown(menu()), "which opens the menu for the target")
-P.env.FantasyForce_TagMenu()
-check(not shown(menu()), "and closes it")
+key()
 
 -- ------------------------------------------- the combat log keeps players only --
 do
@@ -754,7 +749,7 @@ end
 do
   setTarget(P, ZED)
   local function open()
-    if not shown(menu()) then FakeGame.click(P, portrait) end
+    if not shown(menu()) then key() end
     check(shown(menu()), "open")
   end
   local function wait(seconds)
@@ -773,7 +768,7 @@ do
 
   open()
   wait(6)
-  FakeGame.click(P, portrait)
+  key()
   open()
   wait(6)
   check(shown(menu()), "opening it again starts the 10 s over")
