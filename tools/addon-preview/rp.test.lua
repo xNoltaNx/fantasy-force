@@ -294,7 +294,9 @@ do
   o = R.outgoing(emote, "SAY")[1]
   check(o.chatType == "EMOTE" and o.text == "grins.", "an emote, as /e")
   o = R.outgoing(emote, "PARTY")[1]
-  check(o.chatType == "PARTY" and o.text == "*grins.*", "an emote to the group goes as *it*")
+  check(o.chatType == "EMOTE" and o.text == "grins." and #R.outgoing(emote, "PARTY") == 1, "an emote in a party: a real /e")
+  o = R.outgoing(emote, "GUILD")[1]
+  check(o.chatType == "GUILD" and o.text == "*grins.*", "an emote to the guild goes as *it*")
   o = R.outgoing(say, "RAID")[1]
   check(o.chatType == "RAID" and o.text == "Hey, mon.", "a spoken line to the raid as written")
   check(R.reads(emote, "Zuljin Ashtusk") == "Zuljin Ashtusk grins." and R.reads(say, "Zuljin") == "Zuljin says: Hey, mon.",
@@ -471,7 +473,8 @@ do
   FakeGame.click(E, p.delete)
   check(#situation("water").lines == count and situation("water").lines[1].text ~= "Water! Cold water! Get ya water, mon!", "Delete removes it")
 
-  -- a new situation, renamed; it gets a button on the wheel, named as renamed
+  -- a new situation, renamed; it gets a button on the wheel, named as renamed: in Talk (it only speaks,
+  -- RpPieTalk.lua), or on the wheel itself with Talk in one bubble off
   local before = #E.ns.rp.list()
   FakeGame.click(E, p.newSit)
   check(#E.ns.rp.list() == before + 1, "New situation adds one")
@@ -481,10 +484,19 @@ do
   check(fish.label == "Fishing", "renamed: " .. fish.label)
   local wheel = E.ns.rpWheel
   wheel.open()
+  local inTalk = false
+  for _, b in ipairs(wheel.slices) do
+    for _, s in ipairs(b.sit and b.sit.talk and b.sit.items or {}) do if s.label == "Fishing" then inTalk = true end end
+  end
+  check(inTalk, "Talk holds it")
+  wheel.close(true)
+  E.ns.rpPieTalk.set(false)
+  wheel.open()
   local onWheel = false
   for _, b in ipairs(wheel.slices) do if b.sit and b.label._text == "Fishing" then onWheel = true end end
-  check(onWheel, "the wheel has its button")
+  check(onWheel, "Talk off: the wheel has its button")
   wheel.close(true)
+  E.ns.rpPieTalk.set(true)
 
   -- its picture: an icon beside its name; a click opens a short grid of the game's icons to pick from
   local pic = p.picture

@@ -1,7 +1,8 @@
 -- How an RP line goes out (RpLines.lua, RpChat.lua), on a pretend troll mage (run by kos.test.ts): a line is an action,
 -- speech, or both (an emote ending in its quote); the action goes as /e and the speech as its own message (a chat
--- bubble), to the chat the game's chat box is on; Shift sends to /say, Alt sends the action only; a line naming the
--- target (%t) is picked with a player targeted, with the name put in, and never without one.
+-- bubble), to the chat the game's chat box is on (say, yell, party or raid; guild and officer chat take one message,
+-- *action* speech); Shift sends to /say, Alt sends the action only; a line naming the target (%t) is picked with a
+-- player targeted, with the name put in, and never without one.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -83,9 +84,16 @@ do
   check(msgs(both, "SAY") == "EMOTE: grins. / SAY: Hey, mon.", "said where you stand: the action, then the speech: " .. msgs(both, "SAY"))
   check(msgs(both, "YELL") == "EMOTE: grins. / YELL: Hey, mon.", "yelled: " .. msgs(both, "YELL"))
   check(msgs(both, "GUILD") == "GUILD: *grins.* Hey, mon.", "in guild chat, one message: " .. msgs(both, "GUILD"))
-  check(msgs(both, "PARTY") == "PARTY: *grins.* Hey, mon.", "party: " .. msgs(both, "PARTY"))
-  check(msgs({ kind = "emote", text = "grins." }, "RAID") == "RAID: *grins.*", "an action alone, to the raid")
+  check(msgs(both, "OFFICER") == "OFFICER: *grins.* Hey, mon.", "officer chat, one message: " .. msgs(both, "OFFICER"))
+  check(msgs({ kind = "emote", text = "grins." }, "GUILD") == "GUILD: *grins.*", "an action alone, to the guild")
   check(msgs({ kind = "say", text = "Hey, mon." }, "OFFICER") == "OFFICER: Hey, mon.", "speech alone, to officers")
+  -- party and raid (the Director, 17 Dec: "Party/raid: real emote"): the action as a real /e, then the speech to the
+  -- group as its own message, as where you stand
+  check(msgs(both, "PARTY") == "EMOTE: grins. / PARTY: Hey, mon.", "party: a real /e, then the speech: " .. msgs(both, "PARTY"))
+  check(msgs(both, "RAID") == "EMOTE: grins. / RAID: Hey, mon.", "raid: a real /e, then the speech: " .. msgs(both, "RAID"))
+  check(msgs({ kind = "say", text = "Hey, mon." }, "PARTY") == "PARTY: Hey, mon.", "no action: the speech alone, to the party")
+  check(msgs({ kind = "emote", text = "grins." }, "RAID") == "EMOTE: grins.", "an action alone, in a raid: the /e alone")
+  check(msgs(both, "RAID", true) == "EMOTE: grins.", "Alt in a raid: the action alone")
   check(msgs({ kind = "emote", text = "grins." }, "SAY") == "EMOTE: grins.", "an action alone where you stand: /e")
   check(msgs({ kind = "say", text = "Hey, mon." }, "SAY") == "SAY: Hey, mon.", "speech alone: /say")
   check(msgs(both, "GUILD", true) == "EMOTE: grins.", "Alt: the action alone, as /e, whatever the chat")
@@ -125,6 +133,17 @@ do
   check(table.concat(press(1), " / ") == "SAY: Just words.", "on party but in no group: /say")
   Z.env.IsInGroup = function() return true end
   check(table.concat(press(1), " / ") == "PARTY: Just words.", "in a group: to the party")
+  check(table.concat(press(3), " / ") == "EMOTE: grins. / PARTY: Both, mon.", "in a group, both: a real /e, then the party: "
+    .. table.concat(press(3), " / "))
+  check(table.concat(press(2), " / ") == "EMOTE: waves.", "in a group, an action alone: the /e alone")
+  Z.alt = true
+  check(table.concat(press(3), " / ") == "EMOTE: grins.", "in a group, Alt: the action alone")
+  Z.alt = false
+  Z.env.IsInRaid = function() return true end
+  on("RAID")
+  check(table.concat(press(3), " / ") == "EMOTE: grins. / RAID: Both, mon.", "in a raid: a real /e, then the raid")
+  Z.env.IsInRaid = nil
+  on("PARTY")
   -- Shift: /say, whatever the chat box is on
   Z.shift = true
   check(table.concat(press(3), " / ") == "EMOTE: grins. / SAY: Both, mon.", "Shift: where you stand")

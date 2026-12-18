@@ -19,7 +19,7 @@ local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, t
 local floor = math.floor
 local strlower, strupper = string.lower, string.upper
 
-R.LIMIT = 253 -- chat takes 255 letters; an emote sent to a group goes as *it*, two more
+R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*, two more
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true }
 
@@ -37,7 +37,7 @@ R.ICON_CHOICES = {
   { "INV_ValentinesCard01", "Heart" }, { "INV_Drink_18", "Conjured Crystal Water" },
   { "Spell_Arcane_PortalOrgrimmar", "Portal: Orgrimmar" }, { "Spell_Holy_MagicalSentry", "Arcane Intellect" },
   { "INV_Misc_GroupNeedMore", "Group" }, { "Ability_DualWield", "Crossed swords" }, { "INV_Crown_02", "Crown" },
-  { "INV_Misc_Trophy_Argent", "Trophy" },
+  { "INV_Misc_Coin_02", "Gold coins" },
   { "INV_Misc_Bone_HumanSkull_01", "Skull" }, { "INV_Shirt_GuildTabard_01", "Guild tabard" },
   { "INV_BannerPVP_01", "Horde banner" }, { "Ability_Warrior_BattleShout", "Battle Shout" },
   { "INV_Misc_Drum_01", "Drum" }, { "INV_Drink_04", "Ale" }, { "INV_Misc_Food_15", "Roast" }, { "Spell_Fire_Fire", "Fire" },
@@ -45,16 +45,19 @@ R.ICON_CHOICES = {
   { "INV_Misc_Map_01", "Map" }, { "INV_Misc_Coin_01", "Gold" }, { "INV_Misc_Gift_01", "Gift" },
   { "INV_Misc_Flower_02", "Flower" }, { "Spell_Nature_Sleep", "Sleep" }, { "INV_Misc_PocketWatch_01", "Pocket watch" },
   { "INV_Letter_15", "Letter" }, { "Spell_Nature_Polymorph", "Sheep" }, { "Spell_Magic_PolymorphChicken", "Chicken" },
-  { "Spell_Frost_FrostBolt02", "Frostbolt" }, { "Spell_Fire_FlameBolt", "Fireball" },
+  { "Spell_Frost_FrostBolt02", "Frostbolt" }, { "Spell_Fire_FlameBolt", "Fireball" }, { "INV_Misc_Trophy_Argent", "Trophy" },
 }
 -- The built-in situations' pictures.
 R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Rune_01", thanks = "INV_ValentinesCard01",
   water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
-  group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Trophy_Argent",
+  group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Coin_02",
   death = "INV_Misc_Bone_HumanSkull_01",
   welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout" }
 -- A situation with no picture yet (one of your own saved before situations had them).
 R.ICON_NONE = "INV_Misc_QuestionMark"
+-- A built-in picture since changed: an edited set's own copy, saved with the old one, shows the new one (Grats went
+-- from a trophy to gold, the Director, 17 Dec: "make it an icon of gold or something").
+R.ICONS_WAS = { grats = "INV_Misc_Trophy_Argent" }
 
 local CHOICE = {}
 for _, c in ipairs(R.ICON_CHOICES) do CHOICE[strlower(c[1])] = c end
@@ -69,7 +72,9 @@ end
 -- class situation names (any Interface\Icons name, RpClasses.lua), else the question mark.
 function R.iconOf(sit)
   if type(sit) ~= "table" then return R.ICON_DIR .. R.ICON_NONE end
-  local c = R.choice(sit.icon) or R.choice(R.ICONS[sit.key])
+  local was = R.ICONS_WAS[sit.key]
+  local c = (was and R.choice(sit.icon) == R.choice(was) and R.choice(R.ICONS[sit.key])) or R.choice(sit.icon)
+    or R.choice(R.ICONS[sit.key])
   if c then return R.ICON_DIR .. c[1] end
   local own = type(sit.icon) == "string" and sit.icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "")
   if own and own:find("^[%w_%-]+$") then return R.ICON_DIR .. own end
@@ -458,21 +463,26 @@ function R.split(line)
   return act ~= "" and act or nil, said ~= "" and said or nil
 end
 
--- The chats a line can follow (the game's chat box): where you stand, or one message to a group or the guild.
+-- The chats a line can follow (the game's chat box): where you stand (HERE), your group (GROUP), or the guild (GUILD).
+-- Where you stand and in your group the action is a real /e and the speech its own message after it (the Director, 17
+-- Dec, for party and raid: "Party/raid: real emote"); the guild's chats hold no one standing by to see an emote, so a
+-- line goes there as one message.
 R.HERE = { SAY = true, YELL = true }
-R.GROUP = { PARTY = true, RAID = true, GUILD = true, OFFICER = true }
+R.GROUP = { PARTY = true, RAID = true }
+R.GUILD = { GUILD = true, OFFICER = true }
 
--- What goes out for a line, in order: { { text, chatType } }. chat: SAY or YELL (the action as /e, then the speech
--- as its own message, which shows a chat bubble), PARTY, RAID, GUILD or OFFICER (one message: *action* speech);
--- anything else is SAY. alt: the action alone, as /e (nothing when the line has none).
+-- What goes out for a line, in order: { { text, chatType } }. chat: SAY, YELL, PARTY or RAID (the action as /e, then
+-- the speech as its own message to that chat; where you stand it shows a chat bubble), GUILD or OFFICER (one message:
+-- *action* speech); anything else is SAY. A line with no action sends only its speech, one with no speech only its /e.
+-- alt: the action alone, as /e (nothing when the line has none).
 function R.outgoing(line, chat, alt)
   local act, said = R.split(line)
   if alt then return act and { { text = act, chatType = "EMOTE" } } or {} end
-  if R.GROUP[chat] then
+  if R.GUILD[chat] then
     local text = act and ("*" .. act .. "*" .. (said and (" " .. said) or "")) or said
     return text and { { text = text, chatType = chat } } or {}
   end
-  chat = R.HERE[chat] and chat or "SAY"
+  chat = (R.HERE[chat] or R.GROUP[chat]) and chat or "SAY"
   local out = {}
   if act then out[#out + 1] = { text = act, chatType = "EMOTE" } end
   if said then out[#out + 1] = { text = said, chatType = chat } end

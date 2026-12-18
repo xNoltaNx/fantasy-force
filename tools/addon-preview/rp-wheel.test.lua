@@ -30,10 +30,11 @@ end
 local cursor = { x = 100, y = 300 } -- where the mouse is, in screen units from the bottom left
 
 -- (each character has kept the default voice, so the icon opens the wheel: rp-wizard.test.lua and rp-welcome.test.lua
--- test opening with no voice kept)
+-- test opening with no voice kept; and has Talk in one bubble off, so every situation is a button of its own here:
+-- Talk, the default, is rp-pie-talk.test.lua's, on the wheel too)
 local function mk(name, race, extra)
   local opts = { name = name, class = "MAGE", race = race, faction = "Horde", sources = SOURCES, db = {},
-    charDB = { rpVoice = { voice = "jovial" } },
+    charDB = { rpVoice = { voice = "jovial" }, rpTalk = false },
     time = function() return now end, now = function() return now end, after = after,
     cursor = function() return cursor.x, cursor.y end,
     roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }

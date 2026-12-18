@@ -55,8 +55,17 @@ do
   check(at, "Grats is a shared situation")
   check(V.SITUATIONS[at][2] == "Grats", "labelled Grats: " .. tostring(V.SITUATIONS[at][2]))
   check(V.SITUATIONS[at - 1][1] == "victory", "right after Victory")
-  check(R.ICONS.grats == "INV_Misc_Trophy_Argent", "a trophy: " .. tostring(R.ICONS.grats))
+  -- gold (the Director, 17 Dec, on its trophy: "make it an icon of gold or something"): a pile of gold coins, one of
+  -- three the game ships (the Live's pick: coins, a gold chalice, a gold medal)
+  check(R.ICONS.grats == "INV_Misc_Coin_02", "gold coins: " .. tostring(R.ICONS.grats))
   check(R.choice(R.ICONS.grats), "and one of the editor's pictures")
+  check(R.choice("INV_Misc_Trophy_Argent"), "the trophy still a picture to pick")
+  -- an edited set's own Grats, made while the trophy was its picture, wears the gold now; one picked since keeps it
+  check(R.iconOf({ key = "grats", icon = "INV_Misc_Trophy_Argent" }) == R.ICON_DIR .. "INV_Misc_Coin_02",
+    "an own copy's old trophy: the gold coins: " .. R.iconOf({ key = "grats", icon = "INV_Misc_Trophy_Argent" }))
+  check(R.iconOf({ key = "grats", icon = "INV_Drink_04" }) == R.ICON_DIR .. "INV_Drink_04", "a picture picked since stays")
+  check(R.iconOf({ key = "mine", icon = "INV_Misc_Trophy_Argent" }) == R.ICON_DIR .. "INV_Misc_Trophy_Argent",
+    "the trophy on a situation of your own stays")
   for key, icon in pairs(R.ICONS) do
     check(key == "grats" or icon ~= R.ICONS.grats, "its picture is its own, not " .. key .. "'s")
   end

@@ -111,7 +111,10 @@ end
 local function onlySituations(c, label)
   local W = c.ns.rpWheel
   check(c.ns.rp.voiceSpot == nil and W.SPOT_GLOW == nil, label .. ": no voiceSpot or SPOT_GLOW")
-  check(#W.list == #c.ns.rp.list(), label .. ": only situations (" .. #W.list .. " vs " .. #c.ns.rp.list() .. ")")
+  -- (those that only speak are in Talk's bubble: RpPieTalk.lua)
+  local n = 0
+  for _, s in ipairs(W.list) do n = n + (s.talk and #s.items or 1) end
+  check(n == #c.ns.rp.list(), label .. ": only situations (" .. n .. " vs " .. #c.ns.rp.list() .. ")")
   for _, b in ipairs(W.slices or {}) do
     if b.sit then
       check(not b.sit.voiceSpot and b.sit.key ~= "findvoice" and b.sit.label ~= "Find your voice",

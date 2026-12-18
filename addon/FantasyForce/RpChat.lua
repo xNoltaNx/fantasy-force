@@ -90,7 +90,7 @@ function rp.channel(shift)
   if shift then return "SAY" end
   local line = chat.line
   local t = line and line.gameChat and line.gameChat() or "SAY"
-  if not (R.HERE[t] or R.GROUP[t]) then return "SAY" end
+  if not (R.HERE[t] or R.GROUP[t] or R.GUILD[t]) then return "SAY" end
   if t == "PARTY" or t == "RAID" then
     local group = rp.groupChat()
     if not group then return "SAY" end
@@ -122,7 +122,7 @@ function rp.targetFor(sit)
   return rp.target()
 end
 
--- Says a line to chat (rp.channel's: the action as /e then the speech, or one message to a group), the target's name
+-- Says a line to chat (rp.channel's: the action as /e then the speech, or one message to the guild), the target's name
 -- in for %t (sit's: rp.targetFor), and plays its animation a moment after. alt: the action alone, as /e; a line of
 -- speech alone sends an action from sit instead. Every message goes from this same press. Nil when it went, else the
 -- line to print. A grats that named someone names them only once (RpGrats).
@@ -231,7 +231,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 460, 20, 13, 11
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 484, 20, 13, 12
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -327,6 +327,8 @@ function rp.makeEditor()
   -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
   p.nested = rp.nestedSpot(f, 8, -142 - listH)
   p.nestedLabel = p.nested and p.nested.label
+  -- every situation that only speaks in one Talk bubble, or all on the pie (RpPieTalk.lua)
+  p.talk = rp.talkSpot(f, 4, -176 - listH)
 
   -- the picked situation
   local X = 176
@@ -703,6 +705,8 @@ function rp.pieKeyText() return nil end
 function rp.pieKeySpot(parent, x, y, width) return nil end
 -- The pie's rings (RpPieRing.lua) fill this in: the editor's Nested choices (Ring / Bubble), made in parent at x, y.
 function rp.nestedSpot(parent, x, y) return nil end
+-- The pie's Talk (RpPieTalk.lua) fills this in: the editor's Talk in one bubble, made in parent at x, y.
+function rp.talkSpot(parent, x, y) return nil end
 function rp.toBar(key)
   print_("action bars can't take RP lines here.")
   return "action bars can't take RP lines here."

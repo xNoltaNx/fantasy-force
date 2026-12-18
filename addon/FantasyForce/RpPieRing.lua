@@ -1,7 +1,8 @@
 -- FantasyForce RP pie, rings: a slice that holds more than one thing opens them as a ring round itself, as Maya's
 -- marking menus nest. Every fly-out situation is one (RpClasses.lua: the mage's Portal and its cities, a warlock's
--- Demons, a warrior's Shouts and Stances ...), and so is the pie's Sets (RpPieSets.lua: the character's equipment
--- sets). Held key (RpPie.lua): flick out past the slice and its ring opens round it, the pie set back behind it
+-- Demons, a warrior's Shouts and Stances ...), and so are the pie's Sets (RpPieSets.lua: the character's equipment
+-- sets) and Talk (RpPieTalk.lua: every situation that only speaks). Held key (RpPie.lua): flick out past the slice and
+-- its ring opens round it, the pie set back behind it
 -- (wheel.sendBack: its other slices and its middle faded well back and grey, the slice you came from in front); flick
 -- on toward one and let go: it goes (a spell casts and says its line, a set goes on). Let go in the ring's middle:
 -- nothing. Back to the pie's middle: the ring shuts and the pie comes forward. Let go on the slice itself, or tap the
@@ -19,7 +20,8 @@
 -- other casts stay as they were. What the snippets need (each ring's macros and angles, where its slice sits) is set
 -- out of combat, last at a fight's start; the drawing only reads it. Near the screen's edge the pie's slices move
 -- round: out of combat our code lays the gates where the slices really are and turns a ring to stay on the screen; in
--- a fight the snippet knows only the pie's usual shape, so there a ring opens only away from the edge.
+-- a fight the snippet knows only the pie's usual shape, so there a ring opens only where it falls whole on the screen
+-- (each ring's reach past the pie's middle, ff-r<r>l/r/b/t): nearer the edge, let go on its slice and it opens to click.
 -- Nothing of the game's is written to: our own frames, our own attributes, the game's own calls.
 --
 -- Two layouts of the nested level, one part (the editor's "Nested choices: Ring / Bubble", kept per character,
@@ -51,7 +53,7 @@ local TAU = 2 * pi
 local G = { DEAD = 16, RING = 64, STEP = 72 * pi / 180, SPREAD = 220 * pi / 180, GATES = 7, GATE_STEP = 22, MAX = 6,
   GREY = 0.55, BUTTON = "ffring" }
 ns.rpPieRing = G
-G.kinds = {} -- what a ring can be: a fly-out's spells, the character's sets
+G.kinds = {} -- what a ring can be: a fly-out's spells, the character's sets, what only speaks (Talk)
 G.buttons = {} -- the ring's round buttons, made once
 G.gates = {} -- each ring's gate, made once
 G.armed = {} -- the rings as the snippets know them, in order
@@ -83,7 +85,7 @@ function G.mode() return G.armedLayout or G.layout() end
 -- A kind of ring: { match(sit), items(sit) -> { item ... }, released(item) once the key let go on it (the pie closed,
 -- its macro run in that same click), clicked(rb, mouse) on its button (the pie open to click), tip(rb) or none }. An
 -- item: { label (its name on the ring), icon, macro (what the key's release runs; nil: nothing), grey (not learned
--- yet) } and the kind's own.
+-- yet) } and the kind's own (a fly-out's opt, a set, Talk's sit: RpPieTalk.lua).
 function G.kind(k)
   G.kinds[#G.kinds + 1] = k
   return k
@@ -133,16 +135,19 @@ function G.angles(k, out, step)
 end
 
 -- The way out for k round (rx, ry) on the screen, and the step between them: out, turned the least that keeps every
--- button whole on the screen (10 degrees at a time). A slice in a screen's corner, where no turn does (five spells fan
+-- button whole on the screen (10 degrees at a time), and off the pie's middle (cx, cy: the icon or the dead zone, when
+-- given; a small pie, Talk's spells, fans near it). A slice in a screen's corner, where no turn does (five spells fan
 -- 220 degrees: a slice 47 from the top of an 870 screen leaves 218), draws the fan in tighter, 5 degrees at a time,
 -- never so tight its buttons touch; out itself, at its usual step, when nothing does.
-function G.fit(k, out, rx, ry)
+function G.fit(k, out, rx, ry, cx, cy)
   local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
   local r, m = G.radius(k), wheel.BTN / 2 + wheel.MARGIN
+  local off = (wheel.BTN + wheel.ICON) / 2
   local function fits(o, step)
     for _, a in ipairs(G.angles(k, o, step)) do
       local px, py = rx + sin(a) * r, ry + cos(a) * r
       if px < m or px > sw - m or py < m or py > sh - m then return false end
+      if cx and (px - cx) ^ 2 + (py - cy) ^ 2 < off * off then return false end
     end
     return true
   end
@@ -256,8 +261,9 @@ end
 -- Restricted Lua (no function keyword, no braces): self, the key's button; owner, the header.
 
 -- The key's click. Its press: the pie's middle (the mouse), and each ring's gate out from its slice when the pie's
--- usual shape fits. Its release: the one picked from the open ring's middle (a bubble's), by angle, none in its middle
--- (ff-dead) nor toward a bubble's tail (ff-r<r>g), as our own button (ffring) running its macro.
+-- usual shape fits, and that ring's own nested level with it (its reach past the pie's middle: ff-r<r>l, r, b, t).
+-- Its release: the one picked from the open ring's middle (a bubble's), by angle, none in its middle (ff-dead) nor
+-- toward a bubble's tail (ff-r<r>g), as our own button (ffring) running its macro (none: nothing secure, the pick only).
 G.CLICK = [[
 local n = self:GetAttribute("ff-rings") or 0
 owner:GetFrameRef("back"):Hide()
@@ -276,10 +282,14 @@ if down then
   local reach = self:GetAttribute("ff-reach") or 0
   if x < reach or x > w - reach or y < reach or y > h - reach then return end
   for r = 1, n do
-    local gate = owner:GetFrameRef("gate" .. r)
-    gate:ClearAllPoints()
-    gate:SetPoint("CENTER", self, "BOTTOMLEFT", x + self:GetAttribute("ff-r" .. r .. "x"), y + self:GetAttribute("ff-r" .. r .. "y"))
-    gate:Show()
+    local p = "ff-r" .. r
+    if x >= (self:GetAttribute(p .. "l") or 0) and x <= w - (self:GetAttribute(p .. "r") or 0)
+      and y >= (self:GetAttribute(p .. "b") or 0) and y <= h - (self:GetAttribute(p .. "t") or 0) then
+      local gate = owner:GetFrameRef("gate" .. r)
+      gate:ClearAllPoints()
+      gate:SetPoint("CENTER", self, "BOTTOMLEFT", x + self:GetAttribute(p .. "x"), y + self:GetAttribute(p .. "y"))
+      gate:Show()
+    end
   end
   return
 end
@@ -402,12 +412,15 @@ function G.gate(r)
 end
 
 -- A gate's strip out along (ux, uy) from its slice (dist out), each frame as wide as the gap to the slice's neighbours
--- allows there, and never narrower than the step between them, so the strip has no holes.
+-- allows there, and never narrower than the step between them, so the strip has no holes; none reaching in past the
+-- slice's own inner edge, so the flick reaches the slice before its nested level opens (a small pie's wide gaps, Talk's
+-- and the spells', would open it just past the dead zone).
 function G.layGate(g, ux, uy, dist, half)
   for i, t in ipairs(g.tiles) do
     local along = (i - 1) * G.GATE_STEP
     local d = dist + along
-    local side = max(G.GATE_STEP / 2 + 1, min(40, d * math.tan(half) * 0.8 / max(abs(ux) + abs(uy), 1)))
+    local side = max(G.GATE_STEP / 2 + 1, min(40, along + wheel.BTN / 2,
+      d * math.tan(half) * 0.8 / max(abs(ux) + abs(uy), 1)))
     t:ClearAllPoints()
     t:SetPoint("CENTER", g, "CENTER", ux * along, uy * along)
     t:SetSize(side * 2, side * 2)
@@ -416,6 +429,25 @@ end
 
 local function hideGates()
   for _, g in ipairs(G.gates) do if g:IsShown() then g:Hide() end end
+end
+
+-- How far past the pie's middle a ring reaches, each way (left, right, down, up), as it falls round its slice at s: its
+-- bubble whole, or its buttons at their largest; never less than the pie's own reach. What the press's snippet checks
+-- before it lays the ring's gate (G.CLICK), so in a fight no nested level opens off the screen.
+function G.extent(ring, s, reach)
+  local m, big = wheel.MARGIN, wheel.BTN * wheel.HOVER / 2
+  local l, r, b, t = reach, reach, reach, reach
+  local function take(x, y, half)
+    l, r = max(l, half - x + m), max(r, x + half + m)
+    b, t = max(b, half - y + m), max(t, y + half + m)
+  end
+  if ring.geo then
+    take(s.x + ring.geo.x, s.y + ring.geo.y, ring.geo.R)
+  else
+    local rad = G.radius(#ring.items)
+    for _, a in ipairs(ring.angles) do take(s.x + sin(a) * rad, s.y + cos(a) * rad, big) end
+  end
+  return l, r, b, t
 end
 
 -- What the snippets need, out of combat (else once the fight's over; last at a fight's start): each ring's macros and
@@ -430,6 +462,9 @@ function G.arm(live)
   live = live or (wheel.isOpen and wheel.held and wheel.at) and true or false
   local layout = G.layout()
   G.armedLayout = layout
+  -- Talk in one bubble or not (RpPieTalk.lua): the pie's slices as the snippets know them, kept through a fight
+  local talk = ns.rpPieTalk
+  if talk then G.armedTalk = talk.on() end
   local list, spots, usual, cx, cy
   if live then
     list, spots = {}, {}
@@ -448,9 +483,10 @@ function G.arm(live)
       b:SetAttribute("ff-r" .. r .. "a" .. j, nil)
       b:SetAttribute("ff-r" .. r .. "m" .. j, nil)
     end
-    for _, k in ipairs({ "n", "bx", "by", "g" }) do b:SetAttribute("ff-r" .. r .. k, nil) end
+    for _, k in ipairs({ "n", "bx", "by", "g", "l", "r", "b", "t" }) do b:SetAttribute("ff-r" .. r .. k, nil) end
   end
   b:SetAttribute("ff-dead", layout == "bubble" and G.B_DEAD or G.DEAD)
+  local reach = G.reach(usual)
   local armed = {}
   for r, ring in ipairs(G.ringsOf(list)) do
     local g = G.gate(r)
@@ -465,12 +501,17 @@ function G.arm(live)
       b:SetAttribute("ff-r" .. r .. "g", ring.geo.gap)
     else
       local out, step = atan2(s.x, s.y), nil
-      if live then out, step = G.fit(#ring.items, out, cx + s.x, cy + s.y) end
+      if live then out, step = G.fit(#ring.items, out, cx + s.x, cy + s.y, cx, cy) end
       ring.spot, ring.angles = s, G.angles(#ring.items, out, step)
     end
     b:SetAttribute("ff-r" .. r .. "n", #ring.items)
     b:SetAttribute("ff-r" .. r .. "x", s.x)
     b:SetAttribute("ff-r" .. r .. "y", s.y)
+    local el, er, eb, et = G.extent(ring, s, reach)
+    b:SetAttribute("ff-r" .. r .. "l", el)
+    b:SetAttribute("ff-r" .. r .. "r", er)
+    b:SetAttribute("ff-r" .. r .. "b", eb)
+    b:SetAttribute("ff-r" .. r .. "t", et)
     for j, item in ipairs(ring.items) do
       b:SetAttribute("ff-r" .. r .. "a" .. j, ring.angles[j])
       b:SetAttribute("ff-r" .. r .. "m" .. j, item.macro)
@@ -488,7 +529,7 @@ function G.arm(live)
   end
   G.armed = armed
   b:SetAttribute("ff-rings", #armed)
-  b:SetAttribute("ff-reach", G.reach(usual))
+  b:SetAttribute("ff-reach", reach)
 end
 
 -- ------------------------------------------------------------- with the pie --
@@ -632,7 +673,7 @@ function G.open(mode, ring)
         h = num(try(UIParent.GetHeight, UIParent), 768) })
       rx, ry, angles = rx + geo.x, ry + geo.y, geo.angles
     else
-      angles = G.angles(#items, G.fit(#items, atan2(slice.spot.x, slice.spot.y), rx, ry))
+      angles = G.angles(#items, G.fit(#items, atan2(slice.spot.x, slice.spot.y), rx, ry, cx, cy))
     end
   end
   if #items < 2 then return end
@@ -644,7 +685,8 @@ function G.open(mode, ring)
     local rb = G.button(j)
     if not rb then break end
     rb.item, rb.kind, rb.angle = item, kind, angles[j]
-    rb.opt, rb.sit, rb.known = item.opt, item.opt, not item.grey -- a spell's: what RpActions' click and tooltip read
+    -- a spell's: what RpActions' click and tooltip read; a situation's (Talk's): what the wheel's tooltip reads
+    rb.opt, rb.sit, rb.known = item.opt, item.opt or item.sit, not item.grey
     rb.from = { x = ox, y = oy }
     rb.spot = { x = ox + sin(angles[j]) * r, y = oy + cos(angles[j]) * r }
     if rb.icon:SetTexture(item.icon) == false then rb.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end

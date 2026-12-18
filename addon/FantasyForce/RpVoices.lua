@@ -122,7 +122,7 @@ V.LINES = {}
 -- voice (kind "ask", "gift" or "bank"; RpLines.mailNote makes them), and V.MAIL[voice].greetings and .farewells, the
 -- letter round them.
 V.MAIL = {}
-V.LIMIT = 253 -- as RpLines.LIMIT: what chat takes, less the two stars round an emote sent to a group
+V.LIMIT = 253 -- as RpLines.LIMIT: what chat takes, less the two stars round an emote sent to the guild
 
 -- A line as it goes out for a race: its tokens filled, then once through the race's accent at strength ("light" or
 -- "thick"), never with a closing line (it would land outside an emote's quote). A race with no accent: filled only.

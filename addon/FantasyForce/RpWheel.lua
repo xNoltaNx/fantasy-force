@@ -470,11 +470,17 @@ function wheel.cursor()
   return num(x, 0) / s, num(y, 0) / s
 end
 
--- What the wheel holds: the character's situations and, on the pie (opened at the mouse), their equipment sets after
--- every one (RpPieSets.lua). The pie's rings (RpPieRing.lua) read the same list.
+-- What the wheel holds: the character's situations (those that only speak in one Talk slice first, unless the
+-- character turned that off: RpPieTalk.lua) and, on the pie (opened at the mouse), their equipment sets after every
+-- one (RpPieSets.lua). The pie's rings (RpPieRing.lua) read the same list.
 function wheel.items(pie)
   local list = {}
   for i, s in ipairs(rp.list()) do list[i] = s end
+  local talk = ns.rpPieTalk
+  if talk then
+    local ok, folded = pcall(talk.fold, list)
+    if ok and type(folded) == "table" then list = folded end
+  end
   local sets = ns.rpPieSets
   if pie and sets then
     local ok, more = pcall(sets.slices)
@@ -499,6 +505,12 @@ function wheel.refresh()
     b.sit, b.spot, b.drawnP, b.fade, b.grey = s, spots[i], nil, 1, 0 -- a new place: drawn again
     -- a picture this client lacks: the question mark, never an empty ring
     if b.icon:SetTexture(s.texture or R.iconOf(s)) == false then b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+    -- trimmed of a game icon's border, or as the slice says (Talk's speech bubble sits in a square frame of its own)
+    local crop = s.crop or wheel.CROP
+    if b.crop ~= crop then
+      b.crop = crop
+      try(b.icon.SetTexCoord, b.icon, crop, 1 - crop, crop, 1 - crop)
+    end
     b.label:SetText(s.label)
     placeLabel(b)
     far = max(far, sqrt(b.spot.x ^ 2 + b.spot.y ^ 2))
@@ -840,9 +852,12 @@ function wheel.click(b, mouse)
   if said then print_(said) else wheel.close() end
 end
 
--- The editor or restore changed the situations: an open wheel shows them (a new one fans out).
+-- The editor or restore changed the situations: an open wheel shows them (a new one fans out), and the pie's rings
+-- know them (Talk's lines, a situation given a spell: RpPieRing.lua's snippets; in a fight, once it's over).
 function rp.redraw()
   if wheel.isOpen then wheel.refresh() end
+  local ring = ns.rpPieRing
+  if ring and ring.header and not (wheel.isOpen and wheel.held) then pcall(ring.arm) end
 end
 
 -- --------------------------------------------------------------------- events --
