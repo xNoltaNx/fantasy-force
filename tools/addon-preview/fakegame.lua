@@ -12,6 +12,7 @@
 --   roster() -> { { name, class, level, online, rank, rankIndex, note } }, profs = { { name, skill, max } },
 --   tradeskill = { prof, list = { { name, id, item } } }, bags = { [bag] = { { id, count } } }, money,
 --   bank = { { id, count } } (GetItemCount's bank count), questTracker = what the quest tracker's quests take (px),
+--   talents = { points in each talent tree, in order } (GetTalentTabInfo),
 --   items = { [id] = "Name" or { name, quality, icon } }, spells = { [id] = "Name" or { name, icon } },
 --   sendAddon(prefix, msg, chan) -> code, onSend(msg, chatType, lang, target), onChat(text, r, g, b),
 --   openChat(text), insertLink(link), reload(), cursor() -> x, y (else FakeGame.moveCursor's), bindingsXml (the
@@ -1478,6 +1479,7 @@ function FakeGame.newClient(o)
     end
     return o.className or o.class, o.class
   end
+  -- talents: one stub, further down (opts.talents, by GetNumTalentTabs and GetTalentTabInfo)
   env.UnitRace = function() return race[1], race[2] end
   env.UnitFactionGroup = function() return o.faction or "Alliance" end
   local guild = o.guild == nil and "Fantasy Force" or o.guild

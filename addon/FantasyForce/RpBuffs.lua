@@ -12,6 +12,8 @@
 -- ask: B.pick(entry) says what this press casts, on whom, and why nothing when nobody needs it. Only the game's own
 -- reads (auras, range, class); the cast itself is our own secure button's macro, set just before the click. In a
 -- fight nothing secure may change, so there it casts as it always did (RpActions' castLine).
+--
+-- Buff up (B.up, below): a double tap of the Wheel key casts the next buff you need, your spec's self-buff first.
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpActions or not ns.RpClasses or not ns.ffx then return end
@@ -240,12 +242,14 @@ end
 
 -- What a press of e casts now: { spell, unit, name (nil: you), line (the macro line), base (e's spell), who (their
 -- name), ready (B.ready), need (how many in reach need it), left (a refresh's seconds left), tip (its tooltip's words) },
--- or { why, tip } (the one line to say when nobody needs it); nil when e isn't a smart one. The first needing it
+-- or { why, tip, away } (the one line to say when nobody needs it); nil when e isn't a smart one. The first needing it
 -- (missing it; dead, for a resurrection), not tried a moment ago; else for a buff the one with least left, under
--- REFRESH; else nothing.
-function B.pick(e)
+-- REFRESH; else nothing. up: a double tap's row (RpClasses' C.BUFF_UP): its kin count as had, its refresh for REFRESH.
+function B.pick(e, up)
   local spec, spell = B.spec(e)
   if not spec then return nil end
+  local refresh = up and up.refresh or B.REFRESH
+  if up and up.kin then spec = { auras = up.kin, who = spec.who, group = spec.group } end
   local list, away = B.candidates(spec, spell)
   local need = 0
   for _, r in ipairs(list) do if r.need then need = need + 1 end end
@@ -258,7 +262,7 @@ function B.pick(e)
   if not pick then
     local least
     for _, r in ipairs(list) do
-      if r.left and r.left < B.REFRESH and (not least or r.left < least.left) then least = r end
+      if r.left and r.left < refresh and (not least or r.left < least.left) then least = r end
     end
     if least then
       pick = on(spec, spell, least)
@@ -271,7 +275,8 @@ function B.pick(e)
       return { spell = spell, why = why, tip = why }
     end
     local in_ = away and "in reach " or ""
-    return { spell = spell, why = "Everyone " .. in_ .. "has " .. spell .. ".", tip = "Everyone " .. in_ .. "has it." }
+    return { spell = spell, why = "Everyone " .. in_ .. "has " .. spell .. ".", tip = "Everyone " .. in_ .. "has it.",
+      away = away }
   end
   pick.need = need
   -- "Casts Arcane Intellect on Sylvi (3 need it)." / "... on you (2:05 left)."
@@ -284,4 +289,90 @@ function B.pick(e)
   end
   pick.tip = "Casts " .. pick.spell .. " on " .. (pick.name or "you") .. more .. "."
   return pick
+end
+
+-- ----------------------------------------------------------------- buff up --
+-- A double tap of the Wheel key (RpPie.lua) casts the next buff you need: your own self-buff for your spec (RpClasses'
+-- C.SELF) when it's missing or under REFRESH, then each long group buff of C.BUFF_UP your class knows, on whoever
+-- needs it (B.pick). One per double tap; nothing needed, one line. Out of combat only.
+
+B.ALL, B.ALL_IN_REACH = "All buffed.", "All in reach buffed."
+B.FIGHT = "Buffs wait till the fight's over."
+
+-- Your spec: the number of the talent tree with most points, in the game's order (FantasyForce.lua's readTrees: the
+-- talent tabs, or the specializations); else the active specialization's; nil when neither says.
+function B.tree()
+  local ok, trees = pcall(ns.ffx.readTrees)
+  local best, most = nil, 0
+  for i, t in ipairs(ok and type(trees) == "table" and trees or {}) do
+    if num(t.points, 0) > most then best, most = i, num(t.points, 0) end
+  end
+  if best then return best end
+  local S = type(C_SpecializationInfo) == "table" and C_SpecializationInfo or nil
+  local idx = num(try(S and S.GetSpecialization or GetSpecialization), 0)
+  return idx > 0 and idx or nil
+end
+
+-- Your own self-buff for your spec (C.SELF, the best known), when it's missing or under REFRESH and wasn't tried a
+-- moment ago: its pick, on you (as B.pick's); else nil.
+function B.selfPick()
+  local _, class = try(UnitClass, "player")
+  local specs = type(C.SELF) == "table" and C.SELF[str(class)] or nil
+  if type(specs) ~= "table" then return nil end
+  local row = specs[B.tree() or 1] or specs[1]
+  local spell = row and A.known(row.spell)
+  if not spell then return nil end
+  local spec = { auras = row.auras or { spell } }
+  local r = B.read("player", spec, spell)
+  if not r or not r.reach or B.skipped(spell, r) or (r.left and r.left >= B.REFRESH) then return nil end
+  local pick = on(spec, spell, r)
+  pick.left = r.left
+  return pick
+end
+
+-- What a double tap casts now: a pick (B.pick's), or { why } when nothing's needed (some who need one out of reach:
+-- the line says so).
+function B.up()
+  local mine = B.selfPick()
+  if mine then return mine end
+  local away = false
+  for _, row in ipairs(C.BUFF_UP or {}) do
+    local pick = B.pick({ spell = row.spell }, row)
+    if pick and pick.line then return pick end
+    if pick and pick.away then away = true end
+  end
+  return { why = away and B.ALL_IN_REACH or B.ALL }
+end
+
+-- Just before the double tap's release (its PreClick): out of combat, B.up's macro line and pick, the pick counted as
+-- tried; in a fight no line, and the pick says why.
+function B.upNow()
+  if try(InCombatLockdown) then return nil, { why = B.FIGHT } end
+  local ok, pick = pcall(B.up)
+  if not ok or type(pick) ~= "table" then return nil, nil end
+  B.tried(pick)
+  return pick.line, pick
+end
+
+-- The key of the situation or fly-out spell that casts spell (by the name it casts), for its line; nil for none.
+function B.lineKey(spell)
+  for _, s in ipairs(ns.rp.list()) do
+    for _, e in ipairs(s.flyout or { s }) do
+      local en = A.entry(e)
+      if en and A.known(en.spell) == spell then return e.key end
+    end
+  end
+  return nil
+end
+
+-- The double tap's release, after its click (cast: the buff went): why nothing went, else the buff's own line as its
+-- slice or fly-out spell would say it (resting a while after it went: rp.send), when one casts it.
+function B.upDone(pick, cast)
+  if type(pick) ~= "table" then return end
+  if pick.why then return ns.print(pick.why) end
+  local key = B.lineKey(pick.base)
+  if not key then return end
+  local rp = ns.rp
+  local said = rp.send(key, nil, rp.shift(), rp.alt(), cast)
+  if said then ns.print(said) end
 end

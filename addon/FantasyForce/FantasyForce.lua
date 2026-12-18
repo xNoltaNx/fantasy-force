@@ -10397,4 +10397,6 @@ if type(ns) == "table" then
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
     bagIds = bagIds, bankTabIds = bankTabIds, reagentIds = reagentIds, -- the bags' and bank's containers (BankSort.lua)
     refresh = function(what) if refreshWindows then refreshWindows(what) end end }
+  -- the talent trees and their points (RpBuffs.lua's spec, for a double tap's self-buff)
+  ns.ffx.readTrees = readTrees
 end
