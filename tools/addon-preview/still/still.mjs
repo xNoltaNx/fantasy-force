@@ -79,8 +79,7 @@ for (const { name, errors } of results) {
 // ---- the textures the snapshots name, and those draw.py's stand-ins for the game's templates use
 const TEMPLATES = ['Buttons\\UI-RadioButton', 'Buttons\\UI-Panel-MinimizeButton-Up', 'Buttons\\UI-Quickslot2', 'Tooltips\\UI-Tooltip-Border',
   'FrameGeneral\\UI-Background-Marble', 'Buttons\\UI-Panel-Button-Up', 'Buttons\\UI-Panel-Button-Disabled', 'Buttons\\UI-CheckBox-Up',
-  'Buttons\\UI-CheckBox-Check', 'Common\\UI-Searchbox-Icon', 'Buttons\\UI-SliderBar-Border', 'DialogFrame\\UI-DialogBox-Gold-Border']
-  .map((p) => 'Interface\\' + p);
+  'Buttons\\UI-CheckBox-Check', 'Common\\UI-Searchbox-Icon', 'Buttons\\UI-SliderBar-Border'].map((p) => 'Interface\\' + p);
 const art = new Map(); // lower-case path -> path
 const add = (p) => {
   const path = p.replace(/\//g, '\\').replace(/\.(blp|tga)$/i, '');
@@ -110,17 +109,8 @@ if (!existsSync(kept) && existsSync(SEED)) copyFileSync(SEED, kept);
 const frame = opt.plain ? null : opt.frame ? resolve(opt.frame) : existsSync(kept) ? kept : null;
 if (!opt.plain && !frame) console.log(`no window screenshot at ${kept}: the window's own frame is drawn plain`);
 
-// ---- Forever's target frame, for the target scenes: the Director's screenshot of it (never in git either)
-const TARGET_SEED = 'E:/Proofer/Scratch/wow-mage-macros/2026-12-18-marks/director-target-frame.png';
-const targetShot = join(cache, 'target.png');
-if (!existsSync(targetShot) && existsSync(TARGET_SEED)) copyFileSync(TARGET_SEED, targetShot);
-if (names.some((n) => n.startsWith('target')) && !existsSync(targetShot)) {
-  console.log(`no target frame screenshot at ${targetShot}: the target scenes draw a plain stand-in`);
-}
-
 const flags = ['--art', gameCache, '--media', join(root, 'addon', 'FantasyForce', 'Media'), '--icons', join(modules, '.cache', 'addon-preview-icons')];
-python('draw.py', out, names.join(','), ...flags, ...(frame ? ['--frame', frame] : []),
-  ...(existsSync(targetShot) ? ['--target', targetShot] : []));
+python('draw.py', out, names.join(','), ...flags, ...(frame ? ['--frame', frame] : []));
 python('sheet.py', join(out, 'sheet.png'), '4', '600', ...names.map((n) => join(out, `${n}.png`)));
 console.log(`${names.length} scenes, ${bad} with errors`);
 process.exitCode = bad ? 1 : 0;

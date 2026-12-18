@@ -25,9 +25,10 @@ watch anything move. Neither is the game: check there what only it can say.
   Director's, on the Tithe tab at their window size, copied from Scratch the first time. Only the middle of the window
   is the addon's Lua then, so **to see a change to the title, header or tabs, add `--plain`**, which draws the whole
   window from the addon (plain frame and tabs). Without a screenshot it is drawn that way too.
-- **The target frame** (the `target-*` scenes: the marks on its portrait, the box that asks why) is the Director's
-  screenshot of Forever's, `target.png` in the same cache, copied from Scratch the first time, with the old skull
-  button taken off its portrait; our frames are the addon's Lua over it. Without it a plain stand-in is drawn.
+- **The target frame** (the `target-*` scenes in `still/target-scenes.mjs`: the marks on its portrait, the box that
+  asks why) is the Director's screenshot of Forever's, `target.png` in the same cache, copied from Scratch the first
+  time, with the old skull button taken off its portrait; our frames are the addon's Lua over it. Without it a plain
+  stand-in is drawn.
 - **A new view** in the addon gets a scene in `still/scenes.mjs`; a new game template gets a stand-in in
   `still/draw.py`'s `draw_frame`.
 

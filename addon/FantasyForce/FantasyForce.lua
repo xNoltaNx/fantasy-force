@@ -7918,8 +7918,9 @@ function kos.updateUnit(unit)
     b = kos.makeUnitBadge(unit)
     kos.frames[unit] = b
   end
-  local info = kos.unitInfo(unit) -- read even with nobody marked: the mark button needs it
+  local info = kos.unitInfo(unit) -- read even with nobody marked: the mark buttons need it
   local k = kos.forUnit(unit, info or false)
+  if kos.box and kos.box:IsShown() then pcall(kos.boxMoved, unit, info or false) end
   if b then
     kos.over(b, b.host)
     if k then
@@ -8977,11 +8978,10 @@ function kos.toggleMenu(unit, anchor)
   return kos.openMenu(unit, anchor)
 end
 
--- The target (or focus) changed: the menu was for whoever it was, and so was the box that asks why.
+-- The target (or focus) changed: the menu was for whoever it was.
 function kos.targetMoved(unit)
   local f = kos.menu
   if f and f:IsShown() and f.unit == unit then f:Hide() end
-  if kos.boxMoved then pcall(kos.boxMoved, unit) end
 end
 
 -- The key binding: the tag menu for your target.
@@ -9147,11 +9147,11 @@ function kos.boxClear(f)
   if list and name then print_(list.command("clear " .. name)) end
 end
 
--- The target (or focus) changed to someone else: the box was for whoever it was.
-function kos.boxMoved(unit)
+-- The target (or focus) is someone else now, or nobody (info: kos.unitInfo's, false for nobody): the box was for
+-- whoever it was.
+function kos.boxMoved(unit, info)
   local f = kos.box
   if not (f and f:IsShown() and f.unit == unit) then return end
-  local info = kos.unitInfo(unit)
   if not info or Sync.kosKey(info.name) ~= Sync.kosKey(f.info.name) then f:Hide() end
 end
 

@@ -13,7 +13,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 args = argparse.ArgumentParser()
 for a in ("folder", "names"):
     args.add_argument(a)
-for a in ("--art", "--media", "--icons", "--frame", "--target"):
+for a in ("--art", "--media", "--icons", "--frame"):
     args.add_argument(a)
 ARGS = args.parse_args()
 
@@ -296,8 +296,10 @@ def draw_text(n):
         paste(im, ox, oy, alpha)
 
 
-# ---- Forever's target frame (the scenes' PreviewTargetFrame): the Director's screenshot of it (--target), with our
-# old grey skull button taken off its portrait, on the screenshot's own ground carried on round it
+# ---- Forever's target frame (target-scenes.mjs's PreviewTargetFrame): the Director's screenshot of it, target.png
+# in the cache (never in git: the game's art), copied from Scratch the first time, with our old grey skull button
+# taken off its portrait, on the screenshot's own ground carried on round it
+SHOT_SEED = "E:/Proofer/Scratch/wow-mage-macros/2026-12-18-marks/director-target-frame.png"
 SHOT_PX = 1.16  # the screenshot's pixels to one of the game's units
 SHOT_AT = (20.8, 21.5)  # the frame's top left corner in it
 SHOT_SKULL = (199.5, 50.5, 17)  # the old skull button in it, and its shadow
@@ -306,8 +308,17 @@ SHOT_PORTRAIT = (226, 77, 33)  # the portrait's circle: inside it, the model's b
 SHOT_BAR = (185, 47, 65)  # the name bar's last column clear of the skull, and the rows it runs over
 
 
+def target_png():
+    """The screenshot's path in the cache, None when there's none."""
+    import shutil
+    p = os.path.join(ARGS.art, "..", "target.png")
+    if not os.path.exists(p) and os.path.exists(SHOT_SEED):
+        shutil.copyfile(SHOT_SEED, p)
+    return p if os.path.exists(p) else None
+
+
 def target_shot(hostile):
-    im = Image.open(ARGS.target).convert("RGB")
+    im = Image.open(target_png()).convert("RGB")
     px, out = im.load(), im.copy()
     o = out.load()
     cx, cy, r = SHOT_SKULL
@@ -330,8 +341,21 @@ def target_shot(hostile):
     return out
 
 
+def draw_dialog(n):
+    """The game's dialog look (a UI-DialogBox backdrop: the box that asks why, the attacked-by notice): its dark
+    background and its gold edge."""
+    x0, y0, x1, y1 = box(n)
+    a = n.get("a", 1)
+    fill((x0 + 4 * S, y0 + 4 * S, x1 - 4 * S, y1 - 4 * S), (10, 9, 9, 240), a)
+    if have("interface\\dialogframe\\ui-dialogbox-gold-border"):
+        paste(nine(template("dialogframe\\ui-dialogbox-gold-border"), int(x1 - x0), int(y1 - y0), 16), x0, y0, a)
+    else:
+        fill((x0 + 2 * S, y0 + 2 * S, x1 - 2 * S, y1 - 2 * S), (0, 0, 0, 0), a, radius=4, outline=(70, 52, 20, 255), width=4)
+        fill((x0 + 2 * S, y0 + 2 * S, x1 - 2 * S, y1 - 2 * S), (0, 0, 0, 0), a, radius=4, outline=(222, 178, 72, 255), width=2)
+
+
 def draw_target(n, hostile):
-    if not ARGS.target or not os.path.exists(ARGS.target):  # a plain stand-in: bars and a ringed portrait
+    if not target_png():  # a plain stand-in: bars and a ringed portrait
         x, y = n["x"], n["y"]
         fill((x * S, y * S, (x + 560) * S, (y + 160) * S), (84, 64, 48, 255))
         fill(((x + 22) * S, (y + 26) * S, (x + 156) * S, (y + 60) * S), (40, 90, 40, 255))
@@ -364,6 +388,9 @@ def draw_frame(n):
     w, h = int(round(x1 - x0)), int(round(y1 - y0))
     if "PreviewTargetFrame" in tp:
         draw_target(n, "Hostile" in tp)
+        return
+    if "ui-dialogbox" in str(n.get("bd") or "").lower() and not tp.strip(", ").replace("BackdropTemplate", ""):
+        draw_dialog(n)
         return
     if tp == "BasicFrameTemplateWithInset":  # the Chronicle's window: a plain dark frame with a title bar
         fill(b, (30, 27, 24, 255), a, outline=(120, 92, 46, 255), width=2)
@@ -422,13 +449,6 @@ def draw_frame(n):
         paste(up(pc[1], (q, h - 2 * q)), x1 - q, y0 + q, a)
         for i, (px, py) in {4: (x0, y0), 5: (x1 - q, y0), 6: (x0, y1 - q), 7: (x1 - q, y1 - q)}.items():
             paste(up(pc[i], (q, q)), px, py, a)
-    if "ui-dialogbox" in bd:  # the game's dialog look: its dark background, its gold edge
-        fill((x0 + 4 * S, y0 + 4 * S, x1 - 4 * S, y1 - 4 * S), (10, 9, 9, 240), a)
-        if have("interface\\dialogframe\\ui-dialogbox-gold-border"):
-            paste(nine(template("dialogframe\\ui-dialogbox-gold-border"), w, h, 16), x0, y0, a)
-        else:
-            fill((x0 + 2 * S, y0 + 2 * S, x1 - 2 * S, y1 - 2 * S), (0, 0, 0, 0), a, radius=4, outline=(70, 52, 20, 255), width=4)
-            fill((x0 + 2 * S, y0 + 2 * S, x1 - 2 * S, y1 - 2 * S), (0, 0, 0, 0), a, radius=4, outline=(222, 178, 72, 255), width=2)
     if "ui-tooltip-border" in bd:
         fill((x0 + 3 * S, y0 + 3 * S, x1 - 3 * S, y1 - 3 * S), (14, 14, 16, 255), a)
         edge = nine(template("tooltips\\ui-tooltip-border"), w, h, 16)
