@@ -1294,7 +1294,7 @@ end
 
 -- --------------------------------------------------------------- the radials --
 -- One small icon over the hero that opens a radial round the hero (the House's in-game tools: one icon, an animated
--- radial, each choice its own picture): each choice its picture in a gold ring with its name under it, the current one
+-- radial, each choice its own picture): each choice its picture in a gold ring with its name inside the ring, the current one
 -- marked with the game's glowing ring. A click picks it and closes; a click beside them, the icon again or Escape
 -- closes it. It opens from the icon, the choices fanning out to their places on a ring round the hero (C.PICK.open
 -- seconds, eased with a little overshoot, each a moment after the one before), and folds back into the icon when it
@@ -1344,7 +1344,8 @@ local function radialItem(pk, i)
   b.current:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 1)
   local hl = tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\IconBorder-GlowRing", "ADD")
   hl:SetAllPoints(b)
-  -- the name under the glow ring (C.PICK.ring * 1.45 across), never on it, so it reads on the dark
+  -- the name clear of the glow ring (C.PICK.ring * 1.45 across), never on it, so it reads on the dark (C.placeRadial
+  -- puts it toward the ring's middle)
   b.label = C.text(b, "body", 12, C.INK.text)
   b.label:SetPoint("TOP", b, "BOTTOM", 0, -9)
   b.label:SetJustifyH("CENTER")
@@ -1376,15 +1377,26 @@ function C.markRadial(pk)
 end
 
 -- Each choice's place on the ring (an ellipse inside the box, the first at the top, on round clockwise), and where
--- they all start from: the icon, as offsets from the box's middle.
+-- they all start from: the icon, as offsets from the box's middle. Its name sits inside the ring, toward the middle,
+-- its near edge C.PICK.reach from the choice's middle (clear of the glow ring): a dozen round the hero, a name under
+-- its picture would sit on the next one's or past the box's edge.
+C.PICK.reach = 32
 function C.placeRadial(pk)
   local bw, bh = C.boxW, C.boxH
-  -- the lowest choice's name clear of the card's gold foot (C.INNER and more), the highest clear of its top
+  -- the lowest choice clear of the card's gold foot (C.INNER and more), the highest clear of its top
   local rx, ry = bw / 2 - C.PICK.ring / 2 - 12, bh / 2 - C.PICK.ring / 2 - 34
-  local cy = 10 -- a little above the middle: room for the names under the lowest
+  local cy = 10 -- a little above the middle
   for i, p in ipairs(pk.list) do
     local a = pi / 2 - (i - 1) * 2 * pi / #pk.list
-    pk.slots[p.key] = { x = rx * cos(a), y = cy + ry * sin(a) }
+    local c, s = cos(a), sin(a)
+    pk.slots[p.key] = { x = rx * c, y = cy + ry * s }
+    local lbl = pk.items[i] and pk.items[i].label
+    if lbl then
+      local w = num(try(lbl.GetStringWidth, lbl), 40)
+      local h = num(try(lbl.GetStringHeight, lbl), 14)
+      lbl:ClearAllPoints()
+      lbl:SetPoint("CENTER", pk.items[i], "CENTER", -c * (C.PICK.reach + w / 2), -s * (C.PICK.reach + h / 2))
+    end
   end
   local b = pk.spec.from
   local bx, by = num(b and try(b.GetLeft, b), 0), num(b and try(b.GetTop, b), 0)

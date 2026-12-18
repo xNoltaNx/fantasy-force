@@ -883,6 +883,20 @@ do
       placed[#placed + 1] = { ll, lb, lw, lh, k }
     end
   end
+  -- a dozen round the hero: each name clear of every other choice's picture too (the side ones' names sit inside the
+  -- ring, beside their pictures; the top and bottom ones' under them)
+  for _, it in ipairs(pk.items) do
+    if it:IsShown() then
+      local ll, lb, lw, lh = FakeGame.rect(A, it.label)
+      for _, o in ipairs(pk.items) do
+        if o ~= it and o:IsShown() then
+          local ol, ob, ow, oh = FakeGame.rect(A, o)
+          check(ll + lw <= ol or ol + ow <= ll or lb + lh <= ob or ob + oh <= lb,
+            it.pose.key .. "'s name clear of " .. o.pose.key .. "'s picture")
+        end
+      end
+    end
+  end
   check(item("idle").current:IsShown() and not item("cheer").current:IsShown(), "the current one marked")
   -- hovering one plays it on the hero at once, to see before picking; leaving goes back
   item("dance")._scripts.OnEnter(item("dance"))

@@ -491,7 +491,9 @@ def draw_texture(n):
 POSES = {
     0: dict(staff=(-0.19, 0.5), selbow=(-0.16, 0.33), hand=(0.2, 0.49), elbow=(0.17, 0.33)),  # standing calm
     25: dict(staff=(-0.2, 0.38), selbow=(-0.2, 0.3), hand=(0.2, 0.38), elbow=(0.22, 0.3), feet=0.1, drop=0.03),
-    52: dict(hand=(0.25, 0.12), elbow=(0.2, 0.28)),  # casting: the free hand raised, glowing
+    51: dict(hand=(0.3, 0.3), elbow=(0.22, 0.3)),  # casting (ReadySpellDirected): the free hand held out, glowing
+    53: dict(hand=(0.38, 0.24), elbow=(0.28, 0.25), lean=0.02),  # the spell let go (SpellCastDirected): thrust out
+    52: dict(hand=(0.25, 0.12), elbow=(0.2, 0.28)),  # channelling (ReadySpellOmni): the free hand raised, glowing
     55: dict(staff=(-0.27, 0.12), selbow=(-0.24, 0.2), hand=(0.3, 0.1), elbow=(0.26, 0.2), head=(0, -0.01), feet=0.1),
     113: dict(hand=(0.05, 0.06), elbow=(0.2, 0.16)),  # salute: the hand at the brow
     82: dict(staff=(-0.2, 0.06), selbow=(-0.27, 0.2), hand=(0.2, 0.06), elbow=(0.27, 0.2)),  # flex
@@ -508,8 +510,8 @@ def draw_model(n):
     """A 3D model frame: only the game draws the character, so a stand-in figure full length in its frame (a robed
     caster with a staff), framed as the game frames a player's model (centred, its soles C.FEET = 0.384 of the frame's
     height below the middle at zoom 1, nearer the middle as the camera goes back), posed for its animation (POSES),
-    lit as the frame's light says: its key light on the front, the all-round colour as a rim. Casting (animation 52)
-    raises the free hand, glowing softly."""
+    lit as the frame's light says: its key light on the front, the all-round colour as a rim. Casting (51, its let-go
+    53) holds the free hand out, Channelling (52) raises it, glowing softly."""
     m = n["mdl"]
     b = box(n)
     x0, y0, x1, y1 = b
@@ -528,7 +530,7 @@ def draw_model(n):
     U = lambda px, py: P(px + lean, py + drop)  # the upper body, dropped when kneeling or sitting
     mask = Image.new("L", (w, h), 0)
     d = ImageDraw.Draw(mask)
-    casting = m.get("anim") == 52
+    casting = m.get("anim") in (51, 52, 53)
     poly = lambda pts, f=U: d.polygon([f(*p) for p in pts], fill=255)
     ell = lambda px, py, rx, ry, f=U: d.ellipse([f(px - rx, py - ry), f(px + rx, py + ry)], fill=255)
     line = lambda pts, wd, f=U: d.line([f(*p) for p in pts], fill=255, width=max(1, int(wd * fh)), joint="curve")
