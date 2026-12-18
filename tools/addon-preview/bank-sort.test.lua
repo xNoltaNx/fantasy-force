@@ -462,6 +462,24 @@ sameRows(rowsOf(final, T3), "Dreamfoil 20, Peacebloom 14, " .. dashes(12) .. " |
 
 print("bank-sort: the tabs ok")
 
+-- -------------------------------------------------------------- fewest moves --
+-- The rows cost no extra moves: each stack out of place moves once (onto a free slot, or a swap that sends the other
+-- on its way), and an area already in its rows needs none.
+local MESSY_R1 = { [0] = bagOf(16, { s(12640), s(14047, 20), false, s(13463, 20), s(13446, 5), s(2447, 14) }) }
+moves, final = BS.plan(R1, MESSY_R1)
+check(#moves == 5, "five stacks out of place, five moves: " .. #moves .. " " .. FakeGame.serialize(moves))
+check(#BS.plan(R1, final) == 0, "in its rows already: no moves")
+for _, case in ipairs({ { F2, "the largest family's rows" }, { T2, "a section's own tab" }, { R4, "the bank's grid" } }) do
+  local area = case[1]
+  local cont = {}
+  for _, c in ipairs(area) do cont[c.bag] = bagOf(c.size, {}) end
+  cont[area[1].bag] = bagOf(area[1].size, { s(14047, 20), s(13446, 20), s(13463, 20), s(12359, 20), s(13510, 2) })
+  local m, f = BS.plan(area, cont)
+  check(#m <= 5 and #BS.plan(area, f) == 0, case[2] .. ": at most a move a stack, then none: " .. #m)
+end
+
+print("bank-sort: fewest moves ok")
+
 -- ------------------------------------------------------------------ the Sort --
 -- The bank alt's Sort moves their real bags and bank into the order, one move at a time: each pickup and drop waits for
 -- the last move's slots to unlock (the server's answer). Orla's backpack (8 slots) and herb bag (4), and her bank's
@@ -741,3 +759,82 @@ check(not shown(gv.sortButton), "Grukka's Bank tab has no Sort")
 G.slash("bank")
 
 print("bank-sort: the buttons ok")
+
+-- ------------------------------------------------------------------ the Grid --
+-- The Bank tab's Grid (bag slots) shows the same rows as the bank alt's sorted bank: 8 a row, as Forever's bank, each
+-- family starting a row, no headers (the list keeps them). Groups off: one run, A to Z.
+local function gridRows(w)
+  local out = {}
+  for _, d in ipairs(w.items) do
+    check(not d.header, "no headers in the Grid: " .. tostring(d.cat))
+    if d.slots then
+      local names = {}
+      for _, e in ipairs(d.slots) do names[#names + 1] = e.name end
+      out[#out + 1] = table.concat(names, ", ")
+    end
+  end
+  return table.concat(out, " | ")
+end
+-- the names in each row of an area, empty rows left out
+local function nameRows(final, area)
+  local out = {}
+  for _, r in ipairs(BS.rows(area, area.view)) do
+    local names = {}
+    for _, p in ipairs(r) do
+      local st = final[p.bag] and final[p.bag][p.slot]
+      if st then names[#names + 1] = ITEMS[st.id].name end
+    end
+    if #names > 0 then out[#out + 1] = table.concat(names, ", ") end
+  end
+  return table.concat(out, " | ")
+end
+-- Orla sorts a bank tab of 40 with room for every family's row; her Bank tab's Grid on Bank shows those rows
+O.opts.bags[6] = bagOf(40, { s(13446, 20), s(14048, 4), s(12784), s(2447, 14), s(11176, 20), s(13457, 4), s(14344, 3),
+  s(14047, 20), s(16202, 6), s(13463, 20) })
+O.openBank()
+run(1)
+O.slash("sort")
+for _ = 1, 120 do
+  if not BS.run then break end
+  run(0.5)
+end
+local ROOMY = { { bag = 6, size = 40, family = 0 }, view = "bank" }
+local bankRows = nameRows(O.opts.bags, ROOMY)
+sameRows(bankRows, "Dreamfoil, Peacebloom | Bolt of Runecloth, Runecloth | Dream Dust, Large Brilliant Shard, "
+  .. "Lesser Eternal Essence | Greater Fire Protection Potion, Major Healing Potion | Arcanite Reaper",
+  "Orla's bank, each family on its own row")
+O.slash("bank")
+local ov = O.ns.ff.panel.views.Bank
+O.ns.ff.ui.state().bankGrid = true
+ov.master = "Bank"
+O.ns.ff.ui.render(ov)
+sameRows(gridRows(ov), bankRows, "the Grid shows the bank's rows")
+-- a family longer than a row runs on to the next, and the next family starts a new row
+G.db().bank = { source = "alt", by = "Orla Tidesong", updated = now, tabs = { { name = "Bank", items = { rec(13463, 20),
+  rec(14047, 40), rec(14048, 8), rec(13446, 5), { id = 990201, count = 20, name = "Linen Cloth" },
+  { id = 990202, count = 20, name = "Wool Cloth" }, { id = 990203, count = 20, name = "Silk Cloth" },
+  { id = 990204, count = 20, name = "Mageweave Cloth" }, { id = 990205, count = 20, name = "Felcloth" },
+  { id = 990206, count = 20, name = "Mooncloth" }, { id = 990207, count = 20, name = "Netherweave Cloth" } } } } }
+G.slash("bank")
+local gw = G.ns.ff.panel.views.Bank
+G.ns.ff.ui.state().bankGrid = true
+gw.master = nil
+G.ns.ff.ui.render(gw)
+sameRows(gridRows(gw), "Dreamfoil | Bolt of Runecloth, Felcloth, Linen Cloth, Mageweave Cloth, Mooncloth, "
+  .. "Netherweave Cloth, Runecloth, Silk Cloth | Wool Cloth | Major Healing Potion", "8 a row, a family's rows its own")
+-- Groups off: one run, A to Z, 8 a row
+FakeGame.click(G, gw.groupsBox)
+sameRows(gridRows(gw), "Bolt of Runecloth, Dreamfoil, Felcloth, Linen Cloth, Mageweave Cloth, Major Healing Potion, "
+  .. "Mooncloth, Netherweave Cloth | Runecloth, Silk Cloth, Wool Cloth", "Groups off: packed")
+FakeGame.click(G, gw.groupsBox)
+-- the list keeps its headers
+G.ns.ff.ui.state().bankGrid = nil
+G.ns.ff.ui.render(gw)
+check(headers(gw) == "Herbs, Cloth, Potions", "the list keeps its headers: " .. headers(gw))
+G.slash("bank")
+O.ns.ff.ui.state().bankGrid = nil
+O.slash("bank")
+O.closeBank()
+check(#O.taint == 0, "nothing of the game's tainted: " .. table.concat(O.taint, "; "))
+
+print("bank-sort: the Grid ok")

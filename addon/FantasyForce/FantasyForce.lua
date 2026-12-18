@@ -3907,7 +3907,7 @@ end
 local bankWindow = ui.md({ key = "Bank", nameWidth = 236, masterKey = "bankSource", pickKey = "bankPick" })
 bankWindow.ICONS = { All = "Interface\\Icons\\INV_Box_01", Bags = "Interface\\Icons\\INV_Misc_Bag_08",
   Bank = "Interface\\Icons\\INV_Box_02", Tab = "Interface\\Icons\\INV_Misc_Bag_10", Mine = "Interface\\Icons\\INV_Misc_Bag_07" }
-bankWindow.SLOT, bankWindow.PER_LINE = 37, 7
+bankWindow.SLOT, bankWindow.PER_LINE = 37, 8 -- 8 a row, as Forever's bank (when BankSort.lua isn't there to say)
 bankWindow.MINE, bankWindow.CHAR = "@mine", "@char:"
 
 -- This account's characters with recorded bags, by name: { name, class, tabs = { Bags, Bank }, bagsAt, bankAt }.
@@ -3959,6 +3959,31 @@ end
 function bankWindow.groupRank(label)
   local bs = ns.bankSort
   return bs and bs.rankOf(label) or 0
+end
+
+-- The Grid's rows (lists of items, in the order given): as many a row as Forever's bank shows (BankSort.lua's
+-- VIEWS.bank), and grouped, each family starting a row as the bank alt's Sort lays them (ns.bankSort.lay); else
+-- packed.
+function bankWindow.gridRows(list, grouped)
+  local bs = ns.bankSort
+  local per = bs and bs.VIEWS.bank.columns or bankWindow.PER_LINE
+  local at
+  if grouped and bs then
+    local groups, places = {}, {}
+    for i, e in ipairs(list) do groups[i] = bs.groupOf(e.id, e.quality, e.name) end
+    for j = 1, #list * per do places[j] = { row = floor((j - 1) / per) } end
+    at = bs.lay(groups, places)
+  end
+  local rows, byRow = {}, {}
+  for i, e in ipairs(list) do
+    local r = floor(((at and at[i] or i) - 1) / per)
+    if not byRow[r] then
+      byRow[r] = {}
+      rows[#rows + 1] = byRow[r]
+    end
+    table.insert(byRow[r], e)
+  end
+  return rows
 end
 
 local function distinct(tabs)
@@ -4028,19 +4053,27 @@ function bankWindow.build(w)
   for _, e in ipairs(list) do
     if search == "" or e.name:lower():find(search, 1, true) then shown[#shown + 1] = e end
   end
-  ui.arrange(w, shown, bankWindow.groupOf, out, function(items)
-    if w.grid then
-      -- bag slots, a line of them every two rows
-      for i = 1, #items, bankWindow.PER_LINE do
-        local slots = {}
-        for j = i, math.min(#items, i + bankWindow.PER_LINE - 1) do slots[#slots + 1] = items[j] end
-        out.rows[#out.rows + 1] = { slots = slots }
-        out.rows[#out.rows + 1] = { filler = true }
+  if w.grid then
+    -- bag slots, a line of them every two rows, in the rows the bank alt's Sort lays out (bankWindow.gridRows)
+    local less, list = ui.sorter(w, shown), {}
+    if ui.grouped(w) then
+      local g = ui.group(shown, bankWindow.groupOf, less, bankWindow.groupRank)
+      for _, cat in ipairs(g.cats) do
+        for _, e in ipairs(g.items[cat]) do list[#list + 1] = e end
       end
     else
-      for _, e in ipairs(items) do out.rows[#out.rows + 1] = e end
+      for i, e in ipairs(shown) do list[i] = e end
+      table.sort(list, less)
     end
-  end, bankWindow.groupRank)
+    for _, slots in ipairs(bankWindow.gridRows(list, ui.grouped(w))) do
+      out.rows[#out.rows + 1] = { slots = slots }
+      out.rows[#out.rows + 1] = { filler = true }
+    end
+  else
+    ui.arrange(w, shown, bankWindow.groupOf, out, function(items)
+      for _, e in ipairs(items) do out.rows[#out.rows + 1] = e end
+    end, bankWindow.groupRank)
+  end
   w.items_ = shown
   if #shown == 0 and #list > 0 then out.empty = "Nothing matches." elseif #list == 0 and not w.mineShown then out.empty = "Nothing here." end
   out.footer = #shown .. (#shown == 1 and " item" or " items")
