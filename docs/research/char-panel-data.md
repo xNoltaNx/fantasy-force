@@ -102,9 +102,34 @@ Forever changed the stats [M-ITEM] [WT-STATS]:
 Expertise's 6.5%, Defense's 440, Strength's 2 attack power for warriors, paladins, shamans and druids, Intellect's
 mana and spell crit, Careful Aim's Intellect to attack power [WT-STATS] [M-CG] [TS-MM].
 
-Not settled anywhere we read: a dual-wield hit cap on Forever, how much Haste rating makes 1%, and whether paladins'
-"Spell Power" and casters' "Spell Damage" are one stat. The panel shows the game's own values, so nothing there
-depends on them.
+Not settled anywhere we read: whether paladins' "Spell Power" and casters' "Spell Damage" are one stat. The panel
+shows the game's own values, so nothing there depends on it. (Haste's rating and the dual-wield cap: see Stat
+targets below [ST].)
+
+### Stat targets (`D.STAT_TARGETS`)
+
+Each best stat with something worth reaching shows a bar: its value, the target beside it ("11% / 17%"), its
+breakpoints as ticks (named on hover), and what's to go [ST]:
+
+- **Caps** are the game's own rules, drawn in the stat's colour (`D.STAT_COLORS`): spell Hit 4% (players) and 17% (a
+  raid boss), Forever's own tooltip's numbers; attack Hit 5% and 8%; Expertise 6.5% (a raid boss's dodges); Defense
+  440 (a raid boss can't crit you).
+- **Guides** are a Method gear list's totals, drawn quieter: Spell Power 377 pre-raid (Fire mage; a shadow priest 376,
+  a warlock 429), Healing 673 pre-raid and 854 raid gear (Holy priest). A healer aims at the next one up.
+- **What's to go** is in percent and in rating (`D.RATING`, Forever's level-60 table: 10 hit or haste or expertise a
+  1%, 14 crit), "Capped" or "Reached" once there. Forever's items show percents, so the rating is the second word.
+- **Two weapons:** a warrior's or rogue's swings miss a raid boss till 27% (`IsDualWielding`); their line says so.
+- **Hybrids:** a paladin's Hit has a second bar for its Holy spells (17%, Divine Precision's 4% a rank on it) and an
+  Enhancement shaman's for its shocks.
+- **Talents the sheet leaves out** (they help some spells only): Arcane Focus (1% a rank, Arcane spells), Shadow Focus
+  (1% a rank, Shadow), Divine Precision (4% a rank, Holy) come from the talent window (`C_Traits`: each node's rank
+  and the spell its entry teaches), read out of a fight. A mage's or shadow priest's bar draws it as a lighter fill and
+  names the schools apart: "Fire 11% · Arcane 16% of 17%" (the rest named for the base tree with more points).
+- **Left off until a check in game settles them:** the level-62 boss's caps (no in-game read), a raid boss's parries at
+  16.5% Expertise (Method says 14%), armor's 75% at 17,265.
+- **Reads** as Forever's own sheet: Defense is `UnitDefenseSkill`'s base plus its modifier (`UnitDefense` is only an
+  event there); Haste by role (`UnitSpellHaste`, `GetRangedHaste` with the ammo's, `GetMeleeHaste`), never `GetHaste`.
+  In a fight the bars keep the last values read; their marks never move.
 
 ## The hero page
 

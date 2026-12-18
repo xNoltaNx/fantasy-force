@@ -79,7 +79,8 @@ const charSetup = (cls, clsName, race, talents, voice, stats) => `
   o.enchantLines = { [7501] = "+6 Spell Power" }
   o.class, o.className, o.talents = "${cls}", "${clsName}", { ${talents} }
   o.stats = { ${stats} }
-  client.env.GetHaste = function() return o.stats.haste or 0 end
+  -- haste as Forever's sheet reads it, by role (spell, melee, ranged)
+  o.stats.spellHaste, o.stats.meleeHaste, o.stats.rangedHaste = o.stats.haste, o.stats.haste, o.stats.haste
   client.env.UnitRace = function() return "${race}", "${race}" end
   client.env.FantasyForceCharDB = client.env.FantasyForceCharDB or {}
   client.env.FantasyForceCharDB.rpVoice = ${voice ? `{ voice = "${voice}" }` : 'nil'}

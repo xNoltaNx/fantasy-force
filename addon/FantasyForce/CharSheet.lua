@@ -224,7 +224,8 @@ C.READ.ranged = function()
 end
 C.READ.armorpen = function() return pct(tonumber((try(GetArmorPenetration)))) end
 
-C.ALL = { row = 15, head = 17, pad = 14 }
+-- (rows 14.7: a mage's whole sheet fits with Haste and Defense in, as Forever's reads give them [ST])
+C.ALL = { row = 14.7, head = 17, pad = 14 }
 function C.makeAllStats(s)
   local a = x.newFrame("Frame", nil, s.sheet)
   local top = C.STATS.top - 36

@@ -369,12 +369,97 @@ function C.readStat(key, role, hidden)
   return value
 end
 
+-- A stat's target for a class and role (CharData's STAT_TARGETS: the class and role's own first), nil when it has none.
+function C.statTarget(class, role, key)
+  local T = ns.charData.STAT_TARGETS
+  local own = T[tostring(class) .. " " .. tostring(role)]
+  return own and own[key] or (T[role] or {})[key]
+end
+
+-- the number in a value as the sheet shows it ("11%", "365")
+local function valueNum(v) return v ~= nil and tonumber((tostring(v):match("^%-?%d+%.?%d*"))) or nil end
+local function amount(v, unit) if unit == "%" then return pct(v) end return whole(v) end
+
+-- the tree the rest of your spells are named for: of the base trees (by their place in the talent window), the one
+-- with more points; nil when the game won't say or they're level
+local function baseTree(class, base)
+  local names = ns.charData.SPECS[class] or {}
+  local trees = C.activeTalents and C.activeTalents() and C.talentTrees and C.talentTrees(C.activeTalents())
+  local spent = {}
+  if trees then for i, t in ipairs(trees) do spent[i] = num(t.spent, 0) end
+  else
+    for i = 1, num(try(GetNumTalentTabs), 0) do
+      local a, _, c, _, e = try(GetTalentTabInfo, i)
+      spent[i] = type(a) == "string" and num(c, 0) or num(e, 0)
+    end
+  end
+  local top, pts, tie = nil, 0, false
+  for _, i in ipairs(base) do
+    local p = spent[i] or 0
+    if p > pts then top, pts, tie = i, p, false elseif p == pts and p > 0 then tie = true end
+  end
+  return top and not tie and names[top] or nil
+end
+
+-- A best stat's bars [ST]: how far it is from what's worth reaching, nil when nothing is. Each { value (the sheet's
+-- number), extra (a talent's, the sheet's number leaves out: a lighter fill), unit, marks (its breakpoints that count
+-- now, in order), max (the bar's end, past its last mark), aim (the next mark worth reaching: a guide, or a cap from the
+-- target on; nil once there), caption ("6% to go · 60 rating", "Capped", "Reached"; a second bar's "Holy spells 13%
+-- of 17%"), split (the schools apart: "Fire 11% · Arcane 16% of 17%"), label (a second bar's), color (the stat's) }.
+-- A hidden value (a fight) is the last read (C.readStat); the marks never move.
+function C.statBars(class, role, key, value, hidden)
+  local t = C.statTarget(class, role, key)
+  local v = valueNum(value)
+  if not t or not v then return nil end
+  local D = ns.charData
+  local dual = try(IsDualWielding) and true or false
+  local function bar(def, v, label)
+    local marks = {}
+    for _, m in ipairs(def.marks or {}) do
+      if not m.when or (m.when == "dual" and dual) then marks[#marks + 1] = m end
+    end
+    table.sort(marks, function(a, b) return a.value < b.value end)
+    local extra = def.extra and C.talentRank(def.extra.spell) * def.extra.perRank or 0
+    local aim
+    for _, m in ipairs(marks) do
+      if m.value > v + 0.001 and (m.kind == "guide" or m.value >= def.target) then aim = m break end
+    end
+    local last = marks[#marks]
+    local b = { value = v, extra = extra, unit = def.unit, marks = marks, aim = aim, label = label,
+      max = math.max(last and last.value or 0, def.target or 0) * 1.12, color = D.STAT_COLORS[key] or C.INK.gold }
+    local function a(n) return amount(n, def.unit) end
+    if label then
+      local total = v + extra
+      b.caption = label .. " " .. a(total) .. (total >= def.target - 0.001 and ", capped" or (" of " .. a(def.target)))
+    elseif aim then
+      local gap = aim.value - v
+      b.caption = a(gap) .. " to go"
+      local rate = def.unit == "%" and D.RATING[key]
+      if rate then b.caption = b.caption .. " \194\183 " .. math.ceil(gap * rate - 0.001) .. " rating" end
+    else
+      b.caption = last and last.kind == "guide" and "Reached" or "Capped"
+    end
+    if extra > 0 and not label and (def.base or def.baseLabel) then
+      local name = def.base and baseTree(class, def.base) or def.baseLabel
+      b.split = name .. " " .. a(v) .. " \194\183 " .. def.extra.label .. " " .. a(v + extra) .. " of " .. a(def.target)
+    end
+    return b
+  end
+  local out = { bar(t, v) }
+  if t.second then
+    local sv = valueNum(C.readStat(key, t.second.read, hidden))
+    if sv then out[2] = bar(t.second, sv, t.second.label) end
+  end
+  return out
+end
+
 function C.stats(class, role)
   local D = ns.charData
   local hidden = C.statsHidden()
   local function row(key, rank)
-    return { key = key, name = D.STAT_NAMES[key] or key, value = C.readStat(key, role, hidden),
-      line = C.statLine(key, class, role), rank = rank }
+    local value = C.readStat(key, role, hidden)
+    return { key = key, name = D.STAT_NAMES[key] or key, value = value, line = C.statLine(key, class, role), rank = rank,
+      bars = rank and C.statBars(class, role, key, value, hidden) or nil }
   end
   local out, used = { best = {}, also = {}, little = {} }, {}
   local order = (D.BEST_STATS[class] or {})[role] or {}
@@ -2870,8 +2955,9 @@ end
 -- ---------------------------------------------------------------- the stats --
 -- The stats in the game's own framed look: a panel in its gold dialog edge, the title over the game's divider; your
 -- best each on its line with its rank on a gold medallion (the game's), its picture (C.STAT_ICONS), its name, its
--- value large in gold, and what it does under it; "Also counts" smaller and quieter, a picture and a value each;
--- "Little use to you" one faded line.
+-- value large in gold, and what it does under it, or, where it has a target, its bar (statBar: the target beside the
+-- value, the breakpoints, what's to go; what it does on the bar's hover); "Also counts" smaller and quieter, a picture
+-- and a value each; what does little one faded line ("Little use: ...").
 -- top: where the stats start, under the column's own tabs (CharSheet.lua). The stats are drawn on the column's body
 -- (s.body), one of its sheets: its title and who it's for at the top; under them the list (s.list), which scrolls with
 -- the wheel when it's longer than the column (C.scrolls), cut C.INNER above the column's gold foot. y on the list is
@@ -2946,8 +3032,122 @@ local function statRow(s, i)
   r.line = C.text(b, "body", 11, C.INK.quiet)
   r.line:SetWidth(s.w - P.nameX - P.pad)
   try(r.line.SetSpacing, r.line, 1)
+  -- the target beside the value ("/ 17%"), and the bars under the line (statBar)
+  r.target = C.text(b, "body", 11, C.INK.quiet)
+  r.target:SetJustifyH("RIGHT")
+  r.bars, r.captions, r.splits = {}, {}, {}
   s.rows[i] = r
   return r
+end
+
+-- A best stat's bar [ST], in the game's status-bar art (C.bar): the sheet's value filled in the stat's colour, a
+-- talent it leaves out a lighter fill past it (extraFill, under the fill), each breakpoint a tick standing out of it
+-- (named on hover: a cap in the stat's colour on a dark edge, a guide quieter); under it the schools apart (split) and
+-- what's to go (caption).
+-- The bar takes the place of the stat's plain line, which shows on its hover (a picture, not a sentence).
+C.STAT_BAR = { top = 19, h = 6, lighter = 0.55, tick = 10 }
+local function statBar(s, r, i)
+  local bf = r.bars[i]
+  if bf then return bf end
+  local P, L = C.STATS, s.list or s
+  local w = s.w - P.nameX - P.pad
+  bf = C.bar(L, w, C.STAT_BAR.h)
+  bf:EnableMouse(true)
+  ui.tip(bf, function() return bf.tipTitle end, function() return bf.tipText end)
+  bf.extraFill = tex(bf, "ARTWORK", -1, "Interface\\TargetingFrame\\UI-StatusBar")
+  bf.extraFill:SetPoint("TOPLEFT", bf, "TOPLEFT", 1, -1)
+  bf.extraFill:SetPoint("BOTTOMLEFT", bf, "BOTTOMLEFT", 1, 1)
+  bf.ticks = {}
+  r.bars[i] = bf
+  r.splits[i] = C.text(L, "body", 11, C.INK.quiet)
+  r.splits[i]:SetWidth(w)
+  r.captions[i] = C.text(L, "body", 11, C.INK.text)
+  r.captions[i]:SetWidth(w)
+  return bf
+end
+
+local function statTick(bf, j)
+  local t = bf.ticks[j]
+  if t then return t end
+  local h = C.STAT_BAR.h
+  t = x.newFrame("Frame", nil, bf)
+  t:SetSize(C.STAT_BAR.tick, h + 10)
+  t:EnableMouse(true)
+  t.back = tex(t, "OVERLAY", 0, "Interface\\Buttons\\WHITE8X8")
+  t.back:SetPoint("CENTER", t, "CENTER", 0, 0)
+  t.back:SetVertexColor(0, 0, 0, 0.85)
+  t.line = tex(t, "OVERLAY", 1, "Interface\\Buttons\\WHITE8X8")
+  t.line:SetPoint("CENTER", t, "CENTER", 0, 0)
+  ui.tip(t, function() return t.title end, function() return t.text end)
+  bf.ticks[j] = t
+  return t
+end
+
+-- a bar drawn for b (C.statBars') on row (C.stats'), its top at y on the list; returns where its words end
+local function drawStatBar(s, r, i, b, y, row)
+  local P, B, L = C.STATS, C.STAT_BAR, s.list or s
+  local bf = statBar(s, r, i)
+  bf:ClearAllPoints()
+  bf:SetPoint("TOPLEFT", L, "TOPLEFT", P.nameX, y)
+  bf.tipTitle, bf.tipText = b.label or row.name, not b.label and row.line ~= "" and row.line or nil
+  bf:Show()
+  local inner = num(try(bf.GetWidth, bf), s.w - P.nameX - P.pad) - 2
+  local c = b.color
+  bf:set(b.value / b.max, c, "")
+  local xf = math.min(1, (b.value + b.extra) / b.max)
+  if b.extra > 0 then
+    local k = B.lighter
+    bf.extraFill:SetWidth(math.max(0.01, inner * xf))
+    try(bf.extraFill.SetTexCoord, bf.extraFill, 0, math.max(0.01, xf), 0, 1)
+    bf.extraFill:SetVertexColor(c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k, c[3] + (1 - c[3]) * k, 0.9)
+    bf.extraFill:Show()
+  else bf.extraFill:Hide() end
+  for j, m in ipairs(b.marks) do
+    local t = statTick(bf, j)
+    local isCap = m.kind == "cap"
+    local th = B.h + (isCap and 4 or 2)
+    t.title = m.label .. " " .. amount(m.value, b.unit)
+    t.text = isCap and "A cap: more does nothing past it" or "A guide's aim, not a cap"
+    t:ClearAllPoints()
+    t:SetPoint("CENTER", bf, "LEFT", 1 + inner * math.min(1, m.value / b.max), 0)
+    t.line:SetSize(2, th)
+    t.back:SetSize(4, th + 2)
+    if isCap then
+      t.line:SetVertexColor(c[1], c[2], c[3], 1)
+      t.back:Show()
+    else
+      t.line:SetVertexColor(C.INK.text[1], C.INK.text[2], C.INK.text[3], 0.6)
+      t.back:Hide()
+    end
+    t:Show()
+  end
+  for j = #b.marks + 1, #bf.ticks do bf.ticks[j]:Hide() end
+  y = y - B.h - 3
+  local sp, cap = r.splits[i], r.captions[i]
+  if b.split then
+    sp:ClearAllPoints()
+    sp:SetPoint("TOPLEFT", L, "TOPLEFT", P.nameX, y)
+    sp:SetText(b.split)
+    sp:Show()
+    y = y - num(try(sp.GetStringHeight, sp), 13) - 1
+  else sp:SetText("") sp:Hide() end
+  cap:ClearAllPoints()
+  cap:SetPoint("TOPLEFT", L, "TOPLEFT", P.nameX, y)
+  cap:SetText(b.caption)
+  -- there: in the stat's colour; still to go: plain
+  local done = not b.label and not b.aim
+  local ink = done and c or C.INK.text
+  cap:SetTextColor(ink[1], ink[2], ink[3])
+  cap:Show()
+  return y - num(try(cap.GetStringHeight, cap), 13)
+end
+
+local function hideStatBars(r, from)
+  for i = from, #r.bars do
+    r.bars[i]:Hide()
+    r.splits[i]:Hide()
+    r.captions[i]:Hide()
+  end
 end
 
 local function statHead(s, i)
@@ -3039,23 +3239,41 @@ function C.drawStats()
     r.name:SetPoint("TOPLEFT", L, "TOPLEFT", nx, y - (ranked and 1 or 0))
     r.name:SetFontObject(C.font("body", ranked and 14 or 12))
     r.name:SetText(row.name)
+    -- the target beside the value: the mark it's going for, or the last it reached
+    local bars = ranked and row.bars or nil
+    local goal = bars and (bars[1].aim or bars[1].marks[#bars[1].marks])
+    r.target:ClearAllPoints()
+    r.target:SetPoint("TOPRIGHT", L, "TOPRIGHT", -P.pad, y - 4)
+    r.target:SetText(goal and ("/ " .. amount(goal.value, bars[1].unit)) or "")
+    if goal then r.target:Show() else r.target:Hide() end
+    local tw = goal and (num(try(r.target.GetStringWidth, r.target), 0) + 4) or 0
     r.value:ClearAllPoints()
-    r.value:SetPoint("TOPRIGHT", L, "TOPRIGHT", -P.pad, y)
+    r.value:SetPoint("TOPRIGHT", L, "TOPRIGHT", -P.pad - tw, y)
     r.value:SetFontObject(C.font("body", ranked and 16 or 12))
     r.value:SetText(row.value or "")
-    -- your best say what they do under them; the rest are one line each, name and value
+    -- your best say what they do under them (on a bar's hover, where there's a bar); the rest are one line each, name
+    -- and value
     r.line:ClearAllPoints()
     r.line:SetPoint("TOPLEFT", L, "TOPLEFT", nx, y - 19)
-    r.line:SetText(ranked and row.line or "")
+    r.line:SetText(ranked and not bars and row.line or "")
     local a = ranked and 1 or 0.78
     for _, fs in ipairs({ r.name, r.value, r.line }) do fs:SetAlpha(a) fs:Show() end
     if ranked then r.value:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
     else r.value:SetTextColor(C.INK.text[1], C.INK.text[2], C.INK.text[3]) end
-    if ranked then y = y - math.max(rowH, 19 + num(try(r.line.GetStringHeight, r.line), 13)) - 4
-    else y = y - 18 end
+    if bars then
+      r.line:Hide()
+      local by = y - C.STAT_BAR.top
+      for i, b in ipairs(bars) do by = drawStatBar(s, r, i, b, by, row) - (i < #bars and 6 or 0) end
+      hideStatBars(r, #bars + 1)
+      y = math.min(y - rowH, by) - 4
+    else
+      hideStatBars(r, 1)
+      if ranked then y = y - math.max(rowH, 19 + num(try(r.line.GetStringHeight, r.line), 13)) - 4
+      else y = y - 18 end
+    end
   end
+  -- your best, numbered on their medals (no heading: the title says it)
   rule()
-  head("Your best, in order")
   for _, row in ipairs(st.best) do put(row, true) end
   if #st.also > 0 then
     rule()
@@ -3064,17 +3282,18 @@ function C.drawStats()
   end
   for i = n + 1, #s.rows do
     local r = s.rows[i]
-    for _, fs in ipairs({ r.name, r.value, r.line, r.num }) do fs:Hide() end
+    for _, fs in ipairs({ r.name, r.value, r.line, r.num, r.target }) do fs:Hide() end
+    hideStatBars(r, 1)
     r.badge:Hide()
     r.icon:Hide()
     r.iconFrame:Hide()
   end
-  -- what does little: one faded line
+  -- what does little: one faded line, its own words first
   if #st.little > 0 then
     y = y - 4
-    head("Little use to you", true)
     local parts = {}
     for _, row in ipairs(st.little) do parts[#parts + 1] = row.name .. (row.value and (" " .. row.value) or "") end
+    parts[1] = "Little use: " .. parts[1]
     if not s.little then
       s.little = C.text(L, "body", 11, C.INK.quiet)
       s.little:SetWidth(s.w - 2 * P.pad)

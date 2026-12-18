@@ -623,7 +623,10 @@ do
   local s = C.statsView
   check(plain(s.rows[1].name:GetText()) == "Hit" and s.rows[1].num:GetText() == "1" and s.rows[1].value:GetText() == "6%",
     "a mage's best stat first, numbered, with its value: " .. plain(s.rows[1].name:GetText()))
-  check(plain(s.rows[2].name:GetText()) == "Spell Power" and s.rows[2].line:GetText() == "More damage from every spell", "then Spell Power, plainly")
+  check(plain(s.rows[2].name:GetText()) == "Spell Power" and s.rows[2].bars[1].tipText == "More damage from every spell",
+    "then Spell Power, plainly (on its bar's hover)")
+  check(plain(s.rows[3].name:GetText()) == "Crit" and s.rows[3].line:GetText() == "More spells crit, for half again the damage",
+    "a stat with no bar says it under its name")
   check(plain(s.little:GetText()):find("Strength", 1, true) and s.little:GetAlpha() < 1, "what does little, faded")
   check(not visible(s.chips[1]), "a mage has one role: no role switch")
   -- Hit as Forever's own character sheet counts it: the hit rating's bonus as well as the hit modifier (the Director's
@@ -1220,6 +1223,245 @@ do
   check(KC.talentRank(11222) == 0 and KC.talentRank(29438) == 3, "the other group's ranks: " .. tostring(KC.talentRank(11222)))
   -- a game that won't say: 0, never an error
   check(C.talentRank(11222) == 0, "no talent window to read: 0")
+end
+
+-- How far each best stat is from what's worth reaching (stat-targets.md and .json [ST]): a bar with its breakpoints,
+-- the caps (the game's own rules) and the guides (a guide's gear list, not a cap), and how much is still to go.
+local function statRow(st, key) for _, r in ipairs(st.best) do if r.key == key then return r end end end
+local function marks(b)
+  local out = {}
+  for _, m in ipairs(b.marks) do out[#out + 1] = m.value .. " " .. m.label .. " " .. m.kind end
+  return table.concat(out, ", ")
+end
+local DIRECTOR_TALENTS = { trees = { "Arcane", "Fire", "Frost" }, active = 1, groups = { { 32, 16, 3 } },
+  ranks = { { [11222] = 5, [29438] = 3 } } }
+do
+  -- the Director's mage in game, 17 Dec (FF4): 6% from Precision and 5% from gear, Arcane Focus 5/5, 365 spell power
+  local M = mk("Azujin Rimetusk", "MAGE", { stats = { spellHit = 6, spellHitRating = 5, sp = 365, spellCrit = 9.11,
+    int = 296, spi = 150, sta = 180 }, talents = DIRECTOR_TALENTS })
+  local MC, D = M.ns.char, M.ns.charData
+  local st = MC.stats("MAGE", "caster")
+  local hit = statRow(st, "hit")
+  local b = hit.bars and hit.bars[1]
+  check(b and b.value == 11 and b.unit == "%", "Hit has its bar, at the sheet's 11%")
+  -- the caps: players 4%, a raid boss 17%; never the level-62 boss, which nothing in game has settled
+  check(marks(b) == "4 Players cap, 17 Raid boss cap", "Hit's breakpoints: " .. marks(b))
+  check(b.aim and b.aim.value == 17 and b.caption == "6% to go · 60 rating", "6% short of a raid boss's 17%: " .. tostring(b.caption))
+  check(b.color == D.STAT_COLORS.hit, "in Hit's own colour")
+  -- Arcane Focus helps Arcane spells only, so the sheet's number leaves it out: a lighter fill on top, each school
+  -- named (the rest by the tree with the points: Fire)
+  check(b.extra == 5, "Arcane Focus 5/5 adds 5% to Arcane spells: " .. tostring(b.extra))
+  check(b.split == "Fire 11% · Arcane 16% of 17%", "the split: " .. tostring(b.split))
+  -- spell power's: Method's pre-raid gear list, a guide
+  local sp = statRow(st, "sp").bars[1]
+  check(sp.value == 365 and marks(sp) == "377 Pre-raid gear guide" and sp.caption == "12 to go",
+    "Spell Power's guide: " .. marks(sp) .. "; " .. tostring(sp.caption))
+  -- the stats with nothing to reach have no bar
+  check(not statRow(st, "crit").bars and not statRow(st, "int").bars, "Crit and Intellect: no bar")
+  -- the bar runs past its last mark, so the mark shows
+  check(b.max > 17 and b.max < 22 and sp.max > 377, "the bar's end past its last mark: " .. b.max)
+  -- reached: capped (a cap) or reached (a guide)
+  M.opts.stats.spellHitRating, M.opts.stats.sp = 11, 400
+  st = MC.stats("MAGE", "caster")
+  b, sp = statRow(st, "hit").bars[1], statRow(st, "sp").bars[1]
+  check(b.aim == nil and b.caption == "Capped", "at 17%: capped: " .. tostring(b.caption))
+  check(sp.aim == nil and sp.caption == "Reached", "past the guide: reached: " .. tostring(sp.caption))
+  M.opts.stats.spellHitRating, M.opts.stats.sp = 5, 365
+  -- a mage leaning Frost: Frost; level: both
+  M.opts.talents.groups[1] = { 31, 0, 20 }
+  check(statRow(MC.stats("MAGE", "caster"), "hit").bars[1].split == "Frost 11% · Arcane 16% of 17%", "leaning Frost")
+  M.opts.talents.groups[1] = { 51, 0, 0 }
+  check(statRow(MC.stats("MAGE", "caster"), "hit").bars[1].split == "Fire and Frost 11% · Arcane 16% of 17%",
+    "neither: " .. tostring(statRow(MC.stats("MAGE", "caster"), "hit").bars[1].split))
+  M.opts.talents.groups[1] = { 32, 16, 3 }
+  -- without Arcane Focus: no lighter fill, no split
+  M.opts.talents.ranks[1][11222] = 0
+  M.fire("TRAIT_CONFIG_UPDATED", 1001)
+  b = statRow(MC.stats("MAGE", "caster"), "hit").bars[1]
+  check(b.extra == 0 and b.split == nil and b.caption == "6% to go · 60 rating", "no Arcane Focus: one number")
+  M.opts.talents.ranks[1][11222] = 5
+  M.fire("TRAIT_CONFIG_UPDATED", 1001)
+  -- in a fight the game hides the stats: the bar keeps the last read
+  local SECRET = setmetatable({}, { __add = function() error("attempt to perform arithmetic on a secret value") end })
+  M.env.issecretvalue = function(v) return v == SECRET end
+  M.env.C_Secrets = { ShouldUnitStatsBeSecret = function() return true end }
+  M.opts.stats.spellHitRating = SECRET
+  b = statRow(MC.stats("MAGE", "caster"), "hit").bars[1]
+  check(b.value == 11 and b.extra == 5 and b.split == "Fire 11% · Arcane 16% of 17%", "hidden: the last read, its marks kept")
+  M.env.C_Secrets, M.env.issecretvalue = nil, nil
+  M.opts.stats.spellHitRating = 5
+end
+
+-- a tank: Defense from its skill and modifier, 440 the cap; Hit and Expertise against a raid boss
+do
+  local W = mk("Brakka Ironhide", "WARRIOR", { stats = { defense = 420, defenseMod = 20, hit = 3, meleeHitRating = 2,
+    expertise = 3.5, sta = 300 }, talents = { 0, 5, 46 } })
+  local WC = W.ns.char
+  local st = WC.stats("WARRIOR", "tank")
+  local d = statRow(st, "defense").bars[1]
+  check(statRow(st, "defense").value == "440" and d.value == 440 and marks(d) == "440 Raid boss can't crit you cap"
+    and d.caption == "Capped", "a tank at 440 Defense: capped: " .. marks(d) .. "; " .. tostring(d.caption))
+  W.opts.stats.defenseMod = 0
+  d = statRow(WC.stats("WARRIOR", "tank"), "defense").bars[1]
+  check(d.caption == "20 to go", "at 420: 20 to go (a point of Defense is a point of rating): " .. tostring(d.caption))
+  local h = statRow(st, "hit").bars[1]
+  check(h.value == 5 and marks(h) == "5 Players cap, 8 Raid boss cap" and h.caption == "3% to go · 30 rating",
+    "a tank's Hit: " .. marks(h) .. "; " .. tostring(h.caption))
+  local e = statRow(st, "expertise").bars[1]
+  check(marks(e) == "6.5 Raid boss dodges cap" and e.caption == "3% to go · 30 rating", "Expertise: " .. tostring(e.caption))
+  -- a warrior with two weapons: their swings miss a raid boss till 27%
+  st = WC.stats("WARRIOR", "melee")
+  check(marks(statRow(st, "hit").bars[1]) == "5 Players cap, 8 Raid boss cap", "one weapon: to 8%")
+  W.opts.dualWielding = true
+  W.opts.stats.meleeHitRating = 7
+  h = statRow(WC.stats("WARRIOR", "melee"), "hit").bars[1]
+  check(marks(h) == "5 Players cap, 8 Raid boss cap, 27 Raid boss, two weapons' swings cap" and h.caption == "17% to go · 170 rating",
+    "two weapons: on to 27%: " .. marks(h) .. "; " .. tostring(h.caption))
+  check(WC.statLine("hit", "WARRIOR", "melee") == "8% for strikes, 27% for two weapons' swings", "and its line says so")
+end
+
+-- hybrids: a second bar for their spells; the healers' guides; every class's every role
+do
+  local P = mk("Sir Hallow", "PALADIN", { stats = { hit = 3, meleeHitRating = 2, spellHit = 3, spellHitRating = 2, heal = 520 },
+    talents = { trees = { "Holy", "Protection", "Retribution" }, active = 1, groups = { { 0, 10, 41 } },
+      ranks = { { [1310904] = 2 } } } })
+  local PC = P.ns.char
+  local bars = statRow(PC.stats("PALADIN", "melee"), "hit").bars
+  check(#bars == 2 and bars[2].label == "Holy spells", "a paladin's Hit: a second bar for Holy spells")
+  check(bars[2].value == 5 and bars[2].extra == 8 and bars[2].caption == "Holy spells 13% of 17%",
+    "spell hit and Divine Precision's 8%: " .. tostring(bars[2].caption))
+  check(marks(bars[2]) == "4 Players cap, 17 Raid boss cap", "its own caps")
+  check(PC.statLine("hit", "PALADIN", "melee") == "8% for swings, 17% for Holy spells", "and the line")
+  local heal = statRow(PC.stats("PALADIN", "healer"), "heal").bars[1]
+  check(marks(heal) == "673 Pre-raid gear guide, 854 Raid gear guide" and heal.caption == "153 to go" and heal.aim.value == 673,
+    "a healer aims at the next guide: " .. tostring(heal.caption))
+  P.opts.stats.heal = 700
+  check(statRow(PC.stats("PALADIN", "healer"), "heal").bars[1].caption == "154 to go", "then the raid gear's")
+  local S = mk("Thrall Stormfist", "SHAMAN", { stats = { hit = 8, spellHit = 3 } })
+  bars = statRow(S.ns.char.stats("SHAMAN", "melee"), "hit").bars
+  check(bars[1].caption == "Capped" and bars[2].label == "Shocks" and bars[2].caption == "Shocks 3% of 17%",
+    "a shaman's strikes capped, its shocks not: " .. tostring(bars[2].caption))
+  local R = mk("Pell Swiftarrow", "HUNTER", { stats = { hit = 3, rangedHitRating = 2, meleeHitRating = 9 } })
+  check(statRow(R.ns.char.stats("HUNTER", "hunter"), "hit").bars[1].value == 5, "a hunter's Hit: ranged")
+  check(R.ns.char.statLine("hit", "HUNTER", "hunter") == "Shots land: 8% means none miss a raid boss", "a hunter's line")
+  local Q = mk("Mirelle Dawnsong", "PRIEST", { stats = { spellHit = 2, sp = 300 }, talents = { trees = { "Discipline", "Holy", "Shadow" },
+    active = 1, groups = { { 10, 0, 41 } }, ranks = { { [15260] = 5 } } } })
+  local qs = Q.ns.char.stats("PRIEST", "caster")
+  check(statRow(qs, "hit").bars[1].split == "Other spells 2% · Shadow 7% of 17%", "a shadow priest: " .. tostring(statRow(qs, "hit").bars[1].split))
+  check(statRow(qs, "sp").bars[1].caption == "76 to go", "a priest's own guide, 376")
+  -- every class's every role: a bar for each best stat with a target, its marks in order and sure, a short caption
+  for class, roles in pairs(A.ns.charData.CLASS_ROLES) do
+    for _, role in ipairs(roles) do
+      for _, r in ipairs(C.stats(class, role).best) do
+        local t = C.statTarget(class, role, r.key)
+        local what = class .. " " .. role .. " " .. r.key
+        check((t ~= nil and r.value ~= nil) == (r.bars ~= nil), what .. ": a bar where there's a target and a value")
+        for _, bar in ipairs(r.bars or {}) do
+          local last = -1
+          for _, m in ipairs(bar.marks) do
+            check(m.value > last and (m.kind == "cap" or m.kind == "guide") and not m.label:find("62", 1, true), what .. ": " .. marks(bar))
+            last = m.value
+          end
+          check(#bar.marks > 0 and bar.max > last and #bar.caption > 0 and #bar.caption <= 30, what .. ": " .. tostring(bar.caption))
+        end
+      end
+    end
+  end
+end
+
+-- The bars drawn: under each best stat's line, in the game's status-bar art, filled in the stat's colour to its value;
+-- a talent the sheet leaves out a lighter fill past it; each breakpoint a tick, named on hover, the caps in the stat's
+-- colour and the guides quieter; the target beside the value; what's to go under the bar.
+do
+  local M = mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure, stats = { spellHit = 6, spellHitRating = 5,
+    sp = 365, spellCrit = 9.11, int = 296, spi = 150, sta = 180 }, talents = DIRECTOR_TALENTS })
+  local MC, D = M.ns.char, M.ns.charData
+  local function visible(f) return f and f:IsVisible() and true or false end
+  M.slash("char")
+  MC.drawStats()
+  local s, P = MC.statsView, MC.STATS
+  local r = s.rows[1]
+  check(plain(r.name:GetText()) == "Hit" and r.value:GetText() == "11%" and plain(r.target:GetText()) == "/ 17%",
+    "Hit: 11% of 17%: " .. plain(r.target:GetText()))
+  local bar = r.bars[1]
+  check(visible(bar), "its bar shows")
+  -- in the plain line's place, under the name, from the name's edge to the column's side; the line on its hover
+  local _, nb = FakeGame.glyphs(M, r.name)
+  local bl, bb, bw, bh = FakeGame.rect(M, bar)
+  local sl = FakeGame.rect(M, s)
+  check(bb + bh <= nb, "the bar under the stat's name")
+  check(not visible(r.line) or plain(r.line:GetText()) == "", "its plain line not under it")
+  bar._scripts.OnEnter(bar)
+  check(plain(M.tooltip._text) == "Hit" and plain(M.tooltip._lines[1] or "") == "Spells land: 17% means none miss a raid boss",
+    "the line on the bar's hover: " .. plain(M.tooltip._lines[1] or ""))
+  bar._scripts.OnLeave(bar)
+  check(math.abs(bl - (sl + P.nameX)) < 1 and math.abs(bl + bw - (sl + s.w - P.pad)) < 1 and bh <= 8,
+    string.format("slim, across the row: %.0f to %.0f, %.0f high", bl - sl, bl + bw - sl, bh))
+  -- filled to 11 of the bar's 19, in Hit's colour; Arcane Focus's 5 a lighter fill past it, under it
+  local b = MC.stats("MAGE", "caster").best[1].bars[1]
+  local fl, _, fw = FakeGame.rect(M, bar.fill)
+  check(math.abs(fw - (bw - 2) * 11 / b.max) < 1.5, string.format("filled to 11%%: %.1f of %.1f", fw, bw - 2))
+  local c = D.STAT_COLORS.hit
+  check(bar.fill._vertex[1] == c[1] and bar.fill._vertex[2] == c[2] and bar.fill._vertex[3] == c[3], "in Hit's colour")
+  local x = bar.extraFill
+  local xl, _, xw = FakeGame.rect(M, x)
+  check(visible(x) and math.abs(xl - fl) < 0.5 and math.abs(xw - (bw - 2) * 16 / b.max) < 1.5,
+    string.format("the lighter fill to 16%%: %.1f", xw))
+  check(x._vertex[1] >= c[1] and x._vertex[2] > c[2] and x._vertex[3] > c[3], "lighter")
+  check(x._layer == bar.fill._layer and x._sublevel < bar.fill._sublevel, "under the sheet's fill")
+  -- the ticks: Players 4% and a raid boss 17%, in Hit's colour, each where its value is
+  local ticks = {}
+  for _, t in ipairs(bar.ticks) do if visible(t) then ticks[#ticks + 1] = t end end
+  check(#ticks == 2, "two ticks: " .. #ticks)
+  for i, want in ipairs({ 4, 17 }) do
+    local tl, _, tw = FakeGame.rect(M, ticks[i].line)
+    check(math.abs(tl + tw / 2 - (bl + 1 + (bw - 2) * want / b.max)) < 1.5, "the " .. want .. "% tick where 17% is")
+    check(ticks[i].line._vertex[1] == c[1] and ticks[i].line._vertex[4] == 1, "a cap in Hit's colour")
+    local _, tb, _, th = FakeGame.rect(M, ticks[i].line)
+    check(th > bh and tb < bb, "standing out of the bar")
+  end
+  -- named on hover
+  ticks[2]._scripts.OnEnter(ticks[2])
+  check(plain(M.tooltip._text) == "Raid boss 17%" and plain(M.tooltip._lines[1] or ""):find("cap", 1, true),
+    "the raid boss's tick named: " .. plain(M.tooltip._text) .. " / " .. plain(M.tooltip._lines[1] or ""))
+  ticks[2]._scripts.OnLeave(ticks[2])
+  -- the schools apart and what's to go, under the bar
+  check(plain(r.splits[1]:GetText()) == "Fire 11% · Arcane 16% of 17%", "the split: " .. plain(r.splits[1]:GetText()))
+  check(plain(r.captions[1]:GetText()) == "6% to go · 60 rating", "what's to go: " .. plain(r.captions[1]:GetText()))
+  local _, cb = FakeGame.glyphs(M, r.captions[1])
+  local _, sb = FakeGame.glyphs(M, r.splits[1])
+  check(sb + 0.5 < bb and cb < sb, "under the bar, in that order")
+  -- Spell Power's guide: quieter than a cap, never in the stat's colour
+  r = s.rows[2]
+  check(plain(r.name:GetText()) == "Spell Power" and plain(r.target:GetText()) == "/ 377" and plain(r.captions[1]:GetText()) == "12 to go",
+    "Spell Power: 365 of 377, 12 to go")
+  local g
+  for _, t in ipairs(r.bars[1].ticks) do if visible(t) then g = t end end
+  check(g and g.line._vertex[4] < 1 and g.line._vertex[1] ~= D.STAT_COLORS.sp[1], "a guide's tick quieter")
+  g._scripts.OnEnter(g)
+  check(plain(M.tooltip._text) == "Pre-raid gear 377" and plain(M.tooltip._lines[1] or ""):find("guide", 1, true),
+    "named a guide: " .. plain(M.tooltip._lines[1] or ""))
+  g._scripts.OnLeave(g)
+  -- the stats with nothing to reach: no bar, no target
+  r = s.rows[3]
+  check(plain(r.name:GetText()) == "Crit" and not visible(r.bars[1]) and plain(r.target:GetText()) == "", "Crit: no bar")
+  -- in their boxes, nothing over the column's edge; the best stats still fit it
+  local bad = overflows(M, s)
+  check(#bad == 0, "the stats' text in its box: " .. table.concat(bad, "; "))
+  check(s.list.length <= s.clip.view, "the Director's best stats fit the column: " .. s.list.length .. " of " .. s.clip.view)
+  -- a paladin's second bar, for its Holy spells
+  local Pa = mk("Sir Hallow", "PALADIN", { measure = FakeGame.sizedMeasure, stats = { hit = 3, meleeHitRating = 2, spellHit = 3,
+    spellHitRating = 2 }, talents = { 0, 10, 41 } })
+  Pa.slash("char")
+  Pa.ns.char.setRole("melee")
+  Pa.ns.char.drawStats()
+  r = Pa.ns.char.statsView.rows[1]
+  check(plain(r.name:GetText()) == "Hit" and visible(r.bars[1]) and visible(r.bars[2])
+    and plain(r.captions[2]:GetText()) == "Holy spells 5% of 17%", "a paladin's Hit: two bars")
+  local _, b2, _, h2 = FakeGame.rect(Pa, r.bars[2])
+  local _, c1 = FakeGame.glyphs(Pa, r.captions[1])
+  check(b2 + h2 <= c1, "the second under the first's caption")
+  check(#overflows(Pa, Pa.ns.char.statsView) == 0, "in its box")
 end
 
 -- --------------------------------------------------------------- the hero --

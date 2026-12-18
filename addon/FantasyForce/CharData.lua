@@ -376,6 +376,12 @@ D.STAT_ICONS = { str = "Spell_Nature_Strength", agi = "Ability_Rogue_Sprint", st
 -- any). Short enough for one line on the panel.
 D.STAT_LINES = {
   hit = { caster = "Spells land: 17% means none miss a raid boss", healer = "Your damage spells land more often",
+    hunter = "Shots land: 8% means none miss a raid boss",
+    -- the ones one number doesn't cover: two weapons' swings, a hybrid's spells [ST]
+    ["WARRIOR melee"] = "8% for strikes, 27% for two weapons' swings",
+    ["ROGUE agility"] = "8% for strikes, 27% for two weapons' swings",
+    ["SHAMAN melee"] = "8% for strikes, 17% for shocks",
+    ["PALADIN melee"] = "8% for swings, 17% for Holy spells", ["PALADIN tank"] = "8% for swings, 17% for Holy spells",
     any = "Fewer misses: 8% means none against a raid boss" },
   sp = { caster = "More damage from every spell", healer = "A little more damage from your spells",
     ["PALADIN melee"] = "Harder Seals, Judgements and Holy spells", ["PALADIN tank"] = "More threat from your Holy spells",
@@ -409,6 +415,63 @@ D.STAT_LINES = {
   parry = { any = "Turn a hit aside, and swing sooner" },
   block = { any = "Your shield takes part of a hit" },
 }
+
+-- ----------------------------------------------------------- stat targets --
+-- What a stat is worth reaching, by role [ST] (stat-targets.md and .json, from Forever's own client text and Method's
+-- guides): unit ("%", or "" for whole points), target (what to aim for at the guild's stage: Onyxia, Hyjal, the Barrow
+-- Deeps) and marks, the breakpoints on its bar, each { value, label, kind }: "cap" (the game's own rules: past it the
+-- stat does nothing more there) or "guide" (a guide's gear list at a stage: what to aim for, not a cap). when = "dual":
+-- a mark that counts only with two weapons.
+--   extra: a talent the sheet's number leaves out because it helps some spells only ({ label, spell (its first rank),
+--   perRank }): a lighter fill on the bar, and the schools named apart: base (the trees, by their place in the talent
+--   window, the rest of your spells are named for: the one with more points) or baseLabel.
+--   second: another bar on the same row, for a hybrid's spells ({ label, read (the role whose read it is), unit,
+--   target, marks, extra }).
+-- Left off until a check in game settles them [ST]: a level-62 boss (6% for spells and 5.4% for attacks in the
+-- client's unused table; Method 11% and 6%), a raid boss's parries at 16.5% Expertise (Method 14%; FF16) and armor's
+-- 75% at 17,265 (FF14). Talents the sheet already counts (Precision, Suppression, Surefooted...) need nothing here.
+local function cap(value, label, when) return { value = value, label = label, kind = "cap", when = when } end
+local function guide(value, label) return { value = value, label = label, kind = "guide" } end
+local function also(base, more)
+  local t = {}
+  for k, v in pairs(base) do t[k] = v end
+  for k, v in pairs(more) do t[k] = v end
+  return t
+end
+local SPELL_HIT = { unit = "%", target = 17, marks = { cap(4, "Players"), cap(17, "Raid boss") } }
+local MELEE_HIT = { unit = "%", target = 8, marks = { cap(5, "Players"), cap(8, "Raid boss") } }
+local TWO_WEAPONS = also(MELEE_HIT, { marks = { cap(5, "Players"), cap(8, "Raid boss"),
+  cap(27, "Raid boss, two weapons' swings", "dual") } })
+local EXPERTISE = { unit = "%", target = 6.5, marks = { cap(6.5, "Raid boss dodges") } }
+local DEFENSE = { unit = "", target = 440, marks = { cap(440, "Raid boss can't crit you") } }
+local DIVINE_PRECISION = { label = "Holy", spell = 1310904, perRank = 4 }
+D.STAT_TARGETS = {
+  caster = { hit = SPELL_HIT, sp = { unit = "", target = 377, marks = { guide(377, "Pre-raid gear") } } },
+  healer = { heal = { unit = "", target = 854, marks = { guide(673, "Pre-raid gear"), guide(854, "Raid gear") } } },
+  tank = { defense = DEFENSE, hit = MELEE_HIT, expertise = EXPERTISE },
+  melee = { hit = MELEE_HIT, expertise = EXPERTISE },
+  agility = { hit = MELEE_HIT, expertise = EXPERTISE },
+  hunter = { hit = MELEE_HIT },
+  -- a class and role's own, over its role's (the stat's whole entry)
+  ["MAGE caster"] = { hit = also(SPELL_HIT, { extra = { label = "Arcane", spell = 11222, perRank = 1 }, base = { 2, 3 },
+    baseLabel = "Fire and Frost" }) },
+  ["PRIEST caster"] = { hit = also(SPELL_HIT, { extra = { label = "Shadow", spell = 15260, perRank = 1 },
+    baseLabel = "Other spells" }), sp = { unit = "", target = 376, marks = { guide(376, "Pre-raid gear") } } },
+  ["WARLOCK caster"] = { sp = { unit = "", target = 429, marks = { guide(429, "Pre-raid gear") } } },
+  ["PALADIN melee"] = { hit = also(MELEE_HIT, { second = also(SPELL_HIT, { label = "Holy spells", read = "caster",
+    extra = DIVINE_PRECISION }) }) },
+  ["PALADIN tank"] = { hit = also(MELEE_HIT, { second = { label = "Holy spells", read = "caster", unit = "%", target = 17,
+    marks = { cap(17, "Raid boss") }, extra = DIVINE_PRECISION } }) },
+  ["SHAMAN melee"] = { hit = also(MELEE_HIT, { second = { label = "Shocks", read = "caster", unit = "%", target = 17,
+    marks = { cap(17, "Raid boss") } } }) },
+  ["WARRIOR melee"] = { hit = TWO_WEAPONS },
+  ["ROGUE agility"] = { hit = TWO_WEAPONS },
+}
+-- Rating for 1% at level 60, Forever's combat-ratings table [ST]: what "to go" costs on gear. Defense is a point a point.
+D.RATING = { hit = 10, crit = 14, haste = 10, expertise = 10 }
+-- Each stat's colour on its bar: its fill and its caps (a guide's marks quieter, in the page's ink).
+D.STAT_COLORS = { hit = { 0.98, 0.8, 0.3 }, sp = { 1, 0.5, 0.2 }, heal = { 0.35, 0.9, 0.45 }, defense = { 0.45, 0.7, 1 },
+  expertise = { 0.9, 0.62, 0.35 } }
 
 -- The stats each role sees at all; the rest of the five base stats show faded as "little use".
 D.STAT_POOLS = {

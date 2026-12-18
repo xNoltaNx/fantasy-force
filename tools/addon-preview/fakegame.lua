@@ -1460,6 +1460,8 @@ function FakeGame.newClient(o)
   end
   env.CursorHasItem = function() return client.cursor ~= nil end
   env.CanDualWield = function() return o.dualWield and true or false end
+  -- a weapon in each hand now (opts.dualWielding)
+  env.IsDualWielding = function() return o.dualWielding and true or false end
   env.UnitAffectingCombat = function(unit) return unit == "player" and client.combat and true or false end
   if o.cursorCanGo then env.CursorCanGoInSlot = function(slot) return o.cursorCanGo(client.cursor, slot) end end
   -- An item from the bags put on by its id or name (the game's EquipItemByName), as a drop on the slot does: armour
