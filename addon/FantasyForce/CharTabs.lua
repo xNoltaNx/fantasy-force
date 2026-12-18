@@ -186,17 +186,119 @@ function C.makeTabPage(key, page)
   return p
 end
 
+-- ------------------------------------------------------------------- the bar --
+-- One bar for every page (a reputation's standing, a skill's rank, the season's rank): the game's own skill-bar art, as
+-- its Skills and Reputation frames drew it, which Forever ships (its rounded frame, UI-Character-Skills-BarBorder, in
+-- three pieces so the ends stay round at any length, over its glossy fill, UI-Character-Skills-Bar, in the colour
+-- given), the track it hasn't reached dimly in that colour, and its words on it in the item font on a full shadow: a
+-- label at its left and a value at its right; a value alone sits in its middle, as the game's. Under the mouse or
+-- picked, the frame in the game's gold (its BarBorderHighlight). The bar's box is the frame's inside; the frame's art
+-- reaches C.BAR.over units past it.
+--   b:set(frac, colour, value, label), b:light(on); b.frac, b.label, b.value, b.fill, b.track, b.frame (its pieces)
+C.BAR = {
+  frame = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorder",
+  lit = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorderHighlight",
+  fill = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
+  -- measured on Forever's 256 x 32 file: the frame's inside x 7 to 250 and y 9 to 22, each end 16 wide, the art seen
+  -- from y 6 to 25
+  art = { w = 256, h = 32, l = 7, r = 250, t = 9, b = 22, cap = 16, top = 6, foot = 25 },
+  pad = 6, -- the words' room from the frame's ends
+  shade = 0.4, -- the fill art's mean brightness behind the words (its rows 7 to 24): the colour it shows is this times its own
+}
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+
+-- A number in the game's grouping: 12000 -> "12,000".
+function C.grouped(n)
+  local s = tostring(math.floor((tonumber(n) or 0) + 0.5))
+  local sign, digits = s:match("^(%-?)(%d+)$")
+  if not digits then return s end
+  return sign .. digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+end
+
+-- How far the frame's art reaches past a bar h units tall: left, right, top and bottom.
+function C.barOver(h)
+  local A = C.BAR.art
+  local s = h / (A.b - A.t)
+  return A.l * s, (A.w - A.r) * s, (A.t - A.top) * s, (A.foot - A.b) * s
+end
+
+function C.statusBar(parent, w, h, size)
+  local A = C.BAR.art
+  local s = h / (A.b - A.t)
+  local b = x.newFrame("Frame", nil, parent)
+  b:SetSize(w, h)
+  b.well = C.tex(b, "BACKGROUND", 0, WHITE)
+  b.well:SetAllPoints(b)
+  b.well:SetVertexColor(0, 0, 0, 0.6)
+  b.track = C.tex(b, "BACKGROUND", 1, WHITE)
+  b.track:SetAllPoints(b)
+  b.fill = C.tex(b, "ARTWORK", 0, C.BAR.fill)
+  b.fill:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+  b.fill:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+  local capW, artH = A.cap * s, A.h * s
+  local left = C.tex(b, "ARTWORK", 1, C.BAR.frame)
+  left:SetSize(capW, artH)
+  left:SetPoint("TOPLEFT", b, "TOPLEFT", -A.l * s, A.t * s)
+  try(left.SetTexCoord, left, 0, A.cap / A.w, 0, 1)
+  local right = C.tex(b, "ARTWORK", 1, C.BAR.frame)
+  right:SetSize(capW, artH)
+  right:SetPoint("TOPRIGHT", b, "TOPRIGHT", (A.w - A.r) * s, A.t * s)
+  try(right.SetTexCoord, right, 1 - A.cap / A.w, 1, 0, 1)
+  local mid = C.tex(b, "ARTWORK", 1, C.BAR.frame)
+  mid:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+  mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+  try(mid.SetTexCoord, mid, A.cap / A.w, 1 - A.cap / A.w, 0, 1)
+  b.frame = { left, mid, right }
+  size = size or 12
+  b.label = C.text(b, "item", size, C.INK.text)
+  b.label:SetPoint("LEFT", b, "LEFT", C.BAR.pad, 0)
+  try(b.label.SetWordWrap, b.label, false)
+  b.value = C.text(b, "item", size, C.INK.text)
+  try(b.value.SetWordWrap, b.value, false)
+  C.itemTexts[#C.itemTexts + 1] = { b.label, size }
+  C.itemTexts[#C.itemTexts + 1] = { b.value, size }
+  b.frac = 0
+  function b.set(self, frac, c, value, label)
+    frac = math.max(0, math.min(1, tonumber(frac) or 0))
+    self.frac = frac
+    local fw = num(try(self.GetWidth, self), w) * frac
+    self.fill:SetWidth(math.max(0.01, fw))
+    try(self.fill.SetTexCoord, self.fill, 0, math.max(0.01, frac), 0, 1)
+    if fw < 0.5 then self.fill:Hide() else self.fill:Show() end
+    c = c or C.INK.gold
+    self.fill:SetVertexColor(c[1], c[2], c[3], 1)
+    self.track:SetVertexColor(c[1], c[2], c[3], 0.16)
+    self.label:SetText(label or "")
+    self.value:SetText(value or "")
+    self.value:ClearAllPoints()
+    if label and label ~= "" then
+      self.value:SetPoint("RIGHT", self, "RIGHT", -C.BAR.pad, 0)
+      self.value:SetJustifyH("RIGHT")
+    else
+      self.value:SetPoint("CENTER", self, "CENTER", 0, 0)
+      self.value:SetJustifyH("CENTER")
+    end
+  end
+  function b.light(self, on)
+    for _, t in ipairs(self.frame) do t:SetTexture(on and C.BAR.lit or C.BAR.frame) end
+  end
+  return b
+end
+
 -- ------------------------------------------------------------- a list page --
 -- One part for the list pages: on the hero's side a list in the page's framed look (its title and what it holds at the
--- top; headers that fold, the game's own +/-, each line its name and on its right a word, a bar or a count and its
--- icon; the picked line lit; the wheel scrolls it), the picked line's details in the right-hand column where the stats
--- are on Character (its title, a line under it, the words, the game's own switches). An empty list says so.
+-- top; headers that fold, each a band with the game's own +/-, each line its name and on its right its bar (C.statusBar)
+-- or its amount and icon, in one column down the page; the picked line lit; the wheel scrolls it), the picked line's
+-- details in the right-hand column where the stats are on Character (its title, a line under it, the words, the
+-- game's own switches). An empty list says so. Every row C.LIST.row tall, headers too.
 --   spec = { title, empty (what an empty list says), hint (the details before a pick), lines = function() -> { { key,
---   name, header, collapsed, fold = function(), word, bar = { frac, colour, text }, count, icon, quiet, red } },
+--   name, header, collapsed, fold = function(), bar = { frac, colour, value, label }, amount, icon, quiet, red } },
 --   sub = function(lines) -> the line under the title, detail = function(d, line) (fills d; d.say(title, sub, body),
 --   d.check(i, label, on, enabled, onClick, tip)) }
--- a row 22 units, so the Director's 22 reputation lines show whole at the page's one size
-C.LIST = { row = 22, pad = 16, top = -58, barW = 168, barH = 14, indent = 22 }
+-- A row 22 units, so the Director's 22 reputation lines show whole at the page's one size; a bar 12 inside its frame
+-- (its art 17.5 tall, clear of the row's edges); names and amounts in the item font at 13, a bar's words at 12.
+C.LIST = { row = 22, pad = 16, top = -58, barW = 240, barH = 12, indent = 22, depth = 12, text = 13, barText = 12,
+  icon = 16, gap = 10, edge = 4 }
 local floor = math.floor
 
 local function listRow(p, i)
@@ -206,28 +308,52 @@ local function listRow(p, i)
   r = x.newFrame("Button", nil, p.content)
   r:SetSize(p.rowW, L.row)
   try(r.RegisterForClicks, r, "LeftButtonUp")
-  local hl = C.tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
-  hl:SetAllPoints(r)
-  hl:SetVertexColor(1, 0.9, 0.7, 0.06)
-  r.stripe = C.tex(r, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  r.stripe = C.tex(r, "BACKGROUND", 0, WHITE)
   r.stripe:SetAllPoints(r)
   r.stripe:SetVertexColor(1, 1, 1, C.INK.stripe[4])
-  r.lit = C.tex(r, "BACKGROUND", 1, "Interface\\Buttons\\WHITE8X8")
+  -- a header's band: the page's gold, faint, fading to the right, over a fine gold line at its foot
+  r.band = C.fadeTex(r, "BACKGROUND", 1, C.INK.gold, 0.1, "right")
+  r.band:SetAllPoints(r)
+  r.rule = C.fadeTex(r, "BORDER", 0, C.INK.gold, 0.5, "right")
+  r.rule:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.rule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+  r.rule:SetHeight(1)
+  -- under the mouse: a faint warm light over the row, and its bar's frame in gold
+  r.hover = C.tex(r, "BACKGROUND", 2, WHITE)
+  r.hover:SetAllPoints(r)
+  r.hover:SetVertexColor(1, 0.92, 0.75, 0.07)
+  r.hover:Hide()
+  r.lit = C.tex(r, "BACKGROUND", 3, WHITE)
   r.lit:SetAllPoints(r)
   r.lit:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.12)
   r.lit:Hide()
   r.toggle = C.tex(r, "ARTWORK", 0, "Interface\\Buttons\\UI-MinusButton-Up")
   r.toggle:SetSize(14, 14)
-  r.toggle:SetPoint("LEFT", r, "LEFT", 2, 0)
-  r.name = C.text(r, "body", 13, C.INK.text)
+  r.toggle:SetPoint("LEFT", r, "LEFT", L.edge, 0)
+  r.head = C.text(r, "heading", L.text, C.INK.gold)
+  r.head:SetPoint("LEFT", r, "LEFT", L.indent, 0)
+  r.head:SetWidth(p.rowW - L.indent - L.gap)
+  try(r.head.SetWordWrap, r.head, false)
+  r.name = C.text(r, "item", L.text, C.INK.text)
   try(r.name.SetWordWrap, r.name, false)
   r.icon = C.tex(r, "ARTWORK", 0)
-  r.icon:SetSize(16, 16)
-  r.icon:SetPoint("RIGHT", r, "RIGHT", -4, 0)
-  r.right = C.text(r, "body", 12, C.INK.quiet)
-  r.right:SetJustifyH("RIGHT")
-  r.bar = C.bar(r, L.barW, L.barH)
-  r.bar:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+  r.icon:SetSize(L.icon, L.icon)
+  r.icon:SetPoint("RIGHT", r, "RIGHT", -L.edge, 0)
+  r.amount = C.text(r, "item", L.text, C.INK.text)
+  r.amount:SetJustifyH("RIGHT")
+  try(r.amount.SetWordWrap, r.amount, false)
+  C.itemTexts[#C.itemTexts + 1] = { r.name, L.text }
+  C.itemTexts[#C.itemTexts + 1] = { r.amount, L.text }
+  r.bar = C.statusBar(r, L.barW, L.barH, L.barText)
+  local _, over = C.barOver(L.barH)
+  r.bar:SetPoint("RIGHT", r, "RIGHT", -L.edge - over, 0)
+  local function hover(on)
+    r.hovered = on
+    if on and r.data and not r.data.header then r.hover:Show() else r.hover:Hide() end
+    r.bar:light(on or r.picked)
+  end
+  r:SetScript("OnEnter", function() hover(true) end)
+  r:SetScript("OnLeave", function() hover(false) end)
   r:SetScript("OnClick", function(self)
     local line = self.data
     if not line then return end
@@ -355,53 +481,60 @@ function C.drawList(p)
   local lines = spec.lines() or {}
   p.sub:SetText(spec.sub and spec.sub(lines) or "")
   local y, picked, n = -2, nil, 0
+  local barL, barR = C.barOver(L.barH)
+  local barSpan = L.edge + barR + L.barW + barL -- from the row's right to the bar frame's left end
   for i, line in ipairs(lines) do
     local r = listRow(p, i)
     r.data = line
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", p.content, "TOPLEFT", L.pad, y)
-    r.name:ClearAllPoints()
-    r.right:ClearAllPoints()
-    r.name:SetText(line.name or "")
+    r.picked = false
     if line.header then
       r.toggle:SetTexture(line.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-      r.toggle:Show()
-      r.name:SetFontObject(C.font("heading", 13))
-      r.name:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
-      r.name:SetPoint("LEFT", r, "LEFT", L.indent, 0)
-      r.name:SetWidth(p.rowW - L.indent - 8)
-      r.bar:Hide() r.icon:Hide() r.right:Hide() r.lit:Hide() r.stripe:Hide()
+      r.head:SetText(line.name or "")
+      for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Show() end
+      for _, t in ipairs({ r.name, r.bar, r.icon, r.amount, r.lit, r.stripe, r.hover }) do t:Hide() end
       n = 0
     else
       n = n + 1
-      r.toggle:Hide()
-      r.name:SetFontObject(C.font("body", 13))
+      for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Hide() end
+      r.name:SetText(line.name or "")
       local c = line.red and { 1, 0.42, 0.36 } or (line.quiet and C.INK.quiet or C.INK.text)
       r.name:SetTextColor(c[1], c[2], c[3])
-      r.name:SetPoint("LEFT", r, "LEFT", L.indent + (line.depth or 0) * 12, 0)
-      -- what's on the right: a bar (its word left of it), or a count with its icon, or a word
-      local rightEdge = -4
+      local nameX = L.indent + (line.depth or 0) * L.depth
+      r.name:ClearAllPoints()
+      r.name:SetPoint("LEFT", r, "LEFT", nameX, 0)
+      r.name:Show()
+      -- on the right, in one column down the page: the line's bar, or its amount and icon
+      local taken = L.edge
       if line.bar then
-        r.bar:set(line.bar[1], line.bar[2], line.bar[3])
+        local b = line.bar
+        r.bar:set(b.frac, b.colour, b.value, b.label)
         r.bar:Show()
-        rightEdge = -4 - L.barW - 8
+        taken = barSpan
       else r.bar:Hide() end
       if line.icon then
         r.icon:SetTexture(line.icon)
         r.icon:Show()
-        rightEdge = -4 - 16 - 5
+        taken = L.edge + L.icon + 5
       else r.icon:Hide() end
-      local word = line.word or line.count
-      r.right:SetText(word and tostring(word) or "")
-      r.right:SetPoint("RIGHT", r, "RIGHT", rightEdge, 0)
-      local rc = line.count and C.INK.text or C.INK.quiet
-      r.right:SetTextColor(rc[1], rc[2], rc[3])
-      r.right:Show()
-      local rw = word and num(try(r.right.GetStringWidth, r.right), 40) + 10 or 0
-      r.name:SetWidth(math.max(40, p.rowW + rightEdge - rw - L.indent - 6))
+      r.amount:ClearAllPoints()
+      if line.amount and not line.bar then
+        r.amount:SetText(tostring(line.amount))
+        r.amount:SetPoint("RIGHT", r, "RIGHT", -taken, 0)
+        r.amount:Show()
+        taken = taken + num(try(r.amount.GetStringWidth, r.amount), 40)
+      else
+        r.amount:SetText("")
+        r.amount:Hide()
+      end
+      r.name:SetWidth(math.max(40, p.rowW - nameX - taken - L.gap))
       if n % 2 == 0 then r.stripe:Show() else r.stripe:Hide() end
-      if p.picked ~= nil and line.key == p.picked then picked = line r.lit:Show() else r.lit:Hide() end
+      r.picked = p.picked ~= nil and line.key == p.picked
+      if r.picked then picked = line r.lit:Show() else r.lit:Hide() end
+      if r.hovered then r.hover:Show() else r.hover:Hide() end
     end
+    r.bar:light(r.picked or (r.hovered and not line.header))
     r:Show()
     y = y - L.row
   end
@@ -430,6 +563,13 @@ local function barColour(reaction)
   if type(c) == "table" and c.r then return { c.r, c.g, c.b } end
   return C.INK.gold
 end
+-- How far into its standing a faction is ({ frac, text = "4,200 / 12,000" }); nil at the top (Exalted), as the game's.
+local TOP_STANDING = tonumber(MAX_REPUTATION_REACTION) or 8
+local function into(f)
+  local lo, hi, v = num(f.currentReactionThreshold, 0), num(f.nextReactionThreshold, 0), num(f.currentStanding, 0)
+  if num(f.reaction, 0) >= TOP_STANDING or hi <= lo then return nil end
+  return { frac = (v - lo) / (hi - lo), text = C.grouped(v - lo) .. " / " .. C.grouped(hi - lo) }
+end
 
 function C.reputationLines()
   local R, out = C_Reputation, {}
@@ -444,13 +584,11 @@ function C.reputationLines()
           if f.isCollapsed then try(R.ExpandFactionHeader, i) else try(R.CollapseFactionHeader, i) end
         end
       else
-        local lo, hi, v = num(f.currentReactionThreshold, 0), num(f.nextReactionThreshold, 0), num(f.currentStanding, 0)
-        local span = hi - lo
-        -- the standing in words beside its bar, as the game's list; how far into it in the details (no numbers on the
-        -- bright bars, where they'd be hard to read)
-        line.word = standing(f.reaction)
-        line.bar = { span > 0 and (v - lo) / span or 1, barColour(f.reaction) }
-        line.into = span > 0 and ((v - lo) .. " / " .. span) or nil
+        -- the standing and how far into it, both on its bar in the standing's colour; at the top (Exalted, as the
+        -- game's) a full bar and the word alone
+        line.bar = { frac = 1, colour = barColour(f.reaction), label = standing(f.reaction) }
+        line.into = into(f)
+        if line.into then line.bar.frac, line.bar.value = line.into.frac, line.into.text end
         line.red = f.atWarWith and true or false
         line.quiet = api(R, "IsFactionActive") and try(R.IsFactionActive, i) == false or false
         line.depth = f.isChild and 1 or 0
@@ -462,6 +600,7 @@ function C.reputationLines()
 end
 
 -- ------------------------------------------------------------------- skills --
+C.SKILL_BAR = { 0.25, 0.25, 0.75 } -- the game's own skill-bar colour (its ReputationBarTemplate's BarColor)
 function C.skillLines()
   local S, out = C_SkillInfo, {}
   if not api(S, "GetNumSkillLines") then return out end
@@ -475,12 +614,13 @@ function C.skillLines()
           if s.isCollapsed then try(S.ExpandSkillHeader, i) else try(S.CollapseSkillHeader, i) end
         end
       else
+        -- the rank on its bar, as the game's: "285 / 300", a bonus in green beside the rank ("285 (+10) / 300")
         local rank, max, mod = num(s.rank, 0), num(s.maxRank, 0), num(s.modifier, 0)
-        local text = max > 0 and (rank .. " / " .. max) or tostring(rank)
-        if mod ~= 0 then text = text .. (mod > 0 and " (+" or " (") .. mod .. ")" end
-        -- the rank beside its bar, where it reads on the page's dark
-        line.bar = { max > 0 and rank / max or 1, { 0.25, 0.4, 0.85 } }
-        line.word, line.rankText = text, text
+        local shown = tostring(rank)
+        if mod ~= 0 then shown = shown .. " |cff40ff40(" .. (mod > 0 and "+" or "") .. mod .. ")|r" end
+        local text = max > 0 and (shown .. " / " .. max) or shown
+        line.bar = { frac = max > 0 and rank / max or 1, colour = C.SKILL_BAR, value = text }
+        line.rankText = text
       end
       out[#out + 1] = line
     end
@@ -501,7 +641,7 @@ function C.currencyLines()
         line.fold = function() try(K.ExpandCurrencyList, i, not c.isHeaderExpanded) end
       else
         local q, max = num(c.quantity, 0), num(c.maxQuantity, 0)
-        line.count = max > 0 and (q .. " / " .. max) or tostring(q)
+        line.amount = max > 0 and (C.grouped(q) .. " / " .. C.grouped(max)) or C.grouped(q)
         line.icon = c.iconFileID
       end
       out[#out + 1] = line
@@ -530,7 +670,7 @@ function C.statisticLines()
             if str(sname) ~= "" then
               local v = value
               if v == nil or v == "" or v == "--" then v = "0" end
-              out[#out + 1] = { key = statID, name = sname, word = tostring(v) }
+              out[#out + 1] = { key = statID, name = sname, amount = tostring(v) }
             end
           end
         end
@@ -554,9 +694,7 @@ C.PAGES = {
     sub = function(lines) return countOf(lines, "faction") end,
     detail = function(d, line)
       local f, R, i = line.data, C_Reputation, line.index
-      local lo, hi, v = num(f.currentReactionThreshold, 0), num(f.nextReactionThreshold, 0), num(f.currentStanding, 0)
-      local into = hi > lo and ("  \194\183  " .. (v - lo) .. " / " .. (hi - lo)) or ""
-      d.say(f.name, standing(f.reaction) .. into, str(f.description))
+      d.say(f.name, standing(f.reaction) .. (line.into and ("  \194\183  " .. line.into.text) or ""), str(f.description))
       d.check(1, "At war", f.atWarWith, f.canToggleAtWar and true or false,
         function() try(R.ToggleFactionAtWar, i) end, "At war with them: their guards attack you, and you them.")
       local active = not api(R, "IsFactionActive") or try(R.IsFactionActive, i) ~= false
@@ -575,7 +713,7 @@ C.PAGES = {
     sub = function(lines) return (countOf(lines, "currency"):gsub("currencys", "currencies")) end,
     detail = function(d, line)
       local c, K = line.data, C_CurrencyInfo
-      d.say(line.name, "You have " .. line.count, str(c.description), c.iconFileID)
+      d.say(line.name, "You have " .. line.amount, str(c.description), c.iconFileID)
       if api(K, "SetCurrencyBackpack") then
         d.check(1, "Show on backpack", c.isShowInBackpack, true,
           function(on) try(K.SetCurrencyBackpack, line.index, on) end, "Its count at the foot of your backpack.")
@@ -590,6 +728,7 @@ C.PAGES = {
 -- Forever's season rank (its hidden faction 2800, the game's own PvP tab's): the rank's name and badge as the game's
 -- honor ranks, how far to the next on a bar, the most this week lets you reach, the next rank's reward, when the
 -- season ends. At rank 0 it says so. The details column: the ranks, yours lit.
+C.PVP_BAR = { 0.78, 0.18, 0.12 }
 function C.pvpInfo()
   local M = C_MajorFactions
   if not api(M, "GetMajorFactionProgressionInfo") then return nil end
@@ -621,7 +760,7 @@ function C.makePvpPage(p)
   p.how:SetPoint("TOP", p.rank, "BOTTOM", 0, -6)
   p.how:SetJustifyH("CENTER")
   p.how:SetWidth(w - 2 * L.pad - 40)
-  p.bar = C.bar(list, 320, 18)
+  p.bar = C.statusBar(list, 320, 18, 13)
   p.bar:SetPoint("TOP", list, "TOP", 0, -240)
   p.week = C.text(list, "body", 13, C.INK.text)
   p.week:SetPoint("TOP", p.bar, "BOTTOM", 0, -14)
@@ -661,7 +800,7 @@ function C.drawPvp(p)
     p.how:SetText("Fight in PvP this season to earn your first rank.")
   end
   if level < max and need > 0 then
-    p.bar:set(earned / need, { 0.78, 0.18, 0.12 }, earned .. " / " .. need)
+    p.bar:set(earned / need, C.PVP_BAR, C.grouped(earned) .. " / " .. C.grouped(need), "To rank " .. (level + 1))
     p.bar:Show()
   else p.bar:Hide() end
   local week = num(info.currentWeekProgressiveMaxLevel, 0)

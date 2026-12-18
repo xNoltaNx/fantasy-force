@@ -983,8 +983,10 @@ local function pageRows(p)
   for _, r in ipairs(p.rows) do if r:IsShown() then out[#out + 1] = r end end
   return out
 end
+-- a row's name as shown: a header's in its heading, a line's in its name
+local function rowName(r) return plain((r.data and r.data.header and r.head or r.name):GetText()) end
 local function pageRow(p, name)
-  for _, r in ipairs(pageRows(p)) do if plain(r.name:GetText()) == name then return r end end
+  for _, r in ipairs(pageRows(p)) do if rowName(r) == name then return r end end
 end
 local PAGE_REACH = { ["Interface\\DialogFrame\\UI-DialogBox-Gold-Border"] = 6.5 / 16,
   ["Interface\\Tooltips\\UI-Tooltip-Border"] = 5 / 16 }
@@ -1006,21 +1008,39 @@ do
   local horde = pageRow(p, "Horde")
   check(horde and horde.data.header and visible(horde.toggle), "a header, with its fold")
   local og = pageRow(p, "Orgrimmar")
-  check(og and plain(og.right:GetText()) == "Honored" and visible(og.bar), "a faction: its standing, its bar")
-  check(math.abs(og.bar.value - (13200 - 9000) / (21000 - 9000)) < 0.001, "the bar: how far into Honored")
-  check(plain(og.bar.text:GetText()) == "", "no numbers on the bright bars")
+  -- the standing and how far into it, both on the faction's bar, in the game's grouping (the Director, 17 Dec: "let's
+  -- polish up all these bars and text same for all of these panels"): nothing loose beside it
+  check(og and visible(og.bar) and plain(og.bar.label:GetText()) == "Honored"
+    and plain(og.bar.value:GetText()) == "4,200 / 12,000",
+    "a faction: its standing and numbers on its bar: " .. plain(og and og.bar.label:GetText()) .. " | "
+    .. plain(og and og.bar.value:GetText()))
+  check(not visible(og.amount), "no word loose beside the bar")
+  check(math.abs(og.bar.frac - (13200 - 9000) / (21000 - 9000)) < 0.001, "the bar: how far into Honored")
+  -- the game's own skill-bar art (Forever ships it): its rounded frame, in three pieces so its ends stay round, over
+  -- its glossy fill
+  check(og.bar.fill._texture == "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar", "the game's bar fill: "
+    .. tostring(og.bar.fill._texture))
+  check(#og.bar.frame == 3, "the frame's left end, middle and right end")
+  for _, piece in ipairs(og.bar.frame) do
+    check(visible(piece) and piece._texture == "Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorder",
+      "the game's bar frame: " .. tostring(piece._texture))
+  end
   FakeGame.click(A, og)
-  check(plain(p.detail.sub:GetText()) == "Honored  \194\183  4200 / 12000", "the numbers in its details: "
+  check(plain(p.detail.sub:GetText()) == "Honored  \194\183  4,200 / 12,000", "the numbers in its details: "
     .. plain(p.detail.sub:GetText()))
   local _, lb = FakeGame.rect(A, p.list)
   local last = pageRows(p)[#pageRows(p)]
   local _, rb = FakeGame.rect(A, last)
   check(rb >= lb + 10, "the Director's 22 lines all show, clear of the frame's foot: " .. (rb - lb))
-  local c = A.env.FACTION_BAR_COLORS[6]
-  local v = og.bar.fill._vertex
-  check(v[1] == c.r and v[2] == c.g and v[3] == c.b, "in the game's colour for Honored")
+  -- each standing in the game's own colour (FACTION_BAR_COLORS): the fill, and dimly the track it hasn't reached
+  for name, reaction in pairs({ Orgrimmar = 6, ["Frostwolf Clan"] = 4, ["Bloodsail Buccaneers"] = 2, ["Timbermaw Hold"] = 3 }) do
+    local c, bar = A.env.FACTION_BAR_COLORS[reaction], pageRow(p, name).bar
+    local v, t = bar.fill._vertex, bar.track._vertex
+    check(v[1] == c.r and v[2] == c.g and v[3] == c.b, name .. ": in the game's colour for its standing")
+    check(t[1] == c.r and t[2] == c.g and t[3] == c.b and t[4] < 0.3, name .. ": its track the same colour, dim")
+  end
   local bb = pageRow(p, "Bloodsail Buccaneers")
-  check(plain(bb.right:GetText()) == "Hostile", "Hostile, said")
+  check(plain(bb.bar.label:GetText()) == "Hostile", "Hostile, said")
   FakeGame.click(A, horde)
   run(1)
   check(#pageRows(p) == 18 and not pageRow(p, "Orgrimmar") and pageRow(p, "Horde").data.collapsed, "a click folds the header")
@@ -1056,8 +1076,9 @@ do
   local p = C.tabPages.skills
   check(visible(p), "the Skills page")
   local ench = pageRow(p, "Enchanting")
-  check(ench and plain(ench.right:GetText()) == "285 / 300" and math.abs(ench.bar.value - 0.95) < 0.001,
-    "a skill's rank beside its bar")
+  check(ench and plain(ench.bar.value:GetText()) == "285 / 300" and plain(ench.bar.label:GetText()) == ""
+    and math.abs(ench.bar.frac - 0.95) < 0.001, "a skill's rank on its bar, as the game's")
+  check(not visible(ench.amount), "nothing loose beside it")
   check(pageRow(p, "Professions").data.header, "under its header")
   FakeGame.click(A, pageRow(p, "Weapon Skills"))
   run(1)
@@ -1088,7 +1109,9 @@ do
   run(1)
   check(plain(p.rank:GetText()) == "Rank 5: First Sergeant", "the rank and its name for the Horde: " .. plain(p.rank:GetText()))
   check(visible(p.badge) and p.badge._texture == "Interface\\PvPRankBadges\\PvPRank05", "its badge")
-  check(math.abs(p.bar.value - 0.4) < 0.001 and plain(p.bar.text:GetText()) == "400 / 1000", "how far to rank 6")
+  check(math.abs(p.bar.frac - 0.4) < 0.001 and plain(p.bar.value:GetText()) == "400 / 1,000"
+    and plain(p.bar.label:GetText()) == "To rank 6", "how far to rank 6, on its bar: " .. plain(p.bar.label:GetText())
+    .. " | " .. plain(p.bar.value:GetText()))
   check(plain(p.week:GetText()) == "This week you can reach rank 7", "the week's cap: " .. plain(p.week:GetText()))
   check(plain(p.reward:GetText()):find("Stone Guard's tabard", 1, true), "the next rank's reward: " .. plain(p.reward:GetText()))
   check(plain(p.season:GetText()) == "The season ends in 3 days", "3 days left: " .. plain(p.season:GetText()))
@@ -1105,7 +1128,7 @@ do
   local p = C.tabPages.currency
   check(visible(p), "the Currency page")
   local real = pageRow(p, "Tarnished Undermine Real")
-  check(real and plain(real.right:GetText()) == "12" and real.icon._texture == "Interface\\Icons\\INV_Misc_Coin_01", "its count and icon")
+  check(real and plain(real.amount:GetText()) == "12" and real.icon._texture == "Interface\\Icons\\INV_Misc_Coin_01", "its count and icon")
   check(pageRow(p, "Dungeon and Raid").data.header and pageRow(p, "Honor Points") and pageRow(p, "Merchant's Favor"),
     "under the game's headers")
   FakeGame.click(A, pageRow(p, "Player vs. Player"))
@@ -1131,7 +1154,7 @@ do
   local p = C.tabPages.statistics
   check(visible(p), "the Statistics page")
   local deaths = pageRow(p, "Total deaths")
-  check(deaths and plain(deaths.right:GetText()) == "31", "a statistic and its value")
+  check(deaths and plain(deaths.amount:GetText()) == "31", "a statistic and its value")
   check(pageRow(p, "Deaths").data.header, "under its category")
   FakeGame.click(A, pageRow(p, "Deaths"))
   check(not pageRow(p, "Total deaths"), "a category folds")
