@@ -822,6 +822,13 @@ gw.master = nil
 G.ns.ff.ui.render(gw)
 sameRows(gridRows(gw), "Dreamfoil | Bolt of Runecloth, Felcloth, Linen Cloth, Mageweave Cloth, Mooncloth, "
   .. "Netherweave Cloth, Runecloth, Silk Cloth | Wool Cloth | Major Healing Potion", "8 a row, a family's rows its own")
+-- a row of 8 fits the list, clear of its scroll bar
+local eighth
+for _, r in ipairs(gw.rows) do
+  if r.slots and r.slots[8] and shown(r.slots[8]) then eighth = r.slots[8] break end
+end
+check(eighth and eighth:GetRight() <= gw.list:GetRight() and eighth:GetLeft() > gw.list:GetLeft(),
+  "the eighth slot inside the list: " .. tostring(eighth and eighth:GetRight()) .. " of " .. tostring(gw.list:GetRight()))
 -- Groups off: one run, A to Z, 8 a row
 FakeGame.click(G, gw.groupsBox)
 sameRows(gridRows(gw), "Bolt of Runecloth, Dreamfoil, Felcloth, Linen Cloth, Mageweave Cloth, Major Healing Potion, "

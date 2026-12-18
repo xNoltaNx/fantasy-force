@@ -3907,7 +3907,8 @@ end
 local bankWindow = ui.md({ key = "Bank", nameWidth = 236, masterKey = "bankSource", pickKey = "bankPick" })
 bankWindow.ICONS = { All = "Interface\\Icons\\INV_Box_01", Bags = "Interface\\Icons\\INV_Misc_Bag_08",
   Bank = "Interface\\Icons\\INV_Box_02", Tab = "Interface\\Icons\\INV_Misc_Bag_10", Mine = "Interface\\Icons\\INV_Misc_Bag_07" }
-bankWindow.SLOT, bankWindow.PER_LINE = 37, 8 -- 8 a row, as Forever's bank (when BankSort.lua isn't there to say)
+-- the Grid's slots: 8 a row, as Forever's bank (when BankSort.lua isn't there to say), 36 with 3 between to fit the list
+bankWindow.SLOT, bankWindow.GAP, bankWindow.PER_LINE = 36, 3, 8
 bankWindow.MINE, bankWindow.CHAR = "@mine", "@char:"
 
 -- This account's characters with recorded bags, by name: { name, class, tabs = { Bags, Bank }, bagsAt, bankAt }.
@@ -4144,7 +4145,7 @@ function bankWindow.slot(w, row, i)
   local size = bankWindow.SLOT
   b = ui.itemButton(row, size)
   if not b then return nil end
-  b:SetPoint("TOPLEFT", row, "TOPLEFT", 2 + (i - 1) * (size + 4), -1)
+  b:SetPoint("TOPLEFT", row, "TOPLEFT", 2 + (i - 1) * (size + bankWindow.GAP), -1)
   try(b.RegisterForClicks, b, "LeftButtonUp")
   b:SetScript("OnEnter", function(self)
     if self.entry then

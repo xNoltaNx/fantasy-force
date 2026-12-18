@@ -1244,6 +1244,22 @@ function FakeGame.newClient(o)
   env.GetCursorInfo = function() if client.cursor then return "item", client.cursor.id end end
   env.CursorHasItem = function() return client.cursor ~= nil end
   env.NUM_BAG_SLOTS = 4
+  -- Where the game puts a bag window's i-th slot of n: 4 a row, laid from the last slot at the bottom right, so the
+  -- top row holds what's over (Forever's ContainerFrame.lua: GetColumns, BottomRightToTopLeft). Column and row, from 0.
+  local function bagCell(i, n)
+    local v = i - 1 + (4 - n % 4) % 4
+    return v % 4, math.floor(v / 4)
+  end
+  -- a bag or bank slot's own square, seen when it's empty, as the game draws its empty slots
+  local function slotBack(b)
+    local edge = b:CreateTexture(nil, "BACKGROUND")
+    edge:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, -1)
+    edge:SetColorTexture(0.3, 0.26, 0.2, 1)
+    local back = b:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0.06, 0.05, 0.04, 1)
+  end
   env.ContainerFrame1 = gameFrame(mock("Frame", "ContainerFrame1", env.UIParent))
   local bagFrame = env.ContainerFrame1
   bagFrame:SetSize(196, 236)
@@ -1252,7 +1268,7 @@ function FakeGame.newClient(o)
   bagFrame._dressed = true
   local bagBg = bagFrame:CreateTexture(nil, "BACKGROUND")
   bagBg:SetAllPoints()
-  bagBg:SetColorTexture(0.1, 0.08, 0.06, 0.95)
+  bagBg:SetColorTexture(0.1, 0.08, 0.06, 1)
   local bagTitle = bagFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   bagTitle:SetPoint("TOP", bagFrame, "TOP", 0, -8)
   bagTitle:SetText("Backpack")
@@ -1262,6 +1278,7 @@ function FakeGame.newClient(o)
     if b then return b end
     b = gameFrame(mock("Button", "ContainerFrame1Item" .. i, bagFrame))
     TEMPLATES.ItemButtonTemplate(b)
+    slotBack(b)
     b._idNum = i
     rawset(b, "GetBagID", function(self) return self._parent and self._parent._idNum or 0 end)
     b:SetPoint("TOPLEFT", bagFrame, "TOPLEFT", 12 + ((i - 1) % 4) * 43, -32 - math.floor((i - 1) / 4) * 43)
@@ -1283,8 +1300,12 @@ function FakeGame.newClient(o)
   end
   function client.drawBags()
     local list = o.bags and o.bags[0] or {}
-    for i = 1, math.max(16, #list) do
+    local n = math.max(16, #list)
+    for i = 1, n do
       local b, s = bagButton(i), list[i]
+      local col, row = bagCell(i, n)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", bagFrame, "TOPLEFT", 12 + col * 43, -32 - row * 43)
       if s then
         b.icon:SetTexture((item(s.id) or {}).icon or 134400)
         env.SetItemButtonCount(b, s.count)
@@ -1325,7 +1346,7 @@ function FakeGame.newClient(o)
     f._idNum, f._shown, f._strata, f._dressed = bag, false, "MEDIUM", true
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(0.1, 0.08, 0.06, 0.95)
+    bg:SetColorTexture(0.1, 0.08, 0.06, 1)
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOP", f, "TOP", 0, -8)
     title:SetText(o.bagNames and o.bagNames[bag] or "Bag")
@@ -1333,9 +1354,11 @@ function FakeGame.newClient(o)
     for i = 1, n do
       local b = gameFrame(mock("Button", "ContainerFrame" .. (bag + 1) .. "Item" .. i, f))
       TEMPLATES.ItemButtonTemplate(b)
+      slotBack(b)
       b._idNum = i
       rawset(b, "GetBagID", function(self) return self._parent and self._parent._idNum or 0 end)
-      b:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + ((i - 1) % 4) * 43, -32 - math.floor((i - 1) / 4) * 43)
+      local col, row = bagCell(i, n)
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + col * 43, -32 - row * 43)
       f.buttons[i] = b
     end
     client.bagWindows[bag] = f
@@ -1385,8 +1408,10 @@ function FakeGame.newClient(o)
     bagFrame:Hide()
     env.EventRegistry:TriggerEvent("ContainerFrame.CloseBag", bagFrame)
   end
-  -- The bank (client.openBank() / closeBank()): the game's BankFrame, a UI panel on the left, drawn from its first
-  -- tab (opts.bankBags[1]) by the game, ten slots a row (client.drawBank(), again after each move).
+  -- The bank (client.openBank() / closeBank()): the game's BankFrame, a UI panel on the left, drawn by the game as
+  -- Forever's is: every tab (opts.bankBags) as one grid, 8 a row from the top left, each tab going on along the row the
+  -- one before ends on, its first page of 88 (BankFrameTemplates.lua, Camelot/BankFrame.xml). client.drawBank(), again
+  -- after each move; its buttons are named BankFrameItem1.. in that order.
   env.BankFrame = gameFrame(mock("Frame", "BankFrame", env.UIParent))
   local bank = env.BankFrame
   bank:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
@@ -1394,25 +1419,33 @@ function FakeGame.newClient(o)
   bank._shown, bank._strata, bank._dressed = false, "MEDIUM", true
   local bankBg = bank:CreateTexture(nil, "BACKGROUND")
   bankBg:SetAllPoints()
-  bankBg:SetColorTexture(0.1, 0.08, 0.06, 0.95)
+  bankBg:SetColorTexture(0.1, 0.08, 0.06, 1)
   local bankTitle = bank:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   bankTitle:SetPoint("TOP", bank, "TOP", 0, -8)
   bankTitle:SetText("Bank")
   client.bankButtons = {}
   function client.drawBank()
-    local tab = o.bankBags and o.bankBags[1]
-    local n = tab and slots(tab) or 0
-    bank:SetHeight(48 + math.ceil(math.max(n, 1) / 10) * 43)
-    for i = 1, n do
+    local cells = {}
+    for _, tab in ipairs(o.bankBags or {}) do
+      for slot = 1, slots(tab) do
+        if #cells < 88 then cells[#cells + 1] = { tab = tab, slot = slot } end
+      end
+    end
+    bank:SetWidth(32 + 8 * 47 - 10)
+    bank:SetHeight(48 + math.ceil(math.max(#cells, 1) / 8) * 47)
+    for i, c in ipairs(cells) do
       local b = client.bankButtons[i]
       if not b then
-        b = gameFrame(mock("Button", nil, bank))
+        b = gameFrame(mock("Button", "BankFrameItem" .. i, bank))
         TEMPLATES.ItemButtonTemplate(b)
-        b:SetPoint("TOPLEFT", bank, "TOPLEFT", 12 + ((i - 1) % 10) * 43, -34 - math.floor((i - 1) / 10) * 43)
+        slotBack(b)
+        b:SetPoint("TOPLEFT", bank, "TOPLEFT", 16 + ((i - 1) % 8) * 47, -36 - math.floor((i - 1) / 8) * 47)
         client.bankButtons[i] = b
       end
-      fill(b, o.bags[tab][i])
+      b:Show()
+      fill(b, o.bags[c.tab][c.slot])
     end
+    for i = #cells + 1, #client.bankButtons do client.bankButtons[i]:Hide() end
   end
   client.mouseClick = function(f, button, alt)
     client.mouseFocus, client.alt = f, alt and true or false

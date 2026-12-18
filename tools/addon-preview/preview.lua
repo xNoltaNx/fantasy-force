@@ -557,30 +557,51 @@ function P.mail(open)
 end
 
 -- The player as the guild's bank alt, their bags and bank in a muddle as a bank alt's get: a backpack of 16, a herb
--- bag of 8 (the second bag window), and the bank's first tab of 30 (the game's C_Bank tab 6). For seeing Sort.
+-- bag of 8 and a Runecloth Bag of 14 (its window's top row holds 2), and a bank of three tabs (the game's C_Bank tabs
+-- 6, 7 and 8: 28, 16 and 16), seen as one grid. Room for every family's own rows. For seeing Sort.
 local MESSY = {
-  [0] = { { 13446, 5 }, { 14047, 12 }, { 13463, 7 }, false, { 6948, 1 }, { 12359, 9 }, { 13452, 3 }, { 14047, 20 }, false,
-    { 12640, 1 }, { 13446, 20 }, { 7068, 4 }, false, { 14344, 2 }, { 13931, 6 }, { 15417, 5 } },
-  [1] = { false, { 2447, 14 }, false, { 13464, 6 }, false, false, false, false },
-  [6] = { { 12784, 1 }, false, { 13510, 2 }, { 10620, 18 }, { 14047, 9 }, false, { 14530, 20 }, { 12404, 8 }, { 13468, 1 },
-    { 8846, 12 }, false, { 3860, 15 }, { 12359, 20 }, { 15063, 1 }, false, { 12359, 6 }, { 7078, 3 }, { 14152, 1 },
-    { 7068, 10 }, { 3825, 6 }, false, { 13457, 4 }, { 13444, 7 }, { 13928, 10 }, { 14046, 1 }, false, { 14048, 4 },
-    { 12363, 2 }, { 15992, 11 }, { 8925, 20 } },
+  [0] = { { 13446, 5 }, { 14047, 12 }, { 13463, 7 }, false, { 6948, 1 }, { 13931, 6 }, { 13444, 4 }, { 14530, 20 }, false,
+    { 15062, 1 }, { 13446, 20 }, { 2447, 14 }, false, { 12404, 8 }, { 13928, 10 }, { 14047, 8 } },
+  [1] = { false, { 13464, 6 }, false, { 13468, 2 }, false, false, false, false },
+  [2] = { { 15063, 1 }, false, false, { 8846, 8 }, false, false, false, false, false, false, false, false, false, false },
+  [6] = { { 12784, 1 }, false, { 13510, 3 }, { 10620, 18 }, { 14047, 20 }, false, { 17011, 5 }, { 12363, 3 }, false,
+    { 7068, 10 }, false, { 3860, 14 }, { 12359, 20 }, { 3825, 5 }, false, { 12359, 9 }, { 7078, 3 }, { 14342, 2 }, false,
+    { 15417, 8 }, false, { 13452, 6 }, { 12640, 1 }, false, { 14048, 6 }, false, { 14047, 7 }, false },
+  [7] = { { 12359, 20 }, false, false, { 17010, 2 }, false, false, { 14047, 20 }, false, false, false, false, false, false,
+    false, false, false },
+  [8] = { false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false },
 }
-function P.bankAlt()
+-- Nearly full (P.bankAlt("full")): the same bank with its tabs filled to 53 of 60, too many families for a row each.
+local FULLER = { { 12359, 20 }, { 12359, 20 }, { 12359, 20 }, { 14047, 20 }, { 14047, 20 }, { 14047, 20 }, { 13446, 20 },
+  { 13446, 20 }, { 13444, 20 }, { 13457, 8 }, { 13931, 20 }, { 13928, 20 }, { 14530, 20 }, { 14530, 20 }, { 12404, 20 },
+  { 15564, 5 }, { 3825, 20 }, { 14152, 1 }, { 15063, 1 }, { 15062, 1 }, { 6948, 1 }, { 14046, 1 }, { 2589, 20 },
+  { 4338, 20 }, { 3575, 20 }, { 2840, 20 }, { 12365, 20 }, { 15992, 20 }, { 8925, 20 }, { 13423, 4 }, { 3713, 10 },
+  { 14344, 4 } }
+function P.bankAlt(kind)
   local o = client.opts
   client.db().bankAlts = { [world.player.name] = true }
-  o.bags, o.bagSizes, o.bagFamilies = {}, { [0] = 16, [1] = 8, [6] = 30 }, { [1] = 32 }
+  o.bags, o.bagSizes, o.bagFamilies = {}, { [0] = 16, [1] = 8, [2] = 14, [6] = 28, [7] = 16, [8] = 16 }, { [1] = 32 }
   -- a quick server: each move's slots unlock 0.15 s after it
-  o.bagNames, o.bankBags, o.lockDelay = { [1] = "Herb Bag" }, { 6 }, 0.15
+  o.bagNames, o.bankBags, o.lockDelay = { [1] = "Herb Bag", [2] = "Runecloth Bag" }, { 6, 7, 8 }, 0.15
   for bag, list in pairs(MESSY) do
     o.bags[bag] = {}
-    for i, s in ipairs(list) do if s then o.bags[bag][i] = { id = s[1], count = s[2] } end end
+    for i, s in ipairs(list) do o.bags[bag][i] = s and { id = s[1], count = s[2] } or false end
+  end
+  if kind == "full" then
+    local k = 1
+    for _, bag in ipairs({ 6, 7, 8 }) do
+      for i = 1, o.bagSizes[bag] do
+        if not o.bags[bag][i] and FULLER[k] then
+          o.bags[bag][i] = { id = FULLER[k][1], count = FULLER[k][2] }
+          k = k + 1
+        end
+      end
+    end
   end
   if client.env.ContainerFrame1:IsShown() then client.drawBags() end
   client.fire("BAG_UPDATE_DELAYED")
 end
--- The bank, opened (or closed): the game's bank window, drawn from the bank's first tab.
+-- The bank, opened (or closed): the game's bank window, its tabs as one grid.
 function P.bank(open)
   if open == false then client.closeBank() else client.openBank() end
 end
