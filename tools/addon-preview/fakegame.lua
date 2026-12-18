@@ -127,6 +127,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpWizard.lua"] = true
   ADDON_FILES["@RpActions.lua"] = true
   ADDON_FILES["@RpPie.lua"] = true
+  ADDON_FILES["@RpPieSets.lua"] = true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -278,7 +279,9 @@ function FakeGame.newClient(o)
   function Frame.SetGradient(f, orientation, from, to)
     f._gradient = { orientation, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a }
   end
-  function Frame.SetDesaturated(f, on) f._desaturated = on and true or false end
+  function Frame.SetDesaturated(f, on) f._desaturated, f._desaturation = on and true or false, nil end
+  -- how grey, 0..1 (the modern client's, eased; Forever's own transmog frame uses it)
+  function Frame.SetDesaturation(f, d) f._desaturation, f._desaturated = d, (tonumber(d) or 0) > 0 end
   function Frame.SetBlendMode(f, mode) f._blend = mode end
   function Frame.SetDrawLayer(f, layer, sub) f._layer, f._sublevel = layer, sub or 0 end
   function Frame.SetAlpha(f, a) f._alpha = a end
@@ -354,6 +357,10 @@ function FakeGame.newClient(o)
   -- mouse, moving
   function Frame.EnableMouse(f, on) f._mouse = on and true or false end
   function Frame.IsMouseEnabled(f) return f._mouse or false end
+  -- the mouse passing over it (OnEnter, OnLeave) without its clicks (SetMouseClickEnabled(false))
+  function Frame.SetMouseMotionEnabled(f, on) f._motion = on and true or false end
+  function Frame.IsMouseMotionEnabled(f) return f._motion or f._mouse or false end
+  function Frame.SetMouseClickEnabled(f, on) f._clicksOff = not on end
   function Frame.EnableMouseWheel(f, on) f._wheel = on and true or false end
   function Frame.RegisterForDrag(f, ...) f._drag = select("#", ...) > 0 end
   function Frame.RegisterForClicks(f, ...) f._clicks = { ... } end
@@ -648,6 +655,7 @@ function FakeGame.newClient(o)
     "SetHeight", "SetAttribute", "EnableMouse", "SetFrameLevel", "SetFrameStrata", "RegisterForClicks" }) do
     local plain = Frame[m]
     if plain then
+      Frame["_plain_" .. m] = plain -- the game's own code (a restricted snippet's handle) calls it as it is
       Frame[m] = function(f, ...)
         if rawget(f, "_secure") and client.combat and fromAddon(2) then
           client.blocked[#client.blocked + 1] = m .. " on " .. tostring(rawget(f, "_name") or "a secure button")
@@ -657,6 +665,116 @@ function FakeGame.newClient(o)
         return plain(f, ...)
       end
     end
+  end
+
+  -- ------------------------------------------------------------ secure handlers --
+  -- The game's restricted snippets, as Forever's Blizzard_RestrictedAddOnEnvironment runs them. SecureHandlerWrapScript
+  -- puts a snippet before (and after) a protected frame's OnClick or OnEnter; it runs with frame handles, never the
+  -- frames, and may show, hide, move and set attributes on protected frames in combat, which addon code may not. The
+  -- game refuses a snippet holding the function keyword or braces; one sees only math, string and a few of the game's
+  -- functions (never its degree-based sin, cos or atan2), keeps its globals in its header's own table (owner: the
+  -- header's handle), and a handle to an unprotected frame fails in combat. A pre-snippet on OnClick may return a new
+  -- button name (its secure action reads that button's attributes: "*type-name") or false (no click).
+  -- client.snippets counts every snippet run.
+  function TEMPLATES.SecureFrameTemplate(f) rawset(f, "_secure", true) end
+  function TEMPLATES.SecureHandlerBaseTemplate(f) rawset(f, "_secure", true) end
+  client.snippets = 0
+  local function snippetOk(body, what)
+    if type(body) ~= "string" then error("Invalid " .. what .. " body", 3) end
+    if body:match("function") then error("The function keyword is not permitted", 3) end
+    if body:match("[{}]") then error("Direct table creation is not permitted", 3) end
+  end
+  local RESTRICTED = {
+    math = setmetatable({ atan2 = math.atan2 or function(y, x) return math.atan(y, x) end }, { __index = math }),
+    string = string, select = select, tonumber = tonumber, tostring = tostring, format = string.format,
+    strsub = string.sub, strlen = string.len, strmatch = string.match, strfind = string.find, abs = math.abs,
+    ceil = math.ceil, floor = math.floor, max = math.max, min = math.min,
+    IsShiftKeyDown = function() return client.shift end, IsAltKeyDown = function() return client.alt end,
+    IsControlKeyDown = function() return client.ctrl end,
+  }
+  local handleOf, frameOf = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+  local HANDLE = {}
+  local function framed(h)
+    local f = frameOf[h]
+    if not f then error("Invalid frame handle", 3) end
+    if client.combat and not rawget(f, "_secure") then error("Invalid frame handle", 3) end
+    return f
+  end
+  local function handle(f)
+    if type(f) ~= "table" then return nil end
+    if client.combat and not rawget(f, "_secure") then return nil end
+    local h = handleOf[f]
+    if not h then
+      h = setmetatable({}, { __index = HANDLE })
+      handleOf[f], frameOf[h] = h, f
+    end
+    return h
+  end
+  function HANDLE.GetName(h) return framed(h)._name end
+  function HANDLE.IsShown(h) return framed(h):IsShown() end
+  function HANDLE.IsVisible(h) return framed(h):IsVisible() end
+  function HANDLE.GetWidth(h) return framed(h):GetWidth() end
+  function HANDLE.GetHeight(h) return framed(h):GetHeight() end
+  function HANDLE.GetRect(h) return framed(h):GetRect() end
+  function HANDLE.GetEffectiveScale(h) return framed(h):GetEffectiveScale() end
+  function HANDLE.GetAttribute(h, k) return framed(h):GetAttribute(k) end
+  function HANDLE.GetFrameRef(h, label) return handle(framed(h):GetAttribute("_frame-" .. tostring(label))) end
+  -- the mouse over it, 0..1 across and up; nil off it
+  function HANDLE.GetMousePosition(h)
+    local f = framed(h)
+    local l, b, w, hh = FakeGame.rect(client, f)
+    if not l or w == 0 or hh == 0 then return nil end
+    local x, y = env.GetCursorPosition()
+    x, y = x - l, y - b
+    if x < 0 or x > w or y < 0 or y > hh then return nil end
+    return x / w, y / hh
+  end
+  function HANDLE.SetAttribute(h, k, v)
+    if type(k) ~= "string" or k:match("^_") then error("Invalid attribute name", 2) end
+    local f = framed(h)
+    f._attrs = f._attrs or {}
+    f._attrs[k] = v
+  end
+  -- the plain methods, as the game's own code may call them in combat
+  for _, m in ipairs({ "Show", "Hide", "ClearAllPoints", "SetWidth", "SetHeight" }) do
+    HANDLE[m] = function(h, ...) local f = framed(h) return rawget(Frame, "_plain_" .. m)(f, ...) end
+  end
+  function HANDLE.SetPoint(h, point, rel, relPoint, x, y)
+    local f = framed(h)
+    local to = rel and frameOf[rel]
+    if rel and not to then error("Invalid relative frame handle", 2) end
+    return rawget(Frame, "_plain_SetPoint")(f, point, to or f._parent, relPoint, x, y)
+  end
+
+  local function runSnippet(header, f, signature, body, ...)
+    local envT = rawget(header, "_snippetEnv")
+    if not envT then
+      envT = setmetatable({}, { __index = RESTRICTED })
+      rawset(header, "_snippetEnv", envT)
+    end
+    rawset(envT, "owner", handle(header))
+    local def = assert(load("return function(" .. signature .. ") " .. body .. "\nend", "=snippet", "t", envT))
+    client.snippets = client.snippets + 1
+    return def()(handle(f), ...)
+  end
+  client.runSnippet = runSnippet
+
+  env.SecureHandlerWrapScript = function(frame, script, header, pre, post)
+    if type(frame) ~= "table" or type(header) ~= "table" then error("Invalid frame", 2) end
+    if not rawget(header, "_secure") then error("Header frame must be explicitly protected", 2) end
+    snippetOk(pre, "pre-handler")
+    if post ~= nil then snippetOk(post, "post-handler") end
+    rawset(frame, "_wraps", rawget(frame, "_wraps") or {})
+    frame._wraps[script] = { header = header, pre = pre, post = post }
+    if script == "OnEnter" then client.enterWraps = (client.enterWraps or 0) + 1 end
+  end
+  env.SecureHandlerSetFrameRef = function(frame, label, ref)
+    frame._attrs = frame._attrs or {}
+    frame._attrs["_frame-" .. label] = ref
+  end
+  env.SecureHandlerExecute = function(header, body)
+    snippetOk(body, "")
+    return runSnippet(header, header, "self", body)
   end
 
   env.CreateFrame = function(kind, fname, parent, template)
@@ -1241,6 +1359,71 @@ function FakeGame.newClient(o)
   env.ChatFrame1EditBox = client.chatBox
   if chatKind == "mixin" then rawset(client.chatBox, "ParseText", function(self, send) parse(self, send) end) end
 
+  -- Equipment sets, the calls the RP pie reads, when the test gives opts.sets = { { id, name, icon, items = { [slot] =
+  -- item id } } } and what's worn, opts.equipped = { [slot] = { item id } } (a fuller copy comes with the character
+  -- window's parts; this one stands aside for it). UseEquipmentSet is kept in client.setCalls ({ "use", id }) and puts
+  -- the set's items on; in a fight one that would change armour changes nothing, the game's rule, and says so
+  -- (client.errors).
+  client.setCalls = client.setCalls or {}
+  client.errors = client.errors or {}
+  if o.sets and not env.C_EquipmentSet then
+    local WEAPON = { [16] = true, [17] = true, [18] = true }
+    local function setOf(id) for _, s in ipairs(o.sets) do if s.id == id then return s end end end
+    local function gear() o.equipped = o.equipped or {} return o.equipped end
+    local function wornAll(s)
+      local n = 0
+      for slot, it in pairs(s.items or {}) do
+        n = n + 1
+        local e = gear()[slot]
+        if not (e and e[1] == it) then return false end
+      end
+      return n > 0
+    end
+    env.GetInventoryItemID = env.GetInventoryItemID or function(unit, slot)
+      local e = unit == "player" and gear()[tonumber(slot) or 0]
+      return e and e[1] or nil
+    end
+    env.C_EquipmentSet = {
+      CanUseEquipmentSets = function() return not o.setsOff end,
+      GetNumEquipmentSets = function() return #o.sets end,
+      GetEquipmentSetIDs = function()
+        local ids = {}
+        for i, s in ipairs(o.sets) do ids[i] = s.id end
+        return ids
+      end,
+      -- name, icon, id, worn, items, worn items, in the bags, missing, ignored
+      GetEquipmentSetInfo = function(id)
+        local s = setOf(id)
+        if not s then return nil end
+        local worn = wornAll(s)
+        return s.name, s.icon or 134400, s.id, worn, 1, worn and 1 or 0, worn and 0 or 1, 0, 0
+      end,
+      GetEquipmentSetID = function(name) for _, s in ipairs(o.sets) do if s.name == name then return s.id end end end,
+      GetItemIDs = function(id)
+        local s, out = setOf(id), {}
+        for slot, it in pairs(s and s.items or {}) do out[slot] = it end
+        return out
+      end,
+      UseEquipmentSet = function(id)
+        client.setCalls[#client.setCalls + 1] = { "use", id }
+        local s = setOf(id)
+        if not s then return false end
+        if client.combat then
+          for slot, it in pairs(s.items or {}) do
+            local e = gear()[slot]
+            if not WEAPON[slot] and not (e and e[1] == it) then
+              client.errors[#client.errors + 1] = "You can't do that while in combat."
+              return false
+            end
+          end
+        end
+        for slot, it in pairs(s.items or {}) do gear()[slot] = { it } end
+        client.fire("EQUIPMENT_SWAP_FINISHED", true, id)
+        return true
+      end,
+    }
+  end
+
   client.gameFns = { ["C_ChatInfo.SendChatMessage"] = env.C_ChatInfo.SendChatMessage, SendChatMessage = env.SendChatMessage,
     ChatEdit_ParseText = env.ChatEdit_ParseText, ["ChatFrame1EditBox:ParseText"] = rawget(client.chatBox, "ParseText") }
   local ns = {}
@@ -1368,10 +1551,24 @@ function FakeGame.click(client, f, button, down, byKey)
   local ok, err = pcall(function()
     if f._kind == "CheckButton" and not down then f._checked = not f._checked end
     if f._scripts.PreClick then f._scripts.PreClick(f, button, down) end
-    if rawget(f, "_secure") then
-      FakeGame.secureClick(client, f, button, down, byKey)
-    elseif f._scripts.OnClick then
-      f._scripts.OnClick(f, button, down)
+    -- a restricted snippet wrapped round the click (SecureHandlerWrapScript) runs first: it may change the button the
+    -- click acts as, or stop it (false); its after-snippet runs when it returned a message
+    local wrap = rawget(f, "_wraps") and f._wraps.OnClick
+    local act, message = button, nil
+    if wrap and (not client.combat or rawget(f, "_secure")) then
+      local nb
+      nb, message = client.runSnippet(wrap.header, f, "self,button,down", wrap.pre, button, down)
+      if nb == false then act = nil elseif nb ~= nil then act = tostring(nb) end
+    end
+    if act then
+      if rawget(f, "_secure") then
+        FakeGame.secureClick(client, f, act, down, byKey)
+      elseif f._scripts.OnClick then
+        f._scripts.OnClick(f, act, down)
+      end
+      if wrap and wrap.post and message ~= nil then
+        client.runSnippet(wrap.header, f, "self,message,button,down", wrap.post, message, act, down)
+      end
     end
     if f._scripts.PostClick then f._scripts.PostClick(f, button, down) end
   end)
@@ -1380,9 +1577,11 @@ function FakeGame.click(client, f, button, down, byKey)
 end
 
 -- A secure button's attribute for a click, as SecureButton_GetModifiedAttribute reads it: alt-/ctrl-/shift- held,
--- then any (*), then plain; the mouse button's number (1 left, 2 right) after it, then none.
+-- then any (*), then plain; the mouse button's number (1 left, 2 right) after it, then none. A button of the addon's
+-- own naming (a snippet's) reads "-name": "*type-ffset".
 local function modAttr(client, f, name, button)
-  local n = button == "RightButton" and "2" or (button == "MiddleButton" and "3" or "1")
+  local n = button == "RightButton" and "2" or (button == "MiddleButton" and "3"
+    or ((button == nil or button == "LeftButton") and "1" or ("-" .. tostring(button))))
   local mods = (client.alt and "alt-" or "") .. (client.ctrl and "ctrl-" or "") .. (client.shift and "shift-" or "")
   for _, k in ipairs({ mods .. name .. n, "*" .. name .. n, name .. n, mods .. name, "*" .. name, name }) do
     local v = f._attrs and f._attrs[k]
@@ -1464,6 +1663,13 @@ function FakeGame.runMacroText(client, text)
           if ok then FakeGame.cast(client, spell, unit) break end
         end
       end
+    elseif verb == "/equipset" then
+      -- the game's own secure command: that set, by its name (client.equipsets keeps each one run)
+      client.equipsets = client.equipsets or {}
+      client.equipsets[#client.equipsets + 1] = rest
+      local sets = client.env.C_EquipmentSet
+      local id = sets and sets.GetEquipmentSetID(rest)
+      if id then sets.UseEquipmentSet(id) end
     elseif verb then
       FakeGame.runSlash(client, line, client.chatBox)
     end
@@ -1527,6 +1733,33 @@ end
 -- The mouse moved to (x, y), screen units from the bottom left (a client made with opts.cursor reads that instead).
 function FakeGame.moveCursor(client, x, y)
   client.cursorX, client.cursorY = x, y
+  if (client.enterWraps or 0) > 0 then FakeGame.mouseFocus(client) end
+end
+
+-- The frame the mouse is over, as the game finds it: the topmost shown one taking the mouse (or only its passing,
+-- SetMouseMotionEnabled) whose rect holds the cursor, by strata, then level, then the later made. A new one under the
+-- mouse runs the restricted snippet wrapped round its OnEnter (SecureHandlerWrapScript); other frames' OnEnter scripts
+-- aren't run here (the tests call them).
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+function FakeGame.mouseFocus(client)
+  local x, y = client.env.GetCursorPosition()
+  local top, key
+  for _, f in pairs(client.frames) do
+    if (f._mouse or f._motion) and f._kind ~= "Texture" and f._kind ~= "FontString" and f:IsVisible() then
+      local l, b, w, h = FakeGame.rect(client, f)
+      if l and x >= l and x <= l + w and y >= b and y <= b + h then
+        local k = (STRATA[FakeGame.strata(f)] or 3) * 1e9 + FakeGame.level(f) * 1e6 + f._id
+        if not key or k > key then top, key = f, k end
+      end
+    end
+  end
+  if top == client.focus then return top end
+  client.focus = top
+  local wrap = top and rawget(top, "_wraps") and top._wraps.OnEnter
+  if wrap and (not client.combat or rawget(top, "_secure")) then
+    client.runSnippet(wrap.header, top, "self", wrap.pre)
+  end
+  return top
 end
 
 -- A key as the game names it with the modifiers held (client.alt, ctrl, shift): "ALT-CTRL-SHIFT-Q".

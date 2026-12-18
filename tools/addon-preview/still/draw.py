@@ -462,7 +462,10 @@ def draw_texture(n):
         im.putalpha(ImageChops.multiply(im.getchannel("A"), mask.resize((w, h), Image.LANCZOS)))
     if n.get("ds"):
         al = im.getchannel("A")
-        im = im.convert("L").convert("RGBA")
+        grey = im.convert("L").convert("RGBA")
+        ds = n["ds"]
+        # SetDesaturation(amount): partly grey; SetDesaturated: all the way
+        im = grey if ds is True or ds >= 1 else Image.blend(im.convert("RGBA"), grey, float(ds))
         im.putalpha(al)
     if n.get("vc"):
         vc = n["vc"]
