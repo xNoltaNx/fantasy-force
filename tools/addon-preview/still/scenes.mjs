@@ -132,31 +132,10 @@ const PICK_ROW = (key, name) => `
   end
   for _ = 1, 3 do Fake.update(client, 0.1) end`;
 
-// The RP files' parts the Fantasy Force tab uses, stubbed (this branch hasn't the RP files; the game's build has):
-// the voice wizard's kept voice and its key spot, drawn plainly ("Wheel key" and its key in a box)
-const RP_STUB = `
-  local ns = client.ns
-  ns.RpVoices = { voice = function(k) return type(k) == "string" and { name = k:sub(1, 1):upper() .. k:sub(2) } or nil end }
-  ns.rp = { kept = function() return client.env.FantasyForceCharDB.rpVoice end, openWizard = function() end,
-    pieKeySpot = function(parent, x, y, width, status)
-      if parent.stubSpot then return parent.stubSpot end
-      local s = client.env.CreateFrame("Button", nil, parent)
-      s:SetSize(width, 24)
-      s:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-      local l = s:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      l:SetPoint("LEFT", s, "LEFT", 0, 0)
-      l:SetText("Wheel key")
-      local box = s:CreateTexture(nil, "BACKGROUND")
-      box:SetPoint("TOPLEFT", s, "TOPLEFT", 60, 0)
-      box:SetSize(90, 24)
-      box:SetColorTexture(0.35, 0.05, 0.05, 1)
-      local k = s:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-      k:SetPoint("CENTER", box, "CENTER", 0, 0)
-      k:SetText("T")
-      parent.stubSpot = s
-      status("T holds the wheel. Click to change it.")
-      return s
-    end }`;
+// one of the Fantasy Force window's own tabs clicked
+const FF_TAB = (key) => `
+  for i, t in ipairs(panel.TABS) do if t.key == "${key}" then Fake.click(client, panel.tabs[i]) end end
+  for _ = 1, 3 do Fake.update(client, 0.1) end`;
 
 // picks a list row by its name
 const pick = (view, name) => `
@@ -215,16 +194,19 @@ export const SCENES = {
   for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
   'char-font-c': ['/ff char', MAGE + 'C.setCharFont("c")', CHAR],
   'char-rep-font-c': ['/ff char', MAGE + 'C.setCharFont("c")' + TAB('reputation') + PICK_ROW('reputation', 'Gadgetzan'), CHAR],
-  // the Fantasy Force tab (the seventh side tab): its page with Accent picked; and with the RP files' parts (stubbed
-  // here) on, the Wheel key picked
-  'char-ff': ['/ff char', MAGE + TAB('ff') + PICK_ROW('ff', 'Accent'), CHAR],
-  'char-ff-rp': ['/ff char', MAGE + RP_STUB + TAB('ff') + PICK_ROW('ff', 'Wheel key'), CHAR],
+  // the Fantasy Force tab (the seventh side tab): the Fantasy Force window itself in the page (the Director, 18 Dec:
+  // "open it inline?"), on its first tab (Bank, Runecloth picked) and on Options
+  'char-ff': ['/ff char', MAGE + TAB('ff') + FF_TAB('Bank') + pick('views.Bank', 'Runecloth'), CHAR],
+  'char-ff-options': ['/ff char', MAGE + TAB('ff') + FF_TAB('Options'), CHAR],
   // the same with the side tabs down the page's right edge in the picture (cropped to the page and its tabs)
-  'char-ff-tabs': ['/ff char', MAGE + TAB('ff') + PICK_ROW('ff', 'Accent') + `
+  'char-ff-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Bank') + pick('views.Bank', 'Runecloth') + `
   local span = client.env.CreateFrame("Frame", nil, client.env.UIParent)
   span:SetPoint("TOPLEFT", C.frame, "TOPLEFT", 0, 0)
   span:SetPoint("BOTTOMRIGHT", C.frame, "BOTTOMRIGHT", 56, 0)
   client.ffSpan = span`, 'client.ffSpan'],
+  // and the window on its own after the tab gave it back (open before, so open after), as the bank scene draws it
+  'char-ff-back': ['/ff bank', MAGE + ' client.slash("char")' + TAB('ff') + TAB('character') + ' client.slash("char")'
+    + pick('views.Bank', 'Runecloth')],
   'char-list': ['/ff char', MAGE + 'C.setView("list") C.refresh()', CHAR],
   'char-drag': ['/ff char', MAGE + RING_HELD, CHAR],
   'char-list-drag': ['/ff char', MAGE + 'C.setView("list") C.refresh()' + RING_HELD, CHAR],
