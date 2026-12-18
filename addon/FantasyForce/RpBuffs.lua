@@ -240,12 +240,14 @@ end
 
 -- What a press of e casts now: { spell, unit, name (nil: you), line (the macro line), base (e's spell), who (their
 -- name), ready (B.ready), need (how many in reach need it), left (a refresh's seconds left), tip (its tooltip's words) },
--- or { why, tip } (the one line to say when nobody needs it); nil when e isn't a smart one. The first needing it
+-- or { why, tip, away } (the one line to say when nobody needs it); nil when e isn't a smart one. The first needing it
 -- (missing it; dead, for a resurrection), not tried a moment ago; else for a buff the one with least left, under
--- REFRESH; else nothing.
-function B.pick(e)
+-- REFRESH; else nothing. up: a double tap's row (RpClasses' C.BUFF_UP): its kin count as had, its refresh for REFRESH.
+function B.pick(e, up)
   local spec, spell = B.spec(e)
   if not spec then return nil end
+  local refresh = up and up.refresh or B.REFRESH
+  if up and up.kin then spec = { auras = up.kin, who = spec.who, group = spec.group } end
   local list, away = B.candidates(spec, spell)
   local need = 0
   for _, r in ipairs(list) do if r.need then need = need + 1 end end
@@ -258,7 +260,7 @@ function B.pick(e)
   if not pick then
     local least
     for _, r in ipairs(list) do
-      if r.left and r.left < B.REFRESH and (not least or r.left < least.left) then least = r end
+      if r.left and r.left < refresh and (not least or r.left < least.left) then least = r end
     end
     if least then
       pick = on(spec, spell, least)
@@ -271,7 +273,8 @@ function B.pick(e)
       return { spell = spell, why = why, tip = why }
     end
     local in_ = away and "in reach " or ""
-    return { spell = spell, why = "Everyone " .. in_ .. "has " .. spell .. ".", tip = "Everyone " .. in_ .. "has it." }
+    return { spell = spell, why = "Everyone " .. in_ .. "has " .. spell .. ".", tip = "Everyone " .. in_ .. "has it.",
+      away = away }
   end
   pick.need = need
   -- "Casts Arcane Intellect on Sylvi (3 need it)." / "... on you (2:05 left)."
@@ -291,7 +294,7 @@ end
 -- C.SELF) when it's missing or under REFRESH, then each long group buff of C.BUFF_UP your class knows, on whoever
 -- needs it (B.pick). One per double tap; nothing needed, one line. Out of combat only.
 
-B.ALL = "All buffed."
+B.ALL, B.ALL_IN_REACH = "All buffed.", "All in reach buffed."
 B.FIGHT = "Buffs wait till the fight's over."
 
 -- Your spec: the number of the talent tree with most points, in the game's order (FantasyForce.lua's readTrees: the
@@ -325,15 +328,18 @@ function B.selfPick()
   return pick
 end
 
--- What a double tap casts now: a pick (B.pick's), or { why } when nothing's needed.
+-- What a double tap casts now: a pick (B.pick's), or { why } when nothing's needed (some who need one out of reach:
+-- the line says so).
 function B.up()
   local mine = B.selfPick()
   if mine then return mine end
+  local away = false
   for _, row in ipairs(C.BUFF_UP or {}) do
-    local pick = B.pick({ spell = row.spell })
+    local pick = B.pick({ spell = row.spell }, row)
     if pick and pick.line then return pick end
+    if pick and pick.away then away = true end
   end
-  return { why = B.ALL }
+  return { why = away and B.ALL_IN_REACH or B.ALL }
 end
 
 -- Just before the double tap's release (its PreClick): out of combat, B.up's macro line and pick, the pick counted as

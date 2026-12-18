@@ -31,15 +31,15 @@ local function check(cond, msg)
   if not cond then error(msg, 2) end
 end
 
--- What each buff spell puts on whoever it lands on.
-local LANDS = { ["Arcane Intellect"] = true, ["Power Word: Fortitude"] = true, ["Mage Armor"] = true,
-  ["Ice Armor"] = true, ["Frost Armor"] = true, ["Inner Fire"] = true, ["Blessing of Might"] = true,
-  ["Blessing of Wisdom"] = true, ["Blessing of Kings"] = true, ["Devotion Aura"] = 0, ["Righteous Fury"] = true,
-  ["Retribution Aura"] = 0, ["Demon Armor"] = true, ["Demon Skin"] = true, ["Lightning Shield"] = true,
-  ["Aspect of the Hawk"] = 0, ["Omen of Clarity"] = true, ["Mark of the Wild"] = true }
+-- What each buff spell puts on whoever it lands on, and for how long (seconds; 0: never ends, an aura or aspect).
+local LANDS = { ["Arcane Intellect"] = 1800, ["Power Word: Fortitude"] = 1800, ["Mage Armor"] = 1800,
+  ["Ice Armor"] = 1800, ["Frost Armor"] = 1800, ["Inner Fire"] = 600, ["Blessing of Might"] = 300,
+  ["Blessing of Wisdom"] = 300, ["Blessing of Kings"] = 300, ["Devotion Aura"] = 0, ["Righteous Fury"] = 1800,
+  ["Retribution Aura"] = 0, ["Sanctity Aura"] = 0, ["Demon Armor"] = 1800, ["Demon Skin"] = 1800,
+  ["Lightning Shield"] = 600, ["Aspect of the Hawk"] = 0, ["Omen of Clarity"] = 600, ["Mark of the Wild"] = 1800 }
 
--- A character, alone or in a group (opts.group: fakegame.lua's client.group); its buffs land as cast (30 minutes;
--- an aura or aspect never ends). opts.talents: points in each tree, in the game's order.
+-- A character, alone or in a group (opts.group: fakegame.lua's client.group); its buffs land as cast (LANDS).
+-- opts.talents: points in each tree, in the game's order.
 local function mk(name, class, opts)
   opts = opts or {}
   local c
@@ -49,11 +49,10 @@ local function mk(name, class, opts)
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end,
     onCast = function(spell, unit)
-      local lasts = LANDS[spell]
-      if not lasts or c.miss then return end
+      local secs = LANDS[spell]
+      if not secs or c.miss then return end
       local m = c.unit(unit or "target") or c.unit("player")
       if not m then return end
-      local secs = lasts == 0 and 0 or 1800
       if m.me then c.auras = c.auras or {} c.auras[spell] = secs else m.auras = m.auras or {} m.auras[spell] = secs end
     end }
   c = FakeGame.newClient(o)
@@ -209,4 +208,160 @@ do
   local N = mk("Nub", "MAGE", { known = { ["Frost Armor"] = true } })
   got = doubleTap(N)
   check(got.spell == "Frost Armor", "no talents, Frost Armor only: Frost Armor: " .. tostring(got.spell))
+end
+
+-- ------------------------------------------------------------------- the party --
+-- Then Intellect on whoever lacks it (your target first, if a mana user; never the warrior), one per double tap; then
+-- all buffed. Some out of reach: the line says so. Three or more needing it, with Arcane Powder: Arcane Brilliance.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" },
+    { name = "Thrall", class = "SHAMAN" } } }
+  local Z = mk("Zuljin", "MAGE", { known = ARMORS, talents = { 32, 16, 3 }, group = group,
+    auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 } })
+  Z.targetName = "Thrall"
+  local casts = #(Z.casts or {})
+  local got = doubleTap(Z)
+  check(got.spell == "Arcane Intellect" and got.on == "Thrall", "your target first: " .. tostring(got.on))
+  check(#Z.casts == casts + 1, "one cast per double tap")
+  got = doubleTap(Z)
+  check(got.spell == "Arcane Intellect" and got.on == "Sylvi", "then Sylvi, never the warrior: " .. tostring(got.on))
+  got = doubleTap(Z)
+  check(not got.cast and printed(Z, "All buffed.", got.chat + 1), "then all buffed: " .. tostring(got.on))
+  check(#Z.casts == casts + 2, "two casts in all")
+  Z.targetName = nil
+
+  run(10)
+  group.members[2].auras, group.members[3].auras = {}, {}
+  group.members[3].far = true
+  got = doubleTap(Z)
+  check(got.on == "Sylvi", "Thrall too far: Sylvi: " .. tostring(got.on))
+  got = doubleTap(Z)
+  check(not got.cast and printed(Z, "All in reach buffed.", got.chat + 1), "Thrall still too far: the line says so")
+  group.members[3].far = nil
+
+  run(10)
+  Z.auras["Arcane Intellect"] = nil
+  group.members[2].auras = {}
+  local B = mk("Bril", "MAGE", { known = { ["Arcane Intellect"] = true, ["Arcane Brilliance"] = true }, group = group,
+    bags = { [0] = { { id = 17020, count = 5 } } } })
+  got = doubleTap(B)
+  check(got.spell == "Arcane Brilliance", "three need it, powder carried: Arcane Brilliance: " .. tostring(got.spell))
+  check(#B.blocked == 0, "nothing blocked: " .. table.concat(B.blocked, "; "))
+end
+
+-- ------------------------------------------------------------------ in a fight --
+-- Nothing secure may change in a fight: a double tap casts nothing and says why in one line; nothing of ours or the
+-- game's is touched. Once it's over, it buffs.
+do
+  local Z = mk("Zuljin", "MAGE", { known = ARMORS, talents = { 32, 16, 3 } })
+  FakeGame.enterCombat(Z)
+  local got = doubleTap(Z)
+  check(not got.cast and not got.said, "in a fight: nothing cast, no line: " .. tostring(got.spell))
+  check(printed(Z, "Buffs wait till the fight's over.", got.chat + 1), "one line on why")
+  check(not got.open, "the tap's pie closed")
+  check(#Z.blocked == 0, "nothing secure touched: " .. table.concat(Z.blocked, "; "))
+  check(#FakeGame.tainted(Z) == 0, "nothing of the game's touched")
+  -- the first tap before the fight, the second in it: the same
+  FakeGame.leaveCombat(Z)
+  FakeGame.moveCursor(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  tick(Z, 0.1)
+  FakeGame.keyUp(Z, "T")
+  FakeGame.enterCombat(Z)
+  tick(Z, 0.1)
+  local casts, chat = #(Z.casts or {}), #Z.chat
+  FakeGame.keyDown(Z, "T")
+  tick(Z, 0.1)
+  FakeGame.keyUp(Z, "T")
+  check(#(Z.casts or {}) == casts and printed(Z, "Buffs wait till the fight's over.", chat + 1),
+    "the fight starting between the taps: nothing cast, and why")
+  check(#Z.blocked == 0, "nothing secure touched: " .. table.concat(Z.blocked, "; "))
+  tick(Z, 0.3)
+  run(2)
+  FakeGame.leaveCombat(Z)
+  got = doubleTap(Z)
+  check(got.spell == "Mage Armor", "the fight over: Mage Armor: " .. tostring(got.spell))
+end
+
+-- ------------------------------------------------------------------ a custom key --
+-- Whatever key the player set holds the wheel, and its double tap buffs; T no longer does.
+do
+  local Z = mk("Zuljin", "MAGE", { known = ARMORS, talents = { 32, 16, 3 } })
+  Z.ns.rpPie.setKey("Q")
+  local got = doubleTap(Z, "T")
+  check(not got.cast, "T isn't the wheel's now: nothing cast")
+  got = doubleTap(Z, "Q")
+  check(got.spell == "Mage Armor", "Q's double tap: Mage Armor: " .. tostring(got.spell))
+  Z.ns.rpPie.setKey("CTRL-E")
+  Z.ctrl = true
+  got = doubleTap(Z, "E")
+  Z.ctrl = false
+  check(got.spell == "Arcane Intellect", "Ctrl-E's double tap: Arcane Intellect: " .. tostring(got.spell))
+end
+
+-- ------------------------------------------------------------- every class --
+-- Each class's self-buff for its spec first, then its group buffs; a class with none goes straight to the group's.
+-- Each double tap: { spell, or nil for all buffed }.
+local function taps(c, n)
+  local out = {}
+  for i = 1, n do
+    local got = doubleTap(c)
+    out[i] = got.spell and (got.spell .. " on " .. tostring(got.on)) or (printed(c, "All buffed.", got.chat + 1) and "all")
+      or "?"
+  end
+  return table.concat(out, ", ")
+end
+do
+  local function seq(name, class, opts, n, want)
+    local c = mk(name, class, opts)
+    local got = taps(c, n)
+    check(got == want, name .. " (" .. class .. "): " .. want .. " -- got " .. got)
+    check(#c.blocked == 0, name .. ": nothing blocked: " .. table.concat(c.blocked, "; "))
+  end
+  seq("Ana", "PRIEST", { known = { ["Inner Fire"] = true, ["Power Word: Fortitude"] = true }, talents = { 0, 31, 20 } }, 3,
+    "Inner Fire on Ana, Power Word: Fortitude on Ana, all")
+  seq("Vol", "WARLOCK", { known = { ["Demon Armor"] = true, ["Demon Skin"] = true }, talents = { 30, 21, 0 } }, 2,
+    "Demon Armor on Vol, all")
+  seq("Vel", "WARLOCK", { known = { ["Demon Skin"] = true } }, 2, "Demon Skin on Vel, all")
+  seq("Rok", "SHAMAN", { known = { ["Lightning Shield"] = true }, talents = { 0, 0, 31 } }, 2, "Lightning Shield on Rok, all")
+  seq("Cy", "DRUID", { known = { ["Mark of the Wild"] = true }, talents = { 0, 31, 0 } }, 2, "Mark of the Wild on Cy, all")
+  seq("Bal", "DRUID", { known = { ["Mark of the Wild"] = true, ["Omen of Clarity"] = true }, talents = { 31, 0, 0 } }, 3,
+    "Omen of Clarity on Bal, Mark of the Wild on Bal, all")
+  seq("Hawk", "HUNTER", { known = { ["Aspect of the Hawk"] = true }, talents = { 0, 31, 0 } }, 2,
+    "Aspect of the Hawk on Hawk, all")
+  seq("Grom", "WARRIOR", { known = { ["Battle Shout"] = true }, talents = { 31, 0, 0 } }, 1, "all")
+  -- paladins: Holy, Devotion Aura; Protection, Righteous Fury; Retribution, Sanctity Aura once talented, else
+  -- Retribution Aura; another aura of theirs up already counts
+  local PALADIN = { ["Devotion Aura"] = true, ["Retribution Aura"] = true, ["Righteous Fury"] = true }
+  seq("Lia", "PALADIN", { known = PALADIN, talents = { 31, 0, 0 } }, 2, "Devotion Aura on Lia, all")
+  seq("Tank", "PALADIN", { known = PALADIN, talents = { 0, 31, 0 } }, 2, "Righteous Fury on Tank, all")
+  seq("Ret", "PALADIN", { known = PALADIN, talents = { 0, 0, 31 } }, 2, "Retribution Aura on Ret, all")
+  seq("San", "PALADIN", { known = { ["Sanctity Aura"] = true, ["Retribution Aura"] = true }, talents = { 0, 0, 31 } }, 2,
+    "Sanctity Aura on San, all")
+  seq("Dev", "PALADIN", { known = PALADIN, talents = { 0, 0, 31 }, auras = { ["Devotion Aura"] = 0 } }, 1, "all")
+end
+
+-- --------------------------------------------------------------- the Blessings --
+-- One paladin's blessings replace each other on a person, so a double tap gives each one blessing: Kings when known,
+-- else Wisdom to mana users and Might to the rest; any blessing on them counts. A blessing lasts 5 minutes: it goes
+-- again only near its end, so the double taps end at all buffed.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" } } }
+  local MW = { ["Blessing of Might"] = true, ["Blessing of Wisdom"] = true, ["Retribution Aura"] = true }
+  local Sun = mk("Sun", "PALADIN", { known = MW, talents = { 0, 0, 31 }, group = group,
+    auras = { ["Retribution Aura"] = 0 } })
+  local got = taps(Sun, 4)
+  check(got == "Blessing of Wisdom on Sun, Blessing of Wisdom on Sylvi, Blessing of Might on Garrosh, all",
+    "Wisdom to mana users, Might to the rest, then all buffed: " .. got)
+  -- (the pretend game's auras keep the seconds left they were given)
+  Sun.auras["Blessing of Wisdom"], group.members[2].auras["Blessing of Wisdom"] = 120, 45
+  got = taps(Sun, 1)
+  check(got == "Blessing of Wisdom on Sylvi", "under a minute left: again: " .. got)
+
+  for _, m in ipairs(group.members) do m.auras = {} end
+  local MWK = { ["Blessing of Might"] = true, ["Blessing of Wisdom"] = true, ["Blessing of Kings"] = true }
+  local King = mk("King", "PALADIN", { known = MWK, talents = { 0, 31, 0 }, group = group })
+  got = taps(King, 4)
+  check(got == "Blessing of Kings on King, Blessing of Kings on Garrosh, Blessing of Kings on Sylvi, all",
+    "Kings known: Kings for everyone, then all buffed: " .. got)
 end

@@ -88,12 +88,23 @@ C.BUFFS = {
 }
 
 -- C.BUFF_UP: what a double tap of the Wheel key keeps up on the group after your own self-buff (RpBuffs' B.up), in
--- this order: each a C.BUFFS name, cast when your class knows it, on whoever needs it.
+-- this order: each a C.BUFFS name, cast when your class knows it, on whoever needs it. kin: any of these on someone
+-- counts as had (one paladin's blessings replace each other on a person: each gets one, Kings when known, else Wisdom
+-- or Might). refresh: it goes again under this many seconds left (else RpBuffs' REFRESH; a 5-minute blessing would be
+-- under it from the start). Situational ones (Shadow Protection, Thorns) aren't here.
+local BLESSED = {}
+for _, b in ipairs({ "Might", "Wisdom", "Kings", "Salvation", "Light", "Sanctuary" }) do
+  BLESSED[#BLESSED + 1] = "Blessing of " .. b
+  BLESSED[#BLESSED + 1] = "Greater Blessing of " .. b
+end
 C.BUFF_UP = {
   { spell = "Arcane Intellect" },
   { spell = "Power Word: Fortitude" },
   { spell = "Divine Spirit" },
   { spell = "Mark of the Wild" },
+  { spell = "Blessing of Kings", kin = BLESSED, refresh = 60 },
+  { spell = "Blessing of Wisdom", kin = BLESSED, refresh = 60 },
+  { spell = "Blessing of Might", kin = BLESSED, refresh = 60 },
 }
 
 -- C.SELF[CLASS] = { the long self-buff a spec keeps up, by talent tree in the game's order (the tree with most points;
