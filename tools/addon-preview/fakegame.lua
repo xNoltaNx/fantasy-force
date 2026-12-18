@@ -65,7 +65,7 @@ FakeGame.QUALITY_COLORS = {
 FakeGame.ATLASES = { ["recipetoast-bg"] = { 312, 89 } }
 local FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall", "GameFontHighlightSmall",
   "GameFontDisableSmall", "GameFontNormalLarge", "GameFontHighlightLarge", "GameFontDisable", "ChatFontNormal",
-  "NumberFontNormal", "NumberFontNormalSmall" }
+  "NumberFontNormal", "NumberFontNormalSmall", "MailTextFontNormal" }
 
 local function copy(t)
   local out = {}

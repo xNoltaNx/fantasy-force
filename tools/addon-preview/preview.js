@@ -21,6 +21,8 @@
     GameFontNormalSmall: [10, '#ffd100'], GameFontHighlightSmall: [10, '#ffffff'], GameFontDisableSmall: [10, '#808080'],
     GameFontNormalLarge: [16, '#ffd100'], GameFontHighlightLarge: [16, '#ffffff'], ChatFontNormal: [14, '#ffffff', true],
     NumberFontNormal: [13, '#ffffff', true], NumberFontNormalSmall: [11, '#ffffff', true],
+    // a letter's body in the game's open mail: Friz Quadrata 15, dark brown on the stationery (MailFont_Large)
+    MailTextFontNormal: [15, '#2e1f0f'],
   };
   const fontOf = (name) => FONTS[name] || FONTS.GameFontNormal;
   const fontCss = (name) => { const f = fontOf(name); return `${f[0]}px ${f[2] ? CHATFONT : FRIZ}`; };

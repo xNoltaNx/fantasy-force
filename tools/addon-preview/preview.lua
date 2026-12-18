@@ -486,10 +486,10 @@ function P.mail(open)
     subject:SetWidth(236)
     subject:SetJustifyH("LEFT")
     subject:SetWordWrap(false)
-    local body = text("", "GameFontHighlight", 20, 94)
-    body:SetWidth(294)
+    -- the Body box as the game's: MailTextFontNormal, 270 wide, 20 in from the stationery's edge
+    local body = text("", "MailTextFontNormal", 30, 94)
+    body:SetWidth(270)
     body:SetJustifyH("LEFT")
-    body:SetTextColor(0.18, 0.12, 0.06)
     mailBoxes = function()
       to:SetText(env.SendMailNameEditBox:GetText() or "")
       subject:SetText(env.SendMailSubjectEditBox:GetText() or "")
@@ -506,6 +506,107 @@ function P.mail(open)
     text("Cancel", "GameFontHighlight", 268, 396)
   end
   if open == false then client.closeMail() else client.openMail() end
+end
+
+-- The last mail sent, as the one it's to reads it: their Inbox with it at the top, and the game's Open Mail beside it
+-- (OpenMailFrame, as MailFrame.xml lays it out: "Open Mail" over From and Subject, the letter on the stationery in the
+-- mail's own font, MailTextFontNormal, 276 wide from 10 in, line for line as the game's SimpleHTML shows its text, the
+-- attachments under it, Reply, Delete and Close). The sender's mailbox closes first: this is the other screen.
+-- P.closeLetter() puts it away.
+local letterFrames
+function P.openLetter()
+  local env = client.env
+  local m = client.mail.sent[#client.mail.sent]
+  if not m then return end
+  if env.MailFrame:IsShown() then client.closeMail() end
+  if not letterFrames then
+    local function window(name, x, title)
+      local f = env.CreateFrame("Frame", name, env.UIParent, "ButtonFrameTemplate")
+      f:SetSize(338, 424)
+      f:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", x, -104)
+      f._strata, f._level = "MEDIUM", 5
+      f:SetTitle(title)
+      f:SetPortraitToAsset("Interface\\Icons\\INV_Letter_15")
+      return f
+    end
+    local function text(f, s, font, l, t, w)
+      local x = f:CreateFontString(nil, "OVERLAY", font)
+      x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      if w then x:SetWidth(w) x:SetJustifyH("LEFT") end
+      x:SetText(s)
+      return x
+    end
+    local function box(f, l, t, w, h, r, g, b, a)
+      local x = f:CreateTexture(nil, "ARTWORK")
+      x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      x:SetSize(w, h)
+      x:SetColorTexture(r, g, b, a)
+      return x
+    end
+    local function itemButton(f, l, t)
+      local b = env.CreateFrame("Button", nil, f, "ItemButtonTemplate")
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+      return b
+    end
+    local function button(f, label, right)
+      local b = env.CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      b:SetSize(80, 22)
+      b:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6 - right, 4)
+      b.Text:SetText(label)
+      return b
+    end
+    -- their Inbox: the mail at the top (its package, who from, the subject, the days left)
+    local inbox = window("InboxFrame", 16, "Inbox")
+    local row = itemButton(inbox, 20, 80)
+    local from = text(inbox, "", "GameFontNormal", 64, 84, 200)
+    local subject = text(inbox, "", "GameFontHighlightSmall", 64, 102, 200)
+    text(inbox, "29 Days", "GameFontHighlightSmall", 270, 84)
+    -- Open Mail, beside it: From and Subject, the letter on the stationery, Take Attachments and the items, the buttons
+    local open = window("OpenMailFrame", 16 + 338 + 46, "Open Mail")
+    text(open, "From:", "GameFontHighlight", 66, 36)
+    local sender = text(open, "", "GameFontNormal", 110, 36, 180)
+    text(open, "Subject:", "GameFontHighlight", 52, 58)
+    local subj = text(open, "", "GameFontNormalSmall", 110, 62, 225)
+    box(open, 8, 84, 296, 247, 0.79, 0.71, 0.55, 1)
+    local body = text(open, "", "MailTextFontNormal", 18, 94, 276)
+    body:SetJustifyV("TOP")
+    text(open, "Take Attachments", "GameFontHighlightSmall", 124, 336)
+    local items = {}
+    for i = 1, 6 do items[i] = itemButton(open, 28 + (i - 1) * 46, 352) end
+    button(open, "Close", 0)
+    button(open, "Delete", 80)
+    button(open, "Reply", 160)
+    letterFrames = { inbox = inbox, open = open, row = row, from = from, subject = subject, sender = sender, subj = subj,
+      body = body, items = items }
+  end
+  local L = letterFrames
+  local me = env.UnitName("player")
+  local first = m.items[1]
+  L.row.icon:SetTexture(first and env.C_Item.GetItemIconByID(first.id) or "Interface\\Icons\\INV_Letter_15")
+  env.SetItemButtonCount(L.row, 0)
+  L.from:SetText(me)
+  L.subject:SetText(m.subject)
+  L.sender:SetText(me)
+  L.subj:SetText(m.subject)
+  L.body:SetText(m.body)
+  for i, b in ipairs(L.items) do
+    local it = m.items[i]
+    if it then
+      b.icon:SetTexture(env.C_Item.GetItemIconByID(it.id))
+      env.SetItemButtonCount(b, it.count)
+      b:Show()
+    else
+      b:Hide()
+    end
+  end
+  L.inbox:Show()
+  L.open:Show()
+end
+function P.closeLetter()
+  if letterFrames then
+    letterFrames.inbox:Hide()
+    letterFrames.open:Hide()
+  end
 end
 
 -- What a /reload would keep, and whether the window is open (and on which tab).
