@@ -213,6 +213,13 @@ export const SCENES = {
     if r:IsShown() and r.data and r.data.key == "fav:369" then r._scripts.OnEnter(r) break end
   end
   for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
+  'char-rep-star-hover': ['/ff char', MAGE + TAB('reputation') + `
+  C.toggleRepPin(369) C.toggleRepPin(609) C.hooked(C.tabPages.reputation.draw)
+  C.tabPages.reputation.picked = "fav:369" C.hooked(C.tabPages.reputation.draw)
+  for _, r in ipairs(C.tabPages.reputation.rows) do
+    if r:IsShown() and r.data and r.data.key == 76 then r.starButton._scripts.OnEnter(r.starButton) break end
+  end
+  for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
   'char-skills': ['/ff char', MAGE + TAB('skills'), CHAR],
   // Statistics with two pinned (Baron Rivendare kills, Total deaths), and Baron Rivendare's tooltip on hover
   'char-statistics': ['/ff char', MAGE + TAB('statistics') + `
