@@ -147,8 +147,8 @@ do
   tick(Z, 2 / 60)
   local water
   for _, b in ipairs(W.slices or {}) do if b.sit and b.sit.key == "water" then water = b end end
-  local r = math.sqrt(water.spot.x ^ 2 + water.spot.y ^ 2)
-  FakeGame.moveCursor(Z, CX + water.spot.x / r * 120, CY + water.spot.y / r * 120)
+  -- move onto Water's own spot (with Talk off and 20 slices the flat pie splits into two rings, so 120 px overshoots)
+  FakeGame.moveCursor(Z, CX + water.spot.x, CY + water.spot.y)
   tick(Z, 1 / 60)
   FakeGame.keyUp(Z, "T")
   check(lastCast(Z).spell == "Conjure Water", "a hold and flick: the slice's spell: " .. tostring(lastCast(Z).spell))
@@ -471,4 +471,260 @@ do
   got = doubleTap(Z)
   check(got.spell == "Arcane Intellect" and got.on == "Sylvi" and got.said,
     "double tap once clear: casts on Sylvi and speaks")
+end
+
+-- ------------------------------------------- buff-chain UX & zero-flash timing --
+-- Smart detection of fast buff presses vs normal pie use (the Director, 18 Dec):
+-- 1. Fast double-tap T, T casts Buff #1 with ZERO pie opens at any frame.
+-- 2. Multi-spamming T (T, T -> 0.4s -> T -> 1.6s -> T -> 0.3s -> T) chains through self + party buffs with 1 tap per
+--    extra buff and ZERO pie opens (including while spamming through GCD).
+-- 3. After "All buffed.", a trailing T tap 0.25s later is quietly absorbed (no pie open, no chat re-spam); waiting
+--    0.8s (> DONE_GUARD) restores normal single-tap pie open.
+-- 4. Mid-chain (and during DONE_GUARD) escape: holding T (>= TAP) or flicking > FLICK_PX immediately opens the pie
+--    and casts the flicked slice.
+-- 5. Deliberate single tap T opens the pie after ~TAP_DELAY (0.22s) and stays open to click; slower 2nd tap within
+--    DOUBLE (0.35s) still closes it cleanly and casts the buff.
+-- 6. Normal hold-and-flick T (cursor moves > FLICK_PX immediately) opens and casts with zero delay out of combat AND
+--    in combat (in combat opens on frame 0 so restricted ring snippets work untouched).
+do
+  -- Watch every frame and every wheel.open() call to verify ZERO pie flashes.
+  local function watchOpens(c)
+    local W = c.ns.rpWheel
+    local opens = 0
+    local orig = W.open
+    W.open = function(...)
+      opens = opens + 1
+      return orig(...)
+    end
+    local function count() return opens end
+    local function reset() opens = 0 end
+    local function restore() W.open = orig end
+    return count, reset, restore
+  end
+
+  local function fastTap(c, key, hold)
+    key = key or "T"
+    local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
+    FakeGame.keyDown(c, key)
+    local openDown = shown(c)
+    tick(c, hold or 0.08)
+    local openHold = shown(c)
+    FakeGame.keyUp(c, key)
+    local openUp = shown(c)
+    local got = {
+      cast = #(c.casts or {}) > casts and lastCast(c) or nil,
+      said = #(c.said or {}) > said,
+      chat = chat,
+      everOpen = openDown or openHold or openUp,
+    }
+    got.spell = got.cast and got.cast.spell
+    got.on = got.cast and castOn(c)
+    return got
+  end
+
+  local function countChat(c, text, from)
+    local n = 0
+    for i = from or 1, #c.chat do
+      if tostring(c.chat[i]):find(text, 1, true) then n = n + 1 end
+    end
+    return n
+  end
+
+  -- 1. Fast double-tap T, T: casts Buff #1 with ZERO pie opens
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" },
+    { name = "Thrall", class = "SHAMAN" } } }
+  local Z = mk("Zuljin", "MAGE", { known = ARMORS, talents = { 32, 16, 3 }, group = group,
+    auras = { ["Arcane Intellect"] = 1500 } })
+  local W, P = Z.ns.rpWheel, Z.ns.rpPie
+  local opens, resetOpens = watchOpens(Z)
+  FakeGame.moveCursor(Z, CX, CY)
+
+  local t1 = fastTap(Z, "T", 0.08)
+  check(not t1.cast and not t1.everOpen and opens() == 0, "tap 1 of fast double-tap: zero pie flash")
+  tick(Z, 0.14) -- within TAP_DELAY (0.22s) and DOUBLE (0.35s)
+  check(not shown(Z) and opens() == 0, "between fast taps: pie never flashed open")
+  local t2 = fastTap(Z, "T", 0.08)
+  check(t2.spell == "Mage Armor" and t2.on == "Zuljin", "tap 2 casts Buff #1 (Mage Armor): " .. tostring(t2.spell))
+  check(not t2.everOpen and opens() == 0, "fast double-tap had ZERO pie opens (opens=" .. opens() .. ")")
+
+  -- 2. Multi-spam chain: 0.4s -> T -> 1.6s -> T -> 0.3s -> T (1 tap per buff, ZERO pie opens)
+  tick(Z, 0.4)
+  check(not shown(Z) and opens() == 0, "0.4s after Buff #1: pie still never opened")
+  local t3 = fastTap(Z, "T", 0.08)
+  check(t3.spell == "Arcane Intellect" and t3.on == "Sylvi",
+    "0.4s chain tap casts Arcane Intellect on Sylvi with 1 tap: " .. tostring(t3.spell) .. " on " .. tostring(t3.on))
+  check(not t3.everOpen and opens() == 0, "chain tap #1 had ZERO pie opens")
+
+  -- mid-chain GCD spam tap: silent, zero pie opens, keeps chain alive
+  local onGcd = true
+  Z.env.C_Spell.GetSpellCooldown = function()
+    return { startTime = onGcd and now or 0, duration = onGcd and 1.5 or 0, isEnabled = true }
+  end
+  tick(Z, 0.3)
+  local tgcd = fastTap(Z, "T", 0.07)
+  check(not tgcd.said and not tgcd.everOpen and opens() == 0, "GCD spam tap mid-chain: silent and zero pie opens")
+  onGcd = false
+
+  tick(Z, 1.6) -- spans WoW's 1.5s GCD inside P.CHAIN (2.2s)
+  check(not shown(Z) and opens() == 0, "1.6s after GCD tap: pie still never opened")
+  local t4 = fastTap(Z, "T", 0.08)
+  check(t4.spell == "Arcane Intellect" and t4.on == "Thrall",
+    "1.6s chain tap casts Arcane Intellect on Thrall with 1 tap: " .. tostring(t4.spell) .. " on " .. tostring(t4.on))
+  check(not t4.everOpen and opens() == 0, "chain tap #2 had ZERO pie opens")
+
+  tick(Z, 0.3)
+  local chatBeforeAll = #Z.chat
+  local t5 = fastTap(Z, "T", 0.08)
+  check(not t5.cast and not t5.said and printed(Z, "All buffed.", chatBeforeAll + 1),
+    "0.3s chain tap finishes with All buffed.")
+  check(not t5.everOpen and opens() == 0, "entire multi-spam buff chain had ZERO pie opens (opens=" .. opens() .. ")")
+
+  -- 3. Trailing spam guard after "All buffed.": 0.25s later quietly absorbed; 0.8s later opens pie normally
+  tick(Z, 0.25)
+  local chatAfterAll = #Z.chat
+  local tTrail = fastTap(Z, "T", 0.08)
+  tick(Z, 0.35) -- even past TAP_DELAY, trailing tap must NEVER open the pie
+  check(not tTrail.cast and not shown(Z) and opens() == 0,
+    "trailing tap 0.25s after All buffed.: absorbed, pie never opens (opens=" .. opens() .. ")")
+  check(countChat(Z, "All buffed.", chatAfterAll + 1) == 0,
+    "trailing tap does NOT re-spam All buffed. in chat")
+
+  -- wait 0.8s (> DONE_GUARD = 0.7s) and tap T: pie opens normally after ~TAP_DELAY
+  tick(Z, 0.8)
+  resetOpens()
+  local tNorm = fastTap(Z, "T", 0.08)
+  check(not shown(Z) and opens() == 0, "deliberate single tap: no flash immediately on release")
+  tick(Z, 0.14)
+  check(not shown(Z) and opens() == 0, "deliberate single tap: still waiting before TAP_DELAY")
+  tick(Z, 0.12) -- 0.26s > TAP_DELAY (0.22s)
+  check(shown(Z) and not W.held and opens() == 1, "deliberate single tap: opens pie to click after ~0.22s")
+  W.close(true)
+  tick(Z, 0.3)
+
+  -- slightly slower 2nd tap (0.28s: after TAP_DELAY 0.22s, within DOUBLE 0.35s) still closes pie and buffs
+  Z.auras["Mage Armor"] = nil
+  resetOpens()
+  fastTap(Z, "T", 0.08)
+  tick(Z, 0.28)
+  check(shown(Z) and opens() == 1, "at 0.28s (> 0.22s) pie opened")
+  local tSlow = fastTap(Z, "T", 0.08)
+  check(tSlow.spell == "Mage Armor" and not shown(Z), "slower 2nd tap at 0.28s (<= 0.35s) closes pie and casts buff")
+
+  -- 4a. Mid-chain escape via flick (> 14px): immediately opens pie and casts Water
+  tick(Z, 0.5) -- well inside P.CHAIN (2.2s)
+  resetOpens()
+  FakeGame.moveCursor(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  check(not shown(Z) and opens() == 0, "mid-chain keyDown: pie stays closed initially")
+  local water
+  for _, b in ipairs(W.slices or {}) do if b.sit and b.sit.key == "water" then water = b end end
+  check(water, "Water slice known")
+  -- move > 14px directly to Water's spot
+  FakeGame.moveCursor(Z, CX + water.spot.x, CY + water.spot.y)
+  tick(Z, 1 / 60)
+  check(shown(Z) and W.held and opens() == 1, "mid-chain flick > 14px: immediately opens pie on movement frame")
+  local casts = #Z.casts
+  FakeGame.keyUp(Z, "T")
+  check(#Z.casts == casts + 1 and lastCast(Z).spell == "Conjure Water",
+    "mid-chain flick escape casts Conjure Water: " .. tostring(lastCast(Z) and lastCast(Z).spell))
+  tick(Z, 0.3)
+
+  -- 4b. Mid-chain escape via hold (>= TAP 0.22s): opens pie and casts Water
+  run(6) -- past B.SKIP (5s) so Mage Armor can be cast again
+  Z.auras["Mage Armor"] = nil
+  FakeGame.moveCursor(Z, CX, CY)
+  fastTap(Z, "T", 0.08)
+  tick(Z, 0.12)
+  local tChainStart = fastTap(Z, "T", 0.08)
+  check(tChainStart.spell == "Mage Armor", "re-entered buff chain")
+  tick(Z, 0.5) -- inside P.CHAIN
+  resetOpens()
+  FakeGame.keyDown(Z, "T")
+  tick(Z, 0.16)
+  check(not shown(Z) and opens() == 0, "mid-chain hold at 0.16s (< 0.22s): still in buff state")
+  tick(Z, 0.08) -- 0.24s >= P.TAP (0.22s)
+  check(shown(Z) and W.held and opens() == 1, "mid-chain hold >= 0.22s: escapes to pie")
+  FakeGame.moveCursor(Z, CX + water.spot.x, CY + water.spot.y)
+  tick(Z, 1 / 60)
+  casts = #Z.casts
+  FakeGame.keyUp(Z, "T")
+  check(#Z.casts == casts + 1 and lastCast(Z).spell == "Conjure Water",
+    "mid-chain hold escape casts Conjure Water: " .. tostring(lastCast(Z) and lastCast(Z).spell))
+  tick(Z, 0.3)
+
+  -- 4c. Escape during DONE_GUARD via flick > 14px
+  run(3) -- clear chain
+  FakeGame.moveCursor(Z, CX, CY)
+  fastTap(Z, "T", 0.08)
+  tick(Z, 0.12)
+  local tAll = fastTap(Z, "T", 0.08) -- triggers "All buffed." and DONE_GUARD
+  check(not tAll.cast and printed(Z, "All buffed.", tAll.chat + 1), "triggered All buffed. for done-guard escape test")
+  tick(Z, 0.25) -- inside DONE_GUARD (0.7s)
+  resetOpens()
+  FakeGame.keyDown(Z, "T")
+  check(not shown(Z), "during DONE_GUARD: keyDown stays closed")
+  FakeGame.moveCursor(Z, CX + water.spot.x, CY + water.spot.y)
+  tick(Z, 1 / 60)
+  check(shown(Z) and W.held and opens() == 1, "during DONE_GUARD: flick > 14px immediately breaks out to pie")
+  casts = #Z.casts
+  FakeGame.keyUp(Z, "T")
+  check(#Z.casts == casts + 1 and lastCast(Z).spell == "Conjure Water",
+    "DONE_GUARD flick escape casts Conjure Water")
+  tick(Z, 0.3)
+
+  -- 6. Normal hold-and-flick: zero delay on cursor movement > 14px out of combat AND frame-0 open in combat
+  run(3)
+  resetOpens()
+  FakeGame.moveCursor(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  check(not shown(Z) and opens() == 0, "fresh keyDown out of combat: pending, no frame-0 flash")
+  -- move 18px (> 14px FLICK_PX) immediately on frame 1
+  local wr = math.sqrt(water.spot.x ^ 2 + water.spot.y ^ 2)
+  FakeGame.moveCursor(Z, CX + water.spot.x / wr * 18, CY + water.spot.y / wr * 18)
+  tick(Z, 1 / 60)
+  check(shown(Z) and W.held and opens() == 1, "fresh keyDown + move > 14px: opens immediately on frame 1 (zero delay!)")
+  FakeGame.moveCursor(Z, CX + water.spot.x, CY + water.spot.y)
+  tick(Z, 1 / 60)
+  casts = #Z.casts
+  FakeGame.keyUp(Z, "T")
+  check(#Z.casts == casts + 1 and lastCast(Z).spell == "Conjure Water",
+    "normal hold-and-flick out of combat casts Conjure Water")
+  tick(Z, 0.3)
+
+  -- sub-frame hold-and-flick out of combat (keyDown -> move -> keyUp with ZERO ticks)
+  FakeGame.moveCursor(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  FakeGame.moveCursor(Z, CX + water.spot.x, CY + water.spot.y)
+  casts = #Z.casts
+  FakeGame.keyUp(Z, "T")
+  check(#Z.casts == casts + 1 and lastCast(Z).spell == "Conjure Water",
+    "sub-frame hold-and-flick out of combat casts Conjure Water")
+  tick(Z, 0.3)
+
+  -- in combat: opens immediately on keyDown (frame 0) and flicks cleanly with zero blocked/taint
+  FakeGame.enterCombat(Z)
+  resetOpens()
+  FakeGame.moveCursor(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  check(shown(Z) and W.held and opens() == 1, "in combat: keyDown opens pie immediately on frame 0")
+  FakeGame.moveCursor(Z, CX + water.spot.x, CY + water.spot.y)
+  tick(Z, 1 / 60)
+  local saidBefore = #(Z.said or {})
+  FakeGame.keyUp(Z, "T")
+  check(#(Z.said or {}) > saidBefore, "in combat hold-and-flick speaks Water's line")
+  FakeGame.leaveCombat(Z)
+  tick(Z, 0.3)
+
+  -- PLAYER_REGEN_DISABLED cancels a pending delayed tap-open cleanly
+  resetOpens()
+  FakeGame.moveCursor(Z, CX, CY)
+  fastTap(Z, "T", 0.08)
+  check(P.tapOpenAt ~= nil, "pending tap-open scheduled after single tap")
+  FakeGame.enterCombat(Z)
+  tick(Z, 0.4)
+  check(not shown(Z) and opens() == 0, "combat start cancels pending tap-open cleanly")
+  FakeGame.leaveCombat(Z)
+
+  check(#Z.blocked == 0, "buff-chain UX: nothing blocked: " .. table.concat(Z.blocked, "; "))
+  check(#FakeGame.tainted(Z) == 0, "buff-chain UX: nothing tainted: " .. table.concat(FakeGame.tainted(Z), "; "))
 end

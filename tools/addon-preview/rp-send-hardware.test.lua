@@ -130,7 +130,7 @@ local function tap(c)
   mouse(c, CX, CY)
   FakeGame.keyDown(c, "T")
   FakeGame.keyUp(c, "T")
-  tick(c, 0.4)
+  tick(c, 0.55)
 end
 local function clickOn(c, f)
   mouse(c, centre(c, f))

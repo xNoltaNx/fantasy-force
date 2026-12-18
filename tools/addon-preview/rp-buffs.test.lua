@@ -99,7 +99,7 @@ local CX, CY = 720, 430
 local function flick(c, key)
   FakeGame.moveCursor(c, CX, CY)
   FakeGame.keyDown(c, "T")
-  tick(c, 2 / 60)
+  tick(c, 0.2)
   local b = sliceFor(c, key)
   local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
   FakeGame.moveCursor(c, CX + b.spot.x / r * 120, CY + b.spot.y / r * 120)

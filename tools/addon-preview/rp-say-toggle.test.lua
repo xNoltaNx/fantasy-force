@@ -398,7 +398,7 @@ do
   FakeGame.keyDown(P, "Q")
   tick(P, 0.05)
   FakeGame.keyUp(P, "Q")
-  tick(P, 0.3)
+  tick(P, 0.5)
   check(PW.shown() and not PW.held, "a tap leaves the pie open")
   check(shown(chip) and chip:IsMouseEnabled() and chip.text._text == "Say", "tapped open: the chip, reading Say")
   local ok, on = clear(P)
