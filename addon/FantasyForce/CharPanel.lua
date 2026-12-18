@@ -1173,9 +1173,11 @@ function C.makeHero(page)
   box.haze = fadeTex(box, "BACKGROUND", -5, { 1, 1, 1 }, 0.25, "up")
   box.haze:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
   box.haze:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
-  -- the vignette (C.VIGNETTE): over the painting and its haze, under everything else and the model, the box's size
-  box.vignette = tex(box, "BACKGROUND", -4, MEDIA .. "CharVignette")
-  box.vignette:SetAllPoints(box)
+  -- the painting a step darker (C.DARKEN): over it and its haze, under everything else and the model, the box's size
+  box.darken = tex(box, "BACKGROUND", -4, "Interface\\Buttons\\WHITE8X8")
+  box.darken:SetVertexColor(0, 0, 0, 1)
+  box.darken:SetAllPoints(box)
+  box.darken:SetAlpha(1 - C.darken())
   local fx = ns.favorsFx and ns.favorsFx.MEDIA or MEDIA
   -- everything drawn over the painting stays inside the box: what's on frames of its own is clipped where the game can
   -- (SetClipsChildren), and the rays are cut to the box (C.placeHero)
@@ -1835,22 +1837,26 @@ function C.glowAlpha()
   C.box.glow:SetAlpha(math.min(0.15, (fx.glow or 0.35) * (C.pose().glow or 1) * (mood.bright or 1) * C.SOFT * 0.5))
 end
 
--- The vignette behind the hero (the Director, 17 Dec: "let's have a soft vignette behind our character to make it a
--- little more in focus"): one texture of ours (Media/CharVignette.tga, tools/make-char-art.mjs) over the painting,
--- under the model, tinted with the painting's air. Toward the corners the painting goes darker; behind the figure a
--- veil of its own air calms it. Not a dark dim there: the Director's troll, in dark purple robes, is darker than the
--- painting, and on their screenshot a dark dim took the figure against the painting round it from 3.13:1 to 1.85:1.
--- The veil (soft), measured with their troll over the page as drawn: Sen'jin 2.85:1 to 3.09:1, Stranglethorn 1.75:1 to
--- 1.84:1, the painting round the figure 7% calmer, the corners 8 to 12% darker. How much of it shows, soft by default;
--- C.setVignette switches in place, kept for the account.
-C.VIGNETTE = { soft = 0.55, medium = 0.78, strong = 1 }
-function C.vignette()
-  local k = C.settings().vignette
-  return C.VIGNETTE[k] and k or "soft"
+-- The hero's painting a step darker, so the figure sits in front of it (the Director, 17 Dec: "let's have a soft
+-- vignette behind our character to make it a little more in focus"; then, of a veil of air behind the figure, "i want
+-- to darken the bg not brighten it only behind the player", and of one darker toward its edges, "i don't like how this
+-- is lowering the contrast of the bg. i just want a multiply slightly darker bg"): one plain multiply over the
+-- painting, under the model: black at one even alpha, which scales every pixel of it alike, so it keeps all its own
+-- contrast. C.DARKEN: the painting's brightness, x0.9 by default (the 78% they picked of the edged one averaged x0.96,
+-- its edges x0.82; x0.9 the nearest step that reads as slightly darker); C.setDarken switches in place, kept for the
+-- account.
+C.DARKEN, C.DARKEN_DEFAULT = { 0.9, 0.8, 0.7, 0.6 }, 0.9
+function C.darken()
+  local f = tonumber(C.settings().darken)
+  for _, v in ipairs(C.DARKEN) do if v == f then return v end end
+  return C.DARKEN_DEFAULT
 end
-function C.setVignette(key)
-  C.settings().vignette = C.VIGNETTE[key] and key ~= "soft" and key or nil
-  if C.box then C.box.vignette:SetAlpha(C.VIGNETTE[C.vignette()]) end
+function C.setDarken(f)
+  f = tonumber(f)
+  local step
+  for _, v in ipairs(C.DARKEN) do if v == f then step = v end end
+  C.settings().darken = step ~= C.DARKEN_DEFAULT and step or nil
+  if C.box then C.box.darken:SetAlpha(1 - C.darken()) end
 end
 
 -- The painting, the haze at the feet and the fog on the model, for the backdrop kept; fade: the one shown before fades
@@ -1873,8 +1879,6 @@ function C.showBackdrop(fade)
   -- (Media/SOURCES.md); C.placeHero cuts it to the view's box
   box.art:SetTexture(file)
   setFade(box.haze, art.fog, 0.22, "up")
-  box.vignette:SetVertexColor(art.fog[1], art.fog[2], art.fog[3])
-  box.vignette:SetAlpha(C.VIGNETTE[C.vignette()])
   C.modelFog(art)
 end
 

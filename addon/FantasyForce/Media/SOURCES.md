@@ -47,9 +47,8 @@ the two item weights 17 December 2026.
 
 ## The character panel's textures (Char*.tga)
 
-`CharChevron`, `CharBadge`, `CharEmber`, `CharSnow`, `CharWisp`, `CharRunes` (its glyphs are our own, strokes on a
-grid from a seed, no real script's letters) and `CharVignette` (the hero's vignette, a radial gradient) are drawn by
-`tools/make-char-art.mjs`. The hero page also reuses the
+`CharChevron`, `CharBadge`, `CharEmber`, `CharSnow`, `CharWisp` and `CharRunes` (its glyphs are our own, strokes on a
+grid from a seed, no real script's letters) are drawn by `tools/make-char-art.mjs`. The hero page also reuses the
 Force Favors moment's glow, rays, ring and twinkle (`Favor*.tga`, above).
 
 The race paintings (512 x 512, 24-bit) are the real places of each race's home, painted in the game's own look:

@@ -1,5 +1,5 @@
 // Draws the character panel's textures (CharPanel.lua) into addon/FantasyForce/Media: the gear rows' chevron, the
-// stats' rank badge, and the hero page's ember, snowflake, wisp, rune ring and vignette (light drawn white, tinted in the game),
+// stats' rank badge, and the hero page's ember, snowflake, wisp and rune ring (light drawn white, tinted in the game),
 // as power-of-two 32-bit TGAs. With --stand-ins it also draws a stand-in for each race's painting (CharLand*.tga,
 // 512 x 512, 24-bit): simple layered landscapes, to be replaced by the painted ones under the same names (see
 // Media/SOURCES.md), so the addon needs only a /reload when they come. Drawn with tools/icon-kit.mjs.
@@ -93,20 +93,6 @@ const WISP = paint(128, 128, (nx, ny) => {
   const body = 1 - smooth(0.35 + n * 0.5, 0.95, r + (n - 0.5) * 0.35);
   return [1, 1, 1, clamp(body * (0.55 + 0.6 * n)) * (1 - smooth(0.85, 1, Math.max(Math.abs(x), Math.abs(y))))];
 }, 2);
-// the hero's vignette (the Director, 17 Dec: "let's have a soft vignette behind our character to make it a little more
-// in focus"), stretched over the hero's box between the painting and the model, tinted with the painting's air: toward
-// the corners it goes dark (black, the tint leaves it black); in the middle, behind the figure, a veil of the painting's
-// own air (white, tinted) calms its detail. One smooth step from the one to the other, no ring. Drawn at its strongest;
-// CharPanel's C.VIGNETTE sets how much of it shows. The middle a little above the box's (the body, not the feet).
-const VIGNETTE_AT = { haze: 0.26, dark: 0.65, from: 0.6, to: 1.4, y: 0.52 };
-const VIGNETTE = paint(256, 256, (nx, ny) => {
-  const v = VIGNETTE_AT;
-  const r = Math.hypot((nx - 0.5) / 0.5, (ny - v.y) / v.y);
-  const s = smooth(v.from, v.to, r);
-  const haze = v.haze * (1 - s), dark = v.dark * s, a = haze + dark;
-  const k = a > 0 ? haze / a : 0;
-  return [k, k, k, a];
-});
 // the rune ring: two thin circles with twelve glyphs of our own between them (strokes on a 3 x 3 grid, from a seed)
 const GLYPHS = (() => {
   const rand = rng(1601), pts = [];
@@ -373,7 +359,6 @@ const FILES = [
   ['CharSnow', SNOW, 32, 32, true],
   ['CharWisp', WISP, 128, 128, true],
   ['CharRunes', RUNES, 256, 256, true],
-  ['CharVignette', VIGNETTE, 256, 256],
 ];
 const PAINTINGS = Object.entries(LANDS).map(([race, px]) => [`CharLand${race}`, px, 512, 512]);
 

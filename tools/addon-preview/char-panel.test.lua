@@ -2091,23 +2091,27 @@ do
   H.slash("char")
 end
 
--- ------------------------------------------------------------ the vignette --
+-- ----------------------------------------------------- the darker backdrop --
 -- The Director, 17 Dec (build 12, the troll over Sen'jin's bright, busy village): "let's have a soft vignette behind our
--- character to make it a little more in focus". One texture of ours over the painting and under the model, never on
--- it: the painting's corners go darker, and behind the figure a veil of the painting's own air calms it. (A dark dim
--- there lost the figure: the troll's robes are darker than the painting. On the Director's screenshot a dark dim took
--- the figure against the painting round it from 3.13:1 to 1.85:1; the air's veil, soft, lifts it: Sen'jin 2.85:1 to
--- 3.09:1, Stranglethorn 1.75:1 to 1.84:1.) Soft by default;
--- medium and strong on a switch that changes it in place. The same over every backdrop, in each one's air, a swap
--- still touching nothing of the model; the 3D view's size in both views.
+-- character to make it a little more in focus"; of a veil of air behind the figure, "i want to darken the bg not
+-- brighten it only behind the player"; and, picking 78% of one darker toward its edges, "i don't like how this is
+-- lowering the contrast of the bg. i just want a multiply slightly darker bg". So one plain multiply: black at one even
+-- alpha over the painting (and the one fading out), under the model, never on it: no gradient, no tint, no blend but
+-- the plain one, so every pixel of the painting is scaled alike and keeps its own contrast. x0.9 by default (the 78%
+-- picked averaged x0.96 over the painting, its edges x0.82: x0.9 the nearest step that reads as slightly darker); x0.8,
+-- x0.7 and x0.6 on a switch that changes it in place, kept for the account. The same over every backdrop, a swap
+-- touching nothing of the model; the 3D view's size in both views. (live_prep2.py checks it on the painting as drawn:
+-- every region's brightness the factor of its own.)
 do
   local V = mk("Kettle Vignette", "MAGE")
   local VC = V.ns.char
   V.slash("char")
   run(0.3)
   local box = VC.box
-  local v = box.vignette
-  check(v and type(v._texture) == "string" and v._texture:find("CharVignette$"), "a vignette of ours on the hero's box")
+  local v = box.darken
+  check(v and v._kind == "Texture" and v._texture == "Interface\\Buttons\\WHITE8X8", "a plain layer on the hero's box")
+  check(v._vertex and v._vertex[1] == 0 and v._vertex[2] == 0 and v._vertex[3] == 0 and v._vertex[4] == 1
+    and not v._gradient and (v._blend == nil or v._blend == "BLEND"), "black, even, no gradient, the plain blend")
   -- over the painting, the one fading out, the grade and the haze; under the model, which is a frame over the box
   check(v:GetParent() == box and v._layer == "BACKGROUND", "the box's own texture, in its background")
   for _, t in ipairs({ box.art, box.artWas, box.grade, box.haze }) do
@@ -2124,23 +2128,24 @@ do
   check(same(v, box), "round the hero: the box's size")
   VC.setView("list")
   check(same(v, box), "the list: the box's size")
-  -- soft by default; medium and strong in place (nothing made again), kept for the account
-  check(VC.vignette() == "soft" and v:GetAlpha() == VC.VIGNETTE.soft, "soft by default: " .. v:GetAlpha())
-  check(VC.VIGNETTE.soft < VC.VIGNETTE.medium and VC.VIGNETTE.medium < VC.VIGNETTE.strong, "soft, medium, strong")
-  for _, k in ipairs({ "medium", "strong", "soft" }) do
-    VC.setVignette(k)
-    check(box.vignette == v and v:GetAlpha() == VC.VIGNETTE[k], k .. " in place: " .. v:GetAlpha())
-    check(V.db().charPanel.vignette == (k ~= "soft" and k or nil), "kept for the account: " .. k)
+  -- x0.9 by default (black at 0.1); x0.8, x0.7, x0.6 in place (nothing made again), kept for the account
+  local function near(a, b) return math.abs(a - b) < 1e-9 end
+  check(VC.darken() == 0.9 and near(v:GetAlpha(), 0.1), "x0.9 by default: black at " .. v:GetAlpha())
+  check(table.concat(VC.DARKEN, " ") == "0.9 0.8 0.7 0.6", "the steps: " .. table.concat(VC.DARKEN, " "))
+  for _, f in ipairs({ 0.8, 0.7, 0.6, 0.9 }) do
+    VC.setDarken(f)
+    check(box.darken == v and VC.darken() == f and near(v:GetAlpha(), 1 - f), "x" .. f .. " in place: " .. v:GetAlpha())
+    check(V.db().charPanel.darken == (f ~= 0.9 and f or nil), "kept for the account: " .. f)
   end
-  -- in the painting's air, and the same over the next backdrop (its air), the model untouched
-  local fog = VC.look().art.fog
-  check(v._vertex and v._vertex[1] == fog[1] and v._vertex[3] == fog[3], "tinted with the painting's air")
+  VC.setDarken(0.75)
+  check(VC.darken() == 0.9, "no step but its own")
+  -- the same over the next backdrop, untinted, the model untouched
   local n, alpha = #V.modelCalls, v:GetAlpha()
   FakeGame.click(V, VC.backdropButton)
   for _ = 1, 30 do FakeGame.update(V, 1 / 60) end
-  local fog2 = VC.look().art.fog
-  check(fog2 ~= fog and v._vertex[1] == fog2[1] and v._vertex[2] == fog2[2], "the next place's air")
-  check(box.vignette == v and v:GetAlpha() == alpha and v._texture:find("CharVignette$"), "the same vignette over it")
+  check(VC.look().art.key == "stranglethorn", "(the next place)")
+  check(box.darken == v and v:GetAlpha() == alpha and v._vertex[1] == 0 and v._vertex[2] == 0 and v._vertex[3] == 0,
+    "the same plain black over it")
   check(#modelCalls(V, n) == 0, "a backdrop switch: still no model call: " .. table.concat(modelCalls(V, n), ","))
   FakeGame.click(V, VC.backdropButton)
   V.slash("char")
