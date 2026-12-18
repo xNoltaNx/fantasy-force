@@ -527,29 +527,32 @@ function P.openLetter()
       f._strata, f._level = "MEDIUM", 5
       f:SetTitle(title)
       f:SetPortraitToAsset("Interface\\Icons\\INV_Letter_15")
+      -- the window's pieces on a frame of their own, drawn over the template's inset (as Send Mail's stand-in)
+      f.page = env.CreateFrame("Frame", nil, f)
+      f.page:SetAllPoints(f)
       return f
     end
     local function text(f, s, font, l, t, w)
-      local x = f:CreateFontString(nil, "OVERLAY", font)
+      local x = f.page:CreateFontString(nil, "OVERLAY", font)
       x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
       if w then x:SetWidth(w) x:SetJustifyH("LEFT") end
       x:SetText(s)
       return x
     end
     local function box(f, l, t, w, h, r, g, b, a)
-      local x = f:CreateTexture(nil, "ARTWORK")
+      local x = f.page:CreateTexture(nil, "ARTWORK")
       x:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
       x:SetSize(w, h)
       x:SetColorTexture(r, g, b, a)
       return x
     end
     local function itemButton(f, l, t)
-      local b = env.CreateFrame("Button", nil, f, "ItemButtonTemplate")
+      local b = env.CreateFrame("Button", nil, f.page, "ItemButtonTemplate")
       b:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
       return b
     end
     local function button(f, label, right)
-      local b = env.CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      local b = env.CreateFrame("Button", nil, f.page, "UIPanelButtonTemplate")
       b:SetSize(80, 22)
       b:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6 - right, 4)
       b.Text:SetText(label)
