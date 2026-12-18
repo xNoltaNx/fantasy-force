@@ -881,13 +881,32 @@ local function bagIds()
   return ids
 end
 
-local function bankIds()
+-- The bank's own containers: its tabs where the bank has them (C_Bank, as Forever's does: there -1 is the keyring),
+-- else the classic bank and its bags.
+local function bankTabIds()
+  if type(C_Bank) == "table" and C_Bank.FetchPurchasedBankTabIDs and type(Enum) == "table" and type(Enum.BankType) == "table" then
+    local ids = {}
+    for _, b in ipairs(try(C_Bank.FetchPurchasedBankTabIDs, Enum.BankType.Character) or {}) do
+      if tonumber(b) then ids[#ids + 1] = tonumber(b) end
+    end
+    return ids
+  end
   local first = num(NUM_BAG_SLOTS, 4) + 1
   local last = first + num(NUM_BANKBAGSLOTS, 7) - 1
   local ids = { -1 }
   for b = first, last do ids[#ids + 1] = b end
-  -- the reagent bank, on clients that have one
-  if type(REAGENTBANK_CONTAINER) == "number" then ids[#ids + 1] = REAGENTBANK_CONTAINER end
+  return ids
+end
+
+-- the reagent bank, on clients that have one
+local function reagentIds()
+  if type(REAGENTBANK_CONTAINER) == "number" then return { REAGENTBANK_CONTAINER } end
+  return {}
+end
+
+local function bankIds()
+  local ids = bankTabIds()
+  for _, b in ipairs(reagentIds()) do ids[#ids + 1] = b end
   return ids
 end
 
@@ -6231,6 +6250,7 @@ local COMMANDS = {
   { "/ff main", "Make this character your main" },
   { "/ff tags off | on", "Mains in guild chat" },
   { "/ff bankalt", "This character is the bank alt, or not (officers; it asks first)" },
+  { "/ff sort", "The bank alt's bags, and bank while it's open, into the guild bank's order" },
   { "/ff loot rare | epic", "Raid loot to record" },
   { "/ff minimap off | on", "Minimap button" },
   { "/ff scale", "The window back to its usual size (the corner grip scales it)" },
@@ -9992,6 +10012,9 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif msg == "bankalt" then
       local line = ui.askBankAlt(nil, true)
       if line then print_(line) end
+    elseif msg == "sort" and ns.bankSort then
+      local line = ns.bankSort.command() -- BankSort.lua: the bank alt's bags (and bank, while it's open) into the order
+      if line then print_(line) end
     elseif msg == "scale" then
       if panel.frame then ui.setWindowScale(panel.frame, "Window", 1) end
       print_("the window is back to its usual size.")
@@ -10030,5 +10053,6 @@ if type(ns) == "table" then
     enqueue = enqueue, rand = rand, share = share, craftsIndex = craftsIndex, bankData = bankData, isBankAlt = isBankAlt,
     REQUEST_EVERY = REQUEST_EVERY, kosView = kosView, guildView = guildView, unqueue = unqueue,
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
+    bagIds = bagIds, bankTabIds = bankTabIds, reagentIds = reagentIds, -- the bags' and bank's containers (BankSort.lua)
     refresh = function(what) if refreshWindows then refreshWindows(what) end end }
 end

@@ -443,3 +443,202 @@ function BS.plan(area, contents, limit)
   end
   return result()
 end
+
+-- ----------------------------------------------------------------- the Sort --
+-- The bank alt's own bags, and their bank (and reagent bank) while it's open, each area on its own, bank first: one
+-- move at a time (C_Container.PickupContainerItem, then again where it goes), each waiting until the last one's slots
+-- unlock (ITEM_LOCK_CHANGED, BAG_UPDATE_DELAYED, or a look every POLL seconds), planned again from what's really
+-- there before each. Never in combat or with something on the cursor; it stops cleanly (nothing of its own left on
+-- the cursor) when combat starts, the player picks something up, the bank closes, or a move doesn't take.
+BS.POLL, BS.WAITS = 0.2, 50 -- a look every 0.2 s; a slot still locked after 50 looks (10 s): the move didn't take
+BS.atBank = false
+
+local function container() return type(C_Container) == "table" and C_Container or {} end
+
+-- An area's containers: { bag, size, family }.
+function BS.area(ids)
+  local C, out = container(), {}
+  for _, bag in ipairs(ids or {}) do
+    local size = num(try(C.GetContainerNumSlots or GetContainerNumSlots, bag), 0)
+    if size > 0 then
+      local _, family = try(C.GetContainerNumFreeSlots or GetContainerNumFreeSlots, bag)
+      out[#out + 1] = { bag = bag, size = size, family = num(family, 0) }
+    end
+  end
+  return out
+end
+
+-- What an area holds now, as the planner takes it, and whether any of its slots is locked (a move under way).
+function BS.read(area)
+  local C, contents, locked = container(), {}, false
+  for _, c in ipairs(area) do
+    local list = {}
+    contents[c.bag] = list
+    for slot = 1, c.size do
+      local a, b, l, q, _, _, link = try(C.GetContainerItemInfo or GetContainerItemInfo, c.bag, slot)
+      local id, count, name
+      if type(a) == "table" then
+        id, count, l, q, name, link = tonumber(a.itemID), a.stackCount, a.isLocked, a.quality, a.itemName, a.hyperlink
+      elseif a ~= nil then
+        count = b -- older clients: icon, count, locked, quality, readable, lootable, link
+      end
+      if a ~= nil and not id then id = tonumber(str(link):match("item:(%d+)")) end
+      if id then
+        list[slot] = { id = id, count = num(count, 1), quality = tonumber(q), name = name }
+        if l then locked = true end
+      else
+        list[slot] = false
+      end
+    end
+  end
+  return contents, locked
+end
+
+-- The areas a sort covers now: the bank and reagent bank while the bank is open, then the bags.
+function BS.areas()
+  local list = {}
+  if BS.atBank then
+    list[#list + 1] = { name = "bank", ids = x.bankTabIds(), bank = true }
+    local r = x.reagentIds()
+    if #r > 0 then list[#list + 1] = { name = "reagents", ids = r, bank = true } end
+  end
+  list[#list + 1] = { name = "bags", ids = x.bagIds() }
+  return list
+end
+
+local function cursorBusy() return try(GetCursorInfo) ~= nil or try(CursorHasItem) == true end
+local function inCombat() return try(InCombatLockdown) == true end
+
+-- The line it shows (beside the bags and bank, and on the Bank tab): "Sorting: 12 of 46", then "Sorted: 46 moves".
+BS.line, BS.lineAt, BS.listeners = nil, 0, {}
+function BS.status() return BS.line end
+function BS.onStatus(fn) BS.listeners[#BS.listeners + 1] = fn end
+local function say(text)
+  BS.line, BS.lineAt = text, time()
+  for _, fn in ipairs(BS.listeners) do pcall(fn, text) end
+end
+
+-- The next look: the newest asked for wins, so two never run at once.
+local ticket = 0
+function BS.schedule(sec)
+  ticket = ticket + 1
+  local mine = ticket
+  ns.after(sec or 0, function() if mine == ticket then BS.step() end end)
+end
+
+local function finish(text)
+  local run = BS.run
+  BS.run = nil
+  ticket = ticket + 1
+  say(text)
+  if run and run.how == "slash" then ns.print(text) end
+end
+
+function BS.stop(why) if BS.run then finish(why) end end
+
+-- Whether this character may sort, and why not: { ok, why }.
+function BS.canSort()
+  if not x.isBankAlt() then return false, "Only the bank alt sorts." end
+  if BS.run then return false, "Already sorting." end
+  if inCombat() then return false, "Not in combat." end
+  if cursorBusy() then return false, "Put down what you're holding first." end
+  return true
+end
+
+-- Starts a sort (how: "slash", "button" or "open"): true, or false and why not.
+function BS.start(how)
+  local ok, why = BS.canSort()
+  if not ok then return false, why end
+  local run = { areas = {}, i = 1, done = 0, total = 0, waits = 0, how = how }
+  for _, a in ipairs(BS.areas()) do
+    local area = BS.area(a.ids)
+    if #area > 0 then
+      run.total = run.total + #BS.plan(area, (BS.read(area)))
+      run.areas[#run.areas + 1] = a
+    end
+  end
+  BS.run = run
+  if run.total == 0 then
+    finish("Already in order")
+    return true
+  end
+  say("Sorting: 0 of " .. run.total)
+  BS.schedule(0)
+  return true
+end
+
+-- One step: wait while a move is under way, else make the next one (or move on to the next area, or finish).
+function BS.step()
+  local run = BS.run
+  if not run then return end
+  if inCombat() then return BS.stop("Stopped: combat.") end
+  if cursorBusy() then return BS.stop("Stopped: you picked something up.") end
+  local a = run.areas[run.i]
+  if not a then
+    return finish(run.done == 0 and "Already in order" or ("Sorted: " .. run.done .. (run.done == 1 and " move" or " moves")))
+  end
+  if a.bank and not BS.atBank then return BS.stop("Stopped: the bank closed.") end
+  local area = BS.area(a.ids)
+  local contents, locked = BS.read(area)
+  if locked then
+    run.waits = run.waits + 1
+    if run.waits > BS.WAITS then return BS.stop("Stopped: a move didn't work.") end
+    return BS.schedule(BS.POLL)
+  end
+  run.waits = 0
+  local m = BS.plan(area, contents, 1)[1]
+  if not m then
+    run.i, run.last = run.i + 1, nil
+    return BS.step()
+  end
+  local last = run.last
+  if last and last.from.bag == m.from.bag and last.from.slot == m.from.slot and last.to.bag == m.to.bag
+    and last.to.slot == m.to.slot then
+    return BS.stop("Stopped: a move didn't work.") -- the same move again: the last one didn't take
+  end
+  run.last = m
+  local C = container()
+  local pickup = C.PickupContainerItem or PickupContainerItem
+  try(pickup, m.from.bag, m.from.slot)
+  if cursorBusy() then
+    try(pickup, m.to.bag, m.to.slot)
+    if cursorBusy() then
+      try(ClearCursor) -- the drop wasn't taken: back where it was
+      return BS.stop("Stopped: a move didn't work.")
+    end
+    run.done = run.done + 1
+    if run.done > run.total then run.total = run.done end
+    say("Sorting: " .. run.done .. " of " .. run.total)
+  end
+  BS.schedule(BS.POLL)
+end
+
+-- /ff sort: a line to print when it can't start (its result is printed when it's done).
+function BS.command()
+  local ok, why = BS.start("slash")
+  if not ok then return why end
+  return nil
+end
+
+-- ------------------------------------------------------------------ events --
+local frame = CreateFrame and CreateFrame("Frame") or nil
+if frame then
+  for _, ev in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_DELAYED",
+    "PLAYER_REGEN_DISABLED" }) do
+    pcall(frame.RegisterEvent, frame, ev)
+  end
+  frame:SetScript("OnEvent", function(_, event)
+    pcall(function()
+      if event == "BANKFRAME_OPENED" then
+        BS.atBank = true
+      elseif event == "BANKFRAME_CLOSED" then
+        BS.atBank = false
+        if BS.run then BS.step() end
+      elseif event == "PLAYER_REGEN_DISABLED" then
+        BS.stop("Stopped: combat.")
+      elseif BS.run then
+        BS.schedule(0) -- a slot unlocked, or the bags settled: look again now
+      end
+    end)
+  end)
+end

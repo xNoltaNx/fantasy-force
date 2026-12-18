@@ -857,14 +857,52 @@ function FakeGame.newClient(o)
   end
   env.GetProfessionInfo = function(i) local p = o.profs and o.profs[i] if p then return p.name, 0, p.skill, p.max end end
   env.GetMoney = function() return o.money or 5000000 end
+  -- The bags and the bank's tabs: opts.bags[bag] = { { id, count } or false } (a slot each; opts.bagSizes[bag] for
+  -- more slots than listed), opts.bankBags = the bank's tabs (bag ids, as C_Bank.FetchPurchasedBankTabIDs gives
+  -- them; reached only while the bank is open: client.openBank() / closeBank()), opts.bagFamilies[bag] = what a
+  -- special bag holds (32 herbs, 64 enchanting ...). A move (a pickup, then a drop: moved, swapped or stacked as the
+  -- game does) locks both slots until the server answers, opts.lockDelay later (0.3 s): ITEM_LOCK_CHANGED for each,
+  -- BAG_UPDATE and BAG_UPDATE_DELAYED. client.moveFails: the server says no (both go back). What breaks the game's
+  -- rules is counted: client.lockViolations (a pickup or drop on a locked slot), client.misfits (an item into a bag
+  -- it doesn't fit), client.maxInFlight (the most moves waiting on the server at once), client.uiErrors (its red
+  -- lines).
+  local function bankSet()
+    local s = {}
+    for _, b in ipairs(o.bankBags or {}) do s[b] = true end
+    return s
+  end
+  local function slots(bag)
+    local b = o.bags and o.bags[bag]
+    if not b then return 0 end
+    return math.max(#b, o.bagSizes and o.bagSizes[bag] or 0)
+  end
   env.C_Container = {
-    GetContainerNumSlots = function(bag) local b = o.bags and o.bags[bag] return b and #b or 0 end,
+    GetContainerNumSlots = slots,
     GetContainerItemInfo = function(bag, slot)
       local s = o.bags and o.bags[bag] and o.bags[bag][slot]
       if not s then return nil end
-      return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id }
+      local it = item(s.id)
+      return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id,
+        quality = it and it.quality, itemName = it and it.name, iconFileID = it and it.icon or 134400,
+        isLocked = client.locks and client.locks[bag .. ":" .. slot] and true or false }
+    end,
+    -- free slots, and what the bag holds (0 a plain bag)
+    GetContainerNumFreeSlots = function(bag)
+      local n = 0
+      for i = 1, slots(bag) do if not (o.bags[bag][i]) then n = n + 1 end end
+      return n, o.bagFamilies and o.bagFamilies[bag] or 0
     end,
   }
+  env.Enum = env.Enum or {}
+  env.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
+  env.C_Bank = { FetchPurchasedBankTabIDs = function(kind)
+    if kind ~= env.Enum.BankType.Character then return {} end
+    local out = {}
+    for i, b in ipairs(o.bankBags or {}) do out[i] = b end
+    return out
+  end }
+  client.locks, client.uiErrors, client.lockViolations, client.misfits, client.maxInFlight = {}, {}, 0, 0, 0
+  client.bankOpen = false
   env.C_ChatInfo = {
     RegisterAddonMessagePrefix = function() return true end,
     SendAddonMessage = function(prefix, msg, chan)
@@ -882,8 +920,11 @@ function FakeGame.newClient(o)
   local function itemCount(id, includeBank)
     id = tonumber(id) or tonumber(tostring(id):match("item:(%d+)"))
     local n = 0
-    for _, bag in pairs(o.bags or {}) do
-      for _, s in pairs(bag) do if s and s.id == id then n = n + s.count end end
+    local bank = bankSet()
+    for b, bag in pairs(o.bags or {}) do
+      if includeBank or not bank[b] then
+        for _, s in pairs(bag) do if s and s.id == id then n = n + s.count end end
+      end
     end
     if includeBank then
       for _, s in ipairs(o.bank or {}) do if s and s.id == id then n = n + s.count end end
@@ -984,7 +1025,7 @@ function FakeGame.newClient(o)
   -- chat filters, unit tooltips, the chat box and the mail window
   client.filters = {}
   env.ChatFrame_AddMessageEventFilter = function(ev, fn) client.filters[ev] = fn end
-  env.Enum = { TooltipDataType = { Item = 0, Unit = 2 } }
+  env.Enum.TooltipDataType = { Item = 0, Unit = 2 }
   env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
     if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
   end }
@@ -1028,15 +1069,93 @@ function FakeGame.newClient(o)
   env.MailFrameTab_OnClick = function(_, tab) client.mail.tab = tab end
   local function slotOf(bag, slot) return o.bags and o.bags[bag] and o.bags[bag][slot] or nil end
   env.C_Container.GetContainerItemID = function(bag, slot) local s = slotOf(bag, slot) return s and s.id or nil end
+  local function uiError(text) client.uiErrors[#client.uiErrors + 1] = text end
+  local function fitsBag(id, bag)
+    local family = o.bagFamilies and o.bagFamilies[bag] or 0
+    if family == 0 then return true end
+    local it = item(id)
+    if not it or it.classID == 1 then return false end
+    return ((it.family or 0) & family) ~= 0
+  end
+  local function inFlight()
+    local n = 0
+    for _ in pairs(client.locks) do n = n + 1 end
+    return n / 2
+  end
+  -- the server's answer to a move: both slots unlock, and the bags say they changed
+  local function settle(a, b)
+    o.after(o.lockDelay or 0.3, function()
+      client.locks[a.bag .. ":" .. a.slot], client.locks[b.bag .. ":" .. b.slot] = nil, nil
+      client.fire("ITEM_LOCK_CHANGED", a.bag, a.slot)
+      client.fire("ITEM_LOCK_CHANGED", b.bag, b.slot)
+      if client.drawBags then client.drawBags() end
+      if client.drawBank then client.drawBank() end
+      client.fire("BAG_UPDATE", a.bag)
+      if b.bag ~= a.bag then client.fire("BAG_UPDATE", b.bag) end
+      if bankSet()[a.bag] or bankSet()[b.bag] then client.fire("PLAYERBANKSLOTS_CHANGED", 0) end
+      client.fire("BAG_UPDATE_DELAYED")
+    end)
+  end
   env.C_Container.PickupContainerItem = function(bag, slot)
-    local s = slotOf(bag, slot)
-    client.cursor = s and { bag = bag, slot = slot, id = s.id, count = s.count } or nil
+    local key = bag .. ":" .. slot
+    if bankSet()[bag] and not client.bankOpen then return uiError("You must be at a bank.") end
+    if client.locks[key] then
+      client.lockViolations = client.lockViolations + 1
+      return uiError("That item is busy.")
+    end
+    local s, c = slotOf(bag, slot), client.cursor
+    if not c then
+      client.cursor = s and { bag = bag, slot = slot, id = s.id, count = s.count } or nil
+      return
+    end
+    -- something on the cursor: put it down here
+    if c.bag == bag and c.slot == slot then client.cursor = nil return end
+    if slot > slots(bag) then return end
+    if not fitsBag(c.id, bag) or (s and s.id ~= c.id and not fitsBag(s.id, c.bag)) then
+      client.misfits = client.misfits + 1
+      return uiError("That item doesn't go in that container.")
+    end
+    local from = slotOf(c.bag, c.slot)
+    client.cursor = nil
+    local a, b = { bag = c.bag, slot = c.slot }, { bag = bag, slot = slot }
+    client.locks[c.bag .. ":" .. c.slot], client.locks[key] = true, true
+    client.maxInFlight = math.max(client.maxInFlight, inFlight())
+    client.moves = (client.moves or 0) + 1
+    if client.moveFails or not from then return settle(a, b) end
+    local max = (env.C_Item.GetItemMaxStackSizeByID(c.id)) or 20
+    if s and s.id == c.id and s.count < max then
+      -- onto the same item: as many as fit; the rest stays where it was
+      local n = math.min(max - s.count, c.count)
+      s.count = s.count + n
+      from.count = from.count - n
+      if from.count <= 0 then o.bags[c.bag][c.slot] = false end
+    elseif c.count < from.count then
+      -- part of a stack (a split) onto an empty slot
+      if s then return uiError("Couldn't split those items.") end
+      o.bags[bag][slot] = { id = c.id, count = c.count }
+      from.count = from.count - c.count
+    else
+      o.bags[c.bag][c.slot], o.bags[bag][slot] = s or false, from
+    end
+    settle(a, b)
   end
   env.C_Container.SplitContainerItem = function(bag, slot, n)
     local s = slotOf(bag, slot)
     client.cursor = s and n < s.count and { bag = bag, slot = slot, id = s.id, count = n } or nil
   end
   env.ClearCursor = function() client.cursor = nil end
+  -- the bank: its window (the game's BankFrame, drawn from opts.bankBags' first tab) and its events
+  client.openBank = function()
+    client.bankOpen = true
+    if client.drawBank then client.drawBank() end
+    if env.BankFrame then env.BankFrame:Show() end
+    client.fire("BANKFRAME_OPENED")
+  end
+  client.closeBank = function()
+    client.bankOpen = false
+    if env.BankFrame then env.BankFrame:Hide() end
+    client.fire("BANKFRAME_CLOSED")
+  end
   env.ClickSendMailItemButton = function(i, clear)
     if clear then client.mail.attach[i] = nil return end
     if client.cursor and not client.mail.attach[i] then client.mail.attach[i], client.cursor = client.cursor, nil end

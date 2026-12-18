@@ -300,3 +300,70 @@ moves, final = BS.plan(A4, { [0] = { s(22251, 1), false, false }, [1] = { false 
 check(lay(final, A4) == "0: Cenarion Herb Bag 1, -, - | 1: -", "a herb bag never goes in a herb bag: " .. lay(final, A4))
 
 print("bank-sort: the planner ok")
+
+-- ------------------------------------------------------------------ the Sort --
+-- The bank alt's Sort moves their real bags and bank into the order, one move at a time: each pickup and drop waits for
+-- the last move's slots to unlock (the server's answer). Orla's backpack (8 slots) and herb bag (4), and her bank's
+-- first tab (bag 6, 12 slots), all in a mess.
+local function messy()
+  O.opts.bags = {
+    [0] = { s(14047, 7), s(13446, 20), false, s(2447, 14), s(12640, 1), s(14047, 20), s(3300, 1), s(14047, 5) },
+    [1] = { false, s(13463, 20), false, false },
+    [6] = { s(15417, 9), false, s(12359, 20), s(13510, 2), false, s(12784, 1), s(7068, 12), s(14344, 3), false,
+      s(13452, 5), s(10620, 18), false },
+  }
+end
+O.opts.bagFamilies = { [1] = 32 }
+O.opts.bankBags = { 6 }
+local BAGS = { plain(0, 8), { bag = 1, size = 4, family = 32 } }
+local BANK = { plain(6, 12) }
+local SORTED_BAGS = "0: Runecloth 20, Runecloth 12, Major Healing Potion 20, Lionheart Helm 1, Rabbit's Foot 1, -, -, - | "
+  .. "1: Dreamfoil 20, Peacebloom 14, -, -"
+local SORTED_BANK = "6: Thorium Bar 20, Thorium Ore 18, Devilsaur Leather 9, Large Brilliant Shard 3, Elemental Fire 12, "
+  .. "Flask of the Titans 2, Elixir of the Mongoose 5, Arcanite Reaper 1, -, -, -, -"
+local function said(c, text, from)
+  for i = (from or 0) + 1, #c.chat do
+    if tostring(c.chat[i]):find(text, 1, true) then return true end
+  end
+  return false
+end
+local function copyBags()
+  local out = {}
+  for bag, list in pairs(O.opts.bags) do
+    out[bag] = {}
+    for i, st in pairs(list) do out[bag][i] = st and { id = st.id, count = st.count } or false end
+  end
+  return out
+end
+
+messy()
+O.openBank()
+run(1)
+local planned = #BS.plan(BAGS, copyBags()) + #BS.plan(BANK, copyBags())
+O.moves = 0
+local seen = #O.chat
+local began = now
+O.db().bank = nil
+O.slash("sort")
+run(0.35)
+check(tostring(BS.status()):match("^Sorting: %d+ of " .. planned .. "$"), "a progress line while it works: " .. tostring(BS.status()))
+run(60)
+check(lay(O.opts.bags, BANK) == SORTED_BANK, "the bank is in order: " .. lay(O.opts.bags, BANK))
+check(lay(O.opts.bags, BAGS) == SORTED_BAGS, "the bags are in order: " .. lay(O.opts.bags, BAGS))
+check(O.moves == planned, "in the planned moves: " .. O.moves .. " of " .. planned)
+check(O.maxInFlight == 1 and O.lockViolations == 0, "one move at a time, each waiting for its slots to unlock: "
+  .. O.maxInFlight .. " at once, " .. O.lockViolations .. " on a locked slot")
+check(O.misfits == 0 and O.cursor == nil, "nothing put where it doesn't fit, nothing left on the cursor")
+check(BS.status() == "Sorted: " .. planned .. " moves", "then the result in a few words: " .. tostring(BS.status()))
+check(said(O, "Sorted: " .. planned .. " moves", seen), "/ff sort says it in chat too")
+-- the bank alt's record is taken (and shared) as after any change
+local shared = O.db().bank
+check(shared and shared.source == "alt" and shared.updated > began and #shared.tabs == 2,
+  "the bank alt's record is taken again after it: " .. FakeGame.serialize(shared and shared.updated))
+-- sorted already: nothing moves
+O.moves = 0
+O.slash("sort")
+run(30)
+check(O.moves == 0 and BS.status() == "Already in order", "sorted already: " .. tostring(BS.status()))
+
+print("bank-sort: the Sort ok")
