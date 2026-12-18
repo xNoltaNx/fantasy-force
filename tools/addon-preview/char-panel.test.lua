@@ -514,6 +514,9 @@ do
   check(A.tooltip._shown and A.tooltip._owner == wrist and plain(A.tooltip._text):find("Magister's Bindings", 1, true),
     "hovering an item shows its game tooltip")
   wrist._scripts.OnLeave(wrist)
+  -- (integration: this build has the guild's crafts and mat tracker, so their ns.ff.requestFrom and trackMats are
+  -- taken away first; the checks below start without them, as on the char-panel branch, and put stand-ins in)
+  A.ns.ff.requestFrom, A.ns.ff.trackMats, A.ns.ff.isMatsTracked, A.ns.ff.untrackMats = nil, nil, nil, nil
   -- the chevron's tip: the best for a mage's bracers, what each gives, where it comes from, who can make it
   wrist.chevron._scripts.OnEnter(wrist.chevron)
   local tip = C.tipView

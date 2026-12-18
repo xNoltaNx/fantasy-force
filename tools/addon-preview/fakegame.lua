@@ -289,10 +289,13 @@ function FakeGame.newClient(o)
   end
   function Frame.SetFontObject(f, fo) f._font = fontName(fo) or f._font end
   function Frame.GetFontObject(f) return env[f._font or ""] end
-  -- a font file at a size: drawn in the game's font at that size (the font named "@<size>")
-  function Frame.SetFont(f, file, size)
+  -- a font file at a size: drawn in the game's font at that size (the font named "@<size>"), its file, size and
+  -- flags kept (a line of text's own font rather than a font object's). (Integration: rp-lines' and char-panel's,
+  -- one stub.)
+  function Frame.SetFont(f, file, size, flags)
     if not tonumber(size) then return false end
-    f._fontFile, f._font = file, "@" .. math.floor(tonumber(size) + 0.5)
+    f._fontFile, f._fontSize, f._fontFlags = file, size, flags
+    f._font = "@" .. math.floor(tonumber(size) + 0.5)
     return true
   end
   function Frame.SetTextColor(f, r, g, b, a) f._color = { r, g, b, a or 1 } end
@@ -354,13 +357,19 @@ function FakeGame.newClient(o)
     fs._font = fontName(inherits) or "GameFontNormal"
     return fs
   end
-  -- an atlas (a named piece of one of the game's texture sheets, FakeGame.ATLASES): its name is kept, and with
-  -- useSize the texture takes the piece's size, as the game's SetAtlas does
+  -- an atlas (a named piece of one of the game's texture sheets): its name is kept, and with useSize the texture
+  -- takes the piece's size, as the game's SetAtlas does: FakeGame.ATLASES' own size, else 64 x 64 if it has none
+  -- yet (any other name is one of the game's too, as the character panel's side tabs are). opts.noAtlases =
+  -- { [name] = true }: a client without that one (nothing set); opts.noAtlas: a client without atlases (an error).
+  -- (Integration: guild-crafts' and char-panel's atlas stubs, one stub; C_Texture.GetAtlasInfo below answers alike.)
   function Frame.SetAtlas(f, name, useSize)
+    if o.noAtlas then error("SetAtlas: no atlases in this client", 2) end
+    if type(name) ~= "string" or name == "" or (o.noAtlases and o.noAtlases[name]) then return end
     local a = FakeGame.ATLASES[name]
-    if not a or (o.noAtlases and o.noAtlases[name]) then return end
     f._atlas, f._texture, f._colorTex = name, nil, nil
-    if useSize then f._w, f._h = a[1], a[2] end
+    if useSize then
+      if a then f._w, f._h = a[1], a[2] elseif not f._w then f._w, f._h = 64, 64 end
+    end
   end
   function Frame.GetAtlas(f) return f._atlas end
   -- a mask over a texture (the game's round portrait mask makes an icon round)
@@ -384,15 +393,7 @@ function FakeGame.newClient(o)
   function Frame.SetGradient(f, orientation, from, to)
     f._gradient, f._vertex = { orientation, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a }, nil
   end
-  -- a texture shown through another's alpha (a round icon through the game's round mask)
-  function Frame.SetMask(f, path) f._mask = path end
-  -- a named piece of one of the game's texture sheets (C_Texture.GetAtlasInfo says which exist)
-  function Frame.SetAtlas(f, name, useSize)
-    if client.opts.noAtlas then error("SetAtlas: no atlases in this client", 2) end
-    f._atlas, f._texture, f._colorTex = name, nil, nil
-    if useSize and not f._w then f._w, f._h = 64, 64 end
-  end
-  function Frame.GetAtlas(f) return f._atlas end
+  -- (SetMask, SetAtlas and GetAtlas: one each, above.)
   -- (one SetDesaturated, pie-sets' with its SetDesaturation amount; char-panel's set only the flag)
   function Frame.SetDesaturated(f, on) f._desaturated, f._desaturation = on and true or false, nil end
   -- how grey, 0..1 (the modern client's, eased; Forever's own transmog frame uses it)
@@ -669,14 +670,7 @@ function FakeGame.newClient(o)
     if kind == "spell" then return f:SetSpellByID(tonumber(id)) end
     error("unknown link " .. tostring(link))
   end
-  -- an item in the bags (the game's SetBagItem): kept as _bagItem = { bag, slot }
-  function Frame.SetBagItem(f, bag, slot)
-    local s = o.bags and o.bags[bag] and o.bags[bag][slot]
-    if not s then return false end
-    f:SetItemByID(s.id)
-    f._bagItem, f._compared = { bag, slot }, nil
-    return true
-  end
+  -- (an item in the bags, the game's SetBagItem: one, with the bank's slots, below; integration)
   -- the item worn in a slot, as its link says it (enchant and all)
   function Frame.SetInventoryItem(f, unit, slot)
     local link = unit == "player" and client.wornLink and client.wornLink(slot)
@@ -706,8 +700,7 @@ function FakeGame.newClient(o)
   function Frame.SetSheathed(f, s) f._sheathed = s end
   function Frame.SetLight(f, on, ...) f._light = { on = on, ... } end
   function Frame.SetFogColor(f, r, g, b) f._fog = { r, g, b } end
-  -- a line of text's own font (SetFont) rather than a font object's
-  function Frame.SetFont(f, path, size, flags) f._fontFile, f._fontSize, f._fontFlags = path, size, flags return true end
+  -- (a line of text's own font: Frame.SetFont, one, above)
   function Frame.SetSpellByID(f, id)
     local s = spell(id)
     if not s then error("unknown spell " .. tostring(id)) end
@@ -1106,10 +1099,13 @@ function FakeGame.newClient(o)
   -- sounds are only counted, never played (client.sounds = { soundKitID, ... })
   -- (the recipe toast's id here is the pretend game's own; the addon asks for it by name)
   env.SOUNDKIT = { IG_QUEST_LIST_OPEN = 875, IG_QUEST_LIST_COMPLETE = 878, UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST = 73919 }
+  -- which atlases exist, as Frame.SetAtlas takes them: FakeGame.ATLASES' own size, else 64 x 64; none without
+  -- (opts.noAtlases, opts.noAtlas). (Integration: guild-crafts' and char-panel's, one stub.)
   env.C_Texture = { GetAtlasInfo = function(name)
-    local a = FakeGame.ATLASES[name]
-    if not a or (o.noAtlases and o.noAtlases[name]) then return nil end
-    return { width = a[1], height = a[2] }
+    if o.noAtlas or type(name) ~= "string" or name == "" or (o.noAtlases and o.noAtlases[name]) then return nil end
+    local a = FakeGame.ATLASES[name] or { 64, 64 }
+    return { width = a[1], height = a[2], file = "atlas:" .. name, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0,
+      bottomTexCoord = 1 }
   end }
   client.sounds = {}
   env.PlaySound = function(kit) client.sounds[#client.sounds + 1] = kit return true end
@@ -1321,7 +1317,7 @@ function FakeGame.newClient(o)
   end
   env.UnitIsPlayer = function(unit) return not (unit == "target" and client.targetNpc) end
   -- client.targetHostile: the target is an enemy; client.targetDead: it's dead
-  env.UnitExists = function(unit) return unit == "player" or (unit == "target" and client.targetName ~= nil) end
+  -- (UnitExists: one, with the pet's, below)
   env.UnitCanAttack = function(_, unit) return unit == "target" and client.targetName ~= nil and client.targetHostile and true or false end
   -- spells known: opts.known = { [name] = true } (client.spells; change it and fire SPELLS_CHANGED); without it, every
   -- spell is known. client.casts: every spell cast, { spell, unit }. (opts.spells is the spells by id, above.)
@@ -1747,8 +1743,8 @@ function FakeGame.newClient(o)
     return true
   end
   env.IsShiftKeyDown = function() return client.shift end
-  env.IsAltKeyDown = function() return client.alt end
-  env.IsControlKeyDown = function() return client.ctrl end
+  env.IsAltKeyDown = function() return client.alt and true or false end
+  env.IsControlKeyDown = function() return client.ctrl and true or false end
   if o.tradeskill then
     local ts = o.tradeskill
     env.GetTradeSkillLine = function() return ts.prof end
@@ -1985,12 +1981,14 @@ function FakeGame.newClient(o)
     local s = slotOf(bag, slot)
     return s and itemLink(s.id) or nil
   end
-  -- the tooltip for a bag or bank slot (GameTooltip:SetBagItem): the item's, and which slot (tooltip._bagSlot)
+  -- the tooltip for a bag or bank slot (GameTooltip:SetBagItem): the item's, and which slot (tooltip._bagSlot, and
+  -- _bagItem = { bag, slot }, its comparison not shown yet). (Integration: bank-sort's and char-panel's, one stub.)
   function Frame.SetBagItem(f, bag, slot)
     local s = slotOf(bag, slot)
     if not s then return false end
     f:SetItemByID(s.id)
     f._bagSlot = bag .. ":" .. slot
+    f._bagItem, f._compared = { bag, slot }, nil
     return true
   end
   env.ClearCursor = function() client.cursor = nil end
@@ -2079,11 +2077,9 @@ function FakeGame.newClient(o)
   -- takes items out). The mouse: client.mouseFocus is what's under it (GetMouseFoci), client.alt the Alt key, and
   -- client.altClick(f) is an Alt-left-click on f as the game sends it: GLOBAL_MOUSE_DOWN, the button's own click
   -- (with Alt held the game's bag button does nothing for it), GLOBAL_MOUSE_UP. client.cursor is what's on the cursor.
-  env.IsAltKeyDown = function() return client.alt and true or false end
-  env.IsControlKeyDown = function() return client.ctrl and true or false end
+  -- (IsAltKeyDown and IsControlKeyDown: one each, with the shift key's; GetCursorInfo and CursorHasItem: the
+  -- gear cursor's, below; integration)
   env.GetMouseFoci = function() return { client.mouseFocus } end
-  env.GetCursorInfo = function() if client.cursor then return "item", client.cursor.id end end
-  env.CursorHasItem = function() return client.cursor ~= nil end
   env.NUM_BAG_SLOTS = 4
   -- Where the game puts a bag window's i-th slot of n: 4 a row, laid from the last slot at the bottom right, so the
   -- top row holds what's over (Forever's ContainerFrame.lua: GetColumns, BottomRightToTopLeft). Column and row, from 0.
@@ -2430,11 +2426,7 @@ function FakeGame.newClient(o)
   env.PutItemInBackpack = function() putInBag(0) end
   env.PutItemInBag = function(invSlot) putInBag((tonumber(invSlot) or 0) - 19) end
   env.C_Container.ContainerIDToInventoryID = function(bag) return 19 + bag end
-  env.C_Container.GetContainerNumFreeSlots = function(bag)
-    local n = 0
-    for s = 1, bagSize(bag) do if not o.bags[bag][s] then n = n + 1 end end
-    return n, 0
-  end
+  -- (GetContainerNumFreeSlots: C_Container's own, above, with bag sizes and families; integration, one stub.)
   env.GetCursorInfo = function()
     local c = client.cursor
     if c then return "item", c.id, itemLink(c.id) end
@@ -2753,9 +2745,11 @@ function FakeGame.newClient(o)
   -- { str, agi, sta, int, spi } }, read each call (nil: no pet).
   local function pet() return client.opts.pet end
   env.HasPetUI = function() return pet() ~= nil end
+  -- (integration: one UnitExists, the pet's here and the target's from the RP lines' stub above)
   env.UnitExists = function(unit)
     if unit == "pet" then return pet() ~= nil end
     if unit == "player" then return true end
+    if unit == "target" then return client.targetName ~= nil end
     return nil
   end
   env.GetPetExperience = function() local p = pet() if p then return p.xp or 0, p.xpMax or 0 end return 0, 0 end
@@ -2927,54 +2921,11 @@ function FakeGame.newClient(o)
     env.C_SeasonInfo = { GetTimeUntilCurrentPVPSeasonEnd = function() return p.seasonEnd or 0 end }
   end
 
-  -- An atlas (the game's named piece of a texture sheet): C_Texture.GetAtlasInfo says it exists, SetAtlas draws it
-  -- (kept as _atlas); a client without atlases (opts.noAtlas) has neither.
-  if not o.noAtlas then
-    env.C_Texture = { GetAtlasInfo = function(name)
-      if type(name) ~= "string" or name == "" then return nil end
-      return { width = 64, height = 64, file = "atlas:" .. name, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
-    end }
-  end
+  -- (An atlas: C_Texture.GetAtlasInfo and Frame.SetAtlas, one each, above; opts.noAtlas a client without them.)
   -- a unit's portrait drawn into a texture
   env.SetPortraitTexture = function(tex, unit) tex._portrait = unit tex._texture = "Portrait:" .. tostring(unit) end
 
-  -- The player's own key bindings set by addon code (a key capture of its own; the game's Key Bindings window does
-  -- the same): out of combat only, as the game's. SetBinding(key) alone unbinds the key. SaveBindings keeps them
-  -- (client.savedBindings = { set, count }) and fires UPDATE_BINDINGS. (As the rp-lines branch has them.)
-  client.blocked = client.blocked or {}
-  env.ACCOUNT_BINDINGS, env.CHARACTER_BINDINGS = 1, 2
-  env.GetCurrentBindingSet = function() return client.bindingSet or 2 end
-  local function blockedInCombat(name)
-    client.blocked[#client.blocked + 1] = name
-    client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", name .. "()")
-    error(name .. " is blocked in combat", 3)
-  end
-  env.SetBinding = function(key, command)
-    if client.combat and fromAddon(2) then blockedInCombat("SetBinding") end
-    if type(key) ~= "string" or key == "" then return false end
-    for cmd, keys in pairs(client.bindings) do
-      for i = #keys, 1, -1 do if keys[i] == key then table.remove(keys, i) end end
-      if #keys == 0 then client.bindings[cmd] = nil end
-    end
-    if type(command) == "string" and command ~= "" then
-      client.bindings[command] = client.bindings[command] or {}
-      table.insert(client.bindings[command], key)
-    end
-    return true
-  end
-  env.SaveBindings = function(set)
-    if client.combat and fromAddon(2) then blockedInCombat("SaveBindings") end
-    client.savedBindings = { set = set, count = (client.savedBindings and client.savedBindings.count or 0) + 1 }
-    client.fire("UPDATE_BINDINGS")
-  end
-  -- a key as the game names it to players: the mouse's buttons in words, the rest as written
-  local KEY_WORDS = { BUTTON3 = "Middle Mouse", BUTTON4 = "Mouse Button 4", BUTTON5 = "Mouse Button 5" }
-  env.GetBindingText = function(key)
-    if type(key) ~= "string" then return "" end
-    return (key:gsub("[^%-]+$", function(k) return KEY_WORDS[k] or k end))
-  end
-  env.IsAltKeyDown = function() return client.alt end
-  env.IsControlKeyDown = function() return client.ctrl end
+  -- (The player's own key bindings: rp-lines' stubs, above; char-panel's copy of them folded in, integration.)
   client.editBox = function(text, chatType, attrs)
     local e = gameFrame(mock("EditBox"), true)
     e._text = text
