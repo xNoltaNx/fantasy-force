@@ -76,7 +76,9 @@ local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 -- ------------------------------------------------------------ the lines --
 do
   local set = R.builtin(W)
-  check(#set >= 12 and #set <= 19, "12 to 19 troll situations, not " .. #set)
+  -- on the wheel as it comes (the extras, Dampen and Amplify Magic, off till ticked: their lines are checked below too)
+  local onWheel = R.onWheel(set, nil)
+  check(#onWheel >= 12 and #onWheel <= 19, "12 to 19 troll situations, not " .. #onWheel)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
@@ -114,11 +116,12 @@ do
 end
 
 -- ------------------------------------------------------------ the icons --
--- Every situation shows the game's picture for it: the built-in ones each their own, from the picker's choices.
+-- Every situation shows the game's picture for it: the built-in ones each their own, from the picker's choices (those
+-- on the wheel as it comes: the extras wear their spells' own, as other classes' spells do).
 do
   local set = R.builtin(W)
   local seen = {}
-  for _, s in ipairs(set) do
+  for _, s in ipairs(R.onWheel(set, nil)) do
     local icon = R.iconOf(s)
     check(type(icon) == "string" and icon:find("^Interface\\Icons\\"), s.label .. " has a game icon: " .. tostring(icon))
     check(not seen[icon], s.label .. " shares its icon with " .. tostring(seen[icon]))

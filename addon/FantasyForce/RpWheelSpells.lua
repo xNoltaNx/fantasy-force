@@ -23,10 +23,13 @@ local num, newFrame, initDB = x.num, x.newFrame, x.initDB
 local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
 local max = math.max
 
--- ROW: a row's height; COL_W: a column's width; INDENT: a ring's spell in from its ring; PAD: the list in from the
+-- ROW: a row's height; COL_W: the list's width; INDENT: a ring's spell in from its ring; PAD: the list in from the
 -- window's sides; TOP: the list under the window's title; FOOT: the footer under the list (All on, the status line).
-local S = { ROW = 20, COL_W = 190, INDENT = 18, PAD = 10, TOP = 30, FOOT = 42, rows = nil, drawn = {}, widgets = {} }
+local S = { ROW = 18, COL_W = 214, INDENT = 18, PAD = 10, TOP = 30, FOOT = 68, drawn = {}, widgets = {} }
 ns.rpSpells = S
+
+-- The window's width.
+function S.width() return 2 * S.PAD + S.COL_W end
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 
@@ -187,7 +190,7 @@ end
 
 function S.make()
   if S.frame ~= nil then return S.frame or nil end
-  local win = ui.makeChrome("RpSpells", "Wheel spells", 2 * S.PAD + 2 * S.COL_W + 8, 300)
+  local win = ui.makeChrome("RpSpells", "Wheel spells", S.width(), 300)
   S.frame = win or false
   if not win then return nil end
   local pg = rp.page(win)
@@ -206,16 +209,41 @@ function S.make()
     S.allOnButton:ClearAllPoints()
     S.allOnButton:SetPoint("BOTTOMLEFT", pg, "BOTTOMLEFT", S.PAD, 10)
   end
-  S.status = ui.quietText(pg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  S.status:SetPoint("LEFT", S.allOnButton or pg, S.allOnButton and "RIGHT" or "BOTTOMLEFT", 10, 0)
-  S.status:SetPoint("RIGHT", pg, "RIGHT", -S.PAD, 0)
+  -- the footer's line over All on, growing up into two lines where a fight's wait needs them; the footer's lighter
+  -- grey, as the Options' status line (the quiet grey reads too faint on the window's dark)
+  S.status = ui.textIn(pg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
+  S.status:SetPoint("BOTTOMLEFT", pg, "BOTTOMLEFT", S.PAD + 2, 38)
+  S.status:SetPoint("BOTTOMRIGHT", pg, "BOTTOMRIGHT", -S.PAD, 38)
   S.status:SetJustifyH("LEFT")
+  try(S.status.SetWordWrap, S.status, true)
   S.status:SetText(S.HINT)
   S.empty = ui.quietText(pg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   S.empty:SetPoint("TOPLEFT", pg, "TOPLEFT", S.PAD + 6, -S.TOP - 6)
   S.empty:SetText("Your class has no spells for the wheel.")
   S.empty:Hide()
   return win
+end
+
+-- A row's tooltip, beside the panel level with its row (never over the rows above it, as the game's own would be): on
+-- the panel's far side from its opener; on the other where the screen's edge leaves it no room (TIP_ROOM: a tooltip's
+-- width, near enough), as the game would pull it back over the panel.
+S.TIP_ROOM = 320
+function S.tipAt(tt, cb)
+  local row, f = cb.row, S.frame
+  local x0 = S.PAD + 6 + (row and row.depth or 0) * S.INDENT -- the tick, in from the panel's left
+  local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local fs = num(try(f.GetEffectiveScale, f), us) / us
+  local sw = num(try(UIParent.GetWidth, UIParent), 1024)
+  local room = S.TIP_ROOM
+  local l, r = num(try(f.GetLeft, f), 0) * fs, num(try(f.GetRight, f), sw) * fs
+  local left = S.tipLeft and true or false
+  if left and l < room and sw - r >= room then left = false
+  elseif not left and sw - r < room and l >= room then left = true end
+  if left then
+    tt:SetPoint("RIGHT", cb, "LEFT", -x0 - 2, 0)
+  else
+    tt:SetPoint("LEFT", cb, "RIGHT", S.width() - x0 - S.ROW + 2, 0)
+  end
 end
 
 -- A row's widget, made once: the game's tick, the spell's picture after it and its name; the whole row takes the click.
@@ -235,69 +263,41 @@ function S.widget(i)
   try(cb.icon.SetTexCoord, cb.icon, 0.08, 0.92, 0.08, 0.92)
   cb.label:ClearAllPoints()
   cb.label:SetPoint("LEFT", cb.icon, "RIGHT", 5, 0)
+  try(cb.label.SetJustifyH, cb.label, "LEFT")
   try(cb.label.SetWordWrap, cb.label, false)
-  ui.tip(cb, function() return cb.row and cb.row.label end, function() return S.tipFor(cb.row) end)
+  ui.tip(cb, function() return cb.row and cb.row.label end, function() return S.tipFor(cb.row) end, S.tipAt)
   S.widgets[i] = cb
   return cb
 end
 
--- The rows in two columns, a ring kept whole in one; the split the one leaving the columns most even.
-function S.columns(rows)
-  local groups = {}
-  for _, r in ipairs(rows) do
-    if r.depth == 0 or #groups == 0 then groups[#groups + 1] = {} end
-    local g = groups[#groups]
-    g[#g + 1] = r
-  end
-  local total = #rows
-  local best, at, run = nil, #groups, 0
-  for i = 0, #groups do
-    if i > 0 then run = run + #groups[i] end
-    local tall = max(run, total - run)
-    if not best or tall < best then best, at = tall, i end
-  end
-  local one, two = {}, {}
-  for i, g in ipairs(groups) do
-    for _, r in ipairs(g) do
-      if i <= at then one[#one + 1] = r else two[#two + 1] = r end
-    end
-  end
-  return one, two
-end
-
--- The panel drawn from the character's rows and pick, sized to them.
+-- The panel drawn from the character's rows and pick, sized to them: one column, a ring's spells in under it (narrow
+-- enough to stand beside the FF window on a game screen: about 300 left each side of it at the game's usual scale).
 function S.draw()
   local f = S.frame
   if not f then return end
   local rows = S.rows()
   S.drawn = rows
-  local one, two = S.columns(rows)
-  local tall = max(#one, #two)
-  local width = 2 * S.PAD + 2 * S.COL_W + 8
-  f:SetSize(width, S.TOP + 8 + max(tall, 1) * S.ROW + S.FOOT + 4)
+  f:SetSize(S.width(), S.TOP + 2 + max(#rows, 1) * S.ROW + S.FOOT + 4)
   local i = 0
-  for c, col in ipairs({ one, two }) do
-    for k, row in ipairs(col) do
-      i = i + 1
-      local w = S.widget(i)
-      if w then
-        w.row, row.check, row.icon = row, w, w.icon
-        local x0 = S.PAD + 6 + (c - 1) * (S.COL_W + 8) + row.depth * S.INDENT
-        w:ClearAllPoints()
-        w:SetPoint("TOPLEFT", S.page or f, "TOPLEFT", x0, -S.TOP - 4 - (k - 1) * S.ROW)
-        w:SetChecked(S.ticked(row))
-        -- a picture this client lacks: the question mark, never an empty square (as the wheel's slices)
-        if w.icon:SetTexture(row.texture) == false then w.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
-        try(w.icon.SetDesaturated, w.icon, row.grey and true or false)
-        w.label:SetText(row.label)
-        if row.grey then w.label:SetTextColor(0.55, 0.55, 0.55)
-        elseif row.spells then w.label:SetTextColor(1, 0.82, 0)
-        else w.label:SetTextColor(1, 1, 1) end
-        local room = S.COL_W - 6 - row.depth * S.INDENT - S.ROW - (S.ROW - 4) - 9
-        w.label:SetWidth(room)
-        try(w.SetHitRectInsets, w, 0, -(S.COL_W - 6 - row.depth * S.INDENT - S.ROW), 0, 0)
-        w:Show()
-      end
+  for k, row in ipairs(rows) do
+    i = i + 1
+    local w = S.widget(i)
+    if w then
+      w.row, row.check, row.icon = row, w, w.icon
+      w:ClearAllPoints()
+      w:SetPoint("TOPLEFT", S.page or f, "TOPLEFT", S.PAD + 6 + row.depth * S.INDENT, -S.TOP - 4 - (k - 1) * S.ROW)
+      w:SetChecked(S.ticked(row))
+      -- a picture this client lacks: the question mark, never an empty square (as the wheel's slices)
+      if w.icon:SetTexture(row.texture) == false then w.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+      try(w.icon.SetDesaturated, w.icon, row.grey and true or false)
+      w.label:SetText(row.label)
+      if row.grey then w.label:SetTextColor(0.55, 0.55, 0.55)
+      elseif row.spells then w.label:SetTextColor(1, 0.82, 0)
+      else w.label:SetTextColor(1, 1, 1) end
+      local across = S.COL_W - 6 - row.depth * S.INDENT -- the row, from its tick to the list's right edge
+      w.label:SetWidth(across - S.ROW - (S.ROW - 4) - 9)
+      try(w.SetHitRectInsets, w, 0, -(across - S.ROW), 0, 0)
+      w:Show()
     end
   end
   for j = i + 1, #S.widgets do
@@ -314,22 +314,33 @@ function S.rowFor(key)
   return nil
 end
 
--- Beside its opener (the FF window, the editor): to its right where it fits on the screen, else to its left.
+-- Beside its opener (the FF window, the editor), its top level with the opener's: to its right where it fits on the
+-- screen, else to its left; where neither does, on the side with more room, kept whole on the screen. Placed in the
+-- screen's units, whatever the opener's scale.
 function S.place(beside)
   local f = S.frame
   f:ClearAllPoints()
-  if not beside then
+  local l = beside and try(beside.GetLeft, beside)
+  if not l then
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
     return
   end
-  local sw = num(try(UIParent.GetWidth, UIParent), 1024) * num(try(UIParent.GetEffectiveScale, UIParent), 1)
-  local right = num(try(beside.GetRight, beside), 0) * num(try(beside.GetEffectiveScale, beside), 1)
-  local w = num(try(f.GetWidth, f), 400) * num(try(f.GetEffectiveScale, f), 1)
-  if right + w + 4 <= sw then
-    f:SetPoint("TOPLEFT", beside, "TOPRIGHT", 2, 0)
-  else
-    f:SetPoint("TOPRIGHT", beside, "TOPLEFT", -2, 0)
-  end
+  local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
+  local fs = num(try(f.GetEffectiveScale, f), us) / us -- f's units in the screen's
+  local bs = num(try(beside.GetEffectiveScale, beside), us) / us
+  local w, h = num(try(f.GetWidth, f), S.width()) * fs, num(try(f.GetHeight, f), 400) * fs
+  local left, right = num(l, 0) * bs, num(try(beside.GetRight, beside), 0) * bs
+  local top = num(try(beside.GetTop, beside), sh) * bs
+  local x
+  if right + 2 + w <= sw then x = right + 2
+  elseif left - 2 - w >= 0 then x = left - 2 - w
+  elseif sw - right >= left then x = sw - w
+  else x = 0 end
+  x = max(0, math.min(x, sw - w))
+  S.tipLeft = x + w / 2 < (left + right) / 2 -- its tooltips on its far side from the opener
+  local y = max(h, math.min(top, sh))
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / fs, y / fs)
 end
 
 -- Opens the panel beside beside (or, open beside it already, closes it); it closes with its opener. Nil, or the line

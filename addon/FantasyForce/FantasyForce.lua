@@ -6417,15 +6417,22 @@ end
 
 local function accentApi() return type(ns) == "table" and ns.AccentChat or nil end
 
--- A tooltip on any frame: a title and a line (either may be a function, read when shown).
-function ui.tip(f, title, text)
+-- A tooltip on any frame: a title and a line (either may be a function, read when shown). place, if given, puts it
+-- somewhere else than the frame's top right: place(tt, f), after it's owned with ANCHOR_NONE (as the wheel's own).
+function ui.tip(f, title, text, place)
   if not f or not title then return end
   local function enter(self)
     local tt = GameTooltip
     local head = title
     if type(title) == "function" then head = title() end
     if not tt or not head then return end -- a title function with nothing to say: no tooltip
-    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    if type(place) == "function" then
+      try(tt.SetOwner, tt, self, "ANCHOR_NONE")
+      try(tt.ClearAllPoints, tt)
+      pcall(place, tt, self)
+    else
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+    end
     try(tt.SetText, tt, head)
     local t = type(text) == "function" and text() or text
     if t then

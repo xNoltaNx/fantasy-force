@@ -49,8 +49,23 @@ const GUILDFAVORS = `
   end
   F.changed()
 `;
+// P.crop(frames, pad, extraRight, extraLeft) makes P.rpCrop, a frame round them all, to crop the picture to (a scene's
+// third entry, 'P.rpCrop').
+const CROP = `
+  function P.crop(frames, pad, right, left)
+    local UI = client.env.UIParent
+    local l, b, r, t = 1e9, 1e9, -1e9, -1e9
+    for _, f in ipairs(frames) do
+      local fl, fb, fw, fh = f:GetRect()
+      if fl then l, b, r, t = math.min(l, fl), math.min(b, fb), math.max(r, fl + fw), math.max(t, fb + fh) end
+    end
+    P.rpCrop = client.env.CreateFrame("Frame", nil, UI)
+    P.rpCrop:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", l - pad - (left or 0), b - pad)
+    P.rpCrop:SetSize(r - l + pad * 2 + (right or 0) + (left or 0), t - b + pad * 2)
+  end
+`;
 // RP lines: the pretend player as a troll (the preview's is an orc), the window out of the way, the icon up where it
-// sits at first. P.crop(frames, pad, extraRight) makes P.rpCrop, a frame round them all, to crop the picture to.
+// sits at first; P.crop as CROP's.
 const RP = `
   client.env.UnitRace = function() return "Troll", "Troll" end
   client.env.UnitClass = function() return "Mage", "MAGE" end -- (the preview's player is a hunter)
@@ -59,16 +74,7 @@ const RP = `
   rp.charDB().rpVoice = { voice = "jovial" } -- the wheel opens (the voice wizard has its own scenes)
   rp.showIcon(true)
   local UI = client.env.UIParent
-  function P.crop(frames, pad, right)
-    local l, b, r, t = 1e9, 1e9, -1e9, -1e9
-    for _, f in ipairs(frames) do
-      local fl, fb, fw, fh = f:GetRect()
-      if fl then l, b, r, t = math.min(l, fl), math.min(b, fb), math.max(r, fl + fw), math.max(t, fb + fh) end
-    end
-    P.rpCrop = client.env.CreateFrame("Frame", nil, UI)
-    P.rpCrop:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", l - pad, b - pad)
-    P.rpCrop:SetSize(r - l + pad * 2 + (right or 0), t - b + pad * 2)
-  end
+${CROP}
   -- the wheel, open (its animation run through)
   function P.openWheel()
     W.open()
@@ -899,6 +905,44 @@ const PIE_BINDINGS = PIE + `
   end
   P.crop({ box }, 10)
 `;
+// Wheel spells (RpWheelSpells.lua): the FF window's Options as a class and race of the scene's (the preview's player
+// is a hunter), a voice kept, every spell learned but the ones named; P.crop as CROP's.
+const spellsAs = (cls, race, unlearned = []) => `
+  client.env.UnitRace = function() return "${race}", "${race}" end
+  client.env.UnitClass = function() return "${cls[0] + cls.slice(1).toLowerCase()}", "${cls}" end
+  local unlearned = {} for _, n in ipairs(${JSON.stringify(unlearned).replace('[', '{').replace(']', '}')}) do unlearned[n] = true end
+  client.env.GetSpellInfo = function(s) if unlearned[s] then return nil end return s end
+  local rp, S = client.ns.rp, client.ns.rpSpells
+  rp.charDB().rpVoice = { voice = "jovial" }
+  panel.refreshOptions()
+${CROP}
+  function P.hover(f, tip)
+    f._scripts.OnEnter(f)
+    local x, y = f:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = tip and true or false, x + 4, y - 6
+  end
+`;
+const MAGE_SPELLS = spellsAs('MAGE', 'Troll', ['Conjure Mana Ruby', 'Conjure Mana Citrine', 'Conjure Mana Jade', 'Conjure Mana Agate']);
+// Options: Roleplay's Wheel spells, under the mouse
+const SPELLS_BUTTON = MAGE_SPELLS + 'P.hover(panel.options.wheelSpells, true)';
+// its panel beside the window: a mage's, Undercity's portal unticked (the mouse on it), a mana gem not learned yet
+const SPELLS_PANEL = MAGE_SPELLS + `
+  Fake.click(client, panel.options.wheelSpells)
+  Fake.click(client, S.rowFor("portal/undercity").check)
+  P.hover(S.rowFor("portal/undercity").check, false)
+  P.crop({ panel.frame, S.frame }, 8)
+`;
+// the mage's pie with Undercity's portal off: Portal's bubble holds Orgrimmar and Thunder Bluff
+const SPELLS_PIE = RP + RP_ALL + RP_RING + 'G.setLayout("bubble") client.ns.rpSpells.set("portal/undercity", false)'
+  + flyShow('portal', 'orgrimmar');
+// a hunter's list: the extras in their rings, Aspect of the Beast ticked, the mouse on Mend Pet (an extra: its tooltip,
+// on the panel's left here, the screen's edge too near on its right)
+const SPELLS_HUNTER = spellsAs('HUNTER', 'Orc') + `
+  Fake.click(client, panel.options.wheelSpells)
+  Fake.click(client, S.rowFor("aspects/beast").check)
+  P.hover(S.rowFor("pets/mendpet").check, true)
+  P.crop({ S.frame }, 8, 0, 330)
+`;
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -981,4 +1025,8 @@ export const SCENES = {
   'rp-pie-icon-tip': ['/ff bank', PIE_ICON_TIP, 'P.rpCrop'],
   'rp-pie-taken': ['/ff bank', PIE_TAKEN, 'P.rpCrop'],
   'rp-pie-bindings': ['/ff bank', PIE_BINDINGS, 'P.rpCrop'],
+  'options-wheel-spells': ['/ff options', SPELLS_BUTTON],
+  'rp-spells-panel': ['/ff options', SPELLS_PANEL, 'P.rpCrop'],
+  'rp-spells-pie': ['/ff bank', SPELLS_PIE, 'P.rpCrop'],
+  'rp-spells-hunter': ['/ff options', SPELLS_HUNTER, 'P.rpCrop'],
 };

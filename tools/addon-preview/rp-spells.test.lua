@@ -158,6 +158,28 @@ do
   check(water and shown(water.check) and water.check:GetChecked(), "Water ticked")
   check(water.icon and water.icon._texture == R.ICON_DIR .. "INV_Drink_18", "with its picture: " .. tostring(water.icon and water.icon._texture))
   within(Z, water.check, f, "Water's tick in the panel")
+  within(Z, f, Z.env.UIParent, "the panel whole on the screen")
+  -- a row's tooltip beside the panel, level with its row: never over the rows above it
+  local tt = Z.env.GameTooltip
+  local ur = S.rowFor("portal/undercity").check
+  ur:GetScript("OnEnter")(ur)
+  check(shown(tt) and tt._text == "Undercity", "Undercity's tooltip: " .. tostring(tt._text))
+  apart(Z, tt, f, "its tooltip clear of the panel")
+  local tr, rr = rect(Z, tt), rect(Z, ur)
+  check(tr.b <= rr.t and tr.t >= rr.b, "level with its row")
+  ur:GetScript("OnLeave")(ur)
+  -- the panel against the screen's right edge: its tooltip on its left, where there's room (never pulled back over it)
+  local sw = Z.env.UIParent:GetWidth()
+  f:ClearAllPoints()
+  f:SetPoint("TOPRIGHT", Z.env.UIParent, "TOPRIGHT", -4, -60)
+  ur:GetScript("OnEnter")(ur)
+  tr = rect(Z, tt)
+  check(tr.r <= rect(Z, f).l + 0.5, string.format("by the screen's edge: its tooltip left of the panel (%.0f, %.0f)", tr.r, rect(Z, f).l))
+  ur:GetScript("OnLeave")(ur)
+  f:ClearAllPoints()
+  FakeGame.click(Z, b) FakeGame.click(Z, b) -- shut and open again: beside the FF window as it was
+  check(shown(f) and sw > 0, "open again")
+  apart(Z, f, panel.frame, "again beside the FF window")
   -- untick Water: off the pie and the wheel, kept for this character, its lines kept
   local lines = #R.find(rp.list(), "water").lines
   FakeGame.click(Z, water.check)
