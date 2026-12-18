@@ -152,7 +152,7 @@ function rp.chatTip()
 end
 
 -- ------------------------------------------------------------ the toggle --
--- One part, wherever it shows: the editor and the FF window's Options (rp.chatSpot). A plain click flips it in place,
+-- One part, wherever it shows: a tapped-open pie's chip (RpWheel.lua), the editor and the FF window's Options (rp.chatSpot). A plain click flips it in place,
 -- in a fight too: nothing secure changes. Every one shows the way, wherever it changed, and the group as it changes.
 rp.chatToggles = {}
 
@@ -541,7 +541,7 @@ function rp.makeEditor()
   p.talk = rp.talkSpot(f, 6, -202 - listH)
   -- how often a spell's line goes with its cast: every cast, or once a rest
   p.rest = rp.restSpot(f, 8, -228 - listH, 156)
-  -- where lines go, Say or Group (the toggle: the FF window's Options shows the same)
+  -- where lines go, Say or Group (the toggle: the tapped pie's chip and the FF window's Options show the same)
   p.chat = rp.chatSpot(f, 8, -254 - listH, 156)
 
   -- the picked situation

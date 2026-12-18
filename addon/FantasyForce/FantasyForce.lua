@@ -6769,7 +6769,7 @@ function panel.makeOptions(page)
       o.keyStatus = l
       panel.optionsStatus()
     end)
-    -- where lines go, Say or Group (RpChat's toggle, as the editor's), at the title's right end
+    -- where lines go, Say or Group (RpChat's toggle, as the editor's and the tapped pie's chip), at the title's right end
     if rp.chatSpot then o.chatWay = rp.chatSpot(s, floor(s:GetWidth()) - 124, -1, 120) end
     -- which of your class's spells the pie and the wheel hold (RpWheelSpells.lua): its panel beside this window. In
     -- the title band, where the other sections have More (the row under it is full), just left of Lines to.
