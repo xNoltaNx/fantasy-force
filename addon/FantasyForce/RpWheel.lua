@@ -316,7 +316,8 @@ function wheel.makeIcon()
   ui.tip(b, function() if not wheel.isOpen then return "RP lines" end end, function()
     local key = rp.pieKeyText()
     return "Click: your situations, to say a line. Right-click: edit lines. Drag: move.\n"
-      .. (key and ("Wheel key: " .. key .. ". Hold it, move toward a situation, let go.\n") or "") .. "/rp hides it."
+      .. (key and ("Wheel key: " .. key .. ". Hold it, move toward a situation, let go.\nDouble-tap: your next buff.\n")
+        or "") .. "/rp hides it."
   end)
   wheel.place()
   b:Hide()

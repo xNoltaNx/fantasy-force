@@ -12,6 +12,8 @@
 -- ask: B.pick(entry) says what this press casts, on whom, and why nothing when nobody needs it. Only the game's own
 -- reads (auras, range, class); the cast itself is our own secure button's macro, set just before the click. In a
 -- fight nothing secure may change, so there it casts as it always did (RpActions' castLine).
+--
+-- Buff up (B.up, below): a double tap of the Wheel key casts the next buff you need, your spec's self-buff first.
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpActions or not ns.RpClasses or not ns.ffx then return end

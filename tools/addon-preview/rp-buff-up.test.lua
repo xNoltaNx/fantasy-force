@@ -365,3 +365,53 @@ do
   check(got == "Blessing of Kings on King, Blessing of Kings on Garrosh, Blessing of Kings on Sylvi, all",
     "Kings known: Kings for everyone, then all buffed: " .. got)
 end
+
+-- ------------------------------------------------------------------- the line --
+-- The buff's own line, as its slice or fly-out spell would say it: resting a while after it went (each spell its own;
+-- Ctrl held says it anyway), and a line naming its target names the one buffed.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" },
+    { name = "Thrall", class = "SHAMAN" }, { name = "Vol", class = "WARLOCK" } } }
+  local Z = mk("Zuljin", "MAGE", { known = ARMORS, talents = { 32, 16, 3 }, group = group, rest = 300,
+    auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 } })
+  local sit = Z.ns.RpLines.find(Z.ns.rp.list(), "intellect")
+  sit.lines = { { kind = "say", text = "A sharp mind for you, %t." } }
+  Z.targetName = "Garrosh"
+  local got = doubleTap(Z)
+  local said = got.said and Z.said[#Z.said].msg or ""
+  check(got.on == "Sylvi" and said:find("Sylvi", 1, true) and not said:find("Garrosh", 1, true),
+    "Intellect on Sylvi, your target a warrior: its line names Sylvi: " .. said)
+  got = doubleTap(Z)
+  check(got.on == "Thrall" and not got.said, "on Thrall a moment later: the line rests, the cast answering")
+  Z.ctrl = true
+  got = doubleTap(Z)
+  Z.ctrl = false
+  said = got.said and Z.said[#Z.said].msg or ""
+  check(got.on == "Vol" and said:find("Vol", 1, true), "Ctrl held: it goes anyway, naming Vol: " .. said)
+  Z.targetName = nil
+
+  -- a fly-out spell's line: the paladin's Might, from Blessings
+  for _, m in ipairs(group.members) do m.auras = {} end
+  local Sun = mk("Sun", "PALADIN", { known = { ["Blessing of Might"] = true }, group = group })
+  Sun.ns.RpLines.find(Sun.ns.rp.list(), "might").lines = { { kind = "say", text = "Strength to your arm, %t." } }
+  got = doubleTap(Sun)
+  said = got.said and Sun.said[#Sun.said].msg or ""
+  check(got.spell == "Blessing of Might" and got.on == "Garrosh" and said:find("Garrosh", 1, true),
+    "Might from the Blessings fly-out: its line names Garrosh: " .. said)
+  check(#Sun.blocked == 0 and #Z.blocked == 0, "nothing blocked: " .. table.concat(Sun.blocked, "; ")
+    .. table.concat(Z.blocked, "; "))
+end
+
+-- ------------------------------------------------------------------ the tooltips --
+-- The Wheel key's tooltips (the RP icon's, a Wheel key spot's) say it in one short line.
+do
+  local Z = mk("Zuljin", "MAGE", { known = MAGE })
+  local LINE = "Double-tap: your next buff."
+  check(Z.ns.rpPie.TIP:find(LINE, 1, true), "a Wheel key spot's tip: " .. Z.ns.rpPie.TIP)
+  FakeGame.runSlash(Z, "/rp", Z.chatBox)
+  local icon = Z.env.FantasyForceRpIcon
+  icon._scripts.OnEnter(icon)
+  local tip = table.concat(Z.tooltip._lines or {}, " ")
+  check(tip:find(LINE, 1, true), "the RP icon's: " .. tip)
+  icon._scripts.OnLeave(icon)
+end

@@ -2,8 +2,10 @@
 -- Hold it: the situations fan out round the mouse; move toward one and let go: that situation, exactly as a left-click
 -- on it (its line, its spell out of combat, Shift and Alt as held at the release). Let go in the middle (the dead
 -- zone): nothing, and it closes. A tap (let go within TAP, never out of the middle): it stays open at the mouse, to
--- click as the icon's wheel; Escape or a click elsewhere closes it. The key again while it's open closes it. No voice
--- kept yet: the voice wizard's welcome, as the RP icon.
+-- click as the icon's wheel; Escape or a click elsewhere closes it. The key again while it's open closes it. A double
+-- tap (the key again within DOUBLE of a tap's release): the tap's pie closes, and the second release casts your next
+-- buff (RpBuffs.lua's buff up), out of combat, as a slice's cast. No voice kept yet: the voice wizard's welcome, as the
+-- RP icon.
 --
 -- Once per character at login (out of combat; else right after combat ends), if the pie has no key yet it takes T
 -- when T is free, else G when G is free, and saves bindings; if both are taken it binds nothing and prints one line.
@@ -40,8 +42,8 @@ _G["BINDING_NAME_" .. P.COMMAND] = "RP wheel"
 
 P.FIGHT = "Keys can't change in a fight: set the wheel key once it's over."
 P.TIP = "Hold it: your RP wheel opens at the mouse. Move toward a situation and let go to say its line; let go in the "
-  .. "middle for nothing. Tap it: the wheel stays open to click.\nClick here, then press a key (Escape clears it). It's "
-  .. "in the game's Key Bindings too, under Fantasy Force."
+  .. "middle for nothing. Tap it: the wheel stays open to click.\nDouble-tap: your next buff.\nClick here, then press "
+  .. "a key (Escape clears it). It's in the game's Key Bindings too, under Fantasy Force."
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 local function now() return num(try(GetTime), 0) end
