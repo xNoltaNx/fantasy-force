@@ -151,17 +151,92 @@ do
   V.LINES.testy, C.CLASSES.TESTER, C.LINES.TESTER = nil, nil, nil
 end
 
--- the mage's set: Mage first, Water, Portal (its three cities) and Intellect after Thanks
+-- the mage's set: Mage first, Water, Portal (its three cities), Teleport (its three) and Intellect after Thanks
 do
   local mage = V.build({ voice = "grim", race = "orc", strength = "thick", class = "MAGE" })
   local function at(key) for i, s in ipairs(mage) do if s.key == key then return i, s end end end
-  check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("portal") == 6 and at("intellect") == 7 and #mage == 15,
-    "a mage's fifteen")
+  check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("portal") == 6 and at("teleport") == 7
+    and at("intellect") == 8 and #mage == 16, "a mage's sixteen")
   local _, portal = at("portal")
   check(#portal.flyout == 3 and portal.flyout[2].spell == "Portal: Undercity" and #portal.flyout[3].lines >= 5, "Portal flies out three cities")
+  local _, teleport = at("teleport")
+  check(teleport and #teleport.flyout == 3 and teleport.flyout[1].spell == "Teleport: Orgrimmar"
+    and teleport.flyout[2].spell == "Teleport: Undercity" and teleport.flyout[3].spell == "Teleport: Thunder Bluff",
+    "Teleport, beside Portal, flies out the same three cities")
+  check(not teleport.action and teleport.flyout[1].on == nil, "a teleport takes the mage alone: no one to aim it at")
+  -- The Director, 18 Dec: "it needs custom lines". A teleport is you alone going: in every voice each city has its
+  -- own lines, and no line asks anyone in after you.
+  local INVITES = { "step in", "step through", "after you", "hop in", "in you hop", "come with me", "everybody in" }
+  for _, v in ipairs(V.VOICES) do
+    local set = V.build({ voice = v.key, race = "troll", strength = "light", class = "MAGE", raceName = "Troll" })
+    local tp
+    for _, s in ipairs(set) do if s.key == "teleport" then tp = s end end
+    local lists = { { "Teleport", tp.lines } }
+    for _, f in ipairs(tp.flyout) do lists[#lists + 1] = { f.label, f.lines } end
+    for i, l in ipairs(lists) do
+      check(#l[2] >= (i == 1 and 8 or 6), v.name .. " Teleport " .. l[1] .. ": its own lines, " .. #l[2])
+      for _, line in ipairs(l[2]) do
+        for _, w in ipairs(INVITES) do
+          check(not line.text:lower():find(w, 1, true), v.name .. " Teleport " .. l[1] .. " invites someone along: " .. line.text)
+        end
+      end
+    end
+    local org = {}
+    for _, l in ipairs(tp.flyout[1].lines) do org[l.text] = true end
+    for _, f in ipairs(set) do
+      if f.key == "portal" then
+        for _, l in ipairs(f.flyout[1].lines) do check(not org[l.text], v.name .. ": a teleport's line isn't the portal's") end
+      end
+    end
+  end
   check(select(2, at("water")).action.spell == "Conjure Water", "Water casts Conjure Water")
   check(select(2, at("intellect")).action.on == "friend", "Intellect on a friend, else yourself")
   check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 11, "a class with no set of its own has the shared eleven")
+end
+
+-- your own side (the brief, 18 Dec: "Portal and Teleport list your own faction's cities, never the other side's"): a
+-- fly-out button or a class line marked Horde or Alliance is there for that side only; outside the game (no side
+-- said) the Horde's, the guild's own
+do
+  local C = Z.ns.RpClasses
+  C.CLASSES.TESTER = { { key = "hop", label = "Hop", icon = "INV_Misc_Map_01", flyout = {
+    { key = "near", label = "Near", spell = "Hop: Near", icon = "INV_Misc_Map_01", faction = "Horde" },
+    { key = "far", label = "Far", spell = "Hop: Far", icon = "INV_Misc_Book_09", faction = "Alliance" },
+    { key = "both", label = "Both", spell = "Hop: Both", icon = "INV_Misc_Book_09" } } } }
+  C.LINES.TESTER = {
+    hop = { grim = { { "say", "Hop." }, { "say", "To the Valley of Strength.", nil, "Horde" }, { "say", "To the canals.", nil, "Alliance" } } },
+    near = { grim = { { "say", "Near." } } }, far = { grim = { { "say", "Far." } } }, both = { grim = { { "say", "Both." } } },
+  }
+  local function hop(faction)
+    for _, s in ipairs(V.build({ voice = "grim", race = "plain", strength = "light", class = "TESTER", faction = faction })) do
+      if s.key == "hop" then
+        local keys, texts = {}, {}
+        for _, f in ipairs(s.flyout) do keys[#keys + 1] = f.key end
+        for _, l in ipairs(s.lines) do texts[#texts + 1] = l.text end
+        return table.concat(keys, ","), table.concat(texts, "|")
+      end
+    end
+  end
+  local k, t = hop("Horde")
+  check(k == "near,both" and t == "Hop.|To the Valley of Strength.", "the Horde's: " .. k .. " / " .. t)
+  k, t = hop("Alliance")
+  check(k == "far,both" and t == "Hop.|To the canals.", "the Alliance's: " .. k .. " / " .. t)
+  k, t = hop(nil)
+  check(k == "near,both" and t == "Hop.|To the Valley of Strength.", "no side said: the Horde's, the guild's own: " .. k)
+  -- a character's side is the game's, and a set made for one side is never handed to the other
+  check(Z.ns.rp.who().faction == "Horde", "a Horde character's who: " .. tostring(Z.ns.rp.who().faction))
+  local Rl = Z.ns.RpLines
+  check(Rl.who({ faction = "Alliance" }).faction == "Alliance" and Rl.who({ faction = "Pirates" }).faction == nil, "R.who keeps a side")
+  local db = {}
+  local h = Rl.situations(db, { voice = "grim", race = "plain", class = "TESTER", faction = "Horde" })
+  local a = Rl.situations(db, { voice = "grim", race = "plain", class = "TESTER", faction = "Alliance" })
+  check(h ~= a and Rl.find(h, "hop").flyout[1].key == "near" and Rl.find(a, "hop").flyout[1].key == "far",
+    "each side's set made and kept apart")
+  C.CLASSES.TESTER, C.LINES.TESTER = nil, nil
+end
+do
+  local Al = mk("Aldric Brightwater", { "Human", "Human" }, { faction = "Alliance" })
+  check(Al.ns.rp.who().faction == "Alliance", "an Alliance character's who: " .. tostring(Al.ns.rp.who().faction))
 end
 
 -- race flair (RpRaceLines.lua): a race's lines join the situation's own, for that race and voice only, made in its words
@@ -460,7 +535,7 @@ do
     for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
       for _, strength in ipairs({ "light", "thick" }) do
         local set = V.build({ voice = voice.key, race = race, strength = strength, class = "MAGE", raceName = "Night Elf" })
-        check(#set == 15, voice.name .. " has every situation for a " .. race .. " mage: " .. #set)
+        check(#set == 16, voice.name .. " has every situation for a " .. race .. " mage: " .. #set)
         for _, sit in ipairs(set) do
           local all, named = {}, 0
           for _, l in ipairs(sit.lines) do all[#all + 1] = l end

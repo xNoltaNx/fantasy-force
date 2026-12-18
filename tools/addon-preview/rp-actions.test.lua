@@ -98,7 +98,8 @@ local function closeWheel(c)
   tick(c, 0.3)
 end
 
-local MAGE = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true, ["Portal: Thunder Bluff"] = true }
+local MAGE = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true, ["Portal: Thunder Bluff"] = true,
+  ["Teleport: Orgrimmar"] = true }
 local Z = mk("Zuljin Ashtusk", "MAGE", MAGE)
 local A = Z.ns.rpActions
 check(A, "RpActions.lua loads")
@@ -296,6 +297,35 @@ do
   n = #(Z.said or {})
   slash(Z, "/rp thunderbluff")
   check(sentLine(Z, "thunderbluff", n), "/rp thunderbluff says a Thunder Bluff line")
+end
+
+-- Teleport (the Director, 18 Dec: "I'm missing teleport on the pie menu"), beside Portal: its own ring of the same
+-- three cities, each casting its teleport and saying its own line.
+do
+  openWheel(Z)
+  local tp = sliceFor(Z, "teleport")
+  press(Z, tp)
+  tick(Z, 0.4)
+  local fly = ringButtons(Z)
+  check(#fly == 3, "three cities, a ring round Teleport: " .. #fly)
+  local R = Z.ns.RpLines
+  local want = { { "tporgrimmar", "Orgrimmar" }, { "tpundercity", "Undercity" }, { "tpthunderbluff", "Thunder Bluff" } }
+  for i, b in ipairs(fly) do
+    check(b.item.opt.key == want[i][1] and b.item.opt.label == want[i][2], "Teleport's city " .. i .. ": " .. b.item.opt.key)
+    check(b.icon._texture == R.ICON_DIR .. b.item.opt.icon and b.item.opt.icon:find("^Spell_Arcane_Teleport"),
+      want[i][2] .. " wears its city's teleport")
+  end
+  check(fly[2].icon._desaturated and not fly[1].icon._desaturated, "a teleport not learned yet is greyed")
+  check(shown(overlay(Z, "tporgrimmar")) and overlay(Z, "tporgrimmar"):GetAttribute("*macrotext1") == "/cast Teleport: Orgrimmar",
+    "a learned one casts the teleport")
+  local n = #(Z.said or {})
+  press(Z, overlay(Z, "tporgrimmar"))
+  check(lastCast(Z).spell == "Teleport: Orgrimmar" and sentLine(Z, "tporgrimmar", n), "Orgrimmar: the teleport, and its own line")
+  check(not W.shown(), "the wheel closes")
+  tick(Z, 0.3)
+  n = #(Z.said or {})
+  slash(Z, "/rp tpthunderbluff")
+  check(sentLine(Z, "tpthunderbluff", n), "/rp tpthunderbluff says a Teleport: Thunder Bluff line")
 end
 
 -- ------------------------------------------------- a fly-out of five, edges --

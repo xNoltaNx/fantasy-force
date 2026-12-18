@@ -31,7 +31,8 @@ function rp.who()
   local name, file = try(UnitRace, "player")
   local _, class = try(UnitClass, "player")
   local saved = type(c.rpVoice) == "table" and c.rpVoice or {}
-  return R.who({ voice = saved.voice, race = V.raceOf(file, name), strength = c.strength, class = class, raceName = name })
+  return R.who({ voice = saved.voice, race = V.raceOf(file, name), strength = c.strength, class = class, raceName = name,
+    faction = (try(UnitFactionGroup, "player")) })
 end
 
 -- Your character's name from the game (what a letter in your voice is signed with).

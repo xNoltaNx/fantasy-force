@@ -29,13 +29,14 @@ R.ANIMS = { "bow", "wave", "laugh", "chuckle", "cheer", "applaud", "congratulate
 
 -- ---------------------------------------------------------------- the icons --
 -- Every situation's button shows one of the game's own pictures (Interface\Icons), so each is clear at a glance. These
--- are the editor's choices: the built-in situations' fifteen first (one each, by R.ICONS), then more for situations
--- of your own. { file name, a plain name for its tooltip }.
+-- are the editor's choices: the built-in situations' first (one each, by R.ICONS, and the mage's Teleport by its
+-- class set), then more for situations of your own. { file name, a plain name for its tooltip }.
 R.ICON_DIR = "Interface\\Icons\\"
 R.ICON_CHOICES = {
   { "INV_Staff_13", "Mage's staff" }, { "Spell_Holy_LayOnHands", "Raised hand" }, { "INV_Misc_Rune_01", "Hearthstone" },
   { "INV_ValentinesCard01", "Heart" }, { "INV_Drink_18", "Conjured Crystal Water" },
-  { "Spell_Arcane_PortalOrgrimmar", "Portal: Orgrimmar" }, { "Spell_Holy_MagicalSentry", "Arcane Intellect" },
+  { "Spell_Arcane_PortalOrgrimmar", "Portal: Orgrimmar" }, { "Spell_Arcane_TeleportOrgrimmar", "Teleport: Orgrimmar" },
+  { "Spell_Holy_MagicalSentry", "Arcane Intellect" },
   { "INV_Misc_GroupNeedMore", "Group" }, { "Ability_DualWield", "Crossed swords" }, { "INV_Crown_02", "Crown" },
   { "INV_Misc_Coin_02", "Gold coins" },
   { "INV_Misc_Bone_HumanSkull_01", "Skull" }, { "INV_Shirt_GuildTabard_01", "Guild tabard" },
@@ -100,7 +101,8 @@ function R.who(t)
   local race = V and V.WORDS[t.race] and t.race or "plain"
   return { voice = voice, race = race, strength = t.strength == "thick" and "thick" or "light",
     class = type(t.class) == "string" and strupper(t.class) or "",
-    raceName = race == "plain" and type(t.raceName) == "string" and t.raceName or nil }
+    raceName = race == "plain" and type(t.raceName) == "string" and t.raceName or nil,
+    faction = (t.faction == "Horde" or t.faction == "Alliance") and t.faction or nil }
 end
 
 -- The set's name in the saved file: its voice, race and class ("jovial:troll:mage"; "all" when the class is unknown).
@@ -160,7 +162,7 @@ function R.situations(db, who)
   who = R.who(who)
   local own = R.store(db).sets[R.setKey(who)]
   if type(own) == "table" then return own end
-  local key = R.setKey(who) .. ":" .. who.strength .. ":" .. (who.raceName or "")
+  local key = R.setKey(who) .. ":" .. who.strength .. ":" .. (who.raceName or "") .. ":" .. (who.faction or "")
   if not R.cache[key] then R.cache[key] = R.builtin(who) end
   return R.cache[key]
 end

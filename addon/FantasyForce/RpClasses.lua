@@ -17,7 +17,9 @@
 --     flyout = { { key = "orgrimmar", label = "Orgrimmar", spell = "Portal: Orgrimmar", icon = "..." }, ... },
 --                                optional, 2 to 5: a click flies these out round it; each casts its spell and says one
 --                                of its own lines (C.LINES[CLASS][its key]). A spell not known yet shows greyed. A
---                                button may take on = "friend" or "enemy" too.
+--                                button may take on = "friend" or "enemy" too, and faction = "Horde" or "Alliance":
+--                                only that side's characters have it (Portal's and Teleport's cities); 2 to 5 for each
+--                                side.
 --   }
 --   spell: a name, or a list of names for a spell the client names by rank or swaps at a level, the best first:
 --     spell = { "Dire Bear Form", "Bear Form" }: the first one the character knows is cast; none known, it only speaks.
@@ -35,7 +37,8 @@
 --
 -- C.LINES[CLASS][key][voice] = { line, ... }: every situation's and fly-out button's lines, in every voice of
 --   RpVoices.VOICES (honorable boisterous mystic cunning grim jovial spiritual); a voice missing speaks Jovial's.
---   A line: { "say" or "emote", text, anim }
+--   A line: { "say" or "emote", text, anim, side }; side, optional: "Horde" or "Alliance", a line naming that side's
+--   cities, said by that side only.
 --   - "say" is speech: it goes as /say (a chat bubble over you) or to the chat your chat box is on.
 --   - "emote" is an action ("cracks the knuckles."), sent as /e after your name, third person, starting lower case,
 --     fitting anyone (never he, she, his or her). With one quoted part at its end it is action and speech:
@@ -96,10 +99,16 @@ C.CLASSES.MAGE = {
     { key = "undercity", label = "Undercity", spell = "Portal: Undercity", icon = "Spell_Arcane_PortalUnderCity" },
     { key = "thunderbluff", label = "Thunder Bluff", spell = "Portal: Thunder Bluff", icon = "Spell_Arcane_PortalThunderBluff" },
   } },
+  { key = "teleport", label = "Teleport", icon = "Spell_Arcane_TeleportOrgrimmar", flyout = {
+    { key = "tporgrimmar", label = "Orgrimmar", spell = "Teleport: Orgrimmar", icon = "Spell_Arcane_TeleportOrgrimmar" },
+    { key = "tpundercity", label = "Undercity", spell = "Teleport: Undercity", icon = "Spell_Arcane_TeleportUnderCity" },
+    { key = "tpthunderbluff", label = "Thunder Bluff", spell = "Teleport: Thunder Bluff", icon = "Spell_Arcane_TeleportThunderBluff" },
+  } },
   { key = "intellect", label = "Intellect", icon = "Spell_Holy_MagicalSentry", action = { spell = "Arcane Intellect", on = "friend" } },
 }
 C.SPELLS.MAGE = { "Conjure Water", "Conjure Food", "Arcane Intellect", "Arcane Brilliance", "Dampen Magic", "Amplify Magic",
-  "Slow Fall", "Frost Armor", "Ice Armor", "Mage Armor", "Polymorph", "Blink", "Evocation" }
+  "Slow Fall", "Frost Armor", "Ice Armor", "Mage Armor", "Polymorph", "Blink", "Evocation", "Teleport: Orgrimmar",
+  "Teleport: Undercity", "Teleport: Thunder Bluff" }
 
 -- @lines (written by work/merge-voices.mjs from each voice's lines)
 C.LINES.MAGE = {
@@ -256,7 +265,7 @@ C.LINES.MAGE = {
       { "say", "The way is open. Step through, {pal}, and I will follow last.", "BOW" },
       { "emote", "raises both hands with solemn care, and a portal opens, humming softly. \"The way is open.\"" },
       { "say", "I will hold the gate until every one of you has passed. None is left behind.", "TALK" },
-      { "say", "Orgrimmar, Thunder Bluff, the Undercity: name the city, and I will open the way.", "POINT" },
+      { "say", "Orgrimmar, Thunder Bluff, the Undercity: name the city, and I will open the way.", "POINT", "Horde" },
       { "emote", "inclines the head, and traces a bright circle in the air with steady fingers." },
       { "say", "This portal is a trust, {pal}. I ask only that you walk through it with care." },
       { "emote", "steps aside from the shimmering gate and gestures toward it with an open hand. \"After you.\"" },
@@ -285,7 +294,7 @@ C.LINES.MAGE = {
     cunning = {
       { "say", "One portal, one fee, no refunds. Where to, {pal}?", "TALK" },
       { "emote", "draws a glowing circle in the air and holds out a hand, palm up. \"Toll first, scenery after.\"" },
-      { "say", "Orgrimmar, Undercity, Thunder Bluff. I name the city, you name a figure.", "TALKQ" },
+      { "say", "Orgrimmar, Undercity, Thunder Bluff. I name the city, you name a figure.", "TALKQ", "Horde" },
       { "say", "Step through, {pal}. The portal is free. The fine print is behind you.", "POINT" },
       { "emote", "tears open a shimmering door and winks. \"Shortcuts are my specialty.\"" },
       { "say", "Why walk and wear out your boots when I can wear out your purse? Portal open!", "CHUCKLE" },
@@ -295,7 +304,7 @@ C.LINES.MAGE = {
     grim = {
       { "say", "Portal open. Step in. Do not dawdle.", "POINT" },
       { "emote", "traces a ring of blue light in the dark. \"Step in.\"" },
-      { "say", "Orgrimmar, the Undercity, Thunder Bluff. Pick one. We all end up somewhere.", "TALK" },
+      { "say", "Orgrimmar, the Undercity, Thunder Bluff. Pick one. We all end up somewhere.", "TALK", "Horde" },
       { "say", "It will close behind you. Do not look back.", "NOD" },
       { "emote", "mutters a word in {tongue} and the air tears open. \"Quickly.\"" },
       { "say", "Walking would kill you. This might not." },
@@ -305,7 +314,7 @@ C.LINES.MAGE = {
     jovial = {
       { "say", "Portal going up! Everybody step in, and mind your heads.", "TALKEX" },
       { "emote", "draws a big glowing circle in the air, muttering in {tongue}. A portal swirls open. \"In you hop!\"" },
-      { "say", "Orgrimmar, Undercity, Thunder Bluff. Pick your city, {pal}, and I open the door." },
+      { "say", "Orgrimmar, Undercity, Thunder Bluff. Pick your city, {pal}, and I open the door.", nil, "Horde" },
       { "say", "Step through quick, {pal}. The portal won't wait, and neither will {spirits}.", "POINT" },
       { "emote", "cracks the knuckles, wiggles the fingers, and tears a shimmering hole in the world. \"Anybody for a trip?\"" },
       { "say", "Why walk when the arcane can carry you? Portal open, {pal}!", "CHEER" },
@@ -571,6 +580,252 @@ C.LINES.MAGE = {
       { "say", "The way to Thunder Bluff is open. May {spirits} bless every rope bridge you cross." },
       { "emote", "holds the portal to Thunder Bluff open, both hands raised in gratitude.", "NOD" },
       { "say", "Thunder Bluff! Fresh grass, high mesas and kind hearts. Blessed be the way!", "CHEER" },
+    },
+  },
+  teleport = {
+    honorable = {
+      { "emote", "lifts a rune of teleportation and inclines the head to all nearby. \"Duty calls me elsewhere. I will return when I am needed.\"", "BOW" },
+      { "say", "Forgive the swift departure, {pal}. A mage's road is sometimes only a word long.", "TALK" },
+      { "emote", "clasps a hand to the heart, and arcane light gathers round the feet." },
+      { "emote", "begins the long incantation with steady, measured words. \"Hold the line without me a while. I will not be long.\"" },
+      { "say", "I travel alone, and gladly. Nobody need spend a hearthstone on my account.", "NOD" },
+      { "emote", "salutes the company as the arcane light rises and swallows the figure whole. \"Until we meet again.\"", "SALUTE" },
+      { "say", "A rune spent, a long road saved. I count it a fair trade, {pal}." },
+      { "emote", "stands tall and still through the whole casting, eyes forward. \"The city calls. I answer it myself.\"", "SALUTE" },
+    },
+    boisterous = {
+      { "say", "Out of my way! One flash of light and I am GONE! Try to keep up! Ha! You cannot!", "LAUGH" },
+      { "emote", "slams a rune of teleportation into one fist and bellows the incantation. \"Ten seconds! Count them with me! Nine! Eight! Ah, forget it!\"", "ROAR" },
+      { "emote", "vanishes in a blinding burst of arcane light, leaving only a scorch mark and an echo of laughter." },
+      { "say", "Why walk the whole world when you can skip it? Teleport, {pal}! The BEST way to travel!", "CHEER" },
+      { "emote", "flexes both arms as violet light crackles up from the boots. \"Watch closely! You will tell your grandchildren about this one!\"", "FLEX" },
+      { "emote", "waves to everyone with both hands as the arcane swirls higher. \"Do not miss me too much! Actually, do! Miss me LOUDLY!\"", "WAVE" },
+      { "say", "Off to the city in a flash! The roads can keep their bandits and their mud!" },
+      { "emote", "booms a word in {tongue} that rattles every window nearby. \"Teleport! The fastest exit in the land, and the loudest!\"" },
+    },
+    mystic = {
+      { "say", "The distance between here and there is thinner than you think, {pal}. Watch it fold.", "TALK" },
+      { "emote", "closes the eyes and lets the arcane rise like mist round the ankles. \"Here, and then elsewhere. It is a simple thing.\"" },
+      { "emote", "crushes a rune of teleportation between two fingers, and its dust drifts upward instead of down." },
+      { "emote", "smiles faintly as violet light begins to climb the robes. \"I have already arrived. My body only needs to catch up.\"", "NOD" },
+      { "emote", "turns slowly in place as the circle of light tightens. \"The threads pull me away. Until the weave brings us close again.\"", "BOW" },
+      { "emote", "murmurs in {tongue}, and the figure blurs at the edges like a reflection in moving water. \"Do not be alarmed. I am only leaving.\"" },
+      { "say", "The world is a map folded in on itself. A mage only learns where to press.", "TALK" },
+      { "emote", "gazes at something far away, nods once, and is gone in a quiet ripple of violet." },
+    },
+    cunning = {
+      { "say", "One rune of teleportation, and a free ride back to the city. The best deal I ever made.", "CHUCKLE" },
+      { "emote", "pockets a rune with a sly wink and starts the incantation. \"The road is for those who cannot afford a shortcut.\"" },
+      { "emote", "counts out the coins saved on a wind rider and smiles slowly as the arcane rises." },
+      { "say", "Do not look so surprised, {pal}. The best exits are the ones nobody sees coming.", "TALK" },
+      { "emote", "taps the side of the nose as violet light rises. \"If anybody asks, I was never here.\"", "NOD" },
+      { "emote", "glances both ways before beginning the long casting. \"Ten seconds of arcane, and every bill collector in this zone loses my trail.\"" },
+      { "say", "Why pay for a flight when a rune does the job? Thrift, {pal}. Pure thrift.", "TALKQ" },
+      { "emote", "tips an imaginary hat to the crowd. \"A pleasure doing business. Do not wait up.\"", "BOW" },
+    },
+    grim = {
+      { "say", "I am leaving. Do not die while I am gone.", "NOD" },
+      { "emote", "crushes a rune in one fist and starts the casting without a word." },
+      { "emote", "looks once at the road ahead, then away. \"Too far to walk. Too dangerous. I teleport.\"" },
+      { "say", "Ten seconds of casting. Plenty of time for something to kill me.", "SHY" },
+      { "emote", "fades in cold blue light, face blank. \"Gone. Do not wait.\"" },
+      { "emote", "turns away from the company as arcane light rises. \"Somewhere else. Somewhere safer, perhaps.\"", "NOD" },
+      { "say", "One less body on the road. Teleporting.", "TALK" },
+      { "emote", "mutters a word in {tongue}, and the air around the figure turns still. \"The city. Then sleep.\"" },
+    },
+    jovial = {
+      { "say", "Off to the city, {pal}! I will save a seat at the inn for everybody who has to walk.", "LAUGH" },
+      { "emote", "waves cheerfully as arcane light swirls up round the boots. \"Back soon! Keep the fire warm!\"", "WAVE" },
+      { "emote", "hums a cheerful tune through the whole ten seconds of casting, tapping a foot." },
+      { "say", "Teleport time! Why walk, when you can vanish in a pretty flash of light?", "CHEER" },
+      { "emote", "pulls out a rune of teleportation and kisses it for luck. \"Do your thing, rune.\"", "KISS" },
+      { "say", "Teleporting! If I land in a lake again, do not tell anyone, {pal}.", "LAUGH" },
+      { "emote", "calls a quick farewell over the rising hum of the arcane. \"{Farewell}, {pal}! Save me a seat in the city!\"" },
+      { "emote", "grins, {feature} showing, as the arcane light climbs higher. \"Last one to the city buys the drinks! That is never me!\"" },
+    },
+    spiritual = {
+      { "emote", "presses a rune of teleportation to the brow in a short prayer. \"Carry me safely, by grace, and set me down gently.\"", "BOW" },
+      { "say", "I will travel the quick road today, {pal}. Praise be for runes and the arcane!", "CHEER" },
+      { "emote", "kneels as the light gathers, giving praise for the journey before it begins." },
+      { "say", "Every road is blessed, but some are blessedly short. Off to the city!", "TALK" },
+      { "emote", "lifts both palms as the arcane rises like incense. \"May {spirits} keep all of you safe until I return.\"" },
+      { "emote", "bows to each companion in turn, then closes the eyes. \"A quiet prayer for the road, and the road becomes a breath.\"", "BOW" },
+      { "say", "Praise the arcane, that a long walk can become ten quiet seconds." },
+      { "emote", "blesses the earth beneath the feet before the light takes the figure away. \"Keep my place warm, {pal}.\"", "NOD" },
+    },
+  },
+  tporgrimmar = {
+    honorable = {
+      { "say", "Orgrimmar calls, and I answer. I will carry word of our deeds to the Valley of Strength.", "SALUTE" },
+      { "emote", "turns to face the red canyons of Durotar as the arcane rises. \"To Orgrimmar. My errands there will not wait.\"" },
+      { "emote", "bows to the company before the light carries the figure away toward Orgrimmar. \"I will see to the bank and the trainers, and return.\"", "BOW" },
+      { "say", "The war drums of Orgrimmar are a fine sound to arrive to. I leave you in capable hands." },
+      { "emote", "grips a rune of teleportation and speaks the name of Orgrimmar with respect." },
+      { "emote", "salutes as the heat of Durotar seems to shimmer in the rising light. \"Orgrimmar. I will not be long, {pal}.\"", "SALUTE" },
+    },
+    boisterous = {
+      { "say", "ORGRIMMAR! Hot sand, loud drums and the best grilled boar in Durotar! I am off!", "ROAR" },
+      { "emote", "bellows the incantation so loud the arcane shakes. \"Save me a spot in the Valley of Strength! I will be there before you blink!\"", "LAUGH" },
+      { "emote", "flexes once for the crowd, then vanishes in a flash toward Orgrimmar.", "FLEX" },
+      { "say", "To the Drag! The merchants there have not heard me haggle in a whole week!" },
+      { "emote", "thumps the chest as red dust seems to swirl in the light. \"Orgrimmar, here I come! Lock up your ale!\"", "CHEER" },
+      { "emote", "throws both arms wide. \"Off to the city of the Horde! Ten seconds, and I am bragging at the bank!\"" },
+    },
+    mystic = {
+      { "say", "I hear the drums of Orgrimmar already. They call me back, and only me.", "TALK" },
+      { "emote", "closes the eyes, and the arcane light takes on a faint red glow, like canyon stone at dusk. \"Durotar.\"" },
+      { "emote", "lets red dust trickle from a closed hand as the casting deepens." },
+      { "say", "The canyon wind remembers me. Today, I return to it.", "NOD" },
+      { "emote", "draws a rune in the air, and it glows like a coal. \"Orgrimmar waits beyond this moment. I will meet it alone.\"" },
+      { "emote", "gazes east, toward a city no one else can see from here. \"The Valley of Strength. It is time.\"", "BOW" },
+    },
+    cunning = {
+      { "say", "Off to Orgrimmar. The auction house closes for nobody, and neither do my deals.", "CHUCKLE" },
+      { "emote", "tucks a list of prices into a sleeve as the arcane rises. \"Somebody in the Drag is about to sell me something very cheap.\"" },
+      { "emote", "smirks at the long road east, then spends one rune instead of a wind rider's fee." },
+      { "say", "To Orgrimmar, {pal}. If my bank alt asks, I was there all along.", "TALK" },
+      { "emote", "pats a heavy coin purse. \"The goblins in the Drag will never know what hit them.\"", "NOD" },
+      { "emote", "gives a lazy salute as red light rises. \"Orgrimmar. Business before pleasure, and business is booming.\"" },
+    },
+    grim = {
+      { "say", "Orgrimmar. Bank, trainer, bed. In that order.", "NOD" },
+      { "emote", "spends the rune without a glance. \"Durotar. Heat and noise.\"" },
+      { "emote", "stands still as the light gathers, already tired of the drums." },
+      { "say", "Back to Orgrimmar. The war will still be here when I return.", "TALK" },
+      { "emote", "pulls the hood lower as red light rises. \"Try to live until I return.\"" },
+      { "emote", "stares into the red glow. \"The Valley of Strength. Thick walls. I sleep better behind them.\"", "NOD" },
+    },
+    jovial = {
+      { "say", "Orgrimmar, here I come! Somebody tell the cook at the inn to fire up the boar ribs!", "CHEER" },
+      { "emote", "waves farewell with a wide grin as red light swirls up. \"Off to Orgrimmar! I will bring back a souvenir. Probably sand.\"", "WAVE" },
+      { "emote", "fans away a puff of red dust that drifts out of the rising light." },
+      { "say", "Ten seconds of humming, and I am at the bank in Orgrimmar. Magic is wonderful.", "LAUGH" },
+      { "emote", "tips a hat to the company as the drums of Durotar seem to echo faintly. \"Orgrimmar calls! Keep the fire warm, {pal}.\"" },
+      { "emote", "hums along with imaginary war drums. \"Boom, boom, boom! Orgrimmar, coming up!\"", "DANCE" },
+    },
+    spiritual = {
+      { "emote", "bows the head toward Orgrimmar and offers a short prayer for its walls. \"May {spirits} guard the city I am bound for.\"" },
+      { "say", "To Orgrimmar, by the grace of the arcane! Praise be for a short road.", "CHEER" },
+      { "emote", "lifts a rune of teleportation like an offering as the red light rises." },
+      { "say", "I give praise for the strong walls and warm fires of Orgrimmar. I will be there soon.", "TALK" },
+      { "emote", "touches the brow, the heart and the earth in turn. \"A blessing on the road to Orgrimmar, short as it is.\"", "BOW" },
+      { "emote", "smiles as red dust swirls in the gathering light. \"Blessed be the Valley of Strength! I am on my way.\"" },
+    },
+  },
+  tpundercity = {
+    honorable = {
+      { "say", "The Undercity has need of me. I answer, as I promised I would.", "SALUTE" },
+      { "emote", "bows toward the ruins of Lordaeron as a cold light gathers. \"To the Undercity. I leave the company in your care.\"" },
+      { "emote", "speaks the name of the Undercity with quiet respect as the light turns green." },
+      { "say", "I will pay my respects in the Royal Quarter, {pal}, and return before dusk.", "BOW" },
+      { "emote", "draws a cold breath as the arcane takes on the green of the canals. \"The halls beneath the ruins await. I will walk them with honor.\"" },
+      { "emote", "salutes the company, unflinching, as the green glow rises. \"Hold fast until I return.\"", "SALUTE" },
+    },
+    boisterous = {
+      { "say", "To the UNDERCITY! Slime, gloom and echoes that laugh back at you! My favorite!", "LAUGH" },
+      { "emote", "holds the nose dramatically as green light swirls up. \"Into the sewers I vanish! Do not follow me! Truly, do not!\"" },
+      { "emote", "booms a laugh that echoes as if already deep under the ruins." },
+      { "say", "The Undercity! The lift down is slow, so I skip it! Ha!", "CHEER" },
+      { "emote", "flexes for the crowd one last time. \"Tell the bats I am coming! They will want to hear THIS story!\"", "FLEX" },
+      { "emote", "waves both arms as a cold green glow climbs higher. \"Undercity bound! Somebody bring me back a candle!\"", "WAVE" },
+    },
+    mystic = {
+      { "say", "The dead below are restless today. I will listen to them alone.", "TALK" },
+      { "emote", "lowers the voice to a whisper as the light turns the cold green of the canals. \"Beneath the ruins.\"" },
+      { "emote", "lets a single drop of conjured water fall, and it shines green before vanishing." },
+      { "say", "The bones of Lordaeron hold many secrets, {pal}. I return to read a few more.", "NOD" },
+      { "emote", "tilts the head as though hearing distant whispers. \"The Undercity calls in a voice only the patient hear.\"" },
+      { "emote", "fades slowly, like a lantern carried down a long stair. \"Into the dark. I know the way.\"", "BOW" },
+    },
+    cunning = {
+      { "say", "The Undercity. Damp, dark, and full of apothecaries who owe me favors.", "CHUCKLE" },
+      { "emote", "slips a rune from a hidden pocket as a sickly green glow rises. \"Nobody follows a mage into the Undercity. That is half its charm.\"" },
+      { "emote", "checks a list of names and smiles at one of them as the casting deepens." },
+      { "say", "Off to the Undercity, {pal}. Somebody down there is selling bat wings at a loss.", "TALK" },
+      { "emote", "wrinkles the nose with a sly grin. \"The smell is free. The secrets cost extra.\"", "NOD" },
+      { "emote", "gives the company a two-fingered salute. \"If anybody asks, I went somewhere sunny.\"" },
+    },
+    grim = {
+      { "say", "The Undercity. Cold, quiet, and nobody asks questions.", "NOD" },
+      { "emote", "watches the green light rise without blinking. \"Under the ruins. Fitting.\"" },
+      { "emote", "pulls the cloak tight against a chill that has not arrived yet." },
+      { "say", "Back to the Undercity. The canals stink. The walls hold.", "TALK" },
+      { "emote", "stares down, as if seeing through the floor. \"Down there, the dead keep better company.\"" },
+      { "emote", "spends a rune without ceremony. \"Bank, then the long dark. Do not wait.\"", "NOD" },
+    },
+    jovial = {
+      { "say", "Undercity, here I come! Hold your nose for me, {pal}. I will be holding mine.", "LAUGH" },
+      { "emote", "pinches the nose with a grin as a green glow swirls up. \"Off to the Undercity! Wish me luck with the smell!\"" },
+      { "emote", "wiggles the fingers spookily as the green light climbs higher." },
+      { "say", "Teleport to the Undercity! No lift, no stairs, and no bats in my hair this time!", "CHEER" },
+      { "emote", "waves farewell with both hands. \"Back soon! I will bring a candle for everybody.\"", "WAVE" },
+      { "emote", "shivers dramatically as cold green light rises. \"Brr! The Undercity is chilly. Should have packed a sweater!\"" },
+    },
+    spiritual = {
+      { "emote", "murmurs a prayer for the restless dead as cold green light rises. \"Peace to the halls of the Undercity.\"" },
+      { "say", "To the Undercity, where even the dark has its faithful. Blessed be the way down.", "TALK" },
+      { "emote", "touches the brow and bows toward the ruins of Lordaeron." },
+      { "say", "May {spirits} light the canals for me. I am on my way below.", "NOD" },
+      { "emote", "lifts a rune of teleportation as an offering. \"Grace for the journey, and grace for those who wait below.\"", "BOW" },
+      { "emote", "smiles softly as the cold glow gathers. \"Praise be! The Undercity is only ten seconds away.\"" },
+    },
+  },
+  tpthunderbluff = {
+    honorable = {
+      { "say", "Thunder Bluff calls me, {pal}, and I answer with the respect its elders are owed.", "BOW" },
+      { "emote", "faces the mesas of Mulgore as the arcane rises. \"To Thunder Bluff. I will return as swiftly as I leave.\"" },
+      { "emote", "lowers the head in a show of respect to the distant elders." },
+      { "say", "The wind of the mesas is clean and honest. I will carry some of it back to you.", "TALK" },
+      { "emote", "salutes as the light carries the scent of grass and rain. \"Keep the company safe while I am away.\"", "SALUTE" },
+      { "emote", "speaks the name of the bluff with care. \"The elders keep their word. I keep mine. I will return.\"" },
+    },
+    boisterous = {
+      { "say", "THUNDER BLUFF! Up past the clouds without a single lift! Who else can say that?", "CHEER" },
+      { "emote", "spreads both arms as a gust of wind seems to blow out of the rising light. \"To the top of the world! The wind cannot stop me!\"", "ROAR" },
+      { "emote", "whoops loudly enough to startle every bird in sight." },
+      { "say", "The rope bridges will swing when I land, and the whole bluff will know I have arrived!", "LAUGH" },
+      { "emote", "flexes once, then pretends to dive off a cliff. \"Off to the mesas! Nobody falls off the bluff with my luck!\"" },
+      { "emote", "waves wildly to everyone in sight. \"Tell the tauren I am bringing my appetite!\"", "WAVE" },
+    },
+    mystic = {
+      { "say", "The wind over the mesas speaks my name. I will answer it alone.", "TALK" },
+      { "emote", "breathes in, and the scent of rain and grass rises with the arcane light. \"Mulgore. High and quiet.\"" },
+      { "emote", "lets a feather of light drift up from an open palm and follows its rise with the eyes." },
+      { "say", "Above the plains, closer to the sky. A fine place to think.", "NOD" },
+      { "emote", "turns slowly, as if listening to totems far away. \"The Elder Rise is waiting. I will not keep it waiting.\"" },
+      { "emote", "smiles faintly as the light turns the gold of afternoon grass. \"Thunder Bluff, alone and gladly.\"", "BOW" },
+    },
+    cunning = {
+      { "say", "Thunder Bluff. No wind rider fee, no lift, no waiting. Smartest rune I ever spent.", "CHUCKLE" },
+      { "emote", "glances at the long road to Mulgore and shakes the head with a smile. \"Walking is for those with no runes.\"" },
+      { "emote", "tucks a list of the bluff's fur traders into a sleeve as the light rises." },
+      { "say", "Off to Thunder Bluff, {pal}. The leatherworkers there sell hides cheaper than anywhere.", "TALK" },
+      { "emote", "winks at the company. \"If the bridges sway, I was never there.\"", "NOD" },
+      { "emote", "tips an imaginary hat toward the mesas. \"The view from the bluff is priceless. Luckily, so is my rune.\"" },
+    },
+    grim = {
+      { "say", "Thunder Bluff. High, windy, and far from everything. Fine by me.", "NOD" },
+      { "emote", "watches the light rise without expression. \"The mesas. A long drop. Thin air.\"" },
+      { "emote", "spends a rune and braces against a wind that has not come yet." },
+      { "say", "Off to Thunder Bluff. The wind there is cold, but honest.", "TALK" },
+      { "emote", "pulls the hood up as gold light climbs. \"Mulgore. Quiet, for now.\"" },
+      { "emote", "glances once at the company. \"If the bridges hold, I will return.\"", "SHY" },
+    },
+    jovial = {
+      { "say", "Thunder Bluff, here I come! Somebody save me a slice of plainstrider pie!", "CHEER" },
+      { "emote", "holds on to a hat as a gust of wind seems to blow out of the rising light. \"Breezy up there today!\"", "LAUGH" },
+      { "emote", "hums a tune about rope bridges while the arcane swirls." },
+      { "say", "Teleport to Thunder Bluff! No lift, no climbing, and no looking down. Perfect!", "LAUGH" },
+      { "emote", "waves farewell with a wide grin. \"Off to the mesas! I will wave to you from the top!\"", "WAVE" },
+      { "emote", "pretends to wobble on a swaying bridge. \"Whoa! Hold steady, rope bridge! Thunder Bluff, coming up!\"" },
+    },
+    spiritual = {
+      { "emote", "bows toward the mesas of Mulgore. \"Blessed be the high places, and those who dwell there.\"" },
+      { "say", "To Thunder Bluff, near the sky and the Earth Mother both. Praise be!", "CHEER" },
+      { "emote", "lifts both palms to the wind as the golden light rises." },
+      { "say", "May {spirits} steady my landing on the bluff. I am on my way.", "TALK" },
+      { "emote", "whispers a prayer for the rope bridges and all who cross them. \"Keep them safe, by grace.\"", "BOW" },
+      { "emote", "breathes in deeply as the scent of grass and rain fills the air. \"Thunder Bluff. A short road, and a blessed one.\"" },
     },
   },
 }
