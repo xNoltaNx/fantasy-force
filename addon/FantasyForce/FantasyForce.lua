@@ -4044,6 +4044,9 @@ function bankWindow.build(w)
   w.items_ = shown
   if #shown == 0 and #list > 0 then out.empty = "Nothing matches." elseif #list == 0 and not w.mineShown then out.empty = "Nothing here." end
   out.footer = #shown .. (#shown == 1 and " item" or " items")
+  -- the bank alt's Sort, while it works and a moment after: "Sorting: 12 of 46", "Sorted: 46 moves" (BankSort.lua)
+  local note = ns.bankSort and ns.bankSort.note()
+  if note then out.footer = out.footer .. "    " .. note end
   return out
 end
 
@@ -4298,6 +4301,11 @@ function bankWindow.make(w, host)
     end)
   if w.view then w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350, -4) end
   ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 378)
+  -- the bank alt's Sort, at the right of the search row (BankSort.lua)
+  if ns.bankSort then
+    w.sortButton = ns.bankSort.makeButton(host, 20)
+    if w.sortButton then w.sortButton:SetPoint("TOPLEFT", host, "TOPLEFT", 484, -4) end
+  end
 end
 
 bankWindow.VIEW_ICONS = { grid = "Interface\\Buttons\\Button-Backpack-Up", list = "Interface\\Icons\\INV_Misc_Note_01" }
@@ -4308,6 +4316,9 @@ function bankWindow.after(w, data)
   if w.altButton then
     w.altButton.text:SetText(isBankAlt() and ("Bank alt " .. ui.TICK) or "Set bank alt")
     if ui.canSetBankAlt() then w.altButton:Show() else w.altButton:Hide() end
+  end
+  if w.sortButton then
+    if isBankAlt() then w.sortButton:Show() else w.sortButton:Hide() end
   end
   if w.view then
     local icon = bankWindow.VIEW_ICONS[w.grid and "list" or "grid"]
@@ -6670,9 +6681,9 @@ function ui.button(parent, x, y, width, label, onClick, tip)
   return b
 end
 
--- A small icon button with a tooltip.
-function ui.iconButton(parent, texture, size, title, text, onClick)
-  local b = newFrame("Button", nil, parent)
+-- A small icon button with a tooltip (name: a global name, for a frame of our own others may look for).
+function ui.iconButton(parent, texture, size, title, text, onClick, name)
+  local b = newFrame("Button", name, parent)
   if not b then return nil end
   b:SetSize(size, size)
   b.icon = b:CreateTexture(nil, "ARTWORK")

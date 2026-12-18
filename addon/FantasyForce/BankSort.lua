@@ -629,6 +629,147 @@ function BS.setSortsOnOpen(on)
 end
 BS.OPEN_DELAY = 0.5 -- the bank's things arrive a moment after it opens
 
+-- ----------------------------------------------------------------- buttons --
+-- Sort is the game's clean-up broom, an icon with a tooltip: on the Bank tab (bankWindow.make puts it at the right of
+-- the search row), and beside the game's bag and bank windows while they're open: our own frames on UIParent, placed
+-- by reading where those windows are (their left, right and top), nothing written to them. Each shows its line beside
+-- it: how far it's got, then the result, for a few seconds. Only on the bank alt.
+BS.ICON, BS.SHOW_FOR = "Interface\\Icons\\INV_Pet_Broom", 6
+local ui = ns.ff.ui
+
+-- The line while it works and SHOW_FOR seconds after: nil the rest of the time.
+function BS.note()
+  if BS.run then return BS.line end
+  if BS.line and time() - num(BS.lineAt, 0) < BS.SHOW_FOR then return BS.line end
+  return nil
+end
+
+local function tipText()
+  if BS.atBank then
+    return "Puts your bank and bags in the guild bank's order: herbs, metal and stone, cloth and the other trade goods, "
+      .. "then flasks, potions and food, gear, recipes, bags, quest items, and grey junk last."
+  end
+  return "Puts your bags in the guild bank's order (and your bank too, while it's open)."
+end
+
+function BS.makeButton(parent, size, name)
+  return ui.iconButton(parent, BS.ICON, size, "Sort", tipText, function()
+    local ok, why = BS.start("button")
+    if not ok and not BS.run then say(why) end
+  end, name)
+end
+
+local sides = {}
+local function sideButton(which)
+  local b = sides[which]
+  if b or not UIParent then return b end
+  b = BS.makeButton(UIParent, 24, "FantasyForceSort" .. which)
+  if not b then return nil end
+  try(b.SetFrameStrata, b, "HIGH")
+  b.line = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  if which == "Bags" then
+    b.line:SetPoint("RIGHT", b, "LEFT", -8, 0)
+    b.line:SetJustifyH("RIGHT")
+  else
+    b.line:SetPoint("LEFT", b, "RIGHT", 8, 0)
+    b.line:SetJustifyH("LEFT")
+  end
+  -- a dark backing, as a tooltip's, so the line reads over the world
+  b.lineBg = b:CreateTexture(nil, "BACKGROUND")
+  b.lineBg:SetPoint("TOPLEFT", b.line, "TOPLEFT", -5, 4)
+  b.lineBg:SetPoint("BOTTOMRIGHT", b.line, "BOTTOMRIGHT", 5, -4)
+  b.lineBg:SetColorTexture(0, 0, 0, 0.75)
+  b.line:Hide()
+  b.lineBg:Hide()
+  b:Hide()
+  sides[which] = b
+  return b
+end
+
+local function scaleOf(f) return num(try(f.GetEffectiveScale, f), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1) end
+local function showing(f) return type(f) == "table" and try(f.IsShown, f) == true end
+
+-- The bag window to sit beside: the combined bags, else the topmost open one.
+function BS.bagWindow()
+  if showing(ContainerFrameCombinedBags) then return ContainerFrameCombinedBags end
+  local best, bestTop
+  for i = 1, num(NUM_CONTAINER_FRAMES, 13) do
+    local f = _G and _G["ContainerFrame" .. i]
+    local top = showing(f) and try(f.GetTop, f)
+    if top and (not bestTop or top > bestTop) then best, bestTop = f, top end
+  end
+  return best
+end
+
+-- Puts each side button beside its window, or away: the bags' just left of the bag window's top, the bank's just right
+-- of the bank window's.
+function BS.placeButtons()
+  local alt = x.isBankAlt()
+  local bag = alt and BS.bagWindow()
+  local b = (bag or sides.Bags) and sideButton("Bags")
+  if b then
+    local l, t = bag and try(bag.GetLeft, bag), bag and try(bag.GetTop, bag)
+    if l and t then
+      local s = scaleOf(bag)
+      b:ClearAllPoints()
+      b:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", l * s - 2, t * s - 6)
+      b:Show()
+    else
+      b:Hide()
+    end
+  end
+  local bank = alt and BS.atBank and showing(BankFrame) and BankFrame
+  b = (bank or sides.Bank) and sideButton("Bank")
+  if b then
+    local r, t = bank and try(bank.GetRight, bank), bank and try(bank.GetTop, bank)
+    if r and t then
+      local s = scaleOf(bank)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + 2, t * s - 6)
+      b:Show()
+    else
+      b:Hide()
+    end
+  end
+  BS.drawLines()
+end
+
+-- The line beside each side button, and the Bank tab's footer.
+function BS.drawLines()
+  local note = BS.note()
+  for _, b in pairs(sides) do
+    if note and b:IsShown() then
+      b.line:SetText(note)
+      b.line:Show()
+      b.lineBg:Show()
+    else
+      b.line:Hide()
+      b.lineBg:Hide()
+    end
+  end
+  local w = x.bankWindow
+  if w and w.frame and ui.visible(w.frame) then pcall(ui.render, w) end
+end
+
+-- After a result, the lines go once it's been shown long enough.
+local shownFor = 0
+BS.onStatus(function()
+  shownFor = shownFor + 1
+  local mine = shownFor
+  BS.drawLines()
+  if not BS.run then ns.after(BS.SHOW_FOR + 0.1, function() if mine == shownFor then BS.drawLines() end end) end
+end)
+
+-- The game's bag windows say when they open and close (its callback registry); the bank has its events.
+if type(EventRegistry) == "table" and EventRegistry.RegisterCallback then
+  local owner = {}
+  local function soon() BS.placeButtons() ns.after(0.05, BS.placeButtons) end
+  for _, ev in ipairs({ "ContainerFrame.OpenBag", "ContainerFrame.CloseBag", "ContainerFrame.OpenAllBags",
+    "ContainerFrame.CloseAllBags" }) do
+    pcall(EventRegistry.RegisterCallback, EventRegistry, ev, function() pcall(soon) end, owner)
+  end
+end
+
 -- ------------------------------------------------------------------ events --
 local frame = CreateFrame and CreateFrame("Frame") or nil
 if frame then
@@ -640,12 +781,15 @@ if frame then
     pcall(function()
       if event == "BANKFRAME_OPENED" then
         BS.atBank = true
+        pcall(BS.placeButtons)
+        ns.after(0.05, function() pcall(BS.placeButtons) end) -- once the game has put its window in place
         if BS.sortsOnOpen() and x.isBankAlt() then
           ns.after(BS.OPEN_DELAY, function() if BS.atBank and not BS.run then BS.start("open") end end)
         end
       elseif event == "BANKFRAME_CLOSED" then
         BS.atBank = false
         if BS.run then BS.step() end
+        pcall(BS.placeButtons)
       elseif event == "PLAYER_REGEN_DISABLED" then
         BS.stop("Stopped: combat.")
       elseif BS.run then

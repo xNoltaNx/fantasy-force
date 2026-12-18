@@ -484,3 +484,85 @@ check(lay(O.opts.bags, BANK) == SORTED_BANK and lay(O.opts.bags, BAGS) == SORTED
 check(O.env.FantasyForceCharDB.sortOnOpen == true, "kept per character")
 
 print("bank-sort: the option ok")
+
+-- -------------------------------------------------------------- the buttons --
+-- Sort is an icon (the game's clean-up broom) with a tooltip: beside the game's bags and bank windows while they're
+-- open (our own frames, placed by reading where those windows are: nothing written to them), and on the Bank tab.
+-- Only on the bank alt.
+O.closeBank()
+BS.setSortsOnOpen(false)
+run(5)
+local function side(c, which) return c.env["FantasyForceSort" .. which] end
+check(not shown(side(O, "Bags")) and not shown(side(O, "Bank")), "nothing beside closed bags and bank")
+-- the bags: just left of the topmost bag window (the herb bag's, over the backpack's), at its top
+O.openBags()
+local sb, top = side(O, "Bags"), O.env.ContainerFrame2
+check(shown(sb) and shown(top), "opening the bags shows Sort beside them")
+check(sb:GetRight() <= top:GetLeft() and sb:GetRight() >= top:GetLeft() - 8 and sb:GetTop() <= top:GetTop()
+  and sb:GetTop() >= top:GetTop() - 40, "just left of the topmost bag window, at its top")
+check(sb:GetParent() ~= top and sb.icon and sb.icon._texture == "Interface\\Icons\\INV_Pet_Broom", "our own frame, the broom")
+O.closeBags()
+check(not shown(sb), "closing the bags hides it")
+-- the bank's, right of the bank window at its top; clicking it sorts
+messy()
+O.openBags()
+O.openBank()
+run(1)
+local kb, bankWin = side(O, "Bank"), O.env.BankFrame
+check(shown(kb) and kb:GetLeft() >= bankWin:GetRight() and kb:GetLeft() <= bankWin:GetRight() + 8
+  and kb:GetTop() <= bankWin:GetTop() and kb:GetTop() >= bankWin:GetTop() - 40, "Sort just right of the bank window")
+O.moves = 0
+FakeGame.click(O, kb)
+run(0.35)
+local line = kb.line
+check(shown(line) and tostring(line._text):match("^Sorting: %d+ of %d+$"), "the progress line beside it: " .. tostring(line and line._text))
+for _ = 1, 120 do
+  if not BS.run then break end
+  run(0.5)
+end
+check(lay(O.opts.bags, BANK) == SORTED_BANK and lay(O.opts.bags, BAGS) == SORTED_BAGS, "its click sorts the bank and bags")
+check(shown(line) and line._text == "Sorted: " .. O.moves .. " moves", "then the result: " .. tostring(line._text))
+run(10)
+check(not shown(line), "which goes after a few seconds")
+O.closeBank()
+check(not shown(kb), "closing the bank hides it")
+O.closeBags()
+-- nothing written to the game's frames, nothing hooked
+check(#O.taint == 0, "nothing of the game's tainted: " .. table.concat(O.taint, "; "))
+-- Grukka never sees them
+G.openBags()
+G.openBank()
+run(1)
+check(not shown(side(G, "Bags")) and not shown(side(G, "Bank")), "not on Grukka")
+G.closeBags()
+G.closeBank()
+
+-- The Bank tab: the broom at the right of its search row, on the bank alt only; while it sorts, the footer says how far.
+O.closeBank()
+messy()
+O.slash("bank")
+local ov = O.ns.ff.panel.views.Bank
+O.ns.ff.ui.render(ov)
+check(shown(ov.sortButton) and ov.sortButton.icon._texture == "Interface\\Icons\\INV_Pet_Broom", "the Bank tab has Sort")
+check(ov.sortButton:GetLeft() > ov.groupsBox:GetLeft(), "right of Groups")
+O.moves = 0
+FakeGame.click(O, ov.sortButton)
+run(0.35)
+check(tostring(ov.footer and ov.footer._text):match("Sorting: %d+ of %d+"), "the footer says how far: "
+  .. tostring(ov.footer and ov.footer._text))
+for _ = 1, 120 do
+  if not BS.run then break end
+  run(0.5)
+end
+check(lay(O.opts.bags, BAGS) == SORTED_BAGS, "with the bank shut, the Bank tab's Sort sorts the bags")
+check(tostring(ov.footer._text):find("Sorted: " .. O.moves .. " moves", 1, true), "then the result: " .. tostring(ov.footer._text))
+run(10)
+check(not tostring(ov.footer._text):find("Sorted", 1, true), "and back to its count: " .. tostring(ov.footer._text))
+O.slash("bank")
+G.slash("bank")
+local gv = G.ns.ff.panel.views.Bank
+G.ns.ff.ui.render(gv)
+check(not shown(gv.sortButton), "Grukka's Bank tab has no Sort")
+G.slash("bank")
+
+print("bank-sort: the buttons ok")

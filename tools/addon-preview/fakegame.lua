@@ -131,6 +131,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@Tithe.lua"] = true
   ADDON_FILES["@TitheData.lua"] = true
   ADDON_FILES["@MatTrack.lua"] = true
+  ADDON_FILES["@BankSort.lua"] = true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -1287,8 +1288,124 @@ function FakeGame.newClient(o)
       end
     end
   end
-  client.openBags = function() client.drawBags() bagFrame:Show() end
-  client.closeBags = function() bagFrame:Hide() end
+  -- The game's callback registry (CallbackRegistryMixin): addons may listen (RegisterCallback(event, fn, owner):
+  -- fn(owner, ...)); the game's bag windows say when they open and close ("ContainerFrame.OpenBag" / "CloseBag").
+  client.callbacks = {}
+  env.EventRegistry = {
+    RegisterCallback = function(_, event, fn, owner)
+      client.callbacks[event] = client.callbacks[event] or {}
+      table.insert(client.callbacks[event], { fn = fn, owner = owner })
+    end,
+    TriggerEvent = function(_, event, ...)
+      for _, c in ipairs(client.callbacks[event] or {}) do
+        if c.owner ~= nil then c.fn(c.owner, ...) else c.fn(...) end
+      end
+    end,
+  }
+  -- The other bags (1 to 4, those opts.bags has), each its own window above the one before, as the game's separate
+  -- bag windows stand: ContainerFrame2.. (its ID the bag), buttons ContainerFrame2Item1.., titled opts.bagNames[bag].
+  client.bagWindows = { [0] = bagFrame }
+  local function otherBag(bag)
+    local f = client.bagWindows[bag]
+    if f then return f end
+    local below = client.bagWindows[bag - 1] or bagFrame
+    local n = slots(bag)
+    f = gameFrame(mock("Frame", "ContainerFrame" .. (bag + 1), env.UIParent))
+    env["ContainerFrame" .. (bag + 1)] = f
+    f:SetSize(196, 40 + math.ceil(n / 4) * 43)
+    f:SetPoint("BOTTOMRIGHT", below, "TOPRIGHT", 0, 8)
+    f._idNum, f._shown, f._strata, f._dressed = bag, false, "MEDIUM", true
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.1, 0.08, 0.06, 0.95)
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", f, "TOP", 0, -8)
+    title:SetText(o.bagNames and o.bagNames[bag] or "Bag")
+    f.buttons = {}
+    for i = 1, n do
+      local b = gameFrame(mock("Button", "ContainerFrame" .. (bag + 1) .. "Item" .. i, f))
+      TEMPLATES.ItemButtonTemplate(b)
+      b._idNum = i
+      rawset(b, "GetBagID", function(self) return self._parent and self._parent._idNum or 0 end)
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + ((i - 1) % 4) * 43, -32 - math.floor((i - 1) / 4) * 43)
+      f.buttons[i] = b
+    end
+    client.bagWindows[bag] = f
+    return f
+  end
+  local function fill(b, s)
+    if s then
+      b.icon:SetTexture((item(s.id) or {}).icon or 134400)
+      env.SetItemButtonCount(b, s.count)
+      env.SetItemButtonQuality(b, (item(s.id) or {}).quality)
+    else
+      b.icon:SetTexture(nil)
+      env.SetItemButtonCount(b, 0)
+      b.IconBorder:Hide()
+    end
+  end
+  local drawBackpack = client.drawBags
+  function client.drawBags()
+    drawBackpack()
+    for bag = 1, env.NUM_BAG_SLOTS do
+      if o.bags and o.bags[bag] and slots(bag) > 0 then
+        local f = otherBag(bag)
+        for i, b in ipairs(f.buttons) do fill(b, o.bags[bag][i]) end
+      end
+    end
+  end
+  client.openBags = function()
+    client.drawBags()
+    bagFrame:Show()
+    env.EventRegistry:TriggerEvent("ContainerFrame.OpenBag", bagFrame)
+    for bag = 1, env.NUM_BAG_SLOTS do
+      local f = client.bagWindows[bag]
+      if f and slots(bag) > 0 then
+        f:Show()
+        env.EventRegistry:TriggerEvent("ContainerFrame.OpenBag", f)
+      end
+    end
+  end
+  client.closeBags = function()
+    for bag = env.NUM_BAG_SLOTS, 1, -1 do
+      local f = client.bagWindows[bag]
+      if f and f._shown then
+        f:Hide()
+        env.EventRegistry:TriggerEvent("ContainerFrame.CloseBag", f)
+      end
+    end
+    bagFrame:Hide()
+    env.EventRegistry:TriggerEvent("ContainerFrame.CloseBag", bagFrame)
+  end
+  -- The bank (client.openBank() / closeBank()): the game's BankFrame, a UI panel on the left, drawn from its first
+  -- tab (opts.bankBags[1]) by the game, ten slots a row (client.drawBank(), again after each move).
+  env.BankFrame = gameFrame(mock("Frame", "BankFrame", env.UIParent))
+  local bank = env.BankFrame
+  bank:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
+  bank:SetSize(452, 120)
+  bank._shown, bank._strata, bank._dressed = false, "MEDIUM", true
+  local bankBg = bank:CreateTexture(nil, "BACKGROUND")
+  bankBg:SetAllPoints()
+  bankBg:SetColorTexture(0.1, 0.08, 0.06, 0.95)
+  local bankTitle = bank:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  bankTitle:SetPoint("TOP", bank, "TOP", 0, -8)
+  bankTitle:SetText("Bank")
+  client.bankButtons = {}
+  function client.drawBank()
+    local tab = o.bankBags and o.bankBags[1]
+    local n = tab and slots(tab) or 0
+    bank:SetHeight(48 + math.ceil(math.max(n, 1) / 10) * 43)
+    for i = 1, n do
+      local b = client.bankButtons[i]
+      if not b then
+        b = gameFrame(mock("Button", nil, bank))
+        TEMPLATES.ItemButtonTemplate(b)
+        b:SetPoint("TOPLEFT", bank, "TOPLEFT", 12 + ((i - 1) % 10) * 43, -34 - math.floor((i - 1) / 10) * 43)
+        client.bankButtons[i] = b
+      end
+      fill(b, o.bags[tab][i])
+    end
+  end
   client.mouseClick = function(f, button, alt)
     client.mouseFocus, client.alt = f, alt and true or false
     client.fire("GLOBAL_MOUSE_DOWN", button or "LeftButton")
