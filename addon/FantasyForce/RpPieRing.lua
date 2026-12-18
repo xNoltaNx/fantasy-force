@@ -995,8 +995,8 @@ G.FLYOUT = G.kind({
     end
     return out
   end,
-  -- the key let go on it: its cast ran in that same click; its line now (resting a while after it went, the
-  -- fly-out's spells sharing one rest: rp.send), or why not
+  -- the key let go on it: its cast ran in that same click; its line now (resting a while after it went, each spell
+  -- keeping its own rest: rp.send), or why not
   released = function(item)
     if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
     local said = rp.send(item.opt.key, nil, rp.shift(), rp.alt(), item.macro ~= nil)
