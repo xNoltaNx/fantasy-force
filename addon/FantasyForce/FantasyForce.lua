@@ -6907,6 +6907,8 @@ function panel.makeOptions(page)
       o.keyStatus = l
       panel.optionsStatus()
     end)
+    -- where lines go, Say or Group (RpChat's toggle, as the editor's and the wheel's chip), at the title's right end
+    if rp.chatSpot then o.chatWay = rp.chatSpot(s, floor(s:GetWidth()) - 124, -1, 120) end
   end
 
   -- Force Favors (Favors.lua): your total and title, the Chronicle, and for officers the weekly herald's switch;

@@ -41,7 +41,7 @@
 --   RpVoices.VOICES (honorable boisterous mystic cunning grim jovial spiritual); a voice missing speaks Jovial's.
 --   A line: { "say" or "emote", text, anim, side }; side, optional: "Horde" or "Alliance", a line naming that side's
 --   cities, said by that side only.
---   - "say" is speech: it goes as /say (a chat bubble over you) or to the chat your chat box is on.
+--   - "say" is speech: it goes as /say (a chat bubble over you), or to your party or raid with Say or Group on Group.
 --   - "emote" is an action ("cracks the knuckles."), sent as /e after your name, third person, starting lower case,
 --     fitting anyone (never he, she, his or her). With one quoted part at its end it is action and speech:
 --     taps a staff and grins. "Water, bread, portals. Name it, {pal}."  -> /e the action, then /say the speech.

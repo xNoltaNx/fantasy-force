@@ -493,12 +493,14 @@ do
   FakeGame.runMacro(P, idx)
   check(#P.said > n and P.said[#P.said].chatType == "EMOTE" and P.said[n + 1].chatType == "EMOTE", "Alt held: the emote only")
   P.alt = false
-  P.chatBox._attrs = { chatType = "GUILD" }
+  P.ns.rp.setChatWay("group")
+  P.env.IsInGroup = function() return true end
   P.shift = true
   n = #P.said
   FakeGame.runMacro(P, idx)
-  check(sentLine(P, "water", n, "SAY"), "Shift held: /say, whatever the chat box is on")
-  P.shift, P.chatBox._attrs = false, { chatType = "SAY" }
+  check(sentLine(P, "water", n, "SAY") and P.said[#P.said].chatType ~= "PARTY", "Group in a party, Shift held: /say, that once")
+  P.shift, P.env.IsInGroup = false, nil
+  P.ns.rp.setChatWay("say")
   check(#P.blocked == 0, "nothing blocked from the key: " .. table.concat(P.blocked, "; "))
 
   -- a situation that only speaks, and a fly-out spell
