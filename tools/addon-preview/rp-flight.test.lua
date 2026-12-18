@@ -237,6 +237,154 @@ do
   G.ns.rpWheel.close(true)
 end
 
+-- -------------------------------------------------------- as every other line --
+-- Hold the key, flick out past Talk, on to Flight and let go: its line, Shift (/say) and Alt (the emote alone) as held.
+-- Tap and click: right-click Flight for its lines, filled in, to pick one; Put on action bar makes /rp flight. On the
+-- ground /rp flight says why not, in one line.
+local sin, cos, sqrt = math.sin, math.cos, math.sqrt
+local function flickTalkTo(c, key, mods)
+  FakeGame.moveCursor(c, CX, CY)
+  FakeGame.keyDown(c, "T")
+  tick(c, 0.3)
+  local b
+  for _, s in ipairs(c.ns.rpWheel.slices) do if s.sit and s.sit.talk then b = s end end
+  local r = sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+  FakeGame.moveCursor(c, CX + b.spot.x * 0.5, CY + b.spot.y * 0.5)
+  tick(c, 1 / 60)
+  FakeGame.moveCursor(c, CX + b.spot.x * (r + 12) / r, CY + b.spot.y * (r + 12) / r)
+  tick(c, 0.5)
+  local rb = inBubble(c, key)
+  local rx, ry = c.ns.rpPieRing.ringCentre()
+  FakeGame.moveCursor(c, rx + sin(rb.angle) * 90, ry + cos(rb.angle) * 90)
+  tick(c, 0.1)
+  for k, v in pairs(mods or {}) do c[k] = v end
+  FakeGame.keyUp(c, "T")
+  for k in pairs(mods or {}) do c[k] = false end
+  tick(c, 0.4)
+end
+local function chatTypes(c, n)
+  local out = {}
+  for i = n + 1, #(c.said or {}) do out[#out + 1] = c.said[i].chatType end
+  return table.concat(out, ",")
+end
+do
+  local P = mk("Pell Skyhook")
+  local n = #(P.said or {})
+  FakeGame.runSlash(P, "/rp flight", P.chatBox)
+  check(#(P.said or {}) == n and tostring(P.chat[#P.chat]):find("only while you're on a flight path", 1, true),
+    "on the ground: no line, one why not: " .. tostring(P.chat[#P.chat]))
+  P.chatBox._attrs = { chatType = "GUILD" }
+  P.env.IsInGuild = function() return true end
+  fly(P, 2)
+  run(70)
+  n = #(P.said or {})
+  flickTalkTo(P, "flight")
+  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "GUILD", "flicked to Flight: its line, to the guild "
+    .. "the chat box is on: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  n = #(P.said or {})
+  flickTalkTo(P, "flight", { shift = true })
+  check(saidSince(P, n):find("Crossroads", 1, true) and not chatTypes(P, n):find("GUILD", 1, true),
+    "Shift: where you stand: " .. chatTypes(P, n))
+  n = #(P.said or {})
+  flickTalkTo(P, "flight", { alt = true })
+  check(chatTypes(P, n) == "EMOTE", "Alt: the emote alone: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  -- tap, Talk, right-click Flight: its lines as they'd go now
+  openTalk(P)
+  local rb = inBubble(P, "flight")
+  FakeGame.moveCursor(P, centre(P, rb))
+  FakeGame.mouseClick(P, "RightButton")
+  local m = P.ns.rp.menu
+  check(m and m:IsShown(), "right-click Flight: its lines to pick from")
+  local rows = {}
+  for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
+  local live = P.ns.rpFlight.situation()
+  check(#rows == #live.lines + 1 and rows[#rows].text._text == "Put on action bar", "its lines, then Put on action bar: " .. #rows)
+  for i = 1, #rows - 1 do
+    local t = rows[i].text._text
+    check(t:find("Crossroads", 1, true) and not t:find("[{}]"), "each line filled in as it would go: " .. t)
+  end
+  n = #(P.said or {})
+  FakeGame.click(P, rows[1])
+  check(saidSince(P, n):find("Crossroads", 1, true), "a line picked: said: " .. saidSince(P, n))
+  P.ns.rpWheel.close(true)
+  tick(P, 0.4)
+  check(P.ns.rp.toBar("flight") == nil, "Put on action bar: made")
+  local made
+  for _, mac in pairs(P.macros) do if mac.body == "/rp flight" then made = mac end end
+  check(made and made.icon == "Ability_Mount_Wyvern_01", "a macro saying /rp flight, with Flight's picture")
+end
+
+-- ------------------------------------------------------------ the game's timing --
+-- UnitOnTaxi may say so a moment after control goes, and still say so a moment after it comes back: the flight is
+-- timed from take-off to landing all the same.
+do
+  local L = mk("Lagga Slowwing")
+  fly(L, 2, 0.5)
+  check(L.ns.rp.charDB().rpFlight == nil, "control gone, not on the taxi yet: nothing")
+  run(1)
+  local cur = L.ns.rp.charDB().rpFlight
+  check(cur and cur.to == "Crossroads, The Barrens" and cur.timed, "a moment later: under way, where to known, timed")
+  run(150)
+  L.fire("PLAYER_CONTROL_GAINED")
+  run(0.5)
+  L.onTaxi = false
+  run(3)
+  local r = (L.db().rpFlights or {})["Orgrimmar, Durotar > Crossroads, The Barrens"]
+  check(r and r.t == 151, "timed from take-off to landing: " .. tostring(r and r.t))
+end
+
+-- A login (not a /reload) with a flight kept from before it: still under way and where to known, but how far along
+-- isn't: its line says where to and how long since the login, no time left; and it's never timed.
+do
+  local db, charDB = {}, { rpVoice = { voice = "grim" } }
+  local A = mk("Rhea Relog", { db = db, charDB = charDB })
+  db.rpFlights = { ["Orgrimmar, Durotar > Thunder Bluff, Mulgore"] = { t = 400, n = 1 } }
+  fly(A, 3)
+  run(100)
+  local B = mk("Rhea Relog", { db = db, charDB = charDB, onTaxi = true })
+  local n = #(B.said or {})
+  FakeGame.runSlash(B, "/rp flight", B.chatBox)
+  local said = saidSince(B, n):lower()
+  check(said:find("thunder bluff", 1, true) and said:find("under a minute", 1, true) and not said:find("about", 1, true),
+    "logged in mid-flight: where to, flown since the login, no time left: " .. said)
+  run(200)
+  FakeGame.land(B)
+  check(db.rpFlights["Orgrimmar, Durotar > Thunder Bluff, Mulgore"].n == 1, "and never timed")
+end
+
+-- Its lines come from its shuffle bag as every situation's do: each once before any comes again, though the words
+-- change as the minutes pass (a line is held by its words as written). Nothing of Flight's runs every frame, and its
+-- one hook is the read-only one on TakeTaxiNode.
+do
+  local S = mk("Sef Shuffle")
+  local F = S.ns.rpFlight
+  fly(S, 2)
+  run(70)
+  local seen, k = {}, #F.situation().lines
+  for i = 1, k do
+    if i == 3 then run(40) end
+    local live = F.situation()
+    local n = #(S.said or {})
+    FakeGame.runSlash(S, "/rp flight", S.chatBox)
+    local got, id = saidSince(S, n), nil
+    for _, l in ipairs(live.lines) do
+      local want = {}
+      for _, m in ipairs(S.ns.RpLines.outgoing(l, "SAY")) do want[#want + 1] = m.text end
+      if table.concat(want, " | ") == got then id = l.id end
+    end
+    check(id and not seen[id], "line " .. i .. " of " .. k .. ": one not said yet this round: " .. got)
+    seen[id] = true
+  end
+  for f, fn in pairs(S.updaters) do
+    local src = debug.getinfo(fn, "S").source
+    check(src ~= "@RpFlight.lua", "nothing of Flight's runs every frame")
+  end
+  local hooked = {}
+  for _, h in ipairs(S.hooks) do hooked[#hooked + 1] = tostring(h) end
+  check(table.concat(hooked, ","):find("TakeTaxiNode", 1, true) and #FakeGame.tainted(S) == 0,
+    "the one hook, on TakeTaxiNode, and nothing of the game's written to: " .. table.concat(hooked, ","))
+end
+
 -- ---------------------------------------------------------- every voice's lines --
 -- Each of the seven voices has its own Flight lines, four or more where to and how long are known, and some for each of
 -- the rarer cases (no time known for the route; where to not known). Made for every race at both accent strengths and
