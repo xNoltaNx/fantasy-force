@@ -82,6 +82,8 @@ function P.preClick(down)
   if s and not s.flyout then text, pick = A.castNow(s) end
   P.setCast(text)
   if d then d.cast, d.pick = text ~= nil and not inCombat(), pick end
+  -- a ring out: its long buffs on whoever needs them now, for the snippet's pick (RpPieRing.lua)
+  if d and d.ring and ns.rpPieRing then pcall(ns.rpPieRing.preRelease) end
 end
 
 -- After the click: the press opens the pie; the release does what was decided, and the cast comes off. Ctrl held for
@@ -92,8 +94,10 @@ function P.postClick(down)
   P.decision = nil
   P.setCast(nil)
   rp.ctrlTaken = (P.key() or ""):find("CTRL-", 1, true) ~= nil
+  -- a line naming its target names the one the buff went on (RpChat's rp.targetFor; a ring's sets its own)
+  rp.castOn = d and d.pick and d.pick.line and d.pick or nil
   pcall(P.release, d)
-  rp.ctrlTaken = nil
+  rp.ctrlTaken, rp.castOn = nil, nil
   -- the rings' snippets back on the pie's usual shape, for the next press (RpPieRing.lua; out of combat)
   if ns.rpPieRing and not inCombat() then pcall(ns.rpPieRing.arm) end
 end

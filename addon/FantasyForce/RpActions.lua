@@ -16,6 +16,10 @@
 -- before, picked up to drop on a bar. A key on it runs the macro: the cast and the line from the one key, Shift and Alt
 -- read as they're held. Macros, not "/click" of our buttons: a bound /click misses on clients that run keys on the way
 -- down, and a macro casts without any button of ours.
+--
+-- Smart buffs: a long buff or a resurrection (RpClasses' C.BUFFS) goes on whoever needs it, set on the button just
+-- before the click (its PreClick: A.castNow, RpBuffs.lua's pick), out of combat. An action bar's macro and a fight
+-- keep the cast as above (castLine).
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.RpLines or not ns.ff or not ns.ffx then return end
@@ -82,15 +86,20 @@ end
 -- needs it (RpBuffs.lua's pick: its line, nil when nobody does, and the pick itself; that one counts as tried);
 -- anything else, and in a fight, castLine's (and should the pick ever fail, castLine's: the press still casts).
 function A.castNow(s)
-  local B = ns.rpBuffs
-  if B and not inCombat() then
-    local ok, pick = pcall(B.pick, A.entry(s))
-    if ok and pick then
-      B.tried(pick)
-      return pick.line, pick
-    end
+  local pick = A.pickFor(s)
+  if pick then
+    ns.rpBuffs.tried(pick)
+    return pick.line, pick
   end
   return A.castLine(s), nil
+end
+
+-- Out of combat, a long buff's or a resurrection's pick for s now (RpBuffs.lua), nobody marked tried; else nil.
+function A.pickFor(s)
+  local B = ns.rpBuffs
+  if not B or inCombat() then return nil end
+  local ok, pick = pcall(B.pick, A.entry(s))
+  return ok and pick or nil
 end
 
 -- What it casts, for its tooltip.
@@ -103,6 +112,9 @@ function rp.castNote(s)
     return shown(e) .. ": not learned yet, so it only speaks."
   end
   if inCombat() then return "Casts out of combat: in a fight it only speaks." end
+  -- a long buff or a resurrection: who it goes on now, or that nobody needs it (RpBuffs.lua)
+  local pick = A.pickFor(s)
+  if pick then return pick.tip end
   local on = e.on == "friend" and " on your friend, else you." or (e.on == "enemy" and " at your enemy." or ".")
   return "Casts " .. spell .. on
 end
@@ -136,16 +148,30 @@ function A.overlay(key)
   o:SetScript("OnLeave", pass("OnLeave"))
   o:SetScript("OnMouseDown", pass("OnMouseDown"))
   o:SetScript("OnMouseUp", pass("OnMouseUp"))
+  o:SetScript("PreClick", function(self, mouse) pcall(A.preClick, self, mouse) end)
   o:SetScript("PostClick", function(self, mouse) pcall(A.clicked, self, mouse) end)
   return o
 end
 
--- What a click casts (left button only; out of combat).
+-- What a click casts (left button only; out of combat; nil: nothing).
 function A.setCast(o, text)
   if o.castText == text or inCombat() then return end
-  o:SetAttribute("*type1", "macro")
+  o:SetAttribute("*type1", text and "macro" or nil)
   o:SetAttribute("*macrotext1", text)
   o.castText = text
+end
+
+-- Just before a left-click, out of combat: a long buff or a resurrection set on whoever needs it now (A.castNow), the
+-- pick kept for the click's line (A.clicked). The wheel's next frame sets its usual cast back (rp.wheelStep).
+function A.preClick(o, mouse)
+  o.pick = nil
+  local b = o.visual
+  local s = b and (b.opt or b.sit)
+  if mouse == "RightButton" or not s or inCombat() then return end
+  local text, pick = A.castNow(s)
+  if not pick then return end
+  o.pick = pick
+  A.setCast(o, text)
 end
 
 -- o laid over button b where b is now, as large as b takes the mouse (its hit area, 4 past each edge) (out of combat).
@@ -163,13 +189,19 @@ function A.lay(o, b)
 end
 
 -- After the spell: the line (PostClick, the same click), resting a while after it went (rp.send's cast). The button's
--- own click: a slice's, or a ring's spell's.
+-- own click: a slice's, or a ring's spell's. A buff nobody needed (A.preClick): nothing went, one line on why, the
+-- wheel open to try another.
 function A.clicked(o, mouse)
-  local b = o.visual
+  local b, pick = o.visual, o.pick
+  o.pick = nil
   if not b then return end
+  if pick and pick.why and mouse ~= "RightButton" then return print_(pick.why) end
   local cast = mouse ~= "RightButton" and o.castText ~= nil
-  if b.opt then return A.optionClick(b, mouse, cast) end
-  return wheel.click(b, mouse, cast)
+  -- a line naming its target names the one the buff went on (RpChat's rp.targetFor)
+  rp.castOn = cast and pick or nil
+  local ok, err = pcall(b.opt and A.optionClick or wheel.click, b, mouse, cast)
+  rp.castOn = nil
+  if not ok then error(err, 0) end
 end
 
 -- Whether a macro's /cast of s's spell goes before its line (A.macroBody: when its spell is known).

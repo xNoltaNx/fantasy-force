@@ -117,9 +117,12 @@ function rp.gratsWho()
   return G and G.latest(num(try(GetTime), 0)) or nil
 end
 
--- Who a situation's %t names: Grats' own (rp.gratsWho), else your target (rp.target).
+-- Who a situation's %t names: Grats' own (rp.gratsWho), else the one this press's buff went on (rp.castOn, set for
+-- the click by RpActions, RpPie and RpPieRing: RpBuffs.lua's pick; its name nil for you), else your target (rp.target).
 function rp.targetFor(sit)
   if type(sit) == "table" and sit.key == "grats" then return rp.gratsWho() end
+  local on = rp.castOn
+  if type(on) == "table" then return on.name end
   return rp.target()
 end
 

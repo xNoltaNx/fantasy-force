@@ -48,8 +48,9 @@ local function mk(name, class, opts)
     roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end,
     onCast = function(spell, unit)
       local aura = LANDS[spell]
-      if not aura or c.miss then return end -- c.miss: out of sight, the cast went nowhere
       local m = c.unit(unit or "target") or c.unit("player")
+      if spell == "Resurrection" and m and not c.miss then m.rezzing = true end
+      if not aura or c.miss then return end -- c.miss: out of sight, the cast went nowhere
       if not m then return end
       local who = { m }
       if PARTY_WIDE[spell] then
@@ -94,24 +95,50 @@ end
 
 local CX, CY = 720, 430
 -- The pie key (T) held, a flick toward key's slice, let go: what the release did.
+-- (A fast flick: the release reads only the direction, so the pie needn't have fanned out.)
 local function flick(c, key)
   FakeGame.moveCursor(c, CX, CY)
   FakeGame.keyDown(c, "T")
-  tick(c, 0.3)
+  tick(c, 2 / 60)
   local b = sliceFor(c, key)
   local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
   FakeGame.moveCursor(c, CX + b.spot.x / r * 120, CY + b.spot.y / r * 120)
+  tick(c, 1 / 60)
+  local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
+  FakeGame.keyUp(c, "T")
+  local got = { cast = #(c.casts or {}) > casts and lastCast(c) or nil, said = #(c.said or {}) > said, chat = chat }
+  c.ns.rpWheel.close(true)
+  tick(c, 0.3)
+  run(0.4) -- the time a player takes between presses
+  return got
+end
+-- Who this press of the pie's key slice cast on (nil: no cast), and what the release did.
+local function buffed(c, key)
+  local got = flick(c, key)
+  return got.cast and castOn(c) or nil, got
+end
+-- The pie key held, flicked out past slice's ring and on toward its key: who the release cast on, and what it did.
+local function ringed(c, slice, key)
+  FakeGame.moveCursor(c, CX, CY)
+  FakeGame.keyDown(c, "T")
+  tick(c, 0.3)
+  local b = sliceFor(c, slice)
+  local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+  FakeGame.moveCursor(c, CX + b.spot.x * 0.5, CY + b.spot.y * 0.5)
+  tick(c, 1 / 60)
+  FakeGame.moveCursor(c, CX + b.spot.x * (r + 12) / r, CY + b.spot.y * (r + 12) / r)
+  tick(c, 0.4)
+  local G, rb = c.ns.rpPieRing, nil
+  for _, o in ipairs(G.buttons) do if o.item and o.item.opt and o.item.opt.key == key and o.p > 0 then rb = o end end
+  check(rb, "no " .. key .. " in " .. slice .. "'s ring")
+  local rx, ry = G.ringCentre()
+  FakeGame.moveCursor(c, rx + math.sin(rb.angle) * 70, ry + math.cos(rb.angle) * 70)
   tick(c, 0.1)
   local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
   FakeGame.keyUp(c, "T")
   local got = { cast = #(c.casts or {}) > casts and lastCast(c) or nil, said = #(c.said or {}) > said, chat = chat }
   c.ns.rpWheel.close(true)
   tick(c, 0.3)
-  return got
-end
--- Who this press of the pie's key slice cast on (nil: no cast), and what the release did.
-local function buffed(c, key)
-  local got = flick(c, key)
   return got.cast and castOn(c) or nil, got
 end
 
@@ -303,4 +330,276 @@ do
     .. "Brilliance for them: " .. tostring(got.cast and got.cast.spell) .. " on " .. tostring(who))
   check(raid.members[6].auras["Arcane Brilliance"] and not raid.members[5].auras["Arcane Brilliance"],
     "group 1 has it, group 2 not")
+end
+
+-- ----------------------------------------------------------- the Blessings --
+-- In the paladin's ring (the pie key flicked out past Blessings, on to one): Wisdom on mana users, Might on the
+-- others, Kings on anyone. Protection isn't smart: it goes where you aim, as before.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" },
+    { name = "Shade", class = "ROGUE" } } }
+  local Sun = mk("Sun", "PALADIN", { group = group })
+  local who, got = ringed(Sun, "blessings", "wisdom")
+  check(got.cast and got.cast.spell == "Blessing of Wisdom" and who == "Sun", "Wisdom: you first, a mana user: " .. tostring(who))
+  check(got.said, "and Wisdom's line")
+  who = ringed(Sun, "blessings", "wisdom")
+  check(who == "Sylvi", "then Sylvi, never the warrior: " .. tostring(who))
+  who, got = ringed(Sun, "blessings", "wisdom")
+  check(not who and printed(Sun, "Everyone has Blessing of Wisdom.", got.chat + 1), "then nobody: " .. tostring(who))
+  who = ringed(Sun, "blessings", "might")
+  check(who == "Garrosh", "Might: not you, a mana user: the warrior: " .. tostring(who))
+  who = ringed(Sun, "blessings", "might")
+  check(who == "Shade", "then the rogue: " .. tostring(who))
+  Sun.targetName = "Garrosh"
+  who, got = ringed(Sun, "blessings", "protection")
+  check(got.cast and got.cast.spell == "Blessing of Protection" and who == "Garrosh",
+    "Protection goes where you aim: " .. tostring(who))
+  Sun.targetName = nil
+  who = ringed(Sun, "blessings", "protection")
+  check(who == "Sun", "nobody aimed at: you, as before: " .. tostring(who))
+  check(#Sun.blocked == 0, "nothing blocked: " .. table.concat(Sun.blocked, "; "))
+end
+
+-- ----------------------------------------------------------- resurrections --
+-- Resurrection on whoever's dead: your dead friendly target, else the group's dead in reach, one not already being
+-- brought back.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Rok", class = "SHAMAN", dead = true, far = true },
+    { name = "Garrosh", class = "WARRIOR", dead = true }, { name = "Vol", class = "WARLOCK", ghost = true } } }
+  local Ana = mk("Ana", "PRIEST", { group = group })
+  Ana.targetName = "Sylvi"
+  local who, got = buffed(Ana, "resurrect")
+  check(got.cast and got.cast.spell == "Resurrection" and who == "Garrosh",
+    "your target's alive, Rok's too far: Garrosh, the dead in reach: " .. tostring(who))
+  check(got.said, "and its line")
+  who = buffed(Ana, "resurrect")
+  check(who == "Vol", "Garrosh is being brought back: Vol, released: " .. tostring(who))
+  who, got = buffed(Ana, "resurrect")
+  check(not who and printed(Ana, "Nobody dead in reach.", got.chat + 1), "only Rok, too far: nothing, and why")
+  Ana.targetName, Ana.targetDead, Ana.targetClass = "Wanderer", true, "ROGUE"
+  who = buffed(Ana, "resurrect")
+  check(who == "Wanderer", "a dead friendly player targeted, outside the group: them: " .. tostring(who))
+  Ana.targetName, Ana.targetDead, Ana.targetClass = nil, nil, nil
+  group.members[2].dead, group.members[3].dead, group.members[4].ghost = nil, nil, nil
+  who, got = buffed(Ana, "resurrect")
+  check(not who and printed(Ana, "Nobody's dead.", got.chat + 1), "nobody dead: nothing, and why")
+end
+
+-- ------------------------------------------------------- the wheel, clicked --
+-- The wheel open to click (the RP icon's, or the pie tapped): a slice's secure button and a ring's spell's pick the
+-- same way, at the click.
+local function shown(f) return f and f:IsVisible() and true or false end
+local function press(c, f, button)
+  if f._scripts.OnMouseDown then f._scripts.OnMouseDown(f, button or "LeftButton") end
+  if f._scripts.OnMouseUp then f._scripts.OnMouseUp(f, button or "LeftButton") end
+  FakeGame.click(c, f, button or "LeftButton")
+end
+local function openWheel(c)
+  if not shown(c.env.FantasyForceRpIcon) then FakeGame.runSlash(c, "/rp", c.chatBox) end
+  press(c, c.env.FantasyForceRpIcon)
+  tick(c, 0.4)
+end
+local function overlay(c, key) return c.env["FantasyForceRpCast_" .. key] end
+-- a click on key's secure button: who it cast on (nil: no cast), and what it did
+local function clicked(c, key)
+  local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
+  press(c, overlay(c, key))
+  local got = { cast = #(c.casts or {}) > casts and lastCast(c) or nil, said = #(c.said or {}) > said, chat = chat,
+    open = c.ns.rpWheel.shown() }
+  return got.cast and castOn(c) or nil, got
+end
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  openWheel(Z)
+  local who, got = clicked(Z, "intellect")
+  check(who == "Sylvi" and got.said, "a click on Intellect: on Sylvi, with its line: " .. tostring(who))
+  check(not got.open, "and the wheel closes")
+  tick(Z, 0.3)
+  openWheel(Z)
+  who, got = clicked(Z, "intellect")
+  check(not who and not got.said and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1),
+    "everyone has it: nothing, no line, one line on why: " .. tostring(who))
+  check(got.open, "the wheel stays open to try another")
+  Z.ns.rpWheel.close(true)
+  tick(Z, 0.3)
+  check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
+
+  local Sun = mk("Sun", "PALADIN", { group = group, auras = { ["Blessing of Wisdom"] = 1500 } })
+  openWheel(Sun)
+  press(Sun, sliceFor(Sun, "blessings"))
+  tick(Sun, 0.4)
+  who, got = clicked(Sun, "wisdom")
+  check(got.cast and got.cast.spell == "Blessing of Wisdom" and who == "Sylvi",
+    "a ring's Wisdom clicked: Sylvi, the mana user who needs it: " .. tostring(who))
+  Sun.ns.rpWheel.close(true)
+  tick(Sun, 0.3)
+  check(#Sun.blocked == 0, "nothing blocked: " .. table.concat(Sun.blocked, "; "))
+end
+
+-- ------------------------------------------------------------------ the tooltip --
+-- What the press will do, in few words, kept up while it's shown.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Thrall", class = "SHAMAN" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local function tip() return table.concat(Z.tooltip._lines, " ") end
+  openWheel(Z)
+  local o = overlay(Z, "intellect")
+  o._scripts.OnEnter(o)
+  check(tip():find("Casts Arcane Intellect on Sylvi (2 need it).", 1, true), "who it goes on, and how many need it: " .. tip())
+  group.members[1].auras = { ["Arcane Intellect"] = 1800 }
+  tick(Z, 0.3)
+  check(tip():find("Casts Arcane Intellect on Thrall.", 1, true), "kept up as it changes: " .. tip())
+  group.members[2].auras = { ["Arcane Intellect"] = 1800 }
+  tick(Z, 0.3)
+  check(tip():find("Everyone has it.", 1, true), "then: " .. tip())
+  Z.auras["Arcane Intellect"] = 125
+  tick(Z, 0.3)
+  check(tip():find("Casts Arcane Intellect on you (2:05 left).", 1, true), "a refresh: " .. tip())
+  o._scripts.OnLeave(o)
+  FakeGame.enterCombat(Z)
+  local s = sliceFor(Z, "intellect")
+  s._scripts.OnEnter(s)
+  check(tip():find("Casts out of combat: in a fight it only speaks.", 1, true), "in a fight, as before: " .. tip())
+  s._scripts.OnLeave(s)
+  FakeGame.leaveCombat(Z)
+  Z.ns.rpWheel.close(true)
+  tick(Z, 0.3)
+end
+
+-- ------------------------------------------------------- the line names them --
+-- A line that names its target names the one buffed; buffing yourself, a line that names nobody.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local sit = Z.ns.RpLines.find(Z.ns.rp.list(), "intellect")
+  sit.lines = { { kind = "say", text = "A sharp mind for you, %t." } }
+  Z.targetName = "Garrosh"
+  local who, got = buffed(Z, "intellect")
+  local said = Z.said[#Z.said].msg
+  check(who == "Sylvi" and got.said and said:find("Sylvi", 1, true) and not said:find("Garrosh", 1, true),
+    "on Sylvi, your target a warrior: the line names Sylvi: " .. said)
+  -- from the ring too, and the wheel's click
+  run(10)
+  group.members[2].auras = {}
+  openWheel(Z)
+  who, got = clicked(Z, "intellect")
+  said = Z.said[#Z.said].msg
+  check(who == "Sylvi" and said:find("Sylvi", 1, true), "clicked: the line names Sylvi: " .. said)
+  tick(Z, 0.3)
+  -- you: a line naming nobody
+  run(10)
+  Z.auras = {}
+  sit.lines = { { kind = "say", text = "A sharp mind for you, %t." }, { kind = "say", text = "Knowledge is power." } }
+  who, got = buffed(Z, "intellect")
+  said = Z.said[#Z.said].msg
+  check(who == "Zuljin" and said:find("Knowledge", 1, true), "on you: the line naming nobody: " .. said)
+  Z.targetName = nil
+
+  local Sun = mk("Sun", "PALADIN", { group = group })
+  Sun.ns.RpLines.find(Sun.ns.rp.list(), "might").lines = { { kind = "say", text = "Strength to your arm, %t." } }
+  who, got = ringed(Sun, "blessings", "might")
+  said = Sun.said[#Sun.said].msg
+  check(who == "Garrosh" and said:find("Garrosh", 1, true), "a ring's Might: the line names Garrosh: " .. said)
+end
+
+-- ------------------------------------------------------------------ in a fight --
+-- Nothing secure may change in a fight, so it's as it always was: the pie's slice only speaks, a ring casts what it
+-- was armed with (your friendly target, else you), and nothing of ours is touched. Action-bar macros are as before.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" }, { name = "Sylvi", class = "PRIEST" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  FakeGame.enterCombat(Z)
+  local who, got = buffed(Z, "intellect")
+  check(not who and got.said, "the pie's Intellect in a fight: only its line: " .. tostring(who))
+  check(#Z.blocked == 0, "nothing secure touched: " .. table.concat(Z.blocked, "; "))
+  FakeGame.leaveCombat(Z)
+  check(Z.ns.rp.toBar("intellect") == nil, "Intellect goes on a bar")
+  local mac = Z.macros[Z.env.GetMacroIndexByName("RP intellect")]
+  check(mac and mac.body == "/cast [@target,help,nodead][@player] Arcane Intellect\n/rp intellect",
+    "its macro as before: " .. tostring(mac and mac.body))
+
+  local Sun = mk("Sun", "PALADIN", { group = group })
+  Sun.auras = { ["Blessing of Wisdom"] = 1500 }
+  FakeGame.enterCombat(Sun)
+  who, got = ringed(Sun, "blessings", "wisdom")
+  check(got.cast and got.cast.spell == "Blessing of Wisdom" and who == "Sun",
+    "a ring's Wisdom in a fight: as armed, on you (nobody targeted), though Sylvi needs it: " .. tostring(who))
+  check(#Sun.blocked == 0, "nothing secure touched: " .. table.concat(Sun.blocked, "; "))
+  FakeGame.leaveCombat(Sun)
+  who = ringed(Sun, "blessings", "wisdom")
+  check(who == "Sylvi", "the fight over: Sylvi: " .. tostring(who))
+  check(#FakeGame.tainted(Sun) == 0 and #FakeGame.tainted(Z) == 0, "nothing of the game's touched")
+end
+
+-- ------------------------------------------------------- which spells are smart --
+-- The long party buffs and the resurrections in every class's set (and the editor's lists) are smart; what's aimed on
+-- purpose isn't. Every smart one is a spell some class casts, spelt as it is there.
+do
+  local Z = mk("Zuljin", "MAGE")
+  local B, C = Z.ns.rpBuffs, Z.ns.RpClasses
+  local SMART = { intellect = "buff", fortitude = "buff", spirit = "buff", shadowprot = "buff", mark = "buff",
+    might = "buff", wisdom = "buff", kings = "buff", resurrect = "dead", rebirth = "dead", ancestral = "dead",
+    redemption = "dead" }
+  local AIMED = { shield = true, fearward = true, innervate = true, protection = true, waterwalk = true, summon = true }
+  local casts = {}
+  for class, list in pairs(C.CLASSES) do
+    for _, s in ipairs(list) do
+      local entries = s.flyout or { s.action and { key = s.key, spell = s.action.spell } or nil }
+      for _, e in ipairs(entries) do
+        local spec = B.spec(e)
+        if type(e.spell) == "string" then casts[e.spell] = true end
+        if SMART[e.key] then
+          check(spec and (SMART[e.key] == "dead") == (spec.dead == true), class .. "'s " .. e.key .. " is smart")
+        elseif AIMED[e.key] then
+          check(not spec, class .. "'s " .. e.key .. " goes where it's aimed")
+        end
+      end
+    end
+    for _, n in ipairs(C.SPELLS[class] or {}) do casts[n] = true end
+  end
+  for _, n in ipairs({ "Thorns", "Arcane Brilliance", "Prayer of Fortitude", "Gift of the Wild" }) do
+    check(B.spec({ spell = n }), n .. " (the editor's) is smart")
+  end
+  for name, spec in pairs(C.BUFFS) do
+    check(casts[name], name .. " is a spell some class casts, spelt the same")
+    local has = false
+    for _, a in ipairs(spec.auras or {}) do if a == name then has = true end end
+    check(spec.dead or has, name .. " counts as having it")
+  end
+end
+
+-- ------------------------------------------------------- an older aura call --
+-- A client without C_UnitAuras reads the buffs with UnitAura, the same.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST", auras = { ["Arcane Brilliance"] = 1700 } },
+    { name = "Thrall", class = "SHAMAN" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  Z.env.C_UnitAuras = nil
+  Z.env.UnitAura = function(unit, i, filter)
+    local m = Z.unit(unit)
+    if not (m and m.auras) or (filter and not filter:find("HELPFUL", 1, true)) then return nil end
+    local names = {}
+    for n in pairs(m.auras) do names[#names + 1] = n end
+    table.sort(names)
+    local n = names[i]
+    if not n then return nil end
+    return n, 136096, 0, nil, 1800, now + m.auras[n]
+  end
+  local who = buffed(Z, "intellect")
+  check(who == "Thrall", "UnitAura says Sylvi has Brilliance: Thrall: " .. tostring(who))
+end
+
+-- --------------------------------------------------------- the Greater Blessings --
+-- A Greater Blessing goes on everyone of one class: three or more of a class needing it, with a Symbol of Kings.
+do
+  local raid = { raid = true, members = { { name = "W1", class = "WARRIOR" }, { name = "W2", class = "WARRIOR" },
+    { name = "W3", class = "WARRIOR", sub = 2 }, { name = "Sylvi", class = "PRIEST" } } }
+  local Sun = mk("Sun", "PALADIN", { group = raid, bags = { [0] = { { id = 21177, count = 10 } } },
+    known = { ["Blessing of Kings"] = true, ["Greater Blessing of Kings"] = true } })
+  local who, got = ringed(Sun, "blessings", "kings")
+  check(who == "Sun" and got.cast.spell == "Blessing of Kings", "you, the only paladin: Kings: " .. tostring(got.cast and got.cast.spell))
+  who, got = ringed(Sun, "blessings", "kings")
+  check(who == "W1" and got.cast.spell == "Greater Blessing of Kings",
+    "three warriors need it, across two groups: Greater Blessing of Kings on one: " .. tostring(got.cast and got.cast.spell))
 end
