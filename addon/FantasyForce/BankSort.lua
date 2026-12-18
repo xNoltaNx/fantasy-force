@@ -22,12 +22,18 @@ ns.bankSort = BS
 -- ------------------------------------------------------------------ groups --
 -- The groups in their order: { key, label }; each gets its rank (its place) as it's listed.
 BS.GROUPS = {}
-local byKey = {}
+local byKey, byLabel = {}, {}
 local function group(key, label)
   local g = { key = key, label = label, rank = #BS.GROUPS + 1 }
   BS.GROUPS[#BS.GROUPS + 1] = g
-  byKey[key] = g
+  byKey[key], byLabel[label] = g, g
   return g
+end
+
+-- A group's place by its label (the Bank tab's headers); anything else after them all.
+function BS.rankOf(label)
+  local g = byLabel[label]
+  return g and g.rank or #BS.GROUPS + 1
 end
 for _, g in ipairs({
   -- trade goods, by profession

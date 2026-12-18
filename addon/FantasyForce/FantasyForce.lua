@@ -3225,9 +3225,9 @@ function ui.byName(a, b)
   return tostring(a.key or "") < tostring(b.key or "")
 end
 
--- Items under their categories, alphabetical with "Other" last: { cats = { name }, items = { [cat] = list } },
--- each category's items in less's order (by name when nil).
-function ui.group(items, catOf, less)
+-- Items under their categories, alphabetical with "Other" last (or in catRank's order: a category's place, low
+-- first): { cats = { name }, items = { [cat] = list } }, each category's items in less's order (by name when nil).
+function ui.group(items, catOf, less, catRank)
   local g = { cats = {}, items = {} }
   for _, it in ipairs(items) do
     local c = catOf(it)
@@ -3238,6 +3238,10 @@ function ui.group(items, catOf, less)
     table.insert(g.items[c], it)
   end
   table.sort(g.cats, function(a, b)
+    if catRank then
+      local ra, rb = catRank(a), catRank(b)
+      if ra ~= rb then return ra < rb end
+    end
     if (a == "Other") ~= (b == "Other") then return b == "Other" end
     return a < b
   end)
@@ -3341,16 +3345,16 @@ function ui.sorter(w, items)
   end
 end
 
--- The list's rows: under category headers (Groups on) or one list, in the picked order. emit(list) adds a
--- group's rows (the Bank's grid adds bag slots).
-function ui.arrange(w, items, catOf, out, emit)
+-- The list's rows: under category headers (Groups on, in catRank's order when given) or one list, in the picked
+-- order. emit(list) adds a group's rows (the Bank's grid adds bag slots).
+function ui.arrange(w, items, catOf, out, emit, catRank)
   local less = ui.sorter(w, items)
   if not ui.grouped(w) then
     table.sort(items, less)
     emit(items)
     return
   end
-  local g = ui.group(items, catOf, less)
+  local g = ui.group(items, catOf, less, catRank)
   for _, cat in ipairs(g.cats) do
     local list = g.items[cat]
     out.rows[#out.rows + 1] = { header = true, cat = cat, count = #list, collapsed = w.collapsed[cat] and true or false }
@@ -3912,7 +3916,8 @@ function bankWindow.collect(pieces)
         local e = byId[id]
         if not e then
           local name = itemName(id) or str(it.name)
-          e = { id = id, key = id, name = name ~= "" and name or ("Item " .. id), count = 0, where = {}, tie = id }
+          e = { id = id, key = id, name = name ~= "" and name or ("Item " .. id), count = 0, where = {}, tie = id,
+            quality = tonumber(it.quality) }
           byId[id] = e
           list[#list + 1] = e
         end
@@ -3923,6 +3928,18 @@ function bankWindow.collect(pieces)
     end
   end
   return list
+end
+
+-- An item's group: the guild bank's one order (BankSort.lua: herbs, metal and stone ... junk), the same one the bank
+-- alt's Sort puts their bags in; its item category without it. bankWindow.groupRank: a group's place.
+function bankWindow.groupOf(e)
+  local bs = ns.bankSort
+  if bs then return bs.groupOf(e.id, e.quality, e.name).label end
+  return ui.category(e.id, e.name)
+end
+function bankWindow.groupRank(label)
+  local bs = ns.bankSort
+  return bs and bs.rankOf(label) or 0
 end
 
 local function distinct(tabs)
@@ -3992,7 +4009,7 @@ function bankWindow.build(w)
   for _, e in ipairs(list) do
     if search == "" or e.name:lower():find(search, 1, true) then shown[#shown + 1] = e end
   end
-  ui.arrange(w, shown, function(e) return ui.category(e.id, e.name) end, out, function(items)
+  ui.arrange(w, shown, bankWindow.groupOf, out, function(items)
     if w.grid then
       -- bag slots, a line of them every two rows
       for i = 1, #items, bankWindow.PER_LINE do
@@ -4004,7 +4021,7 @@ function bankWindow.build(w)
     else
       for _, e in ipairs(items) do out.rows[#out.rows + 1] = e end
     end
-  end)
+  end, bankWindow.groupRank)
   w.items_ = shown
   if #shown == 0 and #list > 0 then out.empty = "Nothing matches." elseif #list == 0 and not w.mineShown then out.empty = "Nothing here." end
   out.footer = #shown .. (#shown == 1 and " item" or " items")
@@ -4193,7 +4210,7 @@ function bankWindow.describeMine(w, e)
   end
   if #order > 1 then lines[#lines + 1] = { text = "Total", b = tostring(e.count), color = "NORMAL" } end
   return { item = e.id, icon = itemIcon(e.id), name = e.name, color = { itemQualityColor(e.id) }, link = itemLink(e.id),
-    sub = ui.category(e.id, e.name), lines = lines }
+    sub = bankWindow.groupOf(e), lines = lines }
 end
 
 function bankWindow.describe(w, e)
@@ -4235,7 +4252,7 @@ function bankWindow.describe(w, e)
     or { label = "Ask", enabled = keeper ~= "" and keeper ~= readName(), tip = "Whispers " .. keeper .. " for one.",
       onClick = function() chatLine("WHISPER", keeper, bankWindow.askText(e.id, e.name)) end } }
   return { item = e.id, icon = itemIcon(e.id), name = e.name, color = { itemQualityColor(e.id) }, link = itemLink(e.id),
-    sub = ui.category(e.id, e.name), lines = lines }
+    sub = bankWindow.groupOf(e), lines = lines }
 end
 
 function bankWindow.make(w, host)

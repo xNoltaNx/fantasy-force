@@ -51,7 +51,8 @@ local ITEMS = {
   [12359] = I("Thorium Bar", 1, 7, 7), [10620] = I("Thorium Ore", 1, 7, 7, { family = 1024 }),
   [14047] = I("Runecloth", 1, 7, 5), [14048] = I("Bolt of Runecloth", 1, 7, 5),
   [15417] = I("Devilsaur Leather", 1, 7, 6), [14344] = I("Large Brilliant Shard", 3, 7, 12, { family = 64 }),
-  [16202] = I("Lesser Eternal Essence", 2, 7, 12, { family = 64 }), [12205] = I("White Spider Meat", 1, 7, 8),
+  [16202] = I("Lesser Eternal Essence", 2, 7, 12, { family = 64 }), [11176] = I("Dream Dust", 1, 7, 12, { family = 64 }),
+  [12205] = I("White Spider Meat", 1, 7, 8),
   [7068] = I("Elemental Fire", 1, 7, 10), [7078] = I("Essence of Fire", 2, 7, 10),
   [15992] = I("Dense Blasting Powder", 1, 7, 1), [8925] = I("Crystal Vial", 1, 7, 11),
   -- trade goods the game gives no subclass for: what the addon knows says (Golden Sansam is gathered by Herbalism,
@@ -168,3 +169,55 @@ check(BS.groupOf(13463).rank < BS.groupOf(13446).rank and BS.groupOf(13446).rank
   and BS.groupOf(12640).rank < BS.groupOf(3300, 0).rank, "herbs, then potions, then gear, junk last")
 
 print("bank-sort: the order ok")
+
+-- ------------------------------------------------------------ the Bank tab --
+-- Grukka's Bank tab folds the bank alt's things under the same groups, in the same order, with readable headers; the
+-- Name, Rarity, Level and Count headers still sort within a group, and Groups off gives one list.
+local function rec(id, count) return { id = id, count = count, name = ITEMS[id].name, quality = ITEMS[id].quality } end
+G.db().bank = { source = "alt", by = "Orla Tidesong", updated = now, tabs = {
+  { name = "Bags", items = { rec(13446, 40), rec(3300, 2), rec(12784, 1), rec(13463, 20), rec(16202, 6) } },
+  { name = "Bank", items = { rec(14047, 120), rec(12640, 1), rec(2447, 14), rec(13457, 4), rec(14048, 8), rec(14344, 3),
+    rec(11176, 30) } } } }
+G.slash("bank")
+local gui = G.ns.ff.ui
+local bv = G.ns.ff.panel.views.Bank
+bv.master = nil
+gui.render(bv)
+local function headers(w)
+  local out = {}
+  for _, d in ipairs(w.items) do if d.header then out[#out + 1] = d.cat end end
+  return table.concat(out, ", ")
+end
+local function under(w, cat)
+  local out, inside = {}, false
+  for _, d in ipairs(w.items) do
+    if d.header then inside = d.cat == cat elseif inside then out[#out + 1] = d.name end
+  end
+  return table.concat(out, ", ")
+end
+check(headers(bv) == "Herbs, Cloth, Enchanting, Potions, Weapons, Head, Junk",
+  "the Bank tab's groups, in the order: " .. headers(bv))
+check(under(bv, "Herbs") == "Dreamfoil, Peacebloom" and under(bv, "Cloth") == "Bolt of Runecloth, Runecloth",
+  "by name within a group: " .. under(bv, "Herbs") .. " / " .. under(bv, "Cloth"))
+check(under(bv, "Enchanting") == "Dream Dust, Large Brilliant Shard, Lesser Eternal Essence", "A to Z: " .. under(bv, "Enchanting"))
+gui.sortBy(bv, "rarity")
+check(under(bv, "Enchanting") == "Large Brilliant Shard, Lesser Eternal Essence, Dream Dust",
+  "Rarity sorts within the group, best first: " .. under(bv, "Enchanting"))
+check(headers(bv) == "Herbs, Cloth, Enchanting, Potions, Weapons, Head, Junk", "and the groups keep their order")
+gui.sortBy(bv, "count")
+check(under(bv, "Cloth") == "Runecloth, Bolt of Runecloth", "Count: most first, within the group: " .. under(bv, "Cloth"))
+gui.sortBy(bv, "name")
+-- the picked item says its group
+bv.pick = 13463
+gui.render(bv)
+check(bv.detail.top and bv.detail.top.sub == "Herbs", "the picked item's line under its name is its group: "
+  .. tostring(bv.detail.top and bv.detail.top.sub))
+-- Groups off: one list, A to Z across them all
+FakeGame.click(G, bv.groupsBox)
+check(headers(bv) == "" and bv.items[1].name == "Arcanite Reaper" and bv.items[#bv.items].name == "Runecloth",
+  "Groups off: one list: " .. tostring(bv.items[1] and bv.items[1].name))
+FakeGame.click(G, bv.groupsBox)
+check(headers(bv) ~= "", "and back on")
+G.slash("bank")
+
+print("bank-sort: the Bank tab ok")
