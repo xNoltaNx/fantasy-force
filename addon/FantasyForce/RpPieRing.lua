@@ -123,31 +123,42 @@ function G.radius(k)
   return max(G.RING, k > 1 and (wheel.BTN + wheel.GAP) / (2 * sin(G.stepFor(k) / 2)) or 0)
 end
 
--- Each one's angle round the ring (clockwise from straight up, as the wheel's), the ring centred on out.
-function G.angles(k, out)
-  local step, a = G.stepFor(k), {}
+-- Each one's angle round the ring (clockwise from straight up, as the wheel's), the ring centred on out, step apart
+-- (G.stepFor's unless said).
+function G.angles(k, out, step)
+  step = step or G.stepFor(k)
+  local a = {}
   for j = 1, k do a[j] = (out + (j - (k + 1) / 2) * step) % TAU end
   return a
 end
 
--- The way out for k round (rx, ry) on the screen: out, turned the least that keeps every button whole on the screen
--- (10 degrees at a time); out itself when no turn does.
+-- The way out for k round (rx, ry) on the screen, and the step between them: out, turned the least that keeps every
+-- button whole on the screen (10 degrees at a time). A slice in a screen's corner, where no turn does (five spells fan
+-- 220 degrees: a slice 47 from the top of an 870 screen leaves 218), draws the fan in tighter, 5 degrees at a time,
+-- never so tight its buttons touch; out itself, at its usual step, when nothing does.
 function G.fit(k, out, rx, ry)
   local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
   local r, m = G.radius(k), wheel.BTN / 2 + wheel.MARGIN
-  local function fits(o)
-    for _, a in ipairs(G.angles(k, o)) do
+  local function fits(o, step)
+    for _, a in ipairs(G.angles(k, o, step)) do
       local px, py = rx + sin(a) * r, ry + cos(a) * r
       if px < m or px > sw - m or py < m or py > sh - m then return false end
     end
     return true
   end
-  for t = 0, 18 do
-    for _, s in ipairs(t == 0 and { 0 } or { t, -t }) do
-      if fits(out + s * pi / 18) then return out + s * pi / 18 end
+  local usual = G.stepFor(k)
+  local least = k > 1 and 2 * math.asin(min(1, (wheel.BTN + wheel.GAP) / (2 * r))) or usual
+  local step = usual
+  while true do
+    for t = 0, 18 do
+      for _, s in ipairs(t == 0 and { 0 } or { t, -t }) do
+        if fits(out + s * pi / 18, step) then return out + s * pi / 18, step end
+      end
     end
+    if step <= least then break end
+    step = max(least, step - pi / 36)
   end
-  return out
+  return out, usual
 end
 
 -- The one a direction (dx, dy) from the ring's middle picks: by its angle alone; one only: it; nil in the middle
@@ -453,9 +464,9 @@ function G.arm(live)
       b:SetAttribute("ff-r" .. r .. "by", ring.geo.y)
       b:SetAttribute("ff-r" .. r .. "g", ring.geo.gap)
     else
-      local out = atan2(s.x, s.y)
-      if live then out = G.fit(#ring.items, out, cx + s.x, cy + s.y) end
-      ring.spot, ring.angles = s, G.angles(#ring.items, out)
+      local out, step = atan2(s.x, s.y), nil
+      if live then out, step = G.fit(#ring.items, out, cx + s.x, cy + s.y) end
+      ring.spot, ring.angles = s, G.angles(#ring.items, out, step)
     end
     b:SetAttribute("ff-r" .. r .. "n", #ring.items)
     b:SetAttribute("ff-r" .. r .. "x", s.x)

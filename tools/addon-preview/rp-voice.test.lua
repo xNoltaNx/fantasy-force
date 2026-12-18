@@ -121,7 +121,7 @@ do
   end
   local mine = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
   -- (the shared situations testy has no lines for are Jovial's: a voice never has an empty one)
-  check(keys(mine) == "trick,hello,bye,thanks,brew,hop,poke,group,fight,victory,death,welcome,recruit,taunt",
+  check(keys(mine) == "trick,hello,bye,thanks,brew,hop,poke,group,fight,victory,grats,death,welcome,recruit,taunt",
     "the class's first at the top, its others after Thanks: " .. keys(mine))
   local function sit(k) for _, s in ipairs(mine) do if s.key == k then return s end end end
   check(mine[2].label == "Hello" and mine[2].icon == R.ICONS.hello, "each with its label and picture")
@@ -144,7 +144,7 @@ do
   check(R.iconOf({ key = "x", icon = "..\\..\\Something" }) == R.ICON_DIR .. R.ICON_NONE, "never a path out of the icons")
   check(not mine[2].lines[1].mage, "a made line is plain: kind, text, anim")
   local other = V.build({ voice = "testy", race = "troll", strength = "light", class = "NOBODY" })
-  check(keys(other) == "hello,bye,thanks,group,fight,victory,death,welcome,recruit,taunt", "another class: only the shared ones: " .. keys(other))
+  check(keys(other) == "hello,bye,thanks,group,fight,victory,grats,death,welcome,recruit,taunt", "another class: only the shared ones: " .. keys(other))
   check(#other[1].lines == 2 and other[1].lines[2].text == "waves.", "and no line marked for another class")
   local fresh = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
   check(fresh[1] ~= mine[1] and fresh[1].lines ~= mine[1].lines, "a fresh copy each time (callers may change it)")
@@ -155,13 +155,13 @@ end
 do
   local mage = V.build({ voice = "grim", race = "orc", strength = "thick", class = "MAGE" })
   local function at(key) for i, s in ipairs(mage) do if s.key == key then return i, s end end end
-  check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("portal") == 6 and at("intellect") == 7 and #mage == 14,
-    "a mage's fourteen")
+  check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("portal") == 6 and at("intellect") == 7 and #mage == 15,
+    "a mage's fifteen")
   local _, portal = at("portal")
   check(#portal.flyout == 3 and portal.flyout[2].spell == "Portal: Undercity" and #portal.flyout[3].lines >= 5, "Portal flies out three cities")
   check(select(2, at("water")).action.spell == "Conjure Water", "Water casts Conjure Water")
   check(select(2, at("intellect")).action.on == "friend", "Intellect on a friend, else yourself")
-  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 10, "a class with no set of its own has the shared ten")
+  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 11, "a class with no set of its own has the shared eleven")
 end
 
 -- race flair (RpRaceLines.lua): a race's lines join the situation's own, for that race and voice only, made in its words
@@ -460,7 +460,7 @@ do
     for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
       for _, strength in ipairs({ "light", "thick" }) do
         local set = V.build({ voice = voice.key, race = race, strength = strength, class = "MAGE", raceName = "Night Elf" })
-        check(#set == 14, voice.name .. " has every situation for a " .. race .. " mage: " .. #set)
+        check(#set == 15, voice.name .. " has every situation for a " .. race .. " mage: " .. #set)
         for _, sit in ipairs(set) do
           local all, named = {}, 0
           for _, l in ipairs(sit.lines) do all[#all + 1] = l end

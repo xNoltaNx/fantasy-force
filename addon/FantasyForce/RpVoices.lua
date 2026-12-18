@@ -108,9 +108,12 @@ end
 -- ------------------------------------------------------------ situations --
 -- The situations every character has, { key (the /rp word), label (the wheel's name) }, in order: every voice has
 -- lines for each (RpVoiceLines.lua). A class's own (RpClasses.lua) go after Thanks, or first.
+-- Grats (congratulations: the Director, 17 Dec) sits by Victory; its lines name your friendly target, else whoever just
+-- earned something (RpGrats.lua).
 V.SITUATIONS = {
   { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "group", "Group" }, { "fight", "Fight" },
-  { "victory", "Victory" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" }, { "taunt", "Taunt" },
+  { "victory", "Victory" }, { "grats", "Grats" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
+  { "taunt", "Taunt" },
 }
 V.CLASS_AFTER = "thanks"
 -- RpVoiceLines.lua: V.LINES[voice][situation or city] = { { "say" or "emote", text, anim, "mage" (mages only) } }.

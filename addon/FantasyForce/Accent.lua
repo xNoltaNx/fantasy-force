@@ -39,7 +39,7 @@ A.WORDS = {
     light = {
       hello = "Throm-Ka", hi = "Throm-Ka", hey = "Throm-Ka", yes = "Dabu", ok = "Zug zug", okay = "Zug zug",
       sure = "Zug zug", bye = "Lok'tar", goodbye = "Lok'tar", thanks = "Dabu", fth = "For the Horde!",
-      victory = "Lok'tar ogar",
+      victory = "Lok'tar ogar", congratulations = "honor to you",
     },
     thick = {
       small = "puny", weak = "puny", tiny = "puny", little = "puny", kill = "crush", attack = "smash",
@@ -54,11 +54,12 @@ A.WORDS = {
       ok = "very well", okay = "very well", ["don't"] = "do not", ["can't"] = "cannot", ["won't"] = "will not",
       ["i'm"] = "I am", ["you're"] = "you are", ["it's"] = "it is", ["isn't"] = "is not", ["we're"] = "we are",
       ["they're"] = "they are", gonna = "going to", wanna = "want to", tonight = "this night", ready = "prepared",
+      congratulations = "the Earth Mother smiles on you",
     },
     thick = {
       hello = "An'she shine upon you", hi = "An'she shine upon you", hey = "An'she shine upon you",
       wow = "by the Earth Mother", omg = "Earth Mother", fast = "swift", big = "mighty", soon = "in time",
-      quickly = "in good time", friend = "kindred", friends = "kindred", lol = "*chuckles*",
+      quickly = "in good time", friend = "kindred", friends = "kindred", lol = "*chuckles*", grats = "well earned",
     },
   },
   undead = {
@@ -66,11 +67,12 @@ A.WORDS = {
       hello = "greetings", hi = "greetings", hey = "greetings", people = "living folk", alive = "still breathing",
       life = "unlife", great = "acceptable", awesome = "tolerable", amazing = "mildly interesting",
       love = "tolerate", happy = "less miserable", fun = "diverting", lol = "heh", haha = "heh",
+      congratulations = "my grim congratulations",
     },
     thick = {
       body = "flesh", queen = "Dark Lady", sylvanas = "the Dark Lady", friend = "fellow corpse",
       friends = "fellow corpses", home = "the Undercity", tired = "dead tired", hungry = "peckish",
-      tonight = "tonight under a cold moon", boss = "next victim",
+      tonight = "tonight under a cold moon", boss = "next victim", grats = "grats, I suppose",
     },
   },
   -- Skyborne is new in Forever: a light, airy placeholder until the race's own voice is known.
@@ -94,11 +96,11 @@ A.PHRASES = {
   troll = {
     light = { ["i am"] = "I be", ["you are"] = "ya be", ["we are"] = "we be", ["they are"] = "dey be", ["it is"] = "it be" },
     thick = { ["thank you"] = "tanks, mon", ["see you later"] = "later, mon", ["hello friend"] = "hey mon",
-      ["hi friend"] = "hey mon", ["hey friend"] = "hey mon" },
+      ["hi friend"] = "hey mon", ["hey friend"] = "hey mon", ["well done"] = "ya did good" },
   },
   orc = {
     light = { ["for the horde"] = "For the Horde!", ["for da horde"] = "For the Horde!", ["thank you"] = "Dabu",
-      ["good luck"] = "Lok'tar ogar!" },
+      ["good luck"] = "Lok'tar ogar!", ["well done"] = "well fought" },
     thick = { ["i think"] = "I know", ["i don't know"] = "who cares" },
   },
   tauren = {
@@ -111,7 +113,7 @@ A.PHRASES = {
     thick = { ["good night"] = "rest well, if you can", ["i'm hungry"] = "I could eat... anything" },
   },
   skyborne = {
-    light = { ["good luck"] = "tailwinds to you", ["let's go"] = "wings up, let's go" },
+    light = { ["good luck"] = "tailwinds to you", ["let's go"] = "wings up, let's go", ["well done"] = "well flown" },
     thick = { ["see you later"] = "see you above the clouds", ["see you"] = "see you above the clouds" },
   },
 }

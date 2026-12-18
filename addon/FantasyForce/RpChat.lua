@@ -107,11 +107,27 @@ function rp.target()
   return name ~= "" and name or nil
 end
 
+-- Who a grats names (RpGrats.lua): your target when it's a friendly player, else whoever most recently earned
+-- something near you, in your group or in the guild (the last two minutes, once each), else nil.
+function rp.gratsWho()
+  local t = rp.target()
+  if t and not try(UnitCanAttack, "player", "target") then return t end
+  local G = ns.RpGrats
+  return G and G.latest(num(try(GetTime), 0)) or nil
+end
+
+-- Who a situation's %t names: Grats' own (rp.gratsWho), else your target (rp.target).
+function rp.targetFor(sit)
+  if type(sit) == "table" and sit.key == "grats" then return rp.gratsWho() end
+  return rp.target()
+end
+
 -- Says a line to chat (rp.channel's: the action as /e then the speech, or one message to a group), the target's name
--- in for %t, and plays its animation a moment after. alt: the action alone, as /e; a line of speech alone sends an
--- action from sit instead. Every message goes from this same press. Nil when it went, else the line to print.
+-- in for %t (sit's: rp.targetFor), and plays its animation a moment after. alt: the action alone, as /e; a line of
+-- speech alone sends an action from sit instead. Every message goes from this same press. Nil when it went, else the
+-- line to print. A grats that named someone names them only once (RpGrats).
 function rp.say(line, where, alt, sit)
-  local target = rp.target()
+  local target = rp.targetFor(sit)
   if R.named(line) and not target then return "that line names your target: target a player first." end
   if alt and not (R.split(line)) then
     line = R.actionFor(sit, nil, target)
@@ -121,6 +137,7 @@ function rp.say(line, where, alt, sit)
     local ok, why = chat.send(R.withTarget(m.text, target), m.chatType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
+  if target and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(target) end
   if line.anim then
     local anim = line.anim
     after(rp.ANIM_DELAY, function() try(DoEmote, anim) end)
@@ -140,7 +157,7 @@ function rp.send(key, n, shift, alt)
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
   end
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.target())
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.targetFor(sit))
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift), alt, sit)
 end
@@ -266,6 +283,15 @@ function rp.makeEditor()
   ui.area(f, L.side, 8, -28, 164, -30 - listH)
   for i = 1, rp.ED_SITS do
     local r = edRow(f, 152, function(self)
+      -- a built-in situation your own copy lacks (one added since you edited, as Grats): a click puts it in
+      if self.add then
+        local sit, why = R.addBuiltin(initDB(), rp.who(), self.add.key)
+        if not sit then return rp.status(why) end
+        p.key, p.lineOffset = sit.key, 0
+        rp.formFor(nil)
+        rp.changed()
+        return
+      end
       if not self.sit then return end
       p.key, p.lineOffset = self.sit.key, 0
       rp.formFor(nil)
@@ -445,16 +471,28 @@ function rp.drawEditor()
     sit = list[1]
     p.key = sit and sit.key or nil
   end
-  p.sitOffset = math.max(0, math.min(p.sitOffset, #list - rp.ED_SITS))
+  -- after your situations, the built-in ones your own copy lacks, greyed, to add with a click
+  local extra = R.missing(initDB(), rp.who())
+  p.sitOffset = math.max(0, math.min(p.sitOffset, #list + #extra - rp.ED_SITS))
   for i, r in ipairs(p.sitRows) do
-    local s = list[p.sitOffset + i]
-    r.sit = s
+    local at = p.sitOffset + i
+    local s = list[at]
+    local add = not s and extra[at - #list] or nil
+    r.sit, r.add = s, add
     if s then
       r.label:SetText(s.label)
       r.right:SetText(tostring(#s.lines))
       r.picked = s.key == p.key
       ui.textIn(r.right, ui.LOOK.footer) -- a count on a charcoal list: lighter than the quiet grey
       r.label:SetTextColor(1, 1, 1)
+      ui.markRow(r, i % 2 == 0)
+      r:Show()
+    elseif add then
+      r.label:SetText("+ " .. add.label)
+      r.right:SetText("add")
+      r.picked = false
+      ui.quietText(r.right)
+      r.label:SetTextColor(0.62, 0.62, 0.62)
       ui.markRow(r, i % 2 == 0)
       r:Show()
     else

@@ -1161,6 +1161,196 @@ RL.RACE_LINES.SHARED.victory = {
     },
   },
 }
+-- Grats (the Director, 17 Dec): as many as Thanks has, race by race and voice by voice. Short: a grats is quick.
+RL.RACE_LINES.SHARED.grats = {
+  Troll = {
+    honorable = {
+      { "emote", "touches a tusk, then the heart, the Darkspear way. \"Well earned, {pal}. Sen'jin would be proud.\"", "BOW" },
+      { "emote", "bows to %t, tusks low. \"The Darkspear honor what you have done today.\"", "BOW" },
+      { "say", "A deed for the fire stories on the Echo Isles. Congratulations.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "beats both fists on the chest like a war drum. \"GRATS! Somebody wake the loa, they will want to hear this!\"", "ROAR" },
+      { "emote", "swings %t round in a circle, cackling. \"The whole Echo Isles is going to hear about you!\"", "CHEER" },
+      { "say", "Ha! That deserves a feast and a whole night of drums!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "rattles a string of bones and grins at what they say. \"The loa told me this was coming.\"", "CHUCKLE" },
+      { "emote", "draws a small spiral of ash on the brow of %t. \"A mark of good fortune. The loa are watching you now.\"", "CONGRATULATE" },
+      { "say", "The smoke on the Echo Isles rose straight this morning. Now I know why. Congratulations.", "NOD" },
+    },
+    cunning = {
+      { "emote", "flicks a knucklebone to %t. \"For luck. You will need more of it, now that people are watching.\"", "CHUCKLE" },
+      { "say", "Grats, {pal}. Bwonsamdi always collects, so enjoy it while it is yours.", "LAUGH" },
+      { "emote", "taps a tusk and smiles slowly. \"Well done. I knew you were worth knowing.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "gives a slow nod, tusks barely moving. \"Grats. Bwonsamdi can wait for you a while longer.\"", "NOD" },
+      { "say", "Good. The loa do not give much away. Hold on to it.", "NOD" },
+      { "emote", "taps %t once on the shoulder. \"Earned. Now stay alive.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "breaks into a Darkspear dance, tusks flashing. \"GRATS! The loa love a party!\"", "DANCE" },
+      { "emote", "throws an arm round %t, laughing. \"Look at you! The Echo Isles never saw anything so fine!\"", "CHEER" },
+      { "say", "Grats, {pal}! I am bringing fruit to the shrine for this one!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Praise the loa! They smiled on you today, {pal}!", "CHEER" },
+      { "emote", "lifts the juju at the belt to the sky. \"The loa saw your good fortune. Sing them a little song for it.\"", "CONGRATULATE" },
+      { "emote", "bows deep to %t, tusks near the ground. \"Blessed by the loa. I will leave an offering in your name.\"", "BOW" },
+    },
+  },
+  Orc = {
+    honorable = {
+      { "emote", "slams a fist to the chest in salute. \"Lok'tar. The clans will speak your name with respect.\"", "SALUTE" },
+      { "emote", "grips the forearm of %t, warrior to warrior. \"Well earned. Your ancestors stand taller today.\"", "SALUTE" },
+      { "say", "A worthy deed. I will tell it at the fire in Orgrimmar, and tell it true.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "pounds the nearest table until the mugs jump. \"GRATS! Grog for the hero, and grog for me!\"", "ROAR" },
+      { "emote", "hauls %t into a crushing hug. \"Look at this one! The drums of Orgrimmar should be beating for you!\"", "CHEER" },
+      { "say", "HA! Somebody roast a boar! This calls for a feast in Durotar!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "lets a pinch of red dust fall on the wind. \"The ancestors whispered of this. They are pleased, {pal}.\"", "NOD" },
+      { "emote", "looks long at %t, then nods. \"The spirits of Draenor would know your name now.\"", "BOW" },
+      { "say", "The smoke over the clan fires turned gold last night. Now I see what it meant.", "CONGRATULATE" },
+    },
+    cunning = {
+      { "emote", "slaps %t on the back and lowers the voice. \"Well done. Now, about that favor you owe me.\"", "CHUCKLE" },
+      { "say", "Grats. In Orgrimmar, good fortune draws friends and thieves alike. Keep it close.", "NOD" },
+      { "emote", "bares a tusk in a sly grin. \"I bet on you, {pal}. The bookmaker in the Drag owes me now.\"", "LAUGH" },
+    },
+    grim = {
+      { "emote", "nods once, arms crossed. \"Grats. The ancestors saw. That is enough.\"", "NOD" },
+      { "say", "Well done. Do not boast. Boasting gets orcs killed.", "NOD" },
+      { "emote", "grunts at %t, a short nod. \"Good. Strength and honor.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "pounds a fist on the chest, laughing. \"GRATS! Lok'tar! Pour the grog!\"", "CHEER" },
+      { "emote", "lifts %t onto a shoulder. \"Make way! A champion of the Horde, coming through!\"", "CHEER" },
+      { "say", "Ha! My ancestors are cheering in the clouds for you, {pal}!", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "Praise the ancestors! They guided your hand, {pal}!", "CHEER" },
+      { "emote", "kneels and touches the earth. \"Ancestors, see what this one has done. Bless them for it.\"", "KNEEL" },
+      { "emote", "clasps the arm of %t and raises it high. \"The ancestors honor you today. Praise be!\"", "CHEER" },
+    },
+  },
+  Tauren = {
+    honorable = {
+      { "emote", "lowers the horns in a slow, respectful bow. \"The Earth Mother saw your deed. So did I.\"", "BOW" },
+      { "emote", "places a heavy hand on the shoulder of %t. \"Well earned. The Bloodhoof would be proud to call you kin.\"", "SALUTE" },
+      { "say", "A deed worthy of the elders' fire in Thunder Bluff. Congratulations.", "CONGRATULATE" },
+    },
+    boisterous = {
+      { "emote", "stamps both hooves until the ground shakes. \"GRATS! Beat the drums, the whole herd should hear!\"", "ROAR" },
+      { "emote", "scoops %t up and spins around. \"Look at you! Mulgore never saw a finer sight!\"", "CHEER" },
+      { "say", "Ha! Roast a kodo! No, roast two! This deserves it!", "LAUGH" },
+    },
+    mystic = {
+      { "emote", "lifts a hand to the wind and smiles. \"An'she shone a little brighter today. Now I know why.\"", "NOD" },
+      { "emote", "traces a small circle of blessing above %t. \"The spirits of the plains walk beside you now.\"", "CONGRATULATE" },
+      { "say", "The dream told me of a good thing coming to a friend. I am glad it was you.", "BOW" },
+    },
+    cunning = {
+      { "emote", "flicks an ear and smiles slowly. \"Well done. Slow and steady takes the prize, as I always say.\"", "CHUCKLE" },
+      { "say", "Most think a tauren never notices a thing. I notice everything. Congratulations, {pal}.", "NOD" },
+      { "emote", "leans close to %t. \"Grats. If the goblins in Ratchet hear of this, they will want a cut. Say nothing.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "nods slowly, horns dipping once. \"Grats. The Earth Mother gives, and she takes. Enjoy it.\"", "NOD" },
+      { "say", "Well done. Now rest. The plains will test you again soon.", "NOD" },
+      { "emote", "rests a hand on the shoulder of %t a moment. \"Earned. Do not waste it.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "laughs a deep, rumbling laugh and claps. \"GRATS! The drums will play all night for this!\"", "APPLAUD" },
+      { "emote", "slaps %t on the back, nearly knocking them flat. \"Look at you! Mulgore is proud!\"", "CHEER" },
+      { "say", "A feast! A feast for my friend! Grats, {pal}!", "CHEER" },
+    },
+    spiritual = {
+      { "say", "Praise the Earth Mother! She blessed you today, {pal}!", "CHEER" },
+      { "emote", "kneels and lays both palms on the earth. \"Mother, thank you for the gift you gave my friend.\"", "KNEEL" },
+      { "emote", "clasps the hands of %t. \"An'she and Mu'sha both smile on you. Praise be!\"", "BOW" },
+      { "say", "Every good gift comes up from the earth, {pal}. Give her thanks with me.", "CONGRATULATE" },
+      { "emote", "lifts both hands to the sky and sings a short song of praise for a friend's good fortune.", "CHEER" },
+    },
+  },
+  Scourge = {
+    honorable = {
+      { "emote", "inclines the head with a soldier's stiff courtesy. \"Well earned. Lordaeron would have honored you for it.\"", "BOW" },
+      { "emote", "clasps the shoulder of %t with cold fingers. \"Congratulations. The Forsaken remember those who earn their way.\"", "SALUTE" },
+      { "say", "A worthy deed. The Dark Lady values those who rise. Rise further, {pal}.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "claps so hard a finger nearly flies off. \"GRATS! I would toast you, but the ale runs straight through me!\"", "APPLAUD" },
+      { "emote", "throws a bony arm round %t. \"Look at this one! The whole Undercity should hear!\"", "CHEER" },
+      { "say", "Ha! Even the dead are cheering for you! Well, I am. That counts.", "LAUGH" },
+    },
+    mystic = {
+      { "emote", "breathes out a thin, cold mist. \"The shadows whispered your name today. Kindly, for once.\"", "NOD" },
+      { "emote", "leans toward %t, hollow eyes glinting. \"A rare thing in the Undercity: a good omen. You are it.\"", "BOW" },
+      { "say", "Fortune is fickle with the living. Hold this one tightly, {pal}.", "CONGRATULATE" },
+    },
+    cunning = {
+      { "emote", "rubs bony fingers together. \"Congratulations. The Apothecaries would pay well to know your secret.\"", "CHUCKLE" },
+      { "say", "Grats. Spend it quickly. The Undercity has a way of taking things back.", "LAUGH" },
+      { "emote", "gives %t a slow, knowing nod. \"Well done. I will be sure to stay on your good side. For now.\"", "NOD" },
+    },
+    grim = {
+      { "say", "Grats. Enjoy it while you still have a pulse.", "NOD" },
+      { "emote", "nods once, jaw creaking. \"Congratulations. Death will not care, but I do. A little.\"", "NOD" },
+      { "emote", "lifts a hand to %t, briefly. \"Well done. Now keep breathing. It suits you.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "does a stiff little jig that clicks from the ankles up. \"GRATS! I have not felt this lively since Deathknell!\"", "DANCE" },
+      { "emote", "slaps %t on the back, raising a puff of grave dust. \"Well done! The best news the Undercity has heard in years!\"", "CHEER" },
+      { "say", "Ha! Grats, {pal}! I laughed so hard my jaw nearly fell off!", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "Praise the Forgotten Shadow! It smiled on you today, {pal}!", "CHEER" },
+      { "emote", "kneels in the shadows and bows the head. \"Shadow, keep this good fortune safe for my friend.\"", "KNEEL" },
+      { "emote", "clasps the hand of %t with cold fingers. \"The Shadow blesses you, {pal}. Give it praise.\"", "BOW" },
+    },
+  },
+  Skyborne = {
+    honorable = {
+      { "emote", "bows low, feathers stirring. \"Well earned. Zephras Isle will hear your name on the wind.\"", "BOW" },
+      { "emote", "touches two fingers to the brow and offers them to %t. \"A Windshaper's salute. You have earned it.\"", "SALUTE" },
+      { "say", "A fine deed, {pal}. May the winds carry word of it far.", "CONGRATULATE" },
+    },
+    boisterous = {
+      { "emote", "leaps onto the nearest crate and whoops. \"GRATS! Sky-high, every bit of it!\"", "CHEER" },
+      { "emote", "drags %t up beside it and raises their arm high. \"Look at this one! They will sing of it on Zephras Isle!\"", "CHEER" },
+      { "say", "Ha! Somebody fetch a drum and a cask! We are celebrating, {pal}!", "LAUGH" },
+    },
+    mystic = {
+      { "emote", "lifts a feather and lets it ride the breeze. \"The winds turned your way today. I felt it.\"", "NOD" },
+      { "emote", "breathes softly toward %t, as if handing over a little wind. \"For luck. The sky is watching you now.\"", "CONGRATULATE" },
+      { "say", "The clouds over Shadowgale parted this morning. Now I know who for.", "BOW" },
+    },
+    cunning = {
+      { "emote", "sketches a small, mocking bow, a feather drifting down. \"Congratulations. I would have done it faster, of course.\"", "BOW" },
+      { "say", "Grats, {pal}. Good fortune is like the wind. Catch it while it blows.", "CHUCKLE" },
+      { "emote", "winks at %t. \"Well done. Remember who cheered first when you are famous.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "nods, wind tugging the feathers. \"Grats. Winds change. Enjoy this one.\"", "NOD" },
+      { "say", "Well done. The sky gives little for free. You paid for this.", "NOD" },
+      { "emote", "gives %t a short nod. \"Earned. Fly carefully.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "spins once, laughing, feathers everywhere. \"GRATS! That is sky-high news!\"", "DANCE" },
+      { "emote", "claps %t on the shoulder. \"Did you see that? I did! Grats, {pal}!\"", "CHEER" },
+      { "say", "Grats! Someone find me a song, a drink and a very tall cliff to shout it from!", "LAUGH" },
+    },
+    spiritual = {
+      { "say", "Praise the winds! They lifted you up today, {pal}!", "CHEER" },
+      { "emote", "kneels and lifts both open palms to the sky. \"Winds, thank you for blessing my friend.\"", "KNEEL" },
+      { "emote", "clasps the hands of %t as the breeze stirs round them both. \"The winds bless you, {pal}. Give them praise.\"", "BOW" },
+    },
+  },
+}
 RL.RACE_LINES.SHARED.death = {
   Troll = {
     honorable = {

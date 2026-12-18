@@ -24,12 +24,12 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to a group goes as *it*, 
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true }
 
 -- The game's animated emotes a line may play (DoEmote tokens), as they're shown in the editor.
-R.ANIMS = { "bow", "wave", "laugh", "chuckle", "cheer", "applaud", "salute", "flex", "roar", "dance", "point", "talk",
-  "talkex", "talkq", "thank", "nod", "no", "kneel", "beg", "cry", "shy", "kiss", "chicken", "rude" }
+R.ANIMS = { "bow", "wave", "laugh", "chuckle", "cheer", "applaud", "congratulate", "salute", "flex", "roar", "dance",
+  "point", "talk", "talkex", "talkq", "thank", "nod", "no", "kneel", "beg", "cry", "shy", "kiss", "chicken", "rude" }
 
 -- ---------------------------------------------------------------- the icons --
 -- Every situation's button shows one of the game's own pictures (Interface\Icons), so each is clear at a glance. These
--- are the editor's choices: the built-in situations' fourteen first (one each, by R.ICONS), then more for situations
+-- are the editor's choices: the built-in situations' fifteen first (one each, by R.ICONS), then more for situations
 -- of your own. { file name, a plain name for its tooltip }.
 R.ICON_DIR = "Interface\\Icons\\"
 R.ICON_CHOICES = {
@@ -37,6 +37,7 @@ R.ICON_CHOICES = {
   { "INV_ValentinesCard01", "Heart" }, { "INV_Drink_18", "Conjured Crystal Water" },
   { "Spell_Arcane_PortalOrgrimmar", "Portal: Orgrimmar" }, { "Spell_Holy_MagicalSentry", "Arcane Intellect" },
   { "INV_Misc_GroupNeedMore", "Group" }, { "Ability_DualWield", "Crossed swords" }, { "INV_Crown_02", "Crown" },
+  { "INV_Misc_Trophy_Argent", "Trophy" },
   { "INV_Misc_Bone_HumanSkull_01", "Skull" }, { "INV_Shirt_GuildTabard_01", "Guild tabard" },
   { "INV_BannerPVP_01", "Horde banner" }, { "Ability_Warrior_BattleShout", "Battle Shout" },
   { "INV_Misc_Drum_01", "Drum" }, { "INV_Drink_04", "Ale" }, { "INV_Misc_Food_15", "Roast" }, { "Spell_Fire_Fire", "Fire" },
@@ -49,7 +50,8 @@ R.ICON_CHOICES = {
 -- The built-in situations' pictures.
 R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Rune_01", thanks = "INV_ValentinesCard01",
   water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
-  group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", death = "INV_Misc_Bone_HumanSkull_01",
+  group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Trophy_Argent",
+  death = "INV_Misc_Bone_HumanSkull_01",
   welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout" }
 -- A situation with no picture yet (one of your own saved before situations had them).
 R.ICON_NONE = "INV_Misc_QuestionMark"
@@ -395,6 +397,42 @@ function R.removeSituation(db, who, key)
   local bags = R.store(db).bags[R.setKey(who)]
   if type(bags) == "table" then bags[key] = nil end
   return true
+end
+
+-- The built-in situations who's own copy lacks (one added since the copy was made, as Grats, or one deleted), in the
+-- built-in order: { key, label }. None while the set isn't edited (the built-in set has them all).
+function R.missing(db, who)
+  local own = R.store(db).sets[R.setKey(who)]
+  if type(own) ~= "table" then return {} end
+  local have = {}
+  for _, s in ipairs(own) do if type(s) == "table" and s.key then have[s.key] = true end end
+  local out = {}
+  for _, s in ipairs(R.builtin(who)) do
+    if not have[s.key] then out[#out + 1] = { key = s.key, label = s.label } end
+  end
+  return out
+end
+
+-- A built-in situation put into who's own copy as shipped (its lines, picture and spell), after the nearest built-in
+-- one before it that the copy has (else first). Returns it, or nil and why not.
+function R.addBuiltin(db, who, key)
+  local own = R.own(db, who)
+  for _, s in ipairs(own) do
+    if s.key == key then return nil, "It's there already." end
+  end
+  local built = R.builtin(who)
+  local at
+  for i, s in ipairs(built) do if s.key == key then at = i break end end
+  if not at then return nil, "No such situation." end
+  local pos = 1
+  for i = at - 1, 1, -1 do
+    for j, s in ipairs(own) do
+      if s.key == built[i].key then pos = j + 1 break end
+    end
+    if pos > 1 then break end
+  end
+  table.insert(own, pos, built[at])
+  return built[at]
 end
 
 -- Back to the built-in set: who's own copy and its bags go.
