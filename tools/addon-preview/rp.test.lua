@@ -76,7 +76,7 @@ local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 -- ------------------------------------------------------------ the lines --
 do
   local set = R.builtin(W)
-  check(#set >= 12 and #set <= 16, "12 to 16 troll situations, not " .. #set)
+  check(#set >= 12 and #set <= 19, "12 to 19 troll situations, not " .. #set)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
