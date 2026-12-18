@@ -1213,6 +1213,219 @@ do
   A.slash("char")
 end
 
+-- Statistics favorites (the Director, 18 Dec): right-click a statistic pins it to a "Favorites" header at the top,
+-- in the order pinned, with its category in small quiet words after its name and its value as now; it stays in its
+-- own category below; a gold star marks it in both places; right-click again unpins it; no pins, no Favorites header;
+-- left-click stays unchanged; right-click on a category header does nothing.
+do
+  local FAV_STATS = {
+    { id = 130, name = "Character", parent = -1, stats = {
+      { id = 1, name = "Total gold acquired", value = "412" },
+      { id = 2, name = "Mounts owned", value = "2" } } },
+    { id = 122, name = "Deaths", parent = -1, stats = {
+      { id = 60, name = "Total deaths", value = "31" },
+      { id = 61, name = "Deaths from falling", value = "0" } } },
+    { id = 14807, name = "Dungeons & Raids", parent = -1, stats = {
+      { id = 70, name = "Molten Core bosses killed", value = "18" },
+      { id = 71, name = "Baron Rivendare kills", value = "47" } } },
+  }
+  local function allMatches(p, name)
+    local out = {}
+    for _, r in ipairs(pageRows(p)) do if rowName(r) == name then out[#out + 1] = r end end
+    return out
+  end
+  local function hasClick(r, want)
+    for _, c in ipairs(r._clicks or {}) do if c == want then return true end end
+    return false
+  end
+
+  local S = mk("Azujin Rimetusk", "MAGE", { statistics = FAV_STATS })
+  local SC = S.ns.char
+  S.slash("char")
+  press(SC.tabButton("statistics"))
+  local p = SC.tabPages.statistics
+
+  -- no pins: no Favorites header, no stars, honest count
+  check(not pageRow(p, "Favorites"), "no pins: no Favorites header")
+  check(plain(p.sub:GetText()) == "6 statistics", "6 statistics: " .. plain(p.sub:GetText()))
+  local baron = pageRow(p, "Baron Rivendare kills")
+  check(baron and hasClick(baron, "RightButtonUp"), "rows accept right-clicks")
+  check(not visible(baron.star), "unpinned: no star")
+
+  -- left-click stays unchanged: does not pin; right-click on a category header does nothing
+  FakeGame.click(S, baron, "LeftButton")
+  check(not pageRow(p, "Favorites"), "left-click does not pin")
+  FakeGame.click(S, pageRow(p, "Dungeons & Raids"), "RightButton")
+  check(not pageRow(p, "Favorites") and pageRow(p, "Baron Rivendare kills"), "right-click on a header does nothing")
+
+  -- right-click pins Baron Rivendare kills at the top under Favorites, marked with a gold star in both places
+  FakeGame.click(S, pageRow(p, "Baron Rivendare kills"), "RightButton")
+  local rows = pageRows(p)
+  check(rowName(rows[1]) == "Favorites" and rows[1].data.header, "Favorites header first on the page")
+  check(rowName(rows[2]) == "Baron Rivendare kills" and plain(rows[2].amount:GetText()) == "47",
+    "pinned statistic under Favorites with its value")
+  check(visible(rows[2].note) and plain(rows[2].note:GetText()) == "Dungeons & Raids",
+    "category in small quiet words after its name: " .. tostring(rows[2].note and plain(rows[2].note:GetText())))
+  check(visible(rows[2].star) and rows[2].star._texture == SC.FAV_STAR, "gold star on the Favorites row")
+  local both = allMatches(p, "Baron Rivendare kills")
+  check(#both == 2, "stays in its own category below too: " .. #both)
+  check(visible(both[2].star) and both[2].star._texture == SC.FAV_STAR, "gold star in its own category too")
+  check(not visible(both[2].note), "no duplicate category note under its own category")
+  check(not visible(pageRow(p, "Total deaths").star), "unpinned rows stay unstarred")
+  check(plain(p.sub:GetText()) == "6 statistics", "count stays honest, not double-counted: " .. plain(p.sub:GetText()))
+
+  -- pin a second one: order pinned is kept (Baron first, Total deaths second)
+  FakeGame.click(S, pageRow(p, "Total deaths"), "RightButton")
+  rows = pageRows(p)
+  check(rowName(rows[1]) == "Favorites" and rowName(rows[2]) == "Baron Rivendare kills"
+    and rowName(rows[3]) == "Total deaths", "order pinned kept: " .. rowName(rows[2]) .. ", " .. rowName(rows[3]))
+  check(visible(rows[3].note) and plain(rows[3].note:GetText()) == "Deaths", "second pin's category")
+
+  -- left-click on a pinned row leaves pins unchanged
+  FakeGame.click(S, rows[2], "LeftButton")
+  rows = pageRows(p)
+  check(rowName(rows[2]) == "Baron Rivendare kills" and rowName(rows[3]) == "Total deaths", "left-click does not unpin")
+
+  -- right-click unpins (from Favorites row, and from the category row below); last unpin removes Favorites header
+  FakeGame.click(S, rows[2], "RightButton")
+  rows = pageRows(p)
+  check(rowName(rows[1]) == "Favorites" and rowName(rows[2]) == "Total deaths", "Baron unpinned from Favorites")
+  check(#allMatches(p, "Baron Rivendare kills") == 1 and not visible(pageRow(p, "Baron Rivendare kills").star),
+    "Baron stays in its category, star gone")
+  local deathsBoth = allMatches(p, "Total deaths")
+  check(#deathsBoth == 2, "Total deaths still in both places")
+  FakeGame.click(S, deathsBoth[2], "RightButton")
+  check(not pageRow(p, "Favorites"), "last pin removed: Favorites header gone")
+  check(not visible(pageRow(p, "Total deaths").star), "star gone")
+  check(S.db().charPanel.statPins["Azujin Rimetusk"] == nil, "no pins left: keeps nothing")
+
+  -- kept per character in C.settings by statistic id; survives folded category, value update, and /reload
+  FakeGame.click(S, pageRow(p, "Baron Rivendare kills"), "RightButton")
+  FakeGame.click(S, pageRow(p, "Total deaths"), "RightButton")
+  local kept = S.db().charPanel.statPins and S.db().charPanel.statPins["Azujin Rimetusk"]
+  check(type(kept) == "table" and kept[1] == 71 and kept[2] == 60 and #kept == 2,
+    "kept per character by statistic id in order")
+  -- folding its category below leaves the pinned statistic visible under Favorites
+  FakeGame.click(S, pageRow(p, "Dungeons & Raids"))
+  check(#allMatches(p, "Baron Rivendare kills") == 1 and rowName(pageRows(p)[2]) == "Baron Rivendare kills",
+    "category folded: pinned stat stays under Favorites")
+  FakeGame.click(S, pageRow(p, "Dungeons & Raids"))
+  -- Favorites header folds and opens like any category header
+  FakeGame.click(S, pageRow(p, "Favorites"))
+  check(#allMatches(p, "Baron Rivendare kills") == 1 and pageRow(p, "Favorites").data.collapsed, "Favorites header folds")
+  FakeGame.click(S, pageRow(p, "Favorites"))
+  check(#allMatches(p, "Baron Rivendare kills") == 2, "Favorites header opens")
+  -- value update + CRITERIA_UPDATE refreshes both Favorites and the category row
+  FAV_STATS[3].stats[2].value = "48"
+  S.fire("CRITERIA_UPDATE")
+  run(1)
+  local updated = allMatches(p, "Baron Rivendare kills")
+  check(#updated == 2 and plain(updated[1].amount:GetText()) == "48" and plain(updated[2].amount:GetText()) == "48",
+    "value update refreshes both rows: " .. plain(updated[1].amount:GetText()) .. ", " .. plain(updated[2].amount:GetText()))
+  S.slash("char")
+
+  -- /reload: fresh client with the same SavedVariables keeps the pins in order
+  local sharedDB = S.db()
+  local R = mk("Azujin Rimetusk", "MAGE", { db = sharedDB, statistics = FAV_STATS })
+  local RC = R.ns.char
+  R.slash("char")
+  press(RC.tabButton("statistics"))
+  local rp = RC.tabPages.statistics
+  local rrows = pageRows(rp)
+  check(rowName(rrows[1]) == "Favorites" and rowName(rrows[2]) == "Baron Rivendare kills"
+    and plain(rrows[2].amount:GetText()) == "48" and rowName(rrows[3]) == "Total deaths",
+    "pins survive /reload with updated value")
+  check(visible(rrows[2].star) and visible(allMatches(rp, "Baron Rivendare kills")[2].star), "stars kept after /reload")
+  R.slash("char")
+
+  -- another character on the same account has its own pins
+  local O = mk("Brakka Ironhide", "WARRIOR", { db = sharedDB, statistics = FAV_STATS, race = { "Orc", "Orc" } })
+  local OC = O.ns.char
+  O.slash("char")
+  press(OC.tabButton("statistics"))
+  local op = OC.tabPages.statistics
+  check(not pageRow(op, "Favorites"), "another character starts with no pins")
+  FakeGame.click(O, pageRow(op, "Total gold acquired"), "RightButton")
+  check(rowName(pageRows(op)[2]) == "Total gold acquired", "other character pins its own")
+  check(sharedDB.charPanel.statPins["Azujin Rimetusk"][1] == 71 and #sharedDB.charPanel.statPins["Azujin Rimetusk"] == 2,
+    "first character's pins untouched")
+  O.slash("char")
+
+  -- tooltip of a statistic line: "Right-click: pin to the top" (or "Right-click: unpin"); none on a header
+  local function tipHas(c, want)
+    if not c.tooltip._shown then return false end
+    for _, ln in ipairs(c.tooltip._lines or {}) do if plain(ln) == want then return true end end
+    return false
+  end
+  R.slash("char")
+  press(RC.tabButton("statistics"))
+  rp = RC.tabPages.statistics
+  local unpinned = pageRow(rp, "Total gold acquired")
+  unpinned._scripts.OnEnter(unpinned)
+  check(R.tooltip._shown and plain(R.tooltip._text) == "Total gold acquired", "unpinned stat tooltip titled")
+  check(tipHas(R, "Right-click: pin to the top"), "unpinned stat tooltip says Right-click: pin to the top")
+  unpinned._scripts.OnLeave(unpinned)
+  check(not R.tooltip._shown, "OnLeave hides tooltip")
+
+  local favBaron = allMatches(rp, "Baron Rivendare kills")
+  for idx, r in ipairs(favBaron) do
+    r._scripts.OnEnter(r)
+    check(R.tooltip._shown and plain(R.tooltip._text) == "Baron Rivendare kills" and tipHas(R, "Right-click: unpin"),
+      "pinned stat tooltip (" .. idx .. ") says Right-click: unpin")
+    r._scripts.OnLeave(r)
+  end
+
+  local hdr = pageRow(rp, "Favorites")
+  hdr._scripts.OnEnter(hdr)
+  check(not R.tooltip._shown, "category header shows no tooltip")
+  hdr._scripts.OnLeave(hdr)
+
+  -- right-click while hovering refreshes the tooltip in place
+  local lastRow = pageRow(rp, "Mounts owned")
+  lastRow._scripts.OnEnter(lastRow)
+  check(tipHas(R, "Right-click: pin to the top"), "before right-click: pin to the top")
+  FakeGame.click(R, lastRow, "RightButton")
+  if R.tooltip._shown then
+    local nowLine = lastRow.data
+    check(nowLine and not nowLine.header and plain(R.tooltip._text) == nowLine.name
+      and tipHas(R, nowLine.starred and "Right-click: unpin" or "Right-click: pin to the top"),
+      "tooltip stays truthful after right-click while hovered")
+  end
+  lastRow._scripts.OnLeave(lastRow)
+  R.slash("char")
+
+  -- layout & overflow with sized font widths: normal pins and LONGEST pinned (name, category note, amount clear)
+  local function checkPinLayout(c, label)
+    local CC = c.ns.char
+    c.slash("char")
+    press(CC.tabButton("statistics"))
+    local sp = CC.tabPages.statistics
+    for _, r in ipairs(pageRows(sp)) do
+      if not r.data.header then FakeGame.click(c, r, "RightButton") break end
+    end
+    for _, r in ipairs(pageRows(sp)) do
+      if r.data and not r.data.header and visible(r.note) then
+        local rl, rb, rw, rh = FakeGame.rect(c, r)
+        local nl, _, nw = FakeGame.glyphs(c, r.name)
+        local cl, cb, cw, ch = FakeGame.glyphs(c, r.note)
+        local al = FakeGame.glyphs(c, r.amount)
+        check(cl >= nl + nw + 4, label .. ": category note clear of name (" .. (cl - (nl + nw)) .. ")")
+        check(cl + cw <= al - 6, label .. ": category note clear of amount (" .. (al - (cl + cw)) .. ")")
+        check(cb >= rb + 1 and cb + ch <= rb + rh - 1 and cl + cw <= rl + rw - 1, label .. ": category note inside row")
+      end
+    end
+    clearOfLines(c, sp, label)
+    c.slash("char")
+  end
+  checkPinLayout(mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure, statistics = FAV_STATS }), "pinned statistics")
+  checkPinLayout(mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure, statistics = {
+    { id = 130, name = "Character and Everything It Has Done in Its Long Life", parent = -1, stats = {
+      { id = 1, name = "Total gold acquired from quests, loot and the auction house", value = "412,345g 18s 40c" } } } } }),
+    "longest pinned statistic")
+
+  check(#FakeGame.tainted(S) == 0 and #FakeGame.tainted(R) == 0 and #FakeGame.tainted(O) == 0, "nothing of the game's written")
+end
+
 -- ------------------------------------------------------------ the pages' one look --
 -- The five pages look finished and alike (the Director, 17 Dec: "let's polish up all these bars and text same for all
 -- of these panels"): one bar part (C.statusBar) for every bar; every row the same height, headers too, each header a

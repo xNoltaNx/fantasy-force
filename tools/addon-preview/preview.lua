@@ -197,7 +197,7 @@ function P.start(race, officer, blocked, data, savedDB, savedChar, openTab, scre
     after = function(sec, fn) timers[#timers + 1] = { at = HOST_now() + (tonumber(sec) or 0), fn = fn } end,
     roster = function() return roster end,
     profs = world.player.profs, items = world.items, spells = world.spells, money = 1234567,
-    factions = world.factions, skills = world.skills,
+    factions = world.factions, skills = world.skills, statistics = world.statistics,
     bags = data == "full" and { [0] = world.personal[world.player.name].bags } or nil,
     sendAddon = function() return 0 end,
     onSend = function(msg, chatType, _, target)

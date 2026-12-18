@@ -443,6 +443,24 @@ return function(now)
     { name = "Staves", rank = 112, max = 300, id = 136, category = 6 }, { name = "Swords", rank = 180, max = 300, id = 43, category = 6 },
     { name = "Wands", rank = 251, max = 300, id = 228, category = 6 },
   }
+  W.statistics = {
+    { id = 130, name = "Character", parent = -1, stats = {
+      { id = 1001, name = "Quests completed", value = "486" },
+      { id = 1002, name = "Total gold acquired", value = "1,412" },
+      { id = 1003, name = "Mounts owned", value = "2" } } },
+    { id = 122, name = "Deaths", parent = -1, stats = {
+      { id = 1060, name = "Total deaths", value = "31" },
+      { id = 1061, name = "Deaths from falling", value = "3" },
+      { id = 1062, name = "Deaths in 5-player dungeons", value = "19" } } },
+    { id = 14807, name = "Dungeons & Raids", parent = -1, stats = {
+      { id = 1091, name = "Baron Rivendare kills", value = "47" },
+      { id = 1092, name = "Ragnaros kills", value = "6" },
+      { id = 1093, name = "Onyxia kills", value = "4" },
+      { id = 1094, name = "Stratholme bosses killed", value = "162" } } },
+    { id = 131, name = "Combat", parent = -1, stats = {
+      { id = 1080, name = "Total kills", value = "14,280" },
+      { id = 1081, name = "Largest hit dealt", value = "2,184" } } },
+  }
 
   -- a few lines already in guild chat when the preview starts (alts get their main in front)
   W.guildChat = {
