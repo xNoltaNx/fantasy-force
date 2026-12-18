@@ -106,17 +106,13 @@ end
 function V.fill(text, race, raceName)
   if not V.WORDS[race] then race = "plain" end
   local words = V.WORDS[race]
-  return (tostring(text or ""):gsub("{(%a+)}", function(token)
-    local key = strlower(token)
-    local w = words[key]
+  return V.put(text, function(key)
     if key == "race" and race == "plain" and type(raceName) == "string" then
       local own = strlower(raceName):gsub("^%s+", ""):gsub("%s+$", "")
-      if own ~= "" then w = own end
+      if own ~= "" then return own end
     end
-    if not w then return nil end
-    if strfind(strsub(token, 1, 1), "%u") then w = strupper(strsub(w, 1, 1)) .. strsub(w, 2) end
-    return w
-  end))
+    return words[key]
+  end)
 end
 
 -- ------------------------------------------------------------ situations --
