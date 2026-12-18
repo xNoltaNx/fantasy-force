@@ -24,6 +24,8 @@
     NumberFontNormal: [13, '#ffffff', true], NumberFontNormalSmall: [11, '#ffffff', true],
     // a letter's body in the game's open mail: Friz Quadrata 15, dark brown on the stationery (MailFont_Large)
     MailTextFontNormal: [15, '#2e1f0f'],
+    // the quest tracker's (Blizzard_ObjectiveTrackerFonts.xml: 12 and 14, the header in the game's gold)
+    ObjectiveTrackerLineFont: [12, '#cccccc'], ObjectiveTrackerHeaderFont: [14, '#ffd100'],
   };
   // "@28": a font set by size (SetFont), the game's font at 28
   const fontOf = (name) => FONTS[name] || (/^@\d+$/.test(name || '') ? [Number(name.slice(1)), '#ffd100'] : FONTS.GameFontNormal);
@@ -47,6 +49,9 @@
   const roundButton = (sign) => svg(`<circle cx="16" cy="16" r="11" fill="#2a2420" stroke="#c9a14a" stroke-width="2"/><path d="M10 16h12${sign === '+' ? 'M16 10v12' : ''}" stroke="#ffd100" stroke-width="3" stroke-linecap="round"/>`);
   // Lookalikes for the few stock textures the addon names (no Blizzard art files).
   const STOCK = {
+    // the spellbook's (and the classic guild bank's) side tab: a dark plate in a bronze rim hanging off a window's
+    // right edge, its icon in the top left (3, 11 to 35, 43 of 64)
+    'interface\\spellbook\\spellbook-skilllinetab': svg('<defs><linearGradient id="t" x1="0" x2="1"><stop offset="0" stop-color="#2c2215"/><stop offset="1" stop-color="#120e08"/></linearGradient></defs><path d="M-2 5h40a8 8 0 0 1 8 8v31a8 8 0 0 1-8 8H-2z" fill="#000" fill-opacity=".55" transform="translate(2 2)"/><path d="M-2 5h40a8 8 0 0 1 8 8v31a8 8 0 0 1-8 8H-2z" fill="url(#t)" stroke="#9c7a3a" stroke-width="2"/><path d="M-2 7.5h39a6 6 0 0 1 6 6v30a6 6 0 0 1-6 6H-2" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="1"/>', '0 0 64 64'),
     'interface\\lfgframe\\ui-lfg-icon-roles': ROLES_SVG,
     'interface\\buttons\\ui-plusbutton-up': roundButton('+'),
     'interface\\buttons\\ui-minusbutton-up': roundButton('-'),
@@ -88,7 +93,25 @@
     'interface\\questframe\\ui-questtitlehighlight': svg('<defs><linearGradient id="q" x1="0" x2="1"><stop offset="0" stop-color="#d8e4ff" stop-opacity="0"/><stop offset=".2" stop-color="#d8e4ff" stop-opacity=".38"/><stop offset=".8" stop-color="#d8e4ff" stop-opacity=".38"/><stop offset="1" stop-color="#d8e4ff" stop-opacity="0"/></linearGradient></defs><rect width="32" height="32" fill="url(#q)"/>', '0 0 32 32" preserveAspectRatio="none'),
   };
   // Lookalikes for the game's atlas pieces the addon names (FakeGame.ATLASES).
+  // The quest tracker's header bands: a dark bar behind the name, soft at its ends, a thin warm line along its foot
+  // (the primary one, behind All Objectives, a little taller and brighter).
+  const trackerBand = (h, lit) => svg(`<defs><linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".15"/><stop offset=".04" stop-color="#000" stop-opacity="${lit ? '.7' : '.6'}"/><stop offset=".7" stop-color="#000" stop-opacity="${lit ? '.55' : '.4'}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><linearGradient id="l" x1="0" x2="1"><stop offset="0" stop-color="#c8a050" stop-opacity="0"/><stop offset=".08" stop-color="#c8a050" stop-opacity="${lit ? '.9' : '.6'}"/><stop offset=".75" stop-color="#c8a050" stop-opacity="${lit ? '.6' : '.35'}"/><stop offset="1" stop-color="#c8a050" stop-opacity="0"/></linearGradient></defs><rect x="0" y="2" width="266" height="${h - 5}" rx="3" fill="url(#b)"/><rect x="0" y="${h - 3}" width="266" height="1.4" fill="url(#l)"/>`, `0 0 266 ${h}" preserveAspectRatio="none`);
+  // its small collapse and expand buttons: a dark square in a gold rim, a gold bar (and cross bar)
+  const trackerButton = (plus) => svg(`<rect x="1.5" y="1.5" width="13" height="13" rx="2.5" fill="#1d150b" stroke="#b8933f" stroke-width="1.4"/><path d="M4.8 8h6.4${plus ? 'M8 4.8v6.4' : ''}" stroke="#ffd100" stroke-width="1.8" stroke-linecap="round"/>`, '0 0 16 16');
+  // the bag window's clean-up button: a broom on a dark square in a bronze rim (pressed: darker, the broom sunk a little)
+  const sortButton = (down) => svg(`<rect x="1.5" y="1.5" width="25" height="23" rx="3.5" fill="${down ? '#120c06' : '#241809'}" stroke="#a8843e" stroke-width="1.5"/><rect x="3" y="3" width="22" height="20" rx="2.5" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1"/><g transform="translate(${down ? '0.8 0.8' : '0 0'})"><path d="M20.6 5.2L12.6 13.2" stroke="#3b2410" stroke-width="3.4" stroke-linecap="round"/><path d="M20.6 5.2L12.6 13.2" stroke="#a4703a" stroke-width="2" stroke-linecap="round"/><path d="M11.4 11.8l3.6 3.6-4.4 5.2q-3.2 1-5.3-1.1-2.1-2.1-1.1-5.3z" fill="#e2b84c" stroke="#5c3d0e" stroke-width=".9" stroke-linejoin="round"/><path d="M11.2 12.2l3.4 3.4" stroke="#7a2e14" stroke-width="2"/><path d="M6.4 16.6l3.6 3M8 14.8l3.8 3.3" stroke="#9c7522" stroke-width=".8"/></g>`, '0 0 28 26');
   const ATLAS = {
+    // the game's small close X, a white cross the game tints (SetVertexColor): drawn in its tint
+    'uitools-icon-close': (vc) => svg(`<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="#000" stroke-opacity=".7" stroke-width="3.6" stroke-linecap="round"/><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="${vc ? rgba([vc[0], vc[1], vc[2], 1]) : '#fff'}" stroke-width="2" stroke-linecap="round"/>`, '0 0 16 16'),
+    'bags-button-autosort-up': sortButton(false),
+    'bags-button-autosort-down': sortButton(true),
+    'ui-questtracker-primary-objective-header': trackerBand(32, true),
+    'UI-QuestTracker-Secondary-Objective-Header': trackerBand(26, false),
+    'ui-questtrackerbutton-secondary-collapse': trackerButton(false),
+    'ui-questtrackerbutton-secondary-expand': trackerButton(true),
+    'ui-questtrackerbutton-yellow-highlight': svg('<rect x="1" y="1" width="14" height="14" rx="3" fill="#ffd100" fill-opacity=".35" stroke="#ffe680" stroke-width="1.2"/>', '0 0 16 16'),
+    // the tick on a met objective: a gold check with a dark edge
+    'ui-questtracker-tracker-check': svg('<path d="M3.5 9.2l3.4 3.4L13 4.6" fill="none" stroke="#2a1d00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 9.2l3.4 3.4L13 4.6" fill="none" stroke="#ffd100" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>', '0 0 16 16'),
     // the crafting toast's plate ("New recipe learned"): a dark banner in gold trim with a round socket on its left,
     // open in the middle for the icon drawn beneath it
     'recipetoast-bg': svg('<defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d2c18"/><stop offset=".45" stop-color="#1b1209"/><stop offset="1" stop-color="#2b1e10"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".28" stop-color="#d9b25a"/><stop offset=".55" stop-color="#7a5a22"/><stop offset=".8" stop-color="#d8b25a"/><stop offset="1" stop-color="#5e4718"/></linearGradient><mask id="h"><rect width="312" height="89" fill="#fff"/><circle cx="50" cy="44.5" r="30.5" fill="#000"/></mask></defs><g mask="url(#h)"><rect x="34" y="11" width="266" height="67" rx="9" fill="url(#p)" stroke="#120d05" stroke-width="4"/><rect x="34" y="11" width="266" height="67" rx="9" fill="none" stroke="url(#g)" stroke-width="2.2"/><rect x="39" y="16" width="256" height="57" rx="6" fill="none" stroke="#8d6e2e" stroke-opacity=".55" stroke-width="1"/><circle cx="50" cy="44.5" r="38" fill="#140d06" stroke="#120d05" stroke-width="4"/><circle cx="50" cy="44.5" r="35" fill="none" stroke="url(#g)" stroke-width="5"/><circle cx="50" cy="44.5" r="31.6" fill="none" stroke="#2a1e08" stroke-width="1.4"/></g>', '0 0 312 89'),
@@ -376,7 +399,9 @@
         sp.style.maxWidth = cut ? '100%' : '';
       }
     } else {
-      const url = n.atl ? ATLAS[n.atl] || null : n.tex != null && !n.gr ? textureUrl(n.tex, n.tc, n.vc) : null;
+      const atlas = n.atl ? ATLAS[n.atl] : null;
+      const url = n.atl ? (typeof atlas === 'function' ? atlas(n.vc) : atlas) || null
+        : n.tex != null && !n.gr ? textureUrl(n.tex, n.tc, n.vc) : null;
       st.backgroundColor = n.col ? rgba(n.col) : '';
       if (n.gr) {
         // a plain texture faded between two colours (SetGradient): left to right, or bottom to top
@@ -449,6 +474,8 @@
     else if (t.anchor === 'ANCHOR_TOP') { x = o[0] + o[2] / 2 - w / 2; y = o[1] - h - 4; }
     else if (t.anchor === 'ANCHOR_LEFT') { x = o[0] - w; y = o[1] - h; }
     else { x = o[0] + o[2]; y = o[1] - h; }
+    // SetOwner's offset: right and up
+    if (t.ofs) { x += t.ofs[0]; y -= t.ofs[1]; }
     x = Math.max(4, Math.min(SCREEN_W - w - 4, x));
     y = Math.max(4, Math.min(SCREEN_H - h - 4, y));
     tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
@@ -714,6 +741,9 @@
     named: (name) => { for (const e of els.values()) if (e.node && e.node.nm === name) return e.el.getBoundingClientRect(); return null; },
     findTex: (part) => [...els.values()].filter((e) => e.node && typeof e.node.tex === 'string' && e.node.tex.toLowerCase().includes(part.toLowerCase()))
       .map((e) => e.el.getBoundingClientRect()),
+    // the shown textures drawn from one of the game's atlas pieces (uitools-icon-close)
+    findAtlas: (name) => [...els.values()].filter((e) => e.node && e.node.atl === name).map((e) => e.el.getBoundingClientRect())
+      .filter((r) => r.width > 0),
   };
 
   // ------------------------------------------------------------------ start --

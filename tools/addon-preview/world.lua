@@ -111,12 +111,28 @@ local CLASSES = {
   [14047] = { 7, "Cloth" }, [4338] = { 7, "Cloth" }, [7068] = { 7, "Elemental" },
 }
 
--- The subclass ids GetItemInfoInstant gives with those subtypes (armour 1 cloth to 4 plate; weapons by kind), and
--- the gear's equip slots.
-local SUBCLASS_IDS = { [2] = { ["Two-Handed Axes"] = 1 }, [4] = { Miscellaneous = 0, Cloth = 1, Leather = 2, Mail = 3, Plate = 4 } }
-local EQUIP = { [2851] = "INVTYPE_WAIST", [11604] = "INVTYPE_CHEST", [12640] = "INVTYPE_HEAD", [12784] = "INVTYPE_2HWEAPON",
-  [14152] = "INVTYPE_ROBE", [14154] = "INVTYPE_ROBE", [15062] = "INVTYPE_LEGS", [15063] = "INVTYPE_HAND",
-  [16022] = "INVTYPE_TRINKET" }
+-- Subclass, equip slot and the special bags it fits, as GetItemInfoInstant and GetItemFamily give them:
+-- [id] = { subclassID, equip, family } (trade goods 9 herb, 7 metal and stone, 5 cloth, 6 leather, 12 enchanting,
+-- 10 elemental, 1 parts, 2 explosives; consumables 1 potion, 2 elixir, 3 flask, 5 food, 6 enhancement, 7 bandage;
+-- families 32 herb bags, 64 enchanting bags). The bank's groups follow these, as they do in the game.
+local SUBS = {
+  [118] = { 1 }, [2459] = { 1 }, [13444] = { 1 }, [13446] = { 1 }, [13457] = { 1 }, [3825] = { 2 }, [13452] = { 2 },
+  [13510] = { 3 }, [12217] = { 5 }, [13928] = { 5 }, [13931] = { 5 }, [20452] = { 5 }, [1251] = { 7 }, [8545] = { 7 },
+  [14530] = { 7 }, [2304] = { 6 }, [2862] = { 6 }, [2871] = { 6 }, [12404] = { 6 }, [12643] = { 6 }, [15564] = { 6 },
+  [18251] = { 6 }, [4238] = { 0 }, [14046] = { 0 }, [14155] = { 0 }, [12784] = { 1, "INVTYPE_2HWEAPON" },
+  [2851] = { 3, "INVTYPE_WAIST" }, [11604] = { 4, "INVTYPE_CHEST" }, [12640] = { 4, "INVTYPE_HEAD" },
+  [14152] = { 1, "INVTYPE_ROBE" }, [14154] = { 1, "INVTYPE_ROBE" }, [15062] = { 2, "INVTYPE_LEGS" },
+  [15063] = { 2, "INVTYPE_HAND" }, [16022] = { 0, "INVTYPE_TRINKET" },
+  [2447] = { 9, nil, 32 }, [2452] = { 9, nil, 32 }, [2450] = { 9, nil, 32 }, [13463] = { 9, nil, 32 },
+  [13464] = { 9, nil, 32 }, [13465] = { 9, nil, 32 }, [13466] = { 9, nil, 32 }, [13467] = { 9, nil, 32 },
+  [8846] = { 9, nil, 32 }, [13468] = { 9, nil, 32 },
+  [2840] = { 7 }, [3575] = { 7 }, [3860] = { 7 }, [12359] = { 7 }, [12360] = { 7 }, [2770] = { 7 }, [2772] = { 7 },
+  [3858] = { 7 }, [10620] = { 7 }, [12365] = { 7 }, [12363] = { 7 },
+  [14047] = { 5 }, [14048] = { 5 }, [14342] = { 5 }, [2589] = { 5 }, [4338] = { 5 }, [15417] = { 6 },
+  [14344] = { 12, nil, 64 }, [7068] = { 10 }, [7078] = { 10 }, [17010] = { 10 }, [17011] = { 10 },
+  [10560] = { 1 }, [10561] = { 1 }, [15994] = { 1 }, [15992] = { 1 }, [4357] = { 1 },
+  [4358] = { 2 }, [10562] = { 2 }, [15993] = { 2 }, [10646] = { 2 },
+}
 -- Soulbound wherever it is (it can't go in the mail).
 local BOUND = { [6948] = true }
 
@@ -277,9 +293,9 @@ return function(now)
   for id, it in pairs(ITEMS) do
     local class = CLASSES[id] or { 7, "Trade Goods" }
     local lv = LEVELS[id] or { 0, 0 }
+    local s = SUBS[id] or {}
     W.items[id] = { name = it[1], quality = it[2], icon = "Interface\\Icons\\" .. it[3], classID = class[1], sub = class[2],
-      subclassID = SUBCLASS_IDS[class[1]] and SUBCLASS_IDS[class[1]][class[2]], equip = EQUIP[id], bound = BOUND[id],
-      level = lv[1], ilvl = lv[2] }
+      level = lv[1], ilvl = lv[2], subclassID = s[1], equip = s[2], family = s[3], bound = BOUND[id] }
   end
   for id, s in pairs(SPELLS) do W.spells[id] = { name = s[1], icon = "Interface\\Icons\\" .. s[2] } end
 

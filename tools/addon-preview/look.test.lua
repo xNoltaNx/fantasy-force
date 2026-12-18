@@ -200,6 +200,7 @@ A.db().bank = { source = "alt", by = "Grukka Bonesaw", updated = now,
   tabs = { { name = "Bags", items = { { id = 14047, count = 40 }, { id = 12360, count = 3 }, { id = 13446, count = 5 } } } } }
 A.slash("bank")
 local bv = A.ns.ff.panel.views.Bank
+ui.state().bankList = true -- the List (its Guild Bank view: bank-view.test.lua)
 ui.render(bv)
 check(headerText(bv, "name") == "Name" and headerText(bv, "rarity") == "Rarity" and headerText(bv, "level") == "Level"
   and headerText(bv, "count") == "Count", "the Bank's headers: Name, Rarity, Level, Count")
@@ -231,13 +232,14 @@ ui.sortBy(bv, "name")
 local switch = bv.view
 check(switch and shown(switch) and switch.icon and not (switch.text and plain(switch.text._text) ~= ""),
   "the view switch is an icon alone")
-check(tipOf(switch) == "Bag slots" and switch.icon._texture == "Interface\\Buttons\\Button-Backpack-Up",
-  "on the list it offers bag slots: " .. tostring(tipOf(switch)))
+check(tipOf(switch) == "Guild Bank view" and switch.icon._texture == "Interface\\Buttons\\Button-Backpack-Up",
+  "on the list it offers the Guild Bank view: " .. tostring(tipOf(switch)))
 FakeGame.click(A, switch)
-check(bv.grid and tipOf(switch) == "List" and switch.icon._texture == "Interface\\Icons\\INV_Misc_Note_01",
-  "on bag slots it offers the list")
+check(not bv.listShown and tipOf(switch) == "List" and switch.icon._texture == "Interface\\Icons\\INV_Misc_Note_01",
+  "on the view it offers the list")
 FakeGame.click(A, switch)
-check(not bv.grid, "and back")
+check(bv.listShown, "and back")
+ui.state().bankList = nil
 
 -- ---------------------------------------- the detail pane: icons, and whispers that start written --
 -- Whisper is a speech bubble and Mail an envelope (their tooltips say which), so a full name fits beside them;

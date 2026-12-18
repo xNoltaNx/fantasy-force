@@ -881,13 +881,32 @@ local function bagIds()
   return ids
 end
 
-local function bankIds()
+-- The bank's own containers: its tabs where the bank has them (C_Bank, as Forever's does: there -1 is the keyring),
+-- else the classic bank and its bags.
+local function bankTabIds()
+  if type(C_Bank) == "table" and C_Bank.FetchPurchasedBankTabIDs and type(Enum) == "table" and type(Enum.BankType) == "table" then
+    local ids = {}
+    for _, b in ipairs(try(C_Bank.FetchPurchasedBankTabIDs, Enum.BankType.Character) or {}) do
+      if tonumber(b) then ids[#ids + 1] = tonumber(b) end
+    end
+    return ids
+  end
   local first = num(NUM_BAG_SLOTS, 4) + 1
   local last = first + num(NUM_BANKBAGSLOTS, 7) - 1
   local ids = { -1 }
   for b = first, last do ids[#ids + 1] = b end
-  -- the reagent bank, on clients that have one
-  if type(REAGENTBANK_CONTAINER) == "number" then ids[#ids + 1] = REAGENTBANK_CONTAINER end
+  return ids
+end
+
+-- the reagent bank, on clients that have one
+local function reagentIds()
+  if type(REAGENTBANK_CONTAINER) == "number" then return { REAGENTBANK_CONTAINER } end
+  return {}
+end
+
+local function bankIds()
+  local ids = bankTabIds()
+  for _, b in ipairs(reagentIds()) do ids[#ids + 1] = b end
   return ids
 end
 
@@ -3243,9 +3262,9 @@ function ui.byName(a, b)
   return tostring(a.key or "") < tostring(b.key or "")
 end
 
--- Items under their categories, alphabetical with "Other" last: { cats = { name }, items = { [cat] = list } },
--- each category's items in less's order (by name when nil).
-function ui.group(items, catOf, less)
+-- Items under their categories, alphabetical with "Other" last (or in catRank's order: a category's place, low
+-- first): { cats = { name }, items = { [cat] = list } }, each category's items in less's order (by name when nil).
+function ui.group(items, catOf, less, catRank)
   local g = { cats = {}, items = {} }
   for _, it in ipairs(items) do
     local c = catOf(it)
@@ -3256,6 +3275,10 @@ function ui.group(items, catOf, less)
     table.insert(g.items[c], it)
   end
   table.sort(g.cats, function(a, b)
+    if catRank then
+      local ra, rb = catRank(a), catRank(b)
+      if ra ~= rb then return ra < rb end
+    end
     if (a == "Other") ~= (b == "Other") then return b == "Other" end
     return a < b
   end)
@@ -3359,16 +3382,16 @@ function ui.sorter(w, items)
   end
 end
 
--- The list's rows: under category headers (Groups on) or one list, in the picked order. emit(list) adds a
--- group's rows (the Bank's grid adds bag slots).
-function ui.arrange(w, items, catOf, out, emit)
+-- The list's rows: under category headers (Groups on, in catRank's order when given) or one list, in the picked
+-- order. emit(list) adds a group's rows.
+function ui.arrange(w, items, catOf, out, emit, catRank)
   local less = ui.sorter(w, items)
   if not ui.grouped(w) then
     table.sort(items, less)
     emit(items)
     return
   end
-  local g = ui.group(items, catOf, less)
+  local g = ui.group(items, catOf, less, catRank)
   for _, cat in ipairs(g.cats) do
     local list = g.items[cat]
     out.rows[#out.rows + 1] = { header = true, cat = cat, count = #list, collapsed = w.collapsed[cat] and true or false }
@@ -3894,15 +3917,14 @@ local function bankData()
 end
 
 -- The Bank: on the left two groups, Guild (the guild bank: All, then its tabs, or a bank alt's Bags and Bank) and
--- Mine (All mine, then each of this account's characters); its items in the middle under their categories, as a
--- list or as bag slots (Grid), and the picked item on the right: how many and where, when it was recorded, what
--- changed since the scan before, and Ask (by mail from a bank alt: a Tithe ask of the guild bank; a whisper to a
--- guild bank's keeper). At the bottom of the left list, for officers, Set bank alt (or Bank alt, ticked, on the one
--- that is).
+-- Mine (All mine, then each of this account's characters); its items in the middle, in the Guild Bank view (the one
+-- the bank alt sees at the bank: BankView.lua's tabs, families and slots, read-only here) or as a list under their
+-- categories, and the picked item on the right: how many and where, when it was recorded, what changed since the scan
+-- before, and Ask (by mail from a bank alt: a Tithe ask of the guild bank; a whisper to a guild bank's keeper). At the
+-- bottom of the left list, for officers, Set bank alt (or Bank alt, ticked, on the one that is).
 local bankWindow = ui.md({ key = "Bank", nameWidth = 236, masterKey = "bankSource", pickKey = "bankPick" })
 bankWindow.ICONS = { All = "Interface\\Icons\\INV_Box_01", Bags = "Interface\\Icons\\INV_Misc_Bag_08",
   Bank = "Interface\\Icons\\INV_Box_02", Tab = "Interface\\Icons\\INV_Misc_Bag_10", Mine = "Interface\\Icons\\INV_Misc_Bag_07" }
-bankWindow.SLOT, bankWindow.PER_LINE = 37, 7
 bankWindow.MINE, bankWindow.CHAR = "@mine", "@char:"
 
 -- This account's characters with recorded bags, by name: { name, class, tabs = { Bags, Bank }, bagsAt, bankAt }.
@@ -3930,7 +3952,8 @@ function bankWindow.collect(pieces)
         local e = byId[id]
         if not e then
           local name = itemName(id) or str(it.name)
-          e = { id = id, key = id, name = name ~= "" and name or ("Item " .. id), count = 0, where = {}, tie = id }
+          e = { id = id, key = id, name = name ~= "" and name or ("Item " .. id), count = 0, where = {}, tie = id,
+            quality = tonumber(it.quality) }
           byId[id] = e
           list[#list + 1] = e
         end
@@ -3941,6 +3964,18 @@ function bankWindow.collect(pieces)
     end
   end
   return list
+end
+
+-- An item's group: the guild bank's one order (BankSort.lua: herbs, metal and stone ... junk), the same one the bank
+-- alt's Sort puts their bags in; its item category without it. bankWindow.groupRank: a group's place.
+function bankWindow.groupOf(e)
+  local bs = ns.bankSort
+  if bs then return bs.groupOf(e.id, e.quality, e.name).label end
+  return ui.category(e.id, e.name)
+end
+function bankWindow.groupRank(label)
+  local bs = ns.bankSort
+  return bs and bs.rankOf(label) or 0
 end
 
 local function distinct(tabs)
@@ -3954,9 +3989,15 @@ local function distinct(tabs)
   return n
 end
 
+-- The Guild Bank view (BankView.lua) unless the List is picked (ui.state().bankList).
+function bankWindow.viewShown(w)
+  return w.bankView ~= nil and not ui.state().bankList
+end
+
 function bankWindow.build(w)
   ui.loadState(w)
-  w.grid = ui.state().bankGrid and true or false
+  w.listShown = not bankWindow.viewShown(w)
+  w.viewEntries = nil
   local out = { rows = {}, filters = {}, footer = "", masters = {},
     empty = ui.canSetBankAlt() and "No bank alt yet: on the character that keeps the guild's things, press Set bank alt (bottom left)."
       or "No bank alt yet. Ask an officer to set the bank alt." }
@@ -4010,32 +4051,33 @@ function bankWindow.build(w)
   for _, e in ipairs(list) do
     if search == "" or e.name:lower():find(search, 1, true) then shown[#shown + 1] = e end
   end
-  ui.arrange(w, shown, function(e) return ui.category(e.id, e.name) end, out, function(items)
-    if w.grid then
-      -- bag slots, a line of them every two rows
-      for i = 1, #items, bankWindow.PER_LINE do
-        local slots = {}
-        for j = i, math.min(#items, i + bankWindow.PER_LINE - 1) do slots[#slots + 1] = items[j] end
-        out.rows[#out.rows + 1] = { slots = slots }
-        out.rows[#out.rows + 1] = { filler = true }
-      end
-    else
+  if not w.listShown and #list > 0 then
+    -- the Guild Bank view draws them (it narrows them by the search itself): no rows here
+    w.viewEntries = list
+    out.empty = ""
+  else
+    ui.arrange(w, shown, bankWindow.groupOf, out, function(items)
       for _, e in ipairs(items) do out.rows[#out.rows + 1] = e end
-    end
-  end)
+    end, bankWindow.groupRank)
+  end
   w.items_ = shown
-  if #shown == 0 and #list > 0 then out.empty = "Nothing matches." elseif #list == 0 and not w.mineShown then out.empty = "Nothing here." end
+  if w.viewEntries then
+    out.empty = ""
+  elseif #shown == 0 and #list > 0 then
+    out.empty = "Nothing matches."
+  elseif #list == 0 and not w.mineShown then
+    out.empty = "Nothing here."
+  end
   out.footer = #shown .. (#shown == 1 and " item" or " items")
+  -- the bank alt's Sort, while it works and a moment after: "Sorting: 12 of 46", "Sorted: 46 moves" (BankSort.lua)
+  local note = ns.bankSort and ns.bankSort.note()
+  if note then out.footer = out.footer .. "    " .. note end
   return out
 end
 
-function bankWindow.decorate(w, row)
-  row.slots = {}
-end
-
 -- An item slot button: the game's ItemButtonTemplate, else an icon with a count and a quality border built the
--- same (b.icon, b.Count, b.IconBorder; b.stock when it's the game's). The Bank's grid and the mailbox's Tithes to
--- send use it.
+-- same (b.icon, b.Count, b.IconBorder; b.stock when it's the game's). The Guild Bank view (BankView.lua) and the
+-- mailbox's Tithes to send use it.
 function ui.itemButton(parent, size)
   local b = newFrame("Button", nil, parent, "ItemButtonTemplate")
   local stock = b and (b.icon or b.Icon) and true or false
@@ -4083,55 +4125,12 @@ function ui.fillItemButton(b, id, count)
   end
 end
 
--- One bag slot in the grid.
-function bankWindow.slot(w, row, i)
-  local b = row.slots[i]
-  if b then return b end
-  local size = bankWindow.SLOT
-  b = ui.itemButton(row, size)
-  if not b then return nil end
-  b:SetPoint("TOPLEFT", row, "TOPLEFT", 2 + (i - 1) * (size + 4), -1)
-  try(b.RegisterForClicks, b, "LeftButtonUp")
-  b:SetScript("OnEnter", function(self)
-    if self.entry then
-      local tt = recipeTooltip(self, self.entry.id, nil, self.entry.name)
-      if tt then try(tt.Show, tt) end
-    end
-  end)
-  b:SetScript("OnLeave", hideTooltip)
-  b:SetScript("OnClick", function(self) if self.entry then pcall(w.click, w, self.entry) end end)
-  try(b.EnableMouseWheel, b, true)
-  b:SetScript("OnMouseWheel", function(_, delta) ui.scroll(w, w.offset - delta * 3) end)
-  row.slots[i] = b
-  return b
-end
-
-function bankWindow.fillSlot(w, b, e)
-  b.entry = e
-  ui.fillItemButton(b, e.id, e.count)
-  if w.pick == e.key then try(b.LockHighlight, b) else try(b.UnlockHighlight, b) end
-  b:Show()
-end
-
 function bankWindow.fill(w, row, d)
-  for _, b in ipairs(row.slots) do b:Hide() end
   if d.header then
     row.label:Show()
     row.icon:Show()
     ui.fillCells(w, row, nil)
     ui.fillHeader(row, d)
-    return
-  end
-  if d.slots then
-    row.icon:Hide()
-    row.label:Hide()
-    row.right:SetText("")
-    ui.fillCells(w, row, nil)
-    row.picked = false
-    for i, e in ipairs(d.slots) do
-      local b = bankWindow.slot(w, row, i)
-      if b then bankWindow.fillSlot(w, b, e) end
-    end
     return
   end
   row.icon:Show()
@@ -4153,14 +4152,13 @@ function bankWindow.sortValue(e, key)
 end
 
 function bankWindow.enter(w, row, d)
-  if d.header or d.slots then return end
+  if d.header then return end
   local tt = recipeTooltip(row, d.id, nil, d.name)
   if tt then try(tt.Show, tt) end
 end
 
 function bankWindow.click(w, d)
   if d.header then return ui.toggleHeader(w, d) end
-  if d.slots then return end
   if shiftDown() then
     linkInChat(itemLink(d.id))
     return
@@ -4211,7 +4209,7 @@ function bankWindow.describeMine(w, e)
   end
   if #order > 1 then lines[#lines + 1] = { text = "Total", b = tostring(e.count), color = "NORMAL" } end
   return { item = e.id, icon = itemIcon(e.id), name = e.name, color = { itemQualityColor(e.id) }, link = itemLink(e.id),
-    sub = ui.category(e.id, e.name), lines = lines }
+    sub = bankWindow.groupOf(e), lines = lines }
 end
 
 function bankWindow.describe(w, e)
@@ -4253,7 +4251,7 @@ function bankWindow.describe(w, e)
     or { label = "Ask", enabled = keeper ~= "" and keeper ~= readName(), tip = "Whispers " .. keeper .. " for one.",
       onClick = function() chatLine("WHISPER", keeper, bankWindow.askText(e.id, e.name)) end } }
   return { item = e.id, icon = itemIcon(e.id), name = e.name, color = { itemQualityColor(e.id) }, link = itemLink(e.id),
-    sub = ui.category(e.id, e.name), lines = lines }
+    sub = bankWindow.groupOf(e), lines = lines }
 end
 
 function bankWindow.make(w, host)
@@ -4270,29 +4268,65 @@ function bankWindow.make(w, host)
       return "Share this character's bags, bank and gold as the guild bank (it asks first)."
     end)
   end
-  -- the view switch: an icon showing the view it switches to (the backpack: bag slots; a note: the list)
-  w.view = ui.iconButton(host, bankWindow.VIEW_ICONS.grid, 20, function() return w.grid and "List" or "Bag slots" end,
-    function() return w.grid and "Show the items as a list." or "Show the items as bag slots." end, function()
+  -- the Guild Bank view (BankView.lua), read-only, where the list goes: between the left list and the card, under
+  -- the search; its tabs inside it down its right side. A click picks the item (its card offers Ask).
+  if ns.bankView then
+    local top = w.filterTop + 2
+    local right = w.width - w.rightInset + 20 -- the list's area, with its scroll bar
+    w.bankView = ns.bankView.new(host, { name = "FantasyForceBankView", width = right - w.left - 2, height = w.height + top - 24, tabsInside = true,
+      search = w.search, onPick = function(e) ui.setPick(w, e.key) end, picked = function() return w.pick end,
+      emptyText = "Nothing here." })
+    if w.bankView then
+      w.bankView.frame:SetPoint("TOPLEFT", host, "TOPLEFT", w.left, top)
+      try(w.bankView.frame.SetFrameLevel, w.bankView.frame, num(try(w.list.GetFrameLevel, w.list), 1) + 5)
+      w.bankView.frame:Hide()
+    end
+  end
+  -- the view switch: an icon showing the view it switches to (a note: the list; the backpack: the Guild Bank view)
+  w.view = ui.iconButton(host, bankWindow.VIEW_ICONS.list, 20, function() return w.listShown and "Guild Bank view" or "List" end,
+    function()
+      return w.listShown and "Show the items by kind, as slots: as the bank alt sees them at the bank."
+        or "Show the items as a list, with their rarity, level and count."
+    end, function()
       local st = ui.state()
-      st.bankGrid = not st.bankGrid or nil
+      st.bankList = not st.bankList or nil
       w.offset = 0
       pcall(ui.render, w)
     end)
   if w.view then w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350, -4) end
+  if not w.bankView and w.view then w.view:Hide() end
   ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 378)
+  -- the bank alt's Sort, at the right of the search row (BankSort.lua)
+  if ns.bankSort then
+    w.sortButton = ns.bankSort.makeButton(host, 24, 22, "FantasyForceSortTab")
+    if w.sortButton then w.sortButton:SetPoint("TOPLEFT", host, "TOPLEFT", 482, -3) end
+  end
 end
 
-bankWindow.VIEW_ICONS = { grid = "Interface\\Buttons\\Button-Backpack-Up", list = "Interface\\Icons\\INV_Misc_Note_01" }
+bankWindow.VIEW_ICONS = { view = "Interface\\Buttons\\Button-Backpack-Up", list = "Interface\\Icons\\INV_Misc_Note_01" }
 
 function bankWindow.after(w, data)
-  ui.drawSortHeaders(w, true)
+  -- the list's column headers and Groups belong to it; the view has its tabs
+  ui.drawSortHeaders(w, w.listShown)
+  local v = w.bankView
+  if v then
+    if w.viewEntries then
+      v.frame:Show()
+      ns.bankView.show(v, w.viewEntries)
+    else
+      v.frame:Hide()
+    end
+  end
   ui.drawMaster(w, data.masters or {})
   if w.altButton then
     w.altButton.text:SetText(isBankAlt() and ("Bank alt " .. ui.TICK) or "Set bank alt")
     if ui.canSetBankAlt() then w.altButton:Show() else w.altButton:Hide() end
   end
+  if w.sortButton then
+    if isBankAlt() then w.sortButton:Show() else w.sortButton:Hide() end
+  end
   if w.view then
-    local icon = bankWindow.VIEW_ICONS[w.grid and "list" or "grid"]
+    local icon = bankWindow.VIEW_ICONS[w.listShown and "view" or "list"]
     w.view.icon:SetTexture(icon)
     w.view.hl:SetTexture(icon)
   end
@@ -4300,13 +4334,21 @@ function bankWindow.after(w, data)
   for _, e in ipairs(w.items_ or {}) do
     if e.key == w.pick then entry = e break end
   end
+  -- nothing picked yet: the first item shown (in the view, its tab's first)
+  if not entry and w.viewEntries and v and v.tab then
+    local fam = v.tab.families[1]
+    entry = fam and fam.entries[1]
+  end
   for _, d in ipairs(entry and {} or data.rows) do
-    entry = (d.slots and d.slots[1]) or ((not d.header and not d.filler) and d) or nil
+    entry = (not d.header and not d.filler) and d or nil
     if entry then break end
   end
   local changed = (entry and entry.key) ~= w.pick
   w.pick = entry and entry.key or nil
-  if changed then ui.draw(w) end
+  if changed then
+    ui.draw(w)
+    if w.viewEntries and v then ns.bankView.draw(v) end -- the picked slot lit
+  end
   ui.drawDetail(w, (w.mineShown and bankWindow.describeMine or bankWindow.describe)(w, entry), (w.bank or w.mineShown) and "Pick an item." or "")
 end
 
@@ -4597,6 +4639,9 @@ function craftsWindow.describe(w, e)
     lines[#lines + 1] = { text = "Want it made?", color = "GRAY", button = { label = "Request",
       tip = "Ask the guild's crafters to make it for you.", onClick = function() craftsWindow.openForm(w, e) end } }
   end
+  -- Track mats, beside Request: its reagents on the tracker by the quest tracker (MatTrack.lua)
+  local track = craftsWindow.trackLine and craftsWindow.trackLine(w, e)
+  if track then lines[#lines + 1] = track end
   lines[#lines + 1] = { head = true, text = "Crafters", a = "Level", b = "Skill" }
   -- the whisper Whisper writes: "Could you make [Thorium Grenade] x10?" (the count when you've asked for some)
   local ask = "Could you make " .. (recipeLink(e) or ui.itemText(nil, recipeName(e)))
@@ -6231,6 +6276,7 @@ local COMMANDS = {
   { "/ff main", "Make this character your main" },
   { "/ff tags off | on", "Mains in guild chat" },
   { "/ff bankalt", "This character is the bank alt, or not (officers; it asks first)" },
+  { "/ff sort", "Bank alt: sort bags, and bank while it's open" },
   { "/ff loot rare | epic", "Raid loot to record" },
   { "/ff minimap off | on", "Minimap button" },
   { "/ff scale", "The window back to its usual size (the corner grip scales it)" },
@@ -6652,9 +6698,9 @@ function ui.button(parent, x, y, width, label, onClick, tip)
   return b
 end
 
--- A small icon button with a tooltip.
-function ui.iconButton(parent, texture, size, title, text, onClick)
-  local b = newFrame("Button", nil, parent)
+-- A small icon button with a tooltip (name: a global name, for a frame of our own others may look for).
+function ui.iconButton(parent, texture, size, title, text, onClick, name)
+  local b = newFrame("Button", name, parent)
   if not b then return nil end
   b:SetSize(size, size)
   b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -6755,6 +6801,17 @@ function panel.makeOptions(page)
     "A round button on the minimap that opens this window.")
   o.bankAlt = check(s, RIGHT, -62, "Bank alt", function(on) ui.askBankAlt(on) end,
     "Share this character's bags, bank and gold as the guild bank (officers; it asks first).")
+  -- under it, on the bank alt only: the Guild Bank window at the bank (BankView.lua), and the Sort on opening the bank
+  -- (BankSort.lua)
+  if ns.bankView then
+    o.bankView = check(s, RIGHT + 22, -86, "Open the Guild Bank view at the bank", function(on) ns.bankView.setOpensAtBank(on) end,
+      "At the bank, the guild bank's tabs, kinds and search open beside the game's bank window. Off: only the game's window.")
+  end
+  if ns.bankSort then
+    o.sortOnOpen = check(s, RIGHT + 22, ns.bankView and -110 or -86, "Sort the bank when I open it",
+      function(on) ns.bankSort.setSortsOnOpen(on) end,
+      "Each time you open the bank, its things and your bags go into the guild bank's order.")
+  end
   o.moreCharacter = more(s)
   o.lootLabel = line(s, LEFT, -94, 70)
   o.lootLabel:SetText("Raid loot")
@@ -6856,13 +6913,21 @@ function panel.refreshOptions()
   end
   setChecked(o.bankAlt, isBankAlt())
   showIf(o.bankAlt, ui.canSetBankAlt())
+  local sortShown = o.sortOnOpen and ns.bankSort and isBankAlt()
+  setChecked(o.sortOnOpen, sortShown and ns.bankSort.sortsOnOpen())
+  showIf(o.sortOnOpen, sortShown)
+  local viewShown = o.bankView and ns.bankView and isBankAlt()
+  setChecked(o.bankView, viewShown and ns.bankView.opensAtBank())
+  showIf(o.bankView, viewShown)
   local roles = {}
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
   setChecked(o.minimap, not (type(db.minimap) == "table" and db.minimap.hide))
   local moreChar, moreAccent = o.moreCharacter and o.moreCharacter.open, o.moreAccent and o.moreAccent.open
   local H = panel.SECTION_H
-  o.characterSection:SetHeight(H.character + (moreChar and H.more or 0))
+  -- room under Bank alt for its ticks (one a row), or for More's loot row
+  local ticks = (sortShown and 1 or 0) + (viewShown and 1 or 0)
+  o.characterSection:SetHeight(H.character + math.max(moreChar and 1 or 0, ticks) * H.more)
   o.accentSection:SetHeight(H.accent + (moreAccent and H.more or 0))
   showIf(o.lootLabel, moreChar)
   o.loot.show(moreChar)
@@ -10016,6 +10081,8 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif (msg == "char" or msg:sub(1, 5) == "char ") and ns.char then -- the character panel (CharPanel.lua)
       local line = ns.char.command(msg:sub(6))
       if line then print_(line) end
+    elseif (msg:match("^track$") or msg:match("^track ") or msg:match("^untrack")) and ns.matTrack then
+      print_(ns.matTrack.command(typed)) -- names and links as typed (MatTrack.lua)
     elseif msg == "" then
       if not panel.toggle(nil) then ui.printSummary() end
     elseif TAB_COMMANDS[msg] then
@@ -10030,6 +10097,9 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       end
     elseif msg == "bankalt" then
       local line = ui.askBankAlt(nil, true)
+      if line then print_(line) end
+    elseif msg == "sort" and ns.bankSort then
+      local line = ns.bankSort.command() -- BankSort.lua: the bank alt's bags (and bank, while it's open) into the order
       if line then print_(line) end
     elseif msg == "scale" then
       if panel.frame then ui.setWindowScale(panel.frame, "Window", 1) end
@@ -10069,5 +10139,6 @@ if type(ns) == "table" then
     enqueue = enqueue, rand = rand, share = share, craftsIndex = craftsIndex, bankData = bankData, isBankAlt = isBankAlt,
     REQUEST_EVERY = REQUEST_EVERY, kosView = kosView, guildView = guildView, unqueue = unqueue,
     bankWindow = bankWindow, mainIndex = mainIndex, redrawSoon = redrawSoon, searchText = searchText,
+    bagIds = bagIds, bankTabIds = bankTabIds, reagentIds = reagentIds, -- the bags' and bank's containers (BankSort.lua)
     refresh = function(what) if refreshWindows then refreshWindows(what) end end }
 end

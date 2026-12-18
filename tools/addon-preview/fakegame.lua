@@ -11,6 +11,7 @@
 --   now() (GetTime), time() (epoch seconds), date(), after(sec, fn) (C_Timer.After), ticker(sec, fn),
 --   roster() -> { { name, class, level, online, rank, rankIndex, note } }, profs = { { name, skill, max } },
 --   tradeskill = { prof, list = { { name, id, item } } }, bags = { [bag] = { { id, count } } }, money,
+--   bank = { { id, count } } (GetItemCount's bank count), questTracker = what the quest tracker's quests take (px),
 --   items = { [id] = "Name" or { name, quality, icon } }, spells = { [id] = "Name" or { name, icon } },
 --   sendAddon(prefix, msg, chan) -> code, onSend(msg, chatType, lang, target), onChat(text, r, g, b),
 --   openChat(text), insertLink(link), reload(), cursor() -> x, y (else FakeGame.moveCursor's), bindingsXml (the
@@ -29,8 +30,9 @@
 -- Every hook on the game's (a function through hooksecurefunc, a script of a frame the addon didn't make through
 -- HookScript) is kept with the addon file that made it: client.gameHooks = { { what, by = "@Tithe.lua" } }.
 -- items may also say classID, subclassID, type, sub and equip (GetItemInfoInstant), ilvl and level (GetItemInfo's
--- item and required level), bound and quest (every bag slot of it soulbound, or a quest item); a bag slot may say
--- bound or quest itself; tradeskill recipes may say reagents = { { id, count } }.
+-- item and required level), bound and quest (every bag slot of it soulbound, or a quest item), family (the bags
+-- they fit: GetItemFamily), stack (GetItemMaxStackSizeByID) and spell (GetItemSpell); a bag slot may say bound or
+-- quest itself; tradeskill recipes may say reagents = { { id, count } }.
 -- Frames keep their state in underscore fields (_text, _shown, _checked, _scripts, _lines, _points ...), which
 -- the tests read directly.
 
@@ -65,10 +67,19 @@ FakeGame.QUALITY_COLORS = {
 }
 -- The atlases the addon asks for, at their size: the crafting toast's plate (the game's NewRecipeLearnedAlertFrame
 -- shows it at its own size, centred on its 312 x 89 frame). opts.noAtlases = { [name] = true }: a client without one.
-FakeGame.ATLASES = { ["recipetoast-bg"] = { 312, 89 } }
+-- The quest tracker's (Blizzard_ObjectiveTracker's): a module's header band, its collapse and expand buttons and their
+-- highlight, and the tick on a met objective (sizes as near as known; the game's own come with useSize).
+FakeGame.ATLASES = { ["recipetoast-bg"] = { 312, 89 },
+  ["ui-questtracker-primary-objective-header"] = { 266, 32 }, ["UI-QuestTracker-Secondary-Objective-Header"] = { 266, 26 },
+  ["ui-questtrackerbutton-secondary-collapse"] = { 16, 16 }, ["ui-questtrackerbutton-secondary-expand"] = { 16, 16 },
+  ["ui-questtrackerbutton-yellow-highlight"] = { 16, 16 }, ["ui-questtracker-tracker-check"] = { 18, 18 },
+  -- the bag window's clean-up button (BagItemAutoSortButton), up and pressed
+  ["bags-button-autosort-up"] = { 28, 26 }, ["bags-button-autosort-down"] = { 28, 26 },
+  -- the game's small close X (a white cross, tinted where it's used)
+  ["uitools-icon-close"] = { 16, 16 } }
 local FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall", "GameFontHighlightSmall",
   "GameFontDisableSmall", "GameFontNormalLarge", "GameFontHighlightLarge", "GameFontNormalHuge", "GameFontDisable", "ChatFontNormal",
-  "NumberFontNormal", "NumberFontNormalSmall", "MailTextFontNormal" }
+  "NumberFontNormal", "NumberFontNormalSmall", "MailTextFontNormal", "ObjectiveTrackerLineFont", "ObjectiveTrackerHeaderFont" }
 
 local function copy(t)
   local out = {}
@@ -144,6 +155,9 @@ function FakeGame.newClient(o)
   ADDON_FILES["@CharSheet.lua"], ADDON_FILES["@CharTabs.lua"] = true, true
   ADDON_FILES["@Tithe.lua"] = true
   ADDON_FILES["@TitheData.lua"] = true
+  ADDON_FILES["@MatTrack.lua"] = true
+  ADDON_FILES["@BankSort.lua"] = true
+  ADDON_FILES["@BankView.lua"] = true
   client.taint = {}
   -- the addon file the code n levels up is ("@Tithe.lua"), through any of the game's C calls (pcall: "=[C]" in the
   -- game's Lua, "=[JS]" under fengari), else nil
@@ -600,8 +614,11 @@ function FakeGame.newClient(o)
   function Frame.DoesClipChildren(f) return f._clips or false end
 
   -- tooltips (GameTooltip)
-  function Frame.SetOwner(f, owner, anchor)
+  -- (x, y: the anchor's offset, right and up, as the game's SetOwner takes them; integration: bank-sort's offset and
+  -- char-panel's bag item, comparison and two-sided lines cleared, one SetOwner)
+  function Frame.SetOwner(f, owner, anchor, x, y)
     f._lines, f._colors, f._text, f._owner, f._anchor, f._doubles = {}, {}, "", owner, anchor, {}
+    f._anchorOfs = (x or y) and { tonumber(x) or 0, tonumber(y) or 0 } or nil
     f._bagItem, f._compared = nil, nil
   end
   function Frame.IsOwned(f, owner) return f._shown and f._owner == owner or false end
@@ -1043,6 +1060,28 @@ function FakeGame.newClient(o)
   env.Minimap:SetPoint("CENTER", env.UIParent, "TOPRIGHT", -mm.x, -mm.y)
   env.Minimap._strata, env.Minimap._level = "LOW", 2
   env.UISpecialFrames = {}
+  -- The quest tracker (ObjectiveTrackerFrame): right of the screen under the minimap, 260 wide and as tall as edit mode
+  -- lets it be. Shown while it tracks something, its NineSlice (the backdrop behind its quests) reaching down to the
+  -- last one; hidden with nothing to track, as the game's is. client.questTracker(height): what its quests take
+  -- (nil or 0: none); opts.questTracker = height to start with.
+  env.ObjectiveTrackerFrame = gameFrame(mock("Frame", "ObjectiveTrackerFrame", env.UIParent))
+  local quests = env.ObjectiveTrackerFrame
+  quests:SetSize(260, 600)
+  quests:SetPoint("TOPRIGHT", env.UIParent, "TOPRIGHT", -22, -236)
+  quests._strata = "LOW"
+  quests.NineSlice = mock("Frame", nil, quests)
+  quests.NineSlice:SetPoint("TOPLEFT", quests, "TOPLEFT", -30, 0)
+  quests.NineSlice:SetPoint("TOPRIGHT", quests, "TOPRIGHT", 5, 0)
+  function client.questTracker(height)
+    height = tonumber(height) or 0
+    quests.NineSlice:SetHeight(height)
+    quests._shown = height > 0
+  end
+  client.questTracker(o.questTracker)
+  -- the tracker's colours (Blizzard_ObjectiveTrackerShared.lua)
+  env.OBJECTIVE_TRACKER_COLOR = { Normal = { r = 0.8, g = 0.8, b = 0.8 }, NormalHighlight = { r = 1, g = 1, b = 1 },
+    Header = { r = 0.75, g = 0.61, b = 0 }, HeaderHighlight = { r = 1, g = 0.82, b = 0 }, Complete = { r = 0.6, g = 0.6, b = 0.6 },
+    Failed = { r = 0.8, g = 0.1, b = 0.1 } }
   -- opts.gamepad: Forever's controller interface (GamepadMode) is in the game. opts.menus: the game's right-click
   -- menus take addon lines (Menu.ModifyMenu); client.menus[tag] = { callbacks }.
   if o.gamepad then env.GamepadMode = { FrameControlsManager = { shownFrames = {} } } end
@@ -1369,15 +1408,36 @@ function FakeGame.newClient(o)
   end
   env.GetProfessionInfo = function(i) local p = o.profs and o.profs[i] if p then return p.name, 0, p.skill, p.max end end
   env.GetMoney = function() return o.money or 5000000 end
+  -- The bags and the bank's tabs: opts.bags[bag] = { { id, count } or false } (a slot each; opts.bagSizes[bag] for
+  -- more slots than listed), opts.bankBags = the bank's tabs (bag ids, as C_Bank.FetchPurchasedBankTabIDs gives
+  -- them; reached only while the bank is open: client.openBank() / closeBank()), opts.bagFamilies[bag] = what a
+  -- special bag holds (32 herbs, 64 enchanting ...). A move (a pickup, then a drop: moved, swapped or stacked as the
+  -- game does) locks both slots until the server answers, opts.lockDelay later (0.3 s): ITEM_LOCK_CHANGED for each,
+  -- BAG_UPDATE and BAG_UPDATE_DELAYED. client.moveFails: the server says no (both go back). What breaks the game's
+  -- rules is counted: client.lockViolations (a pickup or drop on a locked slot), client.misfits (an item into a bag
+  -- it doesn't fit), client.maxInFlight (the most moves waiting on the server at once), client.uiErrors (its red
+  -- lines).
+  local function bankSet()
+    local s = {}
+    for _, b in ipairs(o.bankBags or {}) do s[b] = true end
+    return s
+  end
+  local function slots(bag)
+    local b = o.bags and o.bags[bag]
+    if not b then return 0 end
+    return math.max(#b, o.bagSizes and o.bagSizes[bag] or 0)
+  end
   env.C_Container = {
-    GetContainerNumSlots = function(bag) local b = o.bags and o.bags[bag] return b and #b or 0 end,
+    GetContainerNumSlots = slots,
     -- a slot may say bound (soulbound) or quest (a quest item); an item may say either for every slot of it
     GetContainerItemInfo = function(bag, slot)
       local s = o.bags and o.bags[bag] and o.bags[bag][slot]
       if not s then return nil end
       local it = item(s.id) or {}
       return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id,
-        isBound = (s.bound or it.bound) and true or false, quality = it.quality or 1 }
+        isBound = (s.bound or it.bound) and true or false, quality = it.quality or 1, itemName = it.name,
+        iconFileID = it.icon or 134400,
+        isLocked = client.locks and client.locks[bag .. ":" .. slot] and true or false }
     end,
     GetContainerItemQuestInfo = function(bag, slot)
       local s = o.bags and o.bags[bag] and o.bags[bag][slot]
@@ -1385,7 +1445,29 @@ function FakeGame.newClient(o)
       local it = item(s.id) or {}
       return { isQuestItem = (s.quest or it.quest) and true or false, isActive = false }
     end,
+    -- free slots, and what the bag holds (0 a plain bag)
+    GetContainerNumFreeSlots = function(bag)
+      local n = 0
+      for i = 1, slots(bag) do if not (o.bags[bag][i]) then n = n + 1 end end
+      return n, o.bagFamilies and o.bagFamilies[bag] or 0
+    end,
   }
+  env.Enum = env.Enum or {}
+  env.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
+  env.C_Bank = { FetchPurchasedBankTabIDs = function(kind)
+    if kind ~= env.Enum.BankType.Character then return {} end
+    local out = {}
+    for i, b in ipairs(o.bankBags or {}) do out[i] = b end
+    return out
+  end,
+    -- Forever's bank shows its tabs as one grid; opts.bankTabsApart: one tab at a time, as a bank without bag slots
+    ShouldUsePlayerBagsInBank = function() return not o.bankTabsApart end }
+  -- the game's settings (opts.cvars: { combinedBags = true } is Combined bags on)
+  local function cvarBool(name) return o.cvars and o.cvars[name] and true or false end
+  env.C_CVar = { GetCVarBool = cvarBool }
+  env.GetCVarBool = cvarBool
+  client.locks, client.uiErrors, client.lockViolations, client.misfits, client.maxInFlight = {}, {}, 0, 0, 0
+  client.bankOpen = false
   env.C_ChatInfo = {
     RegisterAddonMessagePrefix = function() return true end,
     SendAddonMessage = function(prefix, msg, chan)
@@ -1409,7 +1491,25 @@ function FakeGame.newClient(o)
       if o.onSend then o.onSend(msg, chatType, lang, target) end
     end or nil,
   }
+  -- How many of an item the player has: the bags (opts.bags), and with includeBank the bank too (opts.bank =
+  -- { { id, count } }), as the game's GetItemCount(item, includeBank) answers (an id, or an item link)
+  local function itemCount(id, includeBank)
+    id = tonumber(id) or tonumber(tostring(id):match("item:(%d+)"))
+    local n = 0
+    local bank = bankSet()
+    for b, bag in pairs(o.bags or {}) do
+      if includeBank or not bank[b] then
+        for _, s in pairs(bag) do if s and s.id == id then n = n + s.count end end
+      end
+    end
+    if includeBank then
+      for _, s in ipairs(o.bank or {}) do if s and s.id == id then n = n + s.count end end
+    end
+    return n
+  end
+  env.GetItemCount = itemCount
   env.C_Item = {
+    GetItemCount = itemCount,
     -- an item marked uncached has no name or info until the test loads it (then GET_ITEM_INFO_RECEIVED)
     GetItemNameByID = function(id) local it = item(id) return it and not it.uncached and it.name or nil end,
     GetItemIconByID = function(id) local it = item(id) return it and it.icon or 134400 end,
@@ -1434,6 +1534,18 @@ function FakeGame.newClient(o)
       if not it then return nil end
       return tonumber(id), it.type or "", it.sub or "", it.equip or "", it.icon or 134400, it.classID, it.subclassID
     end,
+    -- the bags an item fits (items say family: 32 herbs, 64 enchanting ...; 0 only plain bags)
+    GetItemFamily = function(id) local it = item(id) return it and (it.family or 0) or nil end,
+    -- how many make a stack (items say stack; gear, bags and recipes 1, else 20)
+    GetItemMaxStackSizeByID = function(id)
+      local it = item(id)
+      if not it then return nil end
+      if it.stack then return it.stack end
+      local c = it.classID
+      return (c == 1 or c == 2 or c == 4 or c == 9) and 1 or 20
+    end,
+    -- what using it casts (items say spell: "Food", "Drink" ...)
+    GetItemSpell = function(id) local it = item(id) if it and it.spell then return it.spell, it.spellID or 1 end end,
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
 
@@ -1659,7 +1771,10 @@ function FakeGame.newClient(o)
   -- chat filters, unit tooltips, the chat box and the mail window
   client.filters = {}
   env.ChatFrame_AddMessageEventFilter = function(ev, fn) client.filters[ev] = fn end
-  env.Enum = { TooltipDataType = { Item = 0, Unit = 2 }, PlayerInteractionType = { MailInfo = 17 } }
+  -- (added to bank-sort's Enum, above, so its BankType stays)
+  env.Enum = env.Enum or {}
+  env.Enum.TooltipDataType = { Item = 0, Unit = 2 }
+  env.Enum.PlayerInteractionType = { MailInfo = 17 }
   if not o.noTooltipProcessor then
     env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
       if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
@@ -1739,15 +1854,158 @@ function FakeGame.newClient(o)
   env.MailFrameTab_OnClick = function(_, tab) client.mail.tab = tab end
   local function slotOf(bag, slot) return o.bags and o.bags[bag] and o.bags[bag][slot] or nil end
   env.C_Container.GetContainerItemID = function(bag, slot) local s = slotOf(bag, slot) return s and s.id or nil end
+  local function uiError(text) client.uiErrors[#client.uiErrors + 1] = text end
+  local function fitsBag(id, bag)
+    local family = o.bagFamilies and o.bagFamilies[bag] or 0
+    if family == 0 then return true end
+    local it = item(id)
+    if not it or it.classID == 1 then return false end
+    return ((it.family or 0) & family) ~= 0
+  end
+  local function inFlight()
+    local n = 0
+    for _ in pairs(client.locks) do n = n + 1 end
+    return n / 2
+  end
+  -- the server's answer to a move: both slots unlock, and the bags say they changed
+  local function settle(a, b)
+    o.after(o.lockDelay or 0.3, function()
+      client.locks[a.bag .. ":" .. a.slot], client.locks[b.bag .. ":" .. b.slot] = nil, nil
+      client.fire("ITEM_LOCK_CHANGED", a.bag, a.slot)
+      client.fire("ITEM_LOCK_CHANGED", b.bag, b.slot)
+      if client.drawBags then client.drawBags() end
+      if client.drawBank then client.drawBank() end
+      client.fire("BAG_UPDATE", a.bag)
+      if b.bag ~= a.bag then client.fire("BAG_UPDATE", b.bag) end
+      if bankSet()[a.bag] or bankSet()[b.bag] then client.fire("PLAYERBANKSLOTS_CHANGED", 0) end
+      client.fire("BAG_UPDATE_DELAYED")
+    end)
+  end
   env.C_Container.PickupContainerItem = function(bag, slot)
-    local s = slotOf(bag, slot)
-    client.cursor = s and { bag = bag, slot = slot, id = s.id, count = s.count } or nil
+    local key = bag .. ":" .. slot
+    if bankSet()[bag] and not client.bankOpen then return uiError("You must be at a bank.") end
+    if client.locks[key] then
+      client.lockViolations = client.lockViolations + 1
+      return uiError("That item is busy.")
+    end
+    local s, c = slotOf(bag, slot), client.cursor
+    if not c then
+      client.cursor = s and { bag = bag, slot = slot, id = s.id, count = s.count } or nil
+      return
+    end
+    -- something on the cursor: put it down here
+    if c.bag == bag and c.slot == slot then client.cursor = nil return end
+    if slot > slots(bag) then return end
+    if not fitsBag(c.id, bag) or (s and s.id ~= c.id and not fitsBag(s.id, c.bag)) then
+      client.misfits = client.misfits + 1
+      return uiError("That item doesn't go in that container.")
+    end
+    local from = slotOf(c.bag, c.slot)
+    client.cursor = nil
+    local a, b = { bag = c.bag, slot = c.slot }, { bag = bag, slot = slot }
+    client.locks[c.bag .. ":" .. c.slot], client.locks[key] = true, true
+    client.maxInFlight = math.max(client.maxInFlight, inFlight())
+    client.moves = (client.moves or 0) + 1
+    if client.moveFails or not from then return settle(a, b) end
+    local max = (env.C_Item.GetItemMaxStackSizeByID(c.id)) or 20
+    if s and s.id == c.id and s.count < max then
+      -- onto the same item: as many as fit; the rest stays where it was
+      local n = math.min(max - s.count, c.count)
+      s.count = s.count + n
+      from.count = from.count - n
+      if from.count <= 0 then o.bags[c.bag][c.slot] = false end
+    elseif c.count < from.count then
+      -- part of a stack (a split) onto an empty slot
+      if s then return uiError("Couldn't split those items.") end
+      o.bags[bag][slot] = { id = c.id, count = c.count }
+      from.count = from.count - c.count
+    else
+      o.bags[c.bag][c.slot], o.bags[bag][slot] = s or false, from
+    end
+    settle(a, b)
   end
   env.C_Container.SplitContainerItem = function(bag, slot, n)
     local s = slotOf(bag, slot)
     client.cursor = s and n < s.count and { bag = bag, slot = slot, id = s.id, count = n } or nil
   end
+  -- A slot used, as the game's right-click on a bank slot makes it (Forever's BankPanelItemButtonMixin:OnClick) while
+  -- the bank is open: a bank slot's stack goes to the bags, a bag slot's to the bank, onto stacks of it with room
+  -- first, then into the first free slot it fits; what finds no room stays, with the game's red line. Every slot
+  -- touched locks until the server answers, as a move's do. Each call is kept in client.used ("bag:slot").
+  env.C_Container.UseContainerItem = function(bag, slot)
+    client.used = client.used or {}
+    client.used[#client.used + 1] = bag .. ":" .. slot
+    local inBank = bankSet()[bag]
+    if inBank and not client.bankOpen then return uiError("You must be at a bank.") end
+    if not client.bankOpen then return end -- using an item away from the bank: nothing the tests need
+    if client.locks[bag .. ":" .. slot] then
+      client.lockViolations = client.lockViolations + 1
+      return uiError("That item is busy.")
+    end
+    local s = slotOf(bag, slot)
+    if not s then return end
+    local targets = {}
+    if inBank then
+      for b = 0, env.NUM_BAG_SLOTS do targets[#targets + 1] = b end
+    else
+      for _, b in ipairs(o.bankBags or {}) do targets[#targets + 1] = b end
+    end
+    local max = env.C_Item.GetItemMaxStackSizeByID(s.id) or 20
+    local touched = {}
+    for _, b in ipairs(targets) do
+      for i = 1, slots(b) do
+        local t = o.bags[b][i]
+        if s.count > 0 and t and t.id == s.id and t.count < max and not client.locks[b .. ":" .. i] then
+          local n = math.min(max - t.count, s.count)
+          t.count, s.count = t.count + n, s.count - n
+          touched[#touched + 1] = { bag = b, slot = i }
+        end
+      end
+    end
+    for _, b in ipairs(targets) do
+      for i = 1, slots(b) do
+        if s.count > 0 and not o.bags[b][i] and fitsBag(s.id, b) then
+          o.bags[b][i] = { id = s.id, count = s.count }
+          s.count = 0
+          touched[#touched + 1] = { bag = b, slot = i }
+        end
+      end
+    end
+    if s.count > 0 then uiError(inBank and "Inventory is full." or "Your bank is full.") end
+    if s.count <= 0 then o.bags[bag][slot] = false end
+    if #touched == 0 then return end
+    client.moves = (client.moves or 0) + 1
+    local from = { bag = bag, slot = slot }
+    client.locks[bag .. ":" .. slot] = true
+    for _, t in ipairs(touched) do client.locks[t.bag .. ":" .. t.slot] = true end
+    client.maxInFlight = math.max(client.maxInFlight, 1)
+    for _, t in ipairs(touched) do settle(from, t) end
+  end
+  env.C_Container.GetContainerItemLink = function(bag, slot)
+    local s = slotOf(bag, slot)
+    return s and itemLink(s.id) or nil
+  end
+  -- the tooltip for a bag or bank slot (GameTooltip:SetBagItem): the item's, and which slot (tooltip._bagSlot)
+  function Frame.SetBagItem(f, bag, slot)
+    local s = slotOf(bag, slot)
+    if not s then return false end
+    f:SetItemByID(s.id)
+    f._bagSlot = bag .. ":" .. slot
+    return true
+  end
   env.ClearCursor = function() client.cursor = nil end
+  -- the bank: its window (the game's BankFrame, drawn from opts.bankBags' first tab) and its events
+  client.openBank = function()
+    client.bankOpen = true
+    if client.drawBank then client.drawBank() end
+    if env.BankFrame then env.BankFrame:Show() end
+    client.fire("BANKFRAME_OPENED")
+  end
+  client.closeBank = function()
+    client.bankOpen = false
+    if env.BankFrame then env.BankFrame:Hide() end
+    client.fire("BANKFRAME_CLOSED")
+  end
   env.ClickSendMailItemButton = function(i, clear)
     if clear then client.mail.attach[i] = nil return end
     if client.cursor and not client.mail.attach[i] then client.mail.attach[i], client.cursor = client.cursor, nil end
@@ -1827,6 +2085,22 @@ function FakeGame.newClient(o)
   env.GetCursorInfo = function() if client.cursor then return "item", client.cursor.id end end
   env.CursorHasItem = function() return client.cursor ~= nil end
   env.NUM_BAG_SLOTS = 4
+  -- Where the game puts a bag window's i-th slot of n: 4 a row, laid from the last slot at the bottom right, so the
+  -- top row holds what's over (Forever's ContainerFrame.lua: GetColumns, BottomRightToTopLeft). Column and row, from 0.
+  local function bagCell(i, n)
+    local v = i - 1 + (4 - n % 4) % 4
+    return v % 4, math.floor(v / 4)
+  end
+  -- a bag or bank slot's own square, seen when it's empty, as the game draws its empty slots
+  local function slotBack(b)
+    local edge = b:CreateTexture(nil, "BACKGROUND")
+    edge:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, -1)
+    edge:SetColorTexture(0.3, 0.26, 0.2, 1)
+    local back = b:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0.06, 0.05, 0.04, 1)
+  end
   env.ContainerFrame1 = gameFrame(mock("Frame", "ContainerFrame1", env.UIParent))
   local bagFrame = env.ContainerFrame1
   bagFrame:SetSize(196, 236)
@@ -1835,7 +2109,7 @@ function FakeGame.newClient(o)
   bagFrame._dressed = true
   local bagBg = bagFrame:CreateTexture(nil, "BACKGROUND")
   bagBg:SetAllPoints()
-  bagBg:SetColorTexture(0.1, 0.08, 0.06, 0.95)
+  bagBg:SetColorTexture(0.1, 0.08, 0.06, 1)
   local bagTitle = bagFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   bagTitle:SetPoint("TOP", bagFrame, "TOP", 0, -8)
   bagTitle:SetText("Backpack")
@@ -1845,6 +2119,7 @@ function FakeGame.newClient(o)
     if b then return b end
     b = gameFrame(mock("Button", "ContainerFrame1Item" .. i, bagFrame))
     TEMPLATES.ItemButtonTemplate(b)
+    slotBack(b)
     b._idNum = i
     rawset(b, "GetBagID", function(self) return self._parent and self._parent._idNum or 0 end)
     b:SetPoint("TOPLEFT", bagFrame, "TOPLEFT", 12 + ((i - 1) % 4) * 43, -32 - math.floor((i - 1) / 4) * 43)
@@ -1866,8 +2141,12 @@ function FakeGame.newClient(o)
   end
   function client.drawBags()
     local list = o.bags and o.bags[0] or {}
-    for i = 1, math.max(16, #list) do
+    local n = math.max(16, #list)
+    for i = 1, n do
       local b, s = bagButton(i), list[i]
+      local col, row = bagCell(i, n)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", bagFrame, "TOPLEFT", 12 + col * 43, -32 - row * 43)
       if s then
         b.icon:SetTexture((item(s.id) or {}).icon or 134400)
         env.SetItemButtonCount(b, s.count)
@@ -1879,8 +2158,136 @@ function FakeGame.newClient(o)
       end
     end
   end
-  client.openBags = function() client.drawBags() bagFrame:Show() end
-  client.closeBags = function() bagFrame:Hide() end
+  -- The game's callback registry (CallbackRegistryMixin): addons may listen (RegisterCallback(event, fn, owner):
+  -- fn(owner, ...)); the game's bag windows say when they open and close ("ContainerFrame.OpenBag" / "CloseBag").
+  client.callbacks = {}
+  env.EventRegistry = {
+    RegisterCallback = function(_, event, fn, owner)
+      client.callbacks[event] = client.callbacks[event] or {}
+      table.insert(client.callbacks[event], { fn = fn, owner = owner })
+    end,
+    TriggerEvent = function(_, event, ...)
+      for _, c in ipairs(client.callbacks[event] or {}) do
+        if c.owner ~= nil then c.fn(c.owner, ...) else c.fn(...) end
+      end
+    end,
+  }
+  -- The other bags (1 to 4, those opts.bags has), each its own window above the one before, as the game's separate
+  -- bag windows stand: ContainerFrame2.. (its ID the bag), buttons ContainerFrame2Item1.., titled opts.bagNames[bag].
+  client.bagWindows = { [0] = bagFrame }
+  local function otherBag(bag)
+    local f = client.bagWindows[bag]
+    if f then return f end
+    local below = client.bagWindows[bag - 1] or bagFrame
+    local n = slots(bag)
+    f = gameFrame(mock("Frame", "ContainerFrame" .. (bag + 1), env.UIParent))
+    env["ContainerFrame" .. (bag + 1)] = f
+    f:SetSize(196, 40 + math.ceil(n / 4) * 43)
+    f:SetPoint("BOTTOMRIGHT", below, "TOPRIGHT", 0, 8)
+    f._idNum, f._shown, f._strata, f._dressed = bag, false, "MEDIUM", true
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.1, 0.08, 0.06, 1)
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", f, "TOP", 0, -8)
+    title:SetText(o.bagNames and o.bagNames[bag] or "Bag")
+    f.buttons = {}
+    for i = 1, n do
+      local b = gameFrame(mock("Button", "ContainerFrame" .. (bag + 1) .. "Item" .. i, f))
+      TEMPLATES.ItemButtonTemplate(b)
+      slotBack(b)
+      b._idNum = i
+      rawset(b, "GetBagID", function(self) return self._parent and self._parent._idNum or 0 end)
+      local col, row = bagCell(i, n)
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + col * 43, -32 - row * 43)
+      f.buttons[i] = b
+    end
+    client.bagWindows[bag] = f
+    return f
+  end
+  local function fill(b, s)
+    if s then
+      b.icon:SetTexture((item(s.id) or {}).icon or 134400)
+      env.SetItemButtonCount(b, s.count)
+      env.SetItemButtonQuality(b, (item(s.id) or {}).quality)
+    else
+      b.icon:SetTexture(nil)
+      env.SetItemButtonCount(b, 0)
+      b.IconBorder:Hide()
+    end
+  end
+  local drawBackpack = client.drawBags
+  function client.drawBags()
+    drawBackpack()
+    for bag = 1, env.NUM_BAG_SLOTS do
+      if o.bags and o.bags[bag] and slots(bag) > 0 then
+        local f = otherBag(bag)
+        for i, b in ipairs(f.buttons) do fill(b, o.bags[bag][i]) end
+      end
+    end
+  end
+  client.openBags = function()
+    client.drawBags()
+    bagFrame:Show()
+    env.EventRegistry:TriggerEvent("ContainerFrame.OpenBag", bagFrame)
+    for bag = 1, env.NUM_BAG_SLOTS do
+      local f = client.bagWindows[bag]
+      if f and slots(bag) > 0 then
+        f:Show()
+        env.EventRegistry:TriggerEvent("ContainerFrame.OpenBag", f)
+      end
+    end
+  end
+  client.closeBags = function()
+    for bag = env.NUM_BAG_SLOTS, 1, -1 do
+      local f = client.bagWindows[bag]
+      if f and f._shown then
+        f:Hide()
+        env.EventRegistry:TriggerEvent("ContainerFrame.CloseBag", f)
+      end
+    end
+    bagFrame:Hide()
+    env.EventRegistry:TriggerEvent("ContainerFrame.CloseBag", bagFrame)
+  end
+  -- The bank (client.openBank() / closeBank()): the game's BankFrame, a UI panel on the left, drawn by the game as
+  -- Forever's is: every tab (opts.bankBags) as one grid, 8 a row from the top left, each tab going on along the row the
+  -- one before ends on, its first page of 88 (BankFrameTemplates.lua, Camelot/BankFrame.xml). client.drawBank(), again
+  -- after each move; its buttons are named BankFrameItem1.. in that order.
+  env.BankFrame = gameFrame(mock("Frame", "BankFrame", env.UIParent))
+  local bank = env.BankFrame
+  bank:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
+  bank:SetSize(452, 120)
+  bank._shown, bank._strata, bank._dressed = false, "MEDIUM", true
+  local bankBg = bank:CreateTexture(nil, "BACKGROUND")
+  bankBg:SetAllPoints()
+  bankBg:SetColorTexture(0.1, 0.08, 0.06, 1)
+  local bankTitle = bank:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  bankTitle:SetPoint("TOP", bank, "TOP", 0, -8)
+  bankTitle:SetText("Bank")
+  client.bankButtons = {}
+  function client.drawBank()
+    local cells = {}
+    for _, tab in ipairs(o.bankBags or {}) do
+      for slot = 1, slots(tab) do
+        if #cells < 88 then cells[#cells + 1] = { tab = tab, slot = slot } end
+      end
+    end
+    bank:SetWidth(32 + 8 * 47 - 10)
+    bank:SetHeight(48 + math.ceil(math.max(#cells, 1) / 8) * 47)
+    for i, c in ipairs(cells) do
+      local b = client.bankButtons[i]
+      if not b then
+        b = gameFrame(mock("Button", "BankFrameItem" .. i, bank))
+        TEMPLATES.ItemButtonTemplate(b)
+        slotBack(b)
+        b:SetPoint("TOPLEFT", bank, "TOPLEFT", 16 + ((i - 1) % 8) * 47, -36 - math.floor((i - 1) / 8) * 47)
+        client.bankButtons[i] = b
+      end
+      b:Show()
+      fill(b, o.bags[c.tab][c.slot])
+    end
+    for i = #cells + 1, #client.bankButtons do client.bankButtons[i]:Hide() end
+  end
   client.mouseClick = function(f, button, alt)
     client.mouseFocus, client.alt = f, alt and true or false
     client.fire("GLOBAL_MOUSE_DOWN", button or "LeftButton")
@@ -3093,7 +3500,8 @@ function FakeGame.mouseAt(client, x, y)
 end
 
 -- Escape: an override binding of the key clicks its button; else the game hides its shown UI panels (the mail
--- window: client.panels) and the shown frames named in UISpecialFrames, as its CloseAllWindows does.
+-- window: client.panels) and the shown frames named in UISpecialFrames, as its CloseAllWindows does, and an open
+-- bank window closes, and with it the bank (BANKFRAME_CLOSED).
 function FakeGame.pressEscape(client)
   local command = client.keyCommand("ESCAPE")
   local target, button = tostring(command or ""):match("^CLICK (.-):(.*)$")
@@ -3127,6 +3535,10 @@ function FakeGame.pressEscape(client)
       f:Hide()
       closed = true
     end
+  end
+  if client.bankOpen and client.env.BankFrame and client.env.BankFrame:IsShown() then
+    client.closeBank()
+    closed = true
   end
   return closed
 end

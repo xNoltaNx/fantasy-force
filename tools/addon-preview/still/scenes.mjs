@@ -877,9 +877,14 @@ const pick = (view, name) => `
   ui.render(w)`;
 
 export const SCENES = {
-  bank: ['/ff bank', pick('views.Bank', 'Runecloth')],
-  'bank-grid': ['/ff bank', 'ui.state().bankGrid = true ui.render(views.Bank)'],
+  bank: ['/ff bank', 'views.Bank.pick = 14047 ui.render(views.Bank)'],
+  'bank-list': ['/ff bank', 'ui.state().bankList = true ui.render(views.Bank)' + pick('views.Bank', 'Runecloth')],
+  // the bank alt at the bank: the Guild Bank window beside the game's bank window (BankView.lua)
+  'guild-bank': ['/ff bank', 'panel.frame:Hide() P.bankAlt("full") P.bank(true)', 'client.ns.bankView.window.frame'],
   'bank-mine': ['/ff bank', 'views.Bank.master = "@mine" ui.render(views.Bank)' + pick('views.Bank', 'Thorium Bar')],
+  // on the bank alt: the Sort broom on the Bank tab, and Options' Sort the bank when I open it
+  'bank-alt': ['/ff bank', 'client.db().bankAlts = { ["Kettle Brewgut"] = true } ui.render(views.Bank)'],
+  'options-bankalt': ['/ff options', 'client.db().bankAlts = { ["Kettle Brewgut"] = true } panel.refresh()'],
   crafts: ['/ff crafts', 'views.Crafts.master = nil ui.render(views.Crafts)' + pick('views.Crafts', 'Thorium Grenade')],
   'crafts-count': ['/ff crafts', 'views.Crafts.master = nil ui.render(views.Crafts) ui.sortBy(views.Crafts, "count")'],
   'tithe-long': ['/ff tithe', 'T.view.master = T.view.GOALS ui.render(T.view) ui.drawDetail(T.view, { name = "Greater Nature Protection Potion", sub = "Consumables  \\194\\183  you carry 5  \\194\\183  your bank 20  \\194\\183  guild bank 3", lines = {} })'],
