@@ -37,6 +37,9 @@ C.TABS = {
     has = function() return api(C_CurrencyInfo, "GetCurrencyListSize") end },
   { key = "statistics", name = "Statistics", icon = "Interface\\Icons\\INV_SideTab_Stats_c60",
     has = function() return type(GetStatisticsCategoryList) == "function" end },
+  -- ours, last and always there (the Director, 18 Dec: "add a tab for FF addon at the bottom of the character panel"):
+  -- this character's Fantasy Force settings (C.PAGES.ff)
+  { key = "ff", name = "Fantasy Force", icon = C.MEDIA .. "Icon" },
 }
 
 function C.tabOf(key)
@@ -314,7 +317,8 @@ end
 --   spec = { title, empty (what an empty list says), hint (the details before a pick), lines = function() -> { { key,
 --   name, header, collapsed, fold = function(), bar = { frac, colour, value, label }, amount, icon, quiet, red } },
 --   sub = function(lines) -> the line under the title, detail = function(d, line) (fills d; d.say(title, sub, body),
---   d.check(i, label, on, enabled, onClick, tip)) }
+--   d.check(i, label, on, enabled, onClick, tip), d.extra(key, make, down): a control of the page's own under the
+--   words), button = { label, width, tip, onClick } (a button at the title's right) }
 -- A row 22 units, so the Director's 22 reputation lines show whole at the page's one size; a bar 12 inside its frame
 -- (its art 17.5 tall, clear of the row's edges); names and amounts in the item font at 13, a bar's words at 12.
 C.LIST = { row = 22, pad = 16, top = -58, barW = 240, barH = 12, indent = 22, depth = 12, text = 13, barText = 12,
@@ -397,6 +401,7 @@ local function makeDetail(p)
   d:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
   d:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, 0)
   local pad, w = C.STATS.pad, s.w
+  d.page, d.w = p, w
   d.icon = C.tex(d, "ARTWORK", 0)
   d.icon:SetSize(40, 40)
   d.icon:SetPoint("TOPLEFT", d, "TOPLEFT", pad, -16)
@@ -417,6 +422,28 @@ local function makeDetail(p)
   d.empty:SetWidth(w - 2 * pad - 10)
   d.empty:SetJustifyH("CENTER")
   d.checks = {}
+  -- a page's own controls under the words (d.extra), hidden whenever the details are drawn again
+  d.extras = {}
+  -- how far down from the column's top the words end: where switches and buttons go
+  function d.below()
+    local bh = num(try(d.body.GetStringHeight, d.body), 0)
+    return (d.icon:IsShown() and 66 or 16) + num(try(d.title.GetStringHeight, d.title), 21) + 3
+      + num(try(d.sub.GetStringHeight, d.sub), 14) + 10 + bh + 14
+  end
+  -- a control of the page's own, made once (make(d) -> frame), shown at the given distance under the words
+  function d.extra(key, make, down)
+    local w = d.extras[key]
+    if not w then
+      w = make(d)
+      d.extras[key] = w
+    end
+    if w then
+      w:ClearAllPoints()
+      w:SetPoint("TOPLEFT", d, "TOPLEFT", pad, -(d.below() + (down or 0)))
+      w:Show()
+    end
+    return w
+  end
   function d.say(title, sub, body, icon)
     d.title:ClearAllPoints()
     if icon then
@@ -446,16 +473,14 @@ local function makeDetail(p)
     cb:SetEnabled(enabled ~= false)
     cb.label:SetAlpha(enabled == false and 0.5 or 1)
     cb:ClearAllPoints()
-    local bh = num(try(d.body.GetStringHeight, d.body), 0)
-    local top = (d.icon:IsShown() and 66 or 16) + num(try(d.title.GetStringHeight, d.title), 21) + 3
-      + num(try(d.sub.GetStringHeight, d.sub), 14) + 10 + bh + 14
-    cb:SetPoint("TOPLEFT", d, "TOPLEFT", pad - 4, -top - (i - 1) * 28)
+    cb:SetPoint("TOPLEFT", d, "TOPLEFT", pad - 4, -d.below() - (i - 1) * 28)
     cb:Show()
   end
   function d.clear(hint)
     for _, fs in ipairs({ d.title, d.sub, d.body }) do fs:Hide() end
     d.icon:Hide() d.iconFrame:Hide()
     for _, cb in ipairs(d.checks) do cb:Hide() end
+    for _, w in pairs(d.extras) do w:Hide() end
     d.empty:SetText(hint or "")
     d.empty:Show()
   end
@@ -478,6 +503,15 @@ function C.listPage(p, spec)
   p.sub = C.text(list, "body", 12, C.INK.quiet)
   p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
   p.sub:SetWidth(w - 2 * L.pad)
+  -- a page's own button at the title's right (spec.button = { label, width, tip, onClick })
+  if spec.button then
+    local sb = spec.button
+    p.button = ui.button(list, 0, 0, sb.width or 140, sb.label, sb.onClick, sb.tip)
+    if p.button then
+      p.button:ClearAllPoints()
+      p.button:SetPoint("TOPRIGHT", list, "TOPRIGHT", -L.pad, -18)
+    end
+  end
   local clip = x.newFrame("Frame", nil, list)
   clip:SetPoint("TOPLEFT", list, "TOPLEFT", 0, L.top)
   clip:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, C.INNER)
@@ -563,6 +597,7 @@ function C.drawList(p)
   p.content.length = -y + 4
   p.clip.scrollTo(p.clip.offset)
   for _, cb in ipairs(p.detail.checks) do cb:Hide() end
+  for _, w in pairs(p.detail.extras) do w:Hide() end
   if picked and spec.detail then
     spec.detail(p.detail, picked)
   else
@@ -709,6 +744,127 @@ function C.statisticLines()
   return out
 end
 
+-- ------------------------------------------------------------ Fantasy Force --
+-- This character's Fantasy Force things, each read and changed through what the FF window's Options uses (so a change
+-- in either shows in both): its RP voice and the RP wheel's key (the RP files, when loaded: ns.rp), its accent
+-- (AccentChat), its Force Favors (Favors.lua) and its main.
+local function rp() return type(ns.rp) == "table" and ns.rp or nil end
+
+-- The RP voice's name ("Mystic"), or nil: as the RP files keep it, else as this character's saved voice says.
+function C.voiceName()
+  local r, V = rp(), ns.RpVoices
+  if r and api(r, "kept") and api(V, "voice") then
+    local kept = try(r.kept)
+    local v = type(kept) == "table" and try(V.voice, kept.voice)
+    if type(v) == "table" and str(v.name) ~= "" then return v.name end
+  end
+  local key = C.voice and C.voice()
+  return key and (key:sub(1, 1):upper() .. key:sub(2)) or nil
+end
+
+-- Your main in this guild (FF's main index, as Options shows it), or nil outside a guild.
+function C.mainName()
+  if str(x.myGuild()) == "" then return nil end
+  local me = x.readName()
+  local e = x.mainIndex()[me]
+  return e and str(e.main) ~= "" and e.main or me
+end
+
+function C.ffLines()
+  local out = {}
+  out[#out + 1] = { key = "voice", name = "Voice", amount = C.voiceName() or "None yet" }
+  local r = rp()
+  if r and api(r, "pieKeySpot") then out[#out + 1] = { key = "wheel", name = "Wheel key" } end
+  local A = ns.AccentChat
+  if type(A) == "table" and api(A, "shortStatus") then
+    out[#out + 1] = { key = "accent", name = "Accent", amount = str(try(A.shortStatus)) }
+  end
+  if type(ns.favors) == "table" and api(ns.favors, "tipLine") then
+    out[#out + 1] = { key = "favors", name = "Force Favors",
+      amount = (str(try(ns.favors.tipLine)):gsub("^Force Favors: ", "")) }
+  end
+  out[#out + 1] = { key = "main", name = "Main", amount = C.mainName() or "No guild" }
+  return out
+end
+
+-- Each line's details and switches (d: the page's details column; d.page its page, drawn again after a pick).
+local function redrawAfter(d, fn)
+  return function(...)
+    pcall(fn, ...)
+    C.hooked(d.page.draw)
+  end
+end
+C.FF_DETAILS = {
+  -- Options' own choices (ff.panel.ACCENT_CHOICES, STRENGTH_CHOICES) and picks, wrapped to the column
+  accent = function(d)
+    local A = ns.AccentChat
+    d.say("Accent", str(try(A.shortStatus)), "\"" .. str(try(A.preview)) .. "\"")
+    local box = d.extra("accent", function(host)
+      local f = x.newFrame("Frame", nil, host)
+      local w = host.w - 2 * C.STATS.pad
+      f:SetSize(w, 10)
+      f.accent = ui.choiceRow(f, 0, 0, ff.panel.ACCENT_CHOICES, redrawAfter(host, ff.panel.pickAccent), w)
+      f.strength = ui.choiceRow(f, 0, -(f.accent.height + 8), ff.panel.STRENGTH_CHOICES,
+        redrawAfter(host, ff.panel.pickStrength), w)
+      f:SetHeight(f.accent.height + 8 + f.strength.height)
+      return f
+    end, -2)
+    local c = A.charDB()
+    box.accent.set(c.accent)
+    box.strength.set(c.strength)
+  end,
+  -- the voice as the wizard keeps it; Change voice (Find my voice before there's one) opens the wizard, as Options'
+  voice = function(d)
+    local name, r = C.voiceName(), rp()
+    d.say("Voice", name or "None yet", "How your character speaks in its roleplay lines: the RP wheel's, and in chat.")
+    if r and api(r, "openWizard") then
+      local b = d.extra("changeVoice", function(host)
+        return ui.button(host, 0, 0, 120, "Change voice", function() pcall(r.openWizard) end,
+          "The voice wizard: four questions, and your character's voice.")
+      end)
+      if b then b:SetText(name and "Change voice" or "Find my voice") end
+    end
+  end,
+  -- the RP wheel's own key spot (RpPie.lua; it carries its own "Wheel key" label), its lines under it
+  wheel = function(d)
+    local r = rp()
+    d.say("Roleplay wheel", "The key that holds it open", nil)
+    if not (r and api(r, "pieKeySpot")) then return end
+    d.extra("keyLine", function(host)
+      local fs = C.text(host, "body", 12, C.INK.quiet)
+      fs:SetWidth(host.w - 2 * C.STATS.pad)
+      return fs
+    end, 34)
+    if not d.spot then
+      d.spot = try(r.pieKeySpot, d, C.STATS.pad, -d.below(), d.w - 2 * C.STATS.pad, function(l)
+        if d.extras.keyLine then d.extras.keyLine:SetText(str(l)) end
+      end)
+      d.extras.spot = d.spot
+    end
+    if d.spot then d.spot:Show() end
+  end,
+  favors = function(d)
+    local F = ns.favors
+    d.say("Force Favors", (str(try(F.tipLine)):gsub("^Force Favors: ", "")),
+      "What the guild gives you for your deeds, and the title your total earns. Your Chronicle lists the deeds.")
+    d.extra("chronicle", function(host)
+      return ui.button(host, 0, 0, 100, "Chronicle", function() pcall(F.toggleChronicle) end, "Your deed lines, newest first.")
+    end)
+  end,
+  -- your main in this guild; Set main, Options' own (cmd.main)
+  main = function(d)
+    local main = C.mainName()
+    d.say("Main", main and ("Main: " .. main) or "No guild", main and "Your other characters are its alts."
+      or "Mains are kept per guild: join one first.")
+    if main then
+      d.extra("setMain", function(host)
+        return ui.button(host, 0, 0, 100, "Set main", redrawAfter(host, function() ff.cmd.main() end),
+          "Make this character your main in this guild.")
+      end)
+    end
+  end,
+}
+
 local function countOf(lines, what)
   local n = 0
   for _, l in ipairs(lines) do if not l.header then n = n + 1 end end
@@ -751,6 +907,13 @@ C.PAGES = {
   statistics = { title = "Statistics", empty = "No statistics yet.", hint = "Your character's statistics, as the game keeps them.",
     lines = function() return C.statisticLines() end,
     sub = function(lines) return countOf(lines, "statistic") end },
+  ff = { title = "Fantasy Force", empty = "",
+    hint = "Pick one to change it here. They're the same as in Fantasy Force's Options.",
+    lines = function() return C.ffLines() end,
+    sub = function() return "Your character's Fantasy Force" end,
+    button = { label = "Open Fantasy Force", width = 150, tip = "The whole Fantasy Force window.",
+      onClick = function() ff.panel.open() end },
+    detail = function(d, line) if C.FF_DETAILS[line.key] then C.FF_DETAILS[line.key](d, line) end end },
 }
 
 -- ---------------------------------------------------------------------- PvP --

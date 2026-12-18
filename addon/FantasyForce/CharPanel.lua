@@ -673,6 +673,7 @@ end
 
 -- --------------------------------------------------------------- the look --
 local MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
+C.MEDIA = MEDIA -- for the files after this one
 local floor, sin, cos, pi, random = math.floor, math.sin, math.cos, math.pi, math.random
 C.W, C.H, C.TOP = 1010, 640, -62
 C.HERO_W, C.GEAR_W, C.ROW_H = 392, 330, 30

@@ -231,6 +231,8 @@ Your character on one readable page, in its own clear fonts. Open it with `/ff c
 - **Best stats:** your class's best stats for your role, numbered in order, each with its value and one plain line on what it does; then the others that count, and what does little for you, faded. A class with more than one role picks the role there; it starts on the one your spec and roles say.
 - **Hero page:** your character, full length, in 3D: drag to turn it (it turns back to face you), the wheel to come closer. Your race picks the landscape behind you, your spec (the talent tree with the most points) the light and effects, and your RP voice the mood and the line under your name. The small icon switches the pose (Ready, Casting, Battle roar, Idle), kept per character.
 - **Hero View** (the eye icon, out of a fight): the interface hides and the camera turns to face you, framed whole and turning slowly, and you salute, flex or roar for your pose. A click, Escape, moving, a fight or closing the panel brings everything back as it was. Hero View uses camera view 5 and replaces whatever you'd saved there.
+- **Side tabs:** down the panel's right edge, as the game's character window has them: Character, Reputation, Skills (each skill once, as the game's own Skills window lists them), PvP, Currency and Statistics, then **Fantasy Force**: your RP voice (Change voice), the RP wheel's key, your accent, your Force Favors (the Chronicle) and your main (Set main), the same settings as the Fantasy Force window's Options, and a button that opens that window.
+- **Text:** drawn smooth by the game's vector text, each letter where the font puts it. `/ff charfont a` puts it back as it was (the game's pixel text), `/ff charfont b` smooth (the default), `/ff charfont c` smooth with the small text in the game's own font; it switches at once, no reload.
 - Nothing of the game's is changed: its character window is only read (open or not).
 
 ## Names
@@ -364,6 +366,7 @@ To try the window without the game, `npm run addon-preview` (in the repo) builds
 - `/ff minimap off|on` hides or shows the minimap button.
 - `/ff scale` puts the window back to its usual size (the grip in its bottom right corner scales it).
 - `/ff char` opens or closes the character panel; `/ff char auto on|off` opens it with the game's character window.
+- `/ff charfont a|b|c` how the character panel's text is drawn: a as before, b smooth (the default), c smooth with the small text in the game's own font.
 - `/ff reset` clears everything recorded, and what guildmates shared. It asks first: press Confirm, or type `/ff reset` again within a minute.
 - `/accent` turns your accent on or off; `/accent status`, `/accent help`, `/accent <name>`, `/accent light|thick`, `/accent chat <type> on|off`, and `/troll ...`: see Accents above.
 - `/rp` shows or hides the RP lines icon (`/rp show`, `/rp hide`); `/rp <situation>` says a random line (`/rp mage`, `/rp water`; with Shift held, to `/say`; with Alt held, the emote only); `/rp <situation> <n>` its nth line; a fly-out spell by name too (`/rp thunderbluff`); `/rp list` names your situations; `/rp edit` opens the editor; `/rp voice` opens the voice wizard; `/rp restore` puts the built-in lines back (it asks first); `/rp help` lists these. `/rplines` is the same. See RP lines above.

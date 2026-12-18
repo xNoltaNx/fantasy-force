@@ -6352,6 +6352,8 @@ local panel = { pages = {}, tabs = {}, W = 760, H = 528, TOP = -62,
 -- Something a control shows changed (by a command, a control or the game): show it.
 function ui.changed()
   if panel.frame and ui.visible(panel.frame) then pcall(panel.refresh) end
+  -- the character page's Fantasy Force tab shows the same settings (CharTabs.lua): drawn again if it's open
+  if type(ns) == "table" and type(ns.char) == "table" and ns.char.refreshSoon then pcall(ns.char.refreshSoon) end
 end
 
 -- An officer: this character, or (by the guild roster) another of this account's, since a bank alt is seldom an
@@ -6607,8 +6609,16 @@ end
 
 -- A row of choices { value, label, tooltip? } as the game's radio buttons (plain buttons without the
 -- template); row.set(value) shows which is picked.
-function ui.choiceRow(parent, x, y, options, onPick)
-  local row, cx = { buttons = {} }, x
+-- width (optional): the choices wrap onto a next line (22 below) rather than run past x + width; still one choice.
+function ui.choiceRow(parent, x, y, options, onPick, width)
+  local row, cx, y0 = { buttons = {} }, x, y
+  local function wrap(b, bw, dy)
+    if width and cx > x and cx + bw - 10 > x + width then
+      cx, y = x, y - 22
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", parent, "TOPLEFT", cx, y - dy)
+    end
+  end
   for i, o in ipairs(options) do
     local b, bw = newFrame("CheckButton", nil, parent, "UIRadioButtonTemplate"), nil
     if b then
@@ -6621,6 +6631,7 @@ function ui.choiceRow(parent, x, y, options, onPick)
       local lw = num(try(b.text.GetStringWidth, b.text), 40)
       try(b.SetHitRectInsets, b, 0, -(lw + 2), 0, 0)
       bw = 18 + lw + 10
+      wrap(b, bw, 2)
     else
       b = ui.choiceButton(parent, 20)
       if b then
@@ -6629,6 +6640,7 @@ function ui.choiceRow(parent, x, y, options, onPick)
         b:SetWidth(bw)
         b:SetPoint("TOPLEFT", parent, "TOPLEFT", cx, y)
         bw = bw + 4
+        wrap(b, bw, 0)
       end
     end
     if b then
@@ -6642,6 +6654,7 @@ function ui.choiceRow(parent, x, y, options, onPick)
       row.buttons[i] = b
     end
   end
+  row.height = (y0 - y) + 22 -- how tall its lines run, from y
   function row.set(value)
     for _, b in ipairs(row.buttons) do
       if b.radio then
@@ -6743,6 +6756,15 @@ end
 
 local CHAT_LABELS = { { "SAY", "Say" }, { "YELL", "Yell" }, { "GUILD", "Guild" }, { "OFFICER", "Officer" },
   { "PARTY", "Party" }, { "RAID", "Raid" }, { "WHISPER", "Whisper" } }
+
+-- The accent's choices and what a pick does: Options' Accent section and the character page's Fantasy Force tab
+-- (CharTabs.lua) both use these.
+panel.ACCENT_CHOICES = { { "off", "Off" }, { "auto", "Auto", "Your race's accent." }, { "troll", "Troll" },
+  { "orc", "Orc" }, { "tauren", "Tauren" }, { "undead", "Undead" }, { "skyborne", "Skyborne" } }
+panel.STRENGTH_CHOICES = { { "light", "Light", "A few words." },
+  { "thick", "Thick", "More words, and now and then a closing line." } }
+function panel.pickAccent(v) local A = accentApi() if A then A.setAccent(v) end end
+function panel.pickStrength(v) local A = accentApi() if A then A.setStrength(v) end end
 
 -- The page's sections, each a charcoal panel of its own under the one before (so one that opens its More moves the
 -- rest down), with two columns of controls. Roleplay and Force Favors share the last row, each half across: with both
@@ -6852,12 +6874,8 @@ function panel.makeOptions(page)
   end, "Item tooltips say who the guild is saving an item for.")
 
   s = section("accent", "Accent")
-  o.accent = ui.choiceRow(s, LEFT, -31, { { "off", "Off" }, { "auto", "Auto", "Your race's accent." }, { "troll", "Troll" },
-    { "orc", "Orc" }, { "tauren", "Tauren" }, { "undead", "Undead" }, { "skyborne", "Skyborne" } },
-    function(v) local A = accentApi() if A then A.setAccent(v) end end)
-  o.strength = ui.choiceRow(s, LEFT, -55, { { "light", "Light", "A few words." },
-    { "thick", "Thick", "More words, and now and then a closing line." } },
-    function(v) local A = accentApi() if A then A.setStrength(v) end end)
+  o.accent = ui.choiceRow(s, LEFT, -31, panel.ACCENT_CHOICES, panel.pickAccent)
+  o.strength = ui.choiceRow(s, LEFT, -55, panel.STRENGTH_CHOICES, panel.pickStrength)
   o.moreAccent = more(s)
   o.enterOpens = check(s, RIGHT, -53, "Shift+Enter", function(on)
     local A = accentApi()
