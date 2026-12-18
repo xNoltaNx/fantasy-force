@@ -1840,8 +1840,9 @@ end
 -- little more in focus"): one texture of ours (Media/CharVignette.tga, tools/make-char-art.mjs) over the painting,
 -- under the model, tinted with the painting's air. Toward the corners the painting goes darker; behind the figure a
 -- veil of its own air calms it. Not a dark dim there: the Director's troll, in dark purple robes, is darker than the
--- painting, and on their screenshot a dark dim took the figure against the painting round it from 3.13:1 to 1.85:1,
--- where the veil (soft) lifts it to 3.21:1 and calms the busy village behind. How much of it shows, soft by default;
+-- painting, and on their screenshot a dark dim took the figure against the painting round it from 3.13:1 to 1.85:1.
+-- The veil (soft), measured with their troll over the page as drawn: Sen'jin 2.85:1 to 3.09:1, Stranglethorn 1.75:1 to
+-- 1.84:1, the painting round the figure 7% calmer, the corners 8 to 12% darker. How much of it shows, soft by default;
 -- C.setVignette switches in place, kept for the account.
 C.VIGNETTE = { soft = 0.55, medium = 0.78, strong = 1 }
 function C.vignette()

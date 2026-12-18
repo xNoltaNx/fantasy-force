@@ -2096,7 +2096,8 @@ end
 -- character to make it a little more in focus". One texture of ours over the painting and under the model, never on
 -- it: the painting's corners go darker, and behind the figure a veil of the painting's own air calms it. (A dark dim
 -- there lost the figure: the troll's robes are darker than the painting. On the Director's screenshot a dark dim took
--- the figure against the painting round it from 3.13:1 to 1.85:1; the air's veil, soft, to 3.21:1.) Soft by default;
+-- the figure against the painting round it from 3.13:1 to 1.85:1; the air's veil, soft, lifts it: Sen'jin 2.85:1 to
+-- 3.09:1, Stranglethorn 1.75:1 to 1.84:1.) Soft by default;
 -- medium and strong on a switch that changes it in place. The same over every backdrop, in each one's air, a swap
 -- still touching nothing of the model; the 3D view's size in both views.
 do

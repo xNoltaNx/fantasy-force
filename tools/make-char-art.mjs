@@ -98,7 +98,7 @@ const WISP = paint(128, 128, (nx, ny) => {
 // the corners it goes dark (black, the tint leaves it black); in the middle, behind the figure, a veil of the painting's
 // own air (white, tinted) calms its detail. One smooth step from the one to the other, no ring. Drawn at its strongest;
 // CharPanel's C.VIGNETTE sets how much of it shows. The middle a little above the box's (the body, not the feet).
-const VIGNETTE_AT = { haze: 0.26, dark: 0.65, from: 0.35, to: 1.4, y: 0.52 };
+const VIGNETTE_AT = { haze: 0.26, dark: 0.65, from: 0.6, to: 1.4, y: 0.52 };
 const VIGNETTE = paint(256, 256, (nx, ny) => {
   const v = VIGNETTE_AT;
   const r = Math.hypot((nx - 0.5) / 0.5, (ny - v.y) / v.y);
