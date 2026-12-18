@@ -1023,6 +1023,7 @@ G.FLYOUT = G.kind({
     item.pick = nil
     if pick and pick.why then return print_(pick.why) end
     if pick then ns.rpBuffs.tried(pick) end
+    if item.opt and item.opt.silent then return end
     -- a line naming its target names the one it went on (rp.targetFor)
     local was = rp.castOn
     rp.castOn = pick

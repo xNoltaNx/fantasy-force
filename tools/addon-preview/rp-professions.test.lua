@@ -1,9 +1,10 @@
 -- Professions on the pie (RpClasses' C.ALL: every class's), on pretend characters (run by kos.test.ts). The Director,
--- 18 Dec: "let's add a professions bubble to the pie (able to be disabled too)". One Professions slice whose nested
--- choices are the character's own professions that do something when cast: the ones that open their window, Smelting
--- for a miner, Disenchant for an enchanter, and Fishing; only those known (cast by name: the best rank); none known,
--- no slice. Each casts through the rings' secure buttons as a portal does and says one of its own lines, resting as
--- every spell's line does. Wheel spells has its tick (on to start) and each profession's under it.
+-- 18 Dec: "let's add a professions bubble to the pie (able to be disabled too)" and "let's have no voice lines when
+-- opening professions generally". One Professions slice whose nested choices are the character's own professions that
+-- do something when cast: the ones that open their window, Smelting for a miner, Disenchant for an enchanter, and
+-- Fishing; only those known (cast by name: the best rank); none known, no slice. Opening a profession window is silent
+-- (no RP line); Fishing and Disenchant still speak and rest as every spell's line does. Wheel spells has its tick (on
+-- to start) and each profession's under it.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -92,10 +93,10 @@ local function flickTo(c, key)
   mouse(c, CX + b.spot.x * 0.5, CY + b.spot.y * 0.5)
   tick(c, 1 / 60)
   mouse(c, CX + b.spot.x * (r + 12) / r, CY + b.spot.y * (r + 12) / r)
-  tick(c, 0.25)
+  tick(c, 0.5)
   return b
 end
--- flicked out to Professions, on to one of them and let go: what it cast (or nil) and the lines said
+-- flicked out to Professions, on to one of them and let go: what it cast (or nil), lines said, and chat lines printed
 local function castFrom(c, key)
   flickTo(c, "professions")
   local rb
@@ -104,12 +105,29 @@ local function castFrom(c, key)
   local rx, ry = c.ns.rpPieRing.ringCentre()
   mouse(c, rx + math.sin(rb.angle) * 70, ry + math.cos(rb.angle) * 70)
   tick(c, 0.1)
-  local n, casts = #(c.said or {}), #(c.casts or {})
+  local n, casts, printed = #(c.said or {}), #(c.casts or {}), #(c.chat or {})
   FakeGame.keyUp(c, "T")
   tick(c, 0.4)
   local said = {}
   for i = n + 1, #(c.said or {}) do said[#said + 1] = c.said[i].msg end
-  return #c.casts > casts and c.casts[#c.casts].spell or nil, said
+  return #c.casts > casts and c.casts[#c.casts].spell or nil, said, #(c.chat or {}) - printed
+end
+
+-- tapped open on the wheel, Professions clicked, then one of its buttons clicked through its secure overlay
+local function clickFrom(c, key)
+  if not (c.env.FantasyForceRpIcon and c.env.FantasyForceRpIcon:IsVisible()) then FakeGame.runSlash(c, "/rp") end
+  FakeGame.click(c, c.env.FantasyForceRpIcon, "LeftButton")
+  tick(c, 0.4)
+  FakeGame.click(c, sliceFor(c, "professions"), "LeftButton")
+  tick(c, 0.7)
+  local overlay = c.env["FantasyForceRpCast_" .. key]
+  check(overlay and overlay:IsVisible(), key .. " has a secure overlay button")
+  local n, casts, printed = #(c.said or {}), #(c.casts or {}), #(c.chat or {})
+  FakeGame.click(c, overlay, "LeftButton")
+  tick(c, 0.4)
+  local said = {}
+  for i = n + 1, #(c.said or {}) do said[#said + 1] = c.said[i].msg end
+  return #c.casts > casts and c.casts[#c.casts].spell or nil, said, #(c.chat or {}) - printed
 end
 
 local MAGE = { ["Conjure Water"] = true, ["Conjure Food"] = true, ["Arcane Intellect"] = true, ["Slow Fall"] = true,
@@ -160,28 +178,106 @@ do
 end
 
 -- -------------------------------------------------------------- casting --
--- Flicked to and let go on: it casts and says one of its own lines; again within the rest: it casts, quietly.
+-- Opening any of the 9 window-opening professions by flick OR click casts/opens it silently (zero chat messages,
+-- nothing printed, wheel/pie closes); Fishing and Disenchant still cast AND speak (resting independently).
 do
-  local Z = mk("Zuljin Ashtusk", "MAGE", with(MAGE, CRAFTS))
-  local R = Z.ns.RpLines
-  local alchemy = R.find(Z.ns.rp.list(), "alchemy")
-  check(#flickTo(Z, "professions").sit.flyout == 4 and #out(Z) == 4, "Professions opens its four: " .. #out(Z))
-  FakeGame.keyUp(Z, "T")
-  tick(Z, 0.4)
-  local cast, said = castFrom(Z, "alchemy")
-  check(cast == "Alchemy", "it casts Alchemy: " .. tostring(cast))
+  local SILENT = {
+    { "alchemy", "Alchemy" }, { "blacksmithing", "Blacksmithing" }, { "enchanting", "Enchanting" },
+    { "engineering", "Engineering" }, { "leatherworking", "Leatherworking" }, { "tailoring", "Tailoring" },
+    { "smelting", "Smelting" }, { "cooking", "Cooking" }, { "firstaid", "First Aid" },
+  }
+  local every = {}
+  for _, p in ipairs(SILENT) do every[p[2]] = true end
+  every.Fishing, every.Disenchant = true, true
+  local X = mk("Zuljin Ashtusk", "MAGE", with(MAGE, every))
+  local R, W = X.ns.RpLines, X.ns.rpWheel
+
+  -- All 9 window-opening professions: flick AND click cast silently
+  for _, p in ipairs(SILENT) do
+    local key, spell = p[1], p[2]
+    local cast, said, printed = castFrom(X, key)
+    check(cast == spell, "flick " .. key .. " casts " .. spell .. ": " .. tostring(cast))
+    check(#said == 0, "flick " .. key .. " speaks zero RP lines: " .. tostring(said[1]))
+    check(printed == 0, "flick " .. key .. " prints nothing to chat: " .. tostring(printed))
+    check(not W.shown(), "flick " .. key .. " closes the pie")
+
+    cast, said, printed = clickFrom(X, key)
+    check(cast == spell, "click " .. key .. " casts " .. spell .. ": " .. tostring(cast))
+    check(#said == 0, "click " .. key .. " speaks zero RP lines: " .. tostring(said[1]))
+    check(printed == 0, "click " .. key .. " prints nothing to chat: " .. tostring(printed))
+    check(not W.shown(), "click " .. key .. " closes the wheel")
+  end
+
+  -- Fishing and Disenchant still cast AND speak their own RP lines, resting independently
+  local fishing = R.find(X.ns.rp.list(), "fishing")
+  local cast, said = castFrom(X, "fishing")
+  check(cast == "Fishing", "flick fishing casts Fishing: " .. tostring(cast))
   local mine = false
-  for _, l in ipairs(alchemy.lines) do
+  for _, l in ipairs(fishing.lines) do
     local act, sp = R.split(l)
     for _, m in ipairs(said) do if m == act or m == sp then mine = true end end
   end
-  check(mine, "and says one of its own lines: " .. tostring(said[1]))
-  tick(Z, 2)
-  cast, said = castFrom(Z, "alchemy")
-  check(cast == "Alchemy" and #said == 0, "again: it casts, its line resting: " .. tostring(said[1]))
-  -- Cooking's line doesn't rest with Alchemy's
-  cast, said = castFrom(Z, "cooking")
-  check(cast == "Cooking" and #said > 0, "Cooking casts and speaks")
+  check(mine, "fishing says one of its own lines: " .. tostring(said[1]))
+  tick(X, 2)
+  cast, said = castFrom(X, "fishing")
+  check(cast == "Fishing" and #said == 0, "fishing again: casts, its line resting: " .. tostring(said[1]))
+
+  -- Disenchant doesn't rest with Fishing (and works by click too)
+  local disenchant = R.find(X.ns.rp.list(), "disenchant")
+  cast, said = clickFrom(X, "disenchant")
+  check(cast == "Disenchant", "click disenchant casts Disenchant: " .. tostring(cast))
+  local dMine = false
+  for _, l in ipairs(disenchant.lines) do
+    local act, sp = R.split(l)
+    for _, m in ipairs(said) do if m == act or m == sp then dMine = true end end
+  end
+  check(dMine, "disenchant says one of its own lines: " .. tostring(said[1]))
+
+  -- Explicit /rp tailoring still works if typed manually
+  local n = #(X.said or {})
+  FakeGame.runSlash(X, "/rp tailoring")
+  check(#X.said > n, "/rp tailoring speaks when typed manually")
+
+  -- Action-bar macros: silent profession omits /rp <key>; Fishing and Disenchant keep it
+  check(X.ns.rp.toBar("tailoring") == nil, "tailoring goes on an action bar")
+  local tIdx = X.env.GetMacroIndexByName("RP tailoring")
+  local tMac = X.macros[tIdx]
+  check(tMac and tMac.body == "/cast Tailoring", "tailoring macro omits /rp tailoring: " .. tostring(tMac and tMac.body))
+  local s0, c0 = #(X.said or {}), #(X.casts or {})
+  FakeGame.runMacro(X, tIdx)
+  check(#X.casts == c0 + 1 and X.casts[#X.casts].spell == "Tailoring" and #(X.said or {}) == s0,
+    "tailoring macro casts Tailoring silently")
+
+  check(X.ns.rp.toBar("fishing") == nil, "fishing goes on an action bar")
+  local fIdx = X.env.GetMacroIndexByName("RP fishing")
+  local fMac = X.macros[fIdx]
+  check(fMac and fMac.body == "/cast Fishing\n/rp fishing",
+    "fishing macro keeps /rp fishing: " .. tostring(fMac and fMac.body))
+
+  -- Tooltips: silent profession doesn't claim "a random line"; Fishing does
+  local tt = X.env.GameTooltip
+  local tailoring = R.find(X.ns.rp.list(), "tailoring")
+  W.tipLines(tt, tailoring)
+  local tTip = table.concat(X.tooltip._lines, " ")
+  check(not tTip:find("a random line", 1, true), "silent profession tooltip omits 'a random line': " .. tTip)
+  check(tTip:find("Tailoring", 1, true), "silent profession tooltip names Tailoring: " .. tTip)
+
+  W.tipLines(tt, fishing)
+  local fTip = table.concat(X.tooltip._lines, " ")
+  check(fTip:find("a random line", 1, true) and fTip:find("Casts Fishing", 1, true),
+    "fishing tooltip still promises Casts Fishing and a random line: " .. fTip)
+
+  -- Right-click on a silent profession still opens the picker
+  if not (X.env.FantasyForceRpIcon and X.env.FantasyForceRpIcon:IsVisible()) then FakeGame.runSlash(X, "/rp") end
+  FakeGame.click(X, X.env.FantasyForceRpIcon, "LeftButton")
+  tick(X, 0.4)
+  FakeGame.click(X, sliceFor(X, "professions"), "LeftButton")
+  tick(X, 0.7)
+  FakeGame.click(X, X.env.FantasyForceRpCast_tailoring, "RightButton")
+  check(X.env.FantasyForceRpMenu and X.env.FantasyForceRpMenu:IsVisible(), "right-click on silent profession opens picker")
+  X.env.FantasyForceRpMenu:Hide()
+  W.close(true)
+  tick(X, 0.3)
 end
 
 -- -------------------------------------------------- Wheel spells: its tick --

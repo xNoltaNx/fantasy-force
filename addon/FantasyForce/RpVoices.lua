@@ -208,7 +208,7 @@ local function classSituation(s, lines, who, scope)
   -- extra: off the pie and the wheel until the character puts it on; known: its fly-out only what the character knows
   -- (both RpLines' R.onWheel)
   local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who, scope), extra = s.extra or nil,
-    known = s.known or nil }
+    known = s.known or nil, silent = s.silent or nil }
   if type(s.action) == "table" and s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on } end
   if type(s.flyout) == "table" then
     sit.flyout = {}
@@ -216,7 +216,7 @@ local function classSituation(s, lines, who, scope)
       -- a button for one side (a city's portal) only for that side
       if not f.faction or f.faction == sideOf(who) then
         sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
-          faction = f.faction, lines = classLines(lines, f.key, who, scope), extra = f.extra or nil }
+          faction = f.faction, lines = classLines(lines, f.key, who, scope), extra = f.extra or nil, silent = f.silent or nil }
       end
     end
   end

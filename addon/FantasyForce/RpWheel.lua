@@ -996,22 +996,26 @@ function wheel.tipLines(tt, s)
   wheel.tipClock, wheel.tipNote = nil, nil
   if s.tip then return s.tip(tt, s) end -- a slice of its own (the pie's Sets)
   try(tt.SetText, tt, s.label)
-  if s.lines and s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
+  if not s.silent and s.lines and s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
   local cast = rp.castNote(s)
   wheel.tipNote = cast
   if cast then try(tt.AddLine, tt, cast, 0.5, 0.85, 1, true) end
-  local clock = wheel.restClock(s)
-  wheel.tipClock = clock
-  if clock then try(tt.AddLine, tt, "Line rests " .. clock .. ". Ctrl: say it now.", 0.7, 0.7, 0.7, true) end
+  if not s.silent then
+    local clock = wheel.restClock(s)
+    wheel.tipClock = clock
+    if clock then try(tt.AddLine, tt, "Line rests " .. clock .. ". Ctrl: say it now.", 0.7, 0.7, 0.7, true) end
+  end
   if s.flyout then
     try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "
       .. "Right-click: pick a line.", 1, 0.82, 0, true)
+  elseif s.silent then
+    try(tt.AddLine, tt, "Click: open it silently. Right-click: pick a line.", 1, 0.82, 0, true)
   else
     local other = rp.wayFor(s) == "group" and "/say" or "your group"
     try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo(false, s) .. ". Shift: " .. other
       .. ". Alt: emote only. Right-click: pick one.", 1, 0.82, 0, true)
   end
-  try(tt.AddLine, tt, "In a macro: /rp " .. s.key, 0.6, 0.6, 0.6, true)
+  if not s.silent then try(tt.AddLine, tt, "In a macro: /rp " .. s.key, 0.6, 0.6, 0.6, true) end
   try(tt.Show, tt)
 end
 
@@ -1044,6 +1048,10 @@ function wheel.click(b, mouse, cast)
   -- a fly-out's spells: its ring, to click (RpPieRing.lua); the wheel stays open
   local ring = ns.rpPieRing
   if ring and ring.kindOf(s) then return ring.sliceClick(b) end
+  if s.silent then
+    wheel.close()
+    return
+  end
   local said = rp.send(s.key, nil, rp.shift(), rp.alt(), cast)
   if said then print_(said) else wheel.close() end
 end
