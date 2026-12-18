@@ -2166,11 +2166,20 @@ do
   check(v and v._kind == "Texture" and v._texture == "Interface\\Buttons\\WHITE8X8", "a plain layer on the hero's box")
   check(v._vertex and v._vertex[1] == 0 and v._vertex[2] == 0 and v._vertex[3] == 0 and v._vertex[4] == 1
     and not v._gradient and (v._blend == nil or v._blend == "BLEND"), "black, even, no gradient, the plain blend")
-  -- over the painting, the one fading out, the grade and the haze; under the model, which is a frame over the box
-  check(v:GetParent() == box and v._layer == "BACKGROUND", "the box's own texture, in its background")
-  for _, t in ipairs({ box.art, box.artWas, box.grade, box.haze }) do
-    check(t._layer == "BACKGROUND" and t._sublevel < v._sublevel, "over the painting's layers: " .. tostring(t._sublevel))
+  -- over the whole backdrop drawn on the box (the painting and the one fading out, its grade and haze, the spec's light
+  -- and rays, the runes, the floor's shadow, the edges' fades), so all of it is scaled alike; under the model, the
+  -- rim and the buttons, which are frames over the box
+  local ORDER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4 }
+  check(v:GetParent() == box and ORDER[v._layer], "the box's own texture")
+  local under = 0
+  for _, t in ipairs(box._regions) do
+    if t ~= v and t._layer ~= "HIGHLIGHT" then
+      under = under + 1
+      check(ORDER[t._layer] < ORDER[v._layer] or (t._layer == v._layer and t._sublevel < v._sublevel),
+        "over the backdrop's " .. tostring(t._texture) .. " (" .. tostring(t._layer) .. " " .. tostring(t._sublevel) .. ")")
+    end
   end
+  check(under >= 10, "(the backdrop's layers: " .. under .. ")")
   check(VC.model:GetParent() == box and v:GetParent() ~= VC.model, "never on the model")
   local function same(a, b)
     local al, ab, aw, ah = FakeGame.rect(V, a)

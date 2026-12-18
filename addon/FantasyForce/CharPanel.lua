@@ -1173,11 +1173,6 @@ function C.makeHero(page)
   box.haze = fadeTex(box, "BACKGROUND", -5, { 1, 1, 1 }, 0.25, "up")
   box.haze:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
   box.haze:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
-  -- the painting a step darker (C.DARKEN): over it and its haze, under everything else and the model, the box's size
-  box.darken = tex(box, "BACKGROUND", -4, "Interface\\Buttons\\WHITE8X8")
-  box.darken:SetVertexColor(0, 0, 0, 1)
-  box.darken:SetAllPoints(box)
-  box.darken:SetAlpha(1 - C.darken())
   local fx = ns.favorsFx and ns.favorsFx.MEDIA or MEDIA
   -- everything drawn over the painting stays inside the box: what's on frames of its own is clipped where the game can
   -- (SetClipsChildren), and the rays are cut to the box (C.placeHero)
@@ -1202,6 +1197,12 @@ function C.makeHero(page)
   box.vLeft:SetPoint("TOPLEFT") box.vLeft:SetPoint("BOTTOMLEFT")
   box.vRight = fadeTex(box, "ARTWORK", 3, black, 0.65, "left")
   box.vRight:SetPoint("TOPRIGHT") box.vRight:SetPoint("BOTTOMRIGHT")
+  -- the backdrop a step darker (C.DARKEN): over all of it drawn on the box (the painting, its light and rays, the
+  -- runes, the fades), so every pixel of it is scaled alike; under the particles, the model, the rim and the buttons
+  box.darken = tex(box, "ARTWORK", 7, "Interface\\Buttons\\WHITE8X8")
+  box.darken:SetVertexColor(0, 0, 0, 1)
+  box.darken:SetAllPoints(box)
+  box.darken:SetAlpha(1 - C.darken())
   -- the particles behind the model
   box.back = x.newFrame("Frame", nil, box)
   box.back:SetAllPoints(box)
