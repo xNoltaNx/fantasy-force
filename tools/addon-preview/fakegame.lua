@@ -24,7 +24,8 @@
 -- game frame, hooking the game's chat box path, putting text in the game's chat box, replacing a game function
 -- or adding to UISpecialFrames is recorded (client.taint, FakeGame.tainted); the game then blocks its own
 -- chat box (typeInChat fires ADDON_ACTION_BLOCKED naming the addon and sends nothing), as the real one did.
--- items may also say classID, subclassID, type and sub (GetItemInfoInstant); tradeskill recipes may say
+-- items may also say classID, subclassID, type, sub and equip (GetItemInfoInstant), family (the bags they fit:
+-- GetItemFamily), stack (GetItemMaxStackSizeByID) and spell (GetItemSpell); tradeskill recipes may say
 -- reagents = { { id, count } }.
 -- Frames keep their state in underscore fields (_text, _shown, _checked, _scripts, _lines, _points ...), which
 -- the tests read directly.
@@ -905,12 +906,24 @@ function FakeGame.newClient(o)
       client.itemRequests = client.itemRequests or {}
       client.itemRequests[tonumber(id) or 0] = true
     end,
-    -- id, type, subtype, equip slot, icon, class id, subclass id (items say classID and sub)
+    -- id, type, subtype, equip slot, icon, class id, subclass id (items say classID, subclassID, sub and equip)
     GetItemInfoInstant = function(id)
       local it = item(id)
       if not it then return nil end
-      return tonumber(id), it.type or "", it.sub or "", "", it.icon or 134400, it.classID, it.subclassID
+      return tonumber(id), it.type or "", it.sub or "", it.equip or "", it.icon or 134400, it.classID, it.subclassID
     end,
+    -- the bags an item fits (items say family: 32 herbs, 64 enchanting ...; 0 only plain bags)
+    GetItemFamily = function(id) local it = item(id) return it and (it.family or 0) or nil end,
+    -- how many make a stack (items say stack; gear, bags and recipes 1, else 20)
+    GetItemMaxStackSizeByID = function(id)
+      local it = item(id)
+      if not it then return nil end
+      if it.stack then return it.stack end
+      local c = it.classID
+      return (c == 1 or c == 2 or c == 4 or c == 9) and 1 or 20
+    end,
+    -- what using it casts (items say spell: "Food", "Drink" ...)
+    GetItemSpell = function(id) local it = item(id) if it and it.spell then return it.spell, it.spellID or 1 end end,
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",

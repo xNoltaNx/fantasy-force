@@ -13,6 +13,7 @@ FantasyForce.lua
 TitheData.lua
 Tithe.lua
 MatTrack.lua
+BankSort.lua
 FavorsFx.lua
 Favors.lua
 AccentChat.lua

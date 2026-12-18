@@ -1,0 +1,170 @@
+-- The guild bank's one order, on pretend clients (run by kos.test.ts): ns.bankSort puts every item in a group (herbs,
+-- metal and stone ... potions ... weapons, armour by slot, recipes, bags, quest items, other, grey junk last), the
+-- Bank tab folds its items under those groups, and the bank alt's Sort moves their real bags and bank into the same
+-- order, one move at a time.
+-- Orla is the bank alt; Grukka a guildmate.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+bit = { band = function(a, b) return a & b end } -- the game's bit library
+CombatLogGetCurrentEventInfo = function() return nil end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local ROSTER = {
+  { name = "Orla Tidesong", class = "SHAMAN", level = 20, online = true, rank = "Bank", rankIndex = 4 },
+  { name = "Grukka Bonesaw", class = "WARRIOR", level = 60, online = true, rank = "Member", rankIndex = 3 },
+}
+
+-- Items as the game gives them: GetItemInfoInstant's class, subclass and equip slot (a few say none, as some of
+-- Forever's own items may), quality, stack size and bag family (32 herbs, 64 enchanting: what fits a special bag).
+local function I(name, quality, classID, subclassID, more)
+  local it = { name = name, quality = quality, classID = classID, subclassID = subclassID }
+  for k, v in pairs(more or {}) do it[k] = v end
+  return it
+end
+local ITEMS = {
+  -- trade goods by their subclass: 9 herb, 7 metal and stone, 5 cloth, 6 leather, 12 enchanting, 8 cooking,
+  -- 10 elemental, 1 parts, 11 other
+  [13463] = I("Dreamfoil", 1, 7, 9, { family = 32 }), [2447] = I("Peacebloom", 1, 7, 9, { family = 32 }),
+  [12359] = I("Thorium Bar", 1, 7, 7), [10620] = I("Thorium Ore", 1, 7, 7, { family = 1024 }),
+  [14047] = I("Runecloth", 1, 7, 5), [14048] = I("Bolt of Runecloth", 1, 7, 5),
+  [15417] = I("Devilsaur Leather", 1, 7, 6), [14344] = I("Large Brilliant Shard", 3, 7, 12, { family = 64 }),
+  [16202] = I("Lesser Eternal Essence", 2, 7, 12, { family = 64 }), [12205] = I("White Spider Meat", 1, 7, 8),
+  [7068] = I("Elemental Fire", 1, 7, 10), [7078] = I("Essence of Fire", 2, 7, 10),
+  [15992] = I("Dense Blasting Powder", 1, 7, 1), [8925] = I("Crystal Vial", 1, 7, 11),
+  -- trade goods the game gives no subclass for: what the addon knows says (Golden Sansam is gathered by Herbalism,
+  -- Soothing Spices only cook)
+  [13464] = I("Golden Sansam", 1, 7, nil), [3713] = I("Soothing Spices", 1, 7, nil),
+  -- consumables by subclass: 3 flask, 2 elixir, 1 potion, 5 food and drink, 7 bandage, 6 item enhancement, 4 scroll,
+  -- 8 other
+  [13510] = I("Flask of the Titans", 1, 0, 3), [13452] = I("Elixir of the Mongoose", 1, 0, 2),
+  [13446] = I("Major Healing Potion", 1, 0, 1), [13931] = I("Nightfin Soup", 1, 0, 5),
+  [14530] = I("Heavy Runecloth Bandage", 1, 0, 7), [12404] = I("Dense Sharpening Stone", 1, 0, 6),
+  [20749] = I("Brilliant Wizard Oil", 1, 0, 6), [10307] = I("Scroll of Stamina IV", 1, 0, 4),
+  [184937] = I("Chronoboon Displacer", 1, 0, 8),
+  -- consumables with no subclass (subclass 0, as classic's often are): by their names, and what makes them
+  [13457] = I("Greater Fire Protection Potion", 1, 0, 0), [3825] = I("Elixir of Fortitude", 1, 0, 0),
+  [18045] = I("Tender Wolf Steak", 1, 0, 0), [15564] = I("Rugged Armor Kit", 1, 0, 0),
+  -- gear: weapons, then armour by slot (the character sheet's order)
+  [12784] = I("Arcanite Reaper", 3, 2, 1, { equip = "INVTYPE_2HWEAPON", stack = 1 }),
+  [12640] = I("Lionheart Helm", 4, 4, 4, { equip = "INVTYPE_HEAD", stack = 1 }),
+  [14152] = I("Robe of the Archmage", 4, 4, 1, { equip = "INVTYPE_ROBE", stack = 1 }),
+  [15063] = I("Devilsaur Gauntlets", 3, 4, 2, { equip = "INVTYPE_HAND", stack = 1 }),
+  [15062] = I("Devilsaur Leggings", 3, 4, 2, { equip = "INVTYPE_LEGS", stack = 1 }),
+  [18821] = I("Quick Strike Ring", 4, 4, 0, { equip = "INVTYPE_FINGER", stack = 1 }),
+  -- recipes by profession (subclass 6 alchemy, 4 blacksmithing)
+  [13490] = I("Recipe: Greater Stoneshield Potion", 2, 9, 6, { stack = 1 }),
+  [12699] = I("Plans: Fiery Plate Gauntlets", 3, 9, 4, { stack = 1 }),
+  -- bags, quest items and keys, other, grey junk
+  [14046] = I("Runecloth Bag", 1, 1, 0, { equip = "INVTYPE_BAG", stack = 1, family = 0 }),
+  [22251] = I("Cenarion Herb Bag", 2, 1, 2, { equip = "INVTYPE_BAG", stack = 1, family = 32 }),
+  [18422] = I("Head of Onyxia", 4, 12, 0, { stack = 1 }), [13704] = I("Skeleton Key", 1, 13, 0, { stack = 1 }),
+  [6948] = I("Hearthstone", 1, 15, 0, { stack = 1 }), [11285] = I("Jagged Arrow", 2, 6, 2, { stack = 200 }),
+  [3300] = I("Rabbit's Foot", 0, 15, 0), [2138] = I("Sharpened Letter Opener", 0, 2, 15, { equip = "INVTYPE_WEAPON", stack = 1 }),
+}
+
+local clients = {}
+local function mk(name, class, extra)
+  local c
+  local opts = { name = name, class = class, sources = SOURCES, db = {}, charDB = {}, items = ITEMS,
+    time = function() return now end, now = function() return now end, after = after,
+    roster = function() return ROSTER end,
+    sendAddon = function(prefix, msg, chan)
+      for _, o in ipairs(clients) do
+        if o ~= c then o.fire("CHAT_MSG_ADDON", prefix, msg, chan, name) end
+      end
+      return 0
+    end }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  c = FakeGame.newClient(opts)
+  clients[#clients + 1] = c
+  return c
+end
+
+local O = mk("Orla Tidesong", "SHAMAN", { rankIndex = 4, db = { bankAlts = { ["Orla Tidesong"] = true } } })
+local G = mk("Grukka Bonesaw", "WARRIOR")
+for _, c in ipairs(clients) do
+  c.fire("PLAYER_LOGIN")
+  c.fire("GUILD_ROSTER_UPDATE")
+end
+run(30)
+
+local BS = O.ns.bankSort
+check(type(BS) == "table" and type(BS.groupOf) == "function" and type(BS.less) == "function",
+  "ns.bankSort has the order: groupOf and less")
+
+-- ---------------------------------------------------------------- the order --
+-- Every item, shuffled, then put in order: the groups in the agreed order, and within one, by item (A to Z), then
+-- higher quality first, then the bigger stack.
+local function e(id, count) return { id = id, count = count or 1, quality = ITEMS[id].quality, name = ITEMS[id].name } end
+local messy = { e(3300), e(13446, 20), e(12640), e(14047, 7), e(2138), e(18422), e(13463, 20), e(13452, 5),
+  e(15062), e(12784), e(14530, 20), e(6948), e(10307, 3), e(14048, 4), e(12359, 20), e(14046), e(13510, 2),
+  e(7078, 6), e(12699), e(13931, 10), e(7068, 12), e(14344, 3), e(15417, 9), e(3713, 10), e(16202, 6),
+  e(18821), e(12404, 15), e(14152), e(22251), e(13704), e(2447, 14), e(13490), e(20749, 2), e(14047, 20),
+  e(10620, 18), e(12205, 8), e(15992, 11), e(8925, 20), e(13464, 6), e(11285, 200), e(13457, 4), e(3825, 6),
+  e(18045, 9), e(15564, 3), e(184937), e(15063) }
+table.sort(messy, BS.less)
+local got = {}
+for _, x in ipairs(messy) do got[#got + 1] = BS.groupOf(x.id, x.quality).label .. ": " .. x.name .. " " .. x.count end
+local want = {
+  "Herbs: Dreamfoil 20", "Herbs: Golden Sansam 6", "Herbs: Peacebloom 14",
+  "Metal and stone: Thorium Bar 20", "Metal and stone: Thorium Ore 18",
+  "Cloth: Bolt of Runecloth 4", "Cloth: Runecloth 20", "Cloth: Runecloth 7",
+  "Leather: Devilsaur Leather 9",
+  "Enchanting: Large Brilliant Shard 3", "Enchanting: Lesser Eternal Essence 6",
+  "Cooking: Soothing Spices 10", "Cooking: White Spider Meat 8",
+  "Elemental: Elemental Fire 12", "Elemental: Essence of Fire 6",
+  "Other trade goods: Crystal Vial 20", "Other trade goods: Dense Blasting Powder 11",
+  "Flasks: Flask of the Titans 2",
+  "Elixirs: Elixir of Fortitude 6", "Elixirs: Elixir of the Mongoose 5",
+  "Potions: Greater Fire Protection Potion 4", "Potions: Major Healing Potion 20",
+  "Food and drink: Nightfin Soup 10", "Food and drink: Tender Wolf Steak 9",
+  "Bandages: Heavy Runecloth Bandage 20",
+  "Stones and oils: Brilliant Wizard Oil 2", "Stones and oils: Dense Sharpening Stone 15", "Stones and oils: Rugged Armor Kit 3",
+  "Scrolls: Scroll of Stamina IV 3",
+  "Other consumables: Chronoboon Displacer 1",
+  "Weapons: Arcanite Reaper 1",
+  "Head: Lionheart Helm 1", "Chest: Robe of the Archmage 1", "Hands: Devilsaur Gauntlets 1",
+  "Legs: Devilsaur Leggings 1", "Rings: Quick Strike Ring 1",
+  "Alchemy recipes: Recipe: Greater Stoneshield Potion 1", "Blacksmithing recipes: Plans: Fiery Plate Gauntlets 1",
+  "Bags: Cenarion Herb Bag 1", "Bags: Runecloth Bag 1",
+  "Quest items and keys: Head of Onyxia 1", "Quest items and keys: Skeleton Key 1",
+  "Other: Hearthstone 1", "Other: Jagged Arrow 200",
+  "Junk: Rabbit's Foot 1", "Junk: Sharpened Letter Opener 1",
+}
+for i = 1, math.max(#want, #got) do
+  check(got[i] == want[i], "in order, line " .. i .. ": got " .. tostring(got[i]) .. ", want " .. tostring(want[i])
+    .. "\n" .. table.concat(got, "\n"))
+end
+-- one item of two qualities (Forever's own items may share a name): the better first
+local a, b = { id = 900001, name = "Gnomish Widget", quality = 2, count = 1 }, { id = 900002, name = "Gnomish Widget", quality = 3, count = 1 }
+check(BS.less(b, a) and not BS.less(a, b), "of two items with one name, the higher quality goes first")
+-- the order is a strict one: nothing goes before itself
+for _, x in ipairs(messy) do check(not BS.less(x, x), "nothing sorts before itself: " .. x.name) end
+-- a group's rank says where it goes
+check(BS.groupOf(13463).rank < BS.groupOf(13446).rank and BS.groupOf(13446).rank < BS.groupOf(12640).rank
+  and BS.groupOf(12640).rank < BS.groupOf(3300, 0).rank, "herbs, then potions, then gear, junk last")
+
+print("bank-sort: the order ok")
