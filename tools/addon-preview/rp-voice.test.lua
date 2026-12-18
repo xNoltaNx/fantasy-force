@@ -121,8 +121,8 @@ do
   end
   local mine = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
   -- (the shared situations testy has no lines for are Jovial's: a voice never has an empty one)
-  check(keys(mine) == "trick,hello,bye,thanks,brew,hop,poke,group,fight,victory,grats,death,welcome,recruit,taunt,"
-    .. "professions", "the class's first at the top, its others after Thanks, every class's (Professions) last: "
+  check(keys(mine) == "trick,hello,bye,thanks,yw,brew,hop,poke,group,fight,victory,grats,death,welcome,recruit,taunt,"
+    .. "professions", "the class's first at the top, its others after You're welcome, every class's (Professions) last: "
     .. keys(mine))
   local function sit(k) for _, s in ipairs(mine) do if s.key == k then return s end end end
   check(mine[2].label == "Hello" and mine[2].icon == R.ICONS.hello, "each with its label and picture")
@@ -145,7 +145,7 @@ do
   check(R.iconOf({ key = "x", icon = "..\\..\\Something" }) == R.ICON_DIR .. R.ICON_NONE, "never a path out of the icons")
   check(not mine[2].lines[1].mage, "a made line is plain: kind, text, anim")
   local other = V.build({ voice = "testy", race = "troll", strength = "light", class = "NOBODY" })
-  check(keys(other) == "hello,bye,thanks,group,fight,victory,grats,death,welcome,recruit,taunt,professions",
+  check(keys(other) == "hello,bye,thanks,yw,group,fight,victory,grats,death,welcome,recruit,taunt,professions",
     "another class: only the shared ones and every class's: " .. keys(other))
   check(#other[1].lines == 2 and other[1].lines[2].text == "waves.", "and no line marked for another class")
   local fresh = V.build({ voice = "testy", race = "troll", strength = "light", class = "TESTER" })
@@ -154,14 +154,14 @@ do
 end
 
 -- the mage's set: Mage first, Water, Conjure, Portal (its three cities), Teleport (its three), Intellect, Slow Fall,
--- the extras Dampen Magic and Amplify Magic (off the wheel till ticked) and Armor after Thanks
+-- the extras Dampen Magic and Amplify Magic (off the wheel till ticked) and Armor after You're welcome
 do
   local mage = V.build({ voice = "grim", race = "orc", strength = "thick", class = "MAGE" })
   local function at(key) for i, s in ipairs(mage) do if s.key == key then return i, s end end end
-  check(at("mage") == 1 and at("thanks") == 4 and at("water") == 5 and at("conjure") == 6 and at("portal") == 7
-    and at("teleport") == 8 and at("intellect") == 9 and at("slowfall") == 10 and at("dampen") == 11
-    and at("amplify") == 12 and at("armor") == 13 and at("professions") == 22 and #mage == 22,
-    "a mage's twenty-one, and Professions (every class's) last")
+  check(at("mage") == 1 and at("thanks") == 4 and at("yw") == 5 and at("water") == 6 and at("conjure") == 7 and at("portal") == 8
+    and at("teleport") == 9 and at("intellect") == 10 and at("slowfall") == 11 and at("dampen") == 12
+    and at("amplify") == 13 and at("armor") == 14 and at("professions") == 23 and #mage == 23,
+    "a mage's twenty-two, and Professions (every class's) last")
   check(select(2, at("dampen")).extra and select(2, at("amplify")).extra and not select(2, at("water")).extra,
     "Dampen and Amplify the extras")
   local _, portal = at("portal")
@@ -198,8 +198,8 @@ do
   end
   check(select(2, at("water")).action.spell == "Conjure Water", "Water casts Conjure Water")
   check(select(2, at("intellect")).action.on == "friend", "Intellect on a friend, else yourself")
-  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 12,
-    "a class with no set of its own has the shared eleven and Professions")
+  check(#V.build({ voice = "grim", race = "orc", strength = "thick", class = "NOBODY" }) == 13,
+    "a class with no set of its own has the shared twelve and Professions")
 end
 
 -- your own side (the brief, 18 Dec: "Portal and Teleport list your own faction's cities, never the other side's"): a
@@ -657,7 +657,7 @@ do
     for _, race in ipairs({ "troll", "orc", "tauren", "undead", "skyborne", "plain" }) do
       for _, strength in ipairs({ "light", "thick" }) do
         local set = V.build({ voice = voice.key, race = race, strength = strength, class = "MAGE", raceName = "Night Elf" })
-        check(#set == 22, voice.name .. " has every situation for a " .. race .. " mage, its two extras and Professions "
+        check(#set == 23, voice.name .. " has every situation for a " .. race .. " mage, its two extras and Professions "
           .. "too: " .. #set)
         for _, sit in ipairs(set) do
           local all, named = {}, 0

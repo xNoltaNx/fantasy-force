@@ -79,13 +79,13 @@ do
   -- on the wheel as it comes (the extras, Dampen and Amplify Magic, off till ticked: their lines are checked below too;
   -- Professions, every class's, one more)
   local onWheel = R.onWheel(set, nil)
-  check(#onWheel >= 12 and #onWheel <= 20, "12 to 20 troll situations, not " .. #onWheel)
+  check(#onWheel >= 12 and #onWheel <= 21, "12 to 21 troll situations, not " .. #onWheel)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
     keys[s.key] = true
     check(not R.RESERVED[s.key] and s.key:match("^%l+$"), "a plain one-word command: " .. s.key)
-    check(s.label:match("^[%a ]+$"), "a label in plain words: " .. s.label)
+    check(s.label:match("^[%a ']+$"), "a label in plain words: " .. s.label)
     -- a ring's own (its spells speak too) at least 6, as the class lines' spec gives every class's rings
     check(#s.lines >= (s.flyout and 6 or 8), s.label .. " has about 10 lines, not " .. #s.lines)
     local kinds, texts = {}, {}
@@ -158,7 +158,7 @@ do
   local ok, why = R.setIcon(db, W, "fishing", "Interface\\Icons\\Nope_Not_Real")
   check(not ok and why, "only the picker's choices: " .. tostring(why))
   check(R.setIcon(db, W, "water", drum), "a built-in situation's picture can change too")
-  check(R.iconOf(R.builtin(W)[5]) == "Interface\\Icons\\INV_Drink_18", "the built-in set is untouched")
+  check(R.iconOf(R.find(R.builtin(W), "water")) == "Interface\\Icons\\INV_Drink_18", "the built-in set is untouched")
   R.restore(db, W)
   check(R.iconOf(R.find(R.situations(db, W), "water")) == "Interface\\Icons\\INV_Drink_18", "restore puts the built-in pictures back")
 end
@@ -169,8 +169,8 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 12,
-    "every race has lines: the shared eleven and Professions for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 13,
+    "every race has lines: the shared twelve and Professions for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --
