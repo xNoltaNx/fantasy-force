@@ -31,6 +31,11 @@ ns.rpWizard = Wz
 
 local MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
 
+-- Its sounds (RpSound.lua's cues): the welcome's flourish, Find my voice, a card picked, the voice so far, the result,
+-- Keep and Try again; the RP button's own open and close for the wizard opening on a question and closing without Keep.
+-- Nothing under the mouse: the game's own buttons say nothing on hover either.
+local function sound(cue) if ns.rpSound then ns.rpSound.play(cue) end end
+
 -- The game's own textures the wizard is made of.
 local GAME = {
   white = "Interface\\Buttons\\WHITE8X8",
@@ -250,14 +255,19 @@ local function place(f)
   if f.flash then f.flash:SetAlpha(f.flashV * (f.flashMax or 1)) end
 end
 
--- One frame of everything moving; true while anything still is.
+-- One frame of everything moving; true while anything still is. A thing starts the moment its delay runs out (the
+-- frame's time past it counts), and lands on the frame its time is up: the welcome's sound is laid on those times.
 local function advance(f, dt)
   local moving = false
   if f.delay > 0 then
     f.delay = f.delay - dt
+    if f.delay <= 1e-9 then -- (a hair over, after many frames' sums: due now)
+      f.p, f.delay = min(1, max(0, -f.delay) / (f.easeT or Wz.EASE_T)), 0
+    end
     moving = true
   elseif f.p < 1 then
-    f.p = min(1, f.p + dt / (f.easeT or Wz.EASE_T))
+    f.p = f.p + dt / (f.easeT or Wz.EASE_T)
+    if f.p > 1 - 1e-9 then f.p = 1 end
     moving = true
   end
   if f.lift ~= f.liftTo then f.lift = toward(f.lift, f.liftTo, dt / Wz.LIFT_T) moving = true end
@@ -289,6 +299,14 @@ function Wz.step(dt)
   local view, busy = Wz.view, false
   for _, f in ipairs(view and view.moving or {}) do
     if f:IsShown() and advance(f, dt) then busy = true end
+  end
+  -- a thing's sound (f.cue: the voice so far, the result) on the frame it first draws
+  for _, f in ipairs(view and view.moving or {}) do
+    if f.cue and f.p > 0 and f:IsShown() then
+      local cue = f.cue
+      f.cue = nil
+      sound(cue)
+    end
   end
   local t = view and view.result and view.result.toggle
   if t and t.p ~= t.target then
@@ -631,7 +649,7 @@ local WEL = {
   fire = { u = 0.491, v = 0.714 },             -- its campfire, where the embers rise from
   faces = { y = -334, size = 44, step = 96 },  -- the voices' row: its middle's height, a slot's picture, apart
   crest = 54, embers = 12, motes = 6,
-  sceneT = 1.2, driftT = 3.4, embersAt = 0.5, crestAt = 0.7, nameAt = 0.8, facesAt = 1.0, faceSpread = 0.11,
+  sceneT = 1.2, driftT = 3.4, embersAt = 0.5, crestAt = 0.7, crestT = 0.5, nameAt = 0.8, facesAt = 1.0, faceSpread = 0.11,
   flipT = 0.34, linesAt = 1.85, goAt = 2.1, laterAt = 2.25, breathT = 2.6,
 }
 Wz.WELCOME = WEL
@@ -764,7 +782,7 @@ local function buildWelcome(view)
   local c = newFrame("Frame", nil, page)
   c:SetSize(WEL.crest, WEL.crest)
   try(c.SetFrameLevel, c, lvl + 4)
-  c.liftBy, c.rise, c.easeT = 0, 0, 0.5
+  c.liftBy, c.rise, c.easeT = 0, 0, WEL.crestT
   c.flash = tex(c, "BACKGROUND", GAME.flare)
   try(c.flash.SetBlendMode, c.flash, "ADD")
   c.flash:SetSize(WEL.crest * 2.8, WEL.crest * 2.8)
@@ -863,7 +881,7 @@ function Wz.stepWelcome(dt)
       b.icon:SetSize(F.size * k, F.size)
       b.slot:SetSize(F.size * 64 / 36 * k, F.size * 64 / 36)
     end
-    if b.p >= 1 and not b.landed then b.landed, b.flashV = true, 1 end
+    if b.p >= 1 and not b.landed then b.landed, b.flashV = true, 1 place(b) end -- its glint on its landing frame
   end
   local c = w.crest
   local k = c.p >= 1 and 1 or (0.45 + 0.55 * outBack(c.p))
@@ -872,7 +890,7 @@ function Wz.stepWelcome(dt)
     c.ring:SetSize(WEL.crest * k, WEL.crest * k)
     c.face:SetSize(WEL.crest * 0.72 * k, WEL.crest * 0.72 * k)
   end
-  if c.p >= 1 and not c.landed then c.landed, c.flashV = true, 1 end
+  if c.p >= 1 and not c.landed then c.landed, c.flashV = true, 1 place(c) end
   -- the red button's glow breathes
   if t > WEL.goAt then w.go.halo:SetAlpha(0.3 + 0.7 * (0.5 - 0.5 * cos(2 * pi * (t - WEL.goAt) / WEL.breathT))) end
 end
@@ -1137,6 +1155,7 @@ function Wz.go(screen)
   local view, r = Wz.view, Wz.result
   local q = type(screen) == "number" and Wz.QUESTIONS[screen]
   local welcome, result = screen == "welcome", screen == "result"
+  for _, f in ipairs(view.moving) do f.cue = nil end -- (a sound waiting to be drawn, for the screen before)
   showAll(view.cards, q and true or false)
   showAll(view.progress, q and true or false)
   local res = { r.frame, r.side, r.toggleRow, r.keep, r.again }
@@ -1151,6 +1170,7 @@ function Wz.go(screen)
     so.line:SetText(Wz.soFar.text)
     so:Show()
     restart({ so })
+    so.cue = "soFar" -- a quill's stroke, when it first draws (Wz.step)
   else
     so:Hide()
   end
@@ -1179,6 +1199,7 @@ function Wz.go(screen)
     restart(r.voices)
     Wz.drawResult()
     r.toggle.set(rp.who().strength, true)
+    r.frame.cue = "result" -- the reward, when the portrait first draws (Wz.step)
   end
   Wz.wake()
 end
@@ -1233,6 +1254,7 @@ function Wz.answer(i)
     if k == i then c.flashV, c.liftTo, c.picked = 1, 1, true else c.outTo = 1 end
     c.bubble.outTo, c.bubble.liftTo = 1, 0
   end
+  sound("pick")
   Wz.view.soFar.outTo = 1
   local to = q + 1
   if q >= #Wz.QUESTIONS then
@@ -1251,34 +1273,41 @@ function Wz.show(voice)
   if not V.voice(voice) then return end
   Wz.voice = voice
   Wz.drawResult()
+  sound("pick")
   Wz.wake()
 end
 
 -- Try again: a new run, from the first question.
 function Wz.again()
   Wz.answers, Wz.soFar, Wz.used = {}, nil, {}
+  sound("again")
   Wz.go(1)
 end
 
--- Keep: the voice saved for this character; the wizard closes (and the wheel opens when the icon brought it up).
+-- Keep: the voice saved for this character; the wizard closes (and the wheel opens when the icon brought it up, with
+-- its own open sound over Keep's).
 function Wz.keep()
   local thenDo = Wz.thenDo
   Wz.kept, Wz.thenDo = true, nil
   rp.setVoice(Wz.voice)
+  sound("keep")
   Wz.frame:Hide()
   if thenDo then pcall(thenDo) end
 end
 
--- The window closed, kept or not: nothing left moving.
+-- The window closed, kept or not: nothing left moving. Closed without Keep (its X, Escape, Later): the RP button's
+-- close (not when it's only hidden with the whole UI: then the window itself is still shown).
 function Wz.closed()
   Wz.thenDo, Wz.pending, Wz.awake = nil, nil, false
   if Wz.frame then Wz.frame:SetScript("OnUpdate", nil) end
+  if Wz.frame and not Wz.kept and not Wz.frame:IsShown() then sound("close") end
 end
 
 -- The welcome's red button: the welcome fades, then the first question eases in.
 function Wz.begin()
   if Wz.pending or Wz.screen ~= "welcome" then return end
   for _, f in ipairs(Wz.view.welcome.all) do f.outTo = 1 end
+  sound("begin")
   hideTooltip()
   Wz.pending = { t = Wz.FADE_T + 0.05, to = 1 }
   Wz.wake()
@@ -1299,6 +1328,7 @@ function Wz.open(thenDo, welcome)
   Wz.answers, Wz.voice, Wz.soFar, Wz.used, Wz.pools = {}, nil, nil, {}, {}
   f:Show()
   Wz.go(welcome and "welcome" or 1)
+  sound(welcome and "welcome" or "open") -- on the frame its first picture draws
   return nil
 end
 

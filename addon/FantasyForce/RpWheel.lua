@@ -175,24 +175,10 @@ wheel.ICON_TEX, wheel.RING_TEX, wheel.DISC_TEX = MEDIA .. "Icon", MEDIA .. "RpRi
 
 -- The RP button's own sound (the Director's pick, 17 Dec: parchment and gold; tools/make-rp-sound.mjs): an open as the
 -- situations fan out, a close as they fold back, each from a bag of takes so a button pressed often doesn't tire. Never
--- the same take twice running; the fifth open is the rare one, about one press in four.
-wheel.OPEN_TAKES, wheel.CLOSE_TAKES, wheel.RARE_OPEN = 4, 4, 0.25
-local lastOpen, lastClose
-local function pickTake(n, last)
-  if not last or last > n then return math.random(n) end
-  local t = math.random(n - 1)
-  return t >= last and t + 1 or t
-end
-function wheel.openSound()
-  local t = (lastOpen ~= 5 and math.random() < wheel.RARE_OPEN) and 5 or pickTake(wheel.OPEN_TAKES, lastOpen)
-  lastOpen = t
-  try(PlaySoundFile, MEDIA .. "RpOpen" .. t .. ".ogg", "SFX")
-end
-function wheel.closeSound()
-  local t = pickTake(wheel.CLOSE_TAKES, lastClose)
-  lastClose = t
-  try(PlaySoundFile, MEDIA .. "RpClose" .. t .. ".ogg", "SFX")
-end
+-- the same take twice running; the fifth open is the rare one, about one press in four. The bags are RpSound.lua's,
+-- shared with the voice wizard (which opens and closes with them too).
+function wheel.openSound() if ns.rpSound then ns.rpSound.play("open") end end
+function wheel.closeSound() if ns.rpSound then ns.rpSound.play("close") end end
 -- The picture under the ring, as a fraction of the button: a game icon's square corners stay under the ring's opaque
 -- band (tools/make-rp-wheel-art.mjs); the Fantasy Force icon is round already. CROP trims a game icon's own border.
 wheel.ICON_FRAC, wheel.LOGO_FRAC, wheel.CROP = 0.68, 0.7, 0.07

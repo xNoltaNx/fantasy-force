@@ -21,6 +21,7 @@ FavorsFx.lua
 Favors.lua
 AccentChat.lua
 RpChat.lua
+RpSound.lua
 RpWheel.lua
 RpWizard.lua
 RpActions.lua

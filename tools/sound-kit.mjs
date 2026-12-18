@@ -1,6 +1,6 @@
-// What the sound scripts share (make-goat-sound.mjs, make-toxic-sound.mjs): reading and writing audio through ffmpeg,
-// notes, filters, a reverb, a limiter, a struck note, and the finish every sound gets. Mono, 44.1 kHz; nothing is
-// played.
+// What the sound scripts share (make-goat-sound.mjs, make-toxic-sound.mjs, make-rp-sound.mjs): reading and writing
+// audio through ffmpeg, notes, filters, a reverb, a limiter, a struck note, shaping and levelling recordings, and the
+// finish every sound gets. Mono, 44.1 kHz; nothing is played.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -128,6 +128,49 @@ export function add(bus, sig, at, gain = 1) {
   const o = Math.round(at * R);
   for (let i = 0; i < sig.length; i++) { const j = o + i; if (j >= 0 && j < bus.length) bus[j] += sig[i] * gain; }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Shaping and levelling recordings (make-rp-sound.mjs's designed sounds)
+
+export const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, u)));
+export const st = (semitones) => 2 ** (semitones / 12);
+export const dB = (d) => 10 ** (d / 20);
+// K-weighted loudness of the loudest 200 ms (short sounds padded so there's a 200 ms to measure)
+export function lu(x) {
+  const y = new Float32Array(Math.max(x.length, Math.round(0.25 * R)));
+  y.set(x);
+  const k = biquad(biquad(y, 'highshelf', 1682, 0.707, 4), 'highpass', 38, 0.5);
+  return -0.691 + 20 * Math.log10(peakRms(k, 0.2));
+}
+// a layer at `rel` dB (its loudest 200 ms, K-weighted) before the take is levelled as a whole
+export const level = (x, rel) => { const g = dB(rel - lu(x)); return x.map((v) => v * g); };
+// played at a rate (2 is an octave up and twice as fast), or a rate that changes with the output's time in seconds
+export function vari(x, rate) {
+  const f = typeof rate === 'number' ? () => rate : rate, y = [];
+  for (let p = 0; p < x.length - 1;) {
+    const j = Math.floor(p), fr = p - j;
+    y.push(x[j] * (1 - fr) + x[j + 1] * fr);
+    p += f(y.length / R);
+  }
+  return Float32Array.from(y);
+}
+// in over `a` seconds, held till `h`, out by `e` (raised cosines), and cut there
+export function shape(x, a, h, e) {
+  const n = Math.min(x.length, Math.round(e * R)), y = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / R;
+    y[i] = x[i] * (a > 0 ? ease(t / a) : 1) * (t < h ? 1 : ease((e - t) / (e - h)));
+  }
+  return y;
+}
+export const reversed = (x) => Float32Array.from(x).reverse();
+// peaks rounded off: nothing much more than `crest` dB over its loudest 50 ms (a paper's crack, without the sparkle)
+export function soften(x, crest) {
+  const c = peakRms(x, 0.05) * dB(crest);
+  return x.map((v) => c * Math.tanh(v / c));
+}
+export const hp = (x, f, q = 0.707) => biquad(x, 'highpass', f, q);
+export const lp = (x, f, q = 0.707) => biquad(x, 'lowpass', f, q);
 
 // a struck note: each partial rises over `attack` (a raised cosine, so no click) and falls away exponentially
 export function strike(bus, at, f, partials, gain, attack = 0.005) {

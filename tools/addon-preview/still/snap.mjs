@@ -180,8 +180,15 @@ export function snapScenes(root, names, widths, out) {
       lua.lua_pop(L, 1);
       return v;
     };
+    const lines = (k) => {
+      lua.lua_getglobal(L, to_luastring(k));
+      const v = lua.lua_type(L, -1) === lua.LUA_TSTRING ? lua.lua_tojsstring(L, -1) : '';
+      lua.lua_pop(L, 1);
+      return v ? v.split('\n') : null;
+    };
     // one picture: the scene's own globals say whether to draw the tooltip (SCENE_TIP) and the mouse pointer
-    // (SCENE_CURSOR_X, SCENE_CURSOR_Y, in the game's units from the bottom left)
+    // (SCENE_CURSOR_X, SCENE_CURSOR_Y, in the game's units from the bottom left); a clip's frame also keeps the sounds
+    // that started on it (SCENE_SOUNDS) and what first drew on it (SCENE_EVENTS), each a line, for laying its audio
     const shot = (label) => {
       const snap = call('snapshot') || { nodes: [] };
       if (at) snap.crop = global('SCENE_CROP');
@@ -189,6 +196,9 @@ export function snapScenes(root, names, widths, out) {
       if (global('SCENE_TIP')) snap.showTooltip = true;
       const cx = global('SCENE_CURSOR_X');
       if (cx != null) snap.cursor = { x: cx, y: SCREEN_H - global('SCENE_CURSOR_Y') };
+      const sounds = lines('SCENE_SOUNDS'), events = lines('SCENE_EVENTS');
+      if (sounds) snap.sounds = sounds;
+      if (events) snap.events = events;
       if (out) writeFileSync(join(out, `${label}.json`), JSON.stringify(snap));
       return { name: label, snap };
     };

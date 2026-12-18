@@ -1,6 +1,7 @@
-// The RP button's sound: four directions to choose from, each an open (the situations fanning out of the icon) and its
-// close (folding back in), as OGG Vorbis (mono, 44.1 kHz) the way make-goat-sound.mjs and make-toxic-sound.mjs write
-// theirs. Nothing is played: ffmpeg and this script render offline.
+// RP lines' sounds: the RP button's (four directions to choose from, each an open, the situations fanning out of the
+// icon, and its close, folding back in) and the voice wizard's (its welcome, a card picked, the voice so far, the result,
+// Keep, Try again and Find my voice, below the button's), as OGG Vorbis (mono, 44.1 kHz) the way make-goat-sound.mjs and
+// make-toxic-sound.mjs write theirs. Nothing is played: ffmpeg and this script render offline.
 //
 // All recordings, nothing synthesized (sources.json says where each file came from; src/ holds the copies):
 //   A, war banner: a war drum (Native Instruments' Maschine and Cavern Floor libraries), a canvas or leather flip for the
@@ -21,9 +22,18 @@
 // Repeats: it's pressed often, so each direction has a bag: four opens with a small pitch and level spread, a rare fifth
 // (the addon plays it about one press in four), and four closes.
 //
+// The voice wizard (17 Dec, the Director: "nice polished audio for the starting profile wizard"): the button's pick B
+// grown for bigger moments, all in G like its bell. The welcome's book opens on its painting and a harp (Native
+// Instruments' orchestral harp, a string a note) answers each choice; the gold bell rings on what matters; a card picked
+// is laid down with a harp's two notes; a quill writes the voice so far; Keep shuts the book on its clasp. The welcome
+// lands on its animation's beats, read from RpWizard.lua's WEL (welcomeBeats, below). More recordings: Sonniss (a book,
+// pages, a quill, a clasp), Native Instruments (the harp, a timpani, a tam-tam, a choir, chimes) and Kenney (CC0: cards,
+// a book shut, a latch).
+//
 // Every run names its work folder, outside this repo: --work <dir>, holding sources.json, src/ (the recordings), game/
-// (the game's menu sounds, Blizzard's, never shipped) and out/ (the takes and previews). The 17 Dec work folder is
-// E:/Proofer/Scratch/wow-mage-macros/2026-12-17-rp-button-sfx.
+// (the game's menu sounds, Blizzard's, never shipped) and out/ (the takes and previews). The 17 Dec work folders are
+// E:/Proofer/Scratch/wow-mage-macros/2026-12-17-rp-button-sfx (the button) and 2026-12-17-wizard-audio (the wizard; its
+// sources.json holds the button's recordings too).
 //   node make-rp-sound.mjs --gather --work <dir>   copies each source in sources.json into src/
 //   node make-rp-sound.mjs --measure --work <dir>  the game's menu sounds' levels as heard (from game/)
 //   node make-rp-sound.mjs --work <dir>            every direction's takes into out/<letter>-<name>/, previews into
@@ -31,11 +41,19 @@
 //   node make-rp-sound.mjs --pick <a|b|c|d> --media <Media dir> --work <dir>
 //                                                  the pick's takes as the addon's files: RpOpen1-5.ogg (5 the rare one)
 //                                                  and RpClose1-4.ogg, byte for byte the same as its out/ takes
+//   node make-rp-sound.mjs --wizard --work <dir>   every wizard cue's takes into out/wizard/, and each result direction
+//                                                  as out/wizard/result-<letter>.ogg
+//   node make-rp-sound.mjs --wizard --media <Media dir> --work <dir> [--result <a|b|c>]
+//                                                  the wizard's files: RpWiz<Cue>.ogg, a bag's takes numbered (the pick's
+//                                                  5 the rare one), the result the direction named (a unless said)
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { R, RAW, add, biquad, encodeAsIs, ffmpeg, loudness, mulberry, peakRms, readF32, reverb, writeF32 } from './sound-kit.mjs';
+import {
+  R, RAW, add, dB, ease, encodeAsIs, ffmpeg, hp, hz, level, loudness, lp, lu, mulberry, readF32, reverb, reversed,
+  shape, soften, st, vari, writeF32,
+} from './sound-kit.mjs';
 
 // The work folder is never in this repo: the Sonniss and Native Instruments licences forbid passing the recordings on, and
 // the repo's own src/ is the guild site.
@@ -58,49 +76,10 @@ const OPEN_LEVEL = -29.5, CLOSE_LEVEL = OPEN_LEVEL - 3;
 const OPEN_LEN = 0.6, CLOSE_LEN = 0.3;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Small tools
+// Small tools (the shaping and levelling are sound-kit.mjs's)
 
-const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, u)));
-const st = (semitones) => 2 ** (semitones / 12);
-const dB = (d) => 10 ** (d / 20);
-// K-weighted loudness of the loudest 200 ms (short sounds padded so there's a 200 ms to measure)
-function lu(x) {
-  const y = new Float32Array(Math.max(x.length, Math.round(0.25 * R)));
-  y.set(x);
-  const k = biquad(biquad(y, 'highshelf', 1682, 0.707, 4), 'highpass', 38, 0.5);
-  return -0.691 + 20 * Math.log10(peakRms(k, 0.2));
-}
-// a layer at `rel` dB (its loudest 200 ms, K-weighted) before the take is levelled as a whole
-const level = (x, rel) => { const g = dB(rel - lu(x)); return x.map((v) => v * g); };
-// played at a rate (2 is an octave up and twice as fast), or a rate that changes with the output's time in seconds
-function vari(x, rate) {
-  const f = typeof rate === 'number' ? () => rate : rate, y = [];
-  for (let p = 0; p < x.length - 1;) {
-    const j = Math.floor(p), fr = p - j;
-    y.push(x[j] * (1 - fr) + x[j + 1] * fr);
-    p += f(y.length / R);
-  }
-  return Float32Array.from(y);
-}
-// in over `a` seconds, held till `h`, out by `e` (raised cosines), and cut there
-function shape(x, a, h, e) {
-  const n = Math.min(x.length, Math.round(e * R)), y = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const t = i / R;
-    y[i] = x[i] * (a > 0 ? ease(t / a) : 1) * (t < h ? 1 : ease((e - t) / (e - h)));
-  }
-  return y;
-}
-const reversed = (x) => Float32Array.from(x).reverse();
 // the glasses' shifts to F#5 (740 Hz) and F#4 (370 Hz), from their measured 842 and 381 Hz
 const TALL_TO_FS5 = 12 * Math.log2(739.99 / 842), WINE_TO_FS4 = 12 * Math.log2(369.99 / 381);
-// peaks rounded off: nothing much more than `crest` dB over its loudest 50 ms (a paper's crack, without the sparkle)
-function soften(x, crest) {
-  const c = peakRms(x, 0.05) * dB(crest);
-  return x.map((v) => c * Math.tanh(v / c));
-}
-const hp = (x, f, q = 0.707) => biquad(x, 'highpass', f, q);
-const lp = (x, f, q = 0.707) => biquad(x, 'lowpass', f, q);
 
 // a source, mono at 44.1 kHz: `len` seconds from `from`
 let tmp;
@@ -246,6 +225,239 @@ const DIRECTIONS = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
+// The voice wizard. Notes are named as they sound (MIDI 60 is C4). Everything is in G, the button's bell's key.
+
+const NOTE = (name) => Math.round(69 + 12 * Math.log2(hz(name) / 440));
+// the orchestral harp's strings (Native Instruments' Marble Rims, its middle velocity): [file, the note it sounds]. The
+// files are named an octave under what they sound (Harp V2 G4 rings at 784 Hz, G5), and are in tune (measured +1 to +5
+// cents).
+const HARP = [['harp-g2.wav', 55], ['harp-d3.wav', 62], ['harp-g3.wav', 67], ['harp-b3.wav', 71], ['harp-d4.wav', 74],
+  ['harp-e4.wav', 76], ['harp-g4.wav', 79], ['harp-a4.wav', 81], ['harp-b4.wav', 83], ['harp-d5.wav', 86],
+  ['harp-e5.wav', 88], ['harp-g5.wav', 91], ['harp-a5.wav', 93], ['harp-b5.wav', 95]];
+// a harp string plucked: `note` from its nearest string, `len` seconds (let ring, then faded), `j` semitones off
+function harp(note, len = 1.2, j = 0) {
+  const m = NOTE(note);
+  const [file, at] = HARP.reduce((b, h) => (Math.abs(h[1] - m) < Math.abs(b[1] - m) ? h : b));
+  return shape(vari(read(file, 0, len * 1.3 + 0.1), st(m - at + j)), 0.002, len * 0.45, len);
+}
+// the celesta: Celesta C5 sounds C6 and Celesta C6 sounds C7, both 11 to 13 cents sharp (measured 1053 and 2109 Hz)
+const CELESTA = [['celesta-c5.wav', 84.11], ['celesta-c6.wav', 96.13]];
+function celesta(note, len = 0.4, j = 0) {
+  const m = NOTE(note), [file, at] = m < 90 ? CELESTA[0] : CELESTA[1];
+  return shape(vari(read(file, 0, len + 0.3), st(m - at + j)), 0, len * 0.3, len);
+}
+// the button's gold bell (pick B): a celesta note with the brass finger cymbal's colour under it, the top under 4.5 kHz.
+// The cymbal rings at F#7 (measured 2956 Hz); here it's raised a semitone onto G so the wizard's chords stay in G.
+function bell(bus, at, note, rel, j = 0, len = 0.4) {
+  const m = NOTE(note);
+  add(bus, level(celesta(note, len, j), rel), at);
+  const zill = shape(vari(read('finger-cymbal.wav', 0, len + 0.3), st(m - 90 + j)), 0, len * 0.2, len - 0.02);
+  add(bus, level(lp(lp(zill, 4500, 0.54), 4500, 1.31), rel - 4), at);
+}
+// the timpani on G (its G1 sample rings at 96.2 Hz, 32 cents under G2): its weight kept from 40 Hz
+const timpani = (file, len) => hp(shape(vari(read(file, 0, len + 0.1), st(0.32)), 0.002, len * 0.35, len), 40);
+// the harp's own glissando (CB Sound Design): its first 0.35 s rise through F# major, a semitone up to G (0.33 s)
+const glissUp = () => lp(hp(shape(vari(read('harp-glissando.wav', 0.03, 0.5), st(1)), 0.004, 0.3, 0.4), 150), 6000);
+const GLISS_TOP = 0.33;
+
+// The welcome's beats, in seconds from its open: where its animation lands (RpWizard.lua's WEL and its seven voices,
+// read here so the two can't drift): the crest's arrival (crestAt + crestT), each voice landing in its slot (facesAt,
+// one each faceSpread, each flipping in over flipT), and the red button coming in (goAt). rp-welcome.test.lua checks the
+// welcome draws each on these times.
+function welcomeBeats() {
+  const addon = join(here, 'addon', 'FantasyForce');
+  const wel = /\nlocal WEL = \{([\s\S]*?)\n\}/.exec(readFileSync(join(addon, 'RpWizard.lua'), 'utf8'));
+  if (!wel) throw new Error('RpWizard.lua has no WEL table');
+  const num = (k) => {
+    const m = new RegExp(`\\b${k} = ([\\d.]+)`).exec(wel[1]);
+    if (!m) throw new Error(`RpWizard.lua's WEL has no ${k}`);
+    return Number(m[1]);
+  };
+  const voices = /\nV\.VOICES = \{([\s\S]*?)\n\}/.exec(readFileSync(join(addon, 'RpVoices.lua'), 'utf8'))[1].match(/\{ key = /g).length;
+  const faces = Array.from({ length: voices }, (_, i) => num('facesAt') + i * num('faceSpread') + num('flipT'));
+  return { crest: num('crestAt') + num('crestT'), faces, go: num('goAt') };
+}
+
+// The wizard's cues. Each: file (RpWiz<Cue>, a bag's takes numbered), takes (a bag's; rare: one more, the rare one),
+// spread (a bag take's pitch, either side, in semitones), level (its loudest 200 ms as heard, K-weighted: the button's
+// open is -29.5), len, room, top (the low-pass it ends under), and make(take, j) the bus.
+// Levels: the welcome and the result carry the weight (the welcome 3.5 dB over the button's open, the result 5.5;
+// still 10 dB under the game's own level-up, heard at -13.8); Find my voice as the open; a pick 2 dB under it; Keep
+// between; the voice so far barely there.
+const RESULT_LEN = 3.2;
+const WIZARD = {
+  // The welcome: the book opens on its painting; a choir's breath and the harp sweep up into the crest's arrival (the
+  // gold bell, an octave fuller, over the harp's low G); a harp string glints for each voice landing in its slot, up G's
+  // pentatonic; the chord settles as the red button comes, and rings out.
+  welcome: {
+    file: 'RpWizWelcome', level: -26, len: 4.0, room: 0.24, top: 7000,
+    make() {
+      const bus = new Float32Array(Math.round(this.len * R)), B = welcomeBeats();
+      add(bus, level(lp(hp(shape(read('book-open.wav', 0.25, 0.8), 0.004, 0.45, 0.75), 60), 5000), -1), 0);
+      add(bus, level(soften(lp(hp(shape(read('parchment-flip.wav', 0.08, 0.5), 0.004, 0.22, 0.45), 250), 5500), 9), -3), 0.05);
+      // the choir: a reversed note's swell, from where it sings G (its 2 to 3.5 s; 8 cents flat), cut on the crest
+      const swell = B.crest - 0.15;
+      const choir = shape(vari(read('revchoir-hexen.wav', 3.45 - swell, swell + 0.05), st(0.08)), swell * 0.6, swell - 0.04, swell);
+      add(bus, level(lp(hp(choir, 120), 3500), -9), 0.15);
+      add(bus, level(glissUp(), -6), B.crest - GLISS_TOP);
+      // (the crest's ring kept short and the glints over it, so each voice's string is heard)
+      bell(bus, B.crest, 'G6', 0, 0, 0.7);
+      bell(bus, B.crest, 'G5', -4, 0, 0.7);
+      add(bus, level(harp('G3', 1.6), -5), B.crest);
+      add(bus, level(harp('D4', 1.6), -8), B.crest + 0.015);
+      const up = ['B4', 'D5', 'E5', 'G5', 'A5', 'B5', 'D6', 'E6', 'G6'];
+      B.faces.forEach((at, i) => add(bus, level(harp(up[i % up.length], 1.0), -4 + 0.3 * i), at));
+      ['G3', 'D4', 'B4', 'G5'].forEach((n, i) => add(bus, level(harp(n, 1.8), -5 - i), B.go + 0.03 * i));
+      bell(bus, B.go + 0.1, 'G6', -8, 0, 1.4);
+      add(bus, level(lp(shape(read('chimes-awakearise.wav', 0, 1.6), 0.005, 0.8, 1.5), 7000), -16), B.go + 0.05);
+      return bus;
+    },
+  },
+  // Find my voice: the welcome's page turned (the button's paper, unhurried) and the harp picking up into the first
+  // question, G then D.
+  begin: {
+    file: 'RpWizBegin', level: -29.5, len: 1.0, room: 0.2, top: 6500,
+    make() {
+      const bus = new Float32Array(Math.round(this.len * R));
+      add(bus, level(soften(lp(hp(shape(read('page-turn.wav', 0.11, 0.6), 0.004, 0.3, 0.55), 220), 5500), 9), 0), 0);
+      add(bus, level(harp('G4', 0.9), -4), 0.02);
+      add(bus, level(harp('D5', 0.9), -3), 0.12);
+      return bus;
+    },
+  },
+  // A card picked: laid down (Kenney's cards, CC0) with two harp strings, a different pair each take; the rare one rings
+  // the gold bell too, the pick's flare.
+  pick: {
+    file: 'RpWizPick', takes: 4, rare: true, spread: 0.1, level: -31.5, len: 0.8, room: 0.16, top: 6500,
+    make(take, j) {
+      const bus = new Float32Array(Math.round(this.len * R));
+      const [card, from] = [['card-place-1.ogg', 0.12], ['card-place-2.ogg', 0.11], ['card-place-4.ogg', 0.22],
+        ['card-place-3.ogg', 0.35], ['card-place-1.ogg', 0.12]][take - 1];
+      add(bus, level(lp(hp(shape(read(card, from, 0.3), 0.003, 0.1, 0.26), 180), 6000), 0), 0);
+      const [lo, hi] = [['G4', 'D5'], ['B4', 'G5'], ['D5', 'A5'], ['E5', 'B5'], ['G4', 'D5']][take - 1];
+      add(bus, level(harp(lo, 0.75, j), -3), 0.015);
+      add(bus, level(harp(hi, 0.75, j), -6), 0.04);
+      if (take === 5) bell(bus, 0.05, 'G6', -7, j, 0.5);
+      return bus;
+    },
+  },
+  // The voice so far, along a question's foot: a quill's two short strokes, as if it were written.
+  soFar: {
+    // (-37 was lost under the Barrens' day music at its loudest, 2-6 kHz -0.5 dB over it: 2 dB up)
+    file: 'RpWizSoFar', takes: 3, spread: 0.35, level: -35, len: 0.5, room: 0.12, top: 5000,
+    make(take, j) {
+      const bus = new Float32Array(Math.round(this.len * R));
+      [[0.05, 0.42], [0.25, 0.68], [0.56, 0.78]][take - 1].forEach((from, i) => {
+        const stroke = soften(lp(hp(shape(vari(read('quill.wav', from, 0.2), st(j)), 0.008, 0.1, 0.16), 500), 4500), 6);
+        add(bus, level(stroke, -3 * i), 0.13 * i);
+      });
+      return bus;
+    },
+  },
+  // Try again: the pages riffled back, and the harp falling home, D to G.
+  again: {
+    file: 'RpWizAgain', level: -32, len: 0.9, room: 0.18, top: 6000,
+    make() {
+      const bus = new Float32Array(Math.round(this.len * R));
+      add(bus, level(lp(hp(shape(read('book-riffle.wav', 0.2, 0.5), 0.01, 0.3, 0.45), 200), 5000), 0), 0);
+      add(bus, level(harp('D5', 0.8), -4), 0.02);
+      add(bus, level(harp('G4', 0.8), -3), 0.12);
+      return bus;
+    },
+  },
+  // Keep: the book shut on its clasp (Kenney's book and latch, CC0), a soft timpani, the harp's low G and the bell an
+  // octave under the button's: when Keep opens the wheel, the button's own open (its bell on G6) rings over it.
+  keep: {
+    file: 'RpWizKeep', level: -28, len: 1.5, room: 0.2, top: 5500,
+    make() {
+      const bus = new Float32Array(Math.round(this.len * R));
+      add(bus, level(lp(hp(shape(read('book-close-kenney.ogg', 0.05, 0.2), 0.002, 0.08, 0.18), 60), 4000), 0), 0);
+      add(bus, level(lp(shape(read('metal-latch.ogg', 0, 0.2), 0.001, 0.08, 0.18), 5000), -2), 0.035);
+      add(bus, level(timpani('timpani-g1.wav', 1.4), -7), 0);
+      add(bus, level(harp('G3', 1.4), -4), 0.01);
+      add(bus, level(harp('D4', 1.4), -8), 0.025);
+      bell(bus, 0.03, 'G5', -5, 0, 0.8);
+      return bus;
+    },
+  },
+};
+// The result, the reward: three directions, each hitting as the portrait starts to show and blooming as it lands
+// (GLISS_TOP, 0.33 s: it's eased 97% of the way by then).
+const RESULTS = {
+  // A, gold: a soft timpani G and the harp swept up with the portrait; the gold bell rings the voice out over the harp's
+  // chord, a few chimes in its light. The welcome's colours, fuller.
+  a: {
+    name: 'gold',
+    make() {
+      const bus = new Float32Array(Math.round(RESULT_LEN * R)), at = GLISS_TOP;
+      add(bus, level(timpani('timpani-g1.wav', 2.5), -5), 0);
+      add(bus, level(glissUp(), -4), 0);
+      bell(bus, at, 'G6', 0, 0, 1.6);
+      bell(bus, at, 'G5', -3, 0, 1.6);
+      bell(bus, at + 0.11, 'B6', -9, 0, 1.2);
+      ['G3', 'D4', 'G4', 'B4', 'D5'].forEach((n, i) => add(bus, level(harp(n, 2.6), -3 - i), at + 0.022 * i));
+      add(bus, level(lp(shape(read('chimes-awakearise.wav', 0, 2.0), 0.005, 1.0, 1.9), 7500), -13), at);
+      return bus;
+    },
+  },
+  // B, Horde gong: a tam-tam and a hard timpani on G with the harp's lowest strings as the portrait comes; the bell,
+  // an octave lower, rings over the harp's chord.
+  b: {
+    name: 'gong',
+    make() {
+      const bus = new Float32Array(Math.round(RESULT_LEN * R)), at = GLISS_TOP;
+      add(bus, level(lp(hp(shape(read('tamtam-3.wav', 0, 3.2), 0.002, 1.2, 3.1), 40), 4000), 0), 0);
+      add(bus, level(timpani('timpani-g1-hard.wav', 2.5), -2), 0);
+      add(bus, level(harp('G2', 2.6), -5), 0.005);
+      add(bus, level(harp('G3', 2.6), -6), 0.012);
+      bell(bus, at, 'G5', -3, 0, 1.6);
+      bell(bus, at + 0.11, 'D6', -8, 0, 1.2);
+      ['D4', 'G4', 'B4'].forEach((n, i) => add(bus, level(harp(n, 2.4), -6 - i), at + 0.03 * i));
+      return bus;
+    },
+  },
+  // C, the spirits: a choir's breath on G blooms as the portrait comes (the reversed note played forward, as it was
+  // sung), chimes rising in it, the bell and the harp's chord.
+  c: {
+    name: 'choir',
+    make() {
+      const bus = new Float32Array(Math.round(RESULT_LEN * R)), at = GLISS_TOP;
+      const choir = shape(vari(reversed(read('revchoir-hexen.wav', 2.0, 1.5)), st(0.08)), 0.04, 1.0, 1.45);
+      add(bus, level(lp(hp(choir, 120), 4000), 0), 0);
+      add(bus, level(timpani('timpani-g1.wav', 2.0), -9), 0);
+      add(bus, level(lp(shape(read('chimes-upslowly.wav', 3.45, 1.8), 0.01, 0.9, 1.7), 8000), -10), 0.05);
+      bell(bus, 0, 'G6', -2, 0, 1.4);
+      bell(bus, at, 'D6', -7, 0, 1.2);
+      ['G3', 'D4', 'B4', 'G5'].forEach((n, i) => add(bus, level(harp(n, 2.4), -6 - i), at + 0.025 * i));
+      return bus;
+    },
+  },
+};
+const resultCue = (key) => ({ file: 'RpWizResult', level: -24, len: RESULT_LEN, room: 0.26, top: 7000, make: RESULTS[key].make });
+
+// A wizard cue's take, the way render() makes a button's: mixed in its room, its ends faded, levelled. A bag's first
+// take sits on the note at its level; the others a little either side (spread) and up to 0.8 dB either way.
+function renderCue(name, cue, take) {
+  const rnd = mulberry(7919 * name.length + 37 * take + 11);
+  const bag = (cue.takes ?? 1) > 1;
+  const j = bag && take > 1 ? (rnd() * 2 - 1) * cue.spread : 0;
+  const lift = bag && take > 1 ? (rnd() * 2 - 1) * 0.8 : 0;
+  const bus = cue.make(take, j), wet = reverb(bus, 0.5, 0.6);
+  let y = bus.map((v, i) => v + cue.room * wet[i]);
+  y = lp(lp(hp(y, 40), cue.top, 0.54), cue.top, 1.31);
+  const fo = Math.round(0.04 * R);
+  for (let i = 0; i < 88; i++) y[i] *= ease(i / 88);
+  for (let i = 0; i < fo; i++) y[y.length - 1 - i] *= ease(i / fo);
+  return level(y, cue.level + lift);
+}
+// every file a cue makes: [take, file name]
+function cueFiles(cue) {
+  const n = (cue.takes ?? 1) + (cue.rare ? 1 : 0);
+  if (n === 1) return [[1, `${cue.file}.ogg`]];
+  return Array.from({ length: n }, (_, i) => [i + 1, `${cue.file}${i + 1}.ogg`]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Rendering: a take mixed in its room, its ends faded, levelled, written as OGG; what it measures as written
 
 function render(dir, kind, take) {
@@ -303,6 +515,28 @@ function main() {
         const out = join(media, `${name}${take}.ogg`);
         encodeAsIs(render(dir, kind, take), out, tmp);
         console.log(`${out}: ${fmt(measure(out))}`);
+      }
+    }
+    return;
+  }
+  if (flag === '--wizard') {
+    const media = opt('--media'), result = opt('--result', 'a');
+    if (!RESULTS[result]) throw new Error('--result <a|b|c>');
+    const folder = media ?? work(join('out', 'wizard'));
+    mkdirSync(folder, { recursive: true });
+    const cues = Object.entries({ ...WIZARD, result: resultCue(result) });
+    for (const [name, cue] of cues) {
+      for (const [take, file] of cueFiles(cue)) {
+        const out = join(folder, file);
+        encodeAsIs(renderCue(name, cue, take), out, tmp);
+        console.log(`${file}${cue.rare && take === cue.takes + 1 ? ' (rare)' : ''}: ${fmt(measure(out))}`);
+      }
+    }
+    if (!media) {
+      for (const key of Object.keys(RESULTS)) {
+        const out = join(folder, `result-${key}.ogg`);
+        encodeAsIs(renderCue('result', resultCue(key), 1), out, tmp);
+        console.log(`result-${key} (${RESULTS[key].name}): ${fmt(measure(out))}`);
       }
     }
     return;

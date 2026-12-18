@@ -465,6 +465,112 @@ const RP_WEL_CLIP_FRAME = `
   P.update(1 / c.fps)
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
+// The voice wizard with its sounds, the whole way at real speed, 60 frames a second (each runs the window's OnUpdate
+// for 1/60 s): the icon pressed with no voice kept, the welcome opens and plays out; Find my voice; Call the spirits,
+// Share the meal, My faith and Stand firm, each card's line read under the mouse first; the result; Keep, and the wheel
+// fans out round the icon. Cropped round the window and the open wheel. Each frame's JSON keeps the sounds started on
+// it (SCENE_SOUNDS, file names) and what first drew on it (SCENE_EVENTS), so the clip's audio is laid on the frames.
+const RP_SND_FPS = 60;
+const RP_SND_SETUP = RP + `
+  local Wz = client.ns.rpWizard
+  rp.charDB().rpVoice = nil
+  local function settle() for _ = 1, 300 do P.update(1 / 60) end end
+  local function at(f, dy) local x, y = f:GetCenter() return x, y + (dy or 0) end
+  W.open() -- the welcome, to find where its button is
+  settle()
+  local gx, gy = at(Wz.welcome.go)
+  Wz.begin()
+  settle()
+  local card = {}
+  for i = 1, 4 do card[i] = { at(Wz.cards[i], 30) } end -- the picture's middle (the name is under it)
+  Wz.voice = "spiritual"
+  Wz.go("result")
+  settle()
+  local kx, ky = at(Wz.result.keep)
+  Wz.frame:Hide()
+  rp.charDB().rpVoice = nil
+  Wz.used, Wz.pools = {}, {}
+  client.env.GameTooltip:Hide()
+  local cx, cy = W.icon:GetCenter()
+  local box = client.env.CreateFrame("Frame", nil, UI)
+  box:SetPoint("CENTER", UI, "BOTTOMLEFT", cx, cy)
+  box:SetSize(330, 330)
+  P.crop({ box, Wz.frame }, 24)
+  local ix, iy = cx, cy
+  local c1, c2, c3, c4 = card[4], card[2], card[1], card[2]
+  P.clip = { hover = nil, fps = ${RP_SND_FPS}, heard = #client.soundFiles, seen = {}, keys = {
+    { 0, ix + 3, iy - 3 }, { 0.6, ix + 3, iy - 3 }, { 3.3, gx + 200, gy + 30 }, { 3.9, gx + 40, gy + 6 },
+    { 4.95, gx + 40, gy + 6 }, { 5.6, c1[1], c1[2] }, { 7.3, c1[1], c1[2] },
+    { 7.9, c2[1], c2[2] }, { 9.35, c2[1], c2[2] }, { 9.9, c3[1], c3[2] }, { 11.25, c3[1], c3[2] },
+    { 11.8, c4[1], c4[2] }, { 13.15, c4[1], c4[2] }, { 15.4, c4[1], c4[2] }, { 16.0, kx, ky }, { 18.6, kx, ky } },
+    presses = { { 0.25, "down" }, { 0.3, "up" }, { 4.85, "down" }, { 4.9, "up" }, { 7.2, "down" }, { 7.25, "up" },
+      { 9.25, "down" }, { 9.3, "up" }, { 11.15, "down" }, { 11.2, "up" }, { 13.05, "down" }, { 13.1, "up" },
+      { 16.55, "down" }, { 16.6, "up" } } }
+`;
+const RP_SND_FRAME = `
+  local c, Wz, W = P.clip, client.ns.rpWizard, client.ns.rpWheel
+  local t = FRAME / c.fps
+  local function ease(u) return u * u * (3 - 2 * u) end
+  local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
+  for i = 1, #c.keys - 1 do
+    local a, b = c.keys[i], c.keys[i + 1]
+    if t >= a[1] and t < b[1] then
+      local u = ease((t - a[1]) / (b[1] - a[1]))
+      x, y = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+    end
+  end
+  P.cursor(x, client.screenH - y)
+  -- what the mouse is over: the icon, the welcome's voices and buttons, a card, the result's controls
+  local over
+  local lists = { { W.icon } }
+  if Wz.frame and Wz.frame:IsVisible() then
+    local w, r = Wz.welcome, Wz.result
+    lists = { w.faces, { w.go, w.later }, Wz.cards, r.voices, { r.toggle, r.keep, r.again } }
+  end
+  for _, list in ipairs(lists) do
+    for _, b in ipairs(list) do if b and b:IsVisible() and b:IsMouseOver() then over = b end end
+  end
+  if over ~= c.hover then
+    if c.hover and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+    if over and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+    c.hover = over
+  end
+  for _, p in ipairs(c.presses) do
+    if math.abs(t - p[1]) < 0.5 / c.fps then
+      client.mouseDown = p[2] == "down"
+      if p[2] == "down" and over and over._scripts.OnMouseDown then over._scripts.OnMouseDown(over, "LeftButton") end
+      if p[2] == "up" and over then
+        if over._scripts.OnMouseUp then over._scripts.OnMouseUp(over, "LeftButton") end
+        Fake.click(client, over, "LeftButton")
+      end
+    end
+  end
+  P.update(1 / c.fps)
+  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
+  -- the sounds started on this frame, and what first drew on it
+  local sounds = {}
+  for i = c.heard + 1, #client.soundFiles do sounds[#sounds + 1] = client.soundFiles[i].path:match("[^\\\\]+$") end
+  c.heard = #client.soundFiles
+  _G.SCENE_SOUNDS = table.concat(sounds, "\\n")
+  local events = {}
+  local function first(key, drawn) if drawn and not c.seen[key] then c.seen[key] = true events[#events + 1] = key end end
+  local w, r = Wz.welcome, Wz.result
+  if Wz.frame and Wz.frame:IsVisible() then
+    first("welcome", Wz.screen == "welcome" and w.stage:GetAlpha() > 0)
+    first("crest", Wz.screen == "welcome" and w.crest.flash:GetAlpha() > 0)
+    for i, b in ipairs(w.faces) do first("voice" .. i, Wz.screen == "welcome" and b.landed and b.flash:GetAlpha() > 0) end
+    first("go", Wz.screen == "welcome" and w.go:GetAlpha() > 0)
+    for q = 1, 4 do first("question" .. q, Wz.screen == q and Wz.cards[1]:GetAlpha() > 0) end
+    for q = 2, 4 do first("soFar" .. q, Wz.screen == q and Wz.view.soFar:IsVisible() and Wz.view.soFar:GetAlpha() > 0) end
+    for q = 1, 4 do
+      for i, cd in ipairs(Wz.cards) do first("pick" .. q, Wz.answers[q] == i and cd.flash:GetAlpha() > 0) end
+    end
+    first("result", Wz.screen == "result" and r.frame:GetAlpha() > 0)
+  end
+  first("kept", Wz.kept)
+  first("wheel", W.shown() and W.slices[1] and W.slices[1]:IsVisible())
+  _G.SCENE_EVENTS = table.concat(events, "\\n")
+`;
 // The RP pie (RpPie.lua): the pie key (Q here) held opens the wheel at the mouse. Its scenes keep their own clock
 // (GetTime, P.clock), so a tap is a tap however long a frame takes to draw. The pictures don't draw the preview's chat
 // log, so the lines said show in a stand-in of the game's chat window where it sits; the key and what's happening are
@@ -777,6 +883,7 @@ export const SCENES = {
   'rp-welcome': ['/ff bank', RP_WEL, 'P.rpCrop'],
   'rp-welcome-hover': ['/ff bank', rpWelHover('grim'), 'P.rpCrop'],
   'rp-welcome-clip': ['/ff bank', RP_WEL_CLIP_SETUP, 'P.rpCrop', { frames: Math.round(6.6 * RP_WEL_FPS), each: RP_WEL_CLIP_FRAME }],
+  'rp-wizard-sound-clip': ['/ff bank', RP_SND_SETUP, 'P.rpCrop', { frames: Math.round(18.6 * RP_SND_FPS), each: RP_SND_FRAME }],
   'rp-path-1': ['/ff bank', RP_PATH + 'P.at(W.icon, 4, 4)', 'P.rpCrop'],
   'rp-path-2': ['/ff bank', RP_PATH_2, 'P.rpCrop'],
   'rp-path-3': ['/ff bank', RP_PATH_3, 'P.rpCrop'],

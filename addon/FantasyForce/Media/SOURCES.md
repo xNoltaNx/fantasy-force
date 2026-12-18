@@ -5,7 +5,7 @@ The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` bu
 `tools/make-favor-fx.mjs`; its sounds are the game's own (stock SOUNDKIT sounds), so there's nothing to license.
 The RP wheel's ring and soft disc (`RpRing.tga`, `RpDisc.tga`) are drawn by `tools/make-rp-wheel-art.mjs`; its pictures
 are the game's own icons, named by path, never shipped. Its open and close sounds are our own (RpOpen*.ogg, RpClose*.ogg,
-below).
+below), and so are the voice wizard's (RpWiz*.ogg, below them).
 
 ## The voice wizard's pictures (RpCard*.tga, RpVoice*.tga)
 
@@ -104,3 +104,41 @@ script's sources list names each:
   - "CATALOGUE_Page_Turn_9" (Touchdown Audio, The White Stuff, GDC 2019).
 - **Native Instruments, Maschine 2 Factory Library:** "Celesta C6" and "FingerCym Kingdom", only ever inside this designed
   sound, never as files of their own (their licence).
+
+## RpWiz*.ogg (the voice wizard)
+
+The RP button's parchment and gold grown for the wizard's bigger moments, all in G like the button's bell (17 December
+2026, the Director: "nice polished audio for the starting profile wizard"):
+
+- `RpWizWelcome.ogg`: the welcome opening, laid on its animation's beats: a book opened on the painting with the
+  button's parchment page, a choir's breath and a harp swept up into the crest's arrival (the gold bell, an octave
+  fuller), a harp string as each voice lands in its slot, and the chord settling as the red button comes.
+- `RpWizBegin.ogg`: Find my voice, a page turned and the harp picking up, G then D.
+- `RpWizPick1-5.ogg`: a card picked, laid down with two harp strings, a different pair each take; the fifth, the rare
+  one, rings the gold bell too.
+- `RpWizSoFar1-3.ogg`: the voice so far, a quill's two short strokes.
+- `RpWizResult.ogg`: the result, the reward: a soft timpani and the harp swept up as the portrait comes, the gold bell
+  over the harp's chord and a few chimes.
+- `RpWizKeep.ogg`: Keep, the book shut on its clasp over a low harp G, a soft timpani and the bell an octave under the
+  button's (whose own open plays over it when Keep opens the wheel).
+- `RpWizAgain.ogg`: Try again, pages riffled back and the harp falling home, D to G.
+
+Recordings only, cut, tuned, layered and levelled by `tools/make-rp-sound.mjs --wizard`, against the button's own levels
+and the game's (measured over the Barrens' day music at the game's default music volume). Its sources stay out of git;
+the script's sources list names each:
+
+- **Sonniss #GameAudioGDC bundles** (royalty-free, no attribution required; the raw files may not be passed on):
+  - "PM_BA_BOOK_0_29 Book, Open, Paper" (PMSFX, Books Alive, GDC 2019);
+  - "Paper_Pergament_Pages_Turn_Flip_20" (The Soundcatcher, Paperlife, GDC 2017);
+  - "Page_Turn_14" (CB Sounddesign, Infographic SFX, GDC 2020);
+  - "PAPRMisc_Antique Books Flicking Through Pages 11" (344 Audio, Antique Books, GDC 2026);
+  - "Handwriting_FountainPen_023" (SoundBits, Handwriting Sound Effects, GDC 2017);
+  - "Harp_Glissando_10b" (CB Sound Design, Dreamcatcher, GDC 2023).
+- **Native Instruments**, only ever inside these designed sounds, never as files of their own (their licence):
+  - Marble Rims Library: "Orch Harp" (its middle velocity, G3 to B6);
+  - Maschine 2 Factory Library: "Celesta C5", "Celesta C6", "FingerCym Kingdom", "Timpani G1 V1", "Chimes AwakeArise";
+  - Battery 4 Factory Library: "RevChoir Hexen".
+- **Kenney** (CC0, kenney.nl): "card-place-1" to "card-place-4" (Casino Audio), "bookClose" and "metalLatch" (RPG Audio).
+
+The result's other directions (`--result b`, a gong; `--result c`, a choir) would add Battery 4's "TamTam Gong V3" and
+Maschine's "Timpani G1 V2" (b), or Maschine's "Chimes UpSlowly" (c).
