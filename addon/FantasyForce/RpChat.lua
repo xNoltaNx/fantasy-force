@@ -1,6 +1,7 @@
 -- FantasyForce RP lines, game side: /rp <situation> says a line, a situation's picker lists its lines to pick one, one
 -- toggle sends them to /say or your group (Say or Group; Shift the other way), and the editor changes the lines and
--- pictures. The lines and their rules are in RpLines.lua; the floating icon and its wheel of situations are RpWheel.lua's.
+-- pictures. The lines and their rules are in RpLines.lua; the floating icon and its wheel of situations are
+-- RpWheel.lua's.
 --
 -- A line goes out exactly as written, through AccentChat's one send (never through the accent: the lines are already
 -- in voice), straight from the click, key press or macro that asked for it: outside instances the game lets an addon
@@ -178,12 +179,13 @@ function rp.chatOn(b, draw, placeTip)
 end
 
 -- The editor's look, "Lines to [ Say ]" at x, y in parent, width across, as the Wheel key's (the FF window's Options
--- has the same): parent's own, made once.
+-- has the same): parent's own, made once. Its name a shade lighter than the quiet grey (the look's subtitle), so it
+-- reads on Options' title band and at the editor's foot alike.
 rp.chatSpots = {}
 function rp.chatSpot(parent, px, py, width)
   if not parent then return nil end
   if rp.chatSpots[parent] then return rp.chatSpots[parent] end
-  local label = ui.quietText(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  local label = ui.textIn(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.subtitle)
   label:SetPoint("TOPLEFT", parent, "TOPLEFT", px + 2, py - 5)
   label:SetText("Lines to")
   local b = ui.button(parent, px + rp.SPOT_LABEL, py, num(width, 156) - rp.SPOT_LABEL, "Say", function() end)
@@ -251,9 +253,10 @@ function rp.say(line, where, alt, sit)
 end
 
 -- /rp <key> [n]: a random line of a situation (its shuffle bag; with a player targeted, a line naming them first), or
--- its nth. shift: the other way (rp.channel); alt: the action alone. cast: this press cast its spell (true), or a macro's /cast went before it
--- ("macro": when its spell is known); then a random line resting (rp.restLeft) stays unsaid, the cast having answered
--- the press, unless Ctrl is held (rp.force). Nil when it went or rests, else the line to print.
+-- its nth. shift: the other way (rp.channel); alt: the action alone. cast: this press cast its spell (true), or a
+-- macro's /cast went before it ("macro": when its spell is known); then a random line resting (rp.restLeft) stays
+-- unsaid, the cast having answered the press, unless Ctrl is held (rp.force). Nil when it went or rests, else the line
+-- to print.
 function rp.send(key, n, shift, alt, cast)
   local who = rp.who()
   local list = rp.list()
@@ -273,8 +276,8 @@ end
 
 function rp.shift() return try(IsShiftKeyDown) and true or false end
 function rp.alt() return try(IsAltKeyDown) and true or false end
--- Ctrl held: a resting line goes anyway (Shift is the other way and Alt the emote alone; Ctrl was free). Not while the key
--- being let go holds Ctrl itself (a pie key of Ctrl-T: RpPie.lua sets rp.ctrlTaken for its release).
+-- Ctrl held: a resting line goes anyway (Shift is the other way and Alt the emote alone; Ctrl was free). Not while the
+-- key being let go holds Ctrl itself (a pie key of Ctrl-T: RpPie.lua sets rp.ctrlTaken for its release).
 function rp.force() return try(IsControlKeyDown) and not rp.ctrlTaken and true or false end
 
 -- ------------------------------------------------------------------ the rest --
@@ -864,7 +867,8 @@ end
 -- /rp help (the window's command list has /rp alone: it's full).
 rp.COMMANDS = {
   { "/rp", "The RP lines icon on or off (also /rp show, /rp hide)" },
-  { "/rp <situation>", "A random line, to /say or your group (Lines to): /rp mage, /rp water ... (Shift held: the other way; Alt: emote only)" },
+  { "/rp <situation>", "A random line, to /say or your group (Lines to): /rp mage, /rp water ... (Shift: the other way; "
+    .. "Alt: emote only)" },
   { "/rp <situation> <n>", "That situation's nth line" },
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
@@ -919,8 +923,9 @@ if type(SlashCmdList) == "table" then
       local p = R.parse(msg)
       local said
       if p.verb == "send" then
-        -- a macro run with Shift held: the other way (rp.channel); Alt: the emote alone. After its /cast (RpActions' macro, "/cast Conjure
-        -- Water" then "/rp water"), a resting line stays unsaid (Ctrl: it goes); typed, the same (it can't tell)
+        -- a macro run with Shift held: the other way (rp.channel); Alt: the emote alone. After its /cast (RpActions'
+        -- macro, "/cast Conjure Water" then "/rp water"), a resting line stays unsaid (Ctrl: it goes); typed, the same
+        -- (it can't tell)
         said = rp.send(p.key, p.n, rp.shift(), rp.alt(), "macro")
       elseif p.verb == "toggle" then
         said = rp.showIcon(not rp.iconShown())

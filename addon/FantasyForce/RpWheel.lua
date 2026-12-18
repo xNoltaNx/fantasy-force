@@ -488,8 +488,9 @@ function wheel.stepChip(dt, back)
   local b = wheel.chip
   if not b then return end
   local want = (wheel.isOpen and not wheel.held) and 1 or 0
-  if b.a < want then b.a = min(want, b.a + dt / wheel.OPEN_T) elseif b.a > want then b.a = max(want, b.a - dt / wheel.CLOSE_T) end
-  if want == 0 and wheel.held then b.a = 0 end
+  if wheel.held then b.a = 0
+  elseif b.a < want then b.a = min(want, b.a + dt / wheel.OPEN_T)
+  elseif b.a > want then b.a = max(want, b.a - dt / wheel.CLOSE_T) end
   local a = b.a * (1 - back)
   if a ~= b.drawnA then
     b.drawnA = a
@@ -951,8 +952,9 @@ function wheel.tipLines(tt, s)
     try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "
       .. "Right-click: pick a line.", 1, 0.82, 0, true)
   else
-    try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo() .. ". Shift: "
-      .. (rp.chatWay() == "group" and "/say" or "your group") .. ". Alt: emote only. Right-click: pick one.", 1, 0.82, 0, true)
+    local other = rp.chatWay() == "group" and "/say" or "your group"
+    try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo() .. ". Shift: " .. other
+      .. ". Alt: emote only. Right-click: pick one.", 1, 0.82, 0, true)
   end
   try(tt.AddLine, tt, "In a macro: /rp " .. s.key, 0.6, 0.6, 0.6, true)
   try(tt.Show, tt)
@@ -971,8 +973,9 @@ function wheel.placePicker(menu)
 end
 
 -- Click: a random line, to /say or your group (the chip's Say or Group: rp.channel), and the wheel closes. Shift: the
--- other way. Alt: the action alone, as /e. Right-click: that situation's picker. cast: the click cast its spell (RpActions' secure button over it, or the
--- pie key's release): its line rests a while after it went (rp.send), the cast answering the press; Ctrl: it goes.
+-- other way. Alt: the action alone, as /e. Right-click: that situation's picker. cast: the click cast its spell
+-- (RpActions' secure button over it, or the pie key's release): its line rests a while after it went (rp.send), the
+-- cast answering the press; Ctrl: it goes.
 -- Every press says something: the line, or one short line on why not (and the wheel stays open to try another).
 function wheel.click(b, mouse, cast)
   local s = b.sit

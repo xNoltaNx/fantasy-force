@@ -807,14 +807,18 @@ const PIE_CHIP = PIE + `
   local cx, cy = ${PIE_CX}, ${PIE_CY}
   client.env.IsInRaid = function() return true end
   rp.setChatWay("group")
-  P.pieCrop(cx, cy)
   P.cursor(cx, client.screenH - cy)
   Fake.keyDown(client, "Q")
   P.step(1 / 60)
   Fake.keyUp(client, "Q")
   for _ = 1, 30 do P.step(1 / 60) end
   client.env.GameTooltip:Hide()
-  _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = cx + 70, cy + 40
+  P.keyCap:Hide()
+  local fs = { W.chip }
+  for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+  P.crop(fs, 40)
+  local x, y = W.chip:GetCenter()
+  _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 30, y + 18
 `;
 // The editor's Pie key spot: fresh login default T, the mouse on it (its tooltip); and waiting for a key after a click.
 const PIE_KEY = RP + `
@@ -945,6 +949,8 @@ export const SCENES = {
   'options-roleplay': ['/ff options', 'local o = panel.options client.ns.rp.charDB().rpVoice = { voice = "boisterous" } panel.refreshOptions() Fake.click(client, o.wheelKey) o.wheelKey._scripts.OnMouseDown(o.wheelKey, "Button4")'],
   // Roleplay's Lines to (Say or Group), at its title's right end, the mouse on it: its tooltip
   'options-lines-to': ['/ff options', 'local o = panel.options o.chatWay._scripts.OnEnter(o.chatWay) local x, y = o.chatWay:GetCenter() _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 12, y - 4'],
+  // the same, cropped to the Roleplay row and its tooltip
+  'options-lines-to-row': ['/ff options', 'local o = panel.options o.chatWay._scripts.OnEnter(o.chatWay) local x, y = o.chatWay:GetCenter() _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 12, y - 4 local l, b = o.roleplaySection:GetRect() local fl, _, fw = o.favorsSection:GetRect() local _, _, _, h = o.roleplaySection:GetRect() local UI = client.env.UIParent P.rpCrop = client.env.CreateFrame("Frame", nil, UI) P.rpCrop:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", l - 8, b - 8) P.rpCrop:SetSize(fl + fw - l + 16, h + 16 + 60)', 'P.rpCrop'],
   // Roleplay's Wheel key clicked: it waits, the footer says how
   'options-wheel-key': ['/ff options', 'local o = panel.options Fake.click(client, o.wheelKey) local x, y = o.wheelKey:GetCenter() _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 24, y - 4'],
   help: ['/ff bank', 'Fake.click(client, panel.helpButton)'],
