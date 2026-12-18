@@ -609,24 +609,16 @@ function T.tooltip(tt, item)
   tt:Show()
 end
 
+-- The lines go on the game's item tooltips through its TooltipDataProcessor post-call; a client without it shows
+-- none (nothing of the game's is hooked for them).
 function T.hookTooltips()
   local P = TooltipDataProcessor
   local itemType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item
-  if P and type(P.AddTooltipPostCall) == "function" and itemType ~= nil then
-    local ok = pcall(P.AddTooltipPostCall, itemType, function(tt, data)
-      if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
-      pcall(T.tooltip, tt, type(data) == "table" and data.id or nil)
-    end)
-    if ok then return end
-  end
-  for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
-    if type(tt) == "table" and tt.HookScript then
-      pcall(tt.HookScript, tt, "OnTooltipSetItem", function(self)
-        local _, link = try(self.GetItem, self)
-        pcall(T.tooltip, self, link and tonumber(str(link):match("item:(%d+)")))
-      end)
-    end
-  end
+  if not (P and type(P.AddTooltipPostCall) == "function" and itemType ~= nil) then return end
+  pcall(P.AddTooltipPostCall, itemType, function(tt, data)
+    if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+    pcall(T.tooltip, tt, type(data) == "table" and data.id or nil)
+  end)
 end
 
 -- ------------------------------------------------------------------ mail --

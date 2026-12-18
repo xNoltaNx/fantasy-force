@@ -3,7 +3,8 @@
 -- GLOBAL_MOUSE_DOWN, only while the form is open, and GetMouseFoci), or drag it onto the box, or click the box with it
 -- on the cursor (the box's own OnReceiveDrag and OnMouseDown, the game's GetCursorInfo, then ClearCursor). A link
 -- clicked in chat no longer reaches it: that would take a hook on the chat box. Tithe.lua hooks nothing of the game's:
--- no function (hooksecurefunc) and no script of a frame of the game's.
+-- no function (hooksecurefunc) and no script of a frame of the game's, on a client without TooltipDataProcessor too
+-- (its item tooltip lines just don't show there).
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -52,12 +53,22 @@ for i, name in ipairs(ADDON_FILES) do if name == "Tithe.lua" then TITHE_SRC = AD
 check(TITHE_SRC and not TITHE_SRC:find("hooksecurefunc", 1, true), "Tithe.lua never calls hooksecurefunc")
 check(not TITHE_SRC:find("ChatEdit_", 1, true) and not TITHE_SRC:find("ChatFrameUtil", 1, true),
   "nor names the game's chat box functions")
-local function tithesHooks()
+local function tithesHooks(c)
   local out = {}
-  for _, h in ipairs(G.gameHooks) do if h.by == "@Tithe.lua" then out[#out + 1] = h.what end end
+  for _, h in ipairs((c or G).gameHooks) do if h.by == "@Tithe.lua" then out[#out + 1] = h.what end end
   return out
 end
 check(#tithesHooks() == 0, "nothing of the game's hooked as it loads: " .. table.concat(tithesHooks(), ", "))
+-- an older client, without TooltipDataProcessor: nothing hooked there either
+do
+  local Old = FakeGame.newClient({ name = "Grukka Bonesaw", class = "WARRIOR", sources = SOURCES, db = {}, charDB = {},
+    items = ITEMS, time = function() return now end, now = function() return now end, after = after,
+    noTooltipProcessor = true })
+  Old.fire("PLAYER_LOGIN")
+  run(30)
+  check(#tithesHooks(Old) == 0, "without TooltipDataProcessor, nothing of the game's hooked: "
+    .. table.concat(tithesHooks(Old), ", "))
+end
 
 -- ---------------------------------------------------------- shift-click in --
 -- New ask with no item: the Item box has the keyboard. Shift-click Silverleaf in the bags: its link goes in, and the form

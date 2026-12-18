@@ -15,7 +15,8 @@
 --   sendAddon(prefix, msg, chan) -> code, onSend(msg, chatType, lang, target), onChat(text, r, g, b),
 --   openChat(text), insertLink(link), reload(), cursor() -> x, y, measure(text, font, wrapWidth, spacing) -> w, h,
 --   screen = { w, h }, minimap = { x, y, size } (its centre from the screen's top right), pcall,
---   noParse (no chat box hook to post-hook), noSendChat (no SendChatMessage),
+--   noParse (no chat box hook to post-hook), noSendChat (no SendChatMessage), noTooltipProcessor (no
+--   TooltipDataProcessor: an older client),
 --   missingTemplates = { [templateName] = true } (a client without them: CreateFrame errors, as the game does),
 --   chat = "global" (the chat box parses through the global ChatEdit_ParseText; the default), "mixin" (the box's
 --   own ParseText method; the global is there but never called) or "send" (no parse step to hook: noParse).
@@ -949,9 +950,11 @@ function FakeGame.newClient(o)
   client.filters = {}
   env.ChatFrame_AddMessageEventFilter = function(ev, fn) client.filters[ev] = fn end
   env.Enum = { TooltipDataType = { Item = 0, Unit = 2 }, PlayerInteractionType = { MailInfo = 17 } }
-  env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
-    if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
-  end }
+  if not o.noTooltipProcessor then
+    env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
+      if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
+    end }
+  end
   client.hooks = {}
   env.hooksecurefunc = function(a, b, c)
     local tbl, key, fn
