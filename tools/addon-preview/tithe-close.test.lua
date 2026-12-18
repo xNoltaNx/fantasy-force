@@ -158,3 +158,14 @@ for _, e in ipairs({ "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "MAIL_CLOSED" }) d
   end
 end
 G.closeMailSends = {}
+
+-- ------------------------------------------------------- nothing of the game's --
+-- No hook, no write on the game's frames or tables, nothing added to its Escape list (UISpecialFrames).
+local hooks = {}
+for _, h in ipairs(G.gameHooks) do if h.by == "@Tithe.lua" then hooks[#hooks + 1] = h.what end end
+check(#hooks == 0, "nothing of the game's hooked: " .. table.concat(hooks, ", "))
+for _, n in ipairs(G.env.UISpecialFrames) do
+  check(not tostring(n):find("Tithe", 1, true), "not in the game's Escape list: " .. tostring(n))
+end
+local t = FakeGame.tainted(G)
+check(#t == 0, "nothing tainting: " .. table.concat(t, ", "))
