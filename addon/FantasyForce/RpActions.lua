@@ -108,6 +108,9 @@ function rp.castNote(s)
     return shown(e) .. ": not learned yet, so it only speaks."
   end
   if inCombat() then return "Casts out of combat: in a fight it only speaks." end
+  -- a long buff or a resurrection: who it goes on now, or that nobody needs it (RpBuffs.lua)
+  local pick = A.pickFor(s)
+  if pick then return pick.tip end
   local on = e.on == "friend" and " on your friend, else you." or (e.on == "enemy" and " at your enemy." or ".")
   return "Casts " .. spell .. on
 end

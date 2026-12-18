@@ -229,23 +229,49 @@ local function on(spec, base, r, spell)
 end
 
 -- What a press of e casts now: { spell, unit, name (nil: you), line (the macro line), base (e's spell), who (their
--- name), ready (B.ready) }, or { why } (the one line to say when nobody needs it); nil when e isn't a smart one. The
--- first needing it (missing it; dead, for a resurrection), not tried a moment ago; else for a buff the one with least
--- left, under REFRESH; else nothing.
+-- name), ready (B.ready), need (how many in reach need it), left (a refresh's seconds left), tip (its tooltip's words) },
+-- or { why, tip } (the one line to say when nobody needs it); nil when e isn't a smart one. The first needing it
+-- (missing it; dead, for a resurrection), not tried a moment ago; else for a buff the one with least left, under
+-- REFRESH; else nothing.
 function B.pick(e)
   local spec, spell = B.spec(e)
   if not spec then return nil end
   local list, away = B.candidates(spec, spell)
+  local need = 0
+  for _, r in ipairs(list) do if r.need then need = need + 1 end end
+  local pick
   for _, r in ipairs(list) do
     if r.need then
-      if B.skipped(spell, r) then away = true else return on(spec, spell, r, B.groupFor(spec, r, list)) end
+      if B.skipped(spell, r) then away = true else pick = on(spec, spell, r, B.groupFor(spec, r, list)) break end
     end
   end
-  local least
-  for _, r in ipairs(list) do
-    if r.left and r.left < B.REFRESH and (not least or r.left < least.left) then least = r end
+  if not pick then
+    local least
+    for _, r in ipairs(list) do
+      if r.left and r.left < B.REFRESH and (not least or r.left < least.left) then least = r end
+    end
+    if least then
+      pick = on(spec, spell, least)
+      pick.left = least.left
+    end
   end
-  if least then return on(spec, spell, least) end
-  if spec.dead then return { spell = spell, why = away and "Nobody dead in reach." or "Nobody's dead." } end
-  return { spell = spell, why = "Everyone " .. (away and "in reach " or "") .. "has " .. spell .. "." }
+  if not pick then
+    if spec.dead then
+      local why = away and "Nobody dead in reach." or "Nobody's dead."
+      return { spell = spell, why = why, tip = why }
+    end
+    local in_ = away and "in reach " or ""
+    return { spell = spell, why = "Everyone " .. in_ .. "has " .. spell .. ".", tip = "Everyone " .. in_ .. "has it." }
+  end
+  pick.need = need
+  -- "Casts Arcane Intellect on Sylvi (3 need it)." / "... on you (2:05 left)."
+  local more = ""
+  if pick.left then
+    local R = ns.RpLines
+    more = " (" .. (R and R.restClock and R.restClock(pick.left) or (math.floor(pick.left / 60) .. " min")) .. " left)"
+  elseif need > 1 then
+    more = " (" .. need .. (spec.dead and " dead)" or " need it)")
+  end
+  pick.tip = "Casts " .. pick.spell .. " on " .. (pick.name or "you") .. more .. "."
+  return pick
 end

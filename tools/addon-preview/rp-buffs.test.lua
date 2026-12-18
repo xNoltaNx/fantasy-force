@@ -434,3 +434,33 @@ do
   tick(Sun, 0.3)
   check(#Sun.blocked == 0, "nothing blocked: " .. table.concat(Sun.blocked, "; "))
 end
+
+-- ------------------------------------------------------------------ the tooltip --
+-- What the press will do, in few words, kept up while it's shown.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Thrall", class = "SHAMAN" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local function tip() return table.concat(Z.tooltip._lines, " ") end
+  openWheel(Z)
+  local o = overlay(Z, "intellect")
+  o._scripts.OnEnter(o)
+  check(tip():find("Casts Arcane Intellect on Sylvi (2 need it).", 1, true), "who it goes on, and how many need it: " .. tip())
+  group.members[1].auras = { ["Arcane Intellect"] = 1800 }
+  tick(Z, 0.3)
+  check(tip():find("Casts Arcane Intellect on Thrall.", 1, true), "kept up as it changes: " .. tip())
+  group.members[2].auras = { ["Arcane Intellect"] = 1800 }
+  tick(Z, 0.3)
+  check(tip():find("Everyone has it.", 1, true), "then: " .. tip())
+  Z.auras["Arcane Intellect"] = 125
+  tick(Z, 0.3)
+  check(tip():find("Casts Arcane Intellect on you (2:05 left).", 1, true), "a refresh: " .. tip())
+  o._scripts.OnLeave(o)
+  FakeGame.enterCombat(Z)
+  local s = sliceFor(Z, "intellect")
+  s._scripts.OnEnter(s)
+  check(tip():find("Casts out of combat: in a fight it only speaks.", 1, true), "in a fight, as before: " .. tip())
+  s._scripts.OnLeave(s)
+  FakeGame.leaveCombat(Z)
+  Z.ns.rpWheel.close(true)
+  tick(Z, 0.3)
+end
