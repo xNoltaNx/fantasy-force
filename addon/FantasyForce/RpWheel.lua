@@ -1,8 +1,9 @@
 -- FantasyForce RP lines, the wheel: one round Fantasy Force icon that floats on the screen (drag it anywhere), and the
 -- situations fanning out round it when it's clicked, each a round button with the game's picture for it. Until a
 -- character keeps a voice, clicking the icon opens the voice wizard's welcome instead (and the wheel after Keep). Click
--- a situation: a random line. Shift: /say. Alt: emote only. Right-click: pick one. Escape, the icon again or a click
--- anywhere else closes it. Sending, the picker, the editor and /rp are RpChat.lua's; the lines are RpLines.lua's.
+-- a situation: a random line, to /say or your group (Lines to, in /ff options or the editor).
+-- Shift: the other way. Alt: emote only. Right-click: pick one. Escape, the icon again or a click anywhere else
+-- closes it. Sending, the picker, the editor and /rp are RpChat.lua's; the lines are RpLines.lua's.
 --
 -- Hidden until /rp (the whole guild runs this addon); shown or not is kept per character (FantasyForceCharDB.rpIcon),
 -- where it sits for the account (FantasyForceDB.windows.RpIcon).
@@ -846,8 +847,9 @@ function wheel.tipLines(tt, s)
     try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "
       .. "Right-click: pick a line.", 1, 0.82, 0, true)
   else
-    try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to the chat you're typing in. Shift: /say. Alt: emote only. "
-      .. "Right-click: pick one.", 1, 0.82, 0, true)
+    local other = rp.chatWay() == "group" and "/say" or "your group"
+    try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo() .. ". Shift: " .. other
+      .. ". Alt: emote only. Right-click: pick one.", 1, 0.82, 0, true)
   end
   try(tt.AddLine, tt, "In a macro: /rp " .. s.key, 0.6, 0.6, 0.6, true)
   try(tt.Show, tt)
@@ -865,9 +867,10 @@ function wheel.placePicker(menu)
   end
 end
 
--- Click: a random line, to the chat the chat box is on, and the wheel closes. Shift: /say. Alt: the action alone, as
--- /e. Right-click: that situation's picker. cast: the click cast its spell (RpActions' secure button over it, or the
--- pie key's release): its line rests a while after it went (rp.send), the cast answering the press; Ctrl: it goes.
+-- Click: a random line, to /say or your group (Say or Group: rp.channel), and the wheel closes. Shift: the
+-- other way. Alt: the action alone, as /e. Right-click: that situation's picker. cast: the click cast its spell
+-- (RpActions' secure button over it, or the pie key's release): its line rests a while after it went (rp.send), the
+-- cast answering the press; Ctrl: it goes.
 -- Every press says something: the line, or one short line on why not (and the wheel stays open to try another).
 function wheel.click(b, mouse, cast)
   local s = b.sit

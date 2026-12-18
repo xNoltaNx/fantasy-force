@@ -969,6 +969,10 @@ export const SCENES = {
   'options-more': ['/ff options', 'local o = panel.options Fake.click(client, o.moreCharacter) Fake.click(client, o.moreAccent) client.ns.AccentChat.setAccent("troll") panel.refresh()'],
   // Roleplay with a voice kept and a long key (a mouse's side button) set from it: the footer says so
   'options-roleplay': ['/ff options', 'local o = panel.options client.ns.rp.charDB().rpVoice = { voice = "boisterous" } panel.refreshOptions() Fake.click(client, o.wheelKey) o.wheelKey._scripts.OnMouseDown(o.wheelKey, "Button4")'],
+  // Roleplay's Lines to (Say or Group), at its title's right end, the mouse on it: its tooltip
+  'options-lines-to': ['/ff options', 'local o = panel.options o.chatWay._scripts.OnEnter(o.chatWay) local x, y = o.chatWay:GetCenter() _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 12, y - 4'],
+  // the same, cropped to the Roleplay row and its tooltip
+  'options-lines-to-row': ['/ff options', 'local o = panel.options o.chatWay._scripts.OnEnter(o.chatWay) local x, y = o.chatWay:GetCenter() _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 12, y - 4 local l, b = o.roleplaySection:GetRect() local fl, _, fw = o.favorsSection:GetRect() local _, _, _, h = o.roleplaySection:GetRect() local UI = client.env.UIParent P.rpCrop = client.env.CreateFrame("Frame", nil, UI) P.rpCrop:SetPoint("BOTTOMLEFT", UI, "BOTTOMLEFT", l - 8, b - 8) P.rpCrop:SetSize(fl + fw - l + 16, h + 16 + 60)', 'P.rpCrop'],
   // Roleplay's Wheel key clicked: it waits, the footer says how
   'options-wheel-key': ['/ff options', 'local o = panel.options Fake.click(client, o.wheelKey) local x, y = o.wheelKey:GetCenter() _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 24, y - 4'],
   help: ['/ff bank', 'Fake.click(client, panel.helpButton)'],

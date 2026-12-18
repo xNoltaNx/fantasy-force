@@ -6769,14 +6769,16 @@ function panel.makeOptions(page)
       o.keyStatus = l
       panel.optionsStatus()
     end)
-    -- which of your class's spells the pie and the wheel hold (RpWheelSpells.lua): its panel beside this window. At
-    -- the right end of the title band, where the other sections have More (the row under it is full).
+    -- where lines go, Say or Group (RpChat's toggle, as the editor's), at the title's right end
+    if rp.chatSpot then o.chatWay = rp.chatSpot(s, floor(s:GetWidth()) - 124, -1, 120) end
+    -- which of your class's spells the pie and the wheel hold (RpWheelSpells.lua): its panel beside this window. In
+    -- the title band, where the other sections have More (the row under it is full), just left of Lines to.
     o.wheelSpells = ui.stockButton(s, 20)
     if o.wheelSpells then
       local b = o.wheelSpells
       b:SetText("Wheel spells")
       b:SetWidth(num(try(b.text.GetStringWidth, b.text), 60) + 24)
-      b:SetPoint("TOPRIGHT", s, "TOPRIGHT", -3, -2)
+      b:SetPoint("TOPRIGHT", s, "TOPRIGHT", o.chatWay and -130 or -3, -2)
       b:SetScript("OnClick", function()
         local why = rp.openWheelSpells and rp.openWheelSpells(panel.frame)
         if why then print_(why) end

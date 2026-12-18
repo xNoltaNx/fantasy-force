@@ -312,9 +312,9 @@ do
   local tip = table.concat(C.tooltip._lines, " ")
   check(C.tooltip._shown and C.tooltip._text == "Water", "the tooltip names it: " .. tostring(C.tooltip._text))
   check(tip:find(R.find(list, "water").lines[1].text, 1, true), "with a sample line: " .. tip)
-  check(tip:find("Click", 1, true) and tip:find("Right-click: pick", 1, true) and tip:find("Shift: /say", 1, true)
-    and tip:find("Alt: emote only", 1, true), "and what each click does: " .. tip)
-  check(not tip:find("group", 1, true), "Shift no longer sends to your group")
+  check(tip:find("Click", 1, true) and tip:find("Right-click: pick", 1, true) and tip:find("to /say", 1, true)
+    and tip:find("Shift: your group", 1, true) and tip:find("Alt: emote only", 1, true), "and what each click does: " .. tip)
+  check(not tip:find("typing in", 1, true), "the chat box no longer decides")
   -- the tooltip lies beside the wheel, clear of the button's name, and the button over its neighbours
   local tp = C.tooltip._points[1]
   local tl, tb, tw, th = FakeGame.rect(C, tp.rel)
@@ -344,13 +344,14 @@ do
   check(not shown(C.env.FantasyForceRpWheel), "gone by 0.18 s")
   check(C.env.FantasyForceRpIcon:GetFrameStrata() == "MEDIUM", "and the icon back under your windows")
 
-  -- the chat box on guild: a click goes to guild chat, as one message; shift-click to /say
+  -- Group in a party: a click goes to the party; shift-click to /say, that once (the toggle: rp-say-toggle.test.lua)
   press(C, b)
   tick(C, 0.3)
-  C.chatBox._attrs = { chatType = "GUILD" }
+  C.ns.rp.setChatWay("group")
+  C.env.IsInGroup = function() return true end
   n = #C.said
   press(C, sliceFor(C, "hello"))
-  check(#C.said == n + 1 and C.said[n + 1].chatType == "GUILD" and sentLine(C, "hello", n, "GUILD"), "the chat box on guild: to guild chat")
+  check(sentLine(C, "hello", n, "PARTY"), "Group in a party: to the party")
   check(not CW.shown(), "and the wheel closes")
   tick(C, 0.3)
   press(C, b)
@@ -358,8 +359,9 @@ do
   C.shift = true
   n = #C.said
   press(C, sliceFor(C, "hello"))
-  check(sentLine(C, "hello", n, "SAY") and C.said[#C.said].chatType ~= "GUILD", "shift-click: /say, whatever the chat box is on")
-  C.shift, C.chatBox._attrs = false, { chatType = "SAY" }
+  check(sentLine(C, "hello", n, "SAY") and C.said[#C.said].chatType ~= "PARTY", "shift-click: /say, that once")
+  C.shift, C.env.IsInGroup = false, nil
+  C.ns.rp.setChatWay("say")
   tick(C, 0.3)
 
   -- right-click: that situation's picker, beside the wheel; picking a line says it and closes the wheel

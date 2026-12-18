@@ -296,9 +296,9 @@ do
     check(sentLine(Z, key, n), key .. ": its line")
     tick(Z, 0.4)
   end
-  -- Shift as held at the release: to /say; Alt: the action alone
-  Z.chatBox._attrs = { chatType = "GUILD" }
-  Z.env.IsInGuild = function() return true end
+  -- Shift as held at the release: the other way (Group in a party: /say); Alt: the action alone
+  Z.ns.rp.setChatWay("group")
+  Z.env.IsInGroup = function() return true end
   flickTo(Z, "talk")
   tick(Z, 0.2)
   toward(Z, ringFor(Z, "hello"), 90)
@@ -306,9 +306,10 @@ do
   Z.shift = true
   FakeGame.keyUp(Z, "T")
   Z.shift = false
-  check(sentLine(Z, "hello", n, "SAY"), "Shift: where you stand")
+  check(sentLine(Z, "hello", n, "SAY") and Z.said[#Z.said].chatType ~= "PARTY", "Shift: where you stand")
   tick(Z, 0.4)
-  Z.chatBox._attrs = { chatType = "SAY" }
+  Z.ns.rp.setChatWay("say")
+  Z.env.IsInGroup = nil
   -- let go toward Talk, short of it: its bubble stays open to click
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "T")

@@ -144,6 +144,9 @@ do
   within(Z, b, o.roleplaySection, "Wheel spells in the Roleplay section")
   apart(Z, b, o.roleplaySection.title, "clear of the section's name")
   apart(Z, b, o.wheelKey, "clear of the Wheel key")
+  check(o.chatWay and shown(o.chatWay), "Lines to in the title band too")
+  apart(Z, b, o.chatWay, "clear of Lines to")
+  apart(Z, b, o.chatWay.label, "clear of Lines to's name")
   FakeGame.click(Z, b)
   local f = S.frame
   check(shown(f), "a click: the panel")
@@ -359,7 +362,9 @@ do
   local b = p.wheelSpells
   check(b and shown(b) and b:GetText() == "Wheel spells", "the editor has Wheel spells")
   within(Z, b, p.frame, "inside the editor")
-  for _, other in ipairs({ p.newSit, p.restore, p.voiceButton, p.pieKey, p.rest }) do apart(Z, b, other, "clear of the editor's other buttons") end
+  for _, other in ipairs({ p.newSit, p.restore, p.voiceButton, p.pieKey, p.rest, p.chat }) do apart(Z, b, other, "clear of the editor's other buttons") end
+  within(Z, p.chat, p.frame, "Lines to still inside the editor")
+  apart(Z, p.rest, p.chat, "Spell lines and Lines to apart")
   FakeGame.click(Z, b)
   check(shown(S.frame), "the same panel")
   apart(Z, S.frame, p.frame, "beside the editor")
