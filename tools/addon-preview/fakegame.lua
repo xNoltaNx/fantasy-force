@@ -180,9 +180,14 @@ function FakeGame.newClient(o)
   function Frame.GetID(f) return f._idNum or 0 end
 
   -- scripts and events
+  -- A key script (OnKeyDown, OnKeyUp, OnChar) turns the frame's keyboard on, as the game's SetScript does (an implicit
+  -- EnableKeyboard(true)); it doesn't let keys through (SetPropagateKeyboardInput), so a shown frame with one takes
+  -- every key until its keyboard is turned off. (HookScript sets its script through here too.)
+  local KEY_SCRIPTS = { OnKeyDown = true, OnKeyUp = true, OnChar = true }
   function Frame.SetScript(f, s, fn)
     f._scripts[s] = fn
     if s == "OnUpdate" then client.updaters[f] = fn end
+    if fn ~= nil and KEY_SCRIPTS[s] then f._keyboard = true end
   end
   function Frame.GetScript(f, s) return f._scripts[s] end
   function Frame.HasScript() return true end
@@ -411,9 +416,21 @@ function FakeGame.newClient(o)
   end
   function Frame.HasFocus(f) return client.focus == f end
   function Frame.EnableKeyboard(f, on) f._keyboard = on and true or false end
+  function Frame.IsKeyboardEnabled(f) return f._keyboard == true end
   function Frame.SetPropagateKeyboardInput(f, on)
     if client.combat and fromAddon(2) then error("SetPropagateKeyboardInput is blocked in combat", 2) end
     f._propagate = on and true or false
+  end
+  function Frame.GetPropagateKeyboardInput(f) return f._propagate == true end
+  -- the shown frames taking the keyboard (EnableKeyboard, or a key script) that keep the keys they get (none let
+  -- through with SetPropagateKeyboardInput(true)): while one's up, the player's key bindings and Enter to chat do nothing
+  function client.keyboardTakers()
+    local out = {}
+    for id = 1, client.nextId do
+      local f = client.frames[id]
+      if f and f._keyboard and f._propagate ~= true and f:IsVisible() then out[#out + 1] = f end
+    end
+    return out
   end
   function Frame.Insert(f, text) f:SetText((f._text or "") .. tostring(text or "")) end
   function Frame.HighlightText(f) f._highlighted = true end
