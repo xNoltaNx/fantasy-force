@@ -115,8 +115,36 @@ end
 
 -- ------------------------------------------------------------------ the pick --
 
--- REFRESH: with everyone buffed, the one with least left gets it again under this (seconds).
-B.REFRESH = 300
+-- REFRESH: with everyone buffed, the one with least left gets it again under this (seconds). SKIP: one tried this
+-- long ago (seconds) who still lacks it (out of sight, out of range) is passed by.
+B.REFRESH, B.SKIP = 300, 5
+B.triedAt = {} -- when each was last tried, by spell and name: this session only
+
+-- --------------------------------------------------------------- tried --
+
+-- Whether the spell can go now: not cast while another is (UnitCastingInfo), nor on its cooldown (the global one).
+function B.ready(spell)
+  if try(UnitCastingInfo, "player") or try(UnitChannelInfo, "player") then return false end
+  local start, dur
+  if type(C_Spell) == "table" and C_Spell.GetSpellCooldown then
+    local cd = try(C_Spell.GetSpellCooldown, spell)
+    if type(cd) == "table" then start, dur = cd.startTime, cd.duration end
+  end
+  if start == nil and type(GetSpellCooldown) == "function" then start, dur = try(GetSpellCooldown, spell) end
+  start, dur = num(start, 0), num(dur, 0)
+  return not (start > 0 and dur > 0 and start + dur > now())
+end
+
+-- This press went to pick's one (a click's PreClick, or a ring's release): tried, unless the spell couldn't go then.
+function B.tried(pick)
+  if type(pick) == "table" and pick.line and pick.ready and pick.who then B.triedAt[pick.base .. "|" .. pick.who] = now() end
+end
+
+-- Whether r was tried for spell a moment ago.
+function B.skipped(spell, r)
+  local t = B.triedAt[spell .. "|" .. r.name]
+  return t ~= nil and now() - t < B.SKIP
+end
 
 -- Those it may go on, in order, once each: { r ... } (B.read's) whose class takes it, in reach; and whether any who
 -- lack it are out of reach.
@@ -134,26 +162,28 @@ function B.candidates(spec, spell)
   return out, away
 end
 
--- The pick going on r.
-local function on(spell, r)
+-- The pick of base going on r.
+local function on(base, r)
   local unit = r.unit
-  return { spell = spell, unit = unit, name = unit ~= "player" and r.name or nil,
-    line = "/cast [@" .. unit .. (unit == "player" and "" or ",help,nodead") .. "] " .. spell }
+  return { base = base, spell = base, unit = unit, who = r.name, name = unit ~= "player" and r.name or nil,
+    ready = B.ready(base), line = "/cast [@" .. unit .. (unit == "player" and "" or ",help,nodead") .. "] " .. base }
 end
 
--- What a press of e casts now: { spell, unit, name (nil: you), line (the macro line) }, or { why } (the one line to
--- say when nobody needs it); nil when e isn't a smart one. The first missing it; else the one with least left, under
--- REFRESH; else nothing.
+-- What a press of e casts now: { spell, unit, name (nil: you), line (the macro line), base (e's spell), who (their
+-- name), ready (B.ready) }, or { why } (the one line to say when nobody needs it); nil when e isn't a smart one. The
+-- first missing it, not tried a moment ago; else the one with least left, under REFRESH; else nothing.
 function B.pick(e)
   local spec, spell = B.spec(e)
   if not spec then return nil end
   local list, away = B.candidates(spec, spell)
   for _, r in ipairs(list) do
-    if not r.left then return on(spell, r) end
+    if not r.left then
+      if B.skipped(spell, r) then away = true else return on(spell, r) end
+    end
   end
   local least
   for _, r in ipairs(list) do
-    if r.left < B.REFRESH and (not least or r.left < least.left) then least = r end
+    if r.left and r.left < B.REFRESH and (not least or r.left < least.left) then least = r end
   end
   if least then return on(spell, least) end
   return { spell = spell, why = "Everyone " .. (away and "in reach " or "") .. "has " .. spell .. "." }

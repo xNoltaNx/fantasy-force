@@ -48,7 +48,7 @@ local function mk(name, class, opts)
     roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end,
     onCast = function(spell, unit)
       local aura = LANDS[spell]
-      if not aura or opts.miss then return end
+      if not aura or c.miss then return end -- c.miss: out of sight, the cast went nowhere
       local m = c.unit(unit or "target") or c.unit("player")
       if not m then return end
       local who = { m }
@@ -146,10 +146,13 @@ do
   who = buffed(Z, "intellect")
   check(who == "Thrall", "you have it: the party: " .. tostring(who))
 
+  -- (his runs out, long after: not one tried a moment ago)
+  run(10)
   group.members[1].auras = {}
   Z.targetName, Z.targetHostile, Z.targetClass = "Brightblade", true, "MAGE"
   who = buffed(Z, "intellect")
   check(who == "Thrall", "an enemy mage targeted: never on them: " .. tostring(who))
+  run(10)
   group.members[1].auras = {}
   Z.targetHostile, Z.targetNpc = nil, true
   who = buffed(Z, "intellect")
@@ -197,4 +200,38 @@ do
   end
   who, got = buffed(Z, "intellect")
   check(not who and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1), "then everyone has it")
+end
+
+-- ---------------------------------------------------------- tried a moment ago --
+-- One tried a moment ago who still lacks it (out of sight: the cast went nowhere) is passed by for a few seconds, so
+-- the next press finds the next; a press that only met the spell's cooldown (the global one) tried nobody.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Thrall", class = "SHAMAN" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  Z.miss = true
+  local who = buffed(Z, "intellect")
+  check(who == "Sylvi", "Sylvi first: " .. tostring(who))
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "she's still without it, tried a moment ago: Thrall next: " .. tostring(who))
+  local got
+  who, got = buffed(Z, "intellect")
+  check(not who and printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1),
+    "both tried a moment ago: nothing, and why: " .. tostring(Z.chat[#Z.chat]))
+  run(6)
+  who = buffed(Z, "intellect")
+  check(who == "Sylvi", "a few seconds on: Sylvi again: " .. tostring(who))
+  run(6)
+  -- the global cooldown running: the cast can't go, so nobody counts as tried
+  local busy = true
+  Z.env.C_Spell.GetSpellCooldown = function()
+    return { startTime = busy and now or 0, duration = busy and 1.5 or 0, isEnabled = true }
+  end
+  who = buffed(Z, "intellect")
+  check(who == "Sylvi", "on the global cooldown: Sylvi: " .. tostring(who))
+  busy = false
+  who = buffed(Z, "intellect")
+  check(who == "Sylvi", "that press tried nobody: Sylvi again: " .. tostring(who))
+  Z.miss = false
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "it lands: Thrall next: " .. tostring(who))
 end
