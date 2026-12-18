@@ -253,11 +253,7 @@ local function allRow(a, i)
   r = {}
   r.stripe = C.tex(c, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
   r.stripe:SetVertexColor(1, 1, 1, C.INK.stripe[4])
-  r.badge = C.tex(c, "ARTWORK", 0, "Interface\\Buttons\\GoldRing64")
-  r.badge:SetSize(15, 15)
-  r.num = C.text(c, "heading", 9, { 0.16, 0.09, 0.02 })
-  r.num:SetPoint("CENTER", r.badge, "CENTER", 0, 0)
-  r.num:SetJustifyH("CENTER")
+  C.rankBadge(r, c, 15)
   r.name = C.text(c, "body", 12, C.INK.text)
   r.value = C.text(c, "body", 12, C.INK.text)
   r.value:SetJustifyH("RIGHT")
@@ -314,7 +310,7 @@ function C.drawAllStats()
     if n % 2 == 0 and not big then r.stripe:Show() else r.stripe:Hide() end
     r.badge:ClearAllPoints()
     r.badge:SetPoint("LEFT", a.content, "TOPLEFT", P.pad - 2, y - h / 2)
-    if rank then r.num:SetText(tostring(rank)) r.badge:Show() r.num:Show() else r.badge:Hide() r.num:Hide() end
+    C.showRank(r, rank)
     r.name:ClearAllPoints()
     r.value:ClearAllPoints()
     if big then
@@ -390,7 +386,8 @@ function C.drawAllStats()
   y = y - 4 - num(try(a.resist.GetStringHeight, a.resist), 14)
   for i = n + 1, #a.rows do
     local r = a.rows[i]
-    for _, t in ipairs({ r.stripe, r.badge, r.num, r.name, r.value }) do t:Hide() end
+    for _, t in ipairs({ r.stripe, r.name, r.value }) do t:Hide() end
+    C.showRank(r, nil)
   end
   for i = hn + 1, #a.heads do a.heads[i]:Hide() a.rules[i]:Hide() end
   a.content.length = -y + 4

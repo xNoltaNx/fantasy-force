@@ -991,6 +991,48 @@ local function overflows(c, root, whole)
   return out
 end
 
+-- The rank on each of your best (the Director, 17 Dec, build 12, of the gold coins 1 to 6 with small engraved numbers
+-- in a darker gold: "the priority 1,2,3,4 buttons are not clear enough"): the numeral big and heavy in the bold item
+-- font, dark on the flat bright gold face of our badge (CharBadge: flat white under the numeral, tinted; char-art.test.mjs
+-- checks the face), at 4.5 to 1 or better where it sits, with no shadow to smudge it; number one a brighter ring round
+-- it. They do nothing on a click, so nothing on them looks like a button: no bevel, no highlight, no mouse.
+do
+  local B = mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure })
+  local BC = B.ns.char
+  B.slash("char")
+  run(0.3)
+  local s = BC.statsView
+  local function lin(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+  local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+  local ranked = 0
+  for i, r in ipairs(s.rows) do
+    if visible(r.badge) then
+      ranked = ranked + 1
+      check(r.badge._texture:find("CharBadge$"), i .. ": our flat badge: " .. tostring(r.badge._texture))
+      check(r.badge._kind == "Texture" and not r.badgeLit, i .. ": a picture, nothing to press")
+      local file, size = B.measureFont(r.num):match("^@(.-)|([%d%.]+)$")
+      local _, _, bw, bh = FakeGame.rect(B, r.badge)
+      check(file and file:find("CharItemBold", 1, true) and tonumber(size) >= bh * 0.66,
+        i .. ": the numeral heavy, filling most of the badge: " .. tostring(B.measureFont(r.num)) .. " on " .. bh)
+      -- where it sits: the badge's middle
+      local gl, gb, gw, gh = FakeGame.glyphs(B, r.num)
+      local bl, bb = FakeGame.rect(B, r.badge)
+      check(math.abs((gl + gw / 2) - (bl + bw / 2)) < 1 and math.abs((gb + gh / 2) - (bb + bh / 2)) < 1.5,
+        i .. ": in the badge's middle")
+      local face, ink = r.badge._vertex, r.num._color
+      local a, b = lum(face), lum(ink)
+      local ratio = (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
+      check(ratio >= 4.5, string.format("%d: the numeral on its face %.2f to 1", i, ratio))
+      check((r.badge._alpha or 1) == 1 and (face[4] or 1) == 1, i .. ": the face solid")
+      check(r.num._shadowColor and r.num._shadowColor[4] == 0, i .. ": no shadow under the numeral")
+    end
+  end
+  check(ranked >= 5, "(a mage's best ranked: " .. ranked .. ")")
+  check(visible(s.rows[1].ring), "number one ringed")
+  for i = 2, ranked do check(not visible(s.rows[i].ring), i .. ": no ring") end
+  B.slash("char")
+end
+
 -- One size in a set of boxes (the Director, 17 Dec, build 12, of two plates: "i don't think i like text being different
 -- sizes in these boxes": "Rune of the Dawn" big beside "Royal Seal of Eldre'T..." made smaller and still cut short).
 -- Every item name in the slot boxes is one size, in both views; a long name never shrinks: it wraps to a second line at

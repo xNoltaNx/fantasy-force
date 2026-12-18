@@ -55,14 +55,12 @@ const CHEVRON = paint(32, 32, (nx, ny) => {
   const c = core > 0.01 ? [1, 1, 1].map((v) => v * (0.25 + 0.75 * core / Math.max(a, 1e-6))) : [0.05, 0.04, 0.03];
   return [...c, a];
 });
-// the rank's badge: a gold disc with a dark rim and a light above (shown as it is, a number on it)
-const BADGE = paint(32, 32, (nx, ny) => {
+// the rank's badge: a flat round coin, its face flat white where the numeral sits (tinted bright gold in the game; no
+// bevel, light or engraving to fight the number), a darker rim and a darker line round its edge
+const BADGE = paint(64, 64, (nx, ny) => {
   const r = Math.hypot(nx - 0.5, ny - 0.5) * 2;
-  const face = mix([1, 0.88, 0.56], [0.78, 0.55, 0.2], r + (ny - 0.5) * 0.6);
-  const rim = smooth(0.74, 0.84, r);
-  const c = mix(face, [0.36, 0.24, 0.08], rim);
-  const lit = Math.exp(-(((nx - 0.5) / 0.28) ** 2) - (((ny - 0.28) / 0.12) ** 2)) * 0.35;
-  return [...c.map((v) => clamp(v + lit)), 1 - smooth(0.92, 1, r)];
+  const v = 1 - 0.38 * smooth(0.7, 0.78, r) - 0.32 * smooth(0.86, 0.94, r);
+  return [v, v, v, 1 - smooth(0.95, 1, r)];
 });
 // an ember: a hot core with a short soft tail upward (tinted by the spec)
 const EMBER = paint(32, 32, (nx, ny) => {
@@ -370,7 +368,7 @@ const LANDS = {
 
 const FILES = [
   ['CharChevron', CHEVRON, 32, 32, true],
-  ['CharBadge', BADGE, 32, 32],
+  ['CharBadge', BADGE, 64, 64],
   ['CharEmber', EMBER, 32, 32, true],
   ['CharSnow', SNOW, 32, 32, true],
   ['CharWisp', WISP, 128, 128, true],

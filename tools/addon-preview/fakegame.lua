@@ -242,6 +242,9 @@ function FakeGame.newClient(o)
   function Frame.SetJustifyH(f, j) f._justifyH = j end
   function Frame.SetJustifyV(f, j) f._justifyV = j end
   function Frame.SetWordWrap(f, on) f._wrap = on and true or false end
+  -- a font string's own shadow, over its font object's
+  function Frame.SetShadowColor(f, r, g, b, a) f._shadowColor = { r, g, b, a or 1 } end
+  function Frame.SetShadowOffset(f, x, y) f._shadowOffset = { x, y } end
   function Frame.SetSpacing(f, s) f._spacing = s end
   -- The font measure is given: a font object's name, or "@<file>|<size>" for a font the addon made (CreateFont,
   -- SetFont), so the preview measures it in that font.

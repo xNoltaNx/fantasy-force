@@ -257,6 +257,10 @@ do
   check(allRow("Spell Power").value:GetText() == "365" and allRow("Health").value:GetText() == "3145", "Spell Power, Health")
   check(allRow("Hit").badge:IsShown() and allRow("Hit").num:GetText() == "1", "your best wear their rank: Hit 1")
   check(not allRow("Strength").badge:IsShown(), "the rest none")
+  -- the same badge as Best stats (C.rankBadge): flat gold, its numeral heavy and dark, number one ringed
+  local hit = allRow("Hit")
+  check(hit.badge._texture:find("CharBadge$") and A.measureFont(hit.num):find("CharItemBold", 1, true)
+    and hit.ring:IsShown(), "Best stats' own badge, numeral and ring")
   check(plain(C.allStats.resist:GetText()):find("Arcane", 1, true), "the resistances together")
   -- every line clear of the column's gold, the resistances too (measured in each font's own size)
   do

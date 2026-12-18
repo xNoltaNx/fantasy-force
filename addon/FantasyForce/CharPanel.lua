@@ -705,7 +705,7 @@ C.INK = {
 }
 -- the game's own edges: its gold dialog border and its tooltip's
 C.EDGES = { gold = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tooltip = "Interface\\Tooltips\\UI-Tooltip-Border" }
-C.FONT = { body = MEDIA .. "CharBody.ttf", heading = MEDIA .. "CharHeading.ttf" }
+C.FONT = { body = MEDIA .. "CharBody.ttf", heading = MEDIA .. "CharHeading.ttf", bold = MEDIA .. "CharItemBold.ttf" }
 
 -- The gear's names and enchant lines, in both views: heavier than the page's body, a size up, on a full shadow (the
 -- Director, 17 Dec: "I want a more readable font for our item fonts it's a bit hard on the eyes, too thin"). One of
@@ -728,10 +728,11 @@ function C.itemFont()
   return default or C.ITEM_FONTS[1]
 end
 
--- Our fonts at a size, made once (CreateFont); the game's own font if ours won't load. "item": the item font picked.
+-- Our fonts at a size, made once (CreateFont); the game's own font if ours won't load. "item": the item font picked;
+-- "bold": Nunito Bold always (a rank's numeral).
 C.fonts = {}
 function C.font(kind, size)
-  local file, name, shadow = C.FONT[kind], (kind == "heading" and "Heading" or "Body"), 0.85
+  local file, name, shadow = C.FONT[kind], (kind == "heading" and "Heading" or kind == "bold" and "Bold" or "Body"), 0.85
   if kind == "item" then
     local c = C.itemFont()
     file, name, shadow = c.file, "Item" .. c.key:sub(1, 1):upper() .. c.key:sub(2), 1
@@ -749,8 +750,8 @@ function C.font(kind, size)
   return C.fonts[key]
 end
 
--- The item font switched: every gear line takes it at its own size, then the gear is painted again (a plate's long
--- name fitted again). The same frames: nothing made again, no reload.
+-- The item font switched: every gear line takes it at its own size, then the gear is painted again. The same frames:
+-- nothing made again, no reload.
 C.itemTexts = {} -- { font string, size } of every gear line (C.slotParts)
 function C.setItemFont(key)
   C.settings().itemFont = key ~= C.ITEM_FONT_DEFAULT and key or nil
@@ -3025,18 +3026,45 @@ local function statRule(s, i, y)
   t:Show()
 end
 
+-- A rank on its badge (your best, in order: Best stats and the All sheet, CharSheet.lua), the Director's Note (17 Dec,
+-- build 12, of gold coins with small numbers engraved in a darker gold): "the priority 1,2,3,4 buttons are not clear
+-- enough". The numeral big and heavy (Nunito Bold, most of the badge), dark on a flat bright gold coin (CharBadge: its
+-- face flat white, tinted C.BADGE.face; no bevel or engraving under the numeral), over 10 to 1, with no shadow to smudge
+-- it; number one a brighter ring round it (the game's gold ring). A picture: it does nothing on a click, so nothing on
+-- it looks like a button. r gets badge, ring and num.
+C.BADGE = { face = { 0.98, 0.79, 0.38 }, ink = { 0.12, 0.07, 0.02 }, numeral = 0.7, ring = 1.3 }
+function C.rankBadge(r, parent, size)
+  local B = C.BADGE
+  r.badge = tex(parent, "ARTWORK", 0, MEDIA .. "CharBadge")
+  r.badge:SetSize(size, size)
+  r.badge:SetVertexColor(B.face[1], B.face[2], B.face[3], 1)
+  local rs = floor(size * B.ring + 0.5)
+  r.ring = tex(parent, "ARTWORK", 1, "Interface\\Common\\GoldRing")
+  r.ring:SetSize(rs, rs)
+  r.ring:SetPoint("CENTER", r.badge, "CENTER", 0, 0)
+  r.ring:Hide()
+  r.num = C.text(parent, "bold", floor(size * B.numeral + 0.5), B.ink)
+  r.num:SetPoint("CENTER", r.badge, "CENTER", 0, 0)
+  r.num:SetJustifyH("CENTER")
+  try(r.num.SetShadowColor, r.num, 0, 0, 0, 0)
+  return r
+end
+
+-- The badge shows rank (a number), or nothing for nil.
+function C.showRank(r, rank)
+  if rank then r.num:SetText(tostring(rank)) end
+  r.badge:SetShown(rank ~= nil)
+  r.num:SetShown(rank ~= nil)
+  r.ring:SetShown(rank == 1)
+end
+
 local function statRow(s, i)
   local r = s.rows[i]
   if r then return r end
   local P = C.STATS
   local b = s.list or s
   r = {}
-  r.badge = tex(b, "ARTWORK", 0, "Interface\\Buttons\\GoldRing64")
-  r.badge:SetSize(P.medal, P.medal)
-  r.num = C.text(b, "heading", 13, { 0.16, 0.09, 0.02 })
-  r.num:SetPoint("CENTER", r.badge, "CENTER", 0, 0)
-  r.num:SetJustifyH("CENTER")
-  try(r.num.SetShadowColor, r.num, 1, 0.9, 0.6, 0.35)
+  C.rankBadge(r, b, P.medal)
   r.icon = tex(b, "ARTWORK", 0)
   try(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
   r.iconFrame = tex(b, "ARTWORK", 1, "Interface\\Buttons\\UI-Quickslot2")
@@ -3234,7 +3262,7 @@ function C.drawStats()
     local rowH = ranked and P.medal or 16
     r.badge:ClearAllPoints()
     r.badge:SetPoint("TOPLEFT", L, "TOPLEFT", P.pad - 2, y + 1)
-    if ranked then r.num:SetText(tostring(row.rank)) r.badge:Show() r.num:Show() else r.badge:Hide() r.num:Hide() end
+    C.showRank(r, ranked and row.rank or nil)
     -- its picture: in the game's item-slot frame for your best, small and faded for the rest
     local isz = ranked and P.icon or 15
     local ix = ranked and (P.pad + P.medal + 6) or (P.pad + 8)
@@ -3298,9 +3326,9 @@ function C.drawStats()
   end
   for i = n + 1, #s.rows do
     local r = s.rows[i]
-    for _, fs in ipairs({ r.name, r.value, r.line, r.num, r.target }) do fs:Hide() end
+    for _, fs in ipairs({ r.name, r.value, r.line, r.target }) do fs:Hide() end
     hideStatBars(r, 1)
-    r.badge:Hide()
+    C.showRank(r, nil)
     r.icon:Hide()
     r.iconFrame:Hide()
   end
