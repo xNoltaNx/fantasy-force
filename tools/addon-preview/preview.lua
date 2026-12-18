@@ -12,6 +12,7 @@ local P = {}
 local client, world, settings
 local timers, chatOut, notices, errors, caught = {}, {}, {}, {}, 0
 local cursorX, cursorY = 0, 0
+local mailBoxes = nil -- the Send Mail stand-in's To, Subject and Body, from the game's boxes (P.mail makes it)
 
 local RACES = { Troll = { "Troll", "Troll" }, Orc = { "Orc", "Orc" }, Tauren = { "Tauren", "Tauren" },
   Undead = { "Undead", "Scourge" }, Skyborne = { "Skyborne", "Skyborne" }, Human = { "Human", "Human" } }
@@ -137,7 +138,7 @@ end
 -- session (a /reload keeps them) or "" for a first start.
 function P.start(race, officer, blocked, data, savedDB, savedChar, openTab, screenW, screenH)
   settings = { race = race, officer = officer, blocked = blocked, data = data }
-  timers, chatOut, notices, errors = {}, {}, {}, {}
+  timers, chatOut, notices, errors, mailBoxes = {}, {}, {}, {}, nil
   local now = HOST_time()
   world = makeWorld(now)
   local db, charDB
@@ -217,6 +218,7 @@ local function color(c) if c then return { c[1], c[2], c[3], c[4] or 1 } end end
 -- Everything shown, in drawing order, with CSS positions (pixels from the top left).
 function P.snapshot()
   local H = client.screenH
+  if mailBoxes then pcall(mailBoxes) end
   client.memo = {}
   local frames = {}
   local function visit(f)
@@ -476,7 +478,24 @@ function P.mail(open)
     text("Subject:", "GameFontNormal", 16, 64)
     box(76, 60, 246, 20, 0, 0, 0, 0.55)
     box(10, 84, 314, 204, 0.79, 0.71, 0.55, 1)
-    text("(the game's Send Mail)", "GameFontDisableSmall", 104, 180):SetTextColor(0.29, 0.21, 0.12)
+    -- what the addon put in the game's To, Subject and Body boxes (their own SetText), drawn where the game shows it
+    local hint = text("(the game's Send Mail)", "GameFontDisableSmall", 104, 180)
+    hint:SetTextColor(0.29, 0.21, 0.12)
+    local to = text("", "GameFontHighlight", 58, 38)
+    local subject = text("", "GameFontHighlight", 82, 64)
+    subject:SetWidth(236)
+    subject:SetWordWrap(false)
+    local body = text("", "GameFontHighlight", 20, 94)
+    body:SetWidth(294)
+    body:SetJustifyH("LEFT")
+    body:SetTextColor(0.18, 0.12, 0.06)
+    mailBoxes = function()
+      to:SetText(env.SendMailNameEditBox:GetText() or "")
+      subject:SetText(env.SendMailSubjectEditBox:GetText() or "")
+      local b = env.SendMailBodyEditBox:GetText() or ""
+      body:SetText(b)
+      if b ~= "" then hint:Hide() else hint:Show() end
+    end
     for i = 0, 11 do
       box(19 + (i % 6) * 51, 296 + math.floor(i / 6) * 42, 37, 37, 0.06, 0.05, 0.04, 1)
     end
