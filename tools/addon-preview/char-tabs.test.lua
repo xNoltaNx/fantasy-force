@@ -1093,6 +1093,307 @@ do
   A.slash("char")
 end
 
+-- Reputation favorites (the Director, 18 Dec): right-click a faction pins it to a "Favorites" header at the top,
+-- in the order pinned, with its standing bar and subtle category note, while remaining in its own category below;
+-- a gold star marks it in both places; left-click selection and detail controls work identically from either row;
+-- right-click unpins from either place; no pins, no Favorites header; honest counts; survives /reload, folded
+-- categories, and UPDATE_FACTION live updates; tooltip refreshes in place on right-click.
+do
+  local function mkRepData()
+    return {
+      { name = "Horde", header = true },
+      { id = 76, name = "Orgrimmar", reaction = 6, min = 9000, max = 21000, value = 13200 },
+      { id = 530, name = "Darkspear Trolls", reaction = 7, min = 21000, max = 42000, value = 30500 },
+      { name = "Steamwheedle Cartel", header = true },
+      { id = 21, name = "Booty Bay", reaction = 5, min = 3000, max = 9000, value = 5200, canWar = true },
+      { id = 369, name = "Gadgetzan", reaction = 6, min = 9000, max = 21000, value = 9800, canWar = true,
+        description = "Capital of the Steamwheedle Cartel." },
+      { id = 470, name = "Ratchet", reaction = 5, min = 3000, max = 9000, value = 4100, canWar = true },
+      { name = "Other", header = true },
+      { id = 529, name = "Argent Dawn", reaction = 6, min = 9000, max = 21000, value = 15000, canWar = true, watched = true },
+      { id = 609, name = "Cenarion Circle", reaction = 5, min = 3000, max = 9000, value = 6000, canWar = true,
+        description = "Druids of Moonglade watching over Silithus." },
+      { id = 576, name = "Timbermaw Hold", reaction = 3, min = -3000, max = 0, value = -1100, canWar = true },
+    }
+  end
+  local function allMatches(p, name)
+    local out = {}
+    for _, r in ipairs(pageRows(p)) do if rowName(r) == name then out[#out + 1] = r end end
+    return out
+  end
+  local function hasClick(r, want)
+    for _, c in ipairs(r._clicks or {}) do if c == want then return true end end
+    return false
+  end
+  local function tipHas(c, want)
+    if not c.tooltip._shown then return false end
+    for _, ln in ipairs(c.tooltip._lines or {}) do if plain(ln) == want then return true end end
+    return false
+  end
+
+  local reps = mkRepData()
+  local S = mk("Azujin Rimetusk", "MAGE", { factions = reps })
+  local SC = S.ns.char
+  S.slash("char")
+  press(SC.tabButton("reputation"))
+  local p = SC.tabPages.reputation
+
+  -- no pins: no Favorites header, no stars, honest count
+  check(not pageRow(p, "Favorites"), "rep: no pins, no Favorites header")
+  check(plain(p.sub:GetText()) == "8 factions", "rep: 8 factions: " .. plain(p.sub:GetText()))
+  local gz = pageRow(p, "Gadgetzan")
+  check(gz and hasClick(gz, "RightButtonUp"), "rep: rows accept right-clicks")
+  check(not visible(gz.star), "rep: unpinned has no star")
+
+  -- left-click selects without pinning; right-click on a category header does nothing
+  FakeGame.click(S, gz, "LeftButton")
+  check(not pageRow(p, "Favorites") and plain(p.detail.title:GetText()) == "Gadgetzan", "rep: left-click selects without pinning")
+  FakeGame.click(S, pageRow(p, "Steamwheedle Cartel"), "RightButton")
+  check(not pageRow(p, "Favorites") and pageRow(p, "Gadgetzan"), "rep: right-click on a category header does nothing")
+
+  -- right-click pins Gadgetzan under Favorites with gold star in both places, bar intact, honest count
+  FakeGame.click(S, pageRow(p, "Gadgetzan"), "RightButton")
+  local rows = pageRows(p)
+  check(rowName(rows[1]) == "Favorites" and rows[1].data.header, "rep: Favorites header first on the page")
+  check(rowName(rows[2]) == "Gadgetzan" and visible(rows[2].bar)
+    and plain(rows[2].bar.label:GetText()) == "Honored" and plain(rows[2].bar.value:GetText()) == "800 / 12,000",
+    "rep: pinned faction under Favorites with its standing bar")
+  check(visible(rows[2].note) and plain(rows[2].note:GetText()) == "Steamwheedle Cartel",
+    "rep: category note in small quiet words on Favorites row: " .. tostring(rows[2].note and plain(rows[2].note:GetText())))
+  check(visible(rows[2].star) and rows[2].star._texture == SC.FAV_STAR, "rep: gold star on Favorites row")
+  local both = allMatches(p, "Gadgetzan")
+  check(#both == 2, "rep: stays in its own category below too: " .. #both)
+  check(visible(both[2].star) and both[2].star._texture == SC.FAV_STAR, "rep: gold star in its own category too")
+  check(not visible(both[2].note), "rep: no duplicate category note under its own category")
+  check(not visible(pageRow(p, "Cenarion Circle").star), "rep: unpinned factions stay unstarred")
+  check(plain(p.sub:GetText()) == "8 factions", "rep: subtitle count stays honest: " .. plain(p.sub:GetText()))
+
+  -- pin a second faction: order pinned is kept (Gadgetzan first, Cenarion Circle second)
+  FakeGame.click(S, pageRow(p, "Cenarion Circle"), "RightButton")
+  rows = pageRows(p)
+  check(rowName(rows[1]) == "Favorites" and rowName(rows[2]) == "Gadgetzan" and rowName(rows[3]) == "Cenarion Circle",
+    "rep: order pinned kept: " .. rowName(rows[2]) .. ", " .. rowName(rows[3]))
+  check(visible(rows[3].note) and plain(rows[3].note:GetText()) == "Other", "rep: second pin's category")
+
+  -- left-click selection & detail pane work identically from BOTH Favorites copy and home-category row
+  local d = p.detail
+  local gzBoth = allMatches(p, "Gadgetzan")
+  FakeGame.click(S, gzBoth[1], "LeftButton")
+  gzBoth = allMatches(p, "Gadgetzan")
+  check(gzBoth[1].lit:IsShown() and not gzBoth[2].lit:IsShown(), "rep: selecting Favorites row lights only Favorites row")
+  check(plain(d.title:GetText()) == "Gadgetzan" and plain(d.sub:GetText()) == "Honored  \194\183  800 / 12,000"
+    and plain(d.body:GetText()):find("Steamwheedle Cartel", 1, true), "rep: Favorites row opens detail pane")
+  FakeGame.click(S, d.checks[3]) -- Show as experience bar
+  run(1)
+  check(reps[6].watched and not reps[9].watched, "rep: Watch as experience bar works from Favorites row")
+  FakeGame.click(S, d.checks[1]) -- At war
+  run(1)
+  gzBoth = allMatches(p, "Gadgetzan")
+  check(reps[6].atWar and gzBoth[1].data.red and gzBoth[2].data.red, "rep: At war works from Favorites row, both rows turn red")
+  FakeGame.click(S, d.checks[1]) -- At war off
+  run(1)
+  FakeGame.click(S, d.checks[2]) -- Inactive on
+  run(1)
+  gzBoth = allMatches(p, "Gadgetzan")
+  check(reps[6].inactive and gzBoth[1].data.quiet and gzBoth[2].data.quiet, "rep: Inactive works from Favorites row, both rows quiet")
+  FakeGame.click(S, d.checks[2]) -- Inactive off
+  run(1)
+
+  -- select from home-category row: clean highlight on home row only, same detail pane
+  gzBoth = allMatches(p, "Gadgetzan")
+  FakeGame.click(S, gzBoth[2], "LeftButton")
+  gzBoth = allMatches(p, "Gadgetzan")
+  check(not gzBoth[1].lit:IsShown() and gzBoth[2].lit:IsShown(), "rep: selecting home row lights only home row")
+  check(plain(d.title:GetText()) == "Gadgetzan" and d.checks[3]:GetChecked(), "rep: home row detail matches watched state")
+
+  -- right-click unpins from Favorites row and from home-category row; last unpin removes Favorites header
+  FakeGame.click(S, gzBoth[1], "RightButton")
+  rows = pageRows(p)
+  check(rowName(rows[1]) == "Favorites" and rowName(rows[2]) == "Cenarion Circle", "rep: Gadgetzan unpinned from Favorites")
+  check(#allMatches(p, "Gadgetzan") == 1 and not visible(pageRow(p, "Gadgetzan").star), "rep: Gadgetzan stays in category, star gone")
+  local ccBoth = allMatches(p, "Cenarion Circle")
+  check(#ccBoth == 2, "rep: Cenarion Circle still in both places")
+  FakeGame.click(S, ccBoth[2], "RightButton")
+  check(not pageRow(p, "Favorites"), "rep: last unpin removes Favorites header")
+  check(not visible(pageRow(p, "Cenarion Circle").star), "rep: star gone")
+  check(S.db().charPanel.repPins["Azujin Rimetusk"] == nil, "rep: no pins left keeps nothing")
+
+  -- kept per character in C.settings().repPins by factionID; C.toggleRepPin / C.repPinned / C.repPins
+  check(SC.toggleRepPin(369) == true and SC.repPinned(369) == true, "rep: toggleRepPin pins")
+  check(SC.toggleRepPin(609) == true and #SC.repPins() == 2, "rep: repPins lists both")
+  SC.hooked(p.draw)
+  local kept = S.db().charPanel.repPins and S.db().charPanel.repPins["Azujin Rimetusk"]
+  check(type(kept) == "table" and kept[1] == 369 and kept[2] == 609 and #kept == 2, "rep: kept per character by factionID in order")
+
+  -- folding its home category leaves the pinned faction visible under Favorites, with live UPDATE_FACTION updates
+  FakeGame.click(S, pageRow(p, "Steamwheedle Cartel"))
+  run(1)
+  check(#allMatches(p, "Gadgetzan") == 1 and rowName(pageRows(p)[2]) == "Gadgetzan",
+    "rep: home category folded, pinned faction stays under Favorites")
+  check(not pageRows(p)[2].data.quiet, "rep: folded pinned faction is not falsely marked inactive")
+  reps[6].value = 12000
+  S.fire("UPDATE_FACTION")
+  run(1)
+  check(plain(pageRows(p)[2].bar.value:GetText()) == "3,000 / 12,000",
+    "rep: live UPDATE_FACTION refreshes pinned faction even while home category folded: " .. plain(pageRows(p)[2].bar.value:GetText()))
+  FakeGame.click(S, pageRows(p)[2], "LeftButton")
+  check(plain(d.title:GetText()) == "Gadgetzan" and plain(d.sub:GetText()) == "Honored  \194\183  3,000 / 12,000",
+    "rep: detail pane works for folded pinned faction")
+  -- expand home category again and verify UPDATE_FACTION refreshes BOTH rows
+  FakeGame.click(S, pageRow(p, "Steamwheedle Cartel"))
+  run(1)
+  reps[6].value = 15000
+  S.fire("UPDATE_FACTION")
+  run(1)
+  local updated = allMatches(p, "Gadgetzan")
+  check(#updated == 2 and plain(updated[1].bar.value:GetText()) == "6,000 / 12,000"
+    and plain(updated[2].bar.value:GetText()) == "6,000 / 12,000",
+    "rep: UPDATE_FACTION refreshes both Favorites and home row")
+
+  -- Favorites header folds and opens on left-click, ignores right-click
+  FakeGame.click(S, pageRow(p, "Favorites"), "RightButton")
+  check(#allMatches(p, "Gadgetzan") == 2, "rep: right-click on Favorites header does nothing")
+  FakeGame.click(S, pageRow(p, "Favorites"), "LeftButton")
+  check(#allMatches(p, "Gadgetzan") == 1 and pageRow(p, "Favorites").data.collapsed, "rep: Favorites header folds")
+  FakeGame.click(S, pageRow(p, "Favorites"), "LeftButton")
+  check(#allMatches(p, "Gadgetzan") == 2, "rep: Favorites header opens")
+  S.slash("char")
+
+  -- /reload: fresh client with the same SavedVariables keeps pins in order with updated standing
+  local sharedDB = S.db()
+  local R = mk("Azujin Rimetusk", "MAGE", { db = sharedDB, factions = reps })
+  local RC = R.ns.char
+  R.slash("char")
+  press(RC.tabButton("reputation"))
+  local rp = RC.tabPages.reputation
+  local rrows = pageRows(rp)
+  check(rowName(rrows[1]) == "Favorites" and rowName(rrows[2]) == "Gadgetzan"
+    and plain(rrows[2].bar.value:GetText()) == "6,000 / 12,000" and rowName(rrows[3]) == "Cenarion Circle",
+    "rep: pins survive /reload with updated standing")
+  check(visible(rrows[2].star) and visible(allMatches(rp, "Gadgetzan")[2].star), "rep: stars kept after /reload")
+  R.slash("char")
+
+  -- another character on the same account has its own pins
+  local O = mk("Brakka Ironhide", "WARRIOR", { db = sharedDB, factions = mkRepData(), race = { "Orc", "Orc" } })
+  local OC = O.ns.char
+  O.slash("char")
+  press(OC.tabButton("reputation"))
+  local op = OC.tabPages.reputation
+  check(not pageRow(op, "Favorites"), "rep: another character starts with no pins")
+  FakeGame.click(O, pageRow(op, "Orgrimmar"), "RightButton")
+  check(rowName(pageRows(op)[2]) == "Orgrimmar", "rep: other character pins its own")
+  check(sharedDB.charPanel.repPins["Azujin Rimetusk"][1] == 369 and #sharedDB.charPanel.repPins["Azujin Rimetusk"] == 2,
+    "rep: first character's pins untouched")
+  O.slash("char")
+
+  -- fallback to faction name when client lacks factionID (and no GetFactionDataByID), survives /reload and folded category
+  local noIdReps = mkRepData()
+  local N1 = mk("NoId Mage", "MAGE", { factions = noIdReps, noFactionID = true, noFactionDataByID = true })
+  local N1C = N1.ns.char
+  N1.slash("char")
+  press(N1C.tabButton("reputation"))
+  local np1 = N1C.tabPages.reputation
+  FakeGame.click(N1, pageRow(np1, "Gadgetzan"), "RightButton")
+  check(N1.db().charPanel.repPins["NoId Mage"][1] == "Gadgetzan", "rep: falls back to name when factionID absent")
+  FakeGame.click(N1, pageRow(np1, "Steamwheedle Cartel"))
+  run(1)
+  check(rowName(pageRows(np1)[2]) == "Gadgetzan", "rep: cached fallback keeps pinned faction visible when folded")
+  FakeGame.click(N1, pageRow(np1, "Steamwheedle Cartel"))
+  run(1)
+  N1.slash("char")
+  local N2 = mk("NoId Mage", "MAGE", { db = N1.db(), factions = noIdReps, noFactionID = true, noFactionDataByID = true })
+  local N2C = N2.ns.char
+  N2.slash("char")
+  press(N2C.tabButton("reputation"))
+  check(rowName(pageRows(N2C.tabPages.reputation)[1]) == "Favorites"
+    and rowName(pageRows(N2C.tabPages.reputation)[2]) == "Gadgetzan", "rep: name-keyed pin survives /reload")
+  N2.slash("char")
+
+  -- tooltip of a reputation row: "Right-click: pin to the top" (or "Right-click: unpin"), refreshing in place; none on headers
+  R.slash("char")
+  press(RC.tabButton("reputation"))
+  rp = RC.tabPages.reputation
+  local unpinned = pageRow(rp, "Orgrimmar")
+  unpinned._scripts.OnEnter(unpinned)
+  check(R.tooltip._shown and plain(R.tooltip._text) == "Orgrimmar", "rep: unpinned faction tooltip titled")
+  check(tipHas(R, "Right-click: pin to the top"), "rep: unpinned tooltip says Right-click: pin to the top")
+  unpinned._scripts.OnLeave(unpinned)
+  check(not R.tooltip._shown, "rep: OnLeave hides tooltip")
+
+  local favGz = allMatches(rp, "Gadgetzan")
+  for idx, r in ipairs(favGz) do
+    r._scripts.OnEnter(r)
+    check(R.tooltip._shown and plain(R.tooltip._text) == "Gadgetzan" and tipHas(R, "Right-click: unpin"),
+      "rep: pinned faction tooltip (" .. idx .. ") says Right-click: unpin")
+    r._scripts.OnLeave(r)
+  end
+
+  local hdr = pageRow(rp, "Favorites")
+  hdr._scripts.OnEnter(hdr)
+  check(not R.tooltip._shown, "rep: Favorites header shows no tooltip")
+  hdr._scripts.OnLeave(hdr)
+  local catHdr = pageRow(rp, "Horde")
+  catHdr._scripts.OnEnter(catHdr)
+  check(not R.tooltip._shown, "rep: category header shows no tooltip")
+  catHdr._scripts.OnLeave(catHdr)
+
+  -- right-click while hovered refreshes tooltip in place truthfully
+  local hoverRow = pageRow(rp, "Timbermaw Hold")
+  hoverRow._scripts.OnEnter(hoverRow)
+  check(tipHas(R, "Right-click: pin to the top"), "rep: before right-click: pin to the top")
+  FakeGame.click(R, hoverRow, "RightButton")
+  if R.tooltip._shown then
+    local nowLine = hoverRow.data
+    check(nowLine and not nowLine.header and plain(R.tooltip._text) == nowLine.name
+      and tipHas(R, nowLine.starred and "Right-click: unpin" or "Right-click: pin to the top"),
+      "rep: tooltip stays truthful after right-click while hovered")
+  end
+  hoverRow._scripts.OnLeave(hoverRow)
+  R.slash("char")
+
+  -- layout & overflow with sized font widths: normal pins and longest pinned (star, name, category note, bar clear)
+  local function checkRepPinLayout(c, label)
+    local CC = c.ns.char
+    c.slash("char")
+    press(CC.tabButton("reputation"))
+    local sp = CC.tabPages.reputation
+    for _, r in ipairs(pageRows(sp)) do
+      if not r.data.header then FakeGame.click(c, r, "RightButton") break end
+    end
+    for _, r in ipairs(pageRows(sp)) do
+      if r.data and not r.data.header then
+        local rl, rb, rw, rh = FakeGame.rect(c, r)
+        local nl, _, nw = FakeGame.glyphs(c, r.name)
+        local bl, _, _, bh = FakeGame.rect(c, r.bar)
+        local over = CC.barOver(bh)
+        local barLeft = bl - over
+        if visible(r.star) then
+          local sl, _, sw = FakeGame.rect(c, r.star)
+          check(sl + sw <= nl - 2, label .. ": star clear of name (" .. (nl - (sl + sw)) .. ")")
+        end
+        if visible(r.note) then
+          local cl, cb, cw, ch = FakeGame.glyphs(c, r.note)
+          check(cl >= nl + nw + 4, label .. ": category note clear of name (" .. (cl - (nl + nw)) .. ")")
+          check(cl + cw <= barLeft - 6, label .. ": category note clear of standing bar (" .. (barLeft - (cl + cw)) .. ")")
+          check(cb >= rb + 1 and cb + ch <= rb + rh - 1 and cl + cw <= rl + rw - 1, label .. ": category note inside row")
+        else
+          check(nl + nw <= barLeft - 6, label .. ": name clear of standing bar")
+        end
+      end
+    end
+    clearOfLines(c, sp, label)
+    c.slash("char")
+  end
+  checkRepPinLayout(mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure, factions = mkRepData() }), "pinned reputations")
+  checkRepPinLayout(mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure, factions = {
+    { name = "Steamwheedle Cartel and the Thorium Brotherhood of Blackrock Depths", header = true },
+    { id = 999, name = "The Explorers' League of Ironforge and the Sons of Hodir of Storm Peaks", reaction = 7,
+      min = 21000, max = 42000, value = 41999, canWar = true } } }), "longest pinned reputation")
+
+  check(#FakeGame.tainted(S) == 0 and #FakeGame.tainted(R) == 0 and #FakeGame.tainted(O) == 0 and #FakeGame.tainted(N1) == 0,
+    "rep: nothing of the game's written")
+end
+
 -- Skills: the game's headers and skills, each its rank on a bar; a header folds; a skill picked: its details.
 do
   A.slash("char")

@@ -649,6 +649,70 @@ function C.drawList(p)
   end
 end
 
+-- ----------------------------------------------------------- pinned favorites --
+-- Shared per-character pin lists (Reputation and Statistics), kept in FantasyForceDB.charPanel[field][character] in
+-- order pinned, plus the foldable "Favorites" section prepended above a page's normal rows and the shared tooltip
+-- helper that refreshes in place on right-click.
+local function getPins(field)
+  local s = C.settings()
+  if type(s[field]) ~= "table" then return {} end
+  local list = s[field][x.readName()]
+  if type(list) ~= "table" then return {} end
+  local out = {}
+  for _, id in ipairs(list) do out[#out + 1] = id end
+  return out
+end
+
+local function hasPin(field, id)
+  if id == nil then return false end
+  for _, kept in ipairs(getPins(field)) do if kept == id then return true end end
+  return false
+end
+
+local function togglePin(field, id)
+  if id == nil then return false end
+  local s = C.settings()
+  if type(s[field]) ~= "table" then s[field] = {} end
+  local who = x.readName()
+  local list = type(s[field][who]) == "table" and s[field][who] or {}
+  for i, kept in ipairs(list) do
+    if kept == id then
+      table.remove(list, i)
+      s[field][who] = #list > 0 and list or nil
+      return false
+    end
+  end
+  list[#list + 1] = id
+  s[field][who] = list
+  return true
+end
+
+local function pinLookup(pins)
+  local set = {}
+  for _, pid in ipairs(pins) do set[pid] = true end
+  return set
+end
+
+local function prependFavorites(out, favs, foldedTable, rest)
+  if #favs > 0 then
+    local favFolded = foldedTable.favorites and true or false
+    out[#out + 1] = { key = "cfav", name = "Favorites", header = true, collapsed = favFolded,
+      fold = function() foldedTable.favorites = not foldedTable.favorites or nil end }
+    if not favFolded then
+      for _, row in ipairs(favs) do out[#out + 1] = row end
+    end
+  end
+  for _, row in ipairs(rest) do out[#out + 1] = row end
+  return out
+end
+
+local function favTip(tt, line, sub)
+  try(tt.SetText, tt, line.name)
+  if sub and sub ~= "" then try(tt.AddLine, tt, sub, 1, 1, 1) end
+  local r, g, b = ui.quiet()
+  try(tt.AddLine, tt, line.starred and "Right-click: unpin" or "Right-click: pin to the top", r, g, b)
+end
+
 -- --------------------------------------------------------------- reputation --
 -- a standing in the game's own words (Hated ... Exalted)
 local function standing(reaction)
@@ -669,32 +733,80 @@ local function into(f)
   return { frac = (v - lo) / (hi - lo), text = C.grouped(v - lo) .. " / " .. C.grouped(hi - lo) }
 end
 
+-- Pinned reputations for this character (kept in FantasyForceDB.charPanel.repPins, by factionID or name, in order
+-- pinned); repFolded tracks the Favorites header, repCache keeps last-seen info for collapsed categories.
+C.repFolded = {}
+C.repCache = {}
+function C.repPins() return getPins("repPins") end
+function C.repPinned(key) return hasPin("repPins", key) end
+function C.toggleRepPin(key) return togglePin("repPins", key) end
+
+local function repKeyOf(f)
+  return (f.factionID and f.factionID > 0) and f.factionID or f.name
+end
+
+local function repRow(R, f, i, category, rk, isPin, isFav, cachedQuiet)
+  local line = { key = isFav and ("fav:" .. tostring(rk)) or rk, repKey = rk, name = f.name, index = i, data = f,
+    category = category, note = isFav and category or nil, starred = isPin, favRow = isFav or nil,
+    onRightClick = function() C.toggleRepPin(rk) end }
+  -- the standing and how far into it, both on its bar in the standing's colour; at the top (Exalted, as the
+  -- game's) a full bar and the word alone
+  line.bar = { frac = 1, colour = barColour(f.reaction), label = standing(f.reaction) }
+  line.into = into(f)
+  if line.into then line.bar.frac, line.bar.value = line.into.frac, line.into.text end
+  line.red = f.atWarWith and true or false
+  if i then line.quiet = api(R, "IsFactionActive") and try(R.IsFactionActive, i) == false or false
+  else line.quiet = cachedQuiet and true or false end
+  line.depth = (not isFav and f.isChild) and 1 or 0
+  return line
+end
+
 function C.reputationLines()
   local R, out = C_Reputation, {}
   if not api(R, "GetNumFactions") then return out end
+  local pins = C.repPins()
+  local pinSet = pinLookup(pins)
+  local cats, byKey, currentCat = {}, {}, nil
   for i = 1, num(try(R.GetNumFactions), 0) do
     local f = try(R.GetFactionDataByIndex, i)
     if type(f) == "table" and str(f.name) ~= "" then
-      local line = { key = f.factionID or f.name, name = f.name, index = i, data = f }
       if f.isHeader and not f.isHeaderWithRep then
-        line.header, line.collapsed = true, f.isCollapsed and true or false
-        line.fold = function()
-          if f.isCollapsed then try(R.ExpandFactionHeader, i) else try(R.CollapseFactionHeader, i) end
-        end
+        currentCat = f.name
+        cats[#cats + 1] = { key = repKeyOf(f), name = f.name, index = i, data = f, header = true,
+          collapsed = f.isCollapsed and true or false,
+          fold = function()
+            if f.isCollapsed then try(R.ExpandFactionHeader, i) else try(R.CollapseFactionHeader, i) end
+          end }
       else
-        -- the standing and how far into it, both on its bar in the standing's colour; at the top (Exalted, as the
-        -- game's) a full bar and the word alone
-        line.bar = { frac = 1, colour = barColour(f.reaction), label = standing(f.reaction) }
-        line.into = into(f)
-        if line.into then line.bar.frac, line.bar.value = line.into.frac, line.into.text end
-        line.red = f.atWarWith and true or false
-        line.quiet = api(R, "IsFactionActive") and try(R.IsFactionActive, i) == false or false
-        line.depth = f.isChild and 1 or 0
+        local rk = repKeyOf(f)
+        local isPin = pinSet[rk] and true or false
+        local quiet = api(R, "IsFactionActive") and try(R.IsFactionActive, i) == false or false
+        if not byKey[rk] then byKey[rk] = { data = f, index = i, category = currentCat, quiet = quiet } end
+        if isPin then C.repCache[rk] = { data = f, category = currentCat, quiet = quiet } end
+        cats[#cats + 1] = repRow(R, f, i, currentCat, rk, isPin, false, quiet)
       end
-      out[#out + 1] = line
     end
   end
-  return out
+  local favs = {}
+  for _, pid in ipairs(pins) do
+    local info = byKey[pid]
+    if not info then
+      local cached = C.repCache[pid]
+      local f = api(R, "GetFactionDataByID") and type(pid) == "number" and try(R.GetFactionDataByID, pid) or nil
+      if type(f) == "table" and str(f.name) ~= "" then
+        local cat = cached and cached.category or nil
+        local quiet = cached and cached.quiet or false
+        C.repCache[pid] = { data = f, category = cat, quiet = quiet }
+        info = { data = f, index = nil, category = cat, quiet = quiet }
+      elseif cached and type(cached.data) == "table" then
+        info = { data = cached.data, index = nil, category = cached.category, quiet = cached.quiet }
+      end
+    end
+    if info then
+      favs[#favs + 1] = repRow(R, info.data, info.index, info.category, pid, true, true, info.quiet)
+    end
+  end
+  return prependFavorites(out, favs, C.repFolded, cats)
 end
 
 -- ------------------------------------------------------------------- skills --
@@ -761,45 +873,15 @@ end
 -- Folded categories are the page's own (the game keeps none for these), kept while the game runs.
 C.statsFolded = {}
 -- Pinned statistics for this character (kept in FantasyForceDB.charPanel.statPins, by statistic id, in order pinned).
-function C.statPins()
-  local s = C.settings()
-  if type(s.statPins) ~= "table" then return {} end
-  local list = s.statPins[x.readName()]
-  if type(list) ~= "table" then return {} end
-  local out = {}
-  for _, id in ipairs(list) do out[#out + 1] = id end
-  return out
-end
-
-function C.statPinned(id)
-  if id == nil then return false end
-  for _, kept in ipairs(C.statPins()) do if kept == id then return true end end
-  return false
-end
-
-function C.toggleStatPin(id)
-  if id == nil then return false end
-  local s = C.settings()
-  if type(s.statPins) ~= "table" then s.statPins = {} end
-  local who = x.readName()
-  local list = type(s.statPins[who]) == "table" and s.statPins[who] or {}
-  for i, kept in ipairs(list) do
-    if kept == id then
-      table.remove(list, i)
-      s.statPins[who] = #list > 0 and list or nil
-      return false
-    end
-  end
-  list[#list + 1] = id
-  s.statPins[who] = list
-  return true
-end
+function C.statPins() return getPins("statPins") end
+function C.statPinned(id) return hasPin("statPins", id) end
+function C.toggleStatPin(id) return togglePin("statPins", id) end
 
 function C.statisticLines()
   local out = {}
   if type(GetStatisticsCategoryList) ~= "function" then return out end
-  local pins, pinSet = C.statPins(), {}
-  for _, pid in ipairs(pins) do pinSet[pid] = true end
+  local pins = C.statPins()
+  local pinSet = pinLookup(pins)
   local hasPins = #pins > 0
   local cats, byId = {}, {}
   for _, id in ipairs(try(GetStatisticsCategoryList) or {}) do
@@ -843,16 +925,7 @@ function C.statisticLines()
         onRightClick = function() C.toggleStatPin(sid) end }
     end
   end
-  if #favs > 0 then
-    local favFolded = C.statsFolded.favorites and true or false
-    out[#out + 1] = { key = "cfav", name = "Favorites", header = true, collapsed = favFolded,
-      fold = function() C.statsFolded.favorites = not C.statsFolded.favorites or nil end }
-    if not favFolded then
-      for _, row in ipairs(favs) do out[#out + 1] = row end
-    end
-  end
-  for _, row in ipairs(cats) do out[#out + 1] = row end
-  return out
+  return prependFavorites(out, favs, C.statsFolded, cats)
 end
 
 
@@ -909,13 +982,21 @@ C.PAGES = {
     detail = function(d, line)
       local f, R, i = line.data, C_Reputation, line.index
       d.say(f.name, standing(f.reaction) .. (line.into and ("  \194\183  " .. line.into.text) or ""), str(f.description))
-      d.check(1, "At war", f.atWarWith, f.canToggleAtWar and true or false,
-        function() try(R.ToggleFactionAtWar, i) end, "At war with them: their guards attack you, and you them.")
-      local active = not api(R, "IsFactionActive") or try(R.IsFactionActive, i) ~= false
-      d.check(2, "Inactive", not active, f.canSetInactive ~= false,
-        function(on) try(R.SetFactionActive, i, not on) end, "Move it to the Inactive list, out of the way.")
-      d.check(3, "Show as experience bar", f.isWatched, true,
-        function(on) try(R.SetWatchedFactionByIndex, on and i or 0) end, "Its standing on the bar under your action bars.")
+      d.check(1, "At war", f.atWarWith, i ~= nil and f.canToggleAtWar and true or false,
+        function() if i then try(R.ToggleFactionAtWar, i) end end, "At war with them: their guards attack you, and you them.")
+      local active = i and (not api(R, "IsFactionActive") or try(R.IsFactionActive, i) ~= false) or not line.quiet
+      d.check(2, "Inactive", not active, i ~= nil and f.canSetInactive ~= false,
+        function(on) if i then try(R.SetFactionActive, i, not on) end end, "Move it to the Inactive list, out of the way.")
+      local canWatch = i ~= nil or (api(R, "SetWatchedFactionByID") and f.factionID and f.factionID > 0)
+      d.check(3, "Show as experience bar", f.isWatched, canWatch and true or false,
+        function(on)
+          if i then try(R.SetWatchedFactionByIndex, on and i or 0)
+          elseif api(R, "SetWatchedFactionByID") and f.factionID then try(R.SetWatchedFactionByID, on and f.factionID or 0) end
+        end, "Its standing on the bar under your action bars.")
+    end,
+    tip = function(tt, line)
+      local s = standing(line.data.reaction) .. (line.into and ("  \194\183  " .. line.into.text) or "")
+      favTip(tt, line, line.category and (line.category .. "  \194\183  " .. s) or s)
     end },
   skills = { title = "Skills", empty = "No skills yet.", hint = "Pick a skill to see more of it.",
     lines = function() return C.skillLines() end,
@@ -937,11 +1018,7 @@ C.PAGES = {
     lines = function() return C.statisticLines() end,
     sub = function(lines) return countOf(lines, "statistic") end,
     tip = function(tt, line)
-      try(tt.SetText, tt, line.name)
-      local sub = line.category and (line.category .. "  \194\183  " .. line.amount) or line.amount
-      if sub and sub ~= "" then try(tt.AddLine, tt, sub, 1, 1, 1) end
-      local r, g, b = ui.quiet()
-      try(tt.AddLine, tt, line.starred and "Right-click: unpin" or "Right-click: pin to the top", r, g, b)
+      favTip(tt, line, line.category and (line.category .. "  \194\183  " .. line.amount) or line.amount)
     end },
 }
 

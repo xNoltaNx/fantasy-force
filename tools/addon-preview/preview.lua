@@ -245,6 +245,26 @@ local function alphaOf(f)
   return a
 end
 
+local function clipOf(f, H)
+  local x0, y0, x1, y1
+  local p = f._parent
+  while p do
+    if p._clips then
+      local l, b, w, h = FakeGame.rect(client, p)
+      if l then
+        local cx0, cy0, cx1, cy1 = l, H - (b + h), l + w, H - b
+        if not x0 then x0, y0, x1, y1 = cx0, cy0, cx1, cy1
+        else
+          x0, y0 = math.max(x0, cx0), math.max(y0, cy0)
+          x1, y1 = math.min(x1, cx1), math.min(y1, cy1)
+        end
+      end
+    end
+    p = p._parent
+  end
+  if x0 then return { x0, y0, x1, y1 } end
+end
+
 local function topOf(f)
   local root = client.root
   while f._parent and f._parent ~= root do f = f._parent end
@@ -303,8 +323,9 @@ function P.snapshot()
       if l then
         z = z + 1
         local s = f._scripts
+        local clip = clipOf(f, H)
         local n = { i = f._id, t = "F", k = f._kind, tp = f._template, x = l, y = H - (b + h), w = w, h = h, z = z,
-          a = alphaOf(f), top = topOf(f), nm = f._name }
+          a = alphaOf(f), top = topOf(f), nm = f._name, clip = clip }
         if f._kind == "Button" or f._kind == "CheckButton" or f._kind == "EditBox" or f._kind == "Slider" or f._mouse
           or s.OnEnter or s.OnMouseDown then n.m = true end
         if f._wheel then n.wh = true end
@@ -362,7 +383,7 @@ function P.snapshot()
           if rl then
             z = z + 1
             local rn = { i = r._id, p = f._id, t = r._kind == "FontString" and "S" or "T", x = rl, y = H - (rb + rh), w = rw, h = rh,
-              z = z, a = alphaOf(r) }
+              z = z, a = alphaOf(r), clip = clip }
             if r._layer == "HIGHLIGHT" then rn.hl = true end
             if r._kind == "FontString" then
               rn.text = r._text or ""
