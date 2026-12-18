@@ -29,13 +29,14 @@ R.ANIMS = { "bow", "wave", "laugh", "chuckle", "cheer", "applaud", "congratulate
 
 -- ---------------------------------------------------------------- the icons --
 -- Every situation's button shows one of the game's own pictures (Interface\Icons), so each is clear at a glance. These
--- are the editor's choices: the built-in situations' fifteen first (one each, by R.ICONS), then more for situations
--- of your own. { file name, a plain name for its tooltip }.
+-- are the editor's choices: the built-in situations' first (one each, by R.ICONS, and the mage's Teleport by its
+-- class set), then more for situations of your own. { file name, a plain name for its tooltip }.
 R.ICON_DIR = "Interface\\Icons\\"
 R.ICON_CHOICES = {
   { "INV_Staff_13", "Mage's staff" }, { "Spell_Holy_LayOnHands", "Raised hand" }, { "INV_Misc_Rune_01", "Hearthstone" },
   { "INV_ValentinesCard01", "Heart" }, { "INV_Drink_18", "Conjured Crystal Water" },
-  { "Spell_Arcane_PortalOrgrimmar", "Portal: Orgrimmar" }, { "Spell_Holy_MagicalSentry", "Arcane Intellect" },
+  { "Spell_Arcane_PortalOrgrimmar", "Portal: Orgrimmar" }, { "Spell_Arcane_TeleportOrgrimmar", "Teleport: Orgrimmar" },
+  { "Spell_Holy_MagicalSentry", "Arcane Intellect" },
   { "INV_Misc_GroupNeedMore", "Group" }, { "Ability_DualWield", "Crossed swords" }, { "INV_Crown_02", "Crown" },
   { "INV_Misc_Coin_02", "Gold coins" },
   { "INV_Misc_Bone_HumanSkull_01", "Skull" }, { "INV_Shirt_GuildTabard_01", "Guild tabard" },
