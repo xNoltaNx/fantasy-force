@@ -104,6 +104,8 @@ end
 -- ------------------------------------------------------------------ the pool --
 -- Each texture file's blend and texture coordinates (the part of the file the picture fills).
 local ADD = { FavorGlow = true, FavorRing = true, FavorTwinkle = true, FavorRays = true, FavorGlint = true, FavorSweep = true }
+-- shared with the character panel's hero page (CharPanel.lua): the same files, by path, and which add their light
+fx.MEDIA, fx.ADD = MEDIA, ADD
 local COORDS = { FavorBanner = { 0, 600 / 1024, 0, 112 / 128 }, FavorBannerEnd = { 0, 98 / 128, 0, 90 / 128 },
   FavorBannerFold = { 0, 24 / 32, 0, 18 / 32 } }
 local FULL = { 0, 1, 0, 1 }

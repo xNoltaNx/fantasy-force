@@ -21,9 +21,10 @@
 --   chat = "global" (the chat box parses through the global ChatEdit_ParseText; the default), "mixin" (the box's
 --   own ParseText method; the global is there but never called) or "send" (no parse step to hook: noParse).
 -- Taint, as newer clients judge it: the addon writing over one of the game's globals, writing a field onto a
--- game frame, hooking the game's chat box path, putting text in the game's chat box, replacing a game function
--- or adding to UISpecialFrames is recorded (client.taint, FakeGame.tainted); the game then blocks its own
--- chat box (typeInChat fires ADDON_ACTION_BLOCKED naming the addon and sends nothing), as the real one did.
+-- game frame, hooking the game's chat box path, putting text in the game's chat box, replacing a game function,
+-- hiding or showing UIParent or adding to UISpecialFrames is recorded (client.taint, FakeGame.tainted); the game
+-- then blocks its own chat box (typeInChat fires ADDON_ACTION_BLOCKED naming the addon and sends nothing), as the
+-- real one did.
 -- items may also say classID, subclassID, type and sub (GetItemInfoInstant); tradeskill recipes may say
 -- reagents = { { id, count } }.
 -- Frames keep their state in underscore fields (_text, _shown, _checked, _scripts, _lines, _points ...), which
@@ -115,7 +116,8 @@ function FakeGame.newClient(o)
   end }
   local env -- the addon's globals, below
 
-  -- Is the code n levels up the stack the addon's own (one of its files)?
+  -- Is the code n levels up the stack the addon's own (one of its files)? Looks through calls made by way of a C
+  -- function (pcall, the addon's try), which the game names "=[C]" and fengari, running these tests, "=[JS]".
   local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true }
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
@@ -131,13 +133,15 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpPieRing.lua"] = true
   ADDON_FILES["@RpPieSets.lua"] = true
   ADDON_FILES["@RpPieTalk.lua"] = true
+  ADDON_FILES["@CharData.lua"], ADDON_FILES["@CharPanel.lua"] = true, true
+  ADDON_FILES["@CharSheet.lua"], ADDON_FILES["@CharTabs.lua"] = true, true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
       local info = debug.getinfo(l, "S")
       if not info then return false end
       if ADDON_FILES[info.source] then return true end
-      if info.source ~= "=[C]" then return false end
+      if info.source ~= "=[C]" and info.source ~= "=[JS]" then return false end
     end
     return false
   end
@@ -170,9 +174,23 @@ function FakeGame.newClient(o)
 
   function Frame.IsVisible(f) return f._shown and (f._parent == nil or f._parent:IsVisible()) end
   function Frame.IsShown(f) return f._shown end
-  function Frame.Show(f) local was = f._shown f._shown = true if not was and f._scripts.OnShow then f._scripts.OnShow(f) end end
-  function Frame.Hide(f) local was = f._shown f._shown = false if was and f._scripts.OnHide then f._scripts.OnHide(f) end end
-  function Frame.SetShown(f, on) if on then f:Show() else f:Hide() end end
+  -- The game's UIParent hidden or shown from the addon's call taints: every game frame's OnHide or OnShow then runs
+  -- from it (8 Dec: the controller's Invite said an addon stopped it until /reload). Dimming it (SetAlpha) doesn't.
+  local function rootShown(f, how)
+    if f == client.root and fromAddon(3) then taint("the game's UIParent (UIParent:" .. how .. ")") end
+  end
+  function Frame.Show(f)
+    rootShown(f, "Show")
+    local was = f._shown f._shown = true if not was and f._scripts.OnShow then f._scripts.OnShow(f) end
+  end
+  function Frame.Hide(f)
+    rootShown(f, "Hide")
+    local was = f._shown f._shown = false if was and f._scripts.OnHide then f._scripts.OnHide(f) end
+  end
+  function Frame.SetShown(f, on)
+    rootShown(f, "SetShown")
+    if on then f:Show() else f:Hide() end
+  end
   function Frame.GetName(f) return f._name end
   function Frame.GetParent(f) return f._parent end
   function Frame.GetObjectType(f) return f._kind end
@@ -254,15 +272,46 @@ function FakeGame.newClient(o)
     f._gradient = { start = start, len = len }
     return start < #(tostring(f._text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
   end
+  -- a font string's own shadow, over its font object's
+  function Frame.SetShadowColor(f, r, g, b, a) f._shadowColor = { r, g, b, a or 1 } end
+  function Frame.SetShadowOffset(f, x, y) f._shadowOffset = { x, y } end
   function Frame.SetSpacing(f, s) f._spacing = s end
-  function Frame.GetStringWidth(f) return (measure(f._text or "", f._font, nil, f._spacing)) end
-  -- as the game: a line with a width and word wrap on (the default) is as tall as its wrapped text
+  -- The font measure is given: a font object's name, or "@<file>|<size>" for a font the addon made (CreateFont,
+  -- SetFont), so the preview measures it in that font.
+  local function measureFont(f)
+    local fo = env[f._font or ""]
+    if type(fo) == "table" and rawget(fo, "_fontFile") then return "@" .. fo._fontFile .. "|" .. (fo._fontSize or 12) end
+    if rawget(f, "_fontFile") then return "@" .. f._fontFile .. "|" .. (f._fontSize or 12) end
+    return f._font
+  end
+  client.measureFont = measureFont
+  -- Text as the game sets it in its box: wrapped at wrapW (word wrap on and a width), at most its max lines (SetMaxLines;
+  -- 0 for no cap), the last one ending in "..." when there's more, as a line with word wrap off ends when it's wider
+  -- than its box. Gives its width, its height, its lines and whether it's cut short.
+  function client.textBox(f, wrapW)
+    local font = measureFont(f)
+    local tw, th = client.measure(f._text or "", font, wrapW, f._spacing)
+    local _, one = client.measure("X", font, nil, nil)
+    local sp = f._spacing or 0
+    local lines = (one and one > 0) and math.max(1, math.floor((th + sp) / (one + sp) + 0.5)) or 1
+    local cut = not wrapW and (f._w or 0) > 0 and tw > f._w + 0.5
+    local n = f._maxLines
+    if n and n > 0 and lines > n then lines, th, cut = n, n * one + (n - 1) * sp, true end
+    return tw, th, lines, cut and true or false
+  end
+  local function wrapOf(f) return f._wrap ~= false and f._w or nil end
+  function Frame.SetMaxLines(f, n) f._maxLines = tonumber(n) or 0 end
+  function Frame.GetMaxLines(f) return f._maxLines or 0 end
+  function Frame.GetNumLines(f) local _, _, n = client.textBox(f, wrapOf(f)) return n end
+  function Frame.IsTruncated(f) local _, _, _, cut = client.textBox(f, wrapOf(f)) return cut end
+  function Frame.GetStringWidth(f) return (measure(f._text or "", measureFont(f), nil, f._spacing)) end
+  -- as the game: a line with a width and word wrap on (the default) is as tall as its wrapped text, to its max lines
   function Frame.GetStringHeight(f)
-    local _, h = measure(f._text or "", f._font, f._wrap ~= false and f._w or nil, f._spacing)
+    local _, h = client.textBox(f, wrapOf(f))
     return h
   end
   function Frame.GetFontString(f) return rawget(f, "Text") or f end
-  function Frame.GetTextWidth(f) local fs = rawget(f, "Text") or f return (measure(fs._text or "", fs._font, nil)) end
+  function Frame.GetTextWidth(f) local fs = rawget(f, "Text") or f return (measure(fs._text or "", measureFont(fs), nil)) end
 
   -- regions
   function Frame.CreateTexture(f, _, layer, _, sublevel) return mock("Texture", nil, f, layer or "ARTWORK", sublevel) end
@@ -282,17 +331,41 @@ function FakeGame.newClient(o)
   function Frame.GetTexture(f) return f._texture end
   function Frame.SetColorTexture(f, r, g, b, a) f._colorTex, f._texture = { r, g, b, a or 1 }, nil end
   function Frame.SetTexCoord(f, ...) f._texCoord = { ... } end
-  function Frame.SetVertexColor(f, r, g, b, a) f._vertex = { r, g, b, a or 1 } end
+  -- A texture's colour and a fade both set its corners' colours, as in the game: the last call wins. A vertex colour
+  -- set after a fade flattens it into one colour (a hard-edged band where the fade was), and a fade set after a
+  -- vertex colour replaces it.
+  function Frame.SetVertexColor(f, r, g, b, a) f._vertex, f._gradient = { r, g, b, a or 1 }, nil end
   -- "HORIZONTAL" runs left to right, "VERTICAL" bottom to top, between two CreateColor colours
   function Frame.SetGradient(f, orientation, from, to)
-    f._gradient = { orientation, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a }
+    f._gradient, f._vertex = { orientation, from.r, from.g, from.b, from.a, to.r, to.g, to.b, to.a }, nil
   end
+  -- a texture shown through another's alpha (a round icon through the game's round mask)
+  function Frame.SetMask(f, path) f._mask = path end
+  -- a named piece of one of the game's texture sheets (C_Texture.GetAtlasInfo says which exist)
+  function Frame.SetAtlas(f, name, useSize)
+    if client.opts.noAtlas then error("SetAtlas: no atlases in this client", 2) end
+    f._atlas, f._texture, f._colorTex = name, nil, nil
+    if useSize and not f._w then f._w, f._h = 64, 64 end
+  end
+  function Frame.GetAtlas(f) return f._atlas end
+  -- (one SetDesaturated, pie-sets' with its SetDesaturation amount; char-panel's set only the flag)
   function Frame.SetDesaturated(f, on) f._desaturated, f._desaturation = on and true or false, nil end
   -- how grey, 0..1 (the modern client's, eased; Forever's own transmog frame uses it)
   function Frame.SetDesaturation(f, d) f._desaturation, f._desaturated = d, (tonumber(d) or 0) > 0 end
   function Frame.SetBlendMode(f, mode) f._blend = mode end
   function Frame.SetDrawLayer(f, layer, sub) f._layer, f._sublevel = layer, sub or 0 end
-  function Frame.SetAlpha(f, a) f._alpha = a end
+  -- every call that loads, poses, places or fades a model frame (a DressUpModel or PlayerModel), in order:
+  -- client.modelCalls = { { name, ... } }, so a test sees what reloads or resets it
+  client.modelCalls = {}
+  local MODEL = { DressUpModel = true, PlayerModel = true }
+  local function modelCall(f, name, ...)
+    if MODEL[f._kind] then client.modelCalls[#client.modelCalls + 1] = { name, ... } end
+  end
+  client.modelCall = modelCall
+  function Frame.SetAlpha(f, a)
+    f._alpha = a
+    modelCall(f, "SetAlpha", a)
+  end
   function Frame.GetAlpha(f) return f._alpha end
   -- a texture's turn about its centre, radians counter-clockwise (layout ignores it, as it does scale)
   function Frame.SetRotation(f, r) f._rotation = r end
@@ -361,6 +434,16 @@ function FakeGame.newClient(o)
   function Frame.GetFrameStrata(f) return FakeGame.strata(f) end
   function Frame.SetFrameLevel(f, l) f._level = l end
   function Frame.GetFrameLevel(f) return FakeGame.level(f) end
+  -- as the game's: the frame's level goes above every other frame's in its strata
+  function Frame.Raise(f)
+    local s, top = FakeGame.strata(f), FakeGame.level(f)
+    for _, o in pairs(client.frames) do
+      if o ~= f and o._kind ~= "Texture" and o._kind ~= "FontString" and FakeGame.strata(o) == s then
+        top = math.max(top, FakeGame.level(o) + 1)
+      end
+    end
+    f._level = top
+  end
 
   -- mouse, moving
   function Frame.EnableMouse(f, on) f._mouse = on and true or false end
@@ -481,16 +564,28 @@ function FakeGame.newClient(o)
   function Frame.SetBackdrop(f, b) f._backdrop = b end
   function Frame.SetBackdropColor(f, r, g, b, a) f._backdropColor = { r, g, b, a or 1 } end
   function Frame.SetBackdropBorderColor(f, r, g, b, a) f._backdropBorder = { r, g, b, a or 1 } end
+  -- a frame that cuts what's on it to its own rectangle
+  function Frame.SetClipsChildren(f, on) f._clips = on and true or false end
+  function Frame.DoesClipChildren(f) return f._clips or false end
 
   -- tooltips (GameTooltip)
-  function Frame.SetOwner(f, owner, anchor) f._lines, f._colors, f._text, f._owner, f._anchor = {}, {}, "", owner, anchor end
+  function Frame.SetOwner(f, owner, anchor)
+    f._lines, f._colors, f._text, f._owner, f._anchor, f._doubles = {}, {}, "", owner, anchor, {}
+    f._bagItem, f._compared = nil, nil
+  end
   function Frame.IsOwned(f, owner) return f._shown and f._owner == owner or false end
   function Frame.AddLine(f, text, r, g, b, wrap)
     f._lines[#f._lines + 1] = text
     f._colors = f._colors or {}
     f._colors[#f._lines] = { r or 1, g or 0.82, b or 0, wrap and true or false }
   end
-  function Frame.AddDoubleLine(f, left, right, r, g, b) f:AddLine(tostring(left) .. "  " .. tostring(right), r, g, b) end
+  -- a line with text at both sides: kept as one line, its two sides and their colours in _doubles
+  function Frame.AddDoubleLine(f, left, right, r, g, b, r2, g2, b2)
+    f:AddLine(tostring(left) .. "  " .. tostring(right), r, g, b)
+    f._doubles = f._doubles or {}
+    f._doubles[#f._lines] = { left = tostring(left), right = tostring(right), color = { r or 1, g or 0.82, b or 0 },
+      rightColor = { r2 or 1, g2 or 0.82, b2 or 0 } }
+  end
   function Frame.NumLines(f) return #f._lines + ((f._text or "") ~= "" and 1 or 0) end
   function Frame.ClearLines(f) f._lines, f._colors, f._text = {}, {}, "" end
   function Frame.SetItemByID(f, id)
@@ -499,15 +594,72 @@ function FakeGame.newClient(o)
     local c = FakeGame.QUALITY_COLORS[it and it.quality or 1]
     f._textColor = { c.r, c.g, c.b }
     f._lines, f._colors = {}, {}
+    -- a tooltip of the addon's own (GameTooltipTemplate): its lines as text, the enchant's green line under the name
+    local left = rawget(f, "_scanLeft")
+    if left then
+      local enchant = f._linkEnchant and o.enchantLines and o.enchantLines[f._linkEnchant]
+      f._linkEnchant = nil
+      local lines = { { f._text, c.r, c.g, c.b } }
+      for _, l in ipairs(it and it.lines or {}) do lines[#lines + 1] = { l, 1, 1, 1 } end
+      if enchant then lines[#lines + 1] = { enchant, 0.12, 1, 0 } end
+      lines[#lines + 1] = { "Durability 50 / 50", 1, 1, 1 }
+      for i, fs in ipairs(left) do
+        local l = lines[i]
+        fs._text = l and l[1] or ""
+        fs._color = l and { l[2], l[3], l[4], 1 } or nil
+      end
+      for i = 2, #lines do f._lines[i - 1] = lines[i][1] end
+      return
+    end
     -- the game's item post-calls (TooltipDataProcessor), run once the item is set, as the game does
     if client.ttItemPost then client.ttItemPost(f, { id = tonumber(id) }) end
   end
   function Frame.SetHyperlink(f, link)
     local kind, id = tostring(link):match("(%a+):(%d+)")
+    f._linkEnchant = kind == "item" and tonumber(tostring(link):match("item:%d+:(%d+)")) or nil
     if kind == "item" then return f:SetItemByID(tonumber(id)) end
     if kind == "spell" then return f:SetSpellByID(tonumber(id)) end
     error("unknown link " .. tostring(link))
   end
+  -- an item in the bags (the game's SetBagItem): kept as _bagItem = { bag, slot }
+  function Frame.SetBagItem(f, bag, slot)
+    local s = o.bags and o.bags[bag] and o.bags[bag][slot]
+    if not s then return false end
+    f:SetItemByID(s.id)
+    f._bagItem, f._compared = { bag, slot }, nil
+    return true
+  end
+  -- the item worn in a slot, as its link says it (enchant and all)
+  function Frame.SetInventoryItem(f, unit, slot)
+    local link = unit == "player" and client.wornLink and client.wornLink(slot)
+    if not link then return false end
+    f:SetHyperlink(link:match("|H(item:[^|]+)|h"))
+    return true
+  end
+  -- a 3D model frame of the addon's own: whose model it shows
+  function Frame.SetUnit(f, unit) f._modelUnit = unit client.modelCall(f, "SetUnit", unit) end
+  function Frame.RefreshUnit(f) client.modelCall(f, "RefreshUnit") end
+  function Frame.ClearModel(f) f._modelUnit = nil client.modelCall(f, "ClearModel") end
+  -- a model frame's pose, turn and light, as recorded
+  function Frame.SetAnimation(f, anim) f._anim = anim client.modelCall(f, "SetAnimation", anim) end
+  function Frame.SetPosition(f, px, py, pz) f._position = { px, py, pz } client.modelCall(f, "SetPosition", px, py, pz) end
+  function Frame.SetPitch(f, r) f._pitch = r client.modelCall(f, "SetPitch", r) end
+  function Frame.SetPortraitZoom(f, z) f._portraitZoom = z client.modelCall(f, "SetPortraitZoom", z) end
+  -- whether the model has an animation: every one, unless opts.modelAnims lists those it has (an empty list: the
+  -- model isn't loaded yet, so it says it has none)
+  function Frame.HasAnimation(f, anim)
+    local has = client.opts.modelAnims
+    if not has then return true end
+    return has[anim] == true
+  end
+  function Frame.SetFacing(f, r) f._facing = r client.modelCall(f, "SetFacing", r) end
+  function Frame.GetFacing(f) return f._facing or 0 end
+  function Frame.SetCamDistanceScale(f, s) f._camScale = s client.modelCall(f, "SetCamDistanceScale", s) end
+  function Frame.SetSheathed(f, s) f._sheathed = s end
+  function Frame.SetLight(f, on, ...) f._light = { on = on, ... } end
+  function Frame.SetFogColor(f, r, g, b) f._fog = { r, g, b } end
+  -- a line of text's own font (SetFont) rather than a font object's
+  function Frame.SetFont(f, path, size, flags) f._fontFile, f._fontSize, f._fontFlags = path, size, flags return true end
   function Frame.SetSpellByID(f, id)
     local s = spell(id)
     if not s then error("unknown spell " .. tostring(id)) end
@@ -611,6 +763,55 @@ function FakeGame.newClient(o)
   -- a secure action button: a click runs its action (FakeGame.secureClick) from its type and macrotext or spell
   -- attributes; addon code can't show, hide, move, size or set attributes on one in combat (below)
   function TEMPLATES.SecureActionButtonTemplate(f) rawset(f, "_secure", true) end
+  -- Forever's side tab (its character window's six, down its right edge): a frame, not a button, its icon over the
+  -- tab art (common-sidetab), the picked one lit (SelectedTexture); a press runs the handler given it on the mouse
+  -- coming up (SidePanelTabButtonMixin), and its tooltip is tooltipText.
+  function TEMPLATES.LargeSideTabButtonTemplate(f)
+    f:SetSize(52, 50)
+    f._mouse = true
+    f.Background = f:CreateTexture(nil, "BACKGROUND")
+    f.Background._atlas = "common-sidetab"
+    f.Background:SetAllPoints(f)
+    f.Icon = f:CreateTexture(nil, "ARTWORK")
+    f.Icon:SetSize(36, 36)
+    f.Icon:SetPoint("CENTER", f, "CENTER", -4, 0)
+    f.SelectedTexture = f:CreateTexture(nil, "OVERLAY")
+    f.SelectedTexture._atlas = "common-sidetab-selected"
+    f.SelectedTexture:SetAllPoints(f)
+    f.SelectedTexture._shown = false
+    f.HighlightTexture = f:CreateTexture(nil, "HIGHLIGHT")
+    f.HighlightTexture._atlas = "common-sidetab-hover"
+    f.HighlightTexture:SetAllPoints(f)
+    f.SetChecked = function(self, on)
+      self._checked = on and true or false
+      if on then self.SelectedTexture:Show() else self.SelectedTexture:Hide() end
+    end
+    f.GetChecked = function(self) return self._checked end
+    f.SetCustomOnMouseUpHandler = function(self, fn) self.customMouseUpHandler = fn end
+    f.SetFillToInterior = function(self, fill, extent)
+      if fill then self.Icon:SetSize(extent or 36, extent or 36) end
+    end
+    f:SetScript("OnMouseUp", function(self, button, upInside)
+      if self.customMouseUpHandler then self.customMouseUpHandler(self, button, upInside ~= false) end
+    end)
+    f:SetScript("OnEnter", function(self)
+      if not self.tooltipText then return end
+      env.GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      env.GameTooltip:SetText(self.tooltipText)
+      env.GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function() env.GameTooltip:Hide() end)
+  end
+  -- a tooltip of the addon's own: its lines' font strings by name (<name>TextLeft1...), as the game makes them
+  function TEMPLATES.GameTooltipTemplate(f)
+    f._scanLeft = {}
+    for i = 1, 30 do
+      local fs = fontString(f, "GameTooltipText")
+      f._scanLeft[i] = fs
+      if f._name then env[f._name .. "TextLeft" .. i] = fs end
+    end
+    f._shown = false
+  end
   -- a bag slot: its icon, its stack count, and a quality border shown for green and up
   function TEMPLATES.ItemButtonTemplate(f)
     f:SetSize(37, 37)
@@ -1168,8 +1369,12 @@ function FakeGame.newClient(o)
     GetItemQualityByID = function(id) local it = item(id) return it and not it.uncached and it.quality or nil end,
     -- name, link, quality, item level, required level (items say ilvl and level)
     GetItemInfo = function(id)
+      if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
       local it = item(id)
-      if it and not it.uncached then return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0 end
+      if it and not it.uncached then
+        return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0, it.type or "", it.sub or "", 1,
+          it.equip or "", it.icon or 134400
+      end
     end,
     RequestLoadItemDataByID = function(id)
       client.itemRequests = client.itemRequests or {}
@@ -1179,10 +1384,173 @@ function FakeGame.newClient(o)
     GetItemInfoInstant = function(id)
       local it = item(id)
       if not it then return nil end
-      return tonumber(id), it.type or "", it.sub or "", "", it.icon or 134400, it.classID, it.subclassID
+      return tonumber(id), it.type or "", it.sub or "", it.equip or "", it.icon or 134400, it.classID, it.subclassID
     end,
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
+
+  -- The character panel's game: what's worn (opts.equipped = { [slot] = { itemId, enchantId } }, read each call so a
+  -- test can change it, then fire PLAYER_EQUIPMENT_CHANGED), the green line each enchant puts on an item's tooltip
+  -- (opts.enchantLines = { [enchantId] = "+5 All Resistances" }), the character's stats (opts.stats, below), and
+  -- the game's character window (CharacterFrame, hidden until a test shows it).
+  local SLOT_IDS = { HeadSlot = 1, NeckSlot = 2, ShoulderSlot = 3, ShirtSlot = 4, ChestSlot = 5, WaistSlot = 6, LegsSlot = 7,
+    FeetSlot = 8, WristSlot = 9, HandsSlot = 10, Finger0Slot = 11, Finger1Slot = 12, Trinket0Slot = 13, Trinket1Slot = 14,
+    BackSlot = 15, MainHandSlot = 16, SecondaryHandSlot = 17, RangedSlot = 18, TabardSlot = 19 }
+  local function worn(slot)
+    local e = client.opts.equipped and client.opts.equipped[tonumber(slot) or 0]
+    if not e or not item(e[1]) then return nil end
+    return e
+  end
+  local function wornLink(slot)
+    local e = worn(slot)
+    if not e then return nil end
+    local it = item(e[1])
+    local c = FakeGame.QUALITY_COLORS[it.quality or 1] or FakeGame.QUALITY_COLORS[1]
+    return hex(c.r, c.g, c.b) .. "|Hitem:" .. e[1] .. ":" .. (e[2] or "") .. "::::::60:::::|h[" .. it.name .. "]|h|r"
+  end
+  env.GetInventorySlotInfo = function(name) return SLOT_IDS[name], nil end
+  env.GetInventoryItemLink = function(unit, slot) if unit == "player" then return wornLink(slot) end end
+  env.GetInventoryItemID = function(unit, slot) local e = unit == "player" and worn(slot) return e and e[1] or nil end
+  env.GetInventoryItemTexture = function(unit, slot)
+    local e = unit == "player" and worn(slot)
+    return e and (item(e[1]).icon or 134400) or nil
+  end
+  env.GetInventoryItemQuality = function(unit, slot)
+    local e = unit == "player" and worn(slot)
+    return e and (item(e[1]).quality or 1) or nil
+  end
+  -- Durability (opts.durability = { [slot] = { current, max } }, read each call; a test changes it, then fires
+  -- UPDATE_INVENTORY_DURABILITY): the worn item's, nothing for a slot without one. Each read is counted
+  -- (client.duraReads). The game's alert for each slot its armour figure shows (DurabilityFrame's order: Head,
+  -- Shoulders, Chest, Waist, Legs, Feet, Wrists, Hands, Weapon, Shield, Ranged): 1 with 5 to 1 points left, 2 broken.
+  -- A merchant's repair: opts.repairCost (copper), opts.merchantRepairs (false: one who doesn't repair).
+  client.duraReads = 0
+  local function durability(slot)
+    local e = worn(slot)
+    local d = e and client.opts.durability and client.opts.durability[tonumber(slot) or 0]
+    if not d then return nil end
+    return d[1], d[2]
+  end
+  env.GetInventoryItemDurability = function(slot)
+    client.duraReads = client.duraReads + 1
+    return durability(slot)
+  end
+  local ALERT_SLOTS = { 1, 3, 5, 6, 7, 8, 9, 10, 16, 17, 18 }
+  env.GetInventoryAlertStatus = function(index)
+    local cur = durability(ALERT_SLOTS[tonumber(index) or 0] or 0)
+    if not cur then return 0 end
+    return cur <= 0 and 2 or cur <= 5 and 1 or 0
+  end
+  env.GetRepairAllCost = function()
+    local c = client.opts.repairCost or 0
+    return c, c > 0
+  end
+  env.CanMerchantRepair = function() return client.opts.merchantRepairs ~= false end
+  -- opts.stats: str agi sta int spi armor ap rap crit spellCrit rangedCrit hit spellHit sp heal mp5 defense dodge parry
+  -- block health mana haste expertise; each read by the game's own call for it
+  local function stat(k, d) local s = client.opts.stats or {} return s[k] or d or 0 end
+  local STAT_KEYS = { "str", "agi", "sta", "int", "spi" }
+  env.UnitStat = function(_, i) local v = stat(STAT_KEYS[i]) return v, v, 0, 0 end
+  env.UnitArmor = function() local v = stat("armor") return v, v, v, 0, 0 end
+  env.UnitAttackPower = function() return stat("ap"), 0, 0 end
+  env.UnitRangedAttackPower = function() return stat("rap"), 0, 0 end
+  env.GetCritChance = function() return stat("crit") end
+  env.GetRangedCritChance = function() return stat("rangedCrit", stat("crit")) end
+  env.GetSpellCritChance = function() return stat("spellCrit", stat("crit")) end
+  env.GetSpellBonusDamage = function() return stat("sp") end
+  env.GetSpellBonusHealing = function() return stat("heal") end
+  env.GetHitModifier = function() return stat("hit") end
+  env.GetSpellHitModifier = function() return stat("spellHit", stat("hit")) end
+  -- what hit rating adds (the game's CR_HIT_MELEE 6, CR_HIT_RANGED 7, CR_HIT_SPELL 8): opts.stats meleeHitRating,
+  -- rangedHitRating, spellHitRating
+  local RATINGS = { [6] = "meleeHitRating", [7] = "rangedHitRating", [8] = "spellHitRating" }
+  env.CR_HIT_MELEE, env.CR_HIT_RANGED, env.CR_HIT_SPELL = 6, 7, 8
+  env.GetCombatRatingBonus = function(cr) return RATINGS[cr] and stat(RATINGS[cr]) or 0 end
+  env.GetManaRegen = function() return stat("mp5") / 5, stat("mp5") / 5 end
+  -- defense as Forever has it: UnitDefenseSkill's base and modifier (opts.stats defense, defenseMod); UnitDefense is
+  -- only an event there
+  env.UnitDefenseSkill = function() return stat("defense", 300), stat("defenseMod", 0) end
+  -- haste, each the way Forever's sheet reads it: spell, melee, ranged and its ammo's (opts.stats spellHaste,
+  -- meleeHaste, rangedHaste, ammoHaste)
+  env.UnitSpellHaste = function() return stat("spellHaste") end
+  env.GetMeleeHaste = function() return stat("meleeHaste") end
+  env.GetRangedHaste = function() return stat("rangedHaste"), stat("ammoHaste") end
+  env.GetDodgeChance = function() return stat("dodge") end
+  env.GetParryChance = function() return stat("parry") end
+  env.GetBlockChance = function() return stat("block") end
+  env.UnitHealthMax = function() return stat("health", 4000) end
+  env.UnitPowerMax = function() return stat("mana", 6000) end
+  env.UnitPowerType = function() return 0, "MANA" end
+  env.UnitDamage = function() return stat("dmgMin", 80), stat("dmgMax", 120), 0, 0, 0, 0, 1 end
+  env.UnitAttackSpeed = function() return stat("speed", 2.6) end
+  -- resistances by the game's index (1 holy, 2 fire, 3 nature, 4 frost, 5 shadow, 6 arcane): opts.stats resist2...;
+  -- a ranged weapon's speed and damage (opts.stats rangedSpeed, rangedMin, rangedMax: none without one)
+  env.UnitResistance = function(_, i) local v = stat("resist" .. tostring(i), 5) return v, v, 0, 0 end
+  env.UnitRangedDamage = function() return stat("rangedSpeed"), stat("rangedMin"), stat("rangedMax"), 0, 0, 1 end
+  if client.opts.stats and client.opts.stats.haste then env.GetHaste = function() return stat("haste") end end
+  if client.opts.stats and client.opts.stats.expertise then env.GetExpertise = function() return stat("expertise") end end
+  env.CharacterFrame = gameFrame(mock("Frame", "CharacterFrame", env.UIParent))
+  env.CharacterFrame:SetSize(384, 512)
+  env.CharacterFrame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
+  env.CharacterFrame._shown = false
+  client.wornLink = wornLink
+  -- the world under the interface (the parent of nothing of the addon's)
+  env.WorldFrame = gameFrame(mock("Frame", "WorldFrame"))
+  env.WorldFrame:SetAllPoints(env.UIParent)
+  -- talents: opts.talents = { points in each tree, in the talent window's order }; opts.talentStyle "new" gives the
+  -- newer return order (id, name, description, icon, points)
+  env.GetNumTalentTabs = function() return client.opts.talents and #client.opts.talents or 3 end
+  env.GetTalentTabInfo = function(i)
+    local pts = client.opts.talents and client.opts.talents[i] or 0
+    if client.opts.talentStyle == "new" then return i, "Tree " .. i, "", "icon", pts end
+    return "Tree " .. i, "icon", pts, "background"
+  end
+  -- the camera, as Hero View moves it: client.camera = { zoom, yaw (degrees from straight behind you), spin
+  -- (MoveViewRight's speed, false when still), views = { [n] = saved }, view (the one in use), rest (the yaw the game
+  -- brings the camera back to as you walk: behind you, 0, in the game's own view; a saved view's yaw once SetView puts
+  -- you in it, which is how a view saved a little off to the side leaves "behind you" off to the side), flips (every
+  -- FlipCameraYaw turn, in order), calls (SaveView and SetView, counted) }; emotes done (client.emotes); the player's
+  -- speed (client.speed, 0 standing). A /reload builds the interface again but keeps the game's camera: opts.camera,
+  -- the old client's.
+  client.camera = o.camera or { zoom = 15, yaw = 0, spin = false, views = {}, flips = {} }
+  client.emotes = {}
+  local cam = client.camera
+  cam.flips = cam.flips or {}
+  cam.calls = cam.calls or { SaveView = 0, SetView = 0 }
+  cam.view, cam.rest = cam.view or 0, cam.rest or 0
+  env.GetCameraZoom = function() return cam.zoom end
+  env.CameraZoomIn = function(n) cam.zoom = math.max(0, cam.zoom - (tonumber(n) or 0)) end
+  env.CameraZoomOut = function(n) cam.zoom = math.min(39, cam.zoom + (tonumber(n) or 0)) end
+  env.FlipCameraYaw = function(deg)
+    cam.flips[#cam.flips + 1] = tonumber(deg) or 0
+    cam.yaw = (cam.yaw + (tonumber(deg) or 0)) % 360
+  end
+  env.SaveView = function(n)
+    cam.calls.SaveView = cam.calls.SaveView + 1
+    cam.views[n] = { zoom = cam.zoom, yaw = cam.yaw }
+  end
+  env.SetView = function(n)
+    cam.calls.SetView = cam.calls.SetView + 1
+    local v = cam.views[n]
+    cam.view = n
+    if v then cam.zoom, cam.yaw, cam.rest = v.zoom, v.yaw, v.yaw end
+  end
+  env.MoveViewRightStart = function(speed) cam.spin = tonumber(speed) or 1 end
+  env.MoveViewRightStop = function() cam.spin = false end
+  env.DoEmote = function(token) client.emotes[#client.emotes + 1] = token end
+  env.GetUnitSpeed = function() return client.speed or 0 end
+  -- the game's fonts made by an addon (CreateFont) and set on a line of text (SetFont)
+  env.CreateFont = function(fname)
+    local fo = { _font = fname }
+    function fo.SetFont(self, path, size, flags) self._fontFile, self._fontSize, self._fontFlags = path, size, flags return true end
+    function fo.GetFont(self) return self._fontFile, self._fontSize, self._fontFlags end
+    function fo.SetTextColor(self, r, g, b) self._color = { r, g, b, 1 } end
+    function fo.SetShadowColor(self, r, g, b, a) self._shadow = { r, g, b, a or 1 } end
+    function fo.SetShadowOffset(self, x, y) self._shadowOffset = { x, y } end
+    function fo.SetSpacing(self, s) self._spacing = s end
+    if fname then env[fname] = fo end
+    return fo
+  end
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
     PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
   env.TOOLTIP_DEFAULT_BACKGROUND_COLOR = { r = 0, g = 0, b = 0 }
@@ -1371,6 +1739,663 @@ function FakeGame.newClient(o)
     env.MailFrame:Hide()
     client.fire("MAIL_CLOSED")
   end
+
+  -- Gear on the cursor, as the game moves it (the character panel's drag and drop). The cursor holds a bag's item
+  -- (PickupContainerItem, the bag's own doing: { bag, slot, id, count }) or a worn one (PickupInventoryItem with
+  -- nothing held: { inv, id, enchant }); nothing moves until it's put down, and ClearCursor sends it back.
+  -- EquipCursorItem(slot), or PickupInventoryItem(slot) with an item held, puts it on: what was worn there goes where
+  -- the held item came from (two worn items change places); a two-hander sends the off hand to the bags, an off-hand
+  -- item the two-hander. AutoEquipCursorItem puts it in the first slot it goes in (an empty one first).
+  -- PutItemInBackpack and PutItemInBag(the bag's inventory slot, 20 to 23) put a held worn item in that bag's first
+  -- empty slot (bag slots may be false: empty). What can't be done stays held and the game says why
+  -- (client.errors, UI_ERROR_MESSAGE): an item where it doesn't go, a one-hander in the off hand without opts.dualWield,
+  -- armour in a fight (only the weapon slots, 16 to 18, change in one), a full bag. CursorCanGoInSlot (the game's own
+  -- judgement) is left out unless opts.cursorCanGo(cursor, slot) says what it answers.
+  local FITS = { INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_BODY = { 4 },
+    INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 },
+    INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 },
+    INVTYPE_CLOAK = { 15 }, INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 },
+    INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 },
+    INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_TABARD = { 19 } }
+  local WEAPON = { [16] = true, [17] = true, [18] = true }
+  local function equipOf(id) local it = item(id) return it and it.equip or "" end
+  local function goesIn(id, slot)
+    local e = equipOf(id)
+    if slot == 17 and (e == "INVTYPE_WEAPON" or e == "INVTYPE_WEAPONOFFHAND") and not o.dualWield then return false end
+    for _, s in ipairs(FITS[e] or {}) do if s == slot then return true end end
+    return false
+  end
+  client.errors = {}
+  local function refuse(msg)
+    client.errors[#client.errors + 1] = msg
+    client.fire("UI_ERROR_MESSAGE", 0, msg)
+  end
+  local function gear() o.equipped = o.equipped or {} return o.equipped end
+  local function bagSize(bag) local b = o.bags and o.bags[bag] return b and #b or 0 end
+  local function emptyIn(bag)
+    for s = 1, bagSize(bag) do if not o.bags[bag][s] then return s end end
+  end
+  local function emptyBagSlot()
+    for bag = 0, 4 do
+      local s = emptyIn(bag)
+      if s then return bag, s end
+    end
+  end
+  local function moved(slots)
+    for _, s in ipairs(slots) do client.fire("PLAYER_EQUIPMENT_CHANGED", s, gear()[s] ~= nil) end
+    client.fire("BAG_UPDATE", 0)
+    client.fire("BAG_UPDATE_DELAYED")
+  end
+  local function putOn(slot)
+    local c = client.cursor
+    if not c then return end
+    slot = tonumber(slot) or 0
+    if not goesIn(c.id, slot) then refuse("That item doesn't go in that slot.") return end
+    if client.combat and not (WEAPON[slot] and (not c.inv or WEAPON[c.inv])) then
+      refuse("You can't do that while in combat.")
+      return
+    end
+    local g = gear()
+    local old = g[slot]
+    if c.inv then
+      if c.inv ~= slot then
+        if old and not goesIn(old[1], c.inv) then refuse("That item doesn't go in that slot.") return end
+        g[slot], g[c.inv] = g[c.inv], old
+        moved({ slot, c.inv })
+      end
+      client.cursor = nil
+      return
+    end
+    local extra -- a two-hander takes the off hand off; an off-hand item, the two-hander
+    if equipOf(c.id) == "INVTYPE_2HWEAPON" and g[17] then extra = 17
+    elseif slot == 17 and g[16] and equipOf(g[16][1]) == "INVTYPE_2HWEAPON" then extra = 16 end
+    if extra then
+      local bag, s = emptyBagSlot()
+      if not bag then refuse("Inventory is full.") return end
+      o.bags[bag][s] = { id = g[extra][1], count = 1, enchant = g[extra][2] }
+      g[extra] = nil
+    end
+    local held = o.bags[c.bag][c.slot]
+    g[slot] = { held.id, held.enchant }
+    o.bags[c.bag][c.slot] = old and { id = old[1], count = 1, enchant = old[2] } or false
+    client.cursor = nil
+    moved(extra and { slot, extra } or { slot })
+  end
+  env.EquipCursorItem = putOn
+  env.AutoEquipCursorItem = function()
+    local c = client.cursor
+    if not c then return end
+    local fits = {}
+    for _, s in ipairs(FITS[equipOf(c.id)] or {}) do if goesIn(c.id, s) then fits[#fits + 1] = s end end
+    for _, s in ipairs(fits) do if not gear()[s] then return putOn(s) end end
+    if fits[1] then return putOn(fits[1]) end
+    refuse("You can't equip that.")
+  end
+  env.PickupInventoryItem = function(slot)
+    if client.cursor then return putOn(slot) end
+    slot = tonumber(slot) or 0
+    local e = gear()[slot]
+    if e then client.cursor = { inv = slot, id = e[1], enchant = e[2] } end
+  end
+  local function putInBag(bag)
+    local c = client.cursor
+    if not (c and c.inv) then return end -- a bag's own item onto a bag: not needed here
+    if client.combat and not WEAPON[c.inv] then refuse("You can't do that while in combat.") return end
+    local s = emptyIn(bag)
+    if not s then refuse("That bag is full.") return end
+    o.bags[bag][s] = { id = c.id, count = 1, enchant = c.enchant }
+    gear()[c.inv] = nil
+    client.cursor = nil
+    moved({ c.inv })
+  end
+  env.PutItemInBackpack = function() putInBag(0) end
+  env.PutItemInBag = function(invSlot) putInBag((tonumber(invSlot) or 0) - 19) end
+  env.C_Container.ContainerIDToInventoryID = function(bag) return 19 + bag end
+  env.C_Container.GetContainerNumFreeSlots = function(bag)
+    local n = 0
+    for s = 1, bagSize(bag) do if not o.bags[bag][s] then n = n + 1 end end
+    return n, 0
+  end
+  env.GetCursorInfo = function()
+    local c = client.cursor
+    if c then return "item", c.id, itemLink(c.id) end
+  end
+  env.CursorHasItem = function() return client.cursor ~= nil end
+  env.CanDualWield = function() return o.dualWield and true or false end
+  -- a weapon in each hand now (opts.dualWielding)
+  env.IsDualWielding = function() return o.dualWielding and true or false end
+  env.UnitAffectingCombat = function(unit) return unit == "player" and client.combat and true or false end
+  if o.cursorCanGo then env.CursorCanGoInSlot = function(slot) return o.cursorCanGo(client.cursor, slot) end end
+  -- What can go in a slot, as the game's equipment flyout asks (GetInventoryItemsForSlot(slot, t) fills t with
+  -- location -> item id): what's worn that goes there (another slot's too: the other ring) and what's in the bags, by
+  -- the game's own judgement of this character: an item's kind (as a drop is judged), a shield only for a class that
+  -- carries one, and an item that says classes = { CLASS = true } only for those (cloth, mail and plate, as the game
+  -- knows them). A location: the game's bits (FrameXML's constants) for the player, the bags and the bag, then the slot.
+  env.ITEM_INVENTORY_LOCATION_PLAYER, env.ITEM_INVENTORY_LOCATION_BAGS = 0x00100000, 0x00200000
+  env.ITEM_INVENTORY_LOCATION_BANK, env.ITEM_INVENTORY_BAG_BIT_OFFSET = 0x00400000, 8
+  local SHIELDS = { WARRIOR = true, PALADIN = true, SHAMAN = true }
+  local function wears(id, slot)
+    local it = item(id)
+    if not it or not goesIn(id, slot) then return false end
+    if it.equip == "INVTYPE_SHIELD" and not SHIELDS[o.class or "MAGE"] then return false end
+    if it.classes and not it.classes[o.class or "MAGE"] then return false end
+    return true
+  end
+  env.GetInventoryItemsForSlot = function(slot, t)
+    slot = tonumber(slot) or 0
+    for s, e in pairs(gear()) do
+      if wears(e[1], slot) then t[0x00100000 + s] = e[1] end
+    end
+    for bag = 0, 4 do
+      for bs = 1, bagSize(bag) do
+        local it = o.bags[bag][bs]
+        if it and wears(it.id, slot) then t[0x00100000 + 0x00200000 + bag * 256 + bs] = it.id end
+      end
+    end
+  end
+  -- the game's compare tooltips beside the one shown (FrameXML's GameTooltip_ShowCompareItem): kept on it
+  env.GameTooltip_ShowCompareItem = function(tt) tt._compared = true end
+  -- An item from the bags put on by its id or name (the game's EquipItemByName), as a drop on the slot does: armour
+  -- only out of a fight.
+  env.EquipItemByName = function(what, slot)
+    local want = tonumber(what)
+    for bag = 0, 4 do
+      for bs = 1, bagSize(bag) do
+        local it = o.bags[bag][bs]
+        local info = it and item(it.id)
+        if it and (it.id == want or (info and info.name == what)) then
+          client.cursor = { bag = bag, slot = bs, id = it.id, count = it.count }
+          putOn(slot or (FITS[equipOf(it.id)] or {})[1])
+          client.cursor = nil
+          return
+        end
+      end
+    end
+  end
+
+  -- ------------------------------------------------ the character window's other parts --
+  -- The rest of what the game's character window shows, as Forever's client has it, each only when the test gives
+  -- it (a client without it has none): equipment sets (opts.sets), titles (opts.titles, opts.title), a pet (opts.pet),
+  -- reputations (opts.factions), skills (opts.skills), currencies (opts.currencies), achievement statistics
+  -- (opts.statistics) and the season's PvP rank (opts.pvpRank). Each is read when asked, so a test can change it.
+
+  -- Equipment sets: opts.sets = { { id, name, icon, items = { [slot] = item id } } }. Every call that changes one is
+  -- kept in client.setCalls ({ "use", id }, { "save", id, icon }...). UseEquipmentSet puts the set's items on from
+  -- the bags; in a fight it changes nothing if any armour would have to (the game's rule) and says so.
+  client.setCalls = {}
+  if o.sets then
+    local function setCall(...) client.setCalls[#client.setCalls + 1] = { ... } end
+    local function setOf(id) for _, s in ipairs(o.sets) do if s.id == id then return s end end end
+    local function inBags(id)
+      for bag = 0, 4 do
+        for bs = 1, bagSize(bag) do
+          local it = o.bags[bag][bs]
+          if it and it.id == id then return bag, bs end
+        end
+      end
+    end
+    local function counts(s)
+      local n, worn, bags = 0, 0, 0
+      for slot, id in pairs(s.items or {}) do
+        n = n + 1
+        local e = gear()[slot]
+        if e and e[1] == id then worn = worn + 1 elseif inBags(id) then bags = bags + 1 end
+      end
+      return n, worn, bags
+    end
+    local function wornNow()
+      local items = {}
+      for slot, e in pairs(gear()) do items[slot] = e[1] end
+      return items
+    end
+    env.C_EquipmentSet = {
+      CanUseEquipmentSets = function() return not o.setsOff end,
+      GetNumEquipmentSets = function() return #o.sets end,
+      GetEquipmentSetIDs = function()
+        local ids = {}
+        for i, s in ipairs(o.sets) do ids[i] = s.id end
+        return ids
+      end,
+      -- name, icon, id, worn, items, worn items, in the bags, missing, ignored
+      GetEquipmentSetInfo = function(id)
+        local s = setOf(id)
+        if not s then return nil end
+        local n, worn, bags = counts(s)
+        return s.name, s.icon or 134400, s.id, n > 0 and worn == n, n, worn, bags, n - worn - bags, 0
+      end,
+      GetEquipmentSetID = function(name) for _, s in ipairs(o.sets) do if s.name == name then return s.id end end end,
+      GetItemIDs = function(id)
+        local s, out = setOf(id), {}
+        for slot, it in pairs(s and s.items or {}) do out[slot] = it end
+        return out
+      end,
+      UseEquipmentSet = function(id)
+        setCall("use", id)
+        local s = setOf(id)
+        if not s then return false end
+        if client.combat then
+          for slot, it in pairs(s.items) do
+            local e = gear()[slot]
+            if not WEAPON[slot] and not (e and e[1] == it) then refuse("You can't do that while in combat.") return false end
+          end
+        end
+        local changed = {}
+        for slot, it in pairs(s.items) do
+          local e = gear()[slot]
+          if not (e and e[1] == it) then
+            local bag, bs = inBags(it)
+            if bag then
+              local held = o.bags[bag][bs]
+              o.bags[bag][bs] = e and { id = e[1], count = 1, enchant = e[2] } or false
+              gear()[slot] = { held.id, held.enchant }
+              changed[#changed + 1] = slot
+            end
+          end
+        end
+        moved(changed)
+        client.fire("EQUIPMENT_SWAP_FINISHED", true, id)
+        return true
+      end,
+      CreateEquipmentSet = function(name, icon)
+        setCall("create", name, icon)
+        local top = -1
+        for _, s in ipairs(o.sets) do top = math.max(top, s.id) end
+        o.sets[#o.sets + 1] = { id = top + 1, name = name, icon = icon, items = wornNow() }
+        client.fire("EQUIPMENT_SETS_CHANGED")
+      end,
+      SaveEquipmentSet = function(id, icon)
+        setCall("save", id, icon)
+        local s = setOf(id)
+        if s then
+          s.items = wornNow()
+          if icon then s.icon = icon end
+        end
+        client.fire("EQUIPMENT_SETS_CHANGED")
+      end,
+      ModifyEquipmentSet = function(id, name, icon)
+        setCall("modify", id, name, icon)
+        local s = setOf(id)
+        if s then
+          s.name = name
+          if icon then s.icon = icon end
+        end
+        client.fire("EQUIPMENT_SETS_CHANGED")
+      end,
+      DeleteEquipmentSet = function(id)
+        setCall("delete", id)
+        for i, s in ipairs(o.sets) do if s.id == id then table.remove(o.sets, i) break end end
+        client.fire("EQUIPMENT_SETS_CHANGED")
+      end,
+      -- onto the cursor, for the action bars
+      PickupEquipmentSet = function(id) setCall("pickup", id) end,
+    }
+  end
+
+  -- Talents, as Forever's own talent frame reads them (Blizzard_PlayerSpells/Camelot): dual spec, opts.talents =
+  -- { trees = { names, in order }, active = group, groups = { { points per tree }, ... } }. GetNumSpecGroups, the
+  -- active group (C_SpecializationInfo), each group's config (GetCombatConfigIDForSpecGroup), its tree
+  -- (C_Traits.GetConfigInfo), the tree's groups by name (GetGroupDisplayInfoByTreeID) and the points spent in each
+  -- (GetGroupCurrencyInfo). SetActiveSpecGroup is kept in client.specCalls and is a cast: the group changes 5 seconds on
+  -- (ACTIVE_TALENT_GROUP_CHANGED); in a fight the game refuses it (client.errors).
+  -- Each talent's rank: opts.talents.ranks = { [group] = { [first-rank spell id] = rank } }, read as the game's talent
+  -- window does: the tree's nodes (GetTreeNodes), a node's rank and entries (GetNodeInfo), an entry's definition
+  -- (GetEntryInfo) and the spell it teaches (GetDefinitionInfo). Every talent any group has is a node of the tree.
+  client.specCalls = {}
+  if o.talents then
+    local T = o.talents
+    local TREE = 790
+    env.GetNumSpecGroups = function() return #T.groups end
+    env.C_SpecializationInfo = {
+      GetActiveSpecGroup = function() return T.active end,
+      GetCombatConfigIDForSpecGroup = function(g) return T.groups[g] and (1000 + g) or nil end,
+      SetActiveSpecGroup = function(g)
+        client.specCalls[#client.specCalls + 1] = g
+        if client.combat then
+          client.errors[#client.errors + 1] = "You can't do that while in combat."
+          return
+        end
+        o.after(5, function()
+          if T.groups[g] then
+            local was = T.active
+            T.active = g
+            client.fire("ACTIVE_TALENT_GROUP_CHANGED", g, was)
+          end
+        end)
+      end,
+    }
+    local function groupOf(cfg) return T.groups[cfg - 1000] end
+    -- the tree's nodes: one a talent, numbered in spell order (5000 on); entry = node + 10000, definition = entry + 10000
+    local function spells()
+      local seen, out = {}, {}
+      for _, g in pairs(T.ranks or {}) do
+        for spell in pairs(g) do if not seen[spell] then seen[spell] = true out[#out + 1] = spell end end
+      end
+      table.sort(out)
+      return out
+    end
+    env.C_Traits = {
+      GetTreeNodes = function(tree)
+        local out = {}
+        if tree ~= TREE then return out end
+        for i in ipairs(spells()) do out[i] = 5000 + i end
+        return out
+      end,
+      GetNodeInfo = function(cfg, node)
+        local spell = spells()[node - 5000]
+        if not spell then return { ID = 0, currentRank = 0, entryIDs = {} } end
+        local own = (T.ranks or {})[cfg - 1000] or {}
+        return { ID = node, currentRank = own[spell] or 0, activeRank = own[spell] or 0, maxRanks = 5,
+          entryIDs = { node + 10000 } }
+      end,
+      GetEntryInfo = function(_, entry) return { definitionID = entry + 10000, maxRanks = 5 } end,
+      GetDefinitionInfo = function(def)
+        local spell = spells()[def - 20000 - 5000]
+        return { spellID = spell }
+      end,
+      GetConfigInfo = function(cfg)
+        if not groupOf(cfg) then return nil end
+        return { ID = cfg, type = 1, name = "", treeIDs = { TREE }, usesSharedActionBars = true }
+      end,
+      GetGroupDisplayInfoByTreeID = function(tree)
+        local out = {}
+        if tree ~= TREE then return out end
+        for i, n in ipairs(T.trees) do out[i] = { groupID = 40 + i, treeID = TREE, skillLineID = 0, orderIndex = i, displayName = n, icon = 0 } end
+        return out
+      end,
+      GetGroupCurrencyInfo = function(cfg, ids)
+        local pts, out = groupOf(cfg), {}
+        for _, gid in ipairs(ids or {}) do
+          local spent = pts and pts[gid - 40] or 0
+          out[#out + 1] = { traitNodeGroupID = gid, currencyInfos = { { traitCurrencyID = 1, quantity = 0, spent = spent } } }
+        end
+        return out
+      end,
+    }
+  end
+
+  -- Transmog outfits, as Forever's C_TransmogOutfitInfo has them (its TransmogOutfitInfoDocumentation.lua): saved at a
+  -- transmogrifier, put on anywhere by ChangeToOutfit (the game's /outfit and its secure "outfit" action call it, by
+  -- the player-facing index; no cost). opts.outfits = { { id, name, icon, index, disabled, event } }, opts.outfit the
+  -- one on (its id, 0 none), opts.transmogOff: IsTransmogEnabled false. ChangeToOutfit is kept in client.outfitCalls
+  -- ({ index, allowRemove }); the one on already, with allowRemove, comes off (the game's /outfit toggles so).
+  -- (Whether the game allows it in a fight isn't in its source: the page never asks it there.)
+  client.outfitCalls = {}
+  if o.outfits then
+    env.C_TransmogOutfitInfo = {
+      IsTransmogEnabled = function() return not o.transmogOff end,
+      GetOutfitsInfo = function()
+        local out = {}
+        for i, f in ipairs(o.outfits) do
+          out[i] = { outfitID = f.id, name = f.name, icon = f.icon or 134400, situationCategories = {},
+            isEventOutfit = f.event and true or false, isDisabled = f.disabled and true or false,
+            playerFacingOutfitIndex = f.index }
+        end
+        return out
+      end,
+      GetActiveOutfitID = function() return o.outfit or 0 end,
+      ChangeToOutfit = function(index, allowRemove)
+        client.outfitCalls[#client.outfitCalls + 1] = { index, allowRemove }
+        for _, f in ipairs(o.outfits) do
+          if f.index == index and not f.disabled then
+            if o.outfit == f.id and allowRemove then o.outfit = 0 else o.outfit = f.id end
+            client.fire("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+            return
+          end
+        end
+      end,
+    }
+  end
+
+  -- Titles: opts.titles = { [id] = { name = "Scout " or " the Explorer", known } }, opts.title the one worn (-1 none).
+  if o.titles then
+    env.GetNumTitles = function()
+      local n = 0
+      for id in pairs(o.titles) do n = math.max(n, id) end
+      return n
+    end
+    env.IsTitleKnown = function(i) local t = o.titles[i] return t ~= nil and t.known ~= false end
+    env.GetTitleName = function(i) local t = o.titles[i] if t then return t.name, true end end
+    env.GetCurrentTitle = function() return o.title or -1 end
+    env.SetCurrentTitle = function(i)
+      client.titleCalls = client.titleCalls or {}
+      client.titleCalls[#client.titleCalls + 1] = i
+      o.title = (tonumber(i) and i > 0 and env.IsTitleKnown(i)) and i or -1
+      client.fire("UNIT_NAME_UPDATE", "player")
+    end
+  end
+  env.UnitPVPName = function()
+    local t = o.titles and o.title and o.title > 0 and o.titles[o.title]
+    if not t then return ownName end
+    if t.name:match("^%s") then return ownName .. t.name end
+    return t.name .. ownName
+  end
+
+  -- A pet: opts.pet = { name, level, family, xp, xpMax, loyalty, happiness (1 to 3), health, power, armor, ap, stats =
+  -- { str, agi, sta, int, spi } }, read each call (nil: no pet).
+  local function pet() return client.opts.pet end
+  env.HasPetUI = function() return pet() ~= nil end
+  env.UnitExists = function(unit)
+    if unit == "pet" then return pet() ~= nil end
+    if unit == "player" then return true end
+    return nil
+  end
+  env.GetPetExperience = function() local p = pet() if p then return p.xp or 0, p.xpMax or 0 end return 0, 0 end
+  env.UnitCreatureFamily = function(unit) local p = unit == "pet" and pet() if p then return p.family end end
+  env.C_PetInfo = { GetPetLoyalty = function() local p = pet() return p and p.loyalty or nil end }
+  env.GetPetHappiness = function() local p = pet() if p then return p.happiness or 3, 0, 0 end end
+  local forPet = function(name, fn)
+    local player = env[name]
+    env[name] = function(unit, ...)
+      if unit == "pet" then local p = pet() if p then return fn(p, ...) end return nil end
+      return player(unit, ...)
+    end
+  end
+  forPet("UnitName", function(p) return p.name end)
+  forPet("UnitLevel", function(p) return p.level or 60 end)
+  forPet("UnitStat", function(p, i) local v = (p.stats or {})[STAT_KEYS[i]] or 0 return v, v, 0, 0 end)
+  forPet("UnitHealthMax", function(p) return p.health or 3000 end)
+  forPet("UnitPowerMax", function(p) return p.power or 100 end)
+  forPet("UnitArmor", function(p) local v = p.armor or 2000 return v, v, v, 0, 0 end)
+  forPet("UnitAttackPower", function(p) return p.ap or 600, 0, 0 end)
+  forPet("UnitDamage", function(p) return p.dmgMin or 60, p.dmgMax or 80, 0, 0, 0, 0, 1 end)
+  forPet("UnitAttackSpeed", function(p) return p.speed or 2 end)
+
+  -- Reputations: opts.factions = { { name, header, collapsed, child, reaction (1 Hated to 8 Exalted), min, max, value,
+  -- atWar, canWar, inactive, watched, description } } in the game's order; a collapsed header hides the rows after it
+  -- until the next header, as the game's list does. Each change fires UPDATE_FACTION.
+  env.FACTION_BAR_COLORS = { { r = 0.8, g = 0.3, b = 0.22 }, { r = 0.8, g = 0.3, b = 0.22 }, { r = 0.75, g = 0.27, b = 0 },
+    { r = 0.9, g = 0.7, b = 0 }, { r = 0, g = 0.6, b = 0.1 }, { r = 0, g = 0.6, b = 0.1 }, { r = 0, g = 0.6, b = 0.1 },
+    { r = 0, g = 0.6, b = 0.1 } }
+  for i, s in ipairs({ "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }) do
+    env["FACTION_STANDING_LABEL" .. i] = s
+  end
+  if o.factions then
+    local function shownFactions()
+      local out, hide = {}, false
+      for _, f in ipairs(o.factions) do
+        if f.header then out[#out + 1] = f hide = f.collapsed and true or false
+        elseif not hide then out[#out + 1] = f end
+      end
+      return out
+    end
+    local function changed() client.fire("UPDATE_FACTION") end
+    local function at(i) return shownFactions()[tonumber(i) or 0] end
+    local function data(f, i)
+      if not f then return nil end
+      return { factionID = f.id or i, name = f.name, description = f.description or "", reaction = f.reaction or 4,
+        currentReactionThreshold = f.min or 0, nextReactionThreshold = f.max or 3000, currentStanding = f.value or 0,
+        atWarWith = f.atWar and true or false, canToggleAtWar = f.canWar and true or false, isChild = f.child and true or false,
+        isHeader = f.header and true or false, isHeaderWithRep = false, isCollapsed = f.collapsed and true or false,
+        isWatched = f.watched and true or false, hasBonusRepGain = false, canSetInactive = not f.header, isAccountWide = false }
+    end
+    env.C_Reputation = {
+      GetNumFactions = function() return #shownFactions() end,
+      GetFactionDataByIndex = function(i) return data(at(i), i) end,
+      ExpandFactionHeader = function(i) local f = at(i) if f then f.collapsed = false end changed() end,
+      CollapseFactionHeader = function(i) local f = at(i) if f then f.collapsed = true end changed() end,
+      SetWatchedFactionByIndex = function(i)
+        for _, f in ipairs(o.factions) do f.watched = false end
+        local f = at(i)
+        if f then f.watched = true end
+        changed()
+      end,
+      ToggleFactionAtWar = function(i) local f = at(i) if f and f.canWar then f.atWar = not f.atWar end changed() end,
+      IsFactionActive = function(i) local f = at(i) return f ~= nil and not f.inactive end,
+      SetFactionActive = function(i, on) local f = at(i) if f then f.inactive = not on end changed() end,
+      GetWatchedFactionData = function()
+        for i, f in ipairs(shownFactions()) do if f.watched then return data(f, i) end end
+      end,
+    }
+  end
+
+  -- Skills: opts.skills = { { name, header, collapsed, rank, max, modifier, description } }, as C_SkillInfo gives them.
+  if o.skills then
+    local function shownSkills()
+      local out, hide = {}, false
+      for _, s in ipairs(o.skills) do
+        if s.header then out[#out + 1] = s hide = s.collapsed and true or false
+        elseif not hide then out[#out + 1] = s end
+      end
+      return out
+    end
+    env.C_SkillInfo = {
+      GetNumSkillLines = function() return #shownSkills() end,
+      GetSkillLineInfo = function(i)
+        local s = shownSkills()[tonumber(i) or 0]
+        if not s then return nil end
+        return { skillID = s.id or i, name = s.name, isHeader = s.header and true or false, isCollapsed = s.collapsed and true or false,
+          rank = s.rank or 0, tempPoints = 0, modifier = s.modifier or 0, maxRank = s.max or 0, isAbandonable = false,
+          stepCost = 0, rankCost = 0, minLevel = 0, costType = 0, parentSkillLineID = 0, skillLineCategoryID = 0,
+          description = s.description or "" }
+      end,
+      ExpandSkillHeader = function(i) local s = shownSkills()[i] if s then s.collapsed = false end client.fire("SKILL_LINES_CHANGED") end,
+      CollapseSkillHeader = function(i) local s = shownSkills()[i] if s then s.collapsed = true end client.fire("SKILL_LINES_CHANGED") end,
+    }
+  end
+
+  -- Currencies: opts.currencies = { { name, header, collapsed, quantity, max, icon, description, backpack, id } }.
+  if o.currencies then
+    local function shownCurrencies()
+      local out, hide = {}, false
+      for _, c in ipairs(o.currencies) do
+        if c.header then out[#out + 1] = c hide = c.collapsed and true or false
+        elseif not hide then out[#out + 1] = c end
+      end
+      return out
+    end
+    env.C_CurrencyInfo = {
+      GetCurrencyListSize = function() return #shownCurrencies() end,
+      GetCurrencyListInfo = function(i)
+        local c = shownCurrencies()[tonumber(i) or 0]
+        if not c then return nil end
+        return { name = c.name, description = c.description or "", currencyID = c.id or 0, isHeader = c.header and true or false,
+          isHeaderExpanded = not c.collapsed, currencyListDepth = c.header and 0 or 1, isTypeUnused = false,
+          isShowInBackpack = c.backpack and true or false, quantity = c.quantity or 0, trackedQuantity = 0,
+          iconFileID = c.icon or 134400, maxQuantity = c.max or 0, canEarnPerWeek = false, quantityEarnedThisWeek = 0,
+          isTradeable = false, quality = 1, maxWeeklyQuantity = 0, totalEarned = 0, discovered = true, useTotalEarnedForMaxQty = false }
+      end,
+      ExpandCurrencyList = function(i, expand)
+        local c = shownCurrencies()[i]
+        if c then c.collapsed = not expand end
+        client.fire("CURRENCY_DISPLAY_UPDATE")
+      end,
+      SetCurrencyBackpack = function(i, on)
+        local c = shownCurrencies()[i]
+        if c then c.backpack = on and true or false end
+        client.fire("CURRENCY_DISPLAY_UPDATE")
+      end,
+    }
+  end
+
+  -- Statistics: opts.statistics = { { id, name, parent (-1 at the top), stats = { { id, name, value } } } }, read as
+  -- Forever's own Statistics page reads them (GetStatistic(category, i) gives value, skip, the statistic's id).
+  if o.statistics then
+    local function cat(id) for _, c in ipairs(o.statistics) do if c.id == id then return c end end end
+    env.GetStatisticsCategoryList = function()
+      local ids = {}
+      for i, c in ipairs(o.statistics) do ids[i] = c.id end
+      return ids
+    end
+    env.GetCategoryInfo = function(id) local c = cat(id) if c then return c.name, c.parent or -1, 0 end end
+    env.GetCategoryNumAchievements = function(id) local c = cat(id) local n = c and #(c.stats or {}) or 0 return n, n, 0 end
+    env.GetStatistic = function(id, i)
+      local s = (cat(id) or { stats = {} }).stats[i]
+      if not s then return nil end
+      return s.value, false, s.id
+    end
+    env.GetAchievementInfo = function(id)
+      for _, c in ipairs(o.statistics) do
+        for _, s in ipairs(c.stats or {}) do if s.id == id then return id, s.name end end
+      end
+    end
+  end
+
+  -- The season's PvP rank, Forever's progress on its hidden faction 2800: opts.pvpRank = { level, earned, threshold,
+  -- weekMax, lastWeekMax, max, total = { [rank] = points to reach it }, rewards = { [rank] = { { icon, description } } },
+  -- seasonEnd (seconds) }.
+  if o.pvpRank then
+    local p = o.pvpRank
+    local function total(rank) return (p.total or {})[rank] or (rank or 0) * (p.threshold or 1000) end
+    env.C_MajorFactions = {
+      GetMajorFactionProgressionInfo = function(id)
+        if id ~= 2800 then return nil end
+        return { renownLevel = p.level or 0, renownReputationEarned = p.earned or 0, renownLevelThreshold = p.threshold or 1000,
+          currentWeekProgressiveMaxLevel = p.weekMax or 0, previousWeekProgressiveMaxLevel = p.lastWeekMax or 0, maxLevel = p.max or 14 }
+      end,
+      GetTotalReputationForRenownLevel = function(_, rank) return total(rank) end,
+      GetRenownRewardsForLevel = function(_, rank) return (p.rewards or {})[rank] or {} end,
+    }
+    env.C_SeasonInfo = { GetTimeUntilCurrentPVPSeasonEnd = function() return p.seasonEnd or 0 end }
+  end
+
+  -- An atlas (the game's named piece of a texture sheet): C_Texture.GetAtlasInfo says it exists, SetAtlas draws it
+  -- (kept as _atlas); a client without atlases (opts.noAtlas) has neither.
+  if not o.noAtlas then
+    env.C_Texture = { GetAtlasInfo = function(name)
+      if type(name) ~= "string" or name == "" then return nil end
+      return { width = 64, height = 64, file = "atlas:" .. name, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }
+    end }
+  end
+  -- a unit's portrait drawn into a texture
+  env.SetPortraitTexture = function(tex, unit) tex._portrait = unit tex._texture = "Portrait:" .. tostring(unit) end
+
+  -- The player's own key bindings set by addon code (a key capture of its own; the game's Key Bindings window does
+  -- the same): out of combat only, as the game's. SetBinding(key) alone unbinds the key. SaveBindings keeps them
+  -- (client.savedBindings = { set, count }) and fires UPDATE_BINDINGS. (As the rp-lines branch has them.)
+  client.blocked = client.blocked or {}
+  env.ACCOUNT_BINDINGS, env.CHARACTER_BINDINGS = 1, 2
+  env.GetCurrentBindingSet = function() return client.bindingSet or 2 end
+  local function blockedInCombat(name)
+    client.blocked[#client.blocked + 1] = name
+    client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", name .. "()")
+    error(name .. " is blocked in combat", 3)
+  end
+  env.SetBinding = function(key, command)
+    if client.combat and fromAddon(2) then blockedInCombat("SetBinding") end
+    if type(key) ~= "string" or key == "" then return false end
+    for cmd, keys in pairs(client.bindings) do
+      for i = #keys, 1, -1 do if keys[i] == key then table.remove(keys, i) end end
+      if #keys == 0 then client.bindings[cmd] = nil end
+    end
+    if type(command) == "string" and command ~= "" then
+      client.bindings[command] = client.bindings[command] or {}
+      table.insert(client.bindings[command], key)
+    end
+    return true
+  end
+  env.SaveBindings = function(set)
+    if client.combat and fromAddon(2) then blockedInCombat("SaveBindings") end
+    client.savedBindings = { set = set, count = (client.savedBindings and client.savedBindings.count or 0) + 1 }
+    client.fire("UPDATE_BINDINGS")
+  end
+  -- a key as the game names it to players: the mouse's buttons in words, the rest as written
+  local KEY_WORDS = { BUTTON3 = "Middle Mouse", BUTTON4 = "Mouse Button 4", BUTTON5 = "Mouse Button 5" }
+  env.GetBindingText = function(key)
+    if type(key) ~= "string" then return "" end
+    return (key:gsub("[^%-]+$", function(k) return KEY_WORDS[k] or k end))
+  end
+  env.IsAltKeyDown = function() return client.alt end
+  env.IsControlKeyDown = function() return client.ctrl end
   client.editBox = function(text, chatType, attrs)
     local e = gameFrame(mock("EditBox"), true)
     e._text = text
@@ -1541,13 +2566,14 @@ local function resolve(client, f, depth)
         local size = explicit or intrinsic() or 0
         return a[2] - a[1] * size, size
       end
+      local font = isText and client.measureFont(f) or nil
       l, w = axis(xs, f._w, function()
-        if isText then return (client.measure(f._text or "", f._font, nil, f._spacing)) end
+        if isText then return (client.measure(f._text or "", font, nil, f._spacing)) end
       end)
       b, h = axis(ys, f._h, function()
         if isText then
           local wrapW = f._wrap ~= false and (f._w or w) and w or nil -- a line that's cut short is one line tall
-          local _, th = client.measure(f._text or "", f._font, wrapW, f._spacing)
+          local _, th = client.textBox(f, wrapW)
           return th
         end
       end)
@@ -1560,6 +2586,144 @@ end
 
 function FakeGame.rect(client, f)
   return resolve(client, f, 0)
+end
+
+-- A measure that knows a font's size (the "@file|size" fonts an addon makes; 12 for the game's font objects): a
+-- character half the size wide, a line 1.15 times the size tall, wrapped at wrapW. Coarser than the game's, but on the
+-- large side, so a margin it passes is one the game has.
+function FakeGame.sizedMeasure(text, font, wrapW, spacing)
+  local size = tonumber(type(font) == "string" and font:match("|([%d%.]+)$")) or 12
+  local s = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW"):gsub("|H.-|h", "")
+    :gsub("|h", "")
+  local lineH = size * 1.15 + (spacing or 0)
+  local lines, widest = 0, 0
+  for line in (s .. "\n"):gmatch("(.-)\n") do
+    local w, n = #line * size * 0.5, 1
+    if wrapW and wrapW > 0 and w > wrapW then n, w = math.ceil(w / wrapW), wrapW end
+    lines, widest = lines + n, math.max(widest, w)
+  end
+  return widest, lines * lineH - (spacing or 0)
+end
+
+-- Where a line of text's letters are: its box, the letters in it as its justify puts them (the game's default the
+-- centre), cut to the box where they run over it.
+function FakeGame.glyphs(client, fs)
+  local l, b, w, h = resolve(client, fs, 0)
+  if not l then return nil end
+  local gw, gh = client.textBox(fs, fs._wrap ~= false and fs._w or nil)
+  gw, gh = math.min(gw, w), math.min(gh, h)
+  local j, v = fs._justifyH or "CENTER", fs._justifyV or "MIDDLE"
+  local gl = j == "LEFT" and l or j == "RIGHT" and l + w - gw or l + (w - gw) / 2
+  local gb = v == "BOTTOM" and b or v == "TOP" and b + h - gh or b + (h - gh) / 2
+  return gl, gb, gw, gh
+end
+
+-- Neighbouring frames crowding each other (the Director, 17 Dec: "need margins on the sides here"): for every two of
+-- frames whose rects don't nest, the gap between them where they face each other must be at least gap units. A frame
+-- is as far as it's drawn: its rect, and any of its own textures' art past it (art: the fraction of a texture's half-
+-- size its visible art reaches, by file; measured on the game's art, as UI-Quickslot2's 0.625). Gives
+-- { a, b, gap } for each pair too close (a and b: the frames' names, from names when given).
+function FakeGame.crowding(client, frames, gap, art, names)
+  art = art or {}
+  local function extent(f)
+    local l, b, w, h = resolve(client, f, 0)
+    if not l then return nil end
+    local x0, y0, x1, y1 = l, b, l + w, b + h
+    for _, r in ipairs(f._regions) do
+      local reach = r._kind == "Texture" and r:IsVisible() and art[r._texture or ""]
+      if reach then
+        local tl, tb, tw, th = resolve(client, r, 0)
+        if tl then
+          local cx, cy, rx, ry = tl + tw / 2, tb + th / 2, tw / 2 * reach, th / 2 * reach
+          x0, y0, x1, y1 = math.min(x0, cx - rx), math.min(y0, cy - ry), math.max(x1, cx + rx), math.max(y1, cy + ry)
+        end
+      end
+    end
+    return { x0, y0, x1, y1 }
+  end
+  local boxes = {}
+  for i, f in ipairs(frames) do
+    if f:IsVisible() then
+      local e = extent(f)
+      if e then boxes[#boxes + 1] = { e = e, name = names and names[i] or tostring(f._name or i) } end
+    end
+  end
+  local function nests(a, c) return a[1] >= c[1] and a[2] >= c[2] and a[3] <= c[3] and a[4] <= c[4] end
+  local out = {}
+  for i = 1, #boxes do
+    for j = i + 1, #boxes do
+      local a, c = boxes[i].e, boxes[j].e
+      if not nests(a, c) and not nests(c, a) then
+        local d = math.max(c[1] - a[3], a[1] - c[3], c[2] - a[4], a[2] - c[4])
+        if d < gap - 0.01 then out[#out + 1] = { a = boxes[i].name, b = boxes[j].name, gap = d } end
+      end
+    end
+  end
+  return out
+end
+
+-- Text touching a frame's line ("tangents"): each shown line of text over a frame with edge art (a backdrop whose
+-- edge file is in reach: units its art reaches in per unit of edge size) that is on that frame or beside it (on the
+-- frame's parent, or in it) must keep clear more units inside where the art reaches. Text a clipping frame cuts is
+-- left out (the clip is the edge it meets). Gives { text, side, gap, need, frame } for each that doesn't.
+function FakeGame.tangents(client, root, reach, clear)
+  local out, framesOf = {}, {}
+  local function inside(a, c)
+    return c == nil or (a[1] >= c[1] - 0.01 and a[2] >= c[2] - 0.01 and a[1] + a[3] <= c[1] + c[3] + 0.01
+      and a[2] + a[4] <= c[2] + c[4] + 0.01)
+  end
+  -- every shown framed frame, and the lines of text under each frame (with the clip over them)
+  local texts = {}
+  local function walk(f, clip)
+    if not f:IsVisible() then return end
+    local bd = rawget(f, "_backdrop")
+    if bd and bd.edgeFile and reach[bd.edgeFile] then framesOf[#framesOf + 1] = f end
+    if rawget(f, "_clips") then
+      local l, b, w, h = resolve(client, f, 0)
+      if l then
+        local r = { l, b, w, h }
+        if clip then
+          local x0, y0 = math.max(l, clip[1]), math.max(b, clip[2])
+          local x1, y1 = math.min(l + w, clip[1] + clip[3]), math.min(b + h, clip[2] + clip[4])
+          r = { x0, y0, math.max(0, x1 - x0), math.max(0, y1 - y0) }
+        end
+        clip = r
+      end
+    end
+    for _, r in ipairs(f._regions) do
+      if r._kind == "FontString" and r:IsVisible() and (r._text or "") ~= "" then
+        local gl, gb, gw, gh = FakeGame.glyphs(client, r)
+        if gl and gw > 0 and inside({ gl, gb, gw, gh }, clip) then texts[#texts + 1] = { fs = r, box = { gl, gb, gw, gh } } end
+      end
+    end
+    for _, c in ipairs(f._children) do walk(c, clip) end
+  end
+  walk(root)
+  local function under(f, top)
+    while f do
+      if f == top then return true end
+      f = f._parent
+    end
+    return false
+  end
+  for _, f in ipairs(framesOf) do
+    local fl, fb, fw, fh = resolve(client, f, 0)
+    local bd = f._backdrop
+    local need = reach[bd.edgeFile] * (bd.edgeSize or 16) + clear
+    local home = f._parent or f
+    for _, t in ipairs(texts) do
+      local l, b, w, h = t.box[1], t.box[2], t.box[3], t.box[4]
+      if fl and under(t.fs, home) and l < fl + fw and l + w > fl and b < fb + fh and b + h > fb then
+        local gaps = { left = l - fl, right = fl + fw - (l + w), bottom = b - fb, top = fb + fh - (b + h) }
+        for _, side in ipairs({ "left", "right", "top", "bottom" }) do
+          if gaps[side] < need - 0.01 then
+            out[#out + 1] = { text = t.fs._text, side = side, gap = gaps[side], need = need, frame = f, fs = t.fs }
+          end
+        end
+      end
+    end
+  end
+  return out
 end
 
 -- ----------------------------------------------------------------- input --
@@ -1729,6 +2893,31 @@ end
 function FakeGame.leaveCombat(client)
   client.combat = false
   client.fire("PLAYER_REGEN_ENABLED")
+end
+
+-- The frame the game gives the mouse to at a point (UI units from the screen's bottom left), for a click or a
+-- mouseover: the shown frame there that takes the mouse, highest by strata, then level, then the last made. A frame
+-- dimmed to nothing (alpha 0) still takes it, as in the game; a button takes it unless turned off; text and textures
+-- never do. Nil: the world gets it.
+function FakeGame.mouseAt(client, x, y)
+  local best, bs, bl, bid
+  local outer = client.memo
+  client.memo = outer or {}
+  for id, f in pairs(client.frames) do
+    local kind = f._kind
+    local takes = f._mouse or ((kind == "Button" or kind == "CheckButton") and f._mouse ~= false)
+    if takes and kind ~= "Texture" and kind ~= "FontString" and f:IsVisible() then
+      local l, b, w, h = resolve(client, f, 0)
+      if l and x >= l and x <= l + w and y >= b and y <= b + h then
+        local s, lv = FakeGame.STRATA[strata(f)] or FakeGame.STRATA.MEDIUM, level(f)
+        if not best or s > bs or (s == bs and (lv > bl or (lv == bl and id > bid))) then
+          best, bs, bl, bid = f, s, lv, id
+        end
+      end
+    end
+  end
+  client.memo = outer
+  return best
 end
 
 -- Escape: an override binding of the key clicks its button; else the game hides the shown frames named in

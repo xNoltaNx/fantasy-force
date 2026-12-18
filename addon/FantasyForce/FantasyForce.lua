@@ -2984,10 +2984,11 @@ end
 -- spell cancelling after it are forbidden, and a game window closed in the same press leaves the controller tainted.
 -- There Escape is bound to a button of ours while the window is open, out of combat only (bindings can't change in a
 -- fight: at its start Escape goes back to the game, and the window's X still closes it).
-function ui.closeOnEscape(f)
+-- bindOnly: always the binding, on every client (the character panel: never a name in the game's list).
+function ui.closeOnEscape(f, bindOnly)
   local name = f:GetName()
   if not name then return end
-  if not ui.padClient() then
+  if not ui.padClient() and not bindOnly then
     if type(UISpecialFrames) ~= "table" then return end
     for _, n in ipairs(UISpecialFrames) do if n == name then return end end
     pcall(table.insert, UISpecialFrames, name)
@@ -6157,6 +6158,8 @@ local COMMANDS = {
   { "/ff tithe tips off | on", "Who an item is for, on its tooltip" },
   { "/ff favors", "Your Force Favors: the Chronicle (also top, test)" },
   { "/ff favors give <name> <n> - <why>", "Officers: award Force Favors" },
+  { "/ff char", "Your character: gear, enchants and best stats" },
+  { "/ff char auto on | off", "Open it with the game's character window" },
   { "/ff site", "Put your characters on the website" },
   { "/ff options", "Options" },
   { "/ff main", "Make this character your main" },
@@ -9651,6 +9654,9 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif (msg:match("^favou?rs$") or msg:match("^favou?rs ")) and ns.favors then
       -- names and reasons as typed
       local line = ns.favors.command((typed:gsub("^%S+%s*", "")))
+      if line then print_(line) end
+    elseif (msg == "char" or msg:sub(1, 5) == "char ") and ns.char then -- the character panel (CharPanel.lua)
+      local line = ns.char.command(msg:sub(6))
       if line then print_(line) end
     elseif msg == "" then
       if not panel.toggle(nil) then ui.printSummary() end

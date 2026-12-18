@@ -30,3 +30,7 @@ RpPie.lua
 RpPieRing.lua
 RpPieSets.lua
 RpPieTalk.lua
+CharData.lua
+CharPanel.lua
+CharSheet.lua
+CharTabs.lua

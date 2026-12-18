@@ -1,0 +1,1084 @@
+-- FantasyForce: the character page's side tabs, everything else the game's own character window shows. Six tabs down
+-- the page's right edge, outside it, as Forever's character window has them (its LargeSideTabButtonTemplate, on frames
+-- of ours), in its order: Character (the page as it was), Reputation, Skills, PvP, Currency and Statistics, each the
+-- game's own picture with a tooltip; a tab shows only when the client has that part. Each page is a list in the
+-- page's look on the hero's side, the picked line's details in the right-hand column (as Forever's side pane), at the
+-- page's one size. The tab picked is kept per character.
+-- Only the game's own calls read and change what it keeps (reputation headers, the watched faction, currencies on the
+-- backpack...); nothing of the game's is written, hooked or replaced. Loaded after CharPanel.lua and CharSheet.lua.
+-- Plain Lua 5.1; API calls are guarded.
+
+local _, ns = ...
+if type(ns) ~= "table" or not ns.char or not ns.ff or not ns.ffx then return end
+local C, ff, x = ns.char, ns.ff, ns.ffx
+local ui = ff.ui
+local try, str = ns.try, ns.str
+local num = x.num
+local type, pcall, ipairs, pairs, tostring = type, pcall, ipairs, pairs, tostring
+
+-- ------------------------------------------------------------------ the tabs --
+-- Each: its key, its name (the tooltip and the page's title), its picture (Forever's own side-tab icons; Character's is
+-- your portrait, PvP's your faction's banner) and whether this client has it.
+local function api(t, k) return type(t) == "table" and type(t[k]) == "function" end
+C.PVP_FACTION = 2800 -- Forever's season rank: progress on this hidden faction (its PvP tab's own)
+C.TABS = {
+  { key = "character", name = "Character", portrait = true },
+  { key = "reputation", name = "Reputation", icon = "Interface\\Icons\\INV_SideTab_Reputation2_c60",
+    has = function() return api(C_Reputation, "GetNumFactions") end },
+  { key = "skills", name = "Skills", icon = "Interface\\Icons\\Ability_Racial_JackofAllTrades",
+    has = function() return api(C_SkillInfo, "GetNumSkillLines") end },
+  { key = "pvp", name = "PvP", icon = "Interface\\Icons\\INV_SideTab_Honor_Horde_c60",
+    alliance = "Interface\\Icons\\INV_SideTab_Honor_Alliance_c60",
+    has = function()
+      return api(C_MajorFactions, "GetMajorFactionProgressionInfo")
+        and type(try(C_MajorFactions.GetMajorFactionProgressionInfo, C.PVP_FACTION)) == "table"
+    end },
+  { key = "currency", name = "Currency", icon = "Interface\\Icons\\INV_SideTab_Currency_c60",
+    has = function() return api(C_CurrencyInfo, "GetCurrencyListSize") end },
+  { key = "statistics", name = "Statistics", icon = "Interface\\Icons\\INV_SideTab_Stats_c60",
+    has = function() return type(GetStatisticsCategoryList) == "function" end },
+}
+
+function C.tabOf(key)
+  for _, t in ipairs(C.TABS) do if t.key == key then return t end end
+  return nil
+end
+
+function C.tabShown(key)
+  local t = C.tabOf(key)
+  return t ~= nil and (not t.has or t.has() and true or false)
+end
+
+function C.tabButton(key)
+  for _, t in ipairs(C.sideTabs or {}) do if t.key == key then return t.button end end
+  return nil
+end
+
+-- The tab this character is on (kept in FantasyForceDB.charPanel.tabs; Character, the first, keeps nothing).
+function C.tab()
+  local s = C.settings()
+  if type(s.tabs) ~= "table" then s.tabs = {} end
+  local k = s.tabs[x.readName()]
+  if k and C.tabShown(k) then return k end
+  return "character"
+end
+
+function C.setTab(key)
+  if not C.tabShown(key) then key = "character" end
+  local s = C.settings()
+  if type(s.tabs) ~= "table" then s.tabs = {} end
+  local was = C.tab()
+  s.tabs[x.readName()] = key ~= "character" and key or nil
+  C.applyTab()
+  if was ~= key and not C.quiet then ff.panel.sound("IG_CHARACTER_INFO_TAB", 841) end
+end
+
+-- One side tab: the game's own (LargeSideTabButtonTemplate) where the client has it, else the spellbook's side tab.
+function C.sideTab(f, t)
+  local ok, b = pcall(CreateFrame, "Frame", nil, f, "LargeSideTabButtonTemplate")
+  if ok and b and b.Icon then
+    b.fillToInterior = true -- the character window's own setting for these: the icon fills the tab
+    if b.SetCustomOnMouseUpHandler then
+      b:SetCustomOnMouseUpHandler(function(_, button, upInside)
+        if button == "LeftButton" and upInside then C.setTab(t.key) end
+      end)
+    else
+      b:HookScript("OnMouseUp", function(_, button) if button == "LeftButton" then C.setTab(t.key) end end)
+    end
+  else
+    b = x.newFrame("CheckButton", nil, f)
+    if not b then return nil end
+    b:SetSize(32, 32)
+    local bg = b:CreateTexture(nil, "BORDER")
+    bg:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
+    bg:SetSize(64, 64)
+    bg:SetPoint("TOPLEFT", b, "TOPLEFT", -3, 11)
+    b.Icon = b:CreateTexture(nil, "ARTWORK")
+    b.Icon:SetSize(30, 30)
+    b.Icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+    try(b.SetHighlightTexture, b, "Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    try(b.SetCheckedTexture, b, "Interface\\Buttons\\CheckButtonHilight")
+    b:SetScript("OnClick", function() C.setTab(t.key) end)
+  end
+  b.tooltipText = t.name
+  if not b:GetScript("OnEnter") then ui.tip(b, t.name) end
+  C.tabPicture(b, t)
+  return b
+end
+
+-- A tab's picture: your portrait for Character (as the game's), your faction's banner for PvP.
+function C.tabPicture(b, t)
+  if t.portrait then
+    if type(SetPortraitTexture) == "function" then pcall(SetPortraitTexture, b.Icon, "player")
+    else ui.classTexture(b.Icon, C.class()) end
+    try(b.Icon.SetTexCoord, b.Icon, 0.03125, 0.96875, 0.03125, 0.96875)
+    return
+  end
+  local alliance = t.alliance and try(UnitFactionGroup, "player") == "Alliance"
+  b.Icon:SetTexture(alliance and t.alliance or t.icon)
+  try(b.Icon.SetTexCoord, b.Icon, 0.03125, 0.96875, 0.03125, 0.96875)
+end
+
+-- The tabs down the page's right edge, from its top, as the game's: each right under the one before, the ones this
+-- client doesn't have left out.
+C.TAB_TOP, C.TAB_GAP = -30, 2
+function C.placeSideTabs()
+  local f, prev = C.frame, nil
+  for _, t in ipairs(C.sideTabs or {}) do
+    local b = t.button
+    b:ClearAllPoints()
+    if C.tabShown(t.key) then
+      if prev then b:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -C.TAB_GAP)
+      else b:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, C.TAB_TOP) end
+      b:Show()
+      prev = b
+    else
+      b:Hide()
+    end
+  end
+end
+
+-- The page for the tab picked: Character's own parts (the hero, the gear, the stats column), or another tab's page; the
+-- window's title says which; its tab lit.
+function C.applyTab()
+  if not C.frame then return end
+  local key = C.tab()
+  local here = key == "character"
+  if C.shownTab == key then -- the same tab drawn again (the page's refresh): only its page
+    if not here and C.tabPages[key] and C.tabPages[key].draw then C.hooked(C.tabPages[key].draw) end
+    return
+  end
+  C.shownTab = key
+  for _, part in ipairs({ C.hero, C.statsView }) do
+    if part then if here then part:Show() else part:Hide() end end
+  end
+  C.applyView()
+  for k, page in pairs(C.tabPages or {}) do
+    if k == key then page:Show() else page:Hide() end
+  end
+  for _, t in ipairs(C.sideTabs or {}) do
+    local on = t.key == key
+    if t.button.SetChecked then pcall(t.button.SetChecked, t.button, on) end
+  end
+  if not here then
+    C.hideTip(true)
+    if C.closeLayer then pcall(C.closeLayer) end
+  end
+  C.setTitle(C.tabOf(key).name)
+  if not here and C.tabPages[key] and C.tabPages[key].draw then C.hooked(C.tabPages[key].draw) end
+end
+
+function C.setTitle(text)
+  local f = C.frame
+  if type(f.SetTitle) == "function" and pcall(f.SetTitle, f, text) then return end
+  local t = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
+  if t and t.SetText then t:SetText(text) end
+end
+
+-- ------------------------------------------------------------------ the pages --
+-- Each tab's page over the page's whole face, hidden until its tab is picked.
+function C.makeTabPage(key, page)
+  local p = x.newFrame("Frame", nil, page)
+  p:SetAllPoints(page)
+  p.key = key
+  p:Hide()
+  C.tabPages[key] = p
+  return p
+end
+
+-- ------------------------------------------------------------------- the bar --
+-- One bar for every page (a reputation's standing, a skill's rank, the season's rank): the game's own skill-bar art, as
+-- its Skills and Reputation frames drew it, which Forever ships (its rounded frame, UI-Character-Skills-BarBorder, in
+-- three pieces so the ends stay round at any length, over its glossy fill, UI-Character-Skills-Bar, in the colour
+-- given), the track it hasn't reached dimly in that colour, and its words on it in the item font on a full shadow: a
+-- label at its left and a value at its right; a value alone sits in its middle, as the game's. Under the mouse or
+-- picked, the frame in the game's gold (its BarBorderHighlight). The bar's box is the frame's inside; the frame's art
+-- reaches C.BAR.over units past it.
+--   b:set(frac, colour, value, label), b:light(on); b.frac, b.label, b.value, b.fill, b.track, b.frame (its pieces)
+C.BAR = {
+  frame = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorder",
+  lit = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorderHighlight",
+  fill = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
+  -- measured on Forever's 256 x 32 file: the frame's inside x 7 to 250 and y 9 to 22, each end 16 wide, the art seen
+  -- from y 6 to 25
+  art = { w = 256, h = 32, l = 7, r = 250, t = 9, b = 22, cap = 16, top = 6, foot = 25 },
+  pad = 6, -- the words' room from the frame's ends
+  -- the fill art's brightest behind the words (the lightest tenth, measured on the drawn bar): a colour shows this
+  -- bright there, and the words must read on it
+  peak = 0.64,
+}
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+
+-- A bar's colour, deepened only as far as its words need to read at 4.5 to 1 on the fill's brightest (Neutral's
+-- bright yellow a little deeper; the greens and reds as the game has them).
+local function luminance(c)
+  local function lin(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+  return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3])
+end
+function C.barColour(c)
+  local text = luminance(C.INK.text)
+  for k = 1, 0.5, -0.01 do
+    local p = C.BAR.peak * k
+    if (text + 0.05) / (luminance({ c[1] * p, c[2] * p, c[3] * p }) + 0.05) >= 4.5 then
+      return { c[1] * k, c[2] * k, c[3] * k }
+    end
+  end
+  return { c[1] * 0.5, c[2] * 0.5, c[3] * 0.5 }
+end
+
+-- A number in the game's grouping: 12000 -> "12,000".
+function C.grouped(n)
+  local s = tostring(math.floor((tonumber(n) or 0) + 0.5))
+  local sign, digits = s:match("^(%-?)(%d+)$")
+  if not digits then return s end
+  return sign .. digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+end
+
+-- How far the frame's art reaches past a bar h units tall: left, right, top and bottom.
+function C.barOver(h)
+  local A = C.BAR.art
+  local s = h / (A.b - A.t)
+  return A.l * s, (A.w - A.r) * s, (A.t - A.top) * s, (A.foot - A.b) * s
+end
+
+function C.statusBar(parent, w, h, size)
+  local A = C.BAR.art
+  local s = h / (A.b - A.t)
+  local b = x.newFrame("Frame", nil, parent)
+  b:SetSize(w, h)
+  b.well = C.tex(b, "BACKGROUND", 0, WHITE)
+  b.well:SetAllPoints(b)
+  b.well:SetVertexColor(0, 0, 0, 0.6)
+  b.track = C.tex(b, "BACKGROUND", 1, WHITE)
+  b.track:SetAllPoints(b)
+  b.fill = C.tex(b, "ARTWORK", 0, C.BAR.fill)
+  b.fill:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+  b.fill:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+  local capW, artH = A.cap * s, A.h * s
+  local left = C.tex(b, "ARTWORK", 1, C.BAR.frame)
+  left:SetSize(capW, artH)
+  left:SetPoint("TOPLEFT", b, "TOPLEFT", -A.l * s, A.t * s)
+  try(left.SetTexCoord, left, 0, A.cap / A.w, 0, 1)
+  local right = C.tex(b, "ARTWORK", 1, C.BAR.frame)
+  right:SetSize(capW, artH)
+  right:SetPoint("TOPRIGHT", b, "TOPRIGHT", (A.w - A.r) * s, A.t * s)
+  try(right.SetTexCoord, right, 1 - A.cap / A.w, 1, 0, 1)
+  local mid = C.tex(b, "ARTWORK", 1, C.BAR.frame)
+  mid:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+  mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+  try(mid.SetTexCoord, mid, A.cap / A.w, 1 - A.cap / A.w, 0, 1)
+  b.frame = { left, mid, right }
+  size = size or 12
+  b.label = C.text(b, "item", size, C.INK.text)
+  b.label:SetPoint("LEFT", b, "LEFT", C.BAR.pad, 0)
+  try(b.label.SetWordWrap, b.label, false)
+  b.value = C.text(b, "item", size, C.INK.text)
+  try(b.value.SetWordWrap, b.value, false)
+  C.itemTexts[#C.itemTexts + 1] = { b.label, size }
+  C.itemTexts[#C.itemTexts + 1] = { b.value, size }
+  b.frac = 0
+  function b.set(self, frac, c, value, label)
+    frac = math.max(0, math.min(1, tonumber(frac) or 0))
+    self.frac = frac
+    local fw = num(try(self.GetWidth, self), w) * frac
+    self.fill:SetWidth(math.max(0.01, fw))
+    try(self.fill.SetTexCoord, self.fill, 0, math.max(0.01, frac), 0, 1)
+    if fw < 0.5 then self.fill:Hide() else self.fill:Show() end
+    c = c or C.INK.gold
+    local f = C.barColour(c)
+    self.fill:SetVertexColor(f[1], f[2], f[3], 1)
+    self.track:SetVertexColor(c[1], c[2], c[3], 0.16)
+    self.label:SetText(label or "")
+    self.value:SetText(value or "")
+    self.value:ClearAllPoints()
+    if label and label ~= "" then
+      self.value:SetPoint("RIGHT", self, "RIGHT", -C.BAR.pad, 0)
+      self.value:SetJustifyH("RIGHT")
+    else
+      self.value:SetPoint("CENTER", self, "CENTER", 0, 0)
+      self.value:SetJustifyH("CENTER")
+    end
+  end
+  function b.light(self, on)
+    for _, t in ipairs(self.frame) do t:SetTexture(on and C.BAR.lit or C.BAR.frame) end
+  end
+  return b
+end
+
+-- ------------------------------------------------------------- a list page --
+-- One part for the list pages: on the hero's side a list in the page's framed look (its title and what it holds at the
+-- top; headers that fold, each a band with the game's own +/-, each line its name and on its right its bar (C.statusBar)
+-- or its amount and icon, in one column down the page; the picked line lit; the wheel scrolls it), the picked line's
+-- details in the right-hand column where the stats are on Character (its title, a line under it, the words, the
+-- game's own switches). An empty list says so. Every row C.LIST.row tall, headers too.
+--   spec = { title, empty (what an empty list says), hint (the details before a pick), lines = function() -> { { key,
+--   name, header, collapsed, fold = function(), bar = { frac, colour, value, label }, amount, icon, quiet, red } },
+--   sub = function(lines) -> the line under the title, detail = function(d, line) (fills d; d.say(title, sub, body),
+--   d.check(i, label, on, enabled, onClick, tip)) }
+-- A row 22 units, so the Director's 22 reputation lines show whole at the page's one size; a bar 12 inside its frame
+-- (its art 17.5 tall, clear of the row's edges); names and amounts in the item font at 13, a bar's words at 12.
+C.LIST = { row = 22, pad = 16, top = -58, barW = 240, barH = 12, indent = 22, depth = 12, text = 13, barText = 12,
+  icon = 16, gap = 10, edge = 4 }
+local floor = math.floor
+
+local function listRow(p, i)
+  local r = p.rows[i]
+  if r then return r end
+  local L = p.L
+  r = x.newFrame("Button", nil, p.content)
+  r:SetSize(p.rowW, L.row)
+  try(r.RegisterForClicks, r, "LeftButtonUp")
+  r.stripe = C.tex(r, "BACKGROUND", 0, WHITE)
+  r.stripe:SetAllPoints(r)
+  r.stripe:SetVertexColor(1, 1, 1, C.INK.stripe[4])
+  -- a header's band: the page's gold, faint, fading to the right, over a fine gold line at its foot
+  r.band = C.fadeTex(r, "BACKGROUND", 1, C.INK.gold, 0.1, "right")
+  r.band:SetAllPoints(r)
+  r.rule = C.fadeTex(r, "BORDER", 0, C.INK.gold, 0.5, "right")
+  r.rule:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.rule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+  r.rule:SetHeight(1)
+  -- under the mouse: a faint warm light over the row, and its bar's frame in gold
+  r.hover = C.tex(r, "BACKGROUND", 2, WHITE)
+  r.hover:SetAllPoints(r)
+  r.hover:SetVertexColor(1, 0.92, 0.75, 0.07)
+  r.hover:Hide()
+  r.lit = C.tex(r, "BACKGROUND", 3, WHITE)
+  r.lit:SetAllPoints(r)
+  r.lit:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.12)
+  r.lit:Hide()
+  r.toggle = C.tex(r, "ARTWORK", 0, "Interface\\Buttons\\UI-MinusButton-Up")
+  r.toggle:SetSize(14, 14)
+  r.toggle:SetPoint("LEFT", r, "LEFT", L.edge, 0)
+  r.head = C.text(r, "heading", L.text, C.INK.gold)
+  r.head:SetPoint("LEFT", r, "LEFT", L.indent, 0)
+  r.head:SetWidth(p.rowW - L.indent - L.gap)
+  try(r.head.SetWordWrap, r.head, false)
+  r.name = C.text(r, "item", L.text, C.INK.text)
+  try(r.name.SetWordWrap, r.name, false)
+  r.icon = C.tex(r, "ARTWORK", 0)
+  r.icon:SetSize(L.icon, L.icon)
+  r.icon:SetPoint("RIGHT", r, "RIGHT", -L.edge, 0)
+  r.amount = C.text(r, "item", L.text, C.INK.text)
+  r.amount:SetJustifyH("RIGHT")
+  try(r.amount.SetWordWrap, r.amount, false)
+  C.itemTexts[#C.itemTexts + 1] = { r.name, L.text }
+  C.itemTexts[#C.itemTexts + 1] = { r.amount, L.text }
+  r.bar = C.statusBar(r, L.barW, L.barH, L.barText)
+  local _, over = C.barOver(L.barH)
+  r.bar:SetPoint("RIGHT", r, "RIGHT", -L.edge - over, 0)
+  local function hover(on)
+    r.hovered = on
+    if on and r.data and not r.data.header then r.hover:Show() else r.hover:Hide() end
+    r.bar:light(on or r.picked)
+  end
+  r:SetScript("OnEnter", function() hover(true) end)
+  r:SetScript("OnLeave", function() hover(false) end)
+  r:SetScript("OnClick", function(self)
+    local line = self.data
+    if not line then return end
+    if line.header then
+      if line.fold then line.fold() end
+      if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOn", 856) end
+      C.hooked(p.draw)
+      return
+    end
+    p.picked = line.key
+    C.hooked(p.draw)
+  end)
+  p.rows[i] = r
+  return r
+end
+
+-- The details column's parts, made once: d.say(title, sub, body, icon) and d.check(i, label, on, enabled, onClick).
+local function makeDetail(p)
+  local s = C.statsView
+  local d = C.framed(p, C.EDGES.gold, 16, C.INK.side, { 1, 0.86, 0.5, 1 }, 4)
+  d:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
+  d:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, 0)
+  local pad, w = C.STATS.pad, s.w
+  d.icon = C.tex(d, "ARTWORK", 0)
+  d.icon:SetSize(40, 40)
+  d.icon:SetPoint("TOPLEFT", d, "TOPLEFT", pad, -16)
+  d.iconFrame = C.tex(d, "BORDER", 0, "Interface\\Buttons\\UI-Quickslot2")
+  d.iconFrame:SetSize(40 * 1.62, 40 * 1.62)
+  d.iconFrame:SetPoint("CENTER", d.icon, "CENTER", 0, -1)
+  d.title = C.text(d, "heading", 18, C.INK.gold)
+  d.title:SetWidth(w - 2 * pad)
+  d.sub = C.text(d, "body", 12, C.INK.quiet)
+  d.sub:SetPoint("TOPLEFT", d.title, "BOTTOMLEFT", 0, -3)
+  d.sub:SetWidth(w - 2 * pad)
+  d.body = C.text(d, "body", 13, C.INK.text)
+  d.body:SetPoint("TOPLEFT", d.sub, "BOTTOMLEFT", 0, -10)
+  d.body:SetWidth(w - 2 * pad)
+  try(d.body.SetSpacing, d.body, 2)
+  d.empty = C.text(d, "body", 12, C.INK.quiet)
+  d.empty:SetPoint("TOP", d, "TOP", 0, -40)
+  d.empty:SetWidth(w - 2 * pad - 10)
+  d.empty:SetJustifyH("CENTER")
+  d.checks = {}
+  function d.say(title, sub, body, icon)
+    d.title:ClearAllPoints()
+    if icon then
+      d.icon:SetTexture(icon)
+      d.icon:Show() d.iconFrame:Show()
+      d.title:SetPoint("TOPLEFT", d, "TOPLEFT", pad, -66)
+    else
+      d.icon:Hide() d.iconFrame:Hide()
+      d.title:SetPoint("TOPLEFT", d, "TOPLEFT", pad, -16)
+    end
+    d.title:SetText(title or "")
+    d.sub:SetText(sub or "")
+    d.body:SetText(body or "")
+    for _, fs in ipairs({ d.title, d.sub, d.body }) do fs:Show() end
+    d.empty:Hide()
+  end
+  function d.check(i, label, on, enabled, onClick, tip)
+    local cb = d.checks[i]
+    if not cb then
+      cb = ui.check(d, 0, 0, label, function(v) if cb.onClick then cb.onClick(v) end end, tip)
+      cb.label:SetFontObject(C.font("body", 12))
+      d.checks[i] = cb
+    end
+    cb.onClick = onClick
+    cb.label:SetText(label)
+    cb:SetChecked(on and true or false)
+    cb:SetEnabled(enabled ~= false)
+    cb.label:SetAlpha(enabled == false and 0.5 or 1)
+    cb:ClearAllPoints()
+    local bh = num(try(d.body.GetStringHeight, d.body), 0)
+    local top = (d.icon:IsShown() and 66 or 16) + num(try(d.title.GetStringHeight, d.title), 21) + 3
+      + num(try(d.sub.GetStringHeight, d.sub), 14) + 10 + bh + 14
+    cb:SetPoint("TOPLEFT", d, "TOPLEFT", pad - 4, -top - (i - 1) * 28)
+    cb:Show()
+  end
+  function d.clear(hint)
+    for _, fs in ipairs({ d.title, d.sub, d.body }) do fs:Hide() end
+    d.icon:Hide() d.iconFrame:Hide()
+    for _, cb in ipairs(d.checks) do cb:Hide() end
+    d.empty:SetText(hint or "")
+    d.empty:Show()
+  end
+  p.detail = d
+  return d
+end
+
+function C.listPage(p, spec)
+  local L = C.LIST
+  p.L, p.spec, p.rows = L, spec, {}
+  local w, h = C.statsX - 8, C.pageH - 4
+  local list = C.framed(p, C.EDGES.gold, 16, C.INK.side, { 1, 0.86, 0.5, 1 }, 4)
+  list:SetPoint("TOPLEFT", p, "TOPLEFT", 2, -2)
+  list:SetSize(w, h)
+  p.list = list
+  p.rowW = w - 2 * L.pad
+  p.title = C.text(list, "heading", 20, C.INK.gold)
+  p.title:SetPoint("TOPLEFT", list, "TOPLEFT", L.pad, -16)
+  p.title:SetText(spec.title)
+  p.sub = C.text(list, "body", 12, C.INK.quiet)
+  p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
+  p.sub:SetWidth(w - 2 * L.pad)
+  local clip = x.newFrame("Frame", nil, list)
+  clip:SetPoint("TOPLEFT", list, "TOPLEFT", 0, L.top)
+  clip:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, C.INNER)
+  clip.view = h + L.top - C.INNER
+  p.content = x.newFrame("Frame", nil, clip)
+  p.content:SetSize(w, 10)
+  C.scrolls(clip, p.content)
+  p.clip = clip
+  p.empty = C.text(list, "body", 13, C.INK.quiet)
+  p.empty:SetPoint("TOP", list, "TOP", 0, -110)
+  p.empty:SetWidth(w - 120)
+  p.empty:SetJustifyH("CENTER")
+  p.empty:SetText(spec.empty or "")
+  makeDetail(p)
+  p.draw = function() C.drawList(p) end
+  return p
+end
+
+function C.drawList(p)
+  local spec, L = p.spec, p.L
+  local lines = spec.lines() or {}
+  p.sub:SetText(spec.sub and spec.sub(lines) or "")
+  local y, picked, n = -2, nil, 0
+  local barL, barR = C.barOver(L.barH)
+  local barSpan = L.edge + barR + L.barW + barL -- from the row's right to the bar frame's left end
+  for i, line in ipairs(lines) do
+    local r = listRow(p, i)
+    r.data = line
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", p.content, "TOPLEFT", L.pad, y)
+    r.picked = false
+    if line.header then
+      r.toggle:SetTexture(line.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+      r.head:SetText(line.name or "")
+      for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Show() end
+      for _, t in ipairs({ r.name, r.bar, r.icon, r.amount, r.lit, r.stripe, r.hover }) do t:Hide() end
+      n = 0
+    else
+      n = n + 1
+      for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Hide() end
+      r.name:SetText(line.name or "")
+      local c = line.red and { 1, 0.42, 0.36 } or (line.quiet and C.INK.quiet or C.INK.text)
+      r.name:SetTextColor(c[1], c[2], c[3])
+      local nameX = L.indent + (line.depth or 0) * L.depth
+      r.name:ClearAllPoints()
+      r.name:SetPoint("LEFT", r, "LEFT", nameX, 0)
+      r.name:Show()
+      -- on the right, in one column down the page: the line's bar, or its amount and icon
+      local taken = L.edge
+      if line.bar then
+        local b = line.bar
+        r.bar:set(b.frac, b.colour, b.value, b.label)
+        r.bar:Show()
+        taken = barSpan
+      else r.bar:Hide() end
+      if line.icon then
+        r.icon:SetTexture(line.icon)
+        r.icon:Show()
+        taken = L.edge + L.icon + 5
+      else r.icon:Hide() end
+      r.amount:ClearAllPoints()
+      if line.amount and not line.bar then
+        r.amount:SetText(tostring(line.amount))
+        r.amount:SetPoint("RIGHT", r, "RIGHT", -taken, 0)
+        r.amount:Show()
+        taken = taken + num(try(r.amount.GetStringWidth, r.amount), 40)
+      else
+        r.amount:SetText("")
+        r.amount:Hide()
+      end
+      r.name:SetWidth(math.max(40, p.rowW - nameX - taken - L.gap))
+      if n % 2 == 0 then r.stripe:Show() else r.stripe:Hide() end
+      r.picked = p.picked ~= nil and line.key == p.picked
+      if r.picked then picked = line r.lit:Show() else r.lit:Hide() end
+      if r.hovered then r.hover:Show() else r.hover:Hide() end
+    end
+    r.bar:light(r.picked or (r.hovered and not line.header))
+    r:Show()
+    y = y - L.row
+  end
+  for i = #lines + 1, #p.rows do p.rows[i]:Hide() p.rows[i].data = nil end
+  if #lines == 0 then p.empty:Show() else p.empty:Hide() end
+  p.content.length = -y + 4
+  p.clip.scrollTo(p.clip.offset)
+  for _, cb in ipairs(p.detail.checks) do cb:Hide() end
+  if picked and spec.detail then
+    spec.detail(p.detail, picked)
+  else
+    p.picked = nil
+    p.detail.clear(#lines > 0 and spec.hint or "")
+  end
+end
+
+-- --------------------------------------------------------------- reputation --
+-- a standing in the game's own words (Hated ... Exalted)
+local function standing(reaction)
+  local words = { FACTION_STANDING_LABEL1, FACTION_STANDING_LABEL2, FACTION_STANDING_LABEL3, FACTION_STANDING_LABEL4,
+    FACTION_STANDING_LABEL5, FACTION_STANDING_LABEL6, FACTION_STANDING_LABEL7, FACTION_STANDING_LABEL8 }
+  return str(words[tonumber(reaction) or 0])
+end
+local function barColour(reaction)
+  local c = type(FACTION_BAR_COLORS) == "table" and FACTION_BAR_COLORS[reaction]
+  if type(c) == "table" and c.r then return { c.r, c.g, c.b } end
+  return C.INK.gold
+end
+-- How far into its standing a faction is ({ frac, text = "4,200 / 12,000" }); nil at the top (Exalted), as the game's.
+local TOP_STANDING = tonumber(MAX_REPUTATION_REACTION) or 8
+local function into(f)
+  local lo, hi, v = num(f.currentReactionThreshold, 0), num(f.nextReactionThreshold, 0), num(f.currentStanding, 0)
+  if num(f.reaction, 0) >= TOP_STANDING or hi <= lo then return nil end
+  return { frac = (v - lo) / (hi - lo), text = C.grouped(v - lo) .. " / " .. C.grouped(hi - lo) }
+end
+
+function C.reputationLines()
+  local R, out = C_Reputation, {}
+  if not api(R, "GetNumFactions") then return out end
+  for i = 1, num(try(R.GetNumFactions), 0) do
+    local f = try(R.GetFactionDataByIndex, i)
+    if type(f) == "table" and str(f.name) ~= "" then
+      local line = { key = f.factionID or f.name, name = f.name, index = i, data = f }
+      if f.isHeader and not f.isHeaderWithRep then
+        line.header, line.collapsed = true, f.isCollapsed and true or false
+        line.fold = function()
+          if f.isCollapsed then try(R.ExpandFactionHeader, i) else try(R.CollapseFactionHeader, i) end
+        end
+      else
+        -- the standing and how far into it, both on its bar in the standing's colour; at the top (Exalted, as the
+        -- game's) a full bar and the word alone
+        line.bar = { frac = 1, colour = barColour(f.reaction), label = standing(f.reaction) }
+        line.into = into(f)
+        if line.into then line.bar.frac, line.bar.value = line.into.frac, line.into.text end
+        line.red = f.atWarWith and true or false
+        line.quiet = api(R, "IsFactionActive") and try(R.IsFactionActive, i) == false or false
+        line.depth = f.isChild and 1 or 0
+      end
+      out[#out + 1] = line
+    end
+  end
+  return out
+end
+
+-- ------------------------------------------------------------------- skills --
+C.SKILL_BAR = { 0.25, 0.25, 0.75 } -- the game's own skill-bar colour (its ReputationBarTemplate's BarColor)
+function C.skillLines()
+  local S, out = C_SkillInfo, {}
+  if not api(S, "GetNumSkillLines") then return out end
+  for i = 1, num(try(S.GetNumSkillLines), 0) do
+    local s = try(S.GetSkillLineInfo, i)
+    if type(s) == "table" and str(s.name) ~= "" then
+      local line = { key = s.skillID or s.name, name = s.name, index = i, data = s }
+      if s.isHeader then
+        line.header, line.collapsed = true, s.isCollapsed and true or false
+        line.fold = function()
+          if s.isCollapsed then try(S.ExpandSkillHeader, i) else try(S.CollapseSkillHeader, i) end
+        end
+      else
+        -- the rank on its bar, as the game's: "285 / 300", a bonus in green beside the rank ("285 (+10) / 300")
+        local rank, max, mod = num(s.rank, 0), num(s.maxRank, 0), num(s.modifier, 0)
+        local shown = tostring(rank)
+        if mod ~= 0 then shown = shown .. " |cff40ff40(" .. (mod > 0 and "+" or "") .. mod .. ")|r" end
+        local text = max > 0 and (shown .. " / " .. max) or shown
+        line.bar = { frac = max > 0 and rank / max or 1, colour = C.SKILL_BAR, value = text }
+        line.rankText = text
+      end
+      out[#out + 1] = line
+    end
+  end
+  return out
+end
+
+-- ----------------------------------------------------------------- currency --
+function C.currencyLines()
+  local K, out = C_CurrencyInfo, {}
+  if not api(K, "GetCurrencyListSize") then return out end
+  for i = 1, num(try(K.GetCurrencyListSize), 0) do
+    local c = try(K.GetCurrencyListInfo, i)
+    if type(c) == "table" and str(c.name) ~= "" then
+      local line = { key = (c.currencyID and c.currencyID > 0) and c.currencyID or c.name, name = c.name, index = i, data = c }
+      if c.isHeader then
+        line.header, line.collapsed = true, not c.isHeaderExpanded
+        line.fold = function() try(K.ExpandCurrencyList, i, not c.isHeaderExpanded) end
+      else
+        local q, max = num(c.quantity, 0), num(c.maxQuantity, 0)
+        line.amount = max > 0 and (C.grouped(q) .. " / " .. C.grouped(max)) or C.grouped(q)
+        line.icon = c.iconFileID
+      end
+      out[#out + 1] = line
+    end
+  end
+  return out
+end
+
+-- --------------------------------------------------------------- statistics --
+-- Folded categories are the page's own (the game keeps none for these), kept while the game runs.
+C.statsFolded = {}
+function C.statisticLines()
+  local out = {}
+  if type(GetStatisticsCategoryList) ~= "function" then return out end
+  for _, id in ipairs(try(GetStatisticsCategoryList) or {}) do
+    local name = try(GetCategoryInfo, id)
+    if str(name) ~= "" then
+      local folded = C.statsFolded[id] and true or false
+      out[#out + 1] = { key = "c" .. id, name = name, header = true, collapsed = folded,
+        fold = function() C.statsFolded[id] = not C.statsFolded[id] or nil end }
+      if not folded then
+        for i = 1, num((try(GetCategoryNumAchievements, id)), 0) do
+          local value, skip, statID = try(GetStatistic, id, i)
+          if not skip and statID then
+            local _, sname = try(GetAchievementInfo, statID)
+            if str(sname) ~= "" then
+              local v = value
+              if v == nil or v == "" or v == "--" then v = "0" end
+              out[#out + 1] = { key = statID, name = sname, amount = tostring(v) }
+            end
+          end
+        end
+      end
+    end
+  end
+  return out
+end
+
+local function countOf(lines, what)
+  local n = 0
+  for _, l in ipairs(lines) do if not l.header then n = n + 1 end end
+  return n .. " " .. what .. (n == 1 and "" or "s")
+end
+
+-- the pages' specs
+C.PAGES = {
+  reputation = { title = "Reputation", empty = "No reputations yet. The factions you meet show here, and how they see you.",
+    hint = "Pick a faction to see where you stand with it.",
+    lines = function() return C.reputationLines() end,
+    sub = function(lines) return countOf(lines, "faction") end,
+    detail = function(d, line)
+      local f, R, i = line.data, C_Reputation, line.index
+      d.say(f.name, standing(f.reaction) .. (line.into and ("  \194\183  " .. line.into.text) or ""), str(f.description))
+      d.check(1, "At war", f.atWarWith, f.canToggleAtWar and true or false,
+        function() try(R.ToggleFactionAtWar, i) end, "At war with them: their guards attack you, and you them.")
+      local active = not api(R, "IsFactionActive") or try(R.IsFactionActive, i) ~= false
+      d.check(2, "Inactive", not active, f.canSetInactive ~= false,
+        function(on) try(R.SetFactionActive, i, not on) end, "Move it to the Inactive list, out of the way.")
+      d.check(3, "Show as experience bar", f.isWatched, true,
+        function(on) try(R.SetWatchedFactionByIndex, on and i or 0) end, "Its standing on the bar under your action bars.")
+    end },
+  skills = { title = "Skills", empty = "No skills yet.", hint = "Pick a skill to see more of it.",
+    lines = function() return C.skillLines() end,
+    sub = function(lines) return countOf(lines, "skill") end,
+    detail = function(d, line) d.say(line.name, line.rankText, str(line.data.description)) end },
+  currency = { title = "Currency", empty = "No currencies yet. Tokens, marks and honor you earn show here.",
+    hint = "Pick a currency to see what it's for.",
+    lines = function() return C.currencyLines() end,
+    sub = function(lines) return (countOf(lines, "currency"):gsub("currencys", "currencies")) end,
+    detail = function(d, line)
+      local c, K = line.data, C_CurrencyInfo
+      d.say(line.name, "You have " .. line.amount, str(c.description), c.iconFileID)
+      if api(K, "SetCurrencyBackpack") then
+        d.check(1, "Show on backpack", c.isShowInBackpack, true,
+          function(on) try(K.SetCurrencyBackpack, line.index, on) end, "Its count at the foot of your backpack.")
+      end
+    end },
+  statistics = { title = "Statistics", empty = "No statistics yet.", hint = "Your character's statistics, as the game keeps them.",
+    lines = function() return C.statisticLines() end,
+    sub = function(lines) return countOf(lines, "statistic") end },
+}
+
+-- ---------------------------------------------------------------------- PvP --
+-- Forever's season rank (its hidden faction 2800, the game's own PvP tab's): the rank's name and badge as the game's
+-- honor ranks, how far to the next on a bar, the most this week lets you reach, the next rank's reward, when the
+-- season ends. At rank 0 it says so. The details column: the ranks, yours lit.
+C.PVP_BAR = { 0.78, 0.18, 0.12 }
+function C.pvpInfo()
+  local M = C_MajorFactions
+  if not api(M, "GetMajorFactionProgressionInfo") then return nil end
+  local info = try(M.GetMajorFactionProgressionInfo, C.PVP_FACTION)
+  return type(info) == "table" and info or nil
+end
+
+function C.makePvpPage(p)
+  local L = C.LIST
+  local w, h = C.statsX - 8, C.pageH - 4
+  local list = C.framed(p, C.EDGES.gold, 16, C.INK.side, { 1, 0.86, 0.5, 1 }, 4)
+  list:SetPoint("TOPLEFT", p, "TOPLEFT", 2, -2)
+  list:SetSize(w, h)
+  p.list = list
+  p.title = C.text(list, "heading", 20, C.INK.gold)
+  p.title:SetPoint("TOPLEFT", list, "TOPLEFT", L.pad, -16)
+  p.title:SetText("PvP")
+  p.sub = C.text(list, "body", 12, C.INK.quiet)
+  p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
+  p.sub:SetText("This season's rank")
+  p.badge = C.tex(list, "ARTWORK", 0)
+  p.badge:SetSize(64, 64)
+  p.badge:SetPoint("TOP", list, "TOP", 0, -96)
+  p.rank = C.text(list, "heading", 24, C.INK.gold)
+  p.rank:SetPoint("TOP", list, "TOP", 0, -172)
+  p.rank:SetJustifyH("CENTER")
+  p.rank:SetWidth(w - 2 * L.pad)
+  p.how = C.text(list, "body", 13, C.INK.quiet)
+  p.how:SetPoint("TOP", p.rank, "BOTTOM", 0, -6)
+  p.how:SetJustifyH("CENTER")
+  p.how:SetWidth(w - 2 * L.pad - 40)
+  p.bar = C.statusBar(list, 320, 18, 13)
+  p.bar:SetPoint("TOP", list, "TOP", 0, -240)
+  p.week = C.text(list, "body", 13, C.INK.text)
+  p.week:SetPoint("TOP", p.bar, "BOTTOM", 0, -14)
+  p.week:SetJustifyH("CENTER")
+  p.reward = C.text(list, "body", 13, C.INK.green)
+  p.reward:SetPoint("TOP", p.week, "BOTTOM", 0, -8)
+  p.reward:SetJustifyH("CENTER")
+  p.reward:SetWidth(w - 2 * L.pad - 40)
+  p.season = C.text(list, "body", 13, C.INK.quiet)
+  p.season:SetPoint("BOTTOM", list, "BOTTOM", 0, 22)
+  p.season:SetJustifyH("CENTER")
+  makeDetail(p)
+  p.ladder = {}
+  for i = 1, 14 do
+    local fs = C.text(p.detail, "body", 12, C.INK.quiet)
+    fs:SetPoint("TOPLEFT", p.detail, "TOPLEFT", C.STATS.pad + 4, -72 - (i - 1) * 19)
+    p.ladder[i] = fs
+  end
+  p.draw = function() C.drawPvp(p) end
+end
+
+function C.drawPvp(p)
+  local info = C.pvpInfo() or {}
+  local D = ns.charData
+  local alliance = try(UnitFactionGroup, "player") == "Alliance"
+  local names = D.PVP_RANKS[alliance and "Alliance" or "Horde"]
+  local level, max = num(info.renownLevel, 0), num(info.maxLevel, 14)
+  local earned, need = num(info.renownReputationEarned, 0), num(info.renownLevelThreshold, 0)
+  -- the rank's badge; with none yet, the first rank's, greyed and faint: the one the bar leads to
+  p.badge:SetTexture(string.format("Interface\\PvPRankBadges\\PvPRank%02d", math.max(1, math.min(14, level))))
+  try(p.badge.SetDesaturated, p.badge, level < 1)
+  p.badge:SetAlpha(level < 1 and 0.45 or 1)
+  p.badge:Show()
+  if level > 0 then
+    p.rank:SetText("Rank " .. level .. (names[level] and (": " .. names[level]) or ""))
+    p.how:SetText("")
+  else
+    p.rank:SetText("No rank yet")
+    p.how:SetText("Fight in PvP this season to earn your first rank.")
+  end
+  if level < max and need > 0 then
+    p.bar:set(earned / need, C.PVP_BAR, C.grouped(earned) .. " / " .. C.grouped(need), "To rank " .. (level + 1))
+    p.bar:Show()
+  else p.bar:Hide() end
+  local week = num(info.currentWeekProgressiveMaxLevel, 0)
+  p.week:SetText(week > 0 and ("This week you can reach rank " .. week) or "")
+  local rewards = level < max and api(C_MajorFactions, "GetRenownRewardsForLevel")
+    and try(C_MajorFactions.GetRenownRewardsForLevel, C.PVP_FACTION, level + 1)
+  local first = type(rewards) == "table" and rewards[1]
+  local what = type(first) == "table" and (str(first.name) ~= "" and first.name or str(first.description)) or ""
+  p.reward:SetText(what ~= "" and ("At rank " .. (level + 1) .. ": " .. what) or "")
+  local left = type(C_SeasonInfo) == "table" and num(try(C_SeasonInfo.GetTimeUntilCurrentPVPSeasonEnd), 0) or 0
+  if left > 0 then
+    local days = floor(left / 86400)
+    p.season:SetText(days >= 1 and ("The season ends in " .. days .. (days == 1 and " day" or " days"))
+      or ("The season ends in " .. math.max(1, floor(left / 3600)) .. " hours"))
+  else p.season:SetText("") end
+  local d = p.detail
+  d.say("Ranks", alliance and "The Alliance's" or "The Horde's", "")
+  for i, fs in ipairs(p.ladder) do
+    fs:SetText(i .. "  " .. (names[i] or ""))
+    local c = i == level and C.INK.gold or (i < level and C.INK.text or C.INK.quiet)
+    fs:SetTextColor(c[1], c[2], c[3])
+  end
+end
+
+-- ------------------------------------------------------------------- the keys --
+-- In the page's header: the page's own key, a key spot as the RP pie's (click it, press a key, with Shift, Ctrl or Alt
+-- if you like, or a mouse's middle or side button; Escape clears it; a click again stops waiting), and "Open this
+-- page with my character key" (off to start): on, the keys of the game's character window (TOGGLECHARACTER0; the
+-- Director's F1) open this page, and the game's window moves to Shift and that key if that's free; off, both go back
+-- exactly. Kept with the key set in use (this character's, or the account's). Keys change out of combat only, as the
+-- game's own Key Bindings; a key the player has since put on something else is left alone, and a Shift key that's in
+-- use is never taken (the game's window then has no key while the option's on, and the page says so).
+C.PAGE_COMMAND, C.GAME_COMMAND = "FANTASYFORCE_CHARPANEL", "TOGGLECHARACTER0"
+local FIGHT = "Not in a fight: keys change out of combat."
+local LONE = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true,
+  RMETA = true, UNKNOWN = true }
+local MOUSE = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
+
+local function fight() return try(InCombatLockdown) and true or false end
+local function keysOf(command)
+  local out = {}
+  for _, k in ipairs({ try(GetBindingKey, command) }) do if type(k) == "string" and k ~= "" then out[#out + 1] = k end end
+  return out
+end
+local function saveKeys() try(SaveBindings, num(try(GetCurrentBindingSet), 1)) end
+local function withMods(key)
+  return (try(IsAltKeyDown) and "ALT-" or "") .. (try(IsControlKeyDown) and "CTRL-" or "")
+    .. (try(IsShiftKeyDown) and "SHIFT-" or "") .. key
+end
+function C.keyText(key)
+  local t = try(GetBindingText, key)
+  return (type(t) == "string" and t ~= "") and t or key
+end
+local function actionName(action)
+  local name = type(_G) == "table" and _G["BINDING_NAME_" .. action]
+  return type(name) == "string" and name ~= "" and name or action
+end
+-- a key with Shift added, its modifiers in the game's order (ALT-CTRL-SHIFT-key); nil when it has Shift already
+local function shifted(key)
+  local mods, base = key:match("^(.-)([^%-]+%-?)$")
+  if not base or mods:find("SHIFT%-") then return nil end
+  return (mods:find("ALT%-") and "ALT-" or "") .. (mods:find("CTRL%-") and "CTRL-" or "") .. "SHIFT-" .. base
+end
+
+-- What the option moved, kept with the key set in use: this character's (FantasyForceCharDB) or the account's.
+function C.keyRecord()
+  if num(try(GetCurrentBindingSet), 2) == 1 then
+    local s = C.settings()
+    if type(s.charKey) ~= "table" then s.charKey = {} end
+    return s.charKey
+  end
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.charKey) ~= "table" then FantasyForceCharDB.charKey = {} end
+  return FantasyForceCharDB.charKey
+end
+function C.charKeyOn() return C.keyRecord().on and true or false end
+
+-- The option on or off. Returns the line to show.
+function C.setCharKey(on)
+  if fight() then return FIGHT end
+  if type(SetBinding) ~= "function" then return "This game won't let addons set keys: set Character panel in Key Bindings." end
+  local rec = C.keyRecord()
+  if on then
+    if rec.on then return nil end
+    local keys = keysOf(C.GAME_COMMAND)
+    if #keys == 0 then return "Your character window has no key: give it one in Key Bindings first." end
+    rec.moved, rec.shift = {}, nil
+    for _, k in ipairs(keys) do
+      try(SetBinding, k, C.PAGE_COMMAND)
+      rec.moved[#rec.moved + 1] = k
+    end
+    local sk = shifted(keys[1])
+    local was = sk and str(try(GetBindingAction, sk)) or ""
+    local line
+    if sk and (was == "" or was == C.PAGE_COMMAND) then
+      try(SetBinding, sk, C.GAME_COMMAND)
+      rec.shift = { key = sk, was = was }
+      line = C.keyText(keys[1]) .. " opens this page, " .. C.keyText(sk) .. " the game's character window."
+    else
+      line = C.keyText(keys[1]) .. " opens this page. " .. (sk and (C.keyText(sk) .. " is " .. actionName(was) .. ", so ") or "")
+        .. "the game's character window has no key while this is on: give it one in Key Bindings."
+    end
+    rec.on = true
+    saveKeys()
+    return line
+  end
+  if not rec.on then return nil end
+  for _, k in ipairs(rec.moved or {}) do
+    if str(try(GetBindingAction, k)) == C.PAGE_COMMAND then try(SetBinding, k, C.GAME_COMMAND) end
+  end
+  local s = rec.shift
+  if type(s) == "table" and s.key and str(try(GetBindingAction, s.key)) == C.GAME_COMMAND then
+    if str(s.was) ~= "" then try(SetBinding, s.key, s.was) else try(SetBinding, s.key) end
+  end
+  rec.on, rec.moved, rec.shift = nil, nil, nil
+  saveKeys()
+  return "Your character key opens the game's window again."
+end
+
+-- The page's own key (nil: none), as the game's Key Bindings sets one: the keys the option moved stay the page's.
+function C.setPageKey(key)
+  if fight() then return FIGHT end
+  if type(SetBinding) ~= "function" then return "This game won't let addons set keys: set Character panel in Key Bindings." end
+  local rec, keep = C.keyRecord(), {}
+  for _, k in ipairs(rec.on and rec.moved or {}) do keep[k] = true end
+  local was = key and str(try(GetBindingAction, key)) or ""
+  for _, k in ipairs(keysOf(C.PAGE_COMMAND)) do if not keep[k] then try(SetBinding, k) end end
+  if key then try(SetBinding, key, C.PAGE_COMMAND) end
+  saveKeys()
+  if not key then return "No key of its own for this page now." end
+  if was ~= "" and was ~= C.PAGE_COMMAND then return C.keyText(key) .. " was " .. actionName(was) .. ": it opens this page now." end
+  return C.keyText(key) .. " opens this page."
+end
+
+local function say(line) if line and line ~= "" then ns.print(line) end end
+
+function C.drawKeys()
+  local b, o = C.keySpot, C.charKeyButton
+  if b and not C.keyListening then
+    local names = {}
+    for _, k in ipairs(keysOf(C.PAGE_COMMAND)) do names[#names + 1] = C.keyText(k) end
+    b:SetText(#names > 0 and table.concat(names, ", ") or "None")
+  end
+  if o then ui.setToggle(o, C.charKeyOn(), true) end
+end
+
+-- The spot has a key script only while it waits for a key: in the game an OnKeyDown script turns a frame's keyboard on
+-- (EnableKeyboard), and a shown frame with it on takes every key, so with one always set the player's key bindings, and
+-- Enter to chat, did nothing while the page was up.
+function C.listenKey(on)
+  local b = C.keySpot
+  if not b then return end
+  C.keyListening = on and true or false
+  b:SetScript("OnKeyDown", C.keyListening and C.spotKeyDown or nil)
+  try(b.EnableKeyboard, b, C.keyListening)
+  if C.keyListening then
+    if not fight() then try(b.SetPropagateKeyboardInput, b, false) end
+    b:SetText("Press a key")
+  else C.drawKeys() end
+end
+
+local function takeKey(key)
+  C.listenKey(false)
+  say(C.setPageKey(key))
+  C.drawKeys()
+end
+
+-- a key while the spot waits for one (C.listenKey sets it then, and takes it away after)
+function C.spotKeyDown(_, key)
+  if not C.keyListening or LONE[key] then return end
+  pcall(takeKey, key ~= "ESCAPE" and withMods(key) or nil)
+end
+
+function C.makeKeys(f)
+  local o = ui.toggleIcon(f, 20, function(t) t:SetTexture("Interface\\Icons\\INV_Misc_Key_03") end,
+    "Open this page with my character key",
+    function()
+      local rec = C.keyRecord()
+      if rec.on then
+        local s = type(rec.shift) == "table" and rec.shift.key
+        return "On: " .. C.keyText(str((rec.moved or {})[1])) .. " opens this page"
+          .. (s and (", " .. C.keyText(s) .. " the game's window") or "") .. ". Click: put them back."
+      end
+      local k = keysOf(C.GAME_COMMAND)[1]
+      local s = k and shifted(k)
+      return "Off. Click: your character key" .. (k and (" (" .. C.keyText(k) .. ")") or "") .. " opens this page, and the game's "
+        .. "window moves to " .. (s and C.keyText(s) or "Shift and that key") .. " if that's free."
+    end,
+    function() say(C.setCharKey(not C.charKeyOn())) C.drawKeys() end)
+  if o then o:SetPoint("TOPRIGHT", f, "TOPRIGHT", -100, -30) end
+  C.charKeyButton = o
+  local b = ui.button(f, 0, 0, 76, "None", function()
+    if C.keyListening then return C.listenKey(false) end
+    if fight() then return say(FIGHT) end
+    C.listenKey(true)
+  end)
+  if not b then return end
+  b:SetHeight(20)
+  b:ClearAllPoints()
+  b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -128, -30)
+  ui.tip(b, "This page's key", "Click, then press the key to open this page (with Shift, Ctrl or Alt if you like). "
+    .. "Escape clears it. The game's Key Bindings has it too, under Fantasy Force.")
+  -- no key script yet, and the keyboard off: C.listenKey sets both only while the spot waits for a key
+  try(b.EnableKeyboard, b, false)
+  b:HookScript("OnMouseDown", function(_, button)
+    if C.keyListening and MOUSE[button] then pcall(takeKey, withMods(MOUSE[button])) end
+  end)
+  b.label = C.text(f, "body", 11, C.INK.quiet)
+  b.label:SetPoint("RIGHT", b, "LEFT", -6, 0)
+  b.label:SetText("Key")
+  C.keySpot = b
+  C.drawKeys()
+end
+
+C.keyWatch = x.newFrame("Frame", nil, UIParent)
+if C.keyWatch then
+  for _, ev in ipairs({ "UPDATE_BINDINGS", "PLAYER_REGEN_DISABLED" }) do pcall(C.keyWatch.RegisterEvent, C.keyWatch, ev) end
+  C.keyWatch:SetScript("OnEvent", function(_, ev)
+    if ev == "PLAYER_REGEN_DISABLED" and C.keyListening then C.listenKey(false) end
+    C.drawKeys()
+  end)
+end
+
+table.insert(C.hooks.make, function(f, page)
+  C.makeKeys(f)
+  C.sideTabs, C.tabPages = {}, {}
+  for _, t in ipairs(C.TABS) do
+    local b = C.sideTab(f, t)
+    if b then
+      C.sideTabs[#C.sideTabs + 1] = { key = t.key, button = b }
+      if t.key ~= "character" then
+        local p = C.makeTabPage(t.key, page)
+        if C.PAGES[t.key] then C.hooked(C.listPage, p, C.PAGES[t.key])
+        elseif t.key == "pvp" then C.hooked(C.makePvpPage, p) end
+      end
+    end
+  end
+  C.placeSideTabs()
+end)
+
+-- what changes a page: the game's own events for each; the shown page drawn again (the page's refresh)
+C.tabWatch = x.newFrame("Frame", nil, UIParent)
+if C.tabWatch then
+  for _, ev in ipairs({ "UPDATE_FACTION", "SKILL_LINES_CHANGED", "CURRENCY_DISPLAY_UPDATE",
+    "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "CHAT_MSG_SKILL" }) do
+    pcall(C.tabWatch.RegisterEvent, C.tabWatch, ev)
+  end
+  C.tabWatch:SetScript("OnEvent", function()
+    if C.tab and C.tab() ~= "character" then C.refreshSoon() end
+  end)
+end
+
+table.insert(C.hooks.refresh, function()
+  C.placeSideTabs()
+  local t = C.tabOf("character")
+  local b = C.tabButton("character")
+  if b then C.tabPicture(b, t) end
+  C.applyTab()
+end)

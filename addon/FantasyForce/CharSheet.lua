@@ -1,0 +1,1540 @@
+-- FantasyForce: the character page's stats column, as the game's character window has it: its four small tabs at the
+-- column's top (Stats, Sets, Titles, and Pet only with a pet), each a sheet in the column, the one picked kept per
+-- character.
+--   Stats: your best (CharPanel.lua's) or every stat the game's own sheet shows, in its order, your best wearing their
+--   rank (Best | All, kept per character); while the game hides stats in a fight, the last values read.
+-- Loaded after CharPanel.lua (ns.char), before CharTabs.lua. Only the game's own calls; nothing of the game's is
+-- written, hooked or replaced. Plain Lua 5.1; API calls are guarded.
+
+local _, ns = ...
+if type(ns) ~= "table" or not ns.char or not ns.ff or not ns.ffx then return end
+local C, ff, x = ns.char, ns.ff, ns.ffx
+local ui = ff.ui
+local try, str = ns.try, ns.str
+local num = x.num
+local type, pcall, ipairs, pairs, tostring, tonumber = type, pcall, ipairs, pairs, tostring, tonumber
+local floor = math.floor
+
+-- An atlas of the game's (Forever's own window art) where the client has it, else a file and its corner coordinates;
+-- false when neither.
+function C.atlas(t, name, file, coords)
+  local info = type(C_Texture) == "table" and C_Texture.GetAtlasInfo and try(C_Texture.GetAtlasInfo, name)
+  if info and t.SetAtlas and pcall(t.SetAtlas, t, name) then return true end
+  if not file then return false end
+  t:SetTexture(file)
+  if coords then try(t.SetTexCoord, t, coords[1], coords[2], coords[3], coords[4]) end
+  return true
+end
+
+-- ------------------------------------------------------------ the column tabs --
+-- The game's own: its picture for each (your portrait for Stats, the character window's own tab art for Sets and
+-- Titles, the paw for Pet) in its small-tab frame, the picked one lit.
+local SIDEBAR = "Interface\\PaperDollInfoFrame\\PaperDollSidebarTabs"
+C.COLUMNS = {
+  { key = "stats", name = "Stats", portrait = true },
+  { key = "sets", name = "Equipment sets", file = SIDEBAR, coords = { 0.015625, 0.53125, 0.46875, 0.60546875 },
+    has = function() return C.setsReady() end },
+  { key = "titles", name = "Titles", file = SIDEBAR, coords = { 0.015625, 0.53125, 0.32421875, 0.4609375 } },
+  { key = "pet", name = "Pet", atlas = "paw-icon", icon = "Interface\\Icons\\Ability_Hunter_BeastCall",
+    has = function() return try(HasPetUI) and true or false end },
+}
+C.COL = { tab = 36, gap = 6, top = -10 }
+
+function C.columnShown(key)
+  for _, c in ipairs(C.COLUMNS) do
+    if c.key == key then return not c.has or c.has() end
+  end
+  return false
+end
+
+function C.columnButton(key)
+  for _, t in ipairs(C.columnTabs or {}) do if t.key == key then return t.button end end
+  return nil
+end
+
+-- The column this character is on (FantasyForceDB.charPanel.columns; Stats, the first, keeps nothing).
+function C.column()
+  local s = C.settings()
+  if type(s.columns) ~= "table" then s.columns = {} end
+  local k = s.columns[x.readName()]
+  if k and C.columnShown(k) then return k end
+  return "stats"
+end
+
+function C.setColumn(key)
+  if not C.columnShown(key) then key = "stats" end
+  local s = C.settings()
+  if type(s.columns) ~= "table" then s.columns = {} end
+  s.columns[x.readName()] = key ~= "stats" and key or nil
+  C.applyColumn()
+  if not C.quiet then ff.panel.sound("IG_CHARACTER_INFO_TAB", 841) end
+end
+
+function C.columnTab(parent, c)
+  local b = x.newFrame("CheckButton", nil, parent)
+  if not b then return nil end
+  local T = C.COL
+  b:SetSize(T.tab, T.tab)
+  b.icon = C.tex(b, "BACKGROUND", 0)
+  b.icon:SetSize(T.tab - 4, T.tab - 4)
+  b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+  if c.portrait then
+    if type(SetPortraitTexture) == "function" then pcall(SetPortraitTexture, b.icon, "player") else ui.classTexture(b.icon, C.class()) end
+    try(b.icon.SetTexCoord, b.icon, 0.109375, 0.890625, 0.09375, 0.90625)
+  elseif c.atlas then
+    C.atlas(b.icon, c.atlas, c.icon)
+  else
+    b.icon:SetTexture(c.file)
+    try(b.icon.SetTexCoord, b.icon, c.coords[1], c.coords[2], c.coords[3], c.coords[4])
+  end
+  -- the game's small-tab frame (its atlas), or the item-slot frame the page's other pictures wear
+  b.frame = C.tex(b, "BORDER", 0)
+  if C.atlas(b.frame, "UI-Character-Info-StatTab") then
+    b.frame:SetSize(T.tab + 8, T.tab + 8)
+  else
+    b.frame:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    b.frame:SetSize(T.tab * 1.62, T.tab * 1.62)
+  end
+  b.frame:SetPoint("CENTER", b, "CENTER", 0, -1)
+  b.lit = C.tex(b, "OVERLAY", 0)
+  if C.atlas(b.lit, "UI-Character-Info-StatTab-Selected") then
+    b.lit:SetSize(T.tab + 8, T.tab + 8)
+  else
+    b.lit:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    try(b.lit.SetBlendMode, b.lit, "ADD")
+    b.lit:SetSize(T.tab, T.tab)
+  end
+  b.lit:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.lit:Hide()
+  local hl = C.tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  hl:SetAllPoints(b.icon)
+  b:SetScript("OnClick", function() C.setColumn(c.key) end)
+  ui.tip(b, c.name)
+  return b
+end
+
+-- The tabs centred along the column's top, the ones this client or character doesn't have left out.
+function C.placeColumnTabs()
+  local s, T = C.statsView, C.COL
+  local shown = {}
+  for _, t in ipairs(C.columnTabs) do
+    if C.columnShown(t.key) then shown[#shown + 1] = t.button t.button:Show() else t.button:Hide() end
+  end
+  local w = #shown * T.tab + (#shown - 1) * T.gap
+  local l = floor((s.w - w) / 2)
+  for i, b in ipairs(shown) do
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", s, "TOPLEFT", l + (i - 1) * (T.tab + T.gap), T.top)
+  end
+end
+
+function C.applyColumn()
+  if not C.columnTabs then return end
+  C.placeColumnTabs()
+  local key = C.column()
+  for _, t in ipairs(C.columnTabs) do
+    local on = t.key == key
+    t.button:SetChecked(on)
+    if on then t.button.lit:Show() else t.button.lit:Hide() end
+  end
+  for k, sheet in pairs(C.sheets) do
+    if k == key then sheet:Show() else sheet:Hide() end
+  end
+  C.applyStatsMode()
+  local draw = C.sheetDraw[key]
+  if draw then C.hooked(draw) end
+end
+
+-- --------------------------------------------------------------- Best | All --
+-- Your best (as before), or all of them: two small choices on the title's line, kept per character.
+function C.statsMode()
+  local s = C.settings()
+  if type(s.statsAll) ~= "table" then s.statsAll = {} end
+  return s.statsAll[x.readName()] and "all" or "best"
+end
+
+function C.setStatsMode(mode)
+  local s = C.settings()
+  if type(s.statsAll) ~= "table" then s.statsAll = {} end
+  s.statsAll[x.readName()] = mode == "all" or nil
+  C.applyStatsMode()
+end
+
+function C.applyStatsMode()
+  local all = C.statsMode() == "all"
+  local s = C.statsView
+  if all then s.body:Hide() C.allStats:Show() C.hooked(C.drawAllStats) else s.body:Show() C.allStats:Hide() end
+  for mode, b in pairs(C.modeButtons) do ui.styleChoice(b, (mode == "all") == all) end
+end
+
+function C.makeModeButtons(s)
+  C.modeButtons = {}
+  local x0 = s.w - C.STATS.pad
+  for _, m in ipairs({ { "all", "All", "Every stat the game's own character sheet shows, in its order, your best marked." },
+    { "best", "Best", "Your best stats for your class and role, in order." } }) do
+    local b = ui.choiceButton(s.sheet, 18)
+    b.text:SetFontObject(C.font("body", 11))
+    b.text:SetText(m[2])
+    local w = num(try(b.text.GetStringWidth, b.text), 24) + 16
+    b:SetWidth(w)
+    x0 = x0 - w
+    b:SetPoint("TOPLEFT", s, "TOPLEFT", x0, -10 + C.STATS.top)
+    x0 = x0 - 2
+    b:SetScript("OnClick", function() C.setStatsMode(m[1]) end)
+    ui.tip(b, m[2], m[3])
+    C.modeButtons[m[1]] = b
+  end
+end
+
+-- ---------------------------------------------------------------- all stats --
+-- The game's own sheet: its headings over the game's divider, each stat a line (name, value), your best with their
+-- rank on a small gold medallion, the resistances on one line. It scrolls with the mouse wheel when it's longer than
+-- the column.
+local function pct(v) if v then return (string.format("%.2f", v):gsub("%.?0+$", "")) .. "%" end end
+local function whole(v) if v then return tostring(math.floor(v + 0.5)) end end
+local POWER = { MANA = "Mana", RAGE = "Rage", ENERGY = "Energy", FOCUS = "Focus" }
+C.READ.health = function() return whole(tonumber((try(UnitHealthMax, "player")))) end
+C.READ.power = function()
+  local kind = select(2, try(UnitPowerType, "player"))
+  return whole(tonumber((try(UnitPowerMax, "player", (try(UnitPowerType, "player")))))), POWER[kind]
+end
+C.READ.speed = function()
+  local cur, run = try(GetUnitSpeed, "player")
+  local v = tonumber(run) or tonumber(cur)
+  if not v or v <= 0 then v = 7 end
+  return string.format("%d%%", floor(v / 7 * 100 + 0.5))
+end
+local function dps(lo, hi, speed)
+  lo, hi, speed = tonumber(lo), tonumber(hi), tonumber(speed)
+  if not lo or not hi or not speed or speed <= 0 or hi <= 0 then return nil end
+  return string.format("%.1f a sec", (lo + hi) / 2 / speed)
+end
+C.READ.mainhand = function()
+  local lo, hi = try(UnitDamage, "player")
+  return dps(lo, hi, (try(UnitAttackSpeed, "player")))
+end
+C.READ.offhand = function()
+  local _, _, lo, hi = try(UnitDamage, "player")
+  local _, speed = try(UnitAttackSpeed, "player")
+  return dps(lo, hi, speed)
+end
+C.READ.ranged = function()
+  local speed, lo, hi = try(UnitRangedDamage, "player")
+  return dps(lo, hi, speed)
+end
+C.READ.armorpen = function() return pct(tonumber((try(GetArmorPenetration)))) end
+
+-- (rows 14.7: a mage's whole sheet fits with Haste and Defense in, as Forever's reads give them [ST])
+C.ALL = { row = 14.7, head = 17, pad = 14 }
+function C.makeAllStats(s)
+  local a = x.newFrame("Frame", nil, s.sheet)
+  local top = C.STATS.top - 36
+  a:SetPoint("TOPLEFT", s, "TOPLEFT", 0, top)
+  a:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, C.INNER)
+  a.view = s.h + top - C.INNER
+  a.title = C.text(s.sheet, "heading", 18, C.INK.gold)
+  a.title:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad, -10 + C.STATS.top)
+  a.content = x.newFrame("Frame", nil, a)
+  a.content:SetSize(s.w, 10)
+  C.scrolls(a, a.content)
+  a.rows, a.heads, a.rules = {}, {}, {}
+  a:Hide()
+  C.allStats = a
+  -- the title shows only with All; it hides with the sheet
+  a:SetScript("OnShow", function() a.title:Show() end)
+  a:SetScript("OnHide", function() a.title:Hide() end)
+  a.title:Hide()
+end
+
+local function allRow(a, i)
+  local r = a.rows[i]
+  if r then return r end
+  local c = a.content
+  r = {}
+  r.stripe = C.tex(c, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  r.stripe:SetVertexColor(1, 1, 1, C.INK.stripe[4])
+  C.rankBadge(r, c, 15)
+  r.name = C.text(c, "body", 12, C.INK.text)
+  r.value = C.text(c, "body", 12, C.INK.text)
+  r.value:SetJustifyH("RIGHT")
+  a.rows[i] = r
+  return r
+end
+
+local function allHead(a, i)
+  local h = a.heads[i]
+  if h then return h end
+  h = C.text(a.content, "heading", 12, C.INK.gold)
+  h:SetJustifyH("CENTER")
+  a.heads[i] = h
+  local rule = C.tex(a.content, "ARTWORK", 0, "Interface\\DialogFrame\\UI-DialogBox-Divider")
+  rule:SetTexCoord(0, 0.75, 0, 0.5)
+  rule:SetHeight(10)
+  rule:SetAlpha(0.6)
+  a.rules[i] = rule
+  return h
+end
+
+function C.drawAllStats()
+  local a, s = C.allStats, C.statsView
+  if not a then return end
+  local D, P = ns.charData, C.ALL
+  local class, role = C.class(), C.role()
+  local hidden = C.statsHidden()
+  a.title:SetText("All stats")
+  local ranks = {}
+  for i, key in ipairs((D.BEST_STATS[class] or {})[role] or {}) do ranks[key] = i end
+  local y, n, hn = -2, 0, 0
+  local w = s.w
+  local function head(text)
+    hn = hn + 1
+    local h = allHead(a, hn)
+    h:ClearAllPoints()
+    h:SetPoint("TOP", a.content, "TOPLEFT", w / 2, y - 3)
+    h:SetText(text)
+    h:Show()
+    local rule = a.rules[hn]
+    rule:ClearAllPoints()
+    rule:SetPoint("TOPLEFT", a.content, "TOPLEFT", 8, y - P.head + 2)
+    rule:SetPoint("TOPRIGHT", a.content, "TOPLEFT", w - 8, y - P.head + 2)
+    rule:Show()
+    y = y - P.head - 2
+  end
+  local function line(name, value, rank, big)
+    n = n + 1
+    local r = allRow(a, n)
+    local h = big and 26 or P.row
+    r.stripe:ClearAllPoints()
+    r.stripe:SetPoint("TOPLEFT", a.content, "TOPLEFT", 8, y)
+    r.stripe:SetSize(w - 16, h)
+    if n % 2 == 0 and not big then r.stripe:Show() else r.stripe:Hide() end
+    r.badge:ClearAllPoints()
+    r.badge:SetPoint("LEFT", a.content, "TOPLEFT", P.pad - 2, y - h / 2)
+    C.showRank(r, rank)
+    r.name:ClearAllPoints()
+    r.value:ClearAllPoints()
+    if big then
+      r.name:SetText("")
+      r.value:SetFontObject(C.font("heading", 22))
+      r.value:SetPoint("TOP", a.content, "TOPLEFT", w / 2, y)
+      r.value:SetJustifyH("CENTER")
+      r.value:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
+    else
+      r.name:SetText(name)
+      r.name:SetPoint("LEFT", a.content, "TOPLEFT", P.pad + 18, y - h / 2)
+      r.value:SetFontObject(C.font("body", 12))
+      r.value:SetJustifyH("RIGHT")
+      r.value:SetPoint("RIGHT", a.content, "TOPLEFT", w - P.pad, y - h / 2)
+      local c = rank and C.INK.gold or C.INK.text
+      r.value:SetTextColor(c[1], c[2], c[3])
+    end
+    r.value:SetText(value or "")
+    r.name:Show()
+    r.value:Show()
+    y = y - h
+  end
+  -- the item level, large, as the game's sheet opens
+  head("Item Level")
+  local avg, equipped = try(GetAverageItemLevel)
+  local il = tonumber(equipped) or tonumber(avg)
+  if not il then
+    local sum, cnt = 0, 0
+    for _, r in ipairs(C.gear()) do
+      if r.item and r.item.level and r.key ~= "ranged" and not r.def.look then sum, cnt = sum + r.item.level, cnt + 1 end
+    end
+    il = cnt > 0 and sum / cnt or nil
+  end
+  line(nil, il and tostring(floor(il + 0.5)) or "", nil, true)
+  for _, group in ipairs(D.ALL_STATS) do
+    local shown = {}
+    for _, key in ipairs(group.rows) do
+      local v = C.readStat(key, role, hidden)
+      local zero = v == nil or v == "0" or v == "0%"
+      if v ~= nil and not (zero and D.ALL_HIDE_ZERO[key]) then shown[#shown + 1] = { key, v } end
+    end
+    if #shown > 0 then
+      head(group.head)
+      for _, kv in ipairs(shown) do
+        local name = D.STAT_NAMES[kv[1]] or kv[1]
+        if kv[1] == "power" then
+          local ok, _, kind = pcall(C.READ.power)
+          if ok and kind then name = kind end
+        end
+        line(name, kv[2], ranks[kv[1]])
+      end
+    end
+  end
+  -- the resistances, one line
+  head("Resistances")
+  local parts = {}
+  for _, r in ipairs(D.RESISTANCES) do
+    local _, total = try(UnitResistance, "player", r[1])
+    if C.secret(total) then total = nil end
+    local kept = "resist" .. r[1]
+    if tonumber(total) then C.lastStat[kept] = floor(total + 0.5) end
+    parts[#parts + 1] = r[2] .. " " .. tostring(C.lastStat[kept] or 0)
+  end
+  if not a.resist then
+    -- inside the column's margin, on two lines when one won't fit
+    a.resist = C.text(a.content, "body", 11, C.INK.text)
+    a.resist:SetJustifyH("CENTER")
+    a.resist:SetWidth(w - 2 * P.pad)
+  end
+  a.resist:ClearAllPoints()
+  a.resist:SetPoint("TOP", a.content, "TOPLEFT", w / 2, y - 2)
+  a.resist:SetText(table.concat(parts, "  \194\183  "))
+  y = y - 4 - num(try(a.resist.GetStringHeight, a.resist), 14)
+  for i = n + 1, #a.rows do
+    local r = a.rows[i]
+    for _, t in ipairs({ r.stripe, r.name, r.value }) do t:Hide() end
+    C.showRank(r, nil)
+  end
+  for i = hn + 1, #a.heads do a.heads[i]:Hide() a.rules[i]:Hide() end
+  a.content.length = -y + 4
+  a.content:SetHeight(a.content.length)
+  a.scrollTo(a.offset)
+end
+
+-- ------------------------------------------------------------------- the sets --
+-- The game's own Equipment Manager (C_EquipmentSet), shared with its window: each set its icon, its name and what it
+-- needs (Worn, so many in your bags, so many missing); a click picks one, a double-click puts it on; Equip and Save
+-- (asked first) for the picked one, as the game's pane has them, both waiting while it's worn; New set and the picked
+-- set's cog open the set card (the game's: a name and an icon picker; Delete, asked first, for an old set). A set drags
+-- to the action bars. In a fight the armour can't change: the weapons go on at once (EquipItemByName, as the game's
+-- /equip), the rest when the fight ends.
+-- listTop: where the list starts, under the title and Equip and Save (from the column's tabs, as C.STATS.top)
+-- The set card's With this set: its choices withX in from its labels, a row each withRow high; withFoot: where its
+-- scrolling ends, above Save.
+C.SETS = { listTop = -72, row = 44, icon = 32, pad = 12, cell = 30, cellGap = 4, across = 6, icons = 24, withX = 50,
+  withRow = 21, withFoot = 40 }
+C.sheetDraw, C.sheetMakers = C.sheetDraw or {}, C.sheetMakers or {}
+local SET_WEAPONS = { 16, 17, 18 }
+-- the icon picker's own, after your gear's, where the client hasn't the game's icon lists (GetMacroIcons)
+local SET_ICONS = { "INV_Chest_Cloth_17", "INV_Staff_08", "Spell_Fire_FlameBolt", "Spell_Frost_FrostBolt02",
+  "Spell_Arcane_Blast", "Spell_Holy_MagicalSentry", "Spell_Nature_Polymorph", "Spell_Shadow_ShadowBolt",
+  "INV_Shield_06", "INV_Sword_27", "Ability_Warrior_DefensiveStance", "Ability_Rogue_Ambush", "INV_Misc_Book_09",
+  "INV_Misc_Bag_10", "INV_Misc_Gem_Pearl_04", "INV_Fishingpole_02", "Trade_Engraving", "INV_Misc_Head_Dragon_01",
+  "Ability_Mount_Raptor", "INV_Misc_Rune_01", "Spell_Nature_HealingTouch", "INV_Helmet_08", "Ability_Hunter_SniperShot",
+  "INV_Misc_QuestionMark" }
+
+function C.setsReady()
+  local E = C_EquipmentSet
+  if type(E) ~= "table" or type(E.GetEquipmentSetIDs) ~= "function" then return false end
+  if type(E.CanUseEquipmentSets) == "function" and try(E.CanUseEquipmentSets) == false then return false end
+  return true
+end
+
+-- Every set as the game lists it: { id, key, name, icon, worn, items, bags, missing }.
+function C.equipmentSets()
+  local out = {}
+  if not C.setsReady() then return out end
+  for _, id in ipairs(try(C_EquipmentSet.GetEquipmentSetIDs) or {}) do
+    local name, icon, setID, worn, n, _, bags, lost = try(C_EquipmentSet.GetEquipmentSetInfo, id)
+    if name then
+      local sid = tonumber(setID) or id
+      out[#out + 1] = { id = sid, key = sid, name = name, icon = icon, worn = worn and true or false, items = num(n, 0),
+        bags = num(bags, 0), missing = num(lost, 0) }
+    end
+  end
+  return out
+end
+
+-- The set on you: the last one put on while it's all still worn, else the first worn; nil when none is.
+function C.wornSet()
+  local first
+  for _, s in ipairs(C.equipmentSets()) do
+    if s.worn then
+      if s.id == C.lastSet then return s end
+      first = first or s
+    end
+  end
+  return first
+end
+
+local function inFight() return try(InCombatLockdown) or try(UnitAffectingCombat, "player") end
+
+-- Puts a set on, its tied talents and look with it (C.applySetTalents, C.applySetLook; what they say, one line by the
+-- hero's foot). In a fight: its weapons now, the rest when the fight ends (C.pendingSet).
+function C.equipSet(id)
+  if not C.setsReady() or id == nil then return end
+  if inFight() then
+    local items = try(C_EquipmentSet.GetItemIDs, id) or {}
+    for _, slot in ipairs(SET_WEAPONS) do
+      local want = tonumber(items[slot])
+      if want and want > 1 and try(GetInventoryItemID, "player", slot) ~= want then try(EquipItemByName, want, slot) end
+    end
+    C.pendingSet = id
+  else
+    C.pendingSet = nil
+    C.lastSet = id
+    try(C_EquipmentSet.UseEquipmentSet, id)
+  end
+  local said = {}
+  for _, apply in ipairs({ C.applySetTalents, C.applySetLook }) do
+    local line = apply(id)
+    if line then said[#said + 1] = line end
+  end
+  if #said > 0 then C.say(nil, table.concat(said, " ")) end
+  C.drawSetsSoon()
+end
+
+-- ------------------------------------------------------------ talents with a set --
+-- Forever's dual spec, as its own talent frame has it (Blizzard_PlayerSpells/Camelot): two groups of talents, one
+-- active, switched by C_SpecializationInfo.SetActiveSpecGroup (a short cast, never in a fight; Forever has no loadouts
+-- and no /usetalents). A set may have one tied to it (the Director, 17 Dec: "can we tie talent's to gear sets too? so
+-- we swap talents and gear?"), kept for the character beside the set: FantasyForceCharDB.setTalents[set id] =
+-- { name = the set's name, group }. Putting the set on, from the page, the radial or the RP pie (ns.ff.applySetTalents),
+-- switches them too; in a fight, once it's over.
+
+-- Whether this client has the calls (GetNumSpecGroups and C_SpecializationInfo's active group, read and set).
+function C.talentsReady()
+  local S = C_SpecializationInfo
+  return type(GetNumSpecGroups) == "function" and type(S) == "table" and type(S.GetActiveSpecGroup) == "function"
+    and type(S.SetActiveSpecGroup) == "function"
+end
+function C.talentGroups() return C.talentsReady() and num(try(GetNumSpecGroups), 0) or 0 end
+function C.activeTalents() return C.talentsReady() and tonumber(try(C_SpecializationInfo.GetActiveSpecGroup)) or nil end
+
+-- A group's points in each tree, as the talent frame's tree headers read them: { { name, spent } } in the trees'
+-- order; nil when the client won't say.
+function C.talentTrees(group)
+  local S, T = C_SpecializationInfo, C_Traits
+  if type(S) ~= "table" or type(T) ~= "table" or type(S.GetCombatConfigIDForSpecGroup) ~= "function" then return nil end
+  local cfg = try(S.GetCombatConfigIDForSpecGroup, group)
+  local info = cfg and try(T.GetConfigInfo, cfg)
+  local tree = type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs[1]
+  if not tree then return nil end
+  local shown = try(T.GetGroupDisplayInfoByTreeID, tree)
+  if type(shown) ~= "table" or #shown == 0 then return nil end
+  local list, ids = {}, {}
+  for i, d in ipairs(shown) do list[i] = d end
+  table.sort(list, function(a, b) return num(a.orderIndex, 0) < num(b.orderIndex, 0) end)
+  for i, d in ipairs(list) do ids[i] = d.groupID end
+  local spent = {}
+  for _, g in ipairs(try(T.GetGroupCurrencyInfo, cfg, ids) or {}) do
+    local c = type(g) == "table" and type(g.currencyInfos) == "table" and g.currencyInfos[1]
+    if c then spent[g.traitNodeGroupID] = num(c.spent, 0) end
+  end
+  local out = {}
+  for i, d in ipairs(list) do out[i] = { name = str(d.displayName), spent = spent[d.groupID] or 0 } end
+  return out
+end
+
+-- A group as players say it: the tree it's deepest in, and its points ("Arcane 32/16/3"); none spent (or the client
+-- won't say): the game's own name for it.
+function C.talentLabel(group)
+  local trees = C.talentTrees(group)
+  if trees then
+    local top, pts, total = nil, {}, 0
+    for i, t in ipairs(trees) do
+      pts[i] = tostring(t.spent)
+      total = total + t.spent
+      if not top or t.spent > top.spent then top = t end
+    end
+    if total > 0 then return top.name .. " " .. table.concat(pts, "/") end
+  end
+  local own = group == 1 and DUAL_SPEC_PRIMARY or DUAL_SPEC_SECONDARY
+  return (type(own) == "string" and own ~= "") and own or ("Talents " .. tostring(group))
+end
+
+local function ties()
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.setTalents) ~= "table" then FantasyForceCharDB.setTalents = {} end
+  return FantasyForceCharDB.setTalents
+end
+
+-- A set's tied talents: { group, label }; nil when none are, the group is gone, or another set has that id since.
+function C.setTalents(id)
+  id = tonumber(id)
+  local kept = id and type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setTalents) == "table"
+    and FantasyForceCharDB.setTalents[id]
+  local g = type(kept) == "table" and tonumber(kept.group)
+  if not g or g > C.talentGroups() then return nil end
+  if C.setsReady() and try(C_EquipmentSet.GetEquipmentSetInfo, id) ~= kept.name then return nil end
+  return { group = g, label = C.talentLabel(g) }
+end
+
+-- Ties a group to a set (group nil: none).
+function C.tieTalents(id, name, group)
+  id = tonumber(id)
+  if not id then return end
+  ties()[id] = group and { name = name, group = group } or nil
+end
+
+-- A set's talents on, when they aren't: a short cast (the game's own bar shows it); in a fight, once it's over. The
+-- line to show, or nil.
+function C.applySetTalents(id)
+  local t = C.setTalents(id)
+  if not t or t.group == C.activeTalents() or t.group == C.switching then return nil end
+  if inFight() then
+    C.pendingTalents = t.group
+    return t.label .. " talents once the fight's over."
+  end
+  return C.switchTalents(t.group)
+end
+
+function C.switchTalents(group)
+  C.switching = group
+  try(C_SpecializationInfo.SetActiveSpecGroup, group)
+  return C.talentLabel(group) .. " talents: a short cast, stand still."
+end
+
+-- For the RP pie (RpPieSets.lua): a set's tied talents, and switching them with it.
+ff.setTalents = function(id) return C.setTalents(id) end
+ff.applySetTalents = function(id) return C.applySetTalents(id) end
+
+-- ------------------------------------------------------------- a look with a set --
+-- Forever's transmog outfits, as its own transmog frame has them (C_TransmogOutfitInfo, Blizzard_Transmog): saved at
+-- a transmogrifier, where any cost is paid; put on anywhere by C_TransmogOutfitInfo.ChangeToOutfit, by the outfit's
+-- player-facing number, as the game's own /outfit and its secure "outfit" action do (SlashCommands.lua,
+-- SecureTemplates.lua), with no cost. A set may have one tied to it (the Director, 17 Dec: "let's have transmog as an
+-- option for equip sets too ... so we'd have talents, gear, mogs tied to a set"), kept for the character beside its
+-- talents: FantasyForceCharDB.setLooks[set id] = { name = the set's name, outfit = the outfit's id, outfitName }.
+-- Putting the set on, from the page, the radial or the RP pie (ns.ff.applySetLook), puts its look on too, never
+-- toggling it off (allowRemoveOutfit false); in a fight, once it's over (the game's source doesn't say a fight allows
+-- it, so it's never asked there).
+
+-- Whether this client has outfits on (C_TransmogOutfitInfo's list and ChangeToOutfit; transmog enabled).
+function C.looksReady()
+  local T = C_TransmogOutfitInfo
+  if type(T) ~= "table" or type(T.GetOutfitsInfo) ~= "function" or type(T.ChangeToOutfit) ~= "function" then return false end
+  if type(T.IsTransmogEnabled) == "function" and try(T.IsTransmogEnabled) == false then return false end
+  return true
+end
+
+-- Your saved outfits, in the transmog frame's order: { id, name, icon, index }; no event outfit (the Trial of
+-- Style's), none the game has disabled.
+function C.outfits()
+  local out = {}
+  if not C.looksReady() then return out end
+  for _, o in ipairs(try(C_TransmogOutfitInfo.GetOutfitsInfo) or {}) do
+    local index = type(o) == "table" and tonumber(o.playerFacingOutfitIndex)
+    if index and o.outfitID ~= nil and not o.isEventOutfit and not o.isDisabled then
+      out[#out + 1] = { id = o.outfitID, name = str(o.name), icon = o.icon, index = index }
+    end
+  end
+  table.sort(out, function(a, b) return a.index < b.index end)
+  return out
+end
+
+-- The outfit on now (its id), or nil.
+function C.activeOutfit() return C.looksReady() and tonumber(try(C_TransmogOutfitInfo.GetActiveOutfitID)) or nil end
+
+local function lookTies()
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.setLooks) ~= "table" then FantasyForceCharDB.setLooks = {} end
+  return FantasyForceCharDB.setLooks
+end
+
+-- A set's tied look: { outfit, name, label, icon, index }, as the game has the outfit now (renamed: its new name);
+-- nil when none is, the outfit isn't saved any more, or another set has that id since.
+function C.setLook(id)
+  id = tonumber(id)
+  local kept = id and type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setLooks) == "table"
+    and FantasyForceCharDB.setLooks[id]
+  if type(kept) ~= "table" or not C.looksReady() then return nil end
+  if C.setsReady() and try(C_EquipmentSet.GetEquipmentSetInfo, id) ~= kept.name then return nil end
+  for _, o in ipairs(C.outfits()) do
+    if o.id == kept.outfit then return { outfit = o.id, name = o.name, label = o.name, icon = o.icon, index = o.index } end
+  end
+  return nil
+end
+
+-- Ties an outfit (its id) to a set (nil: none).
+function C.tieLook(id, name, outfit)
+  id = tonumber(id)
+  if id == nil then return end
+  local found
+  for _, o in ipairs(outfit ~= nil and C.outfits() or {}) do if o.id == outfit then found = o end end
+  lookTies()[id] = found and { name = name, outfit = found.id, outfitName = found.name } or nil
+end
+
+-- A set's look on, when it isn't: at once (no cost, no cast: nothing to say); in a fight, once it's over. The line to
+-- show, or nil.
+function C.applySetLook(id)
+  local look = C.setLook(id)
+  if not look or look.outfit == C.activeOutfit() then return nil end
+  if inFight() then
+    C.pendingLook = look.outfit
+    return look.name .. " look once the fight's over."
+  end
+  C.wearLook(look)
+  return nil
+end
+
+function C.wearLook(look)
+  C.pendingLook = nil
+  try(C_TransmogOutfitInfo.ChangeToOutfit, look.index, false)
+end
+
+-- The fight over: the look a set asked for in it.
+function C.wearPendingLook()
+  local want = C.pendingLook
+  C.pendingLook = nil
+  if want == nil or want == C.activeOutfit() then return end
+  for _, o in ipairs(C.outfits()) do if o.id == want then return C.wearLook(o) end end
+end
+
+-- For the RP pie (RpPieSets.lua): a set's tied look, and putting it on with it.
+ff.setLook = function(id) return C.setLook(id) end
+ff.applySetLook = function(id) return C.applySetLook(id) end
+
+function C.drawSetsSoon()
+  if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end
+  C.hooked(C.drawSetsButton)
+end
+
+-- A set's line: its icon in the item-slot frame, its name, what it needs; lit when picked; the cog when picked.
+local function setRow(S, i)
+  local r = S.rows[i]
+  if r then return r end
+  local P, w = C.SETS, S.w
+  r = x.newFrame("Button", nil, S.list)
+  r:SetSize(w - 2 * P.pad, P.row)
+  try(r.RegisterForClicks, r, "LeftButtonUp")
+  try(r.RegisterForDrag, r, "LeftButton")
+  local hl = C.tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetAllPoints(r)
+  hl:SetVertexColor(1, 0.9, 0.7, 0.06)
+  -- picked: the game's selected bar, in the page's gold
+  r.lit = C.tex(r, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  r.lit:SetAllPoints(r)
+  r.lit:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.12)
+  r.lit:Hide()
+  r.icon = C.tex(r, "ARTWORK", 0)
+  r.icon:SetSize(P.icon, P.icon)
+  r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
+  r.frame = C.tex(r, "BORDER", 0, "Interface\\Buttons\\UI-Quickslot2")
+  r.frame:SetSize(P.icon * 1.62, P.icon * 1.62)
+  r.frame:SetPoint("CENTER", r.icon, "CENTER", 0, -1)
+  r.name = C.text(r, "body", 14, C.INK.text)
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", P.icon + 16, -6)
+  r.name:SetWidth(w - 2 * P.pad - P.icon - 16 - 30)
+  try(r.name.SetWordWrap, r.name, false)
+  r.state = C.text(r, "body", 11, C.INK.quiet)
+  r.state:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+  r.state:SetWidth(w - 2 * P.pad - P.icon - 16 - 30)
+  try(r.state.SetWordWrap, r.state, false)
+  -- worn: the game's check
+  r.check = C.tex(r, "OVERLAY", 0, "Interface\\Buttons\\UI-CheckBox-Check")
+  r.check:SetSize(18, 18)
+  r.check:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.cog = x.newFrame("Button", nil, r)
+  r.cog:SetSize(18, 18)
+  r.cog:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.cog.icon = C.tex(r.cog, "ARTWORK", 0, "Interface\\Buttons\\UI-OptionsButton")
+  r.cog.icon:SetAllPoints(r.cog)
+  r.cog:SetScript("OnClick", function() if r.data then C.openSetCard(r.data) end end)
+  ui.tip(r.cog, "Name and icon", "Change this set's name, icon, talents or look, or delete it.")
+  r.cog:Hide()
+  -- its look, when one is tied: the outfit's own icon, left of the check
+  r.look = C.tex(r, "ARTWORK", 0)
+  r.look:SetSize(18, 18)
+  r.look:SetPoint("RIGHT", r, "RIGHT", -30, 0)
+  try(r.look.SetTexCoord, r.look, 0.07, 0.93, 0.07, 0.93)
+  r.look:Hide()
+  r.textW = w - 2 * P.pad - P.icon - 16 - 30
+  r:SetScript("OnClick", function(self)
+    if not self.data then return end
+    S.selected = self.data.id
+    C.hideSetLayers()
+    C.drawSets()
+  end)
+  r:SetScript("OnDoubleClick", function(self) if self.data then C.equipSet(self.data.id) end end)
+  r:SetScript("OnDragStart", function(self) if self.data then try(C_EquipmentSet.PickupEquipmentSet, self.data.id) end end)
+  ui.tip(r, function() return r.data and r.data.name end, function()
+    local with = {}
+    local t = r.data and C.setTalents(r.data.id)
+    local l = r.data and C.setLook(r.data.id)
+    if t then with[#with + 1] = t.label .. " talents" end
+    if l then with[#with + 1] = "the " .. l.name .. " look" end
+    return (#with > 0 and ("With it: " .. table.concat(with, ", ") .. ".\n") or "")
+      .. "Click: pick it (Equip, Save). Double-click: put it on. Drag it to your action bars."
+  end)
+  S.rows[i] = r
+  return r
+end
+
+function C.makeSetsSheet(s)
+  local S = C.sheets.sets
+  local P = C.SETS
+  C.setsSheet = S
+  S.w, S.rows = s.w, {}
+  S.title = C.text(S, "heading", 18, C.INK.gold)
+  S.title:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad, -10 + C.STATS.top)
+  S.title:SetText("Equipment sets")
+  -- Equip and Save, the game's, for the picked set
+  S.equip = ui.button(S, 0, 0, 70, "Equip", function() if S.selected then C.equipSet(S.selected) end end,
+    "Put on the picked set. In a fight, its weapons now and the rest when the fight ends.")
+  S.save = ui.button(S, 0, 0, 70, "Save", function() C.askSaveSet() end,
+    "Put what you wear now in the picked set.")
+  for i, b in ipairs({ S.equip, S.save }) do
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad + (i - 1) * 74, -40 + C.STATS.top)
+  end
+  local clip = x.newFrame("Frame", nil, S)
+  clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, C.STATS.top + P.listTop)
+  clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, C.INNER)
+  clip.view = s.h + C.STATS.top + P.listTop - C.INNER
+  S.list = x.newFrame("Frame", nil, clip)
+  S.list:SetSize(s.w, 10)
+  C.scrolls(clip, S.list)
+  S.clip = clip
+  -- New set: the game's plus, in its green
+  local n = x.newFrame("Button", nil, S.list)
+  n:SetSize(s.w - 2 * P.pad, P.row)
+  local hl = C.tex(n, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetAllPoints(n)
+  hl:SetVertexColor(1, 0.9, 0.7, 0.06)
+  n.icon = C.tex(n, "ARTWORK", 0, "Interface\\PaperDollInfoFrame\\Character-Plus")
+  n.icon:SetSize(P.icon - 4, P.icon - 4)
+  n.icon:SetPoint("LEFT", n, "LEFT", 8, 0)
+  n.name = C.text(n, "body", 14, C.INK.green)
+  n.name:SetPoint("LEFT", n, "LEFT", P.icon + 16, 0)
+  n.name:SetText("New set")
+  n:SetScript("OnClick", function() C.openSetCard(nil) end)
+  ui.tip(n, "New set", "A set of what you wear now: give it a name and an icon.")
+  S.newRow = n
+  S.empty = C.text(S.list, "body", 12, C.INK.quiet)
+  S.empty:SetWidth(s.w - 2 * P.pad - 8)
+  S.empty:SetJustifyH("CENTER")
+  S.empty:SetText("No sets yet. Make one of what you wear now, and put it all on again in one click.")
+  C.makeSetCard(S, s)
+  C.makeSetConfirm(S, s)
+end
+
+-- The list drawn again: each set, the picked one lit, Equip and Save waiting where the game's do.
+function C.drawSets()
+  local S = C.setsSheet
+  if not S then return end
+  local P = C.SETS
+  local sets = C.equipmentSets()
+  local y, found = -2, false
+  for i, set in ipairs(sets) do
+    local r = setRow(S, i)
+    r.data = set
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", S.list, "TOPLEFT", P.pad, y)
+    r.icon:SetTexture(set.icon or x.QUESTION_ICON)
+    r.name:SetText(set.name)
+    local text, c
+    if C.pendingSet == set.id then text, c = "Goes on when the fight ends", C.INK.amber
+    elseif set.worn then text, c = "Worn", C.INK.green
+    else
+      local parts = {}
+      if set.bags > 0 then parts[#parts + 1] = set.bags .. " in your bags" end
+      if set.missing > 0 then parts[#parts + 1] = set.missing .. " missing" end
+      text, c = #parts > 0 and table.concat(parts, ", ") or "", set.missing > 0 and C.INK.amber or C.INK.quiet
+    end
+    local tie = C.setTalents(set.id)
+    if tie then text = (text ~= "" and (text .. " · ") or "") .. tie.label end
+    local look = C.setLook(set.id)
+    if look then r.look:SetTexture(look.icon or x.QUESTION_ICON) r.look:Show() else r.look:Hide() end
+    local tw = r.textW - (look and 22 or 0)
+    r.name:SetWidth(tw)
+    r.state:SetWidth(tw)
+    r.state:SetText(text)
+    r.state:SetTextColor(c[1], c[2], c[3])
+    local picked = S.selected == set.id
+    if picked then found = true r.lit:Show() r.cog:Show() else r.lit:Hide() r.cog:Hide() end
+    if set.worn and not picked then r.check:Show() else r.check:Hide() end
+    r:Show()
+    y = y - P.row - 2
+  end
+  for i = #sets + 1, #S.rows do S.rows[i]:Hide() S.rows[i].data = nil end
+  if not found then S.selected = nil end
+  if #sets == 0 then
+    S.empty:ClearAllPoints()
+    S.empty:SetPoint("TOP", S.list, "TOPLEFT", S.w / 2, y - 8)
+    S.empty:Show()
+    y = y - 8 - num(try(S.empty.GetStringHeight, S.empty), 30) - 10
+  else S.empty:Hide() end
+  S.newRow:ClearAllPoints()
+  S.newRow:SetPoint("TOPLEFT", S.list, "TOPLEFT", P.pad, y)
+  y = y - P.row
+  S.list.length = -y + 4
+  S.clip.scrollTo(S.clip.offset)
+  local sel
+  for _, set in ipairs(sets) do if set.id == S.selected then sel = set end end
+  local ready = sel ~= nil and not sel.worn
+  -- worn, but its talents or look aren't on: Equip puts them on
+  local tie = sel and C.setTalents(sel.id)
+  local talents = tie ~= nil and tie.group ~= C.activeTalents() and tie.group ~= C.switching
+  local look = sel and C.setLook(sel.id)
+  local lookOff = look ~= nil and look.outfit ~= C.activeOutfit()
+  S.equip:SetEnabled((ready or talents or lookOff) and C.pendingSet ~= sel.id)
+  S.save:SetEnabled(ready)
+end
+
+function C.hideSetLayers()
+  local S = C.setsSheet
+  if not S then return end
+  if S.card then S.card:Hide() end
+  if S.confirm then S.confirm:Hide() end
+end
+
+-- Asked first, as the game's own popups: a line and two buttons over the column's foot.
+function C.makeSetConfirm(S, s)
+  local f = C.framed(S, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)
+  try(f.SetFrameLevel, f, num(try(S.GetFrameLevel, S), 1) + 20)
+  f:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", 10, 14)
+  f:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -10, 14)
+  f:SetHeight(84)
+  try(f.EnableMouse, f, true)
+  f.text = C.text(f, "body", 13, C.INK.text)
+  f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -12)
+  f.text:SetWidth(s.w - 20 - 24)
+  f.yes = ui.button(f, 0, 0, 80, "Save", function() local fn = f.onYes f:Hide() if fn then fn() end end)
+  f.no = ui.button(f, 0, 0, 80, "Cancel", function() f:Hide() end)
+  f.yes:ClearAllPoints()
+  f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -3, 12)
+  f.no:ClearAllPoints()
+  f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 3, 12)
+  f:Hide()
+  S.confirm = f
+end
+
+local function confirmSet(text, yes, onYes)
+  local f = C.setsSheet.confirm
+  f.text:SetText(text)
+  f.yes:SetText(yes)
+  f.onYes = onYes
+  f:Show()
+end
+
+function C.askSaveSet()
+  local S = C.setsSheet
+  local id = S and S.selected
+  if not id then return end
+  local name = try(C_EquipmentSet.GetEquipmentSetInfo, id) or ""
+  C.hideSetLayers()
+  confirmSet("Put what you wear now in " .. name .. "?", "Save", function()
+    try(C_EquipmentSet.SaveEquipmentSet, id)
+    C.drawSetsSoon()
+  end)
+end
+
+-- The set card (the game's GearManagerPopupFrame): the set's name, an icon picker of your gear's icons and the game's
+-- own, Save; Delete (asked first) for an old set. A name that another set has asks for another.
+function C.makeSetCard(S, s)
+  local P = C.SETS
+  local f = C.framed(S, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)
+  try(f.SetFrameLevel, f, num(try(S.GetFrameLevel, S), 1) + 15)
+  f:SetPoint("TOPLEFT", s, "TOPLEFT", 10, C.STATS.top - 6)
+  f:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -10, 14)
+  try(f.EnableMouse, f, true)
+  f.title = C.text(f, "heading", 15, C.INK.gold)
+  f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -12)
+  f.title:SetWidth(s.w - 20 - 24)
+  try(f.title.SetWordWrap, f.title, false)
+  f.label = C.text(f, "body", 11, C.INK.quiet)
+  f.label:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -38)
+  f.label:SetText("Name")
+  f.name = ui.inputBox(f, 18, -54, s.w - 20 - 36, 16)
+  f.name:SetScript("OnTextChanged", function() C.checkSetCard() end)
+  f.name:SetScript("OnEnterPressed", function() if f.save:IsEnabled() then C.saveSetCard() end end)
+  f.name:SetScript("OnEscapePressed", function() f:Hide() end)
+  f.note = C.text(f, "body", 11, C.INK.amber)
+  f.note:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -78)
+  f.note:SetWidth(s.w - 20 - 24)
+  f.iconLabel = C.text(f, "body", 11, C.INK.quiet)
+  f.iconLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -96)
+  f.iconLabel:SetText("Icon")
+  f.icons = {}
+  local gridW = P.across * P.cell + (P.across - 1) * P.cellGap
+  local x0 = floor((s.w - 20 - gridW) / 2)
+  for i = 1, P.icons do
+    local b = x.newFrame("Button", nil, f)
+    b:SetSize(P.cell, P.cell)
+    local col, row = (i - 1) % P.across, floor((i - 1) / P.across)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", x0 + col * (P.cell + P.cellGap), -114 - row * (P.cell + P.cellGap))
+    b.icon = C.tex(b, "ARTWORK", 0)
+    b.icon:SetAllPoints(b)
+    b.lit = C.tex(b, "OVERLAY", 0, "Interface\\Buttons\\CheckButtonHilight", "ADD")
+    b.lit:SetAllPoints(b)
+    b.lit:Hide()
+    local hl = C.tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    hl:SetAllPoints(b)
+    b:SetScript("OnClick", function(self)
+      f.icon = self.path
+      C.checkSetCard()
+    end)
+    f.icons[i] = b
+  end
+  -- With this set: its Gear, its Talents (None, or each of your groups by its points, the active one marked; one group
+  -- only: a line why) and its Look (None, or each saved outfit by its icon and name, the one on now marked; none
+  -- saved: a line where they're made), each a label at the left and its choices beside it (C.drawSetCardWith). The
+  -- card keeps its size: more than fits scrolls.
+  local ty = -114 - math.ceil(P.icons / P.across) * (P.cell + P.cellGap) - 8
+  f.withLabel = C.text(f, "body", 11, C.INK.quiet)
+  f.withLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 12, ty)
+  f.withLabel:SetText("With this set")
+  local cardH = s.h + C.STATS.top - 6 - 14
+  local clip = x.newFrame("Frame", nil, f)
+  clip:SetPoint("TOPLEFT", f, "TOPLEFT", 8, ty - 18)
+  clip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, P.withFoot)
+  clip.view = cardH + ty - 18 - P.withFoot
+  local list = x.newFrame("Frame", nil, clip)
+  list:SetSize(s.w - 20 - 16, 10)
+  C.scrolls(clip, list)
+  f.withClip, f.withList, f.withW = clip, list, s.w - 20 - 16
+  local function label(text)
+    local t = C.text(list, "body", 11, C.INK.quiet)
+    t:SetText(text)
+    return t
+  end
+  f.gearLabel, f.talentsLabel, f.lookLabel = label("Gear"), label("Talents"), label("Look")
+  f.gearText = C.text(list, "body", 12, C.INK.text)
+  f.gearText:SetWidth(f.withW - P.withX - 4)
+  try(f.gearText.SetWordWrap, f.gearText, false)
+  f.talentsNote = C.text(list, "body", 12, C.INK.quiet)
+  f.talentsNote:SetWidth(f.withW - P.withX - 4)
+  f.lookNote = C.text(list, "body", 12, C.INK.quiet)
+  f.lookNote:SetWidth(f.withW - P.withX - 4)
+  f.talentRows, f.lookRows = {}, {}
+  f.save = ui.button(f, 0, 0, 70, "Save", function() C.saveSetCard() end)
+  f.cancel = ui.button(f, 0, 0, 70, "Cancel", function() f:Hide() end)
+  f.delete = ui.button(f, 0, 0, 70, "Delete", function() C.askDeleteSet() end)
+  f.save:ClearAllPoints()
+  f.save:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 12)
+  f.cancel:ClearAllPoints()
+  f.cancel:SetPoint("RIGHT", f.save, "LEFT", -4, 0)
+  f.delete:ClearAllPoints()
+  f.delete:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 12)
+  f:Hide()
+  S.card = f
+end
+
+-- The picker's icons: your gear's first, then the game's own list (GetMacroIcons), else the card's own few.
+function C.setIcons()
+  local out, seen = {}, {}
+  local function add(v)
+    if v ~= nil and v ~= "" and not seen[v] and #out < C.SETS.icons then seen[v] = true out[#out + 1] = v end
+  end
+  for slot = 1, 19 do add(try(GetInventoryItemTexture, "player", slot)) end
+  local game = type(GetMacroIcons) == "function" and try(GetMacroIcons)
+  if type(game) == "table" then for _, v in ipairs(game) do add(v) end end
+  for _, name in ipairs(SET_ICONS) do add("Interface\\Icons\\" .. name) end
+  return out
+end
+
+function C.openSetCard(set)
+  local S = C.setsSheet
+  local f = S.card
+  C.hideSetLayers()
+  f.set = set
+  f.title:SetText(set and set.name or "New set")
+  f.name:SetText(set and set.name or "")
+  local icons = C.setIcons()
+  f.icon = set and set.icon or icons[1]
+  for i, b in ipairs(f.icons) do
+    b.path = icons[i]
+    if b.path then b.icon:SetTexture(b.path) b:Show() else b:Hide() end
+  end
+  if set then f.delete:Show() else f.delete:Hide() end
+  local tie = set and C.setTalents(set.id)
+  f.talents = tie and tie.group or 0
+  local look = set and C.setLook(set.id)
+  f.look = look and look.outfit or 0
+  C.drawSetCardWith()
+  f:Show()
+  try(f.name.SetFocus, f.name)
+  C.checkSetCard()
+end
+
+-- One of the card's choice rows (a talent group, an outfit): the game's check when picked, its picture (outfits),
+-- its name, and a green mark on the one on now ("Active", "Worn"). pick(r) when clicked.
+local function choiceRow(f, rows, i, picture, now, pick)
+  local r = rows[i]
+  if r then return r end
+  local P = C.SETS
+  r = x.newFrame("Button", nil, f.withList)
+  r:SetSize(f.withW - P.withX, P.withRow - 1)
+  local hl = C.tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+  hl:SetAllPoints(r)
+  hl:SetVertexColor(1, 0.9, 0.7, 0.06)
+  r.check = C.tex(r, "OVERLAY", 0, "Interface\\Buttons\\UI-CheckBox-Check")
+  r.check:SetSize(16, 16)
+  r.check:SetPoint("LEFT", r, "LEFT", 0, 0)
+  local nameX = 18
+  if picture then
+    r.icon = C.tex(r, "ARTWORK", 0)
+    r.icon:SetSize(16, 16)
+    r.icon:SetPoint("LEFT", r, "LEFT", 18, 0)
+    try(r.icon.SetTexCoord, r.icon, 0.07, 0.93, 0.07, 0.93)
+    nameX = 38
+  end
+  r.now = C.text(r, "body", 11, C.INK.green)
+  r.now:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+  r.now:SetText(now)
+  r.name = C.text(r, "body", 13, C.INK.text)
+  r.name:SetPoint("LEFT", r, "LEFT", nameX, 0)
+  r.name:SetWidth(f.withW - P.withX - nameX - 40)
+  try(r.name.SetWordWrap, r.name, false)
+  r:SetScript("OnClick", function(self)
+    pick(self)
+    C.checkSetCard()
+  end)
+  rows[i] = r
+  return r
+end
+
+-- The card's With this set, laid out down its list: Gear (what you wear now, or the set's pieces); Talents (none on a
+-- client without the calls; one group: a line why; two: None and each group); Look (none on a client without
+-- outfits, or with transmog off; none saved: a line where they're made; else None and each outfit). A label at the
+-- left of each, its choices beside it; more than fits scrolls.
+function C.drawSetCardWith()
+  local f = C.setsSheet.card
+  local P = C.SETS
+  local list, y = f.withList, 0
+  local function place(label, h)
+    label:ClearAllPoints()
+    label:SetPoint("TOPLEFT", list, "TOPLEFT", 4, y - 4)
+    label:Show()
+  end
+  local function row(r)
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", list, "TOPLEFT", P.withX, y)
+    r:Show()
+    y = y - P.withRow
+  end
+  local function note(t, text)
+    t:SetText(text)
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", list, "TOPLEFT", P.withX, y - 3)
+    t:Show()
+    y = y - math.max(P.withRow, num(try(t.GetStringHeight, t), 14) + 7)
+  end
+  -- Gear
+  local set = f.set
+  local n = set and select(5, try(C_EquipmentSet.GetEquipmentSetInfo, set.id))
+  n = tonumber(n)
+  place(f.gearLabel)
+  f.gearText:SetText(not set and "What you wear now" or (n and (n .. (n == 1 and " piece" or " pieces"))) or "Its gear")
+  f.gearText:ClearAllPoints()
+  f.gearText:SetPoint("TOPLEFT", list, "TOPLEFT", P.withX, y - 3)
+  y = y - P.withRow - 4
+  -- Talents
+  for _, r in ipairs(f.talentRows) do r:Hide() end
+  f.talentsNote:Hide()
+  local groups = C.talentGroups()
+  if not C.talentsReady() or groups < 1 then
+    f.talentsLabel:Hide()
+  else
+    place(f.talentsLabel)
+    if groups < 2 then
+      note(f.talentsNote, "One set of talents: dual spec isn't unlocked.")
+    else
+      local active = C.activeTalents()
+      for i = 0, groups do
+        local r = choiceRow(f, f.talentRows, i + 1, false, "Active", function(self) f.talents = self.group end)
+        r.group = i
+        r.name:SetText(i == 0 and "None" or C.talentLabel(i))
+        if i > 0 and i == active then r.now:Show() else r.now:Hide() end
+        row(r)
+      end
+    end
+    y = y - 4
+  end
+  -- Look
+  for _, r in ipairs(f.lookRows) do r:Hide() end
+  f.lookNote:Hide()
+  if not C.looksReady() then
+    f.lookLabel:Hide()
+  else
+    place(f.lookLabel)
+    local outfits = C.outfits()
+    if #outfits == 0 then
+      note(f.lookNote, "None saved yet: save one at a transmogrifier.")
+    else
+      local on = C.activeOutfit()
+      for i = 0, #outfits do
+        local o = outfits[i]
+        local r = choiceRow(f, f.lookRows, i + 1, true, "Worn", function(self) f.look = self.outfit end)
+        r.outfit = o and o.id or 0
+        r.name:SetText(o and o.name or "None")
+        r.icon:SetTexture(o and (o.icon or x.QUESTION_ICON) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+        if o and o.id == on then r.now:Show() else r.now:Hide() end
+        row(r)
+      end
+    end
+  end
+  list.length = -y + 4
+  list:SetHeight(math.max(10, list.length))
+  f.withClip.scrollTo(0)
+end
+
+-- Save waits for a name no other set has, saying why.
+function C.checkSetCard()
+  local f = C.setsSheet.card
+  local name = (str(f.name:GetText()):gsub("^%s+", ""):gsub("%s+$", ""))
+  local other = name ~= "" and try(C_EquipmentSet.GetEquipmentSetID, name)
+  local taken = other ~= nil and other ~= false and not (f.set and other == f.set.id)
+  f.note:SetText(taken and "A set by that name is saved already." or "")
+  f.save:SetEnabled(name ~= "" and not taken)
+  for _, b in ipairs(f.icons) do if b.path ~= nil and b.path == f.icon then b.lit:Show() else b.lit:Hide() end end
+  for _, r in ipairs(f.talentRows) do if r.group == (f.talents or 0) then r.check:Show() else r.check:Hide() end end
+  for _, r in ipairs(f.lookRows) do if r.outfit == (f.look or 0) then r.check:Show() else r.check:Hide() end end
+end
+
+-- Save: the game's set (made or changed), and its talents and look kept beside it when the card offered them.
+function C.saveSetCard()
+  local f = C.setsSheet.card
+  local name = (str(f.name:GetText()):gsub("^%s+", ""):gsub("%s+$", ""))
+  if name == "" or not f.save:IsEnabled() then return end
+  local id
+  if f.set then
+    id = f.set.id
+    try(C_EquipmentSet.ModifyEquipmentSet, id, name, f.icon)
+  else
+    try(C_EquipmentSet.CreateEquipmentSet, name, f.icon)
+    id = try(C_EquipmentSet.GetEquipmentSetID, name)
+  end
+  local g = C.talentGroups() >= 2 and (f.talents or 0) > 0 and f.talents or nil
+  local look = C.looksReady() and (f.look or 0) ~= 0 and f.look or nil
+  if id ~= nil then
+    if C.talentGroups() >= 2 then C.tieTalents(id, name, g) end
+    if C.looksReady() then C.tieLook(id, name, look) end
+  elseif g or look then
+    -- a set just made: tied once the game gives it its id
+    C.pendingTie = { name = name, group = g, look = look }
+  end
+  f:Hide()
+  C.drawSetsSoon()
+end
+
+function C.askDeleteSet()
+  local S = C.setsSheet
+  local set = S.card.set
+  if not set then return end
+  confirmSet("Delete " .. set.name .. "? Its gear stays where it is.", "Delete", function()
+    try(C_EquipmentSet.DeleteEquipmentSet, set.id)
+    C.tieTalents(set.id, nil, nil)
+    C.tieLook(set.id, nil, nil)
+    S.card:Hide()
+    if S.selected == set.id then S.selected = nil end
+    C.drawSetsSoon()
+  end)
+end
+
+-- The sets over the hero: one small icon (the worn set's own; the game's sets picture when none is worn) by the
+-- hero's top left, opening the sets as a radial round the hero (C.radial, the animation picker's part): each its icon
+-- and name, the worn one marked; a click puts it on as Equip does.
+function C.makeSetsButton()
+  local rim = C.box and C.box.rim
+  if not rim then return end
+  local b = ui.iconButton(rim, SIDEBAR, 26, function()
+    local w = C.wornSet()
+    return "Equipment sets" .. (w and (": " .. w.name) or "")
+  end, "Click: put on another set. Kept as the game's own sets.", function() C.toggleRadial(C.setsRadial) x.hideTooltip() end)
+  if not b then return end
+  b:SetPoint("TOPLEFT", rim, "TOPLEFT", 10, -10)
+  local f = C.tex(b, "OVERLAY", 0, "Interface\\Buttons\\UI-Quickslot2")
+  f:SetPoint("CENTER", b, "CENTER", 0, -1)
+  f:SetSize(46, 46)
+  C.setsButton = b
+  C.setsRadial = C.radial(C.box, {
+    from = b,
+    choices = function() return C.equipmentSets() end,
+    current = function() local w = C.wornSet() return w and w.id end,
+    pick = function(set) C.equipSet(set.id) end })
+end
+
+function C.drawSetsButton()
+  local b = C.setsButton
+  if not b then return end
+  if not C.setsReady() or #C.equipmentSets() == 0 then
+    b:Hide()
+    if C.setsRadial and C.setsRadial:IsShown() then C.setsRadial:Hide() end
+    return
+  end
+  local w = C.wornSet()
+  if w and w.icon then
+    b.icon:SetTexture(w.icon)
+    try(b.icon.SetTexCoord, b.icon, 0, 1, 0, 1)
+    if b.hl then b.hl:SetTexture(w.icon) end
+  else
+    b.icon:SetTexture(SIDEBAR)
+    try(b.icon.SetTexCoord, b.icon, 0.015625, 0.53125, 0.46875, 0.60546875)
+  end
+  b:Show()
+end
+
+C.sheetMakers[#C.sheetMakers + 1] = function(s)
+  C.makeSetsSheet(s)
+  C.makeSetsButton()
+end
+C.sheetDraw.sets = function() C.drawSets() end
+
+-- (A bar is CharTabs.lua's C.statusBar, one part for every bar on the page: the pet's experience, a reputation's
+-- standing, a skill's rank, a best stat's target.)
+
+-- A sheet's title and what's under it, at the column's title row (as Best stats).
+local function sheetTitle(S, s, text)
+  local t = C.text(S, "heading", 18, C.INK.gold)
+  t:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad, -10 + C.STATS.top)
+  t:SetWidth(s.w - 2 * C.STATS.pad)
+  try(t.SetWordWrap, t, false)
+  t:SetText(text or "")
+  return t
+end
+
+-- ----------------------------------------------------------------- the titles --
+-- The game's titles pane: the ones you've earned (No title first, the rest by name), the one worn checked; a click
+-- wears it (SetCurrentTitle; -1 for none). Your name as others see it (UnitPVPName) at the top.
+C.TITLES = { row = 24, listTop = -58 }
+function C.makeTitlesSheet(s)
+  local T = C.sheets.titles
+  C.titlesSheet = T
+  T.w, T.rows = s.w, {}
+  T.title = sheetTitle(T, s, "Titles")
+  T.now = C.text(T, "body", 13, C.INK.text)
+  T.now:SetPoint("TOPLEFT", T.title, "BOTTOMLEFT", 0, -3)
+  T.now:SetWidth(s.w - 2 * C.STATS.pad)
+  try(T.now.SetWordWrap, T.now, false)
+  local clip = x.newFrame("Frame", nil, T)
+  clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, C.STATS.top + C.TITLES.listTop)
+  clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, C.INNER)
+  clip.view = s.h + C.STATS.top + C.TITLES.listTop - C.INNER
+  T.list = x.newFrame("Frame", nil, clip)
+  T.list:SetSize(s.w, 10)
+  C.scrolls(clip, T.list)
+  T.clip = clip
+  T.empty = C.text(T.list, "body", 12, C.INK.quiet)
+  T.empty:SetWidth(s.w - 2 * C.STATS.pad - 8)
+  T.empty:SetJustifyH("CENTER")
+  T.empty:SetText("No titles yet. The titles you earn show here, to wear the one you like.")
+end
+
+function C.knownTitles()
+  local list = {}
+  for i = 1, num(try(GetNumTitles), 0) do
+    if try(IsTitleKnown, i) then
+      local name, isTitle = try(GetTitleName, i)
+      if type(name) == "string" and isTitle then
+        list[#list + 1] = { id = i, name = (name:gsub("^%s+", ""):gsub("%s+$", "")) }
+      end
+    end
+  end
+  table.sort(list, function(a, b) return a.name < b.name end)
+  return list
+end
+
+function C.drawTitles()
+  local T = C.titlesSheet
+  if not T then return end
+  local P = C.TITLES
+  T.now:SetText(str(try(UnitPVPName, "player")) ~= "" and try(UnitPVPName, "player") or x.readName())
+  local list = C.knownTitles()
+  local cur = num(try(GetCurrentTitle), -1)
+  local rows = {}
+  if #list > 0 then
+    rows[1] = { id = -1, name = "No title" }
+    for _, t in ipairs(list) do rows[#rows + 1] = t end
+  end
+  local worn = -1
+  for _, t in ipairs(list) do if t.id == cur then worn = cur end end
+  local y = -2
+  for i, t in ipairs(rows) do
+    local r = T.rows[i]
+    if not r then
+      r = x.newFrame("Button", nil, T.list)
+      r:SetSize(T.w - 2 * C.SETS.pad, P.row)
+      local hl = C.tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+      hl:SetAllPoints(r)
+      hl:SetVertexColor(1, 0.9, 0.7, 0.06)
+      r.lit = C.tex(r, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+      r.lit:SetAllPoints(r)
+      r.lit:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.12)
+      r.check = C.tex(r, "OVERLAY", 0, "Interface\\Buttons\\UI-CheckBox-Check")
+      r.check:SetSize(18, 18)
+      r.check:SetPoint("LEFT", r, "LEFT", 4, 0)
+      r.name = C.text(r, "body", 13, C.INK.text)
+      r.name:SetPoint("LEFT", r, "LEFT", 26, 0)
+      r.name:SetWidth(T.w - 2 * C.SETS.pad - 32)
+      try(r.name.SetWordWrap, r.name, false)
+      r:SetScript("OnClick", function(self)
+        if not self.titleId then return end
+        try(SetCurrentTitle, self.titleId)
+        if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOff", 857) end
+        C.hooked(C.drawTitles)
+      end)
+      T.rows[i] = r
+    end
+    r.titleId = t.id
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", T.list, "TOPLEFT", C.SETS.pad, y)
+    r.name:SetText(t.name)
+    local on = t.id == worn
+    local c = on and C.INK.gold or (t.id == -1 and C.INK.quiet or C.INK.text)
+    r.name:SetTextColor(c[1], c[2], c[3])
+    if on then r.check:Show() r.lit:Show() else r.check:Hide() r.lit:Hide() end
+    r:Show()
+    y = y - P.row
+  end
+  for i = #rows + 1, #T.rows do T.rows[i]:Hide() T.rows[i].titleId = nil end
+  if #rows == 0 then
+    T.empty:ClearAllPoints()
+    T.empty:SetPoint("TOP", T.list, "TOPLEFT", T.w / 2, y - 8)
+    T.empty:Show()
+    y = y - 8 - num(try(T.empty.GetStringHeight, T.empty), 30)
+  else T.empty:Hide() end
+  T.list.length = -y + 4
+  T.clip.scrollTo(T.clip.offset)
+end
+C.sheetDraw.titles = function() C.drawTitles() end
+
+-- -------------------------------------------------------------------- the pet --
+-- The game's pet sheet: its name, level and family; its experience on a bar; loyalty and happiness (the game's words,
+-- in its colours); its stats.
+local HAPPY = { { "Unhappy", C.INK.amber }, { "Content", { 1, 0.86, 0.3 } }, { "Happy", C.INK.green } }
+C.PET_STATS = { { "Strength", 1 }, { "Agility", 2 }, { "Stamina", 3 }, { "Intellect", 4 }, { "Spirit", 5 },
+  { "Health" }, { "Armor" }, { "Attack Power" }, { "Damage" } }
+function C.makePetSheet(s)
+  local P = C.sheets.pet
+  C.petSheet = P
+  P.name = sheetTitle(P, s, "")
+  P.sub = C.text(P, "body", 12, C.INK.quiet)
+  P.sub:SetPoint("TOPLEFT", P.name, "BOTTOMLEFT", 0, -3)
+  local pad = C.STATS.pad
+  P.xpLabel = C.text(P, "body", 11, C.INK.quiet)
+  P.xpLabel:SetPoint("TOPLEFT", s, "TOPLEFT", pad, C.STATS.top - 52)
+  P.xpLabel:SetText("Experience")
+  P.xp = C.statusBar(P, s.w - 2 * pad, C.LIST.barH, C.LIST.barText)
+  P.xp:SetPoint("TOPLEFT", s, "TOPLEFT", pad, C.STATS.top - 68)
+  P.loyalty = C.text(P, "body", 12, C.INK.text)
+  P.loyalty:SetPoint("TOPLEFT", s, "TOPLEFT", pad, C.STATS.top - 94)
+  P.happy = C.text(P, "body", 12, C.INK.green)
+  P.happy:SetPoint("TOPRIGHT", s, "TOPRIGHT", -pad, C.STATS.top - 94)
+  P.happy:SetJustifyH("RIGHT")
+  P.rows = {}
+  for i, st in ipairs(C.PET_STATS) do
+    local y = C.STATS.top - 124 - (i - 1) * 20
+    local r = {}
+    r.name = C.text(P, "body", 13, C.INK.text)
+    r.name:SetPoint("TOPLEFT", s, "TOPLEFT", pad + 4, y)
+    r.value = C.text(P, "body", 13, C.INK.gold)
+    r.value:SetPoint("TOPRIGHT", s, "TOPRIGHT", -pad - 4, y)
+    r.value:SetJustifyH("RIGHT")
+    r.name:SetText(st[1])
+    P.rows[i] = r
+  end
+end
+
+function C.drawPet()
+  local P = C.petSheet
+  if not P then return end
+  local name = try(UnitName, "pet")
+  P.name:SetText(str(name))
+  local family = str(try(UnitCreatureFamily, "pet"))
+  local level = try(UnitLevel, "pet")
+  P.sub:SetText("Level " .. tostring(level or "?") .. (family ~= "" and (" " .. family) or ""))
+  local cur, max = try(GetPetExperience)
+  cur, max = num(cur, 0), num(max, 0)
+  if max > 0 then
+    P.xp:set(cur / max, { 0.58, 0.0, 0.55 }, cur .. " / " .. max)
+    P.xp:Show() P.xpLabel:Show()
+  else P.xp:Hide() P.xpLabel:Hide() end
+  local loyalty = try(GetPetLoyalty) or (type(C_PetInfo) == "table" and try(C_PetInfo.GetPetLoyalty))
+  P.loyalty:SetText(str(loyalty))
+  local h = HAPPY[num((try(GetPetHappiness)), 0)]
+  if h then
+    P.happy:SetText(h[1])
+    P.happy:SetTextColor(h[2][1], h[2][2], h[2][3])
+    P.happy:Show()
+  else P.happy:Hide() end
+  -- a value the game hides in a fight is left blank, never counted with
+  local function whole(v)
+    if C.secret(v) then return "" end
+    v = tonumber(v)
+    return v and tostring(floor(v + 0.5)) or ""
+  end
+  for i, st in ipairs(C.PET_STATS) do
+    local v
+    if st[2] then local _, eff = try(UnitStat, "pet", st[2]) v = whole(eff)
+    elseif st[1] == "Health" then v = whole((try(UnitHealthMax, "pet")))
+    elseif st[1] == "Armor" then local _, eff = try(UnitArmor, "pet") v = whole(eff)
+    elseif st[1] == "Attack Power" then
+      local base, pos, neg = try(UnitAttackPower, "pet")
+      v = whole(num(base, 0) + num(pos, 0) + num(neg, 0))
+    elseif st[1] == "Damage" then
+      local lo, hi = try(UnitDamage, "pet")
+      v = (tonumber(lo) and tonumber(hi)) and (whole(lo) .. " - " .. whole(hi)) or ""
+    end
+    P.rows[i].value:SetText(v or "")
+  end
+end
+C.sheetDraw.pet = function() C.drawPet() end
+
+C.sheetMakers[#C.sheetMakers + 1] = function(s)
+  C.makeTitlesSheet(s)
+  C.makePetSheet(s)
+end
+
+-- ------------------------------------------------------------------ the sheets --
+
+table.insert(C.hooks.make, function(f, page)
+  local s = C.statsView
+  C.sheets = { stats = s.sheet }
+  for _, key in ipairs({ "sets", "titles", "pet" }) do
+    local sh = x.newFrame("Frame", nil, s)
+    sh:SetAllPoints(s)
+    sh:Hide()
+    C.sheets[key] = sh
+  end
+  C.columnTabs = {}
+  for _, c in ipairs(C.COLUMNS) do
+    local b = C.columnTab(s, c)
+    if b then C.columnTabs[#C.columnTabs + 1] = { key = c.key, button = b } end
+  end
+  C.makeModeButtons(s)
+  C.makeAllStats(s)
+  for _, fn in ipairs(C.sheetMakers or {}) do C.hooked(fn, s) end
+end)
+
+table.insert(C.hooks.refresh, function()
+  C.applyColumn()
+  C.drawSetsButton()
+end)
+
+-- what changes the column: a pet coming or going; the sets changed (here or in the game's window), one put on; a
+-- fight's end puts on the set that waited for it
+C.sheetWatch = x.newFrame("Frame", nil, UIParent)
+if C.sheetWatch then
+  for _, ev in ipairs({ "UNIT_PET", "PET_UI_UPDATE", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
+    "PLAYER_REGEN_ENABLED", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE",
+    "ACTIVE_TALENT_GROUP_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRANSMOG_OUTFITS_CHANGED" }) do
+    pcall(C.sheetWatch.RegisterEvent, C.sheetWatch, ev)
+  end
+  C.sheetWatch:SetScript("OnEvent", function(_, ev, a, b)
+    if ev == "PLAYER_REGEN_ENABLED" then
+      -- the talents a set asked for in the fight, then the set that waited (its talents on their way already)
+      local g = C.pendingTalents
+      C.pendingTalents = nil
+      if g and g ~= C.activeTalents() then C.switchTalents(g) end
+      C.wearPendingLook()
+      local id = C.pendingSet
+      if id then C.equipSet(id) end
+      return
+    end
+    if ev == "ACTIVE_TALENT_GROUP_CHANGED" then
+      C.switching = nil
+      C.drawSetsSoon()
+      return
+    end
+    if ev == "EQUIPMENT_SETS_CHANGED" and C.pendingTie then
+      -- a set just made: its talents and look beside it, once the game has given it an id
+      local t = C.pendingTie
+      local id = try(C_EquipmentSet.GetEquipmentSetID, t.name)
+      if id ~= nil then
+        C.pendingTie = nil
+        if t.group then C.tieTalents(id, t.name, t.group) end
+        if t.look then C.tieLook(id, t.name, t.look) end
+      end
+    end
+    if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" or ev == "TRANSMOG_OUTFITS_CHANGED" then C.drawSetsSoon() return end
+    if ev == "EQUIPMENT_SWAP_FINISHED" and a then C.lastSet = tonumber(b) or C.lastSet end
+    if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() return end
+    C.refreshSoon()
+  end)
+end

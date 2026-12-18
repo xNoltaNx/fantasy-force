@@ -241,6 +241,12 @@ function P.snapshot()
       for i, text in ipairs(f._lines) do
         local c = f._colors and f._colors[i] or { 1, 0.82, 0, false }
         lines[i] = { text = text, r = c[1], g = c[2], b = c[3], wrap = c[4] }
+        -- a line with text at both sides (AddDoubleLine): its sides apart, the right one's colour
+        local d = f._doubles and f._doubles[i]
+        if d then
+          lines[i].left, lines[i].right = d.left, d.right
+          lines[i].rr, lines[i].rg, lines[i].rb = d.rightColor[1], d.rightColor[2], d.rightColor[3]
+        end
       end
       tooltip = { title = f._text or "", color = color(f._textColor), lines = lines, anchor = f._anchor or "ANCHOR_RIGHT",
         owner = ol and { ol, H - (ob + oh), ow, oh } or nil }
@@ -270,6 +276,24 @@ function P.snapshot()
         if f._disabled then n.dis = true end
         if f._hitInsets then n.hit = f._hitInsets end
         if f._backdrop then n.bd = f._backdrop.edgeFile or f._backdrop.bgFile or "plain" end
+        -- a backdrop's edge size, fill inset and fill colour, for a still's drawing of it
+        if f._backdrop then
+          n.bde, n.bdc = f._backdrop.edgeSize, color(f._backdropColor)
+          n.bdi = type(f._backdrop.insets) == "table" and f._backdrop.insets.left or nil
+          if f._backdropBorder then n.bdb = color(f._backdropBorder) end
+        end
+        -- a 3D model (only the game draws it): whose, its pose, turn and light, for a stand-in
+        if f._modelUnit then
+          local l, amb, key = f._light or {}, nil, nil
+          if type(l[1]) == "table" then -- SetLight's table form
+            local c, d = l[1].ambientColor, l[1].diffuseColor
+            amb, key = c and { c.r, c.g, c.b }, d and { d.r, d.g, d.b }
+          elseif l[6] then -- its older list form: ..., ambient r g b, diffuse intensity, r g b
+            amb, key = { l[6], l[7], l[8] }, { l[10], l[11], l[12] }
+          end
+          n.mdl = { unit = f._modelUnit, anim = f._anim, facing = f._facing, amb = amb, key = key, fog = f._fog,
+            zoom = f._camScale }
+        end
         if f._kind == "EditBox" then
           n.txt = f._text or ""
           n.font = f._font
@@ -307,10 +331,14 @@ function P.snapshot()
               rn.jh = r._justifyH
               rn.jv = r._justifyV
               rn.sp = r._spacing
+              -- a font the addon ships (CreateFont + SetFont): its file and size
+              local fo = client.env[r._font or ""]
+              if type(fo) == "table" and rawget(fo, "_fontFile") then rn.ff, rn.fz = fo._fontFile, fo._fontSize or 12 end
               if r._wrap == false then rn.nw = true end
               if r._w then rn.fw = true end
               -- its letters writing in (SetAlphaGradient): whole before start, fading over the next len
               if r._gradient then rn.ag = { r._gradient.start, r._gradient.len } end
+              if (r._maxLines or 0) > 0 then rn.ml = r._maxLines end
             else
               if type(r._texture) == "string" or type(r._texture) == "number" then rn.tex = r._texture end
               rn.col = color(r._colorTex)
@@ -320,6 +348,8 @@ function P.snapshot()
               if r._desaturation then rn.ds = r._desaturation > 0 and r._desaturation or nil
               elseif r._desaturated then rn.ds = true end
               if r._blend then rn.bl = r._blend end
+              if r._rotation and r._rotation ~= 0 then rn.rot = r._rotation end
+              if r._mask then rn.mk = r._mask end
             end
             nodes[#nodes + 1] = rn
           end
