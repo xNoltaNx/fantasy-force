@@ -2634,6 +2634,118 @@ do
   check(W.lit() == "offhand", "the game's own answer: " .. W.lit())
 end
 
+-- ------------------------------------------------------------- using items --
+-- The Director, 18 Dec (build 16): "I can't activate trinkets and necks and stuff ... from the new character ui". A
+-- right-click on a slot whose item has a Use effect uses it, as the game's own character window does: the game's
+-- protected UseInventoryItem, reached only through a secure button of ours over the slot's icon (the click is the
+-- game's, so it may). Out of a fight, and in one when the page was open as it began; a page opened mid-fight says why
+-- not in one short line. An item without a Use effect still comes off on a right-click.
+local USE_ITEMS = {
+  [18820] = { name = "Talisman of Ephemeral Power", quality = 4, ilvl = 66, equip = "INVTYPE_TRINKET",
+    use = "Ephemeral Power", useId = 23271, cooldown = 90 },
+  [11832] = { name = "Burst of Knowledge", quality = 3, ilvl = 54, equip = "INVTYPE_TRINKET",
+    use = "Burst of Knowledge", useId = 15283, cooldown = 300 },
+  [10726] = { name = "Gnomish Mind Control Cap", quality = 3, ilvl = 47, equip = "INVTYPE_HEAD",
+    use = "Gnomish Mind Control Cap", useId = 13180, cooldown = 1800 },
+}
+for id, it in pairs(BAG_ITEMS) do USE_ITEMS[id] = USE_ITEMS[id] or it end
+local function user(name, gear, bag, extra)
+  local o = { items = USE_ITEMS }
+  for k, v in pairs(extra or {}) do o[k] = v end
+  local S = swapper(name, "MAGE", gear, bag or { false, false, false }, o)
+  local P = S.P
+  -- what the game gives a click on a slot's icon to: the frame on top at its middle
+  S.atIcon = function(key)
+    local l, b, w, h = FakeGame.rect(P, S.slot(key).icon)
+    return FakeGame.mouseAt(P, l + w / 2, b + h / 2)
+  end
+  -- the player's right-click on a slot's icon, as the game routes it
+  S.rightClick = function(key) local f = S.atIcon(key) FakeGame.click(P, f, "RightButton") return f end
+  S.used = function() return table.concat(P.used, " ") end
+  return S
+end
+do
+  -- out of a fight: the trinket is used and stays on
+  local S = user("Thalindra Sunweave", { [13] = { 18820 }, [2] = { 17109, 7501 }, [9] = { 16683 } })
+  local P = S.P
+  local f = S.rightClick("trinket1")
+  run(1)
+  check(S.used() == "13", "right-click on the trinket: the game uses it: " .. S.used())
+  check(S.worn(13) == 18820 and not S.held(), "and it stays on")
+  check(f and f ~= S.slot("trinket1") and f:GetName() == "FantasyForceCharUse13", "through a secure button of ours")
+  check(#P.forbidden == 0 and #P.blocked == 0 and #P.errors == 0, "nothing forbidden, blocked or refused: "
+    .. table.concat(P.forbidden, "; ") .. table.concat(P.blocked, "; ") .. table.concat(P.errors, "; "))
+  -- no Use effect: a right-click takes it off into the bags, as before
+  check(S.atIcon("neck") == S.slot("neck"), "nothing of ours over the necklace's icon")
+  S.rightClick("neck")
+  run(1)
+  check(S.worn(2) == nil and P.opts.bags[0][1] and P.opts.bags[0][1].id == 17109, "the necklace comes off into the bag")
+  check(S.used() == "13", "and nothing is used")
+  -- the left button on the trinket's icon is the slot's, as ever: a drag lifts it, a click with an item held puts that on
+  local o = S.atIcon("trinket1")
+  o._scripts.OnDragStart(o)
+  check(S.held() == 18820, "a drag from its icon lifts the trinket")
+  o._scripts.OnReceiveDrag(o)
+  run(1)
+  check(S.worn(13) == 18820 and not S.held(), "dropped back on it: on again")
+  P.opts.bags[0][2] = { id = 11832, count = 1 }
+  S.hold(2)
+  FakeGame.click(P, S.atIcon("trinket1"), "LeftButton")
+  run(1)
+  check(S.worn(13) == 11832 and P.opts.bags[0][2].id == 18820, "another trinket clicked onto its icon goes on")
+  check(S.atIcon("trinket1"):GetName() == "FantasyForceCharUse13", "it has a Use effect too: the button stays")
+end
+do
+  -- in a fight, the page open as it began: still used (the fight's start comes before the game's lockdown)
+  local S = user("Brannoc Emberfall", { [13] = { 18820 }, [14] = { 11832 }, [1] = { 10726 } })
+  local P = S.P
+  P.fire("PLAYER_REGEN_DISABLED")
+  P.combat = true
+  P.fire("UNIT_AURA", "player")
+  run(1)
+  for _ = 1, 5 do FakeGame.update(P, 0.25) end
+  S.rightClick("trinket1")
+  S.rightClick("head")
+  run(1)
+  check(S.used() == "13 1", "the trinket and the helm used in the fight: " .. S.used())
+  -- the page closed and opened again in the fight, where it was: still
+  P.slash("char")
+  run(1)
+  P.slash("char")
+  run(1)
+  for _ = 1, 5 do FakeGame.update(P, 0.25) end
+  S.rightClick("trinket2")
+  check(S.used() == "13 1 14", "the other trinket too: " .. S.used())
+  check(#P.blocked == 0 and #P.forbidden == 0, "nothing secure touched in the fight: " .. table.concat(P.blocked, "; "))
+  P.combat = false
+  P.fire("PLAYER_REGEN_ENABLED")
+  run(1)
+end
+do
+  -- closed out of a fight: nothing of ours stays where it was
+  local S = user("Mirela Dawnspire", { [13] = { 18820 } })
+  local P = S.P
+  local l, b, w, h = FakeGame.rect(P, S.slot("trinket1").icon)
+  P.slash("char")
+  check(FakeGame.mouseAt(P, l + w / 2, b + h / 2) == nil, "the page closed: nothing of ours where the trinket was")
+  -- opened mid-fight: a right-click says why not in one short line, and nothing changes
+  P.fire("PLAYER_REGEN_DISABLED")
+  P.combat = true
+  P.slash("char")
+  run(1)
+  for _ = 1, 5 do FakeGame.update(P, 0.25) end
+  S.rightClick("trinket1")
+  check(S.used() == "" and S.worn(13) == 18820, "nothing used, the trinket still on")
+  check(S.note() == "Open the page before a fight to use it.", "one short line why not: " .. tostring(S.note()))
+  check(#P.blocked == 0 and #P.forbidden == 0, "nothing secure touched: " .. table.concat(P.blocked, "; "))
+  -- the fight over: right-click uses it again
+  P.combat = false
+  P.fire("PLAYER_REGEN_ENABLED")
+  run(1)
+  S.rightClick("trinket1")
+  check(S.used() == "13", "after the fight it's used: " .. S.used())
+end
+
 -- ------------------------------------------------------- the swap drop-down --
 -- The Director, 17 Dec: "let's add an item swap drop down on the character page that shows only items of that type to
 -- quickly swap items". Each slot has the game's own flyout tab (its equipment flyout's art) inside its plate's outer

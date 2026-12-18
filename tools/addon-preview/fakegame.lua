@@ -24,6 +24,7 @@
 -- hiding or showing UIParent or adding to UISpecialFrames is recorded (client.taint, FakeGame.tainted); the game
 -- then blocks its own chat box (typeInChat fires ADDON_ACTION_BLOCKED naming the addon and sends nothing), as the
 -- real one did.
+-- items may also say use, useId and cooldown (a Use effect: GetItemSpell, UseInventoryItem, below);
 -- items may also say classID, subclassID, type and sub (GetItemInfoInstant); tradeskill recipes may say
 -- reagents = { { id, count } }.
 -- Frames keep their state in underscore fields (_text, _shown, _checked, _scripts, _lines, _points ...), which
@@ -459,6 +460,12 @@ function FakeGame.newClient(o)
   function Frame.UnlockHighlight(f) f._lockHighlight = false end
   function Frame.SetHitRectInsets(f, l, r, t, b) f._hitInsets = { l or 0, r or 0, t or 0, b or 0 } end
   function Frame.GetHighlightTexture(f) return f._highlightTex end
+  -- a cooldown swipe (CooldownFrameTemplate): the one it shows, or none
+  function Frame.SetCooldown(f, start, duration)
+    if (tonumber(start) or 0) > 0 and (tonumber(duration) or 0) > 0 then f._cooldown = { start, duration }
+    else f._cooldown = nil end
+  end
+  function Frame.Clear(f) f._cooldown = nil end
 
   -- edit boxes
   function Frame.SetAutoFocus(f, on) f._autoFocus = on and true or false end
@@ -723,6 +730,11 @@ function FakeGame.newClient(o)
     f.Instructions._isInstructions = true
   end
   function TEMPLATES.BackdropTemplate() end
+  -- a secure action button: a click runs its action (FakeGame.secureClick) from its type and macrotext or spell
+  -- attributes; addon code can't show, hide, move, size or set attributes on one in combat (below)
+  function TEMPLATES.SecureActionButtonTemplate(f) rawset(f, "_secure", true) end
+  -- the game's cooldown swipe (a Cooldown frame): what it shows is kept in _cooldown = { start, duration }
+  function TEMPLATES.CooldownFrameTemplate() end
   -- Forever's side tab (its character window's six, down its right edge): a frame, not a button, its icon over the
   -- tab art (common-sidetab), the picked one lit (SelectedTexture); a press runs the handler given it on the mouse
   -- coming up (SidePanelTabButtonMixin), and its tooltip is tooltipText.
@@ -816,6 +828,25 @@ function FakeGame.newClient(o)
   env.C_Timer = { After = function(sec, fn) o.after(sec, fn) end, NewTicker = o.ticker }
   env.unpack = env.unpack or table.unpack
   for _, f in ipairs(FONTS) do env[f] = { _font = f } end
+
+  -- a secure frame (SecureActionButtonTemplate) can't be shown, hidden, moved, sized or given attributes by addon code
+  -- in combat: the game blocks the call (client.blocked) and fires ADDON_ACTION_BLOCKED
+  client.blocked = {}
+  for _, m in ipairs({ "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetAllPoints", "SetSize", "SetWidth",
+    "SetHeight", "SetAttribute", "EnableMouse", "SetFrameLevel", "SetFrameStrata", "RegisterForClicks" }) do
+    local plain = Frame[m]
+    if plain then
+      Frame["_plain_" .. m] = plain -- the game's own code (a restricted snippet's handle) calls it as it is
+      Frame[m] = function(f, ...)
+        if rawget(f, "_secure") and client.combat and fromAddon(2) then
+          client.blocked[#client.blocked + 1] = m .. " on " .. tostring(rawget(f, "_name") or "a secure button")
+          if client.fire then client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", m .. "()") end
+          return
+        end
+        return plain(f, ...)
+      end
+    end
+  end
 
   env.CreateFrame = function(kind, fname, parent, template)
     local f = mock(kind, fname, parent)
@@ -1094,6 +1125,49 @@ function FakeGame.newClient(o)
   env.GetInventoryItemQuality = function(unit, slot)
     local e = unit == "player" and worn(slot)
     return e and (item(e[1]).quality or 1) or nil
+  end
+  -- Using what's worn. An item with a Use effect says use = "Spell" (useId, cooldown in seconds: 120 unless said);
+  -- the game's GetItemSpell names it, by id, name or link. UseInventoryItem is protected: only the game's own secure
+  -- code may call it (a secure button's click), and from addon code it's forbidden (client.forbidden,
+  -- ADDON_ACTION_FORBIDDEN). Used, the item's spell goes (client.used keeps each slot used) and its cooldown starts
+  -- (GetInventoryItemCooldown, BAG_UPDATE_COOLDOWN); one still cooling down is refused, as the game does.
+  client.used, client.forbidden, client.itemCooldowns = {}, {}, {}
+  local function itemOf(v)
+    if type(v) == "string" then v = v:match("item:(%d+)") or v end
+    local id = tonumber(v)
+    if not id and type(v) == "string" then
+      for k, it in pairs(o.items or {}) do if type(it) == "table" and it.name == v then id = k end end
+    end
+    return item(id)
+  end
+  env.C_Item.GetItemSpell = function(v)
+    local it = itemOf(v)
+    if it and it.use then return it.use, it.useId or 0 end
+  end
+  env.GetItemSpell = env.C_Item.GetItemSpell
+  env.GetInventoryItemCooldown = function(unit, slot)
+    local cd = unit == "player" and client.itemCooldowns[tonumber(slot) or 0]
+    if cd and cd.start + cd.duration > env.GetTime() then return cd.start, cd.duration, 1 end
+    return 0, 0, 1
+  end
+  env.UseInventoryItem = function(slot)
+    if fromAddon(2) then
+      client.forbidden[#client.forbidden + 1] = "UseInventoryItem"
+      client.fire("ADDON_ACTION_FORBIDDEN", "FantasyForce", "UseInventoryItem()")
+      return
+    end
+    slot = tonumber(slot) or 0
+    local e = worn(slot)
+    local it = e and item(e[1])
+    if not (it and it.use) then return end
+    if select(2, env.GetInventoryItemCooldown("player", slot)) > 0 then
+      client.errors[#client.errors + 1] = "Item is not ready yet."
+      client.fire("UI_ERROR_MESSAGE", 0, "Item is not ready yet.")
+      return
+    end
+    client.used[#client.used + 1] = slot
+    client.itemCooldowns[slot] = { start = env.GetTime(), duration = it.cooldown or 120 }
+    client.fire("BAG_UPDATE_COOLDOWN")
   end
   -- Durability (opts.durability = { [slot] = { current, max } }, read each call; a test changes it, then fires
   -- UPDATE_INVENTORY_DURABILITY): the worn item's, nothing for a slot without one. Each read is counted
@@ -2345,12 +2419,82 @@ end
 
 -- ----------------------------------------------------------------- input --
 
--- A click as the game does it: a check button flips first, then OnClick runs.
-function FakeGame.click(client, f, button)
+-- A click as the game does it, a hardware event (client.hardware): a check button flips first, then PreClick, the
+-- click itself (a secure button's action, else OnClick), then PostClick. down: the press half of a click (a key going
+-- down on a button registered for it); byKey: from a key binding (CLICK name:button), not the mouse.
+function FakeGame.click(client, f, button, down, byKey)
   if f._disabled then return end
-  if f._kind == "CheckButton" then f._checked = not f._checked end
-  local s = f._scripts.OnClick
-  if s then s(f, button or "LeftButton", false) end
+  button = button or "LeftButton"
+  down = down and true or false
+  client.hardware = (client.hardware or 0) + 1
+  local ok, err = pcall(function()
+    if f._kind == "CheckButton" and not down then f._checked = not f._checked end
+    if f._scripts.PreClick then f._scripts.PreClick(f, button, down) end
+    if rawget(f, "_secure") then
+      FakeGame.secureClick(client, f, button, down, byKey)
+    elseif f._scripts.OnClick then
+      f._scripts.OnClick(f, button, down)
+    end
+    if f._scripts.PostClick then f._scripts.PostClick(f, button, down) end
+  end)
+  client.hardware = client.hardware - 1
+  if not ok then error(err, 0) end
+end
+
+-- A secure button's attribute for a click, as SecureButton_GetModifiedAttribute reads it: alt-/ctrl-/shift- held,
+-- then any (*), then plain; the mouse button's number (1 left, 2 right) after it, then none. A button of the addon's
+-- own naming (a snippet's) reads "-name": "*type-ffset".
+local function modAttr(client, f, name, button)
+  local n = button == "RightButton" and "2" or (button == "MiddleButton" and "3"
+    or ((button == nil or button == "LeftButton") and "1" or ("-" .. tostring(button))))
+  local mods = (client.alt and "alt-" or "") .. (client.ctrl and "ctrl-" or "") .. (client.shift and "shift-" or "")
+  for _, k in ipairs({ mods .. name .. n, "*" .. name .. n, name .. n, mods .. name, "*" .. name, name }) do
+    local v = f._attrs and f._attrs[k]
+    if v ~= nil then return v end
+  end
+end
+
+-- Which half of a click a secure button acts on, as Classic Era's SecureActionButton_OnClick decides: a mouse click
+-- on its release; a key on its press, or on its release when the button's useOnKeyDown attribute is false (unset:
+-- the ActionButtonUseKeyDown setting, on by default). The other half does nothing secure.
+function FakeGame.actsOn(client, f, byKey)
+  if not byKey then return "up" end
+  local use = f._attrs and f._attrs.useOnKeyDown
+  if use == nil then use = (client.cvars or {}).ActionButtonUseKeyDown ~= "0" end
+  return use and "down" or "up"
+end
+
+function FakeGame.secureClick(client, f, button, down, byKey)
+  if (down and "down" or "up") ~= FakeGame.actsOn(client, f, byKey) then return end
+  local t = modAttr(client, f, "type", button)
+  if t == "macro" then
+    FakeGame.runMacroText(client, modAttr(client, f, "macrotext", button) or "")
+  elseif t == "spell" then
+    FakeGame.cast(client, modAttr(client, f, "spell", button), modAttr(client, f, "unit", button))
+  end
+end
+
+-- A cast: recorded in client.casts { spell, unit } when the character knows the spell; false when not.
+function FakeGame.cast(client, spell, unit)
+  if not client.env.GetSpellInfo(spell) then return false end
+  client.casts = client.casts or {}
+  client.casts[#client.casts + 1] = { spell = spell, unit = unit }
+  return true
+end
+
+-- A macro's text, line by line, as the game runs it: /use with an inventory slot's number uses what's worn there
+-- (UseInventoryItem, from the game's own code), /cast and any other /use casts, and any other slash command runs.
+function FakeGame.runMacroText(client, text)
+  for line in (tostring(text) .. "\n"):gmatch("(.-)\r?\n") do
+    local verb, rest = line:match("^%s*(/%a+)%s*(.-)%s*$")
+    if verb == "/use" and rest:match("^%d+$") then
+      client.env.UseInventoryItem(tonumber(rest))
+    elseif verb == "/cast" or verb == "/use" then
+      FakeGame.cast(client, rest, nil)
+    elseif verb then
+      FakeGame.runSlash(client, line, client.chatBox)
+    end
+  end
 end
 
 -- The frame the game gives the mouse to at a point (UI units from the screen's bottom left), for a click or a
