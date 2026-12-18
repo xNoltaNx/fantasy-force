@@ -328,7 +328,7 @@ end
 -- lines on the right, and a form under them for one line: Say or Emote, an animation, the text; Save, Delete, New line.
 -- Every change is saved at once (RpLines' edits) and the wheel follows.
 
-rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 510, 20, 13, 13
+rp.ED_W, rp.ED_H, rp.ED_ROW, rp.ED_SITS, rp.ED_LINES = 640, 536, 20, 13, 14
 rp.DELETE_ICON = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 local function edRow(parent, width, onClick)
@@ -417,17 +417,23 @@ function rp.makeEditor()
       rp.changed()
     end)
   end, "Back to the lines the addon came with.")
-  p.voiceButton = ui.button(f, 8, -88 - listH, 156, "Voice", function() rp.openWizard() end,
+  -- which of your class's spells the pie and the wheel hold: the same panel as the FF window's Options, beside this
+  -- (RpWheelSpells.lua)
+  p.wheelSpells = ui.button(f, 8, -88 - listH, 156, "Wheel spells", function()
+    local why = rp.openWheelSpells(p.frame)
+    if why then rp.status(why) end
+  end, "Your class's spells on the RP pie and wheel: tick to put one on, untick to take it off (its lines kept).")
+  p.voiceButton = ui.button(f, 8, -114 - listH, 156, "Voice", function() rp.openWizard() end,
     "Your character's voice: the wizard finds it.")
   -- the RP wheel's key, Wheel key (RpPie.lua): click it, press a key
-  p.pieKey = rp.pieKeySpot(f, 8, -114 - listH, 156)
+  p.pieKey = rp.pieKeySpot(f, 8, -140 - listH, 156)
   -- how a slice's own choices open, Ring or Bubble (RpPieRing.lua)
-  p.nested = rp.nestedSpot(f, 8, -142 - listH)
+  p.nested = rp.nestedSpot(f, 8, -168 - listH)
   p.nestedLabel = p.nested and p.nested.label
   -- every situation that only speaks in one Talk bubble, or all on the pie (RpPieTalk.lua)
-  p.talk = rp.talkSpot(f, 6, -176 - listH)
+  p.talk = rp.talkSpot(f, 6, -202 - listH)
   -- how often a spell's line goes with its cast: every cast, or once a rest
-  p.rest = rp.restSpot(f, 8, -202 - listH, 156)
+  p.rest = rp.restSpot(f, 8, -228 - listH, 156)
 
   -- the picked situation
   local X = 176
@@ -812,6 +818,9 @@ function rp.pieKeyStop(button) end
 function rp.nestedSpot(parent, x, y) return nil end
 -- The pie's Talk (RpPieTalk.lua) fills this in: the editor's Talk in one bubble, made in parent at x, y.
 function rp.talkSpot(parent, x, y) return nil end
+-- The wheel's spells (RpWheelSpells.lua) fill this in: its panel opened beside a window of ours (or, open beside it,
+-- closed). Nil, or the line to show when it can't be.
+function rp.openWheelSpells(beside) return "the wheel's spells can't be shown here." end
 function rp.toBar(key)
   print_("action bars can't take RP lines here.")
   return "action bars can't take RP lines here."

@@ -10,6 +10,9 @@
 --                                death welcome recruit taunt)
 --     label  = "Water",          its name on the wheel
 --     icon   = "INV_Drink_18",   its picture: any game icon, Interface\Icons\<icon> (letters, digits, _ and - only)
+--     icons  = { Alliance = "..." },  optional: that side's own picture in place of icon (the mage's Portal and
+--                                Teleport wear their side's capital: Orgrimmar's for the Horde, Stormwind's for the
+--                                Alliance)
 --     first  = true,             optional: first on the wheel, before Hello (else after Thanks, in this order)
 --     action = { spell = "Conjure Water" },  optional: a click casts it (by name: the highest rank known) and says a
 --                                line. on = "friend": your friendly target, else yourself (a buff). on = "enemy": your
@@ -102,7 +105,7 @@ C.CLASSES.MAGE = {
     { key = "managem", label = "Mana Gem", spell = { "Conjure Mana Ruby", "Conjure Mana Citrine", "Conjure Mana Jade",
       "Conjure Mana Agate" }, icon = "INV_Misc_Gem_Ruby_01" },
   } },
-  { key = "portal", label = "Portal", icon = "Spell_Arcane_PortalOrgrimmar", flyout = {
+  { key = "portal", label = "Portal", icon = "Spell_Arcane_PortalOrgrimmar", icons = { Alliance = "Spell_Arcane_PortalStormWind" }, flyout = {
     { key = "orgrimmar", label = "Orgrimmar", spell = "Portal: Orgrimmar", icon = "Spell_Arcane_PortalOrgrimmar", faction = "Horde" },
     { key = "undercity", label = "Undercity", spell = "Portal: Undercity", icon = "Spell_Arcane_PortalUnderCity", faction = "Horde" },
     { key = "thunderbluff", label = "Thunder Bluff", spell = "Portal: Thunder Bluff", icon = "Spell_Arcane_PortalThunderBluff", faction = "Horde" },
@@ -110,7 +113,7 @@ C.CLASSES.MAGE = {
     { key = "ironforge", label = "Ironforge", spell = "Portal: Ironforge", icon = "Spell_Arcane_PortalIronForge", faction = "Alliance" },
     { key = "darnassus", label = "Darnassus", spell = "Portal: Darnassus", icon = "Spell_Arcane_PortalDarnassus", faction = "Alliance" },
   } },
-  { key = "teleport", label = "Teleport", icon = "Spell_Arcane_TeleportOrgrimmar", flyout = {
+  { key = "teleport", label = "Teleport", icon = "Spell_Arcane_TeleportOrgrimmar", icons = { Alliance = "Spell_Arcane_TeleportStormWind" }, flyout = {
     { key = "tporgrimmar", label = "Orgrimmar", spell = "Teleport: Orgrimmar", icon = "Spell_Arcane_TeleportOrgrimmar", faction = "Horde" },
     { key = "tpundercity", label = "Undercity", spell = "Teleport: Undercity", icon = "Spell_Arcane_TeleportUnderCity", faction = "Horde" },
     { key = "tpthunderbluff", label = "Thunder Bluff", spell = "Teleport: Thunder Bluff", icon = "Spell_Arcane_TeleportThunderBluff",

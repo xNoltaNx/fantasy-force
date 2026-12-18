@@ -202,7 +202,9 @@ local function spellOf(spell)
 end
 
 local function classSituation(s, lines, who)
-  local sit = { key = s.key, label = s.label, icon = s.icon, lines = classLines(lines, s.key, who) }
+  -- its picture: its side's own where it has one (Portal: the side's capital), else its icon
+  local icon = type(s.icons) == "table" and s.icons[sideOf(who)] or s.icon
+  local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who) }
   if type(s.action) == "table" and s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on } end
   if type(s.flyout) == "table" then
     sit.flyout = {}

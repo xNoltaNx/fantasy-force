@@ -82,6 +82,45 @@ local function find(list, key)
   return nil
 end
 
+local sqrt = math.sqrt
+local function mouse(c, x, y) FakeGame.moveCursor(c, x, y) end
+local function slices(c)
+  local out = {}
+  for _, b in ipairs(c.ns.rpWheel.slices or {}) do if b.sit and b.p > 0 then out[#out + 1] = b end end
+  return out
+end
+local function sliceFor(c, key)
+  for _, b in ipairs(slices(c)) do if b.sit.key == key then return b end end
+  error("no " .. key .. " button", 2)
+end
+-- the nested level's buttons out now
+local function out(c)
+  local fs = {}
+  for _, rb in ipairs(c.ns.rpPieRing.buttons or {}) do if rb.item and rb.p > 0 then fs[#fs + 1] = rb end end
+  return fs
+end
+local CX, CY = 720, 430
+-- the pie tapped open at the middle of the screen, to click
+local function tapOpen(c)
+  mouse(c, CX, CY)
+  FakeGame.keyDown(c, "T")
+  FakeGame.keyUp(c, "T")
+  tick(c, 0.4)
+end
+-- held at the middle, flicked out past a slice: its nested level opens
+local function flickTo(c, key)
+  mouse(c, CX, CY)
+  FakeGame.keyDown(c, "T")
+  tick(c, 0.3)
+  local b = sliceFor(c, key)
+  local r = sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+  mouse(c, CX + b.spot.x * 0.5, CY + b.spot.y * 0.5)
+  tick(c, 1 / 60)
+  mouse(c, CX + b.spot.x * (r + 12) / r, CY + b.spot.y * (r + 12) / r)
+  tick(c, 0.25)
+  return b
+end
+
 local MAGE = { ["Conjure Water"] = true, ["Conjure Food"] = true, ["Arcane Intellect"] = true, ["Slow Fall"] = true,
   ["Portal: Orgrimmar"] = true, ["Portal: Undercity"] = true, ["Portal: Thunder Bluff"] = true,
   ["Teleport: Orgrimmar"] = true, ["Teleport: Undercity"] = true, ["Teleport: Thunder Bluff"] = true,
@@ -128,5 +167,216 @@ do
   check(not find(W.items(false), "water"), "off the wheel")
   local kept = R.find(rp.all(), "water")
   check(kept and lines > 0 and #kept.lines == lines, "its lines kept")
+  -- /rp water still speaks (a macro on a bar too): off the wheel, never deleted
+  local n = #(Z.said or {})
+  FakeGame.runSlash(Z, "/rp water")
+  check(#Z.said > n, "/rp water still says a line")
+  -- ticked again: back where it was
+  FakeGame.click(Z, water.check)
+  check(water.check:GetChecked() and rp.charDB().rpOff.water == nil, "ticked again: as it comes")
+  check(keysOf(W.items(true)) == PIE, "back in its place: " .. keysOf(W.items(true)))
+  -- the button again: the panel closes; it closes with the FF window too
+  FakeGame.click(Z, b)
+  check(not shown(f), "Wheel spells again: closed")
+  FakeGame.click(Z, b)
+  check(shown(f), "and open")
+  panel.frame:Hide()
+  check(not shown(f), "the FF window closed: the panel with it")
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "nothing blocked, nothing of the game's touched")
+end
+
+-- --------------------------------------------- a ring's spell, a whole ring, All on --
+-- A ring's spell unticked: the ring holds the rest (one left: still a ring; none: gone). The ring's own tick takes
+-- the whole ring off, its spells keeping their own ticks, so it comes back as it was. A spell ticked with its ring off
+-- brings the ring back. All on: every spell taken off back.
+do
+  local Z = mk("Zara Ringer", "MAGE", MAGE)
+  local rp, W, G, panel = Z.ns.rp, Z.ns.rpWheel, Z.ns.rpPieRing, Z.ns.ff.panel
+  local S = Z.ns.rpSpells
+  Z.slash("options")
+  FakeGame.click(Z, panel.options.wheelSpells)
+  local function tickOf(key)
+    local r = S.rowFor(key)
+    check(r and r.check, "a row for " .. key)
+    return r.check
+  end
+  local function armed(key)
+    for r, ring in ipairs(G.armed) do
+      if ring.sit.key == key then return #ring.items, Z.env.FantasyForceRpPie:GetAttribute("ff-r" .. r .. "n") end
+    end
+    return nil
+  end
+  check(armed("portal") == 3, "the snippets know Portal's three: " .. tostring(armed("portal")))
+  -- Undercity off: Portal holds two, the snippets know it
+  local uc = S.rowFor("portal/undercity")
+  check(uc.depth == 1 and uc.check:GetChecked(), "Undercity under Portal, ticked")
+  FakeGame.click(Z, uc.check)
+  check(rp.charDB().rpOff["portal/undercity"] == true, "kept: rpOff[\"portal/undercity\"]")
+  check(flyKeys(find(rp.list(), "portal")) == "orgrimmar,thunderbluff", "Portal holds two: " .. flyKeys(find(rp.list(), "portal")))
+  check(flyKeys(find(rp.all(), "portal")) == "orgrimmar,undercity,thunderbluff", "the set itself untouched")
+  local items, n = armed("portal")
+  check(items == 2 and n == 2, "the rings' snippets know two: " .. tostring(items) .. ", " .. tostring(n))
+  check(tickOf("portal"):GetChecked(), "the ring still ticked")
+  -- one left: still a ring
+  FakeGame.click(Z, tickOf("portal/thunderbluff"))
+  local portal = find(W.items(true), "portal")
+  check(portal and flyKeys(portal) == "orgrimmar" and G.kindOf(portal) == G.FLYOUT and armed("portal") == 1,
+    "one left: still a ring, of one")
+  -- none left: the ring is gone, its own tick off
+  FakeGame.click(Z, tickOf("portal/orgrimmar"))
+  check(not find(W.items(true), "portal") and not armed("portal"), "none left: Portal gone from the pie")
+  check(not tickOf("portal"):GetChecked(), "and its tick off")
+  -- the ring ticked again: its spells all back
+  FakeGame.click(Z, tickOf("portal"))
+  check(flyKeys(find(rp.list(), "portal")) == "orgrimmar,undercity,thunderbluff", "Portal ticked: its three back")
+  -- the whole Teleport ring off by its own tick, Undercity off inside it first: back as it was
+  FakeGame.click(Z, tickOf("teleport/tpundercity"))
+  FakeGame.click(Z, tickOf("teleport"))
+  check(not find(rp.list(), "teleport") and rp.charDB().rpOff.teleport == true, "Teleport off, the whole ring")
+  check(tickOf("teleport/tporgrimmar"):GetChecked() and not tickOf("teleport/tpundercity"):GetChecked(),
+    "its spells keep their own ticks")
+  FakeGame.click(Z, tickOf("teleport"))
+  check(flyKeys(find(rp.list(), "teleport")) == "tporgrimmar,tpthunderbluff", "back as it was, Undercity still off: "
+    .. flyKeys(find(rp.list(), "teleport")))
+  -- a spell ticked with its ring off brings the ring back
+  FakeGame.click(Z, tickOf("teleport"))
+  FakeGame.click(Z, tickOf("teleport/tpundercity"))
+  check(flyKeys(find(rp.list(), "teleport")) == "tporgrimmar,tpundercity,tpthunderbluff", "a city ticked: its ring back")
+  -- All on
+  FakeGame.click(Z, tickOf("water"))
+  FakeGame.click(Z, tickOf("armor/magearmor"))
+  FakeGame.click(Z, tickOf("conjure"))
+  check(keysOf(W.items(true)) == "talk,portal,teleport,intellect,slowfall,armor", "three off: " .. keysOf(W.items(true)))
+  check(S.allOnButton and S.allOnButton:GetText() == "All on", "an All on button")
+  FakeGame.click(Z, S.allOnButton)
+  check(keysOf(W.items(true)) == PIE and flyKeys(find(rp.list(), "armor")) == "icearmor,magearmor", "All on: every spell back")
+  check(next(rp.charDB().rpOff) == nil, "nothing left taken off")
+  for _, r in ipairs(S.rows()) do check(tickOf(r.key):GetChecked(), r.key .. " ticked") end
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "nothing blocked, nothing of the game's touched")
+end
+
+-- ------------------------------------------------------------- per character --
+-- Kept in the character's own saved table: one logs in with its pick, another of the same account as it comes.
+do
+  local A = mk("Aska Picky", "MAGE", MAGE, { charDB = { rpVoice = { voice = "grim" },
+    rpOff = { water = true, ["portal/undercity"] = true } } })
+  check(keysOf(A.ns.rpWheel.items(true)) == "talk,conjure,portal,teleport,intellect,slowfall,armor", "its pick at login: "
+    .. keysOf(A.ns.rpWheel.items(true)))
+  check(flyKeys(find(A.ns.rp.list(), "portal")) == "orgrimmar,thunderbluff", "Portal without Undercity")
+  check(A.env.FantasyForceDB.rpOff == nil and A.env.FantasyForceCharDB.rpOff.water == true, "the character's own table, never the account's")
+  local B = mk("Bosk Plain", "MAGE", MAGE)
+  check(keysOf(B.ns.rpWheel.items(true)) == PIE, "another character: as it comes")
+end
+
+-- ------------------------------------------------- in place; in a fight, after it --
+-- An open pie is laid out again at once: the slice gone, its secure cast button with it (smart buffs cast through
+-- those), the rings' snippets told. In a fight the pick is kept but the pie stays as the fight began (the game's
+-- snippets hold it), and the panel says so; once it's over, the pick goes in.
+do
+  local Z = mk("Zenji Live", "MAGE", MAGE)
+  local rp, W, G, A, panel = Z.ns.rp, Z.ns.rpWheel, Z.ns.rpPieRing, Z.ns.rpActions, Z.ns.ff.panel
+  local S = Z.ns.rpSpells
+  Z.slash("options")
+  FakeGame.click(Z, panel.options.wheelSpells)
+  tapOpen(Z)
+  check(W.shown() and keysOf(W.list) == PIE, "the pie open: " .. keysOf(W.list))
+  local o = A.overlays.intellect
+  check(o and o:IsShown() and tostring(o:GetAttribute("*macrotext1")):find("Arcane Intellect", 1, true),
+    "Intellect's cast over its slice (a smart buff)")
+  -- Intellect off with the pie open: gone from it at once, its cast with it
+  FakeGame.click(Z, S.rowFor("intellect").check)
+  check(W.shown() and keysOf(W.list) == "talk,water,conjure,portal,teleport,slowfall,armor", "in place: " .. keysOf(W.list))
+  tick(Z, 0.4)
+  check(#slices(Z) == 7, "seven slices out: " .. #slices(Z))
+  check(not A.overlays.intellect:IsShown(), "no cast left for Intellect")
+  -- and back, in place
+  FakeGame.click(Z, S.rowFor("intellect").check)
+  tick(Z, 0.4)
+  check(W.shown() and keysOf(W.list) == PIE and #slices(Z) == 8, "back in place: " .. keysOf(W.list))
+  W.close(true)
+  tick(Z, 0.3)
+  -- in a fight: kept, the pie as the fight began, the panel saying why
+  FakeGame.enterCombat(Z)
+  FakeGame.click(Z, S.rowFor("portal/undercity").check)
+  check(rp.charDB().rpOff["portal/undercity"] == true, "a pick in a fight is kept")
+  check(not S.rowFor("portal/undercity").check:GetChecked(), "its tick shows the pick")
+  check(S.status:GetText():find("fight", 1, true), "the panel says it waits: " .. tostring(S.status:GetText()))
+  check(flyKeys(find(rp.list(), "portal")) == "orgrimmar,undercity,thunderbluff", "the pie as the fight began")
+  flickTo(Z, "portal")
+  check(G.isOpen() and #out(Z) == 3, "in the fight Portal's ring holds three: " .. #out(Z))
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.4)
+  FakeGame.leaveCombat(Z)
+  run(1)
+  check(flyKeys(find(rp.list(), "portal")) == "orgrimmar,thunderbluff", "the fight over: the pick goes in")
+  check(not S.status:GetText():find("fight", 1, true), "and the panel's line is back: " .. tostring(S.status:GetText()))
+  flickTo(Z, "portal")
+  check(G.isOpen() and #out(Z) == 2, "Portal's ring holds two: " .. #out(Z))
+  FakeGame.keyUp(Z, "T")
+  tick(Z, 0.4)
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "nothing blocked, nothing of the game's touched")
+end
+
+-- ---------------------------------------------------------- the editor agrees --
+-- The RP editor lists what the wheel holds, and its own Wheel spells opens the same panel beside it. Talk's lines are
+-- never in the panel (they cast nothing); with every spell off they stand on the pie themselves.
+do
+  local Z = mk("Zola Editor", "MAGE", MAGE)
+  local rp, W, panel = Z.ns.rp, Z.ns.rpWheel, Z.ns.ff.panel
+  local S = Z.ns.rpSpells
+  rp.openEditor()
+  local p = rp.edit
+  local function listed()
+    local out = {}
+    for _, r in ipairs(p.sitRows) do if r._shown and r.sit then out[#out + 1] = r.sit.key end end
+    return table.concat(out, ",")
+  end
+  check(listed():find("water", 1, true), "the editor lists Water: " .. listed())
+  local b = p.wheelSpells
+  check(b and shown(b) and b:GetText() == "Wheel spells", "the editor has Wheel spells")
+  within(Z, b, p.frame, "inside the editor")
+  for _, other in ipairs({ p.newSit, p.restore, p.voiceButton, p.pieKey, p.rest }) do apart(Z, b, other, "clear of the editor's other buttons") end
+  FakeGame.click(Z, b)
+  check(shown(S.frame), "the same panel")
+  apart(Z, S.frame, p.frame, "beside the editor")
+  FakeGame.click(Z, S.rowFor("water").check)
+  check(not listed():find("water", 1, true), "Water off: the editor's list agrees: " .. listed())
+  for _, r in ipairs(S.rows()) do
+    check(not ({ hello = 1, bye = 1, thanks = 1, mage = 1, grats = 1 })[r.key], r.key .. " only speaks: not in the panel")
+  end
+  -- from the FF window: the same panel moves beside it
+  Z.slash("options")
+  FakeGame.click(Z, panel.options.wheelSpells)
+  check(shown(S.frame), "Options: the same panel")
+  apart(Z, S.frame, panel.frame, "beside the FF window")
+  -- every spell off: the pie holds what only speaks
+  for _, r in ipairs(S.rows()) do if r.depth == 0 then S.set(r.key, false) end end
+  local items = W.items(true)
+  check(#items > 0 and not find(items, "talk") and find(items, "hello"), "every spell off: the pie holds the lines: " .. keysOf(items))
+  S.allOn()
+  check(keysOf(W.items(true)) == PIE, "All on: as it comes")
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "nothing blocked, nothing of the game's touched")
+end
+
+-- --------------------------------------------------------- each side's picture --
+-- An Alliance mage's Portal and Teleport slices wear Stormwind's portal and teleport (their capital's), the Horde's
+-- Orgrimmar's: on the pie, in the panel, and among the editor's pictures.
+do
+  local ALLY = { ["Portal: Stormwind"] = true, ["Teleport: Stormwind"] = true, ["Conjure Water"] = true }
+  local L = mk("Lorien Bright", "MAGE", ALLY, { faction = "Alliance", race = { "Human", "Human" } })
+  local R, rp = L.ns.RpLines, L.ns.rp
+  local want = { portal = "Spell_Arcane_PortalStormWind", teleport = "Spell_Arcane_TeleportStormWind" }
+  tapOpen(L)
+  for key, icon in pairs(want) do
+    check(R.iconOf(find(rp.list(), key)) == R.ICON_DIR .. icon, "the Alliance's " .. key .. ": " .. R.iconOf(find(rp.list(), key)))
+    check(sliceFor(L, key).icon._texture == R.ICON_DIR .. icon, "on the pie: " .. tostring(sliceFor(L, key).icon._texture))
+    check(R.choice(icon), icon .. " among the editor's pictures")
+  end
+  L.ns.rpWheel.close(true)
+  L.ns.rpSpells.toggle(nil)
+  check(L.ns.rpSpells.rowFor("portal").icon._texture == R.ICON_DIR .. want.portal, "in the panel too")
+  local H = mk("Hakkan Red", "MAGE", MAGE)
+  check(H.ns.RpLines.iconOf(find(H.ns.rp.list(), "portal")) == R.ICON_DIR .. "Spell_Arcane_PortalOrgrimmar"
+    and H.ns.RpLines.iconOf(find(H.ns.rp.list(), "teleport")) == R.ICON_DIR .. "Spell_Arcane_TeleportOrgrimmar",
+    "the Horde's: Orgrimmar's")
 end
