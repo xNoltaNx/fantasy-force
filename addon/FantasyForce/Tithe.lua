@@ -2232,23 +2232,24 @@ function T.openPicker(button, item, stack, side)
     T.setCount(stack or carried)
   end
   T.drawPicker("")
-  -- by the item: beside the bag's window (the button's parent) so it covers none of the bag, or beside Tithes to send;
-  -- level with the item and a little above it, in the screen's units
+  -- beside Tithes to send (side "panel", tops level) or beside the bag's window (side "bag", level with the item and a
+  -- little above it), in the screen's units, keeping all of the picker on the screen
   p:ClearAllPoints()
-  local l, top = try(button.GetLeft, button), try(button.GetTop, button)
-  local s = num(try(button.GetEffectiveScale, button), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local sh = num(try(UIParent.GetHeight, UIParent), 768)
+  local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local function clampY(y) return math.max(T.PICK_H + 8, math.min(y, sh - 8)) end
   local panel = side == "panel" and T.mailPanel or nil
-  local pr = panel and try(panel.GetRight, panel)
-  -- its top: a little above the item, but all of it on the screen (an item low in the bag would put its foot below)
-  local y = top and math.max(T.PICK_H + 8, math.min(top * s + 40, num(try(UIParent.GetHeight, UIParent), 768) - 8))
-  if pr and top then
-    local ps = num(try(panel.GetEffectiveScale, panel), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
-    p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pr * ps + 6, y)
+  local pr, pt = panel and try(panel.GetRight, panel), panel and try(panel.GetTop, panel)
+  local l, top = button and try(button.GetLeft, button), button and try(button.GetTop, button)
+  if pr and pt then
+    local ps = num(try(panel.GetEffectiveScale, panel), 1) / us
+    p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pr * ps + 6, clampY(pt * ps))
   elseif l and top then
+    local s = num(try(button.GetEffectiveScale, button), 1) / us
     local bagWindow = try(button.GetParent, button)
     local bl = bagWindow and try(bagWindow.GetLeft, bagWindow)
     if bl and bl <= l and l - bl <= 400 then l = bl end
-    p:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", l * s - 6, y)
+    p:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", l * s - 6, clampY(top * s + 40))
   else
     p:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   end

@@ -176,8 +176,9 @@ check(shown(TG.mailPanel) and shown(TG.mailPanel.more), "Tithes to send opens fo
 G.closeMail()
 
 -- ------------------------------------------------ the picker, from Tithes to send --
--- Click the robe: the picker opens beside Tithes to send, the names ranked with why; nobody picked yet. Pick Pip, Send:
--- the robe goes to him with a note saying what for.
+-- Click the robe (under Guildmates could use, low in the panel): the picker opens beside Tithes to send with its top
+-- level with the panel's top, the names ranked with why; nobody picked yet. Pick Pip, Send: the robe goes to him with
+-- a note saying what for.
 G.opts.bags = { [0] = { { id = 7110, count = 1 }, { id = 765, count = 20 }, { id = 2447, count = 40 }, { id = 5997, count = 5 },
   { id = 6948, count = 1 } } }
 G.fire("BAG_UPDATE_DELAYED")
@@ -199,13 +200,19 @@ local function listed(pk)
   for i, r in ipairs(rows(pk)) do out[i] = tostring(r.name) .. " (" .. tostring(r.why:GetText()) .. ")" end
   return table.concat(out, ", ")
 end
-FakeGame.click(G, slotFor(7110))
+local robeSlot = slotFor(7110)
+FakeGame.click(G, robeSlot)
 local pk = picker()
 check(pk and pk.item == 7110, "clicking the robe opens the picker for it")
 do
   local pl, pb, pw, ph = FakeGame.rect(G, p)
-  local l = FakeGame.rect(G, pk)
-  check(l >= pl + pw and l <= pl + pw + 24, "beside Tithes to send: " .. l .. " / " .. (pl + pw))
+  local l, b, _, h = FakeGame.rect(G, pk)
+  local _, sb, _, sh = FakeGame.rect(G, robeSlot)
+  local _, _, _, screenH = FakeGame.rect(G, G.env.UIParent)
+  check(sb + sh < pb + ph - 200, "Guildmates could use sits low in Tithes to send: " .. (sb + sh) .. " / " .. (pb + ph))
+  check(math.abs(l - (pl + pw + 6)) <= 1, "6 px past Tithes to send's right: " .. l .. " / " .. (pl + pw + 6))
+  check(math.abs((b + h) - (pb + ph)) <= 1, "top level with Tithes to send: " .. (b + h) .. " / " .. (pb + ph))
+  check(b >= 0 and b + h <= screenH, "all on the screen: " .. b .. "-" .. (b + h) .. " of " .. screenH)
 end
 local r1 = rows(pk)[1]
 check(r1 and r1.name == "Pip Frostcoil" and r1.why:GetText() == "Mage 28, can wear it", "Pip first, saying why: " .. listed(pk))

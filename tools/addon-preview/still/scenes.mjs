@@ -85,4 +85,5 @@ export const SCENES = {
   chronicle: ['/ff bank', DEEDS + 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   'chronicle-empty': ['/ff bank', 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   mail: ['/ff bank', 'panel.frame:Hide() P.mail(true)', 'T.mailPanel'],
+  'mail-picker': ['/ff bank', 'panel.frame:Hide() P.mail(true) T.drawMail() Fake.click(client, T.mailPanel.more.slots[1]) local b = client.env.CreateFrame("Frame", nil, client.env.UIParent) b:SetPoint("TOPLEFT", client.env.MailFrame, "TOPLEFT") b:SetPoint("BOTTOMRIGHT", T.picker, "BOTTOMRIGHT") _G._mailPickerCrop = b', '_G._mailPickerCrop'],
 };
