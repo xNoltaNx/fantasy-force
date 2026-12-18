@@ -53,8 +53,8 @@ local function mk(name, class, opts)
       if not m then return end
       local who = { m }
       if PARTY_WIDE[spell] then
-        who = { c.unit("player") }
-        for _, o2 in ipairs(c.group.members) do if (o2.sub or 1) == (m.sub or 1) then who[#who + 1] = o2 end end
+        who = (c.sub or 1) == (m.sub or 1) and { c.unit("player") } or {}
+        for _, o2 in ipairs(c.group.members) do if (o2.sub or 1) == (m.sub or 1) and not o2.me then who[#who + 1] = o2 end end
       end
       for _, w in ipairs(who) do
         if w.me then c.auras = c.auras or {} c.auras[aura] = 1800 else w.auras = w.auras or {} w.auras[aura] = 1800 end
@@ -234,4 +234,73 @@ do
   Z.miss = false
   who = buffed(Z, "intellect")
   check(who == "Thrall", "it lands: Thrall next: " .. tostring(who))
+end
+
+-- ------------------------------------------------------------- the group version --
+-- Known, its reagent carried, and 3 or more in the party need it: the group version, on one of them. It counts as
+-- having it (Arcane Brilliance is Arcane Intellect).
+do
+  local POWDER = { [0] = { { id = 17020, count = 20 } } }
+  local group = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Thrall", class = "SHAMAN" },
+    { name = "Garrosh", class = "WARRIOR" }, { name = "Vol", class = "WARLOCK" } } }
+  local function clear(c)
+    c.auras = {}
+    for _, m in ipairs(group.members) do m.auras = {} end
+  end
+  local Z = mk("Zuljin", "MAGE", { known = { ["Arcane Intellect"] = true, ["Arcane Brilliance"] = true }, group = group,
+    bags = POWDER })
+  local who, got = buffed(Z, "intellect")
+  check(got.cast and got.cast.spell == "Arcane Brilliance" and who == "Zuljin",
+    "four mana users need it, Arcane Powder carried: Arcane Brilliance, on you first: "
+    .. tostring(got.cast and got.cast.spell) .. " on " .. tostring(who))
+  check(got.said, "and its line")
+  who, got = buffed(Z, "intellect")
+  check(not who and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1),
+    "Brilliance on the whole party counts as Intellect (the warrior doesn't take it)")
+
+  run(10)
+  clear(Z)
+  Z.opts.bags = {}
+  who, got = buffed(Z, "intellect")
+  check(got.cast and got.cast.spell == "Arcane Intellect" and who == "Zuljin", "no powder: Arcane Intellect, on you: "
+    .. tostring(got.cast and got.cast.spell))
+
+  run(10)
+  clear(Z)
+  Z.opts.bags = POWDER
+  group.members[1].auras["Arcane Intellect"] = 1500
+  group.members[2].auras["Arcane Intellect"] = 1500
+  who, got = buffed(Z, "intellect")
+  check(got.cast and got.cast.spell == "Arcane Intellect", "two need it: Arcane Intellect: " .. tostring(got.cast and got.cast.spell))
+
+  run(10)
+  clear(Z)
+  local Y = mk("Yenni", "MAGE", { known = MAGE, group = group, bags = POWDER })
+  who, got = buffed(Y, "intellect")
+  check(got.cast and got.cast.spell == "Arcane Intellect", "Brilliance not learned: Arcane Intellect: "
+    .. tostring(got.cast and got.cast.spell))
+end
+
+-- -------------------------------------------------------------------- a raid --
+-- In a raid your own group first, then the rest; the group version for a party of the raid that needs it.
+do
+  local raid = { raid = true, members = {
+    { name = "Ana", class = "PRIEST", sub = 1 }, { name = "Bo", class = "MAGE", sub = 1 }, { name = "Cy", class = "DRUID", sub = 1 },
+    { name = "Di", class = "WARRIOR", sub = 2 }, { name = "Eli", class = "SHAMAN", sub = 2 },
+    { name = "Fen", class = "PRIEST", sub = 1 } } }
+  local Z = mk("Zuljin", "MAGE", { known = { ["Arcane Intellect"] = true, ["Arcane Brilliance"] = true }, group = raid,
+    auras = { ["Arcane Intellect"] = 1500 } })
+  Z.sub = 2
+  local who, got = buffed(Z, "intellect")
+  check(who == "Eli" and got.cast.spell == "Arcane Intellect", "your own group first: Eli, before Ana: " .. tostring(who))
+  who, got = buffed(Z, "intellect")
+  check(who == "Ana" and got.cast.spell == "Arcane Intellect", "then the raid in order: Ana (no powder, no Brilliance): "
+    .. tostring(who))
+  run(10)
+  Z.opts.bags = { [0] = { { id = 17020, count = 1 } } }
+  who, got = buffed(Z, "intellect")
+  check(who == "Bo" and got.cast.spell == "Arcane Brilliance", "with powder, three in group 1 need it (Bo, Cy, Fen): "
+    .. "Brilliance for them: " .. tostring(got.cast and got.cast.spell) .. " on " .. tostring(who))
+  check(raid.members[6].auras["Arcane Brilliance"] and not raid.members[5].auras["Arcane Brilliance"],
+    "group 1 has it, group 2 not")
 end

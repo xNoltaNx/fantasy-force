@@ -35,11 +35,42 @@ end
 -- ----------------------------------------------------------------- reading --
 
 -- The units to look at, in order: your target, you, then your party (party1 to 4), or in a raid your own raid group
--- first, then the rest. Never a pet.
+-- first, then the rest. Never a pet. And each group member's party, by name (a raid's group; out of one, all 1).
 function B.units()
-  local out = { "target", "player" }
-  for i = 1, 4 do out[#out + 1] = "party" .. i end
-  return out
+  local out, subs = { "target", "player" }, {}
+  local me = str((try(UnitName, "player")))
+  subs[me] = 1
+  if try(IsInRaid) then
+    local raid, mine = {}, 1
+    for i = 1, num(try(GetNumGroupMembers), 0) do
+      local unit = "raid" .. i
+      local name = str((try(UnitName, unit)))
+      local _, _, sub = try(GetRaidRosterInfo, i)
+      raid[#raid + 1] = { unit = unit, sub = num(sub, 1) }
+      if name ~= "" then subs[name] = num(sub, 1) end
+      if name == me or try(UnitIsUnit, unit, "player") then mine = num(sub, 1) end
+    end
+    subs[me] = mine
+    for _, r in ipairs(raid) do if r.sub == mine then out[#out + 1] = r.unit end end
+    for _, r in ipairs(raid) do if r.sub ~= mine then out[#out + 1] = r.unit end end
+  else
+    for i = 1, 4 do
+      local unit = "party" .. i
+      out[#out + 1] = unit
+      local name = str((try(UnitName, unit)))
+      if name ~= "" then subs[name] = 1 end
+    end
+  end
+  return out, subs
+end
+
+-- Whether the bags hold any of these items (a group version's reagents).
+function B.carries(ids)
+  local count = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  for _, id in ipairs(ids or {}) do
+    if num(try(count, id), 0) > 0 then return true end
+  end
+  return false
 end
 
 -- A unit's buffs: { [name] = when it ends (GetTime's; huge: never) }.
@@ -150,10 +181,12 @@ end
 -- lack it are out of reach.
 function B.candidates(spec, spell)
   local out, seen, away = {}, {}, false
-  for _, unit in ipairs(B.units()) do
+  local units, subs = B.units()
+  for _, unit in ipairs(units) do
     local r = B.read(unit, spec, spell)
     if r and not seen[r.name] then
       seen[r.name] = true
+      r.sub = subs[r.name] -- nil: not in your group (a target from outside it)
       if B.fits(spec, r) then
         if r.reach then out[#out + 1] = r elseif not r.left then away = true end
       end
@@ -162,11 +195,30 @@ function B.candidates(spec, spell)
   return out, away
 end
 
--- The pick of base going on r.
-local function on(base, r)
+-- GROUP_AT: this many in one party needing it (of one class, for the Greater Blessings) takes the group version.
+B.GROUP_AT = 3
+
+-- The group version for r, when it's known, its reagent carried and GROUP_AT or more in r's party (or of r's class)
+-- among list need it: its name; else nil.
+function B.groupFor(spec, r, list)
+  local g = spec.group
+  if not g or not r.sub or not A.known(g.spell) or not B.carries(g.reagents) then return nil end
+  local n = 0
+  for _, o in ipairs(list) do
+    if not o.left and o.sub and ((g.by == "class" and o.class == r.class) or (g.by ~= "class" and o.sub == r.sub)) then
+      n = n + 1
+    end
+  end
+  return n >= B.GROUP_AT and g.spell or nil
+end
+
+-- The pick of base going on r (as spell: its group version).
+local function on(base, r, spell)
   local unit = r.unit
-  return { base = base, spell = base, unit = unit, who = r.name, name = unit ~= "player" and r.name or nil,
-    ready = B.ready(base), line = "/cast [@" .. unit .. (unit == "player" and "" or ",help,nodead") .. "] " .. base }
+  spell = spell or base
+  return { base = base, spell = spell, unit = unit, who = r.name, name = unit ~= "player" and r.name or nil,
+    group = spell ~= base, ready = B.ready(spell),
+    line = "/cast [@" .. unit .. (unit == "player" and "" or ",help,nodead") .. "] " .. spell }
 end
 
 -- What a press of e casts now: { spell, unit, name (nil: you), line (the macro line), base (e's spell), who (their
@@ -178,7 +230,7 @@ function B.pick(e)
   local list, away = B.candidates(spec, spell)
   for _, r in ipairs(list) do
     if not r.left then
-      if B.skipped(spell, r) then away = true else return on(spell, r) end
+      if B.skipped(spell, r) then away = true else return on(spell, r, B.groupFor(spec, r, list)) end
     end
   end
   local least
