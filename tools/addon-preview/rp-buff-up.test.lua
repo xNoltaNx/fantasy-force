@@ -420,3 +420,55 @@ do
   check(tip:find(LINE, 1, true), "the RP icon's: " .. tip)
   icon._scripts.OnLeave(icon)
 end
+
+-- ------------------------------------------- silent when OOR, buffed, or blocked --
+-- Double-tap Buff up must never speak an RP line (SendChatMessage) when targets are out of range (including
+-- IsSpellInRange returning 0 or nil + UnitInRange false, false), when everyone is already buffed (solo or party,
+-- including Arcane Brilliance), when on GCD / casting, or when the game blocks the cast (UNIT_SPELLCAST_SENT never
+-- fires).
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST", far = true } } }
+  local Z = mk("Zuljin", "MAGE", { known = ARMORS, talents = { 32, 16, 3 }, group = group,
+    auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 } })
+
+  Z.env.C_Spell.IsSpellInRange = function() return 0 end
+  local got = doubleTap(Z)
+  check(not got.cast and not got.said, "double tap, IsSpellInRange 0 (OOR): no cast, no RP line")
+  check(printed(Z, "All in reach buffed.", got.chat + 1), "local All in reach buffed.")
+
+  Z.env.C_Spell.IsSpellInRange = function() return nil end
+  Z.env.UnitInRange = function() return false, false end
+  got = doubleTap(Z)
+  check(not got.cast and not got.said, "double tap, IsSpellInRange nil + UnitInRange (false, false): no cast, no RP line")
+
+  -- solo and party with Arcane Brilliance: silent
+  group.members[1].far = nil
+  group.members[1].auras = { ["Arcane Brilliance"] = 3000 }
+  Z.auras = { ["Mage Armor"] = 1500, ["Arcane Brilliance"] = 3000 }
+  Z.env.C_Spell.IsSpellInRange = function(_, unit) local m = Z.unit(unit) return m and not m.far end
+  got = doubleTap(Z)
+  check(not got.cast and not got.said, "double tap, party has Arcane Brilliance: no cast, no RP line")
+  check(printed(Z, "All buffed.", got.chat + 1), "local All buffed.")
+
+  -- on GCD: silent
+  group.members[1].auras = {}
+  local busy = true
+  Z.env.C_Spell.GetSpellCooldown = function()
+    return { startTime = busy and now or 0, duration = busy and 1.5 or 0, isEnabled = true }
+  end
+  got = doubleTap(Z)
+  check(not got.said, "double tap on GCD: no RP line spoken")
+  busy = false
+
+  -- cast blocked by game (UNIT_SPELLCAST_SENT never fires): silent
+  Z.castBlocked = true
+  got = doubleTap(Z)
+  check(not got.said, "double tap with cast blocked: no RP line spoken")
+  Z.castBlocked = false
+  run(6)
+
+  -- once clear, casts and speaks
+  got = doubleTap(Z)
+  check(got.spell == "Arcane Intellect" and got.on == "Sylvi" and got.said,
+    "double tap once clear: casts on Sylvi and speaks")
+end

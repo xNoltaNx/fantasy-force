@@ -92,15 +92,18 @@ function P.preClick(down)
   if d then d.cast, d.pick = text ~= nil and not inCombat(), pick end
   -- a ring out: its long buffs on whoever needs them now, for the snippet's pick (RpPieRing.lua)
   if d and d.ring and ns.rpPieRing then pcall(ns.rpPieRing.preRelease) end
+  if d and (d.cast or d.ring) and ns.rpBuffs then ns.rpBuffs.watchStart() end
 end
 
 -- After the click: the press opens the pie; the release does what was decided, and the cast comes off. Ctrl held for
 -- the key itself (a pie key of Ctrl-T) isn't Ctrl asking for a resting line (rp.force).
 function P.postClick(down)
   if down then return P.press() end
+  local sent = ns.rpBuffs and ns.rpBuffs.watchStop() or false
   local d = P.decision
   P.decision = nil
   P.setCast(nil)
+  if d then d.sent = sent end
   rp.ctrlTaken = (P.key() or ""):find("CTRL-", 1, true) ~= nil
   -- a line naming its target names the one the buff went on (RpChat's rp.targetFor; a ring's sets its own)
   rp.castOn = d and d.pick and d.pick.line and d.pick or nil
@@ -154,13 +157,16 @@ end
 -- open to click after a tap, or closed; a double tap's: its buff's line, or why none went (RpBuffs.lua).
 function P.release(d)
   if not d then return end
-  if d.buff then return ns.rpBuffs and ns.rpBuffs.upDone(d.pick, d.cast) end
-  if d.ring then return ns.rpPieRing.released() end
+  if d.buff then return ns.rpBuffs and ns.rpBuffs.upDone(d.pick, d.cast, d.sent) end
+  if d.ring then return ns.rpPieRing.released(d.sent) end
   if not (d.slice or d.tap) then return wheel.close() end
   if d.tap then P.tappedAt = now() end
   wheel.letGo()
   -- a buff nobody needs (RpBuffs.lua): nothing cast, no line, one line on why, the pie open to try another
   if d.pick and d.pick.why then return print_(d.pick.why) end
+  -- a buff whose cast didn't send (out of range, GCD, blocked): stay silent and close
+  if d.slice and d.cast and ns.rpBuffs and ns.rpBuffs.isBuff(d.slice.sit, d.pick)
+    and not ns.rpBuffs.castConfirmed(d.pick, d.sent) then return wheel.close() end
   if d.slice then wheel.click(d.slice, "LeftButton", d.cast) end
 end
 

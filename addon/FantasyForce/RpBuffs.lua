@@ -20,7 +20,7 @@ if type(ns) ~= "table" or not ns.rp or not ns.rpActions or not ns.RpClasses or n
 local A, C = ns.rpActions, ns.RpClasses
 local try, str = ns.try, ns.str
 local num = ns.ffx.num
-local type, ipairs = type, ipairs
+local type, ipairs, pairs = type, ipairs, pairs
 local huge = math.huge
 
 -- REFRESH: with everyone buffed, the one with least left gets it again under this (seconds). SKIP: one tried this
@@ -89,11 +89,13 @@ end
 -- A unit's buffs: { [name] = when it ends (GetTime's; huge: never) }. The game's C_UnitAuras, else UnitAura.
 function B.auras(unit)
   local out = {}
-  local byIndex = type(C_UnitAuras) == "table" and C_UnitAuras.GetAuraDataByIndex or nil
-  for i = 1, 40 do
+  local ua = type(C_UnitAuras) == "table" and C_UnitAuras or nil
+  local byIndex = ua and (ua.GetAuraDataByIndex or ua.GetBuffDataByIndex) or nil
+  local byBuff = ua and not ua.GetAuraDataByIndex and ua.GetBuffDataByIndex ~= nil
+  for i = 1, 100 do
     local name, ends
     if byIndex then
-      local d = try(byIndex, unit, i, "HELPFUL")
+      local d = byBuff and try(byIndex, unit, i) or try(byIndex, unit, i, "HELPFUL")
       if type(d) == "table" then name, ends = d.name, d.expirationTime end
     else
       local n, _, _, _, _, e = try(UnitAura, unit, i, "HELPFUL")
@@ -101,7 +103,8 @@ function B.auras(unit)
     end
     if type(name) ~= "string" then break end
     ends = num(ends, 0)
-    out[name] = ends > 0 and ends or huge
+    local e = ends > 0 and ends or huge
+    if not out[name] or e > out[name] then out[name] = e end
   end
   return out
 end
@@ -112,20 +115,43 @@ function B.friend(unit)
   return not try(UnitCanAttack, "player", unit)
 end
 
--- Whether the unit is in the spell's range: the game's spell range, else a group member's 40 yards (UnitInRange);
--- when the game can't say, it's tried.
+-- A known spell's numeric spellID, when the game gives one (for C_Spell.IsSpellInRange when a spell name returns nil).
+function B.spellId(spell)
+  if type(C_Spell) == "table" and C_Spell.GetSpellInfo then
+    local info = try(C_Spell.GetSpellInfo, spell)
+    if type(info) == "table" and type(info.spellID) == "number" then return info.spellID end
+  end
+  local _, _, _, _, _, _, id = try(GetSpellInfo, spell)
+  return type(id) == "number" and id or nil
+end
+
+-- Whether the unit is in the spell's range: the game's spell range (boolean true/false or Classic 1/0; trying spellID
+-- if the name returns nil), else a group member's 40 yards (UnitInRange). When range APIs exist and none can confirm
+-- the unit is in range (e.g. IsSpellInRange nil and UnitInRange false, false), treat as out of reach rather than
+-- assuming in range and speaking a line for a cast that fails.
 function B.inRange(unit, spell)
   if unit == "player" then return true end
-  local r
-  if type(C_Spell) == "table" and C_Spell.IsSpellInRange then r = try(C_Spell.IsSpellInRange, spell, unit) end
-  if r == nil and type(IsSpellInRange) == "function" then
-    local v = try(IsSpellInRange, spell, unit)
-    if v ~= nil then r = v == 1 or v == true end
+  local r, hasApi = nil, false
+  if type(C_Spell) == "table" and C_Spell.IsSpellInRange then
+    hasApi = true
+    r = try(C_Spell.IsSpellInRange, spell, unit)
+    if r == nil then
+      local id = B.spellId(spell)
+      if id then r = try(C_Spell.IsSpellInRange, id, unit) end
+    end
   end
-  if r ~= nil then return r and true or false end
-  local yes, checked = try(UnitInRange, unit)
-  if checked then return yes and true or false end
-  return true
+  if r == nil and type(IsSpellInRange) == "function" then
+    hasApi = true
+    r = try(IsSpellInRange, spell, unit)
+  end
+  if r ~= nil then return r == true or r == 1 end
+  if type(UnitInRange) == "function" then
+    hasApi = true
+    local yes, checked = try(UnitInRange, unit)
+    if checked then return yes and true or false end
+    return false
+  end
+  return not hasApi
 end
 
 -- Whether the game says yes, or has no such call.
@@ -365,14 +391,74 @@ function B.lineKey(spell)
   return nil
 end
 
--- The double tap's release, after its click (cast: the buff went): why nothing went, else the buff's own line as its
--- slice or fly-out spell would say it (resting a while after it went: rp.send), when one casts it.
-function B.upDone(pick, cast)
+-- The double tap's release, after its click (cast: the buff went; sent: UNIT_SPELLCAST_SENT fired during the click):
+-- why nothing went, else the buff's own line as its slice or fly-out spell would say it (resting a while after it
+-- went: rp.send), when one casts it and the cast actually sent.
+function B.upDone(pick, cast, sent)
   if type(pick) ~= "table" then return end
   if pick.why then return ns.print(pick.why) end
+  if cast and not B.castConfirmed(pick, sent) then return end
   local key = B.lineKey(pick.base)
   if not key then return end
   local rp = ns.rp
   local said = rp.send(key, nil, rp.shift(), rp.alt(), cast)
   if said then ns.print(said) end
+end
+
+-- ---------------------------------------------------------- cast confirmation --
+-- Watch UNIT_SPELLCAST_SENT for "player" between a secure button's PreClick and PostClick: when trying to cast a buff
+-- (smart buff, double-tap buff up, friendly-targeted buff, or self-buff), if the game rejects the cast for any reason
+-- (out of range, GCD, already casting, OOM, missing reagent, stronger buff active) UNIT_SPELLCAST_SENT never fires,
+-- so PostClick stays silent instead of speaking an RP line to chat. Non-buff spells (Portals, Water, Charge ...) are
+-- untouched.
+
+B.SELF_SPELLS = {}
+for _, specs in pairs(type(C.SELF) == "table" and C.SELF or {}) do
+  for _, row in ipairs(specs) do
+    if type(row.spell) == "table" then
+      for _, n in ipairs(row.spell) do B.SELF_SPELLS[n] = true end
+    elseif type(row.spell) == "string" then
+      B.SELF_SPELLS[row.spell] = true
+    end
+  end
+end
+B.EXTRA_BUFFS = { ["Dampen Magic"] = true, ["Amplify Magic"] = true, ["Slow Fall"] = true }
+
+-- Whether s (a situation or fly-out spell) or pick is a buff whose RP line should only speak when its cast sends.
+function B.isBuff(s, pick)
+  if type(pick) == "table" then return true end
+  local e = A.entry(s)
+  if not e then return false end
+  if e.on == "friend" then return true end
+  local spell = A.known(e.spell)
+  if not spell then return false end
+  return (type(C.BUFFS) == "table" and C.BUFFS[spell] ~= nil)
+    or B.SELF_SPELLS[spell] == true
+    or B.EXTRA_BUFFS[spell] == true
+end
+
+B.watching, B.castSent = false, false
+
+function B.watchStart()
+  B.watching, B.castSent = true, false
+end
+
+function B.watchStop()
+  local sent = B.castSent
+  B.watching, B.castSent = false, false
+  return sent
+end
+
+-- Whether a buff cast actually went: not blocked by GCD/casting (pick.ready == false) and UNIT_SPELLCAST_SENT fired.
+function B.castConfirmed(pick, sent)
+  if type(pick) == "table" and pick.ready == false then return false end
+  return sent and true or false
+end
+
+local ev = ns.ffx.newFrame("Frame")
+if ev then
+  pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SENT")
+  ev:SetScript("OnEvent", function(_, _, unit)
+    if B.watching and unit == "player" then B.castSent = true end
+  end)
 end
