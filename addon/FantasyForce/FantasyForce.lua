@@ -2998,9 +2998,52 @@ end
 -- button) reads that list, and an addon's name in it runs the rest of that press tainted. The target clearing and
 -- spell cancelling after it are forbidden, and a game window closed in the same press leaves the controller tainted.
 -- There Escape is bound to a button of ours while the window is open, out of combat only (bindings can't change in a
--- fight: at its start Escape goes back to the game, and the window's X still closes it).
+-- fight: at its start Escape goes back to the game, and the window's X still closes it). Registered for both AnyDown
+-- and AnyUp (Forever's ActionButtonUseKeyDown sends key-down; an up-only button missed it), firing once per press.
 -- bindOnly: always the binding, on every client (the character panel: never a name in the game's list).
-function ui.closeOnEscape(f, bindOnly)
+-- onEscape: optional function(f) run instead of f:Hide() (to close transient popups before the window).
+ui.escapeFrames = {}
+ui.escapeAll = {}
+local function removeEscapeFrame(f)
+  for i = #ui.escapeFrames, 1, -1 do
+    if ui.escapeFrames[i].frame == f then table.remove(ui.escapeFrames, i) end
+  end
+end
+local function applyEscapeEntry(entry)
+  entry.ateDown = ui.escSwitching and true or false
+  if try(InCombatLockdown) then return end
+  try(ClearOverrideBindings, entry.frame)
+  if entry.frame:IsShown() and not entry.frame.ffDocked then
+    try(SetOverrideBindingClick, entry.frame, true, "ESCAPE", entry.button:GetName(), "LeftButton")
+  end
+end
+local function ensureEscapeEvents()
+  if ui.escapeEvents then return end
+  local ev = newFrame("Frame")
+  if not ev then return end
+  ui.escapeEvents = ev
+  pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_DISABLED") -- fires just before the lockdown, while bindings still change
+  pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
+  ev:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" then
+      for _, entry in ipairs(ui.escapeAll) do
+        entry.ateDown = false
+        try(ClearOverrideBindings, entry.frame)
+      end
+    else
+      local active = {}
+      for _, entry in ipairs(ui.escapeFrames) do active[entry.frame] = true end
+      for _, entry in ipairs(ui.escapeAll) do
+        entry.ateDown = false
+        if not active[entry.frame] then try(ClearOverrideBindings, entry.frame) end
+      end
+      -- re-bind in stack order (bottom to top) so the topmost window owns Escape
+      for _, entry in ipairs(ui.escapeFrames) do applyEscapeEntry(entry) end
+    end
+  end)
+end
+
+function ui.closeOnEscape(f, bindOnly, onEscape)
   local name = f:GetName()
   if not name then return end
   if not ui.padClient() and not bindOnly then
@@ -3012,23 +3055,46 @@ function ui.closeOnEscape(f, bindOnly)
   if type(SetOverrideBindingClick) ~= "function" or type(ClearOverrideBindings) ~= "function" then return end
   local b = newFrame("Button", name .. "Escape", UIParent)
   if not b then return end
-  try(b.RegisterForClicks, b, "AnyUp")
-  b:SetScript("OnClick", function() f:Hide() end)
-  local function bind()
-    if try(InCombatLockdown) then return end
-    try(ClearOverrideBindings, f)
-    if f:IsShown() then try(SetOverrideBindingClick, f, true, "ESCAPE", b:GetName()) end
+  try(b.RegisterForClicks, b, "AnyDown", "AnyUp")
+  local entry = { frame = f, button = b, ateDown = false }
+  local function close()
+    if type(onEscape) == "function" then onEscape(f) else f:Hide() end
   end
+  b:SetScript("OnClick", function(_, _, down)
+    if down then
+      entry.ateDown = true
+      ui.escSwitching = true
+      pcall(close)
+      ui.escSwitching = false
+    elseif entry.ateDown then
+      entry.ateDown = false
+    else
+      close()
+    end
+  end)
+  local function bind()
+    entry.ateDown = ui.escSwitching and true or false
+    removeEscapeFrame(f)
+    if f:IsShown() and not f.ffDocked then
+      ui.escapeFrames[#ui.escapeFrames + 1] = entry
+      applyEscapeEntry(entry)
+    else
+      if not try(InCombatLockdown) then
+        try(ClearOverrideBindings, f)
+        local top = ui.escapeFrames[#ui.escapeFrames]
+        if top then applyEscapeEntry(top) end
+      end
+    end
+  end
+  f.ffBindEscape = bind
+  ui.escapeAll[#ui.escapeAll + 1] = entry
+  ensureEscapeEvents()
   f:HookScript("OnShow", bind)
   f:HookScript("OnHide", bind)
-  local ev = newFrame("Frame")
-  if ev then
-    pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_DISABLED") -- fires just before the lockdown, while bindings still change
-    pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
-    ev:SetScript("OnEvent", function(_, event)
-      if event == "PLAYER_REGEN_DISABLED" then try(ClearOverrideBindings, f) else bind() end
-    end)
-  end
+  f:HookScript("OnMouseDown", function()
+    local top = ui.escapeFrames[#ui.escapeFrames]
+    if f:IsShown() and not f.ffDocked and (not top or top.frame ~= f) then bind() end
+  end)
   bind()
 end
 
@@ -6749,7 +6815,7 @@ function panel.makeOptions(page)
     .. "and whispers, invites and joining your group still warn.")
   o.goatAlerts = check(s, RIGHT, -78, "GOATED alerts", function(on)
     if on then initDB().goatAlerts = nil else initDB().goatAlerts = false end
-  end, "A goat bleat and a chat line when a GOATED player is near, once an hour each. The goat still shows without them.")
+  end, "A goat bleat and a chat line when a GOATED player is near, once an hour each (quiet while you stay in the same group). The goat still shows without them.")
   o.titheTips = check(s, LEFT + 182, -30, "Tithe tooltips", function(on)
     if on then initDB().titheTips = nil else initDB().titheTips = false end
   end, "Item tooltips say who the guild is saving an item for.")
@@ -7175,6 +7241,7 @@ function panel.dock(host, close)
   panel.wasOpen = f:IsShown() and true or false
   panel.levelBefore = num(try(f.GetFrameLevel, f), 1) -- its level among the windows, for when it's put back
   panel.docked, panel.hush, f.ffDocked = host, true, true
+  if f.ffBindEscape then f.ffBindEscape() end
   f:SetParent(host)
   try(f.SetFrameLevel, f, num(try(host.GetFrameLevel, host), 1) + 1)
   try(f.SetToplevel, f, false)
@@ -7218,6 +7285,7 @@ function panel.undock(show)
     f:Show()
     try(f.Raise, f)
   end
+  if f.ffBindEscape then f.ffBindEscape() end
   panel.hush = false
 end
 
@@ -8601,6 +8669,25 @@ function kos.sideUI(list, style)
   list.SOUND = style.sound
   list.EVERY = 3600
   list.log = {} -- what the combat log's GUIDs turned out to be: false, or { k, after }
+  list.inGroup = list.inGroup or {}
+
+  local function groupUnits()
+    local units = {}
+    if try(IsInRaid) then
+      for i = 1, num(try(GetNumGroupMembers), 0) do units[#units + 1] = "raid" .. i end
+    else
+      for i = 1, 4 do units[#units + 1] = "party" .. i end
+    end
+    return units
+  end
+
+  local function unitInGroup(key)
+    for _, unit in ipairs(groupUnits()) do
+      local k = list.forUnit(unit)
+      if k and Sync.kosKey(k.name) == key then return true end
+    end
+    return false
+  end
 
   -- The list's mark for a unit (nil when it has none, or it's you) and what the game says of it.
   -- info as in kos.forUnit; a list with nothing marked doesn't read the unit
@@ -8708,9 +8795,22 @@ function kos.sideUI(list, style)
   function list.spotted(k, info)
     kos.learn(k, info, list)
     if not list.alertsOn() then return end
-    if list.lately(initDB()[style.seen][Sync.kosKey(k.name)], time()) then return end
+    local key = Sync.kosKey(k.name)
+    -- staying in the same party or raid: once announced here, stay quiet until they leave the group
+    if style.quietInGroup and list.inGroup and list.inGroup[key] then
+      list.met(k.name)
+      return
+    end
+    if list.lately(initDB()[style.seen][key], time()) then
+      if style.quietInGroup and unitInGroup(key) then
+        list.inGroup[key] = true
+        list.met(k.name)
+      end
+      return
+    end
     if style.refused(info or { name = k.name }) then return end -- joined the guild since
     list.met(k.name)
+    if style.quietInGroup and unitInGroup(key) then list.inGroup[key] = true end
     style.near(k)
     list.play()
   end
@@ -8751,21 +8851,49 @@ function kos.sideUI(list, style)
       list.inGroup = {}
       return
     end
-    local units, now = {}, {}
-    if try(IsInRaid) then
-      for i = 1, num(try(GetNumGroupMembers), 0) do units[#units + 1] = "raid" .. i end
-    else
-      for i = 1, 4 do units[#units + 1] = "party" .. i end
-    end
-    for _, unit in ipairs(units) do
+    local now = {}
+    for _, unit in ipairs(groupUnits()) do
       local k, info = list.forUnit(unit)
       if k then
         local key = Sync.kosKey(k.name)
         now[key] = true
-        if not (list.inGroup and list.inGroup[key]) then joined(k, info) end
+        if not (list.inGroup and list.inGroup[key]) then
+          joined(k, info)
+        elseif style.quietInGroup then
+          list.met(k.name)
+        end
+      end
+    end
+    if style.quietInGroup and list.inGroup then
+      for key in pairs(list.inGroup) do
+        if not now[key] then list.met(key) end
       end
     end
     list.inGroup = now
+  end
+
+  -- Login / /reload while already in a group: silently remember recently announced groupmates so they stay quiet.
+  function list.initGroup()
+    if not style.quietInGroup then return end
+    if list.index().count == 0 then list.inGroup = {} return end
+    local now, seen, t = {}, initDB()[style.seen], time()
+    for _, unit in ipairs(groupUnits()) do
+      local k = list.forUnit(unit)
+      if k then
+        local key = Sync.kosKey(k.name)
+        if list.lately(seen[key], t) then
+          now[key] = true
+          list.met(k.name)
+        end
+      end
+    end
+    list.inGroup = now
+  end
+
+  -- Refresh timestamps for current groupmates on logout/reload so a long dungeon/raid stays quiet across /reload.
+  function list.touchGroup()
+    if not (style.quietInGroup and list.inGroup) then return end
+    for key in pairs(list.inGroup) do list.met(key) end
   end
 
   -- A guildmate marked someone just now: one chat line (marks passed on at login, older ones, stay quiet).
@@ -8786,6 +8914,10 @@ function kos.sideUI(list, style)
     if not list.find(info.name, info.class, info.guid) then list.met(info.name) end
     local k, new = list.mark(info, reason)
     if not k then return "who? /ff " .. style.cmd .. " <name> marks a player by name." end
+    if style.quietInGroup then
+      local key = Sync.kosKey(k.name)
+      if unitInGroup(key) then list.inGroup[key] = true end
+    end
     if not new then
       return k.name .. " was already " .. style.word
         .. (reason and "; the reason is now: " .. (k.reason ~= "" and k.reason or "none") or ".")
@@ -8944,6 +9076,7 @@ kos.sideUI(goat, {
   label = "GOATED", color = "|cffffd100", rgb = { 1, 0.82, 0 }, tint = { 1, 0.72, 0.1 },
   size = 26, point = "TOPRIGHT", x = -6, y = -6, plateX = -26,
   sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Goat.ogg" } }, switch = "goatAlerts", seen = "goatSeen",
+  quietInGroup = true,
   near = function(k)
     local why = str(k.reason):gsub("[%.%s]+$", "")
     print_(goat.ICON_TEXT .. " " .. k.name .. " is GOATED" .. (why ~= "" and (": " .. why) or "")
@@ -9585,6 +9718,7 @@ if kos.events then
     elseif event == "PLAYER_LOGIN" then
       kos.guid = nil
       pcall(kos.hookMenus)
+      pcall(goat.initGroup)
     end
   end)
 end
@@ -9693,6 +9827,7 @@ if frame then
         if loggedIn then recordRecipes(event) end
       elseif event == "PLAYER_LOGOUT" then
         loggingOut = true
+        pcall(goat.touchGroup)
         recordCharacter()
         recordAltBank(false)
       else

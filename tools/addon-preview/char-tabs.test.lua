@@ -2142,6 +2142,89 @@ do
   -- the rest, their own taint check: nothing of the game's written
   check(#FakeGame.tainted(E) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(E), "; "))
 end
+-- ---------------------------------------- Escape across side tabs and docked FF --
+-- Forever (gamepad = true): Escape closes the character panel on every side tab including the docked Fantasy Force tab;
+-- docking never steals Escape, switching away when FF was already open keeps CharPanel on top for Escape, transient
+-- popups/focused search boxes clear first, combat end re-binds to CharPanel (not docked FF), and closing leaves zero
+-- stray override bindings.
+do
+  local G = mk("Azujin Pad", "SHAMAN", { gamepad = true })
+  local GC, GP = G.ns.char, G.ns.ff.panel
+  local uiBefore = #G.env.UISpecialFrames
+  G.slash("char")
+  local gf = G.env.FantasyForceCharPanel
+  local wantCmd = "CLICK " .. gf:GetName() .. "Escape:LeftButton"
+
+  -- every side tab closes cleanly on key-down Escape and leaves no stray overrides
+  for _, key in ipairs({ "character", "reputation", "skills", "pvp", "currency", "statistics", "ff" }) do
+    if not visible(gf) then G.slash("char") end
+    press(GC.tabButton(key))
+    run(1)
+    check(GC.tab() == key, "on tab " .. key)
+    check(G.keyCommand("ESCAPE") == wantCmd, "tab " .. key .. ": CharPanel owns Escape, got " .. tostring(G.keyCommand("ESCAPE")))
+    if key == "ff" and GP.frame then
+      check(G.overrides[GP.frame] == nil, "docked FF holds no Escape override of its own")
+    end
+    check(FakeGame.pressEscape(G, "down") and not visible(gf), "tab " .. key .. ": Escape closes CharPanel")
+    check(G.keyCommand("ESCAPE") == nil, "tab " .. key .. ": no stray Escape override")
+    if GP.frame then check(not GP.docked and not visible(GP.frame), "tab " .. key .. ": FF undocked cleanly") end
+  end
+
+  -- docked FF: Commands overlay closes on 1st Escape, CharPanel closes on 2nd
+  G.slash("char")
+  press(GC.tabButton("ff"))
+  local gw = GP.frame
+  FakeGame.click(G, GP.helpButton)
+  check(visible(GP.commands), "docked Commands open")
+  check(FakeGame.pressEscape(G) and not visible(GP.commands) and visible(gf) and GP.docked == GC.tabPages.ff,
+    "1st Escape closes docked Commands, panel stays")
+  check(FakeGame.pressEscape(G) and not visible(gf) and not GP.docked and not visible(gw),
+    "2nd Escape closes CharPanel and undocks FF")
+  check(G.keyCommand("ESCAPE") == nil, "no stray override after Commands + Escape")
+
+  -- docked FF: focused search box clears focus on 1st Escape, CharPanel closes on 2nd
+  G.slash("char")
+  press(GC.tabButton("ff"))
+  FakeGame.click(G, GP.tabs[1]) -- Bank
+  local sb = GP.views.Bank.search
+  check(sb and visible(sb), "docked Bank search box visible")
+  sb:SetFocus()
+  check(sb:HasFocus(), "search box focused")
+  check(FakeGame.pressEscape(G) and not sb:HasFocus() and visible(gf), "1st Escape clears search box focus, panel stays")
+  check(FakeGame.pressEscape(G) and not visible(gf) and not GP.docked and G.keyCommand("ESCAPE") == nil,
+    "2nd Escape closes CharPanel after search box")
+
+  -- FF open on its own BEFORE docking -> dock -> switch to Reputation (FF stays open behind) -> 1st Escape closes
+  -- CharPanel, 2nd Escape closes standalone FF!
+  G.slash("bank")
+  check(visible(gw) and not GP.docked, "FF open standalone")
+  G.slash("char")
+  press(GC.tabButton("ff"))
+  check(GP.docked == GC.tabPages.ff and G.overrides[gw] == nil, "docked: standalone FF gave up Escape")
+  press(GC.tabButton("reputation"))
+  check(not GP.docked and visible(gw) and visible(gf), "switched tab: FF back standalone, CharPanel still open")
+  check(G.keyCommand("ESCAPE") == wantCmd, "CharPanel stays on top for Escape, got " .. tostring(G.keyCommand("ESCAPE")))
+  check(FakeGame.pressEscape(G, "down") and not visible(gf) and visible(gw), "1st Escape closes CharPanel, standalone FF stays")
+  check(G.keyCommand("ESCAPE") == "CLICK " .. gw:GetName() .. "Escape:LeftButton", "standalone FF now owns Escape")
+  check(FakeGame.pressEscape(G, "down") and not visible(gw) and G.keyCommand("ESCAPE") == nil, "2nd Escape closes standalone FF")
+
+  -- opened on docked FF tab during combat -> combat ends -> CharPanel (not docked FF) owns Escape
+  G.fire("PLAYER_REGEN_DISABLED")
+  G.combat = true
+  G.slash("char")
+  press(GC.tabButton("ff"))
+  check(GP.docked == GC.tabPages.ff and G.keyCommand("ESCAPE") == nil, "in combat on FF tab: no override")
+  G.combat = false
+  G.fire("PLAYER_REGEN_ENABLED")
+  check(G.overrides[gw] == nil and G.keyCommand("ESCAPE") == wantCmd,
+    "combat over on FF tab: CharPanel owns Escape, got " .. tostring(G.keyCommand("ESCAPE")))
+  check(FakeGame.pressEscape(G, "down") and not visible(gf) and not GP.docked and G.keyCommand("ESCAPE") == nil,
+    "Escape closes after combat on FF tab")
+
+  check(#G.env.UISpecialFrames == uiBefore, "never wrote to UISpecialFrames on Forever")
+  check(#FakeGame.tainted(G) == 0, "nothing tainted on Forever: " .. table.concat(FakeGame.tainted(G), "; "))
+end
+
 check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
 
 print("char-tabs: all checks passed")

@@ -953,6 +953,9 @@ function FakeGame.newClient(o)
   -- changing an override from addon code in combat is blocked, like the game's
   client.bindings = { OPENCHAT = { "ENTER" }, OPENCHATSLASH = { "/" }, REPLY = { "R" } }
   client.overrides = {}
+  client.overrideMeta = {}
+  client.overrideSeq = 0
+  env.GetCurrentKeyBoardFocus = function() return client.focus end
   env.GetBindingKey = function(command) return table.unpack(client.bindings[command] or {}) end
   -- the player's own binding on a key (overrides aside), "" for none, as the game's GetBindingAction(key, false)
   env.GetBindingAction = function(key)
@@ -961,13 +964,16 @@ function FakeGame.newClient(o)
     end
     return ""
   end
-  env.SetOverrideBinding = function(owner, _, key, command)
+  env.SetOverrideBinding = function(owner, isPriority, key, command)
     if client.combat and fromAddon(2) then
       client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SetOverrideBinding()")
       error("SetOverrideBinding is blocked in combat", 2)
     end
+    client.overrideSeq = client.overrideSeq + 1
     client.overrides[owner] = client.overrides[owner] or {}
     client.overrides[owner][key] = command
+    client.overrideMeta[owner] = client.overrideMeta[owner] or {}
+    client.overrideMeta[owner][key] = { prio = isPriority and true or false, seq = client.overrideSeq }
     client.bindingChanges = (client.bindingChanges or 0) + 1
   end
   env.ClearOverrideBindings = function(owner)
@@ -976,20 +982,35 @@ function FakeGame.newClient(o)
       error("ClearOverrideBindings is blocked in combat", 2)
     end
     client.overrides[owner] = nil
+    client.overrideMeta[owner] = nil
   end
   -- a key clicking a button by name: "CLICK name:LeftButton", as the game writes it
-  env.SetOverrideBindingClick = function(owner, _, key, buttonName, mouseButton)
+  env.SetOverrideBindingClick = function(owner, isPriority, key, buttonName, mouseButton)
     if client.combat and fromAddon(2) then
       client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SetOverrideBindingClick()")
       error("SetOverrideBindingClick is blocked in combat", 2)
     end
+    client.overrideSeq = client.overrideSeq + 1
     client.overrides[owner] = client.overrides[owner] or {}
     client.overrides[owner][key] = "CLICK " .. tostring(buttonName) .. ":" .. (mouseButton or "LeftButton")
+    client.overrideMeta[owner] = client.overrideMeta[owner] or {}
+    client.overrideMeta[owner][key] = { prio = isPriority and true or false, seq = client.overrideSeq }
     client.bindingChanges = (client.bindingChanges or 0) + 1
   end
-  -- What a key does now: an override first, else the player's binding.
+  -- What a key does now: an override first (priority beats plain, most recent wins, as in the game), else the player's.
   function client.keyCommand(key)
-    for _, keys in pairs(client.overrides) do if keys[key] then return keys[key] end end
+    local bestCmd, bestPrio, bestSeq = nil, false, -1
+    for owner, keys in pairs(client.overrides) do
+      local cmd = keys[key]
+      if cmd then
+        local m = client.overrideMeta[owner] and client.overrideMeta[owner][key]
+        local prio, seq = m and m.prio or false, m and m.seq or 0
+        if not bestCmd or (prio and not bestPrio) or (prio == bestPrio and seq > bestSeq) then
+          bestCmd, bestPrio, bestSeq = cmd, prio, seq
+        end
+      end
+    end
+    if bestCmd then return bestCmd end
     for command, keys in pairs(client.bindings) do
       for _, k in ipairs(keys) do if k == key then return command end end
     end
@@ -2570,24 +2591,54 @@ function FakeGame.mouseAt(client, x, y)
   return best
 end
 
--- Escape: an override binding of the key clicks its button; else the game hides the shown frames named in
--- UISpecialFrames.
-function FakeGame.pressEscape(client)
-  local command = client.keyCommand("ESCAPE")
-  local target, button = tostring(command or ""):match("^CLICK (.-):(.*)$")
-  if target then
-    for _, x in pairs(client.frames) do
-      if x._name == target then FakeGame.click(client, x, button) return true end
-    end
+-- Whether a button registered for a given mouse button and press/release state (default: LeftButtonUp, as in the game).
+local function acceptsClick(f, button, down)
+  local wantAny = down and "AnyDown" or "AnyUp"
+  local wantBtn = (button or "LeftButton") .. (down and "Down" or "Up")
+  local list = f._clicks
+  if not list or #list == 0 then return not down and (button == nil or button == "LeftButton") end
+  for _, c in ipairs(list) do
+    if c == wantAny or c == wantBtn then return true end
+  end
+  return false
+end
+
+-- Escape: a focused EditBox gets OnEscapePressed first; then a shown frame taking keys (OnKeyDown); then an override
+-- binding of the key clicks its button (honouring RegisterForClicks: key-down then key-up, or only mode "down"/"up");
+-- else the game hides the shown frames named in UISpecialFrames.
+function FakeGame.pressEscape(client, mode)
+  local focus = client.focus
+  if focus and focus:IsVisible() then
+    if focus._scripts.OnEscapePressed then focus._scripts.OnEscapePressed(focus)
+    else focus:ClearFocus() end
+    return true
   end
   local closed = false
-  -- a shown frame taking keys (OnKeyDown) gets Escape first; one that stops it propagating keeps it
+  -- a shown frame taking keys (OnKeyDown) gets Escape before bindings; one that stops it propagating keeps it
   for id = client.nextId, 1, -1 do
     local f = client.frames[id]
     if f and f._keyboard and f._scripts.OnKeyDown and f:IsVisible() then
       f._scripts.OnKeyDown(f, "ESCAPE")
       closed = true
       if f._propagate == false then return true end
+    end
+  end
+  local command = client.keyCommand("ESCAPE")
+  local target, button = tostring(command or ""):match("^CLICK (.-):(.*)$")
+  if target then
+    for _, x in pairs(client.frames) do
+      if x._name == target then
+        local fired = false
+        if mode ~= "up" and acceptsClick(x, button, true) then
+          FakeGame.click(client, x, button, true, true)
+          fired = true
+        end
+        if mode ~= "down" and client.keyCommand("ESCAPE") == command and acceptsClick(x, button, false) then
+          FakeGame.click(client, x, button, false, true)
+          fired = true
+        end
+        return fired
+      end
     end
   end
   for _, n in ipairs(client.env.UISpecialFrames) do

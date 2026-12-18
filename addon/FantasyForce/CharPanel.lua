@@ -1010,10 +1010,8 @@ function C.make()
     pcall(C.syncUse) -- the secure buttons go with it (out of a fight; in one they can't)
     for _, fn in ipairs(C.hooks.hide) do C.hooked(fn) end
   end)
-  ui.closeOnEscape(f, true)
-  -- Escape (our own button, bound while the page shows) closes the picker or a tip before the page
-  local esc = _G[(f:GetName() or "") .. "Escape"]
-  if esc then esc:SetScript("OnClick", function() if not C.closeLayer() then f:Hide() end end) end
+  -- Escape (our own button, bound while the page shows) closes a popup or tip before the page
+  ui.closeOnEscape(f, true, function() if not C.closeLayer() then f:Hide() end end)
   return f
 end
 
@@ -3655,13 +3653,18 @@ function C.clickedAnywhere()
   end
 end
 
--- Escape on the page: the swap list, a radial or a tip first, the page after.
+-- Escape on the page: the swap list, a radial, a tip, the set card or docked FF's commands first, the page after.
 function C.closeLayer()
   if C.closeSwap() then return true end
   for _, pk in ipairs(C.radials) do
     if pk:IsShown() and not pk.closing then C.closeRadial(pk) return true end
   end
   if C.tipView and C.tipView:IsShown() then C.hideTip(true) return true end
+  if C.setsSheet and C.setsSheet.card and C.setsSheet.card:IsShown() then C.setsSheet.card:Hide() return true end
+  if ff.panel and ff.panel.docked and ff.panel.commands and ff.panel.commands:IsShown() then
+    ff.panel.commands:Hide()
+    return true
+  end
   return false
 end
 
@@ -4274,7 +4277,11 @@ function C.open(by)
     return false
   end
   C.openedBy = by
-  if not f:IsShown() then f:Show() else pcall(C.refresh) end
+  if not f:IsShown() then f:Show()
+  else
+    if f.ffBindEscape then f.ffBindEscape() end
+    pcall(C.refresh)
+  end
   return true
 end
 
@@ -4575,8 +4582,12 @@ function C.heroView(on, moving)
     b:SetAllPoints(WorldFrame or UIParent)
     try(b.SetFrameStrata, b, "TOOLTIP")
     try(b.EnableMouse, b, true)
-    try(b.RegisterForClicks, b, "AnyUp")
-    b:SetScript("OnClick", function() C.heroView(false) end)
+    try(b.RegisterForClicks, b, "AnyDown", "AnyUp")
+    b:SetScript("OnClick", function(_, _, down)
+      if down then ui.escSwitching = true end
+      pcall(C.heroView, false)
+      if down then ui.escSwitching = false end
+    end)
     -- the wheel too, so nothing else moves the camera's zoom while it's on (it goes back to the very zoom it found)
     try(b.EnableMouseWheel, b, true)
     b:SetScript("OnMouseWheel", function() end)
@@ -4613,7 +4624,7 @@ function C.heroView(on, moving)
   hv.catcher.age = 0
   hv.catcher:Show()
   try(hv.catcher.Raise, hv.catcher)
-  try(SetOverrideBindingClick, hv.catcher, true, "ESCAPE", "FantasyForceHeroView")
+  try(SetOverrideBindingClick, hv.catcher, true, "ESCAPE", "FantasyForceHeroView", "LeftButton")
   try(UIParent.SetAlpha, UIParent, 0)
   hv.turned = 0 -- the catcher's frames turn the camera from here (C.heroTurnAt)
   -- the zoom it finds, and in to show you whole
