@@ -48,8 +48,9 @@ local function mk(name, class, opts)
     roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end,
     onCast = function(spell, unit)
       local aura = LANDS[spell]
-      if not aura or c.miss then return end -- c.miss: out of sight, the cast went nowhere
       local m = c.unit(unit or "target") or c.unit("player")
+      if spell == "Resurrection" and m and not c.miss then m.rezzing = true end
+      if not aura or c.miss then return end -- c.miss: out of sight, the cast went nowhere
       if not m then return end
       local who = { m }
       if PARTY_WIDE[spell] then
@@ -355,4 +356,29 @@ do
   who = ringed(Sun, "blessings", "protection")
   check(who == "Sun", "nobody aimed at: you, as before: " .. tostring(who))
   check(#Sun.blocked == 0, "nothing blocked: " .. table.concat(Sun.blocked, "; "))
+end
+
+-- ----------------------------------------------------------- resurrections --
+-- Resurrection on whoever's dead: your dead friendly target, else the group's dead in reach, one not already being
+-- brought back.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Rok", class = "SHAMAN", dead = true, far = true },
+    { name = "Garrosh", class = "WARRIOR", dead = true }, { name = "Vol", class = "WARLOCK", ghost = true } } }
+  local Ana = mk("Ana", "PRIEST", { group = group })
+  Ana.targetName = "Sylvi"
+  local who, got = buffed(Ana, "resurrect")
+  check(got.cast and got.cast.spell == "Resurrection" and who == "Garrosh",
+    "your target's alive, Rok's too far: Garrosh, the dead in reach: " .. tostring(who))
+  check(got.said, "and its line")
+  who = buffed(Ana, "resurrect")
+  check(who == "Vol", "Garrosh is being brought back: Vol, released: " .. tostring(who))
+  who, got = buffed(Ana, "resurrect")
+  check(not who and printed(Ana, "Nobody dead in reach.", got.chat + 1), "only Rok, too far: nothing, and why")
+  Ana.targetName, Ana.targetDead, Ana.targetClass = "Wanderer", true, "ROGUE"
+  who = buffed(Ana, "resurrect")
+  check(who == "Wanderer", "a dead friendly player targeted, outside the group: them: " .. tostring(who))
+  Ana.targetName, Ana.targetDead, Ana.targetClass = nil, nil, nil
+  group.members[2].dead, group.members[3].dead, group.members[4].ghost = nil, nil, nil
+  who, got = buffed(Ana, "resurrect")
+  check(not who and printed(Ana, "Nobody's dead.", got.chat + 1), "nobody dead: nothing, and why")
 end

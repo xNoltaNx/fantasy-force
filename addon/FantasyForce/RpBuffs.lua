@@ -114,9 +114,9 @@ local function yes(fn, ...)
   return try(fn, ...) and true or false
 end
 
--- What the game says of a unit for this buff: { unit, name, class, dead, left (seconds of it left; nil: missing),
--- reach (alive, or dead for a resurrection; connected, visible and in range) }, or nil for nobody to buff there (no
--- player, an enemy).
+-- What the game says of a unit for this buff: { unit, name, class, left (seconds of it left; nil: missing), need
+-- (missing it; for a resurrection, dead), reach (alive, or for a resurrection dead and not being brought back already,
+-- and not you; connected, visible and in range) }, or nil for nobody to buff there (no player, an enemy).
 function B.read(unit, spec, spell)
   if not try(UnitExists, unit) or not try(UnitIsPlayer, unit) then return nil end
   if unit ~= "player" and not B.friend(unit) then return nil end
@@ -132,9 +132,15 @@ function B.read(unit, spec, spell)
     end
   end
   local dead = try(UnitIsDeadOrGhost, unit) and true or false
-  local reach = dead == (spec.dead and true or false) and (unit == "player" or (yes(UnitIsConnected, unit)
-    and yes(UnitIsVisible, unit) and B.inRange(unit, spell)))
-  return { unit = unit, name = name, class = str(class), dead = dead, left = left, reach = reach }
+  local ok = unit == "player" or (yes(UnitIsConnected, unit) and yes(UnitIsVisible, unit) and B.inRange(unit, spell))
+  local need, reach
+  if spec.dead then
+    need = dead
+    reach = dead and ok and unit ~= "player" and not try(UnitHasIncomingResurrection, unit)
+  else
+    need, reach = not left, ok and not dead
+  end
+  return { unit = unit, name = name, class = str(class), left = left, need = need, reach = reach and true or false }
 end
 
 -- Whether r's class takes it: mana users only, or only the others, or anyone.
@@ -178,7 +184,7 @@ function B.skipped(spell, r)
 end
 
 -- Those it may go on, in order, once each: { r ... } (B.read's) whose class takes it, in reach; and whether any who
--- lack it are out of reach.
+-- need it are out of reach.
 function B.candidates(spec, spell)
   local out, seen, away = {}, {}, false
   local units, subs = B.units()
@@ -188,7 +194,7 @@ function B.candidates(spec, spell)
       seen[r.name] = true
       r.sub = subs[r.name] -- nil: not in your group (a target from outside it)
       if B.fits(spec, r) then
-        if r.reach then out[#out + 1] = r elseif not r.left then away = true end
+        if r.reach then out[#out + 1] = r elseif r.need then away = true end
       end
     end
   end
@@ -205,38 +211,41 @@ function B.groupFor(spec, r, list)
   if not g or not r.sub or not A.known(g.spell) or not B.carries(g.reagents) then return nil end
   local n = 0
   for _, o in ipairs(list) do
-    if not o.left and o.sub and ((g.by == "class" and o.class == r.class) or (g.by ~= "class" and o.sub == r.sub)) then
+    if o.need and o.sub and ((g.by == "class" and o.class == r.class) or (g.by ~= "class" and o.sub == r.sub)) then
       n = n + 1
     end
   end
   return n >= B.GROUP_AT and g.spell or nil
 end
 
--- The pick of base going on r (as spell: its group version).
-local function on(base, r, spell)
+-- The pick of base going on r (as spell: its group version): the macro line names them, a friend (help), alive for a
+-- buff (nodead).
+local function on(spec, base, r, spell)
   local unit = r.unit
   spell = spell or base
+  local cond = unit == "player" and "" or (spec.dead and ",help" or ",help,nodead")
   return { base = base, spell = spell, unit = unit, who = r.name, name = unit ~= "player" and r.name or nil,
-    group = spell ~= base, ready = B.ready(spell),
-    line = "/cast [@" .. unit .. (unit == "player" and "" or ",help,nodead") .. "] " .. spell }
+    group = spell ~= base, ready = B.ready(spell), line = "/cast [@" .. unit .. cond .. "] " .. spell }
 end
 
 -- What a press of e casts now: { spell, unit, name (nil: you), line (the macro line), base (e's spell), who (their
 -- name), ready (B.ready) }, or { why } (the one line to say when nobody needs it); nil when e isn't a smart one. The
--- first missing it, not tried a moment ago; else the one with least left, under REFRESH; else nothing.
+-- first needing it (missing it; dead, for a resurrection), not tried a moment ago; else for a buff the one with least
+-- left, under REFRESH; else nothing.
 function B.pick(e)
   local spec, spell = B.spec(e)
   if not spec then return nil end
   local list, away = B.candidates(spec, spell)
   for _, r in ipairs(list) do
-    if not r.left then
-      if B.skipped(spell, r) then away = true else return on(spell, r, B.groupFor(spec, r, list)) end
+    if r.need then
+      if B.skipped(spell, r) then away = true else return on(spec, spell, r, B.groupFor(spec, r, list)) end
     end
   end
   local least
   for _, r in ipairs(list) do
     if r.left and r.left < B.REFRESH and (not least or r.left < least.left) then least = r end
   end
-  if least then return on(spell, least) end
+  if least then return on(spec, spell, least) end
+  if spec.dead then return { spell = spell, why = away and "Nobody dead in reach." or "Nobody's dead." } end
   return { spell = spell, why = "Everyone " .. (away and "in reach " or "") .. "has " .. spell .. "." }
 end
