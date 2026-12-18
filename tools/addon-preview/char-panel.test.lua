@@ -2049,6 +2049,60 @@ do
   H.slash("char")
 end
 
+-- ------------------------------------------------------------ the vignette --
+-- The Director, 17 Dec (build 12, the troll over Sen'jin's bright, busy village): "let's have a soft vignette behind our
+-- character to make it a little more in focus". One texture of ours over the painting and under the model, never on
+-- it: the painting's corners go darker, and behind the figure a veil of the painting's own air calms it. (A dark dim
+-- there lost the figure: the troll's robes are darker than the painting. On the Director's screenshot a dark dim took
+-- the figure against the painting round it from 3.13:1 to 1.85:1; the air's veil, soft, to 3.21:1.) Soft by default;
+-- medium and strong on a switch that changes it in place. The same over every backdrop, in each one's air, a swap
+-- still touching nothing of the model; the 3D view's size in both views.
+do
+  local V = mk("Kettle Vignette", "MAGE")
+  local VC = V.ns.char
+  V.slash("char")
+  run(0.3)
+  local box = VC.box
+  local v = box.vignette
+  check(v and type(v._texture) == "string" and v._texture:find("CharVignette$"), "a vignette of ours on the hero's box")
+  -- over the painting, the one fading out, the grade and the haze; under the model, which is a frame over the box
+  check(v:GetParent() == box and v._layer == "BACKGROUND", "the box's own texture, in its background")
+  for _, t in ipairs({ box.art, box.artWas, box.grade, box.haze }) do
+    check(t._layer == "BACKGROUND" and t._sublevel < v._sublevel, "over the painting's layers: " .. tostring(t._sublevel))
+  end
+  check(VC.model:GetParent() == box and v:GetParent() ~= VC.model, "never on the model")
+  local function same(a, b)
+    local al, ab, aw, ah = FakeGame.rect(V, a)
+    local bl, bb, bw, bh = FakeGame.rect(V, b)
+    return al and math.abs(al - bl) < 0.5 and math.abs(ab - bb) < 0.5 and math.abs(aw - bw) < 0.5 and math.abs(ah - bh) < 0.5
+  end
+  -- the 3D view's size in both views
+  VC.setView("around")
+  check(same(v, box), "round the hero: the box's size")
+  VC.setView("list")
+  check(same(v, box), "the list: the box's size")
+  -- soft by default; medium and strong in place (nothing made again), kept for the account
+  check(VC.vignette() == "soft" and v:GetAlpha() == VC.VIGNETTE.soft, "soft by default: " .. v:GetAlpha())
+  check(VC.VIGNETTE.soft < VC.VIGNETTE.medium and VC.VIGNETTE.medium < VC.VIGNETTE.strong, "soft, medium, strong")
+  for _, k in ipairs({ "medium", "strong", "soft" }) do
+    VC.setVignette(k)
+    check(box.vignette == v and v:GetAlpha() == VC.VIGNETTE[k], k .. " in place: " .. v:GetAlpha())
+    check(V.db().charPanel.vignette == (k ~= "soft" and k or nil), "kept for the account: " .. k)
+  end
+  -- in the painting's air, and the same over the next backdrop (its air), the model untouched
+  local fog = VC.look().art.fog
+  check(v._vertex and v._vertex[1] == fog[1] and v._vertex[3] == fog[3], "tinted with the painting's air")
+  local n, alpha = #V.modelCalls, v:GetAlpha()
+  FakeGame.click(V, VC.backdropButton)
+  for _ = 1, 30 do FakeGame.update(V, 1 / 60) end
+  local fog2 = VC.look().art.fog
+  check(fog2 ~= fog and v._vertex[1] == fog2[1] and v._vertex[2] == fog2[2], "the next place's air")
+  check(box.vignette == v and v:GetAlpha() == alpha and v._texture:find("CharVignette$"), "the same vignette over it")
+  check(#modelCalls(V, n) == 0, "a backdrop switch: still no model call: " .. table.concat(modelCalls(V, n), ","))
+  FakeGame.click(V, VC.backdropButton)
+  V.slash("char")
+end
+
 -- --------------------------------------------------------------- Hero View --
 -- The interface is dimmed away (UIParent:SetAlpha(0)), never hidden: UIParent hidden or shown from the addon's call
 -- runs every game frame's OnHide or OnShow tainted, and the game's own buttons then say an addon stopped them.
