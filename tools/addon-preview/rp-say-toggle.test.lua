@@ -140,7 +140,7 @@ do
   check(rp.chatWay() == "say", "an odd way given is Say")
 end
 
--- ================================================================= the chip --
+-- =================================================== Options and the editor --
 local function shown(f) return f and f:IsVisible() and true or false end
 local function tick(c, sec)
   for _ = 1, math.floor(sec * 60 + 0.5) do
@@ -157,7 +157,6 @@ local function rectOf(c, f, grow)
   grow = grow or 0
   return { l = l - grow, b = b - grow, r = l + w + grow, t = b + h + grow }
 end
-local function overlap(a, b) return a.l < b.r and b.l < a.r and a.b < b.t and b.b < a.t end
 local function slices(c)
   local out = {}
   for _, b in ipairs(c.ns.rpWheel.slices or {}) do if b.sit then out[#out + 1] = b end end
@@ -167,57 +166,6 @@ local function sliceFor(c, key)
   for _, b in ipairs(slices(c)) do if b.sit.key == key then return b end end
   error("no " .. key .. " button", 2)
 end
--- a real click where the mouse is (the frame on top there takes it), seen by the frames' OnUpdate too
-local function clickAt(c, x, y)
-  cursor.x, cursor.y = x, y
-  FakeGame.moveCursor(c, x, y)
-  c.mouseDown = true
-  tick(c, 1 / 60)
-  local f = FakeGame.mouseClick(c, "LeftButton")
-  c.mouseDown = false
-  tick(c, 1 / 60)
-  return f
-end
--- whether a rect (l, b, r, t) touches a round button at (x, y), rad across half
-local function onRound(rc, x, y, rad)
-  local nx, ny = math.max(rc.l, math.min(x, rc.r)), math.max(rc.b, math.min(y, rc.t))
-  return (nx - x) ^ 2 + (ny - y) ^ 2 < rad * rad
-end
--- the chip sits clear of every slice's round button, each at its largest (under the mouse)
-local function clear(c)
-  local W = c.ns.rpWheel
-  local cr = rectOf(c, W.chip)
-  local f = c.env.FantasyForceRpWheel
-  local fx, fy = centre(c, f)
-  for _, b in ipairs(slices(c)) do
-    if onRound(cr, fx + b.spot.x, fy + b.spot.y, W.BTN * W.HOVER / 2) then return false, b.sit.label end
-  end
-  return true, "-"
-end
-
--- every wheel the layout can make, near an edge or not, few slices or many: the chip at its widest is on none of them
-do
-  local W = Z.ns.rpWheel
-  local SW, SH = 1440, 870
-  local hw, hh = W.CHIP_MAX / 2, W.CHIP_H / 2
-  for _, at in ipairs({ { SW / 2, SH / 2 }, { 26, SH / 2 }, { SW - 26, SH / 2 }, { SW / 2, 26 }, { SW / 2, SH - 26 },
-    { 26, 26 }, { SW - 26, SH - 26 }, { 120, 300 } }) do
-    for _, n in ipairs({ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18, 24, 30 }) do
-      for _, y in ipairs({ W.CHIP_Y, -W.CHIP_Y }) do
-        local rc = { l = -hw, r = hw, b = y - hh, t = y + hh }
-        for i, s in ipairs(W.layout(n, at[1], at[2], SW, SH)) do
-          check(not onRound(rc, s.x, s.y, W.BTN * W.HOVER / 2), "the chip on slice " .. i .. " of " .. n .. " at "
-            .. at[1] .. ", " .. at[2])
-        end
-      end
-    end
-  end
-  -- and never on the icon, nor on the pie's middle mark
-  check(math.abs(W.CHIP_Y) - W.CHIP_H / 2 >= W.ICON / 2 and math.abs(W.CHIP_Y) - W.CHIP_H / 2 > W.DEAD,
-    "clear of the icon and the middle")
-end
-
--- on the icon's wheel: a small chip under the middle reads where lines go; a click flips it in place
 -- a situation of c's own with one known line (action and speech), so what goes out is known
 local function testLine(c)
   local cdb, cwho = c.db(), c.ns.rp.who()
@@ -225,81 +173,9 @@ local function testLine(c)
   check(c.ns.RpLines.addLine(cdb, cwho, s.key, { kind = "emote", text = "grins. \"Both, mon.\"" }), "a test line")
   c.ns.rp.changed()
 end
-do
-  local C = mk("Kettle Brewgut")
-  local CW, crp = C.ns.rpWheel, C.ns.rp
-  testLine(C)
-  slash(C, "/rp")
-  local icon = C.env.FantasyForceRpIcon
-  FakeGame.click(C, icon, "LeftButton")
-  tick(C, 0.4)
-  local chip = CW.chip
-  check(chip and shown(chip) and chip:GetAlpha() > 0.99, "the wheel shows the chip")
-  check(chip.text._text == "Say", "it reads Say to start: " .. tostring(chip.text._text))
-  local ok, on = clear(C)
-  check(ok, "clear of every slice: not on " .. tostring(on))
-  local ix, iy = centre(C, icon)
-  local x, y = centre(C, chip)
-  check(math.abs(x - ix) < 0.5 and y < iy, "just under the icon")
-  local ir, cr = rectOf(C, icon), rectOf(C, chip)
-  check(not overlap(ir, cr), "never on the icon")
-  -- in a party: one click and it reads Party, the wheel still open; the next line goes to the party
-  party(C, true)
-  C.fire("GROUP_ROSTER_UPDATE")
-  check(chip.text._text == "Say", "Say in a party still reads Say")
-  check(clickAt(C, x, y) == chip, "a click there lands on the chip")
-  check(crp.chatWay() == "group" and chip.text._text == "Party", "one click: Party: " .. tostring(chip.text._text))
-  check(CW.shown(), "and the wheel stays open")
-  tick(C, 0.2)
-  ok, on = clear(C)
-  check(ok, "still clear of every slice, reading Party: not on " .. tostring(on))
-  local n = #(C.said or {})
-  FakeGame.click(C, sliceFor(C, "test"), "LeftButton")
-  check(sent(C, n) == "EMOTE: grins. / PARTY: Both, mon.", "the next line goes to the party: " .. sent(C, n))
-  tick(C, 0.4)
-  -- the party becomes a raid: it reads Raid
-  FakeGame.click(C, icon, "LeftButton")
-  tick(C, 0.4)
-  raid(C, true)
-  C.fire("GROUP_ROSTER_UPDATE")
-  check(chip.text._text == "Raid", "in a raid it reads Raid: " .. tostring(chip.text._text))
-  -- no group: Group, lines to /say till you join one
-  raid(C, false)
-  party(C, false)
-  C.fire("GROUP_ROSTER_UPDATE")
-  check(chip.text._text == "Group", "Group with no group reads Group: " .. tostring(chip.text._text))
-  -- its tooltip: what it does, and Shift
-  chip._scripts.OnEnter(chip)
-  local tip = table.concat(C.tooltip._lines, " ")
-  check(C.tooltip._shown and tip:find("/say", 1, true) and tip:find("Shift", 1, true), "its tooltip says what a click does and Shift: " .. tip)
-  -- a click flips it back in place, the tooltip following
-  FakeGame.click(C, chip, "LeftButton")
-  check(crp.chatWay() == "say" and chip.text._text == "Say", "a click: Say again")
-  tip = table.concat(C.tooltip._lines, " ")
-  check(C.tooltip._text and C.tooltip._text:find("Say", 1, true) and tip:find("party or raid", 1, true), "the tooltip follows: " .. tip)
-  chip._scripts.OnLeave(chip)
-  -- the wheel closing takes it with it
-  FakeGame.click(C, icon, "LeftButton")
-  tick(C, 0.4)
-  check(not shown(chip), "gone with the wheel")
-  -- the icon at the screen's foot: the chip above the middle, whole on the screen
-  icon:ClearAllPoints()
-  icon:SetPoint("CENTER", C.env.UIParent, "BOTTOMLEFT", 400, 24)
-  FakeGame.click(C, icon, "LeftButton")
-  tick(C, 0.4)
-  local _, cy = centre(C, chip)
-  local _, iy2 = centre(C, icon)
-  check(cy > iy2 and rectOf(C, chip).b >= 0, "at the screen's foot: above the middle, on the screen")
-  ok, on = clear(C)
-  check(ok, "and clear of every slice there: not on " .. tostring(on))
-  FakeGame.click(C, icon, "LeftButton")
-  tick(C, 0.4)
-  check(#FakeGame.tainted(C) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(C), "; "))
-end
 
--- ------------------------------------------------- Options and the editor --
 -- the same toggle, "Lines to [ Say ]": in the FF window's Options (its Roleplay section, at its title's right end) and
--- in the editor (under Spell lines); a click on either flips it, and every one shows it at once
+-- in the editor (under Spell lines); a click on either flips it, and both show it and follow the group at once
 local function apart(c, f, g, what)
   local a, z = rectOf(c, f), rectOf(c, g)
   check(a.r <= z.l or z.r <= a.l or a.t <= z.b or z.t <= a.b, what .. ": " .. string.format(
@@ -335,37 +211,47 @@ do
   check(rectOf(O, ed).t <= rectOf(O, p.rest).b, "under Spell lines")
   check(math.abs(rectOf(O, ed).l - rectOf(O, p.rest).l) < 0.5 and math.abs(rectOf(O, ed).r - rectOf(O, p.rest).r) < 0.5,
     "lined up with it")
-  -- a click on Options': Group, the editor too; in a party both read Party; a click on the editor's: Say, both
+  -- a click on Options': Group, the editor too; party -> Party, raid -> Raid, no group -> Group; editor flips back
   FakeGame.click(O, opt, "LeftButton")
   check(orp.chatWay() == "group" and opt:GetText() == "Group" and ed:GetText() == "Group", "Options flips it: both Group")
   party(O, true)
   O.fire("GROUP_ROSTER_UPDATE")
   check(opt:GetText() == "Party" and ed:GetText() == "Party", "in a party both read Party")
-  FakeGame.click(O, ed, "LeftButton")
-  check(orp.chatWay() == "say" and opt:GetText() == "Say" and ed:GetText() == "Say", "the editor flips it back: both Say")
-  -- and the wheel's chip with them
-  slash(O, "/rp")
-  FakeGame.click(O, O.env.FantasyForceRpIcon, "LeftButton")
-  tick(O, 0.4)
-  local chip = O.ns.rpWheel.chip
-  check(chip.text._text == "Say", "the chip agrees")
-  FakeGame.click(O, chip, "LeftButton")
-  check(opt:GetText() == "Party" and ed:GetText() == "Party", "the chip flips them too")
-  -- its tooltip says what a click does, and Shift
+  raid(O, true)
+  O.fire("GROUP_ROSTER_UPDATE")
+  check(opt:GetText() == "Raid" and ed:GetText() == "Raid", "in a raid both read Raid")
+  raid(O, false)
+  party(O, false)
+  O.fire("GROUP_ROSTER_UPDATE")
+  check(opt:GetText() == "Group" and ed:GetText() == "Group", "with no group both read Group")
+  -- its tooltip says what a click does and Shift, and follows a click in place
   opt._scripts.OnEnter(opt)
   local tip = table.concat(O.tooltip._lines, " ")
-  check(O.tooltip._shown and tip:find("Click", 1, true) and tip:find("Shift", 1, true), "its tooltip: " .. tip)
+  check(O.tooltip._shown and tip:find("/say", 1, true) and tip:find("Click", 1, true) and tip:find("Shift", 1, true),
+    "its tooltip: " .. tip)
+  FakeGame.click(O, ed, "LeftButton")
+  check(orp.chatWay() == "say" and opt:GetText() == "Say" and ed:GetText() == "Say", "the editor flips it back: both Say")
+  tip = table.concat(O.tooltip._lines, " ")
+  check(O.tooltip._text and O.tooltip._text:find("Say", 1, true) and tip:find("party or raid", 1, true),
+    "the tooltip follows: " .. tip)
   opt._scripts.OnLeave(opt)
-  party(O, false)
+  -- a plain click: flips in a fight too, nothing blocked
+  FakeGame.enterCombat(O)
+  FakeGame.click(O, opt, "LeftButton")
+  check(orp.chatWay() == "group" and opt:GetText() == "Group" and ed:GetText() == "Group", "in a fight: flips to Group")
+  FakeGame.click(O, ed, "LeftButton")
+  check(orp.chatWay() == "say" and opt:GetText() == "Say" and ed:GetText() == "Say", "in a fight: flips back to Say")
+  FakeGame.leaveCombat(O)
+  check(#O.blocked == 0, "nothing blocked: " .. table.concat(O.blocked, "; "))
   check(#FakeGame.tainted(O) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(O), "; "))
 end
 
--- ---------------------------------------------------------- the RP pie --
--- held: no chip (a flick never meets it); tapped open: the chip, to click, over the slices' secure buttons
+-- ------------------------------------ no chip on the wheel or the tapped pie --
+-- The Director, 18 Dec: "i don't think i want the toggle on the wheel it's clutter".
+-- Neither the icon's wheel nor the tapped-open pie makes or shows a chip; lines still follow Say or Group.
 local function mkPie(name)
   return mk(name, { charDB = { rpVoice = { voice = "jovial" }, rpRest = 0 }, hardware = true, bindingsXml = BINDINGS_XML })
 end
--- the button for situation key on the ring out now (Talk's)
 local function ringButton(c, key)
   for _, rb in ipairs(c.ns.rpPieRing.buttons) do
     if rb.item and rb.sit and rb.sit.key == key and rb:IsMouseEnabled() then return rb end
@@ -373,6 +259,32 @@ local function ringButton(c, key)
   error("no " .. key .. " on the ring", 2)
 end
 do
+  -- the icon's wheel: no chip frame made or shown
+  local C = mk("Kettle Brewgut")
+  local CW, crp = C.ns.rpWheel, C.ns.rp
+  testLine(C)
+  slash(C, "/rp")
+  local icon = C.env.FantasyForceRpIcon
+  FakeGame.click(C, icon, "LeftButton")
+  tick(C, 0.4)
+  check(CW.shown(), "the icon's wheel is open")
+  check(CW.chip == nil, "no chip on the wheel")
+  check(#C.env.FantasyForceRpWheel._children == #CW.slices,
+    "wheel has only its slice buttons, no chip frame: " .. #C.env.FantasyForceRpWheel._children .. " vs " .. #CW.slices)
+  check(#crp.chatToggles == 0, "the wheel registers no chat toggle")
+  local ix, iy = centre(C, icon)
+  cursor.x, cursor.y = ix, iy - 34
+  check(FakeGame.clickTarget(C) == nil, "nothing under the icon's middle takes a click")
+  -- lines from the wheel still obey Say or Group
+  party(C, true)
+  crp.setChatWay("group")
+  local n = #(C.said or {})
+  FakeGame.click(C, sliceFor(C, "test"), "LeftButton")
+  check(sent(C, n) == "EMOTE: grins. / PARTY: Both, mon.", "wheel line obeys Group: " .. sent(C, n))
+  tick(C, 0.4)
+  check(#FakeGame.tainted(C) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(C), "; "))
+
+  -- the tapped-open pie: no chip frame made or shown
   local P = mkPie("Pip Tusk")
   local PW, prp = P.ns.rpWheel, P.ns.rp
   testLine(P)
@@ -380,71 +292,32 @@ do
   local CX, CY = 720, 430
   cursor.x, cursor.y = CX, CY
   FakeGame.keyDown(P, "Q")
-  tick(P, 0.3)
-  local chip = PW.chip
-  check(PW.shown() and PW.held and not shown(chip), "held: the pie, no chip")
-  -- a flick down, through where the chip would be: the slice that way, never the chip
-  local low
-  for _, b in ipairs(slices(P)) do if not low or b.spot.y < low.spot.y then low = b end end
-  cursor.x, cursor.y = CX, CY + PW.CHIP_Y
-  tick(P, 0.1)
-  check(not shown(chip) and not chip:IsMouseEnabled(), "a flick past its place: still no chip")
-  check(low.hover, "the slice that way is picked: " .. low.sit.label)
-  cursor.x, cursor.y = CX, CY
-  FakeGame.keyUp(P, "Q")
-  tick(P, 0.4)
-  check(not PW.shown() and not shown(chip), "let go in the middle: closed")
-  -- a tap: open to click
-  FakeGame.keyDown(P, "Q")
   tick(P, 0.05)
   FakeGame.keyUp(P, "Q")
   tick(P, 0.3)
   check(PW.shown() and not PW.held, "a tap leaves the pie open")
-  check(shown(chip) and chip:IsMouseEnabled() and chip.text._text == "Say", "tapped open: the chip, reading Say")
-  local ok, on = clear(P)
-  check(ok, "clear of every slice: not on " .. tostring(on))
-  -- every corner of it is its own (over the casting slices' secure buttons), and every slice's middle is the slice's
-  local rc = rectOf(P, chip)
-  for _, pt in ipairs({ { rc.l + 1, rc.b + 1 }, { rc.r - 1, rc.b + 1 }, { rc.l + 1, rc.t - 1 }, { rc.r - 1, rc.t - 1 } }) do
-    cursor.x, cursor.y = pt[1], pt[2]
-    check(FakeGame.clickTarget(P) == chip, "its corner at " .. pt[1] .. ", " .. pt[2] .. " is the chip's")
-  end
-  local fx, fy = centre(P, P.env.FantasyForceRpWheel)
-  for _, b in ipairs(slices(P)) do
-    cursor.x, cursor.y = fx + b.spot.x, fy + b.spot.y
-    check(FakeGame.clickTarget(P) ~= chip, b.sit.label .. "'s middle is never the chip's")
-  end
-  -- in a party, one click: Party, the pie still open
+  check(PW.chip == nil, "no chip on the tapped pie")
+  check(#P.env.FantasyForceRpWheel._children == #PW.slices,
+    "tapped pie has only its slice buttons, no chip frame: " .. #P.env.FantasyForceRpWheel._children .. " vs " .. #PW.slices)
+  check(#prp.chatToggles == 0, "the pie registers no chat toggle")
+  cursor.x, cursor.y = CX, CY - 34
+  check(FakeGame.clickTarget(P) == nil, "nothing under the tapped pie's middle takes a click")
+  -- lines from the tapped pie still obey Say or Group, in a fight too
   party(P, true)
-  P.fire("GROUP_ROSTER_UPDATE")
-  local x, y = centre(P, chip)
-  check(clickAt(P, x, y) == chip and chip.text._text == "Party" and PW.shown(), "one click: Party, the pie open")
-  -- a ring out (Talk's, clicked): the chip goes with the pie behind it, and comes back
-  FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
-  tick(P, 0.3)
-  check(not shown(chip) and not chip:IsMouseEnabled(), "a ring out: the chip goes with the pie behind it")
-  FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
-  tick(P, 0.4)
-  check(shown(chip) and chip:IsMouseEnabled(), "the ring folds: the chip is back")
-  -- the next line goes to the party (Talk's choices come out one after another: all of them in 0.7 s)
+  prp.setChatWay("group")
   FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
   tick(P, 0.7)
-  local n = #(P.said or {})
+  n = #(P.said or {})
   FakeGame.click(P, ringButton(P, "test"), "LeftButton")
-  check(sent(P, n) == "EMOTE: grins. / PARTY: Both, mon.", "the next line goes to the party: " .. sent(P, n))
+  check(sent(P, n) == "EMOTE: grins. / PARTY: Both, mon.", "tapped pie line obeys Group: " .. sent(P, n))
   tick(P, 0.4)
-
-  -- --------------------------------------------------------- in a fight --
-  -- a plain click: it flips in a fight, the line follows it, nothing blocked
   FakeGame.enterCombat(P)
+  prp.setChatWay("say")
   cursor.x, cursor.y = CX, CY
   FakeGame.keyDown(P, "Q")
   tick(P, 0.05)
   FakeGame.keyUp(P, "Q")
   tick(P, 0.3)
-  check(shown(chip) and chip:IsMouseEnabled(), "tapped open in a fight: the chip")
-  x, y = centre(P, chip)
-  check(clickAt(P, x, y) == chip and prp.chatWay() == "say" and chip.text._text == "Say", "in a fight, a click: Say")
   FakeGame.click(P, sliceFor(P, "talk"), "LeftButton")
   tick(P, 0.7)
   n = #P.said
