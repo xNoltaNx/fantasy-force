@@ -180,7 +180,12 @@ do
   local Z = mk("Zuljin", "MAGE", { known = ARMORS, talents = { 32, 16, 3 } })
   local got = doubleTap(Z)
   check(got.spell == "Mage Armor" and got.on == "Zuljin", "Arcane: Mage Armor first: " .. tostring(got.spell))
-  check(not got.said, "no slice casts Mage Armor: no line")
+  -- with every class's spells (rp-spells), the mage's Armor fly-out casts Mage Armor, so its line goes; without, none
+  local armorSlice = false
+  for _, s in ipairs(Z.ns.RpClasses and Z.ns.RpClasses.CLASSES.MAGE or {}) do
+    for _, f in ipairs(s.flyout or {}) do if f.spell == "Mage Armor" then armorSlice = true end end
+  end
+  check(got.said == armorSlice, "Mage Armor's line only when a slice casts it: said " .. tostring(got.said))
   got = doubleTap(Z)
   check(got.spell == "Arcane Intellect" and got.on == "Zuljin", "then Arcane Intellect: " .. tostring(got.spell))
   got = doubleTap(Z)
