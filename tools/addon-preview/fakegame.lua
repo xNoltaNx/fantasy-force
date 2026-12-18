@@ -184,11 +184,16 @@ function FakeGame.newClient(o)
   -- A key script (OnKeyDown, OnKeyUp, OnChar) turns the frame's keyboard on, as the game's SetScript does (an implicit
   -- EnableKeyboard(true)); it doesn't let keys through (SetPropagateKeyboardInput), so a shown frame with one takes
   -- every key until its keyboard is turned off. (HookScript sets its script through here too.)
+  -- A mouse script (OnEnter, OnLeave, OnMouseDown, OnMouseUp, OnMouseWheel) turns its mouse on the same way (an
+  -- implicit EnableMouse(true)): a button of ours with one takes clicks over what lies under it, unless EnableMouse(false)
+  -- comes after.
   local KEY_SCRIPTS = { OnKeyDown = true, OnKeyUp = true, OnChar = true }
+  local MOUSE_SCRIPTS = { OnEnter = true, OnLeave = true, OnMouseDown = true, OnMouseUp = true, OnMouseWheel = true }
   function Frame.SetScript(f, s, fn)
     f._scripts[s] = fn
     if s == "OnUpdate" then client.updaters[f] = fn end
     if fn ~= nil and KEY_SCRIPTS[s] then f._keyboard = true end
+    if fn ~= nil and MOUSE_SCRIPTS[s] then f._mouse = true end
   end
   function Frame.GetScript(f, s) return f._scripts[s] end
   function Frame.HasScript() return true end
@@ -1589,11 +1594,12 @@ local function modAttr(client, f, name, button)
   end
 end
 
--- Which half of a click a secure button acts on, as Classic Era's SecureActionButton_OnClick decides: a mouse click
--- on its release; a key on its press, or on its release when the button's useOnKeyDown attribute is false (unset:
--- the ActionButtonUseKeyDown setting, on by default). The other half does nothing secure.
+-- Which half of a click a secure button acts on, as Forever's SecureActionButton_OnClick decides (wow-ui-source,
+-- branch forever, Blizzard_FrameXML/SecureTemplates.lua): an addon's button is never told a click came from the mouse
+-- (SecureTemplates.xml: "for now AddOns won't be able to have isKeyPress or isSecureAction set"), so a mouse click acts
+-- as a key does: on the press when the button's useOnKeyDown attribute says so or, unset, the ActionButtonUseKeyDown
+-- setting (on by default); else on the release. The other half does nothing secure. (byKey: unused, as in the game.)
 function FakeGame.actsOn(client, f, byKey)
-  if not byKey then return "up" end
   local use = f._attrs and f._attrs.useOnKeyDown
   if use == nil then use = client.cvars.ActionButtonUseKeyDown ~= "0" end
   return use and "down" or "up"
@@ -1760,6 +1766,46 @@ function FakeGame.mouseFocus(client)
     client.runSnippet(wrap.header, top, "self", wrap.pre)
   end
   return top
+end
+
+-- The frame a mouse click lands on, as the game finds it: the topmost shown one taking clicks (EnableMouse, and not
+-- SetMouseClickEnabled(false): a frame taking only the mouse's passing lets clicks through) whose hit area (its rect,
+-- grown or shrunk by SetHitRectInsets) holds the cursor, by strata, then level, then the later made. Nil: none.
+function FakeGame.clickTarget(client)
+  local x, y = client.env.GetCursorPosition()
+  local top, key
+  for _, f in pairs(client.frames) do
+    if f._mouse and not f._clicksOff and f._kind ~= "Texture" and f._kind ~= "FontString" and f:IsVisible() then
+      local l, b, w, h = FakeGame.rect(client, f)
+      local i = f._hitInsets or { 0, 0, 0, 0 }
+      if l and x >= l + i[1] and x <= l + w - i[2] and y >= b + i[4] and y <= b + h - i[3] then
+        local k = (STRATA[FakeGame.strata(f)] or 3) * 1e9 + FakeGame.level(f) * 1e6 + f._id
+        if not key or k > key then top, key = f, k end
+      end
+    end
+  end
+  return top
+end
+
+-- A mouse click where the cursor is, as the player makes one (a hardware event): the frame it lands on
+-- (FakeGame.clickTarget) gets OnMouseDown and, when registered for it (RegisterForClicks: AnyDown or <button>Down),
+-- the press half of the click; then OnMouseUp and the release half (AnyUp or <button>Up; LeftButtonUp when never
+-- registered). Returns the frame clicked, or nil.
+function FakeGame.mouseClick(client, button)
+  button = button or "LeftButton"
+  local f = FakeGame.clickTarget(client)
+  if not f then return nil end
+  local function takes(half)
+    for _, c in ipairs(f._clicks or { "LeftButtonUp" }) do
+      if c == "Any" .. half or c == button .. half then return true end
+    end
+    return false
+  end
+  if f._scripts.OnMouseDown then f._scripts.OnMouseDown(f, button) end
+  if takes("Down") then FakeGame.click(client, f, button, true) end
+  if f._scripts.OnMouseUp then f._scripts.OnMouseUp(f, button) end
+  if takes("Up") then FakeGame.click(client, f, button, false) end
+  return f
 end
 
 -- A key as the game names it with the modifiers held (client.alt, ctrl, shift): "ALT-CTRL-SHIFT-Q".

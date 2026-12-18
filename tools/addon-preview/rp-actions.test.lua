@@ -132,6 +132,29 @@ do
   tick(Z, 0.3)
   check(not shown(water) and not shown(intellect), "the secure buttons go with the wheel")
 
+  -- The Director, 17 Dec, build 12: "portal casts don't work". Forever acts on an addon's secure button as on a key
+  -- (its SecureTemplates: an addon's click never says it's the mouse's), on the press while ActionButtonUseKeyDown is
+  -- on, its default, and our buttons take only the release: so a click cast nothing. Clicked where the player clicks,
+  -- with the setting on and off: the click lands on our secure button over the slice, and casts.
+  for _, keyDown in ipairs({ "1", "0" }) do
+    Z.cvars.ActionButtonUseKeyDown = keyDown
+    openWheel(Z)
+    local o = overlay(Z, "water")
+    cursor.x, cursor.y = centre(Z, sliceFor(Z, "water"))
+    local hit = FakeGame.clickTarget(Z)
+    check(hit == o, "the mouse on Water: the click lands on its secure button, over the slice, not "
+      .. tostring(hit and (hit._name or hit._kind)))
+    local casts = #Z.casts
+    n = #(Z.said or {})
+    FakeGame.mouseClick(Z)
+    check(#Z.casts == casts + 1 and lastCast(Z).spell == "Conjure Water",
+      "clicked, ActionButtonUseKeyDown " .. keyDown .. ": Conjure Water, once")
+    check(sentLine(Z, "water", n), "and its line, once")
+    tick(Z, 0.3)
+  end
+  Z.cvars.ActionButtonUseKeyDown = "1"
+  cursor.x, cursor.y = 100, 300
+
   -- on a friend, else yourself
   openWheel(Z)
   Z.targetName = "Brightly"

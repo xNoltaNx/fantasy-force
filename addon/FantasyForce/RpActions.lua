@@ -106,6 +106,9 @@ function A.overlay(key)
   o:SetFrameStrata("HIGH")
   o:SetFrameLevel(40)
   o:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  -- it acts on the release it takes: Forever's secure template never tells an addon's button a click came from the
+  -- mouse, so unset, it would act on the press while ActionButtonUseKeyDown is on (the game's default), never sent here
+  o:SetAttribute("useOnKeyDown", false)
   -- the mouse on it is the mouse on what it lies over: that button's own growth, name and tooltip
   local function pass(script)
     return function(self, ...)
