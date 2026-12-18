@@ -122,15 +122,18 @@ local toxicButton = toxic.frames.target and toxic.frames.target.markButton
 local goatButton = goat.frames.target and goat.frames.target.markButton
 check(not shown(skull), "no skull on a friendly player")
 check(shown(toxicButton) and shown(goatButton), "a toxic button and a GOATED button on a friendly player")
+local RING_X = 2.5 -- the visible gold ring in Forever's FrameTexture sits ~2.5 units right of Portrait's centre
 local tx, ty = offset(A, toxicButton)
 local gx, gy = offset(A, goatButton)
 check(tx < 0 and ty > 0, "the toxic button at the portrait's top left: " .. tx .. ", " .. ty)
 local kx, ky = offset(A, skull)
 check(math.abs(tx - kx) < 0.5 and math.abs(ty - ky) < 0.5, "where an enemy's skull goes (the Director, 18 Dec)")
 check(math.abs(gy - ty) < 0.5, "the GOATED button at the toxic's height (the Director, 18 Dec): " .. gy .. ", " .. ty)
-check(math.abs(gx + tx) < 0.5, "at the top right, the toxic's mirror: " .. gx .. ", " .. tx)
--- clear of the game's own marks below it (its MainlineTargetFrame.xml, as Forever lays it out): the PvP icon's top is
--- 17 under the portrait's centre, the level's ring lower still
+check(math.abs((gx + tx) / 2 - RING_X) < 0.5, "at the top right, mirrored about the ring's centre (+" .. RING_X .. "): "
+  .. gx .. ", " .. tx)
+-- clear of the game's own marks (MainlineTargetFrame.xml, as Forever lays it out): the raid-mark icon (26 across) is
+-- centred on the portrait's top (right edge +13), the PvP icon's top is 17 under its centre, the level's ring lower still
+check(gx - 13 >= 13, "the goat (26 across) clear of the raid-mark icon: its left at " .. (gx - 13))
 check(gy - 13 > -17, "the goat (26 across) over the PvP icon: its bottom at " .. (gy - 13))
 check(toxicButton.icon._texture == toxic.ICON and goatButton.icon._texture == goat.ICON, "each with its badge's picture")
 check(toxicButton:GetParent() == A.env.UIParent and goatButton:GetParent() == A.env.UIParent,
@@ -172,8 +175,8 @@ same(goat.frames.target, goatButton, "GOATED")
 local gbx, gby = offset(A, goat.frames.target)
 local tbx, tby = offset(A, toxic.frames.target)
 check(tbx < 0 and gbx > 0, "toxic left, GOATED right")
-check(math.abs(gby - tby) < 0.5 and math.abs(gbx + tbx) < 0.5, "the two badges at one height, mirrored: " .. tbx .. ", "
-  .. tby .. " and " .. gbx .. ", " .. gby)
+check(math.abs(gby - tby) < 0.5 and math.abs((gbx + tbx) / 2 - RING_X) < 0.5,
+  "the two badges at one height, mirrored about the ring's centre: " .. tbx .. ", " .. tby .. " and " .. gbx .. ", " .. gby)
 A.slash("toxic clear Rauffle Earthmender")
 A.slash("goat clear Rauffle Earthmender")
 check(not shown(toxic.frames.target) and not shown(goat.frames.target) and toxicButton.icon._alpha > 0

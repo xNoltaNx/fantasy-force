@@ -279,12 +279,16 @@ do
   run(70)
   n = #(P.said or {})
   flickTalkTo(P, "flight")
-  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "GUILD", "flicked to Flight: its line, to the guild "
-    .. "the chat box is on: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  -- Say or Group decides where lines go (Say to start), never the chat box
+  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "EMOTE,SAY", "flicked to Flight: its line, "
+    .. "to /say (Say to start), not the guild the chat box is on: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  local inGroup = P.env.IsInGroup
+  P.env.IsInGroup = function() return true end
   n = #(P.said or {})
   flickTalkTo(P, "flight", { shift = true })
-  check(saidSince(P, n):find("Crossroads", 1, true) and not chatTypes(P, n):find("GUILD", 1, true),
-    "Shift: where you stand: " .. chatTypes(P, n))
+  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "EMOTE,PARTY",
+    "Shift in a party: the other way, the party: " .. chatTypes(P, n))
+  P.env.IsInGroup = inGroup
   n = #(P.said or {})
   flickTalkTo(P, "flight", { alt = true })
   check(chatTypes(P, n) == "EMOTE", "Alt: the emote alone: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
