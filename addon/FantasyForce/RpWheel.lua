@@ -1,7 +1,7 @@
 -- FantasyForce RP lines, the wheel: one round Fantasy Force icon that floats on the screen (drag it anywhere), and the
 -- situations fanning out round it when it's clicked, each a round button with the game's picture for it. Until a
 -- character keeps a voice, clicking the icon opens the voice wizard's welcome instead (and the wheel after Keep). Click
--- a situation: a random line, to /say or your group as the chip under the middle says (a click on it flips it).
+-- a situation: a random line, to /say or your group (Lines to, in /ff options or the editor).
 -- Shift: the other way. Alt: emote only. Right-click: pick one. Escape, the icon again or a click anywhere else
 -- closes it. Sending, the picker, the editor and /rp are RpChat.lua's; the lines are RpLines.lua's.
 --
@@ -389,7 +389,6 @@ function wheel.makeWheel()
   f.hub:Hide()
   f.hubDisc:Hide()
   f.aimDot:Hide()
-  wheel.chip = wheel.makeChip(f)
   f:SetScript("OnUpdate", function(_, elapsed) pcall(wheel.step, elapsed) end) -- runs only while it's shown
   f:Hide()
   wheel.slices, wheel.list = {}, {}
@@ -405,107 +404,6 @@ function wheel.makeWheel()
     wheel.escape = esc
   end
   return f
-end
-
--- ------------------------------------------------------------------- the chip --
--- Say or Group (RpChat's toggle, rp.chatOn), one click away: a small chip just under the wheel's middle reading where
--- your lines go ("Say", "Party", "Raid"), in that chat's own colour on a dark plate with a thin gold rim; a click flips
--- it in place and the wheel stays open. It sits nearer the middle than any slice ever does (the nearest sit R_MIN out,
--- the chip's far corner under 48), so it's never on a slice, at its largest or not; over the casting slices' secure
--- buttons (RpActions: HIGH, level 40), so their square corners never take its click. On the icon's wheel and a pie
--- tapped open only: while the key is held it isn't there, so a flick never meets it; and it goes with the pie behind a
--- ring. Above the middle instead when under it would leave the screen.
--- CHIP_Y: its middle below the wheel's; CHIP_H: its height; CHIP_PAD: room each side of its word; CHIP_W, CHIP_MAX: its
--- least and most width; CHIP_LEVEL: its frame level.
-wheel.CHIP_Y, wheel.CHIP_H, wheel.CHIP_PAD, wheel.CHIP_W, wheel.CHIP_MAX, wheel.CHIP_LEVEL = -34, 16, 8, 34, 46, 46
-
-function wheel.makeChip(f)
-  local b = newFrame("Button", nil, f)
-  if not b then return nil end
-  b:SetSize(wheel.CHIP_W, wheel.CHIP_H)
-  try(b.SetFrameLevel, b, wheel.CHIP_LEVEL)
-  try(b.RegisterForClicks, b, "LeftButtonUp")
-  b.rim = b:CreateTexture(nil, "BACKGROUND")
-  b.rim:SetAllPoints(b)
-  paintColor(b.rim, 1, 0.82, 0, 1)
-  b.plate = b:CreateTexture(nil, "BORDER")
-  b.plate:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-  b.plate:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  paintColor(b.plate, 0, 0, 0, 1)
-  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
-  b.a, b.lit, b.mouse = 0, false, false
-  b:SetAlpha(0)
-  b:Hide()
-  rp.chatOn(b, wheel.drawChip, wheel.chipTip)
-  b:HookScript("OnEnter", function(self) self.lit = true pcall(wheel.litChip, self) end)
-  b:HookScript("OnLeave", function(self) self.lit = false pcall(wheel.litChip, self) end)
-  b:EnableMouse(false) -- (its scripts turned it on, as the game's do): only once it's in (wheel.stepChip)
-  wheel.litChip(b)
-  return b
-end
-
--- Its word, in its chat's colour, and as wide as the word wants.
-function wheel.drawChip(b, word)
-  b.text:SetText(word)
-  local r, g, bl = rp.chatColor()
-  b.text:SetTextColor(r, g, bl)
-  local w = num(try(b.text.GetStringWidth, b.text), 24) + 2 * wheel.CHIP_PAD
-  b:SetWidth(min(wheel.CHIP_MAX, max(wheel.CHIP_W, w)))
-end
-
--- Under the mouse its rim and plate light up.
-function wheel.litChip(b)
-  b.rim:SetAlpha(b.lit and 0.95 or 0.5)
-  b.plate:SetAlpha(b.lit and 0.9 or 0.72)
-end
-
--- Its tooltip beside the wheel, on the side with more room (as the picker), never over the slices.
-function wheel.chipTip(tt)
-  local f = wheel.frame
-  try(tt.ClearAllPoints, tt)
-  if num((wheel.centre()), 0) < num(try(UIParent.GetWidth, UIParent), 1024) / 2 then
-    try(tt.SetPoint, tt, "LEFT", f, "CENTER", f.radius + 4, 0)
-  else
-    try(tt.SetPoint, tt, "RIGHT", f, "CENTER", -f.radius - 4, 0)
-  end
-end
-
--- Where it sits as the wheel opens: under the middle, or above it when under would leave the screen.
-function wheel.placeChip()
-  local b, f = wheel.chip, wheel.frame
-  if not (b and f) then return end
-  local _, cy = wheel.centre()
-  local y = wheel.CHIP_Y
-  if num(cy, 1e4) + y - wheel.CHIP_H / 2 < 0 then y = -y end
-  b:ClearAllPoints()
-  b:SetPoint("CENTER", f, "CENTER", 0, y)
-end
-
--- Each frame: in as the wheel opens (a pie once its key is let go), out as it closes, held or a ring goes out; it
--- takes the mouse only once it's in, as the slices do.
-function wheel.stepChip(dt, back)
-  local b = wheel.chip
-  if not b then return end
-  local want = (wheel.isOpen and not wheel.held) and 1 or 0
-  if wheel.held then b.a = 0
-  elseif b.a < want then b.a = min(want, b.a + dt / wheel.OPEN_T)
-  elseif b.a > want then b.a = max(want, b.a - dt / wheel.CLOSE_T) end
-  local a = b.a * (1 - back)
-  if a ~= b.drawnA then
-    b.drawnA = a
-    b:SetAlpha(a)
-    if a > 0 and not b:IsShown() then b:Show() elseif a <= 0 and b:IsShown() then b:Hide() end
-  end
-  local mouse = a >= wheel.MOUSE_AT
-  if b.mouse ~= mouse then
-    b.mouse = mouse
-    b:EnableMouse(mouse)
-    if not mouse and b.lit then
-      b.lit = false
-      wheel.litChip(b)
-    end
-  end
 end
 
 -- One situation's button: its picture in the gold ring, its name beside it under the mouse.
@@ -678,8 +576,6 @@ function wheel.open(at, held)
   end
   f.aimDot:Hide()
   f.shade, f.dotAt, f.hubFade = nil, nil, nil
-  if wheel.chip and not f:IsShown() then wheel.chip.a = 0 end
-  wheel.placeChip()
   hideTooltip()
   f:Show()
   if wheel.escape then wheel.escape:Show() end
@@ -795,7 +691,6 @@ function wheel.step(elapsed)
   -- the secure buttons over the slices and a ring's spells (RpActions.lua) follow, and a slice's ring (RpPieRing.lua)
   pcall(rp.wheelStep, dt)
   if ns.rpPieRing then pcall(ns.rpPieRing.step, dt) end
-  pcall(wheel.stepChip, dt, back)
   if not open then
     if not moving then
       f:Hide()
@@ -890,8 +785,6 @@ function wheel.mouseOver()
     if b:IsShown() and try(b.IsMouseOver, b, 4, -4, -4, 4) then return true end
   end
   if ns.rpPieRing and ns.rpPieRing.mouseOver() then return true end
-  local chip = wheel.chip
-  if chip and chip:IsShown() and try(chip.IsMouseOver, chip) then return true end
   local m = rp.menu
   return (m and m:IsShown() and try(m.IsMouseOver, m)) and true or false
 end
@@ -986,7 +879,7 @@ function wheel.placePicker(menu)
   end
 end
 
--- Click: a random line, to /say or your group (the chip's Say or Group: rp.channel), and the wheel closes. Shift: the
+-- Click: a random line, to /say or your group (Say or Group: rp.channel), and the wheel closes. Shift: the
 -- other way. Alt: the action alone, as /e. Right-click: that situation's picker. cast: the click cast its spell
 -- (RpActions' secure button over it, or the pie key's release): its line rests a while after it went (rp.send), the
 -- cast answering the press; Ctrl: it goes.

@@ -119,23 +119,6 @@ const RP_HOVER = RP + `
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6
   P.wheelBox(16, 430)
 `;
-// Say or Group: the chip under the wheel's middle, on Say (where every character starts)
-const RP_CHIP = RP + `
-  P.openWheel()
-  P.wheelBox(16)
-`;
-// in a party, flipped to Group: the chip reads Party, the mouse on it, its tooltip beside the wheel
-const RP_CHIP_PARTY = RP + `
-  client.env.IsInGroup = function() return true end
-  rp.setChatWay("group")
-  P.openWheel()
-  local c = W.chip
-  c._scripts.OnEnter(c)
-  for _ = 1, 6 do P.update(1 / 60) end
-  local x, y = c:GetCenter()
-  _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 6, y - 5
-  P.wheelBox(16, 430)
-`;
 // right-click Portal: its lines beside the wheel
 const RP_PICK = RP + RP_ALL + `
   P.openWheel()
@@ -916,24 +899,6 @@ const PIE_CLIP_FRAME = `
   P.drawChat()
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
-// The RP wheel tapped open in a raid, on Group: the chip under its middle reads Raid, to click.
-const PIE_CHIP = PIE + `
-  local cx, cy = ${PIE_CX}, ${PIE_CY}
-  client.env.IsInRaid = function() return true end
-  rp.setChatWay("group")
-  P.cursor(cx, client.screenH - cy)
-  Fake.keyDown(client, "Q")
-  P.step(1 / 60)
-  Fake.keyUp(client, "Q")
-  for _ = 1, 30 do P.step(1 / 60) end
-  client.env.GameTooltip:Hide()
-  P.keyCap:Hide()
-  local fs = { W.chip }
-  for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
-  P.crop(fs, 40)
-  local x, y = W.chip:GetCenter()
-  _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 30, y + 18
-`;
 // The editor's Pie key spot: fresh login default T, the mouse on it (its tooltip); and waiting for a key after a click.
 const PIE_KEY = RP + `
   rp.showIcon(false)
@@ -1090,9 +1055,6 @@ export const SCENES = {
   mail: ['/ff bank', 'panel.frame:Hide() P.mail(true)', 'T.mailPanel'],
   'rp-icon': ['/ff bank', RP + 'P.crop({ W.icon }, 40)', 'P.rpCrop'],
   'rp-wheel': ['/ff bank', RP_NAMES, 'P.rpCrop'],
-  'rp-chip-say': ['/ff bank', RP_CHIP, 'P.rpCrop'],
-  'rp-chip-party': ['/ff bank', RP_CHIP_PARTY, 'P.rpCrop'],
-  'rp-chip-pie': ['/ff bank', PIE_CHIP, 'P.rpCrop'],
   'rp-hover': ['/ff bank', RP_HOVER, 'P.rpCrop'],
   'rp-picker': ['/ff bank', RP_PICK, 'P.rpCrop'],
   'rp-edge': ['/ff bank', RP_EDGE, 'P.rpCrop'],
