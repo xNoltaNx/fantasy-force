@@ -145,6 +145,16 @@ end
 -- is: an ask answered, the first item and how many, who for, their craft and class.
 RL.mailNote = standIn
 do
+  -- the boxes show it as soon as the items go in, before the game is asked to send it
+  local p = restock()
+  local before = #G.mail.sent
+  FakeGame.click(G, rowOf(p, "Mira Dawnfeather").send)
+  local s0, b0 = boxes()
+  check(#G.mail.sent == before, "not sent yet")
+  check(s0:find("^Subject, line %d+$") and b0:find("to Mira Dawnfeather:\n10 Peacebloom$"), "shown before it goes: "
+    .. s0 .. " / " .. b0)
+  run(2)
+  check(G.mail.sent[#G.mail.sent].subject == s0 and G.mail.sent[#G.mail.sent].body == b0, "and that's what went")
   local m = sendRow("Mira Dawnfeather")
   local ctx = calls[#calls]
   check(m.subject:find("^Subject, line %d+$") and m.body:find("^Body, line %d+, to Mira Dawnfeather:\n10 Peacebloom$"),
@@ -153,6 +163,96 @@ do
   check(s == m.subject and b == m.body, "Send Mail's Subject and Body show it: " .. s .. " / " .. b)
   check(ctx.kind == "ask" and ctx.item == "Peacebloom" and ctx.count == 10 and ctx.more == 0 and ctx.to == "Mira Dawnfeather"
     and ctx.prof == "Alchemy" and ctx.toClass == "PRIEST", "what the mail is: " .. FakeGame.serialize(ctx))
+end
+
+-- -------------------------------------------------------------- the picker --
+-- Alt-click the Peacebloom: Mira asked, so she's picked, and the note that would go shows under the names (its subject
+-- over its body, on one run of lines); the reroll gives another line; how many changes the count in the same line;
+-- another name gets a line of their own, saying why they could use it; Send sends the line shown.
+local function rows(pk)
+  local out = {}
+  for _, r in ipairs(pk.list) do if r:IsShown() then out[#out + 1] = r end end
+  return out
+end
+local function rowNamed(pk, name)
+  for _, r in ipairs(rows(pk)) do if r.name == name then return r end end
+end
+local function shownNote(pk) return pk.noteSubject:GetText(), pk.noteBody:GetText() end
+local pk, heightRP
+do
+  restock()
+  G.openBags()
+  G.altClick(G.bagButtons[1]) -- Peacebloom
+  pk = TG.picker
+  check(pk and pk:IsShown() and pk.item == 2447 and pk.chosen == "Mira Dawnfeather", "the picker, Mira picked")
+  heightRP = pk:GetHeight()
+  local s1, b1 = shownNote(pk)
+  check(s1:find("^Subject, line %d+$") and b1:find("^Body, line %d+, to Mira Dawnfeather: 10 Peacebloom$"),
+    "her note shows, before it goes: " .. tostring(s1) .. " / " .. tostring(b1))
+  check(pk.reroll:IsShown(), "with a reroll beside it")
+  FakeGame.click(G, pk.reroll)
+  local s2, b2 = shownNote(pk)
+  check(b2 ~= b1 and s2 ~= s1 and b2:find("to Mira Dawnfeather: 10 Peacebloom$"), "the reroll: another line: " .. b2)
+  FakeGame.click(G, pk.minus)
+  local s3, b3 = shownNote(pk)
+  check(s3 == s2 and b3 == (b2:gsub("10 Peacebloom", "9 Peacebloom")), "one fewer: the same line, 9 in it: " .. b3)
+  -- Vexa, an alchemist who'd use it: a gift, her own line, saying why
+  FakeGame.click(G, rowNamed(pk, "Vexa Brewmoor"))
+  local _, bv = shownNote(pk)
+  local ctx = calls[#calls]
+  check(bv:find("to Vexa Brewmoor:", 1, true) and ctx.kind == "gift" and ctx.why == "Alchemist, uses it"
+    and ctx.prof == "Alchemy" and ctx.toClass == "MAGE", "Vexa's own: " .. bv .. " / " .. FakeGame.serialize(ctx))
+  -- back to Mira and Send: the line shown is the line that goes
+  FakeGame.click(G, rowNamed(pk, "Mira Dawnfeather"))
+  local sm, bm = shownNote(pk)
+  local n = #G.mail.sent
+  FakeGame.click(G, pk.send)
+  run(2)
+  local m = G.mail.sent[#G.mail.sent]
+  check(#G.mail.sent == n + 1 and m.to == "Mira Dawnfeather", "sent to Mira")
+  check(m.subject == sm and m.body:gsub("\n", " ") == bm, "the line shown went: " .. m.subject .. " / " .. m.body
+    .. " (shown: " .. sm .. " / " .. bm .. ")")
+end
+
+-- With no RP note, the picker shows the plain note that would go, and no reroll; one size either way.
+do
+  RL.mailNote = nil
+  restock()
+  G.openBags()
+  G.altClick(G.bagButtons[1])
+  pk = TG.picker
+  local s, b = shownNote(pk)
+  check(s == "Tithe: Peacebloom" and b == "10 Peacebloom: your Alchemy ask From Grukka Bonesaw, by Fantasy Force's Tithe.",
+    "the plain note shows: " .. tostring(s) .. " / " .. tostring(b))
+  check(not pk.reroll:IsShown(), "no reroll for it")
+  check(pk:GetHeight() == heightRP, "the picker keeps one size: " .. pk:GetHeight() .. " / " .. heightRP)
+  FakeGame.click(G, pk.close)
+end
+
+-- ---------------------------------------------------------------- Send all --
+-- Every row's mail, one after another: each writes its own line (its own mailNote, for who it's to and what).
+do
+  RL.mailNote = standIn
+  local p = restock()
+  check(rowOf(p, "Mira Dawnfeather") and rowOf(p, "Azujin Rimetusk"), "two rows: Mira and Azujin")
+  local n, c0 = #G.mail.sent, #calls
+  FakeGame.click(G, p.sendAll)
+  run(10)
+  check(#G.mail.sent == n + 2, "two mails went: " .. (#G.mail.sent - n))
+  local drawn = 0
+  for i = c0 + 1, #calls do if not calls[i].pick then drawn = drawn + 1 end end
+  check(drawn == 2, "one line written for each: " .. drawn)
+  local seen = {}
+  for i = n + 1, n + 2 do
+    local m = G.mail.sent[i]
+    local item = m.to == "Mira Dawnfeather" and "10 Peacebloom" or "5 Silverleaf"
+    check(m.body:find("to " .. m.to .. ":\n" .. item, 1, true), "each its own line, for who it's to: " .. m.body)
+    check(not seen[m.body], "never the same line twice: " .. m.body)
+    seen[m.body] = true
+  end
+  local s, b = boxes()
+  check(b == G.mail.sent[n + 2].body and s == G.mail.sent[n + 2].subject, "Send Mail's boxes show each as it goes")
+  G.closeMail()
 end
 
 RL.mailNote = realNote

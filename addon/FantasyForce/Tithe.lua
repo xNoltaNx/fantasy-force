@@ -854,6 +854,15 @@ function T.note(name, put, why, pick)
     body = table.concat(lines, "\n") }
 end
 
+-- The note for a mail (T.note's), put in Send Mail's own To, Subject and Body boxes through their own SetText.
+function T.showNote(name, put, why, pick)
+  local note = T.note(name, put, why, pick)
+  try(SendMailNameEditBox.SetText, SendMailNameEditBox, name)
+  if type(SendMailSubjectEditBox) == "table" then try(SendMailSubjectEditBox.SetText, SendMailSubjectEditBox, note.subject) end
+  if type(SendMailBodyEditBox) == "table" then try(SendMailBodyEditBox.SetText, SendMailBodyEditBox, note.body) end
+  return note
+end
+
 -- What a mail is, as RpLines.mailNote asks: kind "ask" (theirs, answered), "bank" (for the guild: an ask of the guild
 -- bank, raid supplies) or "gift"; its first item (by name) and how many, how many others go with it; who to, why
 -- (the picker's words, else the plain note's), their craft, class and race (where the guild's data has them).
@@ -930,7 +939,9 @@ function T.send(name, items, done, tries, note)
     if got > 0 then put[#put + 1] = { item = e.item, n = got, kind = e.kind, prof = e.prof, goal = e.goal, ask = e.ask } end
   end
   if #put == 0 then return fail("none of it is in your bags now.") end
-  local p = { name = name, put = put, done = done, capped = capped, why = note and note.why, pick = note and note.pick }
+  -- the note shows in Send Mail's boxes as soon as the items are in; the same line goes (its pick), made again then
+  local shown = T.showNote(name, put, note and note.why, note and note.pick)
+  local p = { name = name, put = put, done = done, capped = capped, why = note and note.why, pick = shown.pick }
   T.sending = p
   -- the game takes a moment to put the items in
   after(0.3, function()
@@ -985,11 +996,7 @@ function T.sendNow(p)
   try(SetSendMailCOD, 0)
   local price, money = tonumber(try(GetSendMailPrice)), tonumber(try(GetMoney))
   if price and money and money < price then return "not enough money for the postage." end
-  local note = T.note(p.name, put, p.why, p.pick)
-  -- Send Mail's own boxes show what goes, through their own SetText
-  try(SendMailNameEditBox.SetText, SendMailNameEditBox, p.name)
-  if type(SendMailSubjectEditBox) == "table" then try(SendMailSubjectEditBox.SetText, SendMailSubjectEditBox, note.subject) end
-  if type(SendMailBodyEditBox) == "table" then try(SendMailBodyEditBox.SetText, SendMailBodyEditBox, note.body) end
+  local note = T.showNote(p.name, put, p.why, p.pick)
   for _, e in ipairs(put) do T.noteSent(p.name, e.item, e.n, e.ask) end
   p.noted = true
   local ok = pcall(SendMail, p.name, note.subject, note.body)
@@ -1719,8 +1726,11 @@ end
 -- Alchemy", "for you to wear", or "a gift"), counted as on its way the same. How it hears the Alt-click: the game's
 -- GLOBAL_MOUSE_DOWN and UP events (only while the mailbox is open) and GetMouseFoci, reading the bag button's slot and
 -- bag; nothing is hooked or written on the game's bag buttons, and with Alt held the game's own click on a bag item
--- does nothing, so nothing else happens.
-T.PICK_W, T.PICK_H, T.PICK_ROWS, T.PICK_ROW_H = 300, 330, 5, 20
+-- does nothing, so nothing else happens. Over Send, the note that would go (T.note): its subject in the game's gold over
+-- its body, in your RP voice with a reroll beside it for another line, else the plain note; the same line while the
+-- name stays, the count put in afresh. The picker is one size whatever it shows.
+T.PICK_W, T.PICK_H, T.PICK_ROWS, T.PICK_ROW_H = 300, 404, 5, 20
+T.REROLL = "Interface\\Buttons\\UI-RefreshButton"
 T.ARROWS = { "Interface\\MoneyFrame\\Arrow-Left-Up", "Interface\\MoneyFrame\\Arrow-Left-Down",
   "Interface\\MoneyFrame\\Arrow-Left-Disabled", "Interface\\MoneyFrame\\Arrow-Right-Up",
   "Interface\\MoneyFrame\\Arrow-Right-Down", "Interface\\MoneyFrame\\Arrow-Right-Disabled" }
@@ -1959,12 +1969,35 @@ function T.makePicker()
     if not userInput then return end
     local n = tonumber(self:GetText())
     if n and n > num(p.max, 1) then self:SetText(tostring(p.max)) end
+    pcall(T.drawNote)
   end)
   p.countBox:SetScript("OnEnterPressed", function() pcall(T.pickerSend) end)
   p.countBox:SetScript("OnEscapePressed", function() p:Hide() end)
   p.plus:SetPoint("TOPLEFT", p, "TOPLEFT", 156, cy - 2)
   p.of = ui.quietText(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   p.of:SetPoint("TOPLEFT", p, "TOPLEFT", 178, cy - 5)
+  -- the note that would go: its subject (the game's gold) with the reroll at its end, its body under it
+  local ny = cy - 34
+  p.noteSubject = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  p.noteSubject:SetPoint("TOPLEFT", p, "TOPLEFT", 20, ny)
+  p.noteSubject:SetWidth(W - 40 - 24)
+  p.noteSubject:SetJustifyH("LEFT")
+  try(p.noteSubject.SetWordWrap, p.noteSubject, false)
+  p.reroll = newFrame("Button", nil, p)
+  p.reroll:SetSize(16, 16)
+  p.reroll:SetPoint("TOPRIGHT", p, "TOPRIGHT", -20, ny + 3)
+  p.reroll:SetNormalTexture(T.REROLL)
+  try(p.reroll.SetHighlightTexture, p.reroll, T.REROLL, "ADD")
+  p.reroll:SetScript("OnClick", function() pcall(T.drawNote, true) end)
+  ui.tip(p.reroll, "Another line", "The same mail in another of your voice's lines.")
+  p.reroll:Hide()
+  p.noteBody = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.noteBody:SetPoint("TOPLEFT", p, "TOPLEFT", 20, ny - 16)
+  p.noteBody:SetWidth(W - 40)
+  p.noteBody:SetJustifyH("LEFT")
+  try(p.noteBody.SetJustifyV, p.noteBody, "TOP")
+  p.noteBody:SetHeight(50) -- four lines; a longer one ends in the game's "..."
+  try(p.noteBody.SetMaxLines, p.noteBody, 4)
   -- Send, the game's button, and what happened
   p.send = ui.stockButton(p, 24)
   if p.send then
@@ -1996,6 +2029,41 @@ function T.setCount(n)
   p.countBox:SetText(tostring(n))
   if n <= 1 then p.minus:Disable() else p.minus:Enable() end
   if n >= num(p.max, 1) then p.plus:Disable() else p.plus:Enable() end
+  pcall(T.drawNote)
+end
+
+-- What the picker sends name, n of its item: their entry as the ranking has it (what it's for), else a gift; and the
+-- ranking's few words of why (nil for a name typed).
+function T.pickerEntry(name, n)
+  local p = T.picker
+  local entry = { item = p.item, kind = "gift" }
+  local w = T.rankedOne(name)
+  if w and w.entry then
+    entry = {}
+    for k, v in pairs(w.entry) do entry[k] = v end
+  end
+  entry.item, entry.n, entry.skip = p.item, n, nil
+  return entry, w and w.why or nil
+end
+
+-- The note that would go to the one picked (else the guild member typed), over Send: the same RP line while the name
+-- stays, made again with the count; fresh: another line (the reroll). Nobody to send to: nothing shown.
+function T.drawNote(fresh)
+  local p = T.picker
+  if not p or not p.item or not p.noteSubject then return end
+  local name = p.chosen or T.memberName(p.nameBox:GetText())
+  local note
+  if name and not (initDB().characters[name] or name == readName()) then
+    local entry, why = T.pickerEntry(name, math.min(T.count(), num(p.max, 1)))
+    local last = p.note
+    local pick = not fresh and last and last.name == name and last.pick or nil
+    note = T.note(name, { entry }, why, pick)
+    note.name, note.why = name, why
+  end
+  p.note = note
+  p.noteSubject:SetText(note and note.subject or "")
+  p.noteBody:SetText(note and (note.body:gsub("\n", " ")) or "")
+  if note and note.rp then p.reroll:Show() else p.reroll:Hide() end
 end
 
 -- Who could use it, as the picker ranked them: their entry, or nil.
@@ -2073,6 +2141,7 @@ function T.drawPicker(typed)
   local busy = T.sending or T.queue
   local who = p.chosen or str(typed):match("%S")
   if p.send then if busy or not who then p.send:Disable() else p.send:Enable() end end
+  T.drawNote()
 end
 
 -- Alt-click on a bag item at the mailbox: the picker, beside the bag; something that can't go in the mail says why in
@@ -2103,7 +2172,7 @@ function T.openPicker(button, item, stack, side)
   local bags = T.liveBags()
   local carried = bags[item] and bags[item].count or 0
   if carried <= 0 then return end
-  p.item, p.max, p.page, p.chosen = item, carried, 0, nil
+  p.item, p.max, p.page, p.chosen, p.note = item, carried, 0, nil, nil
   p.ranked = T.rankFor(item)
   if p.icon then ui.fillItemButton(p.icon, item, 1) end
   p.itemName:SetText(T.name(item))
@@ -2165,26 +2234,21 @@ function T.pickerSend()
     p.status:SetText("That's you.")
     return
   end
-  local n = math.min(T.count(), num(p.max, 1))
-  local entry = { item = p.item, kind = "gift" }
-  local w = T.rankedOne(name)
-  if w and w.entry then
-    entry = {}
-    for k, v in pairs(w.entry) do entry[k] = v end
-  end
-  entry.item, entry.n, entry.skip = p.item, n, nil
+  local entry, why = T.pickerEntry(name, math.min(T.count(), num(p.max, 1)))
   p.status:SetText("Sending...")
   if p.send then p.send:Disable() end
   local item = p.item
-  T.send(name, { entry }, function(ok, why)
+  -- the RP line it shows is the one that goes, made with what really goes
+  local shown = p.note and p.note.name == name and p.note.pick or nil
+  T.send(name, { entry }, function(ok, failed)
     if T.picker ~= p or p.item ~= item then return end
     if ok then
       p:Hide()
     else
-      p.status:SetText("Not sent: " .. str(why))
+      p.status:SetText("Not sent: " .. str(failed))
       if p.send then p.send:Enable() end
     end
-  end)
+  end, nil, { why = why, pick = shown })
 end
 
 -- ------------------------------------------------------------- the window --
