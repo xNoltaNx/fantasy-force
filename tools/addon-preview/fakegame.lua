@@ -134,6 +134,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@TitheData.lua"] = true
   ADDON_FILES["@MatTrack.lua"] = true
   ADDON_FILES["@BankSort.lua"] = true
+  ADDON_FILES["@BankView.lua"] = true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do

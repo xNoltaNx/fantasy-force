@@ -14,6 +14,7 @@ TitheData.lua
 Tithe.lua
 MatTrack.lua
 BankSort.lua
+BankView.lua
 FavorsFx.lua
 Favors.lua
 AccentChat.lua

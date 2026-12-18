@@ -897,7 +897,8 @@ function BS.placeButtons()
       b:Hide()
     end
   end
-  local bank = alt and BS.atBank and showing(BankFrame) and BankFrame
+  -- (while the Guild Bank window is open beside the bank, its own Sort is the one: BankView.lua)
+  local bank = alt and BS.atBank and showing(BankFrame) and not (ns.bankView and ns.bankView.isOpen()) and BankFrame
   b = (bank or sides.Bank) and sideButton("Bank")
   if b then
     local r, t = bank and try(bank.GetRight, bank), bank and try(bank.GetTop, bank)
