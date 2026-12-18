@@ -26,6 +26,7 @@ RpSound.lua
 RpWheel.lua
 RpWizard.lua
 RpActions.lua
+RpBuffs.lua
 RpPie.lua
 RpPieRing.lua
 RpPieSets.lua

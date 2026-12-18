@@ -127,6 +127,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpVoices.lua"] = true
   ADDON_FILES["@RpWizard.lua"] = true
   ADDON_FILES["@RpActions.lua"] = true
+  ADDON_FILES["@RpBuffs.lua"] = true
   ADDON_FILES["@RpPie.lua"] = true
   ADDON_FILES["@RpPieRing.lua"] = true
   ADDON_FILES["@RpPieSets.lua"] = true
@@ -1036,15 +1037,110 @@ function FakeGame.newClient(o)
   local ownName = o.firstNameOnly and (name:match("^(%S+)") or name) or name
   -- client.targetName: who's targeted (else the hovered name stands in, as the kill-on-sight tests use it);
   -- client.targetNpc: the target is no player
+  -- The group, only when a test gives one: client.group = { raid = true or nil, members = { m, ... } }, each m =
+  -- { name, class ("PRIEST"), sub (its raid group, 1 to 8; yours: client.sub, else 1), dead, ghost, offline, hidden
+  -- (not visible to you), far (out of your spells' range), rezzing (a resurrection on its way), auras = { [name] =
+  -- seconds left (0: never ends) } }. Out of a raid they're party1 to party4, in order; in one, raid1 to raidN with you
+  -- last. client.auras: your own. client.targetName naming a member (or you) targets them; a player outside the group
+  -- targeted: client.targetClass, targetAuras, targetDead, targetFar (and targetHostile, targetNpc as below).
+  local function groupUnit(unit)
+    return type(unit) == "string" and (unit:match("^party%d+$") or unit:match("^raid%d+$")) and true or false
+  end
+  local function me() return { name = ownName, class = o.class, sub = client.sub or 1, auras = client.auras, me = true } end
+  function client.unit(unit)
+    if unit == nil or unit == "player" then return me() end
+    local g = client.group
+    local list = g and g.members or {}
+    if unit == "target" then
+      local n = client.targetName
+      if not n then return nil end
+      if n == ownName then return me() end
+      for _, m in ipairs(list) do if m.name == n then return m end end
+      return { name = n, class = client.targetClass or o.class, auras = client.targetAuras, dead = client.targetDead,
+        far = client.targetFar, hostile = client.targetHostile, npc = client.targetNpc }
+    end
+    if not (g and groupUnit(unit)) then return nil end
+    local i = tonumber(unit:match("^party(%d+)$"))
+    if i then return not g.raid and list[i] or nil end
+    i = tonumber(unit:match("^raid(%d+)$"))
+    if not g.raid then return nil end
+    if i == #list + 1 then return me() end
+    return list[i]
+  end
   env.UnitName = function(unit)
     if unit == nil or unit == "player" then return ownName end
     if unit == "target" and client.targetName then return client.targetName end
+    if client.group and groupUnit(unit) then
+      local m = client.unit(unit)
+      return m and m.name or nil
+    end
     return client.hoverName
   end
   env.UnitIsPlayer = function(unit) return not (unit == "target" and client.targetNpc) end
   -- client.targetHostile: the target is an enemy; client.targetDead: it's dead
-  env.UnitExists = function(unit) return unit == "player" or (unit == "target" and client.targetName ~= nil) end
+  env.UnitExists = function(unit)
+    if client.group and groupUnit(unit) then return client.unit(unit) ~= nil end
+    return unit == "player" or (unit == "target" and client.targetName ~= nil)
+  end
   env.UnitCanAttack = function(_, unit) return unit == "target" and client.targetName ~= nil and client.targetHostile and true or false end
+  env.UnitCanAssist = function(_, unit)
+    local m = client.unit(unit)
+    return m ~= nil and not m.hostile
+  end
+  env.UnitIsUnit = function(a, b)
+    local x, y = client.unit(a), client.unit(b)
+    return x ~= nil and y ~= nil and x.name == y.name
+  end
+  env.UnitIsDeadOrGhost = function(unit)
+    local m = client.unit(unit)
+    return m ~= nil and (m.dead or m.ghost) and true or false
+  end
+  env.UnitIsConnected = function(unit)
+    local m = client.unit(unit)
+    return m ~= nil and not m.offline
+  end
+  env.UnitIsVisible = function(unit)
+    local m = client.unit(unit)
+    return m ~= nil and not m.hidden
+  end
+  -- in range (about 40 yards), and whether the game could tell: a group member's only
+  env.UnitInRange = function(unit)
+    local m = groupUnit(unit) and client.unit(unit)
+    if not m then return false, false end
+    return not m.far, true
+  end
+  env.UnitHasIncomingResurrection = function(unit)
+    local m = client.unit(unit)
+    return m ~= nil and m.rezzing and true or false
+  end
+  env.IsInGroup = function() return client.group ~= nil and #(client.group.members or {}) > 0 end
+  env.IsInRaid = function() return client.group ~= nil and client.group.raid and true or false end
+  env.GetNumGroupMembers = function()
+    local g = client.group
+    if not g or #(g.members or {}) == 0 then return 0 end
+    return #g.members + 1
+  end
+  -- name, rank, subgroup, level, class (its name), class file, zone, online, dead
+  env.GetRaidRosterInfo = function(i)
+    local m = client.group and client.group.raid and client.unit("raid" .. tostring(i))
+    if not m then return nil end
+    return m.name, 0, m.sub or 1, 60, m.class, m.class, "", not m.offline, m.dead and true or false
+  end
+  -- a unit's buffs: { name, expirationTime (GetTime's; 0: never ends), duration }, its auras by name in order
+  env.C_UnitAuras = {
+    GetAuraDataByIndex = function(unit, i, filter)
+      if filter and not tostring(filter):find("HELPFUL", 1, true) then return nil end
+      local m = client.unit(unit)
+      if not (m and m.auras) then return nil end
+      local names = {}
+      for n in pairs(m.auras) do names[#names + 1] = n end
+      table.sort(names)
+      local n = names[i]
+      if not n then return nil end
+      local left, t = tonumber(m.auras[n]) or 0, tonumber(o.now and o.now() or 0) or 0
+      return { name = n, expirationTime = left > 0 and t + left or 0, duration = left > 0 and 1800 or 0 }
+    end,
+  }
   -- spells known: opts.known = { [name] = true } (client.spells; change it and fire SPELLS_CHANGED); without it, every
   -- spell is known. client.casts: every spell cast, { spell, unit }. (opts.spells is the spells by id, above.)
   client.spells = o.known
@@ -1092,7 +1188,15 @@ function FakeGame.newClient(o)
   env.PickupMacro = function(i) client.cursorMacro = i end
   env.UnitFullName = function() return ownName, "Realm" end
   env.UnitLevel = function() return o.level or 60 end
-  env.UnitClass = function() return o.className or o.class, o.class end
+  -- another's class: a group member's or a targeted player's (client.targetClass), when a test gives one; else yours
+  env.UnitClass = function(unit)
+    if unit and unit ~= "player" and (client.group or client.targetClass) then
+      local m = client.unit(unit)
+      if not m then return nil end
+      return m.class, m.class
+    end
+    return o.className or o.class, o.class
+  end
   env.UnitRace = function() return race[1], race[2] end
   env.UnitFactionGroup = function() return o.faction or "Alliance" end
   local guild = o.guild == nil and "Fantasy Force" or o.guild
@@ -1181,6 +1285,16 @@ function FakeGame.newClient(o)
       if not it then return nil end
       return tonumber(id), it.type or "", it.sub or "", "", it.icon or 134400, it.classID, it.subclassID
     end,
+    -- how many of an item the bags hold
+    GetItemCount = function(id)
+      local n = 0
+      for _, bag in pairs(o.bags or {}) do
+        for _, s in pairs(bag) do
+          if s and s.id == tonumber(id) then n = n + (s.count or 1) end
+        end
+      end
+      return n
+    end,
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
@@ -1207,6 +1321,12 @@ function FakeGame.newClient(o)
     GetSpellLink = function(id)
       local s = spell(id)
       return "|cff71d5ff|Hspell:" .. id .. "|h[" .. (s and s.name or "x") .. "]|h|r"
+    end,
+    -- whether a unit is in a spell's range: nil when there's no such unit (a group member out of range: m.far)
+    IsSpellInRange = function(_, unit)
+      local m = client.unit(unit)
+      if not m then return nil end
+      return not m.far
     end,
   }
   env.ChatFrame_OpenChat = function(text)
@@ -1643,15 +1763,18 @@ function FakeGame.secureClick(client, f, button, down, byKey)
   end
 end
 
--- A cast: recorded in client.casts { spell, unit } when the character knows the spell; false when not.
+-- A cast: recorded in client.casts { spell, unit } when the character knows the spell; false when not. opts.onCast
+-- (spell, unit), when given: what the cast does (a test's buff landing on its member).
 function FakeGame.cast(client, spell, unit)
   if not client.env.GetSpellInfo(spell) then return false end
   client.casts = client.casts or {}
   client.casts[#client.casts + 1] = { spell = spell, unit = unit }
+  if client.opts.onCast then client.opts.onCast(spell, unit) end
   return true
 end
 
--- One [condition] group of a /cast: whether it holds, and the unit it names (@target, target=target).
+-- One [condition] group of a /cast: whether it holds, and the unit it names (@target, target=target; a group
+-- member's, @party2, when the test gave a group: client.unit).
 local function holds(client, group)
   local unit
   for c in group:gmatch("[^,]+") do
@@ -1659,6 +1782,12 @@ local function holds(client, group)
     local u = c:match("^@(%w+)$") or c:match("^target=(%w+)$")
     if u then
       unit = u
+    elseif unit and unit ~= "player" and unit ~= "target" then
+      local m = client.unit(unit)
+      if not m then return false end
+      if c == "harm" or (c == "nodead" and (m.dead or m.ghost)) or (c == "dead" and not (m.dead or m.ghost)) then
+        return false
+      end
     else
       local on = unit or "target"
       local exists = on == "player" or (on == "target" and client.targetName ~= nil)
