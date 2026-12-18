@@ -133,6 +133,22 @@ do
   end
   check(Wz.screen == "result" and Wz.result.frame:GetAlpha() > 0, "the result's portrait shows")
   one(Z, mark, "^RpWizResult%.ogg$", "the result, on the frame its portrait first shows")
+  -- its banner unrolls from that frame, and the voice's name lands on it with the choir's bloom, Wz.BANNER_T later
+  local b = Wz.result.banner
+  check(shown(b) and b:GetAlpha() > 0 and b.unrolled > 0 and b.unrolled < 0.2, "the banner starts unrolling with the sound: " .. tostring(b.unrolled))
+  check(b.name:GetAlpha() == 0, "its name not yet")
+  local landed, was
+  for k = 1, 40 do
+    was = b.unrolled
+    FakeGame.update(Z, 1 / 60)
+    check(b.unrolled >= was, "it unrolls down, never back")
+    if not landed and b.name:GetAlpha() > 0 then
+      landed = k / 60
+      check(b.unrolled == 1, "unrolled whole as its name shows")
+    end
+  end
+  check(landed and math.abs(landed - Wz.BANNER_T) <= 1 / 60 + 1e-6,
+    string.format("the name lands %.3f s after the sound, with the choir: at %s", Wz.BANNER_T, tostring(landed)))
   mark = #Z.soundFiles
   tick(Z, 2)
   none(Z, mark, "while the result eases in and rests")

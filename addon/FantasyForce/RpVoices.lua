@@ -20,17 +20,18 @@ local strlower, strupper, strsub, strfind = string.lower, string.upper, string.s
 
 -- ---------------------------------------------------------------- voices --
 -- In the order the wizard's row shows them. art: the portrait (Media\<art>.tga). near: the voice whose lines it
--- speaks where it has none of its own yet (then the default voice's).
+-- speaks where it has none of its own yet (then the default voice's). dye: its colour, its banner's cloth in the
+-- wizard's result (r, g, b over the banner's grey; deep enough that gold words read on it).
 --   Mystic: visions, omens, secrets and the arcane.  Spiritual: open faith and praise: blessings, thanks, prayers,
 --   offerings to {spirits}.
 V.VOICES = {
-  { key = "honorable", name = "Honorable", art = "RpVoiceHonorable" },
-  { key = "boisterous", name = "Boisterous", art = "RpVoiceBoisterous" },
-  { key = "mystic", name = "Mystic", art = "RpVoiceMystic" },
-  { key = "spiritual", name = "Spiritual", art = "RpVoiceSpiritual", near = "mystic" },
-  { key = "cunning", name = "Cunning", art = "RpVoiceCunning" },
-  { key = "grim", name = "Grim", art = "RpVoiceGrim" },
-  { key = "jovial", name = "Jovial", art = "RpVoiceJovial" },
+  { key = "honorable", name = "Honorable", art = "RpVoiceHonorable", dye = { 0.3, 0.42, 0.86 } },     -- a knight's blue
+  { key = "boisterous", name = "Boisterous", art = "RpVoiceBoisterous", dye = { 0.86, 0.26, 0.18 } }, -- tavern red
+  { key = "mystic", name = "Mystic", art = "RpVoiceMystic", dye = { 0.56, 0.34, 0.86 } },             -- arcane violet
+  { key = "spiritual", name = "Spiritual", art = "RpVoiceSpiritual", near = "mystic", dye = { 0.24, 0.62, 0.52 } }, -- jade
+  { key = "cunning", name = "Cunning", art = "RpVoiceCunning", dye = { 0.36, 0.58, 0.26 } },          -- poison green
+  { key = "grim", name = "Grim", art = "RpVoiceGrim", dye = { 0.46, 0.46, 0.52 } },                   -- iron
+  { key = "jovial", name = "Jovial", art = "RpVoiceJovial", dye = { 0.86, 0.54, 0.18 } },             -- ale amber
 }
 -- A character who hasn't picked one speaks Jovial: the troll lines the addon first shipped, folded into it.
 V.DEFAULT = "jovial"

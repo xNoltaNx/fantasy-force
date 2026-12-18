@@ -47,6 +47,8 @@ local GAME = {
   -- the cards stand on character creation's name plaques; the result's lines sit on the quest log's parchment
   plaque = "Interface\\Glues\\CharacterCreate\\CharacterCreate-LabelFrame",
   parchment = "Interface\\QuestFrame\\QuestBG",
+  -- the result's voice name and the welcome's title hang on character creation's cloth banner (its grey one, dyed)
+  banner = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Banner",
   -- the glue screens' button (Enter World's), its glow and highlight
   glueUp = "Interface\\Glues\\Common\\Glue-Panel-Button-Up",
   glueDown = "Interface\\Glues\\Common\\Glue-Panel-Button-Down",
@@ -110,9 +112,16 @@ function Wz.score(answers)
   return V.DEFAULT
 end
 
--- Two of a voice's lines for the result screen, made for race at the accent's strength now: a Hello and a Fight line
--- that say something (none naming a target, none heard already this run), the first whose Light and Thick differ, so
--- Light or Thick shows at once (else the first). ink: the colours they're written in (Wz.reads).
+-- The result's lines: one for each of these RP wheel buttons, a voice's range (the Director, 17 Dec: "show a few more
+-- messages and show which button press would generate them"): meeting, thanks, a fight, a win and a parting.
+Wz.SAMPLES = { "hello", "thanks", "fight", "victory", "bye" }
+Wz.SAMPLE_MAX = 84 -- letters as it reads (your name too), Light and Thick both: two rows on the parchment
+
+-- A voice's lines for the result screen, made for race at the accent's strength now: for each of SAMPLES, the
+-- button's own line { key, label, icon (the wheel's), text (as it reads, in ink: Wz.reads) }. Its first line that
+-- says something, names no one and wasn't heard already this run: short (SAMPLE_MAX, Light and Thick both) with Light
+-- and Thick different, so the switch shows at once; else short; else any. The same line whichever the strength.
+local function letters(l) return #(Wz.reads(l):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 function Wz.samples(voice, race, ink)
   local who = rp.who()
   local function made(strength)
@@ -120,18 +129,20 @@ function Wz.samples(voice, race, ink)
   end
   local now, light, thick = made(who.strength), made("light"), made("thick")
   local out = {}
-  for _, key in ipairs({ "hello", "fight" }) do
+  for _, key in ipairs(Wz.SAMPLES) do
     local sit, l1, l2 = R.find(now, key), R.find(light, key), R.find(thick, key)
-    local first, best
+    local best = {}
     for i, l in ipairs(sit and sit.lines or {}) do
       local _, said = R.split(l)
-      if said and not R.named(l) and not (l1 and l1.lines[i] and Wz.used[l1.lines[i].text]) then
-        first = first or i
-        if l1 and l2 and l1.lines[i] and l2.lines[i] and l1.lines[i].text ~= l2.lines[i].text then best = i break end
+      local a, b = l1 and l1.lines[i], l2 and l2.lines[i]
+      if said and not R.named(l) and not (a and Wz.used[a.text]) then
+        local short = a and b and letters(a) <= Wz.SAMPLE_MAX and letters(b) <= Wz.SAMPLE_MAX
+        local rank = short and (a.text ~= b.text and 1 or 2) or 3
+        best[rank] = best[rank] or i
       end
     end
-    local pick = sit and sit.lines[best or first or 1]
-    if pick then out[#out + 1] = Wz.reads(pick, ink) end
+    local pick = sit and sit.lines[best[1] or best[2] or best[3] or 1]
+    if pick then out[#out + 1] = { key = key, label = sit.label, icon = R.iconOf(sit), text = Wz.reads(pick, ink) } end
   end
   return out
 end
@@ -256,6 +267,7 @@ local function place(f)
   f:ClearAllPoints()
   f:SetPoint(f.easePoint, f.page, f.easePoint, f.easeX, f.easeY - (f.rise or Wz.EASE_RISE) * (1 - e) + (f.liftBy or Wz.LIFT) * smooth(f.lift))
   f:SetAlpha(e * (1 - f.out))
+  if f.unroll then f.unroll(f) end -- (a banner: its cloth as far down as it's come, its words once it lands)
   if f.glow then f.glow:SetAlpha(f.picked and 1 or smooth(f.lift) * 0.9) end
   if f.bright then f.bright:SetAlpha(smooth(f.lift) * 0.22 + f.flashV * 0.6) end
   if f.flash then f.flash:SetAlpha(f.flashV * (f.flashMax or 1)) end
@@ -387,6 +399,94 @@ local function heading(parent, size, r, g, b)
   return s
 end
 
+-- A banner: character creation's grey cloth banner (GAME.banner) hung from its rod, cut in nine so it takes any size
+-- with its hems, rod and torn foot whole; its rod gold, its cloth dyed (b.dye), its words in the wizard's display font
+-- (b.name, size; b.sub under it, if subSize). It's a mover (easing in over BANNER_T, unrisen): as it eases in, its
+-- cloth unrolls down from the rod to its foot (b.unrolled, 0 to 1), and as it lands its words show with the cooldown
+-- flare behind them. b.cloth: its nine pieces, rod, cloth and foot, left to right (5: the cloth's middle).
+-- The texture's pieces in texcoords: columns hem, cloth, hem; rows rod, cloth, torn foot.
+local BANNER = { cols = { 0.109375, 0.1875, 0.8125, 0.890625 }, rows = { 0.20703, 0.234375, 0.6875, 0.79297 },
+  hem = 12, rod = 10, foot = 30, gold = { 1, 0.8, 0.42 }, poleOut = 12, knob = 18 }
+local function banner(page, w, h, size, subSize)
+  local B = BANNER
+  local b = newFrame("Frame", nil, page)
+  b:SetSize(w, h)
+  b.page, b.rise, b.liftBy, b.easeT = page, 0, 0, Wz.BANNER_T
+  b.cloth = {}
+  local xs, ws = { 0, B.hem, w - B.hem }, { B.hem, w - 2 * B.hem, B.hem }
+  for row = 1, 3 do
+    for col = 1, 3 do
+      local t = tex(b, "ARTWORK", GAME.banner)
+      t.row, t.col, t.x = row, col, xs[col]
+      t:SetWidth(ws[col])
+      if row == 1 then t:SetVertexColor(B.gold[1], B.gold[2], B.gold[3]) end
+      b.cloth[#b.cloth + 1] = t
+    end
+  end
+  -- its pole: the rod's gold, past the cloth either side, ending in the game's gold rings
+  b.pole = tex(b, "ARTWORK", GAME.banner, 2)
+  b.pole:SetTexCoord(B.cols[2], B.cols[3], B.rows[1] + 0.004, B.rows[2] - 0.006)
+  b.pole:SetVertexColor(1, 0.86, 0.5)
+  b.pole:SetSize(w + 2 * B.poleOut, B.rod + 2)
+  b.pole:SetPoint("TOP", b, "TOP", 0, 1)
+  b.knobs = {}
+  for i = 1, 2 do
+    local k = tex(b, "ARTWORK", GAME.ring, 3)
+    k:SetSize(B.knob, B.knob)
+    k:SetPoint("CENTER", b.pole, i == 1 and "LEFT" or "RIGHT", 0, 0)
+    b.knobs[i] = k
+  end
+  local mid = -(B.rod + (h - B.rod) * 0.42) -- the words' middle: the cloth's, its torn foot counted in
+  b.flash = tex(b, "OVERLAY", GAME.flare)
+  try(b.flash.SetBlendMode, b.flash, "ADD")
+  b.flash:SetSize(w * 0.9, w * 0.9)
+  b.flash:SetPoint("CENTER", b, "TOP", 0, mid)
+  b.flash:SetAlpha(0)
+  b.flashMax = 0.55
+  b.name = heading(b, size)
+  b.name:SetPoint("CENTER", b, "TOP", 0, subSize and mid + subSize * 0.6 or mid)
+  if subSize then
+    b.sub = text(b, subSize, "OVERLAY")
+    b.sub:SetPoint("TOP", b.name, "BOTTOM", 0, -2)
+    b.sub:SetTextColor(1, 0.93, 0.78)
+    try(b.sub.SetShadowColor, b.sub, 0, 0, 0, 1)
+    try(b.sub.SetShadowOffset, b.sub, 1, -1)
+  end
+  function b.dye(c)
+    for _, t in ipairs(b.cloth) do
+      if t.row > 1 then t:SetVertexColor(c[1], c[2], c[3]) end
+    end
+  end
+  function b.unroll(f)
+    local u = f.p >= 1 and 1 or ease(f.p)
+    f.unrolled = u
+    local clothH = (h - B.rod - B.foot) * u
+    for _, t in ipairs(b.cloth) do
+      local c0, c1 = B.cols[t.col], B.cols[t.col + 1]
+      t:ClearAllPoints()
+      if t.row == 1 then
+        t:SetPoint("TOPLEFT", b, "TOPLEFT", t.x, 0)
+        t:SetHeight(B.rod)
+        t:SetTexCoord(c0, c1, B.rows[1], B.rows[2])
+      elseif t.row == 2 then -- the cloth come down so far: its top part, as it hangs from the rod
+        t:SetPoint("TOPLEFT", b, "TOPLEFT", t.x, -B.rod)
+        t:SetHeight(max(1, clothH))
+        t:SetTexCoord(c0, c1, B.rows[2], B.rows[2] + (B.rows[3] - B.rows[2]) * u)
+        if clothH < 1 then t:Hide() else t:Show() end
+      else -- its torn foot, the roll, under it
+        t:SetPoint("TOPLEFT", b, "TOPLEFT", t.x, -B.rod - clothH)
+        t:SetHeight(B.foot)
+        t:SetTexCoord(c0, c1, B.rows[3], B.rows[4])
+      end
+    end
+    if f.p >= 1 and not f.landed then f.landed, f.flashV = true, 1 end -- its words, and the flare, as it lands
+    local a = f.landed and min(1, 0.4 + 1.2 * (1 - f.flashV)) or 0
+    b.name:SetAlpha(a)
+    if b.sub then b.sub:SetAlpha(a) end
+  end
+  return b
+end
+
 -- A texture painted a colour fading into another (ui.paint: top to bottom, or left to right when across).
 local function fade(parent, layer, from, to, across)
   local t = tex(parent, layer)
@@ -514,6 +614,13 @@ end
 -- crest, name, samples, toggle, keep, again, voices }, moving, ink }. The cards are Buttons with art, label, glow,
 -- bright, flash and bubble; the row's are Buttons with icon and voice.
 Wz.W, Wz.H = 800, 560
+-- The result's right column (from colX): its banner (bannerW by bannerH, its rod at bannerY) hung over the parchment's
+-- top (at paperY, paperH tall); the lines' rows on it (pad in from its sides, the first top down, gap apart: each an
+-- icon square, the button's name nameW wide, the line wrapping beside it, size pt, its first row textY down); Keep and
+-- the switch at keepY; Try again under the portrait at againY. Sized for five lines of two rows each.
+local RESULT = { colX = 318, bannerW = 300, bannerH = 96, bannerY = -80, paperY = -164, paperH = 216,
+  pad = 22, top = 26, gap = 5, icon = 20, size = 12, textY = 3, nameW = 56, keepY = -386, againY = -394 }
+Wz.RESULT = RESULT
 
 -- A card's line, under it while the mouse is on it: the game's chat bubble, its tail turned up at the card (above:
 -- over it instead, its tail down, as a voice's line on the welcome). It shows by its fade (out) and a small rise
@@ -1058,35 +1165,60 @@ local function build(view)
   r.crest:SetSize(48, 48)
   r.crest:SetPoint("CENTER", r.crestRing, "CENTER", 0, 0)
 
-  local colX, colW = 318, W - 318 - 40
+  -- the voice's name on its banner (the Director, 17 Dec: "make this a cool banner"), hung over the parchment's top;
+  -- its lines on the parchment, each by the RP wheel's button that says it (RESULT's place for everything)
+  local L = RESULT
+  local colX, colW = L.colX, W - L.colX - 40
+  r.banner = banner(page, L.bannerW, L.bannerH, 40)
+  try(r.banner.SetFrameLevel, r.banner, num(try(page.GetFrameLevel, page), 1) + 6)
+  mover(r.banner, "TOP", colX + colW / 2 - W / 2, L.bannerY, 0)
+  r.banner.easeT = Wz.BANNER_T
+  view.moving[#view.moving + 1] = r.banner
+  r.name = r.banner.name
   r.side = newFrame("Frame", nil, page)
-  r.side:SetSize(colW, 330)
+  r.side:SetSize(colW, L.paperH)
   r.side.page = page
-  mover(r.side, "TOPLEFT", colX, -94, Wz.EASE_SPREAD * 2)
+  mover(r.side, "TOPLEFT", colX, L.paperY, Wz.EASE_SPREAD * 2)
   view.moving[#view.moving + 1] = r.side
-  r.name = heading(r.side, 50)
-  r.name:SetPoint("TOP", r.side, "TOP", 0, -6)
-  local paper = tex(r.side, "BACKGROUND", GAME.parchment)
-  paper:SetTexCoord(0, 0.5859, 0, 0.6562)
-  paper:SetPoint("TOPLEFT", r.side, "TOPLEFT", 0, -64)
-  paper:SetPoint("TOPRIGHT", r.side, "TOPRIGHT", 0, -64)
-  paper:SetHeight(152)
-  r.samples = {}
-  for i = 1, 2 do
-    local s = text(r.side, 14, "OVERLAY")
-    if i == 1 then s:SetPoint("TOPLEFT", paper, "TOPLEFT", 26, -24) else s:SetPoint("TOPLEFT", r.samples[1], "BOTTOMLEFT", 0, -16) end
-    s:SetWidth(colW - 56)
-    s:SetJustifyH("LEFT")
-    try(s.SetJustifyV, s, "TOP")
-    try(s.SetWordWrap, s, true)
-    try(s.SetShadowOffset, s, 0, 0)
-    s:SetTextColor(0.16, 0.1, 0.04)
-    r.samples[i] = s
+  r.paper = tex(r.side, "BACKGROUND", GAME.parchment)
+  r.paper:SetTexCoord(0, 0.5859, 0, 0.6562)
+  r.paper:SetAllPoints(r.side)
+  r.rows = {}
+  for i = 1, #Wz.SAMPLES do
+    local row = newFrame("Frame", nil, r.side)
+    row:SetSize(colW - 2 * L.pad, L.icon)
+    if i == 1 then row:SetPoint("TOPLEFT", r.side, "TOPLEFT", L.pad, -L.top)
+    else row:SetPoint("TOPLEFT", r.rows[i - 1], "BOTTOMLEFT", 0, -L.gap) end
+    -- the button's picture, on a dark mat as the game sets an icon on paper; its name in the quest log's red ink
+    row.mat = tex(row, "BORDER", GAME.white)
+    row.mat:SetVertexColor(0.1, 0.06, 0.02, 0.85)
+    row.mat:SetSize(L.icon + 2, L.icon + 2)
+    row.mat:SetPoint("TOPLEFT", row, "TOPLEFT", -1, 1)
+    row.icon = tex(row, "ARTWORK")
+    row.icon:SetSize(L.icon, L.icon)
+    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    row.name = text(row, L.size, "OVERLAY")
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", L.icon + 6, -L.textY)
+    row.name:SetWidth(L.nameW)
+    row.name:SetJustifyH("LEFT")
+    try(row.name.SetShadowOffset, row.name, 0, 0)
+    row.name:SetTextColor(0.36, 0.08, 0.02)
+    row.line = text(row, L.size, "OVERLAY")
+    row.line:SetPoint("TOPLEFT", row, "TOPLEFT", L.icon + 6 + L.nameW, -L.textY)
+    row.line:SetWidth(colW - 2 * L.pad - L.icon - 6 - L.nameW)
+    row.line:SetJustifyH("LEFT")
+    try(row.line.SetJustifyV, row.line, "TOP")
+    try(row.line.SetWordWrap, row.line, true)
+    try(row.line.SetShadowOffset, row.line, 0, 0)
+    row.line:SetTextColor(0.16, 0.1, 0.04)
+    r.rows[i] = row
   end
+  -- under the parchment: the accent's switch and Keep; Try again, quiet, under the portrait
   resultControls(view, r, { 0.85, 0.72, 0.45 })
-  mover(r.toggleRow, "TOPLEFT", colX, -326, Wz.EASE_SPREAD * 3)
-  mover(r.keep, "TOPLEFT", colX + colW - 200, -318, Wz.EASE_SPREAD * 3)
-  mover(r.again, "TOPLEFT", colX + colW - 100 - 44, -372, Wz.EASE_SPREAD * 4)
+  mover(r.toggleRow, "TOPLEFT", colX, L.keepY - 9, Wz.EASE_SPREAD * 3)
+  mover(r.keep, "TOPLEFT", colX + colW - 200, L.keepY, Wz.EASE_SPREAD * 3)
+  mover(r.again, "TOPLEFT", 40 + 122 - num(try(r.again.GetWidth, r.again), 80) / 2, L.againY, Wz.EASE_SPREAD * 4)
   for _, b in ipairs({ r.toggleRow, r.keep, r.again }) do view.moving[#view.moving + 1] = b end
 
   local n, icon, step = #V.VOICES, 40, 80
@@ -1173,7 +1305,7 @@ end
 -- A screen's things ease in again, each after the one before.
 function restart(list, spread)
   for i, f in ipairs(list) do
-    f.p, f.lift, f.liftTo, f.out, f.outTo, f.flashV, f.picked = 0, 0, 0, 0, 0, 0, nil
+    f.p, f.lift, f.liftTo, f.out, f.outTo, f.flashV, f.picked, f.landed = 0, 0, 0, 0, 0, 0, nil, nil
     f.delay = spread and (i - 1) * spread or f.baseDelay or 0
     place(f)
   end
@@ -1190,7 +1322,7 @@ function Wz.go(screen)
   for _, f in ipairs(view.moving) do f.cue = nil end -- (a sound waiting to be drawn, for the screen before)
   showAll(view.cards, q and true or false)
   showAll(view.progress, q and true or false)
-  local res = { r.frame, r.side, r.toggleRow, r.keep, r.again }
+  local res = { r.frame, r.banner, r.side, r.toggleRow, r.keep, r.again }
   showAll(res, result)
   showAll(r.voices, result)
   showAll(view.welcome.all, welcome)
@@ -1242,10 +1374,21 @@ function Wz.drawResult()
   local r = Wz.result
   if not r or Wz.screen ~= "result" then return end
   local v = V.voice(Wz.voice) or V.voice(V.DEFAULT)
-  r.name:SetText(v.name)
+  r.banner.name:SetText(v.name)
+  r.banner.dye(v.dye or BANNER.gold)
   r.portrait:SetTexture(MEDIA .. v.art)
+  -- its lines, each by its button: the wheel's picture and name; each row as tall as its line
   local lines = Wz.samples(v.key, Wz.race, Wz.view.ink)
-  for i, s in ipairs(r.samples) do s:SetText(lines[i] or "") end
+  local L = RESULT
+  for i, row in ipairs(r.rows) do
+    local s = lines[i]
+    row.key = s and s.key
+    row.icon:SetTexture(s and s.icon or nil)
+    row.name:SetText(s and s.label or "")
+    row.line:SetText(s and s.text or "")
+    row:SetHeight(max(L.icon, num(try(row.line.GetStringHeight, row.line), L.size) + L.textY))
+    if s then row:Show() else row:Hide() end
+  end
   local accent = Wz.race ~= "plain"
   if accent then r.toggleRow:Show() r.toggle.set(rp.who().strength) else r.toggleRow:Hide() end
   local face = Wz.face()

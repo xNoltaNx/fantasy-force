@@ -181,19 +181,35 @@ do
   end
   check(Wz.screen == "result" and Wz.voice == "grim", "the result: " .. tostring(Wz.voice))
   local r = Wz.result
-  check(r.name._text == "Grim" and shown(r.name), "its name, big")
+  -- its name on a banner (the Director, 17 Dec: "make this a cool banner"): character creation's own cloth banner,
+  -- dyed in the voice's colour, its rod gold, the name in the wizard's display font
+  local b = r.banner
+  check(b and shown(b) and b.name._text == "Grim" and shown(b.name), "its name, big, on its banner")
+  check(r.name == b.name, "(the result's name is the banner's)")
+  for _, t in ipairs(b.cloth) do
+    check(t._texture == "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Banner", "character creation's own banner: " .. tostring(t._texture))
+  end
+  local dye = V.voice("grim").dye
+  check(type(dye) == "table" and b.cloth[5]._vertex and b.cloth[5]._vertex[1] == dye[1] and b.cloth[5]._vertex[3] == dye[3],
+    "dyed in the voice's colour")
+  check(b.name._fontFile == "Fonts\\MORPHEUS.TTF", "its name in the wizard's display font: " .. tostring(b.name._fontFile))
   check(r.portrait._texture == "Interface\\AddOns\\FantasyForce\\Media\\RpVoiceGrim", "its portrait")
-  check(#r.samples == 2 and r.samples[1]._text ~= "" and r.samples[2]._text ~= "", "two of its lines")
+  local function allLines()
+    local s = ""
+    for _, w in ipairs(r.rows) do s = s .. w.line._text end
+    return s
+  end
+  check(#r.rows == 5 and r.rows[1].line._text ~= "" and r.rows[5].line._text ~= "", "five of its lines (the rows' own test below)")
   check(shown(r.crest) and r.crest._texture:find("CHARACTERCREATE%-RACESROUND"), "your race's crest")
   tick(Z, 1.2)
   check(f._scripts.OnUpdate == nil, "the result at rest: nothing redraws")
-  local before = r.samples[1]._text .. r.samples[2]._text
+  local before = allLines()
   -- Light or Thick, the accent's own setting: one switch, two ways
   local t = r.toggle
   check(t and shown(t) and t.value == "light", "Light or Thick, one switch, for a race with an accent")
   press(Z, t)
   check(Z.env.FantasyForceCharDB.strength == "thick" and t.value == "thick", "a click: Thick, the accent's own strength")
-  check(r.samples[1]._text .. r.samples[2]._text ~= before, "and the lines show it at once: " .. before)
+  check(allLines() ~= before, "and the lines show it at once: " .. before)
   tick(Z, 1 / 60)
   check(t.p > 0 and t.p < 1, "its knob eases across: " .. t.p)
   tick(Z, 0.6)
@@ -208,8 +224,15 @@ do
     row[b.voice] = b
   end
   press(Z, row.spiritual)
-  check(Wz.voice == "spiritual" and r.name._text == "Spiritual", "a voice in the row shows its result")
-  check(r.samples[1]._text ~= "" and r.samples[2]._text ~= "", "Spiritual has lines to show")
+  check(Wz.voice == "spiritual" and r.banner.name._text == "Spiritual", "a voice in the row shows its result")
+  local sd = V.voice("spiritual").dye
+  check(r.banner.cloth[5]._vertex[1] == sd[1] and r.banner.cloth[5]._vertex[2] == sd[2], "its banner in its own colour")
+  for _, v in ipairs(V.VOICES) do
+    for _, o in ipairs(V.VOICES) do
+      if o ~= v then check(v.dye[1] ~= o.dye[1] or v.dye[2] ~= o.dye[2] or v.dye[3] ~= o.dye[3], v.name .. " and " .. o.name .. ": a colour each") end
+    end
+  end
+  for i, w in ipairs(r.rows) do check(w.line._text ~= "", "Spiritual has a line for its button " .. i) end
   press(Z, row.grim)
   check(Wz.voice == "grim", "and back to Grim")
 
@@ -249,8 +272,8 @@ do
   local made = V.build({ voice = v, race = "orc", strength = "light", class = "MAGE", raceName = "Orc" })
   local all = {}
   for _, s in ipairs(made) do for _, l in ipairs(s.lines) do all[l.text] = true end end
-  for i = 1, 2 do
-    local plain = Ow.result.samples[i]._text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  for i = 1, #Ow.result.rows do
+    local plain = Ow.result.rows[i].line._text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     local found = false
     for t in pairs(all) do if plain:find(t, 1, true) then found = true end end
     check(found, "sample " .. i .. " is one of the voice's lines in an orc's words: " .. plain)
@@ -359,7 +382,7 @@ do
     end
   end
   check(Sw.screen == "result" and not shown(Sw.view.soFar), "the result: its own two lines take over")
-  for i, s in ipairs(Sw.result.samples) do heard(s._text, "the result's line " .. i) end
+  for i, w in ipairs(Sw.result.rows) do heard(w.line._text, "the result's line " .. i) end
   -- Try again: a new run
   press(S, Sw.result.again)
   tick(S, 1)
@@ -380,6 +403,87 @@ do
   check(lineIn(T.ns.RpLines, "Zalazane Hexblade", tc.bubble.text._text, Tw.QUESTIONS[1].cards[1].voices[1], "thick"),
     "Thick: the line made Thick: " .. plain(tc.bubble.text._text))
   T.env.FantasyForceRpVoice:Hide()
+end
+
+-- ------------------------------------------------ the result's lines, labelled --
+-- The Director, 17 Dec: "show a few more messages and show which button press would generate them". Five of the
+-- voice's lines, each by the RP wheel's button that says it, its picture and its name: Hello, Thanks, Fight, Victory and
+-- Bye, the voice's range. Each line is that button's own, for this voice, race and accent; Light or Thick switches
+-- them at once; none names a target; each fits its row, and every row the parchment, at the game's text sizes.
+do
+  -- the game font's sizes, near enough: a letter 0.55 of its size, a row 1.25, wrapped at the width asked
+  local function measure(text, font, wrap)
+    local size = tonumber(tostring(font or ""):match("^@(%d+)$")) or 12
+    local s = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local w, row = #s * size * 0.55, math.floor(size * 1.25 + 0.5)
+    if wrap and wrap > 0 and w > wrap then
+      local rows, cur = 1, 0
+      for word in s:gmatch("%S+") do
+        local ww = (#word + 1) * size * 0.55
+        if cur > 0 and cur + ww > wrap then rows, cur = rows + 1, ww else cur = cur + ww end
+      end
+      return wrap, rows * row
+    end
+    return w, row
+  end
+  local me = "Zalazane Hexblade"
+  local L = mk(me, { "Troll", "Troll" }, { charDB = { rpWizardSeen = true }, measure = measure })
+  local Lw, R = L.ns.rpWizard, L.ns.RpLines
+  -- the line of sit's that a row shows (as it reads: the action after the name, the speech in quotes), else nil
+  local function inSit(sit, shownText)
+    local p = plain(shownText)
+    for _, l in ipairs(sit.lines) do
+      local act, said = R.split(l)
+      if said and p == (act and (me .. " " .. act .. " ") or "") .. '"' .. said .. '"' then return l end
+    end
+  end
+  slash(L, "/rp voice")
+  for _ = 1, 4 do answer(L, Lw.cards[1]) end
+  check(Lw.screen == "result", "the result")
+  local r = Lw.result
+  local LABELS = { "Hello", "Thanks", "Fight", "Victory", "Bye" }
+  for _, voice in ipairs({ "spiritual", "grim", "boisterous", "cunning" }) do
+    Lw.show(voice)
+    tick(L, 1)
+    local was = {}
+    for _, strength in ipairs({ "light", "thick" }) do
+      if r.toggle.value ~= strength then press(L, r.toggle) end
+      check(L.env.FantasyForceCharDB.strength == strength, voice .. ": " .. strength)
+      local set = L.ns.RpVoices.build({ voice = voice, race = "troll", strength = strength, class = "MAGE", raceName = "Troll" })
+      check(#r.rows == 5, voice .. ": five lines: " .. #r.rows)
+      local pl, pb, pw = FakeGame.rect(L, r.side)
+      for i, row in ipairs(r.rows) do
+        local what = voice .. ", " .. strength .. ", line " .. i
+        check(shown(row) and row.name._text == LABELS[i], what .. ": by its button's name: " .. tostring(row.name._text))
+        local sit = R.find(set, row.key)
+        check(sit and sit.label == LABELS[i], what .. ": the button the wheel calls " .. LABELS[i])
+        check(row.icon._texture == R.iconOf(sit), what .. ": the wheel's own picture for it: " .. tostring(row.icon._texture))
+        local l = inSit(sit, row.line._text)
+        check(l, what .. ": one of " .. LABELS[i] .. "'s own lines for a " .. strength .. " troll: " .. plain(row.line._text))
+        check(not R.named(l), what .. ": naming no one")
+        -- it fits: two rows at most, its row on the parchment
+        check(row.line:GetStringHeight() <= 2 * 15, what .. ": two rows at most: " .. plain(row.line._text))
+        local rl, rb, rw = FakeGame.rect(L, row)
+        local heights = {}
+        for k, o in ipairs(r.rows) do heights[k] = o:GetHeight() end
+        check(rb >= pb + 4 and rl >= pl and rl + rw <= pl + pw, string.format("%s: on the parchment: its foot %d over the parchment's %d (rows %s)",
+          what, rb, pb, table.concat(heights, ", ")))
+        if strength == "thick" then
+          check(row.key == was[i], what .. ": the same button either way")
+        else
+          was[i] = row.key
+          was[i .. "text"] = row.line._text
+        end
+      end
+      if strength == "thick" then
+        local changed = 0
+        for i, row in ipairs(r.rows) do if row.line._text ~= was[i .. "text"] then changed = changed + 1 end end
+        check(changed >= 3, voice .. ": Thick shows in the lines at once: " .. changed .. " of 5 changed")
+      end
+    end
+    press(L, r.toggle)
+  end
+  L.env.FantasyForceRpVoice:Hide()
 end
 
 -- --------------------------------------------------- the race from the game --
