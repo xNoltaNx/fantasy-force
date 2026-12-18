@@ -328,7 +328,7 @@ function rp.makeEditor()
   p.nested = rp.nestedSpot(f, 8, -142 - listH)
   p.nestedLabel = p.nested and p.nested.label
   -- every situation that only speaks in one Talk bubble, or all on the pie (RpPieTalk.lua)
-  p.talk = rp.talkSpot(f, 4, -176 - listH)
+  p.talk = rp.talkSpot(f, 6, -176 - listH)
 
   -- the picked situation
   local X = 176
