@@ -76,16 +76,18 @@ local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 -- ------------------------------------------------------------ the lines --
 do
   local set = R.builtin(W)
-  -- on the wheel as it comes (the extras, Dampen and Amplify Magic, off till ticked: their lines are checked below too)
+  -- on the wheel as it comes (the extras, Dampen and Amplify Magic, off till ticked: their lines are checked below too;
+  -- Professions, every class's, one more)
   local onWheel = R.onWheel(set, nil)
-  check(#onWheel >= 12 and #onWheel <= 19, "12 to 19 troll situations, not " .. #onWheel)
+  check(#onWheel >= 12 and #onWheel <= 20, "12 to 20 troll situations, not " .. #onWheel)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
     keys[s.key] = true
     check(not R.RESERVED[s.key] and s.key:match("^%l+$"), "a plain one-word command: " .. s.key)
     check(s.label:match("^[%a ]+$"), "a label in plain words: " .. s.label)
-    check(#s.lines >= 8, s.label .. " has about 10 lines, not " .. #s.lines)
+    -- a ring's own (its spells speak too) at least 6, as the class lines' spec gives every class's rings
+    check(#s.lines >= (s.flyout and 6 or 8), s.label .. " has about 10 lines, not " .. #s.lines)
     local kinds, texts = {}, {}
     for _, l in ipairs(s.lines) do
       kinds[l.kind] = (kinds[l.kind] or 0) + 1
@@ -167,7 +169,8 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 11, "every race has lines: the shared eleven for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 12,
+    "every race has lines: the shared eleven and Professions for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --

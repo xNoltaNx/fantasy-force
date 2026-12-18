@@ -178,11 +178,12 @@ local function withRace(out, scope, key, who)
   return out
 end
 
--- A class situation's lines in who's voice (else its near voice's, else Jovial's), with its race flair.
-local function classLines(lines, key, who)
+-- A class situation's lines in who's voice (else its near voice's, else Jovial's), with its race flair (scope: the
+-- race lines' class, who's own unless said: "ALL" for what every class has).
+local function classLines(lines, key, who, scope)
   local byVoice = type(lines) == "table" and lines[key]
   local out = made(inVoice(byVoice, who.voice), who)
-  return withRace(out, who.class or "", key, who)
+  return withRace(out, scope or who.class or "", key, who)
 end
 
 -- A shared situation's lines in who's voice (else its near voice's, else Jovial's).
@@ -201,11 +202,13 @@ local function spellOf(spell)
   return out
 end
 
-local function classSituation(s, lines, who)
+local function classSituation(s, lines, who, scope)
   -- its picture: its side's own where it has one (Portal: the side's capital), else its icon
   local icon = type(s.icons) == "table" and s.icons[sideOf(who)] or s.icon
-  -- extra: off the pie and the wheel until the character puts it on (RpLines' R.onWheel)
-  local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who), extra = s.extra or nil }
+  -- extra: off the pie and the wheel until the character puts it on; known: its fly-out only what the character knows
+  -- (both RpLines' R.onWheel)
+  local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who, scope), extra = s.extra or nil,
+    known = s.known or nil }
   if type(s.action) == "table" and s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on } end
   if type(s.flyout) == "table" then
     sit.flyout = {}
@@ -213,7 +216,7 @@ local function classSituation(s, lines, who)
       -- a button for one side (a city's portal) only for that side
       if not f.faction or f.faction == sideOf(who) then
         sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
-          faction = f.faction, lines = classLines(lines, f.key, who), extra = f.extra or nil }
+          faction = f.faction, lines = classLines(lines, f.key, who, scope), extra = f.extra or nil }
       end
     end
   end
@@ -248,6 +251,11 @@ function V.build(who)
     end
   end
   for _, r in ipairs(rest) do out[#out + 1] = r end
+  -- what every class has (RpClasses' C.ALL: Professions), last
+  for _, s in ipairs(C and type(C.ALL) == "table" and C.ALL or {}) do
+    local sit = classSituation(s, C.LINES and C.LINES.ALL or {}, who, "ALL")
+    if #sit.lines > 0 or sit.flyout then out[#out + 1] = sit end
+  end
   return out
 end
 

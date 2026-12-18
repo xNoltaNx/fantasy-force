@@ -75,12 +75,19 @@ function S.rows()
     if type(s.flyout) == "table" and #s.flyout > 0 then
       local ring = { key = R.wheelKey(s), label = str(s.label), texture = R.iconOf(s), depth = 0, sit = s, extra = s.extra,
         spells = {} }
-      out[#out + 1] = ring
+      local rows = { ring }
       for _, f in ipairs(s.flyout) do
-        local r = { key = R.wheelKey(s, f), label = str(f.label), texture = R.ICON_DIR .. tostring(f.icon or R.ICON_NONE),
-          depth = 1, opt = f, ring = ring, extra = f.extra, grey = A.known(f.spell) == nil }
-        ring.spells[#ring.spells + 1] = r
-        out[#out + 1] = r
+        -- a ring of only what's known (Professions): the character's own, none greyed
+        if R.hasSpell(s, f, A.known) then
+          local r = { key = R.wheelKey(s, f), label = str(f.label), texture = R.ICON_DIR .. tostring(f.icon or R.ICON_NONE),
+            depth = 1, opt = f, ring = ring, extra = f.extra, grey = A.known(f.spell) == nil }
+          ring.spells[#ring.spells + 1] = r
+          rows[#rows + 1] = r
+        end
+      end
+      -- none known: no row (no slice either)
+      if #ring.spells > 0 then
+        for _, r in ipairs(rows) do out[#out + 1] = r end
       end
     elseif A.entry(s) then
       out[#out + 1] = { key = R.wheelKey(s), label = str(s.label), texture = R.iconOf(s), depth = 0, sit = s, extra = s.extra,
@@ -373,10 +380,34 @@ function rp.openWheelSpells(beside) return S.toggle(beside) end
 
 -- --------------------------------------------------------------------- events --
 
+-- Which spells of a ring of only what's known (Professions) the character knows now, as one string.
+function S.knownNow()
+  local parts = {}
+  for _, s in ipairs(rp.all()) do
+    if s.known and type(s.flyout) == "table" then
+      for _, f in ipairs(s.flyout) do
+        if A.known(f.spell) then parts[#parts + 1] = R.wheelKey(s, f) end
+      end
+    end
+  end
+  return table.concat(parts, ",")
+end
+
 -- The fight over: the pick made during it goes in, an open pie or wheel laid out again (the snippets' picture is set
--- again by RpPieRing.lua, as its picture is dirty).
+-- again by RpPieRing.lua, as its picture is dirty). A profession learned or unlearned: the pie as it is now, at once
+-- (in a fight, once it's over).
 function S.event(event)
-  if event == "PLAYER_REGEN_ENABLED" then
+  if event == "SPELLS_CHANGED" then
+    local now = S.knownNow()
+    if now == S.knownSig then return end
+    S.knownSig = now
+    if inCombat() then
+      G.dirty = true
+      return
+    end
+    S.relayout()
+    if S.frame and S.frame:IsShown() then S.draw() end
+  elseif event == "PLAYER_REGEN_ENABLED" then
     S.held = nil
     if S.pending then
       S.pending = nil
@@ -390,5 +421,6 @@ end
 local ev = newFrame("Frame")
 if ev then
   pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
+  pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
   ev:SetScript("OnEvent", function(_, event) pcall(S.event, event) end)
 end

@@ -227,9 +227,11 @@ const RP_RING = `
   local function ringParts() local fs = {} for _, rb in ipairs(G.buttons) do if rb.item then fs[#fs + 1] = rb end end return fs end
   local function ringFor(key) for _, rb in ipairs(G.buttons) do if rb.item and rb.item.opt.key == key then return rb end end end
 `;
-// slice's fly-out open, the mouse on its button hover (its tooltip beside the wheel); grey: a spell not learned
+// slice's fly-out open, the mouse on its button hover (its tooltip beside the wheel); grey: a spell not learned (any
+// spell the scene took away before stays away)
 const flyShow = (slice, hover, grey) => `
-  client.env.GetSpellInfo = function(s) if s == ${JSON.stringify(grey ?? '')} then return nil end return s end
+  local was = client.env.GetSpellInfo
+  client.env.GetSpellInfo = function(s) if s == ${JSON.stringify(grey ?? '')} then return nil end return was(s) end
   P.openWheel()
   Fake.click(client, P.slice("${slice}"))
   for _ = 1, 30 do P.update(1 / 60) end
@@ -243,6 +245,22 @@ const flyShow = (slice, hover, grey) => `
   P.crop(wheelParts(parts), 16, 430)
 `;
 const FLY_SHOW = flyShow('portal', 'orgrimmar', 'Portal: Undercity');
+// Professions (every class's, RpClasses' C.ALL): of the professions' spells the character knows only those named (the
+// preview's player knows every spell); any spell the scene took away before stays away
+const PROF_SPELLS = ['Alchemy', 'Blacksmithing', 'Enchanting', 'Disenchant', 'Engineering', 'Leatherworking', 'Tailoring',
+  'Smelting', 'Cooking', 'First Aid', 'Fishing'];
+const luaList = (a) => '{' + a.map((s) => JSON.stringify(s)).join(', ') + '}';
+const profsKnown = (known) => `
+  local profs, mine = {}, {}
+  for _, n in ipairs(${luaList(PROF_SPELLS)}) do profs[n] = true end
+  for _, n in ipairs(${luaList(known)}) do mine[n] = true end
+  local was = client.env.GetSpellInfo
+  client.env.GetSpellInfo = function(s) if profs[s] and not mine[s] then return nil end return was(s) end
+`;
+// an enchanting tailor who cooks and bandages: four professions, five choices (Disenchant an enchanter's)
+const FOUR_PROFS = profsKnown(['Tailoring', 'Enchanting', 'Disenchant', 'Cooking', 'First Aid']);
+// the mage's pie with Professions open in the default layout, the mouse on Tailoring
+const PROF_PIE = RP + RP_ALL + RP_RING + 'G.setLayout("bubble")' + FOUR_PROFS + flyShow('professions', 'tailoring');
 // (Ring picked in the editor: the bubble is the default for nested choices, the Director's pick, 17 Dec.)
 const RP_FLY = RP + RP_ALL + RP_RING + 'G.setLayout("ring")' + FLY_SHOW;
 // the same in the default layout for nested choices: the cities in a bubble of their own, out past Portal
@@ -943,6 +961,12 @@ const SPELLS_HUNTER = spellsAs('HUNTER', 'Orc') + `
   P.hover(S.rowFor("pets/mendpet").check, true)
   P.crop({ S.frame }, 8, 0, 330)
 `;
+// the mage's list with Professions: its tick, the four professions known under it (five choices), the mouse on it
+const SPELLS_PROF = MAGE_SPELLS + FOUR_PROFS + `
+  Fake.click(client, panel.options.wheelSpells)
+  P.hover(S.rowFor("professions").check, true)
+  P.crop({ S.frame }, 8, 0, 330)
+`;
 // picks a list row by its name
 const pick = (view, name) => `
   local w = ${view}
@@ -1033,4 +1057,7 @@ export const SCENES = {
   'rp-spells-panel': ['/ff options', SPELLS_PANEL, 'P.rpCrop'],
   'rp-spells-pie': ['/ff bank', SPELLS_PIE, 'P.rpCrop'],
   'rp-spells-hunter': ['/ff options', SPELLS_HUNTER, 'P.rpCrop'],
+  // Professions (every class's): the pie with its bubble open on four professions; the Wheel spells list with its tick
+  'rp-professions': ['/ff bank', PROF_PIE, 'P.rpCrop'],
+  'rp-spells-professions': ['/ff options', SPELLS_PROF, 'P.rpCrop'],
 };

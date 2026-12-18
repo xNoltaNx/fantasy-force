@@ -74,10 +74,11 @@ end
 -- The pick the wheel shows now: the kept one; in a fight, the one it began with (RpWheelSpells.lua holds it).
 function rp.off() return rp.offKept() end
 
--- What the pie and the wheel hold: your situations, the spells taken off them gone (RpLines' R.onWheel). Talk, the
--- rings, smart buffs and the editor read it, so they all agree.
+-- What the pie and the wheel hold: your situations, the spells taken off them gone, Professions only what you know
+-- (RpLines' R.onWheel). Talk, the rings, smart buffs and the editor read it, so they all agree.
 function rp.list()
-  return R.onWheel(rp.all(), rp.off())
+  local A = ns.rpActions
+  return R.onWheel(rp.all(), rp.off(), A and A.known)
 end
 
 -- Why a send didn't go, in one line.
