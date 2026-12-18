@@ -280,13 +280,15 @@ do
   n = #(P.said or {})
   flickTalkTo(P, "flight")
   -- Say or Group decides where lines go (Say to start), never the chat box
-  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "EMOTE,SAY", "flicked to Flight: its line, "
+  -- a Flight line is speech, or an action then speech: SAY, or EMOTE,SAY
+  local function only(types, way) return types == way or types == "EMOTE," .. way end
+  check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "SAY"), "flicked to Flight: its line, "
     .. "to /say (Say to start), not the guild the chat box is on: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
   local inGroup = P.env.IsInGroup
   P.env.IsInGroup = function() return true end
   n = #(P.said or {})
   flickTalkTo(P, "flight", { shift = true })
-  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "EMOTE,PARTY",
+  check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "PARTY"),
     "Shift in a party: the other way, the party: " .. chatTypes(P, n))
   P.env.IsInGroup = inGroup
   n = #(P.said or {})
