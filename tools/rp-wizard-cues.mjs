@@ -39,11 +39,12 @@ export function wizardBeats() {
 // first stroke on the line's first frame and its last lifting as the line is written in (wizardBeats().write).
 // The recording's words: 0.06-0.20, 0.25-0.40, 0.41-0.55, 0.56-0.67, 0.67-0.77, 0.77-0.85, 0.86-1.15 and, after a
 // pause, 1.21-1.36. Take 1 is the line as written; take 2 from its second word, its last word after; take 3 from its
-// third word, its first and last words after.
+// third word, its first and last words after. Each read from just before its stroke speaks (take 2's word touches
+// down softly: read from 0.245 it was heard 34 ms after the line drew, from 0.262 on its frame).
 export const QUILL_LEN = 1.39;
 export const QUILL = [
   [[0.062, 1.162, 0]],
-  [[0.245, 1.155, 0], [1.2, 1.37, 0.93]],
+  [[0.262, 1.155, 0], [1.2, 1.37, 0.93]],
   [[0.41, 1.155, 0], [0.062, 0.205, 0.765], [1.2, 1.37, 0.93]],
 ];
 
