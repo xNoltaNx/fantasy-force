@@ -3365,7 +3365,7 @@ function ui.sorter(w, items)
 end
 
 -- The list's rows: under category headers (Groups on, in catRank's order when given) or one list, in the picked
--- order. emit(list) adds a group's rows (the Bank's grid adds bag slots).
+-- order. emit(list) adds a group's rows.
 function ui.arrange(w, items, catOf, out, emit, catRank)
   local less = ui.sorter(w, items)
   if not ui.grouped(w) then

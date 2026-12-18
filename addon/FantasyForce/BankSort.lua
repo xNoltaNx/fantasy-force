@@ -10,8 +10,8 @@
 --   The rows:  each family (a group: Herbs, Cloth, Potions ...) starts a row as the player sees it, where there's room
 --              (ns.bankSort.rows: each window's width, from the game's own UI; ns.bankSort.lay: where things go). When
 --              room is short, the breaks between the big sections (trade goods, consumables, gear, recipes, the rest)
---              come first, then those between families, the larger first, and the rest packs tight. The Bank tab's
---              Grid shows the same rows.
+--              come first, then those between families, the larger first, and the rest packs tight. The Guild Bank
+--              view (BankView.lua) shows the same order by section and family, whatever the slots.
 -- Nothing of the game's is written to or hooked. Plain Lua 5.1; API calls are guarded.
 
 local _, ns = ...
@@ -333,7 +333,7 @@ function BS.rows(area, view)
 end
 
 -- ------------------------------------------------------------------ layout --
--- Where a run of things in the order goes in a run of places (the bank alt's slots, or the Bank tab's grid): each
+-- Where a run of things in the order goes in a run of places (the bank alt's slots): each
 -- family starts a row as the player sees it where there's room, the rest of the row before it left empty; the order
 -- stays the same, only the gaps change. groups[i]: the i-th thing's group (BS.GROUPS); places[j]: { row, tab } (places
 -- in one row share its row; tab only where a bank's tabs are seen one at a time). Returns at[i], the i-th thing's
