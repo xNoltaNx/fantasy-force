@@ -1,6 +1,6 @@
 -- The mark buttons on the target's portrait, and the box that asks why (run by kos.test.ts). A friendly player gets
--- the toxic button on the portrait's left and the GOATED goat on its right, an enemy the kill-on-sight skull; each
--- turns into its badge in place. Clicking one opens our own small box: type why, Enter marks, Escape cancels; a badge
+-- the toxic button at the portrait's top left and the GOATED goat at its top right, at one height; an enemy the
+-- kill-on-sight skull, and never toxic; each turns into its badge in place. Clicking one opens our own small box: type why, Enter marks, Escape cancels; a badge
 -- already set opens it again with its reason, to change it or clear it. Two guildmates on Forever's controller
 -- interface: every addon message one sends reaches the other.
 
@@ -89,6 +89,13 @@ end
 
 local function shown(f) return f and f._shown and true or false end
 
+local function said(c, text, from)
+  for i = from or 1, #c.chat do
+    if tostring(c.chat[i]):find(text, 1, true) then return true end
+  end
+  return false
+end
+
 -- Where a frame of ours sits against the portrait: its centre less the portrait's, in the game's units.
 local function offset(c, f)
   local l, b, w, h = FakeGame.rect(c, f)
@@ -116,11 +123,15 @@ local goatButton = goat.frames.target and goat.frames.target.markButton
 check(not shown(skull), "no skull on a friendly player")
 check(shown(toxicButton) and shown(goatButton), "a toxic button and a GOATED button on a friendly player")
 local tx, ty = offset(A, toxicButton)
-local gx = offset(A, goatButton)
+local gx, gy = offset(A, goatButton)
 check(tx < 0 and ty > 0, "the toxic button at the portrait's top left: " .. tx .. ", " .. ty)
 local kx, ky = offset(A, skull)
 check(math.abs(tx - kx) < 0.5 and math.abs(ty - ky) < 0.5, "where an enemy's skull goes (the Director, 18 Dec)")
-check(gx > 0, "the GOATED button on its right: " .. gx)
+check(math.abs(gy - ty) < 0.5, "the GOATED button at the toxic's height (the Director, 18 Dec): " .. gy .. ", " .. ty)
+check(math.abs(gx + tx) < 0.5, "at the top right, the toxic's mirror: " .. gx .. ", " .. tx)
+-- clear of the game's own marks below it (its MainlineTargetFrame.xml, as Forever lays it out): the PvP icon's top is
+-- 17 under the portrait's centre, the level's ring lower still
+check(gy - 13 > -17, "the goat (26 across) over the PvP icon: its bottom at " .. (gy - 13))
 check(toxicButton.icon._texture == toxic.ICON and goatButton.icon._texture == goat.ICON, "each with its badge's picture")
 check(toxicButton:GetParent() == A.env.UIParent and goatButton:GetParent() == A.env.UIParent,
   "our own frames, not the target frame's")
@@ -158,9 +169,11 @@ check(shown(goatButton) and goatButton.icon._alpha > 0, "the goat still offered"
 A.slash("goat Rauffle Earthmender - healed us")
 check(shown(goat.frames.target) and shown(toxic.frames.target), "both marks: both badges")
 same(goat.frames.target, goatButton, "GOATED")
-local gbx = offset(A, goat.frames.target)
-local tbx = offset(A, toxic.frames.target)
+local gbx, gby = offset(A, goat.frames.target)
+local tbx, tby = offset(A, toxic.frames.target)
 check(tbx < 0 and gbx > 0, "toxic left, GOATED right")
+check(math.abs(gby - tby) < 0.5 and math.abs(gbx + tbx) < 0.5, "the two badges at one height, mirrored: " .. tbx .. ", "
+  .. tby .. " and " .. gbx .. ", " .. gby)
 A.slash("toxic clear Rauffle Earthmender")
 A.slash("goat clear Rauffle Earthmender")
 check(not shown(toxic.frames.target) and not shown(goat.frames.target) and toxicButton.icon._alpha > 0
@@ -169,29 +182,51 @@ setTarget(A, GANKER)
 A.slash("kos")
 check(shown(kos.frames.target) and shown(skull) and skull.icon._alpha == 0, "the skull's badge too")
 same(kos.frames.target, skull, "kill on sight")
--- an enemy both kill on sight and toxic: the skull keeps the top left, and the toxic badge goes low on the left
+
+-- ------------------------------------------------------------ toxic is never for an enemy --
+-- The Director, 18 Dec: "we don't need to mark toxic for enemies, it's more for players who are shitty to group with".
+local from = #A.chat + 1
 A.slash("toxic - spams trade")
-check(shown(kos.frames.target) and shown(toxic.frames.target), "both badges")
-local bx, by = offset(A, toxic.frames.target)
-check(bx < 0 and by < 0, "the toxic badge low on the left, clear of the skull: " .. bx .. ", " .. by)
-same(toxic.frames.target, toxicButton, "toxic beside the skull")
-A.slash("toxic clear")
+check(A.db().toxic["itz shifty"] == nil, "/ff toxic on an enemy marks nobody")
+check(said(A, "can't mark Itz Shifty: toxic is for players on your side.", from), "and says why")
+from = #A.chat + 1
+A.env.FantasyForce_MarkToxic()
+check(A.db().toxic["itz shifty"] == nil and said(A, "can't mark Itz Shifty", from), "nor does its key")
+-- a toxic mark they have already (typed by name, or made before) stays on the list, and shows nowhere on them
+setTarget(A, nil)
+A.slash("toxic Itz Shifty - spams trade")
+setTarget(A, GANKER)
+check(A.db().toxic["itz shifty"].state == "toxic", "an enemy's toxic mark stays on the list")
+check(not shown(toxic.frames.target) and not shown(toxicButton), "with no toxic badge or button on their portrait")
+check(shown(kos.frames.target) and skull.icon._alpha == 0, "the skull alone, at the top left")
+local plate = A.env.CreateFrame("Frame", nil, A.env.UIParent)
+plate.namePlateUnitToken = "nameplate1"
+A.env.C_NamePlate = { GetNamePlateForUnit = function(u) if u == "nameplate1" then return plate end end,
+  GetNamePlates = function() return { plate } end }
+A.units.nameplate1 = GANKER
+A.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check(shown(kos.plates[plate]) and not shown(toxic.plates[plate]), "their nameplate: the skull alone")
+rawset(A.tooltip, "GetUnit", function() return GANKER.name, "target" end)
+A.ttPost(A.tooltip)
+local tip = FakeGame.serialize(A.tooltip._lines or {})
+check(tip:find("Kill on sight", 1, true) and not tip:find("Toxic", 1, true), "their tooltip: kill on sight alone: " .. tip)
+local menu = {}
+for _, e in ipairs(kos.menuEntries(kos.unitInfo("target"))) do menu[#menu + 1] = e.label end
+menu = table.concat(menu, ",")
+check(menu == "Clear kill on sight,Mark GOATED,Add a reason...", "the tag menu: no toxic to mark or clear: " .. menu)
+A.units.nameplate1 = nil
+A.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+A.slash("toxic clear Itz Shifty")
 A.slash("kos clear")
 setTarget(A, RAUFFLE)
 A.slash("toxic Rauffle Earthmender - ninja looter")
-same(toxic.frames.target, skull, "a friendly's toxic badge back at the top left")
+same(toxic.frames.target, skull, "a friendly's toxic badge at the top left, where an enemy's skull goes")
 A.slash("toxic clear Rauffle Earthmender")
 
 -- ------------------------------------------------------------ the box that asks why --
 local function box() return A.env.FantasyForceMarkBox end
 local function enter() box().edit._scripts.OnEnterPressed(box().edit) end
 local function escape() box().edit._scripts.OnEscapePressed(box().edit) end
-local function said(c, text, from)
-  for i = from or 1, #c.chat do
-    if tostring(c.chat[i]):find(text, 1, true) then return true end
-  end
-  return false
-end
 
 setTarget(A, RAUFFLE)
 FakeGame.click(A, toxicButton)

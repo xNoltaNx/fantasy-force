@@ -44,7 +44,7 @@ Keep a guild-wide list of the enemy players who keep ganking you.
 - The Marked tab lists who attacked you this session, the guild's full KOS list, its toxic list and its GOATED list, searchable by name, guild, reason or who marked them. The three icons at the top filter it to the lists you pick. Click a player to see the details, edit the reason, or mark or clear them.
 
 ### ☣️ Toxic players
-Mark the ninja looters, scammers and gold sellers, of either faction, with `/ff toxic` on your target, or `/ff toxic ninja looter` to say why (by name: `/ff toxic Jerk Face - ninja looter`).
+Mark the ninja looters, scammers and gold sellers on your side, the players you'd rather not group with, with `/ff toxic` on your target, or `/ff toxic ninja looter` to say why (by name: `/ff toxic Jerk Face - ninja looter`).
 - Every guildmate with the addon sees a **green toxic badge** on that player's portrait, nameplate and tooltip, with who marked them and why.
 - When one is nearby, you **hear coughing and a sad "womp womp"** and chat says who and why: at most once an hour for each player (Options turns it off).
 - You're warned when a toxic player **whispers you, invites you, or joins your group**.
@@ -56,7 +56,7 @@ Met a great healer, a patient questing partner, or just a good person? Target th
 
 ### 🖱️ Three ways to mark someone
 - **Type it.** With a player targeted, everything after `/ff kos`, `/ff toxic` or `/ff goat` is the reason: `/ff toxic ninja looted the Lionheart Helm`. With nobody targeted, give their name, then a dash, then why: `/ff toxic Jerk Face - ninja looter`.
-- **Click it.** Their portrait has small faded buttons: a friendly player gets the **toxic** badge at the top left and the **goat** on the right, an enemy the **skull** at the top left. Click one, type why (or don't), press Enter. Click a badge later to change why or clear it. A **Fantasy Force** menu also marks or clears all three: in the right-click menu where the game allows it, and from its key.
+- **Click it.** Their portrait has small faded buttons: a friendly player gets the **toxic** badge at the top left and the **goat** at the top right, an enemy the **skull** at the top left (enemies get kill on sight, never toxic). Click one, type why (or don't), press Enter. Click a badge later to change why or clear it. A **Fantasy Force** menu also marks or clears all three: in the right-click menu where the game allows it, and from its key.
 - **Press a key.** Set one for each kind of mark under Key Bindings > Fantasy Force.
 
 ### 🌿 Tithe: who the guild is saving what for

@@ -463,6 +463,7 @@ check(M.db().goated["zed vane"].state == "cleared", "Clear GOATED clears")
 check(#openMenu({ name = "Mira Dawnfeather", guild = "Fantasy Force", guid = "Player-1-M" }) == 0, "none for a guildmate")
 M.env.UnitCanAttack = function() return true end
 check(labels(openMenu(ZED)[1].items):find("Mark kill on sight", 1, true), "an enemy is offered kill on sight")
+check(not labels(openMenu(ZED)[1].items):find("toxic", 1, true), "and never toxic: " .. labels(openMenu(ZED)[1].items))
 
 -- ------------------------------------------------ the tag menu: Forever's controller interface --
 -- No line of ours in the game's menus there: our own menu, opened by its key. (The portrait's buttons ask why instead:
@@ -518,7 +519,7 @@ P.slash("kos Zed Vane")
 check(shown(P.ns.ff.kos.frames.target) and shown(portrait), "the skull badge, with the button over it")
 check(portrait.icon._alpha == 0, "unseen, so the badge shows")
 key()
-check(rows() == "Clear kill on sight,Mark toxic,Mark GOATED,Add a reason...", "and its menu: " .. rows())
+check(rows() == "Clear kill on sight,Mark GOATED,Add a reason...", "and its menu, with no toxic: " .. rows())
 key()
 
 -- ------------------------------------------- the combat log keeps players only --

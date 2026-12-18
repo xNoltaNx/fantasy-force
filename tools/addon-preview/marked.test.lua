@@ -179,7 +179,8 @@ FakeGame.click(A, rowOf("Sneaky Stabsworth", "attacker"))
 check(A.db().kos["sneaky stabsworth"] == nil, "clicking an attacker only picks them")
 check(paneHas("Sneaky Stabsworth") and paneHas("Human Rogue") and paneHas("Attacked you just now"),
   "the pane says who they are:\n" .. pane())
-check(button("Mark kill on sight") and button("Mark toxic") and not button("Clear"), "with the two ways to mark")
+check(button("Mark kill on sight") and not button("Clear"), "with the way to mark them")
+check(not button("Mark toxic"), "never toxic: whoever attacked you is an enemy (the Director, 18 Dec)")
 check(not shown(reasonBox()), "no reason box before they're marked")
 check(rowOf("Sneaky Stabsworth", "attacker").pickFill:IsShown(), "the picked row is lit")
 
@@ -218,13 +219,11 @@ check(A.db().kos["bob loblaw"].state == "cleared", "Clear clears")
 run(10)
 check(B.db().kos["bob loblaw"].state == "cleared", "for the guild")
 
--- toxic: marked from the pane, its reason edited the same way, cleared
-hit(A, "Player-1-J", "Jerk Face", "Mage", "Orc")
-run(2)
-FakeGame.click(A, rowOf("Jerk Face", "attacker"))
-press("Mark toxic")
-check(A.db().toxic["jerk face"].state == "toxic" and A.db().kos["jerk face"] == nil, "Mark toxic marks them toxic")
-check(paneHas("Toxic") and paneHas("Marked by Azujin Rimetusk"), "and shows the mark:\n" .. pane())
+-- toxic: picked in the list, its reason edited the same way, cleared
+A.slash("toxic Jerk Face")
+A.ns.ff.ui.render(view)
+FakeGame.click(A, rowOf("Jerk Face", "toxic"))
+check(paneHas("Toxic") and paneHas("Marked by Azujin Rimetusk"), "the pane shows a toxic mark:\n" .. pane())
 box:SetFocus()
 box:SetText("ninja looter")
 box._scripts.OnEnterPressed(box)
@@ -341,23 +340,12 @@ check(lit(pview.toxicButton) and dim(pview.goatButton), "the controller cursor's
 check(#P.hooks == hooks and #P.taint == taints and #P.env.UISpecialFrames == specials
   and #FakeGame.tainted(P) == 0, "nothing tainting: " .. table.concat(FakeGame.tainted(P), ", "))
 
--- a player marked from the pane, or opened for a reason, is listed even when the filter left their list out
-hit(P, "Player-1-W", "Wild Jab", "Rogue", "Human")
-run(2)
+-- a player opened for a reason is listed even when the filter left their list out
 FakeGame.click(P, pview.toxicButton)
 FakeGame.click(P, pview.markButton)
-for _, r in ipairs(pview.rows) do
-  if r._shown and r.data and r.data.attacker then FakeGame.click(P, r) break end
-end
-for _, l in ipairs(pview.detail.lines) do
-  local b = l.button
-  if b and b._shown and b.spec and b.spec.label == "Mark toxic" then FakeGame.click(P, b) break end
-end
-check(pview.pick == "t:wild jab" and lit(pview.toxicButton) and lit(pview.markButton),
-  "marking from the pane adds that list to the filter: " .. tostring(pview.pick))
-FakeGame.click(P, pview.toxicButton)
 P.ns.ff.kos.editReason(P.ns.ff.goat, P.ns.ff.goat.find("Good Egg"))
-check(pview.pick == "g:good egg" and lit(pview.goatButton), "so does Add a reason: " .. tostring(pview.pick))
+check(pview.pick == "g:good egg" and lit(pview.goatButton) and lit(pview.markButton),
+  "Add a reason adds that list to the filter: " .. tostring(pview.pick))
 
 -- the other ways to mark still do
 setTarget(A, { name = "Itz Shifty", class = "DRUID", race = "Night Elf", level = 32, guid = "Player-1-S" })
@@ -387,6 +375,10 @@ check(A.db().toxic["kind soul"] and A.db().toxic["kind soul"].state == "toxic", 
 setTarget(A, { name = "Calm Orc", class = "WARRIOR", guid = "Player-1-O", friendly = true, faction = "Horde" })
 A.slash("kos")
 check(A.db().kos["calm orc"] and A.db().kos["calm orc"].state == "kos", "an unflagged enemy player can be marked")
+from = #A.chat + 1
+A.slash("toxic - camps")
+check(A.db().toxic["calm orc"] == nil and said(A, "can't mark Calm Orc: toxic is for players on your side.", from),
+  "and toxic is never for them")
 -- a mark already made can still have its reason changed, however they stand now
 setTarget(A, { name = "Calm Orc", class = "WARRIOR", guid = "Player-1-O", friendly = true })
 A.slash("kos - camps")
