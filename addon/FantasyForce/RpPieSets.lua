@@ -612,7 +612,7 @@ function S.event(event)
   if event == "PLAYER_REGEN_DISABLED" then
     -- the last moment our frames may change: the snippets' picture of the sets, and no ring of ours left placed
     if S.dirty or S.header then S.arm() end
-    if S.gate and not wheel.isOpen then S.gate:Hide() end
+    if S.gate and not wheel.isOpen and not inCombat() then S.gate:Hide() end
   elseif event == "PLAYER_REGEN_ENABLED" then
     S.make()
     if S.dirty then S.arm() end

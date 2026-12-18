@@ -40,6 +40,12 @@ local SETS = {
 local ITEMS = { [1001] = "Magister's Robes", [1002] = "Old Staff", [2001] = "Robe of the Archmage",
   [2002] = "Staff of Dominance", [3001] = "Fire Staff", [4001] = "Frost Staff", [5001] = "Fishing Pole" }
 local function wearing() return { [5] = { 1001 }, [16] = { 1002 } } end
+-- the sets' gear in the bags, where the game takes it from
+local function pack()
+  return { [0] = { { id = 2001, count = 1 }, { id = 2002, count = 1 }, { id = 3001, count = 1 }, { id = 4001, count = 1 },
+    false, false, false, false } }
+end
+local function dress(c) c.opts.equipped, c.opts.bags = wearing(), pack() end
 local function copySets(list)
   local out = {}
   for i, s in ipairs(list) do
@@ -146,7 +152,7 @@ do
 end
 
 -- --------------------------------------------------------- the Sets slice --
-local Z = mk("Kettle Brewgut", { sets = copySets(SETS), items = ITEMS, equipped = wearing() })
+local Z = mk("Kettle Brewgut", { sets = copySets(SETS), items = ITEMS, equipped = wearing(), bags = pack() })
 local W, S = Z.ns.rpWheel, Z.ns.rpPieSets
 check(S, "the pie's sets are loaded (RpPieSets.lua)")
 
@@ -265,9 +271,16 @@ end
 -- ---------------------------------------------------------------- in a fight --
 -- Nothing of ours may change in a fight, but the game's own restricted snippets may: the same flick, the same set.
 do
+  -- a fight's start reaching us with the lockdown already on: our frames are left as they are
+  Z.combat = true
+  Z.fire("PLAYER_REGEN_DISABLED")
+  check(#Z.blocked == 0, "a fight's start under lockdown: nothing blocked: " .. table.concat(Z.blocked, "; "))
+  Z.combat = false
+  Z.fire("PLAYER_REGEN_ENABLED")
+  run(1)
   Z.setCalls = {}
   Z.equipsets = {}
-  Z.opts.equipped = wearing() -- the old robe and staff on
+  dress(Z) -- the old robe and staff on, the sets' gear in the bags
   FakeGame.enterCombat(Z)
   flickToSets(Z)
   check(S.isOpen(), "in a fight: the ring opens the same")
