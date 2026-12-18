@@ -78,9 +78,10 @@ function P.preClick(down)
   local d = P.decide()
   P.decision = d
   local s = d and d.slice and d.slice.sit
-  local text = s and not s.flyout and A.castLine(s) or nil
+  local text, pick
+  if s and not s.flyout then text, pick = A.castNow(s) end
   P.setCast(text)
-  if d then d.cast = text ~= nil and not inCombat() end
+  if d then d.cast, d.pick = text ~= nil and not inCombat(), pick end
 end
 
 -- After the click: the press opens the pie; the release does what was decided, and the cast comes off. Ctrl held for
@@ -137,6 +138,8 @@ function P.release(d)
   if d.ring then return ns.rpPieRing.released() end
   if not (d.slice or d.tap) then return wheel.close() end
   wheel.letGo()
+  -- a buff nobody needs (RpBuffs.lua): nothing cast, no line, one line on why, the pie open to try another
+  if d.pick and d.pick.why then return print_(d.pick.why) end
   if d.slice then wheel.click(d.slice, "LeftButton", d.cast) end
 end
 

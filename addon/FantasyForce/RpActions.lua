@@ -78,6 +78,21 @@ function A.castLine(s)
   return "/cast " .. spell
 end
 
+-- What a click casts, set just before it (its PreClick): out of combat a long buff or a resurrection goes on whoever
+-- needs it (RpBuffs.lua's pick: its line, nil when nobody does, and the pick itself; that one counts as tried);
+-- anything else, and in a fight, castLine's (and should the pick ever fail, castLine's: the press still casts).
+function A.castNow(s)
+  local B = ns.rpBuffs
+  if B and not inCombat() then
+    local ok, pick = pcall(B.pick, A.entry(s))
+    if ok and pick then
+      B.tried(pick)
+      return pick.line, pick
+    end
+  end
+  return A.castLine(s), nil
+end
+
 -- What it casts, for its tooltip.
 function rp.castNote(s)
   local e = A.entry(s)

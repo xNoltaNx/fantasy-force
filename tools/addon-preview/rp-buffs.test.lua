@@ -1,0 +1,306 @@
+-- Smart buffs (RpBuffs.lua) on pretend characters in a group (run by kos.test.ts): a long buff on the pie or the wheel
+-- (Arcane Intellect, Fortitude, Mark of the Wild, the Blessings ...) goes, out of combat, on whoever needs it at the
+-- moment of the click: your friendly target, else you, else the group (party, then raid), alive, connected, visible
+-- and in range, missing it (any rank, the group version too); Arcane Intellect and Divine Spirit only on mana users,
+-- Wisdom on mana users and Might on the others. A resurrection goes on whoever's dead. Everyone has it: the one with
+-- least left, under 5 minutes; else nothing and one line. In a fight nothing secure changes: it casts as it always did.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+-- What each buff spell puts on whoever it lands on (the group versions on their whole party).
+local LANDS = { ["Arcane Intellect"] = "Arcane Intellect", ["Arcane Brilliance"] = "Arcane Brilliance",
+  ["Power Word: Fortitude"] = "Power Word: Fortitude", ["Blessing of Might"] = "Blessing of Might",
+  ["Blessing of Wisdom"] = "Blessing of Wisdom", ["Mark of the Wild"] = "Mark of the Wild" }
+local PARTY_WIDE = { ["Arcane Brilliance"] = true }
+
+-- A character in a group: opts.group = { raid, members } (fakegame.lua's client.group); its buffs land as cast.
+local function mk(name, class, opts)
+  opts = opts or {}
+  local c
+  local o = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
+    charDB = { rpVoice = { voice = "jovial" }, rpTalk = false, rpNested = "ring", rpRest = opts.rest or 0 },
+    known = opts.known, hardware = true, bindingsXml = BINDINGS_XML, bags = opts.bags,
+    time = function() return now end, now = function() return now end, after = after,
+    roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end,
+    onCast = function(spell, unit)
+      local aura = LANDS[spell]
+      if not aura or c.miss then return end -- c.miss: out of sight, the cast went nowhere
+      local m = c.unit(unit or "target") or c.unit("player")
+      if not m then return end
+      local who = { m }
+      if PARTY_WIDE[spell] then
+        who = (c.sub or 1) == (m.sub or 1) and { c.unit("player") } or {}
+        for _, o2 in ipairs(c.group.members) do if (o2.sub or 1) == (m.sub or 1) and not o2.me then who[#who + 1] = o2 end end
+      end
+      for _, w in ipairs(who) do
+        if w.me then c.auras = c.auras or {} c.auras[aura] = 1800 else w.auras = w.auras or {} w.auras[aura] = 1800 end
+      end
+    end }
+  c = FakeGame.newClient(o)
+  c.group = opts.group
+  c.auras = opts.auras or {}
+  c.fire("PLAYER_LOGIN")
+  c.fire("GUILD_ROSTER_UPDATE")
+  run(30)
+  return c
+end
+
+local function tick(c, sec)
+  for _ = 1, math.floor(sec * 60 + 0.5) do
+    run(1 / 60)
+    FakeGame.update(c, 1 / 60)
+  end
+end
+local function printed(c, text, from)
+  for i = from or 1, #c.chat do
+    if tostring(c.chat[i]):find(text, 1, true) then return true end
+  end
+  return false
+end
+local function sliceFor(c, key)
+  for _, b in ipairs(c.ns.rpWheel.slices or {}) do if b.sit and b.sit.key == key then return b end end
+  error("no " .. key .. " slice", 2)
+end
+local function lastCast(c) return c.casts and c.casts[#c.casts] end
+-- who a cast went on, by name (the unit its macro named, as the game read it then)
+local function castOn(c)
+  local l = lastCast(c)
+  return l and c.env.UnitName(l.unit or "target") or nil
+end
+
+local CX, CY = 720, 430
+-- The pie key (T) held, a flick toward key's slice, let go: what the release did.
+local function flick(c, key)
+  FakeGame.moveCursor(c, CX, CY)
+  FakeGame.keyDown(c, "T")
+  tick(c, 0.3)
+  local b = sliceFor(c, key)
+  local r = math.sqrt(b.spot.x ^ 2 + b.spot.y ^ 2)
+  FakeGame.moveCursor(c, CX + b.spot.x / r * 120, CY + b.spot.y / r * 120)
+  tick(c, 0.1)
+  local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
+  FakeGame.keyUp(c, "T")
+  local got = { cast = #(c.casts or {}) > casts and lastCast(c) or nil, said = #(c.said or {}) > said, chat = chat }
+  c.ns.rpWheel.close(true)
+  tick(c, 0.3)
+  return got
+end
+-- Who this press of the pie's key slice cast on (nil: no cast), and what the release did.
+local function buffed(c, key)
+  local got = flick(c, key)
+  return got.cast and castOn(c) or nil, got
+end
+
+local MAGE = { ["Arcane Intellect"] = true, ["Conjure Water"] = true }
+
+-- -------------------------------------------------------- the party's need --
+-- Nobody targeted and you have it: the pie's Intellect goes on the one in your party who needs it, never the warrior.
+do
+  local group = { members = {
+    { name = "Garrosh", class = "WARRIOR" },
+    { name = "Sylvi", class = "PRIEST" },
+  } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local got = flick(Z, "intellect")
+  check(got.cast and got.cast.spell == "Arcane Intellect", "the release casts Arcane Intellect")
+  check(castOn(Z) == "Sylvi", "on Sylvi, the priest who needs it, not the warrior nor you: " .. tostring(castOn(Z)))
+  check(got.said, "and says its line")
+  check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
+end
+
+-- -------------------------------------------------- target, you, the group --
+-- Your friendly target first when it needs it, then you, then the party; one press buffs one, the next finds the next.
+-- Never an enemy, nor anyone not a player.
+do
+  local group = { members = { { name = "Thrall", class = "SHAMAN" }, { name = "Sylvi", class = "PRIEST" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group })
+  Z.targetName = "Sylvi"
+  local who = buffed(Z, "intellect")
+  check(who == "Sylvi", "your target first, though Thrall comes before her in the party: " .. tostring(who))
+  who = buffed(Z, "intellect")
+  check(who == "Zuljin", "she has it: you next: " .. tostring(who))
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "you have it: the party: " .. tostring(who))
+
+  -- (his runs out, long after: not one tried a moment ago)
+  run(10)
+  group.members[1].auras = {}
+  Z.targetName, Z.targetHostile, Z.targetClass = "Brightblade", true, "MAGE"
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "an enemy mage targeted: never on them: " .. tostring(who))
+  run(10)
+  group.members[1].auras = {}
+  Z.targetHostile, Z.targetNpc = nil, true
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "a friendly creature targeted: not a player, never on it: " .. tostring(who))
+  Z.targetName, Z.targetNpc, Z.targetClass = nil, nil, nil
+end
+
+-- --------------------------------------------------------- everyone has it --
+-- Everyone who takes it has it: the one with least left, if under 5 minutes; else nothing cast, no line, one short
+-- line on why.
+do
+  local group = { members = { { name = "Garrosh", class = "WARRIOR" },
+    { name = "Sylvi", class = "PRIEST", auras = { ["Arcane Intellect"] = 1700 } } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local who, got = buffed(Z, "intellect")
+  check(not who and not got.cast, "everyone has it (the warrior doesn't take it): nothing cast")
+  check(not got.said, "and no line")
+  check(printed(Z, "Everyone has Arcane Intellect.", got.chat + 1), "one line says why")
+  group.members[2].auras["Arcane Intellect"] = 200
+  Z.auras["Arcane Intellect"] = 250
+  who = buffed(Z, "intellect")
+  check(who == "Sylvi", "under 5 minutes left: the one with least, refreshed: " .. tostring(who))
+  who = buffed(Z, "intellect")
+  check(who == "Zuljin", "then the next least: " .. tostring(who))
+  -- a buff with no end (an aura that never runs out) is had
+  group.members[1].auras = {}
+  Z.auras["Arcane Intellect"], group.members[2].auras["Arcane Intellect"] = 0, 0
+  who, got = buffed(Z, "intellect")
+  check(not who and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1), "one that never ends counts as had")
+end
+
+-- ------------------------------------------------------------- out of reach --
+-- Only the alive, connected, visible and in range: those missing it out of reach are passed by, and the line says so.
+do
+  local group = { members = { { name = "Vol", class = "MAGE", dead = true }, { name = "Sen", class = "PRIEST", offline = true },
+    { name = "Rok", class = "SHAMAN", far = true }, { name = "Sylvi", class = "PRIEST", hidden = true } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  local who, got = buffed(Z, "intellect")
+  check(not who, "the dead, the offline, the far and the unseen: no cast: " .. tostring(who))
+  check(printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1), "and the line says in reach")
+  for _, step in ipairs({ { 4, "hidden", "Sylvi" }, { 3, "far", "Rok" }, { 2, "offline", "Sen" }, { 1, "dead", "Vol" } }) do
+    group.members[step[1]][step[2]] = nil
+    who = buffed(Z, "intellect")
+    check(who == step[3], "no longer " .. step[2] .. ": " .. step[3] .. " gets it: " .. tostring(who))
+  end
+  who, got = buffed(Z, "intellect")
+  check(not who and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1), "then everyone has it")
+end
+
+-- ---------------------------------------------------------- tried a moment ago --
+-- One tried a moment ago who still lacks it (out of sight: the cast went nowhere) is passed by for a few seconds, so
+-- the next press finds the next; a press that only met the spell's cooldown (the global one) tried nobody.
+do
+  local group = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Thrall", class = "SHAMAN" } } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  Z.miss = true
+  local who = buffed(Z, "intellect")
+  check(who == "Sylvi", "Sylvi first: " .. tostring(who))
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "she's still without it, tried a moment ago: Thrall next: " .. tostring(who))
+  local got
+  who, got = buffed(Z, "intellect")
+  check(not who and printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1),
+    "both tried a moment ago: nothing, and why: " .. tostring(Z.chat[#Z.chat]))
+  run(6)
+  who = buffed(Z, "intellect")
+  check(who == "Sylvi", "a few seconds on: Sylvi again: " .. tostring(who))
+  run(6)
+  -- the global cooldown running: the cast can't go, so nobody counts as tried
+  local busy = true
+  Z.env.C_Spell.GetSpellCooldown = function()
+    return { startTime = busy and now or 0, duration = busy and 1.5 or 0, isEnabled = true }
+  end
+  who = buffed(Z, "intellect")
+  check(who == "Sylvi", "on the global cooldown: Sylvi: " .. tostring(who))
+  busy = false
+  who = buffed(Z, "intellect")
+  check(who == "Sylvi", "that press tried nobody: Sylvi again: " .. tostring(who))
+  Z.miss = false
+  who = buffed(Z, "intellect")
+  check(who == "Thrall", "it lands: Thrall next: " .. tostring(who))
+end
+
+-- ------------------------------------------------------------- the group version --
+-- Known, its reagent carried, and 3 or more in the party need it: the group version, on one of them. It counts as
+-- having it (Arcane Brilliance is Arcane Intellect).
+do
+  local POWDER = { [0] = { { id = 17020, count = 20 } } }
+  local group = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Thrall", class = "SHAMAN" },
+    { name = "Garrosh", class = "WARRIOR" }, { name = "Vol", class = "WARLOCK" } } }
+  local function clear(c)
+    c.auras = {}
+    for _, m in ipairs(group.members) do m.auras = {} end
+  end
+  local Z = mk("Zuljin", "MAGE", { known = { ["Arcane Intellect"] = true, ["Arcane Brilliance"] = true }, group = group,
+    bags = POWDER })
+  local who, got = buffed(Z, "intellect")
+  check(got.cast and got.cast.spell == "Arcane Brilliance" and who == "Zuljin",
+    "four mana users need it, Arcane Powder carried: Arcane Brilliance, on you first: "
+    .. tostring(got.cast and got.cast.spell) .. " on " .. tostring(who))
+  check(got.said, "and its line")
+  who, got = buffed(Z, "intellect")
+  check(not who and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1),
+    "Brilliance on the whole party counts as Intellect (the warrior doesn't take it)")
+
+  run(10)
+  clear(Z)
+  Z.opts.bags = {}
+  who, got = buffed(Z, "intellect")
+  check(got.cast and got.cast.spell == "Arcane Intellect" and who == "Zuljin", "no powder: Arcane Intellect, on you: "
+    .. tostring(got.cast and got.cast.spell))
+
+  run(10)
+  clear(Z)
+  Z.opts.bags = POWDER
+  group.members[1].auras["Arcane Intellect"] = 1500
+  group.members[2].auras["Arcane Intellect"] = 1500
+  who, got = buffed(Z, "intellect")
+  check(got.cast and got.cast.spell == "Arcane Intellect", "two need it: Arcane Intellect: " .. tostring(got.cast and got.cast.spell))
+
+  run(10)
+  clear(Z)
+  local Y = mk("Yenni", "MAGE", { known = MAGE, group = group, bags = POWDER })
+  who, got = buffed(Y, "intellect")
+  check(got.cast and got.cast.spell == "Arcane Intellect", "Brilliance not learned: Arcane Intellect: "
+    .. tostring(got.cast and got.cast.spell))
+end
+
+-- -------------------------------------------------------------------- a raid --
+-- In a raid your own group first, then the rest; the group version for a party of the raid that needs it.
+do
+  local raid = { raid = true, members = {
+    { name = "Ana", class = "PRIEST", sub = 1 }, { name = "Bo", class = "MAGE", sub = 1 }, { name = "Cy", class = "DRUID", sub = 1 },
+    { name = "Di", class = "WARRIOR", sub = 2 }, { name = "Eli", class = "SHAMAN", sub = 2 },
+    { name = "Fen", class = "PRIEST", sub = 1 } } }
+  local Z = mk("Zuljin", "MAGE", { known = { ["Arcane Intellect"] = true, ["Arcane Brilliance"] = true }, group = raid,
+    auras = { ["Arcane Intellect"] = 1500 } })
+  Z.sub = 2
+  local who, got = buffed(Z, "intellect")
+  check(who == "Eli" and got.cast.spell == "Arcane Intellect", "your own group first: Eli, before Ana: " .. tostring(who))
+  who, got = buffed(Z, "intellect")
+  check(who == "Ana" and got.cast.spell == "Arcane Intellect", "then the raid in order: Ana (no powder, no Brilliance): "
+    .. tostring(who))
+  run(10)
+  Z.opts.bags = { [0] = { { id = 17020, count = 1 } } }
+  who, got = buffed(Z, "intellect")
+  check(who == "Bo" and got.cast.spell == "Arcane Brilliance", "with powder, three in group 1 need it (Bo, Cy, Fen): "
+    .. "Brilliance for them: " .. tostring(got.cast and got.cast.spell) .. " on " .. tostring(who))
+  check(raid.members[6].auras["Arcane Brilliance"] and not raid.members[5].auras["Arcane Brilliance"],
+    "group 1 has it, group 2 not")
+end

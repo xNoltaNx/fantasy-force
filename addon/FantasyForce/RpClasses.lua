@@ -24,6 +24,14 @@
 --   Casting goes only through the wheel's secure buttons, out of combat; in combat, or for a spell the character
 --   doesn't know, the situation only speaks (and says why it didn't cast).
 -- C.SPELLS[CLASS] = { spell names }: the editor's short list of actions a situation of this class can be given.
+-- C.BUFFS[spell] = a long buff or a resurrection, by its name (a situation's, a fly-out button's, or one the editor
+--   gave): out of combat the wheel casts it on whoever needs it, your friendly target, you or the group (RpBuffs.lua).
+--   auras = { names }: having it, any rank, its group version too (Arcane Brilliance counts as Arcane Intellect).
+--   who = "mana": only on those who use mana; "others": only on those who don't (Might); none: anyone.
+--   group = { spell, reagents = { item ids } }: its group version, cast instead when it's known, a reagent is carried
+--     and 3 or more in the party of the one it goes on need it (by = "class": of their class, the Greater Blessings).
+--   dead = true: a resurrection, on whoever's dead.
+--   Buffs aimed on purpose (Power Word: Shield, Innervate, Fear Ward, Blessing of Protection) aren't here.
 --
 -- C.LINES[CLASS][key][voice] = { line, ... }: every situation's and fly-out button's lines, in every voice of
 --   RpVoices.VOICES (honorable boisterous mystic cunning grim jovial spiritual); a voice missing speaks Jovial's.
@@ -46,6 +54,38 @@
 local _, ns = ...
 local C = { CLASSES = {}, SPELLS = {}, LINES = {} }
 if type(ns) == "table" then ns.RpClasses = C end
+
+-- ------------------------------------------------------------- long buffs --
+-- Reagents: Arcane Powder 17020, Holy Candle 17028, Sacred Candle 17029, Wild Berries 17021, Wild Thornroot 17026,
+-- Symbol of Kings 21177.
+local INT = { "Arcane Intellect", "Arcane Brilliance" }
+local FORT = { "Power Word: Fortitude", "Prayer of Fortitude" }
+local SPIRIT = { "Divine Spirit", "Prayer of Spirit" }
+local SHADOW = { "Shadow Protection", "Prayer of Shadow Protection" }
+local WILD = { "Mark of the Wild", "Gift of the Wild" }
+local MIGHT = { "Blessing of Might", "Greater Blessing of Might" }
+local WISDOM = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }
+local KINGS = { "Blessing of Kings", "Greater Blessing of Kings" }
+C.BUFFS = {
+  ["Arcane Intellect"] = { auras = INT, who = "mana", group = { spell = "Arcane Brilliance", reagents = { 17020 } } },
+  ["Arcane Brilliance"] = { auras = INT, who = "mana" },
+  ["Power Word: Fortitude"] = { auras = FORT, group = { spell = "Prayer of Fortitude", reagents = { 17029, 17028 } } },
+  ["Prayer of Fortitude"] = { auras = FORT },
+  ["Divine Spirit"] = { auras = SPIRIT, who = "mana", group = { spell = "Prayer of Spirit", reagents = { 17029 } } },
+  ["Shadow Protection"] = { auras = SHADOW, group = { spell = "Prayer of Shadow Protection", reagents = { 17029 } } },
+  ["Mark of the Wild"] = { auras = WILD, group = { spell = "Gift of the Wild", reagents = { 17026, 17021 } } },
+  ["Gift of the Wild"] = { auras = WILD },
+  ["Thorns"] = { auras = { "Thorns" } },
+  ["Blessing of Might"] = { auras = MIGHT, who = "others",
+    group = { spell = "Greater Blessing of Might", reagents = { 21177 }, by = "class" } },
+  ["Blessing of Wisdom"] = { auras = WISDOM, who = "mana",
+    group = { spell = "Greater Blessing of Wisdom", reagents = { 21177 }, by = "class" } },
+  ["Blessing of Kings"] = { auras = KINGS, group = { spell = "Greater Blessing of Kings", reagents = { 21177 }, by = "class" } },
+  ["Resurrection"] = { dead = true },
+  ["Redemption"] = { dead = true },
+  ["Ancestral Spirit"] = { dead = true },
+  ["Rebirth"] = { dead = true },
+}
 
 -- ------------------------------------------------------------------ Mage --
 C.CLASSES.MAGE = {
