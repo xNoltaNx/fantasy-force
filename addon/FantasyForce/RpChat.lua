@@ -107,9 +107,17 @@ function rp.setChatWay(way)
   rp.drawChat()
 end
 
--- Where a line goes (rp.chatWay's); shift: that one press the other way.
-function rp.channel(shift)
-  local way = rp.chatWay()
+-- Where a situation's lines go: its own way when it names one ("group" or "say": Flight names "group", RpFlight.lua),
+-- else the toggle's (rp.chatWay).
+function rp.wayFor(sit)
+  local own = type(sit) == "table" and sit.chatWay
+  if own == "group" or own == "say" then return own end
+  return rp.chatWay()
+end
+
+-- Where a line goes (rp.wayFor(sit)'s); shift: that one press the other way.
+function rp.channel(shift, sit)
+  local way = rp.wayFor(sit)
   if shift then way = way == "group" and "say" or "group" end
   return way == "group" and rp.groupChat() or "SAY"
 end
@@ -124,7 +132,7 @@ end
 
 -- Where a line goes, in words for a tooltip: "/say", "your party", "your raid".
 local TO = { SAY = "/say", PARTY = "your party", RAID = "your raid" }
-function rp.chatTo(shift) return TO[rp.channel(shift)] or "/say" end
+function rp.chatTo(shift, sit) return TO[rp.channel(shift, sit)] or "/say" end
 
 -- The way's colour, the game's own for that chat (ChatTypeInfo: Say white, Party blue, Raid orange).
 rp.CHAT_COLORS = { SAY = { 1, 1, 1 }, PARTY = { 0.67, 0.67, 1 }, RAID = { 1, 0.5, 0 } }
@@ -284,7 +292,7 @@ function rp.send(key, n, shift, alt, cast)
   end
   local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.targetFor(sit))
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
-  return rp.say(line, rp.channel(shift), alt, sit)
+  return rp.say(line, rp.channel(shift, sit), alt, sit)
 end
 
 function rp.shift() return try(IsShiftKeyDown) and true or false end
@@ -403,7 +411,7 @@ function rp.togglePicker(sit, anchor, place, onSaid)
   local entries = {}
   for _, line in ipairs(sit.lines) do
     entries[#entries + 1] = { label = rp.lineLabel(line), wrap = true, run = function()
-      local said = rp.say(line, rp.channel(rp.shift()), rp.alt(), sit)
+      local said = rp.say(line, rp.channel(rp.shift(), sit), rp.alt(), sit)
       if said then print_(said) elseif onSaid then onSaid() end
     end }
   end

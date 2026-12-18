@@ -125,6 +125,32 @@ do
   Z.shift = false
 end
 
+-- ------------------------------------------------------- per-situation default --
+-- A situation that names its own way (Flight: "group") uses it whatever the toggle is on; every other situation still
+-- follows the toggle.
+do
+  rp.setChatWay("say")
+  party(Z, true)
+  Z.onTaxi = true
+  Z.fire("PLAYER_CONTROL_LOST")
+  run(90)
+  local n = #(Z.said or {})
+  slash(Z, "/rp flight")
+  local flightOut = sent(Z, n)
+  check(flightOut:find("PARTY:", 1, true) and not flightOut:find("SAY:", 1, true),
+    "Flight on a taxi in a party goes to PARTY even with toggle on Say: " .. flightOut)
+  check(press(Z) == "EMOTE: grins. / SAY: Both, mon.",
+    "another situation in the same party still follows the toggle (Say): " .. press(Z))
+  rp.setChatWay("group")
+  check(press(Z) == "EMOTE: grins. / PARTY: Both, mon.",
+    "and follows the toggle to Group: " .. press(Z))
+  Z.onTaxi = false
+  Z.fire("PLAYER_CONTROL_GAINED")
+  run(5)
+  party(Z, false)
+  rp.setChatWay("say")
+end
+
 -- ------------------------------------------------------------ kept --
 -- per character: after a reload Group is still Group; another character on the account starts on Say
 do
