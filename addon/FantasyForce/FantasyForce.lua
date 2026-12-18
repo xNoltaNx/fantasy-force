@@ -9620,6 +9620,10 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif (msg == "char" or msg:sub(1, 5) == "char ") and ns.char then -- the character panel (CharPanel.lua)
       local line = ns.char.command(msg:sub(6))
       if line then print_(line) end
+    elseif (msg == "charfont" or msg:sub(1, 9) == "charfont ") and ns.char and ns.char.fontCommand then
+      -- how the character page's text is drawn: a as before, b smooth, c smooth with the game's small text
+      local line = ns.char.fontCommand(msg:sub(10))
+      if line then print_(line) end
     elseif msg == "" then
       if not panel.toggle(nil) then ui.printSummary() end
     elseif TAB_COMMANDS[msg] then

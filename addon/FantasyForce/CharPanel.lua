@@ -731,26 +731,99 @@ function C.itemFont()
   return default or C.ITEM_FONTS[1]
 end
 
--- Our fonts at a size, made once (CreateFont); the game's own font if ours won't load. "item": the item font picked;
--- "bold": Nunito Bold always (a rank's numeral).
-C.fonts = {}
+-- How the game draws our text (the Director, 18 Dec: "some fonts like on the rep page don't look pixel perfect, they
+-- look a little crispy or weird"). Our fonts carry no hints of their own: the game draws them at a whole-pixel height,
+-- hinted up and down only, each letter stepped on a whole pixel, so the gaps between letters swing a pixel or two
+-- ("In active", "sk ill", their shots); its own Friz Quadrata carries hints that hold it on the pixels. One of three,
+-- switched in place (/ff charfont a|b|c), kept for the account (charPanel.charFont):
+--   a  as before: the game's pixel text;
+--   b  smooth: the game's vector text (Slug, the SLUG flag), each letter where the font puts it, as on the guild's site;
+--   c  smooth, the page's small text (its body font) in the game's own Friz Quadrata, hinted for its pixels.
+-- The game's own font (an item font picked in the header) keeps its pixels in every look. A client without Slug keeps
+-- our fonts as before (C.noSlug).
+C.CHAR_FONT_LOOKS = {
+  { key = "a", name = "as before", flags = "" },
+  { key = "b", name = "smooth", flags = "SLUG" },
+  { key = "c", name = "smooth, the small text in the game's own font", flags = "SLUG", gameBody = true },
+}
+C.CHAR_FONT_DEFAULT = "b"
+C.GAME_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+
+function C.charFontLook(key)
+  local want = key or C.settings().charFont or C.CHAR_FONT_DEFAULT
+  local default
+  for _, l in ipairs(C.CHAR_FONT_LOOKS) do
+    if l.key == want then return l end
+    if l.key == C.CHAR_FONT_DEFAULT then default = l end
+  end
+  return default or C.CHAR_FONT_LOOKS[1]
+end
+
+-- A font of ours set as the look has it: its file, its flags (only our own files take Slug), its shadow. A flag the
+-- game won't take: our font as before; a file it won't load: the game's own.
+function C.setFontLook(fo, rec)
+  local look = C.charFontLook()
+  local file, shadow = C.FONT[rec.kind], 0.85
+  if rec.kind == "item" then file, shadow = rec.item.file, 1 end
+  if rec.kind == "body" and look.gameBody then file = C.GAME_FONT end
+  local flags = (file ~= C.GAME_FONT and file:sub(1, #MEDIA) == MEDIA) and look.flags or ""
+  local ok, set = pcall(fo.SetFont, fo, file, rec.size, flags)
+  if flags ~= "" and (not ok or set == false) then
+    C.noSlug = true
+    ok, set = pcall(fo.SetFont, fo, file, rec.size, "")
+  end
+  if not ok or set == false then pcall(fo.SetFont, fo, C.GAME_FONT, rec.size, "") end
+  pcall(fo.SetShadowColor, fo, 0, 0, 0, shadow)
+  pcall(fo.SetShadowOffset, fo, 1, -1)
+end
+
+-- Our fonts at a size, made once (CreateFont), each as the look has it; the game's own font if ours won't load.
+-- "item": the item font picked; "bold": Nunito Bold always (a rank's numeral).
+C.fonts, C.fontRecs = {}, {}
 function C.font(kind, size)
-  local file, name, shadow = C.FONT[kind], (kind == "heading" and "Heading" or kind == "bold" and "Bold" or "Body"), 0.85
+  local name = kind == "heading" and "Heading" or kind == "bold" and "Bold" or "Body"
+  local rec = { kind = kind == "item" and "item" or (kind == "heading" or kind == "bold") and kind or "body", size = size }
   if kind == "item" then
-    local c = C.itemFont()
-    file, name, shadow = c.file, "Item" .. c.key:sub(1, 1):upper() .. c.key:sub(2), 1
+    rec.item = C.itemFont()
+    name = "Item" .. rec.item.key:sub(1, 1):upper() .. rec.item.key:sub(2)
   end
   local key = name .. size
   if C.fonts[key] then return C.fonts[key] end
   local fo = try(CreateFont, "FantasyForceChar" .. key)
   if fo then
-    local ok, set = pcall(fo.SetFont, fo, file, size, "")
-    if not ok or set == false then pcall(fo.SetFont, fo, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "") end
-    pcall(fo.SetShadowColor, fo, 0, 0, 0, shadow)
-    pcall(fo.SetShadowOffset, fo, 1, -1)
+    C.fontRecs[key] = rec
+    C.setFontLook(fo, rec)
   end
   C.fonts[key] = fo or GameFontHighlight
   return C.fonts[key]
+end
+
+-- The look switched: every font of ours set again in place, so every text on the page (every tab's, shown or not)
+-- takes it at once; then the page is drawn again (widths change). Nothing made again, no reload.
+function C.setCharFont(key)
+  local look = C.charFontLook(key)
+  C.settings().charFont = look.key ~= C.CHAR_FONT_DEFAULT and look.key or nil
+  for k, rec in pairs(C.fontRecs) do C.setFontLook(C.fonts[k], rec) end
+  pcall(C.refresh)
+  return look
+end
+
+-- /ff charfont [a|b|c]
+function C.fontCommand(rest)
+  rest = str(rest):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  local function others(on)
+    local t = {}
+    for _, l in ipairs(C.CHAR_FONT_LOOKS) do
+      if l.key ~= on then t[#t + 1] = "/ff charfont " .. l.key .. ": " .. l.name end
+    end
+    return table.concat(t, "; ")
+  end
+  local known = false
+  for _, l in ipairs(C.CHAR_FONT_LOOKS) do if l.key == rest then known = true end end
+  local look = known and C.setCharFont(rest) or C.charFontLook()
+  local line = "the character page's text: " .. look.key .. ", " .. look.name .. "."
+  if look.flags ~= "" and C.noSlug then line = line .. " This client has no vector text, so it's drawn as before." end
+  return line .. " " .. others(look.key) .. "."
 end
 
 -- The item font switched: every gear line takes it at its own size, then the gear is painted again. The same frames:
