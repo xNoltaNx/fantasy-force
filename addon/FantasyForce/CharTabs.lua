@@ -343,12 +343,59 @@ local function hideRowTip(r)
   if tt and r and (not tt.IsOwned or try(tt.IsOwned, tt, r)) then try(tt.Hide, tt) end
 end
 
+local function pinAnchor(p, r)
+  local line = r and r.data
+  if not line or line.header or line.favRow or line.key == nil then return nil end
+  for i, row in ipairs(p.rows or {}) do
+    if row == r then
+      return { key = line.key, visualOffset = (i - 1) * p.L.row - (p.clip.offset or 0) }
+    end
+  end
+  return nil
+end
+
+local function anchoredScrollOffset(p, lines, anchor)
+  local offset = p.clip.offset or 0
+  if not anchor then return offset end
+  for i, line in ipairs(lines) do
+    if not line.header and not line.favRow and line.key == anchor.key then
+      return (i - 1) * p.L.row - anchor.visualOffset
+    end
+  end
+  return offset
+end
+
+local function shiftHover(p, lines, deltaRows)
+  if deltaRows == 0 then return nil end
+  local found
+  for i, r in ipairs(p.rows or {}) do
+    if r.hovered or r.starHovered then
+      local tip = GameTooltip and try(GameTooltip.IsOwned, GameTooltip, r) and true or false
+      if not found then
+        found = { idx = i + deltaRows, hovered = r.hovered, starHovered = r.starHovered, tip = tip, oldRow = r }
+      elseif tip then
+        hideRowTip(r)
+      end
+      r.hovered = false
+      r.starHovered = false
+    end
+  end
+  if not found then return nil end
+  if found.idx < 1 or found.idx > #lines then
+    if found.tip then hideRowTip(found.oldRow) end
+    return nil
+  end
+  return found
+end
+
 local function pinRow(p, r)
   local line = r.data
   if not line or line.header or not line.onRightClick then return end
+  p.pinAnchor = pinAnchor(p, r)
   line.onRightClick()
   if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOn", 856) end
   C.hooked(p.draw)
+  p.pinAnchor = nil
 end
 
 local function styleStar(r)
@@ -625,6 +672,13 @@ end
 function C.drawList(p)
   local spec, L = p.spec, p.L
   local lines = spec.lines() or {}
+  local anchor = p.pinAnchor
+  p.pinAnchor = nil
+  local offsetBefore = p.clip.offset or 0
+  p.content.length = 2 + #lines * L.row + 4
+  p.clip.scrollTo(anchoredScrollOffset(p, lines, anchor))
+  local deltaRows = floor(((p.clip.offset or 0) - offsetBefore) / L.row + 0.5)
+  local rehover = shiftHover(p, lines, deltaRows)
   p.sub:SetText(spec.sub and spec.sub(lines) or "")
   local y, picked, n = -2, nil, 0
   local barL, barR = C.barOver(L.barH)
@@ -632,6 +686,10 @@ function C.drawList(p)
   for i, line in ipairs(lines) do
     local r = listRow(p, i)
     r.data = line
+    if rehover and i == rehover.idx then
+      r.hovered = rehover.hovered
+      r.starHovered = rehover.starHovered
+    end
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", p.content, "TOPLEFT", L.pad, y)
     r.picked = false
@@ -712,8 +770,9 @@ function C.drawList(p)
       if r.hovered or r.starHovered then r.hover:Show() else r.hover:Hide() end
     end
     r.bar:light(r.picked or ((r.hovered or r.starHovered) and not line.header))
-    if (r.hovered or r.starHovered) and GameTooltip and try(GameTooltip.IsOwned, GameTooltip, r) then
-      if line.header or not spec.tip then hideRowTip(r) else showRowTip(p, r) end
+    local rehoverTip = rehover and i == rehover.idx and rehover.tip
+    if (r.hovered or r.starHovered) and GameTooltip and (rehoverTip or try(GameTooltip.IsOwned, GameTooltip, r)) then
+      if line.header or not spec.tip then hideRowTip(rehoverTip and rehover.oldRow or r) else showRowTip(p, r) end
     end
     r:Show()
     y = y - L.row
@@ -727,8 +786,6 @@ function C.drawList(p)
     r.data = nil
   end
   if #lines == 0 then p.empty:Show() else p.empty:Hide() end
-  p.content.length = -y + 4
-  p.clip.scrollTo(p.clip.offset)
   for _, cb in ipairs(p.detail.checks) do cb:Hide() end
   for _, w in pairs(p.detail.extras) do w:Hide() end
   if picked and spec.detail then

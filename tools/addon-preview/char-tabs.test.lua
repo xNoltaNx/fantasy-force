@@ -1874,6 +1874,240 @@ do
   check(#FakeGame.tainted(S) == 0 and #FakeGame.tainted(R) == 0 and #FakeGame.tainted(O) == 0, "nothing of the game's written")
 end
 
+-- Favorites scroll stability (the Director, 18 Dec: "let's not have the window scroll if we can when favoriting.
+-- It shifts right now as more are favorited"): pinning or unpinning a home-category row keeps that row stationary
+-- at the exact same screen Y under the cursor across 0->1, 1->2, 2->1, 1->0, while unpinning from inside Favorites
+-- keeps the scroll offset steady and clamped cleanly to [0, maxScroll].
+do
+  local function homeRow(p, name)
+    for _, r in ipairs(pageRows(p)) do
+      if r.data and not r.data.header and not r.data.favRow and rowName(r) == name then return r end
+    end
+  end
+  local function favRow(p, name)
+    for _, r in ipairs(pageRows(p)) do
+      if r.data and r.data.favRow and rowName(r) == name then return r end
+    end
+  end
+  local function rowY(c, r)
+    local _, b = FakeGame.rect(c, r)
+    return b
+  end
+  local function maxScrollOf(p)
+    return math.max(0, (p.content.length or 0) - p.clip.view)
+  end
+  local function tipHas(c, want)
+    if not c.tooltip._shown then return false end
+    for _, ln in ipairs(c.tooltip._lines or {}) do if plain(ln) == want then return true end end
+    return false
+  end
+
+  local LONG_STATS = {}
+  local nextId = 1000
+  for cat = 1, 4 do
+    local stats = {}
+    for j = 1, 10 do
+      nextId = nextId + 1
+      stats[j] = { id = nextId, name = "Stat " .. cat .. "-" .. j, value = tostring(cat * 10 + j) }
+    end
+    LONG_STATS[cat] = { id = 500 + cat, name = "Category " .. cat, parent = -1, stats = stats }
+  end
+
+  local S = mk("Azujin Rimetusk", "MAGE", { statistics = LONG_STATS })
+  local SC = S.ns.char
+  S.slash("char")
+  press(SC.tabButton("statistics"))
+  local p = SC.tabPages.statistics
+  check(maxScrollOf(p) > 200, "stats scroll: list overflows viewport: " .. tostring(maxScrollOf(p)))
+
+  -- scroll down into the list with the mouse wheel
+  for _ = 1, 6 do p.clip._scripts.OnMouseWheel(p.clip, -1) end
+  check(p.clip.offset == 180, "stats scroll: scrolled down to 180: " .. tostring(p.clip.offset))
+
+  -- 0 -> 1 pin (adds Favorites header + 1 row): clicked row stays at exact same screen Y
+  local r1 = homeRow(p, "Stat 3-2")
+  local y1, off1 = rowY(S, r1), p.clip.offset
+  FakeGame.click(S, r1.starButton, "LeftButton")
+  local r1After = homeRow(p, "Stat 3-2")
+  check(r1After and r1After.data.starred, "stats scroll: 0->1 pinned")
+  check(math.abs(rowY(S, r1After) - y1) < 0.01,
+    "stats scroll: 0->1 row stays stationary under cursor (" .. tostring(y1) .. " -> " .. tostring(rowY(S, r1After)) .. ")")
+  check(p.clip.offset == off1 + 2 * SC.LIST.row, "stats scroll: 0->1 offset compensated by +2 rows")
+
+  -- 1 -> 2 pin (adds 1 row): clicked row stays at exact same screen Y
+  local r2 = homeRow(p, "Stat 3-5")
+  local y2, off2 = rowY(S, r2), p.clip.offset
+  FakeGame.click(S, r2, "RightButton")
+  local r2After = homeRow(p, "Stat 3-5")
+  check(r2After and r2After.data.starred, "stats scroll: 1->2 pinned")
+  check(math.abs(rowY(S, r2After) - y2) < 0.01,
+    "stats scroll: 1->2 row stays stationary under cursor (" .. tostring(y2) .. " -> " .. tostring(rowY(S, r2After)) .. ")")
+  check(p.clip.offset == off2 + SC.LIST.row, "stats scroll: 1->2 offset compensated by +1 row")
+
+  -- 2 -> 1 unpin from home category (removes 1 row): clicked row stays at exact same screen Y
+  local y3, off3 = rowY(S, r2After), p.clip.offset
+  FakeGame.click(S, r2After.starButton, "LeftButton")
+  local r2Unpinned = homeRow(p, "Stat 3-5")
+  check(r2Unpinned and not r2Unpinned.data.starred, "stats scroll: 2->1 unpinned")
+  check(math.abs(rowY(S, r2Unpinned) - y3) < 0.01,
+    "stats scroll: 2->1 row stays stationary under cursor (" .. tostring(y3) .. " -> " .. tostring(rowY(S, r2Unpinned)) .. ")")
+  check(p.clip.offset == off3 - SC.LIST.row, "stats scroll: 2->1 offset compensated by -1 row")
+
+  -- 1 -> 0 unpin from home category (removes Favorites header + row): clicked row stays at exact same screen Y
+  r1After = homeRow(p, "Stat 3-2")
+  local y4, off4 = rowY(S, r1After), p.clip.offset
+  FakeGame.click(S, r1After, "RightButton")
+  local r1Unpinned = homeRow(p, "Stat 3-2")
+  check(not pageRow(p, "Favorites") and r1Unpinned and not r1Unpinned.data.starred, "stats scroll: 1->0 unpinned")
+  check(math.abs(rowY(S, r1Unpinned) - y4) < 0.01,
+    "stats scroll: 1->0 row stays stationary under cursor (" .. tostring(y4) .. " -> " .. tostring(rowY(S, r1Unpinned)) .. ")")
+  check(p.clip.offset == off4 - 2 * SC.LIST.row, "stats scroll: 1->0 offset compensated by -2 rows")
+
+  -- unpinning from inside Favorites section itself keeps scroll steady & cleanly clamped to [0, maxScroll]
+  FakeGame.click(S, homeRow(p, "Stat 3-2").starButton, "LeftButton")
+  FakeGame.click(S, homeRow(p, "Stat 3-5").starButton, "LeftButton")
+  p.clip.scrollTo(0)
+  FakeGame.click(S, favRow(p, "Stat 3-2").starButton, "LeftButton")
+  check(p.clip.offset == 0, "stats scroll: unpin from Favorites at top keeps offset 0: " .. tostring(p.clip.offset))
+  p.clip.scrollTo(99999)
+  local bottomBefore = p.clip.offset
+  FakeGame.click(S, favRow(p, "Stat 3-5"), "RightButton")
+  check(p.clip.offset >= 0 and p.clip.offset <= maxScrollOf(p)
+    and math.abs(p.clip.offset - (bottomBefore - 2 * SC.LIST.row)) < 0.01,
+    "stats scroll: unpin last from Favorites clamps cleanly to new maxScroll: " .. tostring(p.clip.offset))
+
+  -- hover highlight & tooltip stay aligned with the row still under the cursor on pin and unpin
+  p.clip.scrollTo(180)
+  local hStat = homeRow(p, "Stat 3-2")
+  local hy = rowY(S, hStat)
+  hStat._scripts.OnEnter(hStat)
+  check(visible(hStat.hover) and S.tooltip._shown and plain(S.tooltip._text) == "Stat 3-2"
+    and tipHas(S, "Click star or right-click: pin to Favorites"), "stats scroll: hovered before pin")
+  FakeGame.click(S, hStat, "RightButton")
+  local hStatPinned = homeRow(p, "Stat 3-2")
+  check(hStatPinned ~= hStat and math.abs(rowY(S, hStatPinned) - hy) < 0.01, "stats scroll: hovered row stationary on pin")
+  check(visible(hStatPinned.hover) and not visible(hStat.hover), "stats scroll: hover highlight stays under cursor after pin")
+  check(S.tooltip._shown and S.tooltip._owner == hStatPinned and plain(S.tooltip._text) == "Stat 3-2"
+    and tipHas(S, "Click star or right-click: unpin"), "stats scroll: tooltip tracks pinned row under cursor")
+  hStatPinned._scripts.OnLeave(hStatPinned)
+  check(not visible(hStatPinned.hover) and not S.tooltip._shown, "stats scroll: OnLeave clears hover and tooltip")
+
+  hStatPinned.starButton._scripts.OnEnter(hStatPinned.starButton)
+  FakeGame.click(S, hStatPinned.starButton, "LeftButton")
+  local hStatBack = homeRow(p, "Stat 3-2")
+  check(hStatBack ~= hStatPinned and math.abs(rowY(S, hStatBack) - hy) < 0.01, "stats scroll: star-hovered row stationary on unpin")
+  check(visible(hStatBack.hover) and not visible(hStatPinned.hover) and (hStatBack.star._alpha or 0) >= 0.9,
+    "stats scroll: star hover & brightened unfilled star stay under cursor after unpin")
+  check(S.tooltip._shown and S.tooltip._owner == hStatBack and plain(S.tooltip._text) == "Stat 3-2"
+    and tipHas(S, "Click star or right-click: pin to Favorites"), "stats scroll: tooltip tracks unpinned row under cursor")
+  hStatBack.starButton._scripts.OnLeave(hStatBack.starButton)
+  check(not visible(hStatBack.hover) and not S.tooltip._shown and (hStatBack.star._alpha or 1) <= 0.55,
+    "stats scroll: leaving star restores rest state")
+
+  -- clamping smoothly near the top edge (offset < 2 rows when unpinning 1->0 clamps cleanly to 0)
+  FakeGame.click(S, homeRow(p, "Stat 3-2"), "RightButton")
+  p.clip.scrollTo(20)
+  FakeGame.click(S, homeRow(p, "Stat 3-2"), "RightButton")
+  check(p.clip.offset == 0, "stats scroll: unpin near top clamps cleanly to 0: " .. tostring(p.clip.offset))
+
+  check(#FakeGame.tainted(S) == 0, "stats scroll: nothing of the game's written")
+  S.slash("char")
+
+  -- Reputation: same stationary behavior across 0->1, 1->2, 2->1, 1->0, Favorites unpin, and hover/tooltip alignment
+  local LONG_REPS = {}
+  local nextRepId = 2000
+  for cat = 1, 4 do
+    LONG_REPS[#LONG_REPS + 1] = { name = "Region " .. cat, header = true }
+    for j = 1, 10 do
+      nextRepId = nextRepId + 1
+      LONG_REPS[#LONG_REPS + 1] = { id = nextRepId, name = "Faction " .. cat .. "-" .. j,
+        reaction = 5, min = 3000, max = 9000, value = 4500 + j * 100, canWar = true }
+    end
+  end
+
+  local R = mk("Azujin Rimetusk", "MAGE", { factions = LONG_REPS })
+  local RC = R.ns.char
+  R.slash("char")
+  press(RC.tabButton("reputation"))
+  local rp = RC.tabPages.reputation
+  check(maxScrollOf(rp) > 200, "rep scroll: list overflows viewport: " .. tostring(maxScrollOf(rp)))
+
+  for _ = 1, 6 do rp.clip._scripts.OnMouseWheel(rp.clip, -1) end
+  check(rp.clip.offset == 180, "rep scroll: scrolled down to 180: " .. tostring(rp.clip.offset))
+
+  -- 0 -> 1 pin via star button while star-hovered: exact same screen Y, hover + bar gold + tooltip aligned
+  local f1 = homeRow(rp, "Faction 3-2")
+  local fy1, foff1 = rowY(R, f1), rp.clip.offset
+  f1.starButton._scripts.OnEnter(f1.starButton)
+  check(visible(f1.hover) and f1.bar.frame[2]._texture == RC.BAR.lit
+    and tipHas(R, "Click star or right-click: pin to Favorites"), "rep scroll: star-hovered before 0->1 pin")
+  FakeGame.click(R, f1.starButton, "LeftButton")
+  local f1After = homeRow(rp, "Faction 3-2")
+  check(f1After and f1After ~= f1 and f1After.data.starred, "rep scroll: 0->1 pinned")
+  check(math.abs(rowY(R, f1After) - fy1) < 0.01,
+    "rep scroll: 0->1 row stays stationary under cursor (" .. tostring(fy1) .. " -> " .. tostring(rowY(R, f1After)) .. ")")
+  check(rp.clip.offset == foff1 + 2 * RC.LIST.row, "rep scroll: 0->1 offset compensated by +2 rows")
+  check(visible(f1After.hover) and f1After.bar.frame[2]._texture == RC.BAR.lit
+    and not visible(f1.hover) and f1.bar.frame[2]._texture == RC.BAR.frame,
+    "rep scroll: hover & gold bar highlight stay under cursor after 0->1 pin")
+  check(R.tooltip._shown and R.tooltip._owner == f1After and plain(R.tooltip._text) == "Faction 3-2"
+    and tipHas(R, "Click star or right-click: unpin"), "rep scroll: tooltip tracks pinned faction under cursor")
+  f1After.starButton._scripts.OnLeave(f1After.starButton)
+
+  -- 1 -> 2 pin via row right-click: exact same screen Y
+  local f2 = homeRow(rp, "Faction 3-5")
+  local fy2, foff2 = rowY(R, f2), rp.clip.offset
+  FakeGame.click(R, f2, "RightButton")
+  local f2After = homeRow(rp, "Faction 3-5")
+  check(f2After and f2After.data.starred, "rep scroll: 1->2 pinned")
+  check(math.abs(rowY(R, f2After) - fy2) < 0.01,
+    "rep scroll: 1->2 row stays stationary under cursor (" .. tostring(fy2) .. " -> " .. tostring(rowY(R, f2After)) .. ")")
+  check(rp.clip.offset == foff2 + RC.LIST.row, "rep scroll: 1->2 offset compensated by +1 row")
+
+  -- 2 -> 1 unpin from home category: exact same screen Y
+  local fy3, foff3 = rowY(R, f2After), rp.clip.offset
+  FakeGame.click(R, f2After.starButton, "LeftButton")
+  local f2Unpinned = homeRow(rp, "Faction 3-5")
+  check(f2Unpinned and not f2Unpinned.data.starred, "rep scroll: 2->1 unpinned")
+  check(math.abs(rowY(R, f2Unpinned) - fy3) < 0.01,
+    "rep scroll: 2->1 row stays stationary under cursor (" .. tostring(fy3) .. " -> " .. tostring(rowY(R, f2Unpinned)) .. ")")
+  check(rp.clip.offset == foff3 - RC.LIST.row, "rep scroll: 2->1 offset compensated by -1 row")
+
+  -- 1 -> 0 unpin from home category while hovered: exact same screen Y + hover/bar/tooltip aligned
+  f1After = homeRow(rp, "Faction 3-2")
+  local fy4, foff4 = rowY(R, f1After), rp.clip.offset
+  f1After._scripts.OnEnter(f1After)
+  FakeGame.click(R, f1After, "RightButton")
+  local f1Unpinned = homeRow(rp, "Faction 3-2")
+  check(not pageRow(rp, "Favorites") and f1Unpinned and f1Unpinned ~= f1After and not f1Unpinned.data.starred,
+    "rep scroll: 1->0 unpinned")
+  check(math.abs(rowY(R, f1Unpinned) - fy4) < 0.01,
+    "rep scroll: 1->0 row stays stationary under cursor (" .. tostring(fy4) .. " -> " .. tostring(rowY(R, f1Unpinned)) .. ")")
+  check(rp.clip.offset == foff4 - 2 * RC.LIST.row, "rep scroll: 1->0 offset compensated by -2 rows")
+  check(visible(f1Unpinned.hover) and f1Unpinned.bar.frame[2]._texture == RC.BAR.lit
+    and (f1Unpinned.star._alpha or 0) >= 0.9 and not visible(f1After.hover) and f1After.bar.frame[2]._texture == RC.BAR.frame,
+    "rep scroll: hover, bar gold & brightened star stay under cursor after 1->0 unpin")
+  check(R.tooltip._shown and R.tooltip._owner == f1Unpinned and plain(R.tooltip._text) == "Faction 3-2"
+    and tipHas(R, "Click star or right-click: pin to Favorites"), "rep scroll: tooltip tracks unpinned faction under cursor")
+  f1Unpinned._scripts.OnLeave(f1Unpinned)
+
+  -- unpinning from inside Favorites section itself keeps scroll steady & cleanly clamped to [0, maxScroll]
+  FakeGame.click(R, homeRow(rp, "Faction 3-2").starButton, "LeftButton")
+  FakeGame.click(R, homeRow(rp, "Faction 3-5").starButton, "LeftButton")
+  rp.clip.scrollTo(0)
+  FakeGame.click(R, favRow(rp, "Faction 3-2").starButton, "LeftButton")
+  check(rp.clip.offset == 0, "rep scroll: unpin from Favorites at top keeps offset 0: " .. tostring(rp.clip.offset))
+  rp.clip.scrollTo(99999)
+  local rBottomBefore = rp.clip.offset
+  FakeGame.click(R, favRow(rp, "Faction 3-5"), "RightButton")
+  check(rp.clip.offset >= 0 and rp.clip.offset <= maxScrollOf(rp)
+    and math.abs(rp.clip.offset - (rBottomBefore - 2 * RC.LIST.row)) < 0.01,
+    "rep scroll: unpin last from Favorites clamps cleanly to new maxScroll: " .. tostring(rp.clip.offset))
+
+  check(#FakeGame.tainted(R) == 0, "rep scroll: nothing of the game's written")
+  R.slash("char")
+end
+
 -- ------------------------------------------------------------ the pages' one look --
 -- The five pages look finished and alike (the Director, 17 Dec: "let's polish up all these bars and text same for all
 -- of these panels"): one bar part (C.statusBar) for every bar; every row the same height, headers too, each header a
