@@ -78,6 +78,8 @@
     'interface\\moneyframe\\arrow-right-up': svg('<path d="M11 7l12 9-12 9z" fill="#ffd100" stroke="#3a2a00" stroke-width="1.6" stroke-linejoin="round"/>'),
     'interface\\moneyframe\\arrow-right-down': svg('<path d="M12 8l12 9-12 9z" fill="#c9a000" stroke="#3a2a00" stroke-width="1.6" stroke-linejoin="round"/>'),
     'interface\\moneyframe\\arrow-right-disabled': svg('<path d="M11 7l12 9-12 9z" fill="#6e6e6e" stroke="#262626" stroke-width="1.6" stroke-linejoin="round"/>'),
+    // the game's refresh button: a gold arrow curling round on a dark disc (the picker's reroll)
+    'interface\\buttons\\ui-refreshbutton': svg('<circle cx="16" cy="16" r="14.5" fill="#1d150b" stroke="#8a6a1e" stroke-width="2"/><path d="M23.5 12.5A8.5 8.5 0 1 0 24.2 19" fill="none" stroke="#3a2a00" stroke-width="5" stroke-linecap="round"/><path d="M23.5 12.5A8.5 8.5 0 1 0 24.2 19" fill="none" stroke="#ffd100" stroke-width="3" stroke-linecap="round"/><path d="M26.5 6.5l-1 9-8-3.6z" fill="#ffd100" stroke="#3a2a00" stroke-width="1.2" stroke-linejoin="round"/>'),
     // the quest log's title highlight: a soft pale bar, faded at both ends
     'interface\\questframe\\ui-questtitlehighlight': svg('<defs><linearGradient id="q" x1="0" x2="1"><stop offset="0" stop-color="#d8e4ff" stop-opacity="0"/><stop offset=".2" stop-color="#d8e4ff" stop-opacity=".38"/><stop offset=".8" stop-color="#d8e4ff" stop-opacity=".38"/><stop offset="1" stop-color="#d8e4ff" stop-opacity="0"/></linearGradient></defs><rect width="32" height="32" fill="url(#q)"/>', '0 0 32 32" preserveAspectRatio="none'),
   };
