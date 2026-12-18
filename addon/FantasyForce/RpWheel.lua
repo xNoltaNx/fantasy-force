@@ -468,7 +468,14 @@ end
 function wheel.refresh()
   local f = wheel.frame
   if not f then return end
-  local list = rp.list()
+  local list = {}
+  for i, s in ipairs(rp.list()) do list[i] = s end
+  -- the pie (opened at the mouse) also holds the character's equipment sets, after every situation (RpPieSets.lua)
+  local sets = ns.rpPieSets
+  if wheel.at and sets then
+    local ok, more = pcall(sets.slices)
+    for _, s in ipairs(ok and more or {}) do list[#list + 1] = s end
+  end
   wheel.list = list
   local cx, cy = wheel.centre()
   local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
@@ -477,9 +484,9 @@ function wheel.refresh()
   for i, s in ipairs(list) do
     local b = wheel.slice(i)
     if not b then break end
-    b.sit, b.spot, b.drawnP = s, spots[i], nil -- a new place: drawn again
+    b.sit, b.spot, b.drawnP, b.fade = s, spots[i], nil, 1 -- a new place: drawn again
     -- a picture this client lacks: the question mark, never an empty ring
-    if b.icon:SetTexture(R.iconOf(s)) == false then b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+    if b.icon:SetTexture(s.texture or R.iconOf(s)) == false then b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
     b.label:SetText(s.label)
     placeLabel(b)
     far = max(far, sqrt(b.spot.x ^ 2 + b.spot.y ^ 2))
@@ -553,6 +560,7 @@ function wheel.close(now)
   f.aimDot:Hide()
   if rp.menu and rp.menu:IsShown() then rp.menu:Hide() end
   pcall(rp.closeFlyout, now)
+  if ns.rpPieSets then pcall(ns.rpPieSets.close, now) end
   if was then hideTooltip() end
   if wheel.escape and wheel.escape:IsShown() then wheel.escape:Hide() end
   local n = #wheel.list
@@ -582,7 +590,7 @@ function wheel.draw(b)
   b:ClearAllPoints()
   b:SetPoint("CENTER", wheel.frame, "CENTER", b.spot.x * d, b.spot.y * d)
   sizeRound(b, s, b.h)
-  b:SetAlpha(outCubic(clamp01(p * 1.6)))
+  b:SetAlpha(outCubic(clamp01(p * 1.6)) * (b.fade or 1)) -- fade: behind the pie's sets ring
   b.label:SetAlpha(b.h)
   b.plate:SetAlpha(b.h * 0.65)
   -- it takes the mouse once nearly in place, so one sweeping out under a resting mouse doesn't flash its tooltip; none
@@ -629,8 +637,9 @@ function wheel.step(elapsed)
     f.hub:SetAlpha(shade)
     f.hubDisc:SetAlpha(shade * wheel.HUB_DARK)
   end
-  -- the fly-out's buttons and the secure buttons over the slices (RpActions.lua) follow
+  -- the fly-out's buttons and the secure buttons over the slices (RpActions.lua) follow, and the pie's sets ring
   pcall(rp.wheelStep, dt)
+  if ns.rpPieSets then pcall(ns.rpPieSets.step, dt) end
   if not open then
     if not moving then
       f:Hide()
@@ -724,6 +733,7 @@ function wheel.mouseOver()
     if b:IsShown() and try(b.IsMouseOver, b, 4, -4, -4, 4) then return true end
   end
   if rp.flyoutMouseOver() then return true end
+  if ns.rpPieSets and ns.rpPieSets.mouseOver() then return true end
   local m = rp.menu
   return (m and m:IsShown() and try(m.IsMouseOver, m)) and true or false
 end
@@ -753,6 +763,7 @@ end
 
 -- A situation's (or a fly-out spell's) tooltip text: its name, its first line, what it casts, what each click does.
 function wheel.tipLines(tt, s)
+  if s.tip then return s.tip(tt, s) end -- a slice of its own (the pie's Sets)
   try(tt.SetText, tt, s.label)
   if s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
   local cast = rp.castNote(s)
@@ -785,6 +796,7 @@ end
 function wheel.click(b, mouse)
   local s = b.sit
   if not s or not wheel.isOpen then return end
+  if s.click then return s.click(b, mouse) end -- a slice of its own (the pie's Sets: its ring)
   if mouse == "RightButton" then
     rp.togglePicker(s, b, wheel.placePicker, function() wheel.close() end)
     return

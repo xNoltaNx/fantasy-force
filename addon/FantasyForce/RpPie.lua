@@ -86,6 +86,8 @@ function P.postClick(down)
   P.decision = nil
   P.setCast(nil)
   P.release(d)
+  -- the sets' snippets back on the pie's usual shape, for the next press (RpPieSets.lua; out of combat)
+  if ns.rpPieSets and not inCombat() then pcall(ns.rpPieSets.arm) end
 end
 
 -- ------------------------------------------------------------------ the pie --
@@ -94,13 +96,16 @@ end
 -- nothing).
 function P.press()
   P.state = nil
+  local sets = ns.rpPieSets
   if wheel.isOpen then
     wheel.close()
+    if sets then pcall(sets.cancelled) end
     return
   end
   local mx, my = wheel.cursor()
   wheel.open({ x = mx, y = my }, true)
   if wheel.isOpen and wheel.held then P.state, P.t0 = "held", now() end
+  if sets then pcall(sets.pressed) end -- the sets' gate where Sets is (out of combat)
 end
 
 -- What the release does, read where the mouse is now: the slice it's toward ({ slice }), a tap ({ tap = true }), else
@@ -109,6 +114,9 @@ function P.decide()
   local held = P.state == "held"
   P.state = nil
   if not (held and wheel.isOpen and wheel.held) then return nil end
+  -- the sets ring out (RpPieSets.lua): the release is the sets', its snippet picks
+  local sets = ns.rpPieSets
+  if sets and sets.held() then return { sets = true } end
   local i = wheel.aim()
   if i then return { slice = wheel.slices[i] } end
   if not wheel.strayed and now() - num(P.t0, 0) < P.TAP then return { tap = true } end
@@ -119,6 +127,7 @@ end
 -- or open to click after a tap, or closed.
 function P.release(d)
   if not d then return end
+  if d.sets then return ns.rpPieSets.released() end
   if not (d.slice or d.tap) then return wheel.close() end
   wheel.letGo()
   if d.slice then wheel.click(d.slice, "LeftButton") end
