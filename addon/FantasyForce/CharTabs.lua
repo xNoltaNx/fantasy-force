@@ -808,10 +808,14 @@ function C.drawKeys()
   if o then ui.setToggle(o, C.charKeyOn(), true) end
 end
 
+-- The spot has a key script only while it waits for a key: in the game an OnKeyDown script turns a frame's keyboard on
+-- (EnableKeyboard), and a shown frame with it on takes every key, so with one always set the player's key bindings, and
+-- Enter to chat, did nothing while the page was up.
 function C.listenKey(on)
   local b = C.keySpot
   if not b then return end
   C.keyListening = on and true or false
+  b:SetScript("OnKeyDown", C.keyListening and C.spotKeyDown or nil)
   try(b.EnableKeyboard, b, C.keyListening)
   if C.keyListening then
     if not fight() then try(b.SetPropagateKeyboardInput, b, false) end
@@ -823,6 +827,12 @@ local function takeKey(key)
   C.listenKey(false)
   say(C.setPageKey(key))
   C.drawKeys()
+end
+
+-- a key while the spot waits for one (C.listenKey sets it then, and takes it away after)
+function C.spotKeyDown(_, key)
+  if not C.keyListening or LONE[key] then return end
+  pcall(takeKey, key ~= "ESCAPE" and withMods(key) or nil)
 end
 
 function C.makeKeys(f)
@@ -854,10 +864,8 @@ function C.makeKeys(f)
   b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -128, -30)
   ui.tip(b, "This page's key", "Click, then press the key to open this page (with Shift, Ctrl or Alt if you like). "
     .. "Escape clears it. The game's Key Bindings has it too, under Fantasy Force.")
-  b:SetScript("OnKeyDown", function(_, key)
-    if not C.keyListening or LONE[key] then return end
-    pcall(takeKey, key ~= "ESCAPE" and withMods(key) or nil)
-  end)
+  -- no key script yet, and the keyboard off: C.listenKey sets both only while the spot waits for a key
+  try(b.EnableKeyboard, b, false)
   b:HookScript("OnMouseDown", function(_, button)
     if C.keyListening and MOUSE[button] then pcall(takeKey, withMods(MOUSE[button])) end
   end)

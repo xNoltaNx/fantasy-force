@@ -1207,6 +1207,67 @@ do
   A.slash("char")
 end
 
+-- ------------------------------------------------------------- the keyboard --
+-- The page never holds the keyboard while it's up (the Director, 17 Dec: "my keybindings dont work when i have the
+-- character panel up"; Enter never reached chat). In the game an OnKeyDown, OnKeyUp or OnChar script turns a frame's
+-- keyboard on, and a shown frame with it on takes every key. On every tab, on Sets, and through a page's redraws, no
+-- shown frame takes keys and no box has the typing; only the page's key spot takes them, and only while it waits for
+-- a key. A set's card puts the typing in its name box when it opens, and only then.
+do
+  local K = mk("Zalkeys Rimetusk", "MAGE")
+  local KC = K.ns.char
+  local function takers()
+    local out = {}
+    for _, f in ipairs(K.keyboardTakers()) do out[#out + 1] = tostring(f._name or f._kind) end
+    return table.concat(out, ", ")
+  end
+  K.slash("char")
+  check(visible(K.env.FantasyForceCharPanel), "(the page open)")
+  check(takers() == "" and K.focus == nil, "the page up: nothing takes the keyboard: " .. takers())
+  FakeGame.click(K, KC.columnButton("sets"))
+  check(visible(KC.setsSheet) and takers() == "" and K.focus == nil, "on Sets: nothing takes the keyboard: " .. takers())
+  K.fire("EQUIPMENT_SETS_CHANGED")
+  K.fire("PLAYER_EQUIPMENT_CHANGED", 1)
+  run(1)
+  check(takers() == "" and K.focus == nil, "redrawn: still nothing takes the keyboard, no box has the typing")
+  local tabs = 0
+  for _, t in ipairs(KC.TABS) do
+    local b = KC.tabButton(t.key)
+    if b and visible(b) then
+      press(b)
+      tabs = tabs + 1
+      check(takers() == "", t.key .. ": nothing takes the keyboard: " .. takers())
+    end
+  end
+  check(tabs == 6, "(all six tabs seen: " .. tabs .. ")")
+  -- the key spot: only while it waits for a key, letting go once it has one, on a second click, or in a fight
+  local spot = KC.keySpot
+  FakeGame.click(K, spot)
+  local t = K.keyboardTakers()
+  check(#t == 1 and t[1] == spot and spot:IsKeyboardEnabled(), "waiting for a key: the spot alone takes keys")
+  spot._scripts.OnKeyDown(spot, "ESCAPE")
+  check(takers() == "" and not spot:IsKeyboardEnabled(), "a key pressed: it lets go: " .. takers())
+  FakeGame.click(K, spot)
+  FakeGame.click(K, spot)
+  check(takers() == "", "a second click: it lets go: " .. takers())
+  FakeGame.click(K, spot)
+  K.combat = true
+  K.fire("PLAYER_REGEN_DISABLED")
+  check(takers() == "", "a fight starting: it lets go: " .. takers())
+  K.combat = false
+  K.fire("PLAYER_REGEN_ENABLED")
+  -- a set's card: the typing in its name box when it opens, and only then
+  press(KC.tabButton("character"))
+  FakeGame.click(K, KC.columnButton("sets"))
+  check(K.focus == nil, "(no box has the typing)")
+  FakeGame.click(K, KC.setsSheet.newRow)
+  check(visible(KC.setsSheet.card) and K.focus == KC.setsSheet.card.name, "a set's card opened: its name box has the typing")
+  FakeGame.click(K, KC.setsSheet.card.cancel)
+  check(takers() == "", "the card closed: nothing takes the keyboard: " .. takers())
+  K.slash("char")
+  check(takers() == "", "the page closed: nothing takes the keyboard: " .. takers())
+end
+
 -- an empty page says so, in the page's look
 do
   local E = mk("Grukka Bonesaw", "WARRIOR", { currencies = {}, factions = {}, race = { "Orc", "Orc" } })
