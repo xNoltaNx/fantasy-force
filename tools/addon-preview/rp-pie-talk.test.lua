@@ -309,6 +309,17 @@ do
   Z.shift = false
   check(sentLine(Z, "hello", n, "SAY") and Z.said[#Z.said].chatType ~= "PARTY", "Shift: where you stand")
   tick(Z, 0.4)
+  -- Say in a party: Shift held at the release inverts to PARTY
+  Z.ns.rp.setChatWay("say")
+  flickTo(Z, "talk")
+  tick(Z, 0.2)
+  toward(Z, ringFor(Z, "hello"), 90)
+  n = #(Z.said or {})
+  Z.shift = true
+  FakeGame.keyUp(Z, "T")
+  Z.shift = false
+  check(sentLine(Z, "hello", n, "PARTY"), "Say in a party, Talk flick + Shift: PARTY")
+  tick(Z, 0.4)
   Z.ns.rp.setChatWay("say")
   Z.env.IsInGroup = nil
   -- let go toward Talk, short of it: its bubble stays open to click

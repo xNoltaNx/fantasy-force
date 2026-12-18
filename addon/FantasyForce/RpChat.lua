@@ -282,8 +282,8 @@ function rp.say(line, where, alt, sit)
   end
   if target and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(target) end
   rp.restFrom(sit)
-  if line.anim then
-    local anim = line.anim
+  local anim = R.animOf(line)
+  if anim then
     after(rp.ANIM_DELAY, function() try(DoEmote, anim) end)
   end
   return nil
@@ -312,8 +312,8 @@ function rp.send(key, n, shift, alt, cast)
   return rp.say(line, rp.channel(shift, sit), alt, sit)
 end
 
-function rp.shift() return try(IsShiftKeyDown) and true or false end
-function rp.alt() return try(IsAltKeyDown) and true or false end
+function rp.shift() return try(IsShiftKeyDown) and not rp.shiftTaken and true or false end
+function rp.alt() return try(IsAltKeyDown) and not rp.altTaken and true or false end
 -- Ctrl held: a resting line goes anyway (Shift is the other way and Alt the emote alone; Ctrl was free). Not while the
 -- key being let go holds Ctrl itself (a pie key of Ctrl-T: RpPie.lua sets rp.ctrlTaken for its release).
 function rp.force() return try(IsControlKeyDown) and not rp.ctrlTaken and true or false end
@@ -408,7 +408,8 @@ function rp.lineLabel(line)
   else
     text = "|cffffffff\"" .. line.text .. "\"|r"
   end
-  if line.anim then text = text .. "  " .. ui.quiet(true) .. "(" .. line.anim:lower() .. ")|r" end
+  local anim = R.animOf(line)
+  if anim then text = text .. "  " .. ui.quiet(true) .. "(" .. anim:lower() .. ")|r" end
   return text
 end
 
@@ -670,7 +671,8 @@ function rp.formFor(i)
   p.index = line and i or nil
   p.kind.set(line and line.kind or "say")
   p.kind.value = line and line.kind or "say"
-  p.anim:SetText(line and line.anim and line.anim:lower() or "")
+  local anim = R.animOf(line)
+  p.anim:SetText(anim and anim:lower() or "")
   p.text:SetText(line and line.text or "")
   p.formTitle:SetText(line and ("Line " .. i) or "New line")
   if p.delete then if line then p.delete:Enable() else p.delete:Disable() end end
@@ -785,7 +787,8 @@ function rp.drawEditor()
       local tag = l.kind == "emote" and "|cffff8040[emote]|r " or "|cffffffff[say]|r "
       r.label:SetText(tag .. l.text)
       r.label:SetTextColor(0.9, 0.9, 0.9)
-      r.right:SetText(l.anim and l.anim:lower() or "")
+      local anim = R.animOf(l)
+      r.right:SetText(anim and anim:lower() or "")
       ui.quietText(r.right)
       r.picked = p.index == idx
       ui.markRow(r, i % 2 == 0)

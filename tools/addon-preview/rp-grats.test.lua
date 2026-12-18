@@ -88,7 +88,7 @@ local function counts(list)
 end
 
 local GRATS_ANIMS = { CONGRATULATE = true, CHEER = true, APPLAUD = true, BOW = true, SALUTE = true, NOD = true,
-  CHUCKLE = true, LAUGH = true, ROAR = true, FLEX = true, DANCE = true, KNEEL = true, TALKEX = true }
+  CHUCKLE = true, LAUGH = true, ROAR = true, FLEX = true, DANCE = true, KNEEL = true }
 
 -- each voice: at least Thanks' plain, named and mage-only lines, at least six, speech and actions mixed, every line
 -- with one of the game's animations that fits a grats

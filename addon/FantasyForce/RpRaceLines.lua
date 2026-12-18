@@ -52,13 +52,13 @@ RL.RACE_LINES.SHARED.hello = {
       { "say", "Greetings from the Echo Isles, finest beaches a troll ever fought a witch doctor for!", "LAUGH" },
     },
     mystic = {
-      { "emote", "tilts the masked head, listening to something only the loa can hear. \"Ah. The spirits whispered your name before you arrived.\"", "TALK" },
+      { "emote", "tilts the masked head, listening to something only the loa can hear. \"Ah. The spirits whispered your name before you arrived.\"" },
       { "emote", "shakes a rattle of knucklebones at %t, then grins slowly. \"The bones say you are welcome. The bones are rarely wrong.\"" },
       { "say", "Peace, {pal}. The smoke over the Echo Isles drifted your way this morning, so I followed it." },
     },
     cunning = {
       { "emote", "flicks a knucklebone into the air, catches it and smiles slowly. \"Greetings, {pal}. Bwonsamdi says everyone owes something. Let us see what you owe me.\"", "CHUCKLE" },
-      { "say", "Sen'jin Village taught me that every stranger carries a story, and every story has a price.", "TALK" },
+      { "say", "Sen'jin Village taught me that every stranger carries a story, and every story has a price." },
       { "emote", "leans toward %t, tusks half hidden in a sly grin, and taps the side of the nose. \"You and I will do well together, {pal}. I can feel it in the juju.\"" },
     },
     grim = {
@@ -89,7 +89,7 @@ RL.RACE_LINES.SHARED.hello = {
       { "say", "Ha! Another warrior! Somebody drum for this one, they deserve a loud welcome!", "ROAR" },
     },
     mystic = {
-      { "emote", "pauses with a hand raised, as if listening to the ancestors. \"The spirits stirred before you arrived. Be welcome at the fire, {pal}.\"", "TALK" },
+      { "emote", "pauses with a hand raised, as if listening to the ancestors. \"The spirits stirred before you arrived. Be welcome at the fire, {pal}.\"" },
       { "emote", "studies %t a moment, the way one reads tracks in the red dust of Durotar. \"Your path has been walked before. The ancestors nod.\"" },
       { "say", "Throm-Ka. The wind out of Nagrand carried a dream of you to me an hour ago. I only waited." },
     },
@@ -127,11 +127,11 @@ RL.RACE_LINES.SHARED.hello = {
     },
     mystic = {
       { "emote", "turns the great head to the sky, as though listening to the wind between the mesas. \"Greetings. The Earth Mother stirred when you drew near.\"" },
-      { "emote", "traces a slow spiral in the dust with one hoof, then looks up at %t. \"The spirits of Red Cloud Mesa spoke of a traveller today. I think it is you.\"", "TALK" },
+      { "emote", "traces a slow spiral in the dust with one hoof, then looks up at %t. \"The spirits of Red Cloud Mesa spoke of a traveller today. I think it is you.\"" },
       { "say", "Peace to you. Mu'sha watched the road last night, and her light fell across your path." },
     },
     cunning = {
-      { "emote", "rubs a horn tip and studies you the way a hunter reads old tracks. \"Greetings, {pal}. The grass whispered that someone was coming. It did not say who owes whom.\"", "TALKQ" },
+      { "emote", "rubs a horn tip and studies you the way a hunter reads old tracks. \"Greetings, {pal}. The grass whispered that someone was coming. It did not say who owes whom.\"" },
       { "emote", "tilts a horned head toward %t and smiles slowly. \"A shu'halo never asks the price of a visit. The wise ones simply count it afterwards.\"" },
       { "say", "Well met on the plains, {pal}. A seat by the fire costs nothing. The conversation is where I make my living.", "CHUCKLE" },
     },
@@ -163,7 +163,7 @@ RL.RACE_LINES.SHARED.hello = {
       { "say", "Tirisfal Glades, make some room! The dead have arrived, and we brought the noise!", "CHEER" },
     },
     mystic = {
-      { "emote", "tilts the head, listening to a whisper from beyond the veil. \"Ah. The dead murmured your name before you arrived, {pal}.\"", "TALK" },
+      { "emote", "tilts the head, listening to a whisper from beyond the veil. \"Ah. The dead murmured your name before you arrived, {pal}.\"" },
       { "emote", "draws a slow circle in the air toward %t with a bony finger. \"The Forgotten Shadow looks kindly on you today. Welcome.\"" },
       { "say", "Peace, traveler. I walked from the grave to this very spot, and somehow you were already waiting." },
     },
@@ -201,7 +201,7 @@ RL.RACE_LINES.SHARED.hello = {
     },
     mystic = {
       { "emote", "tilts the head and studies the air around %t, as if reading something written in it. \"The wind carried your name ahead of you. It was a kind name.\"" },
-      { "say", "Listen. Even the standing stones of the Shen'dar Highlands hum when a stranger draws near. They hum for you.", "TALK" },
+      { "say", "Listen. Even the standing stones of the Shen'dar Highlands hum when a stranger draws near. They hum for you." },
       { "emote", "lets a single feather drift from the fingers and watches how it falls. \"It fell toward you. That is a very good sign, {pal}.\"" },
     },
     cunning = {
@@ -315,7 +315,7 @@ RL.RACE_LINES.SHARED.bye = {
     mystic = {
       { "emote", "gazes toward the horizon where the sun sinks over Mulgore, and goes still a moment. \"The wind is already carrying you away. I only walk beside the echo.\"" },
       { "emote", "scatters a pinch of dust from an open palm toward %t. \"May the ancestors turn the road beneath your hooves. We will meet in the dream, if not before.\"" },
-      { "say", "Every parting is a circle not yet closed. The Earth Mother holds the other end.", "TALK" },
+      { "say", "Every parting is a circle not yet closed. The Earth Mother holds the other end." },
     },
     cunning = {
       { "emote", "slips a pouch of dried herbs into the belt and trails away with a quiet hoof-fall. \"Go well, {pal}. Remember that I was never here, and neither was this conversation.\"", "WAVE" },
@@ -388,7 +388,7 @@ RL.RACE_LINES.SHARED.bye = {
     },
     mystic = {
       { "emote", "watches the breeze lift toward the horizon, then turns a quiet gaze on %t. \"The wind is already leaving. I think it wants us to follow.\"" },
-      { "say", "Every parting is only the wind changing its mind about who it carries. We will cross paths again, {pal}.", "TALK" },
+      { "say", "Every parting is only the wind changing its mind about who it carries. We will cross paths again, {pal}." },
       { "emote", "releases a feather into the air and lets the breeze take it away. \"A message for the road. It will find you.\"" },
     },
     cunning = {
@@ -613,7 +613,7 @@ RL.RACE_LINES.SHARED.group = {
       { "say", "Troll in the group! Somebody hide the rum before I find it!", "LAUGH" },
     },
     mystic = {
-      { "emote", "shakes a small gourd rattle over the heads of the group. \"The loa wove us into one cord today. I felt it pull.\"", "TALK" },
+      { "emote", "shakes a small gourd rattle over the heads of the group. \"The loa wove us into one cord today. I felt it pull.\"" },
       { "emote", "circles %t once, murmuring, then settles close by. \"Your shadow and mine have walked together before, the loa say. I remember it.\"" },
       { "say", "I am with you, {pal}. Even the dead will have to go through me first." },
     },
@@ -689,12 +689,12 @@ RL.RACE_LINES.SHARED.group = {
     mystic = {
       { "emote", "falls in step, hoofbeats matching the others as if led by an old drum. \"The path showed me this company. I follow where the spirits point.\"" },
       { "emote", "holds two fingers over the shoulder of %t, as if feeling a spirit there. \"Ah. Our spirits already run together, like streams down the mesas toward one river.\"" },
-      { "say", "Our journey began in the dream, {pal}. The waking road only follows.", "TALK" },
+      { "say", "Our journey began in the dream, {pal}. The waking road only follows." },
     },
     cunning = {
       { "emote", "slips into the line with a quiet hoof-fall, eyes already counting the exits. \"Count me in, {pal}. I will keep an eye on the way out, and another on the way you are leading us.\"", "NOD" },
       { "emote", "nods to %t and falls in at the rear, a Great Hunt tracker's place. \"The rear is where a Mulgore hunter sees the most. I will take it.\"" },
-      { "say", "A group has no secrets, only things nobody has asked about yet. I am with you, {pal}.", "TALK" },
+      { "say", "A group has no secrets, only things nobody has asked about yet. I am with you, {pal}." },
     },
     grim = {
       { "emote", "steps into the line and plants both hooves, saying nothing. \"I am with you. The Barrens have taken enough from us already.\"", "NOD" },
@@ -762,7 +762,7 @@ RL.RACE_LINES.SHARED.group = {
     },
     mystic = {
       { "emote", "falls in step beside %t, eyes half closed, listening to the air. \"The wind says we are meant to walk together a while. I never argue with it.\"" },
-      { "say", "Many paths, one breeze. I will follow where it carries us, {pal}.", "TALK" },
+      { "say", "Many paths, one breeze. I will follow where it carries us, {pal}." },
       { "emote", "draws a slow circle in the air with one finger, as if sketching the company inside it. \"There. Now the wind knows who we are.\"" },
     },
     cunning = {
@@ -800,7 +800,7 @@ RL.RACE_LINES.SHARED.fight = {
       { "say", "Berserk time, {pal}! Hold the line or hold your breath, because I am COMING THROUGH!", "CHEER" },
     },
     mystic = {
-      { "emote", "mutters a hex under the breath and flicks a bone toward the enemy. \"The bones fell wrong for you. Very wrong.\"", "TALK" },
+      { "emote", "mutters a hex under the breath and flicks a bone toward the enemy. \"The bones fell wrong for you. Very wrong.\"" },
       { "emote", "stares at %t until the eyes seem to glow faintly. \"Bwonsamdi is already writing your name, little one.\"" },
       { "say", "Feel that chill? That is the loa leaning in to watch." },
     },
@@ -837,7 +837,7 @@ RL.RACE_LINES.SHARED.fight = {
       { "say", "Hear that rumbling? That is Orgrimmar coming for you, and it brought its fists!", "ROAR" },
     },
     mystic = {
-      { "emote", "whispers a name to the axe, as to an old wolf. \"Ancestors, hold this arm. The red earth is thirsty today.\"", "TALK" },
+      { "emote", "whispers a name to the axe, as to an old wolf. \"Ancestors, hold this arm. The red earth is thirsty today.\"" },
       { "emote", "fixes %t with a stare, as if already seeing the end of the tale. \"I have dreamed this battle, and the wolves of the dream did not howl for you.\"" },
       { "say", "The ancestors take no side. They only watch to see which orc earns the song." },
     },
@@ -876,12 +876,12 @@ RL.RACE_LINES.SHARED.fight = {
     mystic = {
       { "emote", "murmurs a low chant, one hand raised to the sky. \"The Earth Mother turns away from this. Hear the sorrow of the land, and break.\"" },
       { "emote", "fixes a still, unblinking gaze on %t. \"The winds over the plains already know how this ends. Do you?\"" },
-      { "say", "Slow to anger, say the Elder Rise. They never said what comes after.", "TALK" },
+      { "say", "Slow to anger, say the Elder Rise. They never said what comes after." },
     },
     cunning = {
       { "emote", "lowers both horns and smiles slowly, as if the ambush were already sprung. \"You came into the tall grass looking for a fight. I came into it looking for you.\"", "POINT" },
       { "emote", "paws the ground with one hoof at %t, slow and deliberate, horns tilted toward the weak side." },
-      { "say", "A centaur once taught me the best charge is the one nobody saw coming. Watch closely, {pal}.", "TALKEX" },
+      { "say", "A centaur once taught me the best charge is the one nobody saw coming. Watch closely, {pal}." },
     },
     grim = {
       { "emote", "sets both hooves, lowers the horns, and breathes out once. \"Stand behind me. It will be quick, or it will not.\"", "ROAR" },
@@ -911,7 +911,7 @@ RL.RACE_LINES.SHARED.fight = {
       { "say", "Plague take you all! The Apothecaries have a better one brewing!", "ROAR" },
     },
     mystic = {
-      { "emote", "lets the green light fade from the eyes, listening to the dark. \"The grave whispers that none of you will leave this field. I am only passing it along.\"", "TALK" },
+      { "emote", "lets the green light fade from the eyes, listening to the dark. \"The grave whispers that none of you will leave this field. I am only passing it along.\"" },
       { "emote", "fixes %t with an unblinking, glowing stare. \"I saw your end in the Plaguelands smoke. I am sorry it is today.\"" },
       { "say", "Death waits in every direction. I have already met it, and it is not so terrible.", "NOD" },
     },
@@ -949,7 +949,7 @@ RL.RACE_LINES.SHARED.fight = {
     },
     mystic = {
       { "emote", "closes both eyes and the air around %t stills for an instant before the first blow. \"The wind has already decided how this ends. I only deliver it.\"" },
-      { "say", "Skywall remembers every storm. Be still, {pal}, and let this one pass through us.", "TALK" },
+      { "say", "Skywall remembers every storm. Be still, {pal}, and let this one pass through us." },
       { "emote", "lifts a hand, and a breeze lifts every feather in the group at once. \"Hold your breath. It begins.\"" },
     },
     cunning = {
@@ -1026,7 +1026,7 @@ RL.RACE_LINES.SHARED.victory = {
     mystic = {
       { "emote", "kneels and presses a palm to the blood-dark ground. \"The earth drinks, and the ancestors sleep easier. Listen, {pal}, they are singing.\"" },
       { "emote", "looks to %t, then up at the empty sky. \"It went as the ancestors' smoke said it would. You stood where you were meant to stand.\"" },
-      { "say", "The old shamans of Draenor said every battle ends twice: on the field, and in the dream.", "TALK" },
+      { "say", "The old shamans of Draenor said every battle ends twice: on the field, and in the dream." },
     },
     cunning = {
       { "emote", "wipes a blade on a fallen banner and winks at %t. \"Lok'tar ogar. The Horde takes the glory. I take the loot.\"", "CHUCKLE" },
@@ -1157,7 +1157,7 @@ RL.RACE_LINES.SHARED.victory = {
       { "emote", "kneels and lifts both open palms to the sky. \"Praise the winds. We are still standing.\"", "KNEEL" },
       { "say", "The wind spirits fought beside us today! I felt them, I am sure of it! Praise be!", "CHEER" },
       { "emote", "clasps the hands of %t as the breeze stirs round them both. \"The winds kept us, {pal}. Give them praise.\"", "BOW" },
-      { "say", "A victory is only a wind that blew our way, {pal}. Be grateful it did, and quiet.", "TALK" },
+      { "say", "A victory is only a wind that blew our way, {pal}. Be grateful it did, and quiet." },
     },
   },
 }
@@ -1440,7 +1440,7 @@ RL.RACE_LINES.SHARED.death = {
     mystic = {
       { "emote", "lies still while the wind carries the sound of distant drums. \"The Spirit Rise calls. Not yet. Not yet.\"" },
       { "emote", "opens the eyes slowly and finds %t standing in the light. \"I walked the long grass beyond the mesas. You were there to guide me back.\"" },
-      { "say", "Dying is a door in the dream. I met the ancestors there, and found it opens both ways.", "TALK" },
+      { "say", "Dying is a door in the dream. I met the ancestors there, and found it opens both ways." },
     },
     cunning = {
       { "emote", "lies still, one eye cracking open to count who is left standing. \"Death is only a bargain with the Earth Mother. I mean to haggle for more time, {pal}.\"" },
@@ -1477,7 +1477,7 @@ RL.RACE_LINES.SHARED.death = {
     mystic = {
       { "emote", "slumps, and a thin green mist leaves the body to hover a moment. \"The veil opens once more. I have crossed it before, in Deathknell, and I will cross it again.\"" },
       { "emote", "stirs, eyes flaring, as the magic of %t pulls the spirit back. \"You called me back from the other side. It was quiet there. Quieter than the Undercity.\"" },
-      { "say", "Three whispers I heard in the grave. The Dark Lady's was the kindest. Do you wish to know what they said?", "TALK" },
+      { "say", "Three whispers I heard in the grave. The Dark Lady's was the kindest. Do you wish to know what they said?" },
     },
     cunning = {
       { "emote", "collapses with a theatrical sigh, one eye still open, still counting. \"Check the pockets after, {pal}. I hid a few things in the wrong ones.\"" },
@@ -1551,7 +1551,7 @@ RL.RACE_LINES.SHARED.welcome = {
       { "say", "WELCOME! Tell the Echo Isles! Tell Durotar! Tell the rum barrel!", "LAUGH" },
     },
     mystic = {
-      { "emote", "walks a slow circle around the newcomer, scattering a pinch of herbs. \"The spirits already know you. They are only waiting for us to catch up.\"", "TALK" },
+      { "emote", "walks a slow circle around the newcomer, scattering a pinch of herbs. \"The spirits already know you. They are only waiting for us to catch up.\"" },
       { "emote", "traces a mark on the brow of %t with a thumb of warm ash. \"There. Now the loa will know you walk with the Darkspear.\"" },
       { "say", "You were expected, {pal}. The smoke has told stories of you for days." },
     },
@@ -1590,7 +1590,7 @@ RL.RACE_LINES.SHARED.welcome = {
     mystic = {
       { "emote", "sprinkles a pinch of red dust on the new member's shoulder. \"There. The ancestors know your name now, and so does the guild.\"" },
       { "emote", "studies %t for a long breath and nods once. \"The ancestors said you would come. They did not say how welcome you would be. I add that.\"" },
-      { "say", "Another thread joins the cloth. Welcome to Fantasy Force, {pal}.", "TALK" },
+      { "say", "Another thread joins the cloth. Welcome to Fantasy Force, {pal}." },
     },
     cunning = {
       { "emote", "slides a guild-stamped copper into the palm of %t. \"Welcome to the clan. The first coin is free. The rest, we shall see.\"", "BOW" },
@@ -1700,7 +1700,7 @@ RL.RACE_LINES.SHARED.welcome = {
     },
     mystic = {
       { "emote", "regards %t quietly, head tilted, as if the newcomer were a sky not seen before. \"The wind turned toward you as you came. It rarely does that for just anyone.\"" },
-      { "say", "You are not a stranger. You are a breeze that had not found us yet, {pal}.", "TALK" },
+      { "say", "You are not a stranger. You are a breeze that had not found us yet, {pal}." },
       { "emote", "traces a small circle in the air over the newcomer, then lets the hand fall. \"There. The wind knows you now, and so do we.\"" },
     },
     cunning = {
@@ -1738,13 +1738,13 @@ RL.RACE_LINES.SHARED.recruit = {
       { "say", "Fantasy Force is recruiting! Bring an axe, a spell, or a tusk-sized appetite! The loa approve!", "CHEER" },
     },
     mystic = {
-      { "emote", "casts a handful of bones on the ground and reads them with a slow nod. \"The bones spell it out: Fantasy Force needs one more soul. Perhaps yours.\"", "TALK" },
+      { "emote", "casts a handful of bones on the ground and reads them with a slow nod. \"The bones spell it out: Fantasy Force needs one more soul. Perhaps yours.\"" },
       { "emote", "holds a feathered fetish before %t and watches it turn. \"The loa point at you, {pal}. They rarely point without reason.\"" },
       { "say", "Fantasy Force is a fire in the dark. The spirits say some wanderers are meant to sit beside it." },
     },
     cunning = {
       { "emote", "beckons with a crooked finger, a juju charm swinging from the wrist. \"Fantasy Force. Good company, fair shares, and nobody asks where the loot came from.\"" },
-      { "say", "Looking for a guild? Fantasy Force sells a simple deal: friends, fortune and the favor of the loa.", "TALK" },
+      { "say", "Looking for a guild? Fantasy Force sells a simple deal: friends, fortune and the favor of the loa." },
       { "emote", "leans toward %t, smile sly. \"A word, {pal}. Fantasy Force has a place for sharp minds. Interested?\"" },
     },
     grim = {
@@ -1758,14 +1758,14 @@ RL.RACE_LINES.SHARED.recruit = {
       { "emote", "bounces up to %t on both big toes. \"Looking for a guild, {pal}? Fantasy Force is the best! I am a little biased.\"" },
     },
     spiritual = {
-      { "say", "Fantasy Force, {pal}! We share our fires, our fights and our offerings. Even the loa approve.", "TALK" },
+      { "say", "Fantasy Force, {pal}! We share our fires, our fights and our offerings. Even the loa approve." },
       { "emote", "holds up a carved juju painted with the guild's colors. \"Blessed at the shrine. Fantasy Force has room for you.\"" },
       { "emote", "offers %t a ripe fruit from the shrine basket. \"A gift of the loa, {pal}. Come and share many more with Fantasy Force.\"", "NOD" },
     },
   },
   Orc = {
     honorable = {
-      { "emote", "stands tall at the gates of Orgrimmar, banner in hand. \"Fantasy Force seeks warriors of honor. Stand with the Horde, stand with us.\"", "TALK" },
+      { "emote", "stands tall at the gates of Orgrimmar, banner in hand. \"Fantasy Force seeks warriors of honor. Stand with the Horde, stand with us.\"" },
       { "emote", "offers a hand to %t, palm open and steady. \"A clan banner is only as strong as those who carry it. Will you carry ours?\"" },
       { "say", "Fantasy Force keeps its word, shares its fire and guards its own. Any orc is welcome to ask.", "NOD" },
     },
@@ -1777,15 +1777,15 @@ RL.RACE_LINES.SHARED.recruit = {
     mystic = {
       { "emote", "draws a rune in the air and lets it fade. \"Fantasy Force. The ancestors told me to look for one who walks alone. Perhaps you.\"" },
       { "emote", "meets the eyes of %t and holds them. \"The ancestors whispered your path, and I think it bends toward us.\"" },
-      { "say", "There is a fire in Fantasy Force that does not die. Come warm your hands, {pal}.", "TALK" },
+      { "say", "There is a fire in Fantasy Force that does not die. Come warm your hands, {pal}." },
     },
     cunning = {
-      { "emote", "flicks a Fantasy Force token across the table toward %t. \"Interested in guild work? Fair pay, loud Horde glory, and I take only my cut, clan or no clan.\"", "TALK" },
+      { "emote", "flicks a Fantasy Force token across the table toward %t. \"Interested in guild work? Fair pay, loud Horde glory, and I take only my cut, clan or no clan.\"" },
       { "emote", "leans in with a sly, tusky grin. \"Fantasy Force is looking. We have loot, we have loyalty, and I know where the best deals hide.\"" },
       { "say", "Join Fantasy Force. The Horde taught me to read the fine print, and I will even explain it. Possibly." },
     },
     grim = {
-      { "emote", "plants a Fantasy Force banner in the dust before %t. \"Fantasy Force needs those who do not flinch, like the Warsong. Do you?\"", "TALK" },
+      { "emote", "plants a Fantasy Force banner in the dust before %t. \"Fantasy Force needs those who do not flinch, like the Warsong. Do you?\"" },
       { "emote", "stands at the edge of the road with arms crossed. \"The Horde needs fighters. Join Fantasy Force.\"" },
       { "say", "The Alliance will not rest. Neither will the Horde. Fantasy Force has a place for you." },
     },
@@ -1795,16 +1795,16 @@ RL.RACE_LINES.SHARED.recruit = {
       { "say", "Come join Fantasy Force! The Horde laughs louder than the Alliance can scream! Lok'tar!", "LAUGH" },
     },
     spiritual = {
-      { "say", "Fantasy Force keeps the old ways, {pal}. We honor the ancestors and stand together.", "TALK" },
+      { "say", "Fantasy Force keeps the old ways, {pal}. We honor the ancestors and stand together." },
       { "emote", "holds a guild banner up to the wind. \"The spirits of the air carry our name. Come and stand under it.\"" },
       { "emote", "offers %t a cup of grog, then pours a splash on the dust first. \"For the ancestors. The rest is for you, if you join us.\"", "NOD" },
     },
   },
   Tauren = {
     honorable = {
-      { "emote", "stands tall at the edge of the road, one hand raised for notice. \"Fantasy Force seeks brave hearts. Come stand with us, as the tribes once stood together on the plains.\"", "TALK" },
+      { "emote", "stands tall at the edge of the road, one hand raised for notice. \"Fantasy Force seeks brave hearts. Come stand with us, as the tribes once stood together on the plains.\"" },
       { "emote", "inclines the horns to %t. \"Are you without a herd? Fantasy Force would be honored to count you among its own.\"" },
-      { "say", "We ask for honor, not for rank, as the tribes asked of each other. Speak to me if that suits you.", "TALKEX" },
+      { "say", "We ask for honor, not for rank, as the tribes asked of each other. Speak to me if that suits you." },
     },
     boisterous = {
       { "emote", "climbs onto a crate and bellows across the crowd. \"FANTASY FORCE wants YOU! Bring your axe, your bow, your appetite, and your worst jokes! The Bloodhoof are already inside!\"", "ROAR" },
@@ -1812,12 +1812,12 @@ RL.RACE_LINES.SHARED.recruit = {
       { "say", "Join Fantasy Force! The Venture Company can keep its sawmills, we have all the fun, and the trees of Mulgore!", "CHEER" },
     },
     mystic = {
-      { "emote", "gazes into the crowd, then points a calm finger at no one in particular. \"Someone here has been dreaming of a guild. Fantasy Force is the answer, as the Earth Mother always answers.\"", "TALK" },
+      { "emote", "gazes into the crowd, then points a calm finger at no one in particular. \"Someone here has been dreaming of a guild. Fantasy Force is the answer, as the Earth Mother always answers.\"" },
       { "emote", "holds a carved totem toward %t, eyes half closed. \"The totem hums near you, as the totems of Thunder Bluff do. Fantasy Force listens for those who hear it.\"" },
       { "say", "Those who wander should know there is a fire at Fantasy Force, like the herd-fires of the old wandering tribes. It burns for the lost." },
     },
     cunning = {
-      { "emote", "leans close to a passer-by and taps a horn, as though sharing a secret. \"Fantasy Force is looking for sharp eyes, {pal}. Come and tell me what you can sniff out.\"", "TALKQ" },
+      { "emote", "leans close to a passer-by and taps a horn, as though sharing a secret. \"Fantasy Force is looking for sharp eyes, {pal}. Come and tell me what you can sniff out.\"" },
       { "emote", "presses a guild token into the palm of %t with a slow smile. \"Fantasy Force. The best bargain on the plains, and I would not say it if it were not true.\"" },
       { "say", "The Venture Company felled half of Mulgore for profit. Fantasy Force only wants your loyalty. A better trade, {pal}.", "POINT" },
     },
@@ -1832,7 +1832,7 @@ RL.RACE_LINES.SHARED.recruit = {
       { "say", "Fantasy Force has fine friends, fine fires, and fine feasts! Come and see, {pal}!", "WAVE" },
     },
     spiritual = {
-      { "say", "Fantasy Force walks the path of the Earth Mother, {pal}: gentle with friends, fierce for the Horde.", "TALK" },
+      { "say", "Fantasy Force walks the path of the Earth Mother, {pal}: gentle with friends, fierce for the Horde." },
       { "emote", "plants a small carved totem in the earth beside the road. \"Fantasy Force. A tribe of good hearts, blessed and strong.\"" },
       { "emote", "offers %t a hand, palm up. \"The Earth Mother made us to live in tribes, {pal}. Fantasy Force could be yours.\"", "NOD" },
     },
@@ -1849,7 +1849,7 @@ RL.RACE_LINES.SHARED.recruit = {
       { "say", "Looking for a guild? Fantasy Force has glory, loot, and at least one fully functioning skeleton!", "ROAR" },
     },
     mystic = {
-      { "say", "The shadows told me you were seeking something, {pal}. Fantasy Force is what you seek.", "TALK" },
+      { "say", "The shadows told me you were seeking something, {pal}. Fantasy Force is what you seek." },
       { "emote", "presses a scroll of bone-white parchment into the hand of %t. \"Fantasy Force. Read it when the moon is high.\"" },
       { "emote", "traces the words Fantasy Force in a thread of green light that lingers in the cold air." },
     },
@@ -1869,14 +1869,14 @@ RL.RACE_LINES.SHARED.recruit = {
       { "emote", "waves a flyer that is mostly Undercity mold, grinning with a loose jaw." },
     },
     spiritual = {
-      { "say", "Fantasy Force takes in the forgotten, {pal}, just as the Shadow took us in. Come and be remembered.", "TALK" },
+      { "say", "Fantasy Force takes in the forgotten, {pal}, just as the Shadow took us in. Come and be remembered." },
       { "emote", "holds up a guild tabard, careful not to tear it with bony fingers. \"Fantasy Force. Faithful to the end, and past it.\"" },
       { "emote", "offers %t a cold, open hand. \"The Shadow keeps the forsaken, {pal}. Fantasy Force keeps its friends. Join us.\"", "NOD" },
     },
   },
   Skyborne = {
     honorable = {
-      { "emote", "stands tall with a hand over the heart and addresses %t directly. \"Fantasy Force seeks those who keep their oaths, as the Windshapers do. If that is you, there is a place for you.\"", "TALK" },
+      { "emote", "stands tall with a hand over the heart and addresses %t directly. \"Fantasy Force seeks those who keep their oaths, as the Windshapers do. If that is you, there is a place for you.\"" },
       { "say", "We fly together, we hold the line together, and we remember our debts. Fantasy Force has room for one more, {pal}.", "SALUTE" },
       { "emote", "offers a hand, palm up, as steady as a stone on the Shen'dar Highlands. \"A guild is a promise. Will you make this one with us?\"" },
     },
@@ -1887,7 +1887,7 @@ RL.RACE_LINES.SHARED.recruit = {
     },
     mystic = {
       { "emote", "stops by %t as if drawn there by a draft, and tilts the head. \"The wind brought me to you for a reason. I think the reason is Fantasy Force.\"" },
-      { "say", "Some doors open only for those who hear the wind in them, {pal}. Fantasy Force has such a door.", "TALK" },
+      { "say", "Some doors open only for those who hear the wind in them, {pal}. Fantasy Force has such a door." },
       { "emote", "holds out a feather and lets the breeze turn it slowly between two fingers. \"If it settles on your side, you are meant to join.\"" },
     },
     cunning = {
@@ -1906,7 +1906,7 @@ RL.RACE_LINES.SHARED.recruit = {
       { "say", "Looking for a guild? Fantasy Force has laughs, friends, and not once have I been bored since leaving the skies!", "CHEER" },
     },
     spiritual = {
-      { "say", "Fantasy Force welcomes every soul the winds bring, {pal}. Perhaps they brought you to us.", "TALK" },
+      { "say", "Fantasy Force welcomes every soul the winds bring, {pal}. Perhaps they brought you to us." },
       { "emote", "holds the guild banner up into the breeze and lets it fly. \"The winds carry our name. Follow it, and join us.\"" },
       { "emote", "offers %t a hand, palm up like a feather. \"The winds blew you this way for a reason, {pal}. Fantasy Force is the reason.\"", "NOD" },
     },
@@ -1926,7 +1926,7 @@ RL.RACE_LINES.SHARED.taunt = {
     },
     mystic = {
       { "emote", "points a bone fetish at the Alliance and mutters a very slow hex. \"The bones are not kind to you today.\"", "POINT" },
-      { "emote", "stares at %t with a faint, knowing smile. \"Bwonsamdi is already drawing up your papers. He is thorough.\"", "TALK" },
+      { "emote", "stares at %t with a faint, knowing smile. \"Bwonsamdi is already drawing up your papers. He is thorough.\"", "CHUCKLE" },
       { "emote", "draws a thumb across the throat, then tips an imaginary hat to the Alliance. \"A kind word to the loa on your behalf. They did not listen.\"", "CHICKEN" },
     },
     cunning = {
@@ -2028,7 +2028,7 @@ RL.RACE_LINES.SHARED.taunt = {
     honorable = {
       { "emote", "salutes the Alliance with perfect Lordaeron military precision, hollow eyes unblinking. \"Lordaeron's dead are watching, and not one of us will look away.\"", "SALUTE" },
       { "emote", "stands motionless before %t, a fallen soldier of Lordaeron daring them to look away.", "POINT" },
-      { "say", "You left Lordaeron to rot. We rose anyway. Come and face what you made.", "TALKEX" },
+      { "say", "You left Lordaeron to rot. We rose anyway. Come and face what you made.", "ROAR" },
     },
     boisterous = {
       { "emote", "pops the jaw off, waves it at the Alliance, and clacks it back on, laughing. \"Still attached! Come closer, Alliance, and see what the Undercity builds to last!\"", "LAUGH" },
@@ -2038,7 +2038,7 @@ RL.RACE_LINES.SHARED.taunt = {
     mystic = {
       { "emote", "stares into the faces of the Alliance and whispers something that makes them glance over their shoulders. \"The Dark Lady's banshees are already behind you. Do not turn around.\"", "POINT" },
       { "emote", "slowly shakes the head at %t, as if reading how they will die.", "NO" },
-      { "say", "Your names are already carved on a tomb in Tirisfal. Do not worry; the stone is patient.", "TALK" },
+      { "say", "Your names are already carved on a tomb in Tirisfal. Do not worry; the stone is patient.", "POINT" },
     },
     cunning = {
       { "emote", "bows low to %t and holds out a plague vial labelled in perfect handwriting: for the Alliance. \"A free sample from the Royal Apothecary Society.\"", "BOW" },
@@ -2073,7 +2073,7 @@ RL.RACE_LINES.SHARED.taunt = {
       { "emote", "points at the nearest Alliance banner, falls about laughing, and has to be held up by a wingmate, feathers shaking.", "LAUGH" },
     },
     mystic = {
-      { "emote", "regards %t with eyes half closed, murmuring something to the wind. \"The air tells me you are afraid. It tells me, also, that you should be.\"", "TALK" },
+      { "emote", "regards %t with eyes half closed, murmuring something to the wind. \"The air tells me you are afraid. It tells me, also, that you should be.\"", "POINT" },
       { "emote", "lets a feather drift down at the Alliance feet, then looks up with a thin smile. \"A gift. It is the lightest thing you will carry today.\"", "RUDE" },
       { "emote", "raises one finger, tilts the head as if the wind spirits whispered something, and slowly shakes the head.", "NO" },
     },
@@ -2115,13 +2115,13 @@ RL.RACE_LINES.MAGE.mage = {
       { "say", "The only troll who reads AND throws fireballs! Step right up, {pal}, before the book bites!", "CHEER" },
     },
     mystic = {
-      { "emote", "holds a bone and a book side by side, murmuring to both. \"The old mojo and the new magic are cousins. They share a language, if you listen.\"", "TALK" },
+      { "emote", "holds a bone and a book side by side, murmuring to both. \"The old mojo and the new magic are cousins. They share a language, if you listen.\"" },
       { "emote", "lets a trail of violet sparks drift from the fingertip, watching them like omens. \"The arcane sings like the drums, {pal}. Slightly out of tune.\"" },
       { "say", "Bwonsamdi watches those who bargain with power. I bargain with books, and he is... amused." },
     },
     cunning = {
       { "emote", "shuffles a deck of glowing rune cards with long fingers. \"A troll mage. Rare, so the price is rare too. Portals, water, fire: ask.\"" },
-      { "say", "Mojo with a spellbook. The loa find it funny, and so will your enemies. Hire me, {pal}.", "TALK" },
+      { "say", "Mojo with a spellbook. The loa find it funny, and so will your enemies. Hire me, {pal}." },
       { "emote", "taps a tusk against the cover of a battered spellbook. \"The Darkspear taught me hexes. The books taught me fire. Together, they are for sale.\"" },
     },
     grim = {
@@ -2136,7 +2136,7 @@ RL.RACE_LINES.MAGE.mage = {
     },
     spiritual = {
       { "emote", "lays a hand on the spellbook and bows to the loa before opening it. \"Even mojo with books needs a blessing.\"" },
-      { "say", "The loa gave this troll a quick mind and a strange gift for the arcane. I praise them for both, {pal}.", "TALK" },
+      { "say", "The loa gave this troll a quick mind and a strange gift for the arcane. I praise them for both, {pal}." },
       { "emote", "hangs a small juju from the end of the staff. \"So the loa keep watch on every spell.\"", "NOD" },
     },
   },
@@ -2154,7 +2154,7 @@ RL.RACE_LINES.MAGE.mage = {
     mystic = {
       { "emote", "turns a page that was blank a moment ago. \"The elements spoke to the Warchief. The arcane speaks to me. Both are old, both are patient.\"" },
       { "emote", "draws a violet glyph in the air that fades like breath on a cold morning in Durotar. \"Water from a spring that does not exist, bread from nowhere. What do you need, {pal}?\"" },
-      { "say", "The clans laughed at an orc with a spellbook, but the book chose me. I only read where it opens.", "TALK" },
+      { "say", "The clans laughed at an orc with a spellbook, but the book chose me. I only read where it opens." },
     },
     cunning = {
       { "emote", "flips open a thick spellbook with the same tusky grin as a trader opening a ledger. \"Portals, water, bread. Orc magic, cheap and fast.\"" },
@@ -2173,7 +2173,7 @@ RL.RACE_LINES.MAGE.mage = {
     },
     spiritual = {
       { "emote", "sets the spellbook down and bows to the ancestors before opening it. \"The clans laughed. The ancestors did not.\"" },
-      { "say", "The spirits gave this orc a gift no one expected, {pal}. I honor it by sharing it.", "TALK" },
+      { "say", "The spirits gave this orc a gift no one expected, {pal}. I honor it by sharing it." },
       { "emote", "presses a fist to the heart before every spell. \"For the ancestors, who saw something in me.\"", "NOD" },
     },
   },
@@ -2190,7 +2190,7 @@ RL.RACE_LINES.MAGE.mage = {
     },
     mystic = {
       { "emote", "draws a slow sigil in the air, and the green light of the Undercity answers it. \"The arcane remembers me, though I have been dead. Ask what you need, {pal}.\"" },
-      { "say", "Water for the thirsty, a door for the lost. I have both, and the grave has no use for either.", "TALK" },
+      { "say", "Water for the thirsty, a door for the lost. I have both, and the grave has no use for either." },
       { "emote", "lets motes of pale violet drift around the skull-white fingers, like lingering ghosts.", "NOD" },
     },
     cunning = {
@@ -2210,7 +2210,7 @@ RL.RACE_LINES.MAGE.mage = {
     },
     spiritual = {
       { "emote", "bows the head over the spellbook in a short prayer to the Shadow. \"I was a mage of Lordaeron once. I am one still, by grace.\"" },
-      { "say", "The plague took my breath, {pal}, but the Shadow left me my spells. I give praise by sharing them.", "TALK" },
+      { "say", "The plague took my breath, {pal}, but the Shadow left me my spells. I give praise by sharing them." },
       { "emote", "lets a pale flame burn in a bony palm. \"Every spell is a prayer the Light never heard.\"", "NOD" },
     },
   },
@@ -2228,7 +2228,7 @@ RL.RACE_LINES.MAGE.water = {
       { "say", "Water! Bread! No fish, and the Echo Isles would be ashamed of me! The spell does not do fish!", "LAUGH" },
     },
     mystic = {
-      { "emote", "draws a wet sign in the air and clear water fills a cup from nothing. \"Water remembers the South Seas it came from. Drink, and remember the Echo Isles with it.\"", "TALK" },
+      { "emote", "draws a wet sign in the air and clear water fills a cup from nothing. \"Water remembers the South Seas it came from. Drink, and remember the Echo Isles with it.\"" },
       { "say", "Cool water for the thirsty, {pal}. The spring that fills it is older than the Gurubashi." },
     },
     cunning = {
@@ -2304,7 +2304,7 @@ RL.RACE_LINES.MAGE.water = {
     mystic = {
       { "emote", "cups empty hands, and water wells from nowhere, clear and cold as a crypt. \"Water from nothing. I know the trick well; I was nothing once, too.\"" },
       { "emote", "breaks a loaf of conjured bread, and the crumbs briefly glow. \"I remember this hunger. It is not mine anymore, the grave took it. Take it, {pal}, and be filled.\"" },
-      { "say", "Drink. The water has been to the other side and come back unchanged. That is more than the Forsaken can say.", "TALK" },
+      { "say", "Drink. The water has been to the other side and come back unchanged. That is more than the Forsaken can say." },
     },
     cunning = {
       { "emote", "conjures a goblet and slides it across the table. \"Water for the living. I do not drink it, so I can afford to be generous. Mostly.\"" },
@@ -2341,7 +2341,7 @@ RL.RACE_LINES.MAGE.portal = {
       { "say", "Doors in the air! Who needs boats? Not this troll! Boats are for PEOPLE who get SEASICK!", "LAUGH" },
     },
     mystic = {
-      { "emote", "sketches an arch in the air with a bone, and the world folds open. \"A door between places. The loa taught the old trolls the same trick, once.\"", "TALK" },
+      { "emote", "sketches an arch in the air with a bone, and the world folds open. \"A door between places. The loa taught the old trolls the same trick, once.\"" },
       { "emote", "stares into the shimmering gap and tilts the head. \"Something looks back, {pal}. Do not mind it. It means no harm.\"" },
       { "say", "Space is only a very long drum beat, and a mage may skip a beat. Step through." },
     },
@@ -2380,7 +2380,7 @@ RL.RACE_LINES.MAGE.portal = {
     mystic = {
       { "emote", "drags a finger through the air and the world folds there. \"Distance is a rumor. The ancestors never believed it either.\"" },
       { "emote", "listens to the shimmer of the portal as to a war drum far away. \"It is the road the old shamans walked from Draenor, only shorter.\"" },
-      { "say", "Close your eyes, step, and open them. The world remembers how to fold, orc or not.", "TALK" },
+      { "say", "Close your eyes, step, and open them. The world remembers how to fold, orc or not." },
     },
     cunning = {
       { "emote", "draws a shimmering arch in the air and holds out a palm for a toll. \"One step, one stride, anywhere in Azeroth. The Horde takes its fee.\"" },
@@ -2454,13 +2454,13 @@ RL.RACE_LINES.MAGE.intellect = {
       { "say", "Smarter! Faster! Sharper! Ha! Now you are almost as clever as a troll!", "FLEX" },
     },
     mystic = {
-      { "emote", "weaves a faint blue thread from the fingertip into the air above the head. \"The loa of memory are listening, and will lend you a measure of sight.\"", "TALK" },
+      { "emote", "weaves a faint blue thread from the fingertip into the air above the head. \"The loa of memory are listening, and will lend you a measure of sight.\"" },
       { "emote", "whispers into the ear of %t and a pale blue light slips inside. \"Now you can hear what the loa are thinking. Do not be alarmed.\"" },
       { "say", "Clarity, {pal}, like river water over old bones. Drink it in." },
     },
     cunning = {
       { "emote", "sketches a blue sigil in the air and flicks it toward the nearest head. \"A little smarter, a little faster. A troll gives nothing for free, but this one is for fun.\"" },
-      { "say", "Sharper minds win more deals. Think of this as a tip from the loa's own books.", "TALK" },
+      { "say", "Sharper minds win more deals. Think of this as a tip from the loa's own books." },
       { "emote", "presses a thumb to the brow of %t and blue light flares. \"There, {pal}. Now you can almost keep up with me.\"" },
     },
     grim = {
@@ -2475,7 +2475,7 @@ RL.RACE_LINES.MAGE.intellect = {
     },
     spiritual = {
       { "emote", "touches two fingers to the brow, then to the juju at the belt. \"Sharp minds are a gift of the loa. Here is yours.\"" },
-      { "say", "The loa love a clever troll. Now they will love you too, {pal}.", "TALK" },
+      { "say", "The loa love a clever troll. Now they will love you too, {pal}." },
       { "emote", "taps the brow of %t with a painted fingertip. \"Bright thoughts, blessed by the loa, {pal}. Use them well.\"" },
     },
   },
@@ -2493,10 +2493,10 @@ RL.RACE_LINES.MAGE.intellect = {
     mystic = {
       { "emote", "breathes a pale mist across the brow of an ally. \"A door in the mind opens, as the ancestors' shrine opens at dawn. Do not walk through it too quickly.\"" },
       { "emote", "whispers over %t and the blue light blossoms behind the eyes. \"The arcane sees what the ancestors only feel. Now you see it as well.\"" },
-      { "say", "Thought is a river in Nagrand, and I have only cleared the stones. Go and drink, {pal}.", "TALK" },
+      { "say", "Thought is a river in Nagrand, and I have only cleared the stones. Go and drink, {pal}." },
     },
     cunning = {
-      { "emote", "taps a finger to the brow of %t, and a blue shimmer settles behind the eyes. \"A sharper mind, free of charge. Do use it before the Alliance does. Orc cunning, free of charge.\"", "TALK" },
+      { "emote", "taps a finger to the brow of %t, and a blue shimmer settles behind the eyes. \"A sharper mind, free of charge. Do use it before the Alliance does. Orc cunning, free of charge.\"" },
       { "emote", "traces a rune in the air, smiling at its subtle glow. \"Brains are the weapon the orc clans respected least. Use yours.\"" },
       { "say", "Think quicker. Plan harder. Outwit them all. Cunning is a Horde virtue too." },
     },
@@ -2530,7 +2530,7 @@ RL.RACE_LINES.MAGE.intellect = {
     mystic = {
       { "emote", "traces a rune on the brow of %t, and violet light seeps in behind the eyes. \"The arcane sees through you now, {pal}. Think of it as a second sight, like the dead have.\"" },
       { "emote", "whispers into the air, and a dozen soft murmurs seem to circle the group. \"Memories of knowledge, left behind by the dead. I give them to you.\"" },
-      { "say", "A thought is a candle in a crypt. I have lit one for you.", "TALK" },
+      { "say", "A thought is a candle in a crypt. I have lit one for you." },
     },
     cunning = {
       { "emote", "taps a finger to %t's temple with a conspiratorial grin. \"There. A sharper mind. Use it to keep your coins, not to count mine. The Undercity has taught me nothing is free.\"" },
@@ -2567,13 +2567,13 @@ RL.RACE_LINES.MAGE.orgrimmar = {
       { "say", "To Orgrimmar, home of the Warchief, the grog and our loud orc neighbors! A troll's second home!", "CHEER" },
     },
     mystic = {
-      { "emote", "waves a bone through the air and a doorway of red dust peels open. \"Durotar breathes on the other side, and Sen'jin Village on its shore. Can you smell the sea?\"", "TALK" },
+      { "emote", "waves a bone through the air and a doorway of red dust peels open. \"Durotar breathes on the other side, and Sen'jin Village on its shore. Can you smell the sea?\"" },
       { "emote", "listens at the portal's edge, head tilted. \"Drums in the Valley of Spirits, {pal}. They are expecting someone.\"" },
       { "say", "The red city was a loa's dream before it was a wall. Step into the dream." },
     },
     cunning = {
       { "emote", "paints a red shimmer in the air that smells of Durotar dust. \"Orgrimmar, the city of tolls and bargains. Mind your pockets. Sen'jin Village never charged this much.\"" },
-      { "say", "Step through, {pal}. The Valley of Strength has the best prices, if you know how to haggle.", "TALK" },
+      { "say", "Step through, {pal}. The Valley of Strength has the best prices, if you know how to haggle." },
       { "emote", "holds the red portal open with a long finger. \"The Warchief's city. A troll haggles down everything. Try it.\"" },
     },
     grim = {
@@ -2606,7 +2606,7 @@ RL.RACE_LINES.MAGE.orgrimmar = {
     mystic = {
       { "emote", "opens a portal that smells faintly of red dust and cook-smoke. \"Orgrimmar. I hear the war drums through the gate, {pal}. They are calling your name.\"" },
       { "emote", "watches the portal pulse like the heart of a great wolf. \"The city that Orgrim's hammer named waits for us on the other side.\"" },
-      { "say", "Step through, and the dust of Durotar will know you. It forgets no one.", "TALK" },
+      { "say", "Step through, and the dust of Durotar will know you. It forgets no one." },
     },
     cunning = {
       { "emote", "opens a gate toward the Valley of Strength and nods at the toll posts. \"Orgrimmar, doors wide. Mind the pickpockets in the Valley. Or become one.\"" },
@@ -2680,7 +2680,7 @@ RL.RACE_LINES.MAGE.undercity = {
       { "say", "To the sewers beneath Lordaeron, where the dead host a party even Bwonsamdi would crash!", "CHEER" },
     },
     mystic = {
-      { "emote", "draws a green circle and waves a hand at something that is not quite there. \"Bwonsamdi's cousins keep house down there. Mind your manners.\"", "TALK" },
+      { "emote", "draws a green circle and waves a hand at something that is not quite there. \"Bwonsamdi's cousins keep house down there. Mind your manners.\"" },
       { "emote", "peers into the portal as green mist curls out. \"The dead keep their own bargains below, {pal}. Do not sign anything.\"" },
       { "say", "Damp stone, old grief and sharp wit. The Forsaken are strange kin to a troll, but kin." },
     },
@@ -2793,13 +2793,13 @@ RL.RACE_LINES.MAGE.thunderbluff = {
       { "say", "To the city where everyone is TALLER than a troll! My tusks are keeping an eye on them!", "LAUGH" },
     },
     mystic = {
-      { "emote", "raises a hand and the portal glows with the soft gold of dawn on the plains. \"The wind on the Bluff has a long memory, like the loa. It remembers every footstep.\"", "TALK" },
+      { "emote", "raises a hand and the portal glows with the soft gold of dawn on the plains. \"The wind on the Bluff has a long memory, like the loa. It remembers every footstep.\"" },
       { "emote", "sniffs the air through the portal, eyes half closed. \"Grass and drums, {pal}. The Earth Mother's children are singing.\"" },
       { "say", "The tauren and the trolls both listen to what the land says. Go listen with them." },
     },
     cunning = {
       { "emote", "paints a sandy gold door in the air and tips a tusk toward it. \"Thunder Bluff. The tauren are generous hosts. Trade fairly, and you may leave with a gift.\"" },
-      { "say", "Up the lifts and across the rope bridges. The Earth Mother's people sell the best herbs, {pal}.", "TALK" },
+      { "say", "Up the lifts and across the rope bridges. The Earth Mother's people sell the best herbs, {pal}." },
       { "emote", "holds the pale gold portal and glances up, as if counting the mesas. \"Step through. They sell excellent hides, and they respect a troll who haggles.\"" },
     },
     grim = {
@@ -2832,7 +2832,7 @@ RL.RACE_LINES.MAGE.thunderbluff = {
     mystic = {
       { "emote", "opens a portal that hums with the low sound of kodo drums. \"The Earth Mother's children keep the high plains. The orcs are only guests of their sun.\"" },
       { "emote", "stares through the arch toward the high mesas. \"Wind and earth meet there. The old shamans of Draenor would have wept to see it.\"" },
-      { "say", "Walk lightly on the bluff, {pal}. The ancestors of the shu'halo listen to every step.", "TALK" },
+      { "say", "Walk lightly on the bluff, {pal}. The ancestors of the shu'halo listen to every step." },
     },
     cunning = {
       { "emote", "opens a gate toward a breeze that smells of grass and kodo. \"Thunder Bluff. The tauren trade fairly, which is bad for business, even for the Horde.\"" },
@@ -2868,7 +2868,7 @@ RL.RACE_LINES.MAGE.thunderbluff = {
     },
     mystic = {
       { "emote", "opens a portal of warm light, flinching a little at the gold. \"An'she's eye is fierce up there. The dead feel it more than most. Walk through, {pal}.\"" },
-      { "say", "High mesas, wind, the old spirits of the tauren. Even the dead can listen there.", "TALK" },
+      { "say", "High mesas, wind, the old spirits of the tauren. Even the dead can listen there." },
       { "emote", "draws the portal in the air as if tracing the rope bridges of the Bluff, far above any grave. \"Up and up, until the earth is far below. Come back down, to the crypts, when you must.\"" },
     },
     cunning = {
@@ -2901,7 +2901,7 @@ RL.RACE_LINES.WARLOCK.summon = {
     honorable = {
       { "emote", "draws the ritual circle in the dust with the butt of the staff, gravely. \"A Ritual of Summoning. Click the stone, friends, and we bring our Darkspear comrade home.\"", "NOD" },
       { "emote", "stands at the glowing stone and calls across the distance to %t. \"Come, {pal}. The Darkspear do not leave a friend wandering alone.\"" },
-      { "say", "Sen'jin crossed a sea to bring his people together. I need only cross a road. Click, please.", "TALK" },
+      { "say", "Sen'jin crossed a sea to bring his people together. I need only cross a road. Click, please." },
     },
     boisterous = {
       { "emote", "stomps a circle onto the ground and the green fire roars up with a bang. \"SUMMONING! Click the stone, click the stone, or Bwonsamdi gets the last click!\"", "ROAR" },
@@ -2909,13 +2909,13 @@ RL.RACE_LINES.WARLOCK.summon = {
       { "say", "Two more clickers, {pal}! Do not make me summon a demon to do it for you!", "CHEER" },
     },
     mystic = {
-      { "emote", "traces a circle of green light and hums low, calling a name into the dark. \"The loa's thread is pulled. Someone is on the other end, drifting closer.\"", "TALK" },
+      { "emote", "traces a circle of green light and hums low, calling a name into the dark. \"The loa's thread is pulled. Someone is on the other end, drifting closer.\"" },
       { "emote", "pulls an invisible cord hand over hand, eyes on %t far away. \"Hush, wanderer. The loa's shadow has you. It only means to bring you here.\"" },
       { "say", "Even Bwonsamdi cannot say where the lost wander. But I can pull them back, with enough hands." },
     },
     cunning = {
       { "emote", "draws a glowing rune on the ground and beckons the group over. \"Two clickers, please. The ritual takes three, and no troll works alone when the loa can share the blame.\"" },
-      { "say", "Summoning in progress. Click the portal, or the traveler walks. The loa have nothing to do with it, I swear.", "TALK" },
+      { "say", "Summoning in progress. Click the portal, or the traveler walks. The loa have nothing to do with it, I swear." },
       { "emote", "whispers the name of %t into the swirling circle and smiles. \"Come along now, {pal}. No one gets left in the jungle.\"" },
     },
     grim = {
@@ -2948,10 +2948,10 @@ RL.RACE_LINES.WARLOCK.summon = {
     mystic = {
       { "emote", "whispers into the circle in a tongue older than Orgrimmar. \"The dark between places is narrow tonight. Step on the stone, {pal}, and it narrows more.\"" },
       { "emote", "watches the circle with half-closed eyes as %t is drawn through. \"The ancestors showed me this in the flames. You arrive slightly out of breath.\"" },
-      { "say", "Distance is a debt the shadows collect. Let the stones settle it for the clan.", "TALK" },
+      { "say", "Distance is a debt the shadows collect. Let the stones settle it for the clan." },
     },
     cunning = {
-      { "emote", "lights a green ritual stone and gestures toward %t with a smirk. \"Summoning. Click, click, and do hurry. The Cleft of Shadow would charge more.\"", "TALK" },
+      { "emote", "lights a green ritual stone and gestures toward %t with a smirk. \"Summoning. Click, click, and do hurry. The Cleft of Shadow would charge more.\"" },
       { "emote", "stands beside the swirling green rune and holds out a hand for two helpers. \"Two clicks, a pull through the void, and no orc asks where the shadows came from.\"" },
       { "say", "Pull, pull, pull! A ritual for the Horde, mind. Orgrimmar watches me closely." },
     },
@@ -3022,7 +3022,7 @@ RL.RACE_LINES.WARLOCK.healthstone = {
       { "say", "Take one, {pal}! Hide it from the loa, they love green things!", "LAUGH" },
     },
     mystic = {
-      { "emote", "cups a stone in both palms and whispers until it glows the green of a deep swamp. \"A little of the dead's patience is kept inside, and the loa watch it. Use it carefully.\"", "TALK" },
+      { "emote", "cups a stone in both palms and whispers until it glows the green of a deep swamp. \"A little of the dead's patience is kept inside, and the loa watch it. Use it carefully.\"" },
       { "emote", "holds the stone to the light and watches the shadow inside it swirl. \"It remembers being alive. Trolls regenerate, stones remember. Perhaps it will remember for you.\"" },
       { "say", "The loa say life is a river, {pal}. I only fill a cup from it." },
     },
@@ -3097,7 +3097,7 @@ RL.RACE_LINES.WARLOCK.healthstone = {
     },
     mystic = {
       { "emote", "breathes into a green stone as it forms, and it glows with a stolen pulse. \"A little unlife borrowed from the dark. It remembers a heartbeat. I do not.\"" },
-      { "say", "The stone holds what the grave could not keep. Use it before the shadows ask for it back.", "TALK" },
+      { "say", "The stone holds what the grave could not keep. Use it before the shadows ask for it back." },
       { "emote", "cups the green stone, and the light inside flickers like a lantern in a crypt." },
     },
     cunning = {
@@ -3135,7 +3135,7 @@ RL.RACE_LINES.WARLOCK.soulstone = {
       { "say", "Do not waste it! Dying twice in one day is bad manners! Even for a troll!", "LAUGH" },
     },
     mystic = {
-      { "emote", "holds the stone to the ear and listens to a faint, whispering soul within. \"It sings your name softly. The loa's shadow is willing to hold you.\"", "TALK" },
+      { "emote", "holds the stone to the ear and listens to a faint, whispering soul within. \"It sings your name softly. The loa's shadow is willing to hold you.\"" },
       { "emote", "draws a thin thread of shadow from %t into the stone. \"There. Even Bwonsamdi, keeper of the dead, will have to ask me first.\"" },
       { "say", "Death is a door, {pal}. I have only pinned it open, just a little." },
     },
@@ -3174,10 +3174,10 @@ RL.RACE_LINES.WARLOCK.soulstone = {
     mystic = {
       { "emote", "breathes a name into the stone and the glow answers softly. \"The ancestors say: not yet. I only write it down.\"" },
       { "emote", "whispers to %t as a violet light curls through the stone. \"Your thread is tied to this. When it frays, the stone pulls it back before the ancestors can.\"" },
-      { "say", "The old shamans of Draenor called such things the second breath. The warlocks call them a bargain.", "TALK" },
+      { "say", "The old shamans of Draenor called such things the second breath. The warlocks call them a bargain." },
     },
     cunning = {
-      { "emote", "presses a gleaming stone to the brow of %t and murmurs a binding. \"Your soul has a spare seat now. The Shadow Council would charge a fortune.\"", "TALK" },
+      { "emote", "presses a gleaming stone to the brow of %t and murmurs a binding. \"Your soul has a spare seat now. The Shadow Council would charge a fortune.\"" },
       { "emote", "holds the glowing stone to the light and smirks. \"A second life, stitched in the shadows. Nobody in the clans has to know.\"" },
       { "say", "Think of it as insurance. The best kind pays out after you die, and the Horde pays well." },
     },
@@ -3240,7 +3240,7 @@ RL.RACE_LINES.WARLOCK.demons = {
     honorable = {
       { "emote", "draws a binding rune and stands tall before the flare of fel light. \"A demon is a tool. A Darkspear wields it with care, and answers to the loa for what it does.\"", "NOD" },
       { "emote", "stares down the summoned creature without a flinch. \"The Darkspear bow to no demon. Remember that, and serve.\"" },
-      { "say", "The loa may not approve of this art. I will bear their judgment when it comes.", "TALK" },
+      { "say", "The loa may not approve of this art. I will bear their judgment when it comes." },
     },
     boisterous = {
       { "emote", "stomps the ground and a demon bursts out of a ring of fire, snarling. \"COME, servant! A troll has a mighty task for you!\"", "ROAR" },
@@ -3248,7 +3248,7 @@ RL.RACE_LINES.WARLOCK.demons = {
       { "say", "Demons! They are just loa with worse manners, {pal}! And I have fixed their manners!", "LAUGH" },
     },
     mystic = {
-      { "emote", "mutters in the old troll tongue, and the shadows lengthen into shapes. \"The loa wear many faces. This one wears a worse face, but it listens.\"", "TALK" },
+      { "emote", "mutters in the old troll tongue, and the shadows lengthen into shapes. \"The loa wear many faces. This one wears a worse face, but it listens.\"" },
       { "emote", "lets a pinch of ash fall into the green fire and watches the smoke twist. \"Hush. The ones who answer are not the ones who agree, {pal}.\"" },
       { "say", "A demon is a bargain with a hungry thing. I only hope Bwonsamdi is not taking notes." },
     },
@@ -3287,7 +3287,7 @@ RL.RACE_LINES.WARLOCK.demons = {
     mystic = {
       { "emote", "listens to the demon's whispers and shakes the head softly. \"It tells me what I want to hear. That is how an orc knows to ignore it.\"" },
       { "emote", "draws a ring of ash around the summoned thing and smiles at the dark. \"The Shadow Council once opened such doors for the Horde. I only borrow the key.\"" },
-      { "say", "Every demon has a name. Knowing it is a chain, and I forged mine in the shadow of Mannoroth.", "TALK" },
+      { "say", "Every demon has a name. Knowing it is a chain, and I forged mine in the shadow of Mannoroth." },
     },
     cunning = {
       { "emote", "runs a thumb over a chain of binding runes with a thin smile. \"Demons are contracts with teeth. An orc warlock reads the fine print.\"" },
@@ -3323,7 +3323,7 @@ RL.RACE_LINES.WARLOCK.demons = {
     },
     mystic = {
       { "emote", "whispers a name that is not in any language the living know. \"The pact speaks in the dark. I only listen and nod.\"" },
-      { "say", "Demons are only another kind of dead, in a different dark. We understand each other.", "TALK" },
+      { "say", "Demons are only another kind of dead, in a different dark. We understand each other." },
       { "emote", "gazes at the bound shape, and the sunken eyes glow the same green as its own." },
     },
     cunning = {
@@ -3361,7 +3361,7 @@ RL.RACE_LINES.WARLOCK.imp = {
       { "say", "Bwonsamdi himself would have turned this one away! I could not! Look at its little face!", "CHUCKLE" },
     },
     mystic = {
-      { "emote", "whispers to a flickering imp and tilts an ear toward its cackle. \"Mischief in a tiny skin. The loa find these tricksters hard to forgive.\"", "TALK" },
+      { "emote", "whispers to a flickering imp and tilts an ear toward its cackle. \"Mischief in a tiny skin. The loa find these tricksters hard to forgive.\"" },
       { "emote", "holds a bone out, and the imp sniffs it nervously. \"It is afraid of the bones, {pal}. As it should be.\"" },
       { "say", "A small fire that thinks it is a loa. We all start somewhere, little one." },
     },
@@ -3400,7 +3400,7 @@ RL.RACE_LINES.WARLOCK.imp = {
     mystic = {
       { "emote", "tilts the head as the imp mutters in a scratchy tongue. \"It says the ancestors fear a fire that talks back. I told it the ancestors are not afraid of much.\"" },
       { "emote", "lets the imp perch on a shoulder and gazes through it at the ancestors beyond. \"Tiny things carry great flames. The old shamans knew that of sparks.\"" },
-      { "say", "An imp laughs at the dark so the dark will not notice that it is afraid. An orc knows that trick.", "TALK" },
+      { "say", "An imp laughs at the dark so the dark will not notice that it is afraid. An orc knows that trick." },
     },
     cunning = {
       { "emote", "flicks a coin toward a snickering imp that catches it in a fiery claw. \"It tosses firebolts and gossip alike. Both have value in Orgrimmar.\"" },
@@ -3436,7 +3436,7 @@ RL.RACE_LINES.WARLOCK.imp = {
     },
     mystic = {
       { "emote", "listens to the imp's chatter, nodding gravely. \"It says it knows what you did last night. It is lying. The dead never sleep, so I know.\"" },
-      { "say", "Small things carry large fires, and long shadows. The Forsaken remember that.", "TALK" },
+      { "say", "Small things carry large fires, and long shadows. The Forsaken remember that." },
       { "emote", "watches the imp's tail curl, and eyes the flame in its hands, warm against the cold bones." },
     },
     cunning = {
@@ -3474,7 +3474,7 @@ RL.RACE_LINES.WARLOCK.voidwalker = {
       { "say", "He does not talk, he does not eat, and he hits like a kodo! The best friend a troll could want!", "CHEER" },
     },
     mystic = {
-      { "emote", "rattles a bone before the silent shade, and the void stirs. \"It looks like Bwonsamdi's shadow in the night. I try not to think too hard about that.\"", "TALK" },
+      { "emote", "rattles a bone before the silent shade, and the void stirs. \"It looks like Bwonsamdi's shadow in the night. I try not to think too hard about that.\"" },
       { "emote", "circles the creature once, murmuring to the loa about it. \"It remembers every wrong, {pal}. It guards because it has nothing left but that.\"" },
       { "say", "The void is the hush between two drumbeats. It has chosen to stand beside me." },
     },
@@ -3513,7 +3513,7 @@ RL.RACE_LINES.WARLOCK.voidwalker = {
     mystic = {
       { "emote", "gazes into the voidwalker's hollow face. \"It carries the dark of a world that is gone. Draenor is gone too, in its way.\"" },
       { "emote", "rests a palm on the cold chains and listens. \"It is not angry. It is only very old, and very tired, like the ancestors.\"" },
-      { "say", "The void is not an enemy. It is the silence before the first war drum.", "TALK" },
+      { "say", "The void is not an enemy. It is the silence before the first war drum." },
     },
     cunning = {
       { "emote", "pats the chain of the great shadow beast with a thin smile. \"It never asks for pay, never argues, never leaves. Not like a peon.\"" },
@@ -3549,7 +3549,7 @@ RL.RACE_LINES.WARLOCK.voidwalker = {
     },
     mystic = {
       { "emote", "stands before the void shape in silence, as though two of the dead were meeting. \"You and I have both been bound. We understand the weight.\"" },
-      { "say", "The void has no voice, only a hunger and a loyalty. The Forsaken know both.", "TALK" },
+      { "say", "The void has no voice, only a hunger and a loyalty. The Forsaken know both." },
       { "emote", "places a pale, dead palm on the voidwalker's chains, and the metal sings faintly." },
     },
     cunning = {
@@ -3587,7 +3587,7 @@ RL.RACE_LINES.WARLOCK.succubus = {
       { "say", "The loa say she is trouble. The loa have not seen me with a whip!", "CHEER" },
     },
     mystic = {
-      { "emote", "regards a purring, sneering demon and murmurs a ward under the breath. \"Sweet words, sharp teeth. The loa warned me of this kind.\"", "TALK" },
+      { "emote", "regards a purring, sneering demon and murmurs a ward under the breath. \"Sweet words, sharp teeth. The loa warned me of this kind.\"" },
       { "emote", "spins a charm of knucklebones around one finger, unbothered. \"It sees what you want, {pal}. That is what makes a succubus dangerous.\"" },
       { "say", "Pleasure is only another kind of bargain. Bwonsamdi taught me that long ago." },
     },
@@ -3626,7 +3626,7 @@ RL.RACE_LINES.WARLOCK.succubus = {
     mystic = {
       { "emote", "meets the succubus's gaze without flinching, tusks gleaming. \"Desire is a fire that eats the one who feeds it. I feed it only when the battle needs it.\"" },
       { "emote", "smiles at the cat-eyed demon as at an old riddle. \"The ancestors are honest. The dark is not. Neither of us believes the other, and that is why we work together.\"" },
-      { "say", "Pretty things whisper in the dark so that no one will see the knife. The ancestors saw it first.", "TALK" },
+      { "say", "Pretty things whisper in the dark so that no one will see the knife. The ancestors saw it first." },
     },
     cunning = {
       { "emote", "tips the head as the succubus coils a whip with a sly smirk. \"She flatters, she lashes, she charms. Perfect for a Cleft of Shadow negotiation.\"" },
@@ -3662,7 +3662,7 @@ RL.RACE_LINES.WARLOCK.succubus = {
     },
     mystic = {
       { "emote", "meets the succubus's gaze and does not blink, having nothing to blink with. \"You whisper to the living. The dead only whisper back.\"" },
-      { "say", "Beauty and cruelty in one form. The shadows favor such things. So do the Forsaken, a little.", "TALK" },
+      { "say", "Beauty and cruelty in one form. The shadows favor such things. So do the Forsaken, a little." },
       { "emote", "walks a slow circle around the demon, as if studying a very old portrait in a Lordaeron manor." },
     },
     cunning = {
@@ -3700,7 +3700,7 @@ RL.RACE_LINES.WARLOCK.felhunter = {
       { "say", "He hunts spells like a raptor hunts the rest of the jungle! I love this beast!", "LAUGH" },
     },
     mystic = {
-      { "emote", "holds a feather to the felhunter's nose and lets it sniff the air for magic. \"It smells spells like Gonk smells blood on the wind. It never loses a trail.\"", "TALK" },
+      { "emote", "holds a feather to the felhunter's nose and lets it sniff the air for magic. \"It smells spells like Gonk smells blood on the wind. It never loses a trail.\"" },
       { "emote", "murmurs an old hunt chant while the hound slinks through the dust. \"Gonk's children and this one share a hunger, {pal}. Not the same kind.\"" },
       { "say", "The thing eats magic. Do not worry. Bwonsamdi eats souls, and it has not yet taken his job." },
     },
@@ -3739,7 +3739,7 @@ RL.RACE_LINES.WARLOCK.felhunter = {
     mystic = {
       { "emote", "listens with closed eyes as the felhunter sniffs the air. \"It tastes magic as a wolf tastes blood. Even the wind over Durotar goes quiet around it.\"" },
       { "emote", "traces a line in the red dust and the felhunter lowers its head to follow. \"The spells you smell are only the shadows of ideas. Eat the shadows, leave the ideas.\"" },
-      { "say", "The wolf of the spirit-world and the hound of the fel are cousins who have never spoken.", "TALK" },
+      { "say", "The wolf of the spirit-world and the hound of the fel are cousins who have never spoken." },
     },
     cunning = {
       { "emote", "holds a spell scroll out as the felhunter sniffs and slavers. \"It eats magic like an orc eats boar. Alliance casters, beware.\"" },
@@ -3775,7 +3775,7 @@ RL.RACE_LINES.WARLOCK.felhunter = {
     },
     mystic = {
       { "emote", "watches the felhunter sniff the air, and the pale eyes narrow as it names each hidden spell. \"It can taste the weave. I wonder what it tastes of me. Rot, I expect.\"" },
-      { "say", "Every spell has a scent. Every secret has a trail. The hound follows both, as the dead follow the Dark Lady.", "TALK" },
+      { "say", "Every spell has a scent. Every secret has a trail. The hound follows both, as the dead follow the Dark Lady." },
       { "emote", "draws a small sign in the air, and the felhunter lies down at once, whining at the cold of the grave." },
     },
     cunning = {
@@ -3813,7 +3813,7 @@ RL.RACE_LINES.WARLOCK.sacrifice = {
       { "say", "I used it up! Mighty! Slightly sad! I will get another one tomorrow, {pal}!", "FLEX" },
     },
     mystic = {
-      { "emote", "whispers a farewell as the demon unravels into smoke and sinks into the skin. \"A life for a power. Bwonsamdi taught me never to take that bargain lightly.\"", "TALK" },
+      { "emote", "whispers a farewell as the demon unravels into smoke and sinks into the skin. \"A life for a power. Bwonsamdi taught me never to take that bargain lightly.\"" },
       { "emote", "watches the shadow settle in, the eyes briefly flickering green. \"The shadow knew it was coming, {pal}. It went willing.\"" },
       { "say", "What a troll eats becomes part of the dream, say the loa. The dream grows darker, but also stronger." },
     },
@@ -3852,7 +3852,7 @@ RL.RACE_LINES.WARLOCK.sacrifice = {
     mystic = {
       { "emote", "closes the eyes as the demon unravels into the hands. \"What was bound is now woven. The ancestors will not meet its eyes.\"" },
       { "emote", "exhales and shadows cling to the shoulders like a cloak. \"A servant given up is a debt incurred. The dark always remembers the price, and so do the orcs.\"" },
-      { "say", "Every bargain has two ends. The Shadow Council held one. Now I hold the other.", "TALK" },
+      { "say", "Every bargain has two ends. The Shadow Council held one. Now I hold the other." },
     },
     cunning = {
       { "emote", "draws a dagger across the palm and offers the demon's chain to the flame. \"A servant given, a power gained. A fair trade, orc style.\"" },
@@ -3888,7 +3888,7 @@ RL.RACE_LINES.WARLOCK.sacrifice = {
     },
     mystic = {
       { "emote", "whispers a farewell as the demon dissolves, the green light flowing into the chest. \"The pact takes what it is owed. The dead understand that better than anyone.\"" },
-      { "say", "A soul for a gift. The grave keeps strict accounts, and I keep strict silence.", "TALK" },
+      { "say", "A soul for a gift. The grave keeps strict accounts, and I keep strict silence." },
       { "emote", "breathes in the last wisp of the demon's fire, eyes glowing a deeper green." },
     },
     cunning = {
@@ -3929,7 +3929,7 @@ RL.RACE_LINES.PRIEST.fortitude = {
       { "say", "Fortitude! Take it, wear it, show it off! Everyone ought to be this tough, like a Darkspear!", "CHEER" },
     },
     mystic = {
-      { "emote", "breathes a warm mist over the shoulders and murmurs to the loa of health. \"Strong bones, strong blood. The old trolls knew the words.\"", "TALK" },
+      { "emote", "breathes a warm mist over the shoulders and murmurs to the loa of health. \"Strong bones, strong blood. The old trolls knew the words.\"" },
       { "emote", "traces a spiral on the forehead of %t with a feathered finger. \"Do you feel the heartbeat of the jungle in you now? It will stay a while.\"" },
       { "say", "The body is a drum, {pal}. I have only tightened the skin." },
     },
@@ -3967,7 +3967,7 @@ RL.RACE_LINES.PRIEST.fortitude = {
     },
     mystic = {
       { "emote", "breathes a soft shadow over %t, thick as grave-mist. \"The body is only a loan. This will make the debt easier to carry.\"" },
-      { "say", "Strength from stillness. The dead have no heart to tire, so I lend you the idea.", "TALK" },
+      { "say", "Strength from stillness. The dead have no heart to tire, so I lend you the idea." },
       { "emote", "whispers over the group, and a low hum settles into the bones." },
     },
     cunning = {
@@ -4005,7 +4005,7 @@ RL.RACE_LINES.PRIEST.shield = {
       { "say", "Even Hakkar's fangs could not get through that one, {pal}!", "ROAR" },
     },
     mystic = {
-      { "emote", "draws a circle of light and drops it, whispering, over a friend's head. \"A little light, a little loa, and a very old trick.\"", "TALK" },
+      { "emote", "draws a circle of light and drops it, whispering, over a friend's head. \"A little light, a little loa, and a very old trick.\"" },
       { "emote", "shakes a rattle once over %t, and the ward sinks into the skin. \"Nothing sharp, not even a Gurubashi spear, will find you until the rattle stops.\"" },
       { "say", "A veil between you and the world, {pal}. Do not fear what cannot touch you." },
     },
@@ -4026,7 +4026,7 @@ RL.RACE_LINES.PRIEST.shield = {
     },
     spiritual = {
       { "emote", "throws up a shield and calls to the loa in one breath. \"Guard this one!\"" },
-      { "say", "The loa shield the faithful, {pal}! I just make the shield glow!", "TALKEX" },
+      { "say", "The loa shield the faithful, {pal}! I just make the shield glow!" },
       { "emote", "throws a shimmering ward over %t and slaps the juju at the belt. \"The loa have you now, {pal}!\"" },
     },
   },
@@ -4043,7 +4043,7 @@ RL.RACE_LINES.PRIEST.shield = {
     },
     mystic = {
       { "emote", "whispers over %t, and the light wraps close like a shroud, soft and cold. \"The veil will lie between you and the blow. It is a thin thing, but strong.\"" },
-      { "say", "A little light, a little shadow, a barrier between you and the grave.", "TALK" },
+      { "say", "A little light, a little shadow, a barrier between you and the grave." },
       { "emote", "closes the eyes, and a pale glow gathers over the target, humming a lullaby from a Lordaeron nursery." },
     },
     cunning = {
@@ -4063,7 +4063,7 @@ RL.RACE_LINES.PRIEST.shield = {
     },
     spiritual = {
       { "emote", "throws up a dark-edged shield with a dry prayer. \"The Shadow guards its own!\"" },
-      { "say", "The Light would not shield the dead, {pal}. The Shadow shields anyone I ask it to!", "TALKEX" },
+      { "say", "The Light would not shield the dead, {pal}. The Shadow shields anyone I ask it to!" },
       { "emote", "flings a shimmering ward over %t. \"The Shadow has you, {pal}! Fight on!\"" },
     },
   },
@@ -4081,13 +4081,13 @@ RL.RACE_LINES.PRIEST.resurrect = {
       { "say", "Hey, Bwonsamdi! Return this one! They owe me a drink!", "LAUGH" },
     },
     mystic = {
-      { "emote", "burns a pinch of herbs by the body and murmurs a call that carries beyond the hills. \"The spirit is only a step away. I can hear its footsteps coming home.\"", "TALK" },
+      { "emote", "burns a pinch of herbs by the body and murmurs a call that carries beyond the hills. \"The spirit is only a step away. I can hear its footsteps coming home.\"" },
       { "emote", "whispers into the ear of %t, a faint green light flickering in the mouth. \"Bwonsamdi opens the door, {pal}. Walk back through it, slowly.\"" },
       { "say", "Death is a long rest, {pal}, and a short debt. Here is your payment." },
     },
     cunning = {
       { "emote", "kneels beside the fallen and draws a rune in the dirt. \"Bwonsamdi, I am taking this one back. Put it on my account.\"" },
-      { "say", "Get up. You owe me now, and the loa keep a better ledger than I do.", "TALK" },
+      { "say", "Get up. You owe me now, and the loa keep a better ledger than I do." },
       { "emote", "presses a bone charm into the hand of %t and murmurs a bargain. \"Rise, {pal}. I settled terms with Bwonsamdi.\"" },
     },
     grim = {
@@ -4119,7 +4119,7 @@ RL.RACE_LINES.PRIEST.resurrect = {
     },
     mystic = {
       { "emote", "leans over %t, breathing a cold word into the ear of the fallen. \"The veil is thin, and I know where it tears. Come back through.\"" },
-      { "say", "The soul has not gone far. It is only waiting by the grave door. I knock for you.", "TALK" },
+      { "say", "The soul has not gone far. It is only waiting by the grave door. I knock for you." },
       { "emote", "traces a sigil upon the chest, and the light flows into the stillness of a dead heart." },
     },
     cunning = {
@@ -4157,7 +4157,7 @@ RL.RACE_LINES.PRIEST.prayers = {
       { "say", "Pick a prayer, {pal}! Any prayer! They are all LOUD and they are all FREE!", "LAUGH" },
     },
     mystic = {
-      { "emote", "weaves three fingers through the smoke and lets the blessings drift outward. \"Each prayer is a thread. The loa are patient weavers.\"", "TALK" },
+      { "emote", "weaves three fingers through the smoke and lets the blessings drift outward. \"Each prayer is a thread. The loa are patient weavers.\"" },
       { "emote", "sits cross-legged and hums, the feather in the hair stirring with no wind. \"The unseen listen when the voice is low, {pal}. Listen with them.\"" },
       { "say", "Light and shadow are twin drumbeats. I only keep the rhythm." },
     },
@@ -4195,7 +4195,7 @@ RL.RACE_LINES.PRIEST.prayers = {
     },
     mystic = {
       { "emote", "breathes a murmur of old words, half Light, half shadow, over the group. \"Between the two lies a gray place. The Forsaken live there.\"" },
-      { "say", "Every prayer is a whisper to a listener who may or may not answer. The dead speak to both.", "TALK" },
+      { "say", "Every prayer is a whisper to a listener who may or may not answer. The dead speak to both." },
       { "emote", "draws three signs in the air, one for each kind of dark, from the grave to the Plaguelands." },
     },
     cunning = {
@@ -4233,13 +4233,13 @@ RL.RACE_LINES.PRIEST.spirit = {
       { "say", "Your mana will fly back, {pal}! Faster than a raptor chasing a fish!", "FLEX" },
     },
     mystic = {
-      { "emote", "breathes a soft golden mist over the head and murmurs under the breath. \"The old trolls spoke of a spark under the ribs. I have only fanned it.\"", "TALK" },
+      { "emote", "breathes a soft golden mist over the head and murmurs under the breath. \"The old trolls spoke of a spark under the ribs. I have only fanned it.\"" },
       { "emote", "traces the brow of %t with a thumb, humming a long, soft note. \"There. Did you hear it? The spirit hums along.\"" },
       { "say", "A little light, a little rest. The jungle teaches that growth needs both." },
     },
     cunning = {
       { "emote", "lifts a hand and a clear glow spreads over an ally's brow. \"A lifted spirit recovers sooner. A clever troll never bleeds for free.\"" },
-      { "say", "Mana returns faster, wounds close sooner. Do not forget which troll made that so.", "TALK" },
+      { "say", "Mana returns faster, wounds close sooner. Do not forget which troll made that so." },
       { "emote", "touches a tusk, then the forehead of %t, and the glow settles. \"Feel that, {pal}? The loa call it clarity. I call it good value.\"" },
     },
     grim = {
@@ -4271,7 +4271,7 @@ RL.RACE_LINES.PRIEST.spirit = {
     },
     mystic = {
       { "emote", "blows a faint breath across %t, and the spirit brightens like a lamp in a window. \"Breath is a borrowed thing. I give you mine. I do not need it.\"" },
-      { "say", "The spirit is a flame that does not need a wick. The dead know.", "TALK" },
+      { "say", "The spirit is a flame that does not need a wick. The dead know." },
       { "emote", "murmurs into the dark of the crypt, and a dim, warm wave of calm passes through everyone." },
     },
     cunning = {
@@ -4309,7 +4309,7 @@ RL.RACE_LINES.PRIEST.shadowprot = {
       { "say", "Let the warlocks cackle! A troll priest has shadow of its own!", "LAUGH" },
     },
     mystic = {
-      { "emote", "paints a dark spiral on the forehead and breathes smoke across it. \"Shadow, meet loa's shadow. You may greet one another, but you may not harm.\"", "TALK" },
+      { "emote", "paints a dark spiral on the forehead and breathes smoke across it. \"Shadow, meet loa's shadow. You may greet one another, but you may not harm.\"" },
       { "emote", "murmurs to Shadra and Bwonsamdi alike and sets a veil on %t. \"The dark will not touch you now. It would be rude.\"" },
       { "say", "I have walked in shadow all my life, {pal}. It is a friend of mine." },
     },
@@ -4347,7 +4347,7 @@ RL.RACE_LINES.PRIEST.shadowprot = {
     },
     mystic = {
       { "emote", "draws a hood of living shadow over %t. \"The dark will not harm its own. For a time, you are the dark's own.\"" },
-      { "say", "Shadows know their kin by scent. I have changed yours to the scent of the grave.", "TALK" },
+      { "say", "Shadows know their kin by scent. I have changed yours to the scent of the grave." },
       { "emote", "whispers to the shadows of the Undercity, and a thin gray veil falls over the group." },
     },
     cunning = {
@@ -4385,7 +4385,7 @@ RL.RACE_LINES.PRIEST.fearward = {
       { "say", "Let the boss scream! You are WARDED, {pal}! You do not scare!", "CHEER" },
     },
     mystic = {
-      { "emote", "knots a thin cord around the wrist and murmurs a fear-binding charm. \"The cord remembers every terror you have felt, and Shadra eats the next one.\"", "TALK" },
+      { "emote", "knots a thin cord around the wrist and murmurs a fear-binding charm. \"The cord remembers every terror you have felt, and Shadra eats the next one.\"" },
       { "emote", "blows a soft breath across the face of %t. \"There. Not even Hakkar's shadow will shake you this time.\"" },
       { "say", "Fear is only a loa with no manners. I have introduced you properly." },
     },
@@ -4423,7 +4423,7 @@ RL.RACE_LINES.PRIEST.fearward = {
     },
     mystic = {
       { "emote", "breathes calm over %t, like frost over a pond. \"Fear is only the mind remembering death. I will help you forget.\"" },
-      { "say", "The dark is not frightening if you have already walked through the grave.", "TALK" },
+      { "say", "The dark is not frightening if you have already walked through the grave." },
       { "emote", "draws a circle of silence around the group, and the whispers of the dead stop." },
     },
     cunning = {
@@ -4466,10 +4466,10 @@ RL.RACE_LINES.DRUID.mark = {
     mystic = {
       { "emote", "breathes a whisper over an open palm, and green motes drift on the wind. \"The grass bends to protect you now. Hear it?\"" },
       { "emote", "paints a slow spiral of green light upon the brow of %t. \"Remember the Emerald Dream of the Cenarion Circle. It will remember you.\"" },
-      { "say", "The wild knows its own. I only remind the Earth Mother of your name.", "TALK" },
+      { "say", "The wild knows its own. I only remind the Earth Mother of your name." },
     },
     cunning = {
-      { "emote", "draws a green paw print in the air and lets it settle over the group like a favour with strings. \"Mark of the Wild, {pal}. The Earth Mother gives freely. The Cenarion Circle, however, keeps records.\"", "TALK" },
+      { "emote", "draws a green paw print in the air and lets it settle over the group like a favour with strings. \"Mark of the Wild, {pal}. The Earth Mother gives freely. The Cenarion Circle, however, keeps records.\"" },
       { "emote", "presses a green paw print of light onto %t and taps a horn." },
       { "say", "A thicker hide, a sharper mind, and not one coin charged. Remember that when the Runetotem come asking for a favour.", "NOD" },
     },
@@ -4502,7 +4502,7 @@ RL.RACE_LINES.DRUID.mark = {
     },
     mystic = {
       { "emote", "draws a leaf through the air and the green light follows, settling softly on %t. \"The wild knew you before the mark did. I only reminded it.\"" },
-      { "say", "Roots reach down, wind reaches up, and you stand between them, {pal}. The mark remembers that.", "TALK" },
+      { "say", "Roots reach down, wind reaches up, and you stand between them, {pal}. The mark remembers that." },
     },
     cunning = {
       { "emote", "presses a finger to the brow of %t, and a green light settles there like a feather. \"Mark of the Wild. Consider it a small loan against future favours.\"" },
@@ -4542,10 +4542,10 @@ RL.RACE_LINES.DRUID.innervate = {
     mystic = {
       { "emote", "closes the eyes, and soft light flows through the hands like water through a root. \"The spring of Moonglade flows through me, and now through you.\"" },
       { "emote", "whispers over %t, and moonlight gathers like a halo. \"Take what the dream gives, as the Earth Mother gives. Do not ask where it ends.\"" },
-      { "say", "Mu'sha pours her light into an empty vessel. Drink, and be whole.", "TALK" },
+      { "say", "Mu'sha pours her light into an empty vessel. Drink, and be whole." },
     },
     cunning = {
-      { "emote", "sends a rush of green and silver energy toward the caster, eyes glinting. \"Innervate. I do not give this away twice a day, {pal}. Spend it wisely, and remember who gave it.\"", "TALK" },
+      { "emote", "sends a rush of green and silver energy toward the caster, eyes glinting. \"Innervate. I do not give this away twice a day, {pal}. Spend it wisely, and remember who gave it.\"" },
       { "emote", "breathes a spiral of moonlit green into %t and winks. \"Drink deep. The Earth Mother gives freely, but the bill arrives in the Dream.\"" },
       { "say", "Out of mana, are we? The Earth Mother is generous, and I am a little less so. Spend it well.", "CHUCKLE" },
     },
@@ -4578,7 +4578,7 @@ RL.RACE_LINES.DRUID.innervate = {
     },
     mystic = {
       { "emote", "rests a palm on the breast of %t and breathes out, and a still green wind passes between them. \"Emptiness is only room for the wind, nothing more.\"" },
-      { "say", "The wind spirits gave freely once, {pal}. I am only passing it on.", "TALK" },
+      { "say", "The wind spirits gave freely once, {pal}. I am only passing it on." },
       { "emote", "closes both eyes, and a faint chime of silver wind rings round the head. \"Take it. A little breath is all a spirit needs.\"" },
     },
     cunning = {
@@ -4622,7 +4622,7 @@ RL.RACE_LINES.DRUID.rebirth = {
     },
     cunning = {
       { "emote", "kneels beside %t and presses a living seedling into the dirt over the heart. \"Rise. Death is only a bargain, and the Earth Mother has just changed the terms.\"" },
-      { "emote", "calls up a spiral of green life from the soil beneath the fallen. \"Up you get. I would hate for anyone to say I let a good ally go to waste, {pal}.\"", "TALK" },
+      { "emote", "calls up a spiral of green life from the soil beneath the fallen. \"Up you get. I would hate for anyone to say I let a good ally go to waste, {pal}.\"" },
       { "say", "The cycle turns, and I have a thumb on the scale. Rebirth. Get up before the Earth Mother changes her mind.", "CHUCKLE" },
     },
     grim = {
@@ -4644,7 +4644,7 @@ RL.RACE_LINES.DRUID.rebirth = {
   Skyborne = {
     honorable = {
       { "emote", "kneels beside %t and lays both hands upon the chest, green light pulsing like a heartbeat. \"Not yet, {pal}. The wild is not finished with you, and neither am I.\"" },
-      { "say", "By the old cycle of seed and spring, rise. The Skyborne do not leave their own behind.", "TALK" },
+      { "say", "By the old cycle of seed and spring, rise. The Skyborne do not leave their own behind." },
       { "emote", "presses one hand to the sky and one to the earth, and a bright green vine winds round the fallen. \"Return, and be whole.\"" },
     },
     boisterous = {
@@ -4654,13 +4654,13 @@ RL.RACE_LINES.DRUID.rebirth = {
     },
     mystic = {
       { "emote", "traces a spiral over the still form of %t, and a seed of green light sinks into them. \"Every ending is a seed. Remember the sky, and grow.\"" },
-      { "say", "The wind spirits are gone, but the wild still answers. Rise, {pal}. It is not yet time.", "TALK" },
+      { "say", "The wind spirits are gone, but the wild still answers. Rise, {pal}. It is not yet time." },
       { "emote", "breathes a long, slow breath over the fallen, and a green mist lifts like cloud. \"The leaf falls, the feather falls, and both return. So it has always been.\"" },
     },
     cunning = {
       { "emote", "kneels beside %t and draws a green feather over the still form. \"Not yet, not yet. The cycle owes us one more round.\"" },
       { "emote", "murmurs to the wind as green light lifts out of the dust. \"Up. We have an account to settle, and you cannot settle it from there.\"" },
-      { "say", "Rebirth. I know a secret about the wind: nothing is ever lost, only hidden.", "TALK" },
+      { "say", "Rebirth. I know a secret about the wind: nothing is ever lost, only hidden." },
     },
     grim = {
       { "emote", "kneels by %t, one hand on the silent chest, green light gathering. \"Rise. The wind spirits are gone. Do not be next.\"" },
@@ -4693,11 +4693,11 @@ RL.RACE_LINES.DRUID.forms = {
     },
     mystic = {
       { "emote", "closes the eyes, and the form ripples like the surface of a pond. \"Skin is only a story the Earth Mother tells. I choose another chapter.\"" },
-      { "emote", "presses both palms to the heart as the outline drifts from tauren to beast. \"The Dream has many shapes. I borrow one today.\"", "TALK" },
+      { "emote", "presses both palms to the heart as the outline drifts from tauren to beast. \"The Dream has many shapes. I borrow one today.\"" },
       { "say", "Who is the beast, and who is the dreamer? Even a Runetotem forgets by the end of the night." },
     },
     cunning = {
-      { "emote", "rolls the shoulders and the body loosens like a dream being rewritten. \"A druid is whatever the moment needs, {pal}. Usually something nobody expects.\"", "TALK" },
+      { "emote", "rolls the shoulders and the body loosens like a dream being rewritten. \"A druid is whatever the moment needs, {pal}. Usually something nobody expects.\"" },
       { "emote", "lets a hide ripple across the arms, horns shrinking and swelling, then flicks it away with a sly smile." },
       { "say", "The Dream has more shapes than the Cenarion Circle has names for. I take the one nobody looks at twice.", "NOD" },
     },
@@ -4730,7 +4730,7 @@ RL.RACE_LINES.DRUID.forms = {
     },
     mystic = {
       { "emote", "lowers into a crouch and the body softens, like a reflection shivering in water. \"Skin is only a coat, and a shape only a season of the wind. I borrow what the wild offers.\"" },
-      { "say", "Which of us is the elf, and which is the bird, {pal}? Even the Veiled One wore a mask, and a mask is a form too.", "TALK" },
+      { "say", "Which of us is the elf, and which is the bird, {pal}? Even the Veiled One wore a mask, and a mask is a form too." },
       { "emote", "lets a feather float up from the nape as the form shifts around it. \"Do not call me by the old shape. It is only resting.\"" },
     },
     cunning = {
@@ -4773,7 +4773,7 @@ RL.RACE_LINES.DRUID.bear = {
       { "say", "Under the fur is the same heart. Under the heart is the same Earth Mother." },
     },
     cunning = {
-      { "emote", "drops to all fours as thick brown fur rolls over the body, and a low rumble starts up. \"Do not mistake a quiet bear for a gentle one. Quiet is how it gets close, {pal}.\"", "TALK" },
+      { "emote", "drops to all fours as thick brown fur rolls over the body, and a low rumble starts up. \"Do not mistake a quiet bear for a gentle one. Quiet is how it gets close, {pal}.\"" },
       { "emote", "swings a huge paw, claws catching the light, and flashes a toothy smile between the horns. \"The bear is patient. It lets the foe walk right into its arms.\"" },
       { "say", "Everyone wants the bear for its hide. Few ask what a druid of the Runetotem is thinking. I prefer it that way.", "CHUCKLE" },
     },
@@ -4806,7 +4806,7 @@ RL.RACE_LINES.DRUID.bear = {
     },
     mystic = {
       { "emote", "bows low, and the shape deepens into a slow, heavy bear with quiet, ancient eyes. \"The bear sleeps through the winter and rises with the first warm wind. I wear that patience.\"" },
-      { "say", "Urs'endris sleeps deep in the roots of the world. I borrow the weight and tread softly, {pal}.", "TALK" },
+      { "say", "Urs'endris sleeps deep in the roots of the world. I borrow the weight and tread softly, {pal}." },
       { "emote", "settles onto all fours, and a low rumble hums through the stones like thunder in distant Skywall. \"Feel that? The mountain agrees.\"" },
     },
     cunning = {
@@ -4845,7 +4845,7 @@ RL.RACE_LINES.DRUID.cat = {
     },
     mystic = {
       { "emote", "melts into the shadows and re-forms as a lithe cat with eyes like twin moons. \"Mu'sha lends me silver eyes for the night hunt.\"" },
-      { "emote", "pads in a slow circle, tail drawing signs in the air. \"Silence is a form of speech. The cat is fluent, and the Earth Mother listens.\"", "TALK" },
+      { "emote", "pads in a slow circle, tail drawing signs in the air. \"Silence is a form of speech. The cat is fluent, and the Earth Mother listens.\"" },
       { "say", "I slip between the dreaming and the waking, quiet as a thought on the Spirit Rise, sharp as a claw." },
     },
     cunning = {
@@ -4882,7 +4882,7 @@ RL.RACE_LINES.DRUID.cat = {
     },
     mystic = {
       { "emote", "slips into a lean, shadowy cat and blinks slowly at the moon. \"Saeyleenan sleeps in the shadows, {pal}, and I borrow that quiet stride.\"" },
-      { "say", "Stalk the breeze, not the prey. Then the prey comes to you, {pal}.", "TALK" },
+      { "say", "Stalk the breeze, not the prey. Then the prey comes to you, {pal}." },
       { "emote", "fades into a pad of quiet footfalls, eyes glowing in the dim. \"The wind does not hear me. Neither should you.\"" },
     },
     cunning = {
@@ -4922,7 +4922,7 @@ RL.RACE_LINES.DRUID.travel = {
     mystic = {
       { "emote", "breathes out slowly, and a silver stag gathers where the body stood. \"The wind runs the plains, so I run with it.\"" },
       { "emote", "steps lightly across the grass, hooves leaving no mark. \"The land is a long song. I only listen swiftly.\"" },
-      { "say", "Where I run, the grass makes a path. Where I stop, the Earth Mother rests.", "TALK" },
+      { "say", "Where I run, the grass makes a path. Where I stop, the Earth Mother rests." },
     },
     cunning = {
       { "emote", "drops into a swift stag shape, hooves drumming a quick rhythm on the dirt. \"The quickest road is the one nobody watches, {pal}. Travel Form takes it.\"" },
@@ -4958,7 +4958,7 @@ RL.RACE_LINES.DRUID.travel = {
     },
     mystic = {
       { "emote", "slips into a light-footed form, and the feet seem to skim above the earth by a finger's width. \"The wind and I are on speaking terms again today.\"" },
-      { "say", "To move through the world swiftly is to leave it barely touched, {pal}. That is the art.", "TALK" },
+      { "say", "To move through the world swiftly is to leave it barely touched, {pal}. That is the art." },
       { "emote", "breathes, and a gentle gust lifts the plumes before the first step." },
     },
     cunning = {
@@ -4997,7 +4997,7 @@ RL.RACE_LINES.DRUID.aquatic = {
     },
     mystic = {
       { "emote", "steps into the water, and the shape slides like silk into something sleek and silent. \"The deep remembers every river of Mulgore that ever reached it.\"" },
-      { "emote", "floats a moment, eyes closed, as the tide shapes the thoughts. \"Above the surface is the story. Below it is the song the Earth Mother hums.\"", "TALK" },
+      { "emote", "floats a moment, eyes closed, as the tide shapes the thoughts. \"Above the surface is the story. Below it is the song the Earth Mother hums.\"" },
       { "say", "Water has no hooves, no horns, no name. Today I borrow its shape." },
     },
     cunning = {
@@ -5034,7 +5034,7 @@ RL.RACE_LINES.DRUID.aquatic = {
     },
     mystic = {
       { "emote", "slides below the surface and the shape sleeks like a shadow beneath glass. \"The sea is another Skywall, {pal}: a place of currents and old spirits.\"" },
-      { "say", "The water remembers the rain, the rain remembers the cloud, and the cloud remembers us.", "TALK" },
+      { "say", "The water remembers the rain, the rain remembers the cloud, and the cloud remembers us." },
       { "emote", "drifts through the deep, a few pale feathers floating on the surface above." },
     },
     cunning = {
@@ -5075,13 +5075,13 @@ RL.RACE_LINES.SHAMAN.totems = {
       { "say", "Bwonsamdi himself nodded at my totems! Well, he blinked. Close enough!", "CHEER" },
     },
     mystic = {
-      { "emote", "sinks a feathered totem into the earth and whispers to the ground beneath. \"The stone, the flame, the stream and the wind all know the old drumbeat.\"", "TALK" },
+      { "emote", "sinks a feathered totem into the earth and whispers to the ground beneath. \"The stone, the flame, the stream and the wind all know the old drumbeat.\"" },
       { "emote", "listens with an ear against the totem, then smiles. \"The loa are tapping on the other side, {pal}. They are asking after you.\"" },
       { "say", "Totems are only doors, left open a little. Something steps through." },
     },
     cunning = {
       { "emote", "plants a carved totem and taps it three times with a bone. \"The elements listen. The loa listen louder. I only ask which pays better.\"" },
-      { "say", "A totem is a promise stuck in the ground. Break it, and Bwonsamdi will know.", "TALK" },
+      { "say", "A totem is a promise stuck in the ground. Break it, and Bwonsamdi will know." },
       { "emote", "runs a thumb along the carving of a totem, murmuring. \"Elements and loa are the best allies. They never ask for a cut, except Bwonsamdi.\"" },
     },
     grim = {
@@ -5114,7 +5114,7 @@ RL.RACE_LINES.SHAMAN.totems = {
     mystic = {
       { "emote", "kneels beside the totem and places an ear to the carved wood. \"It hums a tune the shamans of Draenor taught the wind long ago.\"" },
       { "emote", "brushes the totem with red dust and murmurs. \"The elements waited many years for an orc to speak to them again.\"" },
-      { "say", "A totem is a quiet shout. Listen, and the ancestors tell you how loudly the world speaks.", "TALK" },
+      { "say", "A totem is a quiet shout. Listen, and the ancestors tell you how loudly the world speaks." },
     },
     cunning = {
       { "emote", "plants a carved totem with a tusky smile and taps its base like a lockbox. \"The elements keep their bargains. Unlike most clans.\"" },
@@ -5151,7 +5151,7 @@ RL.RACE_LINES.SHAMAN.totems = {
     mystic = {
       { "emote", "sets down the totem and closes both eyes, as though listening. \"The elements have been waiting since before the tribes. The totem is only a door.\"" },
       { "emote", "draws a circle in the dust around the totem with a hoof. \"Wind, stone, flame, water. They were here before the tribes and will remain.\"" },
-      { "say", "Carve the story, and the story will walk. The totem remembers what the tribe forgets.", "TALK" },
+      { "say", "Carve the story, and the story will walk. The totem remembers what the tribe forgets." },
     },
     cunning = {
       { "emote", "plants a carved totem and rubs a thumb along its notches as though reading a ledger. \"A totem is a bargain carved in stone, {pal}. The elements keep their end. I make sure of that.\"" },
@@ -5187,7 +5187,7 @@ RL.RACE_LINES.SHAMAN.totems = {
     },
     mystic = {
       { "emote", "sets a delicate brazier-totem in the dust and waits as a thin ribbon of smoke curls straight up, untouched by any breeze. \"Hush. It is speaking.\"" },
-      { "say", "Fire, stone, water and wind: four small voices in a very old song, {pal}. I only keep the beat.", "TALK" },
+      { "say", "Fire, stone, water and wind: four small voices in a very old song, {pal}. I only keep the beat." },
       { "emote", "rings a finger against the totem and a faint chime hums across the air." },
     },
     cunning = {
@@ -5225,13 +5225,13 @@ RL.RACE_LINES.SHAMAN.ancestral = {
       { "say", "Bwonsamdi can have you when I am DONE with you! Get up!", "LAUGH" },
     },
     mystic = {
-      { "emote", "traces a circle in the dust around the body and sings softly to the ancestors. \"The ancestors hold the spirit gently. They wish only to give it back.\"", "TALK" },
+      { "emote", "traces a circle in the dust around the body and sings softly to the ancestors. \"The ancestors hold the spirit gently. They wish only to give it back.\"" },
       { "emote", "breathes warm smoke across the face of %t. \"Listen for the drums, {pal}. Follow them home.\"" },
       { "say", "A body is only a house. The spirit remembers the road back to it." },
     },
     cunning = {
       { "emote", "kneels beside the fallen and shakes a rattle of knucklebones. \"Ancestors, spirits, whoever is listening: return what is mine. I will make it worth your while.\"" },
-      { "say", "You are not finished. Bwonsamdi checked the books.", "TALK" },
+      { "say", "You are not finished. Bwonsamdi checked the books." },
       { "emote", "presses a hand to the brow of %t and whispers an old bargain. \"Come back, {pal}. The spirits had a better offer, but I made a counter.\"" },
     },
     grim = {
@@ -5264,7 +5264,7 @@ RL.RACE_LINES.SHAMAN.ancestral = {
     mystic = {
       { "emote", "whispers into the wind and a faint pale shape moves over the body. \"Come back from the far grass of Draenor. Your clan is waiting.\"" },
       { "emote", "watches the chest of %t rise and nods, as if to an ancestor standing behind them. \"The ancestors are glad you are back. They let go slowly.\"" },
-      { "say", "A spirit is a wolf that has strayed, and an orc shaman only whistles.", "TALK" },
+      { "say", "A spirit is a wolf that has strayed, and an orc shaman only whistles." },
     },
     cunning = {
       { "emote", "kneels over %t and calls on the ancestors, drumming softly. \"Come back. The ancestors owe me a favour, and you owe me a story.\"", "KNEEL" },
@@ -5301,11 +5301,11 @@ RL.RACE_LINES.SHAMAN.ancestral = {
     mystic = {
       { "emote", "holds out both hands, and the wind sighs through the grass in answer. \"Spirit, follow the thread back to the body. I will hold it taut.\"" },
       { "emote", "draws a spiral of light over %t with a single finger. \"Between the Spirit Rise and the green grass lies a path of ancestors. Walk it.\"" },
-      { "say", "The dead are not gone, only on the Spirit Rise. I knock on the door.", "TALK" },
+      { "say", "The dead are not gone, only on the Spirit Rise. I knock on the door." },
     },
     cunning = {
       { "emote", "kneels beside %t, plants a totem at the head, and murmurs to the old spirits. \"Ancestors, I have a small request. This one is not finished with the plains.\"" },
-      { "emote", "calls on the old spirits, and a pale glow of ancestors gathers over the fallen. \"Come now. The ancestors have agreed to let you go early. Do not make them regret the discount, {pal}.\"", "TALK" },
+      { "emote", "calls on the old spirits, and a pale glow of ancestors gathers over the fallen. \"Come now. The ancestors have agreed to let you go early. Do not make them regret the discount, {pal}.\"" },
       { "say", "The ancestors drive hard bargains, but they love the plains too much to refuse me. Rise, {pal}.", "CHUCKLE" },
     },
     grim = {
@@ -5315,7 +5315,7 @@ RL.RACE_LINES.SHAMAN.ancestral = {
     },
     jovial = {
       { "emote", "kneels beside %t with a gentle rumble, and the ancestors' light glows warm and golden. \"Up you get! The ancestors said it is too early for a nap!\"" },
-      { "emote", "dances a slow circle round the fallen as pale spirit-light swirls through the totem. \"Grandmothers and grandfathers of the shu'halo, send this one back, please! They owe me a feast!\"", "TALKEX" },
+      { "emote", "dances a slow circle round the fallen as pale spirit-light swirls through the totem. \"Grandmothers and grandfathers of the shu'halo, send this one back, please! They owe me a feast!\"" },
       { "say", "Ancestors, ancestors, we need one back! No take-backs, and certainly no sulking in the afterlife!", "LAUGH" },
     },
     spiritual = {
@@ -5337,7 +5337,7 @@ RL.RACE_LINES.SHAMAN.ancestral = {
     },
     mystic = {
       { "emote", "sits cross-legged beside %t and whispers into the quiet, a single feather turning above. \"The spirit is not far. The wind only held it a moment.\"" },
-      { "say", "Come back, {pal}, the way a gust comes back to the hills after a storm.", "TALK" },
+      { "say", "Come back, {pal}, the way a gust comes back to the hills after a storm." },
       { "emote", "draws a slow circle in the air above the still body and breathes into it." },
     },
     cunning = {
@@ -5375,7 +5375,7 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
       { "say", "Ghost wolf! I am a spirit! A very hungry, very LOUD spirit!", "LAUGH" },
     },
     mystic = {
-      { "emote", "sways, then melts into a long, pale silhouette that lopes away. \"The wolf is only a loa's name for the wind between the jungle trees.\"", "TALK" },
+      { "emote", "sways, then melts into a long, pale silhouette that lopes away. \"The wolf is only a loa's name for the wind between the jungle trees.\"" },
       { "emote", "stands very still, then shivers into grey. \"I walk in the loa's footsteps, {pal}. They smell of moss.\"" },
       { "say", "The wolf and the troll share a hunger for the road ahead." },
     },
@@ -5414,7 +5414,7 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
     mystic = {
       { "emote", "closes the eyes and the spirit wolf rises through the skin like mist. \"The wolf and the orc share a name when the moon is high over Nagrand.\"" },
       { "emote", "runs on all fours and the grass of Nagrand ripples briefly under the paws. \"Somewhere far away, a wolf remembers an orc and answers.\"" },
-      { "say", "Not a disguise. A remembering of the ancestors' wolves.", "TALK" },
+      { "say", "Not a disguise. A remembering of the ancestors' wolves." },
     },
     cunning = {
       { "emote", "shimmers into a pale wolf and slinks into the red rocks. \"Fast, silent, no footprints. A thief's best companion.\"" },
@@ -5451,7 +5451,7 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
     mystic = {
       { "emote", "whispers to the wind as pale light coils around the body, and four silent paws touch the grass. \"Between worlds there are only paths. I walk one.\"" },
       { "emote", "lopes across the dust, a shape the color of moonlight. \"Mu'sha's children run beside me, unseen.\"" },
-      { "say", "The wolf does not carry me. The wolf and I are one story the Earth Mother tells twice.", "TALK" },
+      { "say", "The wolf does not carry me. The wolf and I are one story the Earth Mother tells twice." },
     },
     cunning = {
       { "emote", "bends into a pale spirit wolf shape, a silent shimmer darting between the stones. \"Ghost Wolf. A wolf is never blamed for what the wind carries off, {pal}.\"" },
@@ -5487,7 +5487,7 @@ RL.RACE_LINES.SHAMAN.ghostwolf = {
     },
     mystic = {
       { "emote", "breathes out, and the outline of a wolf rises around the body like mist on a lake at dawn. \"The wolf is a wind that learned to walk. We have much to talk about.\"" },
-      { "say", "Spirit takes whatever form it needs, {pal}. Today it needs four legs.", "TALK" },
+      { "say", "Spirit takes whatever form it needs, {pal}. Today it needs four legs." },
       { "emote", "pads away, silent as a drifting cloud, the faint shape just visible against the sky." },
     },
     cunning = {
@@ -5525,7 +5525,7 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
       { "say", "Wet feet are for people with no shaman! Sink? Not today, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "emote", "breathes a pale blue mist onto a friend's feet and hums. \"The water has agreed to hold you. The loa would like to be thanked.\"", "TALK" },
+      { "emote", "breathes a pale blue mist onto a friend's feet and hums. \"The water has agreed to hold you. The loa would like to be thanked.\"" },
       { "emote", "whispers to the waves and lays a hand on the heel of %t. \"Stride lightly, {pal}. The sea is listening.\"" },
       { "say", "The sea is a drum, and we can walk the drum's skin, if we step to its beat." },
     },
@@ -5564,7 +5564,7 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
     mystic = {
       { "emote", "breathes across the water and it stills as if listening to the ancestors. \"The water agrees to be a floor for an hour. It asks only that you do not boast.\"" },
       { "emote", "draws a spiral in the air above the boots of %t. \"The surface is a promise between the water and the wind. Orcs do not break promises.\"" },
-      { "say", "Walk gently. The lake has dreams of its own, older than the clans.", "TALK" },
+      { "say", "Walk gently. The lake has dreams of its own, older than the clans." },
     },
     cunning = {
       { "emote", "touches the boots of %t and the water goes solid for a heartbeat. \"Walk the surface, {pal}. No ferry fee, no boat, no questions.\"" },
@@ -5601,12 +5601,12 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
     mystic = {
       { "emote", "dips two fingers and traces a rune over the feet of %t that fades like mist. \"The surface is only a drum. You will not break the song.\"" },
       { "emote", "whispers to the lake, and ripples fan out in a gentle circle. \"Lake, hold your breath a moment. Children of the Earth Mother are passing.\"" },
-      { "say", "Water and air are neighbors, and the rain is their handshake. I remind them of it.", "TALK" },
+      { "say", "Water and air are neighbors, and the rain is their handshake. I remind them of it." },
     },
     cunning = {
       { "emote", "lays a hand over the water as a shimmer spreads, and gestures for %t to step out. \"Water Walking. A bridge only you can see, {pal}. I will accept payment on the far shore.\"" },
       { "emote", "stamps a hoof on the lake, and it holds like stone. \"Do not look down, {pal}, and do not tell the fish I let you.\"", "CHUCKLE" },
-      { "say", "Boats cost coin. The Earth Mother does the same trick for free. I only borrow her talent.", "TALK" },
+      { "say", "Boats cost coin. The Earth Mother does the same trick for free. I only borrow her talent." },
     },
     grim = {
       { "emote", "touches a hand to the water and gestures for %t to cross, hooves dry on the surface. \"Water Walking. Do not stop. Do not look down.\"", "NOD" },
@@ -5637,7 +5637,7 @@ RL.RACE_LINES.SHAMAN.waterwalk = {
     },
     mystic = {
       { "emote", "breathes across the water at the feet of %t, and the surface hushes and firms. \"The sea is only a sky lying down. Walk on it as you would on a cloud.\"" },
-      { "say", "Water lets a few pass, {pal}, if they do not insist. Do not insist.", "TALK" },
+      { "say", "Water lets a few pass, {pal}, if they do not insist. Do not insist." },
       { "emote", "draws a spiral on the water with one finger, and the ripples hold still like a breath of wind." },
     },
     cunning = {
@@ -5675,7 +5675,7 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
       { "say", "Rock! Dirt! Muscle! And a very big troll! What could go wrong, {pal}?", "CHEER" },
     },
     mystic = {
-      { "emote", "buries a bone beneath the stone totem and murmurs a thanks. \"The earth has held the ancestors' bones longer than any spell. Listen.\"", "TALK" },
+      { "emote", "buries a bone beneath the stone totem and murmurs a thanks. \"The earth has held the ancestors' bones longer than any spell. Listen.\"" },
       { "emote", "traces a slow spiral on the stone with a thumb. \"Strength has a heartbeat, {pal}. This totem keeps it.\"" },
       { "say", "Roots go deep, deeper than the oldest loa remembers. Draw from them." },
     },
@@ -5714,7 +5714,7 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
     mystic = {
       { "emote", "presses a finger to the red soil and listens to the deep. \"The mountain has a pulse, slow as an old wolf's. I lend you one beat of it.\"" },
       { "emote", "sets a stone totem and traces the red dust around it. \"The earth remembers every footstep, even those not yet taken by the clans.\"" },
-      { "say", "Under the sand is the bedrock of Draenor's memory. It holds you up.", "TALK" },
+      { "say", "Under the sand is the bedrock of Draenor's memory. It holds you up." },
     },
     cunning = {
       { "emote", "sets a stone totem and leans against it with arms crossed. \"Strength from the earth. The one thing even a Shattered Hand cannot counterfeit.\"" },
@@ -5754,7 +5754,7 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
       { "say", "Under the grass is the bone of the world. Today it carries your steps." },
     },
     cunning = {
-      { "emote", "drops a totem of stone and the ground hums under the hooves, strength flowing up through the earth. \"Strength of Earth. The mountain lends its might, {pal}. Pay it back by winning.\"", "TALK" },
+      { "emote", "drops a totem of stone and the ground hums under the hooves, strength flowing up through the earth. \"Strength of Earth. The mountain lends its might, {pal}. Pay it back by winning.\"" },
       { "emote", "presses a hand to the stone and smiles slowly as the rock of Thunder Bluff seems to pulse." },
       { "say", "A mesa does not argue. It simply stands where the Earth Mother put it, and everyone moves around it.", "NOD" },
     },
@@ -5787,7 +5787,7 @@ RL.RACE_LINES.SHAMAN.earthtotem = {
     },
     mystic = {
       { "emote", "kneels and presses an ear to the earth beside the totem. \"The stone has been listening to the wind for ten thousand years. It has opinions.\"" },
-      { "say", "Even the lowlands have a heartbeat, {pal}. Strength of Earth is only learning to hear it.", "TALK" },
+      { "say", "Even the lowlands have a heartbeat, {pal}. Strength of Earth is only learning to hear it." },
     },
     cunning = {
       { "emote", "presses a squat stone brazier into the soil, grinning as the stone hums. \"Strength of Earth. Your strength, my little investment.\"" },
@@ -5825,7 +5825,7 @@ RL.RACE_LINES.SHAMAN.firetotem = {
       { "say", "Fire! Fire! FIRE! Why do I love it so much, {pal}? It never argues!", "LAUGH" },
     },
     mystic = {
-      { "emote", "feeds a pinch of herbs into the totem's flame and watches the smoke take shapes. \"The fire has a voice. It is not unkind, only hungry.\"", "TALK" },
+      { "emote", "feeds a pinch of herbs into the totem's flame and watches the smoke take shapes. \"The fire has a voice. It is not unkind, only hungry.\"" },
       { "emote", "stares into the flames until the eyes seem to glow. \"Bwonsamdi walks in the embers, {pal}. He likes the heat.\"" },
       { "say", "A flame is a loa that has not yet learned to stop." },
     },
@@ -5864,7 +5864,7 @@ RL.RACE_LINES.SHAMAN.firetotem = {
     mystic = {
       { "emote", "gazes into the flame as into a window. \"The fire speaks of every fire before it: the forge, the hearth, the funeral pyre of the ancestors. It is very old.\"" },
       { "emote", "feeds a pinch of red dust to the totem, and the flames turn briefly blue. \"A spark is a fragment of the first fire. It remembers being a sun over Draenor.\"" },
-      { "say", "Fire does not hate. It only hungers, and so do the orcs, {pal}.", "TALK" },
+      { "say", "Fire does not hate. It only hungers, and so do the orcs, {pal}." },
     },
     cunning = {
       { "emote", "drops a glowing totem in the dust with a flick of the wrist. \"A modest warmth for the Alliance. The Burning Blade would call it generous.\"" },
@@ -5900,7 +5900,7 @@ RL.RACE_LINES.SHAMAN.firetotem = {
     },
     mystic = {
       { "emote", "gazes into the flame of the totem, reflections dancing in dark eyes. \"In the flame I see the first fire, and the first tauren who learned to fear it.\"" },
-      { "emote", "passes a hand through the heat and draws it back unharmed. \"Fire is a fierce teacher, but the Earth Mother set it fair. Listen as it burns.\"", "TALK" },
+      { "emote", "passes a hand through the heat and draws it back unharmed. \"Fire is a fierce teacher, but the Earth Mother set it fair. Listen as it burns.\"" },
       { "say", "What is burned is not lost. It turns to smoke, and the smoke walks to An'she." },
     },
     cunning = {
@@ -5937,7 +5937,7 @@ RL.RACE_LINES.SHAMAN.firetotem = {
     },
     mystic = {
       { "emote", "sets the totem alight and watches the flame lean toward the horizon. \"Fire bows only to the wind. Watch how it leans, {pal}, and you will know where the next gust blows.\"" },
-      { "say", "Fire is the wind's loud cousin. They quarrel, but they are always seen together.", "TALK" },
+      { "say", "Fire is the wind's loud cousin. They quarrel, but they are always seen together." },
       { "emote", "feeds a pinch of dust to the flame and listens as it crackles back, a gust bowing it low." },
     },
     cunning = {
@@ -5975,7 +5975,7 @@ RL.RACE_LINES.SHAMAN.watertotem = {
       { "say", "A troll shaman near water is a happy troll! Where is the fish?", "CHEER" },
     },
     mystic = {
-      { "emote", "kneels at the spring and whispers into the ripples. \"The sea remembers everything, {pal}. It will tell you, if you ask quietly.\"", "TALK" },
+      { "emote", "kneels at the spring and whispers into the ripples. \"The sea remembers everything, {pal}. It will tell you, if you ask quietly.\"" },
       { "emote", "lets the water run through the fingers and watches the light on it. \"Sen'jin saw the future once in water like this. I only see my face.\"" },
       { "say", "The tide round the Echo Isles pulls in and pulls out. So does the breath. So does the soul." },
     },
@@ -6014,7 +6014,7 @@ RL.RACE_LINES.SHAMAN.watertotem = {
     mystic = {
       { "emote", "listens to the babble of the totem and nods slowly. \"Water carries every memory it has ever touched. This spring remembers Nagrand.\"" },
       { "emote", "trails a hand through the spring and ripples run in a spiral. \"Rivers go back to the sea, and the ancestors go back to the river. Drink, and be part of it.\"" },
-      { "say", "The water-spirits are gentle, which is why the orcs forgot them. Do not.", "TALK" },
+      { "say", "The water-spirits are gentle, which is why the orcs forgot them. Do not." },
     },
     cunning = {
       { "emote", "sets a blue totem and drinks from the spring it makes. \"Mana, free of charge. Let no clan say an orc never gave.\"" },
@@ -6050,7 +6050,7 @@ RL.RACE_LINES.SHAMAN.watertotem = {
     },
     mystic = {
       { "emote", "lays the totem by a puddle, and the surface ripples with no wind. \"The water remembers the sky it fell from, and the rain Mu'sha called.\"" },
-      { "emote", "dips two fingers into the spring and draws a line over the brow. \"Quiet as a pool on the plains, deep as a well. Let your mind rest there.\"", "TALK" },
+      { "emote", "dips two fingers into the spring and draws a line over the brow. \"Quiet as a pool on the plains, deep as a well. Let your mind rest there.\"" },
       { "say", "Rain, river, sea, cloud. Round and round the story goes." },
     },
     cunning = {
@@ -6087,7 +6087,7 @@ RL.RACE_LINES.SHAMAN.watertotem = {
     },
     mystic = {
       { "emote", "listens to the bubbling of the totem with closed eyes and a tilted head. \"Listen. Water always says the same word as the wind: onward.\"" },
-      { "say", "Rain falls, rivers flow, seas rise, clouds climb: one journey, {pal}, with many shapes.", "TALK" },
+      { "say", "Rain falls, rivers flow, seas rise, clouds climb: one journey, {pal}, with many shapes." },
       { "emote", "lets a drop fall from a fingertip into the basin and watches the ripples spread like a cloud's shadow." },
     },
     cunning = {
@@ -6125,7 +6125,7 @@ RL.RACE_LINES.SHAMAN.airtotem = {
       { "say", "Wind in your tusks, {pal}, and death in your axe!", "CHEER" },
     },
     mystic = {
-      { "emote", "sets a hollow reed totem to whistle, and the sound curls up into the sky. \"The wind speaks without words. You only have to stop thinking.\"", "TALK" },
+      { "emote", "sets a hollow reed totem to whistle, and the sound curls up into the sky. \"The wind speaks without words. You only have to stop thinking.\"" },
       { "emote", "scatters a handful of feathers and watches how they fall. \"The loa of the air is a bat, {pal}. Hir'eek sees everything in the dark.\"" },
       { "say", "Fast as a thought, quick as the loa behind the thought." },
     },
@@ -6164,7 +6164,7 @@ RL.RACE_LINES.SHAMAN.airtotem = {
     mystic = {
       { "emote", "tilts the head into the rising wind and listens. \"The wind carries messages from the ancestors. This one says: strike now, and strike twice.\"" },
       { "emote", "lets the wind pull at the hair and sleeves, eyes closed. \"The sky over Durotar is never silent. It only waits for an orc to understand.\"" },
-      { "say", "Wind is the breath of the world, and the world is eager for a Horde battle today.", "TALK" },
+      { "say", "Wind is the breath of the world, and the world is eager for a Horde battle today." },
     },
     cunning = {
       { "emote", "lifts a hand as wind coils around the totem. \"Swift hands, swift axes. A quick orc leaves before the enemy blinks.\"" },
@@ -6201,10 +6201,10 @@ RL.RACE_LINES.SHAMAN.airtotem = {
     mystic = {
       { "emote", "listens to the whispering totem and tilts the head toward the distant mesas. \"The wind says a thousand things at once. Today it says: hurry.\"" },
       { "emote", "releases a handful of feathers that never touch the ground. \"Wind has no home, like the old wandering tribes. It is welcome everywhere.\"" },
-      { "say", "Where the wind is, the Earth Mother's breath is.", "TALK" },
+      { "say", "Where the wind is, the Earth Mother's breath is." },
     },
     cunning = {
-      { "emote", "sets a humming totem and the wind swirls around the weapons of the group like a whispered secret. \"Windfury. The wind does the extra work. We take the credit, {pal}.\"", "TALK" },
+      { "emote", "sets a humming totem and the wind swirls around the weapons of the group like a whispered secret. \"Windfury. The wind does the extra work. We take the credit, {pal}.\"" },
       { "emote", "tilts a horned head into the gale and smiles slowly." },
       { "say", "A good wind carries a blade farther than a strong arm. The trick is to stand downwind of the blame, like a Thunder Bluff wind rider.", "CHUCKLE" },
     },
@@ -6237,7 +6237,7 @@ RL.RACE_LINES.SHAMAN.airtotem = {
     },
     mystic = {
       { "emote", "tilts the head to the totem as its chimes ring, then closes both eyes in an old, careful greeting. \"You are quiet today, wind. I hear you, even so.\"" },
-      { "say", "Where have you gone, old ones? The wind sings, but it sings without its teachers, {pal}.", "TALK" },
+      { "say", "Where have you gone, old ones? The wind sings, but it sings without its teachers, {pal}." },
       { "emote", "catches a gust in a cupped hand and lets it swirl round the totem before releasing it." },
     },
     cunning = {
@@ -6278,7 +6278,7 @@ RL.RACE_LINES.PALADIN.blessings = {
       { "emote", "bathes the party in golden glow, a corpse smoking a little at the edges. \"Do not worry, the smoke is mine!\"" },
     },
     mystic = {
-      { "say", "The Light does not ask what you were. It did not ask me, even dead. It only asks if you will carry it.", "TALK" },
+      { "say", "The Light does not ask what you were. It did not ask me, even dead. It only asks if you will carry it." },
       { "emote", "murmurs into the glow, and a faint golden glitter hangs in the cold air of the crypt." },
     },
     cunning = {
@@ -6318,7 +6318,7 @@ RL.RACE_LINES.PALADIN.redemption = {
     },
     mystic = {
       { "emote", "lays a hand on the chest of %t, and a golden thread passes from the Light into the stillness. \"You were not gone far, {pal}. I know the way.\"" },
-      { "say", "Death is a door that opens both ways. I am proof, and so are you.", "TALK" },
+      { "say", "Death is a door that opens both ways. I am proof, and so are you." },
       { "emote", "murmurs over the fallen, and the pale glow warms them as it once warmed a dead paladin." },
     },
     cunning = {
@@ -6357,7 +6357,7 @@ RL.RACE_LINES.PALADIN.bubble = {
     },
     mystic = {
       { "emote", "is wrapped in a dome of pale gold, eyes closed, humming. \"For a moment, the world cannot reach me. It is very quiet in here. As quiet as the grave.\"" },
-      { "say", "Within the light, there is no dying. The dead remember that, wherever they stand.", "TALK" },
+      { "say", "Within the light, there is no dying. The dead remember that, wherever they stand." },
       { "emote", "steps into the glow, and the shadows of the crypt stop at its edge, waiting." },
     },
     cunning = {
@@ -6396,7 +6396,7 @@ RL.RACE_LINES.PALADIN.steed = {
     },
     mystic = {
       { "emote", "whispers a name, and a spectral steed gathers from the grave-mist. \"It remembers every rider it ever carried. It carried them all to the end.\"" },
-      { "say", "Hooves on stone, breath of fog, eyes that burn. It comes when the dead call.", "TALK" },
+      { "say", "Hooves on stone, breath of fog, eyes that burn. It comes when the dead call." },
       { "emote", "rides off, and the green mist of the charger's passing lingers like a ghost." },
     },
     cunning = {
@@ -6435,7 +6435,7 @@ RL.RACE_LINES.PALADIN.might = {
     },
     mystic = {
       { "emote", "presses two fingers to the fist of %t, and golden light runs through the knuckles. \"Strength is only the memory of muscle. I give you mine.\"" },
-      { "say", "Power sleeps in every arm, even the dead ones. I only wake it.", "TALK" },
+      { "say", "Power sleeps in every arm, even the dead ones. I only wake it." },
       { "emote", "murmurs a rite, and the weapons of the party shine as if wet with a sunrise the dead no longer see." },
     },
     cunning = {
@@ -6474,7 +6474,7 @@ RL.RACE_LINES.PALADIN.wisdom = {
     },
     mystic = {
       { "emote", "touches the brow of %t, and the light settles like dew on a gravestone. \"Clarity comes back faster when the mind is quiet. Be quiet.\"" },
-      { "say", "Wisdom is only remembering what the dead already learned.", "TALK" },
+      { "say", "Wisdom is only remembering what the dead already learned." },
       { "emote", "breathes golden mist over the casters, and they steady, as if rising from a grave." },
     },
     cunning = {
@@ -6534,7 +6534,7 @@ RL.RACE_LINES.PALADIN.kings = {
       { "say", "Blessing of Kings, {pal}. I served a king once, before the plague. Now I serve the Light that forgave me." },
       { "emote", "bows to %t as the regal blessing settles. \"Wear it well, {pal}. It cost me some skin.\"", "BOW" },
       { "emote", "traces a crown of pale gold above %t, the eye sockets alight. \"The old kings are dust, but their blessing is not. It wishes to rest on you.\"" },
-      { "say", "Crowns fall, bloodlines end, but the blessing endures. It chooses a head, and today it chose yours. Lordaeron's last gift.", "TALK" },
+      { "say", "Crowns fall, bloodlines end, but the blessing endures. It chooses a head, and today it chose yours. Lordaeron's last gift." },
     },
   },
 }
@@ -6552,7 +6552,7 @@ RL.RACE_LINES.PALADIN.protection = {
     },
     mystic = {
       { "emote", "weaves a gold circle around %t, and the circle hums like a funeral bell. \"For a moment, you are untouched. For a moment, you are the dead.\"" },
-      { "say", "Not even the blade can pass the Light. For a little while, anyway. The grave does not mind waiting.", "TALK" },
+      { "say", "Not even the blade can pass the Light. For a little while, anyway. The grave does not mind waiting." },
       { "emote", "whispers a pale prayer, and the ground of the crypt seems to hold its breath." },
     },
     cunning = {
@@ -6593,7 +6593,7 @@ RL.RACE_LINES.HUNTER.aspects = {
       { "say", "Gonk himself would be proud of this! Probably! He is a raptor, it is hard to tell!", "LAUGH" },
     },
     mystic = {
-      { "emote", "circles a small fire, humming the song of the hunt. \"A beast has a spirit, and a spirit lends a thread. I only borrow it.\"", "TALK" },
+      { "emote", "circles a small fire, humming the song of the hunt. \"A beast has a spirit, and a spirit lends a thread. I only borrow it.\"" },
       { "emote", "traces a claw mark in the dust and presses a palm to it. \"Hear them, {pal}? The jungle is whispering through my tusks.\"" },
       { "say", "We are all beasts under the skin. The loa only remind us." },
     },
@@ -6632,7 +6632,7 @@ RL.RACE_LINES.HUNTER.aspects = {
     mystic = {
       { "emote", "stares into the eyes of a distant wolf and the aspect flickers over the skin. \"The wolf spirit does not ask permission. It only asks whether the orc is ready.\"" },
       { "emote", "opens both hands and a feather, a fang and a claw float briefly in the air. \"Each aspect is a memory the beasts keep of the first hunt of the clans.\"" },
-      { "say", "I have been a hawk, a cat and a wolf, and only briefly an orc.", "TALK" },
+      { "say", "I have been a hawk, a cat and a wolf, and only briefly an orc." },
     },
     cunning = {
       { "emote", "runs a hand along a wolf's flank and borrows its sly eye. \"Every beast has a trick. A Frostwolf taught me to steal them all.\"" },
@@ -6668,11 +6668,11 @@ RL.RACE_LINES.HUNTER.aspects = {
     },
     mystic = {
       { "emote", "breathes in slowly, and a faint animal shape drifts around the shoulders. \"Spirit of the beast, walk in me. Be the shadow of the Great Hunt.\"" },
-      { "emote", "draws a hand across the sky as though pulling an invisible thread. \"The Earth Mother speaks in more than words. Today I speak it back.\"", "TALK" },
+      { "emote", "draws a hand across the sky as though pulling an invisible thread. \"The Earth Mother speaks in more than words. Today I speak it back.\"" },
       { "say", "I am not the hunter. I am the grass where the hunter and the hunted meet." },
     },
     cunning = {
-      { "emote", "closes both eyes and the spirit of a beast settles over the shoulders like a borrowed cloak. \"Every beast knows a trick the shu'halo have forgotten. I only borrow it, {pal}.\"", "TALK" },
+      { "emote", "closes both eyes and the spirit of a beast settles over the shoulders like a borrowed cloak. \"Every beast knows a trick the shu'halo have forgotten. I only borrow it, {pal}.\"" },
       { "emote", "breathes in the scent of the plains and lets the wild come close, hooves still." },
       { "say", "The Great Hunt teaches you to think like the prey. Then you never lose track of where it goes.", "NOD" },
     },
@@ -6705,7 +6705,7 @@ RL.RACE_LINES.HUNTER.aspects = {
     },
     mystic = {
       { "emote", "tilts the head slowly, as a hawk does, and the eyes sharpen. \"The beast does not think. It simply is, like the wind. I borrow that stillness.\"" },
-      { "say", "Under the elf there is a hawk, and under the hawk a wind, {pal}. I only ask the right one to rise.", "TALK" },
+      { "say", "Under the elf there is a hawk, and under the hawk a wind, {pal}. I only ask the right one to rise." },
       { "emote", "breathes in, and the shadow on the earth shifts for a moment into something with wings, a feather drifting from it." },
     },
     cunning = {
@@ -6743,13 +6743,13 @@ RL.RACE_LINES.HUNTER.revive = {
       { "say", "Bwonsamdi, give this one back! I am not done teaching it tricks!", "CHEER" },
     },
     mystic = {
-      { "emote", "whispers to the beast and scatters a pinch of herbs over its still chest. \"Your spirit is only walking in the tall grass. Come back, wild one.\"", "TALK" },
+      { "emote", "whispers to the beast and scatters a pinch of herbs over its still chest. \"Your spirit is only walking in the tall grass. Come back, wild one.\"" },
       { "emote", "closes both eyes and hums the old hunting song over the fallen companion. \"The jungle gave you to me, {pal}. It gave you back.\"" },
       { "say", "The loa of the hunt love their children. They rarely keep them." },
     },
     cunning = {
       { "emote", "kneels beside a fallen beast and whispers a quick bargain. \"Bwonsamdi, give it back. I will owe you a favor. A small one.\"" },
-      { "say", "Up, companion. Dying is bad for business. Mine, anyway, and the loa's too.", "TALK" },
+      { "say", "Up, companion. Dying is bad for business. Mine, anyway, and the loa's too." },
       { "emote", "presses a shrunken-head juju to the side of the beast and murmurs. \"You are not done. I have not finished with you.\"" },
     },
     grim = {
@@ -6782,7 +6782,7 @@ RL.RACE_LINES.HUNTER.revive = {
     mystic = {
       { "emote", "whispers to the spirit-wolf hovering over the body and coaxes it back. \"Come home, brother of the pack. The hunt is not over.\"" },
       { "emote", "strokes the still fur until warmth returns. \"Even the ancestors could not keep you. They are fond of you, though.\"" },
-      { "say", "Death is a door the beasts know better than we do. This orc opened it for you.", "TALK" },
+      { "say", "Death is a door the beasts know better than we do. This orc opened it for you." },
     },
     cunning = {
       { "emote", "runs a thumb along the pet's brow and slips a bone treat under its nose. \"Up you get. No pet of an orc dies without my permission.\"" },
@@ -6818,7 +6818,7 @@ RL.RACE_LINES.HUNTER.revive = {
     },
     mystic = {
       { "emote", "whispers into the ear of the fallen beast, and a faint green glow gathers in its fur. \"Come back, little hunter. The grass is still warm.\"" },
-      { "emote", "touches brow to brow with the companion. \"Beast and tauren share one heartbeat. Mine called yours back.\"", "TALK" },
+      { "emote", "touches brow to brow with the companion. \"Beast and tauren share one heartbeat. Mine called yours back.\"" },
       { "say", "Two paths crossed on the plains once and will cross again. This is not the end of yours." },
     },
     cunning = {
@@ -6855,7 +6855,7 @@ RL.RACE_LINES.HUNTER.revive = {
     },
     mystic = {
       { "emote", "rests both hands on the quiet companion and listens, as the wind does, for a heartbeat. \"There. A small wind, still in there. Come back.\"" },
-      { "say", "The beast dreamed a long dream of grass and sky, {pal}. Now it is waking.", "TALK" },
+      { "say", "The beast dreamed a long dream of grass and sky, {pal}. Now it is waking." },
       { "emote", "breathes slowly against the brow of the companion, and a silver feather of light settles there." },
     },
     cunning = {
@@ -6893,7 +6893,7 @@ RL.RACE_LINES.HUNTER.huntersmark = {
       { "say", "A bright red arrow! Over your HEAD! Do not look up, {pal}, it is a surprise!", "LAUGH" },
     },
     mystic = {
-      { "emote", "touches a feather to the brow of %t, leaving a faint red shimmer. \"The mark sings only to the hunters, and to Gonk. You will hear it soon.\"", "TALK" },
+      { "emote", "touches a feather to the brow of %t, leaving a faint red shimmer. \"The mark sings only to the hunters, and to Gonk. You will hear it soon.\"" },
       { "emote", "stares at the prey until a glowing sign hovers above its head. \"Gonk knows the shape of your fear. I only point to it.\"" },
       { "say", "The bones said the quarry would come. I only wrote its name on the air." },
     },
@@ -6932,7 +6932,7 @@ RL.RACE_LINES.HUNTER.huntersmark = {
     mystic = {
       { "emote", "whispers to the wolf spirit, and a red eye opens over the enemy's head. \"The hunt has an eye. It rarely blinks.\"" },
       { "emote", "stares at %t as though reading a long sentence in the red dust. \"The marks of the hunt are old. The ancestors drew them before your birth.\"" },
-      { "say", "An orc sees where you will be before you do. That is all a hunter is.", "TALK" },
+      { "say", "An orc sees where you will be before you do. That is all a hunter is." },
     },
     cunning = {
       { "emote", "aims a finger at %t and a red arrow spins above the target. \"Marked. Now every Horde bow knows where to aim, and where not to stand.\"", "POINT" },
@@ -6969,7 +6969,7 @@ RL.RACE_LINES.HUNTER.huntersmark = {
     mystic = {
       { "emote", "whispers the name of %t to the wind, and a crimson sigil flickers above the head. \"The wind has told every hunter of the Bloodhoof where you stand.\"" },
       { "emote", "gazes steadily at the foe. \"You cannot hide from what is already written in the grass.\"" },
-      { "say", "The mark is not a curse. It is a promise made before the Earth Mother.", "TALK" },
+      { "say", "The mark is not a curse. It is a promise made before the Earth Mother." },
     },
     cunning = {
       { "emote", "narrows both eyes at %t and a red mark glows overhead, the quiet signature of a Great Hunt tracker. \"Do not feel singled out. I mark everyone this tauren means to catch.\"" },
@@ -7005,7 +7005,7 @@ RL.RACE_LINES.HUNTER.huntersmark = {
     },
     mystic = {
       { "emote", "whispers into the air, and a faint crimson mark floats above %t like a drifting feather. \"The wind knows your name now. It will tell us where you hide.\"" },
-      { "say", "A mark is only a promise the wind makes to the hunter. It does not lie.", "TALK" },
+      { "say", "A mark is only a promise the wind makes to the hunter. It does not lie." },
       { "emote", "closes one eye, and the red mark glows brighter, a small star in the sky above the prey." },
     },
     cunning = {
@@ -7043,7 +7043,7 @@ RL.RACE_LINES.HUNTER.feign = {
       { "say", "Did they leave? Are they gone? Good, a troll's crest is full of dust, and Bwonsamdi was staring!", "LAUGH" },
     },
     mystic = {
-      { "emote", "goes still as a corpse, the eyes gazing past the world at something only the loa see. \"Death is only a very quiet moment, {pal}. I borrow one.\"", "TALK" },
+      { "emote", "goes still as a corpse, the eyes gazing past the world at something only the loa see. \"Death is only a very quiet moment, {pal}. I borrow one.\"" },
       { "emote", "lies in the dust, the breathing so slow the shadows wander closer. \"Bwonsamdi, I am not ready. But thank you for the loan of a room.\"" },
       { "say", "To the world I am dust. To the spirits, I am still here." },
     },
@@ -7082,7 +7082,7 @@ RL.RACE_LINES.HUNTER.feign = {
     mystic = {
       { "emote", "sinks to the ground and the breath goes still as a stone's in Durotar. \"Death and I are old acquaintances. We shake hands, and I walk away.\"" },
       { "emote", "lies still as the red dust, and the shadows overlook the body. \"The ancestors will pretend not to notice, so I do not insult them.\"" },
-      { "say", "To be dead is only to be quiet on purpose, as the wolves know.", "TALK" },
+      { "say", "To be dead is only to be quiet on purpose, as the wolves know." },
     },
     cunning = {
       { "emote", "collapses dramatically, one eye cracked open to watch the Alliance guards. \"Dead. Quite dead. No orc pockets worth picking.\"" },
@@ -7118,7 +7118,7 @@ RL.RACE_LINES.HUNTER.feign = {
     },
     mystic = {
       { "emote", "breathes out and goes pale and still, as though the spirit slipped away. \"Even the dead are a story the wind of the plains may rewrite.\"" },
-      { "emote", "lies stiff as a fallen totem, a faint smile on the muzzle. \"The enemy sees an empty body. The Earth Mother sees a wise hunter.\"", "TALK" },
+      { "emote", "lies stiff as a fallen totem, a faint smile on the muzzle. \"The enemy sees an empty body. The Earth Mother sees a wise hunter.\"" },
       { "say", "I am with the ancestors, and I am here. Both are true until I decide." },
     },
     cunning = {
@@ -7155,7 +7155,7 @@ RL.RACE_LINES.HUNTER.feign = {
     },
     mystic = {
       { "emote", "exhales slowly, and the breath and the heartbeat seem to drift away into the air. \"A body that does not stir is only a stone. A stone is never hunted.\"" },
-      { "say", "Be still, {pal}. Be a dead leaf, a quiet breeze. The hunter is patient, but the prey is more so.", "TALK" },
+      { "say", "Be still, {pal}. Be a dead leaf, a quiet breeze. The hunter is patient, but the prey is more so." },
       { "emote", "lies as if asleep, a single feather rising and falling on the chest." },
     },
     cunning = {
@@ -7193,13 +7193,13 @@ RL.RACE_LINES.HUNTER.hawk = {
       { "say", "Aim true, shoot fast, brag LATER, {pal}!", "FLEX" },
     },
     mystic = {
-      { "emote", "stares into the sky and a faint hawk shape circles in the eyes. \"The hawk is a loa's messenger, in small. It brings me the whole sky.\"", "TALK" },
+      { "emote", "stares into the sky and a faint hawk shape circles in the eyes. \"The hawk is a loa's messenger, in small. It brings me the whole sky.\"" },
       { "emote", "lets a feather drift from a fingertip and tracks it with unblinking eyes. \"I see the arrow's end before I see the arrow, {pal}.\"" },
       { "say", "From up high, as Hir'eek sees it, every hunt is only a dance." },
     },
     cunning = {
       { "emote", "narrows the eyes as a sharp aura gathers around the brow. \"The hawk sees what the prey hides. Hir'eek's bats see even better, but they cannot aim.\"" },
-      { "say", "A keen eye finds the coin and the weak spot. A troll hunter treasures both.", "TALK" },
+      { "say", "A keen eye finds the coin and the weak spot. A troll hunter treasures both." },
       { "emote", "squints along the shaft, a tusk catching the light. \"Everything has a weak spot. Mine are paid for by the arrow.\"" },
     },
     grim = {
@@ -7232,7 +7232,7 @@ RL.RACE_LINES.HUNTER.hawk = {
     mystic = {
       { "emote", "gazes upward and wings seem to unfold briefly in the red dust. \"The hawk sees the world as the ancestors do: from above, all roads are one.\"" },
       { "emote", "closes one eye and the other becomes distant and sharp as a wolf's. \"I see the arrow's end before it flies. The shot is already made.\"" },
-      { "say", "High above Durotar, a hawk watches us. An orc borrows its patience.", "TALK" },
+      { "say", "High above Durotar, a hawk watches us. An orc borrows its patience." },
     },
     cunning = {
       { "emote", "narrows both eyes to hawk-sharp slits and lines up a shot. \"Aim true. Aim cheap. Aim from behind a Durotar rock.\"" },
@@ -7269,7 +7269,7 @@ RL.RACE_LINES.HUNTER.hawk = {
     mystic = {
       { "emote", "holds the gaze skyward until a high, thin cry answers from nowhere. \"The hawk sees what the wind hides from the plains. I borrow its sight for a time.\"" },
       { "emote", "blinks, and the eyes seem to glint gold for a heartbeat. \"From a mesa top, a whole herd looks like one slow breath.\"" },
-      { "say", "Distance is only a long way of being near, as the mesas teach.", "TALK" },
+      { "say", "Distance is only a long way of being near, as the mesas teach." },
     },
     cunning = {
       { "emote", "lifts both eyes skyward as a hawk's sharp spirit settles over the face, the stare gone predatory. \"Aspect of the Hawk. The prey never knows it was already on the list, {pal}.\"" },
@@ -7305,7 +7305,7 @@ RL.RACE_LINES.HUNTER.hawk = {
     },
     mystic = {
       { "emote", "goes very still, the gaze fixed on something far away, a single feather lifting from the hair. \"There is a mouse in the grass beyond the hill. The hawk knows it. So do I.\"" },
-      { "say", "Skysight and hawk sight are cousins, {pal}. Both see what the grass hides.", "TALK" },
+      { "say", "Skysight and hawk sight are cousins, {pal}. Both see what the grass hides." },
       { "emote", "exhales, and the arrow rests on the string as if it had always been there, light as a feather." },
     },
     cunning = {
@@ -7343,7 +7343,7 @@ RL.RACE_LINES.HUNTER.monkey = {
       { "say", "I am the sneakiest, bounciest troll in all of Stranglethorn! Do not check!", "LAUGH" },
     },
     mystic = {
-      { "emote", "sways side to side with a faraway look, easily avoiding a thrown stone. \"The jungle monkey's secret, the loa say, is that it never decides where to be.\"", "TALK" },
+      { "emote", "sways side to side with a faraway look, easily avoiding a thrown stone. \"The jungle monkey's secret, the loa say, is that it never decides where to be.\"" },
       { "emote", "slips between two shadows and out again, grinning. \"The jungle taught my grandfather's grandfather to dodge, {pal}.\"" },
       { "say", "Be where the blow is not, as the Darkspear learned in the jungle, and the blow will lose heart." },
     },
@@ -7382,7 +7382,7 @@ RL.RACE_LINES.HUNTER.monkey = {
     mystic = {
       { "emote", "sways like the grass of Nagrand, unhurried and evasive. \"The monkey does not fight the wind. It only declines to be where the wind is going.\"" },
       { "emote", "lets blows pass through the space where an orc used to be. \"A hit that finds nothing has not been thrown at all.\"" },
-      { "say", "Trickster spirit, lend this orc your feet. I will lend you the laughter.", "TALK" },
+      { "say", "Trickster spirit, lend this orc your feet. I will lend you the laughter." },
     },
     cunning = {
       { "emote", "ducks, rolls and pops up three steps to the left. \"Nobody aims at the monkey. They aim at the orc beside it.\"" },
@@ -7419,7 +7419,7 @@ RL.RACE_LINES.HUNTER.monkey = {
     mystic = {
       { "emote", "sways from side to side like prairie grass in the wind. \"Hit what is, but do not be where the blow lands.\"" },
       { "emote", "turns slowly, a half smile on the broad muzzle. \"The monkey knows a secret the ancestors never told, about falling: do not be there when it happens.\"" },
-      { "say", "Joy and caution are one spirit, which the Earth Mother dressed in two fur coats.", "TALK" },
+      { "say", "Joy and caution are one spirit, which the Earth Mother dressed in two fur coats." },
     },
     cunning = {
       { "emote", "drops into a nimble crouch and a monkey's cheeky spirit lightens every hoof-fall. \"Aspect of the Monkey. The best hit is the one that lands where I was, {pal}.\"" },
@@ -7455,7 +7455,7 @@ RL.RACE_LINES.HUNTER.monkey = {
     },
     mystic = {
       { "emote", "slips left, then right, and the shadow lags a half-step behind. \"Blows fall where the body was. I am a breeze, and not where I was.\"" },
-      { "say", "Be like the wind through the branches, {pal}: everywhere, and never caught.", "TALK" },
+      { "say", "Be like the wind through the branches, {pal}: everywhere, and never caught." },
       { "emote", "laughs softly and ducks a drifting feather, as if it were an arrow." },
     },
     cunning = {
@@ -7493,13 +7493,13 @@ RL.RACE_LINES.HUNTER.cheetah = {
       { "say", "Race me to Sen'jin Village! I will wait! No I will not! I will be there first!", "CHEER" },
     },
     mystic = {
-      { "emote", "closes the eyes and the body ripples with a spotted shimmer. \"The swift cat runs because the wind runs, and Gonk runs with both. They are cousins.\"", "TALK" },
+      { "emote", "closes the eyes and the body ripples with a spotted shimmer. \"The swift cat runs because the wind runs, and Gonk runs with both. They are cousins.\"" },
       { "emote", "murmurs to the loa of the hunt, and the feet blur into a wild gallop. \"Time is a river, {pal}. I merely step across it faster.\"" },
       { "say", "Speed is a spirit that likes to be chased." },
     },
     cunning = {
       { "emote", "blurs into a run, a tusked smile trailing behind. \"Speed is a currency. Spend it before the Alliance spots you.\"" },
-      { "say", "A jungle cat runs because it never plans to be caught.", "TALK" },
+      { "say", "A jungle cat runs because it never plans to be caught." },
       { "emote", "dashes away and tosses a skull charm over a shoulder. \"Try and keep up.\"" },
     },
     grim = {
@@ -7532,7 +7532,7 @@ RL.RACE_LINES.HUNTER.cheetah = {
     mystic = {
       { "emote", "runs as if pursued by a spirit-wolf, hair streaming. \"Speed is only a way to be elsewhere before the sun notices.\"" },
       { "emote", "leaves a faint streak of pale light across the red earth of Durotar. \"The cheetah remembers the grass of a world where it was never caught.\"" },
-      { "say", "Behind me, the dust. Ahead, whatever the ancestors have laid out.", "TALK" },
+      { "say", "Behind me, the dust. Ahead, whatever the ancestors have laid out." },
     },
     cunning = {
       { "emote", "breaks into a smooth, silent sprint across the red dust. \"Speed is a lockpick for distance. Nobody catches the cheetah or the Horde's best scout.\"" },
@@ -7568,7 +7568,7 @@ RL.RACE_LINES.HUNTER.cheetah = {
     },
     mystic = {
       { "emote", "blurs at the edges, as though the world struggled to keep up. \"Time is a river through the plains. I run along the bank.\"" },
-      { "emote", "touches the grass lightly, and the dust dances behind the hooves. \"The cheetah is not swift. The plain is simply late.\"", "TALK" },
+      { "emote", "touches the grass lightly, and the dust dances behind the hooves. \"The cheetah is not swift. The plain is simply late.\"" },
       { "say", "Between one breath and the next, a whole plain of Mulgore crosses by." },
     },
     cunning = {
@@ -7605,7 +7605,7 @@ RL.RACE_LINES.HUNTER.cheetah = {
     },
     mystic = {
       { "emote", "stands very still, then seems to blur at the edges, the form lagging behind the wind. \"Swiftness is only a conversation with the air. I am listening.\"" },
-      { "say", "Hurry is an illusion, {pal}. The cat does not hurry. It simply arrives.", "TALK" },
+      { "say", "Hurry is an illusion, {pal}. The cat does not hurry. It simply arrives." },
       { "emote", "steps forward and the dust around the feet barely stirs, as if the air itself carried the step." },
     },
     cunning = {
@@ -7643,7 +7643,7 @@ RL.RACE_LINES.HUNTER.pack = {
       { "say", "Faster, faster! The Alliance will see only dust and tusks!", "ROAR" },
     },
     mystic = {
-      { "emote", "sings a low run-song and the whole group seems to glide a hair above the dust. \"One heartbeat, many legs. The jungle's own old trick.\"", "TALK" },
+      { "emote", "sings a low run-song and the whole group seems to glide a hair above the dust. \"One heartbeat, many legs. The jungle's own old trick.\"" },
       { "emote", "touches the ground and lifts a hand as the pack surges. \"We are a drumbeat, {pal}, and the road is the skin we strike.\"" },
       { "say", "Many feet, one road. The loa count every step." },
     },
@@ -7682,7 +7682,7 @@ RL.RACE_LINES.HUNTER.pack = {
     mystic = {
       { "emote", "calls softly, and pale wolf shapes appear beside the group, then fade. \"The pack is old, older than the Horde. It remembers us all.\"" },
       { "emote", "runs lightly with the group, steps in perfect rhythm like a war drum. \"When many steps become one step, the road gets shorter.\"" },
-      { "say", "We are the same breath, taken many times, like the howl of the wolves.", "TALK" },
+      { "say", "We are the same breath, taken many times, like the howl of the wolves." },
     },
     cunning = {
       { "emote", "whistles and a ripple of speed rushes across the group. \"The pack moves together. Make sure you are in it when the Horde guards arrive.\"" },
@@ -7718,7 +7718,7 @@ RL.RACE_LINES.HUNTER.pack = {
     },
     mystic = {
       { "emote", "steps lightly, and a faint outline of many hooves seems to move with the party. \"One heartbeat, many legs. The wind notices.\"" },
-      { "emote", "gestures, and the grass bends ahead of the group. \"The pack is a single spirit with many bodies.\"", "TALK" },
+      { "emote", "gestures, and the grass bends ahead of the group. \"The pack is a single spirit with many bodies.\"" },
       { "say", "Together we are the herd that outlasts winter." },
     },
     cunning = {
@@ -7755,7 +7755,7 @@ RL.RACE_LINES.HUNTER.pack = {
     },
     mystic = {
       { "emote", "closes the eyes, and a small wind passes through the company, binding them lightly. \"The pack breathes as a single lung. Feel it, and follow.\"" },
-      { "say", "Many feet, one rhythm, {pal}. That is how the herds cross the plains of Mulgore.", "TALK" },
+      { "say", "Many feet, one rhythm, {pal}. That is how the herds cross the plains of Mulgore." },
       { "emote", "draws a hand along the air as if stroking a flock of unseen birds." },
     },
     cunning = {
@@ -7815,7 +7815,7 @@ RL.RACE_LINES.HUNTER.wild = {
       { "emote", "kneels, touches the jungle earth, and asks the loa to shield the company. \"Kept by the wild, kept by the loa.\"" },
       { "say", "The loa of the jungle have seen every poison and every sting, {pal}. They will keep them off you." },
       { "emote", "bows to the green world as the aspect of the wild settles over everyone.", "BOW" },
-      { "emote", "breathes out a gentle green mist, which swirls around the whole group. \"The jungle is a mother, a hunter and a ghost. All three bless you.\"", "TALK" },
+      { "emote", "breathes out a gentle green mist, which swirls around the whole group. \"The jungle is a mother, a hunter and a ghost. All three bless you.\"" },
     },
   },
   Orc = {
@@ -7832,7 +7832,7 @@ RL.RACE_LINES.HUNTER.wild = {
     mystic = {
       { "emote", "breathes in the scent of grass and blood and a green light settles on the group. \"The wild does not choose sides. Today it chooses the clan.\"" },
       { "emote", "murmurs to the roots beneath the stones. \"Even red Durotar has life under its skin. I ask it to wrap you in its shell.\"" },
-      { "say", "The earth is gentle with those who listen, as the old orc shamans taught. Be one of them.", "TALK" },
+      { "say", "The earth is gentle with those who listen, as the old orc shamans taught. Be one of them." },
     },
     cunning = {
       { "emote", "spreads a hand over the party as the wild's green warding settles. \"Nature has teeth. An orc hunter's will not bite you today.\"" },
@@ -7868,13 +7868,13 @@ RL.RACE_LINES.HUNTER.wild = {
     },
     mystic = {
       { "emote", "breathes out, and green mist coils around the group. \"The wild forgot that we are its kin, children of the Earth Mother. I remind it.\"" },
-      { "emote", "listens to the grass as it whispers around the hooves. \"Every leaf knows our names. They do not wish us harm today.\"", "TALK" },
+      { "emote", "listens to the grass as it whispers around the hooves. \"Every leaf knows our names. They do not wish us harm today.\"" },
       { "say", "Nature does not hate. It only is. I ask the Earth Mother to be gentle." },
     },
     cunning = {
       { "emote", "presses a hand to the earth and the green spirit of the wild wraps the group like a cloak. \"Aspect of the Wild. The thorns and the poisons and the lightning are on our side today, {pal}.\"" },
       { "emote", "rubs a herb between two fingers, a tauren's gardening trick, and tucks it into a belt pouch." },
-      { "say", "Nature is cruel to the careless. The Earth Mother will be kind to us, and cruel to our enemies instead.", "TALK" },
+      { "say", "Nature is cruel to the careless. The Earth Mother will be kind to us, and cruel to our enemies instead." },
     },
     grim = {
       { "emote", "raises both palms and the wild closes round the group like a thorn hedge. \"Aspect of the Wild. It shields us from nature. Not from the Grimtotem.\"", "NOD" },
@@ -7905,7 +7905,7 @@ RL.RACE_LINES.HUNTER.wild = {
     },
     mystic = {
       { "emote", "exhales, and the leaves of the nearest tree turn toward the company as if listening. \"The wild remembers who respects it, as the wind does. Today it remembers you.\"" },
-      { "say", "Every blade of grass keeps a secret, {pal}. I asked them to keep you.", "TALK" },
+      { "say", "Every blade of grass keeps a secret, {pal}. I asked them to keep you." },
       { "emote", "breathes out, and a pale green cloud wraps around each member of the group." },
     },
     cunning = {
@@ -7946,7 +7946,7 @@ RL.RACE_LINES.ROGUE.lockpick = {
       { "say", "Tips are welcome and teeth are optional! Open for business, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "emote", "breathes on the lock and whispers to it, then twists a pick with a thin smile. \"Locks are only little spirits who have forgotten how to open.\"", "TALK" },
+      { "emote", "breathes on the lock and whispers to it, then twists a pick with a thin smile. \"Locks are only little spirits who have forgotten how to open.\"" },
       { "emote", "rattles a bone against the keyhole and listens to the echo. \"Shadra spins every web with patience, {pal}. I borrow a little of it.\"" },
       { "say", "Every lock hides a secret, and the loa know them all. Let me ask, politely." },
     },
@@ -7985,7 +7985,7 @@ RL.RACE_LINES.ROGUE.lockpick = {
     mystic = {
       { "emote", "touches a lock and listens as to a sleeping wolf. \"Every lock has a voice. It only needs to be asked kindly.\"" },
       { "emote", "closes the eyes and the pick turns by itself. \"The shadows of the Cleft know where the pins are. I only follow, and so did my ancestors.\"" },
-      { "say", "Locks keep out those who doubt themselves. The ancestors left me none of that.", "TALK" },
+      { "say", "Locks keep out those who doubt themselves. The ancestors left me none of that." },
     },
     cunning = {
       { "emote", "twirls a thin pick between two thick fingers and eyes the lock. \"Strongboxes, junkboxes, chests. The Shattered Hand taught me to open anything. Tips welcome.\"" },
@@ -8021,7 +8021,7 @@ RL.RACE_LINES.ROGUE.lockpick = {
     },
     mystic = {
       { "emote", "whispers to a lock, and it yields as to an old companion from the grave. \"Everything wishes to be opened. Everything but the grave.\"" },
-      { "say", "Locks keep secrets, and a deathstalker keeps the secrets of locks.", "TALK" },
+      { "say", "Locks keep secrets, and a deathstalker keeps the secrets of locks." },
       { "emote", "runs a pale, dead finger over the keyhole, and a green glow sinks in." },
     },
     cunning = {
@@ -8058,7 +8058,7 @@ RL.RACE_LINES.ROGUE.lockpick = {
     },
     mystic = {
       { "emote", "holds the lockbox to one ear, then the other, as if listening to its secrets. \"It is not asking to be broken. It is asking to be understood, like the wind.\"" },
-      { "say", "Every lock hides a small wind, {pal}. Find where it wants to leave, and let it.", "TALK" },
+      { "say", "Every lock hides a small wind, {pal}. Find where it wants to leave, and let it." },
       { "emote", "breathes on the lock and the latch gives way, as a cloud gives way to the wind." },
     },
     cunning = {
@@ -8096,7 +8096,7 @@ RL.RACE_LINES.ROGUE.stealth = {
       { "say", "Sneaking! The loudest sneak in all of Durotar, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "emote", "folds into a patch of darkness and the eyes glimmer once, then are gone. \"A troll is only a shadow between two shadows, loa-kissed. Do not mind me.\"", "TALK" },
+      { "emote", "folds into a patch of darkness and the eyes glimmer once, then are gone. \"A troll is only a shadow between two shadows, loa-kissed. Do not mind me.\"" },
       { "emote", "draws the dark around the shoulders like a cloak and slides sideways out of sight. \"Hir'eek the bat teaches silence, {pal}. I listen.\"" },
       { "say", "What cannot be seen cannot be struck. The loa taught that long ago." },
     },
@@ -8135,7 +8135,7 @@ RL.RACE_LINES.ROGUE.stealth = {
     mystic = {
       { "emote", "steps into the shade, and the shade seems to lean closer. \"The Cleft of Shadow does not hide the rogue. It only forgets to remember.\"" },
       { "emote", "melts into the dark like dye into water in Durotar. \"Be the stone that no one notices, the wind that no one hears.\"" },
-      { "say", "Quiet is a spirit, and the orc is its guest.", "TALK" },
+      { "say", "Quiet is a spirit, and the orc is its guest." },
     },
     cunning = {
       { "emote", "melts into a patch of Cleft of Shadow gloom, only a gleam of tusk remaining. \"Orcs are loud. That is why nobody checks the quiet ones.\"" },
@@ -8171,7 +8171,7 @@ RL.RACE_LINES.ROGUE.stealth = {
     },
     mystic = {
       { "emote", "fades into a darker patch of dark, and even the grave dust falls silent. \"The shadows know me. They take me in like a lost child of the Undercity.\"" },
-      { "say", "To be unseen is to be everywhere. Every shadow in Tirisfal is my doorway.", "TALK" },
+      { "say", "To be unseen is to be everywhere. Every shadow in Tirisfal is my doorway." },
       { "emote", "seems to thin into the air, as though the veil between the dead and the living had opened." },
     },
     cunning = {
@@ -8208,7 +8208,7 @@ RL.RACE_LINES.ROGUE.stealth = {
     },
     mystic = {
       { "emote", "folds into the shadow of a rock and the outline blurs, like a cloud passing over a hillside. \"The wind does not announce itself. Neither should I.\"" },
-      { "say", "The shen'dorei lived hidden for seven thousand years, {pal}. The shadows know us well.", "TALK" },
+      { "say", "The shen'dorei lived hidden for seven thousand years, {pal}. The shadows know us well." },
       { "emote", "dissolves into the dim with the faintest ripple, like a feather lost in a gale." },
     },
     cunning = {
@@ -8246,7 +8246,7 @@ RL.RACE_LINES.ROGUE.sap = {
       { "say", "Sapped! Everybody saw that! It was the best sap in all of Kalimdor! The Darkspear are SO proud!", "CHEER" },
     },
     mystic = {
-      { "emote", "touches %t on the temple with a venom-dusted finger, and the world drops softly away. \"Shadra's kiss is gentle, if you do not fight it.\"", "TALK" },
+      { "emote", "touches %t on the temple with a venom-dusted finger, and the world drops softly away. \"Shadra's kiss is gentle, if you do not fight it.\"" },
       { "emote", "lets a sleeping foe's head rest on a stone and whispers a rune over it. \"Dream of the loa, little one. They will be kind to you.\"" },
       { "say", "Sleep is the cousin of death, says Bwonsamdi. I only introduce the two." },
     },
@@ -8285,7 +8285,7 @@ RL.RACE_LINES.ROGUE.sap = {
     mystic = {
       { "emote", "touches the foe and the world goes quiet around them. \"Sleep. The ancestors will watch over you, and they are not kind.\"" },
       { "emote", "whispers a lullaby from the red hills of Durotar at %t, and the eyes close. \"Dream deeply. The shadows make fine blankets.\"" },
-      { "say", "Wake with a headache and a memory of nothing, and the wolves will not tell.", "TALK" },
+      { "say", "Wake with a headache and a memory of nothing, and the wolves will not tell." },
     },
     cunning = {
       { "emote", "slips behind %t and raps a sap across the skull with a muffled thump. \"Sleep tight. The Alliance guards will find you tomorrow. Perhaps. The Shattered Hand never rushes.\"" },
@@ -8321,7 +8321,7 @@ RL.RACE_LINES.ROGUE.sap = {
     },
     mystic = {
       { "emote", "whispers into the ear of %t before striking. \"Dream of a quiet place. I will see you there. It is in a crypt.\"" },
-      { "say", "Sleep is a small death. A deathstalker only gives a lesson of it.", "TALK" },
+      { "say", "Sleep is a small death. A deathstalker only gives a lesson of it." },
       { "emote", "taps the brow of the target with a cold finger, and the eyes roll up to white." },
     },
     cunning = {
@@ -8358,7 +8358,7 @@ RL.RACE_LINES.ROGUE.sap = {
     },
     mystic = {
       { "emote", "slips unseen behind %t, breathes a hush at the neck, and delivers a quiet tap. \"Rest. The wind is not done with you yet.\"" },
-      { "say", "Sleep is only a short death with kinder terms. Take it as a gift from the wind.", "TALK" },
+      { "say", "Sleep is only a short death with kinder terms. Take it as a gift from the wind." },
       { "emote", "whispers to the stillness, and the sapped body folds gently to the earth like a falling feather." },
     },
     cunning = {
@@ -8396,7 +8396,7 @@ RL.RACE_LINES.ROGUE.vanish = {
       { "say", "Smoke! Poof! No one knows where I went! Not even me, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "emote", "folds into a curl of smoke and is simply, quietly not there. \"A troll was a shadow, and now is a different one. Hir'eek approves.\"", "TALK" },
+      { "emote", "folds into a curl of smoke and is simply, quietly not there. \"A troll was a shadow, and now is a different one. Hir'eek approves.\"" },
       { "emote", "scatters a handful of ashes into the air, and the ashes drift where the troll stood. \"Bwonsamdi's shadow walks beside me, {pal}. He is shy.\"" },
       { "say", "No one is truly seen. Some of us, like Darkspear headhunters, just help the illusion." },
     },
@@ -8435,7 +8435,7 @@ RL.RACE_LINES.ROGUE.vanish = {
     mystic = {
       { "emote", "steps into a fold in the world and the red dust settles over the gap. \"I was never here. The shadows of the Cleft will swear to it.\"" },
       { "emote", "fades like breath on a cold morning in the Valley of Trials. \"Gone is only another word for elsewhere.\"" },
-      { "say", "Ask the wind over Durotar where I went, and it will say it does not know.", "TALK" },
+      { "say", "Ask the wind over Durotar where I went, and it will say it does not know." },
     },
     cunning = {
       { "emote", "drops a smoke pellet and fades with a flourish of a bow. \"Do not look for me. The Cleft of Shadow will swear I never left.\"" },
@@ -8471,7 +8471,7 @@ RL.RACE_LINES.ROGUE.vanish = {
     },
     mystic = {
       { "emote", "dissolves into the green gloom of grave-mist. \"I was a rumor. Now I am only a rumor again, a Forsaken's whisper in Brill.\"" },
-      { "say", "Where did I go? Everywhere the shadow is, from Tirisfal to Silverpine.", "TALK" },
+      { "say", "Where did I go? Everywhere the shadow is, from Tirisfal to Silverpine." },
       { "emote", "steps through a fold in the air, and the cold of the grave lingers a moment after." },
     },
     cunning = {
@@ -8508,7 +8508,7 @@ RL.RACE_LINES.ROGUE.vanish = {
     },
     mystic = {
       { "emote", "steps sideways, and the world seems to forget where the figure stood. \"Where does a breeze end up when it stops? Ask it, {pal}.\"" },
-      { "say", "I was never here. The wind will tell you so, if you ask it nicely.", "TALK" },
+      { "say", "I was never here. The wind will tell you so, if you ask it nicely." },
       { "emote", "fades into the air like breath on a cold morning, and the silence rushes into the gap." },
     },
     cunning = {
@@ -8549,7 +8549,7 @@ RL.RACE_LINES.WARRIOR.shouts = {
       { "say", "My lungs are bigger than your entire army, {pal}! Listen to them!", "CHEER" },
     },
     mystic = {
-      { "emote", "lets out a low, rolling call that seems to come from far beneath the ground. \"A shout is only a drum beaten by the lungs. Listen to what it says.\"", "TALK" },
+      { "emote", "lets out a low, rolling call that seems to come from far beneath the ground. \"A shout is only a drum beaten by the lungs. Listen to what it says.\"" },
       { "emote", "whispers a single word, and the air itself shudders. \"The loa shout through me, {pal}. I only lend the throat.\"" },
       { "say", "Silence is a kind of scream, the loa say. This is the other kind." },
     },
@@ -8588,11 +8588,11 @@ RL.RACE_LINES.WARRIOR.shouts = {
     mystic = {
       { "emote", "breathes a low note that hums in the bones of the group. \"The voice is a drum. The world dances to it, whether it knows or not.\"" },
       { "emote", "opens the mouth and the sound seems older than the throat. \"The ancestors shout through me. I only lend the breath.\"" },
-      { "say", "A shout is a stone thrown into the air over Durotar. Watch where the ripples land.", "TALK" },
+      { "say", "A shout is a stone thrown into the air over Durotar. Watch where the ripples land." },
     },
     cunning = {
       { "emote", "cups both hands round the tusks and lets out a bellow tuned to carry. \"A shout is a word with a better effect. I say the right ones to the right orcs.\"" },
-      { "emote", "draws breath slowly and lets the roar echo off the walls of Orgrimmar. \"A shout wins wars, if the clans hear it at the right time.\"", "TALKEX" },
+      { "emote", "draws breath slowly and lets the roar echo off the walls of Orgrimmar. \"A shout wins wars, if the clans hear it at the right time.\"" },
       { "say", "They hear the roar. They never hear the Shattered Hand knife behind it." },
     },
     grim = {
@@ -8624,11 +8624,11 @@ RL.RACE_LINES.WARRIOR.shouts = {
     },
     mystic = {
       { "emote", "draws a long breath, and the grass of the plains goes quiet as if listening. \"A shout is a message to the world. The Earth Mother answers when the grass stops trembling.\"" },
-      { "emote", "lets out a low, rolling note that shivers the grass. \"Not every shout needs to be loud to carry across the mesas.\"", "TALK" },
+      { "emote", "lets out a low, rolling note that shivers the grass. \"Not every shout needs to be loud to carry across the mesas.\"" },
       { "say", "Sound is only air remembering a shape. I give it a shape the ancestors would know." },
     },
     cunning = {
-      { "emote", "draws a deep breath and a roar rolls across the field from a chest that sounds like a kodo drum. \"A shout is a tool, {pal}. Aim it where the enemy's courage lives.\"", "TALK" },
+      { "emote", "draws a deep breath and a roar rolls across the field from a chest that sounds like a kodo drum. \"A shout is a tool, {pal}. Aim it where the enemy's courage lives.\"" },
       { "emote", "cups a hand to a horned head and bellows across the mesa, then smiles slowly as the echo returns." },
       { "say", "Why chase the enemy when a tauren roar can make them run to you? Use the lungs, spare the hooves.", "CHUCKLE" },
     },
@@ -8661,7 +8661,7 @@ RL.RACE_LINES.WARRIOR.shouts = {
     },
     mystic = {
       { "emote", "exhales a long, cold sound that is more wind than breath. \"The voice of the dead is the sound the world makes when it listens.\"" },
-      { "say", "Shouts are a spell the throat can cast. Mine casts from somewhere older, beneath Lordaeron.", "TALK" },
+      { "say", "Shouts are a spell the throat can cast. Mine casts from somewhere older, beneath Lordaeron." },
       { "emote", "opens the mouth, and a low moan like a far-off crypt gate rolls over the field." },
     },
     cunning = {
@@ -8698,7 +8698,7 @@ RL.RACE_LINES.WARRIOR.shouts = {
     },
     mystic = {
       { "emote", "stands still and breathes the wind in, then lets it out as a single deep note. \"A shout is only the wind finding a throat. I lend it mine.\"" },
-      { "say", "Even a cry has a shape, {pal}. Mine takes the shape of a standing stone.", "TALK" },
+      { "say", "Even a cry has a shape, {pal}. Mine takes the shape of a standing stone." },
       { "emote", "tilts the head up and a clear tone rolls from the chest, rising until the air itself seems to answer." },
     },
     cunning = {
@@ -8758,7 +8758,7 @@ RL.RACE_LINES.WARRIOR.stances = {
       { "emote", "touches the juju before every change of stance. \"Loa, steady my feet.\"" },
       { "say", "A berserker keeps the loa close, {pal}. Calm or wild, they are always watching." },
       { "emote", "bows briefly to the loa, then settles into the new stance.", "NOD" },
-      { "emote", "stands completely still and the shadows lean in, as if listening. \"A stance is a prayer for the body, to the loa. Some prayers are answered.\"", "TALK" },
+      { "emote", "stands completely still and the shadows lean in, as if listening. \"A stance is a prayer for the body, to the loa. Some prayers are answered.\"" },
     },
   },
   Orc = {
@@ -8775,7 +8775,7 @@ RL.RACE_LINES.WARRIOR.stances = {
     mystic = {
       { "emote", "moves from one stance to the next like a dance with an invisible ancestor. \"The body remembers what the mind forgot. The warriors of Draenor danced so.\"" },
       { "emote", "breathes in, and the weight shifts like a tide. \"A stance is only a way to listen with the whole orc.\"" },
-      { "say", "Stillness is also a stance, and the oldest of the clans.", "TALK" },
+      { "say", "Stillness is also a stance, and the oldest of the clans." },
     },
     cunning = {
       { "emote", "rolls the shoulders and picks a stance as carefully as a Shattered Hand card. \"Every stance is a bluff. Pick the one the enemy does not expect.\"" },
@@ -8811,11 +8811,11 @@ RL.RACE_LINES.WARRIOR.stances = {
     },
     mystic = {
       { "emote", "stands with eyes closed, shifting the weight as the tall grass sways in the breeze. \"A stance is a way of listening with the whole body.\"" },
-      { "emote", "moves one hoof, and the whole posture changes like a cloud shifting shape. \"Water takes the shape of its cup. I take the shape of the moment.\"", "TALK" },
+      { "emote", "moves one hoof, and the whole posture changes like a cloud shifting shape. \"Water takes the shape of its cup. I take the shape of the moment.\"" },
       { "say", "Stillness and motion are two halves of one breath of the Earth Mother." },
     },
     cunning = {
-      { "emote", "settles the shoulders and shifts the weight, the stance changing as smoothly as a deal being reworked. \"A good warrior has many stances, {pal}. The best is whichever the enemy did not prepare for.\"", "TALK" },
+      { "emote", "settles the shoulders and shifts the weight, the stance changing as smoothly as a deal being reworked. \"A good warrior has many stances, {pal}. The best is whichever the enemy did not prepare for.\"" },
       { "emote", "rolls the neck, rocks onto the hooves, and smiles slowly beneath the horns." },
       { "say", "Never fight the same way twice. A centaur who learns your habits has already won.", "NOD" },
     },
@@ -8848,7 +8848,7 @@ RL.RACE_LINES.WARRIOR.stances = {
     },
     mystic = {
       { "emote", "eases the dead body into another stillness, as water finds another shape. \"Every stance is a different silence. I choose which.\"" },
-      { "say", "The body remembers what the mind has lost. The dead only listen.", "TALK" },
+      { "say", "The body remembers what the mind has lost. The dead only listen." },
       { "emote", "sinks into position, and the air of the crypt thickens with the shape." },
     },
     cunning = {
@@ -8885,7 +8885,7 @@ RL.RACE_LINES.WARRIOR.stances = {
     },
     mystic = {
       { "emote", "settles into stillness, the body balanced like a feather on a fingertip. \"A stance is only a way of standing in the wind. Choose yours.\"" },
-      { "say", "Stand like a rock, flow like a gale, burn like a fire, {pal}. Each belongs to its hour.", "TALK" },
+      { "say", "Stand like a rock, flow like a gale, burn like a fire, {pal}. Each belongs to its hour." },
       { "emote", "breathes, and the posture shifts as a cloud shifts, without a seam." },
     },
     cunning = {
@@ -8923,7 +8923,7 @@ RL.RACE_LINES.WARRIOR.aggro = {
       { "say", "Look at me, {pal}! I am the BIGGEST target! Try to miss!", "LAUGH" },
     },
     mystic = {
-      { "emote", "points a bone at %t and speaks a slow, quiet word. \"You will look at the troll now. The loa will make you forget why.\"", "TALK" },
+      { "emote", "points a bone at %t and speaks a slow, quiet word. \"You will look at the troll now. The loa will make you forget why.\"" },
       { "emote", "raises a hand and every angry glare in the room swings toward the troll. \"I am the shadow you cannot ignore, {pal}.\"" },
       { "say", "The loa weave a thread from my heart to your anger. Follow it." },
     },
@@ -8962,7 +8962,7 @@ RL.RACE_LINES.WARRIOR.aggro = {
     mystic = {
       { "emote", "stares and a sudden pull draws the foe's eyes toward the orc. \"Not them. Me. You have always meant me.\"" },
       { "emote", "whispers at %t, and the whisper seems to come from the foe's own mind. \"Look here. The ancestors say the only one that matters is standing right here.\"" },
-      { "say", "You would rather chase a shadow, but this orc is that shadow.", "TALK" },
+      { "say", "You would rather chase a shadow, but this orc is that shadow." },
     },
     cunning = {
       { "emote", "jabs a finger at %t and bellows to draw the glare. \"You there! Come, hit the orc. The Horde carries the loot.\"", "POINT" },
@@ -8998,7 +8998,7 @@ RL.RACE_LINES.WARRIOR.aggro = {
     },
     mystic = {
       { "emote", "gazes at %t, calm and unblinking as a carved totem of the tribe, until the foe's eyes lock on. \"You see no one else. Only me. Only me.\"" },
-      { "emote", "speaks a low word, and the enemy turns as if the ancestors called its name. \"The wind points here. Follow it.\"", "TALK" },
+      { "emote", "speaks a low word, and the enemy turns as if the ancestors called its name. \"The wind points here. Follow it.\"" },
       { "say", "I am the thread of the Earth Mother's web that you cannot stop pulling." },
     },
     cunning = {
@@ -9035,7 +9035,7 @@ RL.RACE_LINES.WARRIOR.aggro = {
     },
     mystic = {
       { "emote", "draws the gaze of %t with a slow, cold stare. \"Look at me. See the end. It is not so far away.\"" },
-      { "say", "You will forget them. They are only noise. I am the one you came to find, in the grave.", "TALK" },
+      { "say", "You will forget them. They are only noise. I am the one you came to find, in the grave." },
       { "emote", "tilts the dead head, and the eyes of the enemy follow without will, as the Scourge's once did." },
     },
     cunning = {
@@ -9072,7 +9072,7 @@ RL.RACE_LINES.WARRIOR.aggro = {
     },
     mystic = {
       { "emote", "turns a calm gaze toward %t, and the air around them seems to bend toward the warrior. \"You wish to strike someone. I am the someone. Look closely.\"" },
-      { "say", "Attention is a wind, and I am its eye. Come closer.", "TALK" },
+      { "say", "Attention is a wind, and I am its eye. Come closer." },
       { "emote", "raises one hand, and the enemy's stare is dragged across the field like a feather in a current of air." },
     },
     cunning = {
@@ -9110,7 +9110,7 @@ RL.RACE_LINES.WARRIOR.charge = {
       { "say", "Surprise, {pal}! A troll! At speed! A very bad idea for you!", "CHEER" },
     },
     mystic = {
-      { "emote", "blurs forward in a rush of hot shadow, the eyes burning toward %t. \"The spirits push at my back. They are very impatient.\"", "TALK" },
+      { "emote", "blurs forward in a rush of hot shadow, the eyes burning toward %t. \"The spirits push at my back. They are very impatient.\"" },
       { "emote", "tilts the head, then lunges across the field in a single bound. \"Closer than a heartbeat, {pal}. Farther than a dream.\"" },
       { "say", "Distance is only a thought the troll body can leave behind, say the loa." },
     },
@@ -9149,7 +9149,7 @@ RL.RACE_LINES.WARRIOR.charge = {
     mystic = {
       { "emote", "runs and the dust seems to lift into the shape of a wolf at the heels. \"The wolf is in front, and I am only the shadow it casts.\"" },
       { "emote", "closes the distance in a heartbeat, gaze locked on %t. \"The space between us was never real, say the ancestors.\"" },
-      { "say", "Fate runs fastest on the feet of the orcs who agree with it.", "TALK" },
+      { "say", "Fate runs fastest on the feet of the orcs who agree with it." },
     },
     cunning = {
       { "emote", "lowers a shoulder and bolts toward %t, already planning the angle. \"Never an honest rush. A Shattered Hand rush, with a trick tucked in.\"" },
@@ -9185,11 +9185,11 @@ RL.RACE_LINES.WARRIOR.charge = {
     },
     mystic = {
       { "emote", "closes the distance to %t in the blink of an eye, a blur like the shadow of a cloud over the plains. \"You looked away for a heartbeat. That was all I needed.\"" },
-      { "emote", "treads the earth lightly, then thunderously as the stride grows. \"The ground trembles before the horns arrive.\"", "TALK" },
+      { "emote", "treads the earth lightly, then thunderously as the stride grows. \"The ground trembles before the horns arrive.\"" },
     },
     cunning = {
       { "emote", "drops the horns and bolts for %t, a slow smile growing as the distance closes. \"Charge! Notice I did not announce it until now.\"" },
-      { "emote", "thunders across the field, hooves drumming, before the enemy can finish a thought. \"The charge is the part they see. The planning is the part they do not, {pal}.\"", "TALK" },
+      { "emote", "thunders across the field, hooves drumming, before the enemy can finish a thought. \"The charge is the part they see. The planning is the part they do not, {pal}.\"" },
       { "say", "Straight lines are boring. A tauren only charges in a straight line to be underestimated.", "CHUCKLE" },
     },
     grim = {
@@ -9222,7 +9222,7 @@ RL.RACE_LINES.WARRIOR.charge = {
     },
     mystic = {
       { "emote", "glides toward %t as if the grave-dust were quicker than it should be. \"It is already done. I am only arriving.\"" },
-      { "say", "Between two heartbeats, I cross the field. I have no heartbeat, so I cross it fast.", "TALK" },
+      { "say", "Between two heartbeats, I cross the field. I have no heartbeat, so I cross it fast." },
       { "emote", "rushes forward, the shadow of the dead following like a banner." },
     },
     cunning = {
@@ -9259,7 +9259,7 @@ RL.RACE_LINES.WARRIOR.charge = {
     },
     mystic = {
       { "emote", "steps once, and the world blurs as the warrior arrives before %t like a gale before its clouds. \"By the time you hear it, it has already happened.\"" },
-      { "say", "Wind does not ask permission. Neither do I.", "TALK" },
+      { "say", "Wind does not ask permission. Neither do I." },
       { "emote", "rushes forward in a swift, silent line, the feathers in the hair streaming behind like pale smoke." },
     },
     cunning = {
@@ -9297,12 +9297,12 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "say", "Who is ready? ALL of you! I can tell! I can smell it, {pal}!", "CHEER" },
     },
     mystic = {
-      { "emote", "chants a low war song in the old tongue, and a faint red glow rises around the group. \"The old drums echo in this voice. They remember how to fight.\"", "TALK" },
+      { "emote", "chants a low war song in the old tongue, and a faint red glow rises around the group. \"The old drums echo in this voice. They remember how to fight.\"" },
       { "emote", "raises both hands and the shadow of a great raptor passes over the group. \"Gonk watches the hunt, {pal}. He likes what he sees.\"" },
     },
     cunning = {
       { "emote", "raises a throwing axe and bellows a rallying cry, tusks gleaming. \"Fight hard, friends! The winners keep the loot, and a troll counts the loot!\"" },
-      { "say", "Shout with me, and I will remember who joined. Bwonsamdi is not the only one keeping a list.", "TALK" },
+      { "say", "Shout with me, and I will remember who joined. Bwonsamdi is not the only one keeping a list." },
       { "emote", "roars and the weapons of the group seem to hum like a Darkspear drum. \"Strike true. I hate paying for repairs.\"" },
     },
     grim = {
@@ -9336,7 +9336,7 @@ RL.RACE_LINES.WARRIOR.battleshout = {
     mystic = {
       { "emote", "calls a single word and the clan seems to stand a hand taller. \"Strength is a memory. I am only reminding you of it.\"" },
       { "emote", "shouts, and for a moment the ancestors answer in the same breath. \"Hear them? They are shouting with us.\"" },
-      { "say", "Before the demon blood there was only the orc and the cry. I give you the cry.", "TALK" },
+      { "say", "Before the demon blood there was only the orc and the cry. I give you the cry." },
     },
     cunning = {
       { "emote", "raises the axe and bellows, quietly signalling the flanks. \"Stronger arms, steadier hands. Now do as told, and I will take the credit, clan or no clan.\"" },
@@ -9372,7 +9372,7 @@ RL.RACE_LINES.WARRIOR.battleshout = {
     },
     mystic = {
       { "emote", "calls out a single deep note, and the very earth seems to hum. \"Awake, spirits of the braves. The ancestors are watching the fight.\"" },
-      { "emote", "raises the chin, and the wind answers in the old tongue. \"Rise, and let the echoes of Mulgore rise with you.\"", "TALK" },
+      { "emote", "raises the chin, and the wind answers in the old tongue. \"Rise, and let the echoes of Mulgore rise with you.\"" },
       { "say", "Ancestors, watch. Your children are about to sing." },
     },
     cunning = {
@@ -9409,7 +9409,7 @@ RL.RACE_LINES.WARRIOR.battleshout = {
     },
     mystic = {
       { "emote", "raises the weapon, and the shouting seems to echo from many throats. \"The ghosts of Lordaeron rise with us. Do you hear them?\"" },
-      { "say", "Come, spirits of the grave, lend the arm what the arm lacks.", "TALK" },
+      { "say", "Come, spirits of the grave, lend the arm what the arm lacks." },
       { "emote", "murmurs a rally in a voice that is two voices, living and dead." },
     },
     cunning = {
@@ -9467,7 +9467,7 @@ RL.RACE_LINES.WARRIOR.battleshout = {
       { "emote", "sings out a war cry of the Empyrean Blades, and every arm grows stronger. \"For the winds!\"" },
       { "say", "The winds lend us strength today! Feel them in your arms!", "ROAR" },
       { "emote", "lifts the blade to the sky as a strong gust sweeps over the line." },
-      { "say", "Listen, {pal}. Every war cry is a prayer, and every prayer is a kind of wind.", "TALK" },
+      { "say", "Listen, {pal}. Every war cry is a prayer, and every prayer is a kind of wind." },
     },
   },
 }
@@ -9484,7 +9484,7 @@ RL.RACE_LINES.WARRIOR.demoshout = {
       { "say", "Your mothers would be so ashamed, Alliance! Hide behind your shields, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "emote", "breathes out a low growl, and the foe's courage seems to drain into the dust. \"I gave your name to Bwonsamdi. He seemed very interested.\"", "TALK" },
+      { "emote", "breathes out a low growl, and the foe's courage seems to drain into the dust. \"I gave your name to Bwonsamdi. He seemed very interested.\"" },
       { "emote", "draws a thumbnail across a tusk, the sound alone enough to make the weak shiver. \"The bones are not on your side today, {pal}. They never were.\"" },
       { "say", "Fear is only a loa that has come to collect." },
     },
@@ -9523,7 +9523,7 @@ RL.RACE_LINES.WARRIOR.demoshout = {
     mystic = {
       { "emote", "speaks a low word and the foe's courage seems to leak out through the boots. \"Your fear is the oldest thing in you, and the ancestors say it is waking.\"" },
       { "emote", "stares into the enemy's eyes and does not blink. \"The ancestors have already counted your days. They said it did not take long.\"" },
-      { "say", "Doubt is a seed. An orc has only watered it.", "TALK" },
+      { "say", "Doubt is a seed. An orc has only watered it." },
     },
     cunning = {
       { "emote", "steps toward the foe with a mocking bow and a booming, cutting laugh. \"Your armour is stolen. Your courage is borrowed. Your plan is worse than a grunt's.\"" },
@@ -9559,7 +9559,7 @@ RL.RACE_LINES.WARRIOR.demoshout = {
     },
     mystic = {
       { "emote", "speaks in a low, almost gentle voice that makes the enemy's hands shake. \"The winds of the plains have forgotten your courage. I saw where it went.\"" },
-      { "emote", "lets a shadow pass across the face as a cloud crosses the plains. \"You carry so much fear already, and An'she sees it. I only open the lid.\"", "TALK" },
+      { "emote", "lets a shadow pass across the face as a cloud crosses the plains. \"You carry so much fear already, and An'she sees it. I only open the lid.\"" },
       { "say", "Every bully is a frightened thing in a loud coat. The Earth Mother sees the coat." },
     },
     cunning = {
@@ -9596,7 +9596,7 @@ RL.RACE_LINES.WARRIOR.demoshout = {
     },
     mystic = {
       { "emote", "whispers the foe's fears back to them, lazily. \"You are afraid because you know how this ends. I have seen the end already.\"" },
-      { "say", "Your strength is a candle at the mouth of a crypt. Watch it gutter.", "TALK" },
+      { "say", "Your strength is a candle at the mouth of a crypt. Watch it gutter." },
       { "emote", "breathes a gray chill over the enemy, who shrinks a little." },
     },
     cunning = {
@@ -9633,7 +9633,7 @@ RL.RACE_LINES.WARRIOR.demoshout = {
     },
     mystic = {
       { "emote", "lowers the voice to a hushed, carrying whisper that curls round the foe like cold air. \"The wind has told me how this ends. You will not enjoy it.\"" },
-      { "say", "Do you hear that? That is the sound of courage leaking out like air from a torn sail.", "TALK" },
+      { "say", "Do you hear that? That is the sound of courage leaking out like air from a torn sail." },
       { "emote", "tilts the head and watches the foe with pitying eyes, as though already mourning, a breeze stirring the feathers." },
     },
     cunning = {
@@ -9671,7 +9671,7 @@ RL.RACE_LINES.WARRIOR.intimidating = {
       { "say", "Scared of a troll? You ought to be, {pal}! We are the scariest thing in the jungle!", "LAUGH" },
     },
     mystic = {
-      { "emote", "stares into the foe until the eyes seem to burn with an old green fire. \"Bwonsamdi is standing behind you. Do not turn around.\"", "TALK" },
+      { "emote", "stares into the foe until the eyes seem to burn with an old green fire. \"Bwonsamdi is standing behind you. Do not turn around.\"" },
       { "emote", "lets out a low hiss like a serpent in the reeds, and the foe stumbles backward. \"Shadra's whisper is in your ear, {pal}. She is not kind.\"" },
       { "say", "What you fear stands just behind your shoulder. Bwonsamdi has always been there." },
     },
@@ -9710,7 +9710,7 @@ RL.RACE_LINES.WARRIOR.intimidating = {
     mystic = {
       { "emote", "releases a low cry that echoes as if from the walls of a long-dead valley on Draenor. \"The ancestors wail with me. Few foes can bear the sound.\"" },
       { "emote", "stares down the enemy and something behind the eyes seems to growl. \"Run now. The dead wolves are hungry.\"" },
-      { "say", "Fear is a door. The orcs have only held it open.", "TALK" },
+      { "say", "Fear is a door. The orcs have only held it open." },
     },
     cunning = {
       { "emote", "lets out a sudden orcish roar that sends enemies skittering. \"Run. It will only take five seconds. Longer, if you are clever.\"" },
@@ -9746,7 +9746,7 @@ RL.RACE_LINES.WARRIOR.intimidating = {
     },
     mystic = {
       { "emote", "closes the eyes, and a deep, hollow bellow rolls from the chest like thunder over a distant mesa. \"Hear the storm that waits in every tauren. Flee before it breaks.\"" },
-      { "emote", "whispers a word from the old tongue, and the air goes cold. \"The ancestors stand behind me. Count them, and flee.\"", "TALK" },
+      { "emote", "whispers a word from the old tongue, and the air goes cold. \"The ancestors stand behind me. Count them, and flee.\"" },
       { "say", "Even a still lake in Mulgore holds a storm. You have woken mine." },
     },
     cunning = {
@@ -9783,7 +9783,7 @@ RL.RACE_LINES.WARRIOR.intimidating = {
     },
     mystic = {
       { "emote", "breathes out cold, and the whispers of the dead rise with it. \"They are watching you. They have been watching since the grave.\"" },
-      { "say", "You hear them, do you not? The ones behind you. They are always behind you.", "TALK" },
+      { "say", "You hear them, do you not? The ones behind you. They are always behind you." },
       { "emote", "opens the arms, and the shadows of the dead reach for the foe." },
     },
     cunning = {
@@ -9820,7 +9820,7 @@ RL.RACE_LINES.WARRIOR.intimidating = {
     },
     mystic = {
       { "emote", "opens the mouth and a cold, rising wind howls out, as if the sky itself had learned to scream. \"Hear it? That is the wind that was lost. It is not pleased.\"" },
-      { "say", "Tremble, or do not. The wind does not care which.", "TALK" },
+      { "say", "Tremble, or do not. The wind does not care which." },
       { "emote", "stares down the foe with eyes gone pale as a winter sky." },
     },
     cunning = {
@@ -9858,7 +9858,7 @@ RL.RACE_LINES.WARRIOR.challenging = {
       { "say", "Line up, line up! The troll takes all comers, and the troll is NOT shy, {pal}!", "CHEER" },
     },
     mystic = {
-      { "emote", "raises a hand, and every shadow on the field bends toward the troll. \"Look at me. Only at me. The others are not worth your eyes.\"", "TALK" },
+      { "emote", "raises a hand, and every shadow on the field bends toward the troll. \"Look at me. Only at me. The others are not worth your eyes.\"" },
       { "emote", "shakes a rattle, and the enemy forgets everything but the sound. \"You will remember this day, {pal}. Hakkar himself would not.\"" },
       { "say", "A drum draws every ear in the room, whether it wants to or not." },
     },
@@ -9897,11 +9897,11 @@ RL.RACE_LINES.WARRIOR.challenging = {
     mystic = {
       { "emote", "calls a name to the enemies, and the name is the spirit of the wolf. \"Look here. Look only here. The rest of the world is a dream of the ancestors.\"" },
       { "emote", "holds the gaze of every foe at once, tusks glinting. \"You will not see the others. They have become shadow.\"" },
-      { "say", "Attention is a rope. An orc has thrown it, and you have caught it.", "TALK" },
+      { "say", "Attention is a rope. An orc has thrown it, and you have caught it." },
     },
     cunning = {
       { "emote", "roars and smacks a shield with an axe, drawing every glare in the room. \"All of you, over here. This orc carries the loot.\"" },
-      { "emote", "waves both arms like a tavern showman at Orgrimmar's Valley of Strength. \"Look at me! I am the juiciest target. Do not be shy.\"", "TALKEX" },
+      { "emote", "waves both arms like a tavern showman at Orgrimmar's Valley of Strength. \"Look at me! I am the juiciest target. Do not be shy.\"" },
       { "say", "Come, come! Stab me, not my clan! I have more armour." },
     },
     grim = {
@@ -9933,7 +9933,7 @@ RL.RACE_LINES.WARRIOR.challenging = {
     },
     mystic = {
       { "emote", "stands utterly still like a totem while the air bends around the horns. \"Every eye, every blade, every wish for violence. Turn it toward me.\"" },
-      { "emote", "speaks a single word of the old tongue that rings like a bell off the mesa. \"Come. I am the still place in the storm.\"", "TALK" },
+      { "emote", "speaks a single word of the old tongue that rings like a bell off the mesa. \"Come. I am the still place in the storm.\"" },
       { "say", "They will break on me as the tribes' enemies broke on the Thousand Needles." },
     },
     cunning = {
@@ -9970,7 +9970,7 @@ RL.RACE_LINES.WARRIOR.challenging = {
     },
     mystic = {
       { "emote", "calls every shadow on the field toward the warrior with a slow, outstretched palm. \"Come. I am the door you wished to walk through, from the grave.\"" },
-      { "say", "All eyes upon me, and mine upon none. I am the quiet center, dead and still.", "TALK" },
+      { "say", "All eyes upon me, and mine upon none. I am the quiet center, dead and still." },
       { "emote", "stands motionless as a tomb statue, and every enemy cannot help but look." },
     },
     cunning = {
@@ -10007,7 +10007,7 @@ RL.RACE_LINES.WARRIOR.challenging = {
     },
     mystic = {
       { "emote", "plants the feet and speaks into the air, and every head in earshot turns to face the warrior. \"Look at me. Only me. The wind has set this stage.\"" },
-      { "say", "Leave the others be. I am the quietest thing under this sky, and the only thing you will remember.", "TALK" },
+      { "say", "Leave the others be. I am the quietest thing under this sky, and the only thing you will remember." },
       { "emote", "raises one hand, and a gentle breeze draws every enemy gaze toward the lone figure." },
     },
     cunning = {
@@ -10050,7 +10050,7 @@ RL.RACE_LINES.WARRIOR.battlestance = {
     },
     cunning = {
       { "emote", "steps forward with a balanced, tusked grin. \"Balanced. Ready. Every swing counts, and so does every coin.\"" },
-      { "say", "Charge, strike, retreat. The old Darkspear plan is the best plan.", "TALK" },
+      { "say", "Charge, strike, retreat. The old Darkspear plan is the best plan." },
       { "emote", "spins a throwing axe in a lazy circle. \"Plenty of room for a Darkspear to work.\"" },
     },
     grim = {
@@ -10067,7 +10067,7 @@ RL.RACE_LINES.WARRIOR.battlestance = {
       { "emote", "lifts the axe to the sky in salute to the loa, then sets the feet. \"Ready, and blessed.\"" },
       { "say", "Battle Stance, {pal}. The loa like a troll who is ready for anything." },
       { "emote", "rolls the shoulders and hums a short shrine song." },
-      { "emote", "settles into a stance and murmurs a prayer to Gonk under the breath. \"The hunt begins with the first careful step. This is mine.\"", "TALK" },
+      { "emote", "settles into a stance and murmurs a prayer to Gonk under the breath. \"The hunt begins with the first careful step. This is mine.\"" },
     },
   },
   Orc = {
@@ -10084,7 +10084,7 @@ RL.RACE_LINES.WARRIOR.battlestance = {
     mystic = {
       { "emote", "finds the point of balance as if the red earth were tilting toward it. \"Battle is a river. The orc is the stone it turns around.\"" },
       { "emote", "breathes out and the axe settles as though it had never moved. \"The first stance is the one the ancestors taught: simple, open, ready.\"" },
-      { "say", "Nothing in my hands but the moment, and the axe of my clan fathers.", "TALK" },
+      { "say", "Nothing in my hands but the moment, and the axe of my clan fathers." },
     },
     cunning = {
       { "emote", "falls into a balanced stance, one hand free for a trick. \"The classic. Boring. Exactly what the Alliance expects of an orc.\"" },
@@ -10120,7 +10120,7 @@ RL.RACE_LINES.WARRIOR.battlestance = {
     },
     mystic = {
       { "emote", "breathes out until the very air seems to settle around the horns. \"Between attack and defense is a quiet place. The Earth Mother stands there too.\"" },
-      { "emote", "traces a small circle in the dust with a hoof. \"A circle has no weak side. I try to be one.\"", "TALK" },
+      { "emote", "traces a small circle in the dust with a hoof. \"A circle has no weak side. I try to be one.\"" },
       { "say", "The warrior is the wind before the storm: calm, and full of rain to come." },
     },
     cunning = {
@@ -10157,7 +10157,7 @@ RL.RACE_LINES.WARRIOR.battlestance = {
     },
     mystic = {
       { "emote", "settles into a ready stillness, hands loose and the dead eyes elsewhere. \"Balance is the space between two ends. I stand in it, between the living and the dead.\"" },
-      { "say", "The sword knows the way. I merely hold it, as the grave holds me.", "TALK" },
+      { "say", "The sword knows the way. I merely hold it, as the grave holds me." },
       { "emote", "breathes out, though there is no breath to give, and the weapon stills in the hand." },
     },
     cunning = {
@@ -10194,7 +10194,7 @@ RL.RACE_LINES.WARRIOR.battlestance = {
     },
     mystic = {
       { "emote", "eases into a balanced stance, the weapon lifted lightly, as if held up by the wind. \"Between attack and defense there is a quiet. Here I stand.\"" },
-      { "say", "Balance is the secret, {pal}. Everything else is the wind's idea.", "TALK" },
+      { "say", "Balance is the secret, {pal}. Everything else is the wind's idea." },
       { "emote", "breathes in, and the posture finds its own balance as a feather finds the air." },
     },
     cunning = {
@@ -10232,7 +10232,7 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
       { "say", "I am a wall! A big, loud, green-ish wall! Try to climb me, {pal}!", "LAUGH" },
     },
     mystic = {
-      { "emote", "lowers the head behind the shield and murmurs to the loa of the earth. \"A wall is only patience made into stone.\"", "TALK" },
+      { "emote", "lowers the head behind the shield and murmurs to the loa of the earth. \"A wall is only patience made into stone.\"" },
       { "emote", "stands very still, the shield a moon of dull iron against the dark. \"I will outlast the spear and the arrow, {pal}. Hir'eek keeps watch for me.\"" },
       { "say", "What cannot be moved is already a kind of loa." },
     },
@@ -10271,7 +10271,7 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
     mystic = {
       { "emote", "settles behind the shield and goes very still, like stone remembering mountains. \"A wall does not strike. It decides what may pass, as the gate of Orgrimmar does.\"" },
       { "emote", "lowers the head and the shield seems to hum. \"The ancestors stand behind me. Behind them, the world.\"" },
-      { "say", "Patience is armor, and an orc wears it often.", "TALK" },
+      { "say", "Patience is armor, and an orc wears it often." },
     },
     cunning = {
       { "emote", "drops behind the shield and peeks out with a slow, tusky smile. \"I do not run. I let the Alliance tire themselves on an orc wall.\"" },
@@ -10307,7 +10307,7 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
     },
     mystic = {
       { "emote", "stands very still while the shadow of a great mesa seems to fall across the shield. \"The mountain does not move to meet the storm. It waits, and the storm tires.\"" },
-      { "emote", "lowers the horned head and breathes slow and deep. \"I am the root of the grass. Pull as you will.\"", "TALK" },
+      { "emote", "lowers the horned head and breathes slow and deep. \"I am the root of the grass. Pull as you will.\"" },
       { "say", "Hold the line, and the line will hold the world. So the ancestors say." },
     },
     cunning = {
@@ -10344,7 +10344,7 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
     },
     mystic = {
       { "emote", "sinks behind the shield, and the dark seems to pool there like a crypt well. \"The wall is not made of iron. It is made of what refuses to fall.\"" },
-      { "say", "Stillness, and the long patience of the dead. I will outlast what comes.", "TALK" },
+      { "say", "Stillness, and the long patience of the dead. I will outlast what comes." },
       { "emote", "lowers the head, and every blow seems to fall on the distant stone of a tomb." },
     },
     cunning = {
@@ -10381,7 +10381,7 @@ RL.RACE_LINES.WARRIOR.defensivestance = {
     },
     mystic = {
       { "emote", "settles behind the shield and the air around the warrior grows strangely still. \"The eye of the storm is the calmest place. I have learned to stand there.\"" },
-      { "say", "A wall is only wind that has decided to stay, {pal}.", "TALK" },
+      { "say", "A wall is only wind that has decided to stay, {pal}." },
       { "emote", "lowers the head, and the shield hums faintly with a trapped breeze." },
     },
     cunning = {
@@ -10419,7 +10419,7 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
       { "say", "Rage! Fury! Rum! Hit things! The Darkspear way, {pal}!", "CHEER" },
     },
     mystic = {
-      { "emote", "goes completely still, then the eyes flash a hot, unnatural red. \"Something older than me is in the room, {pal}. It wants out.\"", "TALK" },
+      { "emote", "goes completely still, then the eyes flash a hot, unnatural red. \"Something older than me is in the room, {pal}. It wants out.\"" },
       { "emote", "mutters to Hakkar's enemies and the loa of rage, and the air grows thick and hot. \"The berserk is a loa, too, {pal}. I only lend it a body.\"" },
       { "say", "The red tide rises, and the troll becomes the tide." },
     },
@@ -10458,7 +10458,7 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
     mystic = {
       { "emote", "falls into red-edged silence, then explodes into motion. \"Rage is only a spirit, and it has been waiting in the orcs a long time.\"" },
       { "emote", "lets the eyes burn like embers while the voice drops very low. \"The old blood sings in me, and I sing back.\"" },
-      { "say", "Do not fear the fury. Fear the orc who forgot how to hold it.", "TALK" },
+      { "say", "Do not fear the fury. Fear the orc who forgot how to hold it." },
     },
     cunning = {
       { "emote", "narrows the eyes and lets a controlled rage seep through the orcish limbs. \"Rage, but with a plan. Mostly.\"" },
@@ -10494,13 +10494,13 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
     },
     mystic = {
       { "emote", "lets the eyes burn red and the breath come out in clouds. \"A storm lives in the chest of every tauren. Today I open the door.\"" },
-      { "emote", "stomps once, and the plains answer with a low rumble. \"Fury is only fear that has found its voice.\"", "TALK" },
+      { "emote", "stomps once, and the plains answer with a low rumble. \"Fury is only fear that has found its voice.\"" },
       { "say", "Beware the quiet ones, for they have thunder saved up like the plains before rain." },
     },
     cunning = {
       { "emote", "lets the stance slide into a lean, wild lunge, a smile too wide for the muzzle. \"Berserker Stance. They think I have lost control. Let them think it, {pal}.\"" },
       { "emote", "rolls the shoulders and lets the eyes burn red with calculated fury, horns lowered." },
-      { "say", "Rage is a tool. A tauren holds it by the handle and lets the enemy have the blade.", "TALK" },
+      { "say", "Rage is a tool. A tauren holds it by the handle and lets the enemy have the blade." },
     },
     grim = {
       { "emote", "lets the stance fall away and a red fury take the eyes, the horns lowering. \"Berserker Stance. Stay out of the way.\"", "ROAR" },
@@ -10531,7 +10531,7 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
     },
     mystic = {
       { "emote", "lets the green glow in the eyes boil, as though a hundred dead voices were shouting at once. \"I hear them all. They want only one thing. I give it.\"" },
-      { "say", "Rage is only grief with its eyes open. The Forsaken have a full measure of both.", "TALK" },
+      { "say", "Rage is only grief with its eyes open. The Forsaken have a full measure of both." },
       { "emote", "trembles, the shadow around the dead body flaring red at the edges." },
     },
     cunning = {
@@ -10568,7 +10568,7 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
     },
     mystic = {
       { "emote", "closes the eyes, and a sharp wind rises around the warrior, crackling with something old. \"The wind spirits are lost, and the wind in me is furious. Hear it.\"" },
-      { "say", "Rage is only grief with a sharper edge, {pal}. Today I let it cut.", "TALK" },
+      { "say", "Rage is only grief with a sharper edge, {pal}. Today I let it cut." },
       { "emote", "opens the eyes, and they burn like dawn through storm clouds." },
     },
     cunning = {

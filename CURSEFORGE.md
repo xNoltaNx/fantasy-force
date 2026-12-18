@@ -208,7 +208,7 @@ Type `/ff help` to see these in game. `<name>` and `<item>` are yours to fill in
 | Command | What it does |
 |---|---|
 | `/rp` | Show or hide the RP lines icon |
-| `/rp <situation>` | Say a random line: `/rp mage`, `/rp water` (hold Shift: `/say`; hold Alt: the emote only) |
+| `/rp <situation>` | Say a random line: `/rp mage`, `/rp water` (hold Shift: the other chat; hold Alt: the emote only) |
 | `/rp <situation> <n>` | Say that situation's line number n |
 | `/rp list` | Your situations, in chat |
 | `/rp edit` | Add, change or delete lines and situations |
