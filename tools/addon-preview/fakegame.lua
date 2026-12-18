@@ -1153,6 +1153,71 @@ function FakeGame.newClient(o)
     local s = slotOf(bag, slot)
     client.cursor = s and n < s.count and { bag = bag, slot = slot, id = s.id, count = n } or nil
   end
+  -- A slot used, as the game's right-click on a bank slot makes it (Forever's BankPanelItemButtonMixin:OnClick) while
+  -- the bank is open: a bank slot's stack goes to the bags, a bag slot's to the bank, onto stacks of it with room
+  -- first, then into the first free slot it fits; what finds no room stays, with the game's red line. Every slot
+  -- touched locks until the server answers, as a move's do. Each call is kept in client.used ("bag:slot").
+  env.C_Container.UseContainerItem = function(bag, slot)
+    client.used = client.used or {}
+    client.used[#client.used + 1] = bag .. ":" .. slot
+    local inBank = bankSet()[bag]
+    if inBank and not client.bankOpen then return uiError("You must be at a bank.") end
+    if not client.bankOpen then return end -- using an item away from the bank: nothing the tests need
+    if client.locks[bag .. ":" .. slot] then
+      client.lockViolations = client.lockViolations + 1
+      return uiError("That item is busy.")
+    end
+    local s = slotOf(bag, slot)
+    if not s then return end
+    local targets = {}
+    if inBank then
+      for b = 0, env.NUM_BAG_SLOTS do targets[#targets + 1] = b end
+    else
+      for _, b in ipairs(o.bankBags or {}) do targets[#targets + 1] = b end
+    end
+    local max = env.C_Item.GetItemMaxStackSizeByID(s.id) or 20
+    local touched = {}
+    for _, b in ipairs(targets) do
+      for i = 1, slots(b) do
+        local t = o.bags[b][i]
+        if s.count > 0 and t and t.id == s.id and t.count < max and not client.locks[b .. ":" .. i] then
+          local n = math.min(max - t.count, s.count)
+          t.count, s.count = t.count + n, s.count - n
+          touched[#touched + 1] = { bag = b, slot = i }
+        end
+      end
+    end
+    for _, b in ipairs(targets) do
+      for i = 1, slots(b) do
+        if s.count > 0 and not o.bags[b][i] and fitsBag(s.id, b) then
+          o.bags[b][i] = { id = s.id, count = s.count }
+          s.count = 0
+          touched[#touched + 1] = { bag = b, slot = i }
+        end
+      end
+    end
+    if s.count > 0 then uiError(inBank and "Inventory is full." or "Your bank is full.") end
+    if s.count <= 0 then o.bags[bag][slot] = false end
+    if #touched == 0 then return end
+    client.moves = (client.moves or 0) + 1
+    local from = { bag = bag, slot = slot }
+    client.locks[bag .. ":" .. slot] = true
+    for _, t in ipairs(touched) do client.locks[t.bag .. ":" .. t.slot] = true end
+    client.maxInFlight = math.max(client.maxInFlight, 1)
+    for _, t in ipairs(touched) do settle(from, t) end
+  end
+  env.C_Container.GetContainerItemLink = function(bag, slot)
+    local s = slotOf(bag, slot)
+    return s and itemLink(s.id) or nil
+  end
+  -- the tooltip for a bag or bank slot (GameTooltip:SetBagItem): the item's, and which slot (tooltip._bagSlot)
+  function Frame.SetBagItem(f, bag, slot)
+    local s = slotOf(bag, slot)
+    if not s then return false end
+    f:SetItemByID(s.id)
+    f._bagSlot = bag .. ":" .. slot
+    return true
+  end
   env.ClearCursor = function() client.cursor = nil end
   -- the bank: its window (the game's BankFrame, drawn from opts.bankBags' first tab) and its events
   client.openBank = function()
@@ -1602,7 +1667,7 @@ function FakeGame.click(client, f, button)
 end
 
 -- Escape: an override binding of the key clicks its button; else the game hides the shown frames named in
--- UISpecialFrames.
+-- UISpecialFrames, and its own panels: an open bank window closes, and with it the bank (BANKFRAME_CLOSED).
 function FakeGame.pressEscape(client)
   local command = client.keyCommand("ESCAPE")
   local target, button = tostring(command or ""):match("^CLICK (.-):(.*)$")
@@ -1630,6 +1695,10 @@ function FakeGame.pressEscape(client)
       f:Hide()
       closed = true
     end
+  end
+  if client.bankOpen and client.env.BankFrame and client.env.BankFrame:IsShown() then
+    client.closeBank()
+    closed = true
   end
   return closed
 end

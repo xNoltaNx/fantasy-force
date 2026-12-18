@@ -696,9 +696,17 @@ plain:Hide()
 O.opts.noAtlases = nil
 O.closeBags()
 check(not shown(sb), "closing the bags hides it")
--- the bank's, right of the bank window at its top; clicking it sorts
+-- the bank's, right of the bank window at its top; clicking it sorts (with the Guild Bank window off: while that's open
+-- beside the bank, its own Sort is the one, and this one steps aside)
 messy()
 O.openBags()
+O.openBank()
+run(1)
+local gb = O.ns.bankView.window
+check(gb and gb.frame:IsShown() and not shown(side(O, "Bank")) and shown(gb.sortButton)
+  and gb.sortButton.icon._atlas == "bags-button-autosort-up", "the Guild Bank window open: its Sort, none beside the bank")
+O.closeBank()
+O.ns.bankView.setOpensAtBank(false)
 O.openBank()
 run(1)
 local kb, bankWin = side(O, "Bank"), O.env.BankFrame

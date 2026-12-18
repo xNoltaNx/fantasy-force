@@ -698,7 +698,7 @@ end
 function BV.opensAtBank() return not (type(FantasyForceCharDB) == "table" and FantasyForceCharDB.bankView == false) end
 function BV.setOpensAtBank(on)
   if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
-  FantasyForceCharDB.bankView = (not on) and false or nil
+  if on then FantasyForceCharDB.bankView = nil else FantasyForceCharDB.bankView = false end
   if not on then BV.close() elseif BV.atBank and x.isBankAlt() then BV.open() end
 end
 

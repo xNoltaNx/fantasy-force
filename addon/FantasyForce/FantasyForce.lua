@@ -6818,9 +6818,15 @@ function panel.makeOptions(page)
     "A round button on the minimap that opens this window.")
   o.bankAlt = check(s, RIGHT, -62, "Bank alt", function(on) ui.askBankAlt(on) end,
     "Share this character's bags, bank and gold as the guild bank (officers; it asks first).")
-  -- under it, on the bank alt only: the Sort on opening the bank (BankSort.lua)
+  -- under it, on the bank alt only: the Guild Bank window at the bank (BankView.lua), and the Sort on opening the bank
+  -- (BankSort.lua)
+  if ns.bankView then
+    o.bankView = check(s, RIGHT + 22, -86, "Open the Guild Bank view at the bank", function(on) ns.bankView.setOpensAtBank(on) end,
+      "At the bank, the guild bank's tabs, kinds and search open beside the game's bank window. Off: only the game's window.")
+  end
   if ns.bankSort then
-    o.sortOnOpen = check(s, RIGHT + 22, -86, "Sort the bank when I open it", function(on) ns.bankSort.setSortsOnOpen(on) end,
+    o.sortOnOpen = check(s, RIGHT + 22, ns.bankView and -110 or -86, "Sort the bank when I open it",
+      function(on) ns.bankSort.setSortsOnOpen(on) end,
       "Each time you open the bank, its things and your bags go into the guild bank's order.")
   end
   o.moreCharacter = more(s)
@@ -6927,13 +6933,18 @@ function panel.refreshOptions()
   local sortShown = o.sortOnOpen and ns.bankSort and isBankAlt()
   setChecked(o.sortOnOpen, sortShown and ns.bankSort.sortsOnOpen())
   showIf(o.sortOnOpen, sortShown)
+  local viewShown = o.bankView and ns.bankView and isBankAlt()
+  setChecked(o.bankView, viewShown and ns.bankView.opensAtBank())
+  showIf(o.bankView, viewShown)
   local roles = {}
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
   setChecked(o.minimap, not (type(db.minimap) == "table" and db.minimap.hide))
   local moreChar, moreAccent = o.moreCharacter and o.moreCharacter.open, o.moreAccent and o.moreAccent.open
   local H = panel.SECTION_H
-  o.characterSection:SetHeight(H.character + ((moreChar or sortShown) and H.more or 0))
+  -- room under Bank alt for its ticks (one a row), or for More's loot row
+  local ticks = (sortShown and 1 or 0) + (viewShown and 1 or 0)
+  o.characterSection:SetHeight(H.character + math.max(moreChar and 1 or 0, ticks) * H.more)
   o.accentSection:SetHeight(H.accent + (moreAccent and H.more or 0))
   showIf(o.lootLabel, moreChar)
   o.loot.show(moreChar)

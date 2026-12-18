@@ -222,3 +222,150 @@ check(slotsOf(v) == "[Weapons], Arcanite Reaper 1, [Head], Lionheart Helm 1", "G
 FakeGame.click(O, v.tabs[1])
 
 print("bank-view: the window at the bank ok")
+
+-- ------------------------------------------------------ take, put in, link --
+-- The slots work as the game's bank slots: a click takes a stack to the bags (the game's right-click on a bank slot,
+-- C_Container.UseContainerItem), dragging one in puts it in the bank (C_Container.PickupContainerItem on a bank slot,
+-- as the game's slot takes a drop), shift-click links it. The view follows as the server answers.
+local function slotNamed(name)
+  for _, line in ipairs(v.lines) do
+    for _, b in ipairs(line.slots or {}) do if shown(b) and b.entry.name == name then return b end end
+  end
+  return nil
+end
+local function at(bag, slot)
+  local x = O.opts.bags[bag][slot]
+  return x and (ITEMS[x.id].name .. " " .. x.count) or "-"
+end
+O.used = {}
+FakeGame.click(O, slotNamed("Runecloth"), "LeftButton")
+check(O.used[1] == "6:2", "a click takes Runecloth's biggest stack (bank tab 6, slot 2), as the game's right-click: "
+  .. tostring(O.used[1]))
+run(1)
+check(at(6, 2) == "-" and at(0, 2) == "Runecloth 20" and at(0, 3) == "Runecloth 5",
+  "into the bags, onto the Runecloth there first: " .. at(0, 2) .. ", " .. at(0, 3))
+check(slotsOf(v):find("Runecloth 20", 1, true), "the view follows: Runecloth 20 left in the bank: " .. slotsOf(v))
+FakeGame.click(O, slotNamed("Bolt of Runecloth"), "RightButton")
+check(O.used[2] == "7:2", "a right-click too: " .. tostring(O.used[2]))
+run(1)
+check(at(0, 4) == "Bolt of Runecloth 4", "to the bags' first free slot: " .. at(0, 4))
+-- the tooltip is the game's own for that slot
+slotNamed("Dreamfoil")._scripts.OnEnter(slotNamed("Dreamfoil"))
+check(O.env.GameTooltip._text == "Dreamfoil" and O.env.GameTooltip._bagSlot == "6:1", "the game's tooltip for its slot: "
+  .. tostring(O.env.GameTooltip._bagSlot))
+slotNamed("Dreamfoil")._scripts.OnLeave(slotNamed("Dreamfoil"))
+-- putting in: Thorium Bar picked up from the bags, put down on the view, goes in the first free bank slot
+O.env.C_Container.PickupContainerItem(0, 1)
+v.list._scripts.OnReceiveDrag(v.list)
+check(O.cursor == nil and O.used[3] == nil, "dropped in: off the cursor, no use call")
+run(1)
+check(at(0, 1) == "-" and at(6, 2) == "Thorium Bar 20", "in the bank's first free slot: " .. at(6, 2))
+check(slotsOf(v):find("[Metal and stone], Thorium Bar 20", 1, true), "and in the view: " .. slotsOf(v))
+-- an item of which the bank has a stack with room goes onto it; a click with it held puts it in too
+O.env.C_Container.PickupContainerItem(0, 3) -- the 5 Runecloth
+FakeGame.click(O, slotNamed("Dreamfoil"), "LeftButton")
+run(1)
+check(at(6, 5) == "Runecloth 12" and at(0, 3) == "-", "onto the bank's Runecloth with room: " .. at(6, 5))
+-- dragging a slot picks one stack up, as the game's
+slotNamed("Peacebloom")._scripts.OnDragStart(slotNamed("Peacebloom"))
+check(O.cursor and O.cursor.id == 2447 and O.cursor.bag == 7, "dragging picks its stack up")
+O.env.ClearCursor()
+-- shift-click links it
+O.shift = true
+FakeGame.click(O, slotNamed("Dreamfoil"), "LeftButton")
+O.shift = false
+check(tostring(O.ns.AccentChat.describeLine()):find("Dreamfoil", 1, true), "shift-click links it: "
+  .. tostring(O.ns.AccentChat.describeLine()))
+check(#O.used == 2, "and takes nothing")
+O.ns.AccentChat.line.close()
+
+-- In a fight it still shows, but taking and putting in wait, and it says so.
+O.combat = true
+FakeGame.click(O, slotNamed("Peacebloom"), "LeftButton")
+O.env.C_Container.PickupContainerItem(0, 2)
+v.list._scripts.OnReceiveDrag(v.list)
+check(#O.used == 2 and at(7, 1) == "Peacebloom 14", "in a fight nothing moves")
+check(shown(W.frame) and W.footer._text == "Wait till the fight's over.", "it says why: " .. tostring(W.footer._text))
+O.env.ClearCursor()
+O.combat = false
+run(5)
+check(not W.footer._text:find("fight", 1, true), "which goes after a few seconds: " .. tostring(W.footer._text))
+-- the foot says the bank's free slots
+check(W.footer._text == "8 free slots", "the bank's free slots: " .. tostring(W.footer._text))
+
+print("bank-view: take, put in, link ok")
+
+-- ---------------------------------------------------- opening and closing --
+-- It goes the moment the bank closes (BANKFRAME_CLOSED), whatever the game's window does: Escape (the game closes its
+-- bank window), walking away (the server ends it), the game's X.
+fill()
+O.pressEscape = function() return FakeGame.pressEscape(O) end
+check(O.pressEscape() and not O.bankOpen and not shown(W.frame), "Escape closes the bank, and the window with it")
+O.openBank()
+run(0.2)
+check(shown(W.frame), "open again with the bank")
+-- walking away: the server ends the bank before the game's window has gone; the window doesn't wait for it
+O.bankOpen = false
+O.fire("BANKFRAME_CLOSED")
+check(shown(bankWin) and not shown(W.frame), "walking away: gone at once, the game's window still up")
+O.closeBank()
+-- its own X at the bank folds it to one icon beside the bank's window, which opens it again
+O.openBank()
+run(0.2)
+local folded = O.env.FantasyForceGuildBankIcon
+check(not shown(folded), "no icon while it's open")
+check(not shown(O.env.FantasyForceSortBank), "and the Sort beside the bank steps aside for the window's own")
+FakeGame.click(O, W.frame.CloseButton)
+folded = O.env.FantasyForceGuildBankIcon
+check(not shown(W.frame) and shown(folded), "its X folds it to an icon")
+check(folded:GetLeft() >= bankWin:GetRight() and folded:GetLeft() <= bankWin:GetRight() + 8, "beside the bank's window")
+check(shown(O.env.FantasyForceSortBank) and folded:GetTop() < O.env.FantasyForceSortBank:GetBottom(), "under its Sort")
+FakeGame.click(O, folded)
+check(shown(W.frame) and not shown(folded), "the icon opens it again")
+O.closeBank()
+check(not shown(folded) and not shown(W.frame), "the bank closed: neither")
+-- only on the bank alt
+G.opts.bags, G.opts.bankBags = { [0] = bagOf(4, {}), [6] = bagOf(4, { s(14047, 20) }) }, { 6 }
+G.openBank()
+run(0.2)
+check(not (G.ns.bankView.window and shown(G.ns.bankView.window.frame)), "Grukka's bank opens no Guild Bank window")
+G.closeBank()
+check(#O.taint == 0 and #G.taint == 0, "nothing of the game's tainted: " .. table.concat(O.taint, "; "))
+
+print("bank-view: opening and closing ok")
+
+-- ------------------------------------------------------------------ Options --
+-- Options > Character, under Bank alt: "Open the Guild Bank view at the bank", on the bank alt only, on to start, kept
+-- per character. Off, the bank opens alone.
+G.slash("options")
+check(not shown(G.ns.ff.panel.options.bankView), "Grukka's Options have no such tick")
+G.slash("options")
+O.slash("options")
+local o = O.ns.ff.panel.options
+local tick = o.bankView
+check(shown(tick) and tick.label._text == "Open the Guild Bank view at the bank", "the bank alt's Options have it: "
+  .. tostring(tick and tick.label._text))
+check(tick:GetChecked(), "on to start")
+check(tick:GetLeft() > o.bankAlt:GetLeft() and tick:GetTop() < o.bankAlt:GetTop(), "under Bank alt, a little in")
+check(tick:GetBottom() >= o.characterSection:GetBottom() and o.sortOnOpen:GetBottom() >= o.characterSection:GetBottom(),
+  "both bank alt ticks inside the section")
+check(math.abs(o.sortOnOpen:GetLeft() - tick:GetLeft()) < 1 and o.sortOnOpen:GetTop() <= tick:GetTop() - 20,
+  "the Sort's tick under it")
+FakeGame.click(O, tick)
+check(not tick:GetChecked() and O.env.FantasyForceCharDB.bankView == false, "off, kept for this character")
+O.slash("options")
+O.openBank()
+run(0.2)
+check(shown(bankWin) and not shown(W.frame), "off: the bank opens alone")
+check(shown(O.env.FantasyForceSortBank), "with the Sort beside it as before")
+O.closeBank()
+O.slash("options")
+FakeGame.click(O, tick)
+check(tick:GetChecked() and O.env.FantasyForceCharDB.bankView == nil, "on again")
+O.slash("options")
+O.openBank()
+run(0.2)
+check(shown(W.frame), "on: it opens with the bank")
+O.closeBank()
+
+print("bank-view: the option ok")
