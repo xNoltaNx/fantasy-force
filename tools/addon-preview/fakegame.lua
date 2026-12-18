@@ -2574,6 +2574,7 @@ function FakeGame.newClient(o)
   client.closeMail = function(how)
     if how == "escape" then
       FakeGame.pressEscape(client)
+      if env.MailFrame:IsShown() then FakeGame.pressEscape(client) end
     elseif how == "x" then
       FakeGame.click(client, env.MailFrame.CloseButton)
     elseif how == "panel" then
@@ -3877,8 +3878,8 @@ function FakeGame.mouseFocus(client)
       end
     end
   end
-  if top == client.focus then return top end
-  client.focus = top
+  if top == client.mouseOver then return top end
+  client.mouseOver = top
   local wrap = top and rawget(top, "_wraps") and top._wraps.OnEnter
   if wrap and (not client.combat or rawget(top, "_secure")) then
     client.runSnippet(wrap.header, top, "self", wrap.pre)
