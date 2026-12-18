@@ -367,3 +367,84 @@ run(30)
 check(O.moves == 0 and BS.status() == "Already in order", "sorted already: " .. tostring(BS.status()))
 
 print("bank-sort: the Sort ok")
+
+-- ----------------------------------------------------- what it never does --
+-- The bank only while it's open; the bags any time.
+messy()
+local bankBefore = lay(O.opts.bags, BANK)
+O.closeBank()
+run(1)
+O.uiErrors = {}
+O.slash("sort")
+run(60)
+check(lay(O.opts.bags, BAGS) == SORTED_BAGS, "with the bank shut, the bags are sorted: " .. lay(O.opts.bags, BAGS))
+check(lay(O.opts.bags, BANK) == bankBefore and #O.uiErrors == 0, "and the bank isn't touched: " .. lay(O.opts.bags, BANK))
+
+-- Never in combat: it won't start, and stops when a fight starts, nothing left on the cursor.
+messy()
+O.openBank()
+run(1)
+O.combat = true
+seen = #O.chat
+O.slash("sort")
+check(said(O, "Not in combat.", seen) and BS.run == nil, "in combat it won't start")
+O.combat = false
+O.slash("sort")
+run(1)
+check(BS.run ~= nil, "out of combat it starts")
+O.combat = true
+O.fire("PLAYER_REGEN_DISABLED")
+run(5)
+check(BS.run == nil and BS.status() == "Stopped: combat." and O.cursor == nil, "a fight stops it: " .. tostring(BS.status()))
+O.combat = false
+
+-- Never with something on the cursor: it won't start; if the player picks something up, it stops and leaves it be.
+messy()
+O.env.C_Container.PickupContainerItem(0, 5) -- Orla holds her Lionheart Helm
+seen = #O.chat
+O.slash("sort")
+check(said(O, "Put down what you're holding first.", seen) and BS.run == nil, "holding something, it won't start")
+O.env.ClearCursor()
+O.slash("sort")
+run(1.5)
+check(BS.run ~= nil, "it's under way")
+run(0.31) -- the last move's slots unlock
+local free
+for slot = 1, 8 do
+  if O.opts.bags[0][slot] and not O.locks["0:" .. slot] then free = slot break end
+end
+O.env.C_Container.PickupContainerItem(0, free)
+local held = O.cursor and O.cursor.id
+run(5)
+check(BS.run == nil and BS.status() == "Stopped: you picked something up.", "the player picking something up stops it: "
+  .. tostring(BS.status()))
+check(O.cursor and O.cursor.id == held, "and what they hold stays theirs")
+O.env.ClearCursor()
+
+-- The bank closing stops it.
+messy()
+O.slash("sort")
+run(1)
+O.closeBank()
+run(5)
+check(BS.run == nil and BS.status() == "Stopped: the bank closed." and O.cursor == nil, "the bank closing stops it: "
+  .. tostring(BS.status()))
+O.openBank()
+
+-- A move the server turns down stops it, nothing on the cursor.
+messy()
+O.moveFails = true
+O.slash("sort")
+run(30)
+check(BS.run == nil and BS.status() == "Stopped: a move didn't work." and O.cursor == nil, "a move that doesn't take stops it: "
+  .. tostring(BS.status()))
+O.moveFails = false
+
+-- Only the bank alt sorts.
+G.opts.bags = { [0] = { s(14047, 20), s(13463, 20) } }
+seen = #G.chat
+G.slash("sort")
+run(10)
+check(said(G, "Only the bank alt sorts.", seen) and G.opts.bags[0][1].id == 14047, "Grukka isn't the bank alt: nothing moves")
+
+print("bank-sort: the rules ok")
