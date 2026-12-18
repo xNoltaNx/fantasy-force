@@ -175,8 +175,9 @@ end
 print("bank-sort: the order ok")
 
 -- ------------------------------------------------------------ the Bank tab --
--- Grukka's Bank tab folds the bank alt's things under the same groups, in the same order, with readable headers; the
--- Name, Rarity, Level and Count headers still sort within a group, and Groups off gives one list.
+-- Grukka's Bank tab, as a List, folds the bank alt's things under the same groups, in the same order, with readable
+-- headers; the Name, Rarity, Level and Count headers still sort within a group, and Groups off gives one list. (Its
+-- Guild Bank view, the same order as tabs and slots: bank-view.test.lua.)
 local function rec(id, count) return { id = id, count = count, name = ITEMS[id].name, quality = ITEMS[id].quality } end
 G.db().bank = { source = "alt", by = "Orla Tidesong", updated = now, tabs = {
   { name = "Bags", items = { rec(13446, 40), rec(3300, 2), rec(12784, 1), rec(13463, 20), rec(16202, 6) } },
@@ -186,6 +187,7 @@ G.slash("bank")
 local gui = G.ns.ff.ui
 local bv = G.ns.ff.panel.views.Bank
 bv.master = nil
+gui.state().bankList = true
 gui.render(bv)
 local function headers(w)
   local out = {}
@@ -222,6 +224,7 @@ check(headers(bv) == "" and bv.items[1].name == "Arcanite Reaper" and bv.items[#
   "Groups off: one list: " .. tostring(bv.items[1] and bv.items[1].name))
 FakeGame.click(G, bv.groupsBox)
 check(headers(bv) ~= "", "and back on")
+gui.state().bankList = nil
 G.slash("bank")
 
 print("bank-sort: the Bank tab ok")
@@ -768,21 +771,9 @@ G.slash("bank")
 
 print("bank-sort: the buttons ok")
 
--- ------------------------------------------------------------------ the Grid --
--- The Bank tab's Grid (bag slots) shows the same rows as the bank alt's sorted bank: 8 a row, as Forever's bank, each
--- family starting a row, no headers (the list keeps them). Groups off: one run, A to Z.
-local function gridRows(w)
-  local out = {}
-  for _, d in ipairs(w.items) do
-    check(not d.header, "no headers in the Grid: " .. tostring(d.cat))
-    if d.slots then
-      local names = {}
-      for _, e in ipairs(d.slots) do names[#names + 1] = e.name end
-      out[#out + 1] = table.concat(names, ", ")
-    end
-  end
-  return table.concat(out, " | ")
-end
+-- ---------------------------------------------------------- the same order --
+-- Sorted with room, the bank alt's bank holds each family on its own rows, in the order the Guild Bank view
+-- (BankView.lua) shows them: the same families, the same items, the same order.
 -- the names in each row of an area, empty rows left out
 local function nameRows(final, area)
   local out = {}
@@ -796,7 +787,8 @@ local function nameRows(final, area)
   end
   return table.concat(out, " | ")
 end
--- Orla sorts a bank tab of 40 with room for every family's row; her Bank tab's Grid on Bank shows those rows
+-- Orla sorts a bank tab of 40 with room for every family's row
+O.ns.bankView.setOpensAtBank(true)
 O.opts.bags[6] = bagOf(40, { s(13446, 20), s(14048, 4), s(12784), s(2447, 14), s(11176, 20), s(13457, 4), s(14344, 3),
   s(14047, 20), s(16202, 6), s(13463, 20) })
 O.openBank()
@@ -811,45 +803,19 @@ local bankRows = nameRows(O.opts.bags, ROOMY)
 sameRows(bankRows, "Dreamfoil, Peacebloom | Bolt of Runecloth, Runecloth | Dream Dust, Large Brilliant Shard, "
   .. "Lesser Eternal Essence | Greater Fire Protection Potion, Major Healing Potion | Arcanite Reaper",
   "Orla's bank, each family on its own row")
-O.slash("bank")
-local ov = O.ns.ff.panel.views.Bank
-O.ns.ff.ui.state().bankGrid = true
-ov.master = "Bank"
-O.ns.ff.ui.render(ov)
-sameRows(gridRows(ov), bankRows, "the Grid shows the bank's rows")
--- a family longer than a row runs on to the next, and the next family starts a new row
-G.db().bank = { source = "alt", by = "Orla Tidesong", updated = now, tabs = { { name = "Bank", items = { rec(13463, 20),
-  rec(14047, 40), rec(14048, 8), rec(13446, 5), { id = 990201, count = 20, name = "Linen Cloth" },
-  { id = 990202, count = 20, name = "Wool Cloth" }, { id = 990203, count = 20, name = "Silk Cloth" },
-  { id = 990204, count = 20, name = "Mageweave Cloth" }, { id = 990205, count = 20, name = "Felcloth" },
-  { id = 990206, count = 20, name = "Mooncloth" }, { id = 990207, count = 20, name = "Netherweave Cloth" } } } } }
-G.slash("bank")
-local gw = G.ns.ff.panel.views.Bank
-G.ns.ff.ui.state().bankGrid = true
-gw.master = nil
-G.ns.ff.ui.render(gw)
-sameRows(gridRows(gw), "Dreamfoil | Bolt of Runecloth, Felcloth, Linen Cloth, Mageweave Cloth, Mooncloth, "
-  .. "Netherweave Cloth, Runecloth, Silk Cloth | Wool Cloth | Major Healing Potion", "8 a row, a family's rows its own")
--- a row of 8 fits the list, clear of its scroll bar
-local eighth
-for _, r in ipairs(gw.rows) do
-  if r.slots and r.slots[8] and shown(r.slots[8]) then eighth = r.slots[8] break end
+-- the Guild Bank window beside it: its families, tab by tab, are those rows
+local view = O.ns.bankView.window.view
+local families = {}
+for i = 1, #view.tabs do
+  FakeGame.click(O, view.tabs[i])
+  for _, f in ipairs(view.tab.families) do
+    local names = {}
+    for _, e in ipairs(f.entries) do names[#names + 1] = e.name end
+    families[#families + 1] = table.concat(names, ", ")
+  end
 end
-check(eighth and eighth:GetRight() <= gw.list:GetRight() and eighth:GetLeft() > gw.list:GetLeft(),
-  "the eighth slot inside the list: " .. tostring(eighth and eighth:GetRight()) .. " of " .. tostring(gw.list:GetRight()))
--- Groups off: one run, A to Z, 8 a row
-FakeGame.click(G, gw.groupsBox)
-sameRows(gridRows(gw), "Bolt of Runecloth, Dreamfoil, Felcloth, Linen Cloth, Mageweave Cloth, Major Healing Potion, "
-  .. "Mooncloth, Netherweave Cloth | Runecloth, Silk Cloth, Wool Cloth", "Groups off: packed")
-FakeGame.click(G, gw.groupsBox)
--- the list keeps its headers
-G.ns.ff.ui.state().bankGrid = nil
-G.ns.ff.ui.render(gw)
-check(headers(gw) == "Herbs, Cloth, Potions", "the list keeps its headers: " .. headers(gw))
-G.slash("bank")
-O.ns.ff.ui.state().bankGrid = nil
-O.slash("bank")
+sameRows(table.concat(families, " | "), bankRows, "the view's families are the sorted bank's rows")
 O.closeBank()
 check(#O.taint == 0, "nothing of the game's tainted: " .. table.concat(O.taint, "; "))
 
-print("bank-sort: the Grid ok")
+print("bank-sort: the same order ok")

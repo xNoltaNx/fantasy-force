@@ -55,8 +55,10 @@ const pick = (view, name) => `
   ui.render(w)`;
 
 export const SCENES = {
-  bank: ['/ff bank', pick('views.Bank', 'Runecloth')],
-  'bank-grid': ['/ff bank', 'ui.state().bankGrid = true ui.render(views.Bank)'],
+  bank: ['/ff bank', 'views.Bank.pick = 14047 ui.render(views.Bank)'],
+  'bank-list': ['/ff bank', 'ui.state().bankList = true ui.render(views.Bank)' + pick('views.Bank', 'Runecloth')],
+  // the bank alt at the bank: the Guild Bank window beside the game's bank window (BankView.lua)
+  'guild-bank': ['/ff bank', 'panel.frame:Hide() P.bankAlt("full") P.bank(true)', 'client.ns.bankView.window.frame'],
   'bank-mine': ['/ff bank', 'views.Bank.master = "@mine" ui.render(views.Bank)' + pick('views.Bank', 'Thorium Bar')],
   // on the bank alt: the Sort broom on the Bank tab, and Options' Sort the bank when I open it
   'bank-alt': ['/ff bank', 'client.db().bankAlts = { ["Kettle Brewgut"] = true } ui.render(views.Bank)'],

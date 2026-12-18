@@ -166,7 +166,11 @@ local function visible(f) return f and f:IsVisible() and true or false end
 local function tabsOf(v)
   local out = {}
   for _, t in ipairs(v.tabs) do
-    if shown(t) then out[#out + 1] = t.section.label .. " " .. t.count._text .. (t:GetChecked() and "*" or "") end
+    if shown(t) then
+      check(t.count._text == (t.n > 0 and tostring(t.n) or ""), "a tab's count in its corner (none when empty): "
+        .. tostring(t.count._text))
+      out[#out + 1] = t.section.label .. " " .. t.n .. (t:GetChecked() and "*" or "")
+    end
   end
   return table.concat(out, ", ")
 end
@@ -369,3 +373,82 @@ check(shown(W.frame), "on: it opens with the bank")
 O.closeBank()
 
 print("bank-view: the option ok")
+
+-- ---------------------------------------------- the guild window's Bank tab --
+-- Every guildmate's Bank tab shows the bank alt's record (their Bags and Bank) in the same view: the same part, its
+-- tabs down its side, the families, each item once with its total (All adds the record's tabs up). Read-only: a click
+-- picks the item and its card on the right offers Ask; nothing moves. The List is one click away.
+local function rec(id, count) return { id = id, count = count, name = ITEMS[id].name, quality = ITEMS[id].quality } end
+G.db().bank = { source = "alt", by = "Orla Tidesong", updated = now, tabs = {
+  { name = "Bags", items = { rec(14047, 25), rec(12359, 20) } },
+  { name = "Bank", items = { rec(13463, 20), rec(14047, 40), rec(2447, 14), rec(14048, 4), rec(13446, 20), rec(12640, 1),
+    rec(3300, 1) } } } }
+local gui = G.ns.ff.ui
+G.slash("bank")
+local gw = G.ns.ff.panel.views.Bank
+gw.master = nil
+gui.render(gw)
+local gv = gw.bankView
+check(gv and visible(gv.frame), "the Bank tab shows the bank view")
+check(gv ~= W.view and getmetatable(gv) == getmetatable(W.view) and gv.tabs and gv.lines, "the same part as at the bank")
+check(tabsOf(gv) == "Trade goods 5*, Consumables 1, Gear 1, Recipes 0, Other 1", "its tabs: " .. tabsOf(gv))
+check(slotsOf(gv) == "[Herbs], Dreamfoil 20, Peacebloom 14, [Metal and stone], Thorium Bar 20, [Cloth], "
+  .. "Bolt of Runecloth 4, Runecloth 65", "its families, Runecloth's Bags and Bank as one: " .. slotsOf(gv))
+local rows = 0
+for _, r in ipairs(gw.rows) do if shown(r) then rows = rows + 1 end end
+check(rows == 0 and not shown(gw.sortHeaders.name) and not shown(gw.groupsBox), "no list rows, column headers or Groups")
+-- between the left list and the card, its tabs inside it down its right side
+local card = gw.detail.x - 8 + gw.frame:GetLeft()
+check(gv.frame:GetLeft() >= gw.list:GetLeft() - 1 and gv.tabs[1]:GetRight() <= card and gv.tabs[1]:GetLeft() > gv.list:GetRight(),
+  "between the left list and the card, the tabs down its right side: " .. tostring(gv.tabs[1]:GetRight()) .. " of " .. card)
+-- the slots as large as at the bank
+local function gslot(name)
+  for _, line in ipairs(gv.lines) do
+    for _, b in ipairs(line.slots or {}) do if shown(b) and b.entry.name == name then return b end end
+  end
+  return nil
+end
+check(gslot("Runecloth"):GetWidth() == slot:GetWidth(), "slots the size of the Guild Bank window's")
+-- a click picks it: its card says how many and where, and offers Ask; nothing moves
+G.used = {}
+FakeGame.click(G, gslot("Runecloth"), "LeftButton")
+check(gw.pick == 14047 and gw.detail.top and gw.detail.top.name == "Runecloth", "a click picks Runecloth: "
+  .. tostring(gw.detail.top and gw.detail.top.name))
+local ask
+for _, l in ipairs(gw.detail.lines) do
+  if l.button and l.button._shown and l.button.spec and l.button.spec.label == "Ask" then ask = l.button end
+end
+check(ask, "its card offers Ask")
+check(#G.used == 0 and G.cursor == nil, "and nothing moves")
+gslot("Runecloth")._scripts.OnDragStart(gslot("Runecloth"))
+check(G.cursor == nil, "dragging takes nothing either")
+check(gslot("Runecloth")._lockHighlight, "the picked slot stays lit")
+-- shift-click links it
+G.shift = true
+FakeGame.click(G, gslot("Dreamfoil"), "LeftButton")
+G.shift = false
+check(tostring(G.ns.AccentChat.describeLine()):find("Dreamfoil", 1, true) and gw.pick == 14047, "shift-click links, picks nothing")
+G.ns.AccentChat.line.close()
+-- the tab's own search narrows it
+gw.search:Type("pot")
+check(tabsOf(gv) == "Trade goods 0, Consumables 1*, Gear 0, Recipes 0, Other 0", "searching pot: Consumables: " .. tabsOf(gv))
+check(slotsOf(gv) == "[Potions], Major Healing Potion 20", "only the potion: " .. slotsOf(gv))
+gw.search:Type("")
+-- another tab
+FakeGame.click(G, gv.tabs[3])
+check(slotsOf(gv) == "[Head], Lionheart Helm 1", "Gear: " .. slotsOf(gv))
+-- the List, one click away, and back
+check(gw.view and gw.view.icon._texture == "Interface\\Icons\\INV_Misc_Note_01", "the switch offers the List")
+FakeGame.click(G, gw.view)
+check(not visible(gv.frame), "the List: the view goes")
+local heads = {}
+for _, d in ipairs(gw.items) do if d.header then heads[#heads + 1] = d.cat end end
+check(table.concat(heads, ", ") == "Herbs, Metal and stone, Cloth, Potions, Head, Junk" and shown(gw.sortHeaders.name),
+  "the list, by the same order, with its columns: " .. table.concat(heads, ", "))
+check(gw.view.icon._texture == "Interface\\Buttons\\Button-Backpack-Up", "the switch offers the view back")
+FakeGame.click(G, gw.view)
+check(visible(gv.frame), "and back")
+G.slash("bank")
+check(#G.taint == 0, "nothing of the game's tainted: " .. table.concat(G.taint, "; "))
+
+print("bank-view: the Bank tab ok")

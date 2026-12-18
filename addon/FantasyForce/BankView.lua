@@ -139,11 +139,14 @@ local function makeTab(v, i)
   local t = x.newFrame("CheckButton", nil, host)
   if not t then return nil end
   t:SetSize(BV.TAB, BV.TAB)
-  local bg = t:CreateTexture(nil, "BACKGROUND")
-  bg:SetSize(64, 64)
-  bg:SetPoint("TOPLEFT", t, "TOPLEFT", -3, 11)
-  try(bg.SetTexture, bg, BV.TAB_ART)
-  t.bg = bg
+  -- the tab's plate hangs off a window's edge; inside a panel (tabsInside) the icon stands alone
+  if not v.opts.tabsInside then
+    local bg = t:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(64, 64)
+    bg:SetPoint("TOPLEFT", t, "TOPLEFT", -3, 11)
+    try(bg.SetTexture, bg, BV.TAB_ART)
+    t.bg = bg
+  end
   t.icon = t:CreateTexture(nil, "ARTWORK")
   t.icon:SetAllPoints()
   try(t.SetCheckedTexture, t, BV.TAB_LIT)
@@ -211,10 +214,12 @@ function BV.new(host, opts)
   v.frame = f
   v.width, v.height = num(v.opts.width, 400), num(v.opts.height, 360)
   f:SetSize(v.width, v.height)
-  v.columns = math.max(1, math.floor((v.width - BV.SCROLL_W - 4) / (BV.SLOT + BV.GAP)))
+  -- tabs inside the view take a column at its right
+  v.tabRoom = v.opts.tabsInside and (BV.TAB + 6) or 0
+  v.columns = math.max(1, math.floor((v.width - BV.SCROLL_W - 4 - v.tabRoom) / (BV.SLOT + BV.GAP)))
   local list = x.newFrame("Frame", nil, f)
   list:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-  list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -BV.SCROLL_W, 0)
+  list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -BV.SCROLL_W - v.tabRoom, 0)
   try(list.EnableMouse, list, true)
   try(list.EnableMouseWheel, list, true)
   list:SetScript("OnMouseWheel", function(_, delta) BV.scroll(v, v.offset - delta) end)
@@ -232,20 +237,22 @@ function BV.new(host, opts)
     end
   end)
   if v.slider then
-    v.slider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
-    v.slider:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    v.slider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2 - v.tabRoom, -2)
+    v.slider:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2 - v.tabRoom, 2)
   end
   for i in ipairs(BV.SECTIONS) do makeTab(v, i) end
   BV.placeTabs(v)
   return v
 end
 
--- The tabs down the side: the first at (tabsX, tabsY) from tabsRel's top right (the item area's, by default).
+-- The tabs down the side: the first at (tabsX, tabsY) from tabsRel's top right (the item area's, by default; inside
+-- it, its right column).
 function BV.placeTabs(v)
   local rel = v.opts.tabsRel or v.frame
+  local x0 = v.opts.tabsInside and -(BV.TAB + 2) or num(v.opts.tabsX, 2)
   for i, t in ipairs(v.tabs) do
     t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", rel, "TOPRIGHT", num(v.opts.tabsX, 2), num(v.opts.tabsY, 0) - (i - 1) * BV.TAB_STEP)
+    t:SetPoint("TOPLEFT", rel, "TOPRIGHT", x0, num(v.opts.tabsY, 0) - (i - 1) * BV.TAB_STEP)
   end
 end
 

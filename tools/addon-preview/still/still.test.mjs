@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { snapScenes } from './snap.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const NAMES = ['bank', 'crafts', 'guild', 'tithe', 'marked', 'site', 'options', 'chronicle'];
+const NAMES = ['bank', 'guild-bank', 'crafts', 'guild', 'tithe', 'marked', 'site', 'options', 'chronicle'];
 
 test('a scene of each tab opens without a Lua error and shows something', () => {
   const results = snapScenes(root, NAMES, { friz: {}, chat: {} });

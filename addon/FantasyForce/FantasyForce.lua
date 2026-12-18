@@ -3899,16 +3899,14 @@ local function bankData()
 end
 
 -- The Bank: on the left two groups, Guild (the guild bank: All, then its tabs, or a bank alt's Bags and Bank) and
--- Mine (All mine, then each of this account's characters); its items in the middle under their categories, as a
--- list or as bag slots (Grid), and the picked item on the right: how many and where, when it was recorded, what
--- changed since the scan before, and Ask (by mail from a bank alt: a Tithe ask of the guild bank; a whisper to a
--- guild bank's keeper). At the bottom of the left list, for officers, Set bank alt (or Bank alt, ticked, on the one
--- that is).
+-- Mine (All mine, then each of this account's characters); its items in the middle, in the Guild Bank view (the one
+-- the bank alt sees at the bank: BankView.lua's tabs, families and slots, read-only here) or as a list under their
+-- categories, and the picked item on the right: how many and where, when it was recorded, what changed since the scan
+-- before, and Ask (by mail from a bank alt: a Tithe ask of the guild bank; a whisper to a guild bank's keeper). At the
+-- bottom of the left list, for officers, Set bank alt (or Bank alt, ticked, on the one that is).
 local bankWindow = ui.md({ key = "Bank", nameWidth = 236, masterKey = "bankSource", pickKey = "bankPick" })
 bankWindow.ICONS = { All = "Interface\\Icons\\INV_Box_01", Bags = "Interface\\Icons\\INV_Misc_Bag_08",
   Bank = "Interface\\Icons\\INV_Box_02", Tab = "Interface\\Icons\\INV_Misc_Bag_10", Mine = "Interface\\Icons\\INV_Misc_Bag_07" }
--- the Grid's slots: 8 a row, as Forever's bank (when BankSort.lua isn't there to say), 36 with 3 between to fit the list
-bankWindow.SLOT, bankWindow.GAP, bankWindow.PER_LINE = 36, 3, 8
 bankWindow.MINE, bankWindow.CHAR = "@mine", "@char:"
 
 -- This account's characters with recorded bags, by name: { name, class, tabs = { Bags, Bank }, bagsAt, bankAt }.
@@ -3962,31 +3960,6 @@ function bankWindow.groupRank(label)
   return bs and bs.rankOf(label) or 0
 end
 
--- The Grid's rows (lists of items, in the order given): as many a row as Forever's bank shows (BankSort.lua's
--- VIEWS.bank), and grouped, each family starting a row as the bank alt's Sort lays them (ns.bankSort.lay); else
--- packed.
-function bankWindow.gridRows(list, grouped)
-  local bs = ns.bankSort
-  local per = bs and bs.VIEWS.bank.columns or bankWindow.PER_LINE
-  local at
-  if grouped and bs then
-    local groups, places = {}, {}
-    for i, e in ipairs(list) do groups[i] = bs.groupOf(e.id, e.quality, e.name) end
-    for j = 1, #list * per do places[j] = { row = floor((j - 1) / per) } end
-    at = bs.lay(groups, places)
-  end
-  local rows, byRow = {}, {}
-  for i, e in ipairs(list) do
-    local r = floor(((at and at[i] or i) - 1) / per)
-    if not byRow[r] then
-      byRow[r] = {}
-      rows[#rows + 1] = byRow[r]
-    end
-    table.insert(byRow[r], e)
-  end
-  return rows
-end
-
 local function distinct(tabs)
   local seen, n = {}, 0
   for _, t in ipairs(tabs) do
@@ -3998,9 +3971,15 @@ local function distinct(tabs)
   return n
 end
 
+-- The Guild Bank view (BankView.lua) unless the List is picked (ui.state().bankList).
+function bankWindow.viewShown(w)
+  return w.bankView ~= nil and not ui.state().bankList
+end
+
 function bankWindow.build(w)
   ui.loadState(w)
-  w.grid = ui.state().bankGrid and true or false
+  w.listShown = not bankWindow.viewShown(w)
+  w.viewEntries = nil
   local out = { rows = {}, filters = {}, footer = "", masters = {},
     empty = ui.canSetBankAlt() and "No bank alt yet: on the character that keeps the guild's things, press Set bank alt (bottom left)."
       or "No bank alt yet. Ask an officer to set the bank alt." }
@@ -4054,29 +4033,23 @@ function bankWindow.build(w)
   for _, e in ipairs(list) do
     if search == "" or e.name:lower():find(search, 1, true) then shown[#shown + 1] = e end
   end
-  if w.grid then
-    -- bag slots, a line of them every two rows, in the rows the bank alt's Sort lays out (bankWindow.gridRows)
-    local less, list = ui.sorter(w, shown), {}
-    if ui.grouped(w) then
-      local g = ui.group(shown, bankWindow.groupOf, less, bankWindow.groupRank)
-      for _, cat in ipairs(g.cats) do
-        for _, e in ipairs(g.items[cat]) do list[#list + 1] = e end
-      end
-    else
-      for i, e in ipairs(shown) do list[i] = e end
-      table.sort(list, less)
-    end
-    for _, slots in ipairs(bankWindow.gridRows(list, ui.grouped(w))) do
-      out.rows[#out.rows + 1] = { slots = slots }
-      out.rows[#out.rows + 1] = { filler = true }
-    end
+  if not w.listShown and #list > 0 then
+    -- the Guild Bank view draws them (it narrows them by the search itself): no rows here
+    w.viewEntries = list
+    out.empty = ""
   else
     ui.arrange(w, shown, bankWindow.groupOf, out, function(items)
       for _, e in ipairs(items) do out.rows[#out.rows + 1] = e end
     end, bankWindow.groupRank)
   end
   w.items_ = shown
-  if #shown == 0 and #list > 0 then out.empty = "Nothing matches." elseif #list == 0 and not w.mineShown then out.empty = "Nothing here." end
+  if w.viewEntries then
+    out.empty = ""
+  elseif #shown == 0 and #list > 0 then
+    out.empty = "Nothing matches."
+  elseif #list == 0 and not w.mineShown then
+    out.empty = "Nothing here."
+  end
   out.footer = #shown .. (#shown == 1 and " item" or " items")
   -- the bank alt's Sort, while it works and a moment after: "Sorting: 12 of 46", "Sorted: 46 moves" (BankSort.lua)
   local note = ns.bankSort and ns.bankSort.note()
@@ -4084,13 +4057,9 @@ function bankWindow.build(w)
   return out
 end
 
-function bankWindow.decorate(w, row)
-  row.slots = {}
-end
-
 -- An item slot button: the game's ItemButtonTemplate, else an icon with a count and a quality border built the
--- same (b.icon, b.Count, b.IconBorder; b.stock when it's the game's). The Bank's grid and the mailbox's Tithes to
--- send use it.
+-- same (b.icon, b.Count, b.IconBorder; b.stock when it's the game's). The Guild Bank view (BankView.lua) and the
+-- mailbox's Tithes to send use it.
 function ui.itemButton(parent, size)
   local b = newFrame("Button", nil, parent, "ItemButtonTemplate")
   local stock = b and (b.icon or b.Icon) and true or false
@@ -4138,55 +4107,12 @@ function ui.fillItemButton(b, id, count)
   end
 end
 
--- One bag slot in the grid.
-function bankWindow.slot(w, row, i)
-  local b = row.slots[i]
-  if b then return b end
-  local size = bankWindow.SLOT
-  b = ui.itemButton(row, size)
-  if not b then return nil end
-  b:SetPoint("TOPLEFT", row, "TOPLEFT", 2 + (i - 1) * (size + bankWindow.GAP), -1)
-  try(b.RegisterForClicks, b, "LeftButtonUp")
-  b:SetScript("OnEnter", function(self)
-    if self.entry then
-      local tt = recipeTooltip(self, self.entry.id, nil, self.entry.name)
-      if tt then try(tt.Show, tt) end
-    end
-  end)
-  b:SetScript("OnLeave", hideTooltip)
-  b:SetScript("OnClick", function(self) if self.entry then pcall(w.click, w, self.entry) end end)
-  try(b.EnableMouseWheel, b, true)
-  b:SetScript("OnMouseWheel", function(_, delta) ui.scroll(w, w.offset - delta * 3) end)
-  row.slots[i] = b
-  return b
-end
-
-function bankWindow.fillSlot(w, b, e)
-  b.entry = e
-  ui.fillItemButton(b, e.id, e.count)
-  if w.pick == e.key then try(b.LockHighlight, b) else try(b.UnlockHighlight, b) end
-  b:Show()
-end
-
 function bankWindow.fill(w, row, d)
-  for _, b in ipairs(row.slots) do b:Hide() end
   if d.header then
     row.label:Show()
     row.icon:Show()
     ui.fillCells(w, row, nil)
     ui.fillHeader(row, d)
-    return
-  end
-  if d.slots then
-    row.icon:Hide()
-    row.label:Hide()
-    row.right:SetText("")
-    ui.fillCells(w, row, nil)
-    row.picked = false
-    for i, e in ipairs(d.slots) do
-      local b = bankWindow.slot(w, row, i)
-      if b then bankWindow.fillSlot(w, b, e) end
-    end
     return
   end
   row.icon:Show()
@@ -4208,14 +4134,13 @@ function bankWindow.sortValue(e, key)
 end
 
 function bankWindow.enter(w, row, d)
-  if d.header or d.slots then return end
+  if d.header then return end
   local tt = recipeTooltip(row, d.id, nil, d.name)
   if tt then try(tt.Show, tt) end
 end
 
 function bankWindow.click(w, d)
   if d.header then return ui.toggleHeader(w, d) end
-  if d.slots then return end
   if shiftDown() then
     linkInChat(itemLink(d.id))
     return
@@ -4325,15 +4250,33 @@ function bankWindow.make(w, host)
       return "Share this character's bags, bank and gold as the guild bank (it asks first)."
     end)
   end
-  -- the view switch: an icon showing the view it switches to (the backpack: bag slots; a note: the list)
-  w.view = ui.iconButton(host, bankWindow.VIEW_ICONS.grid, 20, function() return w.grid and "List" or "Bag slots" end,
-    function() return w.grid and "Show the items as a list." or "Show the items as bag slots." end, function()
+  -- the Guild Bank view (BankView.lua), read-only, where the list goes: between the left list and the card, under
+  -- the search; its tabs inside it down its right side. A click picks the item (its card offers Ask).
+  if ns.bankView then
+    local top = w.filterTop + 2
+    local right = w.width - w.rightInset + 20 -- the list's area, with its scroll bar
+    w.bankView = ns.bankView.new(host, { width = right - w.left - 2, height = w.height + top - 24, tabsInside = true,
+      search = w.search, onPick = function(e) ui.setPick(w, e.key) end, picked = function() return w.pick end,
+      emptyText = "Nothing here." })
+    if w.bankView then
+      w.bankView.frame:SetPoint("TOPLEFT", host, "TOPLEFT", w.left, top)
+      try(w.bankView.frame.SetFrameLevel, w.bankView.frame, num(try(w.list.GetFrameLevel, w.list), 1) + 5)
+      w.bankView.frame:Hide()
+    end
+  end
+  -- the view switch: an icon showing the view it switches to (a note: the list; the backpack: the Guild Bank view)
+  w.view = ui.iconButton(host, bankWindow.VIEW_ICONS.list, 20, function() return w.listShown and "Guild Bank view" or "List" end,
+    function()
+      return w.listShown and "Show the items by kind, as slots: as the bank alt sees them at the bank."
+        or "Show the items as a list, with their rarity, level and count."
+    end, function()
       local st = ui.state()
-      st.bankGrid = not st.bankGrid or nil
+      st.bankList = not st.bankList or nil
       w.offset = 0
       pcall(ui.render, w)
     end)
   if w.view then w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350, -4) end
+  if not w.bankView and w.view then w.view:Hide() end
   ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 378)
   -- the bank alt's Sort, at the right of the search row (BankSort.lua)
   if ns.bankSort then
@@ -4342,10 +4285,20 @@ function bankWindow.make(w, host)
   end
 end
 
-bankWindow.VIEW_ICONS = { grid = "Interface\\Buttons\\Button-Backpack-Up", list = "Interface\\Icons\\INV_Misc_Note_01" }
+bankWindow.VIEW_ICONS = { view = "Interface\\Buttons\\Button-Backpack-Up", list = "Interface\\Icons\\INV_Misc_Note_01" }
 
 function bankWindow.after(w, data)
-  ui.drawSortHeaders(w, true)
+  -- the list's column headers and Groups belong to it; the view has its tabs
+  ui.drawSortHeaders(w, w.listShown)
+  local v = w.bankView
+  if v then
+    if w.viewEntries then
+      v.frame:Show()
+      ns.bankView.show(v, w.viewEntries)
+    else
+      v.frame:Hide()
+    end
+  end
   ui.drawMaster(w, data.masters or {})
   if w.altButton then
     w.altButton.text:SetText(isBankAlt() and ("Bank alt " .. ui.TICK) or "Set bank alt")
@@ -4355,7 +4308,7 @@ function bankWindow.after(w, data)
     if isBankAlt() then w.sortButton:Show() else w.sortButton:Hide() end
   end
   if w.view then
-    local icon = bankWindow.VIEW_ICONS[w.grid and "list" or "grid"]
+    local icon = bankWindow.VIEW_ICONS[w.listShown and "view" or "list"]
     w.view.icon:SetTexture(icon)
     w.view.hl:SetTexture(icon)
   end
@@ -4363,13 +4316,21 @@ function bankWindow.after(w, data)
   for _, e in ipairs(w.items_ or {}) do
     if e.key == w.pick then entry = e break end
   end
+  -- nothing picked yet: the first item shown (in the view, its tab's first)
+  if not entry and w.viewEntries and v and v.tab then
+    local fam = v.tab.families[1]
+    entry = fam and fam.entries[1]
+  end
   for _, d in ipairs(entry and {} or data.rows) do
-    entry = (d.slots and d.slots[1]) or ((not d.header and not d.filler) and d) or nil
+    entry = (not d.header and not d.filler) and d or nil
     if entry then break end
   end
   local changed = (entry and entry.key) ~= w.pick
   w.pick = entry and entry.key or nil
-  if changed then ui.draw(w) end
+  if changed then
+    ui.draw(w)
+    if w.viewEntries and v then ns.bankView.draw(v) end -- the picked slot lit
+  end
   ui.drawDetail(w, (w.mineShown and bankWindow.describeMine or bankWindow.describe)(w, entry), (w.bank or w.mineShown) and "Pick an item." or "")
 end
 
