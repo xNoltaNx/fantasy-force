@@ -203,9 +203,28 @@ C.BAR = {
   -- from y 6 to 25
   art = { w = 256, h = 32, l = 7, r = 250, t = 9, b = 22, cap = 16, top = 6, foot = 25 },
   pad = 6, -- the words' room from the frame's ends
-  shade = 0.4, -- the fill art's mean brightness behind the words (its rows 7 to 24): the colour it shows is this times its own
+  -- the fill art's brightest behind the words (the lightest tenth, measured on the drawn bar): a colour shows this
+  -- bright there, and the words must read on it
+  peak = 0.64,
 }
 local WHITE = "Interface\\Buttons\\WHITE8X8"
+
+-- A bar's colour, deepened only as far as its words need to read at 4.5 to 1 on the fill's brightest (Neutral's
+-- bright yellow a little deeper; the greens and reds as the game has them).
+local function luminance(c)
+  local function lin(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+  return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3])
+end
+function C.barColour(c)
+  local text = luminance(C.INK.text)
+  for k = 1, 0.5, -0.01 do
+    local p = C.BAR.peak * k
+    if (text + 0.05) / (luminance({ c[1] * p, c[2] * p, c[3] * p }) + 0.05) >= 4.5 then
+      return { c[1] * k, c[2] * k, c[3] * k }
+    end
+  end
+  return { c[1] * 0.5, c[2] * 0.5, c[3] * 0.5 }
+end
 
 -- A number in the game's grouping: 12000 -> "12,000".
 function C.grouped(n)
@@ -266,7 +285,8 @@ function C.statusBar(parent, w, h, size)
     try(self.fill.SetTexCoord, self.fill, 0, math.max(0.01, frac), 0, 1)
     if fw < 0.5 then self.fill:Hide() else self.fill:Show() end
     c = c or C.INK.gold
-    self.fill:SetVertexColor(c[1], c[2], c[3], 1)
+    local f = C.barColour(c)
+    self.fill:SetVertexColor(f[1], f[2], f[3], 1)
     self.track:SetVertexColor(c[1], c[2], c[3], 0.16)
     self.label:SetText(label or "")
     self.value:SetText(value or "")
@@ -789,14 +809,16 @@ function C.drawPvp(p)
   local names = D.PVP_RANKS[alliance and "Alliance" or "Horde"]
   local level, max = num(info.renownLevel, 0), num(info.maxLevel, 14)
   local earned, need = num(info.renownReputationEarned, 0), num(info.renownLevelThreshold, 0)
+  -- the rank's badge; with none yet, the first rank's, greyed and faint: the one the bar leads to
+  p.badge:SetTexture(string.format("Interface\\PvPRankBadges\\PvPRank%02d", math.max(1, math.min(14, level))))
+  try(p.badge.SetDesaturated, p.badge, level < 1)
+  p.badge:SetAlpha(level < 1 and 0.45 or 1)
+  p.badge:Show()
   if level > 0 then
     p.rank:SetText("Rank " .. level .. (names[level] and (": " .. names[level]) or ""))
-    p.badge:SetTexture(string.format("Interface\\PvPRankBadges\\PvPRank%02d", math.min(14, level)))
-    p.badge:Show()
     p.how:SetText("")
   else
     p.rank:SetText("No rank yet")
-    p.badge:Hide()
     p.how:SetText("Fight in PvP this season to earn your first rank.")
   end
   if level < max and need > 0 then

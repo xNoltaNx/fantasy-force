@@ -1032,13 +1032,17 @@ do
   local last = pageRows(p)[#pageRows(p)]
   local _, rb = FakeGame.rect(A, last)
   check(rb >= lb + 10, "the Director's 22 lines all show, clear of the frame's foot: " .. (rb - lb))
-  -- each standing in the game's own colour (FACTION_BAR_COLORS): the fill, and dimly the track it hasn't reached
+  -- each standing in the game's own colour (FACTION_BAR_COLORS): the fill (its hue kept, deepened only as far as the
+  -- words on it need, as Neutral's bright yellow), and dimly the track it hasn't reached
   for name, reaction in pairs({ Orgrimmar = 6, ["Frostwolf Clan"] = 4, ["Bloodsail Buccaneers"] = 2, ["Timbermaw Hold"] = 3 }) do
     local c, bar = A.env.FACTION_BAR_COLORS[reaction], pageRow(p, name).bar
     local v, t = bar.fill._vertex, bar.track._vertex
-    check(v[1] == c.r and v[2] == c.g and v[3] == c.b, name .. ": in the game's colour for its standing")
+    local k = math.max(v[1], v[2], v[3]) / math.max(c.r, c.g, c.b)
+    check(k >= 0.85 and k <= 1 and math.abs(v[1] - c.r * k) < 0.002 and math.abs(v[2] - c.g * k) < 0.002
+      and math.abs(v[3] - c.b * k) < 0.002, name .. ": in the game's colour for its standing (" .. string.format("%.2f", k) .. ")")
     check(t[1] == c.r and t[2] == c.g and t[3] == c.b and t[4] < 0.3, name .. ": its track the same colour, dim")
   end
+  check(pageRow(p, "Orgrimmar").bar.fill._vertex[2] == A.env.FACTION_BAR_COLORS[6].g, "a green its words read on, kept as it is")
   local bb = pageRow(p, "Bloodsail Buccaneers")
   check(plain(bb.bar.label:GetText()) == "Hostile", "Hostile, said")
   FakeGame.click(A, horde)
@@ -1101,14 +1105,16 @@ do
   check(visible(p), "the PvP page")
   check(plain(p.rank:GetText()) == "No rank yet", "rank 0, said honestly: " .. plain(p.rank:GetText()))
   check(plain(p.season:GetText()) == "The season ends in 38 days", "when the season ends: " .. plain(p.season:GetText()))
-  check(not visible(p.badge), "no badge without a rank")
+  check(visible(p.badge) and p.badge._texture == "Interface\\PvPRankBadges\\PvPRank01" and p.badge._desaturated
+    and (p.badge._alpha or 1) < 0.6, "no rank yet: the first rank's badge, greyed, the one to work toward")
   local rank = A.opts.pvpRank -- (the client reads this one table)
   rank.level, rank.earned, rank.weekMax, rank.seasonEnd = 5, 400, 7, 86400 * 3 + 3600
   rank.rewards = { [6] = { { icon = 133784, description = "A Stone Guard's tabard" } } }
   A.fire("MAJOR_FACTION_RENOWN_LEVEL_CHANGED", 2800)
   run(1)
   check(plain(p.rank:GetText()) == "Rank 5: First Sergeant", "the rank and its name for the Horde: " .. plain(p.rank:GetText()))
-  check(visible(p.badge) and p.badge._texture == "Interface\\PvPRankBadges\\PvPRank05", "its badge")
+  check(visible(p.badge) and p.badge._texture == "Interface\\PvPRankBadges\\PvPRank05" and not p.badge._desaturated
+    and (p.badge._alpha or 1) == 1, "its badge, in full")
   check(math.abs(p.bar.frac - 0.4) < 0.001 and plain(p.bar.value:GetText()) == "400 / 1,000"
     and plain(p.bar.label:GetText()) == "To rank 6", "how far to rank 6, on its bar: " .. plain(p.bar.label:GetText())
     .. " | " .. plain(p.bar.value:GetText()))
@@ -1249,19 +1255,25 @@ do
   check(not visible(horde.hover) and not visible(horde.bar), "a header: no bar to light")
   horde._scripts.OnLeave(horde)
 
-  -- a bar's words read at 4.5 to 1 on every colour a bar takes, on the fill art's mean (C.BAR.shade) and on the
-  -- dark track
+  -- a bar's words read at 4.5 to 1 on every colour a bar takes, against the brightest of the fill art behind them
+  -- (C.BAR.peak: measured by the still's renderer on the drawn bar, the lightest tenth under the words, 0.64 of the
+  -- colour; the Neutral bar's yellow read 3.64 before it was deepened)
   local function lum(c)
     local function lin(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
     return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3])
   end
   local function ratio(a, b) local x1, x2 = lum(a), lum(b) return (math.max(x1, x2) + 0.05) / (math.min(x1, x2) + 0.05) end
+  check(C.BAR.peak >= 0.64, "the fill's brightest under the words, as measured: " .. tostring(C.BAR.peak))
   local colours = { skill = C.SKILL_BAR, pvp = C.PVP_BAR }
   for i, c in ipairs(A.env.FACTION_BAR_COLORS) do colours["standing " .. i] = { c.r, c.g, c.b } end
+  local probe = C.statusBar(A.env.UIParent, 100, 12, 12)
   for name, c in pairs(colours) do
-    local on = { c[1] * C.BAR.shade, c[2] * C.BAR.shade, c[3] * C.BAR.shade }
+    probe:set(0.5, c, "1 / 2", "Word")
+    local v = probe.fill._vertex
+    local on = { v[1] * C.BAR.peak, v[2] * C.BAR.peak, v[3] * C.BAR.peak }
     check(ratio(C.INK.text, on) >= 4.5, name .. ": the words read on its fill: " .. string.format("%.2f", ratio(C.INK.text, on)))
   end
+  probe:Hide()
   A.slash("char")
 end
 
