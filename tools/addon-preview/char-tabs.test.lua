@@ -1164,6 +1164,275 @@ do
   A.slash("char")
 end
 
+-- ------------------------------------------------------------ the pages' one look --
+-- The five pages look finished and alike (the Director, 17 Dec: "let's polish up all these bars and text same for all
+-- of these panels"): one bar part (C.statusBar) for every bar; every row the same height, headers too, each header a
+-- band with the game's +/-; names and amounts in the item font, the amounts in one column; a row under the mouse lit,
+-- its bar's frame in the game's gold; the words on a bar readable on every colour.
+local function shownBars(p)
+  local out = {}
+  for _, r in ipairs(pageRows(p)) do if visible(r.bar) then out[#out + 1] = r.bar end end
+  return out
+end
+local function isStatusBar(b)
+  if not (b and b.frame and #b.frame == 3 and b.label and b.value and b.fill and b.track) then return false end
+  for _, t in ipairs(b.frame) do if t._texture ~= C.BAR.frame and t._texture ~= C.BAR.lit then return false end end
+  return b.fill._texture == C.BAR.fill
+end
+do
+  A.slash("char")
+  local bars = 0
+  for _, key in ipairs({ "reputation", "skills", "pvp" }) do
+    press(C.tabButton(key))
+    local p = C.tabPages[key]
+    local list = key == "pvp" and { p.bar } or shownBars(p)
+    check(#list > 0, key .. ": its bars")
+    for _, b in ipairs(list) do check(isStatusBar(b), key .. ": every bar the one bar part") bars = bars + 1 end
+  end
+  check(bars == 18 + 11 + 1, "the bars on the three pages (18 factions, 11 skills, the season's rank): " .. bars)
+  -- the one bar left on another part: the pet's experience (CharSheet.lua's C.bar, outside this branch's files); it
+  -- moves onto C.statusBar when the two branches meet
+  for _, s in ipairs(SOURCES) do
+    local n = select(2, s.src:gsub("C%.bar%(", "")) - select(2, s.src:gsub("function C%.bar%(", ""))
+    local allowed = s.name == "CharSheet.lua" and 1 or 0
+    check(n <= allowed, s.name .. ": a bar not on the shared part (" .. n .. " calls of C.bar)")
+  end
+
+  -- every row C.LIST.row tall, one under the other, headers too; each bar's frame inside its row
+  for _, key in ipairs({ "reputation", "skills", "currency", "statistics" }) do
+    press(C.tabButton(key))
+    local p = C.tabPages[key]
+    local rows, above = pageRows(p), nil
+    check(#rows > 0, key .. ": rows")
+    for _, r in ipairs(rows) do
+      local _, b, _, h = FakeGame.rect(A, r)
+      check(math.abs(h - C.LIST.row) < 0.01, key .. ": " .. rowName(r) .. " is " .. h .. " tall")
+      check(not above or math.abs(b + h - above) < 0.01, key .. ": " .. rowName(r) .. " right under the row before")
+      above = b
+      if visible(r.bar) then
+        local _, bb, _, bh = FakeGame.rect(A, r.bar)
+        local _, _, up, down = C.barOver(bh)
+        check(bb - down >= b + 1 and bb + bh + up <= b + h - 1, key .. ": " .. rowName(r) .. "'s bar frame inside its row")
+      end
+      if r.data.header then
+        check(visible(r.toggle) and visible(r.band) and visible(r.rule) and visible(r.head) and not visible(r.name),
+          key .. ": " .. rowName(r) .. " in the header's look: its band, its line, the game's +/-")
+      end
+    end
+  end
+
+  -- names, amounts and a bar's words in the item font (the Director's pick, Nunito Bold), switched in place with it
+  press(C.tabButton("currency"))
+  local real = pageRow(C.tabPages.currency, "Tarnished Undermine Real")
+  press(C.tabButton("reputation"))
+  local og = pageRow(C.tabPages.reputation, "Orgrimmar")
+  local item = function(size) return C.font("item", size) end
+  check(og.name:GetFontObject() == item(C.LIST.text) and real.amount:GetFontObject() == item(C.LIST.text)
+    and og.bar.value:GetFontObject() == item(C.LIST.barText) and og.bar.label:GetFontObject() == item(C.LIST.barText),
+    "the names, amounts and a bar's words in the item font")
+  C.setItemFont("heavy")
+  check(og.name:GetFontObject() == item(C.LIST.text) and og.bar.value:GetFontObject() == item(C.LIST.barText)
+    and real.amount:GetFontObject() == item(C.LIST.text), "the item font switched: the lists' words with it, in place")
+  C.setItemFont(C.ITEM_FONT_DEFAULT)
+
+  -- the mouse over a row: lit, its bar's frame in the game's gold; off it, back; a picked row keeps its gold
+  local tb = pageRow(C.tabPages.reputation, "Thunder Bluff")
+  tb._scripts.OnEnter(tb)
+  check(visible(tb.hover) and tb.bar.frame[2]._texture == C.BAR.lit, "under the mouse: the row lit, its bar's frame gold")
+  tb._scripts.OnLeave(tb)
+  check(not visible(tb.hover) and tb.bar.frame[2]._texture == C.BAR.frame, "off it: back")
+  FakeGame.click(A, tb)
+  tb = pageRow(C.tabPages.reputation, "Thunder Bluff")
+  check(tb.lit:IsShown() and tb.bar.frame[2]._texture == C.BAR.lit, "picked: lit, its frame gold")
+  local horde = pageRow(C.tabPages.reputation, "Horde")
+  horde._scripts.OnEnter(horde)
+  check(not visible(horde.hover) and not visible(horde.bar), "a header: no bar to light")
+  horde._scripts.OnLeave(horde)
+
+  -- a bar's words read at 4.5 to 1 on every colour a bar takes, on the fill art's mean (C.BAR.shade) and on the
+  -- dark track
+  local function lum(c)
+    local function lin(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+    return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3])
+  end
+  local function ratio(a, b) local x1, x2 = lum(a), lum(b) return (math.max(x1, x2) + 0.05) / (math.min(x1, x2) + 0.05) end
+  local colours = { skill = C.SKILL_BAR, pvp = C.PVP_BAR }
+  for i, c in ipairs(A.env.FACTION_BAR_COLORS) do colours["standing " .. i] = { c.r, c.g, c.b } end
+  for name, c in pairs(colours) do
+    local on = { c[1] * C.BAR.shade, c[2] * C.BAR.shade, c[3] * C.BAR.shade }
+    check(ratio(C.INK.text, on) >= 4.5, name .. ": the words read on its fill: " .. string.format("%.2f", ratio(C.INK.text, on)))
+  end
+  A.slash("char")
+end
+
+-- ------------------------------------------------------------------ overflow --
+-- Text always stays in its box (the Director, 17 Dec: "need ui margins on the text that's causing tangents"), on all
+-- five pages, measured size-aware (on the large side, so a margin it passes the game has): each row's words inside the
+-- row; a name clear of its bar or amount; a bar's words inside its frame, its label clear of its value; an amount clear
+-- of its icon; the PvP page's lines one under another; and no text on a frame's line. With the Director's own
+-- reputations (their build 11 screenshot: 19 factions under 3 headers), and again with the longest a line gets.
+local DIRECTOR_FACTIONS = {
+  { name = "Horde", header = true },
+  { name = "Darkspear Trolls", reaction = 6, min = 9000, max = 21000, value = 19080 },
+  { name = "Orgrimmar", reaction = 7, min = 21000, max = 42000, value = 24780 },
+  { name = "Thunder Bluff", reaction = 6, min = 9000, max = 21000, value = 16080 },
+  { name = "Undercity", reaction = 6, min = 9000, max = 21000, value = 15720 },
+  { name = "Steamwheedle Cartel", header = true },
+  { name = "Booty Bay", reaction = 5, min = 3000, max = 9000, value = 6540, canWar = true },
+  { name = "Everlook", reaction = 5, min = 3000, max = 9000, value = 5760, canWar = true },
+  { name = "Gadgetzan", reaction = 5, min = 3000, max = 9000, value = 7380, canWar = true },
+  { name = "Powderfuse", reaction = 5, min = 3000, max = 9000, value = 6960, canWar = true },
+  { name = "Ratchet", reaction = 5, min = 3000, max = 9000, value = 7620, canWar = true },
+  { name = "Other", header = true },
+  { name = "Argent Dawn", reaction = 7, min = 21000, max = 42000, value = 24150, canWar = true },
+  { name = "Barkskin Burrow", reaction = 4, min = 0, max = 3000, value = 1140, canWar = true },
+  { name = "Bloodsail Buccaneers", reaction = 1, min = -42000, max = -6000, value = -13920, canWar = true, atWar = true },
+  { name = "Bolder'ok Clan", reaction = 5, min = 3000, max = 9000, value = 3360, canWar = true },
+  { name = "Cenarion Circle", reaction = 4, min = 0, max = 3000, value = 1350, canWar = true },
+  { name = "Durotar Supply and Logistics", reaction = 6, min = 9000, max = 21000, value = 10320, canWar = true },
+  { name = "Earthen Ring", reaction = 4, min = 0, max = 3000, value = 2100, canWar = true },
+  { name = "Ravasaur Trainers", reaction = 4, min = 0, max = 3000, value = 60, canWar = true },
+  { name = "Shen'dralar", reaction = 4, min = 0, max = 3000, value = 630, canWar = true },
+  { name = "Timbermaw Hold", reaction = 2, min = -6000, max = -3000, value = -3630, canWar = true, atWar = true },
+}
+local LONGEST = {
+  factions = {
+    { name = "Steamwheedle Cartel and the Thorium Brotherhood of Blackrock Depths", header = true },
+    { name = "The Explorers' League of Ironforge and the Sons of Hodir of Storm Peaks", reaction = 7, min = 21000,
+      max = 42000, value = 41999, canWar = true },
+    { name = "Zandalar Tribe", reaction = 8, min = 42000, max = 42999, value = 42999 },
+    { name = "Wintersaber Trainers", reaction = 3, min = -3000, max = 0, value = -1, inactive = true },
+  },
+  skills = { { name = "Professions and Secondary Skills of Azeroth", header = true },
+    { name = "Enchanting the Arcane Weapons of the Ancient Kings", rank = 299, max = 300, modifier = 15 },
+    { name = "Cloth", rank = 1, max = 1 } },
+  currencies = { { name = "Player vs. Player and the Battlegrounds of Azeroth", header = true },
+    { name = "Commendation Signets of the Alliance and the Horde", quantity = 123456, max = 999999, icon = "Interface\\Icons\\INV_Misc_Coin_01", id = 9 } },
+  statistics = { { id = 130, name = "Character and Everything It Has Done in Its Long Life", parent = -1, stats = {
+    { id = 1, name = "Total gold acquired from quests, loot and the auction house", value = "412,345g 18s 40c" } } } },
+  pvpRank = { level = 13, earned = 99999, threshold = 100000, weekMax = 14, max = 14, seasonEnd = 86400 * 2,
+    rewards = { [14] = { { description = "The Grand Marshal's and High Warlord's own weapons, armour and tabard" } } } },
+}
+local function textsInside(c, p, what)
+  local CC = c.ns.char
+  local L = CC.LIST
+  local bad = {}
+  local function glyph(fs) return FakeGame.glyphs(c, fs) end
+  local function say(r, msg) bad[#bad + 1] = rowName(r) .. ": " .. msg end
+  for _, r in ipairs(pageRows(p)) do
+    local rl, rb, rw, rh = FakeGame.rect(c, r)
+    for _, fs in ipairs({ r.head, r.name, r.amount, r.bar.label, r.bar.value }) do
+      if visible(fs) and plain(fs:GetText()) ~= "" then
+        local gl, gb, gw, gh = glyph(fs)
+        if gl < rl + 1 or gl + gw > rl + rw - 1 or gb < rb + 1 or gb + gh > rb + rh - 1 then
+          say(r, "\"" .. plain(fs:GetText()) .. "\" runs out of its row")
+        end
+      end
+    end
+    if not r.data.header then
+      local nl, _, nw = glyph(r.name)
+      local stop
+      if visible(r.bar) then
+        local bl, bb, bw, bh = FakeGame.rect(c, r.bar)
+        local over, overR, up, down = CC.barOver(bh)
+        stop = bl - over
+        local ll, lb, lw, lh = glyph(r.bar.label)
+        local vl, vb, vw, vh = glyph(r.bar.value)
+        for _, g in ipairs({ { ll, lb, lw, lh, r.bar.label }, { vl, vb, vw, vh, r.bar.value } }) do
+          if plain(g[5]:GetText()) ~= "" and (g[1] < bl + 4 or g[1] + g[3] > bl + bw - 4 or g[2] < bb - down
+            or g[2] + g[4] > bb + bh + up) then
+            say(r, "\"" .. plain(g[5]:GetText()) .. "\" runs out of its bar")
+          end
+        end
+        if plain(r.bar.label:GetText()) ~= "" and plain(r.bar.value:GetText()) ~= "" and ll + lw + 6 > vl then
+          say(r, "its bar's label runs into its value")
+        end
+      end
+      if visible(r.amount) then
+        local al, _, aw = glyph(r.amount)
+        stop = al
+        if visible(r.icon) then
+          local il = FakeGame.rect(c, r.icon)
+          if al + aw > il - 3 then say(r, "its amount runs into its icon") end
+        end
+      elseif visible(r.icon) then stop = FakeGame.rect(c, r.icon) end
+      if stop and nl + nw > stop - 6 then say(r, "its name runs into what's beside it") end
+    end
+  end
+  check(#bad == 0, what .. ": text in its box: " .. table.concat(bad, "; "))
+  clearOfLines(c, p, what)
+end
+local function pvpInside(c, p, what)
+  local parts, bad = {}, {}
+  for _, fs in ipairs({ p.rank, p.how, p.week, p.reward, p.season }) do
+    if visible(fs) and plain(fs:GetText()) ~= "" then
+      local l, b, w, h = FakeGame.glyphs(c, fs)
+      parts[#parts + 1] = { plain(fs:GetText()), l, b, w, h }
+    end
+  end
+  if visible(p.bar) then
+    local l, b, w, h = FakeGame.rect(c, p.bar)
+    local over, overR, up, down = c.ns.char.barOver(h)
+    parts[#parts + 1] = { "the bar", l - over, b - down, w + over + overR, h + up + down }
+    for _, fs in ipairs({ p.bar.label, p.bar.value }) do
+      local gl, gb, gw = FakeGame.glyphs(c, fs)
+      if plain(fs:GetText()) ~= "" and (gl < l + 4 or gl + gw > l + w - 4) then
+        bad[#bad + 1] = "\"" .. plain(fs:GetText()) .. "\" runs out of the bar"
+      end
+    end
+  end
+  for i = 1, #parts do
+    for j = i + 1, #parts do
+      local a, o = parts[i], parts[j]
+      local apart = math.max(o[2] - (a[2] + a[4]), a[2] - (o[2] + o[4]), o[3] - (a[3] + a[5]), a[3] - (o[3] + o[5]))
+      if apart < 4 then bad[#bad + 1] = a[1] .. " and " .. o[1] .. " " .. string.format("%.1f", apart) .. " apart" end
+    end
+  end
+  check(#bad == 0, what .. ": its lines clear of each other: " .. table.concat(bad, "; "))
+  clearOfLines(c, p, what)
+end
+do
+  local D = mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure, factions = DIRECTOR_FACTIONS })
+  local DC = D.ns.char
+  D.slash("char")
+  for _, key in ipairs({ "reputation", "skills", "currency", "statistics" }) do
+    press(DC.tabButton(key))
+    textsInside(D, DC.tabPages[key], "the Director's " .. key)
+  end
+  local rep = DC.tabPages.reputation
+  press(DC.tabButton("reputation"))
+  check(#pageRows(rep) == 22 and plain(rep.sub:GetText()) == "19 factions", "the Director's 22 lines: " .. #pageRows(rep))
+  local _, lb = FakeGame.rect(D, rep.list)
+  local _, rb = FakeGame.rect(D, pageRows(rep)[22])
+  check(rb >= lb + 10, "all 22 show whole, clear of the frame's foot: " .. (rb - lb))
+  -- PvP at rank 0 (the Director's): still a finished page, every line clear of the next, its empty bar saying how far
+  press(DC.tabButton("pvp"))
+  local pv = DC.tabPages.pvp
+  check(visible(pv.bar) and pv.bar.frac == 0 and plain(pv.bar.label:GetText()) == "To rank 1"
+    and plain(pv.bar.value:GetText()) == "0 / 1,000" and not visible(pv.bar.fill), "rank 0: an empty bar, how far to rank 1")
+  pvpInside(D, pv, "PvP at rank 0")
+  D.slash("char")
+
+  local O = mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure, factions = LONGEST.factions,
+    skills = LONGEST.skills, currencies = LONGEST.currencies, statistics = LONGEST.statistics, pvpRank = LONGEST.pvpRank })
+  local OC = O.ns.char
+  O.slash("char")
+  for _, key in ipairs({ "reputation", "skills", "currency", "statistics" }) do
+    press(OC.tabButton(key))
+    textsInside(O, OC.tabPages[key], "the longest " .. key)
+  end
+  press(OC.tabButton("reputation"))
+  local zt = pageRow(OC.tabPages.reputation, "Zandalar Tribe")
+  check(zt.bar.frac == 1 and plain(zt.bar.label:GetText()) == "Exalted" and plain(zt.bar.value:GetText()) == "",
+    "Exalted: a full bar, the word alone, as the game's")
+  local big = OC.tabPages.reputation.rows[2]
+  check(plain(big.bar.value:GetText()) == "20,999 / 21,000", "the most numbers a bar holds: " .. plain(big.bar.value:GetText()))
+  press(OC.tabButton("pvp"))
+  pvpInside(O, OC.tabPages.pvp, "PvP at rank 13")
+  O.slash("char")
+  check(#FakeGame.tainted(D) == 0 and #FakeGame.tainted(O) == 0, "nothing of the game's written")
+end
+
 -- ------------------------------------------------------------------- the keys --
 -- The page's own key, in its header: a key spot as the RP pie's (click it, press a key, with Shift, Ctrl or Alt if you
 -- like; Escape clears it; out of combat only). And "Open this page with my character key", off to start: on, the
