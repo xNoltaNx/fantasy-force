@@ -1,7 +1,8 @@
 -- FantasyForce: the character panel (/ff char, a key binding, the FF window's button, or beside the game's own character
 -- window). Your gear by slot, round the hero as the game's character window has it or as a list (its rarity colour,
 -- item level and enchant), swapped by dragging items on and off or picked from each slot's swap list (what in the bags
--- goes there, the game's own calls); a chevron on each slot
+-- goes there, the game's own calls), an item with a Use effect used by a right-click (a secure button of ours over its
+-- icon: the one secure frame here, parented to UIParent); a chevron on each slot
 -- Enchanting can enchant (amber when it has none; its tip, at the mouse: the best enchants on Forever today for your
 -- class and role, who in the guild can make each, and Request, which opens the Crafting tab's request wizard; it lets
 -- go at once when the mouse pulls away fast or far), your gear's durability (the lowest's percent on the hero's card,
@@ -2257,6 +2258,12 @@ function C.slotParts(w, size, nameSize)
   -- under the mouse: the game's own item-button sheen on the icon
   local hover = tex(w, "HIGHLIGHT", 0, "Interface\\Buttons\\ButtonHilight-Square", "ADD")
   hover:SetAllPoints(w.icon)
+  -- the item's cooldown: the game's own swipe over the icon (C.drawCooldown)
+  local okCd, cd = pcall(CreateFrame, "Cooldown", nil, w, "CooldownFrameTemplate")
+  if okCd and cd then
+    cd:SetAllPoints(w.icon)
+    w.cooldown = cd
+  end
   -- the light: the game's glow on the icon, in gold, and a thin gold frame round it; nothing behind the text, which
   -- stays as easy to read as ever
   local lit = x.newFrame("Frame", nil, w)
@@ -2309,6 +2316,8 @@ function C.wireSlot(w)
       try(tt.SetText, tt, self.data.label)
       local r, g, b = ui.quiet()
       try(tt.AddLine, tt, "Nothing worn here", r, g, b)
+    elseif self.data.use then
+      C.useLine(tt, self)
     end
     try(tt.Show, tt)
   end)
@@ -2502,6 +2511,24 @@ function C.paintSlot(w, r)
     w.chevron:Hide()
   end
   if w.arrange then w.arrange(w) end
+  C.drawCooldown(w)
+end
+
+-- The slot's cooldown swipe, as the game's own slot sets it (GetInventoryItemCooldown); none for an empty slot or an
+-- item not cooling down.
+function C.drawCooldown(w)
+  local cd, r = w.cooldown, w.data
+  if not cd then return end
+  local start, duration, enable
+  if r and r.item then start, duration, enable = try(GetInventoryItemCooldown, "player", r.slot) end
+  local on = enable == nil or enable == true or num(enable, 0) ~= 0
+  if on and num(start, 0) > 0 and num(duration, 0) > 0 then
+    try(cd.SetCooldown, cd, start, duration)
+  elseif cd.Clear then
+    try(cd.Clear, cd)
+  else
+    try(cd.SetCooldown, cd, 0, 0)
+  end
 end
 
 -- Both views painted from the same gear rows (the list leaves out the shirt and tabard).
@@ -2722,6 +2749,7 @@ end
 C.USE = { strata = "DIALOG", level = 1 }
 C.useButtons = {} -- the secure buttons, by inventory slot
 C.SAY.useFight = "Open the page before a fight to use it."
+C.SAY.useIcon = "Right-click its icon to use it."
 
 local function lockedDown() return try(InCombatLockdown) and true or false end
 
@@ -2772,6 +2800,9 @@ function C.useButton(slot)
   o:SetFrameLevel(C.USE.level)
   o:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   o:RegisterForDrag("LeftButton")
+  -- on the release, as the slot's own clicks: unset, the game's ActionButtonUseKeyDown setting (on by default) would
+  -- have it act on the press, which a button registered for the release never gets
+  o:SetAttribute("useOnKeyDown", false)
   o:SetAttribute("*type2", "macro")
   o:SetAttribute("*macrotext2", "/use " .. slot)
   o:SetScript("OnEnter", passOn("OnEnter", true))
@@ -2811,9 +2842,32 @@ function C.layUse(o, w)
   return true
 end
 
--- A right-click that reached a Use item's slot itself, so no secure button lay over it. In a fight none can be laid
--- (the page was opened in it): one short line why. Out of one it's laid now, for the next click (a moment's gap).
+-- Why slot w's Use item can't be used from here now: a fight, and no secure button of ours over it (the page was opened
+-- in it); nil when it can.
+function C.cantUse(w)
+  if not lockedDown() then return nil end
+  local o = C.useButtons[w.data.slot]
+  if o and o:IsShown() and C.useTarget(o) == w then return nil end
+  return C.SAY.useFight
+end
+
+-- The line under a Use item's tooltip: "Right-click to use" in the game's green, or why it can't be, quiet.
+function C.useLine(tt, w)
+  local why = C.cantUse(w)
+  if why then
+    local r, g, b = ui.quiet()
+    try(tt.AddLine, tt, why, r, g, b, true)
+  else
+    try(tt.AddLine, tt, "Right-click to use", 0.1, 1, 0.1)
+  end
+end
+
+-- A right-click that reached a Use item's slot itself, not the secure button over its icon: off the icon (its name),
+-- one short line pointing to it; with no button there and a fight on (the page was opened in it), one short line why;
+-- out of a fight the button is laid now, for the next click (a moment's gap).
 function C.useHere(w)
+  local o = C.useButtons[w.data.slot]
+  if o and o:IsShown() and C.useTarget(o) == w then C.say(w, C.SAY.useIcon) return end
   if lockedDown() then C.say(w, C.SAY.useFight) return end
   pcall(C.syncUse)
   C.say(w, C.SAY.busy)
@@ -4305,6 +4359,7 @@ if C.watch then
   pcall(C.watch.RegisterEvent, C.watch, "PLAYER_ENTERING_WORLD") -- a Hero View a /reload cut short (C.heroMark)
   pcall(C.watch.RegisterEvent, C.watch, "GLOBAL_MOUSE_DOWN") -- a click elsewhere closes a kept tip or the picker
   pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_DELAYED") -- the bags changed: an open swap list read again
+  pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_COOLDOWN") -- an item's cooldown began or ended: the swipes
   -- durability changed (C.drawDurability); a merchant's window open or shut (the repair cost on its hover)
   local DURA = { UPDATE_INVENTORY_DURABILITY = true, UPDATE_INVENTORY_ALERTS = true }
   for _, ev in ipairs({ "UPDATE_INVENTORY_DURABILITY", "UPDATE_INVENTORY_ALERTS", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
@@ -4323,6 +4378,12 @@ if C.watch then
     if event == "BAG_UPDATE_DELAYED" then
       local p = C.swapView
       if p and p:IsShown() and p.from then pcall(C.fillSwap, p, p.from) end
+      return
+    end
+    if event == "BAG_UPDATE_COOLDOWN" then
+      if C.frame and C.frame:IsVisible() then
+        for _, w in ipairs(C.allSlots or {}) do pcall(C.drawCooldown, w) end
+      end
       return
     end
     if event == "PLAYER_ENTERING_WORLD" then

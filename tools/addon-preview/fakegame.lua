@@ -2454,11 +2454,12 @@ local function modAttr(client, f, name, button)
   end
 end
 
--- Which half of a click a secure button acts on, as Classic Era's SecureActionButton_OnClick decides: a mouse click
--- on its release; a key on its press, or on its release when the button's useOnKeyDown attribute is false (unset:
--- the ActionButtonUseKeyDown setting, on by default). The other half does nothing secure.
+-- Which half of a click an addon's secure button acts on, as Forever's SecureActionButton_OnClick decides
+-- (Blizzard_FrameXML/SecureTemplates.lua: an addon's click is never its "secure mouse press"): its useOnKeyDown
+-- attribute, unset: the ActionButtonUseKeyDown setting (client.cvars, on by default); on, the press, off, the release,
+-- a mouse click and a key alike. The other half does nothing secure: a button registered for the release alone, with
+-- the setting on, does nothing.
 function FakeGame.actsOn(client, f, byKey)
-  if not byKey then return "up" end
   local use = f._attrs and f._attrs.useOnKeyDown
   if use == nil then use = (client.cvars or {}).ActionButtonUseKeyDown ~= "0" end
   return use and "down" or "up"

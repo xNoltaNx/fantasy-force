@@ -1645,7 +1645,8 @@ do
   -- its rows: this character's things, each with where it stands now (no RP files on this branch: no wheel key)
   local names = {}
   for _, r in ipairs(pageRows(p)) do names[#names + 1] = rowName(r) end
-  check(table.concat(names, ", ") == "Voice, Accent, Force Favors, Main", "its rows: " .. table.concat(names, ", "))
+  local rows = (A.ns.rp and A.ns.rp.pieKeySpot) and "Voice, Wheel key, Accent, Force Favors, Main" or "Voice, Accent, Force Favors, Main"
+  check(table.concat(names, ", ") == rows, "its rows: " .. table.concat(names, ", "))
   check(rowAmount(p, "Voice") == "None yet", "no voice yet: " .. tostring(rowAmount(p, "Voice")))
   check(rowAmount(p, "Main") == "Azujin Rimetusk", "your main: " .. tostring(rowAmount(p, "Main")))
   A.ns.AccentChat.setAccent("troll")

@@ -2675,6 +2675,11 @@ do
   check(f and f ~= S.slot("trinket1") and f:GetName() == "FantasyForceCharUse13", "through a secure button of ours")
   check(#P.forbidden == 0 and #P.blocked == 0 and #P.errors == 0, "nothing forbidden, blocked or refused: "
     .. table.concat(P.forbidden, "; ") .. table.concat(P.blocked, "; ") .. table.concat(P.errors, "; "))
+  -- a right-click on its plate off the icon (its name): it stays on, and one short line points to the icon
+  FakeGame.click(P, S.slot("trinket1"), "RightButton")
+  run(1)
+  check(S.worn(13) == 18820 and S.used() == "13", "off the icon: nothing taken off or used")
+  check(S.note() == "Right-click its icon to use it.", "one short line: " .. tostring(S.note()))
   -- no Use effect: a right-click takes it off into the bags, as before
   check(S.atIcon("neck") == S.slot("neck"), "nothing of ours over the necklace's icon")
   S.rightClick("neck")
@@ -2717,9 +2722,15 @@ do
   S.rightClick("trinket2")
   check(S.used() == "13 1 14", "the other trinket too: " .. S.used())
   check(#P.blocked == 0 and #P.forbidden == 0, "nothing secure touched in the fight: " .. table.concat(P.blocked, "; "))
+  -- closed in the fight: the buttons can't go till it ends; then they do
+  local l, b, w, h = FakeGame.rect(P, S.slot("trinket2").icon)
+  P.slash("char")
+  run(1)
   P.combat = false
   P.fire("PLAYER_REGEN_ENABLED")
   run(1)
+  check(FakeGame.mouseAt(P, l + w / 2, b + h / 2) == nil, "the fight over: nothing of ours where the page was")
+  check(#P.blocked == 0, "nothing blocked: " .. table.concat(P.blocked, "; "))
 end
 do
   -- closed out of a fight: nothing of ours stays where it was
@@ -2744,6 +2755,89 @@ do
   run(1)
   S.rightClick("trinket1")
   check(S.used() == "13", "after the fight it's used: " .. S.used())
+end
+do
+  -- the mouse on a Use item's icon: its own tooltip, and "Right-click to use" under it; none for an item without one
+  local S = user("Oswin Brightquill", { [13] = { 18820 }, [14] = { 11832 }, [1] = { 10726 }, [2] = { 17109, 7501 } },
+    { { id = 11832, count = 1 }, false, false })
+  local P = S.P
+  local hooks = #P.hooks
+  local tt = P.env.GameTooltip
+  local function hover(key)
+    local f = S.atIcon(key)
+    f._scripts.OnEnter(f)
+    local lines = { plain(tt._text) }
+    for _, l in ipairs(tt._lines) do lines[#lines + 1] = plain(l) end
+    f._scripts.OnLeave(f)
+    return table.concat(lines, " | ")
+  end
+  check(hover("trinket1") == "Talisman of Ephemeral Power | Right-click to use", "the trinket's tooltip: " .. hover("trinket1"))
+  check(not hover("neck"):find("Right%-click"), "the necklace's says nothing of it: " .. hover("neck"))
+  -- used: the game's cooldown swipe on its icon, in both views, for as long as the game says
+  local function swipe(w)
+    for _, c in ipairs(w._children) do
+      if c._kind == "Cooldown" then
+        local cl, cb, cw, ch = FakeGame.rect(P, c)
+        local il, ib, iw, ih = FakeGame.rect(P, w.icon)
+        check(cl == il and cb == ib and cw == iw and ch == ih, "the swipe over the icon")
+        return c._cooldown and (c._cooldown[1] .. "+" .. c._cooldown[2]) or "none"
+      end
+    end
+    return "no swipe"
+  end
+  check(swipe(S.slot("trinket1")) == "none", "not used yet: no swipe")
+  S.rightClick("trinket1")
+  local at = now
+  check(swipe(S.slot("trinket1")) == at .. "+90", "used: its 90 seconds swept: " .. swipe(S.slot("trinket1")))
+  check(swipe(S.row("trinket1")) == at .. "+90", "on its list row too: " .. swipe(S.row("trinket1")))
+  check(swipe(S.slot("neck")) == "none", "nothing on the necklace")
+  -- the button only over the icon: the slot's chevron and swap tab still answer, and an open swap list is over it
+  local function at(f) local l, b, w, h = FakeGame.rect(P, f) return FakeGame.mouseAt(P, l + w / 2, b + h / 2) end
+  check(at(S.slot("trinket1").swapTab) == S.slot("trinket1").swapTab, "the swap tab answers")
+  S.C.openSwap(S.slot("trinket1"))
+  local sl, sb, sw, sh = FakeGame.rect(P, S.C.swapView)
+  local covered = 0
+  for _, key in ipairs({ "trinket1", "trinket2", "head" }) do
+    local il, ib, iw, ih = FakeGame.rect(P, S.slot(key).icon)
+    local cx, cy = il + iw / 2, ib + ih / 2
+    if cx > sl and cx < sl + sw and cy > sb and cy < sb + sh then
+      covered = covered + 1
+      local f = FakeGame.mouseAt(P, cx, cy)
+      check(not (f and tostring(f:GetName()):find("^FantasyForceCharUse")), "the swap list over " .. key .. "'s button")
+    end
+  end
+  check(covered > 0, "the swap list lies over a Use item's icon")
+  S.C.closeSwap()
+  -- the list view: the button follows to its row's icon a moment later; another side tab: none
+  S.C.setView("list")
+  FakeGame.update(P, 0.25)
+  check(S.atIcon("trinket1") == S.slot("trinket1") or not S.slot("trinket1"):IsVisible(), "nothing left round the hero")
+  local row = S.row("trinket1")
+  local l, b, w, h = FakeGame.rect(P, row.icon)
+  local hit = FakeGame.mouseAt(P, l + w / 2, b + h / 2)
+  check(hit and hit:GetName() == "FantasyForceCharUse13", "over the list row's icon: " .. tostring(hit and hit:GetName()))
+  run(91) -- its cooldown over
+  FakeGame.click(P, hit, "RightButton")
+  check(S.used() == "13 13", "used from the list: " .. S.used())
+  S.C.setTab("ff")
+  check(S.C.tab() == "ff", "the Fantasy Force tab")
+  FakeGame.update(P, 0.25)
+  check(FakeGame.mouseAt(P, l + w / 2, b + h / 2) ~= hit, "another tab: our button gone")
+  S.C.setTab("character")
+  S.C.setView("around")
+  check(#FakeGame.tainted(P) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(P), "; "))
+  check(#P.forbidden == 0 and #P.blocked == 0, "nothing forbidden or blocked")
+  check(#P.hooks == hooks, "no hook on anything of the game's")
+  -- opened mid-fight: its tooltip says why not instead
+  P.slash("char")
+  P.fire("PLAYER_REGEN_DISABLED")
+  P.combat = true
+  P.slash("char")
+  run(1)
+  check(hover("trinket1") == "Talisman of Ephemeral Power | Open the page before a fight to use it.",
+    "opened mid-fight: " .. hover("trinket1"))
+  P.combat = false
+  P.fire("PLAYER_REGEN_ENABLED")
 end
 
 -- ------------------------------------------------------- the swap drop-down --
