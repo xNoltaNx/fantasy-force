@@ -8136,6 +8136,11 @@ function kos.enemy(info)
   return info.hostile ~= false or info.otherSide == true
 end
 
+-- Whether the game says a player is an enemy: as kos.enemy, but a name alone says nothing, so it's no enemy here.
+function kos.enemyKnown(info)
+  return info.hostile == true or info.otherSide == true
+end
+
 -- "Itz Shifty (32 Night Elf Druid, <Dynasty>)", whatever of that is known.
 function kos.describe(k, plain)
   local bits = {}
@@ -8269,12 +8274,6 @@ function kos.buttonShows(list, info, mark)
   return not kos.refuse(info)
 end
 
--- Whether the skull or its button is on a unit frame's portrait now (the toxic badge then moves aside from its spot).
-function kos.skullShown(unit)
-  local s = kos.frames[unit]
-  return s and (s:IsShown() or (s.markButton and s.markButton:IsShown())) and true or false
-end
-
 -- A mark button as its player stands: faded on the portrait's ring, or over the badge unseen (covered) once marked.
 function kos.showButton(mb, list, info, mark)
   if not mb then return end
@@ -8393,16 +8392,21 @@ function kos.addMarkButton(b, unit, list)
   end
 end
 
+-- A mark's spot on the portrait's ring (point, x, y), for its button and then its badge. The top left is the skull's on
+-- an enemy and the toxic badge's on anyone else, as the two never show on one player; the goat's is its mirror at the
+-- top right, at the same height (the Director, 18 Dec). The game's raid mark sits between them at the top, and its PvP
+-- icon and level below the goat.
+kos.SPOT_LEFT, kos.SPOT_RIGHT = { "TOPLEFT", 6, -6 }, { "TOPRIGHT", -6, -6 }
+
 -- The target's or focus's skull and mark button: our own frames on UIParent laid over the portrait, never children of
 -- the game's unit frame. On Forever the controller's navigation rescans a game window from inside the call that
 -- makes a frame in it, and a button inside one is a stop on its path: either runs the game's controller code from ours.
--- The skull's spot is the ring's top left; the toxic badge's is low on the left, the goat's high on the right (theirs).
 function kos.makeUnitBadge(unit)
   local host = _G[kos.UNIT_FRAMES[unit] or ""]
   if type(host) ~= "table" then return false end
   local b = kos.makeBadge(UIParent, 28)
   if not b then return false end
-  b.host, b.spot = host, { "TOPLEFT", 6, -6 }
+  b.host, b.spot = host, kos.SPOT_LEFT
   b:SetPoint("CENTER", kos.portraitOf(host), b.spot[1], b.spot[2], b.spot[3])
   kos.follow(b, host)
   kos.addMarkButton(b, unit, kos)
@@ -8926,21 +8930,20 @@ end
 
 -- ------------------------------------------------------------------- toxic --
 -- A toxic mark (the list and its sharing are in the sharing section) shows as our green badge (Media\Toxic: a
--- biohazard on acid green, stink rising off it, slime dripping) low on the target and focus portraits' ring (so a
--- kill-on-sight skull can show too) and over the nameplate, and as a green "Toxic" line on the tooltip. Chat warns
+-- biohazard on acid green, stink rising off it, slime dripping) at the top left of the target and focus portraits'
+-- ring and over the nameplate, and as a green "Toxic" line on the tooltip, on players on your side only. Chat warns
 -- when a toxic player whispers you (once every 5 minutes each; the whisper itself wears the badge, see
 -- registerChatFilters), invites you to a group, or is in yours, and, with a sound of its own (Media\Toxic.ogg), when
 -- one is nearby.
 kos.NEAR_GAP = 5 -- seconds between one nearby sound and the next, toxic or GOATED
 
 -- What toxic and GOATED do alike, for a list made by kos.sideList. style: { icon, word ("toxic"), now ("is now
--- marked toxic"), cmd ("toxic", as in /ff toxic), label, color, rgb, tint, badge ("the toxic badge"), size, point and
--- x, y (the badge's and its mark button's place on the portrait), aside ({ point, x, y }: their place while the skull
--- or its button is in that one), plateX (its place beside other badges on a nameplate), tooltip (tt, k), refused
--- (info) -> the
--- line that says why not, and for the nearby alert: sound (its parts, played together: { our file or one of the game's by
--- its id, seconds it starts late }), switch (its tick's field in FantasyForceDB), seen (the field of when each player was
--- last announced), near (k) prints the line }.
+-- marked toxic"), cmd ("toxic", as in /ff toxic), label, color, rgb, tint, badge ("the toxic badge"), size, spot (the
+-- badge's and its mark button's place on the portrait: kos.SPOT_LEFT or kos.SPOT_RIGHT), plateX (its place beside
+-- other badges on a nameplate), tooltip (tt, k), refused (info) -> the line that says why not, friendsOnly (shown on
+-- no enemy, marked or not), and for the nearby alert: sound (its parts, played together: { our file or one of the
+-- game's by its id, seconds it starts late }), switch (its tick's field in FantasyForceDB), seen (the field of when each
+-- player was last announced), near (k) prints the line }.
 function kos.sideUI(list, style)
   list.ICON = style.icon
   list.ICON_TEXT = "|T" .. style.icon .. ":14:14|t"
@@ -8956,7 +8959,7 @@ function kos.sideUI(list, style)
   function list.forUnit(unit, info)
     if list.index().count == 0 then return nil, info or nil end
     if info == nil then info = kos.unitInfo(unit) end
-    if not info or info.me then return nil, info or nil end
+    if not info or info.me or (style.friendsOnly and kos.enemyKnown(info)) then return nil, info or nil end
     return list.find(info.name, info.class, info.guid), info
   end
 
@@ -8969,8 +8972,8 @@ function kos.sideUI(list, style)
       if type(host) == "table" then
         b = kos.makeBadge(UIParent, style.size, style.icon, style.tint) or false
         if b then
-          b.host, b.spot = host, { style.point, style.x, style.y }
-          b:SetPoint("CENTER", kos.portraitOf(host), style.point, style.x, style.y)
+          b.host, b.spot = host, style.spot
+          b:SetPoint("CENTER", kos.portraitOf(host), b.spot[1], b.spot[2], b.spot[3])
           kos.follow(b, host)
           kos.addMarkButton(b, unit, list)
         end
@@ -8981,15 +8984,6 @@ function kos.sideUI(list, style)
     if info == nil then info = kos.unitInfo(unit) or false end
     local k = list.forUnit(unit, info)
     if b then
-      -- its spot, or style.aside while the skull (shown just before, in kos.updateUnit) is in it
-      local spot = style.aside and kos.skullShown(unit) and style.aside or b.spot
-      if b.at ~= spot then
-        b.at = spot
-        for _, f in ipairs({ b, b.markButton }) do
-          f:ClearAllPoints()
-          f:SetPoint("CENTER", kos.portraitOf(b.host), spot[1], spot[2], spot[3])
-        end
-      end
       kos.over(b, b.host)
       if k then b:Show() else b:Hide() end
       if b.markButton then
@@ -9225,21 +9219,23 @@ function kos.sideUI(list, style)
   end
 end
 
+-- Why a player can't be marked toxic, or nil: it's you or your guild, or an enemy. Toxic is for players you'd group
+-- with (the Director, 18 Dec: "it's more for players who are shitty to group with"); a name alone may be anyone.
+function toxic.refused(info)
+  local why = kos.refuse(info) or (kos.enemyKnown(info) and "toxic is for players on your side.")
+  if why then return "can't mark " .. str(info.name) .. ": " .. why end
+end
+
 kos.sideUI(toxic, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Toxic", word = "toxic", now = "is now marked toxic", cmd = "toxic",
   label = "Toxic", color = "|cff8cff3a", rgb = { 0.55, 1, 0.23 }, tint = { 0.35, 1, 0.1 }, badge = "the toxic badge",
-  -- the ring's top left, where an enemy's skull goes (a friendly player never has it: the Director, 18 Dec); with the
-  -- skull there too (an enemy marked both), low on the left (seven o'clock), under the ends of the bars
-  size = 24, point = "TOPLEFT", x = 6, y = -6, aside = { "BOTTOMLEFT", 13, 1 }, plateX = 26,
+  -- a mark on an enemy (made by name, or before) stays on the list, and shows nowhere on them
+  size = 24, spot = kos.SPOT_LEFT, plateX = 26, friendsOnly = true, refused = toxic.refused,
   -- our "womp womp wooomp" with a sizzle building up to its last beat, and the game's own coughs (chokinggasses_impact_oneshot):
   -- one to open it, fading so it's softer, and two as the last womp dies away (tools/make-toxic-sound.mjs)
   sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Toxic.ogg" }, { 4650556, 0, 350 }, { 4650566, 1.58 }, { 4650564, 1.9 } },
   switch = "toxicAlerts", seen = "toxicSeen",
   near = function(k) toxic.warn(k, "is near") end,
-  refused = function(info)
-    local why = kos.refuse(info)
-    if why then return "can't mark " .. str(info.name) .. ": " .. why end
-  end,
   -- "Marked by Grukka, 2 days ago: ninja looted the Lionheart Helm"
   tooltip = function(tt, k)
     tt:AddLine(toxic.ICON_TEXT .. " Toxic", 0.55, 1, 0.23)
@@ -9308,8 +9304,7 @@ end
 kos.sideUI(goat, {
   icon = "Interface\\AddOns\\FantasyForce\\Media\\Goat", word = "GOATED", now = "is now GOATED", cmd = "goat",
   label = "GOATED", color = "|cffffd100", rgb = { 1, 0.82, 0 }, tint = { 1, 0.72, 0.1 }, badge = "the golden goat",
-  -- the ring's right, high (two o'clock): between the raid mark at the top and the PvP icon and level below
-  size = 26, point = "TOPRIGHT", x = -1, y = -13, plateX = -26,
+  size = 26, spot = kos.SPOT_RIGHT, plateX = -26,
   sound = { { "Interface\\AddOns\\FantasyForce\\Media\\Goat.ogg" } }, switch = "goatAlerts", seen = "goatSeen",
   near = function(k)
     local why = str(k.reason):gsub("[%.%s]+$", "")
@@ -9354,18 +9349,17 @@ function kos.editReason(list, mark)
 end
 
 -- What can be done for a player (kos.unitInfo's): { { label, run } }. A mark that's set offers Clear; a guildmate's
--- or your own offers nothing to set.
+-- or your own offers nothing to set, and an enemy no toxic at all.
 function kos.menuEntries(info)
   local out = {}
   local function add(label, fn)
     out[#out + 1] = { label = label, run = function() pcall(fn) end }
   end
   local newest, newestList
-  local free = not kos.refuse(info)
-  for _, t in ipairs({ { kos, "kill on sight", free and kos.enemy(info) }, { toxic, "toxic", free },
-    { goat, "GOATED", not goat.refused(info) } }) do
+  for _, t in ipairs({ { kos, "kill on sight", not kos.refuse(info) and kos.enemy(info) },
+    { toxic, "toxic", not toxic.refused(info) }, { goat, "GOATED", not goat.refused(info) } }) do
     local list, word, can = t[1], t[2], t[3]
-    local m = list.find(info.name, info.class, info.guid)
+    local m = list.forUnit(nil, info) -- toxic's leaves an enemy's out, marked or not
     if m then
       add("Clear " .. word, function() print_(list.command("clear " .. m.name)) end)
       if not newest or num(m.added, 0) >= num(newest.added, 0) then newest, newestList = m, list end
@@ -9906,11 +9900,6 @@ function kosView.markKos(w, p)
   kosView.pickPlayer(w, "k:", p.name)
 end
 
-function kosView.markToxic(w, p)
-  print_(toxic.markInfo(p))
-  kosView.pickPlayer(w, "t:", p.name)
-end
-
 function kosView.clear(w, p, list)
   print_(list.command("clear " .. p.name))
   pcall(ui.render, w)
@@ -9942,11 +9931,9 @@ function kosView.describe(w, d)
     top.icon = "Interface\\Icons\\Ability_DualWield"
     local times = num(p.kills, 0) > 1 and (" (" .. p.kills .. " times)") or ""
     add({ text = (p.killed and (ui.legibleCode(kos.RED) .. "Killed you|r ") or "Attacked you ") .. kos.when(p.at) .. times })
+    -- never toxic: they're an enemy, and toxic is for players on your side
     button("Mark kill on sight", "The skull on their portrait and nameplate, for everyone in the guild.",
       function() kosView.markKos(w, p) end)
-    if not toxic.find(p.name, p.class, p.guid) then
-      button("Mark toxic", "The green badge, for everyone in the guild.", function() kosView.markToxic(w, p) end)
-    end
     return top
   end
   local function title(l) return ui.legibleCode(l == kos and kos.RED or l.color) .. (l == kos and "Kill on sight" or l.label) .. "|r" end

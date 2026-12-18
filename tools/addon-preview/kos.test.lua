@@ -58,7 +58,7 @@ local function mk(name, class, guid, extra)
   return c
 end
 
--- Puts a player in a client's "target" unit (nil: no target).
+-- Puts a player in a client's "target" unit (nil: no target), an enemy unless t.friendly.
 local function setTarget(c, t)
   local env = c.env
   c.base = c.base or { UnitName = env.UnitName, UnitClass = env.UnitClass, UnitRace = env.UnitRace,
@@ -68,7 +68,7 @@ local function setTarget(c, t)
   env.UnitExists = function(u) return u == "player" or is(u) end
   env.UnitIsPlayer = function(u) return u == "player" or is(u) end
   env.UnitIsUnit = function(a, b) return a == b end
-  env.UnitCanAttack = function(_, u) return is(u) end
+  env.UnitCanAttack = function(_, u) return is(u) and not t.friendly end
   env.UnitName = function(u) if is(u) then return t.name end return base.UnitName(u) end
   env.UnitClass = function(u) if is(u) then return t.class, t.class end return base.UnitClass(u) end
   env.UnitRace = function(u) if is(u) then return t.race, t.race end return base.UnitRace(u) end
@@ -423,8 +423,8 @@ check(#blocked == 0, "nothing the addon did was blocked: " .. table.concat(block
 P.slash("pvp") -- closed again, so it doesn't redraw through what follows
 
 -- ------------------------------------------------------------------ toxic --
--- A list of its own beside kill on sight: marked the same ways, shared the same way, the green badge, and warnings
--- only on contact (a whisper, an invite, joining your group).
+-- A list of its own beside kill on sight, for players on your side: marked the same ways, shared the same way, the
+-- green badge, and warnings only on contact (a whisper, an invite, joining your group).
 do
   local t = { name = "Jerk Face", state = "toxic", by = "Azujin Rimetusk", added = now, class = "ROGUE", updated = now + 1,
     reason = "ninja looter" }
@@ -438,7 +438,7 @@ do
     and S.decodeRequest("0~~~~").toxic == nil, "an addon from before toxic marks asks for none")
 end
 local toxA, toxB = A.ns.ff.toxic, B.ns.ff.toxic
-local JERK = { name = "Jerk Face", class = "ROGUE", race = "Orc", level = 60, guid = "Player-1-J" }
+local JERK = { name = "Jerk Face", class = "ROGUE", race = "Orc", level = 60, guid = "Player-1-J", friendly = true }
 setTarget(A, JERK)
 A.fire("PLAYER_TARGET_CHANGED")
 A.slash("toxic - ninja looter")

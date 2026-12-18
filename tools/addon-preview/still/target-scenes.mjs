@@ -57,8 +57,9 @@ export const TARGET_SCENES = {
   'target-goat': ['', TARGET(false, GOAT), STAGE],
   'target-both': ['', TARGET(false, TOXIC + ' ' + GOAT), STAGE],
   'target-enemy': ['', TARGET(true), STAGE],
-  // kill on sight and toxic: the skull keeps the top left, the toxic badge goes low on the left
-  'target-enemy-both': ['', TARGET(true, 'client.slash("kos Rauffle Earthmender - ganks lowbies") ' + TOXIC), STAGE],
+  // kill on sight, and a toxic mark from before (by name): the skull alone, as toxic is never for an enemy
+  'target-enemy-kos': ['', TARGET(true, 'client.slash("kos Rauffle Earthmender - ganks lowbies") '
+    + 'ff.toxic.mark({ name = "Rauffle Earthmender" }, "spams trade")'), STAGE],
   'target-enemy-box': ['', TARGET(true, BOX('kos', 'ganks lowbies at the Crossroads'), true), STAGE],
   'target-box': ['', TARGET(false, BOX('toxic', 'ninja looted the Lionheart Helm'), true), STAGE],
   'target-box-edit': ['', TARGET(false, TOXIC + BOX('toxic'), true), STAGE],
