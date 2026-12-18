@@ -171,7 +171,7 @@ do
   tick(Z, 0.4)
   check(Wz.screen == 2 and Wz.title._text == Wz.QUESTIONS[2].title, "then the next question")
   check(Wz.cards[1]:GetAlpha() < 1 and picked.flash:GetAlpha() == 0, "easing in, the flash gone")
-  tick(Z, 1)
+  tick(Z, 0.4 + Wz.WRITE_T) -- (the voice so far's line writes in as its quill is heard)
   check(f._scripts.OnUpdate == nil, "and at rest again")
 
   -- the other three answers, leaning Grim: the result
@@ -349,7 +349,7 @@ do
     end
     answer(S, Sw.cards[q == 1 and spirits or 1])
     if q < 4 then
-      tick(S, 0.6)
+      tick(S, 0.6 + Sw.WRITE_T) -- (its line writes in as its quill is heard)
       local lead, so = Sw.score(Sw.answers), Sw.view.soFar
       check(Sw.screen == q + 1 and shown(so) and so:GetAlpha() == 1, "after answer " .. q .. ", the voice so far")
       check(so.caption._text:find(V.voice(lead).name, 1, true), "named: " .. tostring(so.caption._text))

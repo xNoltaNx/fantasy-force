@@ -175,6 +175,51 @@ do
   Z.env.FantasyForceRpVoice:Hide()
 end
 
+-- ------------------------------------------------- the voice so far, written --
+-- Its line writes in left to right as its quill is heard, as the game's quest text writes in (the font's alpha
+-- gradient): it starts on the frame the quill starts and is written whole on the frame the pen lifts, Wz.WRITE_T later
+-- (the Director, 17 Dec: the note writing 2.5 times longer, 1.1 s of pen), within a frame; its caption shows whole.
+do
+  local Z = mk("Zuljin Ashtusk", { "Troll", "Troll" }, { charDB = { rpWizardSeen = true } })
+  local Wz = Z.ns.rpWizard
+  check(Wz.WRITE_T >= 1.05 and Wz.WRITE_T <= 1.25, "the line writes for 2.5 times the 0.49 s the quill was: " .. tostring(Wz.WRITE_T))
+  slash(Z, "/rp voice")
+  tick(Z, 1)
+  press(Z, Wz.cards[4])
+  local so, mark = Wz.view.soFar, #Z.soundFiles
+  -- how much of the line shows written: 0 to 1, by its gradient's start over its letters
+  local function written()
+    local g = so.line._gradient
+    if not g then return 1 end
+    local n = #(so.line._text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    return math.min(1, g.start / math.max(1, n))
+  end
+  local heardAt, wholeAt, before
+  for k = 1, 150 do
+    FakeGame.update(Z, 1 / 60)
+    local t = k / 60
+    if Wz.screen == 2 and shown(so) and so:GetAlpha() > 0 then
+      local w = written()
+      if not heardAt then
+        check(#Z.soundFiles > mark, "the line shows on the frame its quill starts, not before")
+        heardAt = t
+        check(w < 0.1, "it starts written from nothing: " .. w)
+      else
+        check(w >= before, "and writes on, left to right: " .. before .. " then " .. w)
+      end
+      if not wholeAt and w >= 1 then wholeAt = t end
+      before = w
+    end
+  end
+  one(Z, mark, "^RpWizSoFar[1-3]%.ogg$", "the voice so far's quill")
+  check(heardAt and wholeAt, "the line written whole")
+  check(math.abs((wholeAt - heardAt) - Wz.WRITE_T) <= 1 / 60 + 1e-6,
+    string.format("written whole as the pen lifts, %.3f s after it starts: at %.3f s", Wz.WRITE_T, wholeAt - heardAt))
+  check(so.caption:GetAlpha() > 0 and so.caption._gradient == nil, "its caption shows whole")
+  check(Z.env.FantasyForceRpVoice._scripts.OnUpdate == nil, "then at rest, nothing redraws")
+  Z.env.FantasyForceRpVoice:Hide()
+end
+
 -- --------------------------------------------------- closing, and the rest --
 -- Closed without Keep (its X, Escape, the welcome's Later): the RP button's own close. /rp voice and the editor's Voice
 -- button open it on a question: the button's own open. Try again, and a voice from the result's row.

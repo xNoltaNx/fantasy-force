@@ -235,6 +235,7 @@ Wz.KNOB_T = 0.3
 -- tools/rp-wizard-cues.mjs reads both: the sounds are laid on them.
 Wz.WRITE_T = 1.1
 Wz.BANNER_T = 0.33
+Wz.WRITE_EDGE = 6 -- the letters fading in at the pen, as the line writes in
 
 local function ease(p) p = min(1, max(0, p)) return 1 - (1 - p) ^ 3 end
 local function smooth(p) p = min(1, max(0, p)) return p * p * (3 - 2 * p) end
@@ -282,6 +283,22 @@ local function advance(f, dt)
   return moving
 end
 
+-- A line (a FontString) written in to t seconds of WRITE_T, as the game writes its quest text in (its alpha
+-- gradient): its letters whole up to the pen, the next WRITE_EDGE fading; whole once t is up. Its letters are counted
+-- when it's given its text (fs.letters).
+local function writeTo(fs, t)
+  if t >= Wz.WRITE_T - 1e-6 then
+    try(fs.SetAlphaGradient, fs, #str(fs:GetText()) + Wz.WRITE_EDGE, Wz.WRITE_EDGE)
+  else
+    try(fs.SetAlphaGradient, fs, (fs.letters or 0) * max(0, t) / Wz.WRITE_T, Wz.WRITE_EDGE)
+  end
+end
+local function unwritten(fs, text)
+  fs:SetText(text)
+  fs.letters = #(str(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+  writeTo(fs, 0)
+end
+
 -- (a frame that errors stops the redraws rather than repeating the error every frame)
 local function onUpdate(self, elapsed)
   if not pcall(Wz.step, elapsed) then
@@ -305,12 +322,21 @@ function Wz.step(dt)
   for _, f in ipairs(view and view.moving or {}) do
     if f:IsShown() and advance(f, dt) then busy = true end
   end
-  -- a thing's sound (f.cue: the voice so far, the result) on the frame it first draws
+  -- the voice so far's line writing in, from the frame its quill starts
+  local so = view and view.soFar
+  if so and so.written and so.written < Wz.WRITE_T then
+    so.written = so.written + dt
+    writeTo(so.writes, so.written)
+    busy = true
+  end
+  -- a thing's sound (f.cue: the voice so far, the result) on the frame it first draws; a line it writes (f.writes)
+  -- starts writing on that frame
   for _, f in ipairs(view and view.moving or {}) do
     if f.cue and f.p > 0 and f:IsShown() then
       local cue = f.cue
       f.cue = nil
       sound(cue)
+      if f.writes then f.written = 0 busy = true end
     end
   end
   local t = view and view.result and view.result.toggle
@@ -543,6 +569,7 @@ local function soFarLine(view, y, size, captionColor)
   try(f.line.SetWordWrap, f.line, true)
   try(f.line.SetShadowColor, f.line, 0, 0, 0, 1)
   try(f.line.SetShadowOffset, f.line, 1, -1)
+  f.writes = f.line -- written in as its quill is heard
   f:Hide()
   view.soFar = f
   view.moving[#view.moving + 1] = f
@@ -1172,11 +1199,13 @@ function Wz.go(screen)
   local so = view.soFar
   if q and screen > 1 and Wz.soFar then
     so.caption:SetText("So far: " .. V.voice(Wz.soFar.voice).name)
-    so.line:SetText(Wz.soFar.text)
+    unwritten(so.line, Wz.soFar.text)
+    so.written = nil
     so:Show()
     restart({ so })
-    so.cue = "soFar" -- a quill's stroke, when it first draws (Wz.step)
+    so.cue = "soFar" -- its quill, and its line writing in, when it first draws (Wz.step)
   else
+    so.written = nil
     so:Hide()
   end
   if q then

@@ -234,6 +234,12 @@ function FakeGame.newClient(o)
   function Frame.SetJustifyH(f, j) f._justifyH = j end
   function Frame.SetJustifyV(f, j) f._justifyV = j end
   function Frame.SetWordWrap(f, on) f._wrap = on and true or false end
+  -- the game's text writing in (its quest text's): letters before start drawn whole, the next len fading out; true
+  -- while some are still unwritten
+  function Frame.SetAlphaGradient(f, start, len)
+    f._gradient = { start = start, len = len }
+    return start < #(tostring(f._text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+  end
   function Frame.SetSpacing(f, s) f._spacing = s end
   function Frame.GetStringWidth(f) return (measure(f._text or "", f._font, nil, f._spacing)) end
   -- as the game: a line with a width and word wrap on (the default) is as tall as its wrapped text
