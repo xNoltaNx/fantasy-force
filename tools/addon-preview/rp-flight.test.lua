@@ -277,20 +277,64 @@ do
   P.env.IsInGuild = function() return true end
   fly(P, 2)
   run(70)
+  -- Flight goes to your group whatever Say or Group is set to (the Director, 18 Dec: "flight messages should default
+  -- to raid/party"): party in a party, raid in a raid, /say with no group; Shift sends that one press to /say.
+  -- A Flight line is speech, or an action then speech: WAY, or EMOTE,WAY.
+  local function only(types, way) return types == way or types == "EMOTE," .. way end
+  check(P.ns.rp.chatWay() == "say", "toggle starts on Say")
+  local live0 = P.ns.rpFlight.situation()
+  local emoteIdx
+  for i, l in ipairs(live0.lines) do if l.kind == "emote" then emoteIdx = i break end end
+  check(emoteIdx ~= nil, "Flight has an emote+speech line to check")
+  -- no group: /say (never the guild the chat box is on)
   n = #(P.said or {})
   flickTalkTo(P, "flight")
-  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "GUILD", "flicked to Flight: its line, to the guild "
-    .. "the chat box is on: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "SAY"),
+    "no group: /say, not the guild the chat box is on: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  -- in a party, toggle still on Say: EMOTE then PARTY (and flicked: PARTY)
+  local inGroup, inRaid = P.env.IsInGroup, P.env.IsInRaid
+  P.env.IsInGroup = function() return true end
+  n = #(P.said or {})
+  FakeGame.runSlash(P, "/rp flight " .. emoteIdx, P.chatBox)
+  check(saidSince(P, n):find("Crossroads", 1, true) and chatTypes(P, n) == "EMOTE,PARTY",
+    "in a party with toggle on Say: EMOTE then PARTY: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  n = #(P.said or {})
+  flickTalkTo(P, "flight")
+  check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "PARTY"),
+    "flicked to Flight in a party (toggle on Say): PARTY: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  -- in a raid, toggle still on Say: RAID
+  P.env.IsInRaid = function() return true end
+  n = #(P.said or {})
+  flickTalkTo(P, "flight")
+  check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "RAID"),
+    "flicked to Flight in a raid (toggle on Say): RAID: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  P.env.IsInRaid = inRaid
+  -- Shift in a party: the other way, /say
   n = #(P.said or {})
   flickTalkTo(P, "flight", { shift = true })
-  check(saidSince(P, n):find("Crossroads", 1, true) and not chatTypes(P, n):find("GUILD", 1, true),
-    "Shift: where you stand: " .. chatTypes(P, n))
+  check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "SAY"),
+    "Shift in a party: /say: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  -- toggle on Group too: still PARTY, Shift still /say
+  P.ns.rp.setChatWay("group")
+  n = #(P.said or {})
+  flickTalkTo(P, "flight")
+  check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "PARTY"),
+    "in a party with toggle on Group: still PARTY: " .. chatTypes(P, n))
+  n = #(P.said or {})
+  flickTalkTo(P, "flight", { shift = true })
+  check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "SAY"),
+    "Shift in a party with toggle on Group: /say: " .. chatTypes(P, n))
+  P.ns.rp.setChatWay("say")
+  -- Alt: the emote alone, as ever
   n = #(P.said or {})
   flickTalkTo(P, "flight", { alt = true })
   check(chatTypes(P, n) == "EMOTE", "Alt: the emote alone: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
-  -- tap, Talk, right-click Flight: its lines as they'd go now
+  -- tap, Talk, hover & right-click Flight in a party (toggle on Say): tooltip says your party, picked line goes to PARTY
   openTalk(P)
   local rb = inBubble(P, "flight")
+  rb._scripts.OnEnter(rb)
+  tick(P, 0.1)
+  check(tipText(P):find("to your party. Shift: /say.", 1, true), "Flight tooltip in a party: " .. tipText(P))
   FakeGame.moveCursor(P, centre(P, rb))
   FakeGame.mouseClick(P, "RightButton")
   local m = P.ns.rp.menu
@@ -305,7 +349,9 @@ do
   end
   n = #(P.said or {})
   FakeGame.click(P, rows[1])
-  check(saidSince(P, n):find("Crossroads", 1, true), "a line picked: said: " .. saidSince(P, n))
+  check(saidSince(P, n):find("Crossroads", 1, true) and only(chatTypes(P, n), "PARTY"),
+    "a line picked in a party: PARTY: " .. chatTypes(P, n) .. ": " .. saidSince(P, n))
+  P.env.IsInGroup = inGroup
   P.ns.rpWheel.close(true)
   tick(P, 0.4)
   check(P.ns.rp.toBar("flight") == nil, "Put on action bar: made")

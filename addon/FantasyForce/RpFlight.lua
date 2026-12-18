@@ -211,7 +211,8 @@ end
 
 -- Flight as it is now, while you're on a flight path: its lines made for you (your voice's, V.LINES[voice].flight, in
 -- your race's words and accent), those that say what's known, filled in (each held by its words as written, so the
--- shuffle bag knows it whatever the time). Nil and why not on the ground.
+-- shuffle bag knows it whatever the time). Goes to your party or raid by default whatever Say or Group is set to
+-- (chatWay = "group", RpChat.lua: /say with no group, Shift sends to /say). Nil and why not on the ground.
 function F.situation()
   local cur = F.check()
   if not cur then return nil, "Flight: only while you're on a flight path." end
@@ -220,7 +221,7 @@ function F.situation()
   for _, l in ipairs(V.lines(F.KEY, rp.who())) do
     if F.fits(l.text, f) then lines[#lines + 1] = { kind = l.kind, text = F.fill(l.text, f), anim = l.anim, id = l.text } end
   end
-  return { key = F.KEY, label = F.LABEL, icon = F.icon(), lines = lines, about = F.about, clock = F.clock }
+  return { key = F.KEY, label = F.LABEL, icon = F.icon(), lines = lines, about = F.about, clock = F.clock, chatWay = "group" }
 end
 
 -- Its tooltip's plain facts, in place of a first line (RpWheel's tipLines): "Orgrimmar: 2:47 left (flown 1:10)", and
