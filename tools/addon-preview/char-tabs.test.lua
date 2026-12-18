@@ -151,8 +151,8 @@ do
   local fl, fb, fw, fh = FakeGame.rect(A, f)
   local keys = {}
   for i, t in ipairs(C.sideTabs) do keys[i] = t.key end
-  check(table.concat(keys, " ") == "character reputation skills pvp currency statistics",
-    "six tabs in the game's order: " .. table.concat(keys, " "))
+  check(table.concat(keys, " ") == "character reputation skills pvp currency statistics ff",
+    "the game's six in its order, then Fantasy Force: " .. table.concat(keys, " "))
   local lastBottom
   for _, t in ipairs(C.sideTabs) do
     local b = t.button
@@ -200,7 +200,7 @@ do
   local BC = B.ns.char
   local keys = {}
   for _, t in ipairs(BC.sideTabs) do if visible(t.button) then keys[#keys + 1] = t.key end end
-  check(table.concat(keys, " ") == "character reputation skills currency", "only the parts this client has: " .. table.concat(keys, " "))
+  check(table.concat(keys, " ") == "character reputation skills currency ff", "only the parts this client has: " .. table.concat(keys, " "))
   local _, b1, _, h1 = FakeGame.rect(B, BC.tabButton("skills"))
   local _, b2, _, h2 = FakeGame.rect(B, BC.tabButton("currency"))
   check(b2 + h2 <= b1 and b1 - (b2 + h2) < 8, "Currency right under Skills, no gap")
@@ -1585,7 +1585,7 @@ do
       check(takers() == "", t.key .. ": nothing takes the keyboard: " .. takers())
     end
   end
-  check(tabs == 6, "(all six tabs seen: " .. tabs .. ")")
+  check(tabs == 7, "(all seven tabs seen: " .. tabs .. ")")
   -- the key spot: only while it waits for a key, letting go once it has one, on a second click, or in a fight
   local spot = KC.keySpot
   FakeGame.click(K, spot)
@@ -1612,6 +1612,169 @@ do
   check(takers() == "", "the card closed: nothing takes the keyboard: " .. takers())
   K.slash("char")
   check(takers() == "", "the page closed: nothing takes the keyboard: " .. takers())
+end
+
+-- ------------------------------------------------------------ the Fantasy Force tab --
+-- The Director, 18 Dec: "add a tab for FF addon at the bottom of the character panel we've added" (their pick on the
+-- card: "An FF page"). The seventh side tab, last, under Statistics, always there, the guild's own picture, its tip
+-- "Fantasy Force"; its page this character's Fantasy Force settings in the page's list look (each one's details and
+-- switches in the right-hand column), every switch the one the FF window's Options uses, so either shows a change made
+-- in the other; and a button that opens the whole FF window.
+local function rowAmount(p, name)
+  local r = pageRow(p, name)
+  return r and visible(r.amount) and plain(r.amount:GetText()) or nil
+end
+do
+  A.slash("char")
+  local f = A.env.FantasyForceCharPanel
+  local b = C.tabButton("ff")
+  check(visible(b), "a Fantasy Force tab")
+  local _, bb = FakeGame.rect(A, b)
+  local _, sb, _, sh = FakeGame.rect(A, C.tabButton("statistics"))
+  check(bb + 40 <= sb + sh and bb < sb, "last, under Statistics")
+  check(b.Icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\Icon", "the guild's own picture: " .. tostring(b.Icon._texture))
+  b._scripts.OnEnter(b)
+  check(plain(A.tooltip._text) == "Fantasy Force", "its tip: " .. plain(A.tooltip._text))
+  b._scripts.OnLeave(b)
+  press(b)
+  local p = C.tabPages.ff
+  check(C.tab() == "ff" and visible(p) and not visible(C.hero), "its page")
+  check(plain(f.TitleContainer.TitleText:GetText()) == "Fantasy Force", "titled Fantasy Force")
+  check(A.db().charPanel.tabs["Azujin Rimetusk"] == "ff", "kept for this character")
+
+  -- its rows: this character's things, each with where it stands now (no RP files on this branch: no wheel key)
+  local names = {}
+  for _, r in ipairs(pageRows(p)) do names[#names + 1] = rowName(r) end
+  check(table.concat(names, ", ") == "Voice, Accent, Force Favors, Main", "its rows: " .. table.concat(names, ", "))
+  check(rowAmount(p, "Voice") == "None yet", "no voice yet: " .. tostring(rowAmount(p, "Voice")))
+  check(rowAmount(p, "Main") == "Azujin Rimetusk", "your main: " .. tostring(rowAmount(p, "Main")))
+  A.ns.AccentChat.setAccent("troll")
+  A.ns.AccentChat.setStrength("thick")
+  run(1)
+  check(rowAmount(p, "Accent") == "Troll, thick", "the accent, changed elsewhere, shows here: " .. tostring(rowAmount(p, "Accent")))
+  A.env.FantasyForceCharDB.rpVoice = { voice = "mystic" }
+  C.refresh()
+  check(rowAmount(p, "Voice") == "Mystic", "the voice kept: " .. tostring(rowAmount(p, "Voice")))
+  check(rowAmount(p, "Force Favors"):find("^0 ") ~= nil, "your Force Favors: " .. tostring(rowAmount(p, "Force Favors")))
+  check(not visible(p.detail.title) and plain(p.detail.empty:GetText()) ~= "", "nothing picked: a hint")
+
+  -- Accent picked: Options' own choices (its Off, Auto and races; Light and Thick), inside the column
+  local d = p.detail
+  FakeGame.click(A, pageRow(p, "Accent"))
+  check(plain(d.title:GetText()) == "Accent" and plain(d.sub:GetText()) == "Troll, thick", "its details: " .. plain(d.sub:GetText()))
+  local dl, db_, dw = FakeGame.rect(A, d)
+  local function choices(row)
+    local out = {}
+    for _, cb in ipairs(row.buttons) do
+      check(visible(cb), "(" .. cb.value .. " shown)")
+      local l, _, w = FakeGame.rect(A, cb)
+      local tw = cb.text and cb.text:GetStringWidth() or 0
+      check(l >= dl and l + w + tw <= dl + dw, cb.value .. ": inside the column")
+      out[#out + 1] = cb.value .. (cb.picked and "*" or "")
+    end
+    return table.concat(out, " ")
+  end
+  local accent, strength = d.extras.accent.accent, d.extras.accent.strength
+  check(choices(accent) == "off auto troll* orc tauren undead skyborne", "Options' accents: " .. choices(accent))
+  check(choices(strength) == "light thick*", "and its strengths: " .. choices(strength))
+  FakeGame.click(A, accent.buttons[4])
+  run(1)
+  check(A.ns.AccentChat.charDB().accent == "orc", "picked here: the accent Options uses")
+  check(rowAmount(p, "Accent") == "Orc, thick" and plain(d.sub:GetText()) == "Orc, thick", "and it shows: " .. tostring(rowAmount(p, "Accent")))
+  -- and the FF window's Options shows it too
+  A.slash("options")
+  run(1)
+  local o = A.ns.ff.panel.options
+  check(o and o.accent.buttons[4].picked and o.accent.buttons[4].value == "orc", "Options says Orc too")
+  FakeGame.click(A, o.strength.buttons[1])
+  run(1)
+  check(rowAmount(p, "Accent") == "Orc, light", "Light picked in Options: shown here: " .. tostring(rowAmount(p, "Accent")))
+  A.slash("options")
+  A.ns.AccentChat.setAccent("off")
+
+  -- Main: Options' own Set main (its cmd.main); Force Favors: your total and title, and the Chronicle
+  local guild = A.ns.ffx.myGuild()
+  A.db().mains = { [guild] = "Someone Else" }
+  FakeGame.click(A, pageRow(p, "Main"))
+  check(plain(d.title:GetText()) == "Main", "Main's details")
+  local setMain = d.extras.setMain
+  check(visible(setMain) and plain(setMain:GetText()) == "Set main", "Set main, as in Options")
+  FakeGame.click(A, setMain)
+  run(1)
+  check(A.db().mains[guild] == "Azujin Rimetusk", "Set main: this character, through Options' own command")
+  check(rowAmount(p, "Main") == "Azujin Rimetusk", "and it shows")
+  FakeGame.click(A, pageRow(p, "Force Favors"))
+  check(plain(d.title:GetText()) == "Force Favors" and plain(d.sub:GetText()) == rowAmount(p, "Force Favors"),
+    "your total and title: " .. plain(d.sub:GetText()))
+  check(not visible(setMain), "Main's button gone with its line")
+  local chron = d.extras.chronicle
+  check(visible(chron) and plain(chron:GetText()) == "Chronicle", "the Chronicle button")
+  FakeGame.click(A, chron)
+  check(A.ns.favors.chronicle and visible(A.ns.favors.chronicle), "it opens your Chronicle")
+  A.ns.favors.toggleChronicle()
+  -- the whole FF window, a button at the title's right
+  check(visible(p.button) and plain(p.button:GetText()) == "Open Fantasy Force", "Open Fantasy Force")
+  FakeGame.click(A, p.button)
+  check(A.ns.ff.panel.frame and visible(A.ns.ff.panel.frame), "it opens the FF window")
+  A.ns.ff.panel.frame:Hide()
+  for _, n in ipairs({ "Voice", "Accent", "Force Favors", "Main" }) do
+    FakeGame.click(A, pageRow(p, n))
+    clearOfLines(A, p, "Fantasy Force, " .. n)
+  end
+  press(C.tabButton("character"))
+  A.slash("char")
+end
+
+-- the RP files loaded (the game's build: rp-lines with this one): Voice's Change voice opens the voice wizard, and
+-- the Wheel key line holds the RP wheel's key spot (rp.pieKeySpot), its lines on the page
+do
+  local R = mk("Zuljin Rimetusk", "MAGE")
+  local RC = R.ns.char
+  local calls = {}
+  R.ns.RpVoices = { voice = function(k) return k == "mystic" and { name = "Mystic" } or nil end }
+  R.ns.rp = {
+    kept = function() return R.env.FantasyForceCharDB.rpVoice end,
+    openWizard = function() calls[#calls + 1] = "wizard" end,
+    pieKeySpot = function(parent, x0, y0, width, status)
+      if parent.spot then return parent.spot end
+      local s = R.mock("Button", nil, parent)
+      s:SetSize(width, 24)
+      s:SetPoint("TOPLEFT", parent, "TOPLEFT", x0, y0)
+      parent.spot, s.status, s.width = s, status, width
+      calls[#calls + 1] = "spot"
+      return s
+    end,
+  }
+  R.slash("char")
+  press(RC.tabButton("ff"))
+  local p, d = RC.tabPages.ff, RC.tabPages.ff.detail
+  local names = {}
+  for _, r in ipairs(pageRows(p)) do names[#names + 1] = rowName(r) end
+  check(table.concat(names, ", ") == "Voice, Wheel key, Accent, Force Favors, Main", "with RP: " .. table.concat(names, ", "))
+  FakeGame.click(R, pageRow(p, "Voice"))
+  local cv = d.extras.changeVoice
+  check(visible(cv) and plain(cv:GetText()) == "Find my voice", "no voice yet: Find my voice, as Options")
+  FakeGame.click(R, cv)
+  check(calls[#calls] == "wizard", "it opens the voice wizard")
+  R.env.FantasyForceCharDB.rpVoice = { voice = "mystic" }
+  RC.refresh()
+  check(rowAmount(p, "Voice") == "Mystic" and plain(cv:GetText()) == "Change voice", "a voice: its name, Change voice")
+  FakeGame.click(R, pageRow(p, "Wheel key"))
+  local spot = d.spot
+  check(spot and visible(spot) and spot._parent == d, "the RP wheel's key spot, in the details")
+  local sl, _, sw = FakeGame.rect(R, spot)
+  local dl, _, dw = FakeGame.rect(R, d)
+  check(sl >= dl and sl + sw <= dl + dw, "inside the column")
+  spot.status("T holds the wheel.")
+  check(plain(d.extras.keyLine:GetText()) == "T holds the wheel.", "its lines on the page")
+  FakeGame.click(R, pageRow(p, "Accent"))
+  check(not visible(spot) and not visible(cv), "gone with their lines")
+  FakeGame.click(R, pageRow(p, "Wheel key"))
+  check(visible(spot), "picked again: the spot again")
+  local spots = 0
+  for _, c in ipairs(calls) do if c == "spot" then spots = spots + 1 end end
+  check(spots == 1, "one key spot, made once: " .. spots)
+  R.slash("char")
 end
 
 -- ------------------------------------------------------- the page's text, drawn smooth --
@@ -1650,7 +1813,7 @@ do
   -- every text of ours on every tab, each checked by want(fo, kind) -> true or a reason
   local function sweep(what, want)
     local n, bad = 0, {}
-    for _, key in ipairs({ "character", "reputation", "skills", "pvp", "currency", "statistics" }) do
+    for _, key in ipairs({ "character", "reputation", "skills", "pvp", "currency", "statistics", "ff" }) do
       press(C.tabButton(key))
       run(1)
       for _, fs in ipairs(textsIn(A, C.frame)) do
