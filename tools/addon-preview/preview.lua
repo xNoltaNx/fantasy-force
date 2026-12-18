@@ -556,6 +556,35 @@ function P.mail(open)
   if open == false then client.closeMail() else client.openMail() end
 end
 
+-- The player as the guild's bank alt, their bags and bank in a muddle as a bank alt's get: a backpack of 16, a herb
+-- bag of 8 (the second bag window), and the bank's first tab of 30 (the game's C_Bank tab 6). For seeing Sort.
+local MESSY = {
+  [0] = { { 13446, 5 }, { 14047, 12 }, { 13463, 7 }, false, { 6948, 1 }, { 12359, 9 }, { 13452, 3 }, { 14047, 20 }, false,
+    { 12640, 1 }, { 13446, 20 }, { 7068, 4 }, false, { 14344, 2 }, { 13931, 6 }, { 15417, 5 } },
+  [1] = { false, { 2447, 14 }, false, { 13464, 6 }, false, false, false, false },
+  [6] = { { 12784, 1 }, false, { 13510, 2 }, { 10620, 18 }, { 14047, 9 }, false, { 14530, 20 }, { 12404, 8 }, { 13468, 1 },
+    { 8846, 12 }, false, { 3860, 15 }, { 12359, 20 }, { 15063, 1 }, false, { 12359, 6 }, { 7078, 3 }, { 14152, 1 },
+    { 7068, 10 }, { 3825, 6 }, false, { 13457, 4 }, { 13444, 7 }, { 13928, 10 }, { 14046, 1 }, false, { 14048, 4 },
+    { 12363, 2 }, { 15992, 11 }, { 8925, 20 } },
+}
+function P.bankAlt()
+  local o = client.opts
+  client.db().bankAlts = { [world.player.name] = true }
+  o.bags, o.bagSizes, o.bagFamilies = {}, { [0] = 16, [1] = 8, [6] = 30 }, { [1] = 32 }
+  -- a quick server: each move's slots unlock 0.15 s after it
+  o.bagNames, o.bankBags, o.lockDelay = { [1] = "Herb Bag" }, { 6 }, 0.15
+  for bag, list in pairs(MESSY) do
+    o.bags[bag] = {}
+    for i, s in ipairs(list) do if s then o.bags[bag][i] = { id = s[1], count = s[2] } end end
+  end
+  if client.env.ContainerFrame1:IsShown() then client.drawBags() end
+  client.fire("BAG_UPDATE_DELAYED")
+end
+-- The bank, opened (or closed): the game's bank window, drawn from the bank's first tab.
+function P.bank(open)
+  if open == false then client.closeBank() else client.openBank() end
+end
+
 -- What a /reload would keep, and whether the window is open (and on which tab).
 function P.save()
   local env = client.env

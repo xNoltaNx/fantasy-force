@@ -4303,7 +4303,7 @@ function bankWindow.make(w, host)
   ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 378)
   -- the bank alt's Sort, at the right of the search row (BankSort.lua)
   if ns.bankSort then
-    w.sortButton = ns.bankSort.makeButton(host, 24, 22)
+    w.sortButton = ns.bankSort.makeButton(host, 24, 22, "FantasyForceSortTab")
     if w.sortButton then w.sortButton:SetPoint("TOPLEFT", host, "TOPLEFT", 482, -3) end
   end
 end
