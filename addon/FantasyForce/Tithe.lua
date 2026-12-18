@@ -3149,11 +3149,18 @@ function T.haveSoon()
   end)
 end
 
--- bags changed: your asks' counts (debounced), and Tithes to send; the mailbox: Tithes to send and the Mail buttons
+-- bags changed: your asks' counts (debounced), and Tithes to send; the mailbox: Tithes to send and the Mail buttons.
+-- The mailbox closed: MAIL_CLOSED, or the end of the mail interaction (PLAYER_INTERACTION_MANAGER_FRAME_HIDE with
+-- Enum.PlayerInteractionType.MailInfo, what Forever's own mail window closes on); either can come, or neither (then
+-- T.followMail sees the mail window gone).
+local function mailInteraction()
+  return type(Enum) == "table" and type(Enum.PlayerInteractionType) == "table" and Enum.PlayerInteractionType.MailInfo
+    or nil
+end
 local ev = CreateFrame and CreateFrame("Frame") or nil
 if ev then
-  for _, e in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED",
-    "PLAYER_LOGIN" }) do
+  for _, e in ipairs({ "BAG_UPDATE_DELAYED", "MAIL_SHOW", "MAIL_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+    "MAIL_SEND_SUCCESS", "MAIL_FAILED", "PLAYER_LOGIN" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event, arg)
@@ -3168,6 +3175,8 @@ if ev then
       pcall(T.mailSent, true)
     elseif event == "MAIL_FAILED" then
       pcall(T.mailSent, false)
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" and (arg == nil or arg ~= mailInteraction()) then
+      return -- another interaction's (a merchant's)
     else
       if event == "MAIL_SHOW" then
         T.mailDismissed, T.mailStatus = false, nil

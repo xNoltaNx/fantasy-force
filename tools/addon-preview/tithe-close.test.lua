@@ -140,3 +140,21 @@ for _, how in ipairs({ "escape", "x", "panel" }) do
     gone(name)
   end
 end
+
+-- ------------------------------------------------ when the game says so --
+-- If the mail window's CloseMail() sends the interaction's HIDE, or MAIL_CLOSED, ours go at once, no frame needed.
+-- Another interaction's HIDE (a merchant's) leaves them.
+atMailbox("another interaction's HIDE", "panel")
+G.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
+check(shown(TG.mailPanel) and picker(), "another interaction's HIDE: Tithes to send and the picker stay")
+G.closeMail("walk")
+for _, e in ipairs({ "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "MAIL_CLOSED" }) do
+  G.closeMailSends = { e }
+  for _, up in ipairs(UP) do
+    local name = "Escape, then " .. e .. ", " .. up
+    atMailbox(name, up)
+    G.closeMail("escape")
+    gone(name)
+  end
+end
+G.closeMailSends = {}
