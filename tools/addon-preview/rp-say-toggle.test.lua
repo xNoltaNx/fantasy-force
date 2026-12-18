@@ -125,6 +125,63 @@ do
   Z.shift = false
 end
 
+-- ------------------------------------------ per-situation chatWay (rp-flight) --
+-- A situation naming chatWay = "group" (like Flight) defaults to party/raid even when toggle is Say,
+-- and Shift inverts it to /say; solo falls back cleanly to /say.
+do
+  local grp = R.addSituation(db, who, "GroupSit")
+  grp.chatWay = "group"
+  check(R.addLine(db, who, grp.key, { kind = "emote", text = "waves. \"Flying, mon.\"" }), "a groupSit line")
+  local function pressGrp()
+    local n = #(Z.said or {})
+    slash(Z, "/rp " .. grp.key .. " 1")
+    return sent(Z, n)
+  end
+  rp.setChatWay("say")
+  check(type(rp.wayFor) == "function" and rp.wayFor(grp) == "group" and rp.wayFor(test) == "say",
+    "rp.wayFor honours sit.chatWay and falls back to rp.chatWay")
+  -- solo: falls back cleanly to /say with or without Shift
+  party(Z, false)
+  raid(Z, false)
+  check(pressGrp() == "EMOTE: waves. / SAY: Flying, mon.", "chatWay=group solo: /say: " .. pressGrp())
+  Z.shift = true
+  check(pressGrp() == "EMOTE: waves. / SAY: Flying, mon.", "chatWay=group solo + Shift: /say: " .. pressGrp())
+  Z.shift = false
+  -- in a party (toggle still on Say): defaults to PARTY, Shift inverts to SAY
+  party(Z, true)
+  check(pressGrp() == "EMOTE: waves. / PARTY: Flying, mon.", "chatWay=group in party (toggle Say): PARTY: " .. pressGrp())
+  Z.shift = true
+  check(pressGrp() == "EMOTE: waves. / SAY: Flying, mon.", "chatWay=group in party + Shift: SAY: " .. pressGrp())
+  Z.shift = false
+  -- in a raid (toggle still on Say): defaults to RAID, Shift inverts to SAY
+  raid(Z, true)
+  check(pressGrp() == "EMOTE: waves. / RAID: Flying, mon.", "chatWay=group in raid (toggle Say): RAID: " .. pressGrp())
+  Z.shift = true
+  check(pressGrp() == "EMOTE: waves. / SAY: Flying, mon.", "chatWay=group in raid + Shift: SAY: " .. pressGrp())
+  Z.shift = false
+  raid(Z, false)
+  -- tooltip for chatWay=group while toggle is Say in a party: "to your party. Shift: /say."
+  local tt = Z.tooltip
+  Z.ns.rpWheel.tipLines(tt, grp)
+  local tip = table.concat(tt._lines, " ")
+  check(tip:find("to your party. Shift: /say.", 1, true), "chatWay=group tooltip in party: " .. tip)
+  -- picker row click on chatWay=group respects sit.chatWay and Shift inverts it
+  rp.togglePicker(grp)
+  local row = rp.menu and rp.menu.buttons and rp.menu.buttons[1]
+  check(row, "picker opened for chatWay=group")
+  local n = #(Z.said or {})
+  FakeGame.click(Z, row, "LeftButton")
+  check(sent(Z, n) == "EMOTE: waves. / PARTY: Flying, mon.", "picker on chatWay=group in party: PARTY: " .. sent(Z, n))
+  rp.togglePicker(grp)
+  Z.shift = true
+  n = #(Z.said or {})
+  FakeGame.click(Z, rp.menu.buttons[1], "LeftButton")
+  Z.shift = false
+  check(sent(Z, n) == "EMOTE: waves. / SAY: Flying, mon.", "picker on chatWay=group + Shift: SAY: " .. sent(Z, n))
+  party(Z, false)
+  R.removeSituation(db, who, grp.key)
+end
+
 -- ------------------------------------------------------------ kept --
 -- per character: after a reload Group is still Group; another character on the account starts on Say
 do

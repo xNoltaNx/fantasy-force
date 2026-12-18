@@ -276,7 +276,41 @@ do
   check(#(Z.said or {}) == n and printed(Z, "Portal: Undercity", c0 + 1), "its click says why in one line, and nothing goes")
   -- a learned city: the portal and its own line, the wheel closes
   press(Z, overlay(Z, "orgrimmar"))
-  check(lastCast(Z).spell == "Portal: Orgrimmar" and sentLine(Z, "orgrimmar", n), "Orgrimmar: the portal, and an Orgrimmar line")
+  check(sentLine(Z, "orgrimmar", n) and lastCast(Z).spell == "Portal: Orgrimmar", "Orgrimmar: the portal, and an Orgrimmar line")
+  -- Shift-clicking a casting slice (Water) and fly-out portal (Orgrimmar) inverts Say <-> Group
+  Z.ns.rp.setChatWay("say")
+  Z.env.IsInGroup = function() return true end
+  openWheel(Z)
+  Z.shift = true
+  n = #Z.said
+  press(Z, overlay(Z, "water"))
+  Z.shift = false
+  check(lastCast(Z).spell == "Conjure Water" and sentLine(Z, "water", n, "PARTY"),
+    "Say in party, Shift-click Water cast: PARTY")
+  tick(Z, 0.3)
+  openWheel(Z)
+  press(Z, sliceFor(Z, "portal"))
+  tick(Z, 0.4)
+  Z.shift = true
+  n = #Z.said
+  press(Z, overlay(Z, "orgrimmar"))
+  Z.shift = false
+  check(lastCast(Z).spell == "Portal: Orgrimmar" and sentLine(Z, "orgrimmar", n, "PARTY"),
+    "Say in party, Shift-click Portal Orgrimmar cast: PARTY")
+  tick(Z, 0.3)
+  Z.ns.rp.setChatWay("group")
+  openWheel(Z)
+  press(Z, sliceFor(Z, "portal"))
+  tick(Z, 0.4)
+  Z.shift = true
+  n = #Z.said
+  press(Z, overlay(Z, "orgrimmar"))
+  Z.shift = false
+  check(lastCast(Z).spell == "Portal: Orgrimmar" and sentLine(Z, "orgrimmar", n, "SAY") and Z.said[#Z.said].chatType ~= "PARTY",
+    "Group in party, Shift-click Portal Orgrimmar cast: SAY")
+  tick(Z, 0.3)
+  Z.env.IsInGroup = nil
+  Z.ns.rp.setChatWay("say")
   check(not W.shown(), "the wheel closes")
   tick(Z, 0.3)
   check(not shown(org) and not shown(overlay(Z, "orgrimmar")), "the cities go with it")
@@ -469,6 +503,18 @@ do
   n = #P.said
   FakeGame.runMacro(P, idx)
   check(sentLine(P, "water", n, "SAY") and P.said[#P.said].chatType ~= "PARTY", "Group in a party, Shift held: /say, that once")
+  P.ns.rp.setChatWay("say")
+  n = #P.said
+  FakeGame.runMacro(P, idx)
+  check(lastCast(P).spell == "Conjure Water" and sentLine(P, "water", n, "PARTY"), "Say in a party, Shift held on macro: PARTY")
+  P.env.IsInRaid = function() return true end
+  n = #P.said
+  FakeGame.runMacro(P, idx)
+  check(lastCast(P).spell == "Conjure Water" and sentLine(P, "water", n, "RAID"), "Say in a raid, Shift held on macro: RAID")
+  P.env.IsInRaid, P.env.IsInGroup = nil, nil
+  n = #P.said
+  FakeGame.runMacro(P, idx)
+  check(lastCast(P).spell == "Conjure Water" and sentLine(P, "water", n, "SAY"), "Say solo, Shift held on macro: SAY fallback")
   P.shift, P.env.IsInGroup = false, nil
   P.ns.rp.setChatWay("say")
   check(#P.blocked == 0, "nothing blocked from the key: " .. table.concat(P.blocked, "; "))

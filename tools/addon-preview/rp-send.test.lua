@@ -194,3 +194,82 @@ do
   Z.targetName = nil
 end
 R.restore(db, who)
+
+-- ----------------------------------------- no TALK/TALKEX/TALKQ DoEmote spam --
+-- DoEmote("TALK") prints "You want to talk things over with <target>." (or "You talk to yourself..."),
+-- TALKEX prints "You talk excitedly with <target>.", TALKQ prints "You question <target>." — all out of
+-- context after an RP line or portal cast (and /say already plays the talk animation automatically).
+do
+  local BAD_ANIM = { TALK = true, TALKEX = true, TALKQ = true }
+  -- 1. R.ANIMS excludes talk/talkex/talkq
+  for _, a in ipairs(R.ANIMS) do
+    check(not BAD_ANIM[a:upper()], "R.ANIMS must not offer talk emote token: " .. a)
+  end
+  -- 2. Zero built-in lines across all voices, classes, flyouts and race flair carry TALK/TALKEX/TALKQ
+  local V, C, RL = Z.ns.RpVoices, Z.ns.RpClasses, Z.ns.RpRaceLines
+  for voice, sits in pairs(V.LINES or {}) do
+    for sitKey, list in pairs(sits) do
+      for i, l in ipairs(list) do
+        check(not BAD_ANIM[l[3]], "RpVoiceLines " .. voice .. "." .. sitKey .. "[" .. i .. "] has " .. tostring(l[3]))
+      end
+    end
+  end
+  for cls, sits in pairs(C.LINES or {}) do
+    for sitKey, voices in pairs(sits) do
+      for voice, list in pairs(voices) do
+        for i, l in ipairs(list) do
+          check(not BAD_ANIM[l[3]], "RpClasses " .. cls .. "." .. sitKey .. "." .. voice .. "[" .. i .. "] has " .. tostring(l[3]))
+        end
+      end
+    end
+  end
+  for scope, sits in pairs(RL.RACE_LINES or {}) do
+    for sitKey, races in pairs(sits) do
+      for race, voices in pairs(races) do
+        for voice, list in pairs(voices) do
+          for i, l in ipairs(list) do
+            check(not BAD_ANIM[l[3]], "RpRaceLines " .. scope .. "." .. sitKey .. "." .. race .. "." .. voice .. "[" .. i .. "] has " .. tostring(l[3]))
+          end
+        end
+      end
+    end
+  end
+  -- 3. Portal casts (and Water/Intellect) with a player targeted never call DoEmote with TALK/TALKEX/TALKQ
+  run(1)
+  local emotes = {}
+  Z.env.DoEmote = function(token) emotes[#emotes + 1] = token end
+  Z.targetName, Z.targetNpc = "Farva Larv", nil
+  Z.ns.rp.setVoice("spiritual")
+  for _, key in ipairs({ "undercity", "orgrimmar", "thunderbluff", "portal", "water", "intellect" }) do
+    local sit = R.find(Z.ns.rp.list(), key)
+    check(sit, "situation exists: " .. key)
+    for i = 1, #sit.lines do
+      local before = #emotes
+      slash(Z, "/rp " .. key .. " " .. i)
+      run(1)
+      for j = before + 1, #emotes do
+        check(not BAD_ANIM[emotes[j]], key .. " line " .. i .. " called DoEmote(" .. tostring(emotes[j]) .. ")")
+      end
+    end
+  end
+  -- 4. Legacy saved edited lines still holding TALK/TALKEX/TALKQ never call DoEmote and never show (talk),
+  --    while real emotes (BOW) still play
+  local legacy = R.addSituation(db, Z.ns.rp.who(), "Legacy")
+  legacy.lines[1] = { kind = "say", text = "Step through, mon.", anim = "TALK" }
+  legacy.lines[2] = { kind = "say", text = "Portal up!", anim = "TALKEX" }
+  legacy.lines[3] = { kind = "say", text = "Where to?", anim = "TALKQ" }
+  legacy.lines[4] = { kind = "say", text = "Safe travels.", anim = "BOW" }
+  emotes = {}
+  slash(Z, "/rp legacy 1")
+  slash(Z, "/rp legacy 2")
+  slash(Z, "/rp legacy 3")
+  run(1)
+  check(#emotes == 0, "legacy TALK/TALKEX/TALKQ lines must not call DoEmote, got: " .. table.concat(emotes, ", "))
+  check(not Z.ns.rp.lineLabel(legacy.lines[1]):find("(talk)", 1, true), "lineLabel hides legacy TALK token")
+  slash(Z, "/rp legacy 4")
+  run(1)
+  check(#emotes == 1 and emotes[1] == "BOW", "genuine emote BOW still plays: " .. table.concat(emotes, ", "))
+  Z.targetName = nil
+  R.restore(db, Z.ns.rp.who())
+  Z.ns.rp.setVoice("jovial")
+end

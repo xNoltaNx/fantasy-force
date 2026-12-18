@@ -93,9 +93,12 @@ function P.postClick(down)
   local d = P.decision
   P.decision = nil
   P.setCast(nil)
-  rp.ctrlTaken = (P.key() or ""):find("CTRL-", 1, true) ~= nil
+  local key = P.key() or ""
+  rp.ctrlTaken = key:find("CTRL-", 1, true) ~= nil
+  rp.shiftTaken = key:find("SHIFT-", 1, true) ~= nil
+  rp.altTaken = key:find("ALT-", 1, true) ~= nil
   pcall(P.release, d)
-  rp.ctrlTaken = nil
+  rp.ctrlTaken, rp.shiftTaken, rp.altTaken = nil, nil, nil
   -- the rings' snippets back on the pie's usual shape, for the next press (RpPieRing.lua; out of combat)
   if ns.rpPieRing and not inCombat() then pcall(ns.rpPieRing.arm) end
 end
