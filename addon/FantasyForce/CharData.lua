@@ -6,22 +6,24 @@ local D = {}
 ns.charData = D
 
 -- The slots, in the game's order (its character window, left column, right column, then the weapons). id: the game's
--- inventory slot. enchant: what Enchanting puts there ("weapon" and "offhand" are worked out from the item: a
--- two-hander takes 2H enchants, a shield shield ones, a held-in-off-hand item the off-hand ones). Head, shoulders and
--- legs are left out: no Forever source for an enchant there that's open today [M]. look: worn for its look (the shirt
--- and tabard): round the hero, as the game's window has them, but not in the list.
+-- inventory slot. enchant: the kind of enchant that goes there, by Enchanting or an item ("weapon" and "offhand" are
+-- worked out from the item: a two-hander takes 2H enchants, a shield shield ones, a held-in-off-hand item the off-hand
+-- ones; "ranged" only a bow, gun or crossbow, never a wand). The head and legs take arcanums, the shoulders the Argent
+-- Dawn's mantles [IE]; the belt's only enchants are Engineering's Tinkers, none open yet, so its chevron waits for one
+-- that is. look: worn for its look (the shirt and tabard): round the hero, as the game's window has them, but not in
+-- the list.
 D.SLOTS = {
-  { key = "head", id = 1, label = "Head" },
+  { key = "head", id = 1, label = "Head", enchant = "head" },
   { key = "neck", id = 2, label = "Neck", enchant = "neck" },
-  { key = "shoulder", id = 3, label = "Shoulders" },
+  { key = "shoulder", id = 3, label = "Shoulders", enchant = "shoulder" },
   { key = "back", id = 15, label = "Back", enchant = "cloak" },
   { key = "chest", id = 5, label = "Chest", enchant = "chest" },
   { key = "shirt", id = 4, label = "Shirt", look = true },
   { key = "tabard", id = 19, label = "Tabard", look = true },
   { key = "wrist", id = 9, label = "Wrist", enchant = "bracer" },
   { key = "hands", id = 10, label = "Hands", enchant = "gloves" },
-  { key = "waist", id = 6, label = "Waist" },
-  { key = "legs", id = 7, label = "Legs" },
+  { key = "waist", id = 6, label = "Waist", enchant = "waist" },
+  { key = "legs", id = 7, label = "Legs", enchant = "legs" },
   { key = "feet", id = 8, label = "Feet", enchant = "boots" },
   { key = "finger1", id = 11, label = "Ring" },
   { key = "finger2", id = 12, label = "Ring" },
@@ -29,12 +31,13 @@ D.SLOTS = {
   { key = "trinket2", id = 14, label = "Trinket" },
   { key = "mainhand", id = 16, label = "Main hand", enchant = "weapon" },
   { key = "offhand", id = 17, label = "Off hand", enchant = "offhand" },
-  { key = "ranged", id = 18, label = "Ranged" },
+  { key = "ranged", id = 18, label = "Ranged", enchant = "ranged" },
 }
 
 -- The words for each kind of slot, as the enchants' names say them ("best for your Bracers").
 D.KIND_NAMES = { neck = "Necklace", cloak = "Cloak", chest = "Chest", bracer = "Bracers", gloves = "Gloves",
-  boots = "Boots", weapon = "Weapon", ["2h"] = "Two-hander", shield = "Shield", offhand = "Off-hand" }
+  boots = "Boots", weapon = "Weapon", ["2h"] = "Two-hander", shield = "Shield", offhand = "Off-hand",
+  head = "Head", legs = "Legs", shoulder = "Shoulders", waist = "Belt", ranged = "Ranged weapon" }
 
 -- The roles an enchant or a stat list is for. A character's role comes from its spec and the roles it set (CharPanel.lua's
 -- roleFor); the panel lets them look at another of their class's roles.
@@ -49,128 +52,291 @@ D.CLASS_ROLES = {
 -- Ahn'Qiraj aren't open, so their formulas (Weapon Spell Power and Healing Power, the school gloves but these, Threat)
 -- are left out [M] [RB-R], and so are the new ones with no known source [M] [W].
 --   name, effect (Forever's numbers [RB]), recipe and spell (the Enchanting recipe, for the guild's crafters and the
---   craft request [WH] [WHF]), source (where its formula comes from), roles = { role = rank, 1 the best },
---   classes (only for these), note (who it's for, in a few words), new (added in Forever), src (keys in the doc).
+--   craft request [WH] [WHF]), enchant (the id it puts on the item, the second number in a worn item's link: the page
+--   tells what's on the gear by it [EID]), source (where its formula comes from), roles = { role = rank, 1 the best },
+--   specs = { spec = rank } (a spec's own rank, over its role's: optional), classes (only for these), note (who it's
+--   for, in a few words), new (added in Forever), src (keys in the doc).
+-- The ranks count the formulas and the item enchants below together, with the research's fixes [IE-FIX].
+-- Item enchants [IE] (you get an item and use it on your own gear: an arcanum, a mantle, a leatherworker's kit, an
+-- engineer's scope) are rows in the same lists, with: item (the one you use), enchant, takes (the libram, if any, then
+-- reagents = { { item, count, name } } and gold: what the turn-in or the craft takes), maker (the profession that makes
+-- it: none for a turn-in), and open: "yes" when players can get it today; "unknown" (in the game, no source found) and
+-- "no" (its content isn't open) are kept for when they are, and never shown.
 local BENERIS = "Beneris, Crossroads camp: Honored, 240 Merchant's Favor"
+local function R(item, count, name) return { item = item, count = count, name = name } end
+-- an item enchant's row for one slot: its own roles there
+local function on(base, roles)
+  local t = {}
+  for k, v in pairs(base) do t[k] = v end
+  t.roles = roles
+  return t
+end
+local ALL = function(n) return { caster = n, healer = n, tank = n, melee = n, agility = n, hunter = n } end
+
+-- Arcanums, the head's and the legs' [IE]: a libram that drops, turned in with reagents to an NPC for the arcanum.
+local LYDROS = "Lorekeeper Lydros, Dire Maul library: a turn-in, no gold. Elven Legends first"
+local MATHREDIS = "Mathredis Firestar, Flame Crest, Burning Steppes: a turn-in, 30 gold"
+local PBD, LBS, BD = "Pristine Black Diamond", "Large Brilliant Shard", "Black Diamond"
+local LESSER = "level 48-58 humanoids"
+local FOCUS = { name = "Arcanum of Focus", effect = "+8 Spell Damage and Healing", item = 18330, enchant = 2544, open = "yes",
+  source = LYDROS, quest = 7484, libram = { item = 18333, name = "Libram of Focus", drops = "Dire Maul West" },
+  reagents = { R(18335, 1, PBD), R(14344, 4, LBS), R(12753, 2, "Skin of Shadow") }, note = "Casters' and healers' best",
+  src = "IE WHT WHQ WHB LP" }
+local RAPIDITY = { name = "Arcanum of Rapidity", effect = "+1% melee and ranged attack speed, not casts", item = 18329,
+  enchant = 2543, open = "yes", source = LYDROS, quest = 7483,
+  libram = { item = 18332, name = "Libram of Rapidity", drops = "Dire Maul East" },
+  reagents = { R(18335, 1, PBD), R(14344, 2, LBS), R(12938, 2, "Blood of Heroes") },
+  note = "Its tooltip says haste: swings and shots only", src = "IE WHT DB2 LP WIL" }
+local PROTECTION = { name = "Arcanum of Protection", effect = "+1% Dodge", item = 18331, enchant = 2545, open = "yes",
+  source = LYDROS, quest = 7485, libram = { item = 18334, name = "Libram of Protection", drops = "Dire Maul North" },
+  reagents = { R(18335, 1, PBD), R(14344, 2, LBS), R(12735, 1, "Frayed Abomination Stitching") }, src = "IE WHT WHQ" }
+local VORACITY = { libram = { item = 11737, name = "Libram of Voracity", drops = LESSER }, quest = 4484, gold = 30,
+  source = MATHREDIS .. ". Pick its stat at the turn-in", open = "yes",
+  reagents = { R(11754, 1, BD), R(11951, 4, "Whipper Root Tuber"), R(11563, 4, "Crystal Force") }, src = "IE WHT WHQ" }
+local function voracity(stat, item, enchant)
+  local t = on(VORACITY)
+  t.name, t.effect, t.item, t.enchant = "Lesser Arcanum of Voracity (" .. stat .. ")", "+8 " .. stat, item, enchant
+  return t
+end
+local VOR_STR, VOR_STA, VOR_AGI = voracity("Strength", 11645, 1506), voracity("Stamina", 11646, 1507), voracity("Agility", 11647, 1508)
+local VOR_INT, VOR_SPI = voracity("Intellect", 11648, 1509), voracity("Spirit", 11649, 1510)
+local RUMINATION = { name = "Lesser Arcanum of Rumination", effect = "+150 Mana", item = 11622, enchant = 1483, open = "yes",
+  source = MATHREDIS, quest = 4463, gold = 30, libram = { item = 11732, name = "Libram of Rumination", drops = LESSER },
+  reagents = { R(11754, 1, BD), R(11752, 1, "Black Blood of the Tormented"), R(8424, 1, "Gizzard Gum") }, src = "IE WHT WHQ" }
+local CONSTITUTION = { name = "Lesser Arcanum of Constitution", effect = "+150 Health", item = 11642, enchant = 1503,
+  open = "yes", source = MATHREDIS, quest = 4481, gold = 30, libram = { item = 11733, name = "Libram of Constitution", drops = LESSER },
+  reagents = { R(11754, 1, BD), R(8411, 1, "Lung Juice Cocktail"), R(11952, 4, "Night Dragon's Breath") },
+  note = "Tanks, and everyone in PvP", src = "IE WHT WHQ WHB" }
+local TENACITY = { name = "Lesser Arcanum of Tenacity", effect = "+125 Armor", item = 11643, enchant = 1504, open = "yes",
+  source = MATHREDIS, quest = 4482, gold = 30, libram = { item = 11734, name = "Libram of Tenacity", drops = LESSER },
+  reagents = { R(11754, 1, BD), R(11564, 4, "Crystal Ward"), R(11753, 1, "Eye of Kajal") }, src = "IE WHT WHQ" }
+local RESILIENCE = { name = "Lesser Arcanum of Resilience", effect = "+20 Fire Resistance", item = 11644, enchant = 1505,
+  open = "yes", source = MATHREDIS, quest = 4483, gold = 30, libram = { item = 11736, name = "Libram of Resilience", drops = LESSER },
+  reagents = { R(11754, 1, BD), R(11567, 4, "Crystal Spire"), R(11751, 1, "Burning Essence") }, note = "Fire resistance sets",
+  src = "IE WHT WHQ" }
+local MATAUS = "Mataus the Wrathcaster, Light's Hope Chapel: 30 gold. Not confirmed open in Forever"
+local ICE_GUARD = { name = "Ice Guard", effect = "+10 Frost Resistance", item = 22636, enchant = 2682, open = "unknown",
+  source = MATAUS, gold = 30, reagents = { R(22524, 10, "Insignia of the Crusade") }, src = "IE CW-GRD" }
+local SHADOW_GUARD = { name = "Shadow Guard", effect = "+10 Shadow Resistance", item = 22638, enchant = 2683, open = "unknown",
+  source = MATAUS, gold = 30, reagents = { R(22524, 10, "Insignia of the Crusade") }, src = "IE CW-GRD" }
+
+-- Leatherworkers' armor kits [IE]: anyone can use one on chest, legs, hands or feet (it replaces that slot's enchant).
+local KIT = { R(15564, 1, "Rugged Armor Kit"), R(11176, 2, "Dream Dust") }
+local MYSTIC = { name = "Mystic Rugged Armor Kit", effect = "+6 Spell Power, +40 Armor", item = 252487, enchant = 8492,
+  new = true, open = "yes", maker = "Leatherworking",
+  source = "Leatherworking 235. Pattern: Pawani, Durotar Supply and Logistics camp: Honored, 90 Merchant's Favor",
+  reagents = { KIT[1], KIT[2], R(13444, 2, "Major Mana Potion"), R(249429, 1, "Pristine Scale"), R(248824, 1, "Fel Hide") },
+  src = "IE WHT M-DSL M-LW WT-BAL" }
+local FORCEFUL = { name = "Forceful Rugged Armor Kit", effect = "+10 Attack Power, +40 Armor", item = 252488, enchant = 8491,
+  new = true, open = "yes", maker = "Leatherworking",
+  source = "Leatherworking 235. Pattern: the Commerce and Supply camps' leather vendor",
+  reagents = { KIT[1], KIT[2], R(9206, 2, "Elixir of Greater Strength"), R(249429, 1, "Pristine Scale"), R(248824, 1, "Fel Hide") },
+  src = "IE WHT M-LW" }
+local RUGGED = { name = "Rugged Armor Kit", effect = "+5 Stamina, +40 Armor", item = 15564, enchant = 8490, open = "yes",
+  maker = "Leatherworking", source = "Leatherworking 225: the trainer's pattern", reagents = { R(8170, 5, "Rugged Leather") },
+  note = "Cheap", src = "IE WHT M-LW" }
+local WILD = { name = "Wild Leather Armor Kit", effect = "+4 Defense, +10 Stamina", item = 279258, enchant = 8719, new = true,
+  open = "unknown", maker = "Leatherworking", source = "Leatherworking 300. Pattern: source unknown",
+  reagents = { R(248825, 22, "Fel Leather"), R(14341, 3, "Rune Thread") }, src = "IE WHT M-LW" }
+
+-- The Argent Dawn's Mantles of the Dawn, the shoulders' [IE]: from its quartermasters (Hasana at The Bulwark for the
+-- Horde, Miranda Breechlock at Light's Hope) for Valor Tokens.
+local function mantle(school, item, enchant, spell)
+  return { name = school .. " Mantle of the Dawn", effect = "+5 " .. school .. " Resistance", item = item, enchant = enchant,
+    open = "yes", source = "Argent Dawn Quartermaster: Revered, after the quest Mantles of the Dawn",
+    reagents = { R(12844, 10, "Argent Dawn Valor Token") }, note = "For " .. school:lower() .. " fights", src = "IE M-AD CW-MAN" }
+end
+local CHROMATIC = { name = "Chromatic Mantle of the Dawn", effect = "+5 All Resistances", item = 18182, enchant = 2488,
+  open = "yes", source = "Argent Dawn Quartermaster: Exalted, after the quest Chromatic Mantle of the Dawn",
+  reagents = { R(12844, 25, "Argent Dawn Valor Token") }, note = "Nothing with power is open for shoulders yet",
+  src = "IE M-AD CW-MAN" }
+
+-- Engineering's belt Tinkers [IE]: an engineer's own belt only, and none can be had yet ("not available to players").
+local TINKER = "Engineering 280: on your own belt. Schematic: no source yet"
+local function tinker(what, effect, item, enchant, part)
+  return { name = "Tinker: " .. what, effect = effect, item = item, enchant = enchant, open = "no", new = true,
+    maker = "Engineering", engineerOnly = true, source = TINKER,
+    reagents = { R(238737, 1, "Tinkerbox"), R(16006, 1, "Delicate Arcanite Converter"), part }, src = "IE WHT DB2 WHI" }
+end
+
+-- Engineers' scopes, for a bow, gun or crossbow [IE].
+local SAFT = { name = "SAF-T Ultra Precision Scope", effect = "+2% Crit with your bow, gun or crossbow", item = 279272,
+  enchant = 8720, new = true, open = "unknown", maker = "Engineering", source = "Engineering 300. Schematic: source unknown",
+  reagents = { R(251290, 1, "Legionite Bar"), R(251291, 12, "Heavy Thorium Bar") }, src = "IE M-ENG" }
+local SNIPER = { name = "Sniper Scope", effect = "+7 Damage", item = 10548, enchant = 664, open = "yes", maker = "Engineering",
+  source = "Engineering 240. Schematic: a drop", reagents = { R(10559, 1, "Mithril Tube"), R(7910, 1, "Star Ruby"), R(6037, 2, "Truesilver Bar") },
+  src = "IE M-ENG" }
+local DEADLY = { name = "Deadly Scope", effect = "+5 Damage", item = 10546, enchant = 663, open = "yes", maker = "Engineering",
+  source = "Engineering 210. Schematic: a vendor", reagents = { R(10559, 1, "Mithril Tube"), R(7909, 2, "Aquamarine"), R(4304, 2, "Thick Leather") },
+  src = "IE M-ENG" }
+
+local CRUSADER = { name = "Crusader", effect = "Heals you and adds 100 Strength now and then", spell = 20034,
+  recipe = "Enchant Weapon - Crusader", enchant = 1900, source = "Drop: Scarlet Spellbinder, Western Plaguelands", src = "W M" }
 D.ENCHANTS = {
   cloak = {
     { name = "Greater Resistance", effect = "+5 All Resistances", spell = 20014, recipe = "Enchant Cloak - Greater Resistance",
-      source = "Drop in Sunken Temple", roles = { caster = 1, healer = 1, melee = 3, agility = 3, hunter = 3, tank = 3 }, src = "W CW" },
-    { name = "Superior Defense", effect = "+70 Armor", spell = 20015, recipe = "Enchant Cloak - Superior Defense",
+      enchant = 1888, source = "Drop in Sunken Temple", roles = { caster = 1, healer = 1, melee = 3, agility = 3, hunter = 3, tank = 3 }, src = "W CW" },
+    { name = "Superior Defense", effect = "+70 Armor", spell = 20015, recipe = "Enchant Cloak - Superior Defense", enchant = 1889,
       source = "Lorelae Wintersong, Moonglade", roles = { tank = 1 }, src = "M W" },
-    { name = "Agility", effect = "+5 Agility", spell = 1219587, recipe = "Enchant Cloak - Agility", new = true,
+    { name = "Agility", effect = "+5 Agility", spell = 1219587, recipe = "Enchant Cloak - Agility", new = true, enchant = 7667,
       source = BENERIS, roles = { agility = 1, hunter = 1, melee = 1, tank = 2 }, src = "TS WHF" },
-    { name = "Minor Agility", effect = "+3 Agility", spell = 13419, recipe = "Enchant Cloak - Minor Agility",
+    { name = "Minor Agility", effect = "+3 Agility", spell = 13419, recipe = "Enchant Cloak - Minor Agility", enchant = 247,
       source = "Kulwia, Stonetalon Mountains", roles = { agility = 2, hunter = 2, melee = 2 }, note = "A cheap start", src = "W RB" },
-    { name = "Greater Defense", effect = "+60 Armor", spell = 13746, recipe = "Enchant Cloak - Greater Defense",
+    { name = "Greater Defense", effect = "+60 Armor", spell = 13746, recipe = "Enchant Cloak - Greater Defense", enchant = 884,
       source = "Enchanting trainer", roles = { tank = 3 }, src = "M RB" },
   },
   chest = {
-    { name = "Greater Stats", effect = "+4 All Stats", spell = 20025, recipe = "Enchant Chest - Greater Stats",
-      source = "Rare world drop: buy it at the auction house", roles = { caster = 1, healer = 1, melee = 1, agility = 1, hunter = 1, tank = 2 },
-      src = "W M" },
-    { name = "Major Intellect", effect = "+10 Intellect", spell = 20028, recipe = "Enchant Chest - Major Intellect",
-      source = "Drop: Scarlet Enchanter, Eastern Plaguelands", roles = { caster = 2, healer = 2 }, src = "W WHF" },
-    { name = "Major Stamina", effect = "+10 Stamina", spell = 20026, recipe = "Enchant Chest - Major Stamina",
-      source = "Qia, Winterspring", roles = { tank = 1, melee = 2, agility = 2, hunter = 2, caster = 3, healer = 3 },
-      note = "Tanks, and everyone in PvP", src = "M W WHF" },
+    on(MYSTIC, { caster = 1 }),
+    { name = "Greater Stats", effect = "+4 All Stats", spell = 20025, recipe = "Enchant Chest - Greater Stats", enchant = 1891,
+      source = "Rare world drop: buy it at the auction house", roles = { caster = 2, healer = 1, melee = 1, agility = 1, hunter = 1, tank = 2 },
+      src = "W M IE-FIX" },
+    { name = "Major Intellect", effect = "+10 Intellect", spell = 20028, recipe = "Enchant Chest - Major Intellect", enchant = 1893,
+      source = "Drop: Scarlet Enchanter, Eastern Plaguelands", roles = { caster = 3, healer = 2 }, src = "W WHF IE-FIX" },
+    { name = "Major Stamina", effect = "+10 Stamina", spell = 20026, recipe = "Enchant Chest - Major Stamina", enchant = 1892,
+      source = "Qia, Winterspring", roles = { tank = 1, melee = 2, agility = 2, hunter = 2, caster = 4, healer = 3 },
+      note = "Tanks, and everyone in PvP", src = "M W WHF IE-FIX" },
+    on(FORCEFUL, { melee = 3, agility = 3, hunter = 3 }),
+    on(RUGGED, { tank = 3 }),
+    on(WILD, { tank = 1 }),
   },
   bracer = {
     { name = "Greater Spellpower", effect = "+16 Spell Power", spell = 1220624, recipe = "Enchant Bracer - Greater Spellpower",
-      new = true, source = BENERIS, roles = { caster = 1 }, src = "TS WHF" },
+      enchant = 7665, new = true, source = BENERIS, roles = { caster = 1 }, src = "TS WHF" },
     { name = "Healing Power", effect = "+24 Healing, +8 Spell Damage", spell = 23802, recipe = "Enchant Bracer - Healing Power",
-      source = "Argent Dawn quartermasters: Revered", roles = { healer = 1 }, src = "W CC-AD RB" },
+      enchant = 2566, source = "Argent Dawn quartermasters: Revered", roles = { healer = 1 }, src = "W CC-AD RB" },
     { name = "Mana Regeneration", effect = "+4 Mana every 5 sec", spell = 23801, recipe = "Enchant Bracer - Mana Regeneration",
-      source = "Argent Dawn quartermasters: Honored", roles = { healer = 2 }, src = "W CC-AD" },
+      enchant = 2565, source = "Argent Dawn quartermasters: Honored", roles = { healer = 2 }, src = "W CC-AD" },
     { name = "Superior Intellect", effect = "+9 Intellect", spell = 1248661, recipe = "Enchant Bracer - Superior Intellect",
-      new = true, source = BENERIS, roles = { caster = 2, healer = 3, hunter = 1 }, note = "Hunters with Careful Aim", src = "TS WHF M-BM" },
+      enchant = 1901, new = true, source = BENERIS, roles = { caster = 2, healer = 3, hunter = 1 },
+      note = "Marksmanship hunters, with Careful Aim", src = "TS WHF M-BM" },
     { name = "Superior Strength", effect = "+9 Strength", spell = 20010, recipe = "Enchant Bracer - Superior Strength",
-      source = "Drop: Deadwind Warlock, Deadwind Pass", roles = { melee = 1, agility = 1, tank = 3 }, src = "W CW-SS" },
+      enchant = 1885, source = "Drop: Deadwind Warlock, Deadwind Pass", roles = { melee = 1, agility = 1, tank = 3 }, src = "W CW-SS" },
     { name = "Superior Stamina", effect = "+9 Stamina", spell = 20011, recipe = "Enchant Bracer - Superior Stamina",
-      source = "World drop: buy it at the auction house", roles = { tank = 1, hunter = 2, agility = 2, melee = 3, caster = 4 }, src = "CW W" },
+      enchant = 1886, source = "World drop: buy it at the auction house", roles = { tank = 1, hunter = 2, agility = 2, melee = 3, caster = 4 },
+      src = "CW W" },
     { name = "Superior Deflection", effect = "+9 Defense", spell = 1248665, recipe = "Enchant Bracer - Superior Deflection",
-      new = true, source = BENERIS, roles = { tank = 2 }, src = "TS WHF" },
+      enchant = 8214, new = true, source = BENERIS, roles = { tank = 2 }, src = "TS WHF" },
     { name = "Greater Intellect", effect = "+7 Intellect", spell = 20008, recipe = "Enchant Bracer - Greater Intellect",
-      source = "Drop: Vilebranch Shadowcaster, The Hinterlands", roles = { caster = 3, healer = 4 }, src = "W M" },
+      enchant = 1883, source = "Drop: Vilebranch Shadowcaster, The Hinterlands", roles = { caster = 3, healer = 4 }, src = "W M" },
   },
   gloves = {
     { name = "Holy Power", effect = "+20 Holy Damage", spell = 1213622, recipe = "Enchant Gloves - Holy Power", new = true,
-      source = BENERIS, classes = { PALADIN = true, PRIEST = true }, roles = { melee = 1, caster = 3 },
+      enchant = 7646, source = BENERIS, classes = { PALADIN = true, PRIEST = true }, roles = { melee = 1, caster = 3 },
       note = "Holy damage: Retribution, holy-damage priests", src = "TS WHF M-RET" },
     { name = "Minor Haste", effect = "+1% Attack and Casting Speed", spell = 13948, recipe = "Enchant Gloves - Minor Haste",
-      source = "Enchanting trainer", roles = { caster = 1, healer = 1, melee = 3, agility = 2, hunter = 2 },
+      enchant = 931, source = "Enchanting trainer", roles = { caster = 1, healer = 1, melee = 3, agility = 2, hunter = 2 },
       note = "Faster casts and swings", src = "RB M WHF" },
+    -- Arcane spells: an Arcane mage's or a Balance druid's best [WT-BAL]; Fire and Frost take Minor Haste
     { name = "Arcane Power", effect = "+20 Arcane Damage", spell = 1213626, recipe = "Enchant Gloves - Arcane Power", new = true,
-      source = BENERIS, classes = { MAGE = true, DRUID = true }, roles = { caster = 2 }, note = "Arcane spells", src = "TS WHF" },
+      enchant = 7647, source = BENERIS, classes = { MAGE = true, DRUID = true }, roles = { caster = 2 },
+      specs = { Arcane = 1, Balance = 1 }, note = "Arcane spells: Arcane mages, Balance druids", src = "TS WHF WT-BAL IE-FIX" },
     { name = "Natural Power", effect = "+20 Nature Damage", spell = 1248645, recipe = "Enchant Gloves - Natural Power", new = true,
-      source = BENERIS, classes = { SHAMAN = true, DRUID = true }, roles = { caster = 2 }, note = "Nature spells", src = "TS WHF" },
+      enchant = 8213, source = BENERIS, classes = { SHAMAN = true, DRUID = true }, roles = { caster = 2 }, note = "Nature spells",
+      src = "TS WHF" },
     { name = "Superior Strength", effect = "+15 Strength", spell = 1248640, recipe = "Enchant Gloves - Superior Strength", new = true,
-      source = BENERIS, roles = { melee = 1, tank = 2 }, src = "TS WHF" },
-    { name = "Greater Agility", effect = "+10 Agility", spell = 20012, recipe = "Enchant Gloves - Greater Agility",
-      source = "Drop: Legashi Rogue, Azshara", roles = { agility = 1, hunter = 1, tank = 1, melee = 2 }, src = "W M WHF" },
+      enchant = 2563, source = BENERIS, roles = { melee = 1, tank = 1 }, src = "TS WHF IE-FIX" },
+    { name = "Greater Agility", effect = "+10 Agility", spell = 20012, recipe = "Enchant Gloves - Greater Agility", enchant = 8206,
+      source = "Drop: Legashi Rogue, Azshara", roles = { agility = 1, hunter = 1, tank = 2, melee = 2 },
+      note = "Feral tanks may still want it", src = "W M WHF IE-FIX" },
+    on(MYSTIC, { caster = 3 }),
+    on(FORCEFUL, { agility = 3, hunter = 3, melee = 4 }),
+    on(RUGGED, { tank = 3 }),
+    on(WILD, { tank = 1 }),
   },
   boots = {
-    { name = "Speed", effect = "+8% Run Speed", spell = 1328948, recipe = "Enchant Boots - Speed", new = true,
-      source = "Beneris, Crossroads camp: Honored, 180 Merchant's Favor", roles = { caster = 1, healer = 1, melee = 1, agility = 1, hunter = 1, tank = 1 },
-      note = "PvP and getting about", src = "BEN TS WHF" },
-    { name = "Greater Agility", effect = "+7 Agility", spell = 20023, recipe = "Enchant Boots - Greater Agility",
+    { name = "Speed", effect = "+8% Run Speed", spell = 1328948, recipe = "Enchant Boots - Speed", new = true, enchant = 8737,
+      source = "Beneris, Crossroads camp: Honored, 180 Merchant's Favor", roles = ALL(1), note = "PvP and getting about",
+      src = "BEN TS WHF" },
+    on(MYSTIC, { caster = 2 }),
+    { name = "Greater Agility", effect = "+7 Agility", spell = 20023, recipe = "Enchant Boots - Greater Agility", enchant = 1887,
       source = "Drop: Strashaz Hydra, Dustwallow Marsh", roles = { melee = 2, agility = 2, hunter = 2, tank = 3 }, src = "W" },
-    { name = "Greater Stamina", effect = "+7 Stamina", spell = 20020, recipe = "Enchant Boots - Greater Stamina",
-      source = "Drop: Krellack, Silithus", roles = { caster = 2, healer = 3, tank = 2 }, src = "W" },
-    { name = "Spirit", effect = "+5 Spirit", spell = 20024, recipe = "Enchant Boots - Spirit",
+    { name = "Greater Stamina", effect = "+7 Stamina", spell = 20020, recipe = "Enchant Boots - Greater Stamina", enchant = 929,
+      source = "Drop: Krellack, Silithus", roles = { caster = 3, healer = 3, tank = 2 }, src = "W IE-FIX" },
+    { name = "Spirit", effect = "+5 Spirit", spell = 20024, recipe = "Enchant Boots - Spirit", enchant = 851,
       source = "Drop: Hematos, Burning Steppes", roles = { healer = 2 }, src = "W" },
+    on(FORCEFUL, { melee = 3, agility = 3, hunter = 3 }),
+    on(RUGGED, { tank = 4 }),
+    on(WILD, { tank = 1 }),
   },
   weapon = {
-    { name = "Crusader", effect = "Heals you and adds 100 Strength now and then", spell = 20034, recipe = "Enchant Weapon - Crusader",
-      source = "Drop: Scarlet Spellbinder, Western Plaguelands", roles = { melee = 1, agility = 1, tank = 2 }, src = "W M" },
-    { name = "Agility", effect = "+15 Agility", spell = 23800, recipe = "Enchant Weapon - Agility",
-      source = "Meilosh, Timbermaw Hold: Honored", roles = { agility = 2, hunter = 1, tank = 1, melee = 3 }, src = "CC-TH M" },
-    { name = "Strength", effect = "+15 Strength", spell = 23799, recipe = "Enchant Weapon - Strength",
+    on(CRUSADER, { melee = 1, agility = 1, tank = 1 }),
+    { name = "Agility", effect = "+15 Agility", spell = 23800, recipe = "Enchant Weapon - Agility", enchant = 2564,
+      source = "Meilosh, Timbermaw Hold: Honored", roles = { agility = 2, hunter = 1, tank = 2, melee = 3 }, src = "CC-TH M IE-FIX" },
+    { name = "Strength", effect = "+15 Strength", spell = 23799, recipe = "Enchant Weapon - Strength", enchant = 2563,
       source = "Lokhtos, Blackrock Depths: Thorium Brotherhood Friendly", roles = { melee = 2 }, src = "CC-TB M" },
     { name = "Recovery", effect = "Heals 5% of your health when you dodge or parry", spell = 1248760, recipe = "Enchant Weapon - Recovery",
-      new = true, source = "Beneris, Crossroads camp: 45 Merchant's Favor", roles = { tank = 3 }, src = "TS WHF" },
-    { name = "Mighty Intellect", effect = "+22 Intellect", spell = 23804, recipe = "Enchant Weapon - Mighty Intellect",
+      enchant = 8721, new = true, source = "Beneris, Crossroads camp: 45 Merchant's Favor", roles = { tank = 3 }, src = "TS WHF" },
+    { name = "Mighty Intellect", effect = "+22 Intellect", spell = 23804, recipe = "Enchant Weapon - Mighty Intellect", enchant = 2568,
       source = "Lokhtos, Blackrock Depths: Thorium Brotherhood Revered", roles = { caster = 1, healer = 2 }, src = "CC-TB M" },
-    { name = "Mighty Spirit", effect = "+22 Spirit", spell = 23803, recipe = "Enchant Weapon - Mighty Spirit",
+    { name = "Mighty Spirit", effect = "+22 Spirit", spell = 23803, recipe = "Enchant Weapon - Mighty Spirit", enchant = 2567,
       source = "Lokhtos, Blackrock Depths: Thorium Brotherhood Honored", roles = { healer = 1 }, src = "CC-TB M" },
     { name = "Revelation", effect = "Now and then, your next spell is sure to crit", spell = 1248805, recipe = "Enchant Weapon - Revelation",
-      new = true, source = "Beneris, Crossroads camp: 45 Merchant's Favor", roles = { caster = 2 }, src = "TS CW-Rev WHF" },
+      enchant = 8217, new = true, source = "Beneris, Crossroads camp: 45 Merchant's Favor", roles = { caster = 2 }, src = "TS CW-Rev WHF" },
     { name = "Insight", effect = "Now and then, doubles your Spirit for 10 sec", spell = 1248757, recipe = "Enchant Weapon - Insight",
-      new = true, source = "Beneris, Crossroads camp: 45 Merchant's Favor", roles = { healer = 3 }, src = "TS WHF" },
+      enchant = 8216, new = true, source = "Beneris, Crossroads camp: 45 Merchant's Favor", roles = { healer = 3 }, src = "TS WHF" },
   },
   ["2h"] = {
     { name = "Spellblasting", effect = "+65 Spell Power", spell = 1219580, recipe = "Enchant 2H Weapon - Spellblasting", new = true,
-      source = BENERIS, roles = { caster = 1 }, src = "TS RB WHF" },
-    { name = "Mighty Healing Power", effect = "+100 Healing, +34 Spell Damage", spell = 1248636,
+      enchant = 7662, source = BENERIS, roles = { caster = 1 }, src = "TS RB WHF" },
+    { name = "Mighty Healing Power", effect = "+100 Healing, +34 Spell Damage", spell = 1248636, enchant = 8212,
       recipe = "Enchant 2H Weapon - Mighty Healing Power", new = true, source = BENERIS, roles = { healer = 1 }, src = "TS M WHF" },
-    { name = "Agility", effect = "+25 Agility", spell = 27837, recipe = "Enchant 2H Weapon - Agility",
-      source = "Meilosh, Timbermaw Hold: Friendly", roles = { agility = 1, hunter = 1, tank = 1, melee = 2 }, src = "CC-TH M" },
+    -- a weapon enchant fits a two-hander too: Crusader is melee's best there [IE-FIX]
+    on(CRUSADER, { melee = 1, agility = 1, tank = 2 }),
+    { name = "Agility", effect = "+25 Agility", spell = 27837, recipe = "Enchant 2H Weapon - Agility", enchant = 2646,
+      source = "Meilosh, Timbermaw Hold: Friendly", roles = { hunter = 1, tank = 1, agility = 2, melee = 2 }, src = "CC-TH M IE-FIX" },
     { name = "Superior Impact", effect = "+9 Weapon Damage", spell = 20030, recipe = "Enchant 2H Weapon - Superior Impact",
-      source = "Drop: Blackhand Elite, Upper Blackrock Spire", roles = { melee = 3 }, src = "M" },
+      enchant = 1896, source = "Drop: Blackhand Elite, Upper Blackrock Spire", roles = { melee = 3 }, src = "M" },
   },
   shield = {
-    { name = "Greater Stamina", effect = "+9 Stamina", spell = 20017, recipe = "Enchant Shield - Greater Stamina",
+    { name = "Greater Stamina", effect = "+9 Stamina", spell = 20017, recipe = "Enchant Shield - Greater Stamina", enchant = 1886,
       source = "Daniel Bartlett, Undercity (a few at a time)", roles = { tank = 1, healer = 1, caster = 1, melee = 1 }, src = "GGS W WHF" },
-    { name = "Superior Spirit", effect = "+9 Spirit", spell = 20016, recipe = "Enchant Shield - Superior Spirit",
+    { name = "Superior Spirit", effect = "+9 Spirit", spell = 20016, recipe = "Enchant Shield - Superior Spirit", enchant = 1890,
       source = "Drop: Scarlet Warder, Eastern Plaguelands", roles = { healer = 2 }, src = "W M" },
   },
   offhand = {
     { name = "Wisdom", effect = "+6 Intellect, +5 Spirit", spell = 1219579, recipe = "Enchant Off-Hand - Wisdom", new = true,
-      source = BENERIS, roles = { caster = 1, healer = 1 }, src = "TS WHF" },
+      enchant = 7661, source = BENERIS, roles = { caster = 1, healer = 1 }, src = "TS WHF" },
   },
   neck = {
     { name = "Spell Power", effect = "+6 Spell Power", spell = 1249057, recipe = "Enchant Necklace - Spell Power", new = true,
-      source = "Beneris, Crossroads camp: Friendly, 120 Merchant's Favor", roles = { caster = 1 }, src = "TS WHF" },
+      enchant = 8218, source = "Beneris, Crossroads camp: Friendly, 120 Merchant's Favor", roles = { caster = 1 }, src = "TS WHF" },
     { name = "Healing Power", effect = "+11 Healing, +4 Spell Damage", spell = 1249058, recipe = "Enchant Necklace - Healing Power",
-      new = true, source = "Beneris, Crossroads camp: Friendly, 120 Merchant's Favor", roles = { healer = 1 }, src = "TS WHF" },
-    { name = "Strength", effect = "+5 Strength", spell = 1249019, recipe = "Enchant Necklace - Strength", new = true,
+      enchant = 8219, new = true, source = "Beneris, Crossroads camp: Friendly, 120 Merchant's Favor", roles = { healer = 1 }, src = "TS WHF" },
+    { name = "Strength", effect = "+5 Strength", spell = 1249019, recipe = "Enchant Necklace - Strength", new = true, enchant = 856,
       source = "Beneris, Crossroads camp: Friendly, 120 Merchant's Favor", roles = { melee = 1, tank = 3 }, src = "TS WHF" },
-    { name = "Agility", effect = "+5 Agility", spell = 1249059, recipe = "Enchant Necklace - Agility", new = true,
+    { name = "Agility", effect = "+5 Agility", spell = 1249059, recipe = "Enchant Necklace - Agility", new = true, enchant = 904,
       source = "Beneris, Crossroads camp: Friendly, 120 Merchant's Favor", roles = { agility = 1, hunter = 1, melee = 2, tank = 2 },
       src = "TS WHF" },
-    { name = "Deflection", effect = "+5 Defense", spell = 1249060, recipe = "Enchant Necklace - Deflection", new = true,
+    { name = "Deflection", effect = "+5 Defense", spell = 1249060, recipe = "Enchant Necklace - Deflection", new = true, enchant = 925,
       source = "Beneris, Crossroads camp: Friendly, 120 Merchant's Favor", roles = { tank = 1 }, src = "TS WHF BW" },
   },
+  -- the head and legs take the same arcanums, each slot its own; the legs a kit too [IE]
+  head = {
+    on(FOCUS, { caster = 1, healer = 1 }), on(RAPIDITY, { melee = 1, agility = 1, hunter = 1 }), on(PROTECTION, { tank = 1 }),
+    on(VOR_INT, { caster = 2, healer = 2 }), on(VOR_SPI, { healer = 3 }), on(VOR_STR, { melee = 2, tank = 4 }),
+    on(VOR_AGI, { agility = 2, hunter = 2, tank = 4 }), on(VOR_STA, { tank = 5 }), on(RUMINATION, { caster = 3, healer = 4 }),
+    on(CONSTITUTION, { tank = 2, melee = 3, agility = 3, hunter = 3, caster = 4, healer = 5 }), on(TENACITY, { tank = 3 }),
+    on(RESILIENCE, ALL(6)), on(ICE_GUARD, ALL(7)), on(SHADOW_GUARD, ALL(7)),
+  },
+  legs = {
+    on(FOCUS, { caster = 1, healer = 1 }), on(RAPIDITY, { melee = 1, agility = 1, hunter = 1 }), on(PROTECTION, { tank = 1 }),
+    on(MYSTIC, { caster = 2 }), on(FORCEFUL, { melee = 3, agility = 3, hunter = 3 }), on(RUGGED, { tank = 5 }), on(WILD, { tank = 1 }),
+    on(VOR_INT, { caster = 3, healer = 2 }), on(VOR_SPI, { healer = 3 }), on(VOR_STR, { melee = 2, tank = 4 }),
+    on(VOR_AGI, { agility = 2, hunter = 2, tank = 4 }), on(VOR_STA, { tank = 5 }), on(RUMINATION, { caster = 4, healer = 4 }),
+    on(CONSTITUTION, { tank = 2, melee = 4, agility = 4, hunter = 4, caster = 5, healer = 5 }), on(TENACITY, { tank = 3 }),
+    on(RESILIENCE, ALL(6)), on(ICE_GUARD, ALL(7)), on(SHADOW_GUARD, ALL(7)),
+  },
+  shoulder = {
+    on(CHROMATIC, ALL(1)), on(mantle("Fire", 18169, 2483), ALL(2)), on(mantle("Frost", 18170, 2484), ALL(2)),
+    on(mantle("Arcane", 18171, 2485), ALL(2)), on(mantle("Nature", 18172, 2486), ALL(2)), on(mantle("Shadow", 18173, 2487), ALL(2)),
+  },
+  -- kept for when Tinkers open: the belt shows a chevron only then
+  waist = {
+    on(tinker("Teleport", "Use: teleport forward 20 yards", 238786, 7919, R(15994, 1, "Thorium Widget")), ALL(1)),
+    on(tinker("Nitro Boosts", "Use: up to 160% run speed for 8 sec", 238787, 7920, R(16000, 1, "Thorium Tube")), ALL(1)),
+    on(tinker("Magnetic Displacement", "Use: knocks you and your enemy target apart", 238788, 7921, R(4387, 2, "Iron Strut")), ALL(2)),
+  },
+  ranged = { on(SAFT, { hunter = 1 }), on(SNIPER, { hunter = 2 }), on(DEADLY, { hunter = 3 }) },
 }
 
 -- ------------------------------------------------------------------ stats --
@@ -290,7 +456,16 @@ D.PVP_RANKS = {
 }
 
 -- The few too long for a slot's one line round the hero, said shorter there (the full words stay everywhere else).
-D.ENCHANT_SHORT = { ["+1% Attack and Casting Speed"] = "+1% Haste" }
+D.ENCHANT_SHORT = { ["+1% Attack and Casting Speed"] = "+1% Haste", ["+8 Spell Damage and Healing"] = "+8 Spell Power",
+  ["+1% melee and ranged attack speed, not casts"] = "+1% Attack Speed", ["+6 Spell Power, +40 Armor"] = "+6 Spell Power",
+  ["+10 Attack Power, +40 Armor"] = "+10 Attack Power", ["+5 Stamina, +40 Armor"] = "+5 Stamina",
+  ["+4 Defense, +10 Stamina"] = "+4 Defense", ["+20 Fire Resistance"] = "+20 Fire Resist",
+  ["+10 Frost Resistance"] = "+10 Frost Resist", ["+10 Shadow Resistance"] = "+10 Shadow Resist",
+  ["+5 Arcane Resistance"] = "+5 Arcane Resist", ["+5 Nature Resistance"] = "+5 Nature Resist",
+  ["+5 Shadow Resistance"] = "+5 Shadow Resist", ["+5 Frost Resistance"] = "+5 Frost Resist",
+  ["+5 Fire Resistance"] = "+5 Fire Resist", ["+2% Crit with your bow, gun or crossbow"] = "+2% Ranged Crit",
+  ["+24 Healing, +8 Spell Damage"] = "+24 Healing", ["+11 Healing, +4 Spell Damage"] = "+11 Healing",
+  ["+100 Healing, +34 Spell Damage"] = "+100 Healing", ["+55 Healing, +19 Spell Damage"] = "+55 Healing" }
 D.ENCHANT_TEXT = {
   -- weapon
   [1900] = "Crusader", [2568] = "+22 Intellect", [2567] = "+22 Spirit", [2564] = "+15 Agility", [2563] = "+15 Strength",
@@ -321,7 +496,15 @@ D.ENCHANT_TEXT = {
   [1890] = "+9 Spirit",
   -- necklace, off-hand
   [8218] = "+6 Spell Power", [8219] = "+11 Healing, +4 Spell Damage", [7661] = "+6 Intellect, +5 Spirit",
+  -- Forever's own record for 913 (Classic's +65 Mana) [IE-DB2]
+  [913] = "+8 Intellect",
 }
+-- every item enchant's id, in its own words (an arcanum, a mantle, a kit, a scope: D.ENCHANTS' item rows)
+for _, list in pairs(D.ENCHANTS) do
+  for _, e in ipairs(list) do
+    if e.item and e.enchant and not D.ENCHANT_TEXT[e.enchant] then D.ENCHANT_TEXT[e.enchant] = e.effect end
+  end
+end
 
 -- ------------------------------------------------------------ the hero page --
 -- Three layers: the race picks the painting (RACE_ART), the spec the light and effects over it (SPEC_LOOK, the class's

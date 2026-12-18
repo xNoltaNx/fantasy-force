@@ -71,7 +71,15 @@ function C.equipLoc(itemId)
   return str(equip)
 end
 
+-- A scope goes on a bow, gun or crossbow (the weapon subclasses 2, 3 and 18), never a wand (19) or a thrown weapon.
+local SCOPED = { [2] = true, [3] = true, [18] = true }
 function C.enchantKind(slot, itemId)
+  if slot.enchant == "ranged" then
+    local _, _, _, _, _, classID, sub = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, itemId)
+    if type(sub) == "number" then return (classID == nil or classID == 2) and SCOPED[sub] and "ranged" or nil end
+    -- no subclass said: a bow is worn as INVTYPE_RANGED; a gun, crossbow or wand alike as INVTYPE_RANGEDRIGHT
+    return C.equipLoc(itemId) == "INVTYPE_RANGED" and "ranged" or nil
+  end
   if slot.enchant ~= "weapon" and slot.enchant ~= "offhand" then return slot.enchant end
   local equip = C.equipLoc(itemId)
   if slot.enchant == "weapon" then
@@ -119,11 +127,12 @@ function C.enchantText(slotId, item)
   return C.enchantSeen[key] or nil
 end
 
--- Every slot as a row, in the game's order: { key, slot, label, item (parseLink's, with icon and level), kind (what
--- Enchanting puts there, nil for nothing), enchantable, missing (an item that could have an enchant and hasn't),
--- enchantText }.
+-- Every slot as a row, in the game's order: { key, slot, label, item (parseLink's, with icon and level), kind (the
+-- kind of enchant that goes there, nil for none), enchantable (something open goes there), missing (an item that
+-- could have an enchant for your role and hasn't), enchantText }.
 function C.gear()
   local rows = {}
+  local class, role = C.class(), C.role()
   for _, s in ipairs(ns.charData.SLOTS) do
     local row = { key = s.key, slot = s.id, label = s.label, def = s }
     local item = C.parseLink(try(GetInventoryItemLink, "player", s.id))
@@ -133,12 +142,14 @@ function C.gear()
       item.icon = try(GetInventoryItemTexture, "player", s.id) or x.itemIcon(item.id)
       row.item = item
       row.kind = C.enchantKind(s, item.id)
-      row.enchantable = row.kind ~= nil
+      row.enchantable = row.kind ~= nil and C.hasEnchants(row.kind)
       row.enchantText = C.enchantText(s.id, item)
-      row.missing = row.enchantable and not item.enchant
+      -- missing only where something's made for your role (a scope isn't missing from a warrior's bow)
+      row.missing = row.enchantable and not item.enchant and not C.bestEnchants(row.kind, class, role, 1).other
     else
-      row.kind = s.enchant ~= "weapon" and s.enchant ~= "offhand" and s.enchant or nil
-      row.enchantable = row.kind ~= nil
+      local k = s.enchant
+      row.kind = k ~= "weapon" and k ~= "offhand" and k ~= "ranged" and k or nil
+      row.enchantable = row.kind ~= nil and C.hasEnchants(row.kind)
       row.missing = false
     end
     rows[#rows + 1] = row
@@ -339,20 +350,28 @@ function C.stats(class, role)
 end
 
 -- -------------------------------------------------------------- enchants --
--- The best enchants for a kind of slot, for a class and role: the role's own, best first (at most max, 3 by default).
--- A two-hander takes the 2H enchants and any weapon's (one of a name: the 2H one). With none for the role, all that fit
--- the class, marked other.
-function C.bestEnchants(kind, class, role, max)
+-- The best enchants for a kind of slot, for a class and role: the role's own, best first (at most max, 3 by default);
+-- spec (optional): a row's own rank for that spec goes over the role's, and wins a tie. A two-hander takes the 2H
+-- enchants and any weapon's (one of a name: the 2H one). With none for the role, all that fit the class, marked other.
+-- Only what's open today (an item enchant's open: "yes"; a formula is).
+local function enchantLists(kind)
   local all = ns.charData.ENCHANTS
-  local lists = kind == "2h" and { all["2h"], all.weapon } or { all[kind] }
+  return kind == "2h" and { all["2h"], all.weapon } or { all[kind] }
+end
+local function isOpen(e) return e.open == nil or e.open == "yes" end
+
+function C.bestEnchants(kind, class, role, max, spec)
+  local lists = enchantLists(kind)
   if not lists[1] then return {} end
   local picked, seen = {}, {}
   local function take(anyRole)
     for li, list in ipairs(lists) do
       for i, e in ipairs(list) do
-        if (not e.classes or e.classes[class]) and (anyRole or e.roles[role]) and not seen[e.name] then
+        local own = spec and e.specs and e.specs[spec]
+        local rank = own or (e.roles and e.roles[role])
+        if isOpen(e) and (not e.classes or e.classes[class]) and (anyRole or rank) and not seen[e.name] then
           seen[e.name] = true
-          picked[#picked + 1] = { e = e, rank = anyRole and i or e.roles[role], order = li * 100 + i }
+          picked[#picked + 1] = { e = e, rank = anyRole and i or rank, mine = own and 0 or 1, order = li * 100 + i }
         end
       end
     end
@@ -362,6 +381,7 @@ function C.bestEnchants(kind, class, role, max)
   if other then take(true) end
   table.sort(picked, function(a, b)
     if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.mine ~= b.mine then return a.mine < b.mine end
     return a.order < b.order
   end)
   local out = {}
@@ -370,19 +390,59 @@ function C.bestEnchants(kind, class, role, max)
   return out
 end
 
+-- Whether anything open today goes on a kind of slot (the belt's Tinkers aren't, so a belt has no chevron).
+function C.hasEnchants(kind)
+  for _, list in ipairs(enchantLists(kind)) do
+    for _, e in ipairs(list) do if isOpen(e) then return true end end
+  end
+  return false
+end
+
+-- The enchant on a worn item, told by the enchant id in its link (D.ENCHANTS' enchant), in that kind's lists; nil when
+-- it's none of theirs.
+function C.wornEnchant(kind, id)
+  if not id then return nil end
+  for _, list in ipairs(enchantLists(kind)) do
+    for _, e in ipairs(list) do if e.enchant == id then return e end end
+  end
+  return nil
+end
+
+-- What an item enchant takes, in one line: its libram (and where it drops), its reagents, its gold ("Libram of Focus
+-- (Dire Maul West), 1 Pristine Black Diamond, 4 Large Brilliant Shard, 2 Skin of Shadow"); "" for a formula.
+function C.takes(e)
+  local parts = {}
+  if e.libram then parts[#parts + 1] = e.libram.name .. (e.libram.drops and (" (" .. e.libram.drops .. ")") or "") end
+  for _, r in ipairs(e.reagents or {}) do parts[#parts + 1] = r.count .. " " .. r.name end
+  if e.gold then parts[#parts + 1] = e.gold .. " gold" end
+  return table.concat(parts, ", ")
+end
+
+-- The mats for the mat tracker: the libram first, then the reagents ({ item, count, name }).
+function C.matsOf(e)
+  local out = {}
+  if e.libram then out[1] = { item = e.libram.item, count = 1, name = e.libram.name } end
+  for _, r in ipairs(e.reagents or {}) do out[#out + 1] = { item = r.item, count = r.count, name = r.name } end
+  return out
+end
+
 -- Who can make an enchant: the guild's crafters (as the Crafting tab knows them: guildmates' shared recipes) and
 -- whether one of this account's characters can. { guild = { { name, class, online } }, own, entry (the Crafting tab's
 -- recipe, for Ask) }.
+-- An item enchant is made by its maker's profession (a kit by Leatherworking, a scope by Engineering), found by the item
+-- it makes; one with no maker (an arcanum, a mantle: a turn-in) has no makers (out.none).
 function C.makers(e)
   local out = { guild = {}, own = false }
+  if e and e.item and not e.maker then out.none = true return out end
   local view = ff.views and ff.views.Crafts
   local idx = view and view.index and view.index()
   if not idx or not e then return out end
-  local entry = idx.byKey["Enchanting#s" .. tostring(e.spell)]
+  local prof = e.item and e.maker or "Enchanting"
+  local entry = e.item and idx.byKey[prof .. "#i" .. tostring(e.item)] or (e.spell and idx.byKey[prof .. "#s" .. tostring(e.spell)])
   if not entry then
-    local want = str(e.recipe):lower()
+    local want = str(e.recipe or e.name):lower()
     for _, r in ipairs(idx.list) do
-      if r.prof == "Enchanting" and str(r.name):lower() == want then entry = r break end
+      if r.prof == prof and (str(r.name):lower() == want or (e.item and r.item == e.item)) then entry = r break end
     end
   end
   if not entry then return out end
@@ -2281,6 +2341,10 @@ local function tipEntry(p, i)
   e.source = C.text(p, "body", 11, C.INK.quiet)
   e.source:SetWidth(C.TIP_W - 24)
   try(e.source.SetSpacing, e.source, 2)
+  -- an item enchant's turn-in or craft: what it takes
+  e.takes = C.text(p, "body", 11, C.INK.text)
+  e.takes:SetWidth(C.TIP_W - 24)
+  try(e.takes.SetSpacing, e.takes, 2)
   e.who = C.text(p, "body", 11, C.INK.text)
   e.who:SetWidth(C.TIP_W - 24)
   e.ask = ui.button(p, 0, 0, 76, "Request", function() if e.data then C.requestEnchant(e.data) end end,
@@ -2330,11 +2394,15 @@ function C.requestEnchant(e)
   if not C.ask(e) then ns.print(e.name .. ": nobody in the guild has shared this formula yet.") end
 end
 
--- What an enchant's last Ask or Track mats said, kept while the tip shows that slot: [spell] = { text, bad }.
+-- An enchant as the guild's crafts and the mat tracker name it: a formula by its recipe's spell, an item enchant by the
+-- item you use.
+function C.enchantKey(e) return e and (e.item or e.spell) end
+
+-- What an enchant's last Ask or Track mats said, kept while the tip shows that slot: [key] = { text, bad }.
 C.tipResults = {}
 local function tipSaid(e, text, bad)
   if not e.data then return end
-  C.tipResults[e.data.spell] = text and { text = text, bad = bad } or nil
+  C.tipResults[C.enchantKey(e.data)] = text and { text = text, bad = bad } or nil
   -- the tip stays open, where it is, to say it
   if C.tipRow then C.showTip(C.tipRow, true, true) end
 end
@@ -2348,7 +2416,7 @@ function C.askMaker(e, m)
   local request = ff.requestFrom
   if type(request) ~= "function" then return C.requestEnchant(data) end
   local item = C.tipRow and C.tipRow.data and C.tipRow.data.item
-  local ok, done, b, c = pcall(request, m.who, data.spell, { on = item and item.link, prof = "Enchanting" })
+  local ok, done, b, c = pcall(request, m.who, C.enchantKey(data), { on = item and item.link, prof = data.item and data.maker or "Enchanting" })
   if not ok then return tipSaid(e, "That request couldn't be made.", true) end
   if not done then return tipSaid(e, str(b) ~= "" and str(b) or "That request couldn't be made.", true) end
   local info = type(c) == "table" and c or {}
@@ -2365,21 +2433,31 @@ end
 function C.matsTracked(data)
   local f = ff.isMatsTracked
   if type(f) ~= "function" or not data then return false end
-  local ok, yes = pcall(f, data.spell)
+  local ok, yes = pcall(f, C.enchantKey(data))
   return ok and yes == true
 end
 
+-- Whether Track mats goes under an enchant: a formula's (the tracker knows its recipe), an item enchant's where it has
+-- reagents (a libram's turn-in, a kit's craft).
+function C.hasMats(data)
+  if not data.item then return true end
+  return #C.matsOf(data) > 0
+end
+
 -- Track mats: this enchant's mats on the mat tracker (ns.ff.trackMats), for the item in the tip's slot; tracked, a
--- click stops tracking them (ns.ff.untrackMats). The tip says why when it can't.
+-- click stops tracking them (ns.ff.untrackMats). An item enchant goes by its item, its maker's profession (none for a
+-- turn-in), with its mats (the libram, then the reagents) and name. The tip says why when it can't.
 function C.trackEnchant(e)
   local data = e.data
   if not data or type(ff.trackMats) ~= "function" then return end
   if C.matsTracked(data) and type(ff.untrackMats) == "function" then
-    pcall(ff.untrackMats, data.spell)
+    pcall(ff.untrackMats, C.enchantKey(data))
     return tipSaid(e, nil)
   end
   local item = C.tipRow and C.tipRow.data and C.tipRow.data.item
-  local ok, done, why = pcall(ff.trackMats, data.spell, { on = item and item.link, prof = "Enchanting" })
+  local opts = { on = item and item.link, prof = "Enchanting" }
+  if data.item then opts.prof, opts.reagents, opts.name = data.maker, C.matsOf(data), data.name end
+  local ok, done, why = pcall(ff.trackMats, C.enchantKey(data), opts)
   if ok and done then return tipSaid(e, nil) end
   tipSaid(e, ok and str(why) ~= "" and str(why) or "Its mats couldn't be tracked.", true)
 end
@@ -2396,9 +2474,11 @@ function C.showTip(row, pin, keep)
   if not keep and (C.tipRow ~= row or not p:IsShown()) then C.tipResults = {} end
   C.tipPinned = pin and row or nil
   C.tipRow = row
-  local class, role = C.class(), C.role()
+  local class, role, spec = C.class(), C.role(), C.spec()
   local D = ns.charData
-  local list = C.bestEnchants(r.kind, class, role)
+  local list = C.bestEnchants(r.kind, class, role, 3, spec)
+  -- the one on the gear now, told by its enchant id
+  local wornId = r.item and r.item.enchant
   p.title:SetText("Best for your " .. (D.KIND_NAMES[r.kind] or r.label))
   local who = string.lower(D.ROLES[role] or role) .. " " .. ui.className(class)
   local sub = list.other and ("Nothing made for a " .. who .. ": what fits") or ("For a " .. who)
@@ -2411,17 +2491,31 @@ function C.showTip(row, pin, keep)
     w.data = e
     w.name:ClearAllPoints()
     w.name:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
-    w.name:SetText((e.new and "|cffffd173New|r  " or "") .. e.name)
+    local on = wornId and e.enchant == wornId
+    w.name:SetText((e.new and "|cffffd173New|r  " or "") .. e.name .. (on and "  |cff5ced75On it|r" or ""))
     w.effect:ClearAllPoints()
     w.effect:SetPoint("TOPLEFT", w.name, "BOTTOMLEFT", 0, -2)
-    -- a note says who it's best for: shown to that role only
-    local note = e.note and e.roles and e.roles[role] == 1 and e.note
+    -- a note says who it's best for: shown where it's your best (your spec's, else your role's)
+    local mine = (spec and e.specs and e.specs[spec]) or (e.roles and e.roles[role])
+    local note = e.note and mine == 1 and e.note
     w.effect:SetText(e.effect .. (note and ("  |cffa8a399" .. note .. "|r") or ""))
     w.source:ClearAllPoints()
     w.source:SetPoint("TOPLEFT", w.effect, "BOTTOMLEFT", 0, -3)
     w.source:SetText(e.source)
+    local takes = C.takes(e)
+    local under = w.source
+    if takes ~= "" then
+      w.takes:ClearAllPoints()
+      w.takes:SetPoint("TOPLEFT", w.source, "BOTTOMLEFT", 0, -3)
+      w.takes:SetText("|cffa8a399Takes|r  " .. takes)
+      w.takes:Show()
+      under = w.takes
+    else
+      w.takes:SetText("")
+      w.takes:Hide()
+    end
     w.who:ClearAllPoints()
-    w.who:SetPoint("TOPLEFT", w.source, "BOTTOMLEFT", 0, -3)
+    w.who:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -3)
     local m = C.makers(e)
     -- each maker asked on their own (ns.ff.requestFrom), else the guild's request as before
     local oneByOne = type(ff.requestFrom) == "function" and #m.guild > 0
@@ -2434,15 +2528,19 @@ function C.showTip(row, pin, keep)
     elseif m.own then line = "|cff5ced75You can make it|r" .. (#names > 0 and ("; also " .. table.concat(names, ", ")) or "")
     elseif #names > 0 then line = "Guild: " .. table.concat(names, ", ") .. (#m.guild > 3 and (" and " .. (#m.guild - 3) .. " more") or "")
     else line = "|cffa8a399No one in the guild has it yet|r" end
-    w.who:SetText(line)
+    -- a turn-in (an arcanum, a mantle) has no maker: no makers' line, no Request
+    w.who:SetText(m.none and "" or line)
     if w.ask then
       w.ask:ClearAllPoints()
       w.ask:SetPoint("TOPRIGHT", p, "TOPRIGHT", -10, y - 2)
       if #m.guild > 0 and not oneByOne then w.ask:Show() else w.ask:Hide() end
     end
-    for _, fs in ipairs({ w.name, w.effect, w.source, w.who }) do fs:Show() end
+    for _, fs in ipairs({ w.name, w.effect, w.source }) do fs:Show() end
+    if m.none then w.who:Hide() else w.who:Show() end
     y = y - num(try(w.name.GetStringHeight, w.name), 15) - 2 - num(try(w.effect.GetStringHeight, w.effect), 14) - 3
-      - num(try(w.source.GetStringHeight, w.source), 13) - 3 - num(try(w.who.GetStringHeight, w.who), 13)
+      - num(try(w.source.GetStringHeight, w.source), 13)
+      - (takes ~= "" and (3 + num(try(w.takes.GetStringHeight, w.takes), 13)) or 0)
+      - (m.none and 0 or (3 + num(try(w.who.GetStringHeight, w.who), 13)))
     -- the makers, a line each with their Ask (online first; three, then how many more)
     local shownMakers = oneByOne and math.min(3, #m.guild) or 0
     for j = 1, shownMakers do
@@ -2470,9 +2568,9 @@ function C.showTip(row, pin, keep)
       w.more:Show()
       y = y - 3 - num(try(w.more.GetStringHeight, w.more), 13)
     else w.more:Hide() end
-    -- Track mats, when the mat tracker's there: Tracked while it is
+    -- Track mats, when the mat tracker's there and it has mats: Tracked while it is
     if w.track then
-      if type(ff.trackMats) == "function" then
+      if type(ff.trackMats) == "function" and C.hasMats(e) then
         w.track:SetText(C.matsTracked(e) and "Tracked" or "Track mats")
         w.track:ClearAllPoints()
         w.track:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 6)
@@ -2481,7 +2579,7 @@ function C.showTip(row, pin, keep)
       else w.track:Hide() end
     end
     -- what the last Ask or Track mats said
-    local said = C.tipResults[e.spell]
+    local said = C.tipResults[C.enchantKey(e)]
     w.result:ClearAllPoints()
     w.result:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 4)
     w.result:SetText(said and said.text or "")
@@ -2495,7 +2593,7 @@ function C.showTip(row, pin, keep)
   end
   for i = #list + 1, #p.entries do
     local w = p.entries[i]
-    for _, fs in ipairs({ w.name, w.effect, w.source, w.who, w.more, w.result }) do fs:Hide() end
+    for _, fs in ipairs({ w.name, w.effect, w.source, w.takes, w.who, w.more, w.result }) do fs:Hide() end
     for _, mk in ipairs(w.makers) do mk.name:Hide() if mk.ask then mk.ask:Hide() end end
     if w.ask then w.ask:Hide() end
     if w.track then w.track:Hide() end

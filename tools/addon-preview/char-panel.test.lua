@@ -53,7 +53,10 @@ local ITEMS = {
   [12930] = { name = "Briarwood Reed", quality = 3, ilvl = 65, equip = "INVTYPE_TRINKET" },
   [13968] = { name = "Eye of the Beast", quality = 3, ilvl = 62, equip = "INVTYPE_TRINKET" },
   [18534] = { name = "Rod of the Ogre Magi", quality = 3, ilvl = 62, equip = "INVTYPE_2HWEAPON" },
-  [13938] = { name = "Bonecreeper Stylus", quality = 3, ilvl = 61, equip = "INVTYPE_RANGED" },
+  -- a wand: a gun, crossbow or wand is worn as INVTYPE_RANGEDRIGHT; its subclass (19) says it's a wand
+  [13938] = { name = "Bonecreeper Stylus", quality = 3, ilvl = 61, equip = "INVTYPE_RANGEDRIGHT", classID = 2, subclassID = 19 },
+  [18738] = { name = "Carapace Spine Crossbow", quality = 3, ilvl = 65, equip = "INVTYPE_RANGEDRIGHT", classID = 2, subclassID = 18 },
+  [18713] = { name = "Rhok'delar, Longbow of the Ancient Keepers", quality = 4, ilvl = 75, equip = "INVTYPE_RANGED" },
   [12345] = { name = "Draconian Deflector", quality = 3, ilvl = 60, equip = "INVTYPE_SHIELD" },
   [12346] = { name = "Ironfoe", quality = 4, ilvl = 60, equip = "INVTYPE_WEAPONMAINHAND" },
 }
@@ -120,13 +123,17 @@ do
   check(not neck.missing and neck.enchantText == "+6 Spell Power",
     "an enchant the table doesn't know is named from the item's tooltip: " .. tostring(neck.enchantText))
   local head, ranged, offhand = rowOf(A, "head"), rowOf(A, "ranged"), rowOf(A, "offhand")
-  check(not head.enchantable and not head.missing, "Enchanting can't enchant a helm: no chevron, never missing")
-  check(not ranged.enchantable, "nor a wand")
+  -- a helm takes an arcanum now (item-enchants.md): one without is missing one
+  check(head.kind == "head" and head.enchantable and head.missing, "a helm takes an arcanum: missing one")
+  check(not ranged.enchantable and ranged.kind == nil, "a wand takes no scope")
+  local waist = rowOf(A, "waist")
+  check(waist.item and not waist.enchantable and not waist.missing, "nothing for a belt is open today: no chevron, never missing")
   check(offhand.item == nil and not offhand.missing, "an empty slot is never missing an enchant")
-  local n = 0
-  for _, r in ipairs(rows) do if r.missing then n = n + 1 end end
-  check(n == 2, "two slots missing an enchant: " .. n)
-  check(C.missingCount() == 2, "and the count says so")
+  local n, which = 0, {}
+  for _, r in ipairs(rows) do if r.missing then n = n + 1 which[#which + 1] = r.key end end
+  check(table.concat(which, " ") == "head shoulder wrist legs mainhand",
+    "five slots missing an enchant, head, shoulders and legs among them: " .. table.concat(which, " "))
+  check(C.missingCount() == 5, "and the count says so")
 end
 -- a warrior's shield and one-hander
 do
@@ -156,10 +163,12 @@ do
   check(not gloves:find("Fire Power", 1, true), "never a formula nobody can get today (Ahn'Qiraj isn't open)")
   check(not names(C.bestEnchants("weapon", "MAGE", "caster")):find("^Spell Power"), "nor Molten Core's")
   check(not names(C.bestEnchants("gloves", "SHAMAN", "caster")):find("Arcane Power", 1, true), "Arcane Power is for mages and druids")
-  -- every entry says what it gives, where its formula comes from, and its recipe
+  -- every entry says what it gives and where it comes from: a formula its recipe; an item (an arcanum, a mantle, a
+  -- kit, a scope) the item and the enchant id it puts on the gear
   for kind, list in pairs(A.ns.charData.ENCHANTS) do
     for _, e in ipairs(list) do
-      check(e.name and e.effect and e.source and e.recipe and e.spell, "enchant " .. kind .. " " .. tostring(e.name) .. " is whole")
+      local whole = e.name and e.effect and e.source and e.roles and (e.item and e.enchant or e.recipe and e.spell)
+      check(whole, "enchant " .. kind .. " " .. tostring(e.name) .. " is whole")
     end
   end
   -- other classes and roles
@@ -197,6 +206,157 @@ do
   local si
   for _, e in ipairs(C.bestEnchants("bracer", "MAGE", "caster")) do if e.name == "Superior Intellect" then si = e end end
   check(si and #C.makers(si).guild == 0, "nobody in the guild can make it")
+end
+
+-- ------------------------------------------------------------ item enchants --
+-- Forever's item enchants (the research, 17 Dec: item-enchants.md and .json): arcanums for the head and legs (a libram
+-- turned in with reagents), the Argent Dawn's mantles for the shoulders, leatherworkers' armor kits for chest, legs,
+-- hands and feet, engineers' scopes for a bow, gun or crossbow. In D.ENCHANTS' shape, ranked with the formulas
+-- (enchant-fixes.json's ranks); only what's open today shows: the belt's Tinkers aren't, so a belt has no chevron.
+do
+  local function visible(f) return f and f:IsVisible() and true or false end
+  local D = A.ns.charData
+  check(D.KIND_NAMES.head == "Head" and D.KIND_NAMES.legs == "Legs" and D.KIND_NAMES.shoulder == "Shoulders"
+    and D.KIND_NAMES.waist == "Belt" and D.KIND_NAMES.ranged == "Ranged weapon", "the new kinds, named")
+  local kinds = {}
+  for _, s in ipairs(D.SLOTS) do kinds[s.key] = s.enchant end
+  check(kinds.head == "head" and kinds.legs == "legs" and kinds.shoulder == "shoulder" and kinds.waist == "waist"
+    and kinds.ranged == "ranged", "the head, shoulders, belt, legs and a ranged weapon take enchants")
+  -- the head and legs: arcanums, each the libram's turn-in
+  local head = C.bestEnchants("head", "MAGE", "caster")
+  check(names(head) == "Arcanum of Focus, Lesser Arcanum of Voracity (Intellect), Lesser Arcanum of Rumination",
+    "a caster's head: " .. names(head))
+  local focus = head[1]
+  check(focus.effect == "+8 Spell Damage and Healing" and focus.item == 18330 and focus.enchant == 2544,
+    "Focus: what it gives, its item, the enchant id it puts on")
+  check(plain(focus.source):find("Lydros", 1, true) and plain(focus.source):find("Dire Maul", 1, true),
+    "where it comes from: " .. plain(focus.source))
+  local takes = plain(C.takes(focus))
+  check(takes:find("Libram of Focus", 1, true) and takes:find("1 Pristine Black Diamond", 1, true)
+    and takes:find("4 Large Brilliant Shard", 1, true) and takes:find("2 Skin of Shadow", 1, true), "what it takes: " .. takes)
+  local vor = head[2]
+  check(plain(C.takes(vor)):find("30 gold", 1, true) and plain(C.takes(vor)):find("Black Diamond", 1, true),
+    "a lesser arcanum: its gold and reagents: " .. plain(C.takes(vor)))
+  check(names(C.bestEnchants("legs", "MAGE", "caster")) == "Arcanum of Focus, Mystic Rugged Armor Kit, Lesser Arcanum of Voracity (Intellect)",
+    "a caster's legs, the Mystic kit second: " .. names(C.bestEnchants("legs", "MAGE", "caster")))
+  check(C.bestEnchants("head", "WARRIOR", "tank")[1].name == "Arcanum of Protection", "a tank's head: Protection")
+  check(C.bestEnchants("legs", "PRIEST", "healer")[1].name == "Arcanum of Focus", "a healer's legs: Focus")
+  local rap = C.bestEnchants("head", "ROGUE", "agility")[1]
+  check(rap.name == "Arcanum of Rapidity" and plain(rap.effect):find("attack speed", 1, true) and plain(rap.effect):find("not casts", 1, true),
+    "Rapidity, attack speed only, not casts: " .. plain(rap.effect))
+  -- the shoulders: the Chromatic Mantle first for everyone, at Exalted for Valor Tokens
+  for class, roles in pairs(D.CLASS_ROLES) do
+    for _, role in ipairs(roles) do
+      local s = C.bestEnchants("shoulder", class, role)
+      check(s[1] and s[1].name == "Chromatic Mantle of the Dawn", class .. " " .. role .. "'s shoulders: the Chromatic Mantle")
+      for _, k in ipairs({ "head", "legs" }) do
+        for _, e in ipairs(C.bestEnchants(k, class, role)) do
+          check(not ((role == "caster" or role == "healer") and e.name == "Arcanum of Rapidity"), "Rapidity is never a caster's")
+        end
+      end
+    end
+  end
+  local mantle = C.bestEnchants("shoulder", "MAGE", "caster")[1]
+  check(plain(mantle.source):find("Exalted", 1, true) and plain(C.takes(mantle)):find("25 Argent Dawn Valor Token", 1, true),
+    "Exalted, and 25 Valor Tokens: " .. plain(mantle.source) .. " / " .. plain(C.takes(mantle)))
+  -- only what's open today: never one not confirmed open or not released
+  for kind in pairs(D.ENCHANTS) do
+    for class, roles in pairs(D.CLASS_ROLES) do
+      for _, role in ipairs(roles) do
+        for _, e in ipairs(C.bestEnchants(kind, class, role, 20)) do
+          check(e.open == nil or e.open == "yes", kind .. ": " .. e.name .. " isn't open (" .. tostring(e.open) .. ")")
+        end
+      end
+    end
+  end
+  check(D.ENCHANTS.waist and #D.ENCHANTS.waist == 3 and #C.bestEnchants("waist", "MAGE", "caster", 20) == 0,
+    "the belt's Tinkers kept for when they open, none shown")
+  -- the fixes the research made to the formulas' ranks (enchant-fixes.json)
+  check(names(C.bestEnchants("2h", "WARRIOR", "melee")):find("^Crusader"), "a warrior's two-hander: Crusader first: " .. names(C.bestEnchants("2h", "WARRIOR", "melee")))
+  check(names(C.bestEnchants("2h", "ROGUE", "agility")):find("^Crusader, Agility"), "an agility two-hander: Crusader, then Agility")
+  check(C.bestEnchants("2h", "MAGE", "caster")[1].name == "Spellblasting", "a caster's still Spellblasting")
+  check(C.bestEnchants("weapon", "WARRIOR", "tank")[1].name == "Crusader", "a tank's one-hander: Crusader")
+  check(C.bestEnchants("gloves", "WARRIOR", "tank")[1].name == "Superior Strength", "a tank's gloves: Superior Strength")
+  check(names(C.bestEnchants("chest", "MAGE", "caster")) == "Mystic Rugged Armor Kit, Greater Stats, Major Intellect",
+    "a caster's chest: the Mystic kit first: " .. names(C.bestEnchants("chest", "MAGE", "caster")))
+  check(names(C.bestEnchants("boots", "MAGE", "caster")) == "Speed, Mystic Rugged Armor Kit, Greater Stamina",
+    "a caster's boots: " .. names(C.bestEnchants("boots", "MAGE", "caster")))
+  check(C.bestEnchants("chest", "WARRIOR", "melee", 20)[1].name == "Greater Stats", "a fighter's chest still Greater Stats")
+  -- a spec's own pick (an optional specs key): Arcane Power first on an Arcane mage's gloves, Minor Haste on a Fire one's
+  check(C.bestEnchants("gloves", "MAGE", "caster", 3, "Arcane")[1].name == "Arcane Power", "an Arcane mage's gloves: Arcane Power")
+  check(C.bestEnchants("gloves", "MAGE", "caster", 3, "Fire")[1].name == "Minor Haste", "a Fire mage's: Minor Haste")
+  check(C.bestEnchants("gloves", "DRUID", "caster", 3, "Balance")[1].name == "Arcane Power", "a Balance druid's: Arcane Power")
+  -- a ranged weapon: scopes for a bow, gun or crossbow, never a wand
+  local H = mk("Tavi Longshot", "HUNTER", { race = { "Orc", "Orc" }, equipped = { [18] = { 18738 } } })
+  local cross = rowOf(H, "ranged")
+  check(cross.kind == "ranged" and cross.missing, "a hunter's crossbow takes a scope: missing one")
+  check(names(H.ns.char.bestEnchants("ranged", "HUNTER", "hunter")) == "Sniper Scope, Deadly Scope",
+    "a hunter's scopes, open ones: " .. names(H.ns.char.bestEnchants("ranged", "HUNTER", "hunter")))
+  H.opts.equipped = { [18] = { 18713 } }
+  check(rowOf(H, "ranged").kind == "ranged", "a bow too")
+  -- a worn enchant told by the link's enchant id: the Director's own (FF13, 17 Dec): chest 913, wrist 927, hands 8492
+  local N = mk("Nolta Embercall", "MAGE", { equipped = { [5] = { 14152, 913 }, [9] = { 16683, 927 }, [10] = { 16684, 8492 },
+    [1] = { 16686 }, [7] = { 16687 } }, enchantLines = {} })
+  local NC = N.ns.char
+  check(rowOf(N, "hands").enchantText == "+6 Spell Power, +40 Armor", "the Mystic kit by its id: " .. tostring(rowOf(N, "hands").enchantText))
+  check(rowOf(N, "chest").enchantText == "+8 Intellect", "913, Forever's +8 Intellect: " .. tostring(rowOf(N, "chest").enchantText))
+  check(rowOf(N, "wrist").enchantText == "+7 Strength" and not rowOf(N, "wrist").missing, "927 on the wrist")
+  local worn = NC.wornEnchant("gloves", 8492)
+  check(worn and worn.name == "Mystic Rugged Armor Kit", "the gloves' Mystic kit known by its id")
+  check(NC.wornEnchant("chest", 1891).name == "Greater Stats" and NC.wornEnchant("gloves", 931).name == "Minor Haste",
+    "a formula's too")
+  check(NC.wornEnchant("head", 2544).name == "Arcanum of Focus" and NC.wornEnchant("shoulder", 2488).name == "Chromatic Mantle of the Dawn",
+    "an arcanum's and a mantle's")
+  -- the tip marks the one on the gear
+  N.slash("char")
+  local tip = NC.tipView
+  local hands = NC.aroundView.slots.hands
+  hands.chevron._scripts.OnEnter(hands.chevron)
+  local on = {}
+  for _, e in ipairs(tip.entries) do
+    if e.data and visible(e.name) and plain(e.name:GetText()):find("On it", 1, true) then on[#on + 1] = e.data.name end
+  end
+  check(table.concat(on, ",") == "Mystic Rugged Armor Kit", "the gloves' tip marks the kit that's on them: " .. table.concat(on, ","))
+  NC.hideTip(true)
+  -- an item enchant's tip says where it comes from and what it takes, as a formula's says where its formula comes from;
+  -- no maker for an arcanum (a turn-in), so no Request and no makers
+  local headSlot = NC.aroundView.slots.head
+  headSlot.chevron._scripts.OnEnter(headSlot.chevron)
+  check(plain(tip.title:GetText()) == "Best for your Head", "the head's tip: " .. plain(tip.title:GetText()))
+  local first = tip.entries[1]
+  check(plain(first.name:GetText()):find("Arcanum of Focus", 1, true), "Focus first")
+  check(plain(first.source:GetText()):find("Lydros", 1, true), "where: " .. plain(first.source:GetText()))
+  check(first.takes and visible(first.takes) and plain(first.takes:GetText()):find("Libram of Focus", 1, true)
+    and plain(first.takes:GetText()):find("Pristine Black Diamond", 1, true), "what it takes")
+  check(not visible(first.who) and not visible(first.ask), "no maker: no makers' line, no Request")
+  -- Track mats, where it has reagents: by its item, the libram and reagents with it
+  local calls, tracked = {}, {}
+  N.ns.ff.trackMats = function(what, opts)
+    calls[#calls + 1] = { what = what, opts = opts }
+    tracked[what] = true
+    return true
+  end
+  N.ns.ff.isMatsTracked = function(what) return tracked[what] or false end
+  NC.hideTip(true)
+  headSlot.chevron._scripts.OnEnter(headSlot.chevron)
+  first = tip.entries[1]
+  check(visible(first.track), "Track mats under an arcanum")
+  FakeGame.click(N, first.track)
+  check(#calls == 1 and calls[1].what == 18330, "tracked by its item: " .. tostring(calls[1] and calls[1].what))
+  local r = calls[1].opts.reagents
+  check(r and r[1].item == 18333 and r[2].item == 18335 and r[2].count == 1, "the libram, then the reagents")
+  check(first.track:GetText() == "Tracked", "it reads Tracked")
+  N.ns.ff.trackMats, N.ns.ff.isMatsTracked = nil, nil
+  NC.hideTip(true)
+  -- a kit has a maker (Leatherworking): who in the guild makes it
+  local legs = NC.aroundView.slots.legs
+  legs.chevron._scripts.OnEnter(legs.chevron)
+  local kit
+  for _, e in ipairs(tip.entries) do if e.data and e.data.name == "Mystic Rugged Armor Kit" then kit = e end end
+  check(kit and visible(kit.who) and plain(kit.who:GetText()):find("No one in the guild has it yet", 1, true),
+    "a kit: who makes it: " .. (kit and plain(kit.who:GetText()) or "no kit"))
+  NC.hideTip(true)
+  N.slash("char")
 end
 
 -- ------------------------------------------------------------------- stats --
@@ -325,8 +485,9 @@ do
   r, g, b = back.sub:GetTextColor()
   check(g > 0.8 and r < 0.5, "in green")
   check(plain(neck.sub:GetText()) == "+6 Spell Power", "one the table doesn't know, named from the item's tooltip")
-  check(not visible(head.chevron) and visible(back.chevron), "a chevron only where Enchanting goes")
-  check(plain(C.gearView.summary:GetText()) == "2 enchants missing", "how many are missing, at the top")
+  check(visible(head.chevron) and plain(head.sub:GetText()) == "No enchant", "a helm with no arcanum: its chevron, amber")
+  check(not visible(rowOf("waist").chevron) and visible(back.chevron), "a chevron only where something can go: none on the belt")
+  check(plain(C.gearView.summary:GetText()) == "5 enchants missing", "how many are missing, at the top")
   -- the Director's pick of the three, on qr_01MA3DAT5J0SW9NNT11S83: B, Nunito Bold
   check(fontFile(wrist.name):find("CharItemBold.ttf", 1, true), "the gear in the item font, Nunito Bold to start")
   check(C.ITEM_FONT_DEFAULT == "bold", "Bold, the default: " .. tostring(C.ITEM_FONT_DEFAULT))
@@ -483,7 +644,7 @@ do
   A.fire("PLAYER_EQUIPMENT_CHANGED", 9, false)
   run(1)
   check(plain(rowOf("wrist").sub:GetText()) == "+7 Intellect", "a new enchant shows at once: " .. plain(rowOf("wrist").sub:GetText()))
-  check(plain(C.gearView.summary:GetText()) == "1 enchant missing", "and the count follows")
+  check(plain(C.gearView.summary:GetText()) == "4 enchants missing", "and the count follows")
   GEAR[9] = { 16683 }
   A.fire("PLAYER_EQUIPMENT_CHANGED", 9, false)
   run(1)
@@ -588,7 +749,8 @@ do
   check(plain(back.sub:GetText()) == "+5 All Resistances", "an enchant, named")
   r, g, b = back.sub:GetTextColor()
   check(g > 0.8 and r < 0.5, "in green")
-  check(not visible(head.chevron) and visible(back.chevron), "a chevron only where Enchanting goes")
+  check(visible(head.chevron) and not visible(slotOf("waist").chevron) and visible(back.chevron),
+    "a chevron only where something can go: the helm's, none on the belt")
   check(plain(slotOf("shirt").name:GetText()) == "Shirt", "an empty slot says what goes there")
   wrist.chevron._scripts.OnEnter(wrist.chevron)
   check(visible(C.tipView) and plain(C.tipView.title:GetText()) == "Best for your Bracers", "the chevron's tip, as in the list")

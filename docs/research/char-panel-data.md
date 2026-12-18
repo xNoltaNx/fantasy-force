@@ -25,7 +25,21 @@ Nothing here was checked in the game.
   (Intellect becomes attack power) [M-BM] [TS-MM]; Gloves Holy Power is holy damage for Retribution and holy priests
   [M-RET].
 - **Necklace enchants** are new in Forever and sold by Beneris [BEN] [TS] [WHF], so the necklace counts as an
-  enchantable slot. Head, shoulders and legs have no Forever source open today [M], so they show no chevron.
+  enchantable slot.
+- **Item enchants** (17 Dec 2026) [IE]: you get an item and use it on your own gear. They're rows in the same lists
+  (`D.ENCHANTS`), each with its item, the enchant id it puts on, what it takes (the libram and reagents, gold) and its
+  maker's profession where someone makes it:
+  - **Head and legs:** arcanums. Lorekeeper Lydros in Dire Maul gives Focus, Rapidity and Protection; Mathredis
+    Firestar in Burning Steppes the lesser ones, 30 gold each. The five Voracity arcanums share one game name, so each
+    shows its stat. Rapidity is attack speed only, not casts [IE].
+  - **Shoulders:** the Argent Dawn's Mantles of the Dawn, at Revered and Exalted for Valor Tokens.
+  - **Chest, legs, hands and feet:** leatherworkers' armor kits, Forever's Mystic (+6 spell power) and Forceful
+    (+10 attack power) among them. **Ranged:** engineers' scopes, for a bow, gun or crossbow (never a wand).
+  - **Belt:** only Engineering's Tinkers, none open (no source yet), so the belt shows no chevron until one is.
+  - Only rows marked `open = "yes"` show; Ice Guard, Shadow Guard, the Wild Leather kit and the SAF-T scope wait.
+- **The ranks count formulas and items together**, with the research's fixes [IE-FIX]: Crusader on two-handers for
+  melee, Crusader and Superior Strength for tanks, the Mystic kit first on a caster's chest. Arcane Power ranks first
+  for an Arcane mage or a Balance druid (a row's optional `specs`), Minor Haste for Fire and Frost.
 
 ## Enchant ids (the second number in an item link)
 
@@ -42,13 +56,18 @@ and the panel reads that line off the item's own tooltip instead (a hidden toolt
   7646/7647/8213 [WHF].
 - Left out on purpose: 1901 (Wowhead's page for Bracer Superior Intellect shows it, but it's an old weapon id; the
   tooltip is read instead), 925 and the other ids several recipes share with different Forever wording.
+- **Each enchant row carries its id** (`enchant`), so the page tells what's on a worn item by the link's id and marks
+  that row "On it" in the tip [EID]. A shared id is matched only within the slot's own list (1901 among the bracers).
+- Every item enchant's id is worded from its row (`effect`). 913 is Forever's +8 Intellect (Classic's +65 Mana), from
+  the game's own table [IE-DB2]; it's on the Director's chest.
 
 ## Stats
 
 Forever changed the stats [M-ITEM] [WT-STATS]:
 
 - One Hit and one Crit for melee, ranged and spells (unless an item says otherwise).
-- **Expertise** replaces weapon skill: 10 = 1% less dodge and parry; 6.5% stops dodges, 14% parries [M-ITEM] [M-CG].
+- **Expertise** replaces weapon skill: 10 = 1% less dodge and parry; 6.5% stops dodges [M-ITEM] [M-CG]. Parries stop at
+  16.5% by Forever's own melee tooltip; Method says 14% [ST].
 - **Haste** is new: faster swings, shots and casts. Blizzard hasn't said how much rating makes 1% [RB-H].
 - **Spell Piercing** replaces spell penetration [M-CG].
 - Healing power is its own stat; healing gear and enchants also give some spell damage [M-ITEM] [RB].
@@ -125,3 +144,8 @@ depends on them.
 | [WT-STATS] | https://www.warcrafttavern.com/forever/guides/stats/ | 2026 |
 | [WT-HF1] | https://www.warcrafttavern.com/forever/news/stamina-now-grants-more-health-per-point-wow-forever-hotfixes-for-december-1/ | 1 Dec 2026 |
 | [SKY] | https://worldofwarcraft.blizzard.com/en-us/news/24302071/wow-forever-meet-the-new-skyborne · https://warcraft.wiki.gg/wiki/Zephras | 16 Dec 2026 |
+| [IE] | The item-enchant research, `E:\Proofer\Scratch\wow-mage-macros\2026-12-17-item-enchants\item-enchants.md` and `.json` (its own sources: wago.tools db2 for Forever 1.60.1.71542, Wowhead Forever tooltips and quests, Method, warcraft.wiki.gg, RankedBoost) | 17 Dec 2026 |
+| [IE-FIX] | The same research's audit of these formulas' ranks, `enchant-fixes.json` | 17 Dec 2026 |
+| [IE-DB2] | Forever's SpellItemEnchantment table (wago.tools, build 1.60.1.71542), in the research's `db2\` | 17 Dec 2026 |
+| [EID] | The guild's enchant-id research, `E:\Proofer\Scratch\wow-mage-macros\2026-12-16-char-panel\research\enchant-ids.md` (Wowhead Classic and Forever spell pages) | 16 Dec 2026 |
+| [ST] | The stat-target research, `E:\Proofer\Scratch\wow-mage-macros\2026-12-17-stat-targets\stat-targets.md` and `.json` (its own sources: Forever's client strings and combat-ratings table, its PaperDollFrameStats.lua, Wowhead Forever, Method, Warcraft Tavern) | 17 Dec 2026 |

@@ -69,8 +69,10 @@ const charSetup = (cls, clsName, race, talents, voice, stats) => `
     [12930] = { "Briarwood Reed", 3, 65, "INVTYPE_TRINKET", "inv_misc_root_01" },
     [13968] = { "Eye of the Beast", 3, 62, "INVTYPE_TRINKET", "inv_misc_eye_01" },
     [18534] = { "Rod of the Ogre Magi", 3, 62, "INVTYPE_2HWEAPON", "inv_staff_08" },
-    [13938] = { "Bonecreeper Stylus", 3, 61, "INVTYPE_RANGED", "inv_wand_07" } }
-  for id, it in pairs(items) do o.items[id] = { name = it[1], quality = it[2], ilvl = it[3], equip = it[4], icon = I .. it[5] } end
+    [13938] = { "Bonecreeper Stylus", 3, 61, "INVTYPE_RANGEDRIGHT", "inv_wand_07", 19 } }
+  -- a wand: worn as INVTYPE_RANGEDRIGHT, weapon subclass 19 (it takes no scope)
+  for id, it in pairs(items) do o.items[id] = { name = it[1], quality = it[2], ilvl = it[3], equip = it[4], icon = I .. it[5],
+    classID = it[6] and 2 or nil, subclassID = it[6] } end
   o.equipped = { [1] = { 16686 }, [2] = { 17109, 7501 }, [3] = { 16689 }, [15] = { 17078, 1888 }, [5] = { 14152, 1891 },
     [9] = { 16683 }, [10] = { 16684, 931 }, [6] = { 16685 }, [7] = { 16687 }, [8] = { 16682, 929 },
     [11] = { 18406 }, [12] = { 13001 }, [13] = { 12930 }, [14] = { 13968 }, [16] = { 18534 }, [18] = { 13938 } }
