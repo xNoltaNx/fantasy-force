@@ -448,3 +448,39 @@ run(10)
 check(said(G, "Only the bank alt sorts.", seen) and G.opts.bags[0][1].id == 14047, "Grukka isn't the bank alt: nothing moves")
 
 print("bank-sort: the rules ok")
+
+-- --------------------------------------------------------------- the Option --
+-- Options > Character: "Sort the bank when I open it", under Bank alt, on the bank alt only, off to start. Ticked,
+-- opening the bank sorts it (and the bags).
+local function shown(f) return f and f._shown and true or false end
+G.slash("options")
+check(not shown(G.ns.ff.panel.options.sortOnOpen), "Grukka's Options have no such tick")
+G.slash("options")
+O.closeBank()
+O.slash("options")
+local tick = O.ns.ff.panel.options.sortOnOpen
+check(shown(tick) and tick.label._text == "Sort the bank when I open it", "the bank alt's Options have it: "
+  .. tostring(tick and tick.label._text))
+check(not tick:GetChecked() and not BS.sortsOnOpen(), "off to start")
+local bankAltBox = O.ns.ff.panel.options.bankAlt
+check(tick:GetLeft() > bankAltBox:GetLeft() and tick:GetTop() < bankAltBox:GetTop(), "under Bank alt, a little in")
+local section = O.ns.ff.panel.options.characterSection
+check(tick:GetBottom() >= section:GetBottom(), "inside its section")
+-- off: opening the bank leaves it be
+messy()
+O.moves = 0
+O.openBank()
+run(30)
+check(O.moves == 0 and lay(O.opts.bags, BANK) ~= SORTED_BANK, "unticked, opening the bank sorts nothing")
+O.closeBank()
+FakeGame.click(O, tick)
+check(tick:GetChecked() and BS.sortsOnOpen(), "ticked")
+O.slash("options")
+O.openBank()
+run(60)
+check(lay(O.opts.bags, BANK) == SORTED_BANK and lay(O.opts.bags, BAGS) == SORTED_BAGS,
+  "ticked, opening the bank sorts it and the bags: " .. lay(O.opts.bags, BANK))
+-- kept for this character only
+check(O.env.FantasyForceCharDB.sortOnOpen == true, "kept per character")
+
+print("bank-sort: the option ok")

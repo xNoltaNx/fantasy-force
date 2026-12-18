@@ -620,6 +620,15 @@ function BS.command()
   return nil
 end
 
+-- Options > Bank alt > "Sort the bank when I open it": off to start, kept per character
+-- (FantasyForceCharDB.sortOnOpen).
+function BS.sortsOnOpen() return type(FantasyForceCharDB) == "table" and FantasyForceCharDB.sortOnOpen == true end
+function BS.setSortsOnOpen(on)
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  FantasyForceCharDB.sortOnOpen = on and true or nil
+end
+BS.OPEN_DELAY = 0.5 -- the bank's things arrive a moment after it opens
+
 -- ------------------------------------------------------------------ events --
 local frame = CreateFrame and CreateFrame("Frame") or nil
 if frame then
@@ -631,6 +640,9 @@ if frame then
     pcall(function()
       if event == "BANKFRAME_OPENED" then
         BS.atBank = true
+        if BS.sortsOnOpen() and x.isBankAlt() then
+          ns.after(BS.OPEN_DELAY, function() if BS.atBank and not BS.run then BS.start("open") end end)
+        end
       elseif event == "BANKFRAME_CLOSED" then
         BS.atBank = false
         if BS.run then BS.step() end
