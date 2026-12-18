@@ -835,9 +835,42 @@ function T.sendable(r)
   return out
 end
 
+-- The note a mail carries: in your RP voice when the RP lines can write one (RpLines.mailNote: once you've kept a
+-- voice), else the plain note, a line per item saying what it's for and who sent it. { subject, body, pick (the RP
+-- line's, to make the same one again), rp (true for an RP note) }. why: the picker's few words for who it's to; pick:
+-- an RP line shown before (the picker's), made again with what really goes.
+function T.note(name, put, why, pick)
+  local R = ns.RpLines
+  if type(R) == "table" and type(R.mailNote) == "function" then
+    local ok, subject, body, picked = pcall(R.mailNote, T.noteFor(name, put, why, pick))
+    if ok and type(subject) == "string" and subject ~= "" and type(body) == "string" and body ~= "" then
+      return { subject = subject, body = body, pick = picked, rp = true }
+    end
+  end
+  local lines = {}
+  for _, e in ipairs(put) do lines[#lines + 1] = e.n .. " " .. T.name(e.item) .. ": " .. T.whyText(e) end
+  lines[#lines + 1] = "From " .. readName() .. ", by Fantasy Force's Tithe."
+  return { subject = "Tithe: " .. T.name(put[1].item) .. (#put > 1 and (" and " .. (#put - 1) .. " more") or ""),
+    body = table.concat(lines, "\n") }
+end
+
+-- What a mail is, as RpLines.mailNote asks: kind "ask" (theirs, answered), "bank" (for the guild: an ask of the guild
+-- bank, raid supplies) or "gift"; its first item (by name) and how many, how many others go with it; who to, why
+-- (the picker's words, else the plain note's), their craft, class and race (where the guild's data has them).
+function T.noteFor(name, put, why, pick)
+  local e = put[1]
+  local kind = "gift"
+  if e.kind == "ask" then kind = (e.ask and e.ask.bank) and "bank" or "ask"
+  elseif e.kind == "reagent" or e.kind == "stock" then kind = "bank" end
+  local c = (x.guildView.people())[name]
+  return { kind = kind, item = T.name(e.item), count = e.n, more = #put - 1, to = name, why = why or T.whyText(e),
+    prof = e.prof, toClass = c and str(c.class) ~= "" and c.class or nil, toRace = c and c.race or nil, pick = pick }
+end
+
 -- Sends name a mail with items ({ { item, n, kind... } }) from your bags: exact counts, as many as fit (the game's
 -- 12 attachments; the rest wait for the next). Calls done(ok, why, capped) once the game says it went, or didn't.
-function T.send(name, items, done, tries)
+-- note: { why, pick } from the picker (T.note's), for the RP line it showed.
+function T.send(name, items, done, tries, note)
   done = done or function() end
   local function fail(why) done(false, why) return false end
   if not T.mailOpen() then return fail("open a mailbox first.") end
@@ -868,7 +901,7 @@ function T.send(name, items, done, tries)
     T.sending = { waiting = true }
     after(0.5, function()
       T.sending = nil
-      T.send(name, items, done, num(tries, 0) + 1)
+      T.send(name, items, done, num(tries, 0) + 1, note)
     end)
     return true
   end
@@ -897,7 +930,7 @@ function T.send(name, items, done, tries)
     if got > 0 then put[#put + 1] = { item = e.item, n = got, kind = e.kind, prof = e.prof, goal = e.goal, ask = e.ask } end
   end
   if #put == 0 then return fail("none of it is in your bags now.") end
-  local p = { name = name, put = put, done = done, capped = capped }
+  local p = { name = name, put = put, done = done, capped = capped, why = note and note.why, pick = note and note.pick }
   T.sending = p
   -- the game takes a moment to put the items in
   after(0.3, function()
@@ -952,15 +985,14 @@ function T.sendNow(p)
   try(SetSendMailCOD, 0)
   local price, money = tonumber(try(GetSendMailPrice)), tonumber(try(GetMoney))
   if price and money and money < price then return "not enough money for the postage." end
-  local lines = {}
-  for _, e in ipairs(put) do lines[#lines + 1] = e.n .. " " .. T.name(e.item) .. ": " .. T.whyText(e) end
-  lines[#lines + 1] = "From " .. readName() .. ", by Fantasy Force's Tithe."
-  local subject = "Tithe: " .. T.name(put[1].item) .. (#put > 1 and (" and " .. (#put - 1) .. " more") or "")
+  local note = T.note(p.name, put, p.why, p.pick)
+  -- Send Mail's own boxes show what goes, through their own SetText
   try(SendMailNameEditBox.SetText, SendMailNameEditBox, p.name)
-  if type(SendMailSubjectEditBox) == "table" then try(SendMailSubjectEditBox.SetText, SendMailSubjectEditBox, subject) end
+  if type(SendMailSubjectEditBox) == "table" then try(SendMailSubjectEditBox.SetText, SendMailSubjectEditBox, note.subject) end
+  if type(SendMailBodyEditBox) == "table" then try(SendMailBodyEditBox.SetText, SendMailBodyEditBox, note.body) end
   for _, e in ipairs(put) do T.noteSent(p.name, e.item, e.n, e.ask) end
   p.noted = true
-  local ok = pcall(SendMail, p.name, subject, table.concat(lines, "\n"))
+  local ok = pcall(SendMail, p.name, note.subject, note.body)
   if not ok then
     T.unnoteSent(p)
     return "the game wouldn't send it."
