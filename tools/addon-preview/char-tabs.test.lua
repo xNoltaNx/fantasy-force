@@ -84,15 +84,30 @@ local CURRENCIES = {
   { name = "Professions & Tradeskills", header = true },
   { name = "Merchant's Favor", quantity = 25, icon = "Interface\\Icons\\INV_Scroll_03", id = 3110 },
 }
+-- The skills as the Director's client gives them (their shot, 18 Dec): the Class Skills header (its id the game's
+-- class skill category, 7) and the mage's schools in it at 1 / 1; each profession and secondary skill twice, the
+-- skill and its child line (named the same, its parent's id as parentSkillLineID); Comprehension and Riding once.
 local SKILLS = {
-  { name = "Class Skills", header = true },
-  { name = "Arcane", rank = 300, max = 300 }, { name = "Fire", rank = 300, max = 300 }, { name = "Frost", rank = 300, max = 300 },
-  { name = "Professions", header = true },
-  { name = "Enchanting", rank = 285, max = 300 }, { name = "Tailoring", rank = 300, max = 300 },
-  { name = "Secondary Skills", header = true },
-  { name = "Cooking", rank = 150, max = 225 }, { name = "First Aid", rank = 300, max = 300 }, { name = "Fishing", rank = 42, max = 75 },
-  { name = "Weapon Skills", header = true },
-  { name = "Staves", rank = 300, max = 300 }, { name = "Swords", rank = 255, max = 300 }, { name = "Wands", rank = 300, max = 300 },
+  { name = "Class Skills", header = true, id = 7 },
+  { name = "Arcane", rank = 1, max = 1, id = 237, category = 7 }, { name = "Fire", rank = 1, max = 1, id = 8, category = 7 },
+  { name = "Frost", rank = 1, max = 1, id = 6, category = 7 },
+  { name = "Professions", header = true, id = 11 },
+  { name = "Enchanting", rank = 285, max = 300, id = 333, category = 11 },
+  { name = "Enchanting", rank = 285, max = 300, id = 2494, category = 11, parent = 333 },
+  { name = "Tailoring", rank = 300, max = 300, id = 197, category = 11 },
+  { name = "Tailoring", rank = 300, max = 300, id = 2540, category = 11, parent = 197 },
+  { name = "Secondary Skills", header = true, id = 9 },
+  { name = "Comprehension", rank = 281, max = 300, id = 2830, category = 9 },
+  { name = "Cooking", rank = 150, max = 225, id = 185, category = 9 },
+  { name = "Cooking", rank = 150, max = 225, id = 2548, category = 9, parent = 185 },
+  { name = "First Aid", rank = 300, max = 300, id = 129, category = 9 },
+  { name = "First Aid", rank = 300, max = 300, id = 2551, category = 9, parent = 129 },
+  { name = "Fishing", rank = 42, max = 75, id = 356, category = 9 },
+  { name = "Fishing", rank = 42, max = 75, id = 2591, category = 9, parent = 356 },
+  { name = "Riding", rank = 75, max = 75, id = 762, category = 9 },
+  { name = "Weapon Skills", header = true, id = 6 },
+  { name = "Staves", rank = 300, max = 300, id = 136, category = 6 }, { name = "Swords", rank = 255, max = 300, id = 43, category = 6 },
+  { name = "Wands", rank = 300, max = 300, id = 228, category = 6 },
 }
 local STATISTICS = {
   { id = 130, name = "Character", parent = -1, stats = { { id = 1, name = "Total gold acquired", value = "412" },
@@ -1097,6 +1112,29 @@ do
   FakeGame.click(A, pageRow(p, "Fishing"))
   check(plain(p.detail.title:GetText()) == "Fishing" and plain(p.detail.sub:GetText()):find("42 / 75", 1, true), "its details")
   clearOfLines(A, p, "Skills")
+  -- Each skill once, as the game's own Skills window lists them (the Director's shot, 18 Dec: Enchanting, Tailoring,
+  -- Cooking, First Aid and Fishing each on two rows, and "24 skills"). The game gives a profession twice, itself
+  -- and its child line; Forever's SkillsFrame lists a line only when its parentSkillLineID is 0, and never the class
+  -- skills (its HIDDEN_SKILL_LINE_CATEGORIES: category 7, the header and the schools in it, each 1 / 1).
+  local seen, dupes = {}, {}
+  for _, r in ipairs(pageRows(p)) do
+    local n = rowName(r)
+    if seen[n] then dupes[#dupes + 1] = n end
+    seen[n] = true
+  end
+  check(#dupes == 0, "each skill once: listed twice: " .. table.concat(dupes, ", "))
+  for _, n in ipairs({ "Class Skills", "Arcane", "Fire", "Frost" }) do
+    check(not pageRow(p, n), n .. ": the class skills not listed, as the game's own window")
+  end
+  check(pageRow(p, "Comprehension") and pageRow(p, "Riding") and pageRow(p, "Professions"), "the rest all there")
+  check(plain(p.sub:GetText()) == "10 skills", "the count, each once: " .. plain(p.sub:GetText()))
+  -- a header still folds by the game's own index, the hidden lines before it counted
+  FakeGame.click(A, pageRow(p, "Professions"))
+  run(1)
+  check(not pageRow(p, "Enchanting") and pageRow(p, "Cooking"), "Professions folds, the game's CollapseSkillHeader")
+  FakeGame.click(A, pageRow(p, "Professions"))
+  run(1)
+  check(pageRow(p, "Enchanting"), "and opens")
   A.slash("char")
 end
 
@@ -1200,7 +1238,7 @@ do
     check(#list > 0, key .. ": its bars")
     for _, b in ipairs(list) do check(isStatusBar(b), key .. ": every bar the one bar part") bars = bars + 1 end
   end
-  check(bars == 18 + 11 + 1, "the bars on the three pages (18 factions, 11 skills, the season's rank): " .. bars)
+  check(bars == 18 + 10 + 1, "the bars on the three pages (18 factions, 10 skills, the season's rank): " .. bars)
   -- no bar on another part: the pet's experience and the best stats' targets are on C.statusBar too (the old C.bar
   -- is gone)
   for _, s in ipairs(SOURCES) do
@@ -1574,6 +1612,127 @@ do
   check(takers() == "", "the card closed: nothing takes the keyboard: " .. takers())
   K.slash("char")
   check(takers() == "", "the page closed: nothing takes the keyboard: " .. takers())
+end
+
+-- ------------------------------------------------------- the page's text, drawn smooth --
+-- The Director, 18 Dec: "look at font throughout our character panel, some fonts like on the rep page don't look
+-- pixel perfect, they look a little crispy or weird." Their shots (18 Dec; 1.212 pixels a unit): letters unevenly
+-- spaced ("In active", "faction s", "sk ill", the bars' numbers), the small text most. Our fonts carry no hints of
+-- their own; the game draws them at a whole-pixel height (12 units: 15 pixels), hinted up and down only, each letter
+-- stepped on a whole pixel, so the gaps between letters swing 1 to 3 pixels. Its own Friz Quadrata carries hints
+-- that hold its stems on the pixels. Now every text of ours asks for the game's vector text (Slug, the SLUG flag):
+-- each letter where the font puts it, as on the guild's site. /ff charfont a|b|c compares the looks in place: a as
+-- before, b smooth (the default), c smooth with the small text in the game's own font. A client without Slug keeps
+-- our fonts as they were, never the game's in their place.
+local function textsIn(c, root)
+  local out = {}
+  for _, f in pairs(c.frames) do
+    if f._kind == "FontString" and f:IsVisible() and tostring(f._text or "") ~= "" then
+      local p = f._parent
+      while p and p ~= root do p = p._parent end
+      if p then out[#out + 1] = f end
+    end
+  end
+  return out
+end
+local function lastSaid(c) return plain(c.chat[#c.chat] or "") end
+do
+  A.slash("char")
+  local env = A.env
+  local GAME = env.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+  local MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
+  local function objOf(fs) return env[fs._font] end
+  local function ours(fo) return type(fo) == "table" and tostring(fo._font):find("^FantasyForceChar") ~= nil end
+  local function kindOf(fo)
+    local n = tostring(fo._font):gsub("^FantasyForceChar", "")
+    return n:match("^(%a-)%d") or n
+  end
+  -- every text of ours on every tab, each checked by want(fo, kind) -> true or a reason
+  local function sweep(what, want)
+    local n, bad = 0, {}
+    for _, key in ipairs({ "character", "reputation", "skills", "pvp", "currency", "statistics" }) do
+      press(C.tabButton(key))
+      run(1)
+      for _, fs in ipairs(textsIn(A, C.frame)) do
+        local fo = objOf(fs)
+        if ours(fo) then
+          n = n + 1
+          local ok = want(fo, kindOf(fo))
+          if ok ~= true and #bad < 6 then
+            bad[#bad + 1] = key .. " '" .. plain(fs._text):sub(1, 24) .. "' " .. tostring(fo._font) .. ": " .. tostring(ok)
+          end
+        end
+      end
+    end
+    check(n > 150, what .. ": the page's texts found: " .. n)
+    check(#bad == 0, what .. ": " .. table.concat(bad, "; "))
+  end
+  local function flags(fo) return tostring(fo._fontFile or ""):sub(1, #MEDIA) == MEDIA and "SLUG" or "" end
+
+  -- b, the default: every text of ours from our own fonts asks for Slug; the game's own font (an item font picked)
+  -- keeps its hinted pixels
+  check(C.charFontLook().key == "b", "smooth by default")
+  press(C.tabButton("reputation"))
+  run(1)
+  local repName = C.tabPages.reputation.rows[2].name
+  local frame = C.frame
+  sweep("smooth", function(fo)
+    if fo._fontFlags ~= flags(fo) then return "flags '" .. tostring(fo._fontFlags) .. "'" end
+    return true
+  end)
+  check(objOf(repName)._fontFlags == "SLUG", "the reputation page's names, smooth")
+
+  -- a: as before, in place: the same texts, no flags
+  A.slash("charfont a")
+  check(lastSaid(A):find("as before", 1, true), "/ff charfont a says what it did: " .. lastSaid(A))
+  check(C.frame == frame and C.tabPages.reputation.rows[2].name == repName, "switched in place: nothing made again")
+  check(A.db().charPanel.charFont == "a", "kept for the account")
+  sweep("as before", function(fo)
+    if fo._fontFlags ~= "" then return "flags '" .. tostring(fo._fontFlags) .. "'" end
+    return true
+  end)
+
+  -- c: the small text (the page's body font) in the game's own, its pixels hinted; the rest smooth
+  A.slash("charfont c")
+  sweep("the game's small text", function(fo, kind)
+    if kind == "Body" then
+      return (fo._fontFile == GAME and fo._fontFlags == "") or ("body in " .. tostring(fo._fontFile))
+    end
+    return fo._fontFlags == flags(fo) or ("flags '" .. tostring(fo._fontFlags) .. "'")
+  end)
+
+  -- an item font of the game's own (the header's switch) keeps its pixels in every look
+  A.slash("charfont b")
+  check(A.db().charPanel.charFont == nil, "the default keeps nothing")
+  C.setItemFont("game")
+  sweep("the game's item font", function(fo, kind)
+    if kind == "ItemGame" then return fo._fontFlags == "" or "the game's own font with flags" end
+    return fo._fontFlags == flags(fo) or ("flags '" .. tostring(fo._fontFlags) .. "'")
+  end)
+  C.setItemFont(C.ITEM_FONT_DEFAULT)
+
+  -- /ff charfont alone says which look is on and the others
+  A.slash("charfont")
+  check(lastSaid(A):find("smooth", 1, true) and lastSaid(A):find("/ff charfont", 1, true), "it says the look on: " .. lastSaid(A))
+  A.slash("charfont z")
+  check(C.charFontLook().key == "b", "a look it doesn't know changes nothing")
+  A.slash("char")
+end
+
+-- a client without the vector text: our fonts as they were, never the game's in their place
+do
+  local N = mk("Zalza Quillback", "MAGE", { noSlug = true })
+  N.slash("char")
+  local NC = N.ns.char
+  check(NC.charFontLook().key == "b", "(the smooth look on)")
+  press(NC.tabButton("reputation"))
+  run(1)
+  local fo = N.env[NC.tabPages.reputation.rows[2].name._font]
+  check(fo and fo._fontFile == NC.itemFont().file and fo._fontFlags == "", "no Slug: our font, as before: "
+    .. tostring(fo and fo._fontFile) .. " '" .. tostring(fo and fo._fontFlags) .. "'")
+  N.slash("charfont")
+  check(lastSaid(N):find("no vector text", 1, true), "and it says so: " .. lastSaid(N))
+  N.slash("char")
 end
 
 -- an empty page says so, in the page's look

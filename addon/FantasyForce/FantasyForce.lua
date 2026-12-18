@@ -10083,6 +10083,10 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       if line then print_(line) end
     elseif (msg:match("^track$") or msg:match("^track ") or msg:match("^untrack")) and ns.matTrack then
       print_(ns.matTrack.command(typed)) -- names and links as typed (MatTrack.lua)
+    elseif (msg == "charfont" or msg:sub(1, 9) == "charfont ") and ns.char and ns.char.fontCommand then
+      -- how the character page's text is drawn: a as before, b smooth, c smooth with the game's small text
+      local line = ns.char.fontCommand(msg:sub(10))
+      if line then print_(line) end
     elseif msg == "" then
       if not panel.toggle(nil) then ui.printSummary() end
     elseif TAB_COMMANDS[msg] then

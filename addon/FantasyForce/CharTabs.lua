@@ -621,12 +621,21 @@ end
 
 -- ------------------------------------------------------------------- skills --
 C.SKILL_BAR = { 0.25, 0.25, 0.75 } -- the game's own skill-bar colour (its ReputationBarTemplate's BarColor)
+-- The lines Forever's own Skills window lists (its SkillsFrame): only top lines (the game gives a profession twice,
+-- itself and its child line, parentSkillLineID its own), and never a hidden category's (its
+-- HIDDEN_SKILL_LINE_CATEGORIES: 7, the class skills, each 1 / 1; a header's id is its category's).
+C.HIDDEN_SKILL_CATEGORIES = { [7] = true }
+function C.skillShown(s)
+  if num(s.parentSkillLineID, 0) ~= 0 then return false end
+  if s.isHeader then return not C.HIDDEN_SKILL_CATEGORIES[s.skillID] end
+  return not C.HIDDEN_SKILL_CATEGORIES[s.skillLineCategoryID]
+end
 function C.skillLines()
   local S, out = C_SkillInfo, {}
   if not api(S, "GetNumSkillLines") then return out end
   for i = 1, num(try(S.GetNumSkillLines), 0) do
     local s = try(S.GetSkillLineInfo, i)
-    if type(s) == "table" and str(s.name) ~= "" then
+    if type(s) == "table" and str(s.name) ~= "" and C.skillShown(s) then
       local line = { key = s.skillID or s.name, name = s.name, index = i, data = s }
       if s.isHeader then
         line.header, line.collapsed = true, s.isCollapsed and true or false

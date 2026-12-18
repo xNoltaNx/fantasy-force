@@ -1695,10 +1695,15 @@ function FakeGame.newClient(o)
   env.MoveViewRightStop = function() cam.spin = false end
   env.DoEmote = function(token) client.emotes[#client.emotes + 1] = token end
   env.GetUnitSpeed = function() return client.speed or 0 end
-  -- the game's fonts made by an addon (CreateFont) and set on a line of text (SetFont)
+  -- the game's fonts made by an addon (CreateFont) and set on a line of text (SetFont). opts.noSlug: a client without
+  -- the vector text (Slug): a font asked for with the SLUG flag isn't set (SetFont returns false).
   env.CreateFont = function(fname)
     local fo = { _font = fname }
-    function fo.SetFont(self, path, size, flags) self._fontFile, self._fontSize, self._fontFlags = path, size, flags return true end
+    function fo.SetFont(self, path, size, flags)
+      if o.noSlug and tostring(flags or ""):upper():find("SLUG", 1, true) then return false end
+      self._fontFile, self._fontSize, self._fontFlags = path, size, flags
+      return true
+    end
     function fo.GetFont(self) return self._fontFile, self._fontSize, self._fontFlags end
     function fo.SetTextColor(self, r, g, b) self._color = { r, g, b, 1 } end
     function fo.SetShadowColor(self, r, g, b, a) self._shadow = { r, g, b, a or 1 } end
@@ -2821,7 +2826,9 @@ function FakeGame.newClient(o)
     }
   end
 
-  -- Skills: opts.skills = { { name, header, collapsed, rank, max, modifier, description } }, as C_SkillInfo gives them.
+  -- Skills: opts.skills = { { name, header, collapsed, rank, max, modifier, description, id, parent, category } }, as
+  -- C_SkillInfo gives them: parent a child line's parent skill line (parentSkillLineID; 0 or nil for a top line),
+  -- category its skill line category (skillLineCategoryID; a header's id is its category's).
   if o.skills then
     local function shownSkills()
       local out, hide = {}, false
@@ -2838,7 +2845,8 @@ function FakeGame.newClient(o)
         if not s then return nil end
         return { skillID = s.id or i, name = s.name, isHeader = s.header and true or false, isCollapsed = s.collapsed and true or false,
           rank = s.rank or 0, tempPoints = 0, modifier = s.modifier or 0, maxRank = s.max or 0, isAbandonable = false,
-          stepCost = 0, rankCost = 0, minLevel = 0, costType = 0, parentSkillLineID = 0, skillLineCategoryID = 0,
+          stepCost = 0, rankCost = 0, minLevel = 0, costType = 0, parentSkillLineID = s.parent or 0,
+          skillLineCategoryID = s.category or 0,
           description = s.description or "" }
       end,
       ExpandSkillHeader = function(i) local s = shownSkills()[i] if s then s.collapsed = false end client.fire("SKILL_LINES_CHANGED") end,
