@@ -252,3 +252,194 @@ function BS.less(a, b)
   if ka.id ~= kb.id then return ka.id < kb.id end
   return ka.count > kb.count
 end
+
+-- ----------------------------------------------------------------- planner --
+-- An area (the bags, or the bank) is sorted on its own: { { bag, size, family } } in the game's order, family the
+-- bag family a special bag holds (GetContainerNumFreeSlots' second answer: 32 herbs, 64 enchanting ...; 0 plain).
+-- Its stacks are first put together (the last partial stack of an item onto the first), then each slot gets the stack
+-- the order puts there: special bags filled first with what fits them, then the plain bags in order. A move is a
+-- pickup and a drop, as the game does it: onto an empty slot it moves, onto another item the two swap, onto the same
+-- item it stacks (and what doesn't fit stays where it was).
+
+-- How many of an item make a stack, and the bags it fits.
+function BS.maxStack(id)
+  local n = tonumber(try(C_Item and C_Item.GetItemMaxStackSizeByID, id))
+  if not n then
+    local _, _, _, _, _, _, _, stack = try((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+    n = tonumber(stack)
+  end
+  return n and n > 0 and n or 1
+end
+local function band(a, b)
+  if bit and bit.band then return bit.band(a, b) end
+  local r, p = 0, 1
+  while a > 0 and b > 0 do
+    if a % 2 == 1 and b % 2 == 1 then r = r + p end
+    a, b, p = math.floor(a / 2), math.floor(b / 2), p * 2
+  end
+  return r
+end
+function BS.fits(id, family)
+  family = num(family, 0)
+  if family == 0 then return true end
+  -- a bag's own family says what it holds, not what it fits: bags only go in plain bags
+  local _, _, _, _, _, classID = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, id)
+  if tonumber(classID) == CLASS.CONTAINER or tonumber(classID) == CLASS.QUIVER then return false end
+  local f = num(try(C_Item and C_Item.GetItemFamily, id) or try(GetItemFamily, id), 0)
+  return band(f, family) ~= 0
+end
+
+local function same(a, b)
+  if not a or not b then return not a and not b end
+  return a.id == b.id and a.count == b.count
+end
+
+-- The positions of an area, special bags' first: { bag, slot, family, n (its place in the game's order) }.
+local function positions(area)
+  local list, n = {}, 0
+  for _, c in ipairs(area) do
+    for slot = 1, num(c.size, 0) do
+      n = n + 1
+      list[#list + 1] = { bag = c.bag, slot = slot, family = num(c.family, 0), n = n }
+    end
+  end
+  local special, plainOnes = {}, {}
+  for _, p in ipairs(list) do
+    if p.family ~= 0 then special[#special + 1] = p else plainOnes[#plainOnes + 1] = p end
+  end
+  return list, special, plainOnes
+end
+
+-- A drop as the game does it: from's stack onto to (moved, swapped or stacked).
+local function drop(cur, from, to)
+  local a, b = cur[from], cur[to]
+  if b and a and b.id == a.id then
+    local room = BS.maxStack(a.id) - b.count
+    if room > 0 then
+      local n = math.min(room, a.count)
+      cur[to] = { id = b.id, count = b.count + n, quality = b.quality, name = b.name }
+      cur[from] = a.count - n > 0 and { id = a.id, count = a.count - n, quality = a.quality, name = a.name } or nil
+      return
+    end
+  end
+  cur[from], cur[to] = b, a
+end
+
+-- The moves that sort an area's contents ({ [bag] = { [slot] = { id, count } or false } }), at most limit of them,
+-- and the contents once they're made: moves = { { from = { bag, slot }, to = { bag, slot } } }.
+function BS.plan(area, contents, limit)
+  limit = limit or math.huge
+  local all, special, plainOnes = positions(area)
+  local cur, at = {}, {}
+  for _, p in ipairs(all) do
+    local st = contents[p.bag] and contents[p.bag][p.slot]
+    if type(st) == "table" and tonumber(st.id) then
+      cur[p] = { id = tonumber(st.id), count = num(st.count, 1), quality = st.quality, name = st.name }
+    end
+  end
+  local moves = {}
+  local function move(from, to)
+    drop(cur, from, to)
+    moves[#moves + 1] = { from = { bag = from.bag, slot = from.slot }, to = { bag = to.bag, slot = to.slot } }
+    return #moves < limit
+  end
+  local function result()
+    local out = {}
+    for _, p in ipairs(all) do
+      out[p.bag] = out[p.bag] or {}
+      out[p.bag][p.slot] = cur[p] or false
+    end
+    return moves, out
+  end
+
+  -- 1. partial stacks of one item put together: the last onto the first, until at most one isn't full
+  local order, partials = {}, {}
+  for _, p in ipairs(all) do
+    local st = cur[p]
+    if st and st.count < BS.maxStack(st.id) then
+      if not partials[st.id] then
+        partials[st.id] = {}
+        order[#order + 1] = st.id
+      end
+      table.insert(partials[st.id], p)
+    end
+  end
+  for _, id in ipairs(order) do
+    local list = partials[id]
+    local i, j, max = 1, #list, BS.maxStack(id)
+    while i < j do
+      local dst, src = list[i], list[j]
+      if not move(src, dst) then return result() end
+      if not cur[src] then j = j - 1 end
+      if cur[dst] and cur[dst].count >= max then i = i + 1 end
+    end
+  end
+
+  -- 2. where each stack goes: special bags take what fits them first (in the order), then the plain bags the rest
+  local stacks = {}
+  for _, p in ipairs(all) do if cur[p] then stacks[#stacks + 1] = cur[p] end end
+  table.sort(stacks, BS.less)
+  local want, placed = {}, {}
+  for _, p in ipairs(special) do
+    for i, st in ipairs(stacks) do
+      if not placed[i] and BS.fits(st.id, p.family) then
+        want[p], placed[i] = st, true
+        break
+      end
+    end
+  end
+  local k = 1
+  for _, p in ipairs(plainOnes) do
+    while placed[k] do k = k + 1 end
+    if stacks[k] then
+      want[p], placed[k] = stacks[k], true
+      k = k + 1
+    end
+  end
+
+  -- 3. each slot in turn (special bags' first) gets its stack from wherever one like it is: a swap when it's full,
+  -- closing a pair at once when it can; what's there goes to an empty slot first when it doesn't fit there
+  local fixed = {}
+  for _, p in ipairs(all) do fixed[p] = same(cur[p], want[p]) end
+  local function settle(p) fixed[p] = same(cur[p], want[p]) end
+  local queue = {}
+  for _, p in ipairs(special) do queue[#queue + 1] = p end
+  for _, p in ipairs(plainOnes) do queue[#queue + 1] = p end
+  for _, p in ipairs(queue) do
+    if not fixed[p] and want[p] then
+      local q, pair
+      for _, c in ipairs(all) do
+        if c ~= p and not fixed[c] and same(cur[c], want[p]) then
+          if not q then q = c end
+          if cur[p] and same(want[c], cur[p]) then pair = c break end
+        end
+      end
+      q = pair or q
+      if q then
+        local there = cur[p]
+        if there and not BS.fits(there.id, q.family) then
+          -- what's here can't go where the wanted stack is: to an empty slot it fits first
+          local free
+          for _, e in ipairs(all) do
+            if not cur[e] and e ~= p and BS.fits(there.id, e.family) and not want[e] then free = e break end
+          end
+          if not free then
+            for _, e in ipairs(all) do
+              if not cur[e] and e ~= p and BS.fits(there.id, e.family) then free = e break end
+            end
+          end
+          if free then
+            if not move(p, free) then return result() end
+            settle(free)
+          end
+        end
+        if not cur[p] or BS.fits(cur[p].id, q.family) then
+          if not move(q, p) then return result() end
+          settle(p)
+          settle(q)
+        end
+      end
+    end
+  end
+  return result()
+end

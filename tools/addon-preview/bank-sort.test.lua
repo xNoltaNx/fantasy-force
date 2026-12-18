@@ -221,3 +221,82 @@ check(headers(bv) ~= "", "and back on")
 G.slash("bank")
 
 print("bank-sort: the Bank tab ok")
+
+-- ---------------------------------------------------------------- the planner --
+-- ns.bankSort.plan(area, contents): the moves that put an area's stacks in the order (each a pickup and a drop, as the
+-- game does it: onto an empty slot it moves, onto another item they swap, onto the same item it stacks), and how it
+-- ends. area = { { bag, size, family } } (family: what a special bag holds, 0 for a plain one); contents =
+-- { [bag] = { [slot] = { id, count } or false } }.
+local function s(id, count) return { id = id, count = count or 1 } end
+local function plain(bag, size) return { bag = bag, size = size, family = 0 } end
+local function lay(final, area)
+  local out = {}
+  for _, c in ipairs(area) do
+    local row = {}
+    for slot = 1, c.size do
+      local st = final[c.bag] and final[c.bag][slot]
+      row[#row + 1] = st and (ITEMS[st.id].name .. " " .. st.count) or "-"
+    end
+    out[#out + 1] = c.bag .. ": " .. table.concat(row, ", ")
+  end
+  return table.concat(out, " | ")
+end
+local A1 = { plain(0, 4) }
+-- in order already: nothing to do
+local moves, final = BS.plan(A1, { [0] = { s(13463, 20), s(14047, 20), s(13446, 5), false } })
+check(#moves == 0 and lay(final, A1) == "0: Dreamfoil 20, Runecloth 20, Major Healing Potion 5, -",
+  "in order already: no moves: " .. #moves)
+-- two the wrong way round: one swap
+moves, final = BS.plan(A1, { [0] = { s(14047, 20), s(13463, 20), s(13446, 5), false } })
+check(#moves == 1 and lay(final, A1) == "0: Dreamfoil 20, Runecloth 20, Major Healing Potion 5, -",
+  "two the wrong way round: one move: " .. #moves .. " " .. lay(final, A1))
+-- three round in a ring: two moves
+moves, final = BS.plan(A1, { [0] = { s(13446, 5), s(13463, 20), s(14047, 20), false } })
+check(#moves == 2 and lay(final, A1) == "0: Dreamfoil 20, Runecloth 20, Major Healing Potion 5, -",
+  "three in a ring: two moves: " .. #moves .. " " .. lay(final, A1))
+-- gaps close up, each stack moved once at most
+moves, final = BS.plan(A1, { [0] = { false, s(13463, 20), false, s(14047, 20) } })
+check(#moves == 2 and lay(final, A1) == "0: Dreamfoil 20, Runecloth 20, -, -", "gaps close: " .. #moves .. " " .. lay(final, A1))
+-- like stacks aren't shuffled among themselves
+moves = BS.plan(A1, { [0] = { s(14047, 20), s(14047, 20), s(14047, 20), s(14047, 20) } })
+check(#moves == 0, "four full stacks of one item: no moves: " .. #moves)
+-- partial stacks of one item are put together first (Runecloth stacks to 20): 7 and 5 make 12, then the 20 goes first
+local A2 = { plain(0, 4) }
+moves, final = BS.plan(A2, { [0] = { s(14047, 7), s(14047, 20), s(14047, 5), s(13463, 3) } })
+check(moves[1] and moves[1].from.bag == 0 and moves[1].from.slot == 3 and moves[1].to.slot == 1,
+  "the first move stacks the last partial stack onto the first: " .. FakeGame.serialize(moves[1]))
+check(#moves == 3 and lay(final, A2) == "0: Dreamfoil 3, Runecloth 20, Runecloth 12, -",
+  "then the order: " .. #moves .. " " .. lay(final, A2))
+-- three partial stacks that make more than one: 15 + 15 + 15 is 20, 20, 5
+moves, final = BS.plan(A2, { [0] = { s(14047, 15), s(14047, 15), s(14047, 15), false } })
+check(#moves == 2 and lay(final, A2) == "0: Runecloth 20, Runecloth 20, Runecloth 5, -",
+  "15, 15, 15 make 20, 20, 5: " .. #moves .. " " .. lay(final, A2))
+-- special bags take what fits them first: herbs into the herb bag (family 32), shards and dust into the enchanting
+-- bag (64); the rest in order in the plain bags
+local A3 = { plain(0, 4), { bag = 1, size = 2, family = 32 }, { bag = 2, size = 2, family = 64 } }
+moves, final = BS.plan(A3, { [0] = { s(14047, 20), s(2447, 14), s(14344, 3), s(13463, 20) }, [1] = { false, false },
+  [2] = { false, false } })
+check(lay(final, A3) == "0: Runecloth 20, -, -, - | 1: Dreamfoil 20, Peacebloom 14 | 2: Large Brilliant Shard 3, -",
+  "special bags first: " .. lay(final, A3))
+check(#moves == 3, "three moves: " .. #moves)
+-- more herbs than the herb bag holds: the rest go first in the plain bags, in order; nothing that doesn't fit is ever
+-- swapped into a herb bag
+local A4 = { plain(0, 3), { bag = 1, size = 1, family = 32 } }
+moves, final = BS.plan(A4, { [0] = { s(14047, 20), s(13463, 20), false }, [1] = { s(2447, 14) } })
+check(lay(final, A4) == "0: Peacebloom 14, Runecloth 20, - | 1: Dreamfoil 20", "herbs over: " .. lay(final, A4))
+check(#moves == 2, "two moves: " .. #moves .. " " .. FakeGame.serialize(moves))
+local seen = {}
+local cur = { [0] = { s(14047, 20), s(13463, 20), false }, [1] = { s(2447, 14) } }
+for _, m in ipairs(moves) do
+  local moving = cur[m.from.bag][m.from.slot]
+  local there = cur[m.to.bag][m.to.slot]
+  check(not (m.to.bag == 1 and moving.id == 14047) and not (m.from.bag == 1 and there and there.id == 14047),
+    "Runecloth never goes into the herb bag: " .. FakeGame.serialize(m))
+  cur[m.from.bag][m.from.slot], cur[m.to.bag][m.to.slot] = there or false, moving
+  seen[#seen + 1] = m
+end
+-- a bag in a bag goes in a plain bag, even a herb bag's (its family says what it holds, not what it fits)
+moves, final = BS.plan(A4, { [0] = { s(22251, 1), false, false }, [1] = { false } })
+check(lay(final, A4) == "0: Cenarion Herb Bag 1, -, - | 1: -", "a herb bag never goes in a herb bag: " .. lay(final, A4))
+
+print("bank-sort: the planner ok")
