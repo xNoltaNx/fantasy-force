@@ -533,7 +533,7 @@ function FakeGame.newClient(o)
 
   -- tooltips (GameTooltip)
   function Frame.SetOwner(f, owner, anchor)
-    f._lines, f._colors, f._text, f._owner, f._anchor = {}, {}, "", owner, anchor
+    f._lines, f._colors, f._text, f._owner, f._anchor, f._doubles = {}, {}, "", owner, anchor, {}
     f._bagItem, f._compared = nil, nil
   end
   function Frame.IsOwned(f, owner) return f._shown and f._owner == owner or false end
@@ -542,7 +542,13 @@ function FakeGame.newClient(o)
     f._colors = f._colors or {}
     f._colors[#f._lines] = { r or 1, g or 0.82, b or 0, wrap and true or false }
   end
-  function Frame.AddDoubleLine(f, left, right, r, g, b) f:AddLine(tostring(left) .. "  " .. tostring(right), r, g, b) end
+  -- a line with text at both sides: kept as one line, its two sides and their colours in _doubles
+  function Frame.AddDoubleLine(f, left, right, r, g, b, r2, g2, b2)
+    f:AddLine(tostring(left) .. "  " .. tostring(right), r, g, b)
+    f._doubles = f._doubles or {}
+    f._doubles[#f._lines] = { left = tostring(left), right = tostring(right), color = { r or 1, g or 0.82, b or 0 },
+      rightColor = { r2 or 1, g2 or 0.82, b2 or 0 } }
+  end
   function Frame.NumLines(f) return #f._lines + ((f._text or "") ~= "" and 1 or 0) end
   function Frame.ClearLines(f) f._lines, f._colors, f._text = {}, {}, "" end
   function Frame.SetItemByID(f, id)
@@ -1089,6 +1095,33 @@ function FakeGame.newClient(o)
     local e = unit == "player" and worn(slot)
     return e and (item(e[1]).quality or 1) or nil
   end
+  -- Durability (opts.durability = { [slot] = { current, max } }, read each call; a test changes it, then fires
+  -- UPDATE_INVENTORY_DURABILITY): the worn item's, nothing for a slot without one. Each read is counted
+  -- (client.duraReads). The game's alert for each slot its armour figure shows (DurabilityFrame's order: Head,
+  -- Shoulders, Chest, Waist, Legs, Feet, Wrists, Hands, Weapon, Shield, Ranged): 1 with 5 to 1 points left, 2 broken.
+  -- A merchant's repair: opts.repairCost (copper), opts.merchantRepairs (false: one who doesn't repair).
+  client.duraReads = 0
+  local function durability(slot)
+    local e = worn(slot)
+    local d = e and client.opts.durability and client.opts.durability[tonumber(slot) or 0]
+    if not d then return nil end
+    return d[1], d[2]
+  end
+  env.GetInventoryItemDurability = function(slot)
+    client.duraReads = client.duraReads + 1
+    return durability(slot)
+  end
+  local ALERT_SLOTS = { 1, 3, 5, 6, 7, 8, 9, 10, 16, 17, 18 }
+  env.GetInventoryAlertStatus = function(index)
+    local cur = durability(ALERT_SLOTS[tonumber(index) or 0] or 0)
+    if not cur then return 0 end
+    return cur <= 0 and 2 or cur <= 5 and 1 or 0
+  end
+  env.GetRepairAllCost = function()
+    local c = client.opts.repairCost or 0
+    return c, c > 0
+  end
+  env.CanMerchantRepair = function() return client.opts.merchantRepairs ~= false end
   -- opts.stats: str agi sta int spi armor ap rap crit spellCrit rangedCrit hit spellHit sp heal mp5 defense dodge parry
   -- block health mana haste expertise; each read by the game's own call for it
   local function stat(k, d) local s = client.opts.stats or {} return s[k] or d or 0 end

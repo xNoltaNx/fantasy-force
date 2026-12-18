@@ -3,8 +3,10 @@
 -- item level and enchant), swapped by dragging items on and off or picked from each slot's swap list (what in the bags
 -- goes there, the game's own calls); a chevron on each slot
 -- Enchanting can enchant (amber when it has none; its tip, at the mouse: the best enchants on Forever today for your
--- class and role, who in the guild can make each, and Request, which opens the Crafting tab's request wizard), your
--- stats with your class's best at the top, and the hero page (your 3D model against your race's painting, in your
+-- class and role, who in the guild can make each, and Request, which opens the Crafting tab's request wizard; it lets
+-- go at once when the mouse pulls away fast or far), your gear's durability (the lowest's percent on the hero's card,
+-- every item's on its hover, a worn or broken item's slot in the game's warning colours), your stats with your class's
+-- best at the top, and the hero page (your 3D model against your race's painting, in your
 -- spec's light and your RP voice's mood, in the animation you pick from a radial) with Hero View. Its data (enchants
 -- by slot and role, stats by class, the looks) is
 -- CharData.lua's, each line's source in docs/research/char-panel-data.md. Loaded after FantasyForce.lua, which hands
@@ -1114,11 +1116,12 @@ end
 -- stats at the bottom and have the 3d view in the middle of the title and the level"): the name in the gold heading
 -- font on the game's gold-edged dialog plate, the class's crest in a gold ring beside it and the RP voice's epithet
 -- under it; the painting with the 3D hero; then at its foot level, race and class (the class in its colour), the guild
--- rank on its own line, and health, mana and item level as three small framed figures. The card sits on a warm plate
--- in a gold frame, apart from the slots round it. Every line of it sits clear of the frames' gold (C.CLEAR):
--- C.HERO_PAD in from the card's sides, the figures C.FIG_UP above its foot.
-C.BANNER_H, C.HERO_PAD, C.FIG_H, C.NAME_X = 62, 16, 30, 64
-C.FOOT_H, C.FIG_UP, C.LINE_DOWN = 89, 12, 8 -- the foot's height; the figures up from the card's foot; the line down from the 3D view
+-- rank on its own line, and health, mana, item level and durability as small framed figures (C.layFigures). The card
+-- sits on a warm plate in a gold frame, apart from the slots round it. Every line of it sits clear of the frames' gold
+-- (C.CLEAR): C.HERO_PAD in from the card's sides, the figures C.FIG_UP above its foot.
+C.BANNER_H, C.HERO_PAD, C.FIG_H, C.NAME_X = 62, 16, 42, 64
+C.FOOT_H, C.FIG_UP, C.LINE_DOWN = 101, 12, 8 -- the foot's height; the figures up from the card's foot; the line down from the 3D view
+C.FIG_GAP, C.FIG_IN = 6, 6 -- between the figures; their text in from their sides
 function C.makeHero(page)
   local hero = x.newFrame("Frame", nil, page)
   C.hero = hero
@@ -1147,18 +1150,28 @@ function C.makeHero(page)
   hero.rank = C.text(hero, "body", 12, C.INK.quiet)
   try(hero.rank.SetWordWrap, hero.rank, false)
   hero.rank:SetPoint("TOPLEFT", hero.line, "BOTTOMLEFT", 0, -2)
-  -- the figures: health, mana, item level, each its number in its colour over its name, in the game's tooltip frame
+  -- the figures: health, mana, item level and durability, each its number in its colour over its name, in the game's
+  -- tooltip frame, all in the bold item font at one size (four side by side leave no room for a name beside its
+  -- number round the hero). The fourth, durability, lists the worn items' on its hover (C.duraTip).
   hero.figs = {}
-  for i = 1, 3 do
+  for i = 1, 4 do
     local fig = framed(hero, C.EDGES.tooltip, 10, C.INK.well, C.INK.rim, 2)
     fig:SetHeight(C.FIG_H)
-    fig.value = C.text(fig, "body", 13, C.INK.text)
-    fig.value:SetPoint("RIGHT", fig, "CENTER", 4, 0)
-    fig.value:SetJustifyH("RIGHT")
-    fig.label = C.text(fig, "body", 10, C.INK.quiet)
-    fig.label:SetPoint("LEFT", fig.value, "RIGHT", 4, 0)
+    -- the two lines (13 and 10 high) centred in the frame, clear of its edge
+    fig.value = C.text(fig, "bold", 13, C.INK.text)
+    fig.value:SetPoint("BOTTOM", fig, "CENTER", 0, -1.5)
+    fig.value:SetJustifyH("CENTER")
+    try(fig.value.SetWordWrap, fig.value, false)
+    fig.label = C.text(fig, "bold", 10, C.INK.quiet)
+    fig.label:SetPoint("TOP", fig.value, "BOTTOM", 0, 0)
+    fig.label:SetJustifyH("CENTER")
+    try(fig.label.SetWordWrap, fig.label, false)
     hero.figs[i] = fig
   end
+  hero.dura = hero.figs[4]
+  try(hero.dura.EnableMouse, hero.dura, true)
+  hero.dura:SetScript("OnEnter", function(self) pcall(C.duraTip, self) end)
+  hero.dura:SetScript("OnLeave", x.hideTooltip)
 
   local box = x.newFrame("Frame", nil, hero)
   box:SetPoint("TOPLEFT", hero, "TOPLEFT", 0, -C.BANNER_H)
@@ -1282,13 +1295,8 @@ function C.placeHero(l, t, w, h)
   hero.name:SetWidth(w - C.NAME_X - pad)
   hero.line:SetWidth(w - 2 * pad)
   hero.rank:SetWidth(w - 2 * pad)
-  -- the three figures share the width under the rank, as far in as the text, at the card's foot
-  local fw = floor((w - 2 * pad - 2 * 6) / 3)
-  for i, fig in ipairs(hero.figs) do
-    fig:ClearAllPoints()
-    fig:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", pad + (i - 1) * (fw + 6), C.FIG_UP)
-    fig:SetWidth(fw)
-  end
+  C.heroW = w
+  C.layFigures()
   local bw, bh = w, h - C.BANNER_H - C.FOOT_H
   C.boxW, C.boxH = bw, bh
   box.haze:SetHeight(bh * 0.24)
@@ -1934,22 +1942,8 @@ function C.drawHero()
   if health then figs[#figs + 1] = { tostring(health), "health", { 0.4, 0.92, 0.36 } } end
   if mana and num(mana, 0) > 0 then figs[#figs + 1] = { tostring(mana), "mana", { ui.legible(0.2, 0.5, 1, C.INK.well) } } end
   if n > 0 then figs[#figs + 1] = { tostring(floor(ilvl / n + 0.5)), "item level", C.INK.gold } end
-  for i, fig in ipairs(hero.figs) do
-    local d = figs[i]
-    if d then
-      fig.value:SetText(d[1])
-      fig.value:SetTextColor(d[3][1], d[3][2], d[3][3])
-      fig.label:SetText(d[2])
-      -- the number and its name centred together in the frame
-      local vw = num(try(fig.value.GetStringWidth, fig.value), 30)
-      local lw = num(try(fig.label.GetStringWidth, fig.label), 30)
-      fig.value:ClearAllPoints()
-      fig.value:SetPoint("LEFT", fig, "CENTER", -floor((vw + 4 + lw) / 2), 0)
-      fig:Show()
-    else
-      fig:Hide()
-    end
-  end
+  C.heroFigs = figs
+  C.layFigures()
   -- the painting, cropped to the box, and over it the spec's grade and the painting's haze
   C.showBackdrop(false)
   -- over the painting only touches, so it keeps its own colour and contrast (the Director, 17 Dec: "the bg looks like
@@ -1988,6 +1982,164 @@ function C.drawHero()
     try(C.viewButton.icon.SetDesaturated, C.viewButton.icon, fight)
   end
   C.dressModel()
+end
+
+-- The figures at the card's foot: those with something to say (health; mana for a class with mana; item level; the
+-- worn items' durability when any has one) side by side, sharing the width under the rank as far in as the text.
+function C.layFigures()
+  local hero = C.hero
+  if not (hero and C.heroW) then return end
+  local shown = {}
+  local data = C.heroFigs or {}
+  for i = 1, 3 do
+    local fig, d = hero.figs[i], data[i]
+    if d then
+      fig.value:SetText(d[1])
+      fig.value:SetTextColor(d[3][1], d[3][2], d[3][3])
+      fig.label:SetText(d[2])
+      shown[#shown + 1] = fig
+    else fig:Hide() end
+  end
+  if C.drawDuraFigure() then shown[#shown + 1] = hero.dura else hero.dura:Hide() end
+  local pad, gap, n = C.HERO_PAD, C.FIG_GAP, #shown
+  if n == 0 then return end
+  local fw = floor((C.heroW - 2 * pad - (n - 1) * gap) / n)
+  for i, fig in ipairs(shown) do
+    fig:ClearAllPoints()
+    fig:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", pad + (i - 1) * (fw + gap), C.FIG_UP)
+    fig:SetWidth(fw)
+    fig.value:SetWidth(fw - 2 * C.FIG_IN)
+    fig.label:SetWidth(fw - 2 * C.FIG_IN)
+    fig:Show()
+  end
+end
+
+-- ------------------------------------------------------------- durability --
+-- Durability (the Director, 17 Dec, build 13: "can we show a condensed durability information somewhere on the
+-- character page?"): each worn item's, read with the game's own GetInventoryItemDurability only when the game says it
+-- changed (UPDATE_INVENTORY_DURABILITY, its alerts) or what's worn did, never per frame or per redraw (C.duraStale).
+-- Its warning level is the game's: GetInventoryAlertStatus for each slot its armour figure shows (DurabilityFrame's
+-- INVENTORY_ALERT_STATUS_SLOTS, in that order: 1 low, 2 broken), else as that answers (C.DURA_LOW points or fewer left
+-- low, none left broken); its colours the game's (INVENTORY_ALERT_COLORS: yellow, red). Shown three ways: the lowest
+-- item's percent on the card's figures, coloured by the worst; every item's, lowest first, on its hover, with the repair
+-- cost at a merchant who repairs; and a worn or broken item's icon edged in its colour on its slot, a broken one's icon
+-- red, as the game's own character window has it. Nothing at all where all is well.
+C.ALERT_SLOTS = { 1, 3, 5, 6, 7, 8, 9, 10, 16, 17, 18 } -- the game's alert index -> the inventory slot (Head ... Ranged)
+C.DURA_LOW = 5
+C.DURA_INK = { [1] = { 1, 0.82, 0.18 }, [2] = { 0.93, 0.07, 0.07 } }
+C.BROKEN_ICON = { 0.9, 0, 0 } -- the game's character window's broken item
+C.duraStale = true
+
+-- An item's durability as a whole percent: 0 only when broken, 100 only when whole.
+function C.duraPct(e)
+  local p = floor(e.cur * 100 / e.max)
+  if e.cur > 0 and p < 1 then p = 1 end
+  if e.cur < e.max and p > 99 then p = 99 end
+  return p
+end
+
+function C.readDurability()
+  local alert = {}
+  if type(GetInventoryAlertStatus) == "function" then
+    for i, slot in ipairs(C.ALERT_SLOTS) do alert[slot] = tonumber(try(GetInventoryAlertStatus, i)) end
+  end
+  local list, bySlot, worst = {}, {}, 0
+  for _, s in ipairs(ns.charData.SLOTS) do
+    local cur, most = try(GetInventoryItemDurability, s.id)
+    cur, most = tonumber(cur), tonumber(most)
+    if cur and most and most > 0 then
+      local status = alert[s.id] or (cur <= C.DURA_LOW and 1 or 0)
+      if cur <= 0 then status = 2 end
+      local e = { slot = s.id, key = s.key, label = s.label, cur = math.max(0, cur), max = most, status = status }
+      e.pct = C.duraPct(e)
+      list[#list + 1] = e
+      bySlot[s.id] = e
+      if status > worst then worst = status end
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.cur / a.max ~= b.cur / b.max then return a.cur / a.max < b.cur / b.max end
+    return a.slot < b.slot
+  end)
+  C.dura = { list = list, bySlot = bySlot, worst = worst }
+  C.duraStale = false
+  return C.dura
+end
+
+-- A durability's colour for text on the page: the game's, lifted to read on the dark where it must; plain text when
+-- all is well.
+function C.duraInk(status)
+  local c = C.DURA_INK[status]
+  if not c then return C.INK.text end
+  return { ui.legible(c[1], c[2], c[3], C.INK.well) }
+end
+
+-- The durability figure: false when nothing worn has any.
+function C.drawDuraFigure()
+  local d, fig = C.dura, C.hero and C.hero.dura
+  if not (fig and d and d.list[1]) then return false end
+  local c = C.duraInk(d.worst)
+  fig.value:SetText(d.list[1].pct .. "%")
+  fig.value:SetTextColor(c[1], c[2], c[3])
+  fig.label:SetText("durability")
+  return true
+end
+
+-- A slot's icon edge at the game's warning level (its rarity's colour when all is well) and, broken, its icon red.
+function C.paintWear(w)
+  local r = w.data
+  if not (r and r.item) then
+    w.icon:SetVertexColor(1, 1, 1)
+    return
+  end
+  local e = C.dura and C.dura.bySlot[r.slot]
+  local c = e and C.DURA_INK[e.status]
+  if c then
+    w.border:SetVertexColor(c[1], c[2], c[3], 1)
+  else
+    local cr, cg, cb = quality(r.item.quality)
+    w.border:SetVertexColor(cr, cg, cb, r.item.quality and r.item.quality >= 2 and 1 or 0.35)
+  end
+  local b = e and e.status == 2 and C.BROKEN_ICON or { 1, 1, 1 }
+  w.icon:SetVertexColor(b[1], b[2], b[3])
+end
+
+-- Durability read again and shown (the game said it changed): the figure and the slots only, not the whole page; with
+-- the page closed, read when it next opens.
+function C.drawDurability()
+  if not (C.frame and C.frame:IsVisible()) then C.duraStale = true return end
+  C.readDurability()
+  C.layFigures()
+  for _, w in ipairs(C.allSlots or {}) do C.paintWear(w) end
+  local tt, fig = GameTooltip, C.hero and C.hero.dura
+  if tt and fig and try(tt.IsOwned, tt, fig) then C.duraTip(fig) end
+end
+
+local function money(m)
+  local s = try(GetCoinTextureString, m)
+  if type(s) == "string" and s ~= "" then return s end
+  return floor(m / 10000) .. "g " .. (floor(m / 100) % 100) .. "s " .. (m % 100) .. "c"
+end
+
+-- The figure's hover: each worn item with durability, lowest first, its percent in its colour; at a merchant who
+-- repairs, what repairing it all costs.
+function C.duraTip(fig)
+  local tt, d = GameTooltip, C.dura
+  if not (tt and d and d.list[1]) then return end
+  try(tt.SetOwner, tt, fig, "ANCHOR_TOP")
+  try(tt.SetText, tt, "Durability")
+  for _, e in ipairs(d.list) do
+    local item = C.parseLink(try(GetInventoryItemLink, "player", e.slot))
+    local nr, ng, nb = quality(item and item.quality)
+    local c = C.DURA_INK[e.status] or { 1, 1, 1 }
+    try(tt.AddDoubleLine, tt, item and item.name or e.label, e.pct .. "%", nr, ng, nb, c[1], c[2], c[3])
+  end
+  local cost = C.atMerchant and (type(CanMerchantRepair) ~= "function" or try(CanMerchantRepair)) and num(try(GetRepairAllCost), 0) or 0
+  if cost > 0 then
+    local r, g, b = ui.quiet()
+    try(tt.AddDoubleLine, tt, "Repair all", money(cost), r, g, b, 1, 1, 1)
+  end
+  try(tt.Show, tt)
 end
 
 -- ----------------------------------------------------------------- the gear --
@@ -2236,7 +2388,8 @@ function C.paintSlot(w, r)
     try(w.icon.SetDesaturated, w.icon, false)
     w.icon:SetAlpha(1)
     local cr, cg, cb = quality(r.item.quality)
-    w.border:SetVertexColor(cr, cg, cb, r.item.quality and r.item.quality >= 2 and 1 or 0.35)
+    -- its edge in its rarity's colour, or the game's durability warning's (C.paintWear)
+    C.paintWear(w)
     w.border:Show()
     w.name:SetText(r.item.name or "")
     w.name:SetTextColor(cr, cg, cb)
@@ -2244,6 +2397,7 @@ function C.paintSlot(w, r)
   else
     local _, empty = try(GetInventorySlotInfo, SLOT_NAMES[r.key])
     w.icon:SetTexture(empty or x.QUESTION_ICON)
+    C.paintWear(w)
     try(w.icon.SetDesaturated, w.icon, true)
     w.icon:SetAlpha(0.45)
     w.border:Hide()
@@ -2845,6 +2999,8 @@ function C.makeTip(f)
   p.entries = {}
   p:SetScript("OnEnter", function() C.tipHover = true C.tipLeft = nil end)
   p:SetScript("OnLeave", function() C.tipHover = false C.leaveTip() end)
+  -- the mouse measured each frame while it's up (C.tipTick): one pulled away fast or far lets it go at once
+  p:SetScript("OnUpdate", function(self, elapsed) pcall(C.tipTick, self, elapsed) end)
   p:Hide()
   C.tipView = p
 end
@@ -2865,7 +3021,7 @@ function C.makeScrim(f)
   s:SetAlpha(0)
   s:SetScript("OnUpdate", function(self, elapsed)
     local a = num(try(self.GetAlpha, self), 0)
-    local step = num(elapsed, 0) / C.SCRIM.ease
+    local step = num(elapsed, 0) / (self.ease or C.SCRIM.ease)
     a = self.want > a and math.min(self.want, a + step) or math.max(self.want, a - step)
     self:SetAlpha(a)
     if a <= 0 and self.want <= 0 then self:Hide() end
@@ -2874,10 +3030,12 @@ function C.makeScrim(f)
   C.scrim = s
 end
 
-function C.dim(on)
+-- ease: how long it takes this time (C.SCRIM.ease unless said)
+function C.dim(on, ease)
   local s = C.scrim
   if not s then return end
   s.want = on and 1 or 0
+  s.ease = ease or C.SCRIM.ease
   if on and not s:IsShown() then
     s:SetAlpha(0)
     s:Show()
@@ -3330,13 +3488,97 @@ function C.hoverChevron(w)
   C.showTip(w, false)
 end
 
-function C.hideTip(all)
+-- all: a kept tip too; ease: how fast the page lights again (C.dim)
+function C.hideTip(all, ease)
   if all then C.tipPinned = nil end
   if C.tipView and not C.tipPinned then
     C.tipView:Hide()
     C.tipLeft = nil
-    C.dim(false)
+    C.tipMotion = nil
+    C.dim(false, ease)
   end
+end
+
+-- Letting go fast (the Director, 17 Dec, build 13: "if we pull far away from the enchant area fast we should hide and
+-- relight the main panel faster"). While the tip's up and not kept, the mouse is measured each frame. Off the chevron
+-- and the tip and moving away from both, the tip goes at once and the page lights again over C.TIP_GONE, when the
+-- mouse is far (more than C.TIP_FAR past the nearer of the two) or fast (C.TIP_FLICK units a second or more). Not
+-- while its way ahead runs onto another chevron (C.headingForChevron): that chevron takes the tip over when the mouse
+-- gets there (C.hoverChevron), the page dim throughout. A slow drift, or a way toward the tip, keeps the grace
+-- (C.tipCheck); a kept tip stays till it's closed.
+C.TIP_FAR, C.TIP_FLICK, C.TIP_GONE = 60, 1000, 0.08
+C.TIP_SAMPLE = 0.012 -- the shortest time a move is measured over (a frame at 60 a second; two at 144)
+-- the way ahead: as far as the mouse goes in t seconds at its speed, at least min units; a chevron pad units wider
+C.TIP_AHEAD = { t = 0.15, min = 120, pad = 10 }
+
+-- How far (x, y) is from frame f's rectangle (0 on it); nil when it has none.
+local function gapTo(f, px, py)
+  local l, r, t, b = try(f.GetLeft, f), try(f.GetRight, f), try(f.GetTop, f), try(f.GetBottom, f)
+  if not (l and r and t and b) then return nil end
+  local dx = px < l and l - px or px > r and px - r or 0
+  local dy = py < b and b - py or py > t and py - t or 0
+  return math.sqrt(dx * dx + dy * dy)
+end
+
+-- Does the line from (x1, y1) to (x2, y2) cross the rectangle l..r, b..t (Liang-Barsky).
+local function lineMeets(x1, y1, x2, y2, l, r, b, t)
+  local u0, u1 = 0, 1
+  local dx, dy = x2 - x1, y2 - y1
+  local function edge(p, q)
+    if p == 0 then return q >= 0 end
+    local u = q / p
+    if p < 0 then
+      if u > u1 then return false end
+      if u > u0 then u0 = u end
+    else
+      if u < u0 then return false end
+      if u < u1 then u1 = u end
+    end
+    return true
+  end
+  return edge(-dx, x1 - l) and edge(dx, r - x1) and edge(-dy, y1 - b) and edge(dy, t - y1)
+end
+
+-- Is the mouse at (px, py), moving (dx, dy) at speed, on its way onto another shown chevron.
+function C.headingForChevron(px, py, dx, dy, speed)
+  local len = math.sqrt(dx * dx + dy * dy)
+  if len <= 0 then return false end
+  local A = C.TIP_AHEAD
+  local reach = math.max(A.min, speed * A.t)
+  local ex, ey = px + dx / len * reach, py + dy / len * reach
+  for _, w in ipairs(C.allSlots or {}) do
+    local ch = w.chevron
+    if w ~= C.tipRow and ch and ch:IsVisible() then
+      local l, r, t, b = try(ch.GetLeft, ch), try(ch.GetRight, ch), try(ch.GetTop, ch), try(ch.GetBottom, ch)
+      if l and r and t and b and lineMeets(px, py, ex, ey, l - A.pad, r + A.pad, b - A.pad, t + A.pad) then return true end
+    end
+  end
+  return false
+end
+
+-- Each frame the tip's up: where the mouse went since it was last measured (C.TIP_SAMPLE or more ago), and whether
+-- that lets the tip go.
+function C.tipTick(p, elapsed)
+  if C.tipPinned then C.tipMotion = nil return end
+  local cx, cy = C.cursorAt(p)
+  local m = C.tipMotion
+  if not m then C.tipMotion = { x = cx, y = cy, dt = 0 } return end
+  m.dt = m.dt + num(elapsed, 0)
+  if m.dt < C.TIP_SAMPLE then return end
+  local fromX, fromY, dt = m.x, m.y, m.dt
+  m.x, m.y, m.dt = cx, cy, 0
+  if C.overTip() then return end
+  local ch = C.tipRow and C.tipRow.chevron
+  local tipWas, tipNow = gapTo(p, fromX, fromY), gapTo(p, cx, cy)
+  if not (tipWas and tipNow) or tipNow <= tipWas then return end
+  local chWas, chNow = ch and gapTo(ch, fromX, fromY), ch and gapTo(ch, cx, cy)
+  if chWas and chNow and chNow <= chWas then return end
+  local dx, dy = cx - fromX, cy - fromY
+  local speed = math.sqrt(dx * dx + dy * dy) / dt
+  local near = math.min(tipNow, chNow or tipNow)
+  if near <= C.TIP_FAR and speed < C.TIP_FLICK then return end
+  if C.headingForChevron(cx, cy, dx, dy, speed) then return end
+  C.hideTip(false, C.TIP_GONE)
 end
 
 -- ---------------------------------------------------------------- the stats --
@@ -3732,6 +3974,8 @@ end
 -- Everything shown again from the game (only while the panel shows).
 function C.refresh()
   if not (C.frame and C.frame:IsVisible()) then return end
+  -- durability only when the game said it changed while the page was closed, or what's worn did (C.duraStale)
+  if C.duraStale then pcall(C.readDurability) end
   pcall(C.drawGear)
   pcall(C.drawStats)
   pcall(C.drawHero)
@@ -3842,7 +4086,17 @@ if C.watch then
   pcall(C.watch.RegisterEvent, C.watch, "PLAYER_ENTERING_WORLD") -- a Hero View a /reload cut short (C.heroMark)
   pcall(C.watch.RegisterEvent, C.watch, "GLOBAL_MOUSE_DOWN") -- a click elsewhere closes a kept tip or the picker
   pcall(C.watch.RegisterEvent, C.watch, "BAG_UPDATE_DELAYED") -- the bags changed: an open swap list read again
+  -- durability changed (C.drawDurability); a merchant's window open or shut (the repair cost on its hover)
+  local DURA = { UPDATE_INVENTORY_DURABILITY = true, UPDATE_INVENTORY_ALERTS = true }
+  for _, ev in ipairs({ "UPDATE_INVENTORY_DURABILITY", "UPDATE_INVENTORY_ALERTS", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
+    pcall(C.watch.RegisterEvent, C.watch, ev)
+  end
   C.watch:SetScript("OnEvent", function(_, event, unit, second)
+    if DURA[event] then pcall(C.drawDurability) return end
+    if event == "MERCHANT_SHOW" or event == "MERCHANT_CLOSED" then
+      C.atMerchant = event == "MERCHANT_SHOW"
+      return
+    end
     if event == "GLOBAL_MOUSE_DOWN" then
       if C.frame and C.frame:IsVisible() then pcall(C.clickedAnywhere) end
       return
@@ -3881,6 +4135,8 @@ if C.watch then
     if event == "PLAYER_EQUIPMENT_CHANGED" or event == "UNIT_MODEL_CHANGED" or event == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then
       C.modelStale = true
     end
+    -- what's worn changed: its durability read at the redraw
+    if event == "PLAYER_EQUIPMENT_CHANGED" then C.duraStale = true end
     C.refreshSoon()
   end)
 end

@@ -1978,14 +1978,19 @@ do
     check(bb + bh <= nb and bb + bh >= nb - 6, view .. ": the 3D view right under it: " .. (nb - bb - bh))
     check(lb + lh <= bb - 4, view .. ": level, race and class under the 3D view: " .. (bb - lb - lh))
     check(rb + rh <= lb, view .. ": the guild rank under that")
-    local left
+    local left, shown = nil, 0
     for i, fig in ipairs(hero.figs) do
-      local fl, fb, fw, fh = FakeGame.rect(H, fig)
-      check(fb + fh <= rb, view .. ": figure " .. i .. " under the rank")
-      check(fb - hb >= HC.INNER, view .. ": figure " .. i .. " clear of the card's gold foot: " .. (fb - hb))
-      check(not left or fl >= left, view .. ": the figures side by side")
-      left = fl + fw
+      if visible(fig) then
+        shown = shown + 1
+        local fl, fb, fw, fh = FakeGame.rect(H, fig)
+        check(fb + fh <= rb, view .. ": figure " .. i .. " under the rank")
+        check(fb - hb >= HC.INNER, view .. ": figure " .. i .. " clear of the card's gold foot: " .. (fb - hb))
+        check(not left or fl >= left, view .. ": the figures side by side")
+        left = fl + fw
+      end
     end
+    -- (nothing worn here has durability: no fourth figure; the durability test has it)
+    check(shown == 3, view .. ": health, mana and item level: " .. shown)
     check(plain(hero.line:GetText()):find("Level 60 Troll", 1, true), view .. ": (the line's text as before)")
     check(bh >= hh * 0.62, view .. ": the 3D view still most of the card: " .. bh .. " of " .. hh)
   end
@@ -2852,6 +2857,374 @@ do
 
   check(#FakeGame.tainted(P) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(P), "; "))
   check(#P.hooks == hooks, "no hook on anything of the game's")
+end
+
+-- ------------------------------------------------------ the tip lets go fast --
+-- The Director, 17 Dec (game build 13): "if we pull far away from the enchant area fast we should hide and relight the
+-- main panel faster." The mouse moved a frame at a time (60 a second) along paths, entering and leaving the chevrons
+-- and the tip as it goes. Pulled away from the chevron and the tip fast, or far, the tip goes and the page is lit
+-- again within 0.1 s; a slow drift, or a way toward the tip, keeps it; a kept one stays; from one chevron to another the
+-- tip moves over, the page dim all the way.
+do
+  local T = mk("Azujin Flicker", "MAGE")
+  local TC = T.ns.char
+  TC.setView("around")
+  T.slash("char")
+  run(0.5)
+  local f, tip, scrim = T.env.FantasyForceCharPanel, TC.tipView, TC.scrim
+  local FRAME = 1 / 60
+  local mx, my = -1000, -1000
+  T.opts.cursor = function() return mx, my end
+  local function rectOf(fr) local l, b, w, h = FakeGame.rect(T, fr) return { l = l, b = b, r = l + w, t = b + h } end
+  local function inside(r, x, y) return x >= r.l and x <= r.r and y >= r.b and y <= r.t end
+  local function mid(fr) local r = rectOf(fr) return (r.l + r.r) / 2, (r.b + r.t) / 2 end
+  local function gap(r, x, y)
+    local dx = x < r.l and r.l - x or x > r.r and x - r.r or 0
+    local dy = y < r.b and r.b - y or y > r.t and y - r.t or 0
+    return math.sqrt(dx * dx + dy * dy)
+  end
+  local chevrons = {}
+  for _, w in pairs(TC.aroundView.slots) do if visible(w.chevron) then chevrons[#chevrons + 1] = w end end
+  -- the tip or the chevron under the mouse (the tip above), told it's entered and left as the mouse goes
+  local under
+  local function hit()
+    if visible(tip) and inside(rectOf(tip), mx, my) then return tip end
+    for _, w in ipairs(chevrons) do if inside(rectOf(w.chevron), mx, my) then return w.chevron end end
+  end
+  local function moved()
+    local now2 = hit()
+    if now2 == under then return end
+    if under then under._scripts.OnLeave(under) end
+    under = now2
+    if under then under._scripts.OnEnter(under) end
+  end
+  local function frame()
+    run(FRAME)
+    FakeGame.update(T, FRAME)
+  end
+  local function settle(sec) for _ = 1, math.floor(sec / FRAME + 0.5) do frame() end end
+  -- the mouse from where it is to (x, y) at speed units a second, a frame at a time; each(t) after every frame
+  local function glide(x, y, speed, each)
+    local sx, sy = mx, my
+    local n = math.max(1, math.ceil(math.sqrt((x - sx) ^ 2 + (y - sy) ^ 2) / speed / FRAME))
+    for i = 1, n do
+      mx, my = sx + (x - sx) * i / n, sy + (y - sy) * i / n
+      moved()
+      frame()
+      if each then each(i * FRAME) end
+    end
+  end
+  -- the mouse on a chevron, its tip open and the page dim
+  local function hover(w)
+    mx, my = -1000, -1000
+    moved()
+    TC.hideTip(true)
+    settle(0.3)
+    mx, my = mid(w.chevron)
+    moved()
+    settle(0.3)
+    check(visible(tip) and TC.tipRow == w and scrim:GetAlpha() == 1, "(" .. w.data.key .. "'s tip open, the page dim)")
+    return mx, my
+  end
+  local wrist = TC.aroundView.slots.wrist
+  local fl = rectOf(f).l
+  local cx, cy = hover(wrist)
+  check(rectOf(tip).l > cx, "(the tip opens right of the bracers' chevron; left is away from it)")
+
+  -- pulled away fast: gone within 0.1 s, the page lit again
+  local gone, lit
+  glide(fl - 300, cy, 1500, function(t)
+    if not gone and not visible(tip) then gone = t end
+    if not lit and not visible(scrim) then lit = t end
+  end)
+  check(gone and gone <= 0.1 + 1e-6, "pulled away fast: the tip goes within 0.1 s: " .. tostring(gone))
+  check(lit and lit <= 0.1 + 1e-6, "and the page is lit again within 0.1 s: " .. tostring(lit))
+
+  -- pulled away slowly, but far: once it's TIP_FAR past both, gone within 0.1 s; till then it waits
+  hover(wrist)
+  local tR, cR = rectOf(tip), rectOf(wrist.chevron)
+  local far, gone2, lit2
+  glide(fl - 300, cy, 400, function(t)
+    if not far and math.min(gap(tR, mx, my), gap(cR, mx, my)) > TC.TIP_FAR then far = t end
+    if not far then check(visible(tip), "a slow pull, still near: the tip waits") end
+    if not gone2 and not visible(tip) then gone2 = t end
+    if not lit2 and not visible(scrim) then lit2 = t end
+  end)
+  check(far and gone2 and gone2 - far <= 0.1 + 1e-6, "pulled far: gone within 0.1 s of being far: " .. tostring(gone2) .. " " .. tostring(far))
+  check(lit2 and lit2 - far <= 0.1 + 1e-6, "the page lit within 0.1 s of it: " .. tostring(lit2))
+  check(TC.TIP_FAR >= 50 and TC.TIP_FAR <= 70, "(the margin about 60: " .. TC.TIP_FAR .. ")")
+
+  -- a slow drift away, still near: the moment's grace as before, then it goes
+  hover(wrist)
+  glide(cx - 30, cy, 100, function() check(visible(tip) and scrim:GetAlpha() == 1, "a slow drift away, still near: it waits") end)
+  settle(1)
+  check(not visible(tip), "then goes after its moment, as before")
+
+  -- a slow way to the tip (off the chevron's right side, along beside the tip's top, then into it): it stays
+  hover(wrist)
+  tR = rectOf(tip)
+  local cr = rectOf(wrist.chevron).r
+  glide(cr + 1, cy + 1, 150)
+  glide(tR.l + 100, cy + 1, 150, function() check(visible(tip) and scrim:GetAlpha() == 1, "drifting slowly toward the tip: it stays") end)
+  -- (the tip below the pointer, or above it where it would run off the screen's foot)
+  glide(tR.l + 100, tR.b > cy and tR.b + 20 or tR.t - 20, 150, function() check(visible(tip), "and on into it") end)
+  check(under == tip, "(on the tip)")
+  settle(2)
+  check(visible(tip) and scrim:GetAlpha() == 1, "on it, it stays, the page dim")
+
+  -- kept (a click): a fast pull far away leaves it, the page dim; Escape closes it
+  hover(wrist)
+  FakeGame.click(T, wrist.chevron)
+  check(TC.tipPinned == wrist, "(kept)")
+  glide(fl - 300, cy, 1500, function() check(visible(tip) and scrim:GetAlpha() == 1, "kept: a fast pull away leaves it up") end)
+  settle(1)
+  check(visible(tip) and visible(tip.close), "still up, with its X")
+  FakeGame.pressEscape(T)
+  settle(0.3)
+  check(not visible(tip) and not visible(scrim), "Escape closes it, the page lit")
+
+  -- from one chevron to another, fast or not, close by or across a gap: the tip moves over, the page dim all the way
+  local function above(a)
+    local ax, ay = mid(a.chevron)
+    local best, bd
+    for _, w in ipairs(chevrons) do
+      local x2, y2 = mid(w.chevron)
+      if w ~= a and math.abs(x2 - ax) < 4 and y2 > ay and (not bd or y2 - ay < bd) then best, bd = w, y2 - ay end
+    end
+    return best, bd
+  end
+  local adj
+  for _, w in ipairs(chevrons) do
+    local b, d = above(w)
+    if b and (not adj or d < adj.d) then adj = { a = w, b = b, d = d } end
+  end
+  local up, upD = above(wrist)
+  check(adj and adj.d <= 70, "(two chevrons one over the other: " .. tostring(adj and adj.d) .. ")")
+  check(up and upD > 100, "(the bracers' and the next chevron up, a gap between: " .. tostring(upD) .. ")")
+  for _, pr in ipairs({ adj, { a = wrist, b = up } }) do
+    for _, speed in ipairs({ 1500, 600 }) do
+      hover(pr.a)
+      local low = 1
+      local bx, by = mid(pr.b.chevron)
+      glide(bx, by, speed, function() low = math.min(low, visible(scrim) and scrim:GetAlpha() or 0) end)
+      settle(0.4)
+      local what = pr.a.data.key .. " to " .. pr.b.data.key .. " at " .. speed
+      check(visible(tip) and TC.tipRow == pr.b, "chevron to chevron, the tip moves over: " .. what)
+      check(low >= 0.999 and scrim:GetAlpha() >= 0.999, "the page dim all the way, no flicker: " .. what .. ": " .. low)
+    end
+  end
+  mx, my = -1000, -1000
+  moved()
+  TC.hideTip(true)
+  T.opts.cursor = nil
+  T.slash("char")
+  check(#FakeGame.tainted(T) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(T), "; "))
+end
+
+-- --------------------------------------------------------------- durability --
+-- The Director, 17 Dec (game build 13): "can we show a condensed durability information somewhere on the character
+-- page?" A fourth figure on the hero's card: the lowest worn item's percent, plain while all's well, the game's yellow
+-- at its warning (5 points or fewer left), its red when one is broken, in the figures' one font and size, inside its
+-- frame; its hover each item's, lowest first, with the repair cost at a merchant who repairs. A worn or broken item's
+-- slot edged in the colour, a broken one's icon red as the game's own. Read only when the game says durability changed
+-- (or what's worn did), never on a redraw or a frame.
+do
+  local DURA = { [1] = { 60, 60 }, [3] = { 50, 50 }, [5] = { 100, 100 }, [6] = { 30, 30 }, [7] = { 65, 65 },
+    [8] = { 40, 40 }, [9] = { 35, 35 }, [10] = { 30, 30 }, [16] = { 100, 100 }, [18] = { 55, 55 } }
+  local function fresh() local t = {} for k, v in pairs(DURA) do t[k] = { v[1], v[2] } end return t end
+  local gear = {}
+  for k, v in pairs(GEAR) do gear[k] = { v[1], v[2] } end
+  local D = mk("Kettle Mender", "MAGE", { measure = FakeGame.sizedMeasure, durability = fresh(), equipped = gear })
+  local DC = D.ns.char
+  DC.setView("around")
+  D.slash("char")
+  run(0.5)
+  local f, hero = D.env.FantasyForceCharPanel, DC.hero
+  local fig = hero.dura
+  local function near(c, w) return c and math.abs(c[1] - w[1]) < 0.01 and math.abs(c[2] - w[2]) < 0.01 and math.abs(c[3] - w[3]) < 0.01 end
+  local function lin(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+  local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+  local function reads(c) local a, b = lum(c), lum(DC.INK.well) return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05) end
+  local YELLOW, RED = { 1, 0.82, 0.18 }, { 0.93, 0.07, 0.07 }
+  local function value() return plain(fig.value:GetText()) end
+  -- a slot's look: "yellow", "red" (its edge), "broken" (its icon red too) or "" (as ever)
+  local function wear(w)
+    local v, i = w.border._vertex, w.icon._vertex
+    local red = i and i[1] > 0.85 and i[2] < 0.05 and i[3] < 0.05
+    if near(v, RED) then return red and "broken" or "red" end
+    if near(v, YELLOW) then return "yellow" end
+    if red then return "icon red" end
+    return ""
+  end
+  local function allWear()
+    local out = {}
+    for _, w in ipairs(DC.allSlots) do
+      local s = w.data and wear(w) or ""
+      if s ~= "" then out[#out + 1] = w.data.key .. " " .. s end
+    end
+    table.sort(out)
+    return table.concat(out, ", ")
+  end
+  local function inside(view)
+    DC.setView(view)
+    run(0.3)
+    local bad = overflows(D, hero, true)
+    check(#bad == 0, view .. ": every figure's text in its frame: " .. table.concat(bad, "; "))
+    bad = tangents(D, hero)
+    check(#bad == 0, view .. ": clear of its edge: " .. table.concat(bad, "; "))
+    local gl, _, gw = FakeGame.glyphs(D, fig.label)
+    local l, _, w = FakeGame.rect(D, fig)
+    check(gl >= l + DC.FIG_IN - 0.5 and gl + gw <= l + w - DC.FIG_IN + 0.5, view .. ": \"durability\" inside its frame's margin")
+  end
+
+  -- all whole: 100%, plain; the four figures side by side, one font and size; no slot marked
+  check(visible(fig) and value() == "100%" and plain(fig.label:GetText()) == "durability", "all whole: 100% durability: " .. value())
+  check(near(fig.value._color, DC.INK.text), "in the page's plain text colour while all's well")
+  local shown, left = 0, nil
+  for i, fg in ipairs(hero.figs) do
+    if visible(fg) then
+      shown = shown + 1
+      local fl2, _, fw2 = FakeGame.rect(D, fg)
+      check(not left or fl2 >= left, "the figures side by side (" .. i .. ")")
+      left = fl2 + fw2
+    end
+  end
+  check(shown == 4, "health, mana, item level and durability: " .. shown)
+  local vf, lf = D.measureFont(fig.value), D.measureFont(fig.label)
+  check(vf:find("CharItemBold", 1, true) and vf == D.measureFont(hero.figs[1].value) and vf == D.measureFont(hero.figs[3].value),
+    "the bold item font, the size of its neighbours: " .. vf .. " / " .. D.measureFont(hero.figs[1].value))
+  check(lf == D.measureFont(hero.figs[1].label) and lf:find("CharItemBold", 1, true), "its name too: " .. lf)
+  check(allWear() == "", "no slot marked while all's well: " .. allWear())
+  inside("around")
+  inside("list")
+  DC.setView("around")
+  run(0.3)
+
+  -- worn: the lowest's percent; plain till the game's warning, its yellow at it, the slot's edge yellow
+  D.opts.durability[5] = { 46, 100 }
+  D.fire("UPDATE_INVENTORY_DURABILITY")
+  check(value() == "46%" and near(fig.value._color, DC.INK.text), "a worn robe: 46%, still plain: " .. value())
+  check(allWear() == "", "and no slot marked: " .. allWear())
+  D.opts.durability[10] = { 4, 30 }
+  D.fire("UPDATE_INVENTORY_DURABILITY")
+  local c = fig.value._color
+  check(value() == "13%", "gloves with 4 of 30 left: 13%: " .. value())
+  check(c[1] > 0.9 and c[2] > 0.7 and c[2] < 0.9 and c[3] < 0.4 and reads(c) >= 4.5, "in the game's yellow, readable: " .. table.concat(c, ", "))
+  check(allWear() == "hands yellow, hands yellow", "the gloves' slot edged yellow, round the hero and in the list: " .. allWear())
+  inside("around")
+  DC.setView("around")
+
+  -- broken: red, the slot's edge red and its icon as the game's own character window has it
+  D.opts.durability[8] = { 0, 40 }
+  D.fire("UPDATE_INVENTORY_DURABILITY")
+  c = fig.value._color
+  check(value() == "0%", "broken boots: 0%: " .. value())
+  check(c[1] > 0.8 and c[2] < 0.4 and c[3] < 0.4 and reads(c) >= 4.5, "in the game's red, readable: " .. table.concat(c, ", "))
+  check(allWear() == "feet broken, feet broken, hands yellow, hands yellow", "the boots red, the gloves yellow: " .. allWear())
+
+  -- its hover: each item lowest first, its percent in its colour; no repair cost away from a merchant
+  local tt = D.tooltip
+  fig._scripts.OnEnter(fig)
+  check(tt._shown and tt._owner == fig and plain(tt._text) == "Durability", "its hover")
+  local lines = {}
+  for i = 1, #tt._lines do
+    local d = tt._doubles[i]
+    if d then lines[#lines + 1] = d end
+  end
+  local order = {}
+  for _, d in ipairs(lines) do order[#order + 1] = d.left .. " " .. d.right end
+  check(#lines == 10 and order[1] == "Magister's Boots 0%" and order[2] == "Magister's Gloves 13%" and order[3] == "Robe of the Archmage 46%"
+    and order[4] == "Magister's Crown 100%" and order[10] == "Bonecreeper Stylus 100%", "every worn item, lowest first: " .. table.concat(order, "; "))
+  check(near(lines[1].rightColor, RED) and near(lines[2].rightColor, YELLOW) and near(lines[3].rightColor, { 1, 1, 1 }),
+    "each percent in its colour")
+  check(not table.concat(tt._lines, "\n"):find("Repair", 1, true), "no merchant: no repair cost")
+  fig._scripts.OnLeave(fig)
+  -- at a merchant who repairs: what it all costs; at one who doesn't, or gone, nothing
+  D.opts.repairCost = 123456
+  D.fire("MERCHANT_SHOW")
+  fig._scripts.OnEnter(fig)
+  local last = tt._doubles[#tt._lines]
+  check(last and last.left == "Repair all" and last.right:find("^12|T") and last.right:find("UI-GoldIcon", 1, true),
+    "at a merchant: Repair all, its cost: " .. tostring(last and last.right))
+  -- repaired while it's up: read on the game's word, the hover again
+  D.opts.durability = fresh()
+  D.opts.repairCost = 0
+  D.fire("UPDATE_INVENTORY_DURABILITY")
+  check(tt._owner == fig and tt._doubles[1].right == "100%" and not table.concat(tt._lines, "\n"):find("Repair", 1, true),
+    "repaired: the hover says so at once, no cost left")
+  check(value() == "100%" and allWear() == "", "the figure and the slots as ever")
+  fig._scripts.OnLeave(fig)
+  D.opts.durability[8] = { 0, 40 }
+  D.opts.repairCost = 5000
+  D.opts.merchantRepairs = false
+  D.fire("UPDATE_INVENTORY_DURABILITY")
+  fig._scripts.OnEnter(fig)
+  check(not table.concat(tt._lines, "\n"):find("Repair", 1, true), "a merchant who doesn't repair: no cost")
+  fig._scripts.OnLeave(fig)
+  D.opts.merchantRepairs = nil
+  D.fire("MERCHANT_CLOSED")
+  fig._scripts.OnEnter(fig)
+  check(not table.concat(tt._lines, "\n"):find("Repair", 1, true), "the merchant gone: no cost")
+  fig._scripts.OnLeave(fig)
+
+  -- read on the game's word only: never on a redraw or a frame
+  D.opts.durability = fresh()
+  D.fire("UPDATE_INVENTORY_DURABILITY")
+  local n = D.duraReads
+  DC.refresh()
+  DC.refresh()
+  for _ = 1, 30 do FakeGame.update(D, 0.03) end
+  D.fire("UNIT_STATS", "player")
+  run(1)
+  check(D.duraReads == n, "never read on a redraw or a frame: " .. (D.duraReads - n))
+  D.opts.durability[5] = { 20, 100 }
+  DC.refresh()
+  check(value() == "100%", "a change the game hasn't told of isn't seen")
+  D.fire("UPDATE_INVENTORY_DURABILITY")
+  check(D.duraReads > n and value() == "20%", "the game's word: read at once: " .. value())
+  -- what's worn changes: read once at the redraw
+  n = D.duraReads
+  D.opts.equipped[5] = nil
+  D.fire("PLAYER_EQUIPMENT_CHANGED")
+  run(1)
+  check(value() == "100%" and D.duraReads > n, "the robe off: read again: " .. value())
+  n = D.duraReads
+  run(1)
+  DC.refresh()
+  check(D.duraReads == n, "once")
+  -- closed: the game's word kept for when it opens
+  D.slash("char")
+  check(not visible(f), "(closed)")
+  D.opts.durability[7] = { 13, 65 }
+  D.fire("UPDATE_INVENTORY_DURABILITY")
+  check(D.duraReads == n, "closed: not read")
+  D.slash("char")
+  run(0.5)
+  check(value() == "20%" and D.duraReads > n, "read as it opens: " .. value())
+  n = D.duraReads
+  D.slash("char")
+  D.slash("char")
+  run(0.5)
+  check(D.duraReads == n, "opened again with nothing new: not read")
+
+  -- nothing worn with durability: no figure, the other three share the row
+  D.opts.durability = {}
+  D.fire("UPDATE_INVENTORY_DURABILITY")
+  check(not visible(fig), "nothing with durability: no figure")
+  shown = 0
+  local hl, _, hw = FakeGame.rect(D, hero)
+  local right = 0
+  for _, fg in ipairs(hero.figs) do
+    if visible(fg) then
+      shown = shown + 1
+      local fl2, _, fw2 = FakeGame.rect(D, fg)
+      right = math.max(right, fl2 + fw2)
+    end
+  end
+  check(shown == 3 and math.abs(right - (hl + hw - DC.HERO_PAD)) <= 3, "the other three across the row: " .. shown .. " " .. right .. " " .. (hl + hw))
+  check(allWear() == "", "no slot marked")
+  D.slash("char")
+  check(#FakeGame.tainted(D) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(D), "; "))
 end
 
 -- ------------------------------------------------------------ never the game's --
