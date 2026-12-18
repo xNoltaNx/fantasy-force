@@ -260,6 +260,8 @@ function rp.pieKeyOn(b, look)
   if not b then return nil end
   return P.attach(b, look)
 end
+-- b stops waiting for a key, if it was (its window left it: the game's OnHide does it too).
+function rp.pieKeyStop(b) P.listen(b, false) end
 
 -- The editor's look, "Pie key [ Q ]" at x, y in parent, width across: parent's own spot (made once; the same after).
 -- status(line): where its lines go (the editor's status line unless given).

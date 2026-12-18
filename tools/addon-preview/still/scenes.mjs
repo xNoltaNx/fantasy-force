@@ -307,6 +307,22 @@ const rpWizSoFar = (i) => RP_WIZ + `Wz.answer(4) P.settle() P.settle()
   Wz.cards[${i}]._scripts.OnEnter(Wz.cards[${i}]) P.settle()`;
 // a voice's result screen, for a troll
 const rpVoice = (key) => RP_WIZ + `Wz.voice = "${key}" Wz.go("result") P.settle()`;
+// The result's Wheel key (the Director, 18 Dec: "change their rp wheel key at the end of the wizard"): at rest (the
+// login default T), waiting for a key after a click, and after a mouse's side button is set.
+const RP_KEY = rpVoice('jovial');
+const RP_KEY_WAIT = RP_KEY + `
+  local k = Wz.result.key
+  Fake.click(client, k)
+  P.settle()
+  local x, y = k:GetCenter()
+  _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = x + 30, y - 4
+`;
+const RP_KEY_SET = RP_KEY + `
+  local k = Wz.result.key
+  Fake.click(client, k)
+  k._scripts.OnMouseDown(k, "Button4")
+  P.settle()
+`;
 // The wizard's clip, at real speed, 30 frames a second (each runs the window's OnUpdate for 1/30 s): the first
 // question eases in; the mouse rests on Call the spirits long enough to read its line, and picks it; then Share the meal
 // (passing over Read the flames), My faith and Stand firm (Spiritual), the voice so far along the foot after each; the
@@ -924,6 +940,9 @@ export const SCENES = {
   'rp-wiz-so-far': ['/ff bank', rpWizSoFar(1), 'P.rpCrop'],
   ...Object.fromEntries(['honorable', 'boisterous', 'mystic', 'spiritual', 'cunning', 'grim', 'jovial']
     .map((v) => [`rp-voice-${v}`, ['/ff bank', rpVoice(v), 'P.rpCrop']])),
+  'rp-result-key': ['/ff bank', RP_KEY, 'P.rpCrop'],
+  'rp-result-key-wait': ['/ff bank', RP_KEY_WAIT, 'P.rpCrop'],
+  'rp-result-key-set': ['/ff bank', RP_KEY_SET, 'P.rpCrop'],
   'rp-wiz-clip': ['/ff bank', RP_WIZ_CLIP_SETUP, 'P.rpCrop', { frames: Math.round(13.6 * RP_WIZ_FPS), each: RP_WIZ_CLIP_FRAME }],
   'rp-welcome': ['/ff bank', RP_WEL, 'P.rpCrop'],
   'rp-welcome-hover': ['/ff bank', rpWelHover('grim'), 'P.rpCrop'],

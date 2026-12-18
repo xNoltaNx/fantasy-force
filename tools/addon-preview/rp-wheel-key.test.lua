@@ -118,3 +118,113 @@ do
   FakeGame.leaveCombat(F)
   check(key(F) == "T" and s1:GetText() == "T" and s2:GetText() == "T", "the default after it: every spot shows T")
 end
+
+-- ------------------------------------------------------ the wizard's last screen --
+-- The result shows the wheel's key under the accent's switch, in the wizard's own frames: "Wheel key [ T ]". It's
+-- there if wanted: Keep does what it did, the key untouched. A click waits for a key (the cap says so, a line under it
+-- says how); the key pressed holds the wheel, said on that line, the wizard staying on the result; Escape clears it.
+-- Left (Try again) or closed while it waits: it stops.
+local function tick(c, sec)
+  for _ = 1, math.floor(sec * 60 + 0.5) do
+    run(1 / 60)
+    FakeGame.update(c, 1 / 60)
+  end
+end
+local function rect(c, f)
+  local l, b, w, h = FakeGame.rect(c, f)
+  return { l = l, r = l + w, b = b, t = b + h }
+end
+local function apart(c, f, g, what)
+  local a, z = rect(c, f), rect(c, g)
+  check(a.r <= z.l or z.r <= a.l or a.t <= z.b or z.t <= a.b, what .. ": " .. string.format(
+    "%.0f..%.0f, %.0f..%.0f against %.0f..%.0f, %.0f..%.0f", a.l, a.r, a.b, a.t, z.l, z.r, z.b, z.t))
+end
+local function within(c, f, g, what)
+  local a, z = rect(c, f), rect(c, g)
+  check(a.l >= z.l and a.r <= z.r and a.b >= z.b and a.t <= z.t, what)
+end
+local function result(c, voice)
+  local Wz = c.ns.rpWizard
+  c.ns.rp.openWizard()
+  Wz.voice = voice or "jovial"
+  Wz.go("result")
+  tick(c, 1.5)
+  return Wz.result
+end
+
+do
+  local W = mk("Kettle Wizardkey")
+  local rp, Wz = W.ns.rp, W.ns.rpWizard
+  local r = result(W)
+  local k = r.key
+  check(k and shown(k), "the result has a wheel key")
+  check(k:GetText() == "T", "showing the key: " .. tostring(k:GetText()))
+  check(r.keyLabel and shown(r.keyLabel) and r.keyLabel._text == "Wheel key", "named Wheel key: " .. tostring(r.keyLabel and r.keyLabel._text))
+  check(k.track and k.track._texture == Wz.GAME.plaque, "on the game's plaque, as the accent's switch")
+  -- in the window, clear of the rest of the result
+  local inner = W.env.CreateFrame("Frame", nil, Wz.frame)
+  inner:SetPoint("TOPLEFT", Wz.frame, "TOPLEFT", 16, -16)
+  inner:SetPoint("BOTTOMRIGHT", Wz.frame, "BOTTOMRIGHT", -16, 16)
+  within(W, k, inner, "the key inside the window's edge")
+  within(W, r.keyLabel, inner, "its name inside the window's edge")
+  for name, f in pairs({ keep = r.keep, switch = r.toggle, accent = r.accent, parchment = r.side, again = r.again,
+    portrait = r.frame }) do
+    apart(W, k, f, "the key clear of " .. name)
+    apart(W, r.keyLabel, f, "its name clear of " .. name)
+  end
+  for i, v in ipairs(r.voices) do
+    apart(W, k, v, "the key clear of voice " .. i)
+    apart(W, r.keyStatus, v, "its line clear of voice " .. i)
+  end
+  check(rect(W, k).t < rect(W, r.toggle).b and math.abs(rect(W, k).l - rect(W, r.toggle).l) < 1,
+    "under the accent's switch, lined up with it")
+  -- at rest it takes no keys
+  check(#takers(W) == 0 and not k._scripts.OnKeyDown, "at rest it takes no keys")
+  -- a click: it waits, and says how
+  press(W, k)
+  check(k:GetText() == "Press a key" and #takers(W) == 1 and takers(W)[1] == k, "a click: it waits, alone taking keys")
+  check(shown(r.keyStatus) and (r.keyStatus._text or "") ~= "", "a line under it says how: " .. tostring(r.keyStatus._text))
+  FakeGame.keyDown(W, "K")
+  check(key(W) == "K" and k:GetText() == "K", "K holds the wheel: " .. tostring(key(W)))
+  check(r.keyStatus._text:find("K", 1, true) and r.keyStatus._text:find("holds", 1, true), "said on its line: " .. r.keyStatus._text)
+  check(#takers(W) == 0, "and it lets go of the keyboard")
+  check(shown(Wz.frame) and Wz.screen == "result", "the wizard stays on the result")
+  -- Escape clears it, the wizard staying
+  press(W, k)
+  check(FakeGame.pressEscape(W), "Escape is taken")
+  check(key(W) == nil and k:GetText() == "None", "Escape clears the key")
+  check(shown(Wz.frame), "the wizard stays open")
+  -- in a fight: a line why not, on the wizard
+  FakeGame.enterCombat(W)
+  press(W, k)
+  check(#takers(W) == 0 and r.keyStatus._text:find("fight", 1, true), "in a fight: why not, on its line: " .. r.keyStatus._text)
+  FakeGame.leaveCombat(W)
+  -- closed while it waits: it stops; open again, the key as it is and the line clear
+  press(W, k)
+  Wz.frame:Hide()
+  check(#takers(W) == 0, "closed while waiting: it stops")
+  W.env.SetBinding("T", COMMAND)
+  W.env.SaveBindings(2)
+  r = result(W, "grim")
+  check(r.key == k and k:GetText() == "T" and (r.keyStatus._text or "") == "", "open again: the key, no old line")
+  -- Try again while it waits: it stops
+  press(W, k)
+  press(W, r.again)
+  check(#takers(W) == 0, "Try again while it waits: it stops")
+  r = result(W, "grim")
+  -- Keep is what it was: the voice kept, the wizard closed, the key as it is
+  press(W, r.keep)
+  check(not shown(Wz.frame) and rp.charDB().rpVoice.voice == "grim", "Keep keeps the voice and closes")
+  check(key(W) == "T", "Keep leaves the key as it is")
+  check(#FakeGame.tainted(W) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(W), "; "))
+end
+
+-- a race without an accent: no switch, the key in its place
+do
+  local H = mk("Brightly Keyed", { race = { "Human", "Human" } })
+  local r = result(H)
+  check(not shown(r.toggle) and shown(r.key), "no switch, and the key")
+  local Wz = H.ns.rpWizard
+  local at = rect(H, Wz.frame).t + Wz.RESULT.rowY -- the switch row's top, where an accent has it
+  check(math.abs(rect(H, r.keyRow).t - at) < 1, "the key in the switch's place: " .. rect(H, r.keyRow).t .. ", " .. at)
+end
