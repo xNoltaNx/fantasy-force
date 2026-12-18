@@ -268,8 +268,16 @@ C.READ = {
     if v == nil and bonus == nil then return nil end
     return pct((v or 0) + (bonus or 0))
   end,
-  haste = function()
-    return pct(tonumber((try(GetHaste))) or tonumber((try(UnitSpellHaste, "player"))))
+  -- by role, as Forever's own sheet (PaperDollFrame_SetHaste and its kin): spell haste for spells, ranged haste and
+  -- the ammo's for a hunter, melee haste for the rest (it never calls GetHaste) [ST]
+  haste = function(role)
+    if role == "caster" or role == "healer" then return pct(tonumber((try(UnitSpellHaste, "player")))) end
+    if role == "hunter" then
+      local base, ammo = try(GetRangedHaste)
+      if not tonumber(base) then return nil end
+      return pct(base + num(ammo, 0))
+    end
+    return pct(tonumber((try(GetMeleeHaste))))
   end,
   expertise = function() return pct(tonumber((try(GetExpertise)))) end,
   sp = function() return whole(best(GetSpellBonusDamage)) end,
@@ -279,7 +287,12 @@ C.READ = {
     return tonumber(casting) and whole(casting * 5) or nil
   end,
   pierce = function() return whole(tonumber((try(GetSpellPenetration)))) end,
-  defense = function() return whole(sum3(UnitDefense, "player")) end,
+  -- the skill and its modifier (talents, gear), as Forever's sheet adds them; UnitDefense is only an event there [ST]
+  defense = function()
+    local base, mod = try(UnitDefenseSkill, "player")
+    if not tonumber(base) then return nil end
+    return whole(base + num(mod, 0))
+  end,
   dodge = function() return pct(tonumber((try(GetDodgeChance)))) end,
   parry = function() return pct(tonumber((try(GetParryChance)))) end,
   block = function() return pct(tonumber((try(GetBlockChance)))) end,
@@ -290,6 +303,39 @@ C.READ = {
     return string.format("%.1f a sec", (lo + hi) / 2 / speed)
   end,
 }
+
+-- A talent's rank, by its first rank's spell id, as Forever's talent window has it (C_Traits) [ST]: the active group's
+-- config, each node of its trees, the spell its entry teaches (the one picked, on a choice). Talents aren't stats: read
+-- out of a fight and kept (C.ranks), read again once they change (C.ranksStale, from the watch's events), never in a
+-- fight. 0 when the game won't say.
+function C.readRanks()
+  local S, T = C_SpecializationInfo, C_Traits
+  if type(S) ~= "table" or type(T) ~= "table" or type(T.GetTreeNodes) ~= "function" then return {} end
+  local cfg = try(S.GetCombatConfigIDForSpecGroup, (try(S.GetActiveSpecGroup)))
+  local info = cfg and try(T.GetConfigInfo, cfg)
+  local out = {}
+  for _, tree in ipairs(type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs or {}) do
+    local nodes = try(T.GetTreeNodes, tree)
+    for _, node in ipairs(type(nodes) == "table" and nodes or {}) do
+      local n = try(T.GetNodeInfo, cfg, node)
+      local rank = type(n) == "table" and num(n.currentRank, 0) or 0
+      local entry = rank > 0 and (type(n.activeEntry) == "table" and n.activeEntry.entryID
+        or type(n.entryIDs) == "table" and n.entryIDs[1])
+      local e = entry and try(T.GetEntryInfo, cfg, entry)
+      local d = type(e) == "table" and e.definitionID and try(T.GetDefinitionInfo, e.definitionID)
+      local spell = type(d) == "table" and tonumber(d.spellID)
+      if spell then out[spell] = math.max(out[spell] or 0, rank) end
+    end
+  end
+  return out
+end
+function C.talentRank(spell)
+  if not C.ranks or (C.ranksStale and not try(InCombatLockdown)) then
+    local ok, r = pcall(C.readRanks)
+    if ok and type(r) == "table" then C.ranks, C.ranksStale = r, nil end
+  end
+  return C.ranks and C.ranks[spell] or 0
+end
 
 -- A stat's plain line for a class and role.
 function C.statLine(key, class, role)
@@ -3153,9 +3199,11 @@ if C.watch then
   for _, ev in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED", "UNIT_STATS", "UNIT_AURA", "PLAYER_LEVEL_UP",
     "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "GET_ITEM_INFO_RECEIVED", "PLAYER_GUILD_UPDATE",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_STARTED_MOVING", "CURSOR_CHANGED", "CURSOR_UPDATE",
-    "UNIT_MODEL_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" }) do
+    "UNIT_MODEL_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRAIT_CONFIG_UPDATED", "ACTIVE_TALENT_GROUP_CHANGED" }) do
     pcall(C.watch.RegisterEvent, C.watch, ev)
   end
+  local TALENTS = { TRAIT_CONFIG_UPDATED = true, ACTIVE_TALENT_GROUP_CHANGED = true, PLAYER_TALENT_UPDATE = true,
+    CHARACTER_POINTS_CHANGED = true }
   pcall(C.watch.RegisterEvent, C.watch, "PLAYER_LOGIN") -- a Hero View a /reload cut short (C.heroMark)
   pcall(C.watch.RegisterEvent, C.watch, "GLOBAL_MOUSE_DOWN") -- a click elsewhere closes a kept tip or the picker
   C.watch:SetScript("OnEvent", function(_, event, unit)
@@ -3175,6 +3223,8 @@ if C.watch then
       if C.frame and C.frame:IsVisible() then pcall(C.drawCursor) end
       return
     end
+    -- the talents changed: their ranks read again, out of a fight (C.talentRank)
+    if TALENTS[event] then C.ranksStale = true end
     if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_STARTED_MOVING" then
       pcall(C.heroView, false)
       if event == "PLAYER_STARTED_MOVING" then return end

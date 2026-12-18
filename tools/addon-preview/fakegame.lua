@@ -1077,7 +1077,14 @@ function FakeGame.newClient(o)
   env.CR_HIT_MELEE, env.CR_HIT_RANGED, env.CR_HIT_SPELL = 6, 7, 8
   env.GetCombatRatingBonus = function(cr) return RATINGS[cr] and stat(RATINGS[cr]) or 0 end
   env.GetManaRegen = function() return stat("mp5") / 5, stat("mp5") / 5 end
-  env.UnitDefense = function() return stat("defense", 300), 0 end
+  -- defense as Forever has it: UnitDefenseSkill's base and modifier (opts.stats defense, defenseMod); UnitDefense is
+  -- only an event there
+  env.UnitDefenseSkill = function() return stat("defense", 300), stat("defenseMod", 0) end
+  -- haste, each the way Forever's sheet reads it: spell, melee, ranged and its ammo's (opts.stats spellHaste,
+  -- meleeHaste, rangedHaste, ammoHaste)
+  env.UnitSpellHaste = function() return stat("spellHaste") end
+  env.GetMeleeHaste = function() return stat("meleeHaste") end
+  env.GetRangedHaste = function() return stat("rangedHaste"), stat("ammoHaste") end
   env.GetDodgeChance = function() return stat("dodge") end
   env.GetParryChance = function() return stat("parry") end
   env.GetBlockChance = function() return stat("block") end
@@ -1597,6 +1604,9 @@ function FakeGame.newClient(o)
   -- (C_Traits.GetConfigInfo), the tree's groups by name (GetGroupDisplayInfoByTreeID) and the points spent in each
   -- (GetGroupCurrencyInfo). SetActiveSpecGroup is kept in client.specCalls and is a cast: the group changes 5 seconds on
   -- (ACTIVE_TALENT_GROUP_CHANGED); in a fight the game refuses it (client.errors).
+  -- Each talent's rank: opts.talents.ranks = { [group] = { [first-rank spell id] = rank } }, read as the game's talent
+  -- window does: the tree's nodes (GetTreeNodes), a node's rank and entries (GetNodeInfo), an entry's definition
+  -- (GetEntryInfo) and the spell it teaches (GetDefinitionInfo). Every talent any group has is a node of the tree.
   client.specCalls = {}
   if o.talents then
     local T = o.talents
@@ -1621,7 +1631,34 @@ function FakeGame.newClient(o)
       end,
     }
     local function groupOf(cfg) return T.groups[cfg - 1000] end
+    -- the tree's nodes: one a talent, numbered in spell order (5000 on); entry = node + 10000, definition = entry + 10000
+    local function spells()
+      local seen, out = {}, {}
+      for _, g in pairs(T.ranks or {}) do
+        for spell in pairs(g) do if not seen[spell] then seen[spell] = true out[#out + 1] = spell end end
+      end
+      table.sort(out)
+      return out
+    end
     env.C_Traits = {
+      GetTreeNodes = function(tree)
+        local out = {}
+        if tree ~= TREE then return out end
+        for i in ipairs(spells()) do out[i] = 5000 + i end
+        return out
+      end,
+      GetNodeInfo = function(cfg, node)
+        local spell = spells()[node - 5000]
+        if not spell then return { ID = 0, currentRank = 0, entryIDs = {} } end
+        local own = (T.ranks or {})[cfg - 1000] or {}
+        return { ID = node, currentRank = own[spell] or 0, activeRank = own[spell] or 0, maxRanks = 5,
+          entryIDs = { node + 10000 } }
+      end,
+      GetEntryInfo = function(_, entry) return { definitionID = entry + 10000, maxRanks = 5 } end,
+      GetDefinitionInfo = function(def)
+        local spell = spells()[def - 20000 - 5000]
+        return { spellID = spell }
+      end,
       GetConfigInfo = function(cfg)
         if not groupOf(cfg) then return nil end
         return { ID = cfg, type = 1, name = "", treeIDs = { TREE }, usesSharedActionBars = true }

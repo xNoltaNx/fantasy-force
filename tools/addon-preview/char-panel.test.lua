@@ -401,6 +401,22 @@ do
       check(#C.stats(class, role).best >= 4, class .. " " .. role .. " has its best stats")
     end
   end
+  -- Defense as Forever's own sheet reads it: UnitDefenseSkill's base and its modifier (UnitDefense is only an event
+  -- there, so the page showed nothing) [ST]
+  check(A.env.UnitDefense == nil, "(the fake game has no UnitDefense, as Forever)")
+  A.opts.stats.defense, A.opts.stats.defenseMod = 420, 20
+  check(C.readStat("defense", "tank") == "440", "Defense: the skill and its modifier: " .. tostring(C.readStat("defense", "tank")))
+  -- Haste as Forever's sheet reads it, by role: a caster's or healer's spell haste, a hunter's ranged haste and its
+  -- ammo's, the rest their melee haste; never GetHaste, which Forever's sheet never calls [ST]
+  A.env.GetHaste = function() return 99 end
+  local st = A.opts.stats
+  st.spellHaste, st.meleeHaste, st.rangedHaste, st.ammoHaste = 2, 3, 4, 1.5
+  check(C.READ.haste("caster") == "2%" and C.READ.haste("healer") == "2%", "a caster's haste: spell haste: " .. tostring(C.READ.haste("caster")))
+  check(C.READ.haste("hunter") == "5.5%", "a hunter's: ranged haste and the ammo's: " .. tostring(C.READ.haste("hunter")))
+  for _, r in ipairs({ "melee", "tank", "agility" }) do
+    check(C.READ.haste(r) == "3%", "a " .. r .. "'s: melee haste: " .. tostring(C.READ.haste(r)))
+  end
+  A.env.GetHaste = nil
 end
 
 -- -------------------------------------------------------- opening and closing --
@@ -1173,6 +1189,37 @@ do
   PC.drawStats()
   check(plain(s.rows[1].name:GetText()) == "Hit", "picking Caster: a caster's best first: " .. plain(s.rows[1].name:GetText()))
   check(PC.spec() == "Holy", "the spec from the tree with the most points")
+end
+
+-- A talent's rank, from Forever's talent window (C_Traits: the active group's config, each node's rank and the
+-- spell its entry teaches) [ST]: read out of a fight and kept, read again when the talents change.
+do
+  local ranks = { { [11222] = 5, [29438] = 3, [11080] = 2 }, { [11222] = 0, [29438] = 3 } }
+  local K = mk("Kettle Brewgut", "MAGE", { talents = { trees = { "Arcane", "Fire", "Frost" }, active = 1,
+    groups = { { 32, 16, 3 }, { 0, 48, 3 } }, ranks = ranks } })
+  local KC = K.ns.char
+  check(KC.talentRank(11222) == 5 and KC.talentRank(29438) == 3, "Arcane Focus 5/5 and Precision 3/3: "
+    .. tostring(KC.talentRank(11222)) .. ", " .. tostring(KC.talentRank(29438)))
+  check(KC.talentRank(12345) == 0, "a talent not taken: 0")
+  -- kept: the window isn't read again till the talents change
+  ranks[1][11222] = 3
+  check(KC.talentRank(11222) == 5, "kept till the talents change")
+  K.fire("TRAIT_CONFIG_UPDATED", 1001)
+  check(KC.talentRank(11222) == 3, "read again when they do: " .. tostring(KC.talentRank(11222)))
+  -- in a fight the last read stands; after it, the new one
+  K.combat = true
+  ranks[1][11222] = 4
+  K.fire("TRAIT_CONFIG_UPDATED", 1001)
+  check(KC.talentRank(11222) == 3, "in a fight: the last read: " .. tostring(KC.talentRank(11222)))
+  K.combat = false
+  K.fire("PLAYER_REGEN_ENABLED")
+  check(KC.talentRank(11222) == 4, "after it, read again: " .. tostring(KC.talentRank(11222)))
+  -- the other group's, once it's the active one
+  K.opts.talents.active = 2
+  K.fire("ACTIVE_TALENT_GROUP_CHANGED", 2, 1)
+  check(KC.talentRank(11222) == 0 and KC.talentRank(29438) == 3, "the other group's ranks: " .. tostring(KC.talentRank(11222)))
+  -- a game that won't say: 0, never an error
+  check(C.talentRank(11222) == 0, "no talent window to read: 0")
 end
 
 -- --------------------------------------------------------------- the hero --
