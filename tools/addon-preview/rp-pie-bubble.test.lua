@@ -2,8 +2,9 @@
 -- by kos.test.ts). The Director, 17 Dec, on the warlock's Demons ring: "looks good can we try a version that keeps
 -- [the] responses to a nested bubble?" A: the ring round its slice (as before); B: a round bubble out along the slice's
 -- line, clear of the pie, its choices round its own middle (its own dead zone), a tail of beads back to the slice. The
--- editor's "Nested choices: Ring / Bubble" switches it in place, kept per character; the ring until the Director picks.
--- Flick and click work the same in both, in a fight too (the game's own snippets know the bubble's place).
+-- editor's "Nested choices: Ring / Bubble" switches it in place, kept per character; the bubble unless a character
+-- picks Ring (the Director picked Bubble, 17 Dec). Flick and click work the same in both, in a fight too (the game's
+-- own snippets know the bubble's place).
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -140,7 +141,9 @@ local MAGE = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: 
 local Z = mk("Zuljin Ashtusk", "MAGE", MAGE)
 local W, G, rp = Z.ns.rpWheel, Z.ns.rpPieRing, Z.ns.rp
 check(G and G.bubble and G.layout and G.setLayout, "the bubble layout is in the ring part (RpPieRing.lua)")
-check(G.layout() == "ring", "until the Director picks, nested choices stay a ring: " .. tostring(G.layout()))
+-- a fresh character (nothing kept for nested choices): the bubble, the Director's pick
+check(rp.charDB().rpNested == nil, "a fresh character has no pick of its own kept")
+check(G.layout() == "bubble", "a fresh character's nested choices open in a bubble: " .. tostring(G.layout()))
 
 -- ------------------------------------------------------------------ the geometry --
 -- The bubble out along its slice's line: clear of every slice of the pie, each choice inside it round its own middle,
@@ -362,8 +365,12 @@ do
 end
 
 -- ------------------------------------------- the switch: the editor, in place, per character --
+-- From the default: a fresh character's editor has Bubble picked and its cities open in a bubble; Ring picked, they
+-- move round Portal where they are, the pie still open.
 do
-  G.setLayout("ring")
+  local E = mk("Ezra Fresh", "MAGE", MAGE)
+  local W, G, rp = E.ns.rpWheel, E.ns.rpPieRing, E.ns.rp
+  check(rp.charDB().rpNested == nil and G.layout() == "bubble", "a fresh character: the bubble, nothing kept")
   rp.openEditor()
   local row = rp.edit and rp.edit.nested
   check(row and row.buttons and #row.buttons == 2, "the editor has Nested choices: Ring / Bubble")
@@ -371,47 +378,52 @@ do
   check(ring.value == "ring" and bubble.value == "bubble" and ring.text:GetText() == "Ring" and bubble.text:GetText() == "Bubble",
     "its two: Ring, Bubble")
   check(rp.edit.nestedLabel and rp.edit.nestedLabel:GetText() == "Nested choices", "its name: Nested choices")
+  check(bubble:GetChecked() and not ring:GetChecked(), "a fresh character: Bubble picked")
+  -- Portal's cities open to click in a bubble; Ring picked: they move round Portal where they are, the pie still open
+  mouse(E, CX, CY)
+  FakeGame.keyDown(E, "T")
+  FakeGame.keyUp(E, "T")
+  tick(E, 0.4)
+  local portal = sliceFor(E, "portal")
+  mouse(E, centre(E, portal))
+  FakeGame.mouseClick(E)
+  tick(E, 0.4)
+  check(G.cur and G.cur.layout == "bubble" and G.bub:IsShown(), "open in a bubble")
+  clearOfPie(E, "a fresh character's bubble")
+  local framesBefore = #E.frames
+  FakeGame.click(E, ring)
+  check(rp.charDB().rpNested == "ring" and G.layout() == "ring", "Ring: kept for this character")
   check(ring:GetChecked() and not bubble:GetChecked(), "Ring picked")
-  -- Portal's cities open to click as a ring; Bubble picked: they move into a bubble where they are, the pie still open
-  mouse(Z, CX, CY)
-  FakeGame.keyDown(Z, "T")
-  FakeGame.keyUp(Z, "T")
-  tick(Z, 0.4)
-  mouse(Z, centre(Z, sliceFor(Z, "portal")))
-  FakeGame.mouseClick(Z)
-  tick(Z, 0.4)
-  check(G.cur and G.cur.layout == "ring", "open as a ring")
-  local framesBefore = #Z.frames
-  FakeGame.click(Z, bubble)
-  check(rp.charDB().rpNested == "bubble" and G.layout() == "bubble", "Bubble: kept for this character")
-  check(bubble:GetChecked() and not ring:GetChecked(), "Bubble picked")
-  tick(Z, 0.4)
-  check(W.shown() and G.cur and G.cur.layout == "bubble" and G.bub:IsShown(), "in place: the open cities move into a bubble")
-  clearOfPie(Z, "switched in place")
-  local tb = ringFor(Z, "thunderbluff")
-  mouse(Z, centre(Z, tb))
-  local casts = #Z.casts
-  FakeGame.mouseClick(Z)
-  check(#Z.casts == casts + 1 and lastCast(Z).spell == "Portal: Thunder Bluff", "and a click there casts")
-  tick(Z, 0.4)
+  tick(E, 0.4)
+  check(W.shown() and G.cur and G.cur.layout == "ring" and not G.bub:IsShown(), "in place: the open cities move round Portal")
+  local rx, ry = G.ringCentre()
+  local px, py = centre(E, portal)
+  check(math.abs(rx - px) < 0.5 and math.abs(ry - py) < 0.5, "switched in place: round Portal")
+  local tb = ringFor(E, "thunderbluff")
+  mouse(E, centre(E, tb))
+  local casts = #(E.casts or {})
+  FakeGame.mouseClick(E)
+  check(#E.casts == casts + 1 and lastCast(E).spell == "Portal: Thunder Bluff", "and a click there casts")
+  tick(E, 0.4)
   -- the held key takes it at once too
-  flickTo(Z, "portal")
-  check(G.cur.layout == "bubble", "the next flick: the bubble")
-  toward(Z, ringFor(Z, "orgrimmar"), 70)
-  casts = #Z.casts
-  FakeGame.keyUp(Z, "T")
-  check(#Z.casts == casts + 1 and lastCast(Z).spell == "Portal: Orgrimmar", "and its flick casts")
-  tick(Z, 0.4)
-  check(#Z.frames - framesBefore < 40, "no second copy of the pie made: " .. (#Z.frames - framesBefore) .. " frames")
-  -- back to Ring
-  FakeGame.click(Z, ring)
-  check(rp.charDB().rpNested == "ring" and G.layout() == "ring", "Ring again")
-  Z.ns.rp.edit.frame:Hide()
-  -- kept per character: another character's own pick, and a character with Bubble kept logs in with it
-  local Y = mk("Yazz Bubbles", "MAGE", MAGE, { charDB = { rpVoice = { voice = "jovial" }, rpNested = "bubble" } })
-  check(Y.ns.rpPieRing.layout() == "bubble", "a character with Bubble kept: the bubble at login")
+  flickTo(E, "portal")
+  check(G.cur.layout == "ring", "the next flick: the ring")
+  toward(E, ringFor(E, "orgrimmar"), 70)
+  casts = #E.casts
+  FakeGame.keyUp(E, "T")
+  check(#E.casts == casts + 1 and lastCast(E).spell == "Portal: Orgrimmar", "and its flick casts")
+  tick(E, 0.4)
+  check(#E.frames - framesBefore < 40, "no second copy of the pie made: " .. (#E.frames - framesBefore) .. " frames")
+  -- back to Bubble
+  FakeGame.click(E, bubble)
+  check(rp.charDB().rpNested == "bubble" and G.layout() == "bubble", "Bubble again")
+  rp.edit.frame:Hide()
+  check(#E.blocked == 0 and #FakeGame.tainted(E) == 0, "nothing blocked, nothing of the game's touched")
+  -- kept per character: another character's own pick, and a character with Ring kept logs in with it
+  local Y = mk("Yazz Rings", "MAGE", MAGE, { charDB = { rpVoice = { voice = "jovial" }, rpNested = "ring" } })
+  check(Y.ns.rpPieRing.layout() == "ring", "a character with Ring kept: the ring at login")
   flickTo(Y, "portal")
-  check(Y.ns.rpPieRing.cur.layout == "bubble", "and its flick opens one")
+  check(Y.ns.rpPieRing.cur.layout == "ring", "and its flick opens one")
   FakeGame.keyUp(Y, "T")
   check(#Y.blocked == 0 and #FakeGame.tainted(Y) == 0, "nothing blocked, nothing of the game's touched")
 end

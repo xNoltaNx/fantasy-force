@@ -55,9 +55,11 @@ local function copySets(list)
   return out
 end
 
+-- Each character has Ring kept for nested choices (the bubble is the default: rp-pie-bubble.test.lua has ten sets in
+-- one), so the sets' ring is tested here.
 local function mk(name, extra)
   local opts = { name = name, class = "MAGE", race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
-    charDB = { rpVoice = { voice = "jovial" } }, hardware = true, bindingsXml = BINDINGS_XML,
+    charDB = { rpVoice = { voice = "jovial" }, rpNested = "ring" }, hardware = true, bindingsXml = BINDINGS_XML,
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return { { name = name, class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
   for k, v in pairs(extra or {}) do opts[k] = v end

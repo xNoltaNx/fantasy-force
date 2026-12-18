@@ -234,12 +234,13 @@ const FLY_SHOW = `
   if G.bub and G.bub:IsShown() then parts[#parts + 1] = G.bub end
   P.crop(wheelParts(parts), 16, 430)
 `;
-const RP_FLY = RP + RP_ALL + RP_RING + FLY_SHOW;
-// the same in the editor's other layout for nested choices: the cities in a bubble of their own, out past Portal
+// (Ring picked in the editor: the bubble is the default for nested choices, the Director's pick, 17 Dec.)
+const RP_FLY = RP + RP_ALL + RP_RING + 'G.setLayout("ring")' + FLY_SHOW;
+// the same in the default layout for nested choices: the cities in a bubble of their own, out past Portal
 const RP_BUBBLE = RP + RP_ALL + RP_RING + 'G.setLayout("bubble")' + FLY_SHOW;
-// The ring's clip: the wheel open, the mouse goes to Portal and clicks (the cities open round it, the wheel set back),
-// rests on Orgrimmar (its tooltip), then Undercity (greyed: not learned).
-const RP_FLY_CLIP_SETUP = RP + RP_ALL + RP_RING + `
+// The ring's clip (Ring picked): the wheel open, the mouse goes to Portal and clicks (the cities open round it, the
+// wheel set back), rests on Orgrimmar (its tooltip), then Undercity (greyed: not learned).
+const RP_FLY_CLIP_SETUP = RP + RP_ALL + RP_RING + 'G.setLayout("ring")' + `
   client.env.GetSpellInfo = function(s) if s == "Portal: Undercity" then return nil end return s end
   P.openWheel()
   local portal = P.slice("portal")

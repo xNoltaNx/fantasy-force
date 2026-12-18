@@ -32,9 +32,11 @@ local function check(cond, msg)
   if not cond then error(msg, 2) end
 end
 
+-- Each character has Ring kept for nested choices (the bubble is the default: rp-pie-bubble.test.lua), so this tests
+-- the ring.
 local function mk(name, class, known, extra)
   local opts = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
-    charDB = { rpVoice = { voice = "jovial" } }, known = known, hardware = true, bindingsXml = BINDINGS_XML,
+    charDB = { rpVoice = { voice = "jovial" }, rpNested = "ring" }, known = known, hardware = true, bindingsXml = BINDINGS_XML,
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
   for k, v in pairs(extra or {}) do opts[k] = v end

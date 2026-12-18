@@ -23,7 +23,7 @@
 -- Nothing of the game's is written to: our own frames, our own attributes, the game's own calls.
 --
 -- Two layouts of the nested level, one part (the editor's "Nested choices: Ring / Bubble", kept per character,
--- FantasyForceCharDB.rpNested; the ring until the Director picks). Ring: the choices fan round the slice itself, as
+-- FantasyForceCharDB.rpNested; the bubble unless the character picked Ring: the Director picked Bubble, 17 Dec). Ring: the choices fan round the slice itself, as
 -- above. Bubble (the Director, 17 Dec, on the warlock's Demons ring: "can we try a version that keeps [the] responses
 -- to a nested bubble?"): a round bubble pops out along the slice's line from the pie's middle, clear of the whole pie,
 -- a tail of beads back to its slice; its choices sit round its own middle (its own dead zone, with a glint pointing
@@ -69,10 +69,10 @@ G.LAYOUTS = { "ring", "bubble" }
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 
--- The character's pick for nested choices: "ring" (the default) or "bubble".
+-- The character's pick for nested choices: "bubble" (the default) or "ring".
 function G.layout()
   local ok, c = pcall(rp.charDB)
-  return (ok and type(c) == "table" and c.rpNested == "bubble") and "bubble" or "ring"
+  return (ok and type(c) == "table" and c.rpNested == "ring") and "ring" or "bubble"
 end
 
 -- What's drawn now: the layout the snippets were last set for (in a fight the pick waits for its end).
