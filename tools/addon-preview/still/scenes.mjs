@@ -213,42 +213,46 @@ const RP_CLIP_FRAME = `
   P.update(1 / 60)
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x, y
 `;
-// Portal's three cities flown out, the mouse on Orgrimmar (its tooltip beside the wheel); Undercity greyed (not learned)
-const RP_FLY = RP + RP_ALL + `
+// Portal's three cities in a ring round it (RpPieRing.lua), the wheel set back behind, the mouse on Orgrimmar (its
+// tooltip beside the wheel); Undercity greyed (not learned)
+const RP_RING = `
+  local G = client.ns.rpPieRing
+  local function ringParts() local fs = {} for _, rb in ipairs(G.buttons) do if rb.item then fs[#fs + 1] = rb end end return fs end
+  local function ringFor(key) for _, rb in ipairs(G.buttons) do if rb.item and rb.item.opt.key == key then return rb end end end
+`;
+const RP_FLY = RP + RP_ALL + RP_RING + `
   client.env.GetSpellInfo = function(s) if s == "Portal: Undercity" then return nil end return s end
   P.openWheel()
   Fake.click(client, P.slice("portal"))
   for _ = 1, 30 do P.update(1 / 60) end
-  local A = client.ns.rpActions
-  local org = A.flyButtons[1]
+  local org = ringFor("orgrimmar")
   org._scripts.OnEnter(org)
   for _ = 1, 12 do P.update(1 / 60) end
   local x, y = org:GetCenter()
   _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 4, y - 6
-  P.crop(wheelParts(A.flyButtons), 16, 430)
+  P.crop(wheelParts(ringParts()), 16, 430)
 `;
-// The fly-out's clip: the wheel open, the mouse goes to Portal and clicks (the cities fly out from it), rests on
-// Orgrimmar (its tooltip), then Undercity (greyed: not learned).
-const RP_FLY_CLIP_SETUP = RP + RP_ALL + `
+// The ring's clip: the wheel open, the mouse goes to Portal and clicks (the cities open round it, the wheel set back),
+// rests on Orgrimmar (its tooltip), then Undercity (greyed: not learned).
+const RP_FLY_CLIP_SETUP = RP + RP_ALL + RP_RING + `
   client.env.GetSpellInfo = function(s) if s == "Portal: Undercity" then return nil end return s end
   P.openWheel()
-  local A = client.ns.rpActions
   local portal = P.slice("portal")
   Fake.click(client, portal)
   for _ = 1, 30 do P.update(1 / 60) end
   local function at(f) local x, y = f:GetCenter() return x, y end
   local px, py = at(portal)
-  local ox, oy = at(A.flyButtons[1])
-  local ux, uy = at(A.flyButtons[2])
-  P.crop(wheelParts(A.flyButtons), 16, 430)
-  client.ns.rp.closeFlyout(true)
+  local ox, oy = at(ringFor("orgrimmar"))
+  local ux, uy = at(ringFor("undercity"))
+  P.crop(wheelParts(ringParts()), 16, 430)
+  G.close(true)
   client.env.GameTooltip:Hide()
   for _ = 1, 3 do P.update(1 / 60) end
   P.clip = { hover = nil, keys = { { 0, px - 60, py + 70 }, { 0.5, px, py }, { 0.95, px, py }, { 1.4, ox, oy }, { 2.4, ox, oy },
     { 2.8, ux, uy }, { 3.6, ux, uy } }, presses = { { 0.7, "down" }, { 0.78, "up" } } }
 `;
 const RP_FLY_CLIP_FRAME = `
-  local c, W, A = P.clip, client.ns.rpWheel, client.ns.rpActions
+  local c, W, G = P.clip, client.ns.rpWheel, client.ns.rpPieRing
   local t = FRAME / 60
   local function ease(u) return u * u * (3 - 2 * u) end
   local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
@@ -264,8 +268,8 @@ const RP_FLY_CLIP_FRAME = `
   for _, b in ipairs(W.slices or {}) do
     if b.sit and b:IsShown() and b:IsMouseEnabled() and b:IsMouseOver() then over = b end
   end
-  for _, b in ipairs(A.flyButtons or {}) do
-    if b:IsShown() and b:IsMouseEnabled() and b:IsMouseOver() then over = b end
+  for _, b in ipairs(G.buttons or {}) do
+    if b.item and b:IsShown() and b:IsMouseEnabled() and b:IsMouseOver() then over = b end
   end
   if over ~= c.hover then
     if c.hover and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end

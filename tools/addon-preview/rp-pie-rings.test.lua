@@ -138,6 +138,9 @@ do
     if o ~= portal then check(near(o:GetAlpha(), W.BACK_ALPHA, 0.005), o.sit.label .. " well back behind the ring: " .. o:GetAlpha()) end
   end
   check(near(portal:GetAlpha(), 1, 0.005), "Portal, the ring's middle, in front")
+  -- its name gives way to the ring's (five round a slice would sit on it)
+  check(portal.label:GetAlpha() < 0.01 and portal.plate:GetAlpha() < 0.01, "Portal's own name gone while its ring is out: "
+    .. portal.label:GetAlpha())
   local org = ringFor(Z, "orgrimmar")
   toward(Z, org, 70)
   check(org.hover and org.label:GetAlpha() > 0.9, "toward Orgrimmar: picked, its name showing")
@@ -230,6 +233,10 @@ do
   tick(Z, 0.3)
   check(not G.isOpen(), "back in the pie's middle: the ring shuts")
   for _, o in ipairs(slices(Z)) do check(o:GetAlpha() > 0.99, o.sit.label .. " back in full") end
+  local portal = sliceFor(Z, "portal")
+  mouse(Z, CX + portal.spot.x * 0.4, CY + portal.spot.y * 0.4)
+  tick(Z, 0.2)
+  check(portal.hover and portal.label:GetAlpha() > 0.99, "toward Portal again, short of it: its name back")
   local water = sliceFor(Z, "water")
   local r = math.sqrt(water.spot.x ^ 2 + water.spot.y ^ 2)
   mouse(Z, CX + water.spot.x / r * 60, CY + water.spot.y / r * 60)

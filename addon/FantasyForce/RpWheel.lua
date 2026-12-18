@@ -608,8 +608,8 @@ function wheel.draw(b)
     b.drawnGrey = g
     greyed(b.icon, g)
   end
-  b.label:SetAlpha(b.h)
-  b.plate:SetAlpha(b.h * 0.65)
+  b.label:SetAlpha(b.h * (b.named or 1))
+  b.plate:SetAlpha(b.h * 0.65 * (b.named or 1))
   -- it takes the mouse once nearly in place, so one sweeping out under a resting mouse doesn't flash its tooltip; none
   -- while the pie's key is held (the direction picks)
   local mouse = wheel.isOpen and not wheel.held and p >= wheel.MOUSE_AT
@@ -638,9 +638,10 @@ function wheel.step(elapsed)
   local moving, sum, n = false, 0, 0
   for i = 1, #wheel.list do
     local b = wheel.slices[i]
-    local fade, grey = 1, 0
-    if b ~= wheel.front then fade, grey = fadeBack, back end
-    if fade ~= b.fade or grey ~= b.grey then b.fade, b.grey, b.drawnP = fade, grey, nil end
+    -- the slice in front keeps its picture, its name giving way to the ring's
+    local fade, grey, named = 1, 0, 1 - back
+    if b ~= wheel.front then fade, grey, named = fadeBack, back, 1 end
+    if fade ~= b.fade or grey ~= b.grey or named ~= b.named then b.fade, b.grey, b.named, b.drawnP = fade, grey, named, nil end
     local t = dt
     if b.delay > 0 then -- still waiting its turn; what's left of the frame after it moves it
       b.delay = b.delay - dt
