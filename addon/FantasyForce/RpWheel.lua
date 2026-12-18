@@ -259,6 +259,72 @@ end
 -- Shared with the fly-out (RpActions.lua): one look for every round button.
 wheel.roundButton, wheel.sizeRound, wheel.outCubic, wheel.outBack = roundButton, sizeRound, outCubic, outBack
 
+-- Reagent count badge in the bottom-right corner inside the circular icon (matching WoW's action-bar counts):
+-- outlined Arial Narrow with a crisp drop shadow, white when stocked and soft red at 0.
+wheel.COUNT_PAD_X, wheel.COUNT_PAD_Y = -5, 5
+
+function wheel.addCount(b)
+  local c = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+  try(c.SetDrawLayer, c, "OVERLAY", 2)
+  local path, size = try(c.GetFont, c)
+  if type(path) == "string" and num(size, 0) > 0 then
+    try(c.SetFont, c, path, min(num(size, 10), 10), "OUTLINE")
+  end
+  try(c.SetShadowOffset, c, 1, -1)
+  try(c.SetShadowColor, c, 0, 0, 0, 0.9)
+  try(c.SetJustifyH, c, "RIGHT")
+  try(c.SetJustifyV, c, "BOTTOM")
+  c:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMRIGHT", wheel.COUNT_PAD_X, wheel.COUNT_PAD_Y)
+  c:Hide()
+  b.count = c
+  return c
+end
+
+function wheel.formatCount(n)
+  n = floor(num(n, 0))
+  if n > 99 then return "99+" end
+  if n < 0 then n = 0 end
+  return tostring(n)
+end
+
+function wheel.setCount(b, s)
+  if not (b and b.count) then return end
+  local A = ns.rpActions
+  local info = A and A.reagentInfo and A.reagentInfo(s) or nil
+  if not info then
+    b.count:SetText("")
+    b.count:Hide()
+    return
+  end
+  b.count:SetText(wheel.formatCount(info.count))
+  if info.count > 0 then b.count:SetTextColor(1, 1, 1) else b.count:SetTextColor(1, 0.35, 0.35) end
+  b.count:Show()
+end
+
+function wheel.reagentLine(s)
+  local A = ns.rpActions
+  local info = A and A.reagentInfo and A.reagentInfo(s) or nil
+  if not info then return nil end
+  local head = info.group and "Group reagent: " or "Reagent: "
+  local text = head .. info.name .. " (" .. tostring(info.count) .. ")"
+  if info.count > 0 then return text, 0.85, 0.85, 0.85 end
+  return text, 1, 0.35, 0.35
+end
+
+function wheel.refreshCounts()
+  if not wheel.isOpen then return end
+  for i = 1, #(wheel.list or {}) do
+    local b = wheel.slices[i]
+    if b and b.sit then wheel.setCount(b, b.sit) end
+  end
+  local ring = ns.rpPieRing
+  if ring and ring.refreshCounts then pcall(ring.refreshCounts) end
+  local b, tt = wheel.tipped, GameTooltip
+  if b and tt and b.sit and try(tt.IsOwned, tt, b) then
+    if wheel.reagentLine(b.sit) ~= wheel.tipReagent then pcall(wheel.tip, b) end
+  end
+end
+
 -- -------------------------------------------------------------------- the icon --
 
 -- Where the icon sits: where it was dropped (for the account), else left of the middle, where the whole wheel fits.
@@ -558,6 +624,7 @@ function wheel.slice(i)
   b = newFrame("Button", nil, wheel.frame)
   if not b then return nil end
   roundButton(b, R.ICON_DIR .. R.ICON_NONE, wheel.ICON_FRAC, wheel.CROP)
+  wheel.addCount(b)
   try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
   try(b.SetHitRectInsets, b, -4, -4, -4, -4) -- no dead gap between two buttons
   b.p, b.h, b.delay = 0, 0, 0
@@ -658,12 +725,14 @@ function wheel.refresh()
       try(b.icon.SetTexCoord, b.icon, crop, 1 - crop, crop, 1 - crop)
     end
     b.label:SetText(s.label)
+    wheel.setCount(b, s)
     placeLabel(b)
     far = max(far, sqrt(b.spot.x ^ 2 + b.spot.y ^ 2))
   end
   for i = #list + 1, #wheel.slices do
     local b = wheel.slices[i]
     b.sit, b.p, b.delay = nil, 0, 0
+    wheel.setCount(b, nil)
     b:Hide()
   end
   f.radius = far + wheel.BTN / 2 + 18
@@ -981,7 +1050,8 @@ function wheel.tickTip(dt)
     wheel.tipped = nil
     return
   end
-  if wheel.restClock(b.sit) ~= wheel.tipClock or rp.castNote(b.sit) ~= wheel.tipNote then wheel.tip(b) end
+  if wheel.restClock(b.sit) ~= wheel.tipClock or rp.castNote(b.sit) ~= wheel.tipNote
+    or wheel.reagentLine(b.sit) ~= wheel.tipReagent then wheel.tip(b) end
 end
 
 -- A rest's clock for s's tooltip ("3:12"), while its line rests (rp.restLeft); nil when it doesn't.
@@ -993,13 +1063,16 @@ end
 -- A situation's (or a fly-out spell's) tooltip text: its name, its first line, what it casts, how long its line rests
 -- (counting down while it's up: wheel.step), what each click does.
 function wheel.tipLines(tt, s)
-  wheel.tipClock, wheel.tipNote = nil, nil
+  wheel.tipClock, wheel.tipNote, wheel.tipReagent = nil, nil, nil
   if s.tip then return s.tip(tt, s) end -- a slice of its own (the pie's Sets)
   try(tt.SetText, tt, s.label)
   if not s.silent and s.lines and s.lines[1] then try(tt.AddLine, tt, rp.lineLabel(s.lines[1]), 1, 1, 1, true) end
   local cast = rp.castNote(s)
   wheel.tipNote = cast
   if cast then try(tt.AddLine, tt, cast, 0.5, 0.85, 1, true) end
+  local rLine, rr, rg, rb = wheel.reagentLine(s)
+  wheel.tipReagent = rLine
+  if rLine then try(tt.AddLine, tt, rLine, rr, rg, rb, true) end
   if not s.silent then
     local clock = wheel.restClock(s)
     wheel.tipClock = clock
@@ -1068,8 +1141,13 @@ end
 
 local ev = newFrame("Frame")
 if ev then
-  pcall(ev.RegisterEvent, ev, "PLAYER_LOGIN")
-  ev:SetScript("OnEvent", function()
+  for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BAG_UPDATE" }) do pcall(ev.RegisterEvent, ev, e) end
+  ev:SetScript("OnEvent", function(_, event)
+    if event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE" then
+      pcall(wheel.refreshCounts)
+      return
+    end
+
     pcall(function()
       local c = rp.charDB()
       -- the test build's bar kept its shown-or-not as rpBar

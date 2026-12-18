@@ -239,10 +239,18 @@ function FakeGame.newClient(o)
   function Frame.SetFontObject(f, fo) f._font = fontName(fo) or f._font end
   function Frame.GetFontObject(f) return env[f._font or ""] end
   -- a font file at a size: drawn in the game's font at that size (the font named "@<size>")
-  function Frame.SetFont(f, file, size)
+  function Frame.SetFont(f, file, size, flags)
     if not tonumber(size) then return false end
-    f._fontFile, f._font = file, "@" .. math.floor(tonumber(size) + 0.5)
+    f._fontFile, f._font, f._fontFlags = file, "@" .. math.floor(tonumber(size) + 0.5), flags
     return true
+  end
+  function Frame.GetFont(f)
+    if f._fontFile and f._font and f._font:sub(1, 1) == "@" then
+      return f._fontFile, tonumber(f._font:sub(2)), f._fontFlags or ""
+    end
+    if f._font == "NumberFontNormalSmall" then return "Fonts\\ARIALN.TTF", 11, "OUTLINE" end
+    if f._font == "NumberFontNormal" then return "Fonts\\ARIALN.TTF", 13, "OUTLINE" end
+    return nil
   end
   function Frame.SetTextColor(f, r, g, b, a) f._color = { r, g, b, a or 1 } end
   function Frame.GetTextColor(f) local c = f._color or { 1, 1, 1, 1 } return c[1], c[2], c[3], c[4] end

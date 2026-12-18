@@ -1100,4 +1100,41 @@ export const SCENES = {
   // Professions (every class's): the pie with its bubble open on four professions; the Wheel spells list with its tick
   'rp-professions': ['/ff bank', PROF_PIE, 'P.rpCrop'],
   'rp-spells-professions': ['/ff options', SPELLS_PROF, 'P.rpCrop'],
+  'rp-reagents-pie': ['/ff bank', PIE + FOUR_PROFS + `
+    client.opts.bags = { [0] = { { id = 17032, count = 14 }, { id = 17031, count = 8 }, { id = 17020, count = 20 } } }
+    local cx, cy = ${PIE_CX}, ${PIE_CY}
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 30 do P.step(1 / 60) end
+    client.env.GameTooltip:Hide()
+    P.keyCap:Hide()
+    local fs = { W.chip }
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    P.crop(fs, 36)
+  `, 'P.rpCrop'],
+  'rp-reagents-bubble': ['/ff bank', PIE + RP_ALL + RP_RING + FOUR_PROFS + `
+    client.opts.bags = { [0] = { { id = 17032, count = 14 }, { id = 17031, count = 8 }, { id = 17020, count = 20 } } }
+    G.setLayout("bubble")
+    local cx, cy = ${PIE_CX}, 520
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 30 do P.step(1 / 60) end
+    P.keyCap:Hide()
+    Fake.click(client, P.slice("portal"))
+    for _ = 1, 30 do P.step(1 / 60) end
+    local hov = ringFor("orgrimmar")
+    hov._scripts.OnEnter(hov)
+    for _ = 1, 12 do P.step(1 / 60) end
+    local x, y = hov:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 13, y - 11
+    local fs = {}
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
+    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
+    P.crop(fs, 24, 30, 340)
+  `, 'P.rpCrop'],
 };

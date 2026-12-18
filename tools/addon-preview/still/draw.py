@@ -85,6 +85,12 @@ _cache = {}
 def stand_in(path):
     """What's drawn for a game file that isn't there: a flat box; a check box's tick drawn as a gold stroke, so a
     ticked box and an unticked one still differ."""
+    if path.endswith("ui-chaticon-chat-up"):
+        im = Image.new("RGBA", (64, 64), (36, 28, 20, 255))
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle((14, 18, 50, 41), radius=5, fill=(243, 227, 181, 255), outline=(90, 74, 42, 255), width=2)
+        d.polygon([(22, 40), (17, 50), (31, 40)], fill=(243, 227, 181, 255))
+        return im
     if path.endswith("ui-checkbox-check"):
         im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         ImageDraw.Draw(im).line([(16, 33), (28, 46), (50, 17)], fill=(255, 209, 0, 255), width=8, joint="curve")
@@ -225,6 +231,8 @@ def pil_font(chat, size):
 def file_font(ff, size):
     """A font set by its file (SetFont): the game's quest-title font, Morpheus, if it's cached, else a bold serif
     stand-in (Palatino); None for any other file (drawn in the game font)."""
+    if "arialn" in str(ff or "").lower():
+        return pil_font(True, size)
     if "morpheus" not in str(ff or "").lower():
         return None
     k = ("morpheus", size)
@@ -272,7 +280,7 @@ def text_lines(n):
     # "@28": a font set by size (SetFont), the game's font at 28
     if str(n.get("font") or "").startswith("@") and str(n["font"])[1:].isdigit():
         f = (int(n["font"][1:]), "#ffd100")
-    size, color, chat = f[0], f[1], len(f) > 2
+    size, color, chat = f[0], f[1], len(f) > 2 or "arialn" in str(n.get("ff") or "").lower()
     base = tuple(round(v * 255) for v in n["c"][:3]) if n.get("c") else hexrgb(color)
     fw = 1.0 if chat else WIDE
     table = WIDTHS["chat" if chat else "friz"]
@@ -360,8 +368,12 @@ def draw_text(n):
                 ca = 255 if k < ag[0] else int(255 * max(0.0, 1.0 - (k - ag[0] + 1) / max(ag[1], 1e-6)))
             k += 1
             if ca > 0:
-                d.text((x + S, base_y + S), ch, font=font, fill=(0, 0, 0, ca), anchor="ls")
-                d.text((x, base_y), ch, font=font, fill=rgb + (ca,), anchor="ls")
+                outline = "OUTLINE" in str(n.get("fl") or "").upper()
+                sw = max(1, int(round(S * 0.75))) if outline else 0
+                d.text((x + S, base_y + S), ch, font=font, fill=(0, 0, 0, ca), anchor="ls",
+                       stroke_width=sw, stroke_fill=(0, 0, 0, ca))
+                d.text((x, base_y), ch, font=font, fill=rgb + (ca,), anchor="ls",
+                       stroke_width=sw, stroke_fill=(0, 0, 0, ca))
             x += cw(ch) * S
         paste(im, ox, oy, alpha)
 
