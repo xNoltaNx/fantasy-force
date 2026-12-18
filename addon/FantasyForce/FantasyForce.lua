@@ -2403,14 +2403,25 @@ function ui.fill(host, sub, c, l, t, r, b)
   return tex
 end
 
--- An area of a page: its fill, then a 1 px edge round it.
+-- An area of a page: its fill, then a 1 px edge round it. Returns its pieces for ui.placeArea.
 function ui.area(host, spec, l, t, r, b)
-  ui.fill(host, -6, spec.fill, l, t, r, b)
   local e = spec.edge
-  ui.fill(host, -4, e, l, t, r, t - 1)
-  ui.fill(host, -4, e, l, b + 1, r, b)
-  ui.fill(host, -4, e, l, t, l + 1, b)
-  ui.fill(host, -4, e, r - 1, t, r, b)
+  return {
+    fill = ui.fill(host, -6, spec.fill, l, t, r, b),
+    top = ui.fill(host, -4, e, l, t, r, t - 1),
+    bottom = ui.fill(host, -4, e, l, b + 1, r, b),
+    left = ui.fill(host, -4, e, l, t, l + 1, b),
+    right = ui.fill(host, -4, e, r - 1, t, r, b),
+  }
+end
+
+function ui.placeArea(a, host, l, t, r, b)
+  if not a then return end
+  ui.place(a.fill, host, l, t, r, b)
+  ui.place(a.top, host, l, t, r, t - 1)
+  ui.place(a.bottom, host, l, b + 1, r, b)
+  ui.place(a.left, host, l, t, l + 1, b)
+  ui.place(a.right, host, r - 1, t, r, b)
 end
 
 -- A frame of its own as a panel, whatever size it's given later: the fill and edge `inset` in from its sides, and over
@@ -2442,29 +2453,49 @@ end
 -- runs across both. With no left list, the search and filters sit on a charcoal toolbar along the top of it.
 function ui.makeAreas(w, host)
   local L = ui.LOOK
-  local bottom = -(w.height - 20) -- above the footer line
-  local left = w.masterKey and w.left - 2 or 2
-  local right = w.detail and w.width - w.rightInset + 20 or w.width - 2 -- the list, its scroll bar, a little room
-  if w.masterKey then ui.area(host, L.side, 2, -2, w.left - 6, bottom) end
-  ui.area(host, L.list, left, -2, right, bottom)
+  local a = {}
+  if w.masterKey then a.side = ui.area(host, L.side, 0, 0, 0, 0) end
+  a.list = ui.area(host, L.list, 0, 0, 0, 0)
   if w.detail then
-    local x = w.detail.x - 8
-    ui.area(host, L.detail, x, -2, w.width - 2, bottom)
-    ui.fill(host, -5, L.detail.band, x + 1, -3, w.width - 3, -48)
-    ui.fill(host, -4, L.detail.bandRule, x + 1, -48, w.width - 3, -49)
+    a.detail = ui.area(host, L.detail, 0, 0, 0, 0)
+    a.detailBand = ui.fill(host, -5, L.detail.band, 0, 0, 0, 0)
+    a.detailRule = ui.fill(host, -4, L.detail.bandRule, 0, 0, 0, 0)
   end
-  local h = { left = left + 1, right = right - 1, band = ui.fill(host, -5, L.headerBand, 0, 0, 0, 0),
+  w.areas = a
+  local h = { left = 0, right = 0, band = ui.fill(host, -5, L.headerBand, 0, 0, 0, 0),
     rule = ui.fill(host, -4, L.headerRule, 0, 0, 0, 0) }
   if not w.masterKey then
     h.toolbar = ui.fill(host, -5, L.side.fill, 0, 0, 0, 0)
     h.toolbarRule = ui.fill(host, -4, L.headerRule, 0, 0, 0, 0)
   end
   w.headerArea = h
-  ui.placeHeader(w, 0)
+  ui.layoutAreas(w)
+end
+
+-- Places a list tab's background areas for its current width and height (standalone or docked in the character panel).
+function ui.layoutAreas(w)
+  local a, host = w.areas, w.frame
+  if not (a and host) then return end
+  local bottom = -(w.height - 20) -- above the footer line
+  local left = w.masterKey and w.left - 2 or 2
+  local right = w.detail and w.width - w.rightInset + 20 or w.width - 2 -- the list, its scroll bar, a little room
+  if a.side then ui.placeArea(a.side, host, 2, -2, w.left - 6, bottom) end
+  ui.placeArea(a.list, host, left, -2, right, bottom)
+  if a.detail and w.detail then
+    local x = w.detail.x - 8
+    ui.placeArea(a.detail, host, x, -2, w.width - 2, bottom)
+    ui.place(a.detailBand, host, x + 1, -3, w.width - 3, -48)
+    ui.place(a.detailRule, host, x + 1, -48, w.width - 3, -49)
+  end
+  if w.headerArea then
+    w.headerArea.left, w.headerArea.right = left + 1, right - 1
+    ui.placeHeader(w, w.headerShift or 0)
+  end
 end
 
 -- The list's header band and toolbar where they belong, the toolbar `more` taller (the Guild's row of ranks).
 function ui.placeHeader(w, more)
+  w.headerShift = more
   local h = w.headerArea
   if not h then return end
   ui.place(h.band, w.frame, h.left, -3 - more, h.right, -48 - more)
@@ -2806,6 +2837,7 @@ end
 
 -- A window's place and size, kept under key (FantasyForceDB.windows[key]: point, relPoint, x, y, scale).
 function ui.saveWindow(f, key)
+  if f and f.ffDocked then return end
   local point, _, relPoint, x, y = f:GetPoint(1)
   local db = initDB()
   if type(db.windows) ~= "table" then db.windows = {} end
@@ -3448,6 +3480,13 @@ end
 -- countLabel.
 function ui.makeSortHeaders(w, host, countLabel, countTip, groupsX)
   w.sortHeaders, w.colX = {}, {}
+  w.baseColumns = {}
+  for i, c in ipairs(ui.columns(w)) do
+    w.baseColumns[i] = { c[1], c[2], c[3], c[4], low = c.low }
+  end
+  w.baseGroupsX = groupsX
+  w.baseSearchW = w.searchWidth or 200
+  w.baseNameWidth = w.nameWidth
   local x = w.left
   for _, c in ipairs(ui.columns(w)) do
     local key = c[1]
@@ -3467,6 +3506,86 @@ function ui.makeSortHeaders(w, host, countLabel, countTip, groupsX)
     w.offset, w.keepPick = 0, true
     pcall(ui.render, w)
   end, "On: sorted within each category. Off: one list, sorted across them all.")
+end
+
+-- Reflows a master/detail tab's sort columns, existing row cells, and search toolbar for its current width.
+function ui.layoutSortHeaders(w)
+  if not (w.sortHeaders and w.baseColumns and w.frame) then return end
+  local host = w.frame
+  local listW = w.width - w.left - w.rightInset
+  local baseSum, hasFor = 0, false
+  for _, c in ipairs(w.baseColumns) do
+    baseSum = baseSum + c[3]
+    if c[1] == "for" then hasFor = true end
+  end
+  local extra = math.max(0, listW - baseSum)
+  local forExtra = hasFor and floor(extra * 0.3) or 0
+  local nameExtra = extra - forExtra
+  local cols = {}
+  local x = w.left
+  for i, c in ipairs(w.baseColumns) do
+    local key = c[1]
+    local cw = c[3] + (key == "name" and nameExtra or key == "for" and forExtra or 0)
+    cols[i] = { key, c[2], cw, c[4], low = c.low }
+    local b = w.sortHeaders[key]
+    if b then
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", host, "TOPLEFT", x, ui.HEADER_Y)
+      b:SetWidth(cw)
+    end
+    w.colX[key] = x - w.left
+    x = x + cw
+  end
+  w.columns = cols
+  w.nameWidth = math.max(w.baseNameWidth or 236, cols[1][3])
+  for _, row in ipairs(w.rows or {}) do
+    if row.cells then
+      for i, c in ipairs(cols) do
+        local key = c[1]
+        local fs = row.cells[key]
+        if fs then
+          local after = not ui.NUMBER_COLUMNS[key] and cols[i + 1]
+          local room = after and ui.NUMBER_COLUMNS[after[1]] and -4 or 12
+          fs:ClearAllPoints()
+          fs:SetPoint("LEFT", row, "LEFT", w.colX[key] + 8, 0)
+          fs:SetWidth(c[3] - room)
+        end
+      end
+    end
+  end
+  local searchW = (w.baseSearchW or 170) + math.min(90, floor(extra * 0.45))
+  local dx = searchW - (w.baseSearchW or 170)
+  if w.search then w.search:SetWidth(searchW) end
+  if w.groupsBox and w.baseGroupsX then
+    w.groupsBox:ClearAllPoints()
+    w.groupsBox:SetPoint("TOPLEFT", host, "TOPLEFT", w.baseGroupsX + dx, -2)
+  end
+  if w.view then
+    w.view:ClearAllPoints()
+    w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350 + dx, -4)
+  end
+  if w.onlineBox then
+    w.onlineBox:ClearAllPoints()
+    w.onlineBox:SetPoint("TOPLEFT", host, "TOPLEFT", 350 + dx, -2)
+  end
+end
+
+-- Reflows a list view (areas, detail pane, sort headers, empty text, and any tab-specific controls) to width x height.
+function ui.layoutView(w, width, height)
+  if not (w and w.frame) then return end
+  w.width, w.height = width, height
+  if w.detail then
+    local detailExtra = math.min(68, floor(math.max(0, width - 748) * 0.25))
+    w.rightInset = ui.MD.rightInset + detailExtra
+    ui.layoutDetail(w, detailExtra)
+  end
+  if w.areas then ui.layoutAreas(w) end
+  if w.sortHeaders then ui.layoutSortHeaders(w) end
+  if w.empty then
+    local areaW = w.detail and (width - w.rightInset - (w.left or 6)) or width
+    w.empty:SetWidth(math.max(200, areaW - 80))
+  end
+  if w.onLayout then w.onLayout(w) end
 end
 
 -- After a redraw: the sorted column in gold, the Groups tick, both hidden when shown is false.
@@ -3605,8 +3724,55 @@ ui.DETAIL_ICON = 18 -- an icon button's size
 -- the gossip window's speech bubble (the header's accent switch has the chat menu's)
 ui.WHISPER_ICON = "Interface\\GossipFrame\\GossipGossipIcon"
 ui.MAIL_ICON = "Interface\\Icons\\INV_Letter_15" -- the letter on the minimap's mail notice
+function ui.newDetailLine(host)
+  local l = { icon = host:CreateTexture(nil, "ARTWORK"), text = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"),
+    a = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), b = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"),
+    button = ui.stockButton(host, 18) }
+  l.icon:SetSize(16, 16)
+  l.text:SetJustifyH("LEFT")
+  l.marks = ui.headingMarks(host, ui.LOOK.heading)
+  l.a:SetWidth(30)
+  l.a:SetJustifyH("RIGHT")
+  l.b:SetWidth(30)
+  l.b:SetJustifyH("RIGHT")
+  if l.button then
+    l.button:SetWidth(58)
+    l.button:SetScript("OnClick", function(self) if self.spec and self.spec.onClick then pcall(self.spec.onClick) end end)
+    ui.tip(l.button, function() return l.button.spec and l.button.spec.label end,
+      function() return l.button.spec and l.button.spec.tip end)
+  end
+  -- a button with an icon (Whisper, Mail) is the icon alone, its label the tooltip's title
+  l.iconButton = ui.iconButton(host, QUESTION_ICON, ui.DETAIL_ICON, function() return l.iconButton.spec and l.iconButton.spec.label end,
+    function() return l.iconButton.spec and l.iconButton.spec.tip end,
+    function(self) if self.spec and self.spec.onClick and self:IsEnabled() then pcall(self.spec.onClick) end end)
+  return l
+end
+
+function ui.layoutDetail(w, extra)
+  local d, host = w.detail, w.frame
+  if not (d and host) then return end
+  extra = extra or 0
+  d.x = w.width - (236 + extra)
+  d.innerW = 228 + extra
+  d.titleW = d.innerW - 46
+  if d.icon then
+    d.icon:ClearAllPoints()
+    d.icon:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, -7)
+  end
+  if d.none then
+    d.none:ClearAllPoints()
+    d.none:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, -20)
+  end
+  if d.measure then
+    d.measure:ClearAllPoints()
+    d.measure:SetPoint("TOPLEFT", host, "TOPLEFT", d.x, 400)
+  end
+  local need = math.max(ui.DETAIL_LINES, floor((w.height - 80) / 20))
+  for i = #d.lines + 1, need do d.lines[i] = ui.newDetailLine(host) end
+end
+
 function ui.makeDetail(w, host)
-  local d = { x = w.width - 236, offset = 0, lines = {} }
+  local d = { x = w.width - 236, innerW = 228, titleW = 182, offset = 0, lines = {} }
   w.detail = d
   -- the icon and title centred in the card's header band, the icon in a thin bronze frame
   d.icon = newFrame("Button", nil, host)
@@ -3656,27 +3822,7 @@ function ui.makeDetail(w, host)
   if d.scroll then d.scroll:Hide() end
   -- as many lines as the pane has room for
   for i = 1, math.max(ui.DETAIL_LINES, floor((w.height - 80) / 20)) do
-    local l = { icon = host:CreateTexture(nil, "ARTWORK"), text = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"),
-      a = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), b = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"),
-      button = ui.stockButton(host, 18) }
-    l.icon:SetSize(16, 16)
-    l.text:SetJustifyH("LEFT")
-    l.marks = ui.headingMarks(host, ui.LOOK.heading)
-    l.a:SetWidth(30)
-    l.a:SetJustifyH("RIGHT")
-    l.b:SetWidth(30)
-    l.b:SetJustifyH("RIGHT")
-    if l.button then
-      l.button:SetWidth(58)
-      l.button:SetScript("OnClick", function(self) if self.spec and self.spec.onClick then pcall(self.spec.onClick) end end)
-      ui.tip(l.button, function() return l.button.spec and l.button.spec.label end,
-        function() return l.button.spec and l.button.spec.tip end)
-    end
-    -- a button with an icon (Whisper, Mail) is the icon alone, its label the tooltip's title
-    l.iconButton = ui.iconButton(host, QUESTION_ICON, ui.DETAIL_ICON, function() return l.iconButton.spec and l.iconButton.spec.label end,
-      function() return l.iconButton.spec and l.iconButton.spec.tip end,
-      function(self) if self.spec and self.spec.onClick and self:IsEnabled() then pcall(self.spec.onClick) end end)
-    d.lines[i] = l
+    d.lines[i] = ui.newDetailLine(host)
   end
   -- with nothing picked: why, in the title band like the line under a title
   d.none = ui.textIn(host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.subtitle)
@@ -3713,7 +3859,7 @@ end
 -- line, else in the normal one with whichever is too long on two lines; both too long: the name in the small font, so
 -- the line under it (what you carry, what the bank has) still shows whole.
 function ui.drawTitle(w, top)
-  local d, c, band, width = w.detail, top.color, ui.LOOK.detail.band, 182
+  local d, c, band, width = w.detail, top.color, ui.LOOK.detail.band, w.detail.titleW or 182
   d.name:SetText(ui.legibleText(top.name, band))
   d.sub:SetText(top.sub or "")
   local function tooLong(font)
@@ -3785,14 +3931,15 @@ function ui.drawDetail(w, top, none)
     end
     return n
   end
-  local R = x + 228 -- the right edge of the lines' buttons
+  local innerW = d.innerW or 228
+  local R = x + innerW -- the right edge of the lines' buttons
   local hs, gaps = heights(R)
   local total = 0
   for _, h in ipairs(hs) do total = total + h end
   -- lines that don't fit: the scroll bar at the right, the lines narrower beside it
   local over = total > avail and d.scroll
   if over then
-    R = x + 212
+    R = x + innerW - 16
     hs, gaps = heights(R)
   end
   local maxOffset = 0
@@ -3802,7 +3949,7 @@ function ui.drawDetail(w, top, none)
   if d.wheel then
     d.wheel:ClearAllPoints()
     d.wheel:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x, y)
-    d.wheel:SetSize(232, avail)
+    d.wheel:SetSize(innerW + 4, avail)
   end
   if d.scroll then
     d.drawing = true
@@ -3811,7 +3958,7 @@ function ui.drawDetail(w, top, none)
     d.drawing = false
     if over then
       d.scroll:ClearAllPoints()
-      d.scroll:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x + 218, y)
+      d.scroll:SetPoint("TOPLEFT", w.frame, "TOPLEFT", x + innerW - 10, y)
       d.scroll:SetHeight(avail)
       d.scroll:Show()
     else
@@ -4029,9 +4176,10 @@ function bankWindow.build(w)
   ui.arrange(w, shown, function(e) return ui.category(e.id, e.name) end, out, function(items)
     if w.grid then
       -- bag slots, a line of them every two rows
-      for i = 1, #items, bankWindow.PER_LINE do
+      local perLine = w.perLine or bankWindow.PER_LINE
+      for i = 1, #items, perLine do
         local slots = {}
-        for j = i, math.min(#items, i + bankWindow.PER_LINE - 1) do slots[#slots + 1] = items[j] end
+        for j = i, math.min(#items, i + perLine - 1) do slots[#slots + 1] = items[j] end
         out.rows[#out.rows + 1] = { slots = slots }
         out.rows[#out.rows + 1] = { filler = true }
       end
@@ -4296,6 +4444,11 @@ function bankWindow.make(w, host)
     end)
   if w.view then w.view:SetPoint("TOPLEFT", host, "TOPLEFT", 350, -4) end
   ui.makeSortHeaders(w, host, "Count", "Most first; again for fewest first.", 378)
+end
+
+function bankWindow.onLayout(w)
+  local listW = w.width - w.left - w.rightInset
+  w.perLine = math.max(bankWindow.PER_LINE, floor((listW - 4) / (bankWindow.SLOT + 4)))
 end
 
 bankWindow.VIEW_ICONS = { grid = "Interface\\Buttons\\Button-Backpack-Up", list = "Interface\\Icons\\INV_Misc_Note_01" }
@@ -5414,7 +5567,7 @@ function ui.makeSite(page, width, height)
   local function step(n, title, how)
     local y = -2 - (n - 1) * (ui.SITE_STEP_H + 4)
     local c = { y = y, number = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge") }
-    ui.area(page, L.detail, 2, y, right, y - ui.SITE_STEP_H)
+    c.area = ui.area(page, L.detail, 2, y, right, y - ui.SITE_STEP_H)
     ui.fill(page, -5, L.detail.band, 3, y - 1, 37, y - ui.SITE_STEP_H + 1)
     ui.fill(page, -4, L.detail.bandRule, 37, y - 1, 38, y - ui.SITE_STEP_H + 1)
     c.number:SetPoint("CENTER", page, "TOPLEFT", 20, y - ui.SITE_STEP_H / 2)
@@ -5441,16 +5594,38 @@ function ui.makeSite(page, width, height)
   s.officer = ui.quietText(line(252, s.steps[3].y - 28, right - 10 - 252))
   -- the account's characters under them, a list like any other tab's
   local top = -2 - 3 * (ui.SITE_STEP_H + 4)
-  ui.area(page, L.list, 2, top, right, -(height - 20))
-  ui.fill(page, -4, L.headerRule, 3, top - 26, right - 1, top - 27)
+  s.listTop = top
+  s.listArea = ui.area(page, L.list, 2, top, right, -(height - 20))
+  s.listRule = ui.fill(page, -4, L.headerRule, 3, top - 26, right - 1, top - 27)
   line(10, top - 7, nil, "GameFontNormal"):SetText("Characters")
   local level = ui.quietText(page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   level:SetPoint("TOPRIGHT", page, "TOPLEFT", width - 28, top - 9)
   level:SetText("Level")
+  s.levelHead = level
   siteView.filterTop = top - 30 -- the list starts under its header
   ui.makeView(siteView, page, width, height)
 end
 ui.SITE_STEP_H = 44
+
+function ui.layoutSite(width, height)
+  local s = ui.site
+  if not (s and s.page) then return end
+  local page, right, top = s.page, width - 2, s.listTop
+  for _, c in ipairs(s.steps) do
+    ui.placeArea(c.area, page, 2, c.y, right, c.y - ui.SITE_STEP_H)
+  end
+  if s.path then s.path:SetWidth(right - 10 - 256) end
+  if s.address then s.address:SetWidth(right - 10 - 256) end
+  if s.officer then s.officer:SetWidth(right - 10 - 252) end
+  ui.placeArea(s.listArea, page, 2, top, right, -(height - 20))
+  ui.place(s.listRule, page, 3, top - 26, right - 1, top - 27)
+  if s.levelHead then
+    s.levelHead:ClearAllPoints()
+    s.levelHead:SetPoint("TOPRIGHT", page, "TOPLEFT", width - 28, top - 9)
+  end
+  siteView.nameWidth = math.max(300, width - 160)
+  ui.layoutView(siteView, width, height)
+end
 
 function ui.refreshSite()
   local s = ui.site
@@ -5820,41 +5995,54 @@ function guildView.build(w)
   return out
 end
 
-function guildView.decorate(w, row)
+function guildView.layoutRow(w, row)
   local c = w.cols
+  if not c then return end
+  for i = 1, 3 do
+    row.roleIcons[i]:ClearAllPoints()
+    row.roleIcons[i]:SetPoint("LEFT", row, "LEFT", c.name + 8 + (i - 1) * 16, 0)
+  end
+  row.noAddon:ClearAllPoints()
+  row.noAddon:SetPoint("LEFT", row, "LEFT", c.name + 8, 0)
+  row.class:ClearAllPoints()
+  row.class:SetPoint("LEFT", row, "LEFT", c.name + c.role + 8, 0)
+  row.class:SetWidth(c.class - 12)
+  row.right:ClearAllPoints()
+  row.right:SetPoint("RIGHT", row, "LEFT", c.name + c.role + c.class + c.level - 4, 0)
+  row.rank:ClearAllPoints()
+  row.rank:SetPoint("LEFT", row, "LEFT", c.name + c.role + c.class + c.level + 8, 0)
+  row.rank:SetWidth(c.rank - 12)
+  local left = c.name + c.role + c.class + c.level + c.rank
+  for _, k in ipairs({ "favors", "week" }) do
+    row[k]:ClearAllPoints()
+    row[k]:SetPoint("LEFT", row, "LEFT", left + 8, 0)
+    row[k]:SetWidth(c[k] - 12)
+    left = left + c[k]
+  end
+end
+
+function guildView.decorate(w, row)
   row.roleIcons = {}
   for i = 1, 3 do
     local t = row:CreateTexture(nil, "ARTWORK")
     t:SetSize(14, 14)
-    t:SetPoint("LEFT", row, "LEFT", c.name + 8 + (i - 1) * 16, 0)
     row.roleIcons[i] = t
   end
   -- in the Role column for someone without the addon: why there are no roles
   row.noAddon = ui.quietText(row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  row.noAddon:SetPoint("LEFT", row, "LEFT", c.name + 8, 0)
   row.noAddon:SetText("no addon")
   row.class = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  row.class:SetPoint("LEFT", row, "LEFT", c.name + c.role + 8, 0)
-  row.class:SetWidth(c.class - 12)
   row.class:SetJustifyH("LEFT")
-  -- numbers end under the end of their label
-  row.right:ClearAllPoints()
-  row.right:SetPoint("RIGHT", row, "LEFT", c.name + c.role + c.class + c.level - 4, 0)
   row.rank = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  row.rank:SetPoint("LEFT", row, "LEFT", c.name + c.role + c.class + c.level + 8, 0)
-  row.rank:SetWidth(c.rank - 12)
   row.rank:SetJustifyH("LEFT")
   try(row.rank.SetWordWrap, row.rank, false)
   -- Force Favors: all time, and this week
-  local left = c.name + c.role + c.class + c.level + c.rank -- each column's left edge
   for _, k in ipairs({ "favors", "week" }) do
     local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    fs:SetPoint("LEFT", row, "LEFT", left + 8, 0)
-    fs:SetWidth(c[k] - 12)
     fs:SetJustifyH("RIGHT")
     row[k] = fs
-    left = left + c[k]
   end
+  guildView.layoutRow(w, row)
 end
 
 function guildView.fill(w, row, c)
@@ -6164,6 +6352,27 @@ function guildView.layout(w)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", b.x or w.left, ui.HEADER_Y - shift)
   end
+end
+
+function guildView.onLayout(w)
+  local listW = w.width - 28
+  local wide = math.max(0, w.width - 748)
+  local rankW = 110 + math.min(50, floor(wide * 0.2))
+  w.cols = { role = 72, class = 96, level = 50, rank = rankW, favors = 62, week = 76 }
+  w.cols.name = listW - w.cols.role - w.cols.class - w.cols.level - w.cols.rank - w.cols.favors - w.cols.week
+  w.nameWidth = w.cols.name - 30
+  local x = w.left
+  for _, col in ipairs(guildView.COLUMNS) do
+    local key = col[1]
+    local b = w.headers and w.headers[key]
+    if b then
+      b.x = x
+      b:SetWidth(w.cols[key])
+    end
+    x = x + w.cols[key]
+  end
+  guildView.layout(w)
+  for _, row in ipairs(w.rows or {}) do guildView.layoutRow(w, row) end
 end
 
 -- The rank buttons (made as the roster's ranks are known), shown while More is open.
@@ -6861,6 +7070,50 @@ function panel.makeOptions(page)
   ui.textIn(o.status, ui.LOOK.footer)
 end
 
+-- Reflows Options sections and two-column controls for the page's current width.
+function panel.layoutOptions(width)
+  local o = panel.options
+  if not o then return end
+  local sW, LEFT = width - 4, 12
+  local RIGHT = floor(sW / 2) + 4
+  local function place(f, s, x, y)
+    if not (f and s) then return end
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", s, "TOPLEFT", x, y)
+  end
+  for _, k in ipairs({ "characterSection", "chatSection", "accentSection", "favorsSection" }) do
+    if o[k] then o[k]:SetWidth(sW) end
+  end
+  local cs = o.characterSection
+  if cs then
+    place(o.rolesLabel, cs, RIGHT, -39)
+    for i, role in ipairs(ui.ROLE_ORDER) do
+      place(o.roles[role], cs, RIGHT + 44 + (i - 1) * 28, -33)
+    end
+    place(o.bankAlt, cs, RIGHT - 4, -62)
+  end
+  local chs = o.chatSection
+  if chs then
+    local mid = LEFT + floor((RIGHT - LEFT) * 0.5)
+    place(o.titheTips, chs, mid - 4, -30)
+    place(o.kosAlerts, chs, RIGHT - 4, -30)
+    place(o.toxicAlerts, chs, RIGHT - 4, -54)
+    place(o.goatAlerts, chs, RIGHT - 4, -78)
+  end
+  local acs = o.accentSection
+  if acs then
+    place(o.enterOpens, acs, RIGHT - 4, -53)
+    if o.preview then o.preview:SetWidth(sW - 2 * LEFT) end
+    local step = math.max(78, math.min(118, floor((sW - 2 * LEFT) / #CHAT_LABELS)))
+    for i, c in ipairs(CHAT_LABELS) do
+      place(o.chats[c[1]], acs, LEFT + (i - 1) * step - 4, -98)
+    end
+  end
+  if o.favorsSection then
+    place(o.herald, o.favorsSection, RIGHT - 4, -31)
+  end
+end
+
 local function setChecked(cb, on)
   if cb then try(cb.SetChecked, cb, on and true or false) end
 end
@@ -7086,9 +7339,9 @@ function panel.make()
       if page and ui.visible(f) then page:Show() end
     end)
     local right = panel.W - 14
-    ui.area(c, ui.LOOK.list, 2, -2, right, -(panel.H + panel.TOP - 8))
-    ui.fill(c, -5, ui.LOOK.detail.band, 3, -3, right - 1, -25)
-    ui.fill(c, -4, ui.LOOK.detail.bandRule, 3, -25, right - 1, -26)
+    c.area = ui.area(c, ui.LOOK.list, 2, -2, right, -(panel.H + panel.TOP - 8))
+    c.band = ui.fill(c, -5, ui.LOOK.detail.band, 3, -3, right - 1, -25)
+    c.rule = ui.fill(c, -4, ui.LOOK.detail.bandRule, 3, -25, right - 1, -26)
     local h = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     h:SetPoint("LEFT", c, "TOPLEFT", 10, -14)
     h:SetText("Commands")
@@ -7201,6 +7454,77 @@ end
 -- Put back, it's the standalone window again, at its saved place and size, open only if it was open when the tab
 -- took it in. Out of a fight, or with nothing secure in it (there's none): moving a secure frame waits for the fight.
 panel.HEADER_X, panel.DOCKED_HEADER_X = 70, 10
+panel.DOCKED_TOP, panel.DOCKED_BOTTOM = -28, 36
+
+function panel.layoutCommands(width, height)
+  local c = panel.commands
+  if not c then return end
+  local right = width - 2
+  ui.placeArea(c.area, c, 2, -2, right, -(height - 2))
+  ui.place(c.band, c, 3, -3, right - 1, -25)
+  ui.place(c.rule, c, 3, -25, right - 1, -26)
+  local colW = floor((width - 24 - 16) / 2)
+  for i, col in ipairs(c.columns or {}) do
+    col:ClearAllPoints()
+    col:SetPoint("TOPLEFT", c, "TOPLEFT", 12 + (i - 1) * (colW + 16), -34)
+    col:SetWidth(colW)
+  end
+end
+
+-- Reflows the window, its header, bottom tabs, every tab page, and Commands for fw x fh (docked or standalone).
+function panel.layout(fw, fh, docked)
+  local f = panel.frame
+  if not f then return end
+  local function place(el, p1, p2, x, y)
+    if not el then return end
+    el:ClearAllPoints()
+    el:SetPoint(p1, f, p2, x, y)
+  end
+  if docked then
+    place(panel.header, "TOPLEFT", "TOPLEFT", panel.DOCKED_HEADER_X, -7)
+    place(panel.helpButton, "TOPRIGHT", "TOPRIGHT", -8, -5)
+    place(panel.accentButton, "TOPRIGHT", "TOPRIGHT", -34, -3)
+    local counter = ns.favors and ns.favors.counter
+    if counter then place(counter, "TOPRIGHT", "TOPRIGHT", -62, -4)
+    elseif panel.charButton then place(panel.charButton, "TOPRIGHT", "TOPRIGHT", -66, -4) end
+  else
+    place(panel.header, "TOPLEFT", "TOPLEFT", panel.HEADER_X, -32)
+    place(panel.helpButton, "TOPRIGHT", "TOPRIGHT", -14, -30)
+    place(panel.accentButton, "TOPRIGHT", "TOPRIGHT", -40, -28)
+    local counter = ns.favors and ns.favors.counter
+    if counter then place(counter, "TOPRIGHT", "TOPRIGHT", -68, -29)
+    elseif panel.charButton then place(panel.charButton, "TOPRIGHT", "TOPRIGHT", -72, -30) end
+  end
+  local px = docked and 0 or 6
+  local top = docked and panel.DOCKED_TOP or panel.TOP
+  local bot = docked and panel.DOCKED_BOTTOM or 6
+  local pageW = math.max(400, fw - 2 * px)
+  local pageH = math.max(260, fh + top - bot)
+  panel.pageW, panel.pageH = pageW, pageH
+  for _, page in pairs(panel.pages) do
+    page:ClearAllPoints()
+    page:SetPoint("TOPLEFT", f, "TOPLEFT", px, top)
+    page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -px, bot)
+  end
+  if panel.commands then
+    panel.commands:ClearAllPoints()
+    panel.commands:SetPoint("TOPLEFT", f, "TOPLEFT", px, top)
+    panel.commands:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -px, bot)
+  end
+  local tab1 = panel.tabs[1]
+  if tab1 then
+    tab1:ClearAllPoints()
+    if docked then
+      tab1:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 6, tab1.ffStyle == "plain" and 6 or 2)
+    else
+      tab1:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, tab1.ffStyle == "plain" and -2 or 2)
+    end
+  end
+  for _, view in pairs(panel.views) do ui.layoutView(view, pageW, pageH) end
+  ui.layoutSite(pageW, pageH)
+  panel.layoutOptions(pageW)
+  panel.layoutCommands(pageW, pageH)
+end
 
 -- Can the window move now: not in a fight with anything secure in it (the game would block it).
 function panel.canMove()
@@ -7221,13 +7545,25 @@ local function showChrome(f, on)
   if f.ffBackdrop then pcall(f.SetBackdrop, f, on and f.ffBackdrop or nil) end
 end
 
--- The window into host (a frame of ours), in its middle across, top at its top; close: what closes what host is in.
--- True when it's there (false: this client can't make it, or a fight holds it till it ends).
+local function hostSize(host)
+  local w = num(try(host.GetWidth, host), 0)
+  local h = num(try(host.GetHeight, host), 0)
+  return w > 0 and w or panel.W, h > 0 and h or panel.H
+end
+
+-- The window into host (a frame of ours), filling host edge to edge with bottom tabs along its foot; close: what
+-- closes what host is in. True when it's there (false: this client can't make it, or a fight holds it till it ends).
 function panel.dock(host, close)
   if not panel.made() then return false end
   local f = panel.frame
   if panel.docked == host then
     panel.dockClose = close
+    local hw, hh = hostSize(host)
+    if hw ~= panel.dockW or hh ~= panel.dockH then
+      panel.dockW, panel.dockH = hw, hh
+      f:SetSize(hw, hh)
+      panel.layout(hw, hh, true)
+    end
     if not f:IsShown() then f:Show() end
     return true
   end
@@ -7242,15 +7578,18 @@ function panel.dock(host, close)
   panel.levelBefore = num(try(f.GetFrameLevel, f), 1) -- its level among the windows, for when it's put back
   panel.docked, panel.hush, f.ffDocked = host, true, true
   if f.ffBindEscape then f.ffBindEscape() end
+  local hw, hh = hostSize(host)
+  panel.dockW, panel.dockH = hw, hh
   f:SetParent(host)
   try(f.SetFrameLevel, f, num(try(host.GetFrameLevel, host), 1) + 1)
   try(f.SetToplevel, f, false)
   try(f.SetScale, f, 1)
   f:ClearAllPoints()
-  f:SetPoint("TOP", host, "TOP", 0, 0)
+  f:SetAllPoints(host)
+  f:SetSize(hw, hh)
   f:RegisterForDrag()
   showChrome(f, false)
-  panel.header:SetPoint("TOPLEFT", f, "TOPLEFT", panel.DOCKED_HEADER_X, -32)
+  panel.layout(hw, hh, true)
   if panel.commands then try(panel.commands.SetFrameLevel, panel.commands, num(try(f.GetFrameLevel, f), 1) + 20) end
   f:Show()
   panel.hush = false
@@ -7269,7 +7608,7 @@ function panel.undock(show)
     return
   end
   if show == nil then show = panel.wasOpen end
-  panel.docked, panel.dockClose, panel.wasOpen, panel.hush, f.ffDocked = nil, nil, nil, true, nil
+  panel.docked, panel.dockClose, panel.wasOpen, panel.dockW, panel.dockH, panel.hush, f.ffDocked = nil, nil, nil, nil, nil, true, nil
   if not show then f:Hide() end
   f:SetParent(UIParent)
   f:SetFrameStrata("HIGH")
@@ -7278,12 +7617,19 @@ function panel.undock(show)
   try(f.SetToplevel, f, true)
   f:RegisterForDrag("LeftButton")
   showChrome(f, true)
-  panel.header:SetPoint("TOPLEFT", f, "TOPLEFT", panel.HEADER_X, -32)
+  f:SetSize(panel.W, panel.H)
+  panel.layout(panel.W, panel.H, false)
   ui.placeWindow(f, "Window")
   if panel.commands then try(panel.commands.SetFrameLevel, panel.commands, num(try(f.GetFrameLevel, f), 1) + 20) end
   if show then
     f:Show()
     try(f.Raise, f)
+    local cur = panel.current
+    if cur then
+      local v = panel.views[cur]
+      if v then pcall(ui.render, v) elseif cur == "Site" then pcall(ui.render, siteView) end
+    end
+    pcall(panel.refresh)
   end
   if f.ffBindEscape then f.ffBindEscape() end
   panel.hush = false
@@ -9629,7 +9975,10 @@ function kosView.make(w, host)
   for i, label in ipairs({ "Player", "Reason" }) do
     local fs = ui.quietText(host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     if i == 1 then fs:SetPoint("LEFT", host, "TOPLEFT", w.left + 8, ui.HEADER_Y - 11)
-    else fs:SetPoint("RIGHT", host, "TOPLEFT", right - 4, ui.HEADER_Y - 11) end
+    else
+      fs:SetPoint("RIGHT", host, "TOPLEFT", right - 4, ui.HEADER_Y - 11)
+      w.reasonLabel = fs
+    end
     fs:SetText(label)
   end
   -- the filters at the toolbar's right end
@@ -9658,6 +10007,28 @@ function kosView.make(w, host)
     end)
     w.reasonBox:Hide()
   end
+end
+
+function kosView.onLayout(w)
+  local host = w.frame
+  if not host then return end
+  local right = w.width - w.rightInset
+  local extra = math.max(0, w.width - 748)
+  w.nameWidth = 260 + floor(extra * 0.5)
+  if w.search then w.search:SetWidth(200 + math.min(80, floor(extra * 0.35))) end
+  if w.reasonLabel then
+    w.reasonLabel:ClearAllPoints()
+    w.reasonLabel:SetPoint("RIGHT", host, "TOPLEFT", right - 4, ui.HEADER_Y - 11)
+  end
+  local x = { g = right - 62, k = right - 35, t = right - 8 }
+  for _, f in ipairs(kosView.FILTERS) do
+    local b = w[f.button]
+    if b then
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", host, "TOPLEFT", x[f.key], -5)
+    end
+  end
+  if w.reasonBox then w.reasonBox:SetWidth((w.detail and w.detail.innerW or 228) - 14) end
 end
 
 -- Kill on sight's own events, on a frame of their own so the combat log (many events a second in a fight) is

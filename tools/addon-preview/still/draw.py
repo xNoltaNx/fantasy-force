@@ -397,6 +397,13 @@ def draw_frame(n):
         paste(template("buttons\\ui-checkbox-up").resize((w, h), Image.LANCZOS), x0, y0, a)
         if n.get("chk"):
             paste(template("buttons\\ui-checkbox-check").resize((w, h), Image.LANCZOS), x0, y0, a)
+    elif "PanelTabButtonTemplate" in tp or "CharacterFrameTabButtonTemplate" in tp:
+        sel = bool(n.get("sel"))
+        tb = (x0, y0 - (2 * S if sel else 0), x1, y1 + (2 * S if sel else 0))
+        fill(tb, (38, 32, 22, 255) if sel else (20, 18, 16, 255), a, radius=4,
+             outline=(152, 122, 62, 255) if sel else (84, 74, 60, 255), width=1)
+        if sel:
+            fill((x0 + 2 * S, tb[3] - 3 * S, x1 - 2 * S, tb[3] - S), (218, 170, 44, 255), a)
     elif "SearchBoxTemplate" in tp:
         fill(b, (8, 7, 6, 235), a, radius=3, outline=(104, 84, 56, 255), width=1)
         t = template("common\\ui-searchbox-icon").resize((int(14 * S), int(14 * S)), Image.LANCZOS)

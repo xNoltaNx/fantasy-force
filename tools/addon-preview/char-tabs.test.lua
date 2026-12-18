@@ -1887,16 +1887,28 @@ do
   for _, k in ipairs(CHROME) do check(w[k] and not visible(w[k]), "its own " .. k .. " hidden") end
   check(not visible(P.grip), "no size grip")
   check(not w._drag, "it doesn't drag")
-  -- in the page's place, in the middle across; clear of the side tabs and the page's header (its key spot and icons)
+  -- fills the full page area (no ~120px side voids); bottom tabs sit along the bottom edge; clear of side tabs & header
   local pl, pb, pw, ph = rect(C.page)
   local box = { pl, pb, pw, ph }
   within(w, box, "the window")
+  local wl, wb, ww, wh = rect(w)
+  check(math.abs(ww - pw) <= 1 and math.abs(wh - ph) <= 1,
+    "docked window fills full page host: " .. tostring(ww) .. "x" .. tostring(wh) .. " vs " .. tostring(pw) .. "x" .. tostring(ph))
+  check(math.abs(wl - pl) <= 1 and math.abs(wb - pb) <= 1,
+    "docked window aligned flush to page host: " .. tostring(wl - pl) .. ", " .. tostring(wb - pb))
+  check(#P.tabs == 7, "all 7 bottom tabs present: " .. #P.tabs)
+  local prevRight, tabTop = nil, 0
   for i, tab in ipairs(P.tabs) do
     check(visible(tab), "its tab " .. i .. " shown")
     within(tab, box, "its tab " .. i)
+    local tl, tb, tw, th = rect(tab)
+    check(tb >= pb and tb <= pb + 6,
+      "bottom tab " .. i .. " anchored along bottom edge of page: gap " .. tostring(tb - pb))
+    check(not prevRight or tl >= prevRight - 1,
+      "bottom tab " .. i .. " clear of tab " .. (i - 1) .. ": " .. tostring(tl) .. " vs " .. tostring(prevRight))
+    prevRight = tl + tw
+    if tb + th > tabTop then tabTop = tb + th end
   end
-  local wl, _, ww = rect(w)
-  check(math.abs((wl - pl) - (pl + pw - wl - ww)) <= 1, "in the middle across")
   for _, t in ipairs(C.sideTabs) do apart(w, t.button, "clear of the side tab " .. t.key) end
   for _, x in ipairs({ C.keySpot, C.charKeyButton, C.autoButton, C.switchButton, C.itemFontButton }) do
     check(visible(x), "(the page's header part shown)")
@@ -1906,9 +1918,75 @@ do
   check(FakeGame.level(w) > FakeGame.level(C.page), "over the page")
   local tl, tb, tw, th = rect(P.tabs[1])
   check(FakeGame.mouseAt(A, tl + tw / 2, tb + th / 2) == P.tabs[1], "its tab under the mouse")
-  -- its own parts working: its header line and icons, its tabs (the first, and Options), its commands
+  -- its own parts working: compact header near top (no 30px void), icons, commands, and ALL 7 tabs reflowed cleanly
   check(visible(P.header) and visible(P.accentButton) and visible(P.helpButton), "its header line and icons")
-  check(rect(P.header) - wl < 20, "its header line at the left, no portrait beside it")
+  local hl, hb, _, hh = rect(P.header)
+  check(hl - wl < 20, "its header line at the left, no portrait beside it")
+  check((pb + ph) - (hb + hh) < 16, "header sits near top of docked page, no wasted top void: " .. tostring((pb + ph) - (hb + hh)))
+
+  -- verify every single FF tab reflows cleanly at full docked dimensions with zero overlap/overflow
+  for i, t in ipairs(P.TABS) do
+    FakeGame.click(A, P.tabs[i])
+    run(1)
+    check(P.current == t.key and visible(P.pages[t.key]), "docked tab " .. t.key .. " active")
+    local pg = P.pages[t.key]
+    local pgl, pgb, pgw, pgh = rect(pg)
+    check(math.abs(pgw - pw) <= 2, t.key .. " page fills docked width: " .. tostring(pgw) .. " vs " .. tostring(pw))
+    check(pgb >= tabTop - 1, t.key .. " page sits cleanly above bottom tabs: " .. tostring(pgb) .. " vs " .. tostring(tabTop))
+    local view = P.views[t.key]
+    if view then
+      check(math.abs(view.width - pgw) <= 1 and math.abs(view.height - pgh) <= 1,
+        t.key .. " view matches docked page size: " .. tostring(view.width) .. "x" .. tostring(view.height))
+      if view.footer then
+        local _, fb = rect(view.footer)
+        check(fb >= tabTop - 1, t.key .. " footer sits cleanly above bottom tabs: " .. tostring(fb) .. " vs " .. tostring(tabTop))
+      end
+      if view.detail then
+        local ll, _, lw = rect(view.list)
+        local dl = pgl + view.detail.x - 8
+        check(ll + lw <= dl + 1, t.key .. " list clear of detail pane: " .. tostring(ll + lw) .. " vs " .. tostring(dl))
+        check(view.detail.x + view.detail.innerW <= view.width,
+          t.key .. " detail inner fits width: " .. tostring(view.detail.x + view.detail.innerW) .. " vs " .. tostring(view.width))
+      end
+      if view.sortHeaders then
+        local rightBound = view.width - view.rightInset + 2
+        for k, hbtn in pairs(view.sortHeaders) do
+          local hbl, _, hbw = rect(hbtn)
+          check(hbl + hbw <= pgl + rightBound, t.key .. " sort header " .. k .. " fits list width")
+        end
+      end
+      if t.key == "Guild" then
+        local sum = 0
+        for _, col in ipairs(view.COLUMNS) do sum = sum + view.cols[col[1]] end
+        check(math.abs(sum - (view.width - 28)) <= 1, "Guild columns fill docked width: " .. tostring(sum) .. " vs " .. tostring(view.width - 28))
+      end
+      if t.key == "Kos" then
+        local sl, _, sw = rect(view.search)
+        local gl = rect(view.goatButton)
+        check(sl + sw < gl, "Marked search clear of filter icons")
+        local tl2, _, tw2 = rect(view.toxicButton)
+        check(tl2 + tw2 <= pgl + view.detail.x - 8, "Marked filter icons clear of detail pane")
+        check(view.reasonBox:GetWidth() >= 250 and view.detail.x + view.reasonBox:GetWidth() <= view.width,
+          "Marked reasonBox sized for docked detail pane: " .. tostring(view.reasonBox:GetWidth()))
+      end
+    elseif t.key == "Site" then
+      local s = A.ns.ff.ui.site
+      check(s.path:GetWidth() > 600 and s.address:GetWidth() > 600, "Website copy boxes fill docked width")
+      check(math.abs(A.ns.ff.ui.windows.Site.width - pgw) <= 1, "Website character list fills docked width")
+    elseif t.key == "Options" then
+      local o = P.options
+      for _, sk in ipairs({ "characterSection", "chatSection", "accentSection", "favorsSection" }) do
+        local sec = o[sk]
+        local secl, secb, secw = rect(sec)
+        check(secw >= pgw - 8, "Options " .. sk .. " fills docked width: " .. tostring(secw) .. " vs " .. tostring(pgw))
+        check(secb >= tabTop, "Options " .. sk .. " stays above bottom tabs")
+        check(secl + secw <= pgl + pgw + 1, "Options " .. sk .. " never overflows right edge")
+      end
+      local rl = rect(o.rolesLabel)
+      check(rl - pgl > pgw * 0.45, "Options right column balanced in right half: " .. tostring(rl - pgl))
+    end
+  end
+
   FakeGame.click(A, P.tabs[1])
   check(P.current == "Bank" and visible(P.pages.Bank) and not visible(P.pages.Options), "its first tab: Bank")
   FakeGame.click(A, P.helpButton)
@@ -1927,14 +2005,27 @@ do
   check(P.frame == w and P.docked == p and visible(w) and visible(f) and P.current == "Bank", "/ff bank: Bank, in the page")
 
   -- another tab: put back, closed (it wasn't open before), at its own place and size, its chrome again
+  -- never clobbering saved standalone dimensions in FantasyForceDB
   press(C.tabButton("reputation"))
   check(w._parent == UI and not P.docked and not visible(w), "another tab: put back, closed")
+  local savedWin = A.db().windows.Window
+  check(savedWin and savedWin.point == "TOPLEFT" and savedWin.x == 40 and savedWin.y == 820 and savedWin.scale == 1.2,
+    "FantasyForceDB standalone window settings untouched by docking")
   A.slash("bank")
   check(visible(w) and w._parent == UI, "opened: on its own")
   local point, rel, relPoint, x0, y0 = w:GetPoint(1)
   check(point == "TOPLEFT" and rel == UI and relPoint == "BOTTOMLEFT" and x0 == 40 and y0 == 820,
     "at its saved place: " .. tostring(point) .. " " .. tostring(x0) .. ", " .. tostring(y0))
   check(w:GetScale() == 1.2, "at its own size: " .. tostring(w:GetScale()))
+  check(w._w == P.W and w._h == P.H,
+    "standalone width & height restored: " .. tostring(w._w) .. "x" .. tostring(w._h) .. " vs " .. P.W .. "x" .. P.H)
+  check(P.views.Bank.width == P.W - 12 and P.views.Bank.height == P.H + P.TOP - 6,
+    "standalone Bank view dimensions restored: " .. tostring(P.views.Bank.width) .. "x" .. tostring(P.views.Bank.height))
+  check(P.options.characterSection:GetWidth() == P.W - 16,
+    "standalone Options section width restored: " .. tostring(P.options.characterSection:GetWidth()))
+  local _, swb = rect(w)
+  local _, stb, _, sth = rect(P.tabs[1])
+  check(stb + sth <= swb + 4 * 1.2, "standalone bottom tabs hang below the window again")
   for _, k in ipairs(CHROME) do check(visible(w[k]), "its own " .. k .. " back") end
   check(visible(P.grip) and w._drag, "its grip, and it drags")
   local lv = FakeGame.level

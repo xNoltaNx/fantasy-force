@@ -206,6 +206,11 @@ export const SCENES = {
   'char-ff-options': ['/ff char', MAGE + TAB('ff') + FF_TAB('Options'), CHAR],
   // the same with the side tabs down the page's right edge in the picture (cropped to the page and its tabs)
   'char-ff-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Bank') + pick('views.Bank', 'Runecloth') + WITH_TABS, 'client.ffSpan'],
+  'char-ff-crafts-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Crafts') + '\nviews.Crafts.master = nil ui.render(views.Crafts)' + pick('views.Crafts', 'Thorium Grenade') + WITH_TABS, 'client.ffSpan'],
+  'char-ff-guild-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Guild') + GUILDFAVORS + '\nui.render(views.Guild)' + WITH_TABS, 'client.ffSpan'],
+  'char-ff-tithe-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Tithe') + '\nT.view.master = T.view.FARM ui.render(T.view)' + pick('T.view', 'Dense Stone') + WITH_TABS, 'client.ffSpan'],
+  'char-ff-marked-tabs': ['/ff char', MAGE + MARKS + TAB('ff') + FF_TAB('Kos') + '\nviews.Kos.pick = "k:zugthar skullsplit" ui.render(views.Kos)' + WITH_TABS, 'client.ffSpan'],
+  'char-ff-site-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Site') + WITH_TABS, 'client.ffSpan'],
   'char-ff-options-tabs': ['/ff char', MAGE + TAB('ff') + FF_TAB('Options') + WITH_TABS, 'client.ffSpan'],
   // and the window on its own after the tab gave it back (open before, so open after), as the bank scene draws it
   'char-ff-back': ['/ff bank', MAGE + ' client.slash("char")' + TAB('ff') + TAB('character') + ' client.slash("char")'
