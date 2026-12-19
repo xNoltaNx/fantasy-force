@@ -25,7 +25,43 @@ L.SAY_FOR = 4
 
 local CHIP_ACTIVE = { fill = { 0.24, 0.18, 0.05, 1 }, edge = { 0.88, 0.70, 0.22, 1 }, text = { 1, 1, 1 } }
 local CHIP_IDLE = { fill = { 0.11, 0.12, 0.15, 1 }, edge = { 0.38, 0.31, 0.19, 1 }, text = { 0.90, 0.87, 0.80 } }
-local GREEN_HEX = "|cff4cd964"
+local GREEN_HEX = "|cff6ee787"
+local CORAL_HEX = "|cffffa866"
+local SHORT_HEX = "|cffff8578"
+local ENCH_HEX = "|cffd8b8ff"
+
+local STYLE = {
+  bannerBg = { 0.28, 0.20, 0.09, 1, to = { 0.16, 0.12, 0.06, 1 }, across = true },
+  bannerGround = { 0.28, 0.20, 0.09 },
+  bannerRule = { 0.62, 0.48, 0.22, 0.95 },
+  goldBar = { 0.90, 0.72, 0.30, 1 },
+  railMat = { 0.82, 0.64, 0.24, 0.55 },
+  railEnch = { 0.64, 0.48, 0.86, 0.60 },
+  railDone = { 0.38, 0.66, 0.46, 0.50 },
+  railLog = { 0.58, 0.48, 0.32, 0.48 },
+  hoverFill = { 0.86, 0.68, 0.28, 0.17 },
+  pickFill = { 0.30, 0.22, 0.07, 1, to = { 0.16, 0.12, 0.04, 1 }, across = true },
+  pickGround = { 0.30, 0.22, 0.07 },
+  pickLine = { 0.90, 0.72, 0.30, 0.65, to = { 0.90, 0.72, 0.30, 0.12 }, across = true },
+  rowOdd = { 0.12, 0.13, 0.16, 1 },
+  rowEven = { 0.08, 0.09, 0.12, 1 },
+  rowLine = { 0.50, 0.40, 0.24, 0.26 },
+  detOdd = { 0.14, 0.11, 0.08, 1 },
+  detEven = { 0.10, 0.08, 0.06, 1 },
+  detGround = { 0.26, 0.21, 0.16 },
+  drawerGround = { 0.24, 0.22, 0.20 },
+  secHead = { 0.23, 0.17, 0.08, 1, to = { 0.13, 0.10, 0.05, 1 }, across = true },
+  secRule = { 0.56, 0.43, 0.20, 0.80 },
+  secTitle = { 1.00, 0.86, 0.44 },
+  secCount = { 0.86, 0.82, 0.74 },
+  ivory = { 0.85, 0.82, 0.76 },
+  brightIvory = { 0.96, 0.93, 0.87 },
+  softSilver = { 0.76, 0.73, 0.68 },
+  pillOwe = { fill = { 0.17, 0.11, 0.03, 1 }, edge = { 0.82, 0.62, 0.20, 1 }, text = { 1.00, 0.86, 0.42 } },
+  pillDone = { fill = { 0.08, 0.15, 0.10, 1 }, edge = { 0.36, 0.62, 0.42, 1 }, text = { 0.60, 0.92, 0.66 } },
+  pillEnch = { fill = { 0.14, 0.10, 0.21, 1 }, edge = { 0.58, 0.44, 0.78, 1 }, text = { 0.88, 0.80, 1.00 } },
+  pillMuted = { fill = { 0.12, 0.13, 0.16, 1 }, edge = { 0.44, 0.38, 0.28, 1 }, text = { 0.85, 0.82, 0.76 } },
+}
 
 -- ---------------------------------------------------------------- safety --
 local function isSecret(v)
@@ -114,6 +150,27 @@ local function formatMoney(copper, signed)
   if copper == 0 then return "0c" end
   local prefix = signed and (copper > 0 and "+" or "-") or (copper < 0 and "-" or "")
   return prefix .. coinPlain(copper)
+end
+
+-- Gold/silver/copper colored money string (all hues >= 5.5:1 on dark bronze/charcoal grounds).
+local function formatMoneyColored(copper, signed)
+  copper = floor(safeNum(copper, 0))
+  if copper == 0 then return "|cffd6cebe0c|r" end
+  local sign = ""
+  if signed then
+    sign = copper > 0 and (GREEN_HEX .. "+|r") or (CORAL_HEX .. "-|r")
+  elseif copper < 0 then
+    sign = CORAL_HEX .. "-|r"
+  end
+  local absVal = math.abs(copper)
+  local g = floor(absVal / 10000)
+  local s = floor(absVal / 100) % 100
+  local c = absVal % 100
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = "|cffffe066" .. g .. "g|r" end
+  if s > 0 then parts[#parts + 1] = "|cffdde2eb" .. s .. "s|r" end
+  if c > 0 or #parts == 0 then parts[#parts + 1] = "|cfff0a870" .. c .. "c|r" end
+  return sign .. table.concat(parts, " ")
 end
 
 local function qualityRGB(quality, id, ground)
@@ -225,6 +282,77 @@ local function setIconInfo(iconFrame, texture, quality)
   ui.paint(iconFrame.border, { r, g, b, 1 })
 end
 
+-- Compact framed status/count badge (auto-sized to text so labels never clip).
+local function makeBadge(parent, width, height)
+  local f = x.newFrame("Frame", nil, parent)
+  if not f then return nil end
+  f:SetSize(width or 56, height or 17)
+  f.bg = f:CreateTexture(nil, "BACKGROUND")
+  f.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  f.bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  local top = f:CreateTexture(nil, "BORDER")
+  top:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  top:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  top:SetHeight(1)
+  local bot = f:CreateTexture(nil, "BORDER")
+  bot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+  bot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  bot:SetHeight(1)
+  local left = f:CreateTexture(nil, "BORDER")
+  left:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+  left:SetWidth(1)
+  local right = f:CreateTexture(nil, "BORDER")
+  right:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  right:SetWidth(1)
+  f.edges = { top, bot, left, right }
+  f.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  f.label:SetPoint("CENTER", f, "CENTER", 0, 0)
+  try(f.label.SetWordWrap, f.label, false)
+  return f
+end
+
+local function setBadge(badge, text, style, minW, maxW)
+  if not badge then return 0 end
+  style = style or STYLE.pillOwe
+  paintColor(badge.bg, style.fill)
+  for _, e in ipairs(badge.edges) do paintColor(e, style.edge) end
+  badge.label:SetTextColor(style.text[1], style.text[2], style.text[3])
+  badge.label:SetWidth(0)
+  badge.label:SetText(text or "")
+  local tw = safeNum(try(badge.label.GetStringWidth, badge.label), 32)
+  local w = math.floor(tw + 12.5)
+  if minW and w < minW then w = minW end
+  if maxW and w > maxW then w = maxW end
+  badge:SetWidth(w)
+  badge.label:SetWidth(math.max(10, w - 6))
+  return w
+end
+
+-- Warm antique-gold row hover highlight + 2px left gold accent bar (matching Character Panel's hover style).
+local function attachHover(r)
+  r.hoverBg = r:CreateTexture(nil, "BACKGROUND", nil, -1)
+  r.hoverBg:SetAllPoints()
+  ui.paint(r.hoverBg, STYLE.hoverFill)
+  r.hoverBg:Hide()
+  r.hoverBar = r:CreateTexture(nil, "OVERLAY")
+  r.hoverBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  r.hoverBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.hoverBar:SetWidth(2)
+  ui.paint(r.hoverBar, STYLE.goldBar)
+  r.hoverBar:Hide()
+  r.setHovered = function(on)
+    if on then
+      r.hoverBg:Show()
+      r.hoverBar:Show()
+    else
+      r.hoverBg:Hide()
+      r.hoverBar:Hide()
+    end
+  end
+end
+
 -- -------------------------------------------------------------- persistence --
 function L.db()
   if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
@@ -293,6 +421,103 @@ function L.sortedItems(rec)
   table.sort(held, cmp)
   table.sort(done, cmp)
   return held, done
+end
+
+-- Concise single-line net-item preview for a record (shared by customer list rows and L.summaryLines).
+local function partnerItemPreview(rec, maxItems)
+  if type(rec) ~= "table" then return "" end
+  local held = L.sortedItems(rec)
+  local limit = maxItems or 3
+  local parts = {}
+  if #held > 0 then
+    local shown = math.min(#held, limit)
+    for i = 1, shown do
+      local it = held[i]
+      local rem = L.remaining(it)
+      local nm = safeStr(it.name)
+      if rem > 0 and nm ~= "" then
+        parts[#parts + 1] = rem .. "x " .. nm
+      end
+    end
+    local text = table.concat(parts, ", ")
+    if #held > shown then
+      text = text .. " +" .. (#held - shown)
+    end
+    return text
+  end
+  local ench = type(rec.enchants) == "table" and rec.enchants or {}
+  if #ench > 0 then
+    local last = ench[#ench]
+    local enName = type(last) == "table" and safeStr(last.enchant) or ""
+    local itName = type(last) == "table" and safeStr(last.item) or ""
+    if enName ~= "" and itName ~= "" then
+      parts[#parts + 1] = enName .. " (" .. itName .. ")"
+    else
+      parts[#parts + 1] = #ench .. (#ench == 1 and " enchant" or " enchants")
+    end
+  end
+  local netGold = safeNum(rec.moneyIn, 0) - safeNum(rec.moneyOut, 0)
+  if netGold ~= 0 then
+    parts[#parts + 1] = "Net " .. formatMoney(netGold, true)
+  end
+  if #parts > 0 then return table.concat(parts, " · ") end
+  local note = safeStr(rec.statusNote)
+  return note ~= "" and note or "All mats returned"
+end
+
+-- Shared open-balance summary for tooltips and the RP pie's Trade sub-menu.
+-- Returns { openCount, totalItems, overflow, lines = { { partner, class, owedCount, owedKinds, summary, money, enchants, updatedAt } ... } }.
+function L.summaryLines(maxPartners)
+  local limit = maxPartners == nil and 4 or math.max(0, floor(safeNum(maxPartners, 4)))
+  local open = L.db().open
+  local valid = {}
+  for _, rec in ipairs(open) do
+    if type(rec) == "table" then
+      local partner = cleanPartner(rec.partner)
+      if partner ~= "" then
+        valid[#valid + 1] = rec
+      end
+    end
+  end
+  table.sort(valid, function(a, b)
+    return safeNum(a.updatedAt, 0) > safeNum(b.updatedAt, 0)
+  end)
+
+  local openCount = #valid
+  local totalItems = 0
+  local lines = {}
+  for i, rec in ipairs(valid) do
+    local owedCount, owedKinds = L.heldStats(rec)
+    totalItems = totalItems + owedCount
+    if i <= limit then
+      local cls = safeStr(rec.class)
+      local netMoney = floor(safeNum(rec.moneyIn, 0)) - floor(safeNum(rec.moneyOut, 0))
+      local enchCount = type(rec.enchants) == "table" and #rec.enchants or 0
+      lines[#lines + 1] = {
+        partner = cleanPartner(rec.partner),
+        class = cls ~= "" and cls or nil,
+        owedCount = owedCount,
+        owedKinds = owedKinds,
+        summary = partnerItemPreview(rec, 4),
+        money = netMoney,
+        enchants = enchCount,
+        updatedAt = safeNum(rec.updatedAt, 0),
+      }
+    end
+  end
+  local overflow = math.max(0, openCount - limit)
+  if overflow > 0 then
+    lines[#lines + 1] = {
+      overflow = overflow,
+      summary = "+" .. overflow .. " more open " .. (overflow == 1 and "balance" or "balances"),
+    }
+  end
+  return {
+    openCount = openCount,
+    totalItems = totalItems,
+    overflow = overflow,
+    lines = lines,
+  }
 end
 
 function L.findOpen(partner)
@@ -636,6 +861,33 @@ local function readBagSlot(bag, slot)
   return nil
 end
 
+-- Total count of `it` currently carried in the player's bags (matches findBagStacks matching rules).
+local function countInBags(it)
+  if type(it) ~= "table" then return 0 end
+  local C = containerApi()
+  local getNum = C.GetContainerNumSlots or GetContainerNumSlots
+  local maxBag = safeNum(NUM_BAG_SLOTS, 4)
+  local wantId = tonumber(it.id)
+  local wantName = safeStr(it.name):lower()
+  local total = 0
+  for bag = 0, maxBag do
+    local n = floor(safeNum(try(getNum, bag), 0))
+    for slot = 1, n do
+      local s = readBagSlot(bag, slot)
+      if s and s.count > 0 then
+        local match = false
+        if wantId and s.id then
+          match = (wantId == s.id)
+        elseif wantName ~= "" and s.name ~= "" then
+          match = (s.name:lower() == wantName)
+        end
+        if match then total = total + s.count end
+      end
+    end
+  end
+  return total
+end
+
 local function findBagStacks(it, usedBagSlots, need)
   local C = containerApi()
   local getNum = C.GetContainerNumSlots or GetContainerNumSlots
@@ -834,8 +1086,8 @@ function L.returnAll(partner)
 end
 
 -- ---------------------------------------------------- Live Trade Drawer UI --
-L.DRAWER_W, L.DRAWER_H = 316, 380
-L.DRAWER_ROWS, L.DRAWER_ROW_H = 6, 40
+L.DRAWER_W, L.DRAWER_H = 344, 392
+L.DRAWER_ROWS, L.DRAWER_ROW_H = 6, 42
 
 local function placeDrawer(f)
   if not f then return end
@@ -855,21 +1107,28 @@ local function placeDrawer(f)
 end
 
 local function makeDrawerRow(d, i)
-  local rowW = d.listW - 18
+  local rowW = d.listW - 4
   local r = x.newFrame("Button", nil, d.list)
   if not r then return nil end
   r:SetSize(rowW, L.DRAWER_ROW_H)
   r:SetPoint("TOPLEFT", d.list, "TOPLEFT", 2, -4 - (i - 1) * L.DRAWER_ROW_H)
-  r.stripe = r:CreateTexture(nil, "BACKGROUND")
-  r.stripe:SetAllPoints()
-  ui.paint(r.stripe, ui.LOOK.stripe)
-  if i % 2 == 1 then r.stripe:Hide() end
-  local hl = r:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  ui.paint(hl, ui.LOOK.hover)
+  r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
+  r.bg:SetAllPoints()
+  ui.paint(r.bg, i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
+  r.rule = r:CreateTexture(nil, "BACKGROUND", nil, -4)
+  r.rule:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 4, 0)
+  r.rule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -4, 0)
+  r.rule:SetHeight(1)
+  ui.paint(r.rule, STYLE.rowLine)
+  r.rail = r:CreateTexture(nil, "BORDER")
+  r.rail:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -2)
+  r.rail:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 2)
+  r.rail:SetWidth(2)
+  ui.paint(r.rail, STYLE.railMat)
+  attachHover(r)
   r.icon = makeBorderedIcon(r, 26)
-  r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
-  r.retBtn = ui.button(r, 0, 0, 56, "Return", function()
+  r.icon:SetPoint("LEFT", r, "LEFT", 8, 0)
+  r.retBtn = ui.button(r, 0, 0, 54, "Return", function()
     if r.item and r.partner then L.putInTrade(r.item, nil, r.partner) end
   end, "Place remaining count into the active Trade window.")
   if r.retBtn then
@@ -877,16 +1136,21 @@ local function makeDrawerRow(d, i)
     r.retBtn:ClearAllPoints()
     r.retBtn:SetPoint("RIGHT", r, "RIGHT", -6, 0)
   end
-  local textW = rowW - 108
+  r.oweBadge = makeBadge(r, 48, 18)
+  if r.oweBadge and r.retBtn then
+    r.oweBadge:SetPoint("RIGHT", r.retBtn, "LEFT", -6, 0)
+  end
+  local textW = rowW - 166
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, -1)
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -6)
   r.name:SetWidth(textW)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
-  r.sub = ui.quietText(r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  r.sub:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, 0)
+  r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 42, 6)
   r.sub:SetWidth(textW)
   r.sub:SetJustifyH("LEFT")
+  r.sub:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   try(r.sub.SetWordWrap, r.sub, false)
   r:SetScript("OnClick", function()
     if r.item and r.partner and L.remaining(r.item) > 0 then
@@ -894,6 +1158,7 @@ local function makeDrawerRow(d, i)
     end
   end)
   r:SetScript("OnEnter", function(self)
+    if self.setHovered then self.setHovered(true) end
     local tt = GameTooltip
     if not (tt and self.spec) then return end
     try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
@@ -908,7 +1173,10 @@ local function makeDrawerRow(d, i)
     end
     try(tt.Show, tt)
   end)
-  r:SetScript("OnLeave", x.hideTooltip)
+  r:SetScript("OnLeave", function(self)
+    if self.setHovered then self.setHovered(false) end
+    x.hideTooltip()
+  end)
   r:Hide()
   return r
 end
@@ -929,7 +1197,7 @@ function L.makeDrawer()
     if f.ffPortrait then ui.setPortrait(f, L.ICON) end
     if f.Inset then
       f.Inset:ClearAllPoints()
-      f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -60)
+      f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -67)
       f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
     end
   else
@@ -950,26 +1218,44 @@ function L.makeDrawer()
   local d = { frame = f, offset = 0, rows = {}, items = {} }
   L.drawer = d
 
-  -- Partner header (right of portrait, fixed position)
+  -- Distinct dark-bronze partner header bar
+  d.headerBg = f:CreateTexture(nil, "BACKGROUND", nil, -5)
+  d.headerBg:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -23)
+  d.headerBg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -23)
+  d.headerBg:SetHeight(42)
+  ui.paint(d.headerBg, STYLE.bannerBg)
+
+  local hRule = f:CreateTexture(nil, "BORDER")
+  hRule:SetPoint("TOPLEFT", d.headerBg, "BOTTOMLEFT", 0, 0)
+  hRule:SetPoint("TOPRIGHT", d.headerBg, "BOTTOMRIGHT", 0, 0)
+  hRule:SetHeight(1)
+  ui.paint(hRule, STYLE.bannerRule)
+
+  d.headerPill = makeBadge(f, 80, 18)
+  if d.headerPill then
+    d.headerPill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -27)
+  end
+
   d.partner = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   d.partner:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -28)
-  d.partner:SetWidth(L.DRAWER_W - 80)
+  d.partner:SetWidth(L.DRAWER_W - 168)
   d.partner:SetJustifyH("LEFT")
   try(d.partner.SetWordWrap, d.partner, false)
 
-  d.summary = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.subtitle)
-  d.summary:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -44)
+  d.summary = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  d.summary:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -47)
   d.summary:SetWidth(L.DRAWER_W - 80)
   d.summary:SetJustifyH("LEFT")
+  d.summary:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   try(d.summary.SetWordWrap, d.summary, false)
 
   local page = x.newFrame("Frame", nil, f)
-  page:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -60)
+  page:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -68)
   page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
   try(page.SetFrameLevel, page, safeNum(try(f.GetFrameLevel, f), 1) + 4)
   d.page = page
 
-  local pageW, pageH = L.DRAWER_W - 12, L.DRAWER_H - 66
+  local pageW, pageH = L.DRAWER_W - 12, L.DRAWER_H - 74
   local listH = pageH - 56
   d.listW, d.listH = pageW, listH
   ui.area(page, ui.LOOK.list, 0, 0, pageW, -listH)
@@ -1007,6 +1293,12 @@ function L.makeDrawer()
     d.rows[i] = makeDrawerRow(d, i)
   end
 
+  local footRule = page:CreateTexture(nil, "BORDER")
+  footRule:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 1, 52)
+  footRule:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -1, 52)
+  footRule:SetHeight(1)
+  ui.paint(footRule, ui.LOOK.divider)
+
   d.status = ui.textIn(page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), ui.LOOK.footer)
   d.status:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 4, 32)
   d.status:SetWidth(pageW - 8)
@@ -1021,7 +1313,7 @@ function L.makeDrawer()
     d.returnAllBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 2, 4)
   end
 
-  d.doneBtn = ui.button(page, 0, 0, 66, "Done", function()
+  d.doneBtn = ui.button(page, 0, 0, 62, "Done", function()
     local p = d.partnerName or L.currentTradePartner()
     if p ~= "" and L.markDone(p, "Done") then
       sayStatus("Marked " .. p .. " as settled.")
@@ -1032,9 +1324,10 @@ function L.makeDrawer()
     d.doneBtn:SetPoint("LEFT", d.returnAllBtn, "RIGHT", 6, 0)
   end
 
-  d.allBtn = ui.button(page, 0, 0, 92, "All trades", function()
+  d.allBtn = ui.button(page, 0, 0, 74, "Ledger", function()
     L.open()
   end, "Open the full Trade Ledger window (/ff ledger).")
+  d.ledgerBtn = d.allBtn
   if d.allBtn then
     d.allBtn:ClearAllPoints()
     d.allBtn:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -2, 4)
@@ -1051,51 +1344,73 @@ function L.drawDrawer()
   d.partnerName = partner
   local rec = partner ~= "" and L.findOpen(partner) or nil
   local cls = (rec and rec.class) or (L.active and L.active.class) or nil
-  local nameColor = cls and ui.nameHex(cls) or "|cffffffff"
+  local nameColor = cls and ui.legibleCode(x.classHex(cls), STYLE.bannerGround) or "|cffffffff"
   d.partner:SetText(partner ~= "" and (nameColor .. partner .. "|r") or "Active Trade")
 
   local specs = {}
-  local heldCount = 0
+  local heldCount, heldKinds = 0, 0
   if rec then
     local held, done = L.sortedItems(rec)
-    heldCount = L.heldStats(rec)
+    heldCount, heldKinds = L.heldStats(rec)
     local netGold = safeNum(rec.moneyIn, 0) - safeNum(rec.moneyOut, 0)
-    local parts = {}
+    local pillW = 0
     if heldCount > 0 then
-      parts[#parts + 1] = "Holding " .. heldCount .. (heldCount == 1 and " item" or " items")
+      pillW = setBadge(d.headerPill, "Owe " .. heldCount .. (heldCount == 1 and " mat" or " mats"), STYLE.pillOwe, 66, 114)
+    else
+      pillW = setBadge(d.headerPill, "0 owed", STYLE.pillDone, 56, 90)
+    end
+    d.headerPill:Show()
+    d.partner:SetWidth(math.max(80, L.DRAWER_W - 84 - pillW))
+
+    local parts = {}
+    if netGold ~= 0 then
+      parts[#parts + 1] = "Net " .. formatMoneyColored(netGold, true)
+    end
+    if heldKinds > 0 then
+      parts[#parts + 1] = heldKinds .. (heldKinds == 1 and " item type" or " item types")
+    elseif #(rec.enchants or {}) > 0 then
+      parts[#parts + 1] = #rec.enchants .. (#rec.enchants == 1 and " enchant" or " enchants")
     else
       parts[#parts + 1] = "All mats returned"
-    end
-    if netGold ~= 0 then
-      parts[#parts + 1] = "Net " .. formatMoney(netGold, true)
     end
     d.summary:SetText(table.concat(parts, "  ·  "))
 
     for _, it in ipairs(held) do
       local rem = L.remaining(it)
       local inTrade = L.inPlayerTradeCount(it)
-      local sub = "x" .. rem .. " left"
+      local inBags = countInBags(it)
+      local subBits = {}
       if safeNum(it.returned, 0) > 0 then
-        sub = sub .. "  ·  " .. safeNum(it.received, 0) .. " in, " .. safeNum(it.returned, 0) .. " back"
+        subBits[#subBits + 1] = safeNum(it.returned, 0) .. "/" .. safeNum(it.received, 0) .. " back"
       end
       if inTrade > 0 then
-        sub = sub .. "  ·  " .. GREEN_HEX .. inTrade .. " in trade|r"
+        subBits[#subBits + 1] = GREEN_HEX .. inTrade .. " in trade|r"
+      elseif inBags < rem then
+        subBits[#subBits + 1] = SHORT_HEX .. "short " .. (rem - inBags) .. "|r"
+      else
+        subBits[#subBits + 1] = "in bags: " .. inBags
       end
       specs[#specs + 1] = {
         kind = "held",
         item = it,
+        rem = rem,
         title = safeStr(it.name),
-        sub = sub,
+        sub = table.concat(subBits, " · "),
+        badge = "Owe " .. rem,
+        badgeStyle = STYLE.pillOwe,
         icon = it.icon or (it.id and x.itemIcon(it.id)) or x.QUESTION_ICON,
         quality = it.quality,
-        tip = "Click: place " .. rem .. " in trade",
+        tip = "Click: place " .. rem .. " in trade (in bags: " .. inBags .. ")",
       }
     end
     for _, en in ipairs(rec.enchants or {}) do
+      local dir = en.side == "player" and "Received" or "Enchanted"
       specs[#specs + 1] = {
         kind = "enchant",
-        title = safeStr(en.item) .. " -> " .. safeStr(en.enchant),
-        sub = "Enchanted  ·  " .. shortAgo(en.at),
+        title = safeStr(en.item) .. " -> " .. ENCH_HEX .. safeStr(en.enchant) .. "|r",
+        sub = dir .. "  ·  " .. shortAgo(en.at),
+        badge = "Enchant",
+        badgeStyle = STYLE.pillEnch,
         icon = L.ICON,
         quality = 2,
         tip = "Recorded from the Will not be traded slot.",
@@ -1107,12 +1422,17 @@ function L.drawDrawer()
         item = it,
         title = safeStr(it.name),
         sub = "Returned  ·  " .. safeNum(it.returned, 0) .. " back",
+        badge = "Done",
+        badgeStyle = STYLE.pillDone,
         icon = it.icon or (it.id and x.itemIcon(it.id)) or x.QUESTION_ICON,
         quality = it.quality,
         tip = "Already returned.",
       }
     end
   else
+    local pillW = setBadge(d.headerPill, "Fresh", STYLE.pillMuted, 48, 80)
+    d.headerPill:Show()
+    d.partner:SetWidth(math.max(80, L.DRAWER_W - 84 - pillW))
     d.summary:SetText("No open balance yet")
   end
 
@@ -1146,26 +1466,42 @@ function L.drawDrawer()
     if sp then
       r:SetWidth(rowW)
       r.spec, r.item, r.partner = sp, sp.item, partner
+      ui.paint(r.bg, ((d.offset + i) % 2 == 1) and STYLE.rowOdd or STYLE.rowEven)
       setIconInfo(r.icon, sp.icon, sp.kind == "held" and sp.quality or 1)
+      local badgeW = setBadge(r.oweBadge, sp.badge, sp.badgeStyle, 50, 66)
+      r.oweBadge:ClearAllPoints()
       if sp.kind == "held" then
-        local cr, cg, cb = qualityRGB(sp.quality, sp.item and sp.item.id, ui.LOOK.list.fill)
+        ui.paint(r.rail, STYLE.railMat)
+        local cr, cg, cb = qualityRGB(sp.quality, sp.item and sp.item.id, STYLE.drawerGround)
         r.name:SetTextColor(cr, cg, cb)
-        r.name:SetWidth(rowW - 108)
-        r.sub:SetWidth(rowW - 108)
         try(r.icon.tex.SetDesaturated, r.icon.tex, false)
-        if r.retBtn then r.retBtn:Show() end
+        if r.retBtn then
+          r.retBtn:Show()
+          r.oweBadge:SetPoint("RIGHT", r.retBtn, "LEFT", -6, 0)
+        else
+          r.oweBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+        end
+        r.oweBadge:Show()
+        local tw = math.max(60, rowW - 42 - 66 - badgeW - 12)
+        r.name:SetWidth(tw)
+        r.sub:SetWidth(tw)
       else
-        r.name:SetTextColor(ui.LOOK.quiet[1], ui.LOOK.quiet[2], ui.LOOK.quiet[3])
-        r.name:SetWidth(rowW - 48)
-        r.sub:SetWidth(rowW - 48)
+        ui.paint(r.rail, sp.kind == "enchant" and STYLE.railEnch or STYLE.railDone)
+        r.name:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
         try(r.icon.tex.SetDesaturated, r.icon.tex, sp.kind == "done")
         if r.retBtn then r.retBtn:Hide() end
+        r.oweBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+        r.oweBadge:Show()
+        local tw = math.max(60, rowW - 42 - badgeW - 16)
+        r.name:SetWidth(tw)
+        r.sub:SetWidth(tw)
       end
       r.name:SetText(sp.title)
       r.sub:SetText(sp.sub)
       r:Show()
     else
       r.spec, r.item, r.partner = nil, nil, nil
+      if r.setHovered then r.setHovered(false) end
       r:Hide()
     end
   end
@@ -1176,7 +1512,7 @@ function L.drawDrawer()
   if L.lastStatus and nowTime() - safeNum(L.lastStatusAt, 0) < L.SAY_FOR then
     d.status:SetText(L.lastStatus)
   elseif heldCount > 0 then
-    d.status:SetText("Click an item or Return all to place leftovers in trade.")
+    d.status:SetText("Click a row or Return all to place leftovers in trade.")
   elseif rec then
     d.status:SetText("Click Done when their craft or enchant is finished.")
   else
@@ -1201,9 +1537,10 @@ function L.hideDrawer()
 end
 
 -- ---------------------------------------------------- Full /ff ledger Window --
-L.WIN_W, L.WIN_H = 540, 440
-L.LIST_ROWS, L.LIST_ROW_H = 8, 44
-L.DETAIL_ROWS, L.DETAIL_ROW_H = 8, 32
+L.WIN_W, L.WIN_H = 606, 490
+L.LIST_ROWS, L.LIST_ROW_H, L.LIST_ROW_GAP = 8, 48, 3
+L.DETAIL_POOL = 14
+local DETAIL_GAP = 8
 
 local function recordMatchesSearch(rec, q)
   if q == "" then return true end
@@ -1220,25 +1557,61 @@ local function recordMatchesSearch(rec, q)
 end
 
 local function makeCustomerRow(w, i)
-  local rowW = w.leftW - 18
+  local rowW = w.leftW - 8
   local r = x.newFrame("Button", nil, w.leftList)
   if not r then return nil end
   r:SetSize(rowW, L.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftList, "TOPLEFT", 2, -4 - (i - 1) * L.LIST_ROW_H)
-  ui.lookRow(r)
+  r:SetPoint("TOPLEFT", w.leftList, "TOPLEFT", 4, -4 - (i - 1) * (L.LIST_ROW_H + L.LIST_ROW_GAP))
+  r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -7)
+  r.bg:SetAllPoints()
+  ui.paint(r.bg, i % 2 == 1 and STYLE.rowOdd or STYLE.rowEven)
+  r.rule = r:CreateTexture(nil, "BACKGROUND", nil, -5)
+  r.rule:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.rule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+  r.rule:SetHeight(1)
+  ui.paint(r.rule, STYLE.rowLine)
+  r.pickFill = r:CreateTexture(nil, "BACKGROUND", nil, -6)
+  r.pickFill:SetAllPoints()
+  ui.paint(r.pickFill, STYLE.pickFill)
+  r.pickFill:Hide()
+  r.pickBar = r:CreateTexture(nil, "BORDER")
+  r.pickBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  r.pickBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.pickBar:SetWidth(2)
+  ui.paint(r.pickBar, STYLE.goldBar)
+  r.pickBar:Hide()
+  r.pickTop = r:CreateTexture(nil, "BORDER")
+  r.pickTop:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  r.pickTop:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+  r.pickTop:SetHeight(1)
+  ui.paint(r.pickTop, STYLE.pickLine)
+  r.pickTop:Hide()
+  r.pickBot = r:CreateTexture(nil, "BORDER")
+  r.pickBot:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.pickBot:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+  r.pickBot:SetHeight(1)
+  ui.paint(r.pickBot, STYLE.pickLine)
+  r.pickBot:Hide()
+  attachHover(r)
+
+  r.pill = makeBadge(r, 64, 17)
+  if r.pill then
+    r.pill:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -6)
+  end
+
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -7)
-  r.name:SetWidth(rowW - 56)
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 10, -8)
+  r.name:SetWidth(rowW - 84)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
-  r.ago = ui.quietText(r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  r.ago:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -7)
-  r.ago:SetJustifyH("RIGHT")
-  r.sub = ui.quietText(r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 8, 7)
-  r.sub:SetWidth(rowW - 14)
+
+  r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 10, 7)
+  r.sub:SetWidth(rowW - 18)
   r.sub:SetJustifyH("LEFT")
+  r.sub:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   try(r.sub.SetWordWrap, r.sub, false)
+
   r:SetScript("OnClick", function()
     if r.rec then
       w.pickId = r.rec.id
@@ -1246,31 +1619,63 @@ local function makeCustomerRow(w, i)
       L.drawWindow()
     end
   end)
+  r:SetScript("OnEnter", function(self)
+    if self.setHovered then self.setHovered(true) end
+  end)
+  r:SetScript("OnLeave", function(self)
+    if self.setHovered then self.setHovered(false) end
+  end)
   r:Hide()
   return r
 end
 
 local function makeDetailRow(w, i)
-  local rowW = w.rightW - 22
+  local rowW = w.rightW - 12
   local r = x.newFrame("Button", nil, w.detailList)
   if not r then return nil end
-  r:SetSize(rowW, L.DETAIL_ROW_H)
-  r:SetPoint("TOPLEFT", w.detailList, "TOPLEFT", 4, -2 - (i - 1) * L.DETAIL_ROW_H)
-  r.band = r:CreateTexture(nil, "BACKGROUND")
-  r.band:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -4)
-  r.band:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 2)
-  ui.paint(r.band, ui.LOOK.heading.band)
+  r:SetSize(rowW, 34)
+  r:SetPoint("TOPLEFT", w.detailList, "TOPLEFT", 6, -2 - (i - 1) * 34)
+
+  -- Section header visuals
+  r.band = r:CreateTexture(nil, "BACKGROUND", nil, -5)
+  r.band:SetAllPoints()
+  ui.paint(r.band, STYLE.secHead)
   r.band:Hide()
-  r.stripe = r:CreateTexture(nil, "BACKGROUND")
-  r.stripe:SetAllPoints()
-  ui.paint(r.stripe, { 0, 0, 0, 0.22 })
-  r.stripe:Hide()
-  local hl = r:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  ui.paint(hl, ui.LOOK.hover)
-  r.hl = hl
+  r.headBar = r:CreateTexture(nil, "BORDER")
+  r.headBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  r.headBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.headBar:SetWidth(2)
+  ui.paint(r.headBar, STYLE.goldBar)
+  r.headBar:Hide()
+  r.headRule = r:CreateTexture(nil, "BORDER")
+  r.headRule:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.headRule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+  r.headRule:SetHeight(1)
+  ui.paint(r.headRule, STYLE.secRule)
+  r.headRule:Hide()
+
+  -- Content row visuals (alternating tint + hairline + left section guide rail + hover accent)
+  r.rowBg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
+  r.rowBg:SetAllPoints()
+  ui.paint(r.rowBg, STYLE.detOdd)
+  r.rowBg:Hide()
+  r.rowRule = r:CreateTexture(nil, "BACKGROUND", nil, -4)
+  r.rowRule:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 4, 0)
+  r.rowRule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -4, 0)
+  r.rowRule:SetHeight(1)
+  ui.paint(r.rowRule, STYLE.rowLine)
+  r.rowRule:Hide()
+  r.rail = r:CreateTexture(nil, "BORDER")
+  r.rail:SetPoint("TOPLEFT", r, "TOPLEFT", 2, 0)
+  r.rail:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 2, 0)
+  r.rail:SetWidth(2)
+  ui.paint(r.rail, STYLE.railMat)
+  r.rail:Hide()
+  attachHover(r)
+
   r.icon = makeBorderedIcon(r, 24)
-  r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
+  r.icon:SetPoint("LEFT", r, "LEFT", 10, 0)
+
   r.retBtn = ui.button(r, 0, 0, 54, "Return", function()
     if r.item and r.partner then L.putInTrade(r.item, nil, r.partner) end
   end, function()
@@ -1282,33 +1687,99 @@ local function makeDetailRow(w, i)
     end
   end)
   if r.retBtn then
-    r.retBtn:SetHeight(20)
+    r.retBtn:SetHeight(22)
     r.retBtn:ClearAllPoints()
     r.retBtn:SetPoint("RIGHT", r, "RIGHT", -6, 0)
   end
+
+  r.oweBadge = makeBadge(r, 48, 18)
+  if r.oweBadge and r.retBtn then
+    r.oweBadge:SetPoint("RIGHT", r.retBtn, "LEFT", -6, 0)
+  end
+
   r.head = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  r.head:SetPoint("LEFT", r, "LEFT", 6, -1)
-  r.head:SetWidth(rowW - 12)
+  r.head:SetPoint("LEFT", r, "LEFT", 10, 0)
+  r.head:SetWidth(rowW - 88)
   r.head:SetJustifyH("LEFT")
+  r.head:SetTextColor(STYLE.secTitle[1], STYLE.secTitle[2], STYLE.secTitle[3])
+  try(r.head.SetWordWrap, r.head, false)
+
+  r.headRight = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.headRight:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+  r.headRight:SetJustifyH("RIGHT")
+  r.headRight:SetTextColor(STYLE.secCount[1], STYLE.secCount[2], STYLE.secCount[3])
+  try(r.headRight.SetWordWrap, r.headRight, false)
+
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1)
-  r.name:SetWidth(rowW - 102)
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -5)
+  r.name:SetWidth(rowW - 170)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
-  r.sub = ui.quietText(r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  r.sub:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -1)
-  r.sub:SetWidth(rowW - 102)
+
+  r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 42, 5)
+  r.sub:SetWidth(rowW - 170)
   r.sub:SetJustifyH("LEFT")
+  r.sub:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   try(r.sub.SetWordWrap, r.sub, false)
-  r.plain = ui.quietText(r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  r.plain:SetPoint("LEFT", r, "LEFT", 6, 0)
-  r.plain:SetWidth(rowW - 12)
+
+  r.logTime = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.logTime:SetPoint("LEFT", r, "LEFT", 10, 0)
+  r.logTime:SetWidth(42)
+  r.logTime:SetJustifyH("LEFT")
+  r.logTime:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
+  try(r.logTime.SetWordWrap, r.logTime, false)
+
+  r.plain = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.plain:SetPoint("LEFT", r, "LEFT", 54, 0)
+  r.plain:SetWidth(rowW - 60)
   r.plain:SetJustifyH("LEFT")
+  r.plain:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   try(r.plain.SetWordWrap, r.plain, false)
-  r:SetScript("OnClick", function()
-    if r.item and r.partner and L.remaining(r.item) > 0 then
-      L.putInTrade(r.item, nil, r.partner)
+
+  r:SetScript("OnClick", function(self)
+    local sp = self.spec
+    if not sp then return end
+    if sp.kind == "head" and sp.collapsible and w.selectedRec then
+      local key = w.selectedRec.id
+      local cur = w.logFold[key]
+      if cur == nil then cur = (#(w.selectedRec.trades or {}) > 3) end
+      w.logFold[key] = not cur
+      L.drawWindow()
+      return
     end
+    if self.item and self.partner and L.remaining(self.item) > 0 then
+      L.putInTrade(self.item, nil, self.partner)
+    end
+  end)
+  r:SetScript("OnEnter", function(self)
+    local sp = self.spec
+    if not sp then return end
+    if sp.kind ~= "head" or sp.collapsible then
+      if self.setHovered then self.setHovered(true) end
+    end
+    local tt = GameTooltip
+    if not tt then return end
+    if sp.kind == "held" and self.item and self.item.id and tt.SetItemByID then
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      try(tt.SetItemByID, tt, self.item.id)
+      if sp.tip then
+        local cr, cg, cb = x.gameColor("HIGHLIGHT")
+        try(tt.AddLine, tt, sp.tip, cr, cg, cb, true)
+      end
+      try(tt.Show, tt)
+    elseif sp.tipLines and #sp.tipLines > 0 then
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      try(tt.SetText, tt, sp.tipTitle or "Trade", 1, 0.85, 0.42)
+      for _, ln in ipairs(sp.tipLines) do
+        try(tt.AddLine, tt, ln, 0.92, 0.90, 0.85, true)
+      end
+      try(tt.Show, tt)
+    end
+  end)
+  r:SetScript("OnLeave", function(self)
+    if self.setHovered then self.setHovered(false) end
+    x.hideTooltip()
   end)
   r:Hide()
   return r
@@ -1326,6 +1797,8 @@ function L.makeWindow()
     pickId = nil,
     listOffset = 0,
     detailOffset = 0,
+    maxDetailOff = 0,
+    logFold = {},
     listItems = {},
     detailItems = {},
     customerRows = {},
@@ -1337,7 +1810,7 @@ function L.makeWindow()
   local sb = x.newFrame("EditBox", "FantasyForceTradeLedgerSearch", f, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceTradeLedgerSearchInput", f, "InputBoxTemplate")
   if sb then
-    sb:SetSize(162, 20)
+    sb:SetSize(176, 20)
     sb:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -33)
     sb:SetAutoFocus(false)
     local function changed()
@@ -1352,11 +1825,11 @@ function L.makeWindow()
     w.search = sb
   end
 
-  w.activeTab = makePill(f, 84, 22, "Active (0)", function()
+  w.activeTab = makePill(f, 86, 22, "Active (0)", function()
     w.tab, w.listOffset, w.detailOffset = "active", 0, 0
     L.drawWindow()
   end, "Active balances", "Players whose mats or gold you are currently holding.")
-  if w.activeTab then w.activeTab:SetPoint("TOPLEFT", f, "TOPLEFT", 240, -32) end
+  if w.activeTab then w.activeTab:SetPoint("TOPLEFT", f, "TOPLEFT", 254, -32) end
 
   w.historyTab = makePill(f, 92, 22, "History (0)", function()
     w.tab, w.listOffset, w.detailOffset = "history", 0, 0
@@ -1382,8 +1855,8 @@ function L.makeWindow()
   w.page = page
 
   local pageW, pageH = L.WIN_W - 12, L.WIN_H - 66
-  w.leftW = 192
-  w.rightX = 198
+  w.leftW = 220
+  w.rightX = 226
   w.rightW = pageW - w.rightX
 
   ui.area(page, ui.LOOK.side, 0, 0, w.leftW, -pageH)
@@ -1429,41 +1902,75 @@ function L.makeWindow()
   detail:SetSize(w.rightW, pageH)
   w.detail = detail
 
-  -- Detail header band
+  -- Crisp Partner Header Banner
   local band = detail:CreateTexture(nil, "BACKGROUND")
   band:SetPoint("TOPLEFT", detail, "TOPLEFT", 1, -1)
   band:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -1, -1)
-  band:SetHeight(50)
-  ui.paint(band, ui.LOOK.detail.band)
+  band:SetHeight(58)
+  ui.paint(band, STYLE.bannerBg)
+  local bandBar = detail:CreateTexture(nil, "BORDER")
+  bandBar:SetPoint("TOPLEFT", band, "TOPLEFT", 0, 0)
+  bandBar:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", 0, 0)
+  bandBar:SetWidth(2)
+  ui.paint(bandBar, STYLE.goldBar)
   local rule = detail:CreateTexture(nil, "BORDER")
   rule:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, 0)
   rule:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, 0)
   rule:SetHeight(1)
-  ui.paint(rule, ui.LOOK.detail.bandRule)
+  ui.paint(rule, STYLE.bannerRule)
+
+  w.doneBtn = ui.button(detail, 0, 0, 62, "Done", function()
+    if w.selectedRec and L.markDone(w.selectedRec.id, "Done") then
+      sayStatus("Marked " .. w.selectedRec.partner .. " as settled.")
+    end
+  end, "Mark this balance as settled and move it to History.")
+  if w.doneBtn then
+    w.doneBtn:SetHeight(22)
+    w.doneBtn:ClearAllPoints()
+    w.doneBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -8, -8)
+  end
+
+  w.reopenBtn = ui.button(detail, 0, 0, 68, "Reopen", function()
+    if w.selectedRec and L.reopen(w.selectedRec.id) then
+      w.tab = "active"
+      w.pickId = w.selectedRec.id
+      sayStatus("Reopened " .. w.selectedRec.partner .. ".")
+    end
+  end, "Move this settled record back into Active balances.")
+  if w.reopenBtn then
+    w.reopenBtn:SetHeight(22)
+    w.reopenBtn:ClearAllPoints()
+    w.reopenBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -8, -8)
+    w.reopenBtn:Hide()
+  end
 
   w.detailTitle = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  w.detailTitle:SetPoint("TOPLEFT", detail, "TOPLEFT", 10, -8)
-  w.detailTitle:SetWidth(w.rightW - 118)
+  w.detailTitle:SetPoint("TOPLEFT", detail, "TOPLEFT", 12, -8)
+  w.detailTitle:SetWidth(w.rightW - 92)
   w.detailTitle:SetJustifyH("LEFT")
   try(w.detailTitle.SetWordWrap, w.detailTitle, false)
 
-  w.detailPill = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  w.detailPill:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -10, -11)
-  w.detailPill:SetJustifyH("RIGHT")
+  w.detailPillBadge = makeBadge(detail, 108, 17)
+  if w.detailPillBadge then
+    w.detailPillBadge:SetPoint("TOPLEFT", detail, "TOPLEFT", 12, -34)
+  end
+  w.detailPill = w.detailPillBadge and w.detailPillBadge.label or nil
 
-  w.detailSub = ui.textIn(detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.subtitle)
-  w.detailSub:SetPoint("TOPLEFT", detail, "TOPLEFT", 10, -31)
-  w.detailSub:SetWidth(w.rightW - 20)
+  w.detailSub = detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  w.detailSub:SetPoint("LEFT", w.detailPillBadge, "RIGHT", 8, 0)
+  w.detailSub:SetWidth(w.rightW - 140)
   w.detailSub:SetJustifyH("LEFT")
+  w.detailSub:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   try(w.detailSub.SetWordWrap, w.detailSub, false)
 
   -- Detail scroll body
+  w.detailListH = pageH - 112
   local detailList = x.newFrame("Frame", nil, detail)
-  detailList:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -54)
-  detailList:SetSize(w.rightW, pageH - 110)
+  detailList:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -62)
+  detailList:SetSize(w.rightW, w.detailListH)
   try(detailList.EnableMouseWheel, detailList, true)
   detailList:SetScript("OnMouseWheel", function(_, delta)
-    local maxOff = math.max(0, #w.detailItems - L.DETAIL_ROWS)
+    local maxOff = w.maxDetailOff or 0
     w.detailOffset = math.max(0, math.min(maxOff, w.detailOffset - delta))
     L.drawWindow()
   end)
@@ -1487,19 +1994,19 @@ function L.makeWindow()
   w.detailEmpty:SetJustifyH("LEFT")
   w.detailEmpty:Hide()
 
-  for i = 1, L.DETAIL_ROWS do
+  for i = 1, L.DETAIL_POOL do
     w.detailRows[i] = makeDetailRow(w, i)
   end
 
   -- Detail footer (fixed place)
   local footRule = detail:CreateTexture(nil, "BORDER")
-  footRule:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 1, 52)
-  footRule:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -1, 52)
+  footRule:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 1, 48)
+  footRule:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -1, 48)
   footRule:SetHeight(1)
   ui.paint(footRule, ui.LOOK.divider)
 
   w.detailStatus = ui.textIn(detail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), ui.LOOK.footer)
-  w.detailStatus:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 10, 32)
+  w.detailStatus:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 10, 30)
   w.detailStatus:SetWidth(w.rightW - 20)
   w.detailStatus:SetJustifyH("LEFT")
   try(w.detailStatus.SetWordWrap, w.detailStatus, false)
@@ -1509,114 +2016,201 @@ function L.makeWindow()
   end, "Place all remaining held items into your active trade with this player.")
   if w.returnAllBtn then
     w.returnAllBtn:ClearAllPoints()
-    w.returnAllBtn:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 10, 6)
+    w.returnAllBtn:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 10, 4)
   end
 
-  w.doneBtn = ui.button(detail, 0, 0, 90, "Mark Done", function()
-    if w.selectedRec and L.markDone(w.selectedRec.id, "Done") then
-      sayStatus("Marked " .. w.selectedRec.partner .. " as settled.")
-    end
-  end, "Mark this balance as settled and move it to History.")
-  if w.doneBtn then
-    w.doneBtn:ClearAllPoints()
-    w.doneBtn:SetPoint("LEFT", w.returnAllBtn, "RIGHT", 8, 0)
-  end
-
-  w.reopenBtn = ui.button(detail, 0, 0, 90, "Reopen", function()
-    if w.selectedRec and L.reopen(w.selectedRec.id) then
-      w.tab = "active"
-      w.pickId = w.selectedRec.id
-      sayStatus("Reopened " .. w.selectedRec.partner .. ".")
-    end
-  end, "Move this settled record back into Active balances.")
-  if w.reopenBtn then
-    w.reopenBtn:ClearAllPoints()
-    w.reopenBtn:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 10, 6)
-    w.reopenBtn:Hide()
-  end
-
-  -- ESC closes cleanly via override binding (NEVER UISpecialFrames!)
+  -- ESC closes cleanly via override binding on EVERY client (bindOnly = true + callback; NEVER UISpecialFrames!)
   if ui.closeOnEscape then
-    ui.closeOnEscape(f, true)
+    ui.closeOnEscape(f, true, function() f:Hide() end)
   end
 
   return w
 end
 
-local function tradeSummaryLine(tr)
-  local parts = {}
+-- Formats one trade into a color-tagged scannable summary (+In green / -Out coral-amber / Enchant violet-gold).
+local function tradeLogEntry(tr)
+  local segs, tipLines = {}, {}
+  local inParts, outParts = {}, {}
   for _, e in ipairs(tr.received or {}) do
-    parts[#parts + 1] = "+" .. safeNum(e.count, 1) .. "x " .. safeStr(e.name)
+    inParts[#inParts + 1] = safeNum(e.count, 1) .. "x " .. safeStr(e.name)
   end
+  if safeNum(tr.moneyIn, 0) > 0 then
+    inParts[#inParts + 1] = formatMoneyColored(tr.moneyIn, true)
+  end
+  if #inParts > 0 then
+    local joined = table.concat(inParts, ", ")
+    segs[#segs + 1] = GREEN_HEX .. "+In|r " .. joined
+    tipLines[#tipLines + 1] = GREEN_HEX .. "+In:|r " .. joined
+  end
+
   for _, e in ipairs(tr.given or {}) do
-    parts[#parts + 1] = "-" .. safeNum(e.count, 1) .. "x " .. safeStr(e.name)
+    outParts[#outParts + 1] = safeNum(e.count, 1) .. "x " .. safeStr(e.name)
   end
-  if safeNum(tr.moneyIn, 0) > 0 then parts[#parts + 1] = "+" .. coinPlain(tr.moneyIn) end
-  if safeNum(tr.moneyOut, 0) > 0 then parts[#parts + 1] = "-" .. coinPlain(tr.moneyOut) end
+  if safeNum(tr.moneyOut, 0) > 0 then
+    outParts[#outParts + 1] = formatMoneyColored(-safeNum(tr.moneyOut, 0), true)
+  end
+  if #outParts > 0 then
+    local joined = table.concat(outParts, ", ")
+    segs[#segs + 1] = CORAL_HEX .. "-Out|r " .. joined
+    tipLines[#tipLines + 1] = CORAL_HEX .. "-Out:|r " .. joined
+  end
+
   if type(tr.enchantTarget) == "table" and safeStr(tr.enchantTarget.enchant) ~= "" then
-    parts[#parts + 1] = safeStr(tr.enchantTarget.enchant) .. " on " .. safeStr(tr.enchantTarget.name)
+    local et = safeStr(tr.enchantTarget.enchant) .. " (" .. safeStr(tr.enchantTarget.name) .. ")"
+    segs[#segs + 1] = ENCH_HEX .. "Enchant|r " .. et
+    tipLines[#tipLines + 1] = ENCH_HEX .. "Enchant:|r " .. et
   end
-  return shortAgo(tr.at) .. " · " .. table.concat(parts, ", ")
+  return shortAgo(tr.at), table.concat(segs, "  ·  "), tipLines
 end
 
-local function buildDetailSpecs(rec, isHistory)
+local function buildDetailSpecs(rec, isHistory, logCollapsed)
   local out = {}
   local held, done = L.sortedItems(rec)
+  local heldTotal = L.heldStats(rec)
+  local tradingThis = (not isHistory) and L.isTradeOpen()
+    and L.currentTradePartner():lower() == cleanPartner(rec.partner):lower()
+
   if #held > 0 then
-    out[#out + 1] = { kind = "head", text = "Still holding" }
-    for _, it in ipairs(held) do
+    out[#out + 1] = {
+      kind = "head",
+      section = "mats",
+      h = 24,
+      text = "Mats to Return",
+      countText = heldTotal .. (heldTotal == 1 and " item" or " items"),
+    }
+    for idx, it in ipairs(held) do
       local rem = L.remaining(it)
-      local sub = "x" .. rem .. " left"
+      local inBags = countInBags(it)
+      local inTrade = tradingThis and L.inPlayerTradeCount(it) or 0
+      local subBits = {}
       if safeNum(it.returned, 0) > 0 then
-        sub = sub .. " (" .. safeNum(it.received, 0) .. " in, " .. safeNum(it.returned, 0) .. " back)"
+        subBits[#subBits + 1] = safeNum(it.returned, 0) .. "/" .. safeNum(it.received, 0) .. " back"
       end
-      local inTrade = L.inPlayerTradeCount(it)
-      if not isHistory and inTrade > 0 and L.currentTradePartner():lower() == cleanPartner(rec.partner):lower() then
-        sub = sub .. " · " .. GREEN_HEX .. inTrade .. " in trade|r"
+      if inTrade > 0 then
+        subBits[#subBits + 1] = GREEN_HEX .. inTrade .. " in trade|r"
+      elseif not isHistory then
+        if inBags < rem then
+          subBits[#subBits + 1] = SHORT_HEX .. "short " .. (rem - inBags) .. "|r"
+        else
+          subBits[#subBits + 1] = "in bags: " .. inBags
+        end
       end
+      if #subBits == 0 then subBits[#subBits + 1] = rem .. " owed" end
       out[#out + 1] = {
         kind = "held",
+        h = 38,
+        idx = idx,
         item = it,
         title = safeStr(it.name),
-        sub = sub,
+        sub = table.concat(subBits, " · "),
+        badge = "Owe " .. rem,
+        badgeStyle = STYLE.pillOwe,
         icon = it.icon or (it.id and x.itemIcon(it.id)) or x.QUESTION_ICON,
         quality = it.quality,
         canReturn = not isHistory,
+        tip = "In bags: " .. inBags .. " (owed: " .. rem .. ")",
       }
     end
   end
-  if #(rec.enchants or {}) > 0 then
-    out[#out + 1] = { kind = "head", text = "Enchants done" }
-    for _, en in ipairs(rec.enchants) do
+
+  local enchants = rec.enchants or {}
+  if #enchants > 0 then
+    out[#out + 1] = {
+      kind = "head",
+      section = "enchants",
+      h = 24,
+      text = "Enchants",
+      countText = #enchants .. (#enchants == 1 and " enchant" or " enchants"),
+    }
+    for idx, en in ipairs(enchants) do
+      local dir = en.side == "player" and "Received" or "Enchanted"
       out[#out + 1] = {
         kind = "enchant",
-        title = safeStr(en.item) .. " -> " .. safeStr(en.enchant),
+        h = 34,
+        idx = idx,
+        title = safeStr(en.item) .. " -> " .. ENCH_HEX .. safeStr(en.enchant) .. "|r",
         sub = shortAgo(en.at),
+        badge = dir,
+        badgeStyle = STYLE.pillEnch,
         icon = L.ICON,
         quality = 2,
       }
     end
   end
+
   if #done > 0 then
-    out[#out + 1] = { kind = "head", text = "Returned" }
-    for _, it in ipairs(done) do
+    out[#out + 1] = {
+      kind = "head",
+      section = "done",
+      h = 24,
+      text = "Returned",
+      countText = #done .. (#done == 1 and " item" or " items"),
+    }
+    for idx, it in ipairs(done) do
       out[#out + 1] = {
         kind = "done",
+        h = 32,
+        idx = idx,
         item = it,
         title = safeStr(it.name),
         sub = safeNum(it.returned, 0) .. " returned" .. (safeNum(it.received, 0) > 0 and (" of " .. safeNum(it.received, 0)) or ""),
+        badge = "Done",
+        badgeStyle = STYLE.pillDone,
         icon = it.icon or (it.id and x.itemIcon(it.id)) or x.QUESTION_ICON,
         quality = it.quality,
       }
     end
   end
-  if #(rec.trades or {}) > 0 then
-    out[#out + 1] = { kind = "head", text = "Trade log" }
-    for i = #rec.trades, 1, -1 do
-      out[#out + 1] = { kind = "log", text = tradeSummaryLine(rec.trades[i]) }
+
+  local trades = rec.trades or {}
+  if #trades > 0 then
+    local chevron = logCollapsed and "[+]" or "[-]"
+    out[#out + 1] = {
+      kind = "head",
+      section = "log",
+      collapsible = true,
+      collapsed = logCollapsed,
+      h = 24,
+      text = chevron .. "  Trade Log",
+      countText = #trades .. (#trades == 1 and " trade" or " trades"),
+    }
+    if not logCollapsed then
+      local idx = 0
+      for i = #trades, 1, -1 do
+        idx = idx + 1
+        local ago, line, tipLines = tradeLogEntry(trades[i])
+        out[#out + 1] = {
+          kind = "log",
+          h = 26,
+          idx = idx,
+          ago = ago,
+          text = line,
+          tipTitle = "Trade · " .. ago,
+          tipLines = tipLines,
+        }
+      end
     end
   end
   return out
+end
+
+local function computeMaxDetailOffset(specs, listH)
+  local n = #specs
+  if n == 0 then return 0 end
+  local total = 0
+  for i = 1, n do
+    if i > 1 and specs[i].kind == "head" then total = total + DETAIL_GAP end
+    total = total + (specs[i].h or 32)
+  end
+  if total <= listH - 4 then return 0 end
+  local acc, firstFit = 0, n
+  for i = n, 1, -1 do
+    local add = (specs[i].h or 32) + (i < n and specs[i + 1].kind == "head" and DETAIL_GAP or 0)
+    if acc + add > listH - 4 then break end
+    acc = acc + add
+    firstFit = i
+  end
+  return math.max(0, firstFit - 1)
 end
 
 function L.drawWindow()
@@ -1672,41 +2266,56 @@ function L.drawWindow()
     w.leftEmpty:Hide()
   end
 
-  local custW = maxListOff > 0 and (w.leftW - 18) or (w.leftW - 4)
+  local custW = maxListOff > 0 and (w.leftW - 20) or (w.leftW - 8)
   for i = 1, L.LIST_ROWS do
     local r = w.customerRows[i]
     local rec = list[w.listOffset + i]
     if rec then
       r:SetWidth(custW)
-      r.name:SetWidth(custW - 56)
-      r.sub:SetWidth(custW - 14)
       r.rec = rec
       r.picked = (picked and rec.id == picked.id) and true or false
-      ui.markRow(r, (w.listOffset + i) % 2 == 0, false)
-      local ground = r.picked and ui.LOOK.pick or ui.LOOK.side.fill
-      local nameHex = rec.class and ui.legibleCode(x.classHex(rec.class), ground) or "|cffffffff"
-      r.name:SetText(nameHex .. safeStr(rec.partner) .. "|r")
+      ui.paint(r.bg, ((w.listOffset + i) % 2 == 1) and STYLE.rowOdd or STYLE.rowEven)
       if r.picked then
-        r.ago:SetTextColor(0.96, 0.93, 0.85)
-        r.sub:SetTextColor(0.96, 0.93, 0.85)
+        r.pickFill:Show()
+        r.pickBar:Show()
+        r.pickTop:Show()
+        r.pickBot:Show()
       else
-        ui.textIn(r.ago, ui.LOOK.quiet)
-        ui.textIn(r.sub, ui.LOOK.quiet)
+        r.pickFill:Hide()
+        r.pickBar:Hide()
+        r.pickTop:Hide()
+        r.pickBot:Hide()
       end
-      r.ago:SetText(shortAgo(isHistory and rec.settledAt or rec.updatedAt))
+
       local heldCount = L.heldStats(rec)
       local netGold = safeNum(rec.moneyIn, 0) - safeNum(rec.moneyOut, 0)
+      local pillText, pillStyle
       if isHistory then
-        r.sub:SetText(safeStr(rec.statusNote) ~= "" and safeStr(rec.statusNote) or "Settled")
+        pillText, pillStyle = "Settled", STYLE.pillDone
+      elseif heldCount > 0 then
+        pillText = "Owe " .. heldCount .. (heldCount == 1 and " mat" or " mats")
+        pillStyle = STYLE.pillOwe
+      elseif netGold ~= 0 then
+        pillText, pillStyle = formatMoney(netGold, true), STYLE.pillOwe
       else
-        local bits = {}
-        if heldCount > 0 then bits[#bits + 1] = heldCount .. " held" else bits[#bits + 1] = "0 held" end
-        if netGold ~= 0 then bits[#bits + 1] = formatMoney(netGold, true) end
-        r.sub:SetText(table.concat(bits, " · "))
+        pillText, pillStyle = "0 owed", STYLE.pillDone
       end
+      local pillW = setBadge(r.pill, pillText, pillStyle, 48, 86)
+      r.pill:Show()
+
+      local ground = r.picked and STYLE.pickGround or STYLE.rowOdd
+      local nameHex = rec.class and ui.legibleCode(x.classHex(rec.class), ground) or "|cffffffff"
+      r.name:SetWidth(math.max(48, custW - pillW - 22))
+      r.name:SetText(nameHex .. safeStr(rec.partner) .. "|r")
+
+      local subCol = r.picked and STYLE.brightIvory or STYLE.ivory
+      r.sub:SetTextColor(subCol[1], subCol[2], subCol[3])
+      r.sub:SetWidth(math.max(60, custW - 18))
+      r.sub:SetText(partnerItemPreview(rec, 3))
       r:Show()
     else
       r.rec = nil
+      if r.setHovered then r.setHovered(false) end
       r:Hide()
     end
   end
@@ -1714,14 +2323,18 @@ function L.drawWindow()
   -- Right detail pane
   if not picked then
     w.detailTitle:SetText(isHistory and "Trade History" or "Trade Ledger")
-    w.detailPill:SetText("")
+    if w.detailPillBadge then w.detailPillBadge:Hide() end
+    w.detailSub:ClearAllPoints()
+    w.detailSub:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 12, -35)
+    w.detailSub:SetWidth(w.rightW - 24)
     w.detailSub:SetText("Select a player on the left to inspect items and gold.")
     w.detailItems = {}
+    w.maxDetailOff = 0
     w.detailEmpty:SetText(isHistory and "Settled trades appear here after clicking Done or returning all mats."
       or "Trade with a player to start tracking their mats and gold.")
     w.detailEmpty:Show()
     if w.detailScroll then w.detailScroll:Hide() end
-    for i = 1, L.DETAIL_ROWS do w.detailRows[i]:Hide() end
+    for i = 1, L.DETAIL_POOL do w.detailRows[i]:Hide() end
     w.returnAllBtn:Hide()
     w.doneBtn:Hide()
     w.reopenBtn:Hide()
@@ -1730,23 +2343,40 @@ function L.drawWindow()
   end
 
   w.detailEmpty:Hide()
-  local bandNameHex = picked.class and ui.legibleCode(x.classHex(picked.class), ui.LOOK.detail.band) or "|cffffffff"
+  local bandNameHex = picked.class and ui.legibleCode(x.classHex(picked.class), STYLE.bannerGround) or "|cffffffff"
   w.detailTitle:SetText(bandNameHex .. safeStr(picked.partner) .. "|r")
+
   local heldCount = L.heldStats(picked)
+  local bannerPillText, bannerPillStyle
   if isHistory then
-    w.detailPill:SetText(safeStr(picked.statusNote) ~= "" and safeStr(picked.statusNote) or "Settled")
+    bannerPillText = safeStr(picked.statusNote) ~= "" and safeStr(picked.statusNote) or "Settled"
+    bannerPillStyle = STYLE.pillDone
+  elseif heldCount > 0 then
+    bannerPillText = heldCount .. (heldCount == 1 and " mat to return" or " mats to return")
+    bannerPillStyle = STYLE.pillOwe
   else
-    w.detailPill:SetText(heldCount > 0 and ("Holding " .. heldCount .. (heldCount == 1 and " item" or " items")) or "0 items left")
+    bannerPillText = "All mats returned"
+    bannerPillStyle = STYLE.pillDone
   end
+  local bPillW = setBadge(w.detailPillBadge, bannerPillText, bannerPillStyle, 66, 148)
+  w.detailPillBadge:Show()
 
   local netGold = safeNum(picked.moneyIn, 0) - safeNum(picked.moneyOut, 0)
-  local goldLine = netGold ~= 0 and ("Net gold: " .. formatMoney(netGold, true)) or "No gold exchanged"
-  local whenLine = isHistory and ("Settled " .. shortAgo(picked.settledAt)) or ("Updated " .. shortAgo(picked.updatedAt))
-  w.detailSub:SetText(goldLine .. "  ·  " .. whenLine)
+  local subBits = {}
+  if netGold ~= 0 then subBits[#subBits + 1] = "Net " .. formatMoneyColored(netGold, true) end
+  subBits[#subBits + 1] = isHistory and ("Settled " .. shortAgo(picked.settledAt)) or ("Updated " .. shortAgo(picked.updatedAt))
+  w.detailSub:ClearAllPoints()
+  w.detailSub:SetPoint("LEFT", w.detailPillBadge, "RIGHT", 8, 0)
+  w.detailSub:SetWidth(math.max(60, w.rightW - bPillW - 28))
+  w.detailSub:SetText(table.concat(subBits, "  ·  "))
 
-  local specs = buildDetailSpecs(picked, isHistory)
+  local logCollapsed = w.logFold[picked.id]
+  if logCollapsed == nil then logCollapsed = (#(picked.trades or {}) > 3) end
+
+  local specs = buildDetailSpecs(picked, isHistory, logCollapsed)
   w.detailItems = specs
-  local maxDetailOff = math.max(0, #specs - L.DETAIL_ROWS)
+  local maxDetailOff = computeMaxDetailOffset(specs, w.detailListH)
+  w.maxDetailOff = maxDetailOff
   w.detailOffset = math.max(0, math.min(w.detailOffset, maxDetailOff))
 
   if w.detailScroll then
@@ -1762,74 +2392,125 @@ function L.drawWindow()
   local tradingThis = (not isHistory) and L.isTradeOpen()
     and L.currentTradePartner():lower() == cleanPartner(picked.partner):lower()
 
-  local detRowW = maxDetailOff > 0 and (w.rightW - 22) or (w.rightW - 8)
-  for i = 1, L.DETAIL_ROWS do
-    local r = w.detailRows[i]
-    local sp = specs[w.detailOffset + i]
-    if sp then
-      r:SetWidth(detRowW)
-      r.head:SetWidth(detRowW - 12)
-      r.plain:SetWidth(detRowW - 12)
-      r.spec, r.item, r.partner = sp, sp.item, picked.partner
-      if sp.kind == "head" then
-        r.band:Show()
-        r.stripe:Hide()
-        r.icon:Hide()
-        r.name:Hide()
-        r.sub:Hide()
-        r.plain:Hide()
-        if r.retBtn then r.retBtn:Hide() end
-        r.head:SetText(sp.text)
-        r.head:Show()
-      elseif sp.kind == "log" then
-        r.band:Hide()
-        r.stripe:Hide()
-        r.icon:Hide()
-        r.head:Hide()
-        r.name:Hide()
-        r.sub:Hide()
-        if r.retBtn then r.retBtn:Hide() end
-        r.plain:SetText(sp.text)
-        r.plain:Show()
-      else
-        r.band:Hide()
-        if i % 2 == 0 then r.stripe:Show() else r.stripe:Hide() end
-        r.head:Hide()
-        r.plain:Hide()
-        setIconInfo(r.icon, sp.icon, sp.kind == "held" and sp.quality or 1)
-        try(r.icon.tex.SetDesaturated, r.icon.tex, sp.kind == "done")
-        r.icon:Show()
-        if sp.kind == "held" then
-          local cr, cg, cb = qualityRGB(sp.quality, sp.item and sp.item.id, ui.LOOK.detail.fill)
-          r.name:SetTextColor(cr, cg, cb)
-          local showBtn = sp.canReturn and r.retBtn ~= nil
-          local tw = showBtn and (detRowW - 102) or (detRowW - 44)
-          r.name:SetWidth(tw)
-          r.sub:SetWidth(tw)
-          if r.retBtn then
-            if showBtn then
-              r.retBtn:Show()
-              setButtonEnabled(r.retBtn, tradingThis)
-            else
-              r.retBtn:Hide()
-            end
-          end
-        else
-          r.name:SetTextColor(ui.LOOK.subtitle[1], ui.LOOK.subtitle[2], ui.LOOK.subtitle[3])
-          r.name:SetWidth(detRowW - 44)
-          r.sub:SetWidth(detRowW - 44)
-          if r.retBtn then r.retBtn:Hide() end
-        end
-        r.name:SetText(sp.title)
-        r.sub:SetText(sp.sub)
-        r.name:Show()
-        r.sub:Show()
-      end
-      r:Show()
+  local detRowW = maxDetailOff > 0 and (w.rightW - 24) or (w.rightW - 12)
+  local y = -2
+  local poolIdx = 0
+  for sIdx = w.detailOffset + 1, #specs do
+    if poolIdx >= L.DETAIL_POOL then break end
+    local sp = specs[sIdx]
+    local gap = (poolIdx > 0 and sp.kind == "head") and DETAIL_GAP or 0
+    local rh = sp.h or 32
+    if (-y + gap + rh) > w.detailListH then break end
+    y = y - gap
+    poolIdx = poolIdx + 1
+    local r = w.detailRows[poolIdx]
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", w.detailList, "TOPLEFT", 6, y)
+    r:SetSize(detRowW, rh)
+    r.spec, r.item, r.partner = sp, sp.item, picked.partner
+    if r.setHovered then r.setHovered(false) end
+
+    if sp.kind == "head" then
+      r.band:Show()
+      r.headBar:Show()
+      r.headRule:Show()
+      r.rowBg:Hide()
+      r.rowRule:Hide()
+      r.rail:Hide()
+      r.icon:Hide()
+      r.name:Hide()
+      r.sub:Hide()
+      r.logTime:Hide()
+      r.plain:Hide()
+      r.oweBadge:Hide()
+      if r.retBtn then r.retBtn:Hide() end
+      r.head:SetWidth(detRowW - 92)
+      r.head:SetText(sp.text)
+      r.head:Show()
+      r.headRight:SetText(sp.countText or "")
+      r.headRight:Show()
+    elseif sp.kind == "log" then
+      r.band:Hide()
+      r.headBar:Hide()
+      r.headRule:Hide()
+      r.head:Hide()
+      r.headRight:Hide()
+      r.icon:Hide()
+      r.name:Hide()
+      r.sub:Hide()
+      r.oweBadge:Hide()
+      if r.retBtn then r.retBtn:Hide() end
+      ui.paint(r.rowBg, (sp.idx % 2 == 1) and STYLE.detOdd or STYLE.detEven)
+      r.rowBg:Show()
+      r.rowRule:Show()
+      ui.paint(r.rail, STYLE.railLog)
+      r.rail:Show()
+      r.logTime:SetText(sp.ago or "")
+      r.logTime:Show()
+      r.plain:SetWidth(math.max(60, detRowW - 60))
+      r.plain:SetText(sp.text or "")
+      r.plain:Show()
     else
-      r.spec, r.item, r.partner = nil, nil, nil
-      r:Hide()
+      r.band:Hide()
+      r.headBar:Hide()
+      r.headRule:Hide()
+      r.head:Hide()
+      r.headRight:Hide()
+      r.logTime:Hide()
+      r.plain:Hide()
+      ui.paint(r.rowBg, (sp.idx % 2 == 1) and STYLE.detOdd or STYLE.detEven)
+      r.rowBg:Show()
+      r.rowRule:Show()
+      local railCol = sp.kind == "held" and STYLE.railMat or (sp.kind == "enchant" and STYLE.railEnch or STYLE.railDone)
+      ui.paint(r.rail, railCol)
+      r.rail:Show()
+
+      setIconInfo(r.icon, sp.icon, sp.kind == "held" and sp.quality or 1)
+      try(r.icon.tex.SetDesaturated, r.icon.tex, sp.kind == "done")
+      r.icon:Show()
+
+      local badgeW = setBadge(r.oweBadge, sp.badge, sp.badgeStyle, 50, 74)
+      r.oweBadge:ClearAllPoints()
+      if sp.kind == "held" then
+        local cr, cg, cb = qualityRGB(sp.quality, sp.item and sp.item.id, STYLE.detGround)
+        r.name:SetTextColor(cr, cg, cb)
+        local showBtn = sp.canReturn and r.retBtn ~= nil
+        local rightUsed = badgeW + 12
+        if showBtn then
+          r.retBtn:Show()
+          setButtonEnabled(r.retBtn, tradingThis)
+          r.oweBadge:SetPoint("RIGHT", r.retBtn, "LEFT", -6, 0)
+          rightUsed = rightUsed + 60
+        else
+          if r.retBtn then r.retBtn:Hide() end
+          r.oweBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+        end
+        r.oweBadge:Show()
+        local tw = math.max(60, detRowW - 42 - rightUsed - 8)
+        r.name:SetWidth(tw)
+        r.sub:SetWidth(tw)
+      else
+        r.name:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
+        if r.retBtn then r.retBtn:Hide() end
+        r.oweBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+        r.oweBadge:Show()
+        local tw = math.max(60, detRowW - 42 - badgeW - 18)
+        r.name:SetWidth(tw)
+        r.sub:SetWidth(tw)
+      end
+      r.name:SetText(sp.title)
+      r.sub:SetText(sp.sub)
+      r.name:Show()
+      r.sub:Show()
     end
+    r:Show()
+    y = y - rh
+  end
+  for i = poolIdx + 1, L.DETAIL_POOL do
+    local r = w.detailRows[i]
+    r.spec, r.item, r.partner = nil, nil, nil
+    if r.setHovered then r.setHovered(false) end
+    r:Hide()
   end
 
   if isHistory then
@@ -1847,13 +2528,13 @@ function L.drawWindow()
   if L.lastStatus and nowTime() - safeNum(L.lastStatusAt, 0) < L.SAY_FOR then
     w.detailStatus:SetText(L.lastStatus)
   elseif isHistory then
-    w.detailStatus:SetText("Click Reopen to move this record back into Active.")
+    w.detailStatus:SetText("Click Reopen above to move this record back into Active.")
   elseif tradingThis and heldCount > 0 then
     w.detailStatus:SetText("Trading " .. safeStr(picked.partner) .. " now — click Return or Return all.")
   elseif heldCount > 0 then
     w.detailStatus:SetText("Open trade with " .. safeStr(picked.partner) .. " to 1-click return items.")
   else
-    w.detailStatus:SetText("Click Mark Done when their craft or enchant is finished.")
+    w.detailStatus:SetText("Click Done above when their craft or enchant is finished.")
   end
 end
 
