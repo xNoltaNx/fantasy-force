@@ -2427,7 +2427,8 @@ function FakeGame.newClient(o)
   -- (added to bank-sort's Enum, above, so its BankType stays)
   env.Enum = env.Enum or {}
   env.Enum.TooltipDataType = { Item = 0, Unit = 2 }
-  env.Enum.PlayerInteractionType = { MailInfo = 17 }
+  env.Enum.PlayerInteractionType = env.Enum.PlayerInteractionType or {}
+  env.Enum.PlayerInteractionType.MailInfo = 17
   if not o.noTooltipProcessor then
     env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
       if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
