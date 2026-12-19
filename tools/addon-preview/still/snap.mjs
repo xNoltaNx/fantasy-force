@@ -190,7 +190,8 @@ export function snapScenes(root, names, widths, out) {
     // the pretend guild's craft notices, which would lie over the window
     call('run', `for i = 1, 6 do for _, n in ipairs({ "FantasyForceToast" .. i, "FantasyForceToastMore" }) do
       local f = client.env[n] if f and f.Hide then f:Hide() end end end`);
-    if (at) call('run', `_G.SCENE_CROP = (${at})._id`); // the frame to crop to
+    const cropIds = Array.isArray(at) ? at.map((expr) => { call('run', `_G.SCENE_CROP = (${expr})._id`); lua.lua_getglobal(L, to_luastring('SCENE_CROP')); const id = lua.lua_tonumber(L, -1); lua.lua_pop(L, 1); return id; }) : null;
+    if (at && !Array.isArray(at)) call('run', `_G.SCENE_CROP = (${at})._id`); // the frame to crop to
     const global = (k) => {
       lua.lua_getglobal(L, to_luastring(k));
       const v = lua.lua_isnil(L, -1) ? null : lua.lua_isboolean(L, -1) ? lua.lua_toboolean(L, -1) : lua.lua_tonumber(L, -1);
@@ -208,7 +209,7 @@ export function snapScenes(root, names, widths, out) {
     // that started on it (SCENE_SOUNDS) and what first drew on it (SCENE_EVENTS), each a line, for laying its audio
     const shot = (label) => {
       const snap = call('snapshot') || { nodes: [] };
-      if (at) snap.crop = global('SCENE_CROP');
+      if (cropIds) snap.crop = cropIds; else if (at) snap.crop = global('SCENE_CROP');
       snap.tab = TABS[cmd];
       if (global('SCENE_TIP')) snap.showTooltip = true;
       const cx = global('SCENE_CURSOR_X');
