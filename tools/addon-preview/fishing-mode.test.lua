@@ -1022,8 +1022,9 @@ do
   check(signBaseX == 10 and signBaseY == -24, "sign resting base offset is (10, -24)")
   check(dangBaseX == 0 and dangBaseY == -24, "dangle resting base offset is (0, -24)")
 
-  -- 10b. Catch animation: slot pop overshoot (> 1.0), FavorGlow + FavorRing burst, rising "+1 <Fish>" float,
-  --      sign & dangle spring bob, and full settle back to rest after ~1.6s
+  -- 10b. Two-stage Drop-in-Cooler catch animation (Cooler open):
+  --      Stage 1 (0.00s -> 0.36s): parabolic fish drop arc into caught slot
+  --      Stage 2 (0.36s+): icy splash ring + 5 gravity droplets + damped Cooler thump + slot pop + rising "+1 <Fish>" toast + sign/dangle bob
   FM.recordCatch(21153, 1) -- Raw Greater Sagefish (Uncommon)
   check(FM.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate attached when catch animation starts")
   local caughtSlot = FM.coolerSlots[1]
@@ -1036,16 +1037,38 @@ do
   check(FM.catchToast and FM.catchToast:GetText() == "+1 Raw Greater Sagefish",
     "catch toast text: " .. tostring(FM.catchToast and FM.catchToast:GetText()))
 
-  -- Mid-anim (~0.08s): overshoot > 1.0, burst alpha > 0, toast visible, sign & dangle shifted
-  FM.stepAnim(0.08)
+  -- Stage 1 mid-arc (t = 0.15s): FM.dropFish shown mid-arc with caught fish's icon texture, OnUpdate active
+  FM.stepAnim(0.15)
+  check(FM.dropFish and FM.dropFish:IsShown(), "FM.dropFish shown mid-arc at t=0.15s")
+  check(FM.dropFish.icon and tostring(FM.dropFish.icon:GetTexture()):find("INV_Misc_Fish_21", 1, true),
+    "FM.dropFish displays caught fish icon: " .. tostring(FM.dropFish.icon and FM.dropFish.icon:GetTexture()))
+  local _, dropRel, _, _, dropY = FM.dropFish:GetPoint(1)
+  check(dropRel == caughtSlot and dropY > 10,
+    "FM.dropFish arcs above caught slot at t=0.15s: y=" .. tostring(dropY))
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate active during Stage 1 drop arc")
+
+  -- Stage 2 just after landing (t = 0.40s): dropFish hidden, splash ring & 5 droplets active,
+  -- Cooler thump offset, slot pop > 1.05x, burst alpha > 0, toast visible, sign & dangle bobbing
+  FM.stepAnim(0.25)
+  check(not FM.dropFish:IsShown(), "FM.dropFish hidden on landing at t=0.40s")
+  check(FM.splashRing and FM.splashRing:IsShown() and FM.splashRing:GetAlpha() > 0,
+    "frosty splashRing active after landing: alpha=" .. tostring(FM.splashRing and FM.splashRing:GetAlpha()))
+  check(type(FM.splashDrops) == "table" and #FM.splashDrops == 5, "5 pooled water/ice droplets exist")
+  for di = 1, 5 do
+    local d = FM.splashDrops[di]
+    check(d and d:IsShown() and d:GetAlpha() > 0, "splash droplet #" .. di .. " active after landing")
+  end
+  local _, _, _, thumpX, thumpY = FM.cooler:GetPoint(1)
+  check(thumpX == 0 and thumpY < 5,
+    "Cooler applies damped downward thump offset on landing: y=" .. tostring(thumpY))
   check(caughtSlot.iconWrap:GetScale() > 1.05,
-    "caught slot pops > 1.05x mid-anim: " .. tostring(caughtSlot.iconWrap:GetScale()))
+    "caught slot pops > 1.05x after landing: " .. tostring(caughtSlot.iconWrap:GetScale()))
   check(caughtSlot.burstGlow:IsShown() and caughtSlot.burstGlow:GetAlpha() > 0,
-    "burstGlow alpha > 0 mid-anim: " .. tostring(caughtSlot.burstGlow:GetAlpha()))
+    "burstGlow alpha > 0 after landing: " .. tostring(caughtSlot.burstGlow:GetAlpha()))
   check(caughtSlot.burstRing:IsShown() and caughtSlot.burstRing:GetAlpha() > 0,
-    "burstRing alpha > 0 mid-anim: " .. tostring(caughtSlot.burstRing:GetAlpha()))
+    "burstRing alpha > 0 after landing: " .. tostring(caughtSlot.burstRing:GetAlpha()))
   check(FM.catchToastWrap:IsShown() and FM.catchToastWrap:GetAlpha() > 0,
-    "catch toast visible with alpha > 0 mid-anim")
+    "catch toast visible with alpha > 0 after landing")
   local _, _, _, _, toastY1 = FM.catchToastWrap:GetPoint(1)
   local _, _, _, sx1, sy1 = FM.signWrap:GetPoint(1)
   local _, _, _, dx1, dy1 = FM.dangleWrap:GetPoint(1)
@@ -1054,13 +1077,22 @@ do
   check(math.abs(dx1 - dangBaseX) > 0.01 or math.abs(dy1 - dangBaseY) > 0.01,
     "dangle offset shifts on catch bob")
 
-  -- Later mid-anim (~0.40s total): toast rises higher
+  -- Later mid-anim (t = 0.72s total): toast rises higher
   FM.stepAnim(0.32)
   local _, _, _, _, toastY2 = FM.catchToastWrap:GetPoint(1)
   check(toastY2 > toastY1 + 2, "catch toast rises smoothly: " .. tostring(toastY1) .. " -> " .. tostring(toastY2))
 
-  -- Settle (~1.6s total): scale == 1.0, burst alpha == 0, toast hidden, exact base offsets, OnUpdate == nil
-  FM.stepAnim(1.30)
+  -- Settle (t = 2.0s total): drop/splash/droplets/bursts/toast hidden, Cooler exact (0, 5), OnUpdate == nil
+  FM.stepAnim(1.28)
+  check(not FM.dropFish:IsShown(), "FM.dropFish stays hidden after settle")
+  check(not FM.splashRing:IsShown() and FM.splashRing:GetAlpha() == 0, "splashRing settles to 0 alpha & hidden")
+  for di = 1, 5 do
+    local d = FM.splashDrops[di]
+    check(not d:IsShown() and d:GetAlpha() == 0, "splash droplet #" .. di .. " settles to 0 alpha & hidden")
+  end
+  local _, _, _, colRestX, colRestY = FM.cooler:GetPoint(1)
+  check(colRestX == 0 and colRestY == 5,
+    "Cooler restored to exact resting anchor (0, 5) after thump: (" .. tostring(colRestX) .. ", " .. tostring(colRestY) .. ")")
   check(caughtSlot.iconWrap:GetScale() == 1.0, "caught slot settles to exact 1.0 scale")
   check(caughtSlot.burstGlow:GetAlpha() == 0 and not caughtSlot.burstGlow:IsShown(), "burstGlow settles to 0 alpha & hidden")
   check(caughtSlot.burstRing:GetAlpha() == 0 and not caughtSlot.burstRing:IsShown(), "burstRing settles to 0 alpha & hidden")
@@ -1182,12 +1214,21 @@ do
   check(colOpenX == 0 and colOpenY == 5, "Cooler settles to exact resting anchor (0, 5)")
   check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches after unfold settles")
 
-  -- 10g. ESC / hiding Tacklebox mid-animation resets all transient anims cleanly & detaches OnUpdate
+  -- 10g. ESC / hiding Tacklebox mid-drop resets dropFish, droplets, anchors cleanly & detaches OnUpdate
   FM.recordCatch(6358, 1)
-  FM.stepAnim(0.08)
+  FM.stepAnim(0.15)
+  check(FM.dropFish and FM.dropFish:IsShown(), "FM.dropFish active mid-drop before hide")
   check(FM.animFrame:GetScript("OnUpdate") ~= nil, "anim running before hide")
   FM.hideTacklebox()
   check(FM.animFrame:GetScript("OnUpdate") == nil, "hiding Tacklebox detaches OnUpdate immediately")
+  check(not FM.dropFish:IsShown(), "hiding Tacklebox mid-drop immediately hides FM.dropFish")
+  check(not FM.splashRing:IsShown() and FM.splashRing:GetAlpha() == 0, "hiding Tacklebox resets splashRing")
+  for di = 1, 5 do
+    check(not FM.splashDrops[di]:IsShown() and FM.splashDrops[di]:GetAlpha() == 0,
+      "hiding Tacklebox hides splash droplet #" .. di)
+  end
+  local _, _, _, hcolX, hcolY = FM.cooler:GetPoint(1)
+  check(hcolX == 0 and hcolY == 5, "hiding Tacklebox restores Cooler exact resting anchor (0, 5)")
   check(FM.catchToastWrap:GetAlpha() == 0 and not FM.catchToastWrap:IsShown(), "hiding Tacklebox resets catch toast")
   local _, _, _, hsx, hsy = FM.signWrap:GetPoint(1)
   local _, _, _, hdx, hdy = FM.dangleWrap:GetPoint(1)
@@ -1196,7 +1237,52 @@ do
   FM.showTacklebox()
   check(FM.animFrame:GetScript("OnUpdate") == nil, "re-showing Tacklebox stays idle with 0 OnUpdate")
 
-  -- 10h. Combat safety & zero taint across all animations (catch, cooler toggle, channel, stepAnim)
+  -- 10h. Catching a fish with Cooler folded: arcs to FM.coolerBtn, lands with glow flash, stays folded, settles to 0 idle CPU
+  FakeGame.click(C, FM.coolerBtn, "LeftButton") -- fold Cooler
+  FM.stepAnim(0.25)
+  check(not FM.cooler:IsShown(), "Cooler is folded before catch")
+  FM.recordCatch(6358, 1) -- Oily Blackmouth
+  FM.stepAnim(0.15)
+  check(FM.dropFish and FM.dropFish:IsShown(), "folded Cooler: FM.dropFish shown mid-arc at t=0.15s")
+  check(FM.dropFish.icon and tostring(FM.dropFish.icon:GetTexture()):find("INV_Misc_MonsterHead_04", 1, true),
+    "folded Cooler: FM.dropFish wears Oily Blackmouth icon")
+  local _, foldDropRel = FM.dropFish:GetPoint(1)
+  check(foldDropRel == FM.coolerBtn, "folded Cooler: FM.dropFish targets FM.coolerBtn")
+  check(not FM.cooler:IsShown(), "folded Cooler: catching fish does NOT force Cooler open")
+  FM.stepAnim(0.27) -- t = 0.42s (just after landing at 0.36s)
+  check(not FM.dropFish:IsShown(), "folded Cooler: FM.dropFish hides on landing")
+  check(FM.coolerBtnGlow and FM.coolerBtnGlow:IsShown() and FM.coolerBtnGlow:GetAlpha() > 0,
+    "folded Cooler: FM.coolerBtn pulses icy-gold glow flash on landing")
+  check(FM.splashRing and FM.splashRing:IsShown() and FM.splashRing:GetAlpha() > 0,
+    "folded Cooler: splashRing fires on FM.coolerBtn landing")
+  check(not FM.cooler:IsShown(), "folded Cooler: stays folded on landing")
+  FM.stepAnim(1.65) -- settled
+  check(not FM.coolerBtnGlow:IsShown() and FM.coolerBtnGlow:GetAlpha() == 0, "folded Cooler: coolerBtnGlow settles cleanly")
+  check(not FM.splashRing:IsShown() and FM.splashRing:GetAlpha() == 0, "folded Cooler: splashRing settles cleanly")
+  for di = 1, 5 do
+    check(not FM.splashDrops[di]:IsShown() and FM.splashDrops[di]:GetAlpha() == 0,
+      "folded Cooler: splash droplet #" .. di .. " settles cleanly")
+  end
+  check(not FM.cooler:IsShown(), "folded Cooler: remains folded after settle")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "folded Cooler: OnUpdate detaches to 0 idle CPU")
+
+  -- Rapid back-to-back catches cleanly replace/reuse dropFish & pooled droplets without leaking frames
+  local dropRef = FM.dropFish
+  local dropsRef = FM.splashDrops
+  FM.recordCatch(6358, 1)
+  FM.stepAnim(0.10)
+  FM.recordCatch(13422, 1) -- Stonescale Eel interrupts mid-drop
+  FM.stepAnim(0.10)
+  check(FM.dropFish == dropRef and FM.splashDrops == dropsRef, "rapid catches reuse dropFish & droplet pool")
+  check(FM.dropFish:IsShown() and tostring(FM.dropFish.icon:GetTexture()):find("INV_Misc_Fish_11", 1, true),
+    "rapid catch switches FM.dropFish to new fish icon cleanly")
+  FM.stepAnim(2.10)
+  check(not FM.dropFish:IsShown() and FM.animFrame:GetScript("OnUpdate") == nil,
+    "rapid catches settle cleanly to 0 idle CPU")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton") -- unfold Cooler back
+  FM.stepAnim(0.25)
+
+  -- 10i. Combat safety & zero taint across all animations (catch, cooler toggle, channel, stepAnim)
   FakeGame.enterCombat(C)
   FM.recordCatch(6358, 2)
   FakeGame.click(C, FM.coolerBtn, "LeftButton")
@@ -1205,7 +1291,7 @@ do
   tick(C, 0.3)
   C.channeling = nil
   C.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player")
-  tick(C, 1.5)
+  tick(C, 2.0)
   check(FM.animFrame:GetScript("OnUpdate") == nil, "combat animations settle and detach OnUpdate")
   check(#C.blocked == 0 and #FakeGame.tainted(C) == 0 and #C.env.UISpecialFrames == 0,
     "animations in combat: zero blocked, zero taint, zero UISpecialFrames")
