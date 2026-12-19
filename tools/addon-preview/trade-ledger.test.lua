@@ -771,6 +771,10 @@ do
     "drawer backdrop binds Media\\LedgerDrawerBg: " .. tostring(d.bgTex and d.bgTex:GetTexture()))
   check(d.crestTex and tostring(d.crestTex:GetTexture()):find("Media\\LedgerCrest", 1, true),
     "drawer crest binds Media\\LedgerCrest: " .. tostring(d.crestTex and d.crestTex:GetTexture()))
+  -- Live Trade Drawer must anchor directly to TradeFrame so dragging TradeFrame moves both locked together
+  local pt, rel, relPt = d.frame:GetPoint(1)
+  check(pt == "TOPLEFT" and rel == cArt.env.TradeFrame and relPt == "TOPRIGHT",
+    "drawer anchors directly to TradeFrame (not static UIParent snapshot) so dragging TradeFrame keeps it locked")
   cArt.cancelTrade()
 
   -- ESC still closes cleanly with zero taint and untouched UISpecialFrames
