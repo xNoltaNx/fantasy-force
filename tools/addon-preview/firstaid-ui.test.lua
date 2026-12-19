@@ -1,0 +1,476 @@
+-- FantasyForce First Aid UI ("Field Medic's Satchel") tests (run by kos.test.ts):
+-- Covers all 4 bespoke 32-bit RGBA TGA headers, zero-taint TradeSkillFrame / ProfessionsFrame override
+-- for First Aid ONLY (never Cooking/Alchemy/Enchanting), Load-On-Demand ADDON_LOADED race,
+-- 1-click Blizzard UI fallback + reopen icon, ESC/X close without UISpecialFrames, live Cloth-in-Bags bar
+-- & cloth chip jump, smart highest-level relevant recipe ranking (capped + leveling), filter pills + search,
+-- Craft 1 / stepper / Craft All on both Classic DoTradeSkill and Retail/12.0 C_TradeSkillUI.CraftRecipe,
+-- standalone /ffaid secure Open First Aid button, and pure-Lua OnUpdate mending animations with 0 idle CPU.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+bit = { band = function(a, b) return a & b end }
+CombatLogGetCurrentEventInfo = function() return nil end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local function shown(f) return f and f._shown and true or false end
+
+local ITEMS = {
+  -- Cloths
+  [14047] = { name = "Runecloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_PurpleFire_01", stack = 20 },
+  [4338]  = { name = "Mageweave Cloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_Mageweave_01", stack = 20 },
+  [4306]  = { name = "Silk Cloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_Silk_01", stack = 20 },
+  [2592]  = { name = "Wool Cloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_Wool_01", stack = 20 },
+  [2589]  = { name = "Linen Cloth", quality = 1, icon = "Interface\\Icons\\INV_Fabric_Linen_01", stack = 20 },
+  -- Venom sacs
+  [19441] = { name = "Huge Venom Sac", quality = 1, icon = "Interface\\Icons\\INV_Misc_Organ_04", stack = 20 },
+  [1288]  = { name = "Large Venom Sac", quality = 1, icon = "Interface\\Icons\\INV_Misc_Organ_04", stack = 20 },
+  [1475]  = { name = "Small Venom Sac", quality = 1, icon = "Interface\\Icons\\INV_Misc_Organ_04", stack = 20 },
+  -- Bandages & Anti-Venoms
+  [14530] = { name = "Heavy Runecloth Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_12", stack = 20 },
+  [14529] = { name = "Runecloth Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_11", stack = 20 },
+  [19440] = { name = "Powerful Anti-Venom", quality = 1, icon = "Interface\\Icons\\INV_Drink_14", stack = 20 },
+  [8545]  = { name = "Heavy Mageweave Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_20", stack = 20 },
+  [8544]  = { name = "Mageweave Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_19", stack = 20 },
+  [6453]  = { name = "Strong Anti-Venom", quality = 1, icon = "Interface\\Icons\\INV_Misc_Slime_01", stack = 20 },
+  [6451]  = { name = "Heavy Silk Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_02", stack = 20 },
+  [6450]  = { name = "Silk Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_01", stack = 20 },
+  [3531]  = { name = "Heavy Wool Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_17", stack = 20 },
+  [3530]  = { name = "Wool Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_14", stack = 20 },
+  [6452]  = { name = "Anti-Venom", quality = 1, icon = "Interface\\Icons\\INV_Misc_Slime_01", stack = 20 },
+  [2581]  = { name = "Heavy Linen Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_18", stack = 20 },
+  [1251]  = { name = "Linen Bandage", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bandage_15", stack = 20 },
+}
+
+local function makeFirstAidTS(skill, maxSkill)
+  return {
+    prof = "First Aid",
+    skill = skill or 300,
+    max = maxSkill or 300,
+    list = {
+      { name = "Bandages", skillType = "header" },
+      { id = 3275,  name = "Linen Bandage", item = 1251, skillType = "trivial", reagents = { { id = 2589, count = 1 } } },
+      { id = 3276,  name = "Heavy Linen Bandage", item = 2581, skillType = "trivial", reagents = { { id = 2589, count = 2 } } },
+      { id = 3277,  name = "Wool Bandage", item = 3530, skillType = "trivial", reagents = { { id = 2592, count = 1 } } },
+      { id = 3278,  name = "Heavy Wool Bandage", item = 3531, skillType = "trivial", reagents = { { id = 2592, count = 2 } } },
+      { id = 7928,  name = "Silk Bandage", item = 6450, skillType = "trivial", reagents = { { id = 4306, count = 1 } } },
+      { id = 7929,  name = "Heavy Silk Bandage", item = 6451, skillType = "easy", reagents = { { id = 4306, count = 2 } } },
+      { id = 10840, name = "Mageweave Bandage", item = 8544, skillType = "medium", reagents = { { id = 4338, count = 1 } } },
+      { id = 10841, name = "Heavy Mageweave Bandage", item = 8545, skillType = "medium", reagents = { { id = 4338, count = 2 } } },
+      { id = 18629, name = "Runecloth Bandage", item = 14529, skillType = "easy", reagents = { { id = 14047, count = 1 } } },
+      { id = 18630, name = "Heavy Runecloth Bandage", item = 14530, skillType = "optimal", reagents = { { id = 14047, count = 2 } } },
+      { name = "Anti-Venoms", skillType = "header" },
+      { id = 7934,  name = "Anti-Venom", item = 6452, skillType = "trivial", reagents = { { id = 1475, count = 1 } } },
+      { id = 7935,  name = "Strong Anti-Venom", item = 6453, skillType = "trivial", reagents = { { id = 1288, count = 1 } } },
+      { id = 23787, name = "Powerful Anti-Venom", item = 19440, skillType = "optimal", reagents = { { id = 19441, count = 1 } } },
+    },
+  }
+end
+
+local function makeClient(extra)
+  extra = extra or {}
+  local db = extra.db or {}
+  local charDB = extra.charDB or {}
+  local opts = {
+    name = "Vexa Brewmoor",
+    class = "MAGE",
+    race = { "Troll", "Troll" },
+    level = 60,
+    guild = "Fantasy Force",
+    sources = SOURCES,
+    db = db,
+    charDB = charDB,
+    items = ITEMS,
+    now = function() return now end,
+    time = function() return now end,
+    after = after,
+    bags = extra.bags or {
+      [0] = {
+        { id = 14047, count = 20 },
+        { id = 14047, count = 18 }, -- 38 Runecloth -> 19 Heavy Runecloth Bandage
+        { id = 4338,  count = 14 }, -- 14 Mageweave -> 7 Heavy Mageweave
+        { id = 4306,  count = 8 },  -- 8 Silk -> 4 Heavy Silk
+        { id = 2592,  count = 6 },  -- 6 Wool -> 3 Heavy Wool
+        { id = 19441, count = 3 },  -- 3 Huge Venom Sac -> 3 Powerful Anti-Venom
+      },
+    },
+    delayTradeSkillUI = extra.delayTradeSkillUI,
+    modernTradeSkill = extra.modernTradeSkill,
+    delayProfessionsUI = extra.delayProfessionsUI,
+  }
+  local c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  run(0.2)
+  return c
+end
+
+-- --------------------------------------------------- 1. Bespoke TGA header checks --
+do
+  local expectTgas = {
+    ["AidBg.tga"]     = { w = 1024, h = 512 },
+    ["AidSign.tga"]   = { w = 512,  h = 256 },
+    ["AidCrest.tga"]  = { w = 128,  h = 128 },
+    ["AidDangle.tga"] = { w = 256,  h = 256 },
+  }
+  for file, dim in pairs(expectTgas) do
+    local info = MEDIA_TGA_INFO[file]
+    check(info ~= nil, "missing TGA in Media/: " .. file)
+    check(info.imgType == 2, file .. ": expected uncompressed imgType=2, got " .. tostring(info.imgType))
+    check(info.width == dim.w and info.height == dim.h,
+      file .. ": expected " .. dim.w .. "x" .. dim.h .. ", got " .. tostring(info.width) .. "x" .. tostring(info.height))
+    check(info.bpp == 32, file .. ": expected 32-bit RGBA, got " .. tostring(info.bpp))
+    check(info.desc == 0x08, file .. ": expected bottom-left descriptor 0x08, got " .. tostring(info.desc))
+    check(info.size == 18 + dim.w * dim.h * 4, file .. ": unexpected byte size " .. tostring(info.size))
+  end
+end
+
+-- ------------------------------------------- 2. Zero-taint First Aid ONLY override --
+do
+  local c = makeClient()
+  local FA = c.ns.firstAidUI
+  check(type(FA) == "table", "ns.firstAidUI must exist")
+  check(FA.replacesFirstAid() == true, "replacesFirstAid defaults to true")
+
+  -- Opening Cooking, Alchemy, or Enchanting must NEVER touch or hide TradeSkillFrame!
+  for _, prof in ipairs({ "Cooking", "Alchemy", "Enchanting", "Tailoring" }) do
+    c.openTradeSkill({
+      prof = prof,
+      skill = 300,
+      max = 300,
+      list = { { id = 999, name = prof .. " Recipe", skillType = "optimal", reagents = {} } },
+    })
+    run(0.1)
+    check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, prof .. " must leave TradeSkillFrame parent on UIParent")
+    check(c.env.TradeSkillFrame:IsVisible() == true, prof .. " must keep TradeSkillFrame visible")
+    check(not FA.isOpen(), prof .. " must NOT open Field Medic's Satchel")
+    c.closeTradeSkill()
+    run(0.05)
+  end
+
+  -- Opening First Aid out of combat hides TradeSkillFrame via hiddenHost and opens Field Medic's Satchel
+  c.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.1)
+  check(FA.isOpen(), "First Aid opens Field Medic's Satchel")
+  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame reparented to hiddenHost")
+  check(c.env.TradeSkillFrame:IsVisible() == false, "TradeSkillFrame hidden from view while overridden")
+  check(#c.env.UISpecialFrames == 0, "never touches UISpecialFrames")
+  check(#FakeGame.tainted(c) == 0, "zero taint on First Aid override: " .. tostring(FakeGame.tainted(c)[1]))
+  check(#c.blocked == 0, "zero blocked actions")
+
+  -- Switching directly from First Aid to Cooking restores TradeSkillFrame and closes Field Medic's Satchel
+  c.openTradeSkill({
+    prof = "Cooking",
+    skill = 300,
+    max = 300,
+    list = { { id = 888, name = "Smoked Desert Dumplings", skillType = "optimal", reagents = {} } },
+  })
+  run(0.1)
+  check(not FA.isOpen(), "switching to Cooking closes Field Medic's Satchel")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "switching to Cooking restores TradeSkillFrame parent")
+  check(c.env.TradeSkillFrame:IsVisible() == true, "Cooking TradeSkillFrame is visible")
+
+  -- Re-open First Aid, test 1-click Blizzard UI fallback + reopen icon
+  c.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.1)
+  check(FA.isOpen() and shown(FA.window.blizzardBtn), "Blizzard UI button visible in header")
+  FakeGame.click(c, FA.window.blizzardBtn)
+  run(0.05)
+  check(not FA.isOpen(), "Blizzard UI fallback hides Field Medic's Satchel")
+  check(c.tradeSkillOpen == true, "Blizzard UI fallback keeps trade skill session open")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "Blizzard UI fallback restores TradeSkillFrame parent")
+  check(c.env.TradeSkillFrame:IsVisible() == true, "TradeSkillFrame is visible again")
+  check(FA.reopenIcon and shown(FA.reopenIcon), "reopen icon shown beside TradeSkillFrame")
+
+  -- Clicking reopen icon pops back into Field Medic's Satchel
+  FakeGame.click(c, FA.reopenIcon)
+  run(0.05)
+  check(FA.isOpen(), "reopen icon opens Field Medic's Satchel again")
+  check(c.env.TradeSkillFrame:IsVisible() == false, "reopen icon hides TradeSkillFrame again")
+  check(not shown(FA.reopenIcon), "reopen icon hidden when Satchel is open")
+
+  -- ESC closes cleanly without UISpecialFrames and closes the trade skill session
+  FakeGame.pressEscape(c)
+  run(0.05)
+  check(not FA.isOpen(), "ESC closes Field Medic's Satchel")
+  check(c.tradeSkillOpen == false, "ESC closes trade skill session")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "ESC restores TradeSkillFrame parent")
+  check(#c.env.UISpecialFrames == 0, "ESC never touches UISpecialFrames")
+
+  -- X button also closes cleanly and closes session
+  c.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.1)
+  check(FA.isOpen(), "reopened First Aid")
+  FakeGame.click(c, FA.window.closeBtn)
+  run(0.05)
+  check(not FA.isOpen(), "X closes Field Medic's Satchel")
+  check(c.tradeSkillOpen == false, "X closes trade skill session")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "X restores TradeSkillFrame parent")
+
+  -- Live setReplacesFirstAid toggle
+  c.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.1)
+  FA.setReplacesFirstAid(false)
+  check(FA.replacesFirstAid() == false, "replacesFirstAid persisted false")
+  check(c.env.FantasyForceCharDB.firstAidUiReplace == false, "persisted in FantasyForceCharDB.firstAidUiReplace")
+  check(not FA.isOpen(), "turning off closes Satchel live")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "turning off restores TradeSkillFrame live")
+  FA.setReplacesFirstAid(true)
+  check(FA.replacesFirstAid() == true, "replacesFirstAid back to true")
+  check(FA.isOpen(), "turning back on reopens Satchel live")
+  check(c.env.TradeSkillFrame:IsVisible() == false, "turning back on hides TradeSkillFrame live")
+
+  check(#FakeGame.tainted(c) == 0, "zero taint across full override lifecycle")
+  check(#c.blocked == 0, "zero blocked actions")
+end
+
+-- ------------------------------------------- 3. Load-On-Demand ADDON_LOADED race --
+do
+  local c = makeClient({ delayTradeSkillUI = true })
+  local FA = c.ns.firstAidUI
+  check(c.env.TradeSkillFrame == nil, "TradeSkillFrame not loaded yet")
+  c.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.05)
+  check(FA.isOpen(), "Satchel opens even before Blizzard_TradeSkillUI loads")
+  c.loadTradeSkillUI(false)
+  c.env.TradeSkillFrame:Show()
+  run(0.1)
+  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "ADDON_LOADED immediately hides late-loaded TradeSkillFrame")
+  check(c.env.TradeSkillFrame:IsVisible() == false, "late-loaded TradeSkillFrame never pops behind Satchel")
+  check(#FakeGame.tainted(c) == 0, "zero taint on Load-On-Demand race")
+end
+
+-- ---------------------- 4. Live Cloth-in-Bags Strip, Smart Sort, Filters & Search --
+do
+  local c = makeClient()
+  local FA = c.ns.firstAidUI
+  c.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.1)
+  local w = FA.window
+
+  -- Live Cloth-in-Bags strip counts (Runecloth=38, Mageweave=14, Silk=8, Wool=6, Linen=0)
+  local counts = FA.clothCounts()
+  check(counts[14047] == 38, "Runecloth count = 38, got " .. tostring(counts[14047]))
+  check(counts[4338] == 14, "Mageweave count = 14, got " .. tostring(counts[4338]))
+  check(counts[4306] == 8, "Silk count = 8, got " .. tostring(counts[4306]))
+  check(counts[2592] == 6, "Wool count = 6, got " .. tostring(counts[2592]))
+  check(counts[2589] == 0, "Linen count = 0, got " .. tostring(counts[2589]))
+
+  -- Smart ranking at 300/300: Heavy Runecloth Bandage #1, Powerful Anti-Venom #2, Runecloth Bandage #3, Heavy Mageweave #4
+  check(w.filter == "ready", "defaults to Ready filter when craftables exist")
+  check(#w.visibleRecipes >= 5, "Ready filter shows craftable recipes")
+  check(w.visibleRecipes[1].name == "Heavy Runecloth Bandage",
+    "top recipe at 300/300 must be Heavy Runecloth Bandage, got " .. tostring(w.visibleRecipes[1].name))
+  check(w.visibleRecipes[2].name == "Powerful Anti-Venom",
+    "second recipe at 300/300 must be Powerful Anti-Venom, got " .. tostring(w.visibleRecipes[2].name))
+  check(w.visibleRecipes[3].name == "Runecloth Bandage",
+    "third recipe at 300/300 must be Runecloth Bandage, got " .. tostring(w.visibleRecipes[3].name))
+  check(w.selectedRecipe and w.selectedRecipe.name == "Heavy Runecloth Bandage", "auto-selects #1 recipe")
+
+  -- Cloth chip click jumps straight to highest bandage for that cloth (e.g. Silk -> Heavy Silk Bandage)
+  local silkChip
+  for _, chip in ipairs(w.clothChips) do
+    if chip.clothId == 4306 then silkChip = chip end
+  end
+  check(silkChip ~= nil, "Silk cloth chip exists")
+  FakeGame.click(c, silkChip)
+  check(w.selectedRecipe and w.selectedRecipe.name == "Heavy Silk Bandage",
+    "clicking Silk chip jumps to Heavy Silk Bandage, got " .. tostring(w.selectedRecipe and w.selectedRecipe.name))
+
+  -- Clicking Linen chip (0 count) switches to All so Heavy Linen Bandage can be selected!
+  local linenChip
+  for _, chip in ipairs(w.clothChips) do
+    if chip.clothId == 2589 then linenChip = chip end
+  end
+  FakeGame.click(c, linenChip)
+  check(w.filter == "all", "clicking 0-count cloth chip switches to All so its bandage is shown")
+  check(w.selectedRecipe and w.selectedRecipe.name == "Heavy Linen Bandage",
+    "clicking Linen chip jumps to Heavy Linen Bandage, got " .. tostring(w.selectedRecipe and w.selectedRecipe.name))
+
+  -- Filter pills: Skill-Ups, Bandages, All, Ready
+  FakeGame.click(c, w.filterBtns.skillups)
+  check(w.filter == "skillups", "Skill-Ups filter active")
+  for _, r in ipairs(w.visibleRecipes) do
+    check(r.skillType == "optimal" or r.skillType == "medium" or r.skillType == "easy",
+      "Skill-Ups filter only includes skill-up recipes, saw " .. tostring(r.skillType))
+  end
+
+  FakeGame.click(c, w.filterBtns.bandages)
+  check(w.filter == "bandages", "Bandages filter active")
+  for _, r in ipairs(w.visibleRecipes) do
+    check(r.isBandage == true, "Bandages filter only includes bandages, saw " .. tostring(r.name))
+  end
+
+  -- Search box narrows live
+  FakeGame.click(c, w.filterBtns.all)
+  w.search:Type("anti-venom")
+  check(#w.visibleRecipes == 3, "search 'anti-venom' matches 3 anti-venoms, got " .. #w.visibleRecipes)
+  w.search:Type("")
+
+  -- Leveling priority (265/300): skill-ups rank above higher-tier trivial craftables
+  local lvlTs = {
+    prof = "First Aid",
+    skill = 265,
+    max = 300,
+    list = {
+      { id = 18629, name = "Runecloth Bandage", item = 14529, skillType = "trivial", reagents = { { id = 14047, count = 1 } } },
+      { id = 10841, name = "Heavy Mageweave Bandage", item = 8545, skillType = "optimal", reagents = { { id = 4338, count = 2 } } },
+      { id = 7929,  name = "Heavy Silk Bandage", item = 6451, skillType = "easy", reagents = { { id = 4306, count = 2 } } },
+    },
+  }
+  c.openTradeSkill(lvlTs)
+  run(0.1)
+  check(w.visibleRecipes[1].name == "Heavy Mageweave Bandage",
+    "while leveling (265/300), optimal skill-up ranks #1 over trivial Runecloth, got " .. tostring(w.visibleRecipes[1].name))
+  check(w.visibleRecipes[2].name == "Heavy Silk Bandage",
+    "while leveling, easy skill-up ranks #2 over trivial Runecloth, got " .. tostring(w.visibleRecipes[2].name))
+end
+
+-- ------------------------- 5. Craft 1, Stepper & Craft All (Classic + Retail 12.0) --
+do
+  -- Classic DoTradeSkill
+  local c = makeClient()
+  local FA = c.ns.firstAidUI
+  c.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.1)
+  local w = FA.window
+  check(w.selectedRecipe.name == "Heavy Runecloth Bandage", "Heavy Runecloth Bandage selected")
+  local wantIndex = w.selectedRecipe.index
+  check(wantIndex == 11, "exact Classic TradeSkill index = 11, got " .. tostring(wantIndex))
+
+  -- Craft 1
+  FakeGame.click(c, w.craftOneBtn)
+  check(#c.tradeSkillCrafts == 1, "Craft 1 invoked DoTradeSkill")
+  check(c.tradeSkillCrafts[1].api == "classic" and c.tradeSkillCrafts[1].index == wantIndex and c.tradeSkillCrafts[1].count == 1,
+    "Craft 1 called DoTradeSkill(11, 1)")
+
+  -- Stepper +2 -> qty 3 -> Craft 3
+  FakeGame.click(c, w.qtyPlusBtn)
+  FakeGame.click(c, w.qtyPlusBtn)
+  check(w.craftQty == 3, "stepper increased craftQty to 3")
+  FakeGame.click(c, w.craftOneBtn)
+  check(c.tradeSkillCrafts[2].index == wantIndex and c.tradeSkillCrafts[2].count == 3,
+    "Craft button used stepped qty 3")
+
+  -- Craft All -> count = 19 (38 Runecloth / 2)
+  FakeGame.click(c, w.craftAllBtn)
+  check(c.tradeSkillCrafts[3].index == wantIndex and c.tradeSkillCrafts[3].count == 19,
+    "Craft All called DoTradeSkill(11, 19), got " .. tostring(c.tradeSkillCrafts[3].count))
+
+  -- Retail / 12.0 C_TradeSkillUI.CraftRecipe + ProfessionsFrame override
+  local c12 = makeClient({ modernTradeSkill = true })
+  local FA12 = c12.ns.firstAidUI
+  c12.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.1)
+  check(FA12.isOpen(), "12.0 First Aid opens Field Medic's Satchel")
+  check(c12.env.ProfessionsFrame:GetParent() ~= c12.env.UIParent, "12.0 hides ProfessionsFrame for First Aid")
+  check(FA12.window.selectedRecipe.name == "Heavy Runecloth Bandage", "12.0 selects Heavy Runecloth Bandage")
+  FakeGame.click(c12, FA12.window.craftOneBtn)
+  check(#c12.tradeSkillCrafts == 1 and c12.tradeSkillCrafts[1].api == "modern"
+    and c12.tradeSkillCrafts[1].recipeID == 18630 and c12.tradeSkillCrafts[1].count == 1,
+    "12.0 Craft 1 called C_TradeSkillUI.CraftRecipe(18630, 1)")
+  FakeGame.click(c12, FA12.window.craftAllBtn)
+  check(c12.tradeSkillCrafts[2].api == "modern" and c12.tradeSkillCrafts[2].recipeID == 18630
+    and c12.tradeSkillCrafts[2].count == 19,
+    "12.0 Craft All called C_TradeSkillUI.CraftRecipe(18630, 19)")
+  check(#FakeGame.tainted(c12) == 0, "zero taint on 12.0 ProfessionsFrame override")
+end
+
+-- ---------------------------- 6. Standalone /ffaid + Pure-Lua Animations (0 idle CPU) --
+do
+  local c = makeClient()
+  local FA = c.ns.firstAidUI
+  -- /ffaid opens standalone before casting First Aid
+  check(type(c.env.SlashCmdList["FANTASYFORCEFIRSTAID"]) == "function", "/ffaid slash registered")
+  c.env.SlashCmdList["FANTASYFORCEFIRSTAID"]("")
+  check(FA.isOpen(), "/ffaid opens Satchel even without open trade session")
+  check(FA.window.openProfBtn and shown(FA.window.openProfBtn), "standalone mode shows secure Open First Aid button")
+  check(FA.window.openProfBtn:GetAttribute("type") == "spell", "Open First Aid button is secure spell button")
+  check(FA.window.openProfBtn:GetAttribute("spell") == "First Aid", "Open First Aid casts First Aid")
+  -- Calling /ffaid again toggles closed
+  c.env.SlashCmdList["FANTASYFORCEFIRSTAID"]("")
+  check(not FA.isOpen(), "second /ffaid toggles closed")
+
+  -- Open live First Aid session and verify animations
+  c.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.1)
+  local w = FA.window
+  -- Idle: 0 idle CPU!
+  check(FA.animFrame:GetScript("OnUpdate") == nil, "idle Satchel has OnUpdate == nil (0 idle CPU)")
+
+  -- Start crafting via UNIT_SPELLCAST_START
+  c.casting = {
+    name = "Heavy Runecloth Bandage",
+    text = "Heavy Runecloth Bandage",
+    startTimeMS = now * 1000,
+    endTimeMS = (now + 2.0) * 1000,
+    spellId = 18630,
+  }
+  c.fire("UNIT_SPELLCAST_START", "player", "cast-fa-1", 18630)
+  check(FA.anim.crafting ~= nil, "UNIT_SPELLCAST_START activates crafting animation")
+  check(FA.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate attached while crafting")
+
+  FA.stepAnim(0.45)
+  check(shown(w.crestGlow) and w.crestGlow:GetAlpha() > 0.1, "mending glow active behind AidCrest while crafting")
+  check(shown(w.progressGlow) and w.progressGlow:GetAlpha() > 0.1, "mending glow active on craft progress bar")
+  local anySpark = false
+  for _, sp in ipairs(w.mendSparkles) do
+    if shown(sp) and sp:GetAlpha() > 0.05 then anySpark = true end
+  end
+  check(anySpark, "mending sparkles orbiting while crafting")
+
+  -- Complete craft via UNIT_SPELLCAST_SUCCEEDED
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-fa-1", 18630)
+  check(FA.sessionCrafted == 1, "sessionCrafted incremented to 1")
+  check(FA.anim.iconPop ~= nil and FA.anim.toast ~= nil and FA.anim.crestPulse ~= nil
+    and FA.anim.signBounce ~= nil and FA.anim.dangleBounce ~= nil,
+    "crafted completion triggers icon pop, toast, crest pulse, sign & dangle bounce")
+
+  FA.stepAnim(0.10)
+  check(w.heroIconWrap:GetScale() > 1.05, "hero recipe icon springs > 1.05x on craft")
+  check(shown(w.burstGlow) and w.burstGlow:GetAlpha() > 0.1, "mend burst glow visible")
+  check(shown(w.burstRing) and w.burstRing:GetAlpha() > 0.1, "mend burst ring expanding")
+  check(shown(w.craftToastWrap) and w.craftToastWrap:GetAlpha() > 0.1, "floating +1 toast visible")
+  check(tostring(w.craftToast:GetText()):find("Heavy Runecloth Bandage", 1, true) ~= nil, "toast names crafted item")
+  check(w.crestInner:GetScale() > 1.02, "AidCrest brass medallion pulses > 1.02x")
+
+  -- Step until all animations settle -> OnUpdate cleared to nil (0 idle CPU!)
+  for _ = 1, 20 do FA.stepAnim(0.1) end
+  check(not FA.hasActiveAnim(), "all animations settled after 2.0s")
+  check(FA.animFrame:GetScript("OnUpdate") == nil, "OnUpdate cleared to nil after settling (0 idle CPU)")
+  check(math.abs(w.heroIconWrap:GetScale() - 1.0) < 0.001, "hero icon scale restored to 1.0")
+  check(math.abs(w.crestInner:GetScale() - 1.0) < 0.001, "crest scale restored to 1.0")
+  check(not shown(w.craftToastWrap), "toast hidden after fade-out")
+
+  -- Combat guard: no SetParent blocked in combat
+  c.closeTradeSkill()
+  run(0.05)
+  c.combat = true
+  c.fire("PLAYER_REGEN_DISABLED")
+  c.openTradeSkill(makeFirstAidTS(300, 300))
+  run(0.05)
+  check(#c.blocked == 0, "opening First Aid in combat causes zero blocked actions")
+  c.combat = false
+  c.fire("PLAYER_REGEN_ENABLED")
+end

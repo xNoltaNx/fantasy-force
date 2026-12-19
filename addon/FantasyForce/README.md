@@ -89,6 +89,10 @@ For enchanters and crafters handling other players' mats (`TradeLedger.lua`, `ns
 - **Auto-settle & manual Done:** returning all received items automatically settles the balance into **History** (`All items returned`), or click **Done** / **Mark Done** once their enchant or craft is finished (**Reopen** brings a recent history entry back to Active).
 - **`/ff ledger` & Crafting tab button:** opens the full Trade Ledger window (also reachable from the **Trade Ledger** button on the Crafting tab toolbar; Escape closes it via an out-of-combat override binding, never `UISpecialFrames`) with search by player or item name, **Active** / **History** tabs, **Clear settled**, full item/enchant/gold breakdown, and trade log.
 
+## Field Medic's Satchel (First Aid UI)
+
+Custom hand-painted Classic Warcraft crafting window for **First Aid** (`FirstAidUI.lua`, `ns.firstAidUI`, `/ffaid`): replaces Blizzard's `TradeSkillFrame` / `ProfessionsFrame` out of combat **only for First Aid** (never touching Cooking, Alchemy, Enchanting, or other professions, with zero fields written onto Blizzard frames and a 1-click **Blizzard UI** fallback + reopen icon), adds a live **Cloth-in-Bags** bar (Runecloth through Linen, click to jump straight to that cloth's highest bandage), ranks highest-level craftable remedies & active skill-ups to the top with `Ready` / `Skill-Ups` / `Bandages` / `All` filters + Search, supports **Craft 1**, quantity stepper, and **Craft All** across Classic & 12.0 APIs, and drives 0-idle-CPU pure-Lua mending animations (glow, orbiting sparkles, spring pop, floating `+1` toast, crest pulse, and topper/charm bounce).
+
 ## Kill on sight
 
 Guildmates mark enemy players to be killed on sight, and everyone in the guild with the addon sees the mark.
