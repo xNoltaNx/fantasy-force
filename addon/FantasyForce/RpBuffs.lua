@@ -479,8 +479,10 @@ end
 -- Watch UNIT_SPELLCAST_SENT for "player" between a secure button's PreClick and PostClick: when trying to cast a buff
 -- (smart buff, double-tap buff up, friendly-targeted buff, or self-buff), if the game rejects the cast for any reason
 -- (out of range, GCD, already casting, OOM, missing reagent, stronger buff active) UNIT_SPELLCAST_SENT never fires,
--- so PostClick stays silent instead of speaking an RP line to chat. Non-buff spells (Portals, Water, Charge ...) are
--- untouched.
+-- so PostClick stays silent instead of speaking an RP line to chat. For any other casting spell (Water, Portals,
+-- Teleports, Demons, Resurrections ...), if nothing sent and the spell lacked mana (OOM), stay silent too — never
+-- silencing when UNIT_SPELLCAST_SENT fired (spending your last mana on a cast that just succeeded leaves IsSpellUsable
+-- reporting OOM afterwards).
 
 B.SELF_SPELLS = {}
 for _, specs in pairs(type(C.SELF) == "table" and C.SELF or {}) do
@@ -507,16 +509,48 @@ function B.isBuff(s, pick)
     or B.EXTRA_BUFFS[spell] == true
 end
 
-B.watching, B.castSent = false, false
+-- Whether spell cannot be cast right now for lack of mana (C_Spell.IsSpellUsable, else IsUsableSpell). Returns true
+-- only when the 2nd return value (notEnoughMana) is a non-secret truthy boolean; false for nil/empty, item-only,
+-- missing API, or secret values.
+function B.noMana(spell)
+  if type(spell) ~= "string" or spell == "" then return false end
+  local usable, noMana
+  if type(C_Spell) == "table" and type(C_Spell.IsSpellUsable) == "function" then
+    usable, noMana = try(C_Spell.IsSpellUsable, spell)
+    if not secret(usable) and usable == nil and not secret(noMana) and noMana == nil then
+      local id = B.spellId(spell)
+      if id then usable, noMana = try(C_Spell.IsSpellUsable, id) end
+    end
+  end
+  if not secret(usable) and usable == nil and not secret(noMana) and noMana == nil
+    and type(IsUsableSpell) == "function" then
+    usable, noMana = try(IsUsableSpell, spell)
+  end
+  return sbool(noMana, false)
+end
 
-function B.watchStart()
+-- Whether the spell s (a situation or fly-out spell) or pick would cast lacks mana right now.
+function B.lacksMana(s, pick)
+  local spell = type(pick) == "table" and pick.spell or nil
+  if not spell then
+    local e = A.entry(s)
+    spell = e and A.known(e.spell) or nil
+  end
+  return B.noMana(spell)
+end
+
+B.watching, B.castSent, B.preOom, B.lastSentAt = false, false, false, nil
+
+function B.watchStart(s, pick)
   B.watching, B.castSent = true, false
+  B.preOom = (s or pick) and B.lacksMana(s, pick) or false
 end
 
 function B.watchStop()
-  local sent = B.castSent
-  B.watching, B.castSent = false, false
-  return sent
+  local sent, preOom = B.castSent, B.preOom
+  B.watching, B.castSent, B.preOom = false, false, false
+  if sent then B.lastSentAt = nil end
+  return sent, preOom
 end
 
 -- Whether a buff cast actually went: not blocked by GCD/casting (pick.ready == false) and UNIT_SPELLCAST_SENT fired.
@@ -525,10 +559,29 @@ function B.castConfirmed(pick, sent)
   return sent and true or false
 end
 
+-- Whether a cast attempt failed due to OOM: never true when UNIT_SPELLCAST_SENT fired (cast went and spent mana),
+-- and true when nothing sent and the spell lacked mana before or after the click.
+function B.oomCast(s, pick, sent, preOom)
+  if sent then return false end
+  return (preOom and true or false) or B.lacksMana(s, pick)
+end
+
+-- Whether an action-bar macro's /cast before /rp <sit> failed due to OOM: false whenever UNIT_SPELLCAST_SENT fired
+-- on this exact timestamp (the cast went and may have just drained mana), else B.lacksMana(sit).
+function B.macroOom(sit)
+  local justSent = B.lastSentAt ~= nil and B.lastSentAt == now()
+  B.lastSentAt = nil
+  if justSent then return false end
+  return B.lacksMana(sit)
+end
+
 local ev = ns.ffx.newFrame("Frame")
 if ev then
   pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SENT")
   ev:SetScript("OnEvent", function(_, _, unit)
-    if B.watching and not secret(unit) and unit == "player" then B.castSent = true end
+    if not secret(unit) and unit == "player" then
+      B.lastSentAt = now()
+      if B.watching then B.castSent = true end
+    end
   end)
 end

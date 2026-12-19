@@ -308,7 +308,9 @@ function rp.send(key, n, shift, alt, cast)
   if #list == 0 then return "no RP lines here yet: /rp edit to write your own." end
   local sit, why = rp.find(key)
   if not sit then return why or ("there's no /rp " .. str(key) .. ": /rp list shows them.") end
-  if cast == "macro" then cast = rp.casts(sit) end
+  local fromMacro = cast == "macro"
+  if fromMacro then cast = rp.casts(sit) end
+  if fromMacro and cast and not n and not rp.force() and ns.rpBuffs and ns.rpBuffs.macroOom(sit) then return nil end
   if cast and not n and rp.restLeft(sit) > 0 and not rp.force() then return nil end
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end
   if n and not sit.lines[n] then

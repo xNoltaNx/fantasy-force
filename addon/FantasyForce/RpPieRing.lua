@@ -573,6 +573,7 @@ function G.preRelease()
       item.pick = pick
       b:SetAttribute("ff-r" .. r .. "m" .. j, pick.line)
     end
+    item.oom = item.opt and not item.grey and ns.rpBuffs and ns.rpBuffs.lacksMana(item.opt, pick) or false
   end
 end
 
@@ -1031,14 +1032,16 @@ G.FLYOUT = G.kind({
   -- why; else the one it went on counts as tried (RpBuffs.lua).
   released = function(item, sent)
     if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
-    local pick = item.pick
-    item.pick = nil
+    local pick, preOom = item.pick, item.oom
+    item.pick, item.oom = nil, nil
     if pick and pick.why then return print_(pick.why) end
     if pick then ns.rpBuffs.tried(pick) end
     if item.opt and item.opt.silent then return end
     local cast = (pick and pick.line or item.macro) ~= nil
-    if cast and ns.rpBuffs and ns.rpBuffs.isBuff(item.opt, pick)
-      and not ns.rpBuffs.castConfirmed(pick, sent) then return end
+    if cast and ns.rpBuffs then
+      if ns.rpBuffs.isBuff(item.opt, pick) and not ns.rpBuffs.castConfirmed(pick, sent) then return end
+      if ns.rpBuffs.oomCast(item.opt, pick, sent, preOom) then return end
+    end
     -- a line naming its target names the one it went on (rp.targetFor)
     local was = rp.castOn
     rp.castOn = pick
