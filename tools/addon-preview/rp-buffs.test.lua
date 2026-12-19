@@ -946,11 +946,11 @@ do
   check(#(Z.said or {}) > saidBefore and not printed(Z, "something went wrong", chatBefore + 1),
     "/rp water with secret target name succeeds without error")
 
-  local origList = Z.ns.rp.list
-  Z.ns.rp.list = function() error("boom-rp-water-test") end
+  local origAll = Z.ns.rp.all
+  Z.ns.rp.all = function() error("boom-rp-water-test") end
   chatBefore = #Z.chat
   FakeGame.runSlash(Z, "/rp water", Z.chatBox)
-  Z.ns.rp.list = origList
+  Z.ns.rp.all = origAll
   check(printed(Z, "something went wrong (", chatBefore + 1) and printed(Z, "boom-rp-water-test", chatBefore + 1),
     "slash command error includes exact error detail in chat: " .. tostring(Z.chat[#Z.chat]))
 

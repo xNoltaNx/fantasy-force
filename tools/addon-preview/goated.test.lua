@@ -1287,12 +1287,14 @@ do
     setTarget(FP, PIP)
     FP.slash("goat clutch decurse")
     check(shown(FP.ns.ff.goat.frames.target), "pad client shows GOATED badge on PIP")
-    local mb = FP.ns.ff.kos.frames.target.markButton
-    check(mb and shown(mb), "pad client shows markButton on PIP")
+    local mb = FP.ns.ff.goat.frames.target.markButton
+    check(mb and shown(mb), "pad client shows GOATED markButton on PIP")
+    setTarget(FP, BOB)
+    check(not shown(FP.ns.ff.goat.frames.target) and shown(mb), "switching from PIP to BOB hides GOATED badge, shows markButton")
     mb._scripts.OnEnter(mb)
     check(mb.icon._desaturated == false and mb.icon._alpha == 1, "hovering markButton lights up its icon")
-    setTarget(FP, BOB)
-    check(not shown(FP.ns.ff.goat.frames.target), "switching from PIP to BOB hides GOATED badge")
+    setTarget(FP, { name = "Rex Vale", class = "ROGUE", level = 60, guid = "Player-1-REX" })
+    check(not shown(FP.ns.ff.goat.frames.target), "switching to unmarked Rex keeps GOATED badge hidden")
     check(mb.icon._desaturated == true and mb.icon._alpha == 0.75,
       "switching target while hovering markButton resets icon to desaturated + 0.75 alpha")
 
