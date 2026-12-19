@@ -668,7 +668,7 @@ local function slotButton(v, l, i)
   b:SetPoint("TOPLEFT", l, "TOPLEFT", BV.SLOT_INDENT + (i - 1) * (BV.SLOT + BV.GAP), -2)
   try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
   try(b.RegisterForDrag, b, "LeftButton")
-  b:SetScript("OnClick", function(self, button) if self.entry then pcall(BV.click, v, self.entry, button) end end)
+  b:SetScript("OnClick", function(self, button) if self.entry then pcall(BV.click, v, self.entry, button, self) end end)
   b:SetScript("OnDragStart", function(self) if self.entry then pcall(BV.dragOut, v, self.entry) end end)
   b:SetScript("OnReceiveDrag", function() pcall(BV.deposit, v) end)
   b:SetScript("OnEnter", function(self) if self.entry then pcall(BV.tooltip, v, self, self.entry) end end)
@@ -1087,12 +1087,18 @@ function BV.tooltip(v, b, e)
       if pcall(tt.SetGuildBankItem, tt, s.tab, s.slot) then
         local vl = vaultLine(e)
         if vl then try(tt.AddLine, tt, vl, 0.72, 0.70, 0.64) end
+        if num(e.count, 1) > 1 then
+          try(tt.AddLine, tt, "Click: take stack  |  Shift-click: split & take", 0.62, 0.60, 0.54)
+        end
         try(tt.Show, tt)
         return
       end
     elseif s.bag then
       try(tt.SetOwner, tt, b, "ANCHOR_RIGHT")
       if pcall(tt.SetBagItem, tt, s.bag, s.slot) then
+        if num(e.count, 1) > 1 then
+          try(tt.AddLine, tt, "Click: take stack  |  Shift-click: split & take", 0.62, 0.60, 0.54)
+        end
         try(tt.Show, tt)
         return
       end
@@ -1236,17 +1242,29 @@ function BV.blocked(mode)
   return nil
 end
 
-function BV.click(v, e, button)
+local stackOf
+
+function BV.click(v, e, button, anchor)
   if v.live then
     if cursorItem() then return BV.deposit(v) end
-    if x.shiftDown() then return BV.link(v, e) end
+    if x.shiftDown() then
+      local chatOpen = type(ChatEdit_GetActiveWindow) == "function" and try(ChatEdit_GetActiveWindow) ~= nil
+      if not chatOpen then
+        local mode = v.mode or BV.mode or "bank"
+        local s = stackOf(e, mode)
+        if s and num(s.count, 1) > 1 then
+          return BV.openSplit(v, e, anchor)
+        end
+      end
+      return BV.link(v, e)
+    end
     return BV.take(v, e)
   end
   if x.shiftDown() then return BV.link(v, e) end
   if v.opts.onPick then v.opts.onPick(e) end
 end
 
-local function stackOf(e, mode)
+stackOf = function(e, mode)
   if mode == "guild" then
     local lockedAny, noWithdraw = false, false
     for _, s in ipairs(e.stacks or {}) do
@@ -1389,6 +1407,374 @@ function BV.say(v, text)
   return false
 end
 
+-- --------------------------------------------------- Shift-click Split & Take --
+-- Where a split stack taken from Guild Bank or personal Bank goes in the player's bags:
+-- prefers an unlocked partial stack with room for qty (merging cleanly), else first empty slot in a compatible bag.
+function BV.bagSlotFor(id, qty)
+  local C, max = container(), BS.maxStack(id)
+  qty = math.max(1, math.floor(num(qty, 1)))
+  local numBags = num(NUM_BAG_SLOTS, 4)
+  local empty
+  for bag = 0, numBags do
+    local _, family = try(C.GetContainerNumFreeSlots or GetContainerNumFreeSlots, bag)
+    for slot = 1, num(try(C.GetContainerNumSlots or GetContainerNumSlots, bag), 0) do
+      local a, b, l, _, _, _, link = try(C.GetContainerItemInfo or GetContainerItemInfo, bag, slot)
+      local sid, count, locked
+      if type(a) == "table" then
+        sid, count, locked = tonumber(a.itemID), num(a.stackCount, 1), a.isLocked and true or false
+      elseif a ~= nil then
+        sid = tonumber(str(link):match("item:(%d+)"))
+        count = num(b, 1)
+        locked = l and true or false
+      end
+      if sid then
+        if sid == id and not locked and count + qty <= max then
+          return { bag = bag, slot = slot }
+        end
+      elseif not empty and BS.fits(id, family) then
+        empty = { bag = bag, slot = slot }
+      end
+    end
+  end
+  return empty
+end
+
+-- Executes a stack split (or full-stack shortcut) from Guild Bank or personal Bank into player bags or onto cursor.
+function BV.splitTake(v, e, qty, toCursor)
+  if not (v and e) then return false end
+  local mode = v.mode or BV.mode or "bank"
+  local why = BV.blocked(mode)
+  if why then
+    BV.closeSplit()
+    return BV.say(v, why)
+  end
+  local s, err = stackOf(e, mode)
+  if not s then
+    BV.closeSplit()
+    return BV.say(v, err or "Already on its way.")
+  end
+  local maxQty = math.max(1, math.floor(num(s.count, 1)))
+  qty = math.max(1, math.min(maxQty, math.floor(num(qty, 1))))
+  local C = container()
+  if qty >= maxQty then
+    if toCursor then
+      if mode == "guild" then
+        try(PickupGuildBankItem, s.tab, s.slot)
+      else
+        try(C.PickupContainerItem or PickupContainerItem, s.bag, s.slot)
+      end
+    else
+      if mode == "guild" then
+        try(AutoStoreGuildBankItem, s.tab, s.slot)
+      else
+        try(C.UseContainerItem or UseContainerItem, s.bag, s.slot)
+      end
+    end
+  else
+    if toCursor then
+      if mode == "guild" then
+        try(SplitGuildBankItem, s.tab, s.slot, qty)
+      else
+        try(C.SplitContainerItem or SplitContainerItem, s.bag, s.slot, qty)
+      end
+    else
+      local dst = BV.bagSlotFor(e.id, qty)
+      if mode == "guild" then
+        try(SplitGuildBankItem, s.tab, s.slot, qty)
+      else
+        try(C.SplitContainerItem or SplitContainerItem, s.bag, s.slot, qty)
+      end
+      if dst then
+        try(C.PickupContainerItem or PickupContainerItem, dst.bag, dst.slot)
+      else
+        BV.say(v, "Bags are full — stack is on your cursor.")
+      end
+    end
+  end
+  BV.closeSplit()
+  BV.refreshSoon()
+  return true
+end
+
+local splitPopover = nil
+
+local function styleSplitChip(b, enabled, active)
+  local st = (not enabled) and PAL.chipEmpty or (active and PAL.chipActive or PAL.chipIdle)
+  paintColor(b.bg, st.fill)
+  for _, ed in ipairs(b.edges) do paintColor(ed, st.edge) end
+  if b.label then b.label:SetTextColor(st.text[1], st.text[2], st.text[3]) end
+end
+
+local function updateSplitChips(sp)
+  if not sp or not sp.chips then return end
+  local maxQty = sp.maxQty or 1
+  local half = math.max(1, math.floor(maxQty / 2))
+  for _, c in ipairs(sp.chips) do
+    local val = c.key == "half" and half or c.fixedVal
+    c.value = val
+    local ok = val <= maxQty
+    if c.SetEnabled then
+      c:SetEnabled(ok)
+    elseif ok then
+      try(c.Enable, c)
+    else
+      try(c.Disable, c)
+    end
+    styleSplitChip(c, ok, ok and sp.qty == val)
+  end
+end
+
+local function setSplitQty(sp, n, fromInput)
+  if not sp then return end
+  local maxQty = sp.maxQty or 1
+  local q = math.max(1, math.min(maxQty, math.floor(num(n, 1))))
+  sp.qty = q
+  if not fromInput and sp.input then
+    sp.syncing = true
+    sp.input:SetText(tostring(q))
+    sp.syncing = false
+  end
+  updateSplitChips(sp)
+end
+
+local function makeSplitPopover()
+  if splitPopover then return splitPopover end
+  local f = x.newFrame("Frame", "FantasyForceBankSplit", UIParent)
+  if not f then return nil end
+  f:SetSize(224, 138)
+  try(f.SetFrameStrata, f, "DIALOG")
+  try(f.SetClampedToScreen, f, true)
+  try(f.EnableMouse, f, true)
+  try(f.EnableMouseWheel, f, true)
+  f:Hide()
+
+  -- Obsidian background + antique-bronze frame border + header band
+  f.bg = f:CreateTexture(nil, "BACKGROUND", nil, 0)
+  f.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  f.bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  ui.paint(f.bg, { 0.06, 0.065, 0.08, 0.97 })
+  f.edges = makeBorderEdges(f, "BORDER", 2)
+  for _, ed in ipairs(f.edges) do paintColor(ed, { 0.72, 0.56, 0.22, 1 }) end
+
+  local headBand = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+  headBand:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  headBand:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
+  headBand:SetHeight(38)
+  paintColor(headBand, PAL.secBand)
+  local headRule = f:CreateTexture(nil, "BORDER", nil, 1)
+  headRule:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -39)
+  headRule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -39)
+  headRule:SetHeight(1)
+  paintColor(headRule, PAL.secEdgeBot)
+
+  -- Header: 20x20 icon, item name, stack subtitle, close X
+  f.icon = f:CreateTexture(nil, "ARTWORK", nil, 1)
+  f.icon:SetSize(20, 20)
+  f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
+
+  f.closeBtn = x.newFrame("Button", nil, f)
+  f.closeBtn:SetSize(18, 18)
+  f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+  local xTxt = f.closeBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  xTxt:SetPoint("CENTER", f.closeBtn, "CENTER", 0, 0)
+  xTxt:SetText("X")
+  xTxt:SetTextColor(0.86, 0.80, 0.66)
+  f.closeBtn:SetScript("OnClick", function() BV.closeSplit() end)
+
+  f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  f.title:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 7, 2)
+  f.title:SetPoint("RIGHT", f.closeBtn, "LEFT", -4, 0)
+  f.title:SetJustifyH("LEFT")
+  try(f.title.SetWordWrap, f.title, false)
+
+  f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -2)
+  f.sub:SetPoint("RIGHT", f.closeBtn, "LEFT", -4, 0)
+  f.sub:SetJustifyH("LEFT")
+  f.sub:SetTextColor(0.78, 0.76, 0.70)
+
+  -- Stepper row: [-] [EditBox] [+]
+  local function makeStepBtn(label, delta)
+    local b = x.newFrame("Button", nil, f)
+    b:SetSize(26, 22)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    b.bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    paintColor(b.bg, PAL.foldIdle.fill)
+    b.edges = makeBorderEdges(b, "BORDER")
+    for _, ed in ipairs(b.edges) do paintColor(ed, PAL.foldIdle.edge) end
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(b.bg)
+    ui.paint(hl, { 1, 1, 1, 0.14 })
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.label:SetText(label)
+    b.label:SetTextColor(PAL.foldIdle.text[1], PAL.foldIdle.text[2], PAL.foldIdle.text[3])
+    b:SetScript("OnClick", function()
+      clickSound()
+      setSplitQty(f, (f.qty or 1) + delta)
+    end)
+    return b
+  end
+
+  f.minusBtn = makeStepBtn("-", -1)
+  f.minusBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 44, -48)
+
+  local box = x.newFrame("EditBox", nil, f)
+  box:SetSize(74, 22)
+  box:SetPoint("LEFT", f.minusBtn, "RIGHT", 5, 0)
+  box:SetAutoFocus(false)
+  try(box.SetNumeric, box, true)
+  try(box.SetMaxLetters, box, 4)
+  box:SetFontObject(GameFontHighlight)
+  box:SetJustifyH("CENTER")
+  try(box.EnableMouseWheel, box, true)
+  box.bg = box:CreateTexture(nil, "BACKGROUND")
+  box.bg:SetPoint("TOPLEFT", box, "TOPLEFT", 1, -1)
+  box.bg:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -1, 1)
+  ui.paint(box.bg, { 0.03, 0.035, 0.045, 1 })
+  box.edges = makeBorderEdges(box, "BORDER")
+  for _, ed in ipairs(box.edges) do paintColor(ed, PAL.secToggleEdge) end
+  box:SetScript("OnTextChanged", function(self)
+    if f.syncing then return end
+    local raw = str(try(self.GetText, self)):gsub("[^%d]", "")
+    local n = tonumber(raw)
+    if not n then return end
+    local maxQty = f.maxQty or 1
+    local clamped = math.max(1, math.min(maxQty, math.floor(n)))
+    setSplitQty(f, clamped, true)
+    if clamped ~= n then
+      f.syncing = true
+      self:SetText(tostring(clamped))
+      f.syncing = false
+    end
+  end)
+  box:SetScript("OnMouseWheel", function(_, delta)
+    setSplitQty(f, (f.qty or 1) + (delta > 0 and 1 or -1))
+  end)
+  box:SetScript("OnEnterPressed", function()
+    pcall(BV.splitTake, f.view, f.entry, f.qty, false)
+  end)
+  box:SetScript("OnEscapePressed", function()
+    BV.closeSplit()
+  end)
+  f.input = box
+
+  f.plusBtn = makeStepBtn("+", 1)
+  f.plusBtn:SetPoint("LEFT", box, "RIGHT", 5, 0)
+
+  f:SetScript("OnMouseWheel", function(_, delta)
+    setSplitQty(f, (f.qty or 1) + (delta > 0 and 1 or -1))
+  end)
+
+  -- Quick-pick chips row: 1, 5, 10, Half
+  f.chips = {}
+  local chipDefs = {
+    { key = "1", text = "1", fixedVal = 1 },
+    { key = "5", text = "5", fixedVal = 5 },
+    { key = "10", text = "10", fixedVal = 10 },
+    { key = "half", text = "Half" },
+  }
+  for i, def in ipairs(chipDefs) do
+    local c = x.newFrame("Button", nil, f)
+    c:SetSize(46, 20)
+    c:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + (i - 1) * 50, -78)
+    c.key, c.fixedVal = def.key, def.fixedVal
+    c.bg = c:CreateTexture(nil, "BACKGROUND")
+    c.bg:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
+    c.bg:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 1)
+    c.edges = makeBorderEdges(c, "BORDER")
+    local hl = c:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(c.bg)
+    ui.paint(hl, { 1, 1, 1, 0.12 })
+    c.label = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    c.label:SetPoint("CENTER", c, "CENTER", 0, 0)
+    c.label:SetText(def.text)
+    c:SetScript("OnClick", function(self)
+      if not self:IsEnabled() then return end
+      clickSound()
+      setSplitQty(f, self.value)
+    end)
+    f.chips[i] = c
+  end
+
+  -- Action row: Take (primary) + Cursor (secondary)
+  f.takeBtn = ui.button(f, 0, 0, 94, "Take", function()
+    pcall(BV.splitTake, f.view, f.entry, f.qty, false)
+  end, "Split and place directly into your bags.")
+  if f.takeBtn then
+    f.takeBtn:SetHeight(22)
+    f.takeBtn:ClearAllPoints()
+    f.takeBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
+  end
+
+  f.cursorBtn = ui.button(f, 0, 0, 94, "Cursor", function()
+    pcall(BV.splitTake, f.view, f.entry, f.qty, true)
+  end, "Split onto your cursor for manual placement.")
+  if f.cursorBtn then
+    f.cursorBtn:SetHeight(22)
+    f.cursorBtn:ClearAllPoints()
+    f.cursorBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 10)
+  end
+
+  -- ESC via override binding only (never UISpecialFrames!)
+  if ui.closeOnEscape then
+    ui.closeOnEscape(f, true, function() BV.closeSplit() end)
+  end
+
+  splitPopover = f
+  BV.splitFrame = f
+  return f
+end
+
+function BV.closeSplit()
+  if not splitPopover then return end
+  if splitPopover.input then try(splitPopover.input.ClearFocus, splitPopover.input) end
+  splitPopover.view, splitPopover.entry = nil, nil
+  splitPopover:Hide()
+end
+
+function BV.openSplit(v, e, anchor)
+  if not (v and v.live and e) then return false end
+  local mode = v.mode or BV.mode or "bank"
+  local why = BV.blocked(mode)
+  if why then return BV.say(v, why) end
+  local s, err = stackOf(e, mode)
+  if not s then return BV.say(v, err or "Already on its way.") end
+  local maxQty = math.floor(num(s.count, 1))
+  if maxQty <= 1 then return BV.link(v, e) end
+  local sp = makeSplitPopover()
+  if not sp then return false end
+  sp.view, sp.entry, sp.maxQty = v, e, maxQty
+  sp.icon:SetTexture(x.itemIcon(e.id) or x.QUESTION_ICON)
+  sp.title:SetText(str(e.name))
+  local qc = type(ITEM_QUALITY_COLORS) == "table" and e.quality and ITEM_QUALITY_COLORS[e.quality]
+  if qc then
+    sp.title:SetTextColor(qc.r, qc.g, qc.b)
+  else
+    sp.title:SetTextColor(PAL.secTitle[1], PAL.secTitle[2], PAL.secTitle[3])
+  end
+  local total = math.floor(num(e.count, maxQty))
+  sp.sub:SetText(total > maxQty and ("Stack of " .. maxQty .. " (" .. total .. " total)") or ("Stack of " .. maxQty))
+  local startQty = math.max(1, math.floor(maxQty / 2))
+  setSplitQty(sp, startQty)
+  sp:ClearAllPoints()
+  if type(anchor) == "table" then
+    sp:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, 0)
+  elseif BV.window and BV.window.frame then
+    sp:SetPoint("CENTER", BV.window.frame, "CENTER", 0, 0)
+  else
+    sp:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  end
+  sp:Show()
+  try(sp.Raise, sp)
+  if sp.input then
+    try(sp.input.SetFocus, sp.input)
+    try(sp.input.HighlightText, sp.input)
+  end
+  return true
+end
+
 -- --------------------------------------------------------------- the window --
 BV.W, BV.H = 540, 524
 BV.TOP = 62 -- where the item area starts, under the portrait window's header
@@ -1523,6 +1909,7 @@ end
 
 -- Switches back to Blizzard's bank frame for this visit without closing the server session.
 function BV.showBlizzardUI()
+  BV.closeSplit()
   local mode = BV.mode
   local blizz = activeBlizzardFrame(mode)
   BV.blizzardFallback = mode
@@ -1539,6 +1926,7 @@ end
 
 -- Closes our window, restores any hidden Blizzard frame parent, and closes the server bank session.
 function BV.closeSession()
+  BV.closeSplit()
   local mode = BV.mode
   local overriding = isOverriding()
   BV.blizzardFallback = nil
@@ -1692,6 +2080,7 @@ function BV.open(mode)
 end
 
 function BV.close()
+  BV.closeSplit()
   if W then
     W.closing = true
     W.frame:Hide()
@@ -1839,6 +2228,7 @@ local function onGuildBankOpened()
 end
 
 local function onGuildBankClosed()
+  BV.closeSplit()
   BV.atGuildBank = false
   queriedGuildTabs = 0
   if BV.blizzardFallback == "guild" then BV.blizzardFallback = nil end
@@ -1864,6 +2254,7 @@ local function onBankOpened()
 end
 
 local function onBankClosed()
+  BV.closeSplit()
   BV.atBank = false
   if BV.blizzardFallback == "bank" then BV.blizzardFallback = nil end
   BV.restoreBlizzard(BankFrame)
@@ -1882,7 +2273,7 @@ if frame then
     "GUILDBANK_UPDATE_WITHDRAWMONEY", "GUILDBANK_ITEM_LOCK_CHANGED",
     "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
     "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED", "PLAYERREAGENTBANKSLOTS_CHANGED",
-    "ITEM_LOCK_CHANGED", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED",
+    "ITEM_LOCK_CHANGED", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
   }) do
     pcall(frame.RegisterEvent, frame, ev)
   end
@@ -1929,6 +2320,8 @@ if frame then
       elseif event == "GUILDBANKBAGSLOTS_CHANGED" then
         if BV.atGuildBank then enforceOverride("guild") end
         if W and W.frame:IsShown() then BV.refreshSoon() end
+      elseif event == "PLAYER_REGEN_DISABLED" then
+        BV.closeSplit()
       elseif event == "PLAYER_REGEN_ENABLED" then
         if not BV.atGuildBank and BV.isHidden(GuildBankFrame) then BV.restoreBlizzard(GuildBankFrame) end
         if not BV.atBank and BV.isHidden(BankFrame) then BV.restoreBlizzard(BankFrame) end
