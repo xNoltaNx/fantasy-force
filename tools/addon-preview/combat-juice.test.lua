@@ -1,12 +1,12 @@
--- WoW Forever Arcane/Fire (32/16/3) Troll Mage Combat Juice v3 (CombatJuice.lua), on pretend clients (run by kos.test.ts):
--- Completely open dead-center playfield (~240x240 px), 3 live-switchable A/B/C HUD designs (Vertical Columns,
--- Lower Conduit, Minimalist Glow), pure-visual HUD with ZERO word labels or dark text boxes + tasteful borderless
--- low-window 0.0 countdowns only (<=5.0s AP, <=3.0s AB, <=3.5s Fast Pyro / MB, <=3.0s Rapid Regen) + timers toggle,
--- sculpted antique-bronze fluid conduits (JuiceConduitFrame.tga + UV-scrolled JuicePlasmaFlow.tga + tip spark),
--- AoE Combat Juice (Flamestrike molten pillar bloom & Arcane Explosion rhythmic low-alpha shockwave wave 1..4),
--- full Forever 32/16/3 rotation, 32:9 HyperHDR flush 4-edge strips, smart /stopcasting 0.10s pivot buffer,
--- WoW Forever 12.0 issecretvalue safety + /ff juiceprobe, /ff juice panel (Style A/B/C + Timers + 12 auditions),
--- .tga & .ogg validation, OnUpdate idle shutdown, 0 blocked, 0 taint, and FantasyForce.lua locals <= 193.
+-- WoW Forever Arcane/Fire (32/16/3) Troll Mage Combat Juice v4 (CombatJuice.lua), on pretend clients (run by kos.test.ts):
+-- Organic "Master of the Arcane & Fire Arts" open-center HUD (default style "organic" with curved Arcane/Fire
+-- crescents, floating rune/ember sockets, low-profile floating plasma ley-line, responsive button-press animations),
+-- live A/B/C switching (Organic Arts / Lower Conduit / Minimalist), animated 4-edge Arcane & Fire magic flipbook
+-- perimeter overlays (JuiceEdgeArcaneFlip.tga / JuiceEdgeFireFlip.tga, flush 0px on 3840x1080 + 12px HyperHDR rim),
+-- pure-visual HUD with ZERO word labels or dark text boxes + low-window 0.0 countdowns only, AoE Combat Juice
+-- (Flamestrike & Arcane Explosion <=0.28 center alpha), smart /stopcasting 0.10s pivot buffer, WoW Forever 12.0
+-- issecretvalue safety + /ff juiceprobe, /ff juice panel, graceful JuiceMissileBarrage.ogg / JuiceFastPyro.ogg
+-- fallback, .tga & .ogg validation, OnUpdate idle shutdown, 0 blocked, 0 taint, and FantasyForce.lua locals <= 193.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -184,7 +184,7 @@ check(not hud._mouse, "HUD overlay is strictly click-through (EnableMouse(false)
 check(not shown(hud), "HUD waits hidden at idle (0 idle CPU cost)")
 check(not FakeGame.update(M, 1 / 60) or not shown(hud), "OnUpdate does not run HUD when idle")
 check(M.env.FantasyForceCharDB.combatJuice.hyperHdr == true, "HyperHDR Edge Boost defaults to true")
-check(M.env.FantasyForceCharDB.combatJuice.style == "vertical", "Default HUD style is 'vertical' (Design A)")
+check(M.env.FantasyForceCharDB.combatJuice.style == "organic", "Default HUD style is 'organic' (Organic Arts)")
 check(M.env.FantasyForceCharDB.combatJuice.timers == "low", "Default HUD timers is 'low'")
 
 -- ------------------------------------------------------------ 2. Live A/B/C Style Switching & Open Center Guarantee --
@@ -195,7 +195,10 @@ do
   slash(M, "/ff juice style c")
   check(M.env.FantasyForceCharDB.combatJuice.style == "minimal", "/ff juice style c switches to 'minimal'")
   slash(M, "/ff juice style a")
-  check(M.env.FantasyForceCharDB.combatJuice.style == "vertical", "/ff juice style a switches to 'vertical'")
+  check(M.env.FantasyForceCharDB.combatJuice.style == "organic", "/ff juice style a switches to 'organic'")
+  -- Legacy 'vertical' alias cleanly maps to 'organic'
+  CJ.setOption("style", "vertical")
+  check(M.env.FantasyForceCharDB.combatJuice.style == "organic", "Legacy style 'vertical' maps cleanly to 'organic'")
 
   -- Trigger heavy multi-proc burst state and check ALL 3 designs keep dead-center (~220x220 px) completely clean!
   setAura(M, "player", "HELPFUL", {
@@ -210,10 +213,10 @@ do
     { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = now + 2.4 },
   })
   M.fire("UNIT_AURA", "player")
-  tick(M, 0.40) -- let arrival bursts settle so we measure steady HUD cleanly
+  tick(M, 0.45) -- let arrival bursts settle so we measure steady HUD cleanly
 
   local screenCX, screenCY = M.screenW / 2, M.screenH / 2
-  for _, styleName in ipairs({ "vertical", "conduit", "minimal" }) do
+  for _, styleName in ipairs({ "organic", "conduit", "minimal" }) do
     CJ.setOption("style", styleName)
     tick(M, 0.04)
     check(M.env.FantasyForceCharDB.combatJuice.style == styleName, "Live style switched to " .. styleName)
@@ -222,8 +225,8 @@ do
     -- Verify NO heavy center donut ring or opaque graphic obstructs the dead-center 200x200 playfield!
     for _, r in ipairs(drawn(M)) do
       local tex = tostring(r._texture or "")
-      -- Skip the 4 flush outer viewport edge strips (WHITE8x8)
-      if not tex:match("WHITE8x8") then
+      -- Skip the 4 flush outer viewport edge overlays (flipbook strips & HyperHDR rim)
+      if not tex:match("WHITE8x8") and not tex:match("JuiceEdgeArcaneFlip") and not tex:match("JuiceEdgeFireFlip") then
         local cx, cy = r:GetCenter()
         if cx and cy then
           local inDeadCenter = math.abs(cx - screenCX) < 100 and math.abs(cy - screenCY) < 100
@@ -241,6 +244,14 @@ do
     end
   end
 
+  -- Design A ("organic"): bespoke organic Arcane & Fire crescents + floating lower ley-line (ZERO boxy JuiceConduitFrame!)
+  CJ.setOption("style", "organic")
+  tick(M, 0.04)
+  check(#drawn(M, "JuiceArcaneCrescent") >= 1, "Organic Arts renders left JuiceArcaneCrescent.tga")
+  check(#drawn(M, "JuiceFireCrescent") >= 1, "Organic Arts renders right JuiceFireCrescent.tga")
+  check(#drawn(M, "JuiceConduitFrame") == 0, "Organic Arts drops rigid boxy metallic JuiceConduitFrame.tga")
+  check(#drawn(M, "JuicePlasmaFlow") >= 1, "Organic Arts renders luminous floating lower plasma ley-line")
+
   -- Design B ("conduit"): lower sculpted conduits + 4 AB / 3 HU jewel pips below conduit + outer proc brackets
   CJ.setOption("style", "conduit")
   tick(M, 0.04)
@@ -257,8 +268,8 @@ do
   local _, _, cw, ch = FakeGame.rect(M, cPlasma[1])
   check(ch <= 12, "Design C plasma thread is razor-slim (<= 12px tall, got " .. tostring(ch) .. ")")
 
-  -- Restore Design A and clear auras
-  CJ.setOption("style", "vertical")
+  -- Restore Design A ("organic") and clear auras
+  CJ.setOption("style", "organic")
   setAura(M, "player", "HELPFUL", {})
   setAura(M, "player", "HARMFUL", {})
   M.fire("UNIT_AURA", "player")
@@ -266,12 +277,14 @@ do
   check(not shown(hud), "HUD idles cleanly after style check")
 end
 
--- ------------------------------------------------------------ 3. 32:9 Ultrawide (3840x1080) & Flush 4-Edge HyperHDR Perimeter --
+-- ------------------------------------------------------------ 3. 32:9 Ultrawide (3840x1080) & Animated Magic Edge Flipbooks --
 do
   local UW = mk("Ultrawidemage", { screen = { w = 3840, h = 1080 } })
   local UCJ = UW.ns.combatJuice
   check(type(UCJ.edgeStrips) == "table" and UCJ.edgeStrips.top and UCJ.edgeStrips.bottom and UCJ.edgeStrips.left and UCJ.edgeStrips.right,
-    "4 dedicated flush HyperHDR perimeter strips exist (top/bottom/left/right)")
+    "4 dedicated flush animated edge flipbook strips exist (top/bottom/left/right)")
+  check(type(UCJ.edgeLayer2) == "table" and UCJ.edgeLayer2.top and UCJ.edgeLayer2.bottom and UCJ.edgeLayer2.left and UCJ.edgeLayer2.right,
+    "4 counter-scrolling dual-layer edge flipbook strips exist (top/bottom/left/right)")
   check(type(UCJ.hyperRim) == "table" and UCJ.hyperRim.top and UCJ.hyperRim.bottom and UCJ.hyperRim.left and UCJ.hyperRim.right,
     "4 dedicated HyperHDR outer sampling rim strips exist (top/bottom/left/right)")
 
@@ -285,104 +298,117 @@ do
   UW.fire("UNIT_AURA", "player")
   tick(UW, 0.08)
 
-  -- Verify all 4 perimeter strips are 0px flush to 3840x1080 UIParent borders and 55-75px deep
+  -- Verify all 4 perimeter magic overlays are 0px flush to 3840x1080 UIParent borders and bind animated flipbooks (NOT flat WHITE8x8!)
   local tl, tb, tw, th = FakeGame.rect(UW, UCJ.edgeStrips.top)
   local bl, bb, bw, bh = FakeGame.rect(UW, UCJ.edgeStrips.bottom)
   local ll, lb, lw, lh = FakeGame.rect(UW, UCJ.edgeStrips.left)
   local rl, rb, rw, rh = FakeGame.rect(UW, UCJ.edgeStrips.right)
-  check(UCJ.edgeStrips.top._shown and tl == 0 and tw == 3840 and (tb + th) == 1080 and th >= 55 and th <= 75,
-    string.format("TOP strip flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(tl), tostring(tb), tostring(tw), tostring(th)))
-  check(UCJ.edgeStrips.bottom._shown and bl == 0 and bw == 3840 and bb == 0 and bh >= 55 and bh <= 75,
-    string.format("BOTTOM strip flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(bl), tostring(bb), tostring(bw), tostring(bh)))
-  check(UCJ.edgeStrips.left._shown and ll == 0 and lb == 0 and lh == 1080 and lw >= 55 and lw <= 75,
-    string.format("LEFT strip flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(ll), tostring(lb), tostring(lw), tostring(lh)))
-  check(UCJ.edgeStrips.right._shown and (rl + rw) == 3840 and rb == 0 and rh == 1080 and rw >= 55 and rw <= 75,
-    string.format("RIGHT strip flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(rl), tostring(rb), tostring(rw), tostring(rh)))
+  check(UCJ.edgeStrips.top._shown and tl == 0 and tw == 3840 and (tb + th) == 1080 and th >= 70 and th <= 120,
+    string.format("TOP flipbook edge flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(tl), tostring(tb), tostring(tw), tostring(th)))
+  check(UCJ.edgeStrips.bottom._shown and bl == 0 and bw == 3840 and bb == 0 and bh >= 70 and bh <= 120,
+    string.format("BOTTOM flipbook edge flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(bl), tostring(bb), tostring(bw), tostring(bh)))
+  check(UCJ.edgeStrips.left._shown and ll == 0 and lb == 0 and lh == 1080 and lw >= 70 and lw <= 120,
+    string.format("LEFT flipbook edge flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(ll), tostring(lb), tostring(lw), tostring(lh)))
+  check(UCJ.edgeStrips.right._shown and (rl + rw) == 3840 and rb == 0 and rh == 1080 and rw >= 70 and rw <= 120,
+    string.format("RIGHT flipbook edge flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(rl), tostring(rb), tostring(rw), tostring(rh)))
 
-  -- Outer HyperHDR sampling rim is 12-18px deep and flush at 0px
+  -- Dual-element magic: TOP/BOTTOM wear JuiceEdgeFireFlip.tga (3/3 Fast Pyro), LEFT/RIGHT wear JuiceEdgeArcaneFlip.tga (Arcane Power)!
+  check(tostring(UCJ.edgeStrips.top._texture or ""):match("JuiceEdgeFireFlip"),
+    "TOP edge binds JuiceEdgeFireFlip.tga for 3/3 Fast Pyroblast (got " .. tostring(UCJ.edgeStrips.top._texture) .. ")")
+  check(tostring(UCJ.edgeStrips.left._texture or ""):match("JuiceEdgeArcaneFlip"),
+    "LEFT edge binds JuiceEdgeArcaneFlip.tga for Arcane Power (got " .. tostring(UCJ.edgeStrips.left._texture) .. ")")
+  check(type(UCJ.edgeStrips.top._texCoord) == "table" and #UCJ.edgeStrips.top._texCoord == 4,
+    "TOP/BOTTOM edge flipbooks use 4-arg SetTexCoord UV scrolling")
+  check(type(UCJ.edgeStrips.left._texCoord) == "table" and #UCJ.edgeStrips.left._texCoord == 8,
+    "LEFT/RIGHT edge flipbooks use 8-arg rotated SetTexCoord UV scrolling")
+
+  -- Advance dt and confirm flipbook frame & UV scroll move smoothly!
+  local uBefore = UCJ.state.edgeScrollU
+  local frameBefore = UCJ.state.edgeFlipFrame
+  local tcBefore = UCJ.edgeStrips.top._texCoord[1]
+  tick(UW, 0.45)
+  check(UCJ.state.edgeScrollU ~= uBefore, "Edge magic UV scroll advances during step(dt)")
+  check(UCJ.edgeStrips.top._texCoord[1] ~= tcBefore, "TOP edge SetTexCoord u0 scrolls during step(dt)")
+  check(UCJ.state.edgeFlipFrame ~= frameBefore, "Edge flipbook frame steps smoothly across 4 frames during step(dt)")
+
+  -- Outer HyperHDR sampling rim is thin (<= 14px deep) and flush at 0px
   local htl, htb, htw, hth = FakeGame.rect(UW, UCJ.hyperRim.top)
   local hrl, hrb, hrw, hrh = FakeGame.rect(UW, UCJ.hyperRim.right)
-  check(UCJ.hyperRim.top._shown and htl == 0 and htw == 3840 and (htb + hth) == 1080 and hth >= 12 and hth <= 18,
-    string.format("HyperHDR TOP rim 12-18px flush (got l=%s b=%s w=%s h=%s)", tostring(htl), tostring(htb), tostring(htw), tostring(hth)))
-  check(UCJ.hyperRim.right._shown and (hrl + hrw) == 3840 and hrb == 0 and hrh == 1080 and hrw >= 12 and hrw <= 18,
-    string.format("HyperHDR RIGHT rim 12-18px flush (got l=%s b=%s w=%s h=%s)", tostring(hrl), tostring(hrb), tostring(hrw), tostring(hrh)))
+  check(UCJ.hyperRim.top._shown and htl == 0 and htw == 3840 and (htb + hth) == 1080 and hth >= 10 and hth <= 14,
+    string.format("HyperHDR TOP rim 10-14px flush (got l=%s b=%s w=%s h=%s)", tostring(htl), tostring(htb), tostring(htw), tostring(hth)))
+  check(UCJ.hyperRim.right._shown and (hrl + hrw) == 3840 and hrb == 0 and hrh == 1080 and hrw >= 10 and hrw <= 14,
+    string.format("HyperHDR RIGHT rim 10-14px flush (got l=%s b=%s w=%s h=%s)", tostring(hrl), tostring(hrb), tostring(hrw), tostring(hrh)))
 
-  -- Design A left/right columns & lower conduit stay strictly in pixel offsets from 32:9 CENTER (1920, 540)!
-  local plasma = drawn(UW, "JuicePlasmaFlow")
-  check(#plasma >= 3, "Design A renders plasma fills for left AB column, right HU column, and lower AP conduit")
-  local sawLeft, sawRight, sawLower = false, false, false
-  for _, p in ipairs(plasma) do
-    local px, py = p:GetCenter()
-    if math.abs((px - 1920) - (-165)) <= 30 then sawLeft = true end
-    if math.abs((px - 1920) - 165) <= 30 then sawRight = true end
-    if math.abs(px - 1920) <= 130 and py < 540 - 100 then sawLower = true end
-  end
-  check(sawLeft and sawRight and sawLower, "32:9 Design A columns (-165/+165) and lower conduit anchored strictly by pixel offset from CENTER")
+  -- Organic crescents & lower ley-line stay strictly in pixel offsets from 32:9 CENTER (1920, 540)!
+  local acs = drawn(UW, "JuiceArcaneCrescent")
+  local fcs = drawn(UW, "JuiceFireCrescent")
+  local pls = drawn(UW, "JuicePlasmaFlow")
+  check(#acs >= 1 and #fcs >= 1 and #pls >= 1, "32:9 Organic Arts renders left Arcane crescent, right Fire crescent & lower ley-line")
+  local acx = acs[1]:GetCenter()
+  local fcx = fcs[1]:GetCenter()
+  local _, ply = pls[1]:GetCenter()
+  check(math.abs((acx - 1920) - (-165)) <= 30, "32:9 Arcane crescent anchored at CENTER - 165px")
+  check(math.abs((fcx - 1920) - 165) <= 30, "32:9 Fire crescent anchored at CENTER + 165px")
+  check(ply < 540 - 100, "32:9 lower ley-line anchored strictly below CENTER feet")
 
-  -- hyperHdr=false hides the outer saturation boost rim while keeping smooth edge strips
+  -- hyperHdr=false hides the outer saturation boost rim while keeping animated magic edge flipbooks
   UCJ.setOption("hyperHdr", false)
   tick(UW, 0.04)
   check(not UCJ.hyperRim.top._shown and not UCJ.hyperRim.right._shown, "hyperHdr=false hides HyperHDR boost rim")
-  check(UCJ.edgeStrips.top._shown and UCJ.edgeStrips.right._shown, "hyperHdr=false keeps soft edge perimeter strips")
+  check(UCJ.edgeStrips.top._shown and UCJ.edgeStrips.right._shown, "hyperHdr=false keeps animated magic edge flipbooks")
 
-  -- vignettes=false hides ALL 4 edge strips and ALL 4 HyperHDR rims cleanly
+  -- vignettes=false hides ALL 4 flipbook layers and ALL 4 HyperHDR rims cleanly
   UCJ.setOption("hyperHdr", true)
   UCJ.setOption("vignettes", false)
   tick(UW, 0.04)
   for _, side in ipairs({ "top", "bottom", "left", "right" }) do
     check(not UCJ.edgeStrips[side]._shown, "vignettes=false hides edgeStrip." .. side)
+    check(not UCJ.edgeLayer2[side]._shown, "vignettes=false hides edgeLayer2." .. side)
     check(not UCJ.hyperRim[side]._shown, "vignettes=false hides hyperRim." .. side)
   end
   check(#FakeGame.tainted(UW) == 0 and #UW.blocked == 0, "32:9 client has 0 taint and 0 blocked")
 end
 
--- ------------------------------------------------------------ 4. Design A Vertical Columns (AB 1..4 + Mid-Cast Surge + Mana-Heat, HU 1..3 + Pyro Crown) --
+-- ------------------------------------------------------------ 4. Organic Arcane Crescent (AB 1..4 + Cast Filament + Press Pulse + Mana-Heat) --
 do
-  CJ.setOption("style", "vertical")
+  CJ.setOption("style", "organic")
   local screenCX, screenCY = M.screenW / 2, M.screenH / 2
-  local function leftColumnFillHeight()
-    local total = 0
-    for _, r in ipairs(drawn(M, "JuicePlasmaFlow")) do
+  local function litLeftRuneOrbs()
+    local count = 0
+    for _, r in ipairs(drawn(M, "FavorDisc")) do
       local cx = r:GetCenter()
-      if cx and math.abs((cx - screenCX) - (-165)) <= 24 and (r._blend ~= "ADD") then
-        local _, _, _, h = FakeGame.rect(M, r)
-        total = total + (h or 0)
+      if cx and cx < screenCX - 110 and cx > screenCX - 230 and (r._alpha or 1) >= 0.70 then
+        count = count + 1
       end
     end
-    return total
+    return count
   end
 
-  local prevH = 0
+  local prevOrbs = 0
   for stacks = 1, 4 do
     setAura(M, "player", "HARMFUL", { { name = "Arcane Blast", applications = stacks, duration = 8, expirationTime = now + 7.0 } })
     M.fire("UNIT_AURA", "player")
     tick(M, 0.05)
     check(CJ.state.abStacks == stacks, "Arcane Blast HARMFUL stack " .. stacks .. " tracked")
-    check(shown(hud), "Arcane Blast vertical column shown at stack " .. stacks)
-    local h = leftColumnFillHeight()
-    check(h > prevH + 10, string.format("Design A left vertical AB fill rises stack %d -> %d (%.1f -> %.1f)", stacks - 1, stacks, prevH, h))
-    prevH = h
+    check(shown(hud), "Organic Arcane crescent shown at stack " .. stacks)
+    check(#drawn(M, "JuiceArcaneCrescent") >= 1, "JuiceArcaneCrescent.tga glows at stack " .. stacks)
+    local orbs = litLeftRuneOrbs()
+    check(orbs > prevOrbs, string.format("Organic Arcane crescent ignites rune orb %d -> %d (got %d)", prevOrbs, stacks, orbs))
+    prevOrbs = orbs
   end
   check(CJ.state.abUrgent == false, "7s remaining is not urgent yet")
   check(CJ.state.abManaHeat == false, "Full mana at 4 stacks is not mana-heat yet")
   check(#hudWords(M) == 0, "At 7s remaining (>3.0s threshold), AB countdown numeral is hidden")
 
-  -- Mid-cast Arcane Blast surge: at 2/4 stacks while casting Arcane Blast (60% done), translucent rising surge climbs above 2/4!
+  -- Mid-cast Arcane Blast press: triggers responsive violet energy surge (abPressT > 0) + climbing live filament!
   setAura(M, "player", "HARMFUL", { { name = "Arcane Blast", applications = 2, duration = 8, expirationTime = now + 6.5 } })
   M.fire("UNIT_AURA", "player")
-  tick(M, 0.05)
-  local base2H = leftColumnFillHeight()
+  tick(M, 0.45)
   M.casting = { name = "Arcane Blast", text = "Arcane Blast", startTimeMS = (now - 1.5) * 1000, endTimeMS = (now + 1.0) * 1000, spellId = 30451 }
   M.fire("UNIT_SPELLCAST_START", "player", "cast-ab-surge", 30451)
+  check(CJ.state.abPressT > 0, "Pressing Arcane Blast immediately fires responsive violet press surge (abPressT > 0)")
   tick(M, 0.05)
-  local sawSurge = false
-  for _, r in ipairs(drawn(M, "JuicePlasmaFlow")) do
-    local cx = r:GetCenter()
-    if cx and math.abs((cx - screenCX) - (-165)) <= 24 and (r._alpha or 1) < 0.72 then
-      sawSurge = true
-    end
-  end
-  check(sawSurge, "Mid-cast Arcane Blast draws soft translucent rising surge climbing toward next notch")
+  check(#drawn(M, "FavorTwinkle") >= 2, "Mid-cast Arcane Blast draws climbing luminous filament & press surge sparks along left curve")
   M.casting = nil
   M.fire("UNIT_SPELLCAST_STOP", "player", "cast-ab-surge", 30451)
 
@@ -505,35 +531,34 @@ do
   tick(M, 2.0)
 end
 
--- ------------------------------------------------------------ 6. Fluid Conduit UV Scrolling & Leading-Edge Spark --
+-- ------------------------------------------------------------ 6. Organic Lower Ley-Line UV Scrolling & Leading-Edge Spark --
 do
+  CJ.setOption("style", "organic")
   setAura(M, "player", "HELPFUL", {
     { name = "Arcane Power", applications = 1, duration = 15, expirationTime = now + 10.0 },
   })
   M.fire("UNIT_AURA", "player")
   tick(M, 0.05)
 
-  local frames = drawn(M, "JuiceConduitFrame")
-  check(#frames >= 1, "Fluid Arcane Power conduit renders sculpted JuiceConduitFrame.tga")
+  check(#drawn(M, "JuiceConduitFrame") == 0, "Organic Arts lower ley-line uses pure luminous floating ribbon (0 boxy JuiceConduitFrame)")
   local plasmas = drawn(M, "JuicePlasmaFlow")
-  check(#plasmas >= 1, "Fluid Arcane Power conduit renders UV-scrolled JuicePlasmaFlow.tga")
+  check(#plasmas >= 1, "Organic lower Arcane Power ley-line renders UV-scrolled JuicePlasmaFlow.tga")
   local tc1 = plasmas[1]._texCoord
   check(type(tc1) == "table" and #tc1 == 4, "JuicePlasmaFlow uses 4-arg SetTexCoord for smooth scrolling")
   check(tc1[1] >= 0 and tc1[2] <= 1.0001 and tc1[3] >= 0 and tc1[4] <= 1.0001, "UV coordinates stay strictly within [0, 1]")
 
   -- Verify leading-edge spark tracks fill tip
-  local _, _, pw, _ = FakeGame.rect(M, plasmas[1])
-  local pl = FakeGame.rect(M, plasmas[1])
+  local pl, _, pw, _ = FakeGame.rect(M, plasmas[1])
   local tipX = pl + pw
   local sawTipSpark = false
   for _, sp in ipairs(drawn(M, "FavorTwinkle")) do
     local sx, sy = sp:GetCenter()
     local _, py = plasmas[1]:GetCenter()
-    if sx and math.abs(sx - tipX) <= 14 and math.abs(sy - py) <= 14 then
+    if sx and math.abs(sx - tipX) <= 16 and math.abs(sy - py) <= 16 then
       sawTipSpark = true
     end
   end
-  check(sawTipSpark, "Bright additive leading-edge spark tracks exact conduit fill tip")
+  check(sawTipSpark, "Bright additive leading-edge spark tracks exact ley-line fill tip")
 
   -- Advance time and confirm UV scroll advances smoothly!
   local u1 = tc1[1]
@@ -547,46 +572,58 @@ do
   tick(M, 2.0)
 end
 
--- ------------------------------------------------------------ 7. AoE Combat Juice: Flamestrike & Arcane Explosion --
+-- ------------------------------------------------------------ 7. AoE & Button-Press Animations: Flamestrike, Fire Blast & Arcane Explosion --
 do
-  -- Flamestrike: molten cast -> rising pillar bloom + molten HyperHDR flash + fire audio
+  -- Fire Blast instant press: responsive molten ember whip on right crescent (firePressT > 0) + JuiceSpellWave
+  M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "fb-press", "Fire Blast")
+  check(CJ.state.firePressT > 0, "Fire Blast press triggers responsive molten ember whip (firePressT > 0)")
+  tick(M, 0.06)
+  check(#drawn(M, "JuiceSpellWave") >= 1 or #drawn(M, "JuiceEmberBurst") >= 1, "Fire Blast renders organic spell wave / ember burst")
+  tick(M, 1.5)
+  check(CJ.state.firePressT == 0 and not shown(hud), "Fire Blast press animation settles cleanly to 0 idle CPU")
+
+  -- Flamestrike: molten cast -> rising pillar bloom + molten fire-edge flash + fire audio
   local mark = #M.soundFiles
   M.casting = { name = "Flamestrike", text = "Flamestrike", startTimeMS = now * 1000, endTimeMS = (now + 3.0) * 1000, spellId = 2120 }
   M.fire("UNIT_SPELLCAST_START", "player", "cast-fs", 2120)
+  check(CJ.state.firePressT > 0, "Flamestrike cast start triggers responsive fire press pulse")
   tick(M, 1.4)
   check(CJ.state.castActive and CJ.state.castKind == "flamestrike", "Flamestrike cast tracked as 'flamestrike'")
-  check(#drawn(M, "JuicePlasmaFlow") >= 1, "Flamestrike cast drives molten fluid cast conduit")
+  check(#drawn(M, "JuicePlasmaFlow") >= 1, "Flamestrike cast drives molten fluid cast ley-line")
   M.casting = nil
   local fsBefore = CJ.state.flamestrikeBurstCount
   M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-fs", "Flamestrike")
   check(CJ.state.flamestrikeBurstCount == fsBefore + 1, "Flamestrike completion increments pillar burst counter")
-  check(CJ.state.edgeFlashT > 0, "Flamestrike completion fires warm molten HyperHDR perimeter flash")
+  check(CJ.state.edgeFlashT > 0, "Flamestrike completion fires warm molten fire-edge flash")
   check(hasSound(heard(M, mark), "^JuiceFireRelease[12]%.ogg$"), "Flamestrike finish plays fire release audio")
   tick(M, 0.08)
   check(#drawn(M, "JuiceEmberBurst") >= 2, "Flamestrike fires flanking upward fiery pillar blooms")
   tick(M, 1.5)
 
-  -- Arcane Explosion: instant AoE shockwave ring (low center alpha <= 0.35, rotates per cast, spam wave 1..4 -> cools cleanly)
+  -- Arcane Explosion: instant AoE organic rune-wave ripple (center alpha strictly <= 0.28, rotates per cast, spam wave 1..4 -> cools cleanly)
   local rots = {}
   local screenCX, screenCY = M.screenW / 2, M.screenH / 2
   for wave = 1, 4 do
     M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "ae-" .. wave, "Arcane Explosion")
     check(CJ.state.aeWave == wave, "Arcane Explosion spam wave steps to " .. wave .. " (got " .. tostring(CJ.state.aeWave) .. ")")
-    check(CJ.state.edgeFlashT > 0, "Arcane Explosion fires brief violet-blue HyperHDR radial pulse")
+    check(CJ.state.edgeFlashT > 0, "Arcane Explosion fires brief violet-blue arcane-edge pulse")
     rots[wave] = CJ.state.aeLastRot
     tick(M, 0.05)
+    local waves = drawn(M, "JuiceSpellWave")
     local rings = drawn(M, "FavorRing")
-    check(#rings >= 1, "Arcane Explosion renders expanding FavorRing shockwave")
-    for _, r in ipairs(rings) do
-      local rcx, rcy = r:GetCenter()
-      if rcx and math.abs(rcx - screenCX) < 30 and math.abs(rcy - screenCY) < 30 then
-        check((r._alpha or 1) <= 0.35,
-          string.format("Arcane Explosion shockwave ring over center stays translucent <= 0.35 (got %.2f)", r._alpha or 1))
+    check(#waves >= 1 and #rings >= 1, "Arcane Explosion renders organic JuiceSpellWave + FavorRing shockwave")
+    for _, list in ipairs({ waves, rings }) do
+      for _, r in ipairs(list) do
+        local rcx, rcy = r:GetCenter()
+        if rcx and math.abs(rcx - screenCX) < 30 and math.abs(rcy - screenCY) < 30 then
+          check((r._alpha or 1) <= 0.28,
+            string.format("Arcane Explosion wave over center stays whisper-translucent <= 0.28 (got %.2f)", r._alpha or 1))
+        end
       end
     end
     tick(M, 1.45) -- typical 1.5s GCD cadence (< 2.2s wave window)
   end
-  check(rots[2] ~= rots[1] and rots[3] ~= rots[2], "Consecutive Arcane Explosion casts rotate shockwave ring slightly each cast")
+  check(rots[2] ~= rots[1] and rots[3] ~= rots[2], "Consecutive Arcane Explosion casts rotate wave slightly each cast")
   -- Wait > 2.2s -> wave cools down cleanly to 0 and HUD idles!
   tick(M, 2.5)
   check(CJ.state.aeWave == 0 and not shown(hud), "Arcane Explosion spam wave cools down cleanly to 0 when spamming stops")
@@ -614,23 +651,43 @@ do
   M.fire("UNIT_AURA", "player")
   check(CJ.state.heatingUp == 2, "Heating Up 2/3 tracked")
 
-  -- 3/3 = FAST PYROBLAST READY! -> solar-gold flame crown atop right column + fire chime + molten-amber HyperHDR perimeter
+  -- 3/3 = FAST PYROBLAST READY! -> solar-gold flame crown atop right crescent + JuiceFastPyro (fallback JuiceCrit1) + fire-edge flipbook
   local mark = #M.soundFiles
   setAura(M, "player", "HELPFUL", { { name = "Heating Up", applications = 3, duration = 12, expirationTime = now + 12 } })
   M.fire("UNIT_AURA", "player")
   check(CJ.state.heatingUp == 3 and CJ.state.fastPyroReady == true, "Heating Up 3/3 activates Fast Pyroblast Ready")
-  check(hasSound(heard(M, mark), "^JuiceFireRelease[12]%.ogg$"), "3/3 Heating Up plays fire chime")
+  check(hasSound(heard(M, mark), "^JuiceFastPyro%.ogg$"), "3/3 Heating Up requests JuiceFastPyro.ogg")
   tick(M, 0.08)
+  check(#drawn(M, "JuiceFireCrescent") >= 1, "3/3 Heating Up renders organic right JuiceFireCrescent.tga")
   local embers = drawn(M, "JuiceEmberBurst")
   check(#embers >= 1, "3/3 Heating Up ignites solar-gold Fast Pyroblast flame crown")
   local sawCrown = false
   for _, e in ipairs(embers) do
     local ex, ey = e:GetCenter()
-    if ex and math.abs((ex - screenCX) - 165) <= 28 and ey > screenCY + 45 then sawCrown = true end
+    if ex and math.abs((ex - screenCX) - 165) <= 45 and ey > screenCY + 45 then sawCrown = true end
   end
-  check(sawCrown, "3/3 Fast Pyroblast flame crown sits right atop right Heating Up column")
+  check(sawCrown, "3/3 Fast Pyroblast flame crown sits right atop right Heating Up crescent")
   assertPureVisualHud(M, "Heating Up 3/3")
-  check(CJ.state.activePerimeter == "heatingUp", "3/3 Heating Up sets molten-amber HyperHDR perimeter")
+  check(CJ.state.activePerimeter == "heatingUp", "3/3 Heating Up sets fire-magic flipbook perimeter")
+  check(tostring(CJ.edgeStrips.top._texture or ""):match("JuiceEdgeFireFlip"), "3/3 Heating Up binds JuiceEdgeFireFlip.tga")
+
+  -- Graceful fallback check when JuiceFastPyro.ogg / JuiceMissileBarrage.ogg are absent on disk (PlaySoundFile returns false)
+  do
+    local origPlay = M.env.PlaySoundFile
+    M.env.PlaySoundFile = function(path, ch)
+      if tostring(path):match("JuiceFastPyro%.ogg$") or tostring(path):match("JuiceMissileBarrage%.ogg$") then
+        return false, nil
+      end
+      return origPlay(path, ch)
+    end
+    local fbMark = #M.soundFiles
+    CJ.playCue("fastPyro")
+    check(hasSound(heard(M, fbMark), "^JuiceCrit[12]%.ogg$"), "Missing JuiceFastPyro.ogg gracefully falls back to JuiceCrit1/2.ogg")
+    fbMark = #M.soundFiles
+    CJ.playCue("missileBarrage")
+    check(hasSound(heard(M, fbMark), "^JuiceClearcast%.ogg$"), "Missing JuiceMissileBarrage.ogg gracefully falls back to JuiceClearcast.ogg")
+    M.env.PlaySoundFile = origPlay
+  end
 
   -- Priority precedence: BOTH 3/3 Heating Up AND Missile Barrage active at once ->
   -- #1 Priority (3/3 Fast Pyroblast) wins HyperHDR perimeter while Missile Barrage peripheral cue stays visible!
@@ -665,7 +722,7 @@ do
   local mark = #M.soundFiles
   setAura(M, "player", "HELPFUL", { { name = "Missile Barrage", applications = 1, duration = 15, expirationTime = now + 15 } })
   M.fire("UNIT_AURA", "player")
-  check(hasSound(heard(M, mark), "^JuiceClearcast%.ogg$"), "Missile Barrage plays electric-cyan/violet chime")
+  check(hasSound(heard(M, mark), "^JuiceMissileBarrage%.ogg$"), "Missile Barrage requests JuiceMissileBarrage.ogg")
   tick(M, 0.08)
   check(#drawn(M, "FavorGlint") >= 2, "Missile Barrage renders translucent outer chevrons")
   assertPureVisualHud(M, "Missile Barrage")
@@ -704,13 +761,16 @@ do
   setAura(M, "player", "HELPFUL", { { name = "Presence of Mind", applications = 1, duration = 0, expirationTime = 0 } })
   M.fire("UNIT_AURA", "player")
   check(hasSound(heard(M, mark), "^JuicePom%.ogg$"), "Presence of Mind plays JuicePom.ogg")
+  check(CJ.state.pomSnapT > 0, "Presence of Mind triggers reality-snap pulse (pomSnapT > 0)")
   tick(M, 0.06)
-  check(#drawn(M, "JuiceArcaneSigil") >= 1, "PoM renders peripheral golden-violet sigil wisps")
+  check(#drawn(M, "JuiceArcaneSigil") >= 1 or #drawn(M, "JuiceSpellWave") >= 1, "PoM renders delicate outer rune halo / reality-snap pulse")
   M.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "pom-aw", "Arcane Wrath")
   setAura(M, "player", "HELPFUL", {})
   M.fire("UNIT_AURA", "player")
   check(CJ.state.pom == false and CJ.state.edgeFlashT > 0 and #CJ.state.bursts >= 1,
-    "PoM + Arcane Wrath consumes PoM and fires huge violet-gold detonation + HyperHDR flash")
+    "PoM + Arcane Wrath consumes PoM and fires huge violet-gold detonation + arcane-edge flash")
+  tick(M, 0.06)
+  check(#drawn(M, "JuiceSpellWave") >= 1, "PoM + Arcane Wrath detonation renders explosive JuiceSpellWave.tga flare")
   tick(M, 2.0)
 
   FakeGame.enterCombat(M)
@@ -891,6 +951,9 @@ do
   check(#M.env.UISpecialFrames == specialsBefore, "/ff juice panel NEVER touches UISpecialFrames")
   check(CJ.panel.hyperHdrCb ~= nil, "HyperHDR Edge Boost checkbox exists in /ff juice panel")
   check(CJ.panel.styleRow and #CJ.panel.styleRow.buttons == 3, "Style A/B/C pill switcher exists in /ff juice panel")
+  check(tostring(CJ.panel.styleRow.buttons[1].text._text) == "Organic Arts", "Style A pill labelled 'Organic Arts'")
+  check(tostring(CJ.panel.styleRow.buttons[2].text._text) == "Lower Conduit", "Style B pill labelled 'Lower Conduit'")
+  check(tostring(CJ.panel.styleRow.buttons[3].text._text) == "Minimalist", "Style C pill labelled 'Minimalist'")
   check(CJ.panel.timersRow and #CJ.panel.timersRow.buttons == 2, "HUD Timers (Low Timers | Off) toggle exists in /ff juice panel")
 
   -- Click Style B and Timers Off pills live in the panel
@@ -903,7 +966,7 @@ do
   local expectedButtons = {
     { "Arcane Blast %+1", nil },
     { "Heating Up %+1", nil },
-    { "Missile Barrage", "^JuiceClearcast%.ogg$" },
+    { "Missile Barrage", "^JuiceMissileBarrage%.ogg$" },
     { "Arcane Power %+ Berserking", "^JuiceArcanePower%.ogg$" },
     { "PoM %-> Arcane Wrath", "^JuicePom%.ogg$" },
     { "Rapid Regen %(6s%)", nil },
@@ -931,8 +994,8 @@ do
   FakeGame.click(M, CJ.panel.resetBtn)
   local cfg = M.env.FantasyForceCharDB.combatJuice
   check(cfg.enabled == true and cfg.audio == true and cfg.vignettes == true and cfg.hyperHdr == true
-    and cfg.intensity == "balanced" and cfg.style == "vertical" and cfg.timers == "low",
-    "Reset Defaults restores all settings including style='vertical' and timers='low'")
+    and cfg.intensity == "balanced" and cfg.style == "organic" and cfg.timers == "low",
+    "Reset Defaults restores all settings including style='organic' and timers='low'")
 
   check(FakeGame.pressEscape(M) and not shown(p), "Escape closes /ff juice panel without UISpecialFrames")
   check(#M.env.UISpecialFrames == specialsBefore, "UISpecialFrames untouched after Escape")
@@ -1010,10 +1073,15 @@ end
 if type(io) == "table" and type(io.open) == "function" then
   local mediaDir = "addon/FantasyForce/Media/"
   local tgaSpecs = {
-    { "JuiceEmberBurst.tga",   256, 256 },
-    { "JuiceArcaneSigil.tga",  256, 256 },
-    { "JuiceConduitFrame.tga", 512, 128 },
-    { "JuicePlasmaFlow.tga",   256,  64 },
+    { "JuiceEmberBurst.tga",     256, 256 },
+    { "JuiceArcaneSigil.tga",    256, 256 },
+    { "JuiceConduitFrame.tga",   512, 128 },
+    { "JuicePlasmaFlow.tga",     256,  64 },
+    { "JuiceArcaneCrescent.tga", 256, 512 },
+    { "JuiceFireCrescent.tga",   256, 512 },
+    { "JuiceSpellWave.tga",      256, 256 },
+    { "JuiceEdgeArcaneFlip.tga", 512, 512 },
+    { "JuiceEdgeFireFlip.tga",   512, 512 },
   }
   for _, spec in ipairs(tgaSpecs) do
     local tga, expW, expH = spec[1], spec[2], spec[3]

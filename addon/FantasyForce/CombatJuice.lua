@@ -1,27 +1,25 @@
--- FantasyForce WoW Forever Arcane/Fire (32/16/3) Troll Mage Combat Juice v3:
--- Pure-visual ARPG feedback anchored to a single non-protected, click-through (EnableMouse(false)) HUD overlay
--- frame (FantasyForceCombatJuiceHUD). Pure Lua OnUpdate with 0 idle CPU cost when inactive, 100% combat-safe,
--- 100% issecretvalue-guarded, 0 Blizzard frame taint.
+-- FantasyForce WoW Forever Arcane/Fire (32/16/3) Troll Mage Combat Juice v4:
+-- Organic "Master of the Arcane & Fire Arts" pure-visual ARPG feedback anchored to a single non-protected,
+-- click-through (EnableMouse(false)) HUD overlay frame (FantasyForceCombatJuiceHUD). Pure Lua OnUpdate with 0 idle
+-- CPU cost when settled, 100% combat-safe, 100% issecretvalue-guarded, 0 Blizzard frame taint.
 --
--- Combat Juice v3 upgrades:
---   1. Completely open dead-center playfield (~240x240 px around UIParent CENTER) so targets, floor AoE, and
---      nameplates stay 100% readable; all proc glows (Clearcasting, PoM, Missile Barrage) are wide, peripheral,
---      and translucent (~0.25-0.42 steady alpha after a brief 0.30s arrival pulse).
---   2. Three live-switchable A/B/C HUD designs (/ff juice Style pills + /ff juice style a|b|c, zero reload):
---      - Design A: Vertical Columns ("vertical", default) — left 4-notch vertical Arcane Blast plasma column
---        (with mid-cast rising surge & 4/4 mana-heat warning), right 3-notch molten Heating Up column -> 3/3
---        solar-gold Fast Pyroblast top crown, sculpted lower fluid Arcane Power + Cast/Channel conduits.
---      - Design B: Lower Conduit ("conduit") — open center & sides, sculpted lower fluid conduits + 4 AB / 3 HU
---        jewel pips below + translucent wide peripheral proc brackets.
---      - Design C: Minimalist Glow ("minimal", HyperHDR-first) — razor-slim flowing energy thread + tiny jewel
---        pips low beneath your feet, letting flush 4-edge HyperHDR + stereo audio + micro-sparks lead.
---   3. Pure visual HUD: ZERO dark text boxes and ZERO floating word labels. Shows ONLY crisp borderless
---      drop-shadowed 0.0 countdown numerals when a critical window is running low (<=5.0s AP/Overdrive, <=3.0s
---      Arcane Blast, <=3.5s Fast Pyroblast / Missile Barrage, <=3.0s Rapid Regen), with live Low Timers | Off toggle.
---   4. Sculpted antique-bronze fluid conduits (JuiceConduitFrame.tga + UV-scrolled JuicePlasmaFlow.tga +
---      bright additive leading-edge spark tracking the exact fill tip).
---   5. AoE Combat Juice: Flamestrike (molten conduit cast + rising flanking fiery pillar blooms + HyperHDR flash)
---      & Arcane Explosion (rhythmic low-alpha <=0.30 rotating shockwave ring + spam wave 1..4 cooling cleanly).
+-- Combat Juice v4 upgrades:
+--   1. Organic Low-Profile Center-Open Spellcraft (default style "organic"): drops rigid boxy metallic bars in
+--      favor of bespoke hand-painted curving left Arcane (JuiceArcaneCrescent.tga, 4 crystalline rune sockets +
+--      mid-cast live filament + 4/4 crackling energy/mana-heat) and right Fire (JuiceFireCrescent.tga, 3 rising
+--      ember sockets + 3/3 solar-flare crown) crescents flanking a 100% open dead-center (~250x250 px) playfield,
+--      plus a graceful tapered floating plasma ley-line beneath feet (zero dark boxes or floating words).
+--   2. Tactile Responsive Button-Press Animations: every spell start/finish drives an immediate ~0.25-0.45s
+--      physical response (Arcane Blast plasma surge + rune spring kick, Fire Blast/Fireball/Scorch/Pyro/Flamestrike
+--      molten ember whip, Missile Barrage kinetic arc sparks, PoM reality-snap halo -> Arcane Wrath wave flare,
+--      Arcane Explosion whisper-translucent <=0.28 rune-wave ripple, /stopcasting 0.10s pivot dissolve).
+--   3. Animated Dual-Layer Arcane & Fire Magic Flipbook Outer Framing: replaces flat solid-color perimeter bars
+--      with counter-scrolling 4-frame hand-painted magic flipbooks (JuiceEdgeArcaneFlip.tga & JuiceEdgeFireFlip.tga)
+--      flush 0 px to UIParent on 32:9 ultrawide + subtle 12 px outer HyperHDR color-boost rim.
+--   4. Live A/B/C Style Switching (/ff juice & /ff juice style a|b|c, zero reload):
+--      - Style A: Organic Arts ("organic", default)
+--      - Style B: Lower Conduit ("conduit")
+--      - Style C: Minimalist ("minimal")
 --
 -- Loaded after FantasyForce.lua. Plain Lua 5.1; all API calls guarded.
 
@@ -126,7 +124,7 @@ local DEFAULTS = {
   vignettes = true,
   hyperHdr = true,
   intensity = "balanced", -- "subtle" | "balanced" | "bold"
-  style = "vertical",     -- "vertical" | "conduit" | "minimal"
+  style = "organic",      -- "organic" | "conduit" | "minimal"
   timers = "low",         -- "low" | "off"
 }
 
@@ -137,8 +135,9 @@ local INTENSITY_SCALE = {
 }
 
 local STYLE_ALIASES = {
-  a = "vertical",
-  vertical = "vertical",
+  a = "organic",
+  organic = "organic",
+  vertical = "organic", -- legacy v3 upgrade path
   b = "conduit",
   conduit = "conduit",
   c = "minimal",
@@ -159,7 +158,8 @@ local function charConfig()
   if cfg.vignettes == nil then cfg.vignettes = DEFAULTS.vignettes end
   if cfg.hyperHdr == nil then cfg.hyperHdr = DEFAULTS.hyperHdr end
   if not INTENSITY_SCALE[cfg.intensity] then cfg.intensity = DEFAULTS.intensity end
-  if not STYLE_ALIASES[cfg.style] then cfg.style = DEFAULTS.style end
+  local normStyle = STYLE_ALIASES[tostring(cfg.style or ""):lower()]
+  cfg.style = normStyle or DEFAULTS.style
   if not VALID_TIMERS[cfg.timers] then cfg.timers = DEFAULTS.timers end
   return cfg
 end
@@ -171,14 +171,20 @@ end
 
 -- ------------------------------------------------------------------ custom audio cues --
 local SOUND_CUES = {
-  fireRelease = { "JuiceFireRelease1.ogg", "JuiceFireRelease2.ogg" },
-  crit        = { "JuiceCrit1.ogg", "JuiceCrit2.ogg" },
-  clearcast   = { "JuiceClearcast.ogg" },
-  pom         = { "JuicePom.ogg" },
-  arcanePower = { "JuiceArcanePower.ogg" },
-  kill        = { "JuiceKill1.ogg", "JuiceKill2.ogg" },
-  interrupt   = { "JuiceInterrupt.ogg" },
-  lowMana     = { "JuiceLowMana.ogg" },
+  fireRelease    = { "JuiceFireRelease1.ogg", "JuiceFireRelease2.ogg" },
+  crit           = { "JuiceCrit1.ogg", "JuiceCrit2.ogg" },
+  clearcast      = { "JuiceClearcast.ogg" },
+  pom            = { "JuicePom.ogg" },
+  arcanePower    = { "JuiceArcanePower.ogg" },
+  kill           = { "JuiceKill1.ogg", "JuiceKill2.ogg" },
+  interrupt      = { "JuiceInterrupt.ogg" },
+  lowMana        = { "JuiceLowMana.ogg" },
+  missileBarrage = { "JuiceMissileBarrage.ogg" },
+  fastPyro       = { "JuiceFastPyro.ogg" },
+}
+local SOUND_FALLBACKS = {
+  missileBarrage = "clearcast",
+  fastPyro       = "crit",
 }
 CJ.SOUNDS = SOUND_CUES
 
@@ -204,7 +210,10 @@ local function playCue(cueKey)
   end
   lastTake[cueKey] = idx
   local path = MEDIA .. list[idx]
-  try(PlaySoundFile, path, "SFX")
+  local willPlay = try(PlaySoundFile, path, "SFX")
+  if not willPlay and SOUND_FALLBACKS[cueKey] then
+    return playCue(SOUND_FALLBACKS[cueKey])
+  end
   return path
 end
 CJ.playCue = playCue
@@ -364,14 +373,24 @@ local state = {
   -- Killing blow momentum & interrupt state
   killStreak = 0,
   interruptLabelT = 0,
-  -- HyperHDR perimeter status & transient edge flash
+  -- HyperHDR & animated flipbook magic edge perimeter state
   activePerimeter = nil,
+  edgeFlipFrame = 0,
+  edgeScrollU = 0,
+  edgeFlashKind = "fire",
   edgeFlashT = 0,
   edgeFlashDur = 0.45,
   edgeFlashR = 1,
   edgeFlashG = 0.72,
   edgeFlashB = 0.2,
-  edgeFlashA = 0.55,
+  edgeFlashA = 0.65,
+  -- Tactile responsive button-press animation timers (0 when settled!)
+  abPressT = 0,
+  abPressDur = 0.36,
+  firePressT = 0,
+  firePressDur = 0.38,
+  mbSparkT = 0,
+  pomSnapT = 0,
   -- Damped micro-spring recoil
   recoilX = 0,
   recoilY = 0,
@@ -497,10 +516,15 @@ function CJ.toggleProbe(forceState)
   return probe.active
 end
 
--- ------------------------------------------------------------------ HUD overlay, HyperHDR strips & pooled renderer --
+-- ------------------------------------------------------------------ HUD overlay, animated flipbook edges & pooled renderer --
 local ADD_TEX = {
   JuiceEmberBurst = true,
   JuiceArcaneSigil = true,
+  JuiceArcaneCrescent = true,
+  JuiceFireCrescent = true,
+  JuiceSpellWave = true,
+  JuiceEdgeArcaneFlip = true,
+  JuiceEdgeFireFlip = true,
   FavorGlow = true,
   FavorRing = true,
   FavorTwinkle = true,
@@ -519,15 +543,20 @@ if hud then
 end
 CJ.hud = hud
 
--- 4 flush 0px HyperHDR perimeter gradient strips (66px inward fade) + 16px outer HyperHDR saturation boost rim
-local function makeEdgeSet(depth, sublevel)
+-- 4 flush 0px animated flipbook magic edge overlays (primary + counter-scrolling crossfade layer) + thin 12px HyperHDR outer rim
+local function makeEdgeSet(depth, sublevel, isMagic)
   local set = {}
   if not hud or not UIParent then return set end
   local sides = { "top", "bottom", "left", "right" }
   for _, side in ipairs(sides) do
     local t = hud:CreateTexture(nil, "BACKGROUND", nil, sublevel)
-    t:SetTexture(WHITE)
-    try(t.SetBlendMode, t, "BLEND")
+    if isMagic then
+      t:SetTexture(MEDIA .. "JuiceEdgeArcaneFlip")
+      try(t.SetBlendMode, t, "ADD")
+    else
+      t:SetTexture(WHITE)
+      try(t.SetBlendMode, t, "BLEND")
+    end
     t:ClearAllPoints()
     if side == "top" then
       t:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
@@ -552,20 +581,23 @@ local function makeEdgeSet(depth, sublevel)
   return set
 end
 
-local edgeStrips = makeEdgeSet(66, 1)
-local hyperRim = makeEdgeSet(16, 2)
+local hyperRim = makeEdgeSet(10, 0, false)
+local edgeStrips = makeEdgeSet(106, 1, true)
+local edgeLayer2 = makeEdgeSet(92, 2, true)
 CJ.edgeStrips = edgeStrips
+CJ.edgeLayer2 = edgeLayer2
 CJ.hyperRim = hyperRim
 
 local function hidePerimeter()
   state.activePerimeter = nil
   for _, side in ipairs({ "top", "bottom", "left", "right" }) do
     if edgeStrips[side] then edgeStrips[side]:Hide() end
+    if edgeLayer2[side] then edgeLayer2[side]:Hide() end
     if hyperRim[side] then hyperRim[side]:Hide() end
   end
 end
 
-local function applySideStrip(tex, side, r, g, b, a)
+local function applyRimStrip(tex, side, r, g, b, a)
   if not tex or a <= 0.003 then
     if tex then tex:Hide() end
     return
@@ -585,8 +617,40 @@ local function applySideStrip(tex, side, r, g, b, a)
   tex:Show()
 end
 
--- Draws 4 flush 0px perimeter strips; optional side color lets TOP/BOTTOM hold #1 priority while LEFT/RIGHT hold Overdrive
-local function drawPerimeter(tag, r, g, b, alpha, sr, sg, sb, salpha)
+-- Maps a 4x1 seamless animated magic flipbook band onto any of the 4 screen edges with aspect-true horizontal REPEAT tiling
+local function applyMagicEdge(tex, side, kind, frameIdx, uOff, uSpan, r, g, b, a)
+  if not tex or a <= 0.003 then
+    if tex then tex:Hide() end
+    return
+  end
+  local file = kind == "fire" and "JuiceEdgeFireFlip" or "JuiceEdgeArcaneFlip"
+  local path = MEDIA .. file
+  if tex._boundPath ~= path then
+    if not try(tex.SetTexture, tex, path, "REPEAT", "CLAMP") then
+      tex:SetTexture(path)
+    end
+    tex._boundPath = path
+  end
+  local vOuter = frameIdx * 0.25 + 0.004
+  local vInner = (frameIdx + 1) * 0.25 - 0.004
+  local u0 = (uOff or 0) % 1.0
+  local u1 = u0 + max(0.5, uSpan or 1.0)
+  if side == "top" then
+    try(tex.SetTexCoord, tex, u0, u1, vOuter, vInner)
+  elseif side == "bottom" then
+    try(tex.SetTexCoord, tex, u0, u1, vInner, vOuter)
+  elseif side == "left" then
+    try(tex.SetTexCoord, tex, u0, vOuter, u1, vOuter, u0, vInner, u1, vInner)
+  else
+    try(tex.SetTexCoord, tex, u0, vInner, u1, vInner, u0, vOuter, u1, vOuter)
+  end
+  tex:SetVertexColor(r, g, b, 1)
+  tex:SetAlpha(clamp01(a))
+  tex:Show()
+end
+
+-- Draws 4 flush 0px animated dual-layer Arcane/Fire magic flipbook borders + optional 10px HyperHDR color-boost rim
+local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salpha)
   local cfg = charConfig()
   if not hud or not cfg.vignettes or alpha <= 0.004 then
     hidePerimeter()
@@ -598,18 +662,42 @@ local function drawPerimeter(tag, r, g, b, alpha, sr, sg, sb, salpha)
   if sr then hsr, hsg, hsb = boostHyper(sr, sg, sb) end
   local boost = cfg.hyperHdr and true or false
 
-  for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+  -- Compute aspect-true repeat spans for our 512x128 (4:1) seamless flipbook bands on any monitor (16:9 to 32:9!)
+  local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
+  local sh = safeNum(UIParent and try(UIParent.GetHeight, UIParent), 900)
+  local spanH1 = max(1.0, sw / (106 * 3.6))
+  local spanH2 = max(1.0, sw / (92 * 3.4))
+  local spanV1 = max(0.8, sh / (106 * 3.6))
+  local spanV2 = max(0.8, sh / (92 * 3.4))
+
+  -- Smooth 4-frame animated flipbook stepping + dual-layer counter-scrolling UV drift (zero frame pop!)
+  local phase = state.clock * 3.4
+  local fA = floor(phase) % 4
+  local fB = (fA + 1) % 4
+  local xf = phase - floor(phase)
+  local uA = (state.clock * 0.14) % 1.0
+  local uB = (1.0 - ((state.clock * 0.10) % 1.0)) % 1.0
+  state.edgeFlipFrame = fA
+  state.edgeScrollU = uA
+
+  for idx, side in ipairs({ "top", "bottom", "left", "right" }) do
     local isLR = side == "left" or side == "right"
+    local cKind = (isLR and skind) or kind or "arcane"
     local cr, cg, cb, ca = r, g, b, alpha
     local br, bg, bb = hr, hg, hb
     if isLR and sr then
       cr, cg, cb, ca = sr, sg, sb, salpha or alpha
       br, bg, bb = hsr, hsg, hsb
     end
-    applySideStrip(edgeStrips[side], side, cr, cg, cb, clamp01(ca))
+    local sideOff = (idx - 1) * 0.27
+    local a1 = clamp01(ca * (0.76 + 0.24 * (1 - xf)))
+    local a2 = clamp01(ca * (0.48 + 0.34 * xf))
+    applyMagicEdge(edgeStrips[side], side, cKind, fA, (uA + sideOff) % 1.0, isLR and spanV1 or spanH1, cr, cg, cb, a1)
+    applyMagicEdge(edgeLayer2[side], side, cKind, fB, (uB + sideOff * 1.3) % 1.0, isLR and spanV2 or spanH2,
+      min(1, cr + 0.10), min(1, cg + 0.08), min(1, cb + 0.10), a2)
     if boost then
-      local rimA = clamp01(ca * 1.45 + 0.24)
-      applySideStrip(hyperRim[side], side, br, bg, bb, rimA)
+      local rimA = clamp01(ca * 0.42 + 0.10)
+      applyRimStrip(hyperRim[side], side, br, bg, bb, rimA)
     elseif hyperRim[side] then
       hyperRim[side]:Hide()
     end
@@ -760,98 +848,236 @@ local function drawHorizontalConduit(x, y, frameW, frameH, frac, r, g, b, alpha,
   drawSprite("JuiceConduitFrame", 32, x, y, frameW, frameH, alpha, 0, 1.0, 0.98, 0.95, "BLEND")
 end
 
--- Vertically UV-scrolled plasma fill rising bottom-to-top inside a vertical column (seamless wrap in [0..1])
-local function drawVerticalPlasmaSlice(x, bottomY, w, h, alpha, r, g, b, blend, scrollSpeed, phaseOffset)
-  if h < 1.5 or alpha <= 0.003 then return end
-  local v0 = (state.clock * (scrollSpeed or 0.34) + (phaseOffset or 0)) % 1.0
-  local vSpan = max(0.14, min(0.96, h / 145))
-  local u0, u1 = 0.14, 0.28
-  local depth = blend == "ADD" and 28 or 27
-  if v0 + vSpan <= 1.0 then
-    drawSprite("JuicePlasmaFlow", depth, x, bottomY + h * 0.5, w, h, alpha, 0, r, g, b, blend, u0, u1, v0, v0 + vSpan)
-  else
-    local fracA = (1.0 - v0) / vSpan
-    local hA = h * fracA
-    local hB = h - hA
-    -- Upper segment (samples v0..1.0) + lower segment (samples 0.0..rem) for zero-seam continuous upward rise
-    if hA >= 0.8 then
-      drawSprite("JuicePlasmaFlow", depth, x, bottomY + hB + hA * 0.5, w, hA, alpha, 0, r, g, b, blend, u0, u1, v0, 1.0)
+-- Measured normalized socket coordinates inside JuiceArcaneCrescent.tga & JuiceFireCrescent.tga (256x512, WoW +Y up)
+local ARCANE_SOCKETS = {
+  { dx = -0.055, dy = -0.242 }, -- AB 1 (bottom crystal)
+  { dx = -0.162, dy = -0.075 }, -- AB 2 (lower-mid crystal)
+  { dx = -0.153, dy =  0.101 }, -- AB 3 (upper-mid crystal)
+  { dx = -0.061, dy =  0.250 }, -- AB 4 (top crystal)
+}
+
+local FIRE_SOCKETS = {
+  { dx =  0.128, dy = -0.231 }, -- HU 1 (lower ember)
+  { dx =  0.227, dy = -0.027 }, -- HU 2 (mid ember)
+  { dx =  0.141, dy =  0.172 }, -- HU 3 (upper ember)
+}
+local FIRE_CROWN = { dx = -0.038, dy = 0.306 } -- Top solar-flare crown
+
+local function socketPos(cx, cy, w, h, node)
+  return cx + node.dx * w, cy + node.dy * h
+end
+
+-- Organic Left Arcane Spellcraft Crescent (Design A: "organic", x = -165 px, 100% open center!)
+local function drawOrganicArcaneCrescent(cx, cy, stacks, castingAb, castProg, urgentPulse, manaHeat, heatPulse, pressT, pressDur, m)
+  local cw, ch = 118, 236
+  local frac = stacks / 4
+  local pressU = (pressT > 0 and pressDur > 0) and (1 - clamp01(pressT / pressDur)) or nil
+  local pressGlow = pressU and sin(pressU * pi) or 0
+  local breath = 1 + 0.018 * sin(state.clock * 3.4) + 0.032 * pressGlow
+
+  -- Luminous violet-indigo body shifting to warm mana-heat coral-gold at 4/4 + <35% mana
+  local cr = manaHeat and lerp(0.92, 1.0, heatPulse) or lerp(0.76, 0.96, frac)
+  local cg = manaHeat and lerp(0.38, 0.68, heatPulse) or lerp(0.46, 0.72, frac)
+  local cb = manaHeat and lerp(1.0, 0.36, heatPulse) or 1.0
+  local baseA = min(0.98, (0.34 + 0.14 * stacks + (castingAb and 0.16 or 0) + 0.24 * pressGlow) * urgentPulse)
+
+  -- Hand-painted curving Arcane crescent (base + additive bloom on surge / 4-stack overcharge)
+  drawSprite("JuiceArcaneCrescent", 24, cx, cy, cw * breath, ch * breath, baseA, 0, cr, cg, cb, "BLEND")
+  local addA = (0.24 + 0.12 * stacks + 0.44 * pressGlow + (stacks >= 4 and (0.14 + 0.12 * sin(state.clock * 5.2)) or 0)) * urgentPulse * m
+  drawSprite("JuiceArcaneCrescent", 26, cx, cy, cw * (breath + 0.02), ch * (breath + 0.02), min(0.92, addA), 0,
+    min(1, cr + 0.14), min(1, cg + 0.16), 1.0, "ADD")
+
+  -- 4 organic crystalline rune focal orbs seated inside the crescent sockets
+  for n = 1, 4 do
+    local nx, ny = socketPos(cx, cy, cw, ch, ARCANE_SOCKETS[n])
+    local lit = n <= stacks
+    local isTopLit = lit and n == stacks
+    -- Subtle 2-3px physical spring kick on the active rune orb when pressing Arcane Blast!
+    if isTopLit and pressGlow > 0.01 then
+      nx = nx - pressGlow * 3.2 * m
+      ny = ny + pressGlow * 1.4 * m
     end
-    if hB >= 0.8 then
-      drawSprite("JuicePlasmaFlow", depth, x, bottomY + hB * 0.5, w, hB, alpha, 0, r, g, b, blend, u0, u1, 0.0, (v0 + vSpan) - 1.0)
+    if lit then
+      local nr = manaHeat and lerp(0.96, 1.0, heatPulse) or lerp(0.78, 1.0, (n - 1) / 3)
+      local ng = manaHeat and lerp(0.42, 0.72, heatPulse) or lerp(0.42, 0.76, (n - 1) / 3)
+      local nb = manaHeat and lerp(1.0, 0.34, heatPulse) or 1.0
+      local orbSz = (n == 4 and 11.5 or (8.5 + n * 0.7)) * (1 + (isTopLit and pressGlow * 0.28 or 0))
+      drawSprite("FavorGlow", 28, nx, ny, orbSz * 3.1 * m, orbSz * 3.1 * m, (0.64 + 0.24 * pressGlow) * urgentPulse, 0, nr, ng, nb, "ADD")
+      drawSprite("FavorDisc", 30, nx, ny, orbSz, orbSz, 0.96 * urgentPulse, 0, min(1, nr + 0.14), min(1, ng + 0.20), 1.0, "BLEND")
+      drawSprite("FavorTwinkle", 32, nx, ny, orbSz * 1.65 * m, orbSz * 1.65 * m, (0.76 + 0.22 * pressGlow) * urgentPulse,
+        state.clock * (1.8 + n * 0.5) + n, 1.0, 0.94, 1.0, "ADD")
+    else
+      drawSprite("FavorDisc", 27, nx, ny, 5.5, 5.5, 0.24, 0, 0.42, 0.30, 0.62, "BLEND")
+    end
+  end
+
+  -- Responsive violet plasma pulse surging upward along the curve the instant you press Arcane Blast!
+  if pressU then
+    local topIdx = max(1, min(4, stacks > 0 and stacks or 1))
+    local segPos = 1 + (topIdx - 1) * outCubic(pressU)
+    local i0 = max(1, min(4, floor(segPos)))
+    local i1 = max(1, min(4, i0 + 1))
+    local f = segPos - i0
+    local x0, y0 = socketPos(cx, cy, cw, ch, ARCANE_SOCKETS[i0])
+    local x1, y1 = socketPos(cx, cy, cw, ch, ARCANE_SOCKETS[i1])
+    local px, py = lerp(x0, x1, f), lerp(y0, y1, f)
+    local pa = (1 - pressU) * 0.92
+    drawSprite("JuiceSpellWave", 33, px, py, (36 + 26 * pressU) * m, (36 + 26 * pressU) * m, pa * 0.72, state.clock * 4.5, 0.86, 0.52, 1.0, "ADD")
+    drawSprite("FavorGlow", 34, px, py, 34 * m, 34 * m, pa, 0, 0.92, 0.62, 1.0, "ADD")
+    drawSprite("FavorTwinkle", 35, px, py, 20 * m, 20 * m, pa, -state.clock * 5.2, 1.0, 0.96, 1.0, "ADD")
+  end
+
+  -- Mid-cast live glowing filament climbing organically toward the next rune node!
+  if castingAb then
+    local fromIdx = max(1, min(4, stacks > 0 and stacks or 1))
+    local toIdx = min(4, stacks + 1)
+    local x0, y0 = socketPos(cx, cy, cw, ch, ARCANE_SOCKETS[fromIdx])
+    local x1, y1 = socketPos(cx, cy, cw, ch, ARCANE_SOCKETS[toIdx])
+    if fromIdx == toIdx then y0 = y0 - 24 end
+    local prog = clamp01(castProg)
+    for s = 0, 3 do
+      local tp = clamp01(prog - s * 0.08)
+      local fx = lerp(x0, x1, tp) - sin(tp * pi) * 4
+      local fy = lerp(y0, y1, tp)
+      local fa = (1 - s * 0.24) * (0.55 + 0.42 * prog)
+      local sz = (s == 0 and 19 or (13 - s * 2)) * m
+      drawSprite("FavorGlow", 31, fx, fy, sz * 1.6, sz * 1.6, fa * 0.75, 0, 0.84, 0.54, 1.0, "ADD")
+      drawSprite("FavorTwinkle", 33, fx, fy, sz, sz, fa, state.clock * 4.2 + s, 1.0, 0.92, 1.0, "ADD")
+    end
+  end
+
+  -- At 4/4 stacks: crackling arcane energy weaves organically between all 4 crystal runes!
+  if stacks >= 4 then
+    for seg = 1, 3 do
+      local x0, y0 = socketPos(cx, cy, cw, ch, ARCANE_SOCKETS[seg])
+      local x1, y1 = socketPos(cx, cy, cw, ch, ARCANE_SOCKETS[seg + 1])
+      local ph = (state.clock * 2.1 + seg * 0.31) % 1
+      local wx = lerp(x0, x1, ph) + sin(state.clock * 11 + seg * 2) * 3.5
+      local wy = lerp(y0, y1, ph)
+      local wa = sin(ph * pi) * (0.76 + 0.22 * heatPulse) * urgentPulse
+      drawSprite("FavorGlint", 33, wx, wy, 20 * m, 6 * m, wa, (seg == 2 and 1.57 or (seg == 1 and 1.85 or 1.25)),
+        manaHeat and 1.0 or 0.90, manaHeat and lerp(0.46, 0.78, heatPulse) or 0.58, manaHeat and 0.34 or 1.0, "ADD")
+      drawSprite("FavorTwinkle", 34, wx, wy, 12 * m, 12 * m, wa * 0.9, state.clock * 5.0 + seg, 1.0, 0.92, 1.0, "ADD")
     end
   end
 end
 
--- Sculpted antique-bronze vertical charge column (Design A: Left 4-notch Arcane Blast, Right 3-notch Heating Up)
-local function drawVerticalColumn(x, y, colW, colH, frac, notches, litCount, r, g, b, alpha, scrollSpeed, surgeFrac, glowR, glowG, glowB, glowAlpha, m)
-  frac = clamp01(frac)
-  local troughW = colW - 6
-  local troughH = colH - 10
-  local bottomY = y - troughH * 0.5
+-- Organic Right Fire Spellcraft Crescent (Design A: "organic", x = +165 px, 100% open center!)
+local function drawOrganicFireCrescent(cx, cy, stacks, ready, pressT, pressDur, m)
+  local cw, ch = 118, 236
+  local flick = stacks == 2 and (0.84 + 0.16 * sin(state.clock * 11.0)) or 1.0
+  local readyPulse = ready and (0.88 + 0.12 * sin(state.clock * 6.4)) or 1.0
+  local pressU = (pressT > 0 and pressDur > 0) and (1 - clamp01(pressT / pressDur)) or nil
+  local pressGlow = pressU and sin(pressU * pi) or 0
+  local breath = 1 + 0.020 * sin(state.clock * 4.2 + 1.1) + 0.036 * pressGlow
 
-  -- Optional outer overcharge / mana-heat column aura
-  if glowAlpha and glowAlpha > 0.01 then
-    drawSprite("FavorGlow", 18, x, y, colW * 2.8 * m, colH * 1.18, glowAlpha, 0, glowR or r, glowG or g, glowB or b, "ADD")
-  end
+  local hr = 1.0
+  local hg = ready and 0.88 or (stacks == 2 and 0.74 or 0.62)
+  local hb = ready and 0.34 or 0.18
+  local baseA = min(0.98, (0.36 + 0.18 * stacks + 0.28 * pressGlow) * flick * readyPulse)
 
-  -- Sculpted dark antique-bronze outer bevel + gold highlight trim + dark obsidian trough
-  drawSprite("SOLID", 22, x, y, colW + 4, colH + 4, 0.94 * alpha, 0, 0.14, 0.10, 0.06, "BLEND")
-  drawSprite("SOLID", 23, x, y, colW + 2, colH + 2, 0.96 * alpha, 0, 0.54, 0.40, 0.20, "BLEND")
-  drawSprite("SOLID", 24, x, y, colW - 2, colH - 4, 0.96 * alpha, 0, 0.24, 0.17, 0.09, "BLEND")
-  drawSprite("SOLID", 25, x, y, troughW, troughH, 0.92 * alpha, 0, 0.04, 0.02, 0.07, "BLEND")
+  -- Hand-painted curving Fire crescent (base + living additive flame bloom)
+  drawSprite("JuiceFireCrescent", 24, cx, cy, cw * breath, ch * breath, baseA, 0, hr, hg, hb, "BLEND")
+  local addA = (0.26 + 0.16 * stacks + 0.48 * pressGlow + (ready and 0.18 or 0)) * flick * readyPulse * m
+  drawSprite("JuiceFireCrescent", 26, cx, cy, cw * (breath + 0.02), ch * (breath + 0.02), min(0.94, addA), 0, 1.0, min(1, hg + 0.14), min(1, hb + 0.16), "ADD")
 
-  -- Pointed bronze-and-crystal top & bottom column caps
-  for _, sgn in ipairs({ -1, 1 }) do
-    local capY = y + sgn * (colH * 0.5 + 4)
-    drawSprite("SOLID", 31, x, capY, colW * 0.82, 5, 0.96 * alpha, 0, 0.58, 0.44, 0.22, "BLEND")
-    drawSprite("FavorDisc", 32, x, capY + sgn * 4, 11, 11, 0.94 * alpha, 0, 0.46, 0.36, 0.22, "BLEND")
-    drawSprite("FavorDisc", 33, x, capY + sgn * 4, 6.5, 6.5, 0.94 * alpha, 0,
-      frac >= 0.99 and r or 0.44, frac >= 0.99 and g or 0.40, frac >= 0.99 and b or 0.56, "BLEND")
-  end
-
-  -- Mid-cast translucent rising surge (climbing smoothly toward next notch while casting Arcane Blast!)
-  if surgeFrac and surgeFrac > frac + 0.01 then
-    local sf = clamp01(surgeFrac)
-    local surgeBaseY = bottomY + troughH * frac
-    local surgeH = troughH * (sf - frac)
-    drawVerticalPlasmaSlice(x, surgeBaseY, troughW, surgeH, 0.52 * alpha, min(1, r + 0.14), min(1, g + 0.22), 1.0, "BLEND", (scrollSpeed or 0.34) * 1.4, 0.27)
-    local surgeTipY = bottomY + troughH * sf
-    drawSprite("FavorGlow", 33, x, surgeTipY, troughW * 1.9 * m, 18 * m, 0.62 * alpha, 0, 0.88, 0.64, 1.0, "ADD")
-  end
-
-  -- Main flowing bottom-to-top UV-scrolled plasma fill
-  if frac > 0.005 then
-    local fillH = max(4, troughH * frac)
-    drawVerticalPlasmaSlice(x, bottomY, troughW, fillH, 0.98 * alpha, r, g, b, "BLEND", scrollSpeed, 0)
-    drawVerticalPlasmaSlice(x, bottomY, troughW * 0.78, fillH, 0.54 * alpha * m,
-      min(1, r + 0.24), min(1, g + 0.24), min(1, b + 0.24), "ADD", scrollSpeed, 0.11)
-
-    -- Crisp bright leading-edge spark tracking exact fill top
-    local tipY = bottomY + fillH
-    drawSprite("FavorGlow", 34, x, tipY, colW * 1.7 * m, 22 * m, 0.82 * alpha, 0,
-      min(1, r + 0.20), min(1, g + 0.24), min(1, b + 0.24), "ADD")
-    drawSprite("FavorTwinkle", 35, x, tipY, 18 * m, 18 * m, 0.94 * alpha, state.clock * 4.2,
-      1.0, 0.96, 0.88, "ADD")
-  end
-
-  -- Distinct luminous notch dividers & outer side jewel pips (1..notches)
-  local sideDir = x < 0 and -1 or 1
-  for n = 1, notches do
-    local tierY = bottomY + troughH * ((n - 0.5) / notches)
-    local lit = n <= litCount
-    if n < notches then
-      local divY = bottomY + troughH * (n / notches)
-      drawSprite("SOLID", 30, x, divY, troughW + 4, 2.5, 0.92 * alpha, 0, 0.16, 0.11, 0.07, "BLEND")
-      drawSprite("SOLID", 31, x, divY + 1, troughW + 2, 1.0, 0.72 * alpha, 0,
-        lit and min(1, r + 0.2) or 0.48, lit and min(1, g + 0.2) or 0.36, lit and min(1, b + 0.2) or 0.20, "BLEND")
+  -- 3 rising organic ember focal sockets along the fire curve
+  for n = 1, 3 do
+    local nx, ny = socketPos(cx, cy, cw, ch, FIRE_SOCKETS[n])
+    local lit = n <= stacks
+    local isTopLit = lit and n == stacks
+    if isTopLit and pressGlow > 0.01 then
+      nx = nx + pressGlow * 3.4 * m
+      ny = ny + pressGlow * 1.6 * m
     end
-    local pipX = x + sideDir * (colW * 0.5 + 8)
     if lit then
-      drawSprite("FavorDisc", 31, pipX, tierY, 7.5, 7.5, 0.96 * alpha, 0, r, g, b, "BLEND")
-      drawSprite("FavorGlow", 32, pipX, tierY, 18 * m, 18 * m, 0.66 * alpha, 0, r, g, b, "ADD")
+      local orbSz = (ready and 12.5 or (9.0 + n * 0.9)) * (1 + (isTopLit and pressGlow * 0.30 or 0))
+      drawSprite("FavorGlow", 29, nx, ny, orbSz * 3.2 * m, orbSz * 3.2 * m, (0.68 + 0.24 * pressGlow) * readyPulse, 0, 1.0, ready and 0.80 or 0.58, 0.14, "ADD")
+      drawSprite("FavorDisc", 31, nx, ny, orbSz, orbSz, 0.96 * readyPulse, 0, 1.0, ready and 0.90 or 0.72, 0.26, "BLEND")
+      drawSprite("FavorTwinkle", 33, nx, ny, orbSz * 1.7 * m, orbSz * 1.7 * m, (0.80 + 0.20 * pressGlow) * readyPulse,
+        -state.clock * (2.2 + n * 0.6), 1.0, 0.95, 0.68, "ADD")
     else
-      drawSprite("FavorDisc", 29, pipX, tierY, 5.5, 5.5, 0.42 * alpha, 0, 0.30, 0.24, 0.36, "BLEND")
+      drawSprite("FavorDisc", 27, nx, ny, 5.5, 5.5, 0.22, 0, 0.46, 0.22, 0.10, "BLEND")
+    end
+  end
+
+  -- Responsive molten ember whip streaking upward along the right crescent on Fire Blast / Scorch / Fireball / Pyro / Flamestrike!
+  if pressU then
+    local segPos = 1 + 2.4 * outCubic(pressU)
+    local i0 = max(1, min(3, floor(segPos)))
+    local i1 = min(4, i0 + 1)
+    local f = segPos - i0
+    local n0 = FIRE_SOCKETS[i0]
+    local n1 = i1 <= 3 and FIRE_SOCKETS[i1] or FIRE_CROWN
+    local x0, y0 = socketPos(cx, cy, cw, ch, n0)
+    local x1, y1 = socketPos(cx, cy, cw, ch, n1)
+    local px, py = lerp(x0, x1, f), lerp(y0, y1, f)
+    local pa = (1 - pressU) * 0.94
+    drawSprite("JuiceSpellWave", 34, px, py, (38 + 28 * pressU) * m, (38 + 28 * pressU) * m, pa * 0.78, -state.clock * 5.0, 1.0, 0.68, 0.18, "ADD")
+    drawSprite("FavorGlow", 35, px, py, 36 * m, 36 * m, pa, 0, 1.0, 0.72, 0.18, "ADD")
+    drawSprite("FavorTwinkle", 36, px, py, 22 * m, 22 * m, pa, state.clock * 6.0, 1.0, 0.96, 0.72, "ADD")
+  end
+
+  -- At 3/3 (Fast Pyroblast Ready!): living swirling solar-flare crown atop the fire crescent!
+  if ready then
+    local crX, crY = socketPos(cx, cy, cw, ch, FIRE_CROWN)
+    drawSprite("FavorGlow", 34, crX, crY, 64 * readyPulse * m, 64 * readyPulse * m, 0.70 * readyPulse, 0, 1.0, 0.76, 0.18, "ADD")
+    drawSprite("JuiceEmberBurst", 36, crX, crY, 76 * readyPulse * m, 76 * readyPulse * m, 0.92 * readyPulse, state.clock * 1.4, 1.0, 0.80, 0.22, "ADD")
+    drawSprite("JuiceSpellWave", 37, crX, crY, 58 * readyPulse * m, 58 * readyPulse * m, 0.64 * readyPulse, -state.clock * 2.2, 1.0, 0.88, 0.34, "ADD")
+    drawSprite("FavorTwinkle", 38, crX, crY + 2, 26 * m, 26 * m, 0.96, state.clock * 3.4, 1.0, 0.98, 0.78, "ADD")
+  end
+end
+
+-- Low-Profile Organic Lower Ley-Line (pure luminous UV-scrolled plasma ribbon + organic spark head — ZERO boxy metal frame!)
+local function drawOrganicLeyLine(x, y, ribbonW, ribbonH, frac, r, g, b, alpha, scrollSpeed, queueFrac, queueReady, m, isEmerald)
+  frac = clamp01(frac)
+  local leftX = x - ribbonW * 0.5
+
+  -- Faint feathered translucent rune mist & whisper guide glow beneath ribbon (zero dark opaque rectangle!)
+  drawSprite("FavorGlow", 22, x, y, ribbonW * 1.26, ribbonH * 4.4, 0.30 * alpha, 0, r * 0.55, g * 0.55, b * 0.65, "ADD")
+  drawSprite("FavorGlow", 24, x, y, ribbonW * 1.04, max(4, ribbonH * 0.65), 0.24 * alpha, 0, r * 0.72, g * 0.72, b * 0.78, "ADD")
+
+  if frac > 0.005 then
+    local fillW = max(4, ribbonW * frac)
+    local fillX = leftX + fillW * 0.5
+    local u0 = 0.5 - ((state.clock * (scrollSpeed or 0.32)) % 0.5)
+    local uSpan = max(0.06, min(0.50, 0.50 * frac))
+    local u1 = min(1.0, u0 + uSpan)
+
+    -- Soft glowing plasma ribbon + bright hot core
+    drawSprite("JuicePlasmaFlow", 27, fillX, y, fillW, ribbonH, 0.92 * alpha, 0, r, g, b, "BLEND", u0, u1, 0.08, 0.92)
+    drawSprite("JuicePlasmaFlow", 29, fillX, y, fillW, ribbonH * 0.72, 0.74 * alpha * m, 0,
+      min(1, r + 0.25), min(1, g + 0.25), min(1, b + 0.25), "ADD", u0, u1, 0.18, 0.82)
+
+    -- Soft origin ember & bright organic spell-spark head tracking exact fill tip
+    drawSprite("FavorGlow", 30, leftX + 2, y, 16 * m, ribbonH * 2.0 * m, 0.55 * alpha, 0, r, g, b, "ADD")
+    local tipX = leftX + fillW
+    drawSprite("FavorGlow", 34, tipX, y, 30 * m, ribbonH * 3.0 * m, 0.84 * alpha, 0,
+      min(1, r + 0.20), min(1, g + 0.22), min(1, b + 0.22), "ADD")
+    drawSprite("JuiceSpellWave", 35, tipX, y, 22 * m, 22 * m, 0.58 * alpha, state.clock * 3.8,
+      min(1, r + 0.22), min(1, g + 0.24), min(1, b + 0.24), "ADD")
+    drawSprite("FavorTwinkle", 36, tipX, y, 18 * m, 18 * m, 0.96 * alpha, -state.clock * 4.2,
+      1.0, 0.97, 0.92, "ADD")
+  end
+
+  -- Rising verdant organic tendrils when channeling Troll Rapid Regeneration (6s)
+  if isEmerald then
+    for s = 1, 5 do
+      local ph = (state.clock * 1.4 + s * 0.23) % 1
+      local sx = x + (s - 3) * 38 + sin(state.clock * 4.5 + s * 1.7) * 8
+      local sy = y + 4 + ph * 34
+      drawSprite("FavorGlow", 32, sx, sy, 14 * (1 - ph * 0.4) * m, 22 * (1 - ph * 0.3) * m, (1 - ph) * 0.56, 0, 0.14, 0.98, 0.48, "ADD")
+      drawSprite("FavorTwinkle", 33, sx, sy + 3, 10 * (1 - ph * 0.5) * m, 10 * (1 - ph * 0.5) * m, (1 - ph) * 0.82, ph * 4, 0.56, 1.0, 0.76, "ADD")
+    end
+  end
+
+  -- 400ms SpellQueueWindow glowing diamond spark on Arcane Missiles / Evocation channel
+  if queueFrac and queueFrac > 0.05 and queueFrac < 0.98 then
+    local qx = leftX + ribbonW * queueFrac
+    drawSprite("FavorGlint", 32, qx, y, 16 * m, 5 * m, queueReady and 0.98 or 0.56, 1.57,
+      queueReady and 0.72 or 0.54, 1.0, 1.0, "ADD")
+    if queueReady then
+      drawSprite("FavorGlow", 33, qx, y, 22 * m, 22 * m, 0.88, 0, 0.56, 0.96, 1.0, "ADD")
     end
   end
 end
@@ -883,14 +1109,15 @@ local function wakeHud()
   if not hud:IsShown() then hud:Show() end
 end
 
-local function triggerEdgeFlash(r, g, b, dur, alpha)
+local function triggerEdgeFlash(r, g, b, dur, alpha, kind)
   if not charConfig().enabled then return end
   state.edgeFlashR = r or 1
   state.edgeFlashG = g or 0.7
   state.edgeFlashB = b or 0.2
   state.edgeFlashDur = dur or 0.45
   state.edgeFlashT = state.edgeFlashDur
-  state.edgeFlashA = alpha or 0.56
+  state.edgeFlashA = alpha or 0.68
+  state.edgeFlashKind = kind or ((b or 0) > (r or 0) * 0.72 and "arcane" or "fire")
   wakeHud()
 end
 
@@ -967,11 +1194,12 @@ local function onPomGain(fromAudition)
   local was = state.pom
   state.pom = true
   state.pomAge = 0
+  state.pomSnapT = 0.42
   if fromAudition then state.auditionPomEnd = nowTime() + 4.5 end
   if not was or fromAudition then
     playCue("pom")
-    addBurst("periphArcane", { dur = 0.45, x = -212, y = 48, size = 116, r = 1.0, g = 0.80, b = 0.48, alpha = 0.62, spin = -1.6, sparks = 5 })
-    addBurst("periphArcane", { dur = 0.45, x = 212, y = 48, size = 116, r = 1.0, g = 0.80, b = 0.48, alpha = 0.62, spin = 1.6, sparks = 5 })
+    addBurst("spellWave", { dur = 0.42, x = -216, y = 48, size = 108, r = 1.0, g = 0.82, b = 0.52, alpha = 0.52, spin = -2.4, sparks = 5 })
+    addBurst("spellWave", { dur = 0.42, x = 216, y = 48, size = 108, r = 1.0, g = 0.82, b = 0.52, alpha = 0.52, spin = 2.4, sparks = 5 })
     impulseRecoil(0, 0, 1.3)
   end
   wakeHud()
@@ -981,7 +1209,8 @@ local function onPomSpend()
   if not state.pom then return end
   state.pom = false
   state.auditionPomEnd = 0
-  addBurst("periphArcane", { dur = 0.46, x = 0, y = -138, size = 156, r = 1.0, g = 0.84, b = 0.58, alpha = 0.78, spin = 2.2, sparks = 10 })
+  state.pomSnapT = 0.36
+  addBurst("spellWave", { dur = 0.48, x = 0, y = -138, size = 166, r = 1.0, g = 0.84, b = 0.58, alpha = 0.82, spin = 2.8, sparks = 10 })
   impulseRecoil(0, -68, 2.0)
   wakeHud()
 end
@@ -1071,13 +1300,20 @@ local function onArcaneBlastUpdate(stacks, expirationTime, fromAura, fromAuditio
     if fromAudition then state.auditionAbEnd = t + 8.0 end
     if stacks > prev or fromAudition then
       state.abPulseT = 0.36
-      local isVert = charConfig().style == "vertical"
-      local pipX = isVert and -165 or (-96 + (stacks - 1) * 22)
-      local pipY = isVert and (-70 + (stacks / 4) * 140) or -184
-      addBurst("abPip", {
-        dur = 0.28, x = pipX, y = pipY, size = stacks == 4 and 76 or 52,
-        r = stacks == 4 and 1.0 or 0.84, g = stacks == 4 and 0.46 or 0.32, b = 1.0,
-        alpha = 0.86, sparks = stacks == 4 and 6 or 3,
+      state.abPressDur = 0.36
+      state.abPressT = 0.36
+      local isOrg = charConfig().style == "organic"
+      local pipX, pipY
+      if isOrg then
+        local node = ARCANE_SOCKETS[stacks] or ARCANE_SOCKETS[1]
+        pipX, pipY = socketPos(-165, 4, 118, 236, node)
+      else
+        pipX, pipY = -96 + (stacks - 1) * 22, -184
+      end
+      addBurst("spellWave", {
+        dur = 0.32, x = pipX, y = pipY, size = stacks == 4 and 84 or 56,
+        r = stacks == 4 and 1.0 or 0.86, g = stacks == 4 and 0.50 or 0.42, b = 1.0,
+        alpha = 0.82, spin = 3.2, sparks = stacks == 4 and 6 or 3,
       })
     end
     updateManaHeatFlag()
@@ -1106,21 +1342,29 @@ local function onHeatingUpUpdate(stacks, expirationTime, fromAudition)
     if fromAudition then state.auditionHuEnd = t + 7.5 end
     if stacks > prev or (fromAudition and stacks == 3) then
       state.huPulseT = 0.38
-      local isVert = charConfig().style == "vertical"
-      local px = isVert and 165 or (42 + (stacks - 1) * 26)
-      local py = isVert and (-60 + (stacks / 3) * 124) or -184
+      state.firePressDur = 0.38
+      state.firePressT = 0.38
+      local isOrg = charConfig().style == "organic"
+      local px, py
+      if isOrg then
+        local node = FIRE_SOCKETS[stacks] or FIRE_SOCKETS[1]
+        px, py = socketPos(165, 4, 118, 236, node)
+      else
+        px, py = 42 + (stacks - 1) * 26, -184
+      end
       if stacks >= 3 then
-        playCue("fireRelease")
+        playCue("fastPyro")
+        local crX, crY = socketPos(165, 4, 118, 236, FIRE_CROWN)
         addBurst("emberCrit", {
-          dur = 0.54, x = px, y = isVert and 78 or py, size = 148,
-          r = 1.0, g = 0.78, b = 0.16, alpha = 0.94, spin = 1.4, sparks = 10,
+          dur = 0.54, x = isOrg and crX or px, y = isOrg and crY or py, size = 148,
+          r = 1.0, g = 0.78, b = 0.16, alpha = 0.94, spin = 1.6, sparks = 10,
         })
-        triggerEdgeFlash(1.0, 0.64, 0.08, 0.42, 0.58)
+        triggerEdgeFlash(1.0, 0.70, 0.18, 0.44, 0.74, "fire")
         impulseRecoil(0, -48, 1.4)
       else
-        addBurst("huPip", {
-          dur = 0.28, x = px, y = py, size = 54,
-          r = 1.0, g = 0.58, b = 0.14, alpha = 0.84, sparks = 4,
+        addBurst("spellWave", {
+          dur = 0.30, x = px, y = py, size = 56,
+          r = 1.0, g = 0.62, b = 0.16, alpha = 0.84, spin = -3.0, sparks = 4,
         })
       end
     end
@@ -1139,6 +1383,7 @@ local function onMissileBarrageGain(expirationTime, fromAudition)
   local t = nowTime()
   local was = state.missileBarrage
   state.missileBarrage = true
+  state.mbSparkT = 0.42
   if not was or fromAudition then state.mbAge = 0 end
   local expT = safeNum(expirationTime, 0)
   if expT <= t then expT = t + (fromAudition and 5.0 or 15.0) end
@@ -1146,15 +1391,15 @@ local function onMissileBarrageGain(expirationTime, fromAudition)
   state.mbRemaining = max(0, expT - t)
   if fromAudition then state.auditionMbEnd = expT end
   if not was or fromAudition then
-    playCue("clearcast")
-    addBurst("periphArcane", {
-      dur = 0.44, x = -210, y = -8, size = 112, r = 0.28, g = 0.86, b = 1.0, alpha = 0.62, spin = -1.6, sparks = 5,
+    playCue("missileBarrage")
+    addBurst("spellWave", {
+      dur = 0.44, x = -210, y = -8, size = 112, r = 0.28, g = 0.90, b = 1.0, alpha = 0.66, spin = -2.6, sparks = 6,
     })
-    addBurst("periphArcane", {
-      dur = 0.44, x = 210, y = -8, size = 112, r = 0.28, g = 0.86, b = 1.0, alpha = 0.62, spin = 1.6, sparks = 5,
+    addBurst("spellWave", {
+      dur = 0.44, x = 210, y = -8, size = 112, r = 0.28, g = 0.90, b = 1.0, alpha = 0.66, spin = 2.6, sparks = 6,
     })
     if not state.fastPyroReady then
-      triggerEdgeFlash(0.16, 0.84, 1.0, 0.36, 0.48)
+      triggerEdgeFlash(0.24, 0.88, 1.0, 0.38, 0.66, "arcane")
     end
     impulseRecoil(0, 0, 1.2)
   end
@@ -1196,8 +1441,10 @@ end
 local function onFlamestrikeRelease()
   if not charConfig().enabled then return end
   state.flamestrikeBurstCount = state.flamestrikeBurstCount + 1
+  state.firePressDur = 0.42
+  state.firePressT = 0.42
   playCue("fireRelease")
-  -- Flanking upward fiery pillar blooms on the lower/side periphery (100% open center!)
+  -- Flanking upward fiery pillar blooms + organic spell wave plume on the side periphery (100% open center!)
   addBurst("flamestrikePillar", {
     dur = 0.62, x = -158, y = -58, size = 152,
     r = 1.0, g = 0.48, b = 0.10, alpha = 0.92, spin = 1.4, sparks = 8,
@@ -1206,7 +1453,11 @@ local function onFlamestrikeRelease()
     dur = 0.62, x = 158, y = -58, size = 152,
     r = 1.0, g = 0.48, b = 0.10, alpha = 0.92, spin = -1.4, sparks = 8,
   })
-  triggerEdgeFlash(1.0, 0.38, 0.08, 0.50, 0.62)
+  addBurst("spellWave", {
+    dur = 0.46, x = 0, y = -135, size = 156,
+    r = 1.0, g = 0.56, b = 0.14, alpha = 0.78, spin = 2.4, sparks = 8,
+  })
+  triggerEdgeFlash(1.0, 0.48, 0.14, 0.50, 0.78, "fire")
   impulseRecoil(0, -56, 1.4)
   wakeHud()
 end
@@ -1225,17 +1476,17 @@ local function onArcaneExplosionRelease()
   state.aeLastRot = rot
 
   local wFrac = (state.aeWave - 1) / 3
-  local cr = lerp(0.74, 0.42, wFrac)
-  local cg = lerp(0.38, 0.78, wFrac)
+  local cr = lerp(0.76, 0.42, wFrac)
+  local cg = lerp(0.42, 0.80, wFrac)
   local cb = 1.0
-  -- Crisp expanding arcane shockwave ring strictly capped <= 0.30 alpha over center so targets stay 100% visible!
+  -- Whisper-translucent rotating organic rune-wave ripple strictly capped <= 0.28 center alpha!
   addBurst("arcaneExplosion", {
     dur = 0.36, x = 0, y = 0, size = 250 + state.aeWave * 10,
     r = cr, g = cg, b = cb,
-    alpha = 0.22 + wFrac * 0.07,
-    rot = rot, spin = 0.5, sparks = 4 + state.aeWave, wave = state.aeWave,
+    alpha = 0.20 + wFrac * 0.06,
+    rot = rot, spin = 0.6, sparks = 4 + state.aeWave, wave = state.aeWave,
   })
-  triggerEdgeFlash(lerp(0.62, 0.34, wFrac), lerp(0.28, 0.70, wFrac), 1.0, 0.30, 0.42 + wFrac * 0.12)
+  triggerEdgeFlash(lerp(0.70, 0.36, wFrac), lerp(0.36, 0.76, wFrac), 1.0, 0.32, 0.56 + wFrac * 0.14, "arcane")
   impulseRecoil(0, 0, 0.55)
   wakeHud()
 end
@@ -1243,9 +1494,9 @@ end
 local function onPivotShimmer()
   if not charConfig().enabled then return end
   state.pivotCount = state.pivotCount + 1
-  addBurst("pivotShimmer", {
-    dur = 0.28, x = 0, y = -138, size = 104,
-    r = 0.46, g = 0.88, b = 1.0, alpha = 0.70, sparks = 5,
+  addBurst("spellWave", {
+    dur = 0.28, x = 0, y = -135, size = 104,
+    r = 0.46, g = 0.90, b = 1.0, alpha = 0.68, spin = -2.8, sparks = 5,
   })
   wakeHud()
 end
@@ -1307,12 +1558,14 @@ local function onCastRelease(spellName, isInstant)
   if spellName == "Arcane Wrath" then
     local big = state.pom or state.arcanePower or state.overdrive
     onArcaneBlastUpdate(0, 0, false, false)
+    state.abPressDur = 0.40
+    state.abPressT = 0.40
     playCue("crit")
-    addBurst("periphArcane", {
-      dur = big and 0.60 or 0.50, x = 0, y = -138,
-      size = big and 195 or 165,
-      r = 0.94, g = 0.66, b = 1.0,
-      alpha = 0.92, spin = 2.2, sparks = big and 14 or 10,
+    addBurst("spellWave", {
+      dur = big and 0.60 or 0.50, x = 0, y = -135,
+      size = big and 205 or 172,
+      r = 0.94, g = 0.68, b = 1.0,
+      alpha = 0.94, spin = 2.8, sparks = big and 14 or 10,
     })
     addBurst("emberCrit", {
       dur = 0.46, x = -155, y = 40, size = big and 130 or 108,
@@ -1323,19 +1576,21 @@ local function onCastRelease(spellName, isInstant)
       r = 1.0, g = 0.80, b = 0.36, alpha = 0.86, spin = 1.6, sparks = 6,
     })
     impulseRecoil(0, big and -92 or -74, big and 2.4 or 1.8)
-    triggerEdgeFlash(0.94, 0.68, 1.0, 0.48, big and 0.68 or 0.52)
+    triggerEdgeFlash(0.94, 0.68, 1.0, 0.50, big and 0.82 or 0.66, "arcane")
     if state.pom then onPomSpend() end
     wakeHud()
     return
   end
 
   if spellName == "Arcane Blast" then
+    state.abPressDur = 0.36
+    state.abPressT = 0.36
     if not state.abAuraDriven then
       onArcaneBlastUpdate(min(4, state.abStacks + 1), nowTime() + 8.0, false, false)
     end
-    addBurst("arcaneAccent", {
-      dur = 0.30, x = -165, y = 18, size = 104,
-      r = 0.86, g = 0.42, b = 1.0, alpha = 0.76, spin = 1.8, sparks = state.overdrive and 8 or 5,
+    addBurst("spellWave", {
+      dur = 0.32, x = -165, y = 18, size = 104,
+      r = 0.88, g = 0.48, b = 1.0, alpha = 0.78, spin = 2.4, sparks = state.overdrive and 8 or 5,
     })
     impulseRecoil(0, -34, 0.9)
     if isInstant and state.pom then onPomSpend() end
@@ -1344,8 +1599,10 @@ local function onCastRelease(spellName, isInstant)
   end
 
   if spellName == "Arcane Barrage" then
+    state.abPressDur = 0.36
+    state.abPressT = 0.36
     onArcaneBlastUpdate(0, 0, false, false)
-    addBurst("periphArcane", { dur = 0.40, x = -165, y = 0, size = 132, r = 0.78, g = 0.48, b = 1.0, alpha = 0.82, sparks = 8 })
+    addBurst("spellWave", { dur = 0.40, x = -165, y = 0, size = 132, r = 0.78, g = 0.48, b = 1.0, alpha = 0.82, spin = 2.6, sparks = 8 })
     impulseRecoil(0, -44, 1.2)
     wakeHud()
     return
@@ -1360,20 +1617,27 @@ local function onCastRelease(spellName, isInstant)
   local isFireBlast = spellName == "Fire Blast"
   local isFire = isPyro or isFireBlast or spellName == "Scorch" or spellName == "Fireball"
   if isFire then
+    state.firePressDur = (isPyro or isFireBlast) and 0.40 or 0.34
+    state.firePressT = state.firePressDur
     playCue("fireRelease")
     local fastPyro = isPyro and state.fastPyroReady
     if isPyro and state.heatingUp > 0 then
       onHeatingUpUpdate(0, 0, false)
     end
     addBurst("fireRelease", {
-      dur = (isPyro or fastPyro) and 0.50 or 0.34,
+      dur = (isPyro or fastPyro) and 0.50 or 0.36,
       x = 165, y = 42,
-      size = fastPyro and 156 or (isPyro and 136 or (isFireBlast and 96 or 110)),
+      size = fastPyro and 156 or (isPyro and 136 or (isFireBlast and 104 or 110)),
       r = 1.0, g = isPyro and 0.80 or 0.66, b = 0.22,
-      alpha = isPyro and 0.92 or 0.80,
+      alpha = isPyro and 0.92 or 0.82,
       sparks = fastPyro and 12 or (isPyro and 8 or 5),
     })
-    if fastPyro then triggerEdgeFlash(1.0, 0.70, 0.14, 0.42, 0.58) end
+    addBurst("spellWave", {
+      dur = 0.32, x = 165, y = 26,
+      size = isPyro and 132 or 96,
+      r = 1.0, g = 0.68, b = 0.18, alpha = 0.78, spin = -2.8, sparks = 4,
+    })
+    if fastPyro then triggerEdgeFlash(1.0, 0.72, 0.18, 0.44, 0.76, "fire") end
     impulseRecoil(0, isPyro and -68 or -36, isPyro and 1.7 or 0.9)
   end
   if state.arcanePower or state.berserking then
@@ -1690,6 +1954,7 @@ local function hasActiveWork()
   if state.castActive or state.channelActive or state.pendingInterrupt then return true end
   if state.lowMana or state.lowHealth or state.rapidRegenNudge then return true end
   if state.edgeFlashT > 0 or state.rapidRegenDoneT > 0 or state.rapidRegenBrokenT > 0 then return true end
+  if state.abPressT > 0 or state.firePressT > 0 or state.mbSparkT > 0 or state.pomSnapT > 0 then return true end
   if state.interruptLabelT > 0 or state.aeWave > 0 then return true end
   if #state.bursts > 0 then return true end
   if abs(state.recoilX) > 0.04 or abs(state.recoilY) > 0.04 or abs(state.recoilVelX) > 0.4 or abs(state.recoilVelY) > 0.4 then return true end
@@ -1787,6 +2052,10 @@ local function stepAndDraw(dt)
   if state.rapidRegenBrokenT > 0 then state.rapidRegenBrokenT = max(0, state.rapidRegenBrokenT - dt) end
   if state.abPulseT > 0 then state.abPulseT = max(0, state.abPulseT - dt) end
   if state.huPulseT > 0 then state.huPulseT = max(0, state.huPulseT - dt) end
+  if state.abPressT > 0 then state.abPressT = max(0, state.abPressT - dt) end
+  if state.firePressT > 0 then state.firePressT = max(0, state.firePressT - dt) end
+  if state.mbSparkT > 0 then state.mbSparkT = max(0, state.mbSparkT - dt) end
+  if state.pomSnapT > 0 then state.pomSnapT = max(0, state.pomSnapT - dt) end
   if state.edgeFlashT > 0 then state.edgeFlashT = max(0, state.edgeFlashT - dt) end
 
   if state.arcanePower then
@@ -1825,12 +2094,14 @@ local function stepAndDraw(dt)
     if state.channelKind == "missiles" and t >= state.channelNextTick then
       state.channelTicks = state.channelTicks + 1
       state.channelNextTick = t + (state.channelFast and 0.30 or 0.55)
-      local sgn = (state.channelTicks % 2 == 0) and 1 or -1
+      state.mbSparkT = 0.28
+      local nodeIdx = ((state.channelTicks - 1) % 4) + 1
+      local sx, sy = socketPos(-165, 4, 118, 236, ARCANE_SOCKETS[nodeIdx])
       addBurst("arcaneTick", {
-        dur = 0.24, x = sgn * (155 + (state.channelTicks % 3) * 14), y = -110 + (state.channelTicks % 4) * 18,
-        size = state.channelFast and 62 or 48,
-        r = state.channelFast and 0.44 or 0.80, g = state.channelFast and 0.86 or 0.48, b = 1.0,
-        alpha = 0.78, sparks = 3,
+        dur = 0.26, x = sx - 8, y = sy,
+        size = state.channelFast and 64 or 50,
+        r = state.channelFast and 0.36 or 0.80, g = state.channelFast and 0.90 or 0.48, b = 1.0,
+        alpha = 0.82, sparks = 4,
       })
     end
     if state.channelEnd > 0 and t >= state.channelEnd then
@@ -1868,51 +2139,50 @@ local function stepAndDraw(dt)
   -- -------------------------------------------------------- draw active 32:9 open-center pure-visual HUD --
   beginDraw()
   local rx, ry = state.recoilX, state.recoilY
-  local style = cfg.style or "vertical"
+  local style = cfg.style or "organic"
 
-  -- 1. Flush 4-edge HyperHDR perimeter glow (priority-ordered, identical across A/B/C!)
+  -- 1. Flush 4-edge animated Arcane/Fire magic flipbook framing + 12px HyperHDR boost rim (identical across A/B/C!)
   if cfg.vignettes then
     if state.channelActive and state.channelKind == "rapidRegen" then
       local pulse = 0.5 + 0.5 * sin(state.clock * 2.4)
-      drawPerimeter("rapidRegen", 0.08, 0.90, 0.38, (0.34 + 0.12 * pulse) * m)
+      drawPerimeter("rapidRegen", "arcane", 0.14, 1.0, 0.46, (0.66 + 0.18 * pulse) * m)
     elseif state.lowHealth then
       local pulse = 0.5 + 0.5 * sin(state.clock * 5.0)
-      drawPerimeter("lowHealth", 0.96, 0.10, 0.14, (0.34 + 0.16 * pulse) * m)
+      drawPerimeter("lowHealth", "fire", 1.0, 0.16, 0.14, (0.64 + 0.22 * pulse) * m)
     elseif state.fastPyroReady then
-      local pulse = 0.5 + 0.5 * sin(state.clock * 5.6)
-      local pa = (0.36 + 0.14 * pulse) * m
+      local pulse = 0.5 + 0.5 * sin(state.clock * 5.2)
+      local pa = (0.72 + 0.18 * pulse) * m
       if state.overdrive then
         local ovP = 0.5 + 0.5 * sin(state.clock * 4.4)
-        drawPerimeter("heatingUp", 1.0, 0.62, 0.08, pa, 0.92, 0.16, 0.72, (0.34 + 0.14 * ovP) * m)
+        drawPerimeter("heatingUp", "fire", 1.0, 0.82, 0.42, pa, "arcane", 0.96, 0.36, 1.0, (0.70 + 0.18 * ovP) * m)
       elseif state.arcanePower then
-        drawPerimeter("heatingUp", 1.0, 0.62, 0.08, pa, 0.62, 0.18, 1.0, (0.30 + 0.10 * pulse) * m)
+        drawPerimeter("heatingUp", "fire", 1.0, 0.82, 0.42, pa, "arcane", 0.82, 0.42, 1.0, (0.66 + 0.16 * pulse) * m)
       else
-        drawPerimeter("heatingUp", 1.0, 0.62, 0.08, pa)
+        drawPerimeter("heatingUp", "fire", 1.0, 0.84, 0.46, pa)
       end
     elseif state.missileBarrage then
       local pulse = 0.5 + 0.5 * sin(state.clock * 4.8)
-      drawPerimeter("missileBarrage", 0.18, 0.82, 1.0, (0.32 + 0.12 * pulse) * m)
+      drawPerimeter("missileBarrage", "arcane", 0.24, 0.92, 1.0, (0.68 + 0.18 * pulse) * m)
     elseif state.overdrive then
-      local hz = state.apIntensify and 7.0 or 4.0
+      local hz = state.apIntensify and 6.8 or 3.8
       local pulse = 0.5 + 0.5 * sin(state.clock * hz)
-      local mix = 0.5 + 0.5 * sin(state.clock * 2.8)
-      drawPerimeter("overdrive", lerp(0.76, 0.98, mix), lerp(0.18, 0.14, mix), lerp(1.0, 0.52, mix), (0.34 + 0.16 * pulse) * m)
+      drawPerimeter("overdrive", "arcane", 0.96, 0.36, 1.0, (0.70 + 0.20 * pulse) * m, "fire", 1.0, 0.52, 0.22, (0.66 + 0.18 * pulse) * m)
     elseif state.arcanePower then
-      local hz = state.apIntensify and 6.2 or 2.8
+      local hz = state.apIntensify and 6.0 or 2.8
       local pulse = 0.5 + 0.5 * sin(state.clock * hz)
-      drawPerimeter("arcanePower", 0.64, 0.18, 1.0, (state.apIntensify and (0.38 + 0.16 * pulse) or (0.28 + 0.10 * pulse)) * m)
+      drawPerimeter("arcanePower", "arcane", 0.84, 0.42, 1.0, (state.apIntensify and (0.76 + 0.18 * pulse) or (0.62 + 0.16 * pulse)) * m)
     elseif state.berserking then
       local pulse = 0.5 + 0.5 * sin(state.clock * 4.2)
-      drawPerimeter("berserking", 1.0, 0.30, 0.14, (0.28 + 0.12 * pulse) * m)
+      drawPerimeter("berserking", "fire", 1.0, 0.46, 0.20, (0.64 + 0.18 * pulse) * m)
     elseif state.edgeFlashT > 0 then
       local u = clamp01(state.edgeFlashT / max(0.05, state.edgeFlashDur))
-      drawPerimeter("flash", state.edgeFlashR, state.edgeFlashG, state.edgeFlashB, state.edgeFlashA * u * m)
+      drawPerimeter("flash", state.edgeFlashKind or "fire", state.edgeFlashR, state.edgeFlashG, state.edgeFlashB, state.edgeFlashA * u * m)
     elseif state.lowMana then
       local pulse = 0.5 + 0.5 * sin(state.clock * 3.2)
-      drawPerimeter("lowMana", 0.08, 0.44, 1.0, (0.28 + 0.12 * pulse) * m)
+      drawPerimeter("lowMana", "arcane", 0.18, 0.56, 1.0, (0.60 + 0.16 * pulse) * m)
     elseif state.clearcasting then
       local pulse = 0.5 + 0.5 * sin(state.clock * 3.0)
-      drawPerimeter("clearcasting", 0.72, 0.40, 1.0, (0.20 + 0.08 * pulse) * m)
+      drawPerimeter("clearcasting", "arcane", 0.84, 0.56, 1.0, (0.48 + 0.14 * pulse) * m)
     else
       hidePerimeter()
     end
@@ -1945,114 +2215,122 @@ local function stepAndDraw(dt)
   end
 
   local castingAb = state.castActive and state.castSpell == "Arcane Blast"
+  local castingFire = state.castActive and (state.castKind == "fire" or state.castKind == "pyro" or state.castKind == "scorch" or state.castKind == "flamestrike")
   local urgentPulse = state.abUrgent and (0.78 + 0.22 * sin(state.clock * 9.0)) or 1.0
   local heatPulse = state.abManaHeat and (0.5 + 0.5 * sin(state.clock * 7.8)) or 0
 
-  -- -------------------------------------------------------- DESIGN A: VERTICAL COLUMNS (default) --
-  if style == "vertical" then
-    -- Left (-165 px): Sculpted vertical 4-notch Arcane Blast column (22x150) + mid-cast surge + 4/4 mana-heat
-    if state.abStacks > 0 or castingAb then
-      local colX = rx - 165
-      local abFrac = state.abStacks / 4
-      local surgeFrac = castingAb and clamp01((state.abStacks + state.castProgress) / 4) or nil
-      local ar = lerp(0.76, 1.0, abFrac)
-      local ag = state.abManaHeat and lerp(0.36, 0.70, heatPulse) or lerp(0.36, 0.56, abFrac)
-      local ab = state.abManaHeat and lerp(1.0, 0.30, heatPulse) or 1.0
-      local glowA = 0.22 + (state.abStacks >= 4 and (state.abManaHeat and (0.24 + 0.20 * heatPulse) or (0.18 + 0.10 * sin(state.clock * 4.2))) or 0) * urgentPulse
-      drawVerticalColumn(colX, ry, 22, 150, abFrac, 4, state.abStacks, ar, ag, ab, 0.96 * urgentPulse,
-        0.34, surgeFrac, state.abManaHeat and 1.0 or 0.88, state.abManaHeat and 0.44 or 0.32, state.abManaHeat and 0.34 or 1.0, glowA, m)
-      -- Bare borderless 0.0 countdown ONLY when <= 3.0s remaining!
-      if state.abStacks > 0 and state.abRemaining > 0 and state.abRemaining <= 3.0 then
-        drawCountdown(state.abRemaining, colX, ry - 94, 14, 0.96, 0.84, 1.0, 0.84 + 0.16 * urgentPulse)
-      end
-    end
-
-    -- Right (+165 px): Mirrored vertical 3-notch molten Heating Up column (22x130) -> 3/3 solar-gold Pyro flame crown!
-    if state.heatingUp > 0 then
-      local colX = rx + 165
-      local ready = state.fastPyroReady
-      local flick = state.heatingUp == 2 and (0.78 + 0.22 * sin(state.clock * 12.0)) or 1.0
-      local readyPulse = ready and (0.84 + 0.16 * sin(state.clock * 6.8)) or 1.0
-      local hr = 1.0
-      local hg = ready and 0.82 or (state.heatingUp == 2 and 0.62 or 0.48)
-      local hb = ready and 0.20 or 0.10
-      local glowA = ready and (0.42 + 0.16 * sin(state.clock * 6.8)) or nil
-      drawVerticalColumn(colX, ry, 22, 130, state.heatingUp / 3, 3, state.heatingUp, hr, hg, hb, 0.96 * flick * readyPulse,
-        0.40, nil, 1.0, 0.72, 0.14, glowA, m)
-      if ready then
-        -- Crisp solar-gold Fast Pyroblast flame crown right atop the right column cap!
-        local crownY = ry + 78
-        drawSprite("JuiceEmberBurst", 36, colX, crownY, 72 * readyPulse * m, 72 * readyPulse * m, 0.90 * readyPulse, state.clock * 1.4, 1.0, 0.78, 0.18, "ADD")
-        drawSprite("FavorGlow", 35, colX, crownY, 54 * m, 54 * m, 0.64 * readyPulse, 0, 1.0, 0.84, 0.26, "ADD")
-        drawSprite("FavorTwinkle", 37, colX, crownY + 2, 24 * m, 24 * m, 0.95, -state.clock * 3.2, 1.0, 0.96, 0.72, "ADD")
-        -- Bare borderless 0.0 countdown ONLY when <= 3.5s remaining!
-        if state.huRemaining > 0 and state.huRemaining <= 3.5 then
-          drawCountdown(state.huRemaining, colX, ry - 84, 14, 1.0, 0.92, 0.62, 0.94)
+  -- -------------------------------------------------------- DESIGN A: ORGANIC ARTS (default) --
+  if style == "organic" then
+    -- Left (-165 px): Organic curving Arcane spellcraft crescent + 4 crystalline rune sockets + cast filament + press surge!
+    if state.abStacks > 0 or castingAb or state.abPressT > 0 or state.mbSparkT > 0 then
+      local cx, cy = rx - 165, ry + 4
+      drawOrganicArcaneCrescent(cx, cy, state.abStacks, castingAb, state.castProgress, urgentPulse,
+        state.abManaHeat, heatPulse, state.abPressT, state.abPressDur, m)
+      -- Kinetic cyan-violet sparks firing rapidly along the left arc during Missile Barrage / Arcane Missiles!
+      if state.mbSparkT > 0 or (state.channelActive and state.channelKind == "missiles") then
+        for s = 1, 3 do
+          local ph = (state.clock * 3.8 + s * 0.33) % 1
+          local seg = 1 + ph * 3
+          local i0 = max(1, min(4, floor(seg)))
+          local i1 = max(1, min(4, i0 + 1))
+          local x0, y0 = socketPos(cx, cy, 118, 236, ARCANE_SOCKETS[i0])
+          local x1, y1 = socketPos(cx, cy, 118, 236, ARCANE_SOCKETS[i1])
+          local sx, sy = lerp(x0, x1, seg - i0) - 10, lerp(y0, y1, seg - i0)
+          drawSprite("FavorTwinkle", 35, sx, sy, 14 * m, 14 * m, sin(ph * pi) * 0.90, state.clock * 6 + s, 0.34, 0.92, 1.0, "ADD")
         end
       end
+      -- Bare shadowed 0.0 countdown ONLY when <= 3.0s remaining!
+      if state.abStacks > 0 and state.abRemaining > 0 and state.abRemaining <= 3.0 then
+        drawCountdown(state.abRemaining, cx - 10, ry - 106, 14, 0.96, 0.86, 1.0, 0.86 + 0.14 * urgentPulse)
+      end
     end
 
-    -- Lower center (y = -135): Fluid sculpted Arcane Power / Overdrive conduit + Cast / Channel conduit beneath feet
+    -- Right (+165 px): Organic curving Fire spellcraft crescent + 3 rising ember sockets + molten whip + 3/3 solar crown!
+    if state.heatingUp > 0 or castingFire or state.firePressT > 0 then
+      local cx, cy = rx + 165, ry + 4
+      drawOrganicFireCrescent(cx, cy, state.heatingUp, state.fastPyroReady, state.firePressT, state.firePressDur, m)
+      -- Bare shadowed 0.0 countdown ONLY when <= 3.5s remaining!
+      if state.fastPyroReady and state.huRemaining > 0 and state.huRemaining <= 3.5 then
+        drawCountdown(state.huRemaining, cx + 10, ry - 106, 14, 1.0, 0.92, 0.64, 0.94)
+      end
+    end
+
+    -- Lower center (y = -135): Low-profile floating organic plasma ley-line (ZERO boxy metallic frame!)
     local lowerY = ry - 135
     if showBurstBar then
       local br, bg, bb, bSpd = activeBurstColors()
-      local bPulse = (state.apIntensify or state.overdrive) and (0.82 + 0.18 * sin(state.clock * 8.0)) or 1.0
-      drawHorizontalConduit(rx, lowerY, 228, 36, burstFrac, br, bg, bb, 0.96 * bPulse, bSpd, nil, false, m)
-      -- Bare borderless 0.0 countdown ONLY when <= 5.0s remaining!
+      local bPulse = (state.apIntensify or state.overdrive) and (0.84 + 0.16 * sin(state.clock * 8.0)) or 1.0
+      drawOrganicLeyLine(rx, lowerY, 218, 11, burstFrac, br, bg, bb, 0.96 * bPulse, bSpd, nil, false, m, false)
+      -- Overdrive dual magenta-gold energy motes shimmering along the ley-line
+      if state.overdrive then
+        for s = 1, 4 do
+          local ph = (state.clock * 2.2 + s * 0.25) % 1
+          local mx = rx - 105 + ph * 210 * max(0.2, burstFrac)
+          local my = lowerY + sin(state.clock * 7 + s * 1.9) * 8
+          drawSprite("FavorTwinkle", 35, mx, my, 12 * m, 12 * m, sin(ph * pi) * 0.86, state.clock * 5 + s, 1.0, 0.72, 0.32, "ADD")
+        end
+      end
       if burstRem > 0 and burstRem <= 5.0 then
-        drawCountdown(burstRem, rx + 132, lowerY, 14, 1.0, state.overdrive and 0.84 or 0.90, 1.0, 0.96)
+        drawCountdown(burstRem, rx + 128, lowerY, 14, 1.0, state.overdrive and 0.86 or 0.92, 1.0, 0.96)
       end
     end
 
     if showCastOrChan then
-      local castY = showBurstBar and (lowerY - 34) or lowerY
-      drawHorizontalConduit(rx, castY, 214, 32, ccFrac, ccR, ccG, ccB, 0.96, ccSpeed, ccQueueFrac, ccQueueReady, m)
-      -- Flamestrike molten cast rising cinder shimmer along lower conduit
+      local castY = showBurstBar and (lowerY - 26) or lowerY
+      local isEmerald = state.channelActive and state.channelKind == "rapidRegen"
+      drawOrganicLeyLine(rx, castY, 202, 9, ccFrac, ccR, ccG, ccB, 0.96, ccSpeed, ccQueueFrac, ccQueueReady, m, isEmerald)
+      -- Flamestrike molten cast rising cinder wisps along lower ley-line
       if state.castActive and state.castKind == "flamestrike" then
         for s = 1, 5 do
-          local ph = (state.clock * 1.8 + s * 0.21) % 1
-          local cx = rx + (s - 3) * 34 + sin(state.clock * 6 + s) * 6
-          local cy = castY + 6 + ph * 34
-          drawSprite("FavorTwinkle", 34, cx, cy, (10 + 4 * (1 - ph)) * m, (10 + 4 * (1 - ph)) * m, (1 - ph) * 0.84, ph * 4, 1.0, 0.56, 0.16, "ADD")
+          local ph = (state.clock * 1.9 + s * 0.21) % 1
+          local cx = rx + (s - 3) * 36 + sin(state.clock * 6 + s) * 6
+          local cy = castY + 5 + ph * 34
+          drawSprite("FavorTwinkle", 35, cx, cy, (10 + 4 * (1 - ph)) * m, (10 + 4 * (1 - ph)) * m, (1 - ph) * 0.86, ph * 4, 1.0, 0.58, 0.16, "ADD")
         end
       end
       if ccLowRem then
-        drawCountdown(ccLowRem, rx + 126, castY, 14, 0.64, 1.0, 0.78, 0.96)
+        drawCountdown(ccLowRem, rx + 122, castY, 14, 0.64, 1.0, 0.78, 0.96)
       end
     end
 
-    -- Whisper-soft translucent peripheral proc cues cleanly outside the vertical columns (|x| >= 208)
+    -- Whisper-soft translucent peripheral proc cues cleanly outside the organic crescents (|x| >= 210)
     if state.missileBarrage then
       local a = procAlpha(state.mbAge, 0.36, 0.08 * sin(state.clock * 5.8))
       local wob = sin(state.clock * 4.8) * 4
       for _, side in ipairs({ -1, 1 }) do
-        local cx = rx + side * (212 + wob)
-        local cy = ry - 8
-        drawSprite("FavorGlint", 28, cx, cy + 12, 30 * m, 8 * m, a, side * -0.68, 0.30, 0.90, 1.0, "ADD")
-        drawSprite("FavorGlint", 28, cx, cy - 12, 30 * m, 8 * m, a, side * 0.68, 0.64, 0.54, 1.0, "ADD")
-        drawSprite("FavorGlow", 24, cx, cy, 46 * m, 56 * m, a * 0.72, 0, 0.24, 0.84, 1.0, "ADD")
+        local cx = rx + side * (220 + wob)
+        local cy = ry - 10
+        drawSprite("FavorGlint", 28, cx, cy + 12, 30 * m, 8 * m, a, side * -0.68, 0.30, 0.92, 1.0, "ADD")
+        drawSprite("FavorGlint", 28, cx, cy - 12, 30 * m, 8 * m, a, side * 0.68, 0.68, 0.54, 1.0, "ADD")
+        drawSprite("FavorGlow", 24, cx, cy, 46 * m, 56 * m, a * 0.72, 0, 0.24, 0.86, 1.0, "ADD")
       end
       if state.mbRemaining > 0 and state.mbRemaining <= 3.5 then
-        drawCountdown(state.mbRemaining, rx - 214, ry - 42, 13, 0.74, 0.96, 1.0, 0.94)
+        drawCountdown(state.mbRemaining, rx - 222, ry - 44, 13, 0.74, 0.96, 1.0, 0.94)
       end
     end
     if state.pom then
-      local a = procAlpha(state.pomAge, 0.36, 0.06 * sin(state.clock * 4.8))
+      -- Delicate low-profile outer golden-violet rune halo (~0.35 max steady alpha, reality-snap rotation pulse!)
+      local snapBoost = state.pomSnapT > 0 and sin((1 - state.pomSnapT / 0.42) * pi) or 0
+      local a = min(0.35, procAlpha(state.pomAge, 0.31, 0.04 * sin(state.clock * 4.8)))
+      local spinRate = 0.7 + snapBoost * 4.2
       for _, side in ipairs({ -1, 1 }) do
-        local px = rx + side * 216
-        local py = ry + 48
-        drawSprite("FavorGlow", 21, px, py, 64 * m, 64 * m, a * 0.65, 0, 1.0, 0.78, 0.42, "ADD")
-        drawSprite("JuiceArcaneSigil", 22, px, py, 68 * m, 68 * m, a, side * state.clock * 0.6, 1.0, 0.84, 0.58, "ADD")
-        drawSprite("FavorTwinkle", 24, px, py, 20 * m, 20 * m, min(0.55, a * 1.3), state.clock * 2.4, 1.0, 0.94, 0.72, "ADD")
+        local px = rx + side * 224
+        local py = ry + 56
+        drawSprite("FavorGlow", 21, px, py, (60 + snapBoost * 24) * m, (60 + snapBoost * 24) * m, a * 0.68, 0, 1.0, 0.80, 0.44, "ADD")
+        drawSprite("JuiceArcaneSigil", 22, px, py, (68 + snapBoost * 18) * m, (68 + snapBoost * 18) * m, a, side * state.clock * spinRate, 1.0, 0.84, 0.58, "ADD")
+        if snapBoost > 0.05 then
+          drawSprite("JuiceSpellWave", 23, px, py, (78 + snapBoost * 26) * m, (78 + snapBoost * 26) * m, snapBoost * 0.52, -side * state.clock * 4.6, 1.0, 0.84, 0.52, "ADD")
+        end
+        drawSprite("FavorTwinkle", 24, px, py, 20 * m, 20 * m, min(0.55, a * 1.4), state.clock * 2.4, 1.0, 0.94, 0.72, "ADD")
       end
     end
     if state.clearcasting then
-      local a = procAlpha(state.clearcastAge, 0.30, 0.07 * sin(state.clock * 3.8))
+      local a = procAlpha(state.clearcastAge, 0.28, 0.06 * sin(state.clock * 3.8))
       for _, side in ipairs({ -1, 1 }) do
-        local px = rx + side * 208
-        local py = ry - 48
-        drawSprite("JuiceArcaneSigil", 20, px, py, 60 * m, 60 * m, a, -side * state.clock * 0.45, 0.88, 0.64, 1.0, "ADD")
-        drawSprite("FavorGlow", 19, px, py, 54 * m, 54 * m, a * 0.80, 0, 0.82, 0.54, 1.0, "ADD")
+        local px = rx + side * 218
+        local py = ry - 52
+        drawSprite("JuiceArcaneSigil", 20, px, py, 58 * m, 58 * m, a, -side * state.clock * 0.45, 0.88, 0.64, 1.0, "ADD")
+        drawSprite("FavorGlow", 19, px, py, 52 * m, 52 * m, a * 0.80, 0, 0.82, 0.54, 1.0, "ADD")
       end
     end
 
@@ -2258,15 +2536,28 @@ local function stepAndDraw(dt)
     local a = b.alpha * fade
 
     if b.kind == "arcaneExplosion" then
-      -- Whisper-clean translucent expanding shockwave ring over center (peak alpha strictly <= 0.30!)
-      local ringSz = (128 + 165 * outCubic(u)) * (0.94 + 0.04 * (b.wave or 1))
-      local ringA = min(0.30, a)
-      drawSprite("FavorRing", 34, rx, ry, ringSz, ringSz, ringA, b.rot + b.age * b.spin, b.r, b.g, b.b, "ADD")
+      -- Whisper-translucent rotating organic rune-wave ripple over center (peak alpha strictly <= 0.28!)
+      local ringSz = (132 + 170 * outCubic(u)) * (0.94 + 0.04 * (b.wave or 1))
+      local ringA = min(0.28, a)
+      drawSprite("JuiceSpellWave", 33, rx, ry, ringSz * 1.06, ringSz * 1.06, min(0.26, ringA * 0.96), b.rot + b.age * (b.spin + 0.8), b.r, b.g, b.b, "ADD")
+      drawSprite("FavorRing", 34, rx, ry, ringSz, ringSz, ringA, b.rot - b.age * b.spin, b.r, b.g, b.b, "ADD")
       for s = 1, b.sparks do
         local ang = b.rot + (s / max(1, b.sparks)) * 2 * pi
-        local dist = 134 + 68 * outCubic(u)
+        local dist = 136 + 68 * outCubic(u)
         local spSz = (10 + 5 * hash(b.seed, s)) * (1 - u * 0.6) * m
-        drawSprite("FavorTwinkle", 40, rx + cos(ang) * dist, ry + sin(ang) * dist, spSz, spSz, min(0.65, ringA * 2.1), ang + b.age * 3, b.r, min(1, b.g + 0.18), 1.0, "ADD")
+        drawSprite("FavorTwinkle", 40, rx + cos(ang) * dist, ry + sin(ang) * dist, spSz, spSz, min(0.62, ringA * 2.1), ang + b.age * 3, b.r, min(1, b.g + 0.18), 1.0, "ADD")
+      end
+    elseif b.kind == "spellWave" then
+      drawSprite("JuiceSpellWave", 36, bx, by, sz, sz, a, b.rot + b.age * b.spin, b.r, b.g, b.b, "ADD")
+      drawSprite("FavorGlow", 35, bx, by, sz * 0.72, sz * 0.72, a * 0.48, 0, b.r, b.g, b.b, "ADD")
+      for s = 1, b.sparks do
+        local ang = (s / max(1, b.sparks)) * 2 * pi + hash(b.seed, s) * 0.6
+        local dist = 24 + 54 * outCubic(u)
+        local sx, sy = bx + cos(ang) * dist, by + sin(ang) * dist
+        if abs(sx - rx) >= 120 or abs(sy - ry) >= 120 then
+          local spSz = (9 + 7 * hash(b.seed, s + 13)) * (1 - u * 0.65) * m
+          drawSprite("FavorTwinkle", 42, sx, sy, spSz, spSz, a * 0.88, ang + b.age * 4, b.r, min(1, b.g + 0.16), min(1, b.b + 0.16), "ADD")
+        end
       end
     elseif b.kind == "flamestrikePillar" then
       -- Upward fiery pillar bloom rising vertically along side periphery
@@ -2467,6 +2758,14 @@ local function handleEvent(_, event, arg1, arg2, arg3, arg4)
       state.castStart = sT
       state.castEnd = eT
       state.castProgress = clamp01((t - sT) / max(0.1, eT - sT))
+      -- Tactile immediate button-press reaction the instant a cast starts!
+      if state.castKind == "arcane" or state.castKind == "wrath" then
+        state.abPressDur = 0.36
+        state.abPressT = 0.36
+      elseif state.castKind == "fire" or state.castKind == "pyro" or state.castKind == "scorch" or state.castKind == "flamestrike" then
+        state.firePressDur = 0.38
+        state.firePressT = 0.38
+      end
       wakeHud()
     end
     return
@@ -2820,15 +3119,15 @@ local function buildPanel()
     "Turn Arcane/Fire Combat Juice visuals and audio on or off immediately.")
   p.audioCb = ui.check(topBox, 140, -26, "Custom Audio", function(on) CJ.setOption("audio", on) end,
     "Play custom multi-variant Arcane/Fire audio cues on SFX channel.")
-  p.vignettesCb = ui.check(topBox, 294, -26, "Edge Vignettes", function(on) CJ.setOption("vignettes", on) end,
-    "4 flush viewport-edge perimeter glows (off hides all 4 strips cleanly).")
+  p.vignettesCb = ui.check(topBox, 294, -26, "Edge Magic", function(on) CJ.setOption("vignettes", on) end,
+    "4 flush viewport-edge animated Arcane & Fire magic flipbook borders (off hides all 4 cleanly).")
   p.hyperHdrCb = ui.check(topBox, 10, -56, "HyperHDR Edge Boost", function(on) CJ.setOption("hyperHdr", on) end,
-    "Boost outermost 16 px viewport edge saturation for HyperHDR ambient wall lighting.")
+    "Add a thin 12 px outer saturation rim at the 0 px screen edge for 32:9 HyperHDR wall lighting.")
 
   p.styleRow = makePillRow(topBox, ui, "HUD Style:", -88, 120, 8, {
-    { "vertical", "Vertical Columns", "Design A: Left 4-notch AB column, right 3-notch HU column + lower fluid conduits." },
-    { "conduit",  "Lower Conduit",    "Design B: Open sides, sculpted lower fluid conduits + 4/3 jewel pips & outer brackets." },
-    { "minimal",  "Minimalist Glow",  "Design C: HyperHDR-first slim lower energy thread + tiny jewel pips." },
+    { "organic", "Organic Arts",  "Style A (default): Curving Arcane & Fire spellcraft crescents, floating rune/ember sockets & floating lower plasma ley-line." },
+    { "conduit", "Lower Conduit", "Style B: Open sides, sculpted antique-bronze lower fluid conduits + 4/3 jewel pips & outer brackets." },
+    { "minimal", "Minimalist",    "Style C: HyperHDR-first slim lower energy thread + tiny jewel pips." },
   }, function(v) CJ.setOption("style", v) end)
 
   p.timersRow = makePillRow(topBox, ui, "HUD Timers:", -118, 120, 8, {
@@ -2877,7 +3176,7 @@ local function buildPanel()
 
   p.resetBtn = ui.button(f, W - 132, footY, 120, "Reset Defaults", function()
     CJ.resetDefaults()
-  end, "Restore Vertical Columns, Low Timers, HyperHDR Edge Boost and Balanced intensity.")
+  end, "Restore Organic Arts, Low Timers, HyperHDR Edge Boost and Balanced intensity.")
   if p.resetBtn then p.resetBtn:SetHeight(24) end
 
   ui.closeOnEscape(f, true)

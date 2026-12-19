@@ -105,7 +105,7 @@ export function snapScenes(root, names, widths, out) {
   const PATCHES = [
     ['if f._backdrop then n.bd =', 'n.bdb = f._backdropBorder n.bdi = f._backdrop n.bdc = f._backdropColor ', 'popup edges are drawn untinted'],
     ['rn.font = r._font', 'rn.ff = r._fontFile rn.fl = r._fontFlags ', 'fonts set by file are drawn in the game font'],
-    ['rn.tc = r._texCoord', 'rn.rd = r._round ', 'round portraits are drawn square'],
+    ['rn.tc = r._texCoord', 'rn.rd = r._round if r._rotation and r._rotation ~= 0 then rn.rot = r._rotation end ', 'round portraits are drawn square'],
   ];
   let patched = preview;
   for (const [at, add, else_] of PATCHES) {
