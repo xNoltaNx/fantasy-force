@@ -505,7 +505,7 @@ SLASH_FANTASYFORCEACCENT1 = "/accent"
 SLASH_FANTASYFORCETROLL1 = "/troll"
 if type(SlashCmdList) == "table" then
   SlashCmdList["FANTASYFORCEACCENT"] = function(msg)
-    local ok = pcall(function()
+    local ok, err = pcall(function()
       msg = str(msg):lower():gsub("^%s+", ""):gsub("%s+$", "")
       if msg == "" then
         print_(toggle())
@@ -528,11 +528,11 @@ if type(SlashCmdList) == "table" then
         end
       end
     end)
-    if not ok then print_("something went wrong.") end
+    if not ok then print_("something went wrong (" .. tostring(err) .. ").") end
   end
 
   SlashCmdList["FANTASYFORCETROLL"] = function(msg, editBox)
-    local ok = pcall(function()
+    local ok, err = pcall(function()
       local c = charDB()
       msg = str(msg):gsub("^%s+", ""):gsub("%s+$", "")
       if msg ~= "" then
@@ -546,7 +546,7 @@ if type(SlashCmdList) == "table" then
         print_(setAccent("troll"))
       end
     end)
-    if not ok then print_("something went wrong.") end
+    if not ok then print_("something went wrong (" .. tostring(err) .. ").") end
   end
 end
 

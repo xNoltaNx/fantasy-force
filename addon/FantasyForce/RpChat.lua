@@ -240,10 +240,16 @@ do
   end
 end
 
+if type(ns.secret) ~= "function" then
+  ns.secret = function(v) return type(issecretvalue) == "function" and issecretvalue(v) and true or false end
+end
+
 -- Your target's name when it's a player (friend or foe), else nil: what %t says.
 function rp.target()
-  if not try(UnitIsPlayer, "target") then return nil end
-  local name = str((try(UnitName, "target")))
+  local isP = try(UnitIsPlayer, "target")
+  if ns.secret(isP) or not isP then return nil end
+  local raw = try(UnitName, "target")
+  local name = not ns.secret(raw) and str(raw) or ""
   return name ~= "" and name or nil
 end
 
@@ -251,7 +257,8 @@ end
 -- something near you, in your group or in the guild (the last two minutes, once each), else nil.
 function rp.gratsWho()
   local t = rp.target()
-  if t and not try(UnitCanAttack, "player", "target") then return t end
+  local foe = t and try(UnitCanAttack, "player", "target")
+  if t and not ns.secret(foe) and not foe then return t end
   local G = ns.RpGrats
   return G and G.latest(num(try(GetTime), 0)) or nil
 end
@@ -983,7 +990,7 @@ SLASH_FANTASYFORCERP1 = "/rp"
 SLASH_FANTASYFORCERP2 = "/rplines"
 if type(SlashCmdList) == "table" then
   SlashCmdList["FANTASYFORCERP"] = function(msg)
-    local ok = pcall(function()
+    local ok, err = pcall(function()
       local p = R.parse(msg)
       local said
       if p.verb == "send" then
@@ -1015,7 +1022,7 @@ if type(SlashCmdList) == "table" then
       end
       if said then print_(said) end
     end)
-    if not ok then print_("something went wrong.") end
+    if not ok then print_("something went wrong (" .. tostring(err) .. ").") end
   end
 end
 

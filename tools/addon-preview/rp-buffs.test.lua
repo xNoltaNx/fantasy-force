@@ -762,3 +762,199 @@ do
   _, got = buffed(E, "hello")
   check(got.cast and got.cast.spell == "Mage Armor" and got.said, "self-buff Mage Armor sent: speaks")
 end
+
+-- ------------------------- secret values, CheckInteractDistance & slash errors --
+-- WoW Forever (12.0 engine with issecretvalue): secret auras, range values, unit fields or cooldowns must never
+-- crash B.up() / B.pick() or silently skip an in-range Paladin; CheckInteractDistance(unit, 4) falls back when
+-- IsSpellInRange is nil and UnitInRange cannot check (false, false); slash command errors show the error detail.
+do
+  local secretSet = {}
+  local function makeSecret(label)
+    local boom = function() error("secret value touched: " .. tostring(label), 2) end
+    local s = setmetatable({}, {
+      __eq = boom, __lt = boom, __le = boom,
+      __add = boom, __sub = boom, __mul = boom, __div = boom,
+      __concat = boom, __tostring = boom, __len = boom,
+      __index = boom, __newindex = boom,
+    })
+    secretSet[s] = true
+    return s
+  end
+  local function markSecret(v)
+    secretSet[v] = true
+    return v
+  end
+
+  -- 1. Secret aura on slot 1 + real Arcane Intellect on slot 2 (Priest) vs missing on slot 2 (Paladin)
+  local group = { members = {
+    { name = "Sylvi", class = "PRIEST", auras = { ["Arcane Intellect"] = 1500 } },
+    { name = "Uther", class = "PALADIN", auras = {} },
+  } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  Z.env.issecretvalue = function(v) return v ~= nil and secretSet[v] == true end
+
+  local secAuraName = makeSecret("auraName")
+  local secExp = makeSecret("exp")
+  local origGetAura = Z.env.C_UnitAuras.GetAuraDataByIndex
+  Z.env.C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
+    if i == 1 then
+      return { name = secAuraName, expirationTime = secExp, duration = 0 }
+    end
+    return origGetAura(unit, i - 1, filter)
+  end
+  local who, got = buffed(Z, "intellect")
+  check(who == "Uther" and got.cast and got.cast.spell == "Arcane Intellect",
+    "secret aura on slot 1 must not break loop before slot 2; picks Uther (Paladin), not Sylvi: " .. tostring(who))
+
+  -- secret expirationTime on Arcane Intellect: treated as never expiring (huge), no crash
+  run(6)
+  Z.env.C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
+    if i == 1 and Z.unit(unit) and Z.unit(unit).name == "Uther" then
+      return { name = "Arcane Intellect", expirationTime = secExp, duration = 1800 }
+    end
+    return origGetAura(unit, i, filter)
+  end
+  who, got = buffed(Z, "intellect")
+  check(not who and not got.cast and printed(Z, "Everyone has Arcane Intellect.", got.chat + 1),
+    "secret expirationTime counts as had without crashing: " .. tostring(who))
+
+  -- UnitAura fallback with secret aura on slot 1 + real Arcane Intellect on slot 2
+  run(6)
+  group.members[2].auras = {}
+  local savedCU = Z.env.C_UnitAuras
+  Z.env.C_UnitAuras = nil
+  Z.env.UnitAura = function(unit, i, filter)
+    if i == 1 then return secAuraName, 136096, 0, nil, 0, secExp end
+    local m = Z.unit(unit)
+    if not (m and m.auras) or (filter and not filter:find("HELPFUL", 1, true)) then return nil end
+    local names = {}
+    for n in pairs(m.auras) do names[#names + 1] = n end
+    table.sort(names)
+    local n = names[i - 1]
+    if not n then return nil end
+    return n, 136096, 0, nil, 1800, now + m.auras[n]
+  end
+  who, got = buffed(Z, "intellect")
+  check(who == "Uther" and got.cast, "UnitAura fallback skips secret slot 1 and picks Uther: " .. tostring(who))
+  Z.env.C_UnitAuras = savedCU
+  Z.env.C_UnitAuras.GetAuraDataByIndex = origGetAura
+  Z.env.UnitAura = nil
+
+  -- 2. Secret return value from C_Spell.IsSpellInRange -> safely falls back to UnitInRange -> picks in-range Paladin
+  run(6)
+  group.members[2].auras = {}
+  local secRange = makeSecret("range")
+  local origSpellRange = Z.env.C_Spell.IsSpellInRange
+  Z.env.C_Spell.IsSpellInRange = function() return secRange end
+  Z.env.UnitInRange = function(unit)
+    local m = Z.unit(unit)
+    if not m then return false, false end
+    return not m.far, true
+  end
+  who, got = buffed(Z, "intellect")
+  check(who == "Uther" and got.cast and got.said,
+    "secret C_Spell.IsSpellInRange falls back to UnitInRange and picks Uther: " .. tostring(who))
+
+  -- 3. IsSpellInRange nil + UnitInRange (false, false) + CheckInteractDistance(unit, 4) fallback
+  run(6)
+  group.members[2].auras = { ["Arcane Intellect"] = 1500 }
+  Z.env.C_Spell.IsSpellInRange = function() return nil end
+  Z.env.UnitInRange = function() return false, false end
+  -- Friendly Paladin target outside party: CheckInteractDistance(unit, 4) == true -> picks Paladin!
+  local interactCalls, interactAnswer = {}, true
+  Z.env.CheckInteractDistance = function(unit, idx)
+    interactCalls[#interactCalls + 1] = { unit = unit, idx = idx }
+    return interactAnswer
+  end
+  Z.targetName, Z.targetClass = "Tirion", "PALADIN"
+  who, got = buffed(Z, "intellect")
+  check(who == "Tirion" and got.cast and got.said,
+    "non-party Paladin target with UnitInRange (false,false) + CheckInteractDistance(4)==true: picks Tirion: " .. tostring(who))
+  check(#interactCalls > 0 and interactCalls[#interactCalls].idx == 4,
+    "CheckInteractDistance called with index 4 (28 yd)")
+
+  -- When CheckInteractDistance(unit, 4) == false -> out of range, stays silent (no cast, no RP line)
+  run(6)
+  interactAnswer = false
+  who, got = buffed(Z, "intellect")
+  check(not who and not got.cast and not got.said,
+    "non-party Paladin target with CheckInteractDistance(4)==false: OOR and silent: who=" .. tostring(who))
+  check(printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1), "local why line says in reach")
+
+  -- Unchecked instance party member with CheckInteractDistance(unit, 4) == 1 (Classic numeric true) -> picks Uther
+  Z.targetName, Z.targetClass = nil, nil
+  group.members[2].auras = {}
+  interactAnswer = 1
+  who, got = buffed(Z, "intellect")
+  check(who == "Uther" and got.cast and got.said,
+    "unchecked party Paladin with CheckInteractDistance(4)==1: picks Uther: " .. tostring(who))
+
+  -- Restore range APIs
+  Z.env.C_Spell.IsSpellInRange = origSpellRange
+  Z.env.CheckInteractDistance = nil
+
+  -- 4. Secret UnitGUID / UnitName on another unit doesn't crash B.up() for the rest of the party
+  run(6)
+  group.members[2].auras = {}
+  local secName = markSecret("__SECRET_UNIT_NAME__")
+  local secGuid = makeSecret("guid")
+  local origUnitName = Z.env.UnitName
+  Z.env.UnitName = function(unit)
+    if unit == "party1" then return secName end
+    return origUnitName(unit)
+  end
+  Z.env.UnitGUID = function(unit)
+    if unit == "party1" then return secGuid end
+    return "Player-1-" .. tostring(unit)
+  end
+  local line, pick = Z.ns.rpBuffs.upNow()
+  check(line and pick and pick.who == "Uther" and pick.spell == "Arcane Intellect",
+    "secret UnitName/UnitGUID on party1 does not crash B.up() and still picks Uther: " .. tostring(pick and pick.who))
+  Z.env.UnitName = origUnitName
+
+  -- Unknown/secret class falls back to UnitPowerType == 0 for mana buffs, while WARRIOR/ROGUE remain non-mana
+  run(6)
+  local origUnitClass = Z.env.UnitClass
+  local secClass = makeSecret("class")
+  Z.env.UnitClass = function(unit)
+    if unit == "party2" then return secClass, secClass end
+    return origUnitClass(unit)
+  end
+  Z.env.UnitPowerType = function(unit)
+    if unit == "party2" then return 0 end
+    return 1
+  end
+  local pickMana = Z.ns.rpBuffs.pick({ spell = "Arcane Intellect" })
+  check(pickMana and pickMana.who == "Uther",
+    "unknown/secret class with UnitPowerType==0 still receives mana buff: " .. tostring(pickMana and pickMana.who))
+  check(not Z.ns.rpBuffs.fits({ who = "mana" }, { unit = "party2", class = "WARRIOR" }),
+    "WARRIOR stays non-mana even if UnitPowerType returns 0")
+  check(not Z.ns.rpBuffs.fits({ who = "mana" }, { unit = "party2", class = "ROGUE" }),
+    "ROGUE stays non-mana even if UnitPowerType returns 0")
+  Z.env.UnitClass = origUnitClass
+  Z.env.UnitPowerType = nil
+
+  -- 5. Slash command error surfacing in RpChat.lua & secret target safety on /rp water
+  Z.env.UnitName = function(unit)
+    if unit == "target" then return secName end
+    return origUnitName(unit)
+  end
+  local saidBefore = #(Z.said or {})
+  local chatBefore = #Z.chat
+  FakeGame.runSlash(Z, "/rp water", Z.chatBox)
+  Z.env.UnitName = origUnitName
+  check(#(Z.said or {}) > saidBefore and not printed(Z, "something went wrong", chatBefore + 1),
+    "/rp water with secret target name succeeds without error")
+
+  local origList = Z.ns.rp.list
+  Z.ns.rp.list = function() error("boom-rp-water-test") end
+  chatBefore = #Z.chat
+  FakeGame.runSlash(Z, "/rp water", Z.chatBox)
+  Z.ns.rp.list = origList
+  check(printed(Z, "something went wrong (", chatBefore + 1) and printed(Z, "boom-rp-water-test", chatBefore + 1),
+    "slash command error includes exact error detail in chat: " .. tostring(Z.chat[#Z.chat]))
+
+  -- 6. Zero Blizzard frame taint and zero blocked actions
+  check(#Z.blocked == 0, "secret-value hardening: nothing blocked: " .. table.concat(Z.blocked, "; "))
+  check(#FakeGame.tainted(Z) == 0, "secret-value hardening: zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(Z), "; "))
+end
