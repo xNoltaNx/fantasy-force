@@ -541,7 +541,7 @@ function FM.recordCatch(itemID, qty, name, quality, icon, link)
   rec.count = num(rec.count, 0) + qty
   FM.lastCatchAt = t
   if FM.refreshCooler then FM.refreshCooler() end
-  if FM.playCatchAnim then FM.playCatchAnim(itemID, qty, finalName, finalQ) end
+  if FM.playCatchAnim then FM.playCatchAnim(itemID, qty, finalName, finalQ, finalIcon) end
   return true
 end
 
@@ -2077,7 +2077,21 @@ end
 
 -- ----------------------------------------- Tactile Pure-Lua OnUpdate Animations --
 
+local DROP_DUR = 0.36
+local DROP_ARC_H = 32
+local DROPLET_SPECS = {
+  { vx = -46, vy = 82,  g = -310, size = 12, rot = -3.2, tex = "TWINKLE_TEX" },
+  { vx = -22, vy = 104, g = -330, size = 14, rot = -2.0, tex = "GLOW_TEX" },
+  { vx =   4, vy = 114, g = -340, size = 11, rot =  1.8, tex = "TWINKLE_TEX" },
+  { vx =  26, vy = 98,  g = -325, size = 13, rot =  2.4, tex = "GLOW_TEX" },
+  { vx =  48, vy = 78,  g = -305, size = 10, rot =  3.5, tex = "TWINKLE_TEX" },
+}
+
 FM.anim = {
+  drop = nil,
+  splash = nil,
+  coolerThump = nil,
+  coolerBtnGlow = nil,
   slotPops = {},
   baitShimmers = {},
   toast = nil,
@@ -2089,6 +2103,103 @@ FM.anim = {
   channeling = false,
   channelPhase = 0,
 }
+
+local function ensureDropWidgets()
+  if not FM.frame then return end
+  if not FM.dropFish then
+    local df = newFrame("Frame", nil, FM.frame)
+    if df then
+      df:SetSize(36, 36)
+      try(df.SetFrameStrata, df, "HIGH")
+      try(df.SetFrameLevel, df, 50)
+      df:EnableMouse(false)
+      df:SetAlpha(0)
+      df:Hide()
+      local glow = makeAddTex(df, FM.GLOW_TEX, "BACKGROUND", 0, 0.72, 0.94, 1.00)
+      glow:SetPoint("CENTER", df, "CENTER", 0, 0)
+      glow:SetSize(52, 52)
+      local icon = df:CreateTexture(nil, "ARTWORK")
+      icon:SetAllPoints(df)
+      icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+      df.icon = icon
+      df.glow = glow
+      FM.dropFish, FM.dropFishIcon, FM.dropFishGlow = df, icon, glow
+    end
+  end
+  if not FM.splashHost then
+    local sh = newFrame("Frame", nil, FM.frame)
+    if sh then
+      sh:SetSize(1, 1)
+      try(sh.SetFrameStrata, sh, "HIGH")
+      try(sh.SetFrameLevel, sh, 52)
+      sh:EnableMouse(false)
+      sh:Hide()
+      local ring = makeAddTex(sh, FM.RING_TEX, "OVERLAY", 5, 0.45, 0.88, 1.00)
+      ring:SetPoint("CENTER", sh, "CENTER", 0, 0)
+      ring:SetSize(24, 24)
+      local drops = {}
+      for i, spec in ipairs(DROPLET_SPECS) do
+        local d = makeAddTex(sh, FM[spec.tex], "OVERLAY", 6, 0.62, 0.94, 1.00)
+        d:SetPoint("CENTER", sh, "CENTER", 0, 0)
+        d:SetSize(spec.size, spec.size)
+        drops[i] = d
+      end
+      FM.splashHost, FM.splashRing, FM.splashDrops = sh, ring, drops
+    end
+  end
+  if FM.coolerBtn and not FM.coolerBtnGlow then
+    local cg = makeAddTex(FM.coolerBtn, FM.GLOW_TEX, "OVERLAY", 5, 0.82, 0.95, 0.72)
+    cg:SetPoint("CENTER", FM.coolerBtn, "CENTER", 0, 0)
+    cg:SetSize(112, 40)
+    FM.coolerBtnGlow = cg
+  end
+end
+
+local function clearDropVisuals()
+  if FM.dropFish then
+    FM.dropFish:SetAlpha(0)
+    try(FM.dropFish.SetScale, FM.dropFish, 1.0)
+    FM.dropFish:Hide()
+  end
+  if FM.dropFishGlow then
+    FM.dropFishGlow:SetAlpha(0)
+    FM.dropFishGlow:Hide()
+  end
+  if FM.dropFishIcon then
+    try(FM.dropFishIcon.SetRotation, FM.dropFishIcon, 0)
+  end
+end
+
+local function clearSplashVisuals()
+  if FM.splashRing then
+    FM.splashRing:SetAlpha(0)
+    FM.splashRing:Hide()
+  end
+  if FM.splashDrops then
+    for _, d in ipairs(FM.splashDrops) do
+      d:SetAlpha(0)
+      d:Hide()
+      try(d.SetRotation, d, 0)
+    end
+  end
+  if FM.splashHost then
+    FM.splashHost:Hide()
+  end
+end
+
+local function clearCoolerBtnGlow()
+  if FM.coolerBtnGlow then
+    FM.coolerBtnGlow:SetAlpha(0)
+    FM.coolerBtnGlow:Hide()
+  end
+end
+
+local function restoreCoolerRest()
+  if FM.cooler and FM.frame then
+    FM.cooler:ClearAllPoints()
+    FM.cooler:SetPoint("TOP", FM.frame, "BOTTOM", COOLER_BASE_X, COOLER_BASE_Y)
+  end
+end
 
 local function restoreSignRest()
   if FM.signWrap and FM.frame then
@@ -2125,6 +2236,7 @@ end
 
 function FM.hasActiveAnim()
   local a = FM.anim
+  if a.drop or a.splash or a.coolerThump or a.coolerBtnGlow then return true end
   if a.channeling or a.toast or a.sign or a.dangle or a.pole or a.crest or a.cooler then return true end
   if next(a.slotPops) ~= nil or next(a.baitShimmers) ~= nil then return true end
   return false
@@ -2161,8 +2273,12 @@ function FM.resetAnims()
     clearBaitAnimVisuals(b)
     a.baitShimmers[b] = nil
   end
+  a.drop, a.splash, a.coolerThump, a.coolerBtnGlow = nil, nil, nil, nil
   a.toast, a.sign, a.dangle, a.pole, a.crest, a.cooler = nil, nil, nil, nil, nil, nil
   a.channeling, a.channelPhase = false, 0
+  clearDropVisuals()
+  clearSplashVisuals()
+  clearCoolerBtnGlow()
   if FM.catchToastWrap then
     FM.catchToastWrap:SetAlpha(0)
     FM.catchToastWrap:Hide()
@@ -2192,11 +2308,51 @@ function FM.playDangle(mode, dur)
   FM.syncAnimDriver()
 end
 
-function FM.playCatchAnim(itemID, qty, name, quality)
+local function triggerCatchLanding(st, remDt)
+  local a = FM.anim
+  clearDropVisuals()
+
+  -- 1. Ice-water splash ring + 5 gravity droplets at the landing slot or Cooler button
+  if FM.splashHost then
+    local rel = (st.target and st.target:IsVisible()) and st.target
+      or ((FM.cooler and FM.cooler:IsShown()) and FM.cooler)
+      or FM.coolerBtn or FM.footer or FM.frame
+    if rel then
+      FM.splashHost:ClearAllPoints()
+      FM.splashHost:SetPoint("CENTER", rel, "CENTER", 0, 0)
+      FM.splashHost:Show()
+      a.splash = { t = 0, ringDur = 0.38, dropDur = 0.42, rel = rel, _useDt = remDt }
+    end
+  end
+
+  -- 2. Cooler plop thump (open Cooler) or icy-gold flash on folded Cooler button
+  if (st.landMode == "slot" or st.landMode == "cooler") and FM.cooler and FM.cooler:IsShown() and not a.cooler then
+    a.coolerThump = { t = 0, dur = 0.28, _useDt = remDt }
+  elseif st.landMode == "button" and FM.coolerBtnGlow then
+    a.coolerBtnGlow = { t = 0, dur = 0.40, _useDt = remDt }
+  end
+
+  -- 3. Caught slot spring pop (1.28x -> 1.0x) + ice-gold burst
+  if st.hitSlot and st.hitIdx and st.hitSlot:IsShown() and st.hitSlot.itemID == st.itemID then
+    a.slotPops[st.hitIdx] = { t = 0, popDur = 0.35, burstDur = 0.45, _useDt = remDt }
+  end
+
+  -- 4. Rising quality-tinted "+1 <Fish Name>" floating toast (~20px over 1.4s)
+  if FM.catchToastWrap and FM.catchToast and st.toastRel then
+    a.toast = { t = 0, dur = 1.40, rel = st.toastRel, baseY = st.toastBaseY or 4, _useDt = remDt }
+  end
+
+  -- 5. Playful spring bob on Gone Fishin' sign and hanging lures
+  if FM.signWrap then a.sign = { t = 0, dur = 0.50, _useDt = remDt } end
+  if FM.dangleWrap then a.dangle = { t = 0, dur = 0.50, mode = "catch", _useDt = remDt } end
+end
+
+function FM.playCatchAnim(itemID, qty, name, quality, icon)
   if not (FM.frame and FM.frame:IsShown()) then return end
+  ensureDropWidgets()
   local a = FM.anim
 
-  -- Find the caught fish's Cooler slot (if Cooler is shown & item is present)
+  -- Find the caught fish's Cooler slot (if Cooler is open/shown & item is present)
   local hitSlot, hitIdx
   if FM.cooler and FM.cooler:IsShown() and FM.coolerSlots then
     for i = 1, FM.COOLER_MAX_SLOTS do
@@ -2207,11 +2363,30 @@ function FM.playCatchAnim(itemID, qty, name, quality)
       end
     end
   end
-  if hitSlot and hitIdx then
-    a.slotPops[hitIdx] = { t = 0, popDur = 0.35, burstDur = 0.45 }
+
+  local targetFrame, landMode
+  if hitSlot then
+    targetFrame, landMode = hitSlot, "slot"
+  elseif FM.cooler and FM.cooler:IsShown() then
+    targetFrame, landMode = FM.cooler, "cooler"
+  elseif FM.coolerBtn then
+    targetFrame, landMode = FM.coolerBtn, "button"
+  else
+    targetFrame, landMode = FM.frame, "frame"
   end
 
-  -- Rising quality-tinted "+1 <Fish Name>" toast
+  local fishIcon = icon
+  if not fishIcon and hitSlot and hitSlot.icon then
+    fishIcon = try(hitSlot.icon.GetTexture, hitSlot.icon)
+  end
+  if not fishIcon then
+    local sess = FM.sessionTable()
+    local srec = sess and sess[itemID]
+    fishIcon = (srec and srec.icon) or resolveItemIcon(itemID, nil, FM.FISH_ICON)
+  end
+
+  -- Prepare rising quality-tinted "+1 <Fish Name>" toast (rises on landing at t = 0.36s)
+  local toastRel, toastBaseY
   if FM.catchToastWrap and FM.catchToast then
     local label = "+" .. tostring(max(1, floor(num(qty, 1)))) .. " " .. tostring(name or "Fish")
     local tc = TOAST_RGB[quality or 1] or TOAST_RGB[1]
@@ -2221,24 +2396,69 @@ function FM.playCatchAnim(itemID, qty, name, quality)
       for _, e in ipairs(FM.catchToastEdges) do ui.paint(e, { tc[1], tc[2], tc[3], 0.90 }) end
     end
     FM.catchToastWrap:SetWidth(max(120, min(260, #label * 7 + 22)))
-    local rel, baseY
     if hitSlot then
-      rel, baseY = hitSlot, 4
+      toastRel, toastBaseY = hitSlot, 4
     elseif FM.cooler and FM.cooler:IsShown() then
-      rel, baseY = FM.cooler, 2
+      toastRel, toastBaseY = FM.cooler, 2
     else
-      rel, baseY = FM.footer or FM.frame, 4
+      toastRel, toastBaseY = FM.footer or FM.frame, 4
     end
     FM.catchToastWrap:ClearAllPoints()
-    FM.catchToastWrap:SetPoint("BOTTOM", rel, "TOP", 0, baseY)
+    FM.catchToastWrap:SetPoint("BOTTOM", toastRel, "TOP", 0, toastBaseY)
     FM.catchToastWrap:SetAlpha(0)
     FM.catchToastWrap:Hide()
-    a.toast = { t = 0, dur = 1.40, rel = rel, baseY = baseY }
   end
 
-  -- Playful spring bob on Gone Fishin' sign and hanging lures
-  if FM.signWrap then a.sign = { t = 0, dur = 0.50 } end
-  FM.playDangle("catch", 0.50)
+  -- Stage 1: Parabolic fish drop arc (0.00s -> 0.36s) into caught slot or folded Cooler button
+  if FM.dropFish and FM.dropFishIcon and targetFrame then
+    FM._dropSide = -(FM._dropSide or -1)
+    local startX, startY = 32 * FM._dropSide, 76
+    local fcx = try(FM.frame.GetCenter, FM.frame)
+    local tcx = try(targetFrame.GetCenter, targetFrame)
+    if type(fcx) == "number" and type(tcx) == "number" then
+      local dx = fcx - tcx
+      if abs(dx) >= 20 then
+        startX = max(-56, min(56, dx * 0.65))
+      end
+    end
+    FM.dropFishIcon:SetTexture(fishIcon)
+    try(FM.dropFishIcon.SetRotation, FM.dropFishIcon, 0)
+    FM.dropFish:ClearAllPoints()
+    FM.dropFish:SetPoint("CENTER", targetFrame, "CENTER", startX, startY)
+    try(FM.dropFish.SetScale, FM.dropFish, 0.95)
+    FM.dropFish:SetAlpha(1)
+    FM.dropFish:Show()
+    if FM.dropFishGlow then
+      FM.dropFishGlow:SetAlpha(0.55)
+      FM.dropFishGlow:Show()
+    end
+    a.drop = {
+      t = 0,
+      dur = DROP_DUR,
+      startX = startX,
+      startY = startY,
+      arcH = DROP_ARC_H,
+      dir = startX <= 0 and -1 or 1,
+      target = targetFrame,
+      landMode = landMode,
+      hitSlot = hitSlot,
+      hitIdx = hitIdx,
+      itemID = itemID,
+      toastRel = toastRel,
+      toastBaseY = toastBaseY,
+    }
+  else
+    triggerCatchLanding({
+      target = targetFrame,
+      landMode = landMode,
+      hitSlot = hitSlot,
+      hitIdx = hitIdx,
+      itemID = itemID,
+      toastRel = toastRel,
+      toastBaseY = toastBaseY,
+    }, 0)
+  end
+
   FM.syncAnimDriver()
 end
 
@@ -2263,10 +2483,138 @@ function FM.stepAnim(dt)
   if dt < 0 then dt = 0 end
   local a = FM.anim
 
+  -- 0. Stage 1: Parabolic Fish Drop Arc (0.00s -> 0.36s)
+  if a.drop then
+    local st = a.drop
+    st.t = st.t + dt
+    if st.t < st.dur and FM.dropFish and FM.frame and FM.frame:IsShown() then
+      local u = st.t / st.dur
+      local x = st.startX * (1 - u)
+      local y = st.startY * (1 - u) + 4 * st.arcH * u * (1 - u)
+      local s
+      if u < 0.45 then
+        s = 0.95 + 0.23 * sin((u / 0.45) * (pi * 0.5))
+      else
+        local v = (u - 0.45) / 0.55
+        s = 1.18 - 0.30 * (v * v)
+      end
+      local rot = st.dir * (0.61 * u - 0.14 * sin(u * pi))
+      local rel = (st.target and st.target:IsVisible()) and st.target
+        or ((FM.cooler and FM.cooler:IsShown()) and FM.cooler)
+        or FM.coolerBtn or FM.frame
+      FM.dropFish:ClearAllPoints()
+      FM.dropFish:SetPoint("CENTER", rel, "CENTER", x, y)
+      try(FM.dropFish.SetScale, FM.dropFish, s)
+      FM.dropFish:SetAlpha(1)
+      FM.dropFish:Show()
+      if FM.dropFishIcon then try(FM.dropFishIcon.SetRotation, FM.dropFishIcon, rot) end
+      if FM.dropFishGlow then
+        FM.dropFishGlow:SetAlpha(0.55 + 0.30 * sin(u * pi))
+        FM.dropFishGlow:Show()
+      end
+    else
+      local rem = max(0, st.t - st.dur)
+      a.drop = nil
+      if FM.frame and FM.frame:IsShown() then
+        triggerCatchLanding(st, rem)
+      else
+        clearDropVisuals()
+      end
+    end
+  end
+
+  -- 0b. Stage 2: Ice-water splash ring (0.38s) + 5 gravity droplets (0.42s)
+  if a.splash then
+    local st = a.splash
+    local step = st._useDt ~= nil and st._useDt or dt
+    st._useDt = nil
+    st.t = st.t + step
+    if st.t < st.dropDur and FM.splashHost and FM.frame and FM.frame:IsShown() then
+      local rel = (st.rel and st.rel:IsVisible()) and st.rel or FM.coolerBtn or FM.footer or FM.frame
+      FM.splashHost:ClearAllPoints()
+      FM.splashHost:SetPoint("CENTER", rel, "CENTER", 0, 0)
+      FM.splashHost:Show()
+
+      if FM.splashRing then
+        if st.t < st.ringDur then
+          local u = st.t / st.ringDur
+          local easeOut = 1 - (1 - u) ^ 2
+          local alpha = u < 0.12 and (u / 0.12) or ((1 - (u - 0.12) / 0.88) ^ 1.7)
+          FM.splashRing:SetSize(22 + 54 * easeOut, 22 + 54 * easeOut)
+          FM.splashRing:SetAlpha(0.90 * alpha)
+          FM.splashRing:Show()
+        else
+          FM.splashRing:SetAlpha(0)
+          FM.splashRing:Hide()
+        end
+      end
+
+      if FM.splashDrops then
+        local u = st.t / st.dropDur
+        local alpha = u < 0.10 and (u / 0.10) or ((1 - (u - 0.10) / 0.90) ^ 1.5)
+        for i, d in ipairs(FM.splashDrops) do
+          local spec = DROPLET_SPECS[i]
+          local dx = spec.vx * st.t
+          local dy = spec.vy * st.t + 0.5 * spec.g * st.t * st.t
+          local sz = spec.size * (1 - 0.30 * u)
+          d:ClearAllPoints()
+          d:SetPoint("CENTER", FM.splashHost, "CENTER", dx, dy)
+          d:SetSize(sz, sz)
+          d:SetAlpha(0.95 * alpha)
+          try(d.SetRotation, d, spec.rot * st.t)
+          d:Show()
+        end
+      end
+    else
+      clearSplashVisuals()
+      a.splash = nil
+    end
+  end
+
+  -- 0c. Stage 2: Cooler plop thump (0.28s damped vertical recoil, settles to exact (0, 5))
+  if a.coolerThump then
+    local st = a.coolerThump
+    local step = st._useDt ~= nil and st._useDt or dt
+    st._useDt = nil
+    st.t = st.t + step
+    if a.cooler or not (FM.cooler and FM.cooler:IsShown() and FM.frame) then
+      a.coolerThump = nil
+      if not a.cooler then restoreCoolerRest() end
+    elseif st.t < st.dur then
+      local u = st.t / st.dur
+      local dy = -3.5 * sin(u * pi) * exp(-4 * u)
+      FM.cooler:ClearAllPoints()
+      FM.cooler:SetPoint("TOP", FM.frame, "BOTTOM", COOLER_BASE_X, COOLER_BASE_Y + dy)
+    else
+      restoreCoolerRest()
+      a.coolerThump = nil
+    end
+  end
+
+  -- 0d. Stage 2: Folded Cooler button icy-gold glow flash (0.40s)
+  if a.coolerBtnGlow then
+    local st = a.coolerBtnGlow
+    local step = st._useDt ~= nil and st._useDt or dt
+    st._useDt = nil
+    st.t = st.t + step
+    if st.t < st.dur and FM.coolerBtnGlow and FM.coolerBtn and FM.coolerBtn:IsShown() then
+      local u = st.t / st.dur
+      local s = sin(u * pi)
+      FM.coolerBtnGlow:SetSize(108 + 26 * u, 38 + 14 * u)
+      FM.coolerBtnGlow:SetAlpha(0.90 * (s ^ 1.2))
+      FM.coolerBtnGlow:Show()
+    else
+      clearCoolerBtnGlow()
+      a.coolerBtnGlow = nil
+    end
+  end
+
   -- 1. Cooler slot pop (1.28x -> 1.0x over 0.35s) + ice-gold burst (0.45s)
   for idx, st in pairs(a.slotPops) do
     local b = FM.coolerSlots and FM.coolerSlots[idx]
-    st.t = st.t + dt
+    local step = st._useDt ~= nil and st._useDt or dt
+    st._useDt = nil
+    st.t = st.t + step
     if not b or not b:IsShown() then
       clearSlotAnimVisuals(b)
       a.slotPops[idx] = nil
@@ -2311,13 +2659,15 @@ function FM.stepAnim(dt)
     end
   end
 
-  -- 2. Rising "+1 <Fish Name>" floating catch toast (~18px rise over 1.4s)
+  -- 2. Rising "+1 <Fish Name>" floating catch toast (~20px rise over 1.4s)
   if a.toast then
     local st = a.toast
-    st.t = st.t + dt
+    local step = st._useDt ~= nil and st._useDt or dt
+    st._useDt = nil
+    st.t = st.t + step
     if st.t < st.dur and FM.catchToastWrap then
       local u = st.t / st.dur
-      local dy = 18 * (1 - (1 - u) ^ 2.2)
+      local dy = 20 * (1 - (1 - u) ^ 2.2)
       local alpha
       if u < 0.10 then
         alpha = u / 0.10
@@ -2345,7 +2695,9 @@ function FM.stepAnim(dt)
   -- 3. Playful damped spring bob/rock on Gone Fishin' sign (0.50s)
   if a.sign then
     local st = a.sign
-    st.t = st.t + dt
+    local step = st._useDt ~= nil and st._useDt or dt
+    st._useDt = nil
+    st.t = st.t + step
     if st.t < st.dur and FM.signWrap and FM.frame then
       local u = st.t / st.dur
       local decay = exp(-4.8 * u) * (1 - u)
@@ -2364,7 +2716,9 @@ function FM.stepAnim(dt)
   -- 4. Hanging lure cluster bob/sway (catch bob, bait horizontal sway, or cast soft bob)
   if a.dangle then
     local st = a.dangle
-    st.t = st.t + dt
+    local step = st._useDt ~= nil and st._useDt or dt
+    st._useDt = nil
+    st.t = st.t + step
     if st.t < st.dur and FM.dangleWrap and FM.frame then
       local u = st.t / st.dur
       local dx, dy, rot = 0, 0, 0
@@ -2520,6 +2874,7 @@ function FM.syncCoolerVisibility(snap)
   FM.styleCoolerToggle()
   if not snap and FM.anim.cooler then return end
   FM.anim.cooler = nil
+  FM.anim.coolerThump = nil
   local shouldShow = FM.frame and FM.frame:IsShown() and FM.isCoolerOpen()
   if FM.frame then
     FM.cooler:ClearAllPoints()
@@ -2545,6 +2900,7 @@ function FM.toggleCooler()
     if abs(target - cur) < 0.001 then
       FM.syncCoolerVisibility(true)
     else
+      FM.anim.coolerThump = nil
       FM.anim.cooler = { t = 0, dur = 0.16, from = cur, to = target, cur = cur }
       FM.cooler:Show()
       FM.cooler:SetAlpha(cur)
