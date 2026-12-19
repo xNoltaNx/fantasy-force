@@ -149,7 +149,6 @@ do
   mouse(Z, CX, CY)
   local sounds = #Z.soundFiles
   FakeGame.keyDown(Z, "Q")
-  tick(Z, 0.17)
   check(W.shown(), "holding the key opens the pie")
   check(#Z.soundFiles == sounds + 1 and Z.soundFiles[#Z.soundFiles].path:find("RpOpen", 1, true), "with the wheel's own open sound")
   local px, py = centre(Z, wheelFrame(Z))
@@ -317,7 +316,6 @@ do
   FakeGame.keyDown(Z, "Q")
   tick(Z, 0.1)
   FakeGame.keyUp(Z, "Q")
-  tick(Z, 0.25)
   check(W.shown(), "a tap leaves the pie open")
   tick(Z, 0.3)
   local px, py = centre(Z, wheelFrame(Z))
@@ -571,7 +569,6 @@ do
   E.shift = true
   FakeGame.keyDown(E, "F")
   E.shift = false
-  tick(E, 0.2)
   check(E.ns.rpWheel.shown(), "Shift-F opens the pie")
   tick(E, 0.3)
   toward(E, sliceFor(E, "hello"), CX, CY, 100)
@@ -646,9 +643,7 @@ do
   check(FakeGame.keyDown(E, "ENTER") == "OPENCHAT", "Enter reaches its binding (the chat box)")
   FakeGame.keyUp(E, "ENTER")
   mouse(E, CX, CY)
-  check(FakeGame.keyDown(E, "Q") == COMMAND, "the pie's key runs with the editor up")
-  tick(E, 0.2)
-  check(E.ns.rpWheel.shown(), "the pie's key opens the pie with the editor up")
+  check(FakeGame.keyDown(E, "Q") == COMMAND and E.ns.rpWheel.shown(), "the pie's key opens the pie with the editor up")
   tick(E, 0.3)
   FakeGame.keyUp(E, "Q")
   tick(E, 0.3)

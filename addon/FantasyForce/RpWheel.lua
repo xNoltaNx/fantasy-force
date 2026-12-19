@@ -684,7 +684,6 @@ end
 
 -- The situations fold back into the icon, the last first, faster than they came; now: at once (no animation).
 function wheel.close(now)
-  if ns.rpPie and ns.rpPie.cancelTap then pcall(ns.rpPie.cancelTap) end
   local f = wheel.frame
   local was = wheel.isOpen
   wheel.isOpen, wheel.held, wheel.aimed = false, false, nil
