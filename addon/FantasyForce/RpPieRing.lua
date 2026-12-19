@@ -1837,8 +1837,8 @@ G.FLYOUT = G.kind({
   released = function(item, sent)
     if item.fishingMode and ns.fishingMode then
       if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
-      wheel.close()
       ns.fishingMode.onProfFishing()
+      wheel.close()
       return true
     end
     if item.isTrade and ns.rpTradeAd then
@@ -1880,8 +1880,8 @@ G.FLYOUT = G.kind({
         print_("you haven't learned " .. A.spellName(rb.opt) .. " yet.")
         return
       end
-      wheel.close()
       ns.fishingMode.onProfFishing()
+      wheel.close()
       return
     end
     if rb.item and rb.item.isTrade and ns.rpTradeAd then

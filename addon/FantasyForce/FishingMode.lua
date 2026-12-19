@@ -972,6 +972,8 @@ end
 
 function FM.enter(opts)
   local fromSetSwap = type(opts) == "table" and opts.fromSetSwap and true or false
+  local speak = type(opts) == "table" and opts.speak and true or false
+  local wasActive = FM.active and true or false
   local swapSet = type(opts) == "table" and opts.set or nil
   if inCombat() then
     if not fromSetSwap then print_("Fishing mode waits till the fight's over.") end
@@ -1007,6 +1009,7 @@ function FM.enter(opts)
   end
 
   -- Equip Fishing Equipment Set + linked transmog Look (skip redundant swap when triggered by set swap)
+  if not wasActive and speak and not FM._spokeStart then pcall(FM.speakStart) end
   if fishSet and not fromSetSwap then
     FM._internalSwap = true
     try(C_EquipmentSet and C_EquipmentSet.UseEquipmentSet, fishSet.id)
@@ -1103,20 +1106,20 @@ function FM.exit(arg)
   db.combatSet = nil
   db.combatSlots = nil
   db.combatLook = nil
-  FM.hideTacklebox()
+  FM._spokeStart = false; FM.hideTacklebox()
   if keepCurrentGear then FM.recordCombatState() end
   pcall(rp.redraw)
   return true
 end
 
 -- Auto-enter Fishing Mode when equipping a Fishing set; auto-exit cleanly when equipping any non-Fishing set.
-function FM.onSetEquipped(setOrId)
+function FM.onSetEquipped(setOrId, speak)
   if inCombat() or FM._internalSwap or setOrId == nil then return end
   local set = type(setOrId) == "table" and setOrId or findSetById(setOrId)
   if not set then return end
   if FM.isFishingSet(set) then
     if not FM.isActive() then
-      FM.enter({ fromSetSwap = true, set = set })
+      FM.enter({ fromSetSwap = true, set = set, speak = speak })
     end
   else
     if FM.isActive() then
@@ -1230,7 +1233,7 @@ function FM.onProfFishing()
     end
     return true
   end
-  return FM.enter()
+  return FM.enter({ speak = true })
 end
 
 -- Professions -> Fishing slot descriptor (called by RpPieRing.lua's G.FLYOUT).
@@ -1294,6 +1297,7 @@ function FM.exitLabel()
   return (voice and FM.EXIT_LABELS[voice]) or "Back to Work"
 end
 
+FM.startCache = {}
 FM.catchCache = {}
 FM.doneCache = {}
 
@@ -1315,12 +1319,33 @@ local function voiceSituation(cache, lineKey, label, who)
   return sit
 end
 
+local function startSituation(who)
+  return voiceSituation(FM.startCache, "fishingstart", "Gone Fishin'", who)
+end
+
 local function catchSituation(who)
   return voiceSituation(FM.catchCache, "fishingcatch", "Fishing Catch", who)
 end
 
 local function doneSituation(who)
   return voiceSituation(FM.doneCache, "fishingdone", "Back to Work", who)
+end
+
+function FM.speakStart()
+  if inCombat() then return false end
+  if not (ns.rp and type(ns.rp.who) == "function" and type(ns.rp.say) == "function" and R) then return false end
+  local okWho, who = pcall(ns.rp.who)
+  if not okWho or type(who) ~= "table" then return false end
+  local sit = startSituation(who)
+  if not (sit and type(sit.lines) == "table" and #sit.lines > 0) then return false end
+  local line = R.next(initDB(), who, sit, nil, ns.rp.targetFor(sit))
+  if not line then return false end
+  local err = ns.rp.say(line, ns.rp.channel(false, sit), false, sit)
+  if err == nil then
+    FM.lastLineAt = now(); FM._spokeStart = true
+    return true
+  end
+  return false
 end
 
 function FM.speakDone()
@@ -3349,16 +3374,16 @@ end
 function FM.slash(rest)
   local arg = strlower(trim(rest))
   if arg == "on" or arg == "enter" or arg == "start" then
-    FM.enter()
+    FM.enter({ speak = true })
     return nil
   elseif arg == "off" or arg == "exit" or arg == "stop" or arg == "combat" then
     FM.exit()
     return nil
   elseif arg == "box" or arg == "ui" or arg == "tacklebox" then
-    if FM.active then FM.showTacklebox() else FM.enter() end
+    if FM.active then FM.showTacklebox() else FM.enter({ speak = true }) end
     return nil
   end
-  if FM.active then FM.exit() else FM.enter() end
+  if FM.active then FM.exit() else FM.enter({ speak = true }) end
   return nil
 end
 

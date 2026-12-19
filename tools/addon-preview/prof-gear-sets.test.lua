@@ -675,4 +675,52 @@ do
   check(#(c.env.UISpecialFrames or {}) == 0, "zero UISpecialFrames entries")
 end
 
+-- ============================================================================
+-- Section 8: Voice-matched RP line when transforming into Fishing Mode
+-- ============================================================================
+do
+  local c = mk()
+  local FM = c.ns.fishingMode
+  local Cls = c.ns.RpClasses
+  local V = c.ns.RpVoices
+
+  -- All 7 voices exist in C.LINES.ALL.fishingstart
+  check(type(Cls.LINES.ALL.fishingstart) == "table", "C.LINES.ALL.fishingstart table must exist")
+  for _, v in ipairs(V.VOICES) do
+    local list = Cls.LINES.ALL.fishingstart[v.key]
+    check(type(list) == "table" and #list >= 5, "fishingstart must have lines for voice " .. tostring(v.key))
+  end
+
+  -- Hardware slash `/ff fish on` speaks 1 voice-matched grim fishingstart line with zero blocks
+  c.ns.rp.charDB().rpVoice = { voice = "grim", strength = 0 }
+  local n0 = #(c.said or {})
+  FakeGame.runSlash(c, "/rp fish on")
+  check(FM.isActive(), "/ff fish on enters Fishing Mode")
+  check(#(c.said or {}) == n0 + 1, "transforming into Fishing Mode via /ff fish speaks 1 RP line")
+  check(#c.blocked == 0, "/ff fish speak has zero hardware blocks: " .. tostring(c.blocked[1]))
+  -- Calling `/ff fish on` again while already active does NOT double-speak
+  FakeGame.runSlash(c, "/rp fish on")
+  check(#(c.said or {}) == n0 + 1, "re-entering while already active does not double-speak")
+  FM.exit({ keepCurrentGear = true })
+
+  -- Clicking Equip on a Fishing-tagged set speaks 1 voice-matched jovial line with zero blocks
+  c.ns.rp.charDB().rpVoice = { voice = "jovial", strength = 0 }
+  c.ns.char.setProfessionTag(3, "fishing")
+  selectSetRow(c, 3)
+  local n1 = #(c.said or {})
+  FakeGame.click(c, c.ns.char.setsSheet.equip)
+  check(FM.isActive(), "clicking Equip on Fishing-tagged set enters Fishing Mode")
+  check(#(c.said or {}) == n1 + 1, "clicking Equip on Fishing-tagged set speaks 1 RP line")
+  check(#c.blocked == 0, "Equip click speak has zero hardware blocks: " .. tostring(c.blocked[1]))
+  FM.exit({ keepCurrentGear = true })
+
+  -- Async EQUIPMENT_SWAP_FINISHED enters Fishing Mode silently with zero hardware-event blocks
+  local n2 = #(c.said or {})
+  c.env.C_EquipmentSet.UseEquipmentSet(3)
+  c.fire("EQUIPMENT_SWAP_FINISHED", true, 3)
+  check(FM.isActive(), "async EQUIPMENT_SWAP_FINISHED enters Fishing Mode")
+  check(#(c.said or {}) == n2, "async event stays silent to avoid WoW 12.0 ADDON_ACTION_BLOCKED")
+  check(#c.blocked == 0, "async EQUIPMENT_SWAP_FINISHED has zero hardware blocks: " .. tostring(c.blocked[1]))
+end
+
 print("prof-gear-sets: all checks passed")

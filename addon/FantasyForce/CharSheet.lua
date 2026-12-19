@@ -795,7 +795,7 @@ local function closeOtherProfUIs(prof)
 end
 
 -- Notifies Fishing Mode and closes mismatched Cooking/First Aid UIs when a set is equipped out of combat.
-function C.onSetEquipped(setOrId)
+function C.onSetEquipped(setOrId, speak)
   if inFight() or setOrId == nil then return end
   local set = setOrId
   if type(set) ~= "table" then
@@ -808,7 +808,7 @@ function C.onSetEquipped(setOrId)
   end
   local prof = C.setProfession(set)
   if ns.fishingMode and type(ns.fishingMode.onSetEquipped) == "function" then
-    pcall(ns.fishingMode.onSetEquipped, set)
+    pcall(ns.fishingMode.onSetEquipped, set, speak)
   end
   closeOtherProfUIs(prof)
 end
@@ -847,7 +847,7 @@ ff.lookMacro = function(id, force) return C.lookMacro(id, force) end
 ff.setMacro = function(set, force) return C.setMacro(set, force) end
 ff.setProfession = function(setOrId) return C.setProfession(setOrId) end
 ff.setProfessionTag = function(setId, prof) return C.setProfessionTag(setId, prof) end
-ff.onSetEquipped = function(setOrId) return C.onSetEquipped(setOrId) end
+ff.onSetEquipped = function(setOrId, speak) return C.onSetEquipped(setOrId, speak) end
 
 function C.drawSetsSoon()
   if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end
@@ -978,6 +978,9 @@ function C.makeSetsSheet(s)
       if down or not S.selected or inFight() then return end
       if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
         pcall(ns.fishingMode.recordCombatState)
+      end
+      if ns.fishingMode and not ns.fishingMode.isActive() and type(ns.fishingMode.isFishingSet) == "function" and ns.fishingMode.isFishingSet(S.selected) and type(ns.fishingMode.speakStart) == "function" then
+        pcall(ns.fishingMode.speakStart)
       end
     end)
     eq:SetScript("PostClick", function(_, _, down)
