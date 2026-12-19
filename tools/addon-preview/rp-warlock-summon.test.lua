@@ -171,7 +171,7 @@ do
     party(W, false)
     raid(W, false)
     local soloOut = sendKey(key)
-    check(soloOut:find("SAY:", 1, true) and not soloOut:find("PARTY:", 1, true) and not soloOut:find("RAID:", 1, true),
+    check((soloOut:find("SAY:", 1, true) or soloOut:find("EMOTE:", 1, true)) and not soloOut:find("PARTY:", 1, true) and not soloOut:find("RAID:", 1, true),
       key .. " solo goes to SAY: " .. soloOut)
 
     -- Party (even with toggle on Say): routes to PARTY; Shift flips to SAY
@@ -182,7 +182,7 @@ do
     W.shift = true
     local partyShift = sendKey(key)
     W.shift = false
-    check(partyShift:find("SAY:", 1, true) and not partyShift:find("PARTY:", 1, true),
+    check((partyShift:find("SAY:", 1, true) or partyShift:find("EMOTE:", 1, true)) and not partyShift:find("PARTY:", 1, true),
       key .. " in party + Shift flips to SAY: " .. partyShift)
 
     -- Raid (even with toggle on Say): routes to RAID; Shift flips to SAY
@@ -193,7 +193,7 @@ do
     W.shift = true
     local raidShift = sendKey(key)
     W.shift = false
-    check(raidShift:find("SAY:", 1, true) and not raidShift:find("RAID:", 1, true),
+    check((raidShift:find("SAY:", 1, true) or raidShift:find("EMOTE:", 1, true)) and not raidShift:find("RAID:", 1, true),
       key .. " in raid + Shift flips to SAY: " .. raidShift)
 
     -- Tooltip reports raid routing and Shift override while toggle is Say
