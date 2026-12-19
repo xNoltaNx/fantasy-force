@@ -1090,7 +1090,7 @@ function G.campfireTipLines(tt, s)
     try(tt.AddLine, tt, "Uses out of combat.", 0.5, 0.85, 1, true)
   else
     try(tt.AddLine, tt, "Builds a campfire. (" .. tostring(kit.count or 0) .. " in bags)", 0.5, 0.85, 1, true)
-    local cd = A.itemCooldown and A.itemCooldown(kit.itemID) or 0
+    local cd = A.itemCooldownSeconds and A.itemCooldownSeconds(kit.itemID) or 0
     if cd > 0 then
       try(tt.AddLine, tt, "Cooldown: " .. R.restClock(cd), 1, 0.5, 0.3, true)
     end

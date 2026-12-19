@@ -368,7 +368,7 @@ function A.campfireKits()
 end
 
 -- Seconds remaining on an item's cooldown (0 when ready or unknown).
-function A.itemCooldown(itemID)
+function A.itemCooldownSeconds(itemID)
   if not itemID then return 0 end
   local fn = (type(C_Container) == "table" and C_Container.GetItemCooldown)
     or (type(C_Item) == "table" and C_Item.GetItemCooldown) or GetItemCooldown

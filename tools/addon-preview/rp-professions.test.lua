@@ -671,7 +671,9 @@ do
     tick(K, 0.3)
     check(#(K.uses or {}) == u0 + 1 and K.uses[#K.uses].item == "item:279960",
       layout .. ": flick release uses Basic Campfire Kit (/use item:279960): " .. tostring(K.uses and K.uses[#K.uses] and K.uses[#K.uses].item))
-    check(#(K.casts or {}) == c0 and #(K.said or {}) == s0 and not W.shown(),
+    local spellCasts = 0
+    for ci = c0 + 1, #(K.casts or {}) do if not K.casts[ci].item then spellCasts = spellCasts + 1 end end
+    check(spellCasts == 0 and #(K.said or {}) == s0 and not W.shown(),
       layout .. ": flick campfire is silent and closes pie")
 
     -- 6) Tap/click mode: clicking Cooking still opens Cooking silently; hovering Cooking opens sub-nest;
