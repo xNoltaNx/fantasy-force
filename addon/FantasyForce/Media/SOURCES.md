@@ -10,9 +10,9 @@ Thumbs Up (`RpThumbUp.tga`, Yes: armored gold gauntlet with emerald arcane glow)
 armored gold gauntlet with crimson ember glow), Laugh (`RpLaugh.tga`, Laugh: laughing burnished-gold comedy mask with
 amber mirth sparks), Hello (`RpHello.tga`, Hello: open-palm armored gold gauntlet waving with sky-blue and gold
 sparkles), Sorry (`RpSorry.tga`, Sorry: two armored gold gauntlets pressed together in earnest apology with soft
-misty-blue aura), Bye (`RpBye.tga`, Bye: cloaked adventurer walking out an arched tavern doorway into a blazing
-golden sunset road waving goodbye), and Victory (`RpVictory.tga`, Victory: gleaming gold champion's trophy chalice wreathed in emerald-gold
-laurels against royal cobalt) — all 128x128 uncompressed 32-bit RGBA circular-cropped TGAs, bottom-left origin,
+misty-blue aura), Bye (`RpBye.tga`, Bye: open wooden arched tavern doorway glowing with golden sunset light and a bold gleaming ivory-and-gold curved exit arrow sweeping outward against deep twilight indigo),
+and Victory (`RpVictory.tga`, Victory: single gleaming bright-gold champion's trophy chalice with sweeping handles and soft golden halo against uncluttered royal indigo)
+— all 128x128 uncompressed 32-bit RGBA circular-cropped TGAs, bottom-left origin,
 generated on 19 Dec via Proofer's Gemini plan image model at $0 in Classic WoW painterly ability-icon style (ours to
 ship). Its open and close sounds are our own (RpOpen*.ogg, RpClose*.ogg,
 below), and so are the voice wizard's (RpWiz*.ogg, below them).
@@ -76,7 +76,7 @@ cuts it 16:9 and squeezes it to 1024x512; the wizard shows a 2.48:1 part of it.
 
 ### RP Talk custom icons (`RpWish.tga`)
 
-- **`RpWish.tga` (`128x128`, 32-bit uncompressed RGBA, bottom-left origin):** Hand-painted Classic World of Warcraft ability icon for the `/rp wish` Talk situation (19 Dec 2026), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan; original work, ours to ship): a pair of chunky ornate antique-gold and carved ivory Warcraft tavern dice tumbling mid-air with glowing gilded pips, radiant golden fortune sparkles, and a warm emerald-gold luck aura against a deep royal-midnight shadow backdrop, circular-cropped with clean anti-aliased exterior alpha (`r=61..63px`) so it sits cleanly inside `RpRing.tga` with zero corner bleed.
+- **`RpWish.tga` (`128x128`, 32-bit uncompressed RGBA, bottom-left origin):** Hand-painted Classic World of Warcraft ability icon for the `/rp wish` Talk situation (19 Dec 2026, v2 36px readability redesign), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan; original work, ours to ship): a single oversized chunky 3/4-view carved ivory-white and burnished-gold Warcraft gaming die with bold, deeply recessed jet-black pips (`5` top, `3` left, `2` right) popping off a clean dark emerald-teal vignette backdrop, circular-cropped with clean anti-aliased exterior alpha (`r=61..63px`) so it sits cleanly inside `RpRing.tga` with zero corner bleed.
 
 ## Toxic.ogg (a toxic player nearby)
 
