@@ -8116,6 +8116,9 @@ kos.RED = "|cffff3030"
 kos.frames = {}
 -- our badge per nameplate, kept here: a field written onto one of the game's nameplate frames taints it
 kos.plates = setmetatable({}, { __mode = "k" })
+-- unit token -> nameplate frame, so NAME_PLATE_UNIT_REMOVED (after GetNamePlateForUnit is already nil)
+-- or a plate that becomes forbidden or recycled still knows which plate's badges to hide
+kos.plateByUnit = {}
 
 function kos.alertsOn() return initDB().kosAlerts ~= false end
 
@@ -8505,15 +8508,60 @@ end
 
 -- ---------------------------------------------------------------- nameplates --
 
+do
+local function rawPlateFor(unit)
+  return unit and C_NamePlate and try(C_NamePlate.GetNamePlateForUnit, unit) or nil
+end
+
 function kos.plateFor(unit)
-  local plate = C_NamePlate and try(C_NamePlate.GetNamePlateForUnit, unit)
+  local plate = rawPlateFor(unit)
   if not plate or try(plate.IsForbidden, plate) then return nil end
   return plate
 end
 
+-- Safely hides our badges on a nameplate frame (even if the plate was detached or became forbidden).
+function kos.hidePlate(plate)
+  if not plate then return end
+  local b = kos.plates[plate]
+  if b then pcall(b.Hide, b) end
+  b = toxic.plates and toxic.plates[plate]
+  if b then pcall(b.Hide, b) end
+  b = goat.plates and goat.plates[plate]
+  if b then pcall(b.Hide, b) end
+end
+
+local function plateOwnedByOther(plate, exceptUnit)
+  for u, p in pairs(kos.plateByUnit) do
+    if p == plate and u ~= exceptUnit then return true end
+  end
+  return false
+end
+
+local function clearPlateOwners(plate, exceptUnit)
+  for u, p in pairs(kos.plateByUnit) do
+    if p == plate and u ~= exceptUnit then kos.plateByUnit[u] = nil end
+  end
+end
+
 function kos.plateAdded(unit)
   local plate = kos.plateFor(unit)
-  if not plate then return end
+  local prev = unit and kos.plateByUnit[unit] or nil
+  if prev and prev ~= plate then
+    kos.plateByUnit[unit] = nil
+    if not plateOwnedByOther(prev, unit) then kos.hidePlate(prev) end
+  end
+  if not plate then
+    -- If the unit's plate became forbidden, hide any badge attached earlier (table key lookup only)
+    local raw = rawPlateFor(unit)
+    if raw then
+      kos.hidePlate(raw)
+      clearPlateOwners(raw)
+    end
+    if unit then kos.plateByUnit[unit] = nil end
+    return
+  end
+  clearPlateOwners(plate, unit)
+  if unit then kos.plateByUnit[unit] = plate end
   local marked = kos.index().count + toxic.index().count + goat.index().count > 0
   local info = marked and kos.unitInfo(unit) or false
   local k = kos.forUnit(unit, info)
@@ -8523,7 +8571,7 @@ function kos.plateAdded(unit)
   if goat.plateAdded then pcall(goat.plateAdded, unit, plate, k ~= nil or (ok and green), info or false) end
   local b = kos.plates[plate]
   if not k then
-    if b then b:Hide() end
+    if b then pcall(b.Hide, b) end
     return
   end
   if not b then
@@ -8539,25 +8587,59 @@ end
 
 function kos.plateRemoved(unit)
   local plate = kos.plateFor(unit)
-  if plate and kos.plates[plate] then kos.plates[plate]:Hide() end
-  if plate and toxic.plates and toxic.plates[plate] then toxic.plates[plate]:Hide() end
-  if plate and goat.plates and goat.plates[plate] then goat.plates[plate]:Hide() end
+  local raw = not plate and rawPlateFor(unit) or nil
+  local prev = unit and kos.plateByUnit[unit] or nil
+  if unit then kos.plateByUnit[unit] = nil end
+  if plate then kos.hidePlate(plate) end
+  if raw and raw ~= plate then
+    kos.hidePlate(raw)
+    clearPlateOwners(raw)
+  end
+  if prev and prev ~= plate and prev ~= raw and not plateOwnedByOther(prev, unit) then
+    kos.hidePlate(prev)
+  end
+end
 end
 
--- Every nameplate's unit token now shown.
+-- Every active, non-forbidden nameplate's unit token now shown.
 function kos.plateUnits()
   local out = {}
   for _, plate in ipairs(C_NamePlate and try(C_NamePlate.GetNamePlates) or {}) do
-    local u = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-    if type(u) == "string" then out[#out + 1] = u end
+    if plate and not try(plate.IsForbidden, plate) then
+      local u = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+      if type(u) == "string" then out[#out + 1] = u end
+    end
   end
   return out
 end
 
--- The marks changed: every badge says so again.
+-- The marks changed, or the zone did: every badge says so again, and detached or forbidden plates are cleared.
 function kos.refresh()
   for unit in pairs(kos.UNIT_FRAMES) do pcall(kos.updateUnit, unit) end
-  for _, u in ipairs(kos.plateUnits()) do pcall(kos.plateAdded, u) end
+  local live, units = {}, {}
+  for _, plate in ipairs(C_NamePlate and try(C_NamePlate.GetNamePlates) or {}) do
+    if plate and not try(plate.IsForbidden, plate) then
+      local u = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+      if type(u) == "string" and kos.plateFor(u) == plate then
+        live[plate] = true
+        units[#units + 1] = u
+      end
+    end
+  end
+  for _, plates in ipairs({ kos.plates, toxic.plates, goat.plates }) do
+    if type(plates) == "table" then
+      for plate in pairs(plates) do
+        if not live[plate] then kos.hidePlate(plate) end
+      end
+    end
+  end
+  for unit, plate in pairs(kos.plateByUnit) do
+    if not live[plate] or kos.plateFor(unit) ~= plate then
+      kos.plateByUnit[unit] = nil
+      if not live[plate] then kos.hidePlate(plate) end
+    end
+  end
+  for _, u in ipairs(units) do pcall(kos.plateAdded, u) end
 end
 
 -- ------------------------------------------------------------------ tooltip --
@@ -9076,7 +9158,7 @@ function kos.sideUI(list, style)
     k, info = list.forUnit(unit, info)
     local b = list.plates[plate]
     if not k then
-      if b then b:Hide() end
+      if b then pcall(b.Hide, b) end
       return false
     end
     if not b then
@@ -10037,7 +10119,7 @@ kos.events = CreateFrame and CreateFrame("Frame") or nil
 if kos.events then
   local ev = kos.events
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED",
-    "NAME_PLATE_UNIT_REMOVED", "PLAYER_DEAD", "DUEL_REQUESTED", "DUEL_FINISHED",
+    "NAME_PLATE_UNIT_REMOVED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_DEAD", "DUEL_REQUESTED", "DUEL_FINISHED",
     "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_ROSTER_UPDATE", -- for toxic and GOATED marks
     "UPDATE_MOUSEOVER_UNIT" }) do
     pcall(ev.RegisterEvent, ev, e)
@@ -10074,6 +10156,8 @@ if kos.events then
       pcall(kos.plateAdded, arg1)
     elseif event == "NAME_PLATE_UNIT_REMOVED" then
       pcall(kos.plateRemoved, arg1)
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+      pcall(kos.refresh)
     elseif event == "PLAYER_DEAD" then
       pcall(kos.died)
     elseif event == "DUEL_REQUESTED" then

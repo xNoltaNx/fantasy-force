@@ -936,3 +936,212 @@ do
   from = answer({ name = "Mira Dawnfeather", guild = "Fantasy Force", guid = "Player-1-M" })
   check(said(P, "Mira Dawnfeather is in Fantasy Force.", from), "a guildmate: says so")
 end
+
+-- ------------------------------------------- recycled, detached and forbidden nameplates --
+-- Regression: NAME_PLATE_UNIT_REMOVED can fire after GetNamePlateForUnit already returns nil (or when a
+-- plate becomes forbidden inside an instance). Recycled frames must never carry stale GOATED/Toxic/KOS badges.
+do
+  local N = mk("Nora Flint", "MAGE", "Player-1-N2", { sendAddon = function() return 0 end })
+  clients[#clients] = nil
+  N.fire("PLAYER_LOGIN")
+  N.fire("GUILD_ROSTER_UPDATE")
+  local kosN, toxicN, goatN = N.ns.ff.kos, N.ns.ff.toxic, N.ns.ff.goat
+
+  N.slash("kos Pip Swiftwind - camps")
+  N.slash("toxic Pip Swiftwind - loot")
+  N.slash("goat Pip Swiftwind - heals")
+  N.slash("goat Quin Ash - crisp decurses")
+
+  local BOB = { name = "Bob Stone", class = "WARRIOR", race = "Human", level = 60, guid = "Player-1-BOB" }
+  local plateForUnit, activePlates = {}, {}
+
+  local function mkPlate(name)
+    local raw = N.env.CreateFrame("Frame", name, N.env.UIParent)
+    local forbidden = false
+    rawset(raw, "IsForbidden", function() return forbidden end)
+    local proxy = setmetatable({
+      _setForbidden = function(v) forbidden = v and true or false end,
+      _raw = raw,
+    }, {
+      __index = function(_, k)
+        if k == "IsForbidden" then return rawget(raw, "IsForbidden") end
+        if forbidden and k:sub(1, 1) ~= "_" then
+          error("attempted to read " .. tostring(k) .. " on a forbidden nameplate", 2)
+        end
+        return raw[k]
+      end,
+      __newindex = function(_, k, v)
+        if k:sub(1, 1) ~= "_" then
+          error("addon tainted nameplate by writing field " .. tostring(k), 2)
+        end
+        rawset(raw, k, v)
+      end,
+    })
+    return proxy
+  end
+
+  local function allShown(plate)
+    return shown(kosN.plates[plate]) and shown(toxicN.plates[plate]) and shown(goatN.plates[plate])
+  end
+  local function anyShown(plate)
+    return shown(kosN.plates[plate]) or shown(toxicN.plates[plate]) or shown(goatN.plates[plate])
+  end
+
+  N.env.C_NamePlate = {
+    GetNamePlateForUnit = function(u) return plateForUnit[u] end,
+    GetNamePlates = function() return activePlates end,
+  }
+
+  local plate1 = mkPlate("NamePlate1")
+  local plate2 = mkPlate("NamePlate2")
+
+  -- 1. NAME_PLATE_UNIT_REMOVED fires AFTER GetNamePlateForUnit already returns nil, then plate1 is
+  --    recycled onto an unmarked groupmate (including as a forbidden friendly plate inside an instance).
+  rawset(plate1._raw, "namePlateUnitToken", "nameplate1")
+  plateForUnit.nameplate1 = plate1
+  activePlates = { plate1 }
+  N.units.nameplate1 = PIP
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(allShown(plate1), "marked player shows KOS, Toxic and GOATED badges on plate1")
+  check(kosN.plateByUnit.nameplate1 == plate1, "plateByUnit tracks nameplate1 -> plate1")
+
+  -- WoW unbinds nameplate1 before firing NAME_PLATE_UNIT_REMOVED
+  plateForUnit.nameplate1 = nil
+  rawset(plate1._raw, "namePlateUnitToken", nil)
+  activePlates = {}
+  N.units.nameplate1 = nil
+  N.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+  check(not anyShown(plate1), "all three badges hide even when GetNamePlateForUnit is already nil on REMOVED")
+  check(kosN.plateByUnit.nameplate1 == nil, "plateByUnit clears nameplate1 on REMOVED")
+
+  -- Inside an instance: plate1 is recycled onto unmarked groupmate BOB as a forbidden plate,
+  -- while marked player PIP gets plate2 (non-forbidden). Only PIP should wear badges.
+  plate1._setForbidden(true)
+  plateForUnit.nameplate2 = plate1
+  N.units.nameplate2 = BOB
+  rawset(plate2._raw, "namePlateUnitToken", "nameplate1")
+  plateForUnit.nameplate1 = plate2
+  N.units.nameplate1 = PIP
+  activePlates = { plate1, plate2 }
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(not anyShown(plate1), "recycled forbidden plate on unmarked groupmate stays badge-free")
+  check(allShown(plate2), "marked player on plate2 still wears all three badges")
+
+  -- Clean up plate2
+  plateForUnit.nameplate1 = nil
+  activePlates = {}
+  N.units.nameplate1 = nil
+  N.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+  check(not anyShown(plate2), "plate2 badges hide on REMOVED")
+
+  -- 2. Plate becomes forbidden without NAME_PLATE_UNIT_REMOVED firing first (same unit & recycled unit)
+  plate1._setForbidden(false)
+  rawset(plate1._raw, "namePlateUnitToken", "nameplate1")
+  plateForUnit.nameplate1 = plate1
+  activePlates = { plate1 }
+  N.units.nameplate1 = PIP
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(allShown(plate1), "plate1 wears badges before becoming forbidden")
+
+  plate1._setForbidden(true)
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(not anyShown(plate1) and kosN.plateByUnit.nameplate1 == nil,
+    "badges hide when same unit's plate becomes forbidden")
+
+  -- Now plate1 is owned by nameplate1 (PIP), becomes forbidden and is recycled to nameplate2 (BOB)
+  -- without NAME_PLATE_UNIT_REMOVED("nameplate1") ever firing
+  plate1._setForbidden(false)
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(allShown(plate1), "plate1 wears badges again")
+  plate1._setForbidden(true)
+  plateForUnit.nameplate1 = nil
+  plateForUnit.nameplate2 = plate1
+  N.units.nameplate1 = nil
+  N.units.nameplate2 = BOB
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+  check(not anyShown(plate1) and kosN.plateByUnit.nameplate1 == nil and kosN.plateByUnit.nameplate2 == nil,
+    "badges hide when a plate becomes forbidden and is recycled to another unit without REMOVED")
+
+  -- 3. Unit moves to a different plate (old plate hidden); plate reused by another unit before late REMOVED
+  plate1._setForbidden(false)
+  plate2._setForbidden(false)
+  plateForUnit = { nameplate1 = plate1 }
+  rawset(plate1._raw, "namePlateUnitToken", "nameplate1")
+  activePlates = { plate1 }
+  N.units.nameplate1 = PIP
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(allShown(plate1), "nameplate1 starts on plate1")
+
+  -- nameplate1 moves directly to plate2 (no REMOVED for plate1)
+  plateForUnit = { nameplate1 = plate2 }
+  rawset(plate1._raw, "namePlateUnitToken", nil)
+  rawset(plate2._raw, "namePlateUnitToken", "nameplate1")
+  activePlates = { plate2 }
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(not anyShown(plate1) and allShown(plate2) and kosN.plateByUnit.nameplate1 == plate2,
+    "switching a unit to a new plate hides the old plate's badges")
+
+  -- plate2 is taken over by nameplate2 (PIP) before late REMOVED for nameplate1 arrives
+  plateForUnit = { nameplate2 = plate2 }
+  rawset(plate2._raw, "namePlateUnitToken", "nameplate2")
+  N.units.nameplate2 = PIP
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+  check(kosN.plateByUnit.nameplate1 == nil and kosN.plateByUnit.nameplate2 == plate2 and allShown(plate2),
+    "new unit taking over plate2 clears stale nameplate1 mapping")
+  N.units.nameplate1 = nil
+  N.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+  check(allShown(plate2), "late REMOVED for old unit does not hide the new owner's badges on plate2")
+
+  -- 4. kos.refresh(), PLAYER_ENTERING_WORLD and ZONE_CHANGED_NEW_AREA hide detached & forbidden plates
+  plateForUnit = { nameplate1 = plate1, nameplate2 = plate2 }
+  rawset(plate1._raw, "namePlateUnitToken", "nameplate1")
+  rawset(plate2._raw, "namePlateUnitToken", "nameplate2")
+  activePlates = { plate1, plate2 }
+  N.units.nameplate1 = PIP
+  N.units.nameplate2 = QUIN
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+  check(allShown(plate1) and shown(goatN.plates[plate2]), "both plates active and wearing badges")
+
+  -- Detach plate1 (gone from GetNamePlates) and forbid plate2 (still in GetNamePlates!)
+  plateForUnit = { nameplate2 = plate2 }
+  plate2._setForbidden(true)
+  activePlates = { plate2 }
+  check(#kosN.plateUnits() == 0, "plateUnits skips forbidden plates without error")
+  kosN.refresh()
+  check(not anyShown(plate1), "kos.refresh hides badges on detached plate1")
+  check(not anyShown(plate2), "kos.refresh hides badges on forbidden plate2")
+  check(next(kosN.plateByUnit) == nil, "kos.refresh prunes stale plateByUnit entries")
+
+  -- PLAYER_ENTERING_WORLD clears stale plates after zone transition
+  plate2._setForbidden(false)
+  plateForUnit = { nameplate1 = plate1 }
+  rawset(plate1._raw, "namePlateUnitToken", "nameplate1")
+  activePlates = { plate1 }
+  N.units.nameplate1 = PIP
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(allShown(plate1), "plate1 wears badges before zoning")
+  plateForUnit = {}
+  activePlates = {}
+  N.fire("PLAYER_ENTERING_WORLD")
+  check(not anyShown(plate1) and next(kosN.plateByUnit) == nil,
+    "PLAYER_ENTERING_WORLD hides detached plate badges and prunes plateByUnit")
+
+  -- ZONE_CHANGED_NEW_AREA clears plates that became forbidden on entering an instance
+  plateForUnit = { nameplate1 = plate1 }
+  activePlates = { plate1 }
+  N.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+  check(allShown(plate1), "plate1 wears badges before zone change")
+  plate1._setForbidden(true)
+  N.fire("ZONE_CHANGED_NEW_AREA")
+  check(not anyShown(plate1) and next(kosN.plateByUnit) == nil,
+    "ZONE_CHANGED_NEW_AREA hides newly forbidden plate badges")
+
+  -- 5. Zero Blizzard frame taint
+  check(#FakeGame.tainted(N) == 0, "no Blizzard frame taint: " .. table.concat(FakeGame.tainted(N), ", "))
+
+  -- 6. Sync.findKos never false-matches an empty-string GUID
+  local emptyIdx = S.kosIndex({ ["pip swiftwind"] = { name = "Pip Swiftwind", state = "goated", guid = "" } }, "goated")
+  check(S.findKos(emptyIdx, "Bob Stone", "WARRIOR", "") == nil, "empty-string GUID never matches another player")
+end
