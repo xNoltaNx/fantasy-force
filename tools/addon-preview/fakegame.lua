@@ -3284,9 +3284,18 @@ function FakeGame.newClient(o)
       end
       return n, worn, bags
     end
+    client.ignoredSlotsForSave = {}
+    client.ignoredSlotCalls = {}
+    if type(o.ignoredSlotsForSave) == "table" then
+      for slot, v in pairs(o.ignoredSlotsForSave) do
+        if v then client.ignoredSlotsForSave[tonumber(slot) or slot] = true end
+      end
+    end
     local function wornNow()
       local items = {}
-      for slot, e in pairs(gear()) do items[slot] = e[1] end
+      for slot, e in pairs(gear()) do
+        if not client.ignoredSlotsForSave[slot] then items[slot] = e[1] end
+      end
       return items
     end
     env.C_EquipmentSet = {
@@ -3296,6 +3305,27 @@ function FakeGame.newClient(o)
         local ids = {}
         for i, s in ipairs(o.sets) do ids[i] = s.id end
         return ids
+      end,
+      ClearIgnoredSlotsForSave = function()
+        client.ignoredSlotsForSave = {}
+        client.ignoredSlotCalls[#client.ignoredSlotCalls + 1] = { "clear" }
+      end,
+      IgnoreSlotForSave = function(slot)
+        slot = tonumber(slot)
+        if slot then
+          client.ignoredSlotsForSave[slot] = true
+          client.ignoredSlotCalls[#client.ignoredSlotCalls + 1] = { "ignore", slot }
+        end
+      end,
+      UnignoreSlotForSave = function(slot)
+        slot = tonumber(slot)
+        if slot then
+          client.ignoredSlotsForSave[slot] = nil
+          client.ignoredSlotCalls[#client.ignoredSlotCalls + 1] = { "unignore", slot }
+        end
+      end,
+      IsSlotIgnoredForSave = function(slot)
+        return client.ignoredSlotsForSave[tonumber(slot) or 0] and true or false
       end,
       -- name, icon, id, worn, items, worn items, in the bags, missing, ignored
       GetEquipmentSetInfo = function(id)
@@ -3341,7 +3371,7 @@ function FakeGame.newClient(o)
         setCall("create", name, icon)
         local top = -1
         for _, s in ipairs(o.sets) do top = math.max(top, s.id) end
-        o.sets[#o.sets + 1] = { id = top + 1, name = name, icon = icon, items = wornNow() }
+        o.sets[#o.sets + 1] = { id = top + 1, name = name, icon = icon, items = wornNow(), ignored = copy(client.ignoredSlotsForSave) }
         client.fire("EQUIPMENT_SETS_CHANGED")
       end,
       SaveEquipmentSet = function(id, icon)
@@ -3349,6 +3379,7 @@ function FakeGame.newClient(o)
         local s = setOf(id)
         if s then
           s.items = wornNow()
+          s.ignored = copy(client.ignoredSlotsForSave)
           if icon then s.icon = icon end
         end
         client.fire("EQUIPMENT_SETS_CHANGED")
@@ -3461,6 +3492,8 @@ function FakeGame.newClient(o)
   -- ({ index, allowRemove }); the one on already, with allowRemove, comes off (the game's /outfit toggles so).
   -- (Whether the game allows it in a fight isn't in its source: the page never asks it there.)
   client.outfitCalls = {}
+  client.directOutfitCalls = {}
+  client.strictOutfitProtection = o.strictOutfitProtection and true or false
   if o.outfits then
     env.C_TransmogOutfitInfo = {
       IsTransmogEnabled = function() return not o.transmogOff end,
@@ -3475,6 +3508,14 @@ function FakeGame.newClient(o)
       end,
       GetActiveOutfitID = function() return o.outfit or 0 end,
       ChangeToOutfit = function(index, allowRemove)
+        if not client._inSecureOutfit and fromAddon(2) then
+          client.directOutfitCalls[#client.directOutfitCalls + 1] = { index, allowRemove }
+          if client.strictOutfitProtection then
+            client.blocked[#client.blocked + 1] = "C_TransmogOutfitInfo.ChangeToOutfit"
+            if client.fire then client.fire("ADDON_ACTION_FORBIDDEN", "FantasyForce", "C_TransmogOutfitInfo.ChangeToOutfit()") end
+            return
+          end
+        end
         client.outfitCalls[#client.outfitCalls + 1] = { index, allowRemove }
         for _, f in ipairs(o.outfits) do
           if f.index == index and not f.disabled then
@@ -4067,6 +4108,13 @@ function FakeGame.newClient(o)
       local e = unit == "player" and gear()[tonumber(slot) or 0]
       return e and e[1] or nil
     end
+    client.ignoredSlotsForSave = client.ignoredSlotsForSave or {}
+    client.ignoredSlotCalls = client.ignoredSlotCalls or {}
+    if type(o.ignoredSlotsForSave) == "table" then
+      for slot, v in pairs(o.ignoredSlotsForSave) do
+        if v then client.ignoredSlotsForSave[tonumber(slot) or slot] = true end
+      end
+    end
     env.C_EquipmentSet = {
       CanUseEquipmentSets = function() return not o.setsOff end,
       GetNumEquipmentSets = function() return #o.sets end,
@@ -4074,6 +4122,27 @@ function FakeGame.newClient(o)
         local ids = {}
         for i, s in ipairs(o.sets) do ids[i] = s.id end
         return ids
+      end,
+      ClearIgnoredSlotsForSave = function()
+        client.ignoredSlotsForSave = {}
+        client.ignoredSlotCalls[#client.ignoredSlotCalls + 1] = { "clear" }
+      end,
+      IgnoreSlotForSave = function(slot)
+        slot = tonumber(slot)
+        if slot then
+          client.ignoredSlotsForSave[slot] = true
+          client.ignoredSlotCalls[#client.ignoredSlotCalls + 1] = { "ignore", slot }
+        end
+      end,
+      UnignoreSlotForSave = function(slot)
+        slot = tonumber(slot)
+        if slot then
+          client.ignoredSlotsForSave[slot] = nil
+          client.ignoredSlotCalls[#client.ignoredSlotCalls + 1] = { "unignore", slot }
+        end
+      end,
+      IsSlotIgnoredForSave = function(slot)
+        return client.ignoredSlotsForSave[tonumber(slot) or 0] and true or false
       end,
       -- name, icon, id, worn, items, worn items, in the bags, missing, ignored
       GetEquipmentSetInfo = function(id)
@@ -4440,6 +4509,18 @@ function FakeGame.secureClick(client, f, button, down, byKey)
     FakeGame.runMacroText(client, modAttr(client, f, "macrotext", button) or "")
   elseif t == "spell" then
     FakeGame.cast(client, modAttr(client, f, "spell", button), modAttr(client, f, "unit", button))
+  elseif t == "outfit" then
+    local action = modAttr(client, f, "action", button)
+    local idx = tonumber(modAttr(client, f, "outfit-index", button))
+    local allowRemove = action ~= "change"
+    local T = client.env.C_TransmogOutfitInfo
+    if idx and type(T) == "table" and type(T.ChangeToOutfit) == "function" then
+      local prev = client._inSecureOutfit
+      client._inSecureOutfit = true
+      local ok, err = pcall(T.ChangeToOutfit, idx, allowRemove)
+      client._inSecureOutfit = prev
+      if not ok then error(err, 0) end
+    end
   end
 end
 
@@ -4558,6 +4639,42 @@ function FakeGame.runMacroText(client, text)
       local sets = client.env.C_EquipmentSet
       local id = sets and sets.GetEquipmentSetID(rest)
       if id then sets.UseEquipmentSet(id) end
+    elseif verb == "/click" then
+      local args, okCond = rest, true
+      while true do
+        local g, after = args:match("^%[(.-)%]%s*(.*)$")
+        if not g then break end
+        args = after
+        for c in g:gmatch("[^,]+") do
+          c = c:gsub("^%s+", ""):gsub("%s+$", "")
+          if c == "nocombat" and client.combat then okCond = false end
+          if c == "combat" and not client.combat then okCond = false end
+        end
+      end
+      if okCond then
+        local btnName, mouseBtn, downArg = args:match("^(%S+)%s*(%S*)%s*(%S*)$")
+        local target = btnName and client.env[btnName]
+        if type(target) == "table" and target._kind == "Button" then
+          local mb = (mouseBtn and mouseBtn ~= "") and mouseBtn or "LeftButton"
+          local dn = (downArg == "1" or downArg == "true") and true or false
+          local accepts = false
+          local list = target._clicks
+          if not list or #list == 0 then
+            accepts = not dn and mb == "LeftButton"
+          else
+            local wantAny = dn and "AnyDown" or "AnyUp"
+            local wantBtn = mb .. (dn and "Down" or "Up")
+            for _, c in ipairs(list) do
+              if c == wantAny or c == wantBtn then accepts = true break end
+            end
+          end
+          if accepts then
+            client.clicks = client.clicks or {}
+            client.clicks[#client.clicks + 1] = { name = btnName, button = mb, down = dn }
+            FakeGame.click(client, target, mb, dn, false)
+          end
+        end
+      end
     elseif verb then
       FakeGame.runSlash(client, line, client.chatBox)
     end

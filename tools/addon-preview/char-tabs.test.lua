@@ -796,16 +796,17 @@ do
   run(1)
   check(K.outfitCalls[2][1] == 2 and K.opts.outfit == 14, "Spellweave: Rime on")
   check(#K.specCalls == 1, "no talents tied: none switched")
-  -- from the radial over the hero: FishFry, its look with it
+  -- from the radial over the hero: FishFry gear equips safely without calling protected ChangeToOutfit directly
+  K.strictOutfitProtection = true
   FakeGame.click(K, KC.setsButton)
   for _ = 1, 20 do FakeGame.update(K, 0.03) end
   local item
   for _, it in ipairs(KC.setsRadial.items) do if it:IsShown() and plain(it.label:GetText()) == "FishFry Normal" then item = it end end
   FakeGame.click(K, item)
   run(6)
-  check(K.outfitCalls[3][1] == 1 and K.opts.outfit == 11, "from the radial: Sunfire again")
+  check(#K.blocked == 0 and #(K.directOutfitCalls or {}) == 0, "from the radial: zero blocked or direct ChangeToOutfit calls")
 
-  -- in a fight: no change is asked of the game; one line says when; the fight over, it goes on
+  -- in a fight: no change is asked of the game; once out of combat, S.equip re-arms the secure look macro
   K.opts.outfit = 14
   K.combat = true
   K.fire("PLAYER_REGEN_DISABLED")
@@ -813,28 +814,26 @@ do
   FakeGame.click(K, setRow(S, "FishFry Normal"))
   FakeGame.click(K, S.equip)
   check(#K.outfitCalls == n, "in a fight the look isn't asked for")
-  check(plain(KC.noteView.text:GetText()):find("Sunfire look once the fight's over", 1, true),
-    "it says so: " .. plain(KC.noteView.text:GetText()))
   K.combat = false
   K.fire("PLAYER_REGEN_ENABLED")
   run(1)
-  check(#K.outfitCalls == n + 1 and K.opts.outfit == 11, "the fight over: Sunfire, once")
+  check(#K.outfitCalls == n and #K.blocked == 0, "the fight over: PLAYER_REGEN_ENABLED never calls protected ChangeToOutfit")
+  check(S.equip:GetAttribute("macrotext") == "/equipset FishFry Normal\n/click FantasyForceLookBtn_1",
+    "after combat S.equip re-arms secure look macro: " .. tostring(S.equip:GetAttribute("macrotext")))
+  FakeGame.click(K, S.equip)
   run(6)
-  -- the pie's way in (ns.ff.applySetLook): in a fight a line, then the look; on already: nothing
-  K.opts.outfit = 0
-  K.combat = true
-  local line = K.ns.ff.applySetLook(0)
-  check(type(line) == "string" and line:find("fight", 1, true) and line:find("Sunfire", 1, true), "for the pie, in a fight: "
-    .. tostring(line))
-  K.combat = false
-  K.fire("PLAYER_REGEN_ENABLED")
-  run(1)
-  check(K.opts.outfit == 11, "then on")
+  check(#K.outfitCalls == n + 1 and K.opts.outfit == 11, "clicking S.equip after combat: Sunfire on securely")
+  -- the pie's way in (ns.ff.lookMacro / ns.ff.setMacro; ns.ff.applySetLook never calls protected ChangeToOutfit directly)
   n = #K.outfitCalls
-  check(K.ns.ff.applySetLook(0) == nil and #K.outfitCalls == n, "on already: nothing to do or say")
+  check(K.ns.ff.lookMacro(0) == nil, "on already: lookMacro returns nil")
+  check(K.ns.ff.applySetLook(0) == nil and #K.outfitCalls == n, "on already: applySetLook is a safe no-op")
   K.opts.outfit = 0
-  check(K.ns.ff.applySetLook(0) == nil and K.opts.outfit == 11, "out of a fight: on at once, nothing to say (no cost, no cast)")
-  check(K.ns.ff.applySetLook(1234) == nil, "no such set: nothing")
+  check(K.ns.ff.lookMacro(0) == "/click FantasyForceLookBtn_1", "lookMacro(0) returns secure /click line")
+  check(K.ns.ff.setMacro({ id = 0, name = "FishFry Normal" }) == "/equipset FishFry Normal\n/click FantasyForceLookBtn_1",
+    "setMacro combines /equipset + /click FantasyForceLookBtn_1")
+  check(K.ns.ff.applySetLook(0) == nil and #K.outfitCalls == n and #K.blocked == 0,
+    "applySetLook never calls protected ChangeToOutfit directly")
+  check(K.ns.ff.applySetLook(1234) == nil and K.ns.ff.lookMacro(1234) == nil, "no such set: nothing")
 
   -- the outfit renamed at the transmogrifier: the tie follows its id; gone: no look
   K.opts.outfits[1].name = "Sunfire Regalia"

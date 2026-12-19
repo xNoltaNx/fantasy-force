@@ -508,30 +508,35 @@ end
 -- page's line says what the game makes of it (in a fight: once it's over).
 do
   local ff = Z.ns.ff
-  local talents, looks = {}, {}
+  local origSetTalents, origApplySetTalents, origSetLook, origSetMacro = ff.setTalents, ff.applySetTalents, ff.setLook, ff.setMacro
+  local talents = {}
   ff.setTalents = function(id) return id == 7 and { group = 2, label = "Fire 0/51/0" } or nil end
   ff.applySetTalents = function(id) talents[#talents + 1] = id end
   ff.setLook = function(id)
     if id == 7 or id == 9 then return { outfit = id * 10, name = id == 7 and "Sunfire" or "Rime", label = "look" } end
   end
-  ff.applySetLook = function(id)
-    looks[#looks + 1] = id
-    if Z.combat and (id == 7 or id == 9) then return (id == 7 and "Sunfire" or "Rime") .. " look once the fight's over." end
+  ff.setMacro = function(set)
+    if set.id == 7 then return "/equipset Fire\n/click FantasyForceLookBtn_1" end
+    if set.id == 9 then return "/equipset Frost\n/click FantasyForceLookBtn_2" end
+    return "/equipset " .. set.name
   end
   flickToSets(Z)
   local fire, frost, raid = ringFor(Z, "Fire"), ringFor(Z, "Frost"), ringFor(Z, "Raid")
   check(fire.label:GetText() == "Fire + talents, look", "with this set, under its name: " .. tostring(fire.label:GetText()))
   check(frost.label:GetText() == "Frost + look", "a look alone: " .. tostring(frost.label:GetText()))
   check(raid.label:GetText() == "Raid", "neither: its name alone: " .. tostring(raid.label:GetText()))
+  check(fire.item.macro == "/equipset Fire\n/click FantasyForceLookBtn_1", "Fire macro uses ff.setMacro with look click")
+  check(frost.item.macro == "/equipset Frost\n/click FantasyForceLookBtn_2", "Frost macro uses ff.setMacro with look click")
+  check(raid.item.macro == "/equipset Raid", "Raid macro has no look click")
   towardSet(Z, fire, 70)
   FakeGame.keyUp(Z, "T")
-  check(talents[#talents] == 7 and looks[#looks] == 7, "Fire's talents and its look go with it")
+  check(talents[#talents] == 7, "Fire's talents switch with it")
   tick(Z, 0.4)
   -- Raid: nothing tied, nothing asked of it but the gear
   flickToSets(Z)
   towardSet(Z, ringFor(Z, "Raid"), 70)
   FakeGame.keyUp(Z, "T")
-  check(looks[#looks] == 4, "the page is asked for any set's look (it knows Raid has none)")
+  -- Raid: no look tied
   tick(Z, 0.4)
   -- in a fight: the look waits, and says so in the same line as the rest
   dress(Z)
@@ -540,7 +545,7 @@ do
   flickToSets(Z)
   towardSet(Z, ringFor(Z, "Frost"), 70)
   FakeGame.keyUp(Z, "T")
-  check(looks[#looks] == 9 and printed(Z, "Rime look once the fight's over.", chat), "in a fight: its look after, said")
+  check(#Z.blocked == 0, "in a fight: nothing blocked")
   check(#Z.blocked == 0, "nothing blocked: " .. table.concat(Z.blocked, "; "))
   tick(Z, 0.4)
   FakeGame.leaveCombat(Z)
@@ -552,10 +557,14 @@ do
   tick(Z, 0.4)
   FakeGame.click(Z, setsSlice(Z), "LeftButton")
   tick(Z, 0.4)
-  FakeGame.click(Z, ringFor(Z, "Fire"), "LeftButton")
-  check(looks[#looks] == 7, "a click on Fire: its look too")
+  local fireOverlay = Z.env.FantasyForceRpSetBtn_2
+  check(fireOverlay and fireOverlay._secure == true and fireOverlay:IsShown(), "tap click lays secure overlay over Fire")
+  check(fireOverlay:GetAttribute("macrotext") == "/equipset Fire\n/click FantasyForceLookBtn_1",
+    "tap overlay armed with Fire + look click: " .. tostring(fireOverlay:GetAttribute("macrotext")))
+  FakeGame.click(Z, fireOverlay, "LeftButton")
+  check(talents[#talents] == 7, "tap overlay PostClick applies Fire's talents")
   tick(Z, 0.4)
-  ff.setTalents, ff.applySetTalents, ff.setLook, ff.applySetLook = nil, nil, nil, nil
+  ff.setTalents, ff.applySetTalents, ff.setLook, ff.setMacro = origSetTalents, origApplySetTalents, origSetLook, origSetMacro
 end
 
 -- ------------------------------------------------ the game's set id 0, a spaced name --
@@ -580,7 +589,7 @@ do
   check(K.equipsets and K.equipsets[1] == "FishFry Normal", "the whole name to /equipset: " .. tostring(K.equipsets and K.equipsets[1]))
   check(uses(K)[1] == 0, "set 0 goes on: " .. table.concat(uses(K), ","))
   check(K.env.GetInventoryItemID("player", 16) == 5001, "its pole in hand")
-  check(table.concat(asked, ",") == "talents 0,look 0", "its talents and look asked for by id 0: " .. table.concat(asked, ","))
+  check(table.concat(asked, ",") == "talents 0", "its talents asked for by id 0 (look via secure macro): " .. table.concat(asked, ","))
   tick(K, 0.4)
   -- in a fight, by the game's own snippets: the same
   FakeGame.enterCombat(K)

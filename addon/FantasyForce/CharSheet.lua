@@ -495,12 +495,8 @@ function C.equipSet(id)
     C.lastSet = id
     try(C_EquipmentSet.UseEquipmentSet, id)
   end
-  local said = {}
-  for _, apply in ipairs({ C.applySetTalents, C.applySetLook }) do
-    local line = apply(id)
-    if line then said[#said + 1] = line end
-  end
-  if #said > 0 then C.say(nil, table.concat(said, " ")) end
+  local line = C.applySetTalents(id)
+  if line then C.say(nil, line) end
   C.drawSetsSoon()
 end
 
@@ -675,35 +671,66 @@ function C.tieLook(id, name, outfit)
   lookTies()[id] = found and { name = name, outfit = found.id, outfitName = found.name } or nil
 end
 
--- A set's look on, when it isn't: at once (no cost, no cast: nothing to say); in a fight, once it's over. The line to
--- show, or nil.
-function C.applySetLook(id)
-  local look = C.setLook(id)
-  if not look or look.outfit == C.activeOutfit() then return nil end
-  if inFight() then
-    C.pendingLook = look.outfit
-    return look.name .. " look once the fight's over."
+-- Hidden named SecureActionButtonTemplate buttons (type="outfit", action="change", outfit-index=idx) so a set's tied
+-- transmog look goes on through Blizzard's official secure path without triggering ADDON_ACTION_FORBIDDEN on WoW 12.0.
+C.lookButtons = C.lookButtons or {}
+function C.ensureLookButton(index)
+  index = tonumber(index)
+  if index == nil then return nil end
+  local name = "FantasyForceLookBtn_" .. tostring(index)
+  if C.lookButtons[index] then return name end
+  if inFight() then return nil end
+  local btn = x.newFrame("Button", name, UIParent, "SecureActionButtonTemplate")
+  if not btn then return nil end
+  btn:Hide()
+  try(btn.RegisterForClicks, btn, "AnyDown", "AnyUp")
+  btn:SetAttribute("useOnKeyDown", false)
+  btn:SetAttribute("type", "outfit")
+  btn:SetAttribute("action", "change")
+  btn:SetAttribute("outfit-index", index)
+  C.lookButtons[index] = btn
+  return name
+end
+
+function C.ensureAllLookButtons()
+  if inFight() or not C.looksReady() then return end
+  for _, o in ipairs(C.outfits()) do
+    C.ensureLookButton(o.index)
   end
-  C.wearLook(look)
+end
+
+-- Secure /click line for a set's tied look when it isn't on yet (nil when none, already active, or in combat unbuilt).
+function C.lookMacro(setId)
+  local look = C.setLook(setId)
+  if not (look and look.index and look.outfit ~= C.activeOutfit()) then return nil end
+  local btnName = C.ensureLookButton(look.index)
+  if not btnName then return nil end
+  return "/click " .. btnName
+end
+
+-- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on.
+function C.setMacro(set)
+  if type(set) ~= "table" then return nil end
+  local parts = {}
+  if type(set.name) == "string" and set.name ~= "" then
+    parts[#parts + 1] = "/equipset " .. set.name
+  end
+  local lookLine = set.id ~= nil and C.lookMacro(set.id) or nil
+  if lookLine then parts[#parts + 1] = lookLine end
+  if #parts == 0 then return nil end
+  return table.concat(parts, "\n")
+end
+
+-- Never call protected C_TransmogOutfitInfo.ChangeToOutfit directly from insecure Lua; looks swap via C.lookMacro.
+function C.applySetLook()
   return nil
 end
 
-function C.wearLook(look)
-  C.pendingLook = nil
-  try(C_TransmogOutfitInfo.ChangeToOutfit, look.index, false)
-end
-
--- The fight over: the look a set asked for in it.
-function C.wearPendingLook()
-  local want = C.pendingLook
-  C.pendingLook = nil
-  if want == nil or want == C.activeOutfit() then return end
-  for _, o in ipairs(C.outfits()) do if o.id == want then return C.wearLook(o) end end
-end
-
--- For the RP pie (RpPieSets.lua): a set's tied look, and putting it on with it.
+-- For the RP pie (RpPieSets.lua) and FishingMode.lua: a set's tied look and secure macros.
 ff.setLook = function(id) return C.setLook(id) end
 ff.applySetLook = function(id) return C.applySetLook(id) end
+ff.lookMacro = function(id) return C.lookMacro(id) end
+ff.setMacro = function(set) return C.setMacro(set) end
 
 function C.drawSetsSoon()
   if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end
@@ -787,9 +814,39 @@ function C.makeSetsSheet(s)
   S.title = C.text(S, "heading", 18, C.INK.gold)
   S.title:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad, -10 + C.STATS.top)
   S.title:SetText("Equipment sets")
-  -- Equip and Save, the game's, for the picked set
-  S.equip = ui.button(S, 0, 0, 70, "Equip", function() if S.selected then C.equipSet(S.selected) end end,
-    "Put on the picked set. In a fight, its weapons now and the rest when the fight ends.")
+  -- Equip (SecureActionButtonTemplate so /equipset + /click FantasyForceLookBtn_<index> run in one secure click) and Save
+  local eq = x.newFrame("Button", "FantasyForceCharSetsEquip", S, "SecureActionButtonTemplate, UIPanelButtonTemplate")
+  if eq then
+    eq:SetText("Equip")
+  else
+    eq = x.newFrame("Button", "FantasyForceCharSetsEquip", S, "SecureActionButtonTemplate")
+    if eq then
+      eq.Text = eq:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      eq.Text:SetPoint("CENTER", eq, "CENTER", 0, 0)
+      eq:SetText("Equip")
+    end
+  end
+  if eq then
+    eq:SetSize(70, 22)
+    try(eq.RegisterForClicks, eq, "AnyDown", "AnyUp")
+    eq:SetAttribute("useOnKeyDown", false)
+    eq:SetAttribute("type", "macro")
+    eq:SetAttribute("macrotext", "")
+    eq:SetScript("PostClick", function(_, _, down)
+      if down or not S.selected then return end
+      if inFight() then
+        C.equipSet(S.selected)
+        return
+      end
+      C.pendingSet = nil
+      C.lastSet = S.selected
+      local line = C.applySetTalents(S.selected)
+      if line then C.say(nil, line) end
+      C.drawSetsSoon()
+    end)
+    ui.tip(eq, "Equip", "Put on the picked set. In a fight, its weapons now and the rest when the fight ends.")
+  end
+  S.equip = eq
   S.save = ui.button(S, 0, 0, 70, "Save", function() C.askSaveSet() end,
     "Put what you wear now in the picked set.")
   for i, b in ipairs({ S.equip, S.save }) do
@@ -823,12 +880,14 @@ function C.makeSetsSheet(s)
   S.empty:SetText("No sets yet. Make one of what you wear now, and put it all on again in one click.")
   C.makeSetCard(S, s)
   C.makeSetConfirm(S, s)
+  C.ensureAllLookButtons()
 end
 
 -- The list drawn again: each set, the picked one lit, Equip and Save waiting where the game's do.
 function C.drawSets()
   local S = C.setsSheet
   if not S then return end
+  C.ensureAllLookButtons()
   local P = C.SETS
   local sets = C.equipmentSets()
   local y, found = -2, false
@@ -884,8 +943,12 @@ function C.drawSets()
   local talents = tie ~= nil and tie.group ~= C.activeTalents() and tie.group ~= C.switching
   local look = sel and C.setLook(sel.id)
   local lookOff = look ~= nil and look.outfit ~= C.activeOutfit()
-  S.equip:SetEnabled((ready or talents or lookOff) and C.pendingSet ~= sel.id)
-  S.save:SetEnabled(ready)
+  local canEquip = (ready or talents or lookOff) and C.pendingSet ~= sel.id
+  S.equip:SetEnabled(canEquip)
+  if not inFight() then
+    S.equip:SetAttribute("macrotext", (sel and canEquip) and (C.setMacro(sel) or "") or "")
+  end
+  S.save:SetEnabled(sel ~= nil)
 end
 
 function C.hideSetLayers()
@@ -924,6 +987,19 @@ local function confirmSet(text, yes, onYes)
   f:Show()
 end
 
+-- Always clear stale Blizzard ignored-slot flags before saving so worn Shoulder (3), Shirt (4), Wrist (9), and Tabard
+-- (19) are never silently skipped; ignore Shirt (4) or Tabard (19) ONLY when empty so switching never strips them.
+local COSMETIC_SLOTS = { 4, 19 }
+function C.prepareSlotsForSave()
+  if type(C_EquipmentSet) ~= "table" then return end
+  try(C_EquipmentSet.ClearIgnoredSlotsForSave)
+  for _, slot in ipairs(COSMETIC_SLOTS) do
+    if try(GetInventoryItemID, "player", slot) == nil then
+      try(C_EquipmentSet.IgnoreSlotForSave, slot)
+    end
+  end
+end
+
 function C.askSaveSet()
   local S = C.setsSheet
   local id = S and S.selected
@@ -931,6 +1007,7 @@ function C.askSaveSet()
   local name = try(C_EquipmentSet.GetEquipmentSetInfo, id) or ""
   C.hideSetLayers()
   confirmSet("Put what you wear now in " .. name .. "?", "Save", function()
+    C.prepareSlotsForSave()
     try(C_EquipmentSet.SaveEquipmentSet, id)
     C.drawSetsSoon()
   end)
@@ -1248,6 +1325,7 @@ function C.saveSetCard()
     id = f.set.id
     try(C_EquipmentSet.ModifyEquipmentSet, id, name, f.icon)
   else
+    C.prepareSlotsForSave()
     try(C_EquipmentSet.CreateEquipmentSet, name, f.icon)
     id = try(C_EquipmentSet.GetEquipmentSetID, name)
   end
@@ -1560,20 +1638,30 @@ end)
 -- fight's end puts on the set that waited for it
 C.sheetWatch = x.newFrame("Frame", nil, UIParent)
 if C.sheetWatch then
-  for _, ev in ipairs({ "UNIT_PET", "PET_UI_UPDATE", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
-    "PLAYER_REGEN_ENABLED", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE",
+  for _, ev in ipairs({ "PLAYER_LOGIN", "UNIT_PET", "PET_UI_UPDATE", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "KNOWN_TITLES_UPDATE", "UNIT_NAME_UPDATE", "UNIT_HAPPINESS", "UNIT_PET_EXPERIENCE",
     "ACTIVE_TALENT_GROUP_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "TRANSMOG_OUTFITS_CHANGED" }) do
     pcall(C.sheetWatch.RegisterEvent, C.sheetWatch, ev)
   end
   C.sheetWatch:SetScript("OnEvent", function(_, ev, a, b)
+    if ev == "PLAYER_LOGIN" then
+      C.ensureAllLookButtons()
+      return
+    end
+    if ev == "PLAYER_REGEN_DISABLED" then
+      if not inFight() and C.setsSheet and C.setsSheet.equip then
+        C.setsSheet.equip:SetAttribute("macrotext", "")
+      end
+      return
+    end
     if ev == "PLAYER_REGEN_ENABLED" then
+      C.ensureAllLookButtons()
       -- the talents a set asked for in the fight, then the set that waited (its talents on their way already)
       local g = C.pendingTalents
       C.pendingTalents = nil
       if g and g ~= C.activeTalents() then C.switchTalents(g) end
-      C.wearPendingLook()
       local id = C.pendingSet
-      if id then C.equipSet(id) end
+      if id then C.equipSet(id) else C.drawSetsSoon() end
       return
     end
     if ev == "ACTIVE_TALENT_GROUP_CHANGED" then
@@ -1591,7 +1679,8 @@ if C.sheetWatch then
         if t.look then C.tieLook(id, t.name, t.look) end
       end
     end
-    if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" or ev == "TRANSMOG_OUTFITS_CHANGED" then C.drawSetsSoon() return end
+    if ev == "TRANSMOG_OUTFITS_CHANGED" then C.ensureAllLookButtons() C.drawSetsSoon() return end
+    if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then C.drawSetsSoon() return end
     if ev == "EQUIPMENT_SWAP_FINISHED" and a then C.lastSet = tonumber(b) or C.lastSet end
     if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() return end
     C.refreshSoon()
