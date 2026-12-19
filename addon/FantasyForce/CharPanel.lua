@@ -817,7 +817,7 @@ function C.setFontLook(fo, rec)
 end
 
 -- Our fonts at a size, made once (CreateFont), each as the look has it; the game's own font if ours won't load.
--- "item": the item font picked; "bold": Nunito Bold always (a rank's numeral).
+-- "item": the item font picked; "bold": Nunito Bold always.
 C.fonts, C.fontRecs = {}, {}
 function C.font(kind, size)
   local name = kind == "heading" and "Heading" or kind == "bold" and "Bold" or "Body"
@@ -3950,33 +3950,49 @@ local function statRule(s, i, y)
   t:Show()
 end
 
--- A rank on its badge (your best, in order: Best stats and the All sheet, CharSheet.lua), the Director's Note (17 Dec,
--- build 12, of gold coins with small numbers engraved in a darker gold): "the priority 1,2,3,4 buttons are not clear
--- enough". The numeral big and heavy (Nunito Bold, most of the badge), dark on a flat bright gold coin (CharBadge: its
--- face flat white, tinted C.BADGE.face; no bevel or engraving under the numeral), over 10 to 1, with no shadow to smudge
--- it; number one a brighter ring round it (the game's gold ring). A picture: it does nothing on a click, so nothing on
--- it looks like a button. r gets badge, ring and num.
-C.BADGE = { face = { 0.98, 0.79, 0.38 }, ink = { 0.12, 0.07, 0.02 }, numeral = 0.7, ring = 1.3 }
+-- A rank on its badge (your best, in order: Best stats and the All sheet, CharSheet.lua), Option C (Warcraft Enamel
+-- Crest Plaque, picked by the Director on qr_01MA5SKJQS7RXPAAWQS2Z6): a bevelled heraldic shield-octagon crest
+-- (CharBadge, 128x128) tinted by tier (#1 bright crowned gold, #2-3 antique gold, #4-6 burnished bronze), with a subtle
+-- additive FavorGlow aura behind #1 only; luminous ivory-gold Cinzel serif numerals (CharHeading) with a crisp dark
+-- shadow, optically centered inside the deep royal-slate enamel well. A picture: it does nothing on a click, so nothing
+-- on it looks like a button. r gets badge, ring and num.
+C.BADGE = {
+  tiers = {
+    { rim = { 1.00, 1.00, 1.00 }, ink = { 1.00, 0.94, 0.72 } }, -- #1: Crowned gold & royal enamel
+    { rim = { 0.86, 0.81, 0.75 }, ink = { 0.96, 0.91, 0.78 } }, -- #2-3: Antique gold & deep slate enamel
+    { rim = { 0.67, 0.61, 0.55 }, ink = { 0.88, 0.85, 0.78 } }, -- #4-6: Aged bronze & charcoal enamel
+  },
+  font = "heading", numeral = 0.65, glow = 1.72,
+}
 function C.rankBadge(r, parent, size)
   local B = C.BADGE
+  local t1 = B.tiers[1]
   r.badge = tex(parent, "ARTWORK", 0, MEDIA .. "CharBadge")
   r.badge:SetSize(size, size)
-  r.badge:SetVertexColor(B.face[1], B.face[2], B.face[3], 1)
-  local rs = floor(size * B.ring + 0.5)
-  r.ring = tex(parent, "ARTWORK", 1, "Interface\\Common\\GoldRing")
-  r.ring:SetSize(rs, rs)
+  r.badge:SetVertexColor(t1.rim[1], t1.rim[2], t1.rim[3], 1)
+  local gs = floor(size * B.glow + 0.5)
+  r.ring = tex(parent, "ARTWORK", -1, MEDIA .. "FavorGlow", "ADD")
+  r.ring:SetSize(gs, gs)
   r.ring:SetPoint("CENTER", r.badge, "CENTER", 0, 0)
+  r.ring:SetVertexColor(1.00, 0.78, 0.24, 0.52)
   r.ring:Hide()
-  r.num = C.text(parent, "bold", floor(size * B.numeral + 0.5), B.ink)
-  r.num:SetPoint("CENTER", r.badge, "CENTER", 0, 0)
+  r.num = C.text(parent, B.font, floor(size * B.numeral + 0.5), t1.ink)
+  r.num:SetPoint("CENTER", r.badge, "CENTER", 0, -0.5)
   r.num:SetJustifyH("CENTER")
-  try(r.num.SetShadowColor, r.num, 0, 0, 0, 0)
+  try(r.num.SetShadowColor, r.num, 0, 0, 0, 0.95)
+  try(r.num.SetShadowOffset, r.num, 1, -1)
   return r
 end
 
 -- The badge shows rank (a number), or nothing for nil.
 function C.showRank(r, rank)
-  if rank then r.num:SetText(tostring(rank)) end
+  if rank then
+    local B = C.BADGE
+    local tier = rank == 1 and B.tiers[1] or rank <= 3 and B.tiers[2] or B.tiers[3]
+    r.num:SetText(tostring(rank))
+    r.badge:SetVertexColor(tier.rim[1], tier.rim[2], tier.rim[3], 1)
+    r.num:SetTextColor(tier.ink[1], tier.ink[2], tier.ink[3])
+  end
   r.badge:SetShown(rank ~= nil)
   r.num:SetShown(rank ~= nil)
   r.ring:SetShown(rank == 1)

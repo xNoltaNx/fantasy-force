@@ -188,7 +188,7 @@ end
 
 -- ---------------------------------------------------------------- all stats --
 -- The game's own sheet: its headings over the game's divider, each stat a line (name, value), your best with their
--- rank on a small gold medallion, the resistances on one line. It scrolls with the mouse wheel when it's longer than
+-- rank on a small enamel crest, the resistances on one line. It scrolls with the mouse wheel when it's longer than
 -- the column.
 local function pct(v) if v then return (string.format("%.2f", v):gsub("%.?0+$", "")) .. "%" end end
 local function whole(v) if v then return tostring(math.floor(v + 0.5)) end end

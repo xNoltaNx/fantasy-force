@@ -272,10 +272,26 @@ do
   check(allRow("Spell Power").value:GetText() == "365" and allRow("Health").value:GetText() == "3145", "Spell Power, Health")
   check(allRow("Hit").badge:IsShown() and allRow("Hit").num:GetText() == "1", "your best wear their rank: Hit 1")
   check(not allRow("Strength").badge:IsShown(), "the rest none")
-  -- the same badge as Best stats (C.rankBadge): flat gold, its numeral heavy and dark, number one ringed
-  local hit = allRow("Hit")
-  check(hit.badge._texture:find("CharBadge$") and A.measureFont(hit.num):find("CharItemBold", 1, true)
-    and hit.ring:IsShown(), "Best stats' own badge, numeral and ring")
+  -- the same badge as Best stats (C.rankBadge, Option C): enamel crest, Cinzel serif numeral, tiered gold/bronze, #1 FavorGlow aura
+  local hit, sp, intel = allRow("Hit"), allRow("Spell Power"), allRow("Intellect")
+  check(hit.badge._texture:find("CharBadge$") and A.measureFont(hit.num):find("CharHeading", 1, true)
+    and hit.ring:IsShown() and hit.ring._texture:find("FavorGlow$") and hit.ring._blend == "ADD",
+    "Best stats' own enamel crest badge, Cinzel numeral, and #1 FavorGlow aura")
+  check(hit.num._shadowColor and hit.num._shadowColor[4] >= 0.90, "All stats numeral crisp shadow")
+  check(sp and sp.badge:IsShown() and sp.num:GetText() == "2" and not sp.ring:IsShown(), "All stats #2 antique gold, no glow")
+  check(intel and intel.badge:IsShown() and intel.num:GetText() == "5" and not intel.ring:IsShown(), "All stats #5 bronze, no glow")
+  check(hit.badge._vertex[1] > sp.badge._vertex[1] and sp.badge._vertex[1] > intel.badge._vertex[1],
+    "All stats shares tiered crest vertex colors (#1 > #2-3 > #4-6)")
+  -- 15px badge sizing, optical centering, and zero overlap with stat name
+  do
+    local bl, bb, bw, bh = FakeGame.rect(A, hit.badge)
+    local nl = FakeGame.rect(A, hit.name)
+    local gl, gb, gw, gh = FakeGame.glyphs(A, hit.num)
+    check(math.abs(bw - 15) < 0.5 and math.abs(bh - 15) < 0.5, "All stats 15px badge")
+    check(bl + bw + 2 <= nl, "All stats 15px badge clear of stat name")
+    check(math.abs((gl + gw / 2) - (bl + bw / 2)) < 1 and math.abs((gb + gh / 2) - (bb + bh / 2)) < 1.5,
+      "All stats 15px numeral optically centered")
+  end
   check(plain(C.allStats.resist:GetText()):find("Arcane", 1, true), "the resistances together")
   -- every line clear of the column's gold, the resistances too (measured in each font's own size)
   do

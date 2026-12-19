@@ -56,13 +56,125 @@ const CHEVRON = paint(32, 32, (nx, ny) => {
   const c = core > 0.01 ? [1, 1, 1].map((v) => v * (0.25 + 0.75 * core / Math.max(a, 1e-6))) : [0.05, 0.04, 0.03];
   return [...c, a];
 });
-// the rank's badge: a flat round coin, its face flat white where the numeral sits (tinted bright gold in the game; no
-// bevel, light or engraving to fight the number), a darker rim and a darker line round its edge
-const BADGE = paint(64, 64, (nx, ny) => {
-  const r = Math.hypot(nx - 0.5, ny - 0.5) * 2;
-  const v = 1 - 0.38 * smooth(0.7, 0.78, r) - 0.32 * smooth(0.86, 0.94, r);
-  return [v, v, v, 1 - smooth(0.95, 1, r)];
-});
+// the rank's badge (Option C, Warcraft Enamel Crest Plaque, picked by the Director on qr_01MA5SKJQS7RXPAAWQS2Z6):
+// a 128x128 bevelled heraldic shield-octagon crest with jewel-cut faceted gold bevels, a top-center keystone crown
+// stud, and a deep royal-slate enamel well that gives luminous Cinzel serif numerals >= 12.6:1 contrast across all tiers
+const mix1 = (a, b, t) => a + (b - a) * clamp(t);
+function goldRamp(t) {
+  t = clamp(t);
+  const c0 = [0.19, 0.105, 0.022]; // deep forged bronze shadow
+  const c1 = [0.66, 0.43, 0.11];   // rich antique gold
+  const c2 = [0.97, 0.77, 0.27];   // imperial bright gold
+  const c3 = [1.00, 0.96, 0.79];   // champagne specular glint
+  if (t < 0.42) return mix(c0, c1, t / 0.42);
+  if (t < 0.78) return mix(c1, c2, (t - 0.42) / 0.36);
+  return mix(c2, c3, (t - 0.78) / 0.22);
+}
+const norm3 = ([x, y, z]) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const L1 = norm3([-0.55, -0.78, 0.56]);
+const H1 = norm3([L1[0], L1[1], L1[2] + 1]);
+const L2 = norm3([0.52, 0.74, 0.34]);
+function shadeMetal(nx, ny, nz, specPow = 20, specAmt = 0.56) {
+  const N = norm3([nx, ny, nz]);
+  const diff1 = clamp(dot3(N, L1));
+  const diff2 = clamp(dot3(N, L2)) * 0.26;
+  const spec = Math.pow(clamp(dot3(N, H1)), specPow) * specAmt;
+  return goldRamp(clamp(0.15 + diff1 * 0.64 + diff2 + spec));
+}
+function smax(a, b, k) {
+  const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1);
+  return mix1(a, b, h) + k * h * (1 - h);
+}
+function crestSDF(x, y) {
+  const ax = Math.abs(x);
+  const top = -y - 0.91 + 0.04 * ax * ax;
+  const side = ax - 0.88 + 0.04 * y * y;
+  const upperChamfer = (ax * 0.707 + (-y) * 0.707) - 0.965;
+  const lowerTaper = (ax * 0.73 + y * 0.684) - 0.925;
+  const bottom = y - 0.95 + 0.05 * ax * ax;
+  const k = 0.055;
+  let d = smax(top, side, k);
+  d = smax(d, upperChamfer, k);
+  d = smax(d, lowerTaper, k);
+  d = smax(d, bottom, k);
+  return d;
+}
+function crestGrad(x, y) {
+  const e = 0.004;
+  const gx = crestSDF(x + e, y) - crestSDF(x - e, y);
+  const gy = crestSDF(x, y + e) - crestSDF(x, y - e);
+  const l = Math.hypot(gx, gy) || 1;
+  return [gx / l, gy / l];
+}
+const BADGE = paint(128, 128, (nx, ny) => {
+  const x = (nx - 0.5) * 2;
+  const y = (ny - 0.5) * 2;
+  const d = crestSDF(x, y);
+  const alpha = 1 - smooth(-0.014, 0.024, d);
+  if (d > 0.05) return [0.10, 0.07, 0.03, 0];
+
+  const [gx, gy] = crestGrad(x, y);
+  const depth = -d;
+  const outerEdge = 0.042;
+  const bezelEnd = 0.228;
+  const lipEnd = 0.285;
+
+  let col;
+  if (depth > lipEnd) {
+    // deep royal-slate enamel well
+    const vGrad = smooth(-0.55, 0.65, y);
+    const centerGlow = Math.exp(-(x * x + (y + 0.02) * (y + 0.02)) / 0.52);
+    col = mix([0.068, 0.088, 0.135], [0.138, 0.175, 0.255], vGrad * 0.30 + centerGlow * 0.70);
+    const wallProx = smooth(lipEnd + 0.17, lipEnd, depth);
+    const inShadow = clamp((-gx * L1[0] - gy * L1[1]) * 0.65 + 0.35);
+    col = mix(col, [0.020, 0.026, 0.048], wallProx * (0.32 + 0.58 * inShadow));
+  } else if (depth > bezelEnd) {
+    // recessed inner bevel drop into enamel well
+    const u = (depth - bezelEnd) / (lipEnd - bezelEnd);
+    const lipCol = shadeMetal(-gx * 0.90, -gy * 0.90, 0.44, 16, 0.50);
+    const seam = smooth(1.0, 0.52, u);
+    col = mix([0.025, 0.032, 0.055], lipCol, 0.22 + 0.78 * seam);
+  } else if (depth > outerEdge) {
+    // planar jewel-cut faceted gold bevel frame
+    const u = (depth - outerEdge) / (bezelEnd - outerEdge);
+    const ridge = 0.50;
+    let N;
+    if (u < ridge) {
+      const f = 0.78 + 0.12 * (1 - u / ridge);
+      N = [gx * f, gy * f, 0.52];
+    } else {
+      const f = 0.72 + 0.14 * ((u - ridge) / (1 - ridge));
+      N = [-gx * f, -gy * f, 0.56];
+    }
+    const Nn = norm3(N);
+    const diff1 = clamp(dot3(Nn, L1));
+    const diff2 = clamp(dot3(Nn, L2)) * 0.18;
+    const spec = Math.pow(clamp(dot3(Nn, H1)), 22) * 0.64;
+    col = goldRamp(clamp(0.14 + diff1 * 0.68 + diff2 + spec));
+
+    const peak = Math.exp(-Math.pow((u - ridge) / 0.10, 2));
+    const lit = clamp((-gx * L1[0] - gy * L1[1]) * 0.45 + 0.58);
+    col = mix(col, [1.0, 0.97, 0.82], peak * lit * 0.26);
+
+    // sculpted heraldic top-center keystone crown stud at (0, -0.785)
+    const sx = x / 1.15, sy = (y + 0.785) / 0.95;
+    const studD = Math.abs(sx) + Math.abs(sy);
+    if (studD < 0.135) {
+      const sU = 1 - studD / 0.135;
+      const fnx = sx >= 0 ? 0.6 : -0.6;
+      const fny = sy >= 0 ? 0.6 : -0.6;
+      const studCol = shadeMetal(fnx * 0.75, fny * 0.75, 0.72, 26, 0.75);
+      col = mix(col, studCol, smooth(0.0, 0.30, sU));
+    }
+  } else {
+    // dark forged bronze outer outline
+    const uOut = smooth(outerEdge, 0.0, depth);
+    const edgeBase = shadeMetal(gx * 0.90, gy * 0.90, 0.28, 10, 0.14);
+    col = mix(edgeBase, [0.09, 0.06, 0.02], 0.55 + 0.45 * uOut);
+  }
+  return [col[0], col[1], col[2], alpha];
+}, 4);
 // The hero backdrop's falloff (the Director, 17 Dec: "something more like this with radial falloff", an oval drawn round
 // the figure, x 0.22 to 0.82 and y 0.24 to 0.89 of the box; centred across, where the model stands): black, its alpha
 // the share of the darkening each pixel gets. None inside the oval; outside, along each line out from its centre, from
@@ -372,7 +484,7 @@ const LANDS = {
 
 const FILES = [
   ['CharChevron', CHEVRON, 32, 32, true],
-  ['CharBadge', BADGE, 64, 64],
+  ['CharBadge', BADGE, 128, 128],
   ['CharFalloff', FALLOFF, 256, 256],
   ['CharEmber', EMBER, 32, 32, true],
   ['CharSnow', SNOW, 32, 32, true],
