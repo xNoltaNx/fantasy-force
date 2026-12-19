@@ -1,12 +1,12 @@
--- FantasyForce BankView: the guild bank as one easy view, shared by the bank alt's Guild Bank window at the bank and
--- the guild window's Bank tab.
---   The view:  tabs down its side for the big sections of the guild bank's one order (BankSort.lua: Trade goods,
---              Consumables, Gear, Recipes, Other), each with its icon and how many items it holds; inside a tab each
---              family (Herbs, Metal and stone, Cloth ...) under a small header with its icon, its items as large
---              slots with their counts and the game's quality borders; the stacks of one item are one slot with the
---              total. A search narrows every tab. Where things physically sit changes nothing here: the order is
---              logical. ns.bankView.merge, arrange and new.
--- Nothing of the game's is written to or hooked. Plain Lua 5.1; API calls are guarded.
+-- FantasyForce BankView: the guild bank as one full-scroll categorized view with multi-select category filters,
+-- shared by the live Guild Bank / Bank Alt window (which overrides Blizzard's GuildBankFrame and BankFrame out of
+-- combat with a 1-click Blizzard UI fallback and live Options toggle) and the guild window's Bank tab.
+--   The view:  a horizontal filter bar (All + Trade goods, Consumables, Gear, Recipes, Other, each with live item
+--              count; multi-select to shrink the list, All to show everything); below it, one continuous scrollable
+--              list of every active section and its families (Herbs, Metal and stone, Cloth ...), its items as large
+--              slots with totals and the game's quality borders. A search narrows every section.
+-- Nothing of the game's is written to or hooked (original Blizzard frame parents live in a local Lua table here).
+-- Plain Lua 5.1; API calls are guarded.
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.ff or not ns.ffx or not ns.bankSort then return end
@@ -19,13 +19,13 @@ local BV = {}
 ns.bankView = BV
 
 -- ---------------------------------------------------------------- the data --
--- The big sections, as BankSort.lua's groups name them, with their tab's label and icon.
+-- The big sections, as BankSort.lua's groups name them, with their filter label, short label and icon.
 BV.SECTIONS = {
-  { key = "trade", label = "Trade goods", icon = "Interface\\Icons\\INV_Ingot_07" },
-  { key = "consumables", label = "Consumables", icon = "Interface\\Icons\\INV_Potion_76" },
-  { key = "gear", label = "Gear", icon = "Interface\\Icons\\INV_Chest_Plate08" },
-  { key = "recipes", label = "Recipes", icon = "Interface\\Icons\\INV_Scroll_03" },
-  { key = "rest", label = "Other", icon = "Interface\\Icons\\INV_Misc_Bag_10" },
+  { key = "trade", label = "Trade goods", short = "Trade", icon = "Interface\\Icons\\INV_Ingot_07" },
+  { key = "consumables", label = "Consumables", short = "Consum.", icon = "Interface\\Icons\\INV_Potion_76" },
+  { key = "gear", label = "Gear", short = "Gear", icon = "Interface\\Icons\\INV_Chest_Plate08" },
+  { key = "recipes", label = "Recipes", short = "Recipes", icon = "Interface\\Icons\\INV_Scroll_03" },
+  { key = "rest", label = "Other", short = "Other", icon = "Interface\\Icons\\INV_Misc_Bag_10" },
 }
 
 -- A family's own icon, by its group's key (BankSort.lua's GROUPS); the rest show their first item's.
@@ -40,8 +40,8 @@ BV.FAMILY_ICONS = {
   ["r:Leatherworking"] = "INV_Misc_ArmorKit_17", bags = "INV_Misc_Bag_08",
 }
 
--- Stacks ({ id, count, quality?, name?, bag?, slot? }) as one entry an item: { id, key, name, quality, count (the
--- total), stacks (the biggest first) }, in the order they came.
+-- Stacks ({ id, count, quality?, name?, bag?, tab?, tabName?, slot?, locked?, canWithdraw? }) as one entry per item:
+-- { id, key, name, quality, count (total), stacks (biggest first) }, in the order they came.
 function BV.merge(stacks)
   local byId, list = {}, {}
   for _, s in ipairs(stacks or {}) do
@@ -58,13 +58,17 @@ function BV.merge(stacks)
       end
       local n = math.floor(num(s.count, 1))
       e.count = e.count + n
-      e.stacks[#e.stacks + 1] = { bag = s.bag, slot = s.slot, count = n }
+      e.stacks[#e.stacks + 1] = {
+        bag = s.bag, tab = s.tab, tabName = s.tabName, slot = s.slot,
+        locked = s.locked and true or false, canWithdraw = s.canWithdraw, count = n,
+      }
     end
   end
   for _, e in ipairs(list) do
     table.sort(e.stacks, function(a, b)
       if a.count ~= b.count then return a.count > b.count end
-      if num(a.bag, 0) ~= num(b.bag, 0) then return num(a.bag, 0) < num(b.bag, 0) end
+      local ca, cb = num(a.bag or a.tab, 0), num(b.bag or b.tab, 0)
+      if ca ~= cb then return ca < cb end
       return num(a.slot, 0) < num(b.slot, 0)
     end)
   end
@@ -76,13 +80,13 @@ local function matches(e, search)
   return search == "" or str(e.name):lower():find(search, 1, true) ~= nil
 end
 
--- Entries ({ id, name, count, quality }) by the one order, narrowed by search: { tabs = { { key, label, icon, count,
--- families = { { key, label, icon, entries } } } } }, every section a tab (count: how many items it shows).
+-- Entries ({ id, name, count, quality }) by the one order, narrowed by search:
+-- { tabs = { { key, label, short, icon, count, families = { { key, label, icon, entries } } } }, total = N }.
 function BV.arrange(entries, search)
   search = str(search):lower():gsub("^%s+", ""):gsub("%s+$", "")
   local tabs, byKey = {}, {}
   for i, s in ipairs(BV.SECTIONS) do
-    tabs[i] = { key = s.key, label = s.label, icon = s.icon, count = 0, families = {} }
+    tabs[i] = { key = s.key, label = s.label, short = s.short, icon = s.icon, count = 0, families = {} }
     byKey[s.key] = tabs[i]
   end
   local shown = {}
@@ -105,21 +109,23 @@ function BV.arrange(entries, search)
     f.entries[#f.entries + 1] = e
     tab.count = tab.count + 1
   end
-  return { tabs = tabs }
+  return { tabs = tabs, total = #shown }
 end
 
 -- ---------------------------------------------------------------- the view --
--- One view, drawn in a host frame: v = BV.new(host, opts), placed by the host (v.frame), filled with BV.show(v,
--- entries). opts: width, height (the item area's), live (at the bank: the slots are the bank's own, see below),
--- tabsRel/tabsX/tabsY (where the first tab's top left goes: by default outside the item area's right edge), search
--- (an edit box whose text narrows it), onPick(entry) (a click, where it isn't live), picked() (the picked entry's key).
--- The slots are the game's item buttons (ItemButtonTemplate), BV.SLOT square with BV.GAP between; the tabs are the
--- game's side tabs (the spellbook's and the classic guild bank's: an icon on the skill-line tab, lit when picked).
+-- One shared view, drawn in a host frame: v = BV.new(host, opts), placed by the host (v.frame), filled with
+-- BV.show(v, entries), resized cleanly with BV.resize(v, width, height).
+-- Top: horizontal multi-select filter strip (All + 5 category chips with live counts).
+-- Body: continuous scrollable list of active sections -> families -> 40x40 item slots under one scrollbar.
 local ui = ns.ff.ui
-BV.SLOT, BV.GAP, BV.HEAD_H, BV.TAB, BV.TAB_STEP, BV.SCROLL_W = 40, 5, 24, 32, 46, 16
-BV.TAB_ART = "Interface\\SpellBook\\SpellBook-SkillLineTab"
-BV.TAB_LIT = "Interface\\Buttons\\CheckButtonHilight"
-BV.TAB_HOVER = "Interface\\Buttons\\ButtonHilight-Square"
+BV.SLOT, BV.GAP, BV.SEC_H, BV.HEAD_H, BV.FILTER_H, BV.CHIP_H, BV.SCROLL_W = 40, 5, 26, 22, 30, 22, 16
+BV.ALL_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
+
+local CHIP_ACTIVE = { fill = { 0.24, 0.18, 0.05, 1 }, edge = { 0.88, 0.70, 0.22, 1 }, text = { 1, 1, 1 } }
+local CHIP_IDLE = { fill = { 0.11, 0.12, 0.15, 1 }, edge = { 0.38, 0.31, 0.19, 1 }, text = { 0.86, 0.83, 0.77 } }
+local CHIP_EMPTY = { fill = { 0.08, 0.08, 0.10, 1 }, edge = { 0.24, 0.21, 0.16, 1 }, text = { 0.58, 0.56, 0.52 } }
+local SEC_BAND = { 0.15, 0.11, 0.05, 1 }
+local SEC_BAR = { 0.85, 0.66, 0.20, 1 }
 
 local function inCombat() return try(InCombatLockdown) == true end
 local function cursorItem()
@@ -133,48 +139,167 @@ function BV.searchText(v)
   return box and str(try(box.GetText, box)) or ""
 end
 
--- A side tab: the section's icon on the game's tab, its count in the corner as a stack's.
-local function makeTab(v, i)
-  local host = v.opts.tabsParent or v.frame
-  local t = x.newFrame("CheckButton", v.opts.name and (v.opts.name .. "Tab" .. i) or nil, host)
-  if not t then return nil end
-  t:SetSize(BV.TAB, BV.TAB)
-  -- the tab's plate hangs off a window's edge; inside a panel (tabsInside) the icon stands alone
-  if not v.opts.tabsInside then
-    local bg = t:CreateTexture(nil, "BACKGROUND")
-    bg:SetSize(64, 64)
-    bg:SetPoint("TOPLEFT", t, "TOPLEFT", -3, 11)
-    try(bg.SetTexture, bg, BV.TAB_ART)
-    t.bg = bg
-  end
-  t.icon = t:CreateTexture(nil, "ARTWORK")
-  t.icon:SetAllPoints()
-  try(t.SetCheckedTexture, t, BV.TAB_LIT)
-  try(t.SetHighlightTexture, t, BV.TAB_HOVER, "ADD")
-  t.count = t:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-  t.count:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -2, 2)
-  t.count:SetJustifyH("RIGHT")
-  t:SetScript("OnClick", function(self)
-    pcall(BV.select, v, self.section.key)
-  end)
-  ui.tip(t, function() return t.section and t.section.label end, function()
-    local n = t.n or 0
-    return n == 1 and "1 item" or (n .. " items")
-  end)
-  v.tabs[i] = t
-  return t
+local function paintColor(tex, c)
+  if tex and c then ui.paint(tex, c) end
 end
 
--- A line of the item area: a family's header (its icon, its name, a thin rule under it), or a row of slots.
+local function styleChip(b, active, empty)
+  local st = active and CHIP_ACTIVE or (empty and CHIP_EMPTY or CHIP_IDLE)
+  paintColor(b.bg, st.fill)
+  for _, e in ipairs(b.edges) do paintColor(e, st.edge) end
+  if b.label then b.label:SetTextColor(st.text[1], st.text[2], st.text[3]) end
+  if b.icon then try(b.icon.SetDesaturated, b.icon, (not active) and empty and true or false) end
+end
+
+-- A single filter chip (CheckButton): solid dark pill with 1px border, optional icon, label+count, and tooltip.
+local function makeChip(v, name, key, isAll)
+  local b = x.newFrame("CheckButton", name, v.filterBar)
+  if not b then return nil end
+  b:SetHeight(BV.CHIP_H)
+  b.key, b.isAll = key, isAll and true or false
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  b.bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  local top = b:CreateTexture(nil, "BORDER")
+  top:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+  top:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+  top:SetHeight(1)
+  local bot = b:CreateTexture(nil, "BORDER")
+  bot:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+  bot:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+  bot:SetHeight(1)
+  local left = b:CreateTexture(nil, "BORDER")
+  left:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+  left:SetWidth(1)
+  local right = b:CreateTexture(nil, "BORDER")
+  right:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+  right:SetWidth(1)
+  b.edges = { top, bot, left, right }
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  ui.paint(hl, { 1, 1, 1, 0.12 })
+  b.hl = hl
+  if not isAll then
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(15, 15)
+    b.icon:SetPoint("LEFT", b, "LEFT", 5, 0)
+  end
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.label:SetJustifyH("CENTER")
+  b.count = b.label
+  b:SetScript("OnClick", function(self)
+    if self.isAll then
+      pcall(BV.clearFilters, v)
+    else
+      pcall(BV.toggleFilter, v, self.key)
+    end
+  end)
+  ui.tip(b, function()
+    if b.isAll then return "All categories" end
+    return b.section and b.section.label
+  end, function()
+    local n = b.n or 0
+    local cnt = n == 1 and "1 item" or (n .. " items")
+    return cnt .. "\n" .. (b.isAll and "Click: show all categories" or "Click: filter (multi-select)")
+  end)
+  styleChip(b, isAll, false)
+  return b
+end
+
+-- Lays out the 6 filter chips across v.width: full labels when wide, short labels when medium, icon+count when narrow.
+function BV.layoutFilters(v)
+  if not (v.filterBar and v.allButton) then return end
+  local w = math.max(180, v.width)
+  local mode = w >= 490 and "full" or (w >= 400 and "short" or "compact")
+  v.filterMode = mode
+  local gap = 4
+  local buttons = v.filterButtons
+  local widths, total = {}, 0
+  for i, b in ipairs(buttons) do
+    local n = b.n or 0
+    local text
+    if b.isAll then
+      text = "All " .. n
+    elseif mode == "full" then
+      text = (b.section and b.section.label or "") .. " " .. n
+    elseif mode == "short" then
+      text = (b.section and b.section.short or "") .. " " .. n
+    else
+      text = tostring(n)
+    end
+    b.label:SetText(text)
+    local tw = num(try(b.label.GetStringWidth, b.label), #text * 5)
+    local bw
+    if b.isAll then
+      b.label:ClearAllPoints()
+      b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+      bw = math.max(44, math.ceil(tw) + 12)
+    else
+      b.label:ClearAllPoints()
+      b.label:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+      b.label:SetJustifyH("LEFT")
+      bw = math.max(mode == "compact" and 44 or 54, 5 + 15 + 4 + math.ceil(tw) + 6)
+    end
+    widths[i] = bw
+    total = total + bw + (i > 1 and gap or 0)
+  end
+  -- If total exceeds available width (e.g. font width slightly larger than threshold), fall back to compact or scale evenly.
+  if total > w and mode ~= "compact" then
+    v.filterMode = "compact"
+    total = 0
+    for i, b in ipairs(buttons) do
+      local n = b.n or 0
+      local text = b.isAll and ("All " .. n) or tostring(n)
+      b.label:SetText(text)
+      local tw = num(try(b.label.GetStringWidth, b.label), #text * 5)
+      local bw = b.isAll and math.max(42, math.ceil(tw) + 10) or math.max(40, 5 + 15 + 4 + math.ceil(tw) + 6)
+      widths[i] = bw
+      total = total + bw + (i > 1 and gap or 0)
+    end
+  end
+  if total > w then
+    local avail = math.max(120, w - gap * (#buttons - 1))
+    local scale = avail / math.max(1, total - gap * (#buttons - 1))
+    for i = 1, #widths do widths[i] = math.max(28, math.floor(widths[i] * scale)) end
+  end
+  local cx = 0
+  for i, b in ipairs(buttons) do
+    b:ClearAllPoints()
+    b:SetSize(widths[i], BV.CHIP_H)
+    b:SetPoint("TOPLEFT", v.filterBar, "TOPLEFT", cx, -3)
+    cx = cx + widths[i] + gap
+  end
+end
+
+-- A line of the item area: a section band, a family sub-header, or a row of item slots.
 local function makeLine(v, i)
   local l = x.newFrame("Frame", nil, v.list)
   if not l then return nil end
+  l.band = l:CreateTexture(nil, "BACKGROUND")
+  l.band:SetPoint("TOPLEFT", l, "TOPLEFT", 0, -2)
+  l.band:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", 0, 2)
+  ui.paint(l.band, SEC_BAND)
+  l.band:Hide()
+  l.bar = l:CreateTexture(nil, "BORDER")
+  l.bar:SetPoint("TOPLEFT", l.band, "TOPLEFT", 0, 0)
+  l.bar:SetPoint("BOTTOMLEFT", l.band, "BOTTOMLEFT", 0, 0)
+  l.bar:SetWidth(3)
+  ui.paint(l.bar, SEC_BAR)
+  l.bar:Hide()
   l.icon = l:CreateTexture(nil, "ARTWORK")
-  l.icon:SetSize(18, 18)
-  l.icon:SetPoint("LEFT", l, "LEFT", 2, 0)
+  l.icon:SetSize(16, 16)
+  l.icon:SetPoint("LEFT", l, "LEFT", 6, 0)
   l.label = l:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   l.label:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
   l.label:SetJustifyH("LEFT")
+  l.sub = l:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  l.sub:SetPoint("RIGHT", l, "RIGHT", -6, 0)
+  l.sub:SetJustifyH("RIGHT")
+  ui.textIn(l.sub, ui.LOOK.quiet)
+  l.sub:Hide()
   l.rule = l:CreateTexture(nil, "BACKGROUND")
   l.rule:SetPoint("BOTTOMLEFT", l, "BOTTOMLEFT", 0, 2)
   l.rule:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", 0, 2)
@@ -206,30 +331,64 @@ local function slotButton(v, l, i)
   return b
 end
 
+local function computeColumns(width)
+  local avail = math.max(BV.SLOT, width - BV.SCROLL_W - 4)
+  return math.max(1, math.floor((avail + BV.GAP) / (BV.SLOT + BV.GAP)))
+end
+
 function BV.new(host, opts)
-  local v = { opts = opts or {}, live = opts and opts.live, tabs = {}, lines = {}, offset = 0, current = "trade",
-    entries = {}, flat = {} }
+  local v = { opts = opts or {}, live = opts and opts.live, mode = opts and opts.mode or "bank",
+    tabs = {}, filterButtons = {}, filters = {}, lines = {}, offset = 0, entries = {}, flat = {} }
   local f = x.newFrame("Frame", nil, host)
   if not f then return nil end
   v.frame = f
   v.width, v.height = num(v.opts.width, 400), num(v.opts.height, 360)
+  v.listHeight = math.max(BV.SLOT + BV.GAP, v.height - BV.FILTER_H)
   f:SetSize(v.width, v.height)
-  -- tabs inside the view take a column at its right
-  v.tabRoom = v.opts.tabsInside and (BV.TAB + 6) or 0
-  v.columns = math.max(1, math.floor((v.width - BV.SCROLL_W - 4 - v.tabRoom) / (BV.SLOT + BV.GAP)))
+  v.columns = computeColumns(v.width)
+
+  -- Horizontal filter strip across the top (All + 5 category filter chips)
+  local bar = x.newFrame("Frame", nil, f)
+  bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  bar:SetHeight(BV.FILTER_H)
+  local barRule = bar:CreateTexture(nil, "BACKGROUND")
+  barRule:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 1)
+  barRule:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 1)
+  barRule:SetHeight(1)
+  ui.paint(barRule, ui.LOOK.divider)
+  v.filterBar = bar
+
+  local prefix = v.opts.name
+  v.allButton = makeChip(v, prefix and (prefix .. "FilterAll") or nil, "all", true)
+  v.filterButtons[1] = v.allButton
+  for i, sec in ipairs(BV.SECTIONS) do
+    local t = makeChip(v, prefix and (prefix .. "Tab" .. i) or nil, sec.key, false)
+    if t then
+      t.section = sec
+      t.icon:SetTexture(sec.icon)
+      v.tabs[i] = t
+      v.filterButtons[#v.filterButtons + 1] = t
+    end
+  end
+  BV.layoutFilters(v)
+
+  -- Continuous scrollable item area below the filter strip
   local list = x.newFrame("Frame", nil, f)
-  list:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-  list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -BV.SCROLL_W - v.tabRoom, 0)
+  list:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -BV.FILTER_H)
+  list:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -BV.SCROLL_W, 0)
   try(list.EnableMouse, list, true)
   try(list.EnableMouseWheel, list, true)
   list:SetScript("OnMouseWheel", function(_, delta) BV.scroll(v, v.offset - delta) end)
-  -- something dropped or put down on the item area goes in the bank (live)
   list:SetScript("OnReceiveDrag", function() pcall(BV.deposit, v) end)
   list:SetScript("OnMouseUp", function() if cursorItem() then pcall(BV.deposit, v) end end)
   v.list = list
+
   v.empty = list:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   v.empty:SetPoint("CENTER", list, "CENTER", 0, 0)
-  v.empty:SetWidth(v.width - 40)
+  v.empty:SetWidth(math.max(120, v.width - BV.SCROLL_W - 24))
+  v.empty:SetJustifyH("CENTER")
+
   v.slider = ui.scrollBar(f, function(o)
     if o ~= v.offset then
       v.offset = o
@@ -237,37 +396,57 @@ function BV.new(host, opts)
     end
   end)
   if v.slider then
-    v.slider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2 - v.tabRoom, -2)
-    v.slider:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2 - v.tabRoom, 2)
+    v.slider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -BV.FILTER_H - 2)
+    v.slider:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
   end
-  for i in ipairs(BV.SECTIONS) do makeTab(v, i) end
-  BV.placeTabs(v)
   return v
 end
 
--- The tabs down the side: the first at (tabsX, tabsY) from tabsRel's top right (the item area's, by default; inside
--- it, its right column).
-function BV.placeTabs(v)
-  local rel = v.opts.tabsRel or v.frame
-  local x0 = v.opts.tabsInside and -(BV.TAB + 2) or num(v.opts.tabsX, 2)
-  for i, t in ipairs(v.tabs) do
-    t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", rel, "TOPRIGHT", x0, num(v.opts.tabsY, 0) - (i - 1) * BV.TAB_STEP)
-  end
+-- Cleanly resizes the view (for resizable/docked hosts like the FF Bank tab): recalculates columns, filter bar and scroll.
+function BV.resize(v, width, height)
+  if not v then return end
+  v.width = math.max(180, num(width, v.width))
+  v.height = math.max(BV.FILTER_H + BV.SLOT + BV.GAP, num(height, v.height))
+  v.listHeight = math.max(BV.SLOT + BV.GAP, v.height - BV.FILTER_H)
+  v.columns = computeColumns(v.width)
+  v.frame:SetSize(v.width, v.height)
+  if v.empty then v.empty:SetWidth(math.max(120, v.width - BV.SCROLL_W - 24)) end
+  BV.layoutFilters(v)
+  BV.draw(v)
+end
+
+-- Filter helpers: multi-select category filters; empty filters table means All categories shown.
+function BV.isFiltered(v)
+  return v and type(v.filters) == "table" and next(v.filters) ~= nil
+end
+
+function BV.clearFilters(v)
+  if not v then return end
+  v.filters = {}
+  v.offset = 0
+  BV.draw(v)
+  if v.opts.onSelect then pcall(v.opts.onSelect, nil) end
+end
+
+function BV.toggleFilter(v, key)
+  if not v then return end
+  if key == nil or key == "all" then return BV.clearFilters(v) end
+  v.filters = v.filters or {}
+  if v.filters[key] then v.filters[key] = nil else v.filters[key] = true end
+  v.offset = 0
+  BV.draw(v)
+  if v.opts.onSelect then pcall(v.opts.onSelect, key) end
+end
+
+-- Backwards-compatible alias: toggles a category filter (or clears on nil / "all").
+function BV.select(v, key)
+  return BV.toggleFilter(v, key)
 end
 
 -- What the view shows: entries ({ id, key, name, count, quality, stacks? }).
 function BV.show(v, entries)
   v.entries = entries or {}
   BV.draw(v)
-end
-
-function BV.select(v, key)
-  if v.current ~= key then v.offset = 0 end
-  v.current = key
-  v.chosen = true
-  BV.draw(v)
-  if v.opts.onSelect then pcall(v.opts.onSelect, key) end
 end
 
 function BV.scroll(v, offset)
@@ -277,57 +456,68 @@ function BV.scroll(v, offset)
   BV.draw(v)
 end
 
-local function lineHeight(d) return d.header and BV.HEAD_H or (BV.SLOT + BV.GAP) end
+local function lineHeight(d)
+  if d.sectionHeader then return BV.SEC_H end
+  if d.header then return BV.HEAD_H end
+  return BV.SLOT + BV.GAP
+end
 
 function BV.draw(v)
   local search = BV.searchText(v)
   local data = BV.arrange(v.entries, search)
   v.data = data
-  local tab
-  for _, t in ipairs(data.tabs) do if t.key == v.current then tab = t end end
-  -- searching, a tab with nothing found gives way to the first that has some
-  if tab and tab.count == 0 and search ~= "" then
-    for _, t in ipairs(data.tabs) do
-      if t.count > 0 then
-        tab, v.current, v.offset = t, t.key, 0
-        break
-      end
-    end
+  local filtered = BV.isFiltered(v)
+
+  -- Update All button + 5 category filter chips
+  if v.allButton then
+    v.allButton.n = data.total
+    v.allButton:SetChecked(not filtered)
+    styleChip(v.allButton, not filtered, data.total == 0)
+    v.allButton:Show()
   end
-  tab = tab or data.tabs[1]
-  v.tab = tab
-  -- the tabs
   for i, t in ipairs(v.tabs) do
     local d = data.tabs[i]
     t.section, t.n = d, d.count
     t.icon:SetTexture(d.icon)
-    t.count:SetText(d.count > 0 and tostring(d.count) or "")
-    t:SetChecked(d.key == tab.key)
-    try(t.icon.SetDesaturated, t.icon, d.count == 0)
+    local on = filtered and v.filters[d.key] and true or false
+    t:SetChecked(on)
+    styleChip(t, on, d.count == 0)
     t:Show()
   end
-  -- the lines: each family's header, then its slots, so many a row
-  local flat = {}
-  for _, fam in ipairs(tab.families) do
-    flat[#flat + 1] = { header = fam }
-    for i = 1, #fam.entries, v.columns do
-      local row = {}
-      for j = i, math.min(#fam.entries, i + v.columns - 1) do row[#row + 1] = fam.entries[j] end
-      flat[#flat + 1] = { slots = row }
+  BV.layoutFilters(v)
+
+  -- Flatten all active non-empty sections into one continuous scroll list
+  local flat, firstSection = {}, nil
+  for _, sec in ipairs(data.tabs) do
+    if sec.count > 0 and (not filtered or v.filters[sec.key]) then
+      if not firstSection then firstSection = sec end
+      flat[#flat + 1] = { sectionHeader = sec }
+      for _, fam in ipairs(sec.families) do
+        flat[#flat + 1] = { header = fam }
+        for i = 1, #fam.entries, v.columns do
+          local row = {}
+          for j = i, math.min(#fam.entries, i + v.columns - 1) do row[#row + 1] = fam.entries[j] end
+          flat[#flat + 1] = { slots = row }
+        end
+      end
     end
   end
+  v.tab = firstSection or data.tabs[1]
   v.flat = flat
-  -- the furthest it scrolls: the last lines just fill the area
-  local room, k = v.height, #flat
+
+  -- Furthest scroll offset so the final lines fill the list height cleanly
+  local listH = v.listHeight or math.max(BV.SLOT + BV.GAP, v.height - BV.FILTER_H)
+  local room, k = listH, #flat
   while k >= 1 and room - lineHeight(flat[k]) >= 0 do
     room = room - lineHeight(flat[k])
     k = k - 1
   end
   v.maxOffset = k
   if v.offset > v.maxOffset then v.offset = v.maxOffset end
+
   local y, n, i = 0, 0, v.offset + 1
   local picked = v.opts.picked and v.opts.picked()
-  while flat[i] and y + lineHeight(flat[i]) <= v.height do
+  while flat[i] and y + lineHeight(flat[i]) <= listH do
     local d = flat[i]
     n = n + 1
     local l = v.lines[n] or makeLine(v, n)
@@ -336,17 +526,46 @@ function BV.draw(v)
     l:SetPoint("TOPLEFT", v.list, "TOPLEFT", 0, -y)
     l:SetPoint("TOPRIGHT", v.list, "TOPRIGHT", 0, -y)
     l:SetHeight(lineHeight(d))
+    l.sectionHeader = d.sectionHeader and true or false
     l.header = d.header and true or false
-    if d.header then
-      l.icon:SetTexture(d.header.icon)
-      l.label:SetText(d.header.label)
+    if d.sectionHeader then
+      l.band:Show()
+      l.bar:Show()
+      l.icon:ClearAllPoints()
+      l.icon:SetSize(16, 16)
+      l.icon:SetPoint("LEFT", l, "LEFT", 8, 0)
+      l.icon:SetTexture(d.sectionHeader.icon)
       l.icon:Show()
+      l.label:SetFontObject(GameFontNormal)
+      l.label:SetTextColor(1, 0.82, 0)
+      l.label:SetText(d.sectionHeader.label)
       l.label:Show()
+      local cnt = d.sectionHeader.count
+      l.sub:SetText(cnt == 1 and "1 item" or (cnt .. " items"))
+      l.sub:Show()
+      l.rule:Hide()
+      for _, b in ipairs(l.slots) do b:Hide() end
+    elseif d.header then
+      l.band:Hide()
+      l.bar:Hide()
+      l.icon:ClearAllPoints()
+      l.icon:SetSize(14, 14)
+      l.icon:SetPoint("LEFT", l, "LEFT", 8, 1)
+      l.icon:SetTexture(d.header.icon)
+      l.icon:Show()
+      l.label:SetFontObject(GameFontHighlightSmall)
+      l.label:SetTextColor(0.90, 0.87, 0.80)
+      l.label:SetText(d.header.label)
+      l.label:Show()
+      l.sub:Hide()
       l.rule:Show()
       for _, b in ipairs(l.slots) do b:Hide() end
     else
+      l.band:Hide()
+      l.bar:Hide()
       l.icon:Hide()
       l.label:Hide()
+      l.sub:Hide()
       l.rule:Hide()
       for j, e in ipairs(d.slots) do
         local b = slotButton(v, l, j)
@@ -359,13 +578,26 @@ function BV.draw(v)
     i = i + 1
   end
   for j = n + 1, #v.lines do v.lines[j]:Hide() end
+
   if v.slider then
     v.slider:SetMinMaxValues(0, v.maxOffset)
     v.slider:SetValue(v.offset)
     if v.maxOffset > 0 then v.slider:Show() else v.slider:Hide() end
   end
+
   if #flat == 0 then
-    v.empty:SetText(search ~= "" and "Nothing matches." or (#v.entries == 0 and (v.opts.emptyText or "Nothing here.") or "Nothing here."))
+    local msg
+    if filtered and search ~= "" and data.total > 0 then
+      msg = "No matches in selected filters — click All to see " .. data.total
+        .. (data.total == 1 and " match." or " matches.")
+    elseif search ~= "" then
+      msg = "Nothing matches."
+    elseif filtered and #v.entries > 0 then
+      msg = "Nothing in selected filters."
+    else
+      msg = v.opts.emptyText or "Nothing here."
+    end
+    v.empty:SetText(msg)
     v.empty:Show()
   else
     v.empty:Hide()
@@ -377,7 +609,6 @@ function BV.fillSlot(v, b, e, picked)
   ui.fillItemButton(b, e.id, e.count)
   local locked = false
   for _, s in ipairs(e.stacks or {}) do if s.locked then locked = true end end
-  -- a stack on its way (a move waiting on the server) greys, as the game's slots do
   if b.stock and type(SetItemButtonDesaturated) == "function" then
     try(SetItemButtonDesaturated, b, locked)
   else
@@ -387,33 +618,89 @@ function BV.fillSlot(v, b, e, picked)
   b:Show()
 end
 
--- The tooltip over a slot: at the bank the game's own for that slot, else the item's.
+-- Subtle Vault tab breakdown for Guild Bank tooltips: "Vault: Mats (x20), Raid (x13)"
+local function vaultLine(e)
+  local order, counts = {}, {}
+  for _, s in ipairs(e.stacks or {}) do
+    local name = str(s.tabName)
+    if name ~= "" then
+      if not counts[name] then
+        counts[name] = 0
+        order[#order + 1] = name
+      end
+      counts[name] = counts[name] + num(s.count, 1)
+    end
+  end
+  if #order == 0 then return nil end
+  local parts = {}
+  for _, name in ipairs(order) do parts[#parts + 1] = name .. " (x" .. counts[name] .. ")" end
+  return "Vault: " .. table.concat(parts, ", ")
+end
+
+-- The tooltip over a slot: at the Guild Bank or personal Bank, the game's own tooltip for that slot, else item tooltip.
 function BV.tooltip(v, b, e)
   local tt = GameTooltip
   if not tt then return end
   local s = e.stacks and e.stacks[1]
-  if v.live and s and s.bag then
-    try(tt.SetOwner, tt, b, "ANCHOR_RIGHT")
-    if pcall(tt.SetBagItem, tt, s.bag, s.slot) then
-      try(tt.Show, tt)
-      return
+  if v.live and s then
+    if v.mode == "guild" and s.tab then
+      try(tt.SetOwner, tt, b, "ANCHOR_RIGHT")
+      if pcall(tt.SetGuildBankItem, tt, s.tab, s.slot) then
+        local vl = vaultLine(e)
+        if vl then try(tt.AddLine, tt, vl, 0.72, 0.70, 0.64) end
+        try(tt.Show, tt)
+        return
+      end
+    elseif s.bag then
+      try(tt.SetOwner, tt, b, "ANCHOR_RIGHT")
+      if pcall(tt.SetBagItem, tt, s.bag, s.slot) then
+        try(tt.Show, tt)
+        return
+      end
     end
   end
   local t = x.recipeTooltip(b, e.id, nil, e.name)
   if t then try(t.Show, t) end
 end
 
--- ------------------------------------------------------------ at the bank --
--- The slots work as the game's bank slots do, with the same calls its own bank buttons make (Forever's UI,
--- Interface/AddOns/Blizzard_UIPanels_Game/Mainline/BankFrameTemplates.lua, BankPanelItemButtonMixin, which Forever's
--- bank buttons, CamelotBankItemButtonTemplate, inherit): a click takes a stack to the bags (its right-click:
--- C_Container.UseContainerItem(tab, slot)); dragging picks one up and dropping one in puts it down
--- (C_Container.PickupContainerItem, its OnDragStart and OnReceiveDrag); shift-click links it. Neither call is
--- restricted in Forever's API documentation (ContainerDocumentation.lua: no HasRestrictions), and both are made only
--- from the player's own click, out of combat, while the bank is open: in a fight the window still shows, but taking
--- and putting in wait (it says so), and never while the bank alt's Sort is moving things.
+-- -------------------------------------------------- safe Blizzard UI hiding --
+-- Baganator pattern: reparent Blizzard's bank frame onto a hidden dummy frame out of combat, keeping IsShown() true
+-- so the server session stays open. Original parents live in a local Lua table here (never written onto Blizzard frames).
+local hiddenHost = CreateFrame and CreateFrame("Frame") or nil
+if hiddenHost then hiddenHost:Hide() end
+local savedParents = {}
+
+function BV.hideBlizzard(frame)
+  if type(frame) ~= "table" or not hiddenHost or inCombat() then return false end
+  if not savedParents[frame] then
+    savedParents[frame] = try(frame.GetParent, frame) or UIParent
+  end
+  local ok = pcall(frame.SetParent, frame, hiddenHost)
+  return ok and true or false
+end
+
+function BV.restoreBlizzard(frame)
+  if type(frame) ~= "table" or not savedParents[frame] or inCombat() then return false end
+  local parent = savedParents[frame]
+  local ok = pcall(frame.SetParent, frame, parent)
+  if ok then savedParents[frame] = nil end
+  return ok and true or false
+end
+
+function BV.isHidden(frame)
+  return frame ~= nil and savedParents[frame] ~= nil
+end
+
+-- ------------------------------------------------ bank & guild bank actions --
 BV.atBank = false
+BV.atGuildBank = false
+BV.mode = nil -- "guild" or "bank"
+BV.blizzardFallback = nil -- "guild" or "bank" when the user clicked Blizzard UI for this visit
+
 local function container() return type(C_Container) == "table" and C_Container or {} end
+local function interactionType(name, fallback)
+  return (type(Enum) == "table" and type(Enum.PlayerInteractionType) == "table" and Enum.PlayerInteractionType[name]) or fallback
+end
 
 -- The bank's containers: its tabs, and the reagent bank where there is one.
 function BV.bankIds()
@@ -423,7 +710,7 @@ function BV.bankIds()
   return ids
 end
 
--- What the bank holds now: its stacks ({ id, count, quality, name, bag, slot, locked }), and its slots used and all.
+-- Personal bank contents: stacks ({ id, count, quality, name, bag, slot, locked }), used slots, total slots.
 function BV.readBank()
   local C, stacks, used, all = container(), {}, 0, 0
   for _, bag in ipairs(BV.bankIds()) do
@@ -447,8 +734,57 @@ function BV.readBank()
   return stacks, used, all
 end
 
+-- Guild Bank Vault contents across all viewable tabs: stacks, used slots, total slots, and tabs metadata.
+function BV.readGuildBank()
+  local stacks, used, all, tabsMeta = {}, 0, 0, {}
+  local numTabs = num(try(GetNumGuildBankTabs), 0)
+  local maxSlots = num(MAX_GUILDBANK_SLOTS_PER_TAB, 98)
+  for tab = 1, numTabs do
+    local name, icon, viewable, canDeposit, numWithdrawals, remainingWithdrawals = try(GetGuildBankTabInfo, tab)
+    if viewable == nil or viewable then
+      local rem = tonumber(remainingWithdrawals)
+      if rem == nil then rem = tonumber(numWithdrawals) end
+      local meta = { tab = tab, name = str(name) ~= "" and str(name) or ("Tab " .. tab), icon = icon,
+        viewable = true, canDeposit = canDeposit and true or false,
+        numWithdrawals = tonumber(numWithdrawals), remainingWithdrawals = rem }
+      tabsMeta[#tabsMeta + 1] = meta
+      for slot = 1, maxSlots do
+        all = all + 1
+        local link = try(GetGuildBankItemLink, tab, slot)
+        local _, count, locked = try(GetGuildBankItemInfo, tab, slot)
+        local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+        if id then
+          used = used + 1
+          local itemName = link:match("%[(.-)%]") or x.itemName(id)
+          local quality = tonumber(try(C_Item and C_Item.GetItemQualityByID, id))
+          stacks[#stacks + 1] = { id = id, count = num(count, 1), quality = quality, name = itemName,
+            tab = tab, slot = slot, locked = locked and true or false, tabName = meta.name,
+            canWithdraw = (rem == nil or rem ~= 0) }
+        end
+      end
+    end
+  end
+  return stacks, used, all, tabsMeta
+end
+
+function BV.queryGuildBankTabs()
+  local numTabs = num(try(GetNumGuildBankTabs), 0)
+  for tab = 1, numTabs do
+    local _, _, viewable = try(GetGuildBankTabInfo, tab)
+    if viewable == nil or viewable then
+      try(QueryGuildBankTab, tab)
+    end
+  end
+end
+
 -- Why a move must wait now, or nil.
-function BV.blocked()
+function BV.blocked(mode)
+  mode = mode or BV.mode or "bank"
+  if mode == "guild" then
+    if not BV.atGuildBank then return "The guild bank is closed." end
+    if inCombat() then return "Wait till the fight's over." end
+    return nil
+  end
   if not BV.atBank then return "The bank is closed." end
   if inCombat() then return "Wait till the fight's over." end
   if BS.run then return "Wait till the Sort's done." end
@@ -465,35 +801,62 @@ function BV.click(v, e, button)
   if v.opts.onPick then v.opts.onPick(e) end
 end
 
--- The stack a click takes: the biggest one not already on its way.
-local function stackOf(e)
-  for _, s in ipairs(e.stacks or {}) do
-    if s.bag and not s.locked then return s end
+local function stackOf(e, mode)
+  if mode == "guild" then
+    local lockedAny, noWithdraw = false, false
+    for _, s in ipairs(e.stacks or {}) do
+      if s.tab then
+        if s.locked then
+          lockedAny = true
+        elseif s.canWithdraw == false then
+          noWithdraw = true
+        else
+          return s, nil
+        end
+      end
+    end
+    if noWithdraw then return nil, "No withdrawals remaining." end
+    if lockedAny then return nil, "Already on its way." end
+    return nil, "Nothing to withdraw."
   end
-  return nil
+  for _, s in ipairs(e.stacks or {}) do
+    if s.bag and not s.locked then return s, nil end
+  end
+  return nil, "Already on its way."
 end
 
--- One stack of e to the bags, as the game's right-click on a bank slot.
+-- Withdraws one stack of e into the player's bags.
 function BV.take(v, e)
-  local why = BV.blocked()
+  local mode = v.mode or BV.mode or "bank"
+  local why = BV.blocked(mode)
   if why then return BV.say(v, why) end
-  local s = stackOf(e)
-  if not s then return BV.say(v, "Already on its way.") end
+  local s, err = stackOf(e, mode)
+  if not s then return BV.say(v, err or "Already on its way.") end
+  if mode == "guild" then
+    try(AutoStoreGuildBankItem, s.tab, s.slot)
+    return true
+  end
   local C = container()
   try(C.UseContainerItem or UseContainerItem, s.bag, s.slot)
   return true
 end
 
--- Dragging a slot picks up one stack, as the game's.
+-- Dragging a slot picks up one stack onto the cursor.
 function BV.dragOut(v, e)
   if not v.live then return end
-  local why = BV.blocked()
+  local mode = v.mode or BV.mode or "bank"
+  local why = BV.blocked(mode)
   if why then return BV.say(v, why) end
-  local s = stackOf(e)
-  if s then try(container().PickupContainerItem or PickupContainerItem, s.bag, s.slot) end
+  local s, err = stackOf(e, mode)
+  if not s then return BV.say(v, err or "Already on its way.") end
+  if mode == "guild" then
+    try(PickupGuildBankItem, s.tab, s.slot)
+    return
+  end
+  try(container().PickupContainerItem or PickupContainerItem, s.bag, s.slot)
 end
 
--- Where an item put in goes: onto a stack of it with room, else the first empty slot it fits.
+-- Where an item put in personal bank goes: onto a partial stack of it, else first empty slot it fits.
 function BV.depositSlot(id)
   local C, max = container(), BS.maxStack(id)
   local empty
@@ -513,27 +876,68 @@ function BV.depositSlot(id)
   return empty
 end
 
--- What's on the cursor goes in the bank, as the game's bank slot takes a drop.
+-- Where an item deposited into Guild Bank Vault goes: partial stack in a canDeposit tab, else first empty slot.
+function BV.guildDepositSlot(id)
+  local max = BS.maxStack(id)
+  local numTabs = num(try(GetNumGuildBankTabs), 0)
+  local maxSlots = num(MAX_GUILDBANK_SLOTS_PER_TAB, 98)
+  local empty, anyCanDeposit = nil, false
+  for tab = 1, numTabs do
+    local _, _, viewable, canDeposit = try(GetGuildBankTabInfo, tab)
+    if (viewable == nil or viewable) and canDeposit then
+      anyCanDeposit = true
+      for slot = 1, maxSlots do
+        local link = try(GetGuildBankItemLink, tab, slot)
+        if type(link) == "string" then
+          local sid = tonumber(link:match("item:(%d+)"))
+          local _, count, locked = try(GetGuildBankItemInfo, tab, slot)
+          if sid == id and num(count, 1) < max and not locked then
+            return { tab = tab, slot = slot }, true
+          end
+        elseif not empty then
+          empty = { tab = tab, slot = slot }
+        end
+      end
+    end
+  end
+  return empty, anyCanDeposit
+end
+
+-- Drops what's on the cursor into the active bank (guild vault or personal bank).
 function BV.deposit(v)
   if not v.live then return false end
   local id = cursorItem()
   if not id then return false end
-  local why = BV.blocked()
+  local mode = v.mode or BV.mode or "bank"
+  local why = BV.blocked(mode)
   if why then return BV.say(v, why) end
+  if mode == "guild" then
+    local to, canDep = BV.guildDepositSlot(tonumber(id) or 0)
+    if not canDep then return BV.say(v, "No deposit permission.") end
+    if not to then return BV.say(v, "The guild bank is full.") end
+    try(PickupGuildBankItem, to.tab, to.slot)
+    return true
+  end
   local to = BV.depositSlot(tonumber(id) or 0)
   if not to then return BV.say(v, "The bank is full.") end
   try(container().PickupContainerItem or PickupContainerItem, to.bag, to.slot)
   return true
 end
 
--- Shift-click: the item's link in the chat line (at the bank, that very stack's).
+-- Shift-click: links the item in chat.
 function BV.link(v, e)
   local s = e.stacks and e.stacks[1]
-  local link = v.live and s and s.bag and try(container().GetContainerItemLink or GetContainerItemLink, s.bag, s.slot)
+  local link
+  if v.live and s then
+    if v.mode == "guild" and s.tab then
+      link = try(GetGuildBankItemLink, s.tab, s.slot)
+    elseif s.bag then
+      link = try(container().GetContainerItemLink or GetContainerItemLink, s.bag, s.slot)
+    end
+  end
   x.linkInChat(type(link) == "string" and link or x.itemLink(e.id))
 end
 
--- A few words under the view (a move that must wait), for a few seconds: through the host's say.
 BV.SAY_FOR = 4
 function BV.say(v, text)
   if v.opts.say then pcall(v.opts.say, text) end
@@ -541,21 +945,39 @@ function BV.say(v, text)
 end
 
 -- --------------------------------------------------------------- the window --
--- The Guild Bank window: when the bank alt opens the bank, beside the game's bank window, the game's portrait window
--- with the guild's icon; its search and the Sort along the top, the view under them with its tabs down the window's
--- right side, and a line at the foot (the bank's free slots, the Sort's progress, why a move waits). Our own frame:
--- the game's BankFrame is only read (where it is), never written to. It goes the moment the bank closes
--- (BANKFRAME_CLOSED: Escape, walking away, the game's X), whatever the game's window does. Closed with its own X at
--- the bank, it folds to one icon beside the bank's window that opens it again.
-BV.W, BV.H = 424, 486
+BV.W, BV.H = 540, 524
 BV.TOP = 62 -- where the item area starts, under the portrait window's header
 local W = nil -- the window, once made
 
 function BV.window_() return W end
 
+local function activeBlizzardFrame(mode)
+  mode = mode or BV.mode
+  if mode == "guild" then return GuildBankFrame end
+  return BankFrame
+end
+
+local function isOverriding()
+  return BV.isHidden(activeBlizzardFrame())
+end
+
 local function placeWindow()
-  local f, bank = W and W.frame, BankFrame
-  if not (f and type(bank) == "table") then return end
+  local f = W and W.frame
+  if not f then return end
+  if isOverriding() or BV.mode == "guild" then
+    local db = type(FantasyForceDB) == "table" and FantasyForceDB
+    local pos = db and type(db.windows) == "table" and db.windows.GuildBank
+    f:ClearAllPoints()
+    if type(pos) == "table" and type(pos.point) == "string" then
+      f:SetPoint(pos.point, UIParent, pos.relPoint or pos.point, num(pos.x, 0), num(pos.y, 0))
+    else
+      f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 24, -104)
+    end
+    return
+  end
+  -- Side-by-side beside Blizzard's BankFrame when override is off
+  local bank = BankFrame
+  if type(bank) ~= "table" then return end
   local r, t = try(bank.GetRight, bank), try(bank.GetTop, bank)
   if not (r and t) then return end
   local s = num(try(bank.GetEffectiveScale, bank), 1) / num(try(f.GetEffectiveScale, f), 1)
@@ -563,8 +985,7 @@ local function placeWindow()
   f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + BV.gap(), t * s)
 end
 
--- Room between the bank's window and ours: its page tabs stand on its right when it has more than one page (88 slots
--- a page, Camelot/BankFrame.xml).
+-- Room between the bank's window and ours when side-by-side: its page tabs stand on its right past 88 slots.
 BV.PAGE = 88
 function BV.gap()
   local _, _, all = BV.readBank()
@@ -574,17 +995,74 @@ end
 local function footerText()
   local now = num(try(time), 0)
   if W.said and now - W.saidAt < BV.SAY_FOR then return W.said end
-  local note = BS.note and BS.note()
-  if note then return note end
-  local free = W.all - W.used
+  if BV.mode ~= "guild" then
+    local note = BS.note and BS.note()
+    if note then return note end
+  end
+  local free = math.max(0, (W.all or 0) - (W.used or 0))
   return free == 1 and "1 free slot" or (free .. " free slots")
+end
+
+-- Updates mode-dependent chrome: Sort button, Blizzard UI fallback button, Guild Bank Gold bar + Deposit/Withdraw.
+local function updateChrome()
+  if not W then return end
+  local guildMode = BV.mode == "guild"
+  local overriding = isOverriding()
+  if W.sortButton then
+    if not guildMode and x.isBankAlt() then W.sortButton:Show() else W.sortButton:Hide() end
+  end
+  if W.blizzardButton then
+    W.blizzardButton:ClearAllPoints()
+    if W.sortButton and W.sortButton:IsShown() then
+      W.blizzardButton:SetPoint("TOPRIGHT", W.frame, "TOPRIGHT", -46, -31)
+    else
+      W.blizzardButton:SetPoint("TOPRIGHT", W.frame, "TOPRIGHT", -12, -31)
+    end
+    if overriding then W.blizzardButton:Show() else W.blizzardButton:Hide() end
+  end
+  if W.goldText and W.depositGold and W.withdrawGold then
+    if guildMode then
+      local money = num(try(GetGuildBankMoney), 0)
+      local coin = type(GetCoinTextureString) == "function" and try(GetCoinTextureString, money)
+        or (math.floor(money / 10000) .. "g")
+      W.goldText:SetText(coin)
+      W.goldText:Show()
+      W.depositGold:Show()
+      W.withdrawGold:Show()
+      local canW = try(CanWithdrawGuildBankMoney) == true
+      if W.withdrawGold.SetEnabled then
+        W.withdrawGold:SetEnabled(canW)
+      elseif canW then
+        try(W.withdrawGold.Enable, W.withdrawGold)
+      else
+        try(W.withdrawGold.Disable, W.withdrawGold)
+      end
+      W.footer:ClearAllPoints()
+      W.footer:SetPoint("BOTTOMLEFT", W.page, "BOTTOMLEFT", 6, 6)
+      W.footer:SetPoint("RIGHT", W.goldText, "LEFT", -8, 0)
+    else
+      W.goldText:Hide()
+      W.depositGold:Hide()
+      W.withdrawGold:Hide()
+      W.footer:ClearAllPoints()
+      W.footer:SetPoint("BOTTOMLEFT", W.page, "BOTTOMLEFT", 6, 6)
+      W.footer:SetPoint("BOTTOMRIGHT", W.page, "BOTTOMRIGHT", -6, 6)
+    end
+  end
 end
 
 function BV.refresh()
   if not (W and W.frame:IsShown()) then return end
-  local stacks, used, all = BV.readBank()
+  W.view.mode = BV.mode or "bank"
+  local stacks, used, all
+  if BV.mode == "guild" then
+    stacks, used, all = BV.readGuildBank()
+  else
+    stacks, used, all = BV.readBank()
+  end
   W.used, W.all = used, all
   BV.show(W.view, BV.merge(stacks))
+  updateChrome()
   W.footer:SetText(footerText())
 end
 
@@ -598,6 +1076,47 @@ function BV.refreshSoon()
   end)
 end
 
+-- Switches back to Blizzard's bank frame for this visit without closing the server session.
+function BV.showBlizzardUI()
+  local mode = BV.mode
+  local blizz = activeBlizzardFrame(mode)
+  BV.blizzardFallback = mode
+  if blizz then BV.restoreBlizzard(blizz) end
+  if W then
+    W.closing = true
+    W.frame:Hide()
+    W.closing = false
+    W.folded = true
+  end
+  pcall(BV.placeIcon)
+  pcall(BS.placeButtons)
+end
+
+-- Closes our window, restores any hidden Blizzard frame parent, and closes the server bank session.
+function BV.closeSession()
+  local mode = BV.mode
+  local overriding = isOverriding()
+  BV.blizzardFallback = nil
+  BV.close()
+  if mode == "guild" then
+    BV.restoreBlizzard(GuildBankFrame)
+    if type(CloseGuildBankFrame) == "function" then try(CloseGuildBankFrame) end
+    if BV.atGuildBank and type(C_PlayerInteractionManager) == "table" and C_PlayerInteractionManager.CloseInteraction then
+      try(C_PlayerInteractionManager.CloseInteraction, interactionType("GuildBanker", 10))
+    end
+  elseif mode == "bank" then
+    BV.restoreBlizzard(BankFrame)
+    if overriding or BV.atBank then
+      if type(CloseBankFrame) == "function" then try(CloseBankFrame) end
+      if BV.atBank and type(C_PlayerInteractionManager) == "table" and C_PlayerInteractionManager.CloseInteraction then
+        try(C_PlayerInteractionManager.CloseInteraction, interactionType("Banker", 8))
+      end
+    end
+  end
+  pcall(BV.placeIcon)
+  pcall(BS.placeButtons)
+end
+
 function BV.makeWindow()
   if W then return W end
   local f = ui.makeChrome("GuildBank", "Guild Bank", BV.W, BV.H, true)
@@ -606,20 +1125,21 @@ function BV.makeWindow()
   BV.window = W
   if f.ffPortrait then ui.setPortrait(f, ns.ff.panel.ICON) end
   local L = ui.LOOK
-  -- the page over the template's inset (as the guild window's pages are): the item area, a list to read, solid over
-  -- the game's marble, and the strip under it for the line at the foot
+
   local page = x.newFrame("Frame", nil, f)
   page:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -BV.TOP + 2)
   page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
   try(page.SetFrameLevel, page, num(try(f.GetFrameLevel, f), 1) + 4)
   W.page = page
   local pageW, pageH = BV.W - 12, BV.H - BV.TOP + 2 - 6
-  ui.area(page, L.list, 0, 0, pageW, -(pageH - 22))
-  -- the search, then the Sort at the top right (BankSort.lua's broom)
+  local footH = 26
+  ui.area(page, L.list, 0, 0, pageW, -(pageH - footH))
+
+  -- Search box on header row
   local sb = x.newFrame("EditBox", "FantasyForceGuildBankSearch", f, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceGuildBankSearchInput", f, "InputBoxTemplate")
   if sb then
-    sb:SetSize(190, 20)
+    sb:SetSize(220, 20)
     sb:SetPoint("TOPLEFT", f, "TOPLEFT", 70, -33)
     sb:SetAutoFocus(false)
     local function changed() W.view.offset = 0 pcall(BV.refresh) end
@@ -630,39 +1150,93 @@ function BV.makeWindow()
     end
     W.search = sb
   end
+
+  -- Sort button (personal bank alt mode) + 1-click "Blizzard UI" fallback button (override mode)
   W.sortButton = BS.makeButton(f, 28, 26, "FantasyForceSortGuildBank")
-  if W.sortButton then W.sortButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -30) end
-  W.view = BV.new(page, { live = true, name = "FantasyForceGuildBank", width = pageW - 12, height = pageH - 22 - 8, search = sb,
-    tabsParent = f, tabsRel = f, tabsX = -2, tabsY = -BV.TOP - 2,
+  if W.sortButton then W.sortButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -29) end
+
+  W.blizzardButton = ui.button(f, 0, 0, 88, "Blizzard UI", function() BV.showBlizzardUI() end,
+    "Switch back to Blizzard's bank window for this visit.")
+  if W.blizzardButton then
+    W.blizzardButton:SetHeight(22)
+    W.blizzardButton:ClearAllPoints()
+    W.blizzardButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -31)
+  end
+
+  -- Shared full-scroll categorized BankView with multi-select filters
+  W.view = BV.new(page, { live = true, name = "FantasyForceGuildBank", width = pageW - 12, height = pageH - footH - 8,
+    search = sb,
     say = function(text)
       W.said, W.saidAt = text, num(try(time), 0)
       W.footer:SetText(text)
       ns.after(BV.SAY_FOR + 0.1, function() if W.frame:IsShown() then W.footer:SetText(footerText()) end end)
     end })
   W.view.frame:SetPoint("TOPLEFT", page, "TOPLEFT", 6, -4)
+
+  -- Footer bar: free slots / status on left; Guild Bank gold + Deposit / Withdraw on right (guild mode)
   W.footer = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  W.footer:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 6, 5)
-  W.footer:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -6, 5)
+  W.footer:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 6, 6)
+  W.footer:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -6, 6)
   W.footer:SetJustifyH("LEFT")
   ui.textIn(W.footer, L.footer)
+
+  W.withdrawGold = ui.button(page, 0, 0, 68, "Withdraw", function() try(StaticPopup_Show, "GUILDBANK_WITHDRAW") end,
+    "Withdraw gold from the guild bank.")
+  if W.withdrawGold then
+    W.withdrawGold:SetHeight(20)
+    W.withdrawGold:ClearAllPoints()
+    W.withdrawGold:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -2, 3)
+    W.withdrawGold:Hide()
+  end
+  W.depositGold = ui.button(page, 0, 0, 62, "Deposit", function() try(StaticPopup_Show, "GUILDBANK_DEPOSIT") end,
+    "Deposit gold into the guild bank.")
+  if W.depositGold then
+    W.depositGold:SetHeight(20)
+    W.depositGold:ClearAllPoints()
+    W.depositGold:SetPoint("RIGHT", W.withdrawGold, "LEFT", -4, 0)
+    W.depositGold:Hide()
+  end
+  W.goldText = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  W.goldText:SetPoint("RIGHT", W.depositGold, "LEFT", -8, 0)
+  W.goldText:SetJustifyH("RIGHT")
+  W.goldText:Hide()
+
   W.used, W.all = 0, 0
-  -- closed with its own X at the bank: the icon beside the bank's window brings it back
+
+  -- Close button: in override mode closes the server session & restores Blizzard parent; side-by-side folds to icon
+  if f.CloseButton then
+    f.CloseButton:SetScript("OnClick", function()
+      if isOverriding() then
+        pcall(BV.closeSession)
+      else
+        f:Hide()
+      end
+    end)
+  end
+
   f:HookScript("OnHide", function()
-    if BV.atBank and not W.closing then
+    if (BV.atBank or BV.atGuildBank) and not W.closing then
       W.folded = true
       pcall(BV.placeIcon)
     end
     pcall(BS.placeButtons)
   end)
   f:HookScript("OnShow", function() pcall(BS.placeButtons) end)
+
+  -- ESC closes our window and server bank session via override binding (never UISpecialFrames!)
+  if ui.closeOnEscape then
+    ui.closeOnEscape(f, false, function() BV.closeSession() end)
+  end
   return W
 end
 
 function BV.isOpen() return W and W.frame:IsShown() and true or false end
 
-function BV.open()
+function BV.open(mode)
   local w = BV.makeWindow()
   if not w then return false end
+  BV.mode = mode or (BV.atGuildBank and "guild" or "bank")
+  w.view.mode = BV.mode
   w.folded = false
   placeWindow()
   w.frame:Show()
@@ -682,60 +1256,171 @@ function BV.close()
   pcall(BV.placeIcon)
 end
 
--- The folded window: one icon, under the Sort beside the bank's window, while the bank is open and the window shut.
+-- The folded window: one icon beside the open Blizzard bank/guild-bank window to pop back to FantasyForce's view.
 BV.ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 local icon
 function BV.placeIcon()
-  local bank = BankFrame
-  local want = W and W.folded and BV.atBank and type(bank) == "table" and try(bank.IsShown, bank) == true
-  if not want then
+  local anchor, mode
+  if W and W.folded and BV.atGuildBank and type(GuildBankFrame) == "table" and try(GuildBankFrame.IsVisible, GuildBankFrame) == true then
+    anchor, mode = GuildBankFrame, "guild"
+  elseif W and W.folded and BV.atBank and type(BankFrame) == "table" and try(BankFrame.IsVisible, BankFrame) == true then
+    anchor, mode = BankFrame, "bank"
+  end
+  if not anchor then
     if icon then icon:Hide() end
     return
   end
   if not icon then
-    icon = ui.iconButton(UIParent, BV.ICON, 28, "Guild Bank", "Opens the Guild Bank view again.", function() BV.open() end,
-      "FantasyForceGuildBankIcon")
+    icon = ui.iconButton(UIParent, BV.ICON, 28, "Guild Bank", "Opens FantasyForce's Guild Bank view again.", function()
+      BV.blizzardFallback = nil
+      local m = BV.atGuildBank and "guild" or "bank"
+      if BV.replacesBank() and not inCombat() then
+        BV.hideBlizzard(activeBlizzardFrame(m))
+      end
+      BV.open(m)
+    end, "FantasyForceGuildBankIcon")
     if not icon then return end
     try(icon.SetFrameStrata, icon, "HIGH")
   end
-  local r, t = try(bank.GetRight, bank), try(bank.GetTop, bank)
+  local r, t = try(anchor.GetRight, anchor), try(anchor.GetTop, anchor)
   if not (r and t) then return end
-  local s = num(try(bank.GetEffectiveScale, bank), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local s = num(try(anchor.GetEffectiveScale, anchor), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
   icon:ClearAllPoints()
-  icon:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + 2, t * s - 38)
+  icon:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + 2, t * s - (mode == "bank" and 38 or 6))
   icon:Show()
 end
 
--- Options > Bank alt: "Open the Guild Bank view at the bank", on to start, kept per character
--- (FantasyForceCharDB.bankView = false when off).
+-- Options > Character (all characters): "Replace in-game bank UI", on by default, kept per character
+-- (FantasyForceCharDB.bankReplace = false when off). Applies live while a bank is open.
+function BV.replacesBank() return not (type(FantasyForceCharDB) == "table" and FantasyForceCharDB.bankReplace == false) end
+function BV.setReplacesBank(on)
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if on then FantasyForceCharDB.bankReplace = nil else FantasyForceCharDB.bankReplace = false end
+  if BV.atGuildBank then
+    if on and not inCombat() then
+      BV.blizzardFallback = nil
+      BV.hideBlizzard(GuildBankFrame)
+      BV.open("guild")
+    else
+      BV.restoreBlizzard(GuildBankFrame)
+      if BV.mode == "guild" then BV.close() end
+    end
+  elseif BV.atBank and x.isBankAlt() and BV.opensAtBank() then
+    if on and not inCombat() then
+      BV.blizzardFallback = nil
+      BV.hideBlizzard(BankFrame)
+      BV.open("bank")
+    else
+      BV.restoreBlizzard(BankFrame)
+      if BV.isOpen() then
+        placeWindow()
+        updateChrome()
+      end
+    end
+  end
+  pcall(BV.placeIcon)
+  pcall(BS.placeButtons)
+end
+
+-- Options > Bank alt: "Open the Guild Bank view at the bank", on by default, kept per character.
 function BV.opensAtBank() return not (type(FantasyForceCharDB) == "table" and FantasyForceCharDB.bankView == false) end
 function BV.setOpensAtBank(on)
   if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
   if on then FantasyForceCharDB.bankView = nil else FantasyForceCharDB.bankView = false end
-  if not on then BV.close() elseif BV.atBank and x.isBankAlt() then BV.open() end
+  if not on then
+    BV.restoreBlizzard(BankFrame)
+    if BV.mode == "bank" then BV.close() end
+  elseif BV.atBank and x.isBankAlt() then
+    if BV.replacesBank() and not inCombat() then BV.hideBlizzard(BankFrame) end
+    BV.open("bank")
+  end
+  pcall(BV.placeIcon)
+  pcall(BS.placeButtons)
 end
 
--- The Sort's line shows at the foot while it works.
+-- The Sort's line shows at the foot while it works (bank alt mode).
 BS.onStatus(function() if W and W.frame:IsShown() then W.footer:SetText(footerText()) end end)
 
 -- ------------------------------------------------------------------ events --
+local function onGuildBankOpened()
+  BV.atGuildBank = true
+  BV.queryGuildBankTabs()
+  if BV.blizzardFallback == "guild" then return end
+  if BV.replacesBank() and not inCombat() then
+    BV.hideBlizzard(GuildBankFrame)
+    BV.open("guild")
+  end
+end
+
+local function onGuildBankClosed()
+  BV.atGuildBank = false
+  if BV.blizzardFallback == "guild" then BV.blizzardFallback = nil end
+  BV.restoreBlizzard(GuildBankFrame)
+  if BV.mode == "guild" then BV.close() end
+  pcall(BV.placeIcon)
+end
+
+local function onBankOpened()
+  BV.atBank = true
+  if BV.blizzardFallback == "bank" then return end
+  if x.isBankAlt() and BV.opensAtBank() then
+    if BV.replacesBank() and not inCombat() then
+      BV.hideBlizzard(BankFrame)
+      BV.open("bank")
+    elseif not inCombat() then
+      BV.open("bank")
+      ns.after(0.05, function() if BV.isOpen() and BV.mode == "bank" then placeWindow() end end)
+    end
+  end
+end
+
+local function onBankClosed()
+  BV.atBank = false
+  if BV.blizzardFallback == "bank" then BV.blizzardFallback = nil end
+  BV.restoreBlizzard(BankFrame)
+  if BV.mode == "bank" then BV.close() end
+  pcall(BV.placeIcon)
+  pcall(BS.placeButtons)
+end
+
 local frame = CreateFrame and CreateFrame("Frame") or nil
 if frame then
-  for _, ev in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED",
-    "PLAYERREAGENTBANKSLOTS_CHANGED", "ITEM_LOCK_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
+  for _, ev in ipairs({
+    "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
+    "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED",
+    "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANK_UPDATE_TABS", "GUILDBANK_UPDATE_MONEY",
+    "GUILDBANK_UPDATE_WITHDRAWMONEY", "GUILDBANK_ITEM_LOCK_CHANGED",
+    "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+    "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED", "PLAYERREAGENTBANKSLOTS_CHANGED",
+    "ITEM_LOCK_CHANGED", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_ENABLED",
+  }) do
     pcall(frame.RegisterEvent, frame, ev)
   end
-  frame:SetScript("OnEvent", function(_, event)
+  frame:SetScript("OnEvent", function(_, event, arg1)
     pcall(function()
-      if event == "BANKFRAME_OPENED" then
-        BV.atBank = true
-        if x.isBankAlt() and BV.opensAtBank() then
-          BV.open()
-          ns.after(0.05, function() if BV.isOpen() then placeWindow() end end) -- once the game's window is in place
+      if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+        if arg1 == interactionType("GuildBanker", 10) then
+          onGuildBankOpened()
+        elseif arg1 == interactionType("Banker", 8) then
+          onBankOpened()
         end
+      elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        if arg1 == interactionType("GuildBanker", 10) then
+          onGuildBankClosed()
+        elseif arg1 == interactionType("Banker", 8) then
+          onBankClosed()
+        end
+      elseif event == "GUILDBANKFRAME_OPENED" then
+        onGuildBankOpened()
+      elseif event == "GUILDBANKFRAME_CLOSED" then
+        onGuildBankClosed()
+      elseif event == "BANKFRAME_OPENED" then
+        onBankOpened()
       elseif event == "BANKFRAME_CLOSED" then
-        BV.atBank = false
-        BV.close()
+        onBankClosed()
+      elseif event == "PLAYER_REGEN_ENABLED" then
+        if not BV.atGuildBank and BV.isHidden(GuildBankFrame) then BV.restoreBlizzard(GuildBankFrame) end
+        if not BV.atBank and BV.isHidden(BankFrame) then BV.restoreBlizzard(BankFrame) end
       elseif W and W.frame:IsShown() then
         BV.refreshSoon()
       end
