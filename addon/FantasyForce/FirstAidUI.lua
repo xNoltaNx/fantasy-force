@@ -32,7 +32,7 @@ FA.LIST_ROWS, FA.LIST_ROW_H, FA.LIST_ROW_GAP = 6, 37, 2
 FA.MAX_REAGENTS = 3
 
 -- Base offsets for topper sign & hanging charm (used by animations to restore rest pose)
-local SIGN_BASE_X, SIGN_BASE_Y = 0, -34
+local SIGN_BASE_X, SIGN_BASE_Y = 0, -42
 local DANGLE_BASE_X, DANGLE_BASE_Y = -8, -40
 
 -- Classic / Forever bandage cloths, highest tier first
@@ -1347,7 +1347,7 @@ function FA.makeWindow()
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   end
 
-  local bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  if ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end; local bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
   bgTex:SetAllPoints(f)
   bgTex:SetTexture(FA.BG_TEX)
 
@@ -1390,7 +1390,7 @@ function FA.makeWindow()
 
   -- Playful hand-painted Medic Satchel Topper (rolled bandages, crimson cross, emerald anti-venom vial, shears)
   local signWrap = x.newFrame("Frame", nil, f)
-  signWrap:SetSize(236, 118)
+  signWrap:SetSize(296, 148)
   signWrap:SetPoint("BOTTOM", f, "TOP", SIGN_BASE_X, SIGN_BASE_Y)
   try(signWrap.SetFrameLevel, signWrap, baseLvl + 7)
   signWrap:EnableMouse(false)
