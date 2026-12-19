@@ -120,6 +120,9 @@ local function mk(extra)
     equipped = extra.equipped,
     bags = extra.bags,
     sets = extra.sets,
+    outfits = extra.outfits,
+    outfit = extra.outfit,
+    strictOutfitProtection = extra.strictOutfitProtection,
     cvars = extra.cvars or { SoftTargetInteract = "1" },
     hardware = true,
     gamepad = extra.gamepad == nil and true or extra.gamepad,
@@ -250,12 +253,17 @@ do
         { id = 6366, count = 1 },  -- Darkwood Fishing Pole (Fishing set's saved pole)
       },
     },
+    strictOutfitProtection = true,
+    outfits = {
+      { id = 11, name = "Raider", icon = 132644, index = 1 },
+      { id = 42, name = "Angler", icon = 136245, index = 2 },
+    },
+    outfit = 11,
     cvars = { SoftTargetInteract = "1" },
   })
   local FM = C.ns.fishingMode
-  local looksApplied = {}
-  C.ns.ff.setLook = function(id) return id == 2 and { outfit = 42, name = "Angler" } or nil end
-  C.ns.ff.applySetLook = function(id) looksApplied[#looksApplied + 1] = id end
+  C.ns.char.tieLook(1, "Raid", 11)
+  C.ns.char.tieLook(2, "Fishing", 42)
 
   -- Combat check: cannot enter in combat
   FakeGame.enterCombat(C)
@@ -278,7 +286,8 @@ do
   -- Fishing set equipped + linked Look applied + upgraded to Arcanite Fishing Pole!
   check(C.env.GetInventoryItemID("player", 1) == 3011 and C.env.GetInventoryItemID("player", 8) == 3010,
     "Fishing set armor equipped")
-  check(looksApplied[#looksApplied] == 2, "linked transmog Look applied for Fishing set")
+  check(FM.enterMacro() == "/equipset Fishing\n/click FantasyForceLookBtn_2", "FM.enterMacro exposes secure Fishing set + Look macro")
+  check(#(C.directOutfitCalls or {}) == 0 and #C.blocked == 0, "enter never calls protected ChangeToOutfit directly")
   check(C.env.GetInventoryItemID("player", 16) == 19970, "upgraded main hand to best pole (Arcanite 19970): " .. tostring(C.env.GetInventoryItemID("player", 16)))
 
   -- SoftTargetInteract saved & set to "3"
@@ -351,12 +360,14 @@ do
   FM.dragHandle._scripts.OnDragStop(FM.dragHandle)
   check(type(C.env.FantasyForceCharDB.fishingMode.pos) == "table", "drag saves Tacklebox position in CharDB")
 
-  -- Exit via X button restores combat gear, linked look, SoftTargetInteract CVar, and hides Tacklebox
+  -- Exit via X button restores combat gear, linked look securely, SoftTargetInteract CVar, and hides Tacklebox
+  C.opts.outfit = 42
+  FM.refreshTacklebox()
   FakeGame.click(C, FM.closeBtn, "LeftButton")
   check(not FM.active and not box:IsShown(), "X button exits Fishing Mode and hides Tacklebox")
   check(C.env.GetInventoryItemID("player", 5) == 2001 and C.env.GetInventoryItemID("player", 16) == 2002,
     "combat gear restored on exit")
-  check(looksApplied[#looksApplied] == 1, "combat set Look restored on exit")
+  check(C.opts.outfit == 11 and #(C.directOutfitCalls or {}) == 0, "combat set Look restored securely on exit")
   check(C.env.GetCVar("SoftTargetInteract") == "1", "SoftTargetInteract restored to exact saved value '1'")
   check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, "zero taint and zero blocked")
 end
@@ -1222,12 +1233,20 @@ do
     },
     equipped = { [5] = { 2001 }, [16] = { 2002 } },
     bags = { [0] = { { id = 19970, count = 1 }, { id = 3011, count = 1 } } },
+    strictOutfitProtection = true,
+    outfits = {
+      { id = 11, name = "Raider", icon = 132644, index = 1 },
+      { id = 42, name = "Angler", icon = 136245, index = 2 },
+    },
+    outfit = 42,
     cvars = { SoftTargetInteract = "1" },
   })
   local FM = C.ns.fishingMode
   check(type(FM.exitLabel) == "function", "FM.exitLabel helper exists")
   check(FM.exitLabel() == "Back to Work", "no-voice fallback exitLabel is Back to Work: " .. tostring(FM.exitLabel()))
 
+  C.ns.char.tieLook(1, "Raid", 11)
+  C.ns.char.tieLook(2, "Fishing", 42)
   FM.enter()
   check(FM.exitBtn ~= nil and FM.exitBtn == FM.combatBtn, "FM.exitBtn exists and aliases footer exit button")
   check(FM.exitBtn:GetText() == "Back to Work", "fallback exitBtn text is Back to Work: " .. tostring(FM.exitBtn:GetText()))
@@ -1262,7 +1281,7 @@ do
   --      restores Combat Equipment Set + linked transmog look, restores SoftTargetInteract,
   --      and speaks one fishingdone line in active RP voice (even right after a cast!)
   local looksApplied = {}
-  C.ns.ff.applySetLook = function(id) looksApplied[#looksApplied + 1] = id end
+  -- Secure exitBtn macro handles Raid Look swap with zero direct ChangeToOutfit calls
   FM.lastLineAt = now -- simulate recent cast line; exit button MUST still speak!
   C.said = {}
   check(FM.frame:IsShown() and FM.cooler:IsShown(), "Tacklebox & Cooler both shown before clicking exitBtn")
@@ -1271,7 +1290,7 @@ do
   check(not FM.frame:IsShown() and not FM.cooler:IsShown(), "clicking exitBtn closes BOTH Tacklebox and Docked Cooler")
   check(C.env.GetInventoryItemID("player", 5) == 2001 and C.env.GetInventoryItemID("player", 16) == 2002,
     "clicking exitBtn restores combat Equipment Set items")
-  check(looksApplied[#looksApplied] == 1, "clicking exitBtn applies combat set linked transmog look")
+  check(C.opts.outfit == 11 and #(C.directOutfitCalls or {}) == 0, "clicking exitBtn applies combat set linked transmog look securely")
   check(C.env.GetCVar("SoftTargetInteract") == "1", "clicking exitBtn restores SoftTargetInteract CVar")
   check(#C.said >= 1, "clicking exitBtn speaks a fishingdone RP line")
   -- Verify spoken message actually came from C.LINES.ALL.fishingdone.cunning

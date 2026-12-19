@@ -18,8 +18,9 @@ local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.rpPieRing or not ns.ff or not ns.ffx then return end
 local rp, wheel, G, ff, x = ns.rp, ns.rpWheel, ns.rpPieRing, ns.ff, ns.ffx
 local try, print_ = ns.try, ns.print
-local newFrame = x.newFrame
-local type, ipairs, pcall, tonumber = type, ipairs, pcall, tonumber
+local num, newFrame = x.num, x.newFrame
+local type, ipairs, pairs, pcall, tonumber, tostring = type, ipairs, pairs, pcall, tonumber, tostring
+local floor = math.floor
 
 local S = { ICON = "Interface\\Icons\\INV_Chest_Cloth_17" }
 ns.rpPieSets = S
@@ -76,7 +77,17 @@ end
 
 -- ------------------------------------------------------------------ the ring --
 
--- The Sets ring: each set by its picture, what goes on with it under its name, and the game's /equipset for it.
+-- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on.
+function S.macroFor(set)
+  if type(set) ~= "table" then return nil end
+  if type(ff.setMacro) == "function" then
+    local ok, m = pcall(ff.setMacro, set)
+    if ok and type(m) == "string" and m ~= "" then return m end
+  end
+  return (type(set.name) == "string" and set.name ~= "") and ("/equipset " .. set.name) or nil
+end
+
+-- The Sets ring: each set by its picture, what goes on with it under its name, and the game's /equipset + look click.
 S.KIND = G.kind({
   match = function(sit) return sit.sets and true or false end,
   items = function()
@@ -84,7 +95,7 @@ S.KIND = G.kind({
     for _, set in ipairs(S.list()) do
       local with = S.withSet(set.id)
       out[#out + 1] = { label = set.name .. (#with > 0 and (" + " .. table.concat(with, ", ")) or ""),
-        icon = set.icon or S.ICON, macro = "/equipset " .. set.name, set = set }
+        icon = set.icon or S.ICON, macro = S.macroFor(set), set = set }
     end
     return out
   end,
@@ -102,11 +113,9 @@ function S.wentOn(set, byKey)
     S.pendingSet = set
     if S.armourLeft(set.id) then said[#said + 1] = set.name .. ": the rest once the fight's over." end
   end
-  for _, apply in ipairs({ ff.applySetTalents, ff.applySetLook }) do
-    if type(apply) == "function" then
-      local ok, line = pcall(apply, set.id)
-      if ok and type(line) == "string" and line ~= "" then said[#said + 1] = line end
-    end
+  if type(ff.applySetTalents) == "function" then
+    local ok, line = pcall(ff.applySetTalents, set.id)
+    if ok and type(line) == "string" and line ~= "" then said[#said + 1] = line end
   end
   if #said > 0 then print_(table.concat(said, " ")) end
 end
@@ -165,10 +174,134 @@ function S.tip(tt, s)
   try(tt.Show, tt)
 end
 
+-- ------------------------------------------------ tap-mode secure overlays --
+-- Lightweight SecureActionButtonTemplate overlays laid over Sets buttons in tap-T click mode (out of combat only) so
+-- clicking a set executes /equipset + /click FantasyForceLookBtn_<index> inside one Blizzard secure hardware click.
+S.overlays = {}
+
+function S.overlay(j)
+  local o = S.overlays[j]
+  if o then return o end
+  if inCombat() then return nil end
+  o = newFrame("Button", "FantasyForceRpSetBtn_" .. tostring(j), UIParent, "SecureActionButtonTemplate")
+  if not o then return nil end
+  S.overlays[j] = o
+  o:Hide()
+  o:SetFrameStrata("HIGH")
+  o:SetFrameLevel(40)
+  try(o.RegisterForClicks, o, "AnyDown", "AnyUp")
+  o:SetAttribute("useOnKeyDown", false)
+  o:SetAttribute("type", "macro")
+  o:SetAttribute("type2", "")
+  o:SetAttribute("macrotext", "")
+  local function pass(script)
+    return function(self, ...)
+      local v = self.visual
+      local fn = v and v:GetScript(script)
+      if fn then pcall(fn, v, ...) end
+    end
+  end
+  o:SetScript("OnEnter", pass("OnEnter"))
+  o:SetScript("OnLeave", pass("OnLeave"))
+  o:SetScript("OnMouseDown", pass("OnMouseDown"))
+  o:SetScript("OnMouseUp", pass("OnMouseUp"))
+  o:SetScript("PostClick", function(self, mouse, down)
+    if down then return end
+    if mouse == "RightButton" then
+      if self.slice and self.visual then pcall(S.sliceClick, self.visual, "RightButton") end
+      return
+    end
+    local set = self.set
+    if not set then return end
+    if inCombat() then return print_(S.FIGHT_CLICK) end
+    wheel.close()
+    S.wentOn(set, false)
+  end)
+  return o
+end
+
+function S.hideOverlays()
+  if inCombat() then return end
+  for _, o in pairs(S.overlays) do
+    if o:IsShown() then o:Hide() end
+    o.visual, o.set, o.slice, o.at = nil, nil, nil, nil
+  end
+end
+
+function S.syncOverlays()
+  if inCombat() then return end
+  local want = {}
+  if wheel.isOpen and not wheel.held then
+    local cur = G.cur
+    if cur and cur.mode == "tap" and cur.slice and cur.slice.sit and cur.slice.sit.sets then
+      for j, rb in ipairs(G.buttons or {}) do
+        if rb.item and rb.item.set and rb.p >= 1 then
+          want[j] = { visual = rb, set = rb.item.set, macro = rb.item.macro or S.macroFor(rb.item.set), slice = false }
+        end
+      end
+    elseif not cur then
+      for i = 1, #(wheel.list or {}) do
+        local b = wheel.slices[i]
+        if b and b.sit and b.sit.sets and b.sit.only and b.p >= 1 then
+          want[1] = { visual = b, set = b.sit.only, macro = S.macroFor(b.sit.only), slice = true }
+          break
+        end
+      end
+    end
+  end
+  for j, w in pairs(want) do
+    local o = S.overlay(j)
+    if o then
+      local macro = w.macro or ""
+      if o.macroText ~= macro then
+        o:SetAttribute("macrotext", macro)
+        o.macroText = macro
+      end
+      o.set, o.slice = w.set, w.slice
+      local b = w.visual
+      local cx, cy = b:GetCenter()
+      if cx then
+        local k = num(try(b.GetEffectiveScale, b), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
+        local at = floor(cx * k + 0.5) .. ":" .. floor(cy * k + 0.5)
+        if o.visual ~= b or o.at ~= at or not o:IsShown() then
+          o.visual, o.at = b, at
+          o:ClearAllPoints()
+          o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx * k, cy * k)
+          o:SetSize(wheel.BTN + 8, wheel.BTN + 8)
+          o:Show()
+        end
+      end
+    end
+  end
+  for j, o in pairs(S.overlays) do
+    if not want[j] and o:IsShown() then
+      o:Hide()
+      o.visual, o.set, o.slice, o.at = nil, nil, nil, nil
+    end
+  end
+end
+
+local origWheelStep = rp.wheelStep
+rp.wheelStep = function(dt)
+  if type(origWheelStep) == "function" then origWheelStep(dt) end
+  S.syncOverlays()
+end
+
 -- --------------------------------------------------------------------- events --
 
 local ev = newFrame("Frame")
 if ev then
-  pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
-  ev:SetScript("OnEvent", function() pcall(S.finish) end)
+  for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED",
+    "TRANSMOG_OUTFITS_CHANGED" }) do
+    pcall(ev.RegisterEvent, ev, e)
+  end
+  ev:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" then
+      pcall(S.hideOverlays)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+      pcall(S.finish)
+    elseif G.header and not inCombat() and not (wheel.isOpen and wheel.held) then
+      pcall(G.arm)
+    end
+  end)
 end

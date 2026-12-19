@@ -766,7 +766,63 @@ function FM.wornSet()
   return nil
 end
 
-function FM.cycleFishingSet()
+local function setMacroFor(set)
+  if type(set) ~= "table" then return nil end
+  if type(ff.setMacro) == "function" then
+    local ok, m = pcall(ff.setMacro, set)
+    if ok and type(m) == "string" and m ~= "" then return m end
+  end
+  return (type(set.name) == "string" and set.name ~= "") and ("/equipset " .. set.name) or nil
+end
+
+function FM.enterMacro()
+  local fishSet = FM.findFishingSet()
+  return fishSet and setMacroFor(fishSet) or nil
+end
+
+function FM.outfitTarget()
+  local sets = FM.setsList()
+  if #sets == 0 then return nil, nil, false end
+  local db = FM.db()
+  local cur = FM.findFishingSet()
+  local combatID = db.combatSet and db.combatSet.id or nil
+  local choices = {}
+  for _, s in ipairs(sets) do
+    if s.id ~= combatID then choices[#choices + 1] = s end
+  end
+  if #choices == 0 then choices = sets end
+  if #choices == 1 and cur and choices[1].id == cur.id and type(ff.lookMacro) == "function" then
+    local ok, lm = pcall(ff.lookMacro, cur.id)
+    if ok and type(lm) == "string" and lm ~= "" then
+      return cur, "applyLook", true
+    end
+  end
+  if #sets <= 1 then return nil, nil, false end
+  local nextIdx = 1
+  if cur then
+    for i, s in ipairs(choices) do
+      if s.id == cur.id then nextIdx = i + 1 break end
+    end
+  end
+  return choices[nextIdx], "cycle", true
+end
+
+function FM.onOutfitClicked()
+  if inCombat() then
+    print_("Fishing outfit waits till the fight's over.")
+    return
+  end
+  local b = FM.outfitBtn
+  if b and b.pendingMode == "applyLook" then
+    if b.pendingTarget then FM.db().fishingSet = b.pendingTarget.id end
+    FM.equipBestPole()
+    FM.refreshTacklebox()
+    return
+  end
+  FM.cycleFishingSet(true)
+end
+
+function FM.cycleFishingSet(skipEquip)
   if inCombat() then
     print_("Fishing outfit waits till the fight's over.")
     return
@@ -790,8 +846,8 @@ function FM.cycleFishingSet()
   local picked = choices[nextIdx]
   if picked then
     db.fishingSet = picked.id
-    try(C_EquipmentSet and C_EquipmentSet.UseEquipmentSet, picked.id)
-    if type(ff.applySetLook) == "function" then pcall(ff.applySetLook, picked.id) end
+    if not skipEquip then try(C_EquipmentSet and C_EquipmentSet.UseEquipmentSet, picked.id) end
+    -- Look swaps only via secure button/macro (never direct insecure ChangeToOutfit)
     FM.equipBestPole()
   else
     db.fishingSet = false
@@ -804,7 +860,7 @@ end
 
 local function snapshotSlots()
   local snap = {}
-  for slot = 1, 18 do
+  for slot = 1, 19 do
     local id = try(GetInventoryItemID, "player", slot)
     if id and not isSecret(id) then snap[slot] = tonumber(id) or id end
   end
@@ -813,7 +869,7 @@ end
 
 local function restoreSlots(snap)
   if type(snap) ~= "table" then return end
-  for slot = 1, 18 do
+  for slot = 1, 19 do
     local want = snap[slot]
     if want then
       local cur = try(GetInventoryItemID, "player", slot)
@@ -854,7 +910,7 @@ function FM.enter()
   -- Equip Fishing Equipment Set + linked transmog Look
   if fishSet then
     try(C_EquipmentSet and C_EquipmentSet.UseEquipmentSet, fishSet.id)
-    if type(ff.applySetLook) == "function" then pcall(ff.applySetLook, fishSet.id) end
+    -- Look swaps only via secure button/macro (never direct insecure ChangeToOutfit)
   end
 
   -- Equip best Fishing Pole
@@ -897,10 +953,7 @@ function FM.exit(arg)
       if db.combatSet and S and S.armourLeft and S.armourLeft(db.combatSet.id) then
         print_("Combat gear: the rest once the fight's over.")
       end
-      if db.combatSet and type(ff.applySetLook) == "function" then
-        local ok, line = pcall(ff.applySetLook, db.combatSet.id)
-        if ok and type(line) == "string" and line ~= "" then print_(line) end
-      end
+      -- Look swaps only via secure button/macro (never direct insecure ChangeToOutfit)
       return true
     end
     print_("Combat gear waits till the fight's over.")
@@ -923,7 +976,7 @@ function FM.exit(arg)
       if not skipEquip then
         try(C_EquipmentSet.UseEquipmentSet, db.combatSet.id)
       end
-      if type(ff.applySetLook) == "function" then pcall(ff.applySetLook, db.combatSet.id) end
+      -- Look swaps only via secure button/macro (never direct insecure ChangeToOutfit)
       restoredSet = true
     end
   end
@@ -947,8 +1000,8 @@ function FM.exit(arg)
   return true
 end
 
-function FM.exitFromButton()
-  return FM.exit({ speak = true })
+function FM.exitFromButton(skipEquip)
+  return FM.exit({ skipEquip = skipEquip and true or false, speak = true })
 end
 
 function FM.exitFromPie(usedEquipSet)
@@ -978,7 +1031,7 @@ end
 function FM.combatMacro()
   local db = FM.db()
   if db.combatSet and type(db.combatSet.name) == "string" and db.combatSet.name ~= "" then
-    return "/equipset " .. db.combatSet.name
+    return setMacroFor(db.combatSet)
   end
   return nil
 end
@@ -1063,7 +1116,8 @@ function FM.profFishingItem(opt, known)
     opt = enterOpt,
     grey = not known,
     icon = FM.FISH_ICON,
-    macro = nil,
+    macro = (known and not FM.active and FM.findFishingSet() and type(ff.lookMacro) == "function"
+      and (function(lm) return lm and lm:gsub("^/click ", "/click [nocombat] ") or nil end)(ff.lookMacro(FM.findFishingSet().id))) or nil,
     fishingMode = "enter",
   }
 end
@@ -1453,8 +1507,8 @@ local function paintTray(f, fillC, edgeC)
 end
 
 -- Warm Warcraft brass-framed action button (tactile, high-contrast, matches Tacklebox timber & clasps)
-local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText)
-  local b = newFrame("Button", nil, parent)
+local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText, secureName)
+  local b = secureName and newFrame("Button", secureName, parent, "SecureActionButtonTemplate") or newFrame("Button", nil, parent)
   b:SetSize(w, h)
   local bg, edges = paintBox(b, fillC, edgeC)
   b.bg, b.edges = bg, edges
@@ -1479,7 +1533,15 @@ local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, t
   hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
   hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
   ui.paint(hl, { 1, 0.86, 0.42, 0.18 })
-  b:SetScript("OnClick", function() pcall(onClick) end)
+  if secureName then
+    try(b.RegisterForClicks, b, "AnyDown", "AnyUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:SetAttribute("type", "macro")
+    b:SetAttribute("macrotext", "")
+    b:SetScript("PostClick", function(self, mouse, down) if not down then pcall(onClick, self, mouse) end end)
+  else
+    b:SetScript("OnClick", function() pcall(onClick) end)
+  end
   if tipText then ui.tip(b, label, tipText) end
   return b
 end
@@ -1595,7 +1657,11 @@ function FM.makeTacklebox()
   titleText:SetTextColor(1.00, 0.88, 0.36)
   FM.titleText = titleText
 
-  local closeBtn = newFrame("Button", nil, f)
+  local closeBtn = newFrame("Button", "FantasyForceFishCloseBtn", f, "SecureActionButtonTemplate")
+  try(closeBtn.RegisterForClicks, closeBtn, "AnyDown", "AnyUp")
+  closeBtn:SetAttribute("useOnKeyDown", false)
+  closeBtn:SetAttribute("type", "macro")
+  closeBtn:SetAttribute("macrotext", "")
   closeBtn:SetSize(20, 20)
   closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -INSET_X, -30)
   paintBox(closeBtn, { 0.38, 0.09, 0.08, 0.96 }, { 0.88, 0.70, 0.34, 0.98 })
@@ -1606,7 +1672,7 @@ function FM.makeTacklebox()
   local closeHl = closeBtn:CreateTexture(nil, "HIGHLIGHT")
   closeHl:SetAllPoints(closeBtn)
   ui.paint(closeHl, { 1, 0.86, 0.42, 0.22 })
-  closeBtn:SetScript("OnClick", function() pcall(FM.exit) end)
+  closeBtn:SetScript("PostClick", function(_, _, down) if not down then pcall(FM.exit, not inCombat() and FM.db().combatSet ~= nil) end end)
   ui.tip(closeBtn, "Exit Fishing Mode", "Restore combat gear & close the Tacklebox.")
   FM.closeBtn = closeBtn
 
@@ -1710,11 +1776,13 @@ function FM.makeTacklebox()
   local changeBtn = makeCraftBtn(
     outfitBox, 58, 22, "Change",
     { 0.22, 0.15, 0.09, 0.96 }, { 0.78, 0.60, 0.30, 0.95 }, { 1.00, 0.88, 0.38 },
-    function() FM.cycleFishingSet() end,
-    "Cycle which Equipment Set Fishing Mode equips."
+    function() FM.onOutfitClicked() end,
+    "Cycle which Equipment Set Fishing Mode equips.",
+    "FantasyForceFishOutfitBtn"
   )
   changeBtn:SetPoint("RIGHT", outfitBox, "RIGHT", -4, 0)
   FM.changeBtn = changeBtn
+  FM.outfitBtn = changeBtn
 
   -- Section 4: Footer (RP-voice "Back to Work" exit button + 1-click Cooler fold/unfold toggle + 2x Right-Click hint)
   local footer = newFrame("Frame", nil, f)
@@ -1725,8 +1793,9 @@ function FM.makeTacklebox()
   local exitBtn = makeCraftBtn(
     footer, 148, 26, FM.exitLabel(),
     { 0.34, 0.10, 0.07, 0.97 }, { 0.88, 0.70, 0.34, 0.98 }, { 1.00, 0.90, 0.42 },
-    function() FM.exitFromButton() end,
-    nil
+    function() FM.exitFromButton(not inCombat() and FM.db().combatSet ~= nil) end,
+    nil,
+    "FantasyForceFishExitBtn"
   )
   ui.tip(exitBtn, FM.exitLabel, "Close Fishing UI, equip your combat gear & transmog look, and say a line in your RP voice.")
   exitBtn:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
@@ -2730,12 +2799,23 @@ function FM.refreshTacklebox()
   else
     FM.outfitText:SetText("Outfit: Best pole only")
   end
-  if #sets > 1 then
-    FM.changeBtn:Show()
-    FM.outfitText:SetWidth(IW - 72)
-  else
-    FM.changeBtn:Hide()
-    FM.outfitText:SetWidth(IW - 16)
+  if not inCombat() then
+    local combatMac = FM.combatMacro() or ""
+    if FM.exitBtn then FM.exitBtn:SetAttribute("macrotext", combatMac) end
+    if FM.closeBtn then FM.closeBtn:SetAttribute("macrotext", combatMac) end
+    local tgt, mode, showBtn = FM.outfitTarget()
+    if FM.outfitBtn then
+      FM.outfitBtn.pendingTarget = tgt
+      FM.outfitBtn.pendingMode = mode
+      FM.outfitBtn:SetAttribute("macrotext", tgt and (setMacroFor(tgt) or "") or "")
+      if showBtn then
+        FM.outfitBtn:Show()
+        FM.outfitText:SetWidth(IW - 72)
+      else
+        FM.outfitBtn:Hide()
+        FM.outfitText:SetWidth(IW - 16)
+      end
+    end
   end
 
   -- 5. RP-voice exit button label refresh & Docked Fishing Cooler sync
@@ -2788,6 +2868,11 @@ function FM.onEvent(event, arg1)
     FM.onGlobalMouseUp(arg1)
   elseif event == "PLAYER_REGEN_DISABLED" then
     FM.disarmClick()
+    if not inCombat() then
+      if FM.exitBtn then FM.exitBtn:SetAttribute("macrotext", "") end
+      if FM.closeBtn then FM.closeBtn:SetAttribute("macrotext", "") end
+      if FM.outfitBtn then FM.outfitBtn:SetAttribute("macrotext", "") end
+    end
     if FM.frame and FM.escRebind then try(ClearOverrideBindings, FM.frame) end
   elseif event == "PLAYER_REGEN_ENABLED" then
     if FM.escRebind then pcall(FM.escRebind) end
@@ -2795,7 +2880,7 @@ function FM.onEvent(event, arg1)
       FM.exit(false)
       return
     end
-    if FM.dirty and FM.frame and FM.frame:IsShown() then
+    if FM.frame and FM.frame:IsShown() then
       FM.refreshTacklebox()
     end
   elseif event == "BAG_UPDATE_DELAYED" or event == "UNIT_INVENTORY_CHANGED" then
@@ -2826,7 +2911,7 @@ function FM.onEvent(event, arg1)
       end
     end
     FM.refreshStatus()
-  elseif event == "EQUIPMENT_SETS_CHANGED" then
+  elseif event == "EQUIPMENT_SETS_CHANGED" or event == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" or event == "TRANSMOG_OUTFITS_CHANGED" then
     if FM.frame and FM.frame:IsShown() then FM.refreshTacklebox() end
     if FM.active or FM.shouldShowCombatSlice() then pcall(rp.redraw) end
   elseif event == "PLAYER_LOGIN" then
@@ -2856,6 +2941,8 @@ if ev then
     "UNIT_SPELLCAST_CHANNEL_START",
     "UNIT_SPELLCAST_CHANNEL_STOP",
     "EQUIPMENT_SETS_CHANGED",
+    "TRANSMOG_DISPLAYED_OUTFIT_CHANGED",
+    "TRANSMOG_OUTFITS_CHANGED",
     "LOOT_READY",
     "LOOT_OPENED",
     "LOOT_CLOSED",
