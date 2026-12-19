@@ -534,6 +534,15 @@ end
 function A.optionClick(fb, mouse, cast)
   local opt = fb.opt
   if not opt or not wheel.isOpen then return end
+  if opt.fishingEnter and ns.fishingMode and mouse ~= "RightButton" then
+    if not fb.known then
+      print_("you haven't learned " .. shown(opt) .. " yet.")
+      return
+    end
+    wheel.close()
+    ns.fishingMode.onProfFishing()
+    return
+  end
   if mouse == "RightButton" then
     rp.togglePicker(opt, fb, wheel.placePicker, function() wheel.close() end)
     return

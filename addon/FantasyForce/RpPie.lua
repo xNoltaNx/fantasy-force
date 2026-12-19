@@ -90,7 +90,9 @@ function P.preClick(down)
   P.decision = d
   local s = d and d.slice and d.slice.sit
   local text, pick
-  if s and not s.flyout then text, pick = A.castNow(s) end
+  if s and not s.flyout then
+    if s.macro then text = s.macro else text, pick = A.castNow(s) end
+  end
   -- a double tap: your next buff, out of combat (RpBuffs.lua)
   if d and d.buff and ns.rpBuffs then text, pick = ns.rpBuffs.upNow() end
   P.setCast(text)

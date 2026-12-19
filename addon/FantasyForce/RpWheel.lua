@@ -753,6 +753,11 @@ function wheel.items(pie)
     local ok, more = pcall(sets.slices)
     for _, s in ipairs(ok and more or {}) do list[#list + 1] = s end
   end
+  local fm = ns.fishingMode
+  if pie and fm and fm.combatSlice then
+    local ok, cs = pcall(fm.combatSlice)
+    if ok and cs then list[#list + 1] = cs end
+  end
   return list
 end
 
@@ -1181,7 +1186,7 @@ end
 function wheel.click(b, mouse, cast)
   local s = b.sit
   if not s or not wheel.isOpen then return end
-  if s.click then return s.click(b, mouse) end -- a slice of its own (the pie's Sets: its ring)
+  if s.click then return s.click(b, mouse, cast) end -- a slice of its own (the pie's Sets, Combat Gear)
   if mouse == "RightButton" then
     rp.togglePicker(s, b, wheel.placePicker, function() wheel.close() end)
     return

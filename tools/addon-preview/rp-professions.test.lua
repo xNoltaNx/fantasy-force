@@ -208,19 +208,16 @@ do
     check(not W.shown(), "click " .. key .. " closes the wheel")
   end
 
-  -- Fishing and Disenchant still cast AND speak their own RP lines, resting independently
+  -- Professions -> Fishing enters Fishing Mode (stays classic Fishing without duplicating main-pie Combat Gear); Disenchant still casts & speaks
   local fishing = R.find(X.ns.rp.list(), "fishing")
   local cast, said = castFrom(X, "fishing")
-  check(cast == "Fishing", "flick fishing casts Fishing: " .. tostring(cast))
-  local mine = false
-  for _, l in ipairs(fishing.lines) do
-    local act, sp = R.split(l)
-    for _, m in ipairs(said) do if m == act or m == sp then mine = true end end
-  end
-  check(mine, "fishing says one of its own lines: " .. tostring(said[1]))
-  tick(X, 2)
-  cast, said = castFrom(X, "fishing")
-  check(cast == "Fishing" and #said == 0, "fishing again: casts, its line resting: " .. tostring(said[1]))
+  check(X.ns.fishingMode and X.ns.fishingMode.active, "flick fishing enters Fishing Mode")
+  tick(X, 1)
+  castFrom(X, "fishing")
+  check(X.ns.fishingMode.active, "flick fishing again stays in Fishing Mode (exit via main-pie Combat Gear)")
+  X.ns.fishingMode.exit()
+  check(not X.ns.fishingMode.active, "exiting Fishing Mode leaves Fishing Mode")
+
 
   -- Disenchant doesn't rest with Fishing (and works by click too)
   local disenchant = R.find(X.ns.rp.list(), "disenchant")
