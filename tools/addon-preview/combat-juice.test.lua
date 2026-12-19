@@ -454,7 +454,7 @@ do
   })
   setAura(UW, "player", "HARMFUL", {})
   UW.fire("UNIT_AURA", "player")
-  tick(UW, 0.06)
+  tick(UW, 0.50)
   for _, ck in ipairs({ "TL", "TR", "BL", "BR" }) do
     local vc = UCJ.cornerBlooms[ck].burst._vertex or { 1, 1, 1 }
     check(vc[1] <= 0.45 and vc[2] >= 0.80 and vc[3] >= 0.90,
@@ -470,7 +470,7 @@ do
     { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = now + 2.4 },
   })
   UW.fire("UNIT_AURA", "player")
-  tick(UW, 0.06)
+  tick(UW, 0.35)
 
   -- Outer HyperHDR sampling rim is thin (<= 14px deep) and flush at 0px
   local htl, htb, htw, hth = FakeGame.rect(UW, UCJ.hyperRim.top)
@@ -1230,7 +1230,175 @@ do
   check(#FakeGame.tainted(C12) == 0 and #C12.blocked == 0, "12.0 client has 0 taint and 0 blocked")
 end
 
--- ------------------------------------------------------------ 16. Asset & FantasyForce.lua Local Limit Validation --
+-- ------------------------------------------------------------ 16. Build 33 Fixes: Arcane Blast & Fire Blast 12.0 Secret-Safe Tracking + Zero-Pop Edge Crossfade --
+do
+  local SECRET = { __secret = true }
+  local B33 = FakeGame.newClient({
+    name = "Blastmage",
+    class = "MAGE",
+    race = { "Troll", "Troll" },
+    faction = "Horde",
+    sources = SOURCES,
+    db = {},
+    charDB = {},
+    time = function() return now end,
+    now = function() return now end,
+    after = after,
+  })
+  B33.env.issecretvalue = function(v) return v == SECRET end
+  B33.ns.secret = function(v) return v == SECRET end
+  B33.fire("PLAYER_LOGIN")
+  run(1)
+  local BCJ = B33.ns.combatJuice
+  local bhud = B33.env.FantasyForceCombatJuiceHUD
+
+  -- 16a. resolveSpellName: Fire Blast (10199) cast right after Arcane Blast (30451) must NOT inherit stale castSpell!
+  slash(B33, "/ff juiceprobe")
+  FakeGame.enterCombat(B33)
+  B33.casting = { name = "Arcane Blast", text = "Arcane Blast", startTimeMS = now * 1000, endTimeMS = (now + 2.5) * 1000, spellId = 30451 }
+  B33.fire("UNIT_SPELLCAST_START", "player", "cast-ab-1", 30451)
+  B33.casting = nil
+  B33.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-ab-1", 30451)
+  check(BCJ.state.abStacks == 1, "Arcane Blast (30451) increments abStacks to 1")
+  check(BCJ.state.castSpell == nil, "Completed non-instant cast clears state.castSpell")
+
+  local fbMark = #B33.soundFiles
+  BCJ.state.firePressT = 0
+  B33.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-fb-1", 10199)
+  check(BCJ.state.abStacks == 1, "Instant Fire Blast (10199) after Arcane Blast must NOT increment abStacks (got " .. tostring(BCJ.state.abStacks) .. ")")
+  check(BCJ.state.firePressT > 0, "Instant Fire Blast (10199) triggers fire press molten ember whip")
+  check(BCJ.state.fireBlastOnCd == true, "Instant Fire Blast (10199) marks fireBlastOnCd = true")
+  check(hasSound(heard(B33, fbMark), "^JuiceFireRelease[12]%.ogg$"), "Instant Fire Blast (10199) plays fire release SFX")
+
+  -- Even if state.castSpell were somehow still set, numeric spellId 10199 MUST win over fallback!
+  BCJ.state.castSpell = "Arcane Blast"
+  B33.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-fb-2", 10199)
+  check(BCJ.state.abStacks == 1, "Numeric spellId 10199 beats stale fallback state.castSpell")
+  BCJ.state.castSpell = nil
+
+  -- Probe report records recent resolved cast names
+  local pMark = #B33.chat
+  slash(B33, "/ff juiceprobe")
+  local pReport = chatLines(B33, pMark)
+  check(pReport:find("Arcane Blast", 1, true) and pReport:find("Fire Blast", 1, true),
+    "Juice Probe report logs recent resolved cast names (got: " .. pReport .. ")")
+
+  -- 16b. Arcane Blast under WoW 12.0 secrets (secret UnitCastingInfo times + secret UNIT_AURA)
+  setAura(B33, "player", "HARMFUL", { { name = "Arcane Blast", applications = 1, duration = 8, expirationTime = now + 8 } })
+  B33.fire("UNIT_AURA", "player")
+  check(BCJ.state.abStacks == 1 and BCJ.state.abAuraDriven == true, "Clean aura sets abStacks=1, abAuraDriven=true")
+
+  B33.env.UnitCastingInfo = function() return SECRET, SECRET, nil, SECRET, SECRET end
+  setAura(B33, "player", "HARMFUL", { SECRET })
+  setAura(B33, "player", "HELPFUL", { SECRET })
+  B33.fire("UNIT_AURA", "player")
+  check(BCJ.state.abStacks == 1, "Secret UNIT_AURA must NOT wipe abStacks to 0 (got " .. tostring(BCJ.state.abStacks) .. ")")
+  check(BCJ.state.abAuraDriven == false, "Secret UNIT_AURA falls back from abAuraDriven so cast tracking takes over")
+
+  for expectStack = 2, 4 do
+    B33.fire("UNIT_SPELLCAST_START", "player", "cast-ab-sec-" .. expectStack, 30451)
+    check(BCJ.state.castActive == true and BCJ.state.castSpell == "Arcane Blast" and BCJ.state.castKind == "arcane",
+      "Secret UnitCastingInfo still tracks Arcane Blast cast start for stack " .. expectStack)
+    tick(B33, 0.5)
+    B33.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-ab-sec-" .. expectStack, 30451)
+    check(BCJ.state.abStacks == expectStack, "Cast-driven Arcane Blast increments to stack " .. expectStack .. " under secrets (got " .. tostring(BCJ.state.abStacks) .. ")")
+    B33.fire("UNIT_AURA", "player")
+    check(BCJ.state.abStacks == expectStack, "Subsequent secret UNIT_AURA does not wipe stack " .. expectStack)
+  end
+
+  B33.env.UnitChannelInfo = function() return SECRET, SECRET, nil, SECRET, SECRET end
+  B33.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "ch-am-sec", 5143)
+  check(BCJ.state.abStacks == 0, "Arcane Missiles clears cast-driven AB stacks under secrets")
+  B33.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", "ch-am-sec", 5143)
+
+  B33.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "ab-sec-w1", 30451)
+  check(BCJ.state.abStacks == 1, "AB stack 1 before Arcane Wrath")
+  B33.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "aw-sec-1", "Arcane Wrath")
+  check(BCJ.state.abStacks == 0, "Arcane Wrath clears AB stacks")
+
+  B33.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "ab-sec-exp", 30451)
+  check(BCJ.state.abStacks == 1, "AB stack 1 before 8s timeout")
+  tick(B33, 8.6)
+  check(BCJ.state.abStacks == 0, "AB stack expires cleanly after 8s timeout under secrets")
+
+  -- 16c. Fire Blast CD ready & synergy glint under 12.0 secrets (GetSpellCooldown returns secret/0)
+  B33.env.C_Spell = B33.env.C_Spell or {}
+  B33.env.C_Spell.GetSpellCooldown = function() return SECRET end
+  B33.env.GetSpellCooldown = function() return SECRET, SECRET, SECRET end
+  setAura(B33, "player", "HELPFUL", { { name = "Heating Up", applications = 2, duration = 15, expirationTime = now + 15 } })
+  B33.fire("UNIT_AURA", "player")
+  setAura(B33, "player", "HELPFUL", { SECRET })
+  B33.fire("UNIT_AURA", "player")
+  check(BCJ.state.heatingUp == 2, "Secret UNIT_AURA preserves active Heating Up stacks")
+  local synBefore = BCJ.state.fireBlastSynergyCount
+  B33.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "fb-sec-cd", 10199)
+  check(BCJ.state.fireBlastOnCd == true, "Fire Blast sets local CD state under secret cooldown API")
+  tick(B33, 6.7)
+  check(BCJ.state.fireBlastOnCd == false and BCJ.state.fireBlastSynergyCount == synBefore + 1,
+    "Fire Blast local 6.5s CD elapses under secret API and fires synergy glint (count=" .. tostring(BCJ.state.fireBlastSynergyCount) .. ")")
+  FakeGame.leaveCombat(B33)
+  setAura(B33, "player", "HELPFUL", {})
+  setAura(B33, "player", "HARMFUL", {})
+  B33.fire("UNIT_AURA", "player")
+  tick(B33, 2.5)
+  check(not shown(bhud), "B33 HUD idles cleanly before zero-pop test")
+
+  -- 16d. Zero-pop flipbook crossfade & smooth perimeter fade-in / fade-out (no +0.10 rim jump!)
+  setAura(B33, "player", "HELPFUL", {
+    { name = "Missile Barrage", applications = 1, duration = 15, expirationTime = now + 15 },
+  })
+  B33.fire("UNIT_AURA", "player")
+  now = now + 0.016
+  FakeGame.update(B33, 0.016)
+  check(BCJ.state.perim ~= nil and BCJ.state.perim.alpha > 0 and BCJ.state.perim.alpha < 0.20,
+    "Frame 1 perimeter alpha smoothly ramps in (< 0.20, got " .. tostring(BCJ.state.perim and BCJ.state.perim.alpha) .. ")")
+  local rimGrad = BCJ.hyperRim.top._grad
+  if rimGrad and rimGrad.max and rimGrad.max.a then
+    check(rimGrad.max.a < 0.10, "HyperHDR rim has NO +0.10 floor jump on frame 1 (got " .. tostring(rimGrad.max.a) .. ")")
+  end
+
+  local prevF1, prevF2
+  local prevA1, prevA2
+  local swaps1, swaps2 = 0, 0
+  local function frameOfTop(tex)
+    local tc = tex._texCoord
+    if type(tc) ~= "table" then return nil end
+    return math.floor(tc[3] * 4)
+  end
+  for _ = 1, 250 do
+    now = now + 0.016
+    FakeGame.update(B33, 0.016)
+    local a1 = BCJ.edgeStrips.top._shown and (BCJ.edgeStrips.top._alpha or 0) or 0
+    local a2 = BCJ.edgeLayer2.top._shown and (BCJ.edgeLayer2.top._alpha or 0) or 0
+    local f1 = BCJ.edgeStrips.top._shown and frameOfTop(BCJ.edgeStrips.top) or prevF1
+    local f2 = BCJ.edgeLayer2.top._shown and frameOfTop(BCJ.edgeLayer2.top) or prevF2
+    if prevF1 ~= nil and f1 ~= nil and f1 ~= prevF1 then
+      swaps1 = swaps1 + 1
+      check(math.min(a1, prevA1 or 1) < 0.03,
+        string.format("Layer 1 frame swap (%d -> %d) must happen at near-zero alpha (a1=%.4f, prevA1=%.4f)", prevF1, f1, a1, prevA1 or -1))
+    end
+    if prevF2 ~= nil and f2 ~= nil and f2 ~= prevF2 then
+      swaps2 = swaps2 + 1
+      check(math.min(a2, prevA2 or 1) < 0.03,
+        string.format("Layer 2 frame swap (%d -> %d) must happen at near-zero alpha (a2=%.4f, prevA2=%.4f)", prevF2, f2, a2, prevA2 or -1))
+    end
+    prevF1, prevF2 = f1, f2
+    prevA1, prevA2 = a1, a2
+  end
+  check(swaps1 >= 2 and swaps2 >= 2,
+    string.format("Both flipbook layers smoothly crossfaded across multiple frames (swaps1=%d, swaps2=%d)", swaps1, swaps2))
+
+  setAura(B33, "player", "HELPFUL", {})
+  B33.fire("UNIT_AURA", "player")
+  tick(B33, 0.10)
+  check(BCJ.state.perim.alpha > 0.10 and shown(bhud),
+    "Ending proc fades perimeter out smoothly instead of snapping off (alpha=" .. tostring(BCJ.state.perim.alpha) .. ")")
+  tick(B33, 2.0)
+  check(BCJ.state.perim.alpha == 0 and not shown(bhud), "Perimeter fades completely to 0 and HUD returns to 0 idle CPU")
+  check(#FakeGame.tainted(B33) == 0 and #B33.blocked == 0, "B33 client has 0 taint and 0 blocked")
+end
+
+-- ------------------------------------------------------------ 17. Asset & FantasyForce.lua Local Limit Validation --
 if type(io) == "table" and type(io.open) == "function" then
   local mediaDir = "addon/FantasyForce/Media/"
   local tgaSpecs = {
