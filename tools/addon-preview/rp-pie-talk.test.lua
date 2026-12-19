@@ -141,7 +141,7 @@ end
 
 local MAGE = { ["Conjure Water"] = true, ["Arcane Intellect"] = true, ["Portal: Orgrimmar"] = true,
   ["Portal: Thunder Bluff"] = true }
-local TALK_MAGE = "mage,hello,bye,thanks,yw,group,fight,victory,grats,death,welcome,recruit,taunt"
+local TALK_MAGE = "mage,hello,bye,thanks,yw,sorry,laugh,yes,no,group,fight,victory,grats,death,welcome,recruit,taunt"
 
 local Z = mk("Zuljin Ashtusk", "MAGE", MAGE)
 local W, G, rp, R = Z.ns.rpWheel, Z.ns.rpPieRing, Z.ns.rp, Z.ns.RpLines
@@ -159,7 +159,7 @@ do
   check(talk.texture == T.ICON and (T.ICON:find("Gossip", 1, true) or T.ICON:find("Chat", 1, true)) ~= nil,
     "Talk's picture is the game's speech bubble: " .. tostring(T.ICON))
   check(keysOf(talk.items) == TALK_MAGE, "Talk holds every line that only speaks, in order: " .. keysOf(talk.items))
-  check(#talk.items == 13, "a mage has 13 to say: " .. #talk.items)
+  check(#talk.items == 17, "a mage has 17 to say: " .. #talk.items)
   -- the wheel (the icon's) the same
   check(keysOf(W.items(false)) == "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone", "the wheel too: " .. keysOf(W.items(false)))
 end
@@ -195,7 +195,7 @@ do
     check(#main <= 11, class .. ": a short pie: " .. keysOf(main))
     check(#FakeGame.tainted(C) == 0 and #C.blocked == 0, class .. ": nothing of the game's touched")
   end
-  check(most == 13, "the most a class has to say: 13 (" .. table.concat(counts, ", ") .. ")")
+  check(most == 17, "the most a class has to say: 17 (" .. table.concat(counts, ", ") .. ")")
 end
 
 -- Worked out live: an edited set's own situation with no spell goes in Talk; given a spell, it moves to the pie.
@@ -249,7 +249,7 @@ do
   for _, scr in ipairs({ { 1440, 870 }, { 1024, 768 } }) do
     local sw, sh = scr[1], scr[2]
     for _, n in ipairs({ 4, 5, 6, 7 }) do
-      for _, k in ipairs({ 13, 16 }) do
+      for _, k in ipairs({ 17, 18 }) do
         for _, at in ipairs({ { sw / 2, sh / 2 }, { 60, sh - 40 }, { sw - 60, sh - 40 }, { 60, 40 }, { sw - 60, 40 },
           { sw / 2, sh - 60 }, { sw / 2, 60 }, { 60, sh / 2 }, { sw - 60, sh / 2 } }) do
           local spots = W.layout(n, at[1], at[2], sw, sh)
@@ -259,9 +259,9 @@ do
       end
     end
   end
-  -- a mage's 13: under half the smallest screen high
+  -- a mage's 14: under half the smallest screen high
   local spots = W.layout(5, 512, 384, 1024, 768)
-  check(G.bubble(13, spots[1], spots, nil).R * 2 < 768 / 2 + 1, "thirteen to say: a bubble about half the screen high at most")
+  check(G.bubble(17, spots[1], spots, nil).R * 2 < 768 / 2 + 1, "seventeen to say: a bubble about half the screen high at most")
 end
 
 -- -------------------------------------- hold T, flick Talk, then Grats --
@@ -354,7 +354,7 @@ do
   mouse(Z, centre(Z, talk))
   check(FakeGame.mouseClick(Z) == talk, "the click lands on Talk")
   tick(Z, 0.4)
-  check(G.isOpen() and G.cur.mode == "tap" and #out(Z) == 13, "a click on Talk: its thirteen, to click")
+  check(G.isOpen() and G.cur.mode == "tap" and #out(Z) == 17, "a click on Talk: its seventeen, to click")
   clearOfPie(Z, "Talk to click")
   -- a click in the bubble between them keeps the pie
   local rx, ry = G.ringCentre()
@@ -397,7 +397,7 @@ do
   mouse(Z, centre(Z, talk))
   FakeGame.mouseClick(Z)
   tick(Z, 0.4)
-  check(G.isOpen() and #out(Z) == 13, "click Talk: its bubble")
+  check(G.isOpen() and #out(Z) == 17, "click Talk: its bubble")
   local bye = ringFor(Z, "bye")
   mouse(Z, centre(Z, bye))
   local n = #(Z.said or {})
@@ -504,9 +504,9 @@ do
   FakeGame.click(E, box)
   check(Erp.charDB().rpTalk == false and not ET.on(), "off: kept for this character")
   tick(E, 0.4)
-  check(EW.shown() and keysOf(EW.list) == "mage,hello,bye,thanks,yw,water,conjure,portal,teleport,intellect,slowfall,armor,"
+  check(EW.shown() and keysOf(EW.list) == "mage,hello,bye,thanks,yw,sorry,laugh,yes,no,water,conjure,portal,teleport,intellect,slowfall,armor,"
     .. "group,fight,victory,grats,death,welcome,recruit,taunt,hearthstone,sets", "in place: the flat pie, as before: " .. keysOf(EW.list))
-  check(#slices(E) == 22, "every slice out: " .. #slices(E))
+  check(#slices(E) == 26, "every slice out: " .. #slices(E))
   local frames = #E.frames -- the flat pie's slices made once: switching back and forth makes no more
   -- flat: a flick toward Grats says it, as before
   EW.close(true)
@@ -541,7 +541,7 @@ do
   -- the held key takes it at once: flick Talk, then Grats
   flickTo(E, "talk")
   tick(E, 0.3)
-  check(EG.isOpen() and #out(E) == 13, "the next flick: Talk's bubble")
+  check(EG.isOpen() and #out(E) == 17, "the next flick: Talk's bubble")
   toward(E, ringFor(E, "grats"), 90)
   n = #(E.said or {})
   FakeGame.keyUp(E, "T")

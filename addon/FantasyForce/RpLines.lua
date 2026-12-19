@@ -23,7 +23,21 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { np = "yw" }
+R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no" }
+-- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
+-- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
+R.BANTER_CHANCE = 0.35
+R.FORM_BANTER_CHANCE = 0.35
+R.BANTER_KIND = {
+  hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", yes = "yes", no = "no", grats = "grats",
+  taunt = "taunt",
+  water = "water",
+  intellect = "buff", arcaneintellect = "buff",
+  fortitude = "buff", shield = "buff", spirit = "buff", shadowprot = "buff", fearward = "buff",
+  mark = "buff", thorns = "buff", innervate = "buff",
+  blessing = "buff", blessings = "buff", might = "buff", wisdom = "buff", kings = "buff", protection = "buff",
+  waterwalk = "buff", buff = "buff",
+}
 
 -- The game's animated emotes a line may play (DoEmote tokens), as they're shown in the editor. TALK / TALKEX / TALKQ
 -- are left out: DoEmote always prints their chat text ("You want to talk things over with <target>."), out of context
@@ -55,10 +69,12 @@ R.ICON_CHOICES = {
   { "INV_Misc_Flower_02", "Flower" }, { "Spell_Nature_Sleep", "Sleep" }, { "INV_Misc_PocketWatch_01", "Pocket watch" },
   { "INV_Letter_15", "Letter" }, { "Spell_Nature_Polymorph", "Sheep" }, { "Spell_Magic_PolymorphChicken", "Chicken" },
   { "Spell_Frost_FrostBolt02", "Frostbolt" }, { "Spell_Fire_FlameBolt", "Fireball" }, { "INV_Misc_Trophy_Argent", "Trophy" },
+  { "Spell_ChargePositive", "Green plus" }, { "Spell_ChargeNegative", "Red minus" },
 }
 -- The built-in situations' pictures.
 R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Map_01", thanks = "INV_ValentinesCard01",
-  yw = "INV_Misc_Gift_01",
+  yw = "INV_Misc_Gift_01", sorry = "INV_Misc_Flower_02", laugh = "INV_Drink_04",
+  yes = "Spell_ChargePositive", no = "Spell_ChargeNegative",
   water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
   group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Coin_02",
   death = "INV_Misc_Bone_HumanSkull_01",
@@ -227,7 +243,13 @@ function R.find(list, word)
 end
 
 -- 1..n, from rng (math.random's shape).
-local function roll(rng, n) return (rng or math.random)(n) end
+local function roll(rng, n)
+  local v = (rng or math.random)(n)
+  if type(v) ~= "number" then return 1 end
+  if v >= 0 and v < 1 then return floor(v * n) + 1 end
+  v = floor(v)
+  return v < 1 and 1 or (v > n and n or v)
+end
 
 local function shuffled(list, rng)
   local out = {}
@@ -245,13 +267,30 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target)
+function R.next(db, who, sit, rng, target, targetRace, targetForm)
+  local V = voices()
+  local banterKind = target and type(sit) == "table" and R.BANTER_KIND[sit.key]
+  if banterKind and targetForm and V and V.formBanter then
+    local fLines = V.formBanter(R.who(who), targetForm, banterKind)
+    if #fLines > 0 and ((rng or math.random)() < R.FORM_BANTER_CHANCE) then
+      return R.next(db, who, { key = sit.key .. "@form:" .. targetForm, lines = fLines }, rng, target)
+    end
+  end
+  if banterKind and targetRace and V and V.banter then
+    local bLines = V.banter(R.who(who), targetRace, banterKind)
+    if #bLines > 0 and ((rng or math.random)() < R.BANTER_CHANCE) then
+      return R.next(db, who, { key = sit.key .. "@banter:" .. targetRace, lines = bLines }, rng, target)
+    end
+  end
   local named, plain = {}, {}
   for i, l in ipairs(sit.lines) do
     if R.named(l) then named[#named + 1] = i else plain[#plain + 1] = i end
   end
   local pick, bagKey = plain, sit.key
-  if target and #named > 0 then pick, bagKey = named, sit.key .. "@target" end
+  if target and #named > 0 then
+    local isBanter = sit.key:find("@banter:", 1, true) or sit.key:find("@form:", 1, true)
+    pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
+  end
   if #pick == 0 then return nil end
   local lines = {}
   for k, i in ipairs(pick) do lines[k] = sit.lines[i] end

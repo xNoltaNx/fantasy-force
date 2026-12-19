@@ -77,9 +77,9 @@ local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 do
   local set = R.builtin(W)
   -- on the wheel as it comes (the extras, Dampen and Amplify Magic, off till ticked: their lines are checked below too;
-  -- You're welcome, Hearthstone and Professions included)
+  -- You're welcome, Sorry, Laugh, Yes, No, Hearthstone and Professions included)
   local onWheel = R.onWheel(set, nil)
-  check(#onWheel >= 12 and #onWheel <= 22, "12 to 22 troll situations, not " .. #onWheel)
+  check(#onWheel >= 12 and #onWheel <= 28, "12 to 28 troll situations, not " .. #onWheel)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
@@ -135,7 +135,7 @@ do
   check(by.water == "Interface\\Icons\\INV_Drink_18", "Water: Conjured Crystal Water")
   check(by.portal == "Interface\\Icons\\Spell_Arcane_PortalOrgrimmar", "Portal: a portal spell")
   check(by.intellect == "Interface\\Icons\\Spell_Holy_MagicalSentry", "Intellect: Arcane Intellect")
-  check(#R.ICON_CHOICES >= 24 and #R.ICON_CHOICES <= 40, "a short grid of choices: " .. #R.ICON_CHOICES)
+  check(#R.ICON_CHOICES >= 24 and #R.ICON_CHOICES <= 44, "a short grid of choices: " .. #R.ICON_CHOICES)
   for _, c in ipairs(R.ICON_CHOICES) do
     check(c[1]:match("^[%w_]+$") and type(c[2]) == "string" and c[2] ~= "", "a choice is a file name and a plain name: " .. tostring(c[1]))
   end
@@ -169,8 +169,8 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 14,
-    "every race has lines: the shared twelve, Hearthstone and Professions for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 18,
+    "every race has lines: the shared sixteen, Hearthstone and Professions for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --
@@ -231,7 +231,7 @@ do
   check(R.find(list, "Victory").key == "victory", "or by its label")
   check(R.find(list, "int").key == "intellect", "or the start of one command alone")
   check(R.find(list, "w") == nil, "never a guess between two (water, welcome)")
-  check(R.find(list, "nope") == nil and R.find(list, "") == nil, "nothing for an unknown word")
+  check(R.find(list, "nosuch") == nil and R.find(list, "") == nil, "nothing for an unknown word")
 
   local p = R.parse("")
   check(p.verb == "toggle", "/rp alone shows or hides the icon")
@@ -384,7 +384,7 @@ end
 -- a press is never silently ignored
 do
   local n, c = #Z.said, #Z.chat
-  slash(Z, "/rp nope")
+  slash(Z, "/rp nosuch")
   check(#Z.said == n and printed(Z, "/rp list", c + 1), "an unknown situation says where to look")
   c = #Z.chat
   slash(Z, "/rp mage 99")

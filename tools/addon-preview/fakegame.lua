@@ -1431,15 +1431,28 @@ function FakeGame.newClient(o)
   -- client.targetName: who's targeted (else the hovered name stands in, as the kill-on-sight tests use it);
   -- client.targetNpc: the target is no player
   -- The group, only when a test gives one: client.group = { raid = true or nil, members = { m, ... } }, each m =
-  -- { name, class ("PRIEST"), sub (its raid group, 1 to 8; yours: client.sub, else 1), dead, ghost, offline, hidden
+  -- { name, class ("PRIEST"), race, sub (its raid group, 1 to 8; yours: client.sub, else 1), dead, ghost, offline, hidden
   -- (not visible to you), far (out of your spells' range), rezzing (a resurrection on its way), auras = { [name] =
-  -- seconds left (0: never ends) } }. Out of a raid they're party1 to party4, in order; in one, raid1 to raidN with you
-  -- last. client.auras: your own. client.targetName naming a member (or you) targets them; a player outside the group
-  -- targeted: client.targetClass, targetAuras, targetDead, targetFar (and targetHostile, targetNpc as below).
+  -- seconds left (0: never ends) } or { "Bear Form", ... } }. Out of a raid they're party1 to party4, in order; in one,
+  -- raid1 to raidN with you last. client.auras / client.playerAuras: your own. client.targetName naming a member (or you)
+  -- targets them; a player outside the group targeted: client.targetClass, targetRace, targetAuras, targetDead, targetFar
+  -- (and targetHostile, targetNpc as below).
   local function groupUnit(unit)
     return type(unit) == "string" and (unit:match("^party%d+$") or unit:match("^raid%d+$")) and true or false
   end
-  local function me() return { name = ownName, class = o.class, sub = client.sub or 1, auras = client.auras, me = true } end
+  local function groupMember(unit)
+    if type(unit) ~= "string" then return nil end
+    local m = (type(client.group) == "table" and client.group[unit]) or (type(o.group) == "table" and o.group[unit])
+    if type(m) == "table" then return m end
+    local idx = unit:match("^party(%d+)$") or unit:match("^raid(%d+)$")
+    if idx then
+      local list = unit:find("^raid") and (client.raid or o.raid) or (client.party or o.party)
+      m = type(list) == "table" and list[tonumber(idx)] or nil
+      if type(m) == "table" then return m end
+    end
+    return nil
+  end
+  local function me() return { name = ownName, class = o.class, race = race, sub = client.sub or 1, auras = client.playerAuras or client.auras, me = true } end
   function client.unit(unit)
     if unit == nil or unit == "player" then return me() end
     local g = client.group
@@ -1449,16 +1462,16 @@ function FakeGame.newClient(o)
       if not n then return nil end
       if n == ownName then return me() end
       for _, m in ipairs(list) do if m.name == n then return m end end
-      return { name = n, class = client.targetClass or o.class, auras = client.targetAuras, dead = client.targetDead,
+      return { name = n, class = client.targetClass or o.class, race = client.targetRace, auras = client.targetAuras, dead = client.targetDead,
         far = client.targetFar, hostile = client.targetHostile, npc = client.targetNpc }
     end
-    if not (g and groupUnit(unit)) then return nil end
+    if not (g and groupUnit(unit)) then return groupMember(unit) end
     local i = tonumber(unit:match("^party(%d+)$"))
-    if i then return not g.raid and list[i] or nil end
+    if i then return (not g.raid and list[i]) or groupMember(unit) or nil end
     i = tonumber(unit:match("^raid(%d+)$"))
-    if not g.raid then return nil end
+    if not g.raid then return groupMember(unit) end
     if i == #list + 1 then return me() end
-    return list[i]
+    return list[i] or groupMember(unit)
   end
   env.UnitName = function(unit)
     if unit == nil or unit == "player" then return ownName end
@@ -1467,9 +1480,10 @@ function FakeGame.newClient(o)
       return client.trade.partner
     end
     if unit == "target" and client.targetName then return client.targetName end
-    if client.group and groupUnit(unit) then
+    if groupUnit(unit) then
       local m = client.unit(unit)
-      return m and m.name or nil
+      if m and m.name then return m.name end
+      if client.group and client.group.members then return nil end
     end
     return client.hoverName
   end
@@ -1520,21 +1534,55 @@ function FakeGame.newClient(o)
     if not m then return nil end
     return m.name, 0, m.sub or 1, 60, m.class, m.class, "", not m.offline, m.dead and true or false
   end
-  -- a unit's buffs: { name, expirationTime (GetTime's; 0: never ends), duration }, its auras by name in order
+  -- a unit's buffs: { name, expirationTime (GetTime's; 0: never ends), duration }, supporting both keyed maps
+  -- ({ ["Arcane Intellect"] = 1800 }) and sequential lists ({ "Bear Form" } / { { name = "Bear Form" } })
+  local function unitAurasList(unit)
+    if unit == "target" then
+      if client.targetAuras ~= nil then return client.targetAuras end
+      local m = client.unit("target")
+      return m and m.auras or nil
+    end
+    if unit == nil or unit == "player" then return client.playerAuras or client.auras end
+    local m = client.unit(unit) or groupMember(unit)
+    return m and m.auras or nil
+  end
+  local function auraAt(unit, i)
+    local auras = unitAurasList(unit)
+    if type(auras) ~= "table" then return nil end
+    local hasInt = false
+    for k in pairs(auras) do
+      if type(k) == "number" then hasInt = true; break end
+    end
+    if hasInt then
+      local a = auras[i]
+      if a == nil then return nil end
+      if type(a) == "table" then return a end
+      return { name = a }
+    end
+    local names = {}
+    for n in pairs(auras) do names[#names + 1] = n end
+    table.sort(names)
+    local n = names[i]
+    if not n then return nil end
+    local left, t = tonumber(auras[n]) or 0, tonumber(o.now and o.now() or 0) or 0
+    return { name = n, expirationTime = left > 0 and t + left or 0, duration = left > 0 and 1800 or 0 }
+  end
   env.C_UnitAuras = {
     GetAuraDataByIndex = function(unit, i, filter)
       if filter and not tostring(filter):find("HELPFUL", 1, true) then return nil end
-      local m = client.unit(unit)
-      if not (m and m.auras) then return nil end
-      local names = {}
-      for n in pairs(m.auras) do names[#names + 1] = n end
-      table.sort(names)
-      local n = names[i]
-      if not n then return nil end
-      local left, t = tonumber(m.auras[n]) or 0, tonumber(o.now and o.now() or 0) or 0
-      return { name = n, expirationTime = left > 0 and t + left or 0, duration = left > 0 and 1800 or 0 }
+      return auraAt(unit, i)
+    end,
+    GetBuffDataByIndex = function(unit, i)
+      return auraAt(unit, i)
     end,
   }
+  env.UnitAura = function(unit, i, filter)
+    if filter and not tostring(filter):find("HELPFUL", 1, true) then return nil end
+    local a = auraAt(unit, i)
+    if a == nil then return nil end
+    if type(a) == "table" then return a.name end
+    return a
+  end
   -- spells known: opts.known = { [name] = true } (client.spells; change it and fire SPELLS_CHANGED); without it, every
   -- spell is known. opts.noMana = { [name] = true } (client.noMana): spells lacking mana right now. client.casts: every
   -- spell cast, { spell, unit }. (opts.spells is the spells by id, above.)
@@ -1605,7 +1653,23 @@ function FakeGame.newClient(o)
     return o.className or o.class, o.class
   end
   -- talents: one stub, further down (opts.talents, by GetNumTalentTabs and GetTalentTabInfo)
-  env.UnitRace = function() return race[1], race[2] end
+  env.UnitRace = function(unit)
+    if unit == nil or unit == "player" then return race[1], race[2] end
+    local r
+    if unit == "target" then
+      r = client.targetRace
+      if r == nil then
+        local m = client.unit("target")
+        r = m and m.race or nil
+      end
+    else
+      local m = groupMember(unit) or client.unit(unit)
+      r = m and m.race or nil
+    end
+    if type(r) == "table" then return r[1], r[2] or r[1] end
+    if type(r) == "string" then return r, r end
+    return nil
+  end
   env.UnitFactionGroup = function() return o.faction or "Alliance" end
   local guild = o.guild == nil and "Fantasy Force" or o.guild
   env.IsInGuild = function() return guild ~= "" end

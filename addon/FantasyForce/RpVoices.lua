@@ -80,6 +80,49 @@ V.WORDS = {
     warcry = "For glory!", farewell = "farewell", feature = "teeth", land = "the wilds", tongue = "an old tongue" },
 }
 
+-- Target player's race (UnitRace's file name and name) as a banter key: Horde (troll, orc, tauren, undead, skyborne)
+-- and Alliance (human, dwarf, nightelf, gnome); nil when unknown.
+V.TARGET_RACES = {
+  troll = "troll", orc = "orc", tauren = "tauren",
+  scourge = "undead", undead = "undead", forsaken = "undead",
+  skyborne = "skyborne",
+  human = "human", dwarf = "dwarf",
+  nightelf = "nightelf", gnome = "gnome",
+}
+function V.targetRaceKey(raceFile, raceName)
+  for i = 1, 2 do
+    local s = i == 1 and raceFile or raceName
+    if type(s) == "string" then
+      local key = strlower(s):gsub("[^a-z]", "")
+      if V.TARGET_RACES[key] then return V.TARGET_RACES[key] end
+    end
+  end
+  return nil
+end
+
+-- Shapeshift and special form aura names (WoW Classic / Forever) mapped to canonical form banter keys.
+V.FORM_AURAS = {
+  ["Bear Form"] = "bear",
+  ["Dire Bear Form"] = "bear",
+  ["Cat Form"] = "cat",
+  ["Travel Form"] = "travel",
+  ["Aquatic Form"] = "aquatic",
+  ["Moonkin Form"] = "moonkin",
+  ["Tree of Life"] = "tree",
+  ["Tree of Life Form"] = "tree",
+  ["Ghost Wolf"] = "wolf",
+  ["Shadowform"] = "shadow",
+}
+local FORM_AURAS_LOWER = {}
+for k, v in pairs(V.FORM_AURAS) do FORM_AURAS_LOWER[strlower(k)] = v end
+function V.formKey(auraName)
+  if type(auraName) ~= "string" then return nil end
+  local hit = V.FORM_AURAS[auraName]
+  if hit then return hit end
+  local trimmed = strlower(auraName):gsub("^%s+", ""):gsub("%s+$", "")
+  return FORM_AURAS_LOWER[trimmed]
+end
+
 -- The race a character is (UnitRace's file name and name): its accent's name, else "plain".
 function V.raceOf(raceFile, raceName)
   local A = type(ns) == "table" and ns.Accent
@@ -117,15 +160,15 @@ end
 
 -- ------------------------------------------------------------ situations --
 -- The situations every character has, { key (the /rp word), label (the wheel's name) }, in order: every voice has
--- lines for each (RpVoiceLines.lua). A class's own (RpClasses.lua) go after You're welcome, or first.
+-- lines for each (RpVoiceLines.lua). A class's own (RpClasses.lua) go after No, or first.
 -- Grats (congratulations: the Director, 17 Dec) sits by Victory; its lines name your friendly target, else whoever just
 -- earned something (RpGrats.lua).
 V.SITUATIONS = {
-  { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "group", "Group" }, { "fight", "Fight" },
+  { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "laugh", "Laugh" }, { "yes", "Yes" }, { "no", "No" }, { "group", "Group" }, { "fight", "Fight" },
   { "victory", "Victory" }, { "grats", "Grats" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
   { "taunt", "Taunt" },
 }
-V.CLASS_AFTER = "yw"
+V.CLASS_AFTER = "no"
 -- RpVoiceLines.lua: V.LINES[voice][situation or city] = { { "say" or "emote", text, anim, "mage" (mages only) } }.
 V.LINES = {}
 -- RpVoiceLines.lua too: V.MAIL[voice][kind] = { subjects = { text }, bodies = { text } }, the Tithe's mails in each
@@ -244,9 +287,46 @@ function V.lines(key, who)
   return withRace(made(sharedLines(key, who.voice), who), "SHARED", key, who)
 end
 
+-- Cross-race banter lines (RpRaceLines.lua's RL.BANTER) for who speaking to targetRace in banter category kind
+-- (hello, bye, thanks, yw, sorry, laugh, yes, no, grats, taunt, buff, water), shaped in who's race words and accent. Prefers
+-- speaker-specific lines (RL.BANTER[who.race][targetRace][kind]), else universal (RL.BANTER.any[targetRace][kind]);
+-- "water" falls back to "buff" if no water-specific banter exists. Returns {} when none.
+function V.banter(who, targetRace, kind)
+  local RL = type(ns) == "table" and ns.RpRaceLines
+  local B = RL and type(RL.BANTER) == "table" and RL.BANTER
+  if not (B and type(who) == "table" and type(targetRace) == "string" and type(kind) == "string") then return {} end
+  local function lookup(speaker, k)
+    local byTarget = B[speaker]
+    local byKind = type(byTarget) == "table" and byTarget[targetRace]
+    local raw = type(byKind) == "table" and byKind[k]
+    if type(raw) == "table" and #raw > 0 then return raw end
+    return nil
+  end
+  local raw = lookup(who.race, kind) or lookup("any", kind)
+  if not raw and kind == "water" then raw = lookup(who.race, "buff") or lookup("any", "buff") end
+  if not raw then return {} end
+  return made(raw, who)
+end
+
+-- Shapeshift form banter lines (RpRaceLines.lua's RL.FORM_BANTER) for who speaking to a target in canonical formKey
+-- (bear, cat, travel, aquatic, moonkin, tree, wolf, shadow) in banter category kind (hello, bye, thanks, yw, sorry,
+-- laugh, yes, no, grats, taunt, buff, water), shaped in who's race words and accent. "water" falls back to "buff" if
+-- no water-specific banter exists. Returns {} when none.
+function V.formBanter(who, formKey, kind)
+  local RL = type(ns) == "table" and ns.RpRaceLines
+  local FB = RL and type(RL.FORM_BANTER) == "table" and RL.FORM_BANTER
+  if not (FB and type(who) == "table" and type(formKey) == "string" and type(kind) == "string") then return {} end
+  local byKind = FB[formKey]
+  if type(byKind) ~= "table" then return {} end
+  local raw = byKind[kind]
+  if (type(raw) ~= "table" or #raw == 0) and kind == "water" then raw = byKind.buff end
+  if type(raw) ~= "table" or #raw == 0 then return {} end
+  return made(raw, who)
+end
+
 -- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair, faction }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
--- class's others after You're welcome. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
+-- class's others after No. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
 -- wizard's samples prefer them); else every line is plain.
 function V.build(who)
   local R = type(ns) == "table" and ns.RpLines

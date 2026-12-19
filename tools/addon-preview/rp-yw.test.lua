@@ -89,7 +89,7 @@ do
   check(at, "yw is a shared situation in V.SITUATIONS")
   check(V.SITUATIONS[at][2] == "You're welcome", "labelled You're welcome: " .. tostring(V.SITUATIONS[at][2]))
   check(V.SITUATIONS[at - 1][1] == "thanks", "right after Thanks")
-  check(V.CLASS_AFTER == "yw", "class situations go after yw so Hello/Bye/Thanks/You're welcome stay grouped")
+  check(V.CLASS_AFTER == "no", "class situations go after no so Hello/Bye/Thanks/You're welcome/Sorry/Laugh/Yes/No stay grouped")
   check(R.ICONS.yw == "INV_Misc_Gift_01", "Gift icon: " .. tostring(R.ICONS.yw))
   check(R.choice(R.ICONS.yw), "Gift is in R.ICON_CHOICES")
   for key, icon in pairs(R.ICONS) do
@@ -269,14 +269,14 @@ do
   check(sentLine(Z, "yw", n) and #(Z.casts or {}) == casts, "release flick sends yw line and casts nothing")
   tick(Z, 0.4)
 
-  -- Talk off: You're welcome is directly on the flat pie right after Thanks and before Water
+  -- Talk off: You're welcome is directly on the flat pie right after Thanks and before Sorry
   T.set(false)
   local flat = W.items(true)
-  local fti, fyi, fwi
+  local fti, fyi, fsi
   for i, s in ipairs(flat) do
-    if s.key == "thanks" then fti = i elseif s.key == "yw" then fyi = i elseif s.key == "water" then fwi = i end
+    if s.key == "thanks" then fti = i elseif s.key == "yw" then fyi = i elseif s.key == "sorry" then fsi = i end
   end
-  check(fti and fyi and fwi and fyi == fti + 1 and fwi == fyi + 1, "Talk off: yw right after Thanks and before Water")
+  check(fti and fyi and fsi and fyi == fti + 1 and fsi == fyi + 1, "Talk off: yw right after Thanks and before Sorry")
   T.set(true)
 
   -- floating icon's wheel: Talk holds You're welcome right after Thanks
