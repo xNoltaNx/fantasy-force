@@ -44,7 +44,7 @@ local SETS = {
 }
 local ITEMS = { [1002] = "Old Staff", [2002] = "Staff of Dominance", [3001] = "Fire Staff" }
 
--- The line each situation says here: one, an action and its speech, so both its /e and its /say are seen.
+-- The line each situation says here: one, an action and its speech, sent as a single EMOTE inside the click or key.
 local function line(key) return { kind = "emote", text = "nods. \"" .. key .. ", at once.\"" } end
 
 -- A mage as the Director plays: Forever's controller interface, the defaults for Talk and nested choices; each send
@@ -137,12 +137,12 @@ local function clickOn(c, f)
   return FakeGame.mouseClick(c)
 end
 
--- key's line went in full, sends n+1 on: its action as /e, then its speech to /say, each inside the click or key.
+-- key's line went in full, sends n+1 on: one single EMOTE with its action and quoted speech, inside the click or key.
 local function went(c, key, n, what)
   local got = {}
   for i = n + 1, #c.sends do got[#got + 1] = c.sends[i].chatType .. ":" .. c.sends[i].msg end
-  check(table.concat(got, " | ") == "EMOTE:nods. | SAY:" .. key .. ", at once.",
-    what .. ": its /e then its /say: " .. table.concat(got, " | "))
+  check(#got == 1 and got[1] == 'EMOTE:nods. "' .. key .. ', at once."',
+    what .. ": one single EMOTE: " .. table.concat(got, " | "))
   for i = n + 1, #c.sends do check(c.sends[i].live, what .. ": " .. c.sends[i].chatType .. " sent inside the click or key") end
   check(#c.blocked == 0, what .. ": nothing blocked: " .. table.concat(c.blocked, "; "))
 end

@@ -474,7 +474,7 @@ function rp.targetFormFor(sit)
   return unit and unitForm(unit) or nil
 end
 
--- Says a line to chat (where: rp.channel's, /say or your group: the action as /e then the speech), the target's name
+-- Says a line to chat (where: rp.channel's, /say or your group: at most one message per press), the target's name
 -- in for %t (sit's: rp.targetFor), and plays its animation a moment after. alt: the action alone, as /e; a line of
 -- speech alone sends an action from sit instead. Every message goes from this same press. Nil when it went, else the
 -- line to print. A grats that named someone names them only once (RpGrats).

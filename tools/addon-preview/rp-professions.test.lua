@@ -207,8 +207,8 @@ do
   local function saysOwnLine(sit, said)
     if type(said) ~= "table" or #said == 0 then return false end
     for _, l in ipairs(sit.lines or {}) do
-      local act, sp = R.split(l)
-      for _, m in ipairs(said) do if m == act or m == sp then return true end end
+      local out = R.outgoing(l, "SAY")[1]
+      for _, m in ipairs(said) do if out and m == out.text then return true end end
     end
     return false
   end
