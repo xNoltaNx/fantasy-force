@@ -179,38 +179,40 @@ Two 256x256 32-bit uncompressed RGBA additive VFX sprites for the Arcane/Fire Ma
 
 ## Combat Juice Audio (`Juice*.ogg`)
 
-Eleven mono 44.1 kHz OGG Vorbis cues (`-q:a 6`, 98.7 KB total, mastered to -20.5 to -23.5 LUFS 200 ms K-weighted, true peaks <= -3.8 dBTP) built offline by `tools/make-combat-juice-sound.mjs` using `tools/sound-kit.mjs`. Raw source recordings stay out of git (their licences forbid passing the raw files on):
+Eleven true-stereo 44.1 kHz OGG Vorbis cues (`-q:a 6`, ~156–222 kbps VBR, 191.7 KB total, mastered to -20.3 to -22.8 LUFS integrated / -20.8 to -22.6 LUFS 200 ms K-weighted, true peaks <= -7.5 dBTP, bass below 120 Hz centered mono, wide stereo cathedral/hall tails decaying smoothly below -63 dBFS) built offline by `tools/make-combat-juice-sound.mjs` using `tools/sound-kit.mjs`. Raw source recordings stay out of git (their licences forbid passing the raw files on):
 
-- `JuiceFireRelease1.ogg`, `JuiceFireRelease2.ogg`: snappy flame-whoosh and ember release on Pyroblast / Fireball / Scorch completion.
-- `JuiceCrit1.ogg`, `JuiceCrit2.ogg`: weighted low impact + solar ember crackle on Fire Crits / Ignite / Impact.
-- `JuiceClearcast.ogg`: crystalline rising arcane chime on Clearcasting proc.
-- `JuicePom.ogg`: crisp time-snap transient + golden-violet bell resonance on Presence of Mind.
-- `JuiceArcanePower.ogg`: deep resonant arcane surge + harmonic bloom on Arcane Power activation.
-- `JuiceKill1.ogg`, `JuiceKill2.ogg`: weighted low resonant kill thump + ember-brass ring on Killing Blow.
-- `JuiceInterrupt.ogg`: crisp crystalline spell shatter on interrupt or fizzled cast.
-- `JuiceLowMana.ogg`: soft, non-nagging hollow sapphire chime when crossing below 20% mana in combat.
+- `JuiceFireRelease1.ogg`, `JuiceFireRelease2.ogg`: snappy stereo flame-whoosh and warm molten release on Pyroblast / Fireball / Scorch completion.
+- `JuiceCrit1.ogg`, `JuiceCrit2.ogg`: weighty centered low impact + wide molten ember blast and solar ring on Fire Crits / Ignite / Impact.
+- `JuiceClearcast.ogg`: ethereal D-add9 crystalline glass/bowl/bell harmonic bloom + velvety cathedral arcane swell + subtle ascending harp shimmer on Clearcasting proc.
+- `JuicePom.ogg`: crisp silky time-snap transient + wide shimmering arcane chime and warm cathedral tail on Presence of Mind.
+- `JuiceArcanePower.ogg`: deep resonant astral surge with huge wide cathedral sound stage and rising crystalline arcane overtones on Arcane Power activation.
+- `JuiceKill1.ogg`, `JuiceKill2.ogg`: weighted low resonant kill thump + wide heroic ember-brass/bell cathedral ring on Killing Blow.
+- `JuiceInterrupt.ogg`: crisp stereo crystalline spell shatter + descending glass fizzle on interrupt or fizzled cast.
+- `JuiceLowMana.ogg`: deep hollow sapphire crystal/singing-bowl resonance in a wide cavernous space when crossing below 20% mana in combat.
 
 Source recordings layered inside these designed sounds:
 
 - **Sonniss #GameAudioGDC bundles** (royalty-free, no attribution required; raw files not redistributed):
+  - "SINGING_BOWL_Strike_Sustain_D_02" (Prismo Sound - Singing Bowls, GDC 2019);
+  - "Crystal, Glass, Tall Narrow, Tone, Rubbing, Musical_01" and "Crystal, Glass, Red Wine, Tone, Rubbing, Musical_07" (Raconteur Sound - Crystal Glasses: Tones and Drones, GDC 2017);
+  - "33 FX3184 Ascending Harp Glissando" (Sounds Visual - 50 Flat Design Sound Effects, GDC 2018);
+  - "Bluezone_BC0270_heaven_synth_pad_atmosphere_009" (Bluezone - Heaven: Ethereal Ambient Samples, GDC 2020);
+  - "Magic_Spells_CastLong_Air_Charm02" and "Magic_Spells_CastShort_Air_Whistling04" (David Dumais Audio - Air Magic 1, GDC 2020);
+  - "Arcane_Spell_Doppler_Shift_03" (Sound Spark LLC - Magic Spells, Buffs and Attacks, GDC 2019);
+  - "casting_charge_matter_grow_04" (Gamemaster Audio - Magic and Spell Sounds, GDC 2018);
+  - "Magic_Explosion_Short19" and "Magic_Transformation03" (David Dumais Audio - Magic Sound FX Pack 1, GDC 2020);
+  - "Bell_10_b" (CB_Sounddesign - ACTIVATION UI & HUD, GDC 2018);
+  - "Nocked,archery,firing,loose,crossbow1,carbonbolt,atbow,snap,buzz,airy,bright,alt" (Eiravaein Works - Nocked, GDC 2019);
   - "torch_whoosh_20" (Soundrangers - Whooshes And Transitions, GDC 2018);
   - "Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003" (Bluezone, GDC 2020);
   - "WHOOSH Ball Crackle Small 02" (SmartSoundFX - Medieval, GDC 2020);
   - "FIREWhsh_Whoosh Fire Deep Growl Monster Saturated Crisp 03_ESM_EMWI" (Epic Stock Media, GDC 2026);
-  - "Magic_Explosion_Short19" and "Magic_Transformation03" (David Dumais Audio - Magic Sound FX Pack 1, GDC 2020);
-  - "Magic_Spells_CastShort_Air_Whistling04" (David Dumais Audio - Air Magic 1, GDC 2020);
-  - "CHEMICAL ACID Sizzle, Burn, Short 02" (Articulated Sounds - Magic Elements vol.2, GDC 2020);
   - "Distant Blast 17" (Lukas Tvrdon - Distant Blast, GDC 2018);
-  - "Arcane_Spell_Doppler_Shift_03" and "Ice_Spell_Ice_Spell_Buff_Positive_02" (Sound Spark LLC - Magic Spells, Buffs and Attacks, GDC 2019);
-  - "casting_charge_matter_grow_04" (Gamemaster Audio - Magic and Spell Sounds, GDC 2018);
-  - "Bell_10_b" (CB_Sounddesign - ACTIVATION UI & HUD, GDC 2018);
-  - "Accent,Interface,UI,Data,Chatter,Clean,Crystal,Low" (Airborne Sound - Interface Accents, GDC 2018);
-  - "Nocked,archery,firing,loose,crossbow1,carbonbolt,atbow,snap,buzz,airy,bright,alt" (Eiravaein Works - Nocked, GDC 2019);
   - "shatter_ice_001" (3maze - IMPACTUS, GDC 2019);
   - "Ice_smash_light_02" (Stuart Duffield - Ice SFX, GDC 2016);
   - "Window,Small,Crack,Medium Impact,Bright" (Chris Skyes - Shards Broken Glass, GDC 2017);
   - "drinks_glasses_touching_003" (3maze - Kitchenware, GDC 2019);
   - "Timpani_Hit_Fienup_001" (Soundopolis - Percussion 01, GDC 2015).
-- **Native Instruments** (Maschine 2 Factory Library, strictly layered inside our designed sounds, never shipped raw):
-  - "Celesta D3", "Celesta F3", "Celesta Ab3", "FingerCym Kingdom", "LowTaiko 1", "LowTaiko 2".
+- **Native Instruments** (Maschine 2 Factory Library single-note instrument & percussion samples, strictly layered inside our designed sounds, never shipped raw):
+  - "Celesta D3", "Celesta F3", "Celesta Ab3", "Sunsyn Tibetian A2", "Sunsyn Tibetian E3", "Sunsyn Tibetian A3", "Ambibella d#3", "Ambibella d#4", "Chrystal c3", "Chrystal c4", "Heaven c3", "Heaven c4", "FingerCym Kingdom", "LowTaiko 1", "LowTaiko 2".
 - **Kenney** (CC0, kenney.nl): "impactBell_heavy_002" (Impact Sounds).
