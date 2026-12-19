@@ -30,7 +30,7 @@ local CJ = {}
 ns.combatJuice = CJ
 
 local pcall, type, pairs, ipairs, tostring, tonumber = pcall, type, pairs, ipairs, tostring, tonumber
-local sin, cos, abs, floor, max, min, pi = math.sin, math.cos, math.abs, math.floor, math.max, math.min, math.pi
+local sin, cos, abs, floor, max, min, pi, exp = math.sin, math.cos, math.abs, math.floor, math.max, math.min, math.pi, math.exp
 local format, sort, concat = string.format, table.sort, table.concat
 
 local MEDIA = "Interface\\AddOns\\" .. (type(addonName) == "string" and addonName or "FantasyForce") .. "\\Media\\"
@@ -248,7 +248,9 @@ local SPELL_ID_NAMES = {
   [2948] = "Scorch", [8444] = "Scorch", [8445] = "Scorch", [8446] = "Scorch",
   [10205] = "Scorch", [10206] = "Scorch", [10207] = "Scorch",
   [2136] = "Fire Blast", [2137] = "Fire Blast", [2138] = "Fire Blast", [8412] = "Fire Blast",
-  [8413] = "Fire Blast", [10197] = "Fire Blast", [10199] = "Fire Blast",
+  [8413] = "Fire Blast", [10197] = "Fire Blast", [10199] = "Fire Blast", [27078] = "Fire Blast",
+  [27079] = "Fire Blast", [42872] = "Fire Blast", [42873] = "Fire Blast", [108853] = "Fire Blast",
+  [319836] = "Fire Blast",
   [2120] = "Flamestrike", [2121] = "Flamestrike", [8422] = "Flamestrike", [8423] = "Flamestrike",
   [10215] = "Flamestrike", [10216] = "Flamestrike", [27086] = "Flamestrike", [42925] = "Flamestrike", [42926] = "Flamestrike",
   [1449] = "Arcane Explosion", [8437] = "Arcane Explosion", [8438] = "Arcane Explosion", [8439] = "Arcane Explosion",
@@ -258,7 +260,7 @@ local SPELL_ID_NAMES = {
   [8416] = "Arcane Missiles", [8417] = "Arcane Missiles", [10211] = "Arcane Missiles",
   [10212] = "Arcane Missiles", [25345] = "Arcane Missiles", [38699] = "Arcane Missiles",
   [38704] = "Arcane Missiles", [42843] = "Arcane Missiles", [42846] = "Arcane Missiles",
-  [30451] = "Arcane Blast", [42894] = "Arcane Blast", [42896] = "Arcane Blast", [42897] = "Arcane Blast",
+  [30451] = "Arcane Blast", [36032] = "Arcane Blast", [42894] = "Arcane Blast", [42896] = "Arcane Blast", [42897] = "Arcane Blast",
   [44425] = "Arcane Barrage", [44780] = "Arcane Barrage", [44781] = "Arcane Barrage",
   [12051] = "Evocation",
   [12043] = "Presence of Mind",
@@ -270,8 +272,6 @@ local SPELL_ID_NAMES = {
 local function resolveSpellName(spellId, fallback)
   local direct = safeStr(spellId)
   if direct and direct ~= "" then return direct end
-  local name = safeStr(fallback)
-  if name and name ~= "" then return name end
   local id = safeNum(spellId)
   if id then
     if SPELL_ID_NAMES[id] then return SPELL_ID_NAMES[id] end
@@ -282,6 +282,8 @@ local function resolveSpellName(spellId, fallback)
     local n = safeStr(try(GetSpellInfo, id))
     if n and n ~= "" then return n end
   end
+  local name = safeStr(fallback)
+  if name and name ~= "" then return name end
   return nil
 end
 
@@ -358,6 +360,8 @@ local state = {
   rapidRegenNudgeArmed = true,
   -- Cooldown ready tracking
   fireBlastOnCd = false,
+  fireBlastCdEnd = 0,
+  fireBlastCdLocal = false,
   arcaneWrathOnCd = false,
   pomOnCd = false,
   apOnCd = false,
@@ -375,6 +379,18 @@ local state = {
   interruptLabelT = 0,
   -- HyperHDR & animated flipbook magic edge perimeter state
   activePerimeter = nil,
+  perim = {
+    alpha = 0,
+    salpha = 0,
+    r = 0.84, g = 0.42, b = 1.0,
+    sr = 0.84, sg = 0.42, sb = 1.0,
+    kind = "arcane",
+    skind = nil,
+    tag = nil,
+    isDual = false,
+  },
+  abVis = 0,
+  huVis = 0,
   edgeFlipFrame = 0,
   edgeScrollU = 0,
   edgeFlashKind = "fire",
@@ -433,12 +449,14 @@ local probe = {
   active = false,
   counts = {},
   auras = { HELPFUL = {}, HARMFUL = {} },
+  casts = {},
 }
 CJ.probe = probe
 
 local function resetProbeCounts()
   probe.counts = {}
   probe.auras = { HELPFUL = {}, HARMFUL = {} }
+  probe.casts = {}
   for _, ev in ipairs(PROBE_EVENTS) do
     probe.counts[ev] = { clean = 0, secret = 0 }
   end
@@ -467,6 +485,15 @@ local function recordProbeAura(filter, name, stacks)
   bucket[name] = n > prev and n or prev
 end
 
+local function recordProbeCast(evTag, rawId, resolvedName)
+  if not probe.active then return end
+  local idStr = isSecret(rawId) and "secret" or tostring(rawId or "nil")
+  local nameStr = resolvedName or "nil"
+  local list = probe.casts
+  list[#list + 1] = format("%s[%s->%s]", evTag, idStr, nameStr)
+  if #list > 6 then table.remove(list, 1) end
+end
+
 local function formatAuraBucket(bucket)
   local keys = {}
   for name in pairs(bucket or {}) do keys[#keys + 1] = name end
@@ -492,6 +519,9 @@ local function printProbeReport(reason)
   local harmfulStr = formatAuraBucket(probe.auras.HARMFUL)
   if helpfulStr ~= "" then lines[#lines + 1] = "  Player HELPFUL auras: " .. helpfulStr end
   if harmfulStr ~= "" then lines[#lines + 1] = "  Player HARMFUL auras: " .. harmfulStr end
+  if #(probe.casts or {}) > 0 then
+    lines[#lines + 1] = "  Recent casts: " .. concat(probe.casts, ", ")
+  end
 
   if #lines == 0 then
     chatPrint("Juice Probe (" .. tostring(reason or "done") .. "): no combat events or player auras recorded yet.")
@@ -689,6 +719,12 @@ CJ.cornerBlooms = cornerBlooms
 
 local function hidePerimeter()
   state.activePerimeter = nil
+  if state.perim then
+    state.perim.alpha = 0
+    state.perim.salpha = 0
+    state.perim.tag = nil
+    state.perim.isDual = false
+  end
   for _, side in ipairs(EDGE_SIDES) do
     if edgeStrips[side] then edgeStrips[side]:SetAlpha(0); edgeStrips[side]:Hide() end
     if edgeLayer2[side] then edgeLayer2[side]:SetAlpha(0); edgeLayer2[side]:Hide() end
@@ -825,12 +861,21 @@ local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salph
   local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
   local sh = safeNum(UIParent and try(UIParent.GetHeight, UIParent), 900)
 
-  -- Smooth 4-frame animated flipbook stepping (each of the 4 edges runs on a distinct frame offset!)
-  local phase = state.clock * 3.4
-  local baseFrame = floor(phase) % 4
-  local xf = phase - floor(phase)
+  -- C1-smooth zero-crossing raised-sine^2 dual-layer flipbook crossfade (~0.85 Hz):
+  -- e1 = sin(u1*pi)^2 and e2 = sin(u2*pi)^2 guarantee e1 + e2 == 1.0 identically at every timestamp,
+  -- and each layer's frame index ONLY swaps when its own alpha and derivative are 0.000 (zero pop!).
+  local p1 = state.clock * 0.85
+  local idx1 = floor(p1)
+  local u1 = p1 - idx1
+  local s1 = sin(u1 * pi)
+  local e1 = s1 * s1
+  local p2 = p1 + 0.5
+  local idx2 = floor(p2)
+  local u2 = p2 - idx2
+  local s2 = sin(u2 * pi)
+  local e2 = s2 * s2
   local baseU = (state.clock * EDGE_PROFILE.top.speedA + EDGE_PROFILE.top.phaseA) % 1.0
-  state.edgeFlipFrame = baseFrame
+  state.edgeFlipFrame = floor(p1 * 2) % 4
   state.edgeScrollU = baseU
 
   for _, side in ipairs(EDGE_SIDES) do
@@ -848,18 +893,18 @@ local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salph
     local spanB = max(0.8, edgeLen / (prof.depth2 * prof.tileRatioB))
     local uA = (state.clock * prof.speedA + prof.phaseA) % 1.0
     local uB = (state.clock * prof.speedB + prof.phaseB) % 1.0
-    local fA = (baseFrame + prof.frameOff) % 4
-    local fB = (fA + 1) % 4
+    local fA = (idx1 * 2 + prof.frameOff) % 4
+    local fB = (idx2 * 2 + 1 + prof.frameOff) % 4
     local breath = 0.94 + 0.06 * sin(state.clock * prof.breathHz + prof.breathPhase)
-    local wCa = ca * prof.alphaWeight * breath
-    local a1 = clamp01(wCa * (0.76 + 0.24 * (1 - xf)))
-    local a2 = clamp01(wCa * (0.48 + 0.34 * xf))
+    local wCa = ca * prof.alphaWeight * breath * 1.28
+    local a1 = clamp01(wCa * e1)
+    local a2 = clamp01(wCa * e2)
 
     applyMagicEdge(edgeStrips[side], side, cKind, fA, uA, spanA, cr, cg, cb, a1, false)
     applyMagicEdge(edgeLayer2[side], side, cKind, fB, uB, spanB,
-      min(1, cr + 0.10), min(1, cg + 0.08), min(1, cb + 0.10), a2, true)
+      min(1, cr + 0.06), min(1, cg + 0.05), min(1, cb + 0.06), a2, true)
     if boost then
-      local rimA = clamp01(ca * 0.42 + 0.10)
+      local rimA = clamp01(ca * 0.56)
       applyRimStrip(hyperRim[side], side, br, bg, bb, rimA)
     elseif hyperRim[side] then
       hyperRim[side]:SetAlpha(0)
@@ -893,6 +938,109 @@ local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salph
       applyCornerBloom(cornerBlooms[key], spec, rKind, rr, rg, rb, ra, cornerBaseScale, isDual)
     end
   end
+end
+
+-- Smooth exponential attack/release envelope + color & texture-kind crossfade for the entire perimeter
+local function updatePerimeter(dt, tag, kind, r, g, b, alpha, skind, sr, sg, sb, salpha)
+  local cfg = charConfig()
+  local p = state.perim
+  if not hud or not cfg.vignettes then
+    hidePerimeter()
+    return
+  end
+
+  local wantActive = tag ~= nil and (alpha or 0) > 0.004
+  if not wantActive then
+    if dt > 0 then
+      local rel = 1 - exp(-dt / 0.28)
+      p.alpha = p.alpha * (1 - rel)
+      p.salpha = p.salpha * (1 - rel)
+    end
+    if max(p.alpha, p.salpha) <= 0.004 then
+      hidePerimeter()
+      return
+    end
+    drawPerimeter(p.tag, p.kind, p.r, p.g, p.b, p.alpha,
+      p.isDual and p.skind or nil,
+      p.isDual and p.sr or nil, p.isDual and p.sg or nil, p.isDual and p.sb or nil,
+      p.isDual and p.salpha or nil)
+    return
+  end
+
+  local tKind = kind or "arcane"
+  local tAlpha = alpha or 0
+  local hasDual = sr ~= nil
+  local tSAlpha = hasDual and (salpha or tAlpha) or 0
+  p.tag = tag
+
+  -- Texture-kind switch ("arcane" <-> "fire") while visibly glowing: dip smoothly down before swapping texture
+  if p.alpha > 0.08 and p.kind ~= tKind then
+    if dt > 0 then
+      local dip = 1 - exp(-dt / 0.09)
+      p.alpha = p.alpha * (1 - dip)
+      p.salpha = p.salpha * (1 - dip)
+    end
+    if p.alpha <= 0.08 then
+      p.kind = tKind
+      p.r, p.g, p.b = r, g, b
+      p.isDual = hasDual
+      if hasDual then
+        p.skind, p.sr, p.sg, p.sb = skind, sr, sg, sb
+      else
+        p.skind, p.sr, p.sg, p.sb = nil, r, g, b
+      end
+    end
+  else
+    if p.alpha <= 0.005 then
+      -- Fading up from invisible: snap target color & kind immediately so fresh proc never flashes old color
+      p.kind = tKind
+      p.r, p.g, p.b = r, g, b
+      p.isDual = hasDual
+      if hasDual then
+        p.skind, p.sr, p.sg, p.sb = skind, sr, sg, sb
+      else
+        p.skind, p.sr, p.sg, p.sb = nil, r, g, b
+      end
+    else
+      p.kind = tKind
+      if dt > 0 then
+        local cRate = 1 - exp(-dt / 0.16)
+        p.r = lerp(p.r, r, cRate)
+        p.g = lerp(p.g, g, cRate)
+        p.b = lerp(p.b, b, cRate)
+        if hasDual then
+          if not p.isDual or p.salpha <= 0.005 then
+            p.sr, p.sg, p.sb = sr, sg, sb
+          else
+            p.sr = lerp(p.sr, sr, cRate)
+            p.sg = lerp(p.sg, sg, cRate)
+            p.sb = lerp(p.sb, sb, cRate)
+          end
+          p.skind = skind
+          p.isDual = true
+        else
+          p.isDual = false
+          p.skind = nil
+          p.sr, p.sg, p.sb = p.r, p.g, p.b
+        end
+      end
+    end
+    if dt > 0 then
+      local aRate = (tAlpha >= p.alpha) and (1 - exp(-dt / 0.18)) or (1 - exp(-dt / 0.28))
+      p.alpha = lerp(p.alpha, tAlpha, aRate)
+      local saRate = (tSAlpha >= p.salpha) and (1 - exp(-dt / 0.18)) or (1 - exp(-dt / 0.28))
+      p.salpha = lerp(p.salpha, tSAlpha, saRate)
+    end
+  end
+
+  if max(p.alpha, p.salpha) <= 0.004 then
+    state.activePerimeter = tag
+    return
+  end
+  drawPerimeter(p.tag, p.kind, p.r, p.g, p.b, p.alpha,
+    p.isDual and p.skind or nil,
+    p.isDual and p.sr or nil, p.isDual and p.sg or nil, p.isDual and p.sb or nil,
+    p.isDual and p.salpha or nil)
 end
 
 local texPool = { list = {}, used = 0, lit = 0 }
@@ -1059,7 +1207,9 @@ local function socketPos(cx, cy, w, h, node)
 end
 
 -- Organic Left Arcane Spellcraft Crescent (Design A: "organic", x = -165 px, 100% open center!)
-local function drawOrganicArcaneCrescent(cx, cy, stacks, castingAb, castProg, urgentPulse, manaHeat, heatPulse, pressT, pressDur, m)
+local function drawOrganicArcaneCrescent(cx, cy, stacks, castingAb, castProg, urgentPulse, manaHeat, heatPulse, pressT, pressDur, m, visAlpha)
+  local va = clamp01(visAlpha or 1)
+  if va <= 0.004 then return end
   local cw, ch = 118, 236
   local frac = stacks / 4
   local pressU = (pressT > 0 and pressDur > 0) and (1 - clamp01(pressT / pressDur)) or nil
@@ -1070,12 +1220,12 @@ local function drawOrganicArcaneCrescent(cx, cy, stacks, castingAb, castProg, ur
   local cr = manaHeat and lerp(0.92, 1.0, heatPulse) or lerp(0.76, 0.96, frac)
   local cg = manaHeat and lerp(0.38, 0.68, heatPulse) or lerp(0.46, 0.72, frac)
   local cb = manaHeat and lerp(1.0, 0.36, heatPulse) or 1.0
-  local baseA = min(0.98, (0.34 + 0.14 * stacks + (castingAb and 0.16 or 0) + 0.24 * pressGlow) * urgentPulse)
+  local baseA = min(0.98, (0.34 + 0.14 * stacks + (castingAb and 0.16 or 0) + 0.24 * pressGlow) * urgentPulse) * va
 
   -- Hand-painted curving Arcane crescent (base + additive bloom on surge / 4-stack overcharge)
   drawSprite("JuiceArcaneCrescent", 24, cx, cy, cw * breath, ch * breath, baseA, 0, cr, cg, cb, "BLEND")
   local addA = (0.24 + 0.12 * stacks + 0.44 * pressGlow + (stacks >= 4 and (0.14 + 0.12 * sin(state.clock * 5.2)) or 0)) * urgentPulse * m
-  drawSprite("JuiceArcaneCrescent", 26, cx, cy, cw * (breath + 0.02), ch * (breath + 0.02), min(0.92, addA), 0,
+  drawSprite("JuiceArcaneCrescent", 26, cx, cy, cw * (breath + 0.02), ch * (breath + 0.02), min(0.92, addA) * va, 0,
     min(1, cr + 0.14), min(1, cg + 0.16), 1.0, "ADD")
 
   -- 4 organic crystalline rune focal orbs seated inside the crescent sockets
@@ -1093,12 +1243,12 @@ local function drawOrganicArcaneCrescent(cx, cy, stacks, castingAb, castProg, ur
       local ng = manaHeat and lerp(0.42, 0.72, heatPulse) or lerp(0.42, 0.76, (n - 1) / 3)
       local nb = manaHeat and lerp(1.0, 0.34, heatPulse) or 1.0
       local orbSz = (n == 4 and 11.5 or (8.5 + n * 0.7)) * (1 + (isTopLit and pressGlow * 0.28 or 0))
-      drawSprite("FavorGlow", 28, nx, ny, orbSz * 3.1 * m, orbSz * 3.1 * m, (0.64 + 0.24 * pressGlow) * urgentPulse, 0, nr, ng, nb, "ADD")
-      drawSprite("FavorDisc", 30, nx, ny, orbSz, orbSz, 0.96 * urgentPulse, 0, min(1, nr + 0.14), min(1, ng + 0.20), 1.0, "BLEND")
-      drawSprite("FavorTwinkle", 32, nx, ny, orbSz * 1.65 * m, orbSz * 1.65 * m, (0.76 + 0.22 * pressGlow) * urgentPulse,
+      drawSprite("FavorGlow", 28, nx, ny, orbSz * 3.1 * m, orbSz * 3.1 * m, (0.64 + 0.24 * pressGlow) * urgentPulse * va, 0, nr, ng, nb, "ADD")
+      drawSprite("FavorDisc", 30, nx, ny, orbSz, orbSz, 0.96 * urgentPulse * va, 0, min(1, nr + 0.14), min(1, ng + 0.20), 1.0, "BLEND")
+      drawSprite("FavorTwinkle", 32, nx, ny, orbSz * 1.65 * m, orbSz * 1.65 * m, (0.76 + 0.22 * pressGlow) * urgentPulse * va,
         state.clock * (1.8 + n * 0.5) + n, 1.0, 0.94, 1.0, "ADD")
     else
-      drawSprite("FavorDisc", 27, nx, ny, 5.5, 5.5, 0.24, 0, 0.42, 0.30, 0.62, "BLEND")
+      drawSprite("FavorDisc", 27, nx, ny, 5.5, 5.5, 0.24 * va, 0, 0.42, 0.30, 0.62, "BLEND")
     end
   end
 
@@ -1112,7 +1262,7 @@ local function drawOrganicArcaneCrescent(cx, cy, stacks, castingAb, castProg, ur
     local x0, y0 = socketPos(cx, cy, cw, ch, ARCANE_SOCKETS[i0])
     local x1, y1 = socketPos(cx, cy, cw, ch, ARCANE_SOCKETS[i1])
     local px, py = lerp(x0, x1, f), lerp(y0, y1, f)
-    local pa = (1 - pressU) * 0.92
+    local pa = (1 - pressU) * 0.92 * va
     drawSprite("JuiceSpellWave", 33, px, py, (36 + 26 * pressU) * m, (36 + 26 * pressU) * m, pa * 0.72, state.clock * 4.5, 0.86, 0.52, 1.0, "ADD")
     drawSprite("FavorGlow", 34, px, py, 34 * m, 34 * m, pa, 0, 0.92, 0.62, 1.0, "ADD")
     drawSprite("FavorTwinkle", 35, px, py, 20 * m, 20 * m, pa, -state.clock * 5.2, 1.0, 0.96, 1.0, "ADD")
@@ -1130,7 +1280,7 @@ local function drawOrganicArcaneCrescent(cx, cy, stacks, castingAb, castProg, ur
       local tp = clamp01(prog - s * 0.08)
       local fx = lerp(x0, x1, tp) - sin(tp * pi) * 4
       local fy = lerp(y0, y1, tp)
-      local fa = (1 - s * 0.24) * (0.55 + 0.42 * prog)
+      local fa = (1 - s * 0.24) * (0.55 + 0.42 * prog) * va
       local sz = (s == 0 and 19 or (13 - s * 2)) * m
       drawSprite("FavorGlow", 31, fx, fy, sz * 1.6, sz * 1.6, fa * 0.75, 0, 0.84, 0.54, 1.0, "ADD")
       drawSprite("FavorTwinkle", 33, fx, fy, sz, sz, fa, state.clock * 4.2 + s, 1.0, 0.92, 1.0, "ADD")
@@ -1145,7 +1295,7 @@ local function drawOrganicArcaneCrescent(cx, cy, stacks, castingAb, castProg, ur
       local ph = (state.clock * 2.1 + seg * 0.31) % 1
       local wx = lerp(x0, x1, ph) + sin(state.clock * 11 + seg * 2) * 3.5
       local wy = lerp(y0, y1, ph)
-      local wa = sin(ph * pi) * (0.76 + 0.22 * heatPulse) * urgentPulse
+      local wa = sin(ph * pi) * (0.76 + 0.22 * heatPulse) * urgentPulse * va
       drawSprite("FavorGlint", 33, wx, wy, 20 * m, 6 * m, wa, (seg == 2 and 1.57 or (seg == 1 and 1.85 or 1.25)),
         manaHeat and 1.0 or 0.90, manaHeat and lerp(0.46, 0.78, heatPulse) or 0.58, manaHeat and 0.34 or 1.0, "ADD")
       drawSprite("FavorTwinkle", 34, wx, wy, 12 * m, 12 * m, wa * 0.9, state.clock * 5.0 + seg, 1.0, 0.92, 1.0, "ADD")
@@ -1154,7 +1304,9 @@ local function drawOrganicArcaneCrescent(cx, cy, stacks, castingAb, castProg, ur
 end
 
 -- Organic Right Fire Spellcraft Crescent (Design A: "organic", x = +165 px, 100% open center!)
-local function drawOrganicFireCrescent(cx, cy, stacks, ready, pressT, pressDur, m)
+local function drawOrganicFireCrescent(cx, cy, stacks, ready, pressT, pressDur, m, visAlpha)
+  local va = clamp01(visAlpha or 1)
+  if va <= 0.004 then return end
   local cw, ch = 118, 236
   local flick = stacks == 2 and (0.84 + 0.16 * sin(state.clock * 11.0)) or 1.0
   local readyPulse = ready and (0.88 + 0.12 * sin(state.clock * 6.4)) or 1.0
@@ -1165,12 +1317,12 @@ local function drawOrganicFireCrescent(cx, cy, stacks, ready, pressT, pressDur, 
   local hr = 1.0
   local hg = ready and 0.88 or (stacks == 2 and 0.74 or 0.62)
   local hb = ready and 0.34 or 0.18
-  local baseA = min(0.98, (0.36 + 0.18 * stacks + 0.28 * pressGlow) * flick * readyPulse)
+  local baseA = min(0.98, (0.36 + 0.18 * stacks + 0.28 * pressGlow) * flick * readyPulse) * va
 
   -- Hand-painted curving Fire crescent (base + living additive flame bloom)
   drawSprite("JuiceFireCrescent", 24, cx, cy, cw * breath, ch * breath, baseA, 0, hr, hg, hb, "BLEND")
   local addA = (0.26 + 0.16 * stacks + 0.48 * pressGlow + (ready and 0.18 or 0)) * flick * readyPulse * m
-  drawSprite("JuiceFireCrescent", 26, cx, cy, cw * (breath + 0.02), ch * (breath + 0.02), min(0.94, addA), 0, 1.0, min(1, hg + 0.14), min(1, hb + 0.16), "ADD")
+  drawSprite("JuiceFireCrescent", 26, cx, cy, cw * (breath + 0.02), ch * (breath + 0.02), min(0.94, addA) * va, 0, 1.0, min(1, hg + 0.14), min(1, hb + 0.16), "ADD")
 
   -- 3 rising organic ember focal sockets along the fire curve
   for n = 1, 3 do
@@ -1183,12 +1335,12 @@ local function drawOrganicFireCrescent(cx, cy, stacks, ready, pressT, pressDur, 
     end
     if lit then
       local orbSz = (ready and 12.5 or (9.0 + n * 0.9)) * (1 + (isTopLit and pressGlow * 0.30 or 0))
-      drawSprite("FavorGlow", 29, nx, ny, orbSz * 3.2 * m, orbSz * 3.2 * m, (0.68 + 0.24 * pressGlow) * readyPulse, 0, 1.0, ready and 0.80 or 0.58, 0.14, "ADD")
-      drawSprite("FavorDisc", 31, nx, ny, orbSz, orbSz, 0.96 * readyPulse, 0, 1.0, ready and 0.90 or 0.72, 0.26, "BLEND")
-      drawSprite("FavorTwinkle", 33, nx, ny, orbSz * 1.7 * m, orbSz * 1.7 * m, (0.80 + 0.20 * pressGlow) * readyPulse,
+      drawSprite("FavorGlow", 29, nx, ny, orbSz * 3.2 * m, orbSz * 3.2 * m, (0.68 + 0.24 * pressGlow) * readyPulse * va, 0, 1.0, ready and 0.80 or 0.58, 0.14, "ADD")
+      drawSprite("FavorDisc", 31, nx, ny, orbSz, orbSz, 0.96 * readyPulse * va, 0, 1.0, ready and 0.90 or 0.72, 0.26, "BLEND")
+      drawSprite("FavorTwinkle", 33, nx, ny, orbSz * 1.7 * m, orbSz * 1.7 * m, (0.80 + 0.20 * pressGlow) * readyPulse * va,
         -state.clock * (2.2 + n * 0.6), 1.0, 0.95, 0.68, "ADD")
     else
-      drawSprite("FavorDisc", 27, nx, ny, 5.5, 5.5, 0.22, 0, 0.46, 0.22, 0.10, "BLEND")
+      drawSprite("FavorDisc", 27, nx, ny, 5.5, 5.5, 0.22 * va, 0, 0.46, 0.22, 0.10, "BLEND")
     end
   end
 
@@ -1203,7 +1355,7 @@ local function drawOrganicFireCrescent(cx, cy, stacks, ready, pressT, pressDur, 
     local x0, y0 = socketPos(cx, cy, cw, ch, n0)
     local x1, y1 = socketPos(cx, cy, cw, ch, n1)
     local px, py = lerp(x0, x1, f), lerp(y0, y1, f)
-    local pa = (1 - pressU) * 0.94
+    local pa = (1 - pressU) * 0.94 * va
     drawSprite("JuiceSpellWave", 34, px, py, (38 + 28 * pressU) * m, (38 + 28 * pressU) * m, pa * 0.78, -state.clock * 5.0, 1.0, 0.68, 0.18, "ADD")
     drawSprite("FavorGlow", 35, px, py, 36 * m, 36 * m, pa, 0, 1.0, 0.72, 0.18, "ADD")
     drawSprite("FavorTwinkle", 36, px, py, 22 * m, 22 * m, pa, state.clock * 6.0, 1.0, 0.96, 0.72, "ADD")
@@ -1212,10 +1364,10 @@ local function drawOrganicFireCrescent(cx, cy, stacks, ready, pressT, pressDur, 
   -- At 3/3 (Fast Pyroblast Ready!): living swirling solar-flare crown atop the fire crescent!
   if ready then
     local crX, crY = socketPos(cx, cy, cw, ch, FIRE_CROWN)
-    drawSprite("FavorGlow", 34, crX, crY, 64 * readyPulse * m, 64 * readyPulse * m, 0.70 * readyPulse, 0, 1.0, 0.76, 0.18, "ADD")
-    drawSprite("JuiceEmberBurst", 36, crX, crY, 76 * readyPulse * m, 76 * readyPulse * m, 0.92 * readyPulse, state.clock * 1.4, 1.0, 0.80, 0.22, "ADD")
-    drawSprite("JuiceSpellWave", 37, crX, crY, 58 * readyPulse * m, 58 * readyPulse * m, 0.64 * readyPulse, -state.clock * 2.2, 1.0, 0.88, 0.34, "ADD")
-    drawSprite("FavorTwinkle", 38, crX, crY + 2, 26 * m, 26 * m, 0.96, state.clock * 3.4, 1.0, 0.98, 0.78, "ADD")
+    drawSprite("FavorGlow", 34, crX, crY, 64 * readyPulse * m, 64 * readyPulse * m, 0.70 * readyPulse * va, 0, 1.0, 0.76, 0.18, "ADD")
+    drawSprite("JuiceEmberBurst", 36, crX, crY, 76 * readyPulse * m, 76 * readyPulse * m, 0.92 * readyPulse * va, state.clock * 1.4, 1.0, 0.80, 0.22, "ADD")
+    drawSprite("JuiceSpellWave", 37, crX, crY, 58 * readyPulse * m, 58 * readyPulse * m, 0.64 * readyPulse * va, -state.clock * 2.2, 1.0, 0.88, 0.34, "ADD")
+    drawSprite("FavorTwinkle", 38, crX, crY + 2, 26 * m, 26 * m, 0.96 * va, state.clock * 3.4, 1.0, 0.98, 0.78, "ADD")
   end
 end
 
@@ -1729,11 +1881,14 @@ local function onRapidRegenStop(wasEarly)
   wakeHud()
 end
 
+local spellCooldownRemaining
+
 local function onCastRelease(spellName, isInstant)
   if not charConfig().enabled then return end
   state.castActive = false
   state.castProgress = 0
   state.auditionCastEnd = 0
+  if not isInstant then state.castSpell = nil end
 
   if spellName == "Arcane Explosion" then
     onArcaneExplosionRelease()
@@ -1808,6 +1963,13 @@ local function onCastRelease(spellName, isInstant)
   local isFireBlast = spellName == "Fire Blast"
   local isFire = isPyro or isFireBlast or spellName == "Scorch" or spellName == "Fireball"
   if isFire then
+    if isFireBlast then
+      local tNow = nowTime()
+      local cdRem = spellCooldownRemaining and spellCooldownRemaining("Fire Blast") or 0
+      state.fireBlastOnCd = true
+      state.fireBlastCdEnd = tNow + (cdRem > 1.5 and cdRem or 6.5)
+      state.fireBlastCdLocal = true
+    end
     state.firePressDur = (isPyro or isFireBlast) and 0.40 or 0.34
     state.firePressT = state.firePressDur
     playCue("fireRelease")
@@ -1957,13 +2119,17 @@ local function scanPlayerAuras()
   if sawSecret then recordProbe("UNIT_AURA", true) end
   local t = nowTime()
 
-  -- 1. Arcane Blast (scan BOTH HARMFUL and HELPFUL)
-  local ab = harmful["Arcane Blast"] or helpful["Arcane Blast"]
+  -- 1. Arcane Blast / Arcane Charge (scan BOTH HARMFUL and HELPFUL; never wipe on secret scan!)
+  local ab = harmful["Arcane Blast"] or helpful["Arcane Blast"] or harmful["Arcane Charge"] or helpful["Arcane Charge"]
   if ab then
     local st = ab.stacks > 0 and ab.stacks or 1
     onArcaneBlastUpdate(st, ab.expirationTime, true, false)
   elseif state.abAuraDriven and state.auditionAbEnd <= t then
-    onArcaneBlastUpdate(0, 0, false, false)
+    if not sawSecret then
+      onArcaneBlastUpdate(0, 0, false, false)
+    else
+      state.abAuraDriven = false
+    end
   end
 
   -- 2. Heating Up / Warming Up (1..3) + Hot Streak / Pyroblast! fallback -> Fast 1.5s Pyroblast (#1 Priority!)
@@ -1974,7 +2140,7 @@ local function scanPlayerAuras()
   elseif hu then
     local st = hu.stacks > 0 and hu.stacks or 1
     onHeatingUpUpdate(st, hu.expirationTime, false)
-  elseif state.heatingUp > 0 and not state.huGlowActive and state.auditionHuEnd <= t then
+  elseif not sawSecret and state.heatingUp > 0 and not state.huGlowActive and state.auditionHuEnd <= t then
     onHeatingUpUpdate(0, 0, false)
   end
 
@@ -1982,21 +2148,21 @@ local function scanPlayerAuras()
   local mb = helpful["Missile Barrage"]
   if mb then
     onMissileBarrageGain(mb.expirationTime, false)
-  elseif state.missileBarrage and not state.mbGlowActive and state.auditionMbEnd <= t then
+  elseif not sawSecret and state.missileBarrage and not state.mbGlowActive and state.auditionMbEnd <= t then
     onMissileBarrageEnd()
   end
 
   -- 4. Clearcasting
   if helpful["Clearcasting"] then
     onClearcastGain(false)
-  elseif state.clearcasting and state.auditionClearcastEnd <= t then
+  elseif not sawSecret and state.clearcasting and state.auditionClearcastEnd <= t then
     onClearcastSpend()
   end
 
   -- 5. Presence of Mind
   if helpful["Presence of Mind"] then
     onPomGain(false)
-  elseif state.pom and state.auditionPomEnd <= t then
+  elseif not sawSecret and state.pom and state.auditionPomEnd <= t then
     onPomSpend()
   end
 
@@ -2004,21 +2170,21 @@ local function scanPlayerAuras()
   local ap = helpful["Arcane Power"]
   if ap then
     onArcanePowerGain(ap.duration, ap.expirationTime, false)
-  elseif state.arcanePower and state.auditionApEnd <= t then
+  elseif not sawSecret and state.arcanePower and state.auditionApEnd <= t then
     onArcanePowerEnd()
   end
 
   local bk = helpful["Berserking"]
   if bk then
     onBerserkingGain(bk.duration, bk.expirationTime, false)
-  elseif state.berserking and state.auditionBerserkEnd <= t then
+  elseif not sawSecret and state.berserking and state.auditionBerserkEnd <= t then
     onBerserkingEnd()
   end
 
   return sawSecret
 end
 
-local function spellCooldownRemaining(spellName)
+spellCooldownRemaining = function(spellName)
   local startT, dur = 0, 0
   if C_Spell and type(C_Spell.GetSpellCooldown) == "function" then
     local info = try(C_Spell.GetSpellCooldown, spellName)
@@ -2099,16 +2265,24 @@ end
 
 local function checkCooldowns()
   local fighting = inCombat()
+  local tNow = nowTime()
   local fbRem = spellCooldownRemaining("Fire Blast")
   if fbRem > 0.2 then
     state.fireBlastOnCd = true
+    state.fireBlastCdEnd = tNow + fbRem
   elseif state.fireBlastOnCd then
-    state.fireBlastOnCd = false
-    if fighting then
-      if state.heatingUp == 1 or state.heatingUp == 2 then
-        onReadyGlint("fireBlastSynergy")
-      else
-        onReadyGlint("fireBlast")
+    if state.fireBlastCdLocal and state.fireBlastCdEnd > 0 and tNow < state.fireBlastCdEnd - 0.05 then
+      -- Secret/0 cooldown API while local fallback CD is still ticking
+    else
+      state.fireBlastOnCd = false
+      state.fireBlastCdEnd = 0
+      state.fireBlastCdLocal = false
+      if fighting then
+        if state.heatingUp == 1 or state.heatingUp == 2 then
+          onReadyGlint("fireBlastSynergy")
+        else
+          onReadyGlint("fireBlast")
+        end
       end
     end
   end
@@ -2150,6 +2324,9 @@ local function hasActiveWork()
   if #state.bursts > 0 then return true end
   if abs(state.recoilX) > 0.04 or abs(state.recoilY) > 0.04 or abs(state.recoilVelX) > 0.4 or abs(state.recoilVelY) > 0.4 then return true end
   if abs(state.recoilScale) > 0.004 or abs(state.recoilScaleVel) > 0.04 then return true end
+  if state.perim and (state.perim.alpha > 0.004 or state.perim.salpha > 0.004) then return true end
+  if state.abVis > 0.005 or state.huVis > 0.005 then return true end
+  if inCombat() and state.fireBlastOnCd and state.fireBlastCdLocal and state.fireBlastCdEnd > 0 then return true end
   return false
 end
 
@@ -2319,8 +2496,45 @@ local function stepAndDraw(dt)
     end
   end
 
+  -- Fire Blast local 6.5s CD fallback (WoW 12.0 secret cooldown API protection)
+  if state.fireBlastOnCd and state.fireBlastCdLocal and state.fireBlastCdEnd > 0 and t >= state.fireBlastCdEnd then
+    local fbRem = spellCooldownRemaining("Fire Blast")
+    if fbRem <= 0.2 then
+      state.fireBlastOnCd = false
+      state.fireBlastCdEnd = 0
+      state.fireBlastCdLocal = false
+      if inCombat() then
+        if state.heatingUp == 1 or state.heatingUp == 2 then
+          onReadyGlint("fireBlastSynergy")
+        else
+          onReadyGlint("fireBlast")
+        end
+      end
+    else
+      state.fireBlastCdEnd = t + fbRem
+    end
+  end
+
+  local castingAb = state.castActive and state.castSpell == "Arcane Blast"
+  local castingFire = state.castActive and (state.castKind == "fire" or state.castKind == "pyro" or state.castKind == "scorch" or state.castKind == "flamestrike")
+  local wantAbVis = (state.abStacks > 0 or castingAb or state.abPressT > 0 or state.mbSparkT > 0) and 1 or 0
+  local wantHuVis = (state.heatingUp > 0 or castingFire or state.firePressT > 0) and 1 or 0
+  if dt > 0 then
+    local abTau = wantAbVis > state.abVis and 0.038 or 0.08
+    state.abVis = lerp(state.abVis, wantAbVis, 1 - exp(-dt / abTau))
+    if wantAbVis == 0 and state.abVis <= 0.005 then state.abVis = 0 end
+    local huTau = wantHuVis > state.huVis and 0.038 or 0.08
+    state.huVis = lerp(state.huVis, wantHuVis, 1 - exp(-dt / huTau))
+    if wantHuVis == 0 and state.huVis <= 0.005 then state.huVis = 0 end
+  else
+    if wantAbVis > 0 and state.abVis <= 0.005 then state.abVis = 1 end
+    if wantHuVis > 0 and state.huVis <= 0.005 then state.huVis = 1 end
+  end
+
   if not hasActiveWork() then
     hidePerimeter()
+    state.abVis = 0
+    state.huVis = 0
     beginDraw()
     endDraw()
     if hud then hud:Hide() end
@@ -2336,46 +2550,46 @@ local function stepAndDraw(dt)
   if cfg.vignettes then
     if state.channelActive and state.channelKind == "rapidRegen" then
       local pulse = 0.5 + 0.5 * sin(state.clock * 2.4)
-      drawPerimeter("rapidRegen", "arcane", 0.14, 1.0, 0.46, (0.66 + 0.18 * pulse) * m)
+      updatePerimeter(dt, "rapidRegen", "arcane", 0.14, 1.0, 0.46, (0.66 + 0.18 * pulse) * m)
     elseif state.lowHealth then
       local pulse = 0.5 + 0.5 * sin(state.clock * 5.0)
-      drawPerimeter("lowHealth", "fire", 1.0, 0.16, 0.14, (0.64 + 0.22 * pulse) * m)
+      updatePerimeter(dt, "lowHealth", "fire", 1.0, 0.16, 0.14, (0.64 + 0.22 * pulse) * m)
     elseif state.fastPyroReady then
       local pulse = 0.5 + 0.5 * sin(state.clock * 5.2)
       local pa = (0.72 + 0.18 * pulse) * m
       if state.overdrive then
         local ovP = 0.5 + 0.5 * sin(state.clock * 4.4)
-        drawPerimeter("heatingUp", "fire", 1.0, 0.82, 0.42, pa, "arcane", 0.96, 0.36, 1.0, (0.70 + 0.18 * ovP) * m)
+        updatePerimeter(dt, "heatingUp", "fire", 1.0, 0.82, 0.42, pa, "arcane", 0.96, 0.36, 1.0, (0.70 + 0.18 * ovP) * m)
       elseif state.arcanePower then
-        drawPerimeter("heatingUp", "fire", 1.0, 0.82, 0.42, pa, "arcane", 0.82, 0.42, 1.0, (0.66 + 0.16 * pulse) * m)
+        updatePerimeter(dt, "heatingUp", "fire", 1.0, 0.82, 0.42, pa, "arcane", 0.82, 0.42, 1.0, (0.66 + 0.16 * pulse) * m)
       else
-        drawPerimeter("heatingUp", "fire", 1.0, 0.84, 0.46, pa)
+        updatePerimeter(dt, "heatingUp", "fire", 1.0, 0.84, 0.46, pa)
       end
     elseif state.missileBarrage then
       local pulse = 0.5 + 0.5 * sin(state.clock * 4.8)
-      drawPerimeter("missileBarrage", "arcane", 0.24, 0.92, 1.0, (0.68 + 0.18 * pulse) * m)
+      updatePerimeter(dt, "missileBarrage", "arcane", 0.24, 0.92, 1.0, (0.68 + 0.18 * pulse) * m)
     elseif state.overdrive then
       local hz = state.apIntensify and 6.8 or 3.8
       local pulse = 0.5 + 0.5 * sin(state.clock * hz)
-      drawPerimeter("overdrive", "arcane", 0.96, 0.36, 1.0, (0.70 + 0.20 * pulse) * m, "fire", 1.0, 0.52, 0.22, (0.66 + 0.18 * pulse) * m)
+      updatePerimeter(dt, "overdrive", "arcane", 0.96, 0.36, 1.0, (0.70 + 0.20 * pulse) * m, "fire", 1.0, 0.52, 0.22, (0.66 + 0.18 * pulse) * m)
     elseif state.arcanePower then
       local hz = state.apIntensify and 6.0 or 2.8
       local pulse = 0.5 + 0.5 * sin(state.clock * hz)
-      drawPerimeter("arcanePower", "arcane", 0.84, 0.42, 1.0, (state.apIntensify and (0.76 + 0.18 * pulse) or (0.62 + 0.16 * pulse)) * m)
+      updatePerimeter(dt, "arcanePower", "arcane", 0.84, 0.42, 1.0, (state.apIntensify and (0.76 + 0.18 * pulse) or (0.62 + 0.16 * pulse)) * m)
     elseif state.berserking then
       local pulse = 0.5 + 0.5 * sin(state.clock * 4.2)
-      drawPerimeter("berserking", "fire", 1.0, 0.46, 0.20, (0.64 + 0.18 * pulse) * m)
+      updatePerimeter(dt, "berserking", "fire", 1.0, 0.46, 0.20, (0.64 + 0.18 * pulse) * m)
     elseif state.edgeFlashT > 0 then
       local u = clamp01(state.edgeFlashT / max(0.05, state.edgeFlashDur))
-      drawPerimeter("flash", state.edgeFlashKind or "fire", state.edgeFlashR, state.edgeFlashG, state.edgeFlashB, state.edgeFlashA * u * m)
+      updatePerimeter(dt, "flash", state.edgeFlashKind or "fire", state.edgeFlashR, state.edgeFlashG, state.edgeFlashB, state.edgeFlashA * u * m)
     elseif state.lowMana then
       local pulse = 0.5 + 0.5 * sin(state.clock * 3.2)
-      drawPerimeter("lowMana", "arcane", 0.18, 0.56, 1.0, (0.60 + 0.16 * pulse) * m)
+      updatePerimeter(dt, "lowMana", "arcane", 0.18, 0.56, 1.0, (0.60 + 0.16 * pulse) * m)
     elseif state.clearcasting then
       local pulse = 0.5 + 0.5 * sin(state.clock * 3.0)
-      drawPerimeter("clearcasting", "arcane", 0.84, 0.56, 1.0, (0.48 + 0.14 * pulse) * m)
+      updatePerimeter(dt, "clearcasting", "arcane", 0.84, 0.56, 1.0, (0.48 + 0.14 * pulse) * m)
     else
-      hidePerimeter()
+      updatePerimeter(dt, nil)
     end
   else
     hidePerimeter()
@@ -2405,18 +2619,16 @@ local function stepAndDraw(dt)
     ccR, ccG, ccB, ccSpeed = activeCastColors()
   end
 
-  local castingAb = state.castActive and state.castSpell == "Arcane Blast"
-  local castingFire = state.castActive and (state.castKind == "fire" or state.castKind == "pyro" or state.castKind == "scorch" or state.castKind == "flamestrike")
   local urgentPulse = state.abUrgent and (0.78 + 0.22 * sin(state.clock * 9.0)) or 1.0
   local heatPulse = state.abManaHeat and (0.5 + 0.5 * sin(state.clock * 7.8)) or 0
 
   -- -------------------------------------------------------- DESIGN A: ORGANIC ARTS (default) --
   if style == "organic" then
     -- Left (-165 px): Organic curving Arcane spellcraft crescent + 4 crystalline rune sockets + cast filament + press surge!
-    if state.abStacks > 0 or castingAb or state.abPressT > 0 or state.mbSparkT > 0 then
+    if wantAbVis > 0 or state.abVis > 0.005 then
       local cx, cy = rx - 165, ry + 4
       drawOrganicArcaneCrescent(cx, cy, state.abStacks, castingAb, state.castProgress, urgentPulse,
-        state.abManaHeat, heatPulse, state.abPressT, state.abPressDur, m)
+        state.abManaHeat, heatPulse, state.abPressT, state.abPressDur, m, state.abVis)
       -- Kinetic cyan-violet sparks firing rapidly along the left arc during Missile Barrage / Arcane Missiles!
       if state.mbSparkT > 0 or (state.channelActive and state.channelKind == "missiles") then
         for s = 1, 3 do
@@ -2437,9 +2649,9 @@ local function stepAndDraw(dt)
     end
 
     -- Right (+165 px): Organic curving Fire spellcraft crescent + 3 rising ember sockets + molten whip + 3/3 solar crown!
-    if state.heatingUp > 0 or castingFire or state.firePressT > 0 then
+    if wantHuVis > 0 or state.huVis > 0.005 then
       local cx, cy = rx + 165, ry + 4
-      drawOrganicFireCrescent(cx, cy, state.heatingUp, state.fastPyroReady, state.firePressT, state.firePressDur, m)
+      drawOrganicFireCrescent(cx, cy, state.heatingUp, state.fastPyroReady, state.firePressT, state.firePressDur, m, state.huVis)
       -- Bare shadowed 0.0 countdown ONLY when <= 3.5s remaining!
       if state.fastPyroReady and state.huRemaining > 0 and state.huRemaining <= 3.5 then
         drawCountdown(state.huRemaining, cx + 10, ry - 106, 14, 1.0, 0.92, 0.64, 0.94)
@@ -2857,6 +3069,7 @@ local function handleEvent(_, event, arg1, arg2, arg3, arg4)
     state.lowHealth = false
     state.rapidRegenNudge = false
     state.rapidRegenNudgeArmed = true
+    state.fireBlastCdLocal = false
     if probe.active then printProbeReport("combat ended") end
     return
   end
@@ -2934,9 +3147,9 @@ local function handleEvent(_, event, arg1, arg2, arg3, arg4)
     local cname, _, _, startMS, endMS = try(UnitCastingInfo, "player")
     if isSecret(cname) or isSecret(startMS) or isSecret(endMS) then
       recordProbe("UNIT_SPELLCAST_START", true)
-      return
     end
     local sname = resolveSpellName(arg3, cname)
+    recordProbeCast("START", arg3, sname)
     local info = sname and CAST_SPELLS[sname]
     if info or sname then
       local t = nowTime()
@@ -2968,6 +3181,7 @@ local function handleEvent(_, event, arg1, arg2, arg3, arg4)
     if isSecret(arg1) or safeStr(arg1) ~= "player" then return end
     consumePendingPivot()
     local sname = resolveSpellName(arg3, state.castSpell)
+    recordProbeCast("OK", arg3, sname)
     local wasCast = state.castActive
     if sname then
       onCastRelease(sname, not wasCast)
@@ -2988,6 +3202,7 @@ local function handleEvent(_, event, arg1, arg2, arg3, arg4)
     end
     local cancelledSpell = state.castSpell
     state.castActive = false
+    state.castSpell = nil
     state.castProgress = 0
     if cancelledSpell == "Arcane Blast" and (state.missileBarrage or state.fastPyroReady or state.pom) then
       onPivotShimmer()
@@ -3002,6 +3217,7 @@ local function handleEvent(_, event, arg1, arg2, arg3, arg4)
   if event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_FAILED" then
     if isSecret(arg1) or safeStr(arg1) ~= "player" then return end
     state.castActive = false
+    state.castSpell = nil
     state.castProgress = 0
     return
   end
@@ -3014,7 +3230,6 @@ local function handleEvent(_, event, arg1, arg2, arg3, arg4)
     local cname, _, _, startMS, endMS = try(UnitChannelInfo, "player")
     if isSecret(cname) or isSecret(startMS) or isSecret(endMS) then
       recordProbe("UNIT_SPELLCAST_CHANNEL_START", true)
-      return
     end
     local sname = resolveSpellName(arg3, cname)
     local t = nowTime()
