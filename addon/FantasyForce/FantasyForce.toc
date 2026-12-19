@@ -33,3 +33,4 @@ RpTradeAd.lua
 RpPieSets.lua
 RpPieTalk.lua
 RpWheelSpells.lua
+CombatJuice.lua

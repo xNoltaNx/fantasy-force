@@ -167,3 +167,50 @@ the script's sources list names each:
   - Marble Rims Library: "Cello Ens Pizzicato", "Cello Ens Stacc", "Cello Ens Sus", "Double Bass Pizzicato", "Double
     Bass Sus" and "Double Ens Stacc" (C).
 - **Kenney** (CC0, kenney.nl): "card-place-1" to "card-place-4" (Casino Audio), "bookClose" and "metalLatch" (RPG Audio).
+
+## Combat Juice VFX (`JuiceEmberBurst.tga`, `JuiceArcaneSigil.tga`)
+
+Two 256x256 32-bit uncompressed RGBA additive VFX sprites for the Arcane/Fire Mage Combat Juice overlay (`CombatJuice.lua`), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan; original work, ours to ship) on pure black and processed with a smooth radial edge fade and luminance-derived alpha so `"ADD"` blending has zero border seams:
+
+- **`JuiceEmberBurst.tga`**: hand-painted fiery solar-amber radial flame burst & molten sparks on pure black (Fire Crits, Ignite/Impact, cast release bursts, Killing Blow flares).
+- **`JuiceArcaneSigil.tga`**: hand-painted luminous violet-gold Warcraft arcane rune circle with an open center on pure black (Clearcasting halo, Presence of Mind ready sigil, Arcane Power accent).
+
+(Vignettes, cast arcs, pips, and subtle glints reuse the existing `FavorGlow.tga`, `FavorRing.tga`, `FavorTwinkle.tga`, `FavorDisc.tga`, and `FavorGlint.tga`.)
+
+## Combat Juice Audio (`Juice*.ogg`)
+
+Eleven mono 44.1 kHz OGG Vorbis cues (`-q:a 6`, 98.7 KB total, mastered to -20.5 to -23.5 LUFS 200 ms K-weighted, true peaks <= -3.8 dBTP) built offline by `tools/make-combat-juice-sound.mjs` using `tools/sound-kit.mjs`. Raw source recordings stay out of git (their licences forbid passing the raw files on):
+
+- `JuiceFireRelease1.ogg`, `JuiceFireRelease2.ogg`: snappy flame-whoosh and ember release on Pyroblast / Fireball / Scorch completion.
+- `JuiceCrit1.ogg`, `JuiceCrit2.ogg`: weighted low impact + solar ember crackle on Fire Crits / Ignite / Impact.
+- `JuiceClearcast.ogg`: crystalline rising arcane chime on Clearcasting proc.
+- `JuicePom.ogg`: crisp time-snap transient + golden-violet bell resonance on Presence of Mind.
+- `JuiceArcanePower.ogg`: deep resonant arcane surge + harmonic bloom on Arcane Power activation.
+- `JuiceKill1.ogg`, `JuiceKill2.ogg`: weighted low resonant kill thump + ember-brass ring on Killing Blow.
+- `JuiceInterrupt.ogg`: crisp crystalline spell shatter on interrupt or fizzled cast.
+- `JuiceLowMana.ogg`: soft, non-nagging hollow sapphire chime when crossing below 20% mana in combat.
+
+Source recordings layered inside these designed sounds:
+
+- **Sonniss #GameAudioGDC bundles** (royalty-free, no attribution required; raw files not redistributed):
+  - "torch_whoosh_20" (Soundrangers - Whooshes And Transitions, GDC 2018);
+  - "Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003" (Bluezone, GDC 2020);
+  - "WHOOSH Ball Crackle Small 02" (SmartSoundFX - Medieval, GDC 2020);
+  - "FIREWhsh_Whoosh Fire Deep Growl Monster Saturated Crisp 03_ESM_EMWI" (Epic Stock Media, GDC 2026);
+  - "Magic_Explosion_Short19" and "Magic_Transformation03" (David Dumais Audio - Magic Sound FX Pack 1, GDC 2020);
+  - "Magic_Spells_CastShort_Air_Whistling04" (David Dumais Audio - Air Magic 1, GDC 2020);
+  - "CHEMICAL ACID Sizzle, Burn, Short 02" (Articulated Sounds - Magic Elements vol.2, GDC 2020);
+  - "Distant Blast 17" (Lukas Tvrdon - Distant Blast, GDC 2018);
+  - "Arcane_Spell_Doppler_Shift_03" and "Ice_Spell_Ice_Spell_Buff_Positive_02" (Sound Spark LLC - Magic Spells, Buffs and Attacks, GDC 2019);
+  - "casting_charge_matter_grow_04" (Gamemaster Audio - Magic and Spell Sounds, GDC 2018);
+  - "Bell_10_b" (CB_Sounddesign - ACTIVATION UI & HUD, GDC 2018);
+  - "Accent,Interface,UI,Data,Chatter,Clean,Crystal,Low" (Airborne Sound - Interface Accents, GDC 2018);
+  - "Nocked,archery,firing,loose,crossbow1,carbonbolt,atbow,snap,buzz,airy,bright,alt" (Eiravaein Works - Nocked, GDC 2019);
+  - "shatter_ice_001" (3maze - IMPACTUS, GDC 2019);
+  - "Ice_smash_light_02" (Stuart Duffield - Ice SFX, GDC 2016);
+  - "Window,Small,Crack,Medium Impact,Bright" (Chris Skyes - Shards Broken Glass, GDC 2017);
+  - "drinks_glasses_touching_003" (3maze - Kitchenware, GDC 2019);
+  - "Timpani_Hit_Fienup_001" (Soundopolis - Percussion 01, GDC 2015).
+- **Native Instruments** (Maschine 2 Factory Library, strictly layered inside our designed sounds, never shipped raw):
+  - "Celesta D3", "Celesta F3", "Celesta Ab3", "FingerCym Kingdom", "LowTaiko 1", "LowTaiko 2".
+- **Kenney** (CC0, kenney.nl): "impactBell_heavy_002" (Impact Sounds).

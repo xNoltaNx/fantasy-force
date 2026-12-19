@@ -291,6 +291,18 @@ FantasyForceDB.windows.RpIcon = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x 
 
 Accent settings are in a second, per-character file, `WTF\Account\<ACCOUNT>\<Realm>\<Character>\SavedVariables\FantasyForce.lua` (`FantasyForceCharDB`), with whether the RP lines icon is up (`rpIcon`), the voice kept in the wizard (`rpVoice = { voice = "grim" }`; the race is always the game's), and the action bar macros made for RP lines (`rpMacros = { water = "RP water" }`); the site doesn't need it.
 
+## Combat Juice (Arcane/Fire Mage)
+
+Balanced ARPG visual & custom audio cues (`CombatJuice.lua`) for Arcane/Fire (32/16/3) mages, anchored to a click-through HUD overlay (`EnableMouse(false)`, 0 idle CPU cost when nothing is active, 100% `issecretvalue`-safe, 0 Blizzard frame taint):
+
+- **Clearcasting (Arcane Concentration):** swirling violet-gold rune halo (`JuiceArcaneSigil.tga`), soft edge bloom, brief label and crystalline chime (`JuiceClearcast.ogg`), discharging on spend.
+- **Scorch / Fire Vulnerability (`1..5` pips):** compact curved 5-pip ember gauge below the reticle; `5/5` glows molten-gold and pulses a gentle amber refresh warning under `6s`.
+- **Fire Crits, Ignite & Impact:** solar-amber radial ember burst (`JuiceEmberBurst.tga`), damped 3–4 px micro-spring recoil jolt on the reticle ring, and alternating crit audio (`JuiceCrit1/2.ogg`).
+- **Burst Window (Presence of Mind + Arcane Power + Fire Blast):** PoM ready sigil + time-snap chime (`JuicePom.ogg`) -> discharge flare; Arcane Power 15s violet edge vignette + countdown bar (intensifies in the final 3s) + cast accent sparks (`JuiceArcanePower.ogg`); restrained Fire Blast & Burst Ready glints once per cooldown cycle.
+- **Cast Anticipation -> Release:** Pyroblast / Fireball / Scorch curved charge arc -> flame-snap burst (`JuiceFireRelease1/2.ogg`), Fire Blast pop, Arcane Missiles channel spark ticks, Evocation inward mana shimmer, and Interrupt shatter + 4 px red horizontal recoil (`JuiceInterrupt.ogg`).
+- **Mana, Survival & Killing Blows:** `< 20%` combat mana sapphire shimmer + single chime (`JuiceLowMana.ogg`, re-arms above `35%`); `< 30%` combat HP crimson edge pulse; Killing Blow burst (`JuiceKill1/2.ogg`) + momentum streak (`2x`, `3x`, `5x+`, resets out of combat).
+- **Live Controls & Probe:** `/ff juice` opens the live control & town audition panel (persisted in `FantasyForceCharDB.combatJuice`: Enabled, Custom Audio, Edge Vignettes, Subtle/Balanced/Bold intensity, 9 labelled audition buttons, Forever Probe, Reset Defaults — all live with zero reload). `/ff juiceprobe` records clean vs `issecretvalue` combat event payloads and prints a summary when leaving combat.
+
 ## Install
 
 Put the `FantasyForce` folder in `World of Warcraft\_forever_\Interface\AddOns\`, or install from CurseForge.
@@ -312,6 +324,7 @@ To try the window without the game, `npm run addon-preview` (in the repo) builds
 - `/ff loot rare` records rare (blue) raid loot too; `/ff loot epic` returns to epic only.
 - `/ff minimap off|on` hides or shows the minimap button.
 - `/ff scale` puts the window back to its usual size (the grip in its bottom right corner scales it).
+- `/ff juice` opens the Arcane/Fire Combat Juice control & live audition panel (`/ff juice on|off|subtle|balanced|bold|reset`); `/ff juiceprobe` toggles the WoW Forever 12.0 event & secret-value probe.
 - `/ff reset` clears everything recorded, and what guildmates shared. It asks first: press Confirm, or type `/ff reset` again within a minute.
 - `/accent` turns your accent on or off; `/accent status`, `/accent help`, `/accent <name>`, `/accent light|thick`, `/accent chat <type> on|off`, and `/troll ...`: see Accents above.
 - `/rp` shows or hides the RP lines icon (`/rp show`, `/rp hide`); `/rp <situation>` says a random line (`/rp mage`, `/rp water`; with Shift held, the other way; with Alt held, the emote only); `/rp <situation> <n>` its nth line; a fly-out spell by name too (`/rp thunderbluff`); `/rp list` names your situations; `/rp edit` opens the editor; `/rp voice` opens the voice wizard; `/rp ad [prof|mage]` posts an auto-curated Trade or Mage Water & Portals delivery ad (`/rp ad preview [target]` pre-fills chat, `/rp ad link <link>` caches a profession link, `/rp ad edit [target]` opens the customizer); `/rp restore` puts the built-in lines back (it asks first); `/rp help` lists these. `/rplines` is the same. See RP lines above.

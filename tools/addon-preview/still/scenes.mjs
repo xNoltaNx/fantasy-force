@@ -1467,6 +1467,7 @@ export const SCENES = {
   ]) + `
     client.env.UnitFactionGroup = function() return "Horde" end
     if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
     rp.showIcon(false)
     rp.charDB().rpVoice = { voice = "mystic" }
     rp.charDB().accent = "troll"
@@ -1547,11 +1548,60 @@ export const SCENES = {
   `, 'P.rpCrop'],
   // Trade Ad Customizer (Water & Portals): readable 22px spell icons + warm hover highlight + hovered Portals
   // tooltip showing detected Horde cities and live Rune of Portals bag count.
+  // Arcane/Fire Mage Combat Juice HUD mid-action: Clearcasting rune ring, Scorch 5/5 molten pips,
+  // Pyroblast cast build-up arc, Fire Crit ember burst, and soft Arcane Power edge vignette with a clean center view.
+  'combat-juice-hud': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    local UI = client.env.UIParent
+    local t = client.env.GetTime()
+    CJ.resetDefaults()
+    client.unitAuras = {
+      player = {
+        HELPFUL = {
+          { name = "Clearcasting", applications = 1, duration = 15, expirationTime = t + 12 },
+          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = t + 11.4 },
+        },
+      },
+      target = {
+        HARMFUL = {
+          { name = "Fire Vulnerability", applications = 5, duration = 30, expirationTime = t + 18 },
+        },
+      },
+    }
+    client.targetName = "Ragnaros"
+    client.targetHostile = true
+    client.targetNpc = true
+    client.fire("UNIT_AURA", "player")
+    client.fire("UNIT_AURA", "target")
+    client.casting = { name = "Pyroblast", text = "Pyroblast", startTimeMS = (t - 2.15) * 1000, endTimeMS = (t + 0.85) * 1000, spellId = 11366 }
+    client.fire("UNIT_SPELLCAST_START", "player", "cast-pyro", 11366)
+    client.fire("UNIT_COMBAT", "target", "CRITICAL", "", 2480, 4)
+    for _ = 1, 8 do P.update(1 / 60) end
+    P.hudCrop = client.env.CreateFrame("Frame", nil, UI)
+    P.hudCrop:SetPoint("CENTER", UI, "CENTER", 0, 0)
+    P.hudCrop:SetSize(client.screenW - 16, client.screenH - 16)
+  `, 'P.hudCrop'],
+  // /ff juice Combat Juice live control & audition panel: toggles, intensity pills, 9 clearly labelled trigger buttons.
+  'combat-juice-panel': ['/ff bank', CROP + `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    CJ.resetDefaults()
+    CJ.togglePanel()
+    P.crop({ CJ.panel.frame }, 14)
+  `, 'P.rpCrop'],
   'rp-trade-ad-mage-icons': ['/ff bank', RP + profsKnown([
     'Tailoring', 'Enchanting', 'Disenchant', 'Cooking',
   ]) + `
     client.env.UnitFactionGroup = function() return "Horde" end
     if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
     rp.showIcon(false)
     rp.charDB().rpVoice = { voice = "mystic" }
     rp.charDB().accent = "troll"

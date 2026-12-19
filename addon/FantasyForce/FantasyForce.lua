@@ -2984,10 +2984,10 @@ end
 -- spell cancelling after it are forbidden, and a game window closed in the same press leaves the controller tainted.
 -- There Escape is bound to a button of ours while the window is open, out of combat only (bindings can't change in a
 -- fight: at its start Escape goes back to the game, and the window's X still closes it).
-function ui.closeOnEscape(f)
+function ui.closeOnEscape(f, noSpecial)
   local name = f:GetName()
   if not name then return end
-  if not ui.padClient() then
+  if not noSpecial and not ui.padClient() then
     if type(UISpecialFrames) ~= "table" then return end
     for _, n in ipairs(UISpecialFrames) do if n == name then return end end
     pcall(table.insert, UISpecialFrames, name)
@@ -6700,6 +6700,16 @@ function panel.makeOptions(page)
   o.bankAlt = check(s, RIGHT, -62, "Bank alt", function(on) ui.askBankAlt(on) end,
     "Share this character's bags, bank and gold as the guild bank (officers; it asks first).")
   o.moreCharacter = more(s)
+  if ns.combatJuice then
+    o.combatJuice = ui.stockButton(s, 20)
+    if o.combatJuice then
+      o.combatJuice:SetText("Combat Juice")
+      o.combatJuice:SetWidth(num(try(o.combatJuice.text.GetStringWidth, o.combatJuice.text), 70) + 24)
+      o.combatJuice:SetPoint("TOPRIGHT", s, "TOPRIGHT", -62, -2)
+      o.combatJuice:SetScript("OnClick", function() ns.combatJuice.togglePanel() end)
+      ui.tip(o.combatJuice, "Combat Juice (/ff juice)", "Arcane/Fire Mage visual & audio feedback controls and live audition panel.")
+    end
+  end
   o.lootLabel = line(s, LEFT, -94, 70)
   o.lootLabel:SetText("Raid loot")
   o.loot = ui.choiceRow(s, 86, -90, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
@@ -9714,6 +9724,11 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif msg:sub(1, 6) == "tithe " and ns.tithe then
       -- links and names as typed
       local line = ns.tithe.command(typed:sub(7))
+      if line then print_(line) end
+    elseif msg == "juiceprobe" and ns.combatJuice then
+      ns.combatJuice.toggleProbe()
+    elseif (msg == "juice" or msg:sub(1, 6) == "juice ") and ns.combatJuice then
+      local line = ns.combatJuice.command(typed:sub(7))
       if line then print_(line) end
     elseif (msg:match("^favou?rs$") or msg:match("^favou?rs ")) and ns.favors then
       -- names and reasons as typed
