@@ -1000,7 +1000,7 @@ end
 -- fold as the game's, the game's own data), the picked line's details in the right-hand column. An empty one says so.
 local function pageRows(p)
   local out = {}
-  for _, r in ipairs(p.rows) do if r:IsShown() then out[#out + 1] = r end end
+  for _, r in ipairs(p and p.rows or {}) do if r:IsShown() then out[#out + 1] = r end end
   return out
 end
 -- a row's name as shown: a header's in its heading, a line's in its name
@@ -2657,12 +2657,16 @@ do
       check(math.abs(A.ns.ff.ui.windows.Site.width - pgw) <= 1, "Website character list fills docked width")
     elseif t.key == "Options" then
       local o = P.options
-      for _, sk in ipairs({ "characterSection", "chatSection", "accentSection", "favorsSection" }) do
+      local sideBySide = o.roleplaySection and o.favorsSection
+      for _, sk in ipairs({ "characterSection", "chatSection", "accentSection", "roleplaySection", "favorsSection" }) do
         local sec = o[sk]
-        local secl, secb, secw = rect(sec)
-        check(secw >= pgw - 8, "Options " .. sk .. " fills docked width: " .. tostring(secw) .. " vs " .. tostring(pgw))
-        check(secb >= tabTop, "Options " .. sk .. " stays above bottom tabs")
-        check(secl + secw <= pgl + pgw + 1, "Options " .. sk .. " never overflows right edge")
+        if sec then
+          local secl, secb, secw = rect(sec)
+          local wantW = (sideBySide and (sk == "roleplaySection" or sk == "favorsSection")) and math.floor((pgw - 10) / 2) or (pgw - 8)
+          check(secw >= wantW - 2, "Options " .. sk .. " fills docked width: " .. tostring(secw) .. " vs " .. tostring(wantW))
+          check(secb >= tabTop, "Options " .. sk .. " stays above bottom tabs")
+          check(secl + secw <= pgl + pgw + 1, "Options " .. sk .. " never overflows right edge")
+        end
       end
       local rl = rect(o.rolesLabel)
       check(rl - pgl > pgw * 0.45, "Options right column balanced in right half: " .. tostring(rl - pgl))

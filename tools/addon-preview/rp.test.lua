@@ -77,9 +77,9 @@ local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 do
   local set = R.builtin(W)
   -- on the wheel as it comes (the extras, Dampen and Amplify Magic, off till ticked: their lines are checked below too;
-  -- Hearthstone and Professions, every class's, two more)
+  -- You're welcome, Hearthstone and Professions included)
   local onWheel = R.onWheel(set, nil)
-  check(#onWheel >= 12 and #onWheel <= 21, "12 to 21 troll situations, not " .. #onWheel)
+  check(#onWheel >= 12 and #onWheel <= 22, "12 to 22 troll situations, not " .. #onWheel)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)

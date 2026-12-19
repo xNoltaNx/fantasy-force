@@ -4532,8 +4532,11 @@ function bankWindow.make(w, host)
 end
 
 function bankWindow.onLayout(w)
-  local listW = w.width - w.left - w.rightInset
-  w.perLine = math.max(bankWindow.PER_LINE, floor((listW - 4) / (bankWindow.SLOT + 4)))
+  if w.bankView and ns.bankView and ns.bankView.resize then
+    local top = w.filterTop + 2
+    local right = w.width - w.rightInset + 20
+    ns.bankView.resize(w.bankView, right - w.left - 2, w.height + top - 24)
+  end
 end
 
 bankWindow.VIEW_ICONS = { view = "Interface\\Buttons\\Button-Backpack-Up", list = "Interface\\Icons\\INV_Misc_Note_01" }
@@ -7264,8 +7267,18 @@ function panel.layoutOptions(width)
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", s, "TOPLEFT", x, y)
   end
-  for _, k in ipairs({ "characterSection", "chatSection", "accentSection", "favorsSection" }) do
+  for _, k in ipairs({ "characterSection", "chatSection", "accentSection" }) do
     if o[k] then o[k]:SetWidth(sW) end
+  end
+  local half = floor((sW - 6) / 2)
+  local sideBySide = o.roleplaySection and o.favorsSection
+  if o.roleplaySection then
+    local rpW = sideBySide and half or sW
+    o.roleplaySection:SetWidth(rpW)
+    place(o.chatWay, o.roleplaySection, rpW - 124, -1)
+  end
+  if o.favorsSection then
+    o.favorsSection:SetWidth(sideBySide and (sW - 6 - half) or sW)
   end
   local cs = o.characterSection
   if cs then
@@ -7274,6 +7287,8 @@ function panel.layoutOptions(width)
       place(o.roles[role], cs, RIGHT + 44 + (i - 1) * 28, -33)
     end
     place(o.bankAlt, cs, RIGHT - 4, -62)
+    place(o.bankView, cs, RIGHT + 18, -86)
+    place(o.sortOnOpen, cs, RIGHT + 18, o.bankView and -110 or -86)
   end
   local chs = o.chatSection
   if chs then
@@ -7293,7 +7308,7 @@ function panel.layoutOptions(width)
     end
   end
   if o.favorsSection then
-    place(o.herald, o.favorsSection, RIGHT - 4, -31)
+    place(o.herald, o.favorsSection, sideBySide and (LEFT + 250 - 4) or (RIGHT - 4), -31)
   end
 end
 
