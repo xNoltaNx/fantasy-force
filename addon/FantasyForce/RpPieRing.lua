@@ -599,7 +599,7 @@ function G.preRelease()
     G.subRelease = { item = item }
     local b = P.button
     if b and b:GetAttribute("ff-ring") ~= nil then b:SetAttribute("ff-ring", nil) end
-    if item and item.tradeProf then
+    if item and (item.tradeProf or item.isLedger) then
       if b and b.castText ~= nil then P.setCast(nil) end
     else
       P.setCast(item and item.macro or nil)
@@ -628,6 +628,11 @@ function G.released()
   if G.subRelease then
     local item = G.subRelease.item
     G.subRelease = nil
+    if item and item.isLedger and ns.rpTradeAd then
+      wheel.close()
+      pcall(ns.rpTradeAd.openLedger)
+      return
+    end
     if item and item.tradeProf and ns.rpTradeAd then
       sendTradeAd(item.tradeProf)
       return
@@ -1093,9 +1098,9 @@ function G.subItemsFor(opt)
     local kits = A.campfireKits and A.campfireKits() or {}
     return #kits > 0 and kits or nil
   end
-  if opt.isTradeAd and ns.rpTradeAd then
-    local crafts = ns.rpTradeAd.knownCrafts()
-    if #crafts >= 2 then return ns.rpTradeAd.subItems(crafts) end
+  if opt.isTrade and ns.rpTradeAd then
+    local items = ns.rpTradeAd.tradeItems()
+    if #items >= 2 then return items end
   end
   return nil
 end
@@ -1167,6 +1172,11 @@ end
 
 function G.clickSub(sb, mouse)
   if not (sb and sb.item and G.sub and G.sub.mode == "tap") then return end
+  if sb.item.isLedger and ns.rpTradeAd then
+    wheel.close()
+    pcall(ns.rpTradeAd.openLedger)
+    return
+  end
   if sb.item.tradeProf and ns.rpTradeAd then
     if mouse == "RightButton" then
       wheel.close()
@@ -1222,7 +1232,8 @@ function G.openSub(mode, parentBtn, items, force)
     local sb = G.subButton(j)
     if not sb then break end
     sb.item, sb.opt, sb.known, sb.angle = kit, kit, true, angles[j]
-    sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit, tradeProf = kit.tradeProf }
+    sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit,
+      tradeProf = kit.tradeProf, isLedger = kit.isLedger, isMageServices = kit.isMageServices }
     sb.from = { x = sox, y = soy }
     sb.spot = { x = sox + sin(angles[j]) * r, y = soy + cos(angles[j]) * r }
     if sb.icon:SetTexture(kit.icon) == false then sb.icon:SetTexture(R.ICON_DIR .. (kit.fallbackIcon or "Spell_Fire_Fire")) end
@@ -1265,7 +1276,7 @@ end
 function G.refreshSub()
   local sub = G.sub
   if not sub then return end
-  if sub.parentBtn and sub.parentBtn.opt and sub.parentBtn.opt.isTradeAd then return end
+  if sub.parentBtn and sub.parentBtn.opt and sub.parentBtn.opt.isTrade then return end
   if inCombat() then return G.foldSub(true) end
   local kits = A.campfireKits and A.campfireKits() or {}
   if #kits == 0 then return G.foldSub(true) end
@@ -1490,12 +1501,12 @@ G.FLYOUT = G.kind({
         icon = A.spellIcon(opt), macro = known and A.castLine(opt) or nil }
     end
     if sit.key == "professions" and ns.rpTradeAd then
-      local crafts = ns.rpTradeAd.knownCrafts()
-      if #crafts >= 1 then
-        local opt = { key = "tradead", label = "Trade Ad", icon = "INV_Misc_Coin_02", silent = true,
-          isTradeAd = true, crafts = crafts, tip = ns.rpTradeAd.tip }
+      local items = ns.rpTradeAd.tradeItems()
+      if #items >= 1 then
+        local opt = { key = "trade", label = "Trade", icon = "INV_Misc_Coin_02", silent = true,
+          isTrade = true, tradeItems = items, tip = ns.rpTradeAd.tradeTip }
         out[#out + 1] = { label = opt.label, opt = opt, grey = false, icon = ns.rpTradeAd.ICON,
-          macro = nil, isTradeAd = true }
+          macro = nil, isTrade = true }
       end
     end
     return out
@@ -1504,10 +1515,15 @@ G.FLYOUT = G.kind({
   -- keeping its own rest: rp.send), or why not. A long buff nobody needed (G.preRelease): nothing went, one line on
   -- why; else the one it went on counts as tried (RpBuffs.lua).
   released = function(item)
-    if item.isTradeAd and ns.rpTradeAd then
-      local crafts = (item.opt and item.opt.crafts) or ns.rpTradeAd.knownCrafts()
-      if crafts[1] then
-        sendTradeAd(crafts[1])
+    if item.isTrade and ns.rpTradeAd then
+      local items = (item.opt and item.opt.tradeItems) or ns.rpTradeAd.tradeItems()
+      local first = items[1]
+      if first and first.isLedger then
+        wheel.close()
+        pcall(ns.rpTradeAd.openLedger)
+        return true
+      elseif first and first.tradeProf then
+        sendTradeAd(first.tradeProf)
         return true
       end
       return
@@ -1527,19 +1543,31 @@ G.FLYOUT = G.kind({
   end,
   -- clicked: out of combat its secure button over it cast it first (RpActions.lua); its line, or why not
   clicked = function(rb, mouse)
-    if rb.item and rb.item.isTradeAd and ns.rpTradeAd then
-      local crafts = (rb.opt and rb.opt.crafts) or ns.rpTradeAd.knownCrafts()
+    if rb.item and rb.item.isTrade and ns.rpTradeAd then
+      local items = (rb.opt and rb.opt.tradeItems) or ns.rpTradeAd.tradeItems()
       if mouse == "RightButton" then
+        local firstAd
+        for _, it in ipairs(items) do
+          if it.tradeProf then firstAd = it.tradeProf break end
+        end
         wheel.close()
-        ns.rpTradeAd.openPicker(crafts[1])
+        if firstAd then
+          ns.rpTradeAd.openPicker(firstAd)
+        elseif items[1] and items[1].isLedger then
+          pcall(ns.rpTradeAd.openLedger)
+        end
         return
       end
-      if #crafts >= 2 then
+      if #items >= 2 then
         if not G.sub and rb.subItems and not inCombat() then G.openSub("tap", rb, rb.subItems) end
         return
       end
-      if crafts[1] then
-        sendTradeAd(crafts[1])
+      local only = items[1]
+      if only and only.isLedger then
+        wheel.close()
+        pcall(ns.rpTradeAd.openLedger)
+      elseif only and only.tradeProf then
+        sendTradeAd(only.tradeProf)
       end
       return
     end

@@ -1273,7 +1273,7 @@ export const SCENES = {
     P.keyCap:Hide()
     Fake.click(client, P.slice("professions"))
     for _ = 1, 35 do P.step(1 / 60) end
-    local taBtn = ringFor("tradead")
+    local taBtn = ringFor("trade")
     taBtn._scripts.OnEnter(taBtn)
     for _ = 1, 40 do P.step(1 / 60) end
     local enchSub
@@ -1292,6 +1292,123 @@ export const SCENES = {
     for _, sb in ipairs(G.subButtons or {}) do if sb.item and sb:IsShown() then fs[#fs + 1] = sb end end
     if G.subBub and G.subBub:IsShown() then fs[#fs + 1] = G.subBub end
     P.crop(fs, 30, 36, 360)
+  `, 'P.rpCrop'],
+  // Trade Menu Still 1: Professions bubble -> Trade 2nd-level sub-bubble open (Trade Ledger, Water & Portals,
+  // Enchanting Ad, Tailoring Ad), Professions behind dimmed/greyed to ~0.10, Trade Ledger hovered with scannable tooltip.
+  'rp-trade-menu': ['/ff bank', PIE + RP_ALL + RP_RING + profsKnown([
+    'Tailoring', 'Enchanting', 'Disenchant', 'Fishing',
+  ]) + `
+    client.env.UnitFactionGroup = function() return "Horde" end
+    local rp = client.ns.rp
+    local TA = client.ns.rpTradeAd
+    rp.charDB().rpVoice = { voice = "mystic" }
+    rp.charDB().accent = "troll"
+    rp.charDB().strength = "light"
+    local me = client.ns.ffx.readName()
+    local db = client.db()
+    db.characters = db.characters or {}
+    db.characters[me] = db.characters[me] or {}
+    db.characters[me].professions = {
+      { name = "Enchanting", skill = 300, max = 300 },
+      { name = "Tailoring", skill = 300, max = 300 },
+    }
+    db.characters[me].recipes = {
+      Enchanting = {
+        { id = 20034, name = "Enchant Weapon - Crusader" },
+        { id = 99001, name = "Enchant 2H Weapon - Spellblasting" },
+        { id = 23800, name = "Enchant Weapon - Agility" },
+      },
+      Tailoring = {
+        { id = 18445, name = "Bottomless Bag" },
+        { id = 18405, name = "Mooncloth Bag" },
+      },
+    }
+    client.ns.tradeLedger = {
+      toggle = function() end,
+      db = function()
+        return {
+          open = {
+            {
+              id = 1,
+              partner = "Thrallbro",
+              items = {
+                [14344] = { id = 14344, name = "Large Brilliant Shard", received = 4, returned = 0, quality = 3 },
+                [16204] = { id = 16204, name = "Illusion Dust", received = 10, returned = 0, quality = 1 },
+              },
+              moneyIn = 50000,
+              moneyOut = 0,
+              enchants = { { item = "Arcanite Reaper", enchant = "Crusader" } },
+            },
+            {
+              id = 2,
+              partner = "Sylvi",
+              items = {
+                [14342] = { id = 14342, name = "Mooncloth", received = 12, returned = 0, quality = 2 },
+                [14047] = { id = 14047, name = "Runecloth", received = 40, returned = 20, quality = 1 },
+              },
+              moneyIn = 0,
+              moneyOut = 0,
+            },
+          },
+          history = {},
+        }
+      end,
+    }
+    G.setLayout("bubble")
+    local cx, cy = 680, 440
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 30 do P.step(1 / 60) end
+    P.keyCap:Hide()
+    Fake.click(client, P.slice("professions"))
+    for _ = 1, 35 do P.step(1 / 60) end
+    local tBtn = ringFor("trade")
+    tBtn._scripts.OnEnter(tBtn)
+    for _ = 1, 40 do P.step(1 / 60) end
+    local ledgSub
+    for _, sb in ipairs(G.subButtons or {}) do
+      if sb.item and sb.item.key == "trade_ledger" then ledgSub = sb end
+    end
+    tBtn._scripts.OnLeave(tBtn)
+    ledgSub._scripts.OnEnter(ledgSub)
+    for _ = 1, 15 do P.step(1 / 60) end
+    local x, y = ledgSub:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x - 8, y + 8
+    local fs = {}
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
+    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
+    for _, sb in ipairs(G.subButtons or {}) do if sb.item and sb:IsShown() then fs[#fs + 1] = sb end end
+    if G.subBub and G.subBub:IsShown() then fs[#fs + 1] = G.subBub end
+    P.crop(fs, 30, 36, 260)
+  `, 'P.rpCrop'],
+  // Trade Menu Still 2: Trade Ad Customizer open on Water & Portals (Troll Mage live RP-voiced "will travel to
+  // deliver" preview + detected Horde portals & Conjure Water/Food toggles).
+  'rp-trade-mage-picker': ['/ff bank', RP + profsKnown([
+    'Tailoring', 'Enchanting', 'Disenchant',
+  ]) + `
+    client.env.UnitFactionGroup = function() return "Horde" end
+    rp.showIcon(false)
+    rp.charDB().rpVoice = { voice = "mystic" }
+    rp.charDB().accent = "troll"
+    rp.charDB().strength = "light"
+    local TA = client.ns.rpTradeAd
+    local me = client.ns.ffx.readName()
+    local db = client.db()
+    db.characters = db.characters or {}
+    db.characters[me] = db.characters[me] or {}
+    db.characters[me].professions = {
+      { name = "Enchanting", skill = 300, max = 300 },
+      { name = "Tailoring", skill = 300, max = 300 },
+    }
+    db.characters[me].recipes = {
+      Enchanting = { { id = 20034, name = "Enchant Weapon - Crusader" } },
+      Tailoring = { { id = 18445, name = "Bottomless Bag" } },
+    }
+    TA.openPicker("Mage Services")
+    P.crop({ TA.picker.frame }, 12)
   `, 'P.rpCrop'],
   // Auto Trade Ads Still 2: Trade Ad Customizer / Picker window open on Enchanting (RP Voice active, clickable
   // [Enchanting] Link ready, live preview + byte counter, sign-off box, pinned + auto recipe highlights).

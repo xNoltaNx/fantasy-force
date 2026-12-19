@@ -465,10 +465,10 @@ do
   TA.picker.frame:Hide()
 end
 
--- ---------------------- 6. Professions bubble: 0 crafts, 1 craft, 2+ crafts sub-nest --
+-- ---------------------- 6. Professions bubble: Trade (0 items hidden, 1 direct, 2+ sub-nest) --
 do
-  -- 0 crafting professions (only Fishing + Smelting): Trade Ad is HIDDEN
-  local C0 = mk({ known = with(MAGE, { Fishing = true, Smelting = true }) })
+  -- 0 trade items (Warrior with only Fishing + Smelting, no Trade Ledger): Trade is HIDDEN
+  local C0 = mk({ class = "WARRIOR", known = { Fishing = true, Smelting = true } })
   mouse(C0, CX, CY)
   FakeGame.keyDown(C0, "T")
   FakeGame.keyUp(C0, "T")
@@ -476,12 +476,14 @@ do
   FakeGame.click(C0, sliceFor(C0, "professions"), "LeftButton")
   tick(C0, 0.5)
   check(ringButtonFor(C0, "fishing") ~= nil, "Fishing present in Professions bubble")
-  check(ringButtonFor(C0, "tradead") == nil, "Trade Ad hidden with 0 crafting professions")
+  check(ringButtonFor(C0, "trade") == nil, "Trade hidden with 0 trade items")
+  check(ringButtonFor(C0, "tradead") == nil, "Legacy tradead key removed")
   C0.ns.rpWheel.close(true)
 
-  -- 1 crafting profession (Enchanting + Fishing): direct click, held-flick, Shift preview, right-click picker
+  -- 1 trade item (Warrior with Enchanting + Fishing, no Trade Ledger): direct click, held-flick, Shift preview, right-click picker
   local C1 = mk({
-    known = with(MAGE, { Enchanting = true, Disenchant = true, Fishing = true }),
+    class = "WARRIOR",
+    known = { Enchanting = true, Disenchant = true, Fishing = true },
     profs = { { name = "Enchanting", skill = 300, max = 300 } },
     tradeskill = { prof = "Enchanting", skill = 300, link = LONG_ENCHANT_LINK, list = AZUJIN_ENCHANTS },
     tradeChannel = 2,
@@ -489,16 +491,16 @@ do
   C1.fire("TRADE_SKILL_SHOW")
   local W1, G1, TA1 = C1.ns.rpWheel, C1.ns.rpPieRing, C1.ns.rpTradeAd
 
-  -- Tap mode -> click Professions -> Trade Ad has NO sub-nest
+  -- Tap mode -> click Professions -> Trade has NO sub-nest
   mouse(C1, CX, CY)
   FakeGame.keyDown(C1, "T")
   FakeGame.keyUp(C1, "T")
   tick(C1, 0.4)
   FakeGame.click(C1, sliceFor(C1, "professions"), "LeftButton")
   tick(C1, 0.5)
-  local taBtn1 = ringButtonFor(C1, "tradead")
-  check(taBtn1 ~= nil, "1 craft: Trade Ad button shown in Professions bubble")
-  check(not taBtn1.subItems and not (taBtn1.subPip and taBtn1.subPip:IsShown()), "1 craft: no sub-nest or sub-pip")
+  local taBtn1 = ringButtonFor(C1, "trade")
+  check(taBtn1 ~= nil and taBtn1.item.label == "Trade", "1 trade item: Trade button shown in Professions bubble")
+  check(not taBtn1.subItems and not (taBtn1.subPip and taBtn1.subPip:IsShown()), "1 trade item: no sub-nest or sub-pip")
 
   -- Tooltip shows live preview + byte count + click/shift/right-click hint
   taBtn1._scripts.OnEnter(taBtn1)
@@ -524,15 +526,15 @@ do
   C1.shift = true
   C1.openedChat = nil
   local n1b = #(C1.said or {})
-  FakeGame.click(C1, ringButtonFor(C1, "tradead"), "LeftButton")
+  FakeGame.click(C1, ringButtonFor(C1, "trade"), "LeftButton")
   C1.shift = false
   tick(C1, 0.2)
   check(type(C1.openedChat) == "string" and C1.openedChat:find("Crusader", 1, true) and #(C1.said or {}) == n1b,
     "1 craft Shift-click previews in chat")
 
-  -- Held-flick release on Trade Ad posts directly to Trade (/2)
+  -- Held-flick release on Trade posts directly to Trade (/2)
   flickTo(C1, "professions")
-  local taHeld = ringButtonFor(C1, "tradead")
+  local taHeld = ringButtonFor(C1, "trade")
   local rx1, ry1 = G1.ringCentre()
   mouse(C1, rx1 + math.sin(taHeld.angle) * 70, ry1 + math.cos(taHeld.angle) * 70)
   tick(C1, 0.1)
@@ -549,13 +551,13 @@ do
   tick(C1, 0.4)
   FakeGame.click(C1, sliceFor(C1, "professions"), "LeftButton")
   tick(C1, 0.5)
-  FakeGame.click(C1, ringButtonFor(C1, "tradead"), "RightButton")
+  FakeGame.click(C1, ringButtonFor(C1, "trade"), "RightButton")
   tick(C1, 0.2)
   check(not W1.shown() and TA1.picker and TA1.picker.frame:IsShown(), "1 craft right-click closes pie and opens picker")
   check(FakeGame.pressEscape(C1) and not TA1.picker.frame:IsShown(), "picker closes on Escape without UISpecialFrames")
   check(#C1.env.UISpecialFrames == 0, "never touches UISpecialFrames")
 
-  -- 2+ crafting professions (Enchanting + Tailoring + Cooking): 2nd-level sub-nest!
+  -- 2+ trade items (Mage with Enchanting + Tailoring + Cooking): 2nd-level sub-nest with Water & Portals + craft Ads!
   local C2 = mk({
     known = with(MAGE, { Enchanting = true, Disenchant = true, Tailoring = true, Cooking = true, Fishing = true }),
     profs = {
@@ -577,32 +579,33 @@ do
   C2.opts.tradeskill = nil
   local W2, G2, TA2 = C2.ns.rpWheel, C2.ns.rpPieRing, C2.ns.rpTradeAd
 
-  -- Tap mode -> hover Trade Ad -> 2nd-level sub-nest opens, Professions behind dimmed to ~0.10 & greyed
+  -- Tap mode -> hover Trade -> 2nd-level sub-nest opens, Professions behind dimmed to ~0.10 & greyed
   mouse(C2, CX, CY)
   FakeGame.keyDown(C2, "T")
   FakeGame.keyUp(C2, "T")
   tick(C2, 0.4)
   FakeGame.click(C2, sliceFor(C2, "professions"), "LeftButton")
   tick(C2, 0.5)
-  local taBtn2 = ringButtonFor(C2, "tradead")
-  check(taBtn2 and taBtn2.subPip and taBtn2.subPip:IsShown(), "2+ crafts: Trade Ad wears sub-nest gold pip")
+  local taBtn2 = ringButtonFor(C2, "trade")
+  check(taBtn2 and taBtn2.item.label == "Trade" and taBtn2.subPip and taBtn2.subPip:IsShown(), "2+ items: Trade wears sub-nest gold pip")
   taBtn2._scripts.OnEnter(taBtn2)
   tick(C2, 0.4)
-  check(G2.sub ~= nil and G2.sub.mode == "tap", "2+ crafts: hovering Trade Ad opens 2nd-level sub-nest")
+  check(G2.sub ~= nil and G2.sub.mode == "tap", "2+ items: hovering Trade opens 2nd-level sub-nest")
+  local mageSub = subButtonFor(C2, "tradead_mage")
   local enchSub = subButtonFor(C2, "tradead_enchanting")
   local tailSub = subButtonFor(C2, "tradead_tailoring")
   local cookSub = subButtonFor(C2, "tradead_cooking")
-  check(enchSub and tailSub and cookSub, "2nd-level sub-nest shows Enchanting Ad, Tailoring Ad, Cooking Ad")
+  check(mageSub and enchSub and tailSub and cookSub, "2nd-level sub-nest shows Water & Portals, Enchanting Ad, Tailoring Ad, Cooking Ad")
   -- Professions behind dimmed to ~0.10 and greyed!
   local tailRingBtn = ringButtonFor(C2, "tailoring")
-  check(math.abs(tailRingBtn:GetAlpha() - W2.BACK_ALPHA) < 0.02, "Professions dimmed behind Trade Ad sub-nest: " .. tostring(tailRingBtn:GetAlpha()))
-  check(tailRingBtn.icon._desaturated == true or (tailRingBtn.icon._desaturation or 0) > 0.9, "Professions greyed behind Trade Ad sub-nest")
+  check(math.abs(tailRingBtn:GetAlpha() - W2.BACK_ALPHA) < 0.02, "Professions dimmed behind Trade sub-nest: " .. tostring(tailRingBtn:GetAlpha()))
+  check(tailRingBtn.icon._desaturated == true or (tailRingBtn.icon._desaturation or 0) > 0.9, "Professions greyed behind Trade sub-nest")
   check(G2.bub and math.abs(G2.bub:GetAlpha() - W2.BACK_ALPHA) < 0.02, "Professions bubble disc dimmed to ~0.10")
 
-  -- Bag update while Trade Ad sub-nest is open must NOT wipe it out!
+  -- Bag update while Trade sub-nest is open must NOT wipe it out!
   C2.fire("BAG_UPDATE_DELAYED")
   tick(C2, 0.05)
-  check(G2.sub ~= nil and subButtonFor(C2, "tradead_enchanting") ~= nil, "BAG_UPDATE_DELAYED keeps Trade Ad sub-nest intact")
+  check(G2.sub ~= nil and subButtonFor(C2, "tradead_enchanting") ~= nil, "BAG_UPDATE_DELAYED keeps Trade sub-nest intact")
 
   -- Click Enchanting Ad -> posts Enchanting ad to Trade (/2)
   local n2 = #(C2.said or {})
@@ -611,16 +614,16 @@ do
   check(#(C2.said or {}) == n2 + 1 and C2.said[#C2.said].chatType == "CHANNEL" and C2.said[#C2.said].msg:find("Crusader", 1, true),
     "clicking Enchanting Ad posts Enchanting Trade ad")
 
-  -- Held-flick past Trade Ad -> aim at Tailoring Ad -> release posts Tailoring ad!
+  -- Held-flick past Trade -> aim at Tailoring Ad -> release posts Tailoring ad!
   flickTo(C2, "professions")
-  local taHeld2 = ringButtonFor(C2, "tradead")
+  local taHeld2 = ringButtonFor(C2, "trade")
   local rx2, ry2 = G2.ringCentre()
   local tx2, ty2 = centre(C2, taHeld2)
   local dx2, dy2 = tx2 - rx2, ty2 - ry2
   local d2 = sqrt(dx2 * dx2 + dy2 * dy2)
   mouse(C2, tx2 + dx2 / d2 * 38, ty2 + dy2 / d2 * 38)
   tick(C2, 0.35)
-  check(G2.sub ~= nil and G2.sub.mode == "held", "held-flick past Trade Ad opens 2nd-level sub-nest")
+  check(G2.sub ~= nil and G2.sub.mode == "held", "held-flick past Trade opens 2nd-level sub-nest")
   local tailHeldSub = subButtonFor(C2, "tradead_tailoring")
   local sx2, sy2 = centre(C2, tailHeldSub)
   mouse(C2, sx2, sy2)
@@ -638,7 +641,7 @@ do
   tick(C2, 0.4)
   FakeGame.click(C2, sliceFor(C2, "professions"), "LeftButton")
   tick(C2, 0.5)
-  ringButtonFor(C2, "tradead")._scripts.OnEnter(ringButtonFor(C2, "tradead"))
+  ringButtonFor(C2, "trade")._scripts.OnEnter(ringButtonFor(C2, "trade"))
   tick(C2, 0.4)
   FakeGame.click(C2, subButtonFor(C2, "tradead_tailoring"), "RightButton")
   tick(C2, 0.2)
@@ -784,7 +787,8 @@ do
   -- 7b. 1-craft pie flick (FLYOUT.released) & tap click (FLYOUT.click) under ADDON_ACTION_BLOCKED: UNKNOWN()
   do
     local C1 = mk({
-      known = with(MAGE, { Enchanting = true, Disenchant = true, Fishing = true }),
+      class = "WARRIOR",
+      known = { Enchanting = true, Disenchant = true, Fishing = true },
       profs = { { name = "Enchanting", skill = 300, max = 300 } },
       tradeskill = { prof = "Enchanting", skill = 300, link = LONG_ENCHANT_LINK, list = AZUJIN_ENCHANTS },
       tradeChannel = 2,
@@ -793,10 +797,10 @@ do
     local W1, G1, TA1 = C1.ns.rpWheel, C1.ns.rpPieRing, C1.ns.rpTradeAd
     local trace, stats, clearTrace = hookTrace(C1, true)
 
-    -- 1st try: held-flick release on Trade Ad -> tries SendChatMessage FIRST (unspent hardware), gets UNKNOWN(),
+    -- 1st try: held-flick release on Trade -> tries SendChatMessage FIRST (unspent hardware), gets UNKNOWN(),
     -- latches TA.channelBlocked, closes pie BEFORE ChatFrame_OpenChat("/2 " .. ad.text), prints friendly line
     flickTo(C1, "professions")
-    local taHeld = ringButtonFor(C1, "tradead")
+    local taHeld = ringButtonFor(C1, "trade")
     local rx1, ry1 = G1.ringCentre()
     mouse(C1, rx1 + math.sin(taHeld.angle) * 70, ry1 + math.cos(taHeld.angle) * 70)
     tick(C1, 0.1)
@@ -816,7 +820,7 @@ do
       "1-craft flick opened /2 chat with clickable [Enchanting] hyperlink: " .. tostring(C1.openedChat))
     assertNoBlockedChat(C1, chatBefore, "1-craft flick")
 
-    -- 2nd try (latched!): tap click on Trade Ad -> skips SendChatMessage cleanly (0 new blocked events!),
+    -- 2nd try (latched!): tap click on Trade -> skips SendChatMessage cleanly (0 new blocked events!),
     -- closes pie BEFORE ChatFrame_OpenChat("/2 " .. ad.text)
     clearTrace()
     mouse(C1, CX, CY)
@@ -827,7 +831,7 @@ do
     tick(C1, 0.5)
     chatBefore = #C1.chat
     C1.openedChat = nil
-    FakeGame.click(C1, ringButtonFor(C1, "tradead"), "LeftButton")
+    FakeGame.click(C1, ringButtonFor(C1, "trade"), "LeftButton")
     tick(C1, 0.2)
     att, blk = stats()
     check(att == 1 and blk == 1, "1-craft 2nd click skipped SendChatMessage (0 new blocks): " .. att .. "/" .. blk)
@@ -850,7 +854,7 @@ do
     tick(C1, 0.5)
     chatBefore = #C1.chat
     C1.openedChat = nil
-    FakeGame.click(C1, ringButtonFor(C1, "tradead"), "LeftButton")
+    FakeGame.click(C1, ringButtonFor(C1, "trade"), "LeftButton")
     tick(C1, 0.2)
     att, blk = stats()
     check(att == 2 and blk == 2 and TA1.channelBlocked == true, "1-craft fresh tap click attempted once and re-latched")
@@ -870,7 +874,7 @@ do
     tick(C1, 0.5)
     C1.shift = true
     C1.openedChat = nil
-    FakeGame.click(C1, ringButtonFor(C1, "tradead"), "LeftButton")
+    FakeGame.click(C1, ringButtonFor(C1, "trade"), "LeftButton")
     C1.shift = false
     tick(C1, 0.2)
     check(traceSteps(trace) == "close -> openChat",
@@ -905,7 +909,7 @@ do
 
     -- 2-craft sub-nest flick (G.released) on Enchanting Ad
     flickTo(C2, "professions")
-    local taHeld2 = ringButtonFor(C2, "tradead")
+    local taHeld2 = ringButtonFor(C2, "trade")
     local rx2, ry2 = G2.ringCentre()
     local tx2, ty2 = centre(C2, taHeld2)
     local dx2, dy2 = tx2 - rx2, ty2 - ry2
@@ -938,7 +942,7 @@ do
     tick(C2, 0.4)
     FakeGame.click(C2, sliceFor(C2, "professions"), "LeftButton")
     tick(C2, 0.5)
-    ringButtonFor(C2, "tradead")._scripts.OnEnter(ringButtonFor(C2, "tradead"))
+    ringButtonFor(C2, "trade")._scripts.OnEnter(ringButtonFor(C2, "trade"))
     tick(C2, 0.4)
     chatBefore = #C2.chat
     C2.openedChat = nil
@@ -962,7 +966,7 @@ do
     tick(C2, 0.4)
     FakeGame.click(C2, sliceFor(C2, "professions"), "LeftButton")
     tick(C2, 0.5)
-    ringButtonFor(C2, "tradead")._scripts.OnEnter(ringButtonFor(C2, "tradead"))
+    ringButtonFor(C2, "trade")._scripts.OnEnter(ringButtonFor(C2, "trade"))
     tick(C2, 0.4)
     chatBefore = #C2.chat
     C2.openedChat = nil
@@ -1048,7 +1052,7 @@ do
 
     -- Sub-nest flick direct send
     flickTo(C3, "professions")
-    local taHeld3 = ringButtonFor(C3, "tradead")
+    local taHeld3 = ringButtonFor(C3, "trade")
     local rx3, ry3 = G3.ringCentre()
     local tx3, ty3 = centre(C3, taHeld3)
     local dx3, dy3 = tx3 - rx3, ty3 - ry3
@@ -1167,7 +1171,7 @@ do
     check(TA.link("Enchanting") == DELAYED_LINK, "0.25s C_Timer.After retry captures delayed link: " .. tostring(TA.link("Enchanting")))
   end
 
-  -- 8c. Passive capture on ChatEdit_InsertLink (and ignored when viewingSomeoneElse() is true) with zero taint
+  -- 8c. Taint guard: RpTradeAd never hooks ChatEdit_* (zero taint under strict fakegame.lua check)
   do
     local c = mk({
       profs = { { name = "Enchanting", skill = 300, max = 300 }, { name = "Tailoring", skill = 300, max = 300 } },
@@ -1175,20 +1179,8 @@ do
     local TA = c.ns.rpTradeAd
     local SHIFT_LINK = "|cffffd000|Hprofession:197:Player-1234:300|h[Classic Tailoring]|h|r"
     c.env.ChatEdit_InsertLink(SHIFT_LINK)
-    check(TA.link("Tailoring") == SHIFT_LINK, "ChatEdit_InsertLink passively saves Shift-clicked Tailoring link")
-
-    -- Ignored when viewingSomeoneElse() is true
-    local OTHER_TAIL = "|cffffd000|Htrade:Player-9999:3908:150:150:OTHER|h[Tailoring]|h|r"
-    c.opts.tradeskill = { prof = "Tailoring", skill = 150, linked = true }
-    c.env.ChatEdit_InsertLink(OTHER_TAIL)
-    check(TA.link("Tailoring") == SHIFT_LINK, "ChatEdit_InsertLink ignores link while viewing someone else")
-    c.opts.tradeskill = nil
-
-    -- Non-profession item link ignored
-    c.env.ChatEdit_InsertLink("|cffffffff|Hitem:12345|h[Peacebloom]|h|r")
-    check(TA.link("Enchanting") == nil, "ChatEdit_InsertLink ignores item links")
-
-    check(#FakeGame.tainted(c) == 0, "passive ChatEdit_InsertLink hook causes zero taint: " .. table.concat(FakeGame.tainted(c), "; "))
+    check(TA.link("Tailoring") == nil, "RpTradeAd does not hook ChatEdit_InsertLink")
+    check(#FakeGame.tainted(c) == 0, "strict taint check passes with zero RpTradeAd chat hooks: " .. table.concat(FakeGame.tainted(c), "; "))
   end
 
   -- 8d. /rp ad link <link> and /rp ad debug (including secret values via issecretvalue)
@@ -1242,5 +1234,405 @@ do
     local subs = TA.subItems({ "Enchanting", "Tailoring" })
     check(subs[2] and subs[2].icon == "Interface\\Icons\\Trade_Tailoring",
       "Trade Ad sub-nest Tailoring button uses classic Trade_Tailoring: " .. tostring(subs[2] and subs[2].icon))
+  end
+end
+
+-- -- 9. Professions -> Trade (Trade Ledger + Mage Water & Portals Delivery Ad across all 7 RP voices) --
+do
+  -- 9a. Mage Services auto-detection: Horde vs Alliance, non-Mage hidden, Mage with no Portal/Water hidden
+  do
+    local hordeMage = mk({
+      class = "MAGE",
+      faction = "Horde",
+      known = {
+        ["Conjure Water"] = true, ["Conjure Food"] = true,
+        ["Portal: Orgrimmar"] = true, ["Portal: Undercity"] = true, ["Portal: Thunder Bluff"] = true,
+        ["Portal: Stormwind"] = true, -- faction filter excludes Alliance portals on Horde!
+        Fishing = true,
+      },
+    })
+    local hTA = hordeMage.ns.rpTradeAd
+    check(hTA.hasMageServices() == true, "Horde Mage with portals + water hasMageServices")
+    local hOff = hTA.mageOfferings()
+    check(hOff.water and hOff.food and #hOff.portals == 3, "Horde Mage detects 3 Horde portals + Water + Food")
+    check(table.concat(hOff.portals, ",") == "Orgrimmar,Undercity,Thunder Bluff",
+      "Horde Mage portal cities: " .. table.concat(hOff.portals, ","))
+
+    -- Mage with 0 crafts & no Trade Ledger still sees Trade (direct to Water & Portals!)
+    mouse(hordeMage, CX, CY)
+    FakeGame.keyDown(hordeMage, "T")
+    FakeGame.keyUp(hordeMage, "T")
+    tick(hordeMage, 0.4)
+    FakeGame.click(hordeMage, sliceFor(hordeMage, "professions"), "LeftButton")
+    tick(hordeMage, 0.5)
+    local mDirect = ringButtonFor(hordeMage, "trade")
+    check(mDirect ~= nil and mDirect.item.label == "Trade" and not mDirect.subItems,
+      "Mage with 0 crafts & no ledger sees direct Trade button")
+    hordeMage.ns.rpWheel.close(true)
+
+    local allyMage = mk({
+      class = "MAGE",
+      faction = "Alliance",
+      race = { "Human", "Human" },
+      known = {
+        ["Conjure Water"] = true,
+        ["Portal: Stormwind"] = true, ["Portal: Ironforge"] = true, ["Portal: Darnassus"] = true,
+        ["Portal: Orgrimmar"] = true,
+      },
+    })
+    local aOff = allyMage.ns.rpTradeAd.mageOfferings()
+    check(aOff.water and not aOff.food and #aOff.portals == 3, "Alliance Mage detects 3 Alliance portals + Water")
+    check(table.concat(aOff.portals, ",") == "Stormwind,Ironforge,Darnassus",
+      "Alliance Mage portal cities: " .. table.concat(aOff.portals, ","))
+    local aClean = allyMage.ns.rpTradeAd.format("Mage Services", { style = "clean" })
+    check(aClean.text:find("Stormwind, Ironforge, Darnassus", 1, true) and aClean.text:find("+ Water", 1, true),
+      "Alliance clean ad formats cities + Water: " .. aClean.text)
+
+    -- Low-level Mage with neither Portal nor Conjure Water -> hidden
+    local lowMage = mk({ class = "MAGE", faction = "Horde", known = { ["Conjure Food"] = true, Fishing = true } })
+    check(not lowMage.ns.rpTradeAd.hasMageServices(), "Mage without Portal or Conjure Water has no Mage Services")
+
+    -- Non-Mages (Warrior, Priest) NEVER see Mage Services on pie or picker even if spells mocked
+    for _, cls in ipairs({ "WARRIOR", "PRIEST" }) do
+      local nonM = mk({
+        class = cls,
+        known = with(MAGE, { Enchanting = true, Tailoring = true }),
+      })
+      local nTA = nonM.ns.rpTradeAd
+      check(not nTA.hasMageServices(), cls .. " never has Mage Services")
+      for _, it in ipairs(nTA.tradeItems()) do
+        check(it.key ~= "tradead_mage", cls .. " tradeItems never includes Water & Portals")
+      end
+      nTA.openPicker("Enchanting")
+      for _, pill in ipairs(nTA.picker.pills) do
+        check(not (pill:IsShown() and pill.prof == "Mage Services"), cls .. " picker hides Water & Portals pill")
+      end
+      nTA.picker.frame:Hide()
+    end
+  end
+
+  -- 9b. All 7 RP voices in TA.MAGE_VOICE_LINES, accent isolation, Clean Trade, sign-off, <= 255 bytes, slash commands, Forever fallback
+  do
+    local VOICES = { "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual" }
+    local RACES = {
+      { { "Troll", "Troll" }, "troll" },
+      { { "Orc", "Orc" }, "orc" },
+      { { "Tauren", "Tauren" }, "tauren" },
+      { { "Undead", "Scourge" }, "undead" },
+    }
+    local base = mk({ class = "MAGE", faction = "Horde", known = with(MAGE, { Enchanting = true }) })
+    local TA = base.ns.rpTradeAd
+    check(type(TA.MAGE_VOICE_LINES) == "table", "TA.MAGE_VOICE_LINES exported")
+    for _, v in ipairs(VOICES) do
+      local lines = TA.MAGE_VOICE_LINES[v]
+      check(type(lines) == "table" and #lines == 4, v .. " has 4 Mage delivery lines")
+      for idx, tpl in ipairs(lines) do
+        local both = (tpl.lead or "") .. " " .. (tpl.tail or "")
+        for b = 1, #both do
+          local code = string.byte(both, b)
+          check(code >= 32 and code <= 126, v .. " mage line " .. idx .. " plain ASCII only (got " .. code .. ")")
+        end
+        local low = " " .. both:lower():gsub("[^%a']", " ") .. " "
+        for _, g in ipairs({ " he ", " she ", " his ", " her ", " him ", " himself ", " herself " }) do
+          check(not low:find(g, 1, true), v .. " mage line " .. idx .. " gender-neutral (found " .. g .. ")")
+        end
+        check(not both:upper():find("TALK", 1, true), v .. " mage line " .. idx .. " has no TALK anim")
+        check(low:find("travel", 1, true) or low:find("deliver", 1, true) or low:find("doorstep", 1, true)
+          or low:find("port", 1, true) or low:find("journey", 1, true),
+          v .. " mage line " .. idx .. " mentions travel/delivery: " .. both)
+      end
+    end
+
+    -- Clean Trade exact format
+    local clean = TA.format("Mage Services", { style = "clean" })
+    check(clean.text == "[Mage Services] Portals (Orgrimmar, Undercity, Thunder Bluff) + Water & Food | Will travel to deliver! PST",
+      "Clean Mage Services format: " .. clean.text)
+    check(clean.bytes <= 255 and clean.isMage == true, "Clean Mage Services <= 255 bytes")
+
+    -- All 7 voices x 4 races x light/thick: <= 255 bytes, wrapper accented, cities & Water & Food untouched!
+    for _, rspec in ipairs(RACES) do
+      for _, strength in ipairs({ "light", "thick" }) do
+        local c = mk({
+          class = "MAGE",
+          faction = "Horde",
+          race = rspec[1],
+          accent = rspec[2],
+          strength = strength,
+          known = MAGE,
+        })
+        local cTA = c.ns.rpTradeAd
+        for _, v in ipairs(VOICES) do
+          c.ns.rp.charDB().rpVoice = { voice = v }
+          for variant = 1, 4 do
+            local ad = cTA.format("Mage Services", { style = "rp", variant = variant })
+            check(#ad.text <= 255, rspec[2] .. "/" .. strength .. "/" .. v .. "#" .. variant .. " <= 255B: got " .. #ad.text)
+            check(ad.text:find("Portals (Orgrimmar, Undercity, Thunder Bluff) + Water & Food", 1, true),
+              "Exact cities & Water & Food untouched by accent: " .. ad.text)
+          end
+        end
+      end
+    end
+
+    -- Verify Troll thick accent transforms wrapper ("the" -> "da") while keeping city names intact
+    local troll = mk({ class = "MAGE", faction = "Horde", race = { "Troll", "Troll" }, voice = "mystic", accent = "troll", strength = "thick", known = MAGE })
+    local tAd = troll.ns.rpTradeAd.format("Mage Services", { style = "rp", variant = 1 })
+    check(tAd.text:find("Da ", 1, true) or tAd.text:find(" da ", 1, true), "Troll accent applies to Mage wrapper: " .. tAd.text)
+    check(tAd.text:find("Orgrimmar, Undercity, Thunder Bluff", 1, true), "City names untouched on Troll Mage: " .. tAd.text)
+
+    -- Custom sign-off & service toggles persist in FantasyForceCharDB.tradeAd["Mage Services"]
+    local mPrefs = troll.ns.rpTradeAd.prefs("Mage Services")
+    check(mPrefs.signoff == "Will travel to deliver! PST", "Default Mage Services sign-off")
+    mPrefs.signoff = "Portals 1g, free water for guildies - will ride out!"
+    mPrefs.includeFood = false
+    local customAd = troll.ns.rpTradeAd.format("Mage Services", { style = "clean" })
+    check(customAd.text:find("Portals 1g, free water for guildies - will ride out!", 1, true), "Custom Mage sign-off applied")
+    check(customAd.text:find("+ Water |", 1, true) and not customAd.text:find("Food", 1, true), "includeFood=false omits Food: " .. customAd.text)
+    check(troll.env.FantasyForceCharDB.tradeAd["Mage Services"].signoff == mPrefs.signoff, "Persisted in FantasyForceCharDB.tradeAd['Mage Services']")
+
+    -- Slash commands: /rp ad mage, /rp ad portals, /rp ad water, /rp ad preview mage, /rp ad edit mage
+    troll.tradeChannel = 2
+    for _, cmd in ipairs({ "/rp ad mage", "/rp ad portals", "/rp ad water" }) do
+      local before = #(troll.said or {})
+      FakeGame.runSlash(troll, cmd)
+      check(#(troll.said or {}) == before + 1 and troll.said[#troll.said].chatType == "CHANNEL" and troll.said[#troll.said].target == 2,
+        cmd .. " posts Mage Services ad to Trade (/2)")
+      check(troll.said[#troll.said].msg:find("Orgrimmar", 1, true), cmd .. " includes learned portals")
+    end
+    troll.openedChat = nil
+    FakeGame.runSlash(troll, "/rp ad preview mage")
+    check(type(troll.openedChat) == "string" and troll.openedChat:sub(1, 3) == "/2 " and troll.openedChat:find("Orgrimmar", 1, true),
+      "/rp ad preview mage pre-fills /2 chat: " .. tostring(troll.openedChat))
+    FakeGame.runSlash(troll, "/rp ad edit mage")
+    local tTA = troll.ns.rpTradeAd
+    check(tTA.picker and tTA.picker.frame:IsShown() and tTA.picker.prof == "Mage Services",
+      "/rp ad edit mage opens customizer on Mage Services")
+    -- Picker toggle checkbox for Food re-enables Food in live preview
+    FakeGame.click(troll, tTA.picker.rows[3], "LeftButton")
+    check(tTA.prefs("Mage Services").includeFood == true, "Picker row 3 toggles Food back on")
+    check(tTA.picker.previewText:GetText():find("Water & Food", 1, true), "Picker preview updates live with Water & Food")
+    tTA.picker.frame:Hide()
+
+    -- Forever /2 fallback (ADDON_ACTION_BLOCKED: UNKNOWN()) for Mage Services
+    local origSend = troll.env.C_ChatInfo.SendChatMessage
+    troll.env.C_ChatInfo.SendChatMessage = function(msg, chatType, lang, target)
+      if chatType == "CHANNEL" then
+        troll.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "UNKNOWN()")
+        return
+      end
+      return origSend(msg, chatType, lang, target)
+    end
+    troll.gameFns["C_ChatInfo.SendChatMessage"] = troll.env.C_ChatInfo.SendChatMessage
+    tTA.resetChannelBlock()
+    troll.openedChat = nil
+    local okBlk, _, modeBlk = tTA.send("Mage Services", false)
+    check(okBlk and modeBlk == "chat" and tTA.channelBlocked == true, "Mage Services falls back cleanly on UNKNOWN()")
+    check(type(troll.openedChat) == "string" and troll.openedChat:sub(1, 3) == "/2 " and troll.openedChat:find("Orgrimmar", 1, true),
+      "Mage Services fallback pre-fills /2 chat: " .. tostring(troll.openedChat))
+  end
+
+  -- 9c. Trade Ledger inside Professions -> Trade sub-nest: tooltip, click, right-click, held-flick, direct 1-item mode
+  do
+    local toggled = 0
+    local openRecords = {
+      {
+        id = 1,
+        partner = "Thrallbro",
+        items = {
+          [14344] = { id = 14344, name = "Large Brilliant Shard", received = 4, returned = 0, quality = 3 },
+          [16204] = { id = 16204, name = "Illusion Dust", received = 10, returned = 0, quality = 1 },
+        },
+        moneyIn = 50000, -- +5g
+        moneyOut = 0,
+        enchants = { { item = "Arcanite Reaper", enchant = "Crusader" } },
+      },
+      {
+        id = 2,
+        partner = "Sylvi",
+        items = {
+          [14342] = { id = 14342, name = "Mooncloth", received = 12, returned = 0, quality = 2 },
+        },
+        moneyIn = 0,
+        moneyOut = 0,
+      },
+      {
+        id = 3,
+        partner = "Grukka",
+        items = {
+          [14047] = { id = 14047, name = "Runecloth", received = 40, returned = 20, quality = 1 },
+        },
+        moneyIn = 0,
+        moneyOut = 0,
+      },
+      {
+        id = 4,
+        partner = "Morwen",
+        items = {
+          [13463] = { id = 13463, name = "Dreamfoil", received = 20, returned = 0, quality = 1 },
+        },
+        moneyIn = 0,
+        moneyOut = 0,
+      },
+      {
+        id = 5,
+        partner = "Brakka",
+        items = {
+          [12359] = { id = 12359, name = "Thorium Bar", received = 16, returned = 0, quality = 1 },
+        },
+        moneyIn = 0,
+        moneyOut = 0,
+      },
+    }
+
+    local C = mk({
+      class = "MAGE",
+      faction = "Horde",
+      known = with(MAGE, { Enchanting = true, Disenchant = true, Tailoring = true, Fishing = true }),
+      profs = {
+        { name = "Enchanting", skill = 300, max = 300 },
+        { name = "Tailoring", skill = 300, max = 300 },
+      },
+      tradeskill = { prof = "Enchanting", skill = 300, link = LONG_ENCHANT_LINK, list = AZUJIN_ENCHANTS },
+      tradeChannel = 2,
+    })
+    C.fire("TRADE_SKILL_SHOW")
+    C.ns.tradeLedger = {
+      toggle = function() toggled = toggled + 1 end,
+      db = function() return { open = openRecords, history = {} } end,
+    }
+    C.ns.rpPieRing.arm()
+
+    local W, G, TA = C.ns.rpWheel, C.ns.rpPieRing, C.ns.rpTradeAd
+    check(TA.hasLedger() == true, "TA.hasLedger() true when ns.tradeLedger is present")
+
+    -- Tap mode -> Professions -> Trade -> sub-nest contains Trade Ledger + Water & Portals + Enchanting Ad + Tailoring Ad
+    mouse(C, CX, CY)
+    FakeGame.keyDown(C, "T")
+    FakeGame.keyUp(C, "T")
+    tick(C, 0.4)
+    FakeGame.click(C, sliceFor(C, "professions"), "LeftButton")
+    tick(C, 0.5)
+    local tBtn = ringButtonFor(C, "trade")
+    check(tBtn and tBtn.item.label == "Trade" and tBtn.subPip and tBtn.subPip:IsShown(),
+      "Professions bubble has Trade button with sub-nest pip")
+    tBtn._scripts.OnEnter(tBtn)
+    tick(C, 0.4)
+    local ledgSub = subButtonFor(C, "trade_ledger")
+    local mageSub = subButtonFor(C, "tradead_mage")
+    local enchSub = subButtonFor(C, "tradead_enchanting")
+    local tailSub = subButtonFor(C, "tradead_tailoring")
+    check(ledgSub and mageSub and enchSub and tailSub,
+      "Trade sub-nest holds Trade Ledger, Water & Portals, Enchanting Ad, Tailoring Ad")
+    check(ledgSub.icon:GetTexture() == "Interface\\Icons\\INV_Misc_Note_01",
+      "Trade Ledger uses INV_Misc_Note_01 icon: " .. tostring(ledgSub.icon:GetTexture()))
+    check(mageSub.icon:GetTexture() == "Interface\\Icons\\INV_Drink_18",
+      "Water & Portals uses INV_Drink_18 icon: " .. tostring(mageSub.icon:GetTexture()))
+    check(tailSub.icon:GetTexture() == "Interface\\Icons\\Trade_Tailoring",
+      "Tailoring Ad keeps classic Trade_Tailoring icon: " .. tostring(tailSub.icon:GetTexture()))
+
+    -- Scannable Trade Ledger hover tooltip (db().open fallback with 5 open records -> 4 shown + '+ 1 more')
+    ledgSub._scripts.OnEnter(ledgSub)
+    check(C.tooltip._text == "Trade Ledger", "Ledger tooltip header is 'Trade Ledger': " .. tostring(C.tooltip._text))
+    local lTip = table.concat(C.tooltip._lines, "\n")
+    check(lTip:find("5 open", 1, true), "Ledger tooltip shows open count: " .. lTip)
+    check(lTip:find("Thrallbro", 1, true) and lTip:find("4x Large Brilliant Shard", 1, true)
+      and lTip:find("10x Illusion Dust", 1, true) and lTip:find("+5g", 1, true) and lTip:find("Crusader", 1, true),
+      "Ledger tooltip parses partner items, gold & enchant: " .. lTip)
+    check(lTip:find("Grukka", 1, true) and lTip:find("20x Runecloth", 1, true),
+      "Ledger tooltip shows remaining count (40 - 20 = 20x): " .. lTip)
+    check(lTip:find("+ 1 more", 1, true), "Ledger tooltip shows '+ 1 more' overflow: " .. lTip)
+    check(lTip:find("Click to open Trade Ledger (/ff ledger)", 1, true), "Ledger tooltip shows click footer: " .. lTip)
+
+    -- Empty open balances -> "No open balances"
+    openRecords = {}
+    ledgSub._scripts.OnEnter(ledgSub)
+    local emptyTip = table.concat(C.tooltip._lines, "\n")
+    check(emptyTip:find("No open balances", 1, true), "Empty ledger shows 'No open balances': " .. emptyTip)
+
+    -- summaryLines(4) hook preferred when provided by TradeLedger
+    C.ns.tradeLedger.summaryLines = function(maxN)
+      check(maxN == 4, "calls summaryLines(4)")
+      return { "Thrallbro — 4x Large Brilliant Shard, +5g", "Sylvi — 12x Mooncloth" }, 2
+    end
+    ledgSub._scripts.OnEnter(ledgSub)
+    local hookTip = table.concat(C.tooltip._lines, "\n")
+    check(hookTip:find("2 open", 1, true) and hookTip:find("Thrallbro — 4x Large Brilliant Shard, +5g", 1, true),
+      "Ledger tooltip uses summaryLines(4) when available: " .. hookTip)
+
+    -- Water & Portals hover tooltip shows live preview + bytes + click/shift/right-click hints
+    mageSub._scripts.OnEnter(mageSub)
+    local mTip = table.concat(C.tooltip._lines, "\n")
+    check(mTip:find("/255 bytes", 1, true) and mTip:find("Orgrimmar", 1, true) and mTip:find("Right-click:", 1, true),
+      "Water & Portals tooltip shows live preview + bytes + hints: " .. mTip)
+
+    -- Left-click Trade Ledger -> closes pie cleanly and invokes ns.tradeLedger.toggle()
+    FakeGame.click(C, ledgSub, "LeftButton")
+    tick(C, 0.2)
+    check(toggled == 1 and not W.shown(), "Left-click Trade Ledger closes pie and toggles ledger")
+
+    -- Right-click Trade Ledger -> also closes pie cleanly and invokes ns.tradeLedger.toggle()
+    mouse(C, CX, CY)
+    FakeGame.keyDown(C, "T")
+    FakeGame.keyUp(C, "T")
+    tick(C, 0.4)
+    FakeGame.click(C, sliceFor(C, "professions"), "LeftButton")
+    tick(C, 0.5)
+    ringButtonFor(C, "trade")._scripts.OnEnter(ringButtonFor(C, "trade"))
+    tick(C, 0.4)
+    FakeGame.click(C, subButtonFor(C, "trade_ledger"), "RightButton")
+    tick(C, 0.2)
+    check(toggled == 2 and not W.shown(), "Right-click Trade Ledger closes pie and toggles ledger")
+
+    -- Held-flick release on Trade Ledger -> closes pie cleanly and invokes ns.tradeLedger.toggle()
+    flickTo(C, "professions")
+    local tHeld = ringButtonFor(C, "trade")
+    local rx, ry = G.ringCentre()
+    local tx, ty = centre(C, tHeld)
+    local dx, dy = tx - rx, ty - ry
+    local d = sqrt(dx * dx + dy * dy)
+    mouse(C, tx + dx / d * 38, ty + dy / d * 38)
+    tick(C, 0.35)
+    local lHeld = subButtonFor(C, "trade_ledger")
+    local lx, ly = centre(C, lHeld)
+    mouse(C, lx, ly)
+    tick(C, 0.1)
+    FakeGame.keyUp(C, "T")
+    tick(C, 0.2)
+    check(toggled == 3 and not W.shown(), "Held-flick release on Trade Ledger closes pie and toggles ledger")
+
+    -- Right-click Water & Portals sub-button -> opens customizer on Mage Services
+    mouse(C, CX, CY)
+    FakeGame.keyDown(C, "T")
+    FakeGame.keyUp(C, "T")
+    tick(C, 0.4)
+    FakeGame.click(C, sliceFor(C, "professions"), "LeftButton")
+    tick(C, 0.5)
+    ringButtonFor(C, "trade")._scripts.OnEnter(ringButtonFor(C, "trade"))
+    tick(C, 0.4)
+    FakeGame.click(C, subButtonFor(C, "tradead_mage"), "RightButton")
+    tick(C, 0.2)
+    check(not W.shown() and TA.picker and TA.picker.frame:IsShown() and TA.picker.prof == "Mage Services",
+      "Right-click Water & Portals opens customizer on Mage Services")
+    TA.picker.frame:Hide()
+
+    -- Non-Mage with 0 crafts + Trade Ledger only: direct 1-item Trade opens Trade Ledger
+    local wToggled = 0
+    local W0 = mk({ class = "WARRIOR", known = { Fishing = true, Smelting = true } })
+    W0.ns.tradeLedger = {
+      toggle = function() wToggled = wToggled + 1 end,
+      db = function() return { open = {}, history = {} } end,
+    }
+    W0.ns.rpPieRing.arm()
+    mouse(W0, CX, CY)
+    FakeGame.keyDown(W0, "T")
+    FakeGame.keyUp(W0, "T")
+    tick(W0, 0.4)
+    FakeGame.click(W0, sliceFor(W0, "professions"), "LeftButton")
+    tick(W0, 0.5)
+    local wTrade = ringButtonFor(W0, "trade")
+    check(wTrade ~= nil and not wTrade.subItems, "Warrior with Trade Ledger only gets direct 1-item Trade")
+    FakeGame.click(W0, wTrade, "LeftButton")
+    tick(W0, 0.2)
+    check(wToggled == 1 and not W0.ns.rpWheel.shown(), "Clicking direct Trade Ledger opens /ff ledger and closes pie")
+    check(#FakeGame.tainted(C) == 0 and #FakeGame.tainted(W0) == 0, "Zero taint across Trade Ledger & Mage Services")
   end
 end

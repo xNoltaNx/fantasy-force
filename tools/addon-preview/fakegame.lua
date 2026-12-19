@@ -1430,7 +1430,7 @@ function FakeGame.newClient(o)
     local tbl, key, fn
     if type(a) == "string" then tbl, key, fn = env, a, b else tbl, key, fn = a, b, c end
     client.hooks[#client.hooks + 1] = key
-    if fromAddon(2) and (key == "ParseText" or (tostring(key):match("^ChatEdit_") and key ~= "ChatEdit_InsertLink") or tbl == env.ChatFrameUtil
+    if fromAddon(2) and (key == "ParseText" or tostring(key):match("^ChatEdit_") or tbl == env.ChatFrameUtil
       or (type(tbl) == "table" and rawget(tbl, "_chatBox"))) then
       taint("a hook on the chat box (" .. tostring(key) .. ")")
     end
