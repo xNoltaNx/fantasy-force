@@ -16,7 +16,7 @@
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.rpPieRing or not ns.ff or not ns.ffx then return end
-local wheel, G, ff, x = ns.rpWheel, ns.rpPieRing, ns.ff, ns.ffx
+local rp, wheel, G, ff, x = ns.rp, ns.rpWheel, ns.rpPieRing, ns.ff, ns.ffx
 local try, print_ = ns.try, ns.print
 local newFrame = x.newFrame
 local type, ipairs, pcall, tonumber = type, ipairs, pcall, tonumber
@@ -132,8 +132,12 @@ function S.finish()
   if not worn then try(C_EquipmentSet.UseEquipmentSet, set.id) end
 end
 
--- Sets clicked (the pie open to click): its ring, to click; one set: it goes on.
-function S.sliceClick(b)
+-- Sets clicked (the pie open to click): its ring, to click; one set: it goes on. Right-click: Wheel spells.
+function S.sliceClick(b, mouse)
+  if mouse == "RightButton" then
+    rp.togglePicker(b.sit, b, wheel.placePicker, function() wheel.close() end)
+    return
+  end
   if b.sit.only then return S.clickSet(b.sit.only) end
   return G.sliceClick(b)
 end

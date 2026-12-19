@@ -518,3 +518,164 @@ do
   check(D.ns.rpSpells.rowFor("omen") and not D.ns.rpSpells.rowFor("omen").check:GetChecked(), "the druid's Omen of Clarity offered")
   check(not find(D.ns.rp.list(), "omen"), "not on the pie as it comes")
 end
+
+-- ------------------------------------------- pie & wheel right-click picker --
+-- Right-clicking any top-level pie/wheel slice (Water, Portal, Talk) or nested bubble/ring button (Portal -> Orgrimmar,
+-- Talk -> Hello, Professions -> Tailoring) offers "Wheel spells..." right below "Put on action bar" (on Talk, directly).
+-- Clicking it closes the pie/wheel and picker and opens Wheel spells whole on screen (not hooked to the closing pie),
+-- stays open through the wheel's close animation, updates the pie live, and closes on X or Escape. Right-clicking the
+-- floating /rp icon still opens the editor.
+do
+  local known = {}
+  for k, v in pairs(MAGE) do known[k] = v end
+  known["Tailoring"] = true
+  known["Cooking"] = true
+  local Z = mk("Zumi Picker", "MAGE", known)
+  local rp, W, G, A, panel = Z.ns.rp, Z.ns.rpWheel, Z.ns.rpPieRing, Z.ns.rpActions, Z.ns.ff.panel
+  local S = Z.ns.rpSpells
+  local function menuRows()
+    local m = Z.env.FantasyForceRpMenu
+    local rows = {}
+    for _, r in ipairs(m and m.buttons or {}) do if r._shown then rows[#rows + 1] = r end end
+    return m, rows
+  end
+  local function ringButtonFor(key)
+    for _, rb in ipairs(out(Z)) do
+      local it = rb.item
+      if (it.opt and it.opt.key == key) or (it.sit and it.sit.key == key) then return rb end
+    end
+    error("no nested button for " .. key, 2)
+  end
+  local function clickRow(rows, label)
+    for _, r in ipairs(rows) do
+      if r.text._text == label then FakeGame.click(Z, r) return end
+    end
+    error("no picker row: " .. label, 2)
+  end
+
+  -- top-level Water (via its secure overlay): "Wheel spells..." right after "Put on action bar"
+  tapOpen(Z)
+  local waterOv = A.overlays.water
+  check(waterOv and shown(waterOv), "Water has its secure overlay")
+  FakeGame.click(Z, waterOv, "RightButton")
+  local m, rows = menuRows()
+  check(shown(m) and W.shown(), "right-clicking Water opens the picker, pie stays open")
+  check(#rows >= 3 and rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
+    "Water picker ends with Put on action bar then Wheel spells...: "
+    .. tostring(rows[#rows - 1] and rows[#rows - 1].text._text) .. " | " .. tostring(rows[#rows] and rows[#rows].text._text))
+  FakeGame.click(Z, waterOv, "RightButton")
+  check(not shown(m) and W.shown(), "second right-click closes picker")
+
+  -- top-level Portal: clicking "Wheel spells..." closes pie & picker, opens panel whole on screen, stays open
+  FakeGame.click(Z, sliceFor(Z, "portal"), "RightButton")
+  m, rows = menuRows()
+  check(rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
+    "Portal picker has Wheel spells... right after Put on action bar")
+  clickRow(rows, "Wheel spells...")
+  check(not W.shown() and not shown(m), "clicking Wheel spells... closes the pie and picker")
+  check(shown(S.frame) and S.beside == nil, "Wheel spells opens standalone (not hooked to closing pie)")
+  within(Z, S.frame, Z.env.UIParent, "Wheel spells whole on screen")
+  tick(Z, 0.5)
+  check(not shown(W.frame), "the pie finishes closing")
+  check(shown(S.frame), "Wheel spells stays open after the pie finishes closing")
+  -- ticking a spell updates the pie live
+  FakeGame.click(Z, S.rowFor("water").check)
+  check(not find(W.items(true), "water"), "unticking Water takes it off the pie")
+  tapOpen(Z)
+  check(not find(W.list, "water"), "re-opened pie has no Water")
+  FakeGame.click(Z, S.rowFor("water").check)
+  check(find(W.list, "water"), "ticking Water puts it back on the open pie live")
+  W.close(true)
+  tick(Z, 0.4)
+  check(shown(S.frame), "closing the pie leaves Wheel spells open")
+  -- Escape closes Wheel spells
+  check(FakeGame.pressEscape(Z), "Escape is taken by Wheel spells")
+  check(not shown(S.frame), "Escape closes Wheel spells")
+
+  -- top-level Talk slice: right-click shows "Wheel spells...", X button closes panel
+  tapOpen(Z)
+  FakeGame.click(Z, sliceFor(Z, "talk"), "RightButton")
+  m, rows = menuRows()
+  check(shown(m) and #rows == 1 and rows[1].text._text == "Wheel spells...",
+    "right-clicking Talk shows Wheel spells...: " .. tostring(rows[1] and rows[1].text._text))
+  clickRow(rows, "Wheel spells...")
+  tick(Z, 0.5)
+  check(not W.shown() and not shown(m) and shown(S.frame), "Talk -> Wheel spells... opens panel and closes pie")
+  within(Z, S.frame, Z.env.UIParent, "panel whole on screen from Talk")
+  check(S.frame.CloseButton, "panel has its X button")
+  FakeGame.click(Z, S.frame.CloseButton)
+  check(not shown(S.frame), "X button closes Wheel spells")
+
+  -- nested bubble/ring buttons: Portal -> Orgrimmar, Talk -> Hello, Professions -> Tailoring
+  for _, case in ipairs({
+    { slice = "portal", child = "orgrimmar", overlay = "orgrimmar" },
+    { slice = "talk", child = "hello", overlay = nil },
+    { slice = "professions", child = "tailoring", overlay = "tailoring" },
+  }) do
+    tapOpen(Z)
+    FakeGame.click(Z, sliceFor(Z, case.slice), "LeftButton")
+    tick(Z, 0.4)
+    check(G.isOpen(), case.slice .. ": nested bubble opens")
+    local target = case.overlay and A.overlays[case.overlay] or ringButtonFor(case.child)
+    check(target and shown(target), case.slice .. " -> " .. case.child .. ": clickable button present")
+    FakeGame.click(Z, target, "RightButton")
+    m, rows = menuRows()
+    check(shown(m) and #rows >= 3 and rows[#rows - 1].text._text == "Put on action bar"
+      and rows[#rows].text._text == "Wheel spells...",
+      case.slice .. " -> " .. case.child .. ": Put on action bar then Wheel spells...")
+    clickRow(rows, "Wheel spells...")
+    tick(Z, 0.5)
+    check(not W.shown() and not G.isOpen() and not shown(m) and shown(S.frame),
+      case.slice .. " -> " .. case.child .. ": closes bubble/pie/picker and keeps Wheel spells open")
+    within(Z, S.frame, Z.env.UIParent, case.slice .. " -> " .. case.child .. ": whole on screen")
+    check(FakeGame.pressEscape(Z) and not shown(S.frame), case.slice .. " -> " .. case.child .. ": Escape closes panel")
+  end
+
+  -- already open beside Options, or already open standalone: clicking "Wheel spells..." keeps it open cleanly
+  Z.slash("options")
+  FakeGame.click(Z, panel.options.wheelSpells)
+  check(shown(S.frame) and S.beside == panel.frame, "Wheel spells open beside Options")
+  tapOpen(Z)
+  FakeGame.click(Z, A.overlays.water, "RightButton")
+  m, rows = menuRows()
+  clickRow(rows, "Wheel spells...")
+  tick(Z, 0.5)
+  check(shown(S.frame) and not W.shown(), "already open beside Options -> stays open cleanly from pie picker")
+  within(Z, S.frame, Z.env.UIParent, "still whole on screen")
+  panel.frame:Hide()
+  check(shown(S.frame), "closing Options doesn't hide standalone Wheel spells")
+  -- already open standalone: clicking "Wheel spells..." again keeps it open (no surprise hide)
+  tapOpen(Z)
+  FakeGame.click(Z, A.overlays.water, "RightButton")
+  m, rows = menuRows()
+  clickRow(rows, "Wheel spells...")
+  tick(Z, 0.5)
+  check(shown(S.frame), "already open standalone -> stays open cleanly")
+  FakeGame.click(Z, S.frame.CloseButton)
+  check(not shown(S.frame), "X closes it")
+
+  -- floating /rp icon: right-click still opens editor; left-click wheel -> right-click slice -> Wheel spells...
+  rp.showIcon(true)
+  local icon = W.icon
+  check(icon and shown(icon), "/rp icon shown")
+  FakeGame.click(Z, icon, "RightButton")
+  check(rp.edit and shown(rp.edit.frame) and not shown(Z.env.FantasyForceRpMenu),
+    "right-clicking floating /rp icon still opens the editor")
+  rp.edit.frame:Hide()
+  FakeGame.click(Z, icon, "LeftButton")
+  tick(Z, 0.4)
+  check(W.shown(), "left-clicking /rp icon opens the wheel")
+  FakeGame.click(Z, A.overlays.water, "RightButton")
+  m, rows = menuRows()
+  check(rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
+    "icon wheel slice picker has Wheel spells... right after Put on action bar")
+  clickRow(rows, "Wheel spells...")
+  tick(Z, 0.5)
+  check(not W.shown() and shown(S.frame), "from icon wheel: closes wheel and keeps Wheel spells open")
+  FakeGame.pressEscape(Z)
+  check(not shown(S.frame), "Escape closes it")
+  rp.showIcon(false)
+
+  check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "nothing blocked, nothing of the game's touched: "
+    .. table.concat(Z.blocked, "; ") .. " / " .. table.concat(FakeGame.tainted(Z), "; "))
+end

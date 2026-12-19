@@ -203,6 +203,7 @@ function S.make()
   local win = ui.makeChrome("RpSpells", "Wheel spells", S.width(), 300)
   S.frame = win or false
   if not win then return nil end
+  ui.closeOnEscape(win)
   local pg = rp.page(win)
   S.page = pg
   -- the list's dark well, whatever size the class's list makes it
@@ -325,21 +326,25 @@ function S.rowFor(key)
 end
 
 -- Beside its opener (the FF window, the editor), its top level with the opener's: to its right where it fits on the
--- screen, else to its left; where neither does, on the side with more room, kept whole on the screen. Placed in the
--- screen's units, whatever the opener's scale.
+-- screen, else to its left; where neither does, on the side with more room, kept whole on the screen. With no opener
+-- (opened from the pie/wheel picker), centred and clamped whole on the screen. Placed in the screen's units, whatever
+-- the opener's scale.
 function S.place(beside)
   local f = S.frame
   f:ClearAllPoints()
-  local l = beside and try(beside.GetLeft, beside)
-  if not l then
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
-    return
-  end
   local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
   local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
   local fs = num(try(f.GetEffectiveScale, f), us) / us -- f's units in the screen's
-  local bs = num(try(beside.GetEffectiveScale, beside), us) / us
   local w, h = num(try(f.GetWidth, f), S.width()) * fs, num(try(f.GetHeight, f), 400) * fs
+  local l = beside and try(beside.GetLeft, beside)
+  if not l then
+    S.tipLeft = false
+    local x = max(0, math.min((sw - w) / 2, sw - w))
+    local y = max(h, math.min((sh + h) / 2 + 40, sh))
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / fs, y / fs)
+    return
+  end
+  local bs = num(try(beside.GetEffectiveScale, beside), us) / us
   local left, right = num(l, 0) * bs, num(try(beside.GetRight, beside), 0) * bs
   local top = num(try(beside.GetTop, beside), sh) * bs
   local x
@@ -353,13 +358,14 @@ function S.place(beside)
   f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / fs, y / fs)
 end
 
--- Opens the panel beside beside (or, open beside it already, closes it); it closes with its opener. Nil, or the line
--- to print when it can't be made.
+-- Opens the panel beside beside (or, open beside it already, closes it unless showOnly is true); when opened beside an
+-- opener, it closes with that opener. With beside nil (the pie/wheel picker), it opens standalone and stays open until
+-- its X or Escape closes it. Nil, or the line to print when it can't be made.
 S.hooked = {}
-function S.toggle(beside)
+function S.toggle(beside, showOnly)
   local f = S.make()
   if not f then return "the wheel's spells can't be shown here." end
-  if f:IsShown() and S.beside == beside then
+  if not showOnly and f:IsShown() and S.beside == beside then
     f:Hide()
     return nil
   end
@@ -376,10 +382,12 @@ function S.toggle(beside)
   S.draw()
   S.place(beside)
   f:Show()
+  try(f.Raise, f)
   return nil
 end
+function S.show(beside) return S.toggle(beside, true) end
 S.open = S.toggle
-function rp.openWheelSpells(beside) return S.toggle(beside) end
+function rp.openWheelSpells(beside, showOnly) return S.toggle(beside, showOnly) end
 
 -- --------------------------------------------------------------------- events --
 

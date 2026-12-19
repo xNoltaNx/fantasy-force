@@ -495,11 +495,13 @@ do
   openWheel(P)
   press(P, sliceFor(P, "water"), "RightButton")
   local m = P.env.FantasyForceRpMenu
-  local last
-  for _, r in ipairs(m.buttons) do if r._shown then last = r end end
-  check(last and last.text._text == "Put on action bar", "the picker ends with Put on action bar")
+  local rows = {}
+  for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
+  local toBar = rows[#rows - 1]
+  check(toBar and toBar.text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
+    "the picker ends with Put on action bar then Wheel spells...")
   local c0 = #P.chat
-  press(P, last)
+  press(P, toBar)
   local idx = P.env.GetMacroIndexByName("RP water")
   local mac = P.macros[idx]
   check(idx > 120 and mac and mac.char, "a macro of this character's")
@@ -512,8 +514,9 @@ do
   closeWheel(P)
   openWheel(P)
   press(P, sliceFor(P, "water"), "RightButton")
-  for _, r in ipairs(m.buttons) do if r._shown then last = r end end
-  press(P, last)
+  rows = {}
+  for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
+  press(P, rows[#rows - 1])
   local _, after2 = P.env.GetNumMacros()
   check(after2 == before and P.env.GetMacroIndexByName("RP water") == idx, "again: the same macro")
   closeWheel(P)
@@ -561,8 +564,9 @@ do
   press(P, sliceFor(P, "portal"))
   tick(P, 0.4)
   press(P, ringButtons(P)[1], "RightButton")
-  for _, r in ipairs(m.buttons) do if r._shown then last = r end end
-  press(P, last)
+  rows = {}
+  for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
+  press(P, rows[#rows - 1])
   check(P.macros[P.env.GetMacroIndexByName("RP orgrimmar")].body == "/cast Portal: Orgrimmar\n/rp orgrimmar", "a city: its portal and its line")
   closeWheel(P)
 
