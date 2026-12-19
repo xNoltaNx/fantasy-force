@@ -1510,8 +1510,8 @@ export const SCENES = {
     client.weaponEnchant = { hasMH = true, mhExp = 480000, mhCharges = 0, mhID = 265 }
     FM.enter()
     FM.frame:ClearAllPoints()
-    FM.frame:SetPoint("CENTER", UI, "CENTER", 0, 0)
-    P.crop({ FM.frame, FM.crestWrap }, 20)
+    FM.frame:SetPoint("CENTER", UI, "CENTER", 0, -24)
+    P.crop({ FM.frame, FM.crestWrap, FM.signWrap, FM.dangleWrap }, 20)
   `, 'P.rpCrop'],
   // Fishing Mode Still 2: Main T pie in Fishing Mode spotlighting the single Combat Gear slice cleanly highlighted
   // and hovered on the main pie (matching Director Note 1; Professions -> Fishing stays Trade_Fishing without duplicating).

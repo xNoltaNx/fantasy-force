@@ -257,7 +257,7 @@ do
   check(C.env.FantasyForceCharDB.fishingMode.prevSoftInteract == "1", "saved previous SoftTargetInteract CVar")
   check(C.env.GetCVar("SoftTargetInteract") == "3", "enabled SoftTargetInteract = 3")
 
-  -- Tacklebox UI checks (including bespoke custom Warcraft textures FishTackleBg + FishCrest)
+  -- Tacklebox UI checks (including bespoke custom Warcraft textures FishTackleBg, FishCrest, FishSign, FishDangle)
   local box = FM.frame
   check(box and box:IsShown(), "Tacklebox shown on enter")
   check(box:GetWidth() == 310, "Tacklebox width is 310")
@@ -265,6 +265,10 @@ do
     "Tacklebox backdrop binds Media\\FishTackleBg: " .. tostring(FM.bgTex and FM.bgTex:GetTexture()))
   check(FM.crestTex and tostring(FM.crestTex:GetTexture()):find("Media\\FishCrest", 1, true),
     "Tacklebox crest binds Media\\FishCrest: " .. tostring(FM.crestTex and FM.crestTex:GetTexture()))
+  check(FM.signTex and tostring(FM.signTex:GetTexture()):find("Media\\FishSign", 1, true),
+    "Tacklebox sign binds Media\\FishSign: " .. tostring(FM.signTex and FM.signTex:GetTexture()))
+  check(FM.dangleTex and tostring(FM.dangleTex:GetTexture()):find("Media\\FishDangle", 1, true),
+    "Tacklebox hanging bait binds Media\\FishDangle: " .. tostring(FM.dangleTex and FM.dangleTex:GetTexture()))
   check(FM.statusText:GetText() == "Ready", "status badge reads Ready")
   check(FM.poleName:GetText() == "Arcanite Fishing Pole", "pole strip names Arcanite Fishing Pole")
   check(FM.baitStatus:GetText() == "No bait active", "bait readout shows No bait active when no weapon enchant")
@@ -720,4 +724,6 @@ do
   end
   checkTga32("FishTackleBg.tga", 512, 512)
   checkTga32("FishCrest.tga", 128, 128)
+  checkTga32("FishSign.tga", 512, 256)
+  checkTga32("FishDangle.tga", 256, 256)
 end

@@ -29,6 +29,8 @@ local FM = {
   FALLBACK_COMBAT_ICON = "Interface\\Icons\\Ability_DualWield",
   BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishTackleBg",
   CREST_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishCrest",
+  SIGN_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishSign",
+  DANGLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishDangle",
   BAIT_COLS = 6,
   BAIT_SIZE = 35,
   BAIT_GAP = 6,
@@ -1075,6 +1077,28 @@ function FM.makeTacklebox()
   crestTex:SetAllPoints(crestWrap)
   crestTex:SetTexture(FM.CREST_TEX)
   FM.crestWrap, FM.crestTex = crestWrap, crestTex
+
+  -- Hand-painted askew "Gone Fishin'" wooden sign perched on top of the Tacklebox
+  local signWrap = newFrame("Frame", nil, f)
+  signWrap:SetSize(212, 106)
+  signWrap:SetPoint("BOTTOM", f, "TOP", 10, -24)
+  try(signWrap.SetFrameLevel, signWrap, 35)
+  signWrap:EnableMouse(false)
+  local signTex = signWrap:CreateTexture(nil, "OVERLAY")
+  signTex:SetAllPoints(signWrap)
+  signTex:SetTexture(FM.SIGN_TEX)
+  FM.signWrap, FM.signTex = signWrap, signTex
+
+  -- Hand-painted WoW-themed bait & lures hanging off the top-right brass corner clasp
+  local dangleWrap = newFrame("Frame", nil, f)
+  dangleWrap:SetSize(118, 118)
+  dangleWrap:SetPoint("TOP", f, "TOPRIGHT", 0, -24)
+  try(dangleWrap.SetFrameLevel, dangleWrap, 35)
+  dangleWrap:EnableMouse(false)
+  local dangleTex = dangleWrap:CreateTexture(nil, "OVERLAY")
+  dangleTex:SetAllPoints(dangleWrap)
+  dangleTex:SetTexture(FM.DANGLE_TEX)
+  FM.dangleWrap, FM.dangleTex = dangleWrap, dangleTex
 
   -- Header band: "Fishing Mode" (left of center latch) + live status pill + X button (right of center latch)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
