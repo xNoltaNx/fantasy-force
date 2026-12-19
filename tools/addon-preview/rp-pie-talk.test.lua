@@ -225,6 +225,9 @@ local function geoCheck(what, k, spots, i, screen)
   local s = spots[i]
   local geo = G.bubble(k, s, spots, screen)
   check(geo and #geo.angles == k, what .. ": " .. k .. " choices round the bubble")
+  check(geo.gap == nil, what .. ": full-circle North-fixed bubble has no gap")
+  check(geo.tail ~= nil and angleOff(atan2(-geo.x, -geo.y), geo.tail) < 1e-6, what .. ": geo.tail faces parent slice")
+  if k > 0 then check(geo.angles[1] == 0, what .. ": item #1 is North-fixed at 12:00") end
   local bx, by = s.x + geo.x, s.y + geo.y
   for j, o in ipairs(spots) do
     check(dist(bx, by, o.x, o.y) >= geo.R + HR, what .. ": the bubble lies over slice " .. j)
@@ -232,11 +235,12 @@ local function geoCheck(what, k, spots, i, screen)
   check(dist(bx, by, 0, 0) >= geo.R + HR, what .. ": the bubble lies over the pie's middle")
   check(geo.r + HR <= geo.R and geo.r - HR >= geo.dead, what .. ": its choices inside it, clear of its middle")
   for j, a in ipairs(geo.angles) do
+    local wantA = ((j - 1) * 2 * pi / k) % (2 * pi)
+    check(angleOff(a, wantA) < 1e-9, what .. ": choice " .. j .. " North-fixed")
     local a2 = geo.angles[j % k + 1]
-    if k > 1 and j < k then
+    if k > 1 then
       check(dist(sin(a) * geo.r, cos(a) * geo.r, sin(a2) * geo.r, cos(a2) * geo.r) >= W.BTN + W.GAP - 0.01, what .. ": choices touch")
     end
-    check(angleOff(a, geo.gap) > 0.5 * (2 * pi / (k + 1)), what .. ": choice " .. j .. " where the tail meets it")
   end
   if screen then
     local x, y = screen.x + bx, screen.y + by
@@ -276,7 +280,11 @@ do
     if o ~= talk then check(abs(o:GetAlpha() - W.BACK_ALPHA) < 0.005, o.sit.label .. " well back") end
   end
   clearOfPie(Z, "Talk's bubble")
-  for _, rb in ipairs(out(Z)) do check(not rb.hover, "at its tail nothing is picked (" .. rb.item.label .. ")") end
+  check(out(Z)[1].angle == 0, "Talk bubble item #1 is North-fixed at 12:00")
+  local trx, try_ = G.ringCentre()
+  mouse(Z, trx + 3, try_ - 2)
+  tick(Z, 0.1)
+  for _, rb in ipairs(out(Z)) do check(not rb.hover, "in its middle dead zone nothing is picked (" .. rb.item.label .. ")") end
   local grats = ringFor(Z, "grats")
   check(grats.item.icon == R.ICON_DIR .. R.ICONS.grats, "Grats wears its own picture in the bubble")
   toward(Z, grats, 90)

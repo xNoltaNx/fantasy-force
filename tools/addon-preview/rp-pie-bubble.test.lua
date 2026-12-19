@@ -158,6 +158,11 @@ local function geoCheck(what, k, spots, i, screen)
   local s = spots[i]
   local geo = G.bubble(k, s, spots, screen)
   check(geo and #geo.angles == k, what .. ": " .. k .. " choices round the bubble")
+  check(geo.gap == nil, what .. ": full-circle North-fixed bubble has no gap (got " .. tostring(geo.gap) .. ")")
+  check(geo.tail ~= nil and angleOff(atan2(-geo.x, -geo.y), geo.tail) < 1e-6, what .. ": geo.tail faces the parent slice")
+  if k > 0 then
+    check(geo.angles[1] == 0, what .. ": item #1 is exact 12:00 North (got " .. tostring(geo.angles[1]) .. ")")
+  end
   local bx, by = s.x + geo.x, s.y + geo.y
   for j, o in ipairs(spots) do
     check(dist(bx, by, o.x, o.y) >= geo.R + HR, what .. ": the bubble lies over slice " .. j .. " (" .. dist(bx, by, o.x, o.y)
@@ -167,6 +172,8 @@ local function geoCheck(what, k, spots, i, screen)
   check(geo.r + HR <= geo.R, what .. ": its choices inside it")
   check(geo.r - HR >= geo.dead, what .. ": its middle (dead zone) clear")
   for j, a in ipairs(geo.angles) do
+    local wantA = ((j - 1) * 2 * pi / k) % (2 * pi)
+    check(angleOff(a, wantA) < 1e-9, what .. ": choice " .. j .. " North-fixed at " .. wantA .. " (got " .. a .. ")")
     local px, py = bx + sin(a) * geo.r, by + cos(a) * geo.r
     for n, o in ipairs(spots) do
       check(dist(px, py, o.x, o.y) >= 2 * HR, what .. ": choice " .. j .. " lies over slice " .. n)
@@ -176,9 +183,7 @@ local function geoCheck(what, k, spots, i, screen)
       check(dist(px, py, bx + sin(a2) * geo.r, by + cos(a2) * geo.r) >= W.BTN + W.GAP - 0.01, what .. ": choices "
         .. j .. " and " .. j2 .. " touch")
     end
-    check(angleOff(a, geo.gap) > 0.5 * (2 * pi / (k + 1)), what .. ": choice " .. j .. " where the tail meets it")
   end
-  check(angleOff(atan2(-geo.x, -geo.y), geo.gap) < 1e-6, what .. ": the tail's gap faces the slice")
   check(dist(0, 0, geo.x, geo.y) >= W.BTN / 2 + geo.R, what .. ": the bubble clear of its own slice")
   if screen then
     local x, y = screen.x + bx, screen.y + by
@@ -202,6 +207,31 @@ do
   -- unturned in the open: straight out along the slice's line
   local geo = G.bubble(5, spots8[3], spots8, { x = SW / 2, y = SH / 2, w = SW, h = SH })
   check(angleOff(atan2(geo.x, geo.y), atan2(spots8[3].x, spots8[3].y)) < 1e-6, "in the open: out along the slice's line")
+  -- swinging at every screen edge/corner rotates placement (dir/tail) but NEVER rotates icon angles!
+  local base12 = G.bubble(12, spots8[1], spots8, { x = SW / 2, y = SH / 2, w = SW, h = SH })
+  local swung = false
+  for _, at in ipairs({
+    { SW / 2, SH - 40 }, { SW / 2, 40 }, { 60, SH / 2 }, { SW - 60, SH / 2 },
+    { 60, SH - 40 }, { SW - 60, SH - 40 }, { 60, 40 }, { SW - 60, 40 },
+  }) do
+    local spots = W.layout(8, at[1], at[2], SW, SH)
+    local edgeGeo = geoCheck("edge " .. at[1] .. "," .. at[2] .. ", slice 1, 12 choices", 12, spots, 1,
+      { x = at[1], y = at[2], w = SW, h = SH })
+    if angleOff(edgeGeo.dir, base12.dir) > 0.1 then swung = true end
+    for j = 1, 12 do
+      check(edgeGeo.angles[j] == base12.angles[j],
+        "edge " .. at[1] .. "," .. at[2] .. " angle " .. j .. " matches center identically")
+    end
+  end
+  check(swung, "edge placement actually swung the bubble while keeping North-fixed angles identical")
+  -- G.pick: center dead zone (G.B_DEAD) cancels cleanly, all 360 degrees outside pick the exact North-fixed icon
+  check(G.pick(base12.angles, 0, 0, base12.gap, base12.dead) == nil, "dead zone center returns nil")
+  check(G.pick(base12.angles, 10, -10, base12.gap, base12.dead) == nil, "inside G.B_DEAD returns nil")
+  for j = 1, 12 do
+    local a = base12.angles[j]
+    check(G.pick(base12.angles, sin(a) * 40, cos(a) * 40, base12.gap, base12.dead) == j,
+      "G.pick selects North-fixed icon #" .. j)
+  end
   local spots13 = W.layout(13, SW / 2, SH / 2, SW, SH)
   for i = 1, 13 do
     for _, k in ipairs({ 3, 5, 8 }) do geoCheck("13 slices, slice " .. i .. ", " .. k .. " choices", k, spots13, i, nil) end
@@ -246,8 +276,12 @@ for _, layout in ipairs({ "ring", "bubble" }) do
       local x, y = centre(Z, bead)
       check(dist(x, y, px, py) < dist(rx, ry, px, py), "bubble: a bead between Portal and the bubble")
     end
-    -- where the flick came in (Portal's side of the bubble): nothing picked
-    for _, rb in ipairs(out(Z)) do check(not rb.hover, "bubble: at its tail nothing is picked (" .. rb.item.label .. ")") end
+    -- item #1 is always North-fixed at 12:00 (0 rad)
+    check(out(Z)[1].angle == 0, "bubble: item #1 is North-fixed at 12:00")
+    -- in its middle (dead zone): nothing picked
+    mouse(Z, rx + 4, ry - 3)
+    tick(Z, 0.1)
+    for _, rb in ipairs(out(Z)) do check(not rb.hover, "bubble: in its middle nothing is picked (" .. rb.item.label .. ")") end
   else
     check(math.abs(rx - px) < 0.5 and math.abs(ry - py) < 0.5, "ring: round Portal")
     check(not (G.bub and G.bub:IsShown()), "ring: no bubble")
@@ -264,19 +298,17 @@ for _, layout in ipairs({ "ring", "bubble" }) do
   check(not (G.bub and G.bub:IsShown()), layout .. ": no bubble left behind")
 end
 
--- bubble: let go at its tail or in its middle: nothing
+-- bubble: let go in its middle (dead zone): nothing
 do
-  for _, where in ipairs({ "tail", "middle" }) do
+  for _, off in ipairs({ { 0, 0 }, { 4, -3 }, { -8, 6 } }) do
     flickTo(Z, "portal")
-    if where == "middle" then
-      local rx, ry = G.ringCentre()
-      mouse(Z, rx + 4, ry - 3)
-      tick(Z, 0.1)
-    end
-    for _, rb in ipairs(out(Z)) do check(not rb.hover, "bubble, " .. where .. ": nothing picked") end
+    local rx, ry = G.ringCentre()
+    mouse(Z, rx + off[1], ry + off[2])
+    tick(Z, 0.1)
+    for _, rb in ipairs(out(Z)) do check(not rb.hover, "bubble, middle dead zone: nothing picked") end
     local n, casts = #(Z.said or {}), #Z.casts
     FakeGame.keyUp(Z, "T")
-    check(#Z.casts == casts and #(Z.said or {}) == n and not W.shown(), "bubble: let go at its " .. where .. ": nothing")
+    check(#Z.casts == casts and #(Z.said or {}) == n and not W.shown(), "bubble: let go in its middle dead zone: nothing")
     tick(Z, 0.4)
   end
   -- back to the pie's middle: the bubble shuts, the pie forward
@@ -326,18 +358,24 @@ do
   FakeGame.enterCombat(Z)
   flickTo(Z, "portal")
   check(G.isOpen() and G.cur.layout == "bubble", "in a fight: the bubble opens the same")
-  for _, rb in ipairs(out(Z)) do check(not rb.hover, "in a fight: at its tail nothing is picked") end
+  local frx, fry = G.ringCentre()
+  mouse(Z, frx + 3, fry - 2)
+  tick(Z, 0.1)
+  for _, rb in ipairs(out(Z)) do check(not rb.hover, "in a fight: in its middle dead zone nothing is picked") end
   toward(Z, ringFor(Z, "orgrimmar"), 70)
   local n, casts = #(Z.said or {}), #Z.casts
   FakeGame.keyUp(Z, "T")
   check(#Z.casts == casts + 1 and lastCast(Z).spell == "Portal: Orgrimmar", "in a fight: the game's own /cast, from the key")
   check(sentLine(Z, "orgrimmar", n), "in a fight: and its line")
   tick(Z, 0.4)
-  -- let go at the tail in a fight: the game's snippet picks nothing there either
+  -- let go in the middle dead zone in a fight: the game's snippet picks nothing there either
   flickTo(Z, "portal")
+  frx, fry = G.ringCentre()
+  mouse(Z, frx + 2, fry + 2)
+  tick(Z, 0.1)
   casts = #Z.casts
   FakeGame.keyUp(Z, "T")
-  check(#Z.casts == casts, "in a fight, let go at its tail: nothing cast")
+  check(#Z.casts == casts, "in a fight, let go in its middle dead zone: nothing cast")
   tick(Z, 0.4)
   -- the switch in a fight: kept, and the game's snippets take it once the fight's over
   G.setLayout("ring")
@@ -359,6 +397,7 @@ do
   check(G.isOpen(), "near the corner: the bubble opens at Portal")
   tick(Z, 0.3)
   clearOfPie(Z, "the corner")
+  check(G.cur.geo and G.cur.geo.gap == nil and G.cur.geo.angles[1] == 0, "near the corner: icons stay North-fixed at 12:00")
   toward(Z, ringFor(Z, "thunderbluff"), 60)
   casts = #Z.casts
   FakeGame.keyUp(Z, "T")

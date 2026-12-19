@@ -25,9 +25,17 @@ local TA = {
   ICON = R.ICON_DIR .. "INV_Misc_Coin_02",
   MAGE_ICON = R.ICON_DIR .. "INV_Drink_18",
   LEDGER_ICON = R.ICON_DIR .. "INV_Misc_Note_01",
+  PORTAL_ICONS = {
+    Horde = R.ICON_DIR .. "Spell_Arcane_PortalOrgrimmar",
+    Alliance = R.ICON_DIR .. "Spell_Arcane_PortalStormWind",
+  },
+  WATER_ICON = R.ICON_DIR .. "INV_Drink_18",
+  FOOD_ICON = R.ICON_DIR .. "INV_Misc_Food_10",
+  RUNE_OF_PORTALS = 17032,
   WIN_W = 516,
-  WIN_H = 528,
-  ROW_H = 22,
+  WIN_H = 578,
+  ROW_H = 28,
+  ICON_SIZE = 22,
   VISIBLE_ROWS = 8,
 }
 ns.rpTradeAd = TA
@@ -499,6 +507,52 @@ local function formatPartnerRecord(rec)
   return partner .. " \226\128\148 " .. body
 end
 
+local function summaryHasCoin(summary, coin, coinShort)
+  if summary == "" then return false end
+  if strfind(summary, coin, 1, true) then return true end
+  local pos = 1
+  while true do
+    local s, e = strfind(summary, coinShort, pos, true)
+    if not s then return false end
+    local prev = s > 1 and strsub(summary, s - 1, s - 1) or ""
+    local next_ = e < #summary and strsub(summary, e + 1, e + 1) or ""
+    if not prev:match("%d") and not next_:match("%a") then return true end
+    pos = e + 1
+  end
+end
+
+local function normalizeSummaryEntry(entry)
+  if type(entry) == "string" then
+    local s = trim(entry)
+    return s ~= "" and s or nil
+  end
+  if type(entry) ~= "table" then return nil end
+  if entry.overflow or entry.isOverflow then return nil end
+  local partner = trim(entry.partner)
+  if partner == "" then
+    local txt = trim(entry.text or entry.line)
+    if txt ~= "" then return txt end
+    partner = "Unknown"
+  end
+  local summary = trim(entry.summary)
+  local parts = {}
+  if summary ~= "" then parts[#parts + 1] = summary end
+  local money = floor(num(entry.money, 0))
+  if money ~= 0 then
+    local coinShort = formatCoinShort(money)
+    local coin = (money > 0 and "+" or "-") .. coinShort
+    if not summaryHasCoin(summary, coin, coinShort) then
+      parts[#parts + 1] = coin
+    end
+  end
+  local enchants = type(entry.enchants) == "table" and #entry.enchants or floor(num(entry.enchants, 0))
+  if enchants > 0 and not strfind(strlower(summary), "enchant", 1, true) then
+    parts[#parts + 1] = enchants == 1 and "1 enchant" or (tostring(enchants) .. " enchants")
+  end
+  local body = #parts > 0 and concat(parts, ", ") or "open balance"
+  return partner .. " \226\128\148 " .. body
+end
+
 function TA.ledgerSummary(maxPartners)
   local maxN = max(1, floor(num(maxPartners, 4)))
   local L = ns.tradeLedger
@@ -508,32 +562,19 @@ function TA.ledgerSummary(maxPartners)
       if type(res.lines) == "table" then
         local lines = {}
         for _, entry in ipairs(res.lines) do
-          if type(entry) == "string" and entry ~= "" then
-            lines[#lines + 1] = entry
-          elseif type(entry) == "table" and not entry.overflow then
-            local partner = trim(entry.partner)
-            if partner == "" then partner = "Unknown" end
-            local parts = {}
-            local sum = trim(entry.summary)
-            if sum ~= "" then parts[#parts + 1] = sum end
-            local m = floor(num(entry.money, 0))
-            if m ~= 0 and not strfind(sum, "g", 1, true) and not strfind(sum, "s", 1, true) and not strfind(sum, "c", 1, true) then
-              parts[#parts + 1] = (m > 0 and "+" or "-") .. formatCoinShort(m)
-            end
-            local enc = floor(num(entry.enchants, 0))
-            if enc > 0 and not strfind(strlower(sum), "enchant", 1, true) then
-              parts[#parts + 1] = enc == 1 and "1 enchant" or (tostring(enc) .. " enchants")
-            end
-            lines[#lines + 1] = partner .. " \226\128\148 " .. (#parts > 0 and concat(parts, ", ") or "open balance")
-          end
+          if #lines >= maxN then break end
+          local line = normalizeSummaryEntry(entry)
+          if line then lines[#lines + 1] = line end
         end
         local total = num(res.openCount, num(res.total, #lines))
         local more = num(res.overflow, num(res.more, max(0, total - #lines)))
         return lines, total, more
       end
       local lines = {}
-      for i = 1, min(#res, maxN) do
-        if type(res[i]) == "string" and res[i] ~= "" then lines[#lines + 1] = res[i] end
+      for i = 1, #res do
+        if #lines >= maxN then break end
+        local line = normalizeSummaryEntry(res[i])
+        if line then lines[#lines + 1] = line end
       end
       local total = num(extraTotal, #res)
       local more = max(0, total - #lines)
@@ -863,6 +904,212 @@ function TA.profIcon(profName)
   return R.ICON_DIR .. (spec and spec.icon or R.ICON_NONE)
 end
 
+local QUALITY_BORDER_FALLBACK = {
+  [0] = { 0.55, 0.55, 0.55, 0.85 },
+  [1] = { 0.78, 0.76, 0.72, 0.88 },
+  [2] = { 0.12, 1.00, 0.00, 0.95 },
+  [3] = { 0.00, 0.56, 1.00, 0.95 },
+  [4] = { 0.74, 0.35, 1.00, 0.95 },
+  [5] = { 1.00, 0.50, 0.00, 0.95 },
+}
+local BRONZE_BORDER = { 0.58, 0.45, 0.24, 0.85 }
+
+local function isUsableIcon(icon)
+  if icon == nil or isSecret(icon) then return false end
+  if icon == "" or icon == 0 or icon == 134400 then return false end
+  if type(icon) == "string" and strfind(strlower(icon), "inv_misc_questionmark", 1, true) then return false end
+  return true
+end
+
+local function safeItemQuality(itemID)
+  if not itemID then return nil end
+  local q = try(C_Item and C_Item.GetItemQualityByID, itemID)
+  if not isSecret(q) and type(q) == "number" then return q end
+  local _, _, iq = try((C_Item and C_Item.GetItemInfo) or GetItemInfo, itemID)
+  if not isSecret(iq) and type(iq) == "number" then return iq end
+  return nil
+end
+
+local function qualityBorderColor(q)
+  if type(q) == "number" then
+    if q >= 2 and type(ITEM_QUALITY_COLORS) == "table" and type(ITEM_QUALITY_COLORS[q]) == "table" then
+      local c = ITEM_QUALITY_COLORS[q]
+      if type(c.r) == "number" then return c.r, c.g, c.b, 0.95 end
+    end
+    local fb = QUALITY_BORDER_FALLBACK[q]
+    if fb then return fb[1], fb[2], fb[3], fb[4] end
+  end
+  return BRONZE_BORDER[1], BRONZE_BORDER[2], BRONZE_BORDER[3], BRONZE_BORDER[4]
+end
+
+local function safeItemCount(itemID)
+  if not itemID then return 0 end
+  local fn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  if type(fn) ~= "function" then return 0 end
+  local n = try(fn, itemID)
+  if isSecret(n) then return 0 end
+  return max(0, floor(num(n, 0)))
+end
+
+local function safeItemName(itemID, fallback)
+  if itemID then
+    local n = type(x.itemName) == "function" and try(x.itemName, itemID) or nil
+    if isSecret(n) or type(n) ~= "string" or n == "" then
+      n = try(C_Item and C_Item.GetItemNameByID, itemID)
+    end
+    if isSecret(n) or type(n) ~= "string" or n == "" then
+      n = try((C_Item and C_Item.GetItemInfo) or GetItemInfo, itemID)
+    end
+    if not isSecret(n) and type(n) == "string" and n ~= "" then return n end
+  end
+  if type(fallback) == "string" and fallback ~= "" then return fallback end
+  return itemID and ("Item #" .. tostring(itemID)) or "Reagent"
+end
+
+-- Shared recipe/item icon resolver:
+--   1. Crafted item (entry.item): real item icon (guarding against secret/134400) + item quality border color.
+--   2. Recipe/enchant spell (entry.id): live spell texture (falling back cleanly for generic Enchanting textures) + bronze border.
+--   3. Fallback: TA.profIcon(prof) + bronze border.
+function TA.recipeIcon(profName, entry)
+  local prof = canonicalProf(profName) or profName
+  entry = type(entry) == "table" and entry or {}
+  if entry.item then
+    local icon = type(x.itemIcon) == "function" and try(x.itemIcon, entry.item) or nil
+    if not isUsableIcon(icon) then icon = try(C_Item and C_Item.GetItemIconByID, entry.item) end
+    if not isUsableIcon(icon) then icon = try(GetItemIcon, entry.item) end
+    if not isUsableIcon(icon) then
+      local _, _, _, _, inst = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, entry.item)
+      icon = inst
+    end
+    local q = safeItemQuality(entry.item)
+    local br, bg, bb, ba = qualityBorderColor(q or 1)
+    if isUsableIcon(icon) then
+      return icon, br, bg, bb, ba, q
+    end
+    return TA.profIcon(prof), br, bg, bb, ba, q
+  end
+  if entry.id then
+    local tex = try(C_Spell and C_Spell.GetSpellTexture, entry.id)
+    if not isUsableIcon(tex) then tex = try(GetSpellTexture, entry.id) end
+    local genericEnchant = (prof == "Enchanting") and (tex == 136240 or tex == 136244
+      or (type(tex) == "string" and strfind(strlower(tex), "trade_engraving", 1, true) ~= nil))
+    if isUsableIcon(tex) and not genericEnchant then
+      return tex, BRONZE_BORDER[1], BRONZE_BORDER[2], BRONZE_BORDER[3], BRONZE_BORDER[4], nil
+    end
+  end
+  return TA.profIcon(prof), BRONZE_BORDER[1], BRONZE_BORDER[2], BRONZE_BORDER[3], BRONZE_BORDER[4], nil
+end
+
+function TA.mageServiceIcon(key)
+  if key == "portals" then
+    return playerFaction() == "Alliance" and TA.PORTAL_ICONS.Alliance or TA.PORTAL_ICONS.Horde
+  end
+  if key == "water" then return TA.WATER_ICON end
+  if key == "food" then return TA.FOOD_ICON end
+  return TA.MAGE_ICON
+end
+
+local function tipAnchorFor(owner)
+  local rEdge = owner and try(owner.GetRight, owner)
+  local sw = num(try(UIParent and UIParent.GetWidth, UIParent), 1440)
+  if not isSecret(rEdge) and type(rEdge) == "number" and rEdge > sw - 340 then
+    return "ANCHOR_LEFT"
+  end
+  return "ANCHOR_RIGHT"
+end
+
+local function placeRowTip(tt, owner)
+  local anchor = tipAnchorFor(owner)
+  try(tt.SetOwner, tt, owner, "ANCHOR_NONE")
+  try(tt.ClearAllPoints, tt)
+  if anchor == "ANCHOR_LEFT" then
+    try(tt.SetPoint, tt, "RIGHT", owner, "LEFT", -20, 0)
+  else
+    try(tt.SetPoint, tt, "LEFT", owner, "RIGHT", 20, 0)
+  end
+end
+
+-- Full WoW item/recipe tooltip + live reagent bag counts + trade ad toggle hint.
+function TA.showRecipeTip(owner, profName, entry)
+  local tt = GameTooltip
+  if not (tt and owner and type(entry) == "table") then return nil end
+  placeRowTip(tt, owner)
+  local shown = false
+  if entry.item then
+    shown = (type(tt.SetItemByID) == "function" and pcall(tt.SetItemByID, tt, entry.item))
+      or (type(tt.SetHyperlink) == "function" and pcall(tt.SetHyperlink, tt, "item:" .. tostring(entry.item)))
+  elseif entry.id then
+    shown = (type(tt.SetHyperlink) == "function" and pcall(tt.SetHyperlink, tt, "enchant:" .. tostring(entry.id)))
+      or (type(tt.SetSpellByID) == "function" and pcall(tt.SetSpellByID, tt, entry.id))
+      or (type(tt.SetHyperlink) == "function" and pcall(tt.SetHyperlink, tt, "spell:" .. tostring(entry.id)))
+  end
+  local linesN = num(try(tt.NumLines, tt), 0)
+  if not shown or linesN == 0 then
+    try(tt.SetText, tt, entry.name or "Recipe", 1, 0.82, 0)
+  end
+  local reagents = type(entry.reagents) == "table" and entry.reagents or nil
+  if reagents and #reagents > 0 then
+    try(tt.AddLine, tt, " ")
+    try(tt.AddLine, tt, "Reagents:", 1, 0.82, 0)
+    for _, r in ipairs(reagents) do
+      if type(r) == "table" then
+        local rid = r.id or r.item
+        local need = max(1, floor(num(r.count, 1)))
+        local have = rid and safeItemCount(rid) or 0
+        local rname = safeItemName(rid, r.name)
+        local ok = have >= need
+        local cr, cg, cb = ok and 0.35 or 1, ok and 0.95 or 0.45, ok and 0.45 or 0.45
+        local countStr = tostring(have) .. " / " .. tostring(need)
+        if type(tt.AddDoubleLine) == "function" then
+          try(tt.AddDoubleLine, tt, rname, countStr, cr, cg, cb, cr, cg, cb)
+        else
+          try(tt.AddLine, tt, rname .. "  " .. countStr, cr, cg, cb)
+        end
+      end
+    end
+  end
+  try(tt.AddLine, tt, " ")
+  try(tt.AddLine, tt, "Click to pin/hide in your Trade Ad", 1, 0.82, 0, true)
+  try(tt.Show, tt)
+  return tt
+end
+
+function TA.showMageServiceTip(owner, key, off)
+  local tt = GameTooltip
+  if not (tt and owner and key) then return nil end
+  off = type(off) == "table" and off or TA.mageOfferings()
+  placeRowTip(tt, owner)
+  if key == "portals" then
+    try(tt.SetText, tt, "Portals", 1, 0.82, 0)
+    if #off.portals > 0 then
+      try(tt.AddLine, tt, "Detected cities: " .. concat(off.portals, ", "), 1, 1, 1, true)
+    else
+      try(tt.AddLine, tt, "No portal spells learned yet.", 0.72, 0.72, 0.72, true)
+    end
+    local runes = safeItemCount(TA.RUNE_OF_PORTALS)
+    local ok = runes > 0
+    local cr, cg, cb = ok and 0.35 or 1, ok and 0.95 or 0.45, ok and 0.45 or 0.45
+    try(tt.AddLine, tt, " ")
+    if type(tt.AddDoubleLine) == "function" then
+      try(tt.AddDoubleLine, tt, "Rune of Portals", tostring(runes) .. " in bags", cr, cg, cb, cr, cg, cb)
+    else
+      try(tt.AddLine, tt, "Rune of Portals  " .. tostring(runes) .. " in bags", cr, cg, cb)
+    end
+  elseif key == "water" then
+    try(tt.SetText, tt, "Conjure Water", 1, 0.82, 0)
+    try(tt.AddLine, tt, off.water and "Learned - offered in your Water & Portals delivery ad."
+      or "Not learned yet.", off.water and 1 or 0.72, off.water and 1 or 0.72, off.water and 1 or 0.72, true)
+  elseif key == "food" then
+    try(tt.SetText, tt, "Conjure Food", 1, 0.82, 0)
+    try(tt.AddLine, tt, off.food and "Learned - offered in your Water & Portals delivery ad."
+      or "Not learned yet.", off.food and 1 or 0.72, off.food and 1 or 0.72, off.food and 1 or 0.72, true)
+  end
+  try(tt.AddLine, tt, " ")
+  try(tt.AddLine, tt, "Click to include/exclude in your Water & Portals ad", 1, 0.82, 0, true)
+  try(tt.Show, tt)
+  return tt
+end
+
 -- ---------------------------------------------------- per-character settings --
 
 function TA.defaultStyle()
@@ -987,6 +1234,9 @@ function TA.curate(profName, recipes, prefs)
       rows[#rows + 1] = {
         name = nm,
         short = (spotShort and spotShort ~= "") and spotShort or stripRecipePrefix(prof, nm),
+        id = type(entry) == "table" and entry.id or nil,
+        item = type(entry) == "table" and entry.item or nil,
+        reagentList = type(entry) == "table" and type(entry.reagents) == "table" and entry.reagents or nil,
         pinned = isPinned,
         spotlight = spotIdx ~= nil,
         spotIdx = spotIdx or 9999,
@@ -1642,28 +1892,74 @@ local function makePill(parent, onClick)
   return b
 end
 
+local HOVER_FILL = { 0.66, 0.48, 0.15, 0.24, to = { 0.30, 0.22, 0.07, 0.06 }, across = true }
+local HOVER_BAR = { 0.95, 0.78, 0.30, 0.95 }
+
 local function makeRecipeRow(parent, width, onClick)
   local row = newFrame("Button", nil, parent)
   if not row then return nil end
   row:SetSize(width, TA.ROW_H)
   ui.lookRow(row)
+  -- Warm antique-gold mouseover highlight (matching approved hover bar style)
+  row.hoverFill = row:CreateTexture(nil, "BACKGROUND", nil, -5)
+  row.hoverFill:SetAllPoints()
+  ui.paint(row.hoverFill, HOVER_FILL)
+  row.hoverFill:Hide()
+  row.hoverBar = row:CreateTexture(nil, "BORDER", nil, 1)
+  row.hoverBar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+  row.hoverBar:SetPoint("BOTTOMRIGHT", row, "BOTTOMLEFT", 2, 0)
+  ui.paint(row.hoverBar, HOVER_BAR)
+  row.hoverBar:Hide()
+
+  local function enterRow()
+    row.hoverFill:Show()
+    row.hoverBar:Show()
+    if row.mageKey then
+      TA.showMageServiceTip(row, row.mageKey, row.mageOff)
+    elseif row.entry then
+      TA.showRecipeTip(row, row.prof, row.entry)
+    end
+  end
+  local function leaveRow()
+    row.hoverFill:Hide()
+    row.hoverBar:Hide()
+    hideTooltip()
+  end
+
   local cb = ui.check(row, 4, -1, "", function() pcall(onClick, row) end)
   if cb then
     cb:SetSize(18, 18)
     cb:ClearAllPoints()
     cb:SetPoint("LEFT", row, "LEFT", 4, 0)
     try(cb.SetHitRectInsets, cb, 0, 0, 0, 0)
+    cb:SetScript("OnEnter", function() pcall(enterRow) end)
+    cb:SetScript("OnLeave", function() pcall(leaveRow) end)
     row.check = cb
   end
+
+  -- Readable 22x22 item/recipe icon with crisp 1px quality/bronze border
+  local bSize = TA.ICON_SIZE + 2
+  row.iconBorder = row:CreateTexture(nil, "BORDER", nil, 0)
+  row.iconBorder:SetSize(bSize, bSize)
+  row.iconBorder:SetPoint("LEFT", row, "LEFT", 26, 0)
+  row.iconBorder:SetColorTexture(BRONZE_BORDER[1], BRONZE_BORDER[2], BRONZE_BORDER[3], BRONZE_BORDER[4])
+
+  row.icon = row:CreateTexture(nil, "ARTWORK", nil, 0)
+  row.icon:SetSize(TA.ICON_SIZE, TA.ICON_SIZE)
+  row.icon:SetPoint("CENTER", row.iconBorder, "CENTER", 0, 0)
+  try(row.icon.SetTexCoord, row.icon, 0.08, 0.92, 0.08, 0.92)
+
   row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  row.label:SetPoint("LEFT", row, "LEFT", 26, 0)
-  row.label:SetWidth(width - 96)
+  row.label:SetPoint("LEFT", row, "LEFT", 56, 0)
+  row.label:SetWidth(width - 134)
   row.label:SetJustifyH("LEFT")
   try(row.label.SetWordWrap, row.label, false)
   row.right = ui.quietText(row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   row.right:SetPoint("RIGHT", row, "RIGHT", -8, 0)
   row.right:SetJustifyH("RIGHT")
   row:SetScript("OnClick", function(self) pcall(onClick, self) end)
+  row:SetScript("OnEnter", function() pcall(enterRow) end)
+  row:SetScript("OnLeave", function() pcall(leaveRow) end)
   try(row.EnableMouseWheel, row, true)
   return row
 end
@@ -1788,7 +2084,7 @@ function TA.makePicker()
 
   -- Recipe Highlights scrollable list
   local listTop = -266
-  local listBottom = -474
+  local listBottom = -524
   ui.area(f, L.list, 10, listTop, W - 10, listBottom)
   local listTitle = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), L.subtitle)
   listTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 18, listTop - 7)
@@ -1828,7 +2124,7 @@ function TA.makePicker()
   p.emptyText:Hide()
 
   -- Bottom action bar
-  local footY = -492
+  local footY = -542
   p.postBtn = ui.button(f, 12, footY, 118, "Post to Trade", function()
     if not p.prof then return end
     local ok, _, mode = TA.send(p.prof, false)
@@ -2066,24 +2362,37 @@ function TA.drawPicker()
     p.emptyText:Hide()
     for i, row in ipairs(p.rows) do
       local sr = serviceRows[i]
+      row.prof = prof
+      row.entry = nil
       row.recipeName = nil
       row.isShownInAd = false
       row.mageKey = sr and sr.key or nil
+      row.mageOff = sr and off or nil
+      if row.hoverFill then row.hoverFill:Hide() end
+      if row.hoverBar then row.hoverBar:Hide() end
       if sr then
         if row.check then row.check:SetChecked(sr.checked) end
-        row.label:SetText(sr.label .. "  |cff9a9488(" .. sr.detail .. ")|r")
+        if row.icon then
+          row.icon:SetTexture(TA.mageServiceIcon(sr.key))
+          row.icon:Show()
+        end
+        if row.iconBorder then
+          row.iconBorder:SetColorTexture(BRONZE_BORDER[1], BRONZE_BORDER[2], BRONZE_BORDER[3], BRONZE_BORDER[4])
+          row.iconBorder:Show()
+        end
+        row.label:SetText(sr.label .. "  |cffb5ad9e(" .. sr.detail .. ")|r")
         if not sr.known then
-          row.label:SetTextColor(0.55, 0.55, 0.55)
+          row.label:SetTextColor(0.68, 0.66, 0.62)
           row.right:SetText("Not learned")
-          row.right:SetTextColor(0.65, 0.62, 0.58)
+          row.right:SetTextColor(0.75, 0.72, 0.68)
         elseif sr.checked then
           row.label:SetTextColor(1, 1, 1)
           row.right:SetText("Included")
           row.right:SetTextColor(0.55, 0.85, 1)
         else
-          row.label:SetTextColor(0.68, 0.68, 0.68)
+          row.label:SetTextColor(0.78, 0.76, 0.72)
           row.right:SetText("Off")
-          row.right:SetTextColor(0.85, 0.52, 0.52)
+          row.right:SetTextColor(0.95, 0.56, 0.56)
         end
         row.picked = false
         ui.markRow(row, i % 2 == 0)
@@ -2105,6 +2414,9 @@ function TA.drawPicker()
     displayRows[#displayRows + 1] = {
       name = item.name,
       short = item.short,
+      id = item.id,
+      item = item.item,
+      reagents = item.reagentList,
       pinned = item.pinned,
       hidden = false,
       inAd = inAd[item.name] == true,
@@ -2117,6 +2429,9 @@ function TA.drawPicker()
       hiddenList[#hiddenList + 1] = {
         name = r.name,
         short = TA.shortName(prof, r.name),
+        id = r.id,
+        item = r.item,
+        reagents = r.reagents,
         pinned = false,
         hidden = true,
         inAd = false,
@@ -2139,21 +2454,35 @@ function TA.drawPicker()
 
   for i, row in ipairs(p.rows) do
     local d = displayRows[p.offset + i]
+    row.prof = prof
     row.mageKey = nil
+    row.mageOff = nil
+    row.entry = d
     row.recipeName = d and d.name or nil
     row.isShownInAd = d and d.inAd or false
+    if row.hoverFill then row.hoverFill:Hide() end
+    if row.hoverBar then row.hoverBar:Hide() end
     if d then
       local checked = d.pinned or d.inAd
       if row.check then row.check:SetChecked(checked) end
+      local icon, br, bg, bb, ba = TA.recipeIcon(prof, d)
+      if row.icon then
+        row.icon:SetTexture(icon)
+        row.icon:Show()
+      end
+      if row.iconBorder then
+        row.iconBorder:SetColorTexture(br, bg, bb, ba)
+        row.iconBorder:Show()
+      end
       local text = d.short
       if strlower(d.short) ~= strlower(d.name) then
-        text = d.short .. "  |cff9a9488(" .. d.name .. ")|r"
+        text = d.short .. "  |cffb5ad9e(" .. d.name .. ")|r"
       end
       row.label:SetText(text)
       if d.hidden then
-        row.label:SetTextColor(0.55, 0.55, 0.55)
+        row.label:SetTextColor(0.68, 0.66, 0.62)
         row.right:SetText("Hidden")
-        row.right:SetTextColor(0.75, 0.45, 0.45)
+        row.right:SetTextColor(0.95, 0.56, 0.56)
       elseif d.pinned then
         row.label:SetTextColor(1, 1, 1)
         row.right:SetText("Pinned")
@@ -2163,9 +2492,9 @@ function TA.drawPicker()
         row.right:SetText("Auto")
         row.right:SetTextColor(0.55, 0.85, 1)
       else
-        row.label:SetTextColor(0.82, 0.80, 0.76)
+        row.label:SetTextColor(0.86, 0.84, 0.80)
         row.right:SetText("Extra")
-        row.right:SetTextColor(0.65, 0.62, 0.58)
+        row.right:SetTextColor(0.76, 0.73, 0.68)
       end
       row.picked = d.pinned
       ui.markRow(row, i % 2 == 0)

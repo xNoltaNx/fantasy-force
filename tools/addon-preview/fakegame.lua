@@ -730,6 +730,11 @@ function FakeGame.newClient(o)
       for i = 2, #lines do f._lines[i - 1] = lines[i][1] end
       return
     end
+    if it and type(it.tip) == "table" then
+      for _, ln in ipairs(it.tip) do
+        if type(ln) == "table" then f:AddLine(ln[1], ln[2], ln[3], ln[4], ln[5]) else f:AddLine(tostring(ln), 1, 1, 1, true) end
+      end
+    end
     -- the game's item post-calls (TooltipDataProcessor), run once the item is set, as the game does
     if client.ttItemPost then client.ttItemPost(f, { id = tonumber(id) }) end
   end
@@ -737,7 +742,7 @@ function FakeGame.newClient(o)
     local kind, id = tostring(link):match("(%a+):(%d+)")
     f._linkEnchant = kind == "item" and tonumber(tostring(link):match("item:%d+:(%d+)")) or nil
     if kind == "item" then return f:SetItemByID(tonumber(id)) end
-    if kind == "spell" then return f:SetSpellByID(tonumber(id)) end
+    if kind == "spell" or kind == "enchant" then return f:SetSpellByID(tonumber(id)) end
     error("unknown link " .. tostring(link))
   end
   -- (an item in the bags, the game's SetBagItem: one, with the bank's slots, below; integration)
@@ -777,6 +782,11 @@ function FakeGame.newClient(o)
     local s = spell(id)
     if not s then error("unknown spell " .. tostring(id)) end
     f._text, f._textColor, f._lines, f._colors = s.name, { 1, 1, 1 }, {}, {}
+    if type(s.tip) == "table" then
+      for _, ln in ipairs(s.tip) do
+        if type(ln) == "table" then f:AddLine(ln[1], ln[2], ln[3], ln[4], ln[5]) else f:AddLine(tostring(ln), 1, 0.82, 0, true) end
+      end
+    end
   end
 
   -- ----------------------------------------------------------- templates --
@@ -1558,6 +1568,13 @@ function FakeGame.newClient(o)
   env.UnitHasIncomingResurrection = function(unit)
     local m = client.unit(unit)
     return m ~= nil and m.rezzing and true or false
+  end
+  env.UnitCastingInfo = function(unit)
+    if unit ~= "player" or client.casting == nil then return nil end
+    if type(client.casting) == "table" and not (type(env.issecretvalue) == "function" and env.issecretvalue(client.casting)) then
+      return client.casting.name or client.casting[1], client.casting.text or client.casting[2]
+    end
+    return client.casting
   end
   env.IsInGroup = function() return client.group ~= nil and #(client.group.members or {}) > 0 end
   env.IsInRaid = function() return client.group ~= nil and client.group.raid and true or false end

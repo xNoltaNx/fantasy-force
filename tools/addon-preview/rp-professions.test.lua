@@ -479,16 +479,16 @@ do
 
   FakeGame.enterCombat(M)
   check(rp.castNote(btBtn.opt) == "Opens out of combat.", "Bait and Tackle combat note: " .. tostring(rp.castNote(btBtn.opt)))
-  check(rp.castNote(csBtn.opt) == "Casts out of combat.", "Comprehend Scroll combat note: " .. tostring(rp.castNote(csBtn.opt)))
+  check(rp.castNote(csBtn.opt) == "Casts out of combat: in a fight it only speaks.",
+    "Comprehend Scroll combat note: " .. tostring(rp.castNote(csBtn.opt)))
   check(rp.castNote(stBtn.opt) == "Casts out of combat.", "Study combat note: " .. tostring(rp.castNote(stBtn.opt)))
   FakeGame.leaveCombat(M)
   W.close(true)
   tick(M, 0.2)
 
-  -- All 3 silent on flick, click, and action-bar macro
+  -- Bait & Tackle and Study stay silent on flick, click, and action-bar macro
   for _, spec in ipairs({
     { "baitandtackle", "Bait and Tackle" },
-    { "comprehendscroll", "Comprehend Scroll" },
     { "study", "Study" },
   }) do
     local key, spell = spec[1], spec[2]
@@ -501,7 +501,84 @@ do
     check(A.macroBody(M.ns.RpLines.find(rp.list(), key)) == "/cast " .. spell,
       key .. " macroBody omits /rp: " .. tostring(A.macroBody(M.ns.RpLines.find(rp.list(), key))))
   end
-  check(#M.blocked == 0 and #FakeGame.tainted(M) == 0, "zero taint/blocked for Bait & Tackle / Study")
+
+  -- Comprehend Scroll is NOT silent: speaks a Mage scroll-deciphering line on flick, click, /rp comprehendscroll,
+  -- rests on its own rest timer, and keeps /rp comprehendscroll on its action-bar macro.
+  local csSit = M.ns.RpLines.find(rp.list(), "comprehendscroll")
+  check(csSit and not csSit.silent and #csSit.lines == 8,
+    "Comprehend Scroll is non-silent with 8 lines for Mage: " .. tostring(csSit and #csSit.lines))
+  W.tipLines(tt, csSit)
+  local csFullTip = table.concat(M.tooltip._lines, " ")
+  check(csFullTip:find("a random line", 1, true) and csFullTip:find("Casts Comprehend Scroll.", 1, true),
+    "Comprehend Scroll tooltip promises Casts Comprehend Scroll and a random line: " .. csFullTip)
+  check(A.macroBody(csSit) == "/cast Comprehend Scroll\n/rp comprehendscroll",
+    "Comprehend Scroll macroBody includes /rp comprehendscroll: " .. tostring(A.macroBody(csSit)))
+  local csCast, csSaid = castFrom(M, "comprehendscroll")
+  check(csCast == "Comprehend Scroll" and #csSaid >= 1 and not W.shown(),
+    "flick comprehendscroll casts Comprehend Scroll and speaks an RP line")
+  -- Rest timer suppresses immediate repeat line while still casting
+  tick(M, 2)
+  local csCast2, csSaid2 = clickFrom(M, "comprehendscroll")
+  check(csCast2 == "Comprehend Scroll" and #csSaid2 == 0 and not W.shown(),
+    "click comprehendscroll during rest casts quietly")
+  -- After rest expires, click speaks again
+  run(310)
+  local csCast3, csSaid3 = clickFrom(M, "comprehendscroll")
+  check(csCast3 == "Comprehend Scroll" and #csSaid3 >= 1,
+    "click comprehendscroll after rest casts and speaks")
+  -- Direct /rp comprehendscroll command speaks
+  run(310)
+  local beforeSlash = #(M.said or {})
+  FakeGame.runSlash(M, "/rp comprehendscroll")
+  check(#(M.said or {}) > beforeSlash, "/rp comprehendscroll speaks a line")
+
+  -- All 7 RP Voices for Comprehend Scroll: 8 unique lines each, mix of say & emote, gender-neutral, plain ASCII,
+  -- valid R.ANIMS only (zero TALK anims), tokens filled & <= 253 bytes across races, excluded for non-Mages.
+  local C, V, R = M.ns.RpClasses, M.ns.RpVoices, M.ns.RpLines
+  local validAnim = {}
+  for _, a in ipairs(R.ANIMS) do validAnim[a:upper()] = true end
+  local csAll = C.LINES.ALL.comprehendscroll
+  check(type(csAll) == "table", "C.LINES.ALL.comprehendscroll exists")
+  for _, v in ipairs(V.VOICES) do
+    local list = csAll[v.key]
+    check(type(list) == "table" and #list == 8, "comprehendscroll has 8 lines in " .. v.key .. ": got " .. tostring(list and #list))
+    local seen, says, emotes = {}, 0, 0
+    for idx, e in ipairs(list) do
+      local kind, text, anim = e[1], e[2], e[3]
+      check(kind == "say" or kind == "emote", v.key .. "#" .. idx .. " valid kind")
+      if kind == "say" then says = says + 1 else emotes = emotes + 1 end
+      check(type(text) == "string" and #text > 10 and not seen[text], v.key .. "#" .. idx .. " unique non-empty line")
+      seen[text] = true
+      for b = 1, #text do
+        local code = string.byte(text, b)
+        check(code >= 32 and code <= 126, v.key .. "#" .. idx .. " plain ASCII only (byte " .. code .. ")")
+      end
+      local low = " " .. text:lower():gsub("[^%a']", " ") .. " "
+      for _, g in ipairs({ " he ", " she ", " his ", " her ", " him ", " himself ", " herself " }) do
+        check(not low:find(g, 1, true), v.key .. "#" .. idx .. " gender-neutral (found " .. g .. "): " .. text)
+      end
+      if anim ~= nil then
+        local up = tostring(anim):upper()
+        check(not R.TALK_ANIMS[up], v.key .. "#" .. idx .. " zero TALK anims: " .. up)
+        check(validAnim[up], v.key .. "#" .. idx .. " anim in R.ANIMS: " .. up)
+      end
+    end
+    check(says >= 2 and emotes >= 2, v.key .. " mixes say (" .. says .. ") and emote (" .. emotes .. ")")
+    -- Verify V.build expands cleanly for Mage (Troll thick accent & Human plain) and excludes non-Mage
+    for _, raceSpec in ipairs({ { "troll", "thick", "Troll" }, { "plain", "light", "Human" } }) do
+      local set = V.build({ voice = v.key, race = raceSpec[1], strength = raceSpec[2], class = "MAGE", raceName = raceSpec[3] })
+      local built = R.find(set, "comprehendscroll")
+      check(built and #built.lines == 8, v.key .. "/" .. raceSpec[1] .. " builds 8 comprehendscroll lines for MAGE")
+      for _, l in ipairs(built.lines) do
+        check(not l.text:find("[{}]") and #l.text <= R.LIMIT,
+          v.key .. "/" .. raceSpec[1] .. " expanded <= 253B without raw tokens: " .. l.text)
+      end
+    end
+    local wSet = V.build({ voice = v.key, race = "orc", strength = "light", class = "WARRIOR" })
+    check(R.find(wSet, "comprehendscroll") == nil, v.key .. " excludes comprehendscroll for WARRIOR")
+  end
+
+  check(#M.blocked == 0 and #FakeGame.tainted(M) == 0, "zero taint/blocked for Bait & Tackle / Comprehend Scroll / Study")
 end
 
 -- ------------------------------------------- Resilient Campfire Kit bag scanning --
@@ -579,6 +656,7 @@ do
 
     -- 1) Held-flick: release ON Cooking -> opens Cooking silently (sub-nest does NOT open)
     flickTo(K, "professions")
+    check(not G.sub, layout .. ": entering Professions along its tail never prematurely opens a tail-side sub-nest")
     local cook = ringButtonFor(K, "cooking")
     check(cook.subPip and cook.subPip:IsShown(), layout .. ": Cooking shows subtle gold sub-nest pip when kits carried")
     local rx, ry = G.ringCentre()
@@ -597,11 +675,17 @@ do
     cook = ringButtonFor(K, "cooking")
     rx, ry = G.ringCentre()
     cxCook, cyCook = centre(K, cook)
+    mouse(K, rx, ry)
+    tick(K, 1 / 60)
     local dxC, dyC = cxCook - rx, cyCook - ry
     local dC = sqrt(dxC * dxC + dyC * dyC)
     mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
     tick(K, 0.35)
     check(G.sub ~= nil and G.sub.mode == "held", layout .. ": flicking past Cooking opens 2nd-level sub-nest")
+    if layout == "bubble" then
+      check(G.sub.geo and G.sub.geo.gap == nil and G.sub.geo.angles[1] == 0,
+        "bubble: 2nd-level Cooking sub-bubble uses North-fixed angles (item #1 at 12:00)")
+    end
     local subs = subButtonsOut(K)
     check(#subs == 3, layout .. ": 3 campfire kits shown in sub-nest, got " .. #subs)
     check(subButtonFor(K, "basiccampfire").count:GetText() == "3", layout .. ": Basic Campfire badge = 3")
@@ -654,6 +738,8 @@ do
     cook = ringButtonFor(K, "cooking")
     rx, ry = G.ringCentre()
     cxCook, cyCook = centre(K, cook)
+    mouse(K, rx, ry)
+    tick(K, 1 / 60)
     dxC, dyC = cxCook - rx, cyCook - ry
     dC = sqrt(dxC * dxC + dyC * dyC)
     mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
@@ -738,6 +824,8 @@ do
     cook = ringButtonFor(K, "cooking")
     rx, ry = G.ringCentre()
     cxCook, cyCook = centre(K, cook)
+    mouse(K, rx, ry)
+    tick(K, 1 / 60)
     dxC, dyC = cxCook - rx, cyCook - ry
     dC = sqrt(dxC * dxC + dyC * dyC)
     mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
@@ -777,6 +865,8 @@ do
     cook = ringButtonFor(K, "cooking")
     rx, ry = G.ringCentre()
     cxCook, cyCook = centre(K, cook)
+    mouse(K, rx, ry)
+    tick(K, 1 / 60)
     dxC, dyC = cxCook - rx, cyCook - ry
     dC = sqrt(dxC * dxC + dyC * dyC)
     mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)

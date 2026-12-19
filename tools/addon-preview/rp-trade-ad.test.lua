@@ -57,6 +57,9 @@ local function mk(opts)
     known = opts.known or with(MAGE, { Enchanting = true, Disenchant = true, Tailoring = true, Cooking = true }),
     profs = opts.profs,
     tradeskill = opts.tradeskill,
+    items = opts.items,
+    spells = opts.spells,
+    bags = opts.bags,
     tradeChannel = opts.tradeChannel == nil and 2 or opts.tradeChannel,
     channels = opts.channels,
     legacyChannels = opts.legacyChannels,
@@ -594,6 +597,13 @@ do
   taBtn2._scripts.OnEnter(taBtn2)
   tick(C2, 0.4)
   check(G2.sub ~= nil and G2.sub.mode == "tap", "2+ items: hovering Trade opens 2nd-level sub-nest")
+  check(G2.sub.geo and G2.sub.geo.gap == nil and G2.sub.geo.angles[1] == 0,
+    "2nd-level Trade sub-bubble uses North-fixed angles (item #1 at 12:00, gap=nil)")
+  for j = 1, #G2.sub.items do
+    local wantA = ((j - 1) * 2 * math.pi / #G2.sub.items) % (2 * math.pi)
+    check(math.abs((G2.sub.geo.angles[j] - wantA + math.pi) % (2 * math.pi) - math.pi) < 1e-9,
+      "2nd-level Trade sub-bubble item #" .. j .. " North-fixed")
+  end
   local mageSub = subButtonFor(C2, "tradead_mage")
   local enchSub = subButtonFor(C2, "tradead_enchanting")
   local tailSub = subButtonFor(C2, "tradead_tailoring")
@@ -1552,7 +1562,7 @@ do
     local emptyTip = table.concat(C.tooltip._lines, "\n")
     check(emptyTip:find("No open balances", 1, true), "Empty ledger shows 'No open balances': " .. emptyTip)
 
-    -- summaryLines(4) hook preferred when provided by TradeLedger
+    -- summaryLines(4) hook preferred when provided by TradeLedger (plain string array)
     C.ns.tradeLedger.summaryLines = function(maxN)
       check(maxN == 4, "calls summaryLines(4)")
       return { "Thrallbro — 4x Large Brilliant Shard, +5g", "Sylvi — 12x Mooncloth" }, 2
@@ -1561,6 +1571,47 @@ do
     local hookTip = table.concat(C.tooltip._lines, "\n")
     check(hookTip:find("2 open", 1, true) and hookTip:find("Thrallbro — 4x Large Brilliant Shard, +5g", 1, true),
       "Ledger tooltip uses summaryLines(4) when available: " .. hookTip)
+
+    -- summaryLines(4) returning structured TradeLedger tables: { openCount, overflow, lines = { { partner, summary, money, enchants }, ... } }
+    C.ns.tradeLedger.summaryLines = function(maxN)
+      check(maxN == 4, "calls summaryLines(4) for structured tables")
+      return {
+        openCount = 6,
+        overflow = 2,
+        lines = {
+          { partner = "Thrallbro", summary = "4x Large Brilliant Shard", money = 50000, enchants = 1 },
+          { partner = "Sylvi", summary = "12x Mooncloth, +3g", money = 30000, enchants = 2 },
+          { partner = "Grukka", summary = "20x Runecloth, 1 enchant", money = -20000, enchants = 1 },
+          { partner = "Morwen", summary = "", money = 15000, enchants = 0 },
+          { overflow = true, text = "+ 2 more" },
+        },
+      }
+    end
+    local sLines, sTotal, sMore = TA.ledgerSummary(4)
+    check(sTotal == 6 and sMore == 2 and #sLines == 4,
+      "structured summaryLines normalizes openCount/overflow and skips overflow entry: total=" .. tostring(sTotal) .. " more=" .. tostring(sMore) .. " #lines=" .. tostring(#sLines))
+    check(sLines[1] == "Thrallbro — 4x Large Brilliant Shard, +5g, 1 enchant",
+      "structured line 1 appends money + 1 enchant: " .. tostring(sLines[1]))
+    check(sLines[2] == "Sylvi — 12x Mooncloth, +3g, 2 enchants",
+      "structured line 2 does not duplicate +3g and appends 2 enchants: " .. tostring(sLines[2]))
+    check(sLines[3] == "Grukka — 20x Runecloth, 1 enchant, -2g",
+      "structured line 3 appends -2g and does not duplicate enchant: " .. tostring(sLines[3]))
+    check(sLines[4] == "Morwen — +1g 50s",
+      "structured line 4 handles empty summary + coin cleanly: " .. tostring(sLines[4]))
+    ledgSub._scripts.OnEnter(ledgSub)
+    local structTip = table.concat(C.tooltip._lines, "\n")
+    check(structTip:find("6 open", 1, true)
+      and structTip:find("Thrallbro — 4x Large Brilliant Shard, +5g, 1 enchant", 1, true)
+      and structTip:find("+ 2 more", 1, true),
+      "Ledger tooltip renders structured summaryLines cleanly: " .. structTip)
+
+    -- structured summaryLines with 0 open balances
+    C.ns.tradeLedger.summaryLines = function() return { openCount = 0, overflow = 0, lines = {} } end
+    local zLines, zTotal, zMore = TA.ledgerSummary(4)
+    check(zTotal == 0 and zMore == 0 and #zLines == 0, "structured 0 open returns 0/0/empty")
+    ledgSub._scripts.OnEnter(ledgSub)
+    local zTip = table.concat(C.tooltip._lines, "\n")
+    check(zTip:find("No open balances", 1, true), "structured 0 open shows No open balances: " .. zTip)
 
     -- Water & Portals hover tooltip shows live preview + bytes + click/shift/right-click hints
     mageSub._scripts.OnEnter(mageSub)
@@ -1661,4 +1712,206 @@ do
         "real TradeLedger tooltip clean: " .. rTip)
     end
   end
+end
+
+-- -- 10. Readable recipe icons, quality/bronze borders, hover highlight & item/reagent tooltips --
+do
+  local ITEMS = {
+    [13931] = { name = "Nightfin Soup", quality = 1, icon = "Interface\\Icons\\INV_Drink_17" },
+    [21023] = { name = "Dirge's Kickin' Chimaerok Chops", quality = 2, icon = "Interface\\Icons\\INV_Misc_Food_65" },
+    [20452] = { name = "Smoked Desert Dumplings", quality = 1, icon = "Interface\\Icons\\INV_Misc_Food_64" },
+    [13928] = { name = "Grilled Squid", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_13" },
+    [13759] = { name = "Raw Nightfin Snapper", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_23" },
+    [159]   = { name = "Refreshing Spring Water", quality = 1, icon = "Interface\\Icons\\INV_Drink_07" },
+    [21024] = { name = "Chimaerok Tenderloin", quality = 2, icon = "Interface\\Icons\\INV_Misc_Food_70" },
+    [14344] = { name = "Large Brilliant Shard", quality = 3, icon = "Interface\\Icons\\INV_Enchant_ShardBrilliantLarge" },
+    [12811] = { name = "Righteous Orb", quality = 2, icon = "Interface\\Icons\\INV_Misc_Gem_Pearl_03" },
+    [16207] = { name = "Runed Arcanite Rod", quality = 3, icon = "Interface\\Icons\\INV_Wand_09" },
+    [17032] = { name = "Rune of Portals", quality = 1, icon = "Interface\\Icons\\INV_Misc_Rune_08" },
+  }
+  local SPELLS = {
+    [20034] = { name = "Enchant Weapon - Crusader", icon = "Interface\\Icons\\Spell_Holy_GreaterHeal" },
+    [13898] = { name = "Enchant Weapon - Fiery Weapon", icon = 136240 }, -- generic fallback id
+  }
+  local C = mk({
+    class = "MAGE",
+    faction = "Horde",
+    known = with(MAGE, { Enchanting = true, Disenchant = true, Cooking = true }),
+    profs = {
+      { name = "Enchanting", skill = 300, max = 300 },
+      { name = "Cooking", skill = 300, max = 300 },
+    },
+    items = ITEMS,
+    spells = SPELLS,
+    bags = {
+      [0] = {
+        { id = 13759, count = 6 },  -- Raw Nightfin Snapper: 6 / 1 (green)
+        { id = 14344, count = 2 },  -- Large Brilliant Shard: 2 / 4 (coral-red)
+        { id = 12811, count = 3 },  -- Righteous Orb: 3 / 2 (green)
+        { id = 17032, count = 14 }, -- Rune of Portals: 14 in bags
+      },
+    },
+  })
+  local TA = C.ns.rpTradeAd
+  local rec = C.db().characters["Azujin Rimetusk"]
+  rec.recipes = {
+    Cooking = {
+      {
+        id = 18240, item = 13931, name = "Nightfin Soup",
+        reagents = { { id = 13759, count = 1 }, { id = 159, count = 1 } },
+      },
+      {
+        id = 25659, item = 21023, name = "Dirge's Kickin' Chimaerok Chops",
+        reagents = { { id = 21024, count = 1 } },
+      },
+      { id = 24801, item = 20452, name = "Smoked Desert Dumplings" },
+      { id = 18238, item = 13928, name = "Grilled Squid" },
+    },
+    Enchanting = {
+      {
+        id = 20034, name = "Enchant Weapon - Crusader",
+        reagents = { { id = 14344, count = 4 }, { id = 12811, count = 2 } },
+      },
+      { id = 13898, name = "Enchant Weapon - Fiery Weapon" },
+      { id = 20219, item = 16207, name = "Runed Arcanite Rod" },
+    },
+  }
+
+  -- Row height bumped to 28 and shared TA.recipeIcon resolver exported
+  check(TA.ROW_H == 28, "TA.ROW_H is 28px for readable icons: got " .. tostring(TA.ROW_H))
+  check(type(TA.recipeIcon) == "function", "TA.recipeIcon exported")
+  check(type(TA.showRecipeTip) == "function", "TA.showRecipeTip exported")
+
+  -- Icon resolver: crafted item icon, generic enchant fallback, profession fallback
+  local soupIcon = TA.recipeIcon("Cooking", rec.recipes.Cooking[1])
+  check(soupIcon == "Interface\\Icons\\INV_Drink_17", "crafted item resolves real item icon: " .. tostring(soupIcon))
+  local fieryIcon = TA.recipeIcon("Enchanting", rec.recipes.Enchanting[2])
+  check(fieryIcon == "Interface\\Icons\\Trade_Engraving", "generic Enchanting spell texture falls back to profIcon: " .. tostring(fieryIcon))
+  local rodIcon = TA.recipeIcon("Enchanting", rec.recipes.Enchanting[3])
+  check(rodIcon == "Interface\\Icons\\INV_Wand_09", "crafted Enchanting item resolves real item icon: " .. tostring(rodIcon))
+  local fbIcon = TA.recipeIcon("Cooking", { name = "Mystery Stew" })
+  check(fbIcon == "Interface\\Icons\\INV_Misc_Food_15", "missing id/item falls back to profIcon: " .. tostring(fbIcon))
+
+  -- Open picker on Cooking: check 22-24px readable icons, borders, zero overflow/clipping
+  TA.openPicker("Cooking")
+  local p = TA.picker
+  check(p and p.frame:IsShown() and p.prof == "Cooking", "picker opens on Cooking")
+  local _, frameB, _, _ = FakeGame.rect(C, p.frame)
+  local _, postB, _, postH = FakeGame.rect(C, p.postBtn)
+  local postTop = postB + postH
+  local lastRow = p.rows[TA.VISIBLE_ROWS]
+  local _, lastRowB = FakeGame.rect(C, lastRow)
+  check(lastRowB > postTop + 6, "bottom-most row stays cleanly above footer buttons: rowB=" .. tostring(lastRowB) .. " postTop=" .. tostring(postTop))
+  check(postB >= frameB + 6, "footer buttons stay cleanly inside picker frame: postB=" .. tostring(postB) .. " frameB=" .. tostring(frameB))
+
+  -- Find Nightfin Soup row (row 2; Chimaerok Chops is #1 spotlight)
+  local chopsRow, soupRow
+  for _, row in ipairs(p.rows) do
+    if row:IsShown() then
+      check(row.icon and row.icon:IsShown(), "visible recipe row shows icon")
+      local iw, ih = row.icon:GetSize()
+      check(iw >= 22 and iw <= 24 and ih >= 22 and ih <= 24, "recipe icon is readable 22-24px: " .. tostring(iw) .. "x" .. tostring(ih))
+      check(row.iconBorder and row.iconBorder:IsShown(), "visible recipe row shows icon border")
+      local cbL, _, cbW = FakeGame.rect(C, row.check)
+      local icL, _, icW = FakeGame.rect(C, row.icon)
+      local lbL, _, lbW = FakeGame.rect(C, row.label)
+      local rtL = FakeGame.rect(C, row.right)
+      check(icL >= cbL + cbW, "icon sits cleanly right of checkbox")
+      check(lbL >= icL + icW, "label sits cleanly right of icon")
+      check(lbL + lbW <= rtL, "label never overlaps right status text")
+      if row.recipeName == "Dirge's Kickin' Chimaerok Chops" then chopsRow = row end
+      if row.recipeName == "Nightfin Soup" then soupRow = row end
+    end
+  end
+  check(chopsRow and soupRow, "Chimaerok Chops and Nightfin Soup rows drawn")
+  check(chopsRow.icon:GetTexture() == "Interface\\Icons\\INV_Misc_Food_65", "Chimaerok Chops icon drawn")
+  check(soupRow.icon:GetTexture() == "Interface\\Icons\\INV_Drink_17", "Nightfin Soup icon drawn")
+  -- Uncommon crafted item (Chimaerok Chops quality 2) wears green quality border
+  local br = chopsRow.iconBorder._colorTex
+  check(br and br[2] > 0.8 and br[1] < 0.3, "quality-2 crafted item wears green quality border")
+
+  -- Hover Nightfin Soup row: warm hover highlight + item tooltip + live green/red reagent bag counts
+  check(not soupRow.hoverFill:IsShown(), "hover highlight starts hidden")
+  soupRow._scripts.OnEnter(soupRow)
+  check(soupRow.hoverFill:IsShown() and soupRow.hoverBar:IsShown(), "hovering row shows warm antique-gold highlight")
+  check(C.tooltip:IsShown() and C.tooltip._text == "Nightfin Soup", "hovering crafted row calls SetItemByID: " .. tostring(C.tooltip._text))
+  local sawHdr, sawGreen, sawRed, sawHint = false, false, false, false
+  for idx, ln in ipairs(C.tooltip._lines) do
+    local col = C.tooltip._colors[idx] or {}
+    if ln == "Reagents:" then sawHdr = true end
+    if ln:find("Raw Nightfin Snapper", 1, true) and ln:find("6 / 1", 1, true) then
+      check(col[2] and col[2] > 0.8 and col[1] < 0.5, "sufficient reagent shown in green")
+      sawGreen = true
+    end
+    if ln:find("Refreshing Spring Water", 1, true) and ln:find("0 / 1", 1, true) then
+      check(col[1] and col[1] > 0.8 and col[2] < 0.6, "short reagent shown in coral-red")
+      sawRed = true
+    end
+    if ln:find("Click to pin/hide", 1, true) then sawHint = true end
+  end
+  check(sawHdr and sawGreen and sawRed and sawHint, "Nightfin Soup tooltip renders Reagents header, green/red live bag counts, and hint: " .. table.concat(C.tooltip._lines, " | "))
+
+  -- Checkbox hover inside row also shows highlight & tooltip; OnLeave clears both
+  soupRow._scripts.OnLeave(soupRow)
+  check(not soupRow.hoverFill:IsShown() and not C.tooltip:IsShown(), "OnLeave hides hover highlight and tooltip")
+  soupRow.check._scripts.OnEnter(soupRow.check)
+  check(soupRow.hoverFill:IsShown() and C.tooltip:IsShown() and C.tooltip._text == "Nightfin Soup",
+    "hovering checkbox inside row triggers row highlight and recipe tooltip")
+  soupRow.check._scripts.OnLeave(soupRow.check)
+  check(not soupRow.hoverFill:IsShown() and not C.tooltip:IsShown(), "leaving checkbox hides highlight and tooltip")
+
+  -- Switch to Enchanting: Crusader shows spell tooltip + coral-red Shard (2 / 4) and green Orb (3 / 2)
+  TA.selectProf("Enchanting")
+  local crusaderRow = p.rows[1]
+  check(crusaderRow and crusaderRow.recipeName == "Enchant Weapon - Crusader", "Crusader is row 1")
+  local eb = crusaderRow.iconBorder._colorTex
+  check(eb and eb[1] > 0.4 and eb[1] < 0.8 and eb[2] > 0.3 and eb[2] < 0.6, "enchant row wears subtle bronze border")
+  crusaderRow._scripts.OnEnter(crusaderRow)
+  local eTip = table.concat(C.tooltip._lines, " | ")
+  check(C.tooltip:IsShown() and C.tooltip._text == "Enchant Weapon - Crusader", "Crusader tooltip shows spell name: " .. tostring(C.tooltip._text))
+  check(eTip:find("Large Brilliant Shard", 1, true) and eTip:find("2 / 4", 1, true), "Crusader shows short Shards 2 / 4: " .. eTip)
+  check(eTip:find("Righteous Orb", 1, true) and eTip:find("3 / 2", 1, true), "Crusader shows stocked Orbs 3 / 2: " .. eTip)
+  crusaderRow._scripts.OnLeave(crusaderRow)
+
+  -- Switch to Mage Services (Water & Portals): 3 readable icons + Portals tooltip with Rune of Portals bag count
+  TA.selectProf("Mage Services")
+  local portalRow, waterRow, foodRow = p.rows[1], p.rows[2], p.rows[3]
+  check(portalRow.icon:GetTexture() == "Interface\\Icons\\Spell_Arcane_PortalOrgrimmar",
+    "Horde Portals row uses Orgrimmar portal icon: " .. tostring(portalRow.icon:GetTexture()))
+  check(waterRow.icon:GetTexture() == "Interface\\Icons\\INV_Drink_18",
+    "Conjure Water row uses INV_Drink_18: " .. tostring(waterRow.icon:GetTexture()))
+  check(foodRow.icon:GetTexture() == "Interface\\Icons\\INV_Misc_Food_10",
+    "Conjure Food row uses INV_Misc_Food_10: " .. tostring(foodRow.icon:GetTexture()))
+  for _, mRow in ipairs({ portalRow, waterRow, foodRow }) do
+    local mw, mh = mRow.icon:GetSize()
+    check(mw >= 22 and mw <= 24 and mh >= 22 and mh <= 24, "Mage Services icon is 22-24px")
+  end
+  portalRow._scripts.OnEnter(portalRow)
+  check(portalRow.hoverFill:IsShown() and C.tooltip:IsShown(), "hovering Portals row highlights and opens tooltip")
+  local pTip = table.concat(C.tooltip._lines, " | ")
+  check(pTip:find("Orgrimmar", 1, true) and pTip:find("Rune of Portals", 1, true) and pTip:find("14", 1, true),
+    "Portals tooltip lists detected cities and live Rune of Portals count: " .. pTip)
+  portalRow._scripts.OnLeave(portalRow)
+
+  waterRow._scripts.OnEnter(waterRow)
+  check(C.tooltip:IsShown() and C.tooltip._text == "Conjure Water", "Conjure Water tooltip opens cleanly")
+  waterRow._scripts.OnLeave(waterRow)
+  foodRow._scripts.OnEnter(foodRow)
+  check(C.tooltip:IsShown() and C.tooltip._text == "Conjure Food", "Conjure Food tooltip opens cleanly")
+  foodRow._scripts.OnLeave(foodRow)
+
+  -- Alliance Mage uses Stormwind portal icon
+  local Ally = mk({
+    name = "Aldric Brightwater",
+    class = "MAGE",
+    faction = "Alliance",
+    known = { ["Portal: Stormwind"] = true, ["Conjure Water"] = true, ["Conjure Food"] = true },
+  })
+  Ally.ns.rpTradeAd.openPicker("Mage Services")
+  check(Ally.ns.rpTradeAd.picker.rows[1].icon:GetTexture() == "Interface\\Icons\\Spell_Arcane_PortalStormWind",
+    "Alliance Portals row uses Stormwind portal icon: " .. tostring(Ally.ns.rpTradeAd.picker.rows[1].icon:GetTexture()))
+  Ally.ns.rpTradeAd.picker.frame:Hide()
+
+  p.frame:Hide()
+  check(#FakeGame.tainted(C) == 0 and #FakeGame.tainted(Ally) == 0, "zero Blizzard frame taint after recipe icons & tooltips")
 end
