@@ -326,8 +326,12 @@ end
 -- (its art 17.5 tall, clear of the row's edges); names and amounts in the item font at 13, a bar's words at 12.
 C.LIST = { row = 22, pad = 16, top = -58, barW = 240, barH = 12, indent = 22, depth = 12, text = 13, barText = 12,
   icon = 16, gap = 10, edge = 4 }
--- The game's own reputation star sheet (Forever's ReputationFrame uses it); its top-left quadrant is a gold star.
+-- The game's own reputation star sheet (Forever's ReputationFrame uses it, 32x32 in 4 quadrants):
+-- top-left (0, 0.5, 0, 0.5) is the filled gold star; bottom-left (0, 0.5, 0.5, 1) is the bright hollow outline
+-- star (desaturated and tinted to read cleanly on our dark panel; top-right is dark charcoal and nearly invisible).
 C.FAV_STAR = "Interface\\Common\\ReputationStar"
+C.FAV_STAR_FILLED = { 0, 0.5, 0, 0.5 }
+C.FAV_STAR_EMPTY = { 0, 0.5, 0.5, 1 }
 local floor = math.floor
 
 local function showRowTip(p, r)
@@ -339,7 +343,119 @@ local function showRowTip(p, r)
 end
 local function hideRowTip(r)
   local tt = GameTooltip
-  if tt and (not tt.IsOwned or try(tt.IsOwned, tt, r)) then try(tt.Hide, tt) end
+  if tt and r and (not tt.IsOwned or try(tt.IsOwned, tt, r)) then try(tt.Hide, tt) end
+end
+
+local function pinAnchor(p, r)
+  local line = r and r.data
+  if not line or line.header or line.favRow or line.key == nil then return nil end
+  for i, row in ipairs(p.rows or {}) do
+    if row == r then
+      return { key = line.key, visualOffset = (i - 1) * p.L.row - (p.clip.offset or 0) }
+    end
+  end
+  return nil
+end
+
+local function anchoredScrollOffset(p, lines, anchor)
+  local offset = p.clip.offset or 0
+  if not anchor then return offset end
+  for i, line in ipairs(lines) do
+    if not line.header and not line.favRow and line.key == anchor.key then
+      return (i - 1) * p.L.row - anchor.visualOffset
+    end
+  end
+  return offset
+end
+
+local function shiftHover(p, lines, deltaRows)
+  if deltaRows == 0 then return nil end
+  local found
+  for i, r in ipairs(p.rows or {}) do
+    if r.hovered or r.starHovered then
+      local tip = GameTooltip and try(GameTooltip.IsOwned, GameTooltip, r) and true or false
+      if not found then
+        found = { idx = i + deltaRows, hovered = r.hovered, starHovered = r.starHovered, tip = tip, oldRow = r }
+      elseif tip then
+        hideRowTip(r)
+      end
+      r.hovered = false
+      r.starHovered = false
+    end
+  end
+  if not found then return nil end
+  if found.idx < 1 or found.idx > #lines then
+    if found.tip then hideRowTip(found.oldRow) end
+    return nil
+  end
+  return found
+end
+
+local function pinRow(p, r)
+  local line = r.data
+  if not line or line.header or not line.onRightClick then return end
+  p.pinAnchor = pinAnchor(p, r)
+  line.onRightClick()
+  if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOn", 856) end
+  C.hooked(p.draw)
+  p.pinAnchor = nil
+end
+
+local function styleStar(r)
+  local btn, tex, line = r.starButton, r.star, r.data
+  if not btn or not tex then return end
+  if not line or line.header or not line.onRightClick then
+    btn:Hide()
+    return
+  end
+  local tc = line.starred and C.FAV_STAR_FILLED or C.FAV_STAR_EMPTY
+  try(tex.SetTexCoord, tex, tc[1], tc[2], tc[3], tc[4])
+  if line.starred then
+    try(tex.SetDesaturated, tex, false)
+    try(tex.SetVertexColor, tex, 1, 1, 1, 1)
+    tex:SetAlpha(1)
+  else
+    try(tex.SetDesaturated, tex, true)
+    if r.hovered or r.starHovered then
+      try(tex.SetVertexColor, tex, 1, 0.86, 0.45, 1)
+      tex:SetAlpha(0.95)
+    else
+      try(tex.SetVertexColor, tex, 0.93, 0.90, 0.85, 1)
+      tex:SetAlpha(0.45)
+    end
+  end
+  tex:Show()
+  btn:Show()
+end
+
+local function makeStarButton(p, r, updateHover)
+  local L = p.L
+  local btn = x.newFrame("Button", nil, r)
+  btn:SetSize(18, L.row)
+  btn:SetPoint("LEFT", r, "LEFT", L.edge - 2, 0)
+  try(btn.RegisterForClicks, btn, "LeftButtonUp", "RightButtonUp")
+  local tex = C.tex(btn, "ARTWORK", 0, C.FAV_STAR)
+  tex:SetSize(14, 14)
+  tex:SetPoint("CENTER", btn, "CENTER", 0, 0)
+  try(tex.SetTexCoord, tex, C.FAV_STAR_EMPTY[1], C.FAV_STAR_EMPTY[2], C.FAV_STAR_EMPTY[3], C.FAV_STAR_EMPTY[4])
+  btn.icon = tex
+  btn:SetScript("OnEnter", function()
+    r.starHovered = true
+    updateHover()
+    showRowTip(p, r)
+  end)
+  btn:SetScript("OnLeave", function()
+    r.starHovered = false
+    updateHover()
+    if not r.hovered then hideRowTip(r) end
+  end)
+  btn:SetScript("OnClick", function(_, button)
+    if button == "LeftButton" or button == "RightButton" then pinRow(p, r) end
+  end)
+  btn:Hide()
+  r.starButton = btn
+  r.star = tex
+  return btn
 end
 
 local function listRow(p, i)
@@ -371,11 +487,6 @@ local function listRow(p, i)
   r.toggle = C.tex(r, "ARTWORK", 0, "Interface\\Buttons\\UI-MinusButton-Up")
   r.toggle:SetSize(14, 14)
   r.toggle:SetPoint("LEFT", r, "LEFT", L.edge, 0)
-  r.star = C.tex(r, "ARTWORK", 0, C.FAV_STAR)
-  r.star:SetSize(14, 14)
-  r.star:SetPoint("LEFT", r, "LEFT", L.edge, 0)
-  try(r.star.SetTexCoord, r.star, 0, 0.5, 0, 0.5)
-  r.star:Hide()
   r.head = C.text(r, "heading", L.text, C.INK.gold)
   r.head:SetPoint("LEFT", r, "LEFT", L.indent, 0)
   r.head:SetWidth(p.rowW - L.indent - L.gap)
@@ -396,22 +507,20 @@ local function listRow(p, i)
   r.bar = C.statusBar(r, L.barW, L.barH, L.barText)
   local _, over = C.barOver(L.barH)
   r.bar:SetPoint("RIGHT", r, "RIGHT", -L.edge - over, 0)
-  local function hover(on)
-    r.hovered = on
+  local function updateHover()
+    local on = (r.hovered or r.starHovered) and true or false
     if on and r.data and not r.data.header then r.hover:Show() else r.hover:Hide() end
     r.bar:light(on or r.picked)
+    styleStar(r)
   end
-  r:SetScript("OnEnter", function() hover(true) showRowTip(p, r) end)
-  r:SetScript("OnLeave", function() hover(false) hideRowTip(r) end)
+  makeStarButton(p, r, updateHover)
+  r:SetScript("OnEnter", function() r.hovered = true updateHover() showRowTip(p, r) end)
+  r:SetScript("OnLeave", function() r.hovered = false updateHover() if not r.starHovered then hideRowTip(r) end end)
   r:SetScript("OnClick", function(self, button)
     local line = self.data
     if not line then return end
     if button == "RightButton" then
-      if not line.header and line.onRightClick then
-        line.onRightClick()
-        if not C.quiet then ff.panel.sound("igMainMenuOptionCheckBoxOn", 856) end
-        C.hooked(p.draw)
-      end
+      pinRow(p, self)
       return
     end
     if line.header then
@@ -540,6 +649,13 @@ end
 function C.drawList(p)
   local spec, L = p.spec, p.L
   local lines = spec.lines() or {}
+  local anchor = p.pinAnchor
+  p.pinAnchor = nil
+  local offsetBefore = p.clip.offset or 0
+  p.content.length = 2 + #lines * L.row + 4
+  p.clip.scrollTo(anchoredScrollOffset(p, lines, anchor))
+  local deltaRows = floor(((p.clip.offset or 0) - offsetBefore) / L.row + 0.5)
+  local rehover = shiftHover(p, lines, deltaRows)
   p.sub:SetText(spec.sub and spec.sub(lines) or "")
   local y, picked, n = -2, nil, 0
   local barL, barR = C.barOver(L.barH)
@@ -547,6 +663,10 @@ function C.drawList(p)
   for i, line in ipairs(lines) do
     local r = listRow(p, i)
     r.data = line
+    if rehover and i == rehover.idx then
+      r.hovered = rehover.hovered
+      r.starHovered = rehover.starHovered
+    end
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", p.content, "TOPLEFT", L.pad, y)
     r.picked = false
@@ -554,12 +674,12 @@ function C.drawList(p)
       r.toggle:SetTexture(line.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
       r.head:SetText(line.name or "")
       for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Show() end
-      for _, t in ipairs({ r.name, r.note, r.star, r.bar, r.icon, r.amount, r.lit, r.stripe, r.hover }) do t:Hide() end
+      for _, t in ipairs({ r.name, r.note, r.starButton, r.bar, r.icon, r.amount, r.lit, r.stripe, r.hover }) do t:Hide() end
       n = 0
     else
       n = n + 1
       for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Hide() end
-      if line.starred then r.star:Show() else r.star:Hide() end
+      styleStar(r)
       r.name:SetText(line.name or "")
       local c = line.red and { 1, 0.42, 0.36 } or (line.quiet and C.INK.quiet or C.INK.text)
       r.name:SetTextColor(c[1], c[2], c[3])
@@ -624,11 +744,12 @@ function C.drawList(p)
       if n % 2 == 0 then r.stripe:Show() else r.stripe:Hide() end
       r.picked = p.picked ~= nil and line.key == p.picked
       if r.picked then picked = line r.lit:Show() else r.lit:Hide() end
-      if r.hovered then r.hover:Show() else r.hover:Hide() end
+      if r.hovered or r.starHovered then r.hover:Show() else r.hover:Hide() end
     end
-    r.bar:light(r.picked or (r.hovered and not line.header))
-    if r.hovered and GameTooltip and try(GameTooltip.IsOwned, GameTooltip, r) then
-      if line.header or not spec.tip then hideRowTip(r) else showRowTip(p, r) end
+    r.bar:light(r.picked or ((r.hovered or r.starHovered) and not line.header))
+    local rehoverTip = rehover and i == rehover.idx and rehover.tip
+    if (r.hovered or r.starHovered) and GameTooltip and (rehoverTip or try(GameTooltip.IsOwned, GameTooltip, r)) then
+      if line.header or not spec.tip then hideRowTip(rehoverTip and rehover.oldRow or r) else showRowTip(p, r) end
     end
     r:Show()
     y = y - L.row
@@ -636,13 +757,12 @@ function C.drawList(p)
   for i = #lines + 1, #p.rows do
     local r = p.rows[i]
     r.hovered = false
+    r.starHovered = false
     hideRowTip(r)
     r:Hide()
     r.data = nil
   end
   if #lines == 0 then p.empty:Show() else p.empty:Hide() end
-  p.content.length = -y + 4
-  p.clip.scrollTo(p.clip.offset)
   for _, cb in ipairs(p.detail.checks) do cb:Hide() end
   if picked and spec.detail then
     spec.detail(p.detail, picked)
@@ -713,7 +833,7 @@ local function favTip(tt, line, sub)
   try(tt.SetText, tt, line.name)
   if sub and sub ~= "" then try(tt.AddLine, tt, sub, 1, 1, 1) end
   local r, g, b = ui.quiet()
-  try(tt.AddLine, tt, line.starred and "Right-click: unpin" or "Right-click: pin to the top", r, g, b)
+  try(tt.AddLine, tt, line.starred and "Click star or right-click: unpin" or "Click star or right-click: pin to Favorites", r, g, b)
 end
 
 -- --------------------------------------------------------------- reputation --

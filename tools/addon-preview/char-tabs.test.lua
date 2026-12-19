@@ -1138,12 +1138,33 @@ do
   press(SC.tabButton("reputation"))
   local p = SC.tabPages.reputation
 
-  -- no pins: no Favorites header, no stars, honest count
+  local function tcEq(got, want)
+    if type(got) ~= "table" or type(want) ~= "table" then return false end
+    for i = 1, 4 do if math.abs((got[i] or -1) - want[i]) > 0.001 then return false end end
+    return true
+  end
+  local function isFilledStar(r)
+    return visible(r.starButton) and r.starButton._kind == "Button"
+      and visible(r.star) and r.star._texture == SC.FAV_STAR
+      and tcEq(r.star._texCoord, SC.FAV_STAR_FILLED)
+      and not r.star._desaturated and (r.star._alpha or 1) >= 0.99
+  end
+  local function isEmptyStar(r)
+    return visible(r.starButton) and r.starButton._kind == "Button"
+      and visible(r.star) and r.star._texture == SC.FAV_STAR
+      and tcEq(r.star._texCoord, SC.FAV_STAR_EMPTY)
+      and r.star._desaturated and (r.star._alpha or 1) >= 0.35 and (r.star._alpha or 1) <= 0.55
+  end
+
+  -- no pins: no Favorites header, every faction row has a clickable unfilled star, headers have none, honest count
   check(not pageRow(p, "Favorites"), "rep: no pins, no Favorites header")
   check(plain(p.sub:GetText()) == "8 factions", "rep: 8 factions: " .. plain(p.sub:GetText()))
   local gz = pageRow(p, "Gadgetzan")
   check(gz and hasClick(gz, "RightButtonUp"), "rep: rows accept right-clicks")
-  check(not visible(gz.star), "rep: unpinned has no star")
+  check(isEmptyStar(gz) and hasClick(gz.starButton, "LeftButtonUp") and hasClick(gz.starButton, "RightButtonUp"),
+    "rep: unpinned row has clickable unfilled star button")
+  check(not visible(pageRow(p, "Steamwheedle Cartel").starButton) and not visible(pageRow(p, "Steamwheedle Cartel").star),
+    "rep: category header has no star button")
 
   -- left-click selects without pinning; right-click on a category header does nothing
   FakeGame.click(S, gz, "LeftButton")
@@ -1151,21 +1172,41 @@ do
   FakeGame.click(S, pageRow(p, "Steamwheedle Cartel"), "RightButton")
   check(not pageRow(p, "Favorites") and pageRow(p, "Gadgetzan"), "rep: right-click on a category header does nothing")
 
-  -- right-click pins Gadgetzan under Favorites with gold star in both places, bar intact, honest count
+  -- left-clicking an unselected row's star pins it without changing the selected detail faction
+  FakeGame.click(S, pageRow(p, "Cenarion Circle").starButton, "LeftButton")
+  check(rowName(pageRows(p)[1]) == "Favorites" and rowName(pageRows(p)[2]) == "Cenarion Circle",
+    "rep: left-clicking star pins faction immediately")
+  check(plain(p.detail.title:GetText()) == "Gadgetzan",
+    "rep: clicking an unselected faction's star keeps current detail selection: " .. plain(p.detail.title:GetText()))
+  check(isFilledStar(allMatches(p, "Cenarion Circle")[1]) and isFilledStar(allMatches(p, "Cenarion Circle")[2]),
+    "rep: star-pinned faction shows filled gold star in Favorites and home category")
+  -- left-clicking the star again unpins it without changing selection
+  FakeGame.click(S, allMatches(p, "Cenarion Circle")[1].starButton, "LeftButton")
+  check(not pageRow(p, "Favorites") and isEmptyStar(pageRow(p, "Cenarion Circle")),
+    "rep: left-clicking filled star unpins back to unfilled star")
+  check(plain(p.detail.title:GetText()) == "Gadgetzan", "rep: unpinning another row's star keeps detail selection")
+  -- right-clicking the star button also pins/unpins
+  FakeGame.click(S, pageRow(p, "Cenarion Circle").starButton, "RightButton")
+  check(pageRow(p, "Favorites") and isFilledStar(pageRow(p, "Cenarion Circle")), "rep: right-clicking star pins")
+  FakeGame.click(S, pageRow(p, "Cenarion Circle").starButton, "RightButton")
+  check(not pageRow(p, "Favorites") and isEmptyStar(pageRow(p, "Cenarion Circle")), "rep: right-clicking star unpins")
+
+  -- right-click on the row still pins Gadgetzan under Favorites with filled gold star in both places, bar intact, honest count
   FakeGame.click(S, pageRow(p, "Gadgetzan"), "RightButton")
   local rows = pageRows(p)
   check(rowName(rows[1]) == "Favorites" and rows[1].data.header, "rep: Favorites header first on the page")
+  check(not visible(rows[1].starButton) and not visible(rows[1].star), "rep: Favorites header has no star button")
   check(rowName(rows[2]) == "Gadgetzan" and visible(rows[2].bar)
     and plain(rows[2].bar.label:GetText()) == "Honored" and plain(rows[2].bar.value:GetText()) == "800 / 12,000",
     "rep: pinned faction under Favorites with its standing bar")
   check(visible(rows[2].note) and plain(rows[2].note:GetText()) == "Steamwheedle Cartel",
     "rep: category note in small quiet words on Favorites row: " .. tostring(rows[2].note and plain(rows[2].note:GetText())))
-  check(visible(rows[2].star) and rows[2].star._texture == SC.FAV_STAR, "rep: gold star on Favorites row")
+  check(isFilledStar(rows[2]), "rep: filled gold star on Favorites row")
   local both = allMatches(p, "Gadgetzan")
   check(#both == 2, "rep: stays in its own category below too: " .. #both)
-  check(visible(both[2].star) and both[2].star._texture == SC.FAV_STAR, "rep: gold star in its own category too")
+  check(isFilledStar(both[2]), "rep: filled gold star in its own category too")
   check(not visible(both[2].note), "rep: no duplicate category note under its own category")
-  check(not visible(pageRow(p, "Cenarion Circle").star), "rep: unpinned factions stay unstarred")
+  check(isEmptyStar(pageRow(p, "Cenarion Circle")), "rep: unpinned factions show unfilled star")
   check(plain(p.sub:GetText()) == "8 factions", "rep: subtitle count stays honest: " .. plain(p.sub:GetText()))
 
   -- pin a second faction: order pinned is kept (Gadgetzan first, Cenarion Circle second)
@@ -1210,12 +1251,12 @@ do
   FakeGame.click(S, gzBoth[1], "RightButton")
   rows = pageRows(p)
   check(rowName(rows[1]) == "Favorites" and rowName(rows[2]) == "Cenarion Circle", "rep: Gadgetzan unpinned from Favorites")
-  check(#allMatches(p, "Gadgetzan") == 1 and not visible(pageRow(p, "Gadgetzan").star), "rep: Gadgetzan stays in category, star gone")
+  check(#allMatches(p, "Gadgetzan") == 1 and isEmptyStar(pageRow(p, "Gadgetzan")), "rep: Gadgetzan stays in category with unfilled star")
   local ccBoth = allMatches(p, "Cenarion Circle")
   check(#ccBoth == 2, "rep: Cenarion Circle still in both places")
   FakeGame.click(S, ccBoth[2], "RightButton")
   check(not pageRow(p, "Favorites"), "rep: last unpin removes Favorites header")
-  check(not visible(pageRow(p, "Cenarion Circle").star), "rep: star gone")
+  check(isEmptyStar(pageRow(p, "Cenarion Circle")), "rep: returns to unfilled star")
   check(S.db().charPanel.repPins["Azujin Rimetusk"] == nil, "rep: no pins left keeps nothing")
 
   -- kept per character in C.settings().repPins by factionID; C.toggleRepPin / C.repPinned / C.repPins
@@ -1309,22 +1350,35 @@ do
     and rowName(pageRows(N2C.tabPages.reputation)[2]) == "Gadgetzan", "rep: name-keyed pin survives /reload")
   N2.slash("char")
 
-  -- tooltip of a reputation row: "Right-click: pin to the top" (or "Right-click: unpin"), refreshing in place; none on headers
+  -- tooltip & hover of a reputation row and its star button: "Click star or right-click: pin to Favorites" (or "unpin"),
+  -- refreshing in place; unpinned star brightens on row or star hover; none on headers
   R.slash("char")
   press(RC.tabButton("reputation"))
   rp = RC.tabPages.reputation
   local unpinned = pageRow(rp, "Orgrimmar")
+  check((unpinned.star._alpha or 1) <= 0.55, "rep: unpinned star muted at rest")
   unpinned._scripts.OnEnter(unpinned)
   check(R.tooltip._shown and plain(R.tooltip._text) == "Orgrimmar", "rep: unpinned faction tooltip titled")
-  check(tipHas(R, "Right-click: pin to the top"), "rep: unpinned tooltip says Right-click: pin to the top")
+  check(tipHas(R, "Click star or right-click: pin to Favorites"), "rep: unpinned tooltip says Click star or right-click: pin to Favorites")
+  check((unpinned.star._alpha or 0) >= 0.9, "rep: hovering row brightens unpinned star")
   unpinned._scripts.OnLeave(unpinned)
-  check(not R.tooltip._shown, "rep: OnLeave hides tooltip")
+  check(not R.tooltip._shown and (unpinned.star._alpha or 1) <= 0.55, "rep: OnLeave hides tooltip and calms star")
+
+  -- hovering the star button itself brightens the star, highlights the row & bar, and shows tooltip
+  unpinned.starButton._scripts.OnEnter(unpinned.starButton)
+  check((unpinned.star._alpha or 0) >= 0.9 and visible(unpinned.hover) and unpinned.bar.frame[2]._texture == RC.BAR.lit,
+    "rep: hovering star button brightens star and lights row & bar")
+  check(R.tooltip._shown and plain(R.tooltip._text) == "Orgrimmar" and tipHas(R, "Click star or right-click: pin to Favorites"),
+    "rep: hovering star button shows pin tooltip")
+  unpinned.starButton._scripts.OnLeave(unpinned.starButton)
+  check(not R.tooltip._shown and not visible(unpinned.hover) and (unpinned.star._alpha or 1) <= 0.55,
+    "rep: leaving star button restores rest state")
 
   local favGz = allMatches(rp, "Gadgetzan")
   for idx, r in ipairs(favGz) do
     r._scripts.OnEnter(r)
-    check(R.tooltip._shown and plain(R.tooltip._text) == "Gadgetzan" and tipHas(R, "Right-click: unpin"),
-      "rep: pinned faction tooltip (" .. idx .. ") says Right-click: unpin")
+    check(R.tooltip._shown and plain(R.tooltip._text) == "Gadgetzan" and tipHas(R, "Click star or right-click: unpin"),
+      "rep: pinned faction tooltip (" .. idx .. ") says Click star or right-click: unpin")
     r._scripts.OnLeave(r)
   end
 
@@ -1337,21 +1391,33 @@ do
   check(not R.tooltip._shown, "rep: category header shows no tooltip")
   catHdr._scripts.OnLeave(catHdr)
 
-  -- right-click while hovered refreshes tooltip in place truthfully
+  -- right-click while hovered, and left-clicking star while hovered, refresh tooltip in place truthfully
   local hoverRow = pageRow(rp, "Timbermaw Hold")
   hoverRow._scripts.OnEnter(hoverRow)
-  check(tipHas(R, "Right-click: pin to the top"), "rep: before right-click: pin to the top")
+  check(tipHas(R, "Click star or right-click: pin to Favorites"), "rep: before right-click: pin to Favorites")
   FakeGame.click(R, hoverRow, "RightButton")
   if R.tooltip._shown then
     local nowLine = hoverRow.data
     check(nowLine and not nowLine.header and plain(R.tooltip._text) == nowLine.name
-      and tipHas(R, nowLine.starred and "Right-click: unpin" or "Right-click: pin to the top"),
+      and tipHas(R, nowLine.starred and "Click star or right-click: unpin" or "Click star or right-click: pin to Favorites"),
       "rep: tooltip stays truthful after right-click while hovered")
   end
   hoverRow._scripts.OnLeave(hoverRow)
+
+  local starHoverRow = allMatches(rp, "Timbermaw Hold")[1]
+  starHoverRow.starButton._scripts.OnEnter(starHoverRow.starButton)
+  check(tipHas(R, "Click star or right-click: unpin"), "rep: hovering pinned star shows unpin tooltip")
+  FakeGame.click(R, starHoverRow.starButton, "LeftButton")
+  if R.tooltip._shown then
+    local nowLine = starHoverRow.data
+    check(nowLine and not nowLine.header and plain(R.tooltip._text) == nowLine.name
+      and tipHas(R, nowLine.starred and "Click star or right-click: unpin" or "Click star or right-click: pin to Favorites"),
+      "rep: tooltip stays truthful after clicking star while hovered")
+  end
+  starHoverRow.starButton._scripts.OnLeave(starHoverRow.starButton)
   R.slash("char")
 
-  -- layout & overflow with sized font widths: normal pins and longest pinned (star, name, category note, bar clear)
+  -- layout & overflow with sized font widths: normal pins and longest pinned (star button, star, name, category note, bar clear)
   local function checkRepPinLayout(c, label)
     local CC = c.ns.char
     c.slash("char")
@@ -1360,17 +1426,20 @@ do
     for _, r in ipairs(pageRows(sp)) do
       if not r.data.header then FakeGame.click(c, r, "RightButton") break end
     end
+    local firstNameX
     for _, r in ipairs(pageRows(sp)) do
       if r.data and not r.data.header then
         local rl, rb, rw, rh = FakeGame.rect(c, r)
         local nl, _, nw = FakeGame.glyphs(c, r.name)
+        if not firstNameX then firstNameX = nl end
+        check(math.abs(nl - firstNameX) < 0.01, label .. ": row names cleanly aligned vertically")
         local bl, _, _, bh = FakeGame.rect(c, r.bar)
         local over = CC.barOver(bh)
         local barLeft = bl - over
-        if visible(r.star) then
-          local sl, _, sw = FakeGame.rect(c, r.star)
-          check(sl + sw <= nl - 2, label .. ": star clear of name (" .. (nl - (sl + sw)) .. ")")
-        end
+        check(visible(r.starButton) and visible(r.star), label .. ": every faction row shows star button")
+        local sl, _, sw = FakeGame.rect(c, r.star)
+        local sbl, _, sbw = FakeGame.rect(c, r.starButton)
+        check(sl + sw <= nl - 2 and sbl + sbw <= nl - 1, label .. ": star and button clear of name (" .. (nl - (sl + sw)) .. ")")
         if visible(r.note) then
           local cl, cb, cw, ch = FakeGame.glyphs(c, r.note)
           check(cl >= nl + nw + 4, label .. ": category note clear of name (" .. (cl - (nl + nw)) .. ")")
@@ -1379,6 +1448,8 @@ do
         else
           check(nl + nw <= barLeft - 6, label .. ": name clear of standing bar")
         end
+      elseif r.data and r.data.header then
+        check(not visible(r.starButton) and not visible(r.star), label .. ": header has no star button")
       end
     end
     clearOfLines(c, sp, label)
@@ -1546,33 +1617,69 @@ do
   press(SC.tabButton("statistics"))
   local p = SC.tabPages.statistics
 
-  -- no pins: no Favorites header, no stars, honest count
+  local function tcEq(got, want)
+    if type(got) ~= "table" or type(want) ~= "table" then return false end
+    for i = 1, 4 do if math.abs((got[i] or -1) - want[i]) > 0.001 then return false end end
+    return true
+  end
+  local function isFilledStar(r)
+    return visible(r.starButton) and r.starButton._kind == "Button"
+      and visible(r.star) and r.star._texture == SC.FAV_STAR
+      and tcEq(r.star._texCoord, SC.FAV_STAR_FILLED)
+      and not r.star._desaturated and (r.star._alpha or 1) >= 0.99
+  end
+  local function isEmptyStar(r)
+    return visible(r.starButton) and r.starButton._kind == "Button"
+      and visible(r.star) and r.star._texture == SC.FAV_STAR
+      and tcEq(r.star._texCoord, SC.FAV_STAR_EMPTY)
+      and r.star._desaturated and (r.star._alpha or 1) >= 0.35 and (r.star._alpha or 1) <= 0.55
+  end
+
+  -- no pins: no Favorites header, clickable unfilled star on every stat row, none on headers, honest count
   check(not pageRow(p, "Favorites"), "no pins: no Favorites header")
   check(plain(p.sub:GetText()) == "6 statistics", "6 statistics: " .. plain(p.sub:GetText()))
   local baron = pageRow(p, "Baron Rivendare kills")
   check(baron and hasClick(baron, "RightButtonUp"), "rows accept right-clicks")
-  check(not visible(baron.star), "unpinned: no star")
+  check(isEmptyStar(baron) and hasClick(baron.starButton, "LeftButtonUp") and hasClick(baron.starButton, "RightButtonUp"),
+    "unpinned stat row has clickable unfilled star button")
+  check(not visible(pageRow(p, "Dungeons & Raids").starButton) and not visible(pageRow(p, "Dungeons & Raids").star),
+    "stat category header has no star button")
 
-  -- left-click stays unchanged: does not pin; right-click on a category header does nothing
+  -- left-click on the row stays unchanged: does not pin; right-click on a category header does nothing
   FakeGame.click(S, baron, "LeftButton")
-  check(not pageRow(p, "Favorites"), "left-click does not pin")
+  check(not pageRow(p, "Favorites"), "left-click on row does not pin")
   FakeGame.click(S, pageRow(p, "Dungeons & Raids"), "RightButton")
   check(not pageRow(p, "Favorites") and pageRow(p, "Baron Rivendare kills"), "right-click on a header does nothing")
 
-  -- right-click pins Baron Rivendare kills at the top under Favorites, marked with a gold star in both places
+  -- left-click on the star button pins/unpins immediately; right-click on the star also works
+  FakeGame.click(S, baron.starButton, "LeftButton")
+  check(rowName(pageRows(p)[1]) == "Favorites" and rowName(pageRows(p)[2]) == "Baron Rivendare kills",
+    "left-clicking star pins statistic immediately")
+  check(isFilledStar(allMatches(p, "Baron Rivendare kills")[1]) and isFilledStar(allMatches(p, "Baron Rivendare kills")[2]),
+    "star-pinned statistic shows filled gold star in Favorites and home category")
+  FakeGame.click(S, allMatches(p, "Baron Rivendare kills")[1].starButton, "LeftButton")
+  check(not pageRow(p, "Favorites") and isEmptyStar(pageRow(p, "Baron Rivendare kills")),
+    "left-clicking filled star unpins statistic back to unfilled star")
+  FakeGame.click(S, pageRow(p, "Baron Rivendare kills").starButton, "RightButton")
+  check(pageRow(p, "Favorites") and isFilledStar(pageRow(p, "Baron Rivendare kills")), "right-clicking star pins")
+  FakeGame.click(S, allMatches(p, "Baron Rivendare kills")[2].starButton, "RightButton")
+  check(not pageRow(p, "Favorites") and isEmptyStar(pageRow(p, "Baron Rivendare kills")), "right-clicking star unpins")
+
+  -- right-click on the row still pins Baron Rivendare kills at the top under Favorites, marked with a gold star in both places
   FakeGame.click(S, pageRow(p, "Baron Rivendare kills"), "RightButton")
   local rows = pageRows(p)
   check(rowName(rows[1]) == "Favorites" and rows[1].data.header, "Favorites header first on the page")
+  check(not visible(rows[1].starButton) and not visible(rows[1].star), "Favorites header has no star button")
   check(rowName(rows[2]) == "Baron Rivendare kills" and plain(rows[2].amount:GetText()) == "47",
     "pinned statistic under Favorites with its value")
   check(visible(rows[2].note) and plain(rows[2].note:GetText()) == "Dungeons & Raids",
     "category in small quiet words after its name: " .. tostring(rows[2].note and plain(rows[2].note:GetText())))
-  check(visible(rows[2].star) and rows[2].star._texture == SC.FAV_STAR, "gold star on the Favorites row")
+  check(isFilledStar(rows[2]), "filled gold star on the Favorites row")
   local both = allMatches(p, "Baron Rivendare kills")
   check(#both == 2, "stays in its own category below too: " .. #both)
-  check(visible(both[2].star) and both[2].star._texture == SC.FAV_STAR, "gold star in its own category too")
+  check(isFilledStar(both[2]), "filled gold star in its own category too")
   check(not visible(both[2].note), "no duplicate category note under its own category")
-  check(not visible(pageRow(p, "Total deaths").star), "unpinned rows stay unstarred")
+  check(isEmptyStar(pageRow(p, "Total deaths")), "unpinned rows show unfilled star")
   check(plain(p.sub:GetText()) == "6 statistics", "count stays honest, not double-counted: " .. plain(p.sub:GetText()))
 
   -- pin a second one: order pinned is kept (Baron first, Total deaths second)
@@ -1591,13 +1698,13 @@ do
   FakeGame.click(S, rows[2], "RightButton")
   rows = pageRows(p)
   check(rowName(rows[1]) == "Favorites" and rowName(rows[2]) == "Total deaths", "Baron unpinned from Favorites")
-  check(#allMatches(p, "Baron Rivendare kills") == 1 and not visible(pageRow(p, "Baron Rivendare kills").star),
-    "Baron stays in its category, star gone")
+  check(#allMatches(p, "Baron Rivendare kills") == 1 and isEmptyStar(pageRow(p, "Baron Rivendare kills")),
+    "Baron stays in its category with unfilled star")
   local deathsBoth = allMatches(p, "Total deaths")
   check(#deathsBoth == 2, "Total deaths still in both places")
   FakeGame.click(S, deathsBoth[2], "RightButton")
   check(not pageRow(p, "Favorites"), "last pin removed: Favorites header gone")
-  check(not visible(pageRow(p, "Total deaths").star), "star gone")
+  check(isEmptyStar(pageRow(p, "Total deaths")), "returns to unfilled star")
   check(S.db().charPanel.statPins["Azujin Rimetusk"] == nil, "no pins left: keeps nothing")
 
   -- kept per character in C.settings by statistic id; survives folded category, value update, and /reload
@@ -1652,7 +1759,7 @@ do
     "first character's pins untouched")
   O.slash("char")
 
-  -- tooltip of a statistic line: "Right-click: pin to the top" (or "Right-click: unpin"); none on a header
+  -- tooltip & hover of a statistic line and its star: "Click star or right-click: pin to Favorites" (or "unpin"); none on headers
   local function tipHas(c, want)
     if not c.tooltip._shown then return false end
     for _, ln in ipairs(c.tooltip._lines or {}) do if plain(ln) == want then return true end end
@@ -1662,17 +1769,27 @@ do
   press(RC.tabButton("statistics"))
   rp = RC.tabPages.statistics
   local unpinned = pageRow(rp, "Total gold acquired")
+  check((unpinned.star._alpha or 1) <= 0.55, "unpinned stat star muted at rest")
   unpinned._scripts.OnEnter(unpinned)
   check(R.tooltip._shown and plain(R.tooltip._text) == "Total gold acquired", "unpinned stat tooltip titled")
-  check(tipHas(R, "Right-click: pin to the top"), "unpinned stat tooltip says Right-click: pin to the top")
+  check(tipHas(R, "Click star or right-click: pin to Favorites"), "unpinned stat tooltip says Click star or right-click: pin to Favorites")
+  check((unpinned.star._alpha or 0) >= 0.9, "hovering stat row brightens unpinned star")
   unpinned._scripts.OnLeave(unpinned)
-  check(not R.tooltip._shown, "OnLeave hides tooltip")
+  check(not R.tooltip._shown and (unpinned.star._alpha or 1) <= 0.55, "OnLeave hides tooltip and calms star")
+
+  unpinned.starButton._scripts.OnEnter(unpinned.starButton)
+  check((unpinned.star._alpha or 0) >= 0.9 and visible(unpinned.hover), "hovering stat star brightens star and row")
+  check(R.tooltip._shown and plain(R.tooltip._text) == "Total gold acquired"
+    and tipHas(R, "Click star or right-click: pin to Favorites"), "hovering stat star shows pin tooltip")
+  unpinned.starButton._scripts.OnLeave(unpinned.starButton)
+  check(not R.tooltip._shown and not visible(unpinned.hover) and (unpinned.star._alpha or 1) <= 0.55,
+    "leaving stat star restores rest state")
 
   local favBaron = allMatches(rp, "Baron Rivendare kills")
   for idx, r in ipairs(favBaron) do
     r._scripts.OnEnter(r)
-    check(R.tooltip._shown and plain(R.tooltip._text) == "Baron Rivendare kills" and tipHas(R, "Right-click: unpin"),
-      "pinned stat tooltip (" .. idx .. ") says Right-click: unpin")
+    check(R.tooltip._shown and plain(R.tooltip._text) == "Baron Rivendare kills" and tipHas(R, "Click star or right-click: unpin"),
+      "pinned stat tooltip (" .. idx .. ") says Click star or right-click: unpin")
     r._scripts.OnLeave(r)
   end
 
@@ -1681,21 +1798,40 @@ do
   check(not R.tooltip._shown, "category header shows no tooltip")
   hdr._scripts.OnLeave(hdr)
 
-  -- right-click while hovering refreshes the tooltip in place
+  -- right-click on row, and left-click on star, while hovering refresh tooltip in place truthfully
   local lastRow = pageRow(rp, "Mounts owned")
   lastRow._scripts.OnEnter(lastRow)
-  check(tipHas(R, "Right-click: pin to the top"), "before right-click: pin to the top")
+  check(tipHas(R, "Click star or right-click: pin to Favorites"), "before right-click: pin to Favorites")
   FakeGame.click(R, lastRow, "RightButton")
   if R.tooltip._shown then
     local nowLine = lastRow.data
     check(nowLine and not nowLine.header and plain(R.tooltip._text) == nowLine.name
-      and tipHas(R, nowLine.starred and "Right-click: unpin" or "Right-click: pin to the top"),
+      and tipHas(R, nowLine.starred and "Click star or right-click: unpin" or "Click star or right-click: pin to Favorites"),
       "tooltip stays truthful after right-click while hovered")
   end
   lastRow._scripts.OnLeave(lastRow)
+
+  local starHoverStat = allMatches(rp, "Mounts owned")[1]
+  starHoverStat.starButton._scripts.OnEnter(starHoverStat.starButton)
+  check(tipHas(R, "Click star or right-click: unpin"), "hovering pinned stat star shows unpin tooltip")
+  FakeGame.click(R, starHoverStat.starButton, "LeftButton")
+  if R.tooltip._shown then
+    local nowLine = starHoverStat.data
+    check(nowLine and not nowLine.header and plain(R.tooltip._text) == nowLine.name
+      and tipHas(R, nowLine.starred and "Click star or right-click: unpin" or "Click star or right-click: pin to Favorites"),
+      "stat tooltip stays truthful after clicking star while hovered")
+  end
+  starHoverStat.starButton._scripts.OnLeave(starHoverStat.starButton)
+  -- non-pinnable tabs (Skills, Currency, Fantasy Force) never show star buttons
+  for _, tabKey in ipairs({ "skills", "currency", "ff" }) do
+    press(RC.tabButton(tabKey))
+    for _, r in ipairs(pageRows(RC.tabPages[tabKey])) do
+      check(not visible(r.starButton) and not visible(r.star), tabKey .. ": no star button on " .. rowName(r))
+    end
+  end
   R.slash("char")
 
-  -- layout & overflow with sized font widths: normal pins and LONGEST pinned (name, category note, amount clear)
+  -- layout & overflow with sized font widths: normal pins and LONGEST pinned (star button, name, category note, amount clear)
   local function checkPinLayout(c, label)
     local CC = c.ns.char
     c.slash("char")
@@ -1704,15 +1840,26 @@ do
     for _, r in ipairs(pageRows(sp)) do
       if not r.data.header then FakeGame.click(c, r, "RightButton") break end
     end
+    local firstNameX
     for _, r in ipairs(pageRows(sp)) do
-      if r.data and not r.data.header and visible(r.note) then
+      if r.data and not r.data.header then
         local rl, rb, rw, rh = FakeGame.rect(c, r)
         local nl, _, nw = FakeGame.glyphs(c, r.name)
-        local cl, cb, cw, ch = FakeGame.glyphs(c, r.note)
-        local al = FakeGame.glyphs(c, r.amount)
-        check(cl >= nl + nw + 4, label .. ": category note clear of name (" .. (cl - (nl + nw)) .. ")")
-        check(cl + cw <= al - 6, label .. ": category note clear of amount (" .. (al - (cl + cw)) .. ")")
-        check(cb >= rb + 1 and cb + ch <= rb + rh - 1 and cl + cw <= rl + rw - 1, label .. ": category note inside row")
+        if not firstNameX then firstNameX = nl end
+        check(math.abs(nl - firstNameX) < 0.01, label .. ": row names cleanly aligned vertically")
+        check(visible(r.starButton) and visible(r.star), label .. ": every stat row shows star button")
+        local sl, _, sw = FakeGame.rect(c, r.star)
+        local sbl, _, sbw = FakeGame.rect(c, r.starButton)
+        check(sl + sw <= nl - 2 and sbl + sbw <= nl - 1, label .. ": star and button clear of name (" .. (nl - (sl + sw)) .. ")")
+        if visible(r.note) then
+          local cl, cb, cw, ch = FakeGame.glyphs(c, r.note)
+          local al = FakeGame.glyphs(c, r.amount)
+          check(cl >= nl + nw + 4, label .. ": category note clear of name (" .. (cl - (nl + nw)) .. ")")
+          check(cl + cw <= al - 6, label .. ": category note clear of amount (" .. (al - (cl + cw)) .. ")")
+          check(cb >= rb + 1 and cb + ch <= rb + rh - 1 and cl + cw <= rl + rw - 1, label .. ": category note inside row")
+        end
+      elseif r.data and r.data.header then
+        check(not visible(r.starButton) and not visible(r.star), label .. ": header has no star button")
       end
     end
     clearOfLines(c, sp, label)
@@ -1725,6 +1872,240 @@ do
     "longest pinned statistic")
 
   check(#FakeGame.tainted(S) == 0 and #FakeGame.tainted(R) == 0 and #FakeGame.tainted(O) == 0, "nothing of the game's written")
+end
+
+-- Favorites scroll stability (the Director, 18 Dec: "let's not have the window scroll if we can when favoriting.
+-- It shifts right now as more are favorited"): pinning or unpinning a home-category row keeps that row stationary
+-- at the exact same screen Y under the cursor across 0->1, 1->2, 2->1, 1->0, while unpinning from inside Favorites
+-- keeps the scroll offset steady and clamped cleanly to [0, maxScroll].
+do
+  local function homeRow(p, name)
+    for _, r in ipairs(pageRows(p)) do
+      if r.data and not r.data.header and not r.data.favRow and rowName(r) == name then return r end
+    end
+  end
+  local function favRow(p, name)
+    for _, r in ipairs(pageRows(p)) do
+      if r.data and r.data.favRow and rowName(r) == name then return r end
+    end
+  end
+  local function rowY(c, r)
+    local _, b = FakeGame.rect(c, r)
+    return b
+  end
+  local function maxScrollOf(p)
+    return math.max(0, (p.content.length or 0) - p.clip.view)
+  end
+  local function tipHas(c, want)
+    if not c.tooltip._shown then return false end
+    for _, ln in ipairs(c.tooltip._lines or {}) do if plain(ln) == want then return true end end
+    return false
+  end
+
+  local LONG_STATS = {}
+  local nextId = 1000
+  for cat = 1, 4 do
+    local stats = {}
+    for j = 1, 10 do
+      nextId = nextId + 1
+      stats[j] = { id = nextId, name = "Stat " .. cat .. "-" .. j, value = tostring(cat * 10 + j) }
+    end
+    LONG_STATS[cat] = { id = 500 + cat, name = "Category " .. cat, parent = -1, stats = stats }
+  end
+
+  local S = mk("Azujin Rimetusk", "MAGE", { statistics = LONG_STATS })
+  local SC = S.ns.char
+  S.slash("char")
+  press(SC.tabButton("statistics"))
+  local p = SC.tabPages.statistics
+  check(maxScrollOf(p) > 200, "stats scroll: list overflows viewport: " .. tostring(maxScrollOf(p)))
+
+  -- scroll down into the list with the mouse wheel
+  for _ = 1, 6 do p.clip._scripts.OnMouseWheel(p.clip, -1) end
+  check(p.clip.offset == 180, "stats scroll: scrolled down to 180: " .. tostring(p.clip.offset))
+
+  -- 0 -> 1 pin (adds Favorites header + 1 row): clicked row stays at exact same screen Y
+  local r1 = homeRow(p, "Stat 3-2")
+  local y1, off1 = rowY(S, r1), p.clip.offset
+  FakeGame.click(S, r1.starButton, "LeftButton")
+  local r1After = homeRow(p, "Stat 3-2")
+  check(r1After and r1After.data.starred, "stats scroll: 0->1 pinned")
+  check(math.abs(rowY(S, r1After) - y1) < 0.01,
+    "stats scroll: 0->1 row stays stationary under cursor (" .. tostring(y1) .. " -> " .. tostring(rowY(S, r1After)) .. ")")
+  check(p.clip.offset == off1 + 2 * SC.LIST.row, "stats scroll: 0->1 offset compensated by +2 rows")
+
+  -- 1 -> 2 pin (adds 1 row): clicked row stays at exact same screen Y
+  local r2 = homeRow(p, "Stat 3-5")
+  local y2, off2 = rowY(S, r2), p.clip.offset
+  FakeGame.click(S, r2, "RightButton")
+  local r2After = homeRow(p, "Stat 3-5")
+  check(r2After and r2After.data.starred, "stats scroll: 1->2 pinned")
+  check(math.abs(rowY(S, r2After) - y2) < 0.01,
+    "stats scroll: 1->2 row stays stationary under cursor (" .. tostring(y2) .. " -> " .. tostring(rowY(S, r2After)) .. ")")
+  check(p.clip.offset == off2 + SC.LIST.row, "stats scroll: 1->2 offset compensated by +1 row")
+
+  -- 2 -> 1 unpin from home category (removes 1 row): clicked row stays at exact same screen Y
+  local y3, off3 = rowY(S, r2After), p.clip.offset
+  FakeGame.click(S, r2After.starButton, "LeftButton")
+  local r2Unpinned = homeRow(p, "Stat 3-5")
+  check(r2Unpinned and not r2Unpinned.data.starred, "stats scroll: 2->1 unpinned")
+  check(math.abs(rowY(S, r2Unpinned) - y3) < 0.01,
+    "stats scroll: 2->1 row stays stationary under cursor (" .. tostring(y3) .. " -> " .. tostring(rowY(S, r2Unpinned)) .. ")")
+  check(p.clip.offset == off3 - SC.LIST.row, "stats scroll: 2->1 offset compensated by -1 row")
+
+  -- 1 -> 0 unpin from home category (removes Favorites header + row): clicked row stays at exact same screen Y
+  r1After = homeRow(p, "Stat 3-2")
+  local y4, off4 = rowY(S, r1After), p.clip.offset
+  FakeGame.click(S, r1After, "RightButton")
+  local r1Unpinned = homeRow(p, "Stat 3-2")
+  check(not pageRow(p, "Favorites") and r1Unpinned and not r1Unpinned.data.starred, "stats scroll: 1->0 unpinned")
+  check(math.abs(rowY(S, r1Unpinned) - y4) < 0.01,
+    "stats scroll: 1->0 row stays stationary under cursor (" .. tostring(y4) .. " -> " .. tostring(rowY(S, r1Unpinned)) .. ")")
+  check(p.clip.offset == off4 - 2 * SC.LIST.row, "stats scroll: 1->0 offset compensated by -2 rows")
+
+  -- unpinning from inside Favorites section itself keeps scroll steady & cleanly clamped to [0, maxScroll]
+  FakeGame.click(S, homeRow(p, "Stat 3-2").starButton, "LeftButton")
+  FakeGame.click(S, homeRow(p, "Stat 3-5").starButton, "LeftButton")
+  p.clip.scrollTo(0)
+  FakeGame.click(S, favRow(p, "Stat 3-2").starButton, "LeftButton")
+  check(p.clip.offset == 0, "stats scroll: unpin from Favorites at top keeps offset 0: " .. tostring(p.clip.offset))
+  p.clip.scrollTo(99999)
+  local bottomBefore = p.clip.offset
+  FakeGame.click(S, favRow(p, "Stat 3-5"), "RightButton")
+  check(p.clip.offset >= 0 and p.clip.offset <= maxScrollOf(p)
+    and math.abs(p.clip.offset - (bottomBefore - 2 * SC.LIST.row)) < 0.01,
+    "stats scroll: unpin last from Favorites clamps cleanly to new maxScroll: " .. tostring(p.clip.offset))
+
+  -- hover highlight & tooltip stay aligned with the row still under the cursor on pin and unpin
+  p.clip.scrollTo(180)
+  local hStat = homeRow(p, "Stat 3-2")
+  local hy = rowY(S, hStat)
+  hStat._scripts.OnEnter(hStat)
+  check(visible(hStat.hover) and S.tooltip._shown and plain(S.tooltip._text) == "Stat 3-2"
+    and tipHas(S, "Click star or right-click: pin to Favorites"), "stats scroll: hovered before pin")
+  FakeGame.click(S, hStat, "RightButton")
+  local hStatPinned = homeRow(p, "Stat 3-2")
+  check(hStatPinned ~= hStat and math.abs(rowY(S, hStatPinned) - hy) < 0.01, "stats scroll: hovered row stationary on pin")
+  check(visible(hStatPinned.hover) and not visible(hStat.hover), "stats scroll: hover highlight stays under cursor after pin")
+  check(S.tooltip._shown and S.tooltip._owner == hStatPinned and plain(S.tooltip._text) == "Stat 3-2"
+    and tipHas(S, "Click star or right-click: unpin"), "stats scroll: tooltip tracks pinned row under cursor")
+  hStatPinned._scripts.OnLeave(hStatPinned)
+  check(not visible(hStatPinned.hover) and not S.tooltip._shown, "stats scroll: OnLeave clears hover and tooltip")
+
+  hStatPinned.starButton._scripts.OnEnter(hStatPinned.starButton)
+  FakeGame.click(S, hStatPinned.starButton, "LeftButton")
+  local hStatBack = homeRow(p, "Stat 3-2")
+  check(hStatBack ~= hStatPinned and math.abs(rowY(S, hStatBack) - hy) < 0.01, "stats scroll: star-hovered row stationary on unpin")
+  check(visible(hStatBack.hover) and not visible(hStatPinned.hover) and (hStatBack.star._alpha or 0) >= 0.9,
+    "stats scroll: star hover & brightened unfilled star stay under cursor after unpin")
+  check(S.tooltip._shown and S.tooltip._owner == hStatBack and plain(S.tooltip._text) == "Stat 3-2"
+    and tipHas(S, "Click star or right-click: pin to Favorites"), "stats scroll: tooltip tracks unpinned row under cursor")
+  hStatBack.starButton._scripts.OnLeave(hStatBack.starButton)
+  check(not visible(hStatBack.hover) and not S.tooltip._shown and (hStatBack.star._alpha or 1) <= 0.55,
+    "stats scroll: leaving star restores rest state")
+
+  -- clamping smoothly near the top edge (offset < 2 rows when unpinning 1->0 clamps cleanly to 0)
+  FakeGame.click(S, homeRow(p, "Stat 3-2"), "RightButton")
+  p.clip.scrollTo(20)
+  FakeGame.click(S, homeRow(p, "Stat 3-2"), "RightButton")
+  check(p.clip.offset == 0, "stats scroll: unpin near top clamps cleanly to 0: " .. tostring(p.clip.offset))
+
+  check(#FakeGame.tainted(S) == 0, "stats scroll: nothing of the game's written")
+  S.slash("char")
+
+  -- Reputation: same stationary behavior across 0->1, 1->2, 2->1, 1->0, Favorites unpin, and hover/tooltip alignment
+  local LONG_REPS = {}
+  local nextRepId = 2000
+  for cat = 1, 4 do
+    LONG_REPS[#LONG_REPS + 1] = { name = "Region " .. cat, header = true }
+    for j = 1, 10 do
+      nextRepId = nextRepId + 1
+      LONG_REPS[#LONG_REPS + 1] = { id = nextRepId, name = "Faction " .. cat .. "-" .. j,
+        reaction = 5, min = 3000, max = 9000, value = 4500 + j * 100, canWar = true }
+    end
+  end
+
+  local R = mk("Azujin Rimetusk", "MAGE", { factions = LONG_REPS })
+  local RC = R.ns.char
+  R.slash("char")
+  press(RC.tabButton("reputation"))
+  local rp = RC.tabPages.reputation
+  check(maxScrollOf(rp) > 200, "rep scroll: list overflows viewport: " .. tostring(maxScrollOf(rp)))
+
+  for _ = 1, 6 do rp.clip._scripts.OnMouseWheel(rp.clip, -1) end
+  check(rp.clip.offset == 180, "rep scroll: scrolled down to 180: " .. tostring(rp.clip.offset))
+
+  -- 0 -> 1 pin via star button while star-hovered: exact same screen Y, hover + bar gold + tooltip aligned
+  local f1 = homeRow(rp, "Faction 3-2")
+  local fy1, foff1 = rowY(R, f1), rp.clip.offset
+  f1.starButton._scripts.OnEnter(f1.starButton)
+  check(visible(f1.hover) and f1.bar.frame[2]._texture == RC.BAR.lit
+    and tipHas(R, "Click star or right-click: pin to Favorites"), "rep scroll: star-hovered before 0->1 pin")
+  FakeGame.click(R, f1.starButton, "LeftButton")
+  local f1After = homeRow(rp, "Faction 3-2")
+  check(f1After and f1After ~= f1 and f1After.data.starred, "rep scroll: 0->1 pinned")
+  check(math.abs(rowY(R, f1After) - fy1) < 0.01,
+    "rep scroll: 0->1 row stays stationary under cursor (" .. tostring(fy1) .. " -> " .. tostring(rowY(R, f1After)) .. ")")
+  check(rp.clip.offset == foff1 + 2 * RC.LIST.row, "rep scroll: 0->1 offset compensated by +2 rows")
+  check(visible(f1After.hover) and f1After.bar.frame[2]._texture == RC.BAR.lit
+    and not visible(f1.hover) and f1.bar.frame[2]._texture == RC.BAR.frame,
+    "rep scroll: hover & gold bar highlight stay under cursor after 0->1 pin")
+  check(R.tooltip._shown and R.tooltip._owner == f1After and plain(R.tooltip._text) == "Faction 3-2"
+    and tipHas(R, "Click star or right-click: unpin"), "rep scroll: tooltip tracks pinned faction under cursor")
+  f1After.starButton._scripts.OnLeave(f1After.starButton)
+
+  -- 1 -> 2 pin via row right-click: exact same screen Y
+  local f2 = homeRow(rp, "Faction 3-5")
+  local fy2, foff2 = rowY(R, f2), rp.clip.offset
+  FakeGame.click(R, f2, "RightButton")
+  local f2After = homeRow(rp, "Faction 3-5")
+  check(f2After and f2After.data.starred, "rep scroll: 1->2 pinned")
+  check(math.abs(rowY(R, f2After) - fy2) < 0.01,
+    "rep scroll: 1->2 row stays stationary under cursor (" .. tostring(fy2) .. " -> " .. tostring(rowY(R, f2After)) .. ")")
+  check(rp.clip.offset == foff2 + RC.LIST.row, "rep scroll: 1->2 offset compensated by +1 row")
+
+  -- 2 -> 1 unpin from home category: exact same screen Y
+  local fy3, foff3 = rowY(R, f2After), rp.clip.offset
+  FakeGame.click(R, f2After.starButton, "LeftButton")
+  local f2Unpinned = homeRow(rp, "Faction 3-5")
+  check(f2Unpinned and not f2Unpinned.data.starred, "rep scroll: 2->1 unpinned")
+  check(math.abs(rowY(R, f2Unpinned) - fy3) < 0.01,
+    "rep scroll: 2->1 row stays stationary under cursor (" .. tostring(fy3) .. " -> " .. tostring(rowY(R, f2Unpinned)) .. ")")
+  check(rp.clip.offset == foff3 - RC.LIST.row, "rep scroll: 2->1 offset compensated by -1 row")
+
+  -- 1 -> 0 unpin from home category while hovered: exact same screen Y + hover/bar/tooltip aligned
+  f1After = homeRow(rp, "Faction 3-2")
+  local fy4, foff4 = rowY(R, f1After), rp.clip.offset
+  f1After._scripts.OnEnter(f1After)
+  FakeGame.click(R, f1After, "RightButton")
+  local f1Unpinned = homeRow(rp, "Faction 3-2")
+  check(not pageRow(rp, "Favorites") and f1Unpinned and f1Unpinned ~= f1After and not f1Unpinned.data.starred,
+    "rep scroll: 1->0 unpinned")
+  check(math.abs(rowY(R, f1Unpinned) - fy4) < 0.01,
+    "rep scroll: 1->0 row stays stationary under cursor (" .. tostring(fy4) .. " -> " .. tostring(rowY(R, f1Unpinned)) .. ")")
+  check(rp.clip.offset == foff4 - 2 * RC.LIST.row, "rep scroll: 1->0 offset compensated by -2 rows")
+  check(visible(f1Unpinned.hover) and f1Unpinned.bar.frame[2]._texture == RC.BAR.lit
+    and (f1Unpinned.star._alpha or 0) >= 0.9 and not visible(f1After.hover) and f1After.bar.frame[2]._texture == RC.BAR.frame,
+    "rep scroll: hover, bar gold & brightened star stay under cursor after 1->0 unpin")
+  check(R.tooltip._shown and R.tooltip._owner == f1Unpinned and plain(R.tooltip._text) == "Faction 3-2"
+    and tipHas(R, "Click star or right-click: pin to Favorites"), "rep scroll: tooltip tracks unpinned faction under cursor")
+  f1Unpinned._scripts.OnLeave(f1Unpinned)
+
+  -- unpinning from inside Favorites section itself keeps scroll steady & cleanly clamped to [0, maxScroll]
+  FakeGame.click(R, homeRow(rp, "Faction 3-2").starButton, "LeftButton")
+  FakeGame.click(R, homeRow(rp, "Faction 3-5").starButton, "LeftButton")
+  rp.clip.scrollTo(0)
+  FakeGame.click(R, favRow(rp, "Faction 3-2").starButton, "LeftButton")
+  check(rp.clip.offset == 0, "rep scroll: unpin from Favorites at top keeps offset 0: " .. tostring(rp.clip.offset))
+  rp.clip.scrollTo(99999)
+  local rBottomBefore = rp.clip.offset
+  FakeGame.click(R, favRow(rp, "Faction 3-5"), "RightButton")
+  check(rp.clip.offset >= 0 and rp.clip.offset <= maxScrollOf(rp)
+    and math.abs(rp.clip.offset - (rBottomBefore - 2 * RC.LIST.row)) < 0.01,
+    "rep scroll: unpin last from Favorites clamps cleanly to new maxScroll: " .. tostring(rp.clip.offset))
+
+  check(#FakeGame.tainted(R) == 0, "rep scroll: nothing of the game's written")
+  R.slash("char")
 end
 
 -- ------------------------------------------------------------ the pages' one look --
