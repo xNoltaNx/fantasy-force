@@ -168,14 +168,16 @@ the script's sources list names each:
     Bass Sus" and "Double Ens Stacc" (C).
 - **Kenney** (CC0, kenney.nl): "card-place-1" to "card-place-4" (Casino Audio), "bookClose" and "metalLatch" (RPG Audio).
 
-## Combat Juice VFX (`JuiceEmberBurst.tga`, `JuiceArcaneSigil.tga`)
+## Combat Juice VFX (`JuiceEmberBurst.tga`, `JuiceArcaneSigil.tga`, `JuiceConduitFrame.tga`, `JuicePlasmaFlow.tga`)
 
-Two 256x256 32-bit uncompressed RGBA additive VFX sprites for the Arcane/Fire Mage Combat Juice overlay (`CombatJuice.lua`), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan; original work, ours to ship) on pure black and processed with a smooth radial edge fade and luminance-derived alpha so `"ADD"` blending has zero border seams:
+Four 32-bit uncompressed RGBA (`imgType=2`, `bpp=32`, bottom-left origin `0x08`) textures for the Arcane/Fire Mage Combat Juice v3 overlay (`CombatJuice.lua`), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan; original work, ours to ship):
 
-- **`JuiceEmberBurst.tga`**: hand-painted fiery solar-amber radial flame burst & molten sparks on pure black (Fire Crits, Ignite/Impact, cast release bursts, Killing Blow flares).
-- **`JuiceArcaneSigil.tga`**: hand-painted luminous violet-gold Warcraft arcane rune circle with an open center on pure black (Clearcasting halo, Presence of Mind ready sigil, Arcane Power accent).
+- **`JuiceEmberBurst.tga`** (`256x256`): hand-painted fiery solar-amber radial flame burst & molten sparks on pure black, radial edge-faded with luminance-derived alpha for zero-seam `"ADD"` blending (Fast Pyroblast flame crown, Flamestrike pillar blooms, Fire Crits, Killing Blow flares).
+- **`JuiceArcaneSigil.tga`** (`256x256`): hand-painted luminous violet-gold Warcraft arcane rune circle with an open center on pure black, radial edge-faded with luminance-derived alpha (translucent peripheral Clearcasting and Presence of Mind wisps).
+- **`JuiceConduitFrame.tga`** (`512x128`): hand-painted dark antique-bronze and runic tapered Warcraft arcane energy conduit frame with faceted crystal spearhead endcaps, generated on flat chroma-green (`#00FF00`) and post-processed with clean zero-fringe alpha extraction and a transparent hollow interior trough (`X=[0.152..0.848]`, `Y=[0.297..0.695]`) so fluid conduits never read as flat boxes.
+- **`JuicePlasmaFlow.tga`** (`256x64`): seamlessly tileable (`128x64` X&Y-seamless silky plasma tile repeated `2x` horizontally) luminous monochrome silver-white swirling liquid magic plasma filaments ready for live `SetVertexColor` tinting and smooth `SetTexCoord` UV scrolling across royal-violet (Arcane), magenta-crimson (Overdrive), molten amber-gold (Fire/Pyro/Flamestrike), and lush jade-emerald (Rapid Regeneration).
 
-(Vignettes, cast arcs, pips, and subtle glints reuse the existing `FavorGlow.tga`, `FavorRing.tga`, `FavorTwinkle.tga`, `FavorDisc.tga`, and `FavorGlint.tga`.)
+(Vignettes, pips, timing notches, shockwave rings, and leading-edge sparks reuse the existing `FavorGlow.tga`, `FavorRing.tga`, `FavorTwinkle.tga`, `FavorDisc.tga`, and `FavorGlint.tga`.)
 
 ## Combat Juice Audio (`Juice*.ogg`)
 
