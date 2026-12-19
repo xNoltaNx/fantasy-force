@@ -1521,13 +1521,9 @@ G.FLYOUT = G.kind({
   -- why; else the one it went on counts as tried (RpBuffs.lua).
   released = function(item)
     if item.fishingMode and ns.fishingMode then
-      if item.fishingMode == "exit" then
-        ns.fishingMode.exitFromPie(item.macro ~= nil)
-        return true
-      end
       if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
       wheel.close()
-      ns.fishingMode.enter()
+      ns.fishingMode.onProfFishing()
       return true
     end
     if item.isTrade and ns.rpTradeAd then
@@ -1559,16 +1555,12 @@ G.FLYOUT = G.kind({
   -- clicked: out of combat its secure button over it cast it first (RpActions.lua); its line, or why not
   clicked = function(rb, mouse)
     if rb.item and rb.item.fishingMode and ns.fishingMode and mouse ~= "RightButton" then
-      if rb.item.fishingMode == "exit" then
-        ns.fishingMode.exitFromPie(false)
-        return
-      end
       if not rb.known then
         print_("you haven't learned " .. A.spellName(rb.opt) .. " yet.")
         return
       end
       wheel.close()
-      ns.fishingMode.enter()
+      ns.fishingMode.onProfFishing()
       return
     end
     if rb.item and rb.item.isTrade and ns.rpTradeAd then

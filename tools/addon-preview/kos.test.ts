@@ -26,6 +26,20 @@ function runLua(testFile: string): string | null {
   files.forEach((f, i) => { lua.lua_pushstring(L, to_luastring(read(join(addon, f)))); lua.lua_rawseti(L, -2, i + 1); });
   lua.lua_setglobal(L, to_luastring('ADDON_SOURCES'));
   setStr('BINDINGS_XML', read(join(addon, 'Bindings.xml')));
+  lua.lua_newtable(L);
+  const mediaDir = join(addon, 'Media');
+  for (const f of readdirSync(mediaDir).filter((n) => /\.tga$/i.test(n))) {
+    const buf = readFileSync(join(mediaDir, f));
+    lua.lua_newtable(L);
+    const setNum = (k: string, v: number) => { lua.lua_pushnumber(L, v); lua.lua_setfield(L, -2, to_luastring(k)); };
+    setNum('size', buf.length);
+    setNum('imgType', buf.length >= 18 ? buf[2] : -1);
+    setNum('w', buf.length >= 18 ? buf.readUInt16LE(12) : 0);
+    setNum('h', buf.length >= 18 ? buf.readUInt16LE(14) : 0);
+    setNum('bpp', buf.length >= 18 ? buf[16] : 0);
+    lua.lua_setfield(L, -2, to_luastring(f));
+  }
+  lua.lua_setglobal(L, to_luastring('MEDIA_TGAS'));
   const src = to_luastring(read(join(here, testFile)));
   if (lauxlib.luaL_loadbuffer(L, src, null, to_luastring('@' + testFile)) !== lua.LUA_OK || lua.lua_pcall(L, 0, 0, 0) !== lua.LUA_OK) {
     return lua.lua_tojsstring(L, -1);

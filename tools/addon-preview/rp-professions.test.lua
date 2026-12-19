@@ -208,13 +208,15 @@ do
     check(not W.shown(), "click " .. key .. " closes the wheel")
   end
 
-  -- Professions -> Fishing enters Fishing Mode (then flips to Combat Gear to exit); Disenchant still casts & speaks
+  -- Professions -> Fishing enters Fishing Mode (stays classic Fishing without duplicating main-pie Combat Gear); Disenchant still casts & speaks
   local fishing = R.find(X.ns.rp.list(), "fishing")
   local cast, said = castFrom(X, "fishing")
   check(X.ns.fishingMode and X.ns.fishingMode.active, "flick fishing enters Fishing Mode")
   tick(X, 1)
   castFrom(X, "fishing")
-  check(not X.ns.fishingMode.active, "flick fishing again (Combat Gear) exits Fishing Mode")
+  check(X.ns.fishingMode.active, "flick fishing again stays in Fishing Mode (exit via main-pie Combat Gear)")
+  X.ns.fishingMode.exit()
+  check(not X.ns.fishingMode.active, "exiting Fishing Mode leaves Fishing Mode")
 
 
   -- Disenchant doesn't rest with Fishing (and works by click too)

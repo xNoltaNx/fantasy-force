@@ -1,8 +1,8 @@
 -- FantasyForce Fishing Mode: 1-click/flick Fishing Mode with best-pole auto-equip, RP Fishing set + linked transmog
--- look swap, Soft Target Interact auto-enable & restore, compact Tacklebox & Bait Supply UI (secure 1-click lure
+-- look swap, Soft Target Interact auto-enable & restore, custom-art Tacklebox & Bait Supply UI (secure 1-click lure
 -- application), taint-free Double-Right-Click cast & catch (GLOBAL_MOUSE_DOWN / GLOBAL_MOUSE_UP + override binding
 -- on our own secure button), periodic RP cast & catch voice lines in all 7 voices, and 1-flick Combat Gear return
--- on both the main T pie and Professions -> Fishing slot.
+-- on the main T pie.
 -- Nothing of the game's is written to or hooked: zero WorldFrame/ChatEdit hooks, zero UISpecialFrames entries.
 
 local _, ns = ...
@@ -27,9 +27,11 @@ local FM = {
   BTN_NAME = "FantasyForceFishBtn",
   FISH_ICON = "Interface\\Icons\\Trade_Fishing",
   FALLBACK_COMBAT_ICON = "Interface\\Icons\\Ability_DualWield",
+  BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishTackleBg",
+  CREST_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishCrest",
   BAIT_COLS = 6,
-  BAIT_SIZE = 36,
-  BAIT_GAP = 8,
+  BAIT_SIZE = 35,
+  BAIT_GAP = 6,
   MAX_BAITS = 12,
   active = false,
 }
@@ -625,28 +627,23 @@ FM.COMBAT_KIND = G.kind({
   clicked = function() FM.exitFromPie(false) end,
 })
 
--- Professions -> Fishing slot descriptor (called by RpPieRing.lua's G.FLYOUT)
-function FM.profFishingItem(opt, known)
+-- Professions -> Fishing slot handler: enters Fishing Mode, or focuses/re-shows Tacklebox / guides to main-pie Combat Gear
+function FM.onProfFishing()
   if FM.active then
-    local combatOpt = {}
-    for k, v in pairs(opt) do combatOpt[k] = v end
-    combatOpt.label = "Combat Gear"
-    combatOpt.fishingExit = true
-    combatOpt.tip = function(tt)
-      try(tt.SetText, tt, "Combat Gear")
-      try(tt.AddLine, tt, "Exit Fishing Mode & restore combat gear", 1, 1, 1, true)
-      try(tt.AddLine, tt, "Click or flick: swap back to combat gear.", 1, 0.82, 0, true)
-      try(tt.Show, tt)
+    if not (FM.frame and FM.frame:IsShown()) then
+      FM.showTacklebox()
+    else
+      try(FM.frame.Raise, FM.frame)
+      print_("Already in Fishing Mode \226\128\148 click Combat Gear on the main pie to exit.")
     end
-    return {
-      label = "Combat Gear",
-      opt = combatOpt,
-      grey = false,
-      icon = FM.combatIcon(),
-      macro = FM.combatMacro(),
-      fishingMode = "exit",
-    }
+    return true
   end
+  return FM.enter()
+end
+
+-- Professions -> Fishing slot descriptor (called by RpPieRing.lua's G.FLYOUT).
+-- Always stays classic Trade_Fishing / "Fishing" (never duplicates the main T pie's Combat Gear slice).
+function FM.profFishingItem(opt, known)
   local enterOpt = {}
   for k, v in pairs(opt) do enterOpt[k] = v end
   enterOpt.fishingEnter = true
@@ -654,6 +651,9 @@ function FM.profFishingItem(opt, known)
     try(tt.SetText, tt, "Fishing")
     if not known then
       try(tt.AddLine, tt, "Fishing: not learned yet.", 0.5, 0.85, 1, true)
+    elseif FM.active then
+      try(tt.AddLine, tt, "Fishing Mode is active.", 1, 1, 1, true)
+      try(tt.AddLine, tt, "Click or flick: show the Tacklebox. Use Combat Gear on the main pie to exit.", 1, 0.82, 0, true)
     elseif inCombat() then
       try(tt.AddLine, tt, "Fishing mode waits till the fight's over.", 0.5, 0.85, 1, true)
     else
@@ -956,13 +956,70 @@ function FM.formatLureStatus()
   return "No bait active", false
 end
 
+-- Recessed wooden compartment tray: dark interior fill + antique-brass outer rim + subtle inner bevel
+local function paintTray(f, fillC, edgeC)
+  local bg, edges = paintBox(f, fillC, edgeC)
+  local inTop = f:CreateTexture(nil, "BACKGROUND", nil, -3)
+  ui.paint(inTop, { 0.01, 0.008, 0.005, 0.85 })
+  inTop:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  inTop:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
+  inTop:SetHeight(1)
+  local inLeft = f:CreateTexture(nil, "BACKGROUND", nil, -3)
+  ui.paint(inLeft, { 0.01, 0.008, 0.005, 0.75 })
+  inLeft:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  inLeft:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
+  inLeft:SetWidth(1)
+  local inBot = f:CreateTexture(nil, "BACKGROUND", nil, -3)
+  ui.paint(inBot, { 0.38, 0.28, 0.15, 0.42 })
+  inBot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
+  inBot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  inBot:SetHeight(1)
+  return bg, edges
+end
+
+-- Warm Warcraft brass-framed action button (tactile, high-contrast, matches Tacklebox timber & clasps)
+local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText)
+  local b = newFrame("Button", nil, parent)
+  b:SetSize(w, h)
+  paintBox(b, fillC, edgeC)
+  local topHi = b:CreateTexture(nil, "BACKGROUND", nil, -3)
+  ui.paint(topHi, { 1, 0.88, 0.55, 0.16 })
+  topHi:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  topHi:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
+  topHi:SetHeight(1)
+  local botSh = b:CreateTexture(nil, "BACKGROUND", nil, -3)
+  ui.paint(botSh, { 0, 0, 0, 0.45 })
+  botSh:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
+  botSh:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  botSh:SetHeight(1)
+  local fs = b:CreateFontString(nil, "OVERLAY", h >= 25 and "GameFontNormal" or "GameFontNormalSmall")
+  fs:SetPoint("CENTER", b, "CENTER", 0, 0)
+  fs:SetText(label)
+  fs:SetTextColor(textC[1], textC[2], textC[3])
+  b.labelText = fs
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  ui.paint(hl, { 1, 0.86, 0.42, 0.18 })
+  b:SetScript("OnClick", function() pcall(onClick) end)
+  if tipText then ui.tip(b, label, tipText) end
+  return b
+end
+
 function FM.makeTacklebox()
   if FM.frame ~= nil then return FM.frame or nil end
   local f = newFrame("Frame", "FantasyForceFishingTacklebox", UIParent)
   FM.frame = f or false
   if not f then return nil end
   local W = FM.WIN_W
-  f:SetSize(W, 266)
+  local INSET_X = 28
+  local IW = W - INSET_X * 2 -- 254px cleanly inside the carved oak frame & nautical rope
+  local TOP_H = 63           -- natural aspect height of top oak rail + brass latch + teal header + brass moulding
+  local BOT_H = 26           -- natural aspect height of bottom rope + oak rail + brass clasps
+  local V_TOP = 208 / 1024   -- exact bottom of horizontal brass divider moulding in FishTackleBg.tga
+  local V_BOT = 938 / 1024   -- exact top of bottom rope trim in FishTackleBg.tga
+
+  f:SetSize(W, 313)
   try(f.SetFrameStrata, f, "MEDIUM")
   try(f.SetFrameLevel, f, 30)
   try(f.SetClampedToScreen, f, true)
@@ -971,17 +1028,33 @@ function FM.makeTacklebox()
   f:EnableMouse(true)
   f:Hide()
 
-  -- Dark obsidian body + antique-gold border + warm title band (32px)
-  ui.panel(f, {
-    fill = { 0.09, 0.07, 0.06, 0.96 },
-    edge = { 0.78, 0.62, 0.30, 0.95 },
-  }, 0, 32)
+  -- Hand-painted Classic WoW wooden angler's tackle box (3-slice vertical stretch so clasps/latch never distort)
+  local bgTop = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bgTop:SetTexture(FM.BG_TEX)
+  bgTop:SetTexCoord(0, 1, 0, V_TOP)
+  bgTop:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  bgTop:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  bgTop:SetHeight(TOP_H)
 
-  -- Title drag handle (excludes close button on the right)
+  local bgMid = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bgMid:SetTexture(FM.BG_TEX)
+  bgMid:SetTexCoord(0, 1, V_TOP, V_BOT)
+  bgMid:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -TOP_H)
+  bgMid:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, BOT_H)
+
+  local bgBot = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bgBot:SetTexture(FM.BG_TEX)
+  bgBot:SetTexCoord(0, 1, V_BOT, 1)
+  bgBot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+  bgBot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  bgBot:SetHeight(BOT_H)
+  FM.bgTex, FM.bgMid, FM.bgBot = bgTop, bgMid, bgBot
+
+  -- Title drag handle (covers top oak rail, latch & teal header; excludes close button)
   local drag = newFrame("Frame", nil, f)
   drag:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-  drag:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, 0)
-  drag:SetHeight(32)
+  drag:SetPoint("TOPRIGHT", f, "TOPRIGHT", -52, 0)
+  drag:SetHeight(56)
   drag:EnableMouse(true)
   drag:RegisterForDrag("LeftButton")
   drag:SetScript("OnDragStart", function() f:StartMoving() end)
@@ -992,60 +1065,61 @@ function FM.makeTacklebox()
   end)
   FM.dragHandle = drag
 
-  -- Title bar: Fishing icon + "Fishing Mode" + live status pill + X button
-  local titleIconWrap = newFrame("Frame", nil, f)
-  titleIconWrap:SetSize(20, 20)
-  titleIconWrap:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -6)
-  paintBox(titleIconWrap, { 0.05, 0.04, 0.03, 1 }, { 0.85, 0.68, 0.32, 1 })
-  local titleIcon = titleIconWrap:CreateTexture(nil, "ARTWORK")
-  titleIcon:SetPoint("TOPLEFT", titleIconWrap, "TOPLEFT", 1, -1)
-  titleIcon:SetPoint("BOTTOMRIGHT", titleIconWrap, "BOTTOMRIGHT", -1, 1)
-  titleIcon:SetTexture(FM.FISH_ICON)
-  titleIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  -- Hand-painted burnished-brass angler's medallion overlapping the top-left corner clasp
+  local crestWrap = newFrame("Frame", nil, f)
+  crestWrap:SetSize(48, 48)
+  crestWrap:SetPoint("TOPLEFT", f, "TOPLEFT", -5, 5)
+  try(crestWrap.SetFrameLevel, crestWrap, 36)
+  crestWrap:EnableMouse(false)
+  local crestTex = crestWrap:CreateTexture(nil, "OVERLAY")
+  crestTex:SetAllPoints(crestWrap)
+  crestTex:SetTexture(FM.CREST_TEX)
+  FM.crestWrap, FM.crestTex = crestWrap, crestTex
 
+  -- Header band: "Fishing Mode" (left of center latch) + live status pill + X button (right of center latch)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  titleText:SetPoint("LEFT", titleIconWrap, "RIGHT", 7, 0)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 46, -40)
   titleText:SetText("Fishing Mode")
-  titleText:SetTextColor(1, 0.84, 0.20)
+  titleText:SetTextColor(1.00, 0.88, 0.36)
   FM.titleText = titleText
 
   local closeBtn = newFrame("Button", nil, f)
-  closeBtn:SetSize(22, 22)
-  closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
-  paintBox(closeBtn, { 0.34, 0.08, 0.07, 0.96 }, { 0.85, 0.68, 0.32, 0.95 })
-  local closeX = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  closeBtn:SetSize(20, 20)
+  closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -INSET_X, -30)
+  paintBox(closeBtn, { 0.38, 0.09, 0.08, 0.96 }, { 0.88, 0.70, 0.34, 0.98 })
+  local closeX = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   closeX:SetPoint("CENTER", closeBtn, "CENTER", 0, 0)
   closeX:SetText("X")
-  closeX:SetTextColor(1, 0.86, 0.30)
+  closeX:SetTextColor(1.00, 0.90, 0.42)
   local closeHl = closeBtn:CreateTexture(nil, "HIGHLIGHT")
   closeHl:SetAllPoints(closeBtn)
-  ui.paint(closeHl, { 1, 0.85, 0.4, 0.2 })
+  ui.paint(closeHl, { 1, 0.86, 0.42, 0.22 })
   closeBtn:SetScript("OnClick", function() pcall(FM.exit) end)
   ui.tip(closeBtn, "Exit Fishing Mode", "Restore combat gear & close the Tacklebox.")
   FM.closeBtn = closeBtn
 
   local statusBadge = newFrame("Frame", nil, f)
-  statusBadge:SetSize(64, 18)
-  statusBadge:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
-  local sBg, sEdges = paintBox(statusBadge, { 0.06, 0.10, 0.07, 0.95 }, { 0.36, 0.72, 0.42, 0.90 })
+  statusBadge:SetSize(52, 18)
+  statusBadge:SetPoint("RIGHT", closeBtn, "LEFT", -5, 0)
+  local sBg, sEdges = paintBox(statusBadge, { 0.04, 0.13, 0.09, 0.96 }, { 0.34, 0.78, 0.54, 0.95 })
   statusBadge.bg, statusBadge.edges = sBg, sEdges
   local statusText = statusBadge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statusText:SetPoint("CENTER", statusBadge, "CENTER", 0, 0)
   statusText:SetText("Ready")
-  statusText:SetTextColor(0.50, 0.95, 0.58)
+  statusText:SetTextColor(0.54, 0.98, 0.68)
   FM.statusBadge, FM.statusText = statusBadge, statusText
 
-  -- Section 1: Pole & Bait Status strip
+  -- Section 1: Recessed Pole & Bait Status compartment
   local poleCard = newFrame("Frame", nil, f)
-  poleCard:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -40)
-  poleCard:SetSize(W - 20, 48)
-  paintBox(poleCard, { 0.12, 0.12, 0.15, 0.96 }, { 0.62, 0.48, 0.24, 0.85 })
+  poleCard:SetPoint("TOPLEFT", f, "TOPLEFT", INSET_X, -69)
+  poleCard:SetSize(IW, 48)
+  paintTray(poleCard, { 0.06, 0.045, 0.034, 0.92 }, { 0.64, 0.49, 0.25, 0.90 })
   FM.poleCard = poleCard
 
   local poleSlot = newFrame("Frame", nil, poleCard)
   poleSlot:SetSize(34, 34)
-  poleSlot:SetPoint("LEFT", poleCard, "LEFT", 8, 0)
-  local _, pEdges = paintBox(poleSlot, { 0.05, 0.04, 0.04, 1 }, { 0.78, 0.62, 0.30, 0.95 })
+  poleSlot:SetPoint("LEFT", poleCard, "LEFT", 7, 0)
+  local _, pEdges = paintBox(poleSlot, { 0.04, 0.03, 0.025, 1 }, { 0.80, 0.64, 0.32, 0.96 })
   FM.poleEdges = pEdges
   local poleIcon = poleSlot:CreateTexture(nil, "ARTWORK")
   poleIcon:SetPoint("TOPLEFT", poleSlot, "TOPLEFT", 1, -1)
@@ -1056,39 +1130,39 @@ function FM.makeTacklebox()
 
   local poleName = poleCard:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   poleName:SetPoint("TOPLEFT", poleSlot, "TOPRIGHT", 8, -2)
-  poleName:SetWidth(W - 76)
+  poleName:SetWidth(IW - 56)
   poleName:SetJustifyH("LEFT")
   try(poleName.SetWordWrap, poleName, false)
   FM.poleName = poleName
 
   local baitStatus = poleCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   baitStatus:SetPoint("BOTTOMLEFT", poleSlot, "BOTTOMRIGHT", 8, 2)
-  baitStatus:SetWidth(W - 76)
+  baitStatus:SetWidth(IW - 56)
   baitStatus:SetJustifyH("LEFT")
   try(baitStatus.SetWordWrap, baitStatus, false)
   FM.baitStatus = baitStatus
 
-  -- Section 2: Bait & Lure Supply Grid
+  -- Section 2: Bait & Lure Supply Compartment
   local baitHead = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  baitHead:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -96)
+  baitHead:SetPoint("TOPLEFT", f, "TOPLEFT", INSET_X + 2, -124)
   baitHead:SetText("Bait & Lure Supply")
-  baitHead:SetTextColor(1, 0.84, 0.25)
+  baitHead:SetTextColor(1.00, 0.86, 0.32)
 
   local baitSub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  baitSub:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -96)
+  baitSub:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(INSET_X + 2), -124)
   baitSub:SetText("1-click to apply")
-  ui.textIn(baitSub, ui.LOOK.footer)
+  baitSub:SetTextColor(0.84, 0.78, 0.66)
 
   local baitWell = newFrame("Frame", nil, f)
-  baitWell:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -112)
-  baitWell:SetSize(W - 20, 52)
-  paintBox(baitWell, { 0.04, 0.04, 0.05, 0.96 }, { 0.56, 0.44, 0.22, 0.80 })
+  baitWell:SetPoint("TOPLEFT", f, "TOPLEFT", INSET_X, -139)
+  baitWell:SetSize(IW, 51)
+  paintTray(baitWell, { 0.035, 0.026, 0.020, 0.93 }, { 0.56, 0.43, 0.22, 0.88 })
   FM.baitWell = baitWell
 
   local emptyText = baitWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   emptyText:SetPoint("CENTER", baitWell, "CENTER", 0, 0)
   emptyText:SetText("No baits or lures in bags.")
-  ui.textIn(emptyText, ui.LOOK.footer)
+  emptyText:SetTextColor(0.84, 0.78, 0.66)
   emptyText:Hide()
   FM.emptyText = emptyText
 
@@ -1097,45 +1171,49 @@ function FM.makeTacklebox()
     FM.baitButtons[i] = makeBaitSlot(baitWell, i)
   end
 
-  -- Section 3: RP Fishing Outfit strip
+  -- Section 3: RP Fishing Outfit compartment
   local outfitBox = newFrame("Frame", nil, f)
-  outfitBox:SetPoint("TOPLEFT", baitWell, "BOTTOMLEFT", 0, -8)
-  outfitBox:SetSize(W - 20, 30)
-  paintBox(outfitBox, { 0.12, 0.12, 0.15, 0.96 }, { 0.62, 0.48, 0.24, 0.85 })
+  outfitBox:SetPoint("TOPLEFT", baitWell, "BOTTOMLEFT", 0, -7)
+  outfitBox:SetSize(IW, 30)
+  paintTray(outfitBox, { 0.06, 0.045, 0.034, 0.92 }, { 0.60, 0.46, 0.24, 0.88 })
   FM.outfitBox = outfitBox
 
   local outfitText = outfitBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   outfitText:SetPoint("LEFT", outfitBox, "LEFT", 8, 0)
-  outfitText:SetWidth(W - 96)
+  outfitText:SetWidth(IW - 72)
   outfitText:SetJustifyH("LEFT")
   try(outfitText.SetWordWrap, outfitText, false)
-  outfitText:SetTextColor(0.93, 0.90, 0.82)
+  outfitText:SetTextColor(0.95, 0.91, 0.82)
   FM.outfitText = outfitText
 
-  local changeBtn = ui.button(outfitBox, W - 86, -4, 62, "Change", function() FM.cycleFishingSet() end,
-    "Cycle which Equipment Set Fishing Mode equips.")
-  changeBtn:ClearAllPoints()
+  local changeBtn = makeCraftBtn(
+    outfitBox, 58, 22, "Change",
+    { 0.22, 0.15, 0.09, 0.96 }, { 0.78, 0.60, 0.30, 0.95 }, { 1.00, 0.88, 0.38 },
+    function() FM.cycleFishingSet() end,
+    "Cycle which Equipment Set Fishing Mode equips."
+  )
   changeBtn:SetPoint("RIGHT", outfitBox, "RIGHT", -4, 0)
-  changeBtn:SetSize(62, 22)
   FM.changeBtn = changeBtn
 
-  -- Section 4: Footer (Combat Gear button + 2x Right-Click hint)
+  -- Section 4: Footer (Warcraft crimson-gold Combat Gear button + 2x Right-Click hint)
   local footer = newFrame("Frame", nil, f)
-  footer:SetPoint("TOPLEFT", outfitBox, "BOTTOMLEFT", 0, -10)
-  footer:SetSize(W - 20, 44)
+  footer:SetPoint("TOPLEFT", outfitBox, "BOTTOMLEFT", 0, -8)
+  footer:SetSize(IW, 46)
   FM.footer = footer
 
-  local combatBtn = ui.button(footer, 0, 0, W - 20, "Combat Gear", function() FM.exit() end,
-    "Exit Fishing Mode & restore your combat gear, transmog look, and Soft Target Interact setting.")
-  combatBtn:ClearAllPoints()
+  local combatBtn = makeCraftBtn(
+    footer, IW, 26, "Combat Gear",
+    { 0.34, 0.10, 0.07, 0.97 }, { 0.88, 0.70, 0.34, 0.98 }, { 1.00, 0.90, 0.42 },
+    function() FM.exit() end,
+    "Exit Fishing Mode & restore your combat gear, transmog look, and Soft Target Interact setting."
+  )
   combatBtn:SetPoint("TOP", footer, "TOP", 0, 0)
-  combatBtn:SetSize(W - 20, 24)
   FM.combatBtn = combatBtn
 
   local hintText = footer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hintText:SetPoint("TOP", combatBtn, "BOTTOM", 0, -6)
   hintText:SetText("2x Right-Click: Cast & Catch")
-  ui.textIn(hintText, ui.LOOK.footer)
+  hintText:SetTextColor(0.86, 0.80, 0.68)
   FM.hintText = hintText
 
   -- Restore saved position (or place neatly on the right-center of screen)
@@ -1157,22 +1235,23 @@ function FM.refreshStatus()
   local ch = FM.isChanneling()
   if ch then
     FM.statusText:SetText("Fishing...")
-    FM.statusText:SetTextColor(0.48, 0.85, 1.00)
-    ui.paint(FM.statusBadge.bg, { 0.05, 0.10, 0.15, 0.96 })
-    for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.35, 0.72, 0.96, 0.95 }) end
-    FM.statusBadge:SetWidth(68)
+    FM.statusText:SetTextColor(0.56, 0.90, 1.00)
+    ui.paint(FM.statusBadge.bg, { 0.04, 0.11, 0.18, 0.96 })
+    for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.36, 0.76, 0.98, 0.95 }) end
+    FM.statusBadge:SetWidth(66)
   else
     FM.statusText:SetText("Ready")
-    FM.statusText:SetTextColor(0.50, 0.95, 0.58)
-    ui.paint(FM.statusBadge.bg, { 0.06, 0.10, 0.07, 0.96 })
-    for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.36, 0.72, 0.42, 0.90 }) end
-    FM.statusBadge:SetWidth(54)
+    FM.statusText:SetTextColor(0.54, 0.98, 0.68)
+    ui.paint(FM.statusBadge.bg, { 0.04, 0.13, 0.09, 0.96 })
+    for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.34, 0.78, 0.54, 0.95 }) end
+    FM.statusBadge:SetWidth(52)
   end
 end
 
 function FM.refreshTacklebox()
   local f = FM.frame
   if not f then return end
+  local IW = FM.WIN_W - 56
 
   -- 1. Live status badge
   FM.refreshStatus()
@@ -1183,22 +1262,22 @@ function FM.refreshTacklebox()
     FM.poleIcon:SetTexture(pole.icon)
     FM.poleName:SetText(pole.name)
     local qc = QUALITY_RGB[pole.quality] or QUALITY_RGB[1]
-    local lr, lg, lb = ui.legible(qc[1], qc[2], qc[3], { 0.12, 0.12, 0.15 })
+    local lr, lg, lb = ui.legible(qc[1], qc[2], qc[3], { 0.06, 0.045, 0.034 })
     FM.poleName:SetTextColor(lr, lg, lb)
     for _, e in ipairs(FM.poleEdges) do ui.paint(e, { qc[1], qc[2], qc[3], 0.95 }) end
   else
     FM.poleIcon:SetTexture(FM.FISH_ICON)
     FM.poleName:SetText("No fishing pole equipped")
-    FM.poleName:SetTextColor(0.98, 0.76, 0.34)
-    for _, e in ipairs(FM.poleEdges) do ui.paint(e, { 0.62, 0.48, 0.24, 0.90 }) end
+    FM.poleName:SetTextColor(0.98, 0.78, 0.38)
+    for _, e in ipairs(FM.poleEdges) do ui.paint(e, { 0.64, 0.49, 0.25, 0.90 }) end
   end
 
   local lureText, hasLure = FM.formatLureStatus()
   FM.baitStatus:SetText(lureText)
   if hasLure then
-    FM.baitStatus:SetTextColor(0.48, 0.95, 0.56)
+    FM.baitStatus:SetTextColor(0.50, 0.96, 0.60)
   else
-    FM.baitStatus:SetTextColor(0.98, 0.78, 0.36)
+    FM.baitStatus:SetTextColor(1.00, 0.82, 0.38)
   end
 
   -- 3. Bait & Lure Supply grid (out of combat only for secure button attributes/layout)
@@ -1210,7 +1289,7 @@ function FM.refreshTacklebox()
     local shown = min(#baits, FM.MAX_BAITS)
     local wellH
     if shown == 0 then
-      wellH = 36
+      wellH = 38
       FM.emptyText:Show()
     else
       local rows = ceil(shown / FM.BAIT_COLS)
@@ -1220,8 +1299,9 @@ function FM.refreshTacklebox()
     FM.baitWell:SetHeight(wellH)
 
     local step = FM.BAIT_SIZE + FM.BAIT_GAP
-    local rowW = FM.BAIT_COLS * FM.BAIT_SIZE + (FM.BAIT_COLS - 1) * FM.BAIT_GAP
-    local padX = floor(((FM.WIN_W - 20) - rowW) / 2)
+    local cols = (shown > 0 and shown < FM.BAIT_COLS) and shown or FM.BAIT_COLS
+    local rowW = cols * FM.BAIT_SIZE + (cols - 1) * FM.BAIT_GAP
+    local padX = floor((IW - rowW) / 2)
     for i = 1, FM.MAX_BAITS do
       local b = FM.baitButtons[i]
       local it = baits[i]
@@ -1247,7 +1327,7 @@ function FM.refreshTacklebox()
         end
       end
     end
-    f:SetHeight(214 + wellH)
+    f:SetHeight(262 + wellH)
   end
 
   -- 4. RP Fishing Outfit strip
@@ -1261,10 +1341,10 @@ function FM.refreshTacklebox()
   end
   if #sets > 1 then
     FM.changeBtn:Show()
-    FM.outfitText:SetWidth(FM.WIN_W - 96)
+    FM.outfitText:SetWidth(IW - 72)
   else
     FM.changeBtn:Hide()
-    FM.outfitText:SetWidth(FM.WIN_W - 36)
+    FM.outfitText:SetWidth(IW - 16)
   end
 end
 

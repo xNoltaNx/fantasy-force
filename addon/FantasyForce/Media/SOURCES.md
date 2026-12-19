@@ -167,3 +167,10 @@ the script's sources list names each:
   - Marble Rims Library: "Cello Ens Pizzicato", "Cello Ens Stacc", "Cello Ens Sus", "Double Bass Pizzicato", "Double
     Bass Sus" and "Double Ens Stacc" (C).
 - **Kenney** (CC0, kenney.nl): "card-place-1" to "card-place-4" (Casino Audio), "bookClose" and "metalLatch" (RPG Audio).
+
+## Fishing Mode Tacklebox art (`FishTackleBg.tga`, `FishCrest.tga`)
+
+Two bespoke hand-painted Classic World of Warcraft UI textures for the Fishing Mode Tacklebox (`FishingMode.lua`, 19 Dec 2026), generated via Proofer's `gemini_plan_image` (Nano Banana on the Gemini plan; original generated work, ours to ship) and post-processed to uncompressed 32-bit RGBA TGA (bottom-left origin, 8-bit alpha):
+
+- **`FishTackleBg.tga` (`512x512`, 32-bit RGBA):** Hand-painted weathered oak & coastal driftwood angler's tackle box frame with bevelled antique burnished-brass corner clasps, ornate top center brass latch, braided nautical hemp rope inner trim, twilight coastal-teal header wash separated by an oak/brass moulding divider, and a darkened espresso-stained vertical plank interior well for high UI contrast. Exterior pure-black border notches are cleanly alpha-cut; rendered as a 3-slice vertical frame in `FishingMode.lua` so clasps, latch, and header stay undistorted at any bait row count.
+- **`FishCrest.tga` (`128x128`, 32-bit RGBA):** Hand-painted circular antique burnished-brass & sea-teal enamel angler's medallion emblem featuring a golden-copper leaping fish, red-and-white cork bobber, and curved brass hook inside a riveted brass crest ring with nautical rope trim, cleanly radially alpha-feathered with premultiplied downscaling to sit proudly over the top-left corner of the Tacklebox.

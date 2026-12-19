@@ -1511,10 +1511,10 @@ export const SCENES = {
     FM.enter()
     FM.frame:ClearAllPoints()
     FM.frame:SetPoint("CENTER", UI, "CENTER", 0, 0)
-    P.crop({ FM.frame }, 18)
+    P.crop({ FM.frame, FM.crestWrap }, 20)
   `, 'P.rpCrop'],
-  // Fishing Mode Still 2: Main T pie in Fishing Mode showing the Combat Gear slice on the main pie alongside
-  // the Professions bubble with Fishing flipped to Combat Gear.
+  // Fishing Mode Still 2: Main T pie in Fishing Mode spotlighting the single Combat Gear slice cleanly highlighted
+  // and hovered on the main pie (matching Director Note 1; Professions -> Fishing stays Trade_Fishing without duplicating).
   'fishing-pie-combat': ['/ff bank', PIE + RP_ALL + RP_RING + profsKnown([
     'Tailoring', 'Enchanting', 'Disenchant', 'Cooking', 'First Aid', 'Fishing',
   ]) + `
@@ -1545,30 +1545,23 @@ export const SCENES = {
       end,
     }
     FM.enter()
-    FM.hideTacklebox() -- keep focus cleanly on the T pie & Professions bubble
+    FM.hideTacklebox() -- keep focus cleanly on the main T pie
     G.setLayout("bubble")
-    local cx, cy = 620, 440
+    local cx, cy = 540, 440
     P.cursor(cx, client.screenH - cy)
     Fake.keyDown(client, "Q")
     P.step(1 / 60)
     Fake.keyUp(client, "Q")
     for _ = 1, 35 do P.step(1 / 60) end
     P.keyCap:Hide()
-    Fake.click(client, P.slice("professions"))
-    for _ = 1, 35 do P.step(1 / 60) end
-    -- Keep the main pie's Combat Gear slice clearly highlighted & readable alongside the Professions bubble
+    -- Hover & spotlight the single Combat Gear slice on the main T pie
     local cgSlice = P.slice("combatgear")
     if cgSlice then
-      cgSlice:SetAlpha(1)
-      W.greyed(cgSlice.icon, 0)
-      cgSlice.label:SetAlpha(1)
-      cgSlice.plate:SetAlpha(0.75)
+      cgSlice._scripts.OnEnter(cgSlice)
+      for _ = 1, 18 do P.step(1 / 60) end
+      local x, y = cgSlice:GetCenter()
+      _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 6, y - 6
     end
-    local fBtn = ringFor("fishing")
-    fBtn._scripts.OnEnter(fBtn)
-    for _ = 1, 15 do P.step(1 / 60) end
-    local x, y = fBtn:GetCenter()
-    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 6, y - 6
     local fs = {}
     for _, b in ipairs(W.slices) do
       if b.sit then
@@ -1576,8 +1569,6 @@ export const SCENES = {
         if b == cgSlice then fs[#fs + 1] = b.plate end
       end
     end
-    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
-    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
-    P.crop(fs, 36, 265, 36)
+    P.crop(fs, 48, 280, 48)
   `, 'P.rpCrop'],
 };

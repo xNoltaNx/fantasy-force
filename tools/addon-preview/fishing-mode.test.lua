@@ -1,9 +1,10 @@
 -- FantasyForce Fishing Mode (FishingMode.lua) end-to-end tests (run by kos.test.ts):
 -- Enter/exit Fishing Mode (/rp fish & Professions -> Fishing), combat gear snapshot + Equipment Set + linked Look +
 -- slot-by-slot fallback + /reload recovery, best pole ranking (Classic+Forever table + dynamic Forever fallback),
--- SoftTargetInteract CVar save/set/restore, Tacklebox & Bait Supply secure UI, taint-free Double-Right-Click cast &
--- catch (GLOBAL_MOUSE_DOWN / GLOBAL_MOUSE_UP + SetOverrideBindingClick / INTERACTTARGET), periodic RP cast & catch
--- voice lines in all 7 voices, and 1-flick Combat Gear return on both the main T pie and Professions -> Fishing slot.
+-- SoftTargetInteract CVar save/set/restore, custom-art Tacklebox & Bait Supply secure UI (FishTackleBg.tga +
+-- FishCrest.tga), taint-free Double-Right-Click cast & catch (GLOBAL_MOUSE_DOWN / GLOBAL_MOUSE_UP +
+-- SetOverrideBindingClick / INTERACTTARGET), periodic RP cast & catch voice lines in all 7 voices, and 1-flick
+-- Combat Gear return on the main T pie (while Professions -> Fishing stays classic Trade_Fishing with no duplicate).
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -256,10 +257,14 @@ do
   check(C.env.FantasyForceCharDB.fishingMode.prevSoftInteract == "1", "saved previous SoftTargetInteract CVar")
   check(C.env.GetCVar("SoftTargetInteract") == "3", "enabled SoftTargetInteract = 3")
 
-  -- Tacklebox UI checks
+  -- Tacklebox UI checks (including bespoke custom Warcraft textures FishTackleBg + FishCrest)
   local box = FM.frame
   check(box and box:IsShown(), "Tacklebox shown on enter")
   check(box:GetWidth() == 310, "Tacklebox width is 310")
+  check(FM.bgTex and tostring(FM.bgTex:GetTexture()):find("Media\\FishTackleBg", 1, true),
+    "Tacklebox backdrop binds Media\\FishTackleBg: " .. tostring(FM.bgTex and FM.bgTex:GetTexture()))
+  check(FM.crestTex and tostring(FM.crestTex:GetTexture()):find("Media\\FishCrest", 1, true),
+    "Tacklebox crest binds Media\\FishCrest: " .. tostring(FM.crestTex and FM.crestTex:GetTexture()))
   check(FM.statusText:GetText() == "Ready", "status badge reads Ready")
   check(FM.poleName:GetText() == "Arcanite Fishing Pole", "pole strip names Arcanite Fishing Pole")
   check(FM.baitStatus:GetText() == "No bait active", "bait readout shows No bait active when no weapon enchant")
@@ -483,7 +488,7 @@ do
   check(FM.active and FM.frame:IsShown(), "flicking Professions -> Fishing enters Fishing Mode & opens Tacklebox")
   check(C.env.GetInventoryItemID("player", 16) == 19970, "equipped best pole via Professions -> Fishing")
 
-  -- In Fishing Mode: main T pie shows Combat Gear slice AND Professions -> Fishing flipped to Combat Gear!
+  -- In Fishing Mode: main T pie shows Combat Gear slice, while Professions -> Fishing stays classic Trade_Fishing (no duplicate!)
   mouse(C, CX, CY)
   FakeGame.keyDown(C, "T")
   tick(C, 0.3)
@@ -494,23 +499,52 @@ do
   tick(C, 0.3)
 
   flickTo(C, "professions")
-  local fFlip = ringButtonFor(C, "fishing")
-  check(fFlip and fFlip.item.label == "Combat Gear" and fFlip.icon:GetTexture() == 132644,
-    "Professions -> Fishing flipped to Combat Gear with combat set icon")
+  local fStay = ringButtonFor(C, "fishing")
+  check(fStay and fStay.item.label == "Fishing" and tostring(fStay.icon:GetTexture()):find("Trade_Fishing", 1, true),
+    "Professions -> Fishing stays Fishing with Trade_Fishing icon while in Fishing Mode (no Combat Gear duplicate)")
   local tt = C.env.GameTooltip
-  W.tipLines(tt, fFlip.sit)
+  W.tipLines(tt, fStay.sit)
   local fTip = table.concat(C.tooltip._lines, " ")
-  check(fTip:find("Exit Fishing Mode", 1, true), "flipped Professions -> Combat Gear tooltip: " .. fTip)
+  check(fTip:find("Combat Gear", 1, true), "Professions -> Fishing tooltip points to main pie Combat Gear: " .. fTip)
 
-  -- Flick release on flipped Professions -> Combat Gear exits Fishing Mode & restores combat gear!
+  -- Flicking Professions -> Fishing while Tacklebox is already shown stays in Fishing Mode and prints guidance
+  local chatBeforeRefocus = #C.chat
   rx, ry = G.ringCentre()
-  mouse(C, rx + math.sin(fFlip.angle) * 70, ry + math.cos(fFlip.angle) * 70)
+  mouse(C, rx + math.sin(fStay.angle) * 70, ry + math.cos(fStay.angle) * 70)
   tick(C, 0.1)
   FakeGame.keyUp(C, "T")
   tick(C, 0.3)
-  check(not FM.active and not FM.frame:IsShown(), "Professions -> Combat Gear exits Fishing Mode")
+  check(FM.active and FM.frame:IsShown(), "Professions -> Fishing while active keeps Fishing Mode active")
+  check(printed(C, "Already in Fishing Mode", chatBeforeRefocus) and printed(C, "click Combat Gear on the main pie to exit.", chatBeforeRefocus),
+    "prints guidance when clicking Professions -> Fishing while Tacklebox is already open")
+
+  -- Hide Tacklebox via ESC, then flick Professions -> Fishing -> re-shows Tacklebox cleanly!
+  check(FakeGame.pressEscape(C) and not FM.frame:IsShown(), "ESC hides Tacklebox")
+  flickTo(C, "professions")
+  local fReopen = ringButtonFor(C, "fishing")
+  rx, ry = G.ringCentre()
+  mouse(C, rx + math.sin(fReopen.angle) * 70, ry + math.cos(fReopen.angle) * 70)
+  tick(C, 0.1)
+  FakeGame.keyUp(C, "T")
+  tick(C, 0.3)
+  check(FM.active and FM.frame:IsShown(), "Professions -> Fishing re-shows hidden Tacklebox cleanly")
+
+  -- Out-of-combat flick on main T pie Combat Gear exits Fishing Mode & restores combat gear!
+  mouse(C, CX, CY)
+  FakeGame.keyDown(C, "T")
+  tick(C, 0.3)
+  local cgOut = sliceFor(C, "combatgear")
+  check(cgOut, "Combat Gear slice present on main T pie")
+  local rOut = math.sqrt(cgOut.spot.x ^ 2 + cgOut.spot.y ^ 2)
+  mouse(C, CX + cgOut.spot.x * 0.5, CY + cgOut.spot.y * 0.5)
+  tick(C, 1 / 60)
+  mouse(C, CX + cgOut.spot.x * (rOut + 12) / rOut, CY + cgOut.spot.y * (rOut + 12) / rOut)
+  tick(C, 0.1)
+  FakeGame.keyUp(C, "T")
+  tick(C, 0.3)
+  check(not FM.active and not FM.frame:IsShown(), "main T pie Combat Gear flick exits Fishing Mode")
   check(C.env.GetInventoryItemID("player", 16) == 2002 and C.env.GetInventoryItemID("player", 5) == 2001,
-    "combat gear restored via Professions -> Combat Gear")
+    "combat gear restored via main T pie Combat Gear")
 
   -- Re-enter Fishing Mode, enter COMBAT, and flick Combat Gear on main T pie:
   -- secure /equipset Raid runs mid-combat, remaining armor + look + CVar finish after combat!
@@ -619,7 +653,7 @@ do
   check(not FM.active and not FM.frame:IsShown(), "footer Combat Gear button exits Fishing Mode")
   check(NG.env.GetInventoryItemID("player", 16) == 2002, "footer Combat Gear button restores combat gear")
 
-  -- Tap-click Professions -> Fishing enters, then tap-click Professions -> Combat Gear exits
+  -- Tap-click Professions -> Fishing enters; while active it keeps Fishing icon & re-focuses/notifies; main T pie Combat Gear exits
   mouse(NG, CX, CY)
   FakeGame.keyDown(NG, "T")
   FakeGame.keyUp(NG, "T")
@@ -632,18 +666,32 @@ do
   tick(NG, 0.3)
   check(FM.active and FM.frame:IsShown(), "tap-click Professions -> Fishing enters Fishing Mode")
 
-  -- Tap-click Professions -> Combat Gear via secure overlay exits Fishing Mode
+  -- Tap-click Professions -> Fishing again while active: still Fishing (no duplicate Combat Gear), stays active
   mouse(NG, CX, CY)
   FakeGame.keyDown(NG, "T")
   FakeGame.keyUp(NG, "T")
   tick(NG, 0.4)
   FakeGame.click(NG, sliceFor(NG, "professions"), "LeftButton")
-  tick(NG, 0.6)
-  local tapOverlay = NG.env.FantasyForceRpCast_fishing
-  check(tapOverlay and tapOverlay:IsVisible(), "tap Professions -> Combat Gear has secure overlay")
-  FakeGame.click(NG, tapOverlay, "LeftButton")
+  tick(NG, 0.5)
+  local tapFish2 = ringButtonFor(NG, "fishing")
+  check(tapFish2 and tapFish2.item.label == "Fishing" and tostring(tapFish2.icon:GetTexture()):find("Trade_Fishing", 1, true),
+    "tap Professions -> Fishing keeps Fishing label & Trade_Fishing icon while active")
+  local chatBeforeTap = #NG.chat
+  FakeGame.click(NG, tapFish2, "LeftButton")
   tick(NG, 0.3)
-  check(not FM.active and not FM.frame:IsShown(), "tap-click Professions -> Combat Gear exits Fishing Mode")
+  check(FM.active and printed(NG, "Already in Fishing Mode", chatBeforeTap),
+    "tap-click Professions -> Fishing while active stays in Fishing Mode and prints guidance")
+
+  -- Tap-click main T pie Combat Gear slice exits Fishing Mode cleanly
+  mouse(NG, CX, CY)
+  FakeGame.keyDown(NG, "T")
+  FakeGame.keyUp(NG, "T")
+  tick(NG, 0.4)
+  local tapCG = sliceFor(NG, "combatgear")
+  check(tapCG and tapCG.sit.label == "Combat Gear", "tap main T pie shows Combat Gear slice")
+  FakeGame.click(NG, tapCG, "LeftButton")
+  tick(NG, 0.3)
+  check(not FM.active and not FM.frame:IsShown(), "tap-click main T pie Combat Gear exits Fishing Mode")
 
   -- Even when FM.active is false, wearing the Fishing set with a saved combatSet still shows Combat Gear on main T pie
   FM.db().combatSet = { id = 1, name = "Raid", icon = 132644 }
@@ -655,4 +703,21 @@ do
   FakeGame.keyUp(NG, "T")
   tick(NG, 0.3)
   check(#FakeGame.tainted(NG) == 0 and #NG.blocked == 0, "edge cases: zero taint, zero blocked")
+end
+
+-- ============================================================ 8. Custom Art TGA Assets Valid ==
+do
+  local function isPow2(n) return n > 0 and (n & (n - 1)) == 0 end
+  local function checkTga32(name, expectW, expectH)
+    local info = MEDIA_TGAS and MEDIA_TGAS[name]
+    check(type(info) == "table", "missing TGA file in addon/FantasyForce/Media/: " .. name)
+    check(info.size == 18 + expectW * expectH * 4,
+      name .. " size expected " .. tostring(18 + expectW * expectH * 4) .. ", got " .. tostring(info.size))
+    check(info.imgType == 2, name .. " must be uncompressed true-color TGA (type 2), got " .. tostring(info.imgType))
+    check(isPow2(info.w) and isPow2(info.h), name .. " dimensions must be power-of-2: " .. tostring(info.w) .. "x" .. tostring(info.h))
+    check(info.w == expectW and info.h == expectH, name .. " dimensions expected " .. expectW .. "x" .. expectH .. ", got " .. info.w .. "x" .. info.h)
+    check(info.bpp == 32, name .. " must be 32-bit RGBA, got " .. tostring(info.bpp))
+  end
+  checkTga32("FishTackleBg.tga", 512, 512)
+  checkTga32("FishCrest.tga", 128, 128)
 end
