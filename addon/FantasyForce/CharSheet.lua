@@ -699,23 +699,38 @@ function C.ensureAllLookButtons()
   end
 end
 
--- Secure /click line for a set's tied look when it isn't on yet (nil when none, already active, or in combat unbuilt).
-function C.lookMacro(setId)
+-- Secure /click line for a saved outfit id (force: emit even if activeOutfit() currently matches).
+function C.lookMacroForOutfit(outfitId, force)
+  outfitId = tonumber(outfitId)
+  if outfitId == nil or not C.looksReady() then return nil end
+  for _, o in ipairs(C.outfits()) do
+    if o.id == outfitId and o.index then
+      if not force and o.id == C.activeOutfit() then return nil end
+      local btnName = C.ensureLookButton(o.index)
+      if not btnName then return nil end
+      return "/click " .. btnName
+    end
+  end
+  return nil
+end
+
+-- Secure /click line for a set's tied look when it isn't on yet (or force == true).
+function C.lookMacro(setId, force)
   local look = C.setLook(setId)
-  if not (look and look.index and look.outfit ~= C.activeOutfit()) then return nil end
+  if not (look and look.index and (force or look.outfit ~= C.activeOutfit())) then return nil end
   local btnName = C.ensureLookButton(look.index)
   if not btnName then return nil end
   return "/click " .. btnName
 end
 
 -- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on.
-function C.setMacro(set)
+function C.setMacro(set, force)
   if type(set) ~= "table" then return nil end
   local parts = {}
   if type(set.name) == "string" and set.name ~= "" then
     parts[#parts + 1] = "/equipset " .. set.name
   end
-  local lookLine = set.id ~= nil and C.lookMacro(set.id) or nil
+  local lookLine = set.id ~= nil and C.lookMacro(set.id, force) or nil
   if lookLine then parts[#parts + 1] = lookLine end
   if #parts == 0 then return nil end
   return table.concat(parts, "\n")
@@ -729,8 +744,10 @@ end
 -- For the RP pie (RpPieSets.lua) and FishingMode.lua: a set's tied look and secure macros.
 ff.setLook = function(id) return C.setLook(id) end
 ff.applySetLook = function(id) return C.applySetLook(id) end
-ff.lookMacro = function(id) return C.lookMacro(id) end
-ff.setMacro = function(set) return C.setMacro(set) end
+ff.activeOutfit = function() return C.activeOutfit() end
+ff.lookMacroForOutfit = function(outfitId, force) return C.lookMacroForOutfit(outfitId, force) end
+ff.lookMacro = function(id, force) return C.lookMacro(id, force) end
+ff.setMacro = function(set, force) return C.setMacro(set, force) end
 
 function C.drawSetsSoon()
   if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end

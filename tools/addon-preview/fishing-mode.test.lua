@@ -1387,3 +1387,184 @@ do
   end
   check(total >= 42 and total <= 56, "total fishingdone lines across 7 voices in 42..56 range: " .. total)
 end
+
+-- ============================================================ 12. Combat Transmog Look Restore (All 4 Races/Fallbacks) ==
+do
+  local OUTFITS = {
+    { id = 101, name = "Arcana Master", icon = 132644, index = 1 },
+    { id = 102, name = "Frost Master",  icon = 135846, index = 2 },
+    { id = 103, name = "Fishing",       icon = 136245, index = 3 },
+  }
+
+  -- 12a. T-pie entry race: secure macro equips Fishing set & Fishing Look BEFORE FM.enter() runs
+  do
+    local sets = {
+      { id = 1, name = "Combat",  icon = 132644, items = { [5] = 2001, [16] = 2002 } },
+      { id = 2, name = "Fishing", icon = 136245, items = { [1] = 3011, [8] = 3010, [16] = 19970 } },
+    }
+    local C = mk({
+      sets = sets,
+      equipped = { [5] = { 2001 }, [16] = { 2002 } },
+      bags = {
+        [0] = { { id = 19970, count = 1 }, { id = 3011, count = 1 }, { id = 3010, count = 1 } },
+      },
+      strictOutfitProtection = true,
+      outfits = OUTFITS,
+      outfit = 101, -- Arcana Master
+    })
+    local FM = C.ns.fishingMode
+    C.ns.char.tieLook(1, "Combat", 101)
+    C.ns.char.tieLook(2, "Fishing", 103)
+    C.fire("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+
+    local db = FM.db()
+    check(db.lastCombatSet and db.lastCombatSet.id == 1 and db.lastCombatSet.name == "Combat",
+      "12a: recorded lastCombatSet = Combat before fishing")
+    check(db.lastCombatLook == 101, "12a: recorded lastCombatLook = 101 (Arcana Master) before fishing")
+
+    -- Simulate T-pie secure macro running BEFORE PostClick -> FM.enter():
+    -- equips Fishing set AND swaps Look to Fishing (103, index 3)
+    C.env.C_EquipmentSet.UseEquipmentSet(2)
+    C.opts.outfit = 103
+    FM.enter()
+
+    check(FM.active, "12a: entered Fishing Mode")
+    check(db.combatSet and db.combatSet.id == 1 and db.combatSet.name == "Combat",
+      "12a: FM.enter() preserved db.combatSet = Combat despite T-pie race")
+    check(db.combatLook == 101,
+      "12a: FM.enter() preserved db.combatLook = 101 (Arcana Master) despite T-pie race")
+
+    local mac = FM.combatMacro()
+    check(type(mac) == "string" and mac:find("/equipset Combat", 1, true) ~= nil,
+      "12a: FM.combatMacro() contains /equipset Combat: " .. tostring(mac))
+    check(type(mac) == "string" and mac:find("/click FantasyForceLookBtn_1", 1, true) ~= nil,
+      "12a: FM.combatMacro() contains /click FantasyForceLookBtn_1: " .. tostring(mac))
+
+    FakeGame.click(C, FM.exitBtn, "LeftButton")
+    check(not FM.active, "12a: exitBtn exited Fishing Mode")
+    check(C.env.GetInventoryItemID("player", 5) == 2001 and C.env.GetInventoryItemID("player", 16) == 2002,
+      "12a: exitBtn restored Combat gear")
+    check(C.opts.outfit == 101,
+      "12a: exitBtn restored Arcana Master (101) Look, got " .. tostring(C.opts.outfit))
+    check(db.combatLook == nil, "12a: db.combatLook cleared on exit")
+    check(db.lastCombatLook == 101, "12a: db.lastCombatLook retained after exit")
+    check(#FakeGame.tainted(C) == 0 and #C.blocked == 0 and #(C.directOutfitCalls or {}) == 0,
+      "12a: zero taint, zero blocked, zero direct outfit calls")
+  end
+
+  -- 12b. Server-echo lag race: GetActiveOutfitID() STILL returns Arcana Master when arming exitBtn
+  do
+    local sets = {
+      { id = 1, name = "Combat",  icon = 132644, items = { [5] = 2001, [16] = 2002 } },
+      { id = 2, name = "Fishing", icon = 136245, items = { [1] = 3011, [16] = 19970 } },
+    }
+    local C = mk({
+      sets = sets,
+      equipped = { [5] = { 2001 }, [16] = { 2002 } },
+      bags = { [0] = { { id = 19970, count = 1 }, { id = 3011, count = 1 } } },
+      strictOutfitProtection = true,
+      outfits = OUTFITS,
+      outfit = 101, -- Still Arcana Master (server hasn't echoed Fishing yet!)
+    })
+    local FM = C.ns.fishingMode
+    C.ns.char.tieLook(1, "Combat", 101)
+    C.ns.char.tieLook(2, "Fishing", 103)
+
+    FM.enter()
+    -- Server still reports activeOutfit == 101!
+    check(C.env.C_TransmogOutfitInfo.GetActiveOutfitID() == 101, "12b: activeOutfit still 101 (server lag)")
+    local mac = FM.combatMacro()
+    check(type(mac) == "string" and mac:find("/equipset Combat", 1, true) ~= nil
+      and mac:find("/click FantasyForceLookBtn_1", 1, true) ~= nil,
+      "12b: FM.combatMacro() NOT suppressed by activeOutfit lag: " .. tostring(mac))
+    check(tostring(FM.exitBtn:GetAttribute("macrotext")):find("/click FantasyForceLookBtn_1", 1, true) ~= nil,
+      "12b: exitBtn armed with /click FantasyForceLookBtn_1 despite server lag")
+    check(tostring(FM.closeBtn:GetAttribute("macrotext")):find("/click FantasyForceLookBtn_1", 1, true) ~= nil,
+      "12b: closeBtn armed with /click FantasyForceLookBtn_1 despite server lag")
+
+    -- Later server echoes Fishing (103), then clicking exitBtn restores Arcana Master (101)
+    C.opts.outfit = 103
+    FakeGame.click(C, FM.exitBtn, "LeftButton")
+    check(C.opts.outfit == 101, "12b: exitBtn restores Arcana Master (101) even without extra refresh")
+    check(#FakeGame.tainted(C) == 0 and #C.blocked == 0 and #(C.directOutfitCalls or {}) == 0,
+      "12b: zero taint, zero blocked, zero direct outfit calls")
+  end
+
+  -- 12c. No tied Look on Combat set -> falls back to last worn transmog Look (Frost Master, index 2)
+  do
+    local sets = {
+      { id = 1, name = "Combat",  icon = 132644, items = { [5] = 2001, [16] = 2002 } },
+      { id = 2, name = "Fishing", icon = 136245, items = { [1] = 3011, [16] = 19970 } },
+    }
+    local C = mk({
+      sets = sets,
+      equipped = { [5] = { 2001 }, [16] = { 2002 } },
+      bags = { [0] = { { id = 19970, count = 1 }, { id = 3011, count = 1 } } },
+      strictOutfitProtection = true,
+      outfits = OUTFITS,
+      outfit = 102, -- Frost Master (index 2)
+    })
+    local FM = C.ns.fishingMode
+    -- Combat set has NO tied Look; Fishing set has Fishing Look (103)
+    C.ns.char.tieLook(2, "Fishing", 103)
+    C.fire("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+
+    -- Enter Fishing Mode (with T-pie race: Fishing set & Fishing Look applied first)
+    C.env.C_EquipmentSet.UseEquipmentSet(2)
+    C.opts.outfit = 103
+    FM.enter()
+
+    local mac = FM.combatMacro()
+    check(type(mac) == "string" and mac:find("/equipset Combat", 1, true) ~= nil,
+      "12c: FM.combatMacro() includes /equipset Combat: " .. tostring(mac))
+    check(type(mac) == "string" and mac:find("/click FantasyForceLookBtn_2", 1, true) ~= nil,
+      "12c: FM.combatMacro() falls back to last worn mog /click FantasyForceLookBtn_2: " .. tostring(mac))
+
+    FakeGame.click(C, FM.exitBtn, "LeftButton")
+    check(not FM.active, "12c: exitBtn exited Fishing Mode")
+    check(C.env.GetInventoryItemID("player", 5) == 2001 and C.env.GetInventoryItemID("player", 16) == 2002,
+      "12c: exitBtn restored Combat gear")
+    check(C.opts.outfit == 102,
+      "12c: exitBtn restored Frost Master (102) Look, got " .. tostring(C.opts.outfit))
+    check(#FakeGame.tainted(C) == 0 and #C.blocked == 0 and #(C.directOutfitCalls or {}) == 0,
+      "12c: zero taint, zero blocked, zero direct outfit calls")
+  end
+
+  -- 12d. No matching combat Equipment Set (slot-by-slot gear restore + last worn mog Arcana Master, index 1)
+  do
+    local sets = {
+      { id = 1, name = "Combat",  icon = 132644, items = { [5] = 2001, [16] = 2002 } },
+      { id = 2, name = "Fishing", icon = 136245, items = { [1] = 3011, [16] = 19970 } },
+    }
+    local C = mk({
+      sets = sets,
+      -- Mismatched gear: Mageblade (2003) + Tome (2004) instead of Staff of Dominance (2002), so wornSet() == nil!
+      equipped = { [5] = { 2001 }, [16] = { 2003 }, [17] = { 2004 } },
+      bags = { [0] = { { id = 19970, count = 1 }, { id = 3011, count = 1 } } },
+      strictOutfitProtection = true,
+      outfits = OUTFITS,
+      outfit = 101, -- Arcana Master (index 1)
+    })
+    local FM = C.ns.fishingMode
+    C.ns.char.tieLook(2, "Fishing", 103)
+    C.fire("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+    check(FM.wornSet() == nil, "12d: mismatched gear -> wornSet() == nil")
+
+    FM.enter()
+    C.opts.outfit = 103
+    local mac = FM.combatMacro()
+    check(mac == "/click FantasyForceLookBtn_1",
+      "12d: no combatSet -> FM.combatMacro() is /click FantasyForceLookBtn_1, got " .. tostring(mac))
+
+    FakeGame.click(C, FM.exitBtn, "LeftButton")
+    check(not FM.active, "12d: exitBtn exited Fishing Mode")
+    check(C.env.GetInventoryItemID("player", 5) == 2001
+      and C.env.GetInventoryItemID("player", 16) == 2003
+      and C.env.GetInventoryItemID("player", 17) == 2004,
+      "12d: slot-by-slot gear restored (Robe + Mageblade + Tome)")
+    check(C.opts.outfit == 101,
+      "12d: exitBtn restored Arcana Master (101) Look alongside slot-by-slot gear, got " .. tostring(C.opts.outfit))
+    check(#FakeGame.tainted(C) == 0 and #C.blocked == 0 and #(C.directOutfitCalls or {}) == 0,
+      "12d: zero taint, zero blocked, zero direct outfit calls")
+  end
+end
