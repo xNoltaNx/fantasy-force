@@ -23,12 +23,12 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh" }
+R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no" }
 -- Cross-race RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a player target's
 -- race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
 R.BANTER_CHANCE = 0.35
 R.BANTER_KIND = {
-  hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", grats = "grats",
+  hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", yes = "yes", no = "no", grats = "grats",
   taunt = "taunt",
   water = "water",
   intellect = "buff", arcaneintellect = "buff",
@@ -47,7 +47,7 @@ R.TALK_ANIMS = { TALK = true, TALKEX = true, TALKQ = true }
 
 -- ---------------------------------------------------------------- the icons --
 -- Every situation's button shows one of the game's own pictures (Interface\Icons), so each is clear at a glance. These
--- are the editor's choices: the built-in situations' eighteen first (one each, by R.ICONS), then more for situations
+-- are the editor's choices: the built-in situations' twenty first (one each, by R.ICONS), then more for situations
 -- of your own. { file name, a plain name for its tooltip }.
 R.ICON_DIR = "Interface\\Icons\\"
 R.ICON_CHOICES = {
@@ -64,10 +64,12 @@ R.ICON_CHOICES = {
   { "INV_Misc_Flower_02", "Flower" }, { "Spell_Nature_Sleep", "Sleep" }, { "INV_Misc_PocketWatch_01", "Pocket watch" },
   { "INV_Letter_15", "Letter" }, { "Spell_Nature_Polymorph", "Sheep" }, { "Spell_Magic_PolymorphChicken", "Chicken" },
   { "Spell_Frost_FrostBolt02", "Frostbolt" }, { "Spell_Fire_FlameBolt", "Fireball" }, { "INV_Misc_Trophy_Argent", "Trophy" },
+  { "Spell_ChargePositive", "Green plus" }, { "Spell_ChargeNegative", "Red minus" },
 }
 -- The built-in situations' pictures.
 R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Rune_01", thanks = "INV_ValentinesCard01",
   yw = "INV_Misc_Gift_01", sorry = "INV_Misc_Flower_02", laugh = "INV_Drink_04",
+  yes = "Spell_ChargePositive", no = "Spell_ChargeNegative",
   water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
   group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Coin_02",
   death = "INV_Misc_Bone_HumanSkull_01",

@@ -127,15 +127,15 @@ end
 
 -- ------------------------------------------------------------ situations --
 -- The situations every character has, { key (the /rp word), label (the wheel's name) }, in order: every voice has
--- lines for each (RpVoiceLines.lua). A class's own (RpClasses.lua) go after Laugh, or first.
+-- lines for each (RpVoiceLines.lua). A class's own (RpClasses.lua) go after No, or first.
 -- Grats (congratulations: the Director, 17 Dec) sits by Victory; its lines name your friendly target, else whoever just
 -- earned something (RpGrats.lua).
 V.SITUATIONS = {
-  { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "laugh", "Laugh" }, { "group", "Group" }, { "fight", "Fight" },
+  { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "laugh", "Laugh" }, { "yes", "Yes" }, { "no", "No" }, { "group", "Group" }, { "fight", "Fight" },
   { "victory", "Victory" }, { "grats", "Grats" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
   { "taunt", "Taunt" },
 }
-V.CLASS_AFTER = "laugh"
+V.CLASS_AFTER = "no"
 -- RpVoiceLines.lua: V.LINES[voice][situation or city] = { { "say" or "emote", text, anim, "mage" (mages only) } }.
 V.LINES = {}
 -- RpVoiceLines.lua too: V.MAIL[voice][kind] = { subjects = { text }, bodies = { text } }, the Tithe's mails in each
@@ -230,7 +230,7 @@ local function classSituation(s, lines, who)
 end
 
 -- Cross-race banter lines (RpRaceLines.lua's RL.BANTER) for who speaking to targetRace in banter category kind
--- (hello, bye, thanks, yw, sorry, laugh, grats, taunt, buff, water), shaped in who's race words and accent. Prefers
+-- (hello, bye, thanks, yw, sorry, laugh, yes, no, grats, taunt, buff, water), shaped in who's race words and accent. Prefers
 -- speaker-specific lines (RL.BANTER[who.race][targetRace][kind]), else universal (RL.BANTER.any[targetRace][kind]);
 -- "water" falls back to "buff" if no water-specific banter exists. Returns {} when none.
 function V.banter(who, targetRace, kind)
@@ -252,7 +252,7 @@ end
 
 -- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
--- class's others after Laugh. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
+-- class's others after No. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
 -- wizard's samples prefer them); else every line is plain.
 function V.build(who)
   local R = type(ns) == "table" and ns.RpLines

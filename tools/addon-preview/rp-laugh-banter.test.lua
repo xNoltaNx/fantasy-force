@@ -85,7 +85,7 @@ do
   check(at, "laugh is a shared situation in V.SITUATIONS")
   check(V.SITUATIONS[at][2] == "Laugh", "labelled Laugh: " .. tostring(V.SITUATIONS[at][2]))
   check(V.SITUATIONS[at - 1][1] == "sorry", "right after Sorry")
-  check(V.CLASS_AFTER == "laugh", "class situations go after laugh so Hello/Bye/Thanks/You're welcome/Sorry/Laugh stay grouped")
+  check(V.CLASS_AFTER == "no", "class situations go after no so Hello/Bye/Thanks/You're welcome/Sorry/Laugh/Yes/No stay grouped")
   check(R.ICONS.laugh == "INV_Drink_04", "Ale icon: " .. tostring(R.ICONS.laugh))
   check(R.choice(R.ICONS.laugh), "INV_Drink_04 is in R.ICON_CHOICES")
   for key, icon in pairs(R.ICONS) do
@@ -243,7 +243,7 @@ do
     if s.key == "sorry" then si = i elseif s.key == "laugh" then li = i end
   end
   check(si and li and li == si + 1, "Laugh is right after Sorry in Talk")
-  check(#main[1].items == 15, "a mage has 15 Talk items: " .. #main[1].items)
+  check(#main[1].items == 17, "a mage has 17 Talk items: " .. #main[1].items)
 
   -- flick T -> Talk -> Laugh (bubble layout)
   local CX, CY = 720, 430
@@ -267,7 +267,7 @@ do
       if rb.item.sit.key == "laugh" then laughBtn = rb end
     end
   end
-  check(#btns == 15 and laughBtn, "all 15 Talk buttons open in bubble")
+  check(#btns == 17 and laughBtn, "all 17 Talk buttons open in bubble")
   for i = 1, #btns do
     for j = i + 1, #btns do
       check(dist(btns[i].spot.x, btns[i].spot.y, btns[j].spot.x, btns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -304,7 +304,7 @@ do
       if rb.item.sit.key == "laugh" then ringLaugh = rb end
     end
   end
-  check(#rbtns == 15 and ringLaugh, "all 15 Talk buttons open in ring")
+  check(#rbtns == 17 and ringLaugh, "all 17 Talk buttons open in ring")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       check(dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y) >= W.BTN + W.GAP - 0.01,
@@ -315,19 +315,19 @@ do
   tick(Z, 0.4)
   G.setLayout("bubble")
 
-  -- Talk off: Laugh right after Sorry and before Water; 19 slices fit on 1 compact ring in middle
+  -- Talk off: Laugh right after Sorry and before Yes; 21 slices fit on 1 compact ring in middle
   T.set(false)
   local flat = W.items(true)
-  local fsi, fli, fwi
+  local fsi, fli, fyi
   for i, s in ipairs(flat) do
-    if s.key == "sorry" then fsi = i elseif s.key == "laugh" then fli = i elseif s.key == "water" then fwi = i end
+    if s.key == "sorry" then fsi = i elseif s.key == "laugh" then fli = i elseif s.key == "yes" then fyi = i end
   end
-  check(fsi and fli and fwi and fli == fsi + 1 and fwi == fli + 1, "Talk off: laugh right after sorry and before Water")
-  local spots19 = W.layout(19, 720, 430, 1440, 870)
-  local r0 = sqrt(spots19[1].x ^ 2 + spots19[1].y ^ 2)
-  for i = 2, 19 do
-    local ri = sqrt(spots19[i].x ^ 2 + spots19[i].y ^ 2)
-    check(math.abs(ri - r0) < 0.1, "19-slice flat pie stays on 1 ring (slice " .. i .. ": " .. ri .. " vs " .. r0 .. ")")
+  check(fsi and fli and fyi and fli == fsi + 1 and fyi == fli + 1, "Talk off: laugh right after sorry and before Yes")
+  local spots21 = W.layout(21, 720, 430, 1440, 870)
+  local r0 = sqrt(spots21[1].x ^ 2 + spots21[1].y ^ 2)
+  for i = 2, 21 do
+    local ri = sqrt(spots21[i].x ^ 2 + spots21[i].y ^ 2)
+    check(math.abs(ri - r0) < 0.1, "21-slice flat pie stays on 1 ring (slice " .. i .. ": " .. ri .. " vs " .. r0 .. ")")
   end
   T.set(true)
 end
@@ -536,7 +536,7 @@ do
   local validTargets = { troll = true, orc = true, tauren = true, undead = true, skyborne = true,
     human = true, dwarf = true, nightelf = true, gnome = true }
   local validKinds = { hello = true, bye = true, thanks = true, yw = true, sorry = true, laugh = true,
-    grats = true, taunt = true, buff = true, water = true }
+    yes = true, no = true, grats = true, taunt = true, buff = true, water = true }
 
   for speaker, byTarget in pairs(RL.BANTER) do
     check(validSpeakers[speaker], "valid speaker race in RL.BANTER: " .. tostring(speaker))

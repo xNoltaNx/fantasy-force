@@ -76,7 +76,7 @@ local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 -- ------------------------------------------------------------ the lines --
 do
   local set = R.builtin(W)
-  check(#set >= 12 and #set <= 18, "12 to 18 troll situations, not " .. #set)
+  check(#set >= 12 and #set <= 20, "12 to 20 troll situations, not " .. #set)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
@@ -164,7 +164,7 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 14, "every race has lines: the shared fourteen for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 16, "every race has lines: the shared sixteen for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --
@@ -225,7 +225,7 @@ do
   check(R.find(list, "Victory").key == "victory", "or by its label")
   check(R.find(list, "int").key == "intellect", "or the start of one command alone")
   check(R.find(list, "w") == nil, "never a guess between two (water, welcome)")
-  check(R.find(list, "nope") == nil and R.find(list, "") == nil, "nothing for an unknown word")
+  check(R.find(list, "nosuch") == nil and R.find(list, "") == nil, "nothing for an unknown word")
 
   local p = R.parse("")
   check(p.verb == "toggle", "/rp alone shows or hides the icon")
@@ -378,7 +378,7 @@ end
 -- a press is never silently ignored
 do
   local n, c = #Z.said, #Z.chat
-  slash(Z, "/rp nope")
+  slash(Z, "/rp nosuch")
   check(#Z.said == n and printed(Z, "/rp list", c + 1), "an unknown situation says where to look")
   c = #Z.chat
   slash(Z, "/rp mage 99")

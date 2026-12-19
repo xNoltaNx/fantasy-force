@@ -65,7 +65,7 @@ G.cur = nil -- the ring out now: { mode = "held" or "tap", ring, slice, rx, ry, 
 -- stay on the screen; B_LAG: its choices come out of its middle this long after it starts out of the slice. B_TEX: its
 -- dark disc and thin gold rim (tools/make-rp-wheel-art.mjs), the rim's outer edge B_RIM of the way out, a soft shadow
 -- past it.
-G.B_DEAD, G.B_RING, G.B_PAD, G.B_NECK, G.B_CLEAR, G.B_REACH, G.B_LAG, G.B_RIM = 18, 56, 6, 26, 6, 120, 0.06, 0.97
+G.B_DEAD, G.B_RING, G.B_PAD, G.B_NECK, G.B_CLEAR, G.B_REACH, G.B_LAG, G.B_RIM = 18, 56, 2, 6, 6, 120, 0.06, 0.97
 G.B_TEX = (wheel.DISC_TEX or ""):gsub("RpDisc$", "RpBubble")
 G.LAYOUTS = { "ring", "bubble" }
 

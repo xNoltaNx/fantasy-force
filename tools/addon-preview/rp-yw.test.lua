@@ -89,7 +89,7 @@ do
   check(at, "yw is a shared situation in V.SITUATIONS")
   check(V.SITUATIONS[at][2] == "You're welcome", "labelled You're welcome: " .. tostring(V.SITUATIONS[at][2]))
   check(V.SITUATIONS[at - 1][1] == "thanks", "right after Thanks")
-  check(V.CLASS_AFTER == "laugh", "class situations go after laugh so Hello/Bye/Thanks/You're welcome/Sorry/Laugh stay grouped")
+  check(V.CLASS_AFTER == "no", "class situations go after no so Hello/Bye/Thanks/You're welcome/Sorry/Laugh/Yes/No stay grouped")
   check(R.ICONS.yw == "INV_Misc_Gift_01", "Gift icon: " .. tostring(R.ICONS.yw))
   check(R.choice(R.ICONS.yw), "Gift is in R.ICON_CHOICES")
   for key, icon in pairs(R.ICONS) do

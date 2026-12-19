@@ -87,7 +87,7 @@ do
   check(at, "sorry is a shared situation in V.SITUATIONS")
   check(V.SITUATIONS[at][2] == "Sorry", "labelled Sorry: " .. tostring(V.SITUATIONS[at][2]))
   check(V.SITUATIONS[at - 1][1] == "yw", "right after You're welcome")
-  check(V.CLASS_AFTER == "laugh", "class situations go after laugh so Hello/Bye/Thanks/You're welcome/Sorry/Laugh stay grouped")
+  check(V.CLASS_AFTER == "no", "class situations go after no so Hello/Bye/Thanks/You're welcome/Sorry/Laugh/Yes/No stay grouped")
   check(R.ICONS.sorry == "INV_Misc_Flower_02", "Flower icon: " .. tostring(R.ICONS.sorry))
   check(R.choice(R.ICONS.sorry), "Flower is in R.ICON_CHOICES")
   for key, icon in pairs(R.ICONS) do
@@ -253,7 +253,7 @@ do
     if s.key == "yw" then yi = i elseif s.key == "sorry" then si = i end
   end
   check(yi and si and si == yi + 1, "Sorry is right after You're welcome in Talk")
-  check(#main[1].items == 15, "a mage has 15 Talk items: " .. #main[1].items)
+  check(#main[1].items == 17, "a mage has 17 Talk items: " .. #main[1].items)
 
   -- flick T -> Talk -> Sorry (bubble layout)
   local CX, CY = 720, 430
@@ -280,7 +280,7 @@ do
       if rb.item.sit.key == "sorry" then sorryBtn = rb end
     end
   end
-  check(#btns == 15, "all 15 Talk buttons open in bubble: " .. #btns)
+  check(#btns == 17, "all 17 Talk buttons open in bubble: " .. #btns)
   for i = 1, #btns do
     for j = i + 1, #btns do
       local d = dist(btns[i].spot.x, btns[i].spot.y, btns[j].spot.x, btns[j].spot.y)
@@ -319,7 +319,7 @@ do
       if rb.item.sit.key == "sorry" then ringSorry = rb end
     end
   end
-  check(#rbtns == 15 and ringSorry, "all 15 Talk buttons open in ring")
+  check(#rbtns == 17 and ringSorry, "all 17 Talk buttons open in ring")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       local d = dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y)

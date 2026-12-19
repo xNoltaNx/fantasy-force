@@ -2,7 +2,7 @@
 -- Lua 5.1 data; RpVoices.lua (V.build) adds them to a character's set when it's made. Empty until the writers fill it.
 --
 -- RL.RACE_LINES[scope][key][RACE][voice] = { line, ... }
---   scope  "SHARED" for the shared situations (RpVoiceLines.lua: hello bye thanks yw sorry laugh group fight victory grats death
+--   scope  "SHARED" for the shared situations (RpVoiceLines.lua: hello bye thanks yw sorry laugh yes no group fight victory grats death
 --          welcome recruit taunt), or a class's token ("MAGE", "WARLOCK" ...) for that class's own situations (RpClasses.lua).
 --   key    the situation's key, or a fly-out button's key (flat, as C.LINES has them: "orgrimmar", not "portal.orgrimmar").
 --   RACE   the race, as UnitRace's file token: "Troll", "Orc", "Tauren", "Scourge" (Forsaken), "Skyborne". A key matches
@@ -10597,7 +10597,7 @@ RL.RACE_LINES.WARRIOR.berserkerstance = {
 -- --------------------------------------------------------- Cross-Race Banter --
 -- Optional ~35% chance cross-race RP banter (RpLines.BANTER_CHANCE) on social situations, taunt, water and buffs.
 -- Keyed by speakerRace ("troll", "orc", "tauren", "undead", "skyborne", "any") -> targetRace -> banter kind
--- ("hello", "bye", "thanks", "yw", "sorry", "laugh", "grats", "taunt", "buff", "water"). Written in plain words with
+-- ("hello", "bye", "thanks", "yw", "sorry", "laugh", "yes", "no", "grats", "taunt", "buff", "water"). Written in plain words with
 -- {tokens} and %t so RpVoices.make shapes each line in the speaker's own race words and accent strength.
 RL.BANTER = {
   troll = {
@@ -10626,6 +10626,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Careful, %t! Laugh too hard and that jaw is going to drop right off!", "LAUGH" },
         { "emote", "cackles and points at %t. \"Ha! Even the Undercity has a sense of humor!\"", "LAUGH" },
+      },
+      yes = {
+        { "say", "Yes, %t! Just keep all your bones moving the same direction, {pal}!", "NOD" },
+        { "say", "Aye, %t! Deal -- as long as no plague flasks are involved!", "NOD" },
+      },
+      no = {
+        { "say", "No way, %t! Even Bwonsamdi is shaking the head at that one!", "NO" },
+        { "say", "Nope, %t! That sounds like an Undercity trap if I ever heard one!", "NO" },
       },
       grats = {
         { "say", "Grats, %t! Not bad at all for a pile of bones and attitude!", "CHEER" },
@@ -10667,6 +10675,14 @@ RL.BANTER = {
         { "say", "Haha! Careful laughing like that, %t, you are going to start a stampede!", "LAUGH" },
         { "emote", "grins up at %t, chuckling. \"Nothing shakes the dust off Durotar like a tauren belly laugh!\"", "LAUGH" },
       },
+      yes = {
+        { "say", "Aye, %t! Who am I to argue with horns that big?", "NOD" },
+        { "say", "Yes indeed, %t! Lead on, my tall {pal}!", "NOD" },
+      },
+      no = {
+        { "say", "Nope, %t! Not even a whole herd of kodo could push me into that!", "NO" },
+        { "say", "Nah, %t! Keep those hooves pointed somewhere safer, {pal}!", "NO" },
+      },
       grats = {
         { "say", "Grats, %t! Thunder Bluff is going to need a bigger totem for that one!", "CHEER" },
         { "say", "Well earned, %t! A proud day for the tribes and the whole guild!", "APPLAUD" },
@@ -10707,6 +10723,14 @@ RL.BANTER = {
         { "say", "Careful, %t, laugh any harder and you are going to scare the peons!", "LAUGH" },
         { "emote", "laughs along with %t, tusks flashing. \"Ha! Now THAT is an Orgrimmar-sized laugh!\"", "LAUGH" },
       },
+      yes = {
+        { "say", "Zug zug, %t! Count this troll right in!", "NOD" },
+        { "say", "Aye, %t! Orc plan, troll style -- let us roll!", "NOD" },
+      },
+      no = {
+        { "say", "Nope, %t! That sounds like a great way to get flattened in Durotar!", "NO" },
+        { "say", "No way, %t! Even an orc has to admit that is wild!", "NO" },
+      },
       grats = {
         { "say", "Lok'tar, %t! Now that is a victory worth roaring about in Grommash Hold!", "CHEER" },
         { "say", "Grats, %t! Strength, honor, and shiny new bragging rights!", "APPLAUD" },
@@ -10746,6 +10770,14 @@ RL.BANTER = {
         { "say", "Hahaha! Nobody laughs like a troll, %t! They heard us back on the Echo Isles!", "LAUGH" },
         { "emote", "cackles with %t, tusks gleaming. \"Too good, {pal}! Best juju is a good laugh!\"", "LAUGH" },
       },
+      yes = {
+        { "say", "Aye, %t! Da loa and I are both nodding yes on that one!", "NOD" },
+        { "say", "Yes, %t! Darkspear minds think alike, {pal}!", "NOD" },
+      },
+      no = {
+        { "say", "Nah, %t! Bad juju all over that idea, {pal}!", "NO" },
+        { "say", "Nope, %t! Even Sen'jin would tell us to skip that one!", "NO" },
+      },
       grats = {
         { "say", "Grats, %t! Da loa are grinning wide at you today, {pal}!", "CHEER" },
         { "say", "Way to go, %t! Finest troll in the guild, right after me!", "LAUGH" },
@@ -10783,6 +10815,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Haha! Careful, %t, laugh any harder and you are going to shed half your feathers!", "LAUGH" },
         { "say", "Good one, %t! Even up on Zephras Isle they do not joke that sharp!", "CHUCKLE" },
+      },
+      yes = {
+        { "say", "Yes, %t! Fair winds and a solid plan, {pal}!", "NOD" },
+        { "say", "Aye, %t! You take the sky, I will hold the ground!", "NOD" },
+      },
+      no = {
+        { "say", "Nope, %t! I do not have wings to bail out of that one!", "NO" },
+        { "say", "Nah, %t! That idea does not fly down here in the dust!", "NO" },
       },
       grats = {
         { "say", "Grats, %t! Sky-high work, {pal}!", "CHEER" },
@@ -10825,6 +10865,14 @@ RL.BANTER = {
         { "say", "Haha! Careful, %t, grin any wider and those tusks will poke somebody's eye out!", "LAUGH" },
         { "say", "Ha! A troll's laugh could wake the ancestors in Nagrand, %t!", "LAUGH" },
       },
+      yes = {
+        { "say", "Zug zug, %t! Good thinking for a Darkspear!", "NOD" },
+        { "say", "Aye, %t! Point that voodoo forward and let us go!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! Keep that wild jungle idea to yourself!", "NO" },
+        { "say", "Not happening, %t! Even a cheeky troll cannot talk me into that!", "NO" },
+      },
       grats = {
         { "say", "Lok'tar, %t! A proud haul for the Darkspear!", "CHEER" },
         { "say", "Well earned, %t! That deserves a drumbeat in Sen'jin and Orgrimmar alike!", "APPLAUD" },
@@ -10862,6 +10910,14 @@ RL.BANTER = {
       laugh = {
         { "say", "BWAHA! Careful, %t, you laugh any louder and the roofs in Orgrimmar will rattle!", "LAUGH" },
         { "say", "Ha! Good to hear a tauren bellowing with mirth instead of war, %t!", "LAUGH" },
+      },
+      yes = {
+        { "say", "Aye, %t! Solid as a Thunder Bluff mesa!", "NOD" },
+        { "say", "Yes, %t! When a tauren nods, an orc charges!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! Even your broad shoulders cannot carry that plan!", "NO" },
+        { "say", "Not this time, %t! Pick a fight we can win cleanly!", "NO" },
       },
       grats = {
         { "say", "Lok'tar, %t! A mighty triumph for Thunder Bluff!", "CHEER" },
@@ -10901,6 +10957,14 @@ RL.BANTER = {
         { "say", "Ha! That rattling Forsaken laugh gets me every time, %t!", "LAUGH" },
         { "say", "BWAHA! Careful, %t, do not shake a jawbone loose!", "LAUGH" },
       },
+      yes = {
+        { "say", "Aye, %t! Cold plan, sharp edge -- I am in!", "NOD" },
+        { "say", "Yes, %t! Just keep the blight downwind of me!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! That sounds like apothecary trouble!", "NO" },
+        { "say", "Not a chance, %t! Orcs still need our pulse!", "NO" },
+      },
       grats = {
         { "say", "Lok'tar, %t! Victory for the Forsaken and the Horde!", "CHEER" },
         { "say", "Well done, %t! Even the dead earn glory today!", "APPLAUD" },
@@ -10939,6 +11003,14 @@ RL.BANTER = {
         { "say", "BWAHAHA! That is how an orc laughs, %t! Shake the dust off Durotar!", "LAUGH" },
         { "say", "Ha! Good one, %t! Even Grommash Hold would crack a grin at that!", "LAUGH" },
       },
+      yes = {
+        { "say", "Zug zug, %t! Spoken like a true warrior of Orgrimmar!", "NOD" },
+        { "say", "Aye, %t! Lok'tar -- count my axe in!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! Not even a peon would sign up for that!", "NO" },
+        { "say", "Hard no, %t! Save that stubbornness for the Alliance!", "NO" },
+      },
       grats = {
         { "say", "Lok'tar ogar, %t! Glory to your name and your clan!", "CHEER" },
         { "say", "Well earned, %t! Raise a mug for a true warrior of Orgrimmar!", "APPLAUD" },
@@ -10976,6 +11048,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Ha! You Skyborne have sharper jokes than I expected, %t!", "LAUGH" },
         { "say", "BWAHA! Careful, %t, my laugh might blow you right back to Zephras Isle!", "LAUGH" },
+      },
+      yes = {
+        { "say", "Aye, %t! Good eye from up in the clouds!", "NOD" },
+        { "say", "Zug zug, %t! You scout the sky, I will smash the gate!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! Orcs do not glide out of bad ideas!", "NO" },
+        { "say", "Not happening, %t! Keep your feet on the ground for this one!", "NO" },
       },
       grats = {
         { "say", "Lok'tar, %t! A high-flying victory!", "CHEER" },
@@ -11018,6 +11098,14 @@ RL.BANTER = {
         { "say", "Haha! Your laugh is bright as a jungle drum, %t!", "LAUGH" },
         { "emote", "chuckles deeply, horns bobbing at %t. \"Always a joy to share a jest with a Darkspear!\"", "CHUCKLE" },
       },
+      yes = {
+        { "say", "Yes, %t! Wise words from a swift Darkspear friend!", "NOD" },
+        { "say", "Aye, %t! My hooves and your loa agree!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. Slow down, my nimble friend -- that trail is too steep!", "NO" },
+        { "say", "I must say no, %t. Even good juju cannot save that plan!", "NO" },
+      },
       grats = {
         { "say", "Blessings and grats, %t! The Echo Isles would sing for that!", "CHEER" },
         { "say", "Well earned, %t! Your loa must be proud today!", "APPLAUD" },
@@ -11055,6 +11143,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Haha! Nothing shakes the Barrens like an orc and a tauren laughing together, %t!", "LAUGH" },
         { "say", "Heh! Good to hear that fierce voice turned to laughter, %t!", "CHUCKLE" },
+      },
+      yes = {
+        { "say", "Yes, %t! A bold orc call, and I stand beside you!", "NOD" },
+        { "say", "Agreed, %t! May the plains and Orgrimmar march as one!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. Breathe deep -- not every wall needs an orc forehead!", "NO" },
+        { "say", "I decline, %t. Even a tauren knows when to step around a boulder!", "NO" },
       },
       grats = {
         { "say", "Well earned, %t! A deed worthy of song in Grommash Hold!", "CHEER" },
@@ -11094,6 +11190,14 @@ RL.BANTER = {
         { "say", "Haha! Dry as autumn leaves, %t, and twice as sharp!", "LAUGH" },
         { "say", "Heh! A Forsaken jest always catches me off guard, %t!", "CHUCKLE" },
       },
+      yes = {
+        { "say", "Yes, %t. Sharp counsel from the Undercity -- I agree!", "NOD" },
+        { "say", "Aye, %t! Just keep your bones clear while I charge in!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. The Earth Mother whispers caution on that one!", "NO" },
+        { "say", "I must decline, %t. That path smells too much of the crypt!", "NO" },
+      },
       grats = {
         { "say", "Well earned, %t! Even the Undercity has reason to cheer today!", "CHEER" },
         { "say", "Blessings on your victory, %t! Unbroken as ever!", "APPLAUD" },
@@ -11132,6 +11236,14 @@ RL.BANTER = {
         { "say", "Haha! A proper Mulgore belly laugh, %t! The mesas are echoing!", "LAUGH" },
         { "say", "Heh! Nothing warmer than sharing mirth with kindred, %t!", "CHUCKLE" },
       },
+      yes = {
+        { "say", "Yes, %t! Two shu'halo agreeing means the road is true!", "NOD" },
+        { "say", "Aye, %t! May the Earth Mother bless our accord!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. Calm skies call for a wiser turn, kindred.", "NO" },
+        { "say", "Not today, %t. Even Thunder Bluff's elders would shake their horns at that!", "NO" },
+      },
       grats = {
         { "say", "Blessings on you, %t! A proud hour for the Bloodhoof and all tribes!", "CHEER" },
         { "say", "Well earned, %t! Worthy of a new carving on the totem!", "APPLAUD" },
@@ -11169,6 +11281,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Haha! Light as a feather and twice as clever, %t!", "LAUGH" },
         { "say", "Heh! Even the wind over the mesas carries your mirth, %t!", "CHUCKLE" },
+      },
+      yes = {
+        { "say", "Yes, %t! Earth and sky agree on this one!", "NOD" },
+        { "say", "Aye, %t! Clear sight from the high wind -- lead on!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. Hooves do not land as softly as feathers!", "NO" },
+        { "say", "I must say no, %t. Let us wait for calmer winds!", "NO" },
       },
       grats = {
         { "say", "Blessings and grats, %t! Soaring higher every day!", "CHEER" },
@@ -11211,6 +11331,14 @@ RL.BANTER = {
         { "say", "Heh! Careful with that thunderous laugh, %t -- you are rattling my fillings!", "CHUCKLE" },
         { "say", "Hah! A genuinely good joke, %t. Nearly shook a shoulder blade loose!", "LAUGH" },
       },
+      yes = {
+        { "say", "Yes, %t. Hard to argue with a walking fortress.", "NOD" },
+        { "say", "Agreed, %t. Lead on -- I will stay well clear of your hooves.", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. My ribs will not survive that particular plan.", "NO" },
+        { "say", "I decline, %t. Try pitching that to someone with thicker hide.", "NO" },
+      },
       grats = {
         { "say", "My grim congratulations, %t. Thunder Bluff can carve another giant stick for that.", "APPLAUD" },
         { "say", "Well earned, %t. Impressive, even to one who has seen the grave.", "CHEER" },
@@ -11248,6 +11376,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Heh! That troll cackle is almost as eerie as Tirisfal at midnight, %t.", "CHUCKLE" },
         { "say", "Hah! Well played, %t. Even a dead throat had to laugh at that.", "LAUGH" },
+      },
+      yes = {
+        { "say", "Yes, %t. Clever enough, even for a Darkspear.", "NOD" },
+        { "say", "Agreed, %t. Just leave the voodoo out of my stitches.", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. Bwonsamdi can keep waiting -- I am not walking into that.", "NO" },
+        { "say", "Hard pass, %t. Too reckless even for someone already dead.", "NO" },
       },
       grats = {
         { "say", "My congratulations, %t. Clearly the loa favor you today.", "APPLAUD" },
@@ -11287,6 +11423,14 @@ RL.BANTER = {
         { "say", "Heh! Easy with that roar, %t -- you nearly shook dust out of my ribs.", "CHUCKLE" },
         { "say", "Hah! Sharp wit for a green brute, %t. I approve.", "LAUGH" },
       },
+      yes = {
+        { "say", "Yes, %t. Direct, brutal, and effective. I am in.", "NOD" },
+        { "say", "Agreed, %t. You smash the front, I will handle the ugly part.", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. Pure orcish impulse -- let us try thinking first.", "NO" },
+        { "say", "I must decline, %t. I like my spine intact.", "NO" },
+      },
       grats = {
         { "say", "My grim congratulations, %t. Orgrimmar will hear of that.", "APPLAUD" },
         { "say", "Well earned, %t. Victory suits the Horde.", "CHEER" },
@@ -11325,6 +11469,14 @@ RL.BANTER = {
         { "say", "Heh! Mind your jaw, %t -- I am barely holding mine on!", "CHUCKLE" },
         { "say", "Hah! Gallows humor at its finest, %t.", "LAUGH" },
       },
+      yes = {
+        { "say", "Yes, %t. Dark Lady knows we see eye to eye on this.", "NOD" },
+        { "say", "Agreed, %t. Nothing beats proper Forsaken pragmatism.", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. Even the Royal Apothecary Society would reject that draft.", "NO" },
+        { "say", "I think not, %t. We did not climb out of the grave for bad ideas.", "NO" },
+      },
       grats = {
         { "say", "Victory for the Forsaken, %t! Splendid work.", "CHEER" },
         { "say", "Well earned, %t. The Dark Lady would nod at that.", "APPLAUD" },
@@ -11362,6 +11514,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Heh! Quite the breeze of wit you carry, %t.", "CHUCKLE" },
         { "say", "Hah! Almost makes me wish I still had lungs to laugh properly, %t.", "LAUGH" },
+      },
+      yes = {
+        { "say", "Yes, %t. Crisp and sensible -- very unlike the usual windbags.", "NOD" },
+        { "say", "Agreed, %t. You take the high road, I will take the quiet one.", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. Sounds like a lovely plan for someone who can fly away.", "NO" },
+        { "say", "I decline, %t. Too airy for my taste.", "NO" },
       },
       grats = {
         { "say", "My congratulations, %t. Sky-high results, as you folk say.", "APPLAUD" },
@@ -11404,6 +11564,14 @@ RL.BANTER = {
         { "say", "Haha! That Darkspear laugh could lift a skycutter, %t!", "LAUGH" },
         { "say", "Hehe! Good one, %t! Even the standing stones would chuckle at that!", "CHUCKLE" },
       },
+      yes = {
+        { "say", "Yes, %t! Clear as dawn over the Echo Isles!", "NOD" },
+        { "say", "Aye, %t! The winds and the loa both say go!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! That juju feels like a nasty headwind!", "NO" },
+        { "say", "I must pass, %t! Better wait for calmer skies!", "NO" },
+      },
       grats = {
         { "say", "Well flown, %t! Da loa and the winds both applaud you!", "CHEER" },
         { "say", "Grats, %t! Bright work for the Darkspear!", "APPLAUD" },
@@ -11441,6 +11609,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Haha! Careful, %t, an orc laugh like that could scatter my feathers!", "LAUGH" },
         { "say", "Heh! Bold as thunder, %t! Love it!", "CHUCKLE" },
+      },
+      yes = {
+        { "say", "Yes, %t! Bold as Orgrimmar -- I am right behind you!", "NOD" },
+        { "say", "Aye, %t! Storm and steel together!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! That looks like a head-on collision with a cliff!", "NO" },
+        { "say", "Not today, %t! Let us try a smarter angle of attack!", "NO" },
       },
       grats = {
         { "say", "Well flown and well fought, %t! Glory to Orgrimmar!", "CHEER" },
@@ -11480,6 +11656,14 @@ RL.BANTER = {
         { "say", "Haha! Your laugh rolls like warm summer thunder over the plains, %t!", "LAUGH" },
         { "say", "Heh! Always a gentle joy to laugh with a tauren, %t!", "CHUCKLE" },
       },
+      yes = {
+        { "say", "Yes, %t! Steady as Thunder Bluff itself!", "NOD" },
+        { "say", "Aye, %t! Earth and sky in full agreement!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t. Even from up here, that trail looks rocky!", "NO" },
+        { "say", "I decline, %t. Let us find a smoother crossing!", "NO" },
+      },
       grats = {
         { "say", "Well flown, %t! Thunder Bluff shines brighter for it!", "CHEER" },
         { "say", "Grats, %t! A tall triumph for a tall friend!", "APPLAUD" },
@@ -11517,6 +11701,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Haha! Dry as winter wind, %t! You got me!", "LAUGH" },
         { "say", "Hehe! A Forsaken wit cuts cleaner than a gale, %t!", "CHUCKLE" },
+      },
+      yes = {
+        { "say", "Yes, %t! Sharp call from the shadows -- count me in!", "NOD" },
+        { "say", "Agreed, %t! Just keep your potions sealed while we move!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! That plan smells far too much like Undercity alchemy!", "NO" },
+        { "say", "Hard pass, %t! I prefer my air fresh and my pulse steady!", "NO" },
       },
       grats = {
         { "say", "Well flown, %t! Even the Undercity deserves a cheer today!", "CHEER" },
@@ -11556,6 +11748,14 @@ RL.BANTER = {
         { "say", "Haha! Bright as dawn over Skywall, %t!", "LAUGH" },
         { "say", "Hehe! Careful, %t, you will have us both laughing right off the ledge!", "CHUCKLE" },
       },
+      yes = {
+        { "say", "Yes, %t! Fair winds and true aim, wingmate!", "NOD" },
+        { "say", "Aye, %t! Zephras Isle could not have said it better!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! That looks like a downdraft waiting to happen!", "NO" },
+        { "say", "Nope, %t! Let us circle back and pick a cleaner thermal!", "NO" },
+      },
       grats = {
         { "say", "Well flown, %t! Valanaar would raise a banner for that!", "CHEER" },
         { "say", "Grats, %t! Soaring above the rest!", "APPLAUD" },
@@ -11587,6 +11787,14 @@ RL.BANTER = {
         { "say", "Haha! Big laugh for such a tiny package, %t!", "LAUGH" },
         { "say", "Hehe! Care to repeat that from a step-stool, %t?", "CHUCKLE" },
       },
+      yes = {
+        { "say", "Yes, %t! Big nod for a tiny tinker!", "NOD" },
+        { "say", "Aye, %t! Even down there, you make good sense!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! Not even if you build a clockwork gizmo for it!", "NO" },
+        { "say", "Nope, %t! That plan sounds half-pint at best!", "NO" },
+      },
       bye = {
         { "say", "Watch the tall grass on your way out, %t!", "WAVE" },
         { "say", "So long, %t! Do not get lost under a pebble!", "CHUCKLE" },
@@ -11605,6 +11813,14 @@ RL.BANTER = {
       laugh = {
         { "say", "Ha! Did not know Stormwind taught jokes that good, %t!", "LAUGH" },
         { "say", "Heh! Not bad for a human, %t!", "CHUCKLE" },
+      },
+      yes = {
+        { "say", "Yes, %t! Fair enough, even for a Stormwind banner!", "NOD" },
+        { "say", "Aye, %t! We can agree on that much!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! Save that pitch for the Stormwind keeps!", "NO" },
+        { "say", "Nope, %t! Not buying what Goldshire is selling!", "NO" },
       },
       bye = {
         { "say", "Safe road back to Stormwind, %t!", "WAVE" },
@@ -11625,6 +11841,14 @@ RL.BANTER = {
         { "say", "Haha! Even a dwarf belly laugh is hard to beat, %t!", "LAUGH" },
         { "say", "Heh! Careful, %t, you are going to spill your stout!", "CHUCKLE" },
       },
+      yes = {
+        { "say", "Yes, %t! Solid as Ironforge stone!", "NOD" },
+        { "say", "Aye, %t! Raise an ale mug to that!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! Not for all the stout in Dun Morogh!", "NO" },
+        { "say", "Nope, %t! That idea is stubbier than your boots!", "NO" },
+      },
       bye = {
         { "say", "Keep your feet on the ground -- not that you have much choice, %t!", "WAVE" },
         { "say", "Farewell, %t! Save a barrel of Ironforge stout for a truce!", "CHUCKLE" },
@@ -11644,6 +11868,14 @@ RL.BANTER = {
         { "say", "Ha! Wait -- did a night elf just crack a smile, %t? Mark the calendar!", "LAUGH" },
         { "say", "Heh! Ten thousand years and you still know a good jest, %t!", "CHUCKLE" },
       },
+      yes = {
+        { "say", "Yes, %t! Even under the moon, that makes plain sense!", "NOD" },
+        { "say", "Aye, %t! Wise words from the high boughs!", "NOD" },
+      },
+      no = {
+        { "say", "No, %t! Ten thousand years and still no on that one!", "NO" },
+        { "say", "Nope, %t! Leave that plan back in the dark woods!", "NO" },
+      },
       bye = {
         { "say", "Back to the moonlit woods with you, %t!", "WAVE" },
         { "say", "Farewell, %t! Try not to flip over any low ceilings!", "CHUCKLE" },
@@ -11656,6 +11888,8 @@ RL.BANTER = {
       yw = { { "say", "No problem at all, %t!", "WAVE" }, { "say", "Anytime, %t! Good company deserves good aid!", "NOD" } },
       sorry = { { "say", "My bad, %t! Better juju next round!", "SHY" }, { "say", "Forgive me, %t!", "BOW" } },
       laugh = { { "say", "Haha! Good one, %t! That troll wit never misses!", "LAUGH" }, { "say", "Heh! Classic Darkspear humor, %t!", "CHUCKLE" } },
+      yes = { { "say", "Yes, %t! Good juju on that call!", "NOD" }, { "say", "Aye, %t! The Darkspear know their craft!", "NOD" } },
+      no = { { "say", "No, %t! That smells like bad voodoo!", "NO" }, { "say", "Nope, %t! Count me out of that hex!", "NO" } },
       grats = { { "say", "Grats, %t! Da loa smile on you today!", "CHEER" }, { "say", "Well earned, %t!", "APPLAUD" } },
       taunt = { { "say", "All tusks and no bite, %t? Show me what the Darkspear got!", "FLEX" }, { "say", "Careful, %t, or I will tie those tusks in a bow!", "LAUGH" } },
       buff = { { "say", "A fresh blessing for a sharp troll, %t!", "NOD" }, { "say", "Got you covered, %t! Keep that mojo rolling!", "CHUCKLE" } },
@@ -11668,6 +11902,8 @@ RL.BANTER = {
       yw = { { "say", "Zug zug, %t! Happy to help!", "NOD" }, { "say", "Anytime, %t!", "WAVE" } },
       sorry = { { "say", "My apologies, %t! Put the axe down, friend!", "SHY" }, { "say", "Rough break, %t! Shake it off!", "NOD" } },
       laugh = { { "say", "Haha! That orc laugh could wake Orgrimmar, %t!", "LAUGH" }, { "say", "Heh! Good one, %t!", "CHUCKLE" } },
+      yes = { { "say", "Yes, %t! Zug zug -- I am with you!", "NOD" }, { "say", "Aye, %t! Spoken with true Horde grit!", "NOD" } },
+      no = { { "say", "No, %t! Put that axe down and rethink it!", "NO" }, { "say", "Nope, %t! Even Orgrimmar's peons would pass on that!", "NO" } },
       grats = { { "say", "Lok'tar, %t! Well earned!", "CHEER" }, { "say", "Grats, %t! Honor to your name!", "APPLAUD" } },
       taunt = { { "say", "All roaring and no aim, %t? Come try me!", "FLEX" }, { "say", "Is that an orc warcry or did you stub a toe, %t?", "LAUGH" } },
       buff = { { "say", "Extra power for a fierce orc, %t!", "FLEX" }, { "say", "Got you buffed, %t! Go smash them!", "NOD" } },
@@ -11680,6 +11916,8 @@ RL.BANTER = {
       yw = { { "say", "You are welcome, %t!", "NOD" }, { "say", "Glad to help, %t!", "WAVE" } },
       sorry = { { "say", "My apologies, %t!", "BOW" }, { "say", "Tough break, %t! Stand tall as the mesas!", "NOD" } },
       laugh = { { "say", "Haha! Careful not to start a stampede with that laugh, %t!", "LAUGH" }, { "say", "Heh! Good humor, %t!", "CHUCKLE" } },
+      yes = { { "say", "Yes, %t! Steady as Thunder Bluff's mesas!", "NOD" }, { "say", "Aye, %t! Wise counsel from a true tauren!", "NOD" } },
+      no = { { "say", "No, %t! Even a kodo would balk at that!", "NO" }, { "say", "Nope, %t! Let us find steadier ground first!", "NO" } },
       grats = { { "say", "Grats, %t! Thunder Bluff will sing of it!", "CHEER" }, { "say", "Well earned, %t!", "APPLAUD" } },
       taunt = { { "say", "Big horns, slow swing -- come on then, %t!", "FLEX" }, { "say", "Watch those hooves, %t, I am faster than I look!", "LAUGH" } },
       buff = { { "say", "Takes extra magic for shoulders that wide, %t!", "CHUCKLE" }, { "say", "Blessed from hoof to horn, %t!", "NOD" } },
@@ -11692,6 +11930,8 @@ RL.BANTER = {
       yw = { { "say", "No problem, %t! Keep rattling on!", "CHUCKLE" }, { "say", "Anytime, %t!", "NOD" } },
       sorry = { { "say", "My bad, %t! Hope nothing rattled loose!", "SHY" }, { "say", "Rough break, %t!", "NOD" } },
       laugh = { { "say", "Haha! Watch that jawbone, %t!", "LAUGH" }, { "say", "Heh! Dry as grave dust, %t!", "CHUCKLE" } },
+      yes = { { "say", "Yes, %t! Sharp thinking from the Undercity!", "NOD" }, { "say", "Aye, %t! Dead certain on that one!", "NOD" } },
+      no = { { "say", "No, %t! Keep that scheme in the crypt!", "NO" }, { "say", "Nope, %t! Not touching that brew with a ten-foot pole!", "NO" } },
       grats = { { "say", "Grats, %t! Victory for the Forsaken!", "CHEER" }, { "say", "Well earned, %t!", "APPLAUD" } },
       taunt = { { "say", "Careful swinging, %t, your arm might fly off!", "LAUGH" }, { "say", "Time to send those bones back to the dirt, %t!", "POINT" } },
       buff = { { "say", "A little magic to hold those bones together, %t!", "CHUCKLE" }, { "say", "Blessed and braced, %t!", "NOD" } },
@@ -11704,6 +11944,8 @@ RL.BANTER = {
       yw = { { "say", "You are welcome, %t! Keep soaring!", "WAVE" }, { "say", "Gladly done, %t!", "NOD" } },
       sorry = { { "say", "My bad, %t! Hope I did not ruffle any feathers!", "SHY" }, { "say", "Better winds ahead, %t!", "NOD" } },
       laugh = { { "say", "Haha! Careful not to shed a feather laughing, %t!", "LAUGH" }, { "say", "Heh! Sharp as a high wind, %t!", "CHUCKLE" } },
+      yes = { { "say", "Yes, %t! Fair winds and true sight!", "NOD" }, { "say", "Aye, %t! That plan will fly!", "NOD" } },
+      no = { { "say", "No, %t! That plan will never get off the ground!", "NO" }, { "say", "Nope, %t! Better wait for calmer skies!", "NO" } },
       grats = { { "say", "Grats, %t! Sky-high work!", "CHEER" }, { "say", "Well flown, %t!", "APPLAUD" } },
       taunt = { { "say", "Time to clip those fancy feathers, %t!", "FLEX" }, { "say", "All wind and no thunder, %t? Let us see!", "LAUGH" } },
       buff = { { "say", "Extra tailwinds for you, %t!", "NOD" }, { "say", "Blessed and ready to soar, %t!", "WAVE" } },

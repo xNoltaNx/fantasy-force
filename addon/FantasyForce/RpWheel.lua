@@ -31,7 +31,7 @@ local atan2 = math.atan2 or math.atan -- the game's Lua 5.1 has atan2; 5.3 (the 
 -- ------------------------------------------------------------------ the layout --
 -- Sizes in the game's UI units. BTN: a situation's button; ICON: the Fantasy Force icon; GAP: the least room between two
 -- buttons; R_MIN, R1_MAX: the inner ring's radius, smallest and largest; MARGIN: kept clear at the screen's edge.
-wheel.BTN, wheel.ICON, wheel.GAP, wheel.R_MIN, wheel.R1_MAX, wheel.MARGIN, wheel.RINGS = 40, 48, 8, 74, 146, 6, 6
+wheel.BTN, wheel.ICON, wheel.GAP, wheel.R_MIN, wheel.R1_MAX, wheel.MARGIN, wheel.RINGS = 40, 48, 8, 74, 162, 6, 6
 
 local TAU = 2 * pi
 local SAMPLES = 180 -- directions tried round a ring, 2 degrees apart
