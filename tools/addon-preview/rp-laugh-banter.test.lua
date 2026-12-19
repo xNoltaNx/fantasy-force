@@ -86,8 +86,8 @@ do
   check(V.SITUATIONS[at][2] == "Laugh", "labelled Laugh: " .. tostring(V.SITUATIONS[at][2]))
   check(V.SITUATIONS[at - 1][1] == "sorry", "right after Sorry")
   check(V.CLASS_AFTER == "no", "class situations go after no so Hello/Bye/Thanks/You're welcome/Sorry/Laugh/Yes/No stay grouped")
-  check(R.ICONS.laugh == "INV_Drink_04", "Ale icon: " .. tostring(R.ICONS.laugh))
-  check(R.choice(R.ICONS.laugh), "INV_Drink_04 is in R.ICON_CHOICES")
+  check(R.ICONS.laugh == "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh", "RpLaugh custom icon: " .. tostring(R.ICONS.laugh))
+  check(R.isFullIconPath(R.ICONS.laugh), "RpLaugh is a valid custom Talk medallion path")
   for key, icon in pairs(R.ICONS) do
     check(key == "laugh" or icon ~= R.ICONS.laugh, "laugh icon unique across built-ins, not " .. key .. "'s")
   end
@@ -229,7 +229,7 @@ do
   local idx = Z.env.GetMacroIndexByName("RP laugh")
   check(idx and idx > 0, "rp.toBar('laugh') makes RP laugh macro")
   local _, icon, body = Z.env.GetMacroInfo(idx)
-  check(icon == "INV_Drink_04" and body == "/rp laugh", "macro has Ale icon and /rp laugh body: " .. tostring(icon) .. ", " .. tostring(body))
+  check(icon == "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh" and body == "/rp laugh", "macro has RpLaugh icon and /rp laugh body: " .. tostring(icon) .. ", " .. tostring(body))
   check(rp.toBar("lol") == nil, "rp.toBar('lol') reuses same macro")
 end
 
@@ -274,9 +274,9 @@ do
         "bubble buttons do not overlap")
     end
   end
-  check(laughBtn.item.label == "Laugh" and laughBtn.item.icon == R.ICON_DIR .. "INV_Drink_04", "Laugh in Talk bubble with Ale icon")
+  check(laughBtn.item.label == "Laugh" and laughBtn.item.icon == "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh", "Laugh in Talk bubble with RpLaugh icon")
   local rx, ry = G.ringCentre()
-  mouse(Z, rx + sin(laughBtn.angle) * 100, ry + cos(laughBtn.angle) * 100)
+  mouse(Z, CX + laughBtn.spot.x, CY + laughBtn.spot.y)
   tick(Z, 0.1)
   check(laughBtn.hover and laughBtn.label:GetText() == "Laugh", "picked by flick in bubble")
   local n, casts = #(Z.said or {}), #(Z.casts or {})

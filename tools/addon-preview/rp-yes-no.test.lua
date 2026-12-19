@@ -89,10 +89,10 @@ do
   check(ni == yi + 1, "No sits right after Yes")
   check(V.CLASS_AFTER == "no", "class situations go after no so Hello..Laugh/Yes/No stay grouped")
 
-  check(R.ICONS.yes == "Spell_ChargePositive", "Yes icon: " .. tostring(R.ICONS.yes))
-  check(R.ICONS.no == "Spell_ChargeNegative", "No icon: " .. tostring(R.ICONS.no))
-  check(R.choice(R.ICONS.yes), "Spell_ChargePositive is in R.ICON_CHOICES")
-  check(R.choice(R.ICONS.no), "Spell_ChargeNegative is in R.ICON_CHOICES")
+  check(R.ICONS.yes == "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp", "Yes icon: " .. tostring(R.ICONS.yes))
+  check(R.ICONS.no == "Interface\\AddOns\\FantasyForce\\Media\\RpThumbDown", "No icon: " .. tostring(R.ICONS.no))
+  check(R.isFullIconPath(R.ICONS.yes), "RpThumbUp is a valid custom Talk medallion path")
+  check(R.isFullIconPath(R.ICONS.no), "RpThumbDown is a valid custom Talk medallion path")
   for _, k in ipairs({ "yes", "no" }) do
     local ic = R.ICONS[k]
     for key, icon in pairs(R.ICONS) do
@@ -260,14 +260,14 @@ do
   local yIdx = Z.env.GetMacroIndexByName("RP yes")
   check(yIdx and yIdx > 0, "RP yes macro created")
   local _, yIcon, yBody = Z.env.GetMacroInfo(yIdx)
-  check(yIcon == "Spell_ChargePositive" and yBody == "/rp yes", "RP yes macro icon & body")
+  check(yIcon == "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp" and yBody == "/rp yes", "RP yes macro icon & body")
   check(rp.toBar("yep") == nil, "rp.toBar('yep') reuses RP yes macro")
 
   check(rp.toBar("no") == nil, "rp.toBar('no') succeeds")
   local nIdx = Z.env.GetMacroIndexByName("RP no")
   check(nIdx and nIdx > 0, "RP no macro created")
   local _, nIcon, nBody = Z.env.GetMacroInfo(nIdx)
-  check(nIcon == "Spell_ChargeNegative" and nBody == "/rp no", "RP no macro icon & body")
+  check(nIcon == "Interface\\AddOns\\FantasyForce\\Media\\RpThumbDown" and nBody == "/rp no", "RP no macro icon & body")
   check(rp.toBar("nope") == nil, "rp.toBar('nope') reuses RP no macro")
 end
 
@@ -291,8 +291,8 @@ do
   -- flick T -> Talk -> Yes and T -> Talk -> No (17-item bubble layout)
   local CX, CY = 720, 430
   for _, spec in ipairs({
-    { key = "yes", label = "Yes", icon = R.ICON_DIR .. "Spell_ChargePositive" },
-    { key = "no", label = "No", icon = R.ICON_DIR .. "Spell_ChargeNegative" },
+    { key = "yes", label = "Yes", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp" },
+    { key = "no", label = "No", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbDown" },
   }) do
     mouse(Z, CX, CY)
     FakeGame.keyDown(Z, "T")
@@ -324,7 +324,7 @@ do
     check(targetBtn.item.label == spec.label and targetBtn.item.icon == spec.icon,
       spec.label .. " in Talk bubble with its icon")
     local rx, ry = G.ringCentre()
-    mouse(Z, rx + sin(targetBtn.angle) * 100, ry + cos(targetBtn.angle) * 100)
+    mouse(Z, CX + targetBtn.spot.x, CY + targetBtn.spot.y)
     tick(Z, 0.1)
     check(targetBtn.hover and targetBtn.label:GetText() == spec.label, "picked by flick in bubble: " .. spec.label)
     local n, casts = #(Z.said or {}), #(Z.casts or {})

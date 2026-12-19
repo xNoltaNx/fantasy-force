@@ -88,8 +88,8 @@ do
   check(V.SITUATIONS[at][2] == "Sorry", "labelled Sorry: " .. tostring(V.SITUATIONS[at][2]))
   check(V.SITUATIONS[at - 1][1] == "yw", "right after You're welcome")
   check(V.CLASS_AFTER == "no", "class situations go after no so Hello/Bye/Thanks/You're welcome/Sorry/Laugh/Yes/No stay grouped")
-  check(R.ICONS.sorry == "INV_Misc_Flower_02", "Flower icon: " .. tostring(R.ICONS.sorry))
-  check(R.choice(R.ICONS.sorry), "Flower is in R.ICON_CHOICES")
+  check(R.ICONS.sorry == "Interface\\AddOns\\FantasyForce\\Media\\RpSorry", "RpSorry custom icon: " .. tostring(R.ICONS.sorry))
+  check(R.isFullIconPath(R.ICONS.sorry), "RpSorry is a valid custom Talk medallion path")
   for key, icon in pairs(R.ICONS) do
     check(key == "sorry" or icon ~= R.ICONS.sorry, "its picture is unique across built-ins, not " .. key .. "'s")
   end
@@ -239,7 +239,7 @@ do
   local idx = Z.env.GetMacroIndexByName("RP sorry")
   check(idx and idx > 0, "rp.toBar('sorry') makes RP sorry macro")
   local _, icon, body = Z.env.GetMacroInfo(idx)
-  check(icon == "INV_Misc_Flower_02" and body == "/rp sorry", "macro has Flower icon and /rp sorry body: " .. tostring(icon) .. ", " .. tostring(body))
+  check(icon == "Interface\\AddOns\\FantasyForce\\Media\\RpSorry" and body == "/rp sorry", "macro has RpSorry icon and /rp sorry body: " .. tostring(icon) .. ", " .. tostring(body))
   check(rp.toBar("mb") == nil, "rp.toBar('mb') reuses same macro")
 end
 
@@ -287,7 +287,7 @@ do
       check(d >= W.BTN + W.GAP - 0.01, "bubble buttons do not overlap (" .. i .. "," .. j .. "): " .. d)
     end
   end
-  check(sorryBtn and sorryBtn.item.label == "Sorry" and sorryBtn.item.icon == R.ICON_DIR .. "INV_Misc_Flower_02",
+  check(sorryBtn and sorryBtn.item.label == "Sorry" and sorryBtn.item.icon == "Interface\\AddOns\\FantasyForce\\Media\\RpSorry",
     "Sorry button in Talk bubble with Flower icon")
   local rx, ry = G.ringCentre()
   mouse(Z, rx + sin(sorryBtn.angle) * 100, ry + cos(sorryBtn.angle) * 100)

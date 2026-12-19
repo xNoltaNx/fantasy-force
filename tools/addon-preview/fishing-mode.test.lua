@@ -701,7 +701,7 @@ do
   FakeGame.keyDown(NG, "T")
   FakeGame.keyUp(NG, "T")
   tick(NG, 0.4)
-  FakeGame.click(NG, sliceFor(NG, "professions"), "LeftButton")
+  local ps = sliceFor(NG, "professions") ps:GetScript("OnEnter")(ps)
   tick(NG, 0.5)
   local tapFish = ringButtonFor(NG, "fishing")
   check(tapFish and tapFish.item.label == "Fishing", "tap Professions -> Fishing button visible")
@@ -714,7 +714,7 @@ do
   FakeGame.keyDown(NG, "T")
   FakeGame.keyUp(NG, "T")
   tick(NG, 0.4)
-  FakeGame.click(NG, sliceFor(NG, "professions"), "LeftButton")
+  local ps = sliceFor(NG, "professions") ps:GetScript("OnEnter")(ps)
   tick(NG, 0.5)
   local tapFish2 = ringButtonFor(NG, "fishing")
   check(tapFish2 and tapFish2.item.label == "Fishing" and tostring(tapFish2.icon:GetTexture()):find("Trade_Fishing", 1, true),
