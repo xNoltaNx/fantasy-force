@@ -134,7 +134,7 @@ export const SCENES = {
       player = { [1] = { id = 16204, count = 6 } },
       target = { [7] = { id = 12784, count = 1 } },
     })
-  `, ['client.env.TradeFrame', 'client.ns.tradeLedger.drawer.frame']],
+  `, ['client.env.TradeFrame', 'client.ns.tradeLedger.drawer.frame', 'client.ns.tradeLedger.drawer.crestWrap']],
   // Trade Ledger Still 2: Full /ff ledger window with multiple Active customers and full right-hand breakdown
   'trade-ledger': ['/ff bank', `
     panel.frame:Hide()
@@ -199,5 +199,68 @@ export const SCENES = {
     table.sort(L.db().open, function(a, b) return a.updatedAt > b.updatedAt end)
     L.open()
     if g then L.window.pickId = g.id L.drawWindow() end
-  `, 'client.ns.tradeLedger.window.frame'],
+  `, ['client.ns.tradeLedger.window.frame', 'client.ns.tradeLedger.window.crestWrap', 'client.ns.tradeLedger.window.signWrap', 'client.ns.tradeLedger.window.dangleWrap']],
+  // Trade Ledger Still 3: Showcase Active tab with owed crafting mats + returned Conjured Crystal Water + expanded Trade Log ("12h ago" / "5m ago")
+  'trade-ledger-main': ['/ff bank', `
+    panel.frame:Hide()
+    client.opts.items[8079] = { name = "Conjured Crystal Water", quality = 1, icon = "Interface\\\\Icons\\\\inv_drink_18", classID = 0, subclassID = 5, stack = 20 }
+    local _origInfo = client.env.C_Container.GetContainerItemInfo
+    local _origSlots = client.env.C_Container.GetContainerNumSlots
+    local _demoBags = {
+      [14] = { itemID = 14344, itemName = "Large Brilliant Shard", stackCount = 4, isLocked = false },
+      [15] = { itemID = 12811, itemName = "Righteous Orb", stackCount = 2, isLocked = false },
+      [16] = { itemID = 16204, itemName = "Illusion Dust", stackCount = 12, isLocked = false },
+    }
+    client.env.C_Container.GetContainerNumSlots = function(bag)
+      local n = _origSlots(bag) or 0
+      return bag == 0 and math.max(16, n) or n
+    end
+    client.env.C_Container.GetContainerItemInfo = function(bag, slot)
+      if bag == 0 and _demoBags[slot] then return _demoBags[slot] end
+      return _origInfo(bag, slot)
+    end
+    client.openTrade("Grukka Stonefist", {
+      class = "WARRIOR",
+      target = {
+        [1] = { id = 14344, count = 4 },
+        [2] = { id = 12811, count = 2 },
+      },
+      targetMoney = 50000,
+    })
+    client.completeTrade()
+    client.openTrade("Grukka Stonefist", {
+      class = "WARRIOR",
+      player = { [1] = { id = 8079, count = 20 } },
+    })
+    client.completeTrade()
+    client.openTrade("Morwen Hollowmere", {
+      class = "PRIEST",
+      target = {
+        [1] = { id = 16203, count = 6 },
+        [2] = { id = 14344, count = 2 },
+      },
+      targetMoney = 20000,
+    })
+    client.completeTrade()
+    client.openTrade("Pip Ashwhistle", {
+      class = "ROGUE",
+      target = { [1] = { id = 12360, count = 4 }, [2] = { id = 12359, count = 12 } },
+      targetMoney = 15000,
+    })
+    client.completeTrade()
+    local L = client.ns.tradeLedger
+    local g = L.findOpen("Grukka Stonefist")
+    if g then
+      g.updatedAt = now - 300
+      if g.trades[1] then g.trades[1].at = now - (12 * 3600) end
+      if g.trades[2] then g.trades[2].at = now - 300 end
+    end
+    local m = L.findOpen("Morwen Hollowmere")
+    if m then m.updatedAt = now - 1400 end
+    local p = L.findOpen("Pip Ashwhistle")
+    if p then p.updatedAt = now - 3600 end
+    table.sort(L.db().open, function(a, b) return a.updatedAt > b.updatedAt end)
+    L.open()
+    if g then L.window.pickId = g.id L.drawWindow() end
+  `, ['client.ns.tradeLedger.window.frame', 'client.ns.tradeLedger.window.crestWrap', 'client.ns.tradeLedger.window.signWrap', 'client.ns.tradeLedger.window.dangleWrap']],
 };
