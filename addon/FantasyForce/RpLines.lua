@@ -55,17 +55,46 @@ R.ICON_CHOICES = {
   { "Spell_Frost_FrostBolt02", "Frostbolt" }, { "Spell_Fire_FlameBolt", "Fireball" }, { "INV_Misc_Trophy_Argent", "Trophy" },
 }
 -- The built-in situations' pictures.
-R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Rune_01", thanks = "INV_ValentinesCard01",
-  yes = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp", no = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbDown",
+R.ICONS = { mage = "INV_Staff_13",
+  hello = "Interface\\AddOns\\FantasyForce\\Media\\RpHello",
+  bye = "Interface\\AddOns\\FantasyForce\\Media\\RpBye",
+  thanks = "INV_ValentinesCard01",
+  yes = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp",
+  no = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbDown",
+  laugh = "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh",
+  sorry = "Interface\\AddOns\\FantasyForce\\Media\\RpSorry",
   water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
-  group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Coin_02",
+  group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield",
+  victory = "Interface\\AddOns\\FantasyForce\\Media\\RpVictory",
+  grats = "INV_Misc_Coin_02",
   death = "INV_Misc_Bone_HumanSkull_01",
   welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout" }
 -- A situation with no picture yet (one of your own saved before situations had them).
 R.ICON_NONE = "INV_Misc_QuestionMark"
--- A built-in picture since changed: an edited set's own copy, saved with the old one, shows the new one (Grats went
--- from a trophy to gold, the Director, 17 Dec: "make it an icon of gold or something").
-R.ICONS_WAS = { grats = "INV_Misc_Trophy_Argent", yes = "Spell_ChargePositive", no = "Spell_ChargeNegative" }
+-- A built-in picture since changed: an edited set's own copy, saved with the old one (or any of a list of old stock
+-- icons), shows the new one (Grats went from a trophy to gold, the Director, 17 Dec; Talk medallions upgraded on 19 Dec).
+R.ICONS_WAS = {
+  grats = "INV_Misc_Trophy_Argent",
+  yes = "Spell_ChargePositive",
+  no = "Spell_ChargeNegative",
+  laugh = "INV_Drink_04",
+  hello = "Spell_Holy_LayOnHands",
+  sorry = "INV_Misc_Flower_02",
+  bye = { "INV_Misc_Rune_01", "INV_Misc_Map_01" },
+  victory = "INV_Crown_02",
+}
+
+local function matchesWas(was, stripped)
+  if not was or not stripped then return false end
+  local low = strlower(stripped)
+  if type(was) == "string" then return low == strlower(was) end
+  if type(was) == "table" then
+    for _, w in ipairs(was) do
+      if type(w) == "string" and low == strlower(w) then return true end
+    end
+  end
+  return false
+end
 
 local CHOICE = {}
 for _, c in ipairs(R.ICON_CHOICES) do CHOICE[strlower(c[1])] = c end
@@ -99,7 +128,7 @@ function R.iconOf(sit)
   local was = R.ICONS_WAS[sit.key]
   local raw = type(sit.icon) == "string" and sit.icon or nil
   local stripped = raw and raw:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "") or nil
-  local isWas = was and stripped and strlower(stripped) == strlower(was)
+  local isWas = matchesWas(was, stripped)
   if isWas and type(R.ICONS[sit.key]) == "string" and R.ICONS[sit.key] ~= "" then
     return R.iconPath(R.ICONS[sit.key])
   end

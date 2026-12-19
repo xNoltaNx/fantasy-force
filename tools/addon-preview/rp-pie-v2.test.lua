@@ -247,17 +247,53 @@ do
   local Z = mk("Zuljin Talk2", "MAGE", MAGE)
   local R, W, G, rp = Z.ns.RpLines, Z.ns.rpWheel, Z.ns.rpPieRing, Z.ns.rp
 
-  -- Icons: R.iconOf supports full Interface\AddOns\...\Media\RpThumbUp & RpThumbDown without prepending Interface\Icons\
-  check(R.iconOf({ key = "yes" }) == "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp",
+  -- Icons: R.iconOf supports full Interface\AddOns\...\Media\Rp* medallions without prepending Interface\Icons\
+  local MEDIA = "Interface\\AddOns\\FantasyForce\\Media\\"
+  check(R.iconOf({ key = "yes" }) == MEDIA .. "RpThumbUp",
     "yes iconOf resolves RpThumbUp: " .. tostring(R.iconOf({ key = "yes" })))
-  check(R.iconOf({ key = "no" }) == "Interface\\AddOns\\FantasyForce\\Media\\RpThumbDown",
+  check(R.iconOf({ key = "no" }) == MEDIA .. "RpThumbDown",
     "no iconOf resolves RpThumbDown: " .. tostring(R.iconOf({ key = "no" })))
-  check(R.iconOf({ key = "yes", icon = "Spell_ChargePositive" }) == "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp",
+  check(R.iconOf({ key = "yes", icon = "Spell_ChargePositive" }) == MEDIA .. "RpThumbUp",
     "ICONS_WAS upgrades old Spell_ChargePositive to RpThumbUp")
-  check(R.iconOf({ key = "no", icon = "Spell_ChargeNegative" }) == "Interface\\AddOns\\FantasyForce\\Media\\RpThumbDown",
+  check(R.iconOf({ key = "no", icon = "Spell_ChargeNegative" }) == MEDIA .. "RpThumbDown",
     "ICONS_WAS upgrades old Spell_ChargeNegative to RpThumbDown")
-  check(R.iconOf({ key = "custom", icon = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp" }) == "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp",
+  check(R.iconOf({ key = "custom", icon = MEDIA .. "RpThumbUp" }) == MEDIA .. "RpThumbUp",
     "custom full path icon is preserved verbatim")
+
+  -- Notes 1-5 bespoke Talk medallions: exist on disk as valid 128x128 32-bit uncompressed RGBA TGAs, bind via R.iconOf,
+  -- and migrate cleanly from old stock icons via R.ICONS_WAS while preserving player-picked custom icons.
+  local CUSTOM_TALK = {
+    { key = "laugh",   name = "RpLaugh",   was = { "INV_Drink_04" } },
+    { key = "hello",   name = "RpHello",   was = { "Spell_Holy_LayOnHands" } },
+    { key = "sorry",   name = "RpSorry",   was = { "INV_Misc_Flower_02" } },
+    { key = "bye",     name = "RpBye",     was = { "INV_Misc_Rune_01", "INV_Misc_Map_01" } },
+    { key = "victory", name = "RpVictory", was = { "INV_Crown_02" } },
+  }
+  for _, spec in ipairs(CUSTOM_TALK) do
+    local bytes = HOST_readMedia(spec.name .. ".tga")
+    check(type(bytes) == "string", spec.name .. ".tga exists in addon/FantasyForce/Media/")
+    local wantSize = 18 + 128 * 128 * 4
+    check(#bytes == wantSize, spec.name .. ".tga exact 128x128 32-bit RGBA size: got " .. tostring(#bytes))
+    local idLen, cmapType, imgType = bytes:byte(1, 3)
+    local wLo, wHi, hLo, hHi, bpp, desc = bytes:byte(13, 18)
+    local w, h = wLo + wHi * 256, hLo + hHi * 256
+    check(idLen == 0 and cmapType == 0 and imgType == 2,
+      spec.name .. ".tga uncompressed true-color header (type 2): got " .. tostring(imgType))
+    check(w == 128 and h == 128 and bpp == 32 and desc == 8,
+      spec.name .. ".tga 128x128 32-bit bottom-left RGBA header: got " .. w .. "x" .. h .. " bpp=" .. bpp .. " desc=" .. desc)
+
+    local wantTex = MEDIA .. spec.name
+    check(R.iconOf({ key = spec.key }) == wantTex,
+      spec.key .. " iconOf resolves " .. spec.name .. ": " .. tostring(R.iconOf({ key = spec.key })))
+    for _, oldIcon in ipairs(spec.was) do
+      check(R.iconOf({ key = spec.key, icon = oldIcon }) == wantTex,
+        "ICONS_WAS upgrades " .. spec.key .. " from " .. oldIcon .. " to " .. spec.name)
+      check(R.iconOf({ key = spec.key, icon = R.ICON_DIR .. oldIcon }) == wantTex,
+        "ICONS_WAS upgrades " .. spec.key .. " from full path " .. oldIcon .. " to " .. spec.name)
+    end
+    check(R.iconOf({ key = spec.key, icon = "INV_Misc_Drum_01" }) == R.ICON_DIR .. "INV_Misc_Drum_01",
+      "player-picked custom icon on " .. spec.key .. " is preserved")
+  end
 
   -- Inject the 5 extra Talk situations (yes, no, laugh, yw, sorry) + a custom Talk situation to test the full 4+12+custom layout!
   local db, who = Z.db(), rp.who()
@@ -286,10 +322,10 @@ do
 
   -- Verify exact inner 4 compass angles: North (yes), East (laugh), South (no), West (hello)
   local innerWant = {
-    { key = "yes", angle = 0, icon = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp" },
-    { key = "laugh", angle = pi / 2 },
-    { key = "no", angle = pi, icon = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbDown" },
-    { key = "hello", angle = 3 * pi / 2 },
+    { key = "yes",   angle = 0,          icon = MEDIA .. "RpThumbUp" },
+    { key = "laugh", angle = pi / 2,     icon = MEDIA .. "RpLaugh" },
+    { key = "no",    angle = pi,         icon = MEDIA .. "RpThumbDown" },
+    { key = "hello", angle = 3 * pi / 2, icon = MEDIA .. "RpHello" },
   }
   local btns = outButtons(Z)
   for idx, w in ipairs(innerWant) do
@@ -298,6 +334,11 @@ do
     check(angleOff(rb.angle, w.angle) < 1e-6, w.key .. " at exact compass angle " .. w.angle .. ", got " .. tostring(rb.angle))
     if w.icon then check(rb.item.icon == w.icon, w.key .. " wears custom TGA icon: " .. tostring(rb.item.icon)) end
   end
+
+  -- Verify outer custom TGAs (sorry, victory, bye) bind cleanly inside the 2-ring Talk pie
+  check(ringFor(Z, "sorry").item.icon == MEDIA .. "RpSorry", "sorry wears RpSorry inside Talk bubble")
+  check(ringFor(Z, "victory").item.icon == MEDIA .. "RpVictory", "victory wears RpVictory inside Talk bubble")
+  check(ringFor(Z, "bye").item.icon == MEDIA .. "RpBye", "bye wears RpBye inside Talk bubble")
 
   -- Verify outer ring exact quadrant order (12 standard + mage + custom toast appended after recruit)
   local outerKeys = {}

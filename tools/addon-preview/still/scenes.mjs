@@ -1591,9 +1591,9 @@ export const SCENES = {
     local extra = {
       { key = "yes", label = "Yes", lines = { { kind = "say", text = "Aye, count me in!" } } },
       { key = "no", label = "No", lines = { { kind = "say", text = "Not a chance, mon." } } },
-      { key = "laugh", label = "Laugh", icon = "INV_Drink_04", lines = { { kind = "say", text = "Ha ha! Good one!" } } },
+      { key = "laugh", label = "Laugh", lines = { { kind = "say", text = "Ha ha! Good one!" } } },
       { key = "yw", label = "You're welcome", icon = "INV_Misc_Gift_01", lines = { { kind = "say", text = "Anytime, mon." } } },
-      { key = "sorry", label = "Sorry", icon = "INV_Misc_Flower_02", lines = { { kind = "say", text = "My bad, mon." } } },
+      { key = "sorry", label = "Sorry", lines = { { kind = "say", text = "My bad, mon." } } },
     }
     for _, s in ipairs(extra) do own[#own + 1] = s end
     rp.changed()
