@@ -3120,7 +3120,8 @@ end
 -- fight: at its start Escape goes back to the game, and the window's X still closes it). Registered for both AnyDown
 -- and AnyUp (Forever's ActionButtonUseKeyDown sends key-down; an up-only button missed it), firing once per press.
 -- bindOnly: always the binding, on every client (the character panel: never a name in the game's list).
--- onEscape: optional function(f) run instead of f:Hide() (to close transient popups before the window).
+-- onEscape: optional function(f) run instead of f:Hide() (to close transient popups or bank sessions; always uses the
+-- binding so the callback runs on every client).
 ui.escapeFrames = {}
 ui.escapeAll = {}
 local function removeEscapeFrame(f)
@@ -3165,7 +3166,7 @@ end
 function ui.closeOnEscape(f, bindOnly, onEscape)
   local name = f:GetName()
   if not name then return end
-  if not ui.padClient() and not bindOnly then
+  if not ui.padClient() and not bindOnly and type(onEscape) ~= "function" then
     if type(UISpecialFrames) ~= "table" then return end
     for _, n in ipairs(UISpecialFrames) do if n == name then return end end
     pcall(table.insert, UISpecialFrames, name)
@@ -7132,8 +7133,10 @@ function panel.makeOptions(page)
   -- under it, on the bank alt only: the Guild Bank window at the bank (BankView.lua), and the Sort on opening the bank
   -- (BankSort.lua)
   if ns.bankView then
+    o.bankReplace = check(s, LEFT + 148, -62, "Replace in-game bank UI", function(on) ns.bankView.setReplacesBank(on) end,
+      "Replaces Blizzard's Guild Bank and (for the bank alt) Bank windows with FantasyForce's sorted view out of combat. Off: shows Blizzard's window.")
     o.bankView = check(s, RIGHT + 22, -86, "Open the Guild Bank view at the bank", function(on) ns.bankView.setOpensAtBank(on) end,
-      "At the bank, the guild bank's tabs, kinds and search open beside the game's bank window. Off: only the game's window.")
+      "At the bank, FantasyForce's sorted Guild Bank view opens automatically. Off: only Blizzard's bank window.")
   end
   if ns.bankSort then
     o.sortOnOpen = check(s, RIGHT + 22, ns.bankView and -110 or -86, "Sort the bank when I open it",
@@ -7344,6 +7347,7 @@ function panel.refreshOptions()
   local viewShown = o.bankView and ns.bankView and isBankAlt()
   setChecked(o.bankView, viewShown and ns.bankView.opensAtBank())
   showIf(o.bankView, viewShown)
+  if o.bankReplace and ns.bankView then setChecked(o.bankReplace, ns.bankView.replacesBank()) end
   local roles = {}
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end

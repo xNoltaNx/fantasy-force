@@ -243,6 +243,7 @@ function FakeGame.newClient(o)
     return false
   end
   function Frame.SetParent(f, parent)
+    if type(parent) == "string" then parent = env[parent] end
     if client.combat and holdsSecure(f) and fromAddon(2) then
       client.blocked[#client.blocked + 1] = "SetParent on " .. tostring(rawget(f, "_name") or "a secure frame")
       if client.fire then client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SetParent()") end
@@ -253,10 +254,11 @@ function FakeGame.newClient(o)
     end
     local list = (f._kind == "Texture" or f._kind == "FontString") and "_regions" or "_children"
     local old = f._parent
+    if old == parent then return end
     if old and old[list] then
-      for i, c in ipairs(old[list]) do if c == f then table.remove(old[list], i) break end end
+      for i = #old[list], 1, -1 do if old[list][i] == f then table.remove(old[list], i) break end end
     end
-    f._parent = parent
+    rawset(f, "_parent", parent)
     if parent and parent[list] then parent[list][#parent[list] + 1] = f end
   end
   function Frame.GetObjectType(f) return f._kind end
@@ -1687,6 +1689,7 @@ function FakeGame.newClient(o)
   env.GetItemCooldown = env.C_Container.GetItemCooldown
   env.Enum = env.Enum or {}
   env.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
+  env.Enum.PlayerInteractionType = { Banker = 8, GuildBanker = 10 }
   env.C_Bank = { FetchPurchasedBankTabIDs = function(kind)
     if kind ~= env.Enum.BankType.Character then return {} end
     local out = {}
@@ -2326,19 +2329,202 @@ function FakeGame.newClient(o)
     f._bagItem, f._compared = { bag, slot }, nil
     return true
   end
+  -- the tooltip for a guild bank slot (GameTooltip:SetGuildBankItem)
+  local function guildTab(tab)
+    return o.guildBank and o.guildBank.tabs and o.guildBank.tabs[tab] or nil
+  end
+  local function guildSlotOf(tab, slot)
+    local t = guildTab(tab)
+    return t and t.slots and t.slots[slot] or nil
+  end
+  function Frame.SetGuildBankItem(f, tab, slot)
+    local s = guildSlotOf(tab, slot)
+    if not s then return false end
+    f:SetItemByID(s.id)
+    f._guildSlot = tab .. ":" .. slot
+    return true
+  end
   env.ClearCursor = function() client.cursor = nil end
+  env.MAX_GUILDBANK_SLOTS_PER_TAB = 98
+  client.guildBankOpen = false
+  client.guildQueries, client.guildUsed, client.guildLocks, client.popups, client.closedInteractions = {}, {}, {}, {}, {}
+  env.StaticPopup_Show = function(which, ...)
+    client.popups[#client.popups + 1] = which
+  end
+  env.GetNumGuildBankTabs = function()
+    return o.guildBank and o.guildBank.tabs and #o.guildBank.tabs or 0
+  end
+  env.GetCurrentGuildBankTab = function() return client.guildTab or 1 end
+  env.GetGuildBankTabInfo = function(tab)
+    local t = guildTab(tab)
+    if not t then return nil end
+    local numW = t.numWithdrawals ~= nil and t.numWithdrawals or -1
+    local remW = t.remainingWithdrawals ~= nil and t.remainingWithdrawals or numW
+    return t.name or ("Tab " .. tab), t.icon or "Interface\\Icons\\INV_Misc_Bag_10", t.viewable ~= false,
+      t.canDeposit and true or false, numW, remW
+  end
+  env.GetGuildBankItemLink = function(tab, slot)
+    local s = guildSlotOf(tab, slot)
+    return s and itemLink(s.id) or nil
+  end
+  env.GetGuildBankItemInfo = function(tab, slot)
+    local s = guildSlotOf(tab, slot)
+    if not s then return nil end
+    local it = item(s.id)
+    return it and it.icon or 134400, s.count, client.guildLocks[tab .. ":" .. slot] and true or false
+  end
+  env.GetGuildBankMoney = function()
+    return o.guildBank and o.guildBank.money or 0
+  end
+  env.CanWithdrawGuildBankMoney = function()
+    return o.guildBank and o.guildBank.canWithdrawMoney and true or false
+  end
+  env.QueryGuildBankTab = function(tab)
+    client.guildQueries[tab] = (client.guildQueries[tab] or 0) + 1
+  end
+  local function settleGuild(tab, slot, bag, bagSlot)
+    o.after(o.lockDelay or 0.3, function()
+      client.guildLocks[tab .. ":" .. slot] = nil
+      if bag and bagSlot then client.locks[bag .. ":" .. bagSlot] = nil end
+      client.fire("GUILDBANK_ITEM_LOCK_CHANGED")
+      if bag and bagSlot then client.fire("ITEM_LOCK_CHANGED", bag, bagSlot) end
+      if client.drawBags then client.drawBags() end
+      client.fire("GUILDBANKBAGSLOTS_CHANGED")
+      if bag then client.fire("BAG_UPDATE", bag) end
+      client.fire("BAG_UPDATE_DELAYED")
+    end)
+  end
+  env.AutoStoreGuildBankItem = function(tab, slot)
+    client.guildUsed[#client.guildUsed + 1] = tab .. ":" .. slot
+    if not client.guildBankOpen then return uiError("You must be at a guild bank.") end
+    local key = tab .. ":" .. slot
+    if client.guildLocks[key] then
+      client.lockViolations = client.lockViolations + 1
+      return uiError("That item is busy.")
+    end
+    local t = guildTab(tab)
+    local s = t and t.slots and t.slots[slot]
+    if not s then return end
+    local rem = t.remainingWithdrawals ~= nil and t.remainingWithdrawals or (t.numWithdrawals or -1)
+    if rem == 0 then return uiError("No withdrawals remaining.") end
+    o.bags = o.bags or {}
+    local max = env.C_Item.GetItemMaxStackSizeByID(s.id) or 20
+    local touchedBag, touchedSlot
+    for b = 0, env.NUM_BAG_SLOTS do
+      for i = 1, slots(b) do
+        local dst = o.bags[b][i]
+        if s.count > 0 and dst and dst.id == s.id and dst.count < max and not client.locks[b .. ":" .. i] then
+          local n = math.min(max - dst.count, s.count)
+          dst.count, s.count = dst.count + n, s.count - n
+          touchedBag, touchedSlot = b, i
+        end
+      end
+    end
+    for b = 0, env.NUM_BAG_SLOTS do
+      for i = 1, slots(b) do
+        if s.count > 0 and not o.bags[b][i] and fitsBag(s.id, b) then
+          o.bags[b][i] = { id = s.id, count = s.count }
+          s.count = 0
+          touchedBag, touchedSlot = b, i
+        end
+      end
+    end
+    if s.count <= 0 then t.slots[slot] = nil end
+    if rem > 0 then t.remainingWithdrawals = rem - 1 end
+    client.guildLocks[key] = true
+    if touchedBag and touchedSlot then client.locks[touchedBag .. ":" .. touchedSlot] = true end
+    settleGuild(tab, slot, touchedBag, touchedSlot)
+  end
+  env.PickupGuildBankItem = function(tab, slot)
+    if not client.guildBankOpen then return uiError("You must be at a guild bank.") end
+    local key = tab .. ":" .. slot
+    if client.guildLocks[key] then
+      client.lockViolations = client.lockViolations + 1
+      return uiError("That item is busy.")
+    end
+    local t = guildTab(tab)
+    if not t then return end
+    t.slots = t.slots or {}
+    local s, c = t.slots[slot], client.cursor
+    if not c then
+      client.cursor = s and { guildTab = tab, slot = slot, id = s.id, count = s.count } or nil
+      return
+    end
+    if not t.canDeposit then
+      client.cursor = nil
+      return uiError("You do not have permission to deposit into this tab.")
+    end
+    if c.guildTab == tab and c.slot == slot then client.cursor = nil return end
+    client.cursor = nil
+    local max = env.C_Item.GetItemMaxStackSizeByID(c.id) or 20
+    if c.bag ~= nil then
+      local from = slotOf(c.bag, c.slot)
+      if not from then return end
+      if s and s.id == c.id and s.count < max then
+        local n = math.min(max - s.count, from.count)
+        s.count, from.count = s.count + n, from.count - n
+        if from.count <= 0 then o.bags[c.bag][c.slot] = false end
+      elseif not s then
+        t.slots[slot] = { id = from.id, count = from.count }
+        o.bags[c.bag][c.slot] = false
+      else
+        t.slots[slot], o.bags[c.bag][c.slot] = from, s
+      end
+      client.guildLocks[key] = true
+      client.locks[c.bag .. ":" .. c.slot] = true
+      settleGuild(tab, slot, c.bag, c.slot)
+    elseif c.guildTab ~= nil then
+      local ft = guildTab(c.guildTab)
+      local from = ft and ft.slots and ft.slots[c.slot]
+      if not from then return end
+      if s and s.id == c.id and s.count < max then
+        local n = math.min(max - s.count, from.count)
+        s.count, from.count = s.count + n, from.count - n
+        if from.count <= 0 then ft.slots[c.slot] = nil end
+      else
+        t.slots[slot], ft.slots[c.slot] = from, s
+      end
+      client.guildLocks[key] = true
+      settleGuild(tab, slot)
+    end
+  end
   -- the bank: its window (the game's BankFrame, drawn from opts.bankBags' first tab) and its events
   client.openBank = function()
     client.bankOpen = true
     if client.drawBank then client.drawBank() end
     if env.BankFrame then env.BankFrame:Show() end
+    client.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", env.Enum.PlayerInteractionType.Banker)
     client.fire("BANKFRAME_OPENED")
   end
   client.closeBank = function()
+    if not client.bankOpen and not (env.BankFrame and env.BankFrame:IsShown()) then return end
     client.bankOpen = false
     if env.BankFrame then env.BankFrame:Hide() end
+    client.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", env.Enum.PlayerInteractionType.Banker)
     client.fire("BANKFRAME_CLOSED")
   end
+  client.openGuildBank = function()
+    client.guildBankOpen = true
+    if env.GuildBankFrame then env.GuildBankFrame:Show() end
+    client.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", env.Enum.PlayerInteractionType.GuildBanker)
+    client.fire("GUILDBANKFRAME_OPENED")
+  end
+  client.closeGuildBank = function()
+    if not client.guildBankOpen and not (env.GuildBankFrame and env.GuildBankFrame:IsShown()) then return end
+    client.guildBankOpen = false
+    if env.GuildBankFrame then env.GuildBankFrame:Hide() end
+    client.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", env.Enum.PlayerInteractionType.GuildBanker)
+    client.fire("GUILDBANKFRAME_CLOSED")
+  end
+  env.CloseBankFrame = function() client.closeBank() end
+  env.CloseGuildBankFrame = function() client.closeGuildBank() end
+  env.C_PlayerInteractionManager = {
+    CloseInteraction = function(kind)
+      client.closedInteractions[#client.closedInteractions + 1] = kind
+      if kind == env.Enum.PlayerInteractionType.GuildBanker then client.closeGuildBank()
+      elseif kind == env.Enum.PlayerInteractionType.Banker then client.closeBank() end
+    end,
+  }
   env.ClickSendMailItemButton = function(i, clear)
     if clear then client.mail.attach[i] = nil return end
     if client.cursor and not client.mail.attach[i] then client.mail.attach[i], client.cursor = client.cursor, nil end
@@ -2619,6 +2805,18 @@ function FakeGame.newClient(o)
     end
     for i = #cells + 1, #client.bankButtons do client.bankButtons[i]:Hide() end
   end
+  -- The guild bank vault (client.openGuildBank() / closeGuildBank()): the game's GuildBankFrame
+  env.GuildBankFrame = gameFrame(mock("Frame", "GuildBankFrame", env.UIParent))
+  local gbank = env.GuildBankFrame
+  gbank:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
+  gbank:SetSize(769, 444)
+  gbank._shown, gbank._strata, gbank._dressed = false, "MEDIUM", true
+  local gbankBg = gbank:CreateTexture(nil, "BACKGROUND")
+  gbankBg:SetAllPoints()
+  gbankBg:SetColorTexture(0.1, 0.08, 0.06, 1)
+  local gbankTitle = gbank:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  gbankTitle:SetPoint("TOP", gbank, "TOP", 0, -8)
+  gbankTitle:SetText("Guild Bank")
   client.mouseClick = function(f, button, alt)
     client.mouseFocus, client.alt = f, alt and true or false
     client.fire("GLOBAL_MOUSE_DOWN", button or "LeftButton")
@@ -3940,6 +4138,10 @@ function FakeGame.pressEscape(client, mode)
   end
   if client.bankOpen and client.env.BankFrame and client.env.BankFrame:IsShown() then
     client.closeBank()
+    closed = true
+  end
+  if client.guildBankOpen and client.env.GuildBankFrame and client.env.GuildBankFrame:IsShown() then
+    client.closeGuildBank()
     closed = true
   end
   return closed

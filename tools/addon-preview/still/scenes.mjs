@@ -1142,8 +1142,11 @@ import { TARGET_SCENES } from './target-scenes.mjs';
 export const SCENES = {
   bank: ['/ff bank', 'views.Bank.pick = 14047 ui.render(views.Bank)'],
   'bank-list': ['/ff bank', 'ui.state().bankList = true ui.render(views.Bank)' + pick('views.Bank', 'Runecloth')],
-  // the bank alt at the bank: the Guild Bank window beside the game's bank window (BankView.lua)
+  // the bank alt at the bank: the Guild Bank window replacing the game's bank window (BankView.lua)
   'guild-bank': ['/ff bank', 'panel.frame:Hide() P.bankAlt("full") P.bank(true)', 'client.ns.bankView.window.frame'],
+  // the in-game Guild Bank Vault override: default All (full scroll across categories) and 2 filters active
+  'guild-bank-vault': ['/ff bank', 'panel.frame:Hide() P.guildBank(true)', 'client.ns.bankView.window.frame'],
+  'guild-bank-filtered': ['/ff bank', 'panel.frame:Hide() P.guildBank(true) local v = client.ns.bankView.window.view Fake.click(client, v.tabs[2]) Fake.click(client, v.tabs[3])', 'client.ns.bankView.window.frame'],
   'bank-mine': ['/ff bank', 'views.Bank.master = "@mine" ui.render(views.Bank)' + pick('views.Bank', 'Thorium Bar')],
   // on the bank alt: the Sort broom on the Bank tab, and Options' Sort the bank when I open it
   'bank-alt': ['/ff bank', 'client.db().bankAlts = { ["Kettle Brewgut"] = true } ui.render(views.Bank)'],

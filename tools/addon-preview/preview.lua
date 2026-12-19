@@ -802,6 +802,36 @@ end
 function P.bank(open)
   if open == false then client.closeBank() else client.openBank() end
 end
+-- The guild bank vault, opened (or closed): realistic multi-tab vault for previewing the Guild Bank UI override.
+function P.guildBank(open)
+  if open == false then client.closeGuildBank() return end
+  local o = client.opts
+  o.guildBank = {
+    money = 4250550, -- 425g 5s 50c
+    canWithdrawMoney = true,
+    tabs = {
+      { name = "Materials", icon = "Interface\\Icons\\INV_Ingot_07", viewable = true, canDeposit = true, numWithdrawals = -1,
+        slots = {
+          [1] = { id = 13463, count = 20 }, [2] = { id = 13464, count = 18 }, [3] = { id = 13465, count = 12 },
+          [4] = { id = 13468, count = 4 }, [5] = { id = 8846, count = 20 }, [6] = { id = 12359, count = 20 },
+          [7] = { id = 12360, count = 6 }, [8] = { id = 12363, count = 3 }, [9] = { id = 12365, count = 20 },
+          [10] = { id = 14047, count = 20 }, [11] = { id = 14048, count = 8 }, [12] = { id = 14342, count = 4 },
+        } },
+      { name = "Raid Supplies", icon = "Interface\\Icons\\INV_Potion_76", viewable = true, canDeposit = true, numWithdrawals = 5,
+        slots = {
+          [1] = { id = 13510, count = 6 }, [2] = { id = 13452, count = 15 }, [3] = { id = 3825, count = 12 },
+          [4] = { id = 13446, count = 20 }, [5] = { id = 13444, count = 20 }, [6] = { id = 13457, count = 10 },
+          [7] = { id = 14047, count = 17 },
+        } },
+      { name = "Gear & Bags", icon = "Interface\\Icons\\INV_Chest_Plate08", viewable = true, canDeposit = true, numWithdrawals = 2,
+        slots = {
+          [1] = { id = 12784, count = 1 }, [2] = { id = 12640, count = 1 }, [3] = { id = 14152, count = 1 },
+          [4] = { id = 11604, count = 1 }, [5] = { id = 14046, count = 3 }, [6] = { id = 14155, count = 2 },
+        } },
+    },
+  }
+  client.openGuildBank()
+end
 
 -- What a /reload would keep, and whether the window is open (and on which tab).
 function P.save()

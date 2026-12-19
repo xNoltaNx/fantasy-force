@@ -803,14 +803,13 @@ local bankRows = nameRows(O.opts.bags, ROOMY)
 sameRows(bankRows, "Dreamfoil, Peacebloom | Bolt of Runecloth, Runecloth | Dream Dust, Large Brilliant Shard, "
   .. "Lesser Eternal Essence | Greater Fire Protection Potion, Major Healing Potion | Arcanite Reaper",
   "Orla's bank, each family on its own row")
--- the Guild Bank window beside it: its families, tab by tab, are those rows
+-- the Guild Bank window: its full-scroll families, in order, are those rows
 local view = O.ns.bankView.window.view
 local families = {}
-for i = 1, #view.tabs do
-  FakeGame.click(O, view.tabs[i])
-  for _, f in ipairs(view.tab.families) do
+for _, d in ipairs(view.flat or {}) do
+  if d.header then
     local names = {}
-    for _, e in ipairs(f.entries) do names[#names + 1] = e.name end
+    for _, e in ipairs(d.header.entries) do names[#names + 1] = e.name end
     families[#families + 1] = table.concat(names, ", ")
   end
 end

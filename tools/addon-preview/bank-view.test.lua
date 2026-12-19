@@ -1,8 +1,8 @@
 -- The Guild Bank view, on pretend clients (run by kos.test.ts): one shared part (ns.bankView) that shows the guild
--- bank by the one order (BankSort.lua): tabs down its side for the big sections, each family under a small header,
--- and the stacks of one item as one slot with the total. At the bank the bank alt's own window opens beside the
--- game's bank window and its slots work as the game's do (click to take, drag in to deposit, shift-click to link);
--- the guild window's Bank tab shows the same view, read-only (a click picks the item, and its card offers Ask).
+-- bank by the one order (BankSort.lua) in a full-scroll categorized view with multi-select category filters
+-- (All + Trade goods, Consumables, Gear, Recipes, Other). Overrides both the in-game Guild Bank Vault (GuildBankFrame)
+-- for any guild member and the bank alt's personal bank (BankFrame) out of combat, with a live Options toggle and
+-- 1-click "Blizzard UI" fallback; the guild window's Bank tab shares the exact same view, read-only.
 -- Orla is the bank alt; Grukka a guildmate.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
@@ -85,10 +85,17 @@ local BV = O.ns.bankView
 check(type(BV) == "table" and type(BV.merge) == "function" and type(BV.arrange) == "function",
   "ns.bankView is there: merge and arrange")
 
+local function shown(f) return f and f._shown and true or false end
+local function visible(f) return f and f:IsVisible() and true or false end
+local function cleanTaint(c, label)
+  local t = FakeGame.tainted(c)
+  check(#t == 0, label .. ": nothing of the game's tainted: " .. table.concat(t, "; "))
+  for _, n in ipairs(c.env.UISpecialFrames) do
+    check(n ~= "FantasyForceGuildBank", label .. ": never adds GuildBank to UISpecialFrames")
+  end
+end
+
 -- ------------------------------------------------------- tabs and families --
--- The bank's stacks, each where it sits (bag, slot): the stacks of one item become one entry with the total, and the
--- entries fall into the five big sections of the one order (Trade goods, Consumables, Gear, Recipes, Other), each
--- section's families (Herbs, Cloth ...) in the order, each family's items in the order.
 local function st(id, count, bag, slot)
   return { id = id, count = count, bag = bag, slot = slot, quality = ITEMS[id].quality, name = ITEMS[id].name }
 end
@@ -102,6 +109,14 @@ check(rune and rune.count == 40 and #rune.stacks == 3, "Runecloth's three stacks
   .. tostring(rune and rune.count))
 check(rune.stacks[1].count == 20 and rune.stacks[2].count == 13 and rune.stacks[3].count == 7,
   "its stacks, the biggest first")
+
+-- merge preserves guild bank tab metadata & lock state
+local gmerged = BV.merge({
+  { id = 14047, count = 12, tab = 1, slot = 3, tabName = "Mats", locked = true, canWithdraw = true },
+  { id = 14047, count = 8, tab = 2, slot = 5, tabName = "Raid", locked = false, canWithdraw = true },
+})
+check(#gmerged == 1 and gmerged[1].count == 20 and gmerged[1].stacks[1].tab == 1 and gmerged[1].stacks[1].tabName == "Mats"
+  and gmerged[1].stacks[1].locked == true and gmerged[1].stacks[2].tab == 2, "merge preserves guild tab, tabName and locked")
 
 local function tabsText(view)
   local out = {}
@@ -118,67 +133,57 @@ local function familiesText(tab)
   return table.concat(out, " | ")
 end
 local view = BV.arrange(entries, "")
+check(view.total == 9, "arrange reports total shown items: " .. tostring(view.total))
 check(tabsText(view) == "Trade goods 4, Consumables 1, Gear 2, Recipes 1, Other 1",
-  "the five tabs, in the order, each with its count of items: " .. tabsText(view))
+  "the five sections, in the order, each with its count of items: " .. tabsText(view))
 check(familiesText(view.tabs[1]) == "Herbs: Dreamfoil, Peacebloom | Cloth: Bolt of Runecloth, Runecloth",
   "Trade goods' families: " .. familiesText(view.tabs[1]))
 check(familiesText(view.tabs[3]) == "Weapons: Arcanite Reaper | Head: Lionheart Helm", "Gear's: " .. familiesText(view.tabs[3]))
 check(familiesText(view.tabs[5]) == "Junk: Rabbit's Foot", "Other's: " .. familiesText(view.tabs[5]))
-for _, t in ipairs(view.tabs) do
-  check(type(t.icon) == "string" and t.icon ~= "", "each tab has its icon: " .. t.label)
-  for _, f in ipairs(t.families) do
-    check(f.icon ~= nil, "each family has its icon: " .. f.label)
-  end
-end
-
-print("bank-view: tabs and families ok")
 
 -- ------------------------------------------------------------------ search --
--- A search narrows every tab: each tab's count is what matches in it, and only the families with a match show.
 local found = BV.arrange(entries, " RUNE ")
+check(found.total == 2, "searching rune total: " .. tostring(found.total))
 check(tabsText(found) == "Trade goods 2, Consumables 0, Gear 0, Recipes 0, Other 0", "searching rune: " .. tabsText(found))
 check(familiesText(found.tabs[1]) == "Cloth: Bolt of Runecloth, Runecloth", "only Cloth shows: " .. familiesText(found.tabs[1]))
-check(#BV.arrange(entries, "zzz").tabs == 5, "nothing matching still shows the five tabs")
+check(#BV.arrange(entries, "zzz").tabs == 5, "nothing matching still shows the five sections")
 
-print("bank-view: search ok")
+print("bank-view: tabs, families and search ok")
 
--- ---------------------------------------------------------- at the bank --
--- Orla's bags (a backpack of 8) and her bank's two tabs (bags 6 and 7, as C_Bank gives them).
-local function s(id, count) return { id = id, count = count } end
-local function bagOf(size, list)
+-- --------------------------------------------- full-scroll + multi-select --
+-- Helpers to inspect filter buttons and flattened lines across the whole scroll.
+local function filtersOf(v)
   local out = {}
-  for i = 1, size do out[i] = list[i] or false end
-  return out
-end
-local function fill()
-  O.opts.bags = {
-    [0] = bagOf(8, { s(12359, 20), s(14047, 5) }),
-    [6] = bagOf(12, { s(13463, 20), s(14047, 20), s(3300, 1), s(13446, 20), s(14047, 7), s(12640, 1), s(13490, 1),
-      s(12784, 1) }),
-    [7] = bagOf(6, { s(2447, 14), s(14048, 4), s(14047, 13) }),
-  }
-end
-fill()
-O.opts.bankBags = { 6, 7 }
-local function shown(f) return f and f._shown and true or false end
-local function visible(f) return f and f:IsVisible() and true or false end
--- what a view shows: its tabs (label count, the picked one starred), each shown family header, each shown slot
-local function tabsOf(v)
-  local out = {}
+  if v.allButton and shown(v.allButton) then
+    out[#out + 1] = "All " .. tostring(v.allButton.n or 0) .. (v.allButton:GetChecked() and "*" or "")
+  end
   for _, t in ipairs(v.tabs) do
     if shown(t) then
-      check(t.count._text == (t.n > 0 and tostring(t.n) or ""), "a tab's count in its corner (none when empty): "
-        .. tostring(t.count._text))
-      out[#out + 1] = t.section.label .. " " .. t.n .. (t:GetChecked() and "*" or "")
+      out[#out + 1] = t.section.label .. " " .. tostring(t.n or 0) .. (t:GetChecked() and "*" or "")
     end
   end
   return table.concat(out, ", ")
 end
-local function slotsOf(v)
+local function flatSummary(v)
+  local out = {}
+  for _, d in ipairs(v.flat or {}) do
+    if d.sectionHeader then
+      out[#out + 1] = "{" .. d.sectionHeader.label .. "}"
+    elseif d.header then
+      out[#out + 1] = "[" .. d.header.label .. "]"
+    elseif d.slots then
+      for _, e in ipairs(d.slots) do out[#out + 1] = e.name .. " " .. e.count end
+    end
+  end
+  return table.concat(out, ", ")
+end
+local function visibleSlots(v)
   local out = {}
   for _, line in ipairs(v.lines) do
     if shown(line) then
-      if line.header then
+      if line.sectionHeader then
+        out[#out + 1] = "{" .. line.label._text .. "}"
+      elseif line.header then
         out[#out + 1] = "[" .. line.label._text .. "]"
       else
         for _, b in ipairs(line.slots) do
@@ -189,165 +194,447 @@ local function slotsOf(v)
   end
   return table.concat(out, ", ")
 end
+local function slotNamedIn(v, name)
+  for _, line in ipairs(v.lines) do
+    if shown(line) then
+      for _, b in ipairs(line.slots or {}) do if shown(b) and b.entry.name == name then return b end end
+    end
+  end
+  return nil
+end
 
--- Opening the bank opens the Guild Bank window beside the game's bank window: our own frame, the game's window style
--- (its portrait window), its top level with the bank's, just right of it. On the first tab, Trade goods.
+-- Standalone view test: full-scroll default, multi-select filtering, search+filter interplay, and BV.resize
+local host = O.env.CreateFrame("Frame", nil, O.env.UIParent)
+host:SetPoint("TOPLEFT", O.env.UIParent, "TOPLEFT", 20, -20)
+host:SetSize(520, 320)
+local searchBox = O.env.CreateFrame("EditBox", nil, host)
+local tv = BV.new(host, { width = 520, height = 320, search = searchBox })
+tv.frame:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+BV.show(tv, entries)
+
+check(not BV.isFiltered(tv) and tv.allButton and tv.allButton:GetChecked(), "starts unfiltered with All checked")
+check(filtersOf(tv) == "All 9*, Trade goods 4, Consumables 1, Gear 2, Recipes 1, Other 1",
+  "filter bar shows All lit + 5 category counts: " .. filtersOf(tv))
+local allFlat = flatSummary(tv)
+check(allFlat:find("{Trade goods}", 1, true) and allFlat:find("{Consumables}", 1, true)
+  and allFlat:find("{Gear}", 1, true) and allFlat:find("{Recipes}", 1, true) and allFlat:find("{Other}", 1, true),
+  "default full scroll contains ALL five non-empty sections in one continuous list: " .. allFlat)
+check(allFlat:find("Dreamfoil 20", 1, true) and allFlat:find("Major Healing Potion 20", 1, true)
+  and allFlat:find("Lionheart Helm 1", 1, true) and allFlat:find("Rabbit's Foot 1", 1, true),
+  "default full scroll includes items across all categories")
+
+-- Single continuous scrollbar reaches the bottom section ("Other" / Rabbit's Foot)
+check(tv.maxOffset > 0 and shown(tv.slider), "scrollbar active for full scroll")
+local reachedOther = false
+for off = 0, tv.maxOffset do
+  BV.scroll(tv, off)
+  if visibleSlots(tv):find("Rabbit's Foot 1", 1, true) then reachedOther = true end
+end
+check(reachedOther, "scrolling the single scrollbar reaches the last category (Other)")
+BV.scroll(tv, 0)
+
+-- Multi-select: click Trade goods -> shrinks to Trade goods only
+FakeGame.click(O, tv.tabs[1])
+check(BV.isFiltered(tv) and filtersOf(tv) == "All 9, Trade goods 4*, Consumables 1, Gear 2, Recipes 1, Other 1",
+  "clicking Trade goods checks it and unchecks All: " .. filtersOf(tv))
+local tradeFlat = flatSummary(tv)
+check(tradeFlat:find("{Trade goods}", 1, true) and not tradeFlat:find("{Consumables}", 1, true) and not tradeFlat:find("{Gear}", 1, true),
+  "filtered to Trade goods only: " .. tradeFlat)
+
+-- Multi-select: click Consumables too -> BOTH Trade goods and Consumables in one continuous scroll
+FakeGame.click(O, tv.tabs[2])
+check(filtersOf(tv) == "All 9, Trade goods 4*, Consumables 1*, Gear 2, Recipes 1, Other 1",
+  "clicking Consumables adds it to the multi-select filter: " .. filtersOf(tv))
+local bothFlat = flatSummary(tv)
+check(bothFlat:find("{Trade goods}", 1, true) and bothFlat:find("{Consumables}", 1, true) and not bothFlat:find("{Gear}", 1, true),
+  "both Trade goods and Consumables show in one continuous scroll: " .. bothFlat)
+
+-- Multi-select: unchecking Trade goods leaves Consumables; unchecking Consumables returns to All
+FakeGame.click(O, tv.tabs[1])
+check(filtersOf(tv) == "All 9, Trade goods 4, Consumables 1*, Gear 2, Recipes 1, Other 1",
+  "unchecking Trade goods leaves Consumables: " .. filtersOf(tv))
+FakeGame.click(O, tv.tabs[2])
+check(not BV.isFiltered(tv) and filtersOf(tv) == "All 9*, Trade goods 4, Consumables 1, Gear 2, Recipes 1, Other 1",
+  "unchecking last filter returns to All: " .. filtersOf(tv))
+
+-- Clicking All clears multiple active filters at once
+FakeGame.click(O, tv.tabs[1])
+FakeGame.click(O, tv.tabs[3])
+check(BV.isFiltered(tv), "two filters active")
+FakeGame.click(O, tv.allButton)
+check(not BV.isFiltered(tv) and tv.allButton:GetChecked(), "clicking All clears filters")
+
+-- Search + filter interplay: search matches outside active filter shows clear prompt
+FakeGame.click(O, tv.tabs[3]) -- Gear only
+searchBox:SetText("pot")
+BV.draw(tv)
+check(#tv.flat == 0 and shown(tv.empty) and tostring(tv.empty._text):find("click All", 1, true)
+  and tostring(tv.empty._text):find("2", 1, true),
+  "search outside active filter explains how many matches are in All: " .. tostring(tv.empty._text))
+FakeGame.click(O, tv.allButton)
+check(not shown(tv.empty) and flatSummary(tv):find("Major Healing Potion 20", 1, true)
+  and flatSummary(tv):find("Recipe: Greater Stoneshield Potion 1", 1, true),
+  "clicking All immediately reveals the search matches across categories")
+searchBox:SetText("")
+BV.draw(tv)
+
+-- BV.resize recalculates columns and keeps filters within width
+local wideCols = tv.columns
+BV.resize(tv, 330, 380)
+check(tv.width == 330 and tv.height == 380 and tv.columns < wideCols and tv.columns >= 6,
+  "BV.resize narrows columns cleanly: " .. tostring(wideCols) .. " -> " .. tostring(tv.columns))
+check(tv.tabs[5]:GetRight() <= tv.frame:GetRight() + 1,
+  "resized filter strip stays inside view width: " .. tostring(tv.tabs[5]:GetRight()) .. " <= " .. tostring(tv.frame:GetRight()))
+BV.resize(tv, 600, 420)
+check(tv.columns > wideCols, "BV.resize widens columns cleanly: " .. tostring(tv.columns))
+host:Hide()
+
+print("bank-view: full-scroll, multi-select filters and resize ok")
+
+-- ------------------------------------------- Guild Bank Vault UI override --
+-- Grukka (NOT a bank alt!) opens the in-game Guild Bank Vault (GuildBankFrame).
+local function s(id, count) return { id = id, count = count } end
+local function bagOf(size, list)
+  local out = {}
+  for i = 1, size do out[i] = list[i] or false end
+  return out
+end
+G.opts.bags = { [0] = bagOf(8, { s(12359, 10), s(14047, 5) }) }
+G.opts.guildBank = {
+  money = 4250550, -- 425g 5s 50c
+  canWithdrawMoney = true,
+  tabs = {
+    { name = "Mats", icon = "Interface\\Icons\\INV_Ingot_07", viewable = true, canDeposit = true, numWithdrawals = -1,
+      slots = { [1] = s(13463, 20), [2] = s(14047, 20), [3] = s(2447, 14), [4] = s(14048, 4) } },
+    { name = "Raid", icon = "Interface\\Icons\\INV_Potion_76", viewable = true, canDeposit = true, numWithdrawals = 2,
+      slots = { [1] = s(13446, 20), [2] = s(14047, 13), [3] = s(13452, 5), [4] = s(12640, 1) } },
+    { name = "Officers", icon = "Interface\\Icons\\INV_Chest_Plate08", viewable = false, canDeposit = false, numWithdrawals = 0,
+      slots = { [1] = s(12784, 1) } },
+    { name = "ReadOnly", icon = "Interface\\Icons\\INV_Scroll_03", viewable = true, canDeposit = false, numWithdrawals = 0,
+      slots = { [1] = s(13490, 1) } },
+  },
+}
+
+local GBV = G.ns.bankView
+local gbankWin = G.env.GuildBankFrame
+
+-- Opening in combat must NOT touch Blizzard's GuildBankFrame
+G.combat = true
+G.openGuildBank()
+run(0.2)
+check(gbankWin:GetParent() == G.env.UIParent and visible(gbankWin), "combat open leaves Blizzard's GuildBankFrame untouched")
+check(not GBV.isOpen(), "combat open does not hijack GuildBankFrame")
+G.closeGuildBank()
+G.combat = false
+
+-- Normal open out of combat: hides GuildBankFrame (keeping IsShown == true so server session stays alive!), opens ours
+G.guildQueries = {}
+G.openGuildBank()
+run(0.2)
+local GW = GBV.window
+check(GW and shown(GW.frame) and GBV.mode == "guild", "Guild Bank Vault opens our window in guild mode")
+check(gbankWin:IsShown() == true and not visible(gbankWin) and gbankWin:GetParent() ~= G.env.UIParent,
+  "Blizzard's GuildBankFrame is hidden via hidden parent while IsShown stays true")
+check(G.guildQueries[1] and G.guildQueries[2] and G.guildQueries[4] and not G.guildQueries[3],
+  "queries all viewable tabs and skips non-viewable tab 3")
+check(not shown(GW.sortButton), "Sort button hidden in Guild Bank Vault mode")
+check(shown(GW.blizzardButton), "Blizzard UI fallback button shown on header")
+check(shown(GW.goldText) and tostring(GW.goldText._text):find("425", 1, true),
+  "Guild Bank gold displayed: " .. tostring(GW.goldText and GW.goldText._text))
+check(shown(GW.depositGold) and shown(GW.withdrawGold) and GW.withdrawGold:IsEnabled(),
+  "Deposit and Withdraw gold buttons shown and Withdraw enabled")
+
+-- Deposit / Withdraw gold buttons open Blizzard's stock popups
+G.popups = {}
+FakeGame.click(G, GW.depositGold)
+FakeGame.click(G, GW.withdrawGold)
+check(G.popups[1] == "GUILDBANK_DEPOSIT" and G.popups[2] == "GUILDBANK_WITHDRAW",
+  "Deposit and Withdraw buttons call StaticPopup_Show: " .. table.concat(G.popups, ","))
+
+-- Withdraw disabled when CanWithdrawGuildBankMoney() is false
+G.opts.guildBank.canWithdrawMoney = false
+G.fire("GUILDBANK_UPDATE_WITHDRAWMONEY")
+run(0.1)
+check(not GW.withdrawGold:IsEnabled(), "Withdraw gold button disables when lacking permission")
+G.opts.guildBank.canWithdrawMoney = true
+G.fire("GUILDBANK_UPDATE_WITHDRAWMONEY")
+run(0.1)
+check(GW.withdrawGold:IsEnabled(), "Withdraw gold button re-enables")
+
+-- Stacks merged across Guild Bank tabs (Runecloth 20 in Mats + 13 in Raid = 33) and Officer tab hidden
+local gflat = flatSummary(GW.view)
+check(gflat:find("Runecloth 33", 1, true) and gflat:find("Major Healing Potion 20", 1, true)
+  and gflat:find("Lionheart Helm 1", 1, true) and gflat:find("Recipe: Greater Stoneshield Potion 1", 1, true)
+  and not gflat:find("Arcanite Reaper", 1, true),
+  "merges stacks across viewable tabs and omits non-viewable tab: " .. gflat)
+
+-- Tooltip calls SetGuildBankItem and shows Vault tab breakdown
+local rSlot = slotNamedIn(GW.view, "Runecloth")
+check(rSlot ~= nil, "Runecloth slot visible")
+rSlot._scripts.OnEnter(rSlot)
+check(G.env.GameTooltip._guildSlot == "1:2", "tooltip uses SetGuildBankItem: " .. tostring(G.env.GameTooltip._guildSlot))
+local tipLines = table.concat(G.env.GameTooltip._lines or {}, " | ")
+check(tipLines:find("Mats", 1, true) and tipLines:find("Raid", 1, true),
+  "tooltip lists which Vault tabs hold the item: " .. tipLines)
+rSlot._scripts.OnLeave(rSlot)
+
+-- Shift-click links GetGuildBankItemLink
+G.shift = true
+FakeGame.click(G, rSlot, "LeftButton")
+G.shift = false
+check(tostring(G.ns.AccentChat.describeLine()):find("Runecloth", 1, true), "shift-click links guild bank item")
+G.ns.AccentChat.line.close()
+
+-- Click withdraws unlocked stack via AutoStoreGuildBankItem
+G.guildUsed = {}
+FakeGame.click(G, rSlot, "RightButton")
+check(G.guildUsed[1] == "1:2", "click withdraws Runecloth's biggest stack via AutoStoreGuildBankItem: " .. tostring(G.guildUsed[1]))
+run(0.5)
+check(G.opts.guildBank.tabs[1].slots[2] == nil and flatSummary(GW.view):find("Runecloth 13", 1, true),
+  "view updates after withdrawal: " .. flatSummary(GW.view))
+
+-- Withdraw-limited tab (ReadOnly, numWithdrawals = 0): shows notice, does not call AutoStoreGuildBankItem
+GBV.scroll(GW.view, GW.view.maxOffset)
+local recSlot = slotNamedIn(GW.view, "Recipe: Greater Stoneshield Potion")
+check(recSlot ~= nil, "Recipe slot visible after scroll")
+FakeGame.click(G, recSlot, "LeftButton")
+check(#G.guildUsed == 1 and tostring(GW.footer._text):find("withdraw", 1, true),
+  "withdraw-limited tab blocks withdrawal with footer notice: " .. tostring(GW.footer._text))
+GBV.scroll(GW.view, 0)
+
+-- Dragging picks up guild bank item via PickupGuildBankItem
+local dfSlot = slotNamedIn(GW.view, "Dreamfoil")
+dfSlot._scripts.OnDragStart(dfSlot)
+check(G.cursor and G.cursor.guildTab == 1 and G.cursor.slot == 1 and G.cursor.id == 13463,
+  "dragging guild bank slot picks it up via PickupGuildBankItem")
+G.env.ClearCursor()
+
+-- Dropping a bag item onto the guild bank deposits onto partial stack or empty slot in canDeposit tab
+G.env.C_Container.PickupContainerItem(0, 1) -- Thorium Bar x10
+GW.view.list._scripts.OnReceiveDrag(GW.view.list)
+run(0.5)
+check(G.cursor == nil and G.opts.bags[0][1] == false and flatSummary(GW.view):find("Thorium Bar 10", 1, true),
+  "dropped bag item deposited into guild bank: " .. flatSummary(GW.view))
+
+-- Dropping when no tab allows deposit shows "No deposit permission."
+G.opts.guildBank.tabs[1].canDeposit = false
+G.opts.guildBank.tabs[2].canDeposit = false
+G.env.C_Container.PickupContainerItem(0, 2) -- Runecloth x5
+GW.view.list._scripts.OnReceiveDrag(GW.view.list)
+check(G.cursor ~= nil and tostring(GW.footer._text) == "No deposit permission.",
+  "blocks deposit when no tab permits it: " .. tostring(GW.footer._text))
+G.env.ClearCursor()
+G.opts.guildBank.tabs[1].canDeposit = true
+G.opts.guildBank.tabs[2].canDeposit = true
+
+-- "Blizzard UI" fallback button restores GuildBankFrame and leaves reopen icon
+FakeGame.click(G, GW.blizzardButton)
+local gIcon = G.env.FantasyForceGuildBankIcon
+check(not shown(GW.frame) and visible(gbankWin) and gbankWin:GetParent() == G.env.UIParent and G.guildBankOpen,
+  "Blizzard UI button restores GuildBankFrame while keeping session open")
+check(shown(gIcon), "reopen icon shown beside GuildBankFrame")
+FakeGame.click(G, gIcon)
+check(shown(GW.frame) and not visible(gbankWin) and not shown(gIcon),
+  "clicking reopen icon hides GuildBankFrame and reopens our view")
+
+-- Window X button closes our window, restores GuildBankFrame parent, and closes server session
+FakeGame.click(G, GW.frame.CloseButton)
+check(not shown(GW.frame) and not G.guildBankOpen and gbankWin:GetParent() == G.env.UIParent,
+  "X button closes guild bank session and restores GuildBankFrame parent")
+
+-- ESC closes our window, restores GuildBankFrame parent, and closes server session (never UISpecialFrames!)
+G.openGuildBank()
+run(0.2)
+check(shown(GW.frame) and not visible(gbankWin), "reopened Guild Bank Vault")
+check(FakeGame.pressEscape(G) and not shown(GW.frame) and not G.guildBankOpen and gbankWin:GetParent() == G.env.UIParent,
+  "ESC closes guild bank session and restores GuildBankFrame parent")
+
+-- Walking away (server closes guild bank) closes our window and restores GuildBankFrame parent
+G.openGuildBank()
+run(0.2)
+check(shown(GW.frame) and not visible(gbankWin), "open again")
+G.closeGuildBank()
+check(not shown(GW.frame) and gbankWin:GetParent() == G.env.UIParent,
+  "walking away closes our window and restores GuildBankFrame parent")
+
+cleanTaint(G, "guild bank vault override")
+print("bank-view: guild bank vault override ok")
+
+-- ------------------------------------------- Bank Alt personal bank override --
+local function fill()
+  O.opts.bags = {
+    [0] = bagOf(8, { s(12359, 20), s(14047, 5) }),
+    [6] = bagOf(12, { s(13463, 20), s(14047, 20), s(3300, 1), s(13446, 20), s(14047, 7), s(12640, 1), s(13490, 1),
+      s(12784, 1) }),
+    [7] = bagOf(6, { s(2447, 14), s(14048, 4), s(14047, 13) }),
+  }
+end
+fill()
+O.opts.bankBags = { 6, 7 }
+
+-- Default: replacesBank() is ON -> hides BankFrame and shows our window cleanly positioned on screen
 O.openBags()
 O.openBank()
 run(0.2)
 local W = BV.window
 local win, bankWin = W and W.frame, O.env.BankFrame
-check(win and shown(win), "the Guild Bank window opens with the bank")
+check(win and shown(win) and BV.mode == "bank", "Bank Alt opens our window in bank mode")
 check(win:GetParent() ~= bankWin and win ~= bankWin, "it's our own frame")
 check(tostring(win._template):find("ButtonFrameTemplate", 1, true) or tostring(win._template):find("PortraitFrameTemplate", 1, true),
   "in the game's own window style: " .. tostring(win._template))
-check(win:GetLeft() >= bankWin:GetRight() and win:GetLeft() <= bankWin:GetRight() + 12
-  and math.abs(win:GetTop() - bankWin:GetTop()) <= 2, "just right of the bank window, level with its top: "
-  .. tostring(win:GetLeft()) .. " vs " .. tostring(bankWin:GetRight()))
+check(bankWin:IsShown() == true and not visible(bankWin) and bankWin:GetParent() ~= O.env.UIParent,
+  "BankFrame is hidden via hidden parent while IsShown stays true")
+check(shown(W.sortButton) and shown(W.blizzardButton) and not shown(W.goldText) and not shown(W.depositGold),
+  "Bank Alt mode shows Sort + Blizzard UI, hides Guild Gold buttons")
+check(win:GetLeft() < 120, "override window sits cleanly on left of screen, not floating beside invisible BankFrame: "
+  .. tostring(win:GetLeft()))
+
 local v = W.view
-check(tabsOf(v) == "Trade goods 4*, Consumables 1, Gear 2, Recipes 1, Other 1", "its tabs: " .. tabsOf(v))
-check(slotsOf(v) == "[Herbs], Dreamfoil 20, Peacebloom 14, [Cloth], Bolt of Runecloth 4, Runecloth 40",
-  "the first tab's families and slots, Runecloth's three stacks as one: " .. slotsOf(v))
--- the tabs down its right side, outside it, as the game's bank's own; each its icon
-local t1, t2 = v.tabs[1], v.tabs[2]
-check(t1:GetLeft() >= win:GetRight() - 4 and t2:GetTop() < t1:GetBottom(), "the tabs down its right side")
-check(t1.icon._texture == "Interface\\Icons\\INV_Ingot_07", "each with its icon")
--- a slot is large and readable: the game's item button, its count and quality border
-local slot
-for _, line in ipairs(v.lines) do
-  for _, b in ipairs(line.slots or {}) do if shown(b) and b.entry.name == "Runecloth" then slot = b end end
-end
-check(slot and slot:GetWidth() >= 40 and slot.Count._text == "40", "a large slot with the total: "
+check(filtersOf(v) == "All 9*, Trade goods 4, Consumables 1, Gear 2, Recipes 1, Other 1",
+  "Bank Alt window shows All lit + 5 category filter counts: " .. filtersOf(v))
+local slot = slotNamedIn(v, "Runecloth")
+check(slot and slot:GetWidth() >= 40 and slot.Count._text == "40", "large slot with total: "
   .. tostring(slot and slot:GetWidth()) .. " / " .. tostring(slot and slot.Count._text))
--- another tab
-FakeGame.click(O, v.tabs[3])
-check(tabsOf(v) == "Trade goods 4, Consumables 1, Gear 2*, Recipes 1, Other 1", "Gear picked: " .. tabsOf(v))
-check(slotsOf(v) == "[Weapons], Arcanite Reaper 1, [Head], Lionheart Helm 1", "Gear's families: " .. slotsOf(v))
-FakeGame.click(O, v.tabs[1])
 
-print("bank-view: the window at the bank ok")
-
--- ------------------------------------------------------ take, put in, link --
--- The slots work as the game's bank slots: a click takes a stack to the bags (the game's right-click on a bank slot,
--- C_Container.UseContainerItem), dragging one in puts it in the bank (C_Container.PickupContainerItem on a bank slot,
--- as the game's slot takes a drop), shift-click links it. The view follows as the server answers.
-local function slotNamed(name)
-  for _, line in ipairs(v.lines) do
-    for _, b in ipairs(line.slots or {}) do if shown(b) and b.entry.name == name then return b end end
-  end
-  return nil
-end
-local function at(bag, slot)
-  local x = O.opts.bags[bag][slot]
-  return x and (ITEMS[x.id].name .. " " .. x.count) or "-"
+-- Take, put in, drag, link, tooltip, combat guard
+local function at(bag, sl)
+  local item = O.opts.bags[bag][sl]
+  return item and (ITEMS[item.id].name .. " " .. item.count) or "-"
 end
 O.used = {}
-FakeGame.click(O, slotNamed("Runecloth"), "LeftButton")
-check(O.used[1] == "6:2", "a click takes Runecloth's biggest stack (bank tab 6, slot 2), as the game's right-click: "
-  .. tostring(O.used[1]))
+FakeGame.click(O, slotNamedIn(v, "Runecloth"), "LeftButton")
+check(O.used[1] == "6:2", "click takes Runecloth's biggest stack (6:2): " .. tostring(O.used[1]))
 run(1)
 check(at(6, 2) == "-" and at(0, 2) == "Runecloth 20" and at(0, 3) == "Runecloth 5",
-  "into the bags, onto the Runecloth there first: " .. at(0, 2) .. ", " .. at(0, 3))
-check(slotsOf(v):find("Runecloth 20", 1, true), "the view follows: Runecloth 20 left in the bank: " .. slotsOf(v))
-FakeGame.click(O, slotNamed("Bolt of Runecloth"), "RightButton")
-check(O.used[2] == "7:2", "a right-click too: " .. tostring(O.used[2]))
+  "into bags onto existing stack first: " .. at(0, 2) .. ", " .. at(0, 3))
+check(flatSummary(v):find("Runecloth 20", 1, true), "view updates: Runecloth 20 left")
+FakeGame.click(O, slotNamedIn(v, "Bolt of Runecloth"), "RightButton")
+check(O.used[2] == "7:2", "right-click takes too: " .. tostring(O.used[2]))
 run(1)
-check(at(0, 4) == "Bolt of Runecloth 4", "to the bags' first free slot: " .. at(0, 4))
--- the tooltip is the game's own for that slot
-slotNamed("Dreamfoil")._scripts.OnEnter(slotNamed("Dreamfoil"))
-check(O.env.GameTooltip._text == "Dreamfoil" and O.env.GameTooltip._bagSlot == "6:1", "the game's tooltip for its slot: "
-  .. tostring(O.env.GameTooltip._bagSlot))
-slotNamed("Dreamfoil")._scripts.OnLeave(slotNamed("Dreamfoil"))
--- putting in: Thorium Bar picked up from the bags, put down on the view, goes in the first free bank slot
+check(at(0, 4) == "Bolt of Runecloth 4", "into bags' first free slot: " .. at(0, 4))
+
+-- Tooltip is the game's own SetBagItem
+slotNamedIn(v, "Dreamfoil")._scripts.OnEnter(slotNamedIn(v, "Dreamfoil"))
+check(O.env.GameTooltip._text == "Dreamfoil" and O.env.GameTooltip._bagSlot == "6:1",
+  "bank tooltip uses SetBagItem: " .. tostring(O.env.GameTooltip._bagSlot))
+slotNamedIn(v, "Dreamfoil")._scripts.OnLeave(slotNamedIn(v, "Dreamfoil"))
+
+-- Deposit by drag and by click with cursor item
 O.env.C_Container.PickupContainerItem(0, 1)
 v.list._scripts.OnReceiveDrag(v.list)
-check(O.cursor == nil and O.used[3] == nil, "dropped in: off the cursor, no use call")
+check(O.cursor == nil and O.used[3] == nil, "dropped in: off cursor, no use call")
 run(1)
-check(at(0, 1) == "-" and at(6, 2) == "Thorium Bar 20", "in the bank's first free slot: " .. at(6, 2))
-check(slotsOf(v):find("[Metal and stone], Thorium Bar 20", 1, true), "and in the view: " .. slotsOf(v))
--- an item of which the bank has a stack with room goes onto it; a click with it held puts it in too
-O.env.C_Container.PickupContainerItem(0, 3) -- the 5 Runecloth
-FakeGame.click(O, slotNamed("Dreamfoil"), "LeftButton")
+check(at(0, 1) == "-" and at(6, 2) == "Thorium Bar 20", "in bank's first free slot: " .. at(6, 2))
+O.env.C_Container.PickupContainerItem(0, 3) -- 5 Runecloth
+FakeGame.click(O, slotNamedIn(v, "Dreamfoil"), "LeftButton")
 run(1)
-check(at(6, 5) == "Runecloth 12" and at(0, 3) == "-", "onto the bank's Runecloth with room: " .. at(6, 5))
--- dragging a slot picks one stack up, as the game's
-slotNamed("Peacebloom")._scripts.OnDragStart(slotNamed("Peacebloom"))
-check(O.cursor and O.cursor.id == 2447 and O.cursor.bag == 7, "dragging picks its stack up")
+check(at(6, 5) == "Runecloth 12" and at(0, 3) == "-", "onto bank's Runecloth with room: " .. at(6, 5))
+
+-- Drag out picks up stack
+slotNamedIn(v, "Peacebloom")._scripts.OnDragStart(slotNamedIn(v, "Peacebloom"))
+check(O.cursor and O.cursor.id == 2447 and O.cursor.bag == 7, "dragging picks stack up")
 O.env.ClearCursor()
--- shift-click links it
+
+-- Shift-click links
 O.shift = true
-FakeGame.click(O, slotNamed("Dreamfoil"), "LeftButton")
+FakeGame.click(O, slotNamedIn(v, "Dreamfoil"), "LeftButton")
 O.shift = false
-check(tostring(O.ns.AccentChat.describeLine()):find("Dreamfoil", 1, true), "shift-click links it: "
-  .. tostring(O.ns.AccentChat.describeLine()))
-check(#O.used == 2, "and takes nothing")
+check(tostring(O.ns.AccentChat.describeLine()):find("Dreamfoil", 1, true) and #O.used == 2, "shift-click links and takes nothing")
 O.ns.AccentChat.line.close()
 
--- In a fight it still shows, but taking and putting in wait, and it says so.
+-- Combat blocks moves with footer notice
 O.combat = true
-FakeGame.click(O, slotNamed("Peacebloom"), "LeftButton")
+FakeGame.click(O, slotNamedIn(v, "Peacebloom"), "LeftButton")
 O.env.C_Container.PickupContainerItem(0, 2)
 v.list._scripts.OnReceiveDrag(v.list)
-check(#O.used == 2 and at(7, 1) == "Peacebloom 14", "in a fight nothing moves")
-check(shown(W.frame) and W.footer._text == "Wait till the fight's over.", "it says why: " .. tostring(W.footer._text))
+check(#O.used == 2 and at(7, 1) == "Peacebloom 14", "in combat nothing moves")
+check(shown(W.frame) and W.footer._text == "Wait till the fight's over.", "says why: " .. tostring(W.footer._text))
 O.env.ClearCursor()
 O.combat = false
 run(5)
-check(not W.footer._text:find("fight", 1, true), "which goes after a few seconds: " .. tostring(W.footer._text))
--- the foot says the bank's free slots
-check(W.footer._text == "8 free slots", "the bank's free slots: " .. tostring(W.footer._text))
+check(W.footer._text == "8 free slots", "footer returns to free slots: " .. tostring(W.footer._text))
 
-print("bank-view: take, put in, link ok")
-
--- ---------------------------------------------------- opening and closing --
--- It goes the moment the bank closes (BANKFRAME_CLOSED), whatever the game's window does: Escape (the game closes its
--- bank window), walking away (the server ends it), the game's X.
-fill()
-O.pressEscape = function() return FakeGame.pressEscape(O) end
-check(O.pressEscape() and not O.bankOpen and not shown(W.frame), "Escape closes the bank, and the window with it")
-O.openBank()
-run(0.2)
-check(shown(W.frame), "open again with the bank")
--- walking away: the server ends the bank before the game's window has gone; the window doesn't wait for it
-O.bankOpen = false
-O.fire("BANKFRAME_CLOSED")
-check(shown(bankWin) and not shown(W.frame), "walking away: gone at once, the game's window still up")
-O.closeBank()
--- its own X at the bank folds it to one icon beside the bank's window, which opens it again
-O.openBank()
-run(0.2)
+-- "Blizzard UI" fallback restores BankFrame + shows reopen icon + side Sort button
+FakeGame.click(O, W.blizzardButton)
 local folded = O.env.FantasyForceGuildBankIcon
-check(not shown(folded), "no icon while it's open")
-check(not shown(O.env.FantasyForceSortBank), "and the Sort beside the bank steps aside for the window's own")
+check(not shown(W.frame) and visible(bankWin) and bankWin:GetParent() == O.env.UIParent and O.bankOpen,
+  "Blizzard UI restores BankFrame while keeping bank open")
+check(shown(folded) and shown(O.env.FantasyForceSortBank), "reopen icon and side Sort appear beside BankFrame")
+FakeGame.click(O, folded)
+check(shown(W.frame) and not visible(bankWin) and not shown(folded), "reopen icon hides BankFrame and reopens ours")
+
+-- Live toggle while open: setReplacesBank(false) restores BankFrame and positions ours side-by-side!
+BV.setReplacesBank(false)
+check(shown(W.frame) and visible(bankWin) and bankWin:GetParent() == O.env.UIParent,
+  "live toggle off restores BankFrame while keeping our window open side-by-side")
+check(win:GetLeft() >= bankWin:GetRight() and win:GetLeft() <= bankWin:GetRight() + 12,
+  "side-by-side positions just right of BankFrame: " .. tostring(win:GetLeft()) .. " vs " .. tostring(bankWin:GetRight()))
+check(not shown(W.blizzardButton), "Blizzard UI button hidden when already side-by-side")
+
+-- In side-by-side mode, X folds to icon beside BankFrame (existing behavior)
 FakeGame.click(O, W.frame.CloseButton)
 folded = O.env.FantasyForceGuildBankIcon
-check(not shown(W.frame) and shown(folded), "its X folds it to an icon")
-check(folded:GetLeft() >= bankWin:GetRight() and folded:GetLeft() <= bankWin:GetRight() + 8, "beside the bank's window")
-check(shown(O.env.FantasyForceSortBank) and folded:GetTop() < O.env.FantasyForceSortBank:GetBottom(), "under its Sort")
+check(not shown(W.frame) and O.bankOpen and shown(folded), "side-by-side X folds to icon without closing bank")
 FakeGame.click(O, folded)
-check(shown(W.frame) and not shown(folded), "the icon opens it again")
+check(shown(W.frame), "icon reopens side-by-side")
+
+-- Live toggle back ON hides BankFrame again
+BV.setReplacesBank(true)
+check(shown(W.frame) and not visible(bankWin) and bankWin:GetParent() ~= O.env.UIParent,
+  "live toggle back on hides BankFrame immediately")
+
+-- X and ESC in override mode close the server bank session and restore BankFrame parent
+FakeGame.click(O, W.frame.CloseButton)
+check(not shown(W.frame) and not O.bankOpen and bankWin:GetParent() == O.env.UIParent,
+  "override X closes bank session and restores BankFrame parent")
+
+O.openBank()
+run(0.2)
+check(shown(W.frame) and not visible(bankWin), "reopened personal bank")
+check(FakeGame.pressEscape(O) and not shown(W.frame) and not O.bankOpen and bankWin:GetParent() == O.env.UIParent,
+  "ESC closes personal bank session and restores BankFrame parent")
+
+-- Combat open of personal bank skips hiding BankFrame safely
+O.combat = true
+O.openBank()
+run(0.2)
+check(visible(bankWin) and bankWin:GetParent() == O.env.UIParent, "combat personal bank open never touches BankFrame")
 O.closeBank()
-check(not shown(folded) and not shown(W.frame), "the bank closed: neither")
--- only on the bank alt
+O.combat = false
+
+-- Non-bank-alt personal bank never opens Guild Bank window or hides BankFrame
 G.opts.bags, G.opts.bankBags = { [0] = bagOf(4, {}), [6] = bagOf(4, { s(14047, 20) }) }, { 6 }
 G.openBank()
 run(0.2)
-check(not (G.ns.bankView.window and shown(G.ns.bankView.window.frame)), "Grukka's bank opens no Guild Bank window")
+check(visible(G.env.BankFrame) and G.env.BankFrame:GetParent() == G.env.UIParent
+  and not (G.ns.bankView.window and shown(G.ns.bankView.window.frame)),
+  "Grukka's personal bank never hijacks BankFrame or opens Guild Bank window")
 G.closeBank()
-check(#O.taint == 0 and #G.taint == 0, "nothing of the game's tainted: " .. table.concat(O.taint, "; "))
 
-print("bank-view: opening and closing ok")
+cleanTaint(O, "bank alt personal bank override")
+print("bank-view: bank alt personal bank override ok")
 
 -- ------------------------------------------------------------------ Options --
--- Options > Character, under Bank alt: "Open the Guild Bank view at the bank", on the bank alt only, on to start, kept
--- per character. Off, the bank opens alone.
+-- All characters see "Replace in-game bank UI"; only the bank alt sees "Open the Guild Bank view at the bank" and Sort.
 G.slash("options")
-check(not shown(G.ns.ff.panel.options.bankView), "Grukka's Options have no such tick")
+local go = G.ns.ff.panel.options
+check(shown(go.bankReplace) and go.bankReplace:GetChecked(), "Grukka's Options have Replace in-game bank UI checked by default")
+check(not shown(go.bankView), "Grukka's Options have no bank alt view tick")
+FakeGame.click(G, go.bankReplace)
+check(not go.bankReplace:GetChecked() and G.env.FantasyForceCharDB.bankReplace == false, "Grukka turns override off")
+G.openGuildBank()
+run(0.2)
+check(visible(gbankWin) and not GBV.isOpen(), "with override off, Blizzard's GuildBankFrame opens normally")
+G.closeGuildBank()
+FakeGame.click(G, go.bankReplace)
+check(go.bankReplace:GetChecked() and G.env.FantasyForceCharDB.bankReplace == nil, "Grukka turns override back on")
 G.slash("options")
+
 O.slash("options")
 local o = O.ns.ff.panel.options
 local tick = o.bankView
-check(shown(tick) and tick.label._text == "Open the Guild Bank view at the bank", "the bank alt's Options have it: "
+check(shown(o.bankReplace) and o.bankReplace:GetChecked(), "Orla's Options also have Replace in-game bank UI on")
+check(shown(tick) and tick.label._text == "Open the Guild Bank view at the bank", "bank alt's Options have view tick: "
   .. tostring(tick and tick.label._text))
 check(tick:GetChecked(), "on to start")
 check(tick:GetLeft() > o.bankAlt:GetLeft() and tick:GetTop() < o.bankAlt:GetTop(), "under Bank alt, a little in")
@@ -360,24 +647,17 @@ check(not tick:GetChecked() and O.env.FantasyForceCharDB.bankView == false, "off
 O.slash("options")
 O.openBank()
 run(0.2)
-check(shown(bankWin) and not shown(W.frame), "off: the bank opens alone")
+check(visible(bankWin) and not shown(W.frame), "opensAtBank off: Blizzard's bank opens alone")
 check(shown(O.env.FantasyForceSortBank), "with the Sort beside it as before")
 O.closeBank()
 O.slash("options")
 FakeGame.click(O, tick)
 check(tick:GetChecked() and O.env.FantasyForceCharDB.bankView == nil, "on again")
 O.slash("options")
-O.openBank()
-run(0.2)
-check(shown(W.frame), "on: it opens with the bank")
-O.closeBank()
 
-print("bank-view: the option ok")
+print("bank-view: options ok")
 
 -- ---------------------------------------------- the guild window's Bank tab --
--- Every guildmate's Bank tab shows the bank alt's record (their Bags and Bank) in the same view: the same part, its
--- tabs down its side, the families, each item once with its total (All adds the record's tabs up). Read-only: a click
--- picks the item and its card on the right offers Ask; nothing moves. The List is one click away.
 local function rec(id, count) return { id = id, count = count, name = ITEMS[id].name, quality = ITEMS[id].quality } end
 G.db().bank = { source = "alt", by = "Orla Tidesong", updated = now, tabs = {
   { name = "Bags", items = { rec(14047, 25), rec(12359, 20) } },
@@ -390,30 +670,38 @@ gw.master = nil
 gui.render(gw)
 local gv = gw.bankView
 check(gv and visible(gv.frame), "the Bank tab shows the bank view")
-check(gv ~= W.view and getmetatable(gv) == getmetatable(W.view) and gv.tabs and gv.lines, "the same part as at the bank")
-check(tabsOf(gv) == "Trade goods 5*, Consumables 1, Gear 1, Recipes 0, Other 1", "its tabs: " .. tabsOf(gv))
-check(slotsOf(gv) == "[Herbs], Dreamfoil 20, Peacebloom 14, [Metal and stone], Thorium Bar 20, [Cloth], "
-  .. "Bolt of Runecloth 4, Runecloth 65", "its families, Runecloth's Bags and Bank as one: " .. slotsOf(gv))
-local rows = 0
-for _, r in ipairs(gw.rows) do if shown(r) then rows = rows + 1 end end
-check(rows == 0 and not shown(gw.sortHeaders.name) and not shown(gw.groupsBox), "no list rows, column headers or Groups")
--- between the left list and the card, its tabs inside it down its right side
+check(gv ~= W.view and gv.tabs and gv.lines and gv.allButton, "the same part as at the bank")
+check(filtersOf(gv) == "All 8*, Trade goods 5, Consumables 1, Gear 1, Recipes 0, Other 1",
+  "Bank tab starts on All with counts: " .. filtersOf(gv))
+local gTabFlat = flatSummary(gv)
+check(gTabFlat:find("{Trade goods}", 1, true) and gTabFlat:find("Runecloth 65", 1, true)
+  and gTabFlat:find("{Consumables}", 1, true) and gTabFlat:find("Major Healing Potion 20", 1, true)
+  and gTabFlat:find("{Gear}", 1, true) and gTabFlat:find("Lionheart Helm 1", 1, true)
+  and gTabFlat:find("{Other}", 1, true) and gTabFlat:find("Rabbit's Foot 1", 1, true),
+  "Bank tab shows ALL categories in one continuous scroll: " .. gTabFlat)
+
+-- Filter bar stays strictly inside Bank tab view (clear of detail card)
 local card = gw.detail.x - 8 + gw.frame:GetLeft()
-check(gv.frame:GetLeft() >= gw.list:GetLeft() - 1 and gv.tabs[1]:GetRight() <= card and gv.tabs[1]:GetLeft() > gv.list:GetRight(),
-  "between the left list and the card, the tabs down its right side: " .. tostring(gv.tabs[1]:GetRight()) .. " of " .. card)
--- the slots as large as at the bank
-local function gslot(name)
-  for _, line in ipairs(gv.lines) do
-    for _, b in ipairs(line.slots or {}) do if shown(b) and b.entry.name == name then return b end end
-  end
-  return nil
-end
+check(gv.frame:GetLeft() >= gw.list:GetLeft() - 1 and gv.tabs[5]:GetRight() <= card,
+  "Bank tab filter bar sits cleanly between left list and detail card: " .. tostring(gv.tabs[5]:GetRight()) .. " <= " .. card)
+
+-- Multi-select filter inside Bank tab
+FakeGame.click(G, gv.tabs[2]) -- Consumables
+FakeGame.click(G, gv.tabs[3]) -- Gear
+check(filtersOf(gv) == "All 8, Trade goods 5, Consumables 1*, Gear 1*, Recipes 0, Other 1",
+  "Bank tab multi-select: " .. filtersOf(gv))
+local gSubFlat = flatSummary(gv)
+check(gSubFlat:find("{Consumables}", 1, true) and gSubFlat:find("{Gear}", 1, true)
+  and not gSubFlat:find("{Trade goods}", 1, true),
+  "Bank tab shrinks to Consumables + Gear: " .. gSubFlat)
+FakeGame.click(G, gv.allButton)
+
+-- Pick item (read-only), Ask button, drag blocked, shift-click links
+local gslot = function(name) return slotNamedIn(gv, name) end
 check(gslot("Runecloth"):GetWidth() == slot:GetWidth(), "slots the size of the Guild Bank window's")
--- a click picks it: its card says how many and where, and offers Ask; nothing moves
 G.used = {}
 FakeGame.click(G, gslot("Runecloth"), "LeftButton")
-check(gw.pick == 14047 and gw.detail.top and gw.detail.top.name == "Runecloth", "a click picks Runecloth: "
-  .. tostring(gw.detail.top and gw.detail.top.name))
+check(gw.pick == 14047 and gw.detail.top and gw.detail.top.name == "Runecloth", "click picks Runecloth")
 local ask
 for _, l in ipairs(gw.detail.lines) do
   if l.button and l.button._shown and l.button.spec and l.button.spec.label == "Ask" then ask = l.button end
@@ -423,21 +711,21 @@ check(#G.used == 0 and G.cursor == nil, "and nothing moves")
 gslot("Runecloth")._scripts.OnDragStart(gslot("Runecloth"))
 check(G.cursor == nil, "dragging takes nothing either")
 check(gslot("Runecloth")._lockHighlight, "the picked slot stays lit")
--- shift-click links it
+
 G.shift = true
 FakeGame.click(G, gslot("Dreamfoil"), "LeftButton")
 G.shift = false
 check(tostring(G.ns.AccentChat.describeLine()):find("Dreamfoil", 1, true) and gw.pick == 14047, "shift-click links, picks nothing")
 G.ns.AccentChat.line.close()
--- the tab's own search narrows it
+
+-- Search in Bank tab narrows full-scroll view
 gw.search:Type("pot")
-check(tabsOf(gv) == "Trade goods 0, Consumables 1*, Gear 0, Recipes 0, Other 0", "searching pot: Consumables: " .. tabsOf(gv))
-check(slotsOf(gv) == "[Potions], Major Healing Potion 20", "only the potion: " .. slotsOf(gv))
+check(filtersOf(gv) == "All 1*, Trade goods 0, Consumables 1, Gear 0, Recipes 0, Other 0",
+  "searching pot updates counts: " .. filtersOf(gv))
+check(flatSummary(gv):find("Major Healing Potion 20", 1, true), "only potion shows: " .. flatSummary(gv))
 gw.search:Type("")
--- another tab
-FakeGame.click(G, gv.tabs[3])
-check(slotsOf(gv) == "[Head], Lionheart Helm 1", "Gear: " .. slotsOf(gv))
--- the List, one click away, and back
+
+-- Switch to List and back
 check(gw.view and gw.view.icon._texture == "Interface\\Icons\\INV_Misc_Note_01", "the switch offers the List")
 FakeGame.click(G, gw.view)
 check(not visible(gv.frame), "the List: the view goes")
@@ -449,6 +737,6 @@ check(gw.view.icon._texture == "Interface\\Buttons\\Button-Backpack-Up", "the sw
 FakeGame.click(G, gw.view)
 check(visible(gv.frame), "and back")
 G.slash("bank")
-check(#G.taint == 0, "nothing of the game's tainted: " .. table.concat(G.taint, "; "))
 
+cleanTaint(G, "Bank tab")
 print("bank-view: the Bank tab ok")
