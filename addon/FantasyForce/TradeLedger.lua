@@ -1634,11 +1634,11 @@ function L.drawDrawer()
   if L.lastStatus and nowTime() - safeNum(L.lastStatusAt, 0) < L.SAY_FOR then
     d.status:SetText(L.lastStatus)
   elseif heldCount > 0 then
-    d.status:SetText("Click a row or Return all to place leftovers in trade.")
+    d.status:SetText("Click a row or Return all to place.")
   elseif rec then
-    d.status:SetText("Click Done when their craft or enchant is finished.")
+    d.status:SetText("Click Done when their craft finishes.")
   else
-    d.status:SetText("Cancelled trades are ignored; completed trades save here.")
+    d.status:SetText("Only completed trades are saved.")
   end
 end
 
