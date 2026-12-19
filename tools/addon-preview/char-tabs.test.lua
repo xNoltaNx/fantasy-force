@@ -933,6 +933,188 @@ do
   A.slash("char")
 end
 
+-- ---------------------------------------------------- saved Look icons in set picker --
+-- Saved Looks' icons appear at the front of the Item Set icon picker (after an edited set's own icon, before worn gear,
+-- GetMacroIcons and SET_ICONS), filtering placeholders/duplicates/secrets, with a clean "Look: <Name>" hover tooltip.
+do
+  local SUN_ICON = "Interface\\Icons\\Spell_Fire_SunKey"
+  local RIME_ICON = 4622470
+  local RARE_ICON = 999888
+  local MACRO_ICON = "Interface\\Icons\\Ability_Macro_Extra"
+  local SECRET_VAL = "__secret_look_icon__"
+  local L = mk("Lyra Sunweaver", "MAGE", {
+    outfit = 0,
+    outfits = {
+      { id = 11, name = "Sunfire", icon = SUN_ICON, index = 1 },
+      { id = 12, name = "Rime", icon = RIME_ICON, index = 2 },
+      { id = 13, name = "Sunfire Copy", icon = SUN_ICON, index = 3 }, -- duplicate icon: skipped, Sunfire keeps label
+      { id = 14, name = "Blank Num", icon = 134400, index = 4 }, -- numeric question-mark placeholder: filtered
+      { id = 15, name = "Blank Path", icon = "Interface\\Icons\\INV_Misc_QuestionMark", index = 5 }, -- path placeholder: filtered
+      { id = 16, name = "Blank Zero", icon = 0, index = 6 }, -- 0 (fakegame defaults to 134400): filtered
+      { id = 17, name = "Disabled Look", icon = "Interface\\Icons\\Spell_Shadow_AuraOfDarkness", index = 7, disabled = true },
+      { id = 18, name = "Trial of Style", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", index = 8, event = true },
+    },
+    sets = {
+      { id = 0, name = "Raid", icon = RARE_ICON, items = { [1] = 16686, [5] = 14152 } },
+      { id = 1, name = "Sunny", icon = SUN_ICON, items = { [1] = 16686 } },
+    },
+  })
+  L.env.GetMacroIcons = function() return { MACRO_ICON, SUN_ICON, "Interface\\Icons\\Spell_Arcane_PortalOrgrimmar" } end
+  local LC = L.ns.char
+
+  -- (a) C.setIcons() puts saved Look icons at the front, before worn gear / GetMacroIcons / SET_ICONS, deduplicated & filtered
+  local icons, lookNames = LC.setIcons()
+  check(icons[1] == SUN_ICON and icons[2] == RIME_ICON,
+    "setIcons(): saved Look icons first (string + FileDataID): " .. tostring(icons[1]) .. ", " .. tostring(icons[2]))
+  check(#icons <= LC.SETS.icons, "setIcons(): capped at C.SETS.icons: " .. #icons)
+  local counts, pos = {}, {}
+  for i, v in ipairs(icons) do
+    counts[v] = (counts[v] or 0) + 1
+    pos[v] = pos[v] or i
+  end
+  check(counts[SUN_ICON] == 1 and counts[RIME_ICON] == 1, "setIcons(): duplicate Look/macro icons deduplicated")
+  local gear1 = L.env.GetInventoryItemTexture("player", 1)
+  check(icons[3] == gear1, "setIcons(): placeholder Look icons (134400 / QuestionMark / 0) filtered before worn gear: " .. tostring(icons[3]))
+  check(lookNames[134400] == nil and lookNames["Interface\\Icons\\INV_Misc_QuestionMark"] == nil and lookNames[0] == nil,
+    "setIcons(): placeholder Look icons not recorded in lookNames")
+  check(not pos["Interface\\Icons\\INV_Misc_QuestionMark"],
+    "setIcons(): QuestionMark path Look icon not added to grid")
+  check(not pos["Interface\\Icons\\Spell_Shadow_AuraOfDarkness"] and not pos["Interface\\Icons\\INV_Shirt_GuildTabard_01"],
+    "setIcons(): disabled and event outfits excluded")
+  check(pos[MACRO_ICON] and pos[SUN_ICON] < pos[MACRO_ICON] and pos[RIME_ICON] < pos[MACRO_ICON],
+    "setIcons(): Look icons appear before GetMacroIcons")
+  if gear1 and gear1 ~= SUN_ICON and gear1 ~= RIME_ICON then
+    check(pos[gear1] and pos[RIME_ICON] < pos[gear1], "setIcons(): Look icons appear before worn gear")
+  end
+  check(type(lookNames) == "table" and lookNames[SUN_ICON] == "Sunfire" and lookNames[RIME_ICON] == "Rime",
+    "setIcons(): lookNames maps Look icons to first outfit name")
+
+  -- with no worn gear, neither 134400 nor INV_Misc_QuestionMark enters from placeholder Looks
+  local Q = mk("Quin Blanklooks", "MAGE", {
+    equipped = {},
+    outfits = {
+      { id = 1, name = "Blank Num", icon = 134400, index = 1 },
+      { id = 2, name = "Blank Path", icon = "Interface\\Icons\\INV_Misc_QuestionMark", index = 2 },
+      { id = 3, name = "Real Look", icon = RIME_ICON, index = 3 },
+    },
+  })
+  Q.env.GetMacroIcons = function()
+    local m = {}
+    for i = 1, 25 do m[i] = "Interface\\Icons\\Ability_Test_" .. i end
+    return m
+  end
+  local qIcons, qNames = Q.ns.char.setIcons()
+  local qHasPlaceholder = false
+  for _, v in ipairs(qIcons) do
+    if v == 134400 or v == "Interface\\Icons\\INV_Misc_QuestionMark" then qHasPlaceholder = true end
+  end
+  check(qIcons[1] == RIME_ICON and not qHasPlaceholder and qNames[RIME_ICON] == "Real Look" and not qNames[134400],
+    "setIcons(): 134400 and INV_Misc_QuestionMark Look icons completely excluded")
+
+  -- secret value guard: a secret icon returned from outfits is ignored safely without error
+  L.env.issecretvalue = function(v) return v == SECRET_VAL end
+  L.opts.outfits[#L.opts.outfits + 1] = { id = 19, name = "Secret Look", icon = SECRET_VAL, index = 9 }
+  local secIcons = LC.setIcons()
+  local foundSecret = false
+  for _, v in ipairs(secIcons) do if v == SECRET_VAL then foundSecret = true end end
+  check(not foundSecret, "setIcons(): secret Look icon skipped safely")
+  table.remove(L.opts.outfits)
+  L.env.issecretvalue = nil
+
+  -- (b) Editing a set keeps its existing set.icon in C.setIcons(set.icon) and lit in the grid
+  local editIcons = LC.setIcons(RARE_ICON)
+  check(editIcons[1] == RARE_ICON and editIcons[2] == SUN_ICON and editIcons[3] == RIME_ICON,
+    "setIcons(currentIcon): existing set icon first, followed by saved Look icons")
+
+  L.slash("char")
+  FakeGame.click(L, LC.columnButton("sets"))
+  local LS = LC.setsSheet
+  local lcard = LS.card
+  local raidRow = setRow(LS, "Raid")
+  FakeGame.click(L, raidRow)
+  FakeGame.click(L, raidRow.cog)
+  check(lcard.icons[1].path == RARE_ICON and lcard.icons[1].lit:IsShown(),
+    "editing set: existing set.icon kept in slot 1 and lit")
+  check(lcard.icons[2].path == SUN_ICON and lcard.icons[3].path == RIME_ICON,
+    "editing set: saved Look icons appear right after existing set.icon")
+  check(lcard.icons[1].lookName == nil and lcard.icons[2].lookName == "Sunfire" and lcard.icons[3].lookName == "Rime",
+    "editing set: lookName set only on Look cells")
+
+  -- (d) Hovering a Look icon cell shows "Look: <Outfit Name>" tooltip; OnLeave hides; non-Look cell has no Look tooltip
+  lcard.icons[2]._scripts.OnEnter(lcard.icons[2])
+  check(L.tooltip._shown and plain(L.tooltip._text) == "Look: Sunfire" and L.tooltip._anchor == "ANCHOR_RIGHT",
+    "hover Look cell (string): tooltip shows Look: Sunfire: " .. tostring(L.tooltip._text))
+  lcard.icons[2]._scripts.OnLeave(lcard.icons[2])
+  check(not L.tooltip._shown, "leave Look cell: tooltip hides")
+  lcard.icons[3]._scripts.OnEnter(lcard.icons[3])
+  check(L.tooltip._shown and plain(L.tooltip._text) == "Look: Rime",
+    "hover Look cell (FileDataID): tooltip shows Look: Rime: " .. tostring(L.tooltip._text))
+  -- hover non-Look cell right after (even without OnLeave): must not show a stale Look tooltip
+  lcard.icons[1]._scripts.OnEnter(lcard.icons[1])
+  check(not L.tooltip._shown, "hover non-Look cell: no stale Look tooltip shown")
+  lcard.icons[1]._scripts.OnLeave(lcard.icons[1])
+
+  -- (c) Selecting a numeric FileDataID Look icon while editing & saving passes exact icon to ModifyEquipmentSet
+  FakeGame.click(L, lcard.icons[3])
+  check(lcard.icons[3].lit:IsShown() and not lcard.icons[1].lit:IsShown(), "clicking Look icon lights it")
+  FakeGame.click(L, lcard.save)
+  local lastCall = L.setCalls[#L.setCalls]
+  check(lastCall[1] == "modify" and lastCall[2] == 0 and lastCall[3] == "Raid" and lastCall[4] == RIME_ICON,
+    "ModifyEquipmentSet receives exact numeric Look icon: " .. tostring(lastCall[4]))
+  run(1)
+
+  -- Re-editing a set whose existing icon IS a Look icon: keeps slot 1 lit, no duplicate, and still shows Look tooltip
+  local sunnyRow = setRow(LS, "Sunny")
+  FakeGame.click(L, sunnyRow)
+  FakeGame.click(L, sunnyRow.cog)
+  check(lcard.icons[1].path == SUN_ICON and lcard.icons[1].lit:IsShown() and lcard.icons[1].lookName == "Sunfire",
+    "set already using Look icon: lit at slot 1 with lookName preserved")
+  check(lcard.icons[2].path == RIME_ICON, "set already using Look icon: no duplicate Sunfire icon")
+  lcard.icons[1]._scripts.OnEnter(lcard.icons[1])
+  check(L.tooltip._shown and plain(L.tooltip._text) == "Look: Sunfire",
+    "set already using Look icon: hover slot 1 still shows Look: Sunfire")
+  lcard.icons[1]._scripts.OnLeave(lcard.icons[1])
+  FakeGame.click(L, lcard.cancel)
+
+  -- (c2) Creating a new set with a string Look icon passes exact icon to CreateEquipmentSet
+  FakeGame.click(L, LS.newRow)
+  lcard.name:Type("Solar")
+  check(lcard.icons[1].path == SUN_ICON and lcard.icons[2].path == RIME_ICON, "new set card: Look icons at slots 1 and 2")
+  FakeGame.click(L, lcard.icons[1])
+  FakeGame.click(L, lcard.save)
+  lastCall = L.setCalls[#L.setCalls]
+  check(lastCall[1] == "create" and lastCall[2] == "Solar" and lastCall[3] == SUN_ICON,
+    "CreateEquipmentSet receives exact string Look icon: " .. tostring(lastCall[3]))
+  run(1)
+
+  -- (d2) Removing all Looks and reopening clears stale lookName on cells that previously held Look icons
+  L.opts.outfits = {}
+  FakeGame.click(L, LS.newRow)
+  check(lcard.icons[1].lookName == nil and lcard.icons[2].lookName == nil,
+    "reopened without Looks: no stale lookName on icon cells")
+  lcard.icons[1]._scripts.OnEnter(lcard.icons[1])
+  check(not L.tooltip._shown, "reopened without Looks: hover cell 1 shows no Look tooltip")
+  FakeGame.click(L, lcard.cancel)
+  L.slash("char")
+  check(#FakeGame.tainted(L) == 0, "set Look icons: zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(L), "; "))
+
+  -- (e) Works cleanly when C.looksReady() is false (transmog off or no C_TransmogOutfitInfo) or no Looks saved
+  local OFF = mk("Grukka NoMog", "MAGE", { outfits = { { id = 11, name = "Sunfire", icon = SUN_ICON, index = 1 } }, transmogOff = true })
+  local offIcons, offNames = OFF.ns.char.setIcons()
+  check(offIcons[1] ~= SUN_ICON and next(offNames) == nil, "transmogOff (looksReady false): no Look icons added")
+  check(#FakeGame.tainted(OFF) == 0, "transmogOff: zero taint")
+
+  local NONE = mk("Grukka EmptyMog", "MAGE", { outfits = {} })
+  local noneIcons, noneNames = NONE.ns.char.setIcons()
+  check(#noneIcons > 0 and next(noneNames) == nil, "empty outfits: setIcons returns gear/fallback icons cleanly")
+  check(#FakeGame.tainted(NONE) == 0, "empty outfits: zero taint")
+
+  local NOAPI = mk("Grukka Classic", "MAGE")
+  local noApiIcons, noApiNames = NOAPI.ns.char.setIcons()
+  check(#noApiIcons > 0 and next(noApiNames) == nil, "no C_TransmogOutfitInfo: setIcons works cleanly")
+  check(#FakeGame.tainted(NOAPI) == 0, "no C_TransmogOutfitInfo: zero taint")
+end
+
 -- ----------------------------------------------------------------- the titles --
 -- Titles: the ones you've earned as the game's pane lists them (No title first, the rest by name), the one worn
 -- marked; a click wears it (the game's SetCurrentTitle, -1 for none); your name as others see it at the top. None
