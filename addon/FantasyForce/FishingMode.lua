@@ -879,7 +879,15 @@ function FM.enter()
   return true
 end
 
-function FM.exit(skipEquip)
+function FM.exit(arg)
+  local skipEquip, speak
+  if type(arg) == "table" then
+    skipEquip = arg.skipEquip and true or false
+    speak = arg.speak and true or false
+  else
+    skipEquip = arg and true or false
+    speak = false
+  end
   local db = FM.db()
   if inCombat() then
     if skipEquip then
@@ -897,6 +905,11 @@ function FM.exit(skipEquip)
     end
     print_("Combat gear waits till the fight's over.")
     return false
+  end
+
+  -- Speak BEFORE ClearOverrideBindings / hiding UI so the hardware event is not spent!
+  if speak then
+    pcall(FM.speakDone)
   end
 
   FM.disarmClick()
@@ -932,6 +945,10 @@ function FM.exit(skipEquip)
   FM.hideTacklebox()
   pcall(rp.redraw)
   return true
+end
+
+function FM.exitFromButton()
+  return FM.exit({ speak = true })
 end
 
 function FM.exitFromPie(usedEquipSet)
@@ -1051,14 +1068,42 @@ function FM.profFishingItem(opt, known)
   }
 end
 
--- ------------------------------------------------- periodic RP cast & catch lines --
+-- ------------------------------------------------- periodic RP cast, catch & exit lines --
+
+FM.EXIT_LABELS = {
+  honorable  = "Back to Duty",
+  boisterous = "Back to Action!",
+  mystic     = "Back to Work",
+  cunning    = "Back to Business",
+  grim       = "Back to Work",
+  jovial     = "Back to Work!",
+  spiritual  = "Back to Duty",
+}
+
+function FM.exitLabel()
+  local voice
+  if ns.rp and type(ns.rp.who) == "function" then
+    local ok, who = pcall(ns.rp.who)
+    if ok and type(who) == "table" and type(who.voice) == "string" and who.voice ~= "" then
+      local c = type(ns.rp.charDB) == "function" and ns.rp.charDB() or nil
+      local saved = type(c) == "table" and type(c.rpVoice) == "table" and c.rpVoice.voice or nil
+      local validSaved = saved ~= nil and (not (V and V.voice) or V.voice(saved) ~= nil)
+      -- rp.who() defaults to V.DEFAULT ("jovial") before a voice is saved; use neutral fallback when no voice is set
+      if validSaved or who.voice ~= (V and V.DEFAULT or "jovial") then
+        voice = who.voice
+      end
+    end
+  end
+  return (voice and FM.EXIT_LABELS[voice]) or "Back to Work"
+end
 
 FM.catchCache = {}
+FM.doneCache = {}
 
-local function catchSituation(who)
+local function voiceSituation(cache, lineKey, label, who)
   local key = R.setKey(who) .. ":" .. who.strength .. ":" .. (who.raceName or "")
-  if FM.catchCache[key] then return FM.catchCache[key] end
-  local byVoice = C and C.LINES and C.LINES.ALL and C.LINES.ALL.fishingcatch
+  if cache[key] then return cache[key] end
+  local byVoice = C and C.LINES and C.LINES.ALL and C.LINES.ALL[lineKey]
   if type(byVoice) ~= "table" then return nil end
   local raw = byVoice[who.voice] or byVoice[V and V.DEFAULT or "jovial"]
   if type(raw) ~= "table" or #raw == 0 then return nil end
@@ -1068,9 +1113,30 @@ local function catchSituation(who)
     local normed = R.norm({ e[1], made, e[3] })
     if normed then lines[#lines + 1] = normed end
   end
-  local sit = { key = "fishingcatch", label = "Fishing Catch", lines = lines }
-  FM.catchCache[key] = sit
+  local sit = { key = lineKey, label = label, lines = lines }
+  cache[key] = sit
   return sit
+end
+
+local function catchSituation(who)
+  return voiceSituation(FM.catchCache, "fishingcatch", "Fishing Catch", who)
+end
+
+local function doneSituation(who)
+  return voiceSituation(FM.doneCache, "fishingdone", "Back to Work", who)
+end
+
+function FM.speakDone()
+  if inCombat() then return false end
+  if not (ns.rp and type(ns.rp.who) == "function" and type(ns.rp.say) == "function" and R) then return false end
+  local okWho, who = pcall(ns.rp.who)
+  if not okWho or type(who) ~= "table" then return false end
+  local sit = doneSituation(who)
+  if not (sit and type(sit.lines) == "table" and #sit.lines > 0) then return false end
+  local line = R.next(initDB(), who, sit, nil, ns.rp.targetFor(sit))
+  if not line then return false end
+  local err = ns.rp.say(line, ns.rp.channel(false, sit), false, sit)
+  return err == nil
 end
 
 function FM.maybeSpeak(kind)
@@ -1404,9 +1470,11 @@ local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, t
   botSh:SetHeight(1)
   local fs = b:CreateFontString(nil, "OVERLAY", h >= 25 and "GameFontNormal" or "GameFontNormalSmall")
   fs:SetPoint("CENTER", b, "CENTER", 0, 0)
-  fs:SetText(label)
   fs:SetTextColor(textC[1], textC[2], textC[3])
   b.labelText = fs
+  b.Text = fs
+  try(b.SetFontString, b, fs)
+  b:SetText(label)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
   hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
@@ -1648,20 +1716,22 @@ function FM.makeTacklebox()
   changeBtn:SetPoint("RIGHT", outfitBox, "RIGHT", -4, 0)
   FM.changeBtn = changeBtn
 
-  -- Section 4: Footer (Combat Gear + 1-click Cooler fold/unfold toggle + 2x Right-Click hint)
+  -- Section 4: Footer (RP-voice "Back to Work" exit button + 1-click Cooler fold/unfold toggle + 2x Right-Click hint)
   local footer = newFrame("Frame", nil, f)
   footer:SetPoint("TOPLEFT", outfitBox, "BOTTOMLEFT", 0, -8)
   footer:SetSize(IW, 46)
   FM.footer = footer
 
-  local combatBtn = makeCraftBtn(
-    footer, 148, 26, "Combat Gear",
+  local exitBtn = makeCraftBtn(
+    footer, 148, 26, FM.exitLabel(),
     { 0.34, 0.10, 0.07, 0.97 }, { 0.88, 0.70, 0.34, 0.98 }, { 1.00, 0.90, 0.42 },
-    function() FM.exit() end,
-    "Exit Fishing Mode & restore your combat gear, transmog look, and Soft Target Interact setting."
+    function() FM.exitFromButton() end,
+    nil
   )
-  combatBtn:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
-  FM.combatBtn = combatBtn
+  ui.tip(exitBtn, FM.exitLabel, "Close Fishing UI, equip your combat gear & transmog look, and say a line in your RP voice.")
+  exitBtn:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
+  FM.exitBtn = exitBtn
+  FM.combatBtn = exitBtn
 
   local coolerBtn = makeCraftBtn(
     footer, 100, 26, "Cooler",
@@ -2668,13 +2738,15 @@ function FM.refreshTacklebox()
     FM.outfitText:SetWidth(IW - 16)
   end
 
-  -- 5. Docked Fishing Cooler refresh & toggle sync
+  -- 5. RP-voice exit button label refresh & Docked Fishing Cooler sync
+  if FM.exitBtn then FM.exitBtn:SetText(FM.exitLabel()) end
   FM.refreshCooler()
 end
 
 function FM.showTacklebox()
   local f = FM.makeTacklebox()
   if not f then return nil end
+  if FM.exitBtn then FM.exitBtn:SetText(FM.exitLabel()) end
   f:Show()
   FM.refreshTacklebox()
   return f
@@ -2792,4 +2864,14 @@ if ev then
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event, ...) pcall(FM.onEvent, event, ...) end)
+end
+
+-- Keep the Tacklebox RP-voice exit label synced live whenever the player switches RP Voices
+local origRedraw = rp.redraw
+if type(origRedraw) == "function" then
+  rp.redraw = function(...)
+    local res = origRedraw(...)
+    if FM.exitBtn then pcall(FM.exitBtn.SetText, FM.exitBtn, FM.exitLabel()) end
+    return res
+  end
 end

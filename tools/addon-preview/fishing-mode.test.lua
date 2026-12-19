@@ -1197,3 +1197,171 @@ do
     "animations in combat: zero blocked, zero taint, zero UISpecialFrames")
   FakeGame.leaveCombat(C)
 end
+
+-- ============================================================ 11. RP-Voice Exit Button & fishingdone Lines ==
+do
+  local EXPECT_LABELS = {
+    honorable  = "Back to Duty",
+    boisterous = "Back to Action!",
+    mystic     = "Back to Work",
+    cunning    = "Back to Business",
+    grim       = "Back to Work",
+    jovial     = "Back to Work!",
+    spiritual  = "Back to Duty",
+  }
+
+  -- 11a. Dynamic FM.exitLabel() & FM.exitBtn:GetText() across all 7 voices + no-voice fallback + live refresh
+  local C = mk({
+    charDB = {}, -- no voice set yet -> fallback
+    sets = {
+      { id = 1, name = "Raid", icon = 132644, items = { [5] = 2001, [16] = 2002 } },
+      { id = 2, name = "Fishing", icon = 136245, items = { [1] = 3011, [16] = 19970 } },
+    },
+    equipped = { [5] = { 2001 }, [16] = { 2002 } },
+    bags = { [0] = { { id = 19970, count = 1 }, { id = 3011, count = 1 } } },
+    cvars = { SoftTargetInteract = "1" },
+  })
+  local FM = C.ns.fishingMode
+  check(type(FM.exitLabel) == "function", "FM.exitLabel helper exists")
+  check(FM.exitLabel() == "Back to Work", "no-voice fallback exitLabel is Back to Work: " .. tostring(FM.exitLabel()))
+
+  FM.enter()
+  check(FM.exitBtn ~= nil and FM.exitBtn == FM.combatBtn, "FM.exitBtn exists and aliases footer exit button")
+  check(FM.exitBtn:GetText() == "Back to Work", "fallback exitBtn text is Back to Work: " .. tostring(FM.exitBtn:GetText()))
+
+  for voice, want in pairs(EXPECT_LABELS) do
+    C.ns.rp.setVoice(voice)
+    FM.refreshTacklebox()
+    check(FM.exitLabel() == want, "exitLabel(" .. voice .. ") expected " .. want .. ", got " .. tostring(FM.exitLabel()))
+    check(FM.exitBtn:GetText() == want, "exitBtn:GetText() for " .. voice .. " expected " .. want .. ", got " .. tostring(FM.exitBtn:GetText()))
+    check(FM.exitBtn.labelText and FM.exitBtn.labelText:GetText() == want,
+      "exitBtn.labelText for " .. voice .. " matches " .. want)
+  end
+
+  -- Clear voice back to nil and re-open Tacklebox -> fallback updates live
+  C.env.FantasyForceCharDB.rpVoice = nil
+  FM.hideTacklebox()
+  FM.showTacklebox()
+  check(FM.exitBtn:GetText() == "Back to Work", "re-opening Tacklebox with no voice resets exitBtn to Back to Work")
+
+  -- Hover tooltip explains close UI + combat gear & mog + RP voice line
+  C.ns.rp.setVoice("cunning")
+  FM.refreshTacklebox()
+  FM.exitBtn._scripts.OnEnter(FM.exitBtn)
+  check(C.tooltip:IsShown() and C.tooltip._text == "Back to Business",
+    "exitBtn tooltip title matches dynamic RP label: " .. tostring(C.tooltip._text))
+  local tipBody = table.concat(C.tooltip._lines or {}, " ")
+  check(tipBody:find("Close Fishing UI, equip your combat gear & transmog look, and say a line in your RP voice.", 1, true),
+    "exitBtn tooltip body explains full exit behavior: " .. tipBody)
+  FM.exitBtn._scripts.OnLeave(FM.exitBtn)
+
+  -- 11b. Clicking FM.exitBtn (real hardware click, out of combat) closes Tacklebox + Cooler,
+  --      restores Combat Equipment Set + linked transmog look, restores SoftTargetInteract,
+  --      and speaks one fishingdone line in active RP voice (even right after a cast!)
+  local looksApplied = {}
+  C.ns.ff.applySetLook = function(id) looksApplied[#looksApplied + 1] = id end
+  FM.lastLineAt = now -- simulate recent cast line; exit button MUST still speak!
+  C.said = {}
+  check(FM.frame:IsShown() and FM.cooler:IsShown(), "Tacklebox & Cooler both shown before clicking exitBtn")
+  FakeGame.click(C, FM.exitBtn, "LeftButton")
+  check(not FM.active, "clicking exitBtn exits Fishing Mode")
+  check(not FM.frame:IsShown() and not FM.cooler:IsShown(), "clicking exitBtn closes BOTH Tacklebox and Docked Cooler")
+  check(C.env.GetInventoryItemID("player", 5) == 2001 and C.env.GetInventoryItemID("player", 16) == 2002,
+    "clicking exitBtn restores combat Equipment Set items")
+  check(looksApplied[#looksApplied] == 1, "clicking exitBtn applies combat set linked transmog look")
+  check(C.env.GetCVar("SoftTargetInteract") == "1", "clicking exitBtn restores SoftTargetInteract CVar")
+  check(#C.said >= 1, "clicking exitBtn speaks a fishingdone RP line")
+  -- Verify spoken message actually came from C.LINES.ALL.fishingdone.cunning
+  local V = C.ns.RpVoices
+  local who = C.ns.rp.who()
+  local matchedCunning = false
+  for _, raw in ipairs(C.ns.RpClasses.LINES.ALL.fishingdone.cunning) do
+    local made = V.make(raw[2], who.race, who.strength, who.raceName)
+    for _, msg in ipairs(C.said) do
+      if type(msg.msg) == "string" and made:find(msg.msg, 1, true) then matchedCunning = true break end
+    end
+    if matchedCunning then break end
+  end
+  check(matchedCunning, "spoken exit line matches cunning fishingdone pool: " .. tostring(C.said[1] and C.said[1].msg))
+  check(#C.blocked == 0 and #FakeGame.tainted(C) == 0 and #C.env.UISpecialFrames == 0,
+    "clicking exitBtn: zero blocked, zero taint, zero UISpecialFrames")
+
+  -- Clicking exitBtn in combat: safely refused with zero blocked/taint and no speech
+  FM.enter()
+  C.said = {}
+  FakeGame.enterCombat(C)
+  FakeGame.click(C, FM.exitBtn, "LeftButton")
+  check(FM.active and FM.frame:IsShown(), "exitBtn in combat stays active without breaking")
+  check(#C.said == 0 and #C.blocked == 0 and #FakeGame.tainted(C) == 0,
+    "exitBtn in combat: no speech, zero blocked, zero taint")
+  FakeGame.leaveCombat(C)
+
+  -- Clicking exitBtn with NO voice set and NO Equipment Set (slot-by-slot fallback)
+  local CNoSet = mk({
+    charDB = {}, -- no voice set
+    sets = nil,  -- no Equipment Sets
+    equipped = { [5] = { 2001 }, [16] = { 2003 }, [17] = { 2004 } },
+    bags = { [0] = { { id = 19970, count = 1 } } },
+    cvars = { SoftTargetInteract = "0" },
+  })
+  local FM2 = CNoSet.ns.fishingMode
+  FM2.enter()
+  CNoSet.said = {}
+  check(FM2.exitBtn:GetText() == "Back to Work", "no-voice no-set exitBtn reads Back to Work")
+  FakeGame.click(CNoSet, FM2.exitBtn, "LeftButton")
+  check(not FM2.active and not FM2.frame:IsShown() and not FM2.cooler:IsShown(),
+    "no-set exitBtn closes Tacklebox + Cooler")
+  check(CNoSet.env.GetInventoryItemID("player", 16) == 2003 and CNoSet.env.GetInventoryItemID("player", 17) == 2004,
+    "no-set exitBtn restores combat slots via fallback")
+  check(CNoSet.env.GetCVar("SoftTargetInteract") == "0", "no-set exitBtn restores SoftTargetInteract")
+  check(#CNoSet.said >= 1, "no-voice exitBtn still speaks safely using default voice pool")
+  check(#CNoSet.blocked == 0 and #FakeGame.tainted(CNoSet) == 0, "no-voice exitBtn: zero blocked, zero taint")
+
+  -- 11c. Exhaustive validation of C.LINES.ALL.fishingdone across all 7 voices x all races x light/thick
+  local Cl, R = C.ns.RpClasses, C.ns.RpLines
+  local fd = Cl.LINES.ALL and Cl.LINES.ALL.fishingdone
+  check(type(fd) == "table", "C.LINES.ALL.fishingdone exists")
+  local VALID_ANIM = {}
+  for _, a in ipairs(R.ANIMS) do VALID_ANIM[a:upper()] = true end
+  local GENDER = { "%f[%a][Hh]e%f[%A]", "%f[%a][Ss]he%f[%A]", "%f[%a][Hh]is%f[%A]", "%f[%a][Hh]er%f[%A]", "%f[%a][Hh]im%f[%A]" }
+  local RACES = {
+    { key = "troll", name = "Troll" },
+    { key = "orc", name = "Orc" },
+    { key = "tauren", name = "Tauren" },
+    { key = "undead", name = "Scourge" },
+    { key = "skyborne", name = "Skyborne" },
+    { key = "plain", name = "Night Elf" },
+  }
+  local total = 0
+  for _, v in ipairs(V.VOICES) do
+    local list = fd[v.key]
+    check(type(list) == "table" and #list >= 6 and #list <= 8,
+      v.key .. " has 6-8 fishingdone lines, got " .. tostring(list and #list))
+    local seen = {}
+    for i, raw in ipairs(list) do
+      total = total + 1
+      local kind, text, anim = raw[1], raw[2], raw[3]
+      check(kind == "say" or kind == "emote", v.key .. "#" .. i .. " valid kind")
+      check(type(text) == "string" and #text > 0 and #text <= R.LIMIT, v.key .. "#" .. i .. " valid length")
+      check(not seen[text], v.key .. "#" .. i .. " distinct line: " .. text)
+      seen[text] = true
+      check(not text:find("[\128-\255]"), v.key .. "#" .. i .. " plain ASCII: " .. text)
+      if anim ~= nil then
+        local up = tostring(anim):upper()
+        check(not R.TALK_ANIMS[up], v.key .. "#" .. i .. " zero TALK anim: " .. up)
+        check(VALID_ANIM[up], v.key .. "#" .. i .. " valid R.ANIMS token: " .. up)
+      end
+      for _, pat in ipairs(GENDER) do
+        check(not text:find(pat), v.key .. "#" .. i .. " gender-neutral: " .. text)
+      end
+      for _, rc in ipairs(RACES) do
+        for _, strength in ipairs({ "light", "thick" }) do
+          local made = V.make(text, rc.key, strength, rc.name)
+          check(not made:find("[{}]"), v.key .. "#" .. i .. " (" .. rc.key .. "/" .. strength .. ") tokens filled: " .. made)
+          check(#made <= R.LIMIT, v.key .. "#" .. i .. " (" .. rc.key .. "/" .. strength .. ") <= 253 bytes: " .. #made)
+        end
+      end
+    end
+  end
+  check(total >= 42 and total <= 56, "total fishingdone lines across 7 voices in 42..56 range: " .. total)
+end
