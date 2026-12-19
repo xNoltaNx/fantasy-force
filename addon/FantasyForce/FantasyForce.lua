@@ -35,13 +35,15 @@ local function try(fn, ...)
 end
 
 local function str(v)
+  if type(issecretvalue) == "function" and issecretvalue(v) then return "" end
   if type(v) == "string" then return v end
   return ""
 end
 
 local function num(v, default)
+  if type(issecretvalue) == "function" and issecretvalue(v) then return default end
   v = tonumber(v)
-  if v == nil then return default end
+  if v == nil or (type(issecretvalue) == "function" and issecretvalue(v)) then return default end
   return v
 end
 
@@ -248,6 +250,7 @@ end
 
 -- "First Last" from a name function's answer, when it is our full name (its first word ours).
 function names.take(v, short)
+  if type(issecretvalue) == "function" and issecretvalue(v) then return nil end
   if type(v) ~= "string" then return nil end
   v = stripRealm(v):match("^%s*(.-)%s*$")
   if v == "" or not v:find(" ", 1, true) then return nil end
@@ -8178,27 +8181,37 @@ end
 function kos.unitName(unit)
   local short = stripRealm(str((try(UnitName, unit))))
   if short == "" or short == "Unknown" or short:find(" ", 1, true) then return short end
-  return names.take(try(GetUnitName, unit, true), short) or names.take((try(UnitFullName, unit)), short)
-    or names.take(try(UnitPVPName, unit), short) or short
+  return names.take(str((try(GetUnitName, unit, true))), short)
+    or names.take(str((try(UnitFullName, unit))), short)
+    or names.take(str((try(UnitPVPName, unit))), short) or short
 end
 
 -- What the game says of a player unit: { name, class, race, level, guild, guid, me, hostile }, or nil.
 function kos.unitInfo(unit)
-  if not unit or not try(UnitExists, unit) or not try(UnitIsPlayer, unit) then return nil end
+  local function isSecret(v) return type(issecretvalue) == "function" and issecretvalue(v) and true or false end
+  local function safeStr(v)
+    if isSecret(v) or type(v) ~= "string" then return nil end
+    return v ~= "" and v or nil
+  end
+  local function safeBool(v)
+    if isSecret(v) then return false end
+    return v and true or false
+  end
+  if not unit or isSecret(unit) or not safeBool(try(UnitExists, unit)) or not safeBool(try(UnitIsPlayer, unit)) then return nil end
   local name = kos.unitName(unit)
   if name == "" or name == "Unknown" then return nil end
   local _, class = try(UnitClass, unit)
-  local race = try(UnitRace, unit)
-  local level = num(try(UnitLevel, unit), 0)
-  local guild = try(GetGuildInfo, unit)
-  local guid = try(UnitGUID, unit)
-  local side, mine = try(UnitFactionGroup, unit), try(UnitFactionGroup, "player")
-  return { otherSide = side and mine and side ~= mine or false, name = name, class = type(class) == "string" and class ~= "" and class or nil,
-    race = type(race) == "string" and race ~= "" and race or nil, level = level > 0 and level or nil,
-    guild = type(guild) == "string" and guild ~= "" and guild or nil,
-    guid = type(guid) == "string" and guid ~= "" and guid or nil,
-    me = try(UnitIsUnit, unit, "player") and true or false,
-    hostile = (try(UnitCanAttack, "player", unit) or try(UnitIsEnemy, "player", unit)) and true or false }
+  local race = safeStr((try(UnitRace, unit)))
+  local level = num((try(UnitLevel, unit)), 0)
+  local guild = safeStr((try(GetGuildInfo, unit)))
+  local guid = safeStr((try(UnitGUID, unit)))
+  local side, mine = safeStr((try(UnitFactionGroup, unit))), safeStr((try(UnitFactionGroup, "player")))
+  return { otherSide = side and mine and side ~= mine or false, name = name, class = safeStr(class),
+    race = race, level = level > 0 and level or nil,
+    guild = guild,
+    guid = guid,
+    me = safeBool(try(UnitIsUnit, unit, "player")),
+    hostile = safeBool(try(UnitCanAttack, "player", unit)) or safeBool(try(UnitIsEnemy, "player", unit)) }
 end
 
 -- The mark for a unit (nil when it has none, or it's you) and what the game says of it.
@@ -8206,7 +8219,10 @@ end
 -- for all three lists. With nothing marked the unit isn't read at all.
 function kos.forUnit(unit, info)
   if kos.index().count == 0 then return nil, info or nil end
-  if info == nil then info = kos.unitInfo(unit) end
+  if info == nil then
+    local ok, u = pcall(kos.unitInfo, unit)
+    info = ok and u or nil
+  end
   if not info or info.me then return nil, info or nil end
   return kos.find(info.name, info.class, info.guid), info
 end
@@ -8475,7 +8491,8 @@ function kos.updateUnit(unit)
     b = kos.makeUnitBadge(unit)
     kos.frames[unit] = b
   end
-  local info = kos.unitInfo(unit) -- read even with nobody marked: the mark button needs it
+  local okInfo, info = pcall(kos.unitInfo, unit)
+  if not okInfo then info = nil end -- read even with nobody marked: the mark button needs it
   local k = kos.forUnit(unit, info or false)
   if b then
     kos.over(b, b.host)
@@ -8493,10 +8510,14 @@ function kos.updateUnit(unit)
         -- the tag menu: any player with something to set or clear
         show = info and not info.me and #kos.menuEntries(info) > 0
         mb.covered = show and k and true or false
+        try(mb.icon.SetDesaturated, mb.icon, true)
         try(mb.icon.SetAlpha, mb.icon, mb.covered and 0 or 0.75)
         if mb.ring then if mb.covered then mb.ring:Hide() else mb.ring:Show() end end
       else
         show = not k and info and kos.enemy(info) and not kos.refuse(info)
+        mb.covered = false
+        try(mb.icon.SetDesaturated, mb.icon, true)
+        try(mb.icon.SetAlpha, mb.icon, 0.75)
       end
       if show then mb:Show() else mb:Hide() end
     end
@@ -8563,7 +8584,11 @@ function kos.plateAdded(unit)
   clearPlateOwners(plate, unit)
   if unit then kos.plateByUnit[unit] = plate end
   local marked = kos.index().count + toxic.index().count + goat.index().count > 0
-  local info = marked and kos.unitInfo(unit) or false
+  local okInfo, info = false, false
+  if marked then
+    okInfo, info = pcall(kos.unitInfo, unit)
+    if not okInfo then info = false end
+  end
   local k = kos.forUnit(unit, info)
   info = info or nil
   local ok, green = false, false
@@ -8668,19 +8693,20 @@ kos.HARM = { SWING_DAMAGE = true, RANGE_DAMAGE = true, SPELL_DAMAGE = true, SPEL
 
 function kos.myGuid()
   if not kos.guid then
-    local g = try(UnitGUID, "player")
-    kos.guid = type(g) == "string" and g ~= "" and g or nil
+    local g = str((try(UnitGUID, "player")))
+    kos.guid = g ~= "" and g or nil
   end
   return kos.guid
 end
 
 -- A unit now showing the player with that GUID (target, focus, mouseover, a nameplate), for their level and guild.
 function kos.unitByGuid(guid)
-  if not guid then return nil end
+  guid = str(guid)
+  if guid == "" then return nil end
   local list = { "target", "focus", "mouseover" }
   for _, u in ipairs(kos.plateUnits()) do list[#list + 1] = u end
   for _, u in ipairs(list) do
-    if try(UnitGUID, u) == guid then return u end
+    if str((try(UnitGUID, u))) == guid then return u end
   end
   return nil
 end
@@ -8720,14 +8746,18 @@ function kos.hurt()
   if kind == "raid" or kind == "party" then return end
   local list = { "target", "focus", "mouseover" }
   for _, u in ipairs(kos.plateUnits()) do list[#list + 1] = u end
+  local function safeBool(v)
+    if type(issecretvalue) == "function" and issecretvalue(v) then return false end
+    return v and true or false
+  end
   local suspects, seen = {}, {}
   for _, u in ipairs(list) do
-    local g = try(UnitGUID, u)
-    if g and not seen[g] and try(UnitCanAttack, u, "player") and try(UnitIsUnit, u .. "target", "player") then
+    local g = str((try(UnitGUID, u)))
+    if g ~= "" and not seen[g] and safeBool(try(UnitCanAttack, u, "player")) and safeBool(try(UnitIsUnit, u .. "target", "player")) then
       seen[g] = true
-      if try(UnitIsPlayer, u) then
-        if try(UnitAffectingCombat, u) then suspects[#suspects + 1] = { guid = g, unit = u } end
-      elseif not try(UnitPlayerControlled, u) then
+      if safeBool(try(UnitIsPlayer, u)) then
+        if safeBool(try(UnitAffectingCombat, u)) then suspects[#suspects + 1] = { guid = g, unit = u } end
+      elseif not safeBool(try(UnitPlayerControlled, u)) then
         return -- a mob is on you: the hit could be its
       end
     end
@@ -9121,7 +9151,10 @@ function kos.sideUI(list, style)
   -- info as in kos.forUnit; a list with nothing marked doesn't read the unit
   function list.forUnit(unit, info)
     if list.index().count == 0 then return nil, info or nil end
-    if info == nil then info = kos.unitInfo(unit) end
+    if info == nil then
+      local ok, u = pcall(kos.unitInfo, unit)
+      info = ok and u or nil
+    end
     if not info or info.me then return nil, info or nil end
     return list.find(info.name, info.class, info.guid), info
   end
@@ -9247,7 +9280,9 @@ function kos.sideUI(list, style)
 
   -- Mouseover: nothing but a count while nobody is listed.
   function list.seeUnit(unit)
-    if list.index().count == 0 or not try(UnitIsPlayer, unit) then return end
+    if list.index().count == 0 then return end
+    local isP = try(UnitIsPlayer, unit)
+    if (type(issecretvalue) == "function" and issecretvalue(isP)) or not isP then return end
     local k, info = list.forUnit(unit)
     if k then list.spotted(k, info) end
   end
@@ -10352,7 +10387,7 @@ end
 -- game's chat box, and the game then blocks its own slash commands and blames this addon.
 SLASH_FANTASYFORCE1 = "/ff"
 if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(msg)
-  local ok = pcall(function()
+  local ok, err = pcall(function()
     local typed = str(msg):gsub("^%s+", ""):gsub("%s+$", "")
     msg = typed:lower()
     if msg == "kos" or msg:sub(1, 4) == "kos " then
@@ -10416,18 +10451,19 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       print_("there's no /ff " .. msg .. ": /ff help lists the commands.")
     end
   end)
-  if not ok then print_("something went wrong.") end
+  if not ok then print_("something went wrong (" .. tostring(err) .. ").") end
 end end
 
 -- For AccentChat.lua (loaded after this file) and the tests.
 if type(ns) == "table" then
+  ns.secret = function(v) return type(issecretvalue) == "function" and issecretvalue(v) and true or false end
   ns.try, ns.str, ns.print, ns.after = try, str, print_, after
   ns.printHelp, ns.onSettingChanged = ui.printHelp, ui.changed
   ns.fullName = names.fullOf -- a member's full name from a first name typed alone (the accent line's /w)
   ns.ff = { ui = ui, panel = panel, cmd = cmd, asks = asks, names = names, kos = kos, toxic = toxic, goat = goat,
     views = { Bank = bankWindow, Crafts = craftsWindow, Guild = guildView, Kos = kosView, Site = siteView } }
   -- for Tithe.lua (loaded after this file): the pieces of this one it builds on
-  ns.ffx = { initDB = initDB, num = num, readName = readName, myGuild = myGuild, isOfficer = isOfficer,
+  ns.ffx = { initDB = initDB, num = num, secret = ns.secret, readName = readName, myGuild = myGuild, isOfficer = isOfficer,
     gameColor = gameColor, classHex = classHex, ago = ago, newFrame = newFrame, hideTooltip = hideTooltip,
     shiftDown = shiftDown, whisper = whisper, linkInChat = linkInChat, onlineNames = onlineNames,
     stripRealm = stripRealm, itemName = itemName, itemIcon = itemIcon, itemLink = itemLink, itemInfo = itemInfo,

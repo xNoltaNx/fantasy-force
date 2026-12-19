@@ -1145,3 +1145,188 @@ do
   local emptyIdx = S.kosIndex({ ["pip swiftwind"] = { name = "Pip Swiftwind", state = "goated", guid = "" } }, "goated")
   check(S.findKos(emptyIdx, "Bob Stone", "WARRIOR", "") == nil, "empty-string GUID never matches another player")
 end
+
+-- ------------------------------------------- WoW Forever 12.0 secret values (issecretvalue) --
+-- Regression: on Forever's 12.0 engine, secret strings/numbers/booleans report normal Lua types
+-- ("string"/"number"/"boolean") yet throw on comparisons, indexing, arithmetic, or concatenation.
+-- Guarding str/num, kos.unitName, kos.unitInfo, and kos.updateUnit ensures GOATED target icons
+-- never stay stuck lit up when switching targets, and slash errors surface the real message.
+do
+  local rawType, rawTonumber, prevSecret = _G.type, _G.tonumber, _G.issecretvalue
+  local secretMT = {
+    __eq = function() error("attempt to compare secret value") end,
+    __lt = function() error("attempt to compare secret value") end,
+    __le = function() error("attempt to compare secret value") end,
+    __concat = function() error("attempt to concatenate secret value") end,
+    __tostring = function() error("attempt to tostring secret value") end,
+    __index = function() error("attempt to index secret value") end,
+    __len = function() error("attempt to get length of secret value") end,
+    __add = function() error("attempt to perform arithmetic on secret value") end,
+  }
+  local function isMockSecret(v)
+    return rawType(v) == "table" and getmetatable(v) == secretMT
+  end
+  local function mkSecret(kind)
+    return setmetatable({ _secretKind = kind }, secretMT)
+  end
+
+  local SECRET_STR = mkSecret("string")
+  local SECRET_STR2 = mkSecret("string")
+  local SECRET_NUM = mkSecret("number")
+  local SECRET_BOOL = mkSecret("boolean")
+
+  _G.issecretvalue = isMockSecret
+  _G.type = function(v)
+    if isMockSecret(v) then return rawget(v, "_secretKind") end
+    return rawType(v)
+  end
+  _G.tonumber = function(v, base)
+    if isMockSecret(v) then
+      if rawget(v, "_secretKind") == "number" then return v end
+      error("attempt to convert secret value")
+    end
+    return rawTonumber(v, base)
+  end
+
+  local okRun, runErr = pcall(function()
+    local F = mk("Fenris Frost", "MAGE", "Player-1-F", { sendAddon = function() return 0 end })
+    clients[#clients] = nil
+    F.fire("PLAYER_LOGIN")
+    F.fire("GUILD_ROSTER_UPDATE")
+    local kosF, goatF, toxicF = F.ns.ff.kos, F.ns.ff.goat, F.ns.ff.toxic
+
+    -- 1. ns.secret / ns.ffx.secret / ns.str / ns.ffx.num safely handle secret values
+    check(type(F.ns.secret) == "function" and type(F.ns.ffx.secret) == "function",
+      "ns.secret and ns.ffx.secret are exported")
+    check(F.ns.secret(SECRET_STR) == true and F.ns.ffx.secret(SECRET_NUM) == true
+      and F.ns.secret(SECRET_BOOL) == true and F.ns.secret("plain") == false and F.ns.secret(nil) == false,
+      "ns.secret distinguishes secret values from plain ones")
+    check(F.ns.str(SECRET_STR) == "" and F.ns.str(SECRET_NUM) == "" and F.ns.str("ok") == "ok",
+      "ns.str returns empty string on secret values")
+    check(F.ns.ffx.num(SECRET_NUM, 77) == 77 and F.ns.ffx.num(SECRET_STR, 77) == 77 and F.ns.ffx.num("42", 77) == 42,
+      "ns.ffx.num returns default on secret values")
+
+    -- Mark PIP GOATED (with stored guid "Player-1-P")
+    setTarget(F, PIP)
+    F.slash("goat carried Scholomance")
+    check(F.db().goated["pip swiftwind"] and F.db().goated["pip swiftwind"].guid == "Player-1-P",
+      "PIP marked GOATED with guid")
+    check(shown(goatF.frames.target), "GOATED target icon lights up on PIP")
+
+    local BOB = { name = "Bob Stone", class = "WARRIOR", race = "Human", level = 60, guid = "Player-1-BOB" }
+
+    -- 2. Switch target from GOATED PIP to unmarked groupmate BOB whose UnitGUID is secret
+    local bobSecretGuid = { name = "Bob Stone", class = "WARRIOR", race = "Human", level = 60, guid = SECRET_STR }
+    setTarget(F, bobSecretGuid)
+    check(not shown(goatF.frames.target), "GOATED icon hides immediately when switching to unmarked groupmate with secret GUID")
+    local bobInfo = kosF.unitInfo("target")
+    check(bobInfo and bobInfo.name == "Bob Stone" and bobInfo.guid == nil,
+      "unitInfo leaves guid nil when UnitGUID is secret instead of leaking or aborting")
+
+    -- 3. Target GOATED PIP whose UnitGUID is secret -> STILL matches by name/class and lights up!
+    local pipSecretGuid = { name = "Pip Swiftwind", class = "PRIEST", race = "Gnome", level = 60, guid = SECRET_STR }
+    setTarget(F, pipSecretGuid)
+    check(shown(goatF.frames.target), "GOATED player with secret UnitGUID still matches by name/class and shows icon")
+
+    -- 4. Switch from GOATED PIP to unmarked player with secret UnitName -> hides cleanly without throwing
+    setTarget(F, { name = SECRET_STR, class = "WARRIOR", level = 60, guid = "Player-1-BOB" })
+    check(not shown(goatF.frames.target), "secret UnitName hides GOATED icon cleanly")
+
+    -- 5. Switch from GOATED PIP to unmarked player with secret UnitIsPlayer / UnitExists -> hides cleanly
+    setTarget(F, PIP)
+    check(shown(goatF.frames.target), "back on PIP")
+    local origIsPlayer, origExists = F.env.UnitIsPlayer, F.env.UnitExists
+    F.env.UnitIsPlayer = function(u) if u == "target" then return SECRET_BOOL end return origIsPlayer(u) end
+    setTarget(F, BOB)
+    F.env.UnitIsPlayer = origIsPlayer
+    check(not shown(goatF.frames.target), "secret UnitIsPlayer hides GOATED icon cleanly")
+
+    setTarget(F, PIP)
+    check(shown(goatF.frames.target), "back on PIP before secret UnitExists")
+    F.env.UnitExists = function(u) if u == "target" then return SECRET_BOOL end return origExists(u) end
+    setTarget(F, BOB)
+    F.env.UnitExists = origExists
+    check(not shown(goatF.frames.target), "secret UnitExists hides GOATED icon cleanly")
+
+    -- 6. Switch from GOATED PIP to unmarked player with secret GetGuildInfo, UnitFactionGroup,
+    --    UnitLevel, UnitClass, UnitRace, UnitIsUnit, UnitCanAttack, UnitIsEnemy, GetUnitName/UnitFullName/UnitPVPName
+    setTarget(F, PIP)
+    check(shown(goatF.frames.target), "back on PIP before secret guild/faction/level/combat flags")
+    local origFaction = F.env.UnitFactionGroup
+    local origIsUnit, origCanAttack, origIsEnemy = F.env.UnitIsUnit, F.env.UnitCanAttack, F.env.UnitIsEnemy
+    local origGetUnitName, origFullName, origPvpName = F.env.GetUnitName, F.env.UnitFullName, F.env.UnitPVPName
+    F.env.UnitFactionGroup = function(u) return u == "player" and SECRET_STR2 or SECRET_STR end
+    F.env.UnitIsUnit = function() return SECRET_BOOL end
+    F.env.UnitCanAttack = function() return SECRET_BOOL end
+    F.env.UnitIsEnemy = function() return SECRET_BOOL end
+    F.env.GetUnitName = function() return SECRET_STR end
+    F.env.UnitFullName = function() return SECRET_STR end
+    F.env.UnitPVPName = function() return SECRET_STR end
+    setTarget(F, { name = "Bob", class = SECRET_STR, race = SECRET_STR, level = SECRET_NUM, guild = SECRET_STR, guid = SECRET_STR })
+    local infoAllSecret = kosF.unitInfo("target")
+    F.env.UnitFactionGroup = origFaction
+    F.env.UnitIsUnit, F.env.UnitCanAttack, F.env.UnitIsEnemy = origIsUnit, origCanAttack, origIsEnemy
+    F.env.GetUnitName, F.env.UnitFullName, F.env.UnitPVPName = origGetUnitName, origFullName, origPvpName
+    check(not shown(goatF.frames.target), "secret guild/faction/level/flags hides GOATED icon cleanly")
+    check(infoAllSecret and infoAllSecret.name == "Bob" and infoAllSecret.guild == nil and infoAllSecret.guid == nil
+      and infoAllSecret.class == nil and infoAllSecret.race == nil and infoAllSecret.level == nil
+      and infoAllSecret.otherSide == false and infoAllSecret.me == false and infoAllSecret.hostile == false,
+      "secret optional unitInfo fields sanitize to nil/false without throwing")
+
+    -- 7. kos.updateUnit catches unexpected kos.unitInfo errors and still hides previous target's badges
+    setTarget(F, PIP)
+    check(shown(goatF.frames.target), "PIP badge lit before forced unitInfo error")
+    local origUnitInfo = kosF.unitInfo
+    kosF.unitInfo = function() error("unexpected engine secret error") end
+    setTarget(F, BOB)
+    kosF.unitInfo = origUnitInfo
+    check(not shown(goatF.frames.target) and not shown(kosF.frames.target) and not shown(toxicF.frames.target),
+      "kos.updateUnit hides badges even if kos.unitInfo throws")
+
+    -- 8. Hovering markButton then switching from GOATED player to non-GOATED player resets icon to desaturated + 0.75 alpha
+    local FP = mk("Fenris Pad", "MAGE", "Player-1-FP", { gamepad = true, sendAddon = function() return 0 end })
+    clients[#clients] = nil
+    FP.fire("PLAYER_LOGIN")
+    FP.fire("GUILD_ROSTER_UPDATE")
+    setTarget(FP, PIP)
+    FP.slash("goat clutch decurse")
+    check(shown(FP.ns.ff.goat.frames.target), "pad client shows GOATED badge on PIP")
+    local mb = FP.ns.ff.kos.frames.target.markButton
+    check(mb and shown(mb), "pad client shows markButton on PIP")
+    mb._scripts.OnEnter(mb)
+    check(mb.icon._desaturated == false and mb.icon._alpha == 1, "hovering markButton lights up its icon")
+    setTarget(FP, BOB)
+    check(not shown(FP.ns.ff.goat.frames.target), "switching from PIP to BOB hides GOATED badge")
+    check(mb.icon._desaturated == true and mb.icon._alpha == 0.75,
+      "switching target while hovering markButton resets icon to desaturated + 0.75 alpha")
+
+    -- Same on non-pad client: hovering enemy markButton then switching target resets icon
+    local origCanAttackF = F.env.UnitCanAttack
+    F.env.UnitCanAttack = function() return true end
+    setTarget(F, BOB)
+    local mbF = kosF.frames.target.markButton
+    check(mbF and shown(mbF), "non-pad client shows markButton on enemy target")
+    mbF._scripts.OnEnter(mbF)
+    check(mbF.icon._desaturated == false and mbF.icon._alpha == 1, "hovering non-pad markButton lights up its icon")
+    setTarget(F, { name = "Rex Vale", class = "ROGUE", level = 60, guid = "Player-1-REX" })
+    F.env.UnitCanAttack = origCanAttackF
+    check(mbF.icon._desaturated == true and mbF.icon._alpha == 0.75,
+      "switching target on non-pad client resets markButton icon to desaturated + 0.75 alpha")
+
+    -- 9. Slash command surfaces real error text instead of hiding it
+    local origKosCmd = kosF.command
+    kosF.command = function() error("simulated secret compare failure") end
+    local chatFrom = #F.chat + 1
+    F.slash("kos")
+    kosF.command = origKosCmd
+    check(said(F, "something went wrong", chatFrom) and said(F, "simulated secret compare failure", chatFrom),
+      "slash error prints the underlying error reason")
+
+    -- 10. Zero Blizzard frame taint
+    check(#FakeGame.tainted(F) == 0, "no Blizzard frame taint on Forever client: " .. table.concat(FakeGame.tainted(F), ", "))
+    check(#FakeGame.tainted(FP) == 0, "no Blizzard frame taint on Forever pad client: " .. table.concat(FakeGame.tainted(FP), ", "))
+  end)
+
+  _G.type, _G.tonumber, _G.issecretvalue = rawType, rawTonumber, prevSecret
+  if not okRun then error(runErr, 0) end
+end
