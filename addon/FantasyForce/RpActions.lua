@@ -42,6 +42,55 @@ local function isSecret(v)
   return type(issecretvalue) == "function" and issecretvalue(v) and true or false
 end
 
+-- Whether the character is in an inn, town or capital (IsResting() or active Trade channel), and never inside an
+-- instance (party/raid/pvp/arena/scenario). Safe against WoW Forever 12.0 secret values.
+function A.inTown()
+  if type(IsInInstance) == "function" then
+    local ok, inInst, instType = pcall(IsInInstance)
+    if ok then
+      if isSecret(inInst) or isSecret(instType) then return false end
+      if inInst and instType ~= "none" then return false end
+    end
+  end
+  if type(IsResting) == "function" then
+    local ok, resting = pcall(IsResting)
+    if ok and not isSecret(resting) and resting then return true end
+  end
+  local ta = ns.rpTradeAd
+  local tradeFn = type(ta) == "table" and (ta.tradeChannel or ta.tradeChannelId)
+  if type(tradeFn) == "function" then
+    local ok, tid = pcall(tradeFn)
+    if ok and not isSecret(tid) and tid ~= nil then return true end
+  end
+  return false
+end
+
+-- Whether situation or fly-out option s stays silent right now (always-silent, or townOnly outside town/in instance).
+function A.isSilentNow(s)
+  return type(s) == "table" and (s.silent or (s.townOnly and not A.inTown())) and true or false
+end
+
+-- Opens WoW's Professions Book (K) out of combat, with zero Blizzard frame writes.
+function A.openProfessionsBook()
+  if inCombat() then
+    print_("Professions Book opens out of combat.")
+    return false
+  end
+  if type(ToggleProfessionsBook) == "function" then
+    try(ToggleProfessionsBook)
+    return true
+  end
+  if type(ToggleSpellBook) == "function" then
+    try(ToggleSpellBook, BOOKTYPE_PROFESSION or "professions")
+    return true
+  end
+  if type(ToggleCharacter) == "function" then
+    try(ToggleCharacter, "SkillFrame")
+    return true
+  end
+  return false
+end
+
 -- Live spell texture only when requested (opt.liveIcon) or no explicit icon is set; otherwise Interface\Icons\<opt.icon>.
 function A.spellIcon(opt)
   if opt and (opt.liveIcon or not opt.icon) then
@@ -161,17 +210,20 @@ function rp.castNote(s)
   end
   local spell = A.known(e.spell)
   if not spell then
-    if s.spell or s.silent then return shown(e) .. ": not learned yet." end
+    if s.spell or s.silent or s.townOnly then return shown(e) .. ": not learned yet." end
     return shown(e) .. ": not learned yet, so it only speaks."
   end
   if inCombat() then
-    if s.silent then return (s.casts and "Casts" or "Opens") .. " out of combat." end
+    if s.silent or s.townOnly then return (s.casts and "Casts" or "Opens") .. " out of combat." end
     return "Casts out of combat: in a fight it only speaks."
   end
   -- a long buff or a resurrection: who it goes on now, or that nobody needs it (RpBuffs.lua)
   local pick = A.pickFor(s)
   if pick then return pick.tip end
   if s.silent then return (s.casts and "Casts " or "Opens ") .. spell .. "." end
+  if s.townOnly then
+    return (s.casts and "Casts " or "Opens ") .. spell .. (A.inTown() and " (speaks in town)." or " (silent outside town).")
+  end
   local on = e.on == "friend" and " on your friend, else you." or (e.on == "enemy" and " at your enemy." or ".")
   return "Casts " .. spell .. on
 end
@@ -555,6 +607,10 @@ function A.optionClick(fb, mouse, cast)
     wheel.close()
     return
   end
+  if opt.townOnly and not A.inTown() and not rp.force() then
+    wheel.close()
+    return
+  end
   local said = rp.send(opt.key, nil, rp.shift(), rp.alt(), cast)
   if said then print_(said) else wheel.close() end
 end
@@ -562,14 +618,23 @@ end
 -- ------------------------------------------------------------- action bars --
 
 -- A macro's text for s: its cast (when it has a spell learned), then its line (silent options cast only).
+-- Spells with liveIcon = true prepend #showtooltip <spell> so WoW displays their exact live icon & tooltip natively.
 function A.macroBody(s)
   local cast = A.castLine(s)
-  if type(s) == "table" and s.silent then return cast or "" end
-  return (cast and (cast .. "\n") or "") .. "/rp " .. s.key
+  local prefix = ""
+  if type(s) == "table" and s.liveIcon and cast then
+    local e = A.entry(s)
+    local spell = e and A.known(e.spell)
+    if spell then prefix = "#showtooltip " .. spell .. "\n" end
+  end
+  if type(s) == "table" and s.silent then return cast and (prefix .. cast) or "" end
+  return prefix .. (cast and (cast .. "\n") or "") .. "/rp " .. s.key
 end
 
--- Its picture, as a macro takes it: the icon's file name.
+-- Its picture, as a macro takes it: INV_Misc_QuestionMark for liveIcon spells (driven by #showtooltip),
+-- else the icon's file name (or full Media\... path preserved cleanly).
 function A.macroIcon(s)
+  if type(s) == "table" and s.liveIcon then return R.ICON_NONE end
   local tex = R.iconOf(s)
   if tex:sub(1, #R.ICON_DIR) == R.ICON_DIR then tex = tex:sub(#R.ICON_DIR + 1) end
   return tex
@@ -633,9 +698,12 @@ function A.refreshMacros()
     local idx = num(try(GetMacroIndexByName, name), 0)
     local s = R.find(list, key)
     if idx > 0 and s then
-      local _, _, body = try(GetMacroInfo, idx)
+      local _, curIcon, body = try(GetMacroInfo, idx)
       local want = A.macroBody(s)
-      if body ~= want then pcall(EditMacro, idx, name, nil, want) end
+      local wantIcon = s.liveIcon and A.macroIcon(s) or nil
+      if body ~= want or (wantIcon and curIcon ~= wantIcon) then
+        pcall(EditMacro, idx, name, wantIcon, want)
+      end
     end
   end
 end

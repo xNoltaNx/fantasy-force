@@ -275,20 +275,25 @@ do
   tick(Z, 0.3)
   local keys = {}
   for _, rb in ipairs(out(Z)) do keys[#keys + 1] = rb.item.sit.key end
-  check(table.concat(keys, ",") == TALK_MAGE, "the twelve, round it: " .. table.concat(keys, ","))
+  local TALK_MAGE_2RING = "yes,laugh,no,hello,thanks,yw,sorry,grats,victory,group,taunt,fight,death,bye,welcome,recruit,mage"
+  check(table.concat(keys, ",") == TALK_MAGE_2RING, "the twelve in 2-ring compass order: " .. table.concat(keys, ","))
   for _, o in ipairs(slices(Z)) do
     if o ~= talk then check(abs(o:GetAlpha() - W.BACK_ALPHA) < 0.005, o.sit.label .. " well back") end
   end
   clearOfPie(Z, "Talk's bubble")
-  check(out(Z)[1].angle == 0, "Talk bubble item #1 is North-fixed at 12:00")
+  check(G.cur.geo and G.cur.geo.twoRing and out(Z)[1].item.sit.key == "yes" and angleOff(out(Z)[1].angle, 0) < 1e-6 and out(Z)[4].item.sit.key == "hello" and angleOff(out(Z)[4].angle, 3 * pi / 2) < 1e-6,
+    "2-ring Talk places Hello at West (270 deg) on inner ring")
+  check(out(Z)[5].item.sit.key == "thanks" and out(Z)[5].angle == 0,
+    "2-ring Talk outer ring starts North-fixed at 12:00 (Thanks)")
   local trx, try_ = G.ringCentre()
   mouse(Z, trx + 3, try_ - 2)
   tick(Z, 0.1)
   for _, rb in ipairs(out(Z)) do check(not rb.hover, "in its middle dead zone nothing is picked (" .. rb.item.label .. ")") end
   local grats = ringFor(Z, "grats")
   check(grats.item.icon == R.ICON_DIR .. R.ICONS.grats, "Grats wears its own picture in the bubble")
-  toward(Z, grats, 90)
-  check(grats.hover and grats.label:GetAlpha() > 0.9 and grats.label:GetText() == "Grats", "toward Grats: picked, its name showing")
+  toward(Z, grats, 110)
+  check(grats.hover and G.bub.centerLabel and G.bub.centerLabel:GetText() == "Grats" and G.bub.centerHud:GetAlpha() > 0.9,
+    "toward Grats: picked, live center label showing Grats")
   local n, casts = #(Z.said or {}), #(Z.casts or {})
   FakeGame.keyUp(Z, "T")
   check(#(Z.casts or {}) == casts, "a line only: nothing cast")
@@ -299,7 +304,8 @@ do
   for _, key in ipairs({ "hello", "taunt", "mage", "victory" }) do
     flickTo(Z, "talk")
     tick(Z, 0.2)
-    toward(Z, ringFor(Z, key), 90)
+    local rb = ringFor(Z, key)
+    toward(Z, rb, rb.ringIdx == 1 and G.cur.geo.innerR or G.cur.geo.outerR)
     n = #(Z.said or {})
     FakeGame.keyUp(Z, "T")
     check(sentLine(Z, key, n), key .. ": its line")
@@ -310,7 +316,7 @@ do
   Z.env.IsInGroup = function() return true end
   flickTo(Z, "talk")
   tick(Z, 0.2)
-  toward(Z, ringFor(Z, "hello"), 90)
+  toward(Z, ringFor(Z, "hello"), G.cur.geo.innerR)
   n = #(Z.said or {})
   Z.shift = true
   FakeGame.keyUp(Z, "T")
@@ -321,7 +327,7 @@ do
   Z.ns.rp.setChatWay("say")
   flickTo(Z, "talk")
   tick(Z, 0.2)
-  toward(Z, ringFor(Z, "hello"), 90)
+  toward(Z, ringFor(Z, "hello"), G.cur.geo.innerR)
   n = #(Z.said or {})
   Z.shift = true
   FakeGame.keyUp(Z, "T")

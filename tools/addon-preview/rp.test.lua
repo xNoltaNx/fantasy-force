@@ -125,10 +125,11 @@ do
   local seen = {}
   for _, s in ipairs(R.onWheel(set, nil)) do
     local icon = R.iconOf(s)
-    check(type(icon) == "string" and icon:find("^Interface\\Icons\\"), s.label .. " has a game icon: " .. tostring(icon))
+    local isCustom = type(icon) == "string" and icon:find("^Interface\\AddOns\\FantasyForce\\Media\\Rp") ~= nil
+    check(type(icon) == "string" and (icon:find("^Interface\\Icons\\") or isCustom), s.label .. " has a game or addon icon: " .. tostring(icon))
     check(not seen[icon], s.label .. " shares its icon with " .. tostring(seen[icon]))
     seen[icon] = s.label
-    check(R.choice(icon), s.label .. "'s icon is one of the picker's choices")
+    check(isCustom or R.choice(icon), s.label .. "'s icon is one of the picker's choices or a custom Talk medallion")
   end
   local by = {}
   for _, s in ipairs(set) do by[s.key] = R.iconOf(s) end

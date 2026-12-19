@@ -610,10 +610,15 @@ do
   for _, case in ipairs({
     { slice = "portal", child = "orgrimmar", overlay = "orgrimmar" },
     { slice = "talk", child = "hello", overlay = nil },
-    { slice = "professions", child = "tailoring", overlay = "tailoring" },
+    { slice = "professions", child = "tailoring", overlay = "tailoring", hover = true },
   }) do
     tapOpen(Z)
-    FakeGame.click(Z, sliceFor(Z, case.slice), "LeftButton")
+    local sl = sliceFor(Z, case.slice)
+    if case.hover then
+      sl._scripts.OnEnter(sl)
+    else
+      FakeGame.click(Z, sl, "LeftButton")
+    end
     tick(Z, 0.4)
     check(G.isOpen(), case.slice .. ": nested bubble opens")
     local target = case.overlay and A.overlays[case.overlay] or ringButtonFor(case.child)

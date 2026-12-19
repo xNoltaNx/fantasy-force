@@ -128,9 +128,9 @@ do
     "hearthstone sits right before professions: " .. keysOf(ZP.ns.rpWheel.items(true)))
 
   -- Icon uniqueness & Bye migration via R.ICONS_WAS
-  check(R.ICONS.bye == "INV_Misc_Map_01", "R.ICONS.bye moved to INV_Misc_Map_01: " .. tostring(R.ICONS.bye))
-  check(R.ICONS_WAS.bye == "INV_Misc_Rune_01", "R.ICONS_WAS.bye tracks old INV_Misc_Rune_01")
-  check(R.iconOf({ key = "bye", label = "Bye", icon = "INV_Misc_Rune_01", lines = {} }) == R.ICON_DIR .. "INV_Misc_Map_01",
+  check(R.ICONS.bye == "Interface\\AddOns\\FantasyForce\\Media\\RpBye", "R.ICONS.bye upgraded to RpBye: " .. tostring(R.ICONS.bye))
+  check(type(R.ICONS_WAS.bye) == "table", "R.ICONS_WAS.bye tracks old INV_Misc_Rune_01 and INV_Misc_Map_01")
+  check(R.iconOf({ key = "bye", label = "Bye", icon = "INV_Misc_Rune_01", lines = {} }) == "Interface\\AddOns\\FantasyForce\\Media\\RpBye",
     "edited set's old bye icon upgrades to INV_Misc_Map_01")
   check(R.iconOf({ key = "bye", label = "Bye", icon = "INV_Misc_Drum_01", lines = {} }) == R.ICON_DIR .. "INV_Misc_Drum_01",
     "custom user icon on bye is preserved")

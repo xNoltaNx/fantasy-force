@@ -1,10 +1,11 @@
 -- Professions on the pie (RpClasses' C.ALL: every class's), on pretend characters (run by kos.test.ts). The Director,
--- 18 Dec: "let's add a professions bubble to the pie (able to be disabled too)" and "let's have no voice lines when
--- opening professions generally". One Professions slice whose nested choices are the character's own professions that
--- do something when cast: the ones that open their window, Smelting for a miner, Disenchant for an enchanter, and
--- Fishing; only those known (cast by name: the best rank); none known, no slice. Opening a profession window is silent
--- (no RP line); Fishing and Disenchant still speak and rest as every spell's line does. Wheel spells has its tick (on
--- to start) and each profession's under it.
+-- 18 Dec: "let's add a professions bubble to the pie (able to be disabled too)" and 19 Dec: "can we detect if in town
+-- and do RP lines for professions when opening only while in town?" (Inns, towns & capitals: IsResting() + Trade
+-- channel fallback, silent outside town and inside instances). One Professions slice whose nested choices are the
+-- character's own professions that do something when cast: the ones that open their window (townOnly = true), Smelting
+-- for a miner, Disenchant for an enchanter, and Fishing; only those known (cast by name: the best rank); none known, no
+-- slice. Fishing, Disenchant and Mage Comprehend Scroll speak anywhere; Bait and Tackle, Study and Campfire Kits stay
+-- always silent. Wheel spells has its tick (on to start) and each profession's under it.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -118,7 +119,7 @@ local function clickFrom(c, key)
   if not (c.env.FantasyForceRpIcon and c.env.FantasyForceRpIcon:IsVisible()) then FakeGame.runSlash(c, "/rp") end
   FakeGame.click(c, c.env.FantasyForceRpIcon, "LeftButton")
   tick(c, 0.4)
-  FakeGame.click(c, sliceFor(c, "professions"), "LeftButton")
+  local ps = sliceFor(c, "professions") ps._scripts.OnEnter(ps)
   tick(c, 0.7)
   local overlay = c.env["FantasyForceRpCast_" .. key]
   check(overlay and overlay:IsVisible(), key .. " has a secure overlay button")
@@ -155,10 +156,18 @@ do
     check(type(f.spell) == "string" and f.icon and #f.lines >= 4, f.key .. ": a spell, a picture and its lines")
   end
   check(#p.lines >= 4, "the slice's own lines (its right-click list)")
-  -- /rp alchemy speaks, as /rp orgrimmar does
+  -- /rp alchemy stays silent outside town, speaks with an explicit line index, and speaks in town
   local n = #(Z.said or {})
   FakeGame.runSlash(Z, "/rp alchemy")
-  check(#Z.said > n, "/rp alchemy says a line")
+  check(#(Z.said or {}) == n, "/rp alchemy stays silent outside town")
+  FakeGame.runSlash(Z, "/rp alchemy 1")
+  check(#(Z.said or {}) > n, "/rp alchemy 1 speaks outside town for auditioning")
+  Z.resting = true
+  run(310)
+  n = #(Z.said or {})
+  FakeGame.runSlash(Z, "/rp alchemy")
+  check(#(Z.said or {}) > n, "/rp alchemy says a line in town")
+  Z.resting = false
 end
 
 -- None known: no slice. An enchanter's Disenchant and a miner's Smelting; a warrior has it as a mage does.
@@ -178,39 +187,180 @@ do
 end
 
 -- -------------------------------------------------------------- casting --
--- Opening any of the 9 window-opening professions by flick OR click casts/opens it silently (zero chat messages,
--- nothing printed, wheel/pie closes); Fishing and Disenchant still cast AND speak (resting independently).
+-- All 9 window-opening professions are townOnly = true: silent outside town and inside instances,
+-- speaking in inns, towns & capitals (IsResting() + Trade-channel fallback), obeying spell rest timers,
+-- and forceable with Ctrl or explicit /rp <key> <n>. Fishing and Disenchant speak anywhere; Bait & Tackle,
+-- Study and Campfire Kits stay always silent.
 do
-  local SILENT = {
+  local TOWN_ONLY = {
     { "alchemy", "Alchemy" }, { "blacksmithing", "Blacksmithing" }, { "enchanting", "Enchanting" },
     { "engineering", "Engineering" }, { "leatherworking", "Leatherworking" }, { "tailoring", "Tailoring" },
     { "smelting", "Smelting" }, { "cooking", "Cooking" }, { "firstaid", "First Aid" },
   }
   local every = {}
-  for _, p in ipairs(SILENT) do every[p[2]] = true end
+  for _, p in ipairs(TOWN_ONLY) do every[p[2]] = true end
   every.Fishing, every.Disenchant = true, true
+  every["Bait and Tackle"], every["Comprehend Scroll"], every.Study = true, true, true
   local X = mk("Zuljin Ashtusk", "MAGE", with(MAGE, every))
-  local R, W = X.ns.RpLines, X.ns.rpWheel
+  local R, W, A, C = X.ns.RpLines, X.ns.rpWheel, X.ns.rpActions, X.ns.RpClasses
 
-  -- All 9 window-opening professions: flick AND click cast silently
-  for _, p in ipairs(SILENT) do
+  local function saysOwnLine(sit, said)
+    if type(said) ~= "table" or #said == 0 then return false end
+    for _, l in ipairs(sit.lines or {}) do
+      local act, sp = R.split(l)
+      for _, m in ipairs(said) do if m == act or m == sp then return true end end
+    end
+    return false
+  end
+
+  -- 1) Flags: exact 9 profession window entries are townOnly = true and not silent;
+  --    Bait & Tackle, Study, and Campfire Kits stay silent = true; Fishing, Disenchant, Comprehend Scroll have neither.
+  for _, p in ipairs(TOWN_ONLY) do
+    local opt = R.find(X.ns.rp.list(), p[1])
+    check(opt and opt.townOnly == true and not opt.silent,
+      p[1] .. " must have townOnly=true and not silent: townOnly=" .. tostring(opt and opt.townOnly) .. " silent=" .. tostring(opt and opt.silent))
+  end
+  for _, key in ipairs({ "baitandtackle", "study" }) do
+    local opt = R.find(X.ns.rp.list(), key)
+    check(opt and opt.silent == true and not opt.townOnly,
+      key .. " must stay silent=true and not townOnly")
+  end
+  for _, kit in ipairs(C.CAMPFIRE_KITS) do
+    check(kit.silent == true and not kit.townOnly, kit.key .. " must stay silent=true and not townOnly")
+  end
+  for _, key in ipairs({ "disenchant", "fishing", "comprehendscroll" }) do
+    local opt = R.find(X.ns.rp.list(), key)
+    check(opt and not opt.silent and not opt.townOnly,
+      key .. " must have neither silent nor townOnly")
+  end
+
+  -- 2) A.inTown() & A.isSilentNow() detection across open world, inn/town (IsResting), capital (Trade channel),
+  --    instances (party/raid/pvp/arena even when resting + Trade), and WoW 12.0 secret values.
+  local ench = R.find(X.ns.rp.list(), "enchanting")
+  local bait = R.find(X.ns.rp.list(), "baitandtackle")
+  local fishing = R.find(X.ns.rp.list(), "fishing")
+  check(type(A.inTown) == "function" and type(A.isSilentNow) == "function", "A.inTown and A.isSilentNow exist")
+
+  -- Open world
+  X.resting, X.tradeChannel, X.inInstance, X.instanceType = false, nil, false, "none"
+  check(A.inTown() == false, "open world: A.inTown() == false")
+  check(A.isSilentNow(ench) == true, "open world: townOnly enchanting is silent")
+  check(A.isSilentNow(bait) == true, "open world: silent baitandtackle is silent")
+  check(A.isSilentNow(fishing) == false, "open world: fishing is not silent")
+
+  -- Inn / town (IsResting() true, no Trade channel)
+  X.resting = true
+  check(A.inTown() == true, "resting in inn/town: A.inTown() == true")
+  check(A.isSilentNow(ench) == false, "resting in inn/town: townOnly enchanting speaks")
+  check(A.isSilentNow(bait) == true, "resting in inn/town: silent baitandtackle still silent")
+
+  -- Capital city fallback via Trade channel (even if IsResting() false)
+  X.resting, X.tradeChannel = false, 2
+  check(A.inTown() == true, "Trade channel in capital: A.inTown() == true")
+  check(A.isSilentNow(ench) == false, "Trade channel in capital: townOnly enchanting speaks")
+
+  -- Instances ALWAYS return false even if IsResting() and Trade channel are active
+  for _, itype in ipairs({ "party", "raid", "pvp", "arena", "scenario" }) do
+    X.resting, X.tradeChannel, X.inInstance, X.instanceType = true, 2, true, itype
+    check(A.inTown() == false, "instance (" .. itype .. "): A.inTown() == false even if resting")
+    check(A.isSilentNow(ench) == true, "instance (" .. itype .. "): townOnly enchanting is silent")
+  end
+
+  -- WoW 12.0 secret value safety (issecretvalue)
+  local secretVal = setmetatable({}, {
+    __eq = function() error("cannot compare secret value", 2) end,
+    __tostring = function() error("cannot stringify secret value", 2) end,
+    __concat = function() error("cannot concat secret value", 2) end,
+  })
+  X.env.issecretvalue = function(v) return v == secretVal end
+  X.resting, X.tradeChannel, X.inInstance, X.instanceType = true, 2, secretVal, "none"
+  check(A.inTown() == false, "secret IsInInstance inInstance -> safe false")
+  X.inInstance, X.instanceType = false, secretVal
+  check(A.inTown() == false, "secret IsInInstance instanceType -> safe false")
+  X.inInstance, X.instanceType, X.resting, X.tradeChannel = false, "none", secretVal, nil
+  check(A.inTown() == false, "secret IsResting without Trade -> safe false")
+  X.resting, X.channels = false, { { id = secretVal, name = secretVal, disabled = false } }
+  check(A.inTown() == false, "secret GetChannelList -> safe false")
+  X.env.issecretvalue = nil
+  X.channels, X.resting, X.tradeChannel, X.inInstance, X.instanceType = nil, false, nil, false, "none"
+
+  -- 3) Outside town: all 9 window-opening professions flick AND click silently (rest timer untouched)
+  for _, p in ipairs(TOWN_ONLY) do
     local key, spell = p[1], p[2]
     local cast, said, printed = castFrom(X, key)
     check(cast == spell, "flick " .. key .. " casts " .. spell .. ": " .. tostring(cast))
-    check(#said == 0, "flick " .. key .. " speaks zero RP lines: " .. tostring(said[1]))
-    check(printed == 0, "flick " .. key .. " prints nothing to chat: " .. tostring(printed))
+    check(#said == 0, "flick " .. key .. " speaks zero RP lines outside town: " .. tostring(said[1]))
+    check(printed == 0, "flick " .. key .. " prints nothing to chat outside town: " .. tostring(printed))
     check(not W.shown(), "flick " .. key .. " closes the pie")
 
     cast, said, printed = clickFrom(X, key)
     check(cast == spell, "click " .. key .. " casts " .. spell .. ": " .. tostring(cast))
-    check(#said == 0, "click " .. key .. " speaks zero RP lines: " .. tostring(said[1]))
-    check(printed == 0, "click " .. key .. " prints nothing to chat: " .. tostring(printed))
+    check(#said == 0, "click " .. key .. " speaks zero RP lines outside town: " .. tostring(said[1]))
+    check(printed == 0, "click " .. key .. " prints nothing to chat outside town: " .. tostring(printed))
     check(not W.shown(), "click " .. key .. " closes the wheel")
+    check(X.ns.rp.restLeft(R.find(X.ns.rp.list(), key)) == 0, key .. " silent open does not advance rest timer")
   end
 
-  -- Professions -> Fishing enters Fishing Mode (stays classic Fishing without duplicating main-pie Combat Gear); Disenchant still casts & speaks
+  -- 4) Inside an instance (even with resting = true): Enchanting & Cooking stay 100% silent on flick, click & macro
+  X.resting, X.inInstance, X.instanceType = true, true, "party"
+  for _, p in ipairs({ { "enchanting", "Enchanting" }, { "cooking", "Cooking" } }) do
+    local cast, said, printed = castFrom(X, p[1])
+    check(cast == p[2] and #said == 0 and printed == 0 and not W.shown(),
+      "instance flick " .. p[1] .. " is 100% silent and closes pie")
+    cast, said, printed = clickFrom(X, p[1])
+    check(cast == p[2] and #said == 0 and printed == 0 and not W.shown(),
+      "instance click " .. p[1] .. " is 100% silent and closes wheel")
+  end
+  X.resting, X.inInstance, X.instanceType = false, false, "none"
+
+  -- 5) In town (resting = true): Enchanting & Cooking speak shaped RP lines on flick & click, obey rest timer, and Ctrl forces
+  X.resting = true
+  local cast, said, printed = castFrom(X, "enchanting")
+  check(cast == "Enchanting" and saysOwnLine(ench, said) and printed == 0 and not W.shown(),
+    "in-town flick enchanting speaks a shaped RP line and closes pie: " .. tostring(said[1]))
+  -- Immediate re-open obeys spell rest timer (casts quietly)
+  tick(X, 2)
+  cast, said, printed = clickFrom(X, "enchanting")
+  check(cast == "Enchanting" and #said == 0 and printed == 0 and not W.shown(),
+    "in-town click enchanting during rest casts quietly")
+  -- Holding Ctrl forces a line even while resting
+  X.ctrl = true
+  cast, said, printed = clickFrom(X, "enchanting")
+  X.ctrl = false
+  check(cast == "Enchanting" and saysOwnLine(ench, said) and not W.shown(),
+    "in-town Ctrl+click enchanting forces a line during rest: " .. tostring(said[1]))
+
+  -- Capital city via Trade channel fallback (IsResting false, Trade channel active) -> Cooking speaks on click
+  X.resting, X.tradeChannel = false, 2
+  local cooking = R.find(X.ns.rp.list(), "cooking")
+  cast, said, printed = clickFrom(X, "cooking")
+  check(cast == "Cooking" and saysOwnLine(cooking, said) and printed == 0 and not W.shown(),
+    "capital Trade-channel click cooking speaks a shaped RP line: " .. tostring(said[1]))
+  -- Immediate flick while resting casts quietly
+  tick(X, 2)
+  cast, said, printed = castFrom(X, "cooking")
+  check(cast == "Cooking" and #said == 0 and printed == 0 and not W.shown(),
+    "capital flick cooking during rest casts quietly")
+
+  -- Outside town, Ctrl forces a line on both flick and click
+  X.resting, X.tradeChannel = false, nil
+  run(310)
+  X.ctrl = true
+  cast, said, printed = castFrom(X, "enchanting")
+  X.ctrl = false
+  check(cast == "Enchanting" and saysOwnLine(ench, said) and not W.shown(),
+    "outside-town Ctrl+flick enchanting forces a line: " .. tostring(said[1]))
+  run(310)
+  X.ctrl = true
+  cast, said, printed = clickFrom(X, "cooking")
+  X.ctrl = false
+  check(cast == "Cooking" and saysOwnLine(cooking, said) and not W.shown(),
+    "outside-town Ctrl+click cooking forces a line: " .. tostring(said[1]))
+  run(310)
+
+  -- 6) Professions -> Fishing enters Fishing Mode; Disenchant still casts & speaks anywhere
   local fishing = R.find(X.ns.rp.list(), "fishing")
-  local cast, said = castFrom(X, "fishing")
+  cast, said = castFrom(X, "fishing")
   check(X.ns.fishingMode and X.ns.fishingMode.active, "flick fishing enters Fishing Mode")
   tick(X, 1)
   castFrom(X, "fishing")
@@ -218,63 +368,129 @@ do
   X.ns.fishingMode.exit()
   check(not X.ns.fishingMode.active, "exiting Fishing Mode leaves Fishing Mode")
 
-
   -- Disenchant doesn't rest with Fishing (and works by click too)
   local disenchant = R.find(X.ns.rp.list(), "disenchant")
   cast, said = clickFrom(X, "disenchant")
   check(cast == "Disenchant", "click disenchant casts Disenchant: " .. tostring(cast))
-  local dMine = false
-  for _, l in ipairs(disenchant.lines) do
-    local act, sp = R.split(l)
-    for _, m in ipairs(said) do if m == act or m == sp then dMine = true end end
-  end
-  check(dMine, "disenchant says one of its own lines: " .. tostring(said[1]))
+  check(saysOwnLine(disenchant, said), "disenchant says one of its own lines: " .. tostring(said[1]))
 
-  -- Explicit /rp tailoring still works if typed manually
+  -- 7) Explicit /rp enchanting 1 still speaks anytime (even outside town) for auditioning; /rp enchanting silent outside town
   local n = #(X.said or {})
-  FakeGame.runSlash(X, "/rp tailoring")
-  check(#X.said > n, "/rp tailoring speaks when typed manually")
+  FakeGame.runSlash(X, "/rp enchanting")
+  check(#(X.said or {}) == n, "/rp enchanting is silent outside town")
+  FakeGame.runSlash(X, "/rp enchanting 1")
+  check(#(X.said or {}) > n, "/rp enchanting 1 speaks outside town for auditioning")
+  run(310)
 
-  -- Action-bar macros: silent profession omits /rp <key>; Fishing and Disenchant keep it
-  check(X.ns.rp.toBar("tailoring") == nil, "tailoring goes on an action bar")
-  local tIdx = X.env.GetMacroIndexByName("RP tailoring")
-  local tMac = X.macros[tIdx]
-  check(tMac and tMac.body == "/cast Tailoring", "tailoring macro omits /rp tailoring: " .. tostring(tMac and tMac.body))
-  local s0, c0 = #(X.said or {}), #(X.casts or {})
-  FakeGame.runMacro(X, tIdx)
-  check(#X.casts == c0 + 1 and X.casts[#X.casts].spell == "Tailoring" and #(X.said or {}) == s0,
-    "tailoring macro casts Tailoring silently")
+  -- 8) Action-bar macros: townOnly professions include /rp <key>, silent items omit it
+  check(X.ns.rp.toBar("enchanting") == nil, "enchanting goes on an action bar")
+  local eIdx = X.env.GetMacroIndexByName("RP enchanting")
+  local eMac = X.macros[eIdx]
+  check(eMac and eMac.body == "/cast Enchanting\n/rp enchanting",
+    "enchanting macro includes /rp enchanting: " .. tostring(eMac and eMac.body))
+  -- Outside town: macro casts Enchanting silently (0 chat, 0 printed)
+  local s0, c0, ch0 = #(X.said or {}), #(X.casts or {}), #(X.chat or {})
+  FakeGame.runMacro(X, eIdx)
+  check(#X.casts == c0 + 1 and X.casts[#X.casts].spell == "Enchanting" and #(X.said or {}) == s0 and #(X.chat or {}) == ch0,
+    "enchanting macro casts silently outside town")
+  -- Inside instance (even with resting): macro casts silently
+  X.resting, X.inInstance, X.instanceType = true, true, "raid"
+  s0, c0, ch0 = #(X.said or {}), #(X.casts or {}), #(X.chat or {})
+  FakeGame.runMacro(X, eIdx)
+  check(#X.casts == c0 + 1 and X.casts[#X.casts].spell == "Enchanting" and #(X.said or {}) == s0 and #(X.chat or {}) == ch0,
+    "enchanting macro casts silently inside raid instance")
+  -- In town: macro casts Enchanting AND speaks, then rests on immediate repeat
+  X.resting, X.inInstance, X.instanceType = true, false, "none"
+  s0, c0 = #(X.said or {}), #(X.casts or {})
+  FakeGame.runMacro(X, eIdx)
+  check(#X.casts == c0 + 1 and X.casts[#X.casts].spell == "Enchanting" and #(X.said or {}) > s0,
+    "enchanting macro casts and speaks in town")
+  s0, c0 = #(X.said or {}), #(X.casts or {})
+  FakeGame.runMacro(X, eIdx)
+  check(#X.casts == c0 + 1 and #(X.said or {}) == s0,
+    "enchanting macro obeys rest timer on immediate repeat in town")
+  X.resting = false
+  run(310)
 
+  -- Silent items (study, baitandtackle) stay cast-only; fishing keeps /rp fishing
+  check(A.macroBody(R.find(X.ns.rp.list(), "study")) == "#showtooltip Study\n/cast Study", "study macroBody stays cast-only with #showtooltip")
+  check(A.macroBody(R.find(X.ns.rp.list(), "baitandtackle")) == "#showtooltip Bait and Tackle\n/cast Bait and Tackle", "baitandtackle macroBody stays cast-only with #showtooltip")
   check(X.ns.rp.toBar("fishing") == nil, "fishing goes on an action bar")
   local fIdx = X.env.GetMacroIndexByName("RP fishing")
   local fMac = X.macros[fIdx]
   check(fMac and fMac.body == "/cast Fishing\n/rp fishing",
     "fishing macro keeps /rp fishing: " .. tostring(fMac and fMac.body))
 
-  -- Tooltips: silent profession doesn't claim "a random line"; Fishing does
+  -- 9) Tooltips & castNote: townOnly shows preview line, picker hint, /rp hint, and in-town vs outside-town status
   local tt = X.env.GameTooltip
   local tailoring = R.find(X.ns.rp.list(), "tailoring")
+  X.resting, X.tradeChannel = false, nil
+  check(X.ns.rp.castNote(tailoring) == "Opens Tailoring (silent outside town).",
+    "outside-town castNote: " .. tostring(X.ns.rp.castNote(tailoring)))
   W.tipLines(tt, tailoring)
-  local tTip = table.concat(X.tooltip._lines, " ")
-  check(not tTip:find("a random line", 1, true), "silent profession tooltip omits 'a random line': " .. tTip)
-  check(tTip:find("Tailoring", 1, true), "silent profession tooltip names Tailoring: " .. tTip)
+  local tTipOut = table.concat(X.tooltip._lines, " ")
+  check(tTipOut:find("Opens Tailoring (silent outside town).", 1, true),
+    "outside-town tooltip notes silent outside town: " .. tTipOut)
+  check(tTipOut:find("Right-click", 1, true) and tTipOut:find("/rp tailoring", 1, true),
+    "outside-town tooltip keeps right-click picker & /rp hint: " .. tTipOut)
+
+  X.resting = true
+  check(X.ns.rp.castNote(tailoring) == "Opens Tailoring (speaks in town).",
+    "in-town castNote: " .. tostring(X.ns.rp.castNote(tailoring)))
+  W.tipLines(tt, tailoring)
+  local tTipIn = table.concat(X.tooltip._lines, " ")
+  check(tTipIn:find("Opens Tailoring (speaks in town).", 1, true) and tTipIn:find("a random line", 1, true)
+    and tTipIn:find("/rp tailoring", 1, true),
+    "in-town tooltip shows speaks in town, random line, and /rp hint: " .. tTipIn)
+  X.resting = false
+
+  FakeGame.enterCombat(X)
+  check(X.ns.rp.castNote(tailoring) == "Opens out of combat.",
+    "townOnly combat castNote: " .. tostring(X.ns.rp.castNote(tailoring)))
+  FakeGame.leaveCombat(X)
+  local unlearned = { key = "tailoring", label = "Tailoring", spell = "Tailoring", townOnly = true }
+  X.spells.Tailoring = nil
+  check(X.ns.rp.castNote(unlearned) == "Tailoring: not learned yet.",
+    "townOnly unlearned castNote: " .. tostring(X.ns.rp.castNote(unlearned)))
+  X.spells.Tailoring = true
 
   W.tipLines(tt, fishing)
   local fTip = table.concat(X.tooltip._lines, " ")
   check(fTip:find("a random line", 1, true) and fTip:find("Casts Fishing", 1, true),
     "fishing tooltip still promises Casts Fishing and a random line: " .. fTip)
 
-  -- Right-click on a silent profession still opens the picker
+  -- 10) Direct wheel.click on a townOnly item: silent outside town, speaks in town
+  W.open({ x = CX, y = CY }, false)
+  tick(X, 0.2)
+  s0 = #(X.said or {})
+  FakeGame.hardwareBegin(X)
+  W.click({ sit = ench }, "LeftButton", true)
+  FakeGame.hardwareEnd(X)
+  check(#(X.said or {}) == s0 and not W.isOpen, "direct wheel.click on townOnly is silent outside town and closes wheel")
+  X.resting = true
+  W.open({ x = CX, y = CY }, false)
+  tick(X, 0.2)
+  s0 = #(X.said or {})
+  FakeGame.hardwareBegin(X)
+  W.click({ sit = ench }, "LeftButton", true)
+  FakeGame.hardwareEnd(X)
+  check(#(X.said or {}) > s0 and not W.isOpen, "direct wheel.click on townOnly speaks in town and closes wheel")
+  X.resting = false
+  run(310)
+
+  -- 11) Right-click on a townOnly profession opens the line picker (outside town and in town)
   if not (X.env.FantasyForceRpIcon and X.env.FantasyForceRpIcon:IsVisible()) then FakeGame.runSlash(X, "/rp") end
   FakeGame.click(X, X.env.FantasyForceRpIcon, "LeftButton")
   tick(X, 0.4)
-  FakeGame.click(X, sliceFor(X, "professions"), "LeftButton")
+  local ps = sliceFor(X, "professions") ps._scripts.OnEnter(ps)
   tick(X, 0.7)
   FakeGame.click(X, X.env.FantasyForceRpCast_tailoring, "RightButton")
-  check(X.env.FantasyForceRpMenu and X.env.FantasyForceRpMenu:IsVisible(), "right-click on silent profession opens picker")
+  check(X.env.FantasyForceRpMenu and X.env.FantasyForceRpMenu:IsVisible(), "right-click on townOnly profession opens picker")
   X.env.FantasyForceRpMenu:Hide()
   W.close(true)
   tick(X, 0.3)
+
+  check(#X.blocked == 0 and #FakeGame.tainted(X) == 0, "zero taint/blocked for town-only professions")
 end
 
 -- -------------------------------------------------- Wheel spells: its tick --
@@ -448,7 +664,7 @@ do
   local profSlice = sliceFor(M, "professions")
   check(not (profSlice.countBadge and profSlice.countBadge:IsShown()),
     "Professions parent slice does not falsely wear Study's Light Feather badge")
-  FakeGame.click(M, profSlice, "LeftButton")
+  profSlice._scripts.OnEnter(profSlice)
   tick(M, 0.5)
   local btBtn = ringButtonFor(M, "baitandtackle")
   local csBtn = ringButtonFor(M, "comprehendscroll")
@@ -498,7 +714,7 @@ do
     cast, said, printed = clickFrom(M, key)
     check(cast == spell and #said == 0 and printed == 0 and not W.shown(),
       "click " .. key .. " casts " .. spell .. " silently")
-    check(A.macroBody(M.ns.RpLines.find(rp.list(), key)) == "/cast " .. spell,
+    check(A.macroBody(M.ns.RpLines.find(rp.list(), key)) == "#showtooltip " .. spell .. "\n/cast " .. spell,
       key .. " macroBody omits /rp: " .. tostring(A.macroBody(M.ns.RpLines.find(rp.list(), key))))
   end
 
@@ -511,7 +727,7 @@ do
   local csFullTip = table.concat(M.tooltip._lines, " ")
   check(csFullTip:find("a random line", 1, true) and csFullTip:find("Casts Comprehend Scroll.", 1, true),
     "Comprehend Scroll tooltip promises Casts Comprehend Scroll and a random line: " .. csFullTip)
-  check(A.macroBody(csSit) == "/cast Comprehend Scroll\n/rp comprehendscroll",
+  check(A.macroBody(csSit) == "#showtooltip Comprehend Scroll\n/cast Comprehend Scroll\n/rp comprehendscroll",
     "Comprehend Scroll macroBody includes /rp comprehendscroll: " .. tostring(A.macroBody(csSit)))
   local csCast, csSaid = castFrom(M, "comprehendscroll")
   check(csCast == "Comprehend Scroll" and #csSaid >= 1 and not W.shown(),
@@ -765,7 +981,7 @@ do
     FakeGame.keyDown(K, "T")
     FakeGame.keyUp(K, "T")
     tick(K, 0.4)
-    FakeGame.click(K, sliceFor(K, "professions"), "LeftButton")
+    local ps = sliceFor(K, "professions") ps._scripts.OnEnter(ps)
     tick(K, 0.5)
     cook = ringButtonFor(K, "cooking")
     cook._scripts.OnEnter(cook)
@@ -807,7 +1023,7 @@ do
     FakeGame.keyDown(K, "T")
     FakeGame.keyUp(K, "T")
     tick(K, 0.4)
-    FakeGame.click(K, sliceFor(K, "professions"), "LeftButton")
+    local ps = sliceFor(K, "professions") ps._scripts.OnEnter(ps)
     tick(K, 0.5)
     local cookOverlay = K.env.FantasyForceRpCast_cooking
     check(cookOverlay and cookOverlay:IsVisible(), layout .. ": Cooking keeps its secure overlay")
@@ -843,7 +1059,7 @@ do
     FakeGame.keyDown(K, "T")
     FakeGame.keyUp(K, "T")
     tick(K, 0.4)
-    FakeGame.click(K, sliceFor(K, "professions"), "LeftButton")
+    local ps = sliceFor(K, "professions") ps._scripts.OnEnter(ps)
     tick(K, 0.5)
     cook = ringButtonFor(K, "cooking")
     cook._scripts.OnEnter(cook)
@@ -895,7 +1111,7 @@ do
   FakeGame.runSlash(F, "/rp")
   FakeGame.click(F, F.env.FantasyForceRpIcon, "LeftButton")
   tick(F, 0.4)
-  FakeGame.click(F, sliceFor(F, "professions"), "LeftButton")
+  local ps = sliceFor(F, "professions") ps._scripts.OnEnter(ps)
   tick(F, 0.5)
   local cook = ringButtonFor(F, "cooking")
   cook._scripts.OnEnter(cook)
@@ -956,7 +1172,7 @@ do
   FakeGame.keyDown(T, "T")
   FakeGame.keyUp(T, "T")
   tick(T, 0.4)
-  FakeGame.click(T, sliceFor(T, "professions"), "LeftButton")
+  local ps = sliceFor(T, "professions") ps._scripts.OnEnter(ps)
   tick(T, 0.5)
   check(ringButtonFor(T, "tailoring").icon:GetTexture() == "Interface\\Icons\\Trade_Tailoring",
     "Professions bubble Tailoring uses classic Trade_Tailoring: " .. tostring(ringButtonFor(T, "tailoring").icon:GetTexture()))

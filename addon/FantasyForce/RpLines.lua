@@ -72,19 +72,47 @@ R.ICON_CHOICES = {
   { "Spell_ChargePositive", "Green plus" }, { "Spell_ChargeNegative", "Red minus" },
 }
 -- The built-in situations' pictures.
-R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Map_01", thanks = "INV_ValentinesCard01",
-  yw = "INV_Misc_Gift_01", sorry = "INV_Misc_Flower_02", laugh = "INV_Drink_04",
-  yes = "Spell_ChargePositive", no = "Spell_ChargeNegative",
+R.ICONS = { mage = "INV_Staff_13",
+  hello = "Interface\\AddOns\\FantasyForce\\Media\\RpHello",
+  bye = "Interface\\AddOns\\FantasyForce\\Media\\RpBye",
+  thanks = "INV_ValentinesCard01",
+  yw = "INV_Misc_Gift_01",
+  yes = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbUp",
+  no = "Interface\\AddOns\\FantasyForce\\Media\\RpThumbDown",
+  laugh = "Interface\\AddOns\\FantasyForce\\Media\\RpLaugh",
+  sorry = "Interface\\AddOns\\FantasyForce\\Media\\RpSorry",
   water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
-  group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Coin_02",
+  group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield",
+  victory = "Interface\\AddOns\\FantasyForce\\Media\\RpVictory",
+  grats = "INV_Misc_Coin_02",
   death = "INV_Misc_Bone_HumanSkull_01",
   welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout" }
 -- A situation with no picture yet (one of your own saved before situations had them).
 R.ICON_NONE = "INV_Misc_QuestionMark"
--- A built-in picture since changed: an edited set's own copy, saved with the old one, shows the new one (Grats went
--- from a trophy to gold, the Director, 17 Dec: "make it an icon of gold or something"; Bye moved from the Hearthstone
--- rune to Map so Hearthstone wears INV_Misc_Rune_01).
-R.ICONS_WAS = { grats = "INV_Misc_Trophy_Argent", bye = "INV_Misc_Rune_01" }
+-- A built-in picture since changed: an edited set's own copy, saved with the old one (or any of a list of old stock
+-- icons), shows the new one (Grats went from a trophy to gold, the Director, 17 Dec; Talk medallions upgraded on 19 Dec).
+R.ICONS_WAS = {
+  grats = "INV_Misc_Trophy_Argent",
+  yes = "Spell_ChargePositive",
+  no = "Spell_ChargeNegative",
+  laugh = "INV_Drink_04",
+  hello = "Spell_Holy_LayOnHands",
+  sorry = "INV_Misc_Flower_02",
+  bye = { "INV_Misc_Rune_01", "INV_Misc_Map_01" },
+  victory = "INV_Crown_02",
+}
+
+local function matchesWas(was, stripped)
+  if not was or not stripped then return false end
+  local low = strlower(stripped)
+  if type(was) == "string" then return low == strlower(was) end
+  if type(was) == "table" then
+    for _, w in ipairs(was) do
+      if type(w) == "string" and low == strlower(w) then return true end
+    end
+  end
+  return false
+end
 
 local CHOICE = {}
 for _, c in ipairs(R.ICON_CHOICES) do CHOICE[strlower(c[1])] = c end
@@ -95,16 +123,39 @@ function R.choice(icon)
   return CHOICE[strlower((icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "")))]
 end
 
+-- True when icon is a safe full WoW texture path under Interface\ (never relative path traversal).
+function R.isFullIconPath(icon)
+  return type(icon) == "string"
+    and icon:find("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\") ~= nil
+    and not icon:find("..", 1, true)
+    and icon:find("^[%w_%-\\]+$") ~= nil
+end
+
+-- Resolves an icon name or full texture path: safe Interface\ paths stay intact; plain names get R.ICON_DIR.
+function R.iconPath(icon)
+  if type(icon) ~= "string" or icon == "" then return R.ICON_DIR .. R.ICON_NONE end
+  if R.isFullIconPath(icon) then return icon end
+  if icon:find("^[%w_%-]+$") then return R.ICON_DIR .. icon end
+  return R.ICON_DIR .. R.ICON_NONE
+end
+
 -- A situation's picture, as a texture path: its own choice, else the built-in one for its command, else the icon a
--- class situation names (any Interface\Icons name, RpClasses.lua), else the question mark.
+-- class situation names (any Interface\Icons name, RpClasses.lua) or safe Interface\ texture path, else question mark.
 function R.iconOf(sit)
   if type(sit) ~= "table" then return R.ICON_DIR .. R.ICON_NONE end
   local was = R.ICONS_WAS[sit.key]
-  local c = (was and R.choice(sit.icon) == R.choice(was) and R.choice(R.ICONS[sit.key])) or R.choice(sit.icon)
-    or R.choice(R.ICONS[sit.key])
-  if c then return R.ICON_DIR .. c[1] end
-  local own = type(sit.icon) == "string" and sit.icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "")
-  if own and own:find("^[%w_%-]+$") then return R.ICON_DIR .. own end
+  local raw = type(sit.icon) == "string" and sit.icon or nil
+  local stripped = raw and raw:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "") or nil
+  local isWas = matchesWas(was, stripped)
+  if isWas and type(R.ICONS[sit.key]) == "string" and R.ICONS[sit.key] ~= "" then
+    return R.iconPath(R.ICONS[sit.key])
+  end
+  local c = R.choice(raw)
+  if c then return R.iconPath(c[1]) end
+  if raw and R.isFullIconPath(raw) then return raw end
+  if stripped and stripped:find("^[%w_%-]+$") then return R.ICON_DIR .. stripped end
+  local def = R.ICONS[sit.key]
+  if type(def) == "string" and def ~= "" then return R.iconPath(def) end
   return R.ICON_DIR .. R.ICON_NONE
 end
 
@@ -420,7 +471,7 @@ function R.addSituation(db, who, label)
   for _, s in ipairs(list) do used[R.iconOf(s)] = true end
   local icon = R.ICON_CHOICES[1][1]
   for _, c in ipairs(R.ICON_CHOICES) do
-    if not used[R.ICON_DIR .. c[1]] then icon = c[1] break end
+    if not used[R.iconPath(c[1])] then icon = c[1] break end
   end
   local sit = { key = R.keyFor(list, label), label = label, lines = {}, icon = icon }
   list[#list + 1] = sit

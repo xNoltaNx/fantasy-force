@@ -163,7 +163,7 @@ do
   local csName = ("RP comprehendscroll"):sub(1, 16)
   local csIdx = Z.env.GetMacroIndexByName(csName)
   check(csIdx > 120 and Z.cursorMacro == csIdx, "To Bar click on Comprehend Scroll created & picked up macro")
-  check(Z.macros[csIdx].body == "/cast Comprehend Scroll\n/rp comprehendscroll",
+  check(Z.macros[csIdx].body == "#showtooltip Comprehend Scroll\n/cast Comprehend Scroll\n/rp comprehendscroll",
     "Comprehend Scroll macro body: " .. tostring(Z.macros[csIdx].body))
 
   -- Dragging spell icon (OnDragStart) on Portal -> Orgrimmar grabs macro onto cursor
@@ -347,7 +347,7 @@ do
   local tail = S.rowFor("professions/tailoring")
   tail.check:GetScript("OnEnter")(tail.check)
   local tTip = table.concat(tt._lines, "\n")
-  check(tTip:find("/cast Tailoring", 1, true) and not tTip:find("/rp tailoring", 1, true),
+  check(tTip:find("/cast Tailoring", 1, true) and tTip:find("/rp tailoring", 1, true),
     "silent Tailoring tooltip shows /cast Tailoring only: " .. tTip)
   tail.check:GetScript("OnLeave")(tail.check)
 

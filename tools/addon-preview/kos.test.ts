@@ -59,6 +59,18 @@ function runLua(testFile: string): string | null {
     lua.lua_setfield(L, -2, to_luastring(f));
   }
   lua.lua_setglobal(L, to_luastring('MEDIA_TGA_INFO'));
+  lua.lua_pushcfunction(L, (S: unknown) => {
+    const name = lua.lua_tojsstring(S, 1);
+    if (!name || /[/\\]|\.\./.test(name)) { lua.lua_pushnil(S); return 1; }
+    try {
+      const buf = readFileSync(join(addon, 'Media', name));
+      lua.lua_pushlstring(S, new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength), buf.byteLength);
+    } catch {
+      lua.lua_pushnil(S);
+    }
+    return 1;
+  });
+  lua.lua_setglobal(L, to_luastring('HOST_readMedia'));
   const src = to_luastring(read(join(here, testFile)));
   if (lauxlib.luaL_loadbuffer(L, src, null, to_luastring('@' + testFile)) !== lua.LUA_OK || lua.lua_pcall(L, 0, 0, 0) !== lua.LUA_OK) {
     return lua.lua_tojsstring(L, -1);

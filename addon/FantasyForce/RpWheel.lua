@@ -688,6 +688,9 @@ function wheel.slice(i)
   b:SetScript("OnEnter", function(self)
     self.hover = true
     try(self.SetFrameLevel, self, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 8)
+    if wheel.isOpen and not wheel.held and ns.rpPieRing and ns.rpPieRing.onSliceEnter then
+      pcall(ns.rpPieRing.onSliceEnter, self)
+    end
     pcall(wheel.tip, self)
   end)
   b:SetScript("OnLeave", function(self)
@@ -1144,8 +1147,13 @@ function wheel.tipLines(tt, s)
     if clock and not s.clock then try(tt.AddLine, tt, "Line rests " .. clock .. ". Ctrl: say it now.", 0.7, 0.7, 0.7, true) end
   end
   if s.flyout then
-    try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "
-      .. "Right-click: pick a line.", 1, 0.82, 0, true)
+    if s.key == "professions" then
+      try(tt.AddLine, tt, "Click or release here: open Professions Book.", 1, 0.82, 0, true)
+      try(tt.AddLine, tt, "Hover or flick out: your professions. Right-click: pick a line.", 0.85, 0.85, 0.85, true)
+    else
+      try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "
+        .. "Right-click: pick a line.", 1, 0.82, 0, true)
+    end
   elseif s.silent then
     local A = ns.rpActions
     local hasFire = s.key == "cooking" and not try(InCombatLockdown) and A and A.campfireKits and #A.campfireKits() > 0
@@ -1156,6 +1164,20 @@ function wheel.tipLines(tt, s)
       local right = (s.lines and #s.lines > 0) and " Right-click: pick a line." or ""
       try(tt.AddLine, tt, "Click: " .. act .. right, 1, 0.82, 0, true)
     end
+  elseif s.townOnly then
+    local A = ns.rpActions
+    local inTown = A and A.inTown and A.inTown()
+    local hasFire = s.key == "cooking" and not try(InCombatLockdown) and A and A.campfireKits and #A.campfireKits() > 0
+    local fire = hasFire and " Slide out: build a campfire." or ""
+    if inTown then
+      local other = rp.wayFor(s) == "group" and "/say" or "your group"
+      try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo(false, s) .. ". Shift: " .. other
+        .. ". Alt: emote only. Right-click: pick one." .. fire, 1, 0.82, 0, true)
+    else
+      local act = s.casts and "cast silently here" or "open silently here"
+      try(tt.AddLine, tt, "Click: " .. act .. " (RP lines play in inns & towns; Ctrl: say now). Right-click: pick a line."
+        .. fire, 1, 0.82, 0, true)
+    end
   else
     local other = rp.wayFor(s) == "group" and "/say" or "your group"
     try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo(false, s) .. ". Shift: " .. other
@@ -1165,16 +1187,23 @@ function wheel.tipLines(tt, s)
   try(tt.Show, tt)
 end
 
--- Picker beside the wheel, on the side with more room.
+-- Picker anchored with its TOPLEFT corner bottom-right of the mouse cursor (mouse sits at top-left of the UI),
+-- clamped cleanly to screen bounds only when the right or bottom edge would clip off-screen.
 function wheel.placePicker(menu)
-  local f = wheel.frame
-  local cx = wheel.centre()
+  local mx, my = wheel.cursor()
+  local sw = num(try(UIParent.GetWidth, UIParent), 1024)
+  local sh = num(try(UIParent.GetHeight, UIParent), 768)
+  local mw = num(try(menu.GetWidth, menu), 200)
+  local mh = num(try(menu.GetHeight, menu), 100)
+  local pad = wheel.MARGIN or 6
+  local x = mx + 4
+  local y = my - 4
+  if x + mw > sw - pad then x = max(pad, sw - pad - mw) end
+  if x < pad then x = pad end
+  if y - mh < pad then y = min(sh - pad, pad + mh) end
+  if y > sh - pad then y = sh - pad end
   menu:ClearAllPoints()
-  if num(cx, 0) < num(try(UIParent.GetWidth, UIParent), 1024) / 2 then
-    menu:SetPoint("LEFT", f, "CENTER", f.radius + 4, 0)
-  else
-    menu:SetPoint("RIGHT", f, "CENTER", -f.radius - 4, 0)
-  end
+  menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
 end
 
 -- Click: a random line, to /say or your group (Say or Group: rp.channel; the tapped pie's chip, or Lines to in Options
@@ -1195,6 +1224,11 @@ function wheel.click(b, mouse, cast)
   local ring = ns.rpPieRing
   if ring and ring.kindOf(s) then return ring.sliceClick(b) end
   if s.silent then
+    wheel.close()
+    return
+  end
+  local A = ns.rpActions
+  if s.townOnly and A and not A.inTown() and not rp.force() then
     wheel.close()
     return
   end

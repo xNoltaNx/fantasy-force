@@ -119,10 +119,9 @@ local function hold(c, key, past)
   tick(c, 0.25)
   return b
 end
--- from the nested level's middle toward one of its buttons
+-- from the nested level's middle toward one of its buttons (uses its actual screen center so 2-ring inner/outer both hit)
 local function toward(c, rb)
-  local rx, ry = c.ns.rpPieRing.ringCentre()
-  mouse(c, rx + sin(rb.angle) * 90, ry + cos(rb.angle) * 90)
+  mouse(c, centre(c, rb))
   tick(c, 0.1)
 end
 -- a tap of the key: the pie stays open to click

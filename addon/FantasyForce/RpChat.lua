@@ -509,6 +509,7 @@ function rp.send(key, n, shift, alt, cast)
   local fromMacro = cast == "macro"
   if fromMacro then cast = rp.casts(sit) end
   if fromMacro and cast and not n and not rp.force() and ns.rpBuffs and ns.rpBuffs.macroOom(sit) then return nil end
+  if sit.townOnly and n == nil and not rp.force() and ns.rpActions and not ns.rpActions.inTown() then return nil end
   if cast and not n and rp.restLeft(sit) > 0 and not rp.force() then return nil end
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end
   if n and not sit.lines[n] then
@@ -598,33 +599,180 @@ function rp.iconShown() return false end
 function rp.redraw() end
 
 -- ---------------------------------------------------------------- the picker --
--- Right-click a situation: its lines in our own menu (the tag menu's part), each as it reads in chat; a click says it.
+-- Right-click a situation: its lines in our pie-themed Warcraft picker (obsidian & antique gold, circular medallion
+-- header, hover left accent bar, gold dividers), anchored bottom-right of the cursor; a click says it.
 
-rp.PICK_W = 400
+rp.PICK_W = 420
 
--- A line as the list shows it: "said" in white, an emote after your name in the emote colour, its animation after.
+local function paintPickerTex(tex, r, g, b, a)
+  if tex.SetColorTexture then
+    tex:SetColorTexture(r, g, b, a)
+  else
+    tex:SetTexture("Interface\\Buttons\\WHITE8X8")
+    try(tex.SetVertexColor, tex, r, g, b, a)
+  end
+end
+
+-- A line as the list shows it: "said" in warm ivory, an emote after your name in crisp ember-orange, its animation as
+-- a sleek muted-gold [tag] (high contrast against deep obsidian).
 function rp.lineLabel(line)
   local text
   if line.kind == "emote" then
     local c = type(ChatTypeInfo) == "table" and ChatTypeInfo.EMOTE
-    local hex = type(c) == "table" and c.r and ui.colorCode(c.r, c.g, c.b) or "|cffff8040"
+    local hex = type(c) == "table" and c.r and ui.colorCode(c.r, c.g, c.b) or "|cffff944d"
     local me = str(try(UnitName, "player"))
     text = hex .. (me ~= "" and (me .. " ") or "") .. line.text .. "|r"
   else
-    text = "|cffffffff\"" .. line.text .. "\"|r"
+    text = "|cfff7eed8\"" .. line.text .. "\"|r"
   end
   local anim = R.animOf(line)
-  if anim then text = text .. "  " .. ui.quiet(true) .. "(" .. anim:lower() .. ")|r" end
+  if anim then text = text .. "  |cffd6b667[" .. anim:lower() .. "]|r" end
   return text
 end
 
 -- Opens (or, open for it already, closes) sit's picker, opened by anchor. place(menu): where it goes (nil: beside
 -- anchor). onSaid(): after a line from it went (or when switching to Wheel spells). True when it opened.
+-- Pie-themed RP Line Picker frame: wraps ui.menuFrame (keeping shared Escape, combat-hide, idle-watch) with the Pie
+-- Menu's deep obsidian & double antique-gold beveled border, circular header medallion, and gold divider rules.
+function rp.makePicker()
+  if rp.menu ~= nil then return rp.menu or nil end
+  local f = ui.menuFrame("FantasyForceRpMenu", "RP lines")
+  rp.menu = f or false
+  if not f then return nil end
+  local wheel = ns.rpWheel
+  local media = "Interface\\AddOns\\FantasyForce\\Media\\"
+  local ringTex = (wheel and wheel.RING_TEX) or (media .. "RpRing")
+  local discTex = (wheel and wheel.DISC_TEX) or (media .. "RpDisc")
+  local ruleTex = media .. "FavorRule"
+
+  -- Double antique-gold beveled frame over deep obsidian (#120e0a), matching RpBubble/RpDisc
+  f.outerEdge = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+  f.outerEdge:SetAllPoints()
+  paintPickerTex(f.outerEdge, 0.72, 0.56, 0.24, 1)
+  f.trench = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+  f.trench:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  f.trench:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  paintPickerTex(f.trench, 0.04, 0.03, 0.02, 1)
+  f.innerEdge = f:CreateTexture(nil, "BORDER", nil, 1)
+  f.innerEdge:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -2)
+  f.innerEdge:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+  paintPickerTex(f.innerEdge, 0.48, 0.36, 0.16, 0.92)
+  f.bg = f:CreateTexture(nil, "BORDER", nil, 2)
+  f.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
+  f.bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
+  paintPickerTex(f.bg, 0.071, 0.055, 0.039, 0.97)
+  f.headerWash = f:CreateTexture(nil, "BORDER", nil, 3)
+  f.headerWash:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
+  f.headerWash:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -3)
+  f.headerWash:SetHeight(36)
+  paintPickerTex(f.headerWash, 0.16, 0.12, 0.065, 0.72)
+
+  -- Subtle antique-gold corner bevel studs
+  f.corners = {}
+  for _, pt in ipairs({ { "TOPLEFT", 1, -1 }, { "TOPRIGHT", -1, -1 }, { "BOTTOMLEFT", 1, 1 }, { "BOTTOMRIGHT", -1, 1 } }) do
+    local pip = f:CreateTexture(nil, "OVERLAY")
+    pip:SetSize(4, 4)
+    pip:SetPoint(pt[1], f, pt[1], pt[2], pt[3])
+    paintPickerTex(pip, 0.90, 0.74, 0.34, 0.95)
+    f.corners[#f.corners + 1] = pip
+  end
+
+  -- Circular 24x24 pie medallion in header (RpRing collar + warm radial glow + cropped icon)
+  local med = newFrame("Frame", nil, f)
+  if med then
+    med:EnableMouse(false)
+    med:SetSize(24, 24)
+    med:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
+    f.medallionGlow = med:CreateTexture(nil, "BACKGROUND")
+    f.medallionGlow:SetPoint("CENTER", med, "CENTER", 0, 0)
+    f.medallionGlow:SetSize(38, 38)
+    f.medallionGlow:SetTexture(discTex)
+    try(f.medallionGlow.SetVertexColor, f.medallionGlow, 1, 0.80, 0.35, 1)
+    try(f.medallionGlow.SetBlendMode, f.medallionGlow, "ADD")
+    f.medallionGlow:SetAlpha(0.28)
+    f.medallionIcon = med:CreateTexture(nil, "ARTWORK")
+    f.medallionIcon:SetPoint("CENTER", med, "CENTER", 0, 0)
+    f.medallionIcon:SetSize(16.5, 16.5)
+    f.medallionIcon:SetTexture(R.ICON_DIR .. R.ICON_NONE)
+    f.medallionIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    f.medallionRing = med:CreateTexture(nil, "OVERLAY")
+    f.medallionRing:SetAllPoints(med)
+    f.medallionRing:SetTexture(ringTex)
+    f.medallion = med
+  end
+
+  -- Warm antique-gold header title beside the medallion
+  if f.title then
+    f.title:ClearAllPoints()
+    if f.medallion then
+      f.title:SetPoint("LEFT", f.medallion, "RIGHT", 8, 0)
+    else
+      f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -12)
+    end
+    try(f.title.SetFontObject, f.title, "GameFontNormal")
+    f.title:SetTextColor(1, 0.86, 0.44)
+    try(f.title.SetShadowOffset, f.title, 1, -1)
+    try(f.title.SetShadowColor, f.title, 0, 0, 0, 0.95)
+  end
+
+  -- Ornamental antique-gold header rule
+  f.headerRule = f:CreateTexture(nil, "ARTWORK")
+  f.headerRule:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -39)
+  f.headerRule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -39)
+  f.headerRule:SetHeight(2)
+  if f.headerRule:SetTexture(ruleTex) == false then
+    paintPickerTex(f.headerRule, 0.78, 0.61, 0.26, 0.88)
+  else
+    try(f.headerRule.SetVertexColor, f.headerRule, 0.96, 0.80, 0.40, 0.92)
+  end
+
+  -- Antique-gold footer hairline separator above action rows
+  f.footerRule = f:CreateTexture(nil, "ARTWORK")
+  f.footerRule:SetHeight(1)
+  paintPickerTex(f.footerRule, 0.68, 0.53, 0.24, 0.78)
+  f.footerRule:Hide()
+
+  return f
+end
+
+function rp.pickerRow(f, i)
+  local b = f.buttons[i]
+  if b and b.accentBar then return b end
+  b = b or newFrame("Button", nil, f)
+  if not b then return nil end
+  b.zebra = b:CreateTexture(nil, "BACKGROUND")
+  b.zebra:SetAllPoints()
+  paintPickerTex(b.zebra, 0.13, 0.095, 0.055, 0.38)
+  b.zebra:Hide()
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+  b.hl:SetAllPoints()
+  paintPickerTex(b.hl, 0.88, 0.68, 0.24, 0.20)
+  b.accentBar = b:CreateTexture(nil, "HIGHLIGHT")
+  b.accentBar:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -1)
+  b.accentBar:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 1)
+  b.accentBar:SetWidth(3)
+  paintPickerTex(b.accentBar, 1, 0.84, 0.32, 0.96)
+  if not b.text then
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  end
+  try(b.text.SetShadowOffset, b.text, 1, -1)
+  try(b.text.SetShadowColor, b.text, 0, 0, 0, 0.95)
+  b:SetScript("OnClick", function()
+    local run, opened = b.run, f.opened
+    if run then pcall(run) end
+    if f.opened == opened then f:Hide() end
+  end)
+  f.buttons[i] = b
+  return b
+end
+
+-- Opens (or, open for it already, closes) sit's picker, opened by anchor. place(menu): where it goes (nil: bottom-right
+-- of cursor or beside anchor). onSaid(): after a line from it went (or when switching to Wheel spells). True when open.
 function rp.togglePicker(sit, anchor, place, onSaid)
-  if not rp.menu then rp.menu = ui.menuFrame("FantasyForceRpMenu", "RP lines") or false end
-  if not rp.menu then return false end
-  if ui.menuOpenFor(rp.menu, sit.key) then
-    rp.menu:Hide()
+  local f = rp.makePicker()
+  if not f then return false end
+  if ui.menuOpenFor(f, sit.key) then
+    f:Hide()
     return false
   end
   local entries = {}
@@ -640,18 +788,90 @@ function rp.togglePicker(sit, anchor, place, onSaid)
         if said then print_(said) elseif onSaid then onSaid() end
       end }
     end
-    entries[#entries + 1] = { label = "Put on action bar", run = function() rp.toBar(sit.key) end }
+    entries[#entries + 1] = { label = "Put on action bar", footer = true, run = function() rp.toBar(sit.key) end }
   end
-  entries[#entries + 1] = { label = "Wheel spells...", run = function()
+  entries[#entries + 1] = { label = "Wheel spells...", footer = true, run = function()
     if onSaid then onSaid() end
     local why = rp.openWheelSpells(nil, true)
     if why then print_(why) end
   end }
   local title = group and sit.label or (sit.label .. ": pick a line")
-  if not ui.openMenu(rp.menu, entries, anchor, sit.key, group and 160 or rp.PICK_W, title) then return false end
-  if place then place(rp.menu) end
+  local width = group and 190 or rp.PICK_W
+  if f.title then f.title:SetText(title) end
+  if f.medallionIcon then
+    local A = ns.rpActions
+    local tex = sit.texture or (A and sit.spell and A.spellIcon and A.spellIcon(sit)) or R.iconOf(sit)
+    if f.medallionIcon:SetTexture(tex) == false then f.medallionIcon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+    local crop = sit.crop or (ns.rpWheel and ns.rpWheel.CROP) or 0.07
+    try(f.medallionIcon.SetTexCoord, f.medallionIcon, crop, 1 - crop, crop, 1 - crop)
+    if f.medallion then f.medallion:Show() end
+  end
+  local y, footerShown = -44, false
+  if f.footerRule then f.footerRule:Hide() end
+  for i, e in ipairs(entries) do
+    if e.footer and not footerShown then
+      footerShown = true
+      if i > 1 and f.footerRule then
+        y = y - 4
+        f.footerRule:ClearAllPoints()
+        f.footerRule:SetPoint("TOPLEFT", f, "TOPLEFT", 10, y)
+        f.footerRule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, y)
+        f.footerRule:Show()
+        y = y - 5
+      end
+    end
+    local b = rp.pickerRow(f, i)
+    if b then
+      b.run = e.run
+      local fs, h = b.text, 24
+      fs:ClearAllPoints()
+      if e.wrap then
+        fs:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -5)
+        fs:SetWidth(width - 28)
+        fs:SetJustifyH("LEFT")
+        try(fs.SetWordWrap, fs, true)
+        fs:SetText(e.label)
+        fs:SetTextColor(0.97, 0.93, 0.85)
+        h = math.max(24, num(try(fs.GetStringHeight, fs), 12) + 10)
+      else
+        fs:SetPoint("LEFT", b, "LEFT", 10, 0)
+        fs:SetWidth(0)
+        fs:SetText(e.label)
+        if e.footer then fs:SetTextColor(1, 0.86, 0.45) else fs:SetTextColor(0.97, 0.93, 0.85) end
+      end
+      if b.zebra then
+        if not e.footer and i % 2 == 0 then b.zebra:Show() else b.zebra:Hide() end
+      end
+      b:SetSize(width - 8, h)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", 4, y)
+      y = y - h
+      b:Show()
+    end
+  end
+  for i = #entries + 1, #f.buttons do f.buttons[i]:Hide() end
+  f:SetSize(width, 8 - y)
+  f:ClearAllPoints()
+  if place then
+    place(f)
+  elseif ns.rpWheel and ns.rpWheel.placePicker then
+    ns.rpWheel.placePicker(f)
+  else
+    f:SetPoint("TOPLEFT", anchor or UIParent, anchor and "TOPRIGHT" or "CENTER", 4, 0)
+  end
+  f.owner, f.opener, f.idle = sit.key, anchor, 0
+  f.opened = (f.opened or 0) + 1
+  f.down = try(IsMouseButtonDown) and true or false
+  hideTooltip()
+  f:Show()
   return true
 end
+
+
+
+
+
+
 
 -- Something changed the situations or the voice (the editor, restore, the wizard's Keep): the wheel, the editor and the
 -- FF window's Options (its Roleplay section) show it.
@@ -1064,7 +1284,7 @@ function rp.makePictures()
       b:SetPoint("TOPLEFT", g, "TOPLEFT", 8 + ((i - 1) % cols) * (cell + gap), -24 - math.floor((i - 1) / cols) * (cell + gap))
       b.icon = b:CreateTexture(nil, "ARTWORK")
       b.icon:SetAllPoints()
-      b.icon:SetTexture(R.ICON_DIR .. c[1])
+      b.icon:SetTexture(R.iconPath(c[1]))
       local hl = b:CreateTexture(nil, "HIGHLIGHT")
       hl:SetAllPoints()
       hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
@@ -1099,7 +1319,7 @@ function rp.togglePictures(anchor)
   end
   local mine = R.iconOf(sit)
   for _, b in ipairs(g.cells) do
-    b.picked = R.ICON_DIR .. b.choice[1] == mine
+    b.picked = R.iconPath(b.choice[1]) == mine
     if b.picked then b.mark:Show() else b.mark:Hide() end
   end
   g:ClearAllPoints()

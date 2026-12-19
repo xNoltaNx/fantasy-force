@@ -413,7 +413,9 @@ do
   C.ns.rp.setChatWay("say")
   tick(C, 0.3)
 
-  -- right-click: that situation's picker, beside the wheel; picking a line says it and closes the wheel
+  -- right-click: that situation's picker, bottom-right of cursor; picking a line says it and closes the wheel
+  local prevCx, prevCy = cursor.x, cursor.y
+  cursor.x, cursor.y = 220, 650
   press(C, b)
   tick(C, 0.3)
   local portal = sliceFor(C, "portal")
@@ -426,8 +428,8 @@ do
   check(#rows == #lines + 2 and rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
     "every portal line, then Put on action bar and Wheel spells...: " .. #rows)
   local mr = rectOf(C, m)
-  for _, x in ipairs(slices(C)) do check(not overlap(mr, rectOf(C, x)), "the picker is beside the wheel, not over " .. x.sit.label) end
-  check(not overlap(rectOf(C, m), rectOf(C, b)), "nor over the icon")
+  check(math.abs(mr.l - (cursor.x + 4)) <= 1 and math.abs(mr.t - (cursor.y - 4)) <= 1,
+    "the picker opens with its TOPLEFT bottom-right of cursor (" .. cursor.x .. "," .. cursor.y .. "), got (" .. mr.l .. "," .. mr.t .. ")")
   check(rows[3].text._text:find(lines[3].text, 1, true), "each line as it reads")
   press(C, portal, "RightButton")
   check(not shown(m) and CW.shown(), "a second right-click closes the picker")
@@ -438,6 +440,7 @@ do
   FakeGame.click(C, rows[3])
   check(sentLine(C, "portal", n) == lines[3], "picking a line says it")
   check(not CW.shown() and not shown(m), "and the wheel closes")
+  cursor.x, cursor.y = prevCx, prevCy
   tick(C, 0.3)
 
   -- closing: the icon again

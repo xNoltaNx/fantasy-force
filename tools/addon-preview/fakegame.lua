@@ -1634,6 +1634,18 @@ function FakeGame.newClient(o)
   end
   env.IsInGroup = function() return client.group ~= nil and #(client.group.members or {}) > 0 end
   env.IsInRaid = function() return client.group ~= nil and client.group.raid and true or false end
+  client.resting = o.resting or false
+  client.inInstance = o.inInstance or false
+  client.instanceType = o.instanceType
+  env.IsResting = function() return client.resting end
+  env.IsInInstance = function()
+    local isSec = type(env.issecretvalue) == "function" and env.issecretvalue or nil
+    local inInst, instType = client.inInstance, client.instanceType
+    if isSec and (isSec(inInst) or isSec(instType)) then return inInst, instType end
+    if inInst then return true, (instType and instType ~= "none") and instType or "party" end
+    if instType and instType ~= "none" then return true, instType end
+    return false, "none"
+  end
   env.GetNumGroupMembers = function()
     local g = client.group
     if not g or #(g.members or {}) == 0 then return 0 end
@@ -1828,6 +1840,34 @@ function FakeGame.newClient(o)
     return table.unpack(idx)
   end
   env.GetProfessionInfo = function(i) local p = o.profs and o.profs[i] if p then return p.name, 0, p.skill, p.max end end
+  client.professionsBookToggles = 0
+  client.spellBookToggles = {}
+  client.characterToggles = {}
+  env.BOOKTYPE_PROFESSION = "professions"
+  env.ToggleProfessionsBook = function()
+    if client.combat then
+      client.blocked[#client.blocked + 1] = "ToggleProfessionsBook in combat"
+      client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "ToggleProfessionsBook()")
+      return
+    end
+    client.professionsBookToggles = (client.professionsBookToggles or 0) + 1
+  end
+  env.ToggleSpellBook = function(bookType)
+    if client.combat then
+      client.blocked[#client.blocked + 1] = "ToggleSpellBook in combat"
+      client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "ToggleSpellBook()")
+      return
+    end
+    client.spellBookToggles[#client.spellBookToggles + 1] = bookType
+  end
+  env.ToggleCharacter = function(tab)
+    if client.combat then
+      client.blocked[#client.blocked + 1] = "ToggleCharacter in combat"
+      client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "ToggleCharacter()")
+      return
+    end
+    client.characterToggles[#client.characterToggles + 1] = tab
+  end
   env.GetMoney = function() return o.money or 5000000 end
   -- The bags and the bank's tabs: opts.bags[bag] = { { id, count } or false } (a slot each; opts.bagSizes[bag] for
   -- more slots than listed), opts.bankBags = the bank's tabs (bag ids, as C_Bank.FetchPurchasedBankTabIDs gives
