@@ -96,8 +96,14 @@ T.KIND = G.kind({
   tip = function(rb) wheel.tip(rb) end,
 })
 
--- Talk clicked (the pie or wheel open to click): its bubble, to click; again: it folds back.
-function T.sliceClick(b) return G.sliceClick(b) end
+-- Talk clicked (the pie or wheel open to click): its bubble, to click; again: it folds back. Right-click: Wheel spells.
+function T.sliceClick(b, mouse)
+  if mouse == "RightButton" then
+    rp.togglePicker(b.sit, b, wheel.placePicker, function() wheel.close() end)
+    return
+  end
+  return G.sliceClick(b)
+end
 
 -- Talk's tooltip (the pie open to click): its name, what's in it, and how to get at them.
 function T.tip(tt, s)

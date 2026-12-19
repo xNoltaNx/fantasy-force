@@ -423,7 +423,8 @@ do
   local rows = {}
   for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
   local lines = R.find(list, "portal").lines
-  check(#rows == #lines + 1 and rows[#rows].text._text == "Put on action bar", "every portal line, then Put on action bar: " .. #rows)
+  check(#rows == #lines + 2 and rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
+    "every portal line, then Put on action bar and Wheel spells...: " .. #rows)
   local mr = rectOf(C, m)
   for _, x in ipairs(slices(C)) do check(not overlap(mr, rectOf(C, x)), "the picker is beside the wheel, not over " .. x.sit.label) end
   check(not overlap(rectOf(C, m), rectOf(C, b)), "nor over the icon")

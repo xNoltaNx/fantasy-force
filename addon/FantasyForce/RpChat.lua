@@ -404,7 +404,7 @@ function rp.lineLabel(line)
 end
 
 -- Opens (or, open for it already, closes) sit's picker, opened by anchor. place(menu): where it goes (nil: beside
--- anchor). onSaid(): after a line from it went. True when it opened.
+-- anchor). onSaid(): after a line from it went (or when switching to Wheel spells). True when it opened.
 function rp.togglePicker(sit, anchor, place, onSaid)
   if not rp.menu then rp.menu = ui.menuFrame("FantasyForceRpMenu", "RP lines") or false end
   if not rp.menu then return false end
@@ -412,19 +412,28 @@ function rp.togglePicker(sit, anchor, place, onSaid)
     rp.menu:Hide()
     return false
   end
-  if #sit.lines == 0 then
-    print_(sit.label .. " has no lines yet: right-click the icon to write some.")
-    return false
-  end
   local entries = {}
-  for _, line in ipairs(sit.lines) do
-    entries[#entries + 1] = { label = rp.lineLabel(line), wrap = true, run = function()
-      local said = rp.say(line, rp.channel(rp.shift(), sit), rp.alt(), sit)
-      if said then print_(said) elseif onSaid then onSaid() end
-    end }
+  local group = sit.talk or sit.sets
+  if not group then
+    if #sit.lines == 0 then
+      print_(sit.label .. " has no lines yet: right-click the icon to write some.")
+      return false
+    end
+    for _, line in ipairs(sit.lines) do
+      entries[#entries + 1] = { label = rp.lineLabel(line), wrap = true, run = function()
+        local said = rp.say(line, rp.channel(rp.shift(), sit), rp.alt(), sit)
+        if said then print_(said) elseif onSaid then onSaid() end
+      end }
+    end
+    entries[#entries + 1] = { label = "Put on action bar", run = function() rp.toBar(sit.key) end }
   end
-  entries[#entries + 1] = { label = "Put on action bar", run = function() rp.toBar(sit.key) end }
-  if not ui.openMenu(rp.menu, entries, anchor, sit.key, rp.PICK_W, sit.label .. ": pick a line") then return false end
+  entries[#entries + 1] = { label = "Wheel spells...", run = function()
+    if onSaid then onSaid() end
+    local why = rp.openWheelSpells(nil, true)
+    if why then print_(why) end
+  end }
+  local title = group and sit.label or (sit.label .. ": pick a line")
+  if not ui.openMenu(rp.menu, entries, anchor, sit.key, group and 160 or rp.PICK_W, title) then return false end
   if place then place(rp.menu) end
   return true
 end
@@ -939,9 +948,9 @@ function rp.pieKeyStop(button) end
 function rp.nestedSpot(parent, x, y) return nil end
 -- The pie's Talk (RpPieTalk.lua) fills this in: the editor's Talk in one bubble, made in parent at x, y.
 function rp.talkSpot(parent, x, y) return nil end
--- The wheel's spells (RpWheelSpells.lua) fill this in: its panel opened beside a window of ours (or, open beside it,
--- closed). Nil, or the line to show when it can't be.
-function rp.openWheelSpells(beside) return "the wheel's spells can't be shown here." end
+-- The wheel's spells (RpWheelSpells.lua) fill this in: its panel opened beside a window of ours (or standalone when
+-- beside is nil; showOnly keeps it open instead of toggling shut). Nil, or the line to show when it can't be.
+function rp.openWheelSpells(beside, showOnly) return "the wheel's spells can't be shown here." end
 function rp.toBar(key)
   print_("action bars can't take RP lines here.")
   return "action bars can't take RP lines here."
