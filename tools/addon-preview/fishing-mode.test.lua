@@ -69,8 +69,33 @@ local ITEMS = {
   [6530]  = { name = "Nightcrawlers", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterTail_03" },
   [6529]  = { name = "Shiny Bauble", quality = 1, icon = "Interface\\Icons\\INV_Misc_Orb_03" },
   [99601] = { name = "Moonwater Lure", quality = 3, icon = "Interface\\Icons\\INV_Misc_Orb_02" },
-  -- Non-bait junk
-  [17056] = { name = "Light Feather", quality = 1, icon = "Interface\\Icons\\INV_Feather_04" },
+  -- Non-bait junk & reagents
+  [17056] = { name = "Light Feather", quality = 1, icon = "Interface\\Icons\\INV_Feather_04", sellPrice = 7 },
+  [17020] = { name = "Arcane Powder", quality = 1, icon = "Interface\\Icons\\INV_Misc_Dust_01", sellPrice = 250 },
+  -- Classic + Forever Raw Fish & Fishing catches
+  [6358]  = { name = "Oily Blackmouth", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterHead_04", sellPrice = 150 },
+  [6359]  = { name = "Firefin Snapper", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterHead_01", sellPrice = 250 },
+  [13422] = { name = "Stonescale Eel", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_11", sellPrice = 400 },
+  [6522]  = { name = "Deviate Fish", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterHead_01", sellPrice = 125 },
+  [13755] = { name = "Winter Squid", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_13", sellPrice = 350 },
+  [13888] = { name = "Darkclaw Lobster", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_14", sellPrice = 500 },
+  [13759] = { name = "Raw Nightfin Snapper", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_23", sellPrice = 300 },
+  [13760] = { name = "Raw Sunscale Salmon", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_19", sellPrice = 220 },
+  [13754] = { name = "Raw Glossy Mightfish", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_03", sellPrice = 280 },
+  [4603]  = { name = "Raw Spotted Yellowtail", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_01", sellPrice = 180 },
+  [8365]  = { name = "Raw Mithril Head Trout", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_02", sellPrice = 160 },
+  [21153] = { name = "Raw Greater Sagefish", quality = 2, icon = "Interface\\Icons\\INV_Misc_Fish_21", sellPrice = 450 },
+  [99701] = { name = "Raw Moonfin Grouper", quality = 3, icon = "Interface\\Icons\\INV_Misc_Fish_22", sellPrice = 1200 },
+  [21113] = { name = "Watertight Trunk", quality = 2, icon = "Interface\\Icons\\INV_Box_01", sellPrice = 0 },
+  [99702] = { name = "Forever Deepwater Chest", quality = 3, icon = "Interface\\Icons\\INV_Box_02", sellPrice = 2500 },
+  -- Cooked foods, oils, and meats (MUST be excluded from In Bags raw fish)
+  [13928] = { name = "Grilled Squid", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_13", sellPrice = 400 },
+  [13931] = { name = "Nightfin Soup", quality = 1, icon = "Interface\\Icons\\INV_Drink_17", sellPrice = 500 },
+  [6657]  = { name = "Savory Deviate Delight", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterHead_04", sellPrice = 250 },
+  [6370]  = { name = "Blackmouth Oil", quality = 1, icon = "Interface\\Icons\\INV_Drink_12", sellPrice = 200 },
+  [21072] = { name = "Smoked Sagefish", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_20", sellPrice = 150 },
+  [13932] = { name = "Poached Sunscale Salmon", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_19", sellPrice = 300 },
+  [769]   = { name = "Raw Boar Meat", quality = 1, icon = "Interface\\Icons\\INV_Misc_Food_14", sellPrice = 20 },
 }
 
 local function copyItems(tbl)
@@ -729,4 +754,617 @@ do
   checkTga32("FishCrest.tga", 128, 128)
   checkTga32("FishSign.tga", 512, 256)
   checkTga32("FishDangle.tga", 256, 256)
+  checkTga32("FishCoolerBg.tga", 512, 512)
+end
+
+-- ============================================================ 9. Docked Fishing Cooler ==
+do
+  local savedCharDB = { rpVoice = { voice = "jovial" } }
+  local C = mk({
+    charDB = savedCharDB,
+    equipped = { [5] = { 2001 }, [16] = { 2002 } },
+    bags = {
+      [0] = {
+        { id = 19970, count = 1 }, -- Arcanite Fishing Pole (excluded from raw fish)
+        { id = 6533, count = 2 },  -- Aquadynamic Fish Attractor (bait - excluded)
+        { id = 99601, count = 1 }, -- Moonwater Lure (custom bait - excluded)
+        { id = 17056, count = 10 }, -- Light Feather (reagent - excluded)
+        { id = 17020, count = 20 }, -- Arcane Powder (reagent - excluded)
+        { id = 13928, count = 5 }, -- Grilled Squid (cooked - excluded)
+        { id = 13931, count = 3 }, -- Nightfin Soup (cooked - excluded)
+        { id = 6657, count = 4 },  -- Savory Deviate Delight (cooked - excluded)
+        { id = 6370, count = 2 },  -- Blackmouth Oil (oil - excluded)
+        { id = 21072, count = 6 }, -- Smoked Sagefish (cooked - excluded)
+        { id = 13932, count = 3 }, -- Poached Sunscale Salmon (cooked - excluded)
+        { id = 769, count = 4 },   -- Raw Boar Meat (meat - excluded)
+        { id = 6358, count = 4 },  -- Oily Blackmouth (raw fish!)
+        { id = 13422, count = 2 }, -- Stonescale Eel (raw fish!)
+        { id = 99701, count = 1 }, -- Raw Moonfin Grouper (custom Forever raw fish!)
+      },
+      [1] = {
+        { id = 6358, count = 3 },  -- +3 Oily Blackmouth (merged = 7!)
+        { id = 13759, count = 5 }, -- Raw Nightfin Snapper
+        { id = 21113, count = 1 }, -- Watertight Trunk (only included once caught in Session!)
+      },
+    },
+  })
+  local FM = C.ns.fishingMode
+  local hooksBefore = #(C.hooks or {})
+  FM.enter()
+
+  -- 9a. Docked directly underneath FM.frame, same 310px width, 3-slice FishCoolerBg texture, default coolerOpen=true
+  check(FM.cooler and FM.cooler:IsShown(), "Fishing Cooler shown by default (coolerOpen=true)")
+  check(FM.cooler:GetWidth() == 310, "Cooler matches Tacklebox 310px width: " .. tostring(FM.cooler:GetWidth()))
+  check(FM.cooler:GetParent() == FM.frame, "Cooler is docked as a child of FM.frame")
+  local boxL, boxB, boxW, boxH = FM.frame:GetRect()
+  local colL, colB, colW, colH = FM.cooler:GetRect()
+  check(boxL and colL, "both Tacklebox and Cooler have resolved rects")
+  check(math.abs(colL - boxL) < 1, "Cooler horizontally aligned with Tacklebox: " .. tostring(colL) .. " vs " .. tostring(boxL))
+  check(colB + colH <= boxB + 12 and colB < boxB, "Cooler hangs directly underneath Tacklebox")
+  check(FM.coolerBgTop and tostring(FM.coolerBgTop:GetTexture()):find("Media\\FishCoolerBg", 1, true),
+    "Cooler top slice binds Media\\FishCoolerBg")
+  check(FM.coolerBgMid and tostring(FM.coolerBgMid:GetTexture()):find("Media\\FishCoolerBg", 1, true),
+    "Cooler mid slice binds Media\\FishCoolerBg")
+  check(FM.coolerBgBot and tostring(FM.coolerBgBot:GetTexture()):find("Media\\FishCoolerBg", 1, true),
+    "Cooler bot slice binds Media\\FishCoolerBg")
+
+  -- 9b. Dragging/moving Tacklebox moves both together
+  FM.frame:ClearAllPoints()
+  FM.frame:SetPoint("CENTER", C.env.UIParent, "CENTER", -120, 80)
+  local boxL2, boxB2 = FM.frame:GetRect()
+  local colL2, colB2 = FM.cooler:GetRect()
+  check(math.abs((colL2 - colL) - (boxL2 - boxL)) < 1 and math.abs((colB2 - colB) - (boxB2 - boxB)) < 1,
+    "moving Tacklebox moves docked Cooler by exact same delta")
+
+  -- 9c. Default Session tab empty state + Clear button shown on Session tab
+  check(FM.coolerTabSession and FM.coolerTabBags and FM.coolerClearBtn, "Cooler header tabs & Clear button exist")
+  check(FM.coolerEmptyText and FM.coolerEmptyText:IsShown() and FM.coolerEmptyText:GetText() == "Cast a line to fill the cooler.",
+    "empty Session state text: " .. tostring(FM.coolerEmptyText and FM.coolerEmptyText:GetText()))
+  check(FM.coolerClearBtn:IsShown(), "Clear button visible on Session tab")
+
+  -- 9d. Toggle button on Tacklebox folds/unfolds Cooler and persists coolerOpen
+  check(FM.coolerBtn and FM.coolerBtn:IsShown(), "Cooler toggle button shown on Tacklebox")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  tick(C, 0.25)
+  check(not FM.cooler:IsShown() and C.env.FantasyForceCharDB.fishingMode.coolerOpen == false,
+    "clicking Cooler button folds Cooler and persists coolerOpen=false")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  tick(C, 0.25)
+  check(FM.cooler:IsShown() and C.env.FantasyForceCharDB.fishingMode.coolerOpen == true,
+    "clicking Cooler button again unfolds Cooler and persists coolerOpen=true")
+
+  -- 9e. ESC hides Tacklebox AND syncs Cooler hidden without touching UISpecialFrames
+  check(FakeGame.pressEscape(C) and not FM.frame:IsShown() and not FM.cooler:IsVisible(),
+    "ESC hides Tacklebox and docked Cooler together")
+  check(#C.env.UISpecialFrames == 0, "Cooler ESC never touches UISpecialFrames")
+  FM.showTacklebox()
+  check(FM.frame:IsShown() and FM.cooler:IsShown(), "re-opening Tacklebox restores open Cooler")
+
+  -- 9f. Session catch capture via LOOT_READY / LOOT_OPENED with IsFishingLoot() + dedup
+  -- Non-fishing loot is ignored
+  C.fishingLoot = false
+  C.loot = { { id = 17056, count = 3 } }
+  C.fire("LOOT_READY")
+  C.fire("LOOT_OPENED")
+  C.fire("LOOT_CLOSED")
+  check(FM.coolerEmptyText:IsShown(), "non-fishing loot (IsFishingLoot=false) ignored")
+
+  -- Fishing loot: LOOT_READY + LOOT_OPENED for same window counts ONCE!
+  C.fishingLoot = true
+  C.loot = {
+    { id = 6358, count = 2 },  -- Oily Blackmouth x2 (150c each = 300c)
+    { id = 21113, count = 1 }, -- Watertight Trunk x1 (0c)
+  }
+  C.fire("LOOT_READY")
+  C.fire("LOOT_OPENED")
+  C.fire("LOOT_CLOSED")
+  -- Same catch echoing in CHAT_MSG_LOOT right after should NOT double-count!
+  C.fire("CHAT_MSG_LOOT", "You receive loot: " .. C.itemLink(6358) .. "x2.")
+  local sess = C.env.FantasyForceCharDB.fishingMode.session
+  check(sess and sess[6358] and sess[6358].count == 2, "LOOT_READY+LOOT_OPENED+echo counted Oily Blackmouth exactly 2: " .. tostring(sess and sess[6358] and sess[6358].count))
+  check(sess and sess[21113] and sess[21113].count == 1, "Watertight Trunk logged in Session")
+  check(not FM.coolerEmptyText:IsShown(), "empty text hides once catch logged")
+
+  -- 9g. CHAT_MSG_LOOT self-loot parsing (new catch not from LOOT_READY) + ignores other players
+  run(3)
+  C.fire("CHAT_MSG_LOOT", "You receive loot: " .. C.itemLink(13422) .. "x3.")
+  C.fire("CHAT_MSG_LOOT", "You receive loot: " .. C.itemLink(21153) .. ".")
+  C.fire("CHAT_MSG_LOOT", "Grukka receives loot: " .. C.itemLink(6522) .. "x5.")
+  check(sess[13422] and sess[13422].count == 3, "CHAT_MSG_LOOT self-loot parsed x3 Stonescale Eel")
+  check(sess[21153] and sess[21153].count == 1, "CHAT_MSG_LOOT self-loot parsed x1 Raw Greater Sagefish")
+  check(sess[6522] == nil, "CHAT_MSG_LOOT ignored party member loot")
+
+  -- 9h. WoW Forever 12.0 secret-value guard on CHAT_MSG_LOOT & LOOT_READY
+  local secretTag = { __secret = true }
+  C.ns.secret = function(v) return v == secretTag end
+  C.fire("CHAT_MSG_LOOT", secretTag)
+  C.fishingLoot = true
+  C.loot = { { id = secretTag, count = secretTag, name = secretTag, link = secretTag, icon = secretTag, quality = secretTag } }
+  C.fire("LOOT_READY")
+  C.fire("LOOT_CLOSED")
+  C.ns.secret = nil
+  check(sess[6358].count == 2 and sess[13422].count == 3, "secret-value payloads safely ignored with zero errors")
+
+  -- 9i. Tab counts & 1-line summary footer (7 caught (4 kinds) + vendor value)
+  check(FM.coolerTabSession.labelText:GetText() == "Session (7)",
+    "Session tab shows total count: " .. tostring(FM.coolerTabSession.labelText:GetText()))
+  local footTxt = FM.coolerFooterText and FM.coolerFooterText:GetText() or ""
+  check(footTxt:find("7 caught (4 kinds)", 1, true), "Session summary footer: " .. footTxt)
+  -- Expected sell value: 2*150 + 0 + 3*400 + 1*450 = 1950 copper = 19s 50c
+  check(footTxt:find("19", 1, true) and footTxt:find("50", 1, true), "Session footer includes vendor value: " .. footTxt)
+
+  -- 9j. Slot visuals, quality border, real WoW tooltip + "Caught this session: N", right-edge flip, Shift-click link
+  local slot1 = FM.coolerSlots and FM.coolerSlots[1]
+  check(slot1 and slot1:IsShown() and slot1:GetWidth() >= 38, "Catch slot 1 shown and >= 38px wide")
+  check(slot1.countPill and slot1.count, "Catch slot has obsidian/gold-rimmed stack count pill")
+  -- Tooltip anchors outside the Cooler on the right by default, and flips outside the left near right screen edge
+  slot1._scripts.OnEnter(slot1)
+  check(C.tooltip:IsShown() and C.tooltip._owner == slot1, "Hovering catch slot shows real GameTooltip")
+  local ptR, relR, relPtR = C.tooltip:GetPoint(1)
+  check(ptR == "TOPLEFT" and relR == FM.cooler and relPtR == "TOPRIGHT",
+    "Tooltip anchors outside right of Cooler: " .. tostring(ptR) .. " -> " .. tostring(relPtR))
+  local tipJoined = table.concat(C.tooltip._lines, "\n")
+  check(tipJoined:find("Caught this session:", 1, true), "Tooltip includes 'Caught this session: N': " .. tipJoined)
+  slot1._scripts.OnLeave(slot1)
+
+  -- Right screen edge flips tooltip outside left of Cooler
+  FM.frame:ClearAllPoints()
+  FM.frame:SetPoint("TOPRIGHT", C.env.UIParent, "TOPRIGHT", -10, -100)
+  slot1._scripts.OnEnter(slot1)
+  local ptL, relL, relPtL = C.tooltip:GetPoint(1)
+  check(ptL == "TOPRIGHT" and relL == FM.cooler and relPtL == "TOPLEFT",
+    "Near right screen edge, tooltip flips outside left of Cooler: " .. tostring(ptL) .. " -> " .. tostring(relPtL))
+  slot1._scripts.OnLeave(slot1)
+
+  -- Shift-click links item via ChatEdit_InsertLink with ZERO new hooks from FishingMode
+  C.shift = true
+  C.linked = nil
+  FakeGame.click(C, slot1, "LeftButton")
+  C.shift = false
+  check(type(C.linked) == "string" and C.linked:find("|Hitem:", 1, true), "Shift-click inserts item link: " .. tostring(C.linked))
+  check(#(C.hooks or {}) == hooksBefore, "FishingMode NEVER calls hooksecurefunc / ChatEdit_* hooks")
+
+  -- 9k. In Bags tab: raw-fish filter (merges stacks, includes raw fish + session catches, excludes cooked/baits/poles/reagents)
+  FakeGame.click(C, FM.coolerTabBags, "LeftButton")
+  check(not FM.coolerClearBtn:IsShown(), "Clear button hidden on In Bags tab")
+  local bagFish = FM.bagFish()
+  local byID = {}
+  for _, it in ipairs(bagFish) do byID[it.id] = it end
+  check(byID[6358] and byID[6358].count == 7, "In Bags merges Oily Blackmouth across bags 0+1 = 7")
+  check(byID[13422] and byID[13422].count == 2, "In Bags includes Stonescale Eel")
+  check(byID[13759] and byID[13759].count == 5, "In Bags includes Raw Nightfin Snapper")
+  check(byID[99701] and byID[99701].count == 1, "In Bags includes custom Forever Raw Moonfin Grouper")
+  check(byID[21113] and byID[21113].count == 1, "In Bags auto-includes Watertight Trunk caught in current Session!")
+  for _, badID in ipairs({ 19970, 6533, 99601, 17056, 17020, 13928, 13931, 6657, 6370, 21072, 13932, 769 }) do
+    check(byID[badID] == nil, "In Bags MUST exclude non-raw-fish itemID " .. tostring(badID))
+  end
+  -- Hover on In Bags slot uses SetBagItem & shows session count if caught
+  local bagSlot1 = FM.coolerSlots[1]
+  bagSlot1._scripts.OnEnter(bagSlot1)
+  check(C.tooltip:IsShown() and C.tooltip._bagItem ~= nil, "In Bags slot hover calls GameTooltip:SetBagItem")
+  bagSlot1._scripts.OnLeave(bagSlot1)
+
+  -- Empty In Bags state when bags have no raw fish
+  local savedBags = C.opts.bags
+  C.opts.bags = { [0] = { { id = 17056, count = 5 }, { id = 13928, count = 2 } } }
+  C.fire("BAG_UPDATE_DELAYED")
+  check(FM.coolerEmptyText:IsShown() and FM.coolerEmptyText:GetText() == "No raw fish in your bags.",
+    "empty In Bags text: " .. tostring(FM.coolerEmptyText:GetText()))
+  C.opts.bags = savedBags
+  C.fire("BAG_UPDATE_DELAYED")
+
+  -- 9l. Combat safety: folding/switching/clearing/loot in combat causes zero blocked & zero taint
+  FakeGame.enterCombat(C)
+  FakeGame.click(C, FM.coolerTabSession, "LeftButton")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  C.fire("CHAT_MSG_LOOT", "You receive loot: " .. C.itemLink(6359) .. ".")
+  check(#C.blocked == 0 and #FakeGame.tainted(C) == 0, "Cooler operations in combat cause zero blocked & zero taint")
+  FakeGame.leaveCombat(C)
+
+  -- 9m. Session & coolerOpen persist across /reload!
+  FakeGame.click(C, FM.coolerBtn, "LeftButton") -- fold cooler (coolerOpen = false)
+  local C2 = mk({
+    charDB = savedCharDB,
+    equipped = C.opts.equipped,
+    bags = C.opts.bags,
+  })
+  local FM2 = C2.ns.fishingMode
+  check(FM2.active and FM2.frame:IsShown() and not FM2.cooler:IsShown(),
+    "/reload respects persisted coolerOpen=false (starts folded)")
+  check(C2.env.FantasyForceCharDB.fishingMode.session[6358].count == 2
+    and C2.env.FantasyForceCharDB.fishingMode.session[6359].count == 1,
+    "/reload preserves Fishing Cooler session catches")
+  FakeGame.click(C2, FM2.coolerBtn, "LeftButton")
+  check(FM2.cooler:IsShown(), "unfolding after /reload shows persisted session catches")
+
+  -- 9n. Clear button empties Session catches & restores empty state
+  FakeGame.click(C2, FM2.coolerClearBtn, "LeftButton")
+  check(FM2.coolerEmptyText:IsShown() and FM2.coolerEmptyText:GetText() == "Cast a line to fill the cooler.",
+    "Clear button empties Session and restores empty text")
+  check(FM2.coolerTabSession.labelText:GetText() == "Session (0)", "Clear resets Session (0) count")
+  check(#FakeGame.tainted(C2) == 0 and #C2.blocked == 0 and #C2.env.UISpecialFrames == 0,
+    "Fishing Cooler: zero taint, zero blocked, zero UISpecialFrames")
+end
+
+-- ============================================================ 10. Tactile Pure-Lua UI Animations ==
+do
+  local C = mk({
+    equipped = { [5] = { 2001 }, [16] = { 19970 } },
+    bags = {
+      [0] = {
+        { id = 6533, count = 3 },  -- Aquadynamic Fish Attractor (+100)
+        { id = 6532, count = 4 },  -- Bright Baubles (+75)
+        { id = 6358, count = 1 },  -- Oily Blackmouth
+      },
+    },
+  })
+  local FM = C.ns.fishingMode
+  FM.enter()
+
+  -- 10a. Idle at rest: OnUpdate script is nil (0 idle CPU), stepAnim helper exposed, base anchors clean
+  check(type(FM.stepAnim) == "function", "FM.stepAnim(dt) helper exposed")
+  check(FM.animFrame ~= nil, "FM.animFrame exists")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detached when idle at rest (0 idle CPU)")
+  local _, _, _, signBaseX, signBaseY = FM.signWrap:GetPoint(1)
+  local _, _, _, dangBaseX, dangBaseY = FM.dangleWrap:GetPoint(1)
+  check(signBaseX == 10 and signBaseY == -24, "sign resting base offset is (10, -24)")
+  check(dangBaseX == 0 and dangBaseY == -24, "dangle resting base offset is (0, -24)")
+
+  -- 10b. Catch animation: slot pop overshoot (> 1.0), FavorGlow + FavorRing burst, rising "+1 <Fish>" float,
+  --      sign & dangle spring bob, and full settle back to rest after ~1.6s
+  FM.recordCatch(21153, 1) -- Raw Greater Sagefish (Uncommon)
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate attached when catch animation starts")
+  local caughtSlot = FM.coolerSlots[1]
+  check(caughtSlot and caughtSlot.itemID == 21153, "caught fish placed in cooler slot 1")
+  check(caughtSlot.iconWrap ~= nil, "cooler slot has iconWrap frame for scale pop")
+  check(caughtSlot.burstGlow and tostring(caughtSlot.burstGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "slot burstGlow binds Media\\FavorGlow")
+  check(caughtSlot.burstRing and tostring(caughtSlot.burstRing:GetTexture()):find("Media\\FavorRing", 1, true),
+    "slot burstRing binds Media\\FavorRing")
+  check(FM.catchToast and FM.catchToast:GetText() == "+1 Raw Greater Sagefish",
+    "catch toast text: " .. tostring(FM.catchToast and FM.catchToast:GetText()))
+
+  -- Mid-anim (~0.08s): overshoot > 1.0, burst alpha > 0, toast visible, sign & dangle shifted
+  FM.stepAnim(0.08)
+  check(caughtSlot.iconWrap:GetScale() > 1.05,
+    "caught slot pops > 1.05x mid-anim: " .. tostring(caughtSlot.iconWrap:GetScale()))
+  check(caughtSlot.burstGlow:IsShown() and caughtSlot.burstGlow:GetAlpha() > 0,
+    "burstGlow alpha > 0 mid-anim: " .. tostring(caughtSlot.burstGlow:GetAlpha()))
+  check(caughtSlot.burstRing:IsShown() and caughtSlot.burstRing:GetAlpha() > 0,
+    "burstRing alpha > 0 mid-anim: " .. tostring(caughtSlot.burstRing:GetAlpha()))
+  check(FM.catchToastWrap:IsShown() and FM.catchToastWrap:GetAlpha() > 0,
+    "catch toast visible with alpha > 0 mid-anim")
+  local _, _, _, _, toastY1 = FM.catchToastWrap:GetPoint(1)
+  local _, _, _, sx1, sy1 = FM.signWrap:GetPoint(1)
+  local _, _, _, dx1, dy1 = FM.dangleWrap:GetPoint(1)
+  check(math.abs(sx1 - signBaseX) > 0.01 or math.abs(sy1 - signBaseY) > 0.01,
+    "sign offset shifts on catch bob")
+  check(math.abs(dx1 - dangBaseX) > 0.01 or math.abs(dy1 - dangBaseY) > 0.01,
+    "dangle offset shifts on catch bob")
+
+  -- Later mid-anim (~0.40s total): toast rises higher
+  FM.stepAnim(0.32)
+  local _, _, _, _, toastY2 = FM.catchToastWrap:GetPoint(1)
+  check(toastY2 > toastY1 + 2, "catch toast rises smoothly: " .. tostring(toastY1) .. " -> " .. tostring(toastY2))
+
+  -- Settle (~1.6s total): scale == 1.0, burst alpha == 0, toast hidden, exact base offsets, OnUpdate == nil
+  FM.stepAnim(1.30)
+  check(caughtSlot.iconWrap:GetScale() == 1.0, "caught slot settles to exact 1.0 scale")
+  check(caughtSlot.burstGlow:GetAlpha() == 0 and not caughtSlot.burstGlow:IsShown(), "burstGlow settles to 0 alpha & hidden")
+  check(caughtSlot.burstRing:GetAlpha() == 0 and not caughtSlot.burstRing:IsShown(), "burstRing settles to 0 alpha & hidden")
+  check(FM.catchToastWrap:GetAlpha() == 0 and not FM.catchToastWrap:IsShown(), "catch toast settles to 0 alpha & hidden")
+  local _, _, _, sxEnd, syEnd = FM.signWrap:GetPoint(1)
+  local _, _, _, dxEnd, dyEnd = FM.dangleWrap:GetPoint(1)
+  check(sxEnd == signBaseX and syEnd == signBaseY and FM.signTex:GetRotation() == 0,
+    "sign settles to exact base offset & 0 rotation")
+  check(dxEnd == dangBaseX and dyEnd == dangBaseY and FM.dangleTex:GetRotation() == 0,
+    "dangle settles to exact base offset & 0 rotation")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches after catch anim settles")
+
+  -- 10c. Bait click animation: bait button shimmer + pole glow sweep + crest pulse + dangle sway -> settle to rest
+  local b1 = FM.baitButtons[1]
+  check(b1.shimmerGlow and tostring(b1.shimmerGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "bait slot shimmerGlow binds Media\\FavorGlow")
+  check(b1.shimmerTwinkle and tostring(b1.shimmerTwinkle:GetTexture()):find("Media\\FavorTwinkle", 1, true),
+    "bait slot shimmerTwinkle binds Media\\FavorTwinkle")
+  check(FM.poleGlow and tostring(FM.poleGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "poleGlow binds Media\\FavorGlow")
+  check(FM.poleTwinkle and tostring(FM.poleTwinkle:GetTexture()):find("Media\\FavorTwinkle", 1, true),
+    "poleTwinkle binds Media\\FavorTwinkle")
+  check(FM.crestGlow and tostring(FM.crestGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "crestGlow binds Media\\FavorGlow")
+
+  FakeGame.click(C, b1, "LeftButton")
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate attached on bait click")
+  FM.stepAnim(0.18)
+  check(b1.shimmerGlow:IsShown() and b1.shimmerGlow:GetAlpha() > 0, "bait shimmerGlow active mid-anim")
+  check(b1.shimmerTwinkle:IsShown() and b1.shimmerTwinkle:GetAlpha() > 0, "bait shimmerTwinkle active mid-anim")
+  check(FM.poleGlow:IsShown() and FM.poleGlow:GetAlpha() > 0, "poleGlow active mid-anim")
+  check(FM.poleTwinkle:IsShown() and FM.poleTwinkle:GetAlpha() > 0, "poleTwinkle active mid-anim")
+  check(FM.crestInner:GetScale() > 1.02 and FM.crestGlow:IsShown() and FM.crestGlow:GetAlpha() > 0,
+    "crest medallion pulses mid-anim: scale=" .. tostring(FM.crestInner:GetScale()))
+  local _, _, _, bdx, _ = FM.dangleWrap:GetPoint(1)
+  check(math.abs(bdx - dangBaseX) > 0.01 or FM.dangleTex:GetRotation() ~= 0, "dangle sways on bait click")
+
+  FM.stepAnim(0.60)
+  check(b1.shimmerGlow:GetAlpha() == 0 and not b1.shimmerGlow:IsShown(), "bait shimmerGlow settles cleanly")
+  check(b1.shimmerTwinkle:GetAlpha() == 0 and not b1.shimmerTwinkle:IsShown(), "bait shimmerTwinkle settles cleanly")
+  check(FM.poleGlow:GetAlpha() == 0 and not FM.poleGlow:IsShown(), "poleGlow settles cleanly")
+  check(FM.poleTwinkle:GetAlpha() == 0 and not FM.poleTwinkle:IsShown(), "poleTwinkle settles cleanly")
+  check(FM.crestInner:GetScale() == 1.0 and FM.crestGlow:GetAlpha() == 0 and not FM.crestGlow:IsShown(),
+    "crest pulse settles cleanly to 1.0 scale & 0 glow")
+  local _, _, _, bdxEnd, bdyEnd = FM.dangleWrap:GetPoint(1)
+  check(bdxEnd == dangBaseX and bdyEnd == dangBaseY and FM.dangleTex:GetRotation() == 0,
+    "dangle settles cleanly after bait sway")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches after bait anim settles")
+
+  -- 10d. GetWeaponEnchantInfo lure activation & refresh triggers pole glow + crest pulse + dangle sway
+  C.weaponEnchant = { hasMH = true, mhExp = 600000, mhCharges = 0, mhID = 2603 }
+  C.fire("UNIT_INVENTORY_CHANGED", "player")
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "lure activation attaches OnUpdate")
+  FM.stepAnim(0.20)
+  check(FM.poleGlow:IsShown() and FM.poleGlow:GetAlpha() > 0, "lure activation triggers poleGlow")
+  check(FM.crestInner:GetScale() > 1.02, "lure activation pulses crest")
+  FM.stepAnim(0.60)
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "lure activation settles & detaches OnUpdate")
+
+  -- Refreshing lure duration (e.g. 300s -> 600s) re-triggers animation
+  C.weaponEnchant = { hasMH = true, mhExp = 300000, mhCharges = 0, mhID = 2603 }
+  FM.refreshTacklebox()
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "lure timer ticking down does NOT spuriously trigger anim")
+  C.weaponEnchant = { hasMH = true, mhExp = 600000, mhCharges = 0, mhID = 2603 }
+  C.fire("UNIT_INVENTORY_CHANGED", "player")
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "lure refresh re-triggers animation")
+  FM.stepAnim(0.70)
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "lure refresh settles cleanly")
+
+  -- 10e. Channeling Fishing drives breathing status pill glow + cast dangle bob and stops cleanly on channel end
+  check(FM.statusGlow and tostring(FM.statusGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "statusGlow binds Media\\FavorGlow")
+  C.channeling = "Fishing"
+  C.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "channeling Fishing attaches OnUpdate")
+  FM.stepAnim(0.10)
+  local _, _, _, cdx, cdy = FM.dangleWrap:GetPoint(1)
+  check(math.abs(cdx - dangBaseX) > 0.01 or math.abs(cdy - dangBaseY) > 0.01, "cast start bobs hanging lures")
+  FM.stepAnim(0.35)
+  local g1 = FM.statusGlow:GetAlpha()
+  check(FM.statusGlow:IsShown() and g1 > 0, "statusGlow alpha > 0 while channeling: " .. tostring(g1))
+  FM.stepAnim(0.45)
+  local g2 = FM.statusGlow:GetAlpha()
+  check(g2 > 0 and math.abs(g2 - g1) > 0.05, "statusGlow breathes over time: " .. tostring(g1) .. " -> " .. tostring(g2))
+  -- Still attached while channeling
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate stays attached while channeling")
+
+  C.channeling = nil
+  C.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player")
+  check(FM.statusGlow:GetAlpha() == 0 and not FM.statusGlow:IsShown(), "statusGlow stops cleanly on channel end")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches immediately when channel ends & idle")
+
+  -- 10f. Cooler dock toggle eases smoothly (~0.15s) and settles to exact shown/hidden state & base offset
+  check(FM.cooler:IsShown() and FM.cooler:GetAlpha() == 1, "Cooler starts shown at alpha 1")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton") -- fold
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "Cooler fold attaches OnUpdate")
+  FM.stepAnim(0.08)
+  check(FM.cooler:IsShown(), "Cooler remains visible mid-fold ease")
+  local midAlpha = FM.cooler:GetAlpha()
+  local _, _, _, _, midY = FM.cooler:GetPoint(1)
+  check(midAlpha > 0 and midAlpha < 1, "Cooler alpha eases mid-fold: " .. tostring(midAlpha))
+  check(midY > 5.5, "Cooler slides up mid-fold: y=" .. tostring(midY))
+  FM.stepAnim(0.12)
+  check(not FM.cooler:IsShown(), "Cooler settles to hidden after fold")
+  local _, _, _, colEndX, colEndY = FM.cooler:GetPoint(1)
+  check(colEndX == 0 and colEndY == 5, "Cooler restores exact resting anchor (0, 5) on settle")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches after fold settles")
+
+  FakeGame.click(C, FM.coolerBtn, "LeftButton") -- unfold
+  check(FM.cooler:IsShown(), "Cooler shows immediately when unfolding")
+  FM.stepAnim(0.08)
+  local midUnfoldAlpha = FM.cooler:GetAlpha()
+  local _, _, _, _, midUnfoldY = FM.cooler:GetPoint(1)
+  check(midUnfoldAlpha > 0 and midUnfoldAlpha < 1, "Cooler alpha eases mid-unfold: " .. tostring(midUnfoldAlpha))
+  check(midUnfoldY > 5.5, "Cooler slides down mid-unfold: y=" .. tostring(midUnfoldY))
+  FM.stepAnim(0.12)
+  check(FM.cooler:IsShown() and FM.cooler:GetAlpha() == 1, "Cooler settles to shown at alpha 1")
+  local _, _, _, colOpenX, colOpenY = FM.cooler:GetPoint(1)
+  check(colOpenX == 0 and colOpenY == 5, "Cooler settles to exact resting anchor (0, 5)")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches after unfold settles")
+
+  -- 10g. ESC / hiding Tacklebox mid-animation resets all transient anims cleanly & detaches OnUpdate
+  FM.recordCatch(6358, 1)
+  FM.stepAnim(0.08)
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "anim running before hide")
+  FM.hideTacklebox()
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "hiding Tacklebox detaches OnUpdate immediately")
+  check(FM.catchToastWrap:GetAlpha() == 0 and not FM.catchToastWrap:IsShown(), "hiding Tacklebox resets catch toast")
+  local _, _, _, hsx, hsy = FM.signWrap:GetPoint(1)
+  local _, _, _, hdx, hdy = FM.dangleWrap:GetPoint(1)
+  check(hsx == signBaseX and hsy == signBaseY and hdx == dangBaseX and hdy == dangBaseY,
+    "hiding Tacklebox restores exact sign & dangle base offsets")
+  FM.showTacklebox()
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "re-showing Tacklebox stays idle with 0 OnUpdate")
+
+  -- 10h. Combat safety & zero taint across all animations (catch, cooler toggle, channel, stepAnim)
+  FakeGame.enterCombat(C)
+  FM.recordCatch(6358, 2)
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  C.channeling = "Fishing"
+  C.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+  tick(C, 0.3)
+  C.channeling = nil
+  C.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player")
+  tick(C, 1.5)
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "combat animations settle and detach OnUpdate")
+  check(#C.blocked == 0 and #FakeGame.tainted(C) == 0 and #C.env.UISpecialFrames == 0,
+    "animations in combat: zero blocked, zero taint, zero UISpecialFrames")
+  FakeGame.leaveCombat(C)
+end
+
+-- ============================================================ 11. RP-Voice Exit Button & fishingdone Lines ==
+do
+  local EXPECT_LABELS = {
+    honorable  = "Back to Duty",
+    boisterous = "Back to Action!",
+    mystic     = "Back to Work",
+    cunning    = "Back to Business",
+    grim       = "Back to Work",
+    jovial     = "Back to Work!",
+    spiritual  = "Back to Duty",
+  }
+
+  -- 11a. Dynamic FM.exitLabel() & FM.exitBtn:GetText() across all 7 voices + no-voice fallback + live refresh
+  local C = mk({
+    charDB = {}, -- no voice set yet -> fallback
+    sets = {
+      { id = 1, name = "Raid", icon = 132644, items = { [5] = 2001, [16] = 2002 } },
+      { id = 2, name = "Fishing", icon = 136245, items = { [1] = 3011, [16] = 19970 } },
+    },
+    equipped = { [5] = { 2001 }, [16] = { 2002 } },
+    bags = { [0] = { { id = 19970, count = 1 }, { id = 3011, count = 1 } } },
+    cvars = { SoftTargetInteract = "1" },
+  })
+  local FM = C.ns.fishingMode
+  check(type(FM.exitLabel) == "function", "FM.exitLabel helper exists")
+  check(FM.exitLabel() == "Back to Work", "no-voice fallback exitLabel is Back to Work: " .. tostring(FM.exitLabel()))
+
+  FM.enter()
+  check(FM.exitBtn ~= nil and FM.exitBtn == FM.combatBtn, "FM.exitBtn exists and aliases footer exit button")
+  check(FM.exitBtn:GetText() == "Back to Work", "fallback exitBtn text is Back to Work: " .. tostring(FM.exitBtn:GetText()))
+
+  for voice, want in pairs(EXPECT_LABELS) do
+    C.ns.rp.setVoice(voice)
+    FM.refreshTacklebox()
+    check(FM.exitLabel() == want, "exitLabel(" .. voice .. ") expected " .. want .. ", got " .. tostring(FM.exitLabel()))
+    check(FM.exitBtn:GetText() == want, "exitBtn:GetText() for " .. voice .. " expected " .. want .. ", got " .. tostring(FM.exitBtn:GetText()))
+    check(FM.exitBtn.labelText and FM.exitBtn.labelText:GetText() == want,
+      "exitBtn.labelText for " .. voice .. " matches " .. want)
+  end
+
+  -- Clear voice back to nil and re-open Tacklebox -> fallback updates live
+  C.env.FantasyForceCharDB.rpVoice = nil
+  FM.hideTacklebox()
+  FM.showTacklebox()
+  check(FM.exitBtn:GetText() == "Back to Work", "re-opening Tacklebox with no voice resets exitBtn to Back to Work")
+
+  -- Hover tooltip explains close UI + combat gear & mog + RP voice line
+  C.ns.rp.setVoice("cunning")
+  FM.refreshTacklebox()
+  FM.exitBtn._scripts.OnEnter(FM.exitBtn)
+  check(C.tooltip:IsShown() and C.tooltip._text == "Back to Business",
+    "exitBtn tooltip title matches dynamic RP label: " .. tostring(C.tooltip._text))
+  local tipBody = table.concat(C.tooltip._lines or {}, " ")
+  check(tipBody:find("Close Fishing UI, equip your combat gear & transmog look, and say a line in your RP voice.", 1, true),
+    "exitBtn tooltip body explains full exit behavior: " .. tipBody)
+  FM.exitBtn._scripts.OnLeave(FM.exitBtn)
+
+  -- 11b. Clicking FM.exitBtn (real hardware click, out of combat) closes Tacklebox + Cooler,
+  --      restores Combat Equipment Set + linked transmog look, restores SoftTargetInteract,
+  --      and speaks one fishingdone line in active RP voice (even right after a cast!)
+  local looksApplied = {}
+  C.ns.ff.applySetLook = function(id) looksApplied[#looksApplied + 1] = id end
+  FM.lastLineAt = now -- simulate recent cast line; exit button MUST still speak!
+  C.said = {}
+  check(FM.frame:IsShown() and FM.cooler:IsShown(), "Tacklebox & Cooler both shown before clicking exitBtn")
+  FakeGame.click(C, FM.exitBtn, "LeftButton")
+  check(not FM.active, "clicking exitBtn exits Fishing Mode")
+  check(not FM.frame:IsShown() and not FM.cooler:IsShown(), "clicking exitBtn closes BOTH Tacklebox and Docked Cooler")
+  check(C.env.GetInventoryItemID("player", 5) == 2001 and C.env.GetInventoryItemID("player", 16) == 2002,
+    "clicking exitBtn restores combat Equipment Set items")
+  check(looksApplied[#looksApplied] == 1, "clicking exitBtn applies combat set linked transmog look")
+  check(C.env.GetCVar("SoftTargetInteract") == "1", "clicking exitBtn restores SoftTargetInteract CVar")
+  check(#C.said >= 1, "clicking exitBtn speaks a fishingdone RP line")
+  -- Verify spoken message actually came from C.LINES.ALL.fishingdone.cunning
+  local V = C.ns.RpVoices
+  local who = C.ns.rp.who()
+  local matchedCunning = false
+  for _, raw in ipairs(C.ns.RpClasses.LINES.ALL.fishingdone.cunning) do
+    local made = V.make(raw[2], who.race, who.strength, who.raceName)
+    for _, msg in ipairs(C.said) do
+      if type(msg.msg) == "string" and made:find(msg.msg, 1, true) then matchedCunning = true break end
+    end
+    if matchedCunning then break end
+  end
+  check(matchedCunning, "spoken exit line matches cunning fishingdone pool: " .. tostring(C.said[1] and C.said[1].msg))
+  check(#C.blocked == 0 and #FakeGame.tainted(C) == 0 and #C.env.UISpecialFrames == 0,
+    "clicking exitBtn: zero blocked, zero taint, zero UISpecialFrames")
+
+  -- Clicking exitBtn in combat: safely refused with zero blocked/taint and no speech
+  FM.enter()
+  C.said = {}
+  FakeGame.enterCombat(C)
+  FakeGame.click(C, FM.exitBtn, "LeftButton")
+  check(FM.active and FM.frame:IsShown(), "exitBtn in combat stays active without breaking")
+  check(#C.said == 0 and #C.blocked == 0 and #FakeGame.tainted(C) == 0,
+    "exitBtn in combat: no speech, zero blocked, zero taint")
+  FakeGame.leaveCombat(C)
+
+  -- Clicking exitBtn with NO voice set and NO Equipment Set (slot-by-slot fallback)
+  local CNoSet = mk({
+    charDB = {}, -- no voice set
+    sets = nil,  -- no Equipment Sets
+    equipped = { [5] = { 2001 }, [16] = { 2003 }, [17] = { 2004 } },
+    bags = { [0] = { { id = 19970, count = 1 } } },
+    cvars = { SoftTargetInteract = "0" },
+  })
+  local FM2 = CNoSet.ns.fishingMode
+  FM2.enter()
+  CNoSet.said = {}
+  check(FM2.exitBtn:GetText() == "Back to Work", "no-voice no-set exitBtn reads Back to Work")
+  FakeGame.click(CNoSet, FM2.exitBtn, "LeftButton")
+  check(not FM2.active and not FM2.frame:IsShown() and not FM2.cooler:IsShown(),
+    "no-set exitBtn closes Tacklebox + Cooler")
+  check(CNoSet.env.GetInventoryItemID("player", 16) == 2003 and CNoSet.env.GetInventoryItemID("player", 17) == 2004,
+    "no-set exitBtn restores combat slots via fallback")
+  check(CNoSet.env.GetCVar("SoftTargetInteract") == "0", "no-set exitBtn restores SoftTargetInteract")
+  check(#CNoSet.said >= 1, "no-voice exitBtn still speaks safely using default voice pool")
+  check(#CNoSet.blocked == 0 and #FakeGame.tainted(CNoSet) == 0, "no-voice exitBtn: zero blocked, zero taint")
+
+  -- 11c. Exhaustive validation of C.LINES.ALL.fishingdone across all 7 voices x all races x light/thick
+  local Cl, R = C.ns.RpClasses, C.ns.RpLines
+  local fd = Cl.LINES.ALL and Cl.LINES.ALL.fishingdone
+  check(type(fd) == "table", "C.LINES.ALL.fishingdone exists")
+  local VALID_ANIM = {}
+  for _, a in ipairs(R.ANIMS) do VALID_ANIM[a:upper()] = true end
+  local GENDER = { "%f[%a][Hh]e%f[%A]", "%f[%a][Ss]he%f[%A]", "%f[%a][Hh]is%f[%A]", "%f[%a][Hh]er%f[%A]", "%f[%a][Hh]im%f[%A]" }
+  local RACES = {
+    { key = "troll", name = "Troll" },
+    { key = "orc", name = "Orc" },
+    { key = "tauren", name = "Tauren" },
+    { key = "undead", name = "Scourge" },
+    { key = "skyborne", name = "Skyborne" },
+    { key = "plain", name = "Night Elf" },
+  }
+  local total = 0
+  for _, v in ipairs(V.VOICES) do
+    local list = fd[v.key]
+    check(type(list) == "table" and #list >= 6 and #list <= 8,
+      v.key .. " has 6-8 fishingdone lines, got " .. tostring(list and #list))
+    local seen = {}
+    for i, raw in ipairs(list) do
+      total = total + 1
+      local kind, text, anim = raw[1], raw[2], raw[3]
+      check(kind == "say" or kind == "emote", v.key .. "#" .. i .. " valid kind")
+      check(type(text) == "string" and #text > 0 and #text <= R.LIMIT, v.key .. "#" .. i .. " valid length")
+      check(not seen[text], v.key .. "#" .. i .. " distinct line: " .. text)
+      seen[text] = true
+      check(not text:find("[\128-\255]"), v.key .. "#" .. i .. " plain ASCII: " .. text)
+      if anim ~= nil then
+        local up = tostring(anim):upper()
+        check(not R.TALK_ANIMS[up], v.key .. "#" .. i .. " zero TALK anim: " .. up)
+        check(VALID_ANIM[up], v.key .. "#" .. i .. " valid R.ANIMS token: " .. up)
+      end
+      for _, pat in ipairs(GENDER) do
+        check(not text:find(pat), v.key .. "#" .. i .. " gender-neutral: " .. text)
+      end
+      for _, rc in ipairs(RACES) do
+        for _, strength in ipairs({ "light", "thick" }) do
+          local made = V.make(text, rc.key, strength, rc.name)
+          check(not made:find("[{}]"), v.key .. "#" .. i .. " (" .. rc.key .. "/" .. strength .. ") tokens filled: " .. made)
+          check(#made <= R.LIMIT, v.key .. "#" .. i .. " (" .. rc.key .. "/" .. strength .. ") <= 253 bytes: " .. #made)
+        end
+      end
+    end
+  end
+  check(total >= 42 and total <= 56, "total fishingdone lines across 7 voices in 42..56 range: " .. total)
 end

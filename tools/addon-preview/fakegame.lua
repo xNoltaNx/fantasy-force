@@ -713,6 +713,7 @@ function FakeGame.newClient(o)
     local c = FakeGame.QUALITY_COLORS[it and it.quality or 1]
     f._textColor = { c.r, c.g, c.b }
     f._lines, f._colors = {}, {}
+    f._itemID = tonumber(id)
     -- a tooltip of the addon's own (GameTooltipTemplate): its lines as text, the enchant's green line under the name
     local left = rawget(f, "_scanLeft")
     if left then
@@ -737,6 +738,15 @@ function FakeGame.newClient(o)
     end
     -- the game's item post-calls (TooltipDataProcessor), run once the item is set, as the game does
     if client.ttItemPost then client.ttItemPost(f, { id = tonumber(id) }) end
+  end
+  function Frame.SetBagItem(f, bag, slot)
+    local s = o.bags and o.bags[bag] and o.bags[bag][slot]
+    f._bagItem = { bag = bag, slot = slot }
+    if s and s.id then
+      f:SetItemByID(s.id)
+    else
+      f._text, f._lines, f._colors = "", {}, {}
+    end
   end
   function Frame.SetHyperlink(f, link)
     local kind, id = tostring(link):match("(%a+):(%d+)")
@@ -1881,13 +1891,13 @@ function FakeGame.newClient(o)
     GetItemNameByID = function(id) local it = item(id) return it and not it.uncached and it.name or nil end,
     GetItemIconByID = function(id) local it = item(id) return it and it.icon or 134400 end,
     GetItemQualityByID = function(id) local it = item(id) return it and not it.uncached and it.quality or nil end,
-    -- name, link, quality, item level, required level (items say ilvl and level)
+    -- name, link, quality, item level, required level, type, subType, stackCount, equipLoc, icon, sellPrice
     GetItemInfo = function(id)
       if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
       local it = item(id)
       if it and not it.uncached then
-        return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0, it.type or "", it.sub or "", 1,
-          it.equip or "", it.icon or 134400
+        return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0, it.type or "", it.sub or "",
+          it.stackCount or it.stack or 1, it.equip or it.equipLoc or "", it.icon or 134400, it.sellPrice or 0
       end
     end,
     RequestLoadItemDataByID = function(id)
@@ -2134,6 +2144,32 @@ function FakeGame.newClient(o)
     function fo.SetSpacing(self, s) self._spacing = s end
     if fname then env[fname] = fo end
     return fo
+  end
+  -- Fishing & general loot window APIs (LOOT_READY / LOOT_OPENED / LOOT_CLOSED)
+  env.LOOT_SLOT_ITEM = 1
+  env.LOOT_SLOT_MONEY = 2
+  env.IsFishingLoot = function() return client.fishingLoot and true or false end
+  env.GetNumLootItems = function() return type(client.loot) == "table" and #client.loot or 0 end
+  env.GetLootSlotType = function(i)
+    local s = type(client.loot) == "table" and client.loot[i]
+    if not s then return nil end
+    return s.slotType or 1
+  end
+  env.GetLootSlotInfo = function(i)
+    local s = type(client.loot) == "table" and client.loot[i]
+    if not s then return nil end
+    local it = s.id and item(s.id)
+    local icon = s.icon or (it and it.icon) or 134400
+    local nm = s.name or (it and it.name) or ("item " .. tostring(s.id or i))
+    local qty = s.count or s.quantity or 1
+    local q = s.quality or (it and it.quality) or 1
+    return icon, nm, qty, nil, q, false, false, nil, true
+  end
+  env.GetLootSlotLink = function(i)
+    local s = type(client.loot) == "table" and client.loot[i]
+    if not s then return nil end
+    if s.link ~= nil then return s.link end
+    return s.id and itemLink(s.id) or nil
   end
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
     PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
