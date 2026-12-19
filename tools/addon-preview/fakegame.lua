@@ -1143,13 +1143,22 @@ function FakeGame.newClient(o)
     end,
   }
   -- spells known: opts.known = { [name] = true } (client.spells; change it and fire SPELLS_CHANGED); without it, every
-  -- spell is known. client.casts: every spell cast, { spell, unit }. (opts.spells is the spells by id, above.)
+  -- spell is known. opts.noMana = { [name] = true } (client.noMana): spells lacking mana right now. client.casts: every
+  -- spell cast, { spell, unit }. (opts.spells is the spells by id, above.)
   client.spells = o.known
+  client.noMana = o.noMana or {}
   env.GetSpellInfo = function(spell)
     if type(spell) ~= "string" or spell == "" then return nil end
     if client.spells and not client.spells[spell] then return nil end
     return spell, nil, "Interface\\Icons\\INV_Misc_QuestionMark", 0, 0, 0, 1
   end
+  local function spellUsable(sp)
+    if type(sp) ~= "string" or sp == "" then return false, false end
+    if client.spells and not client.spells[sp] then return false, false end
+    if client.noMana and client.noMana[sp] then return false, true end
+    return true, false
+  end
+  env.IsUsableSpell = spellUsable
   -- macros: account ones 1 to 120, this character's 121 to 138 (as the game numbers them); opts.charMacros: how many of
   -- the character's are taken already. PickupMacro puts one on the cursor (client.cursorMacro). Not in combat.
   env.MAX_ACCOUNT_MACROS, env.MAX_CHARACTER_MACROS = 120, 18
@@ -1339,6 +1348,7 @@ function FakeGame.newClient(o)
       if not m then return nil end
       return not m.far
     end,
+    IsSpellUsable = spellUsable,
   }
   env.ChatFrame_OpenChat = function(text)
     client.opened = text
@@ -1780,6 +1790,7 @@ end
 -- spell is on cooldown. opts.onCast(spell, unit), when given: what the cast does (a test's buff landing).
 function FakeGame.cast(client, spell, unit)
   if not client.env.GetSpellInfo(spell) or client.castBlocked then return false end
+  if client.noMana and client.noMana[spell] then return false end
   local m = unit and unit ~= "player" and client.unit(unit) or nil
   if m and m.far then return false end
   client.casts = client.casts or {}
