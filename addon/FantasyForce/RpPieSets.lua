@@ -117,6 +117,9 @@ function S.wentOn(set, byKey)
     local ok, line = pcall(ff.applySetTalents, set.id)
     if ok and type(line) == "string" and line ~= "" then said[#said + 1] = line end
   end
+  if not inCombat() and type(ff.onSetEquipped) == "function" then
+    pcall(ff.onSetEquipped, set)
+  end
   if #said > 0 then print_(table.concat(said, " ")) end
 end
 
@@ -155,6 +158,9 @@ end
 -- key's own button may put one on, so it says how.
 function S.clickSet(set)
   if inCombat() then return print_(S.FIGHT_CLICK) end
+  if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
+    pcall(ns.fishingMode.recordCombatState)
+  end
   try(C_EquipmentSet.UseEquipmentSet, set.id)
   wheel.close()
   S.wentOn(set, false)
@@ -205,6 +211,12 @@ function S.overlay(j)
   o:SetScript("OnLeave", pass("OnLeave"))
   o:SetScript("OnMouseDown", pass("OnMouseDown"))
   o:SetScript("OnMouseUp", pass("OnMouseUp"))
+  o:SetScript("PreClick", function(self, mouse, down)
+    if down or mouse == "RightButton" or inCombat() then return end
+    if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
+      pcall(ns.fishingMode.recordCombatState)
+    end
+  end)
   o:SetScript("PostClick", function(self, mouse, down)
     if down then return end
     if mouse == "RightButton" then

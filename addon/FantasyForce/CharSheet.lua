@@ -493,7 +493,11 @@ function C.equipSet(id)
   else
     C.pendingSet = nil
     C.lastSet = id
+    if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
+      pcall(ns.fishingMode.recordCombatState)
+    end
     try(C_EquipmentSet.UseEquipmentSet, id)
+    C.onSetEquipped(id)
   end
   local line = C.applySetTalents(id)
   if line then C.say(nil, line) end
@@ -723,7 +727,94 @@ function C.lookMacro(setId, force)
   return "/click " .. btnName
 end
 
--- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on.
+-- --------------------------------------------------------- profession tag on a set --
+-- Optional per-set profession tag persisted in FantasyForceCharDB.setProfs[setId] = "fishing" | "cooking" | "firstaid".
+local VALID_PROFS = { fishing = true, cooking = true, firstaid = true }
+local PROF_CHOICES = {
+  { key = nil,        label = "None",      w = 40 },
+  { key = "fishing",  label = "Fishing",   w = 52 },
+  { key = "cooking",  label = "Cooking",   w = 54 },
+  { key = "firstaid", label = "First Aid", w = 56 },
+}
+local PROF_META = {
+  fishing  = { label = "Fishing",   w = 46, fill = { 0.08, 0.20, 0.14, 0.92 }, edge = { 0.34, 0.78, 0.56, 0.90 }, text = { 0.56, 0.95, 0.72 } },
+  cooking  = { label = "Cooking",   w = 48, fill = { 0.24, 0.14, 0.05, 0.92 }, edge = { 0.88, 0.58, 0.24, 0.92 }, text = { 1.00, 0.76, 0.38 } },
+  firstaid = { label = "First Aid", w = 52, fill = { 0.22, 0.17, 0.06, 0.92 }, edge = { 0.90, 0.76, 0.36, 0.92 }, text = { 1.00, 0.88, 0.48 } },
+}
+
+local function profTies()
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.setProfs) ~= "table" then FantasyForceCharDB.setProfs = {} end
+  return FantasyForceCharDB.setProfs
+end
+
+local function setIdOf(setOrId)
+  if type(setOrId) == "table" then return tonumber(setOrId.id) end
+  return tonumber(setOrId)
+end
+
+-- Returns "fishing" | "cooking" | "firstaid" | nil for an Equipment Set (table or numeric setId).
+function C.setProfession(setOrId)
+  local id = setIdOf(setOrId)
+  if id == nil then return nil end
+  local kept = type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setProfs) == "table"
+    and FantasyForceCharDB.setProfs[id]
+  return VALID_PROFS[kept] and kept or nil
+end
+
+-- Validates and persists a set's profession tag (nil / "" / "none" clears the tag).
+function C.setProfessionTag(setId, prof)
+  local id = setIdOf(setId)
+  if id == nil then return nil end
+  if prof == nil or prof == "" or prof == "none" then
+    if type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.setProfs) == "table" then
+      FantasyForceCharDB.setProfs[id] = nil
+    end
+    return nil
+  end
+  if type(prof) ~= "string" then return nil end
+  local tag = prof:lower()
+  if not VALID_PROFS[tag] then return nil end
+  profTies()[id] = tag
+  return tag
+end
+
+local function closeOtherProfUIs(prof)
+  if prof ~= "cooking" and ns.cookingUI and type(ns.cookingUI.isOpen) == "function" then
+    local ok, open = pcall(ns.cookingUI.isOpen)
+    if ok and open and type(ns.cookingUI.closeSession) == "function" then
+      pcall(ns.cookingUI.closeSession)
+    end
+  end
+  if prof ~= "firstaid" and ns.firstAidUI and type(ns.firstAidUI.isOpen) == "function" then
+    local ok, open = pcall(ns.firstAidUI.isOpen)
+    if ok and open and type(ns.firstAidUI.closeSession) == "function" then
+      pcall(ns.firstAidUI.closeSession)
+    end
+  end
+end
+
+-- Notifies Fishing Mode and closes mismatched Cooking/First Aid UIs when a set is equipped out of combat.
+function C.onSetEquipped(setOrId)
+  if inFight() or setOrId == nil then return end
+  local set = setOrId
+  if type(set) ~= "table" then
+    local sid = tonumber(set)
+    if sid == nil then return end
+    for _, s in ipairs(C.equipmentSets()) do
+      if s.id == sid then set = s break end
+    end
+    if type(set) ~= "table" then set = { id = sid } end
+  end
+  local prof = C.setProfession(set)
+  if ns.fishingMode and type(ns.fishingMode.onSetEquipped) == "function" then
+    pcall(ns.fishingMode.onSetEquipped, set)
+  end
+  closeOtherProfUIs(prof)
+end
+
+-- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on,
+-- plus /cast [nocombat] Cooking or First Aid when tagged for those professions.
 function C.setMacro(set, force)
   if type(set) ~= "table" then return nil end
   local parts = {}
@@ -732,6 +823,12 @@ function C.setMacro(set, force)
   end
   local lookLine = set.id ~= nil and C.lookMacro(set.id, force) or nil
   if lookLine then parts[#parts + 1] = lookLine end
+  local prof = C.setProfession(set)
+  if prof == "cooking" then
+    parts[#parts + 1] = "/cast [nocombat] Cooking"
+  elseif prof == "firstaid" then
+    parts[#parts + 1] = "/cast [nocombat] First Aid"
+  end
   if #parts == 0 then return nil end
   return table.concat(parts, "\n")
 end
@@ -741,13 +838,16 @@ function C.applySetLook()
   return nil
 end
 
--- For the RP pie (RpPieSets.lua) and FishingMode.lua: a set's tied look and secure macros.
+-- For the RP pie (RpPieSets.lua) and FishingMode.lua: a set's tied look, profession tag, and secure macros.
 ff.setLook = function(id) return C.setLook(id) end
 ff.applySetLook = function(id) return C.applySetLook(id) end
 ff.activeOutfit = function() return C.activeOutfit() end
 ff.lookMacroForOutfit = function(outfitId, force) return C.lookMacroForOutfit(outfitId, force) end
 ff.lookMacro = function(id, force) return C.lookMacro(id, force) end
 ff.setMacro = function(set, force) return C.setMacro(set, force) end
+ff.setProfession = function(setOrId) return C.setProfession(setOrId) end
+ff.setProfessionTag = function(setId, prof) return C.setProfessionTag(setId, prof) end
+ff.onSetEquipped = function(setOrId) return C.onSetEquipped(setOrId) end
 
 function C.drawSetsSoon()
   if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end
@@ -801,6 +901,29 @@ local function setRow(S, i)
   r.look:SetPoint("RIGHT", r, "RIGHT", -30, 0)
   try(r.look.SetTexCoord, r.look, 0.07, 0.93, 0.07, 0.93)
   r.look:Hide()
+  -- compact profession tag badge on the top line, left of the look icon / check
+  local badge = x.newFrame("Frame", nil, r)
+  badge:SetSize(48, 15)
+  badge.bg = C.tex(badge, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+  badge.bg:SetAllPoints(badge)
+  badge.edges = {}
+  for idx, pts in ipairs({
+    { "TOPLEFT", "TOPRIGHT", nil, 1 },
+    { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
+    { "TOPLEFT", "BOTTOMLEFT", 1, nil },
+    { "TOPRIGHT", "BOTTOMRIGHT", 1, nil },
+  }) do
+    local e = C.tex(badge, "BORDER", 0, "Interface\\Buttons\\WHITE8X8")
+    e:SetPoint(pts[1], badge, pts[1], 0, 0)
+    e:SetPoint(pts[2], badge, pts[2], 0, 0)
+    if pts[3] then e:SetWidth(pts[3]) end
+    if pts[4] then e:SetHeight(pts[4]) end
+    badge.edges[idx] = e
+  end
+  badge.text = C.text(badge, "body", 10, C.INK.gold)
+  badge.text:SetPoint("CENTER", badge, "CENTER", 0, 0)
+  badge:Hide()
+  r.profBadge = badge
   r.textW = w - 2 * P.pad - P.icon - 16 - 30
   r:SetScript("OnClick", function(self)
     if not self.data then return end
@@ -814,8 +937,10 @@ local function setRow(S, i)
     local with = {}
     local t = r.data and C.setTalents(r.data.id)
     local l = r.data and C.setLook(r.data.id)
+    local p = r.data and C.setProfession(r.data.id)
     if t then with[#with + 1] = t.label .. " talents" end
     if l then with[#with + 1] = "the " .. l.name .. " look" end
+    if p and PROF_META[p] then with[#with + 1] = PROF_META[p].label .. " mode" end
     return (#with > 0 and ("With it: " .. table.concat(with, ", ") .. ".\n") or "")
       .. "Click: pick it (Equip, Save). Double-click: put it on. Drag it to your action bars."
   end)
@@ -849,6 +974,12 @@ function C.makeSetsSheet(s)
     eq:SetAttribute("useOnKeyDown", false)
     eq:SetAttribute("type", "macro")
     eq:SetAttribute("macrotext", "")
+    eq:SetScript("PreClick", function(_, _, down)
+      if down or not S.selected or inFight() then return end
+      if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
+        pcall(ns.fishingMode.recordCombatState)
+      end
+    end)
     eq:SetScript("PostClick", function(_, _, down)
       if down or not S.selected then return end
       if inFight() then
@@ -859,6 +990,7 @@ function C.makeSetsSheet(s)
       C.lastSet = S.selected
       local line = C.applySetTalents(S.selected)
       if line then C.say(nil, line) end
+      C.onSetEquipped(S.selected)
       C.drawSetsSoon()
     end)
     ui.tip(eq, "Equip", "Put on the picked set. In a fight, its weapons now and the rest when the fight ends.")
@@ -928,8 +1060,24 @@ function C.drawSets()
     if tie then text = (text ~= "" and (text .. " · ") or "") .. tie.label end
     local look = C.setLook(set.id)
     if look then r.look:SetTexture(look.icon or x.QUESTION_ICON) r.look:Show() else r.look:Hide() end
+    local prof = C.setProfession(set.id)
+    local pm = prof and PROF_META[prof] or nil
+    local badgeW = 0
+    if pm and r.profBadge then
+      badgeW = pm.w
+      r.profBadge:SetWidth(badgeW)
+      r.profBadge:ClearAllPoints()
+      r.profBadge:SetPoint("TOPRIGHT", r, "TOPRIGHT", look and -52 or -28, -5)
+      r.profBadge.bg:SetVertexColor(pm.fill[1], pm.fill[2], pm.fill[3], pm.fill[4])
+      for _, e in ipairs(r.profBadge.edges) do e:SetVertexColor(pm.edge[1], pm.edge[2], pm.edge[3], pm.edge[4]) end
+      r.profBadge.text:SetText(pm.label)
+      r.profBadge.text:SetTextColor(pm.text[1], pm.text[2], pm.text[3])
+      r.profBadge:Show()
+    elseif r.profBadge then
+      r.profBadge:Hide()
+    end
     local tw = r.textW - (look and 22 or 0)
-    r.name:SetWidth(tw)
+    r.name:SetWidth(math.max(40, tw - (badgeW > 0 and (badgeW + 4) or 0)))
     r.state:SetWidth(tw)
     r.state:SetText(text)
     r.state:SetTextColor(c[1], c[2], c[3])
@@ -1108,7 +1256,7 @@ function C.makeSetCard(S, s)
     t:SetText(text)
     return t
   end
-  f.gearLabel, f.talentsLabel, f.lookLabel = label("Gear"), label("Talents"), label("Look")
+  f.gearLabel, f.talentsLabel, f.lookLabel, f.profLabel = label("Gear"), label("Talents"), label("Look"), label("Profession")
   f.gearText = C.text(list, "body", 12, C.INK.text)
   f.gearText:SetWidth(f.withW - P.withX - 4)
   try(f.gearText.SetWordWrap, f.gearText, false)
@@ -1116,7 +1264,39 @@ function C.makeSetCard(S, s)
   f.talentsNote:SetWidth(f.withW - P.withX - 4)
   f.lookNote = C.text(list, "body", 12, C.INK.quiet)
   f.lookNote:SetWidth(f.withW - P.withX - 4)
-  f.talentRows, f.lookRows = {}, {}
+  f.talentRows, f.lookRows, f.profButtons = {}, {}, {}
+  for i, ch in ipairs(PROF_CHOICES) do
+    local b = x.newFrame("Button", nil, list)
+    b:SetSize(ch.w, 19)
+    b.profKey = ch.key
+    b.bg = C.tex(b, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
+    b.bg:SetAllPoints(b)
+    b.edges = {}
+    for idx, pts in ipairs({
+      { "TOPLEFT", "TOPRIGHT", nil, 1 },
+      { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
+      { "TOPLEFT", "BOTTOMLEFT", 1, nil },
+      { "TOPRIGHT", "BOTTOMRIGHT", 1, nil },
+    }) do
+      local e = C.tex(b, "BORDER", 0, "Interface\\Buttons\\WHITE8X8")
+      e:SetPoint(pts[1], b, pts[1], 0, 0)
+      e:SetPoint(pts[2], b, pts[2], 0, 0)
+      if pts[3] then e:SetWidth(pts[3]) end
+      if pts[4] then e:SetHeight(pts[4]) end
+      b.edges[idx] = e
+    end
+    local hl = C.tex(b, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
+    hl:SetAllPoints(b)
+    hl:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.14)
+    b.label = C.text(b, "body", 10, C.INK.text)
+    b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.label:SetText(ch.label)
+    b:SetScript("OnClick", function(self)
+      f.prof = self.profKey
+      C.checkSetCard()
+    end)
+    f.profButtons[i] = b
+  end
   f.save = ui.button(f, 0, 0, 70, "Save", function() C.saveSetCard() end)
   f.cancel = ui.button(f, 0, 0, 70, "Cancel", function() f:Hide() end)
   f.delete = ui.button(f, 0, 0, 70, "Delete", function() C.askDeleteSet() end)
@@ -1193,6 +1373,7 @@ function C.openSetCard(set)
   f.talents = tie and tie.group or 0
   local look = set and C.setLook(set.id)
   f.look = look and look.outfit or 0
+  f.prof = set and C.setProfession(set.id) or nil
   C.drawSetCardWith()
   f:Show()
   try(f.name.SetFocus, f.name)
@@ -1313,6 +1494,21 @@ function C.drawSetCardWith()
         row(r)
       end
     end
+    y = y - 4
+  end
+  -- Profession tag (None, Fishing, Cooking, First Aid) right below the Look picker
+  if f.profLabel and f.profButtons then
+    place(f.profLabel)
+    y = y - 16
+    local px = 4
+    for i, b in ipairs(f.profButtons) do
+      local ch = PROF_CHOICES[i]
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", list, "TOPLEFT", px, y)
+      b:Show()
+      px = px + ch.w + 4
+    end
+    y = y - 24
   end
   list.length = -y + 4
   list:SetHeight(math.max(10, list.length))
@@ -1330,6 +1526,16 @@ function C.checkSetCard()
   for _, b in ipairs(f.icons) do if b.path ~= nil and b.path == f.icon then b.lit:Show() else b.lit:Hide() end end
   for _, r in ipairs(f.talentRows) do if r.group == (f.talents or 0) then r.check:Show() else r.check:Hide() end end
   for _, r in ipairs(f.lookRows) do if r.outfit == (f.look or 0) then r.check:Show() else r.check:Hide() end end
+  for _, b in ipairs(f.profButtons or {}) do
+    local picked = b.profKey == f.prof
+    local pm = b.profKey and PROF_META[b.profKey] or nil
+    local fill = picked and (pm and pm.fill or { 0.20, 0.16, 0.08, 0.96 }) or { 0.055, 0.050, 0.044, 0.92 }
+    local edge = picked and (pm and pm.edge or { 0.92, 0.76, 0.38, 0.98 }) or { 0.42, 0.35, 0.22, 0.70 }
+    local ink = picked and (pm and pm.text or C.INK.gold) or C.INK.quiet
+    b.bg:SetVertexColor(fill[1], fill[2], fill[3], fill[4])
+    for _, e in ipairs(b.edges) do e:SetVertexColor(edge[1], edge[2], edge[3], edge[4]) end
+    b.label:SetTextColor(ink[1], ink[2], ink[3])
+  end
 end
 
 -- Save: the game's set (made or changed), and its talents and look kept beside it when the card offered them.
@@ -1348,12 +1554,14 @@ function C.saveSetCard()
   end
   local g = C.talentGroups() >= 2 and (f.talents or 0) > 0 and f.talents or nil
   local look = C.looksReady() and (f.look or 0) ~= 0 and f.look or nil
+  local prof = VALID_PROFS[f.prof] and f.prof or nil
   if id ~= nil then
     if C.talentGroups() >= 2 then C.tieTalents(id, name, g) end
     if C.looksReady() then C.tieLook(id, name, look) end
-  elseif g or look then
+    C.setProfessionTag(id, prof)
+  elseif g or look or prof then
     -- a set just made: tied once the game gives it its id
-    C.pendingTie = { name = name, group = g, look = look }
+    C.pendingTie = { name = name, group = g, look = look, prof = prof }
   end
   f:Hide()
   C.drawSetsSoon()
@@ -1367,6 +1575,7 @@ function C.askDeleteSet()
     try(C_EquipmentSet.DeleteEquipmentSet, set.id)
     C.tieTalents(set.id, nil, nil)
     C.tieLook(set.id, nil, nil)
+    C.setProfessionTag(set.id, nil)
     S.card:Hide()
     if S.selected == set.id then S.selected = nil end
     C.drawSetsSoon()
@@ -1694,11 +1903,16 @@ if C.sheetWatch then
         C.pendingTie = nil
         if t.group then C.tieTalents(id, t.name, t.group) end
         if t.look then C.tieLook(id, t.name, t.look) end
+        if t.prof then C.setProfessionTag(id, t.prof) end
       end
     end
     if ev == "TRANSMOG_OUTFITS_CHANGED" then C.ensureAllLookButtons() C.drawSetsSoon() return end
     if ev == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" then C.drawSetsSoon() return end
-    if ev == "EQUIPMENT_SWAP_FINISHED" and a then C.lastSet = tonumber(b) or C.lastSet end
+    if ev == "EQUIPMENT_SWAP_FINISHED" and a then
+      local sid = tonumber(b)
+      if sid then C.lastSet = sid end
+      if sid and not inFight() then closeOtherProfUIs(C.setProfession(sid)) end
+    end
     if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() return end
     C.refreshSoon()
   end)

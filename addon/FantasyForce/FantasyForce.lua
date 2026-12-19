@@ -7166,7 +7166,7 @@ function panel.pickStrength(v) local A = accentApi() if A then A.setStrength(v) 
 -- The page's sections, each a charcoal panel of its own under the one before (so one that opens its More moves the
 -- rest down), with two columns of controls. Roleplay and Force Favors share the last row, each half across: with both
 -- More open the page has no room for another row under the window's footer.
-panel.SECTION_H = { character = 92, chat = 108, accent = 102, roleplay = 62, favors = 62, more = 26 }
+panel.SECTION_H = { character = 106, chat = 102, accent = 98, roleplay = 58, favors = 58, more = 24 }
 function panel.makeOptions(page)
   local o, LEFT, RIGHT = {}, 12, 376
   panel.options = o
@@ -7177,7 +7177,7 @@ function panel.makeOptions(page)
     local full, half = panel.W - 16, floor((panel.W - 16 - 6) / 2)
     s:SetSize((beside or key == "roleplay" and ns.favors) and half or full, panel.SECTION_H[key])
     if beside then s:SetPoint("TOPLEFT", beside, "TOPRIGHT", 6, 0)
-    elseif above then s:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -6)
+    elseif above then s:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -5)
     else s:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2) end
     ui.panel(s, ui.LOOK.side, 0, 22)
     local h = s:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -7222,28 +7222,34 @@ function panel.makeOptions(page)
       "Guildmates see your roles.", function(self) ui.setRole(readName(), role, not self.on) end)
     if o.roles[role] then o.roles[role]:SetPoint("TOPLEFT", s, "TOPLEFT", RIGHT + 44 + (i - 1) * 28, -33) end
   end
-  o.minimap = check(s, LEFT, -62, "Minimap button", function(on) cmd.minimap(on) end,
+  o.minimap = check(s, LEFT, -58, "Minimap button", function(on) cmd.minimap(on) end,
     "A round button on the minimap that opens this window.")
-  o.bankAlt = check(s, RIGHT, -62, "Bank alt", function(on) ui.askBankAlt(on) end,
+  o.bankAlt = check(s, RIGHT, -58, "Bank alt", function(on) ui.askBankAlt(on) end,
     "Share this character's bags, bank and gold as the guild bank (officers; it asks first).")
   -- under it, on the bank alt only: the Guild Bank window at the bank (BankView.lua), and the Sort on opening the bank
   -- (BankSort.lua)
   if ns.bankView then
-    o.bankReplace = check(s, LEFT + 148, -62, "Replace in-game bank UI", function(on) ns.bankView.setReplacesBank(on) end,
+    o.bankReplace = check(s, LEFT + 148, -58, "Replace in-game bank UI", function(on) ns.bankView.setReplacesBank(on) end,
       "Replaces Blizzard's Guild Bank and (for the bank alt) Bank windows with FantasyForce's sorted view out of combat. Off: shows Blizzard's window.")
-    o.bankView = check(s, RIGHT + 22, -86, "Open the Guild Bank view at the bank", function(on) ns.bankView.setOpensAtBank(on) end,
+    o.bankView = check(s, RIGHT + 22, -106, "Open the Guild Bank view at the bank", function(on) ns.bankView.setOpensAtBank(on) end,
       "At the bank, FantasyForce's sorted Guild Bank view opens automatically. Off: only Blizzard's bank window.")
   end
   if ns.bankSort then
-    o.sortOnOpen = check(s, RIGHT + 22, ns.bankView and -110 or -86, "Sort the bank when I open it",
+    o.sortOnOpen = check(s, RIGHT + 22, ns.bankView and -130 or -106, "Sort the bank when I open it",
       function(on) ns.bankSort.setSortsOnOpen(on) end,
       "Each time you open the bank, its things and your bags go into the guild bank's order.")
   end
   if ns.tradeLedger then
-    o.tradeLedger = check(s, RIGHT + 110, -62, "Show Trade Ledger beside Trade",
+    o.tradeLedger = check(s, RIGHT + 110, -58, "Show Trade Ledger beside Trade",
       function(on) ns.tradeLedger.setAutoOpenOnTrade(on) end,
       "Automatically open the compact Trade Ledger drawer beside the Trade window when trading.")
   end
+  o.cookingReplace = check(s, LEFT, -82, "Replace Cooking UI (Hearth & Kettle)", function(on)
+    if ns.cookingUI and ns.cookingUI.setReplacesCooking then ns.cookingUI.setReplacesCooking(on) end
+  end, "Replaces Blizzard's Cooking window with Hearth & Kettle out of combat. Off: shows Blizzard's window.")
+  o.firstAidReplace = check(s, RIGHT, -82, "Replace First Aid UI (Field Medic's Satchel)", function(on)
+    if ns.firstAidUI and ns.firstAidUI.setReplacesFirstAid then ns.firstAidUI.setReplacesFirstAid(on) end
+  end, "Replaces Blizzard's First Aid window with Field Medic's Satchel out of combat. Off: shows Blizzard's window.")
   o.moreCharacter = more(s)
   if ns.combatJuice then
     o.combatJuice = ui.stockButton(s, 20)
@@ -7255,43 +7261,43 @@ function panel.makeOptions(page)
       ui.tip(o.combatJuice, "Combat Juice (/ff juice)", "Arcane/Fire Mage visual & audio feedback controls and live audition panel.")
     end
   end
-  o.lootLabel = line(s, LEFT, -94, 70)
+  o.lootLabel = line(s, LEFT, -110, 70)
   o.lootLabel:SetText("Raid loot")
-  o.loot = ui.choiceRow(s, 86, -90, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
+  o.loot = ui.choiceRow(s, 86, -106, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
     { "epic", "Epic", "Record epic (purple) raid loot and better." } }, function(v) cmd.loot(v == "rare") end)
 
   s = section("chat", "Chat")
-  o.tags = check(s, LEFT, -30, "Mains in chat", function(on) cmd.tags(on) end,
+  o.tags = check(s, LEFT, -28, "Mains in chat", function(on) cmd.tags(on) end,
     "Show a guildmate's main in front of what they say on an alt.")
-  o.alerts = check(s, LEFT, -54, "Craft pop-ups", function(on)
+  o.alerts = check(s, LEFT, -52, "Craft pop-ups", function(on)
     if on then initDB().requestAlerts = nil else initDB().requestAlerts = false end
     panel.refreshOptions()
   end, "The game's crafting toast at the top of the screen when someone asks for something you can make, and when "
     .. "yours is claimed or made. The chat line shows either way.")
   -- under the tick it belongs to
-  o.alertSound = check(s, LEFT + 22, -78, "Pop-up sound", function(on)
+  o.alertSound = check(s, LEFT + 22, -76, "Pop-up sound", function(on)
     if on then initDB().alertSound = nil else initDB().alertSound = false end
   end, "The game's recipe toast sound with the pop-up.")
-  o.kosAlerts = check(s, RIGHT, -30, "Kill-on-sight alerts", function(on)
+  o.kosAlerts = check(s, RIGHT, -28, "Kill-on-sight alerts", function(on)
     if on then initDB().kosAlerts = nil else initDB().kosAlerts = false end
   end, "A chat line and a warning sound when a marked player is near, and the chat line and notice when an enemy "
     .. "player attacks you. The skulls still show without them.")
-  o.toxicAlerts = check(s, RIGHT, -54, "Toxic alerts", function(on)
+  o.toxicAlerts = check(s, RIGHT, -52, "Toxic alerts", function(on)
     if on then initDB().toxicAlerts = nil else initDB().toxicAlerts = false end
   end, "A foul womp womp and a chat line when a toxic player is near, once an hour each. The badge still shows without them, "
     .. "and whispers, invites and joining your group still warn.")
-  o.goatAlerts = check(s, RIGHT, -78, "GOATED alerts", function(on)
+  o.goatAlerts = check(s, RIGHT, -76, "GOATED alerts", function(on)
     if on then initDB().goatAlerts = nil else initDB().goatAlerts = false end
   end, "A goat bleat and a chat line when a GOATED player is near, once an hour each (quiet while you stay in the same group). The goat still shows without them.")
-  o.titheTips = check(s, LEFT + 182, -30, "Tithe tooltips", function(on)
+  o.titheTips = check(s, LEFT + 182, -28, "Tithe tooltips", function(on)
     if on then initDB().titheTips = nil else initDB().titheTips = false end
   end, "Item tooltips say who the guild is saving an item for.")
 
   s = section("accent", "Accent")
-  o.accent = ui.choiceRow(s, LEFT, -31, panel.ACCENT_CHOICES, panel.pickAccent)
-  o.strength = ui.choiceRow(s, LEFT, -55, panel.STRENGTH_CHOICES, panel.pickStrength)
+  o.accent = ui.choiceRow(s, LEFT, -29, panel.ACCENT_CHOICES, panel.pickAccent)
+  o.strength = ui.choiceRow(s, LEFT, -53, panel.STRENGTH_CHOICES, panel.pickStrength)
   o.moreAccent = more(s)
-  o.enterOpens = check(s, RIGHT, -53, "Shift+Enter", function(on)
+  o.enterOpens = check(s, RIGHT, -51, "Shift+Enter", function(on)
     local A = accentApi()
     if A and A.setEnterOpens then A.setEnterOpens(on) end
   end, function()
@@ -7300,10 +7306,10 @@ function panel.makeOptions(page)
     return "While an accent is on, Shift+Enter opens the accent line. Enter stays the game's chat."
       .. (taken and ("\nYou bound Shift+Enter to " .. taken .. " in Key Bindings, so it stays that; the accent line's own key binding still works.") or "")
   end)
-  o.preview = ui.quietText(line(s, LEFT, -81, panel.W - 16 - 2 * LEFT))
+  o.preview = ui.quietText(line(s, LEFT, -79, panel.W - 16 - 2 * LEFT))
   o.chats = {}
   for i, c in ipairs(CHAT_LABELS) do
-    o.chats[c[1]] = check(s, LEFT + (i - 1) * 78, -98, c[2], function(on)
+    o.chats[c[1]] = check(s, LEFT + (i - 1) * 78, -95, c[2], function(on)
       local A = accentApi()
       if A then A.setChatType(c[1], on) end
     end)
@@ -7403,29 +7409,31 @@ function panel.layoutOptions(width)
     for i, role in ipairs(ui.ROLE_ORDER) do
       place(o.roles[role], cs, RIGHT + 44 + (i - 1) * 28, -33)
     end
-    place(o.bankAlt, cs, RIGHT - 4, -62)
-    place(o.bankView, cs, RIGHT + 18, -86)
-    place(o.sortOnOpen, cs, RIGHT + 18, o.bankView and -110 or -86)
+    place(o.bankAlt, cs, RIGHT - 4, -58)
+    place(o.tradeLedger, cs, RIGHT + 106, -58)
+    place(o.firstAidReplace, cs, RIGHT - 4, -82)
+    place(o.bankView, cs, RIGHT + 18, -106)
+    place(o.sortOnOpen, cs, RIGHT + 18, o.bankView and -130 or -106)
   end
   local chs = o.chatSection
   if chs then
     local mid = LEFT + floor((RIGHT - LEFT) * 0.5)
-    place(o.titheTips, chs, mid - 4, -30)
-    place(o.kosAlerts, chs, RIGHT - 4, -30)
-    place(o.toxicAlerts, chs, RIGHT - 4, -54)
-    place(o.goatAlerts, chs, RIGHT - 4, -78)
+    place(o.titheTips, chs, mid - 4, -28)
+    place(o.kosAlerts, chs, RIGHT - 4, -28)
+    place(o.toxicAlerts, chs, RIGHT - 4, -52)
+    place(o.goatAlerts, chs, RIGHT - 4, -76)
   end
   local acs = o.accentSection
   if acs then
-    place(o.enterOpens, acs, RIGHT - 4, -53)
+    place(o.enterOpens, acs, RIGHT - 4, -51)
     if o.preview then o.preview:SetWidth(sW - 2 * LEFT) end
     local step = math.max(78, math.min(118, floor((sW - 2 * LEFT) / #CHAT_LABELS)))
     for i, c in ipairs(CHAT_LABELS) do
-      place(o.chats[c[1]], acs, LEFT + (i - 1) * step - 4, -98)
+      place(o.chats[c[1]], acs, LEFT + (i - 1) * step - 4, -95)
     end
   end
   if o.favorsSection then
-    place(o.herald, o.favorsSection, sideBySide and (LEFT + 250 - 4) or (RIGHT - 4), -31)
+    place(o.herald, o.favorsSection, sideBySide and (LEFT + 250 - 4) or (RIGHT - 4), -29)
   end
 end
 
@@ -7460,6 +7468,12 @@ function panel.refreshOptions()
   showIf(o.bankView, viewShown)
   if o.bankReplace and ns.bankView then setChecked(o.bankReplace, ns.bankView.replacesBank()) end
   if o.tradeLedger and ns.tradeLedger then setChecked(o.tradeLedger, ns.tradeLedger.autoOpenOnTrade()) end
+  local cookShown = o.cookingReplace and ns.cookingUI and type(ns.cookingUI.replacesCooking) == "function"
+  if cookShown then setChecked(o.cookingReplace, ns.cookingUI.replacesCooking()) end
+  showIf(o.cookingReplace, cookShown)
+  local aidShown = o.firstAidReplace and ns.firstAidUI and type(ns.firstAidUI.replacesFirstAid) == "function"
+  if aidShown then setChecked(o.firstAidReplace, ns.firstAidUI.replacesFirstAid()) end
+  showIf(o.firstAidReplace, aidShown)
   local roles = {}
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
@@ -11284,6 +11298,16 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif (msg == "ledger" or msg:sub(1, 7) == "ledger ") and ns.tradeLedger then
       local line = ns.tradeLedger.command(typed:sub(8))
       if line then print_(line) end
+    elseif msg == "cook" or msg:sub(1, 5) == "cook " or msg == "cooking" or msg:sub(1, 8) == "cooking " then
+      if ns.cookingUI and ns.cookingUI.command then
+        local line = ns.cookingUI.command((typed:gsub("^%S+%s*", "")))
+        if line then print_(line) end
+      end
+    elseif msg == "firstaid" or msg:sub(1, 9) == "firstaid " or msg == "aid" or msg:sub(1, 4) == "aid " then
+      if ns.firstAidUI and ns.firstAidUI.command then
+        local line = ns.firstAidUI.command((typed:gsub("^%S+%s*", "")))
+        if line then print_(line) end
+      end
     elseif msg == "sort" and ns.bankSort then
       local line = ns.bankSort.command() -- BankSort.lua: the bank alt's bags (and bank, while it's open) into the order
       if line then print_(line) end
