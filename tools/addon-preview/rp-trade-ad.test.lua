@@ -1092,3 +1092,155 @@ do
     C3.gameFns["C_ChatInfo.SendChatMessage"] = origSend3
   end
 end
+
+-- -- 8. WoW Forever link capture: prefixed/suffixed names, 0.25s retry, |Hprofession:, ChatEdit_InsertLink, /rp ad link & debug, Tailoring icon --
+do
+  -- 8a. canonicalProf & captureLink on WoW 12.0 / Forever names ("Classic Enchanting", "Artisan Enchanting", "Enchanting (Classic)", "Enchanting (300)")
+  do
+    local c = mk({
+      profs = { { name = "Enchanting", skill = 300, max = 300 }, { name = "Tailoring", skill = 300, max = 300 } },
+      tradeskill = {
+        prof = "Classic Enchanting",
+        skill = 300,
+        link = "|cffffd000|Htrade:Player-1234-00012345:7411:300:300:CLASSIC1|h[Classic Enchanting]|h|r",
+        list = AZUJIN_ENCHANTS,
+      },
+    })
+    local TA = c.ns.rpTradeAd
+    check(TA.canonicalProf("Classic Enchanting") == "Enchanting", "canonicalProf handles Classic Enchanting")
+    check(TA.canonicalProf("Artisan Enchanting") == "Enchanting", "canonicalProf handles Artisan Enchanting")
+    check(TA.canonicalProf("Enchanting (Classic)") == "Enchanting", "canonicalProf handles Enchanting (Classic)")
+    check(TA.canonicalProf("Enchanting (300)") == "Enchanting", "canonicalProf handles Enchanting (300)")
+    check(TA.canonicalProf("Classic First Aid") == "First Aid", "canonicalProf handles Classic First Aid")
+
+    c.fire("TRADE_SKILL_SHOW")
+    check(TA.link("Enchanting") == "|cffffd000|Htrade:Player-1234-00012345:7411:300:300:CLASSIC1|h[Classic Enchanting]|h|r",
+      "captures link when GetBaseProfessionInfo returns Classic Enchanting: " .. tostring(TA.link("Enchanting")))
+
+    local ARTISAN_LINK = "|cffffd000|Hprofession:333:Player-1234:300|h[Artisan Enchanting]|h|r"
+    c.opts.tradeskill = {
+      prof = "Artisan Enchanting",
+      skill = 300,
+      link = ARTISAN_LINK,
+      list = AZUJIN_ENCHANTS,
+    }
+    c.fire("TRADE_SKILL_SHOW")
+    check(TA.link("Enchanting") == ARTISAN_LINK, "captures |Hprofession: link for Artisan Enchanting")
+
+    -- TA.isValidLink accepts |Hprofession:, |Hcraft:, and generic |H...|h[Classic Enchanting]|h, rejects plain text / unrelated items
+    check(TA.isValidLink("|cffffd000|Hprofession:333:abc|h[Classic Enchanting]|h|r", "Enchanting"), "isValidLink accepts |Hprofession:")
+    check(TA.isValidLink("|cffffd000|Hcraft:7411:abc|h[Enchanting]|h|r", "Enchanting"), "isValidLink accepts |Hcraft:")
+    check(TA.isValidLink("|cffffd000|Hspell:7411|h[Classic Enchanting]|h|r", "Enchanting"), "isValidLink accepts hyperlink containing profName")
+    check(not TA.isValidLink("[Classic Enchanting]", "Enchanting"), "isValidLink rejects plain bracket text without |H")
+    check(not TA.isValidLink("|cffffffff|Hitem:12345|h[Peacebloom]|h|r", "Enchanting"), "isValidLink rejects unrelated item link")
+
+    -- GetChildProfessionInfo fallback when GetBaseProfessionInfo is nil, plus CRAFT_SHOW + GetCraftDisplaySkillLine + GetCraftLink
+    local CHILD_LINK = "|cffffd000|Htrade:Player-1234:3908:300:300:CHILDTAIL|h[Classic Tailoring]|h|r"
+    c.opts.tradeskill = { prof = nil, childProf = "Classic Tailoring", skill = 300, link = CHILD_LINK }
+    c.fire("TRADE_SKILL_DATA_SOURCE_CHANGED")
+    check(TA.link("Tailoring") == CHILD_LINK, "captures via C_TradeSkillUI.GetChildProfessionInfo fallback")
+
+    local CRAFT_LINK = "|cffffd000|Hcraft:7411:CRAFTAPI|h[Enchanting]|h|r"
+    c.opts.tradeskill = nil
+    c.env.GetCraftDisplaySkillLine = function() return "Classic Enchanting", 300, 300 end
+    c.env.GetCraftLink = function() return nil end
+    c.fire("CRAFT_SHOW")
+    c.env.GetCraftLink = function() return CRAFT_LINK end
+    run(0.3)
+    check(TA.link("Enchanting") == CRAFT_LINK, "CRAFT_SHOW captures via GetCraftDisplaySkillLine + GetCraftLink (with 0.25s retry)")
+    c.env.GetCraftDisplaySkillLine = nil
+    c.env.GetCraftLink = nil
+  end
+
+  -- 8b. Delayed link capture via C_Timer.After(0.25, ...) when link is nil on TRADE_SKILL_SHOW and ready 0.25s later
+  do
+    local DELAYED_LINK = "|cffffd000|Htrade:Player-1234-00012345:7411:300:300:DELAYED250MS|h[Classic Enchanting]|h|r"
+    local c = mk({
+      profs = { { name = "Enchanting", skill = 300, max = 300 } },
+      tradeskill = { prof = "Classic Enchanting", skill = 300, link = nil, list = AZUJIN_ENCHANTS },
+    })
+    local TA = c.ns.rpTradeAd
+    c.fire("TRADE_SKILL_SHOW")
+    check(TA.link("Enchanting") == nil, "link is nil immediately when server has not populated it yet")
+    c.opts.tradeskill.link = DELAYED_LINK
+    run(0.3)
+    check(TA.link("Enchanting") == DELAYED_LINK, "0.25s C_Timer.After retry captures delayed link: " .. tostring(TA.link("Enchanting")))
+  end
+
+  -- 8c. Passive capture on ChatEdit_InsertLink (and ignored when viewingSomeoneElse() is true) with zero taint
+  do
+    local c = mk({
+      profs = { { name = "Enchanting", skill = 300, max = 300 }, { name = "Tailoring", skill = 300, max = 300 } },
+    })
+    local TA = c.ns.rpTradeAd
+    local SHIFT_LINK = "|cffffd000|Hprofession:197:Player-1234:300|h[Classic Tailoring]|h|r"
+    c.env.ChatEdit_InsertLink(SHIFT_LINK)
+    check(TA.link("Tailoring") == SHIFT_LINK, "ChatEdit_InsertLink passively saves Shift-clicked Tailoring link")
+
+    -- Ignored when viewingSomeoneElse() is true
+    local OTHER_TAIL = "|cffffd000|Htrade:Player-9999:3908:150:150:OTHER|h[Tailoring]|h|r"
+    c.opts.tradeskill = { prof = "Tailoring", skill = 150, linked = true }
+    c.env.ChatEdit_InsertLink(OTHER_TAIL)
+    check(TA.link("Tailoring") == SHIFT_LINK, "ChatEdit_InsertLink ignores link while viewing someone else")
+    c.opts.tradeskill = nil
+
+    -- Non-profession item link ignored
+    c.env.ChatEdit_InsertLink("|cffffffff|Hitem:12345|h[Peacebloom]|h|r")
+    check(TA.link("Enchanting") == nil, "ChatEdit_InsertLink ignores item links")
+
+    check(#FakeGame.tainted(c) == 0, "passive ChatEdit_InsertLink hook causes zero taint: " .. table.concat(FakeGame.tainted(c), "; "))
+  end
+
+  -- 8d. /rp ad link <link> and /rp ad debug (including secret values via issecretvalue)
+  do
+    local c = mk({
+      profs = { { name = "Enchanting", skill = 300, max = 300 }, { name = "Tailoring", skill = 300, max = 300 } },
+    })
+    local TA = c.ns.rpTradeAd
+    local MANUAL_LINK = "|cffffd000|Htrade:Player-1234-00012345:7411:300:300:MANUAL|h[Classic Enchanting]|h|r"
+
+    -- Helpful hint when no link given
+    local chatN = #c.chat
+    FakeGame.runSlash(c, "/rp ad link")
+    check(#c.chat > chatN and tostring(c.chat[#c.chat]):lower():find("link", 1, true),
+      "/rp ad link with no arg prints helpful hint: " .. tostring(c.chat[#c.chat]))
+
+    -- Manual link save + confirmation
+    FakeGame.runSlash(c, "/rp ad link " .. MANUAL_LINK)
+    check(TA.link("Enchanting") == MANUAL_LINK, "/rp ad link caches manual link")
+    check(tostring(c.chat[#c.chat]):find("Saved clickable [Enchanting] link for Trade Ads.", 1, true),
+      "/rp ad link prints 1-line confirmation: " .. tostring(c.chat[#c.chat]))
+
+    -- /rp ad debug prints concise 1-line diagnostic and safely handles secret values
+    local SECRET = { _secret = true }
+    c.env.issecretvalue = function(v) return v == SECRET end
+    local origListLink = c.env.C_TradeSkillUI.GetTradeSkillListLink
+    local origLine = c.env.GetTradeSkillLine
+    c.env.C_TradeSkillUI.GetTradeSkillListLink = function() return SECRET end
+    c.env.GetTradeSkillLine = function() return SECRET end
+    local dbgBefore = #c.chat
+    FakeGame.runSlash(c, "/rp ad debug")
+    check(#c.chat == dbgBefore + 1, "/rp ad debug prints 1 concise diagnostic line")
+    local dbgLine = tostring(c.chat[#c.chat])
+    check(dbgLine:find("secret", 1, true), "/rp ad debug prints 'secret' for secret values: " .. dbgLine)
+    check(dbgLine:find("Enchanting", 1, true), "/rp ad debug lists known craft cache status: " .. dbgLine)
+    c.env.C_TradeSkillUI.GetTradeSkillListLink = origListLink
+    c.env.GetTradeSkillLine = origLine
+    c.env.issecretvalue = nil
+  end
+
+  -- 8e. Tailoring keeps classic Trade_Tailoring icon in Trade Ad sub-nest even when GetSpellTexture returns a purple gem
+  do
+    local c = mk({
+      known = with(MAGE, { Enchanting = true, Tailoring = true }),
+      profs = { { name = "Enchanting", skill = 300, max = 300 }, { name = "Tailoring", skill = 300, max = 300 } },
+    })
+    c.opts.spellTextures = { Tailoring = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02" }
+    local TA = c.ns.rpTradeAd
+    check(TA.profIcon("Tailoring") == "Interface\\Icons\\Trade_Tailoring",
+      "TA.profIcon('Tailoring') keeps classic Trade_Tailoring over purple gem: " .. tostring(TA.profIcon("Tailoring")))
+    local subs = TA.subItems({ "Enchanting", "Tailoring" })
+    check(subs[2] and subs[2].icon == "Interface\\Icons\\Trade_Tailoring",
+      "Trade Ad sub-nest Tailoring button uses classic Trade_Tailoring: " .. tostring(subs[2] and subs[2].icon))
+  end
+end

@@ -9067,9 +9067,9 @@ C.ALL = {
     { key = "cooking", label = "Cooking", spell = "Cooking", icon = "INV_Misc_Food_15", silent = true },
     { key = "firstaid", label = "First Aid", spell = "First Aid", icon = "Spell_Holy_SealOfSacrifice", silent = true },
     { key = "fishing", label = "Fishing", spell = "Fishing", icon = "Trade_Fishing" },
-    { key = "baitandtackle", label = "Bait and Tackle", spell = "Bait and Tackle", icon = "INV_Misc_Bag_11", silent = true },
-    { key = "comprehendscroll", label = "Comprehend Scroll", spell = "Comprehend Scroll", icon = "INV_Scroll_03", class = "MAGE", silent = true, casts = true },
-    { key = "study", label = "Study", spell = "Study", icon = "INV_Misc_Book_07", class = "MAGE", silent = true, casts = true },
+    { key = "baitandtackle", label = "Bait and Tackle", spell = "Bait and Tackle", icon = "INV_Misc_Bag_11", silent = true, liveIcon = true },
+    { key = "comprehendscroll", label = "Comprehend Scroll", spell = "Comprehend Scroll", icon = "INV_Scroll_03", class = "MAGE", silent = true, casts = true, liveIcon = true },
+    { key = "study", label = "Study", spell = "Study", icon = "INV_Misc_Book_07", class = "MAGE", silent = true, casts = true, liveIcon = true },
   } },
 }
 

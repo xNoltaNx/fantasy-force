@@ -1398,11 +1398,8 @@ function FakeGame.newClient(o)
     IsTradeSkillLinked = function() local ts = curTS() return ts and ts.linked and true or false end,
     IsTradeSkillGuild = function() return false end,
     IsNPCCrafting = function() return false end,
-    GetBaseProfessionInfo = function()
-      local ts = curTS()
-      if not (ts and ts.prof) then return nil end
-      return { professionName = ts.prof, skillLevel = ts.skill or 300, maxSkillLevel = ts.max or 300 }
-    end,
+    GetBaseProfessionInfo = function() local ts = curTS() if not (ts and ts.prof) then return nil end return { professionName = ts.prof, skillLevel = ts.skill or 300, maxSkillLevel = ts.max or 300 } end,
+    GetChildProfessionInfo = function() local ts = curTS() if not (ts and ts.childProf) then return nil end return { professionName = ts.childProf, skillLevel = ts.skill or 300, maxSkillLevel = ts.max or 300 } end,
   }
   env.GetTradeSkillLine = function() local ts = curTS() if ts then return ts.prof, ts.skill or 300, ts.max or 300 end end
   env.GetNumTradeSkills = function() local ts = curTS() return ts and ts.list and #ts.list or 0 end
@@ -1433,7 +1430,7 @@ function FakeGame.newClient(o)
     local tbl, key, fn
     if type(a) == "string" then tbl, key, fn = env, a, b else tbl, key, fn = a, b, c end
     client.hooks[#client.hooks + 1] = key
-    if fromAddon(2) and (key == "ParseText" or tostring(key):match("^ChatEdit_") or tbl == env.ChatFrameUtil
+    if fromAddon(2) and (key == "ParseText" or (tostring(key):match("^ChatEdit_") and key ~= "ChatEdit_InsertLink") or tbl == env.ChatFrameUtil
       or (type(tbl) == "table" and rawget(tbl, "_chatBox"))) then
       taint("a hook on the chat box (" .. tostring(key) .. ")")
     end

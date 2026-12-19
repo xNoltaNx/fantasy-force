@@ -47,8 +47,16 @@ for i, p in ipairs(TA.PROFESSIONS) do
   PROF_BY_LOWER[p.key] = p
 end
 
+local function isSecret(v)
+  if type(ns.secret) == "function" then
+    local ok, s = pcall(ns.secret, v)
+    if ok and s then return true end
+  end
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
+
 local function canonicalProf(name)
-  if type(name) ~= "string" then return nil end
+  if isSecret(name) or type(name) ~= "string" then return nil end
   local clean = strlower((name:gsub("^%s+", ""):gsub("%s+$", "")))
   local p = PROF_BY_LOWER[clean]
   if p then return p.name, p end
@@ -68,17 +76,15 @@ local function canonicalProf(name)
     end
     if hit then return hit.name, hit end
   end
+  -- prefixed/suffixed WoW 12.0 / Forever names ("Classic Enchanting", "Artisan Enchanting", "Enchanting (Classic)")
+  for _, spec in ipairs(TA.PROFESSIONS) do
+    if strfind(clean, strlower(spec.name), 1, true) then
+      return spec.name, spec
+    end
+  end
   return nil
 end
 TA.canonicalProf = canonicalProf
-
-local function isSecret(v)
-  if type(ns.secret) == "function" then
-    local ok, s = pcall(ns.secret, v)
-    if ok and s then return true end
-  end
-  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
-end
 
 local function trim(s)
   return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
@@ -302,18 +308,51 @@ local function viewingSomeoneElse()
   return false
 end
 
+local function safeProfName(v)
+  if isSecret(v) or type(v) ~= "string" then return nil end
+  local s = trim(v)
+  if s == "" or s == "UNKNOWN" then return nil end
+  return s
+end
+
 local function openProfessionName(event)
+  local first
+  local function take(v)
+    local s = safeProfName(v)
+    if not s then return nil end
+    if canonicalProf(s) then return s end
+    if not first then first = s end
+    return nil
+  end
   if event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
-    local cn = str((try(GetCraftDisplaySkillLine)))
-    if cn ~= "" then return cn end
+    local cn = take((try(GetCraftDisplaySkillLine)))
+    if cn then return cn end
   end
-  if C_TradeSkillUI and type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
-    local info = try(C_TradeSkillUI.GetBaseProfessionInfo)
-    if type(info) == "table" and str(info.professionName) ~= "" then return info.professionName end
+  if C_TradeSkillUI then
+    if type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
+      local info = try(C_TradeSkillUI.GetBaseProfessionInfo)
+      if not isSecret(info) and type(info) == "table" then
+        local pn = take(info.professionName) or take(info.parentProfessionName)
+        if pn then return pn end
+      end
+    end
+    if type(C_TradeSkillUI.GetChildProfessionInfo) == "function" then
+      local info = try(C_TradeSkillUI.GetChildProfessionInfo)
+      if not isSecret(info) and type(info) == "table" then
+        local pn = take(info.professionName) or take(info.parentProfessionName)
+        if pn then return pn end
+      end
+    end
   end
-  local name = str((try(GetTradeSkillLine)))
-  if name ~= "" and name ~= "UNKNOWN" then return name end
-  return ""
+  local name = take((try(GetTradeSkillLine)))
+  if name then return name end
+  local fallback = take((try(GetCraftDisplaySkillLine)))
+  if fallback then return fallback end
+  return first or ""
+end
+
+local function isUsableString(v)
+  return not isSecret(v) and type(v) == "string" and v ~= ""
 end
 
 local function rawListLink()
@@ -321,19 +360,59 @@ local function rawListLink()
   if C_TradeSkillUI and type(C_TradeSkillUI.GetTradeSkillListLink) == "function" then
     link = try(C_TradeSkillUI.GetTradeSkillListLink)
   end
-  if (link == nil or link == "" or isSecret(link)) and type(GetTradeSkillListLink) == "function" then
+  if not isUsableString(link) and type(GetTradeSkillListLink) == "function" then
     link = try(GetTradeSkillListLink)
   end
-  return link
+  if not isUsableString(link) and type(GetCraftLink) == "function" then
+    link = try(GetCraftLink)
+  end
+  return isUsableString(link) and link or nil
+end
+
+local function extractHyperlink(s)
+  if isSecret(s) or type(s) ~= "string" then return nil end
+  local hit = s:match("(|c%x%x%x%x%x%x%x%x|H[^|]+|h%[.-%]|h|r)") or s:match("(|H[^|]+|h%[.-%]|h)")
+  return hit
 end
 
 function TA.isValidLink(link, profName)
-  if type(link) ~= "string" or link == "" or isSecret(link) then return false end
-  if strfind(link, "|Htrade:", 1, true) or strfind(link, "|Henchant:", 1, true) then return true end
-  if type(profName) == "string" and profName ~= "" then
-    if strfind(strlower(link), "[" .. strlower(profName) .. "]", 1, true) then return true end
+  if isSecret(link) or type(link) ~= "string" or link == "" then return false end
+  if not (strfind(link, "|H", 1, true) and strfind(link, "|h[", 1, true)) then return false end
+  if strfind(link, "|Htrade:", 1, true)
+    or strfind(link, "|Henchant:", 1, true)
+    or strfind(link, "|Hprofession:", 1, true)
+    or strfind(link, "|Hcraft:", 1, true) then
+    return true
+  end
+  if not isSecret(profName) and type(profName) == "string" and profName ~= "" then
+    local bracket = link:match("|h%[(.-)%]|h")
+    if type(bracket) == "string" and strfind(strlower(bracket), strlower(profName), 1, true) then
+      return true
+    end
   end
   return false
+end
+
+function TA.saveLink(link, profHint)
+  if isSecret(link) or type(link) ~= "string" or link == "" then return nil end
+  local raw = extractHyperlink(link) or trim(link)
+  local prof = profHint and canonicalProf(profHint) or nil
+  if not prof then
+    local bracket = raw:match("|h%[(.-)%]|h")
+    if bracket then prof = canonicalProf(bracket) end
+  end
+  if not prof then return nil end
+  if not TA.isValidLink(raw, prof) then return nil end
+  local db = initDB()
+  if type(db.craftLinks) ~= "table" then db.craftLinks = {} end
+  local full = myNames()
+  if full == "" then return nil end
+  if type(db.craftLinks[full]) ~= "table" then db.craftLinks[full] = {} end
+  db.craftLinks[full][prof] = raw
+  if TA.picker and TA.picker.frame and TA.picker.frame:IsShown() and TA.picker.prof == prof then
+    pcall(TA.drawPicker)
+  end
+  return prof, raw
 end
 
 function TA.captureLink(event)
@@ -342,17 +421,8 @@ function TA.captureLink(event)
   local prof = canonicalProf(openName)
   if not prof then return nil end
   local link = rawListLink()
-  if not TA.isValidLink(link, prof) then return nil end
-  local db = initDB()
-  if type(db.craftLinks) ~= "table" then db.craftLinks = {} end
-  local full = myNames()
-  if full == "" then return nil end
-  if type(db.craftLinks[full]) ~= "table" then db.craftLinks[full] = {} end
-  db.craftLinks[full][prof] = link
-  if TA.picker and TA.picker.frame and TA.picker.frame:IsShown() and TA.picker.prof == prof then
-    pcall(TA.drawPicker)
-  end
-  return link
+  local _, saved = TA.saveLink(link, prof)
+  return saved
 end
 
 function TA.link(profName)
@@ -431,14 +501,22 @@ function TA.skill(profName)
   end
   -- 1. Live open profession window
   if not viewingSomeoneElse() then
-    if C_TradeSkillUI and type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
-      local info = try(C_TradeSkillUI.GetBaseProfessionInfo)
-      if type(info) == "table" and canonicalProf(info.professionName) == prof then
-        take(info.skillLevel)
+    if C_TradeSkillUI then
+      if type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
+        local info = try(C_TradeSkillUI.GetBaseProfessionInfo)
+        if not isSecret(info) and type(info) == "table" and canonicalProf(info.professionName) == prof then
+          if not isSecret(info.skillLevel) then take(info.skillLevel) end
+        end
+      end
+      if type(C_TradeSkillUI.GetChildProfessionInfo) == "function" then
+        local info = try(C_TradeSkillUI.GetChildProfessionInfo)
+        if not isSecret(info) and type(info) == "table" and canonicalProf(info.professionName) == prof then
+          if not isSecret(info.skillLevel) then take(info.skillLevel) end
+        end
       end
     end
     local lName, lRank = try(GetTradeSkillLine)
-    if canonicalProf(lName) == prof then take(lRank) end
+    if canonicalProf(lName) == prof and not isSecret(lRank) then take(lRank) end
   end
   -- 2. Live GetProfessions / GetProfessionInfo
   if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
@@ -922,14 +1000,77 @@ function TA.send(profName, previewOnly, opts)
   return true, ad, "sent"
 end
 
--- /rp ad [preview|edit] [profession]
+local function diagVal(v)
+  if isSecret(v) then return "secret" end
+  if v == nil then return "nil" end
+  if type(v) == "string" then
+    if v == "" then return "nil" end
+    if strfind(v, "|H", 1, true) then
+      local kind = v:match("|H([^:|]+)") or "link"
+      return kind .. "(" .. tostring(#v) .. "B)"
+    end
+    return v
+  end
+  return tostring(v)
+end
+
+local function diagProfInfo(fn)
+  if type(fn) ~= "function" then return "n/a" end
+  local info = try(fn)
+  if isSecret(info) then return "secret" end
+  if type(info) ~= "table" then return "nil" end
+  return diagVal(info.professionName)
+end
+
+local function diagCall(fn)
+  if type(fn) ~= "function" then return "n/a" end
+  local v = try(fn)
+  return diagVal(v)
+end
+
+-- /rp ad [preview|edit|link|debug] [profession|link]
 function TA.slash(rest)
+  local trimmed = trim(rest)
   local words = {}
-  for w in trim(rest):gmatch("%S+") do words[#words + 1] = w end
+  for w in trimmed:gmatch("%S+") do words[#words + 1] = w end
   local first = words[1] and strlower(words[1]) or nil
   if first == "edit" or first == "config" or first == "pick" or first == "customize" then
     local prof = words[2] and canonicalProf(concat(words, " ", 2)) or nil
     TA.openPicker(prof)
+    return nil
+  end
+  if first == "link" then
+    local arg = trim(trimmed:match("^%S+%s*(.*)$") or "")
+    if arg == "" then
+      print_("Open your profession window and Shift-click its link after /rp ad link (e.g. /rp ad link [Enchanting]).")
+      return nil
+    end
+    local linkPos = strfind(arg, "|c", 1, true) or strfind(arg, "|H", 1, true)
+    local hint = (linkPos and linkPos > 1) and trim(strsub(arg, 1, linkPos - 1)) or nil
+    local prof = TA.saveLink(arg, hint)
+    if prof then
+      print_("Saved clickable [" .. prof .. "] link for Trade Ads.")
+    else
+      print_("No valid profession link found. Open your profession window and Shift-click its link after /rp ad link.")
+    end
+    return nil
+  end
+  if first == "debug" then
+    local base = diagProfInfo(C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo)
+    local child = diagProfInfo(C_TradeSkillUI and C_TradeSkillUI.GetChildProfessionInfo)
+    local tsLine = diagCall(GetTradeSkillLine)
+    local craftLine = diagCall(GetCraftDisplaySkillLine)
+    local cLink = diagCall(C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillListLink)
+    local gLink = diagCall(GetTradeSkillListLink)
+    local craftLink = diagCall(GetCraftLink)
+    local crafts = TA.knownCrafts()
+    local cached = {}
+    for _, prof in ipairs(crafts) do
+      cached[#cached + 1] = prof .. "=" .. (TA.link(prof) and "yes" or "no")
+    end
+    print_("TradeAd debug: base=" .. base .. " child=" .. child .. " ts=" .. tsLine .. " craft=" .. craftLine
+      .. " cLink=" .. cLink .. " gLink=" .. gLink .. " craftLink=" .. craftLink
+      .. " cached=[" .. (#cached > 0 and concat(cached, ",") or "none") .. "]")
     return nil
   end
   local preview = false
@@ -948,6 +1089,7 @@ function TA.slash(rest)
   TA.send(prof, preview or rp.shift())
   return nil
 end
+TA.command = TA.slash
 
 -- ------------------------------------------- Professions bubble integration --
 
@@ -1438,11 +1580,38 @@ end
 
 -- ------------------------------------------------------------------ events --
 
+local RETRY_EVENTS = {
+  TRADE_SKILL_SHOW = true,
+  CRAFT_SHOW = true,
+  TRADE_SKILL_DATA_SOURCE_CHANGED = true,
+}
+
 local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE",
     "TRADE_SKILL_DATA_SOURCE_CHANGED", "CRAFT_SHOW", "CRAFT_UPDATE" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
-  ev:SetScript("OnEvent", function(_, event) pcall(TA.captureLink, event) end)
+  ev:SetScript("OnEvent", function(_, event)
+    pcall(TA.captureLink, event)
+    if RETRY_EVENTS[event] and C_Timer and type(C_Timer.After) == "function" then
+      pcall(C_Timer.After, 0.25, function() pcall(TA.captureLink, event) end)
+    end
+  end)
+end
+
+-- Passive Shift-click profession link capture (never writes to globals or Blizzard frames).
+if type(hooksecurefunc) == "function" and type(ChatEdit_InsertLink) == "function" then
+  pcall(hooksecurefunc, "ChatEdit_InsertLink", function(link)
+    pcall(function()
+      if isSecret(link) or type(link) ~= "string" or link == "" then return end
+      if viewingSomeoneElse() then return end
+      if not strfind(link, "|h[", 1, true) then return end
+      if strfind(link, "|Htrade:", 1, true)
+        or strfind(link, "|Hprofession:", 1, true)
+        or strfind(link, "|Hcraft:", 1, true) then
+        TA.saveLink(link)
+      end
+    end)
+  end)
 end
