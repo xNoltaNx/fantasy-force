@@ -443,17 +443,6 @@ function BV.select(v, key)
   return BV.toggleFilter(v, key)
 end
 
-function BV.resize(v, width, height)
-  if not v or not v.frame then return end
-  v.width = math.max(120, math.floor(num(width, v.width)))
-  v.height = math.max(120, math.floor(num(height, v.height)))
-  v.frame:SetSize(v.width, v.height)
-  v.columns = math.max(1, math.floor((v.width - BV.SCROLL_W - 4 - v.tabRoom) / (BV.SLOT + BV.GAP)))
-  if v.empty then v.empty:SetWidth(math.max(80, v.width - 40)) end
-  BV.placeTabs(v)
-  if v.frame:IsShown() then BV.draw(v) end
-end
-
 -- What the view shows: entries ({ id, key, name, count, quality, stacks? }).
 function BV.show(v, entries)
   v.entries = entries or {}
