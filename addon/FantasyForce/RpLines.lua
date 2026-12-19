@@ -637,29 +637,44 @@ function R.split(line)
 end
 
 -- The chats a line can follow (the game's chat box): where you stand (HERE), your group (GROUP), or the guild (GUILD).
--- Where you stand and in your group the action is a real /e and the speech its own message after it (the Director, 17
--- Dec, for party and raid: "Party/raid: real emote"); the guild's chats hold no one standing by to see an emote, so a
--- line goes there as one message.
+-- Every RP line emits at most ONE SendChatMessage per hardware click/key (WoW 12.0 outdoors blocks a second protected
+-- send in the same hardware event). Where you stand, action+speech goes as a single EMOTE ('act "said"'); in your group
+-- or guild, every line goes as a single message to that channel (*action* speech, *action*, or speech).
 R.HERE = { SAY = true, YELL = true }
 R.GROUP = { PARTY = true, RAID = true }
 R.GUILD = { GUILD = true, OFFICER = true }
+R.CHAT_LIMIT = 255
 
--- What goes out for a line, in order: { { text, chatType } }. chat: SAY, YELL, PARTY or RAID (the action as /e, then
--- the speech as its own message to that chat; where you stand it shows a chat bubble), GUILD or OFFICER (one message:
--- *action* speech); anything else is SAY. A line with no action sends only its speech, one with no speech only its /e.
--- alt: the action alone, as /e (nothing when the line has none).
+local function fitChat(text)
+  if type(text) ~= "string" or #text <= R.CHAT_LIMIT then return text end
+  local tail = text:sub(-1)
+  local close = (tail == QUOTE or tail == "*") and tail or ""
+  local lim = R.CHAT_LIMIT - #close
+  local cut = text:sub(1, lim)
+  local sp = cut:match("^(.*)%s+%S*$")
+  if sp and #sp >= lim - 40 then cut = sp end
+  return cut .. close
+end
+
+-- What goes out for a line: at most ONE message, { { text, chatType } } (<= 255 bytes).
+-- alt: the action alone, as EMOTE (empty when the line has none).
+-- GUILD / OFFICER / PARTY / RAID: one message to that channel (*action* speech, *action*, or speech).
+-- SAY / YELL (or anything else, defaulting to SAY): action+speech as one EMOTE ('act "said"'), action-only as EMOTE,
+-- speech-only as chat (SAY / YELL).
 function R.outgoing(line, chat, alt)
   local act, said = R.split(line)
-  if alt then return act and { { text = act, chatType = "EMOTE" } } or {} end
-  if R.GUILD[chat] then
+  if alt then return act and { { text = fitChat(act), chatType = "EMOTE" } } or {} end
+  if R.GUILD[chat] or R.GROUP[chat] then
     local text = act and ("*" .. act .. "*" .. (said and (" " .. said) or "")) or said
-    return text and { { text = text, chatType = chat } } or {}
+    return text and { { text = fitChat(text), chatType = chat } } or {}
   end
-  chat = (R.HERE[chat] or R.GROUP[chat]) and chat or "SAY"
-  local out = {}
-  if act then out[#out + 1] = { text = act, chatType = "EMOTE" } end
-  if said then out[#out + 1] = { text = said, chatType = chat } end
-  return out
+  chat = R.HERE[chat] and chat or "SAY"
+  if act and said then
+    return { { text = fitChat(act .. " " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } }
+  end
+  if act then return { { text = fitChat(act), chatType = "EMOTE" } } end
+  if said then return { { text = fitChat(said), chatType = chat } } end
+  return {}
 end
 
 -- Whether a line names the target (holds %t), and its text with the target's name put in.
