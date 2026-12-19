@@ -1427,9 +1427,263 @@ export const SCENES = {
     L.open()
     if g then L.window.pickId = g.id L.drawWindow() end
   `, ['client.ns.tradeLedger.window.frame', 'client.ns.tradeLedger.window.crestWrap', 'client.ns.tradeLedger.window.signWrap', 'client.ns.tradeLedger.window.dangleWrap']],
-  // WoW Forever 32/16/3 Troll Arcane/Fire Combat Juice HUD mid-burst: Arcane Blast 3/4 violet-magenta pips,
-  // Heating Up 3/3 Fast Pyroblast solar-gold flare, Arcane Power + Berserking OVERDRIVE flush 4-edge HyperHDR
-  // perimeter glow, Presence of Mind golden-violet sigil, and Arcane Wrath charge-up arc with an open center view.
+  // Combat Juice v3 — Design A ("Vertical Columns", default): Left 4-notch vertical Arcane Blast column at 3/4 +
+  // mid-cast rising surge + low 2.4 countdown, right 3-notch vertical Heating Up at 3/3 Fast Pyro flame crown,
+  // sculpted fluid lower Arcane Power conduit at 3.8 low countdown + fluid Cast conduit, flush HyperHDR edges,
+  // 100% open dead-center playfield!
+  'combat-juice-a-vertical': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    local UI = client.env.UIParent
+    local t = client.env.GetTime()
+    CJ.resetDefaults()
+    CJ.setOption("style", "vertical")
+    CJ.setOption("timers", "low")
+    client.unitAuras = {
+      player = {
+        HELPFUL = {
+          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = t + 3.84 },
+          { name = "Berserking", applications = 1, duration = 12, expirationTime = t + 4.4 },
+          { name = "Presence of Mind", applications = 1, duration = 0, expirationTime = 0 },
+          { name = "Heating Up", applications = 3, duration = 12, expirationTime = t + 9.2 },
+        },
+        HARMFUL = {
+          { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = t + 2.44 },
+        },
+      },
+    }
+    client.fire("UNIT_AURA", "player")
+    client.casting = { name = "Arcane Blast", text = "Arcane Blast", startTimeMS = (t - 1.55) * 1000, endTimeMS = (t + 0.95) * 1000, spellId = 30451 }
+    client.fire("UNIT_SPELLCAST_START", "player", "cast-ab-a", 30451)
+    for _ = 1, 38 do P.update(1 / 60) end
+    P.hudCrop = client.env.CreateFrame("Frame", nil, UI)
+    P.hudCrop:SetPoint("CENTER", UI, "CENTER", 0, 0)
+    P.hudCrop:SetSize(client.screenW - 16, client.screenH - 16)
+  `, 'P.hudCrop'],
+  // Combat Juice v3 — Design B ("Lower Conduit"): Same combat state switched live to Lower Conduit — open center &
+  // sides, sculpted fluid Arcane Power (3.8) + Cast conduits tucked below feet, 4 AB violet jewel pips left (2.4) &
+  // 3 HU molten jewel pips + solar flare right, translucent outer PoM brackets, flush HyperHDR edges!
+  'combat-juice-b-conduit': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    local UI = client.env.UIParent
+    local t = client.env.GetTime()
+    CJ.resetDefaults()
+    CJ.setOption("style", "conduit")
+    CJ.setOption("timers", "low")
+    client.unitAuras = {
+      player = {
+        HELPFUL = {
+          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = t + 3.84 },
+          { name = "Berserking", applications = 1, duration = 12, expirationTime = t + 4.4 },
+          { name = "Presence of Mind", applications = 1, duration = 0, expirationTime = 0 },
+          { name = "Heating Up", applications = 3, duration = 12, expirationTime = t + 9.2 },
+        },
+        HARMFUL = {
+          { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = t + 2.44 },
+        },
+      },
+    }
+    client.fire("UNIT_AURA", "player")
+    client.casting = { name = "Arcane Blast", text = "Arcane Blast", startTimeMS = (t - 1.55) * 1000, endTimeMS = (t + 0.95) * 1000, spellId = 30451 }
+    client.fire("UNIT_SPELLCAST_START", "player", "cast-ab-b", 30451)
+    for _ = 1, 38 do P.update(1 / 60) end
+    P.hudCrop = client.env.CreateFrame("Frame", nil, UI)
+    P.hudCrop:SetPoint("CENTER", UI, "CENTER", 0, 0)
+    P.hudCrop:SetSize(client.screenW - 16, client.screenH - 16)
+  `, 'P.hudCrop'],
+  // Combat Juice v3 — Design C ("Minimalist Glow", HyperHDR-first): Ultra-open playfield, razor-slim flowing energy
+  // thread + tiny jewel pips low beneath feet, letting flush 4-edge HyperHDR + stereo audio + micro-sparks lead!
+  'combat-juice-c-minimal': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    local UI = client.env.UIParent
+    local t = client.env.GetTime()
+    CJ.resetDefaults()
+    CJ.setOption("style", "minimal")
+    CJ.setOption("timers", "low")
+    client.unitAuras = {
+      player = {
+        HELPFUL = {
+          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = t + 3.84 },
+          { name = "Berserking", applications = 1, duration = 12, expirationTime = t + 4.4 },
+          { name = "Presence of Mind", applications = 1, duration = 0, expirationTime = 0 },
+          { name = "Heating Up", applications = 3, duration = 12, expirationTime = t + 9.2 },
+        },
+        HARMFUL = {
+          { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = t + 2.44 },
+        },
+      },
+    }
+    client.fire("UNIT_AURA", "player")
+    client.casting = { name = "Arcane Blast", text = "Arcane Blast", startTimeMS = (t - 1.55) * 1000, endTimeMS = (t + 0.95) * 1000, spellId = 30451 }
+    client.fire("UNIT_SPELLCAST_START", "player", "cast-ab-c", 30451)
+    for _ = 1, 38 do P.update(1 / 60) end
+    P.hudCrop = client.env.CreateFrame("Frame", nil, UI)
+    P.hudCrop:SetPoint("CENTER", UI, "CENTER", 0, 0)
+    P.hudCrop:SetSize(client.screenW - 16, client.screenH - 16)
+  `, 'P.hudCrop'],
+  // Combat Juice v3 — Updated /ff juice panel: Style A/B/C live switchers, HUD Timers toggle, HyperHDR Edge Boost,
+  // Intensity pills, and 12 audition buttons including Flamestrike (AoE) & Arcane Explosion (AoE)!
+  'combat-juice-panel-v3': ['/ff bank', CROP + `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    CJ.resetDefaults()
+    CJ.togglePanel()
+    P.crop({ CJ.panel.frame }, 14)
+  `, 'P.rpCrop'],
+  // Combat Juice v4 — Hero Shot: Organic Arcane & Fire Master HUD mid-rotation (left curved AB 3/4 rune crescent +
+  // live cast filament & press surge, right curved 3/3 Heating Up flame crescent + solar crown, sleek floating
+  // Overdrive + cast plasma ley-lines below feet, animated dual-element Fire + Arcane magic flipbook outer framing,
+  // 100% open dead-center!).
+  'combat-juice-v4-organic': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    local t = client.env.GetTime()
+    CJ.resetDefaults()
+    CJ.setOption("style", "organic")
+    CJ.setOption("timers", "low")
+    client.unitAuras = {
+      player = {
+        HELPFUL = {
+          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = t + 3.84 },
+          { name = "Berserking", applications = 1, duration = 12, expirationTime = t + 4.4 },
+          { name = "Presence of Mind", applications = 1, duration = 0, expirationTime = 0 },
+          { name = "Heating Up", applications = 3, duration = 12, expirationTime = t + 9.2 },
+        },
+        HARMFUL = {
+          { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = t + 2.44 },
+        },
+      },
+    }
+    client.fire("UNIT_AURA", "player")
+    for _ = 1, 28 do P.update(1 / 60) end
+    client.casting = { name = "Arcane Blast", text = "Arcane Blast", startTimeMS = (t - 1.50) * 1000, endTimeMS = (t + 1.00) * 1000, spellId = 30451 }
+    client.fire("UNIT_SPELLCAST_START", "player", "cast-ab-org", 30451)
+    for _ = 1, 8 do P.update(1 / 60) end
+  `, null],
+  // Combat Juice v4 — Button-Press Reaction Moment: PoM + Arcane Wrath & Flamestrike detonation bursts + Missile
+  // Barrage kinetic cyan-violet arc sparks + distinct flipbook frame (+0.9s later) on animated outer magic borders!
+  'combat-juice-v4-burst': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    local t = client.env.GetTime()
+    CJ.resetDefaults()
+    CJ.setOption("style", "organic")
+    CJ.setOption("timers", "low")
+    client.unitAuras = {
+      player = {
+        HELPFUL = {
+          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = t + 7.2 },
+          { name = "Berserking", applications = 1, duration = 12, expirationTime = t + 6.4 },
+          { name = "Presence of Mind", applications = 1, duration = 0, expirationTime = 0 },
+          { name = "Missile Barrage", applications = 1, duration = 15, expirationTime = t + 2.8 },
+          { name = "Heating Up", applications = 2, duration = 12, expirationTime = t + 8.0 },
+        },
+        HARMFUL = {
+          { name = "Arcane Blast", applications = 4, duration = 8, expirationTime = t + 2.1 },
+        },
+      },
+    }
+    client.fire("UNIT_AURA", "player")
+    for _ = 1, 56 do P.update(1 / 60) end
+    -- Fire live button-press reactions: PoM -> Arcane Wrath detonation + Flamestrike molten plume + Fire Blast whip!
+    client.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "burst-fs", "Flamestrike")
+    client.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "burst-aw", "Arcane Wrath")
+    -- Keep 4/4 Arcane Blast glow + PoM halo snapshot visible alongside the reaction burst
+    client.unitAuras.player.HARMFUL[1].applications = 4
+    client.fire("UNIT_AURA", "player")
+    for _ = 1, 6 do P.update(1 / 60) end
+  `, null],
+  // Combat Juice v4 — Updated /ff juice panel: Organic Arts / Lower Conduit / Minimalist live A/B/C style switches,
+  // Low Timers, Edge Magic, HyperHDR Edge Boost, Intensity, and 12 audition triggers!
+  'combat-juice-v4-panel': ['/ff bank', CROP + `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    CJ.resetDefaults()
+    CJ.togglePanel()
+    P.crop({ CJ.panel.frame }, 14)
+  `, 'P.rpCrop'],
+  // Combat Juice v4 — Animated Motion Showcase (52 frames @ 15 fps = 3.47s): live flipbook Arcane/Fire outer magic
+  // framing + responsive button presses (Arcane Blast 2->3->4 surge, Fire Blast molten whip -> 3/3 Pyro crown, PoM
+  // reality-snap -> Arcane Wrath detonation + Flamestrike plume).
+  'combat-juice-v4-anim': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    P.clock = client.env.GetTime()
+    client.env.GetTime = function() return P.clock end
+    CJ.resetDefaults()
+    CJ.setOption("style", "organic")
+    CJ.setOption("timers", "low")
+    client.unitAuras = {
+      player = {
+        HELPFUL = {
+          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = P.clock + 12.0 },
+          { name = "Berserking", applications = 1, duration = 12, expirationTime = P.clock + 10.0 },
+          { name = "Heating Up", applications = 2, duration = 12, expirationTime = P.clock + 10.0 },
+        },
+        HARMFUL = {
+          { name = "Arcane Blast", applications = 2, duration = 8, expirationTime = P.clock + 6.5 },
+        },
+      },
+    }
+    client.fire("UNIT_AURA", "player")
+    P.update(1 / 15)
+  `, null, {
+    frames: 52,
+    each: `
+      local dt = 1 / 15
+      P.clock = P.clock + dt
+      if FRAME == 2 then
+        client.casting = { name = "Arcane Blast", text = "Arcane Blast", startTimeMS = P.clock * 1000, endTimeMS = (P.clock + 0.72) * 1000, spellId = 30451 }
+        client.fire("UNIT_SPELLCAST_START", "player", "anim-ab3", 30451)
+      elseif FRAME == 13 then
+        client.casting = nil
+        client.unitAuras.player.HARMFUL[1] = { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = P.clock + 7.2 }
+        client.fire("UNIT_AURA", "player")
+        client.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "anim-ab3", "Arcane Blast")
+      elseif FRAME == 19 then
+        client.unitAuras.player.HELPFUL[3] = { name = "Heating Up", applications = 3, duration = 12, expirationTime = P.clock + 9.0 }
+        client.fire("UNIT_AURA", "player")
+        client.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "anim-fb", "Fire Blast")
+      elseif FRAME == 28 then
+        client.unitAuras.player.HELPFUL[4] = { name = "Presence of Mind", applications = 1, duration = 0, expirationTime = 0 }
+        client.unitAuras.player.HELPFUL[5] = { name = "Missile Barrage", applications = 1, duration = 15, expirationTime = P.clock + 3.0 }
+        client.unitAuras.player.HARMFUL[1] = { name = "Arcane Blast", applications = 4, duration = 8, expirationTime = P.clock + 2.6 }
+        client.fire("UNIT_AURA", "player")
+      elseif FRAME == 36 then
+        client.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "anim-fs", "Flamestrike")
+      elseif FRAME == 42 then
+        client.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "anim-aw", "Arcane Wrath")
+      end
+      P.update(dt)
+    `,
+  }],
+  // Legacy aliases kept green for still.test.mjs
   'combat-juice-hud': ['/ff bank', `
     panel.frame:Hide()
     if client.env.Minimap then client.env.Minimap:Hide() end
@@ -1442,26 +1696,24 @@ export const SCENES = {
     client.unitAuras = {
       player = {
         HELPFUL = {
-          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = t + 11.4 },
-          { name = "Berserking", applications = 1, duration = 12, expirationTime = t + 9.6 },
+          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = t + 3.84 },
+          { name = "Berserking", applications = 1, duration = 12, expirationTime = t + 4.4 },
           { name = "Presence of Mind", applications = 1, duration = 0, expirationTime = 0 },
-          { name = "Heating Up", applications = 3, duration = 12, expirationTime = t + 10.5 },
+          { name = "Heating Up", applications = 3, duration = 12, expirationTime = t + 9.2 },
         },
         HARMFUL = {
-          { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = t + 5.8 },
+          { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = t + 2.44 },
         },
       },
     }
     client.fire("UNIT_AURA", "player")
-    client.casting = { name = "Arcane Wrath", text = "Arcane Wrath", startTimeMS = (t - 2.45) * 1000, endTimeMS = (t + 1.05) * 1000, spellId = 99901 }
-    client.fire("UNIT_SPELLCAST_START", "player", "cast-wrath", 99901)
-    for _ = 1, 8 do P.update(1 / 60) end
+    client.casting = { name = "Arcane Blast", text = "Arcane Blast", startTimeMS = (t - 1.55) * 1000, endTimeMS = (t + 0.95) * 1000, spellId = 30451 }
+    client.fire("UNIT_SPELLCAST_START", "player", "cast-ab-legacy", 30451)
+    for _ = 1, 38 do P.update(1 / 60) end
     P.hudCrop = client.env.CreateFrame("Frame", nil, UI)
     P.hudCrop:SetPoint("CENTER", UI, "CENTER", 0, 0)
     P.hudCrop:SetSize(client.screenW - 16, client.screenH - 16)
   `, 'P.hudCrop'],
-  // /ff juice Combat Juice live control & Forever 32/16/3 audition panel: HyperHDR Edge Boost toggle, intensity pills,
-  // and 10 clearly labelled WoW Forever rotation audition buttons.
   'combat-juice-panel': ['/ff bank', CROP + `
     panel.frame:Hide()
     if client.env.Minimap then client.env.Minimap:Hide() end

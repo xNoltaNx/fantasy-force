@@ -56,7 +56,7 @@ def paste(im, x, y, alpha=1.0):
     if alpha < 1:
         im = im.copy()
         im.putalpha(im.getchannel("A").point(lambda v: int(v * alpha)))
-    img.alpha_composite(im, (int(round(x)), int(round(y))))
+    img.alpha_composite(im, (max(0, int(round(x))), max(0, int(round(y)))), (max(0, -int(round(x))), max(0, -int(round(y)))))
 
 
 def fill(b, color, alpha=1.0, radius=0, outline=None, width=0):
@@ -587,9 +587,43 @@ def draw_texture(n):
     if im is None:
         return
     tc = n.get("tc")
-    if tc and len(tc) >= 4:
+    def crop_wrap_u(src_im, u_lo, u_hi, v_lo, v_hi):
+        iw, ih = src_im.size
+        y0 = max(0, min(ih - 1, int(v_lo * ih)))
+        y1 = max(y0 + 1, min(ih, int(v_hi * ih)))
+        band = src_im.crop((0, y0, iw, y1))
+        if u_lo >= 0.0 and u_hi <= 1.0001:
+            x0 = max(0, min(iw - 1, int(u_lo * iw)))
+            x1 = max(x0 + 1, min(iw, int(u_hi * iw)))
+            return band.crop((x0, 0, x1, band.height))
+        base = math.floor(u_lo)
+        s_lo, s_hi = u_lo - base, u_hi - base
+        reps = max(1, int(math.ceil(s_hi)))
+        tiled_band = Image.new("RGBA", (iw * reps, band.height), (0, 0, 0, 0))
+        for k in range(reps):
+            tiled_band.paste(band, (k * iw, 0))
+        x0 = max(0, int(round(s_lo * iw)))
+        x1 = max(x0 + 1, min(tiled_band.width, int(round(s_hi * iw))))
+        return tiled_band.crop((x0, 0, x1, band.height))
+    if tc and len(tc) >= 8:
+        ulx, uly, llx, lly, urx, ury, lrx, lry = tc[:8]
+        u0, u1 = min(ulx, llx, urx, lrx), max(ulx, llx, urx, lrx)
+        v0, v1 = min(uly, lly, ury, lry), max(uly, lly, ury, lry)
+        im = crop_wrap_u(im, u0, u1, v0, v1)
+        if abs(uly - lly) < 1e-4 and abs(ulx - urx) < 1e-4:
+            im = im.transpose(Image.TRANSPOSE)
+            if llx < ulx:
+                im = im.transpose(Image.FLIP_TOP_BOTTOM)
+            if ury < uly:
+                im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        else:
+            if urx < ulx:
+                im = im.transpose(Image.FLIP_LEFT_RIGHT)
+            if lly < uly:
+                im = im.transpose(Image.FLIP_TOP_BOTTOM)
+    elif tc and len(tc) >= 4:
         l, r, t, bt = min(tc[0], tc[1]), max(tc[0], tc[1]), min(tc[2], tc[3]), max(tc[2], tc[3])
-        im = im.crop((int(l * im.width), int(t * im.height), max(int(l * im.width) + 1, int(r * im.width)), max(int(t * im.height) + 1, int(bt * im.height))))
+        im = crop_wrap_u(im, l, r, t, bt)
         if tc[1] < tc[0]:
             im = im.transpose(Image.FLIP_LEFT_RIGHT)
         if tc[3] < tc[2]:
@@ -611,10 +645,22 @@ def draw_texture(n):
         al = im.getchannel("A")
         im = ImageChops.multiply(im, Image.new("RGBA", im.size, tuple(round(v * 255) for v in vc[:3]) + (255,)))
         im.putalpha(al.point(lambda v: int(v * (vc[3] if len(vc) > 3 else 1))))
+    rot = n.get("rot")
+    if rot:
+        im = im.rotate(math.degrees(rot), resample=Image.BICUBIC, expand=True)
+        nw, nh = im.size
+        x -= (nw - w) // 2
+        y -= (nh - h) // 2
+        w, h = nw, nh
     if n.get("bl") == "ADD":
-        region = img.crop((x, y, x + w, y + h)).convert("RGB")
-        add = Image.composite(im.convert("RGB"), Image.new("RGB", im.size), im.getchannel("A").point(lambda v: int(v * a)))
-        img.paste(ImageChops.add(region, add), (x, y))
+        ix0, iy0 = max(0, x), max(0, y)
+        ix1, iy1 = min(img.width, x + w), min(img.height, y + h)
+        if ix1 <= ix0 or iy1 <= iy0:
+            return
+        sub = im.crop((ix0 - x, iy0 - y, ix1 - x, iy1 - y))
+        region = img.crop((ix0, iy0, ix1, iy1)).convert("RGB")
+        add = Image.composite(sub.convert("RGB"), Image.new("RGB", sub.size), sub.getchannel("A").point(lambda v: int(v * a)))
+        img.paste(ImageChops.add(region, add), (ix0, iy0))
         return
     paste(im, x, y, a)
 
