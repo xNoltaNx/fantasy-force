@@ -1581,4 +1581,39 @@ export const SCENES = {
     _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 20, y - 2
     P.crop({ TA.picker.frame }, 14, 345)
   `, 'P.rpCrop'],
+  // RP Spells & Action Bar page (RpWheelSpells.lua): Mage's full RP spellbook with search bar, All/Learned pills,
+  // Portals/Teleport/Armor/Professions flyouts, unlearned greyed spells, Extra tags (Dampen/Amplify Magic),
+  // Comprehend Scroll, tactile To Bar buttons, scrollbar, warm antique-gold hover highlight, and rich right-side
+  // tooltip with live RP Voice sample line & exact macro preview.
+  'rp-spells-page': ['/ff bank', RP + profsKnown([
+    'Enchanting', 'Tailoring', 'Cooking', 'Comprehend Scroll',
+  ]) + `
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    rp.showIcon(false)
+    rp.charDB().rpVoice = { voice = "mystic" }
+    rp.charDB().accent = "troll"
+    rp.charDB().strength = "light"
+    local unlearned = {
+      ["Portal: Undercity"] = true,
+      ["Teleport: Undercity"] = true,
+      ["Amplify Magic"] = true,
+      ["Conjure Mana Ruby"] = true,
+      ["Conjure Mana Citrine"] = true,
+      ["Conjure Mana Jade"] = true,
+      ["Conjure Mana Agate"] = true,
+    }
+    local prevGet = client.env.GetSpellInfo
+    client.env.GetSpellInfo = function(s) if unlearned[s] then return nil end return prevGet(s) end
+    local S = client.ns.rpSpells
+    S.open(nil, true)
+    S.scroll(4)
+    local cs = S.rowFor("professions/comprehendscroll")
+    local hov = cs and cs.widget
+    if hov then
+      hov._scripts.OnEnter(hov)
+      local x, y = hov:GetCenter()
+      _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 20, y - 2
+    end
+    P.crop({ S.frame }, 12, 335)
+  `, 'P.rpCrop'],
 };
