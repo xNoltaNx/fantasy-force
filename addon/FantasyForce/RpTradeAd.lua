@@ -1,7 +1,7 @@
--- FantasyForce RP Trade Ads: auto-curated Trade (/2) ads for every class, all 8 crafting professions, and all 7 RP
--- Voices, with automatic clickable [Profession] full-list hyperlink capture, race-accent-safe RP wrappers (never
--- touching links or exact recipe names), strict <= 255 raw byte budgeting, Professions bubble integration (direct for
--- 1 craft, 2nd-level sub-nest for 2+ crafts), /rp ad commands, and a right-click customizer/picker.
+-- FantasyForce RP Trade & Ads: Professions -> "Trade" hub (Trade Ledger + Mage Water & Portals delivery ad +
+-- auto-curated Trade (/2) ads for all 8 crafting professions and all 7 RP Voices), with automatic clickable
+-- [Profession] full-list hyperlink capture, race-accent-safe RP wrappers (never touching links, city names, or exact
+-- recipe names), strict <= 255 raw byte budgeting, /rp ad commands, and a right-click customizer/picker.
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.RpLines or not ns.RpVoices or not ns.ff or not ns.ffx then return end
@@ -12,14 +12,19 @@ local Accent, AccentChat = ns.Accent, ns.AccentChat
 local try, str, print_ = ns.try, ns.str, ns.print
 local num, initDB, newFrame, hideTooltip = x.num, x.initDB, x.newFrame, x.hideTooltip
 local type, ipairs, pairs, pcall, tostring, tonumber = type, ipairs, pairs, pcall, tostring, tonumber
-local max, min, floor = math.max, math.min, math.floor
+local max, min, floor, abs = math.max, math.min, math.floor, math.abs
 local strlower, strsub, strfind = string.lower, string.sub, string.find
 local concat, sort = table.concat, table.sort
 
 local TA = {
   MAX_BYTES = 255,
   DEFAULT_SIGNOFF = "Your mats + tip - PST!",
+  MAGE_SERVICES = "Mage Services",
+  MAGE_LABEL = "Water & Portals",
+  MAGE_DEFAULT_SIGNOFF = "Will travel to deliver! PST",
   ICON = R.ICON_DIR .. "INV_Misc_Coin_02",
+  MAGE_ICON = R.ICON_DIR .. "INV_Drink_18",
+  LEDGER_ICON = R.ICON_DIR .. "INV_Misc_Note_01",
   WIN_W = 516,
   WIN_H = 528,
   ROW_H = 22,
@@ -38,6 +43,26 @@ TA.PROFESSIONS = {
   { name = "Engineering",    key = "engineering",    icon = "Trade_Engineering" },
   { name = "Cooking",        key = "cooking",        icon = "INV_Misc_Food_15" },
   { name = "First Aid",      key = "firstaid",       icon = "Spell_Holy_SealOfSacrifice" },
+}
+
+TA.MAGE_PORTALS = {
+  { spell = "Portal: Orgrimmar",     city = "Orgrimmar",     faction = "Horde" },
+  { spell = "Portal: Undercity",     city = "Undercity",     faction = "Horde" },
+  { spell = "Portal: Thunder Bluff", city = "Thunder Bluff", faction = "Horde" },
+  { spell = "Portal: Stormwind",     city = "Stormwind",     faction = "Alliance" },
+  { spell = "Portal: Ironforge",     city = "Ironforge",     faction = "Alliance" },
+  { spell = "Portal: Darnassus",     city = "Darnassus",     faction = "Alliance" },
+}
+
+local MAGE_ALIASES = {
+  ["mage services"] = true,
+  ["water & portals"] = true,
+  ["water and portals"] = true,
+  mage = true,
+  portals = true,
+  portal = true,
+  water = true,
+  mageservices = true,
 }
 
 local PROF_BY_LOWER = {}
@@ -85,6 +110,23 @@ local function canonicalProf(name)
   return nil
 end
 TA.canonicalProf = canonicalProf
+
+local function canonicalTarget(name)
+  if isSecret(name) or type(name) ~= "string" then return nil end
+  local clean = strlower((name:gsub("^%s+", ""):gsub("%s+$", "")))
+  if MAGE_ALIASES[clean] then return TA.MAGE_SERVICES end
+  return canonicalProf(name)
+end
+TA.canonicalTarget = canonicalTarget
+
+function TA.isMageServices(name)
+  return canonicalTarget(name) == TA.MAGE_SERVICES
+end
+
+function TA.displayName(name)
+  if TA.isMageServices(name) then return TA.MAGE_LABEL end
+  return tostring(name or "")
+end
 
 local function trim(s)
   return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
@@ -294,6 +336,225 @@ TA.VOICE_LINES = {
     { lead = "Humble hands ready for",           tail = "Blessings on your road." },
   },
 }
+
+-- ------------------------------------------- Mage delivery voice lines (all 7) --
+-- Plain ASCII, gender-neutral, zero TALK anim tokens, lore-rich "will travel to deliver" lines.
+-- Race tokens and race accent apply ONLY to lead and tail (exact city names & Water/Food stay crisp).
+TA.MAGE_VOICE_LINES = {
+  honorable = {
+    { lead = "By mage oath, I travel right to your side with",   tail = "Name your road, {pal}, and I will come." },
+    { lead = "Honor guides my staff - traveling anywhere with",  tail = "Safe passage and cold flasks for the worthy." },
+    { lead = "No ally walks thirsty - I will travel to bring",   tail = "My word on swift arrival." },
+    { lead = "At your service across the realm:",                tail = "Call where you stand and I will ride or port to you." },
+  },
+  boisterous = {
+    { lead = "Need a mage on the move? Traveling right to you with", tail = "Fastest doorstep service from {home} to anywhere!" },
+    { lead = "Hold your horses, {pal}! Riding or porting out with",  tail = "Cold drinks, hot portals, zero walking!" },
+    { lead = "Step aside, couriers! I will port to your boots with", tail = "Loud, quick, and right to your doorstep!" },
+    { lead = "Thirsty in the wilds? I will travel anywhere with",    tail = "Shout my name and watch the sparks fly!" },
+  },
+  mystic = {
+    { lead = "The ley lines carry me to your doorstep with",     tail = "No road is too far when the threads align." },
+    { lead = "Space folds for those in need - I travel to bring", tail = "Name your place, {pal}, and the arcane brings me." },
+    { lead = "By star and rune, I will journey anywhere with",   tail = "Seek me and the pattern brings me to your side." },
+    { lead = "Call from any corner of the land for",             tail = "I will step through the veil right to your doorstep." },
+  },
+  cunning = {
+    { lead = "Smart folk call a courier - traveling to you with", tail = "Doorstep magic, fair rates, zero hassle." },
+    { lead = "Why walk to {home} when I travel straight to you with", tail = "Fast arrival, sharp bargain, {pal}." },
+    { lead = "Private doorstep mage on call:",                   tail = "I will travel anywhere on the map for fair coin." },
+    { lead = "Need a quick exit or cold flasks? I will port to you with", tail = "Discreet courier service, no questions asked." },
+  },
+  grim = {
+    { lead = "Stay in the fight - I will travel to your ground with", tail = "Name the spot and I will meet you there." },
+    { lead = "The road kills the slow. I travel to bring",       tail = "Better a mage at your boots than a corpse run." },
+    { lead = "No need to march back - I will journey to you with", tail = "Cold water, quick way out. Do not waste time." },
+    { lead = "Wherever the war drags you, I travel out with",    tail = "Call when your mana runs dry." },
+  },
+  jovial = {
+    { lead = "Hello {pal}! Happy to travel right to you with",   tail = "Cold drinks and warm company at your doorstep!" },
+    { lead = "No hike back to {home}! Traveling anywhere with",  tail = "Just wave and I will be right over!" },
+    { lead = "Door-to-door {race} mage on duty:",                tail = "Happy to ride or port straight to you any time!" },
+    { lead = "Thirsty on the trail, {pal}? I will travel to bring", tail = "Brought right over with a grin!" },
+  },
+  spiritual = {
+    { lead = "May {spirits} guide my steps - traveling to you with", tail = "Brought right to your side with a blessing." },
+    { lead = "Walk in peace, {pal}. I gladly travel to bring",   tail = "Every journey and every cup is blessed." },
+    { lead = "Guided by {spirits}, I will journey to your doorstep with", tail = "Safe roads and full flasks to you." },
+    { lead = "No soul goes thirsty on my watch - traveling out with", tail = "Offered in gratitude wherever you stand." },
+  },
+}
+
+-- ------------------------------------------- Mage detection & Trade Ledger --
+
+local function playerClassFile()
+  local _, cls = try(UnitClass, "player")
+  if isSecret(cls) or type(cls) ~= "string" then return "" end
+  return cls:upper()
+end
+
+local function playerFaction()
+  local fac = try(UnitFactionGroup, "player")
+  if isSecret(fac) or type(fac) ~= "string" then return nil end
+  if fac == "Horde" or fac == "Alliance" then return fac end
+  return nil
+end
+
+function TA.mageOfferings()
+  local off = { isMage = false, portals = {}, water = false, food = false, any = false }
+  if playerClassFile() ~= "MAGE" then return off end
+  off.isMage = true
+  local A = ns.rpActions
+  if not (A and type(A.known) == "function") then return off end
+  local fac = playerFaction()
+  for _, p in ipairs(TA.MAGE_PORTALS) do
+    if (not fac or p.faction == fac) and A.known(p.spell) ~= nil then
+      off.portals[#off.portals + 1] = p.city
+    end
+  end
+  off.water = A.known("Conjure Water") ~= nil
+  off.food = A.known("Conjure Food") ~= nil
+  off.any = (#off.portals > 0) or off.water
+  return off
+end
+
+function TA.hasMageServices()
+  return TA.mageOfferings().any
+end
+
+function TA.hasLedger()
+  return type(ns.tradeLedger) == "table"
+end
+
+function TA.openLedger()
+  local L = ns.tradeLedger
+  if type(L) ~= "table" then
+    print_("Trade Ledger isn't loaded here.")
+    return false
+  end
+  if type(L.toggle) == "function" then
+    pcall(L.toggle)
+    return true
+  end
+  if type(L.open) == "function" then
+    pcall(L.open)
+    return true
+  end
+  return false
+end
+
+local function formatCoinShort(copper)
+  copper = floor(abs(num(copper, 0)))
+  local g = floor(copper / 10000)
+  local s = floor(copper / 100) % 100
+  local c = copper % 100
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = g .. "g" end
+  if s > 0 then parts[#parts + 1] = s .. "s" end
+  if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
+  return concat(parts, " ")
+end
+
+local function formatPartnerRecord(rec)
+  if type(rec) ~= "table" then return nil end
+  local partner = trim(rec.partner)
+  if partner == "" then partner = "Unknown" end
+  local held = {}
+  if type(rec.items) == "table" then
+    for _, it in pairs(rec.items) do
+      if type(it) == "table" then
+        local rem = max(0, floor(num(it.received, 0)) - floor(num(it.returned, 0)))
+        if rem > 0 then
+          held[#held + 1] = {
+            name = trim(it.name) ~= "" and trim(it.name) or "Item",
+            rem = rem,
+            quality = num(it.quality, 1),
+          }
+        end
+      end
+    end
+  end
+  sort(held, function(a, b)
+    if a.quality ~= b.quality then return a.quality > b.quality end
+    return strlower(a.name) < strlower(b.name)
+  end)
+  local parts = {}
+  local maxItems = min(#held, 3)
+  for i = 1, maxItems do
+    parts[#parts + 1] = tostring(held[i].rem) .. "x " .. held[i].name
+  end
+  if #held > 3 then
+    parts[#parts + 1] = "+ " .. tostring(#held - 3) .. " more"
+  end
+  local netMoney = floor(num(rec.moneyIn, 0)) - floor(num(rec.moneyOut, 0))
+  if netMoney ~= 0 then
+    parts[#parts + 1] = (netMoney > 0 and "+" or "-") .. formatCoinShort(netMoney)
+  end
+  if type(rec.enchants) == "table" and #rec.enchants > 0 then
+    local lastE = rec.enchants[#rec.enchants]
+    local eName = type(lastE) == "table" and trim(lastE.enchant) or trim(lastE)
+    if eName ~= "" then parts[#parts + 1] = eName end
+  end
+  local body = #parts > 0 and concat(parts, ", ") or "open balance"
+  return partner .. " \226\128\148 " .. body
+end
+
+function TA.ledgerSummary(maxPartners)
+  local maxN = max(1, floor(num(maxPartners, 4)))
+  local L = ns.tradeLedger
+  if type(L) == "table" and type(L.summaryLines) == "function" then
+    local ok, res, extraTotal = pcall(L.summaryLines, maxN)
+    if ok and type(res) == "table" then
+      if type(res.lines) == "table" then
+        local total = num(res.total, #res.lines)
+        local more = num(res.more, max(0, total - #res.lines))
+        return res.lines, total, more
+      end
+      local lines = {}
+      for i = 1, min(#res, maxN) do
+        if type(res[i]) == "string" and res[i] ~= "" then lines[#lines + 1] = res[i] end
+      end
+      local total = num(extraTotal, #res)
+      local more = max(0, total - #lines)
+      return lines, total, more
+    end
+  end
+  local db
+  if type(L) == "table" and type(L.db) == "function" then
+    local ok, got = pcall(L.db)
+    if ok and type(got) == "table" then db = got end
+  end
+  if not db and type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.tradeLedger) == "table" then
+    db = FantasyForceCharDB.tradeLedger
+  end
+  local open = (type(db) == "table" and type(db.open) == "table") and db.open or {}
+  local total = #open
+  local lines = {}
+  for i = 1, min(total, maxN) do
+    local line = formatPartnerRecord(open[i])
+    if line then lines[#lines + 1] = line end
+  end
+  return lines, total, max(0, total - #lines)
+end
+
+function TA.ledgerTip(tt)
+  if not tt then return end
+  try(tt.SetText, tt, "Trade Ledger")
+  local lines, total, more = TA.ledgerSummary(4)
+  if total == 0 then
+    try(tt.AddLine, tt, "No open balances", 0.72, 0.72, 0.72, true)
+  else
+    try(tt.AddLine, tt, tostring(total) .. " open", 0.55, 0.85, 1, true)
+    for _, line in ipairs(lines) do
+      try(tt.AddLine, tt, line, 1, 1, 1, true)
+    end
+    if more > 0 then
+      try(tt.AddLine, tt, "+ " .. tostring(more) .. " more", 0.75, 0.75, 0.78, true)
+    end
+  end
+  try(tt.AddLine, tt, "Click to open Trade Ledger (/ff ledger)", 1, 0.82, 0, true)
+  try(tt.Show, tt)
+end
 
 -- ------------------------------------------- link capture, recipes & skill --
 
@@ -572,6 +833,7 @@ function TA.knownCrafts()
 end
 
 function TA.profIcon(profName)
+  if TA.isMageServices(profName) then return TA.MAGE_ICON end
   local prof, spec = canonicalProf(profName)
   local A = ns.rpActions
   if spec and A and A.spellIcon then
@@ -591,22 +853,40 @@ function TA.defaultStyle()
 end
 
 function TA.prefs(profName)
-  local prof = canonicalProf(profName) or tostring(profName or "Enchanting")
+  local prof = canonicalTarget(profName) or tostring(profName or "Enchanting")
+  local isMage = prof == TA.MAGE_SERVICES
   local c = rp.charDB()
   if type(c.tradeAd) ~= "table" then c.tradeAd = {} end
   if type(c.tradeAd[prof]) ~= "table" then c.tradeAd[prof] = {} end
   local p = c.tradeAd[prof]
   if p.style ~= "rp" and p.style ~= "clean" then p.style = TA.defaultStyle() end
   if p.useLink == nil then p.useLink = true end
-  if type(p.signoff) ~= "string" then p.signoff = TA.DEFAULT_SIGNOFF end
-  if type(p.pinned) ~= "table" then p.pinned = {} end
-  if type(p.hidden) ~= "table" then p.hidden = {} end
+  if type(p.signoff) ~= "string" then
+    p.signoff = isMage and TA.MAGE_DEFAULT_SIGNOFF or TA.DEFAULT_SIGNOFF
+  end
+  if isMage then
+    if p.includePortals == nil then p.includePortals = true end
+    if p.includeWater == nil then p.includeWater = true end
+    if p.includeFood == nil then p.includeFood = true end
+  else
+    if type(p.pinned) ~= "table" then p.pinned = {} end
+    if type(p.hidden) ~= "table" then p.hidden = {} end
+  end
   if type(p.variant) ~= "number" or p.variant < 1 then p.variant = 1 end
   return p
 end
 
 function TA.resetPrefs(profName)
-  local p = TA.prefs(profName)
+  local prof = canonicalTarget(profName) or tostring(profName or "Enchanting")
+  local p = TA.prefs(prof)
+  if prof == TA.MAGE_SERVICES then
+    p.signoff = TA.MAGE_DEFAULT_SIGNOFF
+    p.includePortals = true
+    p.includeWater = true
+    p.includeFood = true
+    p.variant = 1
+    return p
+  end
   p.pinned = {}
   p.hidden = {}
   p.signoff = TA.DEFAULT_SIGNOFF
@@ -615,9 +895,11 @@ function TA.resetPrefs(profName)
 end
 
 function TA.nextVariant(profName)
-  local p = TA.prefs(profName)
+  local prof = canonicalTarget(profName) or tostring(profName or "Enchanting")
+  local p = TA.prefs(prof)
   local voice = rp.who().voice
-  local lines = TA.VOICE_LINES[voice] or TA.VOICE_LINES[V.DEFAULT]
+  local pool = prof == TA.MAGE_SERVICES and TA.MAGE_VOICE_LINES or TA.VOICE_LINES
+  local lines = pool[voice] or pool[V.DEFAULT]
   local n = #lines
   p.variant = (n > 0) and ((floor(p.variant) % n) + 1) or 1
   return p.variant
@@ -755,8 +1037,103 @@ function TA.displayText(msg)
   return s
 end
 
+local function mageOfferString(off, usePortals, useWater, useFood)
+  local portalPart
+  if usePortals and #off.portals > 0 then
+    portalPart = "Portals (" .. concat(off.portals, ", ") .. ")"
+  end
+  local w = useWater and off.water
+  local f = useFood and off.food
+  local conjurePart
+  if w and f then
+    conjurePart = "Water & Food"
+  elseif w then
+    conjurePart = portalPart and "Water" or "Conjured Water"
+  elseif f then
+    conjurePart = portalPart and "Food" or "Conjured Food"
+  end
+  if portalPart and conjurePart then return portalPart .. " + " .. conjurePart end
+  return portalPart or conjurePart or ""
+end
+
+local function formatMageServices(opts)
+  opts = type(opts) == "table" and opts or {}
+  local prefs = TA.prefs(TA.MAGE_SERVICES)
+  local who = rp.who()
+  local style = opts.style or prefs.style or TA.defaultStyle()
+  if style ~= "rp" and style ~= "clean" then style = "clean" end
+  local signoff = trim(opts.signoff ~= nil and opts.signoff or prefs.signoff)
+  local off = opts.offerings or TA.mageOfferings()
+  local usePortals = opts.includePortals ~= nil and opts.includePortals or (prefs.includePortals ~= false)
+  local useWater = opts.includeWater ~= nil and opts.includeWater or (prefs.includeWater ~= false)
+  local useFood = opts.includeFood ~= nil and opts.includeFood or (prefs.includeFood ~= false)
+
+  local offer = mageOfferString(off, usePortals, useWater, useFood)
+  if offer == "" and off.any then
+    offer = mageOfferString(off, true, true, true)
+  end
+  if offer == "" then offer = "Water & Portals" end
+
+  local lead, tail = "", ""
+  local voice = who.voice
+  if style == "rp" then
+    local lines = TA.MAGE_VOICE_LINES[voice] or TA.MAGE_VOICE_LINES[V.DEFAULT]
+    local idx = floor(tonumber(opts.variant) or prefs.variant or 1)
+    if idx < 1 or idx > #lines then idx = 1 end
+    local tpl = lines[idx] or lines[1]
+    lead = TA.accentWrapper(tpl.lead, who, opts)
+    tail = TA.accentWrapper(tpl.tail, who, opts)
+  end
+
+  local function assemble(ld, of, sg, tl)
+    if style == "clean" then
+      local head = "[Mage Services] " .. of
+      if sg ~= "" then return head .. " | " .. sg end
+      return head
+    end
+    local head = (ld ~= "") and (ld .. " " .. of) or of
+    local out = head .. "."
+    if tl ~= "" then out = out .. " " .. tl end
+    if sg ~= "" then out = out .. " " .. sg end
+    return out
+  end
+
+  if tail ~= "" and #assemble(lead, offer, signoff, tail) > TA.MAX_BYTES then tail = "" end
+  if lead ~= "" and #assemble(lead, offer, signoff, tail) > TA.MAX_BYTES then lead = "" end
+  if signoff ~= "" and #assemble(lead, offer, signoff, tail) > TA.MAX_BYTES then
+    local baseLen = #assemble(lead, offer, "", tail)
+    local room = TA.MAX_BYTES - baseLen - 3
+    signoff = room > 0 and strsub(signoff, 1, room) or ""
+  end
+  local msg = assemble(lead, offer, signoff, tail)
+  if #msg > TA.MAX_BYTES then
+    msg = strsub(msg, 1, TA.MAX_BYTES)
+  end
+
+  return {
+    text = msg,
+    plain = TA.plainText(msg),
+    display = TA.displayText(msg),
+    bytes = #msg,
+    prof = TA.MAGE_SERVICES,
+    isMage = true,
+    offerings = off,
+    offerText = offer,
+    style = style,
+    voice = voice,
+    hasLink = false,
+    linkAvailable = false,
+    included = {},
+    curated = {},
+    totalRecipes = off.any and 1 or 0,
+  }
+end
+
 function TA.format(profName, opts)
   opts = type(opts) == "table" and opts or {}
+  if TA.isMageServices(profName) then
+    return formatMageServices(opts)
+  end
   local prof = canonicalProf(profName) or tostring(profName or "Enchanting")
   local prefs = TA.prefs(prof)
   local who = rp.who()
@@ -932,21 +1309,29 @@ function TA.send(profName, previewOnly, opts)
       pcall(fn)
     end
   end
-  local prof = profName and canonicalProf(profName) or nil
+  local prof = profName and canonicalTarget(profName) or nil
   if not prof then
     local crafts = TA.knownCrafts()
-    prof = crafts[1]
+    prof = crafts[1] or (TA.hasMageServices() and TA.MAGE_SERVICES or nil)
   end
   if not prof then
     closeBeforeChat()
-    print_("No crafting professions known yet.")
+    print_("No crafting professions or Mage Services known yet.")
     return false
   end
-  local recipes = TA.recipes(prof)
-  if #recipes == 0 then
-    closeBeforeChat()
-    print_("Open your " .. prof .. " window once so FantasyForce can read your recipes and link.")
-    return false
+  if prof == TA.MAGE_SERVICES then
+    if not TA.hasMageServices() then
+      closeBeforeChat()
+      print_("Water & Portals ads require a Mage who knows Conjure Water or a Portal.")
+      return false
+    end
+  else
+    local recipes = TA.recipes(prof)
+    if #recipes == 0 then
+      closeBeforeChat()
+      print_("Open your " .. prof .. " window once so FantasyForce can read your recipes and link.")
+      return false
+    end
   end
   local ad = TA.format(prof, opts)
   if previewOnly then
@@ -957,7 +1342,7 @@ function TA.send(profName, previewOnly, opts)
   local tradeId = TA.tradeChannel()
   if not tradeId then
     closeBeforeChat()
-    print_("Step into a city to post your " .. prof .. " ad in Trade (or Shift-click to preview in chat).")
+    print_("Step into a city to post your " .. TA.displayName(prof) .. " ad in Trade (or Shift-click to preview in chat).")
     return false
   end
   local function openInChat()
@@ -1035,7 +1420,7 @@ function TA.slash(rest)
   for w in trimmed:gmatch("%S+") do words[#words + 1] = w end
   local first = words[1] and strlower(words[1]) or nil
   if first == "edit" or first == "config" or first == "pick" or first == "customize" then
-    local prof = words[2] and canonicalProf(concat(words, " ", 2)) or nil
+    local prof = words[2] and canonicalTarget(concat(words, " ", 2)) or nil
     TA.openPicker(prof)
     return nil
   end
@@ -1081,9 +1466,9 @@ function TA.slash(rest)
   elseif first then
     profArg = concat(words, " ", 1)
   end
-  local prof = profArg and canonicalProf(profArg) or nil
+  local prof = profArg and canonicalTarget(profArg) or nil
   if profArg and not prof then
-    print_("Unknown profession \"" .. profArg .. "\". Try Enchanting, Tailoring, Blacksmithing, Alchemy, Leatherworking, Engineering, Cooking or First Aid.")
+    print_("Unknown profession \"" .. profArg .. "\". Try mage, Enchanting, Tailoring, Blacksmithing, Alchemy, Leatherworking, Engineering, Cooking or First Aid.")
     return nil
   end
   TA.send(prof, preview or rp.shift())
@@ -1095,12 +1480,13 @@ TA.command = TA.slash
 
 function TA.tip(tt, s)
   if not (tt and type(s) == "table") then return end
+  if s.isLedger then return TA.ledgerTip(tt) end
   local prof = s.tradeProf
   if not prof and type(s.crafts) == "table" then
     if #s.crafts == 1 then
       prof = s.crafts[1]
     else
-      try(tt.SetText, tt, "Trade Ad")
+      try(tt.SetText, tt, "Trade")
       try(tt.AddLine, tt, "Auto-curated Trade ads for " .. concat(s.crafts, ", ") .. ".", 1, 1, 1, true)
       try(tt.AddLine, tt, "Slide out: pick a profession. Right-click: customize.", 1, 0.82, 0, true)
       try(tt.Show, tt)
@@ -1108,6 +1494,26 @@ function TA.tip(tt, s)
     end
   end
   if not prof then return end
+  if TA.isMageServices(prof) then
+    try(tt.SetText, tt, "Trade Ad: " .. TA.MAGE_LABEL)
+    local off = TA.mageOfferings()
+    if not off.any then
+      try(tt.AddLine, tt, "Learn Conjure Water or a Portal spell to advertise Mage Services.", 1, 0.72, 0.35, true)
+    else
+      local ad = TA.format(TA.MAGE_SERVICES)
+      try(tt.AddLine, tt, ad.display, 1, 1, 1, true)
+      local mode = ad.style == "rp" and "RP Voice" or "Clean Trade"
+      local parts = {}
+      if #off.portals > 0 then parts[#parts + 1] = tostring(#off.portals) .. " Portals" end
+      if off.water and off.food then parts[#parts + 1] = "Water & Food"
+      elseif off.water then parts[#parts + 1] = "Water"
+      elseif off.food then parts[#parts + 1] = "Food" end
+      try(tt.AddLine, tt, ad.bytes .. "/255 bytes  -  " .. mode .. "  -  " .. concat(parts, " + "), 0.55, 0.85, 1, true)
+    end
+    try(tt.AddLine, tt, "Click: post to Trade (/2). Shift: preview in chat. Right-click: customize.", 1, 0.82, 0, true)
+    try(tt.Show, tt)
+    return
+  end
   try(tt.SetText, tt, "Trade Ad: " .. prof)
   local recipes = TA.recipes(prof)
   if #recipes == 0 then
@@ -1120,6 +1526,35 @@ function TA.tip(tt, s)
     try(tt.AddLine, tt, ad.bytes .. "/255 bytes  -  " .. mode .. "  -  " .. linkNote, 0.55, 0.85, 1, true)
   end
   try(tt.AddLine, tt, "Click: post to Trade (/2). Shift: preview in chat. Right-click: customize.", 1, 0.82, 0, true)
+  try(tt.Show, tt)
+end
+
+function TA.tradeTip(tt, s)
+  if not (tt and type(s) == "table") then return end
+  local items = type(s.tradeItems) == "table" and s.tradeItems or TA.tradeItems()
+  if #items == 1 then
+    local only = items[1]
+    if only.isLedger then return TA.ledgerTip(tt) end
+    return TA.tip(tt, only)
+  end
+  try(tt.SetText, tt, "Trade")
+  local names = {}
+  local hasAds = false
+  for _, it in ipairs(items) do
+    names[#names + 1] = it.label
+    if it.tradeProf then hasAds = true end
+  end
+  if #names > 0 then
+    try(tt.AddLine, tt, concat(names, ", ") .. ".", 1, 1, 1, true)
+  end
+  if TA.hasLedger() then
+    local _, total = TA.ledgerSummary(4)
+    local note = total > 0 and ("Trade Ledger: " .. tostring(total) .. " open") or "Trade Ledger: No open balances"
+    try(tt.AddLine, tt, note, 0.55, 0.85, 1, true)
+  end
+  local hint = hasAds and "Slide out: pick Trade Ledger or a Trade Ad. Right-click: customize ads."
+    or "Slide out: pick an item."
+  try(tt.AddLine, tt, hint, 1, 0.82, 0, true)
   try(tt.Show, tt)
 end
 
@@ -1136,6 +1571,37 @@ function TA.subItems(crafts)
       silent = true,
       tip = TA.tip,
     }
+  end
+  return out
+end
+
+function TA.tradeItems()
+  local out = {}
+  if TA.hasLedger() then
+    out[#out + 1] = {
+      key = "trade_ledger",
+      label = "Trade Ledger",
+      isLedger = true,
+      icon = TA.LEDGER_ICON,
+      fallbackIcon = "INV_Misc_Note_01",
+      silent = true,
+      tip = TA.ledgerTip,
+    }
+  end
+  if TA.hasMageServices() then
+    out[#out + 1] = {
+      key = "tradead_mage",
+      label = TA.MAGE_LABEL,
+      tradeProf = TA.MAGE_SERVICES,
+      isMageServices = true,
+      icon = TA.MAGE_ICON,
+      fallbackIcon = "INV_Drink_18",
+      silent = true,
+      tip = TA.tip,
+    }
+  end
+  for _, it in ipairs(TA.subItems(TA.knownCrafts())) do
+    out[#out + 1] = it
   end
   return out
 end
@@ -1192,8 +1658,8 @@ function TA.makePicker()
   local f = rp.page(win)
   p.page = f
 
-  -- Top profession selector pills
-  for i = 1, #TA.PROFESSIONS do
+  -- Top profession / Mage Services selector pills
+  for i = 1, #TA.PROFESSIONS + 1 do
     local b = makePill(f, function(self)
       if self.prof then TA.selectProf(self.prof) end
     end)
@@ -1257,6 +1723,14 @@ function TA.makePicker()
   p.linkStatus:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, -102)
   p.linkStatus:SetJustifyH("RIGHT")
 
+  p.mageSummary = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.mageSummary:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -102)
+  p.mageSummary:SetWidth(W - 36)
+  p.mageSummary:SetJustifyH("LEFT")
+  p.mageSummary:SetTextColor(0.55, 0.85, 1)
+  try(p.mageSummary.SetWordWrap, p.mageSummary, false)
+  p.mageSummary:Hide()
+
   local signLabel = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), L.subtitle)
   signLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -135)
   signLabel:SetText("Sign-off")
@@ -1298,6 +1772,7 @@ function TA.makePicker()
   local listTitle = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), L.subtitle)
   listTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 18, listTop - 7)
   listTitle:SetText("Recipe Highlights (tick to pin, untick to hide)")
+  p.listTitle = listTitle
 
   p.listCount = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), L.footer)
   p.listCount:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, listTop - 7)
@@ -1307,8 +1782,12 @@ function TA.makePicker()
   local rowW = W - 28
   for i = 1, TA.VISIBLE_ROWS do
     local row = makeRecipeRow(f, rowW, function(self)
-      if not (p.prof and self.recipeName) then return end
-      TA.toggleRecipe(p.prof, self.recipeName, self.isShownInAd)
+      if not p.prof then return end
+      if self.mageKey then
+        TA.toggleMageService(self.mageKey)
+      elseif self.recipeName then
+        TA.toggleRecipe(p.prof, self.recipeName, self.isShownInAd)
+      end
     end)
     if row then
       row:SetPoint("TOPLEFT", f, "TOPLEFT", 14, rowStartY - (i - 1) * TA.ROW_H)
@@ -1393,12 +1872,29 @@ function TA.toggleRecipe(profName, recipeName, wasActive)
   TA.drawPicker()
 end
 
+function TA.toggleMageService(key)
+  local prefs = TA.prefs(TA.MAGE_SERVICES)
+  if key == "portals" then
+    prefs.includePortals = not (prefs.includePortals ~= false)
+  elseif key == "water" then
+    prefs.includeWater = not (prefs.includeWater ~= false)
+  elseif key == "food" then
+    prefs.includeFood = not (prefs.includeFood ~= false)
+  end
+  TA.drawPicker()
+end
+
 function TA.drawPreviewOnly()
   local p = TA.picker
   if not (p and p.prof) then return end
   local ad = TA.format(p.prof)
-  p.previewText:SetText(ad.totalRecipes > 0 and ad.display
-    or ("Open your " .. p.prof .. " window once so FantasyForce can read your recipes and link."))
+  if ad.isMage then
+    p.previewText:SetText(ad.totalRecipes > 0 and ad.display
+      or "Learn Conjure Water or a Portal spell to advertise Mage Services.")
+  else
+    p.previewText:SetText(ad.totalRecipes > 0 and ad.display
+      or ("Open your " .. p.prof .. " window once so FantasyForce can read your recipes and link."))
+  end
   p.byteCount:SetText(tostring(ad.bytes) .. " / " .. tostring(TA.MAX_BYTES) .. " bytes")
   if ad.bytes > 245 then
     p.byteCount:SetTextColor(1, 0.45, 0.40)
@@ -1412,7 +1908,8 @@ end
 function TA.selectProf(profName)
   local p = TA.picker
   if not p then return end
-  local prof = canonicalProf(profName) or TA.knownCrafts()[1] or "Enchanting"
+  local crafts = TA.knownCrafts()
+  local prof = canonicalTarget(profName) or (TA.hasMageServices() and TA.MAGE_SERVICES) or crafts[1] or "Enchanting"
   p.prof = prof
   p.offset = 0
   if p.statusText then p.statusText:SetText("") end
@@ -1423,21 +1920,28 @@ function TA.drawPicker()
   local p = TA.picker
   if not p then return end
   local crafts = TA.knownCrafts()
-  if not p.prof then p.prof = crafts[1] or "Enchanting" end
+  local hasMage = TA.hasMageServices()
+  local list = {}
+  if hasMage then list[#list + 1] = TA.MAGE_SERVICES end
+  for _, c in ipairs(crafts) do list[#list + 1] = c end
+  if not p.prof then p.prof = list[1] or "Enchanting" end
+  if p.prof == TA.MAGE_SERVICES and not hasMage then p.prof = list[1] or "Enchanting" end
   local prof = p.prof
+  local isMage = prof == TA.MAGE_SERVICES
   local prefs = TA.prefs(prof)
   local ad = TA.format(prof)
 
-  -- Profession pills
-  local list = #crafts > 0 and crafts or { prof }
+  -- Profession & Mage Services pills
+  if #list == 0 then list = { prof } end
   local px = 12
   for i, pill in ipairs(p.pills) do
     local nm = list[i]
     pill.prof = nm
     if nm then
+      local label = TA.displayName(nm)
       pill.icon:SetTexture(TA.profIcon(nm))
-      pill.text:SetText(nm)
-      local tw = num(try(pill.text.GetStringWidth, pill.text), #nm * 6)
+      pill.text:SetText(label)
+      local tw = num(try(pill.text.GetStringWidth, pill.text), #label * 6)
       local bw = max(72, floor(tw + 32 + 0.5))
       pill:SetWidth(bw)
       pill:ClearAllPoints()
@@ -1466,16 +1970,34 @@ function TA.drawPicker()
     p.nextLineBtn:Hide()
   end
 
-  -- Link checkbox & status
-  p.linkCheck:SetChecked(prefs.useLink ~= false)
-  p.linkCheck.label:SetText("Link [" .. prof .. "] full list")
-  try(p.linkCheck.SetHitRectInsets, p.linkCheck, 0, -(num(try(p.linkCheck.label.GetStringWidth, p.linkCheck.label), 120) + 6), 0, 0)
-  if ad.linkAvailable then
-    p.linkStatus:SetText("Link ready")
-    p.linkStatus:SetTextColor(0.35, 0.95, 0.45)
+  -- Link checkbox/status (crafts) vs auto-detected summary (Mage Services)
+  if isMage then
+    p.linkCheck:Hide()
+    p.linkStatus:Hide()
+    local off = ad.offerings or TA.mageOfferings()
+    local parts = {}
+    if #off.portals > 0 then
+      parts[#parts + 1] = tostring(#off.portals) .. " Portals (" .. concat(off.portals, ", ") .. ")"
+    end
+    if off.water and off.food then parts[#parts + 1] = "Water & Food"
+    elseif off.water then parts[#parts + 1] = "Water"
+    elseif off.food then parts[#parts + 1] = "Food" end
+    p.mageSummary:SetText("Detected: " .. (#parts > 0 and concat(parts, " + ") or "none learned"))
+    p.mageSummary:Show()
   else
-    p.linkStatus:SetText("Open " .. prof .. " once")
-    p.linkStatus:SetTextColor(0.95, 0.72, 0.35)
+    p.mageSummary:Hide()
+    p.linkCheck:Show()
+    p.linkStatus:Show()
+    p.linkCheck:SetChecked(prefs.useLink ~= false)
+    p.linkCheck.label:SetText("Link [" .. prof .. "] full list")
+    try(p.linkCheck.SetHitRectInsets, p.linkCheck, 0, -(num(try(p.linkCheck.label.GetStringWidth, p.linkCheck.label), 120) + 6), 0, 0)
+    if ad.linkAvailable then
+      p.linkStatus:SetText("Link ready")
+      p.linkStatus:SetTextColor(0.35, 0.95, 0.45)
+    else
+      p.linkStatus:SetText("Open " .. prof .. " once")
+      p.linkStatus:SetTextColor(0.95, 0.72, 0.35)
+    end
   end
 
   -- Sign-off edit box
@@ -1486,6 +2008,73 @@ function TA.drawPicker()
   -- Live preview & bytes
   TA.drawPreviewOnly()
 
+  if isMage then
+    p.listTitle:SetText("Mage Delivery Services (tick to include in ad)")
+    local off = ad.offerings or TA.mageOfferings()
+    local serviceRows = {
+      {
+        key = "portals",
+        label = "Portals",
+        detail = #off.portals > 0 and concat(off.portals, ", ") or "none learned",
+        known = #off.portals > 0,
+        checked = #off.portals > 0 and (prefs.includePortals ~= false),
+      },
+      {
+        key = "water",
+        label = "Conjure Water",
+        detail = off.water and "learned" or "not learned",
+        known = off.water,
+        checked = off.water and (prefs.includeWater ~= false),
+      },
+      {
+        key = "food",
+        label = "Conjure Food",
+        detail = off.food and "learned" or "not learned",
+        known = off.food,
+        checked = off.food and (prefs.includeFood ~= false),
+      },
+    }
+    local activeN, knownN = 0, 0
+    for _, sr in ipairs(serviceRows) do
+      if sr.known then
+        knownN = knownN + 1
+        if sr.checked then activeN = activeN + 1 end
+      end
+    end
+    p.listCount:SetText("In ad: " .. tostring(activeN) .. " of " .. tostring(knownN))
+    p.emptyText:Hide()
+    for i, row in ipairs(p.rows) do
+      local sr = serviceRows[i]
+      row.recipeName = nil
+      row.isShownInAd = false
+      row.mageKey = sr and sr.key or nil
+      if sr then
+        if row.check then row.check:SetChecked(sr.checked) end
+        row.label:SetText(sr.label .. "  |cff9a9488(" .. sr.detail .. ")|r")
+        if not sr.known then
+          row.label:SetTextColor(0.55, 0.55, 0.55)
+          row.right:SetText("Not learned")
+          row.right:SetTextColor(0.65, 0.62, 0.58)
+        elseif sr.checked then
+          row.label:SetTextColor(1, 1, 1)
+          row.right:SetText("Included")
+          row.right:SetTextColor(0.55, 0.85, 1)
+        else
+          row.label:SetTextColor(0.68, 0.68, 0.68)
+          row.right:SetText("Off")
+          row.right:SetTextColor(0.85, 0.52, 0.52)
+        end
+        row.picked = false
+        ui.markRow(row, i % 2 == 0)
+        row:Show()
+      else
+        row:Hide()
+      end
+    end
+    return
+  end
+
+  p.listTitle:SetText("Recipe Highlights (tick to pin, untick to hide)")
   -- Recipe list: curated first, then hidden ones at the bottom so user can re-enable them
   local allRecipes = TA.recipes(prof)
   local inAd = {}
@@ -1529,6 +2118,7 @@ function TA.drawPicker()
 
   for i, row in ipairs(p.rows) do
     local d = displayRows[p.offset + i]
+    row.mageKey = nil
     row.recipeName = d and d.name or nil
     row.isShownInAd = d and d.inAd or false
     if d then
@@ -1569,7 +2159,9 @@ function TA.openPicker(profName)
   local p = TA.makePicker()
   if not p then return "Trade Ad customizer can't be opened here." end
   local crafts = TA.knownCrafts()
-  p.prof = canonicalProf(profName) or p.prof or crafts[1] or "Enchanting"
+  local target = canonicalTarget(profName)
+  if target == TA.MAGE_SERVICES and not TA.hasMageServices() then target = nil end
+  p.prof = target or p.prof or (TA.hasMageServices() and TA.MAGE_SERVICES) or crafts[1] or "Enchanting"
   p.offset = 0
   if p.statusText then p.statusText:SetText("") end
   TA.drawPicker()

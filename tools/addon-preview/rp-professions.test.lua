@@ -311,12 +311,12 @@ do
     for _, r in ipairs(G.armed) do if r.sit.key == "professions" then return #r.items end end
     return 0
   end
-  check(armed() == 2, "one crafting profession + Trade Ad: a ring of two, armed: " .. armed())
+  check(armed() == 2, "one crafting profession + Trade: a ring of two, armed: " .. armed())
   Z.spells.Tailoring = true
   Z.fire("SPELLS_CHANGED")
   tick(Z, 0.1)
   check(flyKeys(find(Z.ns.rp.list(), "professions")) == "tailoring,cooking", "Tailoring learned: in the ring")
-  check(armed() == 3, "and the snippets know it (Tailoring + Cooking + Trade Ad): " .. armed())
+  check(armed() == 3, "and the snippets know it (Tailoring + Cooking + Trade): " .. armed())
 end
 
 -- ---------------------------------------------------------------- lines --
@@ -879,6 +879,9 @@ do
     "Professions bubble Comprehend Scroll keeps live texture")
   check(ringButtonFor(T, "study").icon:GetTexture() == "Interface\\Icons\\INV_Misc_Book_11",
     "Professions bubble Study keeps live texture")
+  local tradeBtn = ringButtonFor(T, "trade")
+  check(tradeBtn and tradeBtn.item.label == "Trade",
+    "Professions bubble shows 'Trade' (not 'Trade Ad'): " .. tostring(tradeBtn and tradeBtn.item.label))
   T.ns.rpWheel.close(true)
   check(#FakeGame.tainted(T) == 0, "zero taint on icon check")
 end
