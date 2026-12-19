@@ -89,6 +89,10 @@ For enchanters and crafters handling other players' mats (`TradeLedger.lua`, `ns
 - **Auto-settle & manual Done:** returning all received items automatically settles the balance into **History** (`All items returned`), or click **Done** / **Mark Done** once their enchant or craft is finished (**Reopen** brings a recent history entry back to Active).
 - **`/ff ledger` & Crafting tab button:** opens the full Trade Ledger window (also reachable from the **Trade Ledger** button on the Crafting tab toolbar; Escape closes it via an out-of-combat override binding, never `UISpecialFrames`) with search by player or item name, **Active** / **History** tabs, **Clear settled**, full item/enchant/gold breakdown, and trade log.
 
+## Hearth & Kettle (Cooking UI)
+
+- **Custom hand-painted Cooking UI (`CookingUI.lua`, `ns.cookingUI`, `/ffcook`):** overrides Blizzard's `TradeSkillFrame` / `ProfessionsFrame` out of combat **only for Cooking** (never touching Alchemy, Enchanting, Tailoring, First Aid, or other professions) using the zero-taint hidden-parent pattern, with a 1-click **Blizzard UI** header button + reopen icon, 1-click best-first **Campfire Kit** secure bar (`Expert` -> `Journeyman` -> `Basic` -> `Basic Campfire`), smart highest-level recipe ranking (skill-ups while leveling, raid/buff food when maxed), **Ready / Skill-Ups / Buff Food / All** filter pills + search, tactile **Cook 1 / Cook All** & quantity stepper controls, and pure-Lua simmering/crafted/campfire animations (`0` idle CPU).
+
 ## Kill on sight
 
 Guildmates mark enemy players to be killed on sight, and everyone in the guild with the addon sees the mark.

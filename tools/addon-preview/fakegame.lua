@@ -2365,6 +2365,75 @@ function FakeGame.newClient(o)
   env.IsAltKeyDown = function() return client.alt and true or false end
   env.IsControlKeyDown = function() return client.ctrl and true or false end
   local function curTS() return client.opts.tradeskill end
+  client.crafted = {}
+  client.tradeSkillOpen = false
+  local function makeTradeSkillFrames()
+    if not env.TradeSkillFrame then
+      local tf = gameFrame(mock("Frame", "TradeSkillFrame", env.UIParent))
+      tf:SetSize(384, 512)
+      tf:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -116)
+      tf:Hide()
+      env.TradeSkillFrame = tf
+    end
+    if not env.ProfessionsFrame then
+      local pf = gameFrame(mock("Frame", "ProfessionsFrame", env.UIParent))
+      pf:SetSize(942, 658)
+      pf:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -116)
+      pf:Hide()
+      env.ProfessionsFrame = pf
+    end
+  end
+  if not o.lodTradeSkill then makeTradeSkillFrames() end
+  client.loadBlizzardTradeSkill = function(addonName)
+    makeTradeSkillFrames()
+    client.fire("ADDON_LOADED", addonName or (o.modernTradeSkill and "Blizzard_Professions" or "Blizzard_TradeSkillUI"))
+  end
+  local function tsReagentHave(r)
+    if type(r) ~= "table" then return 0 end
+    if r.have ~= nil then return tonumber(r.have) or 0 end
+    if r.id then return itemCount(r.id) end
+    return 0
+  end
+  local function tsNumAvailable(r)
+    if type(r) ~= "table" then return 0 end
+    if r.type == "header" or r.diff == "header" then return 0 end
+    if r.numAvailable ~= nil then return tonumber(r.numAvailable) or 0 end
+    if type(r.reagents) ~= "table" or #r.reagents == 0 then return 0 end
+    local avail = 9999
+    for _, rg in ipairs(r.reagents) do
+      local need = math.max(1, tonumber(rg.count) or 1)
+      local have = tsReagentHave(rg)
+      local can = math.floor(have / need)
+      if can < avail then avail = can end
+    end
+    return avail == 9999 and 0 or avail
+  end
+  client.openTradeSkill = function(ts)
+    if ts ~= nil then client.opts.tradeskill = ts end
+    client.tradeSkillOpen = true
+    local active = o.modernTradeSkill and env.ProfessionsFrame or env.TradeSkillFrame
+    if active then active:Show() end
+    client.fire("TRADE_SKILL_SHOW")
+  end
+  client.closeTradeSkill = function()
+    if not client.tradeSkillOpen then return end
+    client.tradeSkillOpen = false
+    if env.TradeSkillFrame then env.TradeSkillFrame:Hide() end
+    if env.ProfessionsFrame then env.ProfessionsFrame:Hide() end
+    client.fire("TRADE_SKILL_CLOSE")
+  end
+  env.CloseTradeSkill = function() client.closeTradeSkill() end
+  env.DoTradeSkill = function(i, repeatCount)
+    local ts = curTS()
+    local r = ts and ts.list and ts.list[i]
+    client.crafted[#client.crafted + 1] = {
+      api = "classic",
+      index = i,
+      count = tonumber(repeatCount) or 1,
+      name = r and r.name or nil,
+      id = r and r.id or nil,
+    }
+  end
   env.IsTradeSkillLinked = function() local ts = curTS() return ts and ts.linked and true or false end
   env.GetTradeSkillListLink = function() local ts = curTS() return ts and ts.link or nil end
   env.C_TradeSkillUI = {
@@ -2374,10 +2443,92 @@ function FakeGame.newClient(o)
     IsNPCCrafting = function() return false end,
     GetBaseProfessionInfo = function() local ts = curTS() if not (ts and ts.prof) then return nil end return { professionName = ts.prof, skillLevel = ts.skill or 300, maxSkillLevel = ts.max or 300 } end,
     GetChildProfessionInfo = function() local ts = curTS() if not (ts and ts.childProf) then return nil end return { professionName = ts.childProf, skillLevel = ts.skill or 300, maxSkillLevel = ts.max or 300 } end,
+    CloseTradeSkill = function() client.closeTradeSkill() end,
   }
   env.GetTradeSkillLine = function() local ts = curTS() if ts then return ts.prof, ts.skill or 300, ts.max or 300 end end
   env.GetNumTradeSkills = function() local ts = curTS() return ts and ts.list and #ts.list or 0 end
-  env.GetTradeSkillInfo = function(i) local ts = curTS() local r = ts and ts.list and ts.list[i] if r then return r.name, "optimal" end end
+  env.GetTradeSkillInfo = function(i)
+    local ts = curTS()
+    local r = ts and ts.list and ts.list[i]
+    if r then return r.name, r.diff or r.type or "optimal", tsNumAvailable(r), r.isExpanded or false end
+  end
+  env.GetTradeSkillIcon = function(i)
+    local ts = curTS()
+    local r = ts and ts.list and ts.list[i]
+    if not r then return nil end
+    local it = r.item and item(r.item) or nil
+    return r.icon or (it and it.icon) or "Interface\\Icons\\INV_Misc_Food_15"
+  end
+  env.GetTradeSkillDescription = function(i)
+    local ts = curTS()
+    local r = ts and ts.list and ts.list[i]
+    return r and r.desc or ""
+  end
+  if o.modernTradeSkill then
+    local DIFF_ENUM = { optimal = 0, medium = 1, easy = 2, trivial = 3 }
+    env.C_TradeSkillUI.GetAllRecipeIDs = function()
+      local ts = curTS()
+      local ids = {}
+      for i, r in ipairs(ts and ts.list or {}) do
+        if r.diff ~= "header" and r.type ~= "header" then ids[#ids + 1] = r.id or i end
+      end
+      return ids
+    end
+    env.C_TradeSkillUI.GetRecipeInfo = function(recipeID)
+      local ts = curTS()
+      for i, r in ipairs(ts and ts.list or {}) do
+        if (r.id or i) == recipeID then
+          local it = r.item and item(r.item) or nil
+          return {
+            recipeID = recipeID,
+            name = r.name,
+            learned = r.learned ~= false,
+            relativeDifficulty = DIFF_ENUM[r.diff or "optimal"] or 0,
+            craftable = tsNumAvailable(r) > 0,
+            numAvailable = tsNumAvailable(r),
+            icon = r.icon or (it and it.icon) or "Interface\\Icons\\INV_Misc_Food_15",
+            hyperlink = r.item and itemLink(r.item) or nil,
+            outputItemID = r.item,
+            description = r.desc or "",
+            numSkillUps = r.numSkillUps or 1,
+          }
+        end
+      end
+      return nil
+    end
+    env.C_TradeSkillUI.GetRecipeSchematic = function(recipeID)
+      local ts = curTS()
+      for i, r in ipairs(ts and ts.list or {}) do
+        if (r.id or i) == recipeID then
+          local slots = {}
+          for j, rg in ipairs(r.reagents or {}) do
+            slots[j] = { required = true, quantityRequired = rg.count or 1, reagents = { { itemID = rg.id } } }
+          end
+          return {
+            recipeID = recipeID,
+            name = r.name,
+            outputItemID = r.item,
+            icon = r.icon or (r.item and item(r.item) and item(r.item).icon) or "Interface\\Icons\\INV_Misc_Food_15",
+            reagentSlotSchematics = slots,
+          }
+        end
+      end
+      return nil
+    end
+    env.C_TradeSkillUI.CraftRecipe = function(recipeID, count)
+      local ts = curTS()
+      local found
+      for i, r in ipairs(ts and ts.list or {}) do
+        if (r.id or i) == recipeID then found = r break end
+      end
+      client.crafted[#client.crafted + 1] = {
+        api = "modern",
+        recipeID = recipeID,
+        count = tonumber(count) or 1,
+        name = found and found.name or nil,
+      }
+    end
+  end
   env.GetTradeSkillRecipeLink = function(i) local ts = curTS() local r = ts and ts.list and ts.list[i] if r then return "|cffffd000|Henchant:" .. tostring(r.id or i) .. "|h[x]|h|r" end end
   env.GetTradeSkillItemLink = function(i) local ts = curTS() local it = ts and ts.list and ts.list[i] and ts.list[i].item return it and ("|cffffffff|Hitem:" .. it .. "::::|h[x]|h|r") or nil end
   -- reagents = { { id, count } } on a recipe
@@ -2386,9 +2537,21 @@ function FakeGame.newClient(o)
     local ts = curTS()
     local r = ts.list[i].reagents[j]
     local it = item(r.id)
-    return it and it.name or nil, it and it.icon or nil, r.count, 0
+    return r.name or (it and it.name) or nil, r.icon or (it and it.icon) or nil, r.count, tsReagentHave(r)
   end
-  env.GetTradeSkillReagentItemLink = function(i, j) local ts = curTS() return itemLink(ts.list[i].reagents[j].id) end
+  env.GetTradeSkillReagentItemLink = function(i, j) local ts = curTS() local r = ts and ts.list and ts.list[i] and ts.list[i].reagents and ts.list[i].reagents[j] return r and itemLink(r.id) or nil end
+  client.tooltip.SetTradeSkillItem = function(f, i, j)
+    local ts = curTS()
+    local r = ts and ts.list and ts.list[i]
+    if not r then return end
+    if j then
+      local rg = r.reagents and r.reagents[j]
+      if rg and rg.id then f:SetItemByID(rg.id) end
+    elseif r.item then
+      f:SetItemByID(r.item)
+    end
+  end
+  client.tooltip.SetTradeSkillReagentItem = function(f, i, j) f:SetTradeSkillItem(i, j) end
   env.FantasyForceDB = o.db
   env.FantasyForceCharDB = o.charDB
 

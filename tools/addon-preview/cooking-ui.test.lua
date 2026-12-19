@@ -1,0 +1,521 @@
+-- FantasyForce Cooking UI ("Hearth & Kettle") tests (run by kos.test.ts):
+-- Covers 4 bespoke 32-bit RGBA TGA headers, zero-taint TradeSkillFrame/ProfessionsFrame override for Cooking ONLY
+-- (never touching Alchemy/Enchanting/First Aid), Load-On-Demand ADDON_LOADED race, 1-click Blizzard UI fallback +
+-- reopen icon, ESC & X close with zero UISpecialFrames and zero taint, smart highest-level recipe ranking (leveling
+-- skill-ups vs maxed raid buff food), Ready/Skill-Ups/Buff Food/All filters + search, best-first Campfire Kit secure
+-- bar with combat safety, Classic DoTradeSkill + 12.0 C_TradeSkillUI.CraftRecipe crafting, /ffcook standalone mode,
+-- and pure-Lua OnUpdate cooking/crafted/campfire animations with 0 idle CPU.
+
+local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
+local SOURCES = {}
+for i, name in ipairs(ADDON_FILES) do SOURCES[i] = { name = name, src = ADDON_SOURCES[i] } end
+bit = { band = function(a, b) return a & b end }
+CombatLogGetCurrentEventInfo = function() return nil end
+
+local now = 1793000000
+local timers = {}
+local function after(sec, fn) timers[#timers + 1] = { at = now + sec, fn = fn } end
+local function run(sec)
+  local stop = now + sec
+  while true do
+    local pick
+    for i, t in ipairs(timers) do
+      if t.at <= stop and (not pick or t.at < timers[pick].at) then pick = i end
+    end
+    if not pick then break end
+    local t = table.remove(timers, pick)
+    if t.at > now then now = t.at end
+    t.fn()
+  end
+  now = stop
+end
+
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+local function shown(f) return f and f._shown and true or false end
+
+local ITEMS = {
+  -- Campfire kits (WoW Forever)
+  [279960] = { name = "Basic Campfire Kit", quality = 1, icon = "Interface\\Icons\\spell_fire_fire", stack = 20 },
+  [279961] = { name = "Journeyman Campfire Kit", quality = 2, icon = "Interface\\Icons\\spell_fire_fire", stack = 20 },
+  [279962] = { name = "Expert Campfire Kit", quality = 3, icon = "Interface\\Icons\\spell_fire_fire", stack = 20 },
+  -- Cooked dishes
+  [13931] = { name = "Nightfin Soup", quality = 1, ilvl = 45, level = 35, icon = "Interface\\Icons\\inv_drink_17", stack = 20 },
+  [18254] = { name = "Runn Tum Tuber Surprise", quality = 1, ilvl = 55, level = 45, icon = "Interface\\Icons\\inv_misc_food_64", stack = 20 },
+  [20452] = { name = "Smoked Desert Dumplings", quality = 1, ilvl = 60, level = 45, icon = "Interface\\Icons\\inv_misc_food_64", stack = 20 },
+  [13928] = { name = "Grilled Squid", quality = 1, ilvl = 45, level = 35, icon = "Interface\\Icons\\inv_misc_fish_13", stack = 20 },
+  [18045] = { name = "Tender Wolf Steak", quality = 1, ilvl = 50, level = 40, icon = "Interface\\Icons\\inv_misc_food_15", stack = 20 },
+  [2680]  = { name = "Spiced Wolf Meat", quality = 1, ilvl = 5, level = 1, icon = "Interface\\Icons\\inv_misc_food_15", stack = 20 },
+  [21217] = { name = "Sagefish Delight", quality = 1, ilvl = 40, level = 30, icon = "Interface\\Icons\\inv_misc_fish_13", stack = 20 },
+  -- Reagents
+  [13759] = { name = "Raw Nightfin Snapper", quality = 1, icon = "Interface\\Icons\\inv_misc_fish_13", stack = 20 },
+  [159]   = { name = "Refreshing Spring Water", quality = 1, icon = "Interface\\Icons\\inv_drink_06", stack = 20 },
+  [18255] = { name = "Runn Tum Tuber", quality = 1, icon = "Interface\\Icons\\inv_misc_food_wheat_02", stack = 20 },
+  [3713]  = { name = "Soothing Spices", quality = 1, icon = "Interface\\Icons\\inv_misc_herb_07", stack = 20 },
+  [20424] = { name = "Sandworm Meat", quality = 1, icon = "Interface\\Icons\\inv_misc_food_15", stack = 20 },
+  [13755] = { name = "Winter Squid", quality = 1, icon = "Interface\\Icons\\inv_misc_fish_13", stack = 20 },
+  [12208] = { name = "Tender Wolf Meat", quality = 1, icon = "Interface\\Icons\\inv_misc_food_15", stack = 20 },
+  [2672]  = { name = "Stringy Wolf Meat", quality = 1, icon = "Interface\\Icons\\inv_misc_food_15", stack = 20 },
+  [2678]  = { name = "Mild Spices", quality = 1, icon = "Interface\\Icons\\inv_misc_herb_11", stack = 20 },
+  [21153] = { name = "Raw Greater Sagefish", quality = 1, icon = "Interface\\Icons\\inv_misc_fish_13", stack = 20 },
+}
+
+local COOKING_RECIPES = {
+  { name = "Classic Cooking", diff = "header", isExpanded = true },
+  {
+    id = 2538, name = "Spiced Wolf Meat", item = 2680, diff = "trivial",
+    desc = "Restores 61 health over 18 sec.",
+    reagents = { { id = 2672, count = 1 }, { id = 2678, count = 1 } },
+  },
+  {
+    id = 18244, name = "Nightfin Soup", item = 13931, diff = "medium",
+    desc = "Restores 874 health over 27 sec and restores 8 mana per 5 sec for 10 min.",
+    reagents = { { id = 13759, count = 1 }, { id = 159, count = 1 } },
+  },
+  {
+    id = 22761, name = "Runn Tum Tuber Surprise", item = 18254, diff = "optimal",
+    desc = "Restores 1933 health over 27 sec and increases Intellect by 10 for 10 min.",
+    reagents = { { id = 18255, count = 1 }, { id = 3713, count = 1 } },
+  },
+  {
+    id = 24801, name = "Smoked Desert Dumplings", item = 20452, diff = "optimal",
+    desc = "Restores 2148 health over 30 sec and increases Strength by 20 for 15 min.",
+    reagents = { { id = 20424, count = 1 }, { id = 3713, count = 1 } },
+  },
+  {
+    id = 18240, name = "Grilled Squid", item = 13928, diff = "easy",
+    desc = "Restores 874 health over 27 sec and increases Agility by 10 for 10 min.",
+    reagents = { { id = 13755, count = 1 }, { id = 3713, count = 1 } },
+  },
+  {
+    id = 22480, name = "Tender Wolf Steak", item = 18045, diff = "medium",
+    desc = "Restores 1392 health over 30 sec and increases Stamina and Spirit by 12 for 15 min.",
+    reagents = { { id = 12208, count = 1 }, { id = 3713, count = 1 } },
+  },
+  {
+    id = 25954, name = "Sagefish Delight", item = 21217, diff = "easy",
+    desc = "Restores 874 health and 1740 mana over 27 sec, plus 6 mana per 5 sec for 15 min.",
+    reagents = { { id = 21153, count = 1 }, { id = 3713, count = 1 } },
+  },
+}
+
+local DEFAULT_BAGS = {
+  [0] = {
+    { id = 279960, count = 5 }, -- Basic Campfire Kit
+    { id = 279962, count = 3 }, -- Expert Campfire Kit (should win!)
+    { id = 279961, count = 2 }, -- Journeyman Campfire Kit
+    { id = 13759, count = 6 },  -- Raw Nightfin Snapper
+    { id = 159,   count = 10 }, -- Refreshing Spring Water
+    { id = 18255, count = 4 },  -- Runn Tum Tuber
+    { id = 3713,  count = 12 }, -- Soothing Spices
+    { id = 2672,  count = 8 },  -- Stringy Wolf Meat
+    { id = 2678,  count = 8 },  -- Mild Spices
+    { id = 12208, count = 2 },  -- Tender Wolf Meat
+    -- Note: Sandworm Meat (20424), Winter Squid (13755), Raw Greater Sagefish (21153) missing -> 0 available!
+  },
+}
+
+local function mkClient(extra)
+  local errors = {}
+  local opts = {
+    name = "Vexa Brewmoor", class = "MAGE", rankIndex = 1,
+    sources = SOURCES, db = {}, charDB = {}, items = ITEMS,
+    time = function() return now end, now = function() return now end, after = after,
+    bags = DEFAULT_BAGS,
+    bagSizes = { [0] = 20, [1] = 16, [2] = 0, [3] = 0, [4] = 0 },
+    pcall = function(fn, ...)
+      local r = table.pack(pcall(fn, ...))
+      if not r[1] then errors[#errors + 1] = tostring(r[2]) end
+      return table.unpack(r, 1, r.n)
+    end,
+  }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local c = FakeGame.newClient(opts)
+  c.errors = errors
+  c.fire("PLAYER_LOGIN")
+  run(1)
+  return c
+end
+
+-- ============================================================================
+-- 1. Bespoke TGA header validation (all 4 files)
+-- ============================================================================
+do
+  local expected = {
+    ["CookBg.tga"]     = { w = 1024, h = 512 },
+    ["CookSign.tga"]   = { w = 512,  h = 256 },
+    ["CookCrest.tga"]  = { w = 128,  h = 128 },
+    ["CookDangle.tga"] = { w = 256,  h = 256 },
+  }
+  for fname, dim in pairs(expected) do
+    local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO[fname]
+    check(info ~= nil, "Missing bespoke TGA in addon/FantasyForce/Media/: " .. fname)
+    check(info.imgType == 2, fname .. " must be uncompressed true-color (imgType=2), got " .. tostring(info.imgType))
+    check(info.bpp == 32, fname .. " must be 32-bit RGBA (bpp=32), got " .. tostring(info.bpp))
+    check(info.width == dim.w and info.height == dim.h,
+      fname .. " wrong dimensions: expected " .. dim.w .. "x" .. dim.h .. ", got " .. tostring(info.width) .. "x" .. tostring(info.height))
+    check(info.desc == 0x08, fname .. " must be bottom-left origin 8-bit alpha (desc=0x08), got " .. tostring(info.desc))
+    check(info.size == 18 + dim.w * dim.h * 4, fname .. " byte size mismatch")
+  end
+end
+
+-- ============================================================================
+-- 2. Zero-taint TradeSkillFrame override: Cooking ONLY!
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  check(type(COOK) == "table", "ns.cookingUI must exist")
+  check(COOK.replacesCooking() == true, "replacesCooking should default to true")
+
+  -- Opening Alchemy, Enchanting, First Aid must NEVER hide TradeSkillFrame or open Hearth & Kettle!
+  for _, prof in ipairs({ "Alchemy", "Enchanting", "Tailoring", "First Aid" }) do
+    c.openTradeSkill({ prof = prof, skill = 300, max = 300, list = { { id = 1, name = "Dummy " .. prof, diff = "optimal" } } })
+    run(0.1)
+    check(not COOK.isOpen(), "Hearth & Kettle must NOT open for " .. prof)
+    check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "TradeSkillFrame must stay under UIParent for " .. prof)
+    check(shown(c.env.TradeSkillFrame), "TradeSkillFrame must remain shown for " .. prof)
+    c.closeTradeSkill()
+  end
+
+  -- Opening Cooking hides TradeSkillFrame onto hiddenHost and opens Hearth & Kettle!
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  run(0.1)
+  check(COOK.isOpen(), "Hearth & Kettle must open when Cooking TradeSkill opens")
+  check(COOK.isHidden(c.env.TradeSkillFrame), "TradeSkillFrame must be reparented to hiddenHost for Cooking")
+  check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame parent must not be UIParent while overridden")
+  check(shown(c.env.TradeSkillFrame), "TradeSkillFrame:IsShown() stays true so server session stays alive")
+  check(#(c.env.UISpecialFrames or {}) == 0, "NEVER touch UISpecialFrames")
+  check(#FakeGame.tainted(c) == 0, "Zero taint allowed on Blizzard frames, got: " .. table.concat(FakeGame.tainted(c), ", "))
+  check(#c.blocked == 0, "Zero blocked actions allowed")
+
+  -- 1-click Blizzard UI fallback restores TradeSkillFrame without closing session & shows reopen icon
+  local w = COOK.window
+  check(w and w.blizzardBtn and shown(w.blizzardBtn), "Blizzard UI fallback button must be shown")
+  FakeGame.click(c, w.blizzardBtn)
+  check(not COOK.isOpen(), "Clicking Blizzard UI must hide Hearth & Kettle")
+  check(c.tradeSkillOpen == true, "Blizzard UI fallback must keep server TradeSkill session open")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "Blizzard UI fallback must restore TradeSkillFrame to UIParent")
+  check(COOK.reopenIcon and shown(COOK.reopenIcon), "Reopen icon must appear beside Blizzard TradeSkillFrame")
+
+  -- Clicking reopen icon returns cleanly to Hearth & Kettle
+  FakeGame.click(c, COOK.reopenIcon)
+  check(COOK.isOpen(), "Clicking reopen icon must reopen Hearth & Kettle")
+  check(COOK.isHidden(c.env.TradeSkillFrame), "Reopening must hide TradeSkillFrame again")
+  check(not shown(COOK.reopenIcon), "Reopen icon hides once Hearth & Kettle is open")
+
+  -- Live preference toggle off -> restores Blizzard UI; back on -> overrides again
+  COOK.setReplacesCooking(false)
+  check(COOK.replacesCooking() == false, "setReplacesCooking(false) must persist")
+  check(c.env.FantasyForceCharDB.cookingUiReplace == false, "Saved to FantasyForceCharDB.cookingUiReplace")
+  check(not COOK.isOpen(), "Turning override off closes Hearth & Kettle")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "Turning override off restores TradeSkillFrame")
+
+  COOK.setReplacesCooking(true)
+  check(COOK.replacesCooking() == true, "setReplacesCooking(true) re-enables override")
+  check(COOK.isOpen(), "Turning override on live reopens Hearth & Kettle")
+  check(COOK.isHidden(c.env.TradeSkillFrame), "Turning override on live hides TradeSkillFrame")
+
+  -- Close via X button closes session & restores TradeSkillFrame parent
+  FakeGame.click(c, w.closeBtn)
+  check(not COOK.isOpen(), "Close button hides Hearth & Kettle")
+  check(c.tradeSkillOpen == false, "Close button calls CloseTradeSkill()")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "Close restores TradeSkillFrame parent")
+
+  -- Reopen and close via ESC override binding
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  run(0.1)
+  check(COOK.isOpen(), "Reopened Cooking")
+  FakeGame.keyDown(c, "ESCAPE")
+  check(not COOK.isOpen(), "ESC must close Hearth & Kettle")
+  check(c.tradeSkillOpen == false, "ESC must close TradeSkill session")
+  check(c.env.TradeSkillFrame:GetParent() == c.env.UIParent, "ESC restores TradeSkillFrame parent")
+  check(#(c.env.UISpecialFrames or {}) == 0, "UISpecialFrames still empty after ESC")
+  check(#FakeGame.tainted(c) == 0, "Still zero taint after full override/fallback/close lifecycle")
+  check(#c.errors == 0, "Zero Lua errors: " .. table.concat(c.errors, "; "))
+end
+
+-- ============================================================================
+-- 3. Load-On-Demand ADDON_LOADED("Blizzard_TradeSkillUI") race
+-- ============================================================================
+do
+  local c = mkClient({ lodTradeSkill = true })
+  local COOK = c.ns.cookingUI
+  check(c.env.TradeSkillFrame == nil, "TradeSkillFrame starts unloaded in LoD test")
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  check(COOK.isOpen(), "Hearth & Kettle opens even before Blizzard_TradeSkillUI finishes loading")
+  c.loadBlizzardTradeSkill("Blizzard_TradeSkillUI")
+  c.env.TradeSkillFrame:Show()
+  run(0.1)
+  check(COOK.isHidden(c.env.TradeSkillFrame), "LoD TradeSkillFrame must be hidden immediately on ADDON_LOADED/OnShow")
+  check(#FakeGame.tainted(c) == 0, "Zero taint on LoD TradeSkillFrame")
+  check(#c.errors == 0, "Zero errors in LoD test: " .. table.concat(c.errors, "; "))
+end
+
+-- ============================================================================
+-- 4. Smart highest-level recipe ranking (leveling vs maxed) + filters + search
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  -- Case A: Leveling (285/300) -> Ready first, then skill-up color (optimal > medium > easy > trivial)
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  run(0.1)
+  local w = COOK.window
+  check(w.filter == "ready", "Default filter must be 'ready' when craftable recipes exist, got " .. tostring(w.filter))
+  local list = w.visibleRecipes
+  check(#list == 4, "Should have 4 craftable (Ready) recipes, got " .. tostring(#list))
+  -- Optimal craftable: Runn Tum Tuber Surprise (1st)
+  check(list[1].name == "Runn Tum Tuber Surprise", "Leveling #1 craftable optimal must be Runn Tum Tuber Surprise, got " .. tostring(list[1].name))
+  -- Medium craftable: Nightfin Soup & Tender Wolf Steak before Trivial Spiced Wolf Meat
+  check(list[4].name == "Spiced Wolf Meat", "Trivial Spiced Wolf Meat must sort last among Ready recipes, got " .. tostring(list[4].name))
+
+  -- Filter: Skill-Ups (excludes trivial Spiced Wolf Meat)
+  FakeGame.click(c, w.pills.skillups)
+  check(w.filter == "skillups", "Skill-Ups pill activates skillups filter")
+  for _, r in ipairs(w.visibleRecipes) do
+    check(r.diff ~= "trivial", "Skill-Ups filter must exclude trivial recipe: " .. tostring(r.name))
+  end
+
+  -- Filter: Buff Food (only buff foods, excludes plain Spiced Wolf Meat)
+  FakeGame.click(c, w.pills.buffs)
+  check(w.filter == "buffs", "Buff Food pill activates buffs filter")
+  for _, r in ipairs(w.visibleRecipes) do
+    check(r.isBuffFood == true, "Buff Food filter must only show buff food: " .. tostring(r.name))
+    check(r.name ~= "Spiced Wolf Meat", "Plain Spiced Wolf Meat must not appear in Buff Food")
+  end
+
+  -- Filter: All -> shows all 7 recipes, craftable still ahead of uncraftable
+  FakeGame.click(c, w.pills.all)
+  check(#w.visibleRecipes == 7, "All filter should show all 7 non-header recipes, got " .. tostring(#w.visibleRecipes))
+  check(w.visibleRecipes[1].numAvailable > 0 and w.visibleRecipes[7].numAvailable == 0, "Ready recipes stay above uncraftable in All")
+
+  -- Search filtering
+  w.search:SetText("nightfin")
+  if w.search._scripts.OnTextChanged then w.search._scripts.OnTextChanged(w.search) end
+  check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == "Nightfin Soup", "Search 'nightfin' must match Nightfin Soup only")
+  w.search:SetText("")
+  if w.search._scripts.OnTextChanged then w.search._scripts.OnTextChanged(w.search) end
+
+  -- Case B: Maxed (300/300) -> prioritizes highest-tier Buff Food / raid food & highest req/item level!
+  c.opts.tradeskill.skill = 300
+  c.opts.tradeskill.max = 300
+  -- Mark all trivial as happens at 300/300 to test pure maxed ranking!
+  local maxedList = {}
+  for _, r in ipairs(COOKING_RECIPES) do
+    local cp = {}
+    for k, v in pairs(r) do cp[k] = v end
+    if cp.diff ~= "header" then cp.diff = "trivial" end
+    maxedList[#maxedList + 1] = cp
+  end
+  c.opts.tradeskill.list = maxedList
+  c.fire("TRADE_SKILL_UPDATE")
+  run(0.05)
+  local topReady = w.visibleRecipes[1]
+  check(topReady.isBuffFood == true and topReady.numAvailable > 0, "At 300/300, top recipe must be craftable high-tier Buff Food, got " .. tostring(topReady.name))
+  check(topReady.name == "Runn Tum Tuber Surprise" or topReady.name == "Nightfin Soup" or topReady.name == "Tender Wolf Steak",
+    "At 300/300, top craftable raid buff food should lead, got " .. tostring(topReady.name))
+  -- Uncraftable highest-tier raid food (Smoked Desert Dumplings ilvl 60) sorts ahead of lower uncraftable
+  local foundDumplings, foundSagefish = 0, 0
+  for idx, r in ipairs(w.visibleRecipes) do
+    if r.name == "Smoked Desert Dumplings" then foundDumplings = idx end
+    if r.name == "Sagefish Delight" then foundSagefish = idx end
+  end
+  check(foundDumplings > 0 and foundSagefish > 0 and foundDumplings < foundSagefish,
+    "At 300/300, Smoked Desert Dumplings (tier 60) must rank ahead of Sagefish Delight (tier 40)")
+
+  -- Case C: When NO recipes are craftable, default filter falls back to 'all'
+  c.closeTradeSkill()
+  c.opts.bags = { [0] = {} }
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  run(0.1)
+  check(w.filter == "all", "When 0 recipes are craftable, default filter must fall back to 'all', got " .. tostring(w.filter))
+  check(#c.errors == 0, "Zero errors in ranking/filter test: " .. table.concat(c.errors, "; "))
+end
+
+-- ============================================================================
+-- 5. 1-Click Campfire Kit Bar (best-first + fallback + combat safety)
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  run(0.1)
+  local btn = c.env.FantasyForceCookCampfireBtn
+  check(btn ~= nil, "FantasyForceCookCampfireBtn must be created")
+  check(btn:GetAttribute("type") == "macro", "Campfire button must be secure macro type")
+  check(btn:GetAttribute("macrotext") == "/use item:279962",
+    "Must pick Expert Campfire Kit (279962) over Journeyman/Basic, got " .. tostring(btn:GetAttribute("macrotext")))
+  check(tostring(COOK.window.campfireName:GetText()):find("Expert Campfire Kit", 1, true) ~= nil,
+    "Campfire bar must display best kit name")
+  check(tostring(COOK.window.campfireCount:GetText()):find("3", 1, true) ~= nil,
+    "Campfire bar must display live bag count (3)")
+
+  -- Remove Expert -> falls back to Journeyman (279961)
+  c.opts.bags = { [0] = { { id = 279960, count = 5 }, { id = 279961, count = 2 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  check(btn:GetAttribute("macrotext") == "/use item:279961",
+    "Must fall back to Journeyman (279961), got " .. tostring(btn:GetAttribute("macrotext")))
+
+  -- Remove Journeyman -> falls back to Basic (279960)
+  c.opts.bags = { [0] = { { id = 279960, count = 5 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  check(btn:GetAttribute("macrotext") == "/use item:279960",
+    "Must fall back to Basic (279960), got " .. tostring(btn:GetAttribute("macrotext")))
+
+  -- Remove all kits -> falls back to Basic Campfire spell
+  c.opts.bags = { [0] = {} }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  check(btn:GetAttribute("macrotext") == "/cast Basic Campfire",
+    "Must fall back to /cast Basic Campfire when no kits in bags, got " .. tostring(btn:GetAttribute("macrotext")))
+
+  -- Combat lockdown: bag update must NEVER block or taint secure campfire button
+  c.combat = true
+  c.fire("PLAYER_REGEN_DISABLED")
+  c.opts.bags = { [0] = { { id = 279962, count = 4 } } }
+  c.fire("BAG_UPDATE_DELAYED")
+  run(0.05)
+  check(#c.blocked == 0, "Zero blocked actions during combat bag update")
+  c.combat = false
+  c.fire("PLAYER_REGEN_ENABLED")
+  run(0.05)
+  check(btn:GetAttribute("macrotext") == "/use item:279962", "Campfire button re-arms cleanly after leaving combat")
+  check(#c.errors == 0, "Zero errors in campfire test: " .. table.concat(c.errors, "; "))
+end
+
+-- ============================================================================
+-- 6. Cook 1, Cook All, Quantity Stepper (Classic + 12.0 C_TradeSkillUI)
+-- ============================================================================
+do
+  -- Classic API
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  run(0.1)
+  local w = COOK.window
+  local picked = w.selected
+  check(picked and picked.name == "Runn Tum Tuber Surprise", "Top recipe auto-selected")
+  check(picked.numAvailable == 4, "Runn Tum Tuber Surprise has 4 craftable")
+
+  -- Cook 1
+  FakeGame.click(c, w.cookOneBtn)
+  check(#c.crafted == 1 and c.crafted[1].api == "classic" and c.crafted[1].index == picked.index and c.crafted[1].count == 1,
+    "Cook 1 must call DoTradeSkill(index, 1)")
+
+  -- Stepper + to qty 3 then Cook Qty / Cook 1 -> wait: Cook 1 cooks stepper qty or 1? Let's verify:
+  -- Stepper adjusts qty; Cook button cooks stepper qty (default 1 -> "Cook 1", when qty=3 -> "Cook 3"), and Cook All cooks numAvailable!
+  FakeGame.click(c, w.qtyPlusBtn)
+  FakeGame.click(c, w.qtyPlusBtn)
+  check(w.qty == 3, "Qty stepper + twice should set qty = 3, got " .. tostring(w.qty))
+  FakeGame.click(c, w.cookOneBtn)
+  check(#c.crafted == 2 and c.crafted[2].count == 3, "Cook button must craft selected stepper qty (3)")
+
+  -- Cook All
+  FakeGame.click(c, w.cookAllBtn)
+  check(#c.crafted == 3 and c.crafted[3].index == picked.index and c.crafted[3].count == 4,
+    "Cook All must call DoTradeSkill(index, 4)")
+
+  -- 12.0 C_TradeSkillUI API
+  local c2 = mkClient({ modernTradeSkill = true })
+  local COOK2 = c2.ns.cookingUI
+  c2.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  run(0.1)
+  check(COOK2.isOpen(), "Hearth & Kettle opens on 12.0 C_TradeSkillUI")
+  check(COOK2.isHidden(c2.env.ProfessionsFrame), "ProfessionsFrame hidden on 12.0 Cooking")
+  local sel2 = COOK2.window.selected
+  check(sel2 and sel2.recipeID == 22761, "12.0 recipeID resolved cleanly")
+  FakeGame.click(c2, COOK2.window.cookOneBtn)
+  check(#c2.crafted == 1 and c2.crafted[1].api == "modern" and c2.crafted[1].recipeID == 22761 and c2.crafted[1].count == 1,
+    "12.0 Cook 1 must call C_TradeSkillUI.CraftRecipe(22761, 1)")
+  FakeGame.click(c2, COOK2.window.cookAllBtn)
+  check(#c2.crafted == 2 and c2.crafted[2].api == "modern" and c2.crafted[2].recipeID == 22761 and c2.crafted[2].count == 4,
+    "12.0 Cook All must call C_TradeSkillUI.CraftRecipe(22761, 4)")
+  check(#FakeGame.tainted(c2) == 0, "Zero taint on 12.0 ProfessionsFrame")
+  check(#c2.errors == 0, "Zero errors in 12.0 test: " .. table.concat(c2.errors, "; "))
+end
+
+-- ============================================================================
+-- 7. Pure-Lua OnUpdate Animations (0 idle CPU + cooking + crafted + campfire)
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  c.openTradeSkill({ prof = "Cooking", skill = 285, max = 300, list = COOKING_RECIPES })
+  run(0.1)
+  local w = COOK.window
+
+  -- Idle: OnUpdate MUST be nil (0 idle CPU!)
+  check(COOK.animFrame ~= nil, "COOK.animFrame must exist")
+  check(COOK.animFrame:GetScript("OnUpdate") == nil, "OnUpdate must be nil when idle (0 idle CPU)")
+
+  -- Start cooking cast -> OnUpdate activates, ember glow & steam wisps & cast bar animate
+  c.casting = { name = "Runn Tum Tuber Surprise", startTimeMS = now * 1000, endTimeMS = (now + 2.0) * 1000, isTradeSkill = true }
+  c.fire("UNIT_SPELLCAST_START", "player", "cast-cook-1", 22761)
+  check(COOK.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate must be attached while cooking")
+  COOK.stepAnim(0.35)
+  check(w.crestGlow:IsShown() and w.crestGlow:GetAlpha() > 0, "Hearth-ember glow must illuminate behind CookCrest while cooking")
+  local anySteam = false
+  for _, s in ipairs(w.steamWisps or {}) do
+    if s:IsShown() and s:GetAlpha() > 0 then anySteam = true end
+  end
+  check(anySteam, "Rising steam wisps must be visible while cooking")
+  check(w.castFill and w.castFill:GetWidth() > 0, "Cast progress bar must advance while cooking")
+
+  -- Dish finished -> spring pop + golden sizzle burst + "+1" toast + crest pulse + session count++
+  c.casting = nil
+  c.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-cook-1", 22761)
+  check(COOK.sessionCooked == 1, "Session cooked counter must increment to 1")
+  check(tostring(w.sessionText:GetText()):find("1 dish", 1, true) ~= nil, "Footer session pill must read '1 dish'")
+  COOK.stepAnim(0.08)
+  check(w.iconWrap:GetScale() > 1.05, "Recipe icon must spring-pop > 1.05x on completion, got " .. tostring(w.iconWrap:GetScale()))
+  check(w.burstGlow:IsShown() and w.burstGlow:GetAlpha() > 0, "Sizzle burst glow must show on dish completion")
+  check(w.burstRing:IsShown() and w.burstRing:GetAlpha() > 0, "Sizzle burst ring must show on dish completion")
+  check(w.toastWrap:IsShown() and w.toastWrap:GetAlpha() > 0, "Floating '+1' toast must show on dish completion")
+  check(tostring(w.toastText:GetText()):find("+1 Runn Tum Tuber Surprise", 1, true) ~= nil,
+    "Toast text must include dish name, got " .. tostring(w.toastText:GetText()))
+
+  -- Campfire PostClick ember flash
+  local campBtn = c.env.FantasyForceCookCampfireBtn
+  if campBtn and campBtn._scripts.PostClick then campBtn._scripts.PostClick(campBtn) end
+  COOK.stepAnim(0.06)
+  check(w.campfireGlow:IsShown() and w.campfireGlow:GetAlpha() > 0, "Campfire button glow must flash on PostClick")
+
+  -- Advance past all durations -> settles cleanly and clears OnUpdate to nil!
+  for _ = 1, 60 do COOK.stepAnim(0.05) end
+  check(COOK.animFrame:GetScript("OnUpdate") == nil, "OnUpdate must detach to nil once all animations finish (0 idle CPU)")
+  check(math.abs(w.iconWrap:GetScale() - 1.0) < 0.001, "Icon scale restores to 1.0 at rest")
+  check(not w.toastWrap:IsShown(), "Toast hides after settling")
+
+  -- Hiding mid-animation immediately stops OnUpdate
+  COOK.startCookAnim("Nightfin Soup", 2.0)
+  check(COOK.animFrame:GetScript("OnUpdate") ~= nil, "startCookAnim attaches OnUpdate")
+  COOK.closeSession()
+  check(COOK.animFrame:GetScript("OnUpdate") == nil, "Closing window clears OnUpdate immediately (0 idle CPU)")
+  check(#c.errors == 0, "Zero errors in animation test: " .. table.concat(c.errors, "; "))
+end
+
+-- ============================================================================
+-- 8. Standalone /ffcook & COOK.command(rest)
+-- ============================================================================
+do
+  local c = mkClient()
+  local COOK = c.ns.cookingUI
+  check(not COOK.isOpen(), "Starts closed")
+  COOK.command("")
+  check(COOK.isOpen(), "/ff cook with no session opens Hearth & Kettle in standalone prompt mode")
+  check(COOK.window.openPrompt and shown(COOK.window.openPrompt), "Standalone mode shows 1-click Open Cooking secure prompt")
+  check(COOK.window.openCookBtn and COOK.window.openCookBtn:GetAttribute("macrotext") == "/cast Cooking",
+    "Standalone secure prompt button casts /cast Cooking")
+  COOK.command("")
+  check(not COOK.isOpen(), "Second /ff cook toggles closed")
+  COOK.command("off")
+  check(COOK.replacesCooking() == false, "/ff cook off disables override")
+  COOK.command("on")
+  check(COOK.replacesCooking() == true, "/ff cook on re-enables override")
+  check(#c.errors == 0, "Zero errors in slash command test: " .. table.concat(c.errors, "; "))
+end

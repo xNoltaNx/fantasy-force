@@ -1431,6 +1431,90 @@ export const SCENES = {
   // mid-cast rising surge + low 2.4 countdown, right 3-notch vertical Heating Up at 3/3 Fast Pyro flame crown,
   // sculpted fluid lower Arcane Power conduit at 3.8 low countdown + fluid Cast conduit, flush HyperHDR edges,
   // 100% open dead-center playfield!
+  // Hearth & Kettle custom Cooking UI (CookingUI.lua): charred-oak & cast-iron recipe board with simmering stewpot
+  // topper, Chef's Guild skillet medallion, dangling saffron jar / chili / brass bell, 1-click Expert Campfire Kit bar,
+  // Cooking 285/300 progress bar, Ready/Skill-Ups/Buff Food/All filters, smart highest-level Mage raid-food ranking,
+  // live simmering cast progress + hearth embers + rising steam wisps + freshly cooked "+1 Nightfin Soup" toast!
+  'cooking-ui': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local items = client.opts.items
+    local addItems = {
+      [279962] = { name = "Expert Campfire Kit", quality = 3, icon = "Interface\\\\Icons\\\\spell_fire_fire", stack = 20 },
+      [13931]  = { name = "Nightfin Soup", quality = 1, ilvl = 45, level = 35, icon = "Interface\\\\Icons\\\\inv_drink_17", stack = 20 },
+      [18254]  = { name = "Runn Tum Tuber Surprise", quality = 1, ilvl = 55, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
+      [20452]  = { name = "Smoked Desert Dumplings", quality = 1, ilvl = 60, level = 45, icon = "Interface\\\\Icons\\\\inv_misc_food_64", stack = 20 },
+      [13928]  = { name = "Grilled Squid", quality = 1, ilvl = 45, level = 35, icon = "Interface\\\\Icons\\\\inv_misc_fish_13", stack = 20 },
+      [18045]  = { name = "Tender Wolf Steak", quality = 1, ilvl = 50, level = 40, icon = "Interface\\\\Icons\\\\inv_misc_food_15", stack = 20 },
+      [21217]  = { name = "Sagefish Delight", quality = 1, ilvl = 40, level = 30, icon = "Interface\\\\Icons\\\\inv_misc_fish_13", stack = 20 },
+      [2680]   = { name = "Spiced Wolf Meat", quality = 1, ilvl = 5, level = 1, icon = "Interface\\\\Icons\\\\inv_misc_food_15", stack = 20 },
+      [13759]  = { name = "Raw Nightfin Snapper", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_fish_13", stack = 20 },
+      [159]    = { name = "Refreshing Spring Water", quality = 1, icon = "Interface\\\\Icons\\\\inv_drink_06", stack = 20 },
+      [18255]  = { name = "Runn Tum Tuber", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_food_wheat_02", stack = 20 },
+      [3713]   = { name = "Soothing Spices", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_herb_07", stack = 20 },
+      [20424]  = { name = "Sandworm Meat", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_food_15", stack = 20 },
+      [13755]  = { name = "Winter Squid", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_fish_13", stack = 20 },
+      [12208]  = { name = "Tender Wolf Meat", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_food_15", stack = 20 },
+      [21153]  = { name = "Raw Greater Sagefish", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_fish_13", stack = 20 },
+      [2672]   = { name = "Stringy Wolf Meat", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_food_15", stack = 20 },
+      [2678]   = { name = "Mild Spices", quality = 1, icon = "Interface\\\\Icons\\\\inv_misc_herb_11", stack = 20 },
+    }
+    for k, v in pairs(addItems) do items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 279962, count = 3 },
+        { id = 13759,  count = 8 },
+        { id = 159,    count = 14 },
+        { id = 18255,  count = 5 },
+        { id = 3713,   count = 16 },
+        { id = 12208,  count = 4 },
+        { id = 13755,  count = 3 },
+        { id = 21153,  count = 6 },
+        { id = 2672,   count = 6 },
+        { id = 2678,   count = 6 },
+      },
+    }
+    local COOK = client.ns.cookingUI
+    COOK.sessionCooked = 14
+    client.openTradeSkill({
+      prof = "Cooking",
+      skill = 285,
+      max = 300,
+      list = {
+        { id = 22761, name = "Runn Tum Tuber Surprise", item = 18254, diff = "optimal",
+          desc = "Restores 1933 health over 27 sec and increases Intellect by 10 for 10 min.",
+          reagents = { { id = 18255, count = 1 }, { id = 3713, count = 1 } } },
+        { id = 18244, name = "Nightfin Soup", item = 13931, diff = "optimal",
+          desc = "Restores 874 health over 27 sec and restores 8 mana per 5 sec for 10 min.",
+          reagents = { { id = 13759, count = 1 }, { id = 159, count = 1 }, { id = 3713, count = 1 } } },
+        { id = 24801, name = "Smoked Desert Dumplings", item = 20452, diff = "optimal",
+          desc = "Restores 2148 health over 30 sec and increases Strength by 20 for 15 min.",
+          reagents = { { id = 20424, count = 1 }, { id = 3713, count = 1 } } },
+        { id = 22480, name = "Tender Wolf Steak", item = 18045, diff = "medium",
+          desc = "Restores 1392 health over 30 sec and increases Stamina and Spirit by 12 for 15 min.",
+          reagents = { { id = 12208, count = 1 }, { id = 3713, count = 1 } } },
+        { id = 18240, name = "Grilled Squid", item = 13928, diff = "medium",
+          desc = "Restores 874 health over 27 sec and increases Agility by 10 for 10 min.",
+          reagents = { { id = 13755, count = 1 }, { id = 3713, count = 1 } } },
+        { id = 25954, name = "Sagefish Delight", item = 21217, diff = "easy",
+          desc = "Restores 874 health and 1740 mana over 27 sec, plus 6 mana per 5 sec for 15 min.",
+          reagents = { { id = 21153, count = 1 }, { id = 3713, count = 1 } } },
+        { id = 2538, name = "Spiced Wolf Meat", item = 2680, diff = "trivial",
+          desc = "Restores 61 health over 18 sec.",
+          reagents = { { id = 2672, count = 1 }, { id = 2678, count = 1 } } },
+      },
+    })
+    -- Select Nightfin Soup & trigger both simmering state + freshly cooked "+1 Nightfin Soup" toast!
+    for _, r in ipairs(COOK.window.visibleRecipes) do
+      if r.name == "Nightfin Soup" then COOK.window.pickKey = r.key break end
+    end
+    COOK.drawWindow()
+    COOK.playCraftedAnim("Nightfin Soup", 1)
+    COOK.startCookAnim("Nightfin Soup", 2.0)
+    COOK.stepAnim(0.62)
+  `, ['client.ns.cookingUI.window.frame', 'client.ns.cookingUI.window.crestWrap', 'client.ns.cookingUI.window.signWrap', 'client.ns.cookingUI.window.dangleWrap', 'client.ns.cookingUI.window.toastWrap']],
   'combat-juice-a-vertical': ['/ff bank', `
     panel.frame:Hide()
     if client.env.Minimap then client.env.Minimap:Hide() end
