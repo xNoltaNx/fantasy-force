@@ -212,11 +212,13 @@ local function classSituation(s, lines, who, scope)
   if type(s.action) == "table" and s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on } end
   if type(s.flyout) == "table" then
     sit.flyout = {}
+    local whoClass = strupper(who.class or "")
     for _, f in ipairs(s.flyout) do
-      -- a button for one side (a city's portal) only for that side
-      if not f.faction or f.faction == sideOf(who) then
+      -- a button for one side (a city's portal) or one class (a mage's Study) only for them
+      if (not f.faction or f.faction == sideOf(who)) and (not f.class or strupper(f.class) == whoClass) then
         sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
-          faction = f.faction, lines = classLines(lines, f.key, who, scope), extra = f.extra or nil, silent = f.silent or nil }
+          faction = f.faction, class = f.class, lines = classLines(lines, f.key, who, scope), extra = f.extra or nil,
+          silent = f.silent or nil, casts = f.casts or nil }
       end
     end
   end

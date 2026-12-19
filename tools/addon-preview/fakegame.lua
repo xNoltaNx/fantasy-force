@@ -1247,7 +1247,14 @@ function FakeGame.newClient(o)
     GetContainerItemInfo = function(bag, slot)
       local s = o.bags and o.bags[bag] and o.bags[bag][slot]
       if not s then return nil end
-      return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id }
+      local it = item(s.id)
+      return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"),
+        stackCount = s.count, itemID = s.id, iconFileID = s.icon or (it and it.icon) or nil }
+    end,
+    GetItemCooldown = function(id)
+      local cd = o.itemCooldowns and o.itemCooldowns[tonumber(id) or 0]
+      if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enable == nil and 1 or cd.enable end
+      return 0, 0, 1
     end,
   }
   env.C_ChatInfo = {
@@ -1325,7 +1332,11 @@ function FakeGame.newClient(o)
   end
   env.C_Spell = {
     GetSpellName = function(id) local s = spell(id) return s and s.name end,
-    GetSpellTexture = function(id) local s = spell(id) return s and (s.icon or 136240) or nil end,
+    GetSpellTexture = function(id)
+      if type(id) == "string" and o.spellTextures and o.spellTextures[id] ~= nil then return o.spellTextures[id] end
+      local s = spell(id)
+      return s and (s.icon or 136240) or nil
+    end,
     GetSpellLink = function(id)
       local s = spell(id)
       return "|cff71d5ff|Hspell:" .. id .. "|h[" .. (s and s.name or "x") .. "]|h|r"
@@ -1818,7 +1829,7 @@ end
 function FakeGame.runMacroText(client, text)
   for line in (tostring(text) .. "\n"):gmatch("(.-)\r?\n") do
     local verb, rest = line:match("^%s*(/%a+)%s*(.-)%s*$")
-    if verb == "/cast" or verb == "/use" then
+    if verb == "/cast" then
       local groups, spell = {}, rest
       while true do
         local g, after = spell:match("^%[(.-)%]%s*(.*)$")
@@ -1833,6 +1844,16 @@ function FakeGame.runMacroText(client, text)
           local ok, unit = holds(client, g)
           if ok then FakeGame.cast(client, spell, unit) break end
         end
+      end
+    elseif verb == "/use" then
+      local target = rest:gsub("^%[.-%]%s*", "")
+      local itemID = tonumber(target:match("^item:(%d+)$"))
+      if itemID or not client.env.GetSpellInfo(target) then
+        client.uses = client.uses or {}
+        client.uses[#client.uses + 1] = { item = target, itemID = itemID }
+        if client.opts.onUse then client.opts.onUse(target, itemID) end
+      else
+        FakeGame.cast(client, target, nil)
       end
     elseif verb == "/equipset" then
       -- the game's own secure command: that set, by its name (client.equipsets keeps each one run)

@@ -248,7 +248,7 @@ const FLY_SHOW = flyShow('portal', 'orgrimmar', 'Portal: Undercity');
 // Professions (every class's, RpClasses' C.ALL): of the professions' spells the character knows only those named (the
 // preview's player knows every spell); any spell the scene took away before stays away
 const PROF_SPELLS = ['Alchemy', 'Blacksmithing', 'Enchanting', 'Disenchant', 'Engineering', 'Leatherworking', 'Tailoring',
-  'Smelting', 'Cooking', 'First Aid', 'Fishing'];
+  'Smelting', 'Cooking', 'First Aid', 'Fishing', 'Bait and Tackle', 'Comprehend Scroll', 'Study'];
 const luaList = (a) => '{' + a.map((s) => JSON.stringify(s)).join(', ') + '}';
 const profsKnown = (known) => `
   local profs, mine = {}, {}
@@ -1136,5 +1136,82 @@ export const SCENES = {
     for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
     if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
     P.crop(fs, 24, 30, 340)
+  `, 'P.rpCrop'],
+  // Professions+ (18 Dec): Mage Professions bubble with Bait & Tackle, Comprehend Scroll, Study (Light Feather badge),
+  // Cooking (with gold sub-nest pip), First Aid, Fishing, Tailoring, Enchanting, Disenchant; Study hovered with tooltip.
+  'rp-professions-plus': ['/ff bank', PIE + RP_ALL + RP_RING + profsKnown([
+    'Tailoring', 'Enchanting', 'Disenchant', 'Cooking', 'First Aid', 'Fishing',
+    'Bait and Tackle', 'Comprehend Scroll', 'Study',
+  ]) + `
+    client.opts.items = client.opts.items or {}
+    client.opts.items[279960] = { name = "Basic Campfire Kit", icon = "Interface\\\\Icons\\\\Spell_Fire_Fire" }
+    client.opts.items[279961] = { name = "Journeyman Campfire Kit", icon = "Interface\\\\Icons\\\\Spell_Fire_Fire" }
+    client.opts.bags = { [0] = { { id = 17056, count = 14 }, { id = 279960, count = 3 }, { id = 279961, count = 2 } } }
+    G.setLayout("bubble")
+    local cx, cy = 620, 480
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 30 do P.step(1 / 60) end
+    P.keyCap:Hide()
+    Fake.click(client, P.slice("professions"))
+    for _ = 1, 35 do P.step(1 / 60) end
+    local hov = ringFor("study")
+    hov._scripts.OnEnter(hov)
+    for _ = 1, 12 do P.step(1 / 60) end
+    local x, y = hov:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x - 10, y + 10
+    local fs = {}
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
+    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
+    P.crop(fs, 26, 210, 26)
+  `, 'P.rpCrop'],
+  // Professions+ Still 2: 2nd-level Cooking -> Build Fire sub-bubble open off Cooking, Professions bubble behind dimmed
+  // and greyed to ~0.10 opacity, carried Campfire Kits wearing crisp gold-rimmed bag count badges.
+  'rp-professions-campfire': ['/ff bank', PIE + RP_ALL + RP_RING + profsKnown([
+    'Tailoring', 'Enchanting', 'Disenchant', 'Cooking', 'First Aid', 'Fishing',
+    'Bait and Tackle', 'Comprehend Scroll', 'Study',
+  ]) + `
+    client.opts.items = client.opts.items or {}
+    client.opts.items[279960] = { name = "Basic Campfire Kit", icon = "Interface\\\\Icons\\\\Spell_Fire_Fire" }
+    client.opts.items[279961] = { name = "Journeyman Campfire Kit", icon = "Interface\\\\Icons\\\\Spell_Fire_Fire" }
+    client.opts.items[279962] = { name = "Expert Campfire Kit", icon = "Interface\\\\Icons\\\\Spell_Fire_Fire" }
+    client.opts.bags = { [0] = {
+      { id = 17056, count = 14 },
+      { id = 279960, count = 3 },
+      { id = 279961, count = 2 },
+      { id = 279962, count = 1 },
+    } }
+    G.setLayout("bubble")
+    local cx, cy = 620, 440
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 30 do P.step(1 / 60) end
+    P.keyCap:Hide()
+    Fake.click(client, P.slice("professions"))
+    for _ = 1, 35 do P.step(1 / 60) end
+    local cook = ringFor("cooking")
+    cook._scripts.OnEnter(cook)
+    for _ = 1, 40 do P.step(1 / 60) end
+    local kit
+    for _, sb in ipairs(G.subButtons or {}) do
+      if sb.item and sb.item.key == "basiccampfire" then kit = sb end
+    end
+    cook._scripts.OnLeave(cook)
+    kit._scripts.OnEnter(kit)
+    for _ = 1, 15 do P.step(1 / 60) end
+    local x, y = kit:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x - 10, y + 10
+    local fs = {}
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
+    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
+    for _, sb in ipairs(G.subButtons or {}) do if sb.item and sb:IsShown() then fs[#fs + 1] = sb end end
+    if G.subBub and G.subBub:IsShown() then fs[#fs + 1] = G.subBub end
+    P.crop(fs, 30, 210, 26)
   `, 'P.rpCrop'],
 };

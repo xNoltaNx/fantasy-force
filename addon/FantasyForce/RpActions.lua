@@ -34,6 +34,26 @@ ns.rpActions = A
 A.overlays = {} -- the secure buttons, by the key of what they cast
 
 local function inCombat() return try(InCombatLockdown) and true or false end
+local function isSecret(v)
+  if type(ns.secret) == "function" then
+    local ok, s = pcall(ns.secret, v)
+    if ok and s then return true end
+  end
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
+
+-- Live spell texture when available and non-secret, falling back to Interface\Icons\<opt.icon>.
+function A.spellIcon(opt)
+  local spell = opt and (A.known(opt.spell) or (type(opt.spell) == "table" and opt.spell[#opt.spell] or opt.spell))
+  if type(spell) == "string" and spell ~= "" then
+    local tex = try(C_Spell and C_Spell.GetSpellTexture, spell)
+    if tex == nil or isSecret(tex) then tex = try(GetSpellTexture, spell) end
+    if tex ~= nil and not isSecret(tex) and tex ~= "" and tex ~= 0 and tex ~= 134400 then
+      return tex
+    end
+  end
+  return R.ICON_DIR .. tostring(opt and opt.icon or R.ICON_NONE)
+end
 
 -- --------------------------------------------------------------- spells --
 
@@ -112,13 +132,13 @@ function rp.castNote(s)
     return shown(e) .. ": not learned yet, so it only speaks."
   end
   if inCombat() then
-    if s.silent then return "Opens out of combat." end
+    if s.silent then return (s.casts and "Casts" or "Opens") .. " out of combat." end
     return "Casts out of combat: in a fight it only speaks."
   end
   -- a long buff or a resurrection: who it goes on now, or that nobody needs it (RpBuffs.lua)
   local pick = A.pickFor(s)
   if pick then return pick.tip end
-  if s.silent then return "Opens " .. spell .. "." end
+  if s.silent then return (s.casts and "Casts " or "Opens ") .. spell .. "." end
   local on = e.on == "friend" and " on your friend, else you." or (e.on == "enemy" and " at your enemy." or ".")
   return "Casts " .. spell .. on
 end
@@ -148,7 +168,7 @@ end
 
 local function reagentSpec(s)
   if type(s) ~= "table" then return nil end
-  if type(s.flyout) == "table" and #s.flyout > 0 then
+  if type(s.flyout) == "table" and #s.flyout > 0 and not s.known then
     local found, allGroup
     for _, opt in ipairs(s.flyout) do
       local spec, grp = reagentSpec(opt)
@@ -185,6 +205,146 @@ function A.reagentInfo(s)
   local spec, grp = reagentSpec(s)
   if not spec then return nil end
   return { count = itemCount(spec.ids), name = spec.name, group = grp and true or nil }
+end
+
+-- ------------------------------------------------------------ campfire kits --
+
+local function resolveItemName(id, link)
+  local name
+  if type(C_Item) == "table" and type(C_Item.GetItemNameByID) == "function" then
+    name = try(C_Item.GetItemNameByID, id)
+    if isSecret(name) then name = nil end
+  end
+  if not name and type(C_Item) == "table" and type(C_Item.GetItemInfo) == "function" then
+    name = try(C_Item.GetItemInfo, id)
+    if isSecret(name) then name = nil end
+  end
+  if not name and type(GetItemInfo) == "function" then
+    name = try(GetItemInfo, id)
+    if isSecret(name) then name = nil end
+  end
+  if not name and type(link) == "string" and not isSecret(link) then
+    local inside = link:match("|h%[(.-)%]|h")
+    if inside and inside ~= "" and inside ~= "x" then name = inside end
+  end
+  return type(name) == "string" and name ~= "" and name or nil
+end
+
+local function resolveItemIcon(id, slotIcon)
+  if slotIcon ~= nil and not isSecret(slotIcon) and slotIcon ~= "" and slotIcon ~= 0 and slotIcon ~= 134400 then
+    return slotIcon
+  end
+  if id then
+    local icon = try(C_Item and C_Item.GetItemIconByID, id)
+    if icon ~= nil and not isSecret(icon) and icon ~= "" and icon ~= 0 and icon ~= 134400 then return icon end
+    local _, _, _, _, instIcon = try((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant, id)
+    if instIcon ~= nil and not isSecret(instIcon) and instIcon ~= "" and instIcon ~= 0 and instIcon ~= 134400 then
+      return instIcon
+    end
+  end
+  return nil
+end
+
+-- Carried Campfire Kits in player bags (0..NUM_BAG_SLOTS), matched by exact case-insensitive item name so shifted
+-- item IDs still work and unrelated items on a known ID are never false-matched; falls back to GetItemCount when
+-- container slots aren't populated (verifying no name mismatch). Ordered Basic -> Journeyman -> Expert; {} if none.
+function A.campfireKits()
+  local C = ns.RpClasses
+  local specs = type(C) == "table" and type(C.CAMPFIRE_KITS) == "table" and C.CAMPFIRE_KITS or {}
+  if #specs == 0 then return {} end
+  local byName, byID = {}, {}
+  for idx, spec in ipairs(specs) do
+    if type(spec.name) == "string" then byName[string.lower(spec.name)] = idx end
+    if spec.item then byID[spec.item] = idx end
+  end
+  local found = {}
+  local getSlots = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local getModern = type(C_Container) == "table" and C_Container.GetContainerItemInfo or nil
+  local getLegacy = GetContainerItemInfo
+  if type(getSlots) == "function" and (type(getModern) == "function" or type(getLegacy) == "function") then
+    local maxBag = num(NUM_BAG_SLOTS, 4)
+    for bag = 0, maxBag do
+      local slots = num(try(getSlots, bag), 0)
+      for slot = 1, slots do
+        local itemID, stack, slotIcon, link
+        if type(getModern) == "function" then
+          local info = try(getModern, bag, slot)
+          if type(info) == "table" and not isSecret(info) then
+            itemID, stack, slotIcon, link = info.itemID, info.stackCount, info.iconFileID, info.hyperlink
+          end
+        elseif type(getLegacy) == "function" then
+          local tex, cnt, _, _, _, _, hlink, _, _, id = try(getLegacy, bag, slot)
+          itemID, stack, slotIcon, link = id, cnt, tex, hlink
+        end
+        if itemID ~= nil and not isSecret(itemID) then
+          itemID = tonumber(itemID) or itemID
+          stack = (stack ~= nil and not isSecret(stack)) and num(stack, 1) or 1
+          local nm = resolveItemName(itemID, link)
+          local idx = nm and byName[string.lower(nm)] or nil
+          if not idx and not nm then idx = byID[itemID] end
+          if idx and stack > 0 then
+            local rec = found[idx]
+            if not rec then
+              rec = { itemID = type(itemID) == "number" and itemID or nil, count = 0, icon = resolveItemIcon(itemID, slotIcon) }
+              found[idx] = rec
+            else
+              if not rec.icon then rec.icon = resolveItemIcon(itemID, slotIcon) end
+            end
+            rec.count = rec.count + stack
+          end
+        end
+      end
+    end
+  end
+  -- Clean fallback via GetItemCount when container slots aren't populated (rejecting any name mismatch)
+  local countFn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  if type(countFn) == "function" then
+    for idx, spec in ipairs(specs) do
+      if not found[idx] and spec.item then
+        local cnt = num(try(countFn, spec.item), 0)
+        if cnt > 0 then
+          local nm = resolveItemName(spec.item, nil)
+          if not nm or string.lower(nm) == string.lower(spec.name) then
+            found[idx] = { itemID = spec.item, count = cnt, icon = resolveItemIcon(spec.item, nil) }
+          end
+        end
+      end
+    end
+  end
+  local out = {}
+  for idx, spec in ipairs(specs) do
+    local rec = found[idx]
+    if rec and rec.count > 0 then
+      local id = rec.itemID
+      out[#out + 1] = {
+        key = spec.key,
+        label = spec.label,
+        name = spec.name,
+        item = id or spec.name,
+        itemID = id,
+        count = rec.count,
+        icon = rec.icon or (R.ICON_DIR .. tostring(spec.icon or "Spell_Fire_Fire")),
+        macro = id and ("/use item:" .. tostring(id)) or ("/use " .. spec.name),
+        silent = true,
+        campfire = true,
+      }
+    end
+  end
+  return out
+end
+
+-- Seconds remaining on an item's cooldown (0 when ready or unknown).
+function A.itemCooldown(itemID)
+  if not itemID then return 0 end
+  local fn = (type(C_Container) == "table" and C_Container.GetItemCooldown)
+    or (type(C_Item) == "table" and C_Item.GetItemCooldown) or GetItemCooldown
+  if type(fn) ~= "function" then return 0 end
+  local start, duration, enable = try(fn, itemID)
+  if isSecret(start) or isSecret(duration) then return 0 end
+  start, duration = num(start, 0), num(duration, 0)
+  if start <= 0 or duration <= 1.5 or enable == 0 then return 0 end
+  local left = start + duration - num(try(GetTime), 0)
+  return left > 0 and left or 0
 end
 
 -- ------------------------------------------------------- the secure buttons --
@@ -250,6 +410,7 @@ function A.lay(o, b)
   local at = floor(cx * k + 0.5) .. ":" .. floor(cy * k + 0.5)
   if o.visual == b and o.at == at and o:IsShown() then return end
   o.visual, o.at = b, at
+  o:SetFrameLevel(b.isSub and 44 or 40)
   o:ClearAllPoints()
   o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx * k, cy * k)
   o:SetSize(wheel.BTN + 8, wheel.BTN + 8)
@@ -292,9 +453,19 @@ function rp.wheelStep(dt)
     -- a fly-out's ring open to click (RpPieRing.lua): its spells learned
     local ring = ns.rpPieRing
     local cur = ring and ring.cur
+    local sub = ring and ring.sub
     if cur and cur.mode == "tap" then
       for _, rb in ipairs(ring.buttons) do
-        if rb.item and rb.opt and rb.item.macro and rb.p >= 1 then want[rb.opt.key] = { rb, rb.item.macro } end
+        if rb.item and rb.opt and rb.item.macro and rb.p >= 1 and (not sub or rb == sub.parentBtn) then
+          want[rb.opt.key] = { rb, rb.item.macro }
+        end
+      end
+    end
+    if sub and sub.mode == "tap" then
+      for _, sb in ipairs(ring.subButtons or {}) do
+        if sb.item and sb.opt and sb.item.macro and sb.p >= 1 then
+          want[sb.opt.key] = { sb, sb.item.macro }
+        end
       end
     end
   end

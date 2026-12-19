@@ -79,7 +79,7 @@ function S.rows()
       for _, f in ipairs(s.flyout) do
         -- a ring of only what's known (Professions): the character's own, none greyed
         if R.hasSpell(s, f, A.known) then
-          local r = { key = R.wheelKey(s, f), label = str(f.label), texture = R.ICON_DIR .. tostring(f.icon or R.ICON_NONE),
+          local r = { key = R.wheelKey(s, f), label = str(f.label), texture = A.spellIcon(f),
             depth = 1, opt = f, ring = ring, extra = f.extra, grey = A.known(f.spell) == nil }
           ring.spells[#ring.spells + 1] = r
           rows[#rows + 1] = r
