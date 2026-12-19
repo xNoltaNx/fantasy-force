@@ -42,14 +42,16 @@ local function isSecret(v)
   return type(issecretvalue) == "function" and issecretvalue(v) and true or false
 end
 
--- Live spell texture when available and non-secret, falling back to Interface\Icons\<opt.icon>.
+-- Live spell texture only when requested (opt.liveIcon) or no explicit icon is set; otherwise Interface\Icons\<opt.icon>.
 function A.spellIcon(opt)
-  local spell = opt and (A.known(opt.spell) or (type(opt.spell) == "table" and opt.spell[#opt.spell] or opt.spell))
-  if type(spell) == "string" and spell ~= "" then
-    local tex = try(C_Spell and C_Spell.GetSpellTexture, spell)
-    if tex == nil or isSecret(tex) then tex = try(GetSpellTexture, spell) end
-    if tex ~= nil and not isSecret(tex) and tex ~= "" and tex ~= 0 and tex ~= 134400 then
-      return tex
+  if opt and (opt.liveIcon or not opt.icon) then
+    local spell = A.known(opt.spell) or (type(opt.spell) == "table" and opt.spell[#opt.spell] or opt.spell)
+    if type(spell) == "string" and spell ~= "" then
+      local tex = try(C_Spell and C_Spell.GetSpellTexture, spell)
+      if tex == nil or isSecret(tex) then tex = try(GetSpellTexture, spell) end
+      if tex ~= nil and not isSecret(tex) and tex ~= "" and tex ~= 0 and tex ~= 134400 then
+        return tex
+      end
     end
   end
   return R.ICON_DIR .. tostring(opt and opt.icon or R.ICON_NONE)

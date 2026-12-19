@@ -2100,11 +2100,8 @@ function FakeGame.newClient(o)
     IsTradeSkillLinked = function() local ts = curTS() return ts and ts.linked and true or false end,
     IsTradeSkillGuild = function() return false end,
     IsNPCCrafting = function() return false end,
-    GetBaseProfessionInfo = function()
-      local ts = curTS()
-      if not (ts and ts.prof) then return nil end
-      return { professionName = ts.prof, skillLevel = ts.skill or 300, maxSkillLevel = ts.max or 300 }
-    end,
+    GetBaseProfessionInfo = function() local ts = curTS() if not (ts and ts.prof) then return nil end return { professionName = ts.prof, skillLevel = ts.skill or 300, maxSkillLevel = ts.max or 300 } end,
+    GetChildProfessionInfo = function() local ts = curTS() if not (ts and ts.childProf) then return nil end return { professionName = ts.childProf, skillLevel = ts.skill or 300, maxSkillLevel = ts.max or 300 } end,
   }
   env.GetTradeSkillLine = function() local ts = curTS() if ts then return ts.prof, ts.skill or 300, ts.max or 300 end end
   env.GetNumTradeSkills = function() local ts = curTS() return ts and ts.list and #ts.list or 0 end

@@ -834,3 +834,51 @@ do
     "floating wheel: clicking Journeyman Campfire Kit uses it silently and closes wheel")
   check(#F.blocked == 0 and #FakeGame.tainted(F) == 0, "floating wheel: zero blocked actions and zero taint")
 end
+
+-- Classic Trade_Tailoring icon kept even when C_Spell.GetSpellTexture("Tailoring") returns a purple gem texture,
+-- while Bait and Tackle, Comprehend Scroll, and Study (liveIcon = true) still use their live spellbook textures.
+do
+  local PROFS_ICON = with(MAGE, {
+    Tailoring = true, Enchanting = true,
+    ["Bait and Tackle"] = true, ["Comprehend Scroll"] = true, Study = true,
+  })
+  local T = mkEx("Tailor Thread", "MAGE", PROFS_ICON, {
+    spellTextures = {
+      Tailoring = "Interface\\Icons\\INV_Misc_Gem_Amethyst_02",
+      Enchanting = "Interface\\Icons\\INV_Misc_Gem_Pearl_01",
+      ["Bait and Tackle"] = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+      ["Comprehend Scroll"] = 134939,
+      Study = "Interface\\Icons\\INV_Misc_Book_11",
+    },
+  })
+  local S = T.ns.rpSpells
+  S.open()
+  check(S.rowFor("professions/tailoring").texture == "Interface\\Icons\\Trade_Tailoring",
+    "Wheel spells Tailoring uses classic Trade_Tailoring over purple gem: " .. tostring(S.rowFor("professions/tailoring").texture))
+  check(S.rowFor("professions/enchanting").texture == "Interface\\Icons\\Trade_Engraving",
+    "Wheel spells Enchanting uses classic Trade_Engraving: " .. tostring(S.rowFor("professions/enchanting").texture))
+  check(S.rowFor("professions/baitandtackle").texture == "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+    "Bait and Tackle (liveIcon=true) keeps live texture")
+  check(S.rowFor("professions/comprehendscroll").texture == 134939,
+    "Comprehend Scroll (liveIcon=true) keeps live texture")
+  check(S.rowFor("professions/study").texture == "Interface\\Icons\\INV_Misc_Book_11",
+    "Study (liveIcon=true) keeps live texture")
+  S.frame:Hide()
+
+  mouse(T, CX, CY)
+  FakeGame.keyDown(T, "T")
+  FakeGame.keyUp(T, "T")
+  tick(T, 0.4)
+  FakeGame.click(T, sliceFor(T, "professions"), "LeftButton")
+  tick(T, 0.5)
+  check(ringButtonFor(T, "tailoring").icon:GetTexture() == "Interface\\Icons\\Trade_Tailoring",
+    "Professions bubble Tailoring uses classic Trade_Tailoring: " .. tostring(ringButtonFor(T, "tailoring").icon:GetTexture()))
+  check(ringButtonFor(T, "baitandtackle").icon:GetTexture() == "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+    "Professions bubble Bait and Tackle keeps live texture")
+  check(ringButtonFor(T, "comprehendscroll").icon:GetTexture() == 134939,
+    "Professions bubble Comprehend Scroll keeps live texture")
+  check(ringButtonFor(T, "study").icon:GetTexture() == "Interface\\Icons\\INV_Misc_Book_11",
+    "Professions bubble Study keeps live texture")
+  T.ns.rpWheel.close(true)
+  check(#FakeGame.tainted(T) == 0, "zero taint on icon check")
+end

@@ -575,6 +575,22 @@ function G.held() return G.heldRing() ~= nil end
 -- Just before the key's release with a ring out (RpPie.lua's PreClick), out of combat: each long buff or resurrection
 -- in it set on whoever needs it now (RpActions' pickFor, RpBuffs.lua), for the release's snippet to run if it picks
 -- it (nothing when nobody needs it); the pick kept on its item for its line. In a fight the armed macros stay.
+-- Sends a Trade Ad from the pie, ensuring wheel.close() runs AFTER any direct SendChatMessage attempt and BEFORE
+-- ChatFrame_OpenChat (so Escape override bindings never spend the hardware event nor stay active while chat opens).
+local function sendTradeAd(prof)
+  local closed = false
+  local function closeOnce()
+    if not closed then
+      closed = true
+      wheel.close()
+    end
+  end
+  if ns.rpTradeAd then
+    pcall(ns.rpTradeAd.send, prof, rp.shift(), { beforeChat = closeOnce })
+  end
+  closeOnce()
+end
+
 function G.preRelease()
   G.subRelease = nil
   if G.sub and not inCombat() then
@@ -582,8 +598,12 @@ function G.preRelease()
     local item = idx and G.sub.items[idx] or nil
     G.subRelease = { item = item }
     local b = P.button
-    if b then b:SetAttribute("ff-ring", nil) end
-    P.setCast(item and item.macro or nil)
+    if b and b:GetAttribute("ff-ring") ~= nil then b:SetAttribute("ff-ring", nil) end
+    if item and item.tradeProf then
+      if b and b.castText ~= nil then P.setCast(nil) end
+    else
+      P.setCast(item and item.macro or nil)
+    end
     return
   end
   local r = G.heldRing()
@@ -610,7 +630,8 @@ function G.released(sent)
     local item = G.subRelease.item
     G.subRelease = nil
     if item and item.tradeProf and ns.rpTradeAd then
-      pcall(ns.rpTradeAd.send, item.tradeProf, rp.shift())
+      sendTradeAd(item.tradeProf)
+      return
     end
     wheel.close()
     return
@@ -620,7 +641,10 @@ function G.released(sent)
   local j = b and tonumber(b:GetAttribute("ff-picked"))
   local ring = r and G.armed[r]
   local item = ring and j and j > 0 and ring.items[j] or nil
-  if item then pcall(ring.kind.released, item, sent) end
+  if item then
+    local ok, closed = pcall(ring.kind.released, item, sent)
+    if ok and closed == true then return end
+  end
   wheel.close()
 end
 
@@ -1150,8 +1174,7 @@ function G.clickSub(sb, mouse)
       wheel.close()
       ns.rpTradeAd.openPicker(sb.item.tradeProf)
     else
-      ns.rpTradeAd.send(sb.item.tradeProf, rp.shift())
-      wheel.close()
+      sendTradeAd(sb.item.tradeProf)
     end
     return
   end
@@ -1485,7 +1508,10 @@ G.FLYOUT = G.kind({
   released = function(item, sent)
     if item.isTradeAd and ns.rpTradeAd then
       local crafts = (item.opt and item.opt.crafts) or ns.rpTradeAd.knownCrafts()
-      if crafts[1] then ns.rpTradeAd.send(crafts[1], rp.shift()) end
+      if crafts[1] then
+        sendTradeAd(crafts[1])
+        return true
+      end
       return
     end
     if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
@@ -1520,8 +1546,7 @@ G.FLYOUT = G.kind({
         return
       end
       if crafts[1] then
-        ns.rpTradeAd.send(crafts[1], rp.shift())
-        wheel.close()
+        sendTradeAd(crafts[1])
       end
       return
     end

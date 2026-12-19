@@ -231,7 +231,7 @@ local function classSituation(s, lines, who, scope)
       if (not f.faction or f.faction == sideOf(who)) and (not f.class or strupper(f.class) == whoClass) then
         sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
           faction = f.faction, class = f.class, lines = classLines(lines, f.key, who, scope), extra = f.extra or nil,
-          silent = f.silent or nil, casts = f.casts or nil }
+          silent = f.silent or nil, casts = f.casts or nil, liveIcon = f.liveIcon or nil }
       end
     end
   end
