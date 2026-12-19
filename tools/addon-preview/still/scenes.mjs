@@ -1759,4 +1759,79 @@ export const SCENES = {
     end
     P.crop({ S.frame }, 12, 335)
   `, 'P.rpCrop'],
+  // Field Medic's Satchel (FirstAidUI.lua): bespoke hand-painted Classic Warcraft First Aid crafting UI with
+  // live Cloth-in-Bags strip, smart highest-level relevant recipe ranking, active mending glow + sparkles,
+  // and freshly crafted "+1 Heavy Runecloth Bandage" floating toast!
+  'firstaid-ui': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+    if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+    if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    client.opts.items = client.opts.items or {}
+    local aidItems = {
+      [14047] = { name = "Runecloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_01" },
+      [4338]  = { name = "Mageweave Cloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_Mageweave_01" },
+      [4306]  = { name = "Silk Cloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_Moonrag_01" },
+      [2592]  = { name = "Wool Cloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_PurpleFire_02" },
+      [2589]  = { name = "Linen Cloth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Fabric_Linen_01" },
+      [19441] = { name = "Huge Venom Sac", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_95" },
+      [1288]  = { name = "Large Venom Sac", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_32" },
+      [1475]  = { name = "Small Venom Sac", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_24" },
+      [14530] = { name = "Heavy Runecloth Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_12" },
+      [14529] = { name = "Runecloth Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+      [19440] = { name = "Powerful Anti-Venom", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_95" },
+      [8545]  = { name = "Heavy Mageweave Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_20" },
+      [8544]  = { name = "Mageweave Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+      [6453]  = { name = "Strong Anti-Venom", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_32" },
+      [6451]  = { name = "Heavy Silk Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_12" },
+      [6450]  = { name = "Silk Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+      [3531]  = { name = "Heavy Wool Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_20" },
+      [3530]  = { name = "Wool Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+      [6452]  = { name = "Anti-Venom", quality = 1, icon = "Interface\\\\Icons\\\\INV_Potion_24" },
+      [2581]  = { name = "Heavy Linen Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_20" },
+      [1251]  = { name = "Linen Bandage", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+    }
+    for k, v in pairs(aidItems) do client.opts.items[k] = v end
+    client.opts.bags = {
+      [0] = {
+        { id = 14047, count = 20 },
+        { id = 14047, count = 18 },
+        { id = 4338,  count = 14 },
+        { id = 4306,  count = 8 },
+        { id = 2592,  count = 6 },
+        { id = 19441, count = 3 },
+      },
+    }
+    local FA = client.ns.firstAidUI
+    FA.sessionCrafted = 20
+    client.openTradeSkill({
+      prof = "First Aid",
+      skill = 300,
+      max = 300,
+      list = {
+        { name = "Bandages", skillType = "header" },
+        { id = 3275,  name = "Linen Bandage", item = 1251, skillType = "trivial", reagents = { { id = 2589, count = 1 } } },
+        { id = 3276,  name = "Heavy Linen Bandage", item = 2581, skillType = "trivial", reagents = { { id = 2589, count = 2 } } },
+        { id = 3277,  name = "Wool Bandage", item = 3530, skillType = "trivial", reagents = { { id = 2592, count = 1 } } },
+        { id = 3278,  name = "Heavy Wool Bandage", item = 3531, skillType = "trivial", reagents = { { id = 2592, count = 2 } } },
+        { id = 7928,  name = "Silk Bandage", item = 6450, skillType = "trivial", reagents = { { id = 4306, count = 1 } } },
+        { id = 7929,  name = "Heavy Silk Bandage", item = 6451, skillType = "trivial", reagents = { { id = 4306, count = 2 } } },
+        { id = 10840, name = "Mageweave Bandage", item = 8544, skillType = "easy", reagents = { { id = 4338, count = 1 } } },
+        { id = 10841, name = "Heavy Mageweave Bandage", item = 8545, skillType = "medium", reagents = { { id = 4338, count = 2 } } },
+        { id = 18629, name = "Runecloth Bandage", item = 14529, skillType = "easy", reagents = { { id = 14047, count = 1 } } },
+        { id = 18630, name = "Heavy Runecloth Bandage", item = 14530, skillType = "optimal", reagents = { { id = 14047, count = 2 } } },
+        { name = "Anti-Venoms", skillType = "header" },
+        { id = 7934,  name = "Anti-Venom", item = 6452, skillType = "trivial", reagents = { { id = 1475, count = 1 } } },
+        { id = 7935,  name = "Strong Anti-Venom", item = 6453, skillType = "trivial", reagents = { { id = 1288, count = 1 } } },
+        { id = 23787, name = "Powerful Anti-Venom", item = 19440, skillType = "optimal", reagents = { { id = 19441, count = 1 } } },
+      },
+    })
+    -- Show active mending glow/progress/sparkles + freshly crafted "+1 Heavy Runecloth Bandage" floating toast
+    FA.startCraftAnim(FA.window.selectedRecipe, 1.8)
+    FA.playCraftedAnim("Heavy Runecloth Bandage", 1)
+    FA.stepAnim(0.26)
+  `, ['client.ns.firstAidUI.window.frame', 'client.ns.firstAidUI.window.crestWrap', 'client.ns.firstAidUI.window.signWrap', 'client.ns.firstAidUI.window.dangleWrap']],
 };

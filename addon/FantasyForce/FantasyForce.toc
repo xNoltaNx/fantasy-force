@@ -21,6 +21,7 @@ MatTrack.lua
 BankSort.lua
 BankView.lua
 TradeLedger.lua
+FirstAidUI.lua
 FavorsFx.lua
 Favors.lua
 AccentChat.lua
