@@ -2189,7 +2189,7 @@ do
   check(tb.lit:IsShown() and tb.bar.frame[2]._texture == C.BAR.lit, "picked: lit, its frame gold")
   local horde = pageRow(C.tabPages.reputation, "Horde")
   horde._scripts.OnEnter(horde)
-  check(not visible(horde.hover) and not visible(horde.bar), "a header: no bar to light")
+  check(visible(horde.hover) and visible(horde.hoverEdge) and visible(horde.toggleGlow) and not visible(horde.bar), "a header: hover visuals show, no bar to light")
   horde._scripts.OnLeave(horde)
 
   -- a bar's words read at 4.5 to 1 on every colour a bar takes, against the brightest of the fill art behind them
@@ -2792,6 +2792,189 @@ do
   N.slash("charfont")
   check(lastSaid(N):find("no vector text", 1, true), "and it says so: " .. lastSaid(N))
   N.slash("char")
+end
+
+-- ------------------------------------------------ collapsible header & row hover --
+-- The Director, 18 Dec: "can we have hover over visual on collapsable lists and rows in the character panel so you can
+-- see where you are. Like statistics reputation etc."
+-- Shared warm antique-gold hover tokens (C.HOVER) + helper (C.addRowHover) across Statistics, Reputation, Skills,
+-- Currency, Titles, and Equipment Sets: unmistakable warm gold wash + 2 px left gold accent bar on data rows and
+-- collapsible category headers; headers also brighten title + divider + +/- toggle glow and stay lit across fold/unfold.
+do
+  local function closeColor(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    return math.abs((a[1] or 0) - (b[1] or 0)) < 0.02
+      and math.abs((a[2] or 0) - (b[2] or 0)) < 0.02
+      and math.abs((a[3] or 0) - (b[3] or 0)) < 0.02
+  end
+  local function ruleAlpha(tex)
+    if tex._gradient then return tex._gradient[5] or 0 end
+    if tex._color then return tex._color[4] or 0 end
+    return 0
+  end
+
+  local H = C.HOVER
+  check(type(H) == "table" and type(C.addRowHover) == "function", "shared C.HOVER tokens and C.addRowHover helper exist")
+  check(H.wash[4] >= 0.14 and H.headWash[4] >= 0.15 and H.edge[4] >= 0.85 and H.edgeW == 2,
+    "shared hover tokens have clear wash and crisp 2px gold edge")
+
+  -- 1) Collapsible header hover & data row hover across Statistics, Reputation, Skills, Currency
+  local DUAL = { trees = { "Arcane", "Fire", "Frost" }, active = 1, groups = { { 32, 16, 3 }, { 0, 51, 0 } } }
+  local HV = mk("Azujin Rimetusk", "MAGE", {
+    talents = DUAL,
+    outfits = outfits(),
+    titles = { { id = 1, name = "Scout" }, { id = 2, name = "Grunt" } },
+  })
+  local HC = HV.ns.char
+  HV.slash("char")
+
+  for _, tabKey in ipairs({ "statistics", "reputation", "skills", "currency" }) do
+    press(HC.tabButton(tabKey))
+    local p = HC.tabPages[tabKey]
+    local hdr, dataRow
+    for _, r in ipairs(pageRows(p)) do
+      if r.data.header and not hdr then hdr = r
+      elseif not r.data.header and not dataRow then dataRow = r end
+    end
+    check(hdr and dataRow, tabKey .. ": has header and data row")
+
+    -- header at rest
+    check(not visible(hdr.hover) and not visible(hdr.hoverEdge) and not visible(hdr.toggleGlow),
+      tabKey .. ": header hover visuals hidden at rest")
+    check(closeColor(hdr.head._color, HC.INK.gold), tabKey .. ": header text is gold at rest")
+    check(math.abs(ruleAlpha(hdr.rule) - H.headRule) < 0.05, tabKey .. ": header divider at rest alpha")
+
+    -- header OnEnter
+    hdr._scripts.OnEnter(hdr)
+    check(visible(hdr.hover) and hdr.hover._vertex and hdr.hover._vertex[4] >= 0.15,
+      tabKey .. ": header shows warm hover wash on enter")
+    check(visible(hdr.hoverEdge) and hdr.hoverEdge._w == H.edgeW and hdr.hoverEdge._vertex[4] >= 0.85,
+      tabKey .. ": header shows 2px left gold accent bar on enter")
+    check(visible(hdr.toggleGlow) and hdr.toggleGlow._blend == "ADD"
+      and hdr.toggleGlow._texture == H.toggleGlow,
+      tabKey .. ": header shows additive +/- toggle highlight on enter")
+    check(closeColor(hdr.head._color, H.headText), tabKey .. ": header text brightens on enter")
+    check(ruleAlpha(hdr.rule) >= H.headRuleHover - 0.05, tabKey .. ": header divider brightens on enter")
+    check(not visible(hdr.starButton) and not HV.tooltip._shown,
+      tabKey .. ": header keeps star and tooltip hidden on enter")
+
+    -- header right-click ignored
+    local pinsBefore = tabKey == "statistics" and #HC.statPins() or (tabKey == "reputation" and #HC.repPins() or 0)
+    FakeGame.click(HV, hdr, "RightButton")
+    local pinsAfter = tabKey == "statistics" and #HC.statPins() or (tabKey == "reputation" and #HC.repPins() or 0)
+    check(pinsAfter == pinsBefore and not visible(hdr.starButton), tabKey .. ": header ignores right-click")
+
+    -- header left-click collapses and expands while keeping hover visuals lit
+    local countBefore = #pageRows(p)
+    FakeGame.click(HV, hdr, "LeftButton")
+    check(#pageRows(p) < countBefore, tabKey .. ": clicking header collapses category")
+    check(hdr.hovered and visible(hdr.hover) and visible(hdr.hoverEdge) and visible(hdr.toggleGlow)
+      and closeColor(hdr.head._color, H.headText) and ruleAlpha(hdr.rule) >= H.headRuleHover - 0.05,
+      tabKey .. ": header stays cleanly hovered after collapse redraw")
+    FakeGame.click(HV, hdr, "LeftButton")
+    check(#pageRows(p) == countBefore, tabKey .. ": clicking header again expands category")
+    check(hdr.hovered and visible(hdr.hover) and visible(hdr.hoverEdge) and visible(hdr.toggleGlow)
+      and closeColor(hdr.head._color, H.headText) and ruleAlpha(hdr.rule) >= H.headRuleHover - 0.05,
+      tabKey .. ": header stays cleanly hovered after expand redraw")
+
+    -- header OnLeave resets everything cleanly
+    hdr._scripts.OnLeave(hdr)
+    check(not visible(hdr.hover) and not visible(hdr.hoverEdge) and not visible(hdr.toggleGlow),
+      tabKey .. ": header hides hover wash, left edge, and toggle glow on leave")
+    check(closeColor(hdr.head._color, HC.INK.gold), tabKey .. ": header text returns to gold on leave")
+    check(math.abs(ruleAlpha(hdr.rule) - H.headRule) < 0.05, tabKey .. ": header divider returns to rest alpha on leave")
+
+    -- data row OnEnter / OnLeave
+    dataRow = nil
+    for _, r in ipairs(pageRows(p)) do if not r.data.header then dataRow = r break end end
+    check(not visible(dataRow.hover) and not visible(dataRow.hoverEdge), tabKey .. ": data row hover hidden at rest")
+    dataRow._scripts.OnEnter(dataRow)
+    check(visible(dataRow.hover) and dataRow.hover._vertex and dataRow.hover._vertex[4] >= 0.14,
+      tabKey .. ": data row shows clear warm wash on enter")
+    check(visible(dataRow.hoverEdge) and dataRow.hoverEdge._w == H.edgeW and dataRow.hoverEdge._vertex[4] >= 0.85,
+      tabKey .. ": data row shows 2px left gold edge on enter")
+    check(not visible(dataRow.toggleGlow), tabKey .. ": data row never shows toggle glow")
+    if dataRow.data.bar then
+      check(dataRow.bar.frame[2]._texture == HC.BAR.lit, tabKey .. ": data row lights bar frame on enter")
+    end
+    dataRow._scripts.OnLeave(dataRow)
+    check(not visible(dataRow.hover) and not visible(dataRow.hoverEdge), tabKey .. ": data row hides hover visuals on leave")
+
+    -- hovering star button on pinnable tabs (Statistics, Reputation) also lights wash + left edge
+    if visible(dataRow.starButton) then
+      dataRow.starButton._scripts.OnEnter(dataRow.starButton)
+      check(visible(dataRow.hover) and visible(dataRow.hoverEdge),
+        tabKey .. ": hovering star button shows wash and left gold edge")
+      dataRow.starButton._scripts.OnLeave(dataRow.starButton)
+      check(not visible(dataRow.hover) and not visible(dataRow.hoverEdge),
+        tabKey .. ": leaving star button hides wash and left gold edge")
+    end
+
+    -- hovering an already-selected row layers hover cleanly above r.lit
+    FakeGame.click(HV, dataRow, "LeftButton")
+    check(visible(dataRow.lit) and not visible(dataRow.hover) and not visible(dataRow.hoverEdge),
+      tabKey .. ": selected row shows lit without hover at rest")
+    dataRow._scripts.OnEnter(dataRow)
+    check(visible(dataRow.lit) and visible(dataRow.hover) and visible(dataRow.hoverEdge),
+      tabKey .. ": hovering selected row layers hover wash and left edge over lit")
+    check((dataRow.hover._sublevel or 0) > (dataRow.lit._sublevel or 0),
+      tabKey .. ": hover wash layers above selected lit background")
+    dataRow._scripts.OnLeave(dataRow)
+    check(visible(dataRow.lit) and not visible(dataRow.hover) and not visible(dataRow.hoverEdge),
+      tabKey .. ": leaving selected row keeps lit and clears hover")
+  end
+
+  -- 2) shiftHover on Favorite pin/unpin moves both hover wash AND left gold edge cleanly with zero stale highlights
+  local LONG_S = {}
+  local nid = 3000
+  for cat = 1, 4 do
+    local st = {}
+    for j = 1, 10 do nid = nid + 1 st[j] = { id = nid, name = "HStat " .. cat .. "-" .. j, value = tostring(j) } end
+    LONG_S[cat] = { id = 700 + cat, name = "HCat " .. cat, parent = -1, stats = st }
+  end
+  local SH = mk("Azujin Rimetusk", "MAGE", { statistics = LONG_S })
+  local SHC = SH.ns.char
+  SH.slash("char")
+  press(SHC.tabButton("statistics"))
+  local sp = SHC.tabPages.statistics
+  for _ = 1, 6 do sp.clip._scripts.OnMouseWheel(sp.clip, -1) end
+  local target
+  for _, r in ipairs(pageRows(sp)) do if r.data and r.data.name == "HStat 3-2" then target = r break end end
+  target._scripts.OnEnter(target)
+  check(visible(target.hover) and visible(target.hoverEdge), "shiftHover: wash and edge lit before pin")
+  FakeGame.click(SH, target, "RightButton")
+  local shifted
+  for _, r in ipairs(pageRows(sp)) do
+    if r.data and not r.data.favRow and r.data.name == "HStat 3-2" then shifted = r break end
+  end
+  check(shifted and shifted ~= target, "shiftHover: row moved to new index")
+  check(visible(shifted.hover) and visible(shifted.hoverEdge), "shiftHover: new row has hover wash and left edge")
+  check(not visible(target.hover) and not visible(target.hoverEdge), "shiftHover: old row cleared both wash and edge")
+  shifted._scripts.OnLeave(shifted)
+  check(not visible(shifted.hover) and not visible(shifted.hoverEdge), "shiftHover: OnLeave clears both")
+  SH.slash("char")
+
+  -- 3) Consistent unified row hover on Titles and Equipment Sets (setRow, newRow, choiceRow)
+  press(HC.tabButton("character"))
+  local function checkUnifiedHighlight(r, what)
+    check(r and r.hover and r.hover._layer == "HIGHLIGHT" and r.hover._vertex and r.hover._vertex[4] >= 0.14,
+      what .. ": unified HIGHLIGHT hover wash")
+    check(r.hoverEdge and r.hoverEdge._layer == "HIGHLIGHT" and r.hoverEdge._w == H.edgeW
+      and r.hoverEdge._vertex and r.hoverEdge._vertex[4] >= 0.85,
+      what .. ": unified HIGHLIGHT 2px left gold accent bar")
+  end
+  FakeGame.click(HV, HC.columnButton("titles"))
+  checkUnifiedHighlight(HC.titlesSheet.rows[1], "Titles row")
+  FakeGame.click(HV, HC.columnButton("sets"))
+  checkUnifiedHighlight(HC.setsSheet.rows[1], "Equipment setRow")
+  checkUnifiedHighlight(HC.setsSheet.newRow, "Equipment newRow")
+  FakeGame.click(HV, HC.setsSheet.newRow)
+  checkUnifiedHighlight(HC.setsSheet.card.talentRows[1], "Set card talent choiceRow")
+  checkUnifiedHighlight(HC.setsSheet.card.lookRows[1], "Set card look choiceRow")
+  FakeGame.click(HV, HC.setsSheet.card.cancel)
+
+  HV.slash("char")
+  check(#FakeGame.tainted(HV) == 0 and #FakeGame.tainted(SH) == 0, "hover visuals: zero Blizzard frame taint")
 end
 
 -- an empty page says so, in the page's look

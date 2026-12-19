@@ -231,6 +231,24 @@ export const SCENES = {
     if r:IsShown() and r.data and r.data.key == "fav:1091" then r._scripts.OnEnter(r) break end
   end
   for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
+  // Hover visuals: collapsible category header, wide stat row, and Reputation hover vs selected side-by-side
+  'char-statistics-header-hover': ['/ff char', MAGE + TAB('statistics') + `
+  C.toggleStatPin(1091) C.toggleStatPin(1060) C.hooked(C.tabPages.statistics.draw)
+  for _, r in ipairs(C.tabPages.statistics.rows) do
+    if r:IsShown() and r.data and r.data.header and r.data.name == "Character" then r._scripts.OnEnter(r) break end
+  end
+  for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
+  'char-statistics-row-hover': ['/ff char', MAGE + TAB('statistics') + `
+  C.toggleStatPin(1091) C.toggleStatPin(1060) C.hooked(C.tabPages.statistics.draw)
+  for _, r in ipairs(C.tabPages.statistics.rows) do
+    if r:IsShown() and r.data and not r.data.header and r.data.name == "Total gold acquired" then r._scripts.OnEnter(r) break end
+  end
+  for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
+  'char-rep-row-hover': ['/ff char', MAGE + TAB('reputation') + PICK_ROW('reputation', 'Gadgetzan') + `
+  for _, r in ipairs(C.tabPages.reputation.rows) do
+    if r:IsShown() and r.data and not r.data.header and r.data.name == "Everlook" then r._scripts.OnEnter(r) break end
+  end
+  for _ = 1, 3 do Fake.update(client, 0.1) end`, CHAR],
   'char-font-c': ['/ff char', MAGE + 'C.setCharFont("c")', CHAR],
   'char-rep-font-c': ['/ff char', MAGE + 'C.setCharFont("c")' + TAB('reputation') + PICK_ROW('reputation', 'Gadgetzan'), CHAR],
   // the Fantasy Force tab (the seventh side tab): its page with Accent picked; and with the RP files' parts (stubbed
