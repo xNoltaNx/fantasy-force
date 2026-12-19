@@ -1133,6 +1133,13 @@ function FakeGame.newClient(o)
     local m = client.unit(unit)
     return m ~= nil and m.rezzing and true or false
   end
+  env.UnitCastingInfo = function(unit)
+    if unit ~= "player" or client.casting == nil then return nil end
+    if type(client.casting) == "table" and not (type(env.issecretvalue) == "function" and env.issecretvalue(client.casting)) then
+      return client.casting.name or client.casting[1], client.casting.text or client.casting[2]
+    end
+    return client.casting
+  end
   env.IsInGroup = function() return client.group ~= nil and #(client.group.members or {}) > 0 end
   env.IsInRaid = function() return client.group ~= nil and client.group.raid and true or false end
   env.GetNumGroupMembers = function()

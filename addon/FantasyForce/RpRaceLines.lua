@@ -2331,12 +2331,12 @@ RL.RACE_LINES.MAGE.water = {
 RL.RACE_LINES.MAGE.portal = {
   Troll = {
     honorable = {
-      { "emote", "draws a circle in the air, and a doorway shimmers open at the feet. \"The way is open. Walk through, and the Darkspear walk with you.\"", "NOD" },
+      { "emote", "draws a circle in the air as a doorway begins to shimmer into being. \"Opening the way now. Stand ready, and the Darkspear walk with you.\"", "NOD" },
       { "emote", "holds the portal steady, one palm raised, jaw set against the strain. \"Step quickly, friends. A Darkspear holds a door as long as honor requires.\"" },
       { "say", "Sen'jin crossed a sea to find us a home. I only cross a hallway, and it feels easy beside that.", "BOW" },
     },
     boisterous = {
-      { "emote", "claps both hands and a portal pops open with a crack like a whip. \"Portal time! In you go, before Bwonsamdi gets curious!\"", "CHEER" },
+      { "emote", "claps both hands as a portal starts popping open with a crack like a whip. \"Portal coming up! Get ready, before Bwonsamdi gets curious!\"", "CHEER" },
       { "emote", "shoves the nearest friend toward the glowing doorway with one big hand. \"Go! Go! It is perfectly safe! Probably! A troll has tried it only twice!\"" },
       { "say", "Doors in the air! Who needs boats? Not this troll! Boats are for PEOPLE who get SEASICK!", "LAUGH" },
     },
@@ -2348,7 +2348,7 @@ RL.RACE_LINES.MAGE.portal = {
     cunning = {
       { "emote", "traces a shimmering door in the air and raps on it with a knuckle. \"Doors are a matter of knowing the right people. I know the right loa.\"" },
       { "say", "A portal is a shortcut, {pal}. I am always fond of those.", "CHUCKLE" },
-      { "emote", "steps through a rippling door and sticks only the tusked head back out, smiling. \"Coming?\"" },
+      { "emote", "traces a rippling door in the air and grins over a tusk. \"Weaving the shortcut now - ready?\"" },
     },
     grim = {
       { "emote", "opens a portal and watches the swirling light, a Darkspear charm clenched in a fist. \"Step through. Quickly.\"" },
@@ -2394,7 +2394,7 @@ RL.RACE_LINES.MAGE.portal = {
     },
     jovial = {
       { "emote", "twirls a hand and makes the gate swirl like boiling boar stew. \"Who wants a quick trip? Mind the sparks!\"", "CHEER" },
-      { "emote", "jumps through the portal and back, laughing, tusks intact. \"Still orc-shaped! Come, come! All limbs accounted for!\"" },
+      { "emote", "twirls a hand as a portal begins to swirl into being, laughing, tusks intact. \"Coming right up! All limbs accounted for!\"" },
       { "say", "Step in, step out, and tell no one in the Horde how scared you were! Ha!" },
     },
     spiritual = {
@@ -2405,13 +2405,13 @@ RL.RACE_LINES.MAGE.portal = {
   },
   Scourge = {
     honorable = {
-      { "emote", "opens a shimmering doorway with a steady hand, once a Lordaeron magus's. \"The way is open. Step through, and I will follow last. A Forsaken magus guards the door.\"" },
+      { "emote", "opens a shimmering doorway with a steady hand, once a Lordaeron magus's. \"Weaving the way open now. Stand ready, and I will follow last. A Forsaken magus guards the door.\"" },
       { "say", "A portal is a promise: the way back exists. A Forsaken magus keeps promises, {pal}.", "NOD" },
       { "emote", "gestures, and a gate of pale light opens, humming softly. \"Go on. I have never lost a traveler to a door of mine, living or dead.\"" },
     },
     boisterous = {
       { "emote", "slaps open a swirling portal with a thump of the fist. \"Portals! Step in, step in! Mind the swirly bits, and do not stare at the undead!\"", "CHEER" },
-      { "emote", "leaps through the portal first, arms wide, and pops back out grinning. \"Works! Probably! If not, the Undercity has spare limbs! Come on in!\"", "LAUGH" },
+      { "emote", "waves both arms wide as the portal begins to swirl open. \"Almost ready! If anything goes wrong, the Undercity has spare limbs!\"", "LAUGH" },
       { "say", "One portal, zero questions asked, and absolutely no refund if you arrive in pieces! I should know, I did!" },
     },
     mystic = {
@@ -2431,7 +2431,7 @@ RL.RACE_LINES.MAGE.portal = {
     },
     jovial = {
       { "emote", "spins a hand and a portal pops open with a flourish. \"One portal, coming right up! Mind the gap, and my fingers, they fell off in the plague!\"" },
-      { "say", "The portal is open! The trip is quick, and you almost always arrive in one piece! Unlike me, but that is the plague's doing!", "CHEER" },
+      { "say", "Weaving the portal now! The trip is quick, and you almost always arrive in one piece! Unlike me, but that is the plague's doing!", "CHEER" },
       { "emote", "bows to the portal like a crypt doorman, skull nodding a beat late.", "BOW" },
     },
     spiritual = {
@@ -2594,7 +2594,7 @@ RL.RACE_LINES.MAGE.orgrimmar = {
   },
   Orc = {
     honorable = {
-      { "emote", "opens a portal glowing with the red of a Durotar sunset. \"The road to Orgrimmar is open. Step through and stand in the city of the Warchief.\"" },
+      { "emote", "begins opening a portal glowing with the red of a Durotar sunset. \"Weaving the road to Orgrimmar now. Stand ready for the city of the Warchief.\"" },
       { "emote", "holds the arch of the portal and nods to each who passes. \"Grommash Hold awaits, {pal}, and the Valley of Honor beyond it.\"" },
       { "say", "Orgrimmar bears the name of Orgrim Doomhammer. Walk its streets as one worthy of it.", "NOD" },
     },
@@ -2707,7 +2707,7 @@ RL.RACE_LINES.MAGE.undercity = {
   },
   Orc = {
     honorable = {
-      { "emote", "opens a portal that breathes cold and the sweet rot of old crypts. \"The Undercity is open. The Forsaken are allies of the Horde. Mind your manners, {pal}.\"" },
+      { "emote", "begins opening a portal that breathes cold and the sweet rot of old crypts. \"Opening the way to the Undercity now. Mind your manners, {pal}.\"" },
       { "emote", "nods gravely as the portal glows a sickly green. \"Beneath Lordaeron lies a hard bargain made for the Horde. Go with respect.\"" },
       { "say", "An orc faces what lies ahead, even a city of the dead. Step through, and hold your head high.", "NOD" },
     },
@@ -2783,12 +2783,12 @@ RL.RACE_LINES.MAGE.undercity = {
 RL.RACE_LINES.MAGE.thunderbluff = {
   Troll = {
     honorable = {
-      { "emote", "opens a warm golden portal and bows toward the high mesas beyond. \"Thunder Bluff awaits. The tauren have been good friends to the Darkspear. Go with respect.\"", "BOW" },
-      { "emote", "holds the shimmering archway and nods to each who pass. \"The High Chieftain's lands are open to you. Mind the hooves, as a Darkspear guest should.\"" },
+      { "emote", "begins weaving a warm golden portal toward the high mesas. \"Thunder Bluff is coming up. The tauren have been good friends to the Darkspear. Go with respect.\"", "BOW" },
+      { "emote", "weaves a shimmering archway and nods to the company. \"The High Chieftain's lands will open in a moment. Mind the hooves, as a Darkspear guest should.\"" },
       { "say", "The Darkspear and the shu'halo have shared a fire since the Warchief united us. Walk on.", "NOD" },
     },
     boisterous = {
-      { "emote", "throws a portal open and a gust of high mesa wind blows the crest wild. \"Thunder Bluff! The city on the big flat rock! Hold on to your hats, {pal}!\"", "CHEER" },
+      { "emote", "begins spinning a portal wide as a gust of high mesa wind stirs the crest. \"Thunder Bluff coming up! The city on the big flat rock! Hold on to your hats, {pal}!\"", "CHEER" },
       { "emote", "points the whole group at the portal with a jab of the thumb. \"Up you go! Mind the rope bridges! The tauren will not catch you if you fall! Trolls only regenerate!\"" },
       { "say", "To the city where everyone is TALLER than a troll! My tusks are keeping an eye on them!", "LAUGH" },
     },
@@ -2800,7 +2800,7 @@ RL.RACE_LINES.MAGE.thunderbluff = {
     cunning = {
       { "emote", "paints a sandy gold door in the air and tips a tusk toward it. \"Thunder Bluff. The tauren are generous hosts. Trade fairly, and you may leave with a gift.\"" },
       { "say", "Up the lifts and across the rope bridges. The Earth Mother's people sell the best herbs, {pal}." },
-      { "emote", "holds the pale gold portal and glances up, as if counting the mesas. \"Step through. They sell excellent hides, and they respect a troll who haggles.\"" },
+      { "emote", "shapes the pale gold portal and glances up, as if counting the mesas. \"Stand ready. They sell excellent hides, and they respect a troll who haggles.\"" },
     },
     grim = {
       { "emote", "lets a pale gold portal steady. \"Thunder Bluff. The tauren are good hosts. Do not shame the Darkspear.\"" },
@@ -2808,26 +2808,26 @@ RL.RACE_LINES.MAGE.thunderbluff = {
       { "emote", "stands guard at the edge of the portal. \"Quiet there. The Earth Mother listens, and so do the loa.\"" },
     },
     jovial = {
-      { "emote", "swings open a golden door and beams. \"Thunder Bluff! The tauren are gentle giants, and they make wonderful stew, {pal}!\"", "CHEER" },
+      { "emote", "begins weaving a golden door and beams. \"Thunder Bluff coming up! The tauren are gentle giants, and they make wonderful stew, {pal}!\"", "CHEER" },
       { "say", "Up and away to the mesas! Trolls and tauren have always shared a good fire!" },
       { "emote", "grins at the portal and does a little hop. \"Do not look down from the rope bridges! I have climbed jungle trees taller, but do not tell!\"" },
     },
     spiritual = {
       { "emote", "opens the way to Thunder Bluff and lifts a hand to the high mesas. \"The loa and the Earth Mother are old friends.\"" },
       { "say", "Thunder Bluff, {pal}! Good grass, high winds, and gentle folk. The loa bless the road there." },
-      { "emote", "hums a song for the loa as the portal to Thunder Bluff blooms open.", "NOD" },
+      { "emote", "hums a song for the loa as the portal to Thunder Bluff begins to form.", "NOD" },
     },
   },
   Orc = {
     honorable = {
-      { "emote", "opens a portal and the smell of wide grass drifts through. \"Thunder Bluff awaits. The tauren stood with the Warchief when the Horde was young. Greet them with respect.\"" },
+      { "emote", "begins weaving a portal as a hint of wide grass drifts through. \"Thunder Bluff coming up. The tauren stood with the Warchief when the Horde was young. Greet them with respect.\"" },
       { "emote", "bows to the portal as if to a mesa. \"The High Chieftain's city, {pal}. Mind the rope bridges and the lifts, and mind your Horde manners.\"" },
-      { "say", "The tauren shield our flank and we shield theirs. Step through, and give honor to the Earth Mother.", "NOD" },
+      { "say", "The tauren shield our flank and we shield theirs. Stand ready, and give honor to the Earth Mother.", "NOD" },
     },
     boisterous = {
-      { "emote", "bangs the portal open as if hammering in a tent peg. \"Thunder Bluff! Mind the lifts! The tauren are friendly to the Horde, but their horns are not, so no poking!\"", "LAUGH" },
+      { "emote", "hammers the runes for a portal as if driving a tent peg. \"Thunder Bluff coming up! Mind the lifts! The tauren are friendly to the Horde, but their horns are not, so no poking!\"", "LAUGH" },
       { "emote", "leans through the arch and sniffs the wind, tusks twitching. \"Grass, kodo and big sky! Last orc up the lift carries the kegs!\"", "CHEER" },
-      { "say", "Everybody through! The tauren make fine allies of the Horde, and the kodo make fine neighbors if you stand clear of the stomping!" },
+      { "say", "Stand ready! The tauren make fine allies of the Horde, and the kodo make fine neighbors if you stand clear of the stomping!" },
     },
     mystic = {
       { "emote", "opens a portal that hums with the low sound of kodo drums. \"The Earth Mother's children keep the high plains. The orcs are only guests of their sun.\"" },
@@ -2846,7 +2846,7 @@ RL.RACE_LINES.MAGE.thunderbluff = {
     },
     jovial = {
       { "emote", "opens a portal and breathes in a lungful of Mulgore grass. \"Thunder Bluff! Rope bridges, kodo drums, and big, gentle neighbours!\"", "CHEER" },
-      { "emote", "rocks to the beat of a distant kodo drum. \"The tauren know a feast when they see one! Step through, step through!\"" },
+      { "emote", "rocks to the beat of a distant kodo drum. \"The tauren know a feast when they see one! Stand ready, stand ready!\"" },
       { "say", "Up the mesa we go! Mind the heights. This orc once dropped a boar leg from up there." },
     },
     spiritual = {
@@ -2862,12 +2862,12 @@ RL.RACE_LINES.MAGE.thunderbluff = {
       { "emote", "holds the portal and shades the sunken eyes against the sunlight spilling out. \"Mulgore's sun is bright. The Forsaken bear it for the sake of the Horde.\"" },
     },
     boisterous = {
-      { "emote", "slaps open a bright portal and recoils from the sunlight, laughing. \"Thunder Bluff! Sun, grass, rope bridges, and not a single crypt! Try not to melt!\"", "CHEER" },
+      { "emote", "begins weaving a bright portal and winces at the sunlight gathering. \"Thunder Bluff coming up! Sun, grass, rope bridges, and not a single crypt! Try not to melt!\"", "CHEER" },
       { "say", "Thunder Bluff! Hold on to the bridges and do not look down! I fall apart enough up there already!", "LAUGH" },
-      { "emote", "shoves a portal wide and shields the skull from the glare. \"Go on! The tauren feed everyone, and nobody asks whether you are breathing!\"" },
+      { "emote", "spins a portal wide and shields the skull from the rising glare. \"Stand ready! The tauren feed everyone, and nobody asks whether you are breathing!\"" },
     },
     mystic = {
-      { "emote", "opens a portal of warm light, flinching a little at the gold. \"An'she's eye is fierce up there. The dead feel it more than most. Walk through, {pal}.\"" },
+      { "emote", "begins opening a portal of warm light, flinching a little at the gold. \"An'she's eye is fierce up there. The dead feel it more than most. Stand ready, {pal}.\"" },
       { "say", "High mesas, wind, the old spirits of the tauren. Even the dead can listen there." },
       { "emote", "draws the portal in the air as if tracing the rope bridges of the Bluff, far above any grave. \"Up and up, until the earth is far below. Come back down, to the crypts, when you must.\"" },
     },
@@ -2878,7 +2878,7 @@ RL.RACE_LINES.MAGE.thunderbluff = {
     },
     grim = {
       { "emote", "opens a portal; wind and grass-smell drift through. \"Thunder Bluff. The tauren never flinch at a corpse. I respect that.\"" },
-      { "say", "High mesas, rope bridges. Falling means little to the dead. Step through." },
+      { "say", "High mesas, rope bridges. Falling means little to the dead. Stand ready." },
       { "emote", "lets the group pass first, then follows, hollow eye sockets on the open sky." },
     },
     jovial = {
@@ -2889,7 +2889,7 @@ RL.RACE_LINES.MAGE.thunderbluff = {
     spiritual = {
       { "emote", "opens the way to Thunder Bluff and shades the empty eyes from the sun beyond. \"Even there, the Shadow follows.\"" },
       { "say", "Thunder Bluff, {pal}. The tauren pray to their Earth Mother. I pray the sun is kind to my skin." },
-      { "emote", "murmurs a blessing as the bright portal to Thunder Bluff opens.", "NOD" },
+      { "emote", "murmurs a blessing as the bright portal to Thunder Bluff begins to open.", "NOD" },
     },
   },
 }
@@ -2931,19 +2931,19 @@ RL.RACE_LINES.WARLOCK.summon = {
     spiritual = {
       { "emote", "sets a little rum and a fish at the edge of the ritual circle. \"For the loa, so they let our friend pass.\"" },
       { "say", "The demons do the pulling, {pal}, but I ask the loa to watch over whoever comes through." },
-      { "emote", "lifts the juju over the circle as %t is drawn through it. \"The loa brought you safely, {pal}. Praise them.\"", "NOD" },
+      { "emote", "lifts the juju over the circle, calling %t through. \"May the loa bring you safely, {pal}.\"", "NOD" },
     },
   },
   Orc = {
     honorable = {
       { "emote", "draws a violet circle in the dust of Durotar and stands guard at its edge. \"Two of you, take the stones. The circle needs three, and the Horde leaves no one behind.\"" },
-      { "emote", "holds out an open hand to the portal as %t steps out. \"You are brought safely. The old Horde used this craft for ruin. I use it for the clan.\"", "BOW" },
+      { "emote", "holds out an open hand to the swirling circle as the call reaches %t. \"Come safely. The old Horde used this craft for ruin. I use it for the clan.\"", "BOW" },
       { "say", "It is the Shadow Council's old magic, but an oath keeps the tool honest. Click the portal, {pal}." },
     },
     boisterous = {
       { "emote", "stomps a ring of violet fire into the dust and roars for volunteers. \"Summoning! Two big orcs to click the stones, and NO slackers!\"", "CHEER" },
-      { "emote", "yanks the air like a rope and %t tumbles out of the portal. \"You are late! Anyone who walks that slowly should ride a Horde boar!\"", "LAUGH" },
-      { "say", "Summon circle is open! Hurry up, the Burning Blade would have finished by now, and burned the place down!" },
+      { "emote", "yanks the air like a rope, calling %t across the void. \"Hurry up! Anyone who walks that slowly should ride a Horde boar!\"", "LAUGH" },
+      { "say", "Summon circle coming up! Hurry up, the Burning Blade would have finished by now, and burned the place down!" },
     },
     mystic = {
       { "emote", "whispers into the circle in a tongue older than Orgrimmar. \"The dark between places is narrow tonight. Step on the stone, {pal}, and it narrows more.\"" },
@@ -2968,7 +2968,7 @@ RL.RACE_LINES.WARLOCK.summon = {
     spiritual = {
       { "emote", "kneels by the ritual circle and asks the ancestors to forgive it. \"This one is for the Horde. Bring our friend safely.\"" },
       { "say", "The old Horde used these arts for blood, {pal}. I use them to bring a friend home, and pray over every word." },
-      { "emote", "lifts both hands as %t is drawn through the circle. \"The ancestors watched you come, {pal}. Welcome.\"", "NOD" },
+      { "emote", "lifts both hands over the circle, calling %t through. \"May the ancestors guide you here, {pal}.\"", "NOD" },
     },
   },
   Scourge = {
@@ -3005,7 +3005,7 @@ RL.RACE_LINES.WARLOCK.summon = {
     spiritual = {
       { "emote", "kneels at the ritual circle and prays to the Shadow. \"Bring our friend through the dark, and safely.\"" },
       { "say", "The Shadow knows every dark road, {pal}. I ask it to guide whoever walks this one." },
-      { "emote", "lifts both hands over the circle as %t comes through. \"The Shadow brought you, {pal}. Praise it.\"", "NOD" },
+      { "emote", "lifts both hands over the circle, calling %t through. \"May the Shadow bring you safely, {pal}.\"", "NOD" },
     },
   },
 }
@@ -4077,7 +4077,7 @@ RL.RACE_LINES.PRIEST.resurrect = {
     },
     boisterous = {
       { "emote", "slams both hands together and light erupts over the body. \"UP! Up, up, UP! Bwonsamdi, you may NOT have them in the middle of my story!\"", "ROAR" },
-      { "emote", "hauls %t upright by the collar and shakes loose the grave dust. \"You had a nap! A good one! Trolls regenerate, so should you! Back to the fight!\"" },
+      { "emote", "reaches down to %t, calling light to shake loose the grave dust. \"Nap time is over! Trolls regenerate, so should you! Back to the fight!\"" },
       { "say", "Hey, Bwonsamdi! Return this one! They owe me a drink!", "LAUGH" },
     },
     mystic = {
@@ -4098,12 +4098,12 @@ RL.RACE_LINES.PRIEST.resurrect = {
     jovial = {
       { "emote", "kneels, grinning, and calls a light from above. \"Up you get! The loa do not want you yet, and neither do I, because you owe me a drink!\"", "LAUGH" },
       { "say", "Dead again? Bwonsamdi is going to start charging rent! Come on, up, up!" },
-      { "emote", "claps both hands over %t and beams. \"Welcome back, {pal}! Bwonsamdi sends regards, and wants those bones back.\"" },
+      { "emote", "claps both hands over %t, calling the spirit home. \"Come on back, {pal}! Bwonsamdi sends regards, and wants those bones back.\"" },
     },
     spiritual = {
       { "emote", "kneels and sings to Bwonsamdi over the fallen. \"Not this one. Not yet. I will bring you rum.\"" },
       { "say", "Bwonsamdi keeps the dead, {pal}, but he can be persuaded. I always bring something to persuade him." },
-      { "emote", "pulls %t up by both hands and lifts them toward the sky. \"Bwonsamdi let you go, {pal}! Praise the loa!\"", "THANK" },
+      { "emote", "lifts both hands toward the sky over %t. \"Let Bwonsamdi release you, {pal}! Praise the loa!\"", "THANK" },
     },
   },
   Scourge = {
@@ -4115,7 +4115,7 @@ RL.RACE_LINES.PRIEST.resurrect = {
     boisterous = {
       { "emote", "claps both hands over the chest of %t as if starting a stuck cart. \"UP YOU GET! Dying is MY thing! Do not steal it!\"", "LAUGH" },
       { "say", "Back from the dead! I would know! Welcome to the club!", "CHEER" },
-      { "emote", "drags the fallen upright with a grunt and slaps the grave dust off. \"There! Good as the dead can be! Which is to say, not dead!\"" },
+      { "emote", "bends over the fallen, calling light to shake off the grave dust. \"Come on up! Good as the dead can be! Which is to say, not dead!\"" },
     },
     mystic = {
       { "emote", "leans over %t, breathing a cold word into the ear of the fallen. \"The veil is thin, and I know where it tears. Come back through.\"" },
@@ -4140,7 +4140,7 @@ RL.RACE_LINES.PRIEST.resurrect = {
     spiritual = {
       { "emote", "kneels by the fallen and prays to the Forgotten Shadow. \"Send them back. The grave can wait.\"" },
       { "say", "I know the dark beyond death, {pal}. The Shadow will not keep you there. I asked it nicely." },
-      { "emote", "pulls %t up by both hands. \"The Shadow let you go, {pal}! Praise it!\"", "THANK" },
+      { "emote", "lifts both hands over %t in prayer. \"Let the Shadow release you, {pal}! Praise it!\"", "THANK" },
     },
   },
 }
@@ -6314,7 +6314,7 @@ RL.RACE_LINES.PALADIN.redemption = {
     boisterous = {
       { "emote", "sits on the chest of %t and thumps the breastbone. \"UP! I am dead and I can do this, so can you!\"", "LAUGH" },
       { "say", "Dead things raising dead things! The Light has a sense of humor, and I am the punchline!", "CHEER" },
-      { "emote", "grabs a fallen comrade by the hands and hauls them upright with a creak of old bones. \"There! You are back! Do not thank me, thank the Light! And me!\"" },
+      { "emote", "reaches for a fallen comrade as golden light gathers with a creak of old bones. \"Come on up! Do not thank me, thank the Light! And me!\"" },
     },
     mystic = {
       { "emote", "lays a hand on the chest of %t, and a golden thread passes from the Light into the stillness. \"You were not gone far, {pal}. I know the way.\"" },
@@ -6339,7 +6339,7 @@ RL.RACE_LINES.PALADIN.redemption = {
     spiritual = {
       { "emote", "kneels by the fallen and prays as the Light gathers, burning the dead hands that call it. \"Come back.\"" },
       { "say", "The Light raises the fallen through dead hands, {pal}. I do not ask why. I only give praise." },
-      { "emote", "helps %t up with smoking hands. \"The Light answered a corpse's prayer, {pal}. Praise it, and walk.\"", "THANK" },
+      { "emote", "holds smoking hands over %t in prayer. \"May the Light answer a corpse's prayer, {pal}. Rise and walk.\"", "THANK" },
     },
   },
 }

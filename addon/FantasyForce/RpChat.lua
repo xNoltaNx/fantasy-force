@@ -18,9 +18,92 @@ local num, initDB, newFrame, hideTooltip = x.num, x.initDB, x.newFrame, x.hideTo
 local type, pcall, pairs, ipairs, tostring, tonumber = type, pcall, pairs, ipairs, tostring, tonumber
 
 -- ANIM_DELAY: an animation plays this long after its line (the game slows emotes sent together; DoEmote needs no
--- click, so it can wait).
-local rp = { ANIM_DELAY = 0.3 }
+-- click, so it can wait). For cast-time spells, DoEmote waits in rp.pendingAnim until UNIT_SPELLCAST_SUCCEEDED (up to
+-- ANIM_TIMEOUT seconds) so the casting animation never swallows it; failed/interrupted casts cancel it silently.
+local rp = { ANIM_DELAY = 0.3, ANIM_TIMEOUT = 15 }
 ns.rp = rp
+
+local function now() return num(try(GetTime), 0) end
+
+local function isSecret(v)
+  if type(ns.secret) == "function" then
+    local ok, s = pcall(ns.secret, v)
+    if ok and s then return true end
+  end
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
+
+local function isCasting()
+  local name = try(UnitCastingInfo, "player")
+  if isSecret(name) then return true end
+  return type(name) == "string" and name ~= ""
+end
+
+local castActive, castStartAt, waitingAnim = false, nil, nil
+
+local function castStarting()
+  local t = now()
+  if castActive and castStartAt and (t - castStartAt) <= rp.ANIM_TIMEOUT then return true end
+  if castStartAt and (t - castStartAt) <= 0.25 then return true end
+  return false
+end
+
+local function queueAnim(anim)
+  waitingAnim = nil
+  if isCasting() or castStarting() then
+    rp.pendingAnim = { anim = anim, at = now() }
+    return
+  end
+  rp.pendingAnim = nil
+  local token = { anim = anim, at = now() }
+  waitingAnim = token
+  after(rp.ANIM_DELAY, function()
+    if waitingAnim ~= token then return end
+    waitingAnim = nil
+    if isCasting() or castStarting() then
+      rp.pendingAnim = { anim = anim, at = now() }
+    else
+      try(DoEmote, anim)
+    end
+  end)
+end
+
+do
+  local castEv = newFrame("Frame")
+  if castEv then
+    for _, e in ipairs({
+      "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED",
+      "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_STOP",
+    }) do
+      pcall(castEv.RegisterEvent, castEv, e)
+    end
+    castEv:SetScript("OnEvent", function(_, event, unit)
+      if isSecret(unit) or unit ~= "player" then return end
+      if event == "UNIT_SPELLCAST_START" then
+        castActive, castStartAt = true, now()
+        if waitingAnim then
+          rp.pendingAnim = { anim = waitingAnim.anim, at = castStartAt }
+          waitingAnim = nil
+        end
+      elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        castActive, castStartAt = false, nil
+        local p = rp.pendingAnim
+        if p then
+          rp.pendingAnim = nil
+          if (now() - (p.at or 0)) <= rp.ANIM_TIMEOUT then
+            try(DoEmote, p.anim)
+          end
+        end
+      elseif event == "UNIT_SPELLCAST_INTERRUPTED" or (event == "UNIT_SPELLCAST_FAILED" and not isCasting()) then
+        castActive, castStartAt = false, nil
+        rp.pendingAnim = nil
+        waitingAnim = nil
+      elseif event == "UNIT_SPELLCAST_STOP" then
+        castActive, castStartAt = false, nil
+      end
+    end)
+  end
+end
 
 -- --------------------------------------------------------------- sending --
 
@@ -259,7 +342,7 @@ end
 -- in for %t (sit's: rp.targetFor), and plays its animation a moment after. alt: the action alone, as /e; a line of
 -- speech alone sends an action from sit instead. Every message goes from this same press. Nil when it went, else the
 -- line to print. A grats that named someone names them only once (RpGrats).
-function rp.say(line, where, alt, sit)
+function rp.say(line, where, alt, sit, cast)
   local target = rp.targetFor(sit)
   if R.named(line) and not target then return "that line names your target: target a player first." end
   if alt and not (R.split(line)) then
@@ -274,7 +357,7 @@ function rp.say(line, where, alt, sit)
   rp.restFrom(sit)
   local anim = R.animOf(line)
   if anim then
-    after(rp.ANIM_DELAY, function() try(DoEmote, anim) end)
+    queueAnim(anim)
   end
   return nil
 end
@@ -299,7 +382,7 @@ function rp.send(key, n, shift, alt, cast)
   end
   local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.targetFor(sit))
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
-  return rp.say(line, rp.channel(shift, sit), alt, sit)
+  return rp.say(line, rp.channel(shift, sit), alt, sit, cast)
 end
 
 function rp.shift() return try(IsShiftKeyDown) and not rp.shiftTaken and true or false end
@@ -311,8 +394,6 @@ function rp.force() return try(IsControlKeyDown) and not rp.ctrlTaken and true o
 -- ------------------------------------------------------------------ the rest --
 -- When each rest's line last went (GetTime's), by R.restKey: this session only, so a /reload starts them all afresh.
 rp.rested = {}
-
-local function now() return num(try(GetTime), 0) end
 
 -- The character's rest, in seconds (R.RESTS; 0: every cast).
 function rp.restLength() return R.restLength(rp.charDB().rpRest) end
