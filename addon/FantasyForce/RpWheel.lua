@@ -259,23 +259,62 @@ end
 -- Shared with the fly-out (RpActions.lua): one look for every round button.
 wheel.roundButton, wheel.sizeRound, wheel.outCubic, wheel.outBack = roundButton, sizeRound, outCubic, outBack
 
--- Reagent count badge in the bottom-right corner inside the circular icon (matching WoW's action-bar counts):
--- outlined Arial Narrow with a crisp drop shadow, white when stocked and soft red at 0.
-wheel.COUNT_PAD_X, wheel.COUNT_PAD_Y = -5, 5
+-- 3-slice dark obsidian + gold-rimmed capsule from RpChip.tga (shared by the centre Say/Group chip and reagent count
+-- badges so both speak the exact same visual language with zero new .tga files).
+local function pillCapsule(b, h, s)
+  local th = h + 2 * s
+  local cap = th / 2
+  b.capL = b:CreateTexture(nil, "BORDER")
+  b.capL:SetTexture(wheel.CHIP_TEX)
+  b.capL:SetTexCoord(0, 0.25, 0, 1)
+  b.capL:SetSize(cap, th)
+  b.capL:SetPoint("LEFT", b, "LEFT", -s, 0)
+  b.mid = b:CreateTexture(nil, "BORDER")
+  b.mid:SetTexture(wheel.CHIP_TEX)
+  b.mid:SetTexCoord(0.25, 0.75, 0, 1)
+  b.mid:SetPoint("TOPLEFT", b, "TOPLEFT", cap - s, s)
+  b.mid:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -(cap - s), -s)
+  b.capR = b:CreateTexture(nil, "BORDER")
+  b.capR:SetTexture(wheel.CHIP_TEX)
+  b.capR:SetTexCoord(0.75, 1, 0, 1)
+  b.capR:SetSize(cap, th)
+  b.capR:SetPoint("RIGHT", b, "RIGHT", s, 0)
+  b.rim = { b.capL, b.mid, b.capR }
+end
+
+-- Reagent count badge perched at the bottom-right rim of a slice or nested bubble button: a dark obsidian pill with a
+-- crisp gold rim (reusing RpChip.tga + RpDisc.tga, matching the centre Say pill — no new .tga files) so counts read at
+-- a glance over busy spell icons. Auto-widens from a round pip (1 digit) to a compact pill (2 digits / 99+); flips to
+-- coral-red on dark crimson-tinted obsidian with a red-gold rim at 0.
+wheel.COUNT_H, wheel.COUNT_SHADOW, wheel.COUNT_PAD = 18, 2, 5.5
+wheel.COUNT_OFF_X, wheel.COUNT_OFF_Y = 3, -3
 
 function wheel.addCount(b)
-  local c = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+  local badge = newFrame("Frame", nil, b)
+  if not badge then return nil end
+  badge:EnableMouse(false)
+  badge:SetSize(wheel.COUNT_H, wheel.COUNT_H)
+  badge:SetPoint("BOTTOMRIGHT", b.ring, "BOTTOMRIGHT", wheel.COUNT_OFF_X, wheel.COUNT_OFF_Y)
+  pillCapsule(badge, wheel.COUNT_H, wheel.COUNT_SHADOW)
+  badge.bg = badge:CreateTexture(nil, "ARTWORK")
+  badge.bg:SetTexture(wheel.DISC_TEX)
+  badge.bg:SetPoint("TOPLEFT", badge, "TOPLEFT", 2, -2)
+  badge.bg:SetPoint("BOTTOMRIGHT", badge, "BOTTOMRIGHT", -2, 2)
+  local c = badge:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
   try(c.SetDrawLayer, c, "OVERLAY", 2)
   local path, size = try(c.GetFont, c)
   if type(path) == "string" and num(size, 0) > 0 then
-    try(c.SetFont, c, path, min(num(size, 10), 10), "OUTLINE")
+    try(c.SetFont, c, path, 12, "OUTLINE")
   end
   try(c.SetShadowOffset, c, 1, -1)
-  try(c.SetShadowColor, c, 0, 0, 0, 0.9)
-  try(c.SetJustifyH, c, "RIGHT")
-  try(c.SetJustifyV, c, "BOTTOM")
-  c:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMRIGHT", wheel.COUNT_PAD_X, wheel.COUNT_PAD_Y)
+  try(c.SetShadowColor, c, 0, 0, 0, 0.95)
+  try(c.SetJustifyH, c, "CENTER")
+  try(c.SetJustifyV, c, "MIDDLE")
+  c:SetPoint("CENTER", badge, "CENTER", 0, 0)
   c:Hide()
+  badge:Hide()
+  badge.text = c
+  b.countBadge = badge
   b.count = c
   return c
 end
@@ -288,17 +327,34 @@ function wheel.formatCount(n)
 end
 
 function wheel.setCount(b, s)
-  if not (b and b.count) then return end
+  local badge = b and b.countBadge
+  local c = b and b.count
+  if not (badge and c) then return end
   local A = ns.rpActions
   local info = A and A.reagentInfo and A.reagentInfo(s) or nil
   if not info then
-    b.count:SetText("")
-    b.count:Hide()
+    c:SetText("")
+    c:Hide()
+    badge:Hide()
     return
   end
-  b.count:SetText(wheel.formatCount(info.count))
-  if info.count > 0 then b.count:SetTextColor(1, 1, 1) else b.count:SetTextColor(1, 0.35, 0.35) end
-  b.count:Show()
+  local text = wheel.formatCount(info.count)
+  c:SetText(text)
+  local tw = num(try(c.GetStringWidth, c), #text * 6)
+  local w = max(wheel.COUNT_H, floor(tw + 2 * wheel.COUNT_PAD + 0.5))
+  badge:SetSize(w, wheel.COUNT_H)
+  if w > wheel.COUNT_H then badge.mid:Show() else badge.mid:Hide() end
+  if info.count > 0 then
+    c:SetTextColor(1, 0.97, 0.88)
+    for _, t in ipairs(badge.rim) do try(t.SetVertexColor, t, 0.96, 0.94, 0.90, 1) end
+    try(badge.bg.SetVertexColor, badge.bg, 0.04, 0.03, 0.02, 0.55)
+  else
+    c:SetTextColor(1, 0.42, 0.42)
+    for _, t in ipairs(badge.rim) do try(t.SetVertexColor, t, 1, 0.56, 0.46, 1) end
+    try(badge.bg.SetVertexColor, badge.bg, 0.42, 0.05, 0.05, 0.52)
+  end
+  c:Show()
+  badge:Show()
 end
 
 function wheel.reagentLine(s)
@@ -491,9 +547,6 @@ wheel.CHIP_W, wheel.CHIP_MAX, wheel.CHIP_LEVEL = 46, 56, 46
 function wheel.makeChip(f)
   local b = newFrame("Button", nil, f)
   if not b then return nil end
-  local s = wheel.CHIP_SHADOW
-  local th = wheel.CHIP_H + 2 * s
-  local cap = th / 2
   b:SetSize(wheel.CHIP_W, wheel.CHIP_H)
   try(b.SetFrameLevel, b, wheel.CHIP_LEVEL)
   try(b.RegisterForClicks, b, "LeftButtonUp")
@@ -503,21 +556,7 @@ function wheel.makeChip(f)
   try(b.glow.SetVertexColor, b.glow, 1, 0.8, 0.35, 1)
   try(b.glow.SetBlendMode, b.glow, "ADD")
   b.glow:SetAlpha(0)
-  b.capL = b:CreateTexture(nil, "BORDER")
-  b.capL:SetTexture(wheel.CHIP_TEX)
-  b.capL:SetTexCoord(0, 0.25, 0, 1)
-  b.capL:SetSize(cap, th)
-  b.capL:SetPoint("LEFT", b, "LEFT", -s, 0)
-  b.mid = b:CreateTexture(nil, "BORDER")
-  b.mid:SetTexture(wheel.CHIP_TEX)
-  b.mid:SetTexCoord(0.25, 0.75, 0, 1)
-  b.mid:SetPoint("TOPLEFT", b, "TOPLEFT", cap - s, s)
-  b.mid:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -(cap - s), -s)
-  b.capR = b:CreateTexture(nil, "BORDER")
-  b.capR:SetTexture(wheel.CHIP_TEX)
-  b.capR:SetTexCoord(0.75, 1, 0, 1)
-  b.capR:SetSize(cap, th)
-  b.capR:SetPoint("RIGHT", b, "RIGHT", s, 0)
+  pillCapsule(b, wheel.CHIP_H, wheel.CHIP_SHADOW)
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetTexture(wheel.CHIP_ICONS_TEX)
   b.icon:SetSize(wheel.CHIP_ICON, wheel.CHIP_ICON)
@@ -560,7 +599,7 @@ end
 function wheel.litChip(b)
   local u = smooth(b.h or 0)
   local rv, gv, bv = 0.84 + 0.16 * u, 0.82 + 0.18 * u, 0.78 + 0.22 * u
-  for _, t in ipairs({ b.capL, b.mid, b.capR }) do try(t.SetVertexColor, t, rv, gv, bv, 1) end
+  for _, t in ipairs(b.rim) do try(t.SetVertexColor, t, rv, gv, bv, 1) end
   b.glow:SetAlpha(0.42 * u)
 end
 

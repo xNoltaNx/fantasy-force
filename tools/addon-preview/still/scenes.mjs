@@ -1130,7 +1130,7 @@ export const SCENES = {
     hov._scripts.OnEnter(hov)
     for _ = 1, 12 do P.step(1 / 60) end
     local x, y = hov:GetCenter()
-    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 13, y - 11
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x - 6, y + 6
     local fs = {}
     for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
     for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end

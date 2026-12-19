@@ -70,18 +70,55 @@ local function ringButtonFor(c, key)
   error("no " .. key .. " ring button", 2)
 end
 
-local function badgeShown(b)
-  return b and b.count and b.count:IsShown() and (b.count:GetText() or "") ~= ""
+local function effectiveAlpha(f)
+  local a = 1
+  while f do
+    a = a * (f:GetAlpha() or 1)
+    f = f:GetParent()
+  end
+  return a
 end
 
-local function isWhite(fs)
+local function badgeShown(b)
+  return b and b.count and b.countBadge
+    and b.countBadge:IsShown() and b.count:IsShown()
+    and (b.count:GetText() or "") ~= ""
+end
+
+local function badgeHidden(b)
+  return b and b.count and b.countBadge
+    and not b.countBadge:IsShown() and not b.count:IsShown()
+    and (b.count:GetText() or "") == ""
+end
+
+local function isStocked(fs)
   local r, g, bl = fs:GetTextColor()
-  return r >= 0.95 and g >= 0.95 and bl >= 0.95
+  return r >= 0.95 and g >= 0.92 and bl >= 0.80
 end
 
 local function isRed(fs)
   local r, g, bl = fs:GetTextColor()
-  return r >= 0.95 and g <= 0.45 and bl <= 0.45
+  return r >= 0.95 and g <= 0.48 and bl <= 0.48
+end
+
+local function isGoldRim(badge)
+  local vc = badge and badge.capL and badge.capL._vertex
+  return vc and vc[1] >= 0.85 and vc[2] >= 0.82 and vc[3] >= 0.78
+end
+
+local function isRedGoldRim(badge)
+  local vc = badge and badge.capL and badge.capL._vertex
+  return vc and vc[1] >= 0.90 and vc[2] <= 0.68 and vc[3] <= 0.58
+end
+
+local function isCrimsonBacking(badge)
+  local vc = badge and badge.bg and badge.bg._vertex
+  return vc and vc[1] >= 0.25 and vc[2] <= 0.12 and vc[3] <= 0.12
+end
+
+local function isObsidianBacking(badge)
+  local vc = badge and badge.bg and badge.bg._vertex
+  return vc and vc[1] <= 0.12 and vc[2] <= 0.12 and vc[3] <= 0.12
 end
 
 local function tipLine(c, b, needle)
@@ -166,16 +203,26 @@ do
   local talk = sliceFor(M, "talk")
   local prof = sliceFor(M, "professions")
 
-  check(badgeShown(portal) and portal.count:GetText() == "14" and isWhite(portal.count),
-    "Portal parent slice shows 14 in white, got: " .. tostring(portal.count and portal.count:GetText()))
-  check(badgeShown(teleport) and teleport.count:GetText() == "8" and isWhite(teleport.count),
-    "Teleport parent slice shows 8 in white")
+  check(badgeShown(portal) and portal.count:GetText() == "14" and isStocked(portal.count),
+    "Portal parent slice shows 14 in warm ivory, got: " .. tostring(portal.count and portal.count:GetText()))
+  check(isGoldRim(portal.countBadge) and isObsidianBacking(portal.countBadge),
+    "stocked badge uses dark obsidian backing and antique-gold rim")
+  check(portal.countBadge:GetParent() == portal and not portal.countBadge:IsMouseEnabled(),
+    "badge frame is a non-interactive child of its slice")
+  local bh = portal.countBadge:GetHeight()
+  check(bh >= 18 and bh <= 20, "badge height is 18-20px, got: " .. tostring(bh))
+  check(badgeShown(teleport) and teleport.count:GetText() == "8" and isStocked(teleport.count),
+    "Teleport parent slice shows 8 in warm ivory")
   check(badgeShown(slowfall) and slowfall.count:GetText() == "0" and isRed(slowfall.count),
-    "Slow Fall shows 0 in soft red")
-  check(badgeShown(intellect) and intellect.count:GetText() == "20" and isWhite(intellect.count),
-    "Intellect (knows Arcane Brilliance) shows 20 in white")
-  check(not badgeShown(water) and not badgeShown(talk) and not badgeShown(prof),
-    "Non-reagent slices hide their count badge")
+    "Slow Fall shows 0 in bright coral-red")
+  check(isRedGoldRim(slowfall.countBadge) and isCrimsonBacking(slowfall.countBadge),
+    "zero-count badge uses crimson-tinted obsidian backing and red-gold rim")
+  check(badgeShown(intellect) and intellect.count:GetText() == "20" and isStocked(intellect.count),
+    "Intellect (knows Arcane Brilliance) shows 20 in warm ivory")
+  check(portal.countBadge:GetWidth() > teleport.countBadge:GetWidth(),
+    "2-digit badge widens past 1-digit badge: " .. tostring(portal.countBadge:GetWidth()) .. " vs " .. tostring(teleport.countBadge:GetWidth()))
+  check(badgeHidden(water) and badgeHidden(talk) and badgeHidden(prof),
+    "Non-reagent slices hide their count badge (backing + rim + text)")
 
   -- Tooltip lines on main pie slices
   local pl, pc = tipLine(M, portal, "Reagent:")
@@ -195,14 +242,17 @@ do
   check(G.isOpen(), "Portal bubble is open")
   local org = ringButtonFor(M, "orgrimmar")
   local uc = ringButtonFor(M, "undercity")
-  check(badgeShown(org) and org.count:GetText() == "14" and isWhite(org.count),
-    "Orgrimmar bubble button shows 14")
+  check(badgeShown(org) and org.count:GetText() == "14" and isStocked(org.count)
+    and isGoldRim(org.countBadge) and isObsidianBacking(org.countBadge),
+    "Orgrimmar bubble button shows 14 in dark gold-rimmed badge")
   check(badgeShown(uc) and uc.count:GetText() == "14", "Undercity bubble button shows 14")
   local ol = tipLine(M, org, "Reagent:")
   check(ol == "Reagent: Rune of Portals (14)", "Orgrimmar tooltip: " .. tostring(ol))
-  -- Parent dimming behind open bubble
-  check(slowfall:GetAlpha() <= 0.15, "non-front slice dims behind open bubble: " .. tostring(slowfall:GetAlpha()))
-  check(portal:GetAlpha() >= 0.95, "front slice stays bright: " .. tostring(portal:GetAlpha()))
+  -- Parent dimming behind open bubble (badge inherits parent alpha cleanly)
+  check(slowfall:GetAlpha() <= 0.15 and effectiveAlpha(slowfall.countBadge) <= 0.15,
+    "non-front slice and its badge dim behind open bubble: " .. tostring(effectiveAlpha(slowfall.countBadge)))
+  check(portal:GetAlpha() >= 0.95 and effectiveAlpha(portal.countBadge) >= 0.95,
+    "front slice and its badge stay bright: " .. tostring(effectiveAlpha(portal.countBadge)))
 
   -- Live bag update while pie + bubble + tooltip are open
   M.opts.bags = { [0] = {
@@ -211,24 +261,34 @@ do
     -- Rune of Portals dropped to 0
   } }
   M.fire("BAG_UPDATE_DELAYED")
-  check(portal.count:GetText() == "0" and isRed(portal.count), "BAG_UPDATE_DELAYED updates parent slice to 0 red")
-  check(org.count:GetText() == "0" and isRed(org.count), "BAG_UPDATE_DELAYED updates open bubble button to 0 red")
+  check(portal.count:GetText() == "0" and isRed(portal.count)
+    and isRedGoldRim(portal.countBadge) and isCrimsonBacking(portal.countBadge),
+    "BAG_UPDATE_DELAYED updates parent slice to 0 coral-red + crimson badge")
+  check(org.count:GetText() == "0" and isRed(org.count)
+    and isRedGoldRim(org.countBadge) and isCrimsonBacking(org.countBadge),
+    "BAG_UPDATE_DELAYED updates open bubble button to 0 coral-red + crimson badge")
   local foundZero = false
   for _, line in ipairs(M.env.GameTooltip._lines or {}) do
     if line == "Reagent: Rune of Portals (0)" then foundZero = true end
   end
   check(foundZero, "BAG_UPDATE_DELAYED updates currently shown tooltip")
 
-  -- BAG_UPDATE also refreshes (and adding Light Feathers turns Slow Fall white)
+  -- BAG_UPDATE also refreshes (and adding Light Feathers turns Slow Fall stocked warm-ivory + gold rim)
   M.opts.bags = { [0] = {
     { id = 17032, count = 120 }, -- > 99 -> "99+"
     { id = 17056, count = 5 },   -- Light Feather now 5
     { id = 17020, count = 99 },  -- exact 99 -> "99"
   } }
   M.fire("BAG_UPDATE")
-  check(portal.count:GetText() == "99+" and isWhite(portal.count), "120 displays as 99+ in white: " .. tostring(portal.count:GetText()))
+  check(portal.count:GetText() == "99+" and isStocked(portal.count)
+    and isGoldRim(portal.countBadge) and isObsidianBacking(portal.countBadge),
+    "120 displays as 99+ in warm ivory on obsidian/gold: " .. tostring(portal.count:GetText()))
+  check(portal.countBadge:GetWidth() > intellect.countBadge:GetWidth(),
+    "99+ badge widens past 2-digit badge: " .. tostring(portal.countBadge:GetWidth()) .. " vs " .. tostring(intellect.countBadge:GetWidth()))
   check(org.count:GetText() == "99+", "bubble button displays 99+")
-  check(slowfall.count:GetText() == "5" and isWhite(slowfall.count), "Slow Fall updates to 5 white on BAG_UPDATE")
+  check(slowfall.count:GetText() == "5" and isStocked(slowfall.count)
+    and isGoldRim(slowfall.countBadge) and isObsidianBacking(slowfall.countBadge),
+    "Slow Fall updates to 5 stocked on BAG_UPDATE")
   check(intellect.count:GetText() == "99", "exact 99 displays as 99")
   local capLine = tipLine(M, org, "Reagent:")
   check(capLine == "Reagent: Rune of Portals (120)", "tooltip keeps exact count above 99: " .. tostring(capLine))
@@ -368,7 +428,7 @@ do
   tick(S, 0.4)
   local ww = ringButtonFor(S, "waterwalk")
   local wb = ringButtonFor(S, "waterbreathing")
-  check(badgeShown(ww) and ww.count:GetText() == "6" and isWhite(ww.count), "Water Walking shows 6 Fish Oil")
+  check(badgeShown(ww) and ww.count:GetText() == "6" and isStocked(ww.count), "Water Walking shows 6 Fish Oil")
   check(tipLine(S, ww, "Reagent:") == "Reagent: Fish Oil (6)", "Water Walking tooltip")
   check(badgeShown(wb) and wb.count:GetText() == "0" and isRed(wb.count), "Water Breathing shows 0 Shiny Fish Scales in red")
   check(tipLine(S, wb, "Reagent:") == "Reagent: Shiny Fish Scales (0)", "Water Breathing tooltip")
