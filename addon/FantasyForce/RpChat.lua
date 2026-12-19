@@ -943,6 +943,7 @@ rp.COMMANDS = {
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },
+  { "/rp ad [prof]", "Post an auto-curated Trade ad (/rp ad preview [prof] to inspect, /rp ad edit to customize)" },
   { "/rp restore", "Back to your voice's built-in lines (it asks first)" },
 }
 
@@ -1010,6 +1011,9 @@ if type(SlashCmdList) == "table" then
         said = rp.openEditor()
       elseif p.verb == "voice" then
         said = rp.openWizard()
+      elseif p.verb == "ad" then
+        if ns.rpTradeAd and ns.rpTradeAd.slash then said = ns.rpTradeAd.slash(p.rest)
+        else said = "Trade Ads aren't loaded here." end
       elseif p.verb == "restore" then
         if ui.confirmTyped("rprestore", "Put back the built-in lines? Your own lines and situations go.", function()
           R.restore(initDB(), rp.who())

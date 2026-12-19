@@ -311,12 +311,12 @@ do
     for _, r in ipairs(G.armed) do if r.sit.key == "professions" then return #r.items end end
     return 0
   end
-  check(armed() == 1, "one profession: a ring of one, armed: " .. armed())
+  check(armed() == 2, "one crafting profession + Trade Ad: a ring of two, armed: " .. armed())
   Z.spells.Tailoring = true
   Z.fire("SPELLS_CHANGED")
   tick(Z, 0.1)
   check(flyKeys(find(Z.ns.rp.list(), "professions")) == "tailoring,cooking", "Tailoring learned: in the ring")
-  check(armed() == 2, "and the snippets know it: " .. armed())
+  check(armed() == 3, "and the snippets know it (Tailoring + Cooking + Trade Ad): " .. armed())
 end
 
 -- ---------------------------------------------------------------- lines --
