@@ -676,3 +676,419 @@ do
   check(#C2.blocked == 0, "zero blocked actions: " .. table.concat(C2.blocked, "; "))
   check(#FakeGame.tainted(C2) == 0, "zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(C2), "; "))
 end
+
+-- -- 7. WoW Forever ADDON_ACTION_BLOCKED (UNKNOWN()) fallback, session latch & ordering --
+do
+  local function assertNoBlockedChat(c, fromIdx, label)
+    local foundReady = false
+    for i = fromIdx + 1, #c.chat do
+      local line = tostring(c.chat[i] or "")
+      check(not line:lower():find("blocked", 1, true), label .. ": must never print 'blocked': " .. line)
+      if line:find("Trade ad ready in chat — press Enter to post.", 1, true) then
+        foundReady = true
+      end
+    end
+    check(foundReady, label .. ": prints friendly ready-in-chat line")
+  end
+
+  local function traceSteps(trace)
+    local out = {}
+    for i, e in ipairs(trace) do out[i] = e.step end
+    return table.concat(out, " -> ")
+  end
+
+  local function hookTrace(c, blockChannel)
+    local trace = {}
+    local attempts, blockedEvents = 0, 0
+    local origSend = c.env.C_ChatInfo.SendChatMessage
+    c.env.C_ChatInfo.SendChatMessage = function(msg, chatType, lang, target)
+      if chatType == "CHANNEL" then
+        attempts = attempts + 1
+        trace[#trace + 1] = {
+          step = "send",
+          shown = c.ns.rpWheel.shown(),
+          live = (c.hardware or 0) > 0 and not c.hardwareSpent,
+          esc = c.keyCommand("ESCAPE"),
+          msg = msg,
+          target = target,
+        }
+        if blockChannel then
+          blockedEvents = blockedEvents + 1
+          c.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "UNKNOWN()")
+          return
+        end
+      end
+      return origSend(msg, chatType, lang, target)
+    end
+    c.gameFns["C_ChatInfo.SendChatMessage"] = c.env.C_ChatInfo.SendChatMessage
+    local origClose = c.ns.rpWheel.close
+    c.ns.rpWheel.close = function(...)
+      trace[#trace + 1] = { step = "close", shown = c.ns.rpWheel.shown() }
+      return origClose(...)
+    end
+    c.opts.openChat = function(text)
+      trace[#trace + 1] = {
+        step = "openChat",
+        shown = c.ns.rpWheel.shown(),
+        esc = c.keyCommand("ESCAPE"),
+        text = text,
+      }
+    end
+    return trace, function() return attempts, blockedEvents end, function()
+      for i = #trace, 1, -1 do trace[i] = nil end
+    end
+  end
+
+  -- 7a. TA.openChat helper & preview prefixing (city vs outside city, plus fallback when ChatFrame_OpenChat is absent)
+  do
+    local c = mk({
+      known = with(MAGE, { Enchanting = true, Fishing = true }),
+      profs = { { name = "Enchanting", skill = 300, max = 300 } },
+      tradeskill = { prof = "Enchanting", skill = 300, link = LONG_ENCHANT_LINK, list = AZUJIN_ENCHANTS },
+      tradeChannel = 2,
+    })
+    c.fire("TRADE_SKILL_SHOW")
+    local TA = c.ns.rpTradeAd
+    check(type(TA.openChat) == "function", "TA.openChat helper exported")
+
+    -- Preview in city (/2)
+    c.openedChat = nil
+    local okCity, adCity, modeCity = TA.send("Enchanting", true)
+    check(okCity and modeCity == "preview", "preview returns true, ad, 'preview'")
+    check(c.openedChat == "/2 " .. adCity.text, "preview in city prefixes /2: " .. tostring(c.openedChat))
+    check(c.openedChat:find(LONG_ENCHANT_LINK, 1, true), "preview preserves clickable [Enchanting] hyperlink")
+
+    -- Preview in city with non-standard Trade channel (/4)
+    c.channels = { { 1, "General - Orgrimmar", false }, { 4, "Trade - City", false } }
+    c.openedChat = nil
+    local ok4, ad4 = TA.send("Enchanting", true)
+    check(ok4 and c.openedChat == "/4 " .. ad4.text, "preview uses active Trade channel ID (/4)")
+    c.channels = nil
+
+    -- Preview outside city (no /2 prefix)
+    c.tradeChannel = false
+    c.openedChat = nil
+    local okWild, adWild = TA.send("Enchanting", true)
+    check(okWild and c.openedChat == adWild.text, "preview outside city omits /2 prefix: " .. tostring(c.openedChat))
+
+    -- Fallback when ChatFrame_OpenChat is unavailable
+    local origOpen = c.env.ChatFrame_OpenChat
+    c.env.ChatFrame_OpenChat = nil
+    local chatN = #c.chat
+    TA.openChat("hello trade", 2)
+    check(#c.chat == chatN + 1 and tostring(c.chat[#c.chat]):find("hello trade", 1, true),
+      "TA.openChat falls back to print_ when ChatFrame_OpenChat is unavailable")
+    c.env.ChatFrame_OpenChat = origOpen
+  end
+
+  -- 7b. 1-craft pie flick (FLYOUT.released) & tap click (FLYOUT.click) under ADDON_ACTION_BLOCKED: UNKNOWN()
+  do
+    local C1 = mk({
+      known = with(MAGE, { Enchanting = true, Disenchant = true, Fishing = true }),
+      profs = { { name = "Enchanting", skill = 300, max = 300 } },
+      tradeskill = { prof = "Enchanting", skill = 300, link = LONG_ENCHANT_LINK, list = AZUJIN_ENCHANTS },
+      tradeChannel = 2,
+    })
+    C1.fire("TRADE_SKILL_SHOW")
+    local W1, G1, TA1 = C1.ns.rpWheel, C1.ns.rpPieRing, C1.ns.rpTradeAd
+    local trace, stats, clearTrace = hookTrace(C1, true)
+
+    -- 1st try: held-flick release on Trade Ad -> tries SendChatMessage FIRST (unspent hardware), gets UNKNOWN(),
+    -- latches TA.channelBlocked, closes pie BEFORE ChatFrame_OpenChat("/2 " .. ad.text), prints friendly line
+    flickTo(C1, "professions")
+    local taHeld = ringButtonFor(C1, "tradead")
+    local rx1, ry1 = G1.ringCentre()
+    mouse(C1, rx1 + math.sin(taHeld.angle) * 70, ry1 + math.cos(taHeld.angle) * 70)
+    tick(C1, 0.1)
+    local chatBefore = #C1.chat
+    C1.openedChat = nil
+    FakeGame.keyUp(C1, "T")
+    tick(C1, 0.2)
+    local att, blk = stats()
+    check(att == 1 and blk == 1, "1-craft flick attempted SendChatMessage once and hit 1 block: " .. att .. "/" .. blk)
+    check(TA1.channelBlocked == true, "1-craft flick latched TA.channelBlocked = true")
+    check(not C1.ns.AccentChat.hooks.blocked, "blocked Trade channel never disables Accent chat line")
+    check(traceSteps(trace) == "send -> close -> openChat",
+      "1-craft flick order is send -> close -> openChat, got: " .. traceSteps(trace))
+    check(trace[1].shown and trace[1].live, "1-craft flick SendChatMessage ran while wheel open & hardware unspent")
+    check(not trace[3].shown and trace[3].esc == nil, "1-craft flick closed wheel & cleared Escape before openChat")
+    check(type(C1.openedChat) == "string" and C1.openedChat:sub(1, 3) == "/2 " and C1.openedChat:find(LONG_ENCHANT_LINK, 1, true),
+      "1-craft flick opened /2 chat with clickable [Enchanting] hyperlink: " .. tostring(C1.openedChat))
+    assertNoBlockedChat(C1, chatBefore, "1-craft flick")
+
+    -- 2nd try (latched!): tap click on Trade Ad -> skips SendChatMessage cleanly (0 new blocked events!),
+    -- closes pie BEFORE ChatFrame_OpenChat("/2 " .. ad.text)
+    clearTrace()
+    mouse(C1, CX, CY)
+    FakeGame.keyDown(C1, "T")
+    FakeGame.keyUp(C1, "T")
+    tick(C1, 0.4)
+    FakeGame.click(C1, sliceFor(C1, "professions"), "LeftButton")
+    tick(C1, 0.5)
+    chatBefore = #C1.chat
+    C1.openedChat = nil
+    FakeGame.click(C1, ringButtonFor(C1, "tradead"), "LeftButton")
+    tick(C1, 0.2)
+    att, blk = stats()
+    check(att == 1 and blk == 1, "1-craft 2nd click skipped SendChatMessage (0 new blocks): " .. att .. "/" .. blk)
+    check(traceSteps(trace) == "close -> openChat",
+      "1-craft latched click order is close -> openChat, got: " .. traceSteps(trace))
+    check(not trace[2].shown and trace[2].esc == nil, "1-craft latched click closed wheel & cleared Escape before openChat")
+    check(type(C1.openedChat) == "string" and C1.openedChat:sub(1, 3) == "/2 " and C1.openedChat:find(LONG_ENCHANT_LINK, 1, true),
+      "1-craft latched click opened /2 chat with clickable [Enchanting] hyperlink")
+    assertNoBlockedChat(C1, chatBefore, "1-craft latched click")
+
+    -- Reset latch & test 1-craft tap click as the FIRST blocked event
+    TA1.resetChannelBlock()
+    check(not TA1.channelBlocked, "TA.resetChannelBlock clears latch")
+    clearTrace()
+    mouse(C1, CX, CY)
+    FakeGame.keyDown(C1, "T")
+    FakeGame.keyUp(C1, "T")
+    tick(C1, 0.4)
+    FakeGame.click(C1, sliceFor(C1, "professions"), "LeftButton")
+    tick(C1, 0.5)
+    chatBefore = #C1.chat
+    C1.openedChat = nil
+    FakeGame.click(C1, ringButtonFor(C1, "tradead"), "LeftButton")
+    tick(C1, 0.2)
+    att, blk = stats()
+    check(att == 2 and blk == 2 and TA1.channelBlocked == true, "1-craft fresh tap click attempted once and re-latched")
+    check(traceSteps(trace) == "send -> close -> openChat",
+      "1-craft fresh tap click order is send -> close -> openChat, got: " .. traceSteps(trace))
+    check(trace[1].shown and trace[1].live, "1-craft fresh tap click SendChatMessage ran with unspent hardware")
+    check(not trace[3].shown and trace[3].esc == nil, "1-craft fresh tap click closed wheel before openChat")
+    assertNoBlockedChat(C1, chatBefore, "1-craft fresh tap click")
+
+    -- Shift-click in city pre-fills /2 and closes wheel BEFORE openChat without touching SendChatMessage
+    clearTrace()
+    mouse(C1, CX, CY)
+    FakeGame.keyDown(C1, "T")
+    FakeGame.keyUp(C1, "T")
+    tick(C1, 0.4)
+    FakeGame.click(C1, sliceFor(C1, "professions"), "LeftButton")
+    tick(C1, 0.5)
+    C1.shift = true
+    C1.openedChat = nil
+    FakeGame.click(C1, ringButtonFor(C1, "tradead"), "LeftButton")
+    C1.shift = false
+    tick(C1, 0.2)
+    check(traceSteps(trace) == "close -> openChat",
+      "1-craft Shift-click order is close -> openChat, got: " .. traceSteps(trace))
+    check(type(C1.openedChat) == "string" and C1.openedChat:sub(1, 3) == "/2 " and C1.openedChat:find(LONG_ENCHANT_LINK, 1, true),
+      "1-craft Shift-click in city pre-fills /2 with hyperlink")
+    check(#FakeGame.tainted(C1) == 0, "1-craft fallback zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(C1), "; "))
+  end
+
+  -- 7c. 2-craft sub-nest flick (G.released), tap click (G.clickSub), Picker postBtn, and /rp ad under UNKNOWN()
+  do
+    local C2 = mk({
+      known = with(MAGE, { Enchanting = true, Disenchant = true, Tailoring = true, Fishing = true }),
+      profs = {
+        { name = "Enchanting", skill = 300, max = 300 },
+        { name = "Tailoring", skill = 300, max = 300 },
+      },
+      tradeskill = { prof = "Enchanting", skill = 300, link = LONG_ENCHANT_LINK, list = AZUJIN_ENCHANTS },
+      tradeChannel = 2,
+    })
+    C2.fire("TRADE_SKILL_SHOW")
+    C2.opts.tradeskill = {
+      prof = "Tailoring",
+      skill = 300,
+      link = "|cffffd000|Htrade:Player-1:3908:300:300:TAIL|h[Tailoring]|h|r",
+      list = { { id = 18445, name = "Bottomless Bag" }, { id = 18405, name = "Mooncloth Bag" } },
+    }
+    C2.fire("TRADE_SKILL_SHOW")
+    C2.opts.tradeskill = nil
+    local G2, TA2 = C2.ns.rpPieRing, C2.ns.rpTradeAd
+    local trace, stats, clearTrace = hookTrace(C2, true)
+
+    -- 2-craft sub-nest flick (G.released) on Enchanting Ad
+    flickTo(C2, "professions")
+    local taHeld2 = ringButtonFor(C2, "tradead")
+    local rx2, ry2 = G2.ringCentre()
+    local tx2, ty2 = centre(C2, taHeld2)
+    local dx2, dy2 = tx2 - rx2, ty2 - ry2
+    local d2 = sqrt(dx2 * dx2 + dy2 * dy2)
+    mouse(C2, tx2 + dx2 / d2 * 38, ty2 + dy2 / d2 * 38)
+    tick(C2, 0.35)
+    local enchHeldSub = subButtonFor(C2, "tradead_enchanting")
+    local sx2, sy2 = centre(C2, enchHeldSub)
+    mouse(C2, sx2, sy2)
+    tick(C2, 0.1)
+    local chatBefore = #C2.chat
+    C2.openedChat = nil
+    FakeGame.keyUp(C2, "T")
+    tick(C2, 0.2)
+    local att, blk = stats()
+    check(att == 1 and blk == 1 and TA2.channelBlocked == true, "2-craft sub-nest flick hit 1 block and latched")
+    check(traceSteps(trace) == "send -> close -> openChat",
+      "2-craft sub-nest flick order is send -> close -> openChat, got: " .. traceSteps(trace))
+    check(trace[1].shown and trace[1].live, "2-craft sub-nest flick SendChatMessage ran with unspent hardware")
+    check(not trace[3].shown and trace[3].esc == nil, "2-craft sub-nest flick closed wheel & cleared Escape before openChat")
+    check(type(C2.openedChat) == "string" and C2.openedChat:sub(1, 3) == "/2 " and C2.openedChat:find(LONG_ENCHANT_LINK, 1, true),
+      "2-craft sub-nest flick opened /2 chat with clickable [Enchanting] link")
+    assertNoBlockedChat(C2, chatBefore, "2-craft sub-nest flick")
+
+    -- 2nd try (latched!): 2-craft sub-nest tap click (G.clickSub) -> 0 new SendChatMessage calls!
+    clearTrace()
+    mouse(C2, CX, CY)
+    FakeGame.keyDown(C2, "T")
+    FakeGame.keyUp(C2, "T")
+    tick(C2, 0.4)
+    FakeGame.click(C2, sliceFor(C2, "professions"), "LeftButton")
+    tick(C2, 0.5)
+    ringButtonFor(C2, "tradead")._scripts.OnEnter(ringButtonFor(C2, "tradead"))
+    tick(C2, 0.4)
+    chatBefore = #C2.chat
+    C2.openedChat = nil
+    FakeGame.click(C2, subButtonFor(C2, "tradead_enchanting"), "LeftButton")
+    tick(C2, 0.2)
+    att, blk = stats()
+    check(att == 1 and blk == 1, "2-craft sub-nest latched click skipped SendChatMessage (0 new blocks)")
+    check(traceSteps(trace) == "close -> openChat",
+      "2-craft sub-nest latched click order is close -> openChat, got: " .. traceSteps(trace))
+    check(not trace[2].shown and trace[2].esc == nil, "2-craft sub-nest click closed wheel & cleared Escape before openChat")
+    check(type(C2.openedChat) == "string" and C2.openedChat:sub(1, 3) == "/2 " and C2.openedChat:find(LONG_ENCHANT_LINK, 1, true),
+      "2-craft sub-nest click opened /2 chat with clickable [Enchanting] link")
+    assertNoBlockedChat(C2, chatBefore, "2-craft sub-nest latched click")
+
+    -- Reset latch & test 2-craft sub-nest tap click as fresh blocked event
+    TA2.channelBlocked = nil
+    clearTrace()
+    mouse(C2, CX, CY)
+    FakeGame.keyDown(C2, "T")
+    FakeGame.keyUp(C2, "T")
+    tick(C2, 0.4)
+    FakeGame.click(C2, sliceFor(C2, "professions"), "LeftButton")
+    tick(C2, 0.5)
+    ringButtonFor(C2, "tradead")._scripts.OnEnter(ringButtonFor(C2, "tradead"))
+    tick(C2, 0.4)
+    chatBefore = #C2.chat
+    C2.openedChat = nil
+    FakeGame.click(C2, subButtonFor(C2, "tradead_enchanting"), "LeftButton")
+    tick(C2, 0.2)
+    att, blk = stats()
+    check(att == 2 and blk == 2 and TA2.channelBlocked == true, "2-craft sub-nest fresh tap click blocked & re-latched")
+    check(traceSteps(trace) == "send -> close -> openChat",
+      "2-craft sub-nest fresh tap click order is send -> close -> openChat, got: " .. traceSteps(trace))
+    check(trace[1].shown and trace[1].live, "2-craft sub-nest fresh click SendChatMessage ran with unspent hardware")
+    assertNoBlockedChat(C2, chatBefore, "2-craft sub-nest fresh click")
+
+    -- Customizer Picker "Post to Trade" button (p.postBtn): fresh block + latched repeat
+    TA2.resetChannelBlock()
+    TA2.openPicker("Enchanting")
+    clearTrace()
+    chatBefore = #C2.chat
+    C2.openedChat = nil
+    FakeGame.click(C2, TA2.picker.postBtn, "LeftButton")
+    att, blk = stats()
+    check(att == 3 and blk == 3 and TA2.channelBlocked == true, "picker postBtn attempted SendChatMessage and latched")
+    check(type(C2.openedChat) == "string" and C2.openedChat:sub(1, 3) == "/2 " and C2.openedChat:find(LONG_ENCHANT_LINK, 1, true),
+      "picker postBtn fell back to /2 chat with clickable [Enchanting] link")
+    check(TA2.picker.statusText:GetText() == "Ready in chat — press Enter to post.",
+      "picker statusText says ready in chat: " .. tostring(TA2.picker.statusText:GetText()))
+    local sr, sg, sb = TA2.picker.statusText:GetTextColor()
+    check(math.abs(sr - 0.55) < 0.02 and math.abs(sg - 0.85) < 0.02 and math.abs(sb - 1) < 0.02,
+      "picker statusText is warm sky-blue")
+    assertNoBlockedChat(C2, chatBefore, "picker postBtn")
+
+    -- Picker postBtn 2nd click (latched) -> skips SendChatMessage
+    chatBefore = #C2.chat
+    C2.openedChat = nil
+    FakeGame.click(C2, TA2.picker.postBtn, "LeftButton")
+    att, blk = stats()
+    check(att == 3 and blk == 3, "picker postBtn 2nd click skipped SendChatMessage")
+    check(type(C2.openedChat) == "string" and C2.openedChat:sub(1, 3) == "/2 ", "picker postBtn 2nd click opened /2 chat")
+    TA2.picker.frame:Hide()
+
+    -- /rp ad slash command: fresh block + latched repeat
+    TA2.resetChannelBlock()
+    chatBefore = #C2.chat
+    C2.openedChat = nil
+    FakeGame.runSlash(C2, "/rp ad enchanting")
+    att, blk = stats()
+    check(att == 4 and blk == 4 and TA2.channelBlocked == true, "/rp ad hit block and latched")
+    check(type(C2.openedChat) == "string" and C2.openedChat:sub(1, 3) == "/2 " and C2.openedChat:find(LONG_ENCHANT_LINK, 1, true),
+      "/rp ad fell back to /2 chat with clickable [Enchanting] link")
+    assertNoBlockedChat(C2, chatBefore, "/rp ad")
+
+    chatBefore = #C2.chat
+    C2.openedChat = nil
+    FakeGame.runSlash(C2, "/rp ad enchanting")
+    att, blk = stats()
+    check(att == 4 and blk == 4, "/rp ad 2nd run skipped SendChatMessage")
+    check(type(C2.openedChat) == "string" and C2.openedChat:sub(1, 3) == "/2 ", "/rp ad 2nd run opened /2 chat")
+    assertNoBlockedChat(C2, chatBefore, "/rp ad 2nd run")
+
+    -- Combat safety & zero taint
+    FakeGame.enterCombat(C2)
+    flickTo(C2, "professions")
+    FakeGame.keyUp(C2, "T")
+    tick(C2, 0.2)
+    FakeGame.leaveCombat(C2)
+    check(#C2.blocked == 0, "blocked-fallback client: zero blocked actions in combat: " .. table.concat(C2.blocked, "; "))
+    check(#FakeGame.tainted(C2) == 0, "blocked-fallback client: zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(C2), "; "))
+  end
+
+  -- 7d. Direct CHANNEL send when client permits it: SendChatMessage runs BEFORE wheel.close(), 1 click, green picker status
+  do
+    local C3 = mk({
+      known = with(MAGE, { Enchanting = true, Tailoring = true, Fishing = true }),
+      profs = {
+        { name = "Enchanting", skill = 300, max = 300 },
+        { name = "Tailoring", skill = 300, max = 300 },
+      },
+      tradeskill = { prof = "Enchanting", skill = 300, link = LONG_ENCHANT_LINK, list = AZUJIN_ENCHANTS },
+      tradeChannel = 2,
+    })
+    C3.fire("TRADE_SKILL_SHOW")
+    local G3, TA3 = C3.ns.rpPieRing, C3.ns.rpTradeAd
+    local trace, stats, clearTrace = hookTrace(C3, false)
+
+    -- Sub-nest flick direct send
+    flickTo(C3, "professions")
+    local taHeld3 = ringButtonFor(C3, "tradead")
+    local rx3, ry3 = G3.ringCentre()
+    local tx3, ty3 = centre(C3, taHeld3)
+    local dx3, dy3 = tx3 - rx3, ty3 - ry3
+    local d3 = sqrt(dx3 * dx3 + dy3 * dy3)
+    mouse(C3, tx3 + dx3 / d3 * 38, ty3 + dy3 / d3 * 38)
+    tick(C3, 0.35)
+    local sx3, sy3 = centre(C3, subButtonFor(C3, "tradead_enchanting"))
+    mouse(C3, sx3, sy3)
+    tick(C3, 0.1)
+    C3.openedChat = nil
+    FakeGame.keyUp(C3, "T")
+    tick(C3, 0.2)
+    local att, blk = stats()
+    check(att == 1 and blk == 0 and not TA3.channelBlocked, "direct sub-nest flick sent cleanly without latching")
+    check(traceSteps(trace) == "send -> close", "direct sub-nest flick order is send -> close, got: " .. traceSteps(trace))
+    check(trace[1].shown and trace[1].live, "direct sub-nest flick sent before wheel.close with unspent hardware")
+    check(C3.openedChat == nil, "direct send did not open chat box")
+
+    -- Picker postBtn shows green "Posted to Trade (/2)." when direct send succeeds
+    TA3.openPicker("Enchanting")
+    FakeGame.click(C3, TA3.picker.postBtn, "LeftButton")
+    check(TA3.picker.statusText:GetText() == "Posted to Trade (/2).",
+      "direct picker postBtn shows green posted text: " .. tostring(TA3.picker.statusText:GetText()))
+    local gr, gg, gb = TA3.picker.statusText:GetTextColor()
+    check(math.abs(gr - 0.35) < 0.02 and math.abs(gg - 0.95) < 0.02 and math.abs(gb - 0.45) < 0.02,
+      "direct picker postBtn statusText is green")
+    TA3.picker.frame:Hide()
+    check(#FakeGame.tainted(C3) == 0, "direct send client: zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(C3), "; "))
+
+    -- Non-block error still calls beforeChat, prints rp.whyNot, does not latch TA.channelBlocked
+    local origSend3 = C3.env.C_ChatInfo.SendChatMessage
+    C3.env.C_ChatInfo.SendChatMessage = function() error("unexpected throttle") end
+    C3.gameFns["C_ChatInfo.SendChatMessage"] = C3.env.C_ChatInfo.SendChatMessage
+    local closedErr = false
+    local okErr = TA3.send("Enchanting", false, { beforeChat = function() closedErr = true end })
+    check(not okErr and closedErr and not TA3.channelBlocked,
+      "non-block error closes pie, returns false, and does not latch channelBlocked")
+    check(tostring(C3.chat[#C3.chat]):find("unexpected throttle", 1, true),
+      "non-block error prints rp.whyNot(why): " .. tostring(C3.chat[#C3.chat]))
+    C3.env.C_ChatInfo.SendChatMessage = origSend3
+    C3.gameFns["C_ChatInfo.SendChatMessage"] = origSend3
+  end
+end

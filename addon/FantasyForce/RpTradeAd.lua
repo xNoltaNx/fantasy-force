@@ -819,34 +819,80 @@ function TA.tradeChannel()
   return nil
 end
 
+-- Pre-fills the game's chat box with "/<tradeId> <text>" when in Trade, or plain text outside a city.
+function TA.openChat(text, tradeId)
+  local line = type(tradeId) == "number" and ("/" .. tostring(tradeId) .. " " .. text) or text
+  if type(ChatFrame_OpenChat) == "function" then
+    pcall(ChatFrame_OpenChat, line)
+    return true
+  end
+  print_(text)
+  return false
+end
+
+function TA.resetChannelBlock()
+  TA.channelBlocked = nil
+end
+
+local function isChannelBlock(why)
+  local s = str(why)
+  if s == "" then return false end
+  if strfind(s, "%(%)") or strfind(s, "SendChatMessage", 1, true) then return true end
+  local up = s:upper()
+  return strfind(up, "UNKNOWN", 1, true) ~= nil
+    or strfind(up, "BLOCKED", 1, true) ~= nil
+    or strfind(up, "FORBIDDEN", 1, true) ~= nil
+    or strfind(up, "ADDON_ACTION", 1, true) ~= nil
+end
+
 function TA.send(profName, previewOnly, opts)
+  local beforeChat = type(opts) == "table" and type(opts.beforeChat) == "function" and opts.beforeChat or nil
+  local function closeBeforeChat()
+    if beforeChat then
+      local fn = beforeChat
+      beforeChat = nil
+      pcall(fn)
+    end
+  end
   local prof = profName and canonicalProf(profName) or nil
   if not prof then
     local crafts = TA.knownCrafts()
     prof = crafts[1]
   end
   if not prof then
+    closeBeforeChat()
     print_("No crafting professions known yet.")
     return false
   end
   local recipes = TA.recipes(prof)
   if #recipes == 0 then
+    closeBeforeChat()
     print_("Open your " .. prof .. " window once so FantasyForce can read your recipes and link.")
     return false
   end
   local ad = TA.format(prof, opts)
   if previewOnly then
-    if type(ChatFrame_OpenChat) == "function" then
-      pcall(ChatFrame_OpenChat, ad.text)
-    else
-      print_(ad.text)
-    end
-    return true, ad
+    closeBeforeChat()
+    TA.openChat(ad.text, TA.tradeChannel())
+    return true, ad, "preview"
   end
   local tradeId = TA.tradeChannel()
   if not tradeId then
+    closeBeforeChat()
     print_("Step into a city to post your " .. prof .. " ad in Trade (or Shift-click to preview in chat).")
     return false
+  end
+  local function openInChat()
+    closeBeforeChat()
+    TA.openChat(ad.text, tradeId)
+    print_("Trade ad ready in chat — press Enter to post.")
+    if ad.style == "rp" and not (type(opts) == "table" and opts.keepVariant) then
+      TA.nextVariant(prof)
+    end
+    return true, ad, "chat"
+  end
+  if TA.channelBlocked then
+    return openInChat()
   end
   local ok, why
   if AccentChat and type(AccentChat.send) == "function" then
@@ -854,19 +900,26 @@ function TA.send(profName, previewOnly, opts)
   else
     local fn = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     if type(fn) ~= "function" then
+      closeBeforeChat()
       print_("this game won't let addons send chat.")
       return false
     end
     ok, why = pcall(fn, ad.text, "CHANNEL", nil, tradeId)
   end
   if not ok then
+    if isChannelBlock(why) then
+      TA.channelBlocked = true
+      return openInChat()
+    end
+    closeBeforeChat()
     print_(rp.whyNot(why))
     return false
   end
+  closeBeforeChat()
   if ad.style == "rp" and not (type(opts) == "table" and opts.keepVariant) then
     TA.nextVariant(prof)
   end
-  return true, ad
+  return true, ad, "sent"
 end
 
 -- /rp ad [preview|edit] [profession]
@@ -1136,10 +1189,15 @@ function TA.makePicker()
   local footY = -492
   p.postBtn = ui.button(f, 12, footY, 118, "Post to Trade", function()
     if not p.prof then return end
-    local ok = TA.send(p.prof, false)
+    local ok, _, mode = TA.send(p.prof, false)
     if ok then
-      p.statusText:SetText("Posted to Trade (/2).")
-      p.statusText:SetTextColor(0.35, 0.95, 0.45)
+      if mode == "chat" then
+        p.statusText:SetText("Ready in chat — press Enter to post.")
+        p.statusText:SetTextColor(0.55, 0.85, 1)
+      else
+        p.statusText:SetText("Posted to Trade (/2).")
+        p.statusText:SetTextColor(0.35, 0.95, 0.45)
+      end
       TA.drawPicker()
     else
       p.statusText:SetText("Step into a city to post (or Preview).")
