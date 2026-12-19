@@ -10620,7 +10620,7 @@ RL.BANTER = {
         { "say", "Anytime, %t! A troll always looks out for a dry-boned guildmate!", "WAVE" },
       },
       sorry = {
-        { "say", "My bad, %t! Hope I did not knock a rib loose there!", "SHY" },
+        { "say", "My bad, %t! Hope I did not knock a rib loose there!" },
         { "emote", "winces and pats %t on the arm. \"Ah, tough break, {pal}. At least you cannot die twice!\"", "NO" },
       },
       laugh = {
@@ -10668,7 +10668,7 @@ RL.BANTER = {
         { "say", "Anytime, %t! Consider it thanks for blocking the wind for the rest of us!", "CHUCKLE" },
       },
       sorry = {
-        { "say", "My bad, %t! Good thing it takes a lot more than that to rattle a tauren!", "SHY" },
+        { "say", "My bad, %t! Good thing it takes a lot more than that to rattle a tauren!" },
         { "say", "Ah, rough break, %t! May the Earth Mother send kinder grass your way!", "BOW" },
       },
       laugh = {
@@ -10716,7 +10716,7 @@ RL.BANTER = {
         { "say", "Zug zug, %t! Happy to lend a hand to a proper orc!", "NOD" },
       },
       sorry = {
-        { "say", "My bad, %t! Easy on the axe, {pal}, I am on your side!", "SHY" },
+        { "say", "My bad, %t! Easy on the axe, {pal}, I am on your side!" },
         { "say", "Rough break, %t! Shake it off -- nothing keeps an orc down for long!", "NOD" },
       },
       laugh = {
@@ -10763,7 +10763,7 @@ RL.BANTER = {
         { "say", "Anytime, %t! Us trolls have to stick together out here!", "CHUCKLE" },
       },
       sorry = {
-        { "say", "My bad, %t! Blame it on bad juju, {pal}!", "SHY" },
+        { "say", "My bad, %t! Blame it on bad juju, {pal}!" },
         { "say", "Ah, rough break, %t! Da loa owe you a lucky roll after that one!", "NO" },
       },
       laugh = {
@@ -10809,7 +10809,7 @@ RL.BANTER = {
         { "say", "Happy to help, %t! Keep soaring high for the guild!", "NOD" },
       },
       sorry = {
-        { "say", "My bad, %t! Hope I did not ruffle any feathers there!", "SHY" },
+        { "say", "My bad, %t! Hope I did not ruffle any feathers there!" },
         { "say", "Tough break, %t! Better winds ahead, {pal}!", "NOD" },
       },
       laugh = {
@@ -10904,7 +10904,7 @@ RL.BANTER = {
         { "say", "Anytime, %t! Between us, the Alliance does not stand a chance!", "FLEX" },
       },
       sorry = {
-        { "say", "My bad, %t! Even an orc has to step careful around hooves that size!", "SHY" },
+        { "say", "My bad, %t! Even an orc has to step careful around hooves that size!" },
         { "say", "Hard luck, %t! Stand firm like the mesas of Mulgore!", "NOD" },
       },
       laugh = {
@@ -10950,7 +10950,7 @@ RL.BANTER = {
         { "say", "Anytime, %t! Just do not try any apothecary tonics on me in return!", "CHUCKLE" },
       },
       sorry = {
-        { "say", "My bad, %t! Did not mean to chip an elbow there!", "SHY" },
+        { "say", "My bad, %t! Did not mean to chip an elbow there!" },
         { "say", "Tough break, %t! Good thing the Forsaken are too stubborn to stay down!", "NOD" },
       },
       laugh = {
@@ -11042,7 +11042,7 @@ RL.BANTER = {
         { "say", "Happy to help, %t! Keep those winds at our back!", "WAVE" },
       },
       sorry = {
-        { "say", "My bad, %t! Orcs are heavy-footed, did not mean to scatter your feathers!", "SHY" },
+        { "say", "My bad, %t! Orcs are heavy-footed, did not mean to scatter your feathers!" },
         { "say", "Tough break, %t! Even a storm clears eventually!", "NOD" },
       },
       laugh = {
@@ -11229,7 +11229,7 @@ RL.BANTER = {
         { "say", "You are welcome, %t! May the grass stay sweet beneath your hooves!", "BOW" },
       },
       sorry = {
-        { "say", "Forgive me, %t! Too many horns in one narrow trail!", "SHY" },
+        { "say", "Forgive me, %t! Too many horns in one narrow trail!" },
         { "say", "My apologies, %t. May Mu'sha bring calmer skies tonight!", "BOW" },
       },
       laugh = {
@@ -11325,7 +11325,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t. I would offer you my heart in remorse, if I still had one.", "BOW" },
-        { "say", "Unfortunate, %t. Still, you have far more hide to shrug it off than I do.", "SHY" },
+        { "say", "Unfortunate, %t. Still, you have far more hide to shrug it off than I do." },
       },
       laugh = {
         { "say", "Heh! Careful with that thunderous laugh, %t -- you are rattling my fillings!", "CHUCKLE" },
@@ -11371,7 +11371,7 @@ RL.BANTER = {
       },
       sorry = {
         { "say", "My apologies, %t. Blame the cold fingers.", "BOW" },
-        { "say", "Rough break, %t. Still breathing, though, which puts you ahead of me.", "SHY" },
+        { "say", "Rough break, %t. Still breathing, though, which puts you ahead of me." },
       },
       laugh = {
         { "say", "Heh! That troll cackle is almost as eerie as Tirisfal at midnight, %t.", "CHUCKLE" },
@@ -11557,7 +11557,7 @@ RL.BANTER = {
         { "say", "Think nothing of it, %t! Friends of the Horde share the sky!", "NOD" },
       },
       sorry = {
-        { "say", "Forgive me, %t! I am still learning how to walk instead of glide!", "SHY" },
+        { "say", "Forgive me, %t! I am still learning how to walk instead of glide!" },
         { "say", "Tough break, %t! May kinder winds carry your next roll!", "NOD" },
       },
       laugh = {
@@ -11603,7 +11603,7 @@ RL.BANTER = {
         { "say", "Anytime, %t! Just spare my feathers on the celebratory shoulder-claps!", "CHUCKLE" },
       },
       sorry = {
-        { "say", "Forgive me, %t! Caught an awkward crosswind there!", "SHY" },
+        { "say", "Forgive me, %t! Caught an awkward crosswind there!" },
         { "say", "Rough break, %t! Stand strong -- no gale bends an orc!", "NOD" },
       },
       laugh = {
@@ -11649,7 +11649,7 @@ RL.BANTER = {
         { "say", "You are welcome, %t! May An'she warm every step!", "WAVE" },
       },
       sorry = {
-        { "say", "My apologies, %t! Even the wind bumps into a mountain now and then!", "SHY" },
+        { "say", "My apologies, %t! Even the wind bumps into a mountain now and then!" },
         { "say", "A hard gust, %t. Calmer skies ahead!", "NOD" },
       },
       laugh = {
@@ -11695,7 +11695,7 @@ RL.BANTER = {
         { "say", "Gladly done, %t! Anytime you need a tailwind!", "NOD" },
       },
       sorry = {
-        { "say", "My apologies, %t! Did not mean to blow dust into those sockets!", "SHY" },
+        { "say", "My apologies, %t! Did not mean to blow dust into those sockets!" },
         { "say", "Tough break, %t. Better skies -- or quieter crypts -- ahead!", "NOD" },
       },
       laugh = {
@@ -11741,7 +11741,7 @@ RL.BANTER = {
         { "say", "Think nothing of it, %t! Smooth gliding ahead!", "WAVE" },
       },
       sorry = {
-        { "say", "My apologies, %t! Crossed our wingtips there!", "SHY" },
+        { "say", "My apologies, %t! Crossed our wingtips there!" },
         { "say", "Rough downdraft, %t. We will catch the next thermal!", "NOD" },
       },
       laugh = {
@@ -11886,7 +11886,7 @@ RL.BANTER = {
       bye = { { "say", "Walk well, %t! Stay away from the bad voodoo!", "WAVE" }, { "say", "Until next time, %t!", "SALUTE" } },
       thanks = { { "say", "Many thanks, %t! Fine Darkspear work!", "THANK" }, { "say", "Appreciate it, %t!", "BOW" } },
       yw = { { "say", "No problem at all, %t!", "WAVE" }, { "say", "Anytime, %t! Good company deserves good aid!", "NOD" } },
-      sorry = { { "say", "My bad, %t! Better juju next round!", "SHY" }, { "say", "Forgive me, %t!", "BOW" } },
+      sorry = { { "say", "My bad, %t! Better juju next round!" }, { "say", "Forgive me, %t!", "BOW" } },
       laugh = { { "say", "Haha! Good one, %t! That troll wit never misses!", "LAUGH" }, { "say", "Heh! Classic Darkspear humor, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Good juju on that call!", "NOD" }, { "say", "Aye, %t! The Darkspear know their craft!", "NOD" } },
       no = { { "say", "No, %t! That smells like bad voodoo!", "NO" }, { "say", "Nope, %t! Count me out of that hex!", "NO" } },
@@ -11900,7 +11900,7 @@ RL.BANTER = {
       bye = { { "say", "Lok'tar, %t! Safe roads and sharp blades!", "SALUTE" }, { "say", "Until the next brawl, %t!", "WAVE" } },
       thanks = { { "say", "Dabu, %t! Solid work!", "THANK" }, { "say", "My thanks, %t! True Horde grit!", "BOW" } },
       yw = { { "say", "Zug zug, %t! Happy to help!", "NOD" }, { "say", "Anytime, %t!", "WAVE" } },
-      sorry = { { "say", "My apologies, %t! Put the axe down, friend!", "SHY" }, { "say", "Rough break, %t! Shake it off!", "NOD" } },
+      sorry = { { "say", "My apologies, %t! Put the axe down, friend!" }, { "say", "Rough break, %t! Shake it off!", "NOD" } },
       laugh = { { "say", "Haha! That orc laugh could wake Orgrimmar, %t!", "LAUGH" }, { "say", "Heh! Good one, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Zug zug -- I am with you!", "NOD" }, { "say", "Aye, %t! Spoken with true Horde grit!", "NOD" } },
       no = { { "say", "No, %t! Put that axe down and rethink it!", "NO" }, { "say", "Nope, %t! Even Orgrimmar's peons would pass on that!", "NO" } },
@@ -11928,7 +11928,7 @@ RL.BANTER = {
       bye = { { "say", "Keep those bones intact, %t!", "WAVE" }, { "say", "Until next time, %t!", "NOD" } },
       thanks = { { "say", "Many thanks, %t! Sharp work!", "THANK" }, { "say", "Appreciate it, %t -- cold hands, warm help!", "BOW" } },
       yw = { { "say", "No problem, %t! Keep rattling on!", "CHUCKLE" }, { "say", "Anytime, %t!", "NOD" } },
-      sorry = { { "say", "My bad, %t! Hope nothing rattled loose!", "SHY" }, { "say", "Rough break, %t!", "NOD" } },
+      sorry = { { "say", "My bad, %t! Hope nothing rattled loose!" }, { "say", "Rough break, %t!", "NOD" } },
       laugh = { { "say", "Haha! Watch that jawbone, %t!", "LAUGH" }, { "say", "Heh! Dry as grave dust, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Sharp thinking from the Undercity!", "NOD" }, { "say", "Aye, %t! Dead certain on that one!", "NOD" } },
       no = { { "say", "No, %t! Keep that scheme in the crypt!", "NO" }, { "say", "Nope, %t! Not touching that brew with a ten-foot pole!", "NO" } },
@@ -11942,7 +11942,7 @@ RL.BANTER = {
       bye = { { "say", "Fair winds and smooth skies, %t!", "WAVE" }, { "say", "Fly safe, %t!", "BOW" } },
       thanks = { { "say", "Many thanks, %t! Swift as the wind!", "THANK" }, { "say", "Appreciate it, %t!", "BOW" } },
       yw = { { "say", "You are welcome, %t! Keep soaring!", "WAVE" }, { "say", "Gladly done, %t!", "NOD" } },
-      sorry = { { "say", "My bad, %t! Hope I did not ruffle any feathers!", "SHY" }, { "say", "Better winds ahead, %t!", "NOD" } },
+      sorry = { { "say", "My bad, %t! Hope I did not ruffle any feathers!" }, { "say", "Better winds ahead, %t!", "NOD" } },
       laugh = { { "say", "Haha! Careful not to shed a feather laughing, %t!", "LAUGH" }, { "say", "Heh! Sharp as a high wind, %t!", "CHUCKLE" } },
       yes = { { "say", "Yes, %t! Fair winds and true sight!", "NOD" }, { "say", "Aye, %t! That plan will fly!", "NOD" } },
       no = { { "say", "No, %t! That plan will never get off the ground!", "NO" }, { "say", "Nope, %t! Better wait for calmer skies!", "NO" } },
@@ -11979,7 +11979,7 @@ RL.FORM_BANTER = {
       { "say", "Gladly done, %t! Keep those paws swinging!", "NOD" },
     },
     sorry = {
-      { "say", "My apologies, %t! Did not mean to poke the bear!", "SHY" },
+      { "say", "My apologies, %t! Did not mean to poke the bear!" },
       { "say", "Rough turn, %t! Shake it off -- bears take hits harder than that!", "NOD" },
     },
     laugh = {
@@ -12033,7 +12033,7 @@ RL.FORM_BANTER = {
       { "say", "Think nothing of it, %t! Good cats earn good favors!", "CHUCKLE" },
     },
     sorry = {
-      { "say", "My apologies, %t! Did not mean to step on your tail!", "SHY" },
+      { "say", "My apologies, %t! Did not mean to step on your tail!" },
       { "say", "Tough break, %t! Cats always land on their feet next round!", "NOD" },
     },
     laugh = {
@@ -12087,7 +12087,7 @@ RL.FORM_BANTER = {
       { "say", "Gladly done, %t! Keep those paws flying!", "NOD" },
     },
     sorry = {
-      { "say", "My apologies, %t! Hard to keep up with cheetah speed!", "SHY" },
+      { "say", "My apologies, %t! Hard to keep up with cheetah speed!" },
       { "say", "Rough tumble, %t! Shake off the dust and keep running!", "NOD" },
     },
     laugh = {
@@ -12141,7 +12141,7 @@ RL.FORM_BANTER = {
       { "say", "Gladly done, %t! Stay afloat out there!", "NOD" },
     },
     sorry = {
-      { "say", "My apologies, %t! Did not mean to make waves!", "SHY" },
+      { "say", "My apologies, %t! Did not mean to make waves!" },
       { "say", "Rough current, %t! Smoother waters ahead!", "NOD" },
     },
     laugh = {
@@ -12195,7 +12195,7 @@ RL.FORM_BANTER = {
       { "say", "Gladly done, %t! Keep the moonfire raining!", "NOD" },
     },
     sorry = {
-      { "say", "My apologies, %t! Hope I did not ruffle any moonkin feathers!", "SHY" },
+      { "say", "My apologies, %t! Hope I did not ruffle any moonkin feathers!" },
       { "say", "Tough break, %t! Shake those wings out and try again!", "NOD" },
     },
     laugh = {
@@ -12249,7 +12249,7 @@ RL.FORM_BANTER = {
       { "say", "Gladly done, %t! Always happy to tend the tree!", "CHUCKLE" },
     },
     sorry = {
-      { "say", "My apologies, %t! Did not mean to step on your roots!", "SHY" },
+      { "say", "My apologies, %t! Did not mean to step on your roots!" },
       { "say", "Rough storm, %t! Strong bark bends and never breaks!", "NOD" },
     },
     laugh = {
@@ -12303,7 +12303,7 @@ RL.FORM_BANTER = {
       { "say", "Think nothing of it, %t! Run wild!", "CHUCKLE" },
     },
     sorry = {
-      { "say", "My apologies, %t! Did not mean to tangle the pack!", "SHY" },
+      { "say", "My apologies, %t! Did not mean to tangle the pack!" },
       { "say", "Rough trail, %t! Shake out that spirit fur and trot on!", "NOD" },
     },
     laugh = {
@@ -12357,7 +12357,7 @@ RL.FORM_BANTER = {
       { "say", "Gladly done, %t! Keep melting faces!", "NOD" },
     },
     sorry = {
-      { "say", "My apologies, %t! Hard to see where you end and the shadow begins!", "SHY" },
+      { "say", "My apologies, %t! Hard to see where you end and the shadow begins!" },
       { "say", "Rough turn, %t! Even the darkest shadow hits a bright patch!", "NOD" },
     },
     laugh = {
