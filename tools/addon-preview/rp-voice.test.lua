@@ -409,7 +409,7 @@ do
       -- the pie as it comes: the extras off (RpLines' R.onWheel)
       for _, s in ipairs(Z.ns.RpLines.onWheel(V.build({ voice = "grim", race = "plain", strength = "light", class = class,
         faction = side }), nil)) do
-        if s.known then
+        if s.known and s.flyout then
           -- Professions (every class's): one slice and one ring more, holding the character's own (rp-professions)
           slices, rings = slices + 1, rings + 1
         elseif s.flyout then
