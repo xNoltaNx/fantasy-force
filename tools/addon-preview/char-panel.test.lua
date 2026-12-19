@@ -3857,6 +3857,49 @@ do
   check(#FakeGame.tainted(AC) == 0, "no Blizzard frame taint: " .. table.concat(FakeGame.tainted(AC), "; "))
 end
 
+-- ------------------------------------------------------------ unified list row hover --
+-- Gear List view rows and Swap list rows share the unified C.HOVER wash + 2 px left gold accent bar on HIGHLIGHT;
+-- the 3D hero viewport remains completely hover-free (Director, 17 Dec).
+do
+  local HR = mk("Azujin Rimetusk", "MAGE", {
+    bags = { [0] = { { id = 14152, count = 1 }, false } },
+  })
+  local HRC = HR.ns.char
+  HR.slash("char")
+  local H = HRC.HOVER
+  check(type(H) == "table" and type(HRC.addRowHover) == "function", "CharPanel exposes shared C.HOVER and C.addRowHover")
+
+  -- Gear List view rows
+  HRC.setView("list")
+  local gRow = HRC.gearView.rows[1]
+  check(gRow and gRow.hover and gRow.hover._layer == "HIGHLIGHT" and gRow.hover._vertex and gRow.hover._vertex[4] >= 0.14,
+    "Gear List row has unified HIGHLIGHT hover wash")
+  check(gRow.hoverEdge and gRow.hoverEdge._layer == "HIGHLIGHT" and gRow.hoverEdge._w == H.edgeW
+    and gRow.hoverEdge._vertex and gRow.hoverEdge._vertex[4] >= 0.85,
+    "Gear List row has unified HIGHLIGHT 2px left gold accent bar")
+
+  -- Swap list rows
+  HRC.setView("around")
+  local chestSlot = HRC.aroundView.slots.chest
+  FakeGame.click(HR, chestSlot.swapTab)
+  local sRow = HRC.swapView and HRC.swapView.rows and HRC.swapView.rows[1]
+  check(sRow and sRow.hover and sRow.hover._layer == "HIGHLIGHT" and sRow.hover._vertex and sRow.hover._vertex[4] >= 0.14,
+    "Swap list row has unified HIGHLIGHT hover wash")
+  check(sRow.hoverEdge and sRow.hoverEdge._layer == "HIGHLIGHT" and sRow.hoverEdge._w == H.edgeW
+    and sRow.hoverEdge._vertex and sRow.hoverEdge._vertex[4] >= 0.85,
+    "Swap list row has unified HIGHLIGHT 2px left gold accent bar")
+  HRC.closeSwap()
+
+  -- 3D hero viewport stays hover-free
+  check(HRC.box and not HRC.box.hover and not HRC.box.hoverEdge
+    and HRC.model and not HRC.model.hover and not HRC.model.hoverEdge
+    and not (HRC.model._scripts and HRC.model._scripts.OnEnter),
+    "3D hero viewport stays hover-free")
+
+  HR.slash("char")
+  check(#FakeGame.tainted(HR) == 0, "Gear/Swap hover: zero Blizzard frame taint")
+end
+
 -- ------------------------------------------------------------ never the game's --
 do
   check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))

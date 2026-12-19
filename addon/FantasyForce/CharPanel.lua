@@ -745,6 +745,18 @@ C.INK = {
   text = { 0.93, 0.9, 0.85 }, quiet = { 0.66, 0.64, 0.6 }, gold = { 1, 0.82, 0.45 }, amber = { 1, 0.64, 0.24 },
   green = { 0.36, 0.93, 0.46 }, rim = { 0.55, 0.45, 0.26, 0.9 }, -- a plate's edge: the game's edge art in dull gold
 }
+-- One warm antique-gold hover language across every Character Panel list & collapsible header: a soft gold-parchment
+-- wash plus a crisp 2 px left gold accent bar so the cursor's line reads immediately without hurting text contrast.
+C.HOVER = {
+  wash = { 1, 0.88, 0.56, 0.16 },
+  headWash = { 1, 0.86, 0.48, 0.18 },
+  edge = { 1, 0.82, 0.45, 0.95 },
+  edgeW = 2,
+  headText = { 1, 0.96, 0.78 },
+  headRule = 0.5,
+  headRuleHover = 0.9,
+  toggleGlow = "Interface\\Buttons\\ButtonHilight-Square",
+}
 -- the game's own edges: its gold dialog border and its tooltip's
 C.EDGES = { gold = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tooltip = "Interface\\Tooltips\\UI-Tooltip-Border" }
 C.FONT = { body = MEDIA .. "CharBody.ttf", heading = MEDIA .. "CharHeading.ttf", bold = MEDIA .. "CharItemBold.ttf" }
@@ -1002,8 +1014,32 @@ local function cursorX()
 end
 
 local function now() return num(try(GetTime), 0) end
+-- Shared row hover visual: warm antique-gold wash + crisp 2 px left gold accent bar.
+-- Defaults to the button's "HIGHLIGHT" layer (WoW toggles both on hover automatically); on a managed layer
+-- (e.g. "BACKGROUND" for CharTabs list rows) both start hidden and the caller toggles r.hover / r.hoverEdge.
+local function addRowHover(r, layer, sub)
+  local H = C.HOVER
+  local l, s = layer or "HIGHLIGHT", sub or 0
+  local wash = tex(r, l, s, "Interface\\Buttons\\WHITE8X8")
+  wash:SetAllPoints(r)
+  wash:SetVertexColor(H.wash[1], H.wash[2], H.wash[3], H.wash[4])
+  local edgeBar = tex(r, l == "HIGHLIGHT" and "HIGHLIGHT" or "BORDER", l == "HIGHLIGHT" and (s + 1) or 2,
+    "Interface\\Buttons\\WHITE8X8")
+  edgeBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  edgeBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  edgeBar:SetWidth(H.edgeW)
+  edgeBar:SetVertexColor(H.edge[1], H.edge[2], H.edge[3], H.edge[4])
+  if l ~= "HIGHLIGHT" then
+    wash:Hide()
+    edgeBar:Hide()
+  end
+  r.hover, r.hoverEdge = wash, edgeBar
+  return wash, edgeBar
+end
+
 -- the page's drawing helpers, for the files after this one (CharSheet.lua, CharTabs.lua)
 C.tex, C.fadeTex, C.setFade, C.framed, C.frameEdge, C.edge = tex, fadeTex, setFade, framed, backdrop, edge
+C.addRowHover = addRowHover
 C.quality, C.classColor, C.now, C.secret = quality, classColor, now, secret
 
 -- --------------------------------------------------------------- the frame --
@@ -2428,9 +2464,7 @@ function C.gearRow(g, i, w)
     s:SetAllPoints(row)
     s:SetVertexColor(1, 1, 1, C.INK.stripe[4])
   end
-  local hl = tex(row, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
-  hl:SetAllPoints(row)
-  hl:SetVertexColor(1, 1, 1, 0.07)
+  C.addRowHover(row)
   row.slot = C.text(row, "body", 10, C.INK.quiet)
   row.slot:SetPoint("LEFT", row, "LEFT", 6, 0)
   row.slot:SetWidth(60)
@@ -3148,9 +3182,7 @@ function C.swapRow(p, i)
   r = x.newFrame("Button", nil, p.body)
   r:SetSize(rw, S.rowH)
   r:SetPoint("TOPLEFT", p.body, "TOPLEFT", 0, -(i - 1) * S.rowH)
-  local hl = tex(r, "HIGHLIGHT", 0, "Interface\\Buttons\\WHITE8X8")
-  hl:SetAllPoints(r)
-  hl:SetVertexColor(1, 0.9, 0.7, 0.08)
+  C.addRowHover(r)
   r.icon = tex(r, "ARTWORK", 0)
   r.icon:SetSize(S.icon, S.icon)
   r.icon:SetPoint("LEFT", r, "LEFT", 4, 0)
@@ -4606,9 +4638,20 @@ if C.watch then
   end)
 end
 
--- The key binding.
+-- The key binding: closes the panel when open; when closed, always opens directly to the Character page (the Director,
+-- 18 Dec: "let's always open the character panel hotkey to the character page").
 function FantasyForce_ToggleCharPanel()
-  pcall(C.toggle)
+  if C.frame and (C.frame:IsVisible() or (C.hv and C.hv.on)) then
+    pcall(C.close)
+    return
+  end
+  if C.setTab then
+    local wasQuiet = C.quiet
+    C.quiet = true
+    pcall(C.setTab, "character")
+    C.quiet = wasQuiet
+  end
+  pcall(C.open, nil)
 end
 BINDING_NAME_FANTASYFORCE_CHARPANEL = "Character panel"
 

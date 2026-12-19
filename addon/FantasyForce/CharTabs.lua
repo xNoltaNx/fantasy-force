@@ -471,22 +471,23 @@ local function listRow(p, i)
   -- a header's band: the page's gold, faint, fading to the right, over a fine gold line at its foot
   r.band = C.fadeTex(r, "BACKGROUND", 1, C.INK.gold, 0.1, "right")
   r.band:SetAllPoints(r)
-  r.rule = C.fadeTex(r, "BORDER", 0, C.INK.gold, 0.5, "right")
+  r.rule = C.fadeTex(r, "BORDER", 0, C.INK.gold, C.HOVER.headRule, "right")
   r.rule:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
   r.rule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
   r.rule:SetHeight(1)
-  -- under the mouse: a faint warm light over the row, and its bar's frame in gold
-  r.hover = C.tex(r, "BACKGROUND", 2, WHITE)
-  r.hover:SetAllPoints(r)
-  r.hover:SetVertexColor(1, 0.92, 0.75, 0.07)
-  r.hover:Hide()
-  r.lit = C.tex(r, "BACKGROUND", 3, WHITE)
+  -- selected row wash; under the mouse: warm gold wash + 2 px left accent bar layered cleanly above selected
+  r.lit = C.tex(r, "BACKGROUND", 2, WHITE)
   r.lit:SetAllPoints(r)
   r.lit:SetVertexColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3], 0.12)
   r.lit:Hide()
+  C.addRowHover(r, "BACKGROUND", 3)
   r.toggle = C.tex(r, "ARTWORK", 0, "Interface\\Buttons\\UI-MinusButton-Up")
   r.toggle:SetSize(14, 14)
   r.toggle:SetPoint("LEFT", r, "LEFT", L.edge, 0)
+  r.toggleGlow = C.tex(r, "ARTWORK", 1, C.HOVER.toggleGlow, "ADD")
+  r.toggleGlow:SetSize(16, 16)
+  r.toggleGlow:SetPoint("CENTER", r.toggle, "CENTER", 0, 0)
+  r.toggleGlow:Hide()
   r.head = C.text(r, "heading", L.text, C.INK.gold)
   r.head:SetPoint("LEFT", r, "LEFT", L.indent, 0)
   r.head:SetWidth(p.rowW - L.indent - L.gap)
@@ -508,11 +509,34 @@ local function listRow(p, i)
   local _, over = C.barOver(L.barH)
   r.bar:SetPoint("RIGHT", r, "RIGHT", -L.edge - over, 0)
   local function updateHover()
-    local on = (r.hovered or r.starHovered) and true or false
-    if on and r.data and not r.data.header then r.hover:Show() else r.hover:Hide() end
-    r.bar:light(on or r.picked)
+    local H = C.HOVER
+    local line = r.data
+    local on = (r.hovered or r.starHovered) and line ~= nil
+    if on and line.header then
+      r.hover:SetVertexColor(H.headWash[1], H.headWash[2], H.headWash[3], H.headWash[4])
+      r.hover:Show()
+      r.hoverEdge:Show()
+      r.head:SetTextColor(H.headText[1], H.headText[2], H.headText[3])
+      C.setFade(r.rule, C.INK.gold, H.headRuleHover, "right")
+      r.toggleGlow:Show()
+    elseif on then
+      r.hover:SetVertexColor(H.wash[1], H.wash[2], H.wash[3], H.wash[4])
+      r.hover:Show()
+      r.hoverEdge:Show()
+      r.toggleGlow:Hide()
+    else
+      r.hover:Hide()
+      r.hoverEdge:Hide()
+      r.toggleGlow:Hide()
+      if line and line.header then
+        r.head:SetTextColor(C.INK.gold[1], C.INK.gold[2], C.INK.gold[3])
+        C.setFade(r.rule, C.INK.gold, H.headRule, "right")
+      end
+    end
+    r.bar:light((on and not (line and line.header)) or r.picked)
     styleStar(r)
   end
+  r.updateHover = updateHover
   makeStarButton(p, r, updateHover)
   r:SetScript("OnEnter", function() r.hovered = true updateHover() showRowTip(p, r) end)
   r:SetScript("OnLeave", function() r.hovered = false updateHover() if not r.starHovered then hideRowTip(r) end end)
@@ -674,12 +698,11 @@ function C.drawList(p)
       r.toggle:SetTexture(line.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
       r.head:SetText(line.name or "")
       for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Show() end
-      for _, t in ipairs({ r.name, r.note, r.starButton, r.bar, r.icon, r.amount, r.lit, r.stripe, r.hover }) do t:Hide() end
+      for _, t in ipairs({ r.name, r.note, r.starButton, r.bar, r.icon, r.amount, r.lit, r.stripe }) do t:Hide() end
       n = 0
     else
       n = n + 1
-      for _, t in ipairs({ r.toggle, r.head, r.band, r.rule }) do t:Hide() end
-      styleStar(r)
+      for _, t in ipairs({ r.toggle, r.toggleGlow, r.head, r.band, r.rule }) do t:Hide() end
       r.name:SetText(line.name or "")
       local c = line.red and { 1, 0.42, 0.36 } or (line.quiet and C.INK.quiet or C.INK.text)
       r.name:SetTextColor(c[1], c[2], c[3])
@@ -744,9 +767,8 @@ function C.drawList(p)
       if n % 2 == 0 then r.stripe:Show() else r.stripe:Hide() end
       r.picked = p.picked ~= nil and line.key == p.picked
       if r.picked then picked = line r.lit:Show() else r.lit:Hide() end
-      if r.hovered or r.starHovered then r.hover:Show() else r.hover:Hide() end
     end
-    r.bar:light(r.picked or ((r.hovered or r.starHovered) and not line.header))
+    r.updateHover()
     local rehoverTip = rehover and i == rehover.idx and rehover.tip
     if (r.hovered or r.starHovered) and GameTooltip and (rehoverTip or try(GameTooltip.IsOwned, GameTooltip, r)) then
       if line.header or not spec.tip then hideRowTip(rehoverTip and rehover.oldRow or r) else showRowTip(p, r) end
@@ -758,9 +780,11 @@ function C.drawList(p)
     local r = p.rows[i]
     r.hovered = false
     r.starHovered = false
+    r.picked = false
+    r.data = nil
+    r.updateHover()
     hideRowTip(r)
     r:Hide()
-    r.data = nil
   end
   if #lines == 0 then p.empty:Show() else p.empty:Hide() end
   for _, cb in ipairs(p.detail.checks) do cb:Hide() end
