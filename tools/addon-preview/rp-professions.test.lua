@@ -582,6 +582,7 @@ do
 
     -- 1) Held-flick: release ON Cooking -> opens Cooking silently (sub-nest does NOT open)
     flickTo(K, "professions")
+    check(not G.sub, layout .. ": entering Professions along its tail never prematurely opens a tail-side sub-nest")
     local cook = ringButtonFor(K, "cooking")
     check(cook.subPip and cook.subPip:IsShown(), layout .. ": Cooking shows subtle gold sub-nest pip when kits carried")
     local rx, ry = G.ringCentre()
@@ -600,11 +601,17 @@ do
     cook = ringButtonFor(K, "cooking")
     rx, ry = G.ringCentre()
     cxCook, cyCook = centre(K, cook)
+    mouse(K, rx, ry)
+    tick(K, 1 / 60)
     local dxC, dyC = cxCook - rx, cyCook - ry
     local dC = sqrt(dxC * dxC + dyC * dyC)
     mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
     tick(K, 0.35)
     check(G.sub ~= nil and G.sub.mode == "held", layout .. ": flicking past Cooking opens 2nd-level sub-nest")
+    if layout == "bubble" then
+      check(G.sub.geo and G.sub.geo.gap == nil and G.sub.geo.angles[1] == 0,
+        "bubble: 2nd-level Cooking sub-bubble uses North-fixed angles (item #1 at 12:00)")
+    end
     local subs = subButtonsOut(K)
     check(#subs == 3, layout .. ": 3 campfire kits shown in sub-nest, got " .. #subs)
     check(subButtonFor(K, "basiccampfire").count:GetText() == "3", layout .. ": Basic Campfire badge = 3")
@@ -657,6 +664,8 @@ do
     cook = ringButtonFor(K, "cooking")
     rx, ry = G.ringCentre()
     cxCook, cyCook = centre(K, cook)
+    mouse(K, rx, ry)
+    tick(K, 1 / 60)
     dxC, dyC = cxCook - rx, cyCook - ry
     dC = sqrt(dxC * dxC + dyC * dyC)
     mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
@@ -739,6 +748,8 @@ do
     cook = ringButtonFor(K, "cooking")
     rx, ry = G.ringCentre()
     cxCook, cyCook = centre(K, cook)
+    mouse(K, rx, ry)
+    tick(K, 1 / 60)
     dxC, dyC = cxCook - rx, cyCook - ry
     dC = sqrt(dxC * dxC + dyC * dyC)
     mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
@@ -778,6 +789,8 @@ do
     cook = ringButtonFor(K, "cooking")
     rx, ry = G.ringCentre()
     cxCook, cyCook = centre(K, cook)
+    mouse(K, rx, ry)
+    tick(K, 1 / 60)
     dxC, dyC = cxCook - rx, cyCook - ry
     dC = sqrt(dxC * dxC + dyC * dyC)
     mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)

@@ -188,11 +188,11 @@ function G.pick(angles, dx, dy, gap, dead, strictDead)
   return pick
 end
 
--- A bubble's size for k choices: their radius round its middle (r: k + 1 places round it, one left empty where its
--- tail meets it, the choices never touching nor over its middle) and its own (R).
+-- A bubble's size for k choices: their radius round its middle (r: k evenly-spaced places round the full circle, the
+-- choices never touching nor over its middle) and its own (R).
 function G.bubbleSize(k)
   local big = wheel.BTN * wheel.HOVER / 2 -- a choice at its largest, half across
-  local r = max(G.B_RING, G.B_DEAD + big + 4, (wheel.BTN + wheel.GAP) / (2 * sin(TAU / (k + 1) / 2)))
+  local r = max(G.B_RING, G.B_DEAD + big + 4, k > 1 and (wheel.BTN + wheel.GAP) / (2 * sin(TAU / k / 2)) or 0)
   return r, r + big + G.B_PAD
 end
 
@@ -201,8 +201,8 @@ end
 -- slice at its largest, and B_CLEAR more). screen ({ x, y, w, h }: the pie's middle on the screen and the screen's
 -- size): turned round the slice the least that keeps it whole on the screen (10 degrees at a time, its tail stretching
 -- at most B_REACH to stay clear of the pie); as it falls when no turn does. Returns { x, y (its middle, from the
--- slice), R, r, dead, angles (each choice's round its middle, clockwise from straight up, from its tail on), gap (the
--- angle toward the slice), dir (the way out from the slice) }.
+-- slice), R, r, dead, angles (each choice's round its middle, North-fixed clockwise from 12:00 regardless of dir),
+-- tail (the angle back toward the slice/beads), gap (nil: full 360-degree circle), dir (the way out from the slice) }.
 function G.bubble(k, s, spots, screen, minClear)
   local r, R = G.bubbleSize(k)
   local big = wheel.BTN * wheel.HOVER / 2
@@ -246,10 +246,10 @@ function G.bubble(k, s, spots, screen, minClear)
       end
     end
   end
-  local gap = (dir + pi) % TAU
-  local step, angles = TAU / (k + 1), {}
-  for j = 1, k do angles[j] = (gap + j * step) % TAU end
-  return { x = bx, y = by, R = R, r = r, dead = G.B_DEAD, angles = angles, gap = gap, dir = dir % TAU }
+  local tail = (dir + pi) % TAU
+  local step, angles = k > 0 and (TAU / k) or 0, {}
+  for j = 1, k do angles[j] = ((j - 1) * step) % TAU end
+  return { x = bx, y = by, R = R, r = r, dead = G.B_DEAD, angles = angles, tail = tail, gap = nil, dir = dir % TAU }
 end
 
 -- Where the pie's slices sit away from any edge (the shape the snippets know in a fight), for n slices.
@@ -744,8 +744,8 @@ end
 -- pie): above or below it then.
 local SIDES = { { "LEFT", "RIGHT", 8, 0, 1, 0 }, { "RIGHT", "LEFT", -8, 0, -1, 0 }, { "BOTTOM", "TOP", 0, 7, 0, 1 },
   { "TOP", "BOTTOM", 0, -7, 0, -1 } }
-local function bubbleLabel(rb, a, gap)
-  local ax, ay, gx, gy = sin(a), cos(a), sin(gap), cos(gap)
+local function bubbleLabel(rb, a, tail)
+  local ax, ay, gx, gy = sin(a), cos(a), sin(tail), cos(tail)
   local best, score
   for _, s in ipairs(SIDES) do
     local v = s[5] * ax + s[6] * ay - 2 * max(0, s[5] * gx + s[6] * gy - 0.2)
@@ -806,7 +806,7 @@ function G.open(mode, ring)
     G.placeSubPip(rb)
     rb.label:ClearAllPoints()
     if geo then
-      bubbleLabel(rb, angles[j], geo.gap)
+      bubbleLabel(rb, angles[j], geo.tail)
     elseif sin(angles[j]) >= 0 then
       rb.label:SetPoint("LEFT", rb, "RIGHT", 8, 0)
     else
@@ -1241,7 +1241,7 @@ function G.openSub(mode, parentBtn, items, force)
     wheel.setCount(sb, kit.campfire and kit or nil)
     sb.label:ClearAllPoints()
     if geo then
-      bubbleLabel(sb, angles[j], geo.gap)
+      bubbleLabel(sb, angles[j], geo.tail)
     elseif sin(angles[j]) >= 0 then
       sb.label:SetPoint("LEFT", sb, "RIGHT", 8, 0)
     else
@@ -1339,16 +1339,22 @@ function G.updateSubState(dt, c, aimed, mx, my)
     return
   end
   if c.mode == "held" then
+    if c.geo and not c.entered and mx then
+      local dx, dy = mx - c.rx, my - c.ry
+      if dx * dx + dy * dy <= c.geo.R * c.geo.R then c.entered = true end
+    end
     if G.sub then
       local backR = max(G.B_DEAD + 10, (c.geo and c.geo.r or G.RING) * 0.5)
       if (mx - c.rx) ^ 2 + (my - c.ry) ^ 2 < backR * backR then G.foldSub() end
     elseif aimed then
       local cb = G.buttons[aimed]
       if cb and cb.item and cb.subItems and #cb.subItems > 0 then
+        local tailBlocked = c.geo and not c.entered and c.geo.tail
+          and abs((cb.angle - c.geo.tail + pi) % TAU - pi) < pi / 3
         local ux, uy = sin(cb.angle), cos(cb.angle)
         local proj = (mx - c.rx) * ux + (my - c.ry) * uy
         local profR = c.geo and c.geo.r or G.radius(#c.angles)
-        if proj > profR + wheel.BTN / 2 + 4 then
+        if not tailBlocked and proj > profR + wheel.BTN / 2 + 4 then
           G.openSub("held", cb, cb.subItems)
         end
       end

@@ -499,6 +499,52 @@ local function formatPartnerRecord(rec)
   return partner .. " \226\128\148 " .. body
 end
 
+local function summaryHasCoin(summary, coin, coinShort)
+  if summary == "" then return false end
+  if strfind(summary, coin, 1, true) then return true end
+  local pos = 1
+  while true do
+    local s, e = strfind(summary, coinShort, pos, true)
+    if not s then return false end
+    local prev = s > 1 and strsub(summary, s - 1, s - 1) or ""
+    local next_ = e < #summary and strsub(summary, e + 1, e + 1) or ""
+    if not prev:match("%d") and not next_:match("%a") then return true end
+    pos = e + 1
+  end
+end
+
+local function normalizeSummaryEntry(entry)
+  if type(entry) == "string" then
+    local s = trim(entry)
+    return s ~= "" and s or nil
+  end
+  if type(entry) ~= "table" then return nil end
+  if entry.overflow or entry.isOverflow then return nil end
+  local partner = trim(entry.partner)
+  if partner == "" then
+    local txt = trim(entry.text or entry.line)
+    if txt ~= "" then return txt end
+    partner = "Unknown"
+  end
+  local summary = trim(entry.summary)
+  local parts = {}
+  if summary ~= "" then parts[#parts + 1] = summary end
+  local money = floor(num(entry.money, 0))
+  if money ~= 0 then
+    local coinShort = formatCoinShort(money)
+    local coin = (money > 0 and "+" or "-") .. coinShort
+    if not summaryHasCoin(summary, coin, coinShort) then
+      parts[#parts + 1] = coin
+    end
+  end
+  local enchants = type(entry.enchants) == "table" and #entry.enchants or floor(num(entry.enchants, 0))
+  if enchants > 0 and not strfind(strlower(summary), "enchant", 1, true) then
+    parts[#parts + 1] = enchants == 1 and "1 enchant" or (tostring(enchants) .. " enchants")
+  end
+  local body = #parts > 0 and concat(parts, ", ") or "open balance"
+  return partner .. " \226\128\148 " .. body
+end
+
 function TA.ledgerSummary(maxPartners)
   local maxN = max(1, floor(num(maxPartners, 4)))
   local L = ns.tradeLedger
@@ -506,13 +552,21 @@ function TA.ledgerSummary(maxPartners)
     local ok, res, extraTotal = pcall(L.summaryLines, maxN)
     if ok and type(res) == "table" then
       if type(res.lines) == "table" then
-        local total = num(res.total, #res.lines)
-        local more = num(res.more, max(0, total - #res.lines))
-        return res.lines, total, more
+        local lines = {}
+        for _, entry in ipairs(res.lines) do
+          if #lines >= maxN then break end
+          local line = normalizeSummaryEntry(entry)
+          if line then lines[#lines + 1] = line end
+        end
+        local total = num(res.openCount, num(res.total, #lines))
+        local more = num(res.overflow, num(res.more, max(0, total - #lines)))
+        return lines, total, more
       end
       local lines = {}
-      for i = 1, min(#res, maxN) do
-        if type(res[i]) == "string" and res[i] ~= "" then lines[#lines + 1] = res[i] end
+      for i = 1, #res do
+        if #lines >= maxN then break end
+        local line = normalizeSummaryEntry(res[i])
+        if line then lines[#lines + 1] = line end
       end
       local total = num(extraTotal, #res)
       local more = max(0, total - #lines)

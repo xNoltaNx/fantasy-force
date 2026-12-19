@@ -591,6 +591,13 @@ do
   taBtn2._scripts.OnEnter(taBtn2)
   tick(C2, 0.4)
   check(G2.sub ~= nil and G2.sub.mode == "tap", "2+ items: hovering Trade opens 2nd-level sub-nest")
+  check(G2.sub.geo and G2.sub.geo.gap == nil and G2.sub.geo.angles[1] == 0,
+    "2nd-level Trade sub-bubble uses North-fixed angles (item #1 at 12:00, gap=nil)")
+  for j = 1, #G2.sub.items do
+    local wantA = ((j - 1) * 2 * math.pi / #G2.sub.items) % (2 * math.pi)
+    check(math.abs((G2.sub.geo.angles[j] - wantA + math.pi) % (2 * math.pi) - math.pi) < 1e-9,
+      "2nd-level Trade sub-bubble item #" .. j .. " North-fixed")
+  end
   local mageSub = subButtonFor(C2, "tradead_mage")
   local enchSub = subButtonFor(C2, "tradead_enchanting")
   local tailSub = subButtonFor(C2, "tradead_tailoring")
@@ -1548,7 +1555,7 @@ do
     local emptyTip = table.concat(C.tooltip._lines, "\n")
     check(emptyTip:find("No open balances", 1, true), "Empty ledger shows 'No open balances': " .. emptyTip)
 
-    -- summaryLines(4) hook preferred when provided by TradeLedger
+    -- summaryLines(4) hook preferred when provided by TradeLedger (plain string array)
     C.ns.tradeLedger.summaryLines = function(maxN)
       check(maxN == 4, "calls summaryLines(4)")
       return { "Thrallbro — 4x Large Brilliant Shard, +5g", "Sylvi — 12x Mooncloth" }, 2
@@ -1557,6 +1564,47 @@ do
     local hookTip = table.concat(C.tooltip._lines, "\n")
     check(hookTip:find("2 open", 1, true) and hookTip:find("Thrallbro — 4x Large Brilliant Shard, +5g", 1, true),
       "Ledger tooltip uses summaryLines(4) when available: " .. hookTip)
+
+    -- summaryLines(4) returning structured TradeLedger tables: { openCount, overflow, lines = { { partner, summary, money, enchants }, ... } }
+    C.ns.tradeLedger.summaryLines = function(maxN)
+      check(maxN == 4, "calls summaryLines(4) for structured tables")
+      return {
+        openCount = 6,
+        overflow = 2,
+        lines = {
+          { partner = "Thrallbro", summary = "4x Large Brilliant Shard", money = 50000, enchants = 1 },
+          { partner = "Sylvi", summary = "12x Mooncloth, +3g", money = 30000, enchants = 2 },
+          { partner = "Grukka", summary = "20x Runecloth, 1 enchant", money = -20000, enchants = 1 },
+          { partner = "Morwen", summary = "", money = 15000, enchants = 0 },
+          { overflow = true, text = "+ 2 more" },
+        },
+      }
+    end
+    local sLines, sTotal, sMore = TA.ledgerSummary(4)
+    check(sTotal == 6 and sMore == 2 and #sLines == 4,
+      "structured summaryLines normalizes openCount/overflow and skips overflow entry: total=" .. tostring(sTotal) .. " more=" .. tostring(sMore) .. " #lines=" .. tostring(#sLines))
+    check(sLines[1] == "Thrallbro — 4x Large Brilliant Shard, +5g, 1 enchant",
+      "structured line 1 appends money + 1 enchant: " .. tostring(sLines[1]))
+    check(sLines[2] == "Sylvi — 12x Mooncloth, +3g, 2 enchants",
+      "structured line 2 does not duplicate +3g and appends 2 enchants: " .. tostring(sLines[2]))
+    check(sLines[3] == "Grukka — 20x Runecloth, 1 enchant, -2g",
+      "structured line 3 appends -2g and does not duplicate enchant: " .. tostring(sLines[3]))
+    check(sLines[4] == "Morwen — +1g 50s",
+      "structured line 4 handles empty summary + coin cleanly: " .. tostring(sLines[4]))
+    ledgSub._scripts.OnEnter(ledgSub)
+    local structTip = table.concat(C.tooltip._lines, "\n")
+    check(structTip:find("6 open", 1, true)
+      and structTip:find("Thrallbro — 4x Large Brilliant Shard, +5g, 1 enchant", 1, true)
+      and structTip:find("+ 2 more", 1, true),
+      "Ledger tooltip renders structured summaryLines cleanly: " .. structTip)
+
+    -- structured summaryLines with 0 open balances
+    C.ns.tradeLedger.summaryLines = function() return { openCount = 0, overflow = 0, lines = {} } end
+    local zLines, zTotal, zMore = TA.ledgerSummary(4)
+    check(zTotal == 0 and zMore == 0 and #zLines == 0, "structured 0 open returns 0/0/empty")
+    ledgSub._scripts.OnEnter(ledgSub)
+    local zTip = table.concat(C.tooltip._lines, "\n")
+    check(zTip:find("No open balances", 1, true), "structured 0 open shows No open balances: " .. zTip)
 
     -- Water & Portals hover tooltip shows live preview + bytes + click/shift/right-click hints
     mageSub._scripts.OnEnter(mageSub)
