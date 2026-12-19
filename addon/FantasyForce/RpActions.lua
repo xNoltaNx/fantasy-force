@@ -157,6 +157,70 @@ function rp.castNote(s)
   return "Casts " .. spell .. on
 end
 
+-- ----------------------------------------------------------------- reagents --
+
+local function sameReagent(a, b)
+  if a == b then return true end
+  if not (a and b) or a.name ~= b.name or #(a.ids or {}) ~= #(b.ids or {}) then return false end
+  for i = 1, #a.ids do if a.ids[i] ~= b.ids[i] then return false end end
+  return true
+end
+
+local function reagentOfSpell(spell)
+  local C = ns.RpClasses
+  if type(C) ~= "table" or type(C.REAGENTS) ~= "table" then return nil end
+  local direct = C.REAGENTS[spell]
+  if direct then return direct, false end
+  local buff = type(C.BUFFS) == "table" and C.BUFFS[spell]
+  local grp = type(buff) == "table" and buff.group
+  if grp and grp.spell and A.known(grp.spell) then
+    local spec = C.REAGENTS[grp.spell]
+    if spec then return spec, true end
+  end
+  return nil
+end
+
+local function reagentSpec(s)
+  if type(s) ~= "table" then return nil end
+  if type(s.flyout) == "table" and #s.flyout > 0 then
+    local found, allGroup
+    for _, opt in ipairs(s.flyout) do
+      local spec, grp = reagentSpec(opt)
+      if spec then
+        if not found then
+          found, allGroup = spec, grp and true or false
+        elseif not sameReagent(found, spec) then
+          return nil
+        else
+          allGroup = allGroup and (grp and true or false)
+        end
+      end
+    end
+    return found, allGroup
+  end
+  local e = A.entry(s)
+  local spell = e and A.known(e.spell)
+  if not spell then return nil end
+  return reagentOfSpell(spell)
+end
+
+local function itemCount(ids)
+  local fn = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  if type(fn) ~= "function" then return 0 end
+  local n = 0
+  for _, id in ipairs(ids or {}) do n = n + num(try(fn, id), 0) end
+  return n
+end
+
+-- What reagent s needs and how many are in your bags (bags only, matching RpBuffs.B.carries): { count, name, group }
+-- (group = true for a smart buff's learned group spell), or nil when s takes none, isn't learned yet, or is a
+-- mixed-reagent fly-out.
+function A.reagentInfo(s)
+  local spec, grp = reagentSpec(s)
+  if not spec then return nil end
+  return { count = itemCount(spec.ids), name = spec.name, group = grp and true or nil }
+end
+
 -- ------------------------------------------------------- the secure buttons --
 
 -- The secure button for key: made once, out of combat only (nil in combat).

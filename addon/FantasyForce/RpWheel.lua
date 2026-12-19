@@ -259,6 +259,128 @@ end
 -- Shared with the fly-out (RpActions.lua): one look for every round button.
 wheel.roundButton, wheel.sizeRound, wheel.outCubic, wheel.outBack = roundButton, sizeRound, outCubic, outBack
 
+-- 3-slice dark obsidian + gold-rimmed capsule from RpChip.tga (shared by the centre Say/Group chip and reagent count
+-- badges so both speak the exact same visual language with zero new .tga files).
+local function pillCapsule(b, h, s)
+  local th = h + 2 * s
+  local cap = th / 2
+  b.capL = b:CreateTexture(nil, "BORDER")
+  b.capL:SetTexture(wheel.CHIP_TEX)
+  b.capL:SetTexCoord(0, 0.25, 0, 1)
+  b.capL:SetSize(cap, th)
+  b.capL:SetPoint("LEFT", b, "LEFT", -s, 0)
+  b.mid = b:CreateTexture(nil, "BORDER")
+  b.mid:SetTexture(wheel.CHIP_TEX)
+  b.mid:SetTexCoord(0.25, 0.75, 0, 1)
+  b.mid:SetPoint("TOPLEFT", b, "TOPLEFT", cap - s, s)
+  b.mid:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -(cap - s), -s)
+  b.capR = b:CreateTexture(nil, "BORDER")
+  b.capR:SetTexture(wheel.CHIP_TEX)
+  b.capR:SetTexCoord(0.75, 1, 0, 1)
+  b.capR:SetSize(cap, th)
+  b.capR:SetPoint("RIGHT", b, "RIGHT", s, 0)
+  b.rim = { b.capL, b.mid, b.capR }
+end
+
+-- Reagent count badge perched at the bottom-right rim of a slice or nested bubble button: a dark obsidian pill with a
+-- crisp gold rim (reusing RpChip.tga + RpDisc.tga, matching the centre Say pill — no new .tga files) so counts read at
+-- a glance over busy spell icons. Auto-widens from a round pip (1 digit) to a compact pill (2 digits / 99+); flips to
+-- coral-red on dark crimson-tinted obsidian with a red-gold rim at 0.
+wheel.COUNT_H, wheel.COUNT_SHADOW, wheel.COUNT_PAD = 18, 2, 5.5
+wheel.COUNT_OFF_X, wheel.COUNT_OFF_Y = 3, -3
+
+function wheel.addCount(b)
+  local badge = newFrame("Frame", nil, b)
+  if not badge then return nil end
+  badge:EnableMouse(false)
+  badge:SetSize(wheel.COUNT_H, wheel.COUNT_H)
+  badge:SetPoint("BOTTOMRIGHT", b.ring, "BOTTOMRIGHT", wheel.COUNT_OFF_X, wheel.COUNT_OFF_Y)
+  pillCapsule(badge, wheel.COUNT_H, wheel.COUNT_SHADOW)
+  badge.bg = badge:CreateTexture(nil, "ARTWORK")
+  badge.bg:SetTexture(wheel.DISC_TEX)
+  badge.bg:SetPoint("TOPLEFT", badge, "TOPLEFT", 2, -2)
+  badge.bg:SetPoint("BOTTOMRIGHT", badge, "BOTTOMRIGHT", -2, 2)
+  local c = badge:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+  try(c.SetDrawLayer, c, "OVERLAY", 2)
+  local path, size = try(c.GetFont, c)
+  if type(path) == "string" and num(size, 0) > 0 then
+    try(c.SetFont, c, path, 12, "OUTLINE")
+  end
+  try(c.SetShadowOffset, c, 1, -1)
+  try(c.SetShadowColor, c, 0, 0, 0, 0.95)
+  try(c.SetJustifyH, c, "CENTER")
+  try(c.SetJustifyV, c, "MIDDLE")
+  c:SetPoint("CENTER", badge, "CENTER", 0, 0)
+  c:Hide()
+  badge:Hide()
+  badge.text = c
+  b.countBadge = badge
+  b.count = c
+  return c
+end
+
+function wheel.formatCount(n)
+  n = floor(num(n, 0))
+  if n > 99 then return "99+" end
+  if n < 0 then n = 0 end
+  return tostring(n)
+end
+
+function wheel.setCount(b, s)
+  local badge = b and b.countBadge
+  local c = b and b.count
+  if not (badge and c) then return end
+  local A = ns.rpActions
+  local info = A and A.reagentInfo and A.reagentInfo(s) or nil
+  if not info then
+    c:SetText("")
+    c:Hide()
+    badge:Hide()
+    return
+  end
+  local text = wheel.formatCount(info.count)
+  c:SetText(text)
+  local tw = num(try(c.GetStringWidth, c), #text * 6)
+  local w = max(wheel.COUNT_H, floor(tw + 2 * wheel.COUNT_PAD + 0.5))
+  badge:SetSize(w, wheel.COUNT_H)
+  if w > wheel.COUNT_H then badge.mid:Show() else badge.mid:Hide() end
+  if info.count > 0 then
+    c:SetTextColor(1, 0.97, 0.88)
+    for _, t in ipairs(badge.rim) do try(t.SetVertexColor, t, 0.96, 0.94, 0.90, 1) end
+    try(badge.bg.SetVertexColor, badge.bg, 0.04, 0.03, 0.02, 0.55)
+  else
+    c:SetTextColor(1, 0.42, 0.42)
+    for _, t in ipairs(badge.rim) do try(t.SetVertexColor, t, 1, 0.56, 0.46, 1) end
+    try(badge.bg.SetVertexColor, badge.bg, 0.42, 0.05, 0.05, 0.52)
+  end
+  c:Show()
+  badge:Show()
+end
+
+function wheel.reagentLine(s)
+  local A = ns.rpActions
+  local info = A and A.reagentInfo and A.reagentInfo(s) or nil
+  if not info then return nil end
+  local head = info.group and "Group reagent: " or "Reagent: "
+  local text = head .. info.name .. " (" .. tostring(info.count) .. ")"
+  if info.count > 0 then return text, 0.85, 0.85, 0.85 end
+  return text, 1, 0.35, 0.35
+end
+
+function wheel.refreshCounts()
+  if not wheel.isOpen then return end
+  for i = 1, #(wheel.list or {}) do
+    local b = wheel.slices[i]
+    if b and b.sit then wheel.setCount(b, b.sit) end
+  end
+  local ring = ns.rpPieRing
+  if ring and ring.refreshCounts then pcall(ring.refreshCounts) end
+  local b, tt = wheel.tipped, GameTooltip
+  if b and tt and b.sit and try(tt.IsOwned, tt, b) then
+    if wheel.reagentLine(b.sit) ~= wheel.tipReagent then pcall(wheel.tip, b) end
+  end
+end
+
 -- -------------------------------------------------------------------- the icon --
 
 -- Where the icon sits: where it was dropped (for the account), else left of the middle, where the whole wheel fits.
@@ -426,9 +548,6 @@ wheel.CHIP_W, wheel.CHIP_MAX, wheel.CHIP_LEVEL = 46, 56, 46
 function wheel.makeChip(f)
   local b = newFrame("Button", nil, f)
   if not b then return nil end
-  local s = wheel.CHIP_SHADOW
-  local th = wheel.CHIP_H + 2 * s
-  local cap = th / 2
   b:SetSize(wheel.CHIP_W, wheel.CHIP_H)
   try(b.SetFrameLevel, b, wheel.CHIP_LEVEL)
   try(b.RegisterForClicks, b, "LeftButtonUp")
@@ -438,21 +557,7 @@ function wheel.makeChip(f)
   try(b.glow.SetVertexColor, b.glow, 1, 0.8, 0.35, 1)
   try(b.glow.SetBlendMode, b.glow, "ADD")
   b.glow:SetAlpha(0)
-  b.capL = b:CreateTexture(nil, "BORDER")
-  b.capL:SetTexture(wheel.CHIP_TEX)
-  b.capL:SetTexCoord(0, 0.25, 0, 1)
-  b.capL:SetSize(cap, th)
-  b.capL:SetPoint("LEFT", b, "LEFT", -s, 0)
-  b.mid = b:CreateTexture(nil, "BORDER")
-  b.mid:SetTexture(wheel.CHIP_TEX)
-  b.mid:SetTexCoord(0.25, 0.75, 0, 1)
-  b.mid:SetPoint("TOPLEFT", b, "TOPLEFT", cap - s, s)
-  b.mid:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -(cap - s), -s)
-  b.capR = b:CreateTexture(nil, "BORDER")
-  b.capR:SetTexture(wheel.CHIP_TEX)
-  b.capR:SetTexCoord(0.75, 1, 0, 1)
-  b.capR:SetSize(cap, th)
-  b.capR:SetPoint("RIGHT", b, "RIGHT", s, 0)
+  pillCapsule(b, wheel.CHIP_H, wheel.CHIP_SHADOW)
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetTexture(wheel.CHIP_ICONS_TEX)
   b.icon:SetSize(wheel.CHIP_ICON, wheel.CHIP_ICON)
@@ -495,7 +600,7 @@ end
 function wheel.litChip(b)
   local u = smooth(b.h or 0)
   local rv, gv, bv = 0.84 + 0.16 * u, 0.82 + 0.18 * u, 0.78 + 0.22 * u
-  for _, t in ipairs({ b.capL, b.mid, b.capR }) do try(t.SetVertexColor, t, rv, gv, bv, 1) end
+  for _, t in ipairs(b.rim) do try(t.SetVertexColor, t, rv, gv, bv, 1) end
   b.glow:SetAlpha(0.42 * u)
 end
 
@@ -559,6 +664,7 @@ function wheel.slice(i)
   b = newFrame("Button", nil, wheel.frame)
   if not b then return nil end
   roundButton(b, R.ICON_DIR .. R.ICON_NONE, wheel.ICON_FRAC, wheel.CROP)
+  wheel.addCount(b)
   try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
   try(b.SetHitRectInsets, b, -4, -4, -4, -4) -- no dead gap between two buttons
   b.p, b.h, b.delay = 0, 0, 0
@@ -665,12 +771,14 @@ function wheel.refresh()
       try(b.icon.SetTexCoord, b.icon, crop, 1 - crop, crop, 1 - crop)
     end
     b.label:SetText(s.label)
+    wheel.setCount(b, s)
     placeLabel(b)
     far = max(far, sqrt(b.spot.x ^ 2 + b.spot.y ^ 2))
   end
   for i = #list + 1, #wheel.slices do
     local b = wheel.slices[i]
     b.sit, b.p, b.delay = nil, 0, 0
+    wheel.setCount(b, nil)
     b:Hide()
   end
   f.radius = far + wheel.BTN / 2 + 18
@@ -988,7 +1096,8 @@ function wheel.tickTip(dt)
     wheel.tipped = nil
     return
   end
-  if wheel.restClock(b.sit) ~= wheel.tipClock or rp.castNote(b.sit) ~= wheel.tipNote then wheel.tip(b) end
+  if wheel.restClock(b.sit) ~= wheel.tipClock or rp.castNote(b.sit) ~= wheel.tipNote
+    or wheel.reagentLine(b.sit) ~= wheel.tipReagent then wheel.tip(b) end
 end
 
 -- The clock in s's tooltip, drawn again as it changes (wheel.tickTip): its own when it has one (Flight's, how long till
@@ -1002,7 +1111,7 @@ end
 -- A situation's (or a fly-out spell's) tooltip text: its name, its first line, what it casts, how long its line rests
 -- (counting down while it's up: wheel.step), what each click does.
 function wheel.tipLines(tt, s)
-  wheel.tipClock, wheel.tipNote = nil, nil
+  wheel.tipClock, wheel.tipNote, wheel.tipReagent = nil, nil, nil
   if s.tip then return s.tip(tt, s) end -- a slice of its own (the pie's Sets)
   try(tt.SetText, tt, s.label)
   -- what it's about now in plain words, in place of its first line (Flight's: where to and how long, RpFlight.lua)
@@ -1013,6 +1122,9 @@ function wheel.tipLines(tt, s)
   local cast = rp.castNote(s)
   wheel.tipNote = cast
   if cast then try(tt.AddLine, tt, cast, 0.5, 0.85, 1, true) end
+  local rLine, rr, rg, rb = wheel.reagentLine(s)
+  wheel.tipReagent = rLine
+  if rLine then try(tt.AddLine, tt, rLine, rr, rg, rb, true) end
   if not s.silent then
     local clock = wheel.restClock(s)
     wheel.tipClock = clock
@@ -1081,8 +1193,13 @@ end
 
 local ev = newFrame("Frame")
 if ev then
-  pcall(ev.RegisterEvent, ev, "PLAYER_LOGIN")
-  ev:SetScript("OnEvent", function()
+  for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BAG_UPDATE" }) do pcall(ev.RegisterEvent, ev, e) end
+  ev:SetScript("OnEvent", function(_, event)
+    if event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE" then
+      pcall(wheel.refreshCounts)
+      return
+    end
+
     pcall(function()
       local c = rp.charDB()
       -- the test build's bar kept its shown-or-not as rpBar

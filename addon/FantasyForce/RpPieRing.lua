@@ -626,6 +626,7 @@ function G.button(j)
   rb = newFrame("Button", nil, wheel.frame)
   if not rb then return nil end
   wheel.roundButton(rb, R.ICON_DIR .. R.ICON_NONE, wheel.ICON_FRAC, wheel.CROP)
+  wheel.addCount(rb)
   try(rb.RegisterForClicks, rb, "LeftButtonUp", "RightButtonUp")
   try(rb.SetHitRectInsets, rb, -4, -4, -4, -4)
   try(rb.SetFrameLevel, rb, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 12)
@@ -714,6 +715,7 @@ function G.open(mode, ring)
     if rb.icon:SetTexture(item.icon) == false then rb.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
     try(rb.icon.SetDesaturated, rb.icon, item.grey and true or false)
     rb.label:SetText(item.label)
+    wheel.setCount(rb, item.opt)
     rb.label:ClearAllPoints()
     if geo then
       bubbleLabel(rb, angles[j], geo.gap)
@@ -730,9 +732,18 @@ function G.open(mode, ring)
   for j = #items + 1, #G.buttons do
     local rb = G.buttons[j]
     rb.item, rb.kind, rb.opt, rb.sit, rb.p = nil, nil, nil, nil, 0
+    wheel.setCount(rb, nil)
     rb:Hide()
   end
   hideTooltip()
+end
+
+-- Refreshes reagent counts on an open ring/bubble's buttons (called when bags change while open).
+function G.refreshCounts()
+  if not G.cur then return end
+  for _, rb in ipairs(G.buttons) do
+    if rb.item then wheel.setCount(rb, rb.opt) end
+  end
 end
 
 -- The ring folds back (now: at once).

@@ -38,6 +38,9 @@
 --   Casting goes only through the wheel's secure buttons, out of combat; in combat, or for a spell the character
 --   doesn't know, the situation only speaks (and says why it didn't cast).
 -- C.SPELLS[CLASS] = { spell names }: the editor's short list of actions a situation of this class can be given.
+-- C.REAGENTS[spell] = { ids = { item ids }, name = "..." }: consumable reagents a spell takes (Classic/Forever item
+--   IDs), summed from bags for the pie/wheel count badge and tooltip (RpActions.lua's A.reagentInfo). Shared with
+--   C.BUFFS below so group-buff reagents stay in one place.
 -- C.BUFFS[spell] = a long buff or a resurrection, by its name (a situation's, a fly-out button's, or one the editor
 --   gave): out of combat the wheel casts it on whoever needs it, your friendly target, you or the group (RpBuffs.lua).
 --   auras = { names }: having it, any rank, its group version too (Arcane Brilliance counts as Arcane Intellect).
@@ -72,6 +75,87 @@ local _, ns = ...
 local C = { CLASSES = {}, SPELLS = {}, LINES = {} }
 if type(ns) == "table" then ns.RpClasses = C end
 
+-- --------------------------------------------------------------- reagents --
+-- Classic/Forever item IDs for every reagent-requiring spell across all nine classes.
+local RUNE_PORTAL = { ids = { 17032 }, name = "Rune of Portals" }
+local RUNE_TP = { ids = { 17031 }, name = "Rune of Teleportation" }
+local FEATHER = { ids = { 17056 }, name = "Light Feather" }
+local ARCANE_POWDER = { ids = { 17020 }, name = "Arcane Powder" }
+local SOUL_SHARD = { ids = { 6265 }, name = "Soul Shard" }
+local PRAYER_FORT_CANDLE = { ids = { 17029, 17028 }, name = "Sacred Candle" } -- Sacred Candle, Holy Candle
+local SACRED_CANDLE = { ids = { 17029 }, name = "Sacred Candle" }
+local REBIRTH_SEED = { ids = { 17038, 17037, 17036, 17035, 17034 }, name = "Rebirth Seed" } -- Ironwood .. Maple Seed
+local WILD_REAGENT = { ids = { 17026, 17021 }, name = "Wild Thornroot" } -- Wild Thornroot, Wild Berries
+local FISH_SCALES = { ids = { 17057 }, name = "Shiny Fish Scales" }
+local FISH_OIL = { ids = { 17058 }, name = "Fish Oil" }
+local ANKH = { ids = { 17030 }, name = "Ankh" }
+local SYMBOL_KINGS = { ids = { 21177 }, name = "Symbol of Kings" }
+local SYMBOL_DIVINITY = { ids = { 17033 }, name = "Symbol of Divinity" }
+local FLASH_POWDER = { ids = { 5140 }, name = "Flash Powder" }
+local BLIND_POWDER = { ids = { 5530 }, name = "Blinding Powder" }
+
+C.REAGENTS = {
+  -- Mage
+  ["Portal: Orgrimmar"] = RUNE_PORTAL,
+  ["Portal: Undercity"] = RUNE_PORTAL,
+  ["Portal: Thunder Bluff"] = RUNE_PORTAL,
+  ["Portal: Stormwind"] = RUNE_PORTAL,
+  ["Portal: Ironforge"] = RUNE_PORTAL,
+  ["Portal: Darnassus"] = RUNE_PORTAL,
+  ["Teleport: Orgrimmar"] = RUNE_TP,
+  ["Teleport: Undercity"] = RUNE_TP,
+  ["Teleport: Thunder Bluff"] = RUNE_TP,
+  ["Teleport: Stormwind"] = RUNE_TP,
+  ["Teleport: Ironforge"] = RUNE_TP,
+  ["Teleport: Darnassus"] = RUNE_TP,
+  ["Slow Fall"] = FEATHER,
+  ["Arcane Brilliance"] = ARCANE_POWDER,
+  -- Priest
+  ["Levitate"] = FEATHER,
+  ["Prayer of Fortitude"] = PRAYER_FORT_CANDLE,
+  ["Prayer of Spirit"] = SACRED_CANDLE,
+  ["Prayer of Shadow Protection"] = SACRED_CANDLE,
+  -- Druid
+  ["Rebirth"] = REBIRTH_SEED,
+  ["Gift of the Wild"] = WILD_REAGENT,
+  -- Shaman
+  ["Water Breathing"] = FISH_SCALES,
+  ["Water Walking"] = FISH_OIL,
+  ["Reincarnation"] = ANKH,
+  -- Paladin
+  ["Greater Blessing of Might"] = SYMBOL_KINGS,
+  ["Greater Blessing of Wisdom"] = SYMBOL_KINGS,
+  ["Greater Blessing of Kings"] = SYMBOL_KINGS,
+  ["Divine Intervention"] = SYMBOL_DIVINITY,
+  -- Warlock (Summon Imp takes no Soul Shard)
+  ["Ritual of Summoning"] = SOUL_SHARD,
+  ["Create Healthstone (Major)"] = SOUL_SHARD,
+  ["Create Healthstone (Greater)"] = SOUL_SHARD,
+  ["Create Healthstone"] = SOUL_SHARD,
+  ["Create Healthstone (Lesser)"] = SOUL_SHARD,
+  ["Create Healthstone (Minor)"] = SOUL_SHARD,
+  ["Create Soulstone (Major)"] = SOUL_SHARD,
+  ["Create Soulstone (Greater)"] = SOUL_SHARD,
+  ["Create Soulstone"] = SOUL_SHARD,
+  ["Create Soulstone (Lesser)"] = SOUL_SHARD,
+  ["Create Soulstone (Minor)"] = SOUL_SHARD,
+  ["Create Firestone (Major)"] = SOUL_SHARD,
+  ["Create Firestone (Greater)"] = SOUL_SHARD,
+  ["Create Firestone"] = SOUL_SHARD,
+  ["Create Firestone (Lesser)"] = SOUL_SHARD,
+  ["Create Spellstone (Major)"] = SOUL_SHARD,
+  ["Create Spellstone (Greater)"] = SOUL_SHARD,
+  ["Create Spellstone"] = SOUL_SHARD,
+  ["Summon Voidwalker"] = SOUL_SHARD,
+  ["Summon Succubus"] = SOUL_SHARD,
+  ["Summon Incubus"] = SOUL_SHARD,
+  ["Summon Felhunter"] = SOUL_SHARD,
+  ["Shadowburn"] = SOUL_SHARD,
+  -- Rogue
+  ["Vanish"] = FLASH_POWDER,
+  ["Blind"] = BLIND_POWDER,
+}
+
 -- ------------------------------------------------------------- long buffs --
 -- Reagents: Arcane Powder 17020, Holy Candle 17028, Sacred Candle 17029, Wild Berries 17021, Wild Thornroot 17026,
 -- Symbol of Kings 21177.
@@ -84,20 +168,20 @@ local MIGHT = { "Blessing of Might", "Greater Blessing of Might" }
 local WISDOM = { "Blessing of Wisdom", "Greater Blessing of Wisdom" }
 local KINGS = { "Blessing of Kings", "Greater Blessing of Kings" }
 C.BUFFS = {
-  ["Arcane Intellect"] = { auras = INT, who = "mana", group = { spell = "Arcane Brilliance", reagents = { 17020 } } },
+  ["Arcane Intellect"] = { auras = INT, who = "mana", group = { spell = "Arcane Brilliance", reagents = ARCANE_POWDER.ids } },
   ["Arcane Brilliance"] = { auras = INT, who = "mana" },
-  ["Power Word: Fortitude"] = { auras = FORT, group = { spell = "Prayer of Fortitude", reagents = { 17029, 17028 } } },
+  ["Power Word: Fortitude"] = { auras = FORT, group = { spell = "Prayer of Fortitude", reagents = PRAYER_FORT_CANDLE.ids } },
   ["Prayer of Fortitude"] = { auras = FORT },
-  ["Divine Spirit"] = { auras = SPIRIT, who = "mana", group = { spell = "Prayer of Spirit", reagents = { 17029 } } },
-  ["Shadow Protection"] = { auras = SHADOW, group = { spell = "Prayer of Shadow Protection", reagents = { 17029 } } },
-  ["Mark of the Wild"] = { auras = WILD, group = { spell = "Gift of the Wild", reagents = { 17026, 17021 } } },
+  ["Divine Spirit"] = { auras = SPIRIT, who = "mana", group = { spell = "Prayer of Spirit", reagents = SACRED_CANDLE.ids } },
+  ["Shadow Protection"] = { auras = SHADOW, group = { spell = "Prayer of Shadow Protection", reagents = SACRED_CANDLE.ids } },
+  ["Mark of the Wild"] = { auras = WILD, group = { spell = "Gift of the Wild", reagents = WILD_REAGENT.ids } },
   ["Gift of the Wild"] = { auras = WILD },
   ["Thorns"] = { auras = { "Thorns" } },
   ["Blessing of Might"] = { auras = MIGHT, who = "others",
-    group = { spell = "Greater Blessing of Might", reagents = { 21177 }, by = "class" } },
+    group = { spell = "Greater Blessing of Might", reagents = SYMBOL_KINGS.ids, by = "class" } },
   ["Blessing of Wisdom"] = { auras = WISDOM, who = "mana",
-    group = { spell = "Greater Blessing of Wisdom", reagents = { 21177 }, by = "class" } },
-  ["Blessing of Kings"] = { auras = KINGS, group = { spell = "Greater Blessing of Kings", reagents = { 21177 }, by = "class" } },
+    group = { spell = "Greater Blessing of Wisdom", reagents = SYMBOL_KINGS.ids, by = "class" } },
+  ["Blessing of Kings"] = { auras = KINGS, group = { spell = "Greater Blessing of Kings", reagents = SYMBOL_KINGS.ids, by = "class" } },
   ["Resurrection"] = { dead = true },
   ["Redemption"] = { dead = true },
   ["Ancestral Spirit"] = { dead = true },
