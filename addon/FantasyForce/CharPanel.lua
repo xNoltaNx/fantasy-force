@@ -4511,9 +4511,20 @@ if C.watch then
   end)
 end
 
--- The key binding.
+-- The key binding: closes the panel when open; when closed, always opens directly to the Character page (the Director,
+-- 18 Dec: "let's always open the character panel hotkey to the character page").
 function FantasyForce_ToggleCharPanel()
-  pcall(C.toggle)
+  if C.frame and (C.frame:IsVisible() or (C.hv and C.hv.on)) then
+    pcall(C.close)
+    return
+  end
+  if C.setTab then
+    local wasQuiet = C.quiet
+    C.quiet = true
+    pcall(C.setTab, "character")
+    C.quiet = wasQuiet
+  end
+  pcall(C.open, nil)
 end
 BINDING_NAME_FANTASYFORCE_CHARPANEL = "Character panel"
 

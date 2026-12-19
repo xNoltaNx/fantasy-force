@@ -2977,6 +2977,89 @@ do
   check(#FakeGame.tainted(HV) == 0 and #FakeGame.tainted(SH) == 0, "hover visuals: zero Blizzard frame taint")
 end
 
+-- ----------------------------------------------- hotkey always opens Character --
+-- The Director, 18 Dec: "let's always open the character panel hotkey to the character page"
+-- FantasyForce_ToggleCharPanel() closes the panel when already open (from any tab) and, when closed, always opens
+-- directly to the Character page silently (no flash of the previous tab, no extra tab-switch click sound), both after
+-- closing from another tab and on a fresh login/reload with a saved non-character tab before C.make() has run.
+do
+  local f = A.env.FantasyForceCharPanel
+  -- 1) Reputation -> close -> hotkey opens straight to Character with zero extra tab-switch sound
+  A.slash("char")
+  press(C.tabButton("reputation"))
+  check(C.tab() == "reputation" and visible(C.tabPages.reputation)
+    and A.db().charPanel.tabs["Azujin Rimetusk"] == "reputation", "hotkey test: left on Reputation")
+  A.slash("char")
+  check(not visible(f), "hotkey test: closed")
+  local heard = #A.sounds
+  A.env.FantasyForce_ToggleCharPanel()
+  check(visible(f), "hotkey opens the panel")
+  check(C.tab() == "character" and C.tabButton("character")._checked and not C.tabButton("reputation")._checked,
+    "hotkey from Reputation opens straight to Character: " .. tostring(C.tab()))
+  check(visible(C.hero) and visible(C.statsView) and not visible(C.tabPages.reputation),
+    "hotkey from Reputation shows hero and stats, hides Reputation")
+  check(plain(f.TitleContainer.TitleText:GetText()) == "Character",
+    "hotkey from Reputation titles Character: " .. plain(f.TitleContainer.TitleText:GetText()))
+  check(A.db().charPanel.tabs["Azujin Rimetusk"] == nil, "hotkey clears saved tab")
+  check(#A.sounds == heard + 1 and A.sounds[heard + 1] == 839,
+    "hotkey plays only the open sound, zero extra tab-switch click")
+
+  -- 2) Hotkey while open on Character closes cleanly
+  A.env.FantasyForce_ToggleCharPanel()
+  check(not visible(f), "hotkey while open on Character closes cleanly")
+
+  -- 3) Statistics -> close via hotkey while open on Statistics -> reopen via hotkey lands on Character
+  A.slash("char")
+  press(C.tabButton("statistics"))
+  check(C.tab() == "statistics" and visible(C.tabPages.statistics), "hotkey test: switched to Statistics")
+  A.env.FantasyForce_ToggleCharPanel()
+  check(not visible(f), "hotkey while open on Statistics closes cleanly")
+  heard = #A.sounds
+  A.env.FantasyForce_ToggleCharPanel()
+  check(visible(f) and C.tab() == "character" and visible(C.hero) and visible(C.statsView)
+    and not visible(C.tabPages.statistics), "hotkey from Statistics opens straight to Character")
+  check(plain(f.TitleContainer.TitleText:GetText()) == "Character", "hotkey from Statistics titles Character")
+  check(A.db().charPanel.tabs["Azujin Rimetusk"] == nil, "hotkey from Statistics clears saved tab")
+  check(#A.sounds == heard + 1 and A.sounds[heard + 1] == 839,
+    "hotkey from Statistics plays only the open sound, zero extra tab-switch click")
+
+  -- 4) Hotkey while open on Reputation closes cleanly (and /ff char still remembers Reputation)
+  press(C.tabButton("reputation"))
+  check(C.tab() == "reputation" and visible(C.tabPages.reputation), "hotkey test: switched to Reputation")
+  A.env.FantasyForce_ToggleCharPanel()
+  check(not visible(f), "hotkey while open on Reputation closes cleanly")
+  A.slash("char")
+  check(visible(f) and C.tab() == "reputation" and visible(C.tabPages.reputation),
+    "/ff char still reopens the saved Reputation tab")
+  press(C.tabButton("character"))
+  A.slash("char")
+
+  -- 5) Fresh client with SavedVariables holding charPanel.tabs[me] = "statistics" before C.make() has ever run
+  local F = mk("Kaelin Frostspark", "MAGE", {
+    db = { charPanel = { tabs = { ["Kaelin Frostspark"] = "statistics" } } },
+  })
+  local FC = F.ns.char
+  check(FC.frame == nil and FC.tab() == "statistics",
+    "fresh client before C.make(): saved tab is statistics")
+  local fHeard = #F.sounds
+  F.env.FantasyForce_ToggleCharPanel()
+  local ffFrame = F.env.FantasyForceCharPanel
+  check(visible(ffFrame), "fresh client: hotkey opens panel")
+  check(FC.tab() == "character" and FC.tabButton("character")._checked,
+    "fresh client: hotkey opens straight to Character: " .. tostring(FC.tab()))
+  check(visible(FC.hero) and visible(FC.statsView) and not visible(FC.tabPages.statistics),
+    "fresh client: hero and stats visible, Statistics hidden")
+  check(plain(ffFrame.TitleContainer.TitleText:GetText()) == "Character",
+    "fresh client: titled Character: " .. plain(ffFrame.TitleContainer.TitleText:GetText()))
+  check(F.db().charPanel.tabs["Kaelin Frostspark"] == nil, "fresh client: saved tab cleared")
+  check(#F.sounds == fHeard + 1 and F.sounds[fHeard + 1] == 839,
+    "fresh client: only the open sound plays, zero extra tab-switch click")
+  F.env.FantasyForce_ToggleCharPanel()
+  check(not visible(ffFrame), "fresh client: hotkey closes panel cleanly")
+  check(#FakeGame.tainted(F) == 0, "fresh client: zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(F), "; "))
+  check(#FakeGame.tainted(A) == 0, "hotkey tests: zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(A), "; "))
+end
+
 -- an empty page says so, in the page's look
 do
   local E = mk("Grukka Bonesaw", "WARRIOR", { currencies = {}, factions = {}, race = { "Orc", "Orc" } })
