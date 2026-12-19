@@ -543,12 +543,82 @@ if hud then
 end
 CJ.hud = hud
 
--- 4 flush 0px animated flipbook magic edge overlays (primary + counter-scrolling crossfade layer) + thin 12px HyperHDR outer rim
-local function makeEdgeSet(depth, sublevel, isMagic)
+-- Asymmetric per-side perimeter weights & non-harmonic tiling profiles:
+--   Left & Right (~1.45x): fuller, dramatic organic vertical reach on 32:9 ultrawide periphery
+--   Bottom (~1.05x):       medium-grounded weight framing lower action area
+--   Top (~0.72x):          lighter, sleeker crest keeping top nameplates/sky airy
+--   Distinct prime-like tile ratios, starting U phases, flipbook frame offsets (0/1/2/3),
+--   and asymmetric counter-scroll speeds (with mirrored Layer 2) break visual tiling repetition.
+local EDGE_SIDES = { "top", "bottom", "left", "right" }
+local EDGE_PROFILE = {
+  top = {
+    depth1 = 76,  depth2 = 66,  rim = 10, alphaWeight = 0.88,
+    tileRatioA = 6.13, tileRatioB = 4.57,
+    phaseA = 0.07, phaseB = 0.61,
+    speedA =  0.115, speedB = -0.079,
+    frameOff = 0, breathHz = 1.73, breathPhase = 0.00,
+  },
+  bottom = {
+    depth1 = 112, depth2 = 98,  rim = 11, alphaWeight = 1.00,
+    tileRatioA = 5.23, tileRatioB = 3.79,
+    phaseA = 0.43, phaseB = 0.19,
+    speedA = -0.137, speedB =  0.091,
+    frameOff = 2, breathHz = 1.49, breathPhase = 2.09,
+  },
+  left = {
+    depth1 = 154, depth2 = 134, rim = 13, alphaWeight = 1.12,
+    tileRatioA = 3.47, tileRatioB = 2.63,
+    phaseA = 0.71, phaseB = 0.37,
+    speedA =  0.173, speedB = -0.113,
+    frameOff = 1, breathHz = 1.91, breathPhase = 1.17,
+  },
+  right = {
+    depth1 = 154, depth2 = 134, rim = 13, alphaWeight = 1.12,
+    tileRatioA = 4.19, tileRatioB = 2.93,
+    phaseA = 0.29, phaseB = 0.83,
+    speedA = -0.159, speedB =  0.127,
+    frameOff = 3, breathHz = 1.61, breathPhase = 3.84,
+  },
+}
+
+-- 4 weighted corner-anchored magic blooms (TL, TR, BL, BR):
+-- Asymmetric sizes & tuck offsets visually tie the fuller sides into top/bottom edges
+-- and break the uniform wallpaper-strip look; hidden & 0 alpha when idle.
+local CORNER_KEYS = { "TL", "TR", "BL", "BR" }
+local CORNER_SPECS = {
+  TL = {
+    point = "TOPLEFT",     ox =  28, oy = -22, side = "left",
+    haloSz = 242, burstSz = 182, accentSz = 144,
+    rotBurst =  0.21, rotAccent = -0.34,
+    breathHz = 1.63, breathPhase = 0.00, alphaWeight = 0.86,
+  },
+  TR = {
+    point = "TOPRIGHT",    ox = -32, oy = -24, side = "right",
+    haloSz = 268, burstSz = 202, accentSz = 160,
+    rotBurst = -0.25, rotAccent =  0.39,
+    breathHz = 1.87, breathPhase = 1.72, alphaWeight = 0.90,
+  },
+  BL = {
+    point = "BOTTOMLEFT",  ox =  40, oy =  34, side = "left",
+    haloSz = 324, burstSz = 244, accentSz = 192,
+    rotBurst = -0.18, rotAccent =  0.29,
+    breathHz = 1.41, breathPhase = 3.14, alphaWeight = 1.06,
+  },
+  BR = {
+    point = "BOTTOMRIGHT", ox = -36, oy =  30, side = "right",
+    haloSz = 294, burstSz = 222, accentSz = 176,
+    rotBurst =  0.23, rotAccent = -0.32,
+    breathHz = 1.71, breathPhase = 4.65, alphaWeight = 1.02,
+  },
+}
+
+-- 4 flush 0px animated flipbook magic edge overlays (primary + mirrored counter-scrolling layer) + thin outer HyperHDR rim
+local function makeEdgeSet(depthField, sublevel, isMagic)
   local set = {}
   if not hud or not UIParent then return set end
-  local sides = { "top", "bottom", "left", "right" }
-  for _, side in ipairs(sides) do
+  for _, side in ipairs(EDGE_SIDES) do
+    local prof = EDGE_PROFILE[side]
+    local depth = type(depthField) == "string" and prof[depthField] or depthField
     local t = hud:CreateTexture(nil, "BACKGROUND", nil, sublevel)
     if isMagic then
       t:SetTexture(MEDIA .. "JuiceEdgeArcaneFlip")
@@ -575,31 +645,68 @@ local function makeEdgeSet(depth, sublevel, isMagic)
       t:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", 0, 0)
       t:SetWidth(depth)
     end
+    t:SetAlpha(0)
     t:Hide()
     set[side] = t
   end
   return set
 end
 
-local hyperRim = makeEdgeSet(10, 0, false)
-local edgeStrips = makeEdgeSet(106, 1, true)
-local edgeLayer2 = makeEdgeSet(92, 2, true)
+local function makeCornerBlooms()
+  local set = {}
+  if not hud or not UIParent then return set end
+  for _, key in ipairs(CORNER_KEYS) do
+    local spec = CORNER_SPECS[key]
+    local function mkTex(file, sublevel, sz)
+      local t = hud:CreateTexture(nil, "BACKGROUND", nil, sublevel)
+      t:SetTexture(MEDIA .. file)
+      t._boundPath = MEDIA .. file
+      try(t.SetBlendMode, t, "ADD")
+      t:ClearAllPoints()
+      t:SetPoint("CENTER", UIParent, spec.point, spec.ox, spec.oy)
+      t:SetSize(sz, sz)
+      t:SetAlpha(0)
+      t:Hide()
+      return t
+    end
+    set[key] = {
+      halo   = mkTex("FavorGlow", 3, spec.haloSz),
+      burst  = mkTex("JuiceEmberBurst", 4, spec.burstSz),
+      accent = mkTex("JuiceArcaneSigil", 5, spec.accentSz),
+    }
+  end
+  return set
+end
+
+local hyperRim = makeEdgeSet("rim", 0, false)
+local edgeStrips = makeEdgeSet("depth1", 1, true)
+local edgeLayer2 = makeEdgeSet("depth2", 2, true)
+local cornerBlooms = makeCornerBlooms()
 CJ.edgeStrips = edgeStrips
 CJ.edgeLayer2 = edgeLayer2
 CJ.hyperRim = hyperRim
+CJ.cornerBlooms = cornerBlooms
 
 local function hidePerimeter()
   state.activePerimeter = nil
-  for _, side in ipairs({ "top", "bottom", "left", "right" }) do
-    if edgeStrips[side] then edgeStrips[side]:Hide() end
-    if edgeLayer2[side] then edgeLayer2[side]:Hide() end
-    if hyperRim[side] then hyperRim[side]:Hide() end
+  for _, side in ipairs(EDGE_SIDES) do
+    if edgeStrips[side] then edgeStrips[side]:SetAlpha(0); edgeStrips[side]:Hide() end
+    if edgeLayer2[side] then edgeLayer2[side]:SetAlpha(0); edgeLayer2[side]:Hide() end
+    if hyperRim[side] then hyperRim[side]:SetAlpha(0); hyperRim[side]:Hide() end
+  end
+  for _, key in ipairs(CORNER_KEYS) do
+    local cb = cornerBlooms[key]
+    if cb then
+      if cb.halo then cb.halo:SetAlpha(0); cb.halo:Hide() end
+      if cb.burst then cb.burst:SetAlpha(0); cb.burst:Hide() end
+      if cb.accent then cb.accent:SetAlpha(0); cb.accent:Hide() end
+    end
   end
 end
 
 local function applyRimStrip(tex, side, r, g, b, a)
   if not tex or a <= 0.003 then
-    if tex then tex:Hide() end
+    if tex then tex:SetAlpha(0); tex:Hide() end
     return
   end
   local cOn = makeColor(r, g, b, clamp01(a))
@@ -617,10 +724,10 @@ local function applyRimStrip(tex, side, r, g, b, a)
   tex:Show()
 end
 
--- Maps a 4x1 seamless animated magic flipbook band onto any of the 4 screen edges with aspect-true horizontal REPEAT tiling
-local function applyMagicEdge(tex, side, kind, frameIdx, uOff, uSpan, r, g, b, a)
+-- Maps a 4x1 seamless animated magic flipbook band onto any of the 4 screen edges with optional U-mirroring
+local function applyMagicEdge(tex, side, kind, frameIdx, uOff, uSpan, r, g, b, a, mirrorU)
   if not tex or a <= 0.003 then
-    if tex then tex:Hide() end
+    if tex then tex:SetAlpha(0); tex:Hide() end
     return
   end
   local file = kind == "fire" and "JuiceEdgeFireFlip" or "JuiceEdgeArcaneFlip"
@@ -635,21 +742,74 @@ local function applyMagicEdge(tex, side, kind, frameIdx, uOff, uSpan, r, g, b, a
   local vInner = (frameIdx + 1) * 0.25 - 0.004
   local u0 = (uOff or 0) % 1.0
   local u1 = u0 + max(0.5, uSpan or 1.0)
+  local uStart, uEnd = u0, u1
+  if mirrorU then uStart, uEnd = u1, u0 end
   if side == "top" then
-    try(tex.SetTexCoord, tex, u0, u1, vOuter, vInner)
+    try(tex.SetTexCoord, tex, uStart, uEnd, vOuter, vInner)
   elseif side == "bottom" then
-    try(tex.SetTexCoord, tex, u0, u1, vInner, vOuter)
+    try(tex.SetTexCoord, tex, uStart, uEnd, vInner, vOuter)
   elseif side == "left" then
-    try(tex.SetTexCoord, tex, u0, vOuter, u1, vOuter, u0, vInner, u1, vInner)
+    try(tex.SetTexCoord, tex, uStart, vOuter, uEnd, vOuter, uStart, vInner, uEnd, vInner)
   else
-    try(tex.SetTexCoord, tex, u0, vInner, u1, vInner, u0, vOuter, u1, vOuter)
+    try(tex.SetTexCoord, tex, uStart, vInner, uEnd, vInner, uStart, vOuter, uEnd, vOuter)
   end
   tex:SetVertexColor(r, g, b, 1)
   tex:SetAlpha(clamp01(a))
   tex:Show()
 end
 
--- Draws 4 flush 0px animated dual-layer Arcane/Fire magic flipbook borders + optional 10px HyperHDR color-boost rim
+-- Updates one corner-anchored additive magic bloom cluster (halo + EmberBurst + SpellWave/ArcaneSigil)
+local function applyCornerBloom(cb, spec, cKind, r, g, b, alpha, baseScale, isDualSchool)
+  if not cb or alpha <= 0.003 then
+    if cb then
+      if cb.halo then cb.halo:SetAlpha(0); cb.halo:Hide() end
+      if cb.burst then cb.burst:SetAlpha(0); cb.burst:Hide() end
+      if cb.accent then cb.accent:SetAlpha(0); cb.accent:Hide() end
+    end
+    return
+  end
+  local breath = 1 + 0.032 * sin(state.clock * spec.breathHz + spec.breathPhase)
+  local scale = baseScale * breath
+  local counterScale = baseScale * (2 - breath)
+  local wA = clamp01(alpha * spec.alphaWeight)
+
+  if cb.halo then
+    local hs = spec.haloSz * scale
+    cb.halo:SetSize(hs, hs)
+    cb.halo:SetVertexColor(r, g, b, 1)
+    cb.halo:SetAlpha(clamp01(wA * 0.42))
+    cb.halo:Show()
+  end
+  if cb.burst then
+    local bs = spec.burstSz * scale
+    cb.burst:SetSize(bs, bs)
+    try(cb.burst.SetRotation, cb.burst, state.clock * spec.rotBurst + spec.breathPhase)
+    cb.burst:SetVertexColor(r, g, b, 1)
+    cb.burst:SetAlpha(clamp01(wA * 0.56))
+    cb.burst:Show()
+  end
+  if cb.accent then
+    local accentFile = cKind == "fire" and "JuiceSpellWave" or "JuiceArcaneSigil"
+    local accentPath = MEDIA .. accentFile
+    if cb.accent._boundPath ~= accentPath then
+      cb.accent:SetTexture(accentPath)
+      cb.accent._boundPath = accentPath
+    end
+    local as = spec.accentSz * counterScale
+    cb.accent:SetSize(as, as)
+    try(cb.accent.SetRotation, cb.accent, state.clock * spec.rotAccent - spec.breathPhase)
+    -- Subtle violet-gold highlight on Arcane corners during dual-school procs, molten gold on Fire
+    local ar = min(1, r + 0.14)
+    local ag = min(1, g + ((cKind == "arcane" and isDualSchool) and 0.26 or 0.10))
+    local ab = (cKind == "arcane" and isDualSchool) and max(0.58, b - 0.16) or min(1, b + 0.08)
+    cb.accent:SetVertexColor(ar, ag, ab, 1)
+    -- Cap JuiceArcaneSigil/accent alpha <= 0.42 to stay softly translucent at every intensity
+    cb.accent:SetAlpha(min(0.42, clamp01(wA * 0.44)))
+    cb.accent:Show()
+  end
+end
+
+-- Draws 4 flush 0px asymmetric animated Arcane/Fire magic flipbook borders + 4 weighted corner blooms + optional HyperHDR rim
 local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salpha)
   local cfg = charConfig()
   if not hud or not cfg.vignettes or alpha <= 0.004 then
@@ -662,25 +822,19 @@ local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salph
   if sr then hsr, hsg, hsb = boostHyper(sr, sg, sb) end
   local boost = cfg.hyperHdr and true or false
 
-  -- Compute aspect-true repeat spans for our 512x128 (4:1) seamless flipbook bands on any monitor (16:9 to 32:9!)
   local sw = safeNum(UIParent and try(UIParent.GetWidth, UIParent), 1440)
   local sh = safeNum(UIParent and try(UIParent.GetHeight, UIParent), 900)
-  local spanH1 = max(1.0, sw / (106 * 3.6))
-  local spanH2 = max(1.0, sw / (92 * 3.4))
-  local spanV1 = max(0.8, sh / (106 * 3.6))
-  local spanV2 = max(0.8, sh / (92 * 3.4))
 
-  -- Smooth 4-frame animated flipbook stepping + dual-layer counter-scrolling UV drift (zero frame pop!)
+  -- Smooth 4-frame animated flipbook stepping (each of the 4 edges runs on a distinct frame offset!)
   local phase = state.clock * 3.4
-  local fA = floor(phase) % 4
-  local fB = (fA + 1) % 4
+  local baseFrame = floor(phase) % 4
   local xf = phase - floor(phase)
-  local uA = (state.clock * 0.14) % 1.0
-  local uB = (1.0 - ((state.clock * 0.10) % 1.0)) % 1.0
-  state.edgeFlipFrame = fA
-  state.edgeScrollU = uA
+  local baseU = (state.clock * EDGE_PROFILE.top.speedA + EDGE_PROFILE.top.phaseA) % 1.0
+  state.edgeFlipFrame = baseFrame
+  state.edgeScrollU = baseU
 
-  for idx, side in ipairs({ "top", "bottom", "left", "right" }) do
+  for _, side in ipairs(EDGE_SIDES) do
+    local prof = EDGE_PROFILE[side]
     local isLR = side == "left" or side == "right"
     local cKind = (isLR and skind) or kind or "arcane"
     local cr, cg, cb, ca = r, g, b, alpha
@@ -689,17 +843,54 @@ local function drawPerimeter(tag, kind, r, g, b, alpha, skind, sr, sg, sb, salph
       cr, cg, cb, ca = sr, sg, sb, salpha or alpha
       br, bg, bb = hsr, hsg, hsb
     end
-    local sideOff = (idx - 1) * 0.27
-    local a1 = clamp01(ca * (0.76 + 0.24 * (1 - xf)))
-    local a2 = clamp01(ca * (0.48 + 0.34 * xf))
-    applyMagicEdge(edgeStrips[side], side, cKind, fA, (uA + sideOff) % 1.0, isLR and spanV1 or spanH1, cr, cg, cb, a1)
-    applyMagicEdge(edgeLayer2[side], side, cKind, fB, (uB + sideOff * 1.3) % 1.0, isLR and spanV2 or spanH2,
-      min(1, cr + 0.10), min(1, cg + 0.08), min(1, cb + 0.10), a2)
+    local edgeLen = isLR and sh or sw
+    local spanA = max(0.8, edgeLen / (prof.depth1 * prof.tileRatioA))
+    local spanB = max(0.8, edgeLen / (prof.depth2 * prof.tileRatioB))
+    local uA = (state.clock * prof.speedA + prof.phaseA) % 1.0
+    local uB = (state.clock * prof.speedB + prof.phaseB) % 1.0
+    local fA = (baseFrame + prof.frameOff) % 4
+    local fB = (fA + 1) % 4
+    local breath = 0.94 + 0.06 * sin(state.clock * prof.breathHz + prof.breathPhase)
+    local wCa = ca * prof.alphaWeight * breath
+    local a1 = clamp01(wCa * (0.76 + 0.24 * (1 - xf)))
+    local a2 = clamp01(wCa * (0.48 + 0.34 * xf))
+
+    applyMagicEdge(edgeStrips[side], side, cKind, fA, uA, spanA, cr, cg, cb, a1, false)
+    applyMagicEdge(edgeLayer2[side], side, cKind, fB, uB, spanB,
+      min(1, cr + 0.10), min(1, cg + 0.08), min(1, cb + 0.10), a2, true)
     if boost then
       local rimA = clamp01(ca * 0.42 + 0.10)
       applyRimStrip(hyperRim[side], side, br, bg, bb, rimA)
     elseif hyperRim[side] then
+      hyperRim[side]:SetAlpha(0)
       hyperRim[side]:Hide()
+    end
+  end
+
+  -- Weighted corner magic blooms: dual-school puts Arcane on Left corners & Fire on Right corners; single-school unifies all 4
+  local isDual = sr ~= nil
+  local lKind, lr, lg, lb, la = kind or "arcane", r, g, b, alpha
+  local rKind, rr, rg, rb, ra = kind or "arcane", r, g, b, alpha
+  if isDual then
+    if skind == "arcane" and kind == "fire" then
+      lKind, lr, lg, lb, la = skind, sr, sg, sb, salpha or alpha
+      rKind, rr, rg, rb, ra = kind, r, g, b, alpha
+    elseif kind == "arcane" and skind == "fire" then
+      lKind, lr, lg, lb, la = kind, r, g, b, alpha
+      rKind, rr, rg, rb, ra = skind, sr, sg, sb, salpha or alpha
+    else
+      lKind, lr, lg, lb, la = skind or kind or "arcane", sr, sg, sb, salpha or alpha
+      rKind, rr, rg, rb, ra = kind or "arcane", r, g, b, alpha
+    end
+  end
+  local peakAlpha = max(alpha, salpha or alpha)
+  local cornerBaseScale = 0.94 + 0.12 * clamp01(peakAlpha)
+  for _, key in ipairs(CORNER_KEYS) do
+    local spec = CORNER_SPECS[key]
+    if spec.side == "left" then
+      applyCornerBloom(cornerBlooms[key], spec, lKind, lr, lg, lb, la, cornerBaseScale, isDual)
+    else
+      applyCornerBloom(cornerBlooms[key], spec, rKind, rr, rg, rb, ra, cornerBaseScale, isDual)
     end
   end
 end

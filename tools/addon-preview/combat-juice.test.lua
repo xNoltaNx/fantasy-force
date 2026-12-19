@@ -277,7 +277,7 @@ do
   check(not shown(hud), "HUD idles cleanly after style check")
 end
 
--- ------------------------------------------------------------ 3. 32:9 Ultrawide (3840x1080) & Animated Magic Edge Flipbooks --
+-- ------------------------------------------------------------ 3. 32:9 Ultrawide (3840x1080), Asymmetric Edge Weights, Broken Tiling & Corner Blooms --
 do
   local UW = mk("Ultrawidemage", { screen = { w = 3840, h = 1080 } })
   local UCJ = UW.ns.combatJuice
@@ -287,6 +287,28 @@ do
     "4 counter-scrolling dual-layer edge flipbook strips exist (top/bottom/left/right)")
   check(type(UCJ.hyperRim) == "table" and UCJ.hyperRim.top and UCJ.hyperRim.bottom and UCJ.hyperRim.left and UCJ.hyperRim.right,
     "4 dedicated HyperHDR outer sampling rim strips exist (top/bottom/left/right)")
+  check(type(UCJ.cornerBlooms) == "table" and UCJ.cornerBlooms.TL and UCJ.cornerBlooms.TR and UCJ.cornerBlooms.BL and UCJ.cornerBlooms.BR,
+    "4 dedicated weighted corner magic blooms exist (TL/TR/BL/BR)")
+
+  local function decodeEdgeTC(tex, side)
+    local tc = tex._texCoord
+    check(type(tc) == "table", "edge texCoord missing on " .. side)
+    if side == "top" then
+      return tc[1], tc[2], math.floor(tc[3] * 4)
+    elseif side == "bottom" then
+      return tc[1], tc[2], math.floor(tc[4] * 4)
+    elseif side == "left" then
+      return tc[1], tc[3], math.floor(tc[2] * 4)
+    else
+      return tc[1], tc[3], math.floor(tc[6] * 4)
+    end
+  end
+
+  local function wrapDelta(after, before)
+    local d = (after - before) % 1.0
+    if d > 0.5 then d = d - 1.0 end
+    return d
+  end
 
   setAura(UW, "player", "HELPFUL", {
     { name = "Arcane Power", applications = 1, duration = 15, expirationTime = now + 3.8 },
@@ -298,19 +320,28 @@ do
   UW.fire("UNIT_AURA", "player")
   tick(UW, 0.08)
 
-  -- Verify all 4 perimeter magic overlays are 0px flush to 3840x1080 UIParent borders and bind animated flipbooks (NOT flat WHITE8x8!)
+  -- Verify all 4 perimeter magic overlays are 0px flush on 3840x1080 with ASYMMETRIC edge weights (Left/Right > Bottom > Top)!
   local tl, tb, tw, th = FakeGame.rect(UW, UCJ.edgeStrips.top)
   local bl, bb, bw, bh = FakeGame.rect(UW, UCJ.edgeStrips.bottom)
   local ll, lb, lw, lh = FakeGame.rect(UW, UCJ.edgeStrips.left)
   local rl, rb, rw, rh = FakeGame.rect(UW, UCJ.edgeStrips.right)
-  check(UCJ.edgeStrips.top._shown and tl == 0 and tw == 3840 and (tb + th) == 1080 and th >= 70 and th <= 120,
-    string.format("TOP flipbook edge flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(tl), tostring(tb), tostring(tw), tostring(th)))
-  check(UCJ.edgeStrips.bottom._shown and bl == 0 and bw == 3840 and bb == 0 and bh >= 70 and bh <= 120,
-    string.format("BOTTOM flipbook edge flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(bl), tostring(bb), tostring(bw), tostring(bh)))
-  check(UCJ.edgeStrips.left._shown and ll == 0 and lb == 0 and lh == 1080 and lw >= 70 and lw <= 120,
-    string.format("LEFT flipbook edge flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(ll), tostring(lb), tostring(lw), tostring(lh)))
-  check(UCJ.edgeStrips.right._shown and (rl + rw) == 3840 and rb == 0 and rh == 1080 and rw >= 70 and rw <= 120,
-    string.format("RIGHT flipbook edge flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(rl), tostring(rb), tostring(rw), tostring(rh)))
+  check(UCJ.edgeStrips.top._shown and tl == 0 and tw == 3840 and (tb + th) == 1080 and th >= 68 and th <= 86,
+    string.format("TOP flipbook edge lighter crest (~0.72x) flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(tl), tostring(tb), tostring(tw), tostring(th)))
+  check(UCJ.edgeStrips.bottom._shown and bl == 0 and bw == 3840 and bb == 0 and bh >= 102 and bh <= 124,
+    string.format("BOTTOM flipbook edge grounded weight (~1.05x) flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(bl), tostring(bb), tostring(bw), tostring(bh)))
+  check(UCJ.edgeStrips.left._shown and ll == 0 and lb == 0 and lh == 1080 and lw >= 140 and lw <= 170,
+    string.format("LEFT flipbook edge fuller organic reach (~1.45x) flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(ll), tostring(lb), tostring(lw), tostring(lh)))
+  check(UCJ.edgeStrips.right._shown and (rl + rw) == 3840 and rb == 0 and rh == 1080 and rw >= 140 and rw <= 170,
+    string.format("RIGHT flipbook edge fuller organic reach (~1.45x) flush 0px on 3840x1080 (got l=%s b=%s w=%s h=%s)", tostring(rl), tostring(rb), tostring(rw), tostring(rh)))
+  check(lw > bh and rw > bh and bh > th,
+    string.format("Asymmetric Layer 1 edge weights: Left/Right > Bottom > Top (L=%s R=%s B=%s T=%s)", tostring(lw), tostring(rw), tostring(bh), tostring(th)))
+
+  local _, _, _, th2 = FakeGame.rect(UW, UCJ.edgeLayer2.top)
+  local _, _, _, bh2 = FakeGame.rect(UW, UCJ.edgeLayer2.bottom)
+  local _, _, lw2, _ = FakeGame.rect(UW, UCJ.edgeLayer2.left)
+  local _, _, rw2, _ = FakeGame.rect(UW, UCJ.edgeLayer2.right)
+  check(lw2 > bh2 and rw2 > bh2 and bh2 > th2,
+    string.format("Asymmetric Layer 2 edge weights: Left/Right > Bottom > Top (L=%s R=%s B=%s T=%s)", tostring(lw2), tostring(rw2), tostring(bh2), tostring(th2)))
 
   -- Dual-element magic: TOP/BOTTOM wear JuiceEdgeFireFlip.tga (3/3 Fast Pyro), LEFT/RIGHT wear JuiceEdgeArcaneFlip.tga (Arcane Power)!
   check(tostring(UCJ.edgeStrips.top._texture or ""):match("JuiceEdgeFireFlip"),
@@ -322,7 +353,87 @@ do
   check(type(UCJ.edgeStrips.left._texCoord) == "table" and #UCJ.edgeStrips.left._texCoord == 8,
     "LEFT/RIGHT edge flipbooks use 8-arg rotated SetTexCoord UV scrolling")
 
-  -- Advance dt and confirm flipbook frame & UV scroll move smoothly!
+  -- Broken tiling repetition: distinct U-spans, distinct phase offsets, distinct flipbook frames across all 4 edges, mirrored Layer 2 & counter-scroll!
+  local sides4 = { "top", "bottom", "left", "right" }
+  local l1Info, l2Info = {}, {}
+  local seenFrames1, seenFrames2 = {}, {}
+  for _, side in ipairs(sides4) do
+    local u0a, u1a, fA = decodeEdgeTC(UCJ.edgeStrips[side], side)
+    local u0b, u1b, fB = decodeEdgeTC(UCJ.edgeLayer2[side], side)
+    local spanA, spanB = math.abs(u1a - u0a), math.abs(u1b - u0b)
+    check(u1a > u0a, "Layer 1 " .. side .. " is unmirrored (uEnd > uStart)")
+    check(u1b < u0b, "Layer 2 " .. side .. " is mirrored (uEnd < uStart) to break visual tiling")
+    check(math.abs(spanA - spanB) > 0.15,
+      string.format("%s Layer 1 vs Layer 2 use non-harmonic U-spans (%.3f vs %.3f)", side, spanA, spanB))
+    check(fA ~= fB, string.format("%s Layer 1 and Layer 2 never show same flipbook frame (%d vs %d)", side, fA, fB))
+    check(not seenFrames1[fA], "All 4 edges show distinct Layer 1 flipbook frames simultaneously (dup frame " .. tostring(fA) .. " on " .. side .. ")")
+    check(not seenFrames2[fB], "All 4 edges show distinct Layer 2 flipbook frames simultaneously (dup frame " .. tostring(fB) .. " on " .. side .. ")")
+    seenFrames1[fA] = true
+    seenFrames2[fB] = true
+    l1Info[side] = { u = math.min(u0a, u1a), span = spanA, frame = fA }
+    l2Info[side] = { u = math.min(u0b, u1b), span = spanB, frame = fB }
+  end
+  for i = 1, #sides4 do
+    for j = i + 1, #sides4 do
+      local s1, s2 = sides4[i], sides4[j]
+      check(math.abs(l1Info[s1].span - l1Info[s2].span) > 0.10,
+        string.format("Edges %s and %s have distinct U-tiling scales (%.3f vs %.3f)", s1, s2, l1Info[s1].span, l1Info[s2].span))
+      check(math.abs(l1Info[s1].u - l1Info[s2].u) > 0.04,
+        string.format("Edges %s and %s have distinct starting phase offsets (%.3f vs %.3f)", s1, s2, l1Info[s1].u, l1Info[s2].u))
+    end
+  end
+
+  -- Advance small dt to verify asymmetric counter-scroll speeds on Layer 1 vs Layer 2 per edge!
+  tick(UW, 0.12)
+  local speeds1 = {}
+  for _, side in ipairs(sides4) do
+    local u0a, u1a = decodeEdgeTC(UCJ.edgeStrips[side], side)
+    local u0b, u1b = decodeEdgeTC(UCJ.edgeLayer2[side], side)
+    local d1 = wrapDelta(math.min(u0a, u1a), l1Info[side].u)
+    local d2 = wrapDelta(math.min(u0b, u1b), l2Info[side].u)
+    check(d1 * d2 < 0, string.format("%s Layer 1 and Layer 2 counter-scroll (d1=%.4f, d2=%.4f)", side, d1, d2))
+    check(math.abs(math.abs(d1) - math.abs(d2)) > 0.001,
+      string.format("%s Layer 1 and Layer 2 use asymmetric scroll speeds (|d1|=%.4f, |d2|=%.4f)", side, math.abs(d1), math.abs(d2)))
+    speeds1[side] = d1
+  end
+  check(math.abs(math.abs(speeds1.left) - math.abs(speeds1.top)) > 0.001,
+    "Vertical side edges scroll at distinct speed from horizontal top edge")
+
+  -- Weighted Corner Magic Blooms (TL, TR, BL, BR): active, asymmetric scales, counter-rotating, dual-school tinted!
+  local cornerRotBefore = {}
+  local cornerSizes = {}
+  for _, ck in ipairs({ "TL", "TR", "BL", "BR" }) do
+    local cb = UCJ.cornerBlooms[ck]
+    check(cb and cb.halo and cb.burst and cb.accent, "Corner bloom " .. ck .. " has halo, burst & accent layers")
+    check(cb.burst._shown and (cb.burst._alpha or 0) > 0.05, "Corner bloom " .. ck .. " burst is visible when edge magic active")
+    check(cb.accent._shown and (cb.accent._alpha or 0) > 0.05 and (cb.accent._alpha or 1) <= 0.48,
+      "Corner bloom " .. ck .. " accent is visible and translucent <= 0.48")
+    check(tostring(cb.burst._texture or ""):match("JuiceEmberBurst"), "Corner " .. ck .. " burst uses JuiceEmberBurst.tga")
+    local _, _, bwC = FakeGame.rect(UW, cb.burst)
+    cornerSizes[ck] = bwC
+    cornerRotBefore[ck] = { burst = cb.burst:GetRotation(), accent = cb.accent:GetRotation() }
+  end
+  check(cornerSizes.BL > cornerSizes.TL and cornerSizes.BR > cornerSizes.TR,
+    string.format("Bottom corner blooms heavier than Top corners (BL=%.1f TL=%.1f BR=%.1f TR=%.1f)",
+      cornerSizes.BL, cornerSizes.TL, cornerSizes.BR, cornerSizes.TR))
+  check(math.abs(cornerSizes.TL - cornerSizes.TR) > 4 and math.abs(cornerSizes.BL - cornerSizes.BR) > 4,
+    "Left and Right corners use asymmetric scales to break mirror symmetry")
+
+  -- Dual-school AP + 3/3 FastPyro tinting: Left corners (TL/BL) Arcane violet + Sigil, Right corners (TR/BR) Fire molten-amber + SpellWave!
+  for _, ck in ipairs({ "TL", "BL" }) do
+    local cb = UCJ.cornerBlooms[ck]
+    local vc = cb.burst._vertex or { 0, 0, 0 }
+    check(vc[3] >= 0.80 and tostring(cb.accent._texture or ""):match("JuiceArcaneSigil"),
+      string.format("Dual-school left corner %s uses Arcane violet tint & JuiceArcaneSigil (b=%.2f tex=%s)", ck, vc[3], tostring(cb.accent._texture)))
+  end
+  for _, ck in ipairs({ "TR", "BR" }) do
+    local cb = UCJ.cornerBlooms[ck]
+    local vc = cb.burst._vertex or { 0, 0, 0 }
+    check(vc[1] >= 0.90 and vc[3] <= 0.60 and tostring(cb.accent._texture or ""):match("JuiceSpellWave"),
+      string.format("Dual-school right corner %s uses Fire molten-amber tint & JuiceSpellWave (r=%.2f b=%.2f tex=%s)", ck, vc[1], vc[3], tostring(cb.accent._texture)))
+  end
+
+  -- Advance dt and confirm flipbook frame, UV scroll & corner counter-rotations move smoothly!
   local uBefore = UCJ.state.edgeScrollU
   local frameBefore = UCJ.state.edgeFlipFrame
   local tcBefore = UCJ.edgeStrips.top._texCoord[1]
@@ -330,6 +441,36 @@ do
   check(UCJ.state.edgeScrollU ~= uBefore, "Edge magic UV scroll advances during step(dt)")
   check(UCJ.edgeStrips.top._texCoord[1] ~= tcBefore, "TOP edge SetTexCoord u0 scrolls during step(dt)")
   check(UCJ.state.edgeFlipFrame ~= frameBefore, "Edge flipbook frame steps smoothly across 4 frames during step(dt)")
+  for _, ck in ipairs({ "TL", "TR", "BL", "BR" }) do
+    local cb = UCJ.cornerBlooms[ck]
+    local db = cb.burst:GetRotation() - cornerRotBefore[ck].burst
+    local da = cb.accent:GetRotation() - cornerRotBefore[ck].accent
+    check(db * da < 0, string.format("Corner %s burst & accent counter-rotate smoothly (db=%.3f da=%.3f)", ck, db, da))
+  end
+
+  -- Single-school proc (Missile Barrage cyan): all 4 corners unify to cyan palette!
+  setAura(UW, "player", "HELPFUL", {
+    { name = "Missile Barrage", applications = 1, duration = 15, expirationTime = now + 12.0 },
+  })
+  setAura(UW, "player", "HARMFUL", {})
+  UW.fire("UNIT_AURA", "player")
+  tick(UW, 0.06)
+  for _, ck in ipairs({ "TL", "TR", "BL", "BR" }) do
+    local vc = UCJ.cornerBlooms[ck].burst._vertex or { 1, 1, 1 }
+    check(vc[1] <= 0.45 and vc[2] >= 0.80 and vc[3] >= 0.90,
+      string.format("Single-school Missile Barrage unifies corner %s to cyan (%.2f,%.2f,%.2f)", ck, vc[1], vc[2], vc[3]))
+  end
+
+  -- Restore AP + Heating Up + AB for HyperHDR, organic anchor & toggle checks
+  setAura(UW, "player", "HELPFUL", {
+    { name = "Arcane Power", applications = 1, duration = 15, expirationTime = now + 3.8 },
+    { name = "Heating Up", applications = 3, duration = 12, expirationTime = now + 2.8 },
+  })
+  setAura(UW, "player", "HARMFUL", {
+    { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = now + 2.4 },
+  })
+  UW.fire("UNIT_AURA", "player")
+  tick(UW, 0.06)
 
   -- Outer HyperHDR sampling rim is thin (<= 14px deep) and flush at 0px
   local htl, htb, htw, hth = FakeGame.rect(UW, UCJ.hyperRim.top)
@@ -351,13 +492,14 @@ do
   check(math.abs((fcx - 1920) - 165) <= 30, "32:9 Fire crescent anchored at CENTER + 165px")
   check(ply < 540 - 100, "32:9 lower ley-line anchored strictly below CENTER feet")
 
-  -- hyperHdr=false hides the outer saturation boost rim while keeping animated magic edge flipbooks
+  -- hyperHdr=false hides the outer saturation boost rim while keeping animated magic edge flipbooks & corner blooms
   UCJ.setOption("hyperHdr", false)
   tick(UW, 0.04)
   check(not UCJ.hyperRim.top._shown and not UCJ.hyperRim.right._shown, "hyperHdr=false hides HyperHDR boost rim")
   check(UCJ.edgeStrips.top._shown and UCJ.edgeStrips.right._shown, "hyperHdr=false keeps animated magic edge flipbooks")
+  check(UCJ.cornerBlooms.TL.burst._shown and UCJ.cornerBlooms.BR.burst._shown, "hyperHdr=false keeps weighted corner blooms")
 
-  -- vignettes=false hides ALL 4 flipbook layers and ALL 4 HyperHDR rims cleanly
+  -- vignettes=false hides ALL 4 flipbook layers, ALL 4 HyperHDR rims & ALL 4 corner blooms cleanly (0 alpha!)
   UCJ.setOption("hyperHdr", true)
   UCJ.setOption("vignettes", false)
   tick(UW, 0.04)
@@ -365,6 +507,25 @@ do
     check(not UCJ.edgeStrips[side]._shown, "vignettes=false hides edgeStrip." .. side)
     check(not UCJ.edgeLayer2[side]._shown, "vignettes=false hides edgeLayer2." .. side)
     check(not UCJ.hyperRim[side]._shown, "vignettes=false hides hyperRim." .. side)
+  end
+  for _, ck in ipairs({ "TL", "TR", "BL", "BR" }) do
+    local cb = UCJ.cornerBlooms[ck]
+    check(not cb.halo._shown and (cb.halo._alpha or 0) == 0, "vignettes=false hides & zeroes corner " .. ck .. " halo")
+    check(not cb.burst._shown and (cb.burst._alpha or 0) == 0, "vignettes=false hides & zeroes corner " .. ck .. " burst")
+    check(not cb.accent._shown and (cb.accent._alpha or 0) == 0, "vignettes=false hides & zeroes corner " .. ck .. " accent")
+  end
+
+  -- Re-enable vignettes, clear auras and settle -> all 4 corners & HUD hide cleanly (0 idle CPU!)
+  UCJ.setOption("vignettes", true)
+  setAura(UW, "player", "HELPFUL", {})
+  setAura(UW, "player", "HARMFUL", {})
+  UW.fire("UNIT_AURA", "player")
+  tick(UW, 2.0)
+  check(not shown(UW.env.FantasyForceCombatJuiceHUD), "32:9 HUD idles cleanly (0 idle CPU)")
+  for _, ck in ipairs({ "TL", "TR", "BL", "BR" }) do
+    local cb = UCJ.cornerBlooms[ck]
+    check(not cb.burst._shown and (cb.burst._alpha or 0) == 0 and not cb.accent._shown and (cb.accent._alpha or 0) == 0,
+      "Idle hides & zeroes corner bloom " .. ck)
   end
   check(#FakeGame.tainted(UW) == 0 and #UW.blocked == 0, "32:9 client has 0 taint and 0 blocked")
 end
