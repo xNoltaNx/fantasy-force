@@ -219,6 +219,9 @@ function FakeGame.newClient(o)
   function Frame.Show(f)
     rootShown(f, "Show")
     local was = f._shown f._shown = true if not was and f._scripts.OnShow then f._scripts.OnShow(f) end
+    if f == client.tooltip and client.opts.alwaysCompare and (f._invSlot or f._bagItem) then
+      env.GameTooltip_ShowCompareItem(f)
+    end
   end
   function Frame.Hide(f)
     rootShown(f, "Hide")
@@ -680,8 +683,9 @@ function FakeGame.newClient(o)
   function Frame.SetOwner(f, owner, anchor, x, y)
     f._lines, f._colors, f._text, f._owner, f._anchor, f._doubles = {}, {}, "", owner, anchor, {}
     f._anchorOfs = (x or y) and { tonumber(x) or 0, tonumber(y) or 0 } or nil
-    f._bagItem, f._compared = nil, nil
+    f._bagItem, f._invSlot, f._compared = nil, nil, nil
   end
+  function Frame.GetOwner(f) return f._owner end
   function Frame.IsOwned(f, owner) return f._shown and f._owner == owner or false end
   function Frame.AddLine(f, text, r, g, b, wrap)
     f._lines[#f._lines + 1] = text
@@ -736,6 +740,8 @@ function FakeGame.newClient(o)
     local link = unit == "player" and client.wornLink and client.wornLink(slot)
     if not link then return false end
     f:SetHyperlink(link:match("|H(item:[^|]+)|h"))
+    f._invSlot = slot
+    if f == client.tooltip and client.opts.alwaysCompare then env.GameTooltip_ShowCompareItem(f) end
     return true
   end
   -- a 3D model frame of the addon's own: whose model it shows
@@ -1152,10 +1158,31 @@ function FakeGame.newClient(o)
       table.insert(client.menus[tag], fn)
     end }
   end
-  client.tooltip =gameFrame(mock("GameTooltip", "GameTooltip", env.UIParent))
+  client.tooltip = gameFrame(mock("GameTooltip", "GameTooltip", env.UIParent))
   client.tooltip._shown = false
   client.tooltip._strata = "TOOLTIP"
   env.GameTooltip = client.tooltip
+  local function shopTip(n)
+    local st = gameFrame(mock("GameTooltip", "ShoppingTooltip" .. n, env.UIParent))
+    st._shown = false
+    st._strata = "TOOLTIP"
+    env["ShoppingTooltip" .. n] = st
+    return st
+  end
+  client.shoppingTooltips = { shopTip(1), shopTip(2) }
+  rawset(client.tooltip, "shoppingTooltips", client.shoppingTooltips)
+  client.tooltip:SetScript("OnHide", function(self)
+    if env.GameTooltip_HideShoppingTooltips then env.GameTooltip_HideShoppingTooltips(self) end
+  end)
+  client.tooltip:SetScript("OnUpdate", function(self)
+    if not self._shown then return end
+    local owner = self:GetOwner()
+    if owner and type(owner.UpdateTooltip) == "function" then
+      owner:UpdateTooltip()
+    elseif client.opts.alwaysCompare and (self._invSlot or self._bagItem) then
+      env.GameTooltip_ShowCompareItem(self)
+    end
+  end)
   env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, m, r, g, b)
     client.chat[#client.chat + 1] = m
     if o.onChat then o.onChat(m, r, g, b) end
@@ -2763,8 +2790,26 @@ function FakeGame.newClient(o)
       end
     end
   end
-  -- the game's compare tooltips beside the one shown (FrameXML's GameTooltip_ShowCompareItem): kept on it
-  env.GameTooltip_ShowCompareItem = function(tt) tt._compared = true end
+  -- the game's compare tooltips beside the one shown (FrameXML's GameTooltip_ShowCompareItem / HideShoppingTooltips)
+  env.GameTooltip_HideShoppingTooltips = function(tt)
+    tt = tt or client.tooltip
+    if tt then tt._compared = nil end
+    local list = (tt and rawget(tt, "shoppingTooltips")) or client.shoppingTooltips
+    if type(list) == "table" then
+      for _, st in ipairs(list) do st:Hide() end
+    end
+  end
+  env.GameTooltip_ShowCompareItem = function(tt)
+    tt = tt or client.tooltip
+    if not tt then return end
+    tt._compared = true
+    local st = client.shoppingTooltips and client.shoppingTooltips[1]
+    if st then
+      st:SetOwner(tt, "ANCHOR_NONE")
+      st:SetText(tt._text or "")
+      st:Show()
+    end
+  end
   -- An item from the bags put on by its id or name (the game's EquipItemByName), as a drop on the slot does: armour
   -- only out of a fight.
   env.EquipItemByName = function(what, slot)

@@ -3744,6 +3744,119 @@ do
   check(#FakeGame.tainted(D2) == 0, "Druid All stats SP hover: zero taint: " .. table.concat(FakeGame.tainted(D2), "; "))
 end
 
+-- ----------------------------------------------- equipped tooltips, no compare --
+-- Hovering an already-equipped gear slot (Around view, List view, or the Swap list's Worn row) must never show a
+-- duplicate "Equipped" comparison tooltip beside GameTooltip, even with alwaysCompareItems = 1, GameTooltip_OnUpdate,
+-- or an async/hooked compare addon. Bag rows in the Swap list MUST keep their comparison tooltip. Zero taint.
+do
+  local acItems = {}
+  for id, it in pairs(ITEMS) do acItems[id] = it end
+  acItems[19682] = { name = "Bloodvine Vest", quality = 3, ilvl = 65, equip = "INVTYPE_CHEST" }
+  local AC = mk("Nolta Compare", "MAGE", {
+    alwaysCompare = true,
+    items = acItems,
+    bags = { [0] = { { id = 19682, count = 1 } } },
+  })
+  local ACC = AC.ns.char
+  local tt = AC.env.GameTooltip
+  local st1, st2 = AC.env.ShoppingTooltip1, AC.env.ShoppingTooltip2
+  check(st1 and st2 and tt.shoppingTooltips and tt.shoppingTooltips[1] == st1, "(fake game models ShoppingTooltips)")
+  AC.slash("char")
+
+  -- a) Around view: hovering an equipped slot suppresses ShoppingTooltip1/2 immediately, on UpdateTooltip, and on ticks
+  local chest = ACC.aroundView.slots.chest
+  chest._scripts.OnEnter(chest)
+  check(visible(tt) and tt:GetOwner() == chest and plain(tt._text) == "Robe of the Archmage",
+    "Around view: hovering equipped chest shows GameTooltip")
+  check(not visible(st1) and not visible(st2),
+    "Around view: alwaysCompare must not show duplicate ShoppingTooltip1/2 on equipped slot")
+  check(type(chest.UpdateTooltip) == "function", "Around view: equipped slot defines UpdateTooltip on our own frame")
+  chest:UpdateTooltip()
+  FakeGame.update(AC, 0.25)
+  check(visible(tt) and not visible(st1) and not visible(st2),
+    "Around view: ShoppingTooltip1/2 stay hidden after UpdateTooltip and OnUpdate")
+  -- async/third-party compare pop caught by our read-only OnUpdate guard while C.frame is visible
+  st1:Show()
+  st2:Show()
+  FakeGame.update(AC, 0.05)
+  check(visible(tt) and not visible(st1) and not visible(st2),
+    "Around view: async/hooked compare tooltips suppressed by guard")
+  chest._scripts.OnLeave(chest)
+  check(not visible(tt) and not visible(st1) and not visible(st2), "Around view: OnLeave hides tooltips")
+
+  -- a2) List view: hovering an equipped gear row also suppresses ShoppingTooltip1/2
+  ACC.setView("list")
+  local chestRow
+  for _, r in ipairs(ACC.gearView.rows) do
+    if r.data and r.data.key == "chest" then chestRow = r break end
+  end
+  check(chestRow ~= nil, "(list view has chest row)")
+  chestRow._scripts.OnEnter(chestRow)
+  check(visible(tt) and tt:GetOwner() == chestRow and plain(tt._text) == "Robe of the Archmage",
+    "List view: hovering equipped chest shows GameTooltip")
+  check(not visible(st1) and not visible(st2),
+    "List view: alwaysCompare must not show duplicate ShoppingTooltip1/2 on equipped row")
+  chestRow:UpdateTooltip()
+  FakeGame.update(AC, 0.25)
+  check(visible(tt) and not visible(st1) and not visible(st2),
+    "List view: ShoppingTooltip1/2 stay hidden after UpdateTooltip and OnUpdate")
+  st1:Show()
+  st2:Show()
+  FakeGame.update(AC, 0.05)
+  check(visible(tt) and not visible(st1) and not visible(st2),
+    "List view: async/hooked compare tooltips suppressed by guard")
+  chestRow._scripts.OnLeave(chestRow)
+
+  -- b & c) Swap list: Worn row suppresses compare, Bag row KEEPS compare!
+  ACC.setView("around")
+  FakeGame.click(AC, chest.swapTab)
+  local wornRow, bagRow
+  for _, r in ipairs(ACC.swapView.rows) do
+    if r:IsVisible() and r.data then
+      if r.data.bag then bagRow = r else wornRow = r end
+    end
+  end
+  check(wornRow and bagRow, "(swap list has both Worn and Bag rows)")
+
+  -- b) Swap list Worn row
+  wornRow._scripts.OnEnter(wornRow)
+  check(visible(tt) and tt:GetOwner() == wornRow and plain(tt._text) == "Robe of the Archmage",
+    "Swap Worn row: shows GameTooltip")
+  check(not visible(st1) and not visible(st2),
+    "Swap Worn row: suppresses ShoppingTooltip1/2")
+  wornRow:UpdateTooltip()
+  FakeGame.update(AC, 0.25)
+  check(visible(tt) and not visible(st1) and not visible(st2),
+    "Swap Worn row: stays hidden after UpdateTooltip and OnUpdate")
+  st1:Show()
+  st2:Show()
+  FakeGame.update(AC, 0.05)
+  check(visible(tt) and not visible(st1) and not visible(st2),
+    "Swap Worn row: async/hooked compare tooltips suppressed by guard")
+
+  -- c) Swap list Bag item row MUST keep ShoppingTooltip1 compare working
+  bagRow._scripts.OnEnter(bagRow)
+  check(visible(tt) and tt:GetOwner() == bagRow and tt._bagItem and plain(tt._text) == "Bloodvine Vest",
+    "Swap Bag row: shows bag item GameTooltip")
+  check(visible(st1) and tt._compared,
+    "Swap Bag row: keeps ShoppingTooltip1 compare visible")
+  if type(bagRow.UpdateTooltip) == "function" then bagRow:UpdateTooltip() end
+  FakeGame.update(AC, 0.25)
+  check(visible(tt) and visible(st1) and tt._compared,
+    "Swap Bag row: guard never suppresses ShoppingTooltip1 for bag items")
+
+  -- moving straight from Bag row to Worn row without OnLeave clears compare immediately
+  wornRow._scripts.OnEnter(wornRow)
+  check(visible(tt) and tt:GetOwner() == wornRow and not visible(st1) and not visible(st2),
+    "Bag row -> Worn row: hides ShoppingTooltip1 immediately")
+  wornRow._scripts.OnLeave(wornRow)
+  check(not visible(tt) and not visible(st1) and not visible(st2), "Swap row OnLeave hides tooltips")
+
+  -- d) zero Blizzard frame taint
+  AC.slash("char")
+  check(#FakeGame.tainted(AC) == 0, "no Blizzard frame taint: " .. table.concat(FakeGame.tainted(AC), "; "))
+end
+
 -- ------------------------------------------------------------ never the game's --
 do
   check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))

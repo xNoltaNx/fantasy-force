@@ -1041,11 +1041,13 @@ function C.make()
   f:SetScript("OnHide", function()
     if not C.quiet then ff.panel.sound("IG_CHARACTER_INFO_CLOSE", 840) end
     C.closeSwap()
+    C.hideCompare(GameTooltip)
     x.hideTooltip()
     C.hideTip(true)
     pcall(C.syncUse) -- the secure buttons go with it (out of a fight; in one they can't)
     for _, fn in ipairs(C.hooks.hide) do C.hooked(fn) end
   end)
+  f:SetScript("OnUpdate", function() pcall(C.guardCompare) end)
   -- Escape (our own button, bound while the page shows) closes a popup or tip before the page
   ui.closeOnEscape(f, true, function() if not C.closeLayer() then f:Hide() end end)
   return f
@@ -2334,29 +2336,77 @@ function C.slotParts(w, size, nameSize)
   return w
 end
 
+local function tipShown(st) return type(st) == "table" and try(st.IsShown, st) and true or false end
+local function hideTipOne(st) if tipShown(st) then try(st.Hide, st) end end
+
+-- Any comparison tooltip visible right now (read-only: never writes a field onto a Blizzard frame).
+function C.compareShown(tt)
+  tt = tt or GameTooltip
+  local list = tt and tt.shoppingTooltips
+  if type(list) == "table" then
+    for _, st in pairs(list) do if tipShown(st) then return true end end
+  end
+  return tipShown(ShoppingTooltip1) or tipShown(ShoppingTooltip2) or tipShown(ShoppingTooltip3)
+end
+
+-- Suppresses Blizzard's "Equipped" comparison tooltips without writing any fields to Blizzard frames.
+function C.hideCompare(tt)
+  tt = tt or GameTooltip
+  if tt and type(GameTooltip_HideShoppingTooltips) == "function" then
+    try(GameTooltip_HideShoppingTooltips, tt)
+  end
+  local list = tt and tt.shoppingTooltips
+  if type(list) == "table" then
+    for _, st in pairs(list) do hideTipOne(st) end
+  end
+  hideTipOne(ShoppingTooltip1)
+  hideTipOne(ShoppingTooltip2)
+  hideTipOne(ShoppingTooltip3)
+end
+
+-- Read-only guard run while C.frame is visible: keeps duplicate "Equipped" compare tooltips off our already-equipped
+-- slots and Swap list Worn rows (never suppressing Swap list bag rows) even under alwaysCompareItems or async hooks.
+function C.guardCompare()
+  local tt = GameTooltip
+  if not (tt and try(tt.IsShown, tt)) then return end
+  local owner = try(tt.GetOwner, tt)
+  if not (type(owner) == "table" and owner.ffEquippedSlot) then return end
+  if C.compareShown(tt) then C.hideCompare(tt) end
+end
+
+local function leaveEquippedTooltip()
+  C.hideCompare(GameTooltip)
+  x.hideTooltip()
+end
+
+local function showSlotTooltip(self)
+  local tt = GameTooltip
+  if not tt or not self.data then return end
+  -- the enchant tip up: the item's own tooltip waits (the Director, 17 Dec: "it's easy to move your mouse off and
+  -- just see the item like gloves")
+  if C.tipView and C.tipView:IsShown() then return end
+  try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+  if not (self.data.item and try(tt.SetInventoryItem, tt, "player", self.data.slot)) then
+    try(tt.SetText, tt, self.data.label)
+    local r, g, b = ui.quiet()
+    try(tt.AddLine, tt, "Nothing worn here", r, g, b)
+  elseif self.data.use then
+    C.useLine(tt, self)
+  end
+  try(tt.Show, tt)
+  C.hideCompare(tt)
+end
+
 -- The mouse on a slot: the game's tooltip for what's worn; with an item held, a click or a drop puts it on there;
 -- a drag (or a click) lifts what's worn onto the cursor, for a bag or another slot; right-click takes it off into a
 -- bag; shift-click links it in chat.
 function C.wireSlot(w)
+  w.ffEquippedSlot = true
+  w.UpdateTooltip = showSlotTooltip
   try(w.RegisterForClicks, w, "LeftButtonUp", "RightButtonUp")
   try(w.RegisterForDrag, w, "LeftButton")
-  w:SetScript("OnEnter", function(self)
-    local tt = GameTooltip
-    if not tt or not self.data then return end
-    -- the enchant tip up: the item's own tooltip waits (the Director, 17 Dec: "it's easy to move your mouse off and
-    -- just see the item like gloves")
-    if C.tipView and C.tipView:IsShown() then return end
-    try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
-    if not (self.data.item and try(tt.SetInventoryItem, tt, "player", self.data.slot)) then
-      try(tt.SetText, tt, self.data.label)
-      local r, g, b = ui.quiet()
-      try(tt.AddLine, tt, "Nothing worn here", r, g, b)
-    elseif self.data.use then
-      C.useLine(tt, self)
-    end
-    try(tt.Show, tt)
-  end)
-  w:SetScript("OnLeave", x.hideTooltip)
+  w:SetScript("OnEnter", showSlotTooltip)
+  w:SetScript("OnLeave", leaveEquippedTooltip)
   w:SetScript("OnClick", function(self, button) C.act(C.slotClick, self, button) end)
   w:SetScript("OnDragStart", function(self) C.act(C.lift, self) end)
   w:SetScript("OnReceiveDrag", function(self) C.act(C.dropOn, self) end)
@@ -3123,20 +3173,25 @@ function C.swapRow(p, i)
   r.arrow = tex(r, "ARTWORK", 2, MEDIA .. "CharChevron")
   r.arrow:SetSize(14, 14)
   r.arrow:SetPoint("RIGHT", r, "RIGHT", -12, 0)
-  r:SetScript("OnEnter", function(self)
+  local function showSwapTooltip(self)
     local tt, e = GameTooltip, self.data
     if not (tt and e) then return end
     try(tt.SetOwner, tt, self, p.from and p.from.outer == "LEFT" and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
     if e.bag then
+      self.ffEquippedSlot = false
       try(tt.SetBagItem, tt, e.bag, e.slot)
       try(tt.Show, tt)
       if type(GameTooltip_ShowCompareItem) == "function" then try(GameTooltip_ShowCompareItem, tt) end
     else
+      self.ffEquippedSlot = true
       try(tt.SetInventoryItem, tt, "player", e.invSlot)
       try(tt.Show, tt)
+      C.hideCompare(tt)
     end
-  end)
-  r:SetScript("OnLeave", x.hideTooltip)
+  end
+  r.UpdateTooltip = showSwapTooltip
+  r:SetScript("OnEnter", showSwapTooltip)
+  r:SetScript("OnLeave", leaveEquippedTooltip)
   r:SetScript("OnClick", function(self) C.act(C.swapTo, self.data) end)
   p.rows[i] = r
   return r
@@ -3145,6 +3200,7 @@ end
 -- A row painted from its entry (e.worn: what's worn; else a bag's item, e.way its arrow).
 function C.paintSwapRow(r, e)
   r.data = e
+  r.ffEquippedSlot = (e and not e.bag) and true or false
   r.icon:SetTexture(e.icon or x.QUESTION_ICON)
   local cr, cg, cb = quality(e.quality)
   r.border:SetVertexColor(cr, cg, cb, e.quality and e.quality >= 2 and 1 or 0.35)
@@ -3181,7 +3237,7 @@ function C.fillSwap(p, w)
     entries[#entries + 1] = e
   end
   for i, e in ipairs(entries) do C.paintSwapRow(C.swapRow(p, i), e) end
-  for i = #entries + 1, #p.rows do p.rows[i]:Hide() p.rows[i].data = nil end
+  for i = #entries + 1, #p.rows do p.rows[i]:Hide() p.rows[i].data = nil p.rows[i].ffEquippedSlot = false end
   local length = #entries * S.rowH
   p.empty:ClearAllPoints()
   if #entries == (worn and 1 or 0) then
@@ -3236,7 +3292,7 @@ function C.closeSwap()
   p:Hide()
   local tt = GameTooltip
   for _, r in ipairs(p.rows) do
-    if tt and try(tt.IsOwned, tt, r) then x.hideTooltip() end
+    if tt and try(tt.IsOwned, tt, r) then leaveEquippedTooltip() end
   end
   C.pointTab(p.from, false)
   return true
@@ -3633,7 +3689,7 @@ function C.showTip(row, pin, keep)
   -- an item's own tooltip, if one of the slots had it up, goes: the tip is what's being read
   local tt = GameTooltip
   for _, s in ipairs(C.allSlots or {}) do
-    if tt and try(tt.IsOwned, tt, s) then x.hideTooltip() break end
+    if tt and try(tt.IsOwned, tt, s) then leaveEquippedTooltip() break end
   end
 end
 
