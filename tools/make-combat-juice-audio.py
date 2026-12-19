@@ -51,7 +51,6 @@ S = {
     "esm_elec_imp01": r"E:\SoundLibrary\sonniss\2026\x\Sonniss.com-GDC2026-GameAudioBundle2of5\Epic Stock Media - Elemental Mutation Whooshes and Impacts\ELECMisc_Impact Electric Tonal Deep Movement Motion Hiss Glitch 01_ESM_EMWI.wav",
     "inmotion_arc15": r"E:\SoundLibrary\sonniss\2026\x\Sonniss.com-GDC2026-GameAudioBundle3of5\InMotionAudio - Arc\ELECArc_ArcDesign15_InMotionAudio_Arc.wav",
     "plasma_pulse05": r"E:\SoundLibrary\sonniss\2024\x\Sonniss.com-GDC2024-GameAudioBundle6of9\Rescopic Sound - Sci-Fi Energy Weapons\SCIWeap_Shot Pulse YR 05_RSCPC_SFEW.wav",
-    "cannon_plasma10": r"E:\SoundLibrary\sonniss\2020\x\Sonniss.com - GDC 2020 - Game Audio Bundle Part9of14\SmartSoundFX - Futuristic\CANNON Plasma Shot Tonal High 10.wav",
     "weapon_plasma04": r"E:\SoundLibrary\sonniss\2017\x\Sonniss.com - GDC 2017 - Game Audio Bundle Part 5of9\Sonniss.com - GDC 2017 - Game Audio Bundle Part 5of9\MatiasMacSD - THE WEAPONS - SCI-FI WEAPONS\Weapon Bomb Explosion Sci-Fi Plasma-04.wav",
     "glass_dark_thrill": r"E:\SoundLibrary\sonniss\2024\x\Sonniss.com-GDC2024-GameAudioBundle2of9\Mechanical Wave - Glass\GLASTonl_Dark Tone Thrill_07_MWSFX_GL.wav",
     "glass_rev04": r"E:\SoundLibrary\sonniss\2024\x\Sonniss.com-GDC2024-GameAudioBundle2of9\Mechanical Wave - Glass\GLASMisc_Reverse Glass Effect_04_MWSFX_GL.wav",
@@ -102,7 +101,6 @@ S = {
     "ni_kick_tempered2": r"E:\Native Instruments\Maschine 2 Factory Library Library\Samples\Drums\Kick\Kick Tempered 2.wav",
     "ni_kick_opasid2": r"E:\Native Instruments\Battery 4 Factory Library\Samples\Drums\Kick\Kick OpaSid 2.wav",
     "ni_kick_hitdown": r"E:\Native Instruments\Maschine 2 Factory Library Library\Samples\Drums\Kick\Kick HitDown.wav",
-    "ni_swell_computed": r"E:\Native Instruments\Maschine 2 Factory Library Library\Samples\One Shots\Sweep & Swell\Swell Computed.wav",
     "ni_stab_copper2": r"E:\Native Instruments\Cavern Floor Library\Samples\One Shots\Stab & Hit\Stab Copper 2.wav",
     "ni_stab_weft": r"E:\Native Instruments\Cavern Floor Library\Samples\One Shots\Stab & Hit\Stab Weft.wav",
     "ni_strike_springed": r"E:\Native Instruments\Maschine 2 Factory Library Library\Samples\One Shots\Strike\Strike Springed.wav",
@@ -501,11 +499,11 @@ CUES = [
             {"bus": "hit", "src": "ni_kick_tempered2", "start": 0.0, "end": 0.50, "hp": 38, "lp": 950, "decay_ms": 210, "gain_db": 3.0, "width": 0.2},
             {"bus": "hit", "src": "ni_kick_opasid2", "start": 0.0, "end": 0.55, "hp": 36, "lp": 240, "decay_ms": 260, "gain_db": 2.0, "width": 0.2},
             {"bus": "hit", "src": "plasma_pulse05", "start": 0.022, "end": 0.50, "hp": 280, "decay_ms": 140, "gain_db": 0.5, "width": 1.1, "drive_db": 2.5},
-            # BODY BUS: surging rapid-fire arcane plasma charge-whistle + violet vortex
-            {"bus": "body", "src": "cannon_plasma10", "start": 0.008, "end": 1.15, "pitch": 2.5, "hp": 300, "decay_ms": 500, "gain_db": -0.5, "delay_ms": 16, "width": 1.25, "phaser": 0.28},
-            {"bus": "body", "src": "elec_short08", "start": 0.04, "end": 1.20, "hp": 380, "decay_ms": 520, "gain_db": -1.5, "delay_ms": 22, "width": 1.3},
-            {"bus": "body", "src": "inmotion_arc15", "start": 0.0, "end": 1.04, "hp": 1400, "decay_ms": 480, "gain_db": -4.0, "delay_ms": 40, "width": 1.35},
-            {"bus": "body", "src": "ni_swell_computed", "start": 0.68, "end": 1.75, "pitch": 4.0, "hp": 450, "decay_ms": 540, "gain_db": -7.5, "delay_ms": 32, "fade_in_ms": 35, "width": 1.35},
+            # BODY BUS: organic surging arcane energy vortex + crackling magic arcs (no synth/gamey blips at tail)
+            {"bus": "body", "src": "arcane_doppler", "start": 0.045, "end": 1.15, "pitch": 2.0, "hp": 260, "decay_ms": 460, "gain_db": -0.5, "delay_ms": 14, "width": 1.45, "phaser": 0.24, "chorus": 0.22},
+            {"bus": "body", "src": "elec_short08", "start": 0.04, "end": 1.15, "hp": 380, "decay_ms": 480, "gain_db": -1.0, "delay_ms": 20, "width": 1.45, "pan": -0.22},
+            {"bus": "body", "src": "elec_surge04", "start": 0.23, "end": 1.25, "hp": 420, "decay_ms": 420, "gain_db": -2.2, "delay_ms": 18, "width": 1.45, "pan": 0.22},
+            {"bus": "body", "src": "inmotion_arc15", "start": 0.0, "end": 1.00, "hp": 1400, "decay_ms": 440, "gain_db": -3.8, "delay_ms": 36, "width": 1.45},
         ],
     },
     {
