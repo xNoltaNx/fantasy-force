@@ -1459,6 +1459,10 @@ function FakeGame.newClient(o)
   end
   env.UnitName = function(unit)
     if unit == nil or unit == "player" then return ownName end
+    if unit == "npc" and client.trade and client.trade.open then
+      if client.trade.secretPartner ~= nil then return client.trade.secretPartner end
+      return client.trade.partner
+    end
     if unit == "target" and client.targetName then return client.targetName end
     if client.group and groupUnit(unit) then
       local m = client.unit(unit)
@@ -1586,6 +1590,10 @@ function FakeGame.newClient(o)
   env.UnitLevel = function() return o.level or 60 end
   -- another's class: a group member's or a targeted player's (client.targetClass), when a test gives one; else yours
   env.UnitClass = function(unit)
+    if unit == "npc" and client.trade and client.trade.open and client.trade.partnerClass then
+      local cls = client.trade.partnerClass
+      return env.LOCALIZED_CLASS_NAMES_MALE[cls] or cls, cls
+    end
     if unit and unit ~= "player" and (client.group or client.targetClass) then
       local m = client.unit(unit)
       if not m then return nil end
@@ -2264,8 +2272,15 @@ function FakeGame.newClient(o)
   end
   env.C_Container.SplitContainerItem = function(bag, slot, n)
     local s = slotOf(bag, slot)
-    client.cursor = s and n < s.count and { bag = bag, slot = slot, id = s.id, count = n } or nil
+    if client.locks and client.locks[bag .. ":" .. slot] then
+      client.lockViolations = client.lockViolations + 1
+      return uiError("That item is busy.")
+    end
+    client.cursor = s and n > 0 and n < s.count and { bag = bag, slot = slot, id = s.id, count = n, split = true } or nil
   end
+  env.PickupContainerItem = env.C_Container.PickupContainerItem
+  env.SplitContainerItem = env.C_Container.SplitContainerItem
+  env.GetContainerNumSlots = env.C_Container.GetContainerNumSlots
   -- A slot used, as the game's right-click on a bank slot makes it (Forever's BankPanelItemButtonMixin:OnClick) while
   -- the bank is open: a bank slot's stack goes to the bags, a bag slot's to the bank, onto stacks of it with room
   -- first, then into the first free slot it fits; what finds no room stays, with the game's red line. Every slot
@@ -3507,6 +3522,257 @@ function FakeGame.newClient(o)
   env.SetPortraitTexture = function(tex, unit) tex._portrait = unit tex._texture = "Portrait:" .. tostring(unit) end
 
   -- (The player's own key bindings: rp-lines' stubs, above; char-panel's copy of them folded in, integration.)
+  -- Trade window (TradeFrame): models WoW's 6 trade slots + slot 7 enchant slot, gold, and trade events.
+  -- Nothing in the addon writes fields onto TradeFrame (gameFrame enforces #FakeGame.tainted == 0).
+  env.ERR_TRADE_COMPLETE = "Trade complete."
+  env.ERR_TRADE_CANCELLED = "Trade cancelled."
+  env.TRADE_ENCHANT_SLOT = 7
+  client.trade = { open = false, partner = nil, partnerClass = nil, player = {}, target = {},
+    playerMoney = 0, targetMoney = 0, playerAccepted = 0, targetAccepted = 0, locks = {} }
+  local function normTradeEntry(spec)
+    if type(spec) ~= "table" then return nil end
+    local id = tonumber(spec.id)
+    local it = id and item(id) or nil
+    local nm = spec.name or (it and it.name) or (id and ("Item " .. id)) or ""
+    local icon = spec.icon or (it and it.icon) or 134400
+    local quality = spec.quality ~= nil and spec.quality or (it and it.quality) or 1
+    local link = spec.link or (id and itemLink(id)) or nil
+    return {
+      id = id, name = nm, icon = icon, count = tonumber(spec.count) or 1, quality = quality,
+      link = link, enchant = spec.enchant, bag = spec.bag, slot = spec.slot, split = spec.split,
+      isUsable = spec.isUsable ~= false,
+    }
+  end
+  env.GetTradeTargetItemInfo = function(slot)
+    local e = client.trade.open and client.trade.target[slot]
+    if not e then return nil end
+    return e.name, e.icon, e.count, e.quality, e.isUsable, e.enchant
+  end
+  env.GetTradeTargetItemLink = function(slot)
+    local e = client.trade.open and client.trade.target[slot]
+    return e and e.link or nil
+  end
+  env.GetTradePlayerItemInfo = function(slot)
+    local e = client.trade.open and client.trade.player[slot]
+    if not e then return nil end
+    return e.name, e.icon, e.count, e.quality, e.enchant
+  end
+  env.GetTradePlayerItemLink = function(slot)
+    local e = client.trade.open and client.trade.player[slot]
+    return e and e.link or nil
+  end
+  env.GetTargetTradeMoney = function() return client.trade.open and (client.trade.targetMoney or 0) or 0 end
+  env.GetPlayerTradeMoney = function() return client.trade.open and (client.trade.playerMoney or 0) or 0 end
+  env.ClickTradeButton = function(slot)
+    if not client.trade.open then return end
+    slot = tonumber(slot)
+    if not slot or slot < 1 or slot > 6 then return end
+    local c = client.cursor
+    if c then
+      if client.trade.player[slot] then return uiError("That trade slot is occupied.") end
+      local key = c.bag ~= nil and c.slot ~= nil and (c.bag .. ":" .. c.slot) or nil
+      if key and client.locks[key] then
+        client.lockViolations = client.lockViolations + 1
+        return uiError("That item is busy.")
+      end
+      client.trade.player[slot] = normTradeEntry({ id = c.id, count = c.count, bag = c.bag, slot = c.slot, split = c.split })
+      if key then
+        client.locks[key] = true
+        client.trade.locks[key] = true
+      end
+      client.cursor = nil
+      client.tradeCalls = (client.tradeCalls or 0) + 1
+      if client.drawTrade then client.drawTrade() end
+      client.fire("TRADE_PLAYER_ITEM_CHANGED", slot)
+    end
+  end
+
+  -- Visual TradeFrame mockup (used by stills to show the Live Trade Drawer cleanly beside TradeFrame)
+  env.TradeFrame = gameFrame(mock("Frame", "TradeFrame", env.UIParent))
+  local tf = env.TradeFrame
+  tf:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 16, -104)
+  tf:SetSize(344, 424)
+  tf._shown, tf._strata, tf._dressed = false, "MEDIUM", true
+  local tfBg = tf:CreateTexture(nil, "BACKGROUND")
+  tfBg:SetAllPoints()
+  tfBg:SetColorTexture(0.09, 0.08, 0.07, 1)
+  local tfBorderTop = tf:CreateTexture(nil, "BORDER")
+  tfBorderTop:SetPoint("TOPLEFT", tf, "TOPLEFT", 0, 0)
+  tfBorderTop:SetPoint("TOPRIGHT", tf, "TOPRIGHT", 0, 0)
+  tfBorderTop:SetHeight(24)
+  tfBorderTop:SetColorTexture(0.18, 0.14, 0.08, 1)
+  local tfTitle = tf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  tfTitle:SetPoint("TOP", tf, "TOP", 0, -6)
+  tfTitle:SetText("Trade")
+  local tfLeftHead = tf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  tfLeftHead:SetPoint("TOPLEFT", tf, "TOPLEFT", 16, -34)
+  tfLeftHead:SetText(ownName)
+  local tfRightHead = tf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  tfRightHead:SetPoint("TOPLEFT", tf, "TOPLEFT", 184, -34)
+  tfRightHead:SetText("")
+  local tfMoneyLeft = tf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  tfMoneyLeft:SetPoint("TOPLEFT", tf, "TOPLEFT", 16, -54)
+  tfMoneyLeft:SetText("0c")
+  local tfMoneyRight = tf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  tfMoneyRight:SetPoint("TOPLEFT", tf, "TOPLEFT", 184, -54)
+  tfMoneyRight:SetText("0c")
+  local tfDiv = tf:CreateTexture(nil, "ARTWORK")
+  tfDiv:SetPoint("TOPLEFT", tf, "TOPLEFT", 171, -30)
+  tfDiv:SetSize(1, 344)
+  tfDiv:SetColorTexture(0.45, 0.36, 0.2, 0.7)
+  local tfPlayerRows, tfTargetRows = {}, {}
+  local function makeTradeSlotRow(xOff, idx)
+    local r = mock("Frame", nil, tf)
+    r:SetSize(148, 36)
+    r:SetPoint("TOPLEFT", tf, "TOPLEFT", xOff, -78 - (idx - 1) * 42)
+    local rbg = r:CreateTexture(nil, "BACKGROUND")
+    rbg:SetAllPoints()
+    rbg:SetColorTexture(0.05, 0.05, 0.06, 1)
+    local ico = r:CreateTexture(nil, "ARTWORK")
+    ico:SetSize(28, 28)
+    ico:SetPoint("LEFT", r, "LEFT", 4, 0)
+    local cntBg = r:CreateTexture(nil, "OVERLAY")
+    cntBg:SetSize(13, 12)
+    cntBg:SetPoint("BOTTOMRIGHT", ico, "BOTTOMRIGHT", 0, 0)
+    cntBg:SetColorTexture(0, 0, 0, 0.78)
+    cntBg:Hide()
+    local cnt = r:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    cnt:SetPoint("BOTTOMRIGHT", ico, "BOTTOMRIGHT", -1, 1)
+    local nm = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    nm:SetPoint("LEFT", ico, "RIGHT", 6, 0)
+    nm:SetWidth(106)
+    nm:SetJustifyH("LEFT")
+    return { frame = r, icon = ico, countBg = cntBg, count = cnt, name = nm }
+  end
+  for i = 1, 7 do
+    tfPlayerRows[i] = makeTradeSlotRow(12, i)
+    tfTargetRows[i] = makeTradeSlotRow(180, i)
+  end
+  local tfFoot = tf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  tfFoot:SetPoint("BOTTOM", tf, "BOTTOM", 0, 14)
+  tfFoot:SetText("Trade   |   Cancel")
+  local function paintTradeSlot(row, entry, isEnchant)
+    if entry then
+      row.icon:SetTexture(entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+      row.icon:Show()
+      row.count:SetText(entry.count and entry.count > 1 and tostring(entry.count) or "")
+      if entry.count and entry.count > 1 then row.countBg:Show() else row.countBg:Hide() end
+      local label = entry.name or ""
+      if isEnchant and entry.enchant and entry.enchant ~= "" then label = label .. " (" .. entry.enchant .. ")" end
+      row.name:SetText(label)
+    else
+      row.icon:Hide()
+      row.count:SetText("")
+      row.countBg:Hide()
+      row.name:SetText(isEnchant and "Will not be traded" or "")
+    end
+  end
+  client.drawTrade = function()
+    tfRightHead:SetText(type(client.trade.partner) == "string" and client.trade.partner or "")
+    local function plainGold(c)
+      c = math.floor(tonumber(c) or 0)
+      local g, s, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+      if g > 0 and s > 0 then return g .. "g " .. s .. "s" end
+      if g > 0 then return g .. "g" end
+      if s > 0 then return s .. "s" end
+      return cp .. "c"
+    end
+    tfMoneyLeft:SetText(plainGold(client.trade.playerMoney or 0))
+    tfMoneyRight:SetText(plainGold(client.trade.targetMoney or 0))
+    for i = 1, 7 do
+      paintTradeSlot(tfPlayerRows[i], client.trade.player[i], i == 7)
+      paintTradeSlot(tfTargetRows[i], client.trade.target[i], i == 7)
+    end
+  end
+  local function clearTradeLocks()
+    for key in pairs(client.trade.locks) do client.locks[key] = nil end
+    client.trade.locks = {}
+  end
+  client.openTrade = function(partner, opts)
+    opts = opts or {}
+    clearTradeLocks()
+    client.trade = {
+      open = true,
+      partner = partner,
+      partnerClass = opts.class,
+      secretPartner = opts.secretPartner,
+      player = {},
+      target = {},
+      playerMoney = tonumber(opts.playerMoney) or 0,
+      targetMoney = tonumber(opts.targetMoney) or 0,
+      playerAccepted = 0,
+      targetAccepted = 0,
+      locks = {},
+    }
+    for slot, spec in pairs(opts.target or {}) do client.trade.target[slot] = normTradeEntry(spec) end
+    for slot, spec in pairs(opts.player or {}) do client.trade.player[slot] = normTradeEntry(spec) end
+    env.TradeFrame:Show()
+    client.drawTrade()
+    client.fire("TRADE_SHOW")
+    if next(client.trade.target) then
+      for slot in pairs(client.trade.target) do client.fire("TRADE_TARGET_ITEM_CHANGED", slot) end
+    end
+    if next(client.trade.player) then
+      for slot in pairs(client.trade.player) do client.fire("TRADE_PLAYER_ITEM_CHANGED", slot) end
+    end
+    if client.trade.targetMoney > 0 or client.trade.playerMoney > 0 then
+      client.fire("TRADE_MONEY_CHANGED")
+    end
+  end
+  client.setTradeTargetItem = function(slot, spec)
+    client.trade.target[slot] = normTradeEntry(spec)
+    client.drawTrade()
+    client.fire("TRADE_TARGET_ITEM_CHANGED", slot)
+  end
+  client.setTradePlayerItem = function(slot, spec)
+    client.trade.player[slot] = normTradeEntry(spec)
+    client.drawTrade()
+    client.fire("TRADE_PLAYER_ITEM_CHANGED", slot)
+  end
+  client.setTradeMoney = function(targetCopper, playerCopper)
+    if targetCopper ~= nil then client.trade.targetMoney = tonumber(targetCopper) or 0 end
+    if playerCopper ~= nil then client.trade.playerMoney = tonumber(playerCopper) or 0 end
+    client.drawTrade()
+    client.fire("TRADE_MONEY_CHANGED")
+  end
+  client.acceptTrade = function(playerAcc, targetAcc)
+    client.trade.playerAccepted = playerAcc and 1 or 0
+    client.trade.targetAccepted = targetAcc and 1 or 0
+    client.fire("TRADE_ACCEPT_UPDATE", client.trade.playerAccepted, client.trade.targetAccepted)
+  end
+  client.completeTrade = function(infoFirst)
+    if not client.trade.open then return end
+    client.acceptTrade(true, true)
+    -- Deduct player items taken from bags
+    for slot = 1, 6 do
+      local e = client.trade.player[slot]
+      if e and e.bag ~= nil and e.slot ~= nil and o.bags and o.bags[e.bag] and o.bags[e.bag][e.slot] then
+        local bslot = o.bags[e.bag][e.slot]
+        bslot.count = (bslot.count or 0) - (e.count or 0)
+        if bslot.count <= 0 then o.bags[e.bag][e.slot] = false end
+      end
+    end
+    clearTradeLocks()
+    if infoFirst then
+      client.fire("UI_INFO_MESSAGE", 1, env.ERR_TRADE_COMPLETE)
+      client.trade.open = false
+      env.TradeFrame:Hide()
+      client.fire("TRADE_CLOSED")
+    else
+      client.trade.open = false
+      env.TradeFrame:Hide()
+      client.fire("TRADE_CLOSED")
+      client.fire("UI_INFO_MESSAGE", 1, env.ERR_TRADE_COMPLETE)
+    end
+  end
+  client.cancelTrade = function()
+    if not client.trade.open then return end
+    clearTradeLocks()
+    client.trade.open = false
+    env.TradeFrame:Hide()
+    client.fire("TRADE_CLOSED")
+    client.fire("UI_INFO_MESSAGE", 2, env.ERR_TRADE_CANCELLED)
+  end
   client.editBox = function(text, chatType, attrs)
     local e = gameFrame(mock("EditBox"), true)
     e._text = text

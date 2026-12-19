@@ -80,6 +80,15 @@ When you open the in-game Guild Bank Vault (any guild member) or when the bank a
 - **Blizzard UI fallback & closing:** click **Blizzard UI** in the window header to restore Blizzard's bank window immediately for this visit (a small reopen icon sits beside it to pop back anytime). The window's **X** button and **Escape** (bound cleanly out of combat, never via `UISpecialFrames`) close both our window and the server bank session while restoring Blizzard's frame parent; walking away closes it cleanly too.
 - **Options > Character:** **Replace in-game bank UI** (all characters, on to start, applies live while a bank is open): off shows Blizzard's Guild Bank normally and opens the bank alt's Guild Bank view side-by-side beside `BankFrame`. **Open the Guild Bank view at the bank** (under Bank alt, bank alt only, on to start): off opens `BankFrame` alone.
 
+## Trade Ledger
+
+For enchanters and crafters handling other players' mats (`TradeLedger.lua`, `ns.tradeLedger`): records completed trades per customer (items received, items returned, net gold, and slot-7 "Will not be traded" enchants), ignores cancelled and empty trades, and combines back-to-back trades with the same player into one live running net balance (`FantasyForceCharDB.tradeLedger`, last 50 settled entries kept in History).
+
+- **Live Trade Drawer beside `TradeFrame`:** opens automatically beside Blizzard's Trade window when trading (zero fields written onto `TradeFrame`; controlled live via **Options > Character > Show Trade Ledger beside Trade**, on by default, and always opens when you already hold an open balance for your trade partner). Shows each held item with its remaining count (`received` vs `returned`) and what's already staged in your trade slots, plus **Return**, **Return all**, **Done**, and **All trades**.
+- **1-click return into active Trade:** clicking an item's **Return** button (or **Return all**) while trading that customer out of combat places exact remaining counts into open player trade slots `1..6` — picking up exact/smaller stacks via `PickupContainerItem` and splitting larger bag stacks cleanly via `SplitContainerItem` + `ClickTradeButton`, skipping items already sitting in trade, and stopping cleanly at 6 slots or bag shortages with an inline notice.
+- **Auto-settle & manual Done:** returning all received items automatically settles the balance into **History** (`All items returned`), or click **Done** / **Mark Done** once their enchant or craft is finished (**Reopen** brings a recent history entry back to Active).
+- **`/ff ledger` & Crafting tab button:** opens the full Trade Ledger window (also reachable from the **Trade Ledger** button on the Crafting tab toolbar; Escape closes it via an out-of-combat override binding, never `UISpecialFrames`) with search by player or item name, **Active** / **History** tabs, **Clear settled**, full item/enchant/gold breakdown, and trade log.
+
 ## Kill on sight
 
 Guildmates mark enemy players to be killed on sight, and everyone in the guild with the addon sees the mark.

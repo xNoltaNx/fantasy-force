@@ -755,10 +755,24 @@ def contrast(a, b):
     return (a + 0.05) / (b + 0.05)
 
 
+def crop_box(s):
+    c = s.get("crop")
+    if isinstance(c, list):
+        fs = [n for n in s["nodes"] if n["t"] == "F" and n["i"] in c]
+        if not fs:
+            return None
+        x0, y0 = min(f["x"] for f in fs), min(f["y"] for f in fs)
+        x1, y1 = max(f["x"] + f["w"] for f in fs), max(f["y"] + f["h"] for f in fs)
+        return {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
+    if c:
+        return next((n for n in s["nodes"] if n["t"] == "F" and n["i"] == c), None)
+    return None
+
+
 def check(snap, bare):
     """Every shown text in the window's well (or the cropped panel) on what's behind it, the faintest first."""
     frames = {n["i"]: n for n in snap["nodes"] if n["t"] == "F"}
-    region = frames.get(snap.get("crop")) or find(snap, "Inset")
+    region = crop_box(snap) or find(snap, "Inset")
     out = []
     for n in snap["nodes"]:
         if n["t"] != "S" or not n.get("text") or n.get("a", 1) < 0.1 or not region:
@@ -796,7 +810,7 @@ def main():
             if "UI-" in str(n.get("text")):
                 n["text"] = re.sub(r"(MoneyFrame\\UI-\w+Icon):0:0:", r"\1:11:11:", n["text"])
         pic = draw(s)
-        crop = next((n for n in s["nodes"] if n["t"] == "F" and n["i"] == s.get("crop")), None) if s.get("crop") else None
+        crop = crop_box(s)
         window = find(s, "ButtonFrameTemplate")
         if crop:
             out = around(pic, crop)
