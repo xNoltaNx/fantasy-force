@@ -2356,6 +2356,11 @@ function FakeGame.newClient(o)
     if o.insertLink then return o.insertLink(link) end
     return true
   end
+  env.ChatEdit_GetActiveWindow = function()
+    if client.activeChatBox then return client.activeChatBox end
+    if client.focus and rawget(client.focus, "_chatBox") then return client.focus end
+    return nil
+  end
   env.IsShiftKeyDown = function() return client.shift end
   env.IsAltKeyDown = function() return client.alt and true or false end
   env.IsControlKeyDown = function() return client.ctrl and true or false end
@@ -2535,6 +2540,7 @@ function FakeGame.newClient(o)
       client.fire("BAG_UPDATE_DELAYED")
     end)
   end
+  local guildTab, settleGuild
   env.C_Container.PickupContainerItem = function(bag, slot)
     local key = bag .. ":" .. slot
     if bankSet()[bag] and not client.bankOpen then return uiError("You must be at a bank.") end
@@ -2548,6 +2554,39 @@ function FakeGame.newClient(o)
       return
     end
     -- something on the cursor: put it down here
+    if c.guildTab ~= nil then
+      if not client.guildBankOpen then return uiError("You must be at a guild bank.") end
+      if slot > slots(bag) then return end
+      if not fitsBag(c.id, bag) then
+        client.misfits = client.misfits + 1
+        return uiError("That item doesn't go in that container.")
+      end
+      local ft = guildTab(c.guildTab)
+      local from = ft and ft.slots and ft.slots[c.slot]
+      client.cursor = nil
+      if not from then return end
+      local max = (env.C_Item.GetItemMaxStackSizeByID(c.id)) or 20
+      if s and s.id == c.id and s.count < max then
+        local n = math.min(max - s.count, c.count)
+        s.count = s.count + n
+        from.count = from.count - n
+        if from.count <= 0 then ft.slots[c.slot] = nil end
+      elseif c.count < from.count then
+        if s then return uiError("Couldn't split those items.") end
+        o.bags[bag][slot] = { id = c.id, count = c.count }
+        from.count = from.count - c.count
+      else
+        if s then return uiError("Couldn't move those items.") end
+        o.bags[bag][slot] = { id = from.id, count = from.count }
+        ft.slots[c.slot] = nil
+      end
+      local rem = ft.remainingWithdrawals ~= nil and ft.remainingWithdrawals or (ft.numWithdrawals or -1)
+      if rem > 0 then ft.remainingWithdrawals = rem - 1 end
+      client.guildLocks[c.guildTab .. ":" .. c.slot] = true
+      client.locks[key] = true
+      settleGuild(c.guildTab, c.slot, bag, slot)
+      return
+    end
     if c.bag == bag and c.slot == slot then client.cursor = nil return end
     if slot > slots(bag) then return end
     if not fitsBag(c.id, bag) or (s and s.id ~= c.id and not fitsBag(s.id, c.bag)) then
@@ -2579,6 +2618,8 @@ function FakeGame.newClient(o)
     settle(a, b)
   end
   env.C_Container.SplitContainerItem = function(bag, slot, n)
+    client.bagSplits = client.bagSplits or {}
+    client.bagSplits[#client.bagSplits + 1] = bag .. ":" .. slot .. ":" .. tostring(n)
     local s = slotOf(bag, slot)
     if client.locks and client.locks[bag .. ":" .. slot] then
       client.lockViolations = client.lockViolations + 1
@@ -2658,7 +2699,7 @@ function FakeGame.newClient(o)
     return true
   end
   -- the tooltip for a guild bank slot (GameTooltip:SetGuildBankItem)
-  local function guildTab(tab)
+  guildTab = function(tab)
     return o.guildBank and o.guildBank.tabs and o.guildBank.tabs[tab] or nil
   end
   local function guildSlotOf(tab, slot)
@@ -2675,7 +2716,7 @@ function FakeGame.newClient(o)
   env.ClearCursor = function() client.cursor = nil end
   env.MAX_GUILDBANK_SLOTS_PER_TAB = 98
   client.guildBankOpen = false
-  client.guildQueries, client.guildUsed, client.guildLocks, client.popups, client.closedInteractions = {}, {}, {}, {}, {}
+  client.guildQueries, client.guildUsed, client.guildSplits, client.guildLocks, client.popups, client.closedInteractions = {}, {}, {}, {}, {}, {}
   env.StaticPopup_Show = function(which, ...)
     client.popups[#client.popups + 1] = which
   end
@@ -2710,7 +2751,7 @@ function FakeGame.newClient(o)
   env.QueryGuildBankTab = function(tab)
     client.guildQueries[tab] = (client.guildQueries[tab] or 0) + 1
   end
-  local function settleGuild(tab, slot, bag, bagSlot)
+  settleGuild = function(tab, slot, bag, bagSlot)
     o.after(o.lockDelay or 0.3, function()
       client.guildLocks[tab .. ":" .. slot] = nil
       if bag and bagSlot then client.locks[bag .. ":" .. bagSlot] = nil end
@@ -2815,6 +2856,22 @@ function FakeGame.newClient(o)
       client.guildLocks[key] = true
       settleGuild(tab, slot)
     end
+  end
+  env.SplitGuildBankItem = function(tab, slot, n)
+    client.guildSplits = client.guildSplits or {}
+    client.guildSplits[#client.guildSplits + 1] = tab .. ":" .. slot .. ":" .. tostring(n)
+    if not client.guildBankOpen then return uiError("You must be at a guild bank.") end
+    local key = tab .. ":" .. slot
+    if client.guildLocks[key] then
+      client.lockViolations = client.lockViolations + 1
+      return uiError("That item is busy.")
+    end
+    local t = guildTab(tab)
+    local s = t and t.slots and t.slots[slot]
+    if not s then return end
+    local rem = t.remainingWithdrawals ~= nil and t.remainingWithdrawals or (t.numWithdrawals or -1)
+    if rem == 0 then return uiError("No withdrawals remaining.") end
+    client.cursor = n and n > 0 and n < s.count and { guildTab = tab, slot = slot, id = s.id, count = n, split = true } or nil
   end
   -- the bank: its window (the game's BankFrame, drawn from opts.bankBags' first tab) and its events
   client.openBank = function()

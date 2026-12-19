@@ -92,6 +92,7 @@ local function cleanTaint(c, label)
   check(#t == 0, label .. ": nothing of the game's tainted: " .. table.concat(t, "; "))
   for _, n in ipairs(c.env.UISpecialFrames) do
     check(n ~= "FantasyForceGuildBank", label .. ": never adds GuildBank to UISpecialFrames")
+    check(n ~= "FantasyForceBankSplit", label .. ": never adds BankSplit to UISpecialFrames")
   end
 end
 
@@ -571,11 +572,13 @@ check(tipLines:find("Mats", 1, true) and tipLines:find("Raid", 1, true),
   "tooltip lists which Vault tabs hold the item: " .. tipLines)
 rSlot._scripts.OnLeave(rSlot)
 
--- Shift-click links GetGuildBankItemLink
+-- Shift-click while chat edit box is active links GetGuildBankItemLink (when chat is closed, Shift-click splits)
+G.activeChatBox = G.chatBox
 G.shift = true
 FakeGame.click(G, rSlot, "LeftButton")
 G.shift = false
-check(tostring(G.ns.AccentChat.describeLine()):find("Runecloth", 1, true), "shift-click links guild bank item")
+G.activeChatBox = nil
+check(tostring(G.ns.AccentChat.describeLine()):find("Runecloth", 1, true), "shift-click links guild bank item when chat active")
 G.ns.AccentChat.line.close()
 
 -- Click withdraws unlocked stack via AutoStoreGuildBankItem
@@ -728,11 +731,13 @@ slotNamedIn(v, "Peacebloom")._scripts.OnDragStart(slotNamedIn(v, "Peacebloom"))
 check(O.cursor and O.cursor.id == 2447 and O.cursor.bag == 7, "dragging picks stack up")
 O.env.ClearCursor()
 
--- Shift-click links
+-- Shift-click links when chat edit box is active (when chat is closed, Shift-click splits)
+O.activeChatBox = O.chatBox
 O.shift = true
 FakeGame.click(O, slotNamedIn(v, "Dreamfoil"), "LeftButton")
 O.shift = false
-check(tostring(O.ns.AccentChat.describeLine()):find("Dreamfoil", 1, true) and #O.used == 2, "shift-click links and takes nothing")
+O.activeChatBox = nil
+check(tostring(O.ns.AccentChat.describeLine()):find("Dreamfoil", 1, true) and #O.used == 2, "shift-click links and takes nothing when chat active")
 O.ns.AccentChat.line.close()
 
 -- Combat blocks moves with footer notice
@@ -1051,4 +1056,227 @@ do
   cleanTaint(L, "WoW 12.0 LoD & ShowUIPanel override races")
   cleanTaint(O, "BankFrame late re-parent/show race")
   print("bank-view: WoW 12.0 LoD & ShowUIPanel override races ok")
+end
+
+-- -------------------------------------------- Shift-click Split & Take --
+do
+  -- Fresh Guild Bank state on Grukka for stack splitting tests
+  G.opts.bags = { [0] = bagOf(6, { s(14047, 7) }) } -- 1 partial stack of 7 Runecloth, 5 empty slots
+  G.opts.guildBank = {
+    money = 500000,
+    canWithdrawMoney = true,
+    tabs = {
+      { name = "Mats", icon = "Interface\\Icons\\INV_Ingot_07", viewable = true, canDeposit = true, numWithdrawals = -1,
+        slots = { [1] = s(13463, 20), [2] = s(14047, 20), [3] = s(2447, 6) } },
+      { name = "Raid", icon = "Interface\\Icons\\INV_Potion_76", viewable = true, canDeposit = true, numWithdrawals = 5,
+        slots = { [1] = s(14047, 10), [2] = s(12640, 1) } },
+    },
+  }
+  G.guildUsed, G.guildSplits = {}, {}
+  G.openGuildBank()
+  run(0.2)
+  local GW = GBV.window
+  check(GW and shown(GW.frame) and GBV.mode == "guild", "split: Guild Bank open")
+
+  -- Tooltip hint on multi-stack live slot, absent on 1-stack
+  local dfSlot = slotNamedIn(GW.view, "Dreamfoil")
+  check(dfSlot ~= nil, "split: Dreamfoil slot visible")
+  dfSlot._scripts.OnEnter(dfSlot)
+  local dfTip = table.concat(G.env.GameTooltip._lines or {}, " | ")
+  check(dfTip:find("Shift-click: split & take", 1, true), "split: multi-stack tooltip shows split hint: " .. dfTip)
+  dfSlot._scripts.OnLeave(dfSlot)
+
+  -- 1. Shift-click opens Split & Take popover on a 20-stack in Guild Bank (chat NOT active)
+  G.activeChatBox = nil
+  G.shift = true
+  FakeGame.click(G, dfSlot, "LeftButton")
+  G.shift = false
+  local sp = GBV.splitFrame
+  check(sp and shown(sp), "split: Shift-click opens Split & Take popover on 20-stack")
+  check(sp:GetName() == "FantasyForceBankSplit" and sp:GetFrameStrata() == "DIALOG",
+    "split: popover has expected name and DIALOG strata")
+  check(sp.title and tostring(sp.title._text):find("Dreamfoil", 1, true), "split: popover shows item name")
+  check(sp.sub and tostring(sp.sub._text) == "Stack of 20", "split: popover shows stack size: " .. tostring(sp.sub and sp.sub._text))
+  check(sp.qty == 10 and tostring(sp.input._text) == "10", "split: defaults to Half (10): " .. tostring(sp.qty))
+  check(sp.chips and #sp.chips == 4, "split: has 4 quick-pick chips (1, 5, 10, Half)")
+  for _, c in ipairs(sp.chips) do
+    check(c:IsEnabled(), "split: chip " .. tostring(c.key) .. " enabled on 20-stack")
+  end
+
+  -- Multi-stack item (Runecloth 30 total, biggest stack 20) shows total in subtitle
+  local rcSlot = slotNamedIn(GW.view, "Runecloth")
+  G.shift = true
+  FakeGame.click(G, rcSlot, "LeftButton")
+  G.shift = false
+  check(shown(sp) and tostring(sp.sub._text) == "Stack of 20 (30 total)",
+    "split: multi-stack subtitle shows stack + total: " .. tostring(sp.sub._text))
+
+  -- Stack of 6 (Peacebloom): chip '10' is disabled while '1', '5', 'Half' (3) are enabled
+  local pbSlot = slotNamedIn(GW.view, "Peacebloom")
+  G.shift = true
+  FakeGame.click(G, pbSlot, "LeftButton")
+  G.shift = false
+  check(shown(sp) and sp.qty == 3, "split: stack of 6 defaults to Half (3): " .. tostring(sp.qty))
+  local chipByKey = {}
+  for _, c in ipairs(sp.chips) do chipByKey[c.key] = c end
+  check(chipByKey["1"]:IsEnabled() and chipByKey["5"]:IsEnabled() and chipByKey["half"]:IsEnabled()
+    and not chipByKey["10"]:IsEnabled(), "split: chip 10 disabled on stack of 6")
+  GBV.closeSplit()
+  check(not shown(sp), "split: closeSplit hides popover")
+
+  -- 2. Shift-click while chat IS active links in chat and does NOT open splitter
+  G.activeChatBox = G.chatBox
+  G.shift = true
+  FakeGame.click(G, dfSlot, "LeftButton")
+  G.shift = false
+  G.activeChatBox = nil
+  check(not shown(sp), "split: Shift-click with active chat box does not open splitter")
+  check(tostring(G.ns.AccentChat.describeLine()):find("Dreamfoil", 1, true), "split: Shift-click with active chat links item")
+  G.ns.AccentChat.line.close()
+
+  -- 3. Shift-click on a 1-stack (Lionheart Helm) links in chat and does NOT open splitter
+  GBV.scroll(GW.view, GW.view.maxOffset)
+  local lhSlot = slotNamedIn(GW.view, "Lionheart Helm")
+  check(lhSlot ~= nil, "split: Lionheart Helm slot visible")
+  G.shift = true
+  FakeGame.click(G, lhSlot, "LeftButton")
+  G.shift = false
+  check(not shown(sp), "split: Shift-click on 1-stack does not open splitter")
+  check(tostring(G.ns.AccentChat.describeLine()):find("Lionheart Helm", 1, true), "split: Shift-click on 1-stack links item")
+  G.ns.AccentChat.line.close()
+  GBV.scroll(GW.view, 0)
+
+  -- 4a. Quick chip '5' + Take on Runecloth (20-stack): merges onto partial stack of 7 in bag 0 slot 1 -> 12!
+  rcSlot = slotNamedIn(GW.view, "Runecloth")
+  G.shift = true
+  FakeGame.click(G, rcSlot, "LeftButton")
+  G.shift = false
+  FakeGame.click(G, chipByKey["5"], "LeftButton")
+  check(sp.qty == 5 and tostring(sp.input._text) == "5", "split: clicking chip 5 sets qty to 5")
+  FakeGame.click(G, sp.takeBtn, "LeftButton")
+  check(not shown(sp), "split: Take closes popover")
+  check(G.guildSplits[1] == "1:2:5", "split: called SplitGuildBankItem(1, 2, 5): " .. tostring(G.guildSplits[1]))
+  check(G.cursor == nil, "split: split stack dropped straight into bag (cursor empty)")
+  run(0.5)
+  check(G.opts.guildBank.tabs[1].slots[2].count == 15, "split: guild bank Runecloth reduced to 15: " .. tostring(G.opts.guildBank.tabs[1].slots[2].count))
+  check(G.opts.bags[0][1].id == 14047 and G.opts.bags[0][1].count == 12,
+    "split: merged onto existing partial stack in bags (7 + 5 = 12): " .. tostring(G.opts.bags[0][1].count))
+
+  -- 4b. Quick chip '5' + Take on Dreamfoil (20-stack): lands in first empty bag slot (0:2)
+  dfSlot = slotNamedIn(GW.view, "Dreamfoil")
+  G.shift = true
+  FakeGame.click(G, dfSlot, "LeftButton")
+  G.shift = false
+  FakeGame.click(G, chipByKey["5"], "LeftButton")
+  FakeGame.click(G, sp.takeBtn, "LeftButton")
+  check(G.guildSplits[2] == "1:1:5" and G.cursor == nil, "split: Dreamfoil split 5 into empty bag slot")
+  run(0.5)
+  check(G.opts.guildBank.tabs[1].slots[1].count == 15 and G.opts.bags[0][2].id == 13463 and G.opts.bags[0][2].count == 5,
+    "split: guild bank Dreamfoil 15, bag 0:2 Dreamfoil 5")
+
+  -- 5. Cursor button: setting 3 -> Cursor calls SplitGuildBankItem and leaves 3 on cursor without dropping into bags
+  dfSlot = slotNamedIn(GW.view, "Dreamfoil")
+  G.shift = true
+  FakeGame.click(G, dfSlot, "LeftButton")
+  G.shift = false
+  sp.input:Type("3")
+  check(sp.qty == 3, "split: typing 3 updates qty: " .. tostring(sp.qty))
+  FakeGame.click(G, sp.cursorBtn, "LeftButton")
+  check(not shown(sp), "split: Cursor closes popover")
+  check(G.guildSplits[3] == "1:1:3", "split: Cursor called SplitGuildBankItem(1, 1, 3): " .. tostring(G.guildSplits[3]))
+  check(G.cursor and G.cursor.guildTab == 1 and G.cursor.slot == 1 and G.cursor.count == 3 and G.cursor.split,
+    "split: Cursor leaves 3 on cursor without dropping into bags")
+  G.env.ClearCursor()
+
+  -- 6. Full-stack Take (qty == s.count): uses AutoStoreGuildBankItem cleanly
+  pbSlot = slotNamedIn(GW.view, "Peacebloom")
+  G.shift = true
+  FakeGame.click(G, pbSlot, "LeftButton")
+  G.shift = false
+  sp.input:Type("6")
+  FakeGame.click(G, sp.takeBtn, "LeftButton")
+  check(G.guildUsed[1] == "1:3", "split: full-stack Take uses AutoStoreGuildBankItem(1, 3): " .. tostring(G.guildUsed[1]))
+  run(0.5)
+  check(G.opts.guildBank.tabs[1].slots[3] == nil, "split: Peacebloom full stack withdrawn")
+
+  -- 7. Bags full fallback: partial Take when bags are full splits onto cursor + shows "Bags are full" in footer
+  G.opts.bags = { [0] = bagOf(2, { s(12640, 1), s(12784, 1) }) } -- completely full with non-stacking gear
+  dfSlot = slotNamedIn(GW.view, "Dreamfoil")
+  G.shift = true
+  FakeGame.click(G, dfSlot, "LeftButton")
+  G.shift = false
+  FakeGame.click(G, chipByKey["5"], "LeftButton")
+  FakeGame.click(G, sp.takeBtn, "LeftButton")
+  check(G.cursor and G.cursor.guildTab == 1 and G.cursor.count == 5, "split: bags full leaves split stack on cursor")
+  check(tostring(GW.footer._text):find("Bags are full", 1, true),
+    "split: bags full shows footer notice: " .. tostring(GW.footer._text))
+  G.env.ClearCursor()
+
+  -- 9a. ESC closes only the split popover (leaving Guild Bank open!), combat closes it, closing bank closes it
+  G.shift = true
+  FakeGame.click(G, dfSlot, "LeftButton")
+  G.shift = false
+  check(shown(sp) and shown(GW.frame), "split: popover open for ESC test")
+  check(FakeGame.pressEscape(G) and not shown(sp) and shown(GW.frame),
+    "split: ESC closes split popover while keeping Guild Bank open")
+
+  -- Also test ESC when EditBox does NOT have focus (override binding path)
+  G.shift = true
+  FakeGame.click(G, dfSlot, "LeftButton")
+  G.shift = false
+  sp.input:ClearFocus()
+  check(FakeGame.pressEscape(G) and not shown(sp) and shown(GW.frame),
+    "split: ESC (override binding) closes split popover while keeping Guild Bank open")
+
+  -- Combat (PLAYER_REGEN_DISABLED) closes split popover
+  G.shift = true
+  FakeGame.click(G, dfSlot, "LeftButton")
+  G.shift = false
+  check(shown(sp), "split: popover open before combat")
+  G.combat = true
+  G.fire("PLAYER_REGEN_DISABLED")
+  check(not shown(sp), "split: PLAYER_REGEN_DISABLED closes split popover")
+  G.combat = false
+
+  -- Closing bank closes split popover
+  G.shift = true
+  FakeGame.click(G, dfSlot, "LeftButton")
+  G.shift = false
+  check(shown(sp), "split: popover open before bank close")
+  G.closeGuildBank()
+  check(not shown(sp), "split: closing guild bank closes split popover")
+
+  -- 8. Personal Bank alt mode: partial Take uses SplitContainerItem + PickupContainerItem into bags cleanly
+  O.opts.bags = {
+    [0] = bagOf(6, { s(13463, 4) }), -- 4 Dreamfoil + 5 empty slots
+    [6] = bagOf(8, { s(13463, 20), s(14047, 12) }),
+  }
+  O.opts.bankBags = { 6 }
+  O.bagSplits = {}
+  O.openBank()
+  run(0.2)
+  local OW = BV.window
+  check(OW and shown(OW.frame) and BV.mode == "bank", "split: personal bank open for Orla")
+  local oDfSlot = slotNamedIn(OW.view, "Dreamfoil")
+  O.activeChatBox = nil
+  O.shift = true
+  FakeGame.click(O, oDfSlot, "LeftButton")
+  O.shift = false
+  local osp = BV.splitFrame
+  check(osp and shown(osp) and osp.qty == 10, "split: personal bank opens popover on Dreamfoil 20")
+  local oChip5
+  for _, c in ipairs(osp.chips) do if c.key == "5" then oChip5 = c end end
+  FakeGame.click(O, oChip5, "LeftButton")
+  FakeGame.click(O, osp.takeBtn, "LeftButton")
+  check(not shown(osp), "split: personal bank Take closes popover")
+  check(O.bagSplits[1] == "6:1:5", "split: personal bank called SplitContainerItem(6, 1, 5): " .. tostring(O.bagSplits[1]))
+  check(O.cursor == nil, "split: personal bank split dropped into bag")
+  run(0.5)
+  check(O.opts.bags[6][1].count == 15 and O.opts.bags[0][1].count == 9,
+    "split: personal bank Dreamfoil 15, bag Dreamfoil 9 (4 + 5): " .. tostring(O.opts.bags[6][1].count) .. " / " .. tostring(O.opts.bags[0][1].count))
+  O.closeBank()
+
+  cleanTaint(G, "Shift-click Split & Take (guild)")
+  cleanTaint(O, "Shift-click Split & Take (bank)")
+  print("bank-view: Shift-click Split & Take ok")
 end
