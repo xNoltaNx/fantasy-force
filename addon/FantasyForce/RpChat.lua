@@ -48,22 +48,26 @@ local function castStarting()
   return false
 end
 
-local function queueAnim(anim)
+local function fireEmote(anim, emoteTarget)
+  if emoteTarget then try(DoEmote, anim, emoteTarget) else try(DoEmote, anim) end
+end
+
+local function queueAnim(anim, emoteTarget)
   waitingAnim = nil
   if isCasting() or castStarting() then
-    rp.pendingAnim = { anim = anim, at = now() }
+    rp.pendingAnim = { anim = anim, target = emoteTarget, at = now() }
     return
   end
   rp.pendingAnim = nil
-  local token = { anim = anim, at = now() }
+  local token = { anim = anim, target = emoteTarget, at = now() }
   waitingAnim = token
   after(rp.ANIM_DELAY, function()
     if waitingAnim ~= token then return end
     waitingAnim = nil
     if isCasting() or castStarting() then
-      rp.pendingAnim = { anim = anim, at = now() }
+      rp.pendingAnim = { anim = anim, target = emoteTarget, at = now() }
     else
-      try(DoEmote, anim)
+      fireEmote(anim, emoteTarget)
     end
   end)
 end
@@ -82,7 +86,7 @@ do
       if event == "UNIT_SPELLCAST_START" then
         castActive, castStartAt = true, now()
         if waitingAnim then
-          rp.pendingAnim = { anim = waitingAnim.anim, at = castStartAt }
+          rp.pendingAnim = { anim = waitingAnim.anim, target = waitingAnim.target, at = castStartAt }
           waitingAnim = nil
         end
       elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
@@ -91,7 +95,7 @@ do
         if p then
           rp.pendingAnim = nil
           if (now() - (p.at or 0)) <= rp.ANIM_TIMEOUT then
-            try(DoEmote, p.anim)
+            fireEmote(p.anim, p.target)
           end
         end
       elseif event == "UNIT_SPELLCAST_INTERRUPTED" or (event == "UNIT_SPELLCAST_FAILED" and not isCasting()) then
@@ -489,7 +493,7 @@ function rp.say(line, where, alt, sit, cast)
   rp.restFrom(sit)
   local anim = R.animOf(line)
   if anim then
-    queueAnim(anim)
+    queueAnim(anim, target and nil or "none")
   end
   return nil
 end

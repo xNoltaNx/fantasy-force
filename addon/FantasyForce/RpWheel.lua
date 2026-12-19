@@ -1068,6 +1068,11 @@ function wheel.mouseOver()
     if b:IsShown() and try(b.IsMouseOver, b, 4, -4, -4, 4) then return true end
   end
   if ns.rpPieRing and ns.rpPieRing.mouseOver() then return true end
+  if ns.rpActions and type(ns.rpActions.overlays) == "table" then
+    for _, o in pairs(ns.rpActions.overlays) do
+      if o:IsShown() and try(o.IsMouseOver, o) then return true end
+    end
+  end
   local chip = wheel.chip
   if chip and chip:IsShown() and try(chip.IsMouseOver, chip) then return true end
   local m = rp.menu
