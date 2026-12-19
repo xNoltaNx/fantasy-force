@@ -1,17 +1,20 @@
--- FantasyForce RP lines, the wheel's spells: which of the character's class spells the RP pie and the wheel hold (the
--- Director, 18 Dec, on the Live of every class's pie: "let's allow people to add / remove their spells from the pie in
--- our options"). One panel of ours, in the game's own window look, opened beside the FF window by its Options
--- (Roleplay's Wheel spells) and beside the RP editor by its own Wheel spells: each slice that casts and each ring (a
--- fly-out), a ring's spells under it, each with its picture and a tick. Ticked: on the pie and the wheel; unticked:
--- off both. A ring with none ticked is gone; with one left it stays a ring. A spell not learned yet is greyed and may
--- still be ticked. The extras (RpClasses' extra = true: spells left off the pie for room) are offered unticked.
+-- FantasyForce RP Spells & Action Bar page: every RP-enabled spell and utility for the character's class (including
+-- extra = true spells left off the wheel for room), in one spellbook window opened from Options -> Roleplay
+-- ("Wheel spells"), the RP pie/wheel right-click picker ("Wheel spells..."), or the RP editor ("Wheel spells").
 --
--- Taking one off never deletes it: its lines stay, and ticked again it's back as it was. The pick is kept per
--- character (FantasyForceCharDB.rpOff, RpLines' R.onWheel) and applied where the list becomes slices (rp.list), so the
--- pie, the wheel, Talk, the rings' snippets, the editor and smart buffs all agree; /rp and a macro on a bar still say
--- a spell's lines. "All on" puts every spell taken off back. It switches in place: an open pie or wheel is laid out
--- again at once, and the snippets' picture set again (out of combat; in a fight, once it's over: the pie stays as the
--- fight began, as Talk's switch). Nothing of the game's is written to: our own frames, our own saved table.
+-- Each castable row offers:
+--   - Left tick: whether the spell appears on the T pie and wheel (kept per character in FantasyForceCharDB.rpOff;
+--     unticked spells keep all their RP lines, and /rp or action bar macros still speak them).
+--   - Framed spell icon (20x20, desaturated when unlearned): draggable straight to WoW action bars (OnDragStart ->
+--     rp.toBar), making or reusing the character's RP macro ("/cast <Spell>\n/rp <key>") and picking it up.
+--   - Right "To Bar" button (54x20, hidden on flyout container headers, disabled/muted cleanly in combat): one-click
+--     equivalent of dragging the icon, updating the footer status line.
+--   - Rich tooltip: wheel toggle status, learned status, live sample RP line in the character's current RP Voice,
+--     exact macro body, and drag/click hint.
+--
+-- Above the list: live search box and All / Learned toggle pills. Tall class lists scroll smoothly via mouse wheel
+-- and vertical scrollbar while keeping every row's tick widget bound in S.drawn. Switches in place with zero Blizzard
+-- frame taint and zero UISpecialFrames writes.
 
 local _, ns = ...
 if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.rpPieRing or not ns.rpActions or not ns.RpLines
@@ -19,19 +22,39 @@ if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.rpPieRing or not
 local rp, wheel, G, A, R, x = ns.rp, ns.rpWheel, ns.rpPieRing, ns.rpActions, ns.RpLines, ns.ffx
 local ui = ns.ff.ui
 local try, str = ns.try, ns.str
-local num, newFrame, initDB = x.num, x.newFrame, x.initDB
+local num, newFrame, initDB, hideTooltip = x.num, x.newFrame, x.initDB, x.hideTooltip
 local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
-local max = math.max
+local max, min = math.max, math.min
+local strlower = string.lower
 
--- ROW: a row's height; COL_W: the list's width; INDENT: a ring's spell in from its ring; PAD: the list in from the
--- window's sides; TOP: the list under the window's title; FOOT: the footer under the list (All on, the status line).
-local S = { ROW = 18, COL_W = 214, INDENT = 18, PAD = 10, TOP = 30, FOOT = 68, drawn = {}, widgets = {} }
+-- ROW: a row's height; COL_W: the list's width; INDENT: a ring's spell in from its ring; PAD: margin from window
+-- sides; TOP: list top below title + header filter bar; FOOT: footer under the list (status line + All on + count);
+-- MAX_ROWS: cap visible rows before scrolling so tall classes stay whole on screen.
+local S = {
+  ROW = 26, COL_W = 320, INDENT = 16, PAD = 8, TOP = 64, FOOT = 72, MAX_ROWS = 20,
+  ICON = 20, GRAB_W = 54, GRAB_H = 20, SCROLL_W = 14,
+  drawn = {}, widgets = {}, filter = "all", query = "", offset = 0,
+}
 ns.rpSpells = S
+
+local HOVER_FILL = { 0.66, 0.48, 0.15, 0.24, to = { 0.30, 0.22, 0.07, 0.06 }, across = true }
+local HOVER_BAR = { 0.95, 0.78, 0.30, 0.95 }
+local RING_BAND = { 0.78, 0.56, 0.18, 0.13, to = { 0.30, 0.20, 0.06, 0.03 }, across = true }
+local RING_RULE = { 0.60, 0.46, 0.24, 0.45 }
+local RIM_NORMAL = { 0.56, 0.44, 0.24, 0.90 }
+local RIM_RING = { 0.88, 0.72, 0.26, 0.95 }
+local RIM_GREY = { 0.38, 0.36, 0.34, 0.85 }
+local PILL_EDGE_ON = { 0.88, 0.72, 0.26, 0.95 }
+local PILL_EDGE_OFF = { 0.45, 0.36, 0.22, 0.65 }
 
 -- The window's width.
 function S.width() return 2 * S.PAD + S.COL_W end
 
 local function inCombat() return try(InCombatLockdown) and true or false end
+
+local function trim(s)
+  return (str(s):gsub("^%s+", ""):gsub("%s+$", ""))
+end
 
 -- ----------------------------------------------------------------- the pick --
 
@@ -94,6 +117,50 @@ function S.rows()
       local grey = e.item and (not A.hasItem(e.item)) or (not e.item and A.known(e.spell) == nil)
       out[#out + 1] = { key = R.wheelKey(s), label = str(s.label), texture = R.iconOf(s), depth = 0, sit = s, extra = s.extra,
         item = e.item, grey = grey }
+    end
+  end
+  return out
+end
+
+local function rowMatches(row, q)
+  if q == "" then return true end
+  if strlower(str(row.label)):find(q, 1, true) then return true end
+  if strlower(str(row.key)):find(q, 1, true) then return true end
+  local target = row.opt or row.sit
+  local e = target and A.entry(target)
+  if e and strlower(A.spellName(e)):find(q, 1, true) then return true end
+  return false
+end
+
+-- Rows filtered by the current Learned pill and search query, preserving ring hierarchy:
+-- a ring stays visible when it matches or any eligible child matches (with at least one eligible child).
+function S.filteredRows(allRows)
+  local rows = allRows or S.rows()
+  local learnedOnly = S.filter == "learned"
+  local q = strlower(trim(S.query))
+  if not learnedOnly and q == "" then return rows end
+  local out = {}
+  local i = 1
+  while i <= #rows do
+    local r = rows[i]
+    if r.spells then
+      local headMatch = rowMatches(r, q)
+      local keptKids = {}
+      for _, child in ipairs(r.spells) do
+        if (not learnedOnly or not child.grey) and (headMatch or rowMatches(child, q)) then
+          keptKids[#keptKids + 1] = child
+        end
+      end
+      if #keptKids > 0 then
+        out[#out + 1] = r
+        for _, child in ipairs(keptKids) do out[#out + 1] = child end
+      end
+      i = i + 1 + #r.spells
+    else
+      if (not learnedOnly or not r.grey) and rowMatches(r, q) then
+        out[#out + 1] = r
+      end
+      i = i + 1
     end
   end
   return out
@@ -170,7 +237,29 @@ function S.relayout()
   if rp.edit and rp.edit.frame and rp.edit.frame:IsShown() then pcall(rp.drawEditor) end
 end
 
--- ----------------------------------------------------------------- the panel --
+-- ------------------------------------------------------------ action-bar grab --
+
+-- Puts a castable row's RP macro onto the cursor via rp.toBar(spellKey) and updates the footer status line.
+function S.grabToBar(row)
+  if not row or row.spells then return nil end
+  local target = row.opt or row.sit
+  local spellKey = target and target.key
+  if not spellKey then return nil end
+  if inCombat() then
+    local why = rp.toBar(spellKey) or S.TIP_COMBAT_GRAB
+    S.say(why)
+    return why
+  end
+  local why = rp.toBar(spellKey)
+  if why then
+    S.say(why)
+    return why
+  end
+  S.say("Picked up RP macro for " .. str(row.label) .. " \226\128\148 drop it on any action bar.")
+  return nil
+end
+
+-- ----------------------------------------------------------------- tooltips --
 
 S.TIP_ON = "On your pie and wheel. Untick: off both, its lines kept."
 S.TIP_OFF = "Off your pie and wheel, its lines kept. Tick: back as it was."
@@ -178,58 +267,242 @@ S.TIP_EXTRA = "Not on the pie as it comes (it was left off for room). Tick: on y
 S.TIP_GREY = "Not learned yet: it shows on the pie greyed until you learn it."
 S.TIP_GREY_ITEM = "Not in your bags: it only speaks until you carry it."
 S.TIP_RING = "Its spells fly out round it. Untick: the whole ring off; tick: back as it was."
-S.HINT = "Unticked spells keep their lines."
+S.TIP_GRAB = "Drag icon or click To Bar to put on an action bar."
+S.TIP_COMBAT_GRAB = "Action bar macros can be grabbed out of combat."
+S.HINT = "Tick for wheel  \226\128\162  Drag icon or click To Bar for an action bar macro."
 
--- A row's tooltip text.
+-- A live sample RP line for target in the character's current RP Voice, or nil when silent / line-less.
+function S.sampleLine(target)
+  if type(target) ~= "table" or target.silent or type(target.lines) ~= "table" or #target.lines == 0 then
+    return nil
+  end
+  local pick = target.lines[1]
+  for _, ln in ipairs(target.lines) do
+    if not R.named(ln) then pick = ln break end
+  end
+  if not pick then return nil end
+  if type(rp.lineLabel) == "function" then return rp.lineLabel(pick) end
+  return R.reads(pick, rp.me())
+end
+
+-- Structured tooltip lines for row: { { text, r, g, b }, ... }.
+function S.tipDetail(row)
+  if not row then return {} end
+  local out = {}
+  local on = S.ticked(row)
+  if row.spells then
+    out[#out + 1] = { S.TIP_RING, 1, 1, 1 }
+  elseif row.extra and not on then
+    out[#out + 1] = { S.TIP_EXTRA, 1, 1, 1 }
+  else
+    out[#out + 1] = { on and S.TIP_ON or S.TIP_OFF, 1, 1, 1 }
+  end
+  if row.grey then
+    out[#out + 1] = { row.item and S.TIP_GREY_ITEM or S.TIP_GREY, 1, 0.72, 0.35 }
+  end
+  if not row.spells then
+    local target = row.opt or row.sit
+    local sample = S.sampleLine(target)
+    if sample then
+      out[#out + 1] = { sample, 1, 1, 1 }
+    end
+    local body = target and A.macroBody(target) or ""
+    if body ~= "" then
+      out[#out + 1] = { "Macro:\n" .. body, 0.55, 0.85, 1 }
+    end
+    if inCombat() then
+      out[#out + 1] = { S.TIP_COMBAT_GRAB, 1, 0.72, 0.35 }
+    else
+      out[#out + 1] = { S.TIP_GRAB, 1, 0.82, 0 }
+    end
+  end
+  return out
+end
+
+-- A row's tooltip text (joined lines, backwards-compatible string surface).
 function S.tipFor(row)
   if not row then return nil end
+  local detail = S.tipDetail(row)
   local parts = {}
-  local on = S.ticked(row)
-  if row.spells then parts[#parts + 1] = S.TIP_RING
-  elseif row.extra and not on then parts[#parts + 1] = S.TIP_EXTRA
-  else parts[#parts + 1] = on and S.TIP_ON or S.TIP_OFF end
-  if row.grey then parts[#parts + 1] = row.item and S.TIP_GREY_ITEM or S.TIP_GREY end
+  for _, ln in ipairs(detail) do parts[#parts + 1] = ln[1] end
   return table.concat(parts, "\n")
 end
 
--- The footer's line: why (a fight's wait), else the hint.
+-- Shows row's rich tooltip beside the panel, level with owner.
+function S.showTip(owner, row, grabOnly)
+  local tt = GameTooltip
+  if not (tt and owner and row) then return end
+  try(tt.SetOwner, tt, owner, "ANCHOR_NONE")
+  try(tt.ClearAllPoints, tt)
+  pcall(S.tipAt, tt, owner)
+  try(tt.SetText, tt, row.label)
+  if grabOnly and inCombat() then
+    try(tt.AddLine, tt, S.TIP_COMBAT_GRAB, 1, 0.72, 0.35, true)
+    local target = row.opt or row.sit
+    local body = target and A.macroBody(target) or ""
+    if body ~= "" then try(tt.AddLine, tt, "Macro:\n" .. body, 0.55, 0.85, 1, true) end
+  else
+    for _, ln in ipairs(S.tipDetail(row)) do
+      try(tt.AddLine, tt, ln[1], ln[2], ln[3], ln[4], true)
+    end
+  end
+  try(tt.Show, tt)
+end
+
+-- The footer's line: why (a fight's wait or macro pickup feedback), else the hint.
 function S.say(why)
   S.why = why
   if S.status then S.status:SetText(why or S.HINT) end
 end
 
+-- ----------------------------------------------------------------- filters --
+
+function S.setFilter(mode)
+  S.filter = mode == "learned" and "learned" or "all"
+  S.offset = 0
+  S.draw()
+end
+
+function S.setSearch(text)
+  S.query = str(text)
+  S.offset = 0
+  if S.searchBox and str(try(S.searchBox.GetText, S.searchBox)) ~= S.query then
+    S.searchBox:SetText(S.query)
+  end
+  S.draw()
+end
+
+function S.scroll(newOffset)
+  local maxOff = max(0, #(S.drawn or {}) - S.MAX_ROWS)
+  local clamped = max(0, min(maxOff, num(newOffset, 0)))
+  if clamped ~= S.offset then
+    S.offset = clamped
+    S.draw()
+  end
+end
+
+-- ----------------------------------------------------------------- the panel --
+
+local function paintEdges(edges, c)
+  for _, t in ipairs(edges or {}) do ui.paint(t, c) end
+end
+
+local function makeFilterPill(parent, x, y, w, label, value, tip)
+  local b = ui.choiceButton(parent, 22)
+  if not b then return nil end
+  b.value = value
+  b:SetSize(w, 22)
+  b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+  b.text:SetText(label)
+  local function edge(p1, p2, horiz)
+    local t = b:CreateTexture(nil, "BORDER")
+    t:SetPoint(p1, b, p1, 0, 0)
+    t:SetPoint(p2, b, p2, 0, 0)
+    if horiz then t:SetHeight(1) else t:SetWidth(1) end
+    return t
+  end
+  b.edges = {
+    edge("TOPLEFT", "TOPRIGHT", true),
+    edge("BOTTOMLEFT", "BOTTOMRIGHT", true),
+    edge("TOPLEFT", "BOTTOMLEFT", false),
+    edge("TOPRIGHT", "BOTTOMRIGHT", false),
+  }
+  b:SetScript("OnClick", function() S.setFilter(value) end)
+  ui.tip(b, label, tip)
+  return b
+end
+
 function S.make()
   if S.frame ~= nil then return S.frame or nil end
-  local win = ui.makeChrome("RpSpells", "Wheel spells", S.width(), 300)
+  local win = ui.makeChrome("RpSpells", "RP Spells", S.width(), 300)
   S.frame = win or false
   if not win then return nil end
   ui.closeOnEscape(win)
   local pg = rp.page(win)
   S.page = pg
-  -- the list's dark well, whatever size the class's list makes it
+
+  -- Header filter bar: live search input + All / Learned toggle pills
+  local sb = newFrame("EditBox", "FantasyForceRpSpellsSearch", pg, "SearchBoxTemplate")
+    or ui.inputBox(pg, S.PAD + 2, -28, 184, 60, "Filter spells by name or group.", "Search")
+  if sb then
+    sb:ClearAllPoints()
+    sb:SetSize(184, 22)
+    sb:SetPoint("TOPLEFT", pg, "TOPLEFT", S.PAD + 2, -28)
+    sb:SetAutoFocus(false)
+    local function onSearch(self)
+      local txt = str(try(self.GetText, self))
+      if txt ~= S.query then
+        S.query = txt
+        S.offset = 0
+        S.draw()
+      end
+    end
+    local function unfocus(self) self:ClearFocus() end
+    if sb.HookScript then
+      sb:HookScript("OnTextChanged", onSearch)
+      sb:HookScript("OnEscapePressed", unfocus)
+      sb:HookScript("OnEnterPressed", unfocus)
+    else
+      sb:SetScript("OnTextChanged", onSearch)
+      sb:SetScript("OnEscapePressed", unfocus)
+      sb:SetScript("OnEnterPressed", unfocus)
+    end
+  end
+  S.searchBox = sb
+
+  S.allPill = makeFilterPill(pg, S.PAD + 192, -28, 44, "All", "all",
+    "Show every RP-enabled spell for your class, including unlearned and extra spells.")
+  S.learnedPill = makeFilterPill(pg, S.PAD + 240, -28, 78, "Learned", "learned",
+    "Show only spells your character has learned and can cast right now.")
+
+  -- The list's dark well, sized snugly up to MAX_ROWS and scrolling beyond that
   local list = newFrame("Frame", nil, pg)
   if list then
     list:SetPoint("TOPLEFT", pg, "TOPLEFT", S.PAD - 2, -S.TOP + 2)
     list:SetPoint("BOTTOMRIGHT", pg, "BOTTOMRIGHT", -(S.PAD - 2), S.FOOT - 6)
     ui.panel(list, ui.LOOK.list, 0)
+    try(list.EnableMouseWheel, list, true)
+    list:SetScript("OnMouseWheel", function(_, delta) S.scroll((S.offset or 0) - delta * 2) end)
   end
   S.list = list or pg
+
+  local sl = ui.scrollBar(pg, function(o)
+    if not S.drawing and o ~= S.offset then
+      S.offset = o
+      S.draw()
+    end
+  end)
+  if sl then
+    sl:SetPoint("TOPRIGHT", S.list, "TOPRIGHT", -3, -4)
+    sl:SetPoint("BOTTOMRIGHT", S.list, "BOTTOMRIGHT", -3, 4)
+    sl:Hide()
+  end
+  S.slider = sl
+
   S.allOnButton = ui.button(pg, S.PAD, 0, 72, "All on", function() S.allOn() end,
     "Every spell you took off back on your pie and wheel, as it was. The extras stay as they are.")
   if S.allOnButton then
     S.allOnButton:ClearAllPoints()
     S.allOnButton:SetPoint("BOTTOMLEFT", pg, "BOTTOMLEFT", S.PAD, 10)
   end
-  -- the footer's line over All on, growing up into two lines where a fight's wait needs them; the footer's lighter
-  -- grey, as the Options' status line (the quiet grey reads too faint on the window's dark)
+
+  S.countText = ui.textIn(pg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
+  S.countText:SetPoint("BOTTOMRIGHT", pg, "BOTTOMRIGHT", -S.PAD - 2, 15)
+  S.countText:SetJustifyH("RIGHT")
+
+  -- The footer's status line over All on, growing up into two lines where a message needs them
   S.status = ui.textIn(pg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
   S.status:SetPoint("BOTTOMLEFT", pg, "BOTTOMLEFT", S.PAD + 2, 38)
   S.status:SetPoint("BOTTOMRIGHT", pg, "BOTTOMRIGHT", -S.PAD, 38)
   S.status:SetJustifyH("LEFT")
   try(S.status.SetWordWrap, S.status, true)
   S.status:SetText(S.HINT)
-  S.empty = ui.quietText(pg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  S.empty:SetPoint("TOPLEFT", pg, "TOPLEFT", S.PAD + 6, -S.TOP - 6)
+
+  S.empty = ui.textIn(pg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
+  S.empty:SetPoint("TOPLEFT", pg, "TOPLEFT", S.PAD + 8, -S.TOP - 8)
+  S.empty:SetWidth(S.COL_W - 16)
+  S.empty:SetJustifyH("LEFT")
+  try(S.empty.SetWordWrap, S.empty, true)
   S.empty:SetText("Your class has no spells for the wheel.")
   S.empty:Hide()
   return win
@@ -239,84 +512,313 @@ end
 -- the panel's far side from its opener; on the other where the screen's edge leaves it no room (TIP_ROOM: a tooltip's
 -- width, near enough), as the game would pull it back over the panel.
 S.TIP_ROOM = 320
-function S.tipAt(tt, cb)
-  local row, f = cb.row, S.frame
-  local x0 = S.PAD + 6 + (row and row.depth or 0) * S.INDENT -- the tick, in from the panel's left
+function S.tipAt(tt, owner)
+  local f = S.frame
+  if not (tt and f and owner) then return end
   local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
   local fs = num(try(f.GetEffectiveScale, f), us) / us
   local sw = num(try(UIParent.GetWidth, UIParent), 1024)
   local room = S.TIP_ROOM
-  local l, r = num(try(f.GetLeft, f), 0) * fs, num(try(f.GetRight, f), sw) * fs
+  local fl, fr = num(try(f.GetLeft, f), 0), num(try(f.GetRight, f), S.width())
+  local l, r = fl * fs, fr * fs
   local left = S.tipLeft and true or false
   if left and l < room and sw - r >= room then left = false
   elseif not left and sw - r < room and l >= room then left = true end
+  local ol = num(try(owner.GetLeft, owner), fl + S.PAD)
+  local or_ = num(try(owner.GetRight, owner), ol + S.ROW)
   if left then
-    tt:SetPoint("RIGHT", cb, "LEFT", -x0 - 2, 0)
+    tt:SetPoint("RIGHT", owner, "LEFT", (fl - ol) * fs - 4, 0)
   else
-    tt:SetPoint("LEFT", cb, "RIGHT", S.width() - x0 - S.ROW + 2, 0)
+    tt:SetPoint("LEFT", owner, "RIGHT", (fr - or_) * fs + 4, 0)
   end
 end
 
--- A row's widget, made once: the game's tick, the spell's picture after it and its name; the whole row takes the click.
+-- A row's widget, made once: dark/striped row container with antique-gold hover highlight, left wheel checkbox,
+-- bronze-rimmed draggable spell icon, crisp spell name + optional Extra tag, and right tactile "To Bar" button.
 function S.widget(i)
   local w = S.widgets[i]
   if w then return w end
-  local cb
-  cb = ui.check(S.list, 0, 0, "", function(on)
-    local row = cb.row
+  w = newFrame("Button", nil, S.list)
+  if not w then return nil end
+  w:SetSize(S.COL_W - 2, S.ROW)
+  ui.lookRow(w)
+  w:EnableMouse(true)
+  w:RegisterForDrag("LeftButton")
+  try(w.EnableMouseWheel, w, true)
+
+  w.ringBand = w:CreateTexture(nil, "BACKGROUND", nil, -6)
+  w.ringBand:SetAllPoints()
+  ui.paint(w.ringBand, RING_BAND)
+  w.ringBand:Hide()
+
+  w.ringRule = w:CreateTexture(nil, "BORDER", nil, 0)
+  w.ringRule:SetPoint("TOPLEFT", w, "TOPLEFT", 2, 0)
+  w.ringRule:SetPoint("TOPRIGHT", w, "TOPRIGHT", -2, 0)
+  w.ringRule:SetHeight(1)
+  ui.paint(w.ringRule, RING_RULE)
+  w.ringRule:Hide()
+
+  w.hoverFill = w:CreateTexture(nil, "BACKGROUND", nil, -5)
+  w.hoverFill:SetAllPoints()
+  ui.paint(w.hoverFill, HOVER_FILL)
+  w.hoverFill:Hide()
+
+  w.hoverBar = w:CreateTexture(nil, "BORDER", nil, 1)
+  w.hoverBar:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
+  w.hoverBar:SetPoint("BOTTOMRIGHT", w, "BOTTOMLEFT", 2, 0)
+  ui.paint(w.hoverBar, HOVER_BAR)
+  w.hoverBar:Hide()
+
+  local function enterRow(owner, grabOnly)
+    w.hoverFill:Show()
+    w.hoverBar:Show()
+    S.showTip(owner, w.row, grabOnly)
+  end
+  local function leaveRow()
+    w.hoverFill:Hide()
+    w.hoverBar:Hide()
+    hideTooltip()
+  end
+
+  local cb = ui.check(w, 0, 0, "", function(on)
+    local row = w.row
     if row then S.set(row.key, on) end
   end)
-  if not cb then return nil end
-  cb:SetSize(S.ROW, S.ROW)
-  cb.icon = cb:CreateTexture(nil, "ARTWORK")
-  cb.icon:SetSize(S.ROW - 4, S.ROW - 4)
-  cb.icon:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-  try(cb.icon.SetTexCoord, cb.icon, 0.08, 0.92, 0.08, 0.92)
-  cb.label:ClearAllPoints()
-  cb.label:SetPoint("LEFT", cb.icon, "RIGHT", 5, 0)
-  try(cb.label.SetJustifyH, cb.label, "LEFT")
-  try(cb.label.SetWordWrap, cb.label, false)
-  ui.tip(cb, function() return cb.row and cb.row.label end, function() return S.tipFor(cb.row) end, S.tipAt)
-  S.widgets[i] = cb
-  return cb
+  if cb then
+    cb:SetSize(18, 18)
+    cb:ClearAllPoints()
+    cb:SetPoint("LEFT", w, "LEFT", 4, 0)
+    try(cb.SetHitRectInsets, cb, 0, 0, 0, 0)
+    cb:SetScript("OnEnter", function(self) enterRow(self, false) end)
+    cb:SetScript("OnLeave", leaveRow)
+  end
+  w.check = cb
+
+  local dragBtn = newFrame("Button", nil, w)
+  if dragBtn then
+    dragBtn:SetSize(S.ICON + 2, S.ICON + 2)
+    dragBtn:SetPoint("LEFT", cb or w, cb and "RIGHT" or "LEFT", 4, 0)
+    dragBtn:EnableMouse(true)
+    dragBtn:RegisterForDrag("LeftButton")
+    dragBtn.border = dragBtn:CreateTexture(nil, "BORDER", nil, 0)
+    dragBtn.border:SetAllPoints(dragBtn)
+    dragBtn.border:SetColorTexture(RIM_NORMAL[1], RIM_NORMAL[2], RIM_NORMAL[3], RIM_NORMAL[4])
+    dragBtn.icon = dragBtn:CreateTexture(nil, "ARTWORK", nil, 0)
+    dragBtn.icon:SetSize(S.ICON, S.ICON)
+    dragBtn.icon:SetPoint("CENTER", dragBtn, "CENTER", 0, 0)
+    try(dragBtn.icon.SetTexCoord, dragBtn.icon, 0.08, 0.92, 0.08, 0.92)
+    dragBtn:SetScript("OnDragStart", function()
+      if w.row and not w.row.spells then S.grabToBar(w.row) end
+    end)
+    dragBtn:SetScript("OnClick", function()
+      if w.row then S.set(w.row.key, not S.ticked(w.row)) end
+    end)
+    dragBtn:SetScript("OnEnter", function(self) enterRow(self, false) end)
+    dragBtn:SetScript("OnLeave", leaveRow)
+  end
+  w.dragBtn = dragBtn
+  w.icon = dragBtn and dragBtn.icon or nil
+  w.iconBorder = dragBtn and dragBtn.border or nil
+
+  local grabBtn = ui.button(w, 0, 0, S.GRAB_W, "To Bar", function()
+    if w.row and not w.row.spells then S.grabToBar(w.row) end
+  end)
+  if grabBtn then
+    grabBtn:ClearAllPoints()
+    grabBtn:SetSize(S.GRAB_W, S.GRAB_H)
+    grabBtn:SetPoint("RIGHT", w, "RIGHT", -5, 0)
+    local gfs = grabBtn.Text or grabBtn.text or try(grabBtn.GetFontString, grabBtn)
+    if gfs and gfs.SetFontObject then try(gfs.SetFontObject, gfs, GameFontNormalSmall) end
+    try(grabBtn.SetMotionScriptsWhileDisabled, grabBtn, true)
+    grabBtn:SetScript("OnEnter", function(self) enterRow(self, true) end)
+    grabBtn:SetScript("OnLeave", leaveRow)
+  end
+  w.grabBtn = grabBtn
+
+  w.extraTag = w:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  w.extraTag:SetText("Extra")
+  w.extraTag:SetTextColor(0.90, 0.76, 0.44)
+  if grabBtn then
+    w.extraTag:SetPoint("RIGHT", grabBtn, "LEFT", -6, 0)
+  else
+    w.extraTag:SetPoint("RIGHT", w, "RIGHT", -6, 0)
+  end
+  w.extraTag:SetJustifyH("RIGHT")
+  w.extraTag:Hide()
+
+  w.label = w:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  w.label:SetPoint("LEFT", dragBtn or cb or w, "RIGHT", 6, 0)
+  w.label:SetJustifyH("LEFT")
+  try(w.label.SetWordWrap, w.label, false)
+
+  w:SetScript("OnClick", function()
+    if w.row then S.set(w.row.key, not S.ticked(w.row)) end
+  end)
+  w:SetScript("OnDragStart", function()
+    if w.row and not w.row.spells then S.grabToBar(w.row) end
+  end)
+  w:SetScript("OnEnter", function(self) enterRow(self, false) end)
+  w:SetScript("OnLeave", leaveRow)
+  w:SetScript("OnMouseWheel", function(_, delta) S.scroll((S.offset or 0) - delta * 2) end)
+
+  S.widgets[i] = w
+  return w
 end
 
--- The panel drawn from the character's rows and pick, sized to them: one column, a ring's spells in under it (narrow
--- enough to stand beside the FF window on a game screen: about 300 left each side of it at the game's usual scale).
-function S.draw()
+-- The panel drawn from the character's rows, filters, and pick, sized snugly up to MAX_ROWS and scrolling cleanly
+-- beyond that. Every row in S.drawn has its widget bound so S.rowFor(key).check always stays live.
+function S.draw(forceCombat)
   local f = S.frame
   if not f then return end
-  local rows = S.rows()
+  S.drawing = true
+
+  local allRows = S.rows()
+  local rows = S.filteredRows(allRows)
   S.drawn = rows
-  f:SetSize(S.width(), S.TOP + 2 + max(#rows, 1) * S.ROW + S.FOOT + 4)
-  local i = 0
-  for k, row in ipairs(rows) do
-    i = i + 1
-    local w = S.widget(i)
-    if w then
-      w.row, row.check, row.icon = row, w, w.icon
-      w:ClearAllPoints()
-      w:SetPoint("TOPLEFT", S.page or f, "TOPLEFT", S.PAD + 6 + row.depth * S.INDENT, -S.TOP - 4 - (k - 1) * S.ROW)
-      w:SetChecked(S.ticked(row))
-      -- a picture this client lacks: the question mark, never an empty square (as the wheel's slices)
-      if w.icon:SetTexture(row.texture) == false then w.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
-      try(w.icon.SetDesaturated, w.icon, row.grey and true or false)
-      w.label:SetText(row.label)
-      if row.grey then w.label:SetTextColor(0.55, 0.55, 0.55)
-      elseif row.spells then w.label:SetTextColor(1, 0.82, 0)
-      else w.label:SetTextColor(1, 1, 1) end
-      local across = S.COL_W - 6 - row.depth * S.INDENT -- the row, from its tick to the list's right edge
-      w.label:SetWidth(across - S.ROW - (S.ROW - 4) - 9)
-      try(w.SetHitRectInsets, w, 0, -(across - S.ROW), 0, 0)
-      w:Show()
+
+  -- Update filter pills
+  if S.allPill then
+    local on = S.filter ~= "learned"
+    ui.styleChoice(S.allPill, on)
+    paintEdges(S.allPill.edges, on and PILL_EDGE_ON or PILL_EDGE_OFF)
+  end
+  if S.learnedPill then
+    local on = S.filter == "learned"
+    ui.styleChoice(S.learnedPill, on)
+    paintEdges(S.learnedPill.edges, on and PILL_EDGE_ON or PILL_EDGE_OFF)
+  end
+
+  local total = #rows
+  local vis = min(max(total, 1), S.MAX_ROWS)
+  local maxOff = max(0, total - S.MAX_ROWS)
+  S.offset = max(0, min(S.offset or 0, maxOff))
+  local needScroll = maxOff > 0
+
+  f:SetSize(S.width(), S.TOP + 4 + vis * S.ROW + S.FOOT + 4)
+
+  if S.slider then
+    if needScroll then
+      S.slider:SetMinMaxValues(0, maxOff)
+      S.slider:SetValue(S.offset)
+      S.slider:Show()
+    else
+      S.slider:SetMinMaxValues(0, 0)
+      S.slider:SetValue(0)
+      S.slider:Hide()
     end
   end
-  for j = i + 1, #S.widgets do
+
+  local rowW = S.COL_W - (needScroll and (S.SCROLL_W + 6) or 0)
+  local combat = forceCombat or inCombat()
+
+  for k, row in ipairs(rows) do
+    local w = S.widget(k)
+    if w then
+      w.row = row
+      row.widget = w
+      row.check = w.check
+      row.icon = w.icon
+      row.dragBtn = w.dragBtn
+      row.grabBtn = (not row.spells) and w.grabBtn or nil
+      if w.check then w.check.row = row end
+
+      w:SetWidth(rowW)
+      w.hoverFill:Hide()
+      w.hoverBar:Hide()
+
+      local indent = row.depth * S.INDENT
+      if w.check then
+        w.check:ClearAllPoints()
+        w.check:SetPoint("LEFT", w, "LEFT", 4 + indent, 0)
+        w.check:SetChecked(S.ticked(row))
+      end
+
+      -- a picture this client lacks: the question mark, never an empty square (as the wheel's slices)
+      if w.icon then
+        if w.icon:SetTexture(row.texture) == false then w.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+        try(w.icon.SetDesaturated, w.icon, row.grey and true or false)
+      end
+      if w.iconBorder then
+        local rim = row.grey and RIM_GREY or (row.spells and RIM_RING or RIM_NORMAL)
+        w.iconBorder:SetColorTexture(rim[1], rim[2], rim[3], rim[4])
+      end
+
+      w.label:SetText(row.label)
+      if row.grey then w.label:SetTextColor(0.68, 0.66, 0.62)
+      elseif row.spells then w.label:SetTextColor(1, 0.82, 0)
+      else w.label:SetTextColor(1, 1, 1) end
+
+      local showExtra = row.extra and not row.spells and true or false
+      if w.extraTag then
+        if showExtra then w.extraTag:Show() else w.extraTag:Hide() end
+      end
+
+      if w.grabBtn then
+        if row.spells then
+          w.grabBtn:Hide()
+        else
+          w.grabBtn:Show()
+          if combat then w.grabBtn:Disable() else w.grabBtn:Enable() end
+        end
+      end
+
+      local leftUsed = 4 + indent + 18 + 4 + (S.ICON + 2) + 6
+      local rightUsed = row.spells and 8 or (S.GRAB_W + 12 + (showExtra and 38 or 0))
+      w.label:SetWidth(max(40, rowW - leftUsed - rightUsed))
+
+      local slot = k - S.offset
+      if slot >= 1 and slot <= S.MAX_ROWS then
+        w:ClearAllPoints()
+        w:SetPoint("TOPLEFT", S.list, "TOPLEFT", 2, -4 - (slot - 1) * S.ROW)
+        w.picked = false
+        ui.markRow(w, not row.spells and (slot % 2 == 0), false)
+        if w.ringBand then
+          if row.spells then w.ringBand:Show() else w.ringBand:Hide() end
+        end
+        if w.ringRule then
+          if row.spells and slot > 1 then w.ringRule:Show() else w.ringRule:Hide() end
+        end
+        w:Show()
+      else
+        if w.ringBand then w.ringBand:Hide() end
+        if w.ringRule then w.ringRule:Hide() end
+        w:Hide()
+      end
+    end
+  end
+
+  for j = total + 1, #S.widgets do
     S.widgets[j].row = nil
+    if S.widgets[j].check then S.widgets[j].check.row = nil end
     S.widgets[j]:Hide()
   end
-  if #rows == 0 then S.empty:Show() else S.empty:Hide() end
+
+  if total == 0 then
+    if #allRows == 0 then
+      S.empty:SetText("Your class has no spells for the wheel.")
+    elseif S.filter == "learned" and trim(S.query) == "" then
+      S.empty:SetText("No learned RP spells yet.")
+    else
+      S.empty:SetText("No spells match your filter.")
+    end
+    S.empty:Show()
+  else
+    S.empty:Hide()
+  end
+
+  if S.countText then
+    local castShown, castAll = 0, 0
+    for _, r in ipairs(rows) do if not r.spells then castShown = castShown + 1 end end
+    for _, r in ipairs(allRows) do if not r.spells then castAll = castAll + 1 end end
+    if castShown == castAll then
+      S.countText:SetText(tostring(castAll) .. " spells")
+    else
+      S.countText:SetText(tostring(castShown) .. " of " .. tostring(castAll) .. " spells")
+    end
+  end
+
   if S.status then S.status:SetText(S.why or S.HINT) end
+  S.drawing = false
 end
 
 -- The row drawn for a key (R.wheelKey's), or nil.
@@ -339,8 +841,8 @@ function S.place(beside)
   local l = beside and try(beside.GetLeft, beside)
   if not l then
     S.tipLeft = false
-    local x = max(0, math.min((sw - w) / 2, sw - w))
-    local y = max(h, math.min((sh + h) / 2 + 40, sh))
+    local x = max(0, min((sw - w) / 2, sw - w))
+    local y = max(h, min((sh + h) / 2 + 40, sh))
     f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / fs, y / fs)
     return
   end
@@ -352,9 +854,9 @@ function S.place(beside)
   elseif left - 2 - w >= 0 then x = left - 2 - w
   elseif sw - right >= left then x = sw - w
   else x = 0 end
-  x = max(0, math.min(x, sw - w))
+  x = max(0, min(x, sw - w))
   S.tipLeft = x + w / 2 < (left + right) / 2 -- its tooltips on its far side from the opener
-  local y = max(h, math.min(top, sh))
+  local y = max(h, min(top, sh))
   f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / fs, y / fs)
 end
 
@@ -365,7 +867,8 @@ S.hooked = {}
 function S.toggle(beside, showOnly)
   local f = S.make()
   if not f then return "the wheel's spells can't be shown here." end
-  if not showOnly and f:IsShown() and S.beside == beside then
+  local wasShown = f:IsShown()
+  if not showOnly and wasShown and S.beside == beside then
     f:Hide()
     return nil
   end
@@ -377,6 +880,14 @@ function S.toggle(beside, showOnly)
     beside:HookScript("OnHide", function(self)
       if S.beside == self and S.frame then S.frame:Hide() end
     end)
+  end
+  if not wasShown then
+    S.filter = "all"
+    S.query = ""
+    S.offset = 0
+    if S.searchBox and str(try(S.searchBox.GetText, S.searchBox)) ~= "" then
+      S.searchBox:SetText("")
+    end
   end
   S.why = (S.pending and inCombat()) and S.why or nil
   S.draw()
@@ -404,9 +915,8 @@ function S.knownNow()
   return table.concat(parts, ",")
 end
 
--- The fight over: the pick made during it goes in, an open pie or wheel laid out again (the snippets' picture is set
--- again by RpPieRing.lua, as its picture is dirty). A profession learned or unlearned: the pie as it is now, at once
--- (in a fight, once it's over).
+-- The fight starts/ends: update To Bar button enabled state cleanly in place; when the fight ends, apply any
+-- pending wheel picks too. A profession learned or unlearned: the pie as it is now, at once (in a fight, once over).
 function S.event(event)
   if event == "SPELLS_CHANGED" then
     local now = S.knownNow()
@@ -420,19 +930,22 @@ function S.event(event)
     if S.frame and S.frame:IsShown() then S.draw() end
   elseif event == "BAG_UPDATE_DELAYED" then
     if S.frame and S.frame:IsShown() then S.draw() end
+  elseif event == "PLAYER_REGEN_DISABLED" then
+    if S.frame and S.frame:IsShown() then S.draw(true) end
   elseif event == "PLAYER_REGEN_ENABLED" then
     S.held = nil
     if S.pending then
       S.pending = nil
       S.why = nil
       S.relayout()
-      if S.frame and S.frame:IsShown() then S.draw() end
     end
+    if S.frame and S.frame:IsShown() then S.draw() end
   end
 end
 
 local ev = newFrame("Frame")
 if ev then
+  pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_DISABLED")
   pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
   pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
   pcall(ev.RegisterEvent, ev, "BAG_UPDATE_DELAYED")
