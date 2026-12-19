@@ -93,4 +93,81 @@ export const SCENES = {
   chronicle: ['/ff bank', DEEDS + 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   'chronicle-empty': ['/ff bank', 'panel.frame:Hide() F.openChronicle()', 'F.chronicle'],
   mail: ['/ff bank', 'panel.frame:Hide() P.mail(true)', 'T.mailPanel'],
+  // Trade Ledger Still 1: Live Trade Drawer beside TradeFrame while trading a customer with open enchanting mats
+  'trade-ledger-drawer': ['/ff bank', `
+    panel.frame:Hide()
+    client.openTrade("Grukka Stonefist", {
+      class = "WARRIOR",
+      target = {
+        [1] = { id = 14344, count = 4 },
+        [2] = { id = 12811, count = 2 },
+        [3] = { id = 16204, count = 10 },
+      },
+      targetMoney = 50000,
+    })
+    client.completeTrade()
+    client.openTrade("Grukka Stonefist", {
+      class = "WARRIOR",
+      player = { [1] = { id = 16204, count = 4 } },
+      target = { [7] = { id = 12784, count = 1, enchant = "Crusader" } },
+    })
+    client.completeTrade()
+    local gr = client.ns.tradeLedger.findOpen("Grukka Stonefist")
+    if gr and gr.enchants[1] then gr.enchants[1].at = now - 180 end
+    client.openTrade("Grukka Stonefist", {
+      class = "WARRIOR",
+      player = { [1] = { id = 16204, count = 6 } },
+      target = { [7] = { id = 12784, count = 1 } },
+    })
+  `, ['client.env.TradeFrame', 'client.ns.tradeLedger.drawer.frame']],
+  // Trade Ledger Still 2: Full /ff ledger window with multiple Active customers and full right-hand breakdown
+  'trade-ledger': ['/ff bank', `
+    panel.frame:Hide()
+    client.openTrade("Grukka Stonefist", {
+      class = "WARRIOR",
+      target = {
+        [1] = { id = 14344, count = 4 },
+        [2] = { id = 12811, count = 2 },
+        [3] = { id = 16204, count = 10 },
+      },
+      targetMoney = 50000,
+    })
+    client.completeTrade()
+    client.openTrade("Grukka Stonefist", {
+      class = "WARRIOR",
+      player = { [1] = { id = 16204, count = 4 } },
+      target = { [7] = { id = 12784, count = 1, enchant = "Crusader" } },
+    })
+    client.completeTrade()
+    client.openTrade("Morwen Hollowmere", {
+      class = "PRIEST",
+      target = {
+        [1] = { id = 16203, count = 6 },
+        [2] = { id = 14344, count = 2 },
+      },
+      targetMoney = 20000,
+    })
+    client.completeTrade()
+    client.openTrade("Pip Ashwhistle", {
+      class = "ROGUE",
+      target = { [1] = { id = 12360, count = 4 }, [2] = { id = 12359, count = 12 } },
+      targetMoney = 15000,
+    })
+    client.completeTrade()
+    local L = client.ns.tradeLedger
+    local g = L.findOpen("Grukka Stonefist")
+    if g then
+      g.updatedAt = now - 120
+      if g.enchants[1] then g.enchants[1].at = now - 180 end
+      if g.trades[1] then g.trades[1].at = now - 360 end
+      if g.trades[2] then g.trades[2].at = now - 180 end
+    end
+    local m = L.findOpen("Morwen Hollowmere")
+    if m then m.updatedAt = now - 840 end
+    local p = L.findOpen("Pip Ashwhistle")
+    if p then p.updatedAt = now - 2520 end
+    table.sort(L.db().open, function(a, b) return a.updatedAt > b.updatedAt end)
+    L.open()
+    if g then L.window.pickId = g.id L.drawWindow() end
+  `, 'client.ns.tradeLedger.window.frame'],
 };

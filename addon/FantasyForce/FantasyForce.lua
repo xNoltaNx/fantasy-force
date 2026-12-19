@@ -4400,7 +4400,7 @@ end
 -- the recipes in the middle under their categories, each with its icon and how many can make it, and the
 -- picked recipe on the right: what it takes, and everyone who can make it, online first, each with Whisper.
 -- Search (recipes and crafters) and Online above the list.
-local craftsWindow = ui.md({ key = "Crafts", nameWidth = 236, masterKey = "craftProf", pickKey = "craftPick" })
+local craftsWindow = ui.md({ key = "Crafts", nameWidth = 236, searchWidth = 132, masterKey = "craftProf", pickKey = "craftPick" })
 
 -- The professions' spells (their icons in the game) and icon paths to fall back on.
 craftsWindow.PROFS = {
@@ -4645,12 +4645,17 @@ end
 function craftsWindow.make(w, host)
   ui.makeMasterDetail(w, host)
   w.onlineOnly = ui.state().craftOnline and true or false
-  w.onlineBox = ui.check(host, 350, -2, "Online", function(on)
+  w.onlineBox = ui.check(host, 308, -2, "Online", function(on)
     w.onlineOnly, w.offset = on, 0
     ui.state().craftOnline = on or nil
     pcall(ui.render, w)
   end, "Only recipes someone online can make (on Requests: whoever asked is online).")
   ui.makeSortHeaders(w, host, "Crafters", "Most crafters first; again for fewest first.", 418)
+  if ns.tradeLedger then
+    w.ledgerButton = ui.button(host, 384, -3, 92, "Trade Ledger", function() ns.tradeLedger.toggle() end,
+      "Open the Trade Ledger to review player mats and return leftovers.")
+    if w.ledgerButton then w.ledgerButton:SetHeight(20) end
+  end
   w.newRequest = ui.button(host, w.left + 2, -27, 110, "New request", function() craftsWindow.openWizard(w, nil) end,
     "Ask the guild's crafters for something: pick a recipe, who makes it, and how many.")
   if w.newRequest then
@@ -6258,6 +6263,7 @@ local COMMANDS = {
   { "/ff tags off | on", "Mains in guild chat" },
   { "/ff bankalt", "This character is the bank alt, or not (officers; it asks first)" },
   { "/ff sort", "Bank alt: sort bags, and bank while it's open" },
+  { "/ff ledger", "Trade Ledger (player mats and returns)" },
   { "/ff loot rare | epic", "Raid loot to record" },
   { "/ff minimap off | on", "Minimap button" },
   { "/ff scale", "The window back to its usual size (the corner grip scales it)" },
@@ -6793,6 +6799,11 @@ function panel.makeOptions(page)
       function(on) ns.bankSort.setSortsOnOpen(on) end,
       "Each time you open the bank, its things and your bags go into the guild bank's order.")
   end
+  if ns.tradeLedger then
+    o.tradeLedger = check(s, RIGHT + 110, -62, "Show Trade Ledger beside Trade",
+      function(on) ns.tradeLedger.setAutoOpenOnTrade(on) end,
+      "Automatically open the compact Trade Ledger drawer beside the Trade window when trading.")
+  end
   o.moreCharacter = more(s)
   o.lootLabel = line(s, LEFT, -94, 70)
   o.lootLabel:SetText("Raid loot")
@@ -6901,6 +6912,7 @@ function panel.refreshOptions()
   setChecked(o.bankView, viewShown and ns.bankView.opensAtBank())
   showIf(o.bankView, viewShown)
   if o.bankReplace and ns.bankView then setChecked(o.bankReplace, ns.bankView.replacesBank()) end
+  if o.tradeLedger and ns.tradeLedger then setChecked(o.tradeLedger, ns.tradeLedger.autoOpenOnTrade()) end
   local roles = {}
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
@@ -10040,6 +10052,9 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       end
     elseif msg == "bankalt" then
       local line = ui.askBankAlt(nil, true)
+      if line then print_(line) end
+    elseif (msg == "ledger" or msg:sub(1, 7) == "ledger ") and ns.tradeLedger then
+      local line = ns.tradeLedger.command(typed:sub(8))
       if line then print_(line) end
     elseif msg == "sort" and ns.bankSort then
       local line = ns.bankSort.command() -- BankSort.lua: the bank alt's bags (and bank, while it's open) into the order
