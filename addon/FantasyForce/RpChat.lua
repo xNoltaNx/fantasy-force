@@ -375,6 +375,7 @@ function rp.send(key, n, shift, alt, cast)
   local sit = R.find(list, key)
   if not sit then return "there's no /rp " .. str(key) .. ": /rp list shows them." end
   if cast == "macro" then cast = rp.casts(sit) end
+  if sit.townOnly and n == nil and not rp.force() and ns.rpActions and not ns.rpActions.inTown() then return nil end
   if cast and not n and rp.restLeft(sit) > 0 and not rp.force() then return nil end
   if #sit.lines == 0 then return sit.label .. " has no lines yet: /rp edit to write some." end
   if n and not sit.lines[n] then

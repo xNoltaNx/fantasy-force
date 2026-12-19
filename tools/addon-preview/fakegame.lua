@@ -1142,6 +1142,18 @@ function FakeGame.newClient(o)
   end
   env.IsInGroup = function() return client.group ~= nil and #(client.group.members or {}) > 0 end
   env.IsInRaid = function() return client.group ~= nil and client.group.raid and true or false end
+  client.resting = o.resting or false
+  client.inInstance = o.inInstance or false
+  client.instanceType = o.instanceType
+  env.IsResting = function() return client.resting end
+  env.IsInInstance = function()
+    local isSec = type(env.issecretvalue) == "function" and env.issecretvalue or nil
+    local inInst, instType = client.inInstance, client.instanceType
+    if isSec and (isSec(inInst) or isSec(instType)) then return inInst, instType end
+    if inInst then return true, (instType and instType ~= "none") and instType or "party" end
+    if instType and instType ~= "none" then return true, instType end
+    return false, "none"
+  end
   env.GetNumGroupMembers = function()
     local g = client.group
     if not g or #(g.members or {}) == 0 then return 0 end

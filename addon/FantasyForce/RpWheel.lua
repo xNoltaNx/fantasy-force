@@ -1138,6 +1138,20 @@ function wheel.tipLines(tt, s)
       local right = (s.lines and #s.lines > 0) and " Right-click: pick a line." or ""
       try(tt.AddLine, tt, "Click: " .. act .. right, 1, 0.82, 0, true)
     end
+  elseif s.townOnly then
+    local A = ns.rpActions
+    local inTown = A and A.inTown and A.inTown()
+    local hasFire = s.key == "cooking" and not try(InCombatLockdown) and A and A.campfireKits and #A.campfireKits() > 0
+    local fire = hasFire and " Slide out: build a campfire." or ""
+    if inTown then
+      local other = rp.wayFor(s) == "group" and "/say" or "your group"
+      try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo(false, s) .. ". Shift: " .. other
+        .. ". Alt: emote only. Right-click: pick one." .. fire, 1, 0.82, 0, true)
+    else
+      local act = s.casts and "cast silently here" or "open silently here"
+      try(tt.AddLine, tt, "Click: " .. act .. " (RP lines play in inns & towns; Ctrl: say now). Right-click: pick a line."
+        .. fire, 1, 0.82, 0, true)
+    end
   else
     local other = rp.wayFor(s) == "group" and "/say" or "your group"
     try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo(false, s) .. ". Shift: " .. other
@@ -1177,6 +1191,11 @@ function wheel.click(b, mouse, cast)
   local ring = ns.rpPieRing
   if ring and ring.kindOf(s) then return ring.sliceClick(b) end
   if s.silent then
+    wheel.close()
+    return
+  end
+  local A = ns.rpActions
+  if s.townOnly and A and not A.inTown() and not rp.force() then
     wheel.close()
     return
   end

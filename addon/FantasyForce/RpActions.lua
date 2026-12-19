@@ -42,6 +42,34 @@ local function isSecret(v)
   return type(issecretvalue) == "function" and issecretvalue(v) and true or false
 end
 
+-- Whether the character is in an inn, town or capital (IsResting() or active Trade channel), and never inside an
+-- instance (party/raid/pvp/arena/scenario). Safe against WoW Forever 12.0 secret values.
+function A.inTown()
+  if type(IsInInstance) == "function" then
+    local ok, inInst, instType = pcall(IsInInstance)
+    if ok then
+      if isSecret(inInst) or isSecret(instType) then return false end
+      if inInst and instType ~= "none" then return false end
+    end
+  end
+  if type(IsResting) == "function" then
+    local ok, resting = pcall(IsResting)
+    if ok and not isSecret(resting) and resting then return true end
+  end
+  local ta = ns.rpTradeAd
+  local tradeFn = type(ta) == "table" and (ta.tradeChannel or ta.tradeChannelId)
+  if type(tradeFn) == "function" then
+    local ok, tid = pcall(tradeFn)
+    if ok and not isSecret(tid) and tid ~= nil then return true end
+  end
+  return false
+end
+
+-- Whether situation or fly-out option s stays silent right now (always-silent, or townOnly outside town/in instance).
+function A.isSilentNow(s)
+  return type(s) == "table" and (s.silent or (s.townOnly and not A.inTown())) and true or false
+end
+
 -- Live spell texture only when requested (opt.liveIcon) or no explicit icon is set; otherwise Interface\Icons\<opt.icon>.
 function A.spellIcon(opt)
   if opt and (opt.liveIcon or not opt.icon) then
@@ -130,17 +158,20 @@ function rp.castNote(s)
   if not e then return nil end
   local spell = A.known(e.spell)
   if not spell then
-    if s.spell or s.silent then return shown(e) .. ": not learned yet." end
+    if s.spell or s.silent or s.townOnly then return shown(e) .. ": not learned yet." end
     return shown(e) .. ": not learned yet, so it only speaks."
   end
   if inCombat() then
-    if s.silent then return (s.casts and "Casts" or "Opens") .. " out of combat." end
+    if s.silent or s.townOnly then return (s.casts and "Casts" or "Opens") .. " out of combat." end
     return "Casts out of combat: in a fight it only speaks."
   end
   -- a long buff or a resurrection: who it goes on now, or that nobody needs it (RpBuffs.lua)
   local pick = A.pickFor(s)
   if pick then return pick.tip end
   if s.silent then return (s.casts and "Casts " or "Opens ") .. spell .. "." end
+  if s.townOnly then
+    return (s.casts and "Casts " or "Opens ") .. spell .. (A.inTown() and " (speaks in town)." or " (silent outside town).")
+  end
   local on = e.on == "friend" and " on your friend, else you." or (e.on == "enemy" and " at your enemy." or ".")
   return "Casts " .. spell .. on
 end
@@ -502,6 +533,10 @@ function A.optionClick(fb, mouse, cast)
     return
   end
   if opt.silent then
+    wheel.close()
+    return
+  end
+  if opt.townOnly and not A.inTown() and not rp.force() then
     wheel.close()
     return
   end
