@@ -31,10 +31,15 @@ local FM = {
   CREST_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishCrest",
   SIGN_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishSign",
   DANGLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishDangle",
+  COOLER_BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishCoolerBg",
   BAIT_COLS = 6,
   BAIT_SIZE = 35,
   BAIT_GAP = 6,
   MAX_BAITS = 12,
+  COOLER_COLS = 5,
+  COOLER_SIZE = 40,
+  COOLER_GAP = 9,
+  COOLER_MAX_SLOTS = 20,
   active = false,
 }
 ns.fishingMode = FM
@@ -72,6 +77,72 @@ FM.ENCHANT_NAMES = {
 }
 
 local BAIT_PATTERNS = { "bauble", "lure", "bait", "worm", "crawler", "attractor", "fish hook" }
+
+-- Curated Classic + Forever raw fish IDs & names for the Fishing Cooler In Bags filter
+FM.RAW_FISH = {
+  [6358]  = true, -- Oily Blackmouth
+  [6359]  = true, -- Firefin Snapper
+  [13422] = true, -- Stonescale Eel
+  [6522]  = true, -- Deviate Fish
+  [13755] = true, -- Winter Squid
+  [13888] = true, -- Darkclaw Lobster
+  [13759] = true, -- Raw Nightfin Snapper
+  [13760] = true, -- Raw Sunscale Salmon
+  [13754] = true, -- Raw Glossy Mightfish
+  [13893] = true, -- Large Raw Mightfish
+  [4603]  = true, -- Raw Spotted Yellowtail
+  [8365]  = true, -- Raw Mithril Head Trout
+  [13756] = true, -- Raw Summer Bass
+  [13758] = true, -- Raw Redgill
+  [13889] = true, -- Raw Whitescale Salmon
+  [21071] = true, -- Raw Sagefish
+  [21153] = true, -- Raw Greater Sagefish
+  [6291]  = true, -- Raw Brilliant Smallfish
+  [6289]  = true, -- Raw Longjaw Mud Snapper
+  [6308]  = true, -- Raw Bristle Whisker Catfish
+  [6362]  = true, -- Raw Rockscale Cod
+  [6361]  = true, -- Raw Rainbow Fin Albacore
+  [6303]  = true, -- Raw Slitherskin Mackerel
+  [6317]  = true, -- Raw Loch Frenzy
+  [13757] = true, -- Lightning Eel
+  [13890] = true, -- Plated Armorfish
+  [13891] = true, -- Spinefin Halibut
+  [6299]  = true, -- Sickly Looking Fish
+}
+
+FM.RAW_FISH_NAMES = {
+  ["oily blackmouth"] = true, ["firefin snapper"] = true, ["stonescale eel"] = true, ["stonscale eel"] = true,
+  ["deviate fish"] = true, ["winter squid"] = true, ["darkclaw lobster"] = true, ["nightfin snapper"] = true,
+  ["raw nightfin snapper"] = true, ["sunscale salmon"] = true, ["raw sunscale salmon"] = true,
+  ["glossy mightfish"] = true, ["raw glossy mightfish"] = true, ["large raw mightfish"] = true,
+  ["spotted yellowtail"] = true, ["raw spotted yellowtail"] = true, ["mithril head trout"] = true,
+  ["raw mithril head trout"] = true, ["summer bass"] = true, ["raw summer bass"] = true,
+  ["redgill"] = true, ["raw redgill"] = true, ["whitescale salmon"] = true, ["raw whitescale salmon"] = true,
+  ["sagefish"] = true, ["raw sagefish"] = true, ["greater sagefish"] = true, ["raw greater sagefish"] = true,
+  ["brilliant smallfish"] = true, ["raw brilliant smallfish"] = true, ["longjaw mud snapper"] = true,
+  ["raw longjaw mud snapper"] = true, ["bristle whisker catfish"] = true, ["raw bristle whisker catfish"] = true,
+  ["rockscale cod"] = true, ["raw rockscale cod"] = true, ["rainbow fin albacore"] = true,
+  ["raw rainbow fin albacore"] = true, ["slitherskin mackerel"] = true, ["raw slitherskin mackerel"] = true,
+  ["loch frenzy"] = true, ["raw loch frenzy"] = true, ["lightning eel"] = true, ["plated armorfish"] = true,
+  ["spinefin halibut"] = true, ["sickly looking fish"] = true,
+}
+
+local FISH_EXCLUDE_PATTERNS = {
+  "cooked", "smoked", "grilled", "baked", "roasted", "poached", "fried", "stew", "soup", "bisque", "chowder",
+  "steak", "fillet", "filet", "delight", "surprise", "oil", "potion", "elixir", "flask",
+  "recipe:", "pattern:", "schematic:", "plans:", "formula:", "feather", "powder", "rune", "stone",
+  " bar", " ore", "cloth", "leather", "herb", "meat", "loin", "ribs", "haunch", "wing", "flesh",
+  "chops", "sausage", "pie", "cake", "bread", "cheese", "water", "ale", "rum", "wine", "juice", "tea",
+  "boar", "wolf", "raptor", "tiger", "bear", "kodo", "spider", "bat", "buzzard", "coyote", "condor",
+  "crocolisk", "turtle", "omelet", "jerky", "kebab", "curry", "dumpling",
+}
+
+local FISH_INCLUDE_PATTERNS = {
+  "fish", "snapper", "eel", "squid", "lobster", "salmon", "trout", "bass", "redgill", "yellowtail",
+  "catfish", "cod", "albacore", "mackerel", "halibut", "blackmouth", "frenzy", "tuna", "herring",
+  "perch", "carp", "pike", "minnow", "guppy", "shark", "barracuda", "grouper", "flounder", "sardine",
+  "anchovy", "puffer", "crab", "shrimp", "crawdad", "crayfish",
+}
 
 local QUALITY_RGB = {
   [0] = { 0.62, 0.62, 0.62 },
@@ -114,12 +185,15 @@ end
 -- ------------------------------------------------------- item & container helpers --
 
 local function getItemInfo(id)
-  if not id then return nil end
+  if not id or isSecret(id) then return nil end
   local fn = (type(C_Item) == "table" and C_Item.GetItemInfo) or GetItemInfo
   if type(fn) ~= "function" then return nil end
-  local name, link, quality, ilvl, reqLevel, itemType, itemSubType = try(fn, id)
+  local name, link, quality, ilvl, reqLevel, itemType, itemSubType, stackCount, equipLoc, icon, sellPrice = try(fn, id)
   if isSecret(name) then return nil end
-  return name, link, quality, ilvl, reqLevel, itemType, itemSubType
+  if isSecret(link) then link = nil end
+  if isSecret(quality) then quality = nil end
+  if isSecret(sellPrice) then sellPrice = 0 end
+  return name, link, quality, ilvl, reqLevel, itemType, itemSubType, stackCount, equipLoc, icon, sellPrice
 end
 
 local function getItemInstant(id)
@@ -351,6 +425,303 @@ function FM.baits()
   return list
 end
 
+-- --------------------------------------------------- Fishing Cooler: session & raw fish --
+
+function FM.sessionTable()
+  local db = FM.db()
+  if type(db.session) ~= "table" then db.session = {} end
+  return db.session
+end
+
+function FM.isCoolerOpen()
+  local db = FM.db()
+  if db.coolerOpen == nil then db.coolerOpen = true end
+  return db.coolerOpen == true
+end
+
+function FM.coolerTab()
+  local db = FM.db()
+  return db.coolerTab == "bags" and "bags" or "session"
+end
+
+function FM.isRawFish(id, name, classID)
+  if not id or isSecret(id) then return false end
+  -- Always include any item caught in the current Fishing Session so custom Forever fish/trunks show in bags!
+  local sess = FM.sessionTable()
+  if sess[id] and num(sess[id].count, 0) > 0 then return true end
+  -- Never include fishing poles or baits/lures
+  if classifyPole(id) or FM.BAITS[id] then return false end
+  if name and not isSecret(name) and isCustomBait(id, name) then return false end
+  if FM.RAW_FISH[id] then return true end
+  if classID == 1 or classID == 2 or classID == 4 or classID == 9 then return false end
+  if type(name) ~= "string" or name == "" or isSecret(name) then return false end
+  local low = strlower(name)
+  if FM.RAW_FISH_NAMES[low] then return true end
+  for _, pat in ipairs(FISH_EXCLUDE_PATTERNS) do
+    if strfind(low, pat, 1, true) then return false end
+  end
+  for _, pat in ipairs(FISH_INCLUDE_PATTERNS) do
+    if strfind(low, pat, 1, true) then return true end
+  end
+  if string.sub(low, 1, 4) == "raw " then return true end
+  return false
+end
+
+local function itemSellPrice(id)
+  if not id or isSecret(id) then return 0 end
+  local _, _, _, _, _, _, _, _, _, _, sp = getItemInfo(id)
+  return (type(sp) == "number" and not isSecret(sp) and sp > 0) and sp or 0
+end
+
+local function formatCoins(copper)
+  copper = floor(num(copper, 0))
+  if copper <= 0 then return nil end
+  local g = floor(copper / 10000)
+  local s = floor(copper / 100) % 100
+  local c = copper % 100
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = "|cffffd700" .. tostring(g) .. "g|r" end
+  if s > 0 then parts[#parts + 1] = "|cffd8dee6" .. tostring(s) .. "s|r" end
+  if c > 0 or #parts == 0 then parts[#parts + 1] = "|cffe8a068" .. tostring(c) .. "c|r" end
+  return table.concat(parts, " ")
+end
+
+function FM.snapBags()
+  local snap = {}
+  iterBags(function(_, _, itemID, stack)
+    snap[itemID] = (snap[itemID] or 0) + stack
+  end)
+  FM.bagSnap = snap
+  return snap
+end
+
+function FM.recordCatch(itemID, qty, name, quality, icon, link)
+  if isSecret(itemID) or isSecret(qty) then return false end
+  itemID = tonumber(itemID)
+  if not itemID or itemID <= 0 then return false end
+  qty = max(1, floor(num(qty, 1)))
+  if isSecret(name) then name = nil end
+  if isSecret(quality) then quality = nil end
+  if isSecret(icon) then icon = nil end
+  if isSecret(link) then link = nil end
+
+  local sess = FM.sessionTable()
+  local rec = sess[itemID]
+  local nm, infoLink, infoQ, _, _, _, _, _, _, infoIcon, sp = getItemInfo(itemID)
+  local finalName = nm or (type(name) == "string" and name ~= "" and name) or resolveItemName(itemID, link or infoLink) or ("Item " .. tostring(itemID))
+  local finalQ = resolveItemQuality(itemID, (type(quality) == "number" and quality) or infoQ or (rec and rec.quality) or 1)
+  local finalIcon = resolveItemIcon(itemID, icon or infoIcon, (rec and rec.icon) or FM.FISH_ICON)
+  local finalSell = (type(sp) == "number" and sp > 0) and sp or (rec and num(rec.sellPrice, 0)) or 0
+  local finalLink = (type(link) == "string" and link ~= "" and link) or infoLink or (rec and rec.link) or nil
+  local t = now()
+  if not rec then
+    rec = {
+      id = itemID,
+      name = finalName,
+      count = 0,
+      quality = finalQ,
+      icon = finalIcon,
+      sellPrice = finalSell,
+      link = finalLink,
+      firstAt = t,
+      lastAt = t,
+    }
+    sess[itemID] = rec
+  else
+    rec.name = finalName
+    rec.quality = finalQ
+    rec.icon = finalIcon
+    if finalSell > 0 then rec.sellPrice = finalSell end
+    if finalLink then rec.link = finalLink end
+    rec.lastAt = t
+  end
+  rec.count = num(rec.count, 0) + qty
+  FM.lastCatchAt = t
+  if FM.refreshCooler then FM.refreshCooler() end
+  return true
+end
+
+function FM.clearSession()
+  FM.db().session = {}
+  FM.recentLootByID = {}
+  if FM.refreshCooler then FM.refreshCooler() end
+end
+
+function FM.sessionItems()
+  local sess = FM.sessionTable()
+  local list, total, value = {}, 0, 0
+  for id, rec in pairs(sess) do
+    if type(rec) == "table" and num(rec.count, 0) > 0 then
+      local numID = tonumber(rec.id or id) or id
+      local cnt = num(rec.count, 0)
+      local sp = num(rec.sellPrice, 0)
+      if sp <= 0 then
+        sp = itemSellPrice(numID)
+        if sp > 0 then rec.sellPrice = sp end
+      end
+      local nm = resolveItemName(numID, rec.link) or rec.name or ("Item " .. tostring(numID))
+      local q = resolveItemQuality(numID, rec.quality or 1)
+      local ic = resolveItemIcon(numID, rec.icon, FM.FISH_ICON)
+      local fBag, fSlot = findInBags(numID)
+      list[#list + 1] = {
+        id = numID,
+        name = nm,
+        count = cnt,
+        quality = q,
+        icon = ic,
+        link = rec.link,
+        sellPrice = sp,
+        sessionCount = cnt,
+        bag = fBag,
+        slot = fSlot,
+        lastAt = num(rec.lastAt, 0),
+      }
+      total = total + cnt
+      value = value + sp * cnt
+    end
+  end
+  sort(list, function(a, b)
+    if a.quality ~= b.quality then return a.quality > b.quality end
+    if a.count ~= b.count then return a.count > b.count end
+    if a.lastAt ~= b.lastAt then return a.lastAt > b.lastAt end
+    return strlower(a.name) < strlower(b.name)
+  end)
+  return list, total, value
+end
+
+function FM.bagFish()
+  local byID = {}
+  local sess = FM.sessionTable()
+  iterBags(function(bag, slot, itemID, stack, slotIcon, link)
+    local _, _, _, _, instIcon, classID = getItemInstant(itemID)
+    local name = resolveItemName(itemID, link)
+    if FM.isRawFish(itemID, name, classID) then
+      local rec = byID[itemID]
+      if not rec then
+        local sp = itemSellPrice(itemID)
+        local srec = sess[itemID]
+        rec = {
+          id = itemID,
+          name = name or (srec and srec.name) or ("Fish " .. tostring(itemID)),
+          quality = resolveItemQuality(itemID, srec and srec.quality or 1),
+          icon = resolveItemIcon(itemID, slotIcon or instIcon, (srec and srec.icon) or FM.FISH_ICON),
+          link = (type(link) == "string" and not isSecret(link)) and link or (srec and srec.link),
+          sellPrice = sp > 0 and sp or (srec and num(srec.sellPrice, 0) or 0),
+          sessionCount = srec and num(srec.count, 0) or 0,
+          bag = bag,
+          slot = slot,
+          count = 0,
+        }
+        byID[itemID] = rec
+      end
+      rec.count = rec.count + stack
+    end
+  end)
+  local list, total, value = {}, 0, 0
+  for _, rec in pairs(byID) do
+    if rec.count > 0 then
+      list[#list + 1] = rec
+      total = total + rec.count
+      value = value + rec.sellPrice * rec.count
+    end
+  end
+  sort(list, function(a, b)
+    if a.quality ~= b.quality then return a.quality > b.quality end
+    if a.count ~= b.count then return a.count > b.count end
+    return strlower(a.name) < strlower(b.name)
+  end)
+  return list, total, value
+end
+
+function FM.onFishingLootWindow()
+  if not FM.active then return end
+  local isFish = try(IsFishingLoot)
+  if isSecret(isFish) or not isFish then return end
+  local t = now()
+  if FM.lootWindowRecorded and (t - (FM.lootRecordedAt or 0)) < 1.0 then return end
+  local n = try(GetNumLootItems)
+  if isSecret(n) then return end
+  n = num(n, 0)
+  if n <= 0 then return end
+  FM.lootWindowRecorded = true
+  FM.lootRecordedAt = t
+  FM.recentLootByID = FM.recentLootByID or {}
+  FM.recentLootAt = t
+  local itemSlotType = LOOT_SLOT_ITEM or 1
+  for i = 1, n do
+    local st = try(GetLootSlotType, i)
+    if not isSecret(st) and (st == nil or st == itemSlotType) then
+      local icon, nm, qty, _, quality = try(GetLootSlotInfo, i)
+      local link = try(GetLootSlotLink, i)
+      if not isSecret(link) and type(link) == "string" and not isSecret(qty) then
+        local idStr = link:match("|Hitem:(%d+)")
+        local itemID = idStr and tonumber(idStr) or nil
+        if itemID then
+          local cnt = max(1, floor(num(qty, 1)))
+          if FM.recordCatch(itemID, cnt, nm, quality, icon, link) then
+            FM.recentLootByID[itemID] = (FM.recentLootByID[itemID] or 0) + cnt
+          end
+        end
+      end
+    end
+  end
+end
+
+local function isSelfLootMsg(msg)
+  if type(msg) ~= "string" or msg == "" then return false end
+  if strfind(msg, "You receive loot:", 1, true) == 1
+    or strfind(msg, "You receive item:", 1, true) == 1 then
+    return true
+  end
+  -- Support localized LOOT_ITEM_SELF prefix if present on non-enUS clients
+  if type(LOOT_ITEM_SELF) == "string" and not isSecret(LOOT_ITEM_SELF) then
+    local pfx = LOOT_ITEM_SELF:gsub("%%s.*$", "")
+    if pfx ~= "" and strfind(msg, pfx, 1, true) == 1 then return true end
+  end
+  return false
+end
+
+function FM.onChatLoot(msg)
+  if not FM.active then return end
+  if isSecret(msg) or type(msg) ~= "string" then return end
+  if not isSelfLootMsg(msg) then return end
+  local fullLink, idStr, itemName = msg:match("(|c%x+|Hitem:(%d+):[^|]*|h%[(.-)%]|h|r)")
+  if not idStr then
+    fullLink, idStr, itemName = msg:match("(|Hitem:(%d+):[^|]*|h%[(.-)%]|h)")
+  end
+  local itemID = idStr and tonumber(idStr) or nil
+  if not itemID then return end
+  if classifyPole(itemID) or FM.BAITS[itemID] then return end
+  local qtyStr = msg:match("|h|rx(%d+)") or msg:match("|hx(%d+)") or msg:match("x(%d+)%.?$")
+  local qty = max(1, floor(num(qtyStr, 1)))
+  -- Deduplicate against immediate LOOT_READY / LOOT_OPENED capture
+  if FM.recentLootAt and (now() - FM.recentLootAt) <= 2.0 and FM.recentLootByID then
+    local seen = num(FM.recentLootByID[itemID], 0)
+    if seen > 0 then
+      local sub = min(qty, seen)
+      FM.recentLootByID[itemID] = seen - sub
+      qty = qty - sub
+      if qty <= 0 then return end
+    end
+  end
+  FM.recordCatch(itemID, qty, itemName, nil, nil, fullLink)
+end
+
+function FM.checkBagDeltaCatch()
+  local prev = FM.bagSnap
+  local cur = FM.snapBags()
+  if not FM.active or type(prev) ~= "table" then return end
+  local t = now()
+  if not FM.fishStoppedAt or (t - FM.fishStoppedAt) > 3.0 then return end
+  if FM.lastCatchAt and (t - FM.lastCatchAt) <= 1.5 then return end
+  for id, cnt in pairs(cur) do
+    local delta = cnt - num(prev[id], 0)
+    if delta > 0 and not classifyPole(id) and not FM.BAITS[id] then
+      FM.recordCatch(id, delta)
+    end
+  end
+end
+
 -- ---------------------------------------------------------- equipment sets & looks --
 
 function FM.setsList()
@@ -497,6 +868,7 @@ function FM.enter()
   FM.active = true
   FM.pendingExit = false
   db.active = true
+  FM.snapBags()
   FM.makeButton()
   FM.showTacklebox()
   pcall(rp.redraw)
@@ -983,7 +1355,8 @@ end
 local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, tipText)
   local b = newFrame("Button", nil, parent)
   b:SetSize(w, h)
-  paintBox(b, fillC, edgeC)
+  local bg, edges = paintBox(b, fillC, edgeC)
+  b.bg, b.edges = bg, edges
   local topHi = b:CreateTexture(nil, "BACKGROUND", nil, -3)
   ui.paint(topHi, { 1, 0.88, 0.55, 0.16 })
   topHi:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
@@ -1219,23 +1592,32 @@ function FM.makeTacklebox()
   changeBtn:SetPoint("RIGHT", outfitBox, "RIGHT", -4, 0)
   FM.changeBtn = changeBtn
 
-  -- Section 4: Footer (Warcraft crimson-gold Combat Gear button + 2x Right-Click hint)
+  -- Section 4: Footer (Combat Gear + 1-click Cooler fold/unfold toggle + 2x Right-Click hint)
   local footer = newFrame("Frame", nil, f)
   footer:SetPoint("TOPLEFT", outfitBox, "BOTTOMLEFT", 0, -8)
   footer:SetSize(IW, 46)
   FM.footer = footer
 
   local combatBtn = makeCraftBtn(
-    footer, IW, 26, "Combat Gear",
+    footer, 148, 26, "Combat Gear",
     { 0.34, 0.10, 0.07, 0.97 }, { 0.88, 0.70, 0.34, 0.98 }, { 1.00, 0.90, 0.42 },
     function() FM.exit() end,
     "Exit Fishing Mode & restore your combat gear, transmog look, and Soft Target Interact setting."
   )
-  combatBtn:SetPoint("TOP", footer, "TOP", 0, 0)
+  combatBtn:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 0)
   FM.combatBtn = combatBtn
 
+  local coolerBtn = makeCraftBtn(
+    footer, 100, 26, "Cooler",
+    { 0.07, 0.14, 0.20, 0.97 }, { 0.46, 0.76, 0.92, 0.96 }, { 0.90, 0.96, 1.00 },
+    function() FM.toggleCooler() end,
+    "Fold or unfold the docked Fishing Cooler icebox underneath the Tacklebox."
+  )
+  coolerBtn:SetPoint("TOPRIGHT", footer, "TOPRIGHT", 0, 0)
+  FM.coolerBtn = coolerBtn
+
   local hintText = footer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hintText:SetPoint("TOP", combatBtn, "BOTTOM", 0, -6)
+  hintText:SetPoint("TOP", footer, "TOP", 0, -32)
   hintText:SetText("2x Right-Click: Cast & Catch")
   hintText:SetTextColor(0.86, 0.80, 0.68)
   FM.hintText = hintText
@@ -1249,9 +1631,356 @@ function FM.makeTacklebox()
     f:SetPoint("CENTER", UIParent, "CENTER", 260, 40)
   end
 
-  f:SetScript("OnHide", hideTooltip)
+  f:SetScript("OnHide", function()
+    hideTooltip()
+    if FM.cooler and FM.cooler:IsShown() then FM.cooler:Hide() end
+  end)
   closeOnEscapeSafe(f)
+  FM.makeCooler(f)
   return f
+end
+
+-- --------------------------------------------------- Docked Fishing Cooler UI --
+
+local function styleCraftBtn(b, fillC, edgeC, textC)
+  if not b then return end
+  if b.bg then ui.paint(b.bg, fillC) end
+  if b.edges then
+    for _, e in ipairs(b.edges) do ui.paint(e, edgeC) end
+  end
+  if b.labelText and textC then b.labelText:SetTextColor(textC[1], textC[2], textC[3]) end
+end
+
+local function makeCoolerSlot(parent, idx)
+  local b = newFrame("Button", "FantasyForceFishCoolerSlot" .. idx, parent)
+  if not b then return nil end
+  b:SetSize(FM.COOLER_SIZE, FM.COOLER_SIZE)
+  b:RegisterForClicks("LeftButtonUp")
+  local bg, borders = paintBox(b, { 0.04, 0.05, 0.065, 0.96 }, { 0.55, 0.65, 0.75, 0.95 })
+  b.bg, b.borders = bg, borders
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+  b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+  b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+  -- Warm frost-gold hover frame
+  local hoverGlow = b:CreateTexture(nil, "OVERLAY", nil, 0)
+  ui.paint(hoverGlow, { 1.00, 0.88, 0.48, 0.24 })
+  hoverGlow:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  hoverGlow:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  hoverGlow:Hide()
+  b.hoverGlow = hoverGlow
+
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints(b)
+  hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+  try(hl.SetBlendMode, hl, "ADD")
+
+  -- Obsidian + antique-gold-rimmed bottom-right stack count pill (House count-badge rule)
+  local pillWrap = newFrame("Frame", nil, b)
+  pillWrap:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+  pillWrap:SetSize(18, 14)
+  try(pillWrap.SetFrameLevel, pillWrap, (b:GetFrameLevel() or 32) + 2)
+  pillWrap:EnableMouse(false)
+  local pillBg, pillEdges = paintBox(pillWrap, { 0.04, 0.04, 0.05, 0.95 }, { 0.88, 0.72, 0.30, 0.96 })
+  b.countPill, b.countPillBg, b.countPillEdges = pillWrap, pillBg, pillEdges
+  b.count = pillWrap:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+  try(b.count.SetDrawLayer, b.count, "OVERLAY", 3)
+  b.count:SetPoint("CENTER", pillWrap, "CENTER", 0, 0)
+  b.count:SetJustifyH("CENTER")
+  b.count:SetTextColor(1.00, 0.98, 0.92)
+
+  b:SetScript("OnEnter", function(self)
+    if self.hoverGlow then self.hoverGlow:Show() end
+    for _, e in ipairs(self.borders) do ui.paint(e, { 1.00, 0.88, 0.45, 1.00 }) end
+    if not (self.itemID and GameTooltip) then return end
+    local cx = FM.cooler and FM.cooler:GetCenter()
+    local sw = num(try(UIParent.GetWidth, UIParent), 1440)
+    local flipLeft = cx and cx > sw * 0.62
+    try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_NONE")
+    try(GameTooltip.ClearAllPoints, GameTooltip)
+    if FM.cooler then
+      if flipLeft then
+        try(GameTooltip.SetPoint, GameTooltip, "TOPRIGHT", FM.cooler, "TOPLEFT", -8, -80)
+      else
+        try(GameTooltip.SetPoint, GameTooltip, "TOPLEFT", FM.cooler, "TOPRIGHT", 8, -80)
+      end
+    else
+      try(GameTooltip.SetOwner, GameTooltip, self, flipLeft and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
+    end
+    if self.useBagTip and self.bag ~= nil and self.slot ~= nil and type(GameTooltip.SetBagItem) == "function" then
+      try(GameTooltip.SetBagItem, GameTooltip, self.bag, self.slot)
+    else
+      try(GameTooltip.SetItemByID, GameTooltip, self.itemID)
+    end
+    local sc = num(self.sessionCount, 0)
+    if sc > 0 then
+      try(GameTooltip.AddLine, GameTooltip, "Caught this session: " .. tostring(sc), 0.68, 0.92, 1.00, false)
+    end
+    try(GameTooltip.Show, GameTooltip)
+  end)
+  b:SetScript("OnLeave", function(self)
+    if self.hoverGlow then self.hoverGlow:Hide() end
+    local qc = QUALITY_RGB[self.itemQuality or 1] or QUALITY_RGB[1]
+    for _, e in ipairs(self.borders) do ui.paint(e, { qc[1], qc[2], qc[3], 0.96 }) end
+    hideTooltip()
+  end)
+  b:SetScript("OnClick", function(self)
+    if not self.itemID then return end
+    if try(IsShiftKeyDown) and type(ChatEdit_InsertLink) == "function" then
+      local link = self.itemLink
+      if not (type(link) == "string" and link ~= "") then
+        local _, infoLink = getItemInfo(self.itemID)
+        link = infoLink
+      end
+      if type(link) == "string" and link ~= "" then
+        try(ChatEdit_InsertLink, link)
+      end
+    end
+  end)
+  b:Hide()
+  return b
+end
+
+function FM.makeCooler(parent)
+  if FM.cooler ~= nil then return FM.cooler or nil end
+  parent = parent or FM.frame
+  if not parent then return nil end
+  local c = newFrame("Frame", "FantasyForceFishingCooler", parent)
+  FM.cooler = c or false
+  if not c then return nil end
+
+  local W = FM.WIN_W
+  local INSET_X = 28
+  local IW = W - INSET_X * 2 -- 254px matching Tacklebox interior
+  local TOP_H = 79           -- natural aspect height of frosted oak top rail + brass docking straps + glacier header + divider
+  local BOT_H = 24           -- natural aspect height of bottom braided rope + oak rail + brass clasps
+  local V_TOP = 260 / 1024   -- exact bottom of horizontal frosted oak/brass divider in FishCoolerBg.tga
+  local V_BOT = 946 / 1024   -- exact top of bottom braided rope trim in FishCoolerBg.tga
+
+  c:SetSize(W, 191)
+  try(c.SetFrameStrata, c, "MEDIUM")
+  try(c.SetFrameLevel, c, 31)
+  c:EnableMouse(true)
+  -- Physically latched/strapped directly beneath the Tacklebox so dragging moves both together
+  c:SetPoint("TOP", parent, "BOTTOM", 0, 5)
+  c:Hide()
+
+  -- 3-slice vertical backdrop so top frost/straps & bottom clasps never distort at 0, 1, or 2+ rows
+  local bgTop = c:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bgTop:SetTexture(FM.COOLER_BG_TEX)
+  bgTop:SetTexCoord(0, 1, 0, V_TOP)
+  bgTop:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+  bgTop:SetPoint("TOPRIGHT", c, "TOPRIGHT", 0, 0)
+  bgTop:SetHeight(TOP_H)
+
+  local bgMid = c:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bgMid:SetTexture(FM.COOLER_BG_TEX)
+  bgMid:SetTexCoord(0, 1, V_TOP, V_BOT)
+  bgMid:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -TOP_H)
+  bgMid:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, BOT_H)
+
+  local bgBot = c:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bgBot:SetTexture(FM.COOLER_BG_TEX)
+  bgBot:SetTexCoord(0, 1, V_BOT, 1)
+  bgBot:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
+  bgBot:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+  bgBot:SetHeight(BOT_H)
+  FM.coolerBgTop, FM.coolerBgMid, FM.coolerBgBot = bgTop, bgMid, bgBot
+
+  -- Header mode tabs: Session (N) + In Bags (M) + compact Clear button (Session tab only)
+  local tabSession = makeCraftBtn(
+    c, 98, 21, "Session (0)",
+    { 0.08, 0.17, 0.24, 0.97 }, { 0.56, 0.84, 0.98, 0.98 }, { 0.95, 0.98, 1.00 },
+    function() FM.setCoolerTab("session") end,
+    "Fish, trunks, and catches looted during this Fishing Mode session."
+  )
+  tabSession:SetPoint("TOPLEFT", c, "TOPLEFT", INSET_X, -44)
+  FM.coolerTabSession = tabSession
+
+  local tabBags = makeCraftBtn(
+    c, 94, 21, "In Bags (0)",
+    { 0.06, 0.08, 0.11, 0.94 }, { 0.44, 0.50, 0.56, 0.90 }, { 0.82, 0.88, 0.94 },
+    function() FM.setCoolerTab("bags") end,
+    "Raw fish (and session catches) currently carried in your bags."
+  )
+  tabBags:SetPoint("LEFT", tabSession, "RIGHT", 4, 0)
+  FM.coolerTabBags = tabBags
+
+  local clearBtn = makeCraftBtn(
+    c, 48, 21, "Clear",
+    { 0.28, 0.09, 0.08, 0.95 }, { 0.80, 0.62, 0.30, 0.95 }, { 1.00, 0.90, 0.46 },
+    function() FM.clearSession() end,
+    "Clear the Fishing Cooler session log."
+  )
+  clearBtn:SetPoint("TOPRIGHT", c, "TOPRIGHT", -INSET_X, -44)
+  FM.coolerClearBtn = clearBtn
+
+  -- Recessed chilled catch slot well
+  local well = newFrame("Frame", nil, c)
+  well:SetPoint("TOPLEFT", c, "TOPLEFT", INSET_X, -84)
+  well:SetSize(IW, 56)
+  paintTray(well, { 0.035, 0.045, 0.058, 0.93 }, { 0.44, 0.60, 0.72, 0.86 })
+  FM.coolerWell = well
+
+  local emptyText = well:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  emptyText:SetPoint("CENTER", well, "CENTER", 0, 0)
+  emptyText:SetText("Cast a line to fill the cooler.")
+  emptyText:SetTextColor(0.86, 0.92, 0.96)
+  emptyText:Hide()
+  FM.coolerEmptyText = emptyText
+
+  FM.coolerSlots = {}
+  for i = 1, FM.COOLER_MAX_SLOTS do
+    FM.coolerSlots[i] = makeCoolerSlot(well, i)
+  end
+
+  -- 1-line Summary Footer strip
+  local foot = newFrame("Frame", nil, c)
+  foot:SetPoint("TOPLEFT", well, "BOTTOMLEFT", 0, -5)
+  foot:SetSize(IW, 18)
+  paintBox(foot, { 0.04, 0.05, 0.068, 0.90 }, { 0.36, 0.48, 0.58, 0.80 })
+  FM.coolerFooter = foot
+
+  local footText = foot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  footText:SetPoint("LEFT", foot, "LEFT", 6, 0)
+  footText:SetPoint("RIGHT", foot, "RIGHT", -6, 0)
+  footText:SetJustifyH("CENTER")
+  try(footText.SetWordWrap, footText, false)
+  footText:SetTextColor(0.90, 0.95, 0.99)
+  FM.coolerFooterText = footText
+
+  return c
+end
+
+function FM.syncCoolerVisibility()
+  if not FM.cooler then return end
+  local shouldShow = FM.frame and FM.frame:IsShown() and FM.isCoolerOpen()
+  if shouldShow then
+    FM.cooler:Show()
+  else
+    FM.cooler:Hide()
+  end
+  if FM.coolerBtn then
+    if FM.isCoolerOpen() then
+      styleCraftBtn(FM.coolerBtn, { 0.08, 0.17, 0.24, 0.97 }, { 0.50, 0.82, 0.96, 0.98 }, { 0.92, 0.97, 1.00 })
+    else
+      styleCraftBtn(FM.coolerBtn, { 0.10, 0.11, 0.13, 0.95 }, { 0.54, 0.45, 0.28, 0.92 }, { 0.86, 0.88, 0.92 })
+    end
+  end
+end
+
+function FM.toggleCooler()
+  local db = FM.db()
+  db.coolerOpen = not FM.isCoolerOpen()
+  FM.syncCoolerVisibility()
+  if FM.isCoolerOpen() then FM.refreshCooler() end
+end
+
+function FM.setCoolerTab(tab)
+  FM.db().coolerTab = tab == "bags" and "bags" or "session"
+  FM.refreshCooler()
+end
+
+function FM.refreshCooler()
+  local c = FM.cooler
+  if not c then return end
+  local IW = FM.WIN_W - 56
+  local tab = FM.coolerTab()
+
+  local sessItems, sessTotal, sessValue = FM.sessionItems()
+  local bagItems, bagTotal, bagValue = FM.bagFish()
+
+  -- Update mode tab labels & active styling
+  if FM.coolerTabSession then
+    FM.coolerTabSession.labelText:SetText("Session (" .. tostring(sessTotal) .. ")")
+    if tab == "session" then
+      styleCraftBtn(FM.coolerTabSession, { 0.08, 0.18, 0.26, 0.98 }, { 0.58, 0.86, 1.00, 0.98 }, { 0.96, 0.99, 1.00 })
+    else
+      styleCraftBtn(FM.coolerTabSession, { 0.06, 0.08, 0.10, 0.92 }, { 0.40, 0.48, 0.56, 0.86 }, { 0.82, 0.88, 0.93 })
+    end
+  end
+  if FM.coolerTabBags then
+    FM.coolerTabBags.labelText:SetText("In Bags (" .. tostring(bagTotal) .. ")")
+    if tab == "bags" then
+      styleCraftBtn(FM.coolerTabBags, { 0.08, 0.18, 0.26, 0.98 }, { 0.58, 0.86, 1.00, 0.98 }, { 0.96, 0.99, 1.00 })
+    else
+      styleCraftBtn(FM.coolerTabBags, { 0.06, 0.08, 0.10, 0.92 }, { 0.40, 0.48, 0.56, 0.86 }, { 0.82, 0.88, 0.93 })
+    end
+  end
+  if FM.coolerClearBtn then
+    if tab == "session" then FM.coolerClearBtn:Show() else FM.coolerClearBtn:Hide() end
+  end
+
+  local items = tab == "bags" and bagItems or sessItems
+  local total = tab == "bags" and bagTotal or sessTotal
+  local value = tab == "bags" and bagValue or sessValue
+  local kinds = #items
+  local shown = min(kinds, FM.COOLER_MAX_SLOTS)
+
+  -- Layout catch slot grid (5 columns of 40x40 icons)
+  local wellH
+  if shown == 0 then
+    wellH = 44
+    FM.coolerEmptyText:SetText(tab == "bags" and "No raw fish in your bags." or "Cast a line to fill the cooler.")
+    FM.coolerEmptyText:Show()
+  else
+    local rows = ceil(shown / FM.COOLER_COLS)
+    wellH = 16 + rows * FM.COOLER_SIZE + (rows - 1) * FM.COOLER_GAP
+    FM.coolerEmptyText:Hide()
+  end
+  FM.coolerWell:SetHeight(wellH)
+
+  local step = FM.COOLER_SIZE + FM.COOLER_GAP
+  local rowW = FM.COOLER_COLS * FM.COOLER_SIZE + (FM.COOLER_COLS - 1) * FM.COOLER_GAP
+  local padX = floor((IW - rowW) / 2)
+  for i = 1, FM.COOLER_MAX_SLOTS do
+    local b = FM.coolerSlots[i]
+    local it = items[i]
+    if b then
+      if it then
+        local col = (i - 1) % FM.COOLER_COLS
+        local row = floor((i - 1) / FM.COOLER_COLS)
+        b.itemID = it.id
+        b.itemName = it.name
+        b.itemQuality = it.quality or 1
+        b.itemLink = it.link
+        b.sessionCount = it.sessionCount or 0
+        b.bag, b.slot = it.bag, it.slot
+        b.useBagTip = (tab == "bags" and it.bag ~= nil and it.slot ~= nil)
+        b.icon:SetTexture(it.icon)
+        local qc = QUALITY_RGB[b.itemQuality] or QUALITY_RGB[1]
+        for _, e in ipairs(b.borders) do ui.paint(e, { qc[1], qc[2], qc[3], 0.96 }) end
+        local cntStr = it.count > 999 and "999+" or tostring(it.count)
+        b.count:SetText(cntStr)
+        b.countPill:SetWidth(max(16, #cntStr * 7 + 6))
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", FM.coolerWell, "TOPLEFT", padX + col * step, -8 - row * step)
+        b:Show()
+      else
+        b.itemID, b.itemName, b.itemLink, b.bag, b.slot = nil, nil, nil, nil, nil
+        b:Hide()
+      end
+    end
+  end
+
+  -- 1-line summary footer
+  if FM.coolerFooterText then
+    local noun = tab == "bags" and "raw fish" or "caught"
+    local kindWord = kinds == 1 and "kind" or "kinds"
+    local summary
+    if total == 0 then
+      summary = tab == "bags" and "0 raw fish in bags" or "0 caught"
+    else
+      summary = tostring(total) .. " " .. noun .. " (" .. tostring(kinds) .. " " .. kindWord .. ")"
+      local valStr = formatCoins(value)
+      if valStr then summary = summary .. " \194\183 " .. valStr end
+    end
+    FM.coolerFooterText:SetText(summary)
+  end
+
+  c:SetHeight(135 + wellH)
+  FM.syncCoolerVisibility()
 end
 
 function FM.refreshStatus()
@@ -1370,17 +2099,23 @@ function FM.refreshTacklebox()
     FM.changeBtn:Hide()
     FM.outfitText:SetWidth(IW - 16)
   end
+
+  -- 5. Docked Fishing Cooler refresh & toggle sync
+  FM.refreshCooler()
 end
 
 function FM.showTacklebox()
   local f = FM.makeTacklebox()
   if not f then return nil end
-  FM.refreshTacklebox()
   f:Show()
+  FM.refreshTacklebox()
   return f
 end
 
 function FM.hideTacklebox()
+  if FM.cooler and FM.cooler:IsShown() then
+    FM.cooler:Hide()
+  end
   if FM.frame and FM.frame:IsShown() then
     FM.frame:Hide()
   end
@@ -1425,11 +2160,31 @@ function FM.onEvent(event, arg1)
     end
   elseif event == "BAG_UPDATE_DELAYED" or event == "UNIT_INVENTORY_CHANGED" then
     if event == "UNIT_INVENTORY_CHANGED" and arg1 and arg1 ~= "player" then return end
+    if event == "BAG_UPDATE_DELAYED" then
+      FM.checkBagDeltaCatch()
+    end
     if FM.frame and FM.frame:IsShown() then
       FM.refreshTacklebox()
     end
+  elseif event == "LOOT_READY" or event == "LOOT_OPENED" then
+    FM.onFishingLootWindow()
+  elseif event == "LOOT_CLOSED" then
+    FM.lootWindowRecorded = false
+  elseif event == "CHAT_MSG_LOOT" then
+    FM.onChatLoot(arg1)
   elseif event == "UNIT_SPELLCAST_CHANNEL_START" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
     if arg1 and arg1 ~= "player" then return end
+    if event == "UNIT_SPELLCAST_CHANNEL_START" then
+      if FM.isChanneling() then
+        FM.wasChannelingFish = true
+        if FM.active then FM.snapBags() end
+      end
+    else
+      if FM.wasChannelingFish then
+        FM.wasChannelingFish = false
+        FM.fishStoppedAt = now()
+      end
+    end
     FM.refreshStatus()
   elseif event == "EQUIPMENT_SETS_CHANGED" then
     if FM.frame and FM.frame:IsShown() then FM.refreshTacklebox() end
@@ -1438,6 +2193,7 @@ function FM.onEvent(event, arg1)
     local db = FM.db()
     if db.active then
       FM.active = true
+      FM.snapBags()
       if not inCombat() then
         FM.makeButton()
         FM.showTacklebox()
@@ -1460,6 +2216,10 @@ if ev then
     "UNIT_SPELLCAST_CHANNEL_START",
     "UNIT_SPELLCAST_CHANNEL_STOP",
     "EQUIPMENT_SETS_CHANGED",
+    "LOOT_READY",
+    "LOOT_OPENED",
+    "LOOT_CLOSED",
+    "CHAT_MSG_LOOT",
   }) do
     pcall(ev.RegisterEvent, ev, e)
   end

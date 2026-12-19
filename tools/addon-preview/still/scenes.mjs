@@ -1571,4 +1571,172 @@ export const SCENES = {
     end
     P.crop(fs, 48, 280, 48)
   `, 'P.rpCrop'],
+  // Fishing Cooler Still 1: Tacklebox with Gone Fishin' sign + docked Fishing Cooler underneath on Session tab
+  // showing real Classic fish icons, quality borders, gold-rimmed count pills, summary footer, and hovered fish tooltip.
+  'fishing-cooler-session': ['/ff bank', RP + `
+    rp.showIcon(false)
+    local FM = client.ns.fishingMode
+    local items = client.opts.items or {}
+    client.opts.items = items
+    items[19970] = { name = "Arcanite Fishing Pole", quality = 3, ilvl = 65, classID = 2, subclassID = 20, sub = "Fishing Poles", slot = 16, icon = "Interface\\\\Icons\\\\INV_Fishingpole_01" }
+    items[2001]  = { name = "Robe of the Archmage", quality = 4, ilvl = 62, slot = 5, icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_38" }
+    items[2002]  = { name = "Staff of Dominance", quality = 4, ilvl = 70, slot = 16, icon = "Interface\\\\Icons\\\\INV_Staff_13" }
+    items[6533]  = { name = "Aquadynamic Fish Attractor", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_Food_26" }
+    items[7307]  = { name = "Flesh Eating Worm", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_MonsterTail_03" }
+    items[6532]  = { name = "Bright Baubles", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Variety_02" }
+    items[6530]  = { name = "Nightcrawlers", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_MonsterTail_03" }
+    items[6529]  = { name = "Shiny Bauble", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Orb_03" }
+    -- Classic fish & catches with real Classic WoW icons & vendor prices
+    items[21113] = { name = "Watertight Trunk", quality = 2, icon = "Interface\\\\Icons\\\\INV_Box_01", sellPrice = 0 }
+    items[21153] = { name = "Raw Greater Sagefish", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_21", sellPrice = 450 }
+    items[13422] = { name = "Stonescale Eel", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_11", sellPrice = 400 }
+    items[6358]  = { name = "Oily Blackmouth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_MonsterHead_04", sellPrice = 150 }
+    items[13755] = { name = "Winter Squid", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13", sellPrice = 350 }
+    items[13759] = { name = "Raw Nightfin Snapper", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_23", sellPrice = 300 }
+    items[13888] = { name = "Darkclaw Lobster", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_14", sellPrice = 500 }
+    items[13928] = { name = "Grilled Squid", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13", sellPrice = 400 }
+    items[17056] = { name = "Light Feather", quality = 1, icon = "Interface\\\\Icons\\\\INV_Feather_04", sellPrice = 7 }
+    client.opts.equipped = { [5] = { 2001 }, [16] = { 2002 } }
+    client.opts.bags = {
+      [0] = {
+        { id = 19970, count = 1 },
+        { id = 6533, count = 3 },
+        { id = 7307, count = 5 },
+        { id = 6532, count = 8 },
+        { id = 6530, count = 12 },
+        { id = 6529, count = 6 },
+        { id = 13422, count = 6 },
+        { id = 6358, count = 9 },
+        { id = 13755, count = 4 },
+        { id = 21153, count = 3 },
+        { id = 21113, count = 1 },
+        { id = 13759, count = 5 },
+        { id = 13888, count = 2 },
+        { id = 13928, count = 5 },
+        { id = 17056, count = 14 },
+      },
+    }
+    local sets = {
+      { id = 1, name = "Raid", icon = "Interface\\\\Icons\\\\Ability_DualWield", items = { [5] = 2001, [16] = 2002 }, worn = true },
+      { id = 2, name = "Fishing", icon = "Interface\\\\Icons\\\\Trade_Fishing", items = { [16] = 19970 }, worn = false },
+      { id = 3, name = "Town", icon = "Interface\\\\Icons\\\\INV_Shirt_GuildTabard_01", items = {}, worn = false },
+    }
+    client.env.C_EquipmentSet = {
+      CanUseEquipmentSets = function() return true end,
+      GetEquipmentSetIDs = function() return { 1, 2, 3 } end,
+      GetEquipmentSetInfo = function(id)
+        for _, s in ipairs(sets) do if s.id == id then return s.name, s.icon, s.id, s.worn, 1, s.worn and 1 or 0, 0, 0, 0 end end
+      end,
+      GetEquipmentSetID = function(nm) for _, s in ipairs(sets) do if s.name == nm then return s.id end end end,
+      GetItemIDs = function(id) for _, s in ipairs(sets) do if s.id == id then return s.items end end return {} end,
+      UseEquipmentSet = function(id)
+        for _, s in ipairs(sets) do s.worn = (s.id == id) end
+        if id == 2 then client.opts.equipped[16] = { 19970 } end
+        return true
+      end,
+    }
+    ff.setLook = function(id) return id == 2 and { outfit = 7, name = "Angler" } or nil end
+    ff.applySetLook = function() end
+    client.weaponEnchant = { hasMH = true, mhExp = 480000, mhCharges = 0, mhID = 265 }
+    FM.enter()
+    -- Log a rich fishing session: 16 catches across 6 kinds
+    FM.recordCatch(21153, 3)
+    FM.recordCatch(21113, 1)
+    FM.recordCatch(13422, 4)
+    FM.recordCatch(6358, 5)
+    FM.recordCatch(13755, 2)
+    FM.recordCatch(13888, 1)
+    FM.setCoolerTab("session")
+    FM.frame:ClearAllPoints()
+    FM.frame:SetPoint("CENTER", UI, "CENTER", -110, 96)
+    -- Hover the first catch slot (Raw Greater Sagefish) so its real WoW tooltip + "Caught this session" shows beside the Cooler
+    local hov = FM.coolerSlots[1]
+    hov._scripts.OnEnter(hov)
+    local hx, hy = hov:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, hx - 5, hy + 4
+    P.crop({ FM.frame, FM.crestWrap, FM.signWrap, FM.dangleWrap, FM.cooler }, 22, 175, 10)
+  `, 'P.rpCrop'],
+  // Fishing Cooler Still 2: Tacklebox + docked Fishing Cooler on In Bags raw-fish tab showing clear tab distinction
+  // & raw-fish filtering (merges stacks across bags, includes session Watertight Trunk, excludes Grilled Squid & Light Feather).
+  'fishing-cooler-bags': ['/ff bank', RP + `
+    rp.showIcon(false)
+    local FM = client.ns.fishingMode
+    local items = client.opts.items or {}
+    client.opts.items = items
+    items[19970] = { name = "Arcanite Fishing Pole", quality = 3, ilvl = 65, classID = 2, subclassID = 20, sub = "Fishing Poles", slot = 16, icon = "Interface\\\\Icons\\\\INV_Fishingpole_01" }
+    items[2001]  = { name = "Robe of the Archmage", quality = 4, ilvl = 62, slot = 5, icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_38" }
+    items[2002]  = { name = "Staff of Dominance", quality = 4, ilvl = 70, slot = 16, icon = "Interface\\\\Icons\\\\INV_Staff_13" }
+    items[6533]  = { name = "Aquadynamic Fish Attractor", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_Food_26" }
+    items[7307]  = { name = "Flesh Eating Worm", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_MonsterTail_03" }
+    items[6532]  = { name = "Bright Baubles", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Variety_02" }
+    items[6530]  = { name = "Nightcrawlers", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_MonsterTail_03" }
+    items[6529]  = { name = "Shiny Bauble", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Orb_03" }
+    items[21113] = { name = "Watertight Trunk", quality = 2, icon = "Interface\\\\Icons\\\\INV_Box_01", sellPrice = 0 }
+    items[21153] = { name = "Raw Greater Sagefish", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_21", sellPrice = 450 }
+    items[13422] = { name = "Stonescale Eel", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_11", sellPrice = 400 }
+    items[6358]  = { name = "Oily Blackmouth", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_MonsterHead_04", sellPrice = 150 }
+    items[6359]  = { name = "Firefin Snapper", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_MonsterHead_01", sellPrice = 250 }
+    items[13755] = { name = "Winter Squid", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13", sellPrice = 350 }
+    items[13759] = { name = "Raw Nightfin Snapper", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_23", sellPrice = 300 }
+    items[13760] = { name = "Raw Sunscale Salmon", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_19", sellPrice = 220 }
+    items[13888] = { name = "Darkclaw Lobster", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_14", sellPrice = 500 }
+    items[13928] = { name = "Grilled Squid", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13", sellPrice = 400 }
+    items[17056] = { name = "Light Feather", quality = 1, icon = "Interface\\\\Icons\\\\INV_Feather_04", sellPrice = 7 }
+    client.opts.equipped = { [5] = { 2001 }, [16] = { 2002 } }
+    client.opts.bags = {
+      [0] = {
+        { id = 19970, count = 1 },
+        { id = 6533, count = 3 },
+        { id = 7307, count = 5 },
+        { id = 6532, count = 8 },
+        { id = 6530, count = 12 },
+        { id = 6529, count = 6 },
+        { id = 6358, count = 6 },
+        { id = 13422, count = 6 },
+        { id = 13755, count = 4 },
+        { id = 21153, count = 3 },
+        { id = 21113, count = 1 },
+        { id = 13928, count = 5 }, -- cooked: excluded
+        { id = 17056, count = 14 }, -- reagent: excluded
+      },
+      [1] = {
+        { id = 6358, count = 5 },  -- merges with bag 0 -> 11 Oily Blackmouth!
+        { id = 13759, count = 7 },
+        { id = 13760, count = 4 },
+        { id = 6359, count = 8 },
+        { id = 13888, count = 2 },
+      },
+    }
+    local sets = {
+      { id = 1, name = "Raid", icon = "Interface\\\\Icons\\\\Ability_DualWield", items = { [5] = 2001, [16] = 2002 }, worn = true },
+      { id = 2, name = "Fishing", icon = "Interface\\\\Icons\\\\Trade_Fishing", items = { [16] = 19970 }, worn = false },
+      { id = 3, name = "Town", icon = "Interface\\\\Icons\\\\INV_Shirt_GuildTabard_01", items = {}, worn = false },
+    }
+    client.env.C_EquipmentSet = {
+      CanUseEquipmentSets = function() return true end,
+      GetEquipmentSetIDs = function() return { 1, 2, 3 } end,
+      GetEquipmentSetInfo = function(id)
+        for _, s in ipairs(sets) do if s.id == id then return s.name, s.icon, s.id, s.worn, 1, s.worn and 1 or 0, 0, 0, 0 end end
+      end,
+      GetEquipmentSetID = function(nm) for _, s in ipairs(sets) do if s.name == nm then return s.id end end end,
+      GetItemIDs = function(id) for _, s in ipairs(sets) do if s.id == id then return s.items end end return {} end,
+      UseEquipmentSet = function(id)
+        for _, s in ipairs(sets) do s.worn = (s.id == id) end
+        if id == 2 then client.opts.equipped[16] = { 19970 } end
+        return true
+      end,
+    }
+    ff.setLook = function(id) return id == 2 and { outfit = 7, name = "Angler" } or nil end
+    ff.applySetLook = function() end
+    client.weaponEnchant = { hasMH = true, mhExp = 480000, mhCharges = 0, mhID = 265 }
+    FM.enter()
+    FM.recordCatch(21153, 3)
+    FM.recordCatch(21113, 1)
+    FM.recordCatch(13422, 4)
+    FM.recordCatch(6358, 5)
+    FM.setCoolerTab("bags")
+    FM.frame:ClearAllPoints()
+    FM.frame:SetPoint("CENTER", UI, "CENTER", 0, 96)
+    P.crop({ FM.frame, FM.crestWrap, FM.signWrap, FM.dangleWrap, FM.cooler }, 22)
+  `, 'P.rpCrop'],
 };

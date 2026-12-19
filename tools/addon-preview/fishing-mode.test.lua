@@ -69,8 +69,33 @@ local ITEMS = {
   [6530]  = { name = "Nightcrawlers", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterTail_03" },
   [6529]  = { name = "Shiny Bauble", quality = 1, icon = "Interface\\Icons\\INV_Misc_Orb_03" },
   [99601] = { name = "Moonwater Lure", quality = 3, icon = "Interface\\Icons\\INV_Misc_Orb_02" },
-  -- Non-bait junk
-  [17056] = { name = "Light Feather", quality = 1, icon = "Interface\\Icons\\INV_Feather_04" },
+  -- Non-bait junk & reagents
+  [17056] = { name = "Light Feather", quality = 1, icon = "Interface\\Icons\\INV_Feather_04", sellPrice = 7 },
+  [17020] = { name = "Arcane Powder", quality = 1, icon = "Interface\\Icons\\INV_Misc_Dust_01", sellPrice = 250 },
+  -- Classic + Forever Raw Fish & Fishing catches
+  [6358]  = { name = "Oily Blackmouth", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterHead_04", sellPrice = 150 },
+  [6359]  = { name = "Firefin Snapper", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterHead_01", sellPrice = 250 },
+  [13422] = { name = "Stonescale Eel", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_11", sellPrice = 400 },
+  [6522]  = { name = "Deviate Fish", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterHead_01", sellPrice = 125 },
+  [13755] = { name = "Winter Squid", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_13", sellPrice = 350 },
+  [13888] = { name = "Darkclaw Lobster", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_14", sellPrice = 500 },
+  [13759] = { name = "Raw Nightfin Snapper", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_23", sellPrice = 300 },
+  [13760] = { name = "Raw Sunscale Salmon", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_19", sellPrice = 220 },
+  [13754] = { name = "Raw Glossy Mightfish", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_03", sellPrice = 280 },
+  [4603]  = { name = "Raw Spotted Yellowtail", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_01", sellPrice = 180 },
+  [8365]  = { name = "Raw Mithril Head Trout", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_02", sellPrice = 160 },
+  [21153] = { name = "Raw Greater Sagefish", quality = 2, icon = "Interface\\Icons\\INV_Misc_Fish_21", sellPrice = 450 },
+  [99701] = { name = "Raw Moonfin Grouper", quality = 3, icon = "Interface\\Icons\\INV_Misc_Fish_22", sellPrice = 1200 },
+  [21113] = { name = "Watertight Trunk", quality = 2, icon = "Interface\\Icons\\INV_Box_01", sellPrice = 0 },
+  [99702] = { name = "Forever Deepwater Chest", quality = 3, icon = "Interface\\Icons\\INV_Box_02", sellPrice = 2500 },
+  -- Cooked foods, oils, and meats (MUST be excluded from In Bags raw fish)
+  [13928] = { name = "Grilled Squid", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_13", sellPrice = 400 },
+  [13931] = { name = "Nightfin Soup", quality = 1, icon = "Interface\\Icons\\INV_Drink_17", sellPrice = 500 },
+  [6657]  = { name = "Savory Deviate Delight", quality = 1, icon = "Interface\\Icons\\INV_Misc_MonsterHead_04", sellPrice = 250 },
+  [6370]  = { name = "Blackmouth Oil", quality = 1, icon = "Interface\\Icons\\INV_Drink_12", sellPrice = 200 },
+  [21072] = { name = "Smoked Sagefish", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_20", sellPrice = 150 },
+  [13932] = { name = "Poached Sunscale Salmon", quality = 1, icon = "Interface\\Icons\\INV_Misc_Fish_19", sellPrice = 300 },
+  [769]   = { name = "Raw Boar Meat", quality = 1, icon = "Interface\\Icons\\INV_Misc_Food_14", sellPrice = 20 },
 }
 
 local function copyItems(tbl)
@@ -726,4 +751,233 @@ do
   checkTga32("FishCrest.tga", 128, 128)
   checkTga32("FishSign.tga", 512, 256)
   checkTga32("FishDangle.tga", 256, 256)
+  checkTga32("FishCoolerBg.tga", 512, 512)
+end
+
+-- ============================================================ 9. Docked Fishing Cooler ==
+do
+  local savedCharDB = { rpVoice = { voice = "jovial" } }
+  local C = mk({
+    charDB = savedCharDB,
+    equipped = { [5] = { 2001 }, [16] = { 2002 } },
+    bags = {
+      [0] = {
+        { id = 19970, count = 1 }, -- Arcanite Fishing Pole (excluded from raw fish)
+        { id = 6533, count = 2 },  -- Aquadynamic Fish Attractor (bait - excluded)
+        { id = 99601, count = 1 }, -- Moonwater Lure (custom bait - excluded)
+        { id = 17056, count = 10 }, -- Light Feather (reagent - excluded)
+        { id = 17020, count = 20 }, -- Arcane Powder (reagent - excluded)
+        { id = 13928, count = 5 }, -- Grilled Squid (cooked - excluded)
+        { id = 13931, count = 3 }, -- Nightfin Soup (cooked - excluded)
+        { id = 6657, count = 4 },  -- Savory Deviate Delight (cooked - excluded)
+        { id = 6370, count = 2 },  -- Blackmouth Oil (oil - excluded)
+        { id = 21072, count = 6 }, -- Smoked Sagefish (cooked - excluded)
+        { id = 13932, count = 3 }, -- Poached Sunscale Salmon (cooked - excluded)
+        { id = 769, count = 4 },   -- Raw Boar Meat (meat - excluded)
+        { id = 6358, count = 4 },  -- Oily Blackmouth (raw fish!)
+        { id = 13422, count = 2 }, -- Stonescale Eel (raw fish!)
+        { id = 99701, count = 1 }, -- Raw Moonfin Grouper (custom Forever raw fish!)
+      },
+      [1] = {
+        { id = 6358, count = 3 },  -- +3 Oily Blackmouth (merged = 7!)
+        { id = 13759, count = 5 }, -- Raw Nightfin Snapper
+        { id = 21113, count = 1 }, -- Watertight Trunk (only included once caught in Session!)
+      },
+    },
+  })
+  local FM = C.ns.fishingMode
+  local hooksBefore = #(C.hooks or {})
+  FM.enter()
+
+  -- 9a. Docked directly underneath FM.frame, same 310px width, 3-slice FishCoolerBg texture, default coolerOpen=true
+  check(FM.cooler and FM.cooler:IsShown(), "Fishing Cooler shown by default (coolerOpen=true)")
+  check(FM.cooler:GetWidth() == 310, "Cooler matches Tacklebox 310px width: " .. tostring(FM.cooler:GetWidth()))
+  check(FM.cooler:GetParent() == FM.frame, "Cooler is docked as a child of FM.frame")
+  local boxL, boxB, boxW, boxH = FM.frame:GetRect()
+  local colL, colB, colW, colH = FM.cooler:GetRect()
+  check(boxL and colL, "both Tacklebox and Cooler have resolved rects")
+  check(math.abs(colL - boxL) < 1, "Cooler horizontally aligned with Tacklebox: " .. tostring(colL) .. " vs " .. tostring(boxL))
+  check(colB + colH <= boxB + 12 and colB < boxB, "Cooler hangs directly underneath Tacklebox")
+  check(FM.coolerBgTop and tostring(FM.coolerBgTop:GetTexture()):find("Media\\FishCoolerBg", 1, true),
+    "Cooler top slice binds Media\\FishCoolerBg")
+  check(FM.coolerBgMid and tostring(FM.coolerBgMid:GetTexture()):find("Media\\FishCoolerBg", 1, true),
+    "Cooler mid slice binds Media\\FishCoolerBg")
+  check(FM.coolerBgBot and tostring(FM.coolerBgBot:GetTexture()):find("Media\\FishCoolerBg", 1, true),
+    "Cooler bot slice binds Media\\FishCoolerBg")
+
+  -- 9b. Dragging/moving Tacklebox moves both together
+  FM.frame:ClearAllPoints()
+  FM.frame:SetPoint("CENTER", C.env.UIParent, "CENTER", -120, 80)
+  local boxL2, boxB2 = FM.frame:GetRect()
+  local colL2, colB2 = FM.cooler:GetRect()
+  check(math.abs((colL2 - colL) - (boxL2 - boxL)) < 1 and math.abs((colB2 - colB) - (boxB2 - boxB)) < 1,
+    "moving Tacklebox moves docked Cooler by exact same delta")
+
+  -- 9c. Default Session tab empty state + Clear button shown on Session tab
+  check(FM.coolerTabSession and FM.coolerTabBags and FM.coolerClearBtn, "Cooler header tabs & Clear button exist")
+  check(FM.coolerEmptyText and FM.coolerEmptyText:IsShown() and FM.coolerEmptyText:GetText() == "Cast a line to fill the cooler.",
+    "empty Session state text: " .. tostring(FM.coolerEmptyText and FM.coolerEmptyText:GetText()))
+  check(FM.coolerClearBtn:IsShown(), "Clear button visible on Session tab")
+
+  -- 9d. Toggle button on Tacklebox folds/unfolds Cooler and persists coolerOpen
+  check(FM.coolerBtn and FM.coolerBtn:IsShown(), "Cooler toggle button shown on Tacklebox")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  check(not FM.cooler:IsShown() and C.env.FantasyForceCharDB.fishingMode.coolerOpen == false,
+    "clicking Cooler button folds Cooler and persists coolerOpen=false")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  check(FM.cooler:IsShown() and C.env.FantasyForceCharDB.fishingMode.coolerOpen == true,
+    "clicking Cooler button again unfolds Cooler and persists coolerOpen=true")
+
+  -- 9e. ESC hides Tacklebox AND syncs Cooler hidden without touching UISpecialFrames
+  check(FakeGame.pressEscape(C) and not FM.frame:IsShown() and not FM.cooler:IsVisible(),
+    "ESC hides Tacklebox and docked Cooler together")
+  check(#C.env.UISpecialFrames == 0, "Cooler ESC never touches UISpecialFrames")
+  FM.showTacklebox()
+  check(FM.frame:IsShown() and FM.cooler:IsShown(), "re-opening Tacklebox restores open Cooler")
+
+  -- 9f. Session catch capture via LOOT_READY / LOOT_OPENED with IsFishingLoot() + dedup
+  -- Non-fishing loot is ignored
+  C.fishingLoot = false
+  C.loot = { { id = 17056, count = 3 } }
+  C.fire("LOOT_READY")
+  C.fire("LOOT_OPENED")
+  C.fire("LOOT_CLOSED")
+  check(FM.coolerEmptyText:IsShown(), "non-fishing loot (IsFishingLoot=false) ignored")
+
+  -- Fishing loot: LOOT_READY + LOOT_OPENED for same window counts ONCE!
+  C.fishingLoot = true
+  C.loot = {
+    { id = 6358, count = 2 },  -- Oily Blackmouth x2 (150c each = 300c)
+    { id = 21113, count = 1 }, -- Watertight Trunk x1 (0c)
+  }
+  C.fire("LOOT_READY")
+  C.fire("LOOT_OPENED")
+  C.fire("LOOT_CLOSED")
+  -- Same catch echoing in CHAT_MSG_LOOT right after should NOT double-count!
+  C.fire("CHAT_MSG_LOOT", "You receive loot: " .. C.itemLink(6358) .. "x2.")
+  local sess = C.env.FantasyForceCharDB.fishingMode.session
+  check(sess and sess[6358] and sess[6358].count == 2, "LOOT_READY+LOOT_OPENED+echo counted Oily Blackmouth exactly 2: " .. tostring(sess and sess[6358] and sess[6358].count))
+  check(sess and sess[21113] and sess[21113].count == 1, "Watertight Trunk logged in Session")
+  check(not FM.coolerEmptyText:IsShown(), "empty text hides once catch logged")
+
+  -- 9g. CHAT_MSG_LOOT self-loot parsing (new catch not from LOOT_READY) + ignores other players
+  run(3)
+  C.fire("CHAT_MSG_LOOT", "You receive loot: " .. C.itemLink(13422) .. "x3.")
+  C.fire("CHAT_MSG_LOOT", "You receive loot: " .. C.itemLink(21153) .. ".")
+  C.fire("CHAT_MSG_LOOT", "Grukka receives loot: " .. C.itemLink(6522) .. "x5.")
+  check(sess[13422] and sess[13422].count == 3, "CHAT_MSG_LOOT self-loot parsed x3 Stonescale Eel")
+  check(sess[21153] and sess[21153].count == 1, "CHAT_MSG_LOOT self-loot parsed x1 Raw Greater Sagefish")
+  check(sess[6522] == nil, "CHAT_MSG_LOOT ignored party member loot")
+
+  -- 9h. WoW Forever 12.0 secret-value guard on CHAT_MSG_LOOT & LOOT_READY
+  local secretTag = { __secret = true }
+  C.ns.secret = function(v) return v == secretTag end
+  C.fire("CHAT_MSG_LOOT", secretTag)
+  C.fishingLoot = true
+  C.loot = { { id = secretTag, count = secretTag, name = secretTag, link = secretTag, icon = secretTag, quality = secretTag } }
+  C.fire("LOOT_READY")
+  C.fire("LOOT_CLOSED")
+  C.ns.secret = nil
+  check(sess[6358].count == 2 and sess[13422].count == 3, "secret-value payloads safely ignored with zero errors")
+
+  -- 9i. Tab counts & 1-line summary footer (7 caught (4 kinds) + vendor value)
+  check(FM.coolerTabSession.labelText:GetText() == "Session (7)",
+    "Session tab shows total count: " .. tostring(FM.coolerTabSession.labelText:GetText()))
+  local footTxt = FM.coolerFooterText and FM.coolerFooterText:GetText() or ""
+  check(footTxt:find("7 caught (4 kinds)", 1, true), "Session summary footer: " .. footTxt)
+  -- Expected sell value: 2*150 + 0 + 3*400 + 1*450 = 1950 copper = 19s 50c
+  check(footTxt:find("19", 1, true) and footTxt:find("50", 1, true), "Session footer includes vendor value: " .. footTxt)
+
+  -- 9j. Slot visuals, quality border, real WoW tooltip + "Caught this session: N", right-edge flip, Shift-click link
+  local slot1 = FM.coolerSlots and FM.coolerSlots[1]
+  check(slot1 and slot1:IsShown() and slot1:GetWidth() >= 38, "Catch slot 1 shown and >= 38px wide")
+  check(slot1.countPill and slot1.count, "Catch slot has obsidian/gold-rimmed stack count pill")
+  -- Tooltip anchors outside the Cooler on the right by default, and flips outside the left near right screen edge
+  slot1._scripts.OnEnter(slot1)
+  check(C.tooltip:IsShown() and C.tooltip._owner == slot1, "Hovering catch slot shows real GameTooltip")
+  local ptR, relR, relPtR = C.tooltip:GetPoint(1)
+  check(ptR == "TOPLEFT" and relR == FM.cooler and relPtR == "TOPRIGHT",
+    "Tooltip anchors outside right of Cooler: " .. tostring(ptR) .. " -> " .. tostring(relPtR))
+  local tipJoined = table.concat(C.tooltip._lines, "\n")
+  check(tipJoined:find("Caught this session:", 1, true), "Tooltip includes 'Caught this session: N': " .. tipJoined)
+  slot1._scripts.OnLeave(slot1)
+
+  -- Right screen edge flips tooltip outside left of Cooler
+  FM.frame:ClearAllPoints()
+  FM.frame:SetPoint("TOPRIGHT", C.env.UIParent, "TOPRIGHT", -10, -100)
+  slot1._scripts.OnEnter(slot1)
+  local ptL, relL, relPtL = C.tooltip:GetPoint(1)
+  check(ptL == "TOPRIGHT" and relL == FM.cooler and relPtL == "TOPLEFT",
+    "Near right screen edge, tooltip flips outside left of Cooler: " .. tostring(ptL) .. " -> " .. tostring(relPtL))
+  slot1._scripts.OnLeave(slot1)
+
+  -- Shift-click links item via ChatEdit_InsertLink with ZERO new hooks from FishingMode
+  C.shift = true
+  C.linked = nil
+  FakeGame.click(C, slot1, "LeftButton")
+  C.shift = false
+  check(type(C.linked) == "string" and C.linked:find("|Hitem:", 1, true), "Shift-click inserts item link: " .. tostring(C.linked))
+  check(#(C.hooks or {}) == hooksBefore, "FishingMode NEVER calls hooksecurefunc / ChatEdit_* hooks")
+
+  -- 9k. In Bags tab: raw-fish filter (merges stacks, includes raw fish + session catches, excludes cooked/baits/poles/reagents)
+  FakeGame.click(C, FM.coolerTabBags, "LeftButton")
+  check(not FM.coolerClearBtn:IsShown(), "Clear button hidden on In Bags tab")
+  local bagFish = FM.bagFish()
+  local byID = {}
+  for _, it in ipairs(bagFish) do byID[it.id] = it end
+  check(byID[6358] and byID[6358].count == 7, "In Bags merges Oily Blackmouth across bags 0+1 = 7")
+  check(byID[13422] and byID[13422].count == 2, "In Bags includes Stonescale Eel")
+  check(byID[13759] and byID[13759].count == 5, "In Bags includes Raw Nightfin Snapper")
+  check(byID[99701] and byID[99701].count == 1, "In Bags includes custom Forever Raw Moonfin Grouper")
+  check(byID[21113] and byID[21113].count == 1, "In Bags auto-includes Watertight Trunk caught in current Session!")
+  for _, badID in ipairs({ 19970, 6533, 99601, 17056, 17020, 13928, 13931, 6657, 6370, 21072, 13932, 769 }) do
+    check(byID[badID] == nil, "In Bags MUST exclude non-raw-fish itemID " .. tostring(badID))
+  end
+  -- Hover on In Bags slot uses SetBagItem & shows session count if caught
+  local bagSlot1 = FM.coolerSlots[1]
+  bagSlot1._scripts.OnEnter(bagSlot1)
+  check(C.tooltip:IsShown() and C.tooltip._bagItem ~= nil, "In Bags slot hover calls GameTooltip:SetBagItem")
+  bagSlot1._scripts.OnLeave(bagSlot1)
+
+  -- Empty In Bags state when bags have no raw fish
+  local savedBags = C.opts.bags
+  C.opts.bags = { [0] = { { id = 17056, count = 5 }, { id = 13928, count = 2 } } }
+  C.fire("BAG_UPDATE_DELAYED")
+  check(FM.coolerEmptyText:IsShown() and FM.coolerEmptyText:GetText() == "No raw fish in your bags.",
+    "empty In Bags text: " .. tostring(FM.coolerEmptyText:GetText()))
+  C.opts.bags = savedBags
+  C.fire("BAG_UPDATE_DELAYED")
+
+  -- 9l. Combat safety: folding/switching/clearing/loot in combat causes zero blocked & zero taint
+  FakeGame.enterCombat(C)
+  FakeGame.click(C, FM.coolerTabSession, "LeftButton")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  C.fire("CHAT_MSG_LOOT", "You receive loot: " .. C.itemLink(6359) .. ".")
+  check(#C.blocked == 0 and #FakeGame.tainted(C) == 0, "Cooler operations in combat cause zero blocked & zero taint")
+  FakeGame.leaveCombat(C)
+
+  -- 9m. Session & coolerOpen persist across /reload!
+  FakeGame.click(C, FM.coolerBtn, "LeftButton") -- fold cooler (coolerOpen = false)
+  local C2 = mk({
+    charDB = savedCharDB,
+    equipped = C.opts.equipped,
+    bags = C.opts.bags,
+  })
+  local FM2 = C2.ns.fishingMode
+  check(FM2.active and FM2.frame:IsShown() and not FM2.cooler:IsShown(),
+    "/reload respects persisted coolerOpen=false (starts folded)")
+  check(C2.env.FantasyForceCharDB.fishingMode.session[6358].count == 2
+    and C2.env.FantasyForceCharDB.fishingMode.session[6359].count == 1,
+    "/reload preserves Fishing Cooler session catches")
+  FakeGame.click(C2, FM2.coolerBtn, "LeftButton")
+  check(FM2.cooler:IsShown(), "unfolding after /reload shows persisted session catches")
+
+  -- 9n. Clear button empties Session catches & restores empty state
+  FakeGame.click(C2, FM2.coolerClearBtn, "LeftButton")
+  check(FM2.coolerEmptyText:IsShown() and FM2.coolerEmptyText:GetText() == "Cast a line to fill the cooler.",
+    "Clear button empties Session and restores empty text")
+  check(FM2.coolerTabSession.labelText:GetText() == "Session (0)", "Clear resets Session (0) count")
+  check(#FakeGame.tainted(C2) == 0 and #C2.blocked == 0 and #C2.env.UISpecialFrames == 0,
+    "Fishing Cooler: zero taint, zero blocked, zero UISpecialFrames")
 end
