@@ -446,6 +446,245 @@ check(#LUI.window.listItems == 1, "History tab shows settled entry")
 FakeGame.click(cUI, LUI.window.clearBtn)
 check(#LUI.db().history == 0 and #LUI.window.listItems == 0, "Clear settled clears history")
 
+-- ---------- 8. Shared L.summaryLines(maxPartners) helper for RP pie ----------
+do
+  local cSum = mkClient()
+  local LS = cSum.ns.tradeLedger
+  check(type(LS.summaryLines) == "function", "L.summaryLines is exported")
+
+  -- 0 open partners
+  local s0 = LS.summaryLines()
+  check(type(s0) == "table" and s0.openCount == 0 and s0.totalItems == 0 and #s0.lines == 0,
+    "summaryLines with 0 open partners returns empty summary")
+
+  -- 2 open partners (check ordering most recent first, counts, formatting, money, enchants)
+  cSum.openTrade("Thrallbro", {
+    class = "WARRIOR",
+    target = { [1] = { id = 14344, count = 4 }, [2] = { id = 16204, count = 10 } },
+    targetMoney = 50000,
+  })
+  cSum.completeTrade()
+  run(10)
+  cSum.openTrade("Morwen Hollowmere", {
+    class = "PRIEST",
+    target = { [1] = { id = 12811, count = 2 }, [7] = { id = 12784, count = 1, enchant = "Crusader" } },
+    targetMoney = 20000,
+  })
+  cSum.completeTrade()
+  run(5)
+
+  local s2 = LS.summaryLines()
+  check(s2.openCount == 2, "summaryLines reports 2 open partners (got " .. tostring(s2.openCount) .. ")")
+  check(s2.totalItems == 16, "summaryLines reports 16 total remaining items (got " .. tostring(s2.totalItems) .. ")")
+  check(#s2.lines == 2, "summaryLines returns 2 partner lines")
+  check(s2.lines[1].partner == "Morwen Hollowmere" and s2.lines[1].class == "PRIEST"
+    and s2.lines[1].owedCount == 2 and s2.lines[1].money == 20000 and s2.lines[1].enchants == 1,
+    "most recent partner is first with accurate counts, money, and enchants")
+  check(s2.lines[2].partner == "Thrallbro" and s2.lines[2].owedCount == 14
+    and s2.lines[2].summary:find("4x Large Brilliant Shard", 1, true)
+    and s2.lines[2].summary:find("10x Illusion Dust", 1, true),
+    "second partner summary formats net items cleanly: " .. tostring(s2.lines[2].summary))
+
+  -- >4 open partners (default maxPartners = 4 + overflow note)
+  for i = 1, 4 do
+    run(5)
+    cSum.openTrade("Crafter" .. i, {
+      class = "MAGE",
+      target = { [1] = { id = 14344, count = i } },
+    })
+    cSum.completeTrade()
+  end
+  local s6 = LS.summaryLines()
+  check(s6.openCount == 6, "summaryLines counts all 6 open partners")
+  check(s6.totalItems == 16 + 1 + 2 + 3 + 4, "summaryLines totals items across all 6 partners")
+  check(#s6.lines == 5, "default maxPartners=4 produces 4 partner lines + 1 overflow line (got " .. #s6.lines .. ")")
+  check(s6.lines[1].partner == "Crafter4", "most recent partner is first across 6 records")
+  check(s6.lines[5].overflow == 2 and tostring(s6.lines[5].summary):find("2", 1, true),
+    "5th line carries overflow note for 2 remaining partners")
+
+  -- Secret-value safety on summaryLines
+  local secObj = { _sec = true }
+  cSum.env.issecretvalue = function(v) return v == secObj end
+  table.insert(LS.db().open, 1, {
+    id = 999,
+    partner = secObj,
+    class = secObj,
+    updatedAt = secObj,
+    moneyIn = secObj,
+    moneyOut = 0,
+    items = { [1] = { id = 14344, name = secObj, received = secObj, returned = 0 } },
+    enchants = {},
+    trades = {},
+  })
+  local sSec = LS.summaryLines(3)
+  check(type(sSec) == "table" and #cSum._errors == 0,
+    "summaryLines never errors on secret values: " .. table.concat(cSum._errors, " | "))
+  check(#FakeGame.tainted(cSum) == 0, "summaryLines client has zero taint")
+end
+print("trade-ledger: summaryLines helper ok")
+
+-- ---------- 9. Visual hierarchy: collapsible Trade Log, hover accents, zero overlap, ESC on both clients ----------
+do
+  local function setupRich(extra)
+    local cl = mkClient(extra)
+    local LG = cl.ns.tradeLedger
+    cl.openTrade("Thrallbro", {
+      class = "WARRIOR",
+      target = {
+        [1] = { id = 14344, count = 4 },
+        [2] = { id = 12811, count = 2 },
+        [3] = { id = 16204, count = 10 },
+      },
+      targetMoney = 50000,
+    })
+    cl.completeTrade()
+    run(60)
+    cl.openTrade("Thrallbro", {
+      class = "WARRIOR",
+      player = { [1] = { id = 16204, count = 4 } },
+      target = { [7] = { id = 12784, count = 1, enchant = "Crusader" } },
+    })
+    cl.completeTrade()
+    run(60)
+    cl.openTrade("Morwen Hollowmere", {
+      class = "PRIEST",
+      target = { [1] = { id = 16203, count = 5 } },
+      targetMoney = 20000,
+    })
+    cl.completeTrade()
+    run(10)
+    return cl, LG
+  end
+
+  -- Non-pad client (GamepadMode = nil) AND Forever pad client (GamepadMode = {}): UISpecialFrames NEVER touched
+  for _, pad in ipairs({ false, true }) do
+    local cl, LG = setupRich()
+    if pad then cl.env.GamepadMode = {} else cl.env.GamepadMode = nil end
+    cl.slash("ledger")
+    check(shown(LG.window and LG.window.frame), "ledger opens on pad=" .. tostring(pad))
+    check(#cl.env.UISpecialFrames == 0, "UISpecialFrames untouched on pad=" .. tostring(pad))
+    FakeGame.pressEscape(cl)
+    check(not shown(LG.window.frame), "ESC closes ledger via override binding on pad=" .. tostring(pad))
+    check(#FakeGame.tainted(cl) == 0, "zero taint on pad=" .. tostring(pad))
+  end
+
+  local cV, LV = setupRich()
+  cV.slash("ledger")
+  local w = LV.window
+  -- Select Thrallbro (has 3 held mats, 1 enchant, 2 trades)
+  local thrall = LV.findOpen("Thrallbro")
+  w.pickId = thrall.id
+  LV.drawWindow()
+
+  -- Collapsible Trade Log section: starts expanded for <=3 trades, click header toggles closed & open
+  local function findTradeLogHeader()
+    for _, r in ipairs(w.detailRows) do
+      if shown(r) and r.spec and r.spec.kind == "head" and r.spec.section == "log" then return r end
+    end
+    return nil
+  end
+  local function countShownKind(kind)
+    local n = 0
+    for _, r in ipairs(w.detailRows) do
+      if shown(r) and r.spec and r.spec.kind == kind then n = n + 1 end
+    end
+    return n
+  end
+  local logHead = findTradeLogHeader()
+  check(logHead ~= nil, "Trade Log section header is rendered")
+  check(countShownKind("log") == 2, "Trade Log starts expanded for <=3 trades (got " .. countShownKind("log") .. ")")
+  FakeGame.click(cV, logHead)
+  check(countShownKind("log") == 0, "clicking Trade Log header collapses log rows")
+  logHead = findTradeLogHeader()
+  check(logHead ~= nil, "Trade Log header stays visible while collapsed")
+  FakeGame.click(cV, logHead)
+  check(countShownKind("log") == 2, "clicking Trade Log header again expands log rows")
+
+  -- Hover highlight on customer list row (warm antique-gold wash + 2px left gold accent bar)
+  local custRow = w.customerRows[2]
+  check(shown(custRow) and custRow.hoverBg ~= nil and custRow.hoverBar ~= nil,
+    "customer row has hoverBg and 2px left hoverBar")
+  check(not shown(custRow.hoverBg) and not shown(custRow.hoverBar), "customer row hover starts hidden")
+  custRow._scripts.OnEnter(custRow)
+  check(shown(custRow.hoverBg) and shown(custRow.hoverBar), "OnEnter shows customer row hover highlight and gold bar")
+  custRow._scripts.OnLeave(custRow)
+  check(not shown(custRow.hoverBg) and not shown(custRow.hoverBar), "OnLeave hides customer row hover highlight")
+
+  -- Hover highlight on detail mat row
+  local matRow
+  for _, r in ipairs(w.detailRows) do
+    if shown(r) and r.spec and r.spec.kind == "held" then matRow = r break end
+  end
+  check(matRow ~= nil and matRow.hoverBg ~= nil and matRow.hoverBar ~= nil,
+    "detail mat row has hoverBg and left hoverBar")
+  matRow._scripts.OnEnter(matRow)
+  check(shown(matRow.hoverBg) and shown(matRow.hoverBar), "OnEnter shows detail mat row hover highlight")
+  matRow._scripts.OnLeave(matRow)
+  check(not shown(matRow.hoverBg) and not shown(matRow.hoverBar), "OnLeave hides detail mat row hover highlight")
+
+  -- Zero overlap / overflow across customer list and detail sections
+  local _, dlBot, _, dlH = FakeGame.rect(cV, w.detailList)
+  local dlTop = dlBot + dlH
+  local prevBot
+  for _, r in ipairs(w.detailRows) do
+    if shown(r) then
+      local rl, rb, rw, rh = FakeGame.rect(cV, r)
+      check(rb >= dlBot - 1 and (rb + rh) <= dlTop + 1,
+        "detail row stays inside detailList bounds without clipping/overflow")
+      if prevBot then
+        check(rb + rh <= prevBot + 0.5, "detail rows do not overlap vertically")
+      end
+      prevBot = rb
+      if r.spec and r.spec.kind == "held" then
+        local il, _, iw = FakeGame.rect(cV, r.icon)
+        local nl, _, nw = FakeGame.rect(cV, r.name)
+        local bl, _, bw = FakeGame.rect(cV, r.oweBadge)
+        local retL = select(1, FakeGame.rect(cV, r.retBtn))
+        check(il + iw < nl and nl + nw <= bl and bl + bw < retL,
+          "detail mat row icon/name/oweBadge/Return do not overlap")
+      end
+    end
+  end
+
+  -- Customer row non-overlap (name vs status pill, vertical separation between rows)
+  local prevCustBot
+  for _, r in ipairs(w.customerRows) do
+    if shown(r) then
+      local _, rb, _, rh = FakeGame.rect(cV, r)
+      if prevCustBot then check(rb + rh <= prevCustBot + 0.5, "customer rows do not overlap vertically") end
+      prevCustBot = rb
+      local nl, _, nw = FakeGame.rect(cV, r.name)
+      local pl = select(1, FakeGame.rect(cV, r.pill))
+      check(nl + nw < pl, "customer row name does not overlap status pill")
+    end
+  end
+
+  -- Live Trade Drawer: hover highlight, Owe badge, zero overlap across mat row & footer
+  cV.openTrade("Thrallbro", { class = "WARRIOR" })
+  local d = LV.drawer
+  check(shown(d.frame) and d.headerPill ~= nil and shown(d.headerPill), "drawer shows header count pill")
+  local dRow = d.rows[1]
+  check(shown(dRow) and dRow.oweBadge ~= nil and shown(dRow.oweBadge), "drawer mat row shows Owe badge")
+  check(dRow.hoverBg ~= nil and dRow.hoverBar ~= nil, "drawer mat row has hoverBg and hoverBar")
+  dRow._scripts.OnEnter(dRow)
+  check(shown(dRow.hoverBg) and shown(dRow.hoverBar), "OnEnter shows drawer mat row hover highlight")
+  dRow._scripts.OnLeave(dRow)
+  check(not shown(dRow.hoverBg) and not shown(dRow.hoverBar), "OnLeave hides drawer mat row hover highlight")
+  do
+    local il, _, iw = FakeGame.rect(cV, dRow.icon)
+    local nl, _, nw = FakeGame.rect(cV, dRow.name)
+    local bl, _, bw = FakeGame.rect(cV, dRow.oweBadge)
+    local retL = select(1, FakeGame.rect(cV, dRow.retBtn))
+    check(il + iw < nl and nl + nw <= bl and bl + bw < retL,
+      "drawer mat row icon/name/oweBadge/Return do not overlap")
+  end
+  cV.cancelTrade()
+
+  check(#cV._errors == 0, "zero Lua errors in visual hierarchy suite: " .. table.concat(cV._errors, " | "))
+  check(#FakeGame.tainted(cV) == 0, "zero Blizzard frame taint in visual hierarchy suite")
+end
+print("trade-ledger: visual hierarchy, collapsible log, hover accents, and layout bounds ok")
+
 -- Zero errors and ZERO Blizzard taint!
 check(#cUI._errors == 0, "zero Lua errors across UI suite: " .. table.concat(cUI._errors, " | "))
 for _, cl in ipairs({ c, c2, c3, cSec, cUI }) do

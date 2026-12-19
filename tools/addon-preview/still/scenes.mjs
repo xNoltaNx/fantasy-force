@@ -96,6 +96,21 @@ export const SCENES = {
   // Trade Ledger Still 1: Live Trade Drawer beside TradeFrame while trading a customer with open enchanting mats
   'trade-ledger-drawer': ['/ff bank', `
     panel.frame:Hide()
+    local _origInfo = client.env.C_Container.GetContainerItemInfo
+    local _origSlots = client.env.C_Container.GetContainerNumSlots
+    local _demoBags = {
+      [14] = { itemID = 14344, itemName = "Large Brilliant Shard", stackCount = 4, isLocked = false },
+      [15] = { itemID = 12811, itemName = "Righteous Orb", stackCount = 1, isLocked = false },
+      [16] = { itemID = 16204, itemName = "Illusion Dust", stackCount = 12, isLocked = false },
+    }
+    client.env.C_Container.GetContainerNumSlots = function(bag)
+      local n = _origSlots(bag) or 0
+      return bag == 0 and math.max(16, n) or n
+    end
+    client.env.C_Container.GetContainerItemInfo = function(bag, slot)
+      if bag == 0 and _demoBags[slot] then return _demoBags[slot] end
+      return _origInfo(bag, slot)
+    end
     client.openTrade("Grukka Stonefist", {
       class = "WARRIOR",
       target = {
@@ -123,6 +138,21 @@ export const SCENES = {
   // Trade Ledger Still 2: Full /ff ledger window with multiple Active customers and full right-hand breakdown
   'trade-ledger': ['/ff bank', `
     panel.frame:Hide()
+    local _origInfo = client.env.C_Container.GetContainerItemInfo
+    local _origSlots = client.env.C_Container.GetContainerNumSlots
+    local _demoBags = {
+      [14] = { itemID = 14344, itemName = "Large Brilliant Shard", stackCount = 4, isLocked = false },
+      [15] = { itemID = 12811, itemName = "Righteous Orb", stackCount = 1, isLocked = false },
+      [16] = { itemID = 16204, itemName = "Illusion Dust", stackCount = 12, isLocked = false },
+    }
+    client.env.C_Container.GetContainerNumSlots = function(bag)
+      local n = _origSlots(bag) or 0
+      return bag == 0 and math.max(16, n) or n
+    end
+    client.env.C_Container.GetContainerItemInfo = function(bag, slot)
+      if bag == 0 and _demoBags[slot] then return _demoBags[slot] end
+      return _origInfo(bag, slot)
+    end
     client.openTrade("Grukka Stonefist", {
       class = "WARRIOR",
       target = {
