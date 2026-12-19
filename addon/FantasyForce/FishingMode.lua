@@ -885,26 +885,54 @@ local function restoreSlots(snap)
   end
 end
 
+function FM.recordCombatState()
+  if FM.active then return end
+  local db = FM.db()
+  local fishSet = FM.findFishingSet()
+  local fishLook = fishSet and type(ff.setLook) == "function" and ff.setLook(fishSet.id) or nil
+  local worn = FM.wornSet()
+  if worn and (not fishSet or worn.id ~= fishSet.id) then
+    db.lastCombatSet = { id = worn.id, name = worn.name, icon = worn.icon }
+    db.lastCombatSlots = snapshotSlots()
+  end
+  local activeLook = type(ff.activeOutfit) == "function" and ff.activeOutfit() or nil
+  if activeLook and (not fishLook or activeLook ~= fishLook.outfit) then
+    db.lastCombatLook = activeLook
+  end
+end
+
 function FM.enter()
   if inCombat() then
     print_("Fishing mode waits till the fight's over.")
     return false
   end
+  FM.recordCombatState()
   local db = FM.db()
   local fishSet = FM.findFishingSet()
+  local fishLook = fishSet and type(ff.setLook) == "function" and ff.setLook(fishSet.id) or nil
   local worn = FM.wornSet()
   local wearingFish = fishSet and worn and worn.id == fishSet.id
+  local activeLook = type(ff.activeOutfit) == "function" and ff.activeOutfit() or nil
 
-  -- Save combat gear snapshot (persisted across /reload)
-  if not FM.active and not wearingFish then
-    if worn then
-      db.combatSet = { id = worn.id, name = worn.name, icon = worn.icon }
+  -- Save combat gear & transmog look snapshot (persisted across /reload)
+  if not FM.active then
+    if not wearingFish then
+      db.combatSet = worn and { id = worn.id, name = worn.name, icon = worn.icon } or db.lastCombatSet
+      db.combatSlots = snapshotSlots()
+      db.combatLook = (activeLook and (not fishLook or activeLook ~= fishLook.outfit)) and activeLook or db.lastCombatLook
     else
-      db.combatSet = nil
+      if not db.combatSet and db.lastCombatSet then
+        db.combatSet = { id = db.lastCombatSet.id, name = db.lastCombatSet.name, icon = db.lastCombatSet.icon }
+      end
+      if not db.combatSlots then
+        db.combatSlots = db.lastCombatSlots or snapshotSlots()
+      end
+      if not db.combatLook then
+        db.combatLook = (activeLook and (not fishLook or activeLook ~= fishLook.outfit)) and activeLook or db.lastCombatLook
+      end
     end
-    db.combatSlots = snapshotSlots()
   elseif not db.combatSlots then
-    db.combatSlots = snapshotSlots()
+    db.combatSlots = db.lastCombatSlots or snapshotSlots()
   end
 
   -- Equip Fishing Equipment Set + linked transmog Look
@@ -995,6 +1023,7 @@ function FM.exit(arg)
   db.active = false
   db.combatSet = nil
   db.combatSlots = nil
+  db.combatLook = nil
   FM.hideTacklebox()
   pcall(rp.redraw)
   return true
@@ -1030,10 +1059,26 @@ end
 
 function FM.combatMacro()
   local db = FM.db()
+  local parts = {}
   if db.combatSet and type(db.combatSet.name) == "string" and db.combatSet.name ~= "" then
-    return setMacroFor(db.combatSet)
+    parts[#parts + 1] = "/equipset " .. db.combatSet.name
   end
-  return nil
+  local lookLine
+  if db.combatSet and db.combatSet.id ~= nil and type(ff.lookMacro) == "function" then
+    local ok, m = pcall(ff.lookMacro, db.combatSet.id, true)
+    if ok and type(m) == "string" and m ~= "" then lookLine = m end
+  end
+  if not lookLine and db.combatLook ~= nil and type(ff.lookMacroForOutfit) == "function" then
+    local ok, m = pcall(ff.lookMacroForOutfit, db.combatLook, true)
+    if ok and type(m) == "string" and m ~= "" then lookLine = m end
+  end
+  if not lookLine and db.lastCombatLook ~= nil and type(ff.lookMacroForOutfit) == "function" then
+    local ok, m = pcall(ff.lookMacroForOutfit, db.lastCombatLook, true)
+    if ok and type(m) == "string" and m ~= "" then lookLine = m end
+  end
+  if lookLine then parts[#parts + 1] = lookLine end
+  if #parts == 0 then return nil end
+  return table.concat(parts, "\n")
 end
 
 function FM.combatSlice()
@@ -2911,8 +2956,11 @@ function FM.onEvent(event, arg1)
       end
     end
     FM.refreshStatus()
+  elseif event == "EQUIPMENT_SWAP_FINISHED" or event == "PLAYER_EQUIPMENT_CHANGED" then
+    if not FM.active then FM.recordCombatState() end
   elseif event == "EQUIPMENT_SETS_CHANGED" or event == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" or event == "TRANSMOG_OUTFITS_CHANGED" then
-    if FM.frame and FM.frame:IsShown() then FM.refreshTacklebox() end
+    if not FM.active then FM.recordCombatState() end
+    if FM.active or (FM.frame and FM.frame:IsShown()) then FM.refreshTacklebox() end
     if FM.active or FM.shouldShowCombatSlice() then pcall(rp.redraw) end
   elseif event == "PLAYER_LOGIN" then
     local db = FM.db()
@@ -2924,6 +2972,8 @@ function FM.onEvent(event, arg1)
         FM.showTacklebox()
       end
       pcall(rp.redraw)
+    else
+      FM.recordCombatState()
     end
   end
 end
@@ -2938,6 +2988,8 @@ if ev then
     "GLOBAL_MOUSE_UP",
     "BAG_UPDATE_DELAYED",
     "UNIT_INVENTORY_CHANGED",
+    "EQUIPMENT_SWAP_FINISHED",
+    "PLAYER_EQUIPMENT_CHANGED",
     "UNIT_SPELLCAST_CHANNEL_START",
     "UNIT_SPELLCAST_CHANNEL_STOP",
     "EQUIPMENT_SETS_CHANGED",
