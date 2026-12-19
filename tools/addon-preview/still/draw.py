@@ -304,8 +304,11 @@ def draw_frame(n):
         paste(template("buttons\\ui-panel-minimizebutton-up").resize((w, h), Image.LANCZOS), x0, y0, a)
         return
     if "ItemButtonTemplate" in tp:
-        e = int(w * 0.35)
-        paste(template("buttons\\ui-quickslot2").resize((w + 2 * e, h + 2 * e), Image.LANCZOS), x0 - e, y0 - e, a)
+        if os.path.exists(os.path.join(ARGS.art, "interface", "buttons", "ui-quickslot2.blp")):
+            e = int(w * 0.35)
+            paste(template("buttons\\ui-quickslot2").resize((w + 2 * e, h + 2 * e), Image.LANCZOS), x0 - e, y0 - e, a)
+        else:
+            fill((x0 - S, y0 - S, x1 + S, y1 + S), (16, 14, 12, 220), a, radius=2, outline=(96, 82, 58, 220), width=1)
         return
     if "InputBoxTemplate" in tp or (n.get("k") == "EditBox" and "SearchBox" not in tp):
         fill((x0 - 5 * S, y0, x1, y1), (8, 7, 6, 235), a, radius=3, outline=(104, 84, 56, 255), width=1)

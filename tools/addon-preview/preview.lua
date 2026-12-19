@@ -615,21 +615,30 @@ function P.guildBank(open)
     tabs = {
       { name = "Materials", icon = "Interface\\Icons\\INV_Ingot_07", viewable = true, canDeposit = true, numWithdrawals = -1,
         slots = {
+          -- Herbs (6)
           [1] = { id = 13463, count = 20 }, [2] = { id = 13464, count = 18 }, [3] = { id = 13465, count = 12 },
-          [4] = { id = 13468, count = 4 }, [5] = { id = 8846, count = 20 }, [6] = { id = 12359, count = 20 },
-          [7] = { id = 12360, count = 6 }, [8] = { id = 12363, count = 3 }, [9] = { id = 12365, count = 20 },
-          [10] = { id = 14047, count = 20 }, [11] = { id = 14048, count = 8 }, [12] = { id = 14342, count = 4 },
+          [4] = { id = 13466, count = 15 }, [5] = { id = 13468, count = 4 }, [6] = { id = 8846, count = 20 },
+          -- Metal and stone (11 -> 2 rows showing alternating row shading)
+          [7] = { id = 12359, count = 20 }, [8] = { id = 12360, count = 6 }, [9] = { id = 12363, count = 3 },
+          [10] = { id = 12365, count = 20 }, [11] = { id = 10620, count = 18 }, [12] = { id = 3860, count = 14 },
+          [13] = { id = 3858, count = 16 }, [14] = { id = 3575, count = 20 }, [15] = { id = 2772, count = 12 },
+          [16] = { id = 2840, count = 20 }, [17] = { id = 2770, count = 10 },
+          -- Cloth (5)
+          [18] = { id = 14047, count = 20 }, [19] = { id = 14048, count = 8 }, [20] = { id = 14342, count = 4 },
+          [21] = { id = 4338, count = 20 }, [22] = { id = 2589, count = 20 },
         } },
       { name = "Raid Supplies", icon = "Interface\\Icons\\INV_Potion_76", viewable = true, canDeposit = true, numWithdrawals = 5,
         slots = {
           [1] = { id = 13510, count = 6 }, [2] = { id = 13452, count = 15 }, [3] = { id = 3825, count = 12 },
           [4] = { id = 13446, count = 20 }, [5] = { id = 13444, count = 20 }, [6] = { id = 13457, count = 10 },
-          [7] = { id = 14047, count = 17 },
+          [7] = { id = 13928, count = 16 }, [8] = { id = 13931, count = 12 }, [9] = { id = 20452, count = 10 },
+          [10] = { id = 14047, count = 17 },
         } },
       { name = "Gear & Bags", icon = "Interface\\Icons\\INV_Chest_Plate08", viewable = true, canDeposit = true, numWithdrawals = 2,
         slots = {
           [1] = { id = 12784, count = 1 }, [2] = { id = 12640, count = 1 }, [3] = { id = 14152, count = 1 },
-          [4] = { id = 11604, count = 1 }, [5] = { id = 14046, count = 3 }, [6] = { id = 14155, count = 2 },
+          [4] = { id = 11604, count = 1 }, [5] = { id = 15062, count = 1 }, [6] = { id = 15063, count = 1 },
+          [7] = { id = 14046, count = 3 }, [8] = { id = 14155, count = 2 },
         } },
     },
   }

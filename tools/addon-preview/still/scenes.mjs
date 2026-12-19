@@ -59,8 +59,20 @@ export const SCENES = {
   'bank-list': ['/ff bank', 'ui.state().bankList = true ui.render(views.Bank)' + pick('views.Bank', 'Runecloth')],
   // the bank alt at the bank: the Guild Bank window replacing the game's bank window (BankView.lua)
   'guild-bank': ['/ff bank', 'panel.frame:Hide() P.bankAlt("full") P.bank(true)', 'client.ns.bankView.window.frame'],
-  // the in-game Guild Bank Vault override: default All (full scroll across categories) and 2 filters active
+  // the in-game Guild Bank Vault override: default All (full scroll across categories), expanded & collapsed hierarchy, and 2 filters active
   'guild-bank-vault': ['/ff bank', 'panel.frame:Hide() P.guildBank(true)', 'client.ns.bankView.window.frame'],
+  'guild-bank-expanded': ['/ff bank', 'panel.frame:Hide() P.guildBank(true)', 'client.ns.bankView.window.frame'],
+  'guild-bank-collapsed': ['/ff bank', `panel.frame:Hide() P.guildBank(true)
+    local BV = client.ns.bankView
+    local v = BV.window.view
+    BV.toggleSection(v, "consumables")
+    BV.toggleFamily(v, "trade", "metal")
+    for _, l in ipairs(v.lines) do
+      if l._shown and l.sectionHeader and l.sectionKey == "consumables" and l.hit then
+        l.hit._scripts.OnEnter(l.hit)
+        break
+      end
+    end`, 'client.ns.bankView.window.frame'],
   'guild-bank-filtered': ['/ff bank', 'panel.frame:Hide() P.guildBank(true) local v = client.ns.bankView.window.view Fake.click(client, v.tabs[2]) Fake.click(client, v.tabs[3])', 'client.ns.bankView.window.frame'],
   'bank-mine': ['/ff bank', 'views.Bank.master = "@mine" ui.render(views.Bank)' + pick('views.Bank', 'Thorium Bar')],
   // on the bank alt: the Sort broom on the Bank tab, and Options' Sort the bank when I open it
