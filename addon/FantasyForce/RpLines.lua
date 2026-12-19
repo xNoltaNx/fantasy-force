@@ -23,13 +23,13 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, fish = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no" }
+R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
 -- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
 R.BANTER_CHANCE = 0.35
 R.FORM_BANTER_CHANCE = 0.35
 R.BANTER_KIND = {
-  hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", yes = "yes", no = "no", grats = "grats",
+  hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", yes = "yes", no = "no", grats = "grats", wish = "wish",
   taunt = "taunt",
   water = "water",
   intellect = "buff", arcaneintellect = "buff",
@@ -77,10 +77,12 @@ R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_M
   yes = "Spell_ChargePositive", no = "Spell_ChargeNegative",
   water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
   group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Coin_02",
+  wish = "Interface\\AddOns\\FantasyForce\\Media\\RpWish.tga",
   death = "INV_Misc_Bone_HumanSkull_01",
   welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout" }
 -- A situation with no picture yet (one of your own saved before situations had them).
 R.ICON_NONE = "INV_Misc_QuestionMark"
+R.MEDIA_ICON_DIR = "Interface\\AddOns\\FantasyForce\\Media\\"
 -- A built-in picture since changed: an edited set's own copy, saved with the old one, shows the new one (Grats went
 -- from a trophy to gold, the Director, 17 Dec: "make it an icon of gold or something"; Bye moved from the Hearthstone
 -- rune to Map so Hearthstone wears INV_Misc_Rune_01).
@@ -89,22 +91,40 @@ R.ICONS_WAS = { grats = "INV_Misc_Trophy_Argent", bye = "INV_Misc_Rune_01" }
 local CHOICE = {}
 for _, c in ipairs(R.ICON_CHOICES) do CHOICE[strlower(c[1])] = c end
 
+local function customMediaPath(icon)
+  if type(icon) ~= "string" or icon:find("..", 1, true) then return nil end
+  local file = icon:match("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Aa][Dd][Dd][Oo][Nn][Ss]\\[Ff][Aa][Nn][Tt][Aa][Ss][Yy][Ff][Oo][Rr][Cc][Ee]\\[Mm][Ee][Dd][Ii][Aa]\\([%w_%-]+%.[Tt][Gg][Aa])$")
+    or icon:match("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Aa][Dd][Dd][Oo][Nn][Ss]\\[Ff][Aa][Nn][Tt][Aa][Ss][Yy][Ff][Oo][Rr][Cc][Ee]\\[Mm][Ee][Dd][Ii][Aa]\\([%w_%-]+)$")
+  return file and (R.MEDIA_ICON_DIR .. file) or nil
+end
+
 -- The choice an icon is ({ file name, plain name }), by its file name or its path (any case); nil when it isn't one.
 function R.choice(icon)
   if type(icon) ~= "string" then return nil end
   return CHOICE[strlower((icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "")))]
 end
 
--- A situation's picture, as a texture path: its own choice, else the built-in one for its command, else the icon a
--- class situation names (any Interface\Icons name, RpClasses.lua), else the question mark.
+-- A situation's picture, as a texture path: its own choice or addon media texture, else the built-in one for its
+-- command, else the icon a class situation names (any Interface\Icons name, RpClasses.lua), else the question mark.
 function R.iconOf(sit)
   if type(sit) ~= "table" then return R.ICON_DIR .. R.ICON_NONE end
   local was = R.ICONS_WAS[sit.key]
-  local c = (was and R.choice(sit.icon) == R.choice(was) and R.choice(R.ICONS[sit.key])) or R.choice(sit.icon)
-    or R.choice(R.ICONS[sit.key])
-  if c then return R.ICON_DIR .. c[1] end
+  if was and R.choice(sit.icon) == R.choice(was) then
+    local cUp = R.choice(R.ICONS[sit.key])
+    if cUp then return R.ICON_DIR .. cUp[1] end
+    local mUp = customMediaPath(R.ICONS[sit.key])
+    if mUp then return mUp end
+  end
+  local cOwn = R.choice(sit.icon)
+  if cOwn then return R.ICON_DIR .. cOwn[1] end
+  local mOwn = customMediaPath(sit.icon)
+  if mOwn then return mOwn end
   local own = type(sit.icon) == "string" and sit.icon:gsub("^[Ii][Nn][Tt][Ee][Rr][Ff][Aa][Cc][Ee]\\[Ii][Cc][Oo][Nn][Ss]\\", "")
   if own and own:find("^[%w_%-]+$") then return R.ICON_DIR .. own end
+  local cDef = R.choice(R.ICONS[sit.key])
+  if cDef then return R.ICON_DIR .. cDef[1] end
+  local mDef = customMediaPath(R.ICONS[sit.key])
+  if mDef then return mDef end
   return R.ICON_DIR .. R.ICON_NONE
 end
 

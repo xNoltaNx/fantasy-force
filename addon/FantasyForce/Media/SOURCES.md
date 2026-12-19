@@ -65,6 +65,10 @@ camp's campfire at sunset in WoW Forever, the Crossroads from above, and a Horde
 board), with an earlier take of the scene for its look, in the portraits' style line. `make-rp-wizard-art.mjs --from`
 cuts it 16:9 and squeezes it to 1024x512; the wizard shows a 2.48:1 part of it.
 
+### RP Talk custom icons (`RpWish.tga`)
+
+- **`RpWish.tga` (`128x128`, 32-bit uncompressed RGBA, bottom-left origin):** Hand-painted Classic World of Warcraft ability icon for the `/rp wish` Talk situation (19 Dec 2026), generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan; original work, ours to ship): a pair of chunky ornate antique-gold and carved ivory Warcraft tavern dice tumbling mid-air with glowing gilded pips, radiant golden fortune sparkles, and a warm emerald-gold luck aura against a deep royal-midnight shadow backdrop, circular-cropped with clean anti-aliased exterior alpha (`r=61..63px`) so it sits cleanly inside `RpRing.tga` with zero corner bleed.
+
 ## Toxic.ogg (a toxic player nearby)
 
 A "womp womp wooomp" with gas sizzling and popping up to its last beat, played together with the game's own coughs, which the

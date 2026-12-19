@@ -125,10 +125,11 @@ do
   local seen = {}
   for _, s in ipairs(R.onWheel(set, nil)) do
     local icon = R.iconOf(s)
-    check(type(icon) == "string" and icon:find("^Interface\\Icons\\"), s.label .. " has a game icon: " .. tostring(icon))
+    local isMedia = type(icon) == "string" and icon:find("^Interface\\AddOns\\FantasyForce\\Media\\") ~= nil
+    check(type(icon) == "string" and (icon:find("^Interface\\Icons\\") or isMedia), s.label .. " has a game or addon icon: " .. tostring(icon))
     check(not seen[icon], s.label .. " shares its icon with " .. tostring(seen[icon]))
     seen[icon] = s.label
-    check(R.choice(icon), s.label .. "'s icon is one of the picker's choices")
+    check(R.choice(icon) or isMedia, s.label .. "'s icon is one of the picker's choices or addon media")
   end
   local by = {}
   for _, s in ipairs(set) do by[s.key] = R.iconOf(s) end
@@ -169,8 +170,8 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 18,
-    "every race has lines: the shared sixteen, Hearthstone and Professions for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 19,
+    "every race has lines: the shared seventeen, Hearthstone and Professions for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --

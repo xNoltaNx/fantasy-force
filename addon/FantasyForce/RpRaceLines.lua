@@ -1351,6 +1351,193 @@ RL.RACE_LINES.SHARED.grats = {
     },
   },
 }
+RL.RACE_LINES.SHARED.wish = {
+  Troll = {
+    honorable = {
+      { "emote", "touches the juju charm at the belt and bows slightly. \"May the loa send worthy spoils to the Darkspear today.\"", "BOW" },
+      { "say", "Fair fortune and clean juju to us all, {pal}. May the loa watch over our rolls.", "SALUTE" },
+      { "emote", "offers %t a respectful nod, tusks gleaming. \"Good juju follow your roll today, {pal}.\"", "NOD" },
+    },
+    boisterous = {
+      { "emote", "rattles a fistful of carved bone dice loud enough to wake the Echo Isles. \"COME ON, LOA! DROP THE GOOD STUFF!\"", "CHEER" },
+      { "say", "Ha! Put some good juju on that chest! Big loot and hundred rolls all night!", "LAUGH" },
+      { "emote", "slaps %t on the back and grins wide. \"May the loa load your dice with pure Darkspear luck!\"", "CHEER" },
+    },
+    mystic = {
+      { "emote", "casts three carved knucklebones across the palm and studies how they settle. \"The loa lean kindly today.\"", "NOD" },
+      { "say", "The juju hums warm before the chest opens. Ask the loa softly and see what answers." },
+      { "emote", "traces a faint spiral of luck in the air before %t. \"The loa see your wish, {pal}.\"", "BOW" },
+    },
+    cunning = {
+      { "emote", "gives a lucky charm at the belt a quick tap and smirks. \"Come on, loa. Drop the shiny one while nobody is looking.\"", "CHUCKLE" },
+      { "say", "Good juju beats fair odds every time, {pal}. Here is hoping the boss brought something pricey." },
+      { "emote", "flicks a lucky knucklebone toward %t with a wink. \"Roll high, {pal}. Split the juju with me later.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "stares down at a cracked bone charm. \"Bwonsamdi laughs at my rolls. Maybe the other loa are listening today.\"", "NOD" },
+      { "say", "Good juju is rare in the jungle. Still, I hope the boss drops something worth carrying." },
+      { "emote", "gives %t a short, dry nod. \"May the loa treat your roll better than mine.\"", "NOD" },
+    },
+    jovial = {
+      { "emote", "shakes a beaded juju charm and grins, tusks flashing. \"Good juju! Come on, shiny drop!\"", "CHEER" },
+      { "say", "Blow on the bones and ask the loa nice, {pal}! Today smells like big loot!", "LAUGH" },
+      { "emote", "taps a lucky charm against the shoulder of %t. \"Sharing my best Echo Isles juju with you!\"", "CHUCKLE" },
+    },
+    spiritual = {
+      { "emote", "kneels and lifts a woven juju talisman toward the sky. \"Loa, hear our prayer and bless our bounty.\"", "KNEEL" },
+      { "say", "May the loa pour good juju over our rolls and reward our faithful hearts, {pal}.", "BOW" },
+      { "emote", "bows the head toward %t, hands folded over a charm. \"May the loa answer your wish today.\"", "BOW" },
+    },
+  },
+  Orc = {
+    honorable = {
+      { "emote", "strikes a fist to the chest and looks skyward. \"Ancestors, grant us worthy spoils for an honest fight.\"", "SALUTE" },
+      { "say", "May the ancestors favor our rolls today, {pal}. Strength, honor, and a fair share of loot.", "NOD" },
+      { "emote", "grips the forearm of %t firmly. \"May the ancestors guide your roll to victory.\"", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "shakes two heavy bone dice like a battle rattle. \"ANCESTORS! DROP AN AXE WORTH SINGING ABOUT IN ORGRIMMAR!\"", "CHEER" },
+      { "say", "Ha! Fortune favors the loudest clan! Roll big and bring home the war spoils!", "LAUGH" },
+      { "emote", "claps %t on the shoulder with a booming laugh. \"Roll a hundred and make the clans proud!\"", "CHEER" },
+    },
+    mystic = {
+      { "emote", "lets a pinch of red Durotar dust drift across the wind. \"The ancestors stir. Fortune is near.\"", "NOD" },
+      { "say", "The old spirits over Orgrimmar remember those who ask with steady hearts. Wish well, {pal}." },
+      { "emote", "inclines the head toward %t. \"The ancestors watch your hands today. May the spoils answer.\"", "BOW" },
+    },
+    cunning = {
+      { "emote", "rattles carved bone dice behind one hand and grins. \"Learned this throw in the Drag. Come on, big drop.\"", "CHUCKLE" },
+      { "say", "A sharp orc never leaves battle spoils entirely to chance, {pal}. Still, a little luck helps." },
+      { "emote", "winks at %t with a sly grin. \"Good luck on the roll. I already backed you in Orgrimmar.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "crosses both arms and eyes the loot. \"The red sands teach patience. Still, drop something useful.\"", "NOD" },
+      { "say", "The ancestors owe us nothing, {pal}. Wish for luck if you like, then earn the rest." },
+      { "emote", "gives %t a curt salute. \"Good luck. May the spoils serve you well.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "blows on both fists and grins, tusks wide. \"Come on, Orgrimmar luck, do not fail me now!\"", "CHUCKLE" },
+      { "say", "Ha! Wishing for big spoils and bigger rolls, {pal}! Let the ancestors cheer us on!", "CHEER" },
+      { "emote", "nudges %t with an encouraging grin. \"Good luck! Win that drop and drinks in Durotar are on you!\"", "LAUGH" },
+    },
+    spiritual = {
+      { "emote", "kneels and presses one palm to the ground. \"Ancestors of the clans, bless our path with bounty.\"", "KNEEL" },
+      { "say", "I pray to the ancestors for good fortune and worthy rewards for every soul here, {pal}.", "BOW" },
+      { "emote", "bows respectfully to %t. \"May the ancestors watch over your wish and bless your roll.\"", "BOW" },
+    },
+  },
+  Tauren = {
+    honorable = {
+      { "emote", "lowers the horns in quiet respect beneath the sky. \"May the Earth Mother grant fair bounty to us all.\"", "BOW" },
+      { "say", "May the stars over Thunder Bluff shine kindly on our fortune today, {pal}.", "NOD" },
+      { "emote", "rests a steady hand on the shoulder of %t. \"Walk in good fortune today, {pal}.\"", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "stamps a hoof once and laughs loud. \"Come on, big treasure! Give us a tale for Thunder Bluff!\"", "CHEER" },
+      { "say", "Ha! Shake the earth and shake the dice! May the plains bring us a mighty drop!", "LAUGH" },
+      { "emote", "claps %t warmly on the back. \"Good luck! Roll high enough to rattle the totems!\"", "CHEER" },
+    },
+    mystic = {
+      { "emote", "lifts open palms to the breeze and watches the light. \"An'she and Mu'sha turn kindly toward our wish.\"", "NOD" },
+      { "say", "The stars over Mulgore align in quiet circles. Hold your wish steady and let fortune arrive." },
+      { "emote", "traces a gentle blessing in the air for %t. \"May the plains carry good fortune to your hands.\"", "BOW" },
+    },
+    cunning = {
+      { "emote", "flicks an ear and smiles slowly. \"Patience catches the best loot in Mulgore. A lucky roll helps too.\"", "CHUCKLE" },
+      { "say", "Let the loud ones shout at the chest. A quiet wish often walks away with the prize, {pal}." },
+      { "emote", "leans toward %t with a knowing smile. \"Good luck on that drop. Keep it quiet if you win big.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "dips the horns once in dry resignation. \"The plains give what they will. Still, I hope it is worth the climb.\"", "NOD" },
+      { "say", "Luck drifts like Mulgore mist, {pal}. Wish for a clean drop, and brace if the wind turns." },
+      { "emote", "gives %t a calm, steady nod. \"Good fortune to you. Hold it tight if it comes.\"", "NOD" },
+    },
+    jovial = {
+      { "emote", "chuckles a warm, rumbling laugh and clasps both hands. \"Come on, lucky stars of Mulgore!\"", "CHUCKLE" },
+      { "say", "Wishing good luck to the whole herd today! May the Earth Mother drop something wonderful!", "CHEER" },
+      { "emote", "gives %t a gentle pat on the shoulder. \"Good luck, {pal}! May your roll soar higher than Thunder Bluff!\"", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "kneels and lays both palms on the earth. \"Earth Mother, bless our hands and grant us kind fortune.\"", "KNEEL" },
+      { "say", "May the Earth Mother and the watchful stars answer our prayers with bounty today, {pal}.", "BOW" },
+      { "emote", "bows the horns gently toward %t. \"May the Earth Mother smile on your wish and bless your roll.\"", "BOW" },
+    },
+  },
+  Scourge = {
+    honorable = {
+      { "emote", "inclines the head with stiff courtesy. \"May dark fortune tip the scales in our favor today.\"", "BOW" },
+      { "say", "Good fortune to our company, {pal}. Even the Undercity respects a well-won prize.", "SALUTE" },
+      { "emote", "offers %t a crisp salute with cold fingers. \"May luck stand beside you when the spoils fall.\"", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "rattles a pair of bony knuckles like tavern dice and cackles. \"COME ON, LOOT! GIVE ME SOMETHING WORTH DIGGING UP!\"", "LAUGH" },
+      { "say", "Ha! I did not climb out of the grave to roll single digits! Bring on the shiny purple!", "CHEER" },
+      { "emote", "claps %t on the shoulder in a puff of grave dust. \"Good luck! Roll high enough to wake Tirisfal!\"", "CHEER" },
+    },
+    mystic = {
+      { "emote", "exhales a faint curl of cold mist over the palm. \"The shadows whisper of a rare turn in fortune.\"", "NOD" },
+      { "say", "Fortune lingers around old tombs when called properly. Speak your wish and watch the dark." },
+      { "emote", "tilts the head toward %t, eyes glowing faintly. \"May the shadows bend the odds your way today.\"", "BOW" },
+    },
+    cunning = {
+      { "emote", "rolls a polished knucklebone across the fingers and smirks. \"Undercity luck: never fair, always useful.\"", "CHUCKLE" },
+      { "say", "Here is hoping the boss carries something worth fencing in the Undercity, {pal}." },
+      { "emote", "winks at %t with a crooked grin. \"Good luck on the roll. Try not to let the Apothecaries tax it.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "gives a hollow, rattling sigh. \"Already died once. Surely my loot luck cannot sink any lower.\"", "NOD" },
+      { "say", "Fortune rarely visits Tirisfal, {pal}. Still, I would not turn down a decent drop for once." },
+      { "emote", "gives %t a stiff, dry nod. \"Good luck. Enjoy the drop while you still have warm hands.\"", "NOD" },
+    },
+    jovial = {
+      { "emote", "blows on bony fingers and rattles them for luck. \"Come on, lucky bones, bring home the treasure!\"", "CHUCKLE" },
+      { "say", "Ha! Wishing for a drop so good it puts a grin back on every skull in the Undercity!", "LAUGH" },
+      { "emote", "taps %t lightly on the arm with a cheerful grin. \"Good luck, {pal}! May your roll be lively!\"", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "kneels quietly in the shadow and bows the head. \"Forgotten Shadow, grant us favor and hidden bounty.\"", "KNEEL" },
+      { "say", "May the Forgotten Shadow bless our persistence and guide worthy spoils into our hands, {pal}.", "BOW" },
+      { "emote", "bows slowly toward %t. \"May the Shadow watch over your wish and grant you fortune.\"", "BOW" },
+    },
+  },
+  Skyborne = {
+    honorable = {
+      { "emote", "bows smoothly, feathers catching the breeze. \"May fair tailwinds carry good fortune to our company.\"", "BOW" },
+      { "say", "Clear skies and high rolls to us all, {pal}. May the winds favor worthy hands.", "SALUTE" },
+      { "emote", "touches two fingers to the brow in salute to %t. \"Fair winds and high fortune on your roll.\"", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "tosses a bright feather skyward and whoops. \"WIND AT OUR BACKS! DROP US SOMETHING SKY-HIGH!\"", "CHEER" },
+      { "say", "Ha! Let the storm blow the best loot straight into our packs! Roll for the clouds, {pal}!", "LAUGH" },
+      { "emote", "claps %t on the shoulder, feathers ruffling. \"Good luck! Soar straight to a hundred on that roll!\"", "CHEER" },
+    },
+    mystic = {
+      { "emote", "holds a slender feather to the breeze and watches it lift. \"The high winds shift toward good fortune.\"", "NOD" },
+      { "say", "The currents above Zephras Isle whisper when rare spoils draw near. Make your wish on the wind." },
+      { "emote", "breathes a gentle gust toward %t. \"May a kind tailwind guide the right drop into your hands.\"", "BOW" },
+    },
+    cunning = {
+      { "emote", "twirls a gilt feather between two fingers with a smirk. \"Catch the right updraft and the best loot lands first.\"", "CHUCKLE" },
+      { "say", "Fair winds are lovely, {pal}, especially when they blow the purple loot right into my pack." },
+      { "emote", "winks at %t as a feather drifts down. \"Good luck on the roll. Fly fast if you win the big one.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "watches the clouds tighten and nods once. \"Winds turn cold fast. Still, may today bring one fair drop.\"", "NOD" },
+      { "say", "The high skies hand out few favors, {pal}. Wish for a tailwind, and keep both feet ready." },
+      { "emote", "gives %t a brief, steady nod. \"Good luck. May the storm spare your roll.\"", "NOD" },
+    },
+    jovial = {
+      { "emote", "fluffs the feathers and grins bright. \"Fair winds and lucky rolls, everybody! Come on, shiny loot!\"", "CHEER" },
+      { "say", "Send a wish up into the blue sky, {pal}! Today feels bright enough for a golden drop!", "LAUGH" },
+      { "emote", "taps %t cheerfully on the shoulder. \"Wishing you Zephras tailwinds and a sky-high roll!\"", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "kneels with open palms lifted toward the breeze. \"Winds of the high sky, bless our road with bounty.\"", "KNEEL" },
+      { "say", "I lift a prayer to the winds for gentle fortune and a blessed drop for every friend here.", "BOW" },
+      { "emote", "bows the head to %t as the air stirs softly. \"May the winds answer your wish with grace.\"", "BOW" },
+    },
+  },
+}
 RL.RACE_LINES.SHARED.death = {
   Troll = {
     honorable = {
