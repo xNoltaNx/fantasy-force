@@ -128,6 +128,76 @@ function M.recipe(what, opts)
   return nil, "No guild " .. (M.MAKER[str(opts.prof)] or "crafter") .. " has shared this recipe yet."
 end
 
+-- A spell's name from the game (guarded: FantasyForce's x doesn't export spellName).
+local function spellName(id)
+  if not id then return nil end
+  if type(x.spellName) == "function" then
+    local n = x.spellName(id)
+    if type(n) == "string" and n ~= "" then return n end
+  end
+  local n = try(C_Spell and C_Spell.GetSpellName, id)
+  if type(n) ~= "string" or n == "" then
+    local info = try(C_Spell and C_Spell.GetSpellInfo, id)
+    if type(info) == "table" then n = info.name end
+  end
+  if type(n) ~= "string" or n == "" then n = try(GetSpellInfo, id) end
+  return (type(n) == "string" and n ~= "") and n or nil
+end
+
+-- An item's name if already cached in memory (TitheData or client cache), without requesting uncached items.
+local function cachedItemName(id)
+  if not id then return nil end
+  local r = ns.titheData and type(ns.titheData.reagents) == "table" and ns.titheData.reagents[id]
+  if type(r) == "table" and type(r[1]) == "string" and r[1] ~= "" then return r[1] end
+  local n = try(C_Item and C_Item.GetItemNameByID, id)
+  if type(n) ~= "string" or n == "" then n = try(GetItemInfo, id) end
+  return (type(n) == "string" and n ~= "") and n or nil
+end
+
+-- Forever's recipe catalogue fallback (TitheData.lua) when no guild crafter has shared a recipe yet: searches by
+-- w.item, w.name, opts.name, the game's spell name for w.spell, or a cached item name in cat.byItem; respects
+-- opts.prof when given. Returns a synthetic entry ready for M.trackEntry, or nil.
+function M.fromCatalogue(w, opts)
+  local T = ns.tithe
+  if not (w and T and T.catalogue) then return nil end
+  local cat = T.catalogue()
+  local wantProf = str(opts.prof)
+  local function pick(list)
+    if type(list) ~= "table" then return nil end
+    for _, r in ipairs(list) do
+      if wantProf == "" or r.prof == wantProf then return r end
+    end
+    return nil
+  end
+  local r
+  if w.item then r = pick(cat.byItem[w.item]) end
+  if not r and w.name then r = pick(cat.byName[w.name]) end
+  if not r and str(opts.name) ~= "" then r = pick(cat.byName[str(opts.name):lower()]) end
+  if not r and w.spell then
+    local sn = spellName(w.spell)
+    if sn then r = pick(cat.byName[sn:lower()]) end
+  end
+  if not r then
+    local wantName = w.name or (str(opts.name) ~= "" and str(opts.name):lower()) or nil
+    if wantName then
+      for id, list in pairs(cat.byItem) do
+        local n = cachedItemName(id)
+        if n and n:lower() == wantName then
+          r = pick(list)
+          if r then break end
+        end
+      end
+    end
+  end
+  if not r then return nil end
+  local spell = (not r.item) and w.spell or nil
+  local item = r.item or (not spell and w.item) or nil
+  local name = r.name or (item and cachedItemName(item)) or (str(opts.name) ~= "" and str(opts.name))
+    or (spell and spellName(spell)) or nil
+  local key = asks.keyOf(str(r.prof), { id = spell, item = item, name = name })
+  return { key = key, prof = r.prof, id = spell, item = item, name = name, reagents = r.reagents, makes = r.makes }
+end
+
 -- Forever's recipe catalogue's row for a Crafting entry (TitheData.lua, by the item it makes, else by its name: a
 -- guildmate's shared recipe has an id and no name), in its profession, or nil.
 function M.catalogued(e)
@@ -146,6 +216,7 @@ end
 function M.reagentsOf(e)
   local list = craftsWindow and craftsWindow.reagents(e) or nil
   local cat = M.catalogued(e)
+  if not list and type(e.reagents) == "table" and #e.reagents > 0 then list = e.reagents end
   if not list and cat then list = cat.reagents end
   if type(list) ~= "table" or #list == 0 then return nil end
   local out = {}
@@ -156,7 +227,7 @@ function M.reagentsOf(e)
     end
   end
   if #out == 0 then return nil end
-  return out, math.max(1, floor(num(cat and cat.makes, 1)))
+  return out, math.max(1, floor(num((cat and cat.makes) or e.makes, 1)))
 end
 
 -- How many crafts make qty, and so what each reagent's count is multiplied by.
@@ -179,13 +250,31 @@ function M.onText(on)
   return s ~= "" and s or nil
 end
 
+-- The guild Crafting entry for a tracked craft (by key first, else matching prof + spell/item/name so a guildmate
+-- learning & sharing the recipe later is picked up automatically).
+function M.guildEntry(t)
+  local crafts = M.crafts()
+  local e = crafts.byKey[t.key]
+  if e then return e end
+  local wantName = str(t.name):lower()
+  for _, cand in ipairs(crafts.list) do
+    if (not t.prof or cand.prof == t.prof)
+      and ((t.spell and cand.id == t.spell)
+        or (t.item and cand.item == t.item)
+        or (wantName ~= "" and M.recipeName(cand):lower() == wantName)) then
+      return cand
+    end
+  end
+  return nil
+end
+
 -- Who Ask asks: the crafter it was tracked for, else the guild's best maker (online first, then one with an alt
 -- online, then skill), never this account's own characters. Nil, and whether one of yours can make it, when nobody
 -- else can.
 function M.crafterFor(t)
   local chars = x.initDB().characters
   if t.crafter and not chars[t.crafter] then return t.crafter end
-  local e = M.crafts().byKey[t.key]
+  local e = M.guildEntry(t)
   if not (e and craftsWindow) then return nil, false end
   local yours = false
   for _, c in ipairs(craftsWindow.who(e, x.onlineNames(), M.crafts().groups or {})) do
@@ -207,6 +296,13 @@ function M.settle()
     else
       local id = t.request or Sync.craftRequestId(me, t.key)
       local r = reqs[id]
+      if not r and not t.request then
+        local ge = M.guildEntry(t)
+        if ge and ge.key ~= t.key then
+          id = Sync.craftRequestId(me, ge.key)
+          r = reqs[id]
+        end
+      end
       if t.request and type(r) == "table" and r.state == "done" then
         table.remove(list, i)
         M.results[t.key] = nil
@@ -253,8 +349,31 @@ end
 function M.track(what, opts)
   opts = type(opts) == "table" and opts or {}
   local e, why, crafter = M.recipe(what, opts)
-  if not e then return false, why end
-  return M.trackEntry(e, opts, crafter)
+  if e then return M.trackEntry(e, opts, crafter) end
+  if str(opts.crafter) ~= "" then return false, why end
+  local w = M.parse(what, opts)
+  if not w then return false, why end
+  -- Explicit reagents fallback (item enchants, librams, turn-ins, armor kits passed from CharPanel)
+  if type(opts.reagents) == "table" and #opts.reagents > 0 then
+    local prof = str(opts.prof)
+    local spell, item = w.spell, w.item
+    if spell and item and spell == item then
+      if opts.item then spell = nil
+      elseif opts.spell or prof == "Enchanting" then item = nil
+      else spell = nil end
+    end
+    local displayName = str(opts.name)
+    if displayName == "" then
+      displayName = (item and cachedItemName(item)) or (spell and spellName(spell)) or str(w.name)
+    end
+    local key = asks.keyOf(prof, { id = spell, item = item, name = displayName })
+    return M.trackEntry({ key = key, prof = prof ~= "" and prof or nil, id = spell, item = item,
+      name = displayName ~= "" and displayName or nil, reagents = opts.reagents, makes = opts.makes or 1 }, opts)
+  end
+  -- Forever recipe catalogue fallback (TitheData.lua)
+  e = M.fromCatalogue(w, opts)
+  if e then return M.trackEntry(e, opts) end
+  return false, why
 end
 
 -- Tracks a Crafting entry (the guild window's recipe), for crafter (a full name) if given.

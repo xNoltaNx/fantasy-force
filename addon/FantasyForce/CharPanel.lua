@@ -3575,8 +3575,8 @@ function C.trackEnchant(e)
     return tipSaid(e, nil)
   end
   local item = C.tipRow and C.tipRow.data and C.tipRow.data.item
-  local opts = { on = item and item.link, prof = "Enchanting" }
-  if data.item then opts.prof, opts.reagents, opts.name = data.maker, C.matsOf(data), data.name end
+  local opts = { on = item and item.link, prof = "Enchanting", name = data.recipe or data.name, spell = not data.item or nil }
+  if data.item then opts.prof, opts.reagents, opts.name, opts.item = data.maker, C.matsOf(data), data.name, true end
   local ok, done, why = pcall(ff.trackMats, C.enchantKey(data), opts)
   if ok and done then return tipSaid(e, nil) end
   tipSaid(e, ok and str(why) ~= "" and str(why) or "Its mats couldn't be tracked.", true)

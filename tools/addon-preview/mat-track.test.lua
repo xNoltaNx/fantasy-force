@@ -43,11 +43,22 @@ local ROSTER = {
 local ITEMS = { [10940] = { name = "Strange Dust", quality = 1, icon = 132858 },
   [14344] = { name = "Large Brilliant Shard", quality = 3, icon = 132873 },
   [12811] = { name = "Righteous Orb", quality = 2, icon = 134122 },
+  [11175] = { name = "Greater Nether Essence", quality = 2, icon = 132869 },
+  [11178] = { name = "Large Radiant Shard", quality = 3, icon = 132875 },
+  [11176] = { name = "Dream Dust", quality = 1, icon = 132855 },
+  [249409] = { name = "Runic Oil", quality = 1, icon = 134711 },
+  [249430] = { name = "Arcane Essence", quality = 2, icon = 132868 },
+  [15993] = { name = "Thorium Grenade", quality = 1, icon = 133715 },
+  [18330] = { name = "Arcanum of Focus", quality = 3, icon = 134075 },
+  [18333] = { name = "Libram of Focus", quality = 2, icon = 133738 },
+  [18335] = { name = "Pristine Black Diamond", quality = 3, icon = 134112 },
   [16735] = { name = "Bracers of Valor", quality = 4 }, [12784] = { name = "Arcanite Reaper", quality = 3 } }
 local CRUSADER, STAMINA, HEALTH = 20034, 7457, 20026
+local NECK_SP, NECK_HEAL = 1249057, 1249058
 local SPELLS = { [CRUSADER] = { name = "Enchant Weapon - Crusader", icon = 135913 },
   [STAMINA] = { name = "Enchant Bracer - Minor Stamina", icon = 135913 },
-  [HEALTH] = { name = "Enchant Chest - Major Health", icon = 135913 } }
+  [HEALTH] = { name = "Enchant Chest - Major Health", icon = 135913 },
+  [NECK_HEAL] = { name = "Enchant Necklace - Healing Power", icon = 135913 } }
 -- (what Crusader and Minor Stamina take is in Forever's recipe catalogue, TitheData.lua: 4 Large Brilliant Shards and
 -- 2 Righteous Orbs; 2 Strange Dust. Major Health isn't, and nobody on Grukka's account knows it.)
 
@@ -102,10 +113,10 @@ check(ff.isMatsTracked(CRUSADER) == true and ff.isMatsTracked("Enchant Weapon - 
   and ff.isMatsTracked("|cff71d5ff|Hspell:20034|h[Enchant Weapon - Crusader]|h|r") == true,
   "isMatsTracked knows it by its spell id, its name and its link")
 check(ff.isMatsTracked(STAMINA) == false, "and only it")
--- nobody in the guild has shared the recipe: false and why
+-- nobody in the guild has shared the recipe and it's not in the catalogue: false and why
 local no1, why1 = ff.trackMats(99999, { prof = "Enchanting" })
 check(no1 == false and why1 == "No guild enchanter has shared this recipe yet.", "an unknown enchant: " .. tostring(why1))
-local no2, why2 = ff.trackMats("Thorium Grenade")
+local no2, why2 = ff.trackMats("Imaginary Moon Wand")
 check(no2 == false and why2 == "No guild crafter has shared this recipe yet.", "an unknown craft: " .. tostring(why2))
 -- a crafter knows it but nobody knows what it takes: never a guess
 local no3, why3 = ff.trackMats(HEALTH, { prof = "Enchanting" })
@@ -381,6 +392,102 @@ check(tostring(G.chat[#G.chat]):find("Its reagents aren't known yet.", 1, true),
   .. tostring(G.chat[#G.chat]))
 G.slash("untrack Enchant Bracer - Minor Stamina")
 check(not ff.isMatsTracked(STAMINA) and #G.chat > n0, "/ff untrack stops it")
+
+-- ------------------------------------------ unshared recipes (catalogue & explicit reagents) --
+-- 1. Formula enchant from TitheData.lua with ZERO guild enchanters having it (Beneris Neck Spell Power)
+local okNeck, neck = ff.trackMats(NECK_SP, { prof = "Enchanting", name = "Enchant Necklace - Spell Power" })
+check(okNeck == true and type(neck) == "table", "unshared catalogue enchant tracks: " .. tostring(neck))
+check(neck.name == "Enchant Necklace - Spell Power" and neck.prof == "Enchanting" and neck.spell == NECK_SP,
+  "catalogue enchant fields: " .. FakeGame.serialize(neck))
+check(#neck.reagents == 5, "all 5 reagents from TitheData.lua: " .. FakeGame.serialize(neck.reagents))
+local wantNeck = { [11175] = 5, [11178] = 2, [11176] = 8, [249409] = 2, [249430] = 2 }
+for _, r in ipairs(neck.reagents) do
+  check(wantNeck[r.item] == r.count, "neck reagent " .. tostring(r.item) .. " x" .. tostring(r.count))
+end
+-- Put all 5 reagents in bags: shows "All mats in hand" with NO Ask button (no guild enchanter knows it yet)
+local savedBags0 = G.opts.bags[0]
+G.opts.bags[0] = {
+  { id = 11175, count = 5 }, { id = 11178, count = 2 }, { id = 11176, count = 8 },
+  { id = 249409, count = 2 }, { id = 249430, count = 2 },
+}
+bagsChanged(G)
+check(lineWith(G, "All mats in hand"), "unshared enchant ready says All mats in hand: " .. allText(G))
+check(not lineWith(G, "Ask "), "no Ask button when no guild enchanter knows it: " .. allText(G))
+-- Once Mira (online) later shares Enchant Necklace - Spell Power, Ask Mira appears automatically!
+G.db().shared.crafters["Mira Dawnfeather"].professions.Enchanting.recipes[#G.db().shared.crafters["Mira Dawnfeather"].professions.Enchanting.recipes + 1] = {
+  id = NECK_SP, name = "Enchant Necklace - Spell Power"
+}
+G.ns.ff.ui.crafts = nil
+G.ns.tithe.changed()
+G.ns.matTrack.redraw()
+check(lineWith(G, "Ask Mira"), "Ask Mira appears once a guild enchanter shares it: " .. allText(G))
+-- Clean up Mira's added recipe and bags
+table.remove(G.db().shared.crafters["Mira Dawnfeather"].professions.Enchanting.recipes)
+G.ns.ff.ui.crafts = nil
+G.ns.tithe.changed()
+G.opts.bags[0] = savedBags0
+check(ff.untrackMats(NECK_SP) == true and not ff.isMatsTracked(NECK_SP), "unshared enchant untracks cleanly")
+run(1)
+
+-- 2. Specific crafter requested who doesn't know an unshared catalogue recipe -> still returns crafter error
+local noCrafter, whyCrafter = ff.trackMats(NECK_SP, { prof = "Enchanting", name = "Enchant Necklace - Spell Power", crafter = "Mira" })
+check(noCrafter == false and whyCrafter == "Mira Dawnfeather can't make that, as far as the guild knows.",
+  "specific crafter error preserved: " .. tostring(whyCrafter))
+
+-- 3. Tracking by spell ID alone when C_Spell.GetSpellName resolves the name in TitheData.lua
+local okHeal, heal = ff.trackMats(NECK_HEAL, { prof = "Enchanting" })
+check(okHeal == true and type(heal) == "table" and heal.name == "Enchant Necklace - Healing Power" and #heal.reagents > 0,
+  "tracked by spell ID alone via spell name lookup: " .. FakeGame.serialize(heal))
+check(ff.untrackMats(NECK_HEAL) == true, "untracked spell-only catalogue enchant")
+
+-- 4. /ff track on unshared catalogue recipes (Enchant Necklace - Spell Power & Thorium Grenade)
+G.slash("track Enchant Necklace - Spell Power")
+check(ff.isMatsTracked("Enchant Necklace - Spell Power"), "/ff track unshared enchant works")
+-- Verify crafter discovery works even when tracked by name (key has #n... while guild entry has #s...)
+G.db().shared.crafters["Mira Dawnfeather"].professions.Enchanting.recipes[#G.db().shared.crafters["Mira Dawnfeather"].professions.Enchanting.recipes + 1] = {
+  id = NECK_SP, name = "Enchant Necklace - Spell Power"
+}
+G.ns.ff.ui.crafts = nil
+G.ns.tithe.changed()
+check(G.ns.matTrack.crafterFor(G.ns.matTrack.find("Enchant Necklace - Spell Power")) == "Mira Dawnfeather",
+  "crafterFor discovers guild crafter by name even when tracked without spell id")
+table.remove(G.db().shared.crafters["Mira Dawnfeather"].professions.Enchanting.recipes)
+G.ns.ff.ui.crafts = nil
+G.ns.tithe.changed()
+G.slash("untrack Enchant Necklace - Spell Power")
+check(not ff.isMatsTracked("Enchant Necklace - Spell Power"), "/ff untrack unshared enchant works")
+
+G.slash("track Thorium Grenade")
+check(ff.isMatsTracked("Thorium Grenade") and ff.isMatsTracked(15993), "/ff track Thorium Grenade works from catalogue")
+G.slash("untrack Thorium Grenade")
+check(not ff.isMatsTracked(15993), "/ff untrack Thorium Grenade works")
+
+-- 5. CharPanel.trackEnchant end-to-end: unshared formula enchant (Beneris Neck SP) & unshared item enchant / libram
+local CP = G.ns.char
+local neckData
+for _, e in ipairs(G.ns.charData.ENCHANTS.neck) do
+  if e.spell == NECK_SP then neckData = e break end
+end
+check(neckData ~= nil, "Beneris Neck Spell Power exists in CharData")
+CP.tipRow = nil
+CP.trackEnchant({ data = neckData })
+check(ff.isMatsTracked(NECK_SP) == true, "CharPanel.trackEnchant tracks unshared formula enchant")
+CP.trackEnchant({ data = neckData })
+check(ff.isMatsTracked(NECK_SP) == false, "CharPanel.trackEnchant untracks unshared formula enchant")
+
+local arcanumData
+for _, e in ipairs(G.ns.charData.ENCHANTS.head) do
+  if e.item == 18330 then arcanumData = e break end
+end
+check(arcanumData ~= nil, "Arcanum of Focus exists in CharData")
+CP.trackEnchant({ data = arcanumData })
+check(ff.isMatsTracked(18330) == true, "CharPanel.trackEnchant tracks unshared item enchant / libram")
+local arcTracked = G.ns.matTrack.find(18330)
+check(arcTracked and arcTracked.name == "Arcanum of Focus" and #arcTracked.reagents >= 2,
+  "arcanum tracked with its libram and reagents: " .. FakeGame.serialize(arcTracked))
+CP.trackEnchant({ data = arcanumData })
+check(ff.isMatsTracked(18330) == false, "CharPanel.trackEnchant untracks unshared item enchant / libram")
+run(1)
 
 -- ------------------------------------------------------------ no taint --
 for _, cl in ipairs(clients) do

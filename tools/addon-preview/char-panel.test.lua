@@ -606,7 +606,7 @@ do
   check(plain(first.result:GetText()) == "", "a fresh tip says nothing yet")
   FakeGame.click(A, first.track)
   check(#calls == 1 and calls[1].what == 1220624, "it tracks this enchant, by its spell")
-  check(calls[1].opts.on == link and calls[1].opts.prof == "Enchanting", "for the bracers worn, from Enchanting")
+  check(calls[1].opts.on == link and calls[1].opts.prof == "Enchanting" and calls[1].opts.name == (first.data.recipe or first.data.name), "for the bracers worn, from Enchanting, with its recipe name")
   check(first.track:GetText() == "Tracked" and visible(tip), "it reads Tracked, the tip still open")
   FakeGame.click(A, first.track)
   check(not tracked[1220624] and #calls == 1 and first.track:GetText() == "Track mats", "a click on Tracked stops tracking")
