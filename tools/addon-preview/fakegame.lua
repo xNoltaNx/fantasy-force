@@ -1665,7 +1665,7 @@ function FakeGame.newClient(o)
       local it = item(s.id) or {}
       return { hyperlink = itemLink(s.id) or ("|cffffffff|Hitem:" .. s.id .. "::::|h[x]|h|r"), stackCount = s.count, itemID = s.id,
         isBound = (s.bound or it.bound) and true or false, quality = it.quality or 1, itemName = it.name,
-        iconFileID = it.icon or 134400,
+        iconFileID = s.icon or it.icon or 134400,
         isLocked = client.locks and client.locks[bag .. ":" .. slot] and true or false }
     end,
     GetContainerItemQuestInfo = function(bag, slot)
@@ -1681,8 +1681,9 @@ function FakeGame.newClient(o)
       return n, o.bagFamilies and o.bagFamilies[bag] or 0
     end,
     GetItemCooldown = function(id)
-      local cd = client.itemCooldowns and client.itemCooldowns[tonumber(id) or 0]
-      if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enable or 1 end
+      local nid = tonumber(id) or 0
+      local cd = (client.itemCooldowns and client.itemCooldowns[nid]) or (o.itemCooldowns and o.itemCooldowns[nid])
+      if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enable == nil and 1 or cd.enable end
       return 0, 0, 1
     end,
   }
@@ -2023,7 +2024,11 @@ function FakeGame.newClient(o)
   end
   env.C_Spell = {
     GetSpellName = function(id) local s = spell(id) return s and s.name end,
-    GetSpellTexture = function(id) local s = spell(id) return s and (s.icon or 136240) or nil end,
+    GetSpellTexture = function(id)
+      if type(id) == "string" and o.spellTextures and o.spellTextures[id] ~= nil then return o.spellTextures[id] end
+      local s = spell(id)
+      return s and (s.icon or 136240) or nil
+    end,
     GetSpellLink = function(id)
       local s = spell(id)
       return "|cff71d5ff|Hspell:" .. id .. "|h[" .. (s and s.name or "x") .. "]|h|r"
@@ -4002,6 +4007,14 @@ function FakeGame.runMacroText(client, text)
         if not g then break end
         groups[#groups + 1] = g
         spell = after
+      end
+      if verb == "/use" then
+        local itemID = tonumber(spell:match("^item:(%d+)$"))
+        if itemID or not client.env.GetSpellInfo(spell) then
+          client.uses = client.uses or {}
+          client.uses[#client.uses + 1] = { item = spell, itemID = itemID }
+          if client.opts.onUse then client.opts.onUse(spell, itemID) end
+        end
       end
       if #groups == 0 then
         FakeGame.cast(client, spell, nil)

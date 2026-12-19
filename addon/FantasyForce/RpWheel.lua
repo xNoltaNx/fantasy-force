@@ -153,11 +153,13 @@ wheel.HUB_DARK = 0.6
 -- Director marked); at 0.1 it stands 14 (0.21), its faintest rim 8, clearly behind yet still there; at 0.07 the
 -- faintest drops to 5.
 wheel.BACK_ALPHA, wheel.BACK_T = 0.1, 0.12
-wheel.back, wheel.backTo, wheel.front = 0, 0, nil
+wheel.back, wheel.backTo, wheel.front, wheel.frontDim = 0, 0, nil, false
 
--- Sends the pie back behind a ring round slice b; nil brings it forward again. Eased each frame (wheel.step).
-function wheel.sendBack(b)
-  if b then wheel.backTo, wheel.front = 1, b else wheel.backTo = 0 end
+-- Sends the pie back behind a ring round slice b; nil brings it forward again. dimFront: a 2nd-level sub-nest is open,
+-- so b dims back with the rest of the main pie too. Eased each frame (wheel.step).
+function wheel.sendBack(b, dimFront)
+  if b then wheel.backTo, wheel.front, wheel.frontDim = 1, b, dimFront and true or false
+  else wheel.backTo, wheel.frontDim = 0, false end
 end
 
 -- Which slice the direction (dx, dy) from the middle picks, as Maya's marking menus: by its angle alone, however far
@@ -258,6 +260,7 @@ end
 
 -- Shared with the fly-out (RpActions.lua): one look for every round button.
 wheel.roundButton, wheel.sizeRound, wheel.outCubic, wheel.outBack = roundButton, sizeRound, outCubic, outBack
+wheel.greyed, wheel.smooth = greyed, smooth
 
 -- 3-slice dark obsidian + gold-rimmed capsule from RpChip.tga (shared by the centre Say/Group chip and reagent count
 -- badges so both speak the exact same visual language with zero new .tga files).
@@ -330,8 +333,13 @@ function wheel.setCount(b, s)
   local badge = b and b.countBadge
   local c = b and b.count
   if not (badge and c) then return end
-  local A = ns.rpActions
-  local info = A and A.reagentInfo and A.reagentInfo(s) or nil
+  local info
+  if type(s) == "table" and s.campfire and type(s.count) == "number" then
+    info = { count = s.count, name = s.name }
+  else
+    local A = ns.rpActions
+    info = A and A.reagentInfo and A.reagentInfo(s) or nil
+  end
   if not info then
     c:SetText("")
     c:Hide()
@@ -804,7 +812,7 @@ function wheel.open(at, held)
     return
   end
   wheel.at, wheel.held, wheel.aimed, wheel.strayed = at, (at and held) and true or false, nil, false
-  wheel.back, wheel.backTo, wheel.front = 0, 0, nil
+  wheel.back, wheel.backTo, wheel.front, wheel.frontDim = 0, 0, nil, false
   wheel.refresh()
   local n = #wheel.list
   for i = 1, n do
@@ -923,9 +931,9 @@ function wheel.step(elapsed)
   local moving, sum, n = false, 0, 0
   for i = 1, #wheel.list do
     local b = wheel.slices[i]
-    -- the slice in front keeps its picture, its name giving way to the ring's
+    -- the slice in front keeps its picture, its name giving way to the ring's (dims too behind a 2nd-level sub-nest)
     local fade, grey, named = 1, 0, 1 - back
-    if b ~= wheel.front then fade, grey, named = fadeBack, back, 1 end
+    if b ~= wheel.front or wheel.frontDim then fade, grey, named = fadeBack, back, 1 end
     if fade ~= b.fade or grey ~= b.grey or named ~= b.named then b.fade, b.grey, b.named, b.drawnP = fade, grey, named, nil end
     local t = dt
     if b.delay > 0 then -- still waiting its turn; what's left of the frame after it moves it
@@ -1134,7 +1142,15 @@ function wheel.tipLines(tt, s)
     try(tt.AddLine, tt, "Click: its spells, in a ring round it. Held wheel key: flick to it, then on to a spell. "
       .. "Right-click: pick a line.", 1, 0.82, 0, true)
   elseif s.silent then
-    try(tt.AddLine, tt, "Click: open it silently. Right-click: pick a line.", 1, 0.82, 0, true)
+    local A = ns.rpActions
+    local hasFire = s.key == "cooking" and not try(InCombatLockdown) and A and A.campfireKits and #A.campfireKits() > 0
+    if hasFire then
+      try(tt.AddLine, tt, "Click: open Cooking. Slide out: build a campfire.", 1, 0.82, 0, true)
+    else
+      local act = s.casts and "cast it silently." or "open it silently."
+      local right = (s.lines and #s.lines > 0) and " Right-click: pick a line." or ""
+      try(tt.AddLine, tt, "Click: " .. act .. right, 1, 0.82, 0, true)
+    end
   else
     local other = rp.wayFor(s) == "group" and "/say" or "your group"
     try(tt.AddLine, tt, "Click: a random line (" .. #s.lines .. "), to " .. rp.chatTo(false, s) .. ". Shift: " .. other

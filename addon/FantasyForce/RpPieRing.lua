@@ -56,9 +56,12 @@ local G = { DEAD = 16, RING = 64, STEP = 72 * pi / 180, SPREAD = 220 * pi / 180,
 ns.rpPieRing = G
 G.kinds = {} -- what a ring can be: a fly-out's spells, the character's sets, what only speaks (Talk)
 G.buttons = {} -- the ring's round buttons, made once
+G.subButtons = {} -- 2nd-level sub-nest buttons (Cooking -> Campfire Kits), made once
 G.gates = {} -- each ring's gate, made once
 G.armed = {} -- the rings as the snippets know them, in order
 G.cur = nil -- the ring out now: { mode = "held" or "tap", ring, slice, rx, ry, angles, layout, geo (a bubble's) }
+G.sub = nil -- 2nd-level sub-nest out now: { mode, parentBtn, items, rx, ry, angles, geo, layout, leaveT }
+G.subBack, G.subBackTo, G.subFront, G.SUB_GRACE = 0, 0, nil, 0.15
 
 -- The bubble. B_DEAD: its middle, where nothing is picked; B_RING: its choices' least radius round its middle (more
 -- when they'd touch); B_PAD: from a choice at its largest to the rim; B_NECK: the least room from its slice to it, for
@@ -170,9 +173,10 @@ end
 -- The one a direction (dx, dy) from the ring's middle picks: by its angle alone; one only: it; nil in the middle
 -- (dead across, G.DEAD unless said), or toward gap (a bubble's tail, where none sits). Mirrors the release snippet's
 -- own pick (G.CLICK), which is what casts.
-function G.pick(angles, dx, dy, gap, dead)
+function G.pick(angles, dx, dy, gap, dead, strictDead)
   local k = #angles
-  if k == 1 then return 1 end
+  if k < 1 then return nil end
+  if k == 1 and not strictDead then return 1 end
   dead = dead or G.DEAD
   if dx * dx + dy * dy < dead * dead then return nil end
   local a, best, pick = atan2(dx, dy), nil, nil
@@ -199,18 +203,18 @@ end
 -- at most B_REACH to stay clear of the pie); as it falls when no turn does. Returns { x, y (its middle, from the
 -- slice), R, r, dead, angles (each choice's round its middle, clockwise from straight up, from its tail on), gap (the
 -- angle toward the slice), dir (the way out from the slice) }.
-function G.bubble(k, s, spots, screen)
+function G.bubble(k, s, spots, screen, minClear)
   local r, R = G.bubbleSize(k)
   local big = wheel.BTN * wheel.HOVER / 2
   local far = sqrt(s.x * s.x + s.y * s.y)
   for _, o in ipairs(spots or {}) do far = max(far, sqrt(o.x * o.x + o.y * o.y)) end
-  local clear = far + big + G.B_CLEAR + R -- its middle at least this far from the pie's
+  local clear = max(far + big, minClear or 0) + G.B_CLEAR + R -- its middle at least this far from the pie's
   local least = big + G.B_NECK + R -- and this far from its slice's
   local d2 = s.x * s.x + s.y * s.y
-  local function place(dir)
+  local function place(dir, noClear)
     local ux, uy = sin(dir), cos(dir)
     local along = s.x * ux + s.y * uy
-    local len = max(least, -along + sqrt(max(0, along * along - d2 + clear * clear)))
+    local len = noClear and least or max(least, -along + sqrt(max(0, along * along - d2 + clear * clear)))
     return ux * len, uy * len, len
   end
   local function whole(bx, by)
@@ -230,6 +234,16 @@ function G.bubble(k, s, spots, screen)
         if len <= least + G.B_REACH and whole(tx, ty) then dir, bx, by, found = d, tx, ty, true break end
       end
       if found then break end
+    end
+    if not found then
+      for t = 0, 18 do
+        for _, sg in ipairs(t == 0 and { 0 } or { t, -t }) do
+          local d = out + sg * pi / 18
+          local tx, ty = place(d, true)
+          if whole(tx, ty) then dir, bx, by, found = d, tx, ty, true break end
+        end
+        if found then break end
+      end
     end
   end
   local gap = (dir + pi) % TAU
@@ -562,6 +576,16 @@ function G.held() return G.heldRing() ~= nil end
 -- in it set on whoever needs it now (RpActions' pickFor, RpBuffs.lua), for the release's snippet to run if it picks
 -- it (nothing when nobody needs it); the pick kept on its item for its line. In a fight the armed macros stay.
 function G.preRelease()
+  G.subRelease = nil
+  if G.sub and not inCombat() then
+    local idx = G.subPicked()
+    local item = idx and G.sub.items[idx] or nil
+    G.subRelease = { item = item }
+    local b = P.button
+    if b then b:SetAttribute("ff-ring", nil) end
+    P.setCast(item and item.macro or nil)
+    return
+  end
   local r = G.heldRing()
   local ring = r and G.armed[r]
   if not ring then return end
@@ -582,6 +606,11 @@ end
 -- Forever) closing the pie changes our Escape binding, and the game then blocks a /say sent after it in the same key
 -- (the Director, build 14: a portal's line, "the game blocked that line (UNKNOWN())"; the picker had the same, 17 Dec).
 function G.released(sent)
+  if G.subRelease then
+    G.subRelease = nil
+    wheel.close()
+    return
+  end
   local b = P.button
   local r = b and tonumber(b:GetAttribute("ff-ring"))
   local j = b and tonumber(b:GetAttribute("ff-picked"))
@@ -639,10 +668,31 @@ function G.button(j)
   rb.plate:SetPoint("BOTTOMRIGHT", rb.label, "BOTTOMRIGHT", 5, -3)
   rb.label:SetAlpha(0)
   rb.plate:SetAlpha(0)
+  local pip = newFrame("Frame", nil, rb)
+  if pip then
+    pip:EnableMouse(false)
+    pip:SetSize(9, 9)
+    pip.disc = pip:CreateTexture(nil, "BACKGROUND")
+    pip.disc:SetAllPoints(pip)
+    pip.disc:SetTexture(wheel.DISC_TEX)
+    try(pip.disc.SetVertexColor, pip.disc, 0.08, 0.06, 0.04, 1)
+    pip.ring = pip:CreateTexture(nil, "OVERLAY")
+    pip.ring:SetAllPoints(pip)
+    pip.ring:SetTexture(wheel.RING_TEX)
+    pip:Hide()
+    rb.subPip = pip
+  end
   rb:SetScript("OnClick", function(self, mouse) pcall(G.click, self, mouse) end)
   rb:SetScript("OnEnter", function(self)
     self.hover = true
-    if self.kind and self.kind.tip and G.cur and G.cur.mode == "tap" then pcall(self.kind.tip, self) end
+    if G.cur and G.cur.mode == "tap" then
+      if self.subItems and #self.subItems > 0 and not inCombat() then
+        pcall(G.openSub, "tap", self, self.subItems)
+      elseif G.sub and G.sub.parentBtn ~= self then
+        pcall(G.foldSub)
+      end
+      if self.kind and self.kind.tip then pcall(self.kind.tip, self) end
+    end
   end)
   rb:SetScript("OnLeave", function(self) self.hover = false hideTooltip() end)
   rb:SetScript("OnMouseDown", function(self) self.pressed = true end)
@@ -700,6 +750,8 @@ function G.open(mode, ring)
     end
   end
   if #items < 2 then return end
+  G.foldSub(true)
+  G.subBack, G.subBackTo, G.subFront = 0, 0, nil
   G.cur = { mode = mode, ring = ring, slice = slice, rx = rx, ry = ry, angles = angles, geo = geo,
     layout = geo and "bubble" or "ring" }
   local ox, oy = rx - cx, ry - cy
@@ -714,9 +766,13 @@ function G.open(mode, ring)
     rb.from = { x = ox, y = oy }
     rb.spot = { x = ox + sin(angles[j]) * r, y = oy + cos(angles[j]) * r }
     if rb.icon:SetTexture(item.icon) == false then rb.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
-    try(rb.icon.SetDesaturated, rb.icon, item.grey and true or false)
+    rb.drawnGrey = nil
+    wheel.greyed(rb.icon, item.grey and 1 or 0)
+    wheel.greyed(rb.ring, 0)
     rb.label:SetText(item.label)
     wheel.setCount(rb, item.opt)
+    rb.subItems = G.subItemsFor(item.opt)
+    G.placeSubPip(rb)
     rb.label:ClearAllPoints()
     if geo then
       bubbleLabel(rb, angles[j], geo.gap)
@@ -726,29 +782,37 @@ function G.open(mode, ring)
       rb.label:SetPoint("RIGHT", rb, "LEFT", -8, 0)
     end
     rb.p, rb.h, rb.hover, rb.pressed = 0, 0, false, false
-    -- out of the bubble's middle once it's on its way; round a ring, out of its slice (stagger capped at OPEN_SPREAD)
-    rb.delay = (geo and G.B_LAG or 0) + (j - 1) * stagger
+    -- out of the bubble's middle once it's on its way; round a ring, out of its slice (capped so big rings open fast)
+    local step = #items > 1 and min(0.03, 0.24 / (#items - 1)) or 0
+    rb.delay = (geo and G.B_LAG or 0) + (j - 1) * step
   end
   if geo then G.bubbleOut(ox - geo.x, oy - geo.y, ox, oy, geo) end
   for j = #items + 1, #G.buttons do
     local rb = G.buttons[j]
-    rb.item, rb.kind, rb.opt, rb.sit, rb.p = nil, nil, nil, nil, 0
+    rb.item, rb.kind, rb.opt, rb.sit, rb.subItems, rb.p = nil, nil, nil, nil, nil, 0
+    if rb.subPip then rb.subPip:Hide() end
     wheel.setCount(rb, nil)
     rb:Hide()
   end
   hideTooltip()
 end
 
--- Refreshes reagent counts on an open ring/bubble's buttons (called when bags change while open).
+-- Refreshes reagent counts and 2nd-level Cooking campfire kits on an open ring/bubble (called on bag updates).
 function G.refreshCounts()
   if not G.cur then return end
   for _, rb in ipairs(G.buttons) do
-    if rb.item then wheel.setCount(rb, rb.opt) end
+    if rb.item then
+      wheel.setCount(rb, rb.opt)
+      rb.subItems = G.subItemsFor(rb.opt)
+      G.placeSubPip(rb)
+    end
   end
+  G.refreshSub()
 end
 
 -- The ring folds back (now: at once).
 function G.fold(now)
+  G.foldSub(now)
   G.cur = nil
   for _, rb in ipairs(G.buttons) do
     rb.hover = false
@@ -787,12 +851,24 @@ function G.step(dt)
   end
   c = G.cur
   local aimed, mx, my
-  if c and c.mode == "held" then
+  if c then
     mx, my = wheel.cursor()
-    local geo = c.geo
-    aimed = G.pick(c.angles, mx - c.rx, my - c.ry, geo and geo.gap, geo and geo.dead)
+    if c.mode == "held" then
+      local geo = c.geo
+      aimed = G.pick(c.angles, mx - c.rx, my - c.ry, geo and geo.gap, geo and geo.dead)
+    end
   end
-  G.stepBubble(dt, c, mx, my)
+  G.updateSubState(dt, c, aimed, mx, my)
+  G.subBackTo = (G.sub ~= nil) and 1 or 0
+  if G.sub then G.subFront = G.sub.parentBtn end
+  if G.subBack ~= G.subBackTo then
+    local s = dt / wheel.BACK_T
+    G.subBack = G.subBack < G.subBackTo and min(G.subBackTo, G.subBack + s) or max(G.subBackTo, G.subBack - s)
+    if G.subBack == 0 then G.subFront = nil end
+  end
+  local subBack = wheel.smooth(G.subBack)
+  local fadeSubBack = 1 - (1 - wheel.BACK_ALPHA) * subBack
+  G.stepBubble(dt, c, mx, my, fadeSubBack, subBack)
   for j, rb in ipairs(G.buttons) do
     if rb.item then
       local t = dt
@@ -801,18 +877,23 @@ function G.step(dt)
         if rb.delay > 0 then t = 0 else t, rb.delay = -rb.delay, 0 end
       end
       if c then rb.p = min(1, rb.p + t / wheel.OPEN_T) else rb.p = max(0, rb.p - dt / wheel.CLOSE_T) end
-      if c and c.mode == "held" then rb.hover = (j == aimed) end
-      local g = (c and rb.hover) and 1 or 0
+      if c and c.mode == "held" then rb.hover = (not G.sub) and (j == aimed) or false end
+      local g = (c and rb.hover and (not G.sub or rb == G.subFront)) and 1 or 0
       if rb.h < g then rb.h = min(g, rb.h + dt / wheel.HOVER_T) elseif rb.h > g then rb.h = max(g, rb.h - dt / wheel.HOVER_T) end
-      G.draw(rb)
+      local isFront = rb == G.subFront
+      local fade = isFront and 1 or fadeSubBack
+      local grey = isFront and 0 or subBack
+      local named = isFront and (1 - subBack) or 1
+      G.draw(rb, fade, grey, named)
     end
   end
-  -- the pie behind the ring sits back (its slice in front: the ring's middle, where you came from); closing, it folds
-  -- away from where it sat
-  if wheel.isOpen then wheel.sendBack(c and c.slice or nil) end
+  G.stepSub(dt, mx, my)
+  -- the pie behind the ring sits back (its slice in front: the ring's middle, where you came from; dimmed too when a
+  -- 2nd-level sub-nest is open); closing, it folds away from where it sat
+  if wheel.isOpen then wheel.sendBack(c and c.slice or nil, G.sub ~= nil) end
 end
 
-function G.draw(rb)
+function G.draw(rb, fade, grey, named)
   if rb.p <= 0 then
     if rb:IsShown() then rb:Hide() end
     return
@@ -822,9 +903,18 @@ function G.draw(rb)
   rb:ClearAllPoints()
   rb:SetPoint("CENTER", wheel.frame, "CENTER", rb.from.x + (rb.spot.x - rb.from.x) * e, rb.from.y + (rb.spot.y - rb.from.y) * e)
   wheel.sizeRound(rb, wheel.BTN * (0.4 + 0.6 * wheel.outCubic(rb.p)) * (1 + (wheel.HOVER - 1) * rb.h), rb.h)
-  rb:SetAlpha((rb.item.grey and G.GREY or 1) * wheel.outCubic(min(1, rb.p * 1.6)))
-  rb.label:SetAlpha(rb.h)
-  rb.plate:SetAlpha(rb.h * 0.65)
+  rb:SetAlpha((rb.item.grey and G.GREY or 1) * wheel.outCubic(min(1, rb.p * 1.6)) * (fade or 1))
+  local g = rb.item.grey and 1 or (grey or 0)
+  if rb.drawnGrey ~= g then
+    rb.drawnGrey = g
+    wheel.greyed(rb.icon, g)
+    wheel.greyed(rb.ring, grey or 0)
+  end
+  rb.label:SetAlpha(rb.h * (named or 1))
+  rb.plate:SetAlpha(rb.h * 0.65 * (named or 1))
+  if rb.subPip and rb.subPip:IsShown() then
+    rb.subPip:SetAlpha(named or 1)
+  end
   local mouse = G.cur ~= nil and G.cur.mode == "tap" and rb.p >= wheel.MOUSE_AT
   if rb.mouse ~= mouse then
     rb.mouse = mouse
@@ -843,12 +933,11 @@ G.BEADS = { { 16, 0.28 }, { 11, 0.72 } }
 
 local function tint(tex, r, g, b) try(tex.SetVertexColor, tex, r, g, b, 1) end
 
-function G.makeBubble()
-  if G.bub then return G.bub end
+function G.createBubbleFrame(levelOffset)
   local f = wheel.frame and newFrame("Frame", nil, wheel.frame)
   if not f then return nil end
   f:SetSize(1, 1)
-  try(f.SetFrameLevel, f, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 10)
+  try(f.SetFrameLevel, f, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + (levelOffset or 10))
   f.disc = f:CreateTexture(nil, "BACKGROUND")
   f.disc:SetPoint("CENTER", f, "CENTER", 0, 0)
   f.disc:SetTexture(G.B_TEX)
@@ -883,13 +972,22 @@ function G.makeBubble()
   f.p = 0
   f:EnableMouse(false)
   f:Hide()
-  G.bub = f
   return f
 end
 
+function G.makeBubble()
+  if not G.bub then G.bub = G.createBubbleFrame(10) end
+  return G.bub
+end
+
+function G.makeSubBubble()
+  if not G.subBub then G.subBub = G.createBubbleFrame(20) end
+  return G.subBub
+end
+
 -- A bubble on its way out: from the slice at (sx, sy) to its middle at (bx, by), offsets from the wheel's middle.
-function G.bubbleOut(sx, sy, bx, by, geo)
-  local f = G.makeBubble()
+function G.bubbleOut(sx, sy, bx, by, geo, target)
+  local f = target or G.makeBubble()
   if not f then return end
   if f.geo ~= geo then f.p = 0 end
   f.geo, f.sx, f.sy, f.bx, f.by = geo, sx, sy, bx, by
@@ -897,17 +995,18 @@ end
 
 -- One frame of the bubble: nearer out while a bubble's open (c), else back into its slice; its glint toward the mouse
 -- (mx, my) while the key is held.
-function G.stepBubble(dt, c, mx, my)
+function G.stepBubble(dt, c, mx, my, fade, grey)
   local f = G.bub
   if not f then return end
   local out = c and c.geo ~= nil and f.geo == c.geo
   if out then f.p = min(1, f.p + dt / wheel.OPEN_T) else f.p = max(0, f.p - dt / wheel.CLOSE_T) end
   f.closing = not out
-  G.drawBubble(f, out and c.mode == "held" and mx and (mx - c.rx), out and c.mode == "held" and my and (my - c.ry))
+  local aim = out and c.mode == "held" and not G.sub and mx
+  G.drawBubble(f, aim and (mx - c.rx), aim and (my - c.ry), fade, grey)
 end
 
 -- Opening, it travels out of its slice and grows; closing, it shrinks where it is, its choices folding into its middle.
-function G.drawBubble(f, dx, dy)
+function G.drawBubble(f, dx, dy, fade, grey)
   if f.p <= 0 or not f.geo then
     if f:IsShown() then f:Hide() end
     return
@@ -925,7 +1024,14 @@ function G.drawBubble(f, dx, dy)
   f.hub:SetSize(hub, hub)
   f.hubDisc:SetSize(hub, hub)
   f.hubDisc:SetAlpha(wheel.HUB_DARK)
-  f:SetAlpha(wheel.outCubic(min(1, f.p * 1.6)))
+  f:SetAlpha(wheel.outCubic(min(1, f.p * 1.6)) * (fade or 1))
+  grey = grey or 0
+  if f.drawnGrey ~= grey then
+    f.drawnGrey = grey
+    wheel.greyed(f.disc, grey)
+    wheel.greyed(f.hub, grey)
+    for _, bead in ipairs(f.beads) do wheel.greyed(bead.ring, grey) end
+  end
   -- the tail: along the line back to the slice, between the bubble's rim and the slice's
   local tx, ty = f.sx - x, f.sy - y
   local d = sqrt(tx * tx + ty * ty)
@@ -939,7 +1045,7 @@ function G.drawBubble(f, dx, dy)
   end
   -- the glint on the middle's rim, toward the mouse, outside the dead zone
   local dot = f.aimDot
-  local m = dx and sqrt(dx * dx + dy * dy) or 0
+  local m = (dx and grey < 0.5) and sqrt(dx * dx + dy * dy) or 0
   if m < geo.dead then
     if dot:IsShown() then dot:Hide() end
   else
@@ -950,15 +1056,330 @@ function G.drawBubble(f, dx, dy)
   end
 end
 
+-- ---------------------------------------------------- 2nd-level sub-nest --
+-- Cooking -> Build Fire: carried Campfire Kits pop out in a 2nd-level sub-bubble (or sub-ring) off Cooking, out of
+-- combat only. Reuses the exact same bubble disc, beads, round buttons, and count badges; dims & greys the Professions
+-- bubble behind to ~0.10 opacity (House trial lesson "Nested radials: the level behind").
+
+function G.subItemsFor(opt)
+  if type(opt) ~= "table" or opt.key ~= "cooking" or inCombat() then return nil end
+  local kits = A.campfireKits and A.campfireKits() or {}
+  return #kits > 0 and kits or nil
+end
+
+function G.placeSubPip(rb)
+  local pip = rb and rb.subPip
+  if not pip then return end
+  if rb.subItems and #rb.subItems > 0 and not inCombat() then
+    local a = rb.angle or 0
+    local r = wheel.BTN / 2 + 2
+    pip:ClearAllPoints()
+    pip:SetPoint("CENTER", rb, "CENTER", sin(a) * r, cos(a) * r)
+    pip:SetAlpha(1)
+    pip:Show()
+  else
+    pip:Hide()
+  end
+end
+
+function G.campfireTipLines(tt, s)
+  local kit = s and s.kit
+  if not kit then return end
+  try(tt.SetText, tt, kit.label)
+  if inCombat() then
+    try(tt.AddLine, tt, "Uses out of combat.", 0.5, 0.85, 1, true)
+  else
+    try(tt.AddLine, tt, "Builds a campfire. (" .. tostring(kit.count or 0) .. " in bags)", 0.5, 0.85, 1, true)
+    local cd = A.itemCooldown and A.itemCooldown(kit.itemID) or 0
+    if cd > 0 then
+      try(tt.AddLine, tt, "Cooldown: " .. R.restClock(cd), 1, 0.5, 0.3, true)
+    end
+  end
+  try(tt.AddLine, tt, "Click: build a campfire silently.", 1, 0.82, 0, true)
+  try(tt.Show, tt)
+end
+
+function G.subButton(j)
+  local sb = G.subButtons[j]
+  if sb then return sb end
+  sb = newFrame("Button", nil, wheel.frame)
+  if not sb then return nil end
+  wheel.roundButton(sb, R.ICON_DIR .. "Spell_Fire_Fire", wheel.ICON_FRAC, wheel.CROP)
+  wheel.addCount(sb)
+  try(sb.RegisterForClicks, sb, "LeftButtonUp", "RightButtonUp")
+  try(sb.SetHitRectInsets, sb, -4, -4, -4, -4)
+  try(sb.SetFrameLevel, sb, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + 22)
+  sb.isSub = true
+  sb.p, sb.h, sb.delay = 0, 0, 0
+  sb.label = sb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  sb.plate = sb:CreateTexture(nil, "BORDER")
+  sb.plate:SetColorTexture(0, 0, 0, 1)
+  sb.plate:SetPoint("TOPLEFT", sb.label, "TOPLEFT", -5, 3)
+  sb.plate:SetPoint("BOTTOMRIGHT", sb.label, "BOTTOMRIGHT", 5, -3)
+  sb.label:SetAlpha(0)
+  sb.plate:SetAlpha(0)
+  sb:SetScript("OnClick", function(self, mouse) pcall(G.clickSub, self, mouse) end)
+  sb:SetScript("OnEnter", function(self)
+    self.hover = true
+    if G.sub and G.sub.mode == "tap" then pcall(wheel.tip, self) end
+  end)
+  sb:SetScript("OnLeave", function(self) self.hover = false hideTooltip() end)
+  sb:SetScript("OnMouseDown", function(self) self.pressed = true end)
+  sb:SetScript("OnMouseUp", function(self) self.pressed = false end)
+  sb:EnableMouse(false)
+  sb:Hide()
+  G.subButtons[j] = sb
+  return sb
+end
+
+function G.clickSub(sb, mouse)
+  if not (sb and sb.item and G.sub and G.sub.mode == "tap") then return end
+  if mouse == "RightButton" then return end
+  if inCombat() then
+    print_("Campfire kits can only be used out of combat.")
+    return
+  end
+  wheel.close()
+end
+
+local function subSig(items)
+  local parts = {}
+  for i, it in ipairs(items or {}) do parts[i] = tostring(it.key) .. ":" .. tostring(it.item) end
+  return table.concat(parts, ",")
+end
+
+function G.openSub(mode, parentBtn, items, force)
+  if inCombat() or not G.cur or not parentBtn or type(items) ~= "table" or #items == 0 then return end
+  local sig = subSig(items)
+  if not force and G.sub and G.sub.mode == mode and G.sub.parentBtn == parentBtn and G.sub.sig == sig then return end
+  local cx, cy = wheel.centre()
+  if not (wheel.frame and cx) then return end
+  local c = G.cur
+  local ox, oy = c.rx - cx, c.ry - cy
+  local cookX, cookY = cx + parentBtn.spot.x, cy + parentBtn.spot.y
+  local cs = { x = parentBtn.spot.x - ox, y = parentBtn.spot.y - oy }
+  local sw, sh = num(try(UIParent.GetWidth, UIParent), 1024), num(try(UIParent.GetHeight, UIParent), 768)
+  local rx, ry, angles, geo
+  if G.mode() == "bubble" then
+    local profSpots = {}
+    for _, rb in ipairs(G.buttons) do
+      if rb.item and rb.spot then profSpots[#profSpots + 1] = { x = rb.spot.x - ox, y = rb.spot.y - oy } end
+    end
+    geo = G.bubble(#items, cs, profSpots, { x = c.rx, y = c.ry, w = sw, h = sh }, c.geo and c.geo.R or nil)
+    rx, ry, angles = cookX + geo.x, cookY + geo.y, geo.angles
+  else
+    local out = atan2(cookX - c.rx, cookY - c.ry)
+    local fitted, step = G.fit(#items, out, cookX, cookY, c.rx, c.ry)
+    rx, ry, angles = cookX, cookY, G.angles(#items, fitted, step)
+  end
+  G.sub = { mode = mode, parentBtn = parentBtn, items = items, rx = rx, ry = ry, angles = angles, geo = geo,
+    layout = geo and "bubble" or "ring", leaveT = 0, sig = sig }
+  local sox, soy = rx - cx, ry - cy
+  local r = geo and geo.r or G.radius(#items)
+  for j, kit in ipairs(items) do
+    local sb = G.subButton(j)
+    if not sb then break end
+    sb.item, sb.opt, sb.known, sb.angle = kit, kit, true, angles[j]
+    sb.sit = { label = kit.label, tip = G.campfireTipLines, kit = kit }
+    sb.from = { x = sox, y = soy }
+    sb.spot = { x = sox + sin(angles[j]) * r, y = soy + cos(angles[j]) * r }
+    if sb.icon:SetTexture(kit.icon) == false then sb.icon:SetTexture(R.ICON_DIR .. "Spell_Fire_Fire") end
+    sb.label:SetText(kit.label)
+    wheel.setCount(sb, kit)
+    sb.label:ClearAllPoints()
+    if geo then
+      bubbleLabel(sb, angles[j], geo.gap)
+    elseif sin(angles[j]) >= 0 then
+      sb.label:SetPoint("LEFT", sb, "RIGHT", 8, 0)
+    else
+      sb.label:SetPoint("RIGHT", sb, "LEFT", -8, 0)
+    end
+    sb.p, sb.h, sb.hover, sb.pressed = 0, 0, false, false
+    sb.delay = (geo and G.B_LAG or 0) + (j - 1) * 0.03
+  end
+  if geo then G.bubbleOut(parentBtn.spot.x, parentBtn.spot.y, sox, soy, geo, G.makeSubBubble()) end
+  for j = #items + 1, #G.subButtons do
+    local sb = G.subButtons[j]
+    sb.item, sb.opt, sb.sit, sb.p = nil, nil, nil, 0
+    wheel.setCount(sb, nil)
+    sb:Hide()
+  end
+end
+
+function G.foldSub(now)
+  G.sub = nil
+  for _, sb in ipairs(G.subButtons) do
+    sb.hover = false
+    if sb.mouse then sb:EnableMouse(false) sb.mouse = false end
+    if now then sb.p = 0 sb:Hide() end
+  end
+  local f = G.subBub
+  if now and f then
+    f.p = 0
+    f:Hide()
+  end
+end
+
+function G.refreshSub()
+  local sub = G.sub
+  if not sub then return end
+  if inCombat() then return G.foldSub(true) end
+  local kits = A.campfireKits and A.campfireKits() or {}
+  if #kits == 0 then return G.foldSub(true) end
+  if subSig(kits) ~= sub.sig then
+    G.openSub(sub.mode, sub.parentBtn, kits, true)
+    return
+  end
+  sub.items = kits
+  for j, kit in ipairs(kits) do
+    local sb = G.subButtons[j]
+    if sb and sb.item then
+      sb.item, sb.opt = kit, kit
+      sb.sit.kit = kit
+      wheel.setCount(sb, kit)
+    end
+  end
+end
+
+function G.subPicked()
+  local sub = G.sub
+  if not sub then return nil end
+  local mx, my = wheel.cursor()
+  local geo = sub.geo
+  return G.pick(sub.angles, mx - sub.rx, my - sub.ry, geo and geo.gap, geo and geo.dead, true)
+end
+
+local function cursorInSubZone(sub, mx, my)
+  local pb = sub.parentBtn
+  if pb and pb:IsShown() and try(pb.IsMouseOver, pb, 6, -6, -6, 6) then return true end
+  for _, sb in ipairs(G.subButtons) do
+    if sb.item and sb:IsShown() and try(sb.IsMouseOver, sb, 6, -6, -6, 6) then return true end
+  end
+  local rad = sub.geo and (sub.geo.R + 6) or (G.radius(#sub.items) + wheel.BTN * 0.75)
+  if (mx - sub.rx) ^ 2 + (my - sub.ry) ^ 2 <= rad * rad then return true end
+  local ax, ay
+  if pb then ax, ay = pb:GetCenter() end
+  if ax and ay then
+    local bx, by = sub.rx, sub.ry
+    local vx, vy = bx - ax, by - ay
+    local l2 = vx * vx + vy * vy
+    if l2 > 0 then
+      local t = ((mx - ax) * vx + (my - ay) * vy) / l2
+      if t >= 0 and t <= 1 then
+        local px, py = ax + vx * t, ay + vy * t
+        local half = wheel.BTN * 0.75
+        if (mx - px) ^ 2 + (my - py) ^ 2 <= half * half then return true end
+      end
+    end
+  end
+  return false
+end
+
+function G.updateSubState(dt, c, aimed, mx, my)
+  if not c then
+    if G.sub then G.foldSub() end
+    return
+  end
+  if inCombat() then
+    if G.sub then G.foldSub(true) end
+    return
+  end
+  if c.mode == "held" then
+    if G.sub then
+      local backR = max(G.B_DEAD + 10, (c.geo and c.geo.r or G.RING) * 0.5)
+      if (mx - c.rx) ^ 2 + (my - c.ry) ^ 2 < backR * backR then G.foldSub() end
+    elseif aimed then
+      local cb = G.buttons[aimed]
+      if cb and cb.item and cb.subItems and #cb.subItems > 0 then
+        local ux, uy = sin(cb.angle), cos(cb.angle)
+        local proj = (mx - c.rx) * ux + (my - c.ry) * uy
+        local profR = c.geo and c.geo.r or G.radius(#c.angles)
+        if proj > profR + wheel.BTN / 2 + 4 then
+          G.openSub("held", cb, cb.subItems)
+        end
+      end
+    end
+  elseif G.sub and G.sub.mode == "tap" then
+    local hovered = G.sub.parentBtn and G.sub.parentBtn.hover
+    if not hovered then
+      for _, sb in ipairs(G.subButtons) do if sb.item and sb.hover then hovered = true break end end
+    end
+    if hovered or cursorInSubZone(G.sub, mx, my) then
+      G.sub.leaveT = 0
+    else
+      G.sub.leaveT = (G.sub.leaveT or 0) + dt
+      if G.sub.leaveT >= G.SUB_GRACE then G.foldSub() end
+    end
+  end
+end
+
+function G.stepSub(dt, mx, my)
+  local sub = G.sub
+  local f = G.subBub
+  if f then
+    local out = sub and sub.geo ~= nil and f.geo == sub.geo
+    if out then f.p = min(1, f.p + dt / wheel.OPEN_T) else f.p = max(0, f.p - dt / wheel.CLOSE_T) end
+    f.closing = not out
+    G.drawBubble(f, out and sub.mode == "held" and mx and (mx - sub.rx), out and sub.mode == "held" and my and (my - sub.ry), 1, 0)
+  end
+  local subAimed
+  if sub and sub.mode == "held" and mx then
+    local geo = sub.geo
+    subAimed = G.pick(sub.angles, mx - sub.rx, my - sub.ry, geo and geo.gap, geo and geo.dead, true)
+  end
+  for j, sb in ipairs(G.subButtons) do
+    if sb.item then
+      local t = dt
+      if sub and sb.delay > 0 then
+        sb.delay = sb.delay - dt
+        if sb.delay > 0 then t = 0 else t, sb.delay = -sb.delay, 0 end
+      end
+      if sub then sb.p = min(1, sb.p + t / wheel.OPEN_T) else sb.p = max(0, sb.p - dt / wheel.CLOSE_T) end
+      if sub and sub.mode == "held" then sb.hover = (j == subAimed) end
+      local g = (sub and sb.hover) and 1 or 0
+      if sb.h < g then sb.h = min(g, sb.h + dt / wheel.HOVER_T) elseif sb.h > g then sb.h = max(g, sb.h - dt / wheel.HOVER_T) end
+      G.drawSub(sb)
+    end
+  end
+end
+
+function G.drawSub(sb)
+  if sb.p <= 0 then
+    if sb:IsShown() then sb:Hide() end
+    return
+  end
+  if not sb:IsShown() then sb:Show() end
+  local e = wheel.outBack(sb.p)
+  sb:ClearAllPoints()
+  sb:SetPoint("CENTER", wheel.frame, "CENTER", sb.from.x + (sb.spot.x - sb.from.x) * e, sb.from.y + (sb.spot.y - sb.from.y) * e)
+  wheel.sizeRound(sb, wheel.BTN * (0.4 + 0.6 * wheel.outCubic(sb.p)) * (1 + (wheel.HOVER - 1) * sb.h), sb.h)
+  sb:SetAlpha(wheel.outCubic(min(1, sb.p * 1.6)))
+  sb.label:SetAlpha(sb.h)
+  sb.plate:SetAlpha(sb.h * 0.65)
+  local mouse = G.sub ~= nil and G.sub.mode == "tap" and sb.p >= wheel.MOUSE_AT
+  if sb.mouse ~= mouse then
+    sb.mouse = mouse
+    sb:EnableMouse(mouse)
+  end
+end
+
 -- The mouse on the nested level: on one of its buttons, or anywhere in an open bubble (a click there keeps the pie).
 function G.mouseOver()
   for _, rb in ipairs(G.buttons) do
     if rb.item and rb:IsShown() and try(rb.IsMouseOver, rb, 4, -4, -4, 4) then return true end
   end
+  for _, sb in ipairs(G.subButtons) do
+    if sb.item and sb:IsShown() and try(sb.IsMouseOver, sb, 4, -4, -4, 4) then return true end
+  end
   local c = G.cur
   if c and c.geo then
     local mx, my = wheel.cursor()
     if (mx - c.rx) ^ 2 + (my - c.ry) ^ 2 <= c.geo.R ^ 2 then return true end
+  end
+  local sub = G.sub
+  if sub and sub.geo then
+    local mx, my = wheel.cursor()
+    if (mx - sub.rx) ^ 2 + (my - sub.ry) ^ 2 <= sub.geo.R ^ 2 then return true end
   end
   return false
 end
@@ -1023,7 +1444,7 @@ G.FLYOUT = G.kind({
     for _, opt in ipairs(sit.flyout) do
       local known = A.known(opt.spell) ~= nil
       out[#out + 1] = { label = known and opt.label or (opt.label .. ": not learned yet"), opt = opt, grey = not known,
-        icon = R.ICON_DIR .. tostring(opt.icon or R.ICON_NONE), macro = known and A.castLine(opt) or nil }
+        icon = A.spellIcon(opt), macro = known and A.castLine(opt) or nil }
     end
     return out
   end,
@@ -1059,6 +1480,7 @@ G.FLYOUT = G.kind({
 function G.event(event)
   if event == "PLAYER_REGEN_DISABLED" then
     -- the last moment our frames may change: the snippets' picture of the rings, and no gate of ours left placed
+    G.foldSub(true)
     if G.dirty or G.header then G.arm() end
     if not wheel.isOpen and not inCombat() then hideGates() end
   elseif event == "PLAYER_REGEN_ENABLED" then

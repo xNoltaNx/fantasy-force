@@ -455,7 +455,7 @@ do
             .. ": a fly-out of 2 to 5 (8 with its extras)")
           for _, f in ipairs(s.flyout) do
             check(spellOk(f.spell), class .. " " .. f.key .. "'s spell")
-            linesOk(f.lines, f.key)
+            if not f.silent or #f.lines > 0 then linesOk(f.lines, f.key) end
           end
         end
       end

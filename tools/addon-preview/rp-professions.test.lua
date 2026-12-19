@@ -332,3 +332,503 @@ do
     end
   end
 end
+
+
+-- ============================================================ Professions+ ==
+-- WoW Forever Bait and Tackle, Mage Comprehend Scroll & Study (with Light Feather count),
+-- resilient Campfire Kit bag scanning, and 2nd-level Cooking -> Build Fire sub-nest.
+
+local function mkEx(name, class, known, extra)
+  local opts = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde",
+    sources = SOURCES, db = {}, charDB = { rpVoice = { voice = "jovial" } }, known = known, hardware = true,
+    bindingsXml = BINDINGS_XML, time = function() return now end, now = function() return now end, after = after,
+    roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end }
+  for k, v in pairs(extra or {}) do opts[k] = v end
+  local c = FakeGame.newClient(opts)
+  c.fire("PLAYER_LOGIN")
+  c.fire("GUILD_ROSTER_UPDATE")
+  run(30)
+  return c
+end
+
+local function ringButtonFor(c, key)
+  for _, rb in ipairs(c.ns.rpPieRing.buttons or {}) do
+    if rb.item and rb.item.opt and rb.item.opt.key == key and rb.p > 0 then return rb end
+  end
+  error("no " .. key .. " ring button", 2)
+end
+
+local function subButtonsOut(c)
+  local fs = {}
+  for _, sb in ipairs(c.ns.rpPieRing.subButtons or {}) do
+    if sb.item and sb.p and sb.p > 0 then fs[#fs + 1] = sb end
+  end
+  return fs
+end
+
+local function subButtonFor(c, key)
+  for _, sb in ipairs(subButtonsOut(c)) do
+    if sb.item and sb.item.key == key then return sb end
+  end
+  error("no " .. key .. " sub button", 2)
+end
+
+local function centre(c, f)
+  local l, b, w, h = FakeGame.rect(c, f)
+  return l + w / 2, b + h / 2
+end
+
+-- ------------------------------------------- Bait and Tackle & Mage Study/Comprehend Scroll --
+do
+  local MAGE_PLUS = with(MAGE, {
+    Tailoring = true, Enchanting = true, Disenchant = true, Cooking = true, ["First Aid"] = true, Fishing = true,
+    ["Bait and Tackle"] = true, ["Comprehend Scroll"] = true, Study = true,
+  })
+  local M = mkEx("Zuljin Scholar", "MAGE", MAGE_PLUS, {
+    bags = { [0] = { { id = 17056, count = 12 } } }, -- 12 Light Feathers
+    spellTextures = {
+      ["Bait and Tackle"] = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+      ["Comprehend Scroll"] = 134939,
+      Study = "Interface\\Icons\\INV_Misc_Book_11",
+    },
+  })
+  local rp, W, G, A, S = M.ns.rp, M.ns.rpWheel, M.ns.rpPieRing, M.ns.rpActions, M.ns.rpSpells
+
+  -- Order & visibility on Mage when known
+  local p = find(rp.list(), "professions")
+  check(flyKeys(p) == "enchanting,disenchant,tailoring,cooking,firstaid,fishing,baitandtackle,comprehendscroll,study",
+    "Mage professions order with Bait & Tackle, Comprehend Scroll, Study: " .. flyKeys(p))
+
+  -- Hidden when unknown
+  local M_NO = mkEx("Zuljin Plain", "MAGE", with(MAGE, { Cooking = true, Fishing = true }))
+  check(flyKeys(find(M_NO.ns.rp.list(), "professions")) == "cooking,fishing",
+    "Bait & Tackle, Comprehend Scroll, Study hidden when unknown: " .. flyKeys(find(M_NO.ns.rp.list(), "professions")))
+
+  -- NEVER shown for non-Mages (Warrior, Priest, Rogue), even if known table contains them
+  for _, cls in ipairs({ "WARRIOR", "PRIEST", "ROGUE" }) do
+    local O = mkEx("Other " .. cls, cls, {
+      Cooking = true, Fishing = true, ["Bait and Tackle"] = true, ["Comprehend Scroll"] = true, Study = true,
+    })
+    local op = find(O.ns.rp.list(), "professions")
+    check(flyKeys(op) == "cooking,fishing,baitandtackle",
+      cls .. " sees Bait & Tackle but NEVER Comprehend Scroll or Study: " .. flyKeys(op))
+    O.ns.rpSpells.open()
+    check(O.ns.rpSpells.rowFor("professions/baitandtackle") ~= nil, cls .. " Wheel spells has Bait and Tackle")
+    check(O.ns.rpSpells.rowFor("professions/comprehendscroll") == nil, cls .. " Wheel spells excludes Comprehend Scroll")
+    check(O.ns.rpSpells.rowFor("professions/study") == nil, cls .. " Wheel spells excludes Study")
+    O.ns.rpSpells.frame:Hide()
+  end
+
+  -- Live spell textures preferred in both Professions ring and Wheel spells
+  S.open()
+  local btRow = S.rowFor("professions/baitandtackle")
+  local csRow = S.rowFor("professions/comprehendscroll")
+  local stRow = S.rowFor("professions/study")
+  check(btRow and btRow.texture == "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+    "Wheel spells uses live Bait and Tackle texture: " .. tostring(btRow and btRow.texture))
+  check(csRow and csRow.texture == 134939,
+    "Wheel spells uses live Comprehend Scroll texture: " .. tostring(csRow and csRow.texture))
+  check(stRow and stRow.texture == "Interface\\Icons\\INV_Misc_Book_11",
+    "Wheel spells uses live Study texture: " .. tostring(stRow and stRow.texture))
+  S.frame:Hide()
+
+  -- Fallback icon when spell texture API returns nil
+  local M_FB = mkEx("Zuljin Fallback", "MAGE", MAGE_PLUS)
+  M_FB.ns.rpSpells.open()
+  check(M_FB.ns.rpSpells.rowFor("professions/baitandtackle").texture == "Interface\\Icons\\INV_Misc_Bag_11",
+    "Bait and Tackle fallback icon")
+  check(M_FB.ns.rpSpells.rowFor("professions/comprehendscroll").texture == "Interface\\Icons\\INV_Scroll_03",
+    "Comprehend Scroll fallback icon")
+  check(M_FB.ns.rpSpells.rowFor("professions/study").texture == "Interface\\Icons\\INV_Misc_Book_07",
+    "Study fallback icon")
+  M_FB.ns.rpSpells.frame:Hide()
+
+  -- Open Professions bubble: verify live icons + Study Light Feather badge (12), Professions parent has NO badge
+  mouse(M, CX, CY)
+  FakeGame.keyDown(M, "T")
+  FakeGame.keyUp(M, "T")
+  tick(M, 0.4)
+  local profSlice = sliceFor(M, "professions")
+  check(not (profSlice.countBadge and profSlice.countBadge:IsShown()),
+    "Professions parent slice does not falsely wear Study's Light Feather badge")
+  FakeGame.click(M, profSlice, "LeftButton")
+  tick(M, 0.5)
+  local btBtn = ringButtonFor(M, "baitandtackle")
+  local csBtn = ringButtonFor(M, "comprehendscroll")
+  local stBtn = ringButtonFor(M, "study")
+  check(btBtn.icon:GetTexture() == "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+    "bubble uses live Bait and Tackle texture: " .. tostring(btBtn.icon:GetTexture()))
+  check(csBtn.icon:GetTexture() == 134939,
+    "bubble uses live Comprehend Scroll texture: " .. tostring(csBtn.icon:GetTexture()))
+  check(stBtn.icon:GetTexture() == "Interface\\Icons\\INV_Misc_Book_11",
+    "bubble uses live Study texture: " .. tostring(stBtn.icon:GetTexture()))
+  check(stBtn.countBadge and stBtn.countBadge:IsShown() and stBtn.count:GetText() == "12",
+    "Study wears Light Feather count badge 12: " .. tostring(stBtn.count and stBtn.count:GetText()))
+  check(not (btBtn.countBadge and btBtn.countBadge:IsShown()), "Bait and Tackle has no reagent badge")
+  check(not (csBtn.countBadge and csBtn.countBadge:IsShown()), "Comprehend Scroll has no reagent badge")
+
+  -- Tooltips & cast notes (out of combat and in combat)
+  local tt = M.env.GameTooltip
+  W.tipLines(tt, stBtn.opt)
+  local stTip = table.concat(M.tooltip._lines, " ")
+  check(stTip:find("Casts Study.", 1, true), "Study castNote: " .. stTip)
+  check(stTip:find("Reagent: Light Feather (12)", 1, true), "Study reagent tooltip line: " .. stTip)
+  W.tipLines(tt, btBtn.opt)
+  local btTip = table.concat(M.tooltip._lines, " ")
+  check(btTip:find("Opens Bait and Tackle.", 1, true), "Bait and Tackle castNote: " .. btTip)
+  W.tipLines(tt, csBtn.opt)
+  local csTip = table.concat(M.tooltip._lines, " ")
+  check(csTip:find("Casts Comprehend Scroll.", 1, true), "Comprehend Scroll castNote: " .. csTip)
+
+  FakeGame.enterCombat(M)
+  check(rp.castNote(btBtn.opt) == "Opens out of combat.", "Bait and Tackle combat note: " .. tostring(rp.castNote(btBtn.opt)))
+  check(rp.castNote(csBtn.opt) == "Casts out of combat.", "Comprehend Scroll combat note: " .. tostring(rp.castNote(csBtn.opt)))
+  check(rp.castNote(stBtn.opt) == "Casts out of combat.", "Study combat note: " .. tostring(rp.castNote(stBtn.opt)))
+  FakeGame.leaveCombat(M)
+  W.close(true)
+  tick(M, 0.2)
+
+  -- All 3 silent on flick, click, and action-bar macro
+  for _, spec in ipairs({
+    { "baitandtackle", "Bait and Tackle" },
+    { "comprehendscroll", "Comprehend Scroll" },
+    { "study", "Study" },
+  }) do
+    local key, spell = spec[1], spec[2]
+    local cast, said, printed = castFrom(M, key)
+    check(cast == spell and #said == 0 and printed == 0 and not W.shown(),
+      "flick " .. key .. " casts " .. spell .. " silently")
+    cast, said, printed = clickFrom(M, key)
+    check(cast == spell and #said == 0 and printed == 0 and not W.shown(),
+      "click " .. key .. " casts " .. spell .. " silently")
+    check(A.macroBody(M.ns.RpLines.find(rp.list(), key)) == "/cast " .. spell,
+      key .. " macroBody omits /rp: " .. tostring(A.macroBody(M.ns.RpLines.find(rp.list(), key))))
+  end
+  check(#M.blocked == 0 and #FakeGame.tainted(M) == 0, "zero taint/blocked for Bait & Tackle / Study")
+end
+
+-- ------------------------------------------- Resilient Campfire Kit bag scanning --
+do
+  -- Empty bags -> empty list
+  local C0 = mkEx("No Fire", "MAGE", with(MAGE, { Cooking = true }), { bags = {} })
+  local kits0 = C0.ns.rpActions.campfireKits()
+  check(type(kits0) == "table" and #kits0 == 0, "0 campfire kits when carrying none")
+
+  -- Exact item name match even with shifted IDs, sums across bags, captures real icon;
+  -- NEVER false-matches a different item name on ID 279962 ("Incense Candle")!
+  local C1 = mkEx("Shifted Fire", "MAGE", with(MAGE, { Cooking = true }), {
+    items = {
+      [999001] = { name = "Basic Campfire Kit", icon = "Interface\\Icons\\INV_Misc_Flint_01" },
+      [279961] = { name = "Journeyman Campfire Kit", icon = "Interface\\Icons\\Spell_Fire_Fire" },
+      [279962] = { name = "Incense Candle", icon = "Interface\\Icons\\INV_Misc_Candle_01" },
+    },
+    bags = {
+      [0] = { { id = 999001, count = 2 }, { id = 279962, count = 5 } },
+      [2] = { { id = 999001, count = 3 }, { id = 279961, count = 1 } },
+    },
+  })
+  local kits1 = C1.ns.rpActions.campfireKits()
+  check(#kits1 == 2, "finds 2 real campfire kits and rejects Incense Candle on 279962: got " .. #kits1)
+  check(kits1[1].key == "basiccampfire" and kits1[1].item == 999001 and kits1[1].count == 5
+    and kits1[1].macro == "/use item:999001" and kits1[1].icon == "Interface\\Icons\\INV_Misc_Flint_01",
+    "Basic Campfire Kit summed across bags with shifted ID and real icon")
+  check(kits1[2].key == "journeymancampfire" and kits1[2].item == 279961 and kits1[2].count == 1
+    and kits1[2].macro == "/use item:279961",
+    "Journeyman Campfire Kit found with count 1")
+
+  -- ID fallback when item metadata table isn't populated (simple test mock)
+  local C2 = mkEx("Simple Mock", "MAGE", with(MAGE, { Cooking = true }), {
+    bags = { [0] = { { id = 279960, count = 4 }, { id = 279962, count = 2 } } },
+  })
+  local kits2 = C2.ns.rpActions.campfireKits()
+  check(#kits2 == 2, "ID fallback finds 2 kits without item metadata: got " .. #kits2)
+  check(kits2[1].key == "basiccampfire" and kits2[1].count == 4 and kits2[1].icon == "Interface\\Icons\\Spell_Fire_Fire",
+    "ID fallback Basic Campfire Kit count 4 + default icon")
+  check(kits2[2].key == "expertcampfire" and kits2[2].count == 2 and kits2[2].macro == "/use item:279962",
+    "ID fallback Expert Campfire Kit count 2")
+end
+
+-- ------------------------------------------- Cooking 2nd-level sub-nest --
+do
+  local FIRE_PROFS = with(MAGE, { Tailoring = true, Enchanting = true, Cooking = true, ["First Aid"] = true, Fishing = true })
+  local FIRE_ITEMS = {
+    [279960] = { name = "Basic Campfire Kit", icon = "Interface\\Icons\\Spell_Fire_Fire" },
+    [279961] = { name = "Journeyman Campfire Kit", icon = "Interface\\Icons\\Spell_Fire_Fire" },
+    [279962] = { name = "Expert Campfire Kit", icon = "Interface\\Icons\\Spell_Fire_Fire" },
+  }
+
+  -- Zero kits: no sub-nest, no gold pip, Cooking flick & click work unchanged
+  local NO_FIRE = mkEx("No Kit Cook", "MAGE", FIRE_PROFS, { items = FIRE_ITEMS, bags = {} })
+  local NFG = NO_FIRE.ns.rpPieRing
+  flickTo(NO_FIRE, "professions")
+  local nfCook = ringButtonFor(NO_FIRE, "cooking")
+  check(not (nfCook.subPip and nfCook.subPip:IsShown()), "no campfire kits: Cooking hides sub-nest pip")
+  local rx0, ry0 = NFG.ringCentre()
+  mouse(NO_FIRE, rx0 + math.sin(nfCook.angle) * 140, ry0 + math.cos(nfCook.angle) * 140)
+  tick(NO_FIRE, 0.25)
+  check(not NFG.sub, "no campfire kits: flicking past Cooking opens no sub-nest")
+  FakeGame.keyUp(NO_FIRE, "T")
+  tick(NO_FIRE, 0.3)
+
+  -- Carrying 3 Campfire Kits: test BOTH Bubble and Ring layouts in Held-Flick AND Tap/Click modes!
+  for _, layout in ipairs({ "bubble", "ring" }) do
+    local K = mkEx("Campfire " .. layout, "MAGE", FIRE_PROFS, {
+      items = FIRE_ITEMS,
+      bags = { [0] = { { id = 279960, count = 3 }, { id = 279961, count = 2 }, { id = 279962, count = 1 } } },
+      itemCooldowns = { [279961] = { start = now - 60, duration = 300, enable = 1 } },
+    })
+    local W, G = K.ns.rpWheel, K.ns.rpPieRing
+    G.setLayout(layout)
+
+    -- 1) Held-flick: release ON Cooking -> opens Cooking silently (sub-nest does NOT open)
+    flickTo(K, "professions")
+    local cook = ringButtonFor(K, "cooking")
+    check(cook.subPip and cook.subPip:IsShown(), layout .. ": Cooking shows subtle gold sub-nest pip when kits carried")
+    local rx, ry = G.ringCentre()
+    local cxCook, cyCook = centre(K, cook)
+    mouse(K, cxCook, cyCook)
+    tick(K, 0.1)
+    check(not G.sub, layout .. ": resting ON Cooking does not open sub-nest")
+    local c0, s0 = #(K.casts or {}), #(K.said or {})
+    FakeGame.keyUp(K, "T")
+    tick(K, 0.3)
+    check(#(K.casts or {}) == c0 + 1 and K.casts[#K.casts].spell == "Cooking" and #(K.said or {}) == s0,
+      layout .. ": releasing ON Cooking opens Cooking silently")
+
+    -- 2) Held-flick: flick PAST Cooking -> opens 2nd-level Cooking sub-nest; Professions dims to ~0.10 + greyed
+    flickTo(K, "professions")
+    cook = ringButtonFor(K, "cooking")
+    rx, ry = G.ringCentre()
+    cxCook, cyCook = centre(K, cook)
+    local dxC, dyC = cxCook - rx, cyCook - ry
+    local dC = sqrt(dxC * dxC + dyC * dyC)
+    mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
+    tick(K, 0.35)
+    check(G.sub ~= nil and G.sub.mode == "held", layout .. ": flicking past Cooking opens 2nd-level sub-nest")
+    local subs = subButtonsOut(K)
+    check(#subs == 3, layout .. ": 3 campfire kits shown in sub-nest, got " .. #subs)
+    check(subButtonFor(K, "basiccampfire").count:GetText() == "3", layout .. ": Basic Campfire badge = 3")
+    check(subButtonFor(K, "journeymancampfire").count:GetText() == "2", layout .. ": Journeyman Campfire badge = 2")
+    check(subButtonFor(K, "expertcampfire").count:GetText() == "1", layout .. ": Expert Campfire badge = 1")
+
+    -- Level behind dimming (~0.10 alpha + desaturated on non-Cooking buttons and Professions bubble)
+    check(cook:GetAlpha() >= 0.95, layout .. ": Cooking origin anchor stays bright: " .. tostring(cook:GetAlpha()))
+    local tail = ringButtonFor(K, "tailoring")
+    check(math.abs(tail:GetAlpha() - W.BACK_ALPHA) < 0.02,
+      layout .. ": Professions non-Cooking button drops to ~0.10 alpha: " .. tostring(tail:GetAlpha()))
+    check(tail.icon._desaturated == true or (tail.icon._desaturation or 0) > 0.9,
+      layout .. ": Professions non-Cooking button is greyed")
+    if layout == "bubble" then
+      check(G.bub and math.abs(G.bub:GetAlpha() - W.BACK_ALPHA) < 0.02,
+        "bubble: Professions disc behind drops to ~0.10 alpha: " .. tostring(G.bub and G.bub:GetAlpha()))
+      check(G.subBub and G.subBub:IsShown() and G.subBub:GetAlpha() >= 0.95,
+        "bubble: Cooking sub-bubble is shown and bright")
+      local sw, sh = K.env.UIParent:GetWidth(), K.env.UIParent:GetHeight()
+      for _, sb in ipairs(subs) do
+        local l, b, w, h = FakeGame.rect(K, sb)
+        check(l >= 0 and l + w <= sw and b >= 0 and b + h <= sh, "bubble: " .. sb.item.label .. " whole on screen")
+      end
+    end
+
+    -- 3) Move back toward Professions center -> closes Cooking sub-nest and restores Professions opacity
+    mouse(K, rx, ry)
+    tick(K, 0.3)
+    check(not G.sub, layout .. ": moving back to Professions center closes Cooking sub-nest")
+    check(tail:GetAlpha() >= 0.98, layout .. ": Professions buttons ease back to 1.0: " .. tostring(tail:GetAlpha()))
+    if layout == "bubble" then
+      check(G.bub:GetAlpha() >= 0.98, "bubble: Professions disc eases back to 1.0: " .. tostring(G.bub:GetAlpha()))
+    end
+
+    -- 4) Re-open sub-nest, move into sub-nest's dead zone -> release uses nothing
+    mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
+    tick(K, 0.35)
+    check(G.sub ~= nil, layout .. ": re-opened Cooking sub-nest")
+    mouse(K, G.sub.rx + 2, G.sub.ry - 2)
+    tick(K, 0.1)
+    local u0 = #(K.uses or {})
+    c0, s0 = #(K.casts or {}), #(K.said or {})
+    FakeGame.keyUp(K, "T")
+    tick(K, 0.3)
+    check(#(K.uses or {}) == u0 and #(K.casts or {}) == c0 and #(K.said or {}) == s0 and not W.shown(),
+      layout .. ": releasing in sub-nest dead zone uses nothing and closes pie")
+
+    -- 5) Flick past Cooking, aim at Basic Campfire Kit and release -> runs /use item:279960 silently & closes pie
+    flickTo(K, "professions")
+    cook = ringButtonFor(K, "cooking")
+    rx, ry = G.ringCentre()
+    cxCook, cyCook = centre(K, cook)
+    dxC, dyC = cxCook - rx, cyCook - ry
+    dC = sqrt(dxC * dxC + dyC * dyC)
+    mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
+    tick(K, 0.35)
+    local basic = subButtonFor(K, "basiccampfire")
+    local bx, by = centre(K, basic)
+    mouse(K, bx, by)
+    tick(K, 0.1)
+    check(basic.hover, layout .. ": aiming at Basic Campfire Kit highlights it")
+    u0, c0, s0 = #(K.uses or {}), #(K.casts or {}), #(K.said or {})
+    FakeGame.keyUp(K, "T")
+    tick(K, 0.3)
+    check(#(K.uses or {}) == u0 + 1 and K.uses[#K.uses].item == "item:279960",
+      layout .. ": flick release uses Basic Campfire Kit (/use item:279960): " .. tostring(K.uses and K.uses[#K.uses] and K.uses[#K.uses].item))
+    check(#(K.casts or {}) == c0 and #(K.said or {}) == s0 and not W.shown(),
+      layout .. ": flick campfire is silent and closes pie")
+
+    -- 6) Tap/click mode: clicking Cooking still opens Cooking silently; hovering Cooking opens sub-nest;
+    --    clicking Campfire Kit uses it silently; hovering another profession closes sub-nest
+    mouse(K, CX, CY)
+    FakeGame.keyDown(K, "T")
+    FakeGame.keyUp(K, "T")
+    tick(K, 0.4)
+    FakeGame.click(K, sliceFor(K, "professions"), "LeftButton")
+    tick(K, 0.5)
+    cook = ringButtonFor(K, "cooking")
+    cook._scripts.OnEnter(cook)
+    tick(K, 0.4)
+    check(G.sub ~= nil and G.sub.mode == "tap", layout .. ": hovering Cooking in tap mode opens sub-nest")
+    local cookTip = table.concat(K.tooltip._lines, " ")
+    check(cookTip:find("Slide out: build a campfire.", 1, true), layout .. ": Cooking tooltip hints campfire sub-nest: " .. cookTip)
+
+    -- Check Campfire Kit tooltip (normal + cooldown)
+    local jBtn = subButtonFor(K, "journeymancampfire")
+    jBtn._scripts.OnEnter(jBtn)
+    local jTip = table.concat(K.tooltip._lines, " ")
+    check(jTip:find("Builds a campfire. (2 in bags)", 1, true), layout .. ": kit tooltip shows bag count: " .. jTip)
+    check(jTip:find("Cooldown:", 1, true), layout .. ": kit tooltip shows cooldown when on CD: " .. jTip)
+    jBtn._scripts.OnLeave(jBtn)
+
+    -- Hovering another profession button closes sub-nest immediately
+    tail = ringButtonFor(K, "tailoring")
+    cook._scripts.OnLeave(cook)
+    tail._scripts.OnEnter(tail)
+    tick(K, 0.3)
+    check(not G.sub, layout .. ": hovering another profession closes sub-nest")
+    check(tail:GetAlpha() >= 0.98, layout .. ": Professions restores full opacity after leaving sub-nest")
+    tail._scripts.OnLeave(tail)
+
+    -- Re-hover Cooking, then click Basic Campfire Kit via its secure overlay
+    cook._scripts.OnEnter(cook)
+    tick(K, 0.5)
+    local bOverlay = K.env.FantasyForceRpCast_basiccampfire
+    check(bOverlay and bOverlay:IsVisible(), layout .. ": Basic Campfire Kit has secure overlay in tap mode")
+    u0, s0 = #(K.uses or {}), #(K.said or {})
+    FakeGame.click(K, bOverlay, "LeftButton")
+    tick(K, 0.3)
+    check(#(K.uses or {}) == u0 + 1 and K.uses[#K.uses].item == "item:279960" and #(K.said or {}) == s0 and not W.shown(),
+      layout .. ": clicking Campfire Kit uses it silently and closes pie")
+
+    -- Tap mode: clicking Cooking itself still opens Cooking silently
+    mouse(K, CX, CY)
+    FakeGame.keyDown(K, "T")
+    FakeGame.keyUp(K, "T")
+    tick(K, 0.4)
+    FakeGame.click(K, sliceFor(K, "professions"), "LeftButton")
+    tick(K, 0.5)
+    local cookOverlay = K.env.FantasyForceRpCast_cooking
+    check(cookOverlay and cookOverlay:IsVisible(), layout .. ": Cooking keeps its secure overlay")
+    c0, s0 = #(K.casts or {}), #(K.said or {})
+    FakeGame.click(K, cookOverlay, "LeftButton")
+    tick(K, 0.3)
+    check(#(K.casts or {}) == c0 + 1 and K.casts[#K.casts].spell == "Cooking" and #(K.said or {}) == s0 and not W.shown(),
+      layout .. ": clicking Cooking still opens Cooking silently")
+
+    -- Single-kit dead zone check + BAG_UPDATE_DELAYED removing last kit removes sub-nest
+    K.opts.bags = { [0] = { { id = 279960, count = 1 } } }
+    K.fire("BAG_UPDATE_DELAYED")
+    flickTo(K, "professions")
+    cook = ringButtonFor(K, "cooking")
+    rx, ry = G.ringCentre()
+    cxCook, cyCook = centre(K, cook)
+    dxC, dyC = cxCook - rx, cyCook - ry
+    dC = sqrt(dxC * dxC + dyC * dyC)
+    mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
+    tick(K, 0.35)
+    check(G.sub ~= nil and #subButtonsOut(K) == 1, layout .. ": 1 kit opens 1-item sub-nest")
+    mouse(K, G.sub.rx, G.sub.ry)
+    tick(K, 0.1)
+    u0 = #(K.uses or {})
+    FakeGame.keyUp(K, "T")
+    tick(K, 0.3)
+    check(#(K.uses or {}) == u0, layout .. ": 1-kit sub-nest dead zone still picks nothing")
+
+    -- Remove last kit while sub-nest is open in tap mode -> closes sub-nest immediately
+    mouse(K, CX, CY)
+    FakeGame.keyDown(K, "T")
+    FakeGame.keyUp(K, "T")
+    tick(K, 0.4)
+    FakeGame.click(K, sliceFor(K, "professions"), "LeftButton")
+    tick(K, 0.5)
+    cook = ringButtonFor(K, "cooking")
+    cook._scripts.OnEnter(cook)
+    tick(K, 0.4)
+    check(G.sub ~= nil, layout .. ": sub-nest open before last kit removed")
+    K.opts.bags = {}
+    K.fire("BAG_UPDATE_DELAYED")
+    tick(K, 0.2)
+    check(not G.sub and not (cook.subPip and cook.subPip:IsShown()),
+      layout .. ": BAG_UPDATE_DELAYED removing last kit closes sub-nest and hides pip")
+    W.close(true)
+    tick(K, 0.2)
+
+    -- Combat safety: zero blocked actions, zero taint, sub-nest does not open in combat
+    K.opts.bags = { [0] = { { id = 279960, count = 2 } } }
+    K.fire("BAG_UPDATE_DELAYED")
+    FakeGame.enterCombat(K)
+    flickTo(K, "professions")
+    cook = ringButtonFor(K, "cooking")
+    rx, ry = G.ringCentre()
+    cxCook, cyCook = centre(K, cook)
+    dxC, dyC = cxCook - rx, cyCook - ry
+    dC = sqrt(dxC * dxC + dyC * dyC)
+    mouse(K, cxCook + dxC / dC * 36, cyCook + dyC / dC * 36)
+    tick(K, 0.25)
+    check(not G.sub, layout .. ": sub-nest does not open in combat")
+    FakeGame.keyUp(K, "T")
+    tick(K, 0.3)
+    FakeGame.leaveCombat(K)
+    check(#K.blocked == 0, layout .. ": zero blocked actions: " .. table.concat(K.blocked, "; "))
+    check(#FakeGame.tainted(K) == 0, layout .. ": zero taint: " .. table.concat(FakeGame.tainted(K), "; "))
+  end
+end
+
+-- Floating icon wheel mode + cursor leaving both Cooking and sub-bubble closes sub-nest
+do
+  local FIRE_PROFS = with(MAGE, { Tailoring = true, Enchanting = true, Cooking = true, ["First Aid"] = true, Fishing = true })
+  local FIRE_ITEMS = {
+    [279960] = { name = "Basic Campfire Kit", icon = "Interface\\Icons\\Spell_Fire_Fire" },
+    [279961] = { name = "Journeyman Campfire Kit", icon = "Interface\\Icons\\Spell_Fire_Fire" },
+  }
+  local F = mkEx("Float Cook", "MAGE", FIRE_PROFS, {
+    items = FIRE_ITEMS,
+    bags = { [0] = { { id = 279960, count = 3 }, { id = 279961, count = 2 } } },
+  })
+  local W, G = F.ns.rpWheel, F.ns.rpPieRing
+  FakeGame.runSlash(F, "/rp")
+  FakeGame.click(F, F.env.FantasyForceRpIcon, "LeftButton")
+  tick(F, 0.4)
+  FakeGame.click(F, sliceFor(F, "professions"), "LeftButton")
+  tick(F, 0.5)
+  local cook = ringButtonFor(F, "cooking")
+  cook._scripts.OnEnter(cook)
+  tick(F, 0.4)
+  check(G.sub ~= nil and G.sub.mode == "tap", "floating wheel: hovering Cooking opens Campfire sub-bubble")
+  -- Leaving both Cooking and sub-bubble (cursor moved far away) closes sub-bubble after grace and restores opacity
+  cook._scripts.OnLeave(cook)
+  mouse(F, 20, 20)
+  tick(F, 0.4)
+  check(not G.sub, "floating wheel: leaving both Cooking and sub-bubble closes sub-bubble")
+  local tail = ringButtonFor(F, "tailoring")
+  check(tail:GetAlpha() >= 0.98 and G.bub:GetAlpha() >= 0.98,
+    "floating wheel: Professions restores full opacity after leaving")
+  -- Re-hover Cooking and click Journeyman Campfire Kit via secure overlay
+  cook._scripts.OnEnter(cook)
+  tick(F, 0.5)
+  local jOver = F.env.FantasyForceRpCast_journeymancampfire
+  check(jOver and jOver:IsVisible(), "floating wheel: Journeyman Campfire Kit has secure overlay")
+  local u0, s0 = #(F.uses or {}), #(F.said or {})
+  FakeGame.click(F, jOver, "LeftButton")
+  tick(F, 0.3)
+  check(#(F.uses or {}) == u0 + 1 and F.uses[#F.uses].item == "item:279961" and #(F.said or {}) == s0 and not W.shown(),
+    "floating wheel: clicking Journeyman Campfire Kit uses it silently and closes wheel")
+  check(#F.blocked == 0 and #FakeGame.tainted(F) == 0, "floating wheel: zero blocked actions and zero taint")
+end

@@ -109,6 +109,7 @@ C.REAGENTS = {
   ["Teleport: Ironforge"] = RUNE_TP,
   ["Teleport: Darnassus"] = RUNE_TP,
   ["Slow Fall"] = FEATHER,
+  ["Study"] = FEATHER,
   ["Arcane Brilliance"] = ARCANE_POWDER,
   -- Priest
   ["Levitate"] = FEATHER,
@@ -9104,6 +9105,12 @@ C.LINES.WARRIOR = {
 -- has the original professions and no Jewelcrafting (wowhead.com/forever, warcraft.wiki.gg's WoW Forever; the site's
 -- own Forever recipe catalogue agrees). Gathering that casts nothing (Herbalism, Skinning, Mining's tracking) isn't here.
 -- Its picture is the Crafting window's for every profession (the book), none of its own choices'.
+C.CAMPFIRE_KITS = {
+  { key = "basiccampfire", label = "Basic Campfire Kit", item = 279960, name = "Basic Campfire Kit", icon = "Spell_Fire_Fire", silent = true },
+  { key = "journeymancampfire", label = "Journeyman Campfire Kit", item = 279961, name = "Journeyman Campfire Kit", icon = "Spell_Fire_Fire", silent = true },
+  { key = "expertcampfire", label = "Expert Campfire Kit", item = 279962, name = "Expert Campfire Kit", icon = "Spell_Fire_Fire", silent = true },
+}
+
 C.ALL = {
   { key = "hearthstone", label = "Hearthstone", icon = "INV_Misc_Rune_01", action = { item = 6948, name = "Hearthstone" } },
   { key = "professions", label = "Professions", icon = "INV_Misc_Book_09", known = true, flyout = {
@@ -9118,6 +9125,9 @@ C.ALL = {
     { key = "cooking", label = "Cooking", spell = "Cooking", icon = "INV_Misc_Food_15", silent = true },
     { key = "firstaid", label = "First Aid", spell = "First Aid", icon = "Spell_Holy_SealOfSacrifice", silent = true },
     { key = "fishing", label = "Fishing", spell = "Fishing", icon = "Trade_Fishing" },
+    { key = "baitandtackle", label = "Bait and Tackle", spell = "Bait and Tackle", icon = "INV_Misc_Bag_11", silent = true },
+    { key = "comprehendscroll", label = "Comprehend Scroll", spell = "Comprehend Scroll", icon = "INV_Scroll_03", class = "MAGE", silent = true, casts = true },
+    { key = "study", label = "Study", spell = "Study", icon = "INV_Misc_Book_07", class = "MAGE", silent = true, casts = true },
   } },
 }
 
