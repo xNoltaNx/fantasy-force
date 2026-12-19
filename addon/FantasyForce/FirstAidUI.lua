@@ -200,7 +200,7 @@ function FA.hideBlizzard(frame)
   if type(frame) ~= "table" or not hiddenHost or inCombat() then return false end
   local curParent = try(frame.GetParent, frame)
   if not savedParents[frame] then
-    savedParents[frame] = (curParent and curParent ~= hiddenHost) and curParent or UIParent
+    savedParents[frame] = (curParent and curParent == UIParent) and curParent or UIParent
   end
   if curParent == hiddenHost then return true end
   local ok = pcall(frame.SetParent, frame, hiddenHost)
@@ -209,7 +209,7 @@ end
 
 function FA.restoreBlizzard(frame)
   if type(frame) ~= "table" or not savedParents[frame] or inCombat() then return false end
-  local parent = savedParents[frame]
+  local parent = savedParents[frame]; if try(frame.GetParent, frame) ~= hiddenHost then savedParents[frame] = nil return true end
   local ok = pcall(frame.SetParent, frame, parent)
   if ok then savedParents[frame] = nil end
   return ok and true or false

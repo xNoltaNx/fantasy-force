@@ -93,6 +93,10 @@ For enchanters and crafters handling other players' mats (`TradeLedger.lua`, `ns
 
 Custom hand-painted Classic Warcraft crafting window for **First Aid** (`FirstAidUI.lua`, `ns.firstAidUI`, `/ffaid`): replaces Blizzard's `TradeSkillFrame` / `ProfessionsFrame` out of combat **only for First Aid** (never touching Cooking, Alchemy, Enchanting, or other professions, with zero fields written onto Blizzard frames and a 1-click **Blizzard UI** fallback + reopen icon), adds a live **Cloth-in-Bags** bar (Runecloth through Linen, click to jump straight to that cloth's highest bandage), ranks highest-level craftable remedies & active skill-ups to the top with `Ready` / `Skill-Ups` / `Bandages` / `All` filters + Search, supports **Craft 1**, quantity stepper, and **Craft All** across Classic & 12.0 APIs, and drives 0-idle-CPU pure-Lua mending animations (glow, orbiting sparkles, spring pop, floating `+1` toast, crest pulse, and topper/charm bounce).
 
+## Hearth & Kettle (Cooking UI)
+
+- **Custom hand-painted Cooking UI (`CookingUI.lua`, `ns.cookingUI`, `/ffcook`):** overrides Blizzard's `TradeSkillFrame` / `ProfessionsFrame` out of combat **only for Cooking** (never touching Alchemy, Enchanting, Tailoring, First Aid, or other professions) using the zero-taint hidden-parent pattern, with a 1-click **Blizzard UI** header button + reopen icon, 1-click best-first **Campfire Kit** secure bar (`Expert` -> `Journeyman` -> `Basic` -> `Basic Campfire`), smart highest-level recipe ranking (skill-ups while leveling, raid/buff food when maxed), **Ready / Skill-Ups / Buff Food / All** filter pills + search, tactile **Cook 1 / Cook All** & quantity stepper controls, and pure-Lua simmering/crafted/campfire animations (`0` idle CPU).
+
 ## Kill on sight
 
 Guildmates mark enemy players to be killed on sight, and everyone in the guild with the addon sees the mark.

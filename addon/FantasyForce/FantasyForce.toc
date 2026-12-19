@@ -22,6 +22,7 @@ BankSort.lua
 BankView.lua
 TradeLedger.lua
 FirstAidUI.lua
+CookingUI.lua
 FavorsFx.lua
 Favors.lua
 AccentChat.lua

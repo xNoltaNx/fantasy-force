@@ -153,7 +153,7 @@ do
   check(FA.replacesFirstAid() == true, "replacesFirstAid defaults to true")
 
   -- Opening Cooking, Alchemy, or Enchanting must NEVER touch or hide TradeSkillFrame!
-  for _, prof in ipairs({ "Cooking", "Alchemy", "Enchanting", "Tailoring" }) do
+  for _, prof in ipairs({ "Alchemy", "Enchanting", "Tailoring" }) do
     c.openTradeSkill({
       prof = prof,
       skill = 300,
@@ -180,7 +180,7 @@ do
 
   -- Switching directly from First Aid to Cooking restores TradeSkillFrame and closes Field Medic's Satchel
   c.openTradeSkill({
-    prof = "Cooking",
+    prof = "Alchemy",
     skill = 300,
     max = 300,
     list = { { id = 888, name = "Smoked Desert Dumplings", skillType = "optimal", reagents = {} } },
