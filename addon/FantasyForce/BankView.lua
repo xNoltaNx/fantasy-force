@@ -5,7 +5,7 @@
 --              count; multi-select to shrink the list, All to show everything); below it, one continuous scrollable
 --              list of every active section and its families (Herbs, Metal and stone, Cloth ...), its items as large
 --              slots with totals and the game's quality borders. A search narrows every section.
--- Nothing of the game's is written to or hooked (original Blizzard frame parents live in a local Lua table here).
+-- Nothing of the game's is written to (original Blizzard frame parents and hooked frames live in local Lua tables here).
 -- Plain Lua 5.1; API calls are guarded.
 
 local _, ns = ...
@@ -1111,9 +1111,11 @@ local savedParents = {}
 
 function BV.hideBlizzard(frame)
   if type(frame) ~= "table" or not hiddenHost or inCombat() then return false end
+  local curParent = try(frame.GetParent, frame)
   if not savedParents[frame] then
-    savedParents[frame] = try(frame.GetParent, frame) or UIParent
+    savedParents[frame] = (curParent and curParent ~= hiddenHost) and curParent or UIParent
   end
+  if curParent == hiddenHost then return true end
   local ok = pcall(frame.SetParent, frame, hiddenHost)
   return ok and true or false
 end
@@ -1127,7 +1129,11 @@ function BV.restoreBlizzard(frame)
 end
 
 function BV.isHidden(frame)
-  return frame ~= nil and savedParents[frame] ~= nil
+  if frame == nil or savedParents[frame] == nil then return false end
+  if type(frame.GetParent) == "function" then
+    return try(frame.GetParent, frame) == hiddenHost
+  end
+  return true
 end
 
 -- ------------------------------------------------ bank & guild bank actions --
@@ -1781,18 +1787,60 @@ end
 BS.onStatus(function() if W and W.frame:IsShown() then W.footer:SetText(footerText()) end end)
 
 -- ------------------------------------------------------------------ events --
+local hookedFrames = {}
+local queriedGuildTabs = 0
+
+local function shouldOverride(mode)
+  if not BV.replacesBank() or inCombat() then return false end
+  if mode == "guild" then
+    return BV.atGuildBank and BV.blizzardFallback ~= "guild"
+  elseif mode == "bank" then
+    return BV.atBank and x.isBankAlt() and BV.opensAtBank() and BV.blizzardFallback ~= "bank"
+  end
+  return false
+end
+
+local function watchBlizzardFrame(frame, mode)
+  if type(frame) ~= "table" or hookedFrames[frame] or type(frame.HookScript) ~= "function" then return end
+  hookedFrames[frame] = true
+  pcall(frame.HookScript, frame, "OnShow", function(self)
+    if shouldOverride(mode) then
+      BV.hideBlizzard(self)
+      updateChrome()
+      if not BV.isOpen() then BV.open(mode) end
+    end
+  end)
+end
+
+local function enforceOverride(mode)
+  if not shouldOverride(mode) then return false end
+  local blizz = activeBlizzardFrame(mode)
+  if type(blizz) ~= "table" then return false end
+  watchBlizzardFrame(blizz, mode)
+  local ok = BV.hideBlizzard(blizz)
+  updateChrome()
+  return ok
+end
+
 local function onGuildBankOpened()
   BV.atGuildBank = true
-  BV.queryGuildBankTabs()
+  local nTabs = num(try(GetNumGuildBankTabs), 0)
+  if nTabs > queriedGuildTabs then
+    BV.queryGuildBankTabs()
+    queriedGuildTabs = nTabs
+  end
   if BV.blizzardFallback == "guild" then return end
   if BV.replacesBank() and not inCombat() then
-    BV.hideBlizzard(GuildBankFrame)
+    enforceOverride("guild")
     BV.open("guild")
+    ns.after(0, function() enforceOverride("guild") end)
+    ns.after(0.05, function() enforceOverride("guild") end)
   end
 end
 
 local function onGuildBankClosed()
   BV.atGuildBank = false
+  queriedGuildTabs = 0
   if BV.blizzardFallback == "guild" then BV.blizzardFallback = nil end
   BV.restoreBlizzard(GuildBankFrame)
   if BV.mode == "guild" then BV.close() end
@@ -1804,8 +1852,10 @@ local function onBankOpened()
   if BV.blizzardFallback == "bank" then return end
   if x.isBankAlt() and BV.opensAtBank() then
     if BV.replacesBank() and not inCombat() then
-      BV.hideBlizzard(BankFrame)
+      enforceOverride("bank")
       BV.open("bank")
+      ns.after(0, function() enforceOverride("bank") end)
+      ns.after(0.05, function() enforceOverride("bank") end)
     elseif not inCombat() then
       BV.open("bank")
       ns.after(0.05, function() if BV.isOpen() and BV.mode == "bank" then placeWindow() end end)
@@ -1825,6 +1875,7 @@ end
 local frame = CreateFrame and CreateFrame("Frame") or nil
 if frame then
   for _, ev in ipairs({
+    "PLAYER_LOGIN", "ADDON_LOADED",
     "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
     "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED",
     "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANK_UPDATE_TABS", "GUILDBANK_UPDATE_MONEY",
@@ -1837,7 +1888,15 @@ if frame then
   end
   frame:SetScript("OnEvent", function(_, event, arg1)
     pcall(function()
-      if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+      if event == "PLAYER_LOGIN" then
+        watchBlizzardFrame(BankFrame, "bank")
+        watchBlizzardFrame(GuildBankFrame, "guild")
+      elseif event == "ADDON_LOADED" then
+        if arg1 == "Blizzard_GuildBankUI" then
+          watchBlizzardFrame(GuildBankFrame, "guild")
+          enforceOverride("guild")
+        end
+      elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
         if arg1 == interactionType("GuildBanker", 10) then
           onGuildBankOpened()
         elseif arg1 == interactionType("Banker", 8) then
@@ -1857,6 +1916,19 @@ if frame then
         onBankOpened()
       elseif event == "BANKFRAME_CLOSED" then
         onBankClosed()
+      elseif event == "GUILDBANK_UPDATE_TABS" then
+        if BV.atGuildBank then
+          enforceOverride("guild")
+          local nTabs = num(try(GetNumGuildBankTabs), 0)
+          if nTabs > queriedGuildTabs then
+            BV.queryGuildBankTabs()
+            queriedGuildTabs = nTabs
+          end
+        end
+        if W and W.frame:IsShown() then BV.refreshSoon() end
+      elseif event == "GUILDBANKBAGSLOTS_CHANGED" then
+        if BV.atGuildBank then enforceOverride("guild") end
+        if W and W.frame:IsShown() then BV.refreshSoon() end
       elseif event == "PLAYER_REGEN_ENABLED" then
         if not BV.atGuildBank and BV.isHidden(GuildBankFrame) then BV.restoreBlizzard(GuildBankFrame) end
         if not BV.atBank and BV.isHidden(BankFrame) then BV.restoreBlizzard(BankFrame) end

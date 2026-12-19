@@ -933,3 +933,122 @@ G.slash("bank")
 
 cleanTaint(G, "Bank tab")
 print("bank-view: the Bank tab ok")
+
+-- --------------------------- WoW 12.0 LoD & ShowUIPanel override races --
+do
+  -- Fresh client where Blizzard_GuildBankUI is Load-On-Demand (GuildBankFrame is nil at login & first open)
+  local L = mk("Loda Ironfist", "WARRIOR", {
+    guildBank = {
+      money = 120000,
+      canWithdrawMoney = true,
+      tabs = {
+        { name = "Mats", icon = "Interface\\Icons\\INV_Ingot_07", viewable = true, canDeposit = true, numWithdrawals = -1,
+          slots = { [1] = s(13463, 20) } },
+        { name = "Raid", icon = "Interface\\Icons\\INV_Potion_76", viewable = true, canDeposit = true, numWithdrawals = 2,
+          slots = { [1] = s(13446, 10) } },
+      },
+    },
+  })
+  local lodGbank = L.env.GuildBankFrame
+  L.env.GuildBankFrame = nil
+  L.fire("PLAYER_LOGIN")
+  L.fire("GUILD_ROSTER_UPDATE")
+  run(1)
+
+  local LBV = L.ns.bankView
+
+  -- 1. Load-On-Demand GuildBankFrame race: GuildBankFrame is nil when PLAYER_INTERACTION_MANAGER_FRAME_SHOW fires,
+  --    then Blizzard creates & shows GuildBankFrame under UIParent and fires ADDON_LOADED("Blizzard_GuildBankUI").
+  L.guildBankOpen = true
+  L.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", L.env.Enum.PlayerInteractionType.GuildBanker)
+  L.env.GuildBankFrame = lodGbank
+  lodGbank:SetParent(L.env.UIParent)
+  lodGbank:Show()
+  L.fire("ADDON_LOADED", "Blizzard_GuildBankUI")
+  run(0.06)
+
+  check(LBV.isOpen() and LBV.window and shown(LBV.window.frame) and LBV.mode == "guild",
+    "LoD race: FantasyForceGuildBank is shown in guild mode")
+  check(lodGbank:IsShown() == true and not visible(lodGbank) and lodGbank:GetParent() ~= L.env.UIParent,
+    "LoD race: GuildBankFrame is hidden under hiddenHost while IsShown stays true")
+  check(shown(LBV.window.blizzardButton), "LoD race: Blizzard UI fallback button is shown")
+
+  -- Clicking "Blizzard UI" restores GuildBankFrame cleanly and does not fight user choice
+  FakeGame.click(L, LBV.window.blizzardButton)
+  check(not shown(LBV.window.frame) and visible(lodGbank) and lodGbank:GetParent() == L.env.UIParent,
+    "LoD race: Blizzard UI button restores GuildBankFrame cleanly")
+  L.closeGuildBank()
+  run(0.1)
+
+  -- 2. ShowUIPanel late re-parent/show race: GuildBankFrame exists, PLAYER_INTERACTION_MANAGER_FRAME_SHOW fires,
+  --    THEN Blizzard calls GuildBankFrame:SetParent(UIParent) and GuildBankFrame:Show() right after.
+  lodGbank:Hide()
+  lodGbank:SetParent(L.env.UIParent)
+  L.guildBankOpen = true
+  L.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", L.env.Enum.PlayerInteractionType.GuildBanker)
+  lodGbank:SetParent(L.env.UIParent)
+  lodGbank:Show()
+  check(lodGbank:IsShown() == true and not visible(lodGbank) and lodGbank:GetParent() ~= L.env.UIParent,
+    "ShowUIPanel race: OnShow hook immediately re-hides GuildBankFrame onto hiddenHost")
+
+  -- Even if Blizzard only re-parents an already-shown GuildBankFrame back to UIParent, deferred enforceOverride catches it
+  lodGbank:SetParent(L.env.UIParent)
+  run(0.06)
+  check(lodGbank:IsShown() == true and not visible(lodGbank) and lodGbank:GetParent() ~= L.env.UIParent,
+    "ShowUIPanel race: deferred enforceOverride re-hides reparented GuildBankFrame onto hiddenHost")
+  check(shown(LBV.window.blizzardButton), "ShowUIPanel race: Blizzard UI button stays shown")
+
+  -- Clicking "Blizzard UI" is never fought by OnShow hooks or deferred enforceOverride
+  FakeGame.click(L, LBV.window.blizzardButton)
+  check(not LBV.isOpen() and visible(lodGbank) and lodGbank:GetParent() == L.env.UIParent,
+    "ShowUIPanel race: Blizzard UI button restores GuildBankFrame")
+  lodGbank:Hide()
+  lodGbank:Show()
+  run(0.1)
+  check(not LBV.isOpen() and visible(lodGbank) and lodGbank:GetParent() == L.env.UIParent,
+    "ShowUIPanel race: OnShow hook and timers never fight explicit Blizzard UI fallback")
+  L.closeGuildBank()
+  run(0.1)
+
+  -- 3. GUILDBANK_UPDATE_TABS late tab count: GetNumGuildBankTabs() returns 0 on open, then 2 on GUILDBANK_UPDATE_TABS
+  local fullTabs = L.opts.guildBank.tabs
+  L.opts.guildBank.tabs = {}
+  L.guildQueries = {}
+  L.guildBankOpen = true
+  L.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", L.env.Enum.PlayerInteractionType.GuildBanker)
+  run(0.06)
+  check(L.guildQueries[1] == nil and L.guildQueries[2] == nil,
+    "late tabs: no tab queried while GetNumGuildBankTabs() == 0")
+  L.opts.guildBank.tabs = fullTabs
+  L.fire("GUILDBANK_UPDATE_TABS")
+  run(0.06)
+  check(L.guildQueries[1] == 1 and L.guildQueries[2] == 1,
+    "late tabs: GUILDBANK_UPDATE_TABS queries both tabs once count arrives: "
+      .. tostring(L.guildQueries[1]) .. "," .. tostring(L.guildQueries[2]))
+  -- Firing GUILDBANK_UPDATE_TABS again with same count does not re-query redundantly
+  L.fire("GUILDBANK_UPDATE_TABS")
+  check(L.guildQueries[1] == 1 and L.guildQueries[2] == 1,
+    "late tabs: repeat GUILDBANK_UPDATE_TABS with same tab count does not spam QueryGuildBankTab")
+  L.closeGuildBank()
+  run(0.1)
+
+  -- 4. BankFrame late re-parent/show race for bank alt (Orla)
+  O.env.BankFrame:Hide()
+  O.env.BankFrame:SetParent(O.env.UIParent)
+  O.bankOpen = true
+  O.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", O.env.Enum.PlayerInteractionType.Banker)
+  O.env.BankFrame:SetParent(O.env.UIParent)
+  O.env.BankFrame:Show()
+  check(O.env.BankFrame:IsShown() == true and not visible(O.env.BankFrame) and O.env.BankFrame:GetParent() ~= O.env.UIParent,
+    "BankFrame race: OnShow hook immediately re-hides BankFrame onto hiddenHost")
+  O.env.BankFrame:SetParent(O.env.UIParent)
+  run(0.06)
+  check(O.env.BankFrame:IsShown() == true and not visible(O.env.BankFrame) and O.env.BankFrame:GetParent() ~= O.env.UIParent,
+    "BankFrame race: deferred enforceOverride re-hides reparented BankFrame onto hiddenHost")
+  O.closeBank()
+  run(0.1)
+
+  cleanTaint(L, "WoW 12.0 LoD & ShowUIPanel override races")
+  cleanTaint(O, "BankFrame late re-parent/show race")
+  print("bank-view: WoW 12.0 LoD & ShowUIPanel override races ok")
+end
