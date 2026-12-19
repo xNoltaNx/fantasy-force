@@ -76,7 +76,7 @@ local W = R.who({ voice = "jovial", race = "troll", class = "MAGE" })
 -- ------------------------------------------------------------ the lines --
 do
   local set = R.builtin(W)
-  check(#set >= 12 and #set <= 16, "12 to 16 troll situations, not " .. #set)
+  check(#set >= 12 and #set <= 17, "12 to 17 troll situations, not " .. #set)
   local keys, labels = {}, {}
   for _, s in ipairs(set) do
     check(not keys[s.key], "one situation per command: " .. s.key)
@@ -164,7 +164,7 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 12, "every race has lines: the shared twelve for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 13, "every race has lines: the shared thirteen for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --

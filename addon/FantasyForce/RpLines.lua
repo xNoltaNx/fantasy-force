@@ -23,7 +23,7 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { np = "yw" }
+R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry" }
 
 -- The game's animated emotes a line may play (DoEmote tokens), as they're shown in the editor. TALK / TALKEX / TALKQ
 -- are left out: DoEmote always prints their chat text ("You want to talk things over with <target>."), out of context
@@ -34,7 +34,7 @@ R.TALK_ANIMS = { TALK = true, TALKEX = true, TALKQ = true }
 
 -- ---------------------------------------------------------------- the icons --
 -- Every situation's button shows one of the game's own pictures (Interface\Icons), so each is clear at a glance. These
--- are the editor's choices: the built-in situations' sixteen first (one each, by R.ICONS), then more for situations
+-- are the editor's choices: the built-in situations' seventeen first (one each, by R.ICONS), then more for situations
 -- of your own. { file name, a plain name for its tooltip }.
 R.ICON_DIR = "Interface\\Icons\\"
 R.ICON_CHOICES = {
@@ -54,7 +54,7 @@ R.ICON_CHOICES = {
 }
 -- The built-in situations' pictures.
 R.ICONS = { mage = "INV_Staff_13", hello = "Spell_Holy_LayOnHands", bye = "INV_Misc_Rune_01", thanks = "INV_ValentinesCard01",
-  yw = "INV_Misc_Gift_01",
+  yw = "INV_Misc_Gift_01", sorry = "INV_Misc_Flower_02",
   water = "INV_Drink_18", portal = "Spell_Arcane_PortalOrgrimmar", intellect = "Spell_Holy_MagicalSentry",
   group = "INV_Misc_GroupNeedMore", fight = "Ability_DualWield", victory = "INV_Crown_02", grats = "INV_Misc_Coin_02",
   death = "INV_Misc_Bone_HumanSkull_01",

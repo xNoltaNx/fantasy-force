@@ -2,7 +2,7 @@
 -- Lua 5.1 data; RpVoices.lua (V.build) adds them to a character's set when it's made. Empty until the writers fill it.
 --
 -- RL.RACE_LINES[scope][key][RACE][voice] = { line, ... }
---   scope  "SHARED" for the shared situations (RpVoiceLines.lua: hello bye thanks yw group fight victory grats death
+--   scope  "SHARED" for the shared situations (RpVoiceLines.lua: hello bye thanks yw sorry group fight victory grats death
 --          welcome recruit taunt), or a class's token ("MAGE", "WARLOCK" ...) for that class's own situations (RpClasses.lua).
 --   key    the situation's key, or a fly-out button's key (flat, as C.LINES has them: "orgrimmar", not "portal.orgrimmar").
 --   RACE   the race, as UnitRace's file token: "Troll", "Orc", "Tauren", "Scourge" (Forsaken), "Skyborne". A key matches
