@@ -21,7 +21,7 @@ local strlower, strupper = string.lower, string.upper
 
 R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*, two more
 -- Words /rp keeps for itself: never a situation's command.
-R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true }
+R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
 R.ALIASES = { np = "yw" }
 

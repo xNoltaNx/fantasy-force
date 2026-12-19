@@ -626,26 +626,31 @@ do
   tick(Z, 0.3)
 
   Z.env.C_Spell.IsSpellInRange = function() return nil end
-  Z.env.UnitInRange = function() return false, false end
-  who, got = buffed(Z, "intellect")
-  check(not who and not got.cast and not got.said,
-    "IsSpellInRange nil + UnitInRange (false, false) on pie flick: no cast, no RP line: who=" .. tostring(who) .. " said=" .. tostring(got.said))
-  check(printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1), "local why line only")
-
   Z.env.UnitInRange = function() return false, true end
   who, got = buffed(Z, "intellect")
   check(not who and not got.cast and not got.said,
-    "IsSpellInRange nil + UnitInRange (false, true): no cast, no RP line")
+    "IsSpellInRange nil + UnitInRange (false, true): definite OOR, no cast, no RP line")
+  check(printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1), "local why line only")
 
-  -- non-party friendly target with IsSpellInRange nil + UnitInRange (false, false): not assumed in range
+  -- When all range APIs return nil/unchecked on a genuinely far unit: optimistic press stays silent on server reject,
+  -- and post-click recordOutcome skips them for SKIP seconds so the next press reports everyone in reach buffed.
   Z.env.UnitInRange = function() return false, false end
+  who, got = buffed(Z, "intellect")
+  check(not who and not got.cast and not got.said,
+    "IsSpellInRange nil + UnitInRange (false, false) on genuinely far unit: no cast, no RP line: who=" .. tostring(who) .. " said=" .. tostring(got.said))
+  who, got = buffed(Z, "intellect")
+  check(not who and not got.cast and not got.said and printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1),
+    "next press after OOR rejection skips Sylvi and prints local why line")
+
+  -- non-party friendly target genuinely out of spell range with IsSpellInRange nil + UnitInRange (false, false): stays silent
   Z.targetName, Z.targetClass, Z.targetFar = "Wanderer", "PRIEST", true
   who, got = buffed(Z, "intellect")
   check(not who and not got.cast and not got.said,
-    "non-party target uncheckable: no cast, no RP line: who=" .. tostring(who))
+    "non-party target genuinely far: no cast, no RP line: who=" .. tostring(who))
   Z.targetName, Z.targetClass, Z.targetFar = nil, nil, nil
 
   -- spellID fallback when C_Spell.IsSpellInRange rejects spell name string (returns nil) but answers numeric spellID
+  run(6)
   group.members[1].far = nil
   Z.env.C_Spell.IsSpellInRange = function(id, unit)
     if type(id) ~= "number" then return nil end
@@ -873,13 +878,23 @@ do
   check(#interactCalls > 0 and interactCalls[#interactCalls].idx == 4,
     "CheckInteractDistance called with index 4 (28 yd)")
 
-  -- When CheckInteractDistance(unit, 4) == false -> out of range, stays silent (no cast, no RP line)
+  -- When CheckInteractDistance(unit, 4) == false (e.g. 29-30 yd buff range > 28 yd interact distance, or instance):
+  -- MUST NOT reject an in-range target!
   run(6)
   interactAnswer = false
   who, got = buffed(Z, "intellect")
+  check(who == "Tirion" and got.cast and got.said,
+    "non-party Paladin at 29-30 yd with CheckInteractDistance(4)==false: NOT rejected, casts on Tirion: who=" .. tostring(who))
+  -- If Tirion IS genuinely beyond 30 yd (server rejects cast), stay silent and skip on next press
+  run(6)
+  Z.targetFar = true
+  who, got = buffed(Z, "intellect")
   check(not who and not got.cast and not got.said,
-    "non-party Paladin target with CheckInteractDistance(4)==false: OOR and silent: who=" .. tostring(who))
-  check(printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1), "local why line says in reach")
+    "non-party Paladin genuinely >30 yd with CheckInteractDistance(4)==false: server rejects silently")
+  who, got = buffed(Z, "intellect")
+  check(not who and not got.cast and not got.said and printed(Z, "Everyone in reach has Arcane Intellect.", got.chat + 1),
+    "next press skips OOR Tirion and reports Everyone in reach")
+  Z.targetFar = nil
 
   -- Unchecked instance party member with CheckInteractDistance(unit, 4) == 1 (Classic numeric true) -> picks Uther
   Z.targetName, Z.targetClass = nil, nil
@@ -957,4 +972,244 @@ do
   -- 6. Zero Blizzard frame taint and zero blocked actions
   check(#Z.blocked == 0, "secret-value hardening: nothing blocked: " .. table.concat(Z.blocked, "; "))
   check(#FakeGame.tainted(Z) == 0, "secret-value hardening: zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(Z), "; "))
+end
+
+-- --------------- Forever 12.0 range, secret UnitName, GCD/outcome & /rp buffdebug --
+do
+  local secretSet = {}
+  local function makeSecret(label)
+    local boom = function() error("secret value touched: " .. tostring(label), 2) end
+    local s = setmetatable({}, {
+      __eq = boom, __lt = boom, __le = boom,
+      __add = boom, __sub = boom, __mul = boom, __div = boom,
+      __concat = boom, __tostring = boom, __len = boom,
+      __index = boom, __newindex = boom,
+    })
+    secretSet[s] = true
+    return s
+  end
+
+  -- 1. WoW Forever 12.0: untargeted party1 & raid2 behind player in range where IsSpellInRange is nil/secret,
+  --    UnitInRange returns (secretBool, true), and CheckInteractDistance(unit, 4) returns false (29 yd or instance).
+  local secBool = makeSecret("inRange")
+  local secSpellRng = makeSecret("spellRange")
+  local group = { members = {
+    { name = "Sylvi", class = "PRIEST" },
+    { name = "Thrall", class = "SHAMAN" },
+  } }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE, group = group, auras = { ["Arcane Intellect"] = 1500 } })
+  Z.env.issecretvalue = function(v) return v ~= nil and secretSet[v] == true end
+  Z.env.C_Spell.IsSpellInRange = function() return nil end
+  Z.env.UnitInRange = function() return secBool, true end
+  Z.env.CheckInteractDistance = function() return false end
+
+  check(Z.ns.rpBuffs.inRange("party1", "Arcane Intellect") == true,
+    "Forever 12.0: nil IsSpellInRange + (secret,true) UnitInRange + false CID(4) -> inRange true")
+  local p = Z.ns.rpBuffs.pick({ spell = "Arcane Intellect" })
+  check(p and p.unit == "party1" and p.line == "/cast [@party1,help,nodead] Arcane Intellect",
+    "Forever 12.0: B.pick picks untargeted party1: " .. tostring(p and p.line))
+  local who, got = buffed(Z, "intellect")
+  check(who == "Sylvi" and got.cast and got.cast.unit == "party1" and got.said,
+    "Forever 12.0: pie flick buffs untargeted party1 behind player: " .. tostring(who))
+
+  -- Same with secret C_Spell.IsSpellInRange in a raid (untargeted raid2)
+  local raid = { raid = true, members = {
+    { name = "Garrosh", class = "WARRIOR", sub = 1 },
+    { name = "Uther", class = "PALADIN", sub = 1 },
+  } }
+  local ZR = mk("Zuljin", "MAGE", { known = MAGE, group = raid, auras = { ["Arcane Intellect"] = 1500 } })
+  ZR.env.issecretvalue = function(v) return v ~= nil and secretSet[v] == true end
+  ZR.env.C_Spell.IsSpellInRange = function() return secSpellRng end
+  ZR.env.UnitInRange = function() return secBool, true end
+  ZR.env.CheckInteractDistance = function() return false end
+  check(ZR.ns.rpBuffs.inRange("raid2", "Arcane Intellect") == true,
+    "Forever 12.0 raid: secret IsSpellInRange + (secret,true) UnitInRange + false CID(4) -> inRange true")
+  local pr = ZR.ns.rpBuffs.pick({ spell = "Arcane Intellect" })
+  check(pr and pr.unit == "raid2" and pr.line == "/cast [@raid2,help,nodead] Arcane Intellect",
+    "Forever 12.0 raid: B.pick picks untargeted raid2: " .. tostring(pr and pr.line))
+  who, got = buffed(ZR, "intellect")
+  check(who == "Uther" and got.cast and got.cast.unit == "raid2" and got.said,
+    "Forever 12.0 raid: pie flick buffs untargeted raid2: " .. tostring(who))
+
+  -- Explicit non-secret false from IsSpellInRange or UnitInRange still returns false
+  ZR.env.C_Spell.IsSpellInRange = function() return false end
+  check(ZR.ns.rpBuffs.inRange("raid2", "Arcane Intellect") == false, "explicit non-secret IsSpellInRange false -> false")
+  ZR.env.C_Spell.IsSpellInRange = function() return nil end
+  ZR.env.UnitInRange = function() return false, true end
+  check(ZR.ns.rpBuffs.inRange("raid2", "Arcane Intellect") == false, "explicit non-secret UnitInRange (false,true) -> false")
+  ZR.env.UnitInRange = function() return secBool, true end
+  ZR.env.CheckInteractDistance = function() return true end
+  check(ZR.ns.rpBuffs.inRange("raid2", "Arcane Intellect") == true, "CheckInteractDistance(4)==true confirms true")
+
+  -- 2. Secret UnitName on party2: still picked and casts [@party2,help,nodead], no crash, %t doesn't say "party2"
+  local group2 = { members = {
+    { name = "Sylvi", class = "PRIEST", auras = { ["Arcane Intellect"] = 1500 } },
+    { name = "Thrall", class = "SHAMAN" },
+  } }
+  local ZS = mk("Zuljin", "MAGE", { known = MAGE, group = group2, auras = { ["Arcane Intellect"] = 1500 } })
+  ZS.env.issecretvalue = function(v) return v ~= nil and secretSet[v] == true end
+  local secName2 = makeSecret("party2Name")
+  local origNameS = ZS.env.UnitName
+  ZS.env.UnitName = function(unit)
+    if unit == "party2" then return secName2 end
+    return origNameS(unit)
+  end
+  local sit = ZS.ns.RpLines.find(ZS.ns.rp.list(), "intellect")
+  sit.lines = { { kind = "say", text = "A sharp mind for you, %t." }, { kind = "say", text = "Knowledge is power." } }
+  local ps = ZS.ns.rpBuffs.pick({ spell = "Arcane Intellect" })
+  check(ps and ps.unit == "party2" and ps.line == "/cast [@party2,help,nodead] Arcane Intellect",
+    "secret UnitName on party2 still produces @party2 pick: " .. tostring(ps and ps.line))
+  -- Genuine non-secret empty/nil UnitName or non-existent unit still returns nil
+  check(ZS.ns.rpBuffs.read("party3", ZS.ns.RpClasses.BUFFS["Arcane Intellect"], "Arcane Intellect") == nil,
+    "non-existent party3 still returns nil")
+  local castsBefore = #(ZS.casts or {})
+  local saidBefore = #(ZS.said or {})
+  got = flick(ZS, "intellect")
+  check(#(ZS.casts or {}) == castsBefore + 1 and got.cast and got.cast.unit == "party2",
+    "secret UnitName on party2 still casts on @party2")
+  check(#(ZS.said or {}) > saidBefore and not ZS.said[#ZS.said].msg:find("party2", 1, true),
+    "RP line with secret UnitName does not leak raw unit token 'party2': " .. tostring(ZS.said[#ZS.said] and ZS.said[#ZS.said].msg))
+  ZS.env.UnitName = origNameS
+
+  -- 3. PostClick outcome tracking: PreClick never stamps triedAt; IN_FLIGHT=2s on sent; GCD/OOM never lock out;
+  --    genuine OOR/LoS (sent==false, off GCD, has mana) stamps SKIP=5s across pie, wheel, and ring.
+  local group3 = { members = {
+    { name = "Sylvi", class = "PRIEST" },
+    { name = "Thrall", class = "SHAMAN" },
+    { name = "Vol", class = "WARLOCK" },
+  } }
+  local ZG = mk("Zuljin", "MAGE", { known = MAGE, group = group3, auras = { ["Arcane Intellect"] = 1500 } })
+  ZG.env.issecretvalue = function(v) return v ~= nil and secretSet[v] == true end
+  local B = ZG.ns.rpBuffs
+  check(B.IN_FLIGHT == 2 and B.GCD == 1.55, "B.IN_FLIGHT=2 and B.GCD=1.55 constants present")
+  -- PreClick (upNow / castNow) must NOT stamp B.triedAt
+  local _, pPre = B.upNow()
+  check(pPre and pPre.who == "Sylvi" and B.triedAt["Arcane Intellect|Sylvi"] == nil,
+    "B.upNow() does not stamp B.triedAt in PreClick")
+  local intSit = ZG.ns.RpLines.find(ZG.ns.rp.list(), "intellect")
+  local _, pCastNow = ZG.ns.rpActions.castNow(intSit)
+  check(pCastNow and pCastNow.who == "Sylvi" and B.triedAt["Arcane Intellect|Sylvi"] == nil,
+    "A.castNow() does not stamp B.triedAt in PreClick")
+
+  -- Confirmed cast (sent==true) with delayed aura packet (miss=true): advances to Thrall immediately, expires after 2s!
+  ZG.miss = true
+  who, got = buffed(ZG, "intellect")
+  check(who == "Sylvi" and got.cast, "confirmed cast #1 goes on Sylvi")
+  local pNext = B.pick({ spell = "Arcane Intellect" })
+  check(pNext and pNext.who == "Thrall", "within IN_FLIGHT (2s): advances straight to Thrall: " .. tostring(pNext and pNext.who))
+  run(1.5) -- total ~2.2s since Sylvi cast (> IN_FLIGHT=2s, < SKIP=5s)
+  local pAfter = B.pick({ spell = "Arcane Intellect" })
+  check(pAfter and pAfter.who == "Sylvi", "after IN_FLIGHT (2s) expires: Sylvi eligible again: " .. tostring(pAfter and pAfter.who))
+  ZG.miss = false
+
+  -- Rapid tap during 1.5s GCD when GetSpellCooldown returns secret values -> NEVER stamps triedAt for Thrall!
+  run(6)
+  local secStart, secDur = makeSecret("cdStart"), makeSecret("cdDur")
+  ZG.env.C_Spell.GetSpellCooldown = function() return { startTime = secStart, duration = secDur, isEnabled = true } end
+  -- Buff Sylvi (t = 0)
+  FakeGame.moveCursor(ZG, CX, CY)
+  FakeGame.keyDown(ZG, "T")
+  tick(ZG, 2 / 60)
+  local ib = sliceFor(ZG, "intellect")
+  local ir = math.sqrt(ib.spot.x ^ 2 + ib.spot.y ^ 2)
+  FakeGame.moveCursor(ZG, CX + ib.spot.x / ir * 120, CY + ib.spot.y / ir * 120)
+  tick(ZG, 1 / 60)
+  FakeGame.keyUp(ZG, "T")
+  ZG.ns.rpWheel.close(true)
+  check(group3.members[1].auras and group3.members[1].auras["Arcane Intellect"], "Sylvi buffed")
+  -- 0.4s later (inside 1.5s GCD, server rejects cast -> castBlocked=true): picks Thrall, fails silently, NO lockout!
+  run(0.4)
+  ZG.castBlocked = true
+  FakeGame.moveCursor(ZG, CX, CY)
+  FakeGame.keyDown(ZG, "T")
+  tick(ZG, 2 / 60)
+  FakeGame.moveCursor(ZG, CX + ib.spot.x / ir * 120, CY + ib.spot.y / ir * 120)
+  tick(ZG, 1 / 60)
+  FakeGame.keyUp(ZG, "T")
+  ZG.ns.rpWheel.close(true)
+  ZG.castBlocked = false
+  check(B.triedAt["Arcane Intellect|Thrall"] == nil,
+    "failed tap during GCD (with secret cooldown) must NOT stamp triedAt for Thrall")
+  -- 1.3s later (1.7s total > 1.55s GCD): picks Thrall immediately!
+  run(1.3)
+  who, got = buffed(ZG, "intellect")
+  check(who == "Thrall" and got.cast and got.said, "after GCD finishes: immediately buffs Thrall: " .. tostring(who))
+
+  -- OOM failure (sent==false, noMana): does NOT stamp triedAt for Vol
+  run(2)
+  ZG.noMana["Arcane Intellect"] = true
+  who, got = buffed(ZG, "intellect")
+  ZG.noMana["Arcane Intellect"] = false
+  check(not who and B.triedAt["Arcane Intellect|Vol"] == nil,
+    "OOM cast failure does NOT stamp triedAt for Vol")
+
+  -- Genuine OOR/LoS rejection (sent==false, off GCD, has mana): stamps SKIP=5s -> next press skips Thrall/Vol!
+  run(6)
+  group3.members[2].auras = {}
+  group3.members[3].auras = {}
+  -- Pie flick: Thrall blocked (behind pillar), next press immediately buffs Vol!
+  ZG.castBlocked = true
+  who, got = buffed(ZG, "intellect")
+  ZG.castBlocked = false
+  check(not who and not got.said and B.triedAt["Arcane Intellect|Thrall"] ~= nil,
+    "genuine OOR/LoS rejection on pie flick stamps SKIP for Thrall")
+  who, got = buffed(ZG, "intellect")
+  check(who == "Vol" and got.cast and got.said, "next press skips LoS-blocked Thrall and buffs Vol: " .. tostring(who))
+
+  -- Wheel click: genuine OOR/LoS rejection stamps SKIP for Thrall -> next click buffs Vol
+  run(6)
+  group3.members[2].auras = {}
+  group3.members[3].auras = {}
+  openWheel(ZG)
+  ZG.castBlocked = true
+  who, got = clicked(ZG, "intellect")
+  ZG.castBlocked = false
+  check(not who and B.triedAt["Arcane Intellect|Thrall"] ~= nil, "genuine OOR/LoS rejection on wheel click stamps SKIP for Thrall")
+  who, got = clicked(ZG, "intellect")
+  check(who == "Vol" and got.cast, "next wheel click skips Thrall and buffs Vol: " .. tostring(who))
+  ZG.ns.rpWheel.close(true)
+  tick(ZG, 0.3)
+
+  -- Ring flick: genuine OOR/LoS rejection stamps SKIP for Sylvi -> next ring flick buffs Thrall
+  local group4 = { members = { { name = "Sylvi", class = "PRIEST" }, { name = "Thrall", class = "SHAMAN" } } }
+  local Sun = mk("Sun", "PALADIN", { group = group4, auras = { ["Blessing of Wisdom"] = 1500 } })
+  Sun.castBlocked = true
+  who, got = ringed(Sun, "blessings", "wisdom")
+  Sun.castBlocked = false
+  check(not who and Sun.ns.rpBuffs.triedAt["Blessing of Wisdom|Sylvi"] ~= nil,
+    "genuine OOR/LoS rejection on ring flick stamps SKIP for Sylvi")
+  who, got = ringed(Sun, "blessings", "wisdom")
+  check(who == "Thrall" and got.cast, "next ring flick skips Sylvi and buffs Thrall: " .. tostring(who))
+
+  -- 4. /rp buffdebug runs cleanly with both real and secret API returns and prints concise 1-line-per-unit readout
+  local chatBefore = #ZG.chat
+  FakeGame.runSlash(ZG, "/rp buffdebug", ZG.chatBox)
+  check(printed(ZG, "Arcane Intellect", chatBefore + 1), "/rp buffdebug prints header with spell")
+  check(printed(ZG, "party1", chatBefore + 1) and printed(ZG, "reach=", chatBefore + 1),
+    "/rp buffdebug prints per-unit readout with reach")
+  check(not printed(ZG, "something went wrong", chatBefore + 1), "/rp buffdebug runs without error on real values")
+
+  -- With secret values returned by range, name, visibility, and interact APIs
+  local secVis = makeSecret("vis")
+  local secCid = makeSecret("cid4")
+  local origNameG = ZG.env.UnitName
+  local origVisG = ZG.env.UnitIsVisible
+  ZG.env.UnitName = function(u) if u == "party1" then return secName2 end return origNameG(u) end
+  ZG.env.UnitIsVisible = function(u) if u == "party1" then return secVis end return origVisG(u) end
+  ZG.env.C_Spell.IsSpellInRange = function() return secSpellRng end
+  ZG.env.UnitInRange = function() return secBool, true end
+  ZG.env.CheckInteractDistance = function() return secCid end
+  chatBefore = #ZG.chat
+  FakeGame.runSlash(ZG, "/rp buffdebug", ZG.chatBox)
+  ZG.env.UnitName = origNameG
+  ZG.env.UnitIsVisible = origVisG
+  check(not printed(ZG, "something went wrong", chatBefore + 1), "/rp buffdebug runs without error on secret values")
+  check(printed(ZG, "secret", chatBefore + 1) and printed(ZG, "party1", chatBefore + 1),
+    "/rp buffdebug prints 'secret' for secret API returns")
+
+  check(#Z.blocked == 0 and #ZR.blocked == 0 and #ZS.blocked == 0 and #ZG.blocked == 0 and #Sun.blocked == 0,
+    "Forever 12.0 fixes: zero blocked actions")
+  check(#FakeGame.tainted(Z) == 0 and #FakeGame.tainted(ZR) == 0 and #FakeGame.tainted(ZS) == 0
+    and #FakeGame.tainted(ZG) == 0 and #FakeGame.tainted(Sun) == 0,
+    "Forever 12.0 fixes: zero Blizzard frame taint")
 end

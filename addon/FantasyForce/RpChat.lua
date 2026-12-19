@@ -1023,6 +1023,8 @@ if type(SlashCmdList) == "table" then
         else
           said = "this puts back the built-in lines: press Confirm, or type /rp restore again within a minute."
         end
+      elseif p.verb == "buffdebug" then
+        if ns.rpBuffs and ns.rpBuffs.debug then ns.rpBuffs.debug() else said = "smart buffs aren't loaded." end
       elseif p.verb == "help" then
         for _, c in ipairs(rp.COMMANDS) do print_(ui.commandLine(c)) end
       end
