@@ -1690,16 +1690,17 @@ function FakeGame.newClient(o)
     local left, t = tonumber(auras[n]) or 0, tonumber(o.now and o.now() or 0) or 0
     return { name = n, expirationTime = left > 0 and t + left or 0, duration = left > 0 and 1800 or 0 }
   end
+  local function getAuraDataByIndex(unit, i, filter)
+    local fstr = tostring(filter or "HELPFUL")
+    local kind = fstr:find("HARMFUL", 1, true) and "HARMFUL" or "HELPFUL"
+    if client.unitAuras and client.unitAuras[unit] and client.unitAuras[unit][kind] then
+      return client.unitAuras[unit][kind][i]
+    end
+    if filter and not fstr:find("HELPFUL", 1, true) then return nil end
+    return auraAt(unit, i)
+  end
   env.C_UnitAuras = {
-    GetAuraDataByIndex = function(unit, i, filter)
-      local fstr = tostring(filter or "HELPFUL")
-      local kind = fstr:find("HARMFUL", 1, true) and "HARMFUL" or "HELPFUL"
-      if client.unitAuras and client.unitAuras[unit] and client.unitAuras[unit][kind] then
-        return client.unitAuras[unit][kind][i]
-      end
-      if filter and not fstr:find("HELPFUL", 1, true) then return nil end
-      return auraAt(unit, i)
-    end,
+    GetAuraDataByIndex = getAuraDataByIndex,
     GetBuffDataByIndex = function(unit, i)
       if client.unitAuras and client.unitAuras[unit] and client.unitAuras[unit].HELPFUL then
         return client.unitAuras[unit].HELPFUL[i]
@@ -1708,7 +1709,7 @@ function FakeGame.newClient(o)
     end,
   }
   env.UnitAura = function(unit, i, filter)
-    local a = env.C_UnitAuras.GetAuraDataByIndex(unit, i, filter)
+    local a = getAuraDataByIndex(unit, i, filter)
     if a == nil then return nil end
     if type(env.issecretvalue) == "function" and env.issecretvalue(a) then return a end
     if type(a) == "table" then

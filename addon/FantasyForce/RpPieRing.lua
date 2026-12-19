@@ -81,7 +81,7 @@ G.TALK_INNER = {
 }
 G.TALK_OUTER = {
   "thanks", "yw", "sorry",
-  "grats", "victory", "group",
+  "grats", "wish", "victory", "group",
   "taunt", "fight", "death",
   "bye", "welcome", "recruit",
 }

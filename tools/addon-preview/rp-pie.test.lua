@@ -457,7 +457,8 @@ do
   FakeGame.keyDown(Z, "Q")
   tick(Z, 0.3)
   local portal = sliceFor(Z, "portal")
-  toward(Z, portal, CX, CY, 50)
+  local pr = math.sqrt(portal.spot.x ^ 2 + portal.spot.y ^ 2)
+  mouse(Z, CX + portal.spot.x / pr * (pr - W.BTN / 2 - 2), CY + portal.spot.y / pr * (pr - W.BTN / 2 - 2))
   tick(Z, 0.1)
   FakeGame.keyUp(Z, "Q")
   local G = Z.ns.rpPieRing

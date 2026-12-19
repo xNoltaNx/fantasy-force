@@ -344,7 +344,7 @@ do
   -- Verify outer ring exact quadrant order (12 standard + mage + custom toast appended after recruit)
   local outerKeys = {}
   for idx = 5, #btns do outerKeys[#outerKeys + 1] = btns[idx].item.sit.key end
-  local wantPrefix = "thanks,yw,sorry,grats,victory,group,taunt,fight,death,bye,welcome,recruit"
+  local wantPrefix = "thanks,yw,sorry,grats,wish,victory,group,taunt,fight,death,bye,welcome,recruit"
   check(table.concat(outerKeys, ","):sub(1, #wantPrefix) == wantPrefix,
     "outer ring follows exact 12-clock quadrant order: " .. table.concat(outerKeys, ","))
   check(table.concat(outerKeys, ","):find("toast", 1, true), "custom Talk situation preserved after recruit")

@@ -170,8 +170,8 @@ do
   check(V.raceOf("Troll", "Troll") == "troll", "a troll speaks troll")
   check(V.raceOf("Orc", "Orc") == "orc" and V.raceOf("Scourge", "Undead") == "undead", "other Horde races have their words too")
   check(V.raceOf("Human", "Human") == "plain", "any other race gets plain words")
-  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 18,
-    "every race has lines: the shared sixteen, Hearthstone and Professions for a class with none of its own")
+  check(#R.situations({}, R.who({ race = "orc", class = "NOBODY" })) == 19,
+    "every race has lines: the shared seventeen, Hearthstone and Professions for a class with none of its own")
 end
 
 -- ----------------------------------------------------- the shuffle bag --
