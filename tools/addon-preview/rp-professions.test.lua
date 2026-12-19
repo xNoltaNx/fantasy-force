@@ -134,7 +134,7 @@ local MAGE = { ["Conjure Water"] = true, ["Conjure Food"] = true, ["Arcane Intel
   ["Portal: Orgrimmar"] = true, ["Portal: Undercity"] = true, ["Portal: Thunder Bluff"] = true,
   ["Teleport: Orgrimmar"] = true, ["Teleport: Undercity"] = true, ["Teleport: Thunder Bluff"] = true,
   ["Ice Armor"] = true, ["Mage Armor"] = true }
-local PIE = "talk,water,conjure,portal,teleport,intellect,slowfall,armor"
+local PIE = "talk,water,conjure,portal,teleport,intellect,slowfall,armor,hearthstone"
 -- an alchemist and herbalist who cooks, bandages and fishes (Herbalism casts nothing: no choice for it)
 local CRAFTS = { Alchemy = true, Herbalism = true, Cooking = true, ["First Aid"] = true, Fishing = true }
 -- every profession's choice, in the ring's order

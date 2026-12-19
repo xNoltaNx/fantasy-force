@@ -9021,6 +9021,7 @@ C.LINES.WARRIOR = {
 -- own Forever recipe catalogue agrees). Gathering that casts nothing (Herbalism, Skinning, Mining's tracking) isn't here.
 -- Its picture is the Crafting window's for every profession (the book), none of its own choices'.
 C.ALL = {
+  { key = "hearthstone", label = "Hearthstone", icon = "INV_Misc_Rune_01", action = { item = 6948, name = "Hearthstone" } },
   { key = "professions", label = "Professions", icon = "INV_Misc_Book_09", known = true, flyout = {
     { key = "alchemy", label = "Alchemy", spell = "Alchemy", icon = "Trade_Alchemy", silent = true },
     { key = "blacksmithing", label = "Blacksmithing", spell = "Blacksmithing", icon = "Trade_BlackSmithing", silent = true },
@@ -9037,6 +9038,78 @@ C.ALL = {
 }
 
 C.LINES.ALL = {
+  hearthstone = {
+    honorable = {
+      { "emote", "draws a carved hearthstone from a pouch and clasps it in both hands. \"My duty here is done. Homeward bound, and {farewell}.\"", "BOW" },
+      { "emote", "raises the glowing stone to chest height and offers a crisp salute. \"Until our roads cross again, {pal}.\"", "SALUTE" },
+      { "say", "The road was worthy, and so was the company. I return to the hearth now. {Farewell}." },
+      { "emote", "bows gravely as pale light gathers round the boots. \"May {spirits} keep your watch while I am gone.\"", "BOW" },
+      { "say", "A warrior rests only to rise stronger tomorrow. Back to the inn I go." },
+      { "emote", "turns the warm rune in a gloved palm and nods once to everyone nearby.", "NOD" },
+      { "say", "The hearth calls me back from {land}. Keep your blade ready and your word true." },
+      { "emote", "lifts a hand in parting as the hearthstone's swirl wraps tight round the shoulders.", "WAVE" },
+    },
+    boisterous = {
+      { "emote", "slaps the hearthstone into one palm like a tavern mug. \"Last round is calling my name, {pal}! See you at the inn!\"", "CHEER" },
+      { "emote", "grins wide as bright light swirls up from the boots. \"Walk home? Ha! That is what the shiny rock is for!\"", "LAUGH" },
+      { "say", "Keep the fire roaring and the tankards full! I am blinking straight to supper!" },
+      { "emote", "waves wildly through the growing glare of the hearthstone. \"{Farewell}, friends! Try not to miss me too loud!\"", "WAVE" },
+      { "say", "Out of {land} and straight to a warm bench! Best magic ever carved in stone!" },
+      { "emote", "thumps the chest once and holds the glowing stone aloft like a trophy.", "FLEX" },
+      { "say", "Another grand outing done, {pal}! Next time we meet, the stories will be twice as tall!" },
+      { "emote", "lets out a hearty laugh as the hearthstone's swirl lifts dust off the ground.", "ROAR" },
+    },
+    mystic = {
+      { "emote", "cradles the pale stone as its rune wakes with a soft hum. \"The thread tightens. The hearth remembers where I belong.\"" },
+      { "emote", "traces the glowing sigil with a thumb and listens to the distance fold. \"Ten miles, or a thousand. To a rune, it is one step.\"", "NOD" },
+      { "say", "The pattern pulls me homeward. Walk softly until the stars bring us together again." },
+      { "emote", "watches silver light coil up the sleeves like rising smoke. \"An anchor carved in stone, waiting across {land}.\"" },
+      { "say", "My name is still warm in the inn's fire. Time to answer it." },
+      { "emote", "bows slowly as the air shimmers and thins around the shoulders.", "BOW" },
+      { "say", "Do not blink, {pal}, or you will wonder whether I stood here at all. {Farewell}." },
+      { "emote", "closes both eyes and whispers a word in {tongue} while the hearthstone brightens." },
+    },
+    spiritual = {
+      { "emote", "cups the hearthstone between both palms and bows the head. \"May {spirits} guide me safe to the hearth. {Farewell}, {pal}.\"", "BOW" },
+      { "emote", "offers quiet thanks as gentle light blooms round the feet. \"Shelter awaits, and I am grateful for the road that led here.\"", "THANK" },
+      { "say", "Bless this company and keep you safe in {land}. I go home in peace." },
+      { "emote", "holds the warm rune close to the heart and murmurs a short prayer for safe passage." },
+      { "say", "Every journey ends by a warm fire, {spirits} willing. Until we meet again." },
+      { "emote", "raises a hand in blessing as the stone's light gathers bright and calm.", "WAVE" },
+      { "say", "Thank you for walking beside me today, {pal}. May {spirits} watch over your road." },
+      { "emote", "smiles gently into the glow and nods farewell to all around.", "NOD" },
+    },
+    cunning = {
+      { "emote", "flips a glowing hearthstone off a thumb and catches it clean. \"My cue to vanish. Try not to get caught without me.\"", "CHUCKLE" },
+      { "emote", "glances around once, then lets the pale swirl wrap up the cloak. \"A tidy exit is half the craft, {pal}.\"", "WAVE" },
+      { "say", "I have what I came for, and the road back is long. This rock saves boot leather." },
+      { "emote", "tucks the pouch shut with a smirk as light climbs up the sleeves. \"If anyone asks where I went, tell them the other way.\"" },
+      { "say", "Nothing personal, {pal}. I just prefer an innkeeper's fire to walking across {land}." },
+      { "emote", "gives a lazy two-fingered salute as the stone's glow begins to blind.", "SALUTE" },
+      { "say", "Time to disappear before the tab arrives. {Farewell}!" },
+      { "emote", "taps the side of the nose and melts into the hearthstone's flash.", "NOD" },
+    },
+    grim = {
+      { "emote", "closes a fist around the cold stone until its rune flares. \"Done here. Back to the hearth before the dark settles.\"", "NOD" },
+      { "emote", "stands still as pale light creeps up the boots. \"Another day survived. Might as well rest somewhere dry.\"" },
+      { "say", "The road through {land} takes enough out of a {race}. I will take the shortcut home." },
+      { "emote", "gives a curt nod to the company as the stone hums louder.", "SALUTE" },
+      { "say", "Stay alive until we meet again, {pal}. {Farewell}." },
+      { "emote", "stares down at the glowing rune without a smile. \"Home is only where the fire hasn't died yet.\"" },
+      { "say", "Enough wandering for one day. Let the stone carry me back." },
+      { "emote", "steps into the swirling glow and lets the miles fall away.", "BOW" },
+    },
+    jovial = {
+      { "emote", "pulls out the hearthstone and gives it a happy little shake. \"Time to pop home and put the kettle on, {pal}!\"", "CHUCKLE" },
+      { "emote", "waves cheerfully as bright light swirls around the ankles. \"Off to a warm fire and a soft chair! {Farewell}!\"", "WAVE" },
+      { "say", "My feet say we walked enough today, and this shiny rock agrees. See you soon!" },
+      { "emote", "grins, showing {feature}, while the hearthstone's glow lights up the whole face.", "LAUGH" },
+      { "say", "Nothing beats skipping the long trek out of {land} in a puff of sparkles!" },
+      { "emote", "hops once in the swirling light like a traveler eager for supper.", "CHEER" },
+      { "say", "Keep my seat warm next time we head out, {pal}! Back to the inn I go!" },
+      { "emote", "gives a warm bow as the hearthstone brightens for the leap home.", "BOW" },
+    },
+  },
   professions = {
     honorable = {
       { "emote", "rolls back both sleeves with a knight's care and sets the tools in a neat row. \"A craft honestly learned is a vow kept every day. Let us see what can be made.\"", "NOD" },

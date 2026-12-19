@@ -90,8 +90,10 @@ function S.rows()
         for _, r in ipairs(rows) do out[#out + 1] = r end
       end
     elseif A.entry(s) then
+      local e = A.entry(s)
+      local grey = e.item and (not A.hasItem(e.item)) or (not e.item and A.known(e.spell) == nil)
       out[#out + 1] = { key = R.wheelKey(s), label = str(s.label), texture = R.iconOf(s), depth = 0, sit = s, extra = s.extra,
-        grey = A.known(A.entry(s).spell) == nil }
+        item = e.item, grey = grey }
     end
   end
   return out
@@ -174,6 +176,7 @@ S.TIP_ON = "On your pie and wheel. Untick: off both, its lines kept."
 S.TIP_OFF = "Off your pie and wheel, its lines kept. Tick: back as it was."
 S.TIP_EXTRA = "Not on the pie as it comes (it was left off for room). Tick: on your pie and wheel."
 S.TIP_GREY = "Not learned yet: it shows on the pie greyed until you learn it."
+S.TIP_GREY_ITEM = "Not in your bags: it only speaks until you carry it."
 S.TIP_RING = "Its spells fly out round it. Untick: the whole ring off; tick: back as it was."
 S.HINT = "Unticked spells keep their lines."
 
@@ -185,7 +188,7 @@ function S.tipFor(row)
   if row.spells then parts[#parts + 1] = S.TIP_RING
   elseif row.extra and not on then parts[#parts + 1] = S.TIP_EXTRA
   else parts[#parts + 1] = on and S.TIP_ON or S.TIP_OFF end
-  if row.grey then parts[#parts + 1] = S.TIP_GREY end
+  if row.grey then parts[#parts + 1] = row.item and S.TIP_GREY_ITEM or S.TIP_GREY end
   return table.concat(parts, "\n")
 end
 
@@ -407,6 +410,8 @@ function S.event(event)
     end
     S.relayout()
     if S.frame and S.frame:IsShown() then S.draw() end
+  elseif event == "BAG_UPDATE_DELAYED" then
+    if S.frame and S.frame:IsShown() then S.draw() end
   elseif event == "PLAYER_REGEN_ENABLED" then
     S.held = nil
     if S.pending then
@@ -422,5 +427,6 @@ local ev = newFrame("Frame")
 if ev then
   pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
   pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
+  pcall(ev.RegisterEvent, ev, "BAG_UPDATE_DELAYED")
   ev:SetScript("OnEvent", function(_, event) pcall(S.event, event) end)
 end

@@ -1604,6 +1604,12 @@ function FakeGame.newClient(o)
     if not b then return 0 end
     return math.max(#b, o.bagSizes and o.bagSizes[bag] or 0)
   end
+  client.bindLocation = o.bindLocation
+  client.itemCooldowns = o.itemCooldowns or {}
+  env.GetBindLocation = function()
+    if client.bindLocation ~= nil then return client.bindLocation end
+    return o.faction == "Alliance" and "Stormwind City" or "Orgrimmar"
+  end
   env.C_Container = {
     GetContainerNumSlots = slots,
     -- a slot may say bound (soulbound) or quest (a quest item); an item may say either for every slot of it
@@ -1628,7 +1634,13 @@ function FakeGame.newClient(o)
       for i = 1, slots(bag) do if not (o.bags[bag][i]) then n = n + 1 end end
       return n, o.bagFamilies and o.bagFamilies[bag] or 0
     end,
+    GetItemCooldown = function(id)
+      local cd = client.itemCooldowns and client.itemCooldowns[tonumber(id) or 0]
+      if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enable or 1 end
+      return 0, 0, 1
+    end,
   }
+  env.GetItemCooldown = env.C_Container.GetItemCooldown
   env.Enum = env.Enum or {}
   env.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
   env.C_Bank = { FetchPurchasedBankTabIDs = function(kind)
@@ -1724,6 +1736,7 @@ function FakeGame.newClient(o)
     -- GetItemSpell: below, with using what's worn (one stub for both: a worn item's use, a bag item's spell)
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
+  env.GetItemCount = env.C_Item.GetItemCount
 
   -- The character panel's game: what's worn (opts.equipped = { [slot] = { itemId, enchantId } }, read each call so a
   -- test can change it, then fire PLAYER_EQUIPMENT_CHANGED), the green line each enchant puts on an item's tooltip
@@ -1762,7 +1775,8 @@ function FakeGame.newClient(o)
   -- ADDON_ACTION_FORBIDDEN). Used, the item's spell goes (client.used keeps each slot used, a number, beside
   -- UseContainerItem's "bag:slot") and its cooldown starts (GetInventoryItemCooldown, BAG_UPDATE_COOLDOWN); one
   -- still cooling down is refused, as the game does.
-  client.used, client.forbidden, client.itemCooldowns = {}, {}, {}
+  client.used, client.forbidden = {}, {}
+  client.itemCooldowns = client.itemCooldowns or {}
   local function itemOf(v)
     if type(v) == "string" then v = v:match("item:(%d+)") or v end
     local id = tonumber(v)
@@ -3639,20 +3653,28 @@ function FakeGame.secureClick(client, f, button, down, byKey)
   end
 end
 
--- A cast: recorded in client.casts { spell, unit } when the character knows the spell and the game lets it go; false
--- when unknown, blocked (client.castBlocked) or aimed at an out-of-range unit (m.far). Fires UNIT_SPELLCAST_SENT
--- synchronously for "player" (before PostClick, as the game does) unless the player is casting/channeling or the
--- spell is on cooldown. opts.onCast(spell, unit), when given: what the cast does (a test's buff landing).
+-- A cast: recorded in client.casts { spell, item, unit } when the character knows the spell (or carries the item for
+-- /use item:<id>) and the game lets it go; false when unknown, blocked (client.castBlocked) or aimed at an out-of-range
+-- unit (m.far). Fires UNIT_SPELLCAST_SENT synchronously for "player" (before PostClick, as the game does) unless the
+-- player is casting/channeling or the spell is on cooldown. opts.onCast(spell, unit), when given: what the cast does (a
+-- test's buff landing).
 function FakeGame.cast(client, spell, unit)
-  if not client.env.GetSpellInfo(spell) or client.castBlocked then return false end
+  if client.castBlocked then return false end
+  local itemId = type(spell) == "string" and tonumber(spell:match("^item:(%d+)$"))
+  if itemId then
+    local count = (client.env.C_Item and client.env.C_Item.GetItemCount) or client.env.GetItemCount
+    if not count or (count(itemId) or 0) <= 0 then return false end
+  elseif not client.env.GetSpellInfo(spell) then
+    return false
+  end
   local m = unit and unit ~= "player" and client.unit(unit) or nil
   if m and m.far then return false end
   client.casts = client.casts or {}
-  client.casts[#client.casts + 1] = { spell = spell, unit = unit }
+  client.casts[#client.casts + 1] = { spell = spell, item = itemId, unit = unit }
   local env = client.env
   local busy = (type(env.UnitCastingInfo) == "function" and env.UnitCastingInfo("player") ~= nil)
     or (type(env.UnitChannelInfo) == "function" and env.UnitChannelInfo("player") ~= nil)
-  if not busy then
+  if not busy and not itemId then
     local start, dur
     if type(env.C_Spell) == "table" and type(env.C_Spell.GetSpellCooldown) == "function" then
       local cd = env.C_Spell.GetSpellCooldown(spell)

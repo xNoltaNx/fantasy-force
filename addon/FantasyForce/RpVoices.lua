@@ -219,7 +219,10 @@ local function classSituation(s, lines, who, scope)
   -- (both RpLines' R.onWheel)
   local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who, scope), extra = s.extra or nil,
     known = s.known or nil, silent = s.silent or nil }
-  if type(s.action) == "table" and s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on } end
+  if type(s.action) == "table" then
+    if s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on }
+    elseif s.action.item then sit.action = { item = s.action.item, name = s.action.name } end
+  end
   if type(s.flyout) == "table" then
     sit.flyout = {}
     for _, f in ipairs(s.flyout) do
@@ -266,7 +269,7 @@ function V.build(who)
     end
   end
   for _, r in ipairs(rest) do out[#out + 1] = r end
-  -- what every class has (RpClasses' C.ALL: Professions), last
+  -- what every class has (RpClasses' C.ALL: Hearthstone, Professions), last
   for _, s in ipairs(C and type(C.ALL) == "table" and C.ALL or {}) do
     local sit = classSituation(s, C.LINES and C.LINES.ALL or {}, who, "ALL")
     if #sit.lines > 0 or sit.flyout then out[#out + 1] = sit end
