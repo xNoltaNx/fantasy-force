@@ -7155,6 +7155,16 @@ function panel.makeOptions(page)
       "Automatically open the compact Trade Ledger drawer beside the Trade window when trading.")
   end
   o.moreCharacter = more(s)
+  if ns.combatJuice then
+    o.combatJuice = ui.stockButton(s, 20)
+    if o.combatJuice then
+      o.combatJuice:SetText("Combat Juice")
+      o.combatJuice:SetWidth(num(try(o.combatJuice.text.GetStringWidth, o.combatJuice.text), 70) + 24)
+      o.combatJuice:SetPoint("TOPRIGHT", s, "TOPRIGHT", -62, -2)
+      o.combatJuice:SetScript("OnClick", function() ns.combatJuice.togglePanel() end)
+      ui.tip(o.combatJuice, "Combat Juice (/ff juice)", "Arcane/Fire Mage visual & audio feedback controls and live audition panel.")
+    end
+  end
   o.lootLabel = line(s, LEFT, -94, 70)
   o.lootLabel:SetText("Raid loot")
   o.loot = ui.choiceRow(s, 86, -90, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
@@ -11146,6 +11156,11 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif msg:sub(1, 6) == "tithe " and ns.tithe then
       -- links and names as typed
       local line = ns.tithe.command(typed:sub(7))
+      if line then print_(line) end
+    elseif msg == "juiceprobe" and ns.combatJuice then
+      ns.combatJuice.toggleProbe()
+    elseif (msg == "juice" or msg:sub(1, 6) == "juice ") and ns.combatJuice then
+      local line = ns.combatJuice.command(typed:sub(7))
       if line then print_(line) end
     elseif (msg:match("^favou?rs$") or msg:match("^favou?rs ")) and ns.favors then
       -- names and reasons as typed

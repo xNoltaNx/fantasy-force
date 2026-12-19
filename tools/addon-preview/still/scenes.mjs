@@ -1427,4 +1427,49 @@ export const SCENES = {
     L.open()
     if g then L.window.pickId = g.id L.drawWindow() end
   `, ['client.ns.tradeLedger.window.frame', 'client.ns.tradeLedger.window.crestWrap', 'client.ns.tradeLedger.window.signWrap', 'client.ns.tradeLedger.window.dangleWrap']],
+  // WoW Forever 32/16/3 Troll Arcane/Fire Combat Juice HUD mid-burst: Arcane Blast 3/4 violet-magenta pips,
+  // Heating Up 3/3 Fast Pyroblast solar-gold flare, Arcane Power + Berserking OVERDRIVE flush 4-edge HyperHDR
+  // perimeter glow, Presence of Mind golden-violet sigil, and Arcane Wrath charge-up arc with an open center view.
+  'combat-juice-hud': ['/ff bank', `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    local UI = client.env.UIParent
+    local t = client.env.GetTime()
+    CJ.resetDefaults()
+    client.unitAuras = {
+      player = {
+        HELPFUL = {
+          { name = "Arcane Power", applications = 1, duration = 15, expirationTime = t + 11.4 },
+          { name = "Berserking", applications = 1, duration = 12, expirationTime = t + 9.6 },
+          { name = "Presence of Mind", applications = 1, duration = 0, expirationTime = 0 },
+          { name = "Heating Up", applications = 3, duration = 12, expirationTime = t + 10.5 },
+        },
+        HARMFUL = {
+          { name = "Arcane Blast", applications = 3, duration = 8, expirationTime = t + 5.8 },
+        },
+      },
+    }
+    client.fire("UNIT_AURA", "player")
+    client.casting = { name = "Arcane Wrath", text = "Arcane Wrath", startTimeMS = (t - 2.45) * 1000, endTimeMS = (t + 1.05) * 1000, spellId = 99901 }
+    client.fire("UNIT_SPELLCAST_START", "player", "cast-wrath", 99901)
+    for _ = 1, 8 do P.update(1 / 60) end
+    P.hudCrop = client.env.CreateFrame("Frame", nil, UI)
+    P.hudCrop:SetPoint("CENTER", UI, "CENTER", 0, 0)
+    P.hudCrop:SetSize(client.screenW - 16, client.screenH - 16)
+  `, 'P.hudCrop'],
+  // /ff juice Combat Juice live control & Forever 32/16/3 audition panel: HyperHDR Edge Boost toggle, intensity pills,
+  // and 10 clearly labelled WoW Forever rotation audition buttons.
+  'combat-juice-panel': ['/ff bank', CROP + `
+    panel.frame:Hide()
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    if client.ns.rp then client.ns.rp.showIcon(false) end
+    local CJ = client.ns.combatJuice
+    CJ.resetDefaults()
+    CJ.togglePanel()
+    P.crop({ CJ.panel.frame }, 14)
+  `, 'P.rpCrop'],
 };

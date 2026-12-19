@@ -166,6 +166,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@BankSort.lua"] = true
   ADDON_FILES["@BankView.lua"] = true
   ADDON_FILES["@TradeLedger.lua"] = true
+  ADDON_FILES["@CombatJuice.lua"] = true
   client.taint = {}
   -- the addon file the code n levels up is ("@Tithe.lua"), through any of the game's C calls (pcall: "=[C]" in the
   -- game's Lua, "=[JS]" under fengari), else nil
@@ -1579,10 +1580,55 @@ function FakeGame.newClient(o)
     local m = client.unit(unit)
     return m ~= nil and m.rezzing and true or false
   end
+  client.health, client.healthMax = o.health or 1000, o.healthMax or 1000
+  client.power, client.powerMax = o.power or 1000, o.powerMax or 1000
+  client.cooldowns = o.cooldowns or {}
+  env.UnitHealth = function(unit)
+    if unit == "player" then return client.health end
+    local m = client.unit(unit)
+    return (m and m.health) or 1000
+  end
+  env.UnitHealthMax = function(unit)
+    if unit == "player" then return client.healthMax end
+    local m = client.unit(unit)
+    return (m and m.healthMax) or 1000
+  end
+  env.UnitPower = function(unit)
+    if unit == "player" then return client.power end
+    local m = client.unit(unit)
+    return (m and m.power) or 1000
+  end
+  env.UnitPowerMax = function(unit)
+    if unit == "player" then return client.powerMax end
+    local m = client.unit(unit)
+    return (m and m.powerMax) or 1000
+  end
+  env.UnitAffectingCombat = function(unit)
+    if unit == nil or unit == "player" then return client.combat and true or false end
+    return false
+  end
+  env.CombatLogGetCurrentEventInfo = function()
+    if type(client.combatLogEvent) == "table" then return table.unpack(client.combatLogEvent) end
+    return nil
+  end
+  env.UnitChannelInfo = function(unit)
+    if unit ~= "player" or client.channeling == nil then return nil end
+    if type(client.channeling) == "table" and not (type(env.issecretvalue) == "function" and env.issecretvalue(client.channeling)) then
+      local c = client.channeling
+      return c.name or c[1], c.text or c[2], c.texture or c[3], c.startTimeMS or c[4], c.endTimeMS or c[5], c.isTradeSkill, c.notInterruptible, c.spellId
+    end
+    return client.channeling
+  end
+  env.GetSpellCooldown = function(spell)
+    local cd = client.cooldowns and client.cooldowns[spell]
+    if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enabled ~= false and 1 or 0 end
+    return 0, 0, 1
+  end
   env.UnitCastingInfo = function(unit)
     if unit ~= "player" or client.casting == nil then return nil end
     if type(client.casting) == "table" and not (type(env.issecretvalue) == "function" and env.issecretvalue(client.casting)) then
-      return client.casting.name or client.casting[1], client.casting.text or client.casting[2]
+      local c = client.casting
+      return c.name or c[1], c.text or c[2], c.texture or c[3], c.startTimeMS or c[4], c.endTimeMS or c[5], c.isTradeSkill, c.castID, c.notInterruptible, c.spellId
     end
     return client.casting
   end
@@ -1634,20 +1680,32 @@ function FakeGame.newClient(o)
   end
   env.C_UnitAuras = {
     GetAuraDataByIndex = function(unit, i, filter)
-      if filter and not tostring(filter):find("HELPFUL", 1, true) then return nil end
+      local fstr = tostring(filter or "HELPFUL")
+      local kind = fstr:find("HARMFUL", 1, true) and "HARMFUL" or "HELPFUL"
+      if client.unitAuras and client.unitAuras[unit] and client.unitAuras[unit][kind] then
+        return client.unitAuras[unit][kind][i]
+      end
+      if filter and not fstr:find("HELPFUL", 1, true) then return nil end
       return auraAt(unit, i)
     end,
     GetBuffDataByIndex = function(unit, i)
+      if client.unitAuras and client.unitAuras[unit] and client.unitAuras[unit].HELPFUL then
+        return client.unitAuras[unit].HELPFUL[i]
+      end
       return auraAt(unit, i)
     end,
   }
   env.UnitAura = function(unit, i, filter)
-    if filter and not tostring(filter):find("HELPFUL", 1, true) then return nil end
-    local a = auraAt(unit, i)
+    local a = env.C_UnitAuras.GetAuraDataByIndex(unit, i, filter)
     if a == nil then return nil end
-    if type(a) == "table" then return a.name end
+    if type(env.issecretvalue) == "function" and env.issecretvalue(a) then return a end
+    if type(a) == "table" then
+      return a.name, a.icon, a.applications or 0, a.dispelName, a.duration or 0, a.expirationTime or 0, a.sourceUnit, a.isStealable, false, a.spellId
+    end
     return a
   end
+  env.UnitBuff = function(unit, i) return env.UnitAura(unit, i, "HELPFUL") end
+  env.UnitDebuff = function(unit, i) return env.UnitAura(unit, i, "HARMFUL") end
   -- spells known: opts.known = { [name] = true } (client.spells; change it and fire SPELLS_CHANGED); without it, every
   -- spell is known. opts.noMana = { [name] = true } (client.noMana): spells lacking mana right now. client.casts: every
   -- spell cast, { spell, unit }. (opts.spells is the spells by id, above.)
@@ -2201,6 +2259,10 @@ function FakeGame.newClient(o)
       return "|cff71d5ff|Hspell:" .. id .. "|h[" .. (s and s.name or "x") .. "]|h|r"
     end,
     -- whether a unit is in a spell's range: nil when there's no such unit (a group member out of range: m.far)
+    GetSpellCooldown = function(spell)
+      local s, d, en = env.GetSpellCooldown(spell)
+      return { startTime = s, duration = d, isEnabled = en == 1 }
+    end,
     IsSpellInRange = function(_, unit)
       local m = client.unit(unit)
       if not m then return nil end
