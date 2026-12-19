@@ -506,9 +506,30 @@ function TA.ledgerSummary(maxPartners)
     local ok, res, extraTotal = pcall(L.summaryLines, maxN)
     if ok and type(res) == "table" then
       if type(res.lines) == "table" then
-        local total = num(res.total, #res.lines)
-        local more = num(res.more, max(0, total - #res.lines))
-        return res.lines, total, more
+        local lines = {}
+        for _, entry in ipairs(res.lines) do
+          if type(entry) == "string" and entry ~= "" then
+            lines[#lines + 1] = entry
+          elseif type(entry) == "table" and not entry.overflow then
+            local partner = trim(entry.partner)
+            if partner == "" then partner = "Unknown" end
+            local parts = {}
+            local sum = trim(entry.summary)
+            if sum ~= "" then parts[#parts + 1] = sum end
+            local m = floor(num(entry.money, 0))
+            if m ~= 0 and not strfind(sum, "g", 1, true) and not strfind(sum, "s", 1, true) and not strfind(sum, "c", 1, true) then
+              parts[#parts + 1] = (m > 0 and "+" or "-") .. formatCoinShort(m)
+            end
+            local enc = floor(num(entry.enchants, 0))
+            if enc > 0 and not strfind(strlower(sum), "enchant", 1, true) then
+              parts[#parts + 1] = enc == 1 and "1 enchant" or (tostring(enc) .. " enchants")
+            end
+            lines[#lines + 1] = partner .. " \226\128\148 " .. (#parts > 0 and concat(parts, ", ") or "open balance")
+          end
+        end
+        local total = num(res.openCount, num(res.total, #lines))
+        local more = num(res.overflow, num(res.more, max(0, total - #lines)))
+        return lines, total, more
       end
       local lines = {}
       for i = 1, min(#res, maxN) do

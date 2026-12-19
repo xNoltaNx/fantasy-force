@@ -72,6 +72,7 @@ local function mk(opts)
   c.fire("PLAYER_LOGIN")
   c.fire("GUILD_ROSTER_UPDATE")
   run(30)
+  if not opts.keepLedger then c.ns.tradeLedger = nil end
   return c
 end
 
@@ -469,6 +470,7 @@ end
 do
   -- 0 trade items (Warrior with only Fishing + Smelting, no Trade Ledger): Trade is HIDDEN
   local C0 = mk({ class = "WARRIOR", known = { Fishing = true, Smelting = true } })
+  C0.ns.tradeLedger = nil
   mouse(C0, CX, CY)
   FakeGame.keyDown(C0, "T")
   FakeGame.keyUp(C0, "T")
@@ -489,6 +491,7 @@ do
     tradeChannel = 2,
   })
   C1.fire("TRADE_SKILL_SHOW")
+  C1.ns.tradeLedger = nil
   local W1, G1, TA1 = C1.ns.rpWheel, C1.ns.rpPieRing, C1.ns.rpTradeAd
 
   -- Tap mode -> click Professions -> Trade has NO sub-nest
@@ -1259,6 +1262,7 @@ do
       "Horde Mage portal cities: " .. table.concat(hOff.portals, ","))
 
     -- Mage with 0 crafts & no Trade Ledger still sees Trade (direct to Water & Portals!)
+    hordeMage.ns.tradeLedger = nil
     mouse(hordeMage, CX, CY)
     FakeGame.keyDown(hordeMage, "T")
     FakeGame.keyUp(hordeMage, "T")
@@ -1634,5 +1638,27 @@ do
     tick(W0, 0.2)
     check(wToggled == 1 and not W0.ns.rpWheel.shown(), "Clicking direct Trade Ledger opens /ff ledger and closes pie")
     check(#FakeGame.tainted(C) == 0 and #FakeGame.tainted(W0) == 0, "Zero taint across Trade Ledger & Mage Services")
+
+    -- Real TradeLedger integration: summaryLines(4) structured return renders clean strings in TA.ledgerTip
+    local RL = mk({ keepLedger = true, class = "MAGE", known = with(MAGE, { Enchanting = true }) })
+    if RL.ns.tradeLedger and RL.openTrade then
+      RL.openTrade("Grukka Stonefist", {
+        class = "WARRIOR",
+        target = { [1] = { id = 14344, name = "Large Brilliant Shard", count = 4 }, [2] = { id = 16204, name = "Illusion Dust", count = 10 } },
+        targetMoney = 50000,
+      })
+      RL.completeTrade()
+      run(1)
+      local rLines, rTotal, rMore = RL.ns.rpTradeAd.ledgerSummary(4)
+      check(rTotal == 1 and rMore == 0 and #rLines == 1 and type(rLines[1]) == "string",
+        "real TradeLedger summaryLines normalizes to string line")
+      check(rLines[1]:find("Grukka Stonefist", 1, true) and rLines[1]:find("Large Brilliant Shard", 1, true)
+        and not rLines[1]:find("table:", 1, true), "real TradeLedger line readable: " .. tostring(rLines[1]))
+      RL.tooltip:ClearLines()
+      RL.ns.rpTradeAd.ledgerTip(RL.tooltip)
+      local rTip = table.concat(RL.tooltip._lines, " | ")
+      check(rTip:find("1 open", 1, true) and rTip:find("Grukka Stonefist", 1, true) and not rTip:find("table:", 1, true),
+        "real TradeLedger tooltip clean: " .. rTip)
+    end
   end
 end
