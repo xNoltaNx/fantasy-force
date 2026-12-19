@@ -5,7 +5,10 @@ The Force Favors moment's textures (`Favor256.tga` and the other `Favor*.tga` bu
 `tools/make-favor-fx.mjs`; its sounds are the game's own (stock SOUNDKIT sounds), so there's nothing to license.
 The RP wheel's ring and soft disc (`RpRing.tga`, `RpDisc.tga`), and the pie's bubble for nested choices
 (`RpBubble.tga`), and the tapped pie's Say/Group chip and glyphs (`RpChip.tga`, `RpChipIcons.tga`), are drawn by `tools/make-rp-wheel-art.mjs`; its pictures
-are the game's own icons, named by path, never shipped. Its open and close sounds are our own (RpOpen*.ogg, RpClose*.ogg,
+are the game's own icons, named by path, never shipped, except the Talk pie's hand-painted Thumbs Up (`RpThumbUp.tga`)
+and Thumbs Down (`RpThumbDown.tga`) medallions (128x128 uncompressed 32-bit RGBA circular-cropped TGAs, bottom-left
+origin; generated on 19 Dec via Proofer's Gemini plan image model at $0 in Classic WoW painterly spell-icon style —
+armored gold gauntlets with emerald arcane glow for Yes and crimson ember glow for No — ours to ship). Its open and close sounds are our own (RpOpen*.ogg, RpClose*.ogg,
 below), and so are the voice wizard's (RpWiz*.ogg, below them).
 
 ## The voice wizard's pictures (RpCard*.tga, RpVoice*.tga)

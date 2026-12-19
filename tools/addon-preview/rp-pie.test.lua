@@ -233,8 +233,14 @@ do
     local n, casts = #(Z.said or {}), #(Z.casts or {})
     local cur = Z.ns.rpPieRing.cur
     local ringOut = cur and cur.ring and cur.ring.sit and cur.ring.sit.key
+    local bookToggles = Z.professionsBookToggles or 0
     FakeGame.keyUp(Z, "Q")
-    if s.flyout then
+    if s.flyout and s.key == "professions" then
+      -- RP Pie v2: releasing directly on Professions closes the pie and opens WoW's Professions Book (K)
+      check(not W.shown() and (Z.professionsBookToggles or 0) == bookToggles + 1,
+        "Professions: let go on it closes the pie and opens Professions Book")
+      tick(Z, 0.3)
+    elseif s.flyout then
       -- let go on it (never into its ring): its ring stays open round it, to click, the pie open (RpPieRing.lua)
       local G = Z.ns.rpPieRing
       check(W.shown() and G.tapSlice == b, s.label .. ": let go on it, its ring stays open to click")

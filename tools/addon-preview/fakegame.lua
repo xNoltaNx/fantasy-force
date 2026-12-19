@@ -1272,6 +1272,34 @@ function FakeGame.newClient(o)
     return table.unpack(idx)
   end
   env.GetProfessionInfo = function(i) local p = o.profs and o.profs[i] if p then return p.name, 0, p.skill, p.max end end
+  client.professionsBookToggles = 0
+  client.spellBookToggles = {}
+  client.characterToggles = {}
+  env.BOOKTYPE_PROFESSION = "professions"
+  env.ToggleProfessionsBook = function()
+    if client.combat then
+      client.blocked[#client.blocked + 1] = "ToggleProfessionsBook in combat"
+      client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "ToggleProfessionsBook()")
+      return
+    end
+    client.professionsBookToggles = (client.professionsBookToggles or 0) + 1
+  end
+  env.ToggleSpellBook = function(bookType)
+    if client.combat then
+      client.blocked[#client.blocked + 1] = "ToggleSpellBook in combat"
+      client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "ToggleSpellBook()")
+      return
+    end
+    client.spellBookToggles[#client.spellBookToggles + 1] = bookType
+  end
+  env.ToggleCharacter = function(tab)
+    if client.combat then
+      client.blocked[#client.blocked + 1] = "ToggleCharacter in combat"
+      client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "ToggleCharacter()")
+      return
+    end
+    client.characterToggles[#client.characterToggles + 1] = tab
+  end
   env.GetMoney = function() return o.money or 5000000 end
   env.C_Container = {
     GetContainerNumSlots = function(bag) local b = o.bags and o.bags[bag] return b and #b or 0 end,

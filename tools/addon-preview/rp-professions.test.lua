@@ -119,7 +119,7 @@ local function clickFrom(c, key)
   if not (c.env.FantasyForceRpIcon and c.env.FantasyForceRpIcon:IsVisible()) then FakeGame.runSlash(c, "/rp") end
   FakeGame.click(c, c.env.FantasyForceRpIcon, "LeftButton")
   tick(c, 0.4)
-  FakeGame.click(c, sliceFor(c, "professions"), "LeftButton")
+  local ps = sliceFor(c, "professions") ps._scripts.OnEnter(ps)
   tick(c, 0.7)
   local overlay = c.env["FantasyForceRpCast_" .. key]
   check(overlay and overlay:IsVisible(), key .. " has a secure overlay button")
@@ -411,8 +411,8 @@ do
   run(310)
 
   -- Silent items (study, baitandtackle) stay cast-only; fishing keeps /rp fishing
-  check(A.macroBody(R.find(X.ns.rp.list(), "study")) == "/cast Study", "study macroBody stays cast-only")
-  check(A.macroBody(R.find(X.ns.rp.list(), "baitandtackle")) == "/cast Bait and Tackle", "baitandtackle macroBody stays cast-only")
+  check(A.macroBody(R.find(X.ns.rp.list(), "study")) == "#showtooltip Study\n/cast Study", "study macroBody stays cast-only with #showtooltip")
+  check(A.macroBody(R.find(X.ns.rp.list(), "baitandtackle")) == "#showtooltip Bait and Tackle\n/cast Bait and Tackle", "baitandtackle macroBody stays cast-only with #showtooltip")
   check(X.ns.rp.toBar("fishing") == nil, "fishing goes on an action bar")
   local fIdx = X.env.GetMacroIndexByName("RP fishing")
   local fMac = X.macros[fIdx]
@@ -480,7 +480,7 @@ do
   if not (X.env.FantasyForceRpIcon and X.env.FantasyForceRpIcon:IsVisible()) then FakeGame.runSlash(X, "/rp") end
   FakeGame.click(X, X.env.FantasyForceRpIcon, "LeftButton")
   tick(X, 0.4)
-  FakeGame.click(X, sliceFor(X, "professions"), "LeftButton")
+  local ps = sliceFor(X, "professions") ps._scripts.OnEnter(ps)
   tick(X, 0.7)
   FakeGame.click(X, X.env.FantasyForceRpCast_tailoring, "RightButton")
   check(X.env.FantasyForceRpMenu and X.env.FantasyForceRpMenu:IsVisible(), "right-click on townOnly profession opens picker")
@@ -662,7 +662,7 @@ do
   local profSlice = sliceFor(M, "professions")
   check(not (profSlice.countBadge and profSlice.countBadge:IsShown()),
     "Professions parent slice does not falsely wear Study's Light Feather badge")
-  FakeGame.click(M, profSlice, "LeftButton")
+  profSlice._scripts.OnEnter(profSlice)
   tick(M, 0.5)
   local btBtn = ringButtonFor(M, "baitandtackle")
   local csBtn = ringButtonFor(M, "comprehendscroll")
@@ -712,7 +712,7 @@ do
     cast, said, printed = clickFrom(M, key)
     check(cast == spell and #said == 0 and printed == 0 and not W.shown(),
       "click " .. key .. " casts " .. spell .. " silently")
-    check(A.macroBody(M.ns.RpLines.find(rp.list(), key)) == "/cast " .. spell,
+    check(A.macroBody(M.ns.RpLines.find(rp.list(), key)) == "#showtooltip " .. spell .. "\n/cast " .. spell,
       key .. " macroBody omits /rp: " .. tostring(A.macroBody(M.ns.RpLines.find(rp.list(), key))))
   end
 
@@ -725,7 +725,7 @@ do
   local csFullTip = table.concat(M.tooltip._lines, " ")
   check(csFullTip:find("a random line", 1, true) and csFullTip:find("Casts Comprehend Scroll.", 1, true),
     "Comprehend Scroll tooltip promises Casts Comprehend Scroll and a random line: " .. csFullTip)
-  check(A.macroBody(csSit) == "/cast Comprehend Scroll\n/rp comprehendscroll",
+  check(A.macroBody(csSit) == "#showtooltip Comprehend Scroll\n/cast Comprehend Scroll\n/rp comprehendscroll",
     "Comprehend Scroll macroBody includes /rp comprehendscroll: " .. tostring(A.macroBody(csSit)))
   local csCast, csSaid = castFrom(M, "comprehendscroll")
   check(csCast == "Comprehend Scroll" and #csSaid >= 1 and not W.shown(),
@@ -977,7 +977,7 @@ do
     FakeGame.keyDown(K, "T")
     FakeGame.keyUp(K, "T")
     tick(K, 0.4)
-    FakeGame.click(K, sliceFor(K, "professions"), "LeftButton")
+    local ps = sliceFor(K, "professions") ps._scripts.OnEnter(ps)
     tick(K, 0.5)
     cook = ringButtonFor(K, "cooking")
     cook._scripts.OnEnter(cook)
@@ -1019,7 +1019,7 @@ do
     FakeGame.keyDown(K, "T")
     FakeGame.keyUp(K, "T")
     tick(K, 0.4)
-    FakeGame.click(K, sliceFor(K, "professions"), "LeftButton")
+    local ps = sliceFor(K, "professions") ps._scripts.OnEnter(ps)
     tick(K, 0.5)
     local cookOverlay = K.env.FantasyForceRpCast_cooking
     check(cookOverlay and cookOverlay:IsVisible(), layout .. ": Cooking keeps its secure overlay")
@@ -1055,7 +1055,7 @@ do
     FakeGame.keyDown(K, "T")
     FakeGame.keyUp(K, "T")
     tick(K, 0.4)
-    FakeGame.click(K, sliceFor(K, "professions"), "LeftButton")
+    local ps = sliceFor(K, "professions") ps._scripts.OnEnter(ps)
     tick(K, 0.5)
     cook = ringButtonFor(K, "cooking")
     cook._scripts.OnEnter(cook)
@@ -1107,7 +1107,7 @@ do
   FakeGame.runSlash(F, "/rp")
   FakeGame.click(F, F.env.FantasyForceRpIcon, "LeftButton")
   tick(F, 0.4)
-  FakeGame.click(F, sliceFor(F, "professions"), "LeftButton")
+  local ps = sliceFor(F, "professions") ps._scripts.OnEnter(ps)
   tick(F, 0.5)
   local cook = ringButtonFor(F, "cooking")
   cook._scripts.OnEnter(cook)
@@ -1168,7 +1168,7 @@ do
   FakeGame.keyDown(T, "T")
   FakeGame.keyUp(T, "T")
   tick(T, 0.4)
-  FakeGame.click(T, sliceFor(T, "professions"), "LeftButton")
+  local ps = sliceFor(T, "professions") ps._scripts.OnEnter(ps)
   tick(T, 0.5)
   check(ringButtonFor(T, "tailoring").icon:GetTexture() == "Interface\\Icons\\Trade_Tailoring",
     "Professions bubble Tailoring uses classic Trade_Tailoring: " .. tostring(ringButtonFor(T, "tailoring").icon:GetTexture()))

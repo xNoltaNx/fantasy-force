@@ -70,6 +70,27 @@ function A.isSilentNow(s)
   return type(s) == "table" and (s.silent or (s.townOnly and not A.inTown())) and true or false
 end
 
+-- Opens WoW's Professions Book (K) out of combat, with zero Blizzard frame writes.
+function A.openProfessionsBook()
+  if inCombat() then
+    print_("Professions Book opens out of combat.")
+    return false
+  end
+  if type(ToggleProfessionsBook) == "function" then
+    try(ToggleProfessionsBook)
+    return true
+  end
+  if type(ToggleSpellBook) == "function" then
+    try(ToggleSpellBook, BOOKTYPE_PROFESSION or "professions")
+    return true
+  end
+  if type(ToggleCharacter) == "function" then
+    try(ToggleCharacter, "SkillFrame")
+    return true
+  end
+  return false
+end
+
 -- Live spell texture only when requested (opt.liveIcon) or no explicit icon is set; otherwise Interface\Icons\<opt.icon>.
 function A.spellIcon(opt)
   if opt and (opt.liveIcon or not opt.icon) then
@@ -547,14 +568,23 @@ end
 -- ------------------------------------------------------------- action bars --
 
 -- A macro's text for s: its cast (when it has a spell learned), then its line (silent options cast only).
+-- Spells with liveIcon = true prepend #showtooltip <spell> so WoW displays their exact live icon & tooltip natively.
 function A.macroBody(s)
   local cast = A.castLine(s)
-  if type(s) == "table" and s.silent then return cast or "" end
-  return (cast and (cast .. "\n") or "") .. "/rp " .. s.key
+  local prefix = ""
+  if type(s) == "table" and s.liveIcon and cast then
+    local e = A.entry(s)
+    local spell = e and A.known(e.spell)
+    if spell then prefix = "#showtooltip " .. spell .. "\n" end
+  end
+  if type(s) == "table" and s.silent then return cast and (prefix .. cast) or "" end
+  return prefix .. (cast and (cast .. "\n") or "") .. "/rp " .. s.key
 end
 
--- Its picture, as a macro takes it: the icon's file name.
+-- Its picture, as a macro takes it: INV_Misc_QuestionMark for liveIcon spells (driven by #showtooltip),
+-- else the icon's file name (or full Media\... path preserved cleanly).
 function A.macroIcon(s)
+  if type(s) == "table" and s.liveIcon then return R.ICON_NONE end
   local tex = R.iconOf(s)
   if tex:sub(1, #R.ICON_DIR) == R.ICON_DIR then tex = tex:sub(#R.ICON_DIR + 1) end
   return tex
@@ -618,9 +648,12 @@ function A.refreshMacros()
     local idx = num(try(GetMacroIndexByName, name), 0)
     local s = R.find(list, key)
     if idx > 0 and s then
-      local _, _, body = try(GetMacroInfo, idx)
+      local _, curIcon, body = try(GetMacroInfo, idx)
       local want = A.macroBody(s)
-      if body ~= want then pcall(EditMacro, idx, name, nil, want) end
+      local wantIcon = s.liveIcon and A.macroIcon(s) or nil
+      if body ~= want or (wantIcon and curIcon ~= wantIcon) then
+        pcall(EditMacro, idx, name, wantIcon, want)
+      end
     end
   end
 end

@@ -233,7 +233,8 @@ const flyShow = (slice, hover, grey) => `
   local was = client.env.GetSpellInfo
   client.env.GetSpellInfo = function(s) if s == ${JSON.stringify(grey ?? '')} then return nil end return was(s) end
   P.openWheel()
-  Fake.click(client, P.slice("${slice}"))
+  local sb = P.slice("${slice}")
+  if "${slice}" == "professions" then sb._scripts.OnEnter(sb) else Fake.click(client, sb) end
   for _ = 1, 30 do P.update(1 / 60) end
   local hov = ringFor("${hover}")
   hov._scripts.OnEnter(hov)
@@ -686,6 +687,7 @@ const PIE = RP + `
   end
   -- the chat window: the last three messages said
   local chat = env.CreateFrame("Frame", nil, UI)
+  P.chat = chat
   chat:SetAllPoints(env.ChatFrame1)
   tex(chat, "BACKGROUND", 0, 0, 0, 0, 0.45):SetAllPoints()
   chat.lines = {}
@@ -1155,7 +1157,7 @@ export const SCENES = {
     Fake.keyUp(client, "Q")
     for _ = 1, 30 do P.step(1 / 60) end
     P.keyCap:Hide()
-    Fake.click(client, P.slice("professions"))
+    local ps = P.slice("professions") ps._scripts.OnEnter(ps)
     for _ = 1, 35 do P.step(1 / 60) end
     local hov = ringFor("study")
     hov._scripts.OnEnter(hov)
@@ -1192,7 +1194,7 @@ export const SCENES = {
     Fake.keyUp(client, "Q")
     for _ = 1, 30 do P.step(1 / 60) end
     P.keyCap:Hide()
-    Fake.click(client, P.slice("professions"))
+    local ps = P.slice("professions") ps._scripts.OnEnter(ps)
     for _ = 1, 35 do P.step(1 / 60) end
     local cook = ringFor("cooking")
     cook._scripts.OnEnter(cook)
@@ -1271,7 +1273,7 @@ export const SCENES = {
     Fake.keyUp(client, "Q")
     for _ = 1, 30 do P.step(1 / 60) end
     P.keyCap:Hide()
-    Fake.click(client, P.slice("professions"))
+    local ps = P.slice("professions") ps._scripts.OnEnter(ps)
     for _ = 1, 35 do P.step(1 / 60) end
     local taBtn = ringFor("trade")
     taBtn._scripts.OnEnter(taBtn)
@@ -1362,7 +1364,7 @@ export const SCENES = {
     Fake.keyUp(client, "Q")
     for _ = 1, 30 do P.step(1 / 60) end
     P.keyCap:Hide()
-    Fake.click(client, P.slice("professions"))
+    local ps = P.slice("professions") ps._scripts.OnEnter(ps)
     for _ = 1, 35 do P.step(1 / 60) end
     local tBtn = ringFor("trade")
     tBtn._scripts.OnEnter(tBtn)
@@ -1580,5 +1582,102 @@ export const SCENES = {
     local x, y = row:GetCenter()
     _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 20, y - 2
     P.crop({ TA.picker.frame }, 14, 345)
+  `, 'P.rpCrop'],
+  // RP Pie v2 Still 1: 2-ring 4+12 Talk pie with hand-painted Thumbs Up/Down, divider ring, live center label, pulled-off neck.
+  'rp-pie-talk-2ring': ['/ff bank', PIE + RP_ALL + RP_RING + FOUR_PROFS + `
+    local R = client.ns.RpLines
+    local own = R.own(client.db(), rp.who())
+    for i = #own, 1, -1 do if own[i].key == "mage" then table.remove(own, i) end end
+    local extra = {
+      { key = "yes", label = "Yes", lines = { { kind = "say", text = "Aye, count me in!" } } },
+      { key = "no", label = "No", lines = { { kind = "say", text = "Not a chance, mon." } } },
+      { key = "laugh", label = "Laugh", icon = "INV_Drink_04", lines = { { kind = "say", text = "Ha ha! Good one!" } } },
+      { key = "yw", label = "You're welcome", icon = "INV_Misc_Gift_01", lines = { { kind = "say", text = "Anytime, mon." } } },
+      { key = "sorry", label = "Sorry", icon = "INV_Misc_Flower_02", lines = { { kind = "say", text = "My bad, mon." } } },
+    }
+    for _, s in ipairs(extra) do own[#own + 1] = s end
+    rp.changed()
+    G.setLayout("bubble")
+    if P.chat then P.chat:Hide() end
+    if client.env.ChatFrame1 then client.env.ChatFrame1:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    local cx, cy = 620, 340
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 30 do P.step(1 / 60) end
+    P.keyCap:Hide()
+    Fake.click(client, P.slice("talk"))
+    for _ = 1, 35 do P.step(1 / 60) end
+    local yesBtn
+    for _, rb in ipairs(G.buttons) do
+      if rb.item and rb.item.sit and rb.item.sit.key == "yes" then yesBtn = rb break end
+    end
+    yesBtn._scripts.OnEnter(yesBtn)
+    for _ = 1, 20 do P.step(1 / 60) end
+    local ax, ay = yesBtn:GetCenter()
+    _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = ax + 8, ay - 6
+    local fs = {}
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
+    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
+    P.crop(fs, 28)
+  `, 'P.rpCrop'],
+  // RP Pie v2 Still 2: Portals bubble cleanly pulled off with generous 36px neck & 2 crisp beads.
+  'rp-pie-portals-pulloff': ['/ff bank', PIE + RP_ALL + RP_RING + FOUR_PROFS + `
+    client.opts.bags = { [0] = { { id = 17032, count = 14 }, { id = 17031, count = 8 }, { id = 17020, count = 20 } } }
+    G.setLayout("bubble")
+    if P.chat then P.chat:Hide() end
+    if client.env.ChatFrame1 then client.env.ChatFrame1:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    local cx, cy = 620, 440
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 30 do P.step(1 / 60) end
+    P.keyCap:Hide()
+    Fake.click(client, P.slice("portal"))
+    for _ = 1, 35 do P.step(1 / 60) end
+    local hov = ringFor("orgrimmar")
+    hov._scripts.OnEnter(hov)
+    for _ = 1, 15 do P.step(1 / 60) end
+    local x, y = hov:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 6, y - 6
+    local fs = {}
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
+    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
+    P.crop(fs, 26, 26, 360)
+  `, 'P.rpCrop'],
+  // RP Pie v2 Still 3: Pie-themed Disenchant Line Picker anchored bottom-right of cursor (mouse at top-left of picker).
+  'rp-line-picker-themed': ['/ff bank', PIE + RP_ALL + RP_RING + FOUR_PROFS + `
+    G.setLayout("bubble")
+    if P.chat then P.chat:Hide() end
+    if client.env.ChatFrame1 then client.env.ChatFrame1:Hide() end
+    if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+    local cx, cy = 460, 520
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 30 do P.step(1 / 60) end
+    P.keyCap:Hide()
+    local ps = P.slice("professions")
+    ps._scripts.OnEnter(ps)
+    for _ = 1, 35 do P.step(1 / 60) end
+    local dis = ringFor("disenchant")
+    local dx, dy = dis:GetCenter()
+    P.cursor(dx, client.screenH - dy)
+    Fake.click(client, dis, "RightButton")
+    for _ = 1, 10 do P.step(1 / 60) end
+    local m = client.env.FantasyForceRpMenu
+    _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = dx, dy
+    local fs = { m }
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
+    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
+    P.crop(fs, 28)
   `, 'P.rpCrop'],
 };

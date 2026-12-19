@@ -69,9 +69,22 @@ G.subBack, G.subBackTo, G.subFront, G.SUB_GRACE = 0, 0, nil, 0.15
 -- stay on the screen; B_LAG: its choices come out of its middle this long after it starts out of the slice. B_TEX: its
 -- dark disc and thin gold rim (tools/make-rp-wheel-art.mjs), the rim's outer edge B_RIM of the way out, a soft shadow
 -- past it.
-G.B_DEAD, G.B_RING, G.B_PAD, G.B_NECK, G.B_CLEAR, G.B_REACH, G.B_LAG, G.B_RIM = 18, 56, 8, 30, 6, 120, 0.06, 0.97
+G.B_DEAD, G.B_RING, G.B_PAD, G.B_NECK, G.B_CLEAR, G.B_REACH, G.B_LAG, G.B_RIM = 18, 56, 9, 36, 6, 120, 0.06, 0.97
 G.B_TEX = (wheel.DISC_TEX or ""):gsub("RpDisc$", "RpBubble")
 G.LAYOUTS = { "ring", "bubble" }
+G.SLICE_HIT = wheel.BTN * wheel.HOVER / 2 + 6
+G.TALK_INNER = {
+  { key = "yes",   angle = 0 },
+  { key = "laugh", angle = pi / 2 },
+  { key = "no",    angle = pi },
+  { key = "hello", angle = 3 * pi / 2 },
+}
+G.TALK_OUTER = {
+  "thanks", "yw", "sorry",
+  "grats", "victory", "group",
+  "taunt", "fight", "death",
+  "bye", "welcome", "recruit",
+}
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 
@@ -173,14 +186,19 @@ end
 -- The one a direction (dx, dy) from the ring's middle picks: by its angle alone; one only: it; nil in the middle
 -- (dead across, G.DEAD unless said), or toward gap (a bubble's tail, where none sits). Mirrors the release snippet's
 -- own pick (G.CLICK), which is what casts.
-function G.pick(angles, dx, dy, gap, dead, strictDead)
+function G.pick(angles, dx, dy, gap, dead, strictDead, innerN, midR)
   local k = #angles
   if k < 1 then return nil end
   if k == 1 and not strictDead then return 1 end
   dead = dead or G.DEAD
-  if dx * dx + dy * dy < dead * dead then return nil end
+  local d2 = dx * dx + dy * dy
+  if d2 < dead * dead then return nil end
   local a, best, pick = atan2(dx, dy), nil, nil
-  for j = 1, k do
+  local jFrom, jTo = 1, k
+  if innerN and midR and innerN > 0 and innerN < k then
+    if d2 <= midR * midR then jFrom, jTo = 1, innerN else jFrom, jTo = innerN + 1, k end
+  end
+  for j = jFrom, jTo do
     local off = abs((angles[j] - a + pi) % TAU - pi)
     if not best or off < best then best, pick = off, j end
   end
@@ -252,6 +270,116 @@ function G.bubble(k, s, spots, screen, minClear)
   return { x = bx, y = by, R = R, r = r, dead = G.B_DEAD, angles = angles, tail = tail, gap = nil, dir = dir % TAU }
 end
 
+-- Splits Talk's situations (>= 8 items) into a 2-ring concentric compass plan: inner 4 cardinal fast-flick directions
+-- (North: yes, East: laugh, South: no, West: hello — keeping only those present), and outer 12-clock quadrant order
+-- (thanks..recruit clockwise from 12:00 North, with any extra/custom Talk situations appended after recruit).
+function G.arrangeTalk(items)
+  if type(items) ~= "table" or #items < 8 then return nil end
+  local byKey = {}
+  for _, it in ipairs(items) do
+    local key = it and it.sit and it.sit.key
+    if key and not byKey[key] then byKey[key] = it end
+  end
+  local used, inner, innerAngles = {}, {}, {}
+  for _, slot in ipairs(G.TALK_INNER) do
+    local it = byKey[slot.key]
+    if it then
+      inner[#inner + 1] = it
+      innerAngles[#innerAngles + 1] = slot.angle
+      used[it] = true
+    end
+  end
+  if #inner == 0 then return nil end
+  local outer = {}
+  for _, key in ipairs(G.TALK_OUTER) do
+    local it = byKey[key]
+    if it and not used[it] then
+      outer[#outer + 1] = it
+      used[it] = true
+    end
+  end
+  for _, it in ipairs(items) do
+    if not used[it] then
+      outer[#outer + 1] = it
+      used[it] = true
+    end
+  end
+  if #outer == 0 then return nil end
+  local ordered = {}
+  for _, it in ipairs(inner) do ordered[#ordered + 1] = it end
+  for _, it in ipairs(outer) do ordered[#ordered + 1] = it end
+  return { items = ordered, innerN = #inner, outerN = #outer, innerAngles = innerAngles }
+end
+
+-- 2-ring concentric bubble geometry for Talk (plan from G.arrangeTalk): inner 4 at exact cardinals, outer ring evenly
+-- clockwise from 12:00 North, radial split midR = (innerR + outerR) / 2, and generous pull-off placement matching G.bubble.
+function G.talkBubble(plan, s, spots, screen, minClear)
+  local big = wheel.BTN * wheel.HOVER / 2
+  local innerR = max(56, G.B_DEAD + big + 15)
+  local outerN = plan.outerN
+  local outerMin = outerN > 1 and (wheel.BTN + wheel.GAP) / (2 * sin(TAU / outerN / 2)) or 0
+  local outerR = max(110, innerR + wheel.BTN + wheel.GAP + 6, outerMin)
+  local midR = (innerR + outerR) * 0.5
+  local R = outerR + big + G.B_PAD
+  local far = sqrt(s.x * s.x + s.y * s.y)
+  for _, o in ipairs(spots or {}) do far = max(far, sqrt(o.x * o.x + o.y * o.y)) end
+  local clear = max(far + big, minClear or 0) + G.B_CLEAR + R
+  local least = big + G.B_NECK + R
+  local d2 = s.x * s.x + s.y * s.y
+  local function place(dir, noClear)
+    local ux, uy = sin(dir), cos(dir)
+    local along = s.x * ux + s.y * uy
+    local len = noClear and least or max(least, -along + sqrt(max(0, along * along - d2 + clear * clear)))
+    return ux * len, uy * len, len
+  end
+  local function whole(bx, by)
+    if not screen then return true end
+    local px, py, m = screen.x + s.x + bx, screen.y + s.y + by, wheel.MARGIN
+    return px - R >= m and px + R <= screen.w - m and py - R >= m and py + R <= screen.h - m
+  end
+  local out = d2 > 0 and atan2(s.x, s.y) or 0
+  local dir = out
+  local bx, by = place(out)
+  if not whole(bx, by) then
+    local found = false
+    for t = 1, 18 do
+      for _, sg in ipairs({ t, -t }) do
+        local d = out + sg * pi / 18
+        local tx, ty, len = place(d)
+        if len <= least + G.B_REACH and whole(tx, ty) then dir, bx, by, found = d, tx, ty, true break end
+      end
+      if found then break end
+    end
+    if not found then
+      for t = 0, 18 do
+        for _, sg in ipairs(t == 0 and { 0 } or { t, -t }) do
+          local d = out + sg * pi / 18
+          local tx, ty = place(d, true)
+          if whole(tx, ty) then dir, bx, by, found = d, tx, ty, true break end
+        end
+        if found then break end
+      end
+    end
+  end
+  local tail = (dir + pi) % TAU
+  local angles, radii, rings = {}, {}, {}
+  for j = 1, plan.innerN do
+    angles[j] = plan.innerAngles[j]
+    radii[j] = innerR
+    rings[j] = 1
+  end
+  local step = outerN > 0 and (TAU / outerN) or 0
+  for j = 1, outerN do
+    local idx = plan.innerN + j
+    angles[idx] = ((j - 1) * step) % TAU
+    radii[idx] = outerR
+    rings[idx] = 2
+  end
+  return { x = bx, y = by, R = R, r = outerR, innerR = innerR, outerR = outerR, midR = midR, twoRing = true,
+    innerN = plan.innerN, dead = G.B_DEAD, angles = angles, radii = radii, rings = rings, tail = tail, gap = nil,
+    dir = dir % TAU }
+end
+
 -- Where the pie's slices sit away from any edge (the shape the snippets know in a fight), for n slices.
 function G.usualSpots(n) return wheel.layout(n, 1e4, 1e4, 2e4, 2e4) end
 
@@ -313,15 +441,40 @@ if not r then return end
 local k = self:GetAttribute("ff-r" .. r .. "n") or 0
 local x, y = self:GetMousePosition()
 if k < 1 or not x then return end
-local dx = x * self:GetWidth() - self:GetAttribute("ff-rx")
-local dy = y * self:GetHeight() - self:GetAttribute("ff-ry")
+local w, h = self:GetWidth(), self:GetHeight()
+local mx, my = x * w, y * h
+local dx = mx - self:GetAttribute("ff-rx")
+local dy = my - self:GetAttribute("ff-ry")
 local pick
-if k == 1 then
+local onProf = false
+if self:GetAttribute("ff-r" .. r .. "prof") then
+  local sx = (self:GetAttribute("ff-cx") or 0) + (self:GetAttribute("ff-r" .. r .. "x") or 0)
+  local sy = (self:GetAttribute("ff-cy") or 0) + (self:GetAttribute("ff-r" .. r .. "y") or 0)
+  local sr = self:GetAttribute("ff-slice-r") or 29
+  if (mx - sx) * (mx - sx) + (my - sy) * (my - sy) <= sr * sr then
+    onProf = true
+  end
+end
+local d2 = dx * dx + dy * dy
+local dead = self:GetAttribute("ff-dead") or 16
+if onProf then
+  pick = nil
+elseif k == 1 then
   pick = 1
-elseif dx * dx + dy * dy >= self:GetAttribute("ff-dead") ^ 2 then
+elseif d2 >= dead * dead then
   local a = math.atan2(dx, dy)
   local best
-  for j = 1, k do
+  local innerN = self:GetAttribute("ff-r" .. r .. "in")
+  local midR = self:GetAttribute("ff-r" .. r .. "mr")
+  local jFrom, jTo = 1, k
+  if innerN and midR and innerN > 0 and innerN < k then
+    if d2 <= midR * midR then
+      jFrom, jTo = 1, innerN
+    else
+      jFrom, jTo = innerN + 1, k
+    end
+  end
+  for j = jFrom, jTo do
     local off = math.abs((self:GetAttribute("ff-r" .. r .. "a" .. j) - a + math.pi) % (2 * math.pi) - math.pi)
     if not best or off < best then
       best, pick = off, j
@@ -498,9 +651,10 @@ function G.arm(live)
       b:SetAttribute("ff-r" .. r .. "a" .. j, nil)
       b:SetAttribute("ff-r" .. r .. "m" .. j, nil)
     end
-    for _, k in ipairs({ "n", "bx", "by", "g", "l", "r", "b", "t" }) do b:SetAttribute("ff-r" .. r .. k, nil) end
+    for _, k in ipairs({ "n", "bx", "by", "g", "l", "r", "b", "t", "in", "mr", "prof" }) do b:SetAttribute("ff-r" .. r .. k, nil) end
   end
   b:SetAttribute("ff-dead", layout == "bubble" and G.B_DEAD or G.DEAD)
+  b:SetAttribute("ff-slice-r", G.SLICE_HIT)
   local reach = G.reach(usual)
   local armed = {}
   for r, ring in ipairs(G.ringsOf(list)) do
@@ -509,17 +663,26 @@ function G.arm(live)
     local s = spots[ring.at]
     local d = sqrt(s.x * s.x + s.y * s.y)
     if layout == "bubble" then
-      ring.geo = G.bubble(#ring.items, s, spots, screen)
+      local plan = ring.sit and ring.sit.talk and G.arrangeTalk(ring.items) or nil
+      if plan then
+        ring.items = plan.items
+        ring.geo = G.talkBubble(plan, s, spots, screen)
+      else
+        ring.geo = G.bubble(#ring.items, s, spots, screen)
+      end
       ring.spot, ring.angles = s, ring.geo.angles
       b:SetAttribute("ff-r" .. r .. "bx", ring.geo.x)
       b:SetAttribute("ff-r" .. r .. "by", ring.geo.y)
       b:SetAttribute("ff-r" .. r .. "g", ring.geo.gap)
+      b:SetAttribute("ff-r" .. r .. "in", ring.geo.twoRing and ring.geo.innerN or nil)
+      b:SetAttribute("ff-r" .. r .. "mr", ring.geo.twoRing and ring.geo.midR or nil)
     else
       local out, step = atan2(s.x, s.y), nil
       if live then out, step = G.fit(#ring.items, out, cx + s.x, cy + s.y, cx, cy) end
       ring.spot, ring.angles = s, G.angles(#ring.items, out, step)
     end
     b:SetAttribute("ff-r" .. r .. "n", #ring.items)
+    b:SetAttribute("ff-r" .. r .. "prof", (ring.sit and ring.sit.key == "professions") and 1 or nil)
     b:SetAttribute("ff-r" .. r .. "x", s.x)
     b:SetAttribute("ff-r" .. r .. "y", s.y)
     local el, er, eb, et = G.extent(ring, s, reach)
@@ -648,12 +811,49 @@ function G.released()
   if item then
     local ok, closed = pcall(ring.kind.released, item)
     if ok and closed == true then return end
+  elseif ring and ring.sit and ring.sit.key == "professions" then
+    local mx, my = wheel.cursor()
+    local c = G.cur
+    local sx, sy
+    if c and c.slice then
+      sx, sy = c.slice:GetCenter()
+    elseif wheel.at and ring.spot then
+      sx, sy = wheel.at.x + ring.spot.x, wheel.at.y + ring.spot.y
+    end
+    local rx = (c and c.rx) or num(b and b:GetAttribute("ff-rx"), 0)
+    local ry = (c and c.ry) or num(b and b:GetAttribute("ff-ry"), 0)
+    local inDead = (mx - rx) ^ 2 + (my - ry) ^ 2 <= G.B_DEAD * G.B_DEAD
+    if sx and sy and not inDead and (mx - sx) ^ 2 + (my - sy) ^ 2 <= G.SLICE_HIT * G.SLICE_HIT then
+      wheel.close()
+      A.openProfessionsBook()
+      return
+    end
   end
   wheel.close()
 end
 
--- A ring's slice clicked (the pie open to click): its ring, to click; again: it folds back.
+-- Hovering a slice in tap-T / icon wheel mode: Professions auto-opens its bubble on hover (staying open while moving
+-- into the bubble or its Cooking/Trade sub-bubble); hovering another main-pie slice folds a hover-opened bubble.
+function G.onSliceEnter(b)
+  if not (wheel.isOpen and not wheel.held and b and b.sit) then return end
+  if b.sit.key == "professions" then
+    G.tapSlice = b
+    G.hoverOpened = true
+  elseif G.hoverOpened and G.tapSlice ~= b then
+    G.tapSlice = nil
+    G.hoverOpened = false
+  end
+end
+
+-- A ring's slice clicked (the pie open to click): Professions closes the wheel and opens WoW's Professions Book (K);
+-- any other ring opens its choices to click, or folds back on a second click.
 function G.sliceClick(b)
+  if b and b.sit and b.sit.key == "professions" then
+    wheel.close()
+    A.openProfessionsBook()
+    return
+  end
+  G.hoverOpened = false
   if G.tapSlice == b then
     G.tapSlice = nil
   else
@@ -774,8 +974,15 @@ function G.open(mode, ring)
     if G.mode() == "bubble" then
       local spots = {}
       for i = 1, #(wheel.list or {}) do spots[i] = wheel.slices[i].spot end
-      geo = G.bubble(#items, slice.spot, spots, { x = cx, y = cy, w = num(try(UIParent.GetWidth, UIParent), 1024),
-        h = num(try(UIParent.GetHeight, UIParent), 768) })
+      local scr = { x = cx, y = cy, w = num(try(UIParent.GetWidth, UIParent), 1024),
+        h = num(try(UIParent.GetHeight, UIParent), 768) }
+      local plan = slice.sit and slice.sit.talk and G.arrangeTalk(items) or nil
+      if plan then
+        items = plan.items
+        geo = G.talkBubble(plan, slice.spot, spots, scr)
+      else
+        geo = G.bubble(#items, slice.spot, spots, scr)
+      end
       rx, ry, angles = rx + geo.x, ry + geo.y, geo.angles
     else
       angles = G.angles(#items, G.fit(#items, atan2(slice.spot.x, slice.spot.y), rx, ry, cx, cy))
@@ -794,8 +1001,11 @@ function G.open(mode, ring)
     rb.item, rb.kind, rb.angle = item, kind, angles[j]
     -- a spell's: what RpActions' click and tooltip read; a situation's (Talk's): what the wheel's tooltip reads
     rb.opt, rb.sit, rb.known = item.opt, item.opt or item.sit, not item.grey
+    local rad = (geo and geo.radii and geo.radii[j]) or r
+    rb.ringIdx = geo and geo.rings and geo.rings[j] or nil
+    rb.ringFade = 1
     rb.from = { x = ox, y = oy }
-    rb.spot = { x = ox + sin(angles[j]) * r, y = oy + cos(angles[j]) * r }
+    rb.spot = { x = ox + sin(angles[j]) * rad, y = oy + cos(angles[j]) * rad }
     if rb.icon:SetTexture(item.icon) == false then rb.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
     rb.drawnGrey = nil
     wheel.greyed(rb.icon, item.grey and 1 or 0)
@@ -860,6 +1070,7 @@ end
 -- The wheel closing: the ring with it, and a clicked slice's ring forgotten.
 function G.close(now)
   G.tapSlice = nil
+  G.hoverOpened = false
   G.fold(now)
 end
 
@@ -886,7 +1097,15 @@ function G.step(dt)
     mx, my = wheel.cursor()
     if c.mode == "held" then
       local geo = c.geo
-      aimed = G.pick(c.angles, mx - c.rx, my - c.ry, geo and geo.gap, geo and geo.dead)
+      local onProf = false
+      if c.ring and c.ring.sit and c.ring.sit.key == "professions" and c.slice then
+        local sx, sy = c.slice:GetCenter()
+        if sx and sy and (mx - sx) ^ 2 + (my - sy) ^ 2 <= G.SLICE_HIT * G.SLICE_HIT then onProf = true end
+      end
+      if not onProf then
+        aimed = G.pick(c.angles, mx - c.rx, my - c.ry, geo and geo.gap, geo and geo.dead, nil,
+          geo and geo.innerN, geo and geo.midR)
+      end
     end
   end
   G.updateSubState(dt, c, aimed, mx, my)
@@ -899,7 +1118,25 @@ function G.step(dt)
   end
   local subBack = wheel.smooth(G.subBack)
   local fadeSubBack = 1 - (1 - wheel.BACK_ALPHA) * subBack
-  G.stepBubble(dt, c, mx, my, fadeSubBack, subBack)
+  local twoRing = c and c.geo and c.geo.twoRing and true or false
+  local activeRing, centerText
+  if twoRing and not G.sub then
+    if c.mode == "held" then
+      if aimed and G.buttons[aimed] and G.buttons[aimed].item then
+        activeRing = c.geo.rings[aimed]
+        centerText = G.buttons[aimed].item.label
+      end
+    else
+      for j, rb in ipairs(G.buttons) do
+        if rb.item and rb.hover then
+          activeRing = c.geo.rings[j]
+          centerText = rb.item.label
+          break
+        end
+      end
+    end
+  end
+  G.stepBubble(dt, c, mx, my, fadeSubBack, subBack, centerText)
   for j, rb in ipairs(G.buttons) do
     if rb.item then
       local t = dt
@@ -911,10 +1148,17 @@ function G.step(dt)
       if c and c.mode == "held" then rb.hover = (not G.sub) and (j == aimed) or false end
       local g = (c and rb.hover and (not G.sub or rb == G.subFront)) and 1 or 0
       if rb.h < g then rb.h = min(g, rb.h + dt / wheel.HOVER_T) elseif rb.h > g then rb.h = max(g, rb.h - dt / wheel.HOVER_T) end
+      local ringWant = 1
+      if twoRing and activeRing and rb.ringIdx and rb.ringIdx ~= activeRing then
+        ringWant = activeRing == 2 and 0.48 or 0.55
+      end
+      rb.ringFade = rb.ringFade or 1
+      if rb.ringFade < ringWant then rb.ringFade = min(ringWant, rb.ringFade + dt / wheel.HOVER_T)
+      elseif rb.ringFade > ringWant then rb.ringFade = max(ringWant, rb.ringFade - dt / wheel.HOVER_T) end
       local isFront = rb == G.subFront
-      local fade = isFront and 1 or fadeSubBack
+      local fade = (isFront and 1 or fadeSubBack) * rb.ringFade
       local grey = isFront and 0 or subBack
-      local named = isFront and (1 - subBack) or 1
+      local named = twoRing and 0 or (isFront and (1 - subBack) or 1)
       G.draw(rb, fade, grey, named)
     end
   end
@@ -972,6 +1216,12 @@ function G.createBubbleFrame(levelOffset)
   f.disc = f:CreateTexture(nil, "BACKGROUND")
   f.disc:SetPoint("CENTER", f, "CENTER", 0, 0)
   f.disc:SetTexture(G.B_TEX)
+  f.midRing = f:CreateTexture(nil, "BORDER")
+  f.midRing:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.midRing:SetTexture(G.B_TEX)
+  try(f.midRing.SetVertexColor, f.midRing, 1, 0.90, 0.62, 1)
+  f.midRing:SetAlpha(0.34)
+  f.midRing:Hide()
   f.hubDisc = f:CreateTexture(nil, "BORDER")
   f.hubDisc:SetPoint("CENTER", f, "CENTER", 0, 0)
   f.hubDisc:SetTexture(wheel.DISC_TEX)
@@ -1000,6 +1250,41 @@ function G.createBubbleFrame(levelOffset)
       f.beads[i] = bead
     end
   end
+  local hud = newFrame("Frame", nil, f)
+  if hud then
+    hud:EnableMouse(false)
+    hud:SetPoint("CENTER", f, "CENTER", 0, 0)
+    hud:SetSize(70, 30)
+    try(hud.SetFrameLevel, hud, num(try(wheel.frame.GetFrameLevel, wheel.frame), 10) + (levelOffset or 10) + 6)
+    local lbl = hud:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("CENTER", hud, "CENTER", 0, 0)
+    lbl:SetJustifyH("CENTER")
+    try(lbl.SetWordWrap, lbl, true)
+    lbl:SetTextColor(1, 0.92, 0.62)
+    try(lbl.SetShadowOffset, lbl, 1, -1)
+    try(lbl.SetShadowColor, lbl, 0, 0, 0, 1)
+    local border = hud:CreateTexture(nil, "BACKGROUND", nil, -1)
+    if border.SetColorTexture then
+      border:SetColorTexture(0.76, 0.59, 0.28, 0.68)
+    else
+      border:SetTexture("Interface\\Buttons\\WHITE8X8")
+      try(border.SetVertexColor, border, 0.76, 0.59, 0.28, 0.68)
+    end
+    border:SetPoint("TOPLEFT", lbl, "TOPLEFT", -6, 4)
+    border:SetPoint("BOTTOMRIGHT", lbl, "BOTTOMRIGHT", 6, -4)
+    local plate = hud:CreateTexture(nil, "BACKGROUND", nil, 0)
+    if plate.SetColorTexture then
+      plate:SetColorTexture(0.06, 0.045, 0.03, 0.94)
+    else
+      plate:SetTexture("Interface\\Buttons\\WHITE8X8")
+      try(plate.SetVertexColor, plate, 0.06, 0.045, 0.03, 0.94)
+    end
+    plate:SetPoint("TOPLEFT", lbl, "TOPLEFT", -5, 3)
+    plate:SetPoint("BOTTOMRIGHT", lbl, "BOTTOMRIGHT", 5, -3)
+    hud:SetAlpha(0)
+    hud:Hide()
+    f.centerHud, f.centerLabel, f.centerPlate, f.centerBorder = hud, lbl, plate, border
+  end
   f.p = 0
   f:EnableMouse(false)
   f:Hide()
@@ -1026,18 +1311,18 @@ end
 
 -- One frame of the bubble: nearer out while a bubble's open (c), else back into its slice; its glint toward the mouse
 -- (mx, my) while the key is held.
-function G.stepBubble(dt, c, mx, my, fade, grey)
+function G.stepBubble(dt, c, mx, my, fade, grey, centerText)
   local f = G.bub
   if not f then return end
   local out = c and c.geo ~= nil and f.geo == c.geo
   if out then f.p = min(1, f.p + dt / wheel.OPEN_T) else f.p = max(0, f.p - dt / wheel.CLOSE_T) end
   f.closing = not out
   local aim = out and c.mode == "held" and not G.sub and mx
-  G.drawBubble(f, aim and (mx - c.rx), aim and (my - c.ry), fade, grey)
+  G.drawBubble(f, aim and (mx - c.rx), aim and (my - c.ry), fade, grey, out and centerText or nil)
 end
 
 -- Opening, it travels out of its slice and grows; closing, it shrinks where it is, its choices folding into its middle.
-function G.drawBubble(f, dx, dy, fade, grey)
+function G.drawBubble(f, dx, dy, fade, grey, centerText)
   if f.p <= 0 or not f.geo then
     if f:IsShown() then f:Hide() end
     return
@@ -1051,6 +1336,29 @@ function G.drawBubble(f, dx, dy, fade, grey)
   f:SetPoint("CENTER", wheel.frame, "CENTER", x, y)
   f:SetSize(size, size)
   f.disc:SetSize(size / G.B_RIM, size / G.B_RIM)
+  if f.midRing then
+    if geo.twoRing and geo.midR then
+      local ms = geo.midR * 2 * grow / G.B_RIM
+      f.midRing:SetSize(ms, ms)
+      if not f.midRing:IsShown() then f.midRing:Show() end
+    elseif f.midRing:IsShown() then
+      f.midRing:Hide()
+    end
+  end
+  if f.centerHud and f.centerLabel then
+    if geo.twoRing and centerText and centerText ~= "" then
+      f.centerLabel:SetWidth(0)
+      f.centerLabel:SetText(centerText)
+      local tw = num(try(f.centerLabel.GetStringWidth, f.centerLabel), 0)
+      if tw <= 0 then tw = num(try(f.centerLabel.GetWidth, f.centerLabel), 0) end
+      if tw > 54 then f.centerLabel:SetWidth(54) end
+      f.centerHud:SetAlpha(wheel.outCubic(min(1, f.p * 1.6)) * (fade or 1))
+      if not f.centerHud:IsShown() then f.centerHud:Show() end
+    else
+      f.centerHud:SetAlpha(0)
+      if f.centerHud:IsShown() then f.centerHud:Hide() end
+    end
+  end
   local hub = geo.dead * 2 * grow
   f.hub:SetSize(hub, hub)
   f.hubDisc:SetSize(hub, hub)
