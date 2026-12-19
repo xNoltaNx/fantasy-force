@@ -45,7 +45,7 @@ local function mk(name, class, opts)
   local c
   local o = { name = name, class = class, race = { "Troll", "Troll" }, faction = "Horde", sources = SOURCES, db = {},
     charDB = { rpVoice = { voice = "jovial" }, rpTalk = false, rpNested = "ring", rpRest = opts.rest or 0 },
-    known = opts.known, hardware = true, bindingsXml = BINDINGS_XML, bags = opts.bags, talents = opts.talents,
+    known = opts.known, hardware = true, bindingsXml = BINDINGS_XML, bags = opts.bags, bank = opts.bank, talents = opts.talents,
     time = function() return now end, now = function() return now end, after = after,
     roster = function() return { { name = name, class = class, level = 60, online = true, rank = "Member", rankIndex = 3 } } end,
     onCast = function(spell, unit)
@@ -924,4 +924,154 @@ do
 
   check(#Z.blocked == 0 and #ZR.blocked == 0, "Forever 12.0 buff-up: zero blocked actions")
   check(#FakeGame.tainted(Z) == 0 and #FakeGame.tainted(ZR) == 0, "Forever 12.0 buff-up: zero Blizzard frame taint")
+end
+
+-- ------------------------------------------- conjured stones/gems final step --
+-- After self-buff and group buffs, double-tap Smart Buff Up conjures missing highest-known Mana Gem (Mage)
+-- or Healthstone then Soulstone (Warlock, when carrying a Soul Shard), checking bags+bank for Unique items.
+do
+  -- 1. Mage: Mage Armor -> Arcane Intellect -> Conjure Mana Ruby -> once 8008 is in bags, "All buffed." (no Citrine/Agate)
+  local MAGE_GEMS = {
+    ["Mage Armor"] = true, ["Ice Armor"] = true, ["Arcane Intellect"] = true,
+    ["Conjure Mana Ruby"] = true, ["Conjure Mana Citrine"] = true, ["Conjure Mana Agate"] = true,
+  }
+  local bags = { [0] = {} }
+  local Z = mk("Zuljin", "MAGE", { known = MAGE_GEMS, talents = { 32, 16, 3 }, bags = bags })
+  local gemSit = Z.ns.RpLines.find(Z.ns.rp.list(), "managem")
+  check(gemSit ~= nil, "Mage has managem situation")
+  gemSit.lines = { { kind = "say", text = "Fresh Mana Gem ready." } }
+
+  local got = doubleTap(Z)
+  check(got.spell == "Mage Armor", "Mage conjure seq 1: Mage Armor: " .. tostring(got.spell))
+  got = doubleTap(Z)
+  check(got.spell == "Arcane Intellect", "Mage conjure seq 2: Arcane Intellect: " .. tostring(got.spell))
+
+  -- Verify pick shape directly before casting
+  local pick = Z.ns.rpBuffs.up()
+  check(pick and pick.conjure == true and pick.spell == "Conjure Mana Ruby"
+    and pick.line == "/cast Conjure Mana Ruby" and pick.unit == "player",
+    "Mage conjure pick shape: " .. tostring(pick and pick.line))
+
+  -- Confirmed cast conjures Mana Ruby and fires managem RP line
+  got = doubleTap(Z)
+  check(got.spell == "Conjure Mana Ruby" and got.cast and got.cast.unit == nil,
+    "Mage conjure seq 3: Conjure Mana Ruby (self-cast no target): " .. tostring(got.spell))
+  check(got.said and Z.said[#Z.said].msg:find("Fresh Mana Gem ready.", 1, true),
+    "Mage conjure fires managem RP line: " .. tostring(Z.said[#Z.said] and Z.said[#Z.said].msg))
+
+  -- Mid-cast IN_FLIGHT debounce: rapid tap right after confirmed cast does not re-trigger before gem lands
+  Z.ns.rpBuffs.recordOutcome(pick, true, false)
+  local midCast = Z.ns.rpBuffs.up()
+  check(midCast and midCast.why == "All buffed.", "mid-cast IN_FLIGHT prevents re-spam before gem lands")
+  run(2.1) -- IN_FLIGHT expires
+
+  -- Failing cast (OOM) stays silent
+  Z.noMana = { ["Conjure Mana Ruby"] = true }
+  got = doubleTap(Z)
+  check(not got.cast and not got.said, "Mage conjure OOM: no cast, no RP line")
+  Z.noMana = nil
+
+  -- Failing cast (on GCD) stays silent
+  local busy = true
+  Z.env.C_Spell.GetSpellCooldown = function()
+    return { startTime = busy and now or 0, duration = busy and 1.5 or 0, isEnabled = true }
+  end
+  got = doubleTap(Z)
+  check(not got.said, "Mage conjure on GCD: no RP line")
+  busy = false
+
+  -- Once Mana Ruby (8008) is in bags, says "All buffed." and does NOT conjure Citrine/Agate
+  bags[0][1] = { id = 8008, count = 1 }
+  got = doubleTap(Z)
+  check(not got.cast and not got.said and printed(Z, "All buffed.", got.chat + 1),
+    "Mage carrying Mana Ruby (8008): All buffed., does not conjure lower ranks: " .. tostring(got.spell))
+  check(#Z.blocked == 0, "Mage conjure: zero blocked")
+  check(#FakeGame.tainted(Z) == 0, "Mage conjure: zero taint")
+
+  -- 2. Mage lower level: knows only Jade + Agate -> conjures Jade (5513), stops once carrying 5513
+  local lowBags = { [0] = {} }
+  local Low = mk("Jaina", "MAGE", {
+    known = { ["Conjure Mana Jade"] = true, ["Conjure Mana Agate"] = true },
+    bags = lowBags,
+  })
+  got = doubleTap(Low)
+  check(got.spell == "Conjure Mana Jade", "lower-level Mage conjures Jade: " .. tostring(got.spell))
+  lowBags[0][1] = { id = 5513, count = 1 }
+  got = doubleTap(Low)
+  check(not got.cast and printed(Low, "All buffed.", got.chat + 1),
+    "lower-level Mage carrying Jade (5513): All buffed.: " .. tostring(got.spell))
+
+  -- 3. Mage banked Unique gem: carrying 8008 in bank -> goes straight to "All buffed."
+  local Banked = mk("Bankmage", "MAGE", {
+    known = { ["Conjure Mana Ruby"] = true, ["Conjure Mana Citrine"] = true },
+    bags = { [0] = {} },
+    bank = { { id = 8008, count = 1 } },
+  })
+  got = doubleTap(Banked)
+  check(not got.cast and not got.said and printed(Banked, "All buffed.", got.chat + 1),
+    "Mage with Mana Ruby in bank: skips conjure, prints All buffed.: " .. tostring(got.spell))
+
+  -- 4. Warlock: Demon Armor -> Healthstone (Major) -> with Improved Healthstone (19013) -> Soulstone (Major) -> All buffed.
+  local LOCK_SPELLS = {
+    ["Demon Armor"] = true,
+    ["Create Healthstone (Major)"] = true, ["Create Healthstone (Greater)"] = true,
+    ["Create Soulstone (Major)"] = true, ["Create Soulstone (Greater)"] = true,
+  }
+  local wBags = { [0] = { { id = 6265, count = 3 } } }
+  local W = mk("Guldan", "WARLOCK", { known = LOCK_SPELLS, talents = { 30, 21, 0 }, bags = wBags })
+  local hsSit = W.ns.RpLines.find(W.ns.rp.list(), "healthstone")
+  local ssSit = W.ns.RpLines.find(W.ns.rp.list(), "soulstone")
+  check(hsSit ~= nil and ssSit ~= nil, "Warlock has healthstone and soulstone situations")
+  hsSit.lines = { { kind = "say", text = "Fresh Healthstone." } }
+  ssSit.lines = { { kind = "say", text = "Fresh Soulstone." } }
+
+  got = doubleTap(W)
+  check(got.spell == "Demon Armor", "Warlock seq 1: Demon Armor: " .. tostring(got.spell))
+  got = doubleTap(W)
+  check(got.spell == "Create Healthstone (Major)", "Warlock seq 2: Create Healthstone (Major): " .. tostring(got.spell))
+  check(got.said and W.said[#W.said].msg:find("Fresh Healthstone.", 1, true), "Warlock Healthstone fires RP line")
+
+  -- Carrying 2/2 Improved Major Healthstone (19013) counts as having Major Healthstone -> moves to Soulstone
+  wBags[0][2] = { id = 19013, count = 1 }
+  got = doubleTap(W)
+  check(got.spell == "Create Soulstone (Major)", "Warlock seq 3: Create Soulstone (Major): " .. tostring(got.spell))
+  check(got.said and W.said[#W.said].msg:find("Fresh Soulstone.", 1, true), "Warlock Soulstone fires RP line")
+
+  -- Carrying Major Soulstone (16896) -> All buffed.
+  wBags[0][3] = { id = 16896, count = 1 }
+  got = doubleTap(W)
+  check(not got.cast and not got.said and printed(W, "All buffed.", got.chat + 1),
+    "Warlock carrying both stones: All buffed.: " .. tostring(got.spell))
+  check(#W.blocked == 0, "Warlock conjure: zero blocked")
+  check(#FakeGame.tainted(W) == 0, "Warlock conjure: zero taint")
+
+  -- 5. Warlock without Soul Shard: skips Healthstone & Soulstone cleanly -> All buffed.
+  local NoShard = mk("Drylock", "WARLOCK", {
+    known = LOCK_SPELLS,
+    talents = { 30, 21, 0 },
+    auras = { ["Demon Armor"] = 1500 },
+    bags = { [0] = {} },
+    bank = { { id = 6265, count = 5 } }, -- Soul Shards in bank do NOT count as carried reagents!
+  })
+  got = doubleTap(NoShard)
+  check(not got.cast and not got.said and printed(NoShard, "All buffed.", got.chat + 1),
+    "Warlock without Soul Shard in bags: skips stones, prints All buffed.: " .. tostring(got.spell))
+
+  -- 6. Out-of-reach party member: Mage still conjures missing Mana Gem first, then reports "All in reach buffed."
+  local oorGroup = { members = { { name = "Sylvi", class = "PRIEST", far = true } } }
+  local oorBags = { [0] = {} }
+  local Oor = mk("Kael", "MAGE", {
+    known = MAGE_GEMS,
+    talents = { 32, 16, 3 },
+    group = oorGroup,
+    auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 },
+    bags = oorBags,
+  })
+  got = doubleTap(Oor)
+  check(got.spell == "Conjure Mana Ruby", "OOR party member: Mage still conjures missing Mana Gem first: " .. tostring(got.spell))
+  oorBags[0][1] = { id = 8008, count = 1 }
+  got = doubleTap(Oor)
+  check(not got.cast and printed(Oor, "All in reach buffed.", got.chat + 1),
+    "after conjuring Mana Gem with OOR party member: All in reach buffed.")
+  check(#Oor.blocked == 0 and #FakeGame.tainted(Oor) == 0, "OOR conjure: zero blocked, zero taint")
 end
