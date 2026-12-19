@@ -31,5 +31,6 @@ RpPie.lua
 RpPieRing.lua
 RpTradeAd.lua
 RpPieSets.lua
+FishingMode.lua
 RpPieTalk.lua
 RpWheelSpells.lua

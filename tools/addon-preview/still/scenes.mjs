@@ -1460,4 +1460,124 @@ export const SCENES = {
     TA.openPicker("Enchanting")
     P.crop({ TA.picker.frame }, 12)
   `, 'P.rpCrop'],
+  // Fishing Mode Still 1: Tacklebox & Bait Supply UI with Arcanite Fishing Pole, active Bright Baubles lure readout,
+  // 1-click lure grid with stack counts & quality borders, Fishing (+ Look) outfit strip, and Combat Gear button.
+  'fishing-tacklebox': ['/ff bank', RP + `
+    rp.showIcon(false)
+    local FM = client.ns.fishingMode
+    local items = client.opts.items or {}
+    client.opts.items = items
+    items[19970] = { name = "Arcanite Fishing Pole", quality = 3, ilvl = 65, classID = 2, subclassID = 20, sub = "Fishing Poles", slot = 16, icon = "Interface\\\\Icons\\\\INV_Fishingpole_01" }
+    items[2001]  = { name = "Robe of the Archmage", quality = 4, ilvl = 62, slot = 5, icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_38" }
+    items[2002]  = { name = "Staff of Dominance", quality = 4, ilvl = 70, slot = 16, icon = "Interface\\\\Icons\\\\INV_Staff_13" }
+    items[6533]  = { name = "Aquadynamic Fish Attractor", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_Food_26" }
+    items[7307]  = { name = "Flesh Eating Worm", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_MonsterTail_03" }
+    items[6532]  = { name = "Bright Baubles", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Variety_02" }
+    items[6530]  = { name = "Nightcrawlers", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_MonsterTail_03" }
+    items[6529]  = { name = "Shiny Bauble", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Orb_03" }
+    client.opts.equipped = { [5] = { 2001 }, [16] = { 2002 } }
+    client.opts.bags = {
+      [0] = {
+        { id = 19970, count = 1 },
+        { id = 6533, count = 3 },
+        { id = 7307, count = 5 },
+        { id = 6532, count = 8 },
+        { id = 6530, count = 12 },
+        { id = 6529, count = 6 },
+      },
+    }
+    local sets = {
+      { id = 1, name = "Raid", icon = "Interface\\\\Icons\\\\Ability_DualWield", items = { [5] = 2001, [16] = 2002 }, worn = true },
+      { id = 2, name = "Fishing", icon = "Interface\\\\Icons\\\\Trade_Fishing", items = { [16] = 19970 }, worn = false },
+      { id = 3, name = "Town", icon = "Interface\\\\Icons\\\\INV_Shirt_GuildTabard_01", items = {}, worn = false },
+    }
+    client.env.C_EquipmentSet = {
+      CanUseEquipmentSets = function() return true end,
+      GetEquipmentSetIDs = function() return { 1, 2, 3 } end,
+      GetEquipmentSetInfo = function(id)
+        for _, s in ipairs(sets) do if s.id == id then return s.name, s.icon, s.id, s.worn, 1, s.worn and 1 or 0, 0, 0, 0 end end
+      end,
+      GetEquipmentSetID = function(nm) for _, s in ipairs(sets) do if s.name == nm then return s.id end end end,
+      GetItemIDs = function(id) for _, s in ipairs(sets) do if s.id == id then return s.items end end return {} end,
+      UseEquipmentSet = function(id)
+        for _, s in ipairs(sets) do s.worn = (s.id == id) end
+        if id == 2 then client.opts.equipped[16] = { 19970 } end
+        return true
+      end,
+    }
+    ff.setLook = function(id) return id == 2 and { outfit = 7, name = "Angler" } or nil end
+    ff.applySetLook = function() end
+    client.weaponEnchant = { hasMH = true, mhExp = 480000, mhCharges = 0, mhID = 265 }
+    FM.enter()
+    FM.frame:ClearAllPoints()
+    FM.frame:SetPoint("CENTER", UI, "CENTER", 0, 0)
+    P.crop({ FM.frame }, 18)
+  `, 'P.rpCrop'],
+  // Fishing Mode Still 2: Main T pie in Fishing Mode showing the Combat Gear slice on the main pie alongside
+  // the Professions bubble with Fishing flipped to Combat Gear.
+  'fishing-pie-combat': ['/ff bank', PIE + RP_ALL + RP_RING + profsKnown([
+    'Tailoring', 'Enchanting', 'Disenchant', 'Cooking', 'First Aid', 'Fishing',
+  ]) + `
+    local FM = client.ns.fishingMode
+    local items = client.opts.items or {}
+    client.opts.items = items
+    items[19970] = { name = "Arcanite Fishing Pole", quality = 3, ilvl = 65, classID = 2, subclassID = 20, sub = "Fishing Poles", slot = 16, icon = "Interface\\\\Icons\\\\INV_Fishingpole_01" }
+    items[2001]  = { name = "Robe of the Archmage", quality = 4, ilvl = 62, slot = 5, icon = "Interface\\\\Icons\\\\INV_Chest_Cloth_38" }
+    items[2002]  = { name = "Staff of Dominance", quality = 4, ilvl = 70, slot = 16, icon = "Interface\\\\Icons\\\\INV_Staff_13" }
+    client.opts.equipped = { [5] = { 2001 }, [16] = { 2002 } }
+    client.opts.bags = { [0] = { { id = 19970, count = 1 } } }
+    local sets = {
+      { id = 1, name = "Raid", icon = "Interface\\\\Icons\\\\Ability_DualWield", items = { [5] = 2001, [16] = 2002 }, worn = true },
+      { id = 2, name = "Fishing", icon = "Interface\\\\Icons\\\\Trade_Fishing", items = { [16] = 19970 }, worn = false },
+    }
+    client.env.C_EquipmentSet = {
+      CanUseEquipmentSets = function() return true end,
+      GetEquipmentSetIDs = function() return { 1, 2 } end,
+      GetEquipmentSetInfo = function(id)
+        for _, s in ipairs(sets) do if s.id == id then return s.name, s.icon, s.id, s.worn, 1, s.worn and 1 or 0, 0, 0, 0 end end
+      end,
+      GetEquipmentSetID = function(nm) for _, s in ipairs(sets) do if s.name == nm then return s.id end end end,
+      GetItemIDs = function(id) for _, s in ipairs(sets) do if s.id == id then return s.items end end return {} end,
+      UseEquipmentSet = function(id)
+        for _, s in ipairs(sets) do s.worn = (s.id == id) end
+        if id == 2 then client.opts.equipped[16] = { 19970 } end
+        return true
+      end,
+    }
+    FM.enter()
+    FM.hideTacklebox() -- keep focus cleanly on the T pie & Professions bubble
+    G.setLayout("bubble")
+    local cx, cy = 620, 440
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 35 do P.step(1 / 60) end
+    P.keyCap:Hide()
+    Fake.click(client, P.slice("professions"))
+    for _ = 1, 35 do P.step(1 / 60) end
+    -- Keep the main pie's Combat Gear slice clearly highlighted & readable alongside the Professions bubble
+    local cgSlice = P.slice("combatgear")
+    if cgSlice then
+      cgSlice:SetAlpha(1)
+      W.greyed(cgSlice.icon, 0)
+      cgSlice.label:SetAlpha(1)
+      cgSlice.plate:SetAlpha(0.75)
+    end
+    local fBtn = ringFor("fishing")
+    fBtn._scripts.OnEnter(fBtn)
+    for _ = 1, 15 do P.step(1 / 60) end
+    local x, y = fBtn:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 6, y - 6
+    local fs = {}
+    for _, b in ipairs(W.slices) do
+      if b.sit then
+        fs[#fs + 1] = b
+        if b == cgSlice then fs[#fs + 1] = b.plate end
+      end
+    end
+    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
+    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
+    P.crop(fs, 36, 265, 36)
+  `, 'P.rpCrop'],
 };

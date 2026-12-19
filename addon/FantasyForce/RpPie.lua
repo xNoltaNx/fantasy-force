@@ -82,7 +82,9 @@ function P.preClick(down)
   P.decision = d
   local s = d and d.slice and d.slice.sit
   local text, pick
-  if s and not s.flyout then text, pick = A.castNow(s) end
+  if s and not s.flyout then
+    if s.macro then text = s.macro else text, pick = A.castNow(s) end
+  end
   P.setCast(text)
   if d then d.cast, d.pick = text ~= nil and not inCombat(), pick end
   -- a ring out: its long buffs on whoever needs them now, for the snippet's pick (RpPieRing.lua)

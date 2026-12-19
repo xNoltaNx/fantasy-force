@@ -51,7 +51,7 @@ local TAU = 2 * pi
 -- or more never wrap back over the pie's middle. GATES, GATE_STEP: each gate's strip, how many frames and how far
 -- apart, out from its slice. MAX: the most rings one pie holds (the class audit's 6, and Professions for every class).
 -- GREY: how faint a spell not learned yet stands.
-local G = { DEAD = 16, RING = 64, STEP = 72 * pi / 180, SPREAD = 220 * pi / 180, GATES = 7, GATE_STEP = 22, MAX = 7,
+local G = { DEAD = 16, RING = 64, STEP = 72 * pi / 180, SPREAD = 220 * pi / 180, GATES = 7, GATE_STEP = 22, MAX = 8,
   GREY = 0.55, BUTTON = "ffring" }
 ns.rpPieRing = G
 G.kinds = {} -- what a ring can be: a fly-out's spells, the character's sets, what only speaks (Talk)
@@ -1497,8 +1497,13 @@ G.FLYOUT = G.kind({
     local out = {}
     for _, opt in ipairs(sit.flyout) do
       local known = A.known(opt.spell) ~= nil
-      out[#out + 1] = { label = known and opt.label or (opt.label .. ": not learned yet"), opt = opt, grey = not known,
-        icon = A.spellIcon(opt), macro = known and A.castLine(opt) or nil }
+      if sit.key == "professions" and opt.key == "fishing" and ns.fishingMode and ns.fishingMode.profFishingItem then
+        out[#out + 1] = ns.fishingMode.profFishingItem(opt, known)
+      else
+        out[#out + 1] = { label = known and opt.label or (opt.label .. ": not learned yet"), opt = opt, grey = not known,
+          icon = A.spellIcon(opt), macro = known and A.castLine(opt) or nil }
+      end
+
     end
     if sit.key == "professions" and ns.rpTradeAd then
       local items = ns.rpTradeAd.tradeItems()
@@ -1515,6 +1520,16 @@ G.FLYOUT = G.kind({
   -- keeping its own rest: rp.send), or why not. A long buff nobody needed (G.preRelease): nothing went, one line on
   -- why; else the one it went on counts as tried (RpBuffs.lua).
   released = function(item)
+    if item.fishingMode and ns.fishingMode then
+      if item.fishingMode == "exit" then
+        ns.fishingMode.exitFromPie(item.macro ~= nil)
+        return true
+      end
+      if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
+      wheel.close()
+      ns.fishingMode.enter()
+      return true
+    end
     if item.isTrade and ns.rpTradeAd then
       local items = (item.opt and item.opt.tradeItems) or ns.rpTradeAd.tradeItems()
       local first = items[1]
@@ -1543,6 +1558,19 @@ G.FLYOUT = G.kind({
   end,
   -- clicked: out of combat its secure button over it cast it first (RpActions.lua); its line, or why not
   clicked = function(rb, mouse)
+    if rb.item and rb.item.fishingMode and ns.fishingMode and mouse ~= "RightButton" then
+      if rb.item.fishingMode == "exit" then
+        ns.fishingMode.exitFromPie(false)
+        return
+      end
+      if not rb.known then
+        print_("you haven't learned " .. A.spellName(rb.opt) .. " yet.")
+        return
+      end
+      wheel.close()
+      ns.fishingMode.enter()
+      return
+    end
     if rb.item and rb.item.isTrade and ns.rpTradeAd then
       local items = (rb.opt and rb.opt.tradeItems) or ns.rpTradeAd.tradeItems()
       if mouse == "RightButton" then

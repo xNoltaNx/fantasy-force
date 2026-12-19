@@ -131,6 +131,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpPie.lua"] = true
   ADDON_FILES["@RpPieRing.lua"] = true
   ADDON_FILES["@RpPieSets.lua"] = true
+  ADDON_FILES["@FishingMode.lua"] = true
   ADDON_FILES["@RpPieTalk.lua"] = true
   ADDON_FILES["@RpTradeAd.lua"] = true
   ADDON_FILES["@RpWheelSpells.lua"] = true
@@ -811,6 +812,9 @@ function FakeGame.newClient(o)
     return f
   end
 
+  env.WorldFrame = gameFrame(mock("Frame", "WorldFrame"))
+  env.WorldFrame._strata = "WORLD"
+  env.WorldFrame._level = 0
   env.UIParent = gameFrame(mock("Frame", "UIParent"))
   client.root = env.UIParent
   env.UIParent._strata = "MEDIUM"
@@ -976,6 +980,40 @@ function FakeGame.newClient(o)
   client.cvars = { ActionButtonUseKeyDown = "1" }
   env.GetCVar = function(name) return client.cvars[name] end
   env.GetCVarBool = function(name) local v = client.cvars[name] return v ~= nil and v ~= "0" end
+  if type(o.cvars) == "table" then
+    for k, v in pairs(o.cvars) do client.cvars[k] = tostring(v) end
+  end
+  env.SetCVar = function(name, val)
+    if client.combat and fromAddon(2) then blockedInCombat("SetCVar") end
+    client.cvars[name] = val == nil and nil or tostring(val)
+    return true
+  end
+  env.GetWeaponEnchantInfo = function()
+    local e = client.weaponEnchant
+    if type(e) ~= "table" then return false, 0, 0, 0, false, 0, 0, 0 end
+    return e.hasMH and true or false, e.mhExp or 0, e.mhCharges or 0, e.mhID or 0,
+      e.hasOH and true or false, e.ohExp or 0, e.ohCharges or 0, e.ohID or 0
+  end
+  env.UnitChannelInfo = function(unit)
+    if unit ~= "player" or not client.channeling then return nil end
+    local ch = client.channeling
+    if type(ch) == "string" then return ch, ch, nil, 0, 0 end
+    if type(ch) == "table" then return ch.name, ch.text or ch.name, ch.icon, ch.start or 0, ch.endTime or 0 end
+    return nil
+  end
+  env.GetMouseFoci = function()
+    if client.mouseFocus ~= nil then
+      if client.mouseFocus == false then return {} end
+      return { client.mouseFocus }
+    end
+    local f = FakeGame.clickTarget(client)
+    if f then return { f } end
+    return { env.WorldFrame }
+  end
+  env.GetMouseFocus = function()
+    local foci = env.GetMouseFoci()
+    return foci and foci[1] or env.WorldFrame
+  end
   env.NUM_CHAT_WINDOWS = 1
   env.ChatTypeInfo = { SAY = { r = 1, g = 1, b = 1 }, YELL = { r = 1, g = 0.25, b = 0.25 }, GUILD = { r = 0.25, g = 1, b = 0.25 },
     OFFICER = { r = 0.25, g = 0.75, b = 0.25 }, PARTY = { r = 0.67, g = 0.67, b = 1 }, RAID = { r = 1, g = 0.5, b = 0 },
@@ -1290,7 +1328,7 @@ function FakeGame.newClient(o)
     -- name, link, quality, item level, required level (items say ilvl and level)
     GetItemInfo = function(id)
       local it = item(id)
-      if it and not it.uncached then return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0 end
+      if it and not it.uncached then return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0, it.type or "", it.sub or "" end
     end,
     RequestLoadItemDataByID = function(id)
       client.itemRequests = client.itemRequests or {}
@@ -1314,6 +1352,8 @@ function FakeGame.newClient(o)
     end,
   }
   env.GetItemInfoInstant = env.C_Item.GetItemInfoInstant
+  env.GetItemInfo = env.C_Item.GetItemInfo
+  env.GetItemCount = env.C_Item.GetItemCount
   env.LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
     PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid" }
   env.TOOLTIP_DEFAULT_BACKGROUND_COLOR = { r = 0, g = 0, b = 0 }
@@ -1568,6 +1608,66 @@ function FakeGame.newClient(o)
   -- (client.errors).
   client.setCalls = client.setCalls or {}
   client.errors = client.errors or {}
+  do
+    local WEAPON_SLOT = { [16] = true, [17] = true, [18] = true }
+    local function gear() o.equipped = o.equipped or {} return o.equipped end
+    env.GetInventoryItemID = env.GetInventoryItemID or function(unit, slot)
+      local e = unit == "player" and gear()[tonumber(slot) or 0]
+      return e and e[1] or nil
+    end
+    env.EquipCursorItem = env.EquipCursorItem or function(invSlot)
+      invSlot = tonumber(invSlot) or 16
+      if client.combat and not WEAPON_SLOT[invSlot] then
+        client.errors[#client.errors + 1] = "You can't do that while in combat."
+        return false
+      end
+      local cur = client.cursor
+      if not cur then return false end
+      local prev = gear()[invSlot]
+      gear()[invSlot] = { cur.id }
+      if o.bags and o.bags[cur.bag] then
+        o.bags[cur.bag][cur.slot] = prev and prev[1] and { id = prev[1], count = 1 } or false
+      end
+      client.cursor = nil
+      client.fire("UNIT_INVENTORY_CHANGED", "player")
+      client.fire("BAG_UPDATE_DELAYED")
+      return true
+    end
+    env.EquipItemByName = env.EquipItemByName or function(ref, invSlot)
+      local wantID = tonumber(ref)
+      local wantName = type(ref) == "string" and ref:lower() or nil
+      local fBag, fSlot, fID
+      for bag = 0, 4 do
+        local b = o.bags and o.bags[bag]
+        if type(b) == "table" then
+          for slot = 1, #b do
+            local s = b[slot]
+            if type(s) == "table" and s.id then
+              local it = item(s.id)
+              if (wantID and s.id == wantID) or (wantName and it and it.name and it.name:lower() == wantName) then
+                fBag, fSlot, fID = bag, slot, s.id
+                break
+              end
+            end
+          end
+        end
+        if fID then break end
+      end
+      if not fID then return false end
+      local it = item(fID)
+      local targetSlot = tonumber(invSlot) or (it and it.slot) or 16
+      if client.combat and not WEAPON_SLOT[targetSlot] then
+        client.errors[#client.errors + 1] = "You can't do that while in combat."
+        return false
+      end
+      local prev = gear()[targetSlot]
+      gear()[targetSlot] = { fID }
+      o.bags[fBag][fSlot] = prev and prev[1] and { id = prev[1], count = 1 } or false
+      client.fire("UNIT_INVENTORY_CHANGED", "player")
+      client.fire("BAG_UPDATE_DELAYED")
+      return true
+    end
+  end
   if o.sets and not env.C_EquipmentSet then
     local WEAPON = { [16] = true, [17] = true, [18] = true }
     local function setOf(id) for _, s in ipairs(o.sets) do if s.id == id then return s end end end
@@ -2031,6 +2131,35 @@ function FakeGame.mouseClick(client, button)
   if f._scripts.OnMouseUp then f._scripts.OnMouseUp(f, button) end
   if takes("Up") then FakeGame.click(client, f, button, false) end
   return f
+end
+
+-- Global mouse press/release (GLOBAL_MOUSE_DOWN / GLOBAL_MOUSE_UP) with BUTTON2 override binding dispatch.
+function FakeGame.globalMouseDown(client, button)
+  button = button or "RightButton"
+  client.mouseDown = true
+  FakeGame.hardwareBegin(client)
+  local ok, err = pcall(function()
+    client.fire("GLOBAL_MOUSE_DOWN", button)
+    if button == "RightButton" and client.keyCommand("BUTTON2") then
+      FakeGame.keyDown(client, "BUTTON2")
+    end
+  end)
+  FakeGame.hardwareEnd(client)
+  if not ok then error(err, 0) end
+end
+
+function FakeGame.globalMouseUp(client, button)
+  button = button or "RightButton"
+  client.mouseDown = false
+  FakeGame.hardwareBegin(client)
+  local ok, err = pcall(function()
+    if button == "RightButton" and client.keysDown and client.keysDown["BUTTON2"] then
+      FakeGame.keyUp(client, "BUTTON2")
+    end
+    client.fire("GLOBAL_MOUSE_UP", button)
+  end)
+  FakeGame.hardwareEnd(client)
+  if not ok then error(err, 0) end
 end
 
 -- A key as the game names it with the modifiers held (client.alt, ctrl, shift): "ALT-CTRL-SHIFT-Q".
