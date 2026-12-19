@@ -510,19 +510,29 @@ function FakeGame.newClient(o)
     local c = FakeGame.QUALITY_COLORS[it and it.quality or 1]
     f._textColor = { c.r, c.g, c.b }
     f._lines, f._colors = {}, {}
+    if it and type(it.tip) == "table" then
+      for _, ln in ipairs(it.tip) do
+        if type(ln) == "table" then f:AddLine(ln[1], ln[2], ln[3], ln[4], ln[5]) else f:AddLine(tostring(ln), 1, 1, 1, true) end
+      end
+    end
     -- the game's item post-calls (TooltipDataProcessor), run once the item is set, as the game does
     if client.ttItemPost then client.ttItemPost(f, { id = tonumber(id) }) end
   end
   function Frame.SetHyperlink(f, link)
     local kind, id = tostring(link):match("(%a+):(%d+)")
     if kind == "item" then return f:SetItemByID(tonumber(id)) end
-    if kind == "spell" then return f:SetSpellByID(tonumber(id)) end
+    if kind == "spell" or kind == "enchant" then return f:SetSpellByID(tonumber(id)) end
     error("unknown link " .. tostring(link))
   end
   function Frame.SetSpellByID(f, id)
     local s = spell(id)
     if not s then error("unknown spell " .. tostring(id)) end
     f._text, f._textColor, f._lines, f._colors = s.name, { 1, 1, 1 }, {}, {}
+    if type(s.tip) == "table" then
+      for _, ln in ipairs(s.tip) do
+        if type(ln) == "table" then f:AddLine(ln[1], ln[2], ln[3], ln[4], ln[5]) else f:AddLine(tostring(ln), 1, 0.82, 0, true) end
+      end
+    end
   end
 
   -- ----------------------------------------------------------- templates --

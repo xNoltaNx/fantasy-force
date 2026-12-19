@@ -1460,4 +1460,125 @@ export const SCENES = {
     TA.openPicker("Enchanting")
     P.crop({ TA.picker.frame }, 12)
   `, 'P.rpCrop'],
+  // Trade Ad Customizer (Cooking): readable 22px recipe icons with quality/bronze borders + warm hover highlight +
+  // full WoW item tooltip with stats & live green/coral-red reagent bag counts.
+  'rp-trade-ad-picker-icons': ['/ff bank', RP + profsKnown([
+    'Tailoring', 'Enchanting', 'Disenchant', 'Cooking',
+  ]) + `
+    client.env.UnitFactionGroup = function() return "Horde" end
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    rp.showIcon(false)
+    rp.charDB().rpVoice = { voice = "mystic" }
+    rp.charDB().accent = "troll"
+    rp.charDB().strength = "light"
+    client.opts.items = client.opts.items or {}
+    client.opts.items[21023] = {
+      name = "Dirge's Kickin' Chimaerok Chops", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_Food_15",
+      tip = {
+        { "Requires Level 55", 1, 1, 1, false },
+        { "Use: Restores 2550 health over 30 sec. Increases Stamina by 25 for 15 min.", 0.12, 1, 0, true },
+      },
+    }
+    client.opts.items[13931] = {
+      name = "Nightfin Soup", quality = 1, icon = "Interface\\\\Icons\\\\INV_Drink_17",
+      tip = {
+        { "Requires Level 35", 1, 1, 1, false },
+        { "Use: Restores 874.8 health over 27 sec. Restores 8 mana per 5 sec for 10 min.", 0.12, 1, 0, true },
+      },
+    }
+    client.opts.items[20452] = {
+      name = "Smoked Desert Dumplings", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Food_64",
+      tip = {
+        { "Requires Level 45", 1, 1, 1, false },
+        { "Use: Restores 2148 health over 30 sec. Increases Strength by 20 for 15 min.", 0.12, 1, 0, true },
+      },
+    }
+    client.opts.items[13928] = { name = "Grilled Squid", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13" }
+    client.opts.items[18254] = { name = "Runn Tum Tuber Surprise", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Food_10" }
+    client.opts.items[13810] = { name = "Blessed Sunfruit", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_Food_Wheat_02" }
+    client.opts.items[279962] = { name = "Expert Campfire Kit", quality = 3, icon = "Interface\\\\Icons\\\\Spell_Fire_Fire" }
+    client.opts.items[12209] = { name = "Spiced Rum Punch", quality = 1, icon = "Interface\\\\Icons\\\\INV_Drink_04" }
+    client.opts.items[13759] = { name = "Raw Nightfin Snapper", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13" }
+    client.opts.items[159]   = { name = "Refreshing Spring Water", quality = 1, icon = "Interface\\\\Icons\\\\INV_Drink_06" }
+    client.opts.items[21024] = { name = "Chimaerok Tenderloin", quality = 2, icon = "Interface\\\\Icons\\\\INV_Misc_Food_15" }
+    client.opts.items[18255] = { name = "Runn Tum Tuber", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Food_10" }
+    client.opts.bags = {
+      [0] = {
+        { id = 13759, count = 6 },
+        { id = 21024, count = 4 },
+        { id = 18255, count = 12 },
+      },
+    }
+    local TA = client.ns.rpTradeAd
+    local me = client.ns.ffx.readName()
+    local db = client.db()
+    db.characters = db.characters or {}
+    db.characters[me] = db.characters[me] or {}
+    db.characters[me].professions = {
+      { name = "Enchanting", skill = 300, max = 300 },
+      { name = "Tailoring", skill = 300, max = 300 },
+      { name = "Cooking", skill = 300, max = 300 },
+    }
+    db.characters[me].recipes = {
+      Enchanting = { { id = 20034, name = "Enchant Weapon - Crusader" } },
+      Tailoring = { { id = 18445, name = "Bottomless Bag" } },
+      Cooking = {
+        { id = 25659, item = 21023, name = "Dirge's Kickin' Chimaerok Chops", reagents = { { id = 21024, count = 1 } } },
+        { id = 18240, item = 13931, name = "Nightfin Soup", reagents = { { id = 13759, count = 1 }, { id = 159, count = 1 } } },
+        { id = 24801, item = 20452, name = "Smoked Desert Dumplings" },
+        { id = 18238, item = 13928, name = "Grilled Squid" },
+        { id = 22761, item = 18254, name = "Runn Tum Tuber Surprise", reagents = { { id = 18255, count = 1 } } },
+        { id = 18192, item = 13810, name = "Blessed Sunfruit" },
+        { id = 99010, item = 279962, name = "Expert Campfire Kit" },
+        { id = 15856, item = 12209, name = "Spiced Rum Punch" },
+      },
+    }
+    db.craftLinks = db.craftLinks or {}
+    db.craftLinks[me] = {
+      Cooking = "|cffffd000|Htrade:Player-1234-0001:2550:300:300:COOKLINK|h[Cooking]|h|r",
+    }
+    TA.prefs("Cooking").pinned["Dirge's Kickin' Chimaerok Chops"] = true
+    TA.openPicker("Cooking")
+    local row = TA.picker.rows[2]
+    row._scripts.OnEnter(row)
+    local x, y = row:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 20, y - 2
+    P.crop({ TA.picker.frame }, 14, 345)
+  `, 'P.rpCrop'],
+  // Trade Ad Customizer (Water & Portals): readable 22px spell icons + warm hover highlight + hovered Portals
+  // tooltip showing detected Horde cities and live Rune of Portals bag count.
+  'rp-trade-ad-mage-icons': ['/ff bank', RP + profsKnown([
+    'Tailoring', 'Enchanting', 'Disenchant', 'Cooking',
+  ]) + `
+    client.env.UnitFactionGroup = function() return "Horde" end
+    if client.env.Minimap then client.env.Minimap:Hide() end
+    rp.showIcon(false)
+    rp.charDB().rpVoice = { voice = "mystic" }
+    rp.charDB().accent = "troll"
+    rp.charDB().strength = "light"
+    client.opts.items = client.opts.items or {}
+    client.opts.items[17032] = { name = "Rune of Portals", quality = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Rune_01" }
+    client.opts.bags = { [0] = { { id = 17032, count = 14 } } }
+    local TA = client.ns.rpTradeAd
+    local me = client.ns.ffx.readName()
+    local db = client.db()
+    db.characters = db.characters or {}
+    db.characters[me] = db.characters[me] or {}
+    db.characters[me].professions = {
+      { name = "Enchanting", skill = 300, max = 300 },
+      { name = "Tailoring", skill = 300, max = 300 },
+      { name = "Cooking", skill = 300, max = 300 },
+    }
+    db.characters[me].recipes = {
+      Enchanting = { { id = 20034, name = "Enchant Weapon - Crusader" } },
+      Tailoring = { { id = 18445, name = "Bottomless Bag" } },
+      Cooking = { { id = 18240, item = 13931, name = "Nightfin Soup" } },
+    }
+    TA.openPicker("Mage Services")
+    local row = TA.picker.rows[1]
+    row._scripts.OnEnter(row)
+    local x, y = row:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x + 20, y - 2
+    P.crop({ TA.picker.frame }, 14, 345)
+  `, 'P.rpCrop'],
 };
