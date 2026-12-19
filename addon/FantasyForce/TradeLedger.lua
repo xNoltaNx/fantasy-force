@@ -1226,13 +1226,6 @@ local function placeDrawer(f)
   if not f then return end
   f:ClearAllPoints()
   if type(TradeFrame) == "table" and try(TradeFrame.IsShown, TradeFrame) == true then
-    local r, t = try(TradeFrame.GetRight, TradeFrame), try(TradeFrame.GetTop, TradeFrame)
-    if r and t then
-      local s = safeNum(try(TradeFrame.GetEffectiveScale, TradeFrame), 1)
-        / math.max(0.01, safeNum(try(f.GetEffectiveScale, f), 1))
-      f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r * s + 6, t * s)
-      return
-    end
     f:SetPoint("TOPLEFT", TradeFrame, "TOPRIGHT", 6, 0)
     return
   end
