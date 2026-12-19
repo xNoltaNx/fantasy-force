@@ -1839,7 +1839,11 @@ function FakeGame.newClient(o)
   env.GetCritChance = function() return stat("crit") end
   env.GetRangedCritChance = function() return stat("rangedCrit", stat("crit")) end
   env.GetSpellCritChance = function() return stat("spellCrit", stat("crit")) end
-  env.GetSpellBonusDamage = function() return stat("sp") end
+  env.GetSpellBonusDamage = function(school)
+    local sc = client.opts.stats and client.opts.stats.spSchools
+    if type(sc) == "table" and school ~= nil and sc[school] ~= nil then return sc[school] end
+    return stat("sp")
+  end
   env.GetSpellBonusHealing = function() return stat("heal") end
   env.GetHitModifier = function() return stat("hit") end
   env.GetSpellHitModifier = function() return stat("spellHit", stat("hit")) end

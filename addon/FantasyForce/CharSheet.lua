@@ -251,6 +251,13 @@ local function allRow(a, i)
   if r then return r end
   local c = a.content
   r = {}
+  r.hit = x.newFrame("Frame", nil, c)
+  r.hit:EnableMouse(true)
+  r.hit:SetScript("OnEnter", function(self)
+    if self.statKey == "sp" then pcall(C.spTip, self) end
+  end)
+  r.hit:SetScript("OnLeave", x.hideTooltip)
+  r.hit:Hide()
   r.stripe = C.tex(c, "BACKGROUND", 0, "Interface\\Buttons\\WHITE8X8")
   r.stripe:SetVertexColor(1, 1, 1, C.INK.stripe[4])
   C.rankBadge(r, c, 15)
@@ -300,7 +307,7 @@ function C.drawAllStats()
     rule:Show()
     y = y - P.head - 2
   end
-  local function line(name, value, rank, big)
+  local function line(name, value, rank, big, key)
     n = n + 1
     local r = allRow(a, n)
     local h = big and 26 or P.row
@@ -308,6 +315,16 @@ function C.drawAllStats()
     r.stripe:SetPoint("TOPLEFT", a.content, "TOPLEFT", 8, y)
     r.stripe:SetSize(w - 16, h)
     if n % 2 == 0 and not big then r.stripe:Show() else r.stripe:Hide() end
+    if key == "sp" and not big then
+      r.hit.statKey = key
+      r.hit:ClearAllPoints()
+      r.hit:SetPoint("TOPLEFT", a.content, "TOPLEFT", 8, y)
+      r.hit:SetSize(w - 16, h)
+      r.hit:Show()
+    else
+      r.hit.statKey = nil
+      r.hit:Hide()
+    end
     r.badge:ClearAllPoints()
     r.badge:SetPoint("LEFT", a.content, "TOPLEFT", P.pad - 2, y - h / 2)
     C.showRank(r, rank)
@@ -360,7 +377,7 @@ function C.drawAllStats()
           local ok, _, kind = pcall(C.READ.power)
           if ok and kind then name = kind end
         end
-        line(name, kv[2], ranks[kv[1]])
+        line(name, kv[2], ranks[kv[1]], nil, kv[1])
       end
     end
   end
@@ -387,7 +404,16 @@ function C.drawAllStats()
   for i = n + 1, #a.rows do
     local r = a.rows[i]
     for _, t in ipairs({ r.stripe, r.name, r.value }) do t:Hide() end
+    r.hit.statKey = nil
+    r.hit:Hide()
     C.showRank(r, nil)
+  end
+  local tt = GameTooltip
+  if tt then
+    for i = 1, n do
+      local h = a.rows[i].hit
+      if h and h.statKey == "sp" and try(tt.IsOwned, tt, h) then pcall(C.spTip, h) break end
+    end
   end
   for i = hn + 1, #a.heads do a.heads[i]:Hide() a.rules[i]:Hide() end
   a.content.length = -y + 4

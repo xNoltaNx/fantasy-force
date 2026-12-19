@@ -3540,6 +3540,171 @@ do
   end
 end
 
+-- -------------------------------------------------- spell power school tooltip --
+-- Hovering Spell Power (in Best stats, in Also counts, and on the All stats sheet) shows all six spell schools
+-- (Arcane, Fire, Frost, Holy, Nature, Shadow) with whole numbers consistent with the headline value, highlighting
+-- any school above the lowest in crisp green.
+do
+  local function visible(f) return f and f:IsVisible() and true or false end
+  local function lin(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+  local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+  local function contrast(a, b)
+    local la, lb = lum(a), lum(b)
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
+  end
+  local function near(a, b)
+    return a and b and math.abs(a[1] - b[1]) < 0.02 and math.abs(a[2] - b[2]) < 0.02 and math.abs(a[3] - b[3]) < 0.02
+  end
+  local function mid(c, f)
+    local l, b, w, h = FakeGame.rect(c, f)
+    return l + w / 2, b + h / 2
+  end
+  local function doubles(tt)
+    local out = {}
+    for i = 1, #tt._lines do if tt._doubles and tt._doubles[i] then out[#out + 1] = tt._doubles[i] end end
+    return out
+  end
+  local function findStatRow(rows, name)
+    for _, r in ipairs(rows or {}) do
+      if r.name and visible(r.name) and plain(r.name:GetText()) == name then return r end
+    end
+  end
+
+  -- 1. Best stats: a Mage with +40 Fire spell damage (Fire 276, other schools 236)
+  local M = mk("Azujin Rimetusk", "MAGE", {
+    talents = { 0, 31, 20 },
+    stats = { int = 296, spi = 150, sta = 180, sp = 236, spSchools = { [3] = 276 }, spellCrit = 9.11, spellHit = 11, haste = 1 },
+  })
+  local MC = M.ns.char
+  M.slash("char")
+  run(0.3)
+
+  check(type(MC.spellPowerSchools) == "function", "C.spellPowerSchools helper exists")
+  local schools, lo, hi = MC.spellPowerSchools()
+  check(#schools == 6 and lo == 236 and hi == 276, "six schools read with lo=236 hi=276: " .. tostring(#schools) .. " " .. tostring(lo) .. " " .. tostring(hi))
+  local spRow = findStatRow(MC.statsView.rows, "Spell Power")
+  check(spRow and spRow.value:GetText() == "276", "Spell Power headline shows highest school (276): " .. tostring(spRow and spRow.value:GetText()))
+  check(spRow.hit and visible(spRow.hit) and spRow.hit:IsMouseEnabled(), "Spell Power row has a visible mouse-enabled hit frame")
+
+  -- mouse over the Spell Power label hits spRow.hit
+  local nx, ny = mid(M, spRow.name)
+  check(FakeGame.mouseAt(M, nx, ny) == spRow.hit, "mouse on Spell Power name hits its hover frame")
+
+  -- hover Best stats Spell Power row
+  local tt = M.env.GameTooltip
+  spRow.hit._scripts.OnEnter(spRow.hit)
+  check(tt:IsShown() and tt._owner == spRow.hit, "hovering Spell Power shows GameTooltip owned by the row")
+  check(tt._text == "Spell Power", "tooltip title is Spell Power: " .. tostring(tt._text))
+  check(tt._lines[1] == "More damage from every spell", "tooltip includes Spell Power description: " .. tostring(tt._lines[1]))
+  local dl = doubles(tt)
+  check(#dl == 6, "six school rows in tooltip: " .. #dl)
+  local expect = {
+    { "Arcane", "+236", false }, { "Fire", "+276", true }, { "Frost", "+236", false },
+    { "Holy", "+236", false }, { "Nature", "+236", false }, { "Shadow", "+236", false },
+  }
+  for i, e in ipairs(expect) do
+    local d = dl[i]
+    check(d.left == e[1] and d.right == e[2], "school " .. i .. ": expected " .. e[1] .. " " .. e[2] .. ", got " .. tostring(d.left) .. " " .. tostring(d.right))
+    check(contrast(d.color, MC.GAME_TIP_BG) >= 4.5, e[1] .. " label contrast >= 4.5: " .. contrast(d.color, MC.GAME_TIP_BG))
+    check(contrast(d.rightColor, MC.GAME_TIP_BG) >= 4.5, e[1] .. " value contrast >= 4.5: " .. contrast(d.rightColor, MC.GAME_TIP_BG))
+    if e[3] then
+      check(near(d.rightColor, { 0.2, 1, 0.2 }), e[1] .. " boosted value highlighted crisp green: " .. table.concat(d.rightColor, ", "))
+    else
+      check(near(d.rightColor, MC.INK.text), e[1] .. " base value in plain text: " .. table.concat(d.rightColor, ", "))
+    end
+  end
+  spRow.hit._scripts.OnLeave(spRow.hit)
+  check(not tt:IsShown(), "leaving Spell Power hides GameTooltip")
+
+  -- hovering the Spell Power stat bar ALSO shows the 6-school breakdown, while its guide tick still shows its breakpoint
+  local bar = spRow.bars[1]
+  check(bar and visible(bar), "Mage Spell Power has its guide bar")
+  bar._scripts.OnEnter(bar)
+  check(tt:IsShown() and tt._text == "Spell Power" and #doubles(tt) == 6 and doubles(tt)[2].right == "+276",
+    "hovering the Spell Power bar also shows the 6-school breakdown")
+  bar._scripts.OnLeave(bar)
+  check(not tt:IsShown(), "leaving the Spell Power bar hides GameTooltip")
+  local tick
+  for _, t in ipairs(bar.ticks) do if visible(t) then tick = t end end
+  check(tick ~= nil, "Spell Power bar has a visible guide tick")
+  tick._scripts.OnEnter(tick)
+  check(tt:IsShown() and tt._text == "Pre-raid gear 377", "hovering the guide tick still shows the guide breakpoint: " .. tostring(tt._text))
+  tick._scripts.OnLeave(tick)
+
+  -- equal schools: none highlighted green
+  M.opts.stats.spSchools = nil
+  spRow.hit._scripts.OnEnter(spRow.hit)
+  dl = doubles(tt)
+  check(#dl == 6, "equal schools still show all 6 rows")
+  for _, d in ipairs(dl) do
+    check(d.right == "+236" and near(d.rightColor, MC.INK.text), d.left .. " equal school not green: " .. tostring(d.right))
+  end
+  spRow.hit._scripts.OnLeave(spRow.hit)
+
+  -- secret values (combat): keeps last cached per-school values without erroring
+  M.opts.stats.spSchools = { [3] = 276 }
+  MC.spellPowerSchools(false)
+  M.env.C_Secrets = { ShouldUnitStatsBeSecret = function() return true end }
+  spRow.hit._scripts.OnEnter(spRow.hit)
+  dl = doubles(tt)
+  check(#dl == 6 and dl[2].left == "Fire" and dl[2].right == "+276", "in combat (hidden stats), last per-school values still show")
+  spRow.hit._scripts.OnLeave(spRow.hit)
+  M.env.C_Secrets = nil
+
+  -- non-SP stat row does not hijack the mouse with a visible hit frame
+  local critRow = findStatRow(MC.statsView.rows, "Crit")
+  check(critRow and not visible(critRow.hit), "non-SP stat rows keep their hit frame hidden")
+  check(#overflows(M, MC.statsView) == 0, "no text overflow in statsView")
+  check(#FakeGame.tainted(M) == 0, "Mage SP hover: zero taint: " .. table.concat(FakeGame.tainted(M), "; "))
+
+  -- 2. Also counts / Other (faded) stats: an Enhancement Shaman where Spell Power sits in st.also
+  local S = mk("Thrallmar Earth", "SHAMAN", {
+    talents = { 0, 31, 20 },
+    stats = { str = 180, agi = 140, sta = 210, int = 160, spi = 120, sp = 110, spSchools = { [4] = 150 }, hit = 8, crit = 15, haste = 2 },
+  })
+  local SC = S.ns.char
+  S.slash("char")
+  run(0.3)
+  check(SC.role() == "melee", "Enhancement shaman role is melee: " .. tostring(SC.role()))
+  local alsoSp = findStatRow(SC.statsView.rows, "Spell Power")
+  check(alsoSp and not visible(alsoSp.badge), "Enhancement shaman's Spell Power is in Also counts (unranked)")
+  check(alsoSp.value:GetText() == "150", "Also counts Spell Power shows highest school (150): " .. tostring(alsoSp.value:GetText()))
+  check(alsoSp.hit and visible(alsoSp.hit), "Also counts Spell Power has a visible hover frame")
+  local stt = S.env.GameTooltip
+  alsoSp.hit._scripts.OnEnter(alsoSp.hit)
+  check(stt:IsShown() and stt._text == "Spell Power", "hovering Also counts Spell Power opens GameTooltip")
+  local sdl = doubles(stt)
+  check(#sdl == 6 and sdl[5].left == "Nature" and sdl[5].right == "+150" and near(sdl[5].rightColor, { 0.2, 1, 0.2 }),
+    "Also counts Spell Power highlights boosted Nature (+150) in green")
+  check(sdl[1].left == "Arcane" and sdl[1].right == "+110" and near(sdl[1].rightColor, SC.INK.text),
+    "Also counts Spell Power shows base Arcane (+110) in plain text")
+  alsoSp.hit._scripts.OnLeave(alsoSp.hit)
+  check(not stt:IsShown(), "leaving Also counts Spell Power hides GameTooltip")
+  check(#FakeGame.tainted(S) == 0, "Shaman Also counts SP hover: zero taint: " .. table.concat(FakeGame.tainted(S), "; "))
+
+  -- 3. All stats sheet (CharSheet.lua): a Resto Druid healer where Spell Power appears under Modifiers
+  local D2 = mk("Orla Leafwind", "DRUID", {
+    talents = { 11, 0, 40 },
+    stats = { str = 70, agi = 50, sta = 210, int = 260, spi = 240, armor = 1400, sp = 120, spSchools = { [7] = 165 }, heal = 610, mp5 = 42 },
+  })
+  local DC2 = D2.ns.char
+  D2.slash("char")
+  run(0.3)
+  DC2.setStatsMode("all")
+  local allSp = findStatRow(DC2.allStats.rows, "Spell Power")
+  check(allSp and allSp.value:GetText() == "165", "All stats Spell Power shows 165: " .. tostring(allSp and allSp.value:GetText()))
+  check(allSp.hit and visible(allSp.hit), "All stats Spell Power has a visible hover frame")
+  local dtt = D2.env.GameTooltip
+  allSp.hit._scripts.OnEnter(allSp.hit)
+  check(dtt:IsShown() and dtt._text == "Spell Power", "hovering All stats Spell Power opens GameTooltip")
+  local ddl = doubles(dtt)
+  check(#ddl == 6 and ddl[1].left == "Arcane" and ddl[1].right == "+165" and near(ddl[1].rightColor, { 0.2, 1, 0.2 }),
+    "All stats Spell Power highlights boosted Arcane (+165) in green")
+  allSp.hit._scripts.OnLeave(allSp.hit)
+  check(not dtt:IsShown(), "leaving All stats Spell Power hides GameTooltip")
+  check(#FakeGame.tainted(D2) == 0, "Druid All stats SP hover: zero taint: " .. table.concat(FakeGame.tainted(D2), "; "))
+end
+
 -- ------------------------------------------------------------ never the game's --
 do
   check(#FakeGame.tainted(A) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(A), "; "))
