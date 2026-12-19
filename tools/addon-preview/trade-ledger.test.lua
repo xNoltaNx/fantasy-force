@@ -692,3 +692,92 @@ for _, cl in ipairs({ c, c2, c3, cSec, cUI }) do
   check(#t == 0, "ZERO Blizzard frame taint: " .. table.concat(t, ", "))
 end
 print("trade-ledger: UI, options, crafting button, and zero taint ok")
+-- ---------- 10. Warcraft Merchant's Ledger art textures, TGA headers, bindings & timestamp width ----------
+do
+  local function isPow2(n)
+    return type(n) == "number" and n >= 16 and (n & (n - 1)) == 0
+  end
+
+  local function checkTga32(filename, expectW, expectH)
+    check(type(MEDIA_TGA_INFO) == "table", "MEDIA_TGA_INFO must be provided by test runner")
+    local info = MEDIA_TGA_INFO[filename]
+    check(type(info) == "table", "missing Ledger TGA texture: addon/FantasyForce/Media/" .. filename)
+    check(info.size and info.size >= 18, filename .. " too short to be valid TGA")
+    local w, h = info.width, info.height
+    check(info.idLen == 0 and info.colorMap == 0, filename .. " must have standard 18-byte header")
+    check(info.imgType == 2, filename .. " must be uncompressed true-color TGA (type 2, got " .. tostring(info.imgType) .. ")")
+    check(isPow2(w) and isPow2(h), filename .. " dimensions must be power-of-2 (got " .. tostring(w) .. "x" .. tostring(h) .. ")")
+    if expectW then check(w == expectW, filename .. " expected width " .. expectW .. ", got " .. tostring(w)) end
+    if expectH then check(h == expectH, filename .. " expected height " .. expectH .. ", got " .. tostring(h)) end
+    check(info.bpp == 32, filename .. " must be 32-bit RGBA (got " .. tostring(info.bpp) .. ")")
+    check(info.desc == 8, filename .. " must use bottom-left origin + 8-bit alpha descriptor 8 (got " .. tostring(info.desc) .. ")")
+    check(info.size == 18 + w * h * 4, filename .. " exact pixel payload size mismatch: " .. tostring(info.size) .. " vs " .. tostring(18 + w * h * 4))
+  end
+
+  checkTga32("LedgerBg.tga", 1024, 512)
+  checkTga32("LedgerCrest.tga", 128, 128)
+  checkTga32("LedgerTopSign.tga", 512, 256)
+  checkTga32("LedgerDangle.tga", 256, 256)
+  checkTga32("LedgerDrawerBg.tga", 512, 512)
+
+  local cArt = mkClient()
+  local LA = cArt.ns.tradeLedger
+  check(tostring(LA.BG_TEX or ""):find("Media\\LedgerBg", 1, true), "L.BG_TEX points to Media\\LedgerBg")
+  check(tostring(LA.CREST_TEX or ""):find("Media\\LedgerCrest", 1, true), "L.CREST_TEX points to Media\\LedgerCrest")
+  check(tostring(LA.SIGN_TEX or ""):find("Media\\LedgerTopSign", 1, true), "L.SIGN_TEX points to Media\\LedgerTopSign")
+  check(tostring(LA.DANGLE_TEX or ""):find("Media\\LedgerDangle", 1, true), "L.DANGLE_TEX points to Media\\LedgerDangle")
+  check(tostring(LA.DRAWER_BG_TEX or ""):find("Media\\LedgerDrawerBg", 1, true), "L.DRAWER_BG_TEX points to Media\\LedgerDrawerBg")
+
+  -- Populate a trade 12 hours ago so Trade Log renders "12h ago"
+  cArt.openTrade("Thrallbro", {
+    class = "WARRIOR",
+    target = { [1] = { id = 14344, count = 4 }, [2] = { id = 16204, count = 10 } },
+    targetMoney = 50000,
+  })
+  cArt.completeTrade()
+  local trRec = LA.findOpen("Thrallbro")
+  check(trRec ~= nil and trRec.trades and trRec.trades[1], "trade recorded for timestamp test")
+  trRec.trades[1].at = now - (12 * 3600)
+
+  cArt.slash("ledger")
+  local w = LA.window
+  check(w and shown(w.frame), "Trade Ledger window opens with custom Warcraft art")
+  check(w.bgTex and tostring(w.bgTex:GetTexture()):find("Media\\LedgerBg", 1, true),
+    "main Ledger backdrop binds Media\\LedgerBg: " .. tostring(w.bgTex and w.bgTex:GetTexture()))
+  check(w.crestTex and tostring(w.crestTex:GetTexture()):find("Media\\LedgerCrest", 1, true),
+    "main Ledger crest binds Media\\LedgerCrest: " .. tostring(w.crestTex and w.crestTex:GetTexture()))
+  check(w.signTex and tostring(w.signTex:GetTexture()):find("Media\\LedgerTopSign", 1, true),
+    "main Ledger top prop binds Media\\LedgerTopSign: " .. tostring(w.signTex and w.signTex:GetTexture()))
+  check(w.dangleTex and tostring(w.dangleTex:GetTexture()):find("Media\\LedgerDangle", 1, true),
+    "main Ledger dangling charm binds Media\\LedgerDangle: " .. tostring(w.dangleTex and w.dangleTex:GetTexture()))
+
+  -- Verify Trade Log timestamp column is wide enough so "12h ago" never truncates and never overlaps log text
+  local logRow
+  for _, r in ipairs(w.detailRows) do
+    if shown(r) and r.spec and r.spec.kind == "log" then logRow = r break end
+  end
+  check(logRow ~= nil and shown(logRow.logTime) and shown(logRow.plain), "Trade Log row is shown")
+  check(logRow.logTime:GetText() == "12h ago", "Trade Log timestamp formats 12h ago: " .. tostring(logRow.logTime:GetText()))
+  local tl, _, tw = FakeGame.rect(cArt, logRow.logTime)
+  local pl = select(1, FakeGame.rect(cArt, logRow.plain))
+  check(tw >= 54, "Trade Log timestamp column width >= 54px so '12h ago' never clips (got " .. tostring(tw) .. ")")
+  check(tl + tw <= pl, "Trade Log timestamp does not overlap log summary text")
+
+  -- Verify Live Trade Drawer binds matching leather-and-brass art
+  cArt.openTrade("Thrallbro", { class = "WARRIOR" })
+  local d = LA.drawer
+  check(d and shown(d.frame), "Live Trade Drawer opens with custom Warcraft art")
+  check(d.bgTex and tostring(d.bgTex:GetTexture()):find("Media\\LedgerDrawerBg", 1, true),
+    "drawer backdrop binds Media\\LedgerDrawerBg: " .. tostring(d.bgTex and d.bgTex:GetTexture()))
+  check(d.crestTex and tostring(d.crestTex:GetTexture()):find("Media\\LedgerCrest", 1, true),
+    "drawer crest binds Media\\LedgerCrest: " .. tostring(d.crestTex and d.crestTex:GetTexture()))
+  cArt.cancelTrade()
+
+  -- ESC still closes cleanly with zero taint and untouched UISpecialFrames
+  FakeGame.pressEscape(cArt)
+  check(not shown(w.frame), "ESC closes custom-art Trade Ledger window")
+  check(#cArt.env.UISpecialFrames == 0, "UISpecialFrames untouched with custom art")
+  check(#cArt._errors == 0, "zero Lua errors in art suite: " .. table.concat(cArt._errors, " | "))
+  check(#FakeGame.tainted(cArt) == 0, "ZERO Blizzard frame taint in art suite")
+end
+print("trade-ledger: Warcraft leather & brass art, TGA headers, bindings, and timestamp width ok")

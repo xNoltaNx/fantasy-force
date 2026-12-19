@@ -18,49 +18,61 @@ local L = {}
 ns.tradeLedger = L
 
 L.ICON = "Interface\\Icons\\Trade_Engraving"
+L.BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\LedgerBg"
+L.CREST_TEX = "Interface\\AddOns\\FantasyForce\\Media\\LedgerCrest"
+L.SIGN_TEX = "Interface\\AddOns\\FantasyForce\\Media\\LedgerTopSign"
+L.DANGLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\LedgerDangle"
+L.DRAWER_BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\LedgerDrawerBg"
 L.ENCHANT_SLOT = 7
 L.MAX_HISTORY = 50
 L.MAX_TRADES_PER_RECORD = 20
 L.SAY_FOR = 4
 
-local CHIP_ACTIVE = { fill = { 0.24, 0.18, 0.05, 1 }, edge = { 0.88, 0.70, 0.22, 1 }, text = { 1, 1, 1 } }
-local CHIP_IDLE = { fill = { 0.11, 0.12, 0.15, 1 }, edge = { 0.38, 0.31, 0.19, 1 }, text = { 0.90, 0.87, 0.80 } }
+local CHIP_ACTIVE = { fill = { 0.36, 0.11, 0.07, 0.98 }, edge = { 0.92, 0.74, 0.32, 1 }, text = { 1.00, 0.92, 0.52 } }
+local CHIP_IDLE = { fill = { 0.10, 0.07, 0.045, 0.96 }, edge = { 0.54, 0.40, 0.21, 0.95 }, text = { 0.90, 0.84, 0.72 } }
 local GREEN_HEX = "|cff6ee787"
 local CORAL_HEX = "|cffffa866"
 local SHORT_HEX = "|cffff8578"
 local ENCH_HEX = "|cffd8b8ff"
 
 local STYLE = {
-  bannerBg = { 0.28, 0.20, 0.09, 1, to = { 0.16, 0.12, 0.06, 1 }, across = true },
-  bannerGround = { 0.28, 0.20, 0.09 },
-  bannerRule = { 0.62, 0.48, 0.22, 0.95 },
-  goldBar = { 0.90, 0.72, 0.30, 1 },
-  railMat = { 0.82, 0.64, 0.24, 0.55 },
-  railEnch = { 0.64, 0.48, 0.86, 0.60 },
-  railDone = { 0.38, 0.66, 0.46, 0.50 },
-  railLog = { 0.58, 0.48, 0.32, 0.48 },
-  hoverFill = { 0.86, 0.68, 0.28, 0.17 },
-  pickFill = { 0.30, 0.22, 0.07, 1, to = { 0.16, 0.12, 0.04, 1 }, across = true },
-  pickGround = { 0.30, 0.22, 0.07 },
-  pickLine = { 0.90, 0.72, 0.30, 0.65, to = { 0.90, 0.72, 0.30, 0.12 }, across = true },
-  rowOdd = { 0.12, 0.13, 0.16, 1 },
-  rowEven = { 0.08, 0.09, 0.12, 1 },
-  rowLine = { 0.50, 0.40, 0.24, 0.26 },
-  detOdd = { 0.14, 0.11, 0.08, 1 },
-  detEven = { 0.10, 0.08, 0.06, 1 },
-  detGround = { 0.26, 0.21, 0.16 },
-  drawerGround = { 0.24, 0.22, 0.20 },
-  secHead = { 0.23, 0.17, 0.08, 1, to = { 0.13, 0.10, 0.05, 1 }, across = true },
-  secRule = { 0.56, 0.43, 0.20, 0.80 },
-  secTitle = { 1.00, 0.86, 0.44 },
-  secCount = { 0.86, 0.82, 0.74 },
-  ivory = { 0.85, 0.82, 0.76 },
-  brightIvory = { 0.96, 0.93, 0.87 },
-  softSilver = { 0.76, 0.73, 0.68 },
-  pillOwe = { fill = { 0.17, 0.11, 0.03, 1 }, edge = { 0.82, 0.62, 0.20, 1 }, text = { 1.00, 0.86, 0.42 } },
-  pillDone = { fill = { 0.08, 0.15, 0.10, 1 }, edge = { 0.36, 0.62, 0.42, 1 }, text = { 0.60, 0.92, 0.66 } },
-  pillEnch = { fill = { 0.14, 0.10, 0.21, 1 }, edge = { 0.58, 0.44, 0.78, 1 }, text = { 0.88, 0.80, 1.00 } },
-  pillMuted = { fill = { 0.12, 0.13, 0.16, 1 }, edge = { 0.44, 0.38, 0.28, 1 }, text = { 0.85, 0.82, 0.76 } },
+  bannerBg = { 0.22, 0.13, 0.065, 0.96, to = { 0.12, 0.075, 0.038, 0.96 }, across = true },
+  bannerGround = { 0.30, 0.19, 0.09 },
+  bannerRule = { 0.74, 0.56, 0.26, 0.95 },
+  goldBar = { 0.94, 0.75, 0.30, 1 },
+  crimsonBar = { 0.86, 0.22, 0.16, 1 },
+  railMat = { 0.88, 0.68, 0.26, 0.78 },
+  railEnch = { 0.70, 0.52, 0.92, 0.75 },
+  railDone = { 0.38, 0.72, 0.48, 0.70 },
+  railLog = { 0.66, 0.52, 0.30, 0.62 },
+  hoverFill = { 0.90, 0.70, 0.28, 0.18 },
+  pickFill = { 0.28, 0.17, 0.06, 0.98, to = { 0.15, 0.095, 0.038, 0.96 }, across = true },
+  pickGround = { 0.34, 0.22, 0.09 },
+  pickLine = { 0.92, 0.74, 0.32, 0.80, to = { 0.92, 0.74, 0.32, 0.18 }, across = true },
+  rowOdd = { 0.095, 0.068, 0.046, 0.92 },
+  rowEven = { 0.068, 0.048, 0.033, 0.92 },
+  rowLine = { 0.56, 0.42, 0.22, 0.38 },
+  detOdd = { 0.090, 0.065, 0.044, 0.92 },
+  detEven = { 0.062, 0.044, 0.030, 0.92 },
+  detGround = { 0.20, 0.15, 0.10 },
+  drawerGround = { 0.20, 0.15, 0.10 },
+  trayFill = { 0.048, 0.035, 0.024, 0.90 },
+  trayEdge = { 0.58, 0.44, 0.22, 0.90 },
+  secHead = { 0.21, 0.13, 0.06, 0.96, to = { 0.11, 0.072, 0.035, 0.96 }, across = true },
+  secRule = { 0.68, 0.52, 0.24, 0.90 },
+  secTitle = { 1.00, 0.88, 0.44 },
+  secCount = { 0.88, 0.82, 0.70 },
+  ivory = { 0.90, 0.85, 0.75 },
+  brightIvory = { 0.98, 0.94, 0.85 },
+  softSilver = { 0.82, 0.77, 0.67 },
+  footerText = { 0.90, 0.84, 0.72 },
+  btnPrimary = { fill = { 0.36, 0.10, 0.07, 0.98 }, edge = { 0.88, 0.70, 0.34, 0.98 }, text = { 1.00, 0.90, 0.44 } },
+  btnBronze = { fill = { 0.22, 0.14, 0.075, 0.98 }, edge = { 0.78, 0.60, 0.30, 0.96 }, text = { 1.00, 0.89, 0.46 } },
+  btnDisabled = { fill = { 0.09, 0.068, 0.050, 0.94 }, edge = { 0.38, 0.30, 0.20, 0.88 }, text = { 0.70, 0.65, 0.56 } },
+  pillOwe = { fill = { 0.21, 0.11, 0.03, 0.98 }, edge = { 0.88, 0.66, 0.24, 1 }, text = { 1.00, 0.88, 0.44 } },
+  pillDone = { fill = { 0.06, 0.16, 0.09, 0.98 }, edge = { 0.36, 0.72, 0.46, 1 }, text = { 0.60, 0.96, 0.68 } },
+  pillEnch = { fill = { 0.15, 0.09, 0.22, 0.98 }, edge = { 0.66, 0.48, 0.88, 1 }, text = { 0.90, 0.82, 1.00 } },
+  pillMuted = { fill = { 0.11, 0.085, 0.060, 0.98 }, edge = { 0.54, 0.42, 0.26, 1 }, text = { 0.90, 0.85, 0.76 } },
 }
 
 -- ---------------------------------------------------------------- safety --
@@ -202,25 +214,145 @@ local function containerApi()
   return type(C_Container) == "table" and C_Container or {}
 end
 
+local function paintColor(tex, c)
+  if tex and c then ui.paint(tex, c) end
+end
+
+local function paintBox(f, fillC, edgeC)
+  local bg = f:CreateTexture(nil, "BACKGROUND", nil, -6)
+  bg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  paintColor(bg, fillC)
+  local top = f:CreateTexture(nil, "BORDER")
+  top:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  top:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  top:SetHeight(1)
+  local bot = f:CreateTexture(nil, "BORDER")
+  bot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+  bot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  bot:SetHeight(1)
+  local left = f:CreateTexture(nil, "BORDER")
+  left:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+  left:SetWidth(1)
+  local right = f:CreateTexture(nil, "BORDER")
+  right:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  right:SetWidth(1)
+  local edges = { top, bot, left, right }
+  for _, e in ipairs(edges) do paintColor(e, edgeC) end
+  return bg, edges
+end
+
+-- Recessed leather/vellum ledger compartment tray with inner shadow bevel and antique-brass rim
+local function paintTray(f, fillC, edgeC)
+  local bg, edges = paintBox(f, fillC or STYLE.trayFill, edgeC or STYLE.trayEdge)
+  local inTop = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+  ui.paint(inTop, { 0.01, 0.008, 0.005, 0.85 })
+  inTop:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  inTop:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
+  inTop:SetHeight(1)
+  local inLeft = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+  ui.paint(inLeft, { 0.01, 0.008, 0.005, 0.72 })
+  inLeft:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+  inLeft:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
+  inLeft:SetWidth(1)
+  local inBot = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+  ui.paint(inBot, { 0.42, 0.30, 0.16, 0.44 })
+  inBot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
+  inBot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  inBot:SetHeight(1)
+  return bg, edges
+end
+
+local function applyCraftStyle(b, on)
+  if not (b and b._styleOn) then return end
+  local st = on and b._styleOn or STYLE.btnDisabled
+  paintColor(b.bg, st.fill)
+  for _, e in ipairs(b.edges or {}) do paintColor(e, st.edge) end
+  if b.labelText and st.text then
+    b.labelText:SetTextColor(st.text[1], st.text[2], st.text[3])
+  end
+  if b.topHi then b.topHi:SetAlpha(on and 1 or 0.25) end
+end
+
 local function setButtonEnabled(b, on)
   if not b then return end
+  local en = on and true or false
   if b.SetEnabled then
-    try(b.SetEnabled, b, on and true or false)
-  elseif on then
+    try(b.SetEnabled, b, en)
+  elseif en then
     try(b.Enable, b)
   else
     try(b.Disable, b)
   end
+  applyCraftStyle(b, en)
 end
 
-local function paintColor(tex, c)
-  if tex and c then ui.paint(tex, c) end
+-- Warm Warcraft crimson-gold / burnished-bronze craft button (matches Tacklebox tactile finish)
+local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tipText)
+  local b = x.newFrame("Button", nil, parent)
+  if not b then return nil end
+  b:SetSize(w, h)
+  b._styleOn = styleOn or STYLE.btnPrimary
+  b.bg, b.edges = paintBox(b, b._styleOn.fill, b._styleOn.edge)
+  local topHi = b:CreateTexture(nil, "BACKGROUND", nil, -3)
+  ui.paint(topHi, { 1, 0.88, 0.55, 0.18 })
+  topHi:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  topHi:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
+  topHi:SetHeight(1)
+  b.topHi = topHi
+  local botSh = b:CreateTexture(nil, "BACKGROUND", nil, -3)
+  ui.paint(botSh, { 0, 0, 0, 0.45 })
+  botSh:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
+  botSh:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  botSh:SetHeight(1)
+  local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  fs:SetPoint("CENTER", b, "CENTER", 0, 0)
+  fs:SetTextColor(b._styleOn.text[1], b._styleOn.text[2], b._styleOn.text[3])
+  try(fs.SetWordWrap, fs, false)
+  b.labelText = fs
+  fs:SetText(label)
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  ui.paint(hl, { 1, 0.86, 0.42, 0.20 })
+  b:SetScript("OnClick", function() pcall(onClick) end)
+  if tipTitle then
+    if type(tipTitle) == "function" then
+      ui.tip(b, label, tipTitle)
+    elseif tipText then
+      ui.tip(b, tipTitle, tipText)
+    else
+      ui.tip(b, label, tipTitle)
+    end
+  end
+  return b
+end
+
+local function makeCloseBtn(parent, size, onClick, tipText)
+  local b = x.newFrame("Button", nil, parent)
+  if not b then return nil end
+  b:SetSize(size, size)
+  paintBox(b, { 0.38, 0.09, 0.08, 0.97 }, { 0.88, 0.70, 0.34, 0.98 })
+  local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  fs:SetPoint("CENTER", b, "CENTER", 0, 0)
+  fs:SetText("X")
+  fs:SetTextColor(1.00, 0.90, 0.42)
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  ui.paint(hl, { 1, 0.86, 0.42, 0.24 })
+  b:SetScript("OnClick", function() pcall(onClick) end)
+  if tipText then ui.tip(b, "Close", tipText) end
+  return b
 end
 
 local function stylePill(b, active)
   local st = active and CHIP_ACTIVE or CHIP_IDLE
   paintColor(b.bg, st.fill)
   for _, e in ipairs(b.edges) do paintColor(e, st.edge) end
+  if b.topHi then b.topHi:SetAlpha(active and 0.95 or 0.35) end
   if b.label then b.label:SetTextColor(st.text[1], st.text[2], st.text[3]) end
 end
 
@@ -267,10 +399,11 @@ local function makeBorderedIcon(parent, size)
   f:SetSize(size, size)
   f.border = f:CreateTexture(nil, "BACKGROUND")
   f.border:SetAllPoints()
-  ui.paint(f.border, { 0.50, 0.42, 0.28, 1 })
+  ui.paint(f.border, { 0.64, 0.48, 0.24, 1 })
   f.tex = f:CreateTexture(nil, "ARTWORK")
   f.tex:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
   f.tex:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  f.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   f.tex:SetTexture(x.QUESTION_ICON)
   return f
 end
@@ -1087,7 +1220,7 @@ end
 
 -- ---------------------------------------------------- Live Trade Drawer UI --
 L.DRAWER_W, L.DRAWER_H = 344, 392
-L.DRAWER_ROWS, L.DRAWER_ROW_H = 6, 42
+L.DRAWER_ROWS, L.DRAWER_ROW_H = 5, 40
 
 local function placeDrawer(f)
   if not f then return end
@@ -1128,12 +1261,10 @@ local function makeDrawerRow(d, i)
   attachHover(r)
   r.icon = makeBorderedIcon(r, 26)
   r.icon:SetPoint("LEFT", r, "LEFT", 8, 0)
-  r.retBtn = ui.button(r, 0, 0, 54, "Return", function()
+  r.retBtn = makeCraftBtn(r, 52, 22, "Return", STYLE.btnPrimary, function()
     if r.item and r.partner then L.putInTrade(r.item, nil, r.partner) end
-  end, "Place remaining count into the active Trade window.")
+  end, "Return", "Place remaining count into the active Trade window.")
   if r.retBtn then
-    r.retBtn:SetHeight(22)
-    r.retBtn:ClearAllPoints()
     r.retBtn:SetPoint("RIGHT", r, "RIGHT", -6, 0)
   end
   r.oweBadge = makeBadge(r, 48, 18)
@@ -1183,86 +1314,81 @@ end
 
 function L.makeDrawer()
   if L.drawer then return L.drawer end
-  local f = ui.portraitWindow and ui.portraitWindow("FantasyForceTradeDrawer")
-  if f then
-    f:SetSize(L.DRAWER_W, L.DRAWER_H)
-    if not (type(f.SetTitle) == "function" and pcall(f.SetTitle, f, "Trade Ledger")) then
-      local t = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
-      if not (t and t.SetText) then
-        t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        t:SetPoint("TOP", f, "TOP", 0, -5)
-      end
-      t:SetText("Trade Ledger")
-    end
-    if f.ffPortrait then ui.setPortrait(f, L.ICON) end
-    if f.Inset then
-      f.Inset:ClearAllPoints()
-      f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -67)
-      f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
-    end
-  else
-    f = x.newFrame("Frame", "FantasyForceTradeDrawer", UIParent, "BackdropTemplate")
-      or x.newFrame("Frame", "FantasyForceTradeDrawer", UIParent)
-    if not f then return nil end
-    f:SetSize(L.DRAWER_W, L.DRAWER_H)
-    ui.panel(f, ui.LOOK.detail, 0, 22)
-    local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    t:SetPoint("TOP", f, "TOP", 0, -5)
-    t:SetText("Trade Ledger")
-  end
+  local f = x.newFrame("Frame", "FantasyForceTradeDrawer", UIParent)
+  if not f then return nil end
+  f:SetSize(L.DRAWER_W, L.DRAWER_H)
   f:Hide()
   f:SetFrameStrata("HIGH")
+  try(f.SetFrameLevel, f, 28)
   try(f.SetClampedToScreen, f, true)
   try(f.EnableMouse, f, true)
 
   local d = { frame = f, offset = 0, rows = {}, items = {} }
   L.drawer = d
 
-  -- Distinct dark-bronze partner header bar
-  d.headerBg = f:CreateTexture(nil, "BACKGROUND", nil, -5)
-  d.headerBg:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -23)
-  d.headerBg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -23)
-  d.headerBg:SetHeight(42)
-  ui.paint(d.headerBg, STYLE.bannerBg)
+  local bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bgTex:SetAllPoints(f)
+  bgTex:SetTexture(L.DRAWER_BG_TEX)
+  d.bgTex = bgTex
 
-  local hRule = f:CreateTexture(nil, "BORDER")
-  hRule:SetPoint("TOPLEFT", d.headerBg, "BOTTOMLEFT", 0, 0)
-  hRule:SetPoint("TOPRIGHT", d.headerBg, "BOTTOMRIGHT", 0, 0)
-  hRule:SetHeight(1)
-  ui.paint(hRule, STYLE.bannerRule)
+  local crestWrap = x.newFrame("Frame", nil, f)
+  crestWrap:SetSize(44, 44)
+  crestWrap:SetPoint("TOPLEFT", f, "TOPLEFT", -6, 6)
+  try(crestWrap.SetFrameLevel, crestWrap, safeNum(try(f.GetFrameLevel, f), 28) + 8)
+  crestWrap:EnableMouse(false)
+  local crestTex = crestWrap:CreateTexture(nil, "OVERLAY")
+  crestTex:SetAllPoints(crestWrap)
+  crestTex:SetTexture(L.CREST_TEX)
+  d.crestWrap, d.crestTex = crestWrap, crestTex
 
-  d.headerPill = makeBadge(f, 80, 18)
+  local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  titleText:SetPoint("TOPLEFT", f, "TOPLEFT", 44, -29)
+  titleText:SetText("Trade Ledger")
+  titleText:SetTextColor(1.00, 0.89, 0.42)
+  d.titleText = titleText
+
+  d.closeBtn = makeCloseBtn(f, 18, function() L.hideDrawer() end, "Hide the Live Trade Drawer for this trade.")
+  if d.closeBtn then d.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -27) end
+
+
+
+
+  d.headerPill = makeBadge(f, 76, 18)
   if d.headerPill then
-    d.headerPill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -27)
+    d.headerPill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -50)
   end
 
+
+
+
+
   d.partner = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  d.partner:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -28)
-  d.partner:SetWidth(L.DRAWER_W - 168)
+  d.partner:SetPoint("TOPLEFT", f, "TOPLEFT", 30, -52)
+  d.partner:SetWidth(L.DRAWER_W - 144)
   d.partner:SetJustifyH("LEFT")
   try(d.partner.SetWordWrap, d.partner, false)
 
   d.summary = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  d.summary:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -47)
-  d.summary:SetWidth(L.DRAWER_W - 80)
+  d.summary:SetPoint("TOPLEFT", f, "TOPLEFT", 30, -72)
+  d.summary:SetWidth(L.DRAWER_W - 60)
   d.summary:SetJustifyH("LEFT")
   d.summary:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   try(d.summary.SetWordWrap, d.summary, false)
 
   local page = x.newFrame("Frame", nil, f)
-  page:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -68)
-  page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
-  try(page.SetFrameLevel, page, safeNum(try(f.GetFrameLevel, f), 1) + 4)
+  page:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -110)
+  page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -22, 22)
+  try(page.SetFrameLevel, page, safeNum(try(f.GetFrameLevel, f), 28) + 4)
   d.page = page
 
-  local pageW, pageH = L.DRAWER_W - 12, L.DRAWER_H - 74
-  local listH = pageH - 56
+  local pageW, pageH = L.DRAWER_W - 44, L.DRAWER_H - 132
+  local listH = pageH - 54
   d.listW, d.listH = pageW, listH
-  ui.area(page, ui.LOOK.list, 0, 0, pageW, -listH)
 
   local list = x.newFrame("Frame", nil, page)
   list:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
   list:SetSize(pageW, listH)
+  paintTray(list, STYLE.trayFill, STYLE.trayEdge)
   try(list.EnableMouseWheel, list, true)
   list:SetScript("OnMouseWheel", function(_, delta)
     local maxOff = math.max(0, #d.items - L.DRAWER_ROWS)
@@ -1283,7 +1409,8 @@ function L.makeDrawer()
     d.scroll:Hide()
   end
 
-  d.empty = ui.quietText(list:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  d.empty = list:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  d.empty:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   d.empty:SetPoint("TOPLEFT", list, "TOPLEFT", 12, -16)
   d.empty:SetWidth(pageW - 24)
   d.empty:SetJustifyH("LEFT")
@@ -1294,26 +1421,27 @@ function L.makeDrawer()
   end
 
   local footRule = page:CreateTexture(nil, "BORDER")
-  footRule:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 1, 52)
-  footRule:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -1, 52)
+  footRule:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 1, 50)
+  footRule:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -1, 50)
   footRule:SetHeight(1)
-  ui.paint(footRule, ui.LOOK.divider)
+  ui.paint(footRule, STYLE.bannerRule)
 
-  d.status = ui.textIn(page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), ui.LOOK.footer)
-  d.status:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 4, 32)
+  d.status = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  d.status:SetTextColor(STYLE.footerText[1], STYLE.footerText[2], STYLE.footerText[3])
+  d.status:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 4, 31)
   d.status:SetWidth(pageW - 8)
   d.status:SetJustifyH("LEFT")
   try(d.status.SetWordWrap, d.status, false)
 
-  d.returnAllBtn = ui.button(page, 0, 0, 96, "Return all", function()
+  d.returnAllBtn = makeCraftBtn(page, 92, 22, "Return all", STYLE.btnPrimary, function()
     L.returnAll(d.partnerName or L.currentTradePartner())
-  end, "Place all remaining held items into open trade slots.")
+  end, "Return all", "Place all remaining held items into open trade slots.")
   if d.returnAllBtn then
     d.returnAllBtn:ClearAllPoints()
     d.returnAllBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 2, 4)
   end
 
-  d.doneBtn = ui.button(page, 0, 0, 62, "Done", function()
+  d.doneBtn = makeCraftBtn(page, 60, 22, "Done", STYLE.btnPrimary, function()
     local p = d.partnerName or L.currentTradePartner()
     if p ~= "" and L.markDone(p, "Done") then
       sayStatus("Marked " .. p .. " as settled.")
@@ -1324,9 +1452,9 @@ function L.makeDrawer()
     d.doneBtn:SetPoint("LEFT", d.returnAllBtn, "RIGHT", 6, 0)
   end
 
-  d.allBtn = ui.button(page, 0, 0, 74, "Ledger", function()
+  d.allBtn = makeCraftBtn(page, 70, 22, "Ledger", STYLE.btnBronze, function()
     L.open()
-  end, "Open the full Trade Ledger window (/ff ledger).")
+  end, "Ledger", "Open the full Trade Ledger window (/ff ledger).")
   d.ledgerBtn = d.allBtn
   if d.allBtn then
     d.allBtn:ClearAllPoints()
@@ -1360,7 +1488,7 @@ function L.drawDrawer()
       pillW = setBadge(d.headerPill, "0 owed", STYLE.pillDone, 56, 90)
     end
     d.headerPill:Show()
-    d.partner:SetWidth(math.max(80, L.DRAWER_W - 84 - pillW))
+    d.partner:SetWidth(math.max(80, L.DRAWER_W - 64 - pillW))
 
     local parts = {}
     if netGold ~= 0 then
@@ -1432,7 +1560,7 @@ function L.drawDrawer()
   else
     local pillW = setBadge(d.headerPill, "Fresh", STYLE.pillMuted, 48, 80)
     d.headerPill:Show()
-    d.partner:SetWidth(math.max(80, L.DRAWER_W - 84 - pillW))
+    d.partner:SetWidth(math.max(80, L.DRAWER_W - 64 - pillW))
     d.summary:SetText("No open balance yet")
   end
 
@@ -1538,9 +1666,9 @@ end
 
 -- ---------------------------------------------------- Full /ff ledger Window --
 L.WIN_W, L.WIN_H = 606, 490
-L.LIST_ROWS, L.LIST_ROW_H, L.LIST_ROW_GAP = 8, 48, 3
+L.LIST_ROWS, L.LIST_ROW_H, L.LIST_ROW_GAP = 7, 46, 3
 L.DETAIL_POOL = 14
-local DETAIL_GAP = 8
+local DETAIL_GAP = 5
 
 local function recordMatchesSearch(rec, q)
   if q == "" then return true end
@@ -1577,8 +1705,8 @@ local function makeCustomerRow(w, i)
   r.pickBar = r:CreateTexture(nil, "BORDER")
   r.pickBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
   r.pickBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
-  r.pickBar:SetWidth(2)
-  ui.paint(r.pickBar, STYLE.goldBar)
+  r.pickBar:SetWidth(3)
+  ui.paint(r.pickBar, STYLE.crimsonBar)
   r.pickBar:Hide()
   r.pickTop = r:CreateTexture(nil, "BORDER")
   r.pickTop:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
@@ -1676,7 +1804,7 @@ local function makeDetailRow(w, i)
   r.icon = makeBorderedIcon(r, 24)
   r.icon:SetPoint("LEFT", r, "LEFT", 10, 0)
 
-  r.retBtn = ui.button(r, 0, 0, 54, "Return", function()
+  r.retBtn = makeCraftBtn(r, 52, 22, "Return", STYLE.btnPrimary, function()
     if r.item and r.partner then L.putInTrade(r.item, nil, r.partner) end
   end, function()
     if r.partner then
@@ -1725,14 +1853,14 @@ local function makeDetailRow(w, i)
 
   r.logTime = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.logTime:SetPoint("LEFT", r, "LEFT", 10, 0)
-  r.logTime:SetWidth(42)
+  r.logTime:SetWidth(58)
   r.logTime:SetJustifyH("LEFT")
   r.logTime:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   try(r.logTime.SetWordWrap, r.logTime, false)
 
   r.plain = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.plain:SetPoint("LEFT", r, "LEFT", 54, 0)
-  r.plain:SetWidth(rowW - 60)
+  r.plain:SetPoint("LEFT", r, "LEFT", 72, 0)
+  r.plain:SetWidth(rowW - 78)
   r.plain:SetJustifyH("LEFT")
   r.plain:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   try(r.plain.SetWordWrap, r.plain, false)
@@ -1787,12 +1915,90 @@ end
 
 function L.makeWindow()
   if L.window then return L.window end
-  local f = ui.makeChrome("TradeLedger", "Trade Ledger", L.WIN_W, L.WIN_H, true)
+  local f = x.newFrame("Frame", "FantasyForceTradeLedger", UIParent)
   if not f then return nil end
-  if f.ffPortrait then ui.setPortrait(f, L.ICON) end
+  f:SetSize(L.WIN_W, L.WIN_H)
+  f:Hide()
+  try(f.SetFrameStrata, f, "MEDIUM")
+  try(f.SetFrameLevel, f, 26)
+  try(f.SetClampedToScreen, f, true)
+  try(f.SetDontSavePosition, f, true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  local savedPos = type(FantasyForceDB) == "table" and type(FantasyForceDB.windows) == "table" and FantasyForceDB.windows.TradeLedger or nil
+  f:ClearAllPoints()
+  if type(savedPos) == "table" and type(savedPos.point) == "string" then
+    f:SetPoint(savedPos.point, UIParent, savedPos.relPoint or savedPos.point, safeNum(savedPos.x, 0), safeNum(savedPos.y, 0))
+  else
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  end
+
+  local bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bgTex:SetAllPoints(f)
+  bgTex:SetTexture(L.BG_TEX)
+
+  -- Top leather rail & header drag handle (excludes close button and lower controls)
+  local drag = x.newFrame("Frame", nil, f)
+  drag:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  drag:SetPoint("TOPRIGHT", f, "TOPRIGHT", -56, 0)
+  drag:SetHeight(54)
+  drag:EnableMouse(true)
+  drag:RegisterForDrag("LeftButton")
+  drag:SetScript("OnDragStart", function() f:StartMoving() end)
+  drag:SetScript("OnDragStop", function()
+    f:StopMovingOrSizing()
+    if ui.saveWindow then pcall(ui.saveWindow, f, "TradeLedger") end
+  end)
+
+  -- Proud top-left circular Merchant's Guild Medallion
+  local crestWrap = x.newFrame("Frame", nil, f)
+  crestWrap:SetSize(56, 56)
+  crestWrap:SetPoint("TOPLEFT", f, "TOPLEFT", -8, 8)
+  try(crestWrap.SetFrameLevel, crestWrap, safeNum(try(f.GetFrameLevel, f), 26) + 8)
+  crestWrap:EnableMouse(false)
+  local crestTex = crestWrap:CreateTexture(nil, "OVERLAY")
+  crestTex:SetAllPoints(crestWrap)
+  crestTex:SetTexture(L.CREST_TEX)
+
+  -- Playful hand-painted Warcraft merchant props (scroll, quill, inkpot, coins & scales) perched askew on top
+  local signWrap = x.newFrame("Frame", nil, f)
+  signWrap:SetSize(216, 108)
+  signWrap:SetPoint("BOTTOM", f, "TOP", 0, -20)
+  try(signWrap.SetFrameLevel, signWrap, safeNum(try(f.GetFrameLevel, f), 26) + 7)
+  signWrap:EnableMouse(false)
+  local signTex = signWrap:CreateTexture(nil, "OVERLAY")
+  signTex:SetAllPoints(signWrap)
+  signTex:SetTexture(L.SIGN_TEX)
+
+  -- Hanging crimson wax seal, stitched leather coin pouch & brass padlock off the top-right clasp
+  local dangleWrap = x.newFrame("Frame", nil, f)
+  dangleWrap:SetSize(108, 108)
+  dangleWrap:SetPoint("TOP", f, "TOPRIGHT", 6, -20)
+  try(dangleWrap.SetFrameLevel, dangleWrap, safeNum(try(f.GetFrameLevel, f), 26) + 7)
+  dangleWrap:EnableMouse(false)
+  local dangleTex = dangleWrap:CreateTexture(nil, "OVERLAY")
+  dangleTex:SetAllPoints(dangleWrap)
+  dangleTex:SetTexture(L.DANGLE_TEX)
+
+  local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 54, -35)
+  titleText:SetText("Trade Ledger")
+  titleText:SetTextColor(1.00, 0.89, 0.42)
+
+  local closeBtn = makeCloseBtn(f, 20, function() f:Hide() end, "Close the Trade Ledger.")
+  if closeBtn then closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -26) end
 
   local w = {
     frame = f,
+    bgTex = bgTex,
+    crestWrap = crestWrap,
+    crestTex = crestTex,
+    signWrap = signWrap,
+    signTex = signTex,
+    dangleWrap = dangleWrap,
+    dangleTex = dangleTex,
+    titleText = titleText,
+    closeBtn = closeBtn,
     tab = "active",
     pickId = nil,
     listOffset = 0,
@@ -1810,8 +2016,8 @@ function L.makeWindow()
   local sb = x.newFrame("EditBox", "FantasyForceTradeLedgerSearch", f, "SearchBoxTemplate")
     or x.newFrame("EditBox", "FantasyForceTradeLedgerSearchInput", f, "InputBoxTemplate")
   if sb then
-    sb:SetSize(176, 20)
-    sb:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -33)
+    sb:SetSize(174, 20)
+    sb:SetPoint("TOPLEFT", f, "TOPLEFT", 32, -52)
     sb:SetAutoFocus(false)
     local function changed()
       w.listOffset = 0
@@ -1829,7 +2035,7 @@ function L.makeWindow()
     w.tab, w.listOffset, w.detailOffset = "active", 0, 0
     L.drawWindow()
   end, "Active balances", "Players whose mats or gold you are currently holding.")
-  if w.activeTab then w.activeTab:SetPoint("TOPLEFT", f, "TOPLEFT", 254, -32) end
+  if w.activeTab then w.activeTab:SetPoint("TOPLEFT", f, "TOPLEFT", 216, -51) end
 
   w.historyTab = makePill(f, 92, 22, "History (0)", function()
     w.tab, w.listOffset, w.detailOffset = "history", 0, 0
@@ -1837,35 +2043,35 @@ function L.makeWindow()
   end, "Settled history", "Completed or returned trade records (last 50 kept).")
   if w.historyTab then w.historyTab:SetPoint("LEFT", w.activeTab, "RIGHT", 6, 0) end
 
-  w.clearBtn = ui.button(f, 0, 0, 96, "Clear settled", function()
+  w.clearBtn = makeCraftBtn(f, 96, 22, "Clear settled", STYLE.btnBronze, function()
     L.clearHistory()
     sayStatus("Cleared settled history.")
   end, "Remove all settled entries from History.")
   if w.clearBtn then
     w.clearBtn:SetHeight(22)
     w.clearBtn:ClearAllPoints()
-    w.clearBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -32)
+    w.clearBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -51)
   end
 
   -- Content page inside inset
   local page = x.newFrame("Frame", nil, f)
-  page:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -60)
-  page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
-  try(page.SetFrameLevel, page, safeNum(try(f.GetFrameLevel, f), 1) + 4)
+  page:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -90)
+  page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -22, 20)
+  try(page.SetFrameLevel, page, safeNum(try(f.GetFrameLevel, f), 26) + 4)
   w.page = page
 
-  local pageW, pageH = L.WIN_W - 12, L.WIN_H - 66
-  w.leftW = 220
-  w.rightX = 226
+  local pageW, pageH = L.WIN_W - 44, L.WIN_H - 110
+  w.leftW = 212
+  w.rightX = 232
   w.rightW = pageW - w.rightX
 
-  ui.area(page, ui.LOOK.side, 0, 0, w.leftW, -pageH)
-  ui.area(page, ui.LOOK.detail, w.rightX, 0, pageW, -pageH)
+  -- Recessed dark-leather folio wells sit directly inside LedgerBg's painted borders & vertical spine
 
   -- Left customer list
   local leftList = x.newFrame("Frame", nil, page)
   leftList:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
   leftList:SetSize(w.leftW, pageH)
+  paintTray(leftList, STYLE.trayFill, STYLE.trayEdge)
   try(leftList.EnableMouseWheel, leftList, true)
   leftList:SetScript("OnMouseWheel", function(_, delta)
     local maxOff = math.max(0, #w.listItems - L.LIST_ROWS)
@@ -1886,7 +2092,8 @@ function L.makeWindow()
     w.leftScroll:Hide()
   end
 
-  w.leftEmpty = ui.quietText(leftList:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  w.leftEmpty = leftList:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  w.leftEmpty:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   w.leftEmpty:SetPoint("TOPLEFT", leftList, "TOPLEFT", 12, -16)
   w.leftEmpty:SetWidth(w.leftW - 24)
   w.leftEmpty:SetJustifyH("LEFT")
@@ -1900,13 +2107,14 @@ function L.makeWindow()
   local detail = x.newFrame("Frame", nil, page)
   detail:SetPoint("TOPLEFT", page, "TOPLEFT", w.rightX, 0)
   detail:SetSize(w.rightW, pageH)
+  paintTray(detail, STYLE.trayFill, STYLE.trayEdge)
   w.detail = detail
 
   -- Crisp Partner Header Banner
   local band = detail:CreateTexture(nil, "BACKGROUND")
   band:SetPoint("TOPLEFT", detail, "TOPLEFT", 1, -1)
   band:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -1, -1)
-  band:SetHeight(58)
+  band:SetHeight(50)
   ui.paint(band, STYLE.bannerBg)
   local bandBar = detail:CreateTexture(nil, "BORDER")
   bandBar:SetPoint("TOPLEFT", band, "TOPLEFT", 0, 0)
@@ -1919,7 +2127,7 @@ function L.makeWindow()
   rule:SetHeight(1)
   ui.paint(rule, STYLE.bannerRule)
 
-  w.doneBtn = ui.button(detail, 0, 0, 62, "Done", function()
+  w.doneBtn = makeCraftBtn(detail, 60, 22, "Done", STYLE.btnPrimary, function()
     if w.selectedRec and L.markDone(w.selectedRec.id, "Done") then
       sayStatus("Marked " .. w.selectedRec.partner .. " as settled.")
     end
@@ -1930,7 +2138,7 @@ function L.makeWindow()
     w.doneBtn:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -8, -8)
   end
 
-  w.reopenBtn = ui.button(detail, 0, 0, 68, "Reopen", function()
+  w.reopenBtn = makeCraftBtn(detail, 66, 22, "Reopen", STYLE.btnBronze, function()
     if w.selectedRec and L.reopen(w.selectedRec.id) then
       w.tab = "active"
       w.pickId = w.selectedRec.id
@@ -1945,14 +2153,14 @@ function L.makeWindow()
   end
 
   w.detailTitle = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  w.detailTitle:SetPoint("TOPLEFT", detail, "TOPLEFT", 12, -8)
+  w.detailTitle:SetPoint("TOPLEFT", detail, "TOPLEFT", 10, -6)
   w.detailTitle:SetWidth(w.rightW - 92)
   w.detailTitle:SetJustifyH("LEFT")
   try(w.detailTitle.SetWordWrap, w.detailTitle, false)
 
   w.detailPillBadge = makeBadge(detail, 108, 17)
   if w.detailPillBadge then
-    w.detailPillBadge:SetPoint("TOPLEFT", detail, "TOPLEFT", 12, -34)
+    w.detailPillBadge:SetPoint("TOPLEFT", detail, "TOPLEFT", 10, -28)
   end
   w.detailPill = w.detailPillBadge and w.detailPillBadge.label or nil
 
@@ -1964,9 +2172,9 @@ function L.makeWindow()
   try(w.detailSub.SetWordWrap, w.detailSub, false)
 
   -- Detail scroll body
-  w.detailListH = pageH - 112
+  w.detailListH = pageH - 98
   local detailList = x.newFrame("Frame", nil, detail)
-  detailList:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -62)
+  detailList:SetPoint("TOPLEFT", detail, "TOPLEFT", 0, -53)
   detailList:SetSize(w.rightW, w.detailListH)
   try(detailList.EnableMouseWheel, detailList, true)
   detailList:SetScript("OnMouseWheel", function(_, delta)
@@ -1988,7 +2196,8 @@ function L.makeWindow()
     w.detailScroll:Hide()
   end
 
-  w.detailEmpty = ui.quietText(detailList:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  w.detailEmpty = detailList:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  w.detailEmpty:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   w.detailEmpty:SetPoint("TOPLEFT", detailList, "TOPLEFT", 12, -16)
   w.detailEmpty:SetWidth(w.rightW - 24)
   w.detailEmpty:SetJustifyH("LEFT")
@@ -2000,18 +2209,19 @@ function L.makeWindow()
 
   -- Detail footer (fixed place)
   local footRule = detail:CreateTexture(nil, "BORDER")
-  footRule:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 1, 48)
-  footRule:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -1, 48)
+  footRule:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 1, 44)
+  footRule:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -1, 44)
   footRule:SetHeight(1)
-  ui.paint(footRule, ui.LOOK.divider)
+  ui.paint(footRule, STYLE.bannerRule)
 
-  w.detailStatus = ui.textIn(detail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), ui.LOOK.footer)
-  w.detailStatus:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 10, 30)
+  w.detailStatus = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  w.detailStatus:SetTextColor(STYLE.footerText[1], STYLE.footerText[2], STYLE.footerText[3])
+  w.detailStatus:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 10, 29)
   w.detailStatus:SetWidth(w.rightW - 20)
   w.detailStatus:SetJustifyH("LEFT")
   try(w.detailStatus.SetWordWrap, w.detailStatus, false)
 
-  w.returnAllBtn = ui.button(detail, 0, 0, 96, "Return all", function()
+  w.returnAllBtn = makeCraftBtn(detail, 94, 22, "Return all", STYLE.btnPrimary, function()
     if w.selectedRec then L.returnAll(w.selectedRec.partner) end
   end, "Place all remaining held items into your active trade with this player.")
   if w.returnAllBtn then
@@ -2074,7 +2284,7 @@ local function buildDetailSpecs(rec, isHistory, logCollapsed)
     out[#out + 1] = {
       kind = "head",
       section = "mats",
-      h = 24,
+      h = 22,
       text = "Mats to Return",
       countText = heldTotal .. (heldTotal == 1 and " item" or " items"),
     }
@@ -2098,7 +2308,7 @@ local function buildDetailSpecs(rec, isHistory, logCollapsed)
       if #subBits == 0 then subBits[#subBits + 1] = rem .. " owed" end
       out[#out + 1] = {
         kind = "held",
-        h = 38,
+        h = 34,
         idx = idx,
         item = it,
         title = safeStr(it.name),
@@ -2118,7 +2328,7 @@ local function buildDetailSpecs(rec, isHistory, logCollapsed)
     out[#out + 1] = {
       kind = "head",
       section = "enchants",
-      h = 24,
+      h = 22,
       text = "Enchants",
       countText = #enchants .. (#enchants == 1 and " enchant" or " enchants"),
     }
@@ -2142,7 +2352,7 @@ local function buildDetailSpecs(rec, isHistory, logCollapsed)
     out[#out + 1] = {
       kind = "head",
       section = "done",
-      h = 24,
+      h = 22,
       text = "Returned",
       countText = #done .. (#done == 1 and " item" or " items"),
     }
@@ -2170,7 +2380,7 @@ local function buildDetailSpecs(rec, isHistory, logCollapsed)
       section = "log",
       collapsible = true,
       collapsed = logCollapsed,
-      h = 24,
+      h = 22,
       text = chevron .. "  Trade Log",
       countText = #trades .. (#trades == 1 and " trade" or " trades"),
     }
@@ -2181,7 +2391,7 @@ local function buildDetailSpecs(rec, isHistory, logCollapsed)
         local ago, line, tipLines = tradeLogEntry(trades[i])
         out[#out + 1] = {
           kind = "log",
-          h = 26,
+          h = 24,
           idx = idx,
           ago = ago,
           text = line,
@@ -2447,7 +2657,7 @@ function L.drawWindow()
       r.rail:Show()
       r.logTime:SetText(sp.ago or "")
       r.logTime:Show()
-      r.plain:SetWidth(math.max(60, detRowW - 60))
+      r.plain:SetWidth(math.max(60, detRowW - 78))
       r.plain:SetText(sp.text or "")
       r.plain:Show()
     else
