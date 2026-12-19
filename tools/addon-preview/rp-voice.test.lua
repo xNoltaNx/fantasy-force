@@ -364,7 +364,7 @@ do
     { "WARLOCK", "felhunter", nil, "scratches the felhunter behind an ear-ridge and listens to its low, rumbling content. \"Faithful hound. Hunt well.\"" },
     { "DRUID", "mark", "Skyborne", "breathes out slowly, and a small green wind curls round the ankles of the group. \"Shadowgale Forest taught me this blessing. It asks only that you listen.\"" },
     { "HUNTER", "wild", "Troll", "breathes out a gentle green mist, which swirls around the whole group. \"The jungle is a mother, a hunter and a ghost. All three bless you.\"" },
-    { "MAGE", "water", "Troll", "breaks a loaf and murmurs a blessing to the loa of the harvest. \"Bread that was never baked. The loa find this very funny.\"" },
+    { "MAGE", "water", "Troll", "cups a conjured flask and murmurs a blessing to the loa of the rain. \"Water that never fell from a cloud. The loa find this very funny.\"" },
     { "PALADIN", "blessings", "Scourge", "holds out a hand where Light and Shadow seem to meet, golden and green. \"Even the dead are touched, if the faith runs deep enough. Here is a little.\"" },
     { "PALADIN", "kings", "Scourge", "traces a crown of pale gold above %t, the eye sockets alight. \"The old kings are dust, but their blessing is not. It wishes to rest on you.\"" },
     { "PALADIN", "kings", "Scourge", "Crowns fall, bloodlines end, but the blessing endures. It chooses a head, and today it chose yours. Lordaeron's last gift." },
@@ -511,4 +511,85 @@ do
   check(calls == 0, "nothing accented on send")
   check(C.said[n + 1].msg == CR.find(list, "hello").lines[1].text, "the line goes exactly as made")
   CA.fit = fit
+end
+
+-- Conjure Water (MAGE.water): strictly water/drink/mana/thirst — zero bread/food/eating references in any voice or
+-- race, both in the raw tables (RpClasses.lua, RpRaceLines.lua) and as built by V.build.
+do
+  local C, RL = Z.ns.RpClasses, Z.ns.RpRaceLines
+  local FOOD_WORDS = {}
+  for _, w in ipairs({
+    "bread", "breads", "food", "foods", "loaf", "loaves", "eat", "eats", "eating", "eaten", "ate",
+    "hungry", "hungrier", "hungriest", "hunger", "snack", "snacks", "feast", "feasts", "meal", "meals",
+    "pastry", "pastries", "muffin", "muffins", "bake", "baked", "baking", "oven", "crumb", "crumbs",
+    "bite", "bites", "belly", "bellies", "stomach", "biscuit", "biscuits", "roll", "rolls",
+    "supper", "dinner", "lunch", "breakfast", "chew", "chews", "chewing", "munch", "munches", "munching",
+    "starve", "starved", "starving", "cook", "cooking", "roast", "roasting",
+  }) do FOOD_WORDS[w] = true end
+  local PRONOUNS = { he = true, she = true, his = true, her = true, himself = true, herself = true }
+  local bad = {}
+  local function scanText(text, where)
+    for w in tostring(text or ""):lower():gmatch("%a+") do
+      if FOOD_WORDS[w] then bad[#bad + 1] = where .. " [food:" .. w .. "]: " .. tostring(text) end
+      if PRONOUNS[w] then bad[#bad + 1] = where .. " [pronoun:" .. w .. "]: " .. tostring(text) end
+    end
+  end
+  local function scanEntry(e, where)
+    scanText(e[2], where)
+    local anim = type(e[3]) == "string" and e[3]:upper() or nil
+    if anim and R.TALK_ANIMS[anim] then bad[#bad + 1] = where .. " [talk anim:" .. anim .. "]" end
+  end
+
+  -- 1. Direct scan of RpClasses.C.LINES.MAGE.water across all 7 voices
+  for _, v in ipairs(V.VOICES) do
+    local list = C.LINES.MAGE.water[v.key]
+    check(type(list) == "table" and #list >= 8, "C.LINES.MAGE.water." .. v.key .. " has >= 8 lines: " .. tostring(list and #list))
+    local seen = {}
+    for i, e in ipairs(list) do
+      local where = "RpClasses.MAGE.water." .. v.key .. "[" .. i .. "]"
+      scanEntry(e, where)
+      check(not seen[e[2]], "duplicate line in " .. where .. ": " .. tostring(e[2]))
+      seen[e[2]] = true
+    end
+  end
+
+  -- 2. Direct scan of RpRaceLines.RL.RACE_LINES.MAGE.water across all races x all voices
+  for race, byVoice in pairs(RL.RACE_LINES.MAGE.water) do
+    for voice, list in pairs(byVoice) do
+      local seen = {}
+      for i, e in ipairs(list) do
+        local where = "RpRaceLines.MAGE.water." .. race .. "." .. voice .. "[" .. i .. "]"
+        scanEntry(e, where)
+        check(not seen[e[2]], "duplicate line in " .. where .. ": " .. tostring(e[2]))
+        seen[e[2]] = true
+      end
+    end
+  end
+
+  -- 3. Built water lines via V.build for MAGE across all 7 voices and all races
+  local BUILD_RACES = {
+    { race = "troll", raceName = "Troll" },
+    { race = "orc", raceName = "Orc" },
+    { race = "tauren", raceName = "Tauren" },
+    { race = "undead", raceName = "Undead" },
+    { race = "skyborne", raceName = "Skyborne" },
+    { race = "plain", raceName = "Human" },
+  }
+  for _, v in ipairs(V.VOICES) do
+    for _, rc in ipairs(BUILD_RACES) do
+      for _, strength in ipairs({ "light", "thick" }) do
+        local set = V.build({ voice = v.key, race = rc.race, strength = strength, class = "MAGE", raceName = rc.raceName })
+        local water
+        for _, s in ipairs(set) do if s.key == "water" then water = s break end end
+        check(water and #water.lines >= 8, "V.build water lines for " .. v.key .. "/" .. rc.race)
+        for i, l in ipairs(water.lines) do
+          local where = "V.build(" .. v.key .. "," .. rc.race .. "," .. strength .. ").water[" .. i .. "]"
+          scanText(l.text, where)
+          if l.anim and R.TALK_ANIMS[l.anim] then bad[#bad + 1] = where .. " [talk anim:" .. l.anim .. "]" end
+        end
+      end
+    end
+  end
+
+  check(#bad == 0, "MAGE water lines must contain zero bread/food references (" .. #bad .. " hits):\n  " .. table.concat(bad, "\n  "))
 end
