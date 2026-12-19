@@ -291,6 +291,199 @@ host:Hide()
 
 print("bank-view: full-scroll, multi-select filters and resize ok")
 
+-- ----------------------------------- collapsible categories & hierarchy --
+do
+  local chost = O.env.CreateFrame("Frame", nil, O.env.UIParent)
+  chost:SetPoint("TOPLEFT", O.env.UIParent, "TOPLEFT", 20, -20)
+  chost:SetSize(620, 420)
+  local csearch = O.env.CreateFrame("EditBox", nil, chost)
+  local cv = BV.new(chost, { width = 620, height = 420, search = csearch })
+  cv.frame:SetPoint("TOPLEFT", chost, "TOPLEFT", 0, 0)
+  BV.show(cv, entries)
+
+  local function findHeaderLine(v, kind, title)
+    for _, line in ipairs(v.lines) do
+      if shown(line) and ((kind == "section" and line.sectionHeader) or (kind == "family" and line.header))
+        and line.label and line.label._text == title then
+        return line
+      end
+    end
+    return nil
+  end
+
+  -- Helper: check filter bar chips + foldButton have zero overlap and stay within frame width
+  local function checkFilterBar(v, label)
+    check(v.foldButton and shown(v.foldButton), label .. ": foldButton exists and is shown")
+    local bar = { v.allButton, v.tabs[1], v.tabs[2], v.tabs[3], v.tabs[4], v.tabs[5], v.foldButton }
+    local prevRight
+    for i, b in ipairs(bar) do
+      check(b and shown(b), label .. ": filter item " .. i .. " shown")
+      local l, r = b:GetLeft(), b:GetRight()
+      check(l and r and l < r, label .. ": filter item " .. i .. " has positive width (" .. tostring(l) .. " < " .. tostring(r) .. ")")
+      if prevRight then
+        check(prevRight <= l + 0.5, label .. ": filter item " .. i .. " does not overlap previous (" .. tostring(prevRight) .. " <= " .. tostring(l) .. ")")
+      end
+      prevRight = r
+    end
+    check(prevRight <= v.frame:GetRight() + 1, label .. ": foldButton stays inside frame (" .. tostring(prevRight) .. " <= " .. tostring(v.frame:GetRight()) .. ")")
+  end
+
+  -- 1. API helpers exist
+  check(type(BV.toggleSection) == "function" and type(BV.toggleFamily) == "function"
+    and type(BV.collapseAll) == "function" and type(BV.expandAll) == "function"
+    and type(BV.allCollapsed) == "function", "collapse API helpers exported on BV")
+  check(not BV.allCollapsed(cv), "starts with sections expanded")
+
+  -- 2. Visual hierarchy checks: sub-category header is indented relative to section header
+  local tradeLine = findHeaderLine(cv, "section", "Trade goods")
+  local herbsLine = findHeaderLine(cv, "family", "Herbs")
+  check(tradeLine and tradeLine.hit and herbsLine and herbsLine.hit, "section and family headers have clickable hit buttons")
+  check(herbsLine.hit:GetLeft() > tradeLine.hit:GetLeft() + 6,
+    "sub-category header is indented relative to major category: " .. tostring(herbsLine.hit:GetLeft()) .. " > " .. tostring(tradeLine.hit:GetLeft()))
+  check(tradeLine.toggle and tradeLine.toggle._text == "-", "expanded section shows '-' toggle glyph")
+  check(herbsLine.toggle and herbsLine.toggle._text == "-", "expanded family shows '-' toggle glyph")
+  check(tradeLine.sub and shown(tradeLine.sub) and tostring(tradeLine.sub._text):find("2 groups", 1, true),
+    "section summary shows item & group count: " .. tostring(tradeLine.sub and tradeLine.sub._text))
+  check(herbsLine.sub and shown(herbsLine.sub) and tostring(herbsLine.sub._text):find("2 items", 1, true),
+    "family summary shows item count: " .. tostring(herbsLine.sub and herbsLine.sub._text))
+
+  -- 3. Hover highlights activate on OnEnter and clear on OnLeave (plus tooltips)
+  check(tradeLine.hoverBg and not shown(tradeLine.hoverBg), "section hover highlight hidden at rest")
+  tradeLine.hit._scripts.OnEnter(tradeLine.hit)
+  check(shown(tradeLine.hoverBg), "section hover highlight activates on OnEnter")
+  check(O.env.GameTooltip._text == "Trade goods" and table.concat(O.env.GameTooltip._lines or {}, "\n"):find("Click to collapse", 1, true),
+    "section hover tooltip shows title and collapse hint")
+  tradeLine.hit._scripts.OnLeave(tradeLine.hit)
+  check(not shown(tradeLine.hoverBg), "section hover highlight clears on OnLeave")
+
+  check(herbsLine.hoverBg and not shown(herbsLine.hoverBg), "family hover highlight hidden at rest")
+  herbsLine.hit._scripts.OnEnter(herbsLine.hit)
+  check(shown(herbsLine.hoverBg), "family hover highlight activates on OnEnter")
+  check(O.env.GameTooltip._text == "Herbs" and table.concat(O.env.GameTooltip._lines or {}, "\n"):find("Click to collapse", 1, true),
+    "family hover tooltip shows title and collapse hint")
+  herbsLine.hit._scripts.OnLeave(herbsLine.hit)
+  check(not shown(herbsLine.hoverBg), "family hover highlight clears on OnLeave")
+
+  -- 4. Right-click on a header is ignored (no accidental toggle)
+  FakeGame.click(O, tradeLine.hit, "RightButton")
+  check(not cv.collapsedSections.trade and flatSummary(cv):find("Dreamfoil 20", 1, true), "right-click does not collapse section")
+
+  -- 5. Left-click on a major category header collapses all its sub-categories and item rows; clicking again expands
+  FakeGame.click(O, tradeLine.hit, "LeftButton")
+  check(cv.collapsedSections.trade == true, "Trade goods marked collapsed")
+  local afterSecCollapse = flatSummary(cv)
+  check(afterSecCollapse:find("{Trade goods}", 1, true)
+    and not afterSecCollapse:find("[Herbs]", 1, true)
+    and not afterSecCollapse:find("[Cloth]", 1, true)
+    and not afterSecCollapse:find("Dreamfoil", 1, true)
+    and not afterSecCollapse:find("Runecloth", 1, true)
+    and afterSecCollapse:find("{Consumables}", 1, true)
+    and afterSecCollapse:find("Major Healing Potion 20", 1, true),
+    "collapsing Trade goods hides its sub-categories & items while other sections stay open: " .. afterSecCollapse)
+  tradeLine = findHeaderLine(cv, "section", "Trade goods")
+  check(tradeLine.toggle._text == "+" and tostring(tradeLine.sub._text):find("collapsed", 1, true),
+    "collapsed section shows '+' glyph and collapsed summary: " .. tostring(tradeLine.sub._text))
+  FakeGame.click(O, tradeLine.hit, "LeftButton")
+  check(not cv.collapsedSections.trade and flatSummary(cv):find("[Herbs]", 1, true) and flatSummary(cv):find("Dreamfoil 20", 1, true),
+    "clicking collapsed section header again expands it")
+
+  -- 6. Left-click on a sub-category header collapses only that sub-category while sibling stays open
+  herbsLine = findHeaderLine(cv, "family", "Herbs")
+  FakeGame.click(O, herbsLine.hit, "LeftButton")
+  check(cv.collapsedFamilies["trade:herbs"] == true, "trade:herbs marked collapsed")
+  local afterFamCollapse = flatSummary(cv)
+  check(afterFamCollapse:find("[Herbs]", 1, true)
+    and not afterFamCollapse:find("Dreamfoil", 1, true)
+    and not afterFamCollapse:find("Peacebloom", 1, true)
+    and afterFamCollapse:find("[Cloth]", 1, true)
+    and afterFamCollapse:find("Runecloth 40", 1, true),
+    "collapsing Herbs hides only Herbs items while sibling Cloth stays open: " .. afterFamCollapse)
+  herbsLine = findHeaderLine(cv, "family", "Herbs")
+  check(herbsLine.toggle._text == "+" and tostring(herbsLine.sub._text):find("collapsed", 1, true),
+    "collapsed family shows '+' glyph and collapsed summary")
+
+  -- 7. Persistence across BV.new / /reload via FantasyForceCharDB.bankCollapsed
+  BV.toggleSection(cv, "consumables")
+  check(type(O.env.FantasyForceCharDB.bankCollapsed) == "table"
+    and O.env.FantasyForceCharDB.bankCollapsed.sections.consumables == true
+    and O.env.FantasyForceCharDB.bankCollapsed.families["trade:herbs"] == true,
+    "collapse states persisted to FantasyForceCharDB.bankCollapsed")
+  local cv2 = BV.new(chost, { width = 620, height = 420, search = csearch })
+  cv2.frame:SetPoint("TOPLEFT", chost, "TOPLEFT", 0, 0)
+  BV.show(cv2, entries)
+  check(cv2.collapsedSections.consumables == true and cv2.collapsedFamilies["trade:herbs"] == true,
+    "new BV view restores collapsed sections & families from FantasyForceCharDB")
+  local restoredFlat = flatSummary(cv2)
+  check(not restoredFlat:find("Major Healing Potion", 1, true) and not restoredFlat:find("Dreamfoil", 1, true)
+    and restoredFlat:find("Runecloth 40", 1, true),
+    "restored view renders persisted fold states: " .. restoredFlat)
+  cv2.frame:Hide()
+
+  -- 8. Search temporarily reveals matching items inside collapsed sections & families, and clearing restores folds
+  BV.toggleSection(cv, "trade") -- now trade + consumables sections AND trade:herbs family are collapsed
+  check(not flatSummary(cv):find("Dreamfoil", 1, true) and not flatSummary(cv):find("Major Healing Potion", 1, true),
+    "Dreamfoil and Major Healing Potion hidden when collapsed")
+  csearch:SetText("dream")
+  BV.draw(cv)
+  check(flatSummary(cv):find("Dreamfoil 20", 1, true),
+    "searching 'dream' temporarily expands collapsed Trade goods + Herbs: " .. flatSummary(cv))
+  csearch:SetText("healing")
+  BV.draw(cv)
+  check(flatSummary(cv):find("Major Healing Potion 20", 1, true),
+    "searching 'healing' temporarily expands collapsed Consumables: " .. flatSummary(cv))
+  csearch:SetText("")
+  BV.draw(cv)
+  check(cv.collapsedSections.trade == true and cv.collapsedSections.consumables == true
+    and cv.collapsedFamilies["trade:herbs"] == true
+    and not flatSummary(cv):find("Dreamfoil", 1, true) and not flatSummary(cv):find("Major Healing Potion", 1, true),
+    "clearing search restores saved collapsed states immediately")
+
+  -- 9. Collapse-all / Expand-all foldButton in filter bar across wide (620), medium (460), narrow (360) widths
+  BV.expandAll(cv)
+  check(not BV.allCollapsed(cv), "expandAll clears all folds")
+  FakeGame.click(O, cv.foldButton, "LeftButton")
+  check(BV.allCollapsed(cv), "clicking foldButton collapses all visible sections")
+  check(not flatSummary(cv):find("[Herbs]", 1, true) and not flatSummary(cv):find("Dreamfoil", 1, true)
+    and not flatSummary(cv):find("Lionheart Helm", 1, true),
+    "all sub-categories and items hidden when collapsed all: " .. flatSummary(cv))
+  FakeGame.click(O, cv.foldButton, "LeftButton")
+  check(not BV.allCollapsed(cv) and flatSummary(cv):find("Dreamfoil 20", 1, true) and flatSummary(cv):find("Lionheart Helm 1", 1, true),
+    "clicking foldButton again expands all sections & sub-categories")
+
+  -- 10. Multi-width check (360, 460, 620): zero filter bar overlap AND indented item slots never clip into scrollbar
+  local manyEntries = {}
+  for idx = 1, 16 do
+    manyEntries[idx] = { id = 13463, key = 90000 + idx, name = "Herb " .. string.format("%02d", idx), quality = 1, count = idx, stacks = {} }
+  end
+  BV.show(cv, manyEntries)
+  for _, w in ipairs({ 360, 460, 620 }) do
+    BV.resize(cv, w, 420)
+    checkFilterBar(cv, "width=" .. w)
+    local maxSlotRight = cv.frame:GetLeft() + cv.width - BV.SCROLL_W + 1
+    local minSlotLeft = cv.frame:GetLeft() + (BV.SLOT_INDENT or 18) - 1
+    local checkedSlots = 0
+    for _, line in ipairs(cv.lines) do
+      if shown(line) and not line.sectionHeader and not line.header then
+        for _, b in ipairs(line.slots or {}) do
+          if shown(b) then
+            checkedSlots = checkedSlots + 1
+            check(b:GetLeft() >= minSlotLeft,
+              "width=" .. w .. ": slot indented (" .. tostring(b:GetLeft()) .. " >= " .. tostring(minSlotLeft) .. ")")
+            check(b:GetRight() <= maxSlotRight,
+              "width=" .. w .. ": slot does not clip scrollbar (" .. tostring(b:GetRight()) .. " <= " .. tostring(maxSlotRight) .. ")")
+          end
+        end
+      end
+    end
+    check(checkedSlots >= 12, "width=" .. w .. ": verified slots (" .. checkedSlots .. ")")
+  end
+
+  BV.expandAll(cv)
+  chost:Hide()
+  cleanTaint(O, "collapsible categories & hierarchy")
+  print("bank-view: collapsible categories & hierarchy ok")
+end
+
 -- ------------------------------------------- Guild Bank Vault UI override --
 -- Grukka (NOT a bank alt!) opens the in-game Guild Bank Vault (GuildBankFrame).
 local function s(id, count) return { id = id, count = count } end

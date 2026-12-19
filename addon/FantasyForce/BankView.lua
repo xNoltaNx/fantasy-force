@@ -115,23 +115,79 @@ end
 -- ---------------------------------------------------------------- the view --
 -- One shared view, drawn in a host frame: v = BV.new(host, opts), placed by the host (v.frame), filled with
 -- BV.show(v, entries), resized cleanly with BV.resize(v, width, height).
--- Top: horizontal multi-select filter strip (All + 5 category chips with live counts).
--- Body: continuous scrollable list of active sections -> families -> 40x40 item slots under one scrollbar.
+-- Top: horizontal multi-select filter strip (All + 5 category chips with live counts) + Fold/Unfold toggle.
+-- Body: continuous scrollable list of collapsible sections -> collapsible families -> 40x40 item slots under one scrollbar.
 local ui = ns.ff.ui
-BV.SLOT, BV.GAP, BV.SEC_H, BV.HEAD_H, BV.FILTER_H, BV.CHIP_H, BV.SCROLL_W = 40, 5, 26, 22, 30, 22, 16
+BV.SLOT, BV.GAP, BV.SEC_H, BV.HEAD_H, BV.FILTER_H, BV.CHIP_H, BV.SCROLL_W = 40, 5, 28, 24, 30, 22, 20
+BV.SEC_GAP, BV.FAM_GAP, BV.HEAD_INDENT, BV.SLOT_INDENT = 8, 6, 12, 18
 BV.ALL_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 
-local CHIP_ACTIVE = { fill = { 0.24, 0.18, 0.05, 1 }, edge = { 0.88, 0.70, 0.22, 1 }, text = { 1, 1, 1 } }
-local CHIP_IDLE = { fill = { 0.11, 0.12, 0.15, 1 }, edge = { 0.38, 0.31, 0.19, 1 }, text = { 0.86, 0.83, 0.77 } }
-local CHIP_EMPTY = { fill = { 0.08, 0.08, 0.10, 1 }, edge = { 0.24, 0.21, 0.16, 1 }, text = { 0.58, 0.56, 0.52 } }
-local SEC_BAND = { 0.15, 0.11, 0.05, 1 }
-local SEC_BAR = { 0.85, 0.66, 0.20, 1 }
+local PAL = {
+  chipActive = { fill = { 0.24, 0.18, 0.05, 1 }, edge = { 0.88, 0.70, 0.22, 1 }, text = { 1, 1, 1 } },
+  chipIdle = { fill = { 0.11, 0.12, 0.15, 1 }, edge = { 0.38, 0.31, 0.19, 1 }, text = { 0.86, 0.83, 0.77 } },
+  chipEmpty = { fill = { 0.08, 0.08, 0.10, 1 }, edge = { 0.24, 0.21, 0.16, 1 }, text = { 0.58, 0.56, 0.52 } },
+  foldIdle = { fill = { 0.13, 0.12, 0.10, 1 }, edge = { 0.56, 0.45, 0.22, 1 }, text = { 0.95, 0.87, 0.64 } },
+  foldHover = { fill = { 0.25, 0.185, 0.065, 1 }, edge = { 0.96, 0.78, 0.28, 1 }, text = { 1, 0.96, 0.80 } },
+  foldAll = { fill = { 0.22, 0.165, 0.055, 1 }, edge = { 0.88, 0.70, 0.22, 1 }, text = { 1, 0.90, 0.48 } },
+  -- Level 1: Major Category Band (rich dark-bronze/obsidian + bright gold accent & antique-gold hover)
+  secBand = { 0.16, 0.115, 0.055, 1 },
+  secHover = { 0.28, 0.20, 0.075, 1 },
+  secBar = { 0.92, 0.72, 0.22, 1 },
+  secBarHover = { 1.0, 0.88, 0.40, 1 },
+  secEdgeTop = { 0.56, 0.43, 0.18, 0.85 },
+  secEdgeBot = { 0.42, 0.31, 0.13, 0.90 },
+  secEdgeHover = { 0.90, 0.72, 0.28, 1 },
+  secToggleBg = { 0.08, 0.06, 0.03, 1 },
+  secToggleEdge = { 0.66, 0.51, 0.20, 1 },
+  secToggleEdgeHover = { 0.98, 0.82, 0.34, 1 },
+  secToggleText = { 1.0, 0.85, 0.30 },
+  secToggleTextHover = { 1.0, 0.96, 0.75 },
+  secTitle = { 1.0, 0.84, 0.18 },
+  secTitleHover = { 1.0, 0.92, 0.48 },
+  secSub = { 0.88, 0.82, 0.68 },
+  secSubFold = { 0.96, 0.78, 0.36 },
+  -- Level 2: Sub-category Header (indented cool-slate/charcoal tint + muted slate/bronze accent + antique-gold hover)
+  famBand = { 0.11, 0.13, 0.165, 1 },
+  famHover = { 0.24, 0.185, 0.08, 1 },
+  famBar = { 0.50, 0.56, 0.68, 1 },
+  famBarHover = { 0.95, 0.78, 0.30, 1 },
+  famEdgeBot = { 0.25, 0.29, 0.36, 0.90 },
+  famEdgeHover = { 0.82, 0.65, 0.24, 0.95 },
+  famToggleBg = { 0.07, 0.08, 0.10, 1 },
+  famToggleEdge = { 0.42, 0.47, 0.58, 0.95 },
+  famToggleEdgeHover = { 0.94, 0.76, 0.28, 1 },
+  famToggleText = { 0.90, 0.88, 0.82 },
+  famToggleTextHover = { 1.0, 0.90, 0.44 },
+  famTitle = { 0.95, 0.92, 0.85 },
+  famTitleHover = { 1.0, 0.96, 0.80 },
+  famSub = { 0.78, 0.81, 0.86 },
+  famSubFold = { 0.95, 0.80, 0.44 },
+  -- Level 3: Tree-guide rails & alternating recessed row wells
+  catRail = { 0.56, 0.43, 0.18, 0.80 },
+  catRailHover = { 0.96, 0.78, 0.28, 1 },
+  famRail = { 0.38, 0.43, 0.54, 0.75 },
+  rowOdd = { 0.068, 0.072, 0.088, 0.95 },
+  rowEven = { 0.122, 0.130, 0.160, 0.95 },
+}
 
 local function inCombat() return try(InCombatLockdown) == true end
 local function cursorItem()
   local kind, id = try(GetCursorInfo)
   if kind == "item" then return tonumber(id) or true end
   return nil
+end
+
+local function clickSound()
+  local kit = type(SOUNDKIT) == "table" and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856
+  try(PlaySound, kit, "SFX")
+end
+
+local function plural(n, one, many)
+  return n == 1 and ("1 " .. one) or (n .. " " .. many)
+end
+
+local function trimmedSearch(v)
+  return BV.searchText(v):gsub("^%s+", ""):gsub("%s+$", "")
 end
 
 function BV.searchText(v)
@@ -143,12 +199,141 @@ local function paintColor(tex, c)
   if tex and c then ui.paint(tex, c) end
 end
 
+local function copyFlags(src)
+  local out = {}
+  if type(src) == "table" then
+    for k, val in pairs(src) do
+      if val then out[k] = true end
+    end
+  end
+  return out
+end
+
+local function loadCollapsed(v)
+  if v.opts.persistCollapse == false then
+    v.collapsedSections, v.collapsedFamilies = {}, {}
+    return
+  end
+  local saved = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.bankCollapsed
+  if type(saved) == "table" then
+    v.collapsedSections = copyFlags(saved.sections)
+    v.collapsedFamilies = copyFlags(saved.families)
+  else
+    v.collapsedSections, v.collapsedFamilies = {}, {}
+  end
+end
+
+local function saveCollapsed(v)
+  if v.opts.persistCollapse == false then return end
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  local secs, fams = copyFlags(v.collapsedSections), copyFlags(v.collapsedFamilies)
+  if next(secs) == nil and next(fams) == nil then
+    FantasyForceCharDB.bankCollapsed = nil
+  else
+    FantasyForceCharDB.bankCollapsed = { sections = secs, families = fams }
+  end
+end
+
+local function activeSections(v)
+  local data = v.data or BV.arrange(v.entries, BV.searchText(v))
+  local filtered = BV.isFiltered(v)
+  local out = {}
+  for _, sec in ipairs(data.tabs) do
+    if sec.count > 0 and (not filtered or v.filters[sec.key]) then
+      out[#out + 1] = sec
+    end
+  end
+  return out
+end
+
+function BV.allCollapsed(v)
+  if not v then return false end
+  if trimmedSearch(v) ~= "" then return false end
+  local secs = activeSections(v)
+  if #secs == 0 then return false end
+  for _, sec in ipairs(secs) do
+    if not (v.collapsedSections and v.collapsedSections[sec.key]) then return false end
+  end
+  return true
+end
+
+function BV.toggleSection(v, secKey)
+  if not (v and secKey) then return false end
+  v.collapsedSections = v.collapsedSections or {}
+  local collapsed = not v.collapsedSections[secKey]
+  v.collapsedSections[secKey] = collapsed or nil
+  saveCollapsed(v)
+  BV.draw(v)
+  return collapsed
+end
+
+function BV.toggleFamily(v, secKey, famKey)
+  if not (v and secKey and famKey) then return false end
+  v.collapsedFamilies = v.collapsedFamilies or {}
+  local id = secKey .. ":" .. famKey
+  local collapsed = not v.collapsedFamilies[id]
+  v.collapsedFamilies[id] = collapsed or nil
+  saveCollapsed(v)
+  BV.draw(v)
+  return collapsed
+end
+
+function BV.collapseAll(v)
+  if not v then return end
+  v.collapsedSections = v.collapsedSections or {}
+  local secs = activeSections(v)
+  if #secs > 0 then
+    for _, sec in ipairs(secs) do v.collapsedSections[sec.key] = true end
+  else
+    for _, sec in ipairs(BV.SECTIONS) do v.collapsedSections[sec.key] = true end
+  end
+  saveCollapsed(v)
+  BV.draw(v)
+end
+
+function BV.expandAll(v)
+  if not v then return end
+  v.collapsedSections = {}
+  v.collapsedFamilies = {}
+  saveCollapsed(v)
+  BV.draw(v)
+end
+
 local function styleChip(b, active, empty)
-  local st = active and CHIP_ACTIVE or (empty and CHIP_EMPTY or CHIP_IDLE)
+  local st = active and PAL.chipActive or (empty and PAL.chipEmpty or PAL.chipIdle)
   paintColor(b.bg, st.fill)
   for _, e in ipairs(b.edges) do paintColor(e, st.edge) end
   if b.label then b.label:SetTextColor(st.text[1], st.text[2], st.text[3]) end
   if b.icon then try(b.icon.SetDesaturated, b.icon, (not active) and empty and true or false) end
+end
+
+local function styleFoldButton(b, v)
+  if not b then return end
+  local folded = BV.allCollapsed(v)
+  local st = b.hovered and PAL.foldHover or (folded and PAL.foldAll or PAL.foldIdle)
+  paintColor(b.bg, st.fill)
+  for _, e in ipairs(b.edges) do paintColor(e, st.edge) end
+  if b.label then b.label:SetTextColor(st.text[1], st.text[2], st.text[3]) end
+end
+
+local function makeBorderEdges(host, layer, sublevel)
+  local top = host:CreateTexture(nil, layer or "BORDER", nil, sublevel)
+  top:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+  top:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
+  top:SetHeight(1)
+  local bot = host:CreateTexture(nil, layer or "BORDER", nil, sublevel)
+  bot:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 0)
+  bot:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0)
+  bot:SetHeight(1)
+  local left = host:CreateTexture(nil, layer or "BORDER", nil, sublevel)
+  left:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 0)
+  left:SetWidth(1)
+  local right = host:CreateTexture(nil, layer or "BORDER", nil, sublevel)
+  right:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0)
+  right:SetWidth(1)
+  return { top, bot, left, right }
 end
 
 -- A single filter chip (CheckButton): solid dark pill with 1px border, optional icon, label+count, and tooltip.
@@ -160,23 +345,7 @@ local function makeChip(v, name, key, isAll)
   b.bg = b:CreateTexture(nil, "BACKGROUND")
   b.bg:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
   b.bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-  local top = b:CreateTexture(nil, "BORDER")
-  top:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-  top:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
-  top:SetHeight(1)
-  local bot = b:CreateTexture(nil, "BORDER")
-  bot:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
-  bot:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
-  bot:SetHeight(1)
-  local left = b:CreateTexture(nil, "BORDER")
-  left:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-  left:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
-  left:SetWidth(1)
-  local right = b:CreateTexture(nil, "BORDER")
-  right:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
-  right:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
-  right:SetWidth(1)
-  b.edges = { top, bot, left, right }
+  b.edges = makeBorderEdges(b, "BORDER")
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
   hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
@@ -202,109 +371,288 @@ local function makeChip(v, name, key, isAll)
     return b.section and b.section.label
   end, function()
     local n = b.n or 0
-    local cnt = n == 1 and "1 item" or (n .. " items")
+    local cnt = plural(n, "item", "items")
     return cnt .. "\n" .. (b.isAll and "Click: show all categories" or "Click: filter (multi-select)")
   end)
   styleChip(b, isAll, false)
   return b
 end
 
--- Lays out the 6 filter chips across v.width: full labels when wide, short labels when medium, icon+count when narrow.
+-- Compact Fold / Unfold toggle at the right end of the filter bar.
+local function makeFoldButton(v, name)
+  local b = x.newFrame("Button", name, v.filterBar)
+  if not b then return nil end
+  b:SetHeight(BV.CHIP_H)
+  try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  b.bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  b.edges = makeBorderEdges(b, "BORDER")
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.label:SetJustifyH("CENTER")
+  b:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then return end
+    clickSound()
+    if BV.allCollapsed(v) then
+      pcall(BV.expandAll, v)
+    else
+      pcall(BV.collapseAll, v)
+    end
+  end)
+  b:SetScript("OnEnter", function(self)
+    self.hovered = true
+    styleFoldButton(self, v)
+    local tt = GameTooltip
+    if tt then
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      local folded = BV.allCollapsed(v)
+      try(tt.SetText, tt, folded and "Expand all categories" or "Collapse all categories")
+      try(tt.AddLine, tt, folded and "Opens every category and sub-category." or "Folds all visible categories for a quick overview.", 1, 1, 1, true)
+      try(tt.Show, tt)
+    end
+  end)
+  b:SetScript("OnLeave", function(self)
+    self.hovered = false
+    styleFoldButton(self, v)
+    x.hideTooltip()
+  end)
+  styleFoldButton(b, v)
+  return b
+end
+
+-- Lays out the 6 filter chips + Fold/Unfold toggle across v.width with zero overlap across full/short/compact widths.
 function BV.layoutFilters(v)
   if not (v.filterBar and v.allButton) then return end
   local w = math.max(180, v.width)
-  local mode = w >= 490 and "full" or (w >= 400 and "short" or "compact")
-  v.filterMode = mode
   local gap = 4
   local buttons = v.filterButtons
-  local widths, total = {}, 0
-  for i, b in ipairs(buttons) do
-    local n = b.n or 0
-    local text
-    if b.isAll then
-      text = "All " .. n
-    elseif mode == "full" then
-      text = (b.section and b.section.label or "") .. " " .. n
-    elseif mode == "short" then
-      text = (b.section and b.section.short or "") .. " " .. n
-    else
-      text = tostring(n)
-    end
-    b.label:SetText(text)
-    local tw = num(try(b.label.GetStringWidth, b.label), #text * 5)
-    local bw
-    if b.isAll then
-      b.label:ClearAllPoints()
-      b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
-      bw = math.max(44, math.ceil(tw) + 12)
-    else
-      b.label:ClearAllPoints()
-      b.label:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
-      b.label:SetJustifyH("LEFT")
-      bw = math.max(mode == "compact" and 44 or 54, 5 + 15 + 4 + math.ceil(tw) + 6)
-    end
-    widths[i] = bw
-    total = total + bw + (i > 1 and gap or 0)
+  local fb = v.foldButton
+  local folded = BV.allCollapsed(v)
+
+  -- Steady width for fold button per mode so toggling Fold <-> Unfold never shifts the bar's geometry.
+  local function foldWidthFor(mode)
+    if not fb then return 0 end
+    if mode == "compact" then return 26 end
+    fb.label:SetText("+ Unfold")
+    local w1 = num(try(fb.label.GetStringWidth, fb.label), 42)
+    fb.label:SetText("- Fold")
+    local w2 = num(try(fb.label.GetStringWidth, fb.label), 32)
+    return math.max(54, math.ceil(math.max(w1, w2)) + 12)
   end
-  -- If total exceeds available width (e.g. font width slightly larger than threshold), fall back to compact or scale evenly.
-  if total > w and mode ~= "compact" then
-    v.filterMode = "compact"
-    total = 0
+
+  local function measureMode(mode)
+    local widths, total = {}, 0
     for i, b in ipairs(buttons) do
       local n = b.n or 0
-      local text = b.isAll and ("All " .. n) or tostring(n)
+      local text
+      if b.isAll then
+        text = "All " .. n
+      elseif mode == "full" then
+        text = (b.section and b.section.label or "") .. " " .. n
+      elseif mode == "short" then
+        text = (b.section and b.section.short or "") .. " " .. n
+      else
+        text = tostring(n)
+      end
       b.label:SetText(text)
       local tw = num(try(b.label.GetStringWidth, b.label), #text * 5)
-      local bw = b.isAll and math.max(42, math.ceil(tw) + 10) or math.max(40, 5 + 15 + 4 + math.ceil(tw) + 6)
+      local bw
+      if b.isAll then
+        bw = math.max(mode == "compact" and 40 or 44, math.ceil(tw) + (mode == "compact" and 10 or 12))
+      else
+        bw = math.max(mode == "compact" and 40 or 54, 5 + 15 + 4 + math.ceil(tw) + 6)
+      end
       widths[i] = bw
       total = total + bw + (i > 1 and gap or 0)
     end
+    local fw = foldWidthFor(mode)
+    local grand = total + (fw > 0 and (gap + fw) or 0)
+    return widths, total, fw, grand
   end
-  if total > w then
-    local avail = math.max(120, w - gap * (#buttons - 1))
-    local scale = avail / math.max(1, total - gap * (#buttons - 1))
-    for i = 1, #widths do widths[i] = math.max(28, math.floor(widths[i] * scale)) end
+
+  local chosenMode, widths, chipsTotal, foldW, grand = "compact", nil, 0, 0, 0
+  for _, candidate in ipairs({ "full", "short", "compact" }) do
+    local cw, ct, fw, gt = measureMode(candidate)
+    chosenMode, widths, chipsTotal, foldW, grand = candidate, cw, ct, fw, gt
+    if gt <= w then break end
   end
+  v.filterMode = chosenMode
+
+  if grand > w then
+    local chipCount = #buttons
+    local avail = math.max(120, w - (foldW > 0 and (foldW + gap) or 0) - gap * (chipCount - 1))
+    local raw = math.max(1, chipsTotal - gap * (chipCount - 1))
+    local scale = avail / raw
+    for i = 1, #widths do widths[i] = math.max(24, math.floor(widths[i] * scale)) end
+  end
+
   local cx = 0
   for i, b in ipairs(buttons) do
+    b.label:ClearAllPoints()
+    if b.isAll then
+      b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+      b.label:SetJustifyH("CENTER")
+    else
+      b.label:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+      b.label:SetJustifyH("LEFT")
+    end
     b:ClearAllPoints()
     b:SetSize(widths[i], BV.CHIP_H)
     b:SetPoint("TOPLEFT", v.filterBar, "TOPLEFT", cx, -3)
     cx = cx + widths[i] + gap
   end
+
+  if fb then
+    if chosenMode == "compact" then
+      fb.label:SetText(folded and "+" or "-")
+    else
+      fb.label:SetText(folded and "+ Unfold" or "- Fold")
+    end
+    fb:ClearAllPoints()
+    fb:SetSize(foldW, BV.CHIP_H)
+    fb:SetPoint("TOPLEFT", v.filterBar, "TOPLEFT", math.max(cx, w - foldW), -3)
+    styleFoldButton(fb, v)
+    fb:Show()
+  end
 end
 
--- A line of the item area: a section band, a family sub-header, or a row of item slots.
+-- Applies normal or antique-gold hover visuals to a section or sub-category header line.
+local function applyHeaderStyle(l)
+  if not (l and l.hit) then return end
+  local hov = l.hovered and true or false
+  if l.sectionHeader then
+    if hov then l.hoverBg:Show() else l.hoverBg:Hide() end
+    paintColor(l.hoverBg, PAL.secHover)
+    paintColor(l.band, PAL.secBand)
+    paintColor(l.bar, hov and PAL.secBarHover or PAL.secBar)
+    paintColor(l.edgeTop, hov and PAL.secEdgeHover or PAL.secEdgeTop)
+    paintColor(l.edgeBot, hov and PAL.secEdgeHover or PAL.secEdgeBot)
+    paintColor(l.toggleBg, PAL.secToggleBg)
+    for _, e in ipairs(l.toggleEdges) do paintColor(e, hov and PAL.secToggleEdgeHover or PAL.secToggleEdge) end
+    local tc = hov and PAL.secToggleTextHover or PAL.secToggleText
+    l.toggle:SetTextColor(tc[1], tc[2], tc[3])
+    local lc = hov and PAL.secTitleHover or PAL.secTitle
+    l.label:SetTextColor(lc[1], lc[2], lc[3])
+    local sc = l.collapsed and PAL.secSubFold or PAL.secSub
+    l.sub:SetTextColor(sc[1], sc[2], sc[3])
+  elseif l.header then
+    if hov then l.hoverBg:Show() else l.hoverBg:Hide() end
+    paintColor(l.hoverBg, PAL.famHover)
+    paintColor(l.band, PAL.famBand)
+    paintColor(l.bar, hov and PAL.famBarHover or PAL.famBar)
+    paintColor(l.edgeBot, hov and PAL.famEdgeHover or PAL.famEdgeBot)
+    paintColor(l.catRail, hov and PAL.catRailHover or PAL.catRail)
+    paintColor(l.toggleBg, PAL.famToggleBg)
+    for _, e in ipairs(l.toggleEdges) do paintColor(e, hov and PAL.famToggleEdgeHover or PAL.famToggleEdge) end
+    local tc = hov and PAL.famToggleTextHover or PAL.famToggleText
+    l.toggle:SetTextColor(tc[1], tc[2], tc[3])
+    local lc = hov and PAL.famTitleHover or PAL.famTitle
+    l.label:SetTextColor(lc[1], lc[2], lc[3])
+    local sc = l.collapsed and PAL.famSubFold or PAL.famSub
+    l.sub:SetTextColor(sc[1], sc[2], sc[3])
+  end
+end
+
+-- A line of the item area: a collapsible section band, a collapsible family sub-header, or an indented row of item slots.
 local function makeLine(v, i)
   local l = x.newFrame("Frame", nil, v.list)
   if not l then return nil end
-  l.band = l:CreateTexture(nil, "BACKGROUND")
-  l.band:SetPoint("TOPLEFT", l, "TOPLEFT", 0, -2)
-  l.band:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", 0, 2)
-  ui.paint(l.band, SEC_BAND)
-  l.band:Hide()
-  l.bar = l:CreateTexture(nil, "BORDER")
-  l.bar:SetPoint("TOPLEFT", l.band, "TOPLEFT", 0, 0)
-  l.bar:SetPoint("BOTTOMLEFT", l.band, "BOTTOMLEFT", 0, 0)
+
+  -- Tree-guide rails and dark recessed well for item rows (live on l so they sit outside indented headers/slots)
+  l.rowWell = l:CreateTexture(nil, "BACKGROUND", nil, 0)
+  l.rowWell:Hide()
+  l.catRail = l:CreateTexture(nil, "BACKGROUND", nil, 1)
+  l.catRail:SetWidth(1)
+  paintColor(l.catRail, PAL.catRail)
+  l.catRail:Hide()
+  l.famRail = l:CreateTexture(nil, "BACKGROUND", nil, 1)
+  l.famRail:SetWidth(1)
+  paintColor(l.famRail, PAL.famRail)
+  l.famRail:Hide()
+
+  -- Clickable header button (shown for section headers & family sub-headers; hidden for item rows so deposits pass through)
+  local hit = x.newFrame("Button", nil, l)
+  try(hit.RegisterForClicks, hit, "LeftButtonUp", "RightButtonUp")
+  try(hit.EnableMouseWheel, hit, true)
+  hit:SetScript("OnMouseWheel", function(_, delta) BV.scroll(v, v.offset - delta) end)
+  hit:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then return end
+    if l.sectionHeader and l.sectionKey then
+      clickSound()
+      pcall(BV.toggleSection, v, l.sectionKey)
+    elseif l.header and l.familySecKey and l.familyKey then
+      clickSound()
+      pcall(BV.toggleFamily, v, l.familySecKey, l.familyKey)
+    end
+  end)
+  hit:SetScript("OnEnter", function(self)
+    l.hovered = true
+    applyHeaderStyle(l)
+    local tt = GameTooltip
+    if tt and l.tipTitle then
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      try(tt.SetText, tt, l.tipTitle)
+      if l.tipBody then
+        try(tt.AddLine, tt, l.tipBody, 1, 1, 1, true)
+      end
+      try(tt.Show, tt)
+    end
+  end)
+  hit:SetScript("OnLeave", function()
+    l.hovered = false
+    applyHeaderStyle(l)
+    x.hideTooltip()
+  end)
+  hit:Hide()
+  l.hit = hit
+
+  l.band = hit:CreateTexture(nil, "BACKGROUND", nil, 0)
+  l.band:SetAllPoints(hit)
+  l.hoverBg = hit:CreateTexture(nil, "BACKGROUND", nil, 2)
+  l.hoverBg:SetAllPoints(hit)
+  l.hoverBg:Hide()
+
+  l.bar = hit:CreateTexture(nil, "BORDER", nil, 1)
+  l.bar:SetPoint("TOPLEFT", hit, "TOPLEFT", 0, 0)
+  l.bar:SetPoint("BOTTOMLEFT", hit, "BOTTOMLEFT", 0, 0)
   l.bar:SetWidth(3)
-  ui.paint(l.bar, SEC_BAR)
-  l.bar:Hide()
-  l.icon = l:CreateTexture(nil, "ARTWORK")
+
+  l.edgeTop = hit:CreateTexture(nil, "BORDER", nil, 2)
+  l.edgeTop:SetPoint("TOPLEFT", hit, "TOPLEFT", 3, 0)
+  l.edgeTop:SetPoint("TOPRIGHT", hit, "TOPRIGHT", 0, 0)
+  l.edgeTop:SetHeight(1)
+
+  l.edgeBot = hit:CreateTexture(nil, "BORDER", nil, 2)
+  l.edgeBot:SetPoint("BOTTOMLEFT", hit, "BOTTOMLEFT", 3, 0)
+  l.edgeBot:SetPoint("BOTTOMRIGHT", hit, "BOTTOMRIGHT", 0, 0)
+  l.edgeBot:SetHeight(1)
+
+  -- Recessed toggle box (`[-]` / `[+]`) inside the header
+  local tbox = x.newFrame("Frame", nil, hit)
+  tbox:SetSize(14, 14)
+  tbox:SetPoint("LEFT", hit, "LEFT", 9, 0)
+  l.toggleBox = tbox
+  l.toggleBg = tbox:CreateTexture(nil, "BACKGROUND", nil, 0)
+  l.toggleBg:SetPoint("TOPLEFT", tbox, "TOPLEFT", 1, -1)
+  l.toggleBg:SetPoint("BOTTOMRIGHT", tbox, "BOTTOMRIGHT", -1, 1)
+  l.toggleEdges = makeBorderEdges(tbox, "BORDER", 1)
+  l.toggle = tbox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  l.toggle:SetPoint("CENTER", tbox, "CENTER", 0, 0)
+  l.toggle:SetJustifyH("CENTER")
+
+  l.icon = hit:CreateTexture(nil, "ARTWORK", nil, 1)
   l.icon:SetSize(16, 16)
-  l.icon:SetPoint("LEFT", l, "LEFT", 6, 0)
-  l.label = l:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  l.icon:SetPoint("LEFT", tbox, "RIGHT", 6, 0)
+
+  l.label = hit:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   l.label:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
   l.label:SetJustifyH("LEFT")
-  l.sub = l:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  l.sub:SetPoint("RIGHT", l, "RIGHT", -6, 0)
+
+  l.sub = hit:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  l.sub:SetPoint("RIGHT", hit, "RIGHT", -8, 0)
   l.sub:SetJustifyH("RIGHT")
-  ui.textIn(l.sub, ui.LOOK.quiet)
-  l.sub:Hide()
-  l.rule = l:CreateTexture(nil, "BACKGROUND")
-  l.rule:SetPoint("BOTTOMLEFT", l, "BOTTOMLEFT", 0, 2)
-  l.rule:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", 0, 2)
-  l.rule:SetHeight(1)
-  ui.paint(l.rule, ui.LOOK.group.rule)
+
   l.slots = {}
   try(l.EnableMouseWheel, l, true)
   l:SetScript("OnMouseWheel", function(_, delta) BV.scroll(v, v.offset - delta) end)
@@ -317,7 +665,7 @@ local function slotButton(v, l, i)
   if b then return b end
   b = ui.itemButton(l, BV.SLOT)
   if not b then return nil end
-  b:SetPoint("TOPLEFT", l, "TOPLEFT", 2 + (i - 1) * (BV.SLOT + BV.GAP), -1)
+  b:SetPoint("TOPLEFT", l, "TOPLEFT", BV.SLOT_INDENT + (i - 1) * (BV.SLOT + BV.GAP), -2)
   try(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
   try(b.RegisterForDrag, b, "LeftButton")
   b:SetScript("OnClick", function(self, button) if self.entry then pcall(BV.click, v, self.entry, button) end end)
@@ -332,13 +680,15 @@ local function slotButton(v, l, i)
 end
 
 local function computeColumns(width)
-  local avail = math.max(BV.SLOT, width - BV.SCROLL_W - 4)
+  local avail = math.max(BV.SLOT, width - BV.SCROLL_W - BV.SLOT_INDENT - 2)
   return math.max(1, math.floor((avail + BV.GAP) / (BV.SLOT + BV.GAP)))
 end
 
 function BV.new(host, opts)
   local v = { opts = opts or {}, live = opts and opts.live, mode = opts and opts.mode or "bank",
-    tabs = {}, filterButtons = {}, filters = {}, lines = {}, offset = 0, entries = {}, flat = {} }
+    tabs = {}, filterButtons = {}, filters = {}, lines = {}, offset = 0, entries = {}, flat = {},
+    collapsedSections = {}, collapsedFamilies = {} }
+  loadCollapsed(v)
   local f = x.newFrame("Frame", nil, host)
   if not f then return nil end
   v.frame = f
@@ -347,7 +697,7 @@ function BV.new(host, opts)
   f:SetSize(v.width, v.height)
   v.columns = computeColumns(v.width)
 
-  -- Horizontal filter strip across the top (All + 5 category filter chips)
+  -- Horizontal filter strip across the top (All + 5 category filter chips + Fold/Unfold toggle)
   local bar = x.newFrame("Frame", nil, f)
   bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
   bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
@@ -371,6 +721,7 @@ function BV.new(host, opts)
       v.filterButtons[#v.filterButtons + 1] = t
     end
   end
+  v.foldButton = makeFoldButton(v, prefix and (prefix .. "FoldAll") or nil)
   BV.layoutFilters(v)
 
   -- Continuous scrollable item area below the filter strip
@@ -457,18 +808,19 @@ function BV.scroll(v, offset)
 end
 
 local function lineHeight(d)
-  if d.sectionHeader then return BV.SEC_H end
+  if d.sectionHeader then return BV.SEC_H + (d.topGap or 0) end
   if d.header then return BV.HEAD_H end
-  return BV.SLOT + BV.GAP
+  return BV.SLOT + BV.GAP + (d.bottomGap or 0)
 end
 
 function BV.draw(v)
-  local search = BV.searchText(v)
+  local search = trimmedSearch(v)
+  local searching = search ~= ""
   local data = BV.arrange(v.entries, search)
   v.data = data
   local filtered = BV.isFiltered(v)
 
-  -- Update All button + 5 category filter chips
+  -- Update All button + 5 category filter chips + Fold/Unfold toggle
   if v.allButton then
     v.allButton.n = data.total
     v.allButton:SetChecked(not filtered)
@@ -486,18 +838,35 @@ function BV.draw(v)
   end
   BV.layoutFilters(v)
 
-  -- Flatten all active non-empty sections into one continuous scroll list
+  -- Flatten all active non-empty sections into one continuous scroll list, respecting collapse state (auto-expanded while searching)
   local flat, firstSection = {}, nil
   for _, sec in ipairs(data.tabs) do
     if sec.count > 0 and (not filtered or v.filters[sec.key]) then
+      local topGap = firstSection and BV.SEC_GAP or 0
       if not firstSection then firstSection = sec end
-      flat[#flat + 1] = { sectionHeader = sec }
-      for _, fam in ipairs(sec.families) do
-        flat[#flat + 1] = { header = fam }
-        for i = 1, #fam.entries, v.columns do
-          local row = {}
-          for j = i, math.min(#fam.entries, i + v.columns - 1) do row[#row + 1] = fam.entries[j] end
-          flat[#flat + 1] = { slots = row }
+      local secCollapsed = (not searching) and (v.collapsedSections and v.collapsedSections[sec.key] and true or false)
+      flat[#flat + 1] = { sectionHeader = sec, topGap = topGap, collapsed = secCollapsed,
+        groupCount = #sec.families, searching = searching }
+      if not secCollapsed then
+        for fi, fam in ipairs(sec.families) do
+          local famId = sec.key .. ":" .. fam.key
+          local famCollapsed = (not searching) and (v.collapsedFamilies and v.collapsedFamilies[famId] and true or false)
+          local isLastFam = fi == #sec.families
+          flat[#flat + 1] = { header = fam, secKey = sec.key, collapsed = famCollapsed,
+            sectionLast = isLastFam and famCollapsed, searching = searching }
+          if not famCollapsed then
+            local totalRows = math.max(1, math.ceil(#fam.entries / v.columns))
+            local rowIdx = 0
+            for idx = 1, #fam.entries, v.columns do
+              rowIdx = rowIdx + 1
+              local row = {}
+              for j = idx, math.min(#fam.entries, idx + v.columns - 1) do row[#row + 1] = fam.entries[j] end
+              local isLastRow = rowIdx == totalRows
+              flat[#flat + 1] = { slots = row, rowIdx = rowIdx,
+                bottomGap = isLastRow and BV.FAM_GAP or 0,
+                sectionLast = isLastFam and isLastRow }
+            end
+          end
         end
       end
     end
@@ -519,54 +888,124 @@ function BV.draw(v)
   local picked = v.opts.picked and v.opts.picked()
   while flat[i] and y + lineHeight(flat[i]) <= listH do
     local d = flat[i]
+    local lh = lineHeight(d)
     n = n + 1
     local l = v.lines[n] or makeLine(v, n)
     if not l then break end
     l:ClearAllPoints()
     l:SetPoint("TOPLEFT", v.list, "TOPLEFT", 0, -y)
     l:SetPoint("TOPRIGHT", v.list, "TOPRIGHT", 0, -y)
-    l:SetHeight(lineHeight(d))
+    l:SetHeight(lh)
     l.sectionHeader = d.sectionHeader and true or false
     l.header = d.header and true or false
+    l.collapsed = d.collapsed and true or false
+    l.hovered = false
     if d.sectionHeader then
-      l.band:Show()
-      l.bar:Show()
+      local sec = d.sectionHeader
+      l.sectionKey, l.familySecKey, l.familyKey = sec.key, nil, nil
+      l.rowWell:Hide()
+      l.catRail:Hide()
+      l.famRail:Hide()
+      l.hit:ClearAllPoints()
+      l.hit:SetPoint("TOPLEFT", l, "TOPLEFT", 0, -(d.topGap or 0))
+      l.hit:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", 0, 0)
+      l.bar:SetWidth(3)
+      l.edgeTop:ClearAllPoints()
+      l.edgeTop:SetPoint("TOPLEFT", l.hit, "TOPLEFT", 3, 0)
+      l.edgeTop:SetPoint("TOPRIGHT", l.hit, "TOPRIGHT", 0, 0)
+      l.edgeTop:Show()
+      l.edgeBot:ClearAllPoints()
+      l.edgeBot:SetPoint("BOTTOMLEFT", l.hit, "BOTTOMLEFT", 3, 0)
+      l.edgeBot:SetPoint("BOTTOMRIGHT", l.hit, "BOTTOMRIGHT", 0, 0)
+      l.edgeBot:Show()
+      l.toggleBox:ClearAllPoints()
+      l.toggleBox:SetSize(14, 14)
+      l.toggleBox:SetPoint("LEFT", l.hit, "LEFT", 9, 0)
+      l.toggle:SetFontObject(GameFontNormalSmall)
+      l.toggle:SetText(d.collapsed and "+" or "-")
       l.icon:ClearAllPoints()
       l.icon:SetSize(16, 16)
-      l.icon:SetPoint("LEFT", l, "LEFT", 8, 0)
-      l.icon:SetTexture(d.sectionHeader.icon)
+      l.icon:SetPoint("LEFT", l.toggleBox, "RIGHT", 6, 0)
+      l.icon:SetTexture(sec.icon)
       l.icon:Show()
+      l.label:ClearAllPoints()
+      l.label:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
       l.label:SetFontObject(GameFontNormal)
-      l.label:SetTextColor(1, 0.82, 0)
-      l.label:SetText(d.sectionHeader.label)
+      l.label:SetText(sec.label)
       l.label:Show()
-      local cnt = d.sectionHeader.count
-      l.sub:SetText(cnt == 1 and "1 item" or (cnt .. " items"))
+      local itemStr = plural(sec.count, "item", "items")
+      local grpStr = plural(d.groupCount or #sec.families, "group", "groups")
+      l.sub:SetText(d.collapsed and (itemStr .. " \194\183 collapsed") or (itemStr .. " \194\183 " .. grpStr))
       l.sub:Show()
-      l.rule:Hide()
+      l.tipTitle = sec.label
+      local action = d.searching and "Showing search matches" or (d.collapsed and "Click to expand" or "Click to collapse")
+      l.tipBody = itemStr .. ", " .. grpStr .. "\n" .. action
+      l.hit:Show()
+      l.hovered = try(l.hit.IsMouseOver, l.hit) == true
+      applyHeaderStyle(l)
       for _, b in ipairs(l.slots) do b:Hide() end
     elseif d.header then
-      l.band:Hide()
-      l.bar:Hide()
+      local fam = d.header
+      l.sectionKey, l.familySecKey, l.familyKey = nil, d.secKey, fam.key
+      l.rowWell:Hide()
+      l.famRail:Hide()
+      l.catRail:ClearAllPoints()
+      l.catRail:SetPoint("TOPLEFT", l, "TOPLEFT", 3, 0)
+      l.catRail:SetPoint("BOTTOMLEFT", l, "BOTTOMLEFT", 3, d.sectionLast and 2 or 0)
+      l.catRail:Show()
+      l.hit:ClearAllPoints()
+      l.hit:SetPoint("TOPLEFT", l, "TOPLEFT", BV.HEAD_INDENT, -1)
+      l.hit:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", 0, 1)
+      l.bar:SetWidth(2)
+      l.edgeTop:Hide()
+      l.edgeBot:ClearAllPoints()
+      l.edgeBot:SetPoint("BOTTOMLEFT", l.hit, "BOTTOMLEFT", 2, 0)
+      l.edgeBot:SetPoint("BOTTOMRIGHT", l.hit, "BOTTOMRIGHT", 0, 0)
+      l.edgeBot:Show()
+      l.toggleBox:ClearAllPoints()
+      l.toggleBox:SetSize(12, 12)
+      l.toggleBox:SetPoint("LEFT", l.hit, "LEFT", 7, 0)
+      l.toggle:SetFontObject(GameFontHighlightSmall)
+      l.toggle:SetText(d.collapsed and "+" or "-")
       l.icon:ClearAllPoints()
       l.icon:SetSize(14, 14)
-      l.icon:SetPoint("LEFT", l, "LEFT", 8, 1)
-      l.icon:SetTexture(d.header.icon)
+      l.icon:SetPoint("LEFT", l.toggleBox, "RIGHT", 5, 0)
+      l.icon:SetTexture(fam.icon)
       l.icon:Show()
+      l.label:ClearAllPoints()
+      l.label:SetPoint("LEFT", l.icon, "RIGHT", 5, 0)
       l.label:SetFontObject(GameFontHighlightSmall)
-      l.label:SetTextColor(0.90, 0.87, 0.80)
-      l.label:SetText(d.header.label)
+      l.label:SetText(fam.label)
       l.label:Show()
-      l.sub:Hide()
-      l.rule:Show()
+      local itemStr = plural(#fam.entries, "item", "items")
+      l.sub:SetText(d.collapsed and (itemStr .. " \194\183 collapsed") or itemStr)
+      l.sub:Show()
+      l.tipTitle = fam.label
+      local action = d.searching and "Showing search matches" or (d.collapsed and "Click to expand" or "Click to collapse")
+      l.tipBody = itemStr .. "\n" .. action
+      l.hit:Show()
+      l.hovered = try(l.hit.IsMouseOver, l.hit) == true
+      applyHeaderStyle(l)
       for _, b in ipairs(l.slots) do b:Hide() end
     else
-      l.band:Hide()
-      l.bar:Hide()
-      l.icon:Hide()
-      l.label:Hide()
-      l.sub:Hide()
-      l.rule:Hide()
+      l.sectionKey, l.familySecKey, l.familyKey, l.tipTitle, l.tipBody = nil, nil, nil, nil, nil
+      l.hit:Hide()
+      local bgap = d.bottomGap or 0
+      l.catRail:ClearAllPoints()
+      l.catRail:SetPoint("TOPLEFT", l, "TOPLEFT", 3, 0)
+      l.catRail:SetPoint("BOTTOMLEFT", l, "BOTTOMLEFT", 3, d.sectionLast and bgap or 0)
+      paintColor(l.catRail, PAL.catRail)
+      l.catRail:Show()
+      l.famRail:ClearAllPoints()
+      l.famRail:SetPoint("TOPLEFT", l, "TOPLEFT", BV.HEAD_INDENT, 0)
+      l.famRail:SetPoint("BOTTOMLEFT", l, "BOTTOMLEFT", BV.HEAD_INDENT, bgap)
+      paintColor(l.famRail, PAL.famRail)
+      l.famRail:Show()
+      l.rowWell:ClearAllPoints()
+      l.rowWell:SetPoint("TOPLEFT", l, "TOPLEFT", BV.HEAD_INDENT + 3, 0)
+      l.rowWell:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", 0, bgap)
+      paintColor(l.rowWell, ((d.rowIdx or 1) % 2 == 0) and PAL.rowEven or PAL.rowOdd)
+      l.rowWell:Show()
       for j, e in ipairs(d.slots) do
         local b = slotButton(v, l, j)
         if b then BV.fillSlot(v, b, e, picked) end
@@ -574,7 +1013,7 @@ function BV.draw(v)
       for j = #d.slots + 1, #l.slots do l.slots[j]:Hide() end
     end
     l:Show()
-    y = y + lineHeight(d)
+    y = y + lh
     i = i + 1
   end
   for j = n + 1, #v.lines do v.lines[j]:Hide() end
