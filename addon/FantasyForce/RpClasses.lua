@@ -250,6 +250,36 @@ C.SELF = {
     { spell = { "Sanctity Aura", "Retribution Aura", "Devotion Aura" }, auras = AURAS } },
 }
 
+-- C.CONJURE_UP[CLASS]: conjured Unique stones/gems checked as the final step of double-tap Buff up (RpBuffs' B.up)
+-- when none of the highest known rank is carried (bags or bank). Each entry is one item family: optional reagents
+-- (bags only) and ranks ordered highest-first ({ spell, items = { item ids } }).
+C.CONJURE_UP = {
+  MAGE = {
+    { ranks = {
+      { spell = "Conjure Mana Ruby", items = { 8008 } },
+      { spell = "Conjure Mana Citrine", items = { 8007 } },
+      { spell = "Conjure Mana Jade", items = { 5513 } },
+      { spell = "Conjure Mana Agate", items = { 5514 } },
+    } },
+  },
+  WARLOCK = {
+    { reagents = SOUL_SHARD.ids, ranks = {
+      { spell = "Create Healthstone (Major)", items = { 9421, 19012, 19013 } },
+      { spell = "Create Healthstone (Greater)", items = { 5510, 19010, 19011 } },
+      { spell = "Create Healthstone", items = { 5509, 19008, 19009 } },
+      { spell = "Create Healthstone (Lesser)", items = { 5511, 19006, 19007 } },
+      { spell = "Create Healthstone (Minor)", items = { 5512, 19004, 19005 } },
+    } },
+    { reagents = SOUL_SHARD.ids, ranks = {
+      { spell = "Create Soulstone (Major)", items = { 16896 } },
+      { spell = "Create Soulstone (Greater)", items = { 16895 } },
+      { spell = "Create Soulstone", items = { 16893 } },
+      { spell = "Create Soulstone (Lesser)", items = { 16892 } },
+      { spell = "Create Soulstone (Minor)", items = { 5232 } },
+    } },
+  },
+}
+
 -- ------------------------------------------------------------------ Mage --
 C.CLASSES.MAGE = {
   { key = "mage", label = "Mage", icon = "INV_Staff_13", first = true },

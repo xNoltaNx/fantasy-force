@@ -92,11 +92,12 @@ function B.units()
   return out, subs
 end
 
--- Whether the bags hold any of these items (a group version's reagents).
-function B.carries(ids)
+-- Whether the bags (or bags and bank when includeBank is true) hold any of these items.
+function B.carries(ids, includeBank)
   local count = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  local inc = includeBank and true or false
   for _, id in ipairs(ids or {}) do
-    if snum(try(count, id), 0) > 0 then return true end
+    if snum(try(count, id, inc), 0) > 0 then return true end
   end
   return false
 end
@@ -465,6 +466,44 @@ function B.selfPick()
   return pick
 end
 
+-- Your missing conjured Unique stone/gem (C.CONJURE_UP, highest known rank per family, checked across bags and bank),
+-- when alive, carrying any required reagent in bags, and not tried a moment ago: its self-cast pick; else nil.
+function B.conjurePick()
+  local _, class = try(UnitClass, "player")
+  local families = type(C.CONJURE_UP) == "table" and C.CONJURE_UP[sstr(class):upper()] or nil
+  if type(families) ~= "table" then return nil end
+  if sbool(try(UnitIsDeadOrGhost, "player"), false) then return nil end
+  local playerName = sstr((try(UnitName, "player")))
+  local who = playerName ~= "" and playerName or "player"
+  local playerRec = { name = who }
+  for _, fam in ipairs(families) do
+    local rank
+    for _, r in ipairs(fam.ranks or {}) do
+      if A.known(r.spell) then rank = r break end
+    end
+    if rank then
+      local spell = rank.spell
+      if (not fam.reagents or B.carries(fam.reagents, false))
+        and not B.carries(rank.items, true)
+        and not B.skipped(spell, playerRec) then
+        return {
+          spell = spell,
+          base = spell,
+          unit = "player",
+          who = who,
+          name = playerName,
+          realName = true,
+          line = "/cast " .. spell,
+          conjure = true,
+          ready = B.ready(spell) and not B.onGcd(),
+          tip = "Casts " .. spell .. ".",
+        }
+      end
+    end
+  end
+  return nil
+end
+
 -- What a double tap casts now: a pick (B.pick's), or { why } when nothing's needed (some who need one out of reach:
 -- the line says so).
 function B.up()
@@ -476,6 +515,8 @@ function B.up()
     if pick and pick.line then return pick end
     if pick and pick.away then away = true end
   end
+  local conj = B.conjurePick()
+  if conj then return conj end
   return { why = away and B.ALL_IN_REACH or B.ALL }
 end
 
