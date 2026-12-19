@@ -1537,7 +1537,7 @@ function L.makeWindow()
 
   -- ESC closes cleanly via override binding (NEVER UISpecialFrames!)
   if ui.closeOnEscape then
-    ui.closeOnEscape(f, false)
+    ui.closeOnEscape(f, true)
   end
 
   return w
