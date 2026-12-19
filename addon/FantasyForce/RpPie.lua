@@ -4,8 +4,9 @@
 -- zone): nothing, and it closes. A tap (let go within TAP, never out of the middle): it stays open at the mouse, to
 -- click as the icon's wheel; Escape or a click elsewhere closes it. The key again while it's open closes it. A double
 -- tap (the key again within DOUBLE of a tap's release): the tap's pie closes, and the second release casts your next
--- buff (RpBuffs.lua's buff up), out of combat, as a slice's cast. No voice kept yet: the voice wizard's welcome, as the
--- RP icon.
+-- buff (RpBuffs.lua's buff up), out of combat, as a slice's cast; further single taps within CHAIN keep chaining buffs
+-- with zero pie opens, and trailing taps within DONE_GUARD of "All buffed." are quietly absorbed (holding >= TAP or
+-- flicking > FLICK_PX always breaks out to the wheel). No voice kept yet: the voice wizard's welcome, as the RP icon.
 --
 -- Once per character at login (out of combat; else right after combat ends), if the pie has no key yet it takes T
 -- when T is free, else G when G is free, and saves bindings; if both are taken it binds nothing and prints one line.
@@ -31,9 +32,13 @@ local try, str, print_ = ns.try, ns.str, ns.print
 local num, newFrame = x.num, x.newFrame
 local type, ipairs, pcall = type, ipairs, pcall
 
--- TAP: a press let go within this (seconds), never out of the middle, leaves the pie open to click. DOUBLE: the key
--- pressed again within this (seconds) of a tap's release is a double tap: your next buff (RpBuffs.lua's B.up).
-local P = { BUTTON = "FantasyForceRpPie", TAP = 0.2, DOUBLE = 0.35 }
+-- TAP: a press let go within this (seconds), never out of the middle, leaves the pie open to click; holding this long
+-- during a buff chain or done guard escapes back to the pie. DOUBLE: the key pressed again within this (seconds) of a
+-- tap's release is a double tap: your next buff (RpBuffs.lua's B.up). FLICK_PX: cursor travel (px) during a buff chain
+-- or done guard that breaks straight out to the pie. CHAIN: after a buff cast attempt, single taps within this
+-- (seconds) chain the next buff with zero pie opens. DONE_GUARD: after "All buffed.", trailing fast taps within this
+-- (seconds) are quietly absorbed.
+local P = { BUTTON = "FantasyForceRpPie", TAP = 0.22, DOUBLE = 0.35, FLICK_PX = 14, CHAIN = 2.2, DONE_GUARD = 0.7 }
 P.COMMAND = "CLICK " .. P.BUTTON .. ":LeftButton"
 ns.rpPie = P
 -- Players read it as the RP wheel and its key as the Wheel key (the Director, 18 Dec: "their rp wheel key"); the
@@ -118,34 +123,122 @@ end
 
 -- ------------------------------------------------------------------ the pie --
 
--- The key going down: the pie opens at the mouse, held. With it open already, it closes (that press's release does
--- nothing). Within DOUBLE of a tap's release, a double tap: the tap's pie closes, and this press's release casts your
--- next buff.
+local function hasVoice()
+  local ok, c = pcall(rp.charDB)
+  return ok and type(c) == "table" and type(c.rpVoice) == "table"
+end
+
+local function movedPast(mx, my)
+  local x, y = wheel.cursor()
+  local dx, dy = x - mx, y - my
+  return dx * dx + dy * dy > P.FLICK_PX * P.FLICK_PX
+end
+
+-- The watcher runs OnUpdate only while a press is chaining buffs or in the trailing done guard.
+function P.syncWatch()
+  local w = P.watcher
+  if not w then return end
+  local need = P.state == "buff" or P.state == "done"
+  if need then
+    if not w:IsShown() then w:Show() end
+  elseif w:IsShown() then
+    w:Hide()
+  end
+end
+
+-- Opens the pie in held mode at (mx, my) and arms each ring's gate (out of combat).
+function P.openHeld(mx, my)
+  wheel.open({ x = mx, y = my }, true)
+  if wheel.isOpen and wheel.held then
+    P.state = "held"
+    wheel.aim()
+  else
+    P.state = nil
+  end
+  local ring = ns.rpPieRing
+  if ring then pcall(ring.pressed) end -- each ring's gate where its slice is (out of combat)
+  P.syncWatch()
+end
+
+-- One frame while holding during a buff chain or done guard: moving past FLICK_PX or holding >= TAP opens the pie.
+function P.tick()
+  local state = P.state
+  if state == "buff" or state == "done" then
+    if not inCombat() and (movedPast(P.mx, P.my) or now() - num(P.t0, 0) >= P.TAP) then
+      P.buffedAt, P.doneAt = nil, nil
+      P.openHeld(P.mx, P.my)
+    end
+  else
+    P.syncWatch()
+  end
+end
+
+-- The key going down: with the pie already open, closes it (and within DOUBLE of a tap's release, enters buff mode).
+-- Out of combat while in a buff chain (within CHAIN of a buff attempt) or trailing guard (within DONE_GUARD of
+-- "All buffed."), stays closed to cast/absorb on quick tap (holding >= TAP or flicking > FLICK_PX opens the pie).
+-- Otherwise opens the pie immediately at the mouse on frame 0.
 function P.press()
   P.state = nil
   local ring = ns.rpPieRing
+  local t = now()
   local tapped = P.tappedAt
   P.tappedAt = nil
-  local double = tapped ~= nil and now() - tapped <= P.DOUBLE
-  if wheel.isOpen or double then
+  local mx, my = wheel.cursor()
+  P.mx, P.my, P.t0 = mx, my, t
+
+  local combat = inCombat()
+  local double = tapped ~= nil and t - tapped <= P.DOUBLE
+  if double then
     if wheel.isOpen then wheel.close() end
     if ring then pcall(ring.cancelled) end
-    if double then P.state = "buff" end
+    P.doneAt = nil
+    P.state = "buff"
+    P.syncWatch()
     return
   end
-  local mx, my = wheel.cursor()
-  wheel.open({ x = mx, y = my }, true)
-  if wheel.isOpen and wheel.held then P.state, P.t0 = "held", now() end
-  if ring then pcall(ring.pressed) end -- each ring's gate where its slice is (out of combat)
+  if wheel.isOpen then
+    wheel.close()
+    if ring then pcall(ring.cancelled) end
+    return
+  end
+  if combat or not hasVoice() then
+    P.buffedAt, P.doneAt = nil, nil
+    P.openHeld(mx, my)
+    return
+  end
+  if P.buffedAt ~= nil and t - P.buffedAt <= P.CHAIN then
+    if ring then pcall(ring.cancelled) end
+    P.state = "buff"
+    P.syncWatch()
+    return
+  end
+  P.buffedAt = nil
+  if P.doneAt ~= nil and t - P.doneAt <= P.DONE_GUARD then
+    if ring then pcall(ring.cancelled) end
+    P.state = "done"
+    P.syncWatch()
+    return
+  end
+  P.doneAt = nil
+  P.openHeld(mx, my)
 end
 
 -- What the release does, read where the mouse is now: the slice it's toward ({ slice }), a tap ({ tap = true }), else
--- it closes ({}); a double tap's, your next buff ({ buff = true }). Nil when the press opened nothing (the welcome, the
--- key again) or the pie closed meanwhile.
+-- it closes ({}); a buff press, your next buff ({ buff = true }); a trailing tap during DONE_GUARD, quietly absorbed
+-- ({ absorbed = true }). Nil when the press opened nothing (the welcome, the key again) or the pie closed meanwhile.
 function P.decide()
   local state = P.state
   P.state = nil
+  P.syncWatch()
+  if (state == "buff" or state == "done") and not inCombat() then
+    if movedPast(P.mx, P.my) or now() - num(P.t0, 0) >= P.TAP then
+      P.buffedAt, P.doneAt = nil, nil
+      wheel.open({ x = P.mx, y = P.my }, true)
+      if wheel.isOpen and wheel.held then state = "held" else return nil end
+    end
+  end
   if state == "buff" then return { buff = true } end
+  if state == "done" then return { absorbed = true } end
   if not (state == "held" and wheel.isOpen and wheel.held) then return nil end
   -- a ring out (RpPieRing.lua): the release is the ring's, its snippet picks
   local ring = ns.rpPieRing
@@ -157,10 +250,24 @@ function P.decide()
 end
 
 -- The release: the picked slice's left-click (the wheel's own: its line and closing, or its ring with the pie open), or
--- open to click after a tap, or closed; a double tap's: its buff's line, or why none went (RpBuffs.lua).
+-- open to click after a tap, or closed; a buff press: its buff's line or why none went (RpBuffs.lua), updating the
+-- buff-chain / done-guard window.
 function P.release(d)
-  if not d then return end
-  if d.buff then return ns.rpBuffs and ns.rpBuffs.upDone(d.pick, d.cast, d.sent) end
+  if not d or d.absorbed then return end
+  if d.buff then
+    local B = ns.rpBuffs
+    if B then B.upDone(d.pick, d.cast, d.sent) end
+    local pick = d.pick
+    if type(pick) == "table" and pick.line then
+      P.buffedAt, P.doneAt = now(), nil
+    elseif type(pick) == "table" and pick.why then
+      P.buffedAt = nil
+      if not B or pick.why ~= B.FIGHT then P.doneAt = now() end
+    else
+      P.buffedAt = nil
+    end
+    return
+  end
   if d.ring then return ns.rpPieRing.released(d.sent) end
   if not (d.slice or d.tap) then return wheel.close() end
   if d.tap then P.tappedAt = now() end
@@ -380,6 +487,11 @@ function P.event(event)
   if event == "PLAYER_REGEN_DISABLED" then
     -- the fight is about to start: the last moment the key's button may change, and the spot stops waiting
     P.setCast(nil)
+    P.buffedAt, P.doneAt = nil, nil
+    if P.state == "done" then
+      P.state = nil
+      P.syncWatch()
+    end
     if P.listening then P.listen(P.listening, false) end
   elseif event == "UPDATE_BINDINGS" then
     P.drawSpots()
@@ -393,6 +505,12 @@ function P.event(event)
 end
 
 P.make()
+local watch = newFrame("Frame", nil, UIParent)
+if watch then
+  watch:Hide()
+  watch:SetScript("OnUpdate", function() pcall(P.tick) end)
+  P.watcher = watch
+end
 local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS" }) do
