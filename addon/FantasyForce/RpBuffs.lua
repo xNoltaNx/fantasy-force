@@ -33,7 +33,19 @@ B.triedAt = {} -- when each was last tried, by spell and name: this session only
 -- Who uses mana, by class (a druid in bear form still does).
 B.MANA = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, PALADIN = true, SHAMAN = true, HUNTER = true }
 
-local function now() return num(try(GetTime), 0) end
+-- WoW 12.0 / Forever secret values: check before any truthiness test, comparison, indexing, or coercion.
+local function secret(v)
+  if type(ns.secret) == "function" then return ns.secret(v) and true or false end
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
+local function sstr(v) return not secret(v) and str(v) or "" end
+local function snum(v, d) return not secret(v) and num(v, d) or d end
+local function sbool(v, d)
+  if secret(v) then return d end
+  return v and true or false
+end
+
+local function now() return snum(try(GetTime), 0) end
 
 -- The C.BUFFS entry for what a situation or fly-out spell casts (by the name it casts), and that name; nil when it's
 -- not a smart one or not learned.
@@ -51,26 +63,27 @@ end
 -- first, then the rest. Never a pet. And each group member's party, by name (a raid's group; out of one, all 1).
 function B.units()
   local out, subs = { "target", "player" }, {}
-  local me = str((try(UnitName, "player")))
-  subs[me] = 1
-  if try(IsInRaid) then
+  local me = sstr((try(UnitName, "player")))
+  if me ~= "" then subs[me] = 1 end
+  if sbool(try(IsInRaid), false) then
     local raid, mine = {}, 1
-    for i = 1, num(try(GetNumGroupMembers), 0) do
+    for i = 1, snum(try(GetNumGroupMembers), 0) do
       local unit = "raid" .. i
-      local name = str((try(UnitName, unit)))
+      local name = sstr((try(UnitName, unit)))
       local _, _, sub = try(GetRaidRosterInfo, i)
-      raid[#raid + 1] = { unit = unit, sub = num(sub, 1) }
-      if name ~= "" then subs[name] = num(sub, 1) end
-      if name == me or try(UnitIsUnit, unit, "player") then mine = num(sub, 1) end
+      local subNum = snum(sub, 1)
+      raid[#raid + 1] = { unit = unit, sub = subNum }
+      if name ~= "" then subs[name] = subNum end
+      if (me ~= "" and name == me) or sbool(try(UnitIsUnit, unit, "player"), false) then mine = subNum end
     end
-    subs[me] = mine
+    if me ~= "" then subs[me] = mine end
     for _, r in ipairs(raid) do if r.sub == mine then out[#out + 1] = r.unit end end
     for _, r in ipairs(raid) do if r.sub ~= mine then out[#out + 1] = r.unit end end
   else
     for i = 1, 4 do
       local unit = "party" .. i
       out[#out + 1] = unit
-      local name = str((try(UnitName, unit)))
+      local name = sstr((try(UnitName, unit)))
       if name ~= "" then subs[name] = 1 end
     end
   end
@@ -81,94 +94,136 @@ end
 function B.carries(ids)
   local count = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
   for _, id in ipairs(ids or {}) do
-    if num(try(count, id), 0) > 0 then return true end
+    if snum(try(count, id), 0) > 0 then return true end
   end
   return false
 end
 
 -- A unit's buffs: { [name] = when it ends (GetTime's; huge: never) }. The game's C_UnitAuras, else UnitAura.
+-- Secret aura entries are skipped rather than breaking out of the loop so later slots are still read.
 function B.auras(unit)
   local out = {}
   local ua = type(C_UnitAuras) == "table" and C_UnitAuras or nil
   local byIndex = ua and (ua.GetAuraDataByIndex or ua.GetBuffDataByIndex) or nil
   local byBuff = ua and not ua.GetAuraDataByIndex and ua.GetBuffDataByIndex ~= nil
   for i = 1, 100 do
-    local name, ends
+    local name, ends, skip
     if byIndex then
       local d = byBuff and try(byIndex, unit, i) or try(byIndex, unit, i, "HELPFUL")
-      if type(d) == "table" then name, ends = d.name, d.expirationTime end
+      if secret(d) then
+        skip = true
+      elseif type(d) ~= "table" then
+        break
+      else
+        name, ends = d.name, d.expirationTime
+        if secret(name) or type(name) ~= "string" then skip = true end
+      end
     else
       local n, _, _, _, _, e = try(UnitAura, unit, i, "HELPFUL")
-      name, ends = n, e
+      if secret(n) then
+        skip = true
+      elseif type(n) ~= "string" then
+        break
+      else
+        name, ends = n, e
+      end
     end
-    if type(name) ~= "string" then break end
-    ends = num(ends, 0)
-    local e = ends > 0 and ends or huge
-    if not out[name] or e > out[name] then out[name] = e end
+    if not skip then
+      ends = snum(ends, 0)
+      local e = ends > 0 and ends or huge
+      if not out[name] or e > out[name] then out[name] = e end
+    end
   end
   return out
 end
 
 -- Whether you may help the unit (never an enemy): the game's UnitCanAssist, else not one you can attack.
 function B.friend(unit)
-  if type(UnitCanAssist) == "function" then return try(UnitCanAssist, "player", unit) and true or false end
-  return not try(UnitCanAttack, "player", unit)
+  local checked = false
+  if type(UnitCanAssist) == "function" then
+    checked = true
+    local ok = try(UnitCanAssist, "player", unit)
+    if not secret(ok) then return ok and true or false end
+  end
+  if type(UnitCanAttack) == "function" then
+    checked = true
+    local foe = try(UnitCanAttack, "player", unit)
+    if not secret(foe) then return not foe end
+  end
+  return not checked
 end
 
 -- A known spell's numeric spellID, when the game gives one (for C_Spell.IsSpellInRange when a spell name returns nil).
 function B.spellId(spell)
   if type(C_Spell) == "table" and C_Spell.GetSpellInfo then
     local info = try(C_Spell.GetSpellInfo, spell)
-    if type(info) == "table" and type(info.spellID) == "number" then return info.spellID end
+    if not secret(info) and type(info) == "table" and not secret(info.spellID) and type(info.spellID) == "number" then
+      return info.spellID
+    end
   end
   local _, _, _, _, _, _, id = try(GetSpellInfo, spell)
-  return type(id) == "number" and id or nil
+  return (not secret(id) and type(id) == "number") and id or nil
 end
 
 -- Whether the unit is in the spell's range: the game's spell range (boolean true/false or Classic 1/0; trying spellID
--- if the name returns nil), else a group member's 40 yards (UnitInRange). When range APIs exist and none can confirm
--- the unit is in range (e.g. IsSpellInRange nil and UnitInRange false, false), treat as out of reach rather than
--- assuming in range and speaking a line for a cast that fails.
+-- if the name returns nil), else a group member's 40 yards (UnitInRange), else CheckInteractDistance(unit, 4) (28 yd
+-- follow distance, working on friendly targets outside your party and unchecked instance units). When range APIs exist
+-- and none can confirm the unit is in range, treat as out of reach rather than assuming in range and speaking a line
+-- for a cast that fails.
 function B.inRange(unit, spell)
   if unit == "player" then return true end
   local r, hasApi = nil, false
   if type(C_Spell) == "table" and C_Spell.IsSpellInRange then
     hasApi = true
     r = try(C_Spell.IsSpellInRange, spell, unit)
+    if secret(r) then r = nil end
     if r == nil then
       local id = B.spellId(spell)
-      if id then r = try(C_Spell.IsSpellInRange, id, unit) end
+      if id then
+        r = try(C_Spell.IsSpellInRange, id, unit)
+        if secret(r) then r = nil end
+      end
     end
   end
   if r == nil and type(IsSpellInRange) == "function" then
     hasApi = true
     r = try(IsSpellInRange, spell, unit)
+    if secret(r) then r = nil end
   end
   if r ~= nil then return r == true or r == 1 end
   if type(UnitInRange) == "function" then
     hasApi = true
-    local yes, checked = try(UnitInRange, unit)
-    if checked then return yes and true or false end
-    return false
+    local inR, checked = try(UnitInRange, unit)
+    if not secret(checked) and checked then
+      if not secret(inR) then return inR and true or false end
+    end
+  end
+  if type(CheckInteractDistance) == "function" then
+    hasApi = true
+    local near = try(CheckInteractDistance, unit, 4)
+    if not secret(near) and near ~= nil then return near == true or near == 1 end
   end
   return not hasApi
 end
 
--- Whether the game says yes, or has no such call.
+-- Whether the game says yes, or has no such call (or returned a secret value).
 local function yes(fn, ...)
   if type(fn) ~= "function" then return true end
-  return try(fn, ...) and true or false
+  local v = try(fn, ...)
+  if secret(v) then return true end
+  return v and true or false
 end
 
 -- What the game says of a unit for this buff: { unit, name, class, left (seconds of it left; nil: missing), need
 -- (missing it; for a resurrection, dead), reach (alive, or for a resurrection dead and not being brought back already,
 -- and not you; connected, visible and in range) }, or nil for nobody to buff there (no player, an enemy).
 function B.read(unit, spec, spell)
-  if not try(UnitExists, unit) or not try(UnitIsPlayer, unit) then return nil end
+  if not sbool(try(UnitExists, unit), false) or not sbool(try(UnitIsPlayer, unit), false) then return nil end
   if unit ~= "player" and not B.friend(unit) then return nil end
-  local name = str((try(UnitName, unit)))
+  local name = sstr((try(UnitName, unit)))
   if name == "" then return nil end
   local _, class = try(UnitClass, unit)
+  class = sstr(class):upper()
   local auras, left = B.auras(unit), nil
   for _, a in ipairs(spec.auras or {}) do
     local ends = auras[a]
@@ -177,22 +232,35 @@ function B.read(unit, spec, spell)
       if not left or l > left then left = l end
     end
   end
-  local dead = try(UnitIsDeadOrGhost, unit) and true or false
+  local dead = sbool(try(UnitIsDeadOrGhost, unit), false)
   local ok = unit == "player" or (yes(UnitIsConnected, unit) and yes(UnitIsVisible, unit) and B.inRange(unit, spell))
   local need, reach
   if spec.dead then
     need = dead
-    reach = dead and ok and unit ~= "player" and not try(UnitHasIncomingResurrection, unit)
+    reach = dead and ok and unit ~= "player" and not sbool(try(UnitHasIncomingResurrection, unit), false)
   else
     need, reach = not left, ok and not dead
   end
-  return { unit = unit, name = name, class = str(class), left = left, need = need, reach = reach and true or false }
+  return { unit = unit, name = name, class = class, left = left, need = need, reach = reach and true or false }
+end
+
+-- Whether r uses mana: known mana classes first (a druid in bear form still uses mana), never Warrior/Rogue, and
+-- falling back to UnitPowerType == 0 only when the class token is unknown/empty.
+local function hasMana(r)
+  local c = sstr(r.class):upper()
+  if B.MANA[c] then return true end
+  if c == "WARRIOR" or c == "ROGUE" then return false end
+  if r.unit and type(UnitPowerType) == "function" then
+    local pt = try(UnitPowerType, r.unit)
+    if not secret(pt) and pt == 0 then return true end
+  end
+  return false
 end
 
 -- Whether r's class takes it: mana users only, or only the others, or anyone.
 function B.fits(spec, r)
-  if spec.who == "mana" then return B.MANA[r.class] and true or false end
-  if spec.who == "others" then return not B.MANA[r.class] end
+  if spec.who == "mana" then return hasMana(r) end
+  if spec.who == "others" then return not hasMana(r) end
   return true
 end
 
@@ -200,14 +268,16 @@ end
 
 -- Whether the spell can go now: not cast while another is (UnitCastingInfo), nor on its cooldown (the global one).
 function B.ready(spell)
-  if try(UnitCastingInfo, "player") or try(UnitChannelInfo, "player") then return false end
+  if sbool(try(UnitCastingInfo, "player"), false) or sbool(try(UnitChannelInfo, "player"), false) then return false end
   local start, dur
   if type(C_Spell) == "table" and C_Spell.GetSpellCooldown then
     local cd = try(C_Spell.GetSpellCooldown, spell)
-    if type(cd) == "table" then start, dur = cd.startTime, cd.duration end
+    if not secret(cd) and type(cd) == "table" then start, dur = cd.startTime, cd.duration end
   end
+  if secret(start) then start = nil end
+  if secret(dur) then dur = nil end
   if start == nil and type(GetSpellCooldown) == "function" then start, dur = try(GetSpellCooldown, spell) end
-  start, dur = num(start, 0), num(dur, 0)
+  start, dur = snum(start, 0), snum(dur, 0)
   return not (start > 0 and dur > 0 and start + dur > now())
 end
 
@@ -335,7 +405,7 @@ function B.tree()
   end
   if best then return best end
   local S = type(C_SpecializationInfo) == "table" and C_SpecializationInfo or nil
-  local idx = num(try(S and S.GetSpecialization or GetSpecialization), 0)
+  local idx = snum(try(S and S.GetSpecialization or GetSpecialization), 0)
   return idx > 0 and idx or nil
 end
 
@@ -343,7 +413,7 @@ end
 -- moment ago: its pick, on you (as B.pick's); else nil.
 function B.selfPick()
   local _, class = try(UnitClass, "player")
-  local specs = type(C.SELF) == "table" and C.SELF[str(class)] or nil
+  local specs = type(C.SELF) == "table" and C.SELF[sstr(class):upper()] or nil
   if type(specs) ~= "table" then return nil end
   local row = specs[B.tree() or 1] or specs[1]
   local spell = row and A.known(row.spell)
@@ -373,7 +443,7 @@ end
 -- Just before the double tap's release (its PreClick): out of combat, B.up's macro line and pick, the pick counted as
 -- tried; in a fight no line, and the pick says why.
 function B.upNow()
-  if try(InCombatLockdown) then return nil, { why = B.FIGHT } end
+  if sbool(try(InCombatLockdown), false) then return nil, { why = B.FIGHT } end
   local ok, pick = pcall(B.up)
   if not ok or type(pick) ~= "table" then return nil, nil end
   B.tried(pick)
@@ -459,6 +529,6 @@ local ev = ns.ffx.newFrame("Frame")
 if ev then
   pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SENT")
   ev:SetScript("OnEvent", function(_, _, unit)
-    if B.watching and unit == "player" then B.castSent = true end
+    if B.watching and not secret(unit) and unit == "player" then B.castSent = true end
   end)
 end
