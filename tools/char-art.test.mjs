@@ -1,7 +1,7 @@
 // The character page's own textures (tools/make-char-art.mjs into addon/FantasyForce/Media), read back as the game
-// gets them: the rank badge (CharBadge), a round coin whose face, where the numeral sits, is flat white (tinted bright
-// gold in the game, so the numeral's contrast is the tint's: char-panel.test.lua measures it), with no bevel or
-// engraving under the numeral.
+// gets them: the rank badge (CharBadge), Option C (Warcraft Enamel Crest Plaque, picked by the Director on
+// qr_01MA5SKJQS7RXPAAWQS2Z6): a 128x128 bevelled heraldic shield-octagon crest with jewel-cut faceted gold bevels,
+// a top-center keystone crown stud, and a deep royal-slate enamel well for high-contrast Cinzel serif numerals.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,28 +22,91 @@ function readTga(name) {
   return { w, h, at };
 }
 
+function srgbLum([r, g, b]) {
+  const lin = (v) => {
+    const x = v / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function contrastRatio(a, b) {
+  const [hi, lo] = [srgbLum(a), srgbLum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 describe('the character page textures', () => {
-  it('the rank badge: round, its face flat white under the numeral, nothing past its rim', () => {
+  it('the rank badge: 128x128 bevelled heraldic shield-octagon crest with gold bevels and royal-slate enamel well', () => {
     const t = readTga('CharBadge.tga');
-    expect(t.w).toBeGreaterThanOrEqual(64);
-    let face = 0;
+    expect(t.w).toBe(128);
+    expect(t.h).toBe(128);
+
+    // Outer corners well outside the chamfered shield-octagon are transparent
+    for (const [cx, cy] of [[2, 2], [125, 2], [2, 125], [125, 125], [12, 12], [115, 115]]) {
+      expect(t.at(cx, cy)[3], `outside corner (${cx},${cy})`).toBe(0);
+    }
+
+    // Heraldic shield-octagon silhouette: opaque along cardinal edges inside the frame, and tapered at the lower corners
+    // (lower diagonal at r~0.95 is outside the tapered crest, distinguishing it from both a circle and a square)
+    expect(t.at(64, 10)[3], 'top center inside crest').toBe(255);
+    expect(t.at(64, 118)[3], 'bottom center inside crest').toBe(255);
+    expect(t.at(12, 64)[3], 'left center inside crest').toBe(255);
+    expect(t.at(115, 64)[3], 'right center inside crest').toBe(255);
+    expect(t.at(20, 110)[3], 'lower-left heraldic taper cut').toBe(0);
+    expect(t.at(107, 110)[3], 'lower-right heraldic taper cut').toBe(0);
+
+    // Deep royal-slate enamel well in the center (r <= 0.50): solid, cool slate (B > R), calm & dark for numerals
+    const wellPixels = [];
     for (let y = 0; y < t.h; y++) {
       for (let x = 0; x < t.w; x++) {
-        const r = Math.hypot((x + 0.5) / t.w - 0.5, (y + 0.5) / t.h - 0.5) * 2;
-        const [R, G, B, A] = t.at(x, y);
-        if (r <= 0.66) {
-          // where the numeral sits: flat white, solid
-          face++;
-          expect(Math.min(R, G, B), `face at ${x},${y}`).toBeGreaterThanOrEqual(250);
-          expect(A, `face at ${x},${y}`).toBe(255);
+        const dx = ((x + 0.5) / t.w - 0.5) * 2;
+        const dy = ((y + 0.5) / t.h - 0.5) * 2;
+        const r = Math.hypot(dx, dy);
+        if (r <= 0.50) {
+          const [R, G, B, A] = t.at(x, y);
+          expect(A, `enamel well solid at ${x},${y}`).toBe(255);
+          expect(B, `royal-slate cool tone B > R at ${x},${y}`).toBeGreaterThan(R);
+          expect(Math.max(R, G, B), `enamel well dark at ${x},${y}`).toBeLessThan(80);
+          wellPixels.push([R, G, B]);
         }
-        if (r >= 1.02) expect(A, `past the rim at ${x},${y}`).toBe(0);
       }
     }
-    expect(face).toBeGreaterThan(t.w * t.h * 0.3);
-    // its rim darker than the face (a coin's edge, tinted with it)
-    const [R] = t.at(Math.round(t.w * 0.5), Math.round(t.h * 0.04));
-    expect(R).toBeLessThan(200);
+    expect(wellPixels.length).toBeGreaterThan(2500);
+
+    // Jewel-cut faceted gold bevel frame: warm metallic gold (R > G > B), brighter on upper-left key-lit facets than bottom-right
+    const topBevel = t.at(48, 12);
+    const leftBevel = t.at(14, 48);
+    const bottomRightBevel = t.at(104, 96);
+    for (const [label, px] of [['top bevel', topBevel], ['left bevel', leftBevel]]) {
+      expect(px[3], `${label} opaque`).toBe(255);
+      expect(px[0], `${label} warm gold R > G`).toBeGreaterThan(px[1]);
+      expect(px[1], `${label} warm gold G > B`).toBeGreaterThan(px[2]);
+      expect(px[0], `${label} bright gold`).toBeGreaterThan(150);
+    }
+    expect(srgbLum(topBevel), 'upper-left lit bevel brighter than shaded lower-right').toBeGreaterThan(srgbLum(bottomRightBevel));
+
+    // Top-center keystone crown stud at (0, -0.785) -> pixel (~63.5, ~13.8): 4-facet metallic gold diamond, lit upper-left > shaded lower-right
+    const studLit = t.at(62, 12);
+    const studShade = t.at(65, 15);
+    expect(studLit[3], 'keystone stud lit facet opaque').toBe(255);
+    expect(studLit[0], 'keystone stud lit facet bright warm gold').toBeGreaterThan(200);
+    expect(studLit[0]).toBeGreaterThan(studLit[2]);
+    expect(srgbLum(studLit), 'keystone stud upper-left facet brighter than lower-right').toBeGreaterThan(srgbLum(studShade));
+
+    // WCAG contrast of all 3 Option C numeral tiers against the enamel well (worst pixel >= 8:1)
+    const tiers = [
+      { rim: [1.00, 1.00, 1.00], ink: [255, 240, 184] }, // #1
+      { rim: [0.86, 0.81, 0.75], ink: [245, 232, 199] }, // #2-3
+      { rim: [0.67, 0.61, 0.55], ink: [224, 217, 199] }, // #4-6
+    ];
+    for (const { rim, ink } of tiers) {
+      let minContrast = Infinity;
+      for (const [R, G, B] of wellPixels) {
+        const tinted = [Math.round(R * rim[0]), Math.round(G * rim[1]), Math.round(B * rim[2])];
+        minContrast = Math.min(minContrast, contrastRatio(ink, tinted));
+      }
+      expect(minContrast, `worst enamel contrast for tier rim=${rim}`).toBeGreaterThanOrEqual(8);
+    }
   });
 
   // The hero's backdrop darkened with a radial falloff (the Director, 17 Dec: "something more like this with radial

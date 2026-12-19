@@ -991,11 +991,11 @@ local function overflows(c, root, whole)
   return out
 end
 
--- The rank on each of your best (the Director, 17 Dec, build 12, of the gold coins 1 to 6 with small engraved numbers
--- in a darker gold: "the priority 1,2,3,4 buttons are not clear enough"): the numeral big and heavy in the bold item
--- font, dark on the flat bright gold face of our badge (CharBadge: flat white under the numeral, tinted; char-art.test.mjs
--- checks the face), at 4.5 to 1 or better where it sits, with no shadow to smudge it; number one a brighter ring round
--- it. They do nothing on a click, so nothing on them looks like a button: no bevel, no highlight, no mouse.
+-- The rank on each of your best (Option C, Warcraft Enamel Crest Plaque, picked by the Director on
+-- qr_01MA5SKJQS7RXPAAWQS2Z6): a bevelled heraldic shield-octagon crest (CharBadge, 128x128; char-art.test.mjs checks
+-- the art) tinted by tier (#1 bright crowned gold, #2-3 antique gold, #4-6 burnished bronze), with a subtle FavorGlow
+-- aura behind #1 only; luminous ivory-gold Cinzel serif numerals (CharHeading) with a crisp dark shadow, optically
+-- centered at both 24px (Best stats) and 15px (All stats), non-clickable indicators with zero overlap/overflow.
 do
   local B = mk("Azujin Rimetusk", "MAGE", { measure = FakeGame.sizedMeasure })
   local BC = B.ns.char
@@ -1004,32 +1004,71 @@ do
   local s = BC.statsView
   local function lin(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
   local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
-  local ranked = 0
+  local function nearColor(a, b)
+    return a and b and math.abs(a[1] - b[1]) < 0.005 and math.abs(a[2] - b[2]) < 0.005 and math.abs(a[3] - b[3]) < 0.005
+  end
+  -- Peak royal-slate enamel well RGB in CharBadge.tga (worst-case brightest well pixel for WCAG contrast check)
+  local WELL_PEAK = { 0.14, 0.18, 0.26 }
+  local sl, sb, sw, sh = FakeGame.rect(B, s)
+  local ranked, prevBottom = 0, nil
   for i, r in ipairs(s.rows) do
     if visible(r.badge) then
       ranked = ranked + 1
-      check(r.badge._texture:find("CharBadge$"), i .. ": our flat badge: " .. tostring(r.badge._texture))
-      check(r.badge._kind == "Texture" and not r.badgeLit, i .. ": a picture, nothing to press")
+      check(r.badge._texture:find("CharBadge$"), i .. ": enamel crest badge: " .. tostring(r.badge._texture))
+      check(r.badge._kind == "Texture" and not r.badgeLit and not r.badge._mouse, i .. ": non-clickable indicator")
       local file, size = B.measureFont(r.num):match("^@(.-)|([%d%.]+)$")
-      local _, _, bw, bh = FakeGame.rect(B, r.badge)
-      check(file and file:find("CharItemBold", 1, true) and tonumber(size) >= bh * 0.66,
-        i .. ": the numeral heavy, filling most of the badge: " .. tostring(B.measureFont(r.num)) .. " on " .. bh)
-      -- where it sits: the badge's middle
+      local bl, bb, bw, bh = FakeGame.rect(B, r.badge)
+      check(math.abs(bw - 24) < 0.5 and math.abs(bh - 24) < 0.5, i .. ": 24px Best stats badge")
+      check(file and file:find("CharHeading", 1, true) and tonumber(size) >= bh * 0.60 and tonumber(size) <= bh * 0.72,
+        i .. ": Cinzel serif numeral proportional to badge: " .. tostring(B.measureFont(r.num)) .. " on " .. bh)
+      -- optical centering: centered horizontally, -0.5pt vertical anchor drop, glyphs inside badge middle
+      local pt = r.num._points and r.num._points[1]
+      check(pt and pt.point == "CENTER" and pt.relPoint == "CENTER" and pt.rel == r.badge
+        and math.abs((pt.x or 0)) < 0.01 and math.abs((pt.y or 0) + 0.5) < 0.01,
+        i .. ": optical center anchor (0, -0.5)")
       local gl, gb, gw, gh = FakeGame.glyphs(B, r.num)
-      local bl, bb = FakeGame.rect(B, r.badge)
       check(math.abs((gl + gw / 2) - (bl + bw / 2)) < 1 and math.abs((gb + gh / 2) - (bb + bh / 2)) < 1.5,
-        i .. ": in the badge's middle")
-      local face, ink = r.badge._vertex, r.num._color
-      local a, b = lum(face), lum(ink)
+        i .. ": numeral glyphs centered in badge")
+      check(gl >= bl and gl + gw <= bl + bw and gb >= bb and gb + gh <= bb + bh,
+        i .. ": numeral stays inside badge bounds")
+      -- crisp shadow under luminous ivory-gold numeral
+      check(r.num._shadowColor and r.num._shadowColor[4] >= 0.90, i .. ": crisp numeral shadow")
+      check(r.num._shadowOffset and r.num._shadowOffset[1] == 1 and r.num._shadowOffset[2] == -1,
+        i .. ": 1,-1 numeral shadow offset")
+      -- solid badge alpha and high contrast (>= 8:1) against tinted royal-slate enamel well
+      local rim, ink = r.badge._vertex, r.num._color
+      check((r.badge._alpha or 1) == 1 and rim and (rim[4] or 1) == 1, i .. ": solid crest alpha")
+      local wellTinted = { WELL_PEAK[1] * rim[1], WELL_PEAK[2] * rim[2], WELL_PEAK[3] * rim[3] }
+      local a, b = lum(ink), lum(wellTinted)
       local ratio = (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
-      check(ratio >= 4.5, string.format("%d: the numeral on its face %.2f to 1", i, ratio))
-      check((r.badge._alpha or 1) == 1 and (face[4] or 1) == 1, i .. ": the face solid")
-      check(r.num._shadowColor and r.num._shadowColor[4] == 0, i .. ": no shadow under the numeral")
+      check(ratio >= 8.0, string.format("%d: high numeral contrast on enamel well %.2f:1", i, ratio))
+      -- zero overlap / overflow with column frame, stat icon, stat name, and previous row's badge
+      check(bl >= sl + 6 and bl + bw <= sl + sw - 6 and bb >= sb and bb + bh <= sb + sh,
+        i .. ": badge inside stats column bounds")
+      local il = FakeGame.rect(B, r.icon)
+      local nl = FakeGame.rect(B, r.name)
+      check(bl + bw + 2 <= il and bl + bw + 2 <= nl, i .. ": badge clear of stat icon and name")
+      if prevBottom then check(bb + bh <= prevBottom, i .. ": badge does not overlap row above") end
+      prevBottom = bb
     end
   end
-  check(ranked >= 5, "(a mage's best ranked: " .. ranked .. ")")
-  check(visible(s.rows[1].ring), "number one ringed")
-  for i = 2, ranked do check(not visible(s.rows[i].ring), i .. ": no ring") end
+  check(ranked == 6, "(a mage's 6 best stats ranked: " .. ranked .. ")")
+  -- Tiered vertex & ink colors: #1 bright crowned gold > #2-3 antique gold > #4-6 burnished bronze
+  local T = BC.BADGE.tiers
+  check(T and nearColor(s.rows[1].badge._vertex, T[1].rim) and nearColor(s.rows[1].num._color, T[1].ink), "#1 bright gold tier")
+  for i = 2, 3 do
+    check(T and nearColor(s.rows[i].badge._vertex, T[2].rim) and nearColor(s.rows[i].num._color, T[2].ink), "#" .. i .. " antique gold tier")
+  end
+  for i = 4, 6 do
+    check(T and nearColor(s.rows[i].badge._vertex, T[3].rim) and nearColor(s.rows[i].num._color, T[3].ink), "#" .. i .. " burnished bronze tier")
+  end
+  check(lum(s.rows[1].badge._vertex) > lum(s.rows[2].badge._vertex)
+    and lum(s.rows[2].badge._vertex) > lum(s.rows[4].badge._vertex), "tiered badge brightness descends #1 > #2-3 > #4-6")
+  -- Subtle FavorGlow aura behind #1 only; hidden for #2-6
+  local r1 = s.rows[1]
+  check(visible(r1.ring) and r1.ring._texture:find("FavorGlow$") and r1.ring._blend == "ADD"
+    and (r1.ring._sublevel or 0) < (r1.badge._sublevel or 0), "#1 subtle additive FavorGlow aura behind crest")
+  for i = 2, ranked do check(not visible(s.rows[i].ring), i .. ": no glow aura on #2-6") end
   B.slash("char")
 end
 
