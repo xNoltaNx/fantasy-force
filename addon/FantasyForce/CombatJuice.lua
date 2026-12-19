@@ -3507,6 +3507,7 @@ local function buildPanel()
   local W, H = 502, 500
   local f = ui.makeChrome("CombatJuicePanel", "Combat Juice — Arcane/Fire (32/16/3)", W, H, false)
   if not f then return nil end
+  if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 22, oy = -4, alpha = 0.62 }) end
 
   local p = { frame = f, auditionButtons = {} }
   CJ.panel = p

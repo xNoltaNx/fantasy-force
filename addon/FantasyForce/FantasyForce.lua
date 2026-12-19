@@ -3030,6 +3030,95 @@ function ui.sizeGrip(f, key)
   return g
 end
 
+ui.SHADOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\PanelShadow"
+
+-- Silky 9-slice Gaussian drop-shadow backdrop behind any custom FantasyForce menu or popover.
+-- Renders on a lightweight non-mouse child frame at frameLevel - 1 (BACKGROUND sublevel -8) so it
+-- sits strictly behind frame art & backdrops at every aspect ratio, with zero taint. Idempotent.
+function ui.addDropShadow(frame, opts)
+  if not frame then return nil end
+  if frame._ffShadow then
+    if type(opts) == "table" and frame._ffShadow._apply then
+      frame._ffShadow._apply(opts)
+    end
+    return frame._ffShadow
+  end
+  local sh = newFrame("Frame", nil, frame)
+  if not sh then return nil end
+  try(sh.EnableMouse, sh, false)
+  local o = type(opts) == "table" and opts or {}
+  local lvl = num(try(frame.GetFrameLevel, frame), 1)
+  if o.level ~= nil then
+    try(sh.SetFrameLevel, sh, math.max(0, num(o.level, 0)))
+  else
+    if lvl < 1 then
+      try(frame.SetFrameLevel, frame, 1)
+      lvl = 1
+    end
+    try(sh.SetFrameLevel, sh, math.max(0, lvl - 1))
+  end
+
+  local S, E = 36 / 128, 92 / 128
+  local function slice(u0, u1, v0, v1)
+    local t = sh:CreateTexture(nil, "BACKGROUND", nil, -8)
+    t:SetTexture(ui.SHADOW_TEX)
+    t:SetTexCoord(u0, u1, v0, v1)
+    return t
+  end
+
+  local tl = slice(0, S, 0, S)
+  local tr = slice(E, 1, 0, S)
+  local bl = slice(0, S, E, 1)
+  local br = slice(E, 1, E, 1)
+  local t  = slice(S, E, 0, S)
+  local b  = slice(S, E, E, 1)
+  local l  = slice(0, S, S, E)
+  local r  = slice(E, 1, S, E)
+  local c  = slice(S, E, S, E)
+
+  tl:SetPoint("TOPLEFT", sh, "TOPLEFT")
+  tr:SetPoint("TOPRIGHT", sh, "TOPRIGHT")
+  bl:SetPoint("BOTTOMLEFT", sh, "BOTTOMLEFT")
+  br:SetPoint("BOTTOMRIGHT", sh, "BOTTOMRIGHT")
+  t:SetPoint("TOPLEFT", tl, "TOPRIGHT")
+  t:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT")
+  b:SetPoint("TOPLEFT", bl, "TOPRIGHT")
+  b:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT")
+  l:SetPoint("TOPLEFT", tl, "BOTTOMLEFT")
+  l:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT")
+  r:SetPoint("TOPLEFT", tr, "BOTTOMLEFT")
+  r:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT")
+  c:SetPoint("TOPLEFT", tl, "BOTTOMRIGHT")
+  c:SetPoint("BOTTOMRIGHT", br, "TOPLEFT")
+
+  sh.slices = { tl, tr, bl, br, t, b, l, r, c }
+  sh.tl, sh.tr, sh.bl, sh.br, sh.t, sh.b, sh.l, sh.r, sh.c = tl, tr, bl, br, t, b, l, r, c
+
+  sh._apply = function(cfg)
+    local p = type(cfg) == "table" and cfg or {}
+    local pad = num(p.pad, 24)
+    local ox = num(p.ox, 2)
+    local oy = num(p.oy, -5)
+    local alpha = num(p.alpha, 0.62)
+    local inset = num(p.inset, 4)
+    local corner = math.max(8, pad + inset)
+    sh:ClearAllPoints()
+    sh:SetPoint("TOPLEFT", frame, "TOPLEFT", -pad + ox, pad + oy)
+    sh:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", pad + ox, -pad + oy)
+    tl:SetSize(corner, corner)
+    tr:SetSize(corner, corner)
+    bl:SetSize(corner, corner)
+    br:SetSize(corner, corner)
+    try(sh.SetAlpha, sh, alpha)
+    if p.level ~= nil then
+      try(sh.SetFrameLevel, sh, math.max(0, num(p.level, 0)))
+    end
+  end
+  sh._apply(o)
+  frame._ffShadow = sh
+  return sh
+end
+
 function ui.makeChrome(key, title, width, height, portrait)
   local name = "FantasyForce" .. key
   local f = portrait and ui.portraitWindow(name) or newFrame("Frame", name .. (portrait and "B" or ""), UIParent, "BasicFrameTemplateWithInset")
@@ -3086,6 +3175,7 @@ function ui.makeChrome(key, title, width, height, portrait)
     f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
   end
   f:SetScript("OnHide", hideTooltip)
+  ui.addDropShadow(f, { pad = 24, oy = -5, alpha = 0.60 })
   -- its chrome: every part made so far (the template's frame, well, title bar, close and portrait, or our plain
   -- frame's), which the window hides where it shows without its own (panel.dock)
   f.ffChrome = {}
@@ -10223,6 +10313,7 @@ function ui.menuFrame(name, title)
   pcall(f.RegisterEvent, f, "PLAYER_REGEN_DISABLED")
   f:SetScript("OnEvent", function(self) self:Hide() end)
   f:SetScript("OnUpdate", ui.watchMenu) -- runs only while it's shown
+  ui.addDropShadow(f, { pad = 18, oy = -4, alpha = 0.60 })
   f:Hide()
   return f
 end

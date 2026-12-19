@@ -1047,6 +1047,7 @@ function C.make()
   if C.frame then return C.frame end
   local f = ui.makeChrome("CharPanel", "Character", C.W, C.H, true)
   if not f then return nil end
+  if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.64 }) end
   C.frame = f
   if f.ffPortrait then ui.setPortrait(f, MEDIA .. "Icon") end
   C.grip = ui.sizeGrip(f, "CharPanel")
@@ -3386,6 +3387,7 @@ function C.makeTip(f)
   try(p.SetFrameStrata, p, "DIALOG")
   try(p.SetFrameLevel, p, C.TIP_LEVEL)
   try(p.EnableMouse, p, true)
+  if ui and ui.addDropShadow then ui.addDropShadow(p, { pad = 18, oy = -4, alpha = 0.58 }) end
   C.makeScrim(f)
   -- in the game's tooltip frame, its edge in gold
   backdrop(p, C.EDGES.tooltip, 16, C.INK.tip, { 0.9, 0.76, 0.45, 1 }, 4)

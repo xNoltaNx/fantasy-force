@@ -293,3 +293,7 @@ Source recordings layered inside these designed sounds:
   - Maschine 2 Factory Library: "Taiko Solidified", "Tom Warrior 2", "Kick Tempered 2", "Kick HitDown", "Strike Springed", "Impact BombAnalog", "Zap TestGround", "Drone Darko 7";
   - Battery 4 Factory Library: "Timpani Neuron", "Impact Sintheti 7", "Choir Exile 1", "Choir Exile 4", "Kick OpaSid 2";
   - Expansions: "Atmos C Pleiades PRSM 1" (Prismatic Bliss), "Synth Abm Knight" (Elastic Thump), "Stab Copper 2" & "Stab Weft" (Cavern Floor), "Explosion Blossom" (Opaline Drift), "Sub Artcore" (Halcyon Sky), "Ambience Julissa 1" & "Bass D Marisa" (Deep Matter).
+
+## Shared UI Drop-Shadow Backdrop (`PanelShadow.tga`)
+
+- **`PanelShadow.tga` (`128x128`, uncompressed 32-bit RGBA TGA, bottom-left origin, descriptor `0x08`):** Deterministically generated procedural 9-slice Gaussian drop-shadow texture (UV splits at `36/128` and `92/128`, pure deep warm shadow black `RGB=(8,6,4)` across every pixel for zero fringe, constant solid `alpha=255` center core `[36..92, 36..92]` with `4px` rounded-corner radius into the `36px` slice margin, smooth C1 Gaussian × quartic Hermite falloff to exact `alpha=0` across the outer `2px` border). Rendered behind all custom FantasyForce menus and popovers via `ui.addDropShadow(frame, opts)` so custom panels lift cleanly off bright/busy world backgrounds (19 Dec 2026; original procedural art, ours to ship).

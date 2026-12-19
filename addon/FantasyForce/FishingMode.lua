@@ -1567,6 +1567,7 @@ function FM.makeTacklebox()
   f:SetMovable(true)
   f:EnableMouse(true)
   f:Hide()
+  if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end
 
   -- Hand-painted Classic WoW wooden angler's tackle box (3-slice vertical stretch so clasps/latch never distort)
   local bgTop = f:CreateTexture(nil, "BACKGROUND", nil, -7)
@@ -1987,6 +1988,7 @@ function FM.makeCooler(parent)
   -- Physically latched/strapped directly beneath the Tacklebox so dragging moves both together
   c:SetPoint("TOP", parent, "BOTTOM", COOLER_BASE_X, COOLER_BASE_Y)
   c:Hide()
+  if ui and ui.addDropShadow then ui.addDropShadow(c, { pad = 24, oy = -5, alpha = 0.64, level = 29 }) end
 
   -- 3-slice vertical backdrop so top frost/straps & bottom clasps never distort at 0, 1, or 2+ rows
   local bgTop = c:CreateTexture(nil, "BACKGROUND", nil, -7)

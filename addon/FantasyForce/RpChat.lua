@@ -643,6 +643,7 @@ function rp.makePicker()
   local f = ui.menuFrame("FantasyForceRpMenu", "RP lines")
   rp.menu = f or false
   if not f then return nil end
+  if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 18, oy = -4, alpha = 0.62 }) end
   local wheel = ns.rpWheel
   local media = "Interface\\AddOns\\FantasyForce\\Media\\"
   local ringTex = (wheel and wheel.RING_TEX) or (media .. "RpRing")
@@ -935,6 +936,7 @@ function rp.makeEditor()
   local win = ui.makeChrome("RpEdit", "RP lines", rp.ED_W, rp.ED_H)
   rp.edit = win and { frame = win, sitRows = {}, lineRows = {}, sitOffset = 0, lineOffset = 0 } or false
   if not win then return nil end
+  if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 24, oy = -5, alpha = 0.62 }) end
   local p = rp.edit
   local L = ui.LOOK
   ui.closeOnEscape(win)

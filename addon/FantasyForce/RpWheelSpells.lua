@@ -417,6 +417,7 @@ function S.make()
   local win = ui.makeChrome("RpSpells", "RP Spells", S.width(), 300)
   S.frame = win or false
   if not win then return nil end
+  if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 }) end
   ui.closeOnEscape(win)
   local pg = rp.page(win)
   S.page = pg

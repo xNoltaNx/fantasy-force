@@ -1315,6 +1315,7 @@ function L.makeDrawer()
   try(f.SetFrameLevel, f, 28)
   try(f.SetClampedToScreen, f, true)
   try(f.EnableMouse, f, true)
+  if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 22, oy = -4, alpha = 0.60 }) end
 
   local d = { frame = f, offset = 0, rows = {}, items = {} }
   L.drawer = d
@@ -1918,6 +1919,7 @@ function L.makeWindow()
   try(f.SetDontSavePosition, f, true)
   f:SetMovable(true)
   f:EnableMouse(true)
+  if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end
   local savedPos = type(FantasyForceDB) == "table" and type(FantasyForceDB.windows) == "table" and FantasyForceDB.windows.TradeLedger or nil
   f:ClearAllPoints()
   if type(savedPos) == "table" and type(savedPos.point) == "string" then

@@ -1547,6 +1547,7 @@ local function makeSplitPopover()
   try(f.EnableMouse, f, true)
   try(f.EnableMouseWheel, f, true)
   f:Hide()
+  if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 18, oy = -4, alpha = 0.60 }) end
 
   -- Obsidian background + antique-bronze frame border + header band
   f.bg = f:CreateTexture(nil, "BACKGROUND", nil, 0)

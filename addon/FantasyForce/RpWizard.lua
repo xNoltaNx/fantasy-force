@@ -1366,6 +1366,7 @@ function Wz.make()
     win:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
   end
   win:SetSize(Wz.W, Wz.H)
+  if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 24, oy = -5, alpha = 0.62 }) end
   win:SetScript("OnHide", function()
     hideTooltip()
     pcall(Wz.closed)
