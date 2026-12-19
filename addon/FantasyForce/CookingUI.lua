@@ -38,7 +38,7 @@ COOK.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
 COOK.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 COOK.WISP_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CharWisp"
 
-local SIGN_BASE_X, SIGN_BASE_Y = 0, -14
+local SIGN_BASE_X, SIGN_BASE_Y = 0, -22
 local DANGLE_BASE_X, DANGLE_BASE_Y = 6, -18
 
 -- WoW Forever Campfire Kits in best-first priority order (Expert -> Journeyman -> Basic)
@@ -1031,8 +1031,8 @@ function COOK.stepAnim(dt)
         elseif w.signWrap then
           local k = i - 4
           local dx = (k == 1 and -10 or 8) + 4.5 * sin(u * pi * 2.0 + k * 2.1)
-          local dy = -12 + u * 34
-          local sz = 24 + u * 18
+          local dy = -16 + u * 36
+          local sz = 28 + u * 20
           sp:SetSize(sz, sz)
           sp:ClearAllPoints()
           sp:SetPoint("CENTER", w.signWrap, "TOP", dx, dy)
@@ -1467,7 +1467,7 @@ function COOK.makeWindow()
 
   -- Jaunty hand-painted simmering stewpot & herbs topper sign perched on top rail
   local signWrap = x.newFrame("Frame", nil, f)
-  signWrap:SetSize(224, 112)
+  signWrap:SetSize(296, 148)
   signWrap:SetPoint("BOTTOM", f, "TOP", SIGN_BASE_X, SIGN_BASE_Y)
   try(signWrap.SetFrameLevel, signWrap, safeNum(try(f.GetFrameLevel, f), 26) + 7)
   signWrap:EnableMouse(false)
