@@ -83,14 +83,11 @@ function A.castLine(s)
 end
 
 -- What a click casts, set just before it (its PreClick): out of combat a long buff or a resurrection goes on whoever
--- needs it (RpBuffs.lua's pick: its line, nil when nobody does, and the pick itself; that one counts as tried);
+-- needs it (RpBuffs.lua's pick: its line, nil when nobody does, and the pick itself; outcome recorded in PostClick);
 -- anything else, and in a fight, castLine's (and should the pick ever fail, castLine's: the press still casts).
 function A.castNow(s)
   local pick = A.pickFor(s)
-  if pick then
-    ns.rpBuffs.tried(pick)
-    return pick.line, pick
-  end
+  if pick then return pick.line, pick end
   return A.castLine(s), nil
 end
 
@@ -203,6 +200,7 @@ function A.clicked(o, mouse)
   local cast = mouse ~= "RightButton" and o.castText ~= nil
   local s = b.opt or b.sit
   if cast and ns.rpBuffs then
+    if pick then ns.rpBuffs.recordOutcome(pick, sent, preOom) end
     if ns.rpBuffs.oomCast(s, pick, sent, preOom) then return wheel.close() end
     if ns.rpBuffs.isBuff(s, pick) and not ns.rpBuffs.castConfirmed(pick, sent) then return end
   end

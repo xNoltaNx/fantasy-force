@@ -758,3 +758,170 @@ do
   check(#Z.blocked == 0, "buff-chain UX: nothing blocked: " .. table.concat(Z.blocked, "; "))
   check(#FakeGame.tainted(Z) == 0, "buff-chain UX: nothing tainted: " .. table.concat(FakeGame.tainted(Z), "; "))
 end
+
+-- --------------- Forever 12.0 behind-player group buffs, secret GCD & LoS skip --
+do
+  local secretSet = {}
+  local function makeSecret(label)
+    local boom = function() error("secret value touched: " .. tostring(label), 2) end
+    local s = setmetatable({}, {
+      __eq = boom, __lt = boom, __le = boom,
+      __add = boom, __sub = boom, __mul = boom, __div = boom,
+      __concat = boom, __tostring = boom, __len = boom,
+      __index = boom, __newindex = boom,
+    })
+    secretSet[s] = true
+    return s
+  end
+
+  local function quickDoubleTap(c)
+    FakeGame.moveCursor(c, CX, CY)
+    FakeGame.keyDown(c, "T")
+    tick(c, 0.08)
+    FakeGame.keyUp(c, "T")
+    tick(c, 0.12)
+    FakeGame.keyDown(c, "T")
+    tick(c, 0.08)
+    local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
+    FakeGame.keyUp(c, "T")
+    local got = {
+      cast = #(c.casts or {}) > casts and lastCast(c) or nil,
+      said = #(c.said or {}) > said,
+      chat = chat,
+    }
+    got.spell = got.cast and got.cast.spell
+    got.on = got.cast and castOn(c)
+    return got
+  end
+
+  local function chainTap(c)
+    FakeGame.moveCursor(c, CX, CY)
+    FakeGame.keyDown(c, "T")
+    tick(c, 0.08)
+    local casts, said, chat = #(c.casts or {}), #(c.said or {}), #c.chat
+    FakeGame.keyUp(c, "T")
+    local got = {
+      cast = #(c.casts or {}) > casts and lastCast(c) or nil,
+      said = #(c.said or {}) > said,
+      chat = chat,
+    }
+    got.spell = got.cast and got.cast.spell
+    got.on = got.cast and castOn(c)
+    return got
+  end
+
+  -- 1. WoW Forever 12.0: untargeted party1 behind player in range (IsSpellInRange nil/secret,
+  --    UnitInRange (secret, true), CheckInteractDistance false) -> double-tap buffs @party1!
+  local secBool = makeSecret("inRange")
+  local secSpell = makeSecret("spellRange")
+  local group = { members = {
+    { name = "Sylvi", class = "PRIEST" },
+    { name = "Thrall", class = "SHAMAN" },
+    { name = "Vol", class = "WARLOCK" },
+  } }
+  local Z = mk("Zuljin", "MAGE", { known = ARMORS, talents = { 32, 16, 3 }, group = group,
+    auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 } })
+  Z.env.issecretvalue = function(v) return v ~= nil and secretSet[v] == true end
+  Z.env.C_Spell.IsSpellInRange = function() return nil end
+  Z.env.UnitInRange = function() return secBool, true end
+  Z.env.CheckInteractDistance = function() return false end
+
+  local got = doubleTap(Z)
+  check(got.spell == "Arcane Intellect" and got.cast and got.cast.unit == "party1" and got.on == "Sylvi",
+    "Forever 12.0 double-tap buffs untargeted party1 behind player: " .. tostring(got.on))
+
+  -- Raid member (raid2) behind player with secret IsSpellInRange + (secret, true) UnitInRange + false CID(4)
+  local raid = { raid = true, members = {
+    { name = "Garrosh", class = "WARRIOR", sub = 1 },
+    { name = "Uther", class = "PALADIN", sub = 1 },
+  } }
+  local ZR = mk("Zuljin", "MAGE", { known = ARMORS, talents = { 32, 16, 3 }, group = raid,
+    auras = { ["Mage Armor"] = 1500, ["Arcane Intellect"] = 1500 } })
+  ZR.env.issecretvalue = function(v) return v ~= nil and secretSet[v] == true end
+  ZR.env.C_Spell.IsSpellInRange = function() return secSpell end
+  ZR.env.UnitInRange = function() return secBool, true end
+  ZR.env.CheckInteractDistance = function() return false end
+  got = doubleTap(ZR)
+  check(got.spell == "Arcane Intellect" and got.cast and got.cast.unit == "raid2" and got.on == "Uther",
+    "Forever 12.0 raid double-tap buffs untargeted raid2 behind player: " .. tostring(got.on))
+
+  -- Explicit non-secret false still returns "All in reach buffed."
+  raid.members[2].auras = {}
+  ZR.env.C_Spell.IsSpellInRange = function() return false end
+  got = doubleTap(ZR)
+  check(not got.cast and printed(ZR, "All in reach buffed.", got.chat + 1),
+    "explicit non-secret IsSpellInRange false still prints All in reach buffed.")
+  ZR.env.C_Spell.IsSpellInRange = function() return nil end
+  ZR.env.UnitInRange = function() return false, true end
+  got = doubleTap(ZR)
+  check(not got.cast and printed(ZR, "All in reach buffed.", got.chat + 1),
+    "explicit non-secret UnitInRange (false,true) still prints All in reach buffed.")
+
+  -- 2. Rapid double-tap / chain during 1.5s GCD when GetSpellCooldown returns secret values:
+  --    failed tap during GCD must NOT stamp triedAt, so next tap after GCD immediately buffs Party2 (never "All in reach buffed.")
+  local secStart, secDur = makeSecret("cdStart"), makeSecret("cdDur")
+  group.members[1].auras, group.members[2].auras, group.members[3].auras = {}, {}, {}
+  Z.env.C_Spell.GetSpellCooldown = function() return { startTime = secStart, duration = secDur, isEnabled = true } end
+  run(6)
+  local t1 = quickDoubleTap(Z)
+  check(t1.spell == "Arcane Intellect" and t1.on == "Sylvi", "tap 1 buffs Party1 (Sylvi): " .. tostring(t1.on))
+  -- 0.4s later (during 1.5s GCD): server rejects cast (castBlocked=true), GetSpellCooldown is secret
+  tick(Z, 0.4)
+  Z.castBlocked = true
+  local tGcd = chainTap(Z)
+  Z.castBlocked = false
+  check(not tGcd.cast and not tGcd.said, "tap during secret-GCD fails silently")
+  check(Z.ns.rpBuffs.triedAt["Arcane Intellect|Thrall"] == nil,
+    "failed tap during secret-GCD must NOT lock out Party2 (Thrall)")
+  -- 1.3s later (total ~1.7s > 1.55s GCD): immediately buffs Party2 (Thrall), NOT "All in reach buffed."!
+  tick(Z, 1.3)
+  local t2 = chainTap(Z)
+  check(t2.spell == "Arcane Intellect" and t2.on == "Thrall" and not printed(Z, "All in reach buffed.", t2.chat + 1),
+    "tap after GCD immediately buffs Party2 (Thrall): " .. tostring(t2.on))
+
+  -- 3. Genuine OOR/LoS rejection (sent==false, off GCD, has mana): stamps SKIP=5s so very next tap buffs Party3 (Vol)!
+  run(6)
+  group.members[2].auras, group.members[3].auras = {}, {}
+  Z.castBlocked = true
+  local tLos = quickDoubleTap(Z)
+  Z.castBlocked = false
+  check(not tLos.cast and not tLos.said, "genuine LoS/OOR rejection stays silent")
+  check(Z.ns.rpBuffs.triedAt["Arcane Intellect|Thrall"] ~= nil, "genuine LoS/OOR rejection stamps SKIP for Party2 (Thrall)")
+  tick(Z, 0.3)
+  local t3 = chainTap(Z)
+  check(t3.spell == "Arcane Intellect" and t3.on == "Vol",
+    "very next tap skips LoS-blocked Party2 and buffs Party3 (Vol): " .. tostring(t3.on))
+
+  -- 4. Confirmed cast (sent==true) advances straight to Party2 (2s in-flight debounce) and expires after 2s!
+  run(6)
+  group.members[1].auras, group.members[2].auras, group.members[3].auras = {}, {}, {}
+  Z.miss = true -- simulate aura packet not arrived yet
+  local tf1 = quickDoubleTap(Z)
+  check(tf1.on == "Sylvi", "confirmed cast goes on Sylvi")
+  tick(Z, 0.3)
+  local tf2 = chainTap(Z)
+  check(tf2.on == "Thrall", "immediate next tap advances straight to Party2 (Thrall) within 2s IN_FLIGHT: " .. tostring(tf2.on))
+  run(2.1) -- > 2s IN_FLIGHT, < 5s SKIP
+  local pAgain = Z.ns.rpBuffs.up()
+  check(pAgain and pAgain.who == "Sylvi", "after 2s IN_FLIGHT expires, Party1 (Sylvi) is eligible again: " .. tostring(pAgain and pAgain.who))
+  Z.miss = false
+
+  -- 5. Secret UnitName on party2 still picked and casts @party2 via double-tap B.up
+  run(6)
+  group.members[1].auras = { ["Arcane Intellect"] = 1500 }
+  group.members[2].auras = {}
+  group.members[3].auras = { ["Arcane Intellect"] = 1500 }
+  local secName = makeSecret("party2Name")
+  local origName = Z.env.UnitName
+  Z.env.UnitName = function(unit)
+    if unit == "party2" then return secName end
+    return origName(unit)
+  end
+  got = doubleTap(Z)
+  Z.env.UnitName = origName
+  check(got.cast and got.cast.unit == "party2" and got.cast.spell == "Arcane Intellect",
+    "secret UnitName on party2 still casts @party2 on double-tap")
+
+  check(#Z.blocked == 0 and #ZR.blocked == 0, "Forever 12.0 buff-up: zero blocked actions")
+  check(#FakeGame.tainted(Z) == 0 and #FakeGame.tainted(ZR) == 0, "Forever 12.0 buff-up: zero Blizzard frame taint")
+end

@@ -254,7 +254,7 @@ function P.release(d)
   if not d or d.absorbed then return end
   if d.buff then
     local B = ns.rpBuffs
-    if B then B.upDone(d.pick, d.cast, d.sent) end
+    if B then B.upDone(d.pick, d.cast, d.sent, d.preOom) end
     local pick = d.pick
     if type(pick) == "table" and pick.line then
       P.buffedAt, P.doneAt = now(), nil
@@ -274,6 +274,7 @@ function P.release(d)
   if d.pick and d.pick.why then return print_(d.pick.why) end
   -- a buff whose cast didn't send (out of range, GCD, blocked), or any spell that failed OOM: stay silent and close
   if d.slice and d.cast and ns.rpBuffs then
+    if d.pick then ns.rpBuffs.recordOutcome(d.pick, d.sent, d.preOom) end
     if ns.rpBuffs.isBuff(d.slice.sit, d.pick) and not ns.rpBuffs.castConfirmed(d.pick, d.sent) then return wheel.close() end
     if ns.rpBuffs.oomCast(d.slice.sit, d.pick, d.sent, d.preOom) then return wheel.close() end
   end

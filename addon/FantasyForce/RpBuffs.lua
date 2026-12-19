@@ -24,9 +24,11 @@ local type, ipairs, pairs = type, ipairs, pairs
 local huge = math.huge
 
 -- REFRESH: with everyone buffed, the one with least left gets it again under this (seconds). SKIP: one tried this
--- long ago (seconds) who still lacks it (out of sight, out of range) is passed by. GROUP_AT: this many in one party
--- needing it (of one class, for the Greater Blessings) takes the group version.
-local B = { REFRESH = 300, SKIP = 5, GROUP_AT = 3 }
+-- long ago (seconds) who failed out of sight / out of range is passed by. IN_FLIGHT: brief debounce (seconds) after a
+-- confirmed cast so rapid taps advance straight to the next group member before the aura packet arrives. GCD: fallback
+-- global cooldown window (seconds) from last UNIT_SPELLCAST_SENT when GetSpellCooldown returns secret values.
+-- GROUP_AT: this many in one party needing it (of one class, for the Greater Blessings) takes the group version.
+local B = { REFRESH = 300, SKIP = 5, IN_FLIGHT = 2, GCD = 1.55, GROUP_AT = 3 }
 ns.rpBuffs = B
 B.triedAt = {} -- when each was last tried, by spell and name: this session only
 
@@ -73,7 +75,7 @@ function B.units()
       local _, _, sub = try(GetRaidRosterInfo, i)
       local subNum = snum(sub, 1)
       raid[#raid + 1] = { unit = unit, sub = subNum }
-      if name ~= "" then subs[name] = subNum end
+      if name ~= "" then subs[name] = subNum else subs[unit] = subNum end
       if (me ~= "" and name == me) or sbool(try(UnitIsUnit, unit, "player"), false) then mine = subNum end
     end
     if me ~= "" then subs[me] = mine end
@@ -84,7 +86,7 @@ function B.units()
       local unit = "party" .. i
       out[#out + 1] = unit
       local name = sstr((try(UnitName, unit)))
-      if name ~= "" then subs[name] = 1 end
+      if name ~= "" then subs[name] = 1 else subs[unit] = 1 end
     end
   end
   return out, subs
@@ -165,45 +167,47 @@ function B.spellId(spell)
   return (not secret(id) and type(id) == "number") and id or nil
 end
 
--- Whether the unit is in the spell's range: the game's spell range (boolean true/false or Classic 1/0; trying spellID
--- if the name returns nil), else a group member's 40 yards (UnitInRange), else CheckInteractDistance(unit, 4) (28 yd
--- follow distance, working on friendly targets outside your party and unchecked instance units). When range APIs exist
--- and none can confirm the unit is in range, treat as out of reach rather than assuming in range and speaking a line
--- for a cast that fails.
+-- Decode a non-secret range API return (boolean true/false or Classic numeric 1/0); nil for nil or secret values.
+local function rangeAns(v)
+  if secret(v) then return nil end
+  if v == true or v == 1 then return true end
+  if v == false or v == 0 then return false end
+  return nil
+end
+
+local function isGroupUnit(unit)
+  return type(unit) == "string" and (unit:match("^party%d+$") ~= nil or unit:match("^raid%d+$") ~= nil)
+end
+
+-- Whether the unit is in the spell's range:
+-- 1. C_Spell.IsSpellInRange(spell, unit), then spellID, then legacy IsSpellInRange: honour any non-secret answer.
+-- 2. UnitInRange(unit): honour only when checked is non-secret true and inRange is non-secret.
+-- 3. CheckInteractDistance(unit, 4): positive confirmation only (28 yd < 30 yd buff range, and unreliable in instances).
+-- 4. When no API gave a definite non-secret false (e.g. WoW Forever 12.0 returning nil/secret for untargeted group
+--    members), return true optimistically: UnitIsConnected + UnitIsVisible filter far/offline units, UNIT_SPELLCAST_SENT
+--    suppresses any false RP line, and PostClick B.recordOutcome skips genuinely out-of-range units on the next press.
 function B.inRange(unit, spell)
   if unit == "player" then return true end
-  local r, hasApi = nil, false
+  local r
   if type(C_Spell) == "table" and C_Spell.IsSpellInRange then
-    hasApi = true
-    r = try(C_Spell.IsSpellInRange, spell, unit)
-    if secret(r) then r = nil end
+    r = rangeAns(try(C_Spell.IsSpellInRange, spell, unit))
     if r == nil then
       local id = B.spellId(spell)
-      if id then
-        r = try(C_Spell.IsSpellInRange, id, unit)
-        if secret(r) then r = nil end
-      end
+      if id then r = rangeAns(try(C_Spell.IsSpellInRange, id, unit)) end
     end
   end
   if r == nil and type(IsSpellInRange) == "function" then
-    hasApi = true
-    r = try(IsSpellInRange, spell, unit)
-    if secret(r) then r = nil end
+    r = rangeAns(try(IsSpellInRange, spell, unit))
   end
-  if r ~= nil then return r == true or r == 1 end
+  if r ~= nil then return r end
   if type(UnitInRange) == "function" then
-    hasApi = true
     local inR, checked = try(UnitInRange, unit)
-    if not secret(checked) and checked then
-      if not secret(inR) then return inR and true or false end
-    end
+    if not secret(checked) and checked and not secret(inR) then return inR and true or false end
   end
   if type(CheckInteractDistance) == "function" then
-    hasApi = true
-    local near = try(CheckInteractDistance, unit, 4)
-    if not secret(near) and near ~= nil then return near == true or near == 1 end
+    if rangeAns(try(CheckInteractDistance, unit, 4)) == true then return true end
   end
-  return not hasApi
+  return true
 end
 
 -- Whether the game says yes, or has no such call (or returned a secret value).
@@ -214,14 +218,23 @@ local function yes(fn, ...)
   return v and true or false
 end
 
--- What the game says of a unit for this buff: { unit, name, class, left (seconds of it left; nil: missing), need
--- (missing it; for a resurrection, dead), reach (alive, or for a resurrection dead and not being brought back already,
--- and not you; connected, visible and in range) }, or nil for nobody to buff there (no player, an enemy).
+-- What the game says of a unit for this buff: { unit, name, realName, class, left (seconds of it left; nil: missing),
+-- need (missing it; for a resurrection, dead), reach (alive, or for a resurrection dead and not being brought back
+-- already, and not you; connected, visible and in range) }, or nil for nobody to buff there (no player, an enemy).
 function B.read(unit, spec, spell)
   if not sbool(try(UnitExists, unit), false) or not sbool(try(UnitIsPlayer, unit), false) then return nil end
   if unit ~= "player" and not B.friend(unit) then return nil end
-  local name = sstr((try(UnitName, unit)))
-  if name == "" then return nil end
+  local rawName = try(UnitName, unit)
+  local name, realName
+  if secret(rawName) then
+    if not isGroupUnit(unit) then return nil end
+    if sbool(try(UnitIsUnit, unit, "player"), false) then return nil end
+    name, realName = unit, false
+  else
+    name = str(rawName)
+    if name == "" then return nil end
+    realName = true
+  end
   local _, class = try(UnitClass, unit)
   class = sstr(class):upper()
   local auras, left = B.auras(unit), nil
@@ -241,7 +254,8 @@ function B.read(unit, spec, spell)
   else
     need, reach = not left, ok and not dead
   end
-  return { unit = unit, name = name, class = class, left = left, need = need, reach = reach and true or false }
+  return { unit = unit, name = name, realName = realName, class = class, left = left, need = need,
+    reach = reach and true or false }
 end
 
 -- Whether r uses mana: known mana classes first (a druid in bear form still uses mana), never Warrior/Rogue, and
@@ -281,7 +295,31 @@ function B.ready(spell)
   return not (start > 0 and dur > 0 and start + dur > now())
 end
 
--- This press went to pick's one (a click's PreClick, or a ring's release): tried, unless the spell couldn't go then.
+-- Whether a cast sent within the last GCD window (fallback when GetSpellCooldown returns secret values on Forever).
+function B.onGcd(ref)
+  local t = ref ~= nil and ref or B.lastSentAt
+  if t == nil then return false end
+  local dt = now() - t
+  return dt >= 0 and dt < B.GCD
+end
+
+-- Record the outcome of a cast attempt in PostClick / release:
+-- - sent == true: brief IN_FLIGHT debounce so rapid taps advance straight to the next group member before the aura lands.
+-- - sent == false: full SKIP lockout only for genuine range/LoS rejections (ready, not OOM, not on GCD).
+function B.recordOutcome(pick, sent, preOom)
+  if type(pick) ~= "table" or not pick.line or not pick.who or not pick.base then return end
+  local key = pick.base .. "|" .. pick.who
+  if sent then
+    B.triedAt[key] = now() - (B.SKIP - B.IN_FLIGHT)
+    return
+  end
+  if not pick.ready then return end
+  if preOom or B.lacksMana(nil, pick) then return end
+  if B.onGcd(B.prevSentAt) then return end
+  B.triedAt[key] = now()
+end
+
+-- Direct helper marking pick's unit tried for SKIP seconds (runtime flows use B.recordOutcome in PostClick).
 function B.tried(pick)
   if type(pick) == "table" and pick.line and pick.ready and pick.who then B.triedAt[pick.base .. "|" .. pick.who] = now() end
 end
@@ -332,7 +370,8 @@ local function on(spec, base, r, spell)
   local unit = r.unit
   spell = spell or base
   local cond = unit == "player" and "" or (spec.dead and ",help" or ",help,nodead")
-  return { base = base, spell = spell, unit = unit, who = r.name, name = unit ~= "player" and r.name or nil,
+  return { base = base, spell = spell, unit = unit, who = r.name,
+    name = (unit ~= "player" and r.realName ~= false) and r.name or nil,
     group = spell ~= base, ready = B.ready(spell), line = "/cast [@" .. unit .. cond .. "] " .. spell }
 end
 
@@ -383,7 +422,7 @@ function B.pick(e, up)
   elseif need > 1 then
     more = " (" .. need .. (spec.dead and " dead)" or " need it)")
   end
-  pick.tip = "Casts " .. pick.spell .. " on " .. (pick.name or "you") .. more .. "."
+  pick.tip = "Casts " .. pick.spell .. " on " .. (pick.name or (pick.unit == "player" and "you" or pick.unit)) .. more .. "."
   return pick
 end
 
@@ -440,13 +479,12 @@ function B.up()
   return { why = away and B.ALL_IN_REACH or B.ALL }
 end
 
--- Just before the double tap's release (its PreClick): out of combat, B.up's macro line and pick, the pick counted as
--- tried; in a fight no line, and the pick says why.
+-- Just before the double tap's release (its PreClick): out of combat, B.up's macro line and pick; in a fight no line,
+-- and the pick says why. Outcome tracking runs in PostClick (B.upDone -> B.recordOutcome).
 function B.upNow()
   if sbool(try(InCombatLockdown), false) then return nil, { why = B.FIGHT } end
   local ok, pick = pcall(B.up)
   if not ok or type(pick) ~= "table" then return nil, nil end
-  B.tried(pick)
   return pick.line, pick
 end
 
@@ -462,11 +500,12 @@ function B.lineKey(spell)
 end
 
 -- The double tap's release, after its click (cast: the buff went; sent: UNIT_SPELLCAST_SENT fired during the click):
--- why nothing went, else the buff's own line as its slice or fly-out spell would say it (resting a while after it
--- went: rp.send), when one casts it and the cast actually sent.
-function B.upDone(pick, cast, sent)
+-- records the outcome, says why nothing went, else the buff's own line as its slice or fly-out spell would say it
+-- (resting a while after it went: rp.send), when one casts it and the cast actually sent.
+function B.upDone(pick, cast, sent, preOom)
   if type(pick) ~= "table" then return end
   if pick.why then return ns.print(pick.why) end
+  if cast then B.recordOutcome(pick, sent, preOom) end
   if cast and not B.castConfirmed(pick, sent) then return end
   local key = B.lineKey(pick.base)
   if not key then return end
@@ -539,17 +578,20 @@ function B.lacksMana(s, pick)
   return B.noMana(spell)
 end
 
-B.watching, B.castSent, B.preOom, B.lastSentAt = false, false, false, nil
+B.watching, B.castSent, B.preOom, B.lastSentAt, B.prevSentAt, B.macroSentAt = false, false, false, nil, nil, nil
 
 function B.watchStart(s, pick)
   B.watching, B.castSent = true, false
+  B.prevSentAt = B.lastSentAt
   B.preOom = (s or pick) and B.lacksMana(s, pick) or false
 end
 
 function B.watchStop()
+  local wasWatching = B.watching
   local sent, preOom = B.castSent, B.preOom
   B.watching, B.castSent, B.preOom = false, false, false
-  if sent then B.lastSentAt = nil end
+  if not wasWatching then B.prevSentAt = nil end
+  if sent then B.macroSentAt = nil end
   return sent, preOom
 end
 
@@ -569,8 +611,8 @@ end
 -- Whether an action-bar macro's /cast before /rp <sit> failed due to OOM: false whenever UNIT_SPELLCAST_SENT fired
 -- on this exact timestamp (the cast went and may have just drained mana), else B.lacksMana(sit).
 function B.macroOom(sit)
-  local justSent = B.lastSentAt ~= nil and B.lastSentAt == now()
-  B.lastSentAt = nil
+  local justSent = B.macroSentAt ~= nil and B.macroSentAt == now()
+  B.macroSentAt = nil
   if justSent then return false end
   return B.lacksMana(sit)
 end
@@ -580,8 +622,102 @@ if ev then
   pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SENT")
   ev:SetScript("OnEvent", function(_, _, unit)
     if not secret(unit) and unit == "player" then
-      B.lastSentAt = now()
+      local t = now()
+      B.lastSentAt, B.macroSentAt = t, t
       if B.watching then B.castSent = true end
     end
   end)
+end
+
+-- ------------------------------------------------------------------- debug --
+
+local function dbgVal(v)
+  if secret(v) then return "secret" end
+  if v == nil then return "nil" end
+  return tostring(v)
+end
+
+local function debugSpell(spellArg)
+  if type(spellArg) == "string" and spellArg ~= "" then
+    local spec, sp = B.spec({ spell = spellArg })
+    if spec then return spec, sp end
+  end
+  for _, row in ipairs(C.BUFF_UP or {}) do
+    local spec, sp = B.spec({ spell = row.spell })
+    if spec then
+      if row.kin then spec = { auras = row.kin, who = spec.who, group = spec.group } end
+      return spec, sp
+    end
+  end
+  for name, spec in pairs(type(C.BUFFS) == "table" and C.BUFFS or {}) do
+    local sp = A.known(name)
+    if sp then return spec, sp end
+  end
+  return nil, nil
+end
+
+local function dbgSpellRange(unit, spell)
+  if not spell then return "n/a" end
+  if type(C_Spell) == "table" and C_Spell.IsSpellInRange then
+    local v = try(C_Spell.IsSpellInRange, spell, unit)
+    if secret(v) then return "secret" end
+    if v ~= nil then return tostring(v) end
+    local id = B.spellId(spell)
+    if id then
+      local v2 = try(C_Spell.IsSpellInRange, id, unit)
+      if secret(v2) then return "secret" end
+      if v2 ~= nil then return tostring(v2) end
+    end
+  end
+  if type(IsSpellInRange) == "function" then
+    return dbgVal(try(IsSpellInRange, spell, unit))
+  end
+  return "nil"
+end
+
+-- /rp buffdebug: concise 1-line-per-unit readout for B.units(), safe under WoW 12.0 secret values.
+function B.debug(spellArg)
+  local spec, spell = debugSpell(spellArg)
+  local units = B.units()
+  local lines = {}
+  local function emit(line)
+    lines[#lines + 1] = line
+    ns.print(line)
+  end
+  emit("Buff debug (" .. (spell or "none") .. ", gcd=" .. (B.onGcd() and "yes" or "no") .. "):")
+  for _, unit in ipairs(units) do
+    local ex = try(UnitExists, unit)
+    if not sbool(ex, false) then
+      emit(unit .. " exists=" .. dbgVal(ex))
+    else
+      local rawName = try(UnitName, unit)
+      local vis = try(UnitIsVisible, unit)
+      local sr = dbgSpellRange(unit, spell)
+      local ur = "n/a"
+      if type(UnitInRange) == "function" then
+        local inR, checked = try(UnitInRange, unit)
+        ur = dbgVal(inR) .. "/" .. dbgVal(checked)
+      end
+      local cid = type(CheckInteractDistance) == "function" and dbgVal(try(CheckInteractDistance, unit, 4)) or "n/a"
+      local r = spec and spell and B.read(unit, spec, spell) or nil
+      local aura = "n/a"
+      if r then
+        if r.need then
+          aura = spec.dead and "dead" or "missing"
+        elseif r.left == huge then
+          aura = "has"
+        elseif type(r.left) == "number" then
+          aura = "has(" .. math.floor(r.left) .. "s)"
+        else
+          aura = "has"
+        end
+      end
+      local skip = (spell and r) and (B.skipped(spell, r) and "yes" or "no") or "n/a"
+      local reach = r and tostring(r.reach) or "false"
+      emit(unit .. " name=" .. dbgVal(rawName) .. " exists=" .. dbgVal(ex) .. " vis=" .. dbgVal(vis)
+        .. " spellRng=" .. sr .. " unitRng=" .. ur .. " cid4=" .. cid
+        .. " aura=" .. aura .. " skip=" .. skip .. " reach=" .. reach)
+    end
+  end
+  return lines
 end

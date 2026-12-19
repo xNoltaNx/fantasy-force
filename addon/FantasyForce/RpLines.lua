@@ -21,7 +21,7 @@ local strlower, strupper = string.lower, string.upper
 
 R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*, two more
 -- Words /rp keeps for itself: never a situation's command.
-R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true }
+R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, buffdebug = true }
 
 -- The game's animated emotes a line may play (DoEmote tokens), as they're shown in the editor.
 R.ANIMS = { "bow", "wave", "laugh", "chuckle", "cheer", "applaud", "congratulate", "salute", "flex", "roar", "dance",
