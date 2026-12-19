@@ -1120,6 +1120,37 @@ function FakeGame.newClient(o)
     if type(r) == "string" then return r, r end
     return nil
   end
+  local function unitAuras(unit)
+    if unit == "target" then return client.targetAuras end
+    if unit == "player" then return client.playerAuras end
+    local m = groupMember(unit)
+    return m and m.auras or nil
+  end
+  env.C_UnitAuras = {
+    GetAuraDataByIndex = function(unit, index, filter)
+      if filter and filter ~= "HELPFUL" then return nil end
+      local list = unitAuras(unit)
+      local a = type(list) == "table" and list[index] or nil
+      if a == nil then return nil end
+      if type(a) == "table" then return a end
+      return { name = a }
+    end,
+    GetBuffDataByIndex = function(unit, index)
+      local list = unitAuras(unit)
+      local a = type(list) == "table" and list[index] or nil
+      if a == nil then return nil end
+      if type(a) == "table" then return a end
+      return { name = a }
+    end,
+  }
+  env.UnitAura = function(unit, index, filter)
+    if filter and filter ~= "HELPFUL" then return nil end
+    local list = unitAuras(unit)
+    local a = type(list) == "table" and list[index] or nil
+    if a == nil then return nil end
+    if type(a) == "table" then return a.name end
+    return a
+  end
   env.UnitFactionGroup = function() return o.faction or "Alliance" end
   local guild = o.guild == nil and "Fantasy Force" or o.guild
   env.IsInGuild = function() return guild ~= "" end

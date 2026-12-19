@@ -24,9 +24,10 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
 R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no" }
--- Cross-race RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a player target's
--- race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
+-- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
+-- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
 R.BANTER_CHANCE = 0.35
+R.FORM_BANTER_CHANCE = 0.35
 R.BANTER_KIND = {
   hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", yes = "yes", no = "no", grats = "grats",
   taunt = "taunt",
@@ -260,10 +261,16 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target, targetRace)
+function R.next(db, who, sit, rng, target, targetRace, targetForm)
   local V = voices()
-  local banterKind = target and targetRace and type(sit) == "table" and R.BANTER_KIND[sit.key]
-  if banterKind and V and V.banter then
+  local banterKind = target and type(sit) == "table" and R.BANTER_KIND[sit.key]
+  if banterKind and targetForm and V and V.formBanter then
+    local fLines = V.formBanter(R.who(who), targetForm, banterKind)
+    if #fLines > 0 and ((rng or math.random)() < R.FORM_BANTER_CHANCE) then
+      return R.next(db, who, { key = sit.key .. "@form:" .. targetForm, lines = fLines }, rng, target)
+    end
+  end
+  if banterKind and targetRace and V and V.banter then
     local bLines = V.banter(R.who(who), targetRace, banterKind)
     if #bLines > 0 and ((rng or math.random)() < R.BANTER_CHANCE) then
       return R.next(db, who, { key = sit.key .. "@banter:" .. targetRace, lines = bLines }, rng, target)
@@ -274,7 +281,10 @@ function R.next(db, who, sit, rng, target, targetRace)
     if R.named(l) then named[#named + 1] = i else plain[#plain + 1] = i end
   end
   local pick, bagKey = plain, sit.key
-  if target and #named > 0 then pick, bagKey = named, sit.key:find("@banter:", 1, true) and sit.key or (sit.key .. "@target") end
+  if target and #named > 0 then
+    local isBanter = sit.key:find("@banter:", 1, true) or sit.key:find("@form:", 1, true)
+    pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
+  end
   if #pick == 0 then return nil end
   local lines = {}
   for k, i in ipairs(pick) do lines[k] = sit.lines[i] end

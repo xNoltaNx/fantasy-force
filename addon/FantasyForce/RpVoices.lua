@@ -100,6 +100,29 @@ function V.targetRaceKey(raceFile, raceName)
   return nil
 end
 
+-- Shapeshift and special form aura names (WoW Classic / Forever) mapped to canonical form banter keys.
+V.FORM_AURAS = {
+  ["Bear Form"] = "bear",
+  ["Dire Bear Form"] = "bear",
+  ["Cat Form"] = "cat",
+  ["Travel Form"] = "travel",
+  ["Aquatic Form"] = "aquatic",
+  ["Moonkin Form"] = "moonkin",
+  ["Tree of Life"] = "tree",
+  ["Tree of Life Form"] = "tree",
+  ["Ghost Wolf"] = "wolf",
+  ["Shadowform"] = "shadow",
+}
+local FORM_AURAS_LOWER = {}
+for k, v in pairs(V.FORM_AURAS) do FORM_AURAS_LOWER[strlower(k)] = v end
+function V.formKey(auraName)
+  if type(auraName) ~= "string" then return nil end
+  local hit = V.FORM_AURAS[auraName]
+  if hit then return hit end
+  local trimmed = strlower(auraName):gsub("^%s+", ""):gsub("%s+$", "")
+  return FORM_AURAS_LOWER[trimmed]
+end
+
 -- The race a character is (UnitRace's file name and name): its accent's name, else "plain".
 function V.raceOf(raceFile, raceName)
   local A = type(ns) == "table" and ns.Accent
@@ -247,6 +270,22 @@ function V.banter(who, targetRace, kind)
   local raw = lookup(who.race, kind) or lookup("any", kind)
   if not raw and kind == "water" then raw = lookup(who.race, "buff") or lookup("any", "buff") end
   if not raw then return {} end
+  return made(raw, who)
+end
+
+-- Shapeshift form banter lines (RpRaceLines.lua's RL.FORM_BANTER) for who speaking to a target in canonical formKey
+-- (bear, cat, travel, aquatic, moonkin, tree, wolf, shadow) in banter category kind (hello, bye, thanks, yw, sorry,
+-- laugh, yes, no, grats, taunt, buff, water), shaped in who's race words and accent. "water" falls back to "buff" if
+-- no water-specific banter exists. Returns {} when none.
+function V.formBanter(who, formKey, kind)
+  local RL = type(ns) == "table" and ns.RpRaceLines
+  local FB = RL and type(RL.FORM_BANTER) == "table" and RL.FORM_BANTER
+  if not (FB and type(who) == "table" and type(formKey) == "string" and type(kind) == "string") then return {} end
+  local byKind = FB[formKey]
+  if type(byKind) ~= "table" then return {} end
+  local raw = byKind[kind]
+  if (type(raw) ~= "table" or #raw == 0) and kind == "water" then raw = byKind.buff end
+  if type(raw) ~= "table" or #raw == 0 then return {} end
   return made(raw, who)
 end
 

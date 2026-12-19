@@ -11954,4 +11954,443 @@ RL.BANTER = {
   },
 }
 
+-- --------------------------------------------------- Shapeshift Form Banter --
+-- RL.FORM_BANTER[formKey][kind] = { { "say" or "emote", text, anim }, ... }
+-- Active animal/special form banter (~35% chance via R.next when targeting or smart-buffing a shifted Druid, Shaman,
+-- or Shadow Priest), shaped in the speaker's own race words and accent via V.make. Takes priority over generic race
+-- banter when shifted. Every line holds %t, is strictly gender-neutral, plain ASCII, valid R.ANIMS only, <= 253 bytes.
+RL.FORM_BANTER = {
+  bear = {
+    hello = {
+      { "say", "Easy with those claws, %t -- good to see a big fuzzy friend!", "WAVE" },
+      { "say", "Greetings, %t! Looking mighty furry and ready to soak some hits!", "SALUTE" },
+      { "emote", "reaches out carefully toward %t's big bear nose. \"Well met, {pal} -- no biting the casters!\"", "CHUCKLE" },
+    },
+    bye = {
+      { "say", "Lumber on safely, %t -- save a nap for after the raid!", "WAVE" },
+      { "say", "Farewell, %t! Watch out for honey traps on the road!", "CHUCKLE" },
+    },
+    thanks = {
+      { "say", "Many thanks, %t! Nothing steadier than a bear holding the line!", "THANK" },
+      { "say", "Appreciate it, %t! Thick fur and an even thicker heart!", "BOW" },
+    },
+    yw = {
+      { "say", "You are welcome, %t! Anything for our favorite overgrown furball!", "CHUCKLE" },
+      { "say", "Gladly done, %t! Keep those paws swinging!", "NOD" },
+    },
+    sorry = {
+      { "say", "My apologies, %t! Did not mean to poke the bear!", "SHY" },
+      { "say", "Rough turn, %t! Shake it off -- bears take hits harder than that!", "NOD" },
+    },
+    laugh = {
+      { "say", "Haha! That bear growl almost sounded like a chuckle, %t!", "LAUGH" },
+      { "say", "Heh! Careful laughing in bear form, %t, you are scaring the critters!", "CHUCKLE" },
+    },
+    yes = {
+      { "say", "Yes, %t! Solid as a charging bear -- I am right behind you!", "NOD" },
+      { "say", "Agreed, %t! You take the first swipe, we follow!", "NOD" },
+    },
+    no = {
+      { "say", "No, %t! Even thick bear hide will not save us from that!", "NO" },
+      { "say", "I must decline, %t! Go hibernate on that idea first!", "NO" },
+    },
+    grats = {
+      { "say", "Grats, %t! Worthy of the fiercest bear in Azeroth!", "CHEER" },
+      { "say", "Well earned, %t! Let out a proper roar for that one!", "APPLAUD" },
+    },
+    taunt = {
+      { "say", "Nice fur coat, %t! Going to look even better as a rug!", "LAUGH" },
+      { "say", "All growl and clumsy paws, %t? Come swipe at me!", "FLEX" },
+      { "emote", "waves a hand at %t like shooing a cub. \"Back to the woods, bear!\"", "CHICKEN" },
+    },
+    buff = {
+      { "say", "Even a big bear needs a sharp head on those shoulders, %t!", "CHUCKLE" },
+      { "say", "Extra magic under all that fur, %t -- go hold the line!", "NOD" },
+      { "say", "Blessed from nose to claws, %t! Nothing gets past this bear!", "SALUTE" },
+    },
+    water = {
+      { "say", "Cold water for a thirsty bear, %t -- no river-splashing needed!", "WAVE" },
+      { "say", "Drink up, %t! Hard work being a wall of fur all day!", "CHUCKLE" },
+    },
+  },
+
+  cat = {
+    hello = {
+      { "say", "Quiet paws, %t -- almost did not hear you sneaking up!", "WAVE" },
+      { "say", "Greetings, %t! Claws sharp and whiskers twitching today?", "CHUCKLE" },
+      { "emote", "jumps half a step as %t pads into view. \"Well met, {pal} -- try wearing a bell next time!\"", "LAUGH" },
+    },
+    bye = {
+      { "say", "Prowl safely, %t -- land on all four paws!", "WAVE" },
+      { "say", "Until next time, %t! Try not to nap in the sunbeams too long!", "CHUCKLE" },
+    },
+    thanks = {
+      { "say", "Many thanks, %t! Quick as a pounce and twice as clean!", "THANK" },
+      { "say", "Appreciate it, %t! Never underestimate sharp claws!", "BOW" },
+    },
+    yw = {
+      { "say", "You are welcome, %t! Keep those claws keen!", "NOD" },
+      { "say", "Think nothing of it, %t! Good cats earn good favors!", "CHUCKLE" },
+    },
+    sorry = {
+      { "say", "My apologies, %t! Did not mean to step on your tail!", "SHY" },
+      { "say", "Tough break, %t! Cats always land on their feet next round!", "NOD" },
+    },
+    laugh = {
+      { "say", "Careful, %t, you are going to cough up a furball laughing like that!", "LAUGH" },
+      { "say", "Haha! Never heard a cat purr and cackle at the same time, %t!", "CHUCKLE" },
+    },
+    yes = {
+      { "say", "Yes, %t! Sharp instincts -- lead the prowl!", "NOD" },
+      { "say", "Agreed, %t! Swift, quiet, and right on target!", "NOD" },
+    },
+    no = {
+      { "say", "No, %t! Curiosity gets even clever cats in trouble!", "NO" },
+      { "say", "Pass, %t! That plan smells like a trap with catnip in it!", "NO" },
+    },
+    grats = {
+      { "say", "Grats, %t! Cat got the cream -- well earned!", "CHEER" },
+      { "say", "Clean pounce, %t! Worthy of a proud stretch!", "APPLAUD" },
+    },
+    taunt = {
+      { "say", "Here kitty, kitty -- %t, come show me those little claws!", "CHICKEN" },
+      { "say", "All hiss and no bite, %t? Wait till I pull out a ball of yarn!", "LAUGH" },
+      { "emote", "points at %t and grins wide. \"Better sprint back into the bushes, little cat!\"", "POINT" },
+    },
+    buff = {
+      { "say", "A quick blessing for quick paws, %t -- go shred them!", "NOD" },
+      { "say", "Extra edge for those claws, %t! Pounce smart!", "CHUCKLE" },
+      { "say", "Fortified and sleek, %t -- best cat in the pack!", "WAVE" },
+    },
+    water = {
+      { "say", "Fresh cold water, %t -- promise I will not splash your fur!", "CHUCKLE" },
+      { "say", "Drink up, %t! Even a sleek cat needs water between sprints!", "WAVE" },
+    },
+  },
+
+  travel = {
+    hello = {
+      { "say", "Slow down, %t, you are kicking up dust in cheetah form!", "WAVE" },
+      { "say", "Greetings, %t! Running late, or just showing off those fast legs?", "CHUCKLE" },
+      { "emote", "blinks as %t skids to a halt nearby. \"Well met, {pal} -- nice spots!\"", "WAVE" },
+    },
+    bye = {
+      { "say", "Run like the wind, %t -- try not to outrun the whole group!", "WAVE" },
+      { "say", "Off you sprint, %t! Leave some road for the rest of us!", "CHUCKLE" },
+    },
+    thanks = {
+      { "say", "Many thanks, %t! Fast on your feet and faster to help!", "THANK" },
+      { "say", "Appreciate it, %t! You got here quicker than a wind rider!", "BOW" },
+    },
+    yw = {
+      { "say", "You are welcome, %t! Now dash on ahead!", "WAVE" },
+      { "say", "Gladly done, %t! Keep those paws flying!", "NOD" },
+    },
+    sorry = {
+      { "say", "My apologies, %t! Hard to keep up with cheetah speed!", "SHY" },
+      { "say", "Rough tumble, %t! Shake off the dust and keep running!", "NOD" },
+    },
+    laugh = {
+      { "say", "Haha! Careful laughing at a full sprint, %t, you will trip over a root!", "LAUGH" },
+      { "say", "Heh! Fast joke for a fast cheetah, %t!", "CHUCKLE" },
+    },
+    yes = {
+      { "say", "Yes, %t! Lead the sprint -- I will try to keep up!", "NOD" },
+      { "say", "Agreed, %t! Full speed ahead!", "NOD" },
+    },
+    no = {
+      { "say", "No, %t! Slow those paws down and think it over first!", "NO" },
+      { "say", "Pass, %t! Even cheetah speed cannot outrun that mess!", "NO" },
+    },
+    grats = {
+      { "say", "Grats, %t! First across the finish line by a mile!", "CHEER" },
+      { "say", "Well earned, %t! Swift work as always!", "APPLAUD" },
+    },
+    taunt = {
+      { "say", "Already in travel form, %t? Planning to run away that soon?", "CHICKEN" },
+      { "say", "Fast paws will not save you, %t -- stand and fight!", "LAUGH" },
+      { "emote", "points down the road past %t. \"Go on, cheetah, keep sprinting!\"", "POINT" },
+    },
+    buff = {
+      { "say", "Caught you mid-stride, %t! Fresh magic for the road!", "CHUCKLE" },
+      { "say", "A quick buff before you vanish over the hill, %t!", "WAVE" },
+      { "say", "Blessed on the run, %t! Keep those spots moving!", "NOD" },
+    },
+    water = {
+      { "say", "Grab a drink before you dash off again, %t!", "WAVE" },
+      { "say", "Cold water for a long sprint, %t -- stay hydrated!", "CHUCKLE" },
+    },
+  },
+
+  aquatic = {
+    hello = {
+      { "say", "Splashing around again, %t? Fine form for a swim!", "WAVE" },
+      { "say", "Greetings, %t! Looking remarkably sleek and waterproof today!", "CHUCKLE" },
+      { "emote", "shields the eyes from a spray of water around %t. \"Well met, {pal} -- nice flippers!\"", "LAUGH" },
+    },
+    bye = {
+      { "say", "Smooth swimming, %t -- watch out for threshers!", "WAVE" },
+      { "say", "Dive safe, %t! Save some fish for the rest of us!", "CHUCKLE" },
+    },
+    thanks = {
+      { "say", "Many thanks, %t! Smooth as a dolphin in deep water!", "THANK" },
+      { "say", "Appreciate it, %t! Best swimmer in Azeroth!", "BOW" },
+    },
+    yw = {
+      { "say", "You are welcome, %t! Dive right back in!", "WAVE" },
+      { "say", "Gladly done, %t! Stay afloat out there!", "NOD" },
+    },
+    sorry = {
+      { "say", "My apologies, %t! Did not mean to make waves!", "SHY" },
+      { "say", "Rough current, %t! Smoother waters ahead!", "NOD" },
+    },
+    laugh = {
+      { "say", "Haha! Careful laughing underwater, %t -- all bubbles!", "LAUGH" },
+      { "say", "Heh! Making a big splash with that wit, %t!", "CHUCKLE" },
+    },
+    yes = {
+      { "say", "Yes, %t! Go with the tide -- I am in!", "NOD" },
+      { "say", "Agreed, %t! Smooth sailing from here!", "NOD" },
+    },
+    no = {
+      { "say", "No, %t! That plan is already taking on water!", "NO" },
+      { "say", "I must decline, %t! Way too deep for my boots!", "NO" },
+    },
+    grats = {
+      { "say", "Grats, %t! Swimming straight to victory!", "CHEER" },
+      { "say", "Well earned, %t! Worthy of a celebratory belly-flop!", "APPLAUD" },
+    },
+    taunt = {
+      { "say", "Hiding in the pond like a sea lion, %t? Come dry off and fight!", "LAUGH" },
+      { "say", "All flippers and no bite, %t! Splash away while you can!", "CHICKEN" },
+      { "emote", "points at %t in the water. \"Careful, fish -- you are swimming right into trouble!\"", "POINT" },
+    },
+    buff = {
+      { "say", "Waterproof magic for you, %t -- should hold even in the deep!", "CHUCKLE" },
+      { "say", "A fresh blessing for those flippers, %t!", "WAVE" },
+      { "say", "Got you buffed before you dive under, %t!", "NOD" },
+    },
+    water = {
+      { "say", "Conjured water for a sea-beast, %t -- irony tastes refreshing!", "LAUGH" },
+      { "say", "Drink up, %t! Better than swallowing lake water!", "CHUCKLE" },
+    },
+  },
+
+  moonkin = {
+    hello = {
+      { "say", "Looking mighty feathery today, %t! Watch the wings!", "WAVE" },
+      { "say", "Greetings, %t! Always brighter when a glowing owl-beast wanders in!", "CHUCKLE" },
+      { "emote", "ducks playfully away from %t's sweeping feathers. \"Well met, {pal} -- nice antlers!\"", "WAVE" },
+    },
+    bye = {
+      { "say", "Flap safely, %t! May the stars light your trail!", "WAVE" },
+      { "say", "Until next time, %t! Keep those feathers out of the campfire!", "CHUCKLE" },
+    },
+    thanks = {
+      { "say", "Many thanks, %t! Starfire, feathers, and fine timing!", "THANK" },
+      { "say", "Appreciate it, %t! Wisdom of the moonkin never misses!", "BOW" },
+    },
+    yw = {
+      { "say", "You are welcome, %t! Anything for our favorite dancing owl!", "CHUCKLE" },
+      { "say", "Gladly done, %t! Keep the moonfire raining!", "NOD" },
+    },
+    sorry = {
+      { "say", "My apologies, %t! Hope I did not ruffle any moonkin feathers!", "SHY" },
+      { "say", "Tough break, %t! Shake those wings out and try again!", "NOD" },
+    },
+    laugh = {
+      { "say", "Haha! A laughing moonkin is the finest sight in Azeroth, %t!", "LAUGH" },
+      { "say", "Heh! Careful, %t, you are shedding feathers laughing that hard!", "CHUCKLE" },
+    },
+    yes = {
+      { "say", "Yes, %t! Clear as starlight -- count me in!", "NOD" },
+      { "say", "Agreed, %t! Wise call from the owl-beast!", "NOD" },
+    },
+    no = {
+      { "say", "No, %t! Not even a full moon could make that plan look smart!", "NO" },
+      { "say", "Pass, %t! Even a moonkin knows better than to poke that!", "NO" },
+    },
+    grats = {
+      { "say", "Grats, %t! Time for the famous moonkin victory dance!", "CHEER" },
+      { "say", "Well earned, %t! Shining brighter than Starfire!", "APPLAUD" },
+    },
+    taunt = {
+      { "say", "Come on, %t -- oversized laser chicken, show me what you got!", "CHICKEN" },
+      { "say", "Nice antlers and feathers, %t! Ready to get plucked?", "LAUGH" },
+      { "emote", "flaps both elbows mockingly at %t. \"Hoot all you like, owl-beast!\"", "POINT" },
+    },
+    buff = {
+      { "say", "Extra arcane sparkle for those feathers, %t -- go melt them!", "CHUCKLE" },
+      { "say", "Sharp mind, brighter Starfire, %t! Let it fly!", "NOD" },
+      { "say", "Blessed from beak to tailfeathers, %t!", "WAVE" },
+    },
+    water = {
+      { "say", "Wash down those feathers with something cold, %t!", "WAVE" },
+      { "say", "Cold conjured water, %t -- moonfire works up a wicked thirst!", "CHUCKLE" },
+    },
+  },
+
+  tree = {
+    hello = {
+      { "say", "Looking leafy today, %t! Watch the low branches!", "WAVE" },
+      { "say", "Greetings, %t! Always soothing to have a walking sapling nearby!", "CHUCKLE" },
+      { "emote", "admires %t's swaying twigs with a grin. \"Well met, {pal} -- fresh bark?\"", "BOW" },
+    },
+    bye = {
+      { "say", "Leaf safely, %t -- watch out for stray fireballs!", "WAVE" },
+      { "say", "Until next time, %t! Keep those roots moving!", "CHUCKLE" },
+    },
+    thanks = {
+      { "say", "Do not go taking root on us now, %t -- appreciate the help!", "THANK" },
+      { "say", "Many thanks, %t! Best walking grove a group could ask for!", "BOW" },
+    },
+    yw = {
+      { "say", "You are welcome, %t! Keep those blossoms blooming!", "NOD" },
+      { "say", "Gladly done, %t! Always happy to tend the tree!", "CHUCKLE" },
+    },
+    sorry = {
+      { "say", "My apologies, %t! Did not mean to step on your roots!", "SHY" },
+      { "say", "Rough storm, %t! Strong bark bends and never breaks!", "NOD" },
+    },
+    laugh = {
+      { "say", "Haha! Careful shaking like that, %t, you are dropping acorns everywhere!", "LAUGH" },
+      { "say", "Heh! Good humor keeps the leaves green, %t!", "CHUCKLE" },
+    },
+    yes = {
+      { "say", "Yes, %t! Deep roots and sound sense -- I am with you!", "NOD" },
+      { "say", "Agreed, %t! Solid as ancient oak!", "NOD" },
+    },
+    no = {
+      { "say", "No, %t! I am not barking up that tree!", "NO" },
+      { "say", "Pass, %t! Better leave that branch alone!", "NO" },
+    },
+    grats = {
+      { "say", "Grats, %t! Full bloom and well earned!", "CHEER" },
+      { "say", "Well done, %t! Standing tall above the whole canopy!", "APPLAUD" },
+    },
+    taunt = {
+      { "say", "A walking bush, %t? Hope you brought water -- I brought fire!", "LAUGH" },
+      { "say", "Careful waving those twigs, %t, you look like firewood!", "FLEX" },
+      { "emote", "points at %t and chuckles. \"Better run before someone brings an axe, sapling!\"", "POINT" },
+    },
+    buff = {
+      { "say", "A little extra sunlight and magic for those branches, %t!", "CHUCKLE" },
+      { "say", "Strong bark and steady mana, %t -- keep us standing!", "NOD" },
+      { "say", "Blessed from root to crown, %t!", "BOW" },
+    },
+    water = {
+      { "say", "Fresh water for a thirsty tree, %t -- pour it right on the roots!", "CHUCKLE" },
+      { "say", "Cold conjured water, %t! Keeps those leaves bright all fight!", "WAVE" },
+    },
+  },
+
+  wolf = {
+    hello = {
+      { "say", "Good wolf, %t -- four paws beat two boots any day!", "WAVE" },
+      { "say", "Greetings, %t! Looking ghostly and fast as the plains wind!", "CHUCKLE" },
+      { "emote", "gives a friendly whistle toward %t. \"Well met, {pal} -- nice ears!\"", "WAVE" },
+    },
+    bye = {
+      { "say", "Run fast, %t -- try not to chase any squirrels on the road!", "WAVE" },
+      { "say", "Happy hunting, %t! Howl if you need backup!", "SALUTE" },
+    },
+    thanks = {
+      { "say", "Many thanks, %t! Loyal as a spirit wolf and twice as quick!", "THANK" },
+      { "say", "Appreciate it, %t! The pack always comes through!", "BOW" },
+    },
+    yw = {
+      { "say", "You are welcome, %t! Good wolves look out for the pack!", "NOD" },
+      { "say", "Think nothing of it, %t! Run wild!", "CHUCKLE" },
+    },
+    sorry = {
+      { "say", "My apologies, %t! Did not mean to tangle the pack!", "SHY" },
+      { "say", "Rough trail, %t! Shake out that spirit fur and trot on!", "NOD" },
+    },
+    laugh = {
+      { "say", "Haha! Careful, %t, that laugh is turning into a full-moon howl!", "LAUGH" },
+      { "say", "Heh! Sharp wit for a spirit wolf, %t!", "CHUCKLE" },
+    },
+    yes = {
+      { "say", "Yes, %t! Nose to the wind -- lead the pack!", "NOD" },
+      { "say", "Agreed, %t! The wolf knows the trail!", "NOD" },
+    },
+    no = {
+      { "say", "No, %t! Even a ghost wolf would steer clear of that scent!", "NO" },
+      { "say", "Pass, %t! That trail leads straight into a trap!", "NO" },
+    },
+    grats = {
+      { "say", "Grats, %t! Let out a howl -- you earned that one!", "CHEER" },
+      { "say", "Well hunted, %t! Pride of the whole pack!", "APPLAUD" },
+    },
+    taunt = {
+      { "say", "Turning tail in ghost wolf already, %t? Sit, stay, and fight!", "LAUGH" },
+      { "say", "All howl and no bite, %t! Bad dog!", "POINT" },
+      { "emote", "snaps fingers at %t with a grin. \"Run back to your totems, little pup!\"", "CHICKEN" },
+    },
+    buff = {
+      { "say", "A fresh blessing for our favorite spirit wolf, %t!", "CHUCKLE" },
+      { "say", "Swift paws and sharp magic, %t -- run the pack proud!", "NOD" },
+      { "say", "Got you covered, %t! Even ghosts love a good buff!", "WAVE" },
+    },
+    water = {
+      { "say", "Cold water for a running wolf, %t -- no puddle drinking needed!", "WAVE" },
+      { "say", "Drink up, %t! Long miles on four paws make anyone thirsty!", "CHUCKLE" },
+    },
+  },
+
+  shadow = {
+    hello = {
+      { "say", "Looking a little shadowy there, %t -- still in one piece under that purple glow?", "WAVE" },
+      { "say", "Greetings, %t! Hard to miss a walking purple storm cloud!", "CHUCKLE" },
+      { "emote", "squints into the violet haze around %t. \"Well met, {pal} -- spooky look suits you!\"", "WAVE" },
+    },
+    bye = {
+      { "say", "Drift safely, %t -- try not to spook the innkeeper on your way out!", "WAVE" },
+      { "say", "Farewell, %t! Keep the whispers on our side!", "NOD" },
+    },
+    thanks = {
+      { "say", "Many thanks, %t! Dark magic, bright timing!", "THANK" },
+      { "say", "Appreciate it, %t! Glad those purple shadows are on our team!", "BOW" },
+    },
+    yw = {
+      { "say", "You are welcome, %t! Happy to keep the void well-supplied!", "CHUCKLE" },
+      { "say", "Gladly done, %t! Keep melting faces!", "NOD" },
+    },
+    sorry = {
+      { "say", "My apologies, %t! Hard to see where you end and the shadow begins!", "SHY" },
+      { "say", "Rough turn, %t! Even the darkest shadow hits a bright patch!", "NOD" },
+    },
+    laugh = {
+      { "say", "Haha! A chuckle echoing out of pure shadow -- chilling and classic, %t!", "LAUGH" },
+      { "say", "Heh! Glad you still keep a sense of humor under all that gloom, %t!", "CHUCKLE" },
+    },
+    yes = {
+      { "say", "Yes, %t! Clear as day, even wrapped in purple shadow!", "NOD" },
+      { "say", "Agreed, %t! The shadows call it right!", "NOD" },
+    },
+    no = {
+      { "say", "No, %t! Even the void whispers that is a terrible idea!", "NO" },
+      { "say", "Pass, %t! Too shadowy for my taste!", "NO" },
+    },
+    grats = {
+      { "say", "Grats, %t! Shining dark and bright at the same time!", "CHEER" },
+      { "say", "Well earned, %t! Mastery of the shadow!", "APPLAUD" },
+    },
+    taunt = {
+      { "say", "Ooh, glowing purple, %t -- should I be scared or bring a lantern?", "LAUGH" },
+      { "say", "All brooding gloom and no punch, %t! Step into the light!", "FLEX" },
+      { "emote", "waves a hand through the air at %t. \"Nice purple smoke -- now let us see you fight!\"", "POINT" },
+    },
+    buff = {
+      { "say", "Extra arcane spark for that purple haze, %t -- melt them down!", "CHUCKLE" },
+      { "say", "Blessed through the shadows, %t! Watch that threat!", "NOD" },
+      { "say", "A bright buff for a dark form, %t -- go wreck them!", "SALUTE" },
+    },
+    water = {
+      { "say", "Cold conjured water, %t -- shadow weaving burns mana fast!", "WAVE" },
+      { "say", "Drink up, %t! Do not let that purple glow run dry!", "CHUCKLE" },
+    },
+  },
+}
+
 return RL

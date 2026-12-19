@@ -251,6 +251,78 @@ local function unitRace(unit)
   return V.targetRaceKey(rFile, rName)
 end
 
+-- Active shapeshift/special form key of unit (RpVoices.formKey), scanning helpful auras via C_UnitAuras or UnitAura;
+-- guards every aura slot and name against WoW Forever 12.0 secret values (skipping secret slots without breaking).
+local function unitForm(unit)
+  if type(unit) ~= "string" or unit == "" then return nil end
+  local getAura = type(C_UnitAuras) == "table" and C_UnitAuras.GetAuraDataByIndex
+  local getBuff = type(C_UnitAuras) == "table" and C_UnitAuras.GetBuffDataByIndex
+  local legacy = type(UnitAura) == "function" and UnitAura
+  if type(getAura) ~= "function" and type(getBuff) ~= "function" and not legacy then return nil end
+  for i = 1, 64 do
+    local name
+    if type(getAura) == "function" then
+      local ok, aura = pcall(getAura, unit, i, "HELPFUL")
+      if not ok then
+        -- skip errored slot without crashing
+      elseif isSecret(aura) then
+        -- skip secret aura slot without breaking out of the loop
+      elseif aura == nil then
+        break
+      elseif type(aura) == "table" then
+        local okN, n = pcall(function() return aura.name end)
+        if okN then name = n end
+      end
+    elseif type(getBuff) == "function" then
+      local ok, aura = pcall(getBuff, unit, i)
+      if not ok then
+        -- skip errored slot without crashing
+      elseif isSecret(aura) then
+        -- skip secret aura slot without breaking out of the loop
+      elseif aura == nil then
+        break
+      elseif type(aura) == "table" then
+        local okN, n = pcall(function() return aura.name end)
+        if okN then name = n end
+      end
+    elseif legacy then
+      local ok, n = pcall(legacy, unit, i, "HELPFUL")
+      if not ok then
+        -- skip errored slot without crashing
+      elseif isSecret(n) then
+        -- skip secret aura slot without breaking out of the loop
+      elseif n == nil then
+        break
+      else
+        name = n
+      end
+    end
+    if name ~= nil and not isSecret(name) and type(name) == "string" then
+      local key = V.formKey(name)
+      if key then return key end
+    end
+  end
+  return nil
+end
+
+-- Unit token for the targeted or smart-buffed player (nil when unknown, self-cast, secret, or when Grats is naming
+-- someone other than your current target).
+local function targetUnitFor(sit)
+  local on = rp.castOn
+  if type(on) == "table" and type(on.unit) == "string" and on.unit ~= "" then
+    if on.unit == "player" then return nil end
+    return on.unit
+  end
+  local target = rp.target()
+  if not target or isSecret(target) then return nil end
+  if type(sit) == "table" and sit.key == "grats" then
+    local who = rp.gratsWho()
+    local uName = str((try(UnitName, "target")))
+    if not who or isSecret(uName) or uName ~= who then return nil end
+  end
+  return "target"
+end
+
 -- Who a situation's %t names: smart-buff cast target (rp.castOn), else Grats' own (rp.gratsWho), else your target (rp.target).
 function rp.targetFor(sit)
   local on = rp.castOn
@@ -267,19 +339,15 @@ end
 -- Normalised race key (RpVoices.targetRaceKey) of the targeted or smart-buffed player for cross-race banter; nil when
 -- unknown, self-cast, secret, or when Grats is naming someone other than your current target.
 function rp.targetRaceFor(sit)
-  local on = rp.castOn
-  if type(on) == "table" and type(on.unit) == "string" and on.unit ~= "" then
-    if on.unit == "player" then return nil end
-    return unitRace(on.unit)
-  end
-  local target = rp.target()
-  if not target or isSecret(target) then return nil end
-  if type(sit) == "table" and sit.key == "grats" then
-    local who = rp.gratsWho()
-    local uName = str((try(UnitName, "target")))
-    if not who or isSecret(uName) or uName ~= who then return nil end
-  end
-  return unitRace("target")
+  local unit = targetUnitFor(sit)
+  return unit and unitRace(unit) or nil
+end
+
+-- Canonical shapeshift/special form key (RpVoices.formKey) of the targeted or smart-buffed player for form banter;
+-- nil when unshifted, unknown, self-cast, secret, or when Grats is naming someone other than your current target.
+function rp.targetFormFor(sit)
+  local unit = targetUnitFor(sit)
+  return unit and unitForm(unit) or nil
 end
 
 -- Says a line to chat (where: rp.channel's, /say or your group: the action as /e then the speech), the target's name
@@ -323,7 +391,7 @@ function rp.send(key, n, shift, alt, cast)
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
   end
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.targetFor(sit), rp.targetRaceFor(sit))
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.targetFor(sit), rp.targetRaceFor(sit), rp.targetFormFor(sit))
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift, sit), alt, sit)
 end
