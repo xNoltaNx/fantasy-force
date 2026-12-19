@@ -743,6 +743,62 @@ function FM.setHasLook(setID)
   return ok and lk and true or false
 end
 
+function FM.isActive()
+  return FM.active and true or false
+end
+
+local function findSetById(setID)
+  setID = tonumber(setID)
+  if setID == nil then return nil end
+  for _, s in ipairs(FM.setsList()) do
+    if s.id == setID then return s end
+  end
+  return nil
+end
+
+function FM.isFishingSet(set)
+  if set == nil then return false end
+  if type(set) ~= "table" then
+    set = findSetById(set)
+    if not set then return false end
+  end
+  local prof
+  if type(ff.setProfession) == "function" then
+    local ok, p = pcall(ff.setProfession, set)
+    if ok then prof = p end
+  end
+  if prof == "fishing" then return true end
+  if prof ~= nil then return false end
+  local name = set.name
+  if type(name) == "string" and name ~= "" then
+    local low = strlower(name)
+    if strfind(low, "fish", 1, true) or strfind(low, "angl", 1, true) then return true end
+  end
+  return false
+end
+
+function FM.fishingSets()
+  local out = {}
+  for _, s in ipairs(FM.setsList()) do
+    if FM.isFishingSet(s) then out[#out + 1] = s end
+  end
+  return out
+end
+
+local function isFishingLook(outfitId)
+  if outfitId == nil or type(ff.setLook) ~= "function" then return false end
+  for _, s in ipairs(FM.fishingSets()) do
+    local ok, lk = pcall(ff.setLook, s.id)
+    if ok and lk and lk.outfit == outfitId then return true end
+  end
+  local fishSet = FM.findFishingSet()
+  if fishSet then
+    local ok, lk = pcall(ff.setLook, fishSet.id)
+    if ok and lk and lk.outfit == outfitId then return true end
+  end
+  return false
+end
+
 function FM.findFishingSet()
   local sets = FM.setsList()
   if #sets == 0 then return nil end
@@ -750,11 +806,21 @@ function FM.findFishingSet()
   if db.fishingSet == false then return nil end -- user explicitly cycled to "Best pole only"
   if db.fishingSet ~= nil then
     for _, s in ipairs(sets) do
-      if s.id == db.fishingSet or s.name == db.fishingSet then return s end
+      if s.id == db.fishingSet or s.name == db.fishingSet then
+        local prof = type(ff.setProfession) == "function" and select(2, pcall(ff.setProfession, s)) or nil
+        if prof == nil or prof == "fishing" then return s end
+      end
+    end
+  end
+  -- Prefer explicitly tagged "fishing" sets first, then untagged fishing-keyword sets
+  if type(ff.setProfession) == "function" then
+    for _, s in ipairs(sets) do
+      local ok, p = pcall(ff.setProfession, s)
+      if ok and p == "fishing" then return s end
     end
   end
   for _, s in ipairs(sets) do
-    if strfind(strlower(s.name), "fish", 1, true) then return s end
+    if FM.isFishingSet(s) then return s end
   end
   return nil
 end
@@ -846,7 +912,11 @@ function FM.cycleFishingSet(skipEquip)
   local picked = choices[nextIdx]
   if picked then
     db.fishingSet = picked.id
-    if not skipEquip then try(C_EquipmentSet and C_EquipmentSet.UseEquipmentSet, picked.id) end
+    if not skipEquip then
+      FM._internalSwap = true
+      try(C_EquipmentSet and C_EquipmentSet.UseEquipmentSet, picked.id)
+      FM._internalSwap = false
+    end
     -- Look swaps only via secure button/macro (never direct insecure ChangeToOutfit)
     FM.equipBestPole()
   else
@@ -889,29 +959,30 @@ function FM.recordCombatState()
   if FM.active then return end
   local db = FM.db()
   local fishSet = FM.findFishingSet()
-  local fishLook = fishSet and type(ff.setLook) == "function" and ff.setLook(fishSet.id) or nil
   local worn = FM.wornSet()
-  if worn and (not fishSet or worn.id ~= fishSet.id) then
+  if worn and not FM.isFishingSet(worn) and (not fishSet or worn.id ~= fishSet.id) then
     db.lastCombatSet = { id = worn.id, name = worn.name, icon = worn.icon }
     db.lastCombatSlots = snapshotSlots()
   end
   local activeLook = type(ff.activeOutfit) == "function" and ff.activeOutfit() or nil
-  if activeLook and (not fishLook or activeLook ~= fishLook.outfit) then
+  if activeLook and not isFishingLook(activeLook) then
     db.lastCombatLook = activeLook
   end
 end
 
-function FM.enter()
+function FM.enter(opts)
+  local fromSetSwap = type(opts) == "table" and opts.fromSetSwap and true or false
+  local swapSet = type(opts) == "table" and opts.set or nil
   if inCombat() then
-    print_("Fishing mode waits till the fight's over.")
+    if not fromSetSwap then print_("Fishing mode waits till the fight's over.") end
     return false
   end
+  if fromSetSwap and FM.active then return false end
   FM.recordCombatState()
   local db = FM.db()
-  local fishSet = FM.findFishingSet()
-  local fishLook = fishSet and type(ff.setLook) == "function" and ff.setLook(fishSet.id) or nil
+  local fishSet = swapSet or FM.findFishingSet()
   local worn = FM.wornSet()
-  local wearingFish = fishSet and worn and worn.id == fishSet.id
+  local wearingFish = (worn and FM.isFishingSet(worn)) or (fishSet and worn and worn.id == fishSet.id)
   local activeLook = type(ff.activeOutfit) == "function" and ff.activeOutfit() or nil
 
   -- Save combat gear & transmog look snapshot (persisted across /reload)
@@ -919,7 +990,7 @@ function FM.enter()
     if not wearingFish then
       db.combatSet = worn and { id = worn.id, name = worn.name, icon = worn.icon } or db.lastCombatSet
       db.combatSlots = snapshotSlots()
-      db.combatLook = (activeLook and (not fishLook or activeLook ~= fishLook.outfit)) and activeLook or db.lastCombatLook
+      db.combatLook = (activeLook and not isFishingLook(activeLook)) and activeLook or db.lastCombatLook
     else
       if not db.combatSet and db.lastCombatSet then
         db.combatSet = { id = db.lastCombatSet.id, name = db.lastCombatSet.name, icon = db.lastCombatSet.icon }
@@ -928,16 +999,18 @@ function FM.enter()
         db.combatSlots = db.lastCombatSlots or snapshotSlots()
       end
       if not db.combatLook then
-        db.combatLook = (activeLook and (not fishLook or activeLook ~= fishLook.outfit)) and activeLook or db.lastCombatLook
+        db.combatLook = (activeLook and not isFishingLook(activeLook)) and activeLook or db.lastCombatLook
       end
     end
   elseif not db.combatSlots then
     db.combatSlots = db.lastCombatSlots or snapshotSlots()
   end
 
-  -- Equip Fishing Equipment Set + linked transmog Look
-  if fishSet then
+  -- Equip Fishing Equipment Set + linked transmog Look (skip redundant swap when triggered by set swap)
+  if fishSet and not fromSetSwap then
+    FM._internalSwap = true
     try(C_EquipmentSet and C_EquipmentSet.UseEquipmentSet, fishSet.id)
+    FM._internalSwap = false
     -- Look swaps only via secure button/macro (never direct insecure ChangeToOutfit)
   end
 
@@ -964,13 +1037,15 @@ function FM.enter()
 end
 
 function FM.exit(arg)
-  local skipEquip, speak
+  local skipEquip, speak, keepCurrentGear
   if type(arg) == "table" then
     skipEquip = arg.skipEquip and true or false
     speak = arg.speak and true or false
+    keepCurrentGear = arg.keepCurrentGear and true or false
   else
     skipEquip = arg and true or false
     speak = false
+    keepCurrentGear = false
   end
   local db = FM.db()
   if inCombat() then
@@ -997,19 +1072,23 @@ function FM.exit(arg)
   FM.pendingExit = false
 
   -- Restore combat gear (Equipment Set + linked Look, or slot-by-slot snapshot)
-  local restoredSet = false
-  if db.combatSet and type(C_EquipmentSet) == "table" then
-    local name = try(C_EquipmentSet.GetEquipmentSetInfo, db.combatSet.id)
-    if type(name) == "string" and name ~= "" then
-      if not skipEquip then
-        try(C_EquipmentSet.UseEquipmentSet, db.combatSet.id)
+  if not keepCurrentGear then
+    local restoredSet = false
+    if db.combatSet and type(C_EquipmentSet) == "table" then
+      local name = try(C_EquipmentSet.GetEquipmentSetInfo, db.combatSet.id)
+      if type(name) == "string" and name ~= "" then
+        if not skipEquip then
+          FM._internalSwap = true
+          try(C_EquipmentSet.UseEquipmentSet, db.combatSet.id)
+          FM._internalSwap = false
+        end
+        -- Look swaps only via secure button/macro (never direct insecure ChangeToOutfit)
+        restoredSet = true
       end
-      -- Look swaps only via secure button/macro (never direct insecure ChangeToOutfit)
-      restoredSet = true
     end
-  end
-  if not restoredSet and type(db.combatSlots) == "table" then
-    restoreSlots(db.combatSlots)
+    if not restoredSet and type(db.combatSlots) == "table" then
+      restoreSlots(db.combatSlots)
+    end
   end
 
   -- Restore exact previous SoftTargetInteract CVar
@@ -1025,8 +1104,27 @@ function FM.exit(arg)
   db.combatSlots = nil
   db.combatLook = nil
   FM.hideTacklebox()
+  if keepCurrentGear then FM.recordCombatState() end
   pcall(rp.redraw)
   return true
+end
+
+-- Auto-enter Fishing Mode when equipping a Fishing set; auto-exit cleanly when equipping any non-Fishing set.
+function FM.onSetEquipped(setOrId)
+  if inCombat() or FM._internalSwap or setOrId == nil then return end
+  local set = type(setOrId) == "table" and setOrId or findSetById(setOrId)
+  if not set then return end
+  if FM.isFishingSet(set) then
+    if not FM.isActive() then
+      FM.enter({ fromSetSwap = true, set = set })
+    end
+  else
+    if FM.isActive() then
+      FM.exit({ keepCurrentGear = true })
+    else
+      FM.recordCombatState()
+    end
+  end
 end
 
 function FM.exitFromButton(skipEquip)
@@ -1583,7 +1681,8 @@ local function makeCraftBtn(parent, w, h, label, fillC, edgeC, textC, onClick, t
     b:SetAttribute("useOnKeyDown", false)
     b:SetAttribute("type", "macro")
     b:SetAttribute("macrotext", "")
-    b:SetScript("PostClick", function(self, mouse, down) if not down then pcall(onClick, self, mouse) end end)
+    b:SetScript("PreClick", function(_, _, down) if not down then FM._internalSwap = true end end)
+    b:SetScript("PostClick", function(self, mouse, down) if not down then FM._internalSwap = false; pcall(onClick, self, mouse) end end)
   else
     b:SetScript("OnClick", function() pcall(onClick) end)
   end
@@ -1718,7 +1817,8 @@ function FM.makeTacklebox()
   local closeHl = closeBtn:CreateTexture(nil, "HIGHLIGHT")
   closeHl:SetAllPoints(closeBtn)
   ui.paint(closeHl, { 1, 0.86, 0.42, 0.22 })
-  closeBtn:SetScript("PostClick", function(_, _, down) if not down then pcall(FM.exit, not inCombat() and FM.db().combatSet ~= nil) end end)
+  closeBtn:SetScript("PreClick", function(_, _, down) if not down then FM._internalSwap = true end end)
+  closeBtn:SetScript("PostClick", function(_, _, down) if not down then FM._internalSwap = false; pcall(FM.exit, not inCombat() and FM.db().combatSet ~= nil) end end)
   ui.tip(closeBtn, "Exit Fishing Mode", "Restore combat gear & close the Tacklebox.")
   FM.closeBtn = closeBtn
 
@@ -3264,7 +3364,7 @@ end
 
 -- ---------------------------------------------------------------- events --
 
-function FM.onEvent(event, arg1)
+function FM.onEvent(event, arg1, arg2)
   if event == "GLOBAL_MOUSE_DOWN" then
     FM.onGlobalMouseDown(arg1)
   elseif event == "GLOBAL_MOUSE_UP" then
@@ -3314,7 +3414,19 @@ function FM.onEvent(event, arg1)
       end
     end
     FM.refreshStatus()
-  elseif event == "EQUIPMENT_SWAP_FINISHED" or event == "PLAYER_EQUIPMENT_CHANGED" then
+  elseif event == "EQUIPMENT_SWAP_FINISHED" then
+    if FM._internalSwap then return end
+    if arg1 and arg2 ~= nil and not inCombat() then
+      local set = findSetById(arg2)
+      if set then
+        FM.onSetEquipped(set)
+      elseif not FM.active then
+        FM.recordCombatState()
+      end
+    elseif not FM.active then
+      FM.recordCombatState()
+    end
+  elseif event == "PLAYER_EQUIPMENT_CHANGED" then
     if not FM.active then FM.recordCombatState() end
   elseif event == "EQUIPMENT_SETS_CHANGED" or event == "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" or event == "TRANSMOG_OUTFITS_CHANGED" then
     if not FM.active then FM.recordCombatState() end
