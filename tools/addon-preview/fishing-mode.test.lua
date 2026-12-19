@@ -822,9 +822,11 @@ do
   -- 9d. Toggle button on Tacklebox folds/unfolds Cooler and persists coolerOpen
   check(FM.coolerBtn and FM.coolerBtn:IsShown(), "Cooler toggle button shown on Tacklebox")
   FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  tick(C, 0.25)
   check(not FM.cooler:IsShown() and C.env.FantasyForceCharDB.fishingMode.coolerOpen == false,
     "clicking Cooler button folds Cooler and persists coolerOpen=false")
   FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  tick(C, 0.25)
   check(FM.cooler:IsShown() and C.env.FantasyForceCharDB.fishingMode.coolerOpen == true,
     "clicking Cooler button again unfolds Cooler and persists coolerOpen=true")
 
@@ -980,4 +982,218 @@ do
   check(FM2.coolerTabSession.labelText:GetText() == "Session (0)", "Clear resets Session (0) count")
   check(#FakeGame.tainted(C2) == 0 and #C2.blocked == 0 and #C2.env.UISpecialFrames == 0,
     "Fishing Cooler: zero taint, zero blocked, zero UISpecialFrames")
+end
+
+-- ============================================================ 10. Tactile Pure-Lua UI Animations ==
+do
+  local C = mk({
+    equipped = { [5] = { 2001 }, [16] = { 19970 } },
+    bags = {
+      [0] = {
+        { id = 6533, count = 3 },  -- Aquadynamic Fish Attractor (+100)
+        { id = 6532, count = 4 },  -- Bright Baubles (+75)
+        { id = 6358, count = 1 },  -- Oily Blackmouth
+      },
+    },
+  })
+  local FM = C.ns.fishingMode
+  FM.enter()
+
+  -- 10a. Idle at rest: OnUpdate script is nil (0 idle CPU), stepAnim helper exposed, base anchors clean
+  check(type(FM.stepAnim) == "function", "FM.stepAnim(dt) helper exposed")
+  check(FM.animFrame ~= nil, "FM.animFrame exists")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detached when idle at rest (0 idle CPU)")
+  local _, _, _, signBaseX, signBaseY = FM.signWrap:GetPoint(1)
+  local _, _, _, dangBaseX, dangBaseY = FM.dangleWrap:GetPoint(1)
+  check(signBaseX == 10 and signBaseY == -24, "sign resting base offset is (10, -24)")
+  check(dangBaseX == 0 and dangBaseY == -24, "dangle resting base offset is (0, -24)")
+
+  -- 10b. Catch animation: slot pop overshoot (> 1.0), FavorGlow + FavorRing burst, rising "+1 <Fish>" float,
+  --      sign & dangle spring bob, and full settle back to rest after ~1.6s
+  FM.recordCatch(21153, 1) -- Raw Greater Sagefish (Uncommon)
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate attached when catch animation starts")
+  local caughtSlot = FM.coolerSlots[1]
+  check(caughtSlot and caughtSlot.itemID == 21153, "caught fish placed in cooler slot 1")
+  check(caughtSlot.iconWrap ~= nil, "cooler slot has iconWrap frame for scale pop")
+  check(caughtSlot.burstGlow and tostring(caughtSlot.burstGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "slot burstGlow binds Media\\FavorGlow")
+  check(caughtSlot.burstRing and tostring(caughtSlot.burstRing:GetTexture()):find("Media\\FavorRing", 1, true),
+    "slot burstRing binds Media\\FavorRing")
+  check(FM.catchToast and FM.catchToast:GetText() == "+1 Raw Greater Sagefish",
+    "catch toast text: " .. tostring(FM.catchToast and FM.catchToast:GetText()))
+
+  -- Mid-anim (~0.08s): overshoot > 1.0, burst alpha > 0, toast visible, sign & dangle shifted
+  FM.stepAnim(0.08)
+  check(caughtSlot.iconWrap:GetScale() > 1.05,
+    "caught slot pops > 1.05x mid-anim: " .. tostring(caughtSlot.iconWrap:GetScale()))
+  check(caughtSlot.burstGlow:IsShown() and caughtSlot.burstGlow:GetAlpha() > 0,
+    "burstGlow alpha > 0 mid-anim: " .. tostring(caughtSlot.burstGlow:GetAlpha()))
+  check(caughtSlot.burstRing:IsShown() and caughtSlot.burstRing:GetAlpha() > 0,
+    "burstRing alpha > 0 mid-anim: " .. tostring(caughtSlot.burstRing:GetAlpha()))
+  check(FM.catchToastWrap:IsShown() and FM.catchToastWrap:GetAlpha() > 0,
+    "catch toast visible with alpha > 0 mid-anim")
+  local _, _, _, _, toastY1 = FM.catchToastWrap:GetPoint(1)
+  local _, _, _, sx1, sy1 = FM.signWrap:GetPoint(1)
+  local _, _, _, dx1, dy1 = FM.dangleWrap:GetPoint(1)
+  check(math.abs(sx1 - signBaseX) > 0.01 or math.abs(sy1 - signBaseY) > 0.01,
+    "sign offset shifts on catch bob")
+  check(math.abs(dx1 - dangBaseX) > 0.01 or math.abs(dy1 - dangBaseY) > 0.01,
+    "dangle offset shifts on catch bob")
+
+  -- Later mid-anim (~0.40s total): toast rises higher
+  FM.stepAnim(0.32)
+  local _, _, _, _, toastY2 = FM.catchToastWrap:GetPoint(1)
+  check(toastY2 > toastY1 + 2, "catch toast rises smoothly: " .. tostring(toastY1) .. " -> " .. tostring(toastY2))
+
+  -- Settle (~1.6s total): scale == 1.0, burst alpha == 0, toast hidden, exact base offsets, OnUpdate == nil
+  FM.stepAnim(1.30)
+  check(caughtSlot.iconWrap:GetScale() == 1.0, "caught slot settles to exact 1.0 scale")
+  check(caughtSlot.burstGlow:GetAlpha() == 0 and not caughtSlot.burstGlow:IsShown(), "burstGlow settles to 0 alpha & hidden")
+  check(caughtSlot.burstRing:GetAlpha() == 0 and not caughtSlot.burstRing:IsShown(), "burstRing settles to 0 alpha & hidden")
+  check(FM.catchToastWrap:GetAlpha() == 0 and not FM.catchToastWrap:IsShown(), "catch toast settles to 0 alpha & hidden")
+  local _, _, _, sxEnd, syEnd = FM.signWrap:GetPoint(1)
+  local _, _, _, dxEnd, dyEnd = FM.dangleWrap:GetPoint(1)
+  check(sxEnd == signBaseX and syEnd == signBaseY and FM.signTex:GetRotation() == 0,
+    "sign settles to exact base offset & 0 rotation")
+  check(dxEnd == dangBaseX and dyEnd == dangBaseY and FM.dangleTex:GetRotation() == 0,
+    "dangle settles to exact base offset & 0 rotation")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches after catch anim settles")
+
+  -- 10c. Bait click animation: bait button shimmer + pole glow sweep + crest pulse + dangle sway -> settle to rest
+  local b1 = FM.baitButtons[1]
+  check(b1.shimmerGlow and tostring(b1.shimmerGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "bait slot shimmerGlow binds Media\\FavorGlow")
+  check(b1.shimmerTwinkle and tostring(b1.shimmerTwinkle:GetTexture()):find("Media\\FavorTwinkle", 1, true),
+    "bait slot shimmerTwinkle binds Media\\FavorTwinkle")
+  check(FM.poleGlow and tostring(FM.poleGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "poleGlow binds Media\\FavorGlow")
+  check(FM.poleTwinkle and tostring(FM.poleTwinkle:GetTexture()):find("Media\\FavorTwinkle", 1, true),
+    "poleTwinkle binds Media\\FavorTwinkle")
+  check(FM.crestGlow and tostring(FM.crestGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "crestGlow binds Media\\FavorGlow")
+
+  FakeGame.click(C, b1, "LeftButton")
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate attached on bait click")
+  FM.stepAnim(0.18)
+  check(b1.shimmerGlow:IsShown() and b1.shimmerGlow:GetAlpha() > 0, "bait shimmerGlow active mid-anim")
+  check(b1.shimmerTwinkle:IsShown() and b1.shimmerTwinkle:GetAlpha() > 0, "bait shimmerTwinkle active mid-anim")
+  check(FM.poleGlow:IsShown() and FM.poleGlow:GetAlpha() > 0, "poleGlow active mid-anim")
+  check(FM.poleTwinkle:IsShown() and FM.poleTwinkle:GetAlpha() > 0, "poleTwinkle active mid-anim")
+  check(FM.crestInner:GetScale() > 1.02 and FM.crestGlow:IsShown() and FM.crestGlow:GetAlpha() > 0,
+    "crest medallion pulses mid-anim: scale=" .. tostring(FM.crestInner:GetScale()))
+  local _, _, _, bdx, _ = FM.dangleWrap:GetPoint(1)
+  check(math.abs(bdx - dangBaseX) > 0.01 or FM.dangleTex:GetRotation() ~= 0, "dangle sways on bait click")
+
+  FM.stepAnim(0.60)
+  check(b1.shimmerGlow:GetAlpha() == 0 and not b1.shimmerGlow:IsShown(), "bait shimmerGlow settles cleanly")
+  check(b1.shimmerTwinkle:GetAlpha() == 0 and not b1.shimmerTwinkle:IsShown(), "bait shimmerTwinkle settles cleanly")
+  check(FM.poleGlow:GetAlpha() == 0 and not FM.poleGlow:IsShown(), "poleGlow settles cleanly")
+  check(FM.poleTwinkle:GetAlpha() == 0 and not FM.poleTwinkle:IsShown(), "poleTwinkle settles cleanly")
+  check(FM.crestInner:GetScale() == 1.0 and FM.crestGlow:GetAlpha() == 0 and not FM.crestGlow:IsShown(),
+    "crest pulse settles cleanly to 1.0 scale & 0 glow")
+  local _, _, _, bdxEnd, bdyEnd = FM.dangleWrap:GetPoint(1)
+  check(bdxEnd == dangBaseX and bdyEnd == dangBaseY and FM.dangleTex:GetRotation() == 0,
+    "dangle settles cleanly after bait sway")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches after bait anim settles")
+
+  -- 10d. GetWeaponEnchantInfo lure activation & refresh triggers pole glow + crest pulse + dangle sway
+  C.weaponEnchant = { hasMH = true, mhExp = 600000, mhCharges = 0, mhID = 2603 }
+  C.fire("UNIT_INVENTORY_CHANGED", "player")
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "lure activation attaches OnUpdate")
+  FM.stepAnim(0.20)
+  check(FM.poleGlow:IsShown() and FM.poleGlow:GetAlpha() > 0, "lure activation triggers poleGlow")
+  check(FM.crestInner:GetScale() > 1.02, "lure activation pulses crest")
+  FM.stepAnim(0.60)
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "lure activation settles & detaches OnUpdate")
+
+  -- Refreshing lure duration (e.g. 300s -> 600s) re-triggers animation
+  C.weaponEnchant = { hasMH = true, mhExp = 300000, mhCharges = 0, mhID = 2603 }
+  FM.refreshTacklebox()
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "lure timer ticking down does NOT spuriously trigger anim")
+  C.weaponEnchant = { hasMH = true, mhExp = 600000, mhCharges = 0, mhID = 2603 }
+  C.fire("UNIT_INVENTORY_CHANGED", "player")
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "lure refresh re-triggers animation")
+  FM.stepAnim(0.70)
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "lure refresh settles cleanly")
+
+  -- 10e. Channeling Fishing drives breathing status pill glow + cast dangle bob and stops cleanly on channel end
+  check(FM.statusGlow and tostring(FM.statusGlow:GetTexture()):find("Media\\FavorGlow", 1, true),
+    "statusGlow binds Media\\FavorGlow")
+  C.channeling = "Fishing"
+  C.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "channeling Fishing attaches OnUpdate")
+  FM.stepAnim(0.10)
+  local _, _, _, cdx, cdy = FM.dangleWrap:GetPoint(1)
+  check(math.abs(cdx - dangBaseX) > 0.01 or math.abs(cdy - dangBaseY) > 0.01, "cast start bobs hanging lures")
+  FM.stepAnim(0.35)
+  local g1 = FM.statusGlow:GetAlpha()
+  check(FM.statusGlow:IsShown() and g1 > 0, "statusGlow alpha > 0 while channeling: " .. tostring(g1))
+  FM.stepAnim(0.45)
+  local g2 = FM.statusGlow:GetAlpha()
+  check(g2 > 0 and math.abs(g2 - g1) > 0.05, "statusGlow breathes over time: " .. tostring(g1) .. " -> " .. tostring(g2))
+  -- Still attached while channeling
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate stays attached while channeling")
+
+  C.channeling = nil
+  C.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player")
+  check(FM.statusGlow:GetAlpha() == 0 and not FM.statusGlow:IsShown(), "statusGlow stops cleanly on channel end")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches immediately when channel ends & idle")
+
+  -- 10f. Cooler dock toggle eases smoothly (~0.15s) and settles to exact shown/hidden state & base offset
+  check(FM.cooler:IsShown() and FM.cooler:GetAlpha() == 1, "Cooler starts shown at alpha 1")
+  FakeGame.click(C, FM.coolerBtn, "LeftButton") -- fold
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "Cooler fold attaches OnUpdate")
+  FM.stepAnim(0.08)
+  check(FM.cooler:IsShown(), "Cooler remains visible mid-fold ease")
+  local midAlpha = FM.cooler:GetAlpha()
+  local _, _, _, _, midY = FM.cooler:GetPoint(1)
+  check(midAlpha > 0 and midAlpha < 1, "Cooler alpha eases mid-fold: " .. tostring(midAlpha))
+  check(midY > 5.5, "Cooler slides up mid-fold: y=" .. tostring(midY))
+  FM.stepAnim(0.12)
+  check(not FM.cooler:IsShown(), "Cooler settles to hidden after fold")
+  local _, _, _, colEndX, colEndY = FM.cooler:GetPoint(1)
+  check(colEndX == 0 and colEndY == 5, "Cooler restores exact resting anchor (0, 5) on settle")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches after fold settles")
+
+  FakeGame.click(C, FM.coolerBtn, "LeftButton") -- unfold
+  check(FM.cooler:IsShown(), "Cooler shows immediately when unfolding")
+  FM.stepAnim(0.08)
+  local midUnfoldAlpha = FM.cooler:GetAlpha()
+  local _, _, _, _, midUnfoldY = FM.cooler:GetPoint(1)
+  check(midUnfoldAlpha > 0 and midUnfoldAlpha < 1, "Cooler alpha eases mid-unfold: " .. tostring(midUnfoldAlpha))
+  check(midUnfoldY > 5.5, "Cooler slides down mid-unfold: y=" .. tostring(midUnfoldY))
+  FM.stepAnim(0.12)
+  check(FM.cooler:IsShown() and FM.cooler:GetAlpha() == 1, "Cooler settles to shown at alpha 1")
+  local _, _, _, colOpenX, colOpenY = FM.cooler:GetPoint(1)
+  check(colOpenX == 0 and colOpenY == 5, "Cooler settles to exact resting anchor (0, 5)")
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "OnUpdate detaches after unfold settles")
+
+  -- 10g. ESC / hiding Tacklebox mid-animation resets all transient anims cleanly & detaches OnUpdate
+  FM.recordCatch(6358, 1)
+  FM.stepAnim(0.08)
+  check(FM.animFrame:GetScript("OnUpdate") ~= nil, "anim running before hide")
+  FM.hideTacklebox()
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "hiding Tacklebox detaches OnUpdate immediately")
+  check(FM.catchToastWrap:GetAlpha() == 0 and not FM.catchToastWrap:IsShown(), "hiding Tacklebox resets catch toast")
+  local _, _, _, hsx, hsy = FM.signWrap:GetPoint(1)
+  local _, _, _, hdx, hdy = FM.dangleWrap:GetPoint(1)
+  check(hsx == signBaseX and hsy == signBaseY and hdx == dangBaseX and hdy == dangBaseY,
+    "hiding Tacklebox restores exact sign & dangle base offsets")
+  FM.showTacklebox()
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "re-showing Tacklebox stays idle with 0 OnUpdate")
+
+  -- 10h. Combat safety & zero taint across all animations (catch, cooler toggle, channel, stepAnim)
+  FakeGame.enterCombat(C)
+  FM.recordCatch(6358, 2)
+  FakeGame.click(C, FM.coolerBtn, "LeftButton")
+  C.channeling = "Fishing"
+  C.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+  tick(C, 0.3)
+  C.channeling = nil
+  C.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player")
+  tick(C, 1.5)
+  check(FM.animFrame:GetScript("OnUpdate") == nil, "combat animations settle and detach OnUpdate")
+  check(#C.blocked == 0 and #FakeGame.tainted(C) == 0 and #C.env.UISpecialFrames == 0,
+    "animations in combat: zero blocked, zero taint, zero UISpecialFrames")
+  FakeGame.leaveCombat(C)
 end

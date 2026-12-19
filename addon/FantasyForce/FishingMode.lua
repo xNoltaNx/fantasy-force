@@ -13,8 +13,8 @@ local R, V, C = ns.RpLines, ns.RpVoices, ns.RpClasses
 local ui = ff.ui
 local try, str, print_, after = ns.try, ns.str, ns.print, ns.after
 local num, initDB, newFrame, hideTooltip = x.num, x.initDB, x.newFrame, x.hideTooltip
-local type, ipairs, pairs, pcall, tostring, tonumber = type, ipairs, pairs, pcall, tostring, tonumber
-local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
+local type, ipairs, pairs, next, pcall, tostring, tonumber = type, ipairs, pairs, next, pcall, tostring, tonumber
+local floor, ceil, max, min, sin, cos, exp, abs, pi = math.floor, math.ceil, math.max, math.min, math.sin, math.cos, math.exp, math.abs, math.pi
 local strlower, strfind = string.lower, string.find
 local sort = table.sort
 
@@ -32,6 +32,9 @@ local FM = {
   SIGN_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishSign",
   DANGLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishDangle",
   COOLER_BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FishCoolerBg",
+  GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow",
+  RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing",
+  TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle",
   BAIT_COLS = 6,
   BAIT_SIZE = 35,
   BAIT_GAP = 6,
@@ -538,6 +541,7 @@ function FM.recordCatch(itemID, qty, name, quality, icon, link)
   rec.count = num(rec.count, 0) + qty
   FM.lastCatchAt = t
   if FM.refreshCooler then FM.refreshCooler() end
+  if FM.playCatchAnim then FM.playCatchAnim(itemID, qty, finalName, finalQ) end
   return true
 end
 
@@ -921,6 +925,7 @@ function FM.exit(skipEquip)
   end
 
   FM.active = false
+  FM.lureSnap = nil
   db.active = false
   db.combatSet = nil
   db.combatSlots = nil
@@ -1219,6 +1224,29 @@ end
 
 -- ------------------------------------------------- Tacklebox & Bait Supply UI --
 
+local SIGN_BASE_X, SIGN_BASE_Y = 10, -24
+local DANGLE_BASE_X, DANGLE_BASE_Y = 0, -24
+local COOLER_BASE_X, COOLER_BASE_Y = 0, 5
+
+local TOAST_RGB = {
+  [0] = { 0.72, 0.72, 0.74 },
+  [1] = { 0.96, 0.96, 0.90 },
+  [2] = { 0.30, 0.98, 0.36 },
+  [3] = { 0.40, 0.78, 1.00 },
+  [4] = { 0.82, 0.54, 1.00 },
+  [5] = { 1.00, 0.66, 0.22 },
+}
+
+local function makeAddTex(parent, texPath, layer, sublevel, r, g, b)
+  local t = parent:CreateTexture(nil, layer or "OVERLAY", nil, sublevel or 4)
+  t:SetTexture(texPath)
+  try(t.SetBlendMode, t, "ADD")
+  if r then try(t.SetVertexColor, t, r, g, b, 1) end
+  t:SetAlpha(0)
+  t:Hide()
+  return t
+end
+
 local function paintBox(f, fillC, edgeC)
   local bg = f:CreateTexture(nil, "BACKGROUND", nil, -6)
   ui.paint(bg, fillC)
@@ -1298,6 +1326,12 @@ local function makeBaitSlot(parent, idx)
   b.count:SetPoint("CENTER", pill, "CENTER", 0, 0)
   b.count:SetJustifyH("CENTER")
   b.count:SetTextColor(1, 0.98, 0.92)
+  b.shimmerGlow = makeAddTex(b, FM.GLOW_TEX, "OVERLAY", 5, 1.00, 0.86, 0.38)
+  b.shimmerGlow:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.shimmerGlow:SetSize(40, 40)
+  b.shimmerTwinkle = makeAddTex(b, FM.TWINKLE_TEX, "OVERLAY", 6, 0.62, 0.96, 0.92)
+  b.shimmerTwinkle:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.shimmerTwinkle:SetSize(22, 22)
   b:SetScript("OnEnter", function(self)
     if not (self.itemID and GameTooltip) then return end
     try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_RIGHT")
@@ -1307,6 +1341,7 @@ local function makeBaitSlot(parent, idx)
   b:SetScript("OnLeave", hideTooltip)
   b:SetScript("PostClick", function(self)
     if self.baitName then FM.lastBaitName = self.baitName end
+    if self.itemID and FM.playBaitAnim then FM.playBaitAnim(self) end
   end)
   b:Hide()
   return b
@@ -1440,21 +1475,33 @@ function FM.makeTacklebox()
   end)
   FM.dragHandle = drag
 
+  -- Dedicated lightweight OnUpdate animation host (attached only while animations or Fishing channel are active)
+  local animFrame = newFrame("Frame", nil, f)
+  animFrame:EnableMouse(false)
+  FM.animFrame = animFrame
+
   -- Hand-painted burnished-brass angler's medallion overlapping the top-left corner clasp
   local crestWrap = newFrame("Frame", nil, f)
   crestWrap:SetSize(48, 48)
   crestWrap:SetPoint("TOPLEFT", f, "TOPLEFT", -5, 5)
   try(crestWrap.SetFrameLevel, crestWrap, 36)
   crestWrap:EnableMouse(false)
-  local crestTex = crestWrap:CreateTexture(nil, "OVERLAY")
-  crestTex:SetAllPoints(crestWrap)
+  local crestGlow = makeAddTex(crestWrap, FM.GLOW_TEX, "OVERLAY", 1, 1.00, 0.86, 0.42)
+  crestGlow:SetPoint("CENTER", crestWrap, "CENTER", 0, 0)
+  crestGlow:SetSize(66, 66)
+  local crestInner = newFrame("Frame", nil, crestWrap)
+  crestInner:SetSize(48, 48)
+  crestInner:SetPoint("CENTER", crestWrap, "CENTER", 0, 0)
+  crestInner:EnableMouse(false)
+  local crestTex = crestInner:CreateTexture(nil, "OVERLAY")
+  crestTex:SetAllPoints(crestInner)
   crestTex:SetTexture(FM.CREST_TEX)
-  FM.crestWrap, FM.crestTex = crestWrap, crestTex
+  FM.crestWrap, FM.crestInner, FM.crestTex, FM.crestGlow = crestWrap, crestInner, crestTex, crestGlow
 
   -- Hand-painted askew "Gone Fishin'" wooden sign perched on top of the Tacklebox
   local signWrap = newFrame("Frame", nil, f)
   signWrap:SetSize(212, 106)
-  signWrap:SetPoint("BOTTOM", f, "TOP", 10, -24)
+  signWrap:SetPoint("BOTTOM", f, "TOP", SIGN_BASE_X, SIGN_BASE_Y)
   try(signWrap.SetFrameLevel, signWrap, 35)
   signWrap:EnableMouse(false)
   local signTex = signWrap:CreateTexture(nil, "OVERLAY")
@@ -1465,7 +1512,7 @@ function FM.makeTacklebox()
   -- Hand-painted WoW-themed bait & lures hanging off the top-right brass corner clasp
   local dangleWrap = newFrame("Frame", nil, f)
   dangleWrap:SetSize(118, 118)
-  dangleWrap:SetPoint("TOP", f, "TOPRIGHT", 0, -24)
+  dangleWrap:SetPoint("TOP", f, "TOPRIGHT", DANGLE_BASE_X, DANGLE_BASE_Y)
   try(dangleWrap.SetFrameLevel, dangleWrap, 35)
   dangleWrap:EnableMouse(false)
   local dangleTex = dangleWrap:CreateTexture(nil, "OVERLAY")
@@ -1504,14 +1551,23 @@ function FM.makeTacklebox()
   statusText:SetPoint("CENTER", statusBadge, "CENTER", 0, 0)
   statusText:SetText("Ready")
   statusText:SetTextColor(0.54, 0.98, 0.68)
-  FM.statusBadge, FM.statusText = statusBadge, statusText
+  local statusGlow = makeAddTex(statusBadge, FM.GLOW_TEX, "OVERLAY", 5, 0.26, 0.88, 1.00)
+  statusGlow:SetPoint("CENTER", statusBadge, "CENTER", 0, 0)
+  statusGlow:SetSize(88, 34)
+  FM.statusBadge, FM.statusText, FM.statusGlow = statusBadge, statusText, statusGlow
 
   -- Section 1: Recessed Pole & Bait Status compartment
   local poleCard = newFrame("Frame", nil, f)
   poleCard:SetPoint("TOPLEFT", f, "TOPLEFT", INSET_X, -69)
   poleCard:SetSize(IW, 48)
   paintTray(poleCard, { 0.06, 0.045, 0.034, 0.92 }, { 0.64, 0.49, 0.25, 0.90 })
-  FM.poleCard = poleCard
+  local poleGlow = makeAddTex(poleCard, FM.GLOW_TEX, "OVERLAY", 5, 0.48, 0.96, 0.78)
+  poleGlow:SetPoint("CENTER", poleCard, "LEFT", 20, 0)
+  poleGlow:SetSize(96, 44)
+  local poleTwinkle = makeAddTex(poleCard, FM.TWINKLE_TEX, "OVERLAY", 6, 1.00, 0.92, 0.54)
+  poleTwinkle:SetPoint("CENTER", poleCard, "LEFT", 32, 0)
+  poleTwinkle:SetSize(24, 24)
+  FM.poleCard, FM.poleGlow, FM.poleTwinkle = poleCard, poleGlow, poleTwinkle
 
   local poleSlot = newFrame("Frame", nil, poleCard)
   poleSlot:SetSize(34, 34)
@@ -1622,6 +1678,20 @@ function FM.makeTacklebox()
   hintText:SetTextColor(0.86, 0.80, 0.68)
   FM.hintText = hintText
 
+  -- Floating quality-tinted "+1 <Fish Name>" catch toast (rises cleanly above Cooler slot/header)
+  local toastWrap = newFrame("Frame", nil, f)
+  toastWrap:SetSize(180, 22)
+  try(toastWrap.SetFrameLevel, toastWrap, 42)
+  toastWrap:EnableMouse(false)
+  toastWrap:SetAlpha(0)
+  toastWrap:Hide()
+  local toastBg, toastEdges = paintBox(toastWrap, { 0.03, 0.05, 0.07, 0.88 }, { 0.52, 0.80, 0.96, 0.90 })
+  local toastText = toastWrap:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  toastText:SetPoint("CENTER", toastWrap, "CENTER", 0, 0)
+  toastText:SetJustifyH("CENTER")
+  toastText:SetTextColor(0.96, 0.96, 0.90)
+  FM.catchToastWrap, FM.catchToast, FM.catchToastBg, FM.catchToastEdges = toastWrap, toastText, toastBg, toastEdges
+
   -- Restore saved position (or place neatly on the right-center of screen)
   local pos = FM.db().pos
   f:ClearAllPoints()
@@ -1633,6 +1703,7 @@ function FM.makeTacklebox()
 
   f:SetScript("OnHide", function()
     hideTooltip()
+    if FM.resetAnims then FM.resetAnims() end
     if FM.cooler and FM.cooler:IsShown() then FM.cooler:Hide() end
   end)
   closeOnEscapeSafe(f)
@@ -1658,10 +1729,22 @@ local function makeCoolerSlot(parent, idx)
   b:RegisterForClicks("LeftButtonUp")
   local bg, borders = paintBox(b, { 0.04, 0.05, 0.065, 0.96 }, { 0.55, 0.65, 0.75, 0.95 })
   b.bg, b.borders = bg, borders
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
-  b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+  local iconWrap = newFrame("Frame", nil, b)
+  iconWrap:SetSize(FM.COOLER_SIZE - 4, FM.COOLER_SIZE - 4)
+  iconWrap:SetPoint("CENTER", b, "CENTER", 0, 0)
+  iconWrap:EnableMouse(false)
+  b.iconWrap = iconWrap
+  b.icon = iconWrap:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints(iconWrap)
   b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+  -- Additive ice-gold catch burst (FavorGlow + FavorRing, hidden & 0 alpha at rest)
+  b.burstGlow = makeAddTex(b, FM.GLOW_TEX, "OVERLAY", 5, 0.78, 0.94, 1.00)
+  b.burstGlow:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.burstGlow:SetSize(44, 44)
+  b.burstRing = makeAddTex(b, FM.RING_TEX, "OVERLAY", 6, 1.00, 0.90, 0.56)
+  b.burstRing:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.burstRing:SetSize(32, 32)
 
   -- Warm frost-gold hover frame
   local hoverGlow = b:CreateTexture(nil, "OVERLAY", nil, 0)
@@ -1763,7 +1846,7 @@ function FM.makeCooler(parent)
   try(c.SetFrameLevel, c, 31)
   c:EnableMouse(true)
   -- Physically latched/strapped directly beneath the Tacklebox so dragging moves both together
-  c:SetPoint("TOP", parent, "BOTTOM", 0, 5)
+  c:SetPoint("TOP", parent, "BOTTOM", COOLER_BASE_X, COOLER_BASE_Y)
   c:Hide()
 
   -- 3-slice vertical backdrop so top frost/straps & bottom clasps never distort at 0, 1, or 2+ rows
@@ -1853,28 +1936,487 @@ function FM.makeCooler(parent)
   return c
 end
 
-function FM.syncCoolerVisibility()
+-- ----------------------------------------- Tactile Pure-Lua OnUpdate Animations --
+
+FM.anim = {
+  slotPops = {},
+  baitShimmers = {},
+  toast = nil,
+  sign = nil,
+  dangle = nil,
+  pole = nil,
+  crest = nil,
+  cooler = nil,
+  channeling = false,
+  channelPhase = 0,
+}
+
+local function restoreSignRest()
+  if FM.signWrap and FM.frame then
+    FM.signWrap:ClearAllPoints()
+    FM.signWrap:SetPoint("BOTTOM", FM.frame, "TOP", SIGN_BASE_X, SIGN_BASE_Y)
+  end
+  if FM.signTex then try(FM.signTex.SetRotation, FM.signTex, 0) end
+end
+
+local function restoreDangleRest()
+  if FM.dangleWrap and FM.frame then
+    FM.dangleWrap:ClearAllPoints()
+    FM.dangleWrap:SetPoint("TOP", FM.frame, "TOPRIGHT", DANGLE_BASE_X, DANGLE_BASE_Y)
+  end
+  if FM.dangleTex then try(FM.dangleTex.SetRotation, FM.dangleTex, 0) end
+end
+
+local function clearSlotAnimVisuals(b)
+  if not b then return end
+  if b.iconWrap then try(b.iconWrap.SetScale, b.iconWrap, 1.0) end
+  if b.burstGlow then b.burstGlow:SetAlpha(0); b.burstGlow:Hide() end
+  if b.burstRing then b.burstRing:SetAlpha(0); b.burstRing:Hide() end
+end
+
+local function clearBaitAnimVisuals(b)
+  if not b then return end
+  if b.shimmerGlow then b.shimmerGlow:SetAlpha(0); b.shimmerGlow:Hide() end
+  if b.shimmerTwinkle then
+    b.shimmerTwinkle:SetAlpha(0)
+    b.shimmerTwinkle:Hide()
+    try(b.shimmerTwinkle.SetRotation, b.shimmerTwinkle, 0)
+  end
+end
+
+function FM.hasActiveAnim()
+  local a = FM.anim
+  if a.channeling or a.toast or a.sign or a.dangle or a.pole or a.crest or a.cooler then return true end
+  if next(a.slotPops) ~= nil or next(a.baitShimmers) ~= nil then return true end
+  return false
+end
+
+function FM.stopAnimDriver()
+  if FM.animFrame then
+    FM.animFrame:SetScript("OnUpdate", nil)
+  end
+end
+
+function FM.onAnimUpdate(_, dt)
+  dt = min(max(num(dt, 0), 0), 0.05)
+  FM.stepAnim(dt)
+end
+
+function FM.syncAnimDriver()
+  if FM.animFrame and FM.frame and FM.frame:IsShown() and FM.hasActiveAnim() then
+    if not FM.animFrame:GetScript("OnUpdate") then
+      FM.animFrame:SetScript("OnUpdate", FM.onAnimUpdate)
+    end
+  else
+    FM.stopAnimDriver()
+  end
+end
+
+function FM.resetAnims()
+  local a = FM.anim
+  for idx in pairs(a.slotPops) do
+    clearSlotAnimVisuals(FM.coolerSlots and FM.coolerSlots[idx])
+    a.slotPops[idx] = nil
+  end
+  for b in pairs(a.baitShimmers) do
+    clearBaitAnimVisuals(b)
+    a.baitShimmers[b] = nil
+  end
+  a.toast, a.sign, a.dangle, a.pole, a.crest, a.cooler = nil, nil, nil, nil, nil, nil
+  a.channeling, a.channelPhase = false, 0
+  if FM.catchToastWrap then
+    FM.catchToastWrap:SetAlpha(0)
+    FM.catchToastWrap:Hide()
+  end
+  restoreSignRest()
+  restoreDangleRest()
+  if FM.poleGlow then FM.poleGlow:SetAlpha(0); FM.poleGlow:Hide() end
+  if FM.poleTwinkle then
+    FM.poleTwinkle:SetAlpha(0)
+    FM.poleTwinkle:Hide()
+    try(FM.poleTwinkle.SetRotation, FM.poleTwinkle, 0)
+  end
+  if FM.crestInner then try(FM.crestInner.SetScale, FM.crestInner, 1.0) end
+  if FM.crestGlow then FM.crestGlow:SetAlpha(0); FM.crestGlow:Hide() end
+  if FM.statusGlow then FM.statusGlow:SetAlpha(0); FM.statusGlow:Hide() end
+  if FM.cooler and FM.frame then
+    FM.cooler:ClearAllPoints()
+    FM.cooler:SetPoint("TOP", FM.frame, "BOTTOM", COOLER_BASE_X, COOLER_BASE_Y)
+    FM.cooler:SetAlpha(1)
+  end
+  FM.stopAnimDriver()
+end
+
+function FM.playDangle(mode, dur)
+  if not (FM.frame and FM.frame:IsShown() and FM.dangleWrap) then return end
+  FM.anim.dangle = { t = 0, dur = dur or 0.45, mode = mode or "bait" }
+  FM.syncAnimDriver()
+end
+
+function FM.playCatchAnim(itemID, qty, name, quality)
+  if not (FM.frame and FM.frame:IsShown()) then return end
+  local a = FM.anim
+
+  -- Find the caught fish's Cooler slot (if Cooler is shown & item is present)
+  local hitSlot, hitIdx
+  if FM.cooler and FM.cooler:IsShown() and FM.coolerSlots then
+    for i = 1, FM.COOLER_MAX_SLOTS do
+      local b = FM.coolerSlots[i]
+      if b and b:IsShown() and b.itemID == itemID then
+        hitSlot, hitIdx = b, i
+        break
+      end
+    end
+  end
+  if hitSlot and hitIdx then
+    a.slotPops[hitIdx] = { t = 0, popDur = 0.35, burstDur = 0.45 }
+  end
+
+  -- Rising quality-tinted "+1 <Fish Name>" toast
+  if FM.catchToastWrap and FM.catchToast then
+    local label = "+" .. tostring(max(1, floor(num(qty, 1)))) .. " " .. tostring(name or "Fish")
+    local tc = TOAST_RGB[quality or 1] or TOAST_RGB[1]
+    FM.catchToast:SetText(label)
+    FM.catchToast:SetTextColor(tc[1], tc[2], tc[3])
+    if FM.catchToastEdges then
+      for _, e in ipairs(FM.catchToastEdges) do ui.paint(e, { tc[1], tc[2], tc[3], 0.90 }) end
+    end
+    FM.catchToastWrap:SetWidth(max(120, min(260, #label * 7 + 22)))
+    local rel, baseY
+    if hitSlot then
+      rel, baseY = hitSlot, 4
+    elseif FM.cooler and FM.cooler:IsShown() then
+      rel, baseY = FM.cooler, 2
+    else
+      rel, baseY = FM.footer or FM.frame, 4
+    end
+    FM.catchToastWrap:ClearAllPoints()
+    FM.catchToastWrap:SetPoint("BOTTOM", rel, "TOP", 0, baseY)
+    FM.catchToastWrap:SetAlpha(0)
+    FM.catchToastWrap:Hide()
+    a.toast = { t = 0, dur = 1.40, rel = rel, baseY = baseY }
+  end
+
+  -- Playful spring bob on Gone Fishin' sign and hanging lures
+  if FM.signWrap then a.sign = { t = 0, dur = 0.50 } end
+  FM.playDangle("catch", 0.50)
+  FM.syncAnimDriver()
+end
+
+function FM.playBaitAnim(baitBtn)
+  if not (FM.frame and FM.frame:IsShown()) then return end
+  local a = FM.anim
+  if baitBtn and baitBtn.shimmerGlow and baitBtn.shimmerTwinkle then
+    a.baitShimmers[baitBtn] = { t = 0, dur = 0.55 }
+  end
+  if FM.poleCard and FM.poleGlow and FM.poleTwinkle then
+    a.pole = { t = 0, dur = 0.55 }
+  end
+  if FM.crestInner and FM.crestGlow then
+    a.crest = { t = 0, dur = 0.55 }
+  end
+  FM.playDangle("bait", 0.45)
+  FM.syncAnimDriver()
+end
+
+function FM.stepAnim(dt)
+  dt = num(dt, 0)
+  if dt < 0 then dt = 0 end
+  local a = FM.anim
+
+  -- 1. Cooler slot pop (1.28x -> 1.0x over 0.35s) + ice-gold burst (0.45s)
+  for idx, st in pairs(a.slotPops) do
+    local b = FM.coolerSlots and FM.coolerSlots[idx]
+    st.t = st.t + dt
+    if not b or not b:IsShown() then
+      clearSlotAnimVisuals(b)
+      a.slotPops[idx] = nil
+    else
+      if st.t < st.popDur then
+        local u = st.t / st.popDur
+        local s
+        if u < 0.22 then
+          s = 1.0 + 0.28 * sin((u / 0.22) * (pi * 0.5))
+        else
+          local v = (u - 0.22) / 0.78
+          s = 1.0 + 0.28 * exp(-5.0 * v) * cos(v * pi * 2.2) * (1 - v)
+        end
+        if b.iconWrap then try(b.iconWrap.SetScale, b.iconWrap, s) end
+      elseif b.iconWrap then
+        try(b.iconWrap.SetScale, b.iconWrap, 1.0)
+      end
+
+      if st.t < st.burstDur then
+        local u = st.t / st.burstDur
+        local alpha = u < 0.12 and (u / 0.12) or ((1 - (u - 0.12) / 0.88) ^ 1.8)
+        local easeOut = 1 - (1 - u) ^ 2
+        if b.burstGlow then
+          b.burstGlow:SetSize(42 + 24 * easeOut, 42 + 24 * easeOut)
+          b.burstGlow:SetAlpha(0.88 * alpha)
+          b.burstGlow:Show()
+        end
+        if b.burstRing then
+          b.burstRing:SetSize(30 + 48 * easeOut, 30 + 48 * easeOut)
+          b.burstRing:SetAlpha(0.82 * alpha)
+          b.burstRing:Show()
+        end
+      else
+        if b.burstGlow then b.burstGlow:SetAlpha(0); b.burstGlow:Hide() end
+        if b.burstRing then b.burstRing:SetAlpha(0); b.burstRing:Hide() end
+      end
+
+      if st.t >= st.popDur and st.t >= st.burstDur then
+        clearSlotAnimVisuals(b)
+        a.slotPops[idx] = nil
+      end
+    end
+  end
+
+  -- 2. Rising "+1 <Fish Name>" floating catch toast (~18px rise over 1.4s)
+  if a.toast then
+    local st = a.toast
+    st.t = st.t + dt
+    if st.t < st.dur and FM.catchToastWrap then
+      local u = st.t / st.dur
+      local dy = 18 * (1 - (1 - u) ^ 2.2)
+      local alpha
+      if u < 0.10 then
+        alpha = u / 0.10
+      elseif u < 0.62 then
+        alpha = 1.0
+      else
+        alpha = (1 - (u - 0.62) / 0.38) ^ 1.6
+      end
+      local rel = (st.rel and st.rel:IsVisible()) and st.rel or (FM.footer or FM.frame)
+      FM.catchToastWrap:ClearAllPoints()
+      FM.catchToastWrap:SetPoint("BOTTOM", rel, "TOP", 0, st.baseY + dy)
+      FM.catchToastWrap:SetAlpha(alpha)
+      FM.catchToastWrap:Show()
+    else
+      if FM.catchToastWrap then
+        FM.catchToastWrap:SetAlpha(0)
+        FM.catchToastWrap:Hide()
+        FM.catchToastWrap:ClearAllPoints()
+        FM.catchToastWrap:SetPoint("BOTTOM", st.rel, "TOP", 0, st.baseY)
+      end
+      a.toast = nil
+    end
+  end
+
+  -- 3. Playful damped spring bob/rock on Gone Fishin' sign (0.50s)
+  if a.sign then
+    local st = a.sign
+    st.t = st.t + dt
+    if st.t < st.dur and FM.signWrap and FM.frame then
+      local u = st.t / st.dur
+      local decay = exp(-4.8 * u) * (1 - u)
+      local dx = 2.0 * sin(u * pi * 2.0) * decay
+      local dy = 5.5 * sin(u * pi * 2.5) * decay
+      local rot = 0.065 * sin(u * pi * 2.5) * decay
+      FM.signWrap:ClearAllPoints()
+      FM.signWrap:SetPoint("BOTTOM", FM.frame, "TOP", SIGN_BASE_X + dx, SIGN_BASE_Y + dy)
+      if FM.signTex then try(FM.signTex.SetRotation, FM.signTex, rot) end
+    else
+      restoreSignRest()
+      a.sign = nil
+    end
+  end
+
+  -- 4. Hanging lure cluster bob/sway (catch bob, bait horizontal sway, or cast soft bob)
+  if a.dangle then
+    local st = a.dangle
+    st.t = st.t + dt
+    if st.t < st.dur and FM.dangleWrap and FM.frame then
+      local u = st.t / st.dur
+      local dx, dy, rot = 0, 0, 0
+      if st.mode == "catch" then
+        local decay = exp(-4.2 * u) * (1 - u)
+        dx = 4.5 * sin(u * pi * 3.0) * decay
+        dy = -3.5 * sin(u * pi * 2.5) * decay
+        rot = 0.09 * sin(u * pi * 3.0) * decay
+      elseif st.mode == "bait" then
+        local decay = exp(-3.5 * u) * (1 - u)
+        dx = 4.0 * sin(u * pi * 2.5) * decay
+        rot = 0.075 * sin(u * pi * 2.5) * decay
+      else
+        local decay = exp(-4.0 * u) * (1 - u)
+        dx = 2.4 * sin(u * pi * 2.0) * decay
+        dy = -2.8 * sin(u * pi * 2.0) * decay
+        rot = 0.055 * sin(u * pi * 2.0) * decay
+      end
+      FM.dangleWrap:ClearAllPoints()
+      FM.dangleWrap:SetPoint("TOP", FM.frame, "TOPRIGHT", DANGLE_BASE_X + dx, DANGLE_BASE_Y + dy)
+      if FM.dangleTex then try(FM.dangleTex.SetRotation, FM.dangleTex, rot) end
+    else
+      restoreDangleRest()
+      a.dangle = nil
+    end
+  end
+
+  -- 5. Clicked bait slot additive shimmer & twinkle (0.55s)
+  for b, st in pairs(a.baitShimmers) do
+    st.t = st.t + dt
+    if st.t < st.dur and b:IsShown() then
+      local u = st.t / st.dur
+      local s = sin(u * pi)
+      b.shimmerGlow:SetSize(38 + 14 * u, 38 + 14 * u)
+      b.shimmerGlow:SetAlpha(0.85 * s * (1 - 0.35 * u))
+      b.shimmerGlow:Show()
+      b.shimmerTwinkle:SetSize(16 + 14 * s, 16 + 14 * s)
+      b.shimmerTwinkle:SetAlpha(0.95 * (s ^ 1.5))
+      try(b.shimmerTwinkle.SetRotation, b.shimmerTwinkle, u * 1.6)
+      b.shimmerTwinkle:Show()
+    else
+      clearBaitAnimVisuals(b)
+      a.baitShimmers[b] = nil
+    end
+  end
+
+  -- 6. Pole/Lure status bar warm gold/sea-teal shimmer sweep (0.55s)
+  if a.pole then
+    local st = a.pole
+    st.t = st.t + dt
+    if st.t < st.dur and FM.poleCard and FM.poleGlow and FM.poleTwinkle then
+      local u = st.t / st.dur
+      local IW = FM.WIN_W - 56
+      local sweepX = 18 + (IW - 36) * (1 - (1 - u) ^ 1.6)
+      local s = sin(u * pi)
+      FM.poleGlow:ClearAllPoints()
+      FM.poleGlow:SetPoint("CENTER", FM.poleCard, "LEFT", sweepX, 0)
+      FM.poleGlow:SetAlpha(0.78 * s)
+      FM.poleGlow:Show()
+      FM.poleTwinkle:ClearAllPoints()
+      FM.poleTwinkle:SetPoint("CENTER", FM.poleCard, "LEFT", sweepX + 12, 4 * sin(u * pi * 2))
+      FM.poleTwinkle:SetSize(20 + 10 * s, 20 + 10 * s)
+      FM.poleTwinkle:SetAlpha(0.92 * (s ^ 1.4))
+      try(FM.poleTwinkle.SetRotation, FM.poleTwinkle, u * 2.2)
+      FM.poleTwinkle:Show()
+    else
+      if FM.poleGlow then FM.poleGlow:SetAlpha(0); FM.poleGlow:Hide() end
+      if FM.poleTwinkle then
+        FM.poleTwinkle:SetAlpha(0)
+        FM.poleTwinkle:Hide()
+        try(FM.poleTwinkle.SetRotation, FM.poleTwinkle, 0)
+      end
+      a.pole = nil
+    end
+  end
+
+  -- 7. Angler medallion gentle pulse (0.55s)
+  if a.crest then
+    local st = a.crest
+    st.t = st.t + dt
+    if st.t < st.dur and FM.crestInner and FM.crestGlow then
+      local u = st.t / st.dur
+      local s = sin(u * pi)
+      try(FM.crestInner.SetScale, FM.crestInner, 1.0 + 0.12 * s)
+      FM.crestGlow:SetAlpha(0.72 * s)
+      FM.crestGlow:Show()
+    else
+      if FM.crestInner then try(FM.crestInner.SetScale, FM.crestInner, 1.0) end
+      if FM.crestGlow then FM.crestGlow:SetAlpha(0); FM.crestGlow:Hide() end
+      a.crest = nil
+    end
+  end
+
+  -- 8. Soft ocean-teal breathing glow on Fishing... status pill while channeling
+  if a.channeling then
+    if FM.isChanneling() and FM.frame and FM.frame:IsShown() and FM.statusGlow then
+      a.channelPhase = (a.channelPhase or 0) + dt
+      local ramp = min(1, a.channelPhase / 0.25)
+      local wave = 0.5 - 0.5 * cos(a.channelPhase * (2 * pi / 1.8))
+      FM.statusGlow:SetAlpha(ramp * (0.24 + 0.52 * wave))
+      FM.statusGlow:Show()
+    else
+      a.channeling = false
+      a.channelPhase = 0
+      if FM.statusGlow then FM.statusGlow:SetAlpha(0); FM.statusGlow:Hide() end
+    end
+  end
+
+  -- 9. Docked Cooler fold/unfold alpha + slide ease (~0.16s)
+  if a.cooler then
+    local st = a.cooler
+    st.t = st.t + dt
+    if st.t < st.dur and FM.cooler and FM.frame then
+      local u = st.t / st.dur
+      local ease = 1 - (1 - u) ^ 2
+      local p = st.from + (st.to - st.from) * ease
+      st.cur = p
+      local slideY = COOLER_BASE_Y + 14 * (1 - p)
+      FM.cooler:ClearAllPoints()
+      FM.cooler:SetPoint("TOP", FM.frame, "BOTTOM", COOLER_BASE_X, slideY)
+      FM.cooler:SetAlpha(p)
+      FM.cooler:Show()
+    else
+      if FM.cooler and FM.frame then
+        FM.cooler:ClearAllPoints()
+        FM.cooler:SetPoint("TOP", FM.frame, "BOTTOM", COOLER_BASE_X, COOLER_BASE_Y)
+        if st.to >= 0.5 then
+          FM.cooler:SetAlpha(1)
+          FM.cooler:Show()
+        else
+          FM.cooler:SetAlpha(0)
+          FM.cooler:Hide()
+        end
+      end
+      a.cooler = nil
+    end
+  end
+
+  FM.syncAnimDriver()
+end
+
+function FM.styleCoolerToggle()
+  if not FM.coolerBtn then return end
+  if FM.isCoolerOpen() then
+    styleCraftBtn(FM.coolerBtn, { 0.08, 0.17, 0.24, 0.97 }, { 0.50, 0.82, 0.96, 0.98 }, { 0.92, 0.97, 1.00 })
+  else
+    styleCraftBtn(FM.coolerBtn, { 0.10, 0.11, 0.13, 0.95 }, { 0.54, 0.45, 0.28, 0.92 }, { 0.86, 0.88, 0.92 })
+  end
+end
+
+function FM.syncCoolerVisibility(snap)
   if not FM.cooler then return end
+  FM.styleCoolerToggle()
+  if not snap and FM.anim.cooler then return end
+  FM.anim.cooler = nil
   local shouldShow = FM.frame and FM.frame:IsShown() and FM.isCoolerOpen()
+  if FM.frame then
+    FM.cooler:ClearAllPoints()
+    FM.cooler:SetPoint("TOP", FM.frame, "BOTTOM", COOLER_BASE_X, COOLER_BASE_Y)
+  end
+  FM.cooler:SetAlpha(1)
   if shouldShow then
     FM.cooler:Show()
   else
     FM.cooler:Hide()
   end
-  if FM.coolerBtn then
-    if FM.isCoolerOpen() then
-      styleCraftBtn(FM.coolerBtn, { 0.08, 0.17, 0.24, 0.97 }, { 0.50, 0.82, 0.96, 0.98 }, { 0.92, 0.97, 1.00 })
-    else
-      styleCraftBtn(FM.coolerBtn, { 0.10, 0.11, 0.13, 0.95 }, { 0.54, 0.45, 0.28, 0.92 }, { 0.86, 0.88, 0.92 })
-    end
-  end
 end
 
 function FM.toggleCooler()
   local db = FM.db()
-  db.coolerOpen = not FM.isCoolerOpen()
-  FM.syncCoolerVisibility()
-  if FM.isCoolerOpen() then FM.refreshCooler() end
+  local open = not FM.isCoolerOpen()
+  db.coolerOpen = open
+  FM.styleCoolerToggle()
+  if FM.frame and FM.frame:IsShown() and FM.cooler then
+    local cur = FM.anim.cooler and FM.anim.cooler.cur or (FM.cooler:IsShown() and 1 or 0)
+    local target = open and 1 or 0
+    if open then FM.refreshCooler(true) end
+    if abs(target - cur) < 0.001 then
+      FM.syncCoolerVisibility(true)
+    else
+      FM.anim.cooler = { t = 0, dur = 0.16, from = cur, to = target, cur = cur }
+      FM.cooler:Show()
+      FM.cooler:SetAlpha(cur)
+      FM.cooler:ClearAllPoints()
+      FM.cooler:SetPoint("TOP", FM.frame, "BOTTOM", COOLER_BASE_X, COOLER_BASE_Y + 14 * (1 - cur))
+      FM.syncAnimDriver()
+    end
+  else
+    FM.syncCoolerVisibility(true)
+    if open then FM.refreshCooler(true) end
+  end
 end
 
 function FM.setCoolerTab(tab)
@@ -1882,7 +2424,7 @@ function FM.setCoolerTab(tab)
   FM.refreshCooler()
 end
 
-function FM.refreshCooler()
+function FM.refreshCooler(skipVis)
   local c = FM.cooler
   if not c then return end
   local IW = FM.WIN_W - 56
@@ -1980,7 +2522,7 @@ function FM.refreshCooler()
   end
 
   c:SetHeight(135 + wellH)
-  FM.syncCoolerVisibility()
+  if not skipVis then FM.syncCoolerVisibility() end
 end
 
 function FM.refreshStatus()
@@ -1992,12 +2534,22 @@ function FM.refreshStatus()
     ui.paint(FM.statusBadge.bg, { 0.04, 0.11, 0.18, 0.96 })
     for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.36, 0.76, 0.98, 0.95 }) end
     FM.statusBadge:SetWidth(66)
+    if not FM.anim.channeling then
+      FM.anim.channeling = true
+      FM.anim.channelPhase = 0
+      FM.playDangle("cast", 0.38)
+    end
+    FM.syncAnimDriver()
   else
     FM.statusText:SetText("Ready")
     FM.statusText:SetTextColor(0.54, 0.98, 0.68)
     ui.paint(FM.statusBadge.bg, { 0.04, 0.13, 0.09, 0.96 })
     for _, e in ipairs(FM.statusBadge.edges) do ui.paint(e, { 0.34, 0.78, 0.54, 0.95 }) end
     FM.statusBadge:SetWidth(52)
+    FM.anim.channeling = false
+    FM.anim.channelPhase = 0
+    if FM.statusGlow then FM.statusGlow:SetAlpha(0); FM.statusGlow:Hide() end
+    FM.syncAnimDriver()
   end
 end
 
@@ -2031,6 +2583,22 @@ function FM.refreshTacklebox()
     FM.baitStatus:SetTextColor(0.50, 0.96, 0.60)
   else
     FM.baitStatus:SetTextColor(1.00, 0.82, 0.38)
+  end
+
+  -- Detect lure activation or duration refresh via GetWeaponEnchantInfo()
+  local hasMH, mhExp, _, mhID = try(GetWeaponEnchantInfo)
+  local hasNow = (hasMH and not isSecret(hasMH)) and true or false
+  local expNow = (hasNow and type(mhExp) == "number" and not isSecret(mhExp)) and mhExp or 0
+  local idNow = (hasNow and not isSecret(mhID)) and (tonumber(mhID) or 0) or 0
+  local prevLure = FM.lureSnap
+  FM.lureSnap = { has = hasNow, id = idNow, exp = expNow }
+  if prevLure and hasNow and f:IsShown() then
+    local activated = not prevLure.has
+    local swapped = prevLure.has and idNow ~= 0 and prevLure.id ~= 0 and idNow ~= prevLure.id
+    local refreshed = prevLure.has and expNow > (prevLure.exp + 5000)
+    if activated or swapped or refreshed then
+      FM.playBaitAnim(nil)
+    end
   end
 
   -- 3. Bait & Lure Supply grid (out of combat only for secure button attributes/layout)
