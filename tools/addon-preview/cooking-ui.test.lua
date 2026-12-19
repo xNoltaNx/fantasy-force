@@ -140,12 +140,14 @@ local function mkClient(extra)
 end
 
 -- ============================================================================
--- 1. Bespoke TGA header validation (all 4 files)
+-- 1. Bespoke TGA header validation (all 6 files)
 -- ============================================================================
 do
   local expected = {
     ["CookBg.tga"]     = { w = 1024, h = 512 },
     ["CookSign.tga"]   = { w = 512,  h = 256 },
+    ["CookSpoon.tga"]  = { w = 128,  h = 128 },
+    ["CookFlame.tga"]  = { w = 128,  h = 128 },
     ["CookCrest.tga"]  = { w = 128,  h = 128 },
     ["CookDangle.tga"] = { w = 256,  h = 256 },
   }
@@ -452,12 +454,31 @@ do
   -- Idle: OnUpdate MUST be nil (0 idle CPU!)
   check(COOK.animFrame ~= nil, "COOK.animFrame must exist")
   check(COOK.animFrame:GetScript("OnUpdate") == nil, "OnUpdate must be nil when idle (0 idle CPU)")
+  check(w.signWrap and w.signWrap:GetWidth() >= 280, "Enlarged signWrap width must be >= 280, got " .. tostring(w.signWrap and w.signWrap:GetWidth()))
+  check(w.spoonTex ~= nil and w.spoonTex:IsShown(), "w.spoonTex must exist and stay visible at rest inside the kettle")
+  check(w.flameA ~= nil and w.flameB ~= nil and w.kettleGlow ~= nil, "w.flameA, w.flameB, and w.kettleGlow must exist")
+  check(not w.flameA:IsShown() and w.flameA:GetAlpha() == 0, "w.flameA must be hidden/zero when idle")
+  check(not w.flameB:IsShown() and w.flameB:GetAlpha() == 0, "w.flameB must be hidden/zero when idle")
+  check(not w.kettleGlow:IsShown() and w.kettleGlow:GetAlpha() == 0, "w.kettleGlow must be hidden/zero when idle")
+  local _, _, _, restSpoonX, restSpoonY = w.spoonTex:GetPoint(1)
+  local restSpoonRot = w.spoonTex:GetRotation()
 
   -- Start cooking cast -> OnUpdate activates, ember glow & steam wisps & cast bar animate
   c.casting = { name = "Runn Tum Tuber Surprise", startTimeMS = now * 1000, endTimeMS = (now + 2.0) * 1000, isTradeSkill = true }
   c.fire("UNIT_SPELLCAST_START", "player", "cast-cook-1", 22761)
   check(COOK.animFrame:GetScript("OnUpdate") ~= nil, "OnUpdate must be attached while cooking")
   COOK.stepAnim(0.35)
+  local _, _, _, sx1, sy1 = w.spoonTex:GetPoint(1)
+  local sr1 = w.spoonTex:GetRotation()
+  check(w.flameA:IsShown() and w.flameA:GetAlpha() > 0.35, "w.flameA must glow brightly (> 0.35) while cooking, got " .. tostring(w.flameA:GetAlpha()))
+  check(w.flameB:IsShown() and w.flameB:GetAlpha() > 0.35, "w.flameB must glow brightly (> 0.35) while cooking, got " .. tostring(w.flameB:GetAlpha()))
+  check(w.kettleGlow:IsShown() and w.kettleGlow:GetAlpha() > 0.35, "w.kettleGlow must radiate warmly (> 0.35) while cooking, got " .. tostring(w.kettleGlow:GetAlpha()))
+  check(w.flameA._blend == "ADD" and w.flameB._blend == "ADD" and w.kettleGlow._blend == "ADD", "Under-kettle flames & glow must use ADD blend mode")
+  COOK.stepAnim(0.28)
+  local _, _, _, sx2, sy2 = w.spoonTex:GetPoint(1)
+  local sr2 = w.spoonTex:GetRotation()
+  check(math.abs(sx2 - sx1) > 0.25 or math.abs(sy2 - sy1) > 0.15, "Spoon anchor offset must visibly stir across ticks")
+  check(math.abs(sr2 - sr1) > 0.01, "Spoon rotation must visibly tilt across ticks, got " .. tostring(sr1) .. " -> " .. tostring(sr2))
   check(w.crestGlow:IsShown() and w.crestGlow:GetAlpha() > 0, "Hearth-ember glow must illuminate behind CookCrest while cooking")
   local anySteam = false
   for _, s in ipairs(w.steamWisps or {}) do
@@ -475,6 +496,8 @@ do
   check(w.iconWrap:GetScale() > 1.05, "Recipe icon must spring-pop > 1.05x on completion, got " .. tostring(w.iconWrap:GetScale()))
   check(w.burstGlow:IsShown() and w.burstGlow:GetAlpha() > 0, "Sizzle burst glow must show on dish completion")
   check(w.burstRing:IsShown() and w.burstRing:GetAlpha() > 0, "Sizzle burst ring must show on dish completion")
+  check(w.flameA:IsShown() and w.flameA:GetAlpha() > 0.35, "Under-kettle flameA must flare brightly on dish completion")
+  check(w.kettleGlow:IsShown() and w.kettleGlow:GetAlpha() > 0.35, "Under-kettle kettleGlow must flare brightly on dish completion")
   check(w.toastWrap:IsShown() and w.toastWrap:GetAlpha() > 0, "Floating '+1' toast must show on dish completion")
   check(tostring(w.toastText:GetText()):find("+1 Runn Tum Tuber Surprise", 1, true) ~= nil,
     "Toast text must include dish name, got " .. tostring(w.toastText:GetText()))
@@ -490,12 +513,22 @@ do
   check(COOK.animFrame:GetScript("OnUpdate") == nil, "OnUpdate must detach to nil once all animations finish (0 idle CPU)")
   check(math.abs(w.iconWrap:GetScale() - 1.0) < 0.001, "Icon scale restores to 1.0 at rest")
   check(not w.toastWrap:IsShown(), "Toast hides after settling")
+  local _, _, _, settledSpoonX, settledSpoonY = w.spoonTex:GetPoint(1)
+  local settledSpoonRot = w.spoonTex:GetRotation()
+  check(math.abs(settledSpoonX - restSpoonX) < 0.01 and math.abs(settledSpoonY - restSpoonY) < 0.01, "Spoon must return cleanly to rest anchor after settling")
+  check(math.abs(settledSpoonRot - restSpoonRot) < 0.001, "Spoon must return cleanly to rest rotation after settling")
+  check(not w.flameA:IsShown() and w.flameA:GetAlpha() == 0, "w.flameA must hide/zero after settling")
+  check(not w.flameB:IsShown() and w.flameB:GetAlpha() == 0, "w.flameB must hide/zero after settling")
+  check(not w.kettleGlow:IsShown() and w.kettleGlow:GetAlpha() == 0, "w.kettleGlow must hide/zero after settling")
 
   -- Hiding mid-animation immediately stops OnUpdate
   COOK.startCookAnim("Nightfin Soup", 2.0)
   check(COOK.animFrame:GetScript("OnUpdate") ~= nil, "startCookAnim attaches OnUpdate")
   COOK.closeSession()
   check(COOK.animFrame:GetScript("OnUpdate") == nil, "Closing window clears OnUpdate immediately (0 idle CPU)")
+  check(not w.flameA:IsShown() and not w.flameB:IsShown() and not w.kettleGlow:IsShown(), "Closing window hides flames immediately")
+  check(#FakeGame.tainted(c) == 0, "Zero taint after full spoon/flame animation lifecycle")
+  check(#c.blocked == 0, "Zero blocked actions after full spoon/flame animation lifecycle")
   check(#c.errors == 0, "Zero errors in animation test: " .. table.concat(c.errors, "; "))
 end
 

@@ -1434,8 +1434,9 @@ export const SCENES = {
   // Hearth & Kettle custom Cooking UI (CookingUI.lua): charred-oak & cast-iron recipe board with simmering stewpot
   // topper, Chef's Guild skillet medallion, dangling saffron jar / chili / brass bell, 1-click Expert Campfire Kit bar,
   // Cooking 285/300 progress bar, Ready/Skill-Ups/Buff Food/All filters, smart highest-level Mage raid-food ranking,
-  // live simmering cast progress + hearth embers + rising steam wisps + freshly cooked "+1 Nightfin Soup" toast!
-  'cooking-ui': ['/ff bank', `
+  // live simmering cast progress + stirring kettle spoon + glowing under-kettle flames + rising steam wisps + "+1 Nightfin Soup" toast!
+  'cooking-ui': ['/ff bank', CROP + `
+
     panel.frame:Hide()
     if client.env.Minimap then client.env.Minimap:Hide() end
     if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
@@ -1514,7 +1515,9 @@ export const SCENES = {
     COOK.playCraftedAnim("Nightfin Soup", 1)
     COOK.startCookAnim("Nightfin Soup", 2.0)
     COOK.stepAnim(0.62)
-  `, ['client.ns.cookingUI.window.frame', 'client.ns.cookingUI.window.crestWrap', 'client.ns.cookingUI.window.signWrap', 'client.ns.cookingUI.window.dangleWrap', 'client.ns.cookingUI.window.toastWrap']],
+    P.crop({ COOK.window.frame, COOK.window.crestWrap, COOK.window.signWrap, COOK.window.dangleWrap, COOK.window.toastWrap }, 22)
+  `, 'P.rpCrop'],
+
   'combat-juice-a-vertical': ['/ff bank', `
     panel.frame:Hide()
     if client.env.Minimap then client.env.Minimap:Hide() end

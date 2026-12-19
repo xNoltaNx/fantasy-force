@@ -31,6 +31,8 @@ COOK.ICON = "Interface\\Icons\\INV_Misc_Food_15"
 COOK.CAMPFIRE_ICON = "Interface\\Icons\\Spell_Fire_Fire"
 COOK.BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookBg"
 COOK.SIGN_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookSign"
+COOK.SPOON_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookSpoon"
+COOK.FLAME_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookFlame"
 COOK.CREST_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookCrest"
 COOK.DANGLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookDangle"
 COOK.GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow"
@@ -40,6 +42,9 @@ COOK.WISP_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CharWisp"
 
 local SIGN_BASE_X, SIGN_BASE_Y = 0, -22
 local DANGLE_BASE_X, DANGLE_BASE_Y = 6, -18
+local SPOON_BASE_X, SPOON_BASE_Y, SPOON_SIZE, SPOON_REST_ROT = 2, 47, 74, 0
+local FLAME_BASE_Y = -13
+local KETTLE_GLOW_X, KETTLE_GLOW_Y = 0, -2
 
 -- WoW Forever Campfire Kits in best-first priority order (Expert -> Journeyman -> Basic)
 COOK.CAMPFIRE_KITS = {
@@ -823,6 +828,33 @@ end
 -- Pure-Lua OnUpdate animation driver: attaches OnUpdate ONLY while an animation is running,
 -- and detaches to nil immediately once settled or hidden (0 idle CPU!).
 
+local function restoreSpoonRest()
+  local w = COOK.window
+  if w and w.spoonTex and w.signWrap then
+    w.spoonTex:ClearAllPoints()
+    w.spoonTex:SetPoint("CENTER", w.signWrap, "CENTER", SPOON_BASE_X, SPOON_BASE_Y)
+    try(w.spoonTex.SetRotation, w.spoonTex, SPOON_REST_ROT)
+    w.spoonTex:Show()
+  end
+end
+
+local function hideKettleFlames()
+  local w = COOK.window
+  if not w then return end
+  if w.flameA then
+    w.flameA:SetAlpha(0)
+    w.flameA:Hide()
+  end
+  if w.flameB then
+    w.flameB:SetAlpha(0)
+    w.flameB:Hide()
+  end
+  if w.kettleGlow then
+    w.kettleGlow:SetAlpha(0)
+    w.kettleGlow:Hide()
+  end
+end
+
 local function restoreSignRest()
   local w = COOK.window
   if w and w.signWrap and w.frame then
@@ -852,7 +884,7 @@ end
 
 function COOK.hasActiveAnim()
   local a = COOK.anim
-  return (a.cooking or a.iconPop or a.toast or a.crest or a.sign or a.dangle or a.campfire) ~= nil
+  return (a.cooking or a.iconPop or a.toast or a.crest or a.sign or a.dangle or a.campfire or a.kettleFlare) ~= nil
 end
 
 function COOK.stopAnimDriver()
@@ -879,7 +911,7 @@ end
 
 function COOK.resetAnims()
   local a = COOK.anim
-  a.cooking, a.iconPop, a.toast, a.crest, a.sign, a.dangle, a.campfire = nil, nil, nil, nil, nil, nil, nil
+  a.cooking, a.iconPop, a.toast, a.crest, a.sign, a.dangle, a.campfire, a.kettleFlare = nil, nil, nil, nil, nil, nil, nil, nil
   local w = COOK.window
   if w then
     if w.iconWrap then try(w.iconWrap.SetScale, w.iconWrap, 1.0) end
@@ -897,6 +929,8 @@ function COOK.resetAnims()
     if w.campfireGlow then w.campfireGlow:SetAlpha(0); w.campfireGlow:Hide() end
     if w.headerGlow then w.headerGlow:SetAlpha(0); w.headerGlow:Hide() end
     hideSteamWisps()
+    hideKettleFlames()
+    restoreSpoonRest()
     restoreSignRest()
     restoreDangleRest()
   end
@@ -935,6 +969,10 @@ function COOK.stopCookAnim()
     hideSteamWisps()
     if not COOK.anim.crest and w.crestGlow then w.crestGlow:SetAlpha(0); w.crestGlow:Hide() end
     if not COOK.anim.sign then restoreSignRest() end
+    if not COOK.anim.kettleFlare then
+      hideKettleFlames()
+      restoreSpoonRest()
+    end
     if not COOK.anim.dangle then restoreDangleRest() end
   end
   COOK.syncAnimDriver()
@@ -953,6 +991,7 @@ function COOK.playCraftedAnim(name, quality)
   a.crest   = { t = 0, dur = 0.50 }
   a.sign    = { t = 0, dur = 0.50 }
   a.dangle  = { t = 0, dur = 0.50, mode = "crafted" }
+  a.kettleFlare = { t = 0, dur = 0.45 }
 
   if w.toastWrap and w.toastText then
     local label = "+1 " .. tostring(name or "Dish")
@@ -1039,6 +1078,43 @@ function COOK.stepAnim(dt)
           sp:SetAlpha(0.68 * alpha)
         end
         sp:Show()
+      end
+    end
+
+    -- Live stirring wooden spoon inside the stewpot mouth (elliptical sweep + gentle tilt)
+    if w.spoonTex and w.signWrap then
+      local stirSpeed = 4.4
+      local sdx = cos(st.phase * stirSpeed) * 7.5
+      local sdy = sin(st.phase * stirSpeed) * 2.1
+      local srot = -0.16 * sin(st.phase * stirSpeed + 0.35)
+      w.spoonTex:ClearAllPoints()
+      w.spoonTex:SetPoint("CENTER", w.signWrap, "CENTER", SPOON_BASE_X + sdx, SPOON_BASE_Y + sdy)
+      try(w.spoonTex.SetRotation, w.spoonTex, srot)
+      w.spoonTex:Show()
+    end
+
+    -- Glowing flickering flames & warm firelight directly underneath the cast-iron kettle belly
+    if w.signWrap then
+      local flA = 0.68 + 0.18 * sin(st.phase * 9.2) + 0.10 * sin(st.phase * 15.7)
+      local flB = 0.66 + 0.18 * sin(st.phase * 10.6 + 2.3) + 0.10 * cos(st.phase * 14.3)
+      if w.kettleGlow then
+        w.kettleGlow:SetSize(104 + 14 * flicker, 52 + 10 * flicker)
+        w.kettleGlow:SetAlpha(min(0.92, max(0.46, 0.78 * flicker)))
+        w.kettleGlow:Show()
+      end
+      if w.flameA then
+        w.flameA:SetSize(62 + 8 * sin(st.phase * 8.1), 36 + 11 * flA)
+        w.flameA:ClearAllPoints()
+        w.flameA:SetPoint("BOTTOM", w.signWrap, "CENTER", -7 + 2.4 * sin(st.phase * 6.4), FLAME_BASE_Y)
+        w.flameA:SetAlpha(min(0.96, max(0.48, 0.88 * flA)))
+        w.flameA:Show()
+      end
+      if w.flameB then
+        w.flameB:SetSize(56 + 8 * cos(st.phase * 9.3), 34 + 10 * flB)
+        w.flameB:ClearAllPoints()
+        w.flameB:SetPoint("BOTTOM", w.signWrap, "CENTER", 8 + 2.2 * cos(st.phase * 7.1), FLAME_BASE_Y + 1)
+        w.flameB:SetAlpha(min(0.92, max(0.45, 0.84 * flB)))
+        w.flameB:Show()
       end
     end
 
@@ -1201,6 +1277,53 @@ function COOK.stepAnim(dt)
     end
   end
 
+  -- 6b. Dish-completion under-kettle flame flare & finishing spoon swirl (0.45s)
+  if a.kettleFlare then
+    local st = a.kettleFlare
+    st.t = st.t + dt
+    if st.t < st.dur and w.signWrap then
+      local u = st.t / st.dur
+      local env = u < 0.18 and (u / 0.18) or ((1 - (u - 0.18) / 0.82) ^ 1.35)
+      if not a.cooking then
+        -- Finishing flame flare underneath the kettle + happy finishing spoon swirl easing back to rest
+        if w.kettleGlow then
+          w.kettleGlow:SetSize(118 + 18 * env, 60 + 12 * env)
+          w.kettleGlow:SetAlpha(min(0.96, 0.92 * env))
+          w.kettleGlow:Show()
+        end
+        if w.flameA then
+          w.flameA:SetSize(68 + 10 * env, 42 + 16 * env)
+          w.flameA:ClearAllPoints()
+          w.flameA:SetPoint("BOTTOM", w.signWrap, "CENTER", -6 + 2.0 * sin(u * pi * 3.0), FLAME_BASE_Y)
+          w.flameA:SetAlpha(min(0.98, 0.96 * env))
+          w.flameA:Show()
+        end
+        if w.flameB then
+          w.flameB:SetSize(62 + 10 * env, 40 + 15 * env)
+          w.flameB:ClearAllPoints()
+          w.flameB:SetPoint("BOTTOM", w.signWrap, "CENTER", 7 + 2.0 * cos(u * pi * 3.0), FLAME_BASE_Y + 1)
+          w.flameB:SetAlpha(min(0.95, 0.92 * env))
+          w.flameB:Show()
+        end
+        if w.spoonTex then
+          local decay = 1 - u
+          local sdx = sin(u * pi * 2.0) * 6.5 * decay
+          local sdy = sin(u * pi * 2.0 + 1.2) * 2.0 * decay
+          local srot = 0.22 * sin(u * pi * 2.0) * decay
+          w.spoonTex:ClearAllPoints()
+          w.spoonTex:SetPoint("CENTER", w.signWrap, "CENTER", SPOON_BASE_X + sdx, SPOON_BASE_Y + sdy)
+          try(w.spoonTex.SetRotation, w.spoonTex, srot)
+          w.spoonTex:Show()
+        end
+      end
+    else
+      if not a.cooking then
+        hideKettleFlames()
+        restoreSpoonRest()
+      end
+      a.kettleFlare = nil
+    end
+  end
   -- 7. Campfire ember flash + gentle header warm glow pulse (0.65s)
   if a.campfire then
     local st = a.campfire
@@ -1471,9 +1594,45 @@ function COOK.makeWindow()
   signWrap:SetPoint("BOTTOM", f, "TOP", SIGN_BASE_X, SIGN_BASE_Y)
   try(signWrap.SetFrameLevel, signWrap, safeNum(try(f.GetFrameLevel, f), 26) + 7)
   signWrap:EnableMouse(false)
-  local signTex = signWrap:CreateTexture(nil, "OVERLAY")
+  local signTex = signWrap:CreateTexture(nil, "ARTWORK")
   signTex:SetAllPoints(signWrap)
   signTex:SetTexture(COOK.SIGN_TEX)
+
+  -- Separate carved wooden spoon resting inside the stewpot mouth (stirs smoothly while cooking)
+  local spoonTex = signWrap:CreateTexture(nil, "OVERLAY", nil, 1)
+  spoonTex:SetSize(SPOON_SIZE, SPOON_SIZE)
+  spoonTex:SetPoint("CENTER", signWrap, "CENTER", SPOON_BASE_X, SPOON_BASE_Y)
+  spoonTex:SetTexture(COOK.SPOON_TEX)
+  try(spoonTex.SetRotation, spoonTex, SPOON_REST_ROT)
+
+  -- Warm additive hearth firelight & dual counter-phased flame clusters directly under the kettle belly
+  local kettleGlow = signWrap:CreateTexture(nil, "OVERLAY", nil, 2)
+  kettleGlow:SetSize(106, 54)
+  kettleGlow:SetPoint("CENTER", signWrap, "CENTER", KETTLE_GLOW_X, KETTLE_GLOW_Y)
+  kettleGlow:SetTexture(COOK.GLOW_TEX)
+  try(kettleGlow.SetBlendMode, kettleGlow, "ADD")
+  try(kettleGlow.SetVertexColor, kettleGlow, 1.00, 0.46, 0.10, 1)
+  kettleGlow:SetAlpha(0)
+  kettleGlow:Hide()
+
+  local flameA = signWrap:CreateTexture(nil, "OVERLAY", nil, 3)
+  flameA:SetSize(64, 42)
+  flameA:SetPoint("BOTTOM", signWrap, "CENTER", -7, FLAME_BASE_Y)
+  flameA:SetTexture(COOK.FLAME_TEX)
+  try(flameA.SetBlendMode, flameA, "ADD")
+  try(flameA.SetVertexColor, flameA, 1.00, 0.88, 0.62, 1)
+  flameA:SetAlpha(0)
+  flameA:Hide()
+
+  local flameB = signWrap:CreateTexture(nil, "OVERLAY", nil, 4)
+  flameB:SetSize(58, 38)
+  flameB:SetPoint("BOTTOM", signWrap, "CENTER", 8, FLAME_BASE_Y + 1)
+  flameB:SetTexture(COOK.FLAME_TEX)
+  try(flameB.SetTexCoord, flameB, 1, 0, 0, 1)
+  try(flameB.SetBlendMode, flameB, "ADD")
+  try(flameB.SetVertexColor, flameB, 1.00, 0.72, 0.34, 1)
+  flameB:SetAlpha(0)
+  flameB:Hide()
 
   -- Dangling twine bow + saffron spice jar + chili peppers + brass bell off top-right clasp
   local dangleWrap = x.newFrame("Frame", nil, f)
@@ -1580,6 +1739,10 @@ function COOK.makeWindow()
     crestTex = crestTex,
     signWrap = signWrap,
     signTex = signTex,
+    spoonTex = spoonTex,
+    kettleGlow = kettleGlow,
+    flameA = flameA,
+    flameB = flameB,
     dangleWrap = dangleWrap,
     dangleTex = dangleTex,
     titleText = titleText,
