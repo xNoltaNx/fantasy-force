@@ -179,44 +179,26 @@ Two 256x256 32-bit uncompressed RGBA additive VFX sprites for the Arcane/Fire Ma
 
 ## Combat Juice Audio (`Juice*.ogg`)
 
-Eleven true-stereo 44.1 kHz OGG Vorbis cues (`-q:a 6`, ~156–222 kbps VBR, 204.9 KB total, mastered to -20.3 to -22.8 LUFS integrated / -20.8 to -22.6 LUFS 200 ms K-weighted, true peaks <= -7.5 dBTP, bass below 120 Hz centered mono, wide stereo cathedral/hall tails decaying smoothly below -63 dBFS) built offline by `tools/make-combat-juice-sound.mjs` using `tools/sound-kit.mjs`. Raw source recordings stay out of git (their licences forbid passing the raw files on):
+Thirteen true-stereo 44.1 kHz OGG Vorbis cues (`-q:a 6`, 395.7 KB total, mastered to -16.2 to -17.5 LUFS integrated with crisp true peaks -1.9 to -3.5 dBTP, strong 0.00–0.08 s upfront reaction beats, mono-centered sub-bass below 110 Hz with 100–350 Hz speaker harmonics, wide stereo imaging `S/M` -2.3 to -5.9 dB, and clean tails decaying below -83 dBFS) built offline by `tools/make-combat-juice-audio.py` using `E:\SoundLibrary` (Sonniss #GameAudioGDC studio recordings layered with Native Instruments studio library recordings, processed through a two-bus `pedalboard` + `scipy` mastering chain). Zero celesta, toy bells, windchimes, harps, or Kenney UI clicks are used. Raw source recordings stay out of git (their licences forbid passing the raw files on):
 
-- `JuiceFireRelease1.ogg`, `JuiceFireRelease2.ogg`: snappy stereo flame-whoosh and warm molten release on Pyroblast / Fireball / Scorch completion.
-- `JuiceCrit1.ogg`, `JuiceCrit2.ogg`: weighty centered low impact + wide molten ember blast and solar ring on Fire Crits / Ignite / Impact.
-- `JuiceClearcast.ogg`: lush velvety arcane "woooom" bloom (centered bowed double-bass + wide bowed cello + octave-down singing bowl + huge rubbed crystal glass + soft airy reverse-bloom whoosh) opening into a D-add9 crystalline core and multi-layered stereo cascading sparkles & ethereal wind-chime/crystal air hanging past 0:00.9 (~1.62 s) on Clearcasting proc.
-- `JuicePom.ogg`: crisp silky time-snap transient + wide shimmering arcane chime and warm cathedral tail on Presence of Mind.
-- `JuiceArcanePower.ogg`: deep resonant astral surge with huge wide cathedral sound stage and rising crystalline arcane overtones on Arcane Power activation.
-- `JuiceKill1.ogg`, `JuiceKill2.ogg`: weighted low resonant kill thump + wide heroic ember-brass/bell cathedral ring on Killing Blow.
-- `JuiceInterrupt.ogg`: crisp stereo crystalline spell shatter + descending glass fizzle on interrupt or fizzled cast.
-- `JuiceLowMana.ogg`: deep hollow sapphire crystal/singing-bowl resonance in a wide cavernous space when crossing below 20% mana in combat.
+- `JuiceClearcast.ogg` (`01-Clearcasting-Proc.ogg`, 1.38 s): strong upfront arcane-drum & crystalline reality-snap beat blossoming into twisting astral energy, warped harmonic shimmer, and dark cathedral air.
+- `JuiceMissileBarrage.ogg` (`02-Missile-Barrage-Proc.ogg`, 1.20 s): sharp electrifying upfront arcane-kinetic slap-beat launching into a surging rapid-fire plasma charge-whistle and violet energy vortex.
+- `JuiceFastPyro.ogg` (`03-Fast-Pyroblast-Proc.ogg`, 1.28 s): explosive upfront molten-ignition punch-beat erupting into a roaring pressurized furnace fire-flare and sizzling solar ember vortex.
+- `JuicePom.ogg` (`04-Presence-of-Mind-Ready.ogg`, 1.08 s): commanding upfront reality-snap / temporal freeze-crack with a taut, weighty warped arcane resonance tail.
+- `JuiceArcanePower.ogg` (`05-Arcane-Power-Burst.ogg`, 1.52 s): colossal gravity-warping arcane shock-drop tearing open into a cathedral-wide roaring vortex of crackling eldritch discharge and dark arcane overtones.
+- `JuiceCrit1.ogg`, `JuiceCrit2.ogg` (`06/07-Fire-Crit-Take1/2.ogg`, 0.88 s / 0.90 s): two distinct visceral solar-fire impact detonations with tight low-end chest thump, explosive flame crack, and sizzling molten ember tails.
+- `JuiceFireRelease1.ogg`, `JuiceFireRelease2.ogg` (`08/09-Fire-Cast-Release-Take1/2.ogg`, 0.78 s / 0.80 s): two distinct pressurized fireball/pyroblast launch whoosh-ignitions with muscular rushing fire-jet thrust and hot crackle snap.
+- `JuiceKill1.ogg`, `JuiceKill2.ogg` (`10/11-Killing-Blow-Take1/2.ogg`, 1.14 s / 1.16 s): two distinct authoritative archmage execution blows combining deep sub-gravity trailer booms, thunderous arcane-fire collapse, and lingering void-ember tails.
+- `JuiceInterrupt.ogg` (`12-Cast-Interrupt-Shatter.ogg`, 0.82 s): violent arcane spell-barrier crystalline/glass fracture layered over a collapsing sub pitch-drop snap.
+- `JuiceLowMana.ogg` (`13-Low-Mana-Warning.ogg`, 1.15 s): deep ominous hollow arcane power-drain pulse with descending dark crystalline resonance and sub-bass throb.
 
 Source recordings layered inside these designed sounds:
 
 - **Sonniss #GameAudioGDC bundles** (royalty-free, no attribution required; raw files not redistributed):
-  - "SINGING_BOWL_Strike_Sustain_D_02" and "SINGING_BOWL_Sustain_AandD_01_OctaveDown" (Prismo Sound - Singing Bowls, GDC 2019);
-  - "Crystal, Glass, Huge, Tone, Rubbing, Musical_04", "Crystal, Glass, Tall Narrow, Tone, Rubbing, Musical_01", and "Crystal, Glass, Red Wine, Tone, Rubbing, Musical_07" (Raconteur Sound - Crystal Glasses: Tones and Drones, GDC 2017);
-  - "33 FX3184 Ascending Harp Glissando" (Sounds Visual - 50 Flat Design Sound Effects, GDC 2018);
-  - "Bluezone_BC0270_heaven_synth_pad_atmosphere_009" (Bluezone - Heaven: Ethereal Ambient Samples, GDC 2020);
-  - "Bluezone_BC0273_eternity_synth_chimes_texture_001" (BluezoneCorp - Eternity: Ethereal Ambient, GDC 2023);
-  - "Helinä,windchimes,mixed,paper,aluminum,tuned,glassclappermini,windcatcher,cottonrope,release,gentle,lingering,MidSide" (Eiravaein Works - Helina, GDC 2019);
-  - "Whoosh,Sound Design,Airy,Full,Forceful,Soft" (Airborne Sound - Airy Whooshes, GDC 2019);
-  - "Magic_Spells_CastLong_Air_Charm02" and "Magic_Spells_CastShort_Air_Whistling04" (David Dumais Audio - Air Magic 1, GDC 2020);
-  - "Arcane_Spell_Doppler_Shift_03" (Sound Spark LLC - Magic Spells, Buffs and Attacks, GDC 2019);
-  - "casting_charge_matter_grow_04" (Gamemaster Audio - Magic and Spell Sounds, GDC 2018);
-  - "Magic_Explosion_Short19" and "Magic_Transformation03" (David Dumais Audio - Magic Sound FX Pack 1, GDC 2020);
-  - "Bell_10_b" (CB_Sounddesign - ACTIVATION UI & HUD, GDC 2018);
-  - "Nocked,archery,firing,loose,crossbow1,carbonbolt,atbow,snap,buzz,airy,bright,alt" (Eiravaein Works - Nocked, GDC 2019);
-  - "torch_whoosh_20" (Soundrangers - Whooshes And Transitions, GDC 2018);
-  - "Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003" (Bluezone, GDC 2020);
-  - "WHOOSH Ball Crackle Small 02" (SmartSoundFX - Medieval, GDC 2020);
-  - "FIREWhsh_Whoosh Fire Deep Growl Monster Saturated Crisp 03_ESM_EMWI" (Epic Stock Media, GDC 2026);
-  - "Distant Blast 17" (Lukas Tvrdon - Distant Blast, GDC 2018);
-  - "shatter_ice_001" (3maze - IMPACTUS, GDC 2019);
-  - "Ice_smash_light_02" (Stuart Duffield - Ice SFX, GDC 2016);
-  - "Window,Small,Crack,Medium Impact,Bright" (Chris Skyes - Shards Broken Glass, GDC 2017);
-  - "drinks_glasses_touching_003" (3maze - Kitchenware, GDC 2019);
-  - "Timpani_Hit_Fienup_001" (Soundopolis - Percussion 01, GDC 2015).
-- **Native Instruments** (single-note instrument & percussion samples, strictly layered inside our designed sounds, never shipped raw):
-  - Maschine 2 Factory Library: "Celesta D3", "Celesta F3", "Celesta Gb3", "Celesta Ab3", "Harp A4", "Harp C5", "Harp Gb5", "Sunsyn Tibetian A2", "Sunsyn Tibetian E3", "Sunsyn Tibetian A3", "Ambibella d#3", "Ambibella d#4", "Chrystal c3", "Chrystal c4", "Heaven c3", "Heaven c4", "FingerCym Kingdom", "LowTaiko 1", "LowTaiko 2";
-  - Marble Rims Library: "Cello Ens Sus D2", "Cello Ens Sus A2", "Double Bass Sus D2".
-- **Kenney** (CC0, kenney.nl): "impactBell_heavy_002" (Impact Sounds).
+  - **Magic, Arcane & Electric Energy:** "Arcane_Spell_Doppler_Shift_03", "Dark_Spell_Life_Tap_03", "Fire_Spell_Dragon_Trap_03", and "Ice_Spell_Ice_Spell_Buff_Positive_02" (Sound Spark LLC - Magic Spells, Buffs and Attacks, GDC 2019); "MAGEvil_Dark Spell Dark Energy Attack_RogueWaves_DruidMagic" (Rogue Waves - Druid Magic, GDC 2023); "MagicPack2_ElectricitySpells_Spell2-002" (David Dumais Audio - Magic Sound FX Pack 2, GDC 2023); "Magic_Spells_CastShort_Electricity_General08" (David Dumais Audio - Electricity Magic 1, GDC 2020); "Magic_Explosion_Short19" and "Magic_Transformation03" (David Dumais Audio - Magic Sound FX Pack 1, GDC 2020); "Heavy Magical Explosion_SI 03" (Mechanical Wave - Sci-Fi-Invaders, GDC 2015); "W_a_P_Spell_Whoosh_19" and "W_a_P_Sci_Fi_Hit_3" (CB Sound Design - Whoosh And Push, GDC 2023); "electric_surge_blast_04" (Gamemaster Audio - Magic and Spell Sounds, GDC 2018); "ELECMisc_Impact Electric Tonal Deep Movement Motion Hiss Glitch 01_ESM_EMWI" (Epic Stock Media - Elemental Mutation Whooshes and Impacts, GDC 2026); "ELECArc_ArcDesign15_InMotionAudio_Arc" (InMotionAudio - Arc, GDC 2026); "SCIWeap_Shot Pulse YR 05_RSCPC_SFEW" (Rescopic Sound - Sci-Fi Energy Weapons, GDC 2024); "CANNON Plasma Shot Tonal High 10" (SmartSoundFX - Futuristic, GDC 2020); "Weapon Bomb Explosion Sci-Fi Plasma-04" (MatiasMacSD - The Weapons: Sci-Fi Weapons, GDC 2017); "GLASTonl_Dark Tone Thrill_07_MWSFX_GL" and "GLASMisc_Reverse Glass Effect_04_MWSFX_GL" (Mechanical Wave - Glass, GDC 2024).
+  - **Fire, Solar Ignition & Detonations:** "FIREWhsh_Whoosh Fire Deep Growl Monster Saturated Crisp 03_ESM_EMWI" (Epic Stock Media - Elemental Mutation Whooshes and Impacts, GDC 2026); "Bluezone_BC0261_mountain_dweller_texture_fire_whoosh_003" (Bluezone - Mountain Dweller, GDC 2020); "Steampunk Weapons - Firestorm Flamer - set_1" (SoundMorph - Steampunk Weapons, GDC 2018); "torch_whoosh_20" (Soundrangers - Whooshes And Transitions, GDC 2018); "WHOOSH Ball Crackle Small 02" (SmartSoundFX - Medieval, GDC 2020); "explosion_large_no_tail_03" (Gamemaster Audio - Explosion Sound Pack, GDC 2017); "EXPLReal_Medium Realistic Explosion 15_DDUMAIS_NONE" (David Dumais - Explosion SFX Pack, GDC 2024); "Bluezone_BC0271_explosion_outdoors_large_005" (Bluezone - Tank Explosion SFX, GDC 2020); "Bluezone_BC0277_explosion_urban_004_02" (BluezoneCorp - Detonation, GDC 2023); "CHEMICAL ACID Sizzle, Burn, Short 02" (Articulated Sounds - Magic Elements vol. 2, GDC 2020); "Ilmarinen,blacksmith,forge,hotiron,water,squelch,sizzle,rough,popping.M" (Eiravaein Works - Ilmarinen, GDC 2015).
+  - **Cinematic Impacts, Sub Drops & Shatter:** "CINEMATIC - IMPACT - Hit - Upfront - 30 Warped Ripping Thundering Long Warbling tail" (Pole Position Production - Cinematic Transformation Library, GDC 2023); "Transition Frantic Shaker Snap" (Cinematic Sound Design - Colossal Impacts, GDC 2026); "IMPACT DARK Epic Punch_01" (SmartSoundFX - Impacts, Hits & Whooshes, GDC 2020); "Bluezone_BC0294_modern_cinematic_impact_boom_003" and "Bluezone_BC0294_modern_cinematic_impact_percussion_009" (BluezoneCorp - Modern Cinematic Impact, GDC 2024); "Bluezone_BC0267_cinematic_impact_011" and "Bluezone_BC0262_black_project_cinematic_impact_013" (Bluezone, GDC 2020); "Boom 040" and "Boom 091" (Federico Soler Fernández - Effective Trailer Booms, GDC 2019); "Low Boom 3" (344 Audio - Conspiracy Theory, GDC 2020); "DSGNBass_Bass Drop & Downer Fast 16", "DSGNBass_Bass Drop & Downer Medium 15", and "DSGNBass_Tone Downer (Reverb)" (344 Audio - Bass Drops & Downers Vol. 1–3, GDC 2026); "ICEBrk_Skill Freeze Whoosh Break Impact Layered Movement Shatter 03_ESM_TDG" (Epic Stock Media - Tower Defense Game, GDC 2026); "Bluezone_BC0274_glass_impact_break_002" (BluezoneCorp - Broken Glass, GDC 2023); "Glass_Break_Pane_702T_Fienup_005" (Soundopolis - Glass Smash Full, GDC 2015); "WEAPWhip_WHIP Snap Crack 05_DDUMAIS_MWP2" (David Dumais Audio - Melee Weapons SFX Pack 2, GDC 2026).
+- **Native Instruments** (strictly layered inside our designed composite sounds, never shipped raw or standalone, per EULA 3.7):
+  - Maschine 2 Factory Library: "Taiko Solidified", "Tom Warrior 2", "Kick Tempered 2", "Kick HitDown", "Swell Computed", "Strike Springed", "Impact BombAnalog", "Zap TestGround", "Drone Darko 7";
+  - Battery 4 Factory Library: "Timpani Neuron", "Impact Sintheti 7", "Choir Exile 1", "Choir Exile 4", "Kick OpaSid 2";
+  - Expansions: "Atmos C Pleiades PRSM 1" (Prismatic Bliss), "Synth Abm Knight" (Elastic Thump), "Stab Copper 2" & "Stab Weft" (Cavern Floor), "Explosion Blossom" (Opaline Drift), "Sub Artcore" (Halcyon Sky), "Ambience Julissa 1" & "Bass D Marisa" (Deep Matter).

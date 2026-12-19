@@ -752,7 +752,8 @@ if type(io) == "table" and type(io.open) == "function" then
   end
   for _, ogg in ipairs({
     "JuiceFireRelease1.ogg", "JuiceFireRelease2.ogg", "JuiceCrit1.ogg", "JuiceCrit2.ogg",
-    "JuiceClearcast.ogg", "JuicePom.ogg", "JuiceArcanePower.ogg", "JuiceKill1.ogg", "JuiceKill2.ogg",
+    "JuiceClearcast.ogg", "JuiceMissileBarrage.ogg", "JuiceFastPyro.ogg", "JuicePom.ogg",
+    "JuiceArcanePower.ogg", "JuiceKill1.ogg", "JuiceKill2.ogg",
     "JuiceInterrupt.ogg", "JuiceLowMana.ogg",
   }) do
     local f = io.open(mediaDir .. ogg, "rb")
