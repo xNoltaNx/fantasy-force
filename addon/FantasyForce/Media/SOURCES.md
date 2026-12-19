@@ -199,6 +199,11 @@ the two item weights 17 December 2026.
 `CharSnow`, `CharWisp` and `CharRunes` (its glyphs are our own, strokes on a
 grid from a seed, no real script's letters) are drawn by `tools/make-char-art.mjs`. The hero page also reuses the
 Force Favors moment's glow, rays, ring and twinkle (`Favor*.tga`, above).
+`CharSwapTab.tga` (`64x128`, uncompressed 32-bit RGBA, bottom-left origin, descriptor `0x08`) is our bespoke Warcraft
+antique-bronze & obsidian chamfered gear-slot swap tab (19 Dec 2026; left `32x128` half normal pointing right, right
+`32x128` half warm champagne-gold `"ADD"` highlight pointing right, horizontally mirrored via `SetTexCoord` for left
+states), rendered programmatically at 16x UI supersampling (`192x528` per half) and premultiplied-alpha Lanczos
+downsampled with clean transparent margins (original procedural art, ours to ship).
 
 The race paintings (512 x 512, 24-bit) are the real places of each race's home, painted in the game's own look:
 

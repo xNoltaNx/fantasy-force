@@ -3020,8 +3020,9 @@ end
 
 -- ------------------------------------------------------------- the swap list --
 -- The Director, 17 Dec: "let's add an item swap drop down on the character page that shows only items of that type to
--- quickly swap items". Each slot has the game's own equipment flyout tab (its art and its turns, as its character
--- window has them on a side slot) inside its outer edge, pointing out, turned back while its list is open. The list
+-- quickly swap items" (and 19 Dec: "let's update these side icons" -> custom antique-bronze & obsidian CharSwapTab).
+-- Each slot has our chamfered antique-bronze & obsidian swap tab inside its outer edge, pointing out, turned back while
+-- its list is open. The list
 -- drops from the slot (above it where the page ends below): what's worn on top, marked Worn, then what in the bags can
 -- go there, best first, as the game itself judges it for this character (GetInventoryItemsForSlot, as its flyout asks:
 -- every ring in both ring slots, the hands by the weapon rules, only what the class wears), each with its icon, its name
@@ -3031,16 +3032,17 @@ end
 -- fight only the weapons change (the game's rule): a click on armour says so in one line. Escape, a click elsewhere,
 -- the tab again or a view switch close it. Nothing of the game's is written; no key is taken.
 C.SWAP = { tabW = 12, tabH = 33, inset = 4, rowTab = 15, w = 320, rowH = 28, icon = 22, rows = 8, pad = 8 }
-C.FLYOUT_TAB = "Interface\\PaperDollInfoFrame\\UI-GearManager-FlyoutButton"
--- the game's own corners for it on a side slot (EquipmentFlyoutPopoutButton_SetReversed): its arrow to the right, or
--- turned back to the left; its lit half the same
+C.FLYOUT_TAB = MEDIA .. "CharSwapTab"
+C.TAB_REST_ALPHA = 0.85
+-- CharSwapTab.tga (64x128): left half (u 0..0.5) normal pointing right, right half (u 0.5..1) warm champagne-gold ADD
+-- highlight pointing right; mirrored horizontally for left-pointing states.
 C.TAB_COORDS = {
-  right = { 0.15625, 0.5, 0.84375, 0.5, 0.15625, 0, 0.84375, 0 },
-  left = { 0.15625, 0, 0.84375, 0, 0.15625, 0.5, 0.84375, 0.5 },
+  right = { 0, 0, 0, 1, 0.5, 0, 0.5, 1 },
+  left = { 0.5, 0, 0.5, 1, 0, 0, 0, 1 },
 }
 C.TAB_LIT = {
-  right = { 0.15625, 1, 0.84375, 1, 0.15625, 0.5, 0.84375, 0.5 },
-  left = { 0.15625, 0.5, 0.84375, 0.5, 0.15625, 1, 0.84375, 1 },
+  right = { 0.5, 0, 0.5, 1, 1, 0, 1, 1 },
+  left = { 1, 0, 1, 1, 0.5, 0, 0.5, 1 },
 }
 -- our chevron (it points right) turned to point up or down: an item better or worse than what's worn
 C.WAY_COORDS = { up = { 1, 0, 0, 0, 1, 1, 0, 1 }, down = { 0, 1, 1, 1, 0, 0, 1, 0 } }
@@ -3053,10 +3055,13 @@ function C.makeTab(w)
   tab:SetSize(C.SWAP.tabW, C.SWAP.tabH)
   tab.icon = tex(tab, "ARTWORK", 0, C.FLYOUT_TAB)
   tab.icon:SetAllPoints(tab)
+  tab.icon:SetAlpha(C.TAB_REST_ALPHA)
   tab.lit = tex(tab, "HIGHLIGHT", 0, C.FLYOUT_TAB, "ADD")
   tab.lit:SetAllPoints(tab)
   tab:SetScript("OnClick", function() C.toggleSwap(w) end)
   tab:SetScript("OnEnter", function(self)
+    self.hovered = true
+    self.icon:SetAlpha(1)
     local tt = GameTooltip
     if not tt then return end
     try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
@@ -3065,7 +3070,11 @@ function C.makeTab(w)
     try(tt.AddLine, tt, "What in your bags can go here", r, g, b)
     try(tt.Show, tt)
   end)
-  tab:SetScript("OnLeave", x.hideTooltip)
+  tab:SetScript("OnLeave", function(self)
+    self.hovered = false
+    self.icon:SetAlpha(self.open and 1 or C.TAB_REST_ALPHA)
+    x.hideTooltip()
+  end)
   w.swapTab = tab
 end
 
@@ -3076,6 +3085,9 @@ function C.pointTab(w, open)
   local out = w.outer == "LEFT" and "left" or "right"
   local way = open and (out == "left" and "right" or "left") or out
   local c, l = C.TAB_COORDS[way], C.TAB_LIT[way]
+  tab.open = open and true or false
+  tab.way = way
+  tab.icon:SetAlpha((tab.open or tab.hovered) and 1 or C.TAB_REST_ALPHA)
   try(tab.icon.SetTexCoord, tab.icon, c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
   try(tab.lit.SetTexCoord, tab.lit, l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8])
 end

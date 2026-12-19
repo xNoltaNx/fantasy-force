@@ -155,4 +155,60 @@ describe('the character page textures', () => {
       }
     }
   });
+
+  it('the gear-slot swap tab: 64x128 uncompressed 32-bit RGBA antique-bronze & obsidian capsule + ADD highlight', () => {
+    const raw = readFileSync(join(media, 'CharSwapTab.tga'));
+    expect(raw.length).toBe(18 + 64 * 128 * 4);
+    expect(raw[2]).toBe(2); // uncompressed true-color
+    expect(raw.readUInt16LE(12)).toBe(64);
+    expect(raw.readUInt16LE(14)).toBe(128);
+    expect(raw[16]).toBe(32); // 32-bit RGBA
+    expect(raw[17]).toBe(8);  // bottom-left origin, 8-bit alpha
+
+    const t = readTga('CharSwapTab.tga');
+    // Clean transparent perimeter and center u=0.5 seam gutter (zero box bleed / zero UV seam leak)
+    for (let y = 0; y < t.h; y++) {
+      for (const x of [0, 31, 32, 63]) {
+        expect(t.at(x, y)[3], `transparent seam/gutter at (${x},${y})`).toBe(0);
+      }
+    }
+    for (let x = 0; x < t.w; x++) {
+      for (const y of [0, 127]) {
+        expect(t.at(x, y)[3], `transparent top/bottom margin at (${x},${y})`).toBe(0);
+      }
+    }
+    // Chamfered corners outside the octagonal silhouette are transparent
+    for (const [cx, cy] of [[3, 6], [28, 6], [3, 121], [28, 121]]) {
+      expect(t.at(cx, cy)[3], `chamfered corner (${cx},${cy}) transparent`).toBe(0);
+    }
+
+    // Normal half (left: x=0..31): muted antique-bronze rim (warm R > G > B, NOT garish neon yellow)
+    const topRim = t.at(16, 10);
+    expect(topRim[3], 'normal top rim opaque').toBeGreaterThan(220);
+    expect(topRim[0], 'antique bronze warm R > G').toBeGreaterThan(topRim[1]);
+    expect(topRim[1], 'antique bronze warm G > B').toBeGreaterThan(topRim[2]);
+    expect(topRim[0], 'muted antique bronze, not neon yellow').toBeLessThan(190);
+
+    // Normal half recessed dark obsidian interior well (above chevron)
+    const well = t.at(16, 36);
+    expect(well[3], 'obsidian well opaque').toBe(255);
+    expect(Math.max(well[0], well[1], well[2]), 'obsidian well dark').toBeLessThan(55);
+
+    // Normal half crisp warm-gold right-pointing chevron ('>') centered at y=64:
+    // tip sits right of center (~x=19-20), while center-left (~x=12, y=64) is dark obsidian behind the arms
+    const tip = t.at(19, 64);
+    const behindTip = t.at(12, 64);
+    expect(tip[3], 'chevron tip opaque').toBe(255);
+    expect(tip[0], 'chevron warm gold brighter than well').toBeGreaterThan(140);
+    expect(tip[0], 'chevron warm gold R > G').toBeGreaterThan(tip[1]);
+    expect(tip[1], 'chevron warm gold G > B').toBeGreaterThan(tip[2]);
+    expect(srgbLum(tip), 'chevron tip clearly brighter than obsidian behind it').toBeGreaterThan(srgbLum(behindTip) * 4);
+
+    // Highlight half (right: x=32..63): warm champagne-gold ADD glow on rim & chevron tip, zero at outer corners
+    const litTip = t.at(32 + 19, 64);
+    expect(litTip[3], 'highlight chevron tip glowing').toBeGreaterThan(80);
+    expect(litTip[0], 'highlight warm gold R >= G').toBeGreaterThanOrEqual(litTip[1]);
+    expect(litTip[1], 'highlight warm gold G > B').toBeGreaterThan(litTip[2]);
+    expect(t.at(33, 2)[3], 'highlight outer corner transparent').toBe(0);
+  });
 });

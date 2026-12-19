@@ -2943,14 +2943,27 @@ do
   local function close() if visible(list()) then FakeGame.click(P, list().from.swapTab) end end
   local worn = function(s) local e = P.opts.equipped[s] return e and e[1] end
 
-  -- the tab: the game's flyout tab on end, inside each plate's outer edge, centred on it; clear of the chevron, the text
-  -- and the icon; on every slot round the hero and every list row
+  local function sameCoord(got, want)
+    if type(got) ~= "table" or #got ~= #want then return false end
+    for i = 1, #want do if math.abs(got[i] - want[i]) > 1e-4 then return false end end
+    return true
+  end
+
+  -- the tab: our custom antique-bronze & obsidian swap tab on end, inside each plate's outer edge, centred on it;
+  -- clear of the chevron, the text and the icon; on every slot round the hero and every list row
+  local TAB_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CharSwapTab"
+  check(PC.FLYOUT_TAB == TAB_TEX, "C.FLYOUT_TAB points to CharSwapTab")
   for key, w in pairs(PC.aroundView.slots) do
     local tab = w.swapTab
     check(tab and visible(tab), key .. ": a tab")
-    check(tab.icon._texture == "Interface\\PaperDollInfoFrame\\UI-GearManager-FlyoutButton", key .. ": the game's flyout tab art")
+    check(tab.icon._texture == TAB_TEX, key .. ": custom antique-bronze CharSwapTab art on icon")
+    check(tab.lit and tab.lit._texture == TAB_TEX and tab.lit._blend == "ADD", key .. ": CharSwapTab ADD highlight bound on lit")
+    local wantWay = w.outer == "LEFT" and "left" or "right"
+    check(tab.way == wantWay and sameCoord(tab.icon._texCoord, PC.TAB_COORDS[wantWay]) and sameCoord(tab.lit._texCoord, PC.TAB_LIT[wantWay]),
+      key .. ": closed tab points outward (" .. wantWay .. ")")
+    check(math.abs(tab.icon:GetAlpha() - PC.TAB_REST_ALPHA) < 1e-3, key .. ": subtle resting alpha")
     local tr, pr = rect(tab), rect(w)
-    check(tr.h > tr.w * 2, key .. ": on end, as the game's side tabs: " .. tr.w .. " x " .. tr.h)
+    check(tr.h > tr.w * 2, key .. ": on end, as side tabs: " .. tr.w .. " x " .. tr.h)
     local leftSide = w.data and select(1, mid(w.icon)) > select(1, mid(w))
     local gap = leftSide and (tr.l - pr.l) or (pr.r - tr.r)
     check(gap >= 3 and gap <= 6, key .. ": inside the plate's outer edge: " .. gap)
@@ -2964,7 +2977,18 @@ do
       end
     end
   end
-  for _, r in ipairs(PC.gearView.rows) do check(r.swapTab and r.swapTab.icon._texture:find("FlyoutButton$"), "the list rows too") end
+  for _, r in ipairs(PC.gearView.rows) do
+    check(r.swapTab and r.swapTab.icon._texture == TAB_TEX and r.swapTab.lit._texture == TAB_TEX and r.swapTab.lit._blend == "ADD",
+      "the list rows bind CharSwapTab on icon and ADD lit")
+    check(r.swapTab.way == "right" and sameCoord(r.swapTab.icon._texCoord, PC.TAB_COORDS.right) and sameCoord(r.swapTab.lit._texCoord, PC.TAB_LIT.right),
+      "list row tab points right at rest")
+  end
+  -- hover raises alpha to 1.0, leave returns to resting alpha while closed
+  local chestTab = slot("chest").swapTab
+  chestTab._scripts.OnEnter(chestTab)
+  check(math.abs(chestTab.icon:GetAlpha() - 1) < 1e-3, "hovered swap tab reaches full alpha")
+  chestTab._scripts.OnLeave(chestTab)
+  check(math.abs(chestTab.icon:GetAlpha() - PC.TAB_REST_ALPHA) < 1e-3, "unhovered closed tab returns to resting alpha")
   check(not visible(list()), "no list until asked")
 
   -- the chest: what's worn on top, then the bags' chest pieces this mage wears, best first; not the warrior's plate,
@@ -2973,6 +2997,8 @@ do
   check(open("chest") == "Robe of the Archmage 62 Worn | Bloodvine Vest 65 up | Embroidered Robe 52 down",
     "the chest's list: " .. rows())
   check(visible(list()) and list().from == slot("chest"), "open, from the chest")
+  check(chestTab.way == "right" and sameCoord(chestTab.icon._texCoord, PC.TAB_COORDS.right) and sameCoord(chestTab.lit._texCoord, PC.TAB_LIT.right)
+    and math.abs(chestTab.icon:GetAlpha() - 1) < 1e-3, "left-column chest tab flips inward (right) and lifts to full alpha when open")
   local lr, cr = rect(list()), rect(slot("chest"))
   check(lr.t <= cr.b and lr.t >= cr.b - 6 and math.abs(lr.l - cr.l) < 1, "dropped from the plate, its outer edge in line")
   -- each row: its icon, its name in its rarity's colour in the bold item font, inside the row
@@ -3095,13 +3121,26 @@ do
   PC.setView("list")
   local row
   for _, r in ipairs(PC.gearView.rows) do if r.data.key == "finger1" then row = r end end
+  check(row.swapTab.way == "right" and sameCoord(row.swapTab.icon._texCoord, PC.TAB_COORDS.right), "list row closed tab points right")
   FakeGame.click(P, row.swapTab)
   check(visible(list()) and list().from == row and rows():find("^Dragonslayer's Signet 74 Worn"), "from a list row: " .. rows())
+  check(row.swapTab.way == "left" and sameCoord(row.swapTab.icon._texCoord, PC.TAB_COORDS.left) and sameCoord(row.swapTab.lit._texCoord, PC.TAB_LIT.left)
+    and math.abs(row.swapTab.icon:GetAlpha() - 1) < 1e-3, "list row open tab flips inward (left) at full alpha")
   local rr, rw = rect(row.swapTab), rect(row)
   check(rw.r - rr.r >= 2 and rw.r - rr.r <= 6 and apart(rr, rect(row.chevron)) and apart(rr, rect(row.level)),
     "at the row's end, clear of its chevron and level")
   PC.setView("around")
   check(not visible(list()), "a view switch closes it")
+  check(row.swapTab.way == "right" and sameCoord(row.swapTab.icon._texCoord, PC.TAB_COORDS.right)
+    and math.abs(row.swapTab.icon:GetAlpha() - PC.TAB_REST_ALPHA) < 1e-3, "closing returns list row tab to outward right at resting alpha")
+  -- right-column hero slot flip check (open -> left, close -> right)
+  open("finger1")
+  local f1Tab = slot("finger1").swapTab
+  check(f1Tab.way == "left" and sameCoord(f1Tab.icon._texCoord, PC.TAB_COORDS.left) and sameCoord(f1Tab.lit._texCoord, PC.TAB_LIT.left),
+    "right-column finger1 tab flips inward (left) when open")
+  close()
+  check(f1Tab.way == "right" and sameCoord(f1Tab.icon._texCoord, PC.TAB_COORDS.right)
+    and math.abs(f1Tab.icon:GetAlpha() - PC.TAB_REST_ALPHA) < 1e-3, "right-column finger1 tab flips back outward (right) when closed")
 
   check(#FakeGame.tainted(P) == 0, "nothing of the game's written: " .. table.concat(FakeGame.tainted(P), "; "))
   check(#P.hooks == hooks, "no hook on anything of the game's")
