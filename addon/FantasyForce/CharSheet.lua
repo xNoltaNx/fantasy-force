@@ -955,6 +955,15 @@ function C.makeSetCard(S, s)
       f.icon = self.path
       C.checkSetCard()
     end)
+    b:SetScript("OnEnter", function(self)
+      if not self.lookName then x.hideTooltip() return end
+      local tt = GameTooltip
+      if not tt then return end
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      try(tt.SetText, tt, "Look: " .. self.lookName)
+      try(tt.Show, tt)
+    end)
+    b:SetScript("OnLeave", x.hideTooltip)
     f.icons[i] = b
   end
   -- With this set: its Gear, its Talents (None, or each of your groups by its points, the active one marked; one group
@@ -1001,17 +1010,46 @@ function C.makeSetCard(S, s)
   S.card = f
 end
 
--- The picker's icons: your gear's first, then the game's own list (GetMacroIcons), else the card's own few.
-function C.setIcons()
-  local out, seen = {}, {}
+local function validSetIcon(v)
+  if v == nil then return false end
+  if C.secret and C.secret(v) then return false end
+  if v == "" or v == 0 then return false end
+  return type(v) == "number" or type(v) == "string"
+end
+
+local function isQuestionIcon(v)
+  if v == 134400 or v == x.QUESTION_ICON then return true end
+  if type(v) == "string" then
+    local low = v:lower()
+    if low == "interface\\icons\\inv_misc_questionmark" or low == "inv_misc_questionmark" or low == "134400" then
+      return true
+    end
+  end
+  return false
+end
+
+-- The picker's icons: the edited set's own icon (if any), your saved Looks' icons, then your gear's, then the game's
+-- own list (GetMacroIcons), else the card's own few. Also returns a map of Look icons to their outfit names.
+function C.setIcons(currentIcon)
+  local out, seen, lookNames = {}, {}, {}
   local function add(v)
-    if v ~= nil and v ~= "" and not seen[v] and #out < C.SETS.icons then seen[v] = true out[#out + 1] = v end
+    if validSetIcon(v) and not seen[v] and #out < C.SETS.icons then seen[v] = true out[#out + 1] = v end
+  end
+  if validSetIcon(currentIcon) then add(currentIcon) end
+  if C.looksReady() then
+    for _, o in ipairs(C.outfits()) do
+      local ic = o.icon
+      if validSetIcon(ic) and not isQuestionIcon(ic) then
+        if o.name and o.name ~= "" and not lookNames[ic] then lookNames[ic] = o.name end
+        add(ic)
+      end
+    end
   end
   for slot = 1, 19 do add(try(GetInventoryItemTexture, "player", slot)) end
   local game = type(GetMacroIcons) == "function" and try(GetMacroIcons)
   if type(game) == "table" then for _, v in ipairs(game) do add(v) end end
   for _, name in ipairs(SET_ICONS) do add("Interface\\Icons\\" .. name) end
-  return out
+  return out, lookNames
 end
 
 function C.openSetCard(set)
@@ -1021,11 +1059,14 @@ function C.openSetCard(set)
   f.set = set
   f.title:SetText(set and set.name or "New set")
   f.name:SetText(set and set.name or "")
-  local icons = C.setIcons()
-  f.icon = set and set.icon or icons[1]
+  local cur = set and set.icon or nil
+  if not validSetIcon(cur) then cur = nil end
+  local icons, lookNames = C.setIcons(cur)
+  f.icon = cur or icons[1]
   for i, b in ipairs(f.icons) do
     b.path = icons[i]
-    if b.path then b.icon:SetTexture(b.path) b:Show() else b:Hide() end
+    b.lookName = b.path ~= nil and lookNames[b.path] or nil
+    if b.path ~= nil then b.icon:SetTexture(b.path) b:Show() else b:Hide() end
   end
   if set then f.delete:Show() else f.delete:Hide() end
   local tie = set and C.setTalents(set.id)
