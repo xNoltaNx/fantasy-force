@@ -3032,7 +3032,9 @@ function FakeGame.newClient(o)
   local WEAPON = { [16] = true, [17] = true, [18] = true }
   local function equipOf(id) local it = item(id) return it and it.equip or "" end
   local function goesIn(id, slot)
-    local e = equipOf(id)
+    local it = item(id)
+    local e = it and it.equip or ""
+    if e == "" and it and it.slot then return it.slot == slot end
     if slot == 17 and (e == "INVTYPE_WEAPON" or e == "INVTYPE_WEAPONOFFHAND") and not o.dualWield then return false end
     for _, s in ipairs(FITS[e] or {}) do if s == slot then return true end end
     return false
@@ -3189,9 +3191,9 @@ function FakeGame.newClient(o)
       for bs = 1, bagSize(bag) do
         local it = o.bags[bag][bs]
         local info = it and item(it.id)
-        if it and (it.id == want or (info and info.name == what)) then
+        if it and (it.id == want or (info and info.name and (info.name == what or (type(what) == "string" and info.name:lower() == what:lower())))) then
           client.cursor = { bag = bag, slot = bs, id = it.id, count = it.count }
-          putOn(slot or (FITS[equipOf(it.id)] or {})[1])
+          putOn(slot or (FITS[equipOf(it.id)] or {})[1] or (info and info.slot))
           client.cursor = nil
           return
         end
@@ -4468,6 +4470,9 @@ function FakeGame.runMacroText(client, text)
   for line in (tostring(text) .. "\n"):gmatch("(.-)\r?\n") do
     local verb, rest = line:match("^%s*(/%a+)%s*(.-)%s*$")
     if verb == "/use" and rest:match("^%d+$") then
+      client.uses = client.uses or {}
+      client.uses[#client.uses + 1] = { item = rest, slot = tonumber(rest) }
+      if client.opts.onUse then client.opts.onUse(rest, nil) end
       client.env.UseInventoryItem(tonumber(rest))
     elseif verb == "/cast" or verb == "/use" then
       local groups, spell = {}, rest

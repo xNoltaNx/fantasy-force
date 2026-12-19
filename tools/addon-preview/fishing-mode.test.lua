@@ -220,6 +220,9 @@ do
       [1] = {
         { id = 6532, count = 2 },  -- +2 more Bright Baubles (total 5)
         { id = 6530, count = 6 },  -- Nightcrawlers (+50)
+        { id = 3011, count = 1 },  -- Lucky Fishing Hat (in bags for Equipment Set swap)
+        { id = 3010, count = 1 },  -- Nat Pagle's Extreme Anglin' Boots
+        { id = 6366, count = 1 },  -- Darkwood Fishing Pole (Fishing set's saved pole)
       },
     },
     cvars = { SoftTargetInteract = "1" },
@@ -301,8 +304,8 @@ do
   check(#(C.uses or {}) == u0 + 2 and C.uses[u0 + 1].item == "item:6533" and C.uses[u0 + 2].item == "16",
     "1-click bait button applies item:6533 to slot 16")
 
-  -- Live bag refresh + empty state
-  C.opts.bags = {}
+  -- Live bag refresh + empty state (keep unequipped combat staff in bags so exit set swap finds it)
+  C.opts.bags = { [0] = { { id = 2002, count = 1 } } }
   C.fire("BAG_UPDATE_DELAYED")
   check(FM.emptyText and FM.emptyText:IsShown() and FM.emptyText:GetText() == "No baits or lures in bags.",
     "empty state text shown on BAG_UPDATE_DELAYED when bags cleared")
@@ -634,7 +637,7 @@ do
       { id = 2, name = "Fishing", icon = 136245, items = { [1] = 3011, [16] = 19970 } },
     },
     equipped = { [5] = { 2001 }, [16] = { 2002 } },
-    bags = { [0] = { { id = 19970, count = 1 }, { id = 6533, count = 2 } } },
+    bags = { [0] = { { id = 19970, count = 1 }, { id = 3011, count = 1 }, { id = 6533, count = 2 } } },
   })
   local FM = NG.ns.fishingMode
   FM.enter()
@@ -645,7 +648,7 @@ do
   -- Re-open Tacklebox, verify BAG_UPDATE_DELAYED in combat is safely deferred and refreshes after combat
   FM.showTacklebox()
   FakeGame.enterCombat(NG)
-  NG.opts.bags = { [0] = { { id = 6532, count = 4 } } }
+  NG.opts.bags = { [0] = { { id = 6532, count = 4 }, { id = 2002, count = 1 } } }
   NG.fire("BAG_UPDATE_DELAYED")
   check(#NG.blocked == 0, "BAG_UPDATE_DELAYED in combat causes zero blocked actions")
   FakeGame.leaveCombat(NG)
