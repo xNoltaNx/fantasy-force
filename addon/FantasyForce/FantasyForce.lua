@@ -35,13 +35,15 @@ local function try(fn, ...)
 end
 
 local function str(v)
+  if type(issecretvalue) == "function" and issecretvalue(v) then return "" end
   if type(v) == "string" then return v end
   return ""
 end
 
 local function num(v, default)
+  if type(issecretvalue) == "function" and issecretvalue(v) then return default end
   v = tonumber(v)
-  if v == nil then return default end
+  if v == nil or (type(issecretvalue) == "function" and issecretvalue(v)) then return default end
   return v
 end
 
@@ -248,6 +250,7 @@ end
 
 -- "First Last" from a name function's answer, when it is our full name (its first word ours).
 function names.take(v, short)
+  if type(issecretvalue) == "function" and issecretvalue(v) then return nil end
   if type(v) ~= "string" then return nil end
   v = stripRealm(v):match("^%s*(.-)%s*$")
   if v == "" or not v:find(" ", 1, true) then return nil end
@@ -8622,6 +8625,9 @@ kos.RED = "|cffff3030"
 kos.frames = {}
 -- our badge per nameplate, kept here: a field written onto one of the game's nameplate frames taints it
 kos.plates = setmetatable({}, { __mode = "k" })
+-- unit token -> nameplate frame, so NAME_PLATE_UNIT_REMOVED (after GetNamePlateForUnit is already nil)
+-- or a plate that becomes forbidden or recycled still knows which plate's badges to hide
+kos.plateByUnit = {}
 
 function kos.alertsOn() return initDB().kosAlerts ~= false end
 
@@ -8681,27 +8687,37 @@ end
 function kos.unitName(unit)
   local short = stripRealm(str((try(UnitName, unit))))
   if short == "" or short == "Unknown" or short:find(" ", 1, true) then return short end
-  return names.take(try(GetUnitName, unit, true), short) or names.take((try(UnitFullName, unit)), short)
-    or names.take(try(UnitPVPName, unit), short) or short
+  return names.take(str((try(GetUnitName, unit, true))), short)
+    or names.take(str((try(UnitFullName, unit))), short)
+    or names.take(str((try(UnitPVPName, unit))), short) or short
 end
 
 -- What the game says of a player unit: { name, class, race, level, guild, guid, me, hostile }, or nil.
 function kos.unitInfo(unit)
-  if not unit or not try(UnitExists, unit) or not try(UnitIsPlayer, unit) then return nil end
+  local function isSecret(v) return type(issecretvalue) == "function" and issecretvalue(v) and true or false end
+  local function safeStr(v)
+    if isSecret(v) or type(v) ~= "string" then return nil end
+    return v ~= "" and v or nil
+  end
+  local function safeBool(v)
+    if isSecret(v) then return false end
+    return v and true or false
+  end
+  if not unit or isSecret(unit) or not safeBool(try(UnitExists, unit)) or not safeBool(try(UnitIsPlayer, unit)) then return nil end
   local name = kos.unitName(unit)
   if name == "" or name == "Unknown" then return nil end
   local _, class = try(UnitClass, unit)
-  local race = try(UnitRace, unit)
-  local level = num(try(UnitLevel, unit), 0)
-  local guild = try(GetGuildInfo, unit)
-  local guid = try(UnitGUID, unit)
-  local side, mine = try(UnitFactionGroup, unit), try(UnitFactionGroup, "player")
-  return { otherSide = side and mine and side ~= mine or false, name = name, class = type(class) == "string" and class ~= "" and class or nil,
-    race = type(race) == "string" and race ~= "" and race or nil, level = level > 0 and level or nil,
-    guild = type(guild) == "string" and guild ~= "" and guild or nil,
-    guid = type(guid) == "string" and guid ~= "" and guid or nil,
-    me = try(UnitIsUnit, unit, "player") and true or false,
-    hostile = (try(UnitCanAttack, "player", unit) or try(UnitIsEnemy, "player", unit)) and true or false }
+  local race = safeStr((try(UnitRace, unit)))
+  local level = num((try(UnitLevel, unit)), 0)
+  local guild = safeStr((try(GetGuildInfo, unit)))
+  local guid = safeStr((try(UnitGUID, unit)))
+  local side, mine = safeStr((try(UnitFactionGroup, unit))), safeStr((try(UnitFactionGroup, "player")))
+  return { otherSide = side and mine and side ~= mine or false, name = name, class = safeStr(class),
+    race = race, level = level > 0 and level or nil,
+    guild = guild,
+    guid = guid,
+    me = safeBool(try(UnitIsUnit, unit, "player")),
+    hostile = safeBool(try(UnitCanAttack, "player", unit)) or safeBool(try(UnitIsEnemy, "player", unit)) }
 end
 
 -- The mark for a unit (nil when it has none, or it's you) and what the game says of it.
@@ -8709,7 +8725,10 @@ end
 -- for all three lists. With nothing marked the unit isn't read at all.
 function kos.forUnit(unit, info)
   if kos.index().count == 0 then return nil, info or nil end
-  if info == nil then info = kos.unitInfo(unit) end
+  if info == nil then
+    local ok, u = pcall(kos.unitInfo, unit)
+    info = ok and u or nil
+  end
   if not info or info.me then return nil, info or nil end
   return kos.find(info.name, info.class, info.guid), info
 end
@@ -9017,7 +9036,8 @@ function kos.updateUnit(unit)
     b = kos.makeUnitBadge(unit)
     kos.frames[unit] = b
   end
-  local info = kos.unitInfo(unit) -- read even with nobody marked: the mark buttons need it
+  local okInfo, info = pcall(kos.unitInfo, unit)
+  if not okInfo then info = nil end -- read even with nobody marked: the mark buttons need it
   local k = kos.forUnit(unit, info or false)
   if kos.box and kos.box:IsShown() then pcall(kos.boxMoved, unit, info or false) end
   if b then
@@ -9040,17 +9060,66 @@ end
 
 -- ---------------------------------------------------------------- nameplates --
 
+do
+local function rawPlateFor(unit)
+  return unit and C_NamePlate and try(C_NamePlate.GetNamePlateForUnit, unit) or nil
+end
+
 function kos.plateFor(unit)
-  local plate = C_NamePlate and try(C_NamePlate.GetNamePlateForUnit, unit)
+  local plate = rawPlateFor(unit)
   if not plate or try(plate.IsForbidden, plate) then return nil end
   return plate
 end
 
+-- Safely hides our badges on a nameplate frame (even if the plate was detached or became forbidden).
+function kos.hidePlate(plate)
+  if not plate then return end
+  local b = kos.plates[plate]
+  if b then pcall(b.Hide, b) end
+  b = toxic.plates and toxic.plates[plate]
+  if b then pcall(b.Hide, b) end
+  b = goat.plates and goat.plates[plate]
+  if b then pcall(b.Hide, b) end
+end
+
+local function plateOwnedByOther(plate, exceptUnit)
+  for u, p in pairs(kos.plateByUnit) do
+    if p == plate and u ~= exceptUnit then return true end
+  end
+  return false
+end
+
+local function clearPlateOwners(plate, exceptUnit)
+  for u, p in pairs(kos.plateByUnit) do
+    if p == plate and u ~= exceptUnit then kos.plateByUnit[u] = nil end
+  end
+end
+
 function kos.plateAdded(unit)
   local plate = kos.plateFor(unit)
-  if not plate then return end
+  local prev = unit and kos.plateByUnit[unit] or nil
+  if prev and prev ~= plate then
+    kos.plateByUnit[unit] = nil
+    if not plateOwnedByOther(prev, unit) then kos.hidePlate(prev) end
+  end
+  if not plate then
+    -- If the unit's plate became forbidden, hide any badge attached earlier (table key lookup only)
+    local raw = rawPlateFor(unit)
+    if raw then
+      kos.hidePlate(raw)
+      clearPlateOwners(raw)
+    end
+    if unit then kos.plateByUnit[unit] = nil end
+    return
+  end
+  clearPlateOwners(plate, unit)
+  if unit then kos.plateByUnit[unit] = plate end
   local marked = kos.index().count + toxic.index().count + goat.index().count > 0
-  local info = marked and kos.unitInfo(unit) or false
+  local okInfo, info = false, false
+  if marked then
+    okInfo, info = pcall(kos.unitInfo, unit)
+    if not okInfo then info = false end
+  end
   local k = kos.forUnit(unit, info)
   info = info or nil
   local ok, green = false, false
@@ -9058,7 +9127,7 @@ function kos.plateAdded(unit)
   if goat.plateAdded then pcall(goat.plateAdded, unit, plate, k ~= nil or (ok and green), info or false) end
   local b = kos.plates[plate]
   if not k then
-    if b then b:Hide() end
+    if b then pcall(b.Hide, b) end
     return
   end
   if not b then
@@ -9074,25 +9143,59 @@ end
 
 function kos.plateRemoved(unit)
   local plate = kos.plateFor(unit)
-  if plate and kos.plates[plate] then kos.plates[plate]:Hide() end
-  if plate and toxic.plates and toxic.plates[plate] then toxic.plates[plate]:Hide() end
-  if plate and goat.plates and goat.plates[plate] then goat.plates[plate]:Hide() end
+  local raw = not plate and rawPlateFor(unit) or nil
+  local prev = unit and kos.plateByUnit[unit] or nil
+  if unit then kos.plateByUnit[unit] = nil end
+  if plate then kos.hidePlate(plate) end
+  if raw and raw ~= plate then
+    kos.hidePlate(raw)
+    clearPlateOwners(raw)
+  end
+  if prev and prev ~= plate and prev ~= raw and not plateOwnedByOther(prev, unit) then
+    kos.hidePlate(prev)
+  end
+end
 end
 
--- Every nameplate's unit token now shown.
+-- Every active, non-forbidden nameplate's unit token now shown.
 function kos.plateUnits()
   local out = {}
   for _, plate in ipairs(C_NamePlate and try(C_NamePlate.GetNamePlates) or {}) do
-    local u = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-    if type(u) == "string" then out[#out + 1] = u end
+    if plate and not try(plate.IsForbidden, plate) then
+      local u = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+      if type(u) == "string" then out[#out + 1] = u end
+    end
   end
   return out
 end
 
--- The marks changed: every badge says so again.
+-- The marks changed, or the zone did: every badge says so again, and detached or forbidden plates are cleared.
 function kos.refresh()
   for unit in pairs(kos.UNIT_FRAMES) do pcall(kos.updateUnit, unit) end
-  for _, u in ipairs(kos.plateUnits()) do pcall(kos.plateAdded, u) end
+  local live, units = {}, {}
+  for _, plate in ipairs(C_NamePlate and try(C_NamePlate.GetNamePlates) or {}) do
+    if plate and not try(plate.IsForbidden, plate) then
+      local u = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+      if type(u) == "string" and kos.plateFor(u) == plate then
+        live[plate] = true
+        units[#units + 1] = u
+      end
+    end
+  end
+  for _, plates in ipairs({ kos.plates, toxic.plates, goat.plates }) do
+    if type(plates) == "table" then
+      for plate in pairs(plates) do
+        if not live[plate] then kos.hidePlate(plate) end
+      end
+    end
+  end
+  for unit, plate in pairs(kos.plateByUnit) do
+    if not live[plate] or kos.plateFor(unit) ~= plate then
+      kos.plateByUnit[unit] = nil
+      if not live[plate] then kos.hidePlate(plate) end
+    end
+  end
+  for _, u in ipairs(units) do pcall(kos.plateAdded, u) end
 end
 
 -- ------------------------------------------------------------------ tooltip --
@@ -9121,19 +9224,20 @@ kos.HARM = { SWING_DAMAGE = true, RANGE_DAMAGE = true, SPELL_DAMAGE = true, SPEL
 
 function kos.myGuid()
   if not kos.guid then
-    local g = try(UnitGUID, "player")
-    kos.guid = type(g) == "string" and g ~= "" and g or nil
+    local g = str((try(UnitGUID, "player")))
+    kos.guid = g ~= "" and g or nil
   end
   return kos.guid
 end
 
 -- A unit now showing the player with that GUID (target, focus, mouseover, a nameplate), for their level and guild.
 function kos.unitByGuid(guid)
-  if not guid then return nil end
+  guid = str(guid)
+  if guid == "" then return nil end
   local list = { "target", "focus", "mouseover" }
   for _, u in ipairs(kos.plateUnits()) do list[#list + 1] = u end
   for _, u in ipairs(list) do
-    if try(UnitGUID, u) == guid then return u end
+    if str((try(UnitGUID, u))) == guid then return u end
   end
   return nil
 end
@@ -9173,14 +9277,18 @@ function kos.hurt()
   if kind == "raid" or kind == "party" then return end
   local list = { "target", "focus", "mouseover" }
   for _, u in ipairs(kos.plateUnits()) do list[#list + 1] = u end
+  local function safeBool(v)
+    if type(issecretvalue) == "function" and issecretvalue(v) then return false end
+    return v and true or false
+  end
   local suspects, seen = {}, {}
   for _, u in ipairs(list) do
-    local g = try(UnitGUID, u)
-    if g and not seen[g] and try(UnitCanAttack, u, "player") and try(UnitIsUnit, u .. "target", "player") then
+    local g = str((try(UnitGUID, u)))
+    if g ~= "" and not seen[g] and safeBool(try(UnitCanAttack, u, "player")) and safeBool(try(UnitIsUnit, u .. "target", "player")) then
       seen[g] = true
-      if try(UnitIsPlayer, u) then
-        if try(UnitAffectingCombat, u) then suspects[#suspects + 1] = { guid = g, unit = u } end
-      elseif not try(UnitPlayerControlled, u) then
+      if safeBool(try(UnitIsPlayer, u)) then
+        if safeBool(try(UnitAffectingCombat, u)) then suspects[#suspects + 1] = { guid = g, unit = u } end
+      elseif not safeBool(try(UnitPlayerControlled, u)) then
         return -- a mob is on you: the hit could be its
       end
     end
@@ -9575,7 +9683,10 @@ function kos.sideUI(list, style)
   -- info as in kos.forUnit; a list with nothing marked doesn't read the unit
   function list.forUnit(unit, info)
     if list.index().count == 0 then return nil, info or nil end
-    if info == nil then info = kos.unitInfo(unit) end
+    if info == nil then
+      local ok, u = pcall(kos.unitInfo, unit)
+      info = ok and u or nil
+    end
     if not info or info.me or (style.friendsOnly and kos.enemyKnown(info)) then return nil, info or nil end
     return list.find(info.name, info.class, info.guid), info
   end
@@ -9618,7 +9729,7 @@ function kos.sideUI(list, style)
     k, info = list.forUnit(unit, info)
     local b = list.plates[plate]
     if not k then
-      if b then b:Hide() end
+      if b then pcall(b.Hide, b) end
       return false
     end
     if not b then
@@ -9707,7 +9818,9 @@ function kos.sideUI(list, style)
 
   -- Mouseover: nothing but a count while nobody is listed.
   function list.seeUnit(unit)
-    if list.index().count == 0 or not try(UnitIsPlayer, unit) then return end
+    if list.index().count == 0 then return end
+    local isP = try(UnitIsPlayer, unit)
+    if (type(issecretvalue) == "function" and issecretvalue(isP)) or not isP then return end
     local k, info = list.forUnit(unit)
     if k then list.spotted(k, info) end
   end
@@ -10768,7 +10881,7 @@ kos.events = CreateFrame and CreateFrame("Frame") or nil
 if kos.events then
   local ev = kos.events
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "NAME_PLATE_UNIT_ADDED",
-    "NAME_PLATE_UNIT_REMOVED", "PLAYER_DEAD", "DUEL_REQUESTED", "DUEL_FINISHED",
+    "NAME_PLATE_UNIT_REMOVED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_DEAD", "DUEL_REQUESTED", "DUEL_FINISHED",
     "CHAT_MSG_WHISPER", "PARTY_INVITE_REQUEST", "GROUP_ROSTER_UPDATE", -- for toxic and GOATED marks
     "UPDATE_MOUSEOVER_UNIT" }) do
     pcall(ev.RegisterEvent, ev, e)
@@ -10805,6 +10918,8 @@ if kos.events then
       pcall(kos.plateAdded, arg1)
     elseif event == "NAME_PLATE_UNIT_REMOVED" then
       pcall(kos.plateRemoved, arg1)
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+      pcall(kos.refresh)
     elseif event == "PLAYER_DEAD" then
       pcall(kos.died)
     elseif event == "DUEL_REQUESTED" then
@@ -10999,7 +11114,7 @@ end
 -- game's chat box, and the game then blocks its own slash commands and blames this addon.
 SLASH_FANTASYFORCE1 = "/ff"
 if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(msg)
-  local ok = pcall(function()
+  local ok, err = pcall(function()
     local typed = str(msg):gsub("^%s+", ""):gsub("%s+$", "")
     msg = typed:lower()
     if msg == "kos" or msg:sub(1, 4) == "kos " then
@@ -11068,11 +11183,12 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       print_("there's no /ff " .. msg .. ": /ff help lists the commands.")
     end
   end)
-  if not ok then print_("something went wrong.") end
+  if not ok then print_("something went wrong (" .. tostring(err) .. ").") end
 end end
 
 -- For AccentChat.lua (loaded after this file) and the tests.
 if type(ns) == "table" then
+  ns.secret = function(v) return type(issecretvalue) == "function" and issecretvalue(v) and true or false end
   ns.try, ns.str, ns.print, ns.after = try, str, print_, after
   ns.printHelp, ns.onSettingChanged = ui.printHelp, ui.changed
   ns.curves, ns.gameSound = ui.curves, ui.gameSound -- for FavorsFx.lua: the shared easing curves and game-sound call
@@ -11082,7 +11198,7 @@ if type(ns) == "table" then
     -- a craft request addressed to one crafter (the character page's enchant chevrons): see asks.requestFrom
     requestFrom = asks.requestFrom }
   -- for Tithe.lua (loaded after this file): the pieces of this one it builds on
-  ns.ffx = { initDB = initDB, num = num, readName = readName, myGuild = myGuild, isOfficer = isOfficer,
+  ns.ffx = { initDB = initDB, num = num, secret = ns.secret, readName = readName, myGuild = myGuild, isOfficer = isOfficer,
     gameColor = gameColor, classHex = classHex, ago = ago, newFrame = newFrame, hideTooltip = hideTooltip,
     shiftDown = shiftDown, whisper = whisper, linkInChat = linkInChat, onlineNames = onlineNames,
     stripRealm = stripRealm, itemName = itemName, itemIcon = itemIcon, itemLink = itemLink, itemInfo = itemInfo,

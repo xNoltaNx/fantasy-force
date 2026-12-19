@@ -838,7 +838,7 @@ function S.kosIndex(marks, active)
     if type(k) == "table" and k.state == active then
       idx.byKey[key] = k
       idx.count = idx.count + 1
-      if k.guid then idx.byGuid[k.guid] = k end
+      if type(k.guid) == "string" and k.guid ~= "" then idx.byGuid[k.guid] = k end
       local first = key:match("^(%S+) ")
       if first then
         local list = idx.byFirst[first] or {}
@@ -855,18 +855,20 @@ end
 -- (class and GUID agreeing where both are known).
 function S.findKos(idx, name, class, guid)
   if type(idx) ~= "table" then return nil end
-  if guid and idx.byGuid[guid] then return idx.byGuid[guid] end
+  local hasGuid = type(guid) == "string" and guid ~= ""
+  if hasGuid and idx.byGuid[guid] then return idx.byGuid[guid] end
   local key = S.kosKey(name)
   if key == "" then return nil end
   local k = idx.byKey[key]
   if k then
-    if guid and k.guid and k.guid ~= guid then return nil end
+    if hasGuid and type(k.guid) == "string" and k.guid ~= "" and k.guid ~= guid then return nil end
     return k
   end
   if key:find(" ", 1, true) then return nil end
   local found
   for _, c in ipairs(idx.byFirst[key] or {}) do
-    if not (class and c.class and c.class ~= class) and not (guid and c.guid and c.guid ~= guid) then
+    if not (class and c.class and c.class ~= class)
+      and not (hasGuid and type(c.guid) == "string" and c.guid ~= "" and c.guid ~= guid) then
       if found then return nil end
       found = c
     end
