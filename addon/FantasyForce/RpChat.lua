@@ -229,10 +229,57 @@ function rp.gratsWho()
   return G and G.latest(num(try(GetTime), 0)) or nil
 end
 
--- Who a situation's %t names: Grats' own (rp.gratsWho), else your target (rp.target).
+-- Guard against WoW Forever / modern client secret values before comparing or passing to string helpers.
+local function isSecret(v)
+  if v == nil then return false end
+  if type(ns.secret) == "function" then
+    local ok, s = pcall(ns.secret, v)
+    if ok and s then return true end
+  end
+  if type(issecretvalue) == "function" then
+    local ok, s = pcall(issecretvalue, v)
+    if ok and s then return true end
+  end
+  return false
+end
+
+-- Normalised race key of unit (UnitRace), guarded against secret values; nil when unknown or secret.
+local function unitRace(unit)
+  local rName, rFile = try(UnitRace, unit)
+  if isSecret(rName) then rName = nil end
+  if isSecret(rFile) then rFile = nil end
+  return V.targetRaceKey(rFile, rName)
+end
+
+-- Who a situation's %t names: smart-buff cast target (rp.castOn), else Grats' own (rp.gratsWho), else your target (rp.target).
 function rp.targetFor(sit)
+  local on = rp.castOn
+  if type(on) == "table" and type(on.unit) == "string" and on.unit ~= "" then
+    if on.unit == "player" then return nil end
+    local name = type(on.name) == "string" and on.name ~= "" and on.name or str((try(UnitName, on.unit)))
+    if isSecret(name) then return nil end
+    return name ~= "" and name or nil
+  end
   if type(sit) == "table" and sit.key == "grats" then return rp.gratsWho() end
   return rp.target()
+end
+
+-- Normalised race key (RpVoices.targetRaceKey) of the targeted or smart-buffed player for cross-race banter; nil when
+-- unknown, self-cast, secret, or when Grats is naming someone other than your current target.
+function rp.targetRaceFor(sit)
+  local on = rp.castOn
+  if type(on) == "table" and type(on.unit) == "string" and on.unit ~= "" then
+    if on.unit == "player" then return nil end
+    return unitRace(on.unit)
+  end
+  local target = rp.target()
+  if not target or isSecret(target) then return nil end
+  if type(sit) == "table" and sit.key == "grats" then
+    local who = rp.gratsWho()
+    local uName = str((try(UnitName, "target")))
+    if not who or isSecret(uName) or uName ~= who then return nil end
+  end
+  return unitRace("target")
 end
 
 -- Says a line to chat (where: rp.channel's, /say or your group: the action as /e then the speech), the target's name
@@ -276,7 +323,7 @@ function rp.send(key, n, shift, alt, cast)
   if n and not sit.lines[n] then
     return sit.label .. " has " .. #sit.lines .. " lines: /rp " .. sit.key .. " 1 to " .. #sit.lines .. "."
   end
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.targetFor(sit))
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, rp.targetFor(sit), rp.targetRaceFor(sit))
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift, sit), alt, sit)
 end

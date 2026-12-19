@@ -1036,9 +1036,23 @@ function FakeGame.newClient(o)
   local ownName = o.firstNameOnly and (name:match("^(%S+)") or name) or name
   -- client.targetName: who's targeted (else the hovered name stands in, as the kill-on-sight tests use it);
   -- client.targetNpc: the target is no player
+  local function groupMember(unit)
+    if type(unit) ~= "string" then return nil end
+    local m = (type(client.group) == "table" and client.group[unit]) or (type(o.group) == "table" and o.group[unit])
+    if type(m) == "table" then return m end
+    local idx = unit:match("^party(%d+)$") or unit:match("^raid(%d+)$")
+    if idx then
+      local list = unit:find("^raid") and (client.raid or o.raid) or (client.party or o.party)
+      m = type(list) == "table" and list[tonumber(idx)] or nil
+      if type(m) == "table" then return m end
+    end
+    return nil
+  end
   env.UnitName = function(unit)
     if unit == nil or unit == "player" then return ownName end
     if unit == "target" and client.targetName then return client.targetName end
+    local m = groupMember(unit)
+    if m and m.name then return m.name end
     return client.hoverName
   end
   env.UnitIsPlayer = function(unit) return not (unit == "target" and client.targetNpc) end
@@ -1093,7 +1107,19 @@ function FakeGame.newClient(o)
   env.UnitFullName = function() return ownName, "Realm" end
   env.UnitLevel = function() return o.level or 60 end
   env.UnitClass = function() return o.className or o.class, o.class end
-  env.UnitRace = function() return race[1], race[2] end
+  env.UnitRace = function(unit)
+    if unit == nil or unit == "player" then return race[1], race[2] end
+    local r
+    if unit == "target" then
+      r = client.targetRace
+    else
+      local m = groupMember(unit)
+      r = m and m.race or nil
+    end
+    if type(r) == "table" then return r[1], r[2] or r[1] end
+    if type(r) == "string" then return r, r end
+    return nil
+  end
   env.UnitFactionGroup = function() return o.faction or "Alliance" end
   local guild = o.guild == nil and "Fantasy Force" or o.guild
   env.IsInGuild = function() return guild ~= "" end

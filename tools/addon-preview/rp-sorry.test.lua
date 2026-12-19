@@ -87,7 +87,7 @@ do
   check(at, "sorry is a shared situation in V.SITUATIONS")
   check(V.SITUATIONS[at][2] == "Sorry", "labelled Sorry: " .. tostring(V.SITUATIONS[at][2]))
   check(V.SITUATIONS[at - 1][1] == "yw", "right after You're welcome")
-  check(V.CLASS_AFTER == "sorry", "class situations go after sorry so Hello/Bye/Thanks/You're welcome/Sorry stay grouped")
+  check(V.CLASS_AFTER == "laugh", "class situations go after laugh so Hello/Bye/Thanks/You're welcome/Sorry/Laugh stay grouped")
   check(R.ICONS.sorry == "INV_Misc_Flower_02", "Flower icon: " .. tostring(R.ICONS.sorry))
   check(R.choice(R.ICONS.sorry), "Flower is in R.ICON_CHOICES")
   for key, icon in pairs(R.ICONS) do
@@ -253,7 +253,7 @@ do
     if s.key == "yw" then yi = i elseif s.key == "sorry" then si = i end
   end
   check(yi and si and si == yi + 1, "Sorry is right after You're welcome in Talk")
-  check(#main[1].items == 14, "a mage has 14 Talk items: " .. #main[1].items)
+  check(#main[1].items == 15, "a mage has 15 Talk items: " .. #main[1].items)
 
   -- flick T -> Talk -> Sorry (bubble layout)
   local CX, CY = 720, 430
@@ -280,7 +280,7 @@ do
       if rb.item.sit.key == "sorry" then sorryBtn = rb end
     end
   end
-  check(#btns == 14, "all 14 Talk buttons open in bubble: " .. #btns)
+  check(#btns == 15, "all 15 Talk buttons open in bubble: " .. #btns)
   for i = 1, #btns do
     for j = i + 1, #btns do
       local d = dist(btns[i].spot.x, btns[i].spot.y, btns[j].spot.x, btns[j].spot.y)
@@ -319,7 +319,7 @@ do
       if rb.item.sit.key == "sorry" then ringSorry = rb end
     end
   end
-  check(#rbtns == 14 and ringSorry, "all 14 Talk buttons open in ring")
+  check(#rbtns == 15 and ringSorry, "all 15 Talk buttons open in ring")
   for i = 1, #rbtns do
     for j = i + 1, #rbtns do
       local d = dist(rbtns[i].spot.x, rbtns[i].spot.y, rbtns[j].spot.x, rbtns[j].spot.y)
@@ -336,14 +336,14 @@ do
   tick(Z, 0.4)
   G.setLayout("bubble")
 
-  -- Talk off: Sorry is directly on the flat pie right after You're welcome and before Water
+  -- Talk off: Sorry is directly on the flat pie right after You're welcome and before Laugh
   T.set(false)
   local flat = W.items(true)
-  local fyi, fsi, fwi
+  local fyi, fsi, fli
   for i, s in ipairs(flat) do
-    if s.key == "yw" then fyi = i elseif s.key == "sorry" then fsi = i elseif s.key == "water" then fwi = i end
+    if s.key == "yw" then fyi = i elseif s.key == "sorry" then fsi = i elseif s.key == "laugh" then fli = i end
   end
-  check(fyi and fsi and fwi and fsi == fyi + 1 and fwi == fsi + 1, "Talk off: sorry right after yw and before Water")
+  check(fyi and fsi and fli and fsi == fyi + 1 and fli == fsi + 1, "Talk off: sorry right after yw and before Laugh")
   T.set(true)
 
   -- floating icon's wheel: Talk holds Sorry right after You're welcome

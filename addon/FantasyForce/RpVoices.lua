@@ -80,6 +80,26 @@ V.WORDS = {
     warcry = "For glory!", farewell = "farewell", feature = "teeth", land = "the wilds", tongue = "an old tongue" },
 }
 
+-- Target player's race (UnitRace's file name and name) as a banter key: Horde (troll, orc, tauren, undead, skyborne)
+-- and Alliance (human, dwarf, nightelf, gnome); nil when unknown.
+V.TARGET_RACES = {
+  troll = "troll", orc = "orc", tauren = "tauren",
+  scourge = "undead", undead = "undead", forsaken = "undead",
+  skyborne = "skyborne",
+  human = "human", dwarf = "dwarf",
+  nightelf = "nightelf", gnome = "gnome",
+}
+function V.targetRaceKey(raceFile, raceName)
+  for i = 1, 2 do
+    local s = i == 1 and raceFile or raceName
+    if type(s) == "string" then
+      local key = strlower(s):gsub("[^a-z]", "")
+      if V.TARGET_RACES[key] then return V.TARGET_RACES[key] end
+    end
+  end
+  return nil
+end
+
 -- The race a character is (UnitRace's file name and name): its accent's name, else "plain".
 function V.raceOf(raceFile, raceName)
   local A = type(ns) == "table" and ns.Accent
@@ -107,15 +127,15 @@ end
 
 -- ------------------------------------------------------------ situations --
 -- The situations every character has, { key (the /rp word), label (the wheel's name) }, in order: every voice has
--- lines for each (RpVoiceLines.lua). A class's own (RpClasses.lua) go after Sorry, or first.
+-- lines for each (RpVoiceLines.lua). A class's own (RpClasses.lua) go after Laugh, or first.
 -- Grats (congratulations: the Director, 17 Dec) sits by Victory; its lines name your friendly target, else whoever just
 -- earned something (RpGrats.lua).
 V.SITUATIONS = {
-  { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "group", "Group" }, { "fight", "Fight" },
+  { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "laugh", "Laugh" }, { "group", "Group" }, { "fight", "Fight" },
   { "victory", "Victory" }, { "grats", "Grats" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
   { "taunt", "Taunt" },
 }
-V.CLASS_AFTER = "sorry"
+V.CLASS_AFTER = "laugh"
 -- RpVoiceLines.lua: V.LINES[voice][situation or city] = { { "say" or "emote", text, anim, "mage" (mages only) } }.
 V.LINES = {}
 -- RpVoiceLines.lua too: V.MAIL[voice][kind] = { subjects = { text }, bodies = { text } }, the Tithe's mails in each
@@ -209,9 +229,30 @@ local function classSituation(s, lines, who)
   return sit
 end
 
+-- Cross-race banter lines (RpRaceLines.lua's RL.BANTER) for who speaking to targetRace in banter category kind
+-- (hello, bye, thanks, yw, sorry, laugh, grats, taunt, buff, water), shaped in who's race words and accent. Prefers
+-- speaker-specific lines (RL.BANTER[who.race][targetRace][kind]), else universal (RL.BANTER.any[targetRace][kind]);
+-- "water" falls back to "buff" if no water-specific banter exists. Returns {} when none.
+function V.banter(who, targetRace, kind)
+  local RL = type(ns) == "table" and ns.RpRaceLines
+  local B = RL and type(RL.BANTER) == "table" and RL.BANTER
+  if not (B and type(who) == "table" and type(targetRace) == "string" and type(kind) == "string") then return {} end
+  local function lookup(speaker, k)
+    local byTarget = B[speaker]
+    local byKind = type(byTarget) == "table" and byTarget[targetRace]
+    local raw = type(byKind) == "table" and byKind[k]
+    if type(raw) == "table" and #raw > 0 then return raw end
+    return nil
+  end
+  local raw = lookup(who.race, kind) or lookup("any", kind)
+  if not raw and kind == "water" then raw = lookup(who.race, "buff") or lookup("any", "buff") end
+  if not raw then return {} end
+  return made(raw, who)
+end
+
 -- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
--- class's others after Sorry. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
+-- class's others after Laugh. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the
 -- wizard's samples prefer them); else every line is plain.
 function V.build(who)
   local R = type(ns) == "table" and ns.RpLines
