@@ -816,8 +816,7 @@ function G.open(mode, ring)
     end
     rb.p, rb.h, rb.hover, rb.pressed = 0, 0, false, false
     -- out of the bubble's middle once it's on its way; round a ring, out of its slice (capped so big rings open fast)
-    local step = #items > 1 and min(0.03, 0.24 / (#items - 1)) or 0
-    rb.delay = (geo and G.B_LAG or 0) + (j - 1) * step
+    rb.delay = (geo and G.B_LAG or 0) + (j - 1) * stagger
   end
   if geo then G.bubbleOut(ox - geo.x, oy - geo.y, ox, oy, geo) end
   for j = #items + 1, #G.buttons do
