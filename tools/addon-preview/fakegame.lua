@@ -1580,26 +1580,26 @@ function FakeGame.newClient(o)
     local m = client.unit(unit)
     return m ~= nil and m.rezzing and true or false
   end
-  client.health, client.healthMax = o.health or 1000, o.healthMax or 1000
-  client.power, client.powerMax = o.power or 1000, o.powerMax or 1000
+  client.health, client.healthMax = o.health, o.healthMax
+  client.power, client.powerMax = o.power, o.powerMax
   client.cooldowns = o.cooldowns or {}
   env.UnitHealth = function(unit)
-    if unit == "player" then return client.health end
+    if unit == nil or unit == "player" then return client.health ~= nil and client.health or env.UnitHealthMax("player") end
     local m = client.unit(unit)
     return (m and m.health) or 1000
   end
   env.UnitHealthMax = function(unit)
-    if unit == "player" then return client.healthMax end
+    if unit == nil or unit == "player" then return client.healthMax ~= nil and client.healthMax or 4000 end
     local m = client.unit(unit)
     return (m and m.healthMax) or 1000
   end
   env.UnitPower = function(unit)
-    if unit == "player" then return client.power end
+    if unit == nil or unit == "player" then return client.power ~= nil and client.power or env.UnitPowerMax("player") end
     local m = client.unit(unit)
     return (m and m.power) or 1000
   end
   env.UnitPowerMax = function(unit)
-    if unit == "player" then return client.powerMax end
+    if unit == nil or unit == "player" then return client.powerMax ~= nil and client.powerMax or 6000 end
     local m = client.unit(unit)
     return (m and m.powerMax) or 1000
   end
@@ -2125,8 +2125,16 @@ function FakeGame.newClient(o)
   env.GetDodgeChance = function() return stat("dodge") end
   env.GetParryChance = function() return stat("parry") end
   env.GetBlockChance = function() return stat("block") end
-  env.UnitHealthMax = function() return stat("health", 4000) end
-  env.UnitPowerMax = function() return stat("mana", 6000) end
+  env.UnitHealthMax = function(unit)
+    if unit == nil or unit == "player" then return client.healthMax ~= nil and client.healthMax or stat("health", 4000) end
+    local m = client.unit(unit)
+    return (m and m.healthMax) or 1000
+  end
+  env.UnitPowerMax = function(unit)
+    if unit == nil or unit == "player" then return client.powerMax ~= nil and client.powerMax or stat("mana", 6000) end
+    local m = client.unit(unit)
+    return (m and m.powerMax) or 1000
+  end
   env.UnitPowerType = function() return 0, "MANA" end
   env.UnitDamage = function() return stat("dmgMin", 80), stat("dmgMax", 120), 0, 0, 0, 0, 1 end
   env.UnitAttackSpeed = function() return stat("speed", 2.6) end
