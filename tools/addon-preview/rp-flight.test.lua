@@ -342,8 +342,9 @@ do
   local rows = {}
   for _, r in ipairs(m.buttons) do if r._shown then rows[#rows + 1] = r end end
   local live = P.ns.rpFlight.situation()
-  check(#rows == #live.lines + 1 and rows[#rows].text._text == "Put on action bar", "its lines, then Put on action bar: " .. #rows)
-  for i = 1, #rows - 1 do
+  check(#rows == #live.lines + 2 and rows[#rows - 1].text._text == "Put on action bar" and rows[#rows].text._text == "Wheel spells...",
+    "its lines, then Put on action bar and Wheel spells...: " .. #rows)
+  for i = 1, #rows - 2 do
     local t = rows[i].text._text
     check(t:find("Crossroads", 1, true) and not t:find("[{}]"), "each line filled in as it would go: " .. t)
   end
