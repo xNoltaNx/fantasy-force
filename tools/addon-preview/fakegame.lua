@@ -132,6 +132,8 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpPieRing.lua"] = true
   ADDON_FILES["@RpPieSets.lua"] = true
   ADDON_FILES["@RpPieTalk.lua"] = true
+  ADDON_FILES["@RpTradeAd.lua"] = true
+  ADDON_FILES["@RpWheelSpells.lua"] = true
   client.taint = {}
   local function fromAddon(level)
     for l = level + 1, level + 3 do
@@ -1350,7 +1352,35 @@ function FakeGame.newClient(o)
   }
   env.ChatFrame_OpenChat = function(text)
     client.opened = text
+    client.openedChat = text
     if o.openChat then o.openChat(text) end
+  end
+  client.tradeChannel = o.tradeChannel
+  client.channels = o.channels
+  client.legacyChannels = o.legacyChannels
+  env.GetChannelList = function()
+    if type(client.legacyChannels) == "table" then
+      local out = {}
+      for _, ch in ipairs(client.legacyChannels) do
+        out[#out + 1] = ch.id or ch[1]
+        out[#out + 1] = ch.name or ch[2]
+      end
+      return table.unpack(out)
+    end
+    if type(client.channels) == "table" then
+      local out = {}
+      for _, ch in ipairs(client.channels) do
+        out[#out + 1] = ch.id or ch[1]
+        out[#out + 1] = ch.name or ch[2]
+        out[#out + 1] = ch.disabled and true or false
+      end
+      return table.unpack(out)
+    end
+    if client.tradeChannel then
+      local tid = type(client.tradeChannel) == "number" and client.tradeChannel or 2
+      return 1, "General - Orgrimmar", false, tid, "Trade - City", false
+    end
+    return 1, "General - The Barrens", false
   end
   env.ChatEdit_InsertLink = function(link)
     client.linked = link
@@ -1360,22 +1390,34 @@ function FakeGame.newClient(o)
   env.IsShiftKeyDown = function() return client.shift end
   env.IsAltKeyDown = function() return client.alt end
   env.IsControlKeyDown = function() return client.ctrl end
-  if o.tradeskill then
-    local ts = o.tradeskill
-    env.GetTradeSkillLine = function() return ts.prof end
-    env.GetNumTradeSkills = function() return #ts.list end
-    env.GetTradeSkillInfo = function(i) return ts.list[i].name, "optimal" end
-    env.GetTradeSkillRecipeLink = function(i) return "|cffffd000|Henchant:" .. ts.list[i].id .. "|h[x]|h|r" end
-    env.GetTradeSkillItemLink = function(i) local it = ts.list[i].item return it and ("|cffffffff|Hitem:" .. it .. "::::|h[x]|h|r") or nil end
-    -- reagents = { { id, count } } on a recipe
-    env.GetTradeSkillNumReagents = function(i) return #(ts.list[i].reagents or {}) end
-    env.GetTradeSkillReagentInfo = function(i, j)
-      local r = ts.list[i].reagents[j]
-      local it = item(r.id)
-      return it and it.name or nil, it and it.icon or nil, r.count, 0
-    end
-    env.GetTradeSkillReagentItemLink = function(i, j) return itemLink(ts.list[i].reagents[j].id) end
+  local function curTS() return client.opts.tradeskill end
+  env.IsTradeSkillLinked = function() local ts = curTS() return ts and ts.linked and true or false end
+  env.GetTradeSkillListLink = function() local ts = curTS() return ts and ts.link or nil end
+  env.C_TradeSkillUI = {
+    GetTradeSkillListLink = function() local ts = curTS() return ts and ts.link or nil end,
+    IsTradeSkillLinked = function() local ts = curTS() return ts and ts.linked and true or false end,
+    IsTradeSkillGuild = function() return false end,
+    IsNPCCrafting = function() return false end,
+    GetBaseProfessionInfo = function()
+      local ts = curTS()
+      if not (ts and ts.prof) then return nil end
+      return { professionName = ts.prof, skillLevel = ts.skill or 300, maxSkillLevel = ts.max or 300 }
+    end,
+  }
+  env.GetTradeSkillLine = function() local ts = curTS() if ts then return ts.prof, ts.skill or 300, ts.max or 300 end end
+  env.GetNumTradeSkills = function() local ts = curTS() return ts and ts.list and #ts.list or 0 end
+  env.GetTradeSkillInfo = function(i) local ts = curTS() local r = ts and ts.list and ts.list[i] if r then return r.name, "optimal" end end
+  env.GetTradeSkillRecipeLink = function(i) local ts = curTS() local r = ts and ts.list and ts.list[i] if r then return "|cffffd000|Henchant:" .. tostring(r.id or i) .. "|h[x]|h|r" end end
+  env.GetTradeSkillItemLink = function(i) local ts = curTS() local it = ts and ts.list and ts.list[i] and ts.list[i].item return it and ("|cffffffff|Hitem:" .. it .. "::::|h[x]|h|r") or nil end
+  -- reagents = { { id, count } } on a recipe
+  env.GetTradeSkillNumReagents = function(i) local ts = curTS() return #(ts and ts.list and ts.list[i] and ts.list[i].reagents or {}) end
+  env.GetTradeSkillReagentInfo = function(i, j)
+    local ts = curTS()
+    local r = ts.list[i].reagents[j]
+    local it = item(r.id)
+    return it and it.name or nil, it and it.icon or nil, r.count, 0
   end
+  env.GetTradeSkillReagentItemLink = function(i, j) local ts = curTS() return itemLink(ts.list[i].reagents[j].id) end
   env.FantasyForceDB = o.db
   env.FantasyForceCharDB = o.charDB
 

@@ -21,7 +21,7 @@ local strlower, strupper = string.lower, string.upper
 
 R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*, two more
 -- Words /rp keeps for itself: never a situation's command.
-R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true }
+R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true }
 
 -- The game's animated emotes a line may play (DoEmote tokens), as they're shown in the editor. TALK / TALKEX / TALKQ
 -- are left out: DoEmote always prints their chat text ("You want to talk things over with <target>."), out of context
@@ -277,10 +277,14 @@ end
 
 -- /rp's words: { verb = "toggle" | "edit" | "list" | "help" | "restore" | "voice" | "show" | "hide" | "send", key, n }.
 function R.parse(msg)
+  local trimmed = trim(msg)
   local words = {}
-  for w in trim(msg):gmatch("%S+") do words[#words + 1] = strlower(w) end
+  for w in trimmed:gmatch("%S+") do words[#words + 1] = strlower(w) end
   if #words == 0 then return { verb = "toggle" } end
   local first = words[1]
+  if first == "ad" then
+    return { verb = "ad", rest = trimmed:match("^%S+%s*(.*)$") or "" }
+  end
   if R.RESERVED[first] and #words == 1 then return { verb = first } end
   return { verb = "send", key = first, n = tonumber(words[2]) and floor(tonumber(words[2])) or nil }
 end

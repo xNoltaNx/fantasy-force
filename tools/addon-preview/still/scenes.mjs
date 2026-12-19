@@ -1214,4 +1214,133 @@ export const SCENES = {
     if G.subBub and G.subBub:IsShown() then fs[#fs + 1] = G.subBub end
     P.crop(fs, 30, 210, 26)
   `, 'P.rpCrop'],
+  // Auto Trade Ads Still 1: Professions bubble -> Trade Ad 2nd-level sub-bubble open (Enchanting Ad, Tailoring Ad,
+  // Cooking Ad), Professions behind dimmed/greyed to ~0.10, Enchanting Ad hovered with live RP Voice tooltip preview.
+  'rp-trade-ad-bubble': ['/ff bank', PIE + RP_ALL + RP_RING + profsKnown([
+    'Tailoring', 'Enchanting', 'Disenchant', 'Cooking', 'First Aid', 'Fishing',
+  ]) + `
+    local rp = client.ns.rp
+    local TA = client.ns.rpTradeAd
+    rp.charDB().rpVoice = { voice = "mystic" }
+    rp.charDB().accent = "troll"
+    rp.charDB().strength = "light"
+    local me = client.ns.ffx.readName()
+    local db = client.db()
+    db.characters = db.characters or {}
+    db.characters[me] = db.characters[me] or {}
+    db.characters[me].professions = {
+      { name = "Enchanting", skill = 300, max = 300 },
+      { name = "Tailoring", skill = 300, max = 300 },
+      { name = "Cooking", skill = 300, max = 300 },
+    }
+    db.characters[me].recipes = {
+      Enchanting = {
+        { id = 20034, name = "Enchant Weapon - Crusader" },
+        { id = 99001, name = "Enchant 2H Weapon - Spellblasting" },
+        { id = 99002, name = "Enchant 2H Weapon - Mighty Healing Power" },
+        { id = 27837, name = "Enchant 2H Weapon - Agility" },
+        { id = 23800, name = "Enchant Weapon - Agility" },
+        { id = 23799, name = "Enchant Weapon - Strength" },
+        { id = 13898, name = "Enchant Weapon - Fiery Weapon" },
+        { id = 99004, name = "Enchant Bracer - Greater Spellpower" },
+        { id = 20025, name = "Enchant Chest - Greater Stats" },
+        { id = 99006, name = "Enchant Boots - Speed" },
+        { id = 99008, name = "Enchanted Lute" },
+      },
+      Tailoring = {
+        { id = 18445, name = "Bottomless Bag" },
+        { id = 18405, name = "Mooncloth Bag" },
+        { id = 18406, name = "Robe of the Archmage" },
+        { id = 24091, name = "Bloodvine Vest" },
+      },
+      Cooking = {
+        { id = 25659, name = "Dirge's Kickin' Chimaerok Chops" },
+        { id = 18240, name = "Nightfin Soup" },
+      },
+    }
+    db.craftLinks = db.craftLinks or {}
+    db.craftLinks[me] = {
+      Enchanting = "|cffffd000|Htrade:Player-1234-0001:7411:300:300:AABBCCDD|h[Enchanting]|h|r",
+      Tailoring = "|cffffd000|Htrade:Player-1234-0001:3908:300:300:EEFF0011|h[Tailoring]|h|r",
+    }
+    G.setLayout("bubble")
+    local cx, cy = 660, 440
+    P.cursor(cx, client.screenH - cy)
+    Fake.keyDown(client, "Q")
+    P.step(1 / 60)
+    Fake.keyUp(client, "Q")
+    for _ = 1, 30 do P.step(1 / 60) end
+    P.keyCap:Hide()
+    Fake.click(client, P.slice("professions"))
+    for _ = 1, 35 do P.step(1 / 60) end
+    local taBtn = ringFor("tradead")
+    taBtn._scripts.OnEnter(taBtn)
+    for _ = 1, 40 do P.step(1 / 60) end
+    local enchSub
+    for _, sb in ipairs(G.subButtons or {}) do
+      if sb.item and sb.item.key == "tradead_enchanting" then enchSub = sb end
+    end
+    taBtn._scripts.OnLeave(taBtn)
+    enchSub._scripts.OnEnter(enchSub)
+    for _ = 1, 15 do P.step(1 / 60) end
+    local x, y = enchSub:GetCenter()
+    _G.SCENE_TIP, _G.SCENE_CURSOR_X, _G.SCENE_CURSOR_Y = true, x - 8, y + 8
+    local fs = {}
+    for _, b in ipairs(W.slices) do if b.sit then fs[#fs + 1] = b end end
+    for _, rb in ipairs(ringParts()) do fs[#fs + 1] = rb end
+    if G.bub and G.bub:IsShown() then fs[#fs + 1] = G.bub end
+    for _, sb in ipairs(G.subButtons or {}) do if sb.item and sb:IsShown() then fs[#fs + 1] = sb end end
+    if G.subBub and G.subBub:IsShown() then fs[#fs + 1] = G.subBub end
+    P.crop(fs, 30, 36, 360)
+  `, 'P.rpCrop'],
+  // Auto Trade Ads Still 2: Trade Ad Customizer / Picker window open on Enchanting (RP Voice active, clickable
+  // [Enchanting] Link ready, live preview + byte counter, sign-off box, pinned + auto recipe highlights).
+  'rp-trade-ad-picker': ['/ff bank', RP + profsKnown([
+    'Tailoring', 'Enchanting', 'Disenchant', 'Cooking',
+  ]) + `
+    rp.showIcon(false)
+    rp.charDB().rpVoice = { voice = "mystic" }
+    rp.charDB().accent = "troll"
+    rp.charDB().strength = "light"
+    local TA = client.ns.rpTradeAd
+    local me = client.ns.ffx.readName()
+    local db = client.db()
+    db.characters = db.characters or {}
+    db.characters[me] = db.characters[me] or {}
+    db.characters[me].professions = {
+      { name = "Enchanting", skill = 300, max = 300 },
+      { name = "Tailoring", skill = 300, max = 300 },
+      { name = "Cooking", skill = 300, max = 300 },
+    }
+    db.characters[me].recipes = {
+      Enchanting = {
+        { id = 20034, name = "Enchant Weapon - Crusader" },
+        { id = 99001, name = "Enchant 2H Weapon - Spellblasting" },
+        { id = 99002, name = "Enchant 2H Weapon - Mighty Healing Power" },
+        { id = 27837, name = "Enchant 2H Weapon - Agility" },
+        { id = 23800, name = "Enchant Weapon - Agility" },
+        { id = 23799, name = "Enchant Weapon - Strength" },
+        { id = 13898, name = "Enchant Weapon - Fiery Weapon" },
+        { id = 99004, name = "Enchant Bracer - Greater Spellpower" },
+        { id = 20025, name = "Enchant Chest - Greater Stats" },
+        { id = 99006, name = "Enchant Boots - Speed" },
+        { id = 99008, name = "Enchanted Lute" },
+        { id = 7418, name = "Enchant Bracer - Minor Health" },
+      },
+      Tailoring = {
+        { id = 18445, name = "Bottomless Bag" },
+        { id = 18405, name = "Mooncloth Bag" },
+      },
+      Cooking = {
+        { id = 25659, name = "Dirge's Kickin' Chimaerok Chops" },
+      },
+    }
+    db.craftLinks = db.craftLinks or {}
+    db.craftLinks[me] = {
+      Enchanting = "|cffffd000|Htrade:Player-1234-0001:7411:300:300:AABBCCDD|h[Enchanting]|h|r",
+    }
+    TA.prefs("Enchanting").pinned["Enchant Weapon - Crusader"] = true
+    TA.openPicker("Enchanting")
+    P.crop({ TA.picker.frame }, 12)
+  `, 'P.rpCrop'],
 };

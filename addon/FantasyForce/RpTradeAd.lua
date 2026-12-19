@@ -1,0 +1,1390 @@
+-- FantasyForce RP Trade Ads: auto-curated Trade (/2) ads for every class, all 8 crafting professions, and all 7 RP
+-- Voices, with automatic clickable [Profession] full-list hyperlink capture, race-accent-safe RP wrappers (never
+-- touching links or exact recipe names), strict <= 255 raw byte budgeting, Professions bubble integration (direct for
+-- 1 craft, 2nd-level sub-nest for 2+ crafts), /rp ad commands, and a right-click customizer/picker.
+
+local _, ns = ...
+if type(ns) ~= "table" or not ns.rp or not ns.RpLines or not ns.RpVoices or not ns.ff or not ns.ffx then return end
+
+local rp, R, V, ff, x = ns.rp, ns.RpLines, ns.RpVoices, ns.ff, ns.ffx
+local ui = ff.ui
+local Accent, AccentChat = ns.Accent, ns.AccentChat
+local try, str, print_ = ns.try, ns.str, ns.print
+local num, initDB, newFrame, hideTooltip = x.num, x.initDB, x.newFrame, x.hideTooltip
+local type, ipairs, pairs, pcall, tostring, tonumber = type, ipairs, pairs, pcall, tostring, tonumber
+local max, min, floor = math.max, math.min, math.floor
+local strlower, strsub, strfind = string.lower, string.sub, string.find
+local concat, sort = table.concat, table.sort
+
+local TA = {
+  MAX_BYTES = 255,
+  DEFAULT_SIGNOFF = "Your mats + tip - PST!",
+  ICON = R.ICON_DIR .. "INV_Misc_Coin_02",
+  WIN_W = 516,
+  WIN_H = 528,
+  ROW_H = 22,
+  VISIBLE_ROWS = 8,
+}
+ns.rpTradeAd = TA
+
+-- ------------------------------------------------------- crafting professions --
+-- Ordered so primary crafts appear first, followed by secondary crafts.
+TA.PROFESSIONS = {
+  { name = "Enchanting",     key = "enchanting",     icon = "Trade_Engraving" },
+  { name = "Tailoring",      key = "tailoring",      icon = "Trade_Tailoring" },
+  { name = "Blacksmithing",  key = "blacksmithing",  icon = "Trade_BlackSmithing" },
+  { name = "Alchemy",        key = "alchemy",        icon = "Trade_Alchemy" },
+  { name = "Leatherworking", key = "leatherworking", icon = "INV_Misc_ArmorKit_17" },
+  { name = "Engineering",    key = "engineering",    icon = "Trade_Engineering" },
+  { name = "Cooking",        key = "cooking",        icon = "INV_Misc_Food_15" },
+  { name = "First Aid",      key = "firstaid",       icon = "Spell_Holy_SealOfSacrifice" },
+}
+
+local PROF_BY_LOWER = {}
+for i, p in ipairs(TA.PROFESSIONS) do
+  p.index = i
+  PROF_BY_LOWER[strlower(p.name)] = p
+  PROF_BY_LOWER[p.key] = p
+end
+
+local function canonicalProf(name)
+  if type(name) ~= "string" then return nil end
+  local clean = strlower((name:gsub("^%s+", ""):gsub("%s+$", "")))
+  local p = PROF_BY_LOWER[clean]
+  if p then return p.name, p end
+  -- prefix match ("ench" -> "Enchanting", "bs" handled below)
+  if clean == "bs" then p = PROF_BY_LOWER["blacksmithing"] return p.name, p end
+  if clean == "lw" then p = PROF_BY_LOWER["leatherworking"] return p.name, p end
+  if clean == "eng" then p = PROF_BY_LOWER["engineering"] return p.name, p end
+  if clean == "alch" then p = PROF_BY_LOWER["alchemy"] return p.name, p end
+  if clean == "fa" then p = PROF_BY_LOWER["firstaid"] return p.name, p end
+  if #clean >= 2 then
+    local hit
+    for _, spec in ipairs(TA.PROFESSIONS) do
+      if strlower(spec.name):sub(1, #clean) == clean or spec.key:sub(1, #clean) == clean then
+        if hit then return nil end
+        hit = spec
+      end
+    end
+    if hit then return hit.name, hit end
+  end
+  return nil
+end
+TA.canonicalProf = canonicalProf
+
+local function isSecret(v)
+  if type(ns.secret) == "function" then
+    local ok, s = pcall(ns.secret, v)
+    if ok and s then return true end
+  end
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
+
+local function trim(s)
+  return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function myNames()
+  local full = str(try(x.readName))
+  local short = str(try(rp.me))
+  if full == "" then full = short end
+  if short == "" then short = full end
+  return full, short
+end
+
+-- -------------------------------------------------- spotlight curation tables --
+-- Ordered highest-value first per crafting profession. match: lowercase substring checked against the recipe's
+-- lowercase name (more specific entries come before broader ones). short: concise Trade-chat shorthand (nil keeps the
+-- cleaned recipe name).
+TA.SPOTLIGHTS = {
+  Enchanting = {
+    { match = "crusader",                      short = "Crusader" },
+    { match = "spellblasting",                 short = "2H +65 SP" },
+    { match = "mighty healing power",          short = "2H +100 Heal" },
+    { match = "2h weapon - major agility",     short = "2H +25 Agi" },
+    { match = "2h weapon - agility",           short = "2H +25 Agi" },
+    { match = "weapon - agility",              short = "+15 Agi" },
+    { match = "weapon - strength",             short = "+15 Str" },
+    { match = "fiery weapon",                  short = "Fiery" },
+    { match = "weapon - fiery",                short = "Fiery" },
+    { match = "revelation",                    short = "Revelation" },
+    { match = "lifestealing",                  short = "Lifestealing" },
+    { match = "icy chill",                     short = "Icy Chill" },
+    { match = "unholy weapon",                 short = "Unholy" },
+    { match = "weapon - spell power",          short = "Wep +30 SP" },
+    { match = "weapon - healing power",        short = "Wep +55 Heal" },
+    { match = "bracer - greater spellpower",   short = "Bracer +16 SP" },
+    { match = "bracer - spellpower",           short = "Bracer +16 SP" },
+    { match = "bracer - healing power",        short = "Bracer +24 Heal" },
+    { match = "bracer - superior stamina",     short = "Bracer +9 Sta" },
+    { match = "bracer - superior strength",    short = "Bracer +9 Str" },
+    { match = "bracer - mana regeneration",    short = "Bracer MP5" },
+    { match = "shield - greater stamina",      short = "Shield +9 Sta" },
+    { match = "chest - greater stats",         short = "Chest +4 Stats" },
+    { match = "chest - stats",                 short = "Chest +3 Stats" },
+    { match = "chest - major stamina",         short = "Chest +10 Sta" },
+    { match = "chest - major health",          short = "Chest +100 HP" },
+    { match = "gloves - superior strength",    short = "Gloves +15 Str" },
+    { match = "gloves - arcane power",         short = "Gloves Arcane" },
+    { match = "gloves - natural power",        short = "Gloves Natural" },
+    { match = "gloves - holy power",           short = "Gloves Holy" },
+    { match = "gloves - healing power",        short = "Gloves Heal" },
+    { match = "gloves - fire power",           short = "Gloves Fire" },
+    { match = "gloves - frost power",          short = "Gloves Frost" },
+    { match = "gloves - shadow power",         short = "Gloves Shadow" },
+    { match = "gloves - greater agility",      short = "Gloves +10 Agi" },
+    { match = "gloves - minor haste",          short = "Gloves Haste" },
+    { match = "gloves - riding skill",         short = "Gloves Riding" },
+    { match = "boots - minor speed",           short = "Boots Speed" },
+    { match = "boots - speed",                 short = "Boots +8% Speed" },
+    { match = "boots - greater agility",       short = "Boots +7 Agi" },
+    { match = "boots - greater stamina",       short = "Boots +7 Sta" },
+    { match = "cloak - greater resistance",    short = "Cloak +5 Res" },
+    { match = "cloak - superior defense",      short = "Cloak +70 Armor" },
+    { match = "cloak - subtlety",              short = "Cloak Subtlety" },
+    { match = "cloak - dodge",                 short = "Cloak +1% Dodge" },
+    { match = "arcane salvager",               short = "Arcane Salvager" },
+    { match = "enchanted lute",                short = "Enchanted Lute" },
+    { match = "runed arcanite rod",            short = "Runed Arcanite Rod" },
+  },
+  Tailoring = {
+    { match = "bottomless bag",                short = "Bottomless Bag" },
+    { match = "mooncloth bag",                 short = "Mooncloth Bag" },
+    { match = "core felcloth bag",             short = "Core Felcloth Bag" },
+    { match = "runecloth bag",                 short = "Runecloth Bag" },
+    { match = "robe of the archmage",          short = "Robe of the Archmage" },
+    { match = "truefaith vestments",           short = "Truefaith Vestments" },
+    { match = "robe of the void",              short = "Robe of the Void" },
+    { match = "bloodvine vest",                short = "Bloodvine Vest" },
+    { match = "bloodvine leggings",            short = "Bloodvine Leggings" },
+    { match = "bloodvine boots",               short = "Bloodvine Boots" },
+    { match = "flarecore",                     short = nil },
+    { match = "felcloth gloves",               short = "Felcloth Gloves" },
+    { match = "felcloth robe",                 short = "Felcloth Robe" },
+    { match = "mooncloth boots",               short = "Mooncloth Boots" },
+    { match = "mooncloth robe",                short = "Mooncloth Robe" },
+    { match = "belt of the archmage",          short = "Belt of the Archmage" },
+  },
+  Blacksmithing = {
+    { match = "lionheart helm",                short = "Lionheart Helm" },
+    { match = "titanic leggings",              short = "Titanic Leggings" },
+    { match = "arcanite reaper",               short = "Arcanite Reaper" },
+    { match = "nightfall",                     short = "Nightfall" },
+    { match = "sulfuron hammer",               short = "Sulfuron Hammer" },
+    { match = "stronghold gauntlets",          short = "Stronghold Gauntlets" },
+    { match = "blackguard",                    short = "Blackguard" },
+    { match = "annihilator",                   short = "Annihilator" },
+    { match = "sageblade",                     short = "Sageblade" },
+    { match = "dark iron",                     short = nil },
+    { match = "enchanted thorium",             short = nil },
+    { match = "thorium shield spike",          short = "Thorium Shield Spike" },
+    { match = "mithril spurs",                 short = "Mithril Spurs" },
+  },
+  Alchemy = {
+    { match = "flask of the titans",           short = "Titans Flask" },
+    { match = "flask of supreme power",        short = "Supreme Power Flask" },
+    { match = "flask of distilled wisdom",     short = "Distilled Wisdom Flask" },
+    { match = "flask of chromatic resistance", short = "Chromatic Flask" },
+    { match = "greater fire protection",       short = "GFPP" },
+    { match = "greater shadow protection",     short = "GSPP" },
+    { match = "greater arcane protection",     short = "GAPP" },
+    { match = "greater frost protection",      short = "GFrPP" },
+    { match = "greater nature protection",     short = "GNPP" },
+    { match = "elixir of the mongoose",        short = "Mongoose" },
+    { match = "greater arcane elixir",         short = "Greater Arcane" },
+    { match = "elixir of greater firepower",   short = "Greater Firepower" },
+    { match = "major mana potion",             short = "Major Mana" },
+    { match = "major healing potion",          short = "Major Healing" },
+    { match = "transmute: arcanite",           short = "Arcanite Xmute" },
+    { match = "free action potion",            short = "FAP" },
+    { match = "swiftness potion",              short = "Swiftness" },
+  },
+  Leatherworking = {
+    { match = "devilsaur gauntlets",           short = "Devilsaur Gauntlets" },
+    { match = "devilsaur leggings",            short = "Devilsaur Leggings" },
+    { match = "hide of the wild",              short = "Hide of the Wild" },
+    { match = "shifting cloak",                short = "Shifting Cloak" },
+    { match = "onyxia scale cloak",            short = "Onyxia Scale Cloak" },
+    { match = "corehound belt",                short = "Corehound Belt" },
+    { match = "corehound boots",               short = "Corehound Boots" },
+    { match = "helm of fire",                  short = "Helm of Fire" },
+    { match = "chromatic cloak",               short = "Chromatic Cloak" },
+    { match = "timbermaw",                     short = nil },
+    { match = "rugged armor kit",              short = "Rugged Armor Kit" },
+  },
+  Engineering = {
+    { match = "goblin jumper cables xl",       short = "Jumper Cables XL" },
+    { match = "field repair bot 74a",          short = "Repair Bot 74A" },
+    { match = "force reactive disk",           short = "Force Reactive Disk" },
+    { match = "biznicks 247x128 accurascope",  short = "Biznicks Scope" },
+    { match = "sniper scope",                  short = "Sniper Scope" },
+    { match = "gnomish battle chicken",        short = "Battle Chicken" },
+    { match = "goblin sapper charge",          short = "Sapper Charge" },
+    { match = "thorium shells",                short = "Thorium Shells" },
+    { match = "arcanite dragonling",           short = "Arcanite Dragonling" },
+    { match = "deepdive helmet",               short = "Deepdive Helmet" },
+  },
+  Cooking = {
+    { match = "chimaerok chops",               short = "Chimaerok Chops" },
+    { match = "nightfin soup",                 short = "Nightfin Soup" },
+    { match = "smoked desert dumplings",       short = "Desert Dumplings" },
+    { match = "grilled squid",                 short = "Grilled Squid" },
+    { match = "runn tum tuber",                short = "Runn Tum Tuber" },
+    { match = "blessed sunfruit",              short = "Blessed Sunfruit" },
+    { match = "expert campfire kit",           short = "Expert Campfire Kit" },
+    { match = "journeyman campfire kit",       short = "Journeyman Campfire Kit" },
+  },
+  ["First Aid"] = {
+    { match = "heavy runecloth bandage",       short = "Heavy Runecloth Bandage" },
+    { match = "powerful anti-venom",           short = "Powerful Anti-Venom" },
+    { match = "heavy mageweave bandage",       short = "Heavy Mageweave Bandage" },
+  },
+}
+
+-- ---------------------------------------------------- all 7 RP voice lines --
+-- Plain ASCII, gender-neutral, zero TALK anim tokens, compact so links and recipes fit comfortably inside 255 bytes.
+-- Race tokens ({spirits}, {pal}, {race}, {home}, {folk}) and race accent apply ONLY to lead and tail.
+TA.VOICE_LINES = {
+  honorable = {
+    { lead = "Honor in every craft -",           tail = "My word on the work." },
+    { lead = "By oath and steady hand,",         tail = "Honest craft for the worthy." },
+    { lead = "Good gear and true work -",        tail = "I serve with honor." },
+    { lead = "Ready at the bench, friend -",     tail = "Quality guaranteed." },
+  },
+  boisterous = {
+    { lead = "Step right up! Finest craft in town -", tail = "Loud, fast, and mighty!" },
+    { lead = "Hello friend! Big upgrades ready -",    tail = "Best work this side of the tavern!" },
+    { lead = "Who needs a great upgrade? Look here -", tail = "Come get the best!" },
+    { lead = "Hands warmed and ready to work -",      tail = "Bring your mats and watch the sparks!" },
+  },
+  mystic = {
+    { lead = "The threads align for",            tail = "The omens favor the bold." },
+    { lead = "Listen to the signs -",            tail = "What you seek awaits." },
+    { lead = "By the stars and the old craft,",  tail = "Seek me when you are ready." },
+    { lead = "Fate brought you to",              tail = "The pattern holds." },
+  },
+  cunning = {
+    { lead = "A sharp bargain on",               tail = "Fair rates, zero questions." },
+    { lead = "Smart folk know where to get",     tail = "Let us make a deal." },
+    { lead = "Best rates in the city for",       tail = "Walk away smiling." },
+    { lead = "Looking for top work? Try",        tail = "Fast, clean, and quiet." },
+  },
+  grim = {
+    { lead = "The dark is coming. Get",          tail = "Stay alive a little longer." },
+    { lead = "No frills, just",                  tail = "Better gear, fewer graves." },
+    { lead = "The war takes all we have -",      tail = "Come before the next fight." },
+    { lead = "Cold hands, steady work:",         tail = "Do not waste my time." },
+  },
+  jovial = {
+    { lead = "Hello friend! Happy to help with", tail = "Always glad to lend a hand!" },
+    { lead = "Good day, {pal}! Open for",        tail = "Good company and great craft!" },
+    { lead = "Grab a seat and check out",        tail = "Made with a smile!" },
+    { lead = "Need a hand with your gear? Try",  tail = "Drop a whisper any time!" },
+  },
+  spiritual = {
+    { lead = "May {spirits} bless this work -",  tail = "Offered with a grateful heart." },
+    { lead = "Walk in peace, friend -",          tail = "Every craft is a blessing." },
+    { lead = "Guided by {spirits}, open for",    tail = "May it keep you safe." },
+    { lead = "Humble hands ready for",           tail = "Blessings on your road." },
+  },
+}
+
+-- ------------------------------------------- link capture, recipes & skill --
+
+local function viewingSomeoneElse()
+  if C_TradeSkillUI then
+    if try(C_TradeSkillUI.IsTradeSkillLinked) or try(C_TradeSkillUI.IsTradeSkillGuild)
+      or try(C_TradeSkillUI.IsNPCCrafting) then
+      return true
+    end
+  end
+  if try(IsTradeSkillLinked) then return true end
+  return false
+end
+
+local function openProfessionName(event)
+  if event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
+    local cn = str((try(GetCraftDisplaySkillLine)))
+    if cn ~= "" then return cn end
+  end
+  if C_TradeSkillUI and type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
+    local info = try(C_TradeSkillUI.GetBaseProfessionInfo)
+    if type(info) == "table" and str(info.professionName) ~= "" then return info.professionName end
+  end
+  local name = str((try(GetTradeSkillLine)))
+  if name ~= "" and name ~= "UNKNOWN" then return name end
+  return ""
+end
+
+local function rawListLink()
+  local link
+  if C_TradeSkillUI and type(C_TradeSkillUI.GetTradeSkillListLink) == "function" then
+    link = try(C_TradeSkillUI.GetTradeSkillListLink)
+  end
+  if (link == nil or link == "" or isSecret(link)) and type(GetTradeSkillListLink) == "function" then
+    link = try(GetTradeSkillListLink)
+  end
+  return link
+end
+
+function TA.isValidLink(link, profName)
+  if type(link) ~= "string" or link == "" or isSecret(link) then return false end
+  if strfind(link, "|Htrade:", 1, true) or strfind(link, "|Henchant:", 1, true) then return true end
+  if type(profName) == "string" and profName ~= "" then
+    if strfind(strlower(link), "[" .. strlower(profName) .. "]", 1, true) then return true end
+  end
+  return false
+end
+
+function TA.captureLink(event)
+  if viewingSomeoneElse() then return nil end
+  local openName = openProfessionName(event)
+  local prof = canonicalProf(openName)
+  if not prof then return nil end
+  local link = rawListLink()
+  if not TA.isValidLink(link, prof) then return nil end
+  local db = initDB()
+  if type(db.craftLinks) ~= "table" then db.craftLinks = {} end
+  local full = myNames()
+  if full == "" then return nil end
+  if type(db.craftLinks[full]) ~= "table" then db.craftLinks[full] = {} end
+  db.craftLinks[full][prof] = link
+  if TA.picker and TA.picker.frame and TA.picker.frame:IsShown() and TA.picker.prof == prof then
+    pcall(TA.drawPicker)
+  end
+  return link
+end
+
+function TA.link(profName)
+  local prof = canonicalProf(profName)
+  if not prof then return nil end
+  -- Live link when the player's own matching profession window is currently open
+  if not viewingSomeoneElse() then
+    local openProf = canonicalProf(openProfessionName())
+    if openProf == prof then
+      local live = rawListLink()
+      if TA.isValidLink(live, prof) then
+        local db = initDB()
+        local full = myNames()
+        if full ~= "" then
+          if type(db.craftLinks) ~= "table" then db.craftLinks = {} end
+          if type(db.craftLinks[full]) ~= "table" then db.craftLinks[full] = {} end
+          db.craftLinks[full][prof] = live
+        end
+        return live
+      end
+    end
+  end
+  local db = initDB()
+  local cl = type(db.craftLinks) == "table" and db.craftLinks or nil
+  if not cl then return nil end
+  local full, short = myNames()
+  for _, who in ipairs({ full, short }) do
+    local rec = who ~= "" and type(cl[who]) == "table" and cl[who][prof]
+    if TA.isValidLink(rec, prof) then return rec end
+  end
+  return nil
+end
+
+-- Normalizes recorded recipes from FantasyForceDB.characters[me].recipes[prof] (and fallback FantasyForceDB.crafts[me][prof]).
+function TA.recipes(profName)
+  local prof = canonicalProf(profName)
+  if not prof then return {} end
+  local db = initDB()
+  local full, short = myNames()
+  local raw
+  for _, who in ipairs({ full, short }) do
+    if who ~= "" then
+      local cRec = type(db.characters) == "table" and type(db.characters[who]) == "table" and db.characters[who]
+      local list = cRec and type(cRec.recipes) == "table" and cRec.recipes[prof]
+      if type(list) == "table" and #list > 0 then raw = list break end
+      local crafts = type(db.crafts) == "table" and type(db.crafts[who]) == "table" and db.crafts[who][prof]
+      if type(crafts) == "table" and #crafts > 0 then raw = crafts break end
+    end
+  end
+  if type(raw) ~= "table" then return {} end
+  local out, seen = {}, {}
+  for _, entry in ipairs(raw) do
+    local nm, id, item, reagents
+    if type(entry) == "string" then
+      nm = trim(entry)
+    elseif type(entry) == "table" then
+      nm = trim(entry.name)
+      id, item, reagents = entry.id, entry.item, entry.reagents
+    end
+    if nm and nm ~= "" and not seen[nm] then
+      seen[nm] = true
+      out[#out + 1] = { name = nm, id = id, item = item, reagents = reagents }
+    end
+  end
+  return out
+end
+
+-- Highest positive skill level for profName across live APIs and saved DB tables.
+function TA.skill(profName)
+  local prof = canonicalProf(profName)
+  if not prof then return nil end
+  local best = 0
+  local function take(v)
+    v = tonumber(v)
+    if v and v > best then best = floor(v) end
+  end
+  -- 1. Live open profession window
+  if not viewingSomeoneElse() then
+    if C_TradeSkillUI and type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
+      local info = try(C_TradeSkillUI.GetBaseProfessionInfo)
+      if type(info) == "table" and canonicalProf(info.professionName) == prof then
+        take(info.skillLevel)
+      end
+    end
+    local lName, lRank = try(GetTradeSkillLine)
+    if canonicalProf(lName) == prof then take(lRank) end
+  end
+  -- 2. Live GetProfessions / GetProfessionInfo
+  if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
+    local slots = { try(GetProfessions) }
+    for i = 1, 5 do
+      if type(slots[i]) == "number" then
+        local pn, _, sk = try(GetProfessionInfo, slots[i])
+        if canonicalProf(pn) == prof then take(sk) end
+      end
+    end
+  end
+  -- 3. Classic GetSkillLineInfo
+  if type(GetNumSkillLines) == "function" and type(GetSkillLineInfo) == "function" then
+    for i = 1, num(try(GetNumSkillLines), 0) do
+      local pn, isHdr, _, rank = try(GetSkillLineInfo, i)
+      if not isHdr and canonicalProf(pn) == prof then take(rank) end
+    end
+  end
+  -- 4. Saved characters / roster DB
+  local db = initDB()
+  local full, short = myNames()
+  local function readProfList(list)
+    if type(list) ~= "table" then return end
+    for k, v in pairs(list) do
+      if type(v) == "table" and canonicalProf(v.name) == prof then
+        take(v.skill)
+      elseif type(k) == "string" and canonicalProf(k) == prof then
+        if type(v) == "number" then take(v)
+        elseif type(v) == "table" then take(v.skill) end
+      end
+    end
+  end
+  for _, who in ipairs({ full, short }) do
+    if who ~= "" then
+      local cRec = type(db.characters) == "table" and db.characters[who]
+      if type(cRec) == "table" then readProfList(cRec.professions) end
+      local rRec = type(db.roster) == "table" and db.roster[who]
+      if type(rRec) == "table" then readProfList(rRec.professions) end
+    end
+  end
+  return best > 0 and best or nil
+end
+
+-- Crafting professions this character knows (from spellbook or recorded recipes), in TA.PROFESSIONS order.
+function TA.knownCrafts()
+  local A = ns.rpActions
+  local out = {}
+  for _, p in ipairs(TA.PROFESSIONS) do
+    local known = (A and A.known and A.known(p.name) ~= nil) or #TA.recipes(p.name) > 0
+    if known then out[#out + 1] = p.name end
+  end
+  return out
+end
+
+function TA.profIcon(profName)
+  local prof, spec = canonicalProf(profName)
+  local A = ns.rpActions
+  if spec and A and A.spellIcon then
+    return A.spellIcon({ spell = prof, icon = spec.icon })
+  end
+  return R.ICON_DIR .. (spec and spec.icon or R.ICON_NONE)
+end
+
+-- ---------------------------------------------------- per-character settings --
+
+function TA.defaultStyle()
+  local c = rp.charDB()
+  if type(c.rpVoice) == "table" and type(c.rpVoice.voice) == "string" and V.voice(c.rpVoice.voice) then
+    return "rp"
+  end
+  return "clean"
+end
+
+function TA.prefs(profName)
+  local prof = canonicalProf(profName) or tostring(profName or "Enchanting")
+  local c = rp.charDB()
+  if type(c.tradeAd) ~= "table" then c.tradeAd = {} end
+  if type(c.tradeAd[prof]) ~= "table" then c.tradeAd[prof] = {} end
+  local p = c.tradeAd[prof]
+  if p.style ~= "rp" and p.style ~= "clean" then p.style = TA.defaultStyle() end
+  if p.useLink == nil then p.useLink = true end
+  if type(p.signoff) ~= "string" then p.signoff = TA.DEFAULT_SIGNOFF end
+  if type(p.pinned) ~= "table" then p.pinned = {} end
+  if type(p.hidden) ~= "table" then p.hidden = {} end
+  if type(p.variant) ~= "number" or p.variant < 1 then p.variant = 1 end
+  return p
+end
+
+function TA.resetPrefs(profName)
+  local p = TA.prefs(profName)
+  p.pinned = {}
+  p.hidden = {}
+  p.signoff = TA.DEFAULT_SIGNOFF
+  p.variant = 1
+  return p
+end
+
+function TA.nextVariant(profName)
+  local p = TA.prefs(profName)
+  local voice = rp.who().voice
+  local lines = TA.VOICE_LINES[voice] or TA.VOICE_LINES[V.DEFAULT]
+  local n = #lines
+  p.variant = (n > 0) and ((floor(p.variant) % n) + 1) or 1
+  return p.variant
+end
+
+-- ------------------------------------------ recipe curation & shorthand --
+
+local function stripRecipePrefix(profName, name)
+  local s = trim(name)
+  s = s:gsub("^[Ff]ormula:%s*", ""):gsub("^[Pp]attern:%s*", ""):gsub("^[Pp]lans:%s*", "")
+    :gsub("^[Ss]chematic:%s*", ""):gsub("^[Rr]ecipe:%s*", ""):gsub("^[Mm]anual:%s*", "")
+  if profName == "Enchanting" then
+    s = s:gsub("^[Ee]nchant%s+", "")
+    s = s:gsub("^2H%s+Weapon%s*%-%s*", "2H ")
+    s = s:gsub("^Weapon%s*%-%s*", "")
+    s = s:gsub("^([%a]+)%s*%-%s*", "%1 ")
+  end
+  return trim(s)
+end
+
+local function matchSpotlight(profName, recipeName)
+  local list = TA.SPOTLIGHTS[profName]
+  if type(list) ~= "table" then return nil, nil end
+  local low = strlower(recipeName)
+  for idx, spot in ipairs(list) do
+    if strfind(low, spot.match, 1, true) then
+      return idx, spot.short
+    end
+  end
+  return nil, nil
+end
+
+function TA.shortName(profName, recipeName)
+  local _, short = matchSpotlight(profName, recipeName)
+  if short and short ~= "" then return short end
+  return stripRecipePrefix(profName, recipeName)
+end
+
+local function recipeQuality(r)
+  if type(r) == "table" and r.item then
+    local q = try(C_Item and C_Item.GetItemQualityByID, r.item)
+    if type(q) == "number" then return q end
+  end
+  return 1
+end
+
+-- Curates learned recipes into priority order:
+--   1. Pinned recipes first (prefs.pinned[name] == true)
+--   2. Non-hidden spotlights in spotlight priority order
+--   3. Remaining non-hidden recipes by reagent count desc, item quality desc, name asc
+function TA.curate(profName, recipes, prefs)
+  local prof = canonicalProf(profName) or profName
+  prefs = type(prefs) == "table" and prefs or {}
+  local pinnedMap = type(prefs.pinned) == "table" and prefs.pinned or {}
+  local hiddenMap = type(prefs.hidden) == "table" and prefs.hidden or {}
+  local rows = {}
+  for _, entry in ipairs(type(recipes) == "table" and recipes or {}) do
+    local nm = type(entry) == "string" and trim(entry) or trim(entry and entry.name)
+    if nm ~= "" and not hiddenMap[nm] then
+      local spotIdx, spotShort = matchSpotlight(prof, nm)
+      local isPinned = pinnedMap[nm] == true
+      local tier = isPinned and 1 or (spotIdx and 2 or 3)
+      local rCount = (type(entry) == "table" and type(entry.reagents) == "table") and #entry.reagents or 0
+      rows[#rows + 1] = {
+        name = nm,
+        short = (spotShort and spotShort ~= "") and spotShort or stripRecipePrefix(prof, nm),
+        pinned = isPinned,
+        spotlight = spotIdx ~= nil,
+        spotIdx = spotIdx or 9999,
+        tier = tier,
+        reagents = rCount,
+        quality = recipeQuality(entry),
+      }
+    end
+  end
+  sort(rows, function(a, b)
+    if a.tier ~= b.tier then return a.tier < b.tier end
+    if a.spotIdx ~= b.spotIdx then return a.spotIdx < b.spotIdx end
+    if a.tier == 3 then
+      if a.reagents ~= b.reagents then return a.reagents > b.reagents end
+      if a.quality ~= b.quality then return a.quality > b.quality end
+    end
+    return strlower(a.name) < strlower(b.name)
+  end)
+  -- Deduplicate identical shorthand labels while preserving highest-ranked entry
+  local out, seenShort = {}, {}
+  for _, r in ipairs(rows) do
+    local key = strlower(r.short)
+    if not seenShort[key] then
+      seenShort[key] = true
+      out[#out + 1] = r
+    end
+  end
+  return out
+end
+
+-- ----------------------------------- formatting, accent isolation & 255B cap --
+
+function TA.accentWrapper(text, who, opts)
+  if type(text) ~= "string" or text == "" then return "" end
+  local filled = V.fill(text, who.race, who.raceName)
+  if not (Accent and Accent.valid) then return filled end
+  local accent, strength
+  if type(opts) == "table" and opts.accent ~= nil then
+    accent = opts.accent
+    strength = opts.strength or who.strength
+  else
+    local curAcc, curStr
+    if AccentChat and type(AccentChat.current) == "function" then
+      curAcc, curStr = AccentChat.current()
+    end
+    if curAcc and curAcc ~= "off" and Accent.valid(curAcc) then
+      accent, strength = curAcc, curStr
+    elseif Accent.valid(who.race) then
+      accent, strength = who.race, who.strength
+    end
+  end
+  if not accent or accent == "off" or not Accent.valid(accent) then return filled end
+  return Accent.fit(filled, accent, strength == "thick" and "thick" or "light", TA.MAX_BYTES, { noTags = true })
+end
+
+-- Strips WoW hyperlink/color escape sequences to plain readable text.
+function TA.plainText(msg)
+  local s = tostring(msg or "")
+  s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  s = s:gsub("|H[^|]*|h(.-)|h", "%1")
+  return s
+end
+
+-- Formats a Trade ad for display in tooltips and preview box (gold [Profession], clean readable text).
+function TA.displayText(msg)
+  local s = tostring(msg or "")
+  s = s:gsub("|c%x%x%x%x%x%x%x%x|H[^|]*|h(%[.-%])|h|r", "|cffffd000%1|r")
+  s = s:gsub("|H[^|]*|h(%[.-%])|h", "|cffffd000%1|r")
+  return s
+end
+
+function TA.format(profName, opts)
+  opts = type(opts) == "table" and opts or {}
+  local prof = canonicalProf(profName) or tostring(profName or "Enchanting")
+  local prefs = TA.prefs(prof)
+  local who = rp.who()
+  local style = opts.style or prefs.style or TA.defaultStyle()
+  if style ~= "rp" and style ~= "clean" then style = "clean" end
+  local useLink = opts.useLink ~= nil and opts.useLink or (prefs.useLink ~= false)
+  local signoff = trim(opts.signoff ~= nil and opts.signoff or prefs.signoff)
+  local recipes = opts.recipes or TA.recipes(prof)
+  local curated = TA.curate(prof, recipes, prefs)
+  local skill = opts.skill ~= nil and opts.skill or TA.skill(prof)
+  local cachedLink = opts.link ~= nil and opts.link or TA.link(prof)
+  local validLink = TA.isValidLink(cachedLink, prof) and cachedLink or nil
+  local activeLink = (useLink and validLink) and validLink or nil
+
+  local function profToken(withLink)
+    if withLink and activeLink then
+      return skill and (tostring(skill) .. " " .. activeLink) or activeLink
+    end
+    return skill and ("[" .. tostring(skill) .. " " .. prof .. "]") or ("[" .. prof .. "]")
+  end
+
+  local token = profToken(true)
+  local usedLink = activeLink ~= nil
+  if #token > TA.MAX_BYTES then
+    token = profToken(false)
+    usedLink = false
+  end
+
+  local lead, tail = "", ""
+  local voice = who.voice
+  if style == "rp" then
+    local lines = TA.VOICE_LINES[voice] or TA.VOICE_LINES[V.DEFAULT]
+    local idx = floor(tonumber(opts.variant) or prefs.variant or 1)
+    if idx < 1 or idx > #lines then idx = 1 end
+    local tpl = lines[idx] or lines[1]
+    lead = TA.accentWrapper(tpl.lead, who, opts)
+    tail = TA.accentWrapper(tpl.tail, who, opts)
+  end
+
+  local function assemble(ld, tk, listStr, sg, tl)
+    if style == "clean" then
+      local head = (listStr and listStr ~= "") and (tk .. ": " .. listStr) or tk
+      if sg ~= "" then return head .. " | " .. sg end
+      return head
+    end
+    local head = (ld ~= "") and (ld .. " " .. tk) or tk
+    if listStr and listStr ~= "" then head = head .. ": " .. listStr end
+    local out = head
+    if sg ~= "" then
+      out = out .. ". " .. sg
+    else
+      out = out .. "."
+    end
+    if tl ~= "" then out = out .. " " .. tl end
+    return out
+  end
+
+  -- Guarantee wrapper + token + signoff fits inside 255 bytes without ever corrupting the hyperlink.
+  -- Drop {tail} first when a long clickable hyperlink would crowd out the top highlights (keep room for >= 3).
+  local minWant = min(#curated, 3)
+  local sampleParts = {}
+  for i = 1, minWant do sampleParts[i] = curated[i].short end
+  local sampleList = concat(sampleParts, ", ")
+  if tail ~= "" and #assemble(lead, token, sampleList, signoff, tail) > TA.MAX_BYTES then
+    tail = ""
+  end
+  local firstShort = curated[1] and curated[1].short or ""
+  if lead ~= "" and #assemble(lead, token, firstShort, signoff, tail) > TA.MAX_BYTES then
+    lead = ""
+  end
+  if #assemble(lead, token, "", signoff, tail) > TA.MAX_BYTES then
+    local baseLen = #assemble(lead, token, "", "", tail)
+    local room = TA.MAX_BYTES - baseLen - 3
+    signoff = room > 0 and strsub(signoff, 1, room) or ""
+  end
+
+  -- Greedily pack curated highlights in priority order under strict 255 raw byte cap
+  local included, listStr = {}, ""
+  for _, item in ipairs(curated) do
+    local nextList = (#included == 0) and item.short or (listStr .. ", " .. item.short)
+    local cand = assemble(lead, token, nextList, signoff, tail)
+    if #cand <= TA.MAX_BYTES then
+      listStr = nextList
+      included[#included + 1] = item
+    end
+  end
+
+  local msg = assemble(lead, token, listStr, signoff, tail)
+  -- Final safety guarantee (never > 255 bytes, never split link)
+  if #msg > TA.MAX_BYTES then
+    msg = assemble("", token, "", "", "")
+    if #msg > TA.MAX_BYTES then
+      usedLink = false
+      msg = strsub(profToken(false), 1, TA.MAX_BYTES)
+    end
+  end
+
+  return {
+    text = msg,
+    plain = TA.plainText(msg),
+    display = TA.displayText(msg),
+    bytes = #msg,
+    prof = prof,
+    skill = skill,
+    style = style,
+    voice = voice,
+    hasLink = usedLink,
+    linkAvailable = validLink ~= nil,
+    included = included,
+    curated = curated,
+    totalRecipes = #recipes,
+  }
+end
+
+-- -------------------------------------------------- Trade (/2) & previewing --
+
+-- Finds the numeric channel ID for Trade / Trade - City from GetChannelList() (3-stride modern or 2-stride legacy).
+function TA.tradeChannel()
+  if type(GetChannelList) ~= "function" then return nil end
+  local res = { pcall(GetChannelList) }
+  if not res[1] then return nil end
+  local n = #res
+  local i = 2
+  while i <= n do
+    local id, name, third = res[i], res[i + 1], res[i + 2]
+    if type(id) == "number" and type(name) == "string" then
+      local isThreeStride = (type(third) == "boolean")
+        or (third == nil and type(res[i + 3]) == "number")
+      local disabled = isThreeStride and third == true
+      if not disabled and strfind(strlower(name), "^trade") then
+        return id
+      end
+      i = i + (isThreeStride and 3 or 2)
+    else
+      i = i + 1
+    end
+  end
+  return nil
+end
+
+function TA.send(profName, previewOnly, opts)
+  local prof = profName and canonicalProf(profName) or nil
+  if not prof then
+    local crafts = TA.knownCrafts()
+    prof = crafts[1]
+  end
+  if not prof then
+    print_("No crafting professions known yet.")
+    return false
+  end
+  local recipes = TA.recipes(prof)
+  if #recipes == 0 then
+    print_("Open your " .. prof .. " window once so FantasyForce can read your recipes and link.")
+    return false
+  end
+  local ad = TA.format(prof, opts)
+  if previewOnly then
+    if type(ChatFrame_OpenChat) == "function" then
+      pcall(ChatFrame_OpenChat, ad.text)
+    else
+      print_(ad.text)
+    end
+    return true, ad
+  end
+  local tradeId = TA.tradeChannel()
+  if not tradeId then
+    print_("Step into a city to post your " .. prof .. " ad in Trade (or Shift-click to preview in chat).")
+    return false
+  end
+  local ok, why
+  if AccentChat and type(AccentChat.send) == "function" then
+    ok, why = AccentChat.send(ad.text, "CHANNEL", tradeId, true)
+  else
+    local fn = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if type(fn) ~= "function" then
+      print_("this game won't let addons send chat.")
+      return false
+    end
+    ok, why = pcall(fn, ad.text, "CHANNEL", nil, tradeId)
+  end
+  if not ok then
+    print_(rp.whyNot(why))
+    return false
+  end
+  if ad.style == "rp" and not (type(opts) == "table" and opts.keepVariant) then
+    TA.nextVariant(prof)
+  end
+  return true, ad
+end
+
+-- /rp ad [preview|edit] [profession]
+function TA.slash(rest)
+  local words = {}
+  for w in trim(rest):gmatch("%S+") do words[#words + 1] = w end
+  local first = words[1] and strlower(words[1]) or nil
+  if first == "edit" or first == "config" or first == "pick" or first == "customize" then
+    local prof = words[2] and canonicalProf(concat(words, " ", 2)) or nil
+    TA.openPicker(prof)
+    return nil
+  end
+  local preview = false
+  local profArg
+  if first == "preview" or first == "test" then
+    preview = true
+    if words[2] then profArg = concat(words, " ", 2) end
+  elseif first then
+    profArg = concat(words, " ", 1)
+  end
+  local prof = profArg and canonicalProf(profArg) or nil
+  if profArg and not prof then
+    print_("Unknown profession \"" .. profArg .. "\". Try Enchanting, Tailoring, Blacksmithing, Alchemy, Leatherworking, Engineering, Cooking or First Aid.")
+    return nil
+  end
+  TA.send(prof, preview or rp.shift())
+  return nil
+end
+
+-- ------------------------------------------- Professions bubble integration --
+
+function TA.tip(tt, s)
+  if not (tt and type(s) == "table") then return end
+  local prof = s.tradeProf
+  if not prof and type(s.crafts) == "table" then
+    if #s.crafts == 1 then
+      prof = s.crafts[1]
+    else
+      try(tt.SetText, tt, "Trade Ad")
+      try(tt.AddLine, tt, "Auto-curated Trade ads for " .. concat(s.crafts, ", ") .. ".", 1, 1, 1, true)
+      try(tt.AddLine, tt, "Slide out: pick a profession. Right-click: customize.", 1, 0.82, 0, true)
+      try(tt.Show, tt)
+      return
+    end
+  end
+  if not prof then return end
+  try(tt.SetText, tt, "Trade Ad: " .. prof)
+  local recipes = TA.recipes(prof)
+  if #recipes == 0 then
+    try(tt.AddLine, tt, "Open your " .. prof .. " window once so FantasyForce can read your recipes and link.", 1, 0.72, 0.35, true)
+  else
+    local ad = TA.format(prof)
+    try(tt.AddLine, tt, ad.display, 1, 1, 1, true)
+    local mode = ad.style == "rp" and "RP Voice" or "Clean Trade"
+    local linkNote = ad.hasLink and ("[" .. prof .. "] link ready") or ("Open " .. prof .. " once for link")
+    try(tt.AddLine, tt, ad.bytes .. "/255 bytes  -  " .. mode .. "  -  " .. linkNote, 0.55, 0.85, 1, true)
+  end
+  try(tt.AddLine, tt, "Click: post to Trade (/2). Shift: preview in chat. Right-click: customize.", 1, 0.82, 0, true)
+  try(tt.Show, tt)
+end
+
+function TA.subItems(crafts)
+  local out = {}
+  for _, prof in ipairs(crafts or TA.knownCrafts()) do
+    local _, spec = canonicalProf(prof)
+    out[#out + 1] = {
+      key = "tradead_" .. (spec and spec.key or strlower(prof)),
+      label = prof .. " Ad",
+      tradeProf = prof,
+      icon = TA.profIcon(prof),
+      fallbackIcon = spec and spec.icon or "INV_Misc_Coin_02",
+      silent = true,
+      tip = TA.tip,
+    }
+  end
+  return out
+end
+
+-- ------------------------------------------- right-click customizer / picker --
+
+local function makePill(parent, onClick)
+  local b = ui.choiceButton(parent, 22)
+  if not b then return nil end
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetSize(14, 14)
+  b.icon:SetPoint("LEFT", b, "LEFT", 6, 0)
+  try(b.icon.SetTexCoord, b.icon, 0.08, 0.92, 0.08, 0.92)
+  b.text:ClearAllPoints()
+  b.text:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
+  b:SetScript("OnClick", function(self) pcall(onClick, self) end)
+  return b
+end
+
+local function makeRecipeRow(parent, width, onClick)
+  local row = newFrame("Button", nil, parent)
+  if not row then return nil end
+  row:SetSize(width, TA.ROW_H)
+  ui.lookRow(row)
+  local cb = ui.check(row, 4, -1, "", function() pcall(onClick, row) end)
+  if cb then
+    cb:SetSize(18, 18)
+    cb:ClearAllPoints()
+    cb:SetPoint("LEFT", row, "LEFT", 4, 0)
+    try(cb.SetHitRectInsets, cb, 0, 0, 0, 0)
+    row.check = cb
+  end
+  row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.label:SetPoint("LEFT", row, "LEFT", 26, 0)
+  row.label:SetWidth(width - 96)
+  row.label:SetJustifyH("LEFT")
+  try(row.label.SetWordWrap, row.label, false)
+  row.right = ui.quietText(row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  row.right:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+  row.right:SetJustifyH("RIGHT")
+  row:SetScript("OnClick", function(self) pcall(onClick, self) end)
+  try(row.EnableMouseWheel, row, true)
+  return row
+end
+
+function TA.makePicker()
+  if TA.picker ~= nil then return TA.picker or nil end
+  local win = ui.makeChrome("RpTradeAd", "Trade Ad", TA.WIN_W, TA.WIN_H)
+  TA.picker = win and { frame = win, pills = {}, rows = {}, offset = 0 } or false
+  if not win then return nil end
+  local p = TA.picker
+  local L = ui.LOOK
+  ui.closeOnEscape(win)
+  local f = rp.page(win)
+  p.page = f
+
+  -- Top profession selector pills
+  for i = 1, #TA.PROFESSIONS do
+    local b = makePill(f, function(self)
+      if self.prof then TA.selectProf(self.prof) end
+    end)
+    if b then
+      b:Hide()
+      p.pills[i] = b
+    end
+  end
+
+  -- Controls card (Style + Next line + Link checkbox/status + Sign-off)
+  local W = TA.WIN_W
+  ui.area(f, L.detail, 10, -58, W - 10, -166)
+
+  -- Style segmented toggle (RP Voice vs Clean Trade)
+  local styleRow = { buttons = {} }
+  local styleOpts = {
+    { "rp", "RP Voice", 86, "Wrap your Trade ad in your character's RP Voice and race accent (links and recipes stay untouched)." },
+    { "clean", "Clean Trade", 94, "Plain, compact Trade ad with no RP wrapper." },
+  }
+  local sx = 18
+  for i, opt in ipairs(styleOpts) do
+    local sb = ui.choiceButton(f, 22)
+    if sb then
+      sb.value = opt[1]
+      sb.text:SetText(opt[2])
+      sb:SetWidth(opt[3])
+      sb:SetPoint("TOPLEFT", f, "TOPLEFT", sx, -65)
+      sb:SetScript("OnClick", function(self)
+        if not p.prof then return end
+        TA.prefs(p.prof).style = self.value
+        TA.drawPicker()
+      end)
+      ui.tip(sb, opt[2], opt[4])
+      styleRow.buttons[i] = sb
+      sx = sx + opt[3] + 6
+    end
+  end
+  function styleRow.set(val)
+    for _, sb in ipairs(styleRow.buttons) do
+      ui.styleChoice(sb, sb.value == val)
+    end
+  end
+  p.styleRow = styleRow
+
+  p.voiceBadge = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), L.footer)
+  p.voiceBadge:SetPoint("TOPLEFT", f, "TOPLEFT", 214, -71)
+
+  p.nextLineBtn = ui.button(f, W - 104, -65, 86, "Next line", function()
+    if not p.prof then return end
+    TA.nextVariant(p.prof)
+    TA.drawPicker()
+  end, "Cycle to the next RP Voice line.")
+
+  p.linkCheck = ui.check(f, 16, -96, "Link full list", function(on)
+    if not p.prof then return end
+    TA.prefs(p.prof).useLink = on and true or false
+    TA.drawPicker()
+  end, "Embed your clickable [Profession] full-list hyperlink (captured when you open the profession window).")
+
+  p.linkStatus = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.linkStatus:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, -102)
+  p.linkStatus:SetJustifyH("RIGHT")
+
+  local signLabel = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), L.subtitle)
+  signLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -135)
+  signLabel:SetText("Sign-off")
+
+  p.signoffBox = ui.inputBox(f, 76, -130, W - 94, 80, "Closing line on your Trade ad (e.g. Your mats + tip - PST!).", "Sign-off")
+  p.signoffBox:SetScript("OnTextChanged", function(self, user)
+    if not user or not p.prof then return end
+    TA.prefs(p.prof).signoff = str(try(self.GetText, self))
+    TA.drawPreviewOnly()
+  end)
+  p.signoffBox:SetScript("OnEnterPressed", function(self)
+    self:ClearFocus()
+    if p.prof then
+      TA.prefs(p.prof).signoff = str(try(self.GetText, self))
+      TA.drawPicker()
+    end
+  end)
+
+  -- Live Preview card
+  ui.area(f, L.side, 10, -174, W - 10, -258)
+  local prevTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  prevTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -182)
+  prevTitle:SetText("Live Trade Preview")
+
+  p.byteCount = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.byteCount:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, -182)
+  p.byteCount:SetJustifyH("RIGHT")
+
+  p.previewText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.previewText:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -200)
+  p.previewText:SetWidth(W - 36)
+  p.previewText:SetJustifyH("LEFT")
+  try(p.previewText.SetWordWrap, p.previewText, true)
+
+  -- Recipe Highlights scrollable list
+  local listTop = -266
+  local listBottom = -474
+  ui.area(f, L.list, 10, listTop, W - 10, listBottom)
+  local listTitle = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"), L.subtitle)
+  listTitle:SetPoint("TOPLEFT", f, "TOPLEFT", 18, listTop - 7)
+  listTitle:SetText("Recipe Highlights (tick to pin, untick to hide)")
+
+  p.listCount = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), L.footer)
+  p.listCount:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, listTop - 7)
+  p.listCount:SetJustifyH("RIGHT")
+
+  local rowStartY = listTop - 26
+  local rowW = W - 28
+  for i = 1, TA.VISIBLE_ROWS do
+    local row = makeRecipeRow(f, rowW, function(self)
+      if not (p.prof and self.recipeName) then return end
+      TA.toggleRecipe(p.prof, self.recipeName, self.isShownInAd)
+    end)
+    if row then
+      row:SetPoint("TOPLEFT", f, "TOPLEFT", 14, rowStartY - (i - 1) * TA.ROW_H)
+      row:SetScript("OnMouseWheel", function(_, d)
+        p.offset = max(0, (p.offset or 0) - d * 2)
+        TA.drawPicker()
+      end)
+      p.rows[i] = row
+    end
+  end
+
+  p.emptyText = ui.textIn(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), L.footer)
+  p.emptyText:SetPoint("TOPLEFT", f, "TOPLEFT", 22, rowStartY - 10)
+  p.emptyText:SetWidth(W - 44)
+  p.emptyText:SetJustifyH("LEFT")
+  try(p.emptyText.SetWordWrap, p.emptyText, true)
+  p.emptyText:Hide()
+
+  -- Bottom action bar
+  local footY = -492
+  p.postBtn = ui.button(f, 12, footY, 118, "Post to Trade", function()
+    if not p.prof then return end
+    local ok = TA.send(p.prof, false)
+    if ok then
+      p.statusText:SetText("Posted to Trade (/2).")
+      p.statusText:SetTextColor(0.35, 0.95, 0.45)
+      TA.drawPicker()
+    else
+      p.statusText:SetText("Step into a city to post (or Preview).")
+      p.statusText:SetTextColor(1, 0.72, 0.35)
+    end
+  end, "Send this ad straight to Trade (/2).")
+
+  p.previewBtn = ui.button(f, 136, footY, 122, "Preview in Chat", function()
+    if not p.prof then return end
+    local ok = TA.send(p.prof, true)
+    if ok then
+      p.statusText:SetText("Loaded into chat box.")
+      p.statusText:SetTextColor(0.55, 0.85, 1)
+    end
+  end, "Pre-fill your chat box with this ad so you can inspect or tweak it before Enter.")
+
+  p.resetBtn = ui.button(f, W - 102, footY, 90, "Reset auto", function()
+    if not p.prof then return end
+    TA.resetPrefs(p.prof)
+    p.statusText:SetText("Reset to auto highlights.")
+    p.statusText:SetTextColor(0.85, 0.85, 0.85)
+    TA.drawPicker()
+  end, "Clear pinned and hidden overrides and restore the default sign-off.")
+
+  p.statusText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.statusText:SetPoint("LEFT", p.previewBtn, "RIGHT", 10, 0)
+  p.statusText:SetPoint("RIGHT", p.resetBtn, "LEFT", -8, 0)
+  p.statusText:SetJustifyH("LEFT")
+  try(p.statusText.SetWordWrap, p.statusText, false)
+
+  return p
+end
+
+function TA.toggleRecipe(profName, recipeName, wasActive)
+  local prefs = TA.prefs(profName)
+  if prefs.pinned[recipeName] then
+    -- Pinned -> back to auto (or hidden if it's a spotlight that would immediately auto-include)
+    prefs.pinned[recipeName] = nil
+    prefs.hidden[recipeName] = true
+  elseif prefs.hidden[recipeName] then
+    -- Hidden -> pin so user clearly sees it included
+    prefs.hidden[recipeName] = nil
+    prefs.pinned[recipeName] = true
+  elseif wasActive then
+    -- Currently auto-included -> hide
+    prefs.hidden[recipeName] = true
+  else
+    -- Not included -> pin to front
+    prefs.pinned[recipeName] = true
+  end
+  TA.drawPicker()
+end
+
+function TA.drawPreviewOnly()
+  local p = TA.picker
+  if not (p and p.prof) then return end
+  local ad = TA.format(p.prof)
+  p.previewText:SetText(ad.totalRecipes > 0 and ad.display
+    or ("Open your " .. p.prof .. " window once so FantasyForce can read your recipes and link."))
+  p.byteCount:SetText(tostring(ad.bytes) .. " / " .. tostring(TA.MAX_BYTES) .. " bytes")
+  if ad.bytes > 245 then
+    p.byteCount:SetTextColor(1, 0.45, 0.40)
+  elseif ad.bytes > 220 then
+    p.byteCount:SetTextColor(1, 0.82, 0.30)
+  else
+    p.byteCount:SetTextColor(0.55, 0.92, 0.58)
+  end
+end
+
+function TA.selectProf(profName)
+  local p = TA.picker
+  if not p then return end
+  local prof = canonicalProf(profName) or TA.knownCrafts()[1] or "Enchanting"
+  p.prof = prof
+  p.offset = 0
+  if p.statusText then p.statusText:SetText("") end
+  TA.drawPicker()
+end
+
+function TA.drawPicker()
+  local p = TA.picker
+  if not p then return end
+  local crafts = TA.knownCrafts()
+  if not p.prof then p.prof = crafts[1] or "Enchanting" end
+  local prof = p.prof
+  local prefs = TA.prefs(prof)
+  local ad = TA.format(prof)
+
+  -- Profession pills
+  local list = #crafts > 0 and crafts or { prof }
+  local px = 12
+  for i, pill in ipairs(p.pills) do
+    local nm = list[i]
+    pill.prof = nm
+    if nm then
+      pill.icon:SetTexture(TA.profIcon(nm))
+      pill.text:SetText(nm)
+      local tw = num(try(pill.text.GetStringWidth, pill.text), #nm * 6)
+      local bw = max(72, floor(tw + 32 + 0.5))
+      pill:SetWidth(bw)
+      pill:ClearAllPoints()
+      pill:SetPoint("TOPLEFT", p.page, "TOPLEFT", px, -30)
+      ui.styleChoice(pill, nm == prof)
+      pill:Show()
+      px = px + bw + 6
+    else
+      pill:Hide()
+    end
+  end
+
+  -- Style & Voice badge & Next line
+  p.styleRow.set(prefs.style)
+  local who = rp.who()
+  local vInfo = V.voice(who.voice)
+  local vName = vInfo and vInfo.name or "Jovial"
+  local raceLabel = who.race ~= "plain" and (who.race:sub(1, 1):upper() .. who.race:sub(2)) or (who.raceName or "")
+  if prefs.style == "rp" then
+    p.voiceBadge:SetText(raceLabel ~= "" and (vName .. " - " .. raceLabel) or vName)
+    p.voiceBadge:Show()
+    p.nextLineBtn:Enable()
+    p.nextLineBtn:Show()
+  else
+    p.voiceBadge:Hide()
+    p.nextLineBtn:Hide()
+  end
+
+  -- Link checkbox & status
+  p.linkCheck:SetChecked(prefs.useLink ~= false)
+  p.linkCheck.label:SetText("Link [" .. prof .. "] full list")
+  try(p.linkCheck.SetHitRectInsets, p.linkCheck, 0, -(num(try(p.linkCheck.label.GetStringWidth, p.linkCheck.label), 120) + 6), 0, 0)
+  if ad.linkAvailable then
+    p.linkStatus:SetText("Link ready")
+    p.linkStatus:SetTextColor(0.35, 0.95, 0.45)
+  else
+    p.linkStatus:SetText("Open " .. prof .. " once")
+    p.linkStatus:SetTextColor(0.95, 0.72, 0.35)
+  end
+
+  -- Sign-off edit box
+  if not try(p.signoffBox.HasFocus, p.signoffBox) then
+    p.signoffBox:SetText(prefs.signoff)
+  end
+
+  -- Live preview & bytes
+  TA.drawPreviewOnly()
+
+  -- Recipe list: curated first, then hidden ones at the bottom so user can re-enable them
+  local allRecipes = TA.recipes(prof)
+  local inAd = {}
+  for _, item in ipairs(ad.included) do inAd[item.name] = true end
+  local displayRows = {}
+  for _, item in ipairs(ad.curated) do
+    displayRows[#displayRows + 1] = {
+      name = item.name,
+      short = item.short,
+      pinned = item.pinned,
+      hidden = false,
+      inAd = inAd[item.name] == true,
+      spotlight = item.spotlight,
+    }
+  end
+  local hiddenList = {}
+  for _, r in ipairs(allRecipes) do
+    if prefs.hidden[r.name] then
+      hiddenList[#hiddenList + 1] = {
+        name = r.name,
+        short = TA.shortName(prof, r.name),
+        pinned = false,
+        hidden = true,
+        inAd = false,
+        spotlight = false,
+      }
+    end
+  end
+  sort(hiddenList, function(a, b) return strlower(a.name) < strlower(b.name) end)
+  for _, h in ipairs(hiddenList) do displayRows[#displayRows + 1] = h end
+
+  p.listCount:SetText("In ad: " .. tostring(#ad.included) .. " of " .. tostring(#allRecipes))
+  p.offset = max(0, min(p.offset or 0, max(0, #displayRows - TA.VISIBLE_ROWS)))
+
+  if #displayRows == 0 then
+    p.emptyText:SetText("Open your " .. prof .. " window once so FantasyForce can read your recipes and clickable [" .. prof .. "] link.")
+    p.emptyText:Show()
+  else
+    p.emptyText:Hide()
+  end
+
+  for i, row in ipairs(p.rows) do
+    local d = displayRows[p.offset + i]
+    row.recipeName = d and d.name or nil
+    row.isShownInAd = d and d.inAd or false
+    if d then
+      local checked = d.pinned or d.inAd
+      if row.check then row.check:SetChecked(checked) end
+      local text = d.short
+      if strlower(d.short) ~= strlower(d.name) then
+        text = d.short .. "  |cff9a9488(" .. d.name .. ")|r"
+      end
+      row.label:SetText(text)
+      if d.hidden then
+        row.label:SetTextColor(0.55, 0.55, 0.55)
+        row.right:SetText("Hidden")
+        row.right:SetTextColor(0.75, 0.45, 0.45)
+      elseif d.pinned then
+        row.label:SetTextColor(1, 1, 1)
+        row.right:SetText("Pinned")
+        row.right:SetTextColor(1, 0.82, 0)
+      elseif d.inAd then
+        row.label:SetTextColor(1, 1, 1)
+        row.right:SetText("Auto")
+        row.right:SetTextColor(0.55, 0.85, 1)
+      else
+        row.label:SetTextColor(0.82, 0.80, 0.76)
+        row.right:SetText("Extra")
+        row.right:SetTextColor(0.65, 0.62, 0.58)
+      end
+      row.picked = d.pinned
+      ui.markRow(row, i % 2 == 0)
+      row:Show()
+    else
+      row:Hide()
+    end
+  end
+end
+
+function TA.openPicker(profName)
+  local p = TA.makePicker()
+  if not p then return "Trade Ad customizer can't be opened here." end
+  local crafts = TA.knownCrafts()
+  p.prof = canonicalProf(profName) or p.prof or crafts[1] or "Enchanting"
+  p.offset = 0
+  if p.statusText then p.statusText:SetText("") end
+  TA.drawPicker()
+  p.frame:Show()
+  try(p.frame.Raise, p.frame)
+  return nil
+end
+
+-- ------------------------------------------------------------------ events --
+
+local ev = newFrame("Frame")
+if ev then
+  for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE",
+    "TRADE_SKILL_DATA_SOURCE_CHANGED", "CRAFT_SHOW", "CRAFT_UPDATE" }) do
+    pcall(ev.RegisterEvent, ev, e)
+  end
+  ev:SetScript("OnEvent", function(_, event) pcall(TA.captureLink, event) end)
+end

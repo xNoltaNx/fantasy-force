@@ -606,7 +606,11 @@ end
 -- (the Director, build 14: a portal's line, "the game blocked that line (UNKNOWN())"; the picker had the same, 17 Dec).
 function G.released()
   if G.subRelease then
+    local item = G.subRelease.item
     G.subRelease = nil
+    if item and item.tradeProf and ns.rpTradeAd then
+      pcall(ns.rpTradeAd.send, item.tradeProf, rp.shift())
+    end
     wheel.close()
     return
   end
@@ -1060,9 +1064,16 @@ end
 -- bubble behind to ~0.10 opacity (House trial lesson "Nested radials: the level behind").
 
 function G.subItemsFor(opt)
-  if type(opt) ~= "table" or opt.key ~= "cooking" or inCombat() then return nil end
-  local kits = A.campfireKits and A.campfireKits() or {}
-  return #kits > 0 and kits or nil
+  if type(opt) ~= "table" or inCombat() then return nil end
+  if opt.key == "cooking" then
+    local kits = A.campfireKits and A.campfireKits() or {}
+    return #kits > 0 and kits or nil
+  end
+  if opt.isTradeAd and ns.rpTradeAd then
+    local crafts = ns.rpTradeAd.knownCrafts()
+    if #crafts >= 2 then return ns.rpTradeAd.subItems(crafts) end
+  end
+  return nil
 end
 
 function G.placeSubPip(rb)
@@ -1132,6 +1143,16 @@ end
 
 function G.clickSub(sb, mouse)
   if not (sb and sb.item and G.sub and G.sub.mode == "tap") then return end
+  if sb.item.tradeProf and ns.rpTradeAd then
+    if mouse == "RightButton" then
+      wheel.close()
+      ns.rpTradeAd.openPicker(sb.item.tradeProf)
+    else
+      ns.rpTradeAd.send(sb.item.tradeProf, rp.shift())
+      wheel.close()
+    end
+    return
+  end
   if mouse == "RightButton" then return end
   if inCombat() then
     print_("Campfire kits can only be used out of combat.")
@@ -1178,12 +1199,12 @@ function G.openSub(mode, parentBtn, items, force)
     local sb = G.subButton(j)
     if not sb then break end
     sb.item, sb.opt, sb.known, sb.angle = kit, kit, true, angles[j]
-    sb.sit = { label = kit.label, tip = G.campfireTipLines, kit = kit }
+    sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit, tradeProf = kit.tradeProf }
     sb.from = { x = sox, y = soy }
     sb.spot = { x = sox + sin(angles[j]) * r, y = soy + cos(angles[j]) * r }
-    if sb.icon:SetTexture(kit.icon) == false then sb.icon:SetTexture(R.ICON_DIR .. "Spell_Fire_Fire") end
+    if sb.icon:SetTexture(kit.icon) == false then sb.icon:SetTexture(R.ICON_DIR .. (kit.fallbackIcon or "Spell_Fire_Fire")) end
     sb.label:SetText(kit.label)
-    wheel.setCount(sb, kit)
+    wheel.setCount(sb, kit.campfire and kit or nil)
     sb.label:ClearAllPoints()
     if geo then
       bubbleLabel(sb, angles[j], geo.gap)
@@ -1221,6 +1242,7 @@ end
 function G.refreshSub()
   local sub = G.sub
   if not sub then return end
+  if sub.parentBtn and sub.parentBtn.opt and sub.parentBtn.opt.isTradeAd then return end
   if inCombat() then return G.foldSub(true) end
   local kits = A.campfireKits and A.campfireKits() or {}
   if #kits == 0 then return G.foldSub(true) end
@@ -1444,12 +1466,26 @@ G.FLYOUT = G.kind({
       out[#out + 1] = { label = known and opt.label or (opt.label .. ": not learned yet"), opt = opt, grey = not known,
         icon = A.spellIcon(opt), macro = known and A.castLine(opt) or nil }
     end
+    if sit.key == "professions" and ns.rpTradeAd then
+      local crafts = ns.rpTradeAd.knownCrafts()
+      if #crafts >= 1 then
+        local opt = { key = "tradead", label = "Trade Ad", icon = "INV_Misc_Coin_02", silent = true,
+          isTradeAd = true, crafts = crafts, tip = ns.rpTradeAd.tip }
+        out[#out + 1] = { label = opt.label, opt = opt, grey = false, icon = ns.rpTradeAd.ICON,
+          macro = nil, isTradeAd = true }
+      end
+    end
     return out
   end,
   -- the key let go on it: its cast ran in that same click; its line now (resting a while after it went, each spell
   -- keeping its own rest: rp.send), or why not. A long buff nobody needed (G.preRelease): nothing went, one line on
   -- why; else the one it went on counts as tried (RpBuffs.lua).
   released = function(item)
+    if item.isTradeAd and ns.rpTradeAd then
+      local crafts = (item.opt and item.opt.crafts) or ns.rpTradeAd.knownCrafts()
+      if crafts[1] then ns.rpTradeAd.send(crafts[1], rp.shift()) end
+      return
+    end
     if item.grey then return print_("you haven't learned " .. A.spellName(item.opt) .. " yet.") end
     local pick = item.pick
     item.pick = nil
@@ -1464,7 +1500,26 @@ G.FLYOUT = G.kind({
     if said then print_(said) end
   end,
   -- clicked: out of combat its secure button over it cast it first (RpActions.lua); its line, or why not
-  clicked = function(rb, mouse) A.optionClick(rb, mouse) end,
+  clicked = function(rb, mouse)
+    if rb.item and rb.item.isTradeAd and ns.rpTradeAd then
+      local crafts = (rb.opt and rb.opt.crafts) or ns.rpTradeAd.knownCrafts()
+      if mouse == "RightButton" then
+        wheel.close()
+        ns.rpTradeAd.openPicker(crafts[1])
+        return
+      end
+      if #crafts >= 2 then
+        if not G.sub and rb.subItems and not inCombat() then G.openSub("tap", rb, rb.subItems) end
+        return
+      end
+      if crafts[1] then
+        ns.rpTradeAd.send(crafts[1], rp.shift())
+        wheel.close()
+      end
+      return
+    end
+    A.optionClick(rb, mouse)
+  end,
   tip = function(rb) wheel.tip(rb) end,
 })
 
