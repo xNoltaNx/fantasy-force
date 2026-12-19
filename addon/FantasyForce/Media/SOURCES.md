@@ -179,11 +179,11 @@ Two 256x256 32-bit uncompressed RGBA additive VFX sprites for the Arcane/Fire Ma
 
 ## Combat Juice Audio (`Juice*.ogg`)
 
-Eleven true-stereo 44.1 kHz OGG Vorbis cues (`-q:a 6`, ~156–222 kbps VBR, 191.7 KB total, mastered to -20.3 to -22.8 LUFS integrated / -20.8 to -22.6 LUFS 200 ms K-weighted, true peaks <= -7.5 dBTP, bass below 120 Hz centered mono, wide stereo cathedral/hall tails decaying smoothly below -63 dBFS) built offline by `tools/make-combat-juice-sound.mjs` using `tools/sound-kit.mjs`. Raw source recordings stay out of git (their licences forbid passing the raw files on):
+Eleven true-stereo 44.1 kHz OGG Vorbis cues (`-q:a 6`, ~156–222 kbps VBR, 204.9 KB total, mastered to -20.3 to -22.8 LUFS integrated / -20.8 to -22.6 LUFS 200 ms K-weighted, true peaks <= -7.5 dBTP, bass below 120 Hz centered mono, wide stereo cathedral/hall tails decaying smoothly below -63 dBFS) built offline by `tools/make-combat-juice-sound.mjs` using `tools/sound-kit.mjs`. Raw source recordings stay out of git (their licences forbid passing the raw files on):
 
 - `JuiceFireRelease1.ogg`, `JuiceFireRelease2.ogg`: snappy stereo flame-whoosh and warm molten release on Pyroblast / Fireball / Scorch completion.
 - `JuiceCrit1.ogg`, `JuiceCrit2.ogg`: weighty centered low impact + wide molten ember blast and solar ring on Fire Crits / Ignite / Impact.
-- `JuiceClearcast.ogg`: ethereal D-add9 crystalline glass/bowl/bell harmonic bloom + velvety cathedral arcane swell + subtle ascending harp shimmer on Clearcasting proc.
+- `JuiceClearcast.ogg`: lush velvety arcane "woooom" bloom (centered bowed double-bass + wide bowed cello + octave-down singing bowl + huge rubbed crystal glass + soft airy reverse-bloom whoosh) opening into a D-add9 crystalline core and multi-layered stereo cascading sparkles & ethereal wind-chime/crystal air hanging past 0:00.9 (~1.62 s) on Clearcasting proc.
 - `JuicePom.ogg`: crisp silky time-snap transient + wide shimmering arcane chime and warm cathedral tail on Presence of Mind.
 - `JuiceArcanePower.ogg`: deep resonant astral surge with huge wide cathedral sound stage and rising crystalline arcane overtones on Arcane Power activation.
 - `JuiceKill1.ogg`, `JuiceKill2.ogg`: weighted low resonant kill thump + wide heroic ember-brass/bell cathedral ring on Killing Blow.
@@ -193,10 +193,13 @@ Eleven true-stereo 44.1 kHz OGG Vorbis cues (`-q:a 6`, ~156–222 kbps VBR, 191.
 Source recordings layered inside these designed sounds:
 
 - **Sonniss #GameAudioGDC bundles** (royalty-free, no attribution required; raw files not redistributed):
-  - "SINGING_BOWL_Strike_Sustain_D_02" (Prismo Sound - Singing Bowls, GDC 2019);
-  - "Crystal, Glass, Tall Narrow, Tone, Rubbing, Musical_01" and "Crystal, Glass, Red Wine, Tone, Rubbing, Musical_07" (Raconteur Sound - Crystal Glasses: Tones and Drones, GDC 2017);
+  - "SINGING_BOWL_Strike_Sustain_D_02" and "SINGING_BOWL_Sustain_AandD_01_OctaveDown" (Prismo Sound - Singing Bowls, GDC 2019);
+  - "Crystal, Glass, Huge, Tone, Rubbing, Musical_04", "Crystal, Glass, Tall Narrow, Tone, Rubbing, Musical_01", and "Crystal, Glass, Red Wine, Tone, Rubbing, Musical_07" (Raconteur Sound - Crystal Glasses: Tones and Drones, GDC 2017);
   - "33 FX3184 Ascending Harp Glissando" (Sounds Visual - 50 Flat Design Sound Effects, GDC 2018);
   - "Bluezone_BC0270_heaven_synth_pad_atmosphere_009" (Bluezone - Heaven: Ethereal Ambient Samples, GDC 2020);
+  - "Bluezone_BC0273_eternity_synth_chimes_texture_001" (BluezoneCorp - Eternity: Ethereal Ambient, GDC 2023);
+  - "Helinä,windchimes,mixed,paper,aluminum,tuned,glassclappermini,windcatcher,cottonrope,release,gentle,lingering,MidSide" (Eiravaein Works - Helina, GDC 2019);
+  - "Whoosh,Sound Design,Airy,Full,Forceful,Soft" (Airborne Sound - Airy Whooshes, GDC 2019);
   - "Magic_Spells_CastLong_Air_Charm02" and "Magic_Spells_CastShort_Air_Whistling04" (David Dumais Audio - Air Magic 1, GDC 2020);
   - "Arcane_Spell_Doppler_Shift_03" (Sound Spark LLC - Magic Spells, Buffs and Attacks, GDC 2019);
   - "casting_charge_matter_grow_04" (Gamemaster Audio - Magic and Spell Sounds, GDC 2018);
@@ -213,6 +216,7 @@ Source recordings layered inside these designed sounds:
   - "Window,Small,Crack,Medium Impact,Bright" (Chris Skyes - Shards Broken Glass, GDC 2017);
   - "drinks_glasses_touching_003" (3maze - Kitchenware, GDC 2019);
   - "Timpani_Hit_Fienup_001" (Soundopolis - Percussion 01, GDC 2015).
-- **Native Instruments** (Maschine 2 Factory Library single-note instrument & percussion samples, strictly layered inside our designed sounds, never shipped raw):
-  - "Celesta D3", "Celesta F3", "Celesta Ab3", "Sunsyn Tibetian A2", "Sunsyn Tibetian E3", "Sunsyn Tibetian A3", "Ambibella d#3", "Ambibella d#4", "Chrystal c3", "Chrystal c4", "Heaven c3", "Heaven c4", "FingerCym Kingdom", "LowTaiko 1", "LowTaiko 2".
+- **Native Instruments** (single-note instrument & percussion samples, strictly layered inside our designed sounds, never shipped raw):
+  - Maschine 2 Factory Library: "Celesta D3", "Celesta F3", "Celesta Gb3", "Celesta Ab3", "Harp A4", "Harp C5", "Harp Gb5", "Sunsyn Tibetian A2", "Sunsyn Tibetian E3", "Sunsyn Tibetian A3", "Ambibella d#3", "Ambibella d#4", "Chrystal c3", "Chrystal c4", "Heaven c3", "Heaven c4", "FingerCym Kingdom", "LowTaiko 1", "LowTaiko 2";
+  - Marble Rims Library: "Cello Ens Sus D2", "Cello Ens Sus A2", "Double Bass Sus D2".
 - **Kenney** (CC0, kenney.nl): "impactBell_heavy_002" (Impact Sounds).

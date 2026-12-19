@@ -14,7 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   R, RAW2, add2, bal, biquad, both, dB, deinterleave, ease, ffmpeg, hp, level2, limit2,
-  loudness, lp, lu2, peakRms, readF32, reverb2, shape, sideOverMid, st, width, writeF32,
+  loudness, lp, lu2, peakRms, readF32, reverb2, reversed, shape, sideOverMid, st, width, writeF32,
 } from './sound-kit.mjs';
 
 const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,10 +25,15 @@ mkdirSync(MEDIA, { recursive: true });
 const SRC = {
   // Sonniss #GameAudioGDC — Arcane / Mystic / Crystal / Bowls / Harp / Ethereal
   bowlStrikeD: 'E:/SoundLibrary/sonniss/2019/x/Part5/Sonniss.com - GDC 2019 - Game Audio Bundle Part 5of8/Prismo Sound - Singing Bowls/SINGING_BOWL_Strike_Sustain_D_02.wav',
+  bowlOctDown: 'E:/SoundLibrary/sonniss/2019/x/Part5/Sonniss.com - GDC 2019 - Game Audio Bundle Part 5of8/Prismo Sound - Singing Bowls/SINGING_BOWL_Sustain_AandD_01_OctaveDown.wav',
+  glassHuge: 'E:/SoundLibrary/sonniss/2017/x/Sonniss.com - GDC 2017 - Game Audio Bundle Part 6of9/Sonniss.com - GDC 2017 - Game Audio Bundle Part 6of9/Raconteur Sound - Crystal Glasses- Tones and Drones_/Crystal, Glass, Huge, Tone, Rubbing, Musical_04.wav',
   glassTall: 'E:/SoundLibrary/sonniss/2017/x/Sonniss.com - GDC 2017 - Game Audio Bundle Part 6of9/Sonniss.com - GDC 2017 - Game Audio Bundle Part 6of9/Raconteur Sound - Crystal Glasses- Tones and Drones_/Crystal, Glass, Tall Narrow, Tone, Rubbing, Musical_01.wav',
   glassWine: 'E:/SoundLibrary/sonniss/2017/x/Sonniss.com - GDC 2017 - Game Audio Bundle Part 6of9/Sonniss.com - GDC 2017 - Game Audio Bundle Part 6of9/Raconteur Sound - Crystal Glasses- Tones and Drones_/Crystal, Glass, Red Wine, Tone, Rubbing, Musical_07.wav',
   harpGliss: 'E:/SoundLibrary/sonniss/2018/x/Sonniss.com - GDC 2018 - Game Audio Bundle Part 6of8/Sonniss.com - GDC 2018 - Game Audio Bundle Part 6of8/Sounds Visual - 50 Flat Design Sound Effects/33 FX3184 Ascending Harp Glissando.wav',
   heavenAtmos: 'E:/SoundLibrary/sonniss/2020/x/Sonniss.com - GDC 2020 - Game Audio Bundle Part2of14/Bluezone - Heaven - Ethereal Ambient Samples/Bluezone_BC0270_heaven_synth_pad_atmosphere_009.wav',
+  eternityChimes: 'E:/SoundLibrary/sonniss/2023/x/Sonniss.com-GDC2023-GameAudioBundle2of14/BluezoneCorp - Eternity - Ethereal Ambient/Bluezone_BC0273_eternity_synth_chimes_texture_001.wav',
+  helinaTuned: 'E:/SoundLibrary/sonniss/2019/x/Part2/Sonniss.com - GDC 2019 - Game Audio Bundle Part 2of8/Eiravaein Works - Helina/Helin\u00e4,windchimes,mixed,paper,aluminum,tuned,glassclappermini,windcatcher,cottonrope,release,gentle,lingering,MidSide.wav',
+  whooshAirSoft: 'E:/SoundLibrary/sonniss/2019/x/Part1/Sonniss.com - GDC 2019 - Game Audio Bundle Part 1of8/Airborne Sound - Airy Whooshes/Whoosh,Sound Design,Airy,Full,Forceful,Soft.wav',
   airCharm: 'E:/SoundLibrary/sonniss/2020/x/Sonniss.com - GDC 2020 - Game Audio Bundle Part3of14/David Dumais Audio - Air Magic 1/Magic_Spells_CastLong_Air_Charm02.wav',
   arcaneDoppler: 'E:/SoundLibrary/sonniss/2019/x/Part5/Sonniss.com - GDC 2019 - Game Audio Bundle Part 5of8/Sound Spark LLC \u2013 Magic Spells, Buffs and Attacks/Arcane_Spell_Doppler_Shift_03.wav',
   chargeGrow: 'E:/SoundLibrary/sonniss/2018/x/Sonniss.com - GDC 2018 - Game Audio Bundle Part 3of8/Sonniss.com - GDC 2018 - Game Audio Bundle Part 3of8/Gamemaster Audio - Magic and Spell Sounds/casting_charge_matter_grow_04.wav',
@@ -50,10 +55,17 @@ const SRC = {
   glassCrack: 'E:/SoundLibrary/sonniss/2017/x/Sonniss.com - GDC 2017 - Game Audio Bundle Part 2of9/Sonniss.com - GDC 2017 - Game Audio Bundle Part 2of9/Chris Skyes - Shards Broken Glass/Window,Small,Crack,Medium Impact,Bright.wav',
   timpaniSonniss: 'E:/SoundLibrary/sonniss/2015/x/sonniss/Soundopolis - Percussion 01/Timpani_Hit_Fienup_001.wav',
 
-  // Native Instruments (Maschine 2 Factory Library — single-note samples layered strictly inside our designed sounds)
+  // Native Instruments (Maschine 2 & Marble Rims — single-note samples layered strictly inside our designed sounds)
   niCelestaD3: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Keys/Celesta Samples/Celesta D3.wav',
   niCelestaF3: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Keys/Celesta Samples/Celesta F3.wav',
+  niCelestaGb3: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Keys/Celesta Samples/Celesta Gb3.wav',
   niCelestaAb3: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Keys/Celesta Samples/Celesta Ab3.wav',
+  niHarpA4: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Guitar/Harp Samples/Harp A4.wav',
+  niHarpC5: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Guitar/Harp Samples/Harp C5.wav',
+  niHarpGb5: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Guitar/Harp Samples/Harp Gb5.wav',
+  niCelloD2: 'E:/Native Instruments/Marble Rims Library/Samples/Instruments/Strings/Cello Ens Sus Dry Samples/Cello Ens Sus D2.wav',
+  niCelloA2: 'E:/Native Instruments/Marble Rims Library/Samples/Instruments/Strings/Cello Ens Sus Dry Samples/Cello Ens Sus A2.wav',
+  niDbassD2: 'E:/Native Instruments/Marble Rims Library/Samples/Instruments/Strings/Double Bass Ens Sus Dry Samples/Double Bass Sus D2.wav',
   niTibetanA2: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Mallet/Sunsyn Tibetian Samples/Sunsyn Tibetian A2.wav',
   niTibetanE3: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Mallet/Sunsyn Tibetian Samples/Sunsyn Tibetian E3.wav',
   niTibetanA3: 'E:/Native Instruments/Maschine 2 Factory Library Library/Samples/Instruments/Mallet/Sunsyn Tibetian Samples/Sunsyn Tibetian A3.wav',
@@ -274,54 +286,109 @@ function masterAndEncode2(bus, filename, {
   };
 }
 
-// Tuning helpers for Raconteur rubbed crystal glasses (measured: glassTall = 842 Hz, glassWine = 381 Hz)
+// Tuning helpers for Raconteur rubbed crystal glasses (measured: glassTall = 842 Hz, glassWine = 381 Hz, glassHuge = 258 Hz)
 const TALL_TO_D5 = 12 * Math.log2(587.33 / 842);
 const TALL_TO_FS5 = 12 * Math.log2(739.99 / 842);
 const TALL_TO_A5 = 12 * Math.log2(880.0 / 842);
 const WINE_TO_D4 = 12 * Math.log2(293.66 / 381);
 const WINE_TO_A4 = 12 * Math.log2(440.0 / 381);
+const HUGE_TO_D4 = 12 * Math.log2(293.66 / 258);
 
 const CUES = [
   // 1. Clearcasting (Arcane Concentration):
-  // Ethereal D-add9 / D-Lydian crystalline glass/bell harmonic bloom + velvety cathedral arcane swell
-  // + subtle ascending harp shimmer in a huge, wide astral cathedral sound stage. Zero crackle, zero grit.
-  ['JuiceClearcast.ogg', { targetLu2: -21.4, maxWidthDb: -2.2, topHz: 11200, fadeInMs: 6, fadeOutFrac: 0.22 }, () => {
-    const bus = makeBus2(1.04);
+  // Lush velvety "woooom" arcane bloom (centered D2/D3 double-bass + stereo bowed cello + octave-down singing bowl
+  // + huge rubbed crystal glass + soft airy reverse-bloom whoosh) opening into a D-add9 / D-Lydian crystalline core
+  // and multi-layered stereo floating sparkles & ethereal crystal air hanging well past 0:00.9 (~1.62s). Zero crackle.
+  ['JuiceClearcast.ogg', { targetLu2: -22.0, maxWidthDb: -2.3, topHz: 9800, fadeInMs: 10, fadeOutFrac: 0.24 }, () => {
+    const bus = makeBus2(1.62);
 
-    // Velvety cathedral arcane swell (D3 + A4 + D5 open-fifth warmth: fills 180-900 Hz so sound stage feels HUGE)
-    const pad1 = band2(shape2(pitch2('heavenAtmos', 2.8, 0.92, 3.0, false), 0.045, 0.36, 0.90), 150, 5200);
-    const pad2 = band2(shape2(pitch2('niHeavenC3', 0.25, 0.90, 2.0, false), 0.040, 0.34, 0.88), 240, 6600);
-    put(bus, 0.000, -5.0, pad1, 0.0);
-    put(bus, 0.015, -6.0, pad2, 0.0);
+    // --- 1. Rich "woooom" body at onset (0.00-0.65s, full warm 100-350 Hz + centered sub < 120 Hz) ---
+    // Centered bowed double-bass D2/D3 fundamental swell for rock-solid sub & low-mid weight
+    const subBass = band2(shape2(pitch2('niDbassD2', 0.55, 0.72, 0.0, false), 0.075, 0.24, 0.66), 50, 340);
+    // Warm wide bowed cello ensemble (D3 + A3 open fifth) blooming into rich stereo warmth across 120-680 Hz
+    const celloD = stereoBloom(band2(shape2(pitch2('niCelloD2', 0.50, 0.78, 0.0, false), 0.080, 0.26, 0.72), 110, 680), 5, 9);
+    const celloA = stereoBloom(band2(shape2(pitch2('niCelloA2', 0.55, 0.76, 0.0, false), 0.095, 0.28, 0.70), 155, 840), 6, 11);
+    // Octave-down singing bowl (D3/A3/D4/F#4) + huge rubbed crystal glass (D4) for mystical resonant "woooom"
+    const lowBowl = stereoBloom(band2(shape2(pitch2('bowlOctDown', 40.0, 0.96, 0.18, false), 0.065, 0.30, 0.90), 105, 1050), 6, 10);
+    const hugeGlass = stereoBloom(band2(shape2(pitch2('glassHuge', 4.0, 1.04, HUGE_TO_D4, false), 0.080, 0.34, 0.98), 160, 1600), 7, 11);
+    // Soft airy reverse-bloom whoosh (pure warm velvety "woooom" breath-in swell, zero high hiss)
+    const revWhoosh = soften2(
+      band2(shape2(both(pitch2('whooshAirSoft', 0.05, 0.42, -3.0, false), reversed), 0.085, 0.19, 0.38), 90, 1500),
+      5.0
+    );
+    // Velvety cathedral arcane pads carrying the warm body seamlessly into the hanging tail
+    const pad1 = band2(shape2(pitch2('heavenAtmos', 2.8, 1.36, 3.0, false), 0.080, 0.46, 1.32), 125, 4800);
+    const pad2 = band2(shape2(pitch2('niHeavenC3', 0.25, 1.36, 2.0, false), 0.095, 0.52, 1.32), 190, 5800);
 
-    // Resonant struck singing bowl (D4) + wide detuned rubbed crystal glasses (D4/A4 & F#5/A5)
-    const bowl = stereoBloom(band2(shape2(pitch2('bowlStrikeD', 7.5, 0.86, 0.25, false), 0.018, 0.32, 0.84), 180, 4600), 6, 9);
-    const glassLow = stereoBloom(band2(shape2(pitch2('glassWine', 1.2, 0.82, WINE_TO_D4, false), 0.030, 0.30, 0.80), 220, 4800), 7, 10);
-    const glassMid = stereoBloom(band2(shape2(pitch2('glassTall', 1.5, 0.80, TALL_TO_A5, false), 0.035, 0.28, 0.78), 450, 7400), 8, 12);
-    put(bus, 0.000, -4.8, bowl, 0.0);
-    put(bus, 0.010, -7.2, glassLow, -0.26);
-    put(bus, 0.045, -5.5, glassMid, 0.32);
+    put(bus, 0.000, +1.5, subBass, 0.0);
+    put(bus, 0.000, -0.5, celloD, -0.24);
+    put(bus, 0.018, -2.5, celloA, 0.26);
+    put(bus, 0.000, +0.5, lowBowl, 0.0);
+    put(bus, 0.015, -2.8, hugeGlass, 0.18);
+    put(bus, 0.000, -3.2, revWhoosh, 0.0);
+    put(bus, 0.012, -5.0, pad1, 0.0);
+    put(bus, 0.035, -6.2, pad2, -0.14);
 
-    // Sparkling 5th/9th crystalline chime bloom (D6 -> A6 -> E6 add9, acoustic celesta in native register + crystal bell halo)
-    const noteD = band2(shape2(pitch2('niCelestaD3', 0.0, 0.80, 0.0, true), 0.005, 0.30, 0.78), 260, 8800);
-    const bodyD = band2(shape2(pitch2('niAmbibellaD3', 0.12, 0.84, -1.0, false), 0.016, 0.34, 0.82), 200, 7200);
-    const noteA = band2(shape2(pitch2('niCelestaAb3', 0.0, 0.78, 1.0, true), 0.005, 0.28, 0.76), 340, 9200);
-    const shimmerAE = stereoBloom(band2(shape2(pitch2('niChrystalC4', 0.15, 0.78, 2.0, false), 0.030, 0.30, 0.76), 550, 9200), 6, 11);
-    const noteE = stereoBloom(band2(shape2(pitch2('niCelestaD3', 0.0, 0.74, 2.0, true), 0.006, 0.26, 0.72), 400, 9000), 7, 8);
-    put(bus, 0.000, -1.2, noteD, -0.38);
-    put(bus, 0.005, -3.8, bodyD, 0.26);
-    put(bus, 0.055, -0.8, noteA, 0.42);
-    put(bus, 0.072, -3.2, shimmerAE, -0.32);
-    put(bus, 0.115, -2.6, noteE, 0.14);
+    // --- 2. Layer A: Crystalline Core (D-add9 struck singing bowl + warm rubbed crystal glasses) ---
+    const bowl = stereoBloom(band2(shape2(pitch2('bowlStrikeD', 7.5, 1.18, 0.18, false), 0.035, 0.40, 1.14), 200, 4600), 6, 9);
+    const glassLow = stereoBloom(band2(shape2(pitch2('glassWine', 1.2, 1.22, WINE_TO_D4, false), 0.060, 0.46, 1.18), 230, 4600), 7, 10);
+    const glassMid = stereoBloom(band2(shape2(pitch2('glassTall', 1.5, 1.26, TALL_TO_A5, false), 0.080, 0.50, 1.22), 460, 7400), 8, 12);
+    const bellCore = band2(shape2(pitch2('niAmbibellaD3', 0.12, 1.16, -1.0, false), 0.040, 0.42, 1.12), 210, 6400);
 
-    // Subtle ascending harp harmonic whisper + silky astral mana breeze
-    const harp = band2(shape2(pitch2('harpGliss', 0.03, 0.46, 2.0, false), 0.012, 0.18, 0.44), 300, 6600);
-    const breeze = band2(shape2(pitch2('airCharm', 4.8, 0.72, 0.0, false), 0.050, 0.26, 0.70), 420, 6800);
-    put(bus, 0.005, -9.5, harp, -0.22);
-    put(bus, 0.020, -10.5, breeze, 0.25);
+    put(bus, 0.045, -4.2, bowl, 0.0);
+    put(bus, 0.055, -6.5, glassLow, -0.28);
+    put(bus, 0.085, -5.0, glassMid, 0.32);
+    put(bus, 0.060, -5.4, bellCore, -0.18);
 
-    const hall = addHall2(bus, { wetDb: -7.2, room: 0.85, damp: 0.36, preMs: 20, lowCut: 170, highCut: 7800, widthBoost: 1.25 });
-    return eq2(hall, [[300, 0.7, 1.5], [2800, 0.9, 1.8], [5200, 0.8, 2.0]]);
+    // --- 3. Layer B: Multi-Layered Cascading Stereo Sparkles (0.12-1.15s, ringing past 0:00.9!) ---
+    // Ascending harp sweep bridging the opening woooom into the sparkle constellation
+    const harp = soften2(band2(shape2(pitch2('harpGliss', 0.03, 0.58, 2.0, false), 0.028, 0.22, 0.54), 340, 6600), 5.5);
+    put(bus, 0.085, -7.2, harp, -0.26);
+
+    // 9 staggered, softly panned L/R acoustic celesta & harp harmonic glints in pure D-add9 / D-Lydian
+    const sparkles = [
+      // [time, relDb, pan, srcKey, semis, att, hold, end, loHz, hiHz]
+      [0.135, -1.8, -0.48, 'niCelestaD3',  -0.30, 0.012, 0.26, 0.78, 320, 8400], // D6
+      [0.225, -2.0,  0.50, 'niHarpA4',      0.00, 0.012, 0.24, 0.76, 440, 8600], // A5/A6
+      [0.315, -1.8, -0.62, 'niCelestaGb3', -0.29, 0.012, 0.26, 0.78, 480, 8800], // F#6
+      [0.420, -2.2,  0.60, 'niHarpC5',      4.00, 0.014, 0.24, 0.76, 540, 8800], // E6/E7
+      [0.535, -1.6, -0.54, 'niCelestaAb3',  0.73, 0.014, 0.26, 0.76, 580, 9000], // A6
+      [0.665, -2.0,  0.68, 'niHarpGb5',     0.00, 0.016, 0.24, 0.72, 680, 9000], // F#6/F#7
+      [0.800, -1.8, -0.66, 'niCelestaAb3',  5.73, 0.016, 0.22, 0.64, 800, 9200], // D7 (shimmering at 0:00.8-1.15s)
+      [0.935, -2.4,  0.58, 'niHarpGb5',     3.00, 0.018, 0.20, 0.54, 850, 9200], // A6/A7 (hanging past 0:00.9!)
+      [1.050, -4.4, -0.40, 'niCelestaAb3',  7.73, 0.020, 0.16, 0.42, 950, 9200], // E7 delicate final glint
+    ];
+    for (const [at, relDb, pan, key, semis, a, h, e, lo, hi] of sparkles) {
+      const note = soften2(stereoBloom(band2(shape2(pitch2(key, 0.0, e + 0.04, semis, true), a, h, e), lo, hi), 5, 6), 5.5);
+      put(bus, at, relDb, note, pan);
+    }
+
+    // Floating stereo chime-dust & tuned lingering glass/aluminum windchimes hanging in the air
+    const chimeCloud = soften2(
+      band2(shape2(pitch2('eternityChimes', 1.6, 1.18, 3.0, false), 0.18, 0.60, 1.14), 1300, 8800),
+      4.8
+    );
+    const windChime = soften2(
+      band2(shape2(pitch2('helinaTuned', 0.8, 1.14, -2.0, false), 0.20, 0.56, 1.10), 1800, 9000),
+      5.2
+    );
+    put(bus, 0.200, -4.2, chimeCloud, 0.26);
+    put(bus, 0.260, -5.8, windChime, -0.30);
+
+    // --- 4. Layer C: Mystical Air Shimmer Pad (hanging alive through 0.80-1.35s, gliding to silence!) ---
+    const glassHang = stereoBloom(band2(shape2(pitch2('glassTall', 2.2, 1.24, TALL_TO_FS5, false), 0.22, 0.66, 1.20), 500, 8000), 9, 14);
+    const shimmerCrys = stereoBloom(band2(shape2(pitch2('niChrystalC4', 0.15, 1.26, 2.0, false), 0.18, 0.68, 1.22), 580, 8800), 8, 12);
+    const shimmerHeav = stereoBloom(band2(shape2(pitch2('niHeavenC4', 0.30, 1.22, 2.0, false), 0.24, 0.68, 1.18), 460, 8400), 7, 13);
+    const breeze = band2(shape2(pitch2('airCharm', 4.8, 1.14, 0.0, false), 0.16, 0.54, 1.10), 460, 7000);
+
+    put(bus, 0.160, -5.2, glassHang, -0.34);
+    put(bus, 0.150, -3.2, shimmerCrys, 0.36);
+    put(bus, 0.200, -4.8, shimmerHeav, -0.20);
+    put(bus, 0.180, -8.8, breeze, 0.24);
+
+    // Wide dual-tap astral cathedral hall reverb so sparkles & mist hang seamlessly in 3D space
+    const hall = addHall2(bus, { wetDb: -6.4, room: 0.88, damp: 0.35, preMs: 22, lowCut: 155, highCut: 8000, widthBoost: 1.28 });
+    return eq2(hall, [[165, 0.75, 2.8], [300, 0.8, 1.4], [2900, 0.85, 1.6], [5200, 0.85, 1.8]]);
   }],
 
   // 2. Presence of Mind:
