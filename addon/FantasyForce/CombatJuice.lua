@@ -119,7 +119,7 @@ end
 
 -- ------------------------------------------------------------------ settings (live, per-character) --
 local DEFAULTS = {
-  enabled = true,
+  enabled = false,
   audio = true,
   vignettes = true,
   hyperHdr = true,
@@ -3357,13 +3357,13 @@ function CJ.setOption(key, value)
     local norm = STYLE_ALIASES[tostring(value or ""):lower()]
     if norm then
       cfg.style = norm
-      if hud and hud:IsShown() then pcall(stepAndDraw, 0) end
+      if not cfg.enabled and hud then hidePerimeter(); beginDraw(); endDraw(); hud:Hide() elseif hud and hud:IsShown() then pcall(stepAndDraw, 0) end
     end
   elseif key == "timers" then
     local norm = tostring(value or ""):lower()
     if VALID_TIMERS[norm] then
       cfg.timers = norm
-      if hud and hud:IsShown() then pcall(stepAndDraw, 0) end
+      if not cfg.enabled and hud then hidePerimeter(); beginDraw(); endDraw(); hud:Hide() elseif hud and hud:IsShown() then pcall(stepAndDraw, 0) end
     end
   end
   if CJ.refreshPanel then CJ.refreshPanel() end
@@ -3379,7 +3379,7 @@ function CJ.resetDefaults()
   cfg.intensity = DEFAULTS.intensity
   cfg.style = DEFAULTS.style
   cfg.timers = DEFAULTS.timers
-  if hud and hud:IsShown() then pcall(stepAndDraw, 0) end
+  if not cfg.enabled and hud then hidePerimeter(); beginDraw(); endDraw(); hud:Hide() elseif hud and hud:IsShown() then pcall(stepAndDraw, 0) end
   if CJ.refreshPanel then CJ.refreshPanel() end
   return cfg
 end

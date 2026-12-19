@@ -1439,7 +1439,7 @@ export const SCENES = {
     local CJ = client.ns.combatJuice
     local UI = client.env.UIParent
     local t = client.env.GetTime()
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     CJ.setOption("style", "vertical")
     CJ.setOption("timers", "low")
     client.unitAuras = {
@@ -1474,7 +1474,7 @@ export const SCENES = {
     local CJ = client.ns.combatJuice
     local UI = client.env.UIParent
     local t = client.env.GetTime()
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     CJ.setOption("style", "conduit")
     CJ.setOption("timers", "low")
     client.unitAuras = {
@@ -1508,7 +1508,7 @@ export const SCENES = {
     local CJ = client.ns.combatJuice
     local UI = client.env.UIParent
     local t = client.env.GetTime()
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     CJ.setOption("style", "minimal")
     CJ.setOption("timers", "low")
     client.unitAuras = {
@@ -1540,7 +1540,7 @@ export const SCENES = {
     if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
     if client.ns.rp then client.ns.rp.showIcon(false) end
     local CJ = client.ns.combatJuice
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     CJ.togglePanel()
     P.crop({ CJ.panel.frame }, 14)
   `, 'P.rpCrop'],
@@ -1555,7 +1555,7 @@ export const SCENES = {
     if client.ns.rp then client.ns.rp.showIcon(false) end
     local CJ = client.ns.combatJuice
     local t = client.env.GetTime()
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     CJ.setOption("style", "organic")
     CJ.setOption("timers", "low")
     client.unitAuras = {
@@ -1586,7 +1586,7 @@ export const SCENES = {
     if client.ns.rp then client.ns.rp.showIcon(false) end
     local CJ = client.ns.combatJuice
     local t = client.env.GetTime()
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     CJ.setOption("style", "organic")
     CJ.setOption("timers", "low")
     client.unitAuras = {
@@ -1621,7 +1621,7 @@ export const SCENES = {
     if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
     if client.ns.rp then client.ns.rp.showIcon(false) end
     local CJ = client.ns.combatJuice
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     CJ.togglePanel()
     P.crop({ CJ.panel.frame }, 14)
   `, 'P.rpCrop'],
@@ -1636,7 +1636,7 @@ export const SCENES = {
     local CJ = client.ns.combatJuice
     P.clock = client.env.GetTime()
     client.env.GetTime = function() return P.clock end
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     CJ.setOption("style", "organic")
     CJ.setOption("timers", "low")
     client.unitAuras = {
@@ -1692,7 +1692,7 @@ export const SCENES = {
     local CJ = client.ns.combatJuice
     local UI = client.env.UIParent
     local t = client.env.GetTime()
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     client.unitAuras = {
       player = {
         HELPFUL = {
@@ -1720,7 +1720,7 @@ export const SCENES = {
     if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
     if client.ns.rp then client.ns.rp.showIcon(false) end
     local CJ = client.ns.combatJuice
-    CJ.resetDefaults()
+    CJ.resetDefaults(); CJ.setOption("enabled", true)
     CJ.togglePanel()
     P.crop({ CJ.panel.frame }, 14)
   `, 'P.rpCrop'],

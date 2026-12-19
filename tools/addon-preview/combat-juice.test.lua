@@ -183,6 +183,7 @@ check(hud ~= nil, "HUD overlay frame FantasyForceCombatJuiceHUD exists")
 check(not hud._mouse, "HUD overlay is strictly click-through (EnableMouse(false))")
 check(not shown(hud), "HUD waits hidden at idle (0 idle CPU cost)")
 check(not FakeGame.update(M, 1 / 60) or not shown(hud), "OnUpdate does not run HUD when idle")
+check(M.env.FantasyForceCharDB.combatJuice.enabled == false, "Combat Juice defaults to OFF until toggled on"); CJ.setOption("enabled", true)
 check(M.env.FantasyForceCharDB.combatJuice.hyperHdr == true, "HyperHDR Edge Boost defaults to true")
 check(M.env.FantasyForceCharDB.combatJuice.style == "organic", "Default HUD style is 'organic' (Organic Arts)")
 check(M.env.FantasyForceCharDB.combatJuice.timers == "low", "Default HUD timers is 'low'")
@@ -280,7 +281,7 @@ end
 -- ------------------------------------------------------------ 3. 32:9 Ultrawide (3840x1080), Asymmetric Edge Weights, Broken Tiling & Corner Blooms --
 do
   local UW = mk("Ultrawidemage", { screen = { w = 3840, h = 1080 } })
-  local UCJ = UW.ns.combatJuice
+  local UCJ = UW.ns.combatJuice; UCJ.setOption("enabled", true)
   check(type(UCJ.edgeStrips) == "table" and UCJ.edgeStrips.top and UCJ.edgeStrips.bottom and UCJ.edgeStrips.left and UCJ.edgeStrips.right,
     "4 dedicated flush animated edge flipbook strips exist (top/bottom/left/right)")
   check(type(UCJ.edgeLayer2) == "table" and UCJ.edgeLayer2.top and UCJ.edgeLayer2.bottom and UCJ.edgeLayer2.left and UCJ.edgeLayer2.right,
@@ -1154,7 +1155,7 @@ do
 
   FakeGame.click(M, CJ.panel.resetBtn)
   local cfg = M.env.FantasyForceCharDB.combatJuice
-  check(cfg.enabled == true and cfg.audio == true and cfg.vignettes == true and cfg.hyperHdr == true
+  check(cfg.enabled == false and cfg.audio == true and cfg.vignettes == true and cfg.hyperHdr == true
     and cfg.intensity == "balanced" and cfg.style == "organic" and cfg.timers == "low",
     "Reset Defaults restores all settings including style='organic' and timers='low'")
 
@@ -1249,7 +1250,7 @@ do
   B33.ns.secret = function(v) return v == SECRET end
   B33.fire("PLAYER_LOGIN")
   run(1)
-  local BCJ = B33.ns.combatJuice
+  local BCJ = B33.ns.combatJuice; BCJ.setOption("enabled", true)
   local bhud = B33.env.FantasyForceCombatJuiceHUD
 
   -- 16a. resolveSpellName: Fire Blast (10199) cast right after Arcane Blast (30451) must NOT inherit stale castSpell!
