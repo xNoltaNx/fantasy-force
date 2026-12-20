@@ -488,14 +488,18 @@ end
 -- Recent /roll and dungeon Need/Greed tracker (RpRollReact.lua): read-only addon frame, zero auto-chat.
 do
   local rollEv = newFrame("Frame")
-  if rollEv and type(ns.RpRollReact) == "table" then
-    for _, e in ipairs(ns.RpRollReact.EVENTS or { "CHAT_MSG_SYSTEM", "CHAT_MSG_LOOT" }) do
+  if rollEv and (type(ns.RpRollReact) == "table" or type(ns.RpDeathroll) == "table") then
+    for _, e in ipairs((type(ns.RpRollReact) == "table" and ns.RpRollReact.EVENTS) or { "CHAT_MSG_SYSTEM", "CHAT_MSG_LOOT" }) do
       pcall(rollEv.RegisterEvent, rollEv, e)
     end
     rollEv:SetScript("OnEvent", function(_, event, text, author)
       local RR = ns.RpRollReact
       if RR and type(RR.event) == "function" then
         pcall(RR.event, event, text, author, now())
+      end
+      if event == "CHAT_MSG_SYSTEM" and type(ns.RpDeathroll) == "table" and type(ns.RpDeathroll.onSystemRoll) == "function" then
+        local okDr, hint = pcall(ns.RpDeathroll.onSystemRoll, text, rp.me(), now())
+        if okDr and type(hint) == "string" and hint ~= "" then print_(hint) end
       end
     end)
   end
@@ -1267,6 +1271,62 @@ function rp.sendRoll(shift, alt)
   local rollSit = { key = "roll", label = "Roll", lines = { line } }
   local why = rp.say(line, rp.channel(shift, rollSit), alt, rollSit, false)
   if not why then RR.consume(t) end
+  return why
+end
+
+-- /rp gamble [wager|reset|status] (also /rp deathroll, /rp dr, /rp bet): context-driven interactive Deathroll RP.
+function rp.sendGamble(rest, shift, alt)
+  local DR = ns.RpDeathroll
+  if type(DR) ~= "table" then return "Deathroll isn't loaded here." end
+  local t = now()
+  local args = DR.parseArgs(rest)
+  if args.cmd == "reset" then
+    local had = DR.game ~= nil
+    DR.reset()
+    return had and "[Deathroll] Game cancelled." or "[Deathroll] No active game to reset."
+  end
+  if args.cmd == "status" then
+    return DR.statusText(t)
+  end
+
+  local act, poolKey
+  if args.explicit then
+    act = "offer"
+  else
+    act, poolKey = DR.action(t)
+  end
+
+  if act == "offer" then
+    local opp = friendlyPlayerTarget()
+    if opp then
+      local isSelf = try(UnitIsUnit, "target", "player")
+      if not isSecret(isSelf) and isSelf then opp = nil end
+    end
+    local game = DR.start({ opponent = opp, wager = args.wagerText, startMax = args.startMax }, t)
+    local offerPool = game.opponent and "offer_target" or "offer_open"
+    local ctx = { opponent = game.opponent, cap = game.cap, wager = game.wager }
+    local line, allLines = DR.pick(rp.who(), offerPool, ctx, initDB(), nil, { preferEmote = alt and true or false })
+    if not line then return "Deathroll has no lines for this voice." end
+    local drSit = { key = "gamble", label = "Deathroll", lines = allLines }
+    local why = rp.say(line, rp.channel(shift, drSit), alt, drSit, false)
+    if not why then try(RandomRoll, 1, game.startMax) end
+    return why
+  end
+
+  local game = DR.game
+  if not game then return nil end
+  local ctx = { opponent = game.opponent, cap = game.cap, wager = game.wager }
+  local line, allLines = DR.pick(rp.who(), poolKey, ctx, initDB(), nil, { preferEmote = alt and true or false })
+  if not line then return "Deathroll has no lines for this voice." end
+  local drSit = { key = "gamble", label = "Deathroll", lines = allLines }
+  local why = rp.say(line, rp.channel(shift, drSit), alt, drSit, false)
+  if not why then
+    if act == "roll" then
+      try(RandomRoll, 1, game.cap)
+    elseif act == "win" or act == "lose" then
+      DR.reset()
+    end
+  end
   return why
 end
 
@@ -2219,6 +2279,7 @@ rp.COMMANDS = {
   { "/rp <situation> <n>", "That situation's nth line" },
   { "/rp guild", "Praise or call out your targeted player's guild (also /rp praise, /rp banner)" },
   { "/rp roll", "Comment on recent /roll or dungeon Need/Greed rolls (also /rp rolls, /rp dice)" },
+  { "/rp gamble [wager|reset|status]", "Interactive Deathroll gambling RP (also /rp deathroll, /rp dr, /rp bet)" },
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },
@@ -2305,6 +2366,8 @@ if type(SlashCmdList) == "table" then
       elseif p.verb == "autoyell" then
         if ns.RpAutoYell and ns.RpAutoYell.slash then said = ns.RpAutoYell.slash(p.rest)
         else said = "Smart auto-yell isn't loaded here." end
+      elseif p.verb == "gamble" then
+        said = rp.sendGamble(p.rest, rp.shift(), rp.alt())
       elseif p.verb == "restore" then
         if ui.confirmTyped("rprestore", "Put back the built-in lines? Your own lines and situations go.", function()
           R.restore(initDB(), rp.who())
