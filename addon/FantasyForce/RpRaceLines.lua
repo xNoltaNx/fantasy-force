@@ -255,7 +255,7 @@ RL.RACE_LINES.SHARED.bye = {
     },
     jovial = {
       { "emote", "waves with a whole long arm, grinning. \"Go well, {pal}! If the loa are kind, we will share a fish fry soon!\"", "WAVE" },
-      { "say", "Off you go! Tell everyone in Sen'jin Village that I am still the handsomest troll in Durotar!", "LAUGH" },
+      { "say", "Off you go! Tell everyone in Sen'jin Village that I am still the finest troll in Durotar!", "LAUGH" },
       { "emote", "claps a big hand on the shoulder of %t. \"Until next time, {pal}. Save me some rum!\"" },
     },
     spiritual = {
@@ -10060,7 +10060,7 @@ RL.RACE_LINES.WARRIOR.aggro = {
       { "emote", "steps in front of %t and sneers over the tusks. \"Here. Come on.\"" },
     },
     jovial = {
-      { "emote", "waves both arms at the beast, grinning. \"Over here, big fella! Look! A handsome troll! Much tastier than my allies!\"" },
+      { "emote", "waves both arms at the beast, grinning. \"Over here, big beast! Look! A prime troll! Much tastier than my allies!\"" },
       { "say", "Yoo-hoo! Not them, me! I am the fun troll!" },
       { "emote", "bows at %t and pats the chest. \"Pick on this troll instead! I regenerate!\"" },
     },

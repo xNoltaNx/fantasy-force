@@ -1540,7 +1540,7 @@ addVoices("moltencore", {
     },
     eccentric = {
       { "say", "Greetings in Molten Core, {pal}! Did you know molten giants chime like giant brass bells if you toss a pebble at them?", "WAVE" },
-      { "emote", "beams delightedly at a bubbling Molten Core magma pool. \"Liquid stone glowing like liquid sunset - extraordinary!\"", "WAVE" },
+      { "emote", "beams delightedly at a bubbling Molten Core magma pool. \"Liquid stone glowing like liquid embers - extraordinary!\"", "WAVE" },
     },
     zealous = {
       { "say", "Stand fearless in Molten Core's inferno, {pal}! Neither Firelord nor elemental wrath can melt righteous conviction!", "SALUTE" },
