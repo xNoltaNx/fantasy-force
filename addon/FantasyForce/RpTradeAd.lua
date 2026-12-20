@@ -303,7 +303,7 @@ TA.SPOTLIGHTS = {
   },
 }
 
--- ---------------------------------------------------- all 7 RP voice lines --
+-- --------------------------------------------------- all 13 RP voice lines --
 -- Plain ASCII, gender-neutral, zero TALK anim tokens, compact so links and recipes fit comfortably inside 255 bytes.
 -- Race tokens ({spirits}, {pal}, {race}, {home}, {folk}) and race accent apply ONLY to lead and tail.
 TA.VOICE_LINES = {
@@ -349,9 +349,45 @@ TA.VOICE_LINES = {
     { lead = "Guided by {spirits}, open for",    tail = "May it keep you safe." },
     { lead = "Humble hands ready for",           tail = "Blessings on your road." },
   },
+  explorer = {
+    { lead = "Fresh from the frontier -",        tail = "Trail-tested gear for the road!" },
+    { lead = "Field notes open for",             tail = "Pack smart and explore farther!" },
+    { lead = "Expedition grade craft:",          tail = "Built for wild trails, {pal}!" },
+    { lead = "Gear up for the next trek with",   tail = "Rare patterns from across the map!" },
+  },
+  refined = {
+    { lead = "Bespoke work of distinction -",    tail = "Naturally, only the finest finish." },
+    { lead = "For discerning travelers,",        tail = "Impeccable taste, minimal fuss." },
+    { lead = "At your leisure, consider",        tail = "Crafted with proper decorum." },
+    { lead = "An exquisite selection of",        tail = "Do send word when convenient." },
+  },
+  eccentric = {
+    { lead = "Ooh! Freshly tinkered",            tail = "Only minor sparks, totally safe!" },
+    { lead = "Marvelous news! Open for",         tail = "Shiny results and quirky precision!" },
+    { lead = "Step into the workshop for",       tail = "Guaranteed to dazzle, {pal}!" },
+    { lead = "Wildly clever craft ready:",       tail = "Bring mats and witness genius!" },
+  },
+  zealous = {
+    { lead = "Forge your triumph with",          tail = "Stand blazing against the dark!" },
+    { lead = "By righteous fire, I offer",       tail = "Arm yourself for glory!" },
+    { lead = "Strike true! Claim power via",     tail = "Victory favors the prepared!" },
+    { lead = "In fierce devotion, open for",     tail = "Bring mats and rise unbroken!" },
+  },
+  grizzled = {
+    { lead = "Gear check. Open for",             tail = "Bring mats. No drama." },
+    { lead = "Keep your kit sharp with",         tail = "Tough work for tough fights." },
+    { lead = "Veteran bench open:",              tail = "Solid craft. Keeps you breathing." },
+    { lead = "Skip the junk. Get",               tail = "Built to last a real raid." },
+  },
+  humble = {
+    { lead = "Oh, glad to help with",            tail = "I will do my very best for you!" },
+    { lead = "Kindly offering help with",        tail = "Always happy to craft for {folk}." },
+    { lead = "If you need a hand with",          tail = "Every stitch made with care." },
+    { lead = "Warm greetings! Ready for",        tail = "Please whisper anytime, {pal}." },
+  },
 }
 
--- ------------------------------------------- Mage delivery voice lines (all 7) --
+-- ------------------------------------------ Mage delivery voice lines (all 13) --
 -- Plain ASCII, gender-neutral, zero TALK anim tokens, lore-rich "will travel to deliver" lines.
 -- Race tokens and race accent apply ONLY to lead and tail (exact city names & Water/Food stay crisp).
 TA.MAGE_VOICE_LINES = {
@@ -396,6 +432,42 @@ TA.MAGE_VOICE_LINES = {
     { lead = "Walk in peace, {pal}. I gladly travel to bring",   tail = "Every journey and every cup is blessed." },
     { lead = "Guided by {spirits}, I will journey to your doorstep with", tail = "Safe roads and full flasks to you." },
     { lead = "No soul goes thirsty on my watch - traveling out with", tail = "Offered in gratitude wherever you stand." },
+  },
+  explorer = {
+    { lead = "Map in hand! I will trek straight to your camp with", tail = "Any trail, any zone - frontier delivery!" },
+    { lead = "Stranded off the beaten path? Traveling out with",    tail = "Call your landmark, {pal}, and I am on my way!" },
+    { lead = "Trailblazer mage on dispatch:",                       tail = "Fresh supplies and swift portals right to you!" },
+    { lead = "No corner of {land} is too far - bringing you",       tail = "Expedition courier ready to roll!" },
+  },
+  refined = {
+    { lead = "No need to trudge in the dust - I arrive with",       tail = "Civilized transit and chilled refreshment." },
+    { lead = "Private arcane carriage at your beck with",           tail = "Do send your location, and I shall attend." },
+    { lead = "First-class doorstep conveyance:",                    tail = "Prompt, poised, and utterly effortless." },
+    { lead = "Allow me to spare your boots - traveling out with",   tail = "Proper service wherever you stand." },
+  },
+  eccentric = {
+    { lead = "Zoom! Folding space straight to your boots with",     tail = "Cold drinks, wiggly portals, zero walking!" },
+    { lead = "Who needs roads?! Popping right over to you with",    tail = "Shout your spot, {pal} - I love a field trip!" },
+    { lead = "Experimental doorstep mage delivery:",                tail = "Guaranteed to land mostly upright!" },
+    { lead = "Out of mana in the middle of nowhere? Bringing",      tail = "Quick blink and fresh flasks on the double!" },
+  },
+  zealous = {
+    { lead = "No champion halts for thirst - I march to you with",  tail = "Call your post and I will bring the fire!" },
+    { lead = "Onward without delay! Traveling to your line with",   tail = "Swift passage and full flasks for the fight!" },
+    { lead = "Unstoppable arcane courier ready:",                   tail = "Stand your ground - I ride to your side!" },
+    { lead = "By blazing duty, I will journey anywhere with",       tail = "Summon me and keep the crusade moving!" },
+  },
+  grizzled = {
+    { lead = "Hold your spot - I will haul right out to you with",  tail = "Send your zone. Fast drop, no chatter." },
+    { lead = "Save the hike. Veteran mage delivering",              tail = "Cold flasks, quick port, back to the fight." },
+    { lead = "Field resupply on call:",                             tail = "Tell me where you are camped and I am there." },
+    { lead = "Running dry out in {land}? Traveling to bring",       tail = "No soldier walks home thirsty on my shift." },
+  },
+  humble = {
+    { lead = "Oh, please do not walk all this way - I bring",       tail = "Happy to travel right to you, {pal}!" },
+    { lead = "Glad to spare your feet! Coming to your camp with",   tail = "Just whisper where you are, no trouble at all." },
+    { lead = "Kind doorstep mage happy to help:",                   tail = "I will gladly ride or port straight over!" },
+    { lead = "Need refreshment on the road? I will travel with",    tail = "Brought right to your side with care." },
   },
 }
 

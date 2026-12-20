@@ -109,6 +109,12 @@ EL.BOSSES = {
     grim = { { "emote", "levels a cold glare at Hogger. \"Laugh if you want - Hogger buries the careless. Watch the stun and pull clean.\"", "NOD" } },
     jovial = { { "emote", "chuckles warmly and points at Hogger. \"Behold, the true final boss of Elwynn Forest! Watch the Headbutt, {pal}, or we make the wanted poster!\"", "POINT" } },
     spiritual = { { "say", "Even a wild Riverpaw brute like Hogger deserves caution. May {spirits} steady our footing against that heavy stun.", "NOD" } },
+    explorer = { { "emote", "taps an Elwynn trail map pointing at Hogger. \"Field legend right here! Hogger's Headbutt drops careless scouts - clear the gnoll pack first!\"", "POINT" } },
+    refined = { { "emote", "raises a poised brow at Hogger. \"Ah, Elwynn's most notorious rustic. Do avoid that dreadfully uncouth Headbutt and clear the rabble.\"", "NOD" } },
+    eccentric = { { "emote", "scribbles wildly while staring at Hogger. \"Marvelous cranium density! Mind Hogger's stun-bonk and the gnoll chorus line!\"", "POINT" } },
+    zealous = { { "emote", "points with fierce resolve at Hogger. \"Break the Riverpaw scourge of Elwynn! Stand firm against that brutal Headbutt and crush the pack!\"", "ROAR" } },
+    grizzled = { { "say", "Hogger. Clear the pack, eat no free Headbutt, take the bounty. Simple.", "NOD" } },
+    humble = { { "emote", "tugs a sleeve gently facing Hogger. \"Oh my, the famous Hogger! Please watch out for that dizzying Headbutt and the extra gnolls.\"", "POINT" } },
   },
   stitches = {
     honorable = { { "emote", "plants the boots firmly before Stitches. \"Abercrombie's abomination walks the Darkshire road! Keep clear of that massive Cleave.\"", "POINT" } },
@@ -118,6 +124,12 @@ EL.BOSSES = {
     grim = { { "emote", "grips a weapon tighter at the sight of Stitches. \"Stitches cleaves straight through careless lines. Stand behind and cut the seams.\"", "NOD" } },
     jovial = { { "emote", "eyeballs Stitches with a nervous grin. \"Somebody forgot to tip the Duskwood tailor! Stay off the front arc, {pal} - Stitches cleaves hard!\"", "POINT" } },
     spiritual = { { "say", "What grim magic bound Stitches to torment Duskwood. May {spirits} guide our blades behind that terrible Cleave and bring rest.", "NOD" } },
+    explorer = { { "emote", "sketches quickly facing Stitches on the Darkshire road. \"Abercrombie's giant patchwork terror! Stay behind Stitches so that massive Cleave misses!\"", "POINT" } },
+    refined = { { "emote", "grimaces politely at Stitches. \"Appalling tailoring, truly. One strongly recommends standing well behind that vulgar frontal Cleave.\"", "NOD" } },
+    eccentric = { { "emote", "bounces eagerly eyeing Stitches's seams. \"Count those mismatched elbows! Stay off the front arc or Stitches will cleave us into mittens!\"", "POINT" } },
+    zealous = { { "emote", "raises steel high against Stitches. \"Purge Abercrombie's stitched abomination from Duskwood! Flank the beast and end that ruinous Cleave!\"", "ROAR" } },
+    grizzled = { { "say", "Stitches on the road. Tank faces it away, everyone else behind. Eat a Cleave and you drop.", "NOD" } },
+    humble = { { "emote", "steps cautiously aside from Stitches. \"Oh goodness, that Cleave looks dreadful - let us stay safely behind Stitches and help Darkshire!\"", "POINT" } },
   },
   morladim = {
     honorable = { { "emote", "salutes solemnly toward Mor'Ladim. \"Morgan Ladimore, a fallen paladin cursed at Raven Hill. Respect the heavy Cleave and grant peace.\"", "SALUTE" } },
@@ -127,6 +139,12 @@ EL.BOSSES = {
     grim = { { "emote", "nods grimly toward Mor'Ladim. \"A cursed knight who cuts down wanderers in the dark. Clear space first and watch that Bone Armor.\"", "NOD" } },
     jovial = { { "emote", "gives Mor'Ladim a wary wave. \"Careful around Raven Hill's most famous patrol, {pal}! Mor'Ladim's blade cleaves and never asks first.\"", "POINT" } },
     spiritual = { { "emote", "bows the head softly toward Mor'Ladim. \"A tormented soul bound to Raven Hill's stones. May {spirits} shatter the curse and bring quiet rest.\"", "NOD" } },
+    explorer = { { "emote", "checks a Raven Hill field chart pointing at Mor'Ladim. \"Famous graveyard roamer! Strip that Bone Armor and stay clear of Mor'Ladim's Cleave!\"", "POINT" } },
+    refined = { { "emote", "offers Mor'Ladim a crisp, solemn nod. \"Tragic old knight of Raven Hill. Dispel the Bone Armor cleanly and avoid that sweeping Cleave.\"", "SALUTE" } },
+    eccentric = { { "emote", "peers fascinated at Mor'Ladim's glowing ribs. \"Ooh, self-plating Bone Armor! Peel it off fast and watch those wide ghostly sword swings!\"", "POINT" } },
+    zealous = { { "emote", "points sharply across Raven Hill at Mor'Ladim. \"Break Mor'Ladim's Bone Armor and free Raven Hill from this restless blade!\"", "ROAR" } },
+    grizzled = { { "say", "Mor'Ladim patrols wide. Clear graves first, strip Bone Armor, stay off the Cleave.", "NOD" } },
+    humble = { { "emote", "looks gently toward Mor'Ladim. \"Poor cursed soul of Raven Hill... let us stay clear of that Cleave and bring Mor'Ladim peace.\"", "NOD" } },
   },
   bangalash = {
     honorable = { { "emote", "tracks King Bangalash with a steady eye. \"The white tiger king of Stranglethorn! Brace for the leap and prepare for summoned panthers.\"", "POINT" } },
@@ -136,6 +154,12 @@ EL.BOSSES = {
     grim = { { "emote", "checks the treeline around King Bangalash. \"Fast claws, deep bleeds, and panthers from the brush. Keep backs clear on Bangalash.\"", "NOD" } },
     jovial = { { "emote", "grins at King Bangalash from a safe pace back. \"Here kitty, kitty! Watch the Pounce and the backup cats, {pal} - Hemet wants that pelt whole!\"", "POINT" } },
     spiritual = { { "say", "King Bangalash rules Stranglethorn's hill with ancient fury. Honor the hunt, mend the bleeds, and stand ready for the pack.", "NOD" } },
+    explorer = { { "emote", "raises a spyglass toward King Bangalash. \"Stranglethorn's white tiger legend! Watch the opening leap and brace when extra panthers join the hill!\"", "POINT" } },
+    refined = { { "emote", "admires King Bangalash's pale coat from afar. \"A regal feline, yet dreadfully sharp. Mend the bleeds and tidy up those sudden panthers.\"", "NOD" } },
+    eccentric = { { "emote", "grins wildly at King Bangalash. \"Snow-white jungle apex cat with stealthy backup kitties! Bandage the scratches and watch the bushes!\"", "POINT" } },
+    zealous = { { "emote", "points boldly up the ridge at King Bangalash. \"Claim Stranglethorn's crown trophy! Endure the fierce pounce and cut down every summoned panther!\"", "ROAR" } },
+    grizzled = { { "say", "Bangalash hits fast, bleeds deep, and whistles up panthers. Keep backs clear and finish clean.", "NOD" } },
+    humble = { { "emote", "watches the ridge carefully near King Bangalash. \"My word, such a fierce white tiger - please watch the bleeds and those sneaky panthers!\"", "POINT" } },
   },
   devilsaur = {
     honorable = { { "emote", "points sharply at %t. \"Un'Goro's apex predator! Watch the ground shake, brace for Fear, and never let %t corner a healer.\"", "POINT" } },
@@ -145,6 +169,12 @@ EL.BOSSES = {
     grim = { { "emote", "eyes the jaws of %t without flinching. \"%t hits like a siege ram and scatters packs with Fear. Keep your back out of the tar pits.\"", "NOD" } },
     jovial = { { "emote", "waves excitedly toward %t. \"Biggest sneaky lizard in Un'Goro, {pal}! Watch for %t's Fear roar - and hey, walking pair of epic gloves right there!\"", "CHEER" } },
     spiritual = { { "say", "Primal thunder walks in %t across Un'Goro's crater. May {spirits} calm our hearts against the roar and steady our strike.", "NOD" } },
+    explorer = { { "emote", "beams brightly pointing at %t. \"Un'Goro's towering apex hunter! Stay clear of extra crater packs when %t unleashes that Fear roar!\"", "POINT" } },
+    refined = { { "emote", "adjusts a cuff calmly eyeing %t. \"Astonishingly quiet for a creature the size of a manor. Do brace against %t's uncivilized Fear roar.\"", "NOD" } },
+    eccentric = { { "emote", "flails excitedly toward %t. \"How does a giant silent lizard tiptoe through Un'Goro?! Brace for Fear and save that glorious leather!\"", "CHEER" } },
+    zealous = { { "emote", "roars back across the crater at %t. \"Stand fearless before Un'Goro's titan! Shrug off %t's roar and topple this ancient beast!\"", "ROAR" } },
+    grizzled = { { "say", "%t sneaks up silent and fears you into extra packs. Clear room first, skin it after.", "NOD" } },
+    humble = { { "emote", "swallows nervously looking up at %t. \"Oh dear, %t is awfully tall! Please watch out for that scary Fear roar and keep close!\"", "POINT" } },
   },
   azuregos = {
     honorable = { { "emote", "raises a firm signal toward Azuregos. \"Keeper of Azshara's arcane relics! Stop casting during Spell Reflection and brace for Arcane Vacuum.\"", "POINT" } },
@@ -154,6 +184,12 @@ EL.BOSSES = {
     grim = { { "emote", "studies Azuregos's frost-rimmed scales. \"Azuregos teleports the raid in and freezes the slow. Hold casts on Reflection and watch threat.\"", "NOD" } },
     jovial = { { "emote", "grins up at Azuregos. \"Do not nuke into Azuregos's shiny mirror bubble, {pal}! Oh, and watch out for the surprise teleport hug!\"", "POINT" } },
     spiritual = { { "say", "Azuregos guards lost magic with stern resolve. Discipline your hands on Reflection, step past the cold breath, and walk with {spirits}.", "NOD" } },
+    explorer = { { "emote", "flips open an Azshara notebook pointing at Azuregos. \"Ancient blue wyrm relic-keeper! Halt spells on Spell Reflection and dodge Mana Storm!\"", "POINT" } },
+    refined = { { "emote", "inclines the head politely toward Azuregos. \"A distinguished blue dragon, if terribly frosty. Cease casting during Reflection and sidestep Mana Storm.\"", "NOD" } },
+    eccentric = { { "emote", "cackles with glee pointing at Azuregos. \"Ooh, bouncy magic mirrors and surprise vacuum teleports! Stop zapping Reflection or you fry yourself!\"", "POINT" } },
+    zealous = { { "emote", "points sharply across Azshara at Azuregos. \"Break Azuregos's arcane vigilance! Hold fire on Spell Reflection, endure the frost, and triumph!\"", "ROAR" } },
+    grizzled = { { "say", "Azuregos: stop casting on Reflection, step out of Mana Storm, brace for the teleport pull.", "NOD" } },
+    humble = { { "emote", "waves a cautious hand near Azuregos. \"Please pause spells when that mirror shield glows, {pal} - Azuregos hits terribly hard!\"", "POINT" } },
   },
   kazzak = {
     honorable = { { "emote", "points steadily at Lord Kazzak. \"Legion Doom Lord of the Blasted Lands! Nobody may fall - every death heals Kazzak, and dispel Twisted Reflection fast!\"", "POINT" } },
@@ -163,6 +199,12 @@ EL.BOSSES = {
     grim = { { "emote", "locks eyes on Lord Kazzak. \"Deaths heal Kazzak. Twisted Reflection heals Kazzak. Three minutes and Supreme Mode kills everyone. Play clean.\"", "NOD" } },
     jovial = { { "emote", "points briskly at Lord Kazzak. \"No napping on Lord Kazzak, {pal}! Dispel Twisted Reflection pronto and stay upright before Supreme Mode ruins the party!\"", "POINT" } },
     spiritual = { { "say", "Lord Kazzak draws wicked strength from fallen souls. Cleanse Twisted Reflection swiftly, shield the line from shadow, and trust {spirits}.", "NOD" } },
+    explorer = { { "emote", "points urgently at Lord Kazzak. \"Blasted Lands Doom Lord! Zero deaths allowed - every fall heals Kazzak, so dispel Twisted Reflection on sight!\"", "POINT" } },
+    refined = { { "emote", "frowns with icy distaste at Lord Kazzak. \"How dreadfully ill-mannered to heal on casualties. Dispel Twisted Reflection at once and stay upright.\"", "NOD" } },
+    eccentric = { { "emote", "taps a pocket timer wildly facing Lord Kazzak. \"Tick-tock before Supreme Mode! Wipe Twisted Reflection fast and nobody fall over - Kazzak snacks on ghosts!\"", "POINT" } },
+    zealous = { { "emote", "roars righteous fire at Lord Kazzak. \"Deny this Legion Doom Lord a single soul! Purge Twisted Reflection and shatter Kazzak before Supreme Mode!\"", "ROAR" } },
+    grizzled = { { "say", "Kazzak: nobody dies, dispel Twisted Reflection instant, beat the three-minute Supreme clock.", "NOD" } },
+    humble = { { "emote", "clasps both hands earnestly facing Lord Kazzak. \"Please stay safe and dispel Twisted Reflection right away - we must not let Kazzak heal!\"", "POINT" } },
   },
   nightmare_dragon = {
     honorable = { { "emote", "signals cleanly toward %t. \"A corrupted Guardian of the Dream! Stay off the tail, dodge the creeping Seeping Fog, and swap tanks on the breath.\"", "POINT" } },
@@ -172,6 +214,12 @@ EL.BOSSES = {
     grim = { { "emote", "tightens the grip while watching %t. \"Nightmare dragons punish sloppy footing. Dodge Seeping Fog, hold the flanks, and manage the breath debuff.\"", "NOD" } },
     jovial = { { "emote", "points playfully at %t. \"Time to wake %t up from a bad dream, {pal}! Dodge the spooky green nap-clouds and keep clear of the tail!\"", "POINT" } },
     spiritual = { { "say", "Sorrow clouds %t, once a pure guardian of the Dream. Sidestep the sleep mist with grace and free this spirit with {spirits}' aid.", "NOD" } },
+    explorer = { { "emote", "marks a Great Tree chart pointing at %t. \"Corrupted Emerald Dream dragon! Stay on the flanks, swap on breath stacks, and dodge Seeping Fog!\"", "POINT" } },
+    refined = { { "emote", "eyes the drifting green mist around %t. \"Sleeping during combat is frightfully poor form. Evade the Seeping Fog and mind %t's tail.\"", "NOD" } },
+    eccentric = { { "emote", "waves a hand through the air near %t. \"Ooh, floating green nap-clouds from the Nightmare! Dodge the foggy pillows and hug %t's sides!\"", "POINT" } },
+    zealous = { { "emote", "points fiercely beneath the Great Tree at %t. \"Cleanse this Emerald Nightmare corruption! Outmaneuver Seeping Fog and strike %t down!\"", "ROAR" } },
+    grizzled = { { "say", "Nightmare dragon %t: stay off tail, swap tanks on breath stacks, walk around green sleep fog.", "NOD" } },
+    humble = { { "emote", "glances gently at %t beneath the boughs. \"How sad to see a Dream guardian corrupted... let us dodge the sleep fog and bring %t peace.\"", "POINT" } },
   },
 
   -- ------------------------------------------------- Iconic Dungeon Bosses (14) --
@@ -183,6 +231,12 @@ EL.BOSSES = {
     grim = { { "emote", "stares coldly across the ship deck at Edwin VanCleef. \"VanCleef's vengeance built a pirate navy. Watch your flanks when the hidden guards jump in.\"", "NOD" } },
     jovial = { { "emote", "grins across the pirate ship at Edwin VanCleef. \"Nice red bandana, VanCleef! Watch out at half health, {pal} - sneaky buddies love crashing this fight!\"", "POINT" } },
     spiritual = { { "say", "Bitterness twisted Edwin VanCleef from builder to bandit. Hold steady when the hidden guards strike, and let {spirits} guard our backs.", "NOD" } },
+    explorer = { { "emote", "checks the warship rigging facing Edwin VanCleef. \"Architect turned pirate captain! Save control for the stealthed Blackguards at half health!\"", "POINT" } },
+    refined = { { "emote", "appraises the juggernaught deck before Edwin VanCleef. \"A stonemason's guild dispute gone dreadfully nautical. Watch for hidden guards at half health.\"", "NOD" } },
+    eccentric = { { "emote", "claps eagerly at Edwin VanCleef's ship. \"A secret underground pirate boat! Wait for the pop-out Blackguard ambush halfway through!\"", "CHEER" } },
+    zealous = { { "emote", "points across the deck at Edwin VanCleef. \"Shatter the Defias mutiny here! Cut down VanCleef and every skulking Blackguard!\"", "ROAR" } },
+    grizzled = { { "say", "VanCleef pops stealthed Blackguards at half health. Hold crowd control, keep healers safe.", "NOD" } },
+    humble = { { "emote", "glances carefully around the deck near Edwin VanCleef. \"What a sad turn from honest stonemason... please watch out for hidden guards at half health!\"", "POINT" } },
   },
   cookie = {
     honorable = { { "emote", "points toward Cookie on the ship deck. \"The Defias ship's cook! Interrupt Cookie's Cooking heal and cleanse Acid Splash swiftly.\"", "POINT" } },
@@ -192,6 +246,12 @@ EL.BOSSES = {
     grim = { { "emote", "shakes the head slowly at Cookie. \"Laugh at the rolling pin later. Kick the heal, wipe the acid, and finish the murloc.\"", "NOD" } },
     jovial = { { "emote", "grins brightly at Cookie. \"Order up! Do not let Cookie finish that healing stew, {pal}, and watch out for the spicy Acid Splash!\"", "CHEER" } },
     spiritual = { { "say", "Even in a pirate cove, a murloc cook guards the galley fiercely. Interrupt the mending chant and shield against the acid.", "NOD" } },
+    explorer = { { "emote", "grins into a field log pointing at Cookie. \"Rare pirate murloc chef! Kick Cookie's healing stew cast and cleanse that Acid Splash!\"", "POINT" } },
+    refined = { { "emote", "wrinkles a nose politely at Cookie's cauldron. \"A murloc in the galley is simply barbaric. Interrupt the restorative soup and wipe away that acid.\"", "NOD" } },
+    eccentric = { { "emote", "sniffs excitedly toward Cookie's bubbling pot. \"Murloc culinary alchemy with corrosive gravy! Kick the heal and definitely do NOT sample the stew!\"", "CHEER" } },
+    zealous = { { "emote", "points sharply at Cookie on the deck. \"Silence that foul galley brew! Interrupt Cookie's heal and scour the Defias hold!\"", "ROAR" } },
+    grizzled = { { "say", "Cookie heals with cooking spells and splashes acid. Kick the heal, drop the murloc.", "NOD" } },
+    humble = { { "emote", "eyes Cookie's rolling pin nervously. \"Oh my, that murloc cook looks fiercely protective of the galley - let us interrupt the heal quickly!\"", "POINT" } },
   },
   smite = {
     honorable = { { "emote", "braces the stance facing Mr. Smite. \"First mate of the Defias ship! Expect a heavy stomp stun whenever Smite swaps weapons at the chest.\"", "POINT" } },
@@ -201,6 +261,12 @@ EL.BOSSES = {
     grim = { { "emote", "watches Mr. Smite's heavy arms. \"Stomp, swap weapons, hit harder. Keep heals ready for Smite's two-handed hammer phase.\"", "NOD" } },
     jovial = { { "emote", "points with a grin at Mr. Smite. \"Time to improvise, {pal}! Mr. Smite loves stomping everyone just to show off a shiny new hammer!\"", "POINT" } },
     spiritual = { { "say", "Mr. Smite fights with fierce tauren might turned pirate. Keep hearts calm through the stuns and mend swiftly when the great hammer falls.", "NOD" } },
+    explorer = { { "emote", "points from Mr. Smite to the weapon chest. \"Classic multi-phase encounter! Smite stomps everyone twice to grab heavier steel - keep heals ready!\"", "POINT" } },
+    refined = { { "emote", "sighs lightly facing Mr. Smite. \"Interrupting a duel twice to rummage in a trunk is rather rude. Brace for the stomp and that heavy hammer.\"", "NOD" } },
+    eccentric = { { "emote", "giggles with delight watching Mr. Smite. \"A pirate tauren with a whole wardrobe of smashy sticks! Brace for the stomp-freeze and hammer finale!\"", "CHEER" } },
+    zealous = { { "emote", "stands tall before Mr. Smite. \"Endure the pirate's thunderous stomp and shatter that two-handed hammer with iron will!\"", "ROAR" } },
+    grizzled = { { "say", "Smite stuns the group twice to swap weapons. Top the tank before the big hammer comes out.", "NOD" } },
+    humble = { { "emote", "braces gently facing Mr. Smite. \"Please keep the tank well-mended before each stomp - Mr. Smite's big hammer looks awfully heavy!\"", "POINT" } },
   },
   arugal = {
     honorable = { { "emote", "points up toward Archmage Arugal. \"The mad mage who loosed the Worgen on Silverpine! Watch the teleport ledges and control cursed allies.\"", "POINT" } },
@@ -210,6 +276,12 @@ EL.BOSSES = {
     grim = { { "emote", "glares up at Archmage Arugal. \"Keep line of sight tight on Arugal's Void Bolts. When an ally turns worgen, lock them down - do not kill them.\"", "NOD" } },
     jovial = { { "emote", "waves up at Archmage Arugal. \"Careful of the fur-growing curse, {pal}! If Arugal turns you into a worgen, promise not to bite the healer!\"", "POINT" } },
     spiritual = { { "say", "Madness consumed Archmage Arugal and cursed these halls. Shield against the shadow bolts and guard any companion struck by the feral hex.", "NOD" } },
+    explorer = { { "emote", "peers up at Archmage Arugal's rafters. \"Architect of Silverpine's Worgen curse! Line-of-sight those Void Bolts and control cursed teammates!\"", "POINT" } },
+    refined = { { "emote", "looks coolly up at Archmage Arugal's balcony. \"Teleporting onto ledges and cursing guests into hounds is appallingly uncouth. Duck the Void Bolts.\"", "NOD" } },
+    eccentric = { { "emote", "waves wildly up at Archmage Arugal. \"Extra-dimensional wolf-transmutation! Hide from the Void Bolts and polymorph anyone who suddenly grows a snout!\"", "POINT" } },
+    zealous = { { "emote", "points up at Archmage Arugal's perch. \"End Arugal's cursed sorcery! Break line of sight on Void Bolts and guard cursed allies until this madman falls!\"", "ROAR" } },
+    grizzled = { { "say", "Arugal blinks to ledges, throws hard Void Bolts, and turns allies into worgen. LoS bolts, CC the cursed.", "NOD" } },
+    humble = { { "emote", "looks worriedly up at Archmage Arugal. \"Oh dear, if Arugal's curse turns an ally into a worgen, please hold them safely without hurting them!\"", "POINT" } },
   },
   herod = {
     honorable = { { "emote", "salutes the Scarlet Champion Herod. \"A proud warrior of the Armory! Give wide berth when Herod cries Blades of Light and spins.\"", "SALUTE" } },
@@ -219,6 +291,12 @@ EL.BOSSES = {
     grim = { { "emote", "plants a boot on the Armory stones facing Herod. \"Herod goes magic-immune and shreds melee during Whirlwind. Step out, step back in, burn the trainees.\"", "NOD" } },
     jovial = { { "emote", "grins brightly at Herod. \"Watch out for the Scarlet tornado, {pal}! Give Herod plenty of dance floor during Blades of Light!\"", "POINT" } },
     spiritual = { { "say", "Zeal hardened Herod's arm in this hall. Respect the fury of the spinning blade, step back in peace, and stand ready for the rush after.", "NOD" } },
+    explorer = { { "emote", "marks the Armory floor facing Herod. \"Textbook Scarlet Whirlwind! Step clear on Blades of Light - magic bounces off - then cleave the trainees!\"", "POINT" } },
+    refined = { { "emote", "steps gracefully back from Herod. \"A dreadfully noisy whirlwind of scarlet brass. Do step clear during Blades of Light, then tidy up the trainees.\"", "NOD" } },
+    eccentric = { { "emote", "twirls a finger happily pointing at Herod. \"Human spinning-top physics! Step way back during Blades of Light, then watch the trainee parade rush the door!\"", "CHEER" } },
+    zealous = { { "emote", "salutes sharply facing Herod. \"Meet the Scarlet Champion's fury! Evade Blades of Light, strike the instant the spin ends, and sweep the trainees!\"", "SALUTE" } },
+    grizzled = { { "say", "Herod yells Blades of Light, melee steps out. Magic immune while spinning. AoE trainees right after.", "NOD" } },
+    humble = { { "emote", "gestures politely backward from Herod. \"Please give Herod plenty of room when that polearm starts spinning - and watch the door for trainees after!\"", "POINT" } },
   },
   mograine_whitemane = {
     honorable = { { "emote", "points decisively toward %t. \"The Scarlet Cathedral's twin zealots! Expect Deep Sleep, Mass Resurrection, and interrupt every Scarlet heal.\"", "POINT" } },
@@ -228,6 +306,12 @@ EL.BOSSES = {
     grim = { { "emote", "stares down %t across the altar. \"Drop Mograine, brace for the sleep, then burn Whitemane and kick every heal. Leave no fanatic standing.\"", "NOD" } },
     jovial = { { "emote", "points toward %t with a cheeky grin. \"Spoiler alert for the Cathedral, {pal}: somebody is about to yell Arise! Save your kicks for the heals!\"", "POINT" } },
     spiritual = { { "say", "Fanaticism twisted the Light within %t's cathedral. Stay calm through the sudden slumber, silence the dark zeal, and trust {spirits}.", "NOD" } },
+    explorer = { { "emote", "checks a Scarlet Cathedral map facing %t. \"Famous two-stage Cathedral finale! Brace for Deep Sleep, then kick Whitemane's heals before Mograine resets!\"", "POINT" } },
+    refined = { { "emote", "raises a gloved hand toward %t. \"Theatrical entrances and room-wide slumber are rather melodramatic. Interrupt every Scarlet heal promptly.\"", "NOD" } },
+    eccentric = { { "emote", "gasps in delight pointing at %t. \"Surprise nap-time followed by dramatic resurrection theater! Save every kick for Whitemane's shiny heals!\"", "POINT" } },
+    zealous = { { "emote", "points boldly across the altar at %t. \"Shatter the Scarlet Cathedral's false crusade! Endure the sleep, silence Whitemane's heals, and prevail!\"", "ROAR" } },
+    grizzled = { { "say", "Cathedral %t: drop Mograine, eat the sleep, burn Whitemane, kick every heal. Simple.", "NOD" } },
+    humble = { { "emote", "speaks softly facing %t across the nave. \"Oh, do not be caught off guard by that sudden slumber - let us interrupt the heals together!\"", "POINT" } },
   },
   archaedas = {
     honorable = { { "emote", "raises a hand before the titan watcher Archaedas. \"Ancient keeper of Uldaman's vault! Brace for Ground Tremor and hold back the waking stone guardians.\"", "POINT" } },
@@ -237,6 +321,12 @@ EL.BOSSES = {
     grim = { { "emote", "sizes up Archaedas's stone frame. \"Heavy hits, room-wide Tremors, and stone adds waking in waves. Burn Archaedas cleanly and manage the statues.\"", "NOD" } },
     jovial = { { "emote", "points up at Archaedas with a wide grin. \"Careful, {pal} - the museum statues are about to join the fight! Watch for Ground Tremor!\"", "POINT" } },
     spiritual = { { "say", "Ancient titan duty binds Archaedas to Uldaman's stones. Steady your footing through the Tremor and meet the waking earth with calm.", "NOD" } },
+    explorer = { { "emote", "eyes the titan carvings on Archaedas in awe. \"Genuine Maker construct in Uldaman! Brace for Ground Tremor and waves of waking Vault Warders!\"", "CHEER" } },
+    refined = { { "emote", "examines Archaedas's stonework coolly. \"Impressive antique sculpture, though terribly rude to wake the entire gallery. Keep heals ready through Tremor.\"", "NOD" } },
+    eccentric = { { "emote", "beams at Archaedas and the alcoves. \"Living archaeological statues! Watch the seismic Tremor stuns and grab the Earthen adds when they hop off the shelves!\"", "POINT" } },
+    zealous = { { "emote", "points boldly at Archaedas. \"Stand unbroken before Uldaman's stone warden! Endure Ground Tremor and shatter every waking guardian!\"", "ROAR" } },
+    grizzled = { { "say", "Archaedas: room Tremors stun hard and stone adds wake in waves. Hold heals, clear statues, drop the boss.", "NOD" } },
+    humble = { { "emote", "glances nervously at the alcoves around Archaedas. \"Oh my, all those statues look ready to wake up - let us stay steady through Ground Tremor!\"", "POINT" } },
   },
   theradras = {
     honorable = { { "emote", "squares the shoulders before Princess Theradras. \"Earth elemental sovereign of Maraudon! Watch for Repulsive Gaze fear and the Dust Field knockback.\"", "POINT" } },
@@ -246,6 +336,12 @@ EL.BOSSES = {
     grim = { { "emote", "plants the heels firmly facing Princess Theradras. \"Fear, knockback, and sudden Thrash hits. Back to the wall, ranged spread wide, heals sharp.\"", "NOD" } },
     jovial = { { "emote", "grins wryly toward Princess Theradras. \"Watch the spinning Dust Field, {pal} - Princess Theradras loves tossing adventurers off the rocks!\"", "POINT" } },
     spiritual = { { "say", "Heavy earth and ancient grief weigh on Princess Theradras. Anchor your stance against the tremor and let {spirits} steady our hearts.", "NOD" } },
+    explorer = { { "emote", "checks the Maraudon cavern ledges facing Princess Theradras. \"Earth sovereign of the Falls! Put your back to rock before Dust Field punts you!\"", "POINT" } },
+    refined = { { "emote", "glances with dry poise at Princess Theradras. \"Not quite the royal reception one expects. Brace against Repulsive Gaze and that dusty knockback.\"", "NOD" } },
+    eccentric = { { "emote", "points excitedly at the dust cloud around Princess Theradras. \"Centrifugal rock-spin knockbacks! Hug a boulder unless you enjoy unscheduled swimming!\"", "POINT" } },
+    zealous = { { "emote", "plants steel before Princess Theradras. \"Stand unmoved by fear or Dust Field! Shatter Maraudon's corrupted earth sovereign!\"", "ROAR" } },
+    grizzled = { { "say", "Theradras: backs to rock, ranged spread wide, heals sharp on Thrash and Dust Field.", "NOD" } },
+    humble = { { "emote", "steadies a gentle stance facing Princess Theradras. \"Please keep your back near solid stone so that Dust Field does not toss anyone away!\"", "POINT" } },
   },
   eranikus = {
     honorable = { { "emote", "signals tightly before Shade of Eranikus. \"A noble green dragon trapped in nightmare! Watch the Acid Breath and cover threat during Deep Slumber.\"", "POINT" } },
@@ -255,6 +351,12 @@ EL.BOSSES = {
     grim = { { "emote", "checks the doorway behind Shade of Eranikus. \"Clear the chamber first. Acid Breath melts fronts, Deep Slumber sleeps the tank. Stay sharp.\"", "NOD" } },
     jovial = { { "emote", "points cheerfully at Shade of Eranikus. \"Hope nobody skipped trash pulls, {pal}! Oh, and watch out when Eranikus puts the tank down for a nap!\"", "POINT" } },
     spiritual = { { "say", "Torment binds the Shade of Eranikus inside this sunken shrine. Endure the breath, guard sleeping allies, and guide this dragon to peace.", "NOD" } },
+    explorer = { { "emote", "checks the Sunken Temple halls facing Shade of Eranikus. \"Clear the room first so no extra drakes rush in - and cover threat during Deep Slumber!\"", "POINT" } },
+    refined = { { "emote", "surveys the chamber around Shade of Eranikus. \"Do clear the adjoining halls first; uninvited dragonkin ruin everything. Mind the Deep Slumber swap.\"", "NOD" } },
+    eccentric = { { "emote", "counts the doorway drakes near Shade of Eranikus. \"Warning: Eranikus whistles up the whole room if we skipped trash! Also, tank-nap Deep Slumber!\"", "POINT" } },
+    zealous = { { "emote", "points sharply at Shade of Eranikus. \"Break the nightmare gripping Eranikus! Endure Acid Breath and hold the line through Deep Slumber!\"", "ROAR" } },
+    grizzled = { { "say", "Clear the temple room before Eranikus. Acid Breath front, Deep Slumber sleeps tank. Off-tank ready.", "NOD" } },
+    humble = { { "emote", "looks gently toward Shade of Eranikus. \"Oh, let us clear the hall first and watch over whoever falls asleep during Deep Slumber!\"", "POINT" } },
   },
   thaurissan = {
     honorable = { { "emote", "stands tall before Emperor Dagran Thaurissan. \"Ruler of the Dark Iron dwarves! Watch for Avatar of Flame magic immunity and Hand of Thaurissan stuns.\"", "POINT" } },
@@ -264,6 +366,12 @@ EL.BOSSES = {
     grim = { { "emote", "eyes the throne of Emperor Dagran Thaurissan. \"Hand of Thaurissan stuns hard and Avatar of Flame shrugs off spells. Control Moira and hold steady.\"", "NOD" } },
     jovial = { { "emote", "grins at Emperor Dagran Thaurissan. \"Big fire dwarf on the throne, {pal}! Hold spells during Avatar of Flame and keep Moira from healing the boss!\"", "POINT" } },
     spiritual = { { "say", "Dark Iron ambition bound Emperor Thaurissan to molten fire. Stay patient through the flame immunity and let {spirits} shield us from the stun.", "NOD" } },
+    explorer = { { "emote", "taps a Blackrock Depths map facing Emperor Dagran Thaurissan. \"Dark Iron throne room! Hold spells during Avatar of Flame and interrupt Moira's heals!\"", "POINT" } },
+    refined = { { "emote", "eyes the Imperial Seat before Emperor Dagran Thaurissan. \"Fire immunity is terribly stubborn. Pause spells during Avatar of Flame and silence Moira cleanly.\"", "NOD" } },
+    eccentric = { { "emote", "bounces eagerly facing Emperor Dagran Thaurissan. \"Ooh, spontaneous flame-proof royal aura! Stop zapping Avatar of Flame and keep Moira quiet!\"", "POINT" } },
+    zealous = { { "emote", "raises steel toward Emperor Dagran Thaurissan. \"Topple the Dark Iron tyrant! Endure Hand of Thaurissan, silence Moira, and break this molten throne!\"", "ROAR" } },
+    grizzled = { { "say", "Thaurissan: pause spells on Avatar of Flame, kick Moira's heals, spare the princess if quests need it.", "NOD" } },
+    humble = { { "emote", "speaks warmly before Emperor Dagran Thaurissan. \"Please remember to spare Moira if anyone has the quest, and pause spells during Avatar of Flame!\"", "POINT" } },
   },
   drakkisath = {
     honorable = { { "emote", "points steadily at General Drakkisath. \"Commander of Blackrock Spire's garrison! Kite the two guards apart and brace for Conflagration tank swaps.\"", "POINT" } },
@@ -273,6 +381,12 @@ EL.BOSSES = {
     grim = { { "emote", "checks the long hallway behind General Drakkisath. \"Split the guards, watch Flamestrike, and catch Drakkisath the second Conflagration hits the tank.\"", "NOD" } },
     jovial = { { "emote", "points briskly at General Drakkisath. \"Hope our kiter brought running shoes, {pal}! Watch for Flamestrike and Drakkisath's fiery Conflagration spin!\"", "POINT" } },
     spiritual = { { "say", "Blackrock's fire burns fierce in General Drakkisath. Keep cool heads when Conflagration scatters threat, and let {spirits} guide the line.", "NOD" } },
+    explorer = { { "emote", "maps the long hall behind General Drakkisath. \"Classic Spire kiting pull! Lead the two guards down the hall and catch threat on Conflagration!\"", "POINT" } },
+    refined = { { "emote", "gestures neatly toward the corridor facing General Drakkisath. \"Do escort the two bodyguards away first, sidestep Flamestrike, and cover Conflagration.\"", "NOD" } },
+    eccentric = { { "emote", "points gleefully down the hall from General Drakkisath. \"Guard-kiting marathon! Dodge crispy Flamestrikes and catch Drakkisath when Conflagration makes the tank wander!\"", "CHEER" } },
+    zealous = { { "emote", "points boldly at General Drakkisath. \"Strike the commander of Upper Blackrock Spire! Split the guards, brave the flames, and seize victory!\"", "ROAR" } },
+    grizzled = { { "say", "Drakkisath: kite the two guards down the hall, move out of Flamestrike, off-tank grabs Conflagration.", "NOD" } },
+    humble = { { "emote", "nods earnestly toward General Drakkisath. \"Let us back up our kiter and step quickly out of Flamestrike - watch the tank swap on Conflagration!\"", "POINT" } },
   },
   rend = {
     honorable = { { "emote", "raises a proud salute in the Spire stadium toward %t. \"The false Warchief of the Dark Horde! Clear the arena waves cleanly, then brace for Whirlwind and Mortal Strike.\"", "SALUTE" } },
@@ -282,6 +396,12 @@ EL.BOSSES = {
     grim = { { "emote", "grips steel tightly watching %t. \"Survive the waves, drop the drake, and keep heavy heals through Rend's Mortal Strike. No wasted mana early.\"", "NOD" } },
     jovial = { { "emote", "waves cheerfully up at %t. \"Best seat in Blackrock Spire, {pal}! Beat the warm-up waves, ground the drake, and watch Rend's Whirlwind!\"", "CHEER" } },
     spiritual = { { "say", "False pride rules %t's dark banner in Blackrock. Conserve strength through the waves, mend past Mortal Strike, and walk with {spirits}.", "NOD" } },
+    explorer = { { "emote", "surveys the Spire arena pointing up at %t. \"Full Blackrock stadium gauntlet! Pace mana through the waves, drop Gyth first, then dodge Rend's Whirlwind!\"", "POINT" } },
+    refined = { { "emote", "glances up at the Spire balcony toward %t. \"A dreadfully noisy arena spectacle. Conserve mana through the warm-up waves and mind Mortal Strike.\"", "NOD" } },
+    eccentric = { { "emote", "waves excitedly toward the Spire stadium at %t. \"Wave after wave, then a flying drake, then a whirling warchief! Save mana and dodge Mortal Strike!\"", "CHEER" } },
+    zealous = { { "emote", "roars up at the Blackrock balcony facing %t. \"Smash every wave of the Dark Horde! Ground Gyth and topple Rend Blackhand in glory!\"", "ROAR" } },
+    grizzled = { { "say", "Rend arena: pace mana on waves, kill Gyth fast, heal hard through Mortal Strike, step out on Whirlwind.", "NOD" } },
+    humble = { { "emote", "glances warmly around the squad facing %t. \"Let us pace our strength through the arena waves and keep close care on heals for Mortal Strike!\"", "POINT" } },
   },
   rivendare = {
     honorable = { { "emote", "points firmly toward Baron Rivendare. \"Scourge commander of Stratholme! Cut down the summoned skeletons fast before Death Pact heals the Baron.\"", "POINT" } },
@@ -291,6 +411,12 @@ EL.BOSSES = {
     grim = { { "emote", "levels a bleak gaze at Baron Rivendare. \"Unholy Aura bleeds the whole room and Death Pact heals off every live skeleton. Burn adds first.\"", "NOD" } },
     jovial = { { "emote", "points excitedly at Baron Rivendare. \"Zap those skeletons before Rivendare snacks on them, {pal} - maybe today is the lucky Deathcharger drop!\"", "CHEER" } },
     spiritual = { { "say", "Dark Scourge power clings to Baron Rivendare in Stratholme. Lay the risen skeletons to rest swiftly and ask {spirits} to soothe the Unholy Aura.", "NOD" } },
+    explorer = { { "emote", "points sharply inside the Slaughterhouse at Baron Rivendare. \"Stratholme's dread Baron! Cleave the skeletons before Death Pact heals - and eyes out for those Reins!\"", "POINT" } },
+    refined = { { "emote", "observes Baron Rivendare with cool disdain. \"Consuming one's own skeleton attendants via Death Pact is frightfully tacky. Clear the adds at once.\"", "NOD" } },
+    eccentric = { { "emote", "hops excitedly facing Baron Rivendare. \"Ooh, bone-snacking Death Pact! Squish the little skeletons super fast before Rivendare slurps them up!\"", "CHEER" } },
+    zealous = { { "emote", "raises steel inside Stratholme facing Baron Rivendare. \"Break the Scourge Baron! Annihilate every risen skeleton before Death Pact and claim Stratholme!\"", "ROAR" } },
+    grizzled = { { "say", "Rivendare: Unholy Aura ticks non-stop, burn skeletons before Death Pact heals the Baron back.", "NOD" } },
+    humble = { { "emote", "clasps a hand tightly facing Baron Rivendare. \"Please help clear the skeletons quickly so Death Pact cannot heal - and stay strong through Unholy Aura!\"", "POINT" } },
   },
   gandling = {
     honorable = { { "emote", "points sharply toward Darkmaster Gandling. \"Headmaster of Scholomance! Stay calm if Shadow Portal sends you to a study room - clear it and rejoin.\"", "POINT" } },
@@ -300,6 +426,12 @@ EL.BOSSES = {
     grim = { { "emote", "eyes Darkmaster Gandling across the hall. \"Shadow Portal splits the squad without warning. Clear your room fast, survive, and get back on Gandling.\"", "NOD" } },
     jovial = { { "emote", "grins wryly at Darkmaster Gandling. \"Pop quiz in Scholomance, {pal}! If Gandling teleports you to a side room, clear the homework fast and hurry back!\"", "POINT" } },
     spiritual = { { "say", "Dark study corrupted Scholomance under Darkmaster Gandling. Keep courage if the portal parts us, and may {spirits} bring every ally back.", "NOD" } },
+    explorer = { { "emote", "checks the six study doors around Darkmaster Gandling. \"Scholomance's headmaster! Shadow Portal warps one ally to a side room - clear fast and dash back!\"", "POINT" } },
+    refined = { { "emote", "raises a poised brow at Darkmaster Gandling. \"Sending guests to locked detention rooms mid-conversation is terribly rude. Clear the skeletons and return promptly.\"", "NOD" } },
+    eccentric = { { "emote", "grins wildly at Darkmaster Gandling's dark portals. \"Surprise solo field-trip teleports! Kick Arcane Missiles and bonk the study-room skeletons on the double!\"", "POINT" } },
+    zealous = { { "emote", "points fiercely at Darkmaster Gandling. \"Shatter Scholomance's dark headmaster! Break free of Shadow Portal and silence those Arcane Missiles!\"", "ROAR" } },
+    grizzled = { { "say", "Gandling: Shadow Portal grabs someone into a side room. Clear your room, run back, kick Arcane Missiles.", "NOD" } },
+    humble = { { "emote", "looks encouragingly around the party before Darkmaster Gandling. \"Do not worry if Shadow Portal sends you to a side room - clear it calmly and we will hold fast!\"", "POINT" } },
   },
 
   -- -------------------------------------------------------- Molten Core (7) --
@@ -311,6 +443,12 @@ EL.BOSSES = {
     grim = { { "emote", "eyes Lucifron and the twin Flamewakers. \"Dispel Doom, lift the curse, break Mind Control on the guards. Sloppy cleansing wipes raids right at the door.\"", "NOD" } },
     jovial = { { "emote", "grins warmly toward Lucifron. \"Decurse workout time, {pal}! Wipe Lucifron's pricey curse and that ticking Doom before anyone goes boom!\"", "POINT" } },
     spiritual = { { "say", "Lucifron guards the Core with twin curses of shadow and flame. Keep cleansing hands swift and ask {spirits} to shield our minds.", "NOD" } },
+    explorer = { { "emote", "taps a Molten Core map facing Lucifron. \"First Flamewaker encounter! Decurse Lucifron's Curse, dispel Impending Doom, and mind the guards' Mind Control!\"", "POINT" } },
+    refined = { { "emote", "glances coolly at Lucifron and the guards. \"Doubling spell costs is dreadfully gauche. Lift the curse, dispel Impending Doom, and control the protectors.\"", "NOD" } },
+    eccentric = { { "emote", "waves a sparkling finger at Lucifron. \"Double-priced magic hexes and ticking Doom bubbles! Cleanse both fast before our mana vanishes!\"", "POINT" } },
+    zealous = { { "emote", "points boldly into the cavern at Lucifron. \"Break the first gatekeeper of Molten Core! Purge every curse and Doom and crush the Flamewakers!\"", "ROAR" } },
+    grizzled = { { "say", "Lucifron: decurse fast, dispel Impending Doom, break guard Mind Control. Cleanse or wipe.", "NOD" } },
+    humble = { { "emote", "looks warmly toward the cleansers before Lucifron. \"Please keep those decurses and dispels flowing - Lucifron's hexes hit terribly hard!\"", "POINT" } },
   },
   magmadar = {
     honorable = { { "emote", "signals cleanly before Magmadar. \"Ragnaros's prized core hound! Keep Fear Ward or Tremor Totem active, Tranquilize every Frenzy, and move from Lava Bombs.\"", "POINT" } },
@@ -320,6 +458,12 @@ EL.BOSSES = {
     grim = { { "emote", "grips steel tightly facing Magmadar. \"Miss one Tranq Shot on Frenzy and the tank folds. Respect the Panic fear and step out of the fire.\"", "NOD" } },
     jovial = { { "emote", "points playfully at Magmadar. \"Bad dog, Magmadar! Hunters calm that Frenzy right down, and everybody keep your boots out of the Lava Bombs!\"", "POINT" } },
     spiritual = { { "say", "Wild flame rages inside Magmadar. Anchor our courage against Panic, soothe the Frenzy swiftly, and may {spirits} keep our footing clear.", "NOD" } },
+    explorer = { { "emote", "points eagerly at Magmadar's twin jaws. \"Ragnaros's alpha core hound! Hunters rotate Tranq Shot on Frenzy, drop Tremor for Panic, and dodge Lava Bombs!\"", "POINT" } },
+    refined = { { "emote", "steps daintily past the soot before Magmadar. \"Two heads and zero manners. Soothe the Frenzy at once, ward off Panic, and avoid the Lava Bombs.\"", "NOD" } },
+    eccentric = { { "emote", "beams at Magmadar's blazing snouts. \"Two-headed volcanic puppy! Tranq the Frenzy, ignore the Panic howl, and hop out of the sizzling Lava Bombs!\"", "CHEER" } },
+    zealous = { { "emote", "stands defiant before Magmadar. \"Tame the Firelord's hound! Strip every Frenzy, defy Panic, and strike past the molten bombs!\"", "ROAR" } },
+    grizzled = { { "say", "Magmadar: Tremor up for Panic, hunters Tranq every Frenzy, move your boots out of Lava Bombs.", "NOD" } },
+    humble = { { "emote", "checks the ground carefully before Magmadar. \"Please stay out of those fiery Lava Bombs, {pal}, and calm the Frenzy swiftly!\"", "POINT" } },
   },
   garr = {
     honorable = { { "emote", "points across the stone ring at Garr. \"Obsidian lieutenant of the Firelord! Hold or banish the eight Firesworn adds so they never detonate together.\"", "POINT" } },
@@ -329,6 +473,12 @@ EL.BOSSES = {
     grim = { { "emote", "surveys Garr's eight rock guardians. \"Let Firesworn pop in the raid and bodies fly. Keep banishes tight, hold off-tanks steady, and burn clean.\"", "NOD" } },
     jovial = { { "emote", "points with a grin at Garr. \"Hope the warlocks packed extra soul shards, {pal}! Keep Garr's eight rocky pals under wraps before they go kaboom!\"", "POINT" } },
     spiritual = { { "say", "Volatile stone obeys Garr in these caverns. Bind the Firesworn with patience, dispel the shackles, and let {spirits} steady our line.", "NOD" } },
+    explorer = { { "emote", "counts the rock circle around Garr. \"Eight explosive Firesworn escorts! Banish half, off-tank the rest, and dispel Magma Shackles cleanly!\"", "POINT" } },
+    refined = { { "emote", "observes Garr's volatile retinue calmly. \"Exploding stone attendants are rather messy. Banish the surplus Firesworn and dispel those Magma Shackles.\"", "NOD" } },
+    eccentric = { { "emote", "counts on both hands staring at Garr. \"Eight walking firecrackers! Banish half, tank the rest, and step back before any Firesworn goes pop!\"", "POINT" } },
+    zealous = { { "emote", "points sharply at Garr's obsidian form. \"Shatter the Firelord's lieutenant! Bind the Firesworn, break Magma Shackles, and crush Garr!\"", "ROAR" } },
+    grizzled = { { "say", "Garr: banish half the Firesworn, off-tank the rest, dispel Magma Shackles, do not detonate melee.", "NOD" } },
+    humble = { { "emote", "glances gently at the warlocks before Garr. \"Let us keep the Firesworn safely banished and watch out when each rocky guardian bursts!\"", "POINT" } },
   },
   geddon = {
     honorable = { { "emote", "raises an urgent hand toward Baron Geddon. \"Patrolling flame of Molten Core! Run straight out of the raid with Living Bomb and clear melee during Inferno.\"", "POINT" } },
@@ -338,6 +488,12 @@ EL.BOSSES = {
     grim = { { "emote", "stares coldly at Baron Geddon. \"One careless Living Bomb wipes half a raid. Watch your debuffs, clear out on Inferno, and dispel Ignite Mana fast.\"", "NOD" } },
     jovial = { { "emote", "points briskly at Baron Geddon. \"Hot potato alert, {pal}! If Baron Geddon tags you with Living Bomb, sprint away from friends before fireworks!\"", "POINT" } },
     spiritual = { { "say", "Baron Geddon's inferno tests calm under fire. Carry Living Bomb away from kin, cleanse the burning mana, and trust {spirits} to shield us.", "NOD" } },
+    explorer = { { "emote", "marks the safe blast corner before Baron Geddon. \"Famous Molten Core hazard! Run straight out with Living Bomb, step off Inferno, and dispel Ignite Mana!\"", "POINT" } },
+    refined = { { "emote", "gestures politely toward the safe corner facing Baron Geddon. \"Kindly carry Living Bomb well away from polite company, and cleanse Ignite Mana promptly.\"", "NOD" } },
+    eccentric = { { "emote", "hops back eagerly facing Baron Geddon. \"Spontaneous human fireworks! If Living Bomb picks you, zoom to the corner, and hop out during Inferno!\"", "POINT" } },
+    zealous = { { "emote", "points fiercely at Baron Geddon. \"Endure the Baron's roaring Inferno! Isolate every Living Bomb, purge Ignite Mana, and extinguish this blaze!\"", "ROAR" } },
+    grizzled = { { "say", "Geddon: Living Bomb runs to the safe wall NOW. Melee backs out on Inferno. Dispel Ignite Mana.", "NOD" } },
+    humble = { { "emote", "waves gently toward the safe spot facing Baron Geddon. \"If Living Bomb lands on you, please hurry to the corner so nobody gets singed!\"", "POINT" } },
   },
   shazzrah = {
     honorable = { { "emote", "signals a spread formation before Shazzrah. \"Arcane Flamewaker of the Core! Spread wide for Blink into Arcane Explosion, decurse fast, and purge Deaden Magic.\"", "POINT" } },
@@ -347,6 +503,12 @@ EL.BOSSES = {
     grim = { { "emote", "eyes Shazzrah's glowing staff. \"Stay spread, decurse Shazzrah's Curse before magic melts you, strip Deaden Magic, and expect the Blink ambush.\"", "NOD" } },
     jovial = { { "emote", "waves everyone apart facing Shazzrah. \"Personal space time, {pal}! Shazzrah loves blinking straight into a crowd to throw an Arcane Explosion party!\"", "POINT" } },
     spiritual = { { "say", "Restless arcane sparks leap from Shazzrah. Stand wide with calm minds, cleanse the curse, and strip the dark ward with {spirits}' grace.", "NOD" } },
+    explorer = { { "emote", "signals wide spacing before Shazzrah. \"Arcane Blink ambusher! Stay spread against Arcane Explosion, decurse fast, and purge Deaden Magic!\"", "POINT" } },
+    refined = { { "emote", "maintains impeccable spacing before Shazzrah. \"Dreadfully intrusive teleporting. Keep wide separation, strip Deaden Magic, and lift that rude curse.\"", "NOD" } },
+    eccentric = { { "emote", "skitters sideways grinning at Shazzrah. \"Surprise Blink-and-Boom physics! Spread out wide, peel off Deaden Magic, and wipe Shazzrah's Curse pronto!\"", "POINT" } },
+    zealous = { { "emote", "points sharply across the cavern at Shazzrah. \"Hold wide against the arcane ambush! Strip Deaden Magic, shatter the curse, and strike Shazzrah down!\"", "ROAR" } },
+    grizzled = { { "say", "Shazzrah: spread out for Blink Arcane Explosion, purge Deaden Magic, decurse immediately.", "NOD" } },
+    humble = { { "emote", "steps politely wide facing Shazzrah. \"Let us give one another plenty of room before Shazzrah blinks, and cleanse that curse right away!\"", "POINT" } },
   },
   majordomo = {
     honorable = { { "emote", "salutes the line before Majordomo Executus. \"Herald of the Firelord! Watch the Flamewakers' rotating shields - stop spells on purple Magic Reflection!\"", "POINT" } },
@@ -356,6 +518,12 @@ EL.BOSSES = {
     grim = { { "emote", "counts the eight Flamewakers around Majordomo Executus. \"Sheep the healers, read the reflection shields before you kill yourself, and drop the elites cleanly.\"", "NOD" } },
     jovial = { { "emote", "points cheerfully at Majordomo Executus. \"Red light, green light with shiny orbs, {pal}! Stop casting on purple Magic Reflection unless you like self-pyroblasts!\"", "POINT" } },
     spiritual = { { "say", "Majordomo Executus guards the Firelord's threshold with mirrored wards. Stay mindful of the shields, control the healers, and walk with {spirits}.", "NOD" } },
+    explorer = { { "emote", "points at the rotating shields around Majordomo Executus. \"Classic control fight! Keep the four Healers sheeped and halt casts on purple Magic Reflection!\"", "POINT" } },
+    refined = { { "emote", "inspects the glowing shields before Majordomo Executus. \"One must really check the mirror before casting. Sheep the healers and respect purple Reflection.\"", "NOD" } },
+    eccentric = { { "emote", "giggles pointing at Majordomo Executus's orb-shields. \"Purple bounces spells, white pokes swords! Sheep the healers and do not accidentally roast yourself!\"", "POINT" } },
+    zealous = { { "emote", "salutes before Majordomo Executus. \"Break the Firelord's herald and eight elite guards! Lock down the healers, obey the shields, and conquer!\"", "SALUTE" } },
+    grizzled = { { "say", "Majordomo: sheep healers, stop casting on purple Magic Reflection, drop elites clean.", "NOD" } },
+    humble = { { "emote", "waves softly at the casters before Majordomo Executus. \"Please pause spells when those purple shields glow, and let us keep the healers safely sheeped!\"", "POINT" } },
   },
   ragnaros = {
     honorable = { { "emote", "raises steel high before Ragnaros. \"By fire be purged! Spread from Wrath of Ragnaros knockbacks, stay out of the lava, and crush the ember spawns on submerge!\"", "SALUTE" } },
@@ -365,6 +533,12 @@ EL.BOSSES = {
     grim = { { "emote", "meets Ragnaros's burning stare without flinching. \"Wear your fire resist, step out before Wrath knockbacks, and kill the submerge adds before they drain every healer.\"", "NOD" } },
     jovial = { { "emote", "grins up at towering Ragnaros. \"Somebody woke up on the grumpy side of the lava bed, {pal}! Watch the Wrath knockback and keep your boots un-toasted!\"", "CHEER" } },
     spiritual = { { "say", "Primal fury blazes in Ragnaros the Firelord. Stand rooted against the fiery blast, calm the ember spawns, and may {spirits} cool our path.", "NOD" } },
+    explorer = { { "emote", "stares up in awe at Ragnaros. \"The Firelord in full molten glory! Brace backs to stone for Wrath knockbacks and crush the submerge spawns!\"", "CHEER" } },
+    refined = { { "emote", "lifts a cool brow up at Ragnaros. \"Rather dramatic entrance from the magma. Brace against Wrath of Ragnaros and tidy up the submerge spawns.\"", "NOD" } },
+    eccentric = { { "emote", "fans both cheeks wildly facing Ragnaros. \"Volcanic elemental royalty! Stay out of the lava soup during Wrath knockbacks and zap the fiery spawns!\"", "CHEER" } },
+    zealous = { { "emote", "roars thunderous defiance up at Ragnaros. \"Defy the Firelord! Hold against Wrath of Ragnaros, shatter the ember spawns, and quench this flame!\"", "ROAR" } },
+    grizzled = { { "say", "Ragnaros: fire resist on, back to stone for Wrath knockback, kill submerge spawns before healers go dry.", "NOD" } },
+    humble = { { "emote", "steadies a gentle breath looking up at Ragnaros. \"Oh my, such heat! Please watch your footing against Wrath knockbacks and stay safe out of the lava!\"", "POINT" } },
   },
 
   -- -------------------------------------------------------- Onyxia & BWL (7) --
@@ -376,6 +550,12 @@ EL.BOSSES = {
     grim = { { "emote", "checks the whelp pits flanking Onyxia. \"Head forward, tail clear, zero whelps pulled. Move fast on Deep Breath and watch the Phase Three Fear.\"", "NOD" } },
     jovial = { { "emote", "grins across the cavern at Onyxia. \"More dots, watch the tail, and whatever you do, {pal}, do NOT fly into the whelp cave! Dodge that Deep Breath!\"", "POINT" } },
     spiritual = { { "say", "Ancient malice coils inside Onyxia's lair. Guard your footing from the tail, steady your spirit through Fear, and step clear of the burning breath.", "NOD" } },
+    explorer = { { "emote", "sketches Dustwallow's cavern map before Onyxia. \"Broodmother of the Black Flight! Stay off the tail, dodge whelp pits, and sprint past Deep Breath!\"", "POINT" } },
+    refined = { { "emote", "glances coolly at Onyxia's smoky snout. \"Stormwind's court intrigue looks far less polite with wings. Avoid the tail sweep and Deep Breath.\"", "NOD" } },
+    eccentric = { { "emote", "gasps with delight pointing at Onyxia. \"Giant scheming dragon broodmother! Stay away from the egg pits unless you want fifty crispy whelps!\"", "CHEER" } },
+    zealous = { { "emote", "raises steel inside the lair before Onyxia. \"Bring down the Black Broodmother! Hold the flanks, defy Fear, and outpace Deep Breath!\"", "ROAR" } },
+    grizzled = { { "say", "Onyxia: stay off tail, zero whelp-pit punts, sprint sideways on Deep Breath, brace for Phase Three Fear.", "NOD" } },
+    humble = { { "emote", "waves carefully toward the flanks near Onyxia. \"Please keep well away from the whelp pits and tail, {pal} - watch for Deep Breath!\"", "POINT" } },
   },
   razorgore = {
     honorable = { { "emote", "points toward Razorgore the Untamed and the control orb. \"First trial of Blackwing Lair! Protect the orb controller, smash every black egg, then brace for Conflagration.\"", "POINT" } },
@@ -385,6 +565,12 @@ EL.BOSSES = {
     grim = { { "emote", "sizes up the four corners around Razorgore the Untamed. \"Keep Razorgore alive until every egg breaks. Kite Legionnaires, burn mages, then swap cleanly on Conflagration.\"", "NOD" } },
     jovial = { { "emote", "points toward Razorgore the Untamed with a grin. \"Omelet duty in Blackwing Lair, {pal}! Keep the orb safe till the last egg pops, then watch out for Conflagration!\"", "POINT" } },
     spiritual = { { "say", "Captive rage torments Razorgore in this chamber. Shield the mind-binder until the dark eggs break, then face the fiery wrath with steady hearts.", "NOD" } },
+    explorer = { { "emote", "points from the Orb of Domination to Razorgore the Untamed. \"Classic Blackwing opener! Guard the orb controller till every egg cracks, then watch Conflagration!\"", "POINT" } },
+    refined = { { "emote", "appraises the egg gallery before Razorgore the Untamed. \"Rather delicate business managing an enchanted orb amid chaos. Keep Razorgore alive until the last egg breaks.\"", "NOD" } },
+    eccentric = { { "emote", "rubs both hands grinning at Razorgore the Untamed. \"Mind-control dragon egg-smashing! Guard the orb operator, kite the dragonkin, then dodge Conflagration!\"", "CHEER" } },
+    zealous = { { "emote", "points boldly across the chamber at Razorgore the Untamed. \"Guard the orb, shatter every black egg, and break Razorgore's fiery fury!\"", "ROAR" } },
+    grizzled = { { "say", "Razorgore: protect the orb controller, break all eggs before killing the boss, swap clean on Conflagration.", "NOD" } },
+    humble = { { "emote", "looks earnestly toward the orb before Razorgore the Untamed. \"Let us watch closely over our orb controller until every egg is gone, then brace for Conflagration!\"", "POINT" } },
   },
   vaelastrasz = {
     honorable = { { "emote", "salutes solemnly before Vaelastrasz the Corrupt. \"Noble red dragon twisted by Nefarian! Unleash everything with Essence of the Red, watch threat, and move out with Burning Adrenaline.\"", "SALUTE" } },
@@ -394,6 +580,12 @@ EL.BOSSES = {
     grim = { { "emote", "grips steel tight before Vaelastrasz the Corrupt. \"Three minutes before the raid falls. Burn hard, never pull aggro off the tanks, and take Burning Adrenaline to the corner.\"", "NOD" } },
     jovial = { { "emote", "grins brightly at Vaelastrasz the Corrupt. \"Bottomless mana bar, {pal} - go wild, just do not steal aggro or explode Burning Adrenaline on the healers!\"", "CHEER" } },
     spiritual = { { "say", "Vaelastrasz begs us for release from Nefarian's corruption. Honor this noble red dragon with a swift, disciplined fight, and let {spirits} grant peace.", "NOD" } },
+    explorer = { { "emote", "salutes solemnly toward Vaelastrasz the Corrupt. \"Legendary guild-breaker of Blackwing! Ride Essence of the Red, watch threat, and run Burning Adrenaline clear!\"", "SALUTE" } },
+    refined = { { "emote", "offers Vaelastrasz the Corrupt a poised, grave bow. \"Boundless power with a fatal timer. Mind your threat ceiling and carry Burning Adrenaline well aside.\"", "NOD" } },
+    eccentric = { { "emote", "bounces with sparkling eyes before Vaelastrasz the Corrupt. \"INFINITE MANA AND RAGE! Just do not steal aggro or explode Burning Adrenaline on the raid!\"", "CHEER" } },
+    zealous = { { "emote", "roars with blazing ardor before Vaelastrasz the Corrupt. \"Grant this noble dragon swift release! Unleash all fury, guard threat, and beat the clock!\"", "ROAR" } },
+    grizzled = { { "say", "Vaelastrasz: infinite resources, hard three-minute clock. Never pull threat, sprint Burning Adrenaline to the corner.", "NOD" } },
+    humble = { { "emote", "looks softly toward Vaelastrasz the Corrupt. \"How heartbreaking to fight such a noble dragon... let us watch threat carefully and grant quick peace.\"", "NOD" } },
   },
   broodlord = {
     honorable = { { "emote", "plants the boots firmly before Broodlord Lashlayer. \"Guardian beyond the Suppression Room! Brace for Blast Wave, heal through Mortal Strike, and manage Knock Away threat drops.\"", "POINT" } },
@@ -403,6 +595,12 @@ EL.BOSSES = {
     grim = { { "emote", "nods grimly toward Broodlord Lashlayer. \"Pull into the corner, chain heavy heals on Mortal Strike, and expect Knock Away aggro shifts. One slip loses the line.\"", "NOD" } },
     jovial = { { "emote", "points cheerfully at Broodlord Lashlayer. \"Good news, no more slow traps - bad news, Broodlord packs Mortal Strike and Knock Away! Keep those heals flying, {pal}!\"", "POINT" } },
     spiritual = { { "say", "Broodlord Lashlayer strikes with punishing force. Keep healers vigilant against Mortal Strike and ask {spirits} to anchor our defenders.", "NOD" } },
+    explorer = { { "emote", "checks past the Suppression Room toward Broodlord Lashlayer. \"Through the trap gauntlet! Anchor into the corner, heal Mortal Strike, and watch Knock Away threat drops!\"", "POINT" } },
+    refined = { { "emote", "brushes dust from a sleeve before Broodlord Lashlayer. \"One survives a tedious slow-trap hallway only to face Mortal Strike and Knock Away. Keep threat orderly.\"", "NOD" } },
+    eccentric = { { "emote", "wiggles arms happily facing Broodlord Lashlayer. \"Freedom from those sluggish Suppression gadgets! Watch Mortal Strike and mind the Knock Away aggro-chop!\"", "CHEER" } },
+    zealous = { { "emote", "points sharply at Broodlord Lashlayer. \"Hold the corner like iron! Endure Blast Wave and Mortal Strike, and break the Broodlord!\"", "ROAR" } },
+    grizzled = { { "say", "Broodlord: tuck into the corner, heavy heals on Mortal Strike, watch threat after Knock Away.", "NOD" } },
+    humble = { { "emote", "nods warmly at the healers before Broodlord Lashlayer. \"Oh, thank goodness we are past those traps - please watch the tank closely on Mortal Strike!\"", "POINT" } },
   },
   firemaw = {
     honorable = { { "emote", "checks the cloak and points at Firemaw. \"Drake of the Blackwing halls! Wear your Onyxia Scale Cloak for Shadow Flame and step behind the wall to drop Flame Buffet.\"", "POINT" } },
@@ -412,6 +610,12 @@ EL.BOSSES = {
     grim = { { "emote", "checks the pillar beside Firemaw. \"No cloak means instant death to Shadow Flame. Watch your Flame Buffet stacks and break line of sight before you melt.\"", "NOD" } },
     jovial = { { "emote", "taps the cloak and grins at Firemaw. \"Peek-a-boo with a dragon, {pal}! Duck behind the pillar to cool off Flame Buffet and keep that Onyxia Cloak buckled!\"", "POINT" } },
     spiritual = { { "say", "Scorching waves pour from Firemaw's wings. Seek shelter behind stone when the heat climbs, wear your warded cloak, and trust {spirits}.", "NOD" } },
+    explorer = { { "emote", "checks a scale cloak pointing toward Firemaw. \"Blackwing's line-of-sight clinic! Wear Onyxia Scale Cloak for Shadow Flame and duck behind the wall to drop Flame Buffet!\"", "POINT" } },
+    refined = { { "emote", "adjusts an Onyxia Scale Cloak neatly before Firemaw. \"Utterly indispensable attire for Shadow Flame. Do step behind the pillar whenever Flame Buffet grows tiresome.\"", "NOD" } },
+    eccentric = { { "emote", "peeks around the stone corner at Firemaw. \"Thermal stacking physics! Keep your Onyxia Cloak buckled and hop behind the pillar to cool off Flame Buffet!\"", "POINT" } },
+    zealous = { { "emote", "points boldly toward Firemaw. \"Cloaks fast against Shadow Flame! Master the stone cover, reset Flame Buffet, and bring this drake down!\"", "ROAR" } },
+    grizzled = { { "say", "Firemaw: Onyxia Cloak on, break LoS to drop Flame Buffet stacks, tanks swap on Wing Buffet.", "NOD" } },
+    humble = { { "emote", "checks that everyone's cloak is fastened before Firemaw. \"Please step behind the pillar before Flame Buffet stacks too high, and check your Onyxia Cloak!\"", "POINT" } },
   },
   chromaggus = {
     honorable = { { "emote", "signals tightly before Chromaggus. \"Five-headed chromatic hound! Hide behind the ramp for Breaths, dispel Brood Afflictions, use Hourglass Sand, and Tranquilize Frenzy!\"", "POINT" } },
@@ -421,6 +625,12 @@ EL.BOSSES = {
     grim = { { "emote", "watches Chromaggus's heads hiss in unison. \"Skip line-of-sight on a Breath and you drop. Cleanse every Affliction, Tranq every Frenzy, and read the vulnerability shift.\"", "NOD" } },
     jovial = { { "emote", "points at Chromaggus with a wide grin. \"Elemental roulette time, {pal}! Duck behind the ramp on Breaths, snack on Hourglass Sand for Bronze, and cleanse like crazy!\"", "POINT" } },
     spiritual = { { "say", "Twisted magic stitched five flights into Chromaggus. Step out of each breath in unity, cleanse every affliction swiftly, and lean on {spirits}.", "NOD" } },
+    explorer = { { "emote", "flips through five-flight notes pointing at Chromaggus. \"Five-headed chromatic marvel! Hide on every Breath, Tranq Frenzy, cleanse Afflictions, and keep Hourglass Sand handy!\"", "POINT" } },
+    refined = { { "emote", "examines Chromaggus's mismatched heads coolly. \"Rather excessive anatomy. Step behind the ramp for Breaths, cleanse all five Afflictions, and carry Hourglass Sand.\"", "NOD" } },
+    eccentric = { { "emote", "squeals in fascination facing Chromaggus. \"FIVE DRAGON FLIGHTS IN ONE HOUND! Duck behind the ramp on Breaths, munch Hourglass Sand, and match the weak school!\"", "CHEER" } },
+    zealous = { { "emote", "points sharply at Chromaggus. \"Shatter Nefarian's chromatic abomination! Evade every Breath, purge every Affliction, and strike the shifting flaw!\"", "ROAR" } },
+    grizzled = { { "say", "Chromaggus: LoS Breaths, Tranq Frenzy, cleanse all five Afflictions, Hourglass Sand on Bronze.", "NOD" } },
+    humble = { { "emote", "checks a pouch of Hourglass Sand before Chromaggus. \"Please step safely behind the ramp for each Breath and help cleanse those tricky Afflictions!\"", "POINT" } },
   },
   nefarian = {
     honorable = { { "emote", "salutes the raid before %t. \"Lord of Blackwing Lair! Buckle Onyxia Cloaks for Shadow Flame, answer your Class Calls, and smash the Bone Constructs at twenty percent!\"", "SALUTE" } },
@@ -430,6 +640,12 @@ EL.BOSSES = {
     grim = { { "emote", "stares straight into %t's throne room. \"Cloak check before landing. Obey every Class Call without panic, break the Fear, and wipe the skeleton rush clean.\"", "NOD" } },
     jovial = { { "emote", "grins boldly at %t. \"Hope the hunters brought backup bows and priests watch their hands, {pal}! Cloaks on for Shadow Flame - let us crash Nefarian's party!\"", "CHEER" } },
     spiritual = { { "say", "Nefarian's pride shadows all of Blackwing Lair. Wear your scale cloaks, stay serene through every Class Call, and may {spirits} triumph over the bones.", "NOD" } },
+    explorer = { { "emote", "salutes the Blackwing throne pointing at %t. \"Lord of Blackwing Lair! Check Onyxia Cloaks for Shadow Flame, answer your Class Call, and AoE the twenty-percent bones!\"", "SALUTE" } },
+    refined = { { "emote", "lifts a poised eyebrow toward %t. \"Mocking every profession with Class Calls is wickedly clever. Keep scale cloaks fastened and dispatch the bone constructs.\"", "NOD" } },
+    eccentric = { { "emote", "giggles wildly pointing up at %t. \"Chaos-theater Class Calls! Spare bows for hunters, hands off heals on Priest Call, cloaks on, and blast the bone wave!\"", "CHEER" } },
+    zealous = { { "emote", "roars up at Blackwing's throne facing %t. \"Topple Lord Nefarian! Stand unshaken through Shadow Flame and every Class Call until the lair falls!\"", "ROAR" } },
+    grizzled = { { "say", "Nefarian: Onyxia Cloaks on, obey your Class Call cold, save AoE for the twenty-percent bone wave.", "NOD" } },
+    humble = { { "emote", "glances warmly across the raid facing %t. \"Let us double-check our Onyxia Cloaks, stay calm during Class Calls, and clear the bone constructs together!\"", "POINT" } },
   },
 
   -- ------------------------------------------------------------ ZG & AQ (5) --
@@ -441,6 +657,12 @@ EL.BOSSES = {
     grim = { { "emote", "locks eyes on Bloodlord Mandokir. \"Move during Threatening Gaze and you die; die and Mandokir grows stronger. Freeze on gaze and dodge the Whirlwind.\"", "NOD" } },
     jovial = { { "emote", "grins across the ruins at Bloodlord Mandokir. \"Statue game time, {pal}! If Mandokir says I am watching you, freeze like a rock so the boss never gets a free DING!\"", "POINT" } },
     spiritual = { { "say", "Gurubashi fury drives Bloodlord Mandokir. Answer Threatening Gaze with total stillness, guard your companions, and trust {spirits} through the storm.", "NOD" } },
+    explorer = { { "emote", "taps a Zul'Gurub ruin map facing Bloodlord Mandokir. \"Raptor Lord of the jungle! Freeze totally still on Threatening Gaze so Mandokir never levels up!\"", "POINT" } },
+    refined = { { "emote", "adopts a statue-like pose facing Bloodlord Mandokir. \"Do observe complete stillness during Threatening Gaze; gifting a boss free levels is most uncivilized.\"", "NOD" } },
+    eccentric = { { "emote", "freezes mid-wiggle grinning at Bloodlord Mandokir. \"Jungle red-light-green-light! Stop every twitch on Threatening Gaze or Mandokir gets a shiny DING!\"", "POINT" } },
+    zealous = { { "emote", "points sharply at Bloodlord Mandokir. \"Deny the Raptor Lord a single level! Stand motionless through Threatening Gaze and smash Mandokir!\"", "ROAR" } },
+    grizzled = { { "say", "Mandokir: Threatening Gaze hits you, hands off everything till it fades. Dodge Whirlwind.", "NOD" } },
+    humble = { { "emote", "whispers gently facing Bloodlord Mandokir. \"If Threatening Gaze marks you, please stand completely still so nobody gets hurt and Mandokir stays weak!\"", "POINT" } },
   },
   hakkar = {
     honorable = { { "emote", "raises a firm signal toward Hakkar. \"The Soulflayer Blood God of Zul'Gurub! Pull a wind serpent for Corrupted Blood before Blood Siphon, and sheep mind-controlled allies!\"", "POINT" } },
@@ -450,6 +672,12 @@ EL.BOSSES = {
     grim = { { "emote", "stares up the ZG altar at Hakkar. \"Time the serpent poison before every Blood Siphon or Hakkar heals back to full. Control the mind-controlled tank immediately.\"", "NOD" } },
     jovial = { { "emote", "points up at Hakkar with a cheeky grin. \"Time to serve the Blood God some spicy poison, {pal}! Grab Corrupted Blood before Siphon and watch out for Cause Insanity!\"", "POINT" } },
     spiritual = { { "say", "The Soulflayer feeds on blood and madness in Zul'Gurub. Turn the venom back on Hakkar's Siphon, calm the minds struck by Insanity, and call on {spirits}.", "NOD" } },
+    explorer = { { "emote", "points up the Zul'Gurub ziggurat at Hakkar. \"The Soulflayer Blood God! Pull a wind serpent for Corrupted Blood before Siphon and sheep Insanity!\"", "POINT" } },
+    refined = { { "emote", "eyes Hakkar's crimson altar with dry poise. \"How wonderfully ironic to poison the Blood God's own Siphon. Time the serpent venom and restrain Insanity.\"", "NOD" } },
+    eccentric = { { "emote", "cackles eagerly pointing at Hakkar. \"Reverse-poisoning a Blood God! Pop a serpent for Corrupted Blood right before Siphon and sheep mind-controlled buddies!\"", "CHEER" } },
+    zealous = { { "emote", "roars up the temple steps at Hakkar. \"Turn the Soulflayer's hunger into ruin! Poison every Blood Siphon, lock down Insanity, and slay Hakkar!\"", "ROAR" } },
+    grizzled = { { "say", "Hakkar: kill a wind serpent before every Blood Siphon to poison the drain, CC Cause Insanity instant.", "NOD" } },
+    humble = { { "emote", "looks earnestly up the steps at Hakkar. \"Please time that serpent venom before Blood Siphon and keep any mind-controlled friends safely controlled!\"", "POINT" } },
   },
   ossirian = {
     honorable = { { "emote", "points across the AQ sands at Ossirian the Unscarred. \"Anubisath overlord of the Ruins! Drag Ossirian straight to glowing Titanic Crystals to break Supreme Mode and reveal weakness.\"", "POINT" } },
@@ -459,6 +687,12 @@ EL.BOSSES = {
     grim = { { "emote", "tracks the swirling sand around Ossirian the Unscarred. \"Chain crystals without a gap or Supreme Mode flattens the frontline. Avoid tornadoes and call the weakness fast.\"", "NOD" } },
     jovial = { { "emote", "points toward the desert crystals beside Ossirian the Unscarred. \"Crystal tag in the dunes, {pal}! Drag Ossirian to the shiny rocks, dodge the dust devils, and zap the weak spot!\"", "POINT" } },
     spiritual = { { "say", "Titanic stone sustains Ossirian's vast might. Guide the giant faithfully from crystal to crystal, step clear of the whirlwinds, and walk with {spirits}.", "NOD" } },
+    explorer = { { "emote", "scans the desert crystals around Ossirian the Unscarred. \"Ruins of Ahn'Qiraj titan-kin! Chain Titanic Crystals to strip Supreme Mode and dodge sand tornadoes!\"", "POINT" } },
+    refined = { { "emote", "points gracefully toward the glowing pylons near Ossirian the Unscarred. \"Escort the colossus smoothly between crystals; Supreme Mode is dreadfully hard on the frontline.\"", "NOD" } },
+    eccentric = { { "emote", "hops excitedly pointing at Ossirian the Unscarred. \"Glowing desert batteries! Zap Ossirian with crystals to crack Supreme Mode and watch which element sparks!\"", "CHEER" } },
+    zealous = { { "emote", "roars across the dunes at Ossirian the Unscarred. \"Shatter Supreme Mode upon every Titanic Crystal! Outpace the desert tornadoes and topple Ossirian!\"", "ROAR" } },
+    grizzled = { { "say", "Ossirian: scouts ahead on crystals, break Supreme Mode non-stop, dodge tornadoes, nuke the weak school.", "NOD" } },
+    humble = { { "emote", "waves cheerfully toward the crystal scouts near Ossirian the Unscarred. \"Let us guide Ossirian cleanly from crystal to crystal and step well clear of those whirling tornadoes!\"", "POINT" } },
   },
   twin_emperors = {
     honorable = { { "emote", "signals both sides of the chamber facing %t. \"The Qiraji Twin Emperors! Keep Vek'lor and Vek'nilash far apart so they never heal, swap clean on Teleport, and dodge exploding bugs!\"", "POINT" } },
@@ -468,6 +702,12 @@ EL.BOSSES = {
     grim = { { "emote", "checks both corners of the room before %t. \"Never let the Twins close together. Respect the Teleport aggro reset, watch the Unbalancing Strike, and step off exploding bugs.\"", "NOD" } },
     jovial = { { "emote", "points toward %t with a bright grin. \"Double royal trouble, {pal}! Keep the Twins separated, swap lanes on Teleport, and step away from the spicy glowing beetles!\"", "POINT" } },
     spiritual = { { "say", "Twin wills command Qiraji armies through %t. Hold our flanks apart in harmony, move calmly on each Teleport, and let {spirits} guard our line.", "NOD" } },
+    explorer = { { "emote", "traces both halves of the AQ40 chamber facing %t. \"Qiraji Twin Emperors! Keep them far apart so they never heal, swap clean on Teleport, and dodge glowing bugs!\"", "POINT" } },
+    refined = { { "emote", "gestures symmetrically across the hall facing %t. \"Steel for Vek'nilash, spells for Vek'lor, and strict separation at all times. Mind the Teleport swap.\"", "NOD" } },
+    eccentric = { { "emote", "spins both arms pointing at %t. \"Mirror-twin teleporters! Swords on one, spells on the other, keep them miles apart, and NEVER hug exploding beetles!\"", "POINT" } },
+    zealous = { { "emote", "salutes the split line facing %t. \"Sunder the Qiraji Twin Emperors! Hold your flanks apart, master every Teleport, and smash the brood!\"", "SALUTE" } },
+    grizzled = { { "say", "Twins %t: keep far apart, melee Vek'nilash, casters Vek'lor, pause on Teleport swap, dodge exploding bugs.", "NOD" } },
+    humble = { { "emote", "glances carefully across the room facing %t. \"Please pause damage on each Teleport swap so the tanks stay safe, and steer clear of the glowing bugs!\"", "POINT" } },
   },
   cthun = {
     honorable = { { "emote", "raises a steadfast signal before %t. \"An Old God of Ahn'Qiraj! Enter spread wide for Eye Beam, run ahead of the Dark Glare beam, and burn every Tentacle fast!\"", "POINT" } },
@@ -477,6 +717,12 @@ EL.BOSSES = {
     grim = { { "emote", "stares down %t without blinking. \"Cluster on entry and Eye Beam kills the whole raid. Spread clean, rotate past Dark Glare, and bury every Tentacle on spawn.\"", "NOD" } },
     jovial = { { "emote", "points warily at %t. \"Biggest staring contest in Azeroth, {pal}! Spread out for Eye Beam, outrun the giant laser, and enjoy the scenic Stomach tour!\"", "POINT" } },
     spiritual = { { "say", "Primordial shadow coils in %t beneath Ahn'Qiraj. Stand wide in discipline against the beam, quiet the grasping tendrils, and trust {spirits} to guide us.", "NOD" } },
+    explorer = { { "emote", "charts the circular chamber facing %t. \"An actual Old God! Enter spread ten yards for Eye Beam, circle ahead of Dark Glare, and clear Stomach tentacles!\"", "POINT" } },
+    refined = { { "emote", "regards %t with calm, aristocratic poise. \"A staring giant eyeball is terribly vulgar. Maintain ten-yard spacing, outwalk Dark Glare, and trim every tentacle.\"", "NOD" } },
+    eccentric = { { "emote", "bounces wildly staring at %t. \"GIANT COSMIC EYEBALL WITH A SCENIC STOMACH! Spread ten yards for Eye Beam, outrun Dark Glare, and poke the tentacles!\"", "CHEER" } },
+    zealous = { { "emote", "roars inside Ahn'Qiraj facing %t. \"Defy the Old God! Stand wide against Eye Beam, outpace Dark Glare, and shatter every tentacle!\"", "ROAR" } },
+    grizzled = { { "say", "C'Thun %t: ten-yard spread on entry, never chain Eye Beam, outrun Dark Glare, burn every Tentacle fast.", "NOD" } },
+    humble = { { "emote", "steadies a gentle breath facing %t. \"Oh goodness, what a huge eye - please stay ten yards apart on entry and help everyone inside the Stomach!\"", "POINT" } },
   },
 
   -- ---------------------------------------------------------- Naxxramas (8) --
@@ -488,6 +734,12 @@ EL.BOSSES = {
     grim = { { "emote", "eyes the crypt floor around Anub'Rekhan. \"Impale launches lines, Locust Swarm melts stragglers, and dead guards burst into scarabs. Kite wide and burn clean.\"", "NOD" } },
     jovial = { { "emote", "points briskly at Anub'Rekhan. \"Track-and-field day in Naxxramas, {pal}! Dodge the Impale spikes and give Anub'Rekhan plenty of jogging room for Locust Swarm!\"", "POINT" } },
     spiritual = { { "say", "Once a proud nerubian, Anub'Rekhan now serves the Scourge. Step clear of Impale and the swarming locusts, and let {spirits} steady our stride.", "NOD" } },
+    explorer = { { "emote", "maps the outer ring facing Anub'Rekhan. \"Arachnid Quarter's Crypt Lord! Spread for Impale spikes, kite the outer rim during Locust Swarm, and clear Scarabs!\"", "POINT" } },
+    refined = { { "emote", "eyes the dusty crypt floor before Anub'Rekhan. \"Spikes through the floor and swarming insects are most untidy. Spread cleanly and kite Locust Swarm wide.\"", "NOD" } },
+    eccentric = { { "emote", "points excitedly at Anub'Rekhan's carapace. \"Subterranean spike-launcher beetle! Spread out for Impale, jog the outer track on Locust Swarm, and squish Scarabs!\"", "POINT" } },
+    zealous = { { "emote", "points fiercely inside Naxxramas at Anub'Rekhan. \"Crush the Scourge Crypt Lord! Evade Impale, outrun Locust Swarm, and shatter every Crypt Guard!\"", "ROAR" } },
+    grizzled = { { "say", "Anub'Rekhan: spread for Impale, kite the rim on Locust Swarm, burn Crypt Guards and Corpse Scarabs.", "NOD" } },
+    humble = { { "emote", "glances gently along the outer ring near Anub'Rekhan. \"Please keep space for Impale and clear out early before Locust Swarm reaches the center!\"", "POINT" } },
   },
   maexxna = {
     honorable = { { "emote", "points upward toward Maexxna. \"Broodmother of the Arachnid Quarter! Break allies out of Web Wrap cocoons fast and pre-heal the tank before every Web Spray stun!\"", "POINT" } },
@@ -497,6 +749,12 @@ EL.BOSSES = {
     grim = { { "emote", "checks the web-lined walls around Maexxna. \"If the tank lacks HoTs before Web Spray, the tank dies - especially at thirty percent Frenzy. Free cocoons fast.\"", "NOD" } },
     jovial = { { "emote", "grins nervously up at Maexxna. \"Hope nobody minds spiders, {pal}! Cut friends out of the wall cocoons and pile HoTs on the tank before Web Spray hits!\"", "POINT" } },
     spiritual = { { "say", "Venom and silk choke Maexxna's den. Free the cocooned swiftly, lay mending blessings before the Web Spray freezes us, and walk with {spirits}.", "NOD" } },
+    explorer = { { "emote", "peers up at the silk canopy facing Maexxna. \"Giant broodmother of Naxxramas! Pop Web Wrap cocoons fast and pre-stack HoTs on the tank before Web Spray!\"", "POINT" } },
+    refined = { { "emote", "brushes a stray cobweb from a cuff before Maexxna. \"Being wrapped against a wall is frightfully undignified. Free cocoons briskly and layer HoTs before Web Spray.\"", "NOD" } },
+    eccentric = { { "emote", "gasps with wide eyes up at Maexxna. \"Industrial-strength silk cocoon cannon! Pop wall-bundles fast, squish Spiderlings, and pile HoTs before Web Spray freezes us!\"", "POINT" } },
+    zealous = { { "emote", "points sharply up at Maexxna. \"Tear down the Arachnid Broodmother! Free every cocooned ally, pre-heal Web Spray, and endure the thirty-percent Frenzy!\"", "ROAR" } },
+    grizzled = { { "say", "Maexxna: break Web Wrap cocoons instant, AoE Spiderlings, pre-HoT and shield tank before every Web Spray.", "NOD" } },
+    humble = { { "emote", "shivers softly looking up at Maexxna. \"Oh my, those cocoons look awful - let us free wrapped friends right away and pre-heal our tank for Web Spray!\"", "POINT" } },
   },
   heigan = {
     honorable = { { "emote", "signals the room zones before Heigan the Unclean. \"Master of the Plague Quarter's Safety Dance! Follow the floor rhythm cleanly, decurse Decrepit Fever, and keep casters out of Mana Burn.\"", "POINT" } },
@@ -506,6 +764,12 @@ EL.BOSSES = {
     grim = { { "emote", "eyes the cracked tiles before Heigan the Unclean. \"One mistimed step in the Eruption wave kills you flat. Watch the safe zone, cleanse Decrepit Fever, and dance clean.\"", "NOD" } },
     jovial = { { "emote", "taps a toe facing Heigan the Unclean. \"Lace up your dancing boots, {pal}! Follow the Safety Dance rhythm across Heigan's floor and stay off the bubbly green slime!\"", "CHEER" } },
     spiritual = { { "say", "Plague brews beneath Heigan's stones. Move in calm unity across the safe ground, cleanse the fever, and let {spirits} guide every step.", "NOD" } },
+    explorer = { { "emote", "traces the four floor lanes before Heigan the Unclean. \"The legendary Safety Dance! Move cleanly across zones one through four and decurse Decrepit Fever!\"", "POINT" } },
+    refined = { { "emote", "surveys the four plague zones before Heigan the Unclean. \"At last, a boss that rewards proper footwork. Glide across the safe lanes and lift Decrepit Fever.\"", "NOD" } },
+    eccentric = { { "emote", "prances eagerly across the tiles facing Heigan the Unclean. \"RHYTHMIC PLAGUE GEYSER CHOREOGRAPHY! Step one-two-three-four cleanly and decurse that awful Fever!\"", "CHEER" } },
+    zealous = { { "emote", "points boldly across the chamber at Heigan the Unclean. \"Outdance the Plague Master! Step in iron unison through every Eruption and bring Heigan down!\"", "ROAR" } },
+    grizzled = { { "say", "Heigan: one-two-three-four Safety Dance, never clip green goo, decurse Decrepit Fever, casters off Mana Burn.", "NOD" } },
+    humble = { { "emote", "smiles warmly at the raid before Heigan the Unclean. \"Stay together through the Safety Dance, {pal} - watch the safe floor tile and cleanse Decrepit Fever!\"", "POINT" } },
   },
   loatheb = {
     honorable = { { "emote", "raises a disciplined signal facing Loatheb. \"Fungal horror of the Plague Quarter! Stick strictly to the healer rotation through Corrupted Mind, stack Spores for crit, and pop Shadow Protection!\"", "POINT" } },
@@ -515,6 +779,12 @@ EL.BOSSES = {
     grim = { { "emote", "stares coldly at Loatheb's rotting bulk. \"Break the heal rotation and the tank drops. Time Shadow Protection potions on Inevitable Doom and burn hard with Spore buffs.\"", "NOD" } },
     jovial = { { "emote", "points toward Loatheb with a grin. \"Big juicy crits off those Spores, {pal}! Healers stay on the clock for Corrupted Mind and everybody sip Shadow Protection!\"", "POINT" } },
     spiritual = { { "say", "Blight and decay swell inside Loatheb. Let healers act in calm order through Corrupted Mind, ward against Doom, and draw strength from {spirits}.", "NOD" } },
+    explorer = { { "emote", "marks a spore chart facing Loatheb. \"Plague Quarter's clockwork healer check! Follow the Corrupted Mind order, grab Spore crit buffs, and sip Shadow Protection!\"", "POINT" } },
+    refined = { { "emote", "consults a pocket watch coolly before Loatheb. \"Punctuality saves lives under Corrupted Mind. Honor the heal rotation, take Shadow Protection, and claim Spore crits.\"", "NOD" } },
+    eccentric = { { "emote", "grins wildly at the floating Spores near Loatheb. \"Glowing crit-boosting mushrooms! Keep the sixty-second heal schedule ticking and drink Shadow Protection for Doom!\"", "CHEER" } },
+    zealous = { { "emote", "points sharply at Loatheb. \"Endure Corrupted Mind in iron order! Drink Shadow Protection against Inevitable Doom and burn Loatheb down with Spore fury!\"", "ROAR" } },
+    grizzled = { { "say", "Loatheb: obey healer rotation on Corrupted Mind, pop Shadow Protection on Doom, stack Spore crits and burn.", "NOD" } },
+    humble = { { "emote", "nods kindly to the healers before Loatheb. \"Take steady turns through Corrupted Mind, friends, and remember your Shadow Protection for Inevitable Doom!\"", "POINT" } },
   },
   patchwerk = {
     honorable = { { "emote", "salutes the tanks before Patchwerk. \"The ultimate gear-check of Naxxramas! Keep the off-tanks topped every second against relentless Hateful Strikes and brace for Frenzy at five percent.\"", "SALUTE" } },
@@ -524,6 +794,12 @@ EL.BOSSES = {
     grim = { { "emote", "grips steel tightly facing Patchwerk. \"No tricks, no mercy. Hateful Strike hits like a mountain every second. Keep off-tanks full and beat the clock.\"", "NOD" } },
     jovial = { { "emote", "grins boldly at Patchwerk. \"Patchwerk wants to play, {pal} - let us bring our heaviest toys! Healers keep those Hateful Strike tanks topped off!\"", "CHEER" } },
     spiritual = { { "say", "Raw stitched fury storms in Patchwerk. Pour steady mending onto our defenders against every Hateful Strike, and may {spirits} sustain our mana.", "NOD" } },
+    explorer = { { "emote", "taps a Construct Quarter chart facing Patchwerk. \"Naxxramas's purest throughput test! Keep Hateful Strike off-tanks topped every heartbeat and beat the enrage!\"", "POINT" } },
+    refined = { { "emote", "observes Patchwerk's brute simplicity with dry calm. \"Zero finesse, purely Hateful Strikes on a rigid clock. Pre-cast heals cleanly and do not blink.\"", "NOD" } },
+    eccentric = { { "emote", "rubs both hands eagerly facing Patchwerk. \"PATCHWERK WANTS TO PLAY! Non-stop Hateful Strike thwacks - chain heals fast and blast at maximum speed!\"", "CHEER" } },
+    zealous = { { "emote", "roars a battle challenge before Patchwerk. \"Unleash every ounce of might! Hold the off-tanks through Hateful Strike and shatter Patchwerk before Frenzy!\"", "ROAR" } },
+    grizzled = { { "say", "Patchwerk: zero gimmicks, pure Hateful Strike healing and seven-minute DPS race. Pre-cast and burn.", "NOD" } },
+    humble = { { "emote", "clasps both hands earnestly before Patchwerk. \"Let us keep our brave off-tanks topped every second against Hateful Strike and give this everything we have!\"", "POINT" } },
   },
   thaddius = {
     honorable = { { "emote", "points firmly toward Thaddius. \"Flesh titan of the Construct Quarter! Clear Feugen and Stalagg together, make the platform jump, and match your Polarity Shift charge fast!\"", "POINT" } },
@@ -533,6 +809,12 @@ EL.BOSSES = {
     grim = { { "emote", "eyes the gap leading to Thaddius. \"One slow move on Polarity Shift fries half the squad. Watch your charge icon every shift and stack tight with matching signs.\"", "NOD" } },
     jovial = { { "emote", "points briskly at Thaddius. \"Pop quiz on magnets, {pal}! Nail the platform jump, match your plus or minus on Polarity Shift, and do not zap your neighbors!\"", "POINT" } },
     spiritual = { { "say", "Trapped lightning and sorrow echo in Thaddius. Move in swift harmony on every Polarity Shift, steady each step across the gap, and trust {spirits}.", "NOD" } },
+    explorer = { { "emote", "maps the coil platform facing Thaddius. \"Drop Feugen and Stalagg together, clear the platform jump, and swap sides immediately on every Polarity Shift!\"", "POINT" } },
+    refined = { { "emote", "adjusts a glove calmly facing Thaddius's arcs. \"Electrocuting one's neighbors is dreadfully impolite. Clear the jump and match your Polarity Shift cleanly.\"", "NOD" } },
+    eccentric = { { "emote", "hair standing straight up, grins at Thaddius. \"LIVE ELECTROMAGNETIC POLARITY SCIENCE! Plus with plus, minus with minus, and nail that jump!\"", "CHEER" } },
+    zealous = { { "emote", "points sharply across the gap at Thaddius. \"Shatter Feugen and Stalagg in unison, leap the chasm, and channel Polarity Shift into blazing victory!\"", "ROAR" } },
+    grizzled = { { "say", "Thaddius: kill Feugen and Stalagg within five seconds, nail the jump, move instant on Polarity Shift.", "NOD" } },
+    humble = { { "emote", "glances gently at the chasm before Thaddius. \"Take a calm breath on the jump, friends, and check your plus or minus right away on Polarity Shift!\"", "POINT" } },
   },
   sapphiron = {
     honorable = { { "emote", "raises a frost-rimmed hand toward Sapphiron. \"Frost Wyrm guardian of Naxxramas! Wear frost resistance for the Aura, decurse Life Drain, and take cover behind Ice Blocks on the Frost Bomb!\"", "POINT" } },
@@ -542,6 +824,12 @@ EL.BOSSES = {
     grim = { { "emote", "braces against the icy wind from Sapphiron. \"Constant Frost Aura, deadly Blizzards, and an air-phase nuke. Decurse Life Drain fast and get behind an Ice Block in time.\"", "NOD" } },
     jovial = { { "emote", "shivers with a grin facing Sapphiron. \"Hope everybody packed a warm sweater, {pal}! Decurse Life Drain, dodge the snowstorms, and hug an Ice Block for the big Frost Bomb!\"", "POINT" } },
     spiritual = { { "say", "Bitter frost grips Sapphiron's skeletal wings. Endure the chill together, cleanse Life Drain, and shelter behind the ice with {spirits}' blessing.", "NOD" } },
+    explorer = { { "emote", "checks frost gear pointing up at Sapphiron. \"Frost Wyrm of Naxxramas! Wear frost resistance, decurse Life Drain, and shelter behind Ice Blocks on Frost Bomb!\"", "POINT" } },
+    refined = { { "emote", "fastens a fur-lined collar before Sapphiron. \"Frightfully brisk in here. Cleanse Life Drain promptly, avoid Blizzard, and step neatly behind an Ice Block.\"", "NOD" } },
+    eccentric = { { "emote", "chatters teeth excitedly facing Sapphiron. \"Giant flying skeletal icicle! Decurse Life Drain, dodge Blizzards, and huddle behind frozen buddies for Frost Bomb!\"", "POINT" } },
+    zealous = { { "emote", "stands unbowed against the chill of Sapphiron. \"Defy the Frost Aura! Purge Life Drain, shelter behind the ice, and shatter this wyrm!\"", "ROAR" } },
+    grizzled = { { "say", "Sapphiron: frost resist on, step out of Blizzard, decurse Life Drain instant, hide behind Ice Blocks on air phase.", "NOD" } },
+    humble = { { "emote", "pulls a cloak tighter facing Sapphiron. \"Stay warm together through Frost Aura, {pal} - cleanse Life Drain fast and tuck safely behind an Ice Block!\"", "POINT" } },
   },
   kelthuzad = {
     honorable = { { "emote", "salutes the raid before Kel'Thuzad. \"Archlich of Naxxramas! Spread ten yards for Frost Blast, kick every Frostbolt, step out of Void Zones, and control Chains of Kel'Thuzad!\"", "SALUTE" } },
@@ -551,6 +839,12 @@ EL.BOSSES = {
     grim = { { "emote", "levels steel straight at Kel'Thuzad. \"Kick Frostbolt, heal Frost Blast tombs instantly, step out of Void Zones, and lock down Mind Control. Finish Naxxramas.\"", "NOD" } },
     jovial = { { "emote", "grins boldly at Kel'Thuzad. \"Time to settle up with Mr. Bigglesworth's boss, {pal}! Kick Frostbolts, spread ten yards for Frost Blast, and stay off the purple Void Zones!\"", "CHEER" } },
     spiritual = { { "say", "Naxxramas's darkest shadow sits in Kel'Thuzad. Silence the frost, step swiftly from Void Zones, protect bound companions, and let {spirits} crown our victory.", "NOD" } },
+    explorer = { { "emote", "salutes the raid facing Kel'Thuzad. \"Final spire of Naxxramas! Kick Frostbolt, spread ten yards for Frost Blast, dodge Void Zones, and control Guardians!\"", "SALUTE" } },
+    refined = { { "emote", "offers Kel'Thuzad an icy, aristocratic nod. \"At last, the host of Naxxramas. Silence Frostbolt, hold ten-yard spacing, avoid Void Zones, and shackle the Guardians.\"", "NOD" } },
+    eccentric = { { "emote", "rubs both hands wildly facing Kel'Thuzad. \"The Archlich at the top of the floating pyramid! Kick Frostbolts, hop off Void Zones, and watch those frosty Chains!\"", "CHEER" } },
+    zealous = { { "emote", "roars final triumph at Kel'Thuzad. \"Shatter the Archlich of Naxxramas! Silence every Frostbolt, defy Frost Blast, and cleanse this citadel in glory!\"", "ROAR" } },
+    grizzled = { { "say", "Kel'Thuzad: kick Frostbolt, ten-yard spread for Frost Blast, out of Void Zones instant, shackle Guardians at forty percent.", "NOD" } },
+    humble = { { "emote", "smiles bravely across the raid before Kel'Thuzad. \"We made it all the way here together - kick Frostbolts, step off Void Zones, and watch out for Frost Blast!\"", "POINT" } },
   },
 }
 
@@ -585,6 +879,30 @@ EL.RANKS = {
       { "emote", "bows briefly, then points steadily at %t. \"A daunting trial awaits in %t. May {spirits} steady our hearts, sharpen our focus, and guard every ally.\"", "NOD" },
       { "say", "Great strength gathers in %t. Walk together in calm discipline, watch for every danger, and trust {spirits}.", "POINT" },
     },
+    explorer = {
+      { "emote", "opens a fresh field journal pointing at %t. \"Uncharted skull-ranked titan ahead - %t! Check buffs, read every cast, and map the floor hazards!\"", "POINT" },
+      { "say", "What a discovery in %t! Stay alert for cleaves and area bursts while we learn this colossus.", "CHEER" },
+    },
+    refined = {
+      { "emote", "raises a poised eyebrow toward %t. \"A skull-ranked adversary of considerable presence - %t. Do check flasks and mind one's positioning.\"", "NOD" },
+      { "say", "%t clearly expects formal introductions. Keep interrupts sharp and avoid any unsightly floor hazards.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "gasps with delight pointing up at %t. \"WHOA! A giant mystery skull-boss - %t! Watch anything that glows, spins, or sizzles!\"", "CHEER" },
+      { "say", "Fascinating specimen in %t! Let us poke it carefully, dodge big kabooms, and catalog every weird trick!", "POINT" },
+    },
+    zealous = {
+      { "emote", "raises steel high before %t. \"A mighty trial rises in %t! Stand unyielding, shatter every cast, and carve a legend today!\"", "ROAR" },
+      { "say", "No colossus breaks our resolve! Hold the line against %t and claim blazing victory!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "checks straps and nods toward %t. \"Skull-ranked %t. Buff up, stay off bad ground, kick casts, keep tanks breathing.\"", "NOD" },
+      { "say", "%t means serious business. Respect the unknown mechanics and play clean.", "POINT" },
+    },
+    humble = {
+      { "emote", "glances warmly around the squad facing %t. \"Oh my, %t looks terribly formidable - let us check buffs and watch out for one another!\"", "POINT" },
+      { "say", "Please stay safe around %t, {pal}; take it steady and step clear of anything dangerous.", "NOD" },
+    },
   },
   rare = {
     honorable = {
@@ -614,6 +932,30 @@ EL.RANKS = {
     spiritual = {
       { "emote", "inclines the head toward %t. \"A rare wanderer crosses our road in %t. May {spirits} bless our timing and grant a clean victory.\"", "NOD" },
       { "say", "Rare fortune brings %t before us. Strike with focus and gratitude for the bounty ahead.", "POINT" },
+    },
+    explorer = {
+      { "emote", "points excitedly with a compass toward %t. \"Silver dragon sighting - rare spawn %t! Mark the map and let us claim a frontier trophy!\"", "CHEER" },
+      { "say", "Rare specimen spotted ahead in %t! Clear the flanks and let us see what relic it carries!", "POINT" },
+    },
+    refined = {
+      { "emote", "inclines the head with pleased interest toward %t. \"A rare appearance by %t - how delightfully exclusive. Let us secure the prize neatly.\"", "NOD" },
+      { "say", "One seldom encounters %t on these roads. Dispatch this rare quarry with grace and claim the keepsake.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "hops in place pointing at %t. \"SHINY SILVER DRAGON ALERT! Rare spawn %t right there - dibs on inspecting the weird loot!\"", "CHEER" },
+      { "say", "Ooh, rare creature %t! Tag it before it wanders off and let us see what shiny goodies pop out!", "POINT" },
+    },
+    zealous = {
+      { "emote", "points fiercely toward %t. \"Fortune delivers rare quarry %t to our blades! Strike swiftly and claim this prized trophy!\"", "ROAR" },
+      { "say", "Seize the moment against %t! Bring down this rare foe and bear the spoils high!", "POINT" },
+    },
+    grizzled = {
+      { "emote", "nods sharply toward %t. \"Rare spawn %t. Check nearby patrols, pull clean, pocket the bonus drop.\"", "NOD" },
+      { "say", "Silver dragon on %t. Hits harder than normal kin - tag fast and finish tidy.", "POINT" },
+    },
+    humble = {
+      { "emote", "smiles brightly pointing toward %t. \"Oh, look at that - a rare sighting of %t! Let us pull carefully and share the good fortune!\"", "POINT" },
+      { "say", "What a lucky find in %t! Please watch for extra patrols while we handle this rare foe.", "NOD" },
     },
   },
 }
@@ -649,6 +991,30 @@ EL.TYPES = {
       { "emote", "watches %t with calm focus. \"Ancient dragonkin pride burns in %t. Hold the flanks with care and may {spirits} cool the fiery breath.\"", "NOD" },
       { "say", "Step lightly beside %t's wings; avoid both breath and tail, and let {spirits} guide our blades.", "POINT" },
     },
+    explorer = {
+      { "emote", "sketches wing-angles facing %t. \"Classic dragonkin anatomy in %t! Stick to the flanks so neither breath nor tail sweep connects!\"", "POINT" },
+      { "say", "Field rule on dragonkin %t: stand dead center on the ribs - never front jaws, never rear tail!", "CHEER" },
+    },
+    refined = {
+      { "emote", "steps gracefully to the flank of %t. \"Dragonkin such as %t are frightfully hazardous at either end. Engage strictly from the sides.\"", "NOD" },
+      { "say", "A poised warrior never stands before %t's breath or behind its sweeping tail.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "points excitedly at both ends of %t. \"Fire-spitter in front, tail-whacker in back! Hug %t's scaly middle for maximum survival!\"", "CHEER" },
+      { "say", "Ooh, genuine dragonkin scales on %t! Stay right on the flanks so nobody gets toasted or swatted!", "POINT" },
+    },
+    zealous = {
+      { "emote", "points sharply at %t's scales. \"Flank this dragonkin %t! Defy the fiery breath, evade the tail, and cleave through armored scales!\"", "ROAR" },
+      { "say", "Strike %t cleanly from the sides and shatter draconic fury with iron resolve!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "signals both flanks facing %t. \"Dragonkin %t. Sides only. Front breathes fire, back sweeps tails.\"", "NOD" },
+      { "say", "Keep %t pointed away from the group and stay off the tail. Simple.", "POINT" },
+    },
+    humble = {
+      { "emote", "gestures kindly toward the sides of %t. \"Oh my, dragonkin hit hard at both ends - let us stay safely on %t's flanks!\"", "POINT" },
+      { "say", "Please watch out for %t's fiery breath and sweeping tail, {pal}; the sides are much safer.", "NOD" },
+    },
   },
   undead = {
     honorable = {
@@ -678,6 +1044,30 @@ EL.TYPES = {
     spiritual = {
       { "emote", "bows briefly toward %t. \"Restless undeath torments %t. Cleanse the blight with compassion, guard against fear, and let {spirits} grant quiet rest.\"", "NOD" },
       { "say", "May {spirits} sever the dark magic holding %t and soothe every affliction this undead carries.", "POINT" },
+    },
+    explorer = {
+      { "emote", "checks a field bestiary facing %t. \"Undead specimen %t! Watch for blight, shadow curses, and fear - and remember polymorph will not stick!\"", "POINT" },
+      { "say", "Keep cleanses ready on undead %t: diseases and grave-chill stack fast if ignored!", "NOD" },
+    },
+    refined = {
+      { "emote", "holds a perfumed handkerchief briefly facing %t. \"Terribly untidy undead - %t. Cleanse any blight promptly and lay this creature back to rest.\"", "NOD" },
+      { "say", "Disease and shadow are so dreadfully vulgar. Dispatch %t cleanly and keep wards crisp.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "squints fascinated at %t's rattling joints. \"Walking necromancy in %t! Cleanse the spooky diseases and watch for fear-shrieks!\"", "POINT" },
+      { "say", "Ooh, animated bones in %t! No sheep tricks work here - shackle or bonk it right back to naptime!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "raises steel brightly facing %t. \"Purge this restless undead %t! Cleanse every blight and banish this shadow back to the grave!\"", "ROAR" },
+      { "say", "Let no fear or plague stay our blades against %t! Lay this undead to final rest!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "nods grimly toward %t. \"Undead %t. Immune to sheep, packs disease and fear. Cleanse fast and put it down.\"", "NOD" },
+      { "say", "Clear the rot off your squad and drop %t before shadow debuffs pile up.", "POINT" },
+    },
+    humble = {
+      { "emote", "looks gently toward %t. \"Poor restless soul in %t - please watch for diseases and fear as we bring it quiet rest.\"", "POINT" },
+      { "say", "Let us cleanse any blight from %t swiftly and help one another stay steady.", "NOD" },
     },
   },
   demon = {
@@ -709,6 +1099,30 @@ EL.TYPES = {
       { "emote", "raises a calm ward facing %t. \"Fel corruption stains the ground beneath %t. Cleanse the dark curses and ask {spirits} to banish this malice.\"", "NOD" },
       { "say", "Hold fast to {spirits} against the demon %t; shadow and brimstone break upon a steady heart.", "POINT" },
     },
+    explorer = {
+      { "emote", "points briskly at fel sparks around %t. \"Burning Legion demon - %t! Warlocks can banish extras while we kick fel bolts and clear curses!\"", "POINT" },
+      { "say", "Field warning on demon %t: watch for mana burns, fel curses, and blistering shadow casts!", "NOD" },
+    },
+    refined = {
+      { "emote", "frowns with icy elegance at %t. \"Brimstone clashes terribly with everything. Banish surplus demons, silence %t's casts, and lift fel curses.\"", "NOD" },
+      { "say", "One does not tolerate Legion trespassers like %t. Interrupt the shadow bolts cleanly.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "sniffs sulfur excitedly pointing at %t. \"Authentic Twisting Nether demon in %t! Kick the green zaps, decurse fast, and banish extra imps!\"", "CHEER" },
+      { "say", "Ooh, crackling fel energy on %t! Interrupt those big casts before our eyebrows get singed!", "POINT" },
+    },
+    zealous = {
+      { "emote", "roars righteous fire at %t. \"Cast this Legion abomination %t back into the Nether! Silence its fel magic and break every curse!\"", "ROAR" },
+      { "say", "Stand blazing against the demon %t! Purge the corruption and leave no spark of fel behind!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "grips steel coldly facing %t. \"Demon %t. Kick fel casts, cleanse curses, banish spares if the pack swells.\"", "NOD" },
+      { "say", "Never let a demon like %t free-cast shadow or burn healers dry. Shut it down.", "POINT" },
+    },
+    humble = {
+      { "emote", "braces warmly beside allies facing %t. \"Oh goodness, %t looks fiercely wicked - please watch out for fel curses and let us interrupt together!\"", "POINT" },
+      { "say", "Stay close and cleanse %t's curses swiftly, {pal}; together we will send this demon packing.", "NOD" },
+    },
   },
   elemental = {
     honorable = {
@@ -738,6 +1152,30 @@ EL.TYPES = {
     spiritual = {
       { "emote", "inclines the head calmly toward %t. \"Restless elemental spirits surge inside %t. Respect its nature, step clear of the storm, and restore balance.\"", "NOD" },
       { "say", "May {spirits} calm the tempest inside %t as we return this wild force to harmony.", "POINT" },
+    },
+    explorer = {
+      { "emote", "studies the swirling energy of %t. \"Pure elemental force in %t! Swap spell schools if it resists its own element, and watch for bursts!\"", "POINT" },
+      { "say", "Naturalist note on %t: elementals ignore bleeds and poisons - hit with opposing magic or heavy steel!", "NOD" },
+    },
+    refined = {
+      { "emote", "observes %t's volatile shimmer coolly. \"Throwing matching spells at an elemental like %t is terribly inefficient. Adjust elements and avoid shockwaves.\"", "NOD" },
+      { "say", "Unbound fury in %t demands precision; watch for school immunities and sudden bursts.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "eyes wide, points at %t. \"Walking raw elemental physics! No blood for bleeds, immune to its own flavor - swap spells and dodge the boom!\"", "CHEER" },
+      { "say", "Fascinating turbulence inside %t! Watch out for surprise knockbacks or crackly shockwaves!", "POINT" },
+    },
+    zealous = {
+      { "emote", "points boldly into the storm around %t. \"Subdue this raging elemental %t! Strike with opposing force and shatter its wild fury!\"", "ROAR" },
+      { "say", "Stand unbowed before %t's elemental wrath! Endure the bursts and claim the field!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "eyes the crackling core of %t. \"Elemental %t. No bleeds, no poison, resists its own school. Swap elements and step clear of bursts.\"", "NOD" },
+      { "say", "Hit %t with what bites and keep space for knockbacks.", "POINT" },
+    },
+    humble = {
+      { "emote", "shields the eyes gently facing %t. \"Oh my, %t crackles with such wild force - please switch spells if yours bounce off and watch for bursts!\"", "POINT" },
+      { "say", "Let us keep careful footing around elemental %t so nobody gets caught in a shockwave.", "NOD" },
     },
   },
   giant = {
@@ -769,6 +1207,30 @@ EL.TYPES = {
       { "emote", "steadies the breath facing %t. \"Ancient strength walks in %t. Root your footing against the shaking earth and trust {spirits} to hold us firm.\"", "NOD" },
       { "say", "Stand humble yet unshaken before %t's mighty stride; {spirits} steady every footstep.", "POINT" },
     },
+    explorer = {
+      { "emote", "tilts the head way back eyeing %t. \"Colossal giant ahead - %t! Keep backs away from ledges or extra camps when those stomps and knockbacks land!\"", "POINT" },
+      { "say", "Trailblazer tip on giant %t: brace for seismic stomps and heavy overhead swings!", "CHEER" },
+    },
+    refined = {
+      { "emote", "glances up at %t with serene composure. \"Rather excessive height on %t. Keep one's back away from cliffs lest a rude knockback spoil our footing.\"", "NOD" },
+      { "say", "Heavy stomps and crushing reach define giants like %t; maintain disciplined spacing.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "cranes the neck marveling up at %t. \"WHOA, look at the stride length on %t! Watch for earth-jiggling stomps and giant boot-punts!\"", "CHEER" },
+      { "say", "Enormous mass on %t! Anchor your heels so a giant knockback does not launch us into next Tuesday!", "POINT" },
+    },
+    zealous = {
+      { "emote", "points defiantly up at %t. \"Topple this towering giant %t! Stand rooted through every stomp and fell the colossus!\"", "ROAR" },
+      { "say", "No giant towers above our courage! Brace against %t's knockback and strike hard!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "plants boots wide facing %t. \"Giant %t. Heavy hits, big stomps, knockbacks. Keep backs off cliffs and extra packs.\"", "NOD" },
+      { "say", "Anchor up on %t and keep tank heals tight through the stomps.", "POINT" },
+    },
+    humble = {
+      { "emote", "looks wide-eyed up at %t. \"Goodness gracious, %t is gigantic! Please watch your footing against stomps and flying knockbacks!\"", "POINT" },
+      { "say", "Let us keep clear of ledges around %t and keep our brave frontline well-mended.", "NOD" },
+    },
   },
   beast = {
     honorable = {
@@ -798,6 +1260,30 @@ EL.TYPES = {
     spiritual = {
       { "emote", "nods respectfully toward %t. \"Wild fury lives in %t. Honor the hunt, mend the wounds swiftly, and walk in balance with {spirits}.\"", "NOD" },
       { "say", "Beasts such as %t fight purely for survival. Meet the charge calmly and let {spirits} guide a clean end.", "POINT" },
+    },
+    explorer = {
+      { "emote", "tracks paw prints leading to %t. \"Prime wild beast in %t! Watch for pounces, deep bleeds, and nearby packmates hiding in the brush!\"", "POINT" },
+      { "say", "Field note on beast %t: check the treeline before pulling and keep bandages handy for claws!", "NOD" },
+    },
+    refined = {
+      { "emote", "observes %t's feral crouch with cool poise. \"Wild creatures like %t have zero regard for fine tailoring. Mend the bleeds and watch for packmates.\"", "NOD" },
+      { "say", "Expect sharp claws and sudden lunges from %t; dispatch the beast tidily.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "squints delightedly at %t's fangs. \"Textbook wilderness predator in %t! Mind the pounce, bandage the nibbles, and check bushes for sneaky pals!\"", "POINT" },
+      { "say", "Ooh, speedy paws on %t! Watch out for bleeds or venom while we outsmart this critter!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "points sharply toward %t. \"Meet the savage lunge of %t without flinching! Stand ready for the pack and claim the hunt!\"", "ROAR" },
+      { "say", "No feral claw halts our march! Cut down %t cleanly and hold the trail!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "scans the brush around %t. \"Beast %t. Fast claws, bleeds, maybe packmates in cover. Pull clear and finish quick.\"", "NOD" },
+      { "say", "Never give %t your back. Watch the lunge and check the brush.", "POINT" },
+    },
+    humble = {
+      { "emote", "watches %t carefully from a polite distance. \"Oh dear, %t looks quite hungry - please watch those sharp claws and check for nearby packmates!\"", "POINT" },
+      { "say", "Let us handle %t gently but swiftly and mend any scratches right away.", "NOD" },
     },
   },
   humanoid_caster = {
@@ -829,6 +1315,30 @@ EL.TYPES = {
       { "emote", "raises a steady hand toward %t. \"Hostile magic gathers around %t. Interrupt the bolts with swift discipline and let {spirits} ward our allies.\"", "NOD" },
       { "say", "Quiet %t's hostile chants before harm spreads, and watch lest this foe flee to rouse more.", "POINT" },
     },
+    explorer = {
+      { "emote", "signals an interrupt facing %t. \"Hostile caster in %t! Kick the bolts, shut down heals, and line-of-sight round corners if needed!\"", "POINT" },
+      { "say", "Field note on caster %t: silence spells early and snare before a wounded sprint pulls extras!", "NOD" },
+    },
+    refined = {
+      { "emote", "flicks a gloved wrist coolly toward %t. \"Nothing is more tedious than an uninterrupted caster like %t. Silence the spells and prevent any undignified retreat.\"", "NOD" },
+      { "say", "Disrupt %t's invocations promptly; free-casting foes are terribly poor manners.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "wiggles fingers excitedly at %t. \"Sparkly spell-flinger %t! Bonk those cast bars, stop sneaky heals, and trip them before they run!\"", "CHEER" },
+      { "say", "Ooh, mana sparks around %t! Counterspell or duck behind a pillar to drag this caster in!", "POINT" },
+    },
+    zealous = {
+      { "emote", "points sharply at %t. \"Silence the hostile sorcery of %t! Break every bolt and heal, and cut off any cowardly flight!\"", "ROAR" },
+      { "say", "Let no dark cast finish from %t! Interrupt swiftly and crush this spellcaster!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "signals a quick kick toward %t. \"Caster %t. Interrupt bolts, kill heals, snare the runner at low health.\"", "NOD" },
+      { "say", "Use corners to pull %t in and never let a caster free-cast.", "POINT" },
+    },
+    humble = {
+      { "emote", "waves politely toward interrupters facing %t. \"Oh, %t looks ready to cast - let us kick those spells together and stop any fleeing!\"", "POINT" },
+      { "say", "Please watch out for %t's bolts and heals, {pal}; stepping round a corner helps too.", "NOD" },
+    },
   },
   humanoid = {
     honorable = {
@@ -858,6 +1368,30 @@ EL.TYPES = {
     spiritual = {
       { "emote", "watches %t calmly. \"Hostile steel waits in %t. Keep our pull measured so peace is not broken by panicked runners, and walk with {spirits}.\"", "NOD" },
       { "say", "Meet %t with steady resolve and cut off flight early, lest the whole camp be drawn into strife.", "POINT" },
+    },
+    explorer = {
+      { "emote", "checks the patrol routes around %t. \"Armed humanoid foe - %t! Keep a snare ready because wounded humanoids sprint straight for backup!\"", "POINT" },
+      { "say", "Trailblazer rule on %t: pull clear of neighboring camps and lock down any low-health runner!", "NOD" },
+    },
+    refined = {
+      { "emote", "appraises %t's posture with dry amusement. \"Armed humanoids like %t inevitably bolt for reinforcements once bruised. Snare them with proper timing.\"", "NOD" },
+      { "say", "Keep the engagement tidy around %t and permit no frantic sprints into adjacent patrols.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "points knowingly at %t's boots. \"Classic humanoid runner-legs on %t! Glue those feet down at low health before they invite the whole neighborhood!\"", "POINT" },
+      { "say", "Watch the camp behind %t - humanoids love tattling to every guard in sight!", "CHEER" },
+    },
+    zealous = {
+      { "emote", "points boldly at %t. \"Stand steel-to-steel against %t! Cut off every fleeing coward before reinforcements rally!\"", "ROAR" },
+      { "say", "Strike %t cleanly and let no wounded runner rouse the camp!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "checks flanks near %t. \"Humanoid %t. Runs for help when wounded. Snare early, pull clean, finish fast.\"", "NOD" },
+      { "say", "Do not let %t sprint into the next patrol. Keep a slow ready.", "POINT" },
+    },
+    humble = {
+      { "emote", "glances carefully at nearby patrols around %t. \"Let us pull %t gently back from the camp and slow them down if they try to run for help!\"", "POINT" },
+      { "say", "Please watch for extra guards near %t, {pal}; a quick snare keeps everyone safe.", "NOD" },
     },
   },
   mechanical = {
@@ -889,6 +1423,30 @@ EL.TYPES = {
       { "emote", "watches %t's spinning wheels calmly. \"Cold iron and restless sparks drive %t. Step clear of sudden bursts and let {spirits} guide our strike.\"", "NOD" },
       { "say", "Unliving metal moves in %t; stay alert for shocks and blasts as we quiet the machine.", "POINT" },
     },
+    explorer = {
+      { "emote", "eyes the spinning gears on %t with delight. \"Clockwork construct %t! Armored plating shrugs off bleeds and poisons - watch for sparks and explosions!\"", "POINT" },
+      { "say", "Field tip on mechanical %t: expect shock blasts and step back if it starts smoking!", "CHEER" },
+    },
+    refined = {
+      { "emote", "inspects %t's noisy rivets with raised brow. \"Frightfully loud contraption in %t. Poisons fail on cold iron; step well clear should it detonate.\"", "NOD" },
+      { "say", "Clockwork foes like %t lack manners and blood alike; dismantle it cleanly and avoid sparks.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "claps wildly eyeing %t's cogs. \"OH! A genuine clanking gizmo in %t! No bleeds or poisons - watch for lightning zaps and boom-gears!\"", "CHEER" },
+      { "say", "Wait, do not smash %t too flat - I want to see what sparkly engineering widgets drop out!", "POINT" },
+    },
+    zealous = {
+      { "emote", "points sharply at %t's iron hull. \"Shatter this cold construct %t! Defy its shocks and smash every gear to scrap!\"", "ROAR" },
+      { "say", "No clockwork armor endures our fury! Break %t and step clear of its overload!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "eyes %t's plating. \"Mechanical %t. Bleeds and poisons do zero. Watch for shocks and self-destruct blasts.\"", "NOD" },
+      { "say", "Crack %t's armor fast and move if the gears start sparking.", "POINT" },
+    },
+    humble = {
+      { "emote", "eyes the sparks flying off %t carefully. \"Oh my, that contraption looks jumpy - please step back if %t starts smoking or sparking!\"", "POINT" },
+      { "say", "Remember bleeds do not hurt mechanical %t, {pal}; let us dismantle it safely together.", "NOD" },
+    },
   },
   aberration = {
     honorable = {
@@ -918,6 +1476,30 @@ EL.TYPES = {
     spiritual = {
       { "emote", "murmurs a calming ward toward %t. \"Alien shadow twists around %t. Cling to {spirits} to shield your mind and cleanse this darkness.\"", "NOD" },
       { "say", "Let no whisper from %t shake our unity; {spirits} outshine every void-born horror.", "POINT" },
+    },
+    explorer = {
+      { "emote", "sketches frantically staring at %t. \"Rare eldritch aberration - %t! Guard your mind against whispers, silences, and weird shadow casts!\"", "POINT" },
+      { "say", "Field alert on aberration %t: stay spread, kick psychic casts, and keep cleanses ready!", "NOD" },
+    },
+    refined = {
+      { "emote", "averts a polite gaze slightly from %t. \"Dreadfully unsightly anatomy on %t. Silence the mind tricks at once and spare us the whispers.\"", "NOD" },
+      { "say", "One refuses to be unsettled by eldritch nonsense from %t; cleanse promptly and dispatch it.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "gasps with ecstatic curiosity at %t. \"COUNT THOSE EXTRA EYES ON %t! Watch out for spooky mind-melts, silences, and wiggly void beams!\"", "CHEER" },
+      { "say", "Ooh, totally non-Euclidean anatomy in %t! Interrupt every weird whisper before our brains get tickled!", "POINT" },
+    },
+    zealous = {
+      { "emote", "points fiercely at %t. \"Scour this void-born aberration %t from Azeroth! Steel your mind against whispers and strike it down!\"", "ROAR" },
+      { "say", "No eldritch shadow bends our will! Silence %t's dark magic and purge this horror!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "squints coldly at %t. \"Aberration %t. Mind controls, silences, shadow debuffs. Kick casts, keep cleanses hot, burn fast.\"", "NOD" },
+      { "say", "Ignore the creepy whispers from %t and put steel through it.", "POINT" },
+    },
+    humble = {
+      { "emote", "shivers gently looking at %t. \"Oh goodness, %t gives me the chills - let us stay close, kick those mind spells, and look out for one another!\"", "POINT" },
+      { "say", "Please watch for silences and dark curses from %t, {pal}; we will get through it together.", "NOD" },
     },
   },
   critter = {
@@ -949,6 +1531,30 @@ EL.TYPES = {
       { "emote", "smiles gently down at %t. \"Peace to little %t. {Spirits} watch over even the smallest creatures of {land}; let us pass kindly.\"", "NOD" },
       { "say", "%t walks in simple innocence. Leave this small critter in peace and save our strength for real shadows.", "POINT" },
     },
+    explorer = {
+      { "emote", "crouches happily with a sketchpad near %t. \"Field journal entry: one utterly harmless %t! Zero loot, maximum charm - leave the local wildlife be!\"", "CHEER" },
+      { "say", "Scout note on %t: tiny local critter, completely peaceful, and adorable enough to sketch!", "POINT" },
+    },
+    refined = {
+      { "emote", "peers down through a monocle at %t. \"Do be serious - %t is a minuscule woodland critter. Sheathe your weapon before you embarrass the company.\"", "NOD" },
+      { "say", "One scarcely draws steel upon %t. Permit the little creature to nibble in peace.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "gasps dramatically pointing down at %t. \"HOLD EVERYTHING! A microscopic %t! Threat rating: zero! Cuteness coefficient: off the charts!\"", "CHEER" },
+      { "say", "Wait, do not squish %t - I was just about to measure how fast those tiny whiskers twitch!", "POINT" },
+    },
+    zealous = {
+      { "emote", "lowers steel sternly looking down at %t. \"Stay your blade! There is zero glory in smiting a tiny %t - save our fire for worthy monsters!\"", "SALUTE" },
+      { "say", "%t is no foe of ours! March onward to true foes and leave this little creature untouched!", "POINT" },
+    },
+    grizzled = {
+      { "emote", "sighs dryly glancing down at %t. \"That is %t. One hit point, zero threat. Save the ammo.\"", "NOD" },
+      { "say", "Critter %t. Not a boss. Keep your eyes on actual hostiles.", "POINT" },
+    },
+    humble = {
+      { "emote", "smiles softly down at %t. \"Aww, look at little %t! Completely harmless - let us step gently around so we do not startle it.\"", "NOD" },
+      { "say", "Please let sweet little %t go on its way, {pal}; it is not bothering a soul.", "POINT" },
+    },
   },
   generic_enemy = {
     honorable = {
@@ -978,6 +1584,30 @@ EL.TYPES = {
     spiritual = {
       { "emote", "raises a watchful hand toward %t. \"An unfamiliar foe awaits in %t. Approach with calm awareness and trust {spirits} to guide our defense.\"", "NOD" },
       { "say", "May {spirits} grant us clear eyes against %t; stay watchful for every hidden snare.", "POINT" },
+    },
+    explorer = {
+      { "emote", "flips to a blank bestiary page facing %t. \"Uncharted hostile ahead - %t! Watch its opening cast, guard flanks, and let us document every trick!\"", "POINT" },
+      { "say", "Fresh frontier encounter in %t! Stay nimble, watch the ground, and learn its moves fast!", "CHEER" },
+    },
+    refined = {
+      { "emote", "studies %t with poised curiosity. \"An unfamiliar adversary in %t. Observe its first move cleanly, guard our flanks, and maintain composure.\"", "NOD" },
+      { "say", "Until %t reveals its repertoire, one advises crisp positioning and ready interrupts.", "POINT" },
+    },
+    eccentric = {
+      { "emote", "rubs both hands grinning at %t. \"Ooh, mystery monster %t! Not in my notes yet - watch for surprise zaps, cleaves, or weird bubbles!\"", "CHEER" },
+      { "say", "Unclassified specimen %t straight ahead! Poke it carefully and dodge anything flashy!", "POINT" },
+    },
+    zealous = {
+      { "emote", "points boldly toward %t. \"Unknown peril stands in %t! Meet its opening blow unbroken, kick its casts, and claim victory!\"", "ROAR" },
+      { "say", "Whatever tricks %t hides, our fire breaks them all! Stay sharp and strike true!", "SALUTE" },
+    },
+    grizzled = {
+      { "emote", "eyes %t warily. \"Unknown hostile %t. Assume frontal cleave, kick cast bars, watch for adds.\"", "NOD" },
+      { "say", "Respect %t until we see what it hits with. Play clean and keep backs clear.", "POINT" },
+    },
+    humble = {
+      { "emote", "glances carefully around %t. \"Oh, I have not met %t before - let us watch closely for any tricks and keep one another safe!\"", "POINT" },
+      { "say", "Let us take %t steady and carefully, {pal}, and step away from anything glowing.", "NOD" },
     },
   },
 }
@@ -1040,6 +1670,54 @@ EL.UNTARGETED = {
     { "say", "Every creature has a tale and a trial. Show me our target and may {spirits} guide our preparation.", "POINT" },
     { "emote", "pauses in quiet watchfulness over the trail. \"No foe stands marked yet; breathe deep and keep your heart ready.\"" },
     { "say", "Mark the shadow ahead, {pal}, and let old wisdom and {spirits} light our defense." },
+  },
+  explorer = {
+    { "emote", "taps a compass over an open field bestiary. \"Point me at any boss or beast ahead and I will pull up our trail notes and tactics!\"", "POINT" },
+    { "say", "Field journal wide open! Target a monster and I will share its lore and weak spots!", "CHEER" },
+    { "emote", "scans the horizon through a brass spyglass. \"Clear trail right now - mark a quarry whenever you want the scouting rundown!\"", "NOD" },
+    { "say", "Half the thrill of the frontier is knowing what lurks ahead! Target a foe for a full brief." },
+    { "emote", "flips excitedly through sketches of Azeroth's monsters. \"No enemy marked yet - point out our next discovery!\"", "POINT" },
+    { "say", "Ready with boss histories and survival tips whenever you target a threat, {pal}!" },
+  },
+  refined = {
+    { "emote", "closes a gilt-edged bestiary with poised grace. \"Do indicate a target first, and I shall gladly provide a thorough tactical appraisal.\"", "NOD" },
+    { "say", "Proper reconnaissance separates gentlefolk from corpses. Mark an adversary and I shall brief you.", "SALUTE" },
+    { "emote", "glances coolly across the quiet perimeter. \"No hostile currently selected - point one out at your convenience.\"", "POINT" },
+    { "say", "Every notable beast in Azeroth has a tell; simply select our quarry to hear it." },
+    { "emote", "adjusts a silk bookmark inside a leather chronicle. \"Awaiting a marked foe before offering commentary.\"" },
+    { "say", "Knowledge is the finest armor. Target an opponent and let us review its weaknesses neatly." },
+  },
+  eccentric = {
+    { "emote", "waves a jam-packed monster scrapbook wildly. \"Target a creature! Any creature! I have diagrams of teeth, tentacles, and boom-spells ready!\"", "CHEER" },
+    { "say", "Ooh, nothing targeted yet! Point me at a weird boss so I can geek out over its mechanics!", "POINT" },
+    { "emote", "peers excitedly through mismatched goggles. \"Empty horizon! Go click a dragon, a giant, or a suspiciously shiny beetle!\"", "NOD" },
+    { "say", "My bestiary notes are bursting with boss trivia - lock onto a target and watch the sparks fly!" },
+    { "emote", "taps a quill against a pocket notebook. \"Ready to spout wildly useful tactical lore the instant you mark a monster!\"" },
+    { "say", "Click a beast, {pal}, and I will tell you which end bites and which end explodes!" },
+  },
+  zealous = {
+    { "emote", "points boldly along the march ahead. \"Mark our adversary and I shall proclaim its sins, its perils, and how we break it!\"", "POINT" },
+    { "say", "Foreknowledge fuels righteous victory! Select the foe before us and hear its doom!", "ROAR" },
+    { "emote", "surveys the battlefield with blazing resolve. \"No enemy stands marked yet - point out the darkness so we may prepare!\"", "SALUTE" },
+    { "say", "Name the beast or warlord blocking our crusade, and I will call out every snare it wields." },
+    { "emote", "grips steel tightly scanning the path. \"Target the threat ahead so every champion knows where to strike!\"" },
+    { "say", "Ready to brief the line in fire and clarity the moment a foe is marked!" },
+  },
+  grizzled = {
+    { "emote", "eyes the ground ahead with a curt nod. \"Mark a target first. Hard to call mechanics on empty air.\"", "NOD" },
+    { "say", "Click the boss and I will tell you what kills careless squads. Short and plain.", "POINT" },
+    { "emote", "checks the flanks silently. \"Nothing targeted. Pick the threat and I will give the rundown.\"", "NOD" },
+    { "say", "Know the cleave, know the kick, skip the corpse run. Target a foe first." },
+    { "emote", "taps a scarred notebook once. \"Quiet trail. Mark something ugly when it shows up.\"" },
+    { "say", "Point me at the monster and I will tell you where not to stand." },
+  },
+  humble = {
+    { "emote", "opens a tidy, well-loved field notebook warmly. \"Please mark a foe ahead, and I will happily share whatever lore and safety tips I know!\"", "POINT" },
+    { "say", "Always glad to help prepare, {pal} - just target a creature and I will recall what to watch out for!", "NOD" },
+    { "emote", "smiles gently while looking down the road. \"All looks quiet for now; let me know when you target our next challenger.\"", "NOD" },
+    { "say", "I keep careful notes on tricky bosses so nobody gets caught by surprise - just point one out!" },
+    { "emote", "pats a worn travel journal softly. \"Nothing selected yet, so take a breather until we spot trouble.\"" },
+    { "say", "Target any beast or boss ahead and I will do my very best to help keep us all safe!" },
   },
 }
 
