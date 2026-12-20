@@ -21,7 +21,7 @@ local strlower, strupper = string.lower, string.upper
 
 R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*, two more
 -- Words /rp keeps for itself: never a situation's command.
-R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, fish = true, chase = true, autoyell = true, gamble = true, deathroll = true, dr = true, bet = true }
+R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, diag = true, fish = true, chase = true, autoyell = true, gamble = true, deathroll = true, dr = true, bet = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
 R.ALIASES = { np = "allgood", noworries = "allgood", noproblem = "allgood", alright = "allgood", itsalright = "allgood", fine = "allgood", forgive = "allgood", chill = "allgood", dontsweatit = "allgood", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", hug = "comfort", console = "comfort", cheerup = "comfort", pat = "comfort", soothe = "comfort", pun = "joke", quip = "joke", funny = "joke", jest = "joke", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", rally = "onward", forward = "onward", rolls = "roll", dice = "roll", scout = "lore", boss = "lore", bestiary = "lore", tactics = "lore", brief = "lore", intel = "lore", scene = "setting", surroundings = "setting", around = "setting", vista = "vibe", view = "vibe", scenery = "vibe", mood = "vibe", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor", praise = "guild", guildpraise = "guild", banner = "guild", squad = "guildrun", guildbanter = "guildrun", ffrun = "guildrun" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
@@ -974,6 +974,9 @@ function R.parse(msg)
   if first == "autoyell" then
     return { verb = "autoyell", rest = trimmed:match("^%S+%s*(.*)$") or "" }
   end
+  if first == "diag" then
+    return { verb = "diag", rest = trimmed:match("^%S+%s*(.*)$") or "" }
+  end
   if first == "gamble" or first == "deathroll" or first == "dr" or first == "bet" then
     return { verb = "gamble", rest = trimmed:match("^%S+%s*(.*)$") or "" }
   end
@@ -1221,14 +1224,14 @@ function R.split(line)
   return act ~= "" and act or nil, said ~= "" and said or nil
 end
 
--- The chats a line can follow: where you stand (HERE), your group (GROUP), or the guild (GUILD).
--- WoW 12.0 allows at most ONE SendChatMessage per hardware click both outdoors and inside dungeons/raids, so every
--- line emits strictly <= 1 message: Talk / social RP in SAY/YELL speaks aloud for a real speech bubble (or /e for pure
--- actions), spell casts in SAY/YELL go as a single /e so /cast never collides with SAY/YELL, and PARTY/RAID/GUILD/OFFICER
--- go as one *action* speech message on that channel.
+-- The chats a line can follow: where you stand (HERE), your group (GROUP), the guild (GUILD), or direct (DIRECT).
+-- On WoW Forever 1.60.1, sending /e (EMOTE) followed by /say (SAY/YELL/PARTY/RAID) AND DoEmote works cleanly outdoors
+-- and inside dungeons/raids for both Talk clicks and spell casts. Guild, Officer, and Whisper hold no one standing
+-- beside you to see /e, so a line goes there as one message (*action* speech / *action* / speech).
 R.HERE = { SAY = true, YELL = true }
 R.GROUP = { PARTY = true, RAID = true }
 R.GUILD = { GUILD = true, OFFICER = true }
+R.DIRECT = { WHISPER = true }
 R.CHAT_LIMIT = 255
 
 local function fitChat(text)
@@ -1246,39 +1249,23 @@ local function fitChat(text)
   return cut .. close
 end
 
-local function hasTargetToken(s)
-  if type(s) ~= "string" then return false end
-  return s:find("%%t") ~= nil or s:find("{titled}", 1, true) ~= nil or s:find("{title}", 1, true) ~= nil
-end
-
--- What goes out for a line: strictly <= 1 message, { { text, chatType } } (<= 255 bytes).
+-- What goes out for a line, in order: { { text, chatType } } (each <= 255 bytes).
 -- alt: the action alone, as EMOTE (empty when the line has none).
--- PARTY / RAID / GUILD / OFFICER (both Talk clicks and spell casts): 1 message on that channel (*act* said / *act* / said).
--- SAY / YELL when cast == true (outdoors & instances): 1 EMOTE (act "said" / act / says, "said") so /cast never blocks.
--- SAY / YELL when cast ~= true (Talk / social RP): 1 SAY/YELL speech bubble when said is present, else 1 EMOTE (act).
-function R.outgoing(line, chat, alt, cast)
+-- GUILD / OFFICER / WHISPER: one message to that channel (*action* speech, *action*, or speech).
+-- SAY / YELL / PARTY / RAID (anything else defaults to SAY): action as EMOTE, then speech as its own message
+-- to chat (real /say speech bubble or /yell / /p / /ra). Pure speech or pure action sends 1 message.
+function R.outgoing(line, chat, alt)
   local act, said = R.split(line)
   if alt then return act and { { text = fitChat(act), chatType = "EMOTE" } } or {} end
-  if R.GUILD[chat] or R.GROUP[chat] then
+  if R.GUILD[chat] or R.DIRECT[chat] then
     local text = act and ("*" .. act .. "*" .. (said and (" " .. said) or "")) or said
     return text and { { text = fitChat(text), chatType = chat } } or {}
   end
-  if cast == true then
-    if act and said then return { { text = fitChat(act .. " " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } } end
-    if said then return { { text = fitChat("says, " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } } end
-    if act then return { { text = fitChat(act), chatType = "EMOTE" } } end
-    return {}
-  end
-  chat = R.HERE[chat] and chat or "SAY"
-  if said then
-    if act and ((hasTargetToken(act) and not hasTargetToken(said))
-      or (act:find("{tguild}", 1, true) and not said:find("{tguild}", 1, true))) then
-      return { { text = fitChat(act .. " " .. QUOTE .. said .. QUOTE), chatType = "EMOTE" } }
-    end
-    return { { text = fitChat(said), chatType = chat } }
-  end
-  if act then return { { text = fitChat(act), chatType = "EMOTE" } } end
-  return {}
+  chat = (R.HERE[chat] or R.GROUP[chat]) and chat or "SAY"
+  local out = {}
+  if act then out[#out + 1] = { text = fitChat(act), chatType = "EMOTE" } end
+  if said then out[#out + 1] = { text = fitChat(said), chatType = chat } end
+  return out
 end
 
 -- Whether a line names the target (holds %t, {titled}, {title}, or {tguild}), and its text with the target's name/title/guild put in.

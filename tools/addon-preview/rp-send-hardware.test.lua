@@ -145,19 +145,12 @@ local function clickOn(c, f)
   return FakeGame.mouseClick(c)
 end
 
--- key's line went in full, sends n+1 on: ALWAYS strictly 1 message inside the click or key:
--- cast == true (spell casts, outdoors & instances): 1 EMOTE ('nods. "key, at once."');
--- cast ~= true (Talk / social RP clicks): 1 real /say speech bubble ('key, at once.').
+-- key's line went in full, sends n+1 on: EMOTE then SAY inside the click or key (restored 2-part combo for Forever 1.60.1).
 local function went(c, key, n, what, cast)
   local got = {}
   for i = n + 1, #c.sends do got[#got + 1] = c.sends[i].chatType .. ":" .. c.sends[i].msg end
-  if cast then
-    check(#got == 1 and got[1] == 'EMOTE:nods. "' .. key .. ', at once."',
-      what .. ": one single EMOTE: " .. table.concat(got, " | "))
-  else
-    check(#got == 1 and got[1] == "SAY:" .. key .. ", at once.",
-      what .. ": one single /say speech bubble: " .. table.concat(got, " | "))
-  end
+  check(#got == 2 and got[1] == "EMOTE:nods." and got[2] == "SAY:" .. key .. ", at once.",
+    what .. ": /e then /say: " .. table.concat(got, " | "))
   for i = n + 1, #c.sends do check(c.sends[i].live, what .. ": " .. c.sends[i].chatType .. " sent inside the click or key") end
   check(#c.blocked == 0, what .. ": nothing blocked: " .. table.concat(c.blocked, "; "))
 end
@@ -225,7 +218,7 @@ do
     local rx, ry = G.ringCentre()
     mouse(c, rx, ry)
     tick(c, 0.05)
-    local bb = ringFor(c, "greet")
+    local bb = ringFor(c, "social")
     local r = (G.cur.geo and G.cur.geo.r) or G.radius(#G.cur.angles)
     local far = r + W.BTN / 2 + 18
     mouse(c, rx + math.sin(bb.angle) * far, ry + math.cos(bb.angle) * far)
@@ -240,7 +233,7 @@ do
   tap(c)
   clickOn(c, sliceFor(c, "talk"))
   tick(c, 0.4)
-  clickOn(c, ringFor(c, "greet"))
+  clickOn(c, ringFor(c, "social"))
   tick(c, 0.4)
   n = #c.sends
   clickOn(c, subRingFor(c, "hello"))
@@ -317,7 +310,7 @@ do
   FakeGame.keyUp(c, "T")
   check(#c.casts == casts + 1 and lastCast(c).spell == "Portal: Undercity", "instance flick: Portal: Undercity cast")
   went(c, "undercity", n, "instance Portal: Undercity in SAY", true)
-  -- Same Portal: Undercity in PARTY -> 1 PARTY *act* said, zero blocked
+  -- Same Portal: Undercity in PARTY -> EMOTE + PARTY, zero blocked
   c.env.IsInGroup = function() return true end
   rp.setChatWay("group")
   tick(c, 0.4)
@@ -326,7 +319,8 @@ do
   toward(c, ringFor(c, "undercity"))
   n = #c.sends
   FakeGame.keyUp(c, "T")
-  check(#c.sends == n + 1 and c.sends[n + 1].chatType == "PARTY" and c.sends[n + 1].msg == "*nods.* undercity, at once.",
-    "instance Portal: Undercity in PARTY emits 1 PARTY *act* said: " .. tostring(c.sends[n + 1] and (c.sends[n + 1].chatType .. ":" .. c.sends[n + 1].msg)))
-  check(c.sends[n + 1].live and #c.blocked == 0, "instance Portal: Undercity in PARTY sent live with zero blocked")
+  check(#c.sends == n + 2 and c.sends[n + 1].chatType == "EMOTE" and c.sends[n + 1].msg == "nods."
+    and c.sends[n + 2].chatType == "PARTY" and c.sends[n + 2].msg == "undercity, at once.",
+    "instance Portal: Undercity in PARTY emits EMOTE + PARTY: " .. tostring(c.sends[n + 1] and (c.sends[n + 1].chatType .. ":" .. c.sends[n + 1].msg)))
+  check(c.sends[n + 1].live and c.sends[n + 2].live and #c.blocked == 0, "instance Portal: Undercity in PARTY sent live with zero blocked")
 end

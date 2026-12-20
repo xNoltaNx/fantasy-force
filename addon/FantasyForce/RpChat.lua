@@ -49,7 +49,85 @@ local function castStarting()
 end
 
 local function fireEmote(anim, emoteTarget)
+  if rp._lastSend then
+    rp._lastSend = { sit = rp._lastSend.sit, chatType = "DOEMOTE:" .. tostring(anim), at = now() }
+  else
+    rp._lastSend = { sit = "emote", chatType = "DOEMOTE:" .. tostring(anim), at = now() }
+  end
   if emoteTarget then try(DoEmote, anim, emoteTarget) else try(DoEmote, anim) end
+end
+
+-- Quiet, zero-spam diagnostic ring buffer for blocked chat/emote actions (readable via /rp diag or rp.diag()).
+rp.DIAG_MAX = 50
+rp._diagLog = {}
+rp._lastSend = nil
+
+local function recordDiag(event, addonName, funcName)
+  local a = (not isSecret(addonName) and type(addonName) == "string") and addonName or nil
+  local f = (not isSecret(funcName) and type(funcName) == "string") and funcName or nil
+  local fLow = f and string.lower(f) or ""
+  local isChatOrEmote = fLow:find("sendchatmessage", 1, true)
+    or fLow:find("doemote", 1, true)
+    or fLow:find("unknown", 1, true)
+  local t = now()
+  local recent = rp._lastSend and ((t - (rp._lastSend.at or 0)) <= 2.5)
+  if not isChatOrEmote and not (a == "FantasyForce" and recent) then return end
+  if a and a ~= "FantasyForce" and not recent then return end
+  local inCombat = try(InCombatLockdown)
+  inCombat = (not isSecret(inCombat)) and inCombat == true or false
+  local inInst = try(IsInInstance)
+  inInst = (not isSecret(inInst)) and inInst == true or false
+  local log = rp._diagLog
+  log[#log + 1] = {
+    at = t,
+    event = event,
+    addon = a or "?",
+    func = f or "?",
+    inCombat = inCombat,
+    inInstance = inInst,
+    sit = recent and rp._lastSend.sit or nil,
+    chatType = recent and rp._lastSend.chatType or nil,
+  }
+  if #log > rp.DIAG_MAX then table.remove(log, 1) end
+end
+
+function rp.diagEntries()
+  return rp._diagLog
+end
+
+function rp.diag(arg)
+  local sub = type(arg) == "string" and string.lower((arg:gsub("^%s+", ""):gsub("%s+$", ""))) or ""
+  if sub == "clear" then
+    rp._diagLog = {}
+    return "RP diagnostics cleared."
+  end
+  local log = rp._diagLog
+  if #log == 0 then
+    return "RP diag: 0 blocked chat/emote actions recorded this session."
+  end
+  local parts = { "RP diag: " .. #log .. " blocked action(s) recorded (most recent last):" }
+  local start = math.max(1, #log - 9)
+  for i = start, #log do
+    local e = log[i]
+    parts[#parts + 1] = string.format(
+      "[%d] %s(%s) sit=%s chat=%s combat=%s inst=%s t=%.1f",
+      i, tostring(e.func), tostring(e.addon),
+      tostring(e.sit or "-"), tostring(e.chatType or "-"),
+      e.inCombat and "yes" or "no", e.inInstance and "yes" or "no",
+      tonumber(e.at) or 0
+    )
+  end
+  return table.concat(parts, " | ")
+end
+
+do
+  local diagEv = newFrame("Frame")
+  if diagEv then
+    pcall(diagEv.RegisterEvent, diagEv, "ADDON_ACTION_BLOCKED")
+    diagEv:SetScript("OnEvent", function(_, event, addonName, funcName)
+      pcall(recordDiag, event, addonName, funcName)
+    end)
+  end
 end
 
 local function queueAnim(anim, emoteTarget)
@@ -1223,11 +1301,12 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo, gu
   if zoneInfo == nil and rp.locationInfo then
     zoneInfo = rp.locationInfo()
   end
-  for _, m in ipairs(R.outgoing(line, where, alt, cast and true or false)) do
+  for _, m in ipairs(R.outgoing(line, where, alt)) do
     local sendType = m.chatType
     if sendType == "SAY" and ns.RpAutoYell and ns.RpAutoYell.shouldYell(sit, line, sendType, zoneInfo) then
       sendType = "YELL"
     end
+    rp._lastSend = { sit = type(sit) == "table" and sit.key or tostring(sit or ""), chatType = sendType, at = now() }
     local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo, signalInfo, targetGuild), sendType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
@@ -2508,6 +2587,8 @@ if type(SlashCmdList) == "table" then
         end
       elseif p.verb == "buffdebug" then
         if ns.rpBuffs and ns.rpBuffs.debug then ns.rpBuffs.debug() else said = "smart buffs aren't loaded." end
+      elseif p.verb == "diag" then
+        said = rp.diag(p.rest)
       elseif p.verb == "help" then
         for _, c in ipairs(rp.COMMANDS) do print_(ui.commandLine(c)) end
       end

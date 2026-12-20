@@ -1,10 +1,7 @@
 -- How an RP line goes out (RpLines.lua, RpChat.lua), on a pretend troll mage (run by kos.test.ts): a line is an action,
--- speech, or both (an emote ending in its quote). WoW 12.0 allows at most ONE (<= 1) SendChatMessage per hardware click
--- both outdoors and inside dungeons/raids, so R.outgoing ALWAYS emits <= 1 message:
---   - Alt-click: 1 EMOTE with action only.
---   - PARTY / RAID / GUILD / OFFICER (Talk & casts): 1 message on that channel (*act* said / *act* / said).
---   - SAY / YELL with cast == true (outdoors & instances): 1 EMOTE (act "said" / act / says, "said").
---   - SAY / YELL with cast ~= true (Talk / social RP): 1 SAY/YELL with said (real speech bubble), or 1 EMOTE if pure action.
+-- speech, or both (an emote ending in its quote). On WoW Forever 1.60.1, sending /e (EMOTE) followed by /say
+-- (SAY/YELL/PARTY/RAID) AND DoEmote works cleanly outdoors and inside dungeons/raids for both Talk clicks and spell
+-- casts, while GUILD / OFFICER / WHISPER emit 1 single channel message (*act* said / *act* / said).
 -- Shift sends the other way; a line naming the target (%t) is picked with a player targeted, with the name put in, and never without one.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
@@ -76,75 +73,51 @@ do
 end
 
 -- ----------------------------------------------------------- the chats --
--- R.outgoing(line, chat, alt, cast): { { text, chatType } } (STRICTLY <= 1 message, each <= 255 bytes).
+-- R.outgoing(line, chat, alt): { { text, chatType } } (each <= 255 bytes).
 -- alt == true: 1 EMOTE (act only).
--- PARTY/RAID/GUILD/OFFICER (both cast=false and cast=true): 1 message on that channel (*act* said / *act* / said).
--- SAY/YELL with cast == true (outdoors & instances): 1 EMOTE (act "said" / act / says, "said").
--- SAY/YELL with cast ~= true (Talk / social RP): 1 SAY/YELL speech bubble when said ~= "", else 1 EMOTE (act).
+-- GUILD / OFFICER / WHISPER: 1 message on that channel (*act* said / *act* / said).
+-- SAY / YELL / PARTY / RAID: action as EMOTE, then speech as its own message to chat (2-part /e + /say or /p / /ra).
 do
   local both = { kind = "emote", text = "grins. \"Hey, mon.\"" }
   local actOnly = { kind = "emote", text = "grins." }
   local sayOnly = { kind = "say", text = "Hey, mon." }
-  local function msgs(line, chat, alt, cast)
-    local raw = R.outgoing(line, chat, alt, cast)
-    check(#raw <= 1, "R.outgoing ALWAYS <= 1 (" .. tostring(chat) .. ", cast=" .. tostring(cast) .. "): " .. #raw)
+  local function msgs(line, chat, alt)
+    local raw = R.outgoing(line, chat, alt)
+    check(#raw >= 1 and #raw <= 2, "R.outgoing emits 1-2 messages (" .. tostring(chat) .. "): " .. #raw)
     local out = {}
     for _, m in ipairs(raw) do out[#out + 1] = m.chatType .. ": " .. m.text end
     return table.concat(out, " / ")
   end
-  -- Talk / social RP (cast == nil / false): real SAY/YELL speech bubble for combo, single *act* said in PARTY/RAID/GUILD/OFFICER
-  check(msgs(both, "SAY") == "SAY: Hey, mon.", "Talk SAY combo: 1 real /say bubble: " .. msgs(both, "SAY"))
-  check(msgs(both, "SAY", false, false) == "SAY: Hey, mon.", "cast=false SAY combo: 1 real /say bubble")
-  check(msgs(both, "YELL") == "YELL: Hey, mon.", "Talk YELL combo: 1 real /yell bubble: " .. msgs(both, "YELL"))
-  check(msgs(both, "WHISPER") == "SAY: Hey, mon.", "Talk fallback combo: 1 real /say bubble: " .. msgs(both, "WHISPER"))
+  check(msgs(both, "SAY") == "EMOTE: grins. / SAY: Hey, mon.", "SAY combo: /e then /say: " .. msgs(both, "SAY"))
+  check(msgs(both, "YELL") == "EMOTE: grins. / YELL: Hey, mon.", "YELL combo: /e then /yell: " .. msgs(both, "YELL"))
+  check(msgs(both, "WHISPER") == "WHISPER: *grins.* Hey, mon.", "WHISPER combo: 1 WHISPER message: " .. msgs(both, "WHISPER"))
+  check(msgs(both, "CHANNEL") == "EMOTE: grins. / SAY: Hey, mon.", "fallback combo: /e then /say: " .. msgs(both, "CHANNEL"))
   local actTarget = { kind = "emote", text = "nods to %t. \"All good, mon.\"" }
-  check(msgs(actTarget, "SAY") == 'EMOTE: nods to %t. "All good, mon."', "Talk SAY combo with %t only in action keeps target in 1 EMOTE")
+  check(msgs(actTarget, "SAY") == "EMOTE: nods to %t. / SAY: All good, mon.", "SAY combo with %t in action emits /e + /say")
   check(msgs(both, "GUILD") == "GUILD: *grins.* Hey, mon.", "in guild chat, one message: " .. msgs(both, "GUILD"))
   check(msgs(both, "OFFICER") == "OFFICER: *grins.* Hey, mon.", "officer chat, one message: " .. msgs(both, "OFFICER"))
   check(msgs({ kind = "emote", text = "grins." }, "GUILD") == "GUILD: *grins.*", "an action alone, to the guild")
   check(msgs({ kind = "say", text = "Hey, mon." }, "OFFICER") == "OFFICER: Hey, mon.", "speech alone, to officers")
-  -- party and raid (cast ~= true): 1 single message on that channel
-  check(msgs(both, "PARTY") == "PARTY: *grins.* Hey, mon.", "party combo: 1 PARTY message: " .. msgs(both, "PARTY"))
-  check(msgs(both, "RAID") == "RAID: *grins.* Hey, mon.", "raid combo: 1 RAID message: " .. msgs(both, "RAID"))
+  check(msgs(both, "PARTY") == "EMOTE: grins. / PARTY: Hey, mon.", "party combo: /e then PARTY: " .. msgs(both, "PARTY"))
+  check(msgs(both, "RAID") == "EMOTE: grins. / RAID: Hey, mon.", "raid combo: /e then RAID: " .. msgs(both, "RAID"))
   check(msgs(sayOnly, "PARTY") == "PARTY: Hey, mon.", "no action: the speech alone, to the party")
-  check(msgs(actOnly, "PARTY") == "PARTY: *grins.*", "an action alone, in a party: *action*")
-  check(msgs(actOnly, "RAID") == "RAID: *grins.*", "an action alone, in a raid: *action*")
+  check(msgs(actOnly, "PARTY") == "EMOTE: grins.", "an action alone, in a party: /e")
+  check(msgs(actOnly, "RAID") == "EMOTE: grins.", "an action alone, in a raid: /e")
   check(msgs(both, "RAID", true) == "EMOTE: grins.", "Alt in a raid: the action alone as EMOTE")
   check(msgs({ kind = "emote", text = "grins." }, "SAY") == "EMOTE: grins.", "an action alone where you stand: /e")
   check(msgs({ kind = "say", text = "Hey, mon." }, "SAY") == "SAY: Hey, mon.", "speech alone: /say")
   check(msgs({ kind = "say", text = "Hey, mon." }, "YELL") == "YELL: Hey, mon.", "speech alone: /yell")
   check(msgs(both, "GUILD", true) == "EMOTE: grins.", "Alt: the action alone, as /e, whatever the chat")
-  -- cast == true (spell cast outdoors & instances): <= 1 message, EMOTE in SAY/YELL, *act* said in PARTY/RAID/GUILD/OFFICER
-  for _, chat in ipairs({ "SAY", "YELL", "PARTY", "RAID", "GUILD", "OFFICER" }) do
-    check(#R.outgoing(both, chat, false, true) == 1, "cast=true combo emits 1 message in " .. chat)
-    check(#R.outgoing(both, chat, true, true) == 1, "cast=true alt=true emits 1 message in " .. chat)
-    check(#R.outgoing(both, chat, false, false) == 1, "cast=false combo emits 1 message in " .. chat)
-    check(#R.outgoing(both, chat, true, false) == 1, "cast=false alt=true emits 1 message in " .. chat)
-  end
-  check(msgs(both, "SAY", false, true) == 'EMOTE: grins. "Hey, mon."', "single=true SAY combo: safe single EMOTE: " .. msgs(both, "SAY", false, true))
-  check(msgs(both, "YELL", false, true) == 'EMOTE: grins. "Hey, mon."', "single=true YELL combo: safe single EMOTE: " .. msgs(both, "YELL", false, true))
-  check(msgs(both, "WHISPER", false, true) == 'EMOTE: grins. "Hey, mon."', "single=true fallback combo: safe single EMOTE")
-  check(msgs(actOnly, "SAY", false, true) == "EMOTE: grins.", "single=true SAY action-only: /e")
-  check(msgs(actOnly, "YELL", false, true) == "EMOTE: grins.", "single=true YELL action-only: /e")
-  check(msgs(sayOnly, "SAY", false, true) == 'EMOTE: says, "Hey, mon."', "single=true SAY speech-only: safe single EMOTE")
-  check(msgs(sayOnly, "YELL", false, true) == 'EMOTE: says, "Hey, mon."', "single=true YELL speech-only: safe single EMOTE")
-  check(msgs(both, "PARTY", false, true) == "PARTY: *grins.* Hey, mon.", "single=true PARTY combo: one PARTY message")
-  check(msgs(both, "RAID", false, true) == "RAID: *grins.* Hey, mon.", "single=true RAID combo: one RAID message")
-  check(msgs(actOnly, "PARTY", false, true) == "PARTY: *grins.*", "single=true PARTY action-only: *action*")
-  check(msgs(actOnly, "RAID", false, true) == "RAID: *grins.*", "single=true RAID action-only: *action*")
-  check(msgs(sayOnly, "PARTY", false, true) == "PARTY: Hey, mon.", "single=true PARTY speech-only")
-  check(msgs(both, "PARTY", true, true) == "EMOTE: grins.", "single=true Alt: EMOTE only")
-  -- byte safety: oversized combo line is trimmed safely to <= 255 bytes in both modes, always strictly 1 message
+  -- byte safety: oversized combo line is trimmed safely to <= 255 bytes per message
   local longAct = string.rep("a", 260) .. "."
   local longSaid = string.rep("b", 260) .. "."
   local huge = { kind = "emote", text = longAct .. ' "' .. longSaid .. '"' }
-  for _, cast in ipairs({ false, true }) do
-    for _, chat in ipairs({ "SAY", "YELL", "PARTY", "RAID", "GUILD" }) do
-      local o = R.outgoing(huge, chat, false, cast)
-      check(#o == 1, "oversized combo emits 1 message in " .. chat .. " cast=" .. tostring(cast) .. ": " .. #o)
-      for _, m in ipairs(o) do
-        check(#m.text <= 255, "oversized combo trimmed <= 255B in " .. chat .. " cast=" .. tostring(cast) .. ": " .. #m.text)
-      end
+  for _, chat in ipairs({ "SAY", "YELL", "PARTY", "RAID", "GUILD", "WHISPER" }) do
+    local o = R.outgoing(huge, chat, false)
+    local wantN = (chat == "GUILD" or chat == "WHISPER") and 1 or 2
+    check(#o == wantN, "oversized combo emits " .. wantN .. " message(s) in " .. chat .. ": " .. #o)
+    for _, m in ipairs(o) do
+      check(#m.text <= 255, "oversized combo trimmed <= 255B in " .. chat .. ": " .. #m.text)
     end
   end
 end
@@ -158,19 +131,18 @@ for _, l in ipairs({ { kind = "say", text = "Just words." }, { kind = "emote", t
   { kind = "emote", text = "grins. \"Both, mon.\"" }, { kind = "say", text = "Hello, %t!" } }) do
   check(R.addLine(db, who, test.key, l), "a test line: " .. l.text)
 end
-local function press(line, extra)
+local function press(line)
   local n = #(Z.said or {})
   slash(Z, "/rp test " .. line)
   return sent(Z, n)
 end
 
--- where it goes is the Say or Group toggle's (rp-say-toggle.test.lua), never the chat box's: whatever the chat box is
--- on (a whisper, Trade, guild), Say is /say; Group in a group is the group's chat, each kind of line as it should go
+-- where it goes is the Say or Group toggle's (rp-say-toggle.test.lua), never the chat box's
 do
   local function on(chatType) Z.chatBox._attrs = { chatType = chatType } end
   for _, t in ipairs({ "SAY", "GUILD", "YELL", "WHISPER", "CHANNEL", "RAID_WARNING", "PARTY" }) do
     on(t)
-    check(table.concat(press(3), " / ") == "SAY: Both, mon.", "Say, the chat box on " .. t .. ": 1 real /say bubble: "
+    check(table.concat(press(3), " / ") == "EMOTE: grins. / SAY: Both, mon.", "Say, the chat box on " .. t .. ": /e then /say: "
       .. table.concat(press(3), " / "))
   end
   on("SAY")
@@ -178,18 +150,17 @@ do
   check(table.concat(press(1), " / ") == "SAY: Just words.", "Group but in no group: /say")
   Z.env.IsInGroup = function() return true end
   check(table.concat(press(1), " / ") == "PARTY: Just words.", "Group in a group: to the party")
-  check(table.concat(press(3), " / ") == "PARTY: *grins.* Both, mon.", "in a group, both: 1 PARTY message: "
+  check(table.concat(press(3), " / ") == "EMOTE: grins. / PARTY: Both, mon.", "in a group, both: /e then PARTY: "
     .. table.concat(press(3), " / "))
-  check(table.concat(press(2), " / ") == "PARTY: *waves.*", "in a group, an action alone: 1 PARTY *action*")
+  check(table.concat(press(2), " / ") == "EMOTE: waves.", "in a group, an action alone: /e")
   Z.alt = true
   check(table.concat(press(3), " / ") == "EMOTE: grins.", "in a group, Alt: the action alone")
   Z.alt = false
   Z.env.IsInRaid = function() return true end
-  check(table.concat(press(3), " / ") == "RAID: *grins.* Both, mon.", "in a raid: 1 RAID message")
+  check(table.concat(press(3), " / ") == "EMOTE: grins. / RAID: Both, mon.", "in a raid: /e then RAID")
   Z.env.IsInRaid = nil
-  -- Shift: the other way, /say
   Z.shift = true
-  check(table.concat(press(3), " / ") == "SAY: Both, mon.", "Shift: 1 real /say bubble")
+  check(table.concat(press(3), " / ") == "EMOTE: grins. / SAY: Both, mon.", "Shift: /e then /say")
   Z.shift, Z.env.IsInGroup = false, nil
   Z.ns.rp.setChatWay("say")
 end
@@ -233,7 +204,6 @@ do
     check(not table.concat(sent(Z, n), " "):find("Plainstrider", 1, true), "a creature targeted counts as nobody")
   end
   Z.targetName, Z.targetNpc = nil, nil
-  -- the nth line asked for by number, naming the target, with nobody targeted: one line says why, nothing goes
   local n, c = #Z.said, #Z.chat
   slash(Z, "/rp test 4")
   check(#Z.said == n and printed(Z, "target", c + 1), "a line naming the target, nobody targeted: it says so")
@@ -246,16 +216,11 @@ end
 R.restore(db, who)
 
 -- ----------------------------------------- no TALK/TALKEX/TALKQ DoEmote spam --
--- DoEmote("TALK") prints "You want to talk things over with <target>." (or "You talk to yourself..."),
--- TALKEX prints "You talk excitedly with <target>.", TALKQ prints "You question <target>." — all out of
--- context after an RP line or portal cast (and /say already plays the talk animation automatically).
 do
   local BAD_ANIM = { TALK = true, TALKEX = true, TALKQ = true }
-  -- 1. R.ANIMS excludes talk/talkex/talkq
   for _, a in ipairs(R.ANIMS) do
     check(not BAD_ANIM[a:upper()], "R.ANIMS must not offer talk emote token: " .. a)
   end
-  -- 2. Zero built-in lines across all voices, classes, flyouts and race flair carry TALK/TALKEX/TALKQ
   local V, C, RL = Z.ns.RpVoices, Z.ns.RpClasses, Z.ns.RpRaceLines
   for voice, sits in pairs(V.LINES or {}) do
     for sitKey, list in pairs(sits) do
@@ -284,7 +249,6 @@ do
       end
     end
   end
-  -- 3. Portal casts (and Water/Intellect) with a player targeted never call DoEmote with TALK/TALKEX/TALKQ
   run(1)
   local emotes = {}
   Z.env.DoEmote = function(token) emotes[#emotes + 1] = token end
@@ -302,8 +266,6 @@ do
       end
     end
   end
-  -- 4. Legacy saved edited lines still holding TALK/TALKEX/TALKQ never call DoEmote and never show (talk),
-  --    while real emotes (BOW) still play
   local legacy = R.addSituation(db, Z.ns.rp.who(), "Legacy")
   legacy.lines[1] = { kind = "say", text = "Step through, mon.", anim = "TALK" }
   legacy.lines[2] = { kind = "say", text = "Portal up!", anim = "TALKEX" }
@@ -324,168 +286,92 @@ do
   Z.ns.rp.setVoice("jovial")
 end
 
--- --------------------------------------- Outdoor cast vs Talk / instance regression --
--- Talk / social RP clicks outdoors AND all spell casts inside instances emit the classic /e + /say (or /p / /ra)
--- combo. Outdoor spell casts (cast truthy & IsInInstance() == false) emit at most ONE message: a real /say speech
--- bubble for combo lines (never silent /e), /e for action-only, and single *action* speech in party/raid.
+-- --------------------------------------- Restored /e + /say + DoEmote on Forever 1.60.1 --
 do
-  local both = { kind = "emote", text = "grins. \"Hey, mon.\"" }
+  local both = { kind = "emote", text = "grins. \"Hey, mon.\"", anim = "CHEER" }
   local actOnly = { kind = "emote", text = "grins." }
+  local emotes = {}
+  local prevDoEmote = Z.env.DoEmote
+  Z.env.DoEmote = function(token, unit) emotes[#emotes + 1] = { token = token, unit = unit } end
 
-  -- 1. Direct rp.say: non-cast outdoors -> 1 SAY bubble / 1 PARTY *act* said
+  -- 1. Outdoors non-cast combo: /e + /say + DoEmote
   Z.inInstance, Z.instanceType = false, "none"
   local n = #(Z.said or {})
-  check(Z.ns.rp.say(both, "SAY", false, nil, false) == nil, "rp.say non-cast outdoors succeeds")
-  check(table.concat(sent(Z, n), " / ") == "SAY: Hey, mon.",
-    "rp.say non-cast outdoors emits 1 SAY bubble: " .. table.concat(sent(Z, n), " / "))
-  n = #(Z.said or {})
-  check(Z.ns.rp.say(both, "PARTY", false, nil, false) == nil, "rp.say non-cast outdoors PARTY succeeds")
-  check(table.concat(sent(Z, n), " / ") == "PARTY: *grins.* Hey, mon.",
-    "rp.say non-cast outdoors PARTY emits 1 PARTY message: " .. table.concat(sent(Z, n), " / "))
+  emotes = {}
+  check(Z.ns.rp.say(both, "SAY", false, { key = "hello", label = "Hello" }, false) == nil, "rp.say non-cast outdoors succeeds")
+  run(1)
+  check(table.concat(sent(Z, n), " / ") == "EMOTE: grins. / SAY: Hey, mon.",
+    "rp.say non-cast outdoors emits EMOTE + SAY: " .. table.concat(sent(Z, n), " / "))
+  check(#emotes == 1 and emotes[1].token == "CHEER", "Talk combo also plays DoEmote")
 
-  -- 2. Direct rp.say: spell cast outdoors -> single real /say speech bubble (or /e for action-only, single *act* said in group)
-  n = #(Z.said or {})
-  check(Z.ns.rp.say(both, "SAY", false, nil, true) == nil, "rp.say outdoor cast SAY succeeds")
-  local outCastSay = sent(Z, n)
-  check(#outCastSay == 1 and outCastSay[1] == 'EMOTE: grins. "Hey, mon."',
-    "rp.say outdoor cast combo emits 1 real SAY speech bubble: " .. table.concat(outCastSay, " / "))
-  n = #(Z.said or {})
-  check(Z.ns.rp.say(actOnly, "SAY", false, nil, true) == nil, "rp.say outdoor cast action-only succeeds")
-  local outCastAct = sent(Z, n)
-  check(#outCastAct == 1 and outCastAct[1] == "EMOTE: grins.",
-    "rp.say outdoor cast action-only emits 1 EMOTE: " .. table.concat(outCastAct, " / "))
-  n = #(Z.said or {})
-  check(Z.ns.rp.say(both, "PARTY", false, nil, true) == nil, "rp.say outdoor cast PARTY succeeds")
-  local outCastParty = sent(Z, n)
-  check(#outCastParty == 1 and outCastParty[1] == "PARTY: *grins.* Hey, mon.",
-    "rp.say outdoor cast PARTY emits 1 PARTY message: " .. table.concat(outCastParty, " / "))
-  n = #(Z.said or {})
-  check(Z.ns.rp.say(both, "RAID", false, nil, true) == nil, "rp.say outdoor cast RAID succeeds")
-  local outCastRaid = sent(Z, n)
-  check(#outCastRaid == 1 and outCastRaid[1] == "RAID: *grins.* Hey, mon.",
-    "rp.say outdoor cast RAID emits 1 RAID message: " .. table.concat(outCastRaid, " / "))
+  -- 2. Conjure Water cast combo outdoors & inside instance: /e + /say + DoEmote
+  local waterSit = R.find(Z.ns.rp.list(), "water")
+  check(waterSit, "mage has Conjure Water situation")
+  local wCombo
+  for _, l in ipairs(waterSit.lines or {}) do
+    local a, s = R.split(l)
+    if a and s then wCombo = l break end
+  end
+  check(wCombo ~= nil, "Conjure Water has a built-in combo line")
+  local wAct, wSaid = R.split(wCombo)
+  for _, inst in ipairs({ false, true }) do
+    Z.inInstance, Z.instanceType = inst, inst and "party" or "none"
+    n = #(Z.said or {})
+    emotes = {}
+    check(Z.ns.rp.say(wCombo, "SAY", false, waterSit, true) == nil, "Conjure Water cast succeeds (inInstance=" .. tostring(inst) .. ")")
+    run(1)
+    local outW = sent(Z, n)
+    check(#outW == 2 and outW[1] == "EMOTE: " .. wAct and outW[2] == "SAY: " .. wSaid,
+      "Conjure Water combo emits EMOTE + SAY (inInstance=" .. tostring(inst) .. "): " .. table.concat(outW, " / "))
+    if R.animOf(wCombo) then
+      check(#emotes == 1 and emotes[1].token == R.animOf(wCombo), "Conjure Water combo plays DoEmote")
+    end
+  end
 
-  -- 3. Direct rp.say: spell cast inside an instance -> STILL strictly 1 message (zero UNKNOWN()!)
-  Z.inInstance, Z.instanceType = true, "party"
+  -- 3. Pure action-only & pure speech-only still emit 1 message
+  Z.inInstance, Z.instanceType = false, "none"
   n = #(Z.said or {})
-  check(Z.ns.rp.say(both, "SAY", false, nil, true) == nil, "rp.say instance cast SAY succeeds")
-  check(table.concat(sent(Z, n), " / ") == 'EMOTE: grins. "Hey, mon."',
-    "rp.say instance cast SAY emits 1 EMOTE: " .. table.concat(sent(Z, n), " / "))
-  n = #(Z.said or {})
-  check(Z.ns.rp.say(both, "PARTY", false, nil, true) == nil, "rp.say instance cast PARTY succeeds")
-  check(table.concat(sent(Z, n), " / ") == "PARTY: *grins.* Hey, mon.",
-    "rp.say instance cast PARTY emits 1 PARTY message: " .. table.concat(sent(Z, n), " / "))
-  Z.inInstance, Z.instanceType = true, "raid"
-  n = #(Z.said or {})
-  check(Z.ns.rp.say(both, "RAID", false, nil, true) == nil, "rp.say raid instance cast RAID succeeds")
-  check(table.concat(sent(Z, n), " / ") == "RAID: *grins.* Hey, mon.",
-    "rp.say raid instance cast RAID emits 1 RAID message: " .. table.concat(sent(Z, n), " / "))
+  check(Z.ns.rp.say(actOnly, "SAY", false, nil, true) == nil, "rp.say action-only succeeds")
+  check(table.concat(sent(Z, n), " / ") == "EMOTE: grins.", "action-only emits 1 EMOTE")
 
-  -- 3b. Director's exact Stratholme scenarios (inInstance = true, party dungeon)
+  -- 4. Stratholme Victory & Portal: Undercity in SAY and PARTY emit /e + SAY/PARTY
   do
     local S = mk("Zuljin Stratholme", { "Troll", "Troll" }, { known = { ["Portal: Undercity"] = true }, inInstance = true, instanceType = "party" })
     S.zone = "Stratholme"
     local SR = S.ns.RpLines
     local vicSit, ucSit = SR.find(S.ns.rp.list(), "victory"), SR.find(S.ns.rp.list(), "undercity")
     check(vicSit and ucSit, "Stratholme mage has victory and Portal: Undercity")
-    local vicIdx, vicLine, ucIdx, ucLine
+    local vicIdx, vicLine, ucLine
     for i, l in ipairs(vicSit.lines or {}) do local a, s = SR.split(l); if a and s then vicIdx, vicLine = i, l break end end
-    for i, l in ipairs(ucSit.lines or {}) do local a, s = SR.split(l); if a and s then ucIdx, ucLine = i, l break end end
+    for _, l in ipairs(ucSit.lines or {}) do local a, s = SR.split(l); if a and s then ucLine = l break end end
     check(vicLine and ucLine, "found built-in combo lines for Victory and Portal: Undercity")
     local vAct, vSaid = SR.split(vicLine)
     local uAct, uSaid = SR.split(ucLine)
     S.ns.rp.setChatWay("say")
     n = #(S.said or {})
     slash(S, "/rp victory " .. vicIdx)
-    local out1 = sent(S, n)
-    check(#out1 == 1 and out1[1] == "SAY: " .. vSaid, "Stratholme Victory /say emits 1 SAY bubble: " .. table.concat(out1, " / "))
+    check(table.concat(sent(S, n), " / ") == "EMOTE: " .. vAct .. " / SAY: " .. vSaid,
+      "Stratholme Victory /say emits EMOTE + SAY: " .. table.concat(sent(S, n), " / "))
     S.env.IsInGroup = function() return true end
     S.ns.rp.setChatWay("group")
     n = #(S.said or {})
     slash(S, "/rp victory " .. vicIdx)
-    local out2 = sent(S, n)
-    check(#out2 == 1 and out2[1] == "PARTY: *" .. vAct .. "* " .. vSaid, "Stratholme Victory PARTY emits 1 PARTY *act* said: " .. table.concat(out2, " / "))
-    n = #(S.said or {})
-    check(S.ns.rp.say(ucLine, "PARTY", false, ucSit, true) == nil, "Stratholme Portal: Undercity PARTY succeeds")
-    local out3 = sent(S, n)
-    check(#out3 == 1 and out3[1] == "PARTY: *" .. uAct .. "* " .. uSaid, "Stratholme Portal: Undercity PARTY emits 1 PARTY *act* said: " .. table.concat(out3, " / "))
+    check(table.concat(sent(S, n), " / ") == "EMOTE: " .. vAct .. " / PARTY: " .. vSaid,
+      "Stratholme Victory PARTY emits EMOTE + PARTY: " .. table.concat(sent(S, n), " / "))
     n = #(S.said or {})
     check(S.ns.rp.say(ucLine, "SAY", false, ucSit, true) == nil, "Stratholme Portal: Undercity SAY succeeds")
-    local out4 = sent(S, n)
-    check(#out4 == 1 and out4[1] == 'EMOTE: ' .. uAct .. ' "' .. uSaid .. '"', "Stratholme Portal: Undercity SAY emits 1 EMOTE: " .. table.concat(out4, " / "))
+    check(table.concat(sent(S, n), " / ") == "EMOTE: " .. uAct .. " / SAY: " .. uSaid,
+      "Stratholme Portal: Undercity SAY emits EMOTE + SAY: " .. table.concat(sent(S, n), " / "))
     S.alt = true
     S.ns.rp.setChatWay("say")
     n = #(S.said or {})
     slash(S, "/rp victory " .. vicIdx)
-    local out5 = sent(S, n)
     S.alt = false
-    check(#out5 == 1 and out5[1] == "EMOTE: " .. vAct, "Stratholme Alt-click Victory emits 1 EMOTE action-only: " .. table.concat(out5, " / "))
+    check(table.concat(sent(S, n), " / ") == "EMOTE: " .. vAct, "Stratholme Alt-click Victory emits 1 EMOTE action-only")
     check(#FakeGame.tainted(S) == 0, "zero taint (Stratholme): " .. table.concat(FakeGame.tainted(S), "; "))
   end
 
-  -- 4. Secret IsInInstance return on spell cast -> fails safe to single-send (no error, no taint)
-  local prevSecret = Z.env.issecretvalue
-  local secretVal = {}
-  Z.env.issecretvalue = function(v) return v == secretVal end
-  Z.inInstance = secretVal
-  n = #(Z.said or {})
-  check(Z.ns.rp.say(both, "SAY", false, nil, true) == nil, "rp.say secret IsInInstance succeeds safely")
-  local outSec = sent(Z, n)
-  check(#outSec == 1 and outSec[1] == 'EMOTE: grins. "Hey, mon."',
-    "secret IsInInstance fails safe to single SAY: " .. table.concat(outSec, " / "))
-  Z.env.issecretvalue = prevSecret
-  Z.inInstance, Z.instanceType = false, "none"
-
-  -- 5. Real Teleport combo line with Teleport spell known: outdoors = 1 SAY / 1 PARTY; instance = EMOTE + SAY / EMOTE + PARTY
-  local sit = R.find(Z.ns.rp.list(), "teleport")
-  check(sit and type(sit.flyout) == "table" and #sit.flyout > 0, "mage has teleport flyout")
-  local comboSit, comboIdx, comboLine
-  for _, f in ipairs(sit.flyout) do
-    for i, l in ipairs(f.lines or {}) do
-      local a, s = R.split(l)
-      if a and s then comboSit, comboIdx, comboLine = f, i, l break end
-    end
-    if comboLine then break end
-  end
-  check(comboLine ~= nil, "found a built-in Teleport combo line")
-  local act, said = R.split(comboLine)
-  local spName = comboSit.spell or (comboSit.action and comboSit.action.spell)
-  check(type(spName) == "string" and spName ~= "", "Teleport combo has a spell name")
-  local K = mk("Zuljin Known", { "Troll", "Troll" }, { known = { [spName] = true } })
-  -- Outdoors /say: 1 single SAY speech bubble
-  K.ns.rp.setChatWay("say")
-  K.inInstance, K.instanceType = false, "none"
-  n = #(K.said or {})
-  slash(K, "/rp " .. comboSit.key .. " " .. comboIdx)
-  local outSay = sent(K, n)
-  check(#outSay == 1 and outSay[1] == 'EMOTE: ' .. act .. ' "' .. said .. '"',
-    "Teleport combo outdoors in /say emits 1 real SAY bubble: " .. table.concat(outSay, " / "))
-  -- Outdoors /party: 1 single PARTY with *action* speech
-  K.env.IsInGroup = function() return true end
-  K.ns.rp.setChatWay("group")
-  n = #(K.said or {})
-  slash(K, "/rp " .. comboSit.key .. " " .. comboIdx)
-  local outParty = sent(K, n)
-  check(#outParty == 1 and outParty[1] == "PARTY: *" .. act .. "* " .. said,
-    "Teleport combo outdoors in /party emits 1 single PARTY message: " .. table.concat(outParty, " / "))
-  -- Inside an instance: full /e + /say and /e + /p
-  K.inInstance, K.instanceType = true, "party"
-  K.ns.rp.setChatWay("say")
-  n = #(K.said or {})
-  slash(K, "/rp " .. comboSit.key .. " " .. comboIdx)
-  local instSay = sent(K, n)
-  check(#instSay == 1 and instSay[1] == 'EMOTE: ' .. act .. ' "' .. said .. '"',
-    "Teleport combo inside instance in /say emits 1 EMOTE: " .. table.concat(instSay, " / "))
-  K.ns.rp.setChatWay("group")
-  n = #(K.said or {})
-  slash(K, "/rp " .. comboSit.key .. " " .. comboIdx)
-  local instParty = sent(K, n)
-  check(#instParty == 1 and instParty[1] == "PARTY: *" .. act .. "* " .. said,
-    "Teleport combo inside instance in /party emits 1 PARTY message: " .. table.concat(instParty, " / "))
-  K.env.IsInGroup = nil
-  K.ns.rp.setChatWay("say")
-  check(#FakeGame.tainted(K) == 0, "zero taint (known mage): " .. table.concat(FakeGame.tainted(K), "; "))
-  -- 6. Every built-in line across all 7 voices & both factions stays <= 255 bytes in both default and single modes
+  -- 5. Every built-in line across all voices & both factions stays <= 255 bytes per emitted message
   local V = Z.ns.RpVoices
   for _, v in ipairs(V.LIST or {}) do
     for _, fac in ipairs({ "Horde", "Alliance" }) do
@@ -494,14 +380,13 @@ do
         local groups = type(s.flyout) == "table" and s.flyout or { s }
         for _, g in ipairs(groups) do
           for _, l in ipairs(g.lines or {}) do
-            for _, ch in ipairs({ "SAY", "YELL", "PARTY", "RAID", "GUILD" }) do
-              for _, single in ipairs({ false, true }) do
-                local o = R.outgoing(l, ch, false, single)
-                check(#o <= 1, v.key .. "/" .. fac .. "/" .. g.key .. " (" .. ch .. ", cast=" .. tostring(single) .. "): #outgoing=" .. #o)
-                for _, m in ipairs(o) do
-                  local expanded = R.withTarget(m.text, "Zuljin Ashtusk")
-                  check(#expanded <= 255, v.key .. "/" .. fac .. "/" .. g.key .. " (" .. ch .. ", single=" .. tostring(single) .. "): " .. #expanded .. "B > 255B: " .. expanded)
-                end
+            for _, ch in ipairs({ "SAY", "YELL", "PARTY", "RAID", "GUILD", "WHISPER" }) do
+              local o = R.outgoing(l, ch, false)
+              local maxN = (ch == "GUILD" or ch == "WHISPER") and 1 or 2
+              check(#o >= 1 and #o <= maxN, v.key .. "/" .. fac .. "/" .. g.key .. " (" .. ch .. "): #outgoing=" .. #o)
+              for _, m in ipairs(o) do
+                local expanded = R.withTarget(m.text, "Zuljin Ashtusk")
+                check(#expanded <= 255, v.key .. "/" .. fac .. "/" .. g.key .. " (" .. ch .. "): " .. #expanded .. "B > 255B: " .. expanded)
               end
             end
           end
@@ -509,12 +394,44 @@ do
       end
     end
   end
+  Z.env.DoEmote = prevDoEmote
   check(#FakeGame.tainted(Z) == 0, "zero taint: " .. table.concat(FakeGame.tainted(Z), "; "))
 end
 
+-- ------------------------------------------- Quiet /rp diag ring buffer --
+do
+  Z.ns.rp.diag("clear")
+  check(#Z.ns.rp.diagEntries() == 0, "diag starts empty after clear")
+  local chatBefore = #Z.chat
+  -- Simulate a recent send followed by ADDON_ACTION_BLOCKED for SendChatMessage & DoEmote
+  Z.ns.rp.say({ kind = "say", text = "Testing diag." }, "SAY", false, { key = "water", label = "Conjure Water" }, true)
+  Z.inInstance = true
+  Z.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SendChatMessage()")
+  Z.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "DoEmote()")
+  -- Must be completely quiet in chat during play!
+  check(#Z.chat == chatBefore, "ADDON_ACTION_BLOCKED never prints chat spam during play")
+  local entries = Z.ns.rp.diagEntries()
+  check(#entries == 2, "diag recorded 2 blocked actions, got: " .. #entries)
+  check(entries[1].func == "SendChatMessage()" and entries[1].sit == "water" and entries[1].inInstance == true,
+    "diag entry 1 captured func/sit/inInstance")
+  check(entries[2].func == "DoEmote()", "diag entry 2 captured DoEmote")
+  -- Readable via /rp diag and clearable via /rp diag clear
+  local c0 = #Z.chat
+  slash(Z, "/rp diag")
+  check(printed(Z, "RP diag: 2 blocked action(s)", c0 + 1), "/rp diag prints summary on demand")
+  check(printed(Z, "SendChatMessage()", c0 + 1), "/rp diag includes blocked function name")
+  slash(Z, "/rp diag clear")
+  check(#Z.ns.rp.diagEntries() == 0, "/rp diag clear empties ring buffer")
+  -- Bounded ring buffer check
+  for i = 1, 65 do
+    Z.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "SendChatMessage()")
+  end
+  check(#Z.ns.rp.diagEntries() == Z.ns.rp.DIAG_MAX, "diag ring buffer caps at DIAG_MAX (" .. Z.ns.rp.DIAG_MAX .. ")")
+  Z.ns.rp.diag("clear")
+  Z.inInstance = false
+end
+
 -- ------------------------------------------- DoEmote target regression (Lua ternary trap) --
--- `target and nil or "none"` in Lua always evaluates to "none" because nil is falsy, which caused
--- `DoEmote("THANK", "none")` -> "You thank everyone around you." even when a player was targeted.
 do
   local calls = {}
   local prevDoEmote = Z.env.DoEmote
@@ -525,7 +442,6 @@ do
   local untargetedLine = { kind = "say", text = "Thanks.", anim = "THANK" }
   local sitThanks = { key = "thanks", label = "Thanks", lines = { line } }
 
-  -- 1. With a friendly player targeted ("Kaelor"): DoEmote("THANK") called with nil 2nd arg (never "none")!
   Z.targetName = "Kaelor"
   Z.targetIsPlayer = true
   calls = {}
@@ -534,7 +450,6 @@ do
   check(#calls == 1 and calls[1].token == "THANK" and calls[1].unit == nil,
     "targeted Thanks calls DoEmote(THANK) with nil target, got: " .. tostring(calls[1] and calls[1].unit))
 
-  -- 2. With no target: DoEmote("THANK", "none") called so untargeted speech never thanks a stray mob
   Z.targetName = nil
   calls = {}
   check(Z.ns.rp.say(untargetedLine, "SAY", false, sitThanks) == nil, "untargeted Thanks succeeds")
@@ -542,7 +457,6 @@ do
   check(#calls == 1 and calls[1].token == "THANK" and calls[1].unit == "none",
     "untargeted Thanks calls DoEmote(THANK, 'none'), got: " .. tostring(calls[1] and calls[1].unit))
 
-  -- 3. Smart-buff castOn unit ("party2") passes that exact unit token to DoEmote
   Z.targetName = "Ragnaros"
   Z.targetIsPlayer = false
   Z.ns.rp.castOn = { unit = "party2", name = "Zuljin" }

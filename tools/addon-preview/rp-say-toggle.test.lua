@@ -71,16 +71,16 @@ local function raid(c, on) c.env.IsInRaid = on and function() return true end or
 -- Say to start: every line to /say, whatever the chat box is on, in a party or raid too
 do
   check(rp.chatWay() == "say", "Say to start: " .. tostring(rp.chatWay()))
-  check(press(Z) == "SAY: Both, mon.", "Say: the /e, then /say: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / SAY: Both, mon.", "Say: the /e, then /say: " .. press(Z))
   Z.chatBox._attrs = { chatType = "PARTY" }
   party(Z, true)
-  check(press(Z) == "SAY: Both, mon.", "Say in a party, the chat box on party: still /say: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / SAY: Both, mon.", "Say in a party, the chat box on party: still /say: " .. press(Z))
   Z.chatBox._attrs = { chatType = "GUILD" }
   Z.env.IsInGuild = function() return true end
-  check(press(Z) == "SAY: Both, mon.", "the chat box on guild: still /say: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / SAY: Both, mon.", "the chat box on guild: still /say: " .. press(Z))
   raid(Z, true)
   Z.chatBox._attrs = { chatType = "RAID" }
-  check(press(Z) == "SAY: Both, mon.", "Say in a raid, the chat box on raid: /say: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / SAY: Both, mon.", "Say in a raid, the chat box on raid: /say: " .. press(Z))
   raid(Z, false)
   party(Z, false)
   Z.chatBox._attrs = { chatType = "SAY" }
@@ -91,14 +91,14 @@ end
 do
   rp.setChatWay("group")
   check(rp.chatWay() == "group" and Z.env.FantasyForceCharDB.rpChat == "group", "Group, kept for this character")
-  check(press(Z) == "SAY: Both, mon.", "Group with no group: /say: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / SAY: Both, mon.", "Group with no group: /say: " .. press(Z))
   party(Z, true)
-  check(press(Z) == "PARTY: *grins.* Both, mon.", "Group in a party: a real /e, then the party: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / PARTY: Both, mon.", "Group in a party: a real /e, then the party: " .. press(Z))
   raid(Z, true)
-  check(press(Z) == "RAID: *grins.* Both, mon.", "Group in a raid: a real /e, then the raid: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / RAID: Both, mon.", "Group in a raid: a real /e, then the raid: " .. press(Z))
   -- the chat box has no say in it
   Z.chatBox._attrs = { chatType = "GUILD" }
-  check(press(Z) == "RAID: *grins.* Both, mon.", "the chat box on guild: still the raid: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / RAID: Both, mon.", "the chat box on guild: still the raid: " .. press(Z))
   Z.chatBox._attrs = { chatType = "SAY" }
   -- Alt: the action alone, as ever
   Z.alt = true
@@ -111,17 +111,17 @@ end
 do
   -- Group, in a raid: Shift is /say
   Z.shift = true
-  check(press(Z) == "SAY: Both, mon.", "Group, Shift: /say: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / SAY: Both, mon.", "Group, Shift: /say: " .. press(Z))
   Z.shift = false
-  check(press(Z) == "RAID: *grins.* Both, mon.", "and the next press the raid again: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / RAID: Both, mon.", "and the next press the raid again: " .. press(Z))
   -- Say, in a raid: Shift is the raid
   rp.setChatWay("say")
   Z.shift = true
-  check(press(Z) == "RAID: *grins.* Both, mon.", "Say in a raid, Shift: the raid: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / RAID: Both, mon.", "Say in a raid, Shift: the raid: " .. press(Z))
   raid(Z, false)
-  check(press(Z) == "PARTY: *grins.* Both, mon.", "Say in a party, Shift: the party: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / PARTY: Both, mon.", "Say in a party, Shift: the party: " .. press(Z))
   party(Z, false)
-  check(press(Z) == "SAY: Both, mon.", "Say with no group, Shift: /say: " .. press(Z))
+  check(press(Z) == "EMOTE: grins. / SAY: Both, mon.", "Say with no group, Shift: /say: " .. press(Z))
   Z.shift = false
 end
 
@@ -139,10 +139,10 @@ do
   local flightOut = sent(Z, n)
   check(flightOut:find("PARTY:", 1, true) and not flightOut:find("SAY:", 1, true),
     "Flight on a taxi in a party goes to PARTY even with toggle on Say: " .. flightOut)
-  check(press(Z) == "SAY: Both, mon.",
+  check(press(Z) == "EMOTE: grins. / SAY: Both, mon.",
     "another situation in the same party still follows the toggle (Say): " .. press(Z))
   rp.setChatWay("group")
-  check(press(Z) == "PARTY: *grins.* Both, mon.",
+  check(press(Z) == "EMOTE: grins. / PARTY: Both, mon.",
     "and follows the toggle to Group: " .. press(Z))
   Z.onTaxi = false
   Z.fire("PLAYER_CONTROL_GAINED")
@@ -169,21 +169,21 @@ do
   -- solo: falls back cleanly to /say with or without Shift
   party(Z, false)
   raid(Z, false)
-  check(pressGrp() == "SAY: Flying, mon.", "chatWay=group solo: /say: " .. pressGrp())
+  check(pressGrp() == "EMOTE: waves. / SAY: Flying, mon.", "chatWay=group solo: /say: " .. pressGrp())
   Z.shift = true
-  check(pressGrp() == "SAY: Flying, mon.", "chatWay=group solo + Shift: /say: " .. pressGrp())
+  check(pressGrp() == "EMOTE: waves. / SAY: Flying, mon.", "chatWay=group solo + Shift: /say: " .. pressGrp())
   Z.shift = false
   -- in a party (toggle still on Say): defaults to PARTY, Shift inverts to SAY
   party(Z, true)
-  check(pressGrp() == "PARTY: *waves.* Flying, mon.", "chatWay=group in party (toggle Say): PARTY: " .. pressGrp())
+  check(pressGrp() == "EMOTE: waves. / PARTY: Flying, mon.", "chatWay=group in party (toggle Say): PARTY: " .. pressGrp())
   Z.shift = true
-  check(pressGrp() == "SAY: Flying, mon.", "chatWay=group in party + Shift: SAY: " .. pressGrp())
+  check(pressGrp() == "EMOTE: waves. / SAY: Flying, mon.", "chatWay=group in party + Shift: SAY: " .. pressGrp())
   Z.shift = false
   -- in a raid (toggle still on Say): defaults to RAID, Shift inverts to SAY
   raid(Z, true)
-  check(pressGrp() == "RAID: *waves.* Flying, mon.", "chatWay=group in raid (toggle Say): RAID: " .. pressGrp())
+  check(pressGrp() == "EMOTE: waves. / RAID: Flying, mon.", "chatWay=group in raid (toggle Say): RAID: " .. pressGrp())
   Z.shift = true
-  check(pressGrp() == "SAY: Flying, mon.", "chatWay=group in raid + Shift: SAY: " .. pressGrp())
+  check(pressGrp() == "EMOTE: waves. / SAY: Flying, mon.", "chatWay=group in raid + Shift: SAY: " .. pressGrp())
   Z.shift = false
   raid(Z, false)
   -- tooltip for chatWay=group while toggle is Say in a party: "to your party. Shift: /say."
@@ -197,13 +197,13 @@ do
   check(row, "picker opened for chatWay=group")
   local n = #(Z.said or {})
   FakeGame.click(Z, row, "LeftButton")
-  check(sent(Z, n) == "PARTY: *waves.* Flying, mon.", "picker on chatWay=group in party: PARTY: " .. sent(Z, n))
+  check(sent(Z, n) == "EMOTE: waves. / PARTY: Flying, mon.", "picker on chatWay=group in party: PARTY: " .. sent(Z, n))
   rp.togglePicker(grp)
   Z.shift = true
   n = #(Z.said or {})
   FakeGame.click(Z, rp.menu.buttons[1], "LeftButton")
   Z.shift = false
-  check(sent(Z, n) == "SAY: Flying, mon.", "picker on chatWay=group + Shift: SAY: " .. sent(Z, n))
+  check(sent(Z, n) == "EMOTE: waves. / SAY: Flying, mon.", "picker on chatWay=group + Shift: SAY: " .. sent(Z, n))
   party(Z, false)
   R.removeSituation(db, who, grp.key)
 end
@@ -419,7 +419,7 @@ do
   crp.setChatWay("group")
   local n = #(C.said or {})
   FakeGame.click(C, sliceFor(C, "test"), "LeftButton")
-  check(sent(C, n) == "PARTY: *grins.* Both, mon.", "wheel line obeys Group: " .. sent(C, n))
+  check(sent(C, n) == "EMOTE: grins. / PARTY: Both, mon.", "wheel line obeys Group: " .. sent(C, n))
   tick(C, 0.4)
   check(#FakeGame.tainted(C) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(C), "; "))
 
@@ -517,7 +517,7 @@ do
   tick(P, 0.7)
   n = #(P.said or {})
   FakeGame.click(P, ringButton(P, "test"), "LeftButton")
-  check(sent(P, n) == "PARTY: *grins.* Both, mon.", "tapped pie line obeys Group: " .. sent(P, n))
+  check(sent(P, n) == "EMOTE: grins. / PARTY: Both, mon.", "tapped pie line obeys Group: " .. sent(P, n))
   tick(P, 0.4)
 
   -- near the bottom edge of the screen: chip flips above the middle ring so it stays on screen
@@ -553,7 +553,7 @@ do
   tick(P, 0.7)
   n = #P.said
   FakeGame.click(P, ringButton(P, "test"), "LeftButton")
-  check(sent(P, n) == "SAY: Both, mon.", "in a fight, the line goes to /say: " .. sent(P, n))
+  check(sent(P, n) == "EMOTE: grins. / SAY: Both, mon.", "in a fight, the line goes to /say: " .. sent(P, n))
   FakeGame.leaveCombat(P)
   check(#P.blocked == 0, "nothing blocked: " .. table.concat(P.blocked, "; "))
   check(#FakeGame.tainted(P) == 0, "nothing of the game's touched: " .. table.concat(FakeGame.tainted(P), "; "))
