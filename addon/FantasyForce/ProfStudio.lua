@@ -895,7 +895,7 @@ local function setBtnEnabled(b, on, stDisabled)
 end
 
 local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tipText, secureName, iconPath, isHero)
-  local b = secureName and x.newFrame("Button", secureName, parent, "SecureActionButtonTemplate") or x.newFrame("Button", nil, parent)
+  local b = x.newFrame("Button", nil, parent)
   if not b then return nil end
   b:SetSize(w, h)
   b._styleOn = styleOn or BASE_STYLE.btnPrimary
@@ -917,13 +917,7 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   try(fs.SetWordWrap, fs, false)
   b.labelText = fs
   fs:SetText(label)
-  if secureName then
-    if not inCombat() then
-      try(b.RegisterForClicks, b, "AnyUp")
-      b:SetAttribute("useOnKeyDown", false)
-    end
-    if onClick then b:SetScript("PostClick", function() pcall(onClick) end) end
-  elseif onClick then
+  if onClick and not secureName then
     b:SetScript("OnClick", function() pcall(onClick) end)
   end
   if tipTitle then
@@ -2213,10 +2207,6 @@ function PS.makeWindow(key)
 
   local function wireSecureActionBtn(btn, ab)
     if not btn then return end
-    if not inCombat() then
-      btn:SetAttribute("type", "spell")
-      btn:SetAttribute("spell", ab.spell)
-    end
     local hookOrSet = btn.HookScript or btn.SetScript
     hookOrSet(btn, "OnEnter", function(self)
       if not GameTooltip then return end
@@ -2232,6 +2222,16 @@ function PS.makeWindow(key)
     end)
     hookOrSet(btn, "OnLeave", x.hideTooltip)
     setBtnEnabled(btn, not inCombat(), st.btnDisabled)
+    if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+      ns.btnSkin.attachSecureOverlay(f, btn, "FantasyForceProfAction_" .. theme.key, {
+        clicks = "AnyUp",
+        attrs = { type = "spell", spell = ab.spell },
+        onCombatClick = function()
+          if print_ then print_((ab.label or ab.spell) .. " waits until combat ends.") end
+        end,
+        dragHandles = { drag, signWrap },
+      })
+    end
   end
 
   -- Optional Secure Action Button in header (when not paired with singleCraft hero footer)
@@ -2244,25 +2244,7 @@ function PS.makeWindow(key)
     )
     if actionBtn then
       actionBtn:SetPoint("RIGHT", skillBar, "LEFT", -6, 0)
-      if not inCombat() then
-        actionBtn:SetAttribute("type", "spell")
-        actionBtn:SetAttribute("spell", ab.spell)
-      end
-      local hookOrSet = actionBtn.HookScript or actionBtn.SetScript
-      hookOrSet(actionBtn, "OnEnter", function(self)
-        if not GameTooltip then return end
-        try(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_BOTTOM")
-        if inCombat() then
-          try(GameTooltip.SetText, GameTooltip, (ab.label or ab.spell) .. " (In Combat)", 1.0, 0.56, 0.48)
-          try(GameTooltip.AddLine, GameTooltip, "Disabled during combat lockdown. Available again once combat ends.", 0.92, 0.88, 0.82, true)
-        else
-          try(GameTooltip.SetText, GameTooltip, ab.label or ab.spell, 1.0, 0.90, 0.48)
-          try(GameTooltip.AddLine, GameTooltip, ab.tip or ("Cast " .. ab.spell .. " with 1 click."), 0.90, 0.94, 0.90, true)
-        end
-        try(GameTooltip.Show, GameTooltip)
-      end)
-      hookOrSet(actionBtn, "OnLeave", x.hideTooltip)
-      setBtnEnabled(actionBtn, not inCombat(), st.btnDisabled)
+      wireSecureActionBtn(actionBtn, ab)
     end
   end
 
@@ -2675,12 +2657,19 @@ function PS.makeWindow(key)
     "FantasyForceOpenProf_" .. theme.key, nil, true
   )
   openProfBtn:SetPoint("BOTTOM", standBox, "BOTTOM", 0, 38)
-  if not inCombat() then
-    openProfBtn:SetAttribute("type", "spell")
-    openProfBtn:SetAttribute("spell", theme.spell)
+  if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+    ns.btnSkin.attachSecureOverlay(f, openProfBtn, "FantasyForceOpenProf_" .. theme.key, {
+      clicks = "AnyUp",
+      attrs = { type = "spell", spell = theme.spell },
+      preClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end,
+      postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
+      shouldShow = function() return standBox:IsShown() end,
+      onCombatClick = function()
+        if print_ then print_("Open " .. theme.spell .. " waits until combat ends.") end
+      end,
+      dragHandles = { drag, signWrap },
+    })
   end
-  openProfBtn:SetScript("PreClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = true end end)
-  openProfBtn:SetScript("PostClick", function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end)
   standBox:Hide()
   w.standaloneBox = standBox
   w.openProfBtn = openProfBtn
@@ -3092,6 +3081,9 @@ function PS.drawWindow(key)
 
   updateSessionPlaque(w)
   updateProgressIdle(w)
+  if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+    ns.btnSkin.syncSecureOverlays(w.frame)
+  end
 end
 
 function PS.refresh(key)
@@ -3482,6 +3474,9 @@ local function syncActionButtonsCombat(combatOn)
   for _, w in pairs(PS.windows) do
     if w.actionBtn then
       setBtnEnabled(w.actionBtn, not combatOn, w.theme.style.btnDisabled)
+    end
+    if ns.btnSkin and ns.btnSkin.syncSecureOverlays and w.frame then
+      ns.btnSkin.syncSecureOverlays(w.frame)
     end
   end
 end
