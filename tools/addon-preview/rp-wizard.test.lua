@@ -71,7 +71,7 @@ local V = Z.ns.RpVoices
 -- --------------------------------------------------------------- the quiz --
 -- Four questions, four cards each, every label one to three words; each card leans to a voice (2) and a second (1).
 do
-  check(#Wz.QUESTIONS == 4, "four questions")
+  check(#Wz.QUESTIONS == 5, "five questions")
   local seen = {}
   for q, Q in ipairs(Wz.QUESTIONS) do
     check(words(Q.title) >= 1 and words(Q.title) <= 3, "a question in one to three words: " .. Q.title)
@@ -84,16 +84,22 @@ do
       seen[card.key] = true
     end
   end
-  -- every voice comes out of some way through, none rare: over all 256, each at least 30
+  -- every voice comes out of some way through, none rare: over all 1,024, each at least 40
   local wins = {}
-  for a = 0, 255 do
-    local picks = { a % 4 + 1, math.floor(a / 4) % 4 + 1, math.floor(a / 16) % 4 + 1, math.floor(a / 64) % 4 + 1 }
+  for a = 0, 1023 do
+    local picks = {
+      a % 4 + 1,
+      math.floor(a / 4) % 4 + 1,
+      math.floor(a / 16) % 4 + 1,
+      math.floor(a / 64) % 4 + 1,
+      math.floor(a / 256) % 4 + 1,
+    }
     local v = Wz.score(picks)
     check(V.voice(v), "a voice from every way through")
     wins[v] = (wins[v] or 0) + 1
   end
   for _, v in ipairs(V.VOICES) do
-    check((wins[v.key] or 0) >= 30, v.name .. " comes out often enough: " .. tostring(wins[v.key]))
+    check((wins[v.key] or 0) >= 40, v.name .. " comes out often enough: " .. tostring(wins[v.key]))
   end
   -- picking each voice's own card wherever it has one gives that voice
   for _, v in ipairs(V.VOICES) do
@@ -174,8 +180,8 @@ do
   tick(Z, 0.4 + Wz.WRITE_T) -- (the voice so far's line writes in as its quill is heard)
   check(f._scripts.OnUpdate == nil, "and at rest again")
 
-  -- the other three answers, leaning Grim: the result
-  for q = 2, 4 do
+  -- the remaining answers, leaning Grim: the result
+  for q = 2, #Wz.QUESTIONS do
     check(Wz.screen == q, "question " .. q)
     answer(Z, Wz.cards[grim[q]])
   end
@@ -217,7 +223,7 @@ do
   press(Z, t)
   check(Z.env.FantasyForceCharDB.strength == "light" and t.value == "light", "and back")
   -- every voice in a row: a click shows that one
-  check(#r.voices == #V.VOICES and #r.voices == 7, "every voice in a row: " .. #r.voices)
+  check(#r.voices == #V.VOICES and #r.voices == 13, "every voice in rows: " .. #r.voices)
   local row = {}
   for i, b in ipairs(r.voices) do
     check(b.icon._texture == "Interface\\AddOns\\FantasyForce\\Media\\" .. V.VOICES[i].art, V.VOICES[i].name .. "'s portrait in the row")
@@ -265,8 +271,8 @@ do
   local f = O.env.FantasyForceRpVoice
   check(shown(f) and Ow.screen == 1, "/rp voice opens it again, on the first question")
   check(Ow.race == "orc", "for your race: " .. tostring(Ow.race))
-  for q = 1, 4 do answer(O, Ow.cards[2]) end
-  check(Ow.screen == "result", "four answers: the result")
+  for q = 1, #Ow.QUESTIONS do answer(O, Ow.cards[2]) end
+  check(Ow.screen == "result", "five answers: the result")
   local v = Ow.voice
   -- the samples in an orc's words: an orc's lines made for that voice
   local made = V.build({ voice = v, race = "orc", strength = "light", class = "MAGE", raceName = "Orc" })
@@ -283,8 +289,8 @@ do
   check(Ow.screen == 1 and Ow.title._text == Ow.QUESTIONS[1].title, "Try again goes back to the first question: " .. tostring(Ow.screen))
   check(next(Ow.answers) == nil, "with no answers kept")
   tick(O, 0.6)
-  for _ = 1, 4 do answer(O, Ow.cards[3]) end
-  check(Ow.screen == "result", "four new answers: the result")
+  for _ = 1, #Ow.QUESTIONS do answer(O, Ow.cards[3]) end
+  check(Ow.screen == "result", "five new answers: the result")
   local v2 = Ow.voice
   press(O, Ow.result.keep)
   local saved = O.env.FantasyForceCharDB.rpVoice
@@ -359,7 +365,7 @@ do
   tick(S, 0.4)
 
   -- every card of every question, the voice so far after each answer, then the result's two: all different
-  for q = 1, 4 do
+  for q = 1, #Sw.QUESTIONS do
     for i, card in ipairs(Sw.cards) do
       card._scripts.OnEnter(card)
       tick(S, 0.3)
@@ -371,7 +377,7 @@ do
       tick(S, 0.3)
     end
     answer(S, Sw.cards[q == 1 and spirits or 1])
-    if q < 4 then
+    if q < #Sw.QUESTIONS then
       tick(S, 0.6 + Sw.WRITE_T) -- (its line writes in as its quill is heard)
       local lead, so = Sw.score(Sw.answers), Sw.view.soFar
       check(Sw.screen == q + 1 and shown(so) and so:GetAlpha() == 1, "after answer " .. q .. ", the voice so far")
@@ -438,7 +444,7 @@ do
     end
   end
   slash(L, "/rp voice")
-  for _ = 1, 4 do answer(L, Lw.cards[1]) end
+  for _ = 1, #Lw.QUESTIONS do answer(L, Lw.cards[1]) end
   check(Lw.screen == "result", "the result")
   local r = Lw.result
   local LABELS = { "Hello", "Thanks", "Fight", "Victory", "Bye" }
@@ -545,16 +551,16 @@ do
   local f = B.env.FantasyForceRpVoice
   check(Bw.LOOKS == nil and Bw.setLook == nil and B.env.SLASH_FANTASYFORCERPWIZLOOK1 == nil, "one look, no switch")
   check(f:GetWidth() == Bw.W and f:GetHeight() == Bw.H, "the window its page's size")
-  for _ = 1, 4 do answer(B, Bw.cards[1]) end
+  for _ = 1, #Bw.QUESTIONS do answer(B, Bw.cards[1]) end
   check(Bw.screen == "result", "the result")
   local r = Bw.result
-  check(shown(r.name) and shown(r.portrait) and shown(r.crest) and shown(r.toggle) and #r.voices == 7,
+  check(shown(r.name) and shown(r.portrait) and shown(r.crest) and shown(r.toggle) and #r.voices == 13,
     "the name, portrait, crest, switch and every voice")
   tick(B, 1.5)
   check(f._scripts.OnUpdate == nil, "at rest: nothing redraws")
   press(B, r.again)
   check(Bw.screen == 1, "Try again, the first question")
-  for _ = 1, 4 do answer(B, Bw.cards[2]) end
+  for _ = 1, #Bw.QUESTIONS do answer(B, Bw.cards[2]) end
   local v = Bw.voice
   press(B, r.keep)
   check(not shown(f) and B.env.FantasyForceCharDB.rpVoice.voice == v, "Keep keeps it")
@@ -570,7 +576,7 @@ do
   slash(H, "/rp voice")
   local Hw = H.ns.rpWizard
   check(Hw.race == "plain", "a race without an accent: the plain words")
-  for _ = 1, 4 do answer(H, Hw.cards[1]) end
+  for _ = 1, #Hw.QUESTIONS do answer(H, Hw.cards[1]) end
   check(Hw.screen == "result", "the result")
   check(not shown(Hw.result.toggle), "no Light or Thick without an accent")
   check(#FakeGame.tainted(H) == 0 and #FakeGame.tainted(Z) == 0, "nothing of the game's touched")

@@ -386,10 +386,11 @@ do
       for _, n in ipairs(type(sp) == "table" and sp or { sp }) do if listed[n] then any = true end end
       if not any then unlisted[#unlisted + 1] = class .. " " .. tostring(type(sp) == "table" and sp[1] or sp) end
     end
+    local CORE7 = { "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial" }
     local function own(key)
-      for _, v in ipairs(V.VOICES) do
-        local l = C.LINES[class] and C.LINES[class][key] and C.LINES[class][key][v.key]
-        if type(l) ~= "table" or #l < 4 then missing[#missing + 1] = class .. " " .. key .. " " .. v.key end
+      for _, vk in ipairs(CORE7) do
+        local l = C.LINES[class] and C.LINES[class][key] and C.LINES[class][key][vk]
+        if type(l) ~= "table" or #l < 4 then missing[#missing + 1] = class .. " " .. key .. " " .. vk end
       end
     end
     for _, s in ipairs(set) do
@@ -469,7 +470,7 @@ end
 -- line for a situation would speak its nearest voice's (Spiritual: Mystic's), else the default voice's: never an
 -- empty situation; with Spiritual's own in, that never happens for a built-in one.
 do
-  check(#V.VOICES == 7, "seven voices: " .. #V.VOICES)
+  check(#V.VOICES == 13, "thirteen voices: " .. #V.VOICES)
   local sp = V.voice("spiritual")
   check(sp and sp.name == "Spiritual" and sp.art == "RpVoiceSpiritual", "Spiritual, with its own portrait")
   local C, RL = Z.ns.RpClasses, Z.ns.RpRaceLines
@@ -742,13 +743,12 @@ do
     if anim and R.TALK_ANIMS[anim] then bad[#bad + 1] = where .. " [talk anim:" .. anim .. "]" end
   end
 
-  -- 1. Direct scan of RpClasses.C.LINES.MAGE.water across all 7 voices
-  for _, v in ipairs(V.VOICES) do
-    local list = C.LINES.MAGE.water[v.key]
-    check(type(list) == "table" and #list >= 8, "C.LINES.MAGE.water." .. v.key .. " has >= 8 lines: " .. tostring(list and #list))
+  -- 1. Direct scan of RpClasses.C.LINES.MAGE.water across all authored voices
+  for vKey, list in pairs(C.LINES.MAGE.water) do
+    check(type(list) == "table" and #list >= 8, "C.LINES.MAGE.water." .. vKey .. " has >= 8 lines: " .. tostring(list and #list))
     local seen = {}
     for i, e in ipairs(list) do
-      local where = "RpClasses.MAGE.water." .. v.key .. "[" .. i .. "]"
+      local where = "RpClasses.MAGE.water." .. vKey .. "[" .. i .. "]"
       scanEntry(e, where)
       check(not seen[e[2]], "duplicate line in " .. where .. ": " .. tostring(e[2]))
       seen[e[2]] = true

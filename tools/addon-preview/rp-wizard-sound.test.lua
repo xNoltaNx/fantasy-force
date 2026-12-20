@@ -120,7 +120,10 @@ do
   check(Wz.screen == 3, "on the third question")
   press(Z, Wz.cards[2])
   tick(Z, 1.2)
-  check(Wz.screen == 4, "on the last question")
+  check(Wz.screen == 4, "on the fourth question")
+  press(Z, Wz.cards[3])
+  tick(Z, 1.2)
+  check(Wz.screen == 5, "on the last question")
   mark = #Z.soundFiles
   press(Z, Wz.cards[4])
   one(Z, mark, "^RpWizPick[1-5]%.ogg$", "the last card picked")
@@ -185,8 +188,8 @@ do
       string.format("%s draws on its beat, %.3f s: at %s", what, beat, t and string.format("%.3f s", t) or "never"))
   end
   on(crest, 1.20, "the crest's flare")
-  for i, beat in ipairs({ 1.34, 1.45, 1.56, 1.67, 1.78, 1.89, 2.00 }) do on(faces[i], beat, "voice " .. i .. "'s glint") end
-  check(#w.faces == 7, "seven voices: " .. #w.faces)
+  for i = 1, #w.faces do on(faces[i], 1.34 + (i - 1) * 0.055, "voice " .. i .. "'s glint") end
+  check(#w.faces == 13, "thirteen voices: " .. #w.faces)
   on(go, 2.10, "the red button")
   Z.env.FantasyForceRpVoice:Hide()
 end
@@ -262,7 +265,7 @@ do
   mark = #K.soundFiles
   press(K, K.ns.rp.edit.voiceButton)
   one(K, mark, "^RpOpen[1-5]%.ogg$", "the editor's Voice button opens it")
-  for _ = 1, 4 do press(K, Wz.cards[1]) tick(K, 1.2) end
+  for _ = 1, #Wz.QUESTIONS do press(K, Wz.cards[1]) tick(K, 1.2) end
   check(Wz.screen == "result", "the result")
   mark = #K.soundFiles
   press(K, Wz.result.voices[3])
@@ -283,7 +286,7 @@ do
   slash(B, "/rp voice")
   local picks, strokes = {}, {}
   for run = 1, 20 do
-    for q = 1, 4 do
+    for q = 1, #Wz.QUESTIONS do
       local mark = #B.soundFiles
       press(B, Wz.cards[(run + q) % 4 + 1])
       tick(B, 1.2)
@@ -297,7 +300,7 @@ do
     check(Wz.screen == "result", "run " .. run .. ": the result")
     press(B, Wz.result.again)
   end
-  check(#picks == 80 and #strokes == 60, "a pick each answer, a stroke each so-far: " .. #picks .. ", " .. #strokes)
+  check(#picks == 100 and #strokes == 80, "a pick each answer, a stroke each so-far: " .. #picks .. ", " .. #strokes)
   local seen, rare = {}, 0
   for i, n in ipairs(picks) do
     if i > 1 then check(n ~= picks[i - 1], "never the same pick twice running: " .. table.concat(picks, " ")) end
@@ -305,7 +308,7 @@ do
     if n == 5 then rare = rare + 1 end
   end
   for n = 1, 5 do check(seen[n], "pick take " .. n .. " heard") end
-  check(rare >= 8 and rare <= 32, "the fifth is the rare one: " .. rare .. " of 80")
+  check(rare >= 10 and rare <= 40, "the fifth is the rare one: " .. rare .. " of 100")
   for i, n in ipairs(strokes) do
     if i > 1 then check(n ~= strokes[i - 1], "never the same stroke twice running: " .. table.concat(strokes, " ")) end
   end
@@ -356,10 +359,10 @@ do
     tick(Q, 4)
     press(Q, Wz.welcome.go)
     tick(Q, 1.2)
-    for _ = 1, 4 do press(Q, Wz.cards[2]) tick(Q, 1.2) end
+    for _ = 1, #Wz.QUESTIONS do press(Q, Wz.cards[2]) tick(Q, 1.2) end
     press(Q, Wz.result.voices[1])
     press(Q, Wz.result.again)
-    for _ = 1, 4 do press(Q, Wz.cards[3]) tick(Q, 1.2) end
+    for _ = 1, #Wz.QUESTIONS do press(Q, Wz.cards[3]) tick(Q, 1.2) end
     press(Q, Wz.result.keep)
     check(Q.ns.rpWheel.shown(), "kept: the wheel opens")
     press(Q, Q.env.FantasyForceRpIcon)

@@ -168,7 +168,7 @@ do
   tick(K, 4)
   press(K, Wz.welcome.go)
   check(reach(K, Wz, 1), "Find my voice goes to question 1")
-  for _ = 1, 4 do
+  for _ = 1, #Wz.QUESTIONS do
     press(K, Wz.cards[1])
     tick(K, 0.9)
   end
@@ -221,7 +221,7 @@ do
     local w = Wz.welcome
     check(w.name._text == t[1], "greeted by name: " .. tostring(w.name._text))
     local l1, l2 = plain(w.line1._text), plain(w.line2._text)
-    check(l1 == "Answer four questions by the fire.", "what the questions are: " .. l1)
+    check(l1 == "Answer five questions by the fire.", "what the questions are: " .. l1)
     check(l2 == "Then every press of your RP wheel speaks in " .. t[1] .. "'s voice.", "and what they're for: " .. l2)
     for _, l in ipairs({ l1, l2 }) do
       check(not l:find(":", 1, true) and not l:find("words", 1, true), "plain, no colons, no race's words: " .. l)
@@ -351,7 +351,7 @@ do
   tick(B, 4)
   press(B, Bw.welcome.go)
   tick(B, 1)
-  for _ = 1, 4 do press(B, Bw.cards[2]) tick(B, 0.9) end
+  for _ = 1, #Bw.QUESTIONS do press(B, Bw.cards[2]) tick(B, 0.9) end
   press(B, Bw.result.keep)
   for k in pairs(B.env) do
     check(before[k] or tostring(k):find("^FantasyForce"), "a global of the game's written: " .. tostring(k))

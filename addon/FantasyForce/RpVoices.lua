@@ -1,5 +1,5 @@
 -- FantasyForce RP voices: each character picks a personal voice (Honorable, Boisterous, Mystic, Spiritual, Cunning,
--- Grim, Jovial) in a short wizard (RpWizard.lua), and its RP lines are that voice's, tuned to the character's race
+-- Grim, Jovial, Explorer, Refined, Eccentric, Zealous, Grizzled, Humble) in a short wizard (RpWizard.lua), and its RP lines are that voice's, tuned to the character's race
 -- (the game's: never asked). A voice with no lines for a situation yet speaks its near voice's, else Jovial's. Plain Lua 5.1
 -- with no game API calls, so it can be tested outside the game.
 --
@@ -9,7 +9,7 @@
 --   never accented again: RP lines go out exactly as made, past the accent line's rewrite.
 --   Races Accent.lua has no accent for get plain words, and no accent.
 --   A situation or a line marked mage shows only for mages (Water, Portal, Intellect, a line about conjuring).
---   The wizard: four questions, each answer adding to two voices; the most points wins.
+--   The wizard: five questions, each answer adding to two voices; the most points wins.
 
 local _, ns = ...
 local V = {}
@@ -32,6 +32,12 @@ V.VOICES = {
   { key = "cunning", name = "Cunning", art = "RpVoiceCunning", dye = { 0.36, 0.58, 0.26 } },          -- poison green
   { key = "grim", name = "Grim", art = "RpVoiceGrim", dye = { 0.46, 0.46, 0.52 } },                   -- iron
   { key = "jovial", name = "Jovial", art = "RpVoiceJovial", dye = { 0.86, 0.54, 0.18 } },             -- ale amber
+  { key = "explorer", name = "Explorer", art = "RpVoiceExplorer", near = "jovial", dye = { 0.22, 0.56, 0.68 } },    -- compass teal
+  { key = "refined", name = "Refined", art = "RpVoiceRefined", near = "cunning", dye = { 0.52, 0.26, 0.44 } },      -- royal plum
+  { key = "eccentric", name = "Eccentric", art = "RpVoiceEccentric", near = "jovial", dye = { 0.78, 0.42, 0.72 } }, -- wild orchid
+  { key = "zealous", name = "Zealous", art = "RpVoiceZealous", near = "honorable", dye = { 0.78, 0.18, 0.14 } },    -- crusade crimson
+  { key = "grizzled", name = "Grizzled", art = "RpVoiceGrizzled", near = "grim", dye = { 0.42, 0.48, 0.40 } },      -- weathered iron-olive
+  { key = "humble", name = "Humble", art = "RpVoiceHumble", near = "spiritual", dye = { 0.48, 0.60, 0.36 } },       -- soft sage
 }
 -- A character who hasn't picked one speaks Jovial: the troll lines the addon first shipped, folded into it.
 V.DEFAULT = "jovial"
@@ -44,10 +50,16 @@ function V.voice(key) return BY_KEY[key] end
 -- as far as the near voice (race flair, which is extra: never the default voice's, off its own voice).
 local function inVoice(byVoice, voice, near)
   if type(byVoice) ~= "table" then return nil end
-  local v = BY_KEY[voice]
-  for i = 1, near and 2 or 3 do
-    local k = i == 1 and voice or i == 2 and v and v.near or i == 3 and V.DEFAULT
-    local l = k and byVoice[k]
+  local k, seen = voice, {}
+  while k and not seen[k] do
+    seen[k] = true
+    local l = byVoice[k]
+    if type(l) == "table" and #l > 0 then return l end
+    local v = BY_KEY[k]
+    k = v and v.near or nil
+  end
+  if not near then
+    local l = byVoice[V.DEFAULT]
     if type(l) == "table" and #l > 0 then return l end
   end
   return nil
