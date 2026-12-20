@@ -295,10 +295,12 @@ do
   })
   check(b._ffBtnSkin and b._ffBtnSkin.hero == true, "BS.skin records hero = true")
   check(b._ffBtnSkin.heroRim ~= nil and b._ffBtnSkin.heroShade ~= nil, "hero button creates heroRim & heroShade bevel layers")
-  check(lbl._fontFile == BS.HERO_FONT, "hero button applies Morpheus font, got " .. tostring(lbl._fontFile))
+  check(lbl._fontFile == BS.GAME_FONT, "hero button applies crisp FRIZQT__.TTF font (no spindly Morpheus), got " .. tostring(lbl._fontFile))
   check(lbl._fontSize == 15, "hero button applies fontSize 15, got " .. tostring(lbl._fontSize))
+  local _, _, heroFlags = lbl:GetFont()
+  check(tostring(heroFlags):find("OUTLINE", 1, true) == nil, "hero button omits heavy OUTLINE, got " .. tostring(heroFlags))
   BS.setStyle(b, { fill = { 0.20, 0.10, 0.28, 0.98 }, edge = { 0.70, 0.56, 0.30, 1 }, text = { 0.9, 0.85, 0.7 } }, true)
-  check(lbl._fontFile == BS.HERO_FONT, "BS.setStyle preserves Morpheus hero font")
+  check(lbl._fontFile == BS.GAME_FONT, "BS.setStyle preserves crisp FRIZQT__.TTF hero font")
 
   -- 4b. Uncached item resolver (RequestLoadItemDataByID -> GET_ITEM_INFO_RECEIVED -> debounced notify)
   local requestedIds = {}

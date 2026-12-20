@@ -253,6 +253,12 @@ def file_font(ff, size):
             p = os.path.join(ARGS.media, "CharItemBold.ttf")
             _fonts[k] = ImageFont.truetype(p if os.path.exists(p) else r"C:\Windows\Fonts\arialbd.ttf", size)
         return _fonts[k]
+    if "frizqt" in low and size >= int(round(15 * S)):
+        k = ("friz_hero", size)
+        if k not in _fonts:
+            p = os.path.join(ARGS.art, "fonts", "frizqt__.ttf")
+            _fonts[k] = ImageFont.truetype(p if os.path.exists(p) else r"C:\Windows\Fonts\arialbd.ttf", size)
+        return _fonts[k]
     if "morpheus" not in low:
         return None
     k = ("morpheus", size)

@@ -30,6 +30,7 @@ COOK.SAY_FOR = 4
 COOK.ICON = "Interface\\Icons\\INV_Misc_Food_15"
 COOK.CAMPFIRE_ICON = "Interface\\Icons\\Spell_Fire_Fire"
 COOK.FIRE_ART_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookFireArt"
+COOK.FIRE_HERO_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookFireHero"
 COOK.BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookBg"
 COOK.SIGN_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookSign"
 COOK.SPOON_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookSpoon"
@@ -1703,9 +1704,9 @@ local function updateCampfireButton()
   end
   if w.startFireSub then
     if best.kind == "kit" then
-      w.startFireSub:SetText(tostring(best.name) .. " (x" .. tostring(best.count or 0) .. ") · Ready")
+      w.startFireSub:SetText(tostring(best.name) .. " (x" .. tostring(best.count or 0) .. ")")
     elseif best.canLight then
-      w.startFireSub:SetText("Basic Campfire · Wood & Flint ready")
+      w.startFireSub:SetText("Simple Wood & Flint · Ready")
     else
       w.startFireSub:SetText(tostring(best.missingText or "Need Wood & Flint"))
     end
@@ -2703,42 +2704,73 @@ function COOK.makeWindow()
   end, "Cook All", "Crafts every dish you have ingredients for.", true)
   w.cookAllBtn:SetPoint("LEFT", w.cookOneBtn, "RIGHT", 8, 0)
 
-  -- Glowing Right-Side "Start a Fire" Hero Button (shown when selected recipe needs a fire, player isn't near one, & kit/Wood+Flint ready)
+  -- Big Borderless Crackling Hearth Campfire Stage for "Start a Fire"
   local startFireBtn = x.newFrame("Button", nil, detail)
   if startFireBtn then
-    startFireBtn:SetSize(w.rightW - 18, 42)
-    startFireBtn:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -296)
-    local sfGlow = startFireBtn:CreateTexture(nil, "BACKGROUND", nil, -5)
-    sfGlow:SetSize(w.rightW + 8, 66)
-    sfGlow:SetPoint("CENTER", startFireBtn, "CENTER", 0, 0)
+    startFireBtn:SetSize(w.rightW - 18, 138)
+    startFireBtn:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -202)
+    local sfGlow = startFireBtn:CreateTexture(nil, "BACKGROUND", nil, -6)
+    sfGlow:SetSize(276, 164)
+    sfGlow:SetPoint("CENTER", startFireBtn, "CENTER", 0, 14)
     sfGlow:SetTexture(COOK.GLOW_TEX)
     try(sfGlow.SetBlendMode, sfGlow, "ADD")
-    try(sfGlow.SetVertexColor, sfGlow, 1.00, 0.50, 0.12, 1)
-    sfGlow:SetAlpha(0.38)
-    local sfArt = startFireBtn:CreateTexture(nil, "OVERLAY", nil, 3)
-    sfArt:SetSize(36, 36)
-    sfArt:SetPoint("LEFT", startFireBtn, "LEFT", 10, 0)
-    sfArt:SetTexture(COOK.FIRE_ART_TEX)
+    try(sfGlow.SetVertexColor, sfGlow, 1.00, 0.46, 0.12, 1)
+    sfGlow:SetAlpha(0.36)
+    local sfCoreGlow = startFireBtn:CreateTexture(nil, "BACKGROUND", nil, -5)
+    sfCoreGlow:SetSize(158, 108)
+    sfCoreGlow:SetPoint("CENTER", startFireBtn, "CENTER", 0, 12)
+    sfCoreGlow:SetTexture(COOK.GLOW_TEX)
+    try(sfCoreGlow.SetBlendMode, sfCoreGlow, "ADD")
+    try(sfCoreGlow.SetVertexColor, sfCoreGlow, 1.00, 0.72, 0.24, 1)
+    sfCoreGlow:SetAlpha(0.24)
+    local sfArt = startFireBtn:CreateTexture(nil, "ARTWORK", nil, 3)
+    sfArt:SetSize(96, 96)
+    sfArt:SetPoint("TOP", startFireBtn, "TOP", 0, -2)
+    sfArt:SetTexture(COOK.FIRE_HERO_TEX)
     local sfTitle = startFireBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    sfTitle:SetPoint("TOPLEFT", startFireBtn, "TOPLEFT", 54, -6)
-    sfTitle:SetWidth(w.rightW - 84)
-    sfTitle:SetJustifyH("LEFT")
+    sfTitle:SetPoint("BOTTOM", startFireBtn, "BOTTOM", 0, 19)
+    sfTitle:SetWidth(w.rightW - 24)
+    sfTitle:SetJustifyH("CENTER")
     sfTitle:SetText("Start a Fire")
-    sfTitle:SetTextColor(1.00, 0.95, 0.60)
+    sfTitle:SetTextColor(1.00, 0.93, 0.58)
     try(sfTitle.SetWordWrap, sfTitle, false)
     local sfSub = startFireBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sfSub:SetPoint("BOTTOMLEFT", startFireBtn, "BOTTOMLEFT", 54, 6)
-    sfSub:SetWidth(w.rightW - 84)
-    sfSub:SetJustifyH("LEFT")
-    sfSub:SetText("Campfire ready")
-    sfSub:SetTextColor(1.00, 0.93, 0.78)
+    sfSub:SetPoint("BOTTOM", startFireBtn, "BOTTOM", 0, 3)
+    sfSub:SetWidth(w.rightW - 24)
+    sfSub:SetJustifyH("CENTER")
+    sfSub:SetText("Simple Wood & Flint · Ready")
+    sfSub:SetTextColor(0.96, 0.90, 0.76)
     try(sfSub.SetWordWrap, sfSub, false)
     if ns.btnSkin and ns.btnSkin.styleText then
-      ns.btnSkin.styleText(sfTitle, "heroBtn", { size = 15 })
-      ns.btnSkin.styleText(sfSub, "chip", { size = 11 })
+      ns.btnSkin.styleText(sfTitle, "heroBtn", { size = 18 })
+      ns.btnSkin.styleText(sfSub, "chip", { size = 12 })
     end
     startFireBtn.labelText = sfTitle
+    startFireBtn._baseArtSize = 96
+    startFireBtn._artTopY = -2
+    startFireBtn._titleBotY = 19
+    local function applyFireHover(hovered)
+      local base = startFireBtn._baseArtSize or 96
+      local sz = hovered and floor(base * 1.05 + 0.5) or base
+      local dy = hovered and floor((sz - base) * 0.5) or 0
+      sfArt:SetSize(sz, sz)
+      sfArt:ClearAllPoints()
+      sfArt:SetPoint("TOP", startFireBtn, "TOP", 0, (startFireBtn._artTopY or -2) + dy)
+      sfGlow:SetAlpha(hovered and 0.66 or 0.36)
+      sfCoreGlow:SetAlpha(hovered and 0.50 or 0.24)
+      if hovered then
+        sfTitle:SetTextColor(1.00, 0.98, 0.78)
+      else
+        sfTitle:SetTextColor(1.00, 0.93, 0.58)
+      end
+    end
+    local function applyFirePress(pressed)
+      local dy = pressed and -1 or 0
+      sfTitle:ClearAllPoints()
+      sfTitle:SetPoint("BOTTOM", startFireBtn, "BOTTOM", 0, (startFireBtn._titleBotY or 19) + dy)
+    end
     startFireBtn:SetScript("OnEnter", function(self)
+      applyFireHover(true)
       local tt = GameTooltip
       if not tt then return end
       local best = COOK.bestCampfire()
@@ -2752,17 +2784,19 @@ function COOK.makeWindow()
       end
       try(tt.Show, tt)
     end)
-    startFireBtn:SetScript("OnLeave", function() x.hideTooltip() end)
+    startFireBtn:SetScript("OnLeave", function()
+      applyFirePress(false)
+      applyFireHover(false)
+      x.hideTooltip()
+    end)
+    startFireBtn:SetScript("OnMouseDown", function() applyFirePress(true) end)
+    startFireBtn:SetScript("OnMouseUp", function() applyFirePress(false) end)
+    startFireBtn:SetScript("OnHide", function()
+      applyFirePress(false)
+      applyFireHover(false)
+    end)
     if ns.btnSkin then
-      ns.btnSkin.skinButton(startFireBtn, {
-        kind = "button",
-        hero = true,
-        fontSize = 15,
-        fill = { 0.24, 0.065, 0.025, 0.99 },
-        edge = { 1.00, 0.72, 0.24, 1.00 },
-        text = { 1.00, 0.95, 0.60 },
-        label = sfTitle,
-      })
+      -- Borderless hearth campfire stage: intentionally omits BS.skinButton so no rectangular box frames the fire!
       if ns.btnSkin.attachSecureOverlay then
         ns.btnSkin.attachSecureOverlay(f, startFireBtn, "FantasyForceCookStartFireBtn", {
           clicks = "AnyUp",
@@ -2778,7 +2812,10 @@ function COOK.makeWindow()
     end
     startFireBtn:Hide()
     w.startFireBtn = startFireBtn
+    w.startFireGlow = sfGlow
+    w.startFireCoreGlow = sfCoreGlow
     w.startFireArt = sfArt
+    w.startFireTitle = sfTitle
     w.startFireSub = sfSub
   end
 
@@ -2891,6 +2928,47 @@ function COOK.makeWindow()
   return w
 end
 
+local function setCookControlsShown(w, show)
+  if not w then return end
+  local list = { w.castBar, w.qtyRow, w.qtyMinusBtn, w.qtyBox, w.qtyPlusBtn, w.qtyMaxBtn, w.cookOneBtn, w.cookAllBtn }
+  for _, ctrl in ipairs(list) do
+    if ctrl then
+      if show then ctrl:Show() else ctrl:Hide() end
+    end
+  end
+end
+
+local function layoutStartFireStage(w, nRegs)
+  local sf = w and w.startFireBtn
+  if not sf then return end
+  local h, topY, artSz, titleSz, titleBotY
+  if (nRegs or 0) >= 5 then
+    h, topY, artSz, titleSz, titleBotY = 116, -230, 80, 17, 16
+  elseif (nRegs or 0) == 4 then
+    h, topY, artSz, titleSz, titleBotY = 126, -216, 88, 18, 18
+  else
+    h, topY, artSz, titleSz, titleBotY = 152, -192, 112, 18, 20
+  end
+  sf:SetSize(w.rightW - 18, h)
+  sf:ClearAllPoints()
+  sf:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 9, topY)
+  sf._baseArtSize = artSz
+  sf._artTopY = -2
+  sf._titleBotY = titleBotY
+  if w.startFireArt then
+    w.startFireArt:SetSize(artSz, artSz)
+    w.startFireArt:ClearAllPoints()
+    w.startFireArt:SetPoint("TOP", sf, "TOP", 0, -2)
+  end
+  if w.startFireTitle then
+    w.startFireTitle:ClearAllPoints()
+    w.startFireTitle:SetPoint("BOTTOM", sf, "BOTTOM", 0, titleBotY)
+    if ns.btnSkin and ns.btnSkin.styleText then
+      ns.btnSkin.styleText(w.startFireTitle, "heroBtn", { size = titleSz })
+    end
+  end
+end
+
 -- -------------------------------------------------------------- draw window --
 local function updateSessionPill()
   local w = COOK.window
@@ -2945,6 +3023,7 @@ function COOK.drawWindow()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
     if w.startFireBtn then w.startFireBtn:Hide() end
+    setCookControlsShown(w, true)
     if w.pills.ready then w.pills.ready.label:SetText("Ready (0)") end
     if w.pills.tradead then w.pills.tradead.label:SetText("Ad") end
     for k, p in pairs(w.pills) do stylePill(p, k == w.filter) end
@@ -3109,8 +3188,7 @@ function COOK.drawWindow()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
     if w.startFireBtn then w.startFireBtn:Hide() end
-    if w.cookOneBtn then w.cookOneBtn:Show() end
-    if w.cookAllBtn then w.cookAllBtn:Show() end
+    setCookControlsShown(w, true)
     w.canCookText:SetText("")
     w.reagentScroll = 0
     if w.reagentTitle then w.reagentTitle:SetText("Ingredients") end
@@ -3253,13 +3331,12 @@ function COOK.drawWindow()
   local showStartFire = missingFire and bestCamp and bestCamp.canLight == true and w.startFireBtn ~= nil
   if w.startFireBtn then
     if showStartFire then
-      w.cookOneBtn:Hide()
-      w.cookAllBtn:Hide()
+      setCookControlsShown(w, false)
+      layoutStartFireStage(w, nRegs)
       w.startFireBtn:Show()
     else
       w.startFireBtn:Hide()
-      w.cookOneBtn:Show()
-      w.cookAllBtn:Show()
+      setCookControlsShown(w, true)
     end
     if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
       ns.btnSkin.syncSecureOverlays(w.frame)

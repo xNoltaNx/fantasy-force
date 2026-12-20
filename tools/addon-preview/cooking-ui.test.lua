@@ -606,7 +606,7 @@ do
   check(w.cookOneBtn:GetHeight() == 38 and w.cookOneBtn._ffBtnSkin.hero == true, "Cook 1 is 38px hero button")
   check(w.cookAllBtn:GetHeight() == 38 and w.cookAllBtn._ffBtnSkin.hero == true, "Cook All is 38px hero button")
   check(w.openCookBtn:GetHeight() == 38 and w.openCookBtn._ffBtnSkin.hero == true, "Open Cooking is 38px hero button")
-  check(w.cookOneBtn.labelText._fontFile == BS.HERO_FONT, "Cook 1 uses Morpheus hero font")
+  check(w.cookOneBtn.labelText._fontFile == BS.GAME_FONT, "Cook 1 uses crisp FRIZQT__.TTF hero font")
   check(w.campfireBtn:GetHeight() == 26, "Campfire Kit bar stays sleek 26px")
 
   -- 5-reagent vertical geometry bounds inside detail pane: zero overlap!

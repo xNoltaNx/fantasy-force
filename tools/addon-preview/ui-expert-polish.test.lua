@@ -196,27 +196,47 @@ do
   check((regNameSz or 0) >= 12, "Reagent name must be >= 12pt, got " .. tostring(regNameSz))
 
   local _, cookBtnSz, cookBtnFlags = w.cookOneBtn.labelText:GetFont()
-  check(w.cookOneBtn.labelText._fontFile == BS.HERO_FONT and (cookBtnSz or 0) >= 15,
-    "Hero button must use 15pt Morpheus")
+  check(w.cookOneBtn.labelText._fontFile == BS.GAME_FONT and (cookBtnSz or 0) >= 15,
+    "Hero button must use crisp 15-16pt FRIZQT__.TTF in friz mode, got " .. tostring(w.cookOneBtn.labelText._fontFile))
   check(tostring(cookBtnFlags):find("SLUG", 1, true) ~= nil, "Hero button must include SLUG in friz mode")
+  check(tostring(cookBtnFlags):find("OUTLINE", 1, true) == nil,
+    "Hero button must NOT use jagged OUTLINE (drop shadow only), got " .. tostring(cookBtnFlags))
 
-  -- Live switch via /ff uifont nunito -> updates open panel IN PLACE, persists in FantasyForceDB.uiFont
+  -- Live switch via /ff uifont nunito -> updates open panel & hero buttons IN PLACE, persists in FantasyForceDB.uiFont
   c.slash("uifont nunito")
   check(c.env.FantasyForceDB.uiFont == "nunito", "FantasyForceDB.uiFont must persist 'nunito', got " .. tostring(c.env.FantasyForceDB.uiFont))
   check(row.name._fontFile:find("CharItemBold.ttf", 1, true) ~= nil,
     "Live switch to nunito must update row.name to CharItemBold.ttf, got " .. tostring(row.name._fontFile))
+  check(w.cookOneBtn.labelText._fontFile:find("CharItemBold.ttf", 1, true) ~= nil,
+    "Live switch to nunito must update hero button to CharItemBold.ttf, got " .. tostring(w.cookOneBtn.labelText._fontFile))
   check(w.titleText._fontFile == BS.HERO_FONT, "Titles keep Morpheus in nunito mode")
 
-  -- Live switch via /ffuifont crisp -> strips SLUG, uses native hinted Friz
+  -- Live switch via /ffuifont crisp -> strips SLUG, uses native hinted Friz on body AND hero buttons
   c.env.SlashCmdList.FFUIFONT("crisp")
   check(c.env.FantasyForceDB.uiFont == "crisp", "FantasyForceDB.uiFont must persist 'crisp'")
   local _, _, crispFlags = row.name:GetFont()
   check(tostring(crispFlags):find("SLUG", 1, true) == nil, "crisp mode must omit SLUG")
   check(row.name._fontFile:find("FRIZQT", 1, true) ~= nil, "crisp mode uses FRIZQT__.TTF")
+  local _, _, crispHeroFlags = w.cookOneBtn.labelText:GetFont()
+  check(w.cookOneBtn.labelText._fontFile == BS.GAME_FONT and tostring(crispHeroFlags) == "",
+    "crisp mode uses native FRIZQT__.TTF with empty flags on hero buttons, got " .. tostring(crispHeroFlags))
 
   -- Live switch back to friz
   c.slash("uifont friz")
   check(BS.getFontMode() == "friz", "Back to friz mode cleanly")
+  check(w.cookOneBtn.labelText._fontFile == BS.GAME_FONT, "Back to FRIZQT__.TTF on hero button")
+
+  -- Slimmed antique-brass border slice geometry (Note 2)
+  check(w.cookOneBtn._ffBtnSkin.frameSlice.cw <= 8 and w.cookOneBtn._ffBtnSkin.frameSlice.ch <= 8,
+    "Hero button border corners must be slimmed <= 8px, got " .. tostring(w.cookOneBtn._ffBtnSkin.frameSlice.cw))
+  check(w.blizzardBtn._ffBtnSkin.frameSlice.cw <= 7 and w.blizzardBtn._ffBtnSkin.frameSlice.ch <= 7,
+    "Standard button border corners must be slimmed <= 7px, got " .. tostring(w.blizzardBtn._ffBtnSkin.frameSlice.cw))
+  check(w.pills.ready._ffBtnSkin.frameSlice.cw <= 5 and w.pills.ready._ffBtnSkin.frameSlice.ch <= 5,
+    "Filter pill border corners must be slimmed <= 5px, got " .. tostring(w.pills.ready._ffBtnSkin.frameSlice.cw))
+  check(w.skillBar._ffBarSkin.frameSlice.cw <= 11 and w.skillBar._ffBarSkin.frameSlice.ch <= 4,
+    "Bar border slices must be slimmed <= 11x4px, got " .. tostring(w.skillBar._ffBarSkin.frameSlice.cw) .. "x" .. tostring(w.skillBar._ffBarSkin.frameSlice.ch))
+  check(w.sessionPill._ffPlaqueSkin.frameSlice.cw <= 5 and w.sessionPill._ffPlaqueSkin.frameSlice.ch <= 5,
+    "Plaque border slices must be slimmed <= 5px, got " .. tostring(w.sessionPill._ffPlaqueSkin.frameSlice.cw))
 
   -- Graceful fallback when client lacks SLUG (SetFont returns false when flags contain SLUG)
   local testFS = w.frame:CreateFontString(nil, "OVERLAY")
@@ -491,15 +511,17 @@ do
 end
 
 -- ============================================================================
--- 8. Cooking "Start a Fire" Glowing Right-Side Hero Button + $0 CookFireArt.tga
+-- 8. Cooking Big Borderless Crackling Hearth Campfire Stage ("Start a Fire") + $0 CookFireHero.tga
 -- ============================================================================
 do
-  -- Verify CookFireArt.tga asset format & transparency
-  local info = MEDIA_TGA_INFO and MEDIA_TGA_INFO["CookFireArt.tga"]
-  check(info ~= nil, "CookFireArt.tga must exist in Media/")
-  check(info.imgType == 2 and info.bpp == 32 and info.desc == 8,
-    "CookFireArt.tga must be uncompressed 32-bit RGBA bottom-left (imgType=2, bpp=32, desc=0x08)")
-  check(info.width == 128 and info.height == 128, "CookFireArt.tga must be 128x128")
+  -- Verify CookFireHero.tga asset format & transparency (256x256, 32-bit RGBA bottom-left, border_max_alpha = 0)
+  local heroInfo = MEDIA_TGA_INFO and MEDIA_TGA_INFO["CookFireHero.tga"]
+  check(heroInfo ~= nil, "CookFireHero.tga must exist in Media/")
+  check(heroInfo.imgType == 2 and heroInfo.bpp == 32 and heroInfo.desc == 8,
+    "CookFireHero.tga must be uncompressed 32-bit RGBA bottom-left (imgType=2, bpp=32, desc=0x08)")
+  check(heroInfo.width == 256 and heroInfo.height == 256,
+    "CookFireHero.tga must be 256x256, got " .. tostring(heroInfo.width) .. "x" .. tostring(heroInfo.height))
+  check(heroInfo.size == 18 + 256 * 256 * 4, "CookFireHero.tga exact byte size")
 
   local c = mk({
     tradeSkill = {
@@ -517,11 +539,35 @@ do
   run(0.2)
   local w = COOK.window
   check(w.startFireBtn ~= nil and w.startFireBtn:IsShown(),
-    "CookingUI must show glowing right-side 'Start a Fire' hero button when fire is missing & kit/wood+flint ready")
+    "CookingUI must show big borderless 'Start a Fire' hearth stage when fire is missing & kit/wood+flint ready")
+  check(w.startFireBtn._ffBtnSkin == nil,
+    "Start a Fire stage must be borderless (NO rectangular 9-slice button frame)")
+  check(w.startFireBtn:GetWidth() >= 300 and w.startFireBtn:GetHeight() >= 112,
+    "Start a Fire hearth stage must fill the lower hearth area (>= 300x112), got " .. tostring(w.startFireBtn:GetWidth()) .. "x" .. tostring(w.startFireBtn:GetHeight()))
+  check(not w.castBar:IsShown(), "Needs Cooking Fire castBar must hide while big Start a Fire hearth stage is active")
+  check(not w.qtyRow:IsShown() and not w.qtyMinusBtn:IsShown() and not w.qtyBox:IsShown() and not w.qtyPlusBtn:IsShown() and not w.qtyMaxBtn:IsShown(),
+    "Quantity stepper row & controls must hide while big Start a Fire hearth stage is active")
   check(not w.cookOneBtn:IsShown() and not w.cookAllBtn:IsShown(),
-    "Cook 1 / Cook All swap cleanly into 'Start a Fire' hero button when fire missing & canLight")
-  check(w.startFireArt and tostring(w.startFireArt:GetTexture()):find("CookFireArt", 1, true) ~= nil,
-    "Start a Fire button renders CookFireArt.tga")
+    "Cook 1 / Cook All hide cleanly while Start a Fire hearth stage is active")
+  check(w.startFireArt and tostring(w.startFireArt:GetTexture()):find("CookFireHero", 1, true) ~= nil,
+    "Start a Fire stage renders CookFireHero.tga")
+  local restArtW, restArtH = w.startFireArt:GetWidth(), w.startFireArt:GetHeight()
+  check(restArtW >= 88 and restArtH >= 72,
+    "CookFireHero campfire illustration must be big (>= 88x72), got " .. tostring(restArtW) .. "x" .. tostring(restArtH))
+  local _, sfTitleSz, sfTitleFlags = w.startFireBtn.labelText:GetFont()
+  check((sfTitleSz or 0) >= 17 and w.startFireBtn.labelText._fontFile == BS.GAME_FONT,
+    "Start a Fire title must use crisp >= 17pt bold non-Morpheus font, got " .. tostring(sfTitleSz) .. " / " .. tostring(w.startFireBtn.labelText._fontFile))
+  check(tostring(sfTitleFlags):find("OUTLINE", 1, true) == nil, "Start a Fire title must omit jagged OUTLINE")
+
+  -- Hover intensifies soft radial ember glow & gently scales campfire art up, then restores cleanly on leave
+  check(w.startFireGlow ~= nil and w.startFireGlow._blend == "ADD", "Start a Fire uses warm additive radial ember glow")
+  local restGlowA = w.startFireGlow:GetAlpha()
+  w.startFireBtn:GetScript("OnEnter")(w.startFireBtn)
+  check(w.startFireGlow:GetAlpha() > restGlowA + 0.12, "Hover intensifies hearth ember glow")
+  check(w.startFireArt:GetWidth() > restArtW + 2, "Hover gently scales campfire illustration up (~1.05x)")
+  w.startFireBtn:GetScript("OnLeave")(w.startFireBtn)
+  check(math.abs(w.startFireGlow:GetAlpha() - restGlowA) < 0.01, "OnLeave restores rest ember glow alpha")
+  check(math.abs(w.startFireArt:GetWidth() - restArtW) < 0.5, "OnLeave restores rest campfire size")
 
   local sfOv = BS.getSecureOverlay(w.startFireBtn)
   check(sfOv ~= nil and sfOv:GetParent() == c.env.UIParent and sfOv:IsShown(),
@@ -530,12 +576,24 @@ do
     "Start a Fire overlay fires best Campfire Kit macrotext, got " .. tostring(sfOv:GetAttribute("macrotext")))
   auditNoSecureDescendants(c, w.frame, "Cooking Start a Fire")
 
-  -- Fire lit -> immediately swaps right back to Cook 1 / Cook All!
+  -- Fire lit -> immediately swaps right back to castBar + qtyRow + Cook 1 / Cook All!
   c.env.GetTradeSkillTools = function() return "Cooking Fire", 1 end
   c.fire("TRADE_SKILL_UPDATE")
   run(0.2)
   check(not w.startFireBtn:IsShown() and not sfOv:IsShown(), "Start a Fire hides once fire is lit")
+  check(w.castBar:IsShown() and w.qtyRow:IsShown() and w.qtyMinusBtn:IsShown() and w.qtyBox:IsShown() and w.qtyPlusBtn:IsShown() and w.qtyMaxBtn:IsShown(),
+    "castBar and Quantity stepper controls return once fire is lit")
   check(w.cookOneBtn:IsShown() and w.cookAllBtn:IsShown(), "Cook 1 / Cook All restored once fire is lit")
+
+  -- Missing fire AND NO kit/wood+flint -> startFireBtn hides, castBar stays visible showing Needs Cooking Fire
+  c.opts.bags = { [0] = { { id = 13759, count = 8 } } }
+  c.env.GetTradeSkillTools = function() return "Cooking Fire", nil end
+  c.fire("BAG_UPDATE_DELAYED")
+  c.fire("TRADE_SKILL_UPDATE")
+  run(0.2)
+  check(not w.startFireBtn:IsShown(), "Start a Fire hides when player lacks kit and wood+flint")
+  check(w.castBar:IsShown() and tostring(w.castText:GetText()):find("Needs Cooking Fire", 1, true) ~= nil,
+    "castBar stays visible showing Needs Cooking Fire when player lacks fire mats")
   assertClean(c, "cooking-start-fire")
 end
 

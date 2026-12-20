@@ -1693,8 +1693,8 @@ do
   FM.enter()
   check(FM.exitBtn:GetHeight() == 34 and FM.exitBtn._ffBtnSkin.hero == true, "Fishing exit/combat hero button is 34px hero")
   check(FM.coolerBtn:GetHeight() == 34 and FM.coolerBtn._ffBtnSkin.hero == true, "Fishing Cooler hero button is 34px hero")
-  check(FM.exitBtn.labelText._fontFile == BS.HERO_FONT and FM.coolerBtn.labelText._fontFile == BS.HERO_FONT,
-    "Fishing hero buttons use Morpheus display font")
+  check(FM.exitBtn.labelText._fontFile == BS.GAME_FONT and FM.coolerBtn.labelText._fontFile == BS.GAME_FONT,
+    "Fishing hero buttons use crisp FRIZQT__.TTF font")
   local _, _, _, _, hintY = FM.hintText:GetPoint(1)
   check(FM.footer:GetHeight() >= 54 and hintY <= -38, "Fishing footer gives clean clearance below 34px hero buttons")
   check(#played >= 1, "Opening Tacklebox plays themed fishing backpack SFX")

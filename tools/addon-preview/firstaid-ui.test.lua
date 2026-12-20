@@ -528,7 +528,7 @@ do
   check(w.craftOneBtn:GetHeight() == 38 and w.craftOneBtn._ffBtnSkin.hero == true, "First Aid Craft 1 is 38px hero")
   check(w.craftAllBtn:GetHeight() == 38 and w.craftAllBtn._ffBtnSkin.hero == true, "First Aid Craft All is 38px hero")
   check(w.openProfBtn:GetHeight() == 38 and w.openProfBtn._ffBtnSkin.hero == true, "Open First Aid is 38px hero")
-  check(w.craftOneBtn.labelText._fontFile == BS.HERO_FONT, "First Aid hero buttons use Morpheus display font")
+  check(w.craftOneBtn.labelText._fontFile == BS.GAME_FONT, "First Aid hero buttons use crisp FRIZQT__.TTF font")
 
   -- All 4 reagents shown AND strictly bounded with >= 8px vertical clearance above Quantity & 38px hero buttons!
   for i = 1, 4 do

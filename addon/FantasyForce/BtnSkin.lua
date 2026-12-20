@@ -26,51 +26,56 @@ BS.TEX_GLOW = MEDIA .. "BtnHoverGlow"
 BS.TEX_CLOSE_GLOW = MEDIA .. "FavorGlow"
 BS.TEX_BAR_FRAME = MEDIA .. "BarFrame"
 BS.TEX_BAR_FILL = MEDIA .. "BarFill"
+BS.TITLE_FONT = "Fonts\\MORPHEUS.TTF"
 BS.HERO_FONT = "Fonts\\MORPHEUS.TTF"
+BS.GAME_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+BS.NUNITO_FONT = MEDIA .. "CharItemBold.ttf"
+BS.HERO_BTN_FONT = BS.GAME_FONT
 BS.HERO_FONT_SIZE = 15
+BS.HERO_TEXT = { 1.00, 0.955, 0.824 }
 
 BS.DISABLED_EDGE = { 0.46, 0.44, 0.42, 0.90 }
 BS.DISABLED_FILL = { 0.11, 0.10, 0.095, 0.94 }
 BS.DISABLED_TEXT = { 0.72, 0.69, 0.64 }
-BS.DEFAULT_EDGE = { 0.92, 0.74, 0.34, 0.98 }
+BS.DEFAULT_EDGE = { 0.82, 0.66, 0.34, 0.96 }
 BS.DEFAULT_FILL = { 0.32, 0.12, 0.08, 0.98 }
-BS.DEFAULT_TEXT = { 1.00, 0.92, 0.52 }
+BS.DEFAULT_TEXT = { 1.00, 0.95, 0.82 }
 BS.DEFAULT_BAR_TROUGH = { 0.034, 0.026, 0.020, 0.97 }
 BS.DEFAULT_BAR_FILL = { 0.38, 0.16, 0.05, 0.98 }
 BS.DEFAULT_PLAQUE_FILL = { 0.095, 0.068, 0.044, 0.96 }
-BS.DEFAULT_PLAQUE_EDGE = { 0.76, 0.58, 0.28, 0.96 }
+BS.DEFAULT_PLAQUE_EDGE = { 0.72, 0.56, 0.30, 0.94 }
 BS.DEFAULT_PLAQUE_TEXT = { 0.98, 0.92, 0.74 }
 
--- Geometry specs matching exact pixel slices in BtnBevelFrame.tga (128x64) & BtnPillFrame.tga (128x48)
+-- Slimmed geometry specs matching refined pixel slices in BtnBevelFrame.tga (128x64) & BtnPillFrame.tga (128x48)
 local FRAME_SPEC = {
   button = {
     tex = BS.TEX_FRAME,
-    u1 = 20 / 128, u2 = 108 / 128,
-    v1 = 20 / 64,  v2 = 44 / 64,
-    baseW = 10, baseH = 10,
-    inset = 2,
+    u1 = 16 / 128, u2 = 112 / 128,
+    v1 = 16 / 64,  v2 = 48 / 64,
+    baseW = 7, baseH = 7,
+    inset = 1,
     shadow = true,
-    hoverAlpha = 0.34,
+    hoverAlpha = 0.32,
   },
   pill = {
     tex = BS.TEX_PILL,
-    u1 = 14 / 128, u2 = 114 / 128,
-    v1 = 14 / 48,  v2 = 34 / 48,
-    baseW = 6, baseH = 6,
-    hFrac = 0.34,
+    u1 = 12 / 128, u2 = 116 / 128,
+    v1 = 12 / 48,  v2 = 36 / 48,
+    baseW = 5, baseH = 5,
+    hFrac = 0.28,
     inset = 1,
     shadow = false,
-    hoverAlpha = 0.28,
+    hoverAlpha = 0.26,
   },
   chip = {
     tex = BS.TEX_PILL,
-    u1 = 14 / 128, u2 = 114 / 128,
-    v1 = 14 / 48,  v2 = 34 / 48,
-    baseW = 6, baseH = 6,
-    hFrac = 0.34,
+    u1 = 12 / 128, u2 = 116 / 128,
+    v1 = 12 / 48,  v2 = 36 / 48,
+    baseW = 5, baseH = 5,
+    hFrac = 0.28,
     inset = 1,
     shadow = true,
-    hoverAlpha = 0.28,
+    hoverAlpha = 0.26,
   },
 }
 
@@ -112,18 +117,18 @@ local function tuneFillRGBA(c, enabled)
   return lr, lg, lb, clamp01(max(0.95, a))
 end
 
--- Harmonize metallic frame bevel tint: luminous gold-bronze/theme tint when enabled, hammered pewter when disabled.
+-- Harmonize metallic frame bevel tint: warm muted antique-gold/theme metallic when enabled, hammered pewter when disabled.
 local function tuneEdgeRGBA(c, enabled, isHero)
   if not enabled then
     local d = BS.DISABLED_EDGE
     return d[1], d[2], d[3], d[4]
   end
   local r, g, b, a = unpackRGBA(c, BS.DEFAULT_EDGE)
-  local mult = isHero and 1.14 or 1.08
-  local lr = clamp01(r * mult + (isHero and 0.08 or 0.06))
-  local lg = clamp01(g * mult + (isHero and 0.06 or 0.05))
-  local lb = clamp01(b * mult + (isHero and 0.04 or 0.04))
-  return lr, lg, lb, clamp01(max(isHero and 0.96 or 0.92, a))
+  local mult = isHero and 0.94 or 0.86
+  local lr = clamp01(r * mult + (isHero and 0.03 or 0.02))
+  local lg = clamp01(g * mult + (isHero and 0.02 or 0.015))
+  local lb = clamp01(b * mult + (isHero and 0.015 or 0.01))
+  return lr, lg, lb, clamp01(max(isHero and 0.95 or 0.90, a))
 end
 
 local function applyHeroFont(fs, size)
@@ -133,17 +138,18 @@ local function applyHeroFont(fs, size)
   end
   local ok = false
   if type(fs.SetFont) == "function" then
-    local res = try(fs.SetFont, fs, BS.HERO_FONT, num(size, BS.HERO_FONT_SIZE), "OUTLINE")
+    local res = try(fs.SetFont, fs, BS.GAME_FONT, num(size, BS.HERO_FONT_SIZE), "")
     if res ~= false then ok = true end
   end
   if type(fs.SetShadowOffset) == "function" then
     try(fs.SetShadowOffset, fs, 1, -1)
   end
   if type(fs.SetShadowColor) == "function" then
-    try(fs.SetShadowColor, fs, 0.04, 0.02, 0.01, 0.96)
+    try(fs.SetShadowColor, fs, 0, 0, 0, 0.98)
   end
   return ok
 end
+BS.styleHeroFont = applyHeroFont
 
 local function paintSolid(tex, r, g, b, a)
   if not tex then return end
@@ -436,14 +442,14 @@ function BS.setButtonStyle(btn, style, enabled)
   end
 
   if skin.heroRim then
-    skin.heroRim:SetVertexColor(er, eg, eb, en and 0.48 or 0.10)
+    skin.heroRim:SetVertexColor(er, eg, eb, en and 0.28 or 0.08)
   end
   if skin.heroShade then
-    skin.heroShade:SetAlpha(en and 0.36 or 0.14)
+    skin.heroShade:SetAlpha(en and 0.26 or 0.10)
   end
 
   if skin.hlTex then
-    skin.hlTex:SetAlpha(en and (skin.hoverAlpha or 0.34) or 0)
+    skin.hlTex:SetAlpha(en and (skin.hoverAlpha or 0.32) or 0)
   end
 
   local tc = (en and st.text) or (not en and (st.text or BS.DISABLED_TEXT)) or nil
@@ -453,7 +459,13 @@ function BS.setButtonStyle(btn, style, enabled)
       skin._heroFontApplied = applyHeroFont(primaryLabel, skin.fontSize or BS.HERO_FONT_SIZE)
     end
     if type(tc) == "table" then
-      primaryLabel:SetTextColor(tc[1], tc[2], tc[3])
+      if skin.hero and en then
+        primaryLabel:SetTextColor(max(tc[1], 0.96), max(tc[2], 0.94), max(tc[3], 0.80))
+      else
+        primaryLabel:SetTextColor(tc[1], tc[2], tc[3])
+      end
+    elseif skin.hero and en then
+      primaryLabel:SetTextColor(BS.HERO_TEXT[1], BS.HERO_TEXT[2], BS.HERO_TEXT[3])
     end
   end
 
@@ -509,23 +521,23 @@ function BS.skinButton(btn, opts)
   local heroRim, heroShade
   if isHero then
     heroRim = btn:CreateTexture(nil, "BORDER", nil, 1)
-    heroRim:SetPoint("TOPLEFT", btn, "TOPLEFT", 3, -3)
-    heroRim:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -3, -3)
+    heroRim:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
+    heroRim:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -2, -2)
     heroRim:SetHeight(1)
-    paintSolid(heroRim, 1.00, 0.88, 0.52, 0.48)
+    paintSolid(heroRim, 1.00, 0.88, 0.56, 0.28)
 
     heroShade = btn:CreateTexture(nil, "BORDER", nil, 1)
-    heroShade:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 3, 3)
-    heroShade:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -3, 3)
-    heroShade:SetHeight(2)
-    paintSolid(heroShade, 0.02, 0.01, 0.005, 0.36)
+    heroShade:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 2, 2)
+    heroShade:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+    heroShade:SetHeight(1)
+    paintSolid(heroShade, 0.02, 0.01, 0.005, 0.26)
   end
 
   local frameSlice = BS.makeNineSlice(
     btn, spec.tex, "BORDER", 2,
     spec.u1, spec.u2, spec.v1, spec.v2,
-    isHero and max(spec.baseW, 12) or spec.baseW,
-    isHero and max(spec.baseH, 12) or spec.baseH,
+    isHero and max(spec.baseW, 8) or spec.baseW,
+    isHero and max(spec.baseH, 8) or spec.baseH,
     true, spec.hFrac
   )
 
@@ -794,7 +806,7 @@ function BS.skinBar(bar, fillTex, opts)
     return bar._ffBarSkin
   end
 
-  local insetX = floor(num(opts.insetX, 3))
+  local insetX = floor(num(opts.insetX, 2))
   local insetY = floor(num(opts.insetY, 2))
   local bw, bh = safeSize(bar)
 
@@ -857,11 +869,11 @@ function BS.skinBar(bar, fillTex, opts)
   fillEdgeGlow:SetAlpha(0.38)
   fillEdgeGlow:Hide()
 
-  -- 9-slice riveted antique-bronze/forged-metal BarFrame.tga perimeter (256x32; 20px caps, 6px rails)
+  -- 9-slice slimmed antique-bronze/forged-metal BarFrame.tga perimeter (256x32; 14px caps, 6px rails)
   local frameSlice = BS.makeNineSlice(
     bar, BS.TEX_BAR_FRAME, "ARTWORK", 4,
-    20 / 256, 236 / 256, 6 / 32, 26 / 32,
-    16, 5, true, 0.66
+    14 / 256, 242 / 256, 6 / 32, 26 / 32,
+    10, 4, true, 0.36
   )
 
   local label = opts.label or bar.label or bar.labelText
@@ -985,7 +997,7 @@ function BS.skinPlaque(frame, opts)
     return frame._ffPlaqueSkin
   end
 
-  local inset = floor(num(opts.inset, 2))
+  local inset = floor(num(opts.inset, 1))
   local shadow
   if opts.shadow ~= false then
     shadow = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -1012,11 +1024,11 @@ function BS.skinPlaque(frame, opts)
   recessBot:SetHeight(1)
   paintSolid(recessBot, 0.42, 0.32, 0.18, 0.24)
 
-  -- Riveted BtnPillFrame.tga 9-slice perimeter (128x48; 14px corners)
+  -- Slimmed BtnPillFrame.tga 9-slice perimeter (128x48; 12px corners -> 5px rendered)
   local frameSlice = BS.makeNineSlice(
     frame, BS.TEX_PILL, "ARTWORK", 2,
-    14 / 128, 114 / 128, 14 / 48, 34 / 48,
-    7, 7, true, 0.38
+    12 / 128, 116 / 128, 12 / 48, 36 / 48,
+    5, 5, true, 0.30
   )
 
   local label = opts.label or frame.label or frame.labelText
@@ -1583,11 +1595,21 @@ local function ensureOverlay(rec)
     local fn = visualBtn.GetScript and visualBtn:GetScript("OnLeave")
     if type(fn) == "function" then pcall(fn, visualBtn) end
   end)
-  ov:SetScript("OnMouseDown", function()
-    setPressedVisual(visualBtn, visualBtn._ffBtnSkin, true)
+  ov:SetScript("OnMouseDown", function(_, button)
+    if visualBtn._ffBtnSkin then
+      setPressedVisual(visualBtn, visualBtn._ffBtnSkin, true)
+    else
+      local fn = visualBtn.GetScript and visualBtn:GetScript("OnMouseDown")
+      if type(fn) == "function" then pcall(fn, visualBtn, button) end
+    end
   end)
-  ov:SetScript("OnMouseUp", function()
-    setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+  ov:SetScript("OnMouseUp", function(_, button)
+    if visualBtn._ffBtnSkin then
+      setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
+    else
+      local fn = visualBtn.GetScript and visualBtn:GetScript("OnMouseUp")
+      if type(fn) == "function" then pcall(fn, visualBtn, button) end
+    end
   end)
   ov:SetScript("OnHide", function()
     setPressedVisual(visualBtn, visualBtn._ffBtnSkin, false)
@@ -1859,8 +1881,6 @@ end
 -- Director-approved panel typography: Larger Text + WoW 12.0 GPU vector SLUG + Pixel Snap.
 -- Three live-switchable modes (/ff uifont friz|nunito|crisp or /ffuifont), persisted in
 -- FantasyForceDB.uiFont, with graceful fallback on clients without SLUG support.
-BS.GAME_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-BS.NUNITO_FONT = MEDIA .. "CharItemBold.ttf"
 BS.FONT_MODE_DEFAULT = "friz"
 BS.FONT_MODES = {
   friz = {
@@ -1868,9 +1888,9 @@ BS.FONT_MODES = {
     name = "Friz Quadrata + SLUG (default)",
     bodyFile = BS.GAME_FONT,
     bodyFlags = "SLUG",
-    heroFile = BS.HERO_FONT,
-    heroFlags = "OUTLINE, SLUG",
-    titleFile = BS.HERO_FONT,
+    heroFile = BS.GAME_FONT,
+    heroFlags = "SLUG",
+    titleFile = BS.TITLE_FONT,
     titleFlags = "OUTLINE, SLUG",
   },
   nunito = {
@@ -1878,9 +1898,9 @@ BS.FONT_MODES = {
     name = "Nunito Bold + SLUG (Character Panel match)",
     bodyFile = BS.NUNITO_FONT,
     bodyFlags = "SLUG",
-    heroFile = BS.HERO_FONT,
-    heroFlags = "OUTLINE, SLUG",
-    titleFile = BS.HERO_FONT,
+    heroFile = BS.NUNITO_FONT,
+    heroFlags = "SLUG",
+    titleFile = BS.TITLE_FONT,
     titleFlags = "OUTLINE, SLUG",
   },
   crisp = {
@@ -1888,9 +1908,9 @@ BS.FONT_MODES = {
     name = "Native hinted Friz Quadrata (no SLUG)",
     bodyFile = BS.GAME_FONT,
     bodyFlags = "",
-    heroFile = BS.HERO_FONT,
-    heroFlags = "OUTLINE",
-    titleFile = BS.HERO_FONT,
+    heroFile = BS.GAME_FONT,
+    heroFlags = "",
+    titleFile = BS.TITLE_FONT,
     titleFlags = "OUTLINE",
   },
 }
@@ -1898,7 +1918,7 @@ BS.FONT_MODES = {
 BS.TEXT_ROLES = {
   title       = { kind = "title", size = 18, shadowX = 1, shadowY = -1, shadowA = 0.96 },
   heroName    = { kind = "body",  size = 16, shadowX = 1, shadowY = -1, shadowA = 0.96 },
-  heroBtn     = { kind = "hero",  size = 15, shadowX = 1, shadowY = -1, shadowA = 0.96 },
+  heroBtn     = { kind = "hero",  size = 15, shadowX = 1, shadowY = -1, shadowA = 0.98 },
   rowName     = { kind = "body",  size = 12, shadowX = 1, shadowY = -1, shadowA = 0.96 },
   reagentName = { kind = "body",  size = 12, shadowX = 1, shadowY = -1, shadowA = 0.96 },
   section     = { kind = "body",  size = 12, shadowX = 1, shadowY = -1, shadowA = 0.95 },
