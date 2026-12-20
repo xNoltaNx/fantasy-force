@@ -1,0 +1,1273 @@
+-- FantasyForce Lived-Experience Lore & History (RpMemory.lua):
+-- Silent per-character journal in FantasyForceCharDB.rpMemory tracking boss kills/wipes, zone visits/deaths,
+-- WoW Forever Statistics seeding, Classic attunements, Reputation standings, and a 2-minute hard-fight memory window.
+-- Supplies 3 confidence tiers (veteran, grudge, blooded, unproven + race folk_lore & class scholar exceptions)
+-- for lived-experience Boss Lore (enemy targeted) and Place History (no enemy targeted) across all 7 RP voices.
+-- Plain Lua 5.1, pure 7-bit ASCII, secret-value-safe for WoW Forever 12.0, zero Blizzard frame/global writes.
+
+local _, ns = ...
+local M = (type(ns) == "table" and ns.RpMemory) or {}
+if type(ns) == "table" then ns.RpMemory = M end
+
+local type, pairs, ipairs, pcall, tostring, tonumber = type, pairs, ipairs, pcall, tostring, tonumber
+local math_floor, math_max, math_min = math.floor, math.max, math.min
+local strlower, strupper = string.lower, string.upper
+
+M.DEDUP_WINDOW = 15
+M.HARD_FIGHT_WINDOW = 120
+M.LAST_BOSS_GRACE = 5
+
+M._lastKillBySource = M._lastKillBySource or {}
+M._lastWipeBySource = M._lastWipeBySource or {}
+M._seeded = M._seeded or false
+
+-- ========================================================== SECRET & SAFE HELPERS ==
+
+local function isSecret(v)
+  if v == nil then return false end
+  if type(ns) == "table" and type(ns.secret) == "function" then
+    local ok, s = pcall(ns.secret, v)
+    if ok and s then return true end
+  end
+  if type(issecretvalue) == "function" then
+    local ok, s = pcall(issecretvalue, v)
+    if ok and s then return true end
+  end
+  return false
+end
+
+local function safeCall(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, a, b, c, d, e, f, g, h, i, j, k, l, m, n = pcall(fn, ...)
+  if not ok then return nil end
+  return a, b, c, d, e, f, g, h, i, j, k, l, m, n
+end
+
+local function safeNum(v, fallback)
+  if isSecret(v) then return fallback end
+  local n = tonumber(v)
+  if type(n) == "number" and n == n then return n end
+  return fallback
+end
+
+local function safeStr(v)
+  if isSecret(v) or type(v) ~= "string" then return nil end
+  if v == "" then return nil end
+  return v
+end
+
+local function now()
+  local t = safeNum(safeCall(GetTime), nil)
+  if t then return t end
+  return safeNum(safeCall(time), 0) or 0
+end
+
+local function hasBit(flags, mask)
+  if type(flags) ~= "number" or flags < 0 then return false end
+  return math_floor(flags / mask) % 2 == 1
+end
+
+local function normText(name)
+  if type(name) ~= "string" then return "" end
+  local EL = type(ns) == "table" and ns.RpEnemyLore
+  if EL and type(EL.normName) == "function" then
+    return EL.normName(name)
+  end
+  local s = strlower(name)
+  s = s:gsub("^%s+", ""):gsub("%s+$", "")
+  s = s:gsub("^the%s+", "")
+  s = s:gsub("[^%w%s]", "")
+  s = s:gsub("%s+", " ")
+  return s
+end
+
+-- ============================================================ CHARACTER JOURNAL ==
+
+function M.db()
+  if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
+  if type(FantasyForceCharDB.rpMemory) ~= "table" then FantasyForceCharDB.rpMemory = {} end
+  local mem = FantasyForceCharDB.rpMemory
+  if type(mem.bosses) ~= "table" then mem.bosses = {} end
+  if type(mem.zones) ~= "table" then mem.zones = {} end
+  if type(mem.attuned) ~= "table" then mem.attuned = {} end
+  if type(mem.reps) ~= "table" then mem.reps = {} end
+  return mem
+end
+
+function M.bossKeyOf(name)
+  if isSecret(name) or type(name) ~= "string" then return nil end
+  local EL = type(ns) == "table" and ns.RpEnemyLore
+  if EL and type(EL.matchBoss) == "function" then
+    local matched = EL.matchBoss(name)
+    if matched then return matched end
+  end
+  local norm = normText(name)
+  return norm ~= "" and norm or nil
+end
+
+function M.readLocation()
+  local rawReal = safeStr(safeCall(GetRealZoneText))
+  local zone = rawReal or safeStr(safeCall(GetZoneText))
+  local subZone = safeStr(safeCall(GetSubZoneText))
+  local rawInInst, rawInstType = safeCall(IsInInstance)
+  local inInst = (not isSecret(rawInInst)) and rawInInst == true
+  local instType = safeStr(rawInstType) or "none"
+  local rawRest = safeCall(IsResting)
+  local resting = (not isSecret(rawRest)) and rawRest == true
+  local info = {
+    zone = zone,
+    subZone = subZone,
+    inInstance = inInst,
+    instType = instType,
+    resting = resting,
+  }
+  local ZL = type(ns) == "table" and ns.RpZoneLines
+  if ZL and type(ZL.classify) == "function" then
+    info.key = ZL.classify(info)
+  end
+  return info
+end
+
+function M.zoneKeyOf(info)
+  if type(info) == "string" then
+    local ZL = type(ns) == "table" and ns.RpZoneLines
+    local key = ZL and type(ZL.classify) == "function" and ZL.classify(info) or nil
+    if key then return key, info end
+    local norm = normText(info)
+    return norm ~= "" and norm or nil, info
+  end
+  if type(info) ~= "table" then return nil, nil end
+  if type(info.key) == "string" and info.key ~= "" then
+    return info.key, info.zone
+  end
+  local ZL = type(ns) == "table" and ns.RpZoneLines
+  local key = ZL and type(ZL.classify) == "function" and ZL.classify(info) or nil
+  if key then return key, info.zone end
+  local norm = normText(info.zone or info.subZone or "")
+  return norm ~= "" and norm or nil, info.zone or info.subZone
+end
+
+local function bossEntry(mem, key, displayName)
+  local rec = mem.bosses[key]
+  if type(rec) ~= "table" then
+    rec = { kills = 0, wipes = 0, name = displayName }
+    mem.bosses[key] = rec
+  elseif displayName and displayName ~= "" then
+    rec.name = displayName
+  end
+  rec.kills = safeNum(rec.kills, 0) or 0
+  rec.wipes = safeNum(rec.wipes, 0) or 0
+  return rec
+end
+
+local function zoneEntry(mem, key)
+  local rec = mem.zones[key]
+  if type(rec) ~= "table" then
+    rec = { visits = 0, deaths = 0 }
+    mem.zones[key] = rec
+  end
+  rec.visits = safeNum(rec.visits, 0) or 0
+  rec.deaths = safeNum(rec.deaths, 0) or 0
+  return rec
+end
+
+function M.recordBossKill(name, ts, source)
+  local key = M.bossKeyOf(name)
+  if not key then return nil end
+  local t = safeNum(ts, nil) or now()
+  local src = source or "unknown"
+  local prev = M._lastKillBySource[key]
+  if prev and prev.source ~= src and (t - prev.at) >= 0 and (t - prev.at) <= M.DEDUP_WINDOW then
+    return nil
+  end
+  M._lastKillBySource[key] = { at = t, source = src }
+  local rec = bossEntry(M.db(), key, safeStr(name))
+  rec.kills = rec.kills + 1
+  rec.lastKill = t
+  return rec
+end
+
+function M.recordBossWipe(name, ts, source)
+  local key = M.bossKeyOf(name)
+  if not key then return nil end
+  local t = safeNum(ts, nil) or now()
+  local src = source or "unknown"
+  local prev = M._lastWipeBySource[key]
+  if prev and prev.source ~= src and (t - prev.at) >= 0 and (t - prev.at) <= M.DEDUP_WINDOW then
+    return nil
+  end
+  M._lastWipeBySource[key] = { at = t, source = src }
+  local rec = bossEntry(M.db(), key, safeStr(name))
+  rec.wipes = rec.wipes + 1
+  rec.lastWipe = t
+  return rec
+end
+
+function M.recordZoneVisit(info, ts)
+  local loc = info or M.readLocation()
+  local zKey, rawZone = M.zoneKeyOf(loc)
+  if not zKey then return nil end
+  local sig = zKey .. "|" .. (normText(rawZone or ""))
+  if M._lastZoneSig == sig then return nil end
+  M._lastZoneSig = sig
+  local t = safeNum(ts, nil) or now()
+  local rec = zoneEntry(M.db(), zKey)
+  rec.visits = rec.visits + 1
+  rec.lastVisit = t
+  return rec
+end
+
+function M.recordZoneDeath(info, ts)
+  local loc = info or M.readLocation()
+  local zKey = M.zoneKeyOf(loc)
+  if not zKey then return nil end
+  local rec = zoneEntry(M.db(), zKey)
+  rec.deaths = rec.deaths + 1
+  return rec
+end
+
+-- ============================================== ATTUNEMENTS & REPUTATIONS ==
+
+M.ATTUNEMENTS = {
+  onyxia = { 6602, 6502 },
+  moltencore = { 7848 },
+  bwl = { 7761 },
+  naxxramas = { 9121, 9122, 9123 },
+  scholomance = { 5511 },
+}
+
+local BOSS_ATTUNE_MAP = {
+  onyxia = "onyxia",
+  lucifron = "moltencore", magmadar = "moltencore", garr = "moltencore",
+  geddon = "moltencore", shazzrah = "moltencore", majordomo = "moltencore", ragnaros = "moltencore",
+  razorgore = "bwl", vaelastrasz = "bwl", broodlord = "bwl",
+  firemaw = "bwl", chromaggus = "bwl", nefarian = "bwl",
+  anubrekhan = "naxxramas", maexxna = "naxxramas", heigan = "naxxramas", loatheb = "naxxramas",
+  patchwerk = "naxxramas", thaddius = "naxxramas", sapphiron = "naxxramas", kelthuzad = "naxxramas",
+  gandling = "scholomance",
+}
+
+local ZONE_ATTUNE_MAP = {
+  moltencore = { "moltencore" },
+  dragonlair = { "onyxia", "bwl" },
+  naxxramas = { "naxxramas" },
+  scholomance = { "scholomance" },
+}
+
+local function questCompleted(qid)
+  local fn = (type(C_QuestLog) == "table" and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
+  if type(fn) ~= "function" then return false end
+  local res = safeCall(fn, qid)
+  if isSecret(res) then return false end
+  return res == true
+end
+
+function M.seedAttunements()
+  local mem = M.db()
+  for key, ids in pairs(M.ATTUNEMENTS) do
+    for _, qid in ipairs(ids) do
+      if questCompleted(qid) then
+        mem.attuned[key] = true
+        break
+      end
+    end
+  end
+  return mem.attuned
+end
+
+function M.isBossAttuned(bossKey)
+  local ak = bossKey and BOSS_ATTUNE_MAP[bossKey]
+  if not ak then return false end
+  return M.db().attuned[ak] == true
+end
+
+function M.isZoneAttuned(zoneKey)
+  local list = zoneKey and ZONE_ATTUNE_MAP[zoneKey]
+  if not list then return false end
+  local att = M.db().attuned
+  for _, ak in ipairs(list) do
+    if att[ak] == true then return true end
+  end
+  return false
+end
+
+M.FACTION_MATCHERS = {
+  { key = "argent_dawn", name = "Argent Dawn", terms = { "argent dawn" } },
+  { key = "hydraxian", name = "Hydraxian Waterlords", terms = { "hydraxian waterlords", "hydraxian" } },
+  { key = "thorium", name = "Thorium Brotherhood", terms = { "thorium brotherhood" } },
+  { key = "zandalar", name = "Zandalar Tribe", terms = { "zandalar tribe", "zandalar" } },
+  { key = "cenarion", name = "Cenarion Circle", terms = { "cenarion circle", "brood of nozdormu" } },
+  { key = "frostwolf", name = "Frostwolf Clan", terms = { "frostwolf clan", "frostwolf" } },
+  { key = "warsong", name = "Warsong Outriders", terms = { "warsong outriders", "warsong" } },
+  { key = "defilers", name = "The Defilers", terms = { "the defilers", "defilers" } },
+  { key = "stormpike", name = "Stormpike Guard", terms = { "stormpike guard", "stormpike" } },
+  { key = "silverwing", name = "Silverwing Sentinels", terms = { "silverwing sentinels", "silverwing" } },
+  { key = "arathor", name = "The League of Arathor", terms = { "league of arathor" } },
+  { key = "orgrimmar", name = "Orgrimmar", terms = { "orgrimmar" } },
+  { key = "thunder_bluff", name = "Thunder Bluff", terms = { "thunder bluff" } },
+  { key = "undercity", name = "Undercity", terms = { "undercity" } },
+  { key = "darkspear", name = "Darkspear Trolls", terms = { "darkspear trolls", "darkspear" } },
+  { key = "stormwind", name = "Stormwind", terms = { "stormwind" } },
+  { key = "ironforge", name = "Ironforge", terms = { "ironforge" } },
+  { key = "darnassus", name = "Darnassus", terms = { "darnassus" } },
+  { key = "gnomeregan", name = "Gnomeregan Exiles", terms = { "gnomeregan exiles", "gnomeregan" } },
+}
+
+local function matchFactionKey(rawName)
+  local low = strlower(rawName or "")
+  if low == "" then return nil, nil end
+  for _, entry in ipairs(M.FACTION_MATCHERS) do
+    for _, term in ipairs(entry.terms) do
+      if low:find(term, 1, true) then
+        return entry.key, rawName
+      end
+    end
+  end
+  return nil, nil
+end
+
+-- Reads live faction standings from C_Reputation (Forever/modern) or GetFactionInfo (Classic), secret-safe.
+function M.readReputations()
+  local found = {}
+  local function record(name, standing, isHeader, hasRep)
+    local sName = safeStr(name)
+    local sRank = safeNum(standing, nil)
+    if not sName or not sRank then return end
+    if isHeader == true and hasRep ~= true then return end
+    local fKey = matchFactionKey(sName)
+    if fKey then
+      local cur = found[fKey]
+      if not cur or sRank > cur.standing then
+        found[fKey] = { key = fKey, name = sName, standing = sRank }
+      end
+    end
+  end
+
+  local used = false
+  if type(C_Reputation) == "table" and type(C_Reputation.GetNumFactions) == "function"
+    and type(C_Reputation.GetFactionDataByIndex) == "function" then
+    local n = safeNum(safeCall(C_Reputation.GetNumFactions), 0) or 0
+    if n > 0 then
+      used = true
+      for i = 1, n do
+        local f = safeCall(C_Reputation.GetFactionDataByIndex, i)
+        if not isSecret(f) and type(f) == "table" then
+          local okN, fn = pcall(function() return f.name end)
+          local okR, fr = pcall(function() return f.reaction end)
+          local okH, fh = pcall(function() return f.isHeader end)
+          local okHR, fhr = pcall(function() return f.isHeaderWithRep end)
+          if okN and okR then
+            record(fn, fr, okH and not isSecret(fh) and fh, okHR and not isSecret(fhr) and fhr)
+          end
+        end
+      end
+    end
+  end
+
+  if not used and type(GetNumFactions) == "function" and type(GetFactionInfo) == "function" then
+    local n = safeNum(safeCall(GetNumFactions), 0) or 0
+    for i = 1, n do
+      local name, _, standing, _, _, _, _, _, isHeader, _, hasRep = safeCall(GetFactionInfo, i)
+      record(name, standing, (not isSecret(isHeader)) and isHeader, (not isSecret(hasRep)) and hasRep)
+    end
+  end
+
+  local mem = M.db()
+  for fKey, info in pairs(found) do
+    mem.reps[fKey] = { name = info.name, standing = info.standing }
+  end
+  return found
+end
+
+local function zoneFactionKeys(zoneInfo)
+  if type(zoneInfo) ~= "table" then return nil end
+  local zKey = zoneInfo.key
+  if not zKey then
+    zKey = M.zoneKeyOf(zoneInfo)
+  end
+  local zLow = strlower(safeStr(zoneInfo.zone) or "")
+  local subLow = strlower(safeStr(zoneInfo.subZone) or "")
+
+  if zKey == "stratholme" or zKey == "scholomance" or zKey == "naxxramas" or zLow:find("plaguelands", 1, true) then
+    return { "argent_dawn" }
+  end
+  if zKey == "moltencore" or zKey == "blackrock" or zKey == "volcanic" then
+    return { "hydraxian", "thorium" }
+  end
+  if zKey == "trolltemple" or zLow:find("zul'gurub", 1, true) or zLow:find("zulgurub", 1, true)
+    or zLow:find("stranglethorn", 1, true) then
+    return { "zandalar" }
+  end
+  if zKey == "ahnqiraj" or zLow:find("silithus", 1, true) then
+    return { "cenarion" }
+  end
+  if zLow:find("alterac", 1, true) then
+    return { "frostwolf", "stormpike" }
+  end
+  if zLow:find("warsong", 1, true) then
+    return { "warsong", "silverwing" }
+  end
+  if zLow:find("arathi", 1, true) then
+    return { "defilers", "arathor" }
+  end
+  if zLow:find("orgrimmar", 1, true) or subLow:find("orgrimmar", 1, true) then
+    return { "orgrimmar", "darkspear" }
+  end
+  if zLow:find("thunder bluff", 1, true) or subLow:find("thunder bluff", 1, true) then
+    return { "thunder_bluff" }
+  end
+  if zLow:find("undercity", 1, true) or subLow:find("undercity", 1, true) then
+    return { "undercity" }
+  end
+  if zLow:find("stormwind", 1, true) or subLow:find("stormwind", 1, true) then
+    return { "stormwind" }
+  end
+  if zLow:find("ironforge", 1, true) or subLow:find("ironforge", 1, true) then
+    return { "ironforge", "gnomeregan" }
+  end
+  if zLow:find("darnassus", 1, true) or subLow:find("darnassus", 1, true) then
+    return { "darnassus" }
+  end
+  return nil
+end
+
+-- Returns { key, name, standing, exalted, label } when Revered (7) or Exalted (8) with a faction matching zoneInfo.
+function M.zoneReputation(zoneInfo)
+  local keys = zoneFactionKeys(zoneInfo)
+  if not keys then return nil end
+  local live = M.readReputations()
+  local best
+  for _, fKey in ipairs(keys) do
+    local entry = live[fKey]
+    if entry and entry.standing and entry.standing >= 7 then
+      if not best or entry.standing > best.standing then
+        best = entry
+      end
+    end
+  end
+  if not best then return nil end
+  return {
+    key = best.key,
+    name = best.name,
+    standing = best.standing,
+    exalted = best.standing >= 8,
+    label = best.standing >= 8 and "Exalted" or "Revered",
+  }
+end
+
+-- ============================================== WOW FOREVER STATISTICS SEEDING ==
+
+local EXCLUDE_STAT_WORDS = {
+  "deaths", "died", "killed by", "damage", "healing", "fastest", "longest", "highest", "largest",
+}
+local KILL_STAT_WORDS = {
+  "kill", "defeat", "slain", "slay", "vanquish", "victor", "down",
+}
+
+function M.parseBossKillStat(statName, rawValue)
+  local name = safeStr(statName)
+  if not name then return nil, nil end
+  if isSecret(rawValue) or rawValue == nil then return nil, nil end
+  local vStr = tostring(rawValue):gsub(",", ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if vStr == "" or vStr == "--" then return nil, nil end
+  local count = tonumber(vStr)
+  if type(count) ~= "number" or count < 1 then return nil, nil end
+  count = math_floor(count)
+
+  local low = strlower(name)
+  for _, bad in ipairs(EXCLUDE_STAT_WORDS) do
+    if low:find(bad, 1, true) then return nil, nil end
+  end
+  local isKill = false
+  for _, good in ipairs(KILL_STAT_WORDS) do
+    if low:find(good, 1, true) then isKill = true break end
+  end
+  if not isKill then return nil, nil end
+
+  local EL = type(ns) == "table" and ns.RpEnemyLore
+  local bossKey = EL and type(EL.matchBoss) == "function" and EL.matchBoss(name) or nil
+  if not bossKey then return nil, nil end
+  return bossKey, count
+end
+
+function M.seedStatistics()
+  if type(GetStatisticsCategoryList) ~= "function"
+    or type(GetCategoryNumAchievements) ~= "function"
+    or type(GetStatistic) ~= "function"
+    or type(GetAchievementInfo) ~= "function" then
+    return 0
+  end
+  local cats = safeCall(GetStatisticsCategoryList)
+  if isSecret(cats) or type(cats) ~= "table" then return 0 end
+  local mem = M.db()
+  local seeded = 0
+
+  for _, catID in ipairs(cats) do
+    if not isSecret(catID) and type(catID) == "number" then
+      local numStats = safeNum(safeCall(GetCategoryNumAchievements, catID), 0) or 0
+      for i = 1, numStats do
+        -- Primary: WoW Forever 2-arg signature GetStatistic(catID, i) -> value, skip, statID
+        local value, skip, statID = safeCall(GetStatistic, catID, i)
+        local statName
+        if not isSecret(skip) and not skip and not isSecret(statID) and type(statID) == "number" then
+          local _, sname = safeCall(GetAchievementInfo, statID)
+          statName = safeStr(sname)
+        else
+          -- Fallback: Standard 1-arg GetStatistic(statID) via GetAchievementInfo(catID, i) -> statID, statName
+          local sid, sname = safeCall(GetAchievementInfo, catID, i)
+          if not isSecret(sid) and type(sid) == "number" then
+            statName = safeStr(sname)
+            value = safeCall(GetStatistic, sid)
+          end
+        end
+        if statName then
+          local bossKey, count = M.parseBossKillStat(statName, value)
+          if bossKey and count then
+            local rec = bossEntry(mem, bossKey, nil)
+            if count > rec.kills then
+              rec.kills = count
+              seeded = seeded + 1
+            end
+          end
+        end
+      end
+    end
+  end
+  return seeded
+end
+
+function M.seedFromGame()
+  M.seedStatistics()
+  M.seedAttunements()
+  M.readReputations()
+end
+
+-- ============================================== 2-MINUTE HARD-FIGHT MEMORY ==
+
+local function unitHealthPct(unit)
+  if type(UnitHealth) ~= "function" or type(UnitHealthMax) ~= "function" then return nil end
+  local hp = safeNum(safeCall(UnitHealth, unit), nil)
+  local mx = safeNum(safeCall(UnitHealthMax, unit), nil)
+  if not hp or not mx or mx <= 0 then return nil end
+  if hp < 0 then hp = 0 end
+  return (hp / mx) * 100
+end
+
+local function isBossOrEliteTarget()
+  if type(UnitExists) == "function" then
+    local ex = safeCall(UnitExists, "target")
+    if isSecret(ex) or not ex then return false, nil, nil end
+  end
+  local isP = safeCall(UnitIsPlayer, "target")
+  if isSecret(isP) or isP then return false, nil, nil end
+  local tName = safeStr(safeCall(UnitName, "target"))
+  if not tName then return false, nil, nil end
+  local EL = type(ns) == "table" and ns.RpEnemyLore
+  local bKey = EL and type(EL.matchBoss) == "function" and EL.matchBoss(tName) or nil
+  local cls = safeStr(safeCall(UnitClassification, "target"))
+  local lvl = safeNum(safeCall(UnitLevel, "target"), nil)
+  local isHard = (bKey ~= nil) or (cls == "worldboss") or (cls == "elite") or (cls == "rareelite") or (lvl == -1)
+  return isHard, tName, bKey
+end
+
+local function sampleFightHealth()
+  local f = M._fight
+  if not f then return end
+  local sp = unitHealthPct("player")
+  if sp and sp < f.minSelfPct then f.minSelfPct = sp end
+
+  local inRaid = (not isSecret(safeCall(IsInRaid))) and safeCall(IsInRaid) == true
+  local inGroup = inRaid or ((not isSecret(safeCall(IsInGroup))) and safeCall(IsInGroup) == true)
+  if inGroup then
+    local prefix = inRaid and "raid" or "party"
+    local limit = inRaid and 40 or 4
+    for i = 1, limit do
+      local u = prefix .. i
+      local ex = safeCall(UnitExists, u)
+      if not isSecret(ex) and ex then
+        local isMe = safeCall(UnitIsUnit, u, "player")
+        if isSecret(isMe) or not isMe then
+          local gp = unitHealthPct(u)
+          if gp and gp < f.minGroupPct then f.minGroupPct = gp end
+        end
+      end
+    end
+  end
+end
+
+function M.recentHardFight(windowSec, nowOverride)
+  local hf = M.lastHardFight
+  if type(hf) ~= "table" or type(hf.at) ~= "number" then return nil end
+  local win = safeNum(windowSec, M.HARD_FIGHT_WINDOW) or M.HARD_FIGHT_WINDOW
+  local t = safeNum(nowOverride, nil) or now()
+  local dt = t - hf.at
+  if dt >= 0 and dt <= win then return hf end
+  return nil
+end
+
+-- ============================================== CONFIDENCE TIERS (/rp lore) ==
+
+local FOLK_LORE_BY_RACE = {
+  troll = { mandokir = true, hakkar = true, eranikus = true },
+  orc = { rend = true, drakkisath = true, kazzak = true },
+  tauren = { theradras = true },
+  undead = { rivendare = true, gandling = true, arugal = true, kelthuzad = true, morladim = true },
+  dwarf = { thaurissan = true, archaedas = true, ragnaros = true },
+  nightelf = { eranikus = true, nightmare_dragon = true, ossirian = true },
+  human = { vancleef = true, hogger = true, stitches = true, morladim = true, herod = true, mograine_whitemane = true },
+}
+
+local SCHOLAR_BY_CLASS = {
+  MAGE = {
+    azuregos = true, shazzrah = true, arugal = true, gandling = true,
+    kelthuzad = true, sapphiron = true, kazzak = true,
+  },
+  WARLOCK = {
+    kazzak = true, gandling = true, kelthuzad = true, cthun = true, hakkar = true, arugal = true,
+  },
+  PRIEST = {
+    rivendare = true, gandling = true, kelthuzad = true, heigan = true, loatheb = true,
+    morladim = true, mograine_whitemane = true, cthun = true,
+  },
+  DRUID = { eranikus = true, nightmare_dragon = true, theradras = true, ossirian = true },
+  SHAMAN = { ragnaros = true, garr = true, geddon = true, theradras = true, ossirian = true },
+  PALADIN = { rivendare = true, kelthuzad = true, morladim = true, mograine_whitemane = true, kazzak = true },
+}
+
+local function raceKeyOf(who)
+  if type(who) ~= "table" then return nil end
+  if type(who.race) == "string" and who.race ~= "" and who.race ~= "plain" then
+    return strlower(who.race)
+  end
+  if type(who.raceName) == "string" and who.raceName ~= "" then
+    return strlower(who.raceName):gsub("[^a-z]", "")
+  end
+  return nil
+end
+
+-- Returns tier ("veteran", "grudge", "blooded", "folk_lore", "scholar", "unproven") and boss record.
+function M.bossTier(bossKey, who, enemyInfo)
+  local mem = M.db()
+  local rec = bossKey and mem.bosses[bossKey] or nil
+  local kills = rec and safeNum(rec.kills, 0) or 0
+  local wipes = rec and safeNum(rec.wipes, 0) or 0
+  local attuned = M.isBossAttuned(bossKey)
+
+  if kills >= 3 or (attuned and kills >= 1) then
+    return "veteran", rec
+  end
+  if wipes >= 2 and kills == 0 then
+    return "grudge", rec
+  end
+  if kills >= 1 or wipes >= 1 then
+    return "blooded", rec
+  end
+
+  local rk = raceKeyOf(who)
+  if rk and bossKey and FOLK_LORE_BY_RACE[rk] and FOLK_LORE_BY_RACE[rk][bossKey] then
+    return "folk_lore", rec
+  end
+
+  local cls = type(who) == "table" and type(who.class) == "string" and strupper(who.class) or nil
+  if cls and SCHOLAR_BY_CLASS[cls] then
+    if bossKey and SCHOLAR_BY_CLASS[cls][bossKey] then
+      return "scholar", rec
+    end
+    local ct = type(enemyInfo) == "table" and type(enemyInfo.creatureType) == "string" and strlower(enemyInfo.creatureType) or nil
+    if (cls == "MAGE" or cls == "WARLOCK" or cls == "PRIEST") and (ct == "undead" or ct == "demon") then
+      -- Only apply scholar creature-type exception for unknown/non-iconic bosses, preserving iconic boss callouts.
+      local EL = type(ns) == "table" and ns.RpEnemyLore
+      local isIconic = bossKey and EL and type(EL.BOSSES) == "table" and EL.BOSSES[bossKey] ~= nil
+      if not isIconic then
+        return "scholar", rec
+      end
+    end
+  end
+
+  return "unproven", rec
+end
+
+-- Returns tier ("veteran", "blooded", "unproven") and zone record.
+function M.zoneTier(zoneKey, who, zoneInfo)
+  local mem = M.db()
+  local rec = zoneKey and mem.zones[zoneKey] or nil
+  local visits = rec and safeNum(rec.visits, 0) or 0
+  local deaths = rec and safeNum(rec.deaths, 0) or 0
+  local attuned = M.isZoneAttuned(zoneKey)
+  local rep = zoneInfo and M.zoneReputation(zoneInfo) or nil
+
+  if visits >= 5 or deaths >= 3 or attuned or (rep and rep.standing >= 7) then
+    return "veteran", rec
+  end
+  if visits >= 2 or deaths >= 1 then
+    return "blooded", rec
+  end
+  return "unproven", rec
+end
+
+-- ======================================= LIVED-EXPERIENCE LORE LINES (126) ==
+-- 6 boss tiers x 7 voices x 2 lines = 84 lines (all %t, indoor-safe, 7-bit ASCII, gender-neutral).
+-- 3 place tiers x 7 voices x 2 lines = 42 lines (all {zone}, no %t, indoor-safe, 7-bit ASCII, gender-neutral).
+
+M.BOSS_LORE = {
+  veteran = {
+    honorable = {
+      { "emote", "salutes cleanly toward %t with quiet certainty. \"I have felled %t before. Hold the formation, respect every cue, and victory is ours again.\"", "SALUTE" },
+      { "say", "We know %t's measure from past victories, {pal}. Discipline beats this foe every time.", "POINT" },
+    },
+    boisterous = {
+      { "emote", "grins wide and cracks the knuckles facing %t. \"Hah! Old friend %t again! We have flattened this brute before and we are doing it twice as fast today!\"", "ROAR" },
+      { "say", "Remember how loud %t dropped last time, {pal}? Same plan: hit hard and collect the loot!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "watches %t with calm mastery. \"I have unraveled %t's pattern in battles past. Read the rhythm and step cleanly through every snare.\"", "NOD" },
+      { "say", "Nothing in %t's repertoire is hidden from me anymore. Stay poised and break the sequence.", "POINT" },
+    },
+    cunning = {
+      { "say", "I know every dirty trick %t carries from past clears. Keep positions sharp and this turns into an easy payday.", "POINT" },
+      { "emote", "taps the hilt knowingly while eyeing %t. \"Been here, looted %t, kept the scars. Play it clean and we walk out rich.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "levels an unblinking stare at %t. \"I have put %t in the dirt before. Stay focused - arrogance is the only thing that kills veterans here.\"", "NOD" },
+      { "say", "We already proved %t bleeds. Execute the fundamentals and finish it.", "POINT" },
+    },
+    jovial = {
+      { "emote", "waves cheerfully across the room at %t. \"Look who is back for another round, {pal}! We know %t's dance steps by heart by now!\"", "CHEER" },
+      { "say", "Classic rematch with %t! Keep your boots moving and let us make this our cleanest kill yet!", "POINT" },
+    },
+    spiritual = {
+      { "emote", "inclines the head steadily toward %t. \"By {spirits}, we have overcome %t before. Carry that calm wisdom into the clash once more.\"", "NOD" },
+      { "say", "Past trials against %t taught us patience and unity. May {spirits} guide our hands again.", "SALUTE" },
+    },
+  },
+  grudge = {
+    honorable = {
+      { "emote", "grips steel tightly facing %t. \"%t has broken our line more than once, yet we stand unbroken. Today we settle that debt with honor!\"", "SALUTE" },
+      { "say", "We owe %t a reckoning for past falls, {pal}. Tighten every call and end this streak right now.", "POINT" },
+    },
+    boisterous = {
+      { "emote", "bellows fiercely across the floor at %t. \"YOU AGAIN, %t! You owe me a pile of repair gold and I am collecting with interest tonight!\"", "ROAR" },
+      { "say", "No more wiping to %t, {pal}! Patch the sloppy spots and knock that grin straight off its face!", "ROAR" },
+    },
+    mystic = {
+      { "emote", "narrows the eyes at %t's aura. \"Defeat by %t carved hard lessons into memory. Now we see the flaw in its craft - strike true.\"", "NOD" },
+      { "say", "%t humbled us before, yet every failed pull revealed another seam. Today the pattern breaks.", "POINT" },
+    },
+    cunning = {
+      { "say", "%t has cost me enough repair bills to buy a mount. Respect the lethal cues this time and let us finally cash in.", "POINT" },
+      { "emote", "eyes %t with razor focus. \"Twice burned by %t, never thrice. Tight kicks, clean footing, zero greed.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "plants the boots firmly facing %t. \"%t buried us before. Remember exactly what killed us and do not repeat it.\"", "NOD" },
+      { "say", "This one is personal. %t does not leave us on the floor again.", "POINT" },
+    },
+    jovial = {
+      { "emote", "rolls both shoulders and points at %t with fiery cheer. \"Third time is the charm on %t, {pal}! Let us turn all those repair bills into a victory story!\"", "CHEER" },
+      { "say", "Alright %t, we practiced enough on the floor! Time to show you we learned every single trick!", "POINT" },
+    },
+    spiritual = {
+      { "emote", "breathes deep while facing %t. \"Past falls to %t tested our resolve. May {spirits} turn old wounds into iron clarity today.\"", "NOD" },
+      { "say", "Even bitter defeats against %t were teachers, {pal}. Stand united and let {spirits} carry us past this wall.", "SALUTE" },
+    },
+  },
+  blooded = {
+    honorable = {
+      { "emote", "raises a watchful hand toward %t. \"I have traded blows with %t before. Respect its tempo, keep our spacing clean, and stay alert.\"", "POINT" },
+      { "say", "I remember the sting of %t's opening moves, {pal}. Stay disciplined and we have this.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "slaps a fist into an open palm facing %t. \"Hey, I tangled with %t before! Hits like a runaway ram, so keep your heels nimble!\"", "ROAR" },
+      { "say", "Got a taste of %t last run, {pal} - loud, mean, and totally beatable once we lock in!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "recalls the cadence of %t's strikes. \"One prior clash with %t was enough to read its pulse. Watch the sudden shifts and stay centered.\"", "NOD" },
+      { "say", "I have felt %t's power firsthand. Do not let the first surge catch anyone off balance.", "POINT" },
+    },
+    cunning = {
+      { "say", "Fought %t once already - enough to know where the traps hide. Stay sharp on transitions and keep cooldowns smart.", "POINT" },
+      { "emote", "nods sharply toward %t. \"I have seen %t's opener before. Play clean and do not hand it free kills.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "checks the weapon edge while sizing up %t. \"Crossed blades with %t once. It hits hard when people get sloppy. Stay tight.\"", "NOD" },
+      { "say", "I know just enough about %t to respect it. Keep healers safe and focus.", "POINT" },
+    },
+    jovial = {
+      { "emote", "points at %t with a knowing grin. \"Oh, I remember %t! Keeps you on your toes, {pal}, so stay bouncy and watch the big hits!\"", "POINT" },
+      { "say", "Round two with %t! We already got the introductions out of the way - now let us win!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "steadies the breath facing %t. \"Having met %t once before, I counsel patience. Let {spirits} steady our hearts through every surge.\"", "NOD" },
+      { "say", "My first encounter with %t proved its fierceness. Watch over one another and move as one.", "POINT" },
+    },
+  },
+  folk_lore = {
+    honorable = {
+      { "emote", "raises a proud salute facing %t. \"Our elders spoke of %t in the halls of {home}. Even before first steel, {folk} know what malice stands here.\"", "SALUTE" },
+      { "say", "Songs of {folk} have warned of %t for generations. We meet an old legend with steady steel.", "POINT" },
+    },
+    boisterous = {
+      { "emote", "grins fiercely at %t. \"Every child of {home} grew up hearing tall tales about %t! Wait till {folk} hear we actually fought it!\"", "ROAR" },
+      { "say", "Ha! %t straight out of our old {folk} war stories! Let us give the bards a fresh ending!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "murmurs an old phrase in {tongue} while studying %t. \"The chronicles of {home} named %t long ago. Tread with reverence and sharp wards.\"", "NOD" },
+      { "say", "Old {folk} lore remembers %t's shadow well. Listen to the warnings handed down by our elders.", "POINT" },
+    },
+    cunning = {
+      { "say", "I have never fought %t myself, yet every scout from {home} knows its name. Treat old {folk} warnings as survival tips.", "POINT" },
+      { "emote", "tilts the head studying %t. \"Heard plenty of {folk} stories about %t - the smart ones always mention dodging first.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "stares hard at %t. \"Our elders in {home} never spoke %t's name lightly. Whatever the tales say, expect worse.\"", "NOD" },
+      { "say", "{Folk} remember %t in blood and ash. Keep your guard up.", "POINT" },
+    },
+    jovial = {
+      { "emote", "eyes %t with bright fascination. \"Whoa - the real %t from all those {home} stories, {pal}! Bet it is even uglier up close than the elders said!\"", "POINT" },
+      { "say", "Never thought I would meet %t in person after hearing {folk} tales all my life! Let us win this!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "bows the head briefly while regarding %t. \"The old chants of {folk} speak of %t's dark legacy. May {spirits} shield us as lore turns real.\"", "NOD" },
+      { "say", "Ancestral memory of {home} warns us against %t. Walk with {spirits} and hold steadfast.", "SALUTE" },
+    },
+  },
+  scholar = {
+    honorable = {
+      { "emote", "points crisply at %t. \"My studies of forbidden lore documented %t well. Expect potent magic, disciplined counters, and swift disruption.\"", "POINT" },
+      { "say", "Though I face %t for the first time, my order's texts mapped its dark arts. Watch every cast!", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "taps a temple and grins at %t. \"Hah! Read three dusty chapters on %t! Big fancy spells, zero manners - let us interrupt it into next week!\"", "CHEER" },
+      { "say", "All those late-night tomes finally paid off, {pal} - I know the exact dark magic %t is brewing!", "ROAR" },
+    },
+    mystic = {
+      { "emote", "traces a luminous sigil while reading %t's aura. \"Grimoires spoke of %t's resonance. Prepare wards, break its invocations, and stay unshaken.\"", "NOD" },
+      { "say", "I have studied %t's craft in ancient manuscripts. Respect the weave around it and counter with precision.", "POINT" },
+    },
+    cunning = {
+      { "say", "Never traded blows with %t yet, though my spellbooks flag it bright red. Watch the cast bars and strip any dark buffs fast.", "POINT" },
+      { "emote", "scans %t with scholarly sharpness. \"Textbook arcane peril in %t. Kick the big casts and keep cleanses rolling.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "studies the dark currents curling off %t. \"The archives warn that %t shreds careless casters. Interrupt fast and keep wards tight.\"", "NOD" },
+      { "say", "I know %t from the forbidden ledgers. Do not let a single major invocation finish.", "POINT" },
+    },
+    jovial = {
+      { "emote", "grins brightly while pointing at %t. \"Hey, I actually studied %t in the library, {pal}! Pop quiz: dodge the glowy stuff and kick the big casts!\"", "POINT" },
+      { "say", "Straight off page forty of the monster grimoire - it is %t! Let us test theory against practice!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "raises a calm ward facing %t. \"Sacred and arcane chronicles alike warn of %t's shadow. Cleanse swiftly and trust {spirits} to anchor us.\"", "NOD" },
+      { "say", "My studies prepared my spirit for %t's dark craft. Stay mindful of curses and stand united.", "POINT" },
+    },
+  },
+  unproven = {
+    honorable = {
+      { "emote", "levels a steady gaze at %t. \"I have not crossed blades with %t before. Test its opening carefully, protect our healers, and adapt fast.\"", "POINT" },
+      { "say", "First time facing %t, {pal} - let caution and sharp teamwork guide our opening.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins boldly at %t. \"Never met %t before! Means fresh glory and fresh stories when we knock it flat!\"", "ROAR" },
+      { "say", "First scrap with %t, {pal}! Keep your chin tucked and see how hard this beast swings!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "reads the unfamiliar currents swirling around %t. \"An untested adversary stands in %t. Observe the first pulse before committing everything.\"", "NOD" },
+      { "say", "%t is new to my eyes. Stay measured and read its magic as the battle unfolds.", "POINT" },
+    },
+    cunning = {
+      { "say", "No personal notes on %t yet, so expect dirty tricks: watch cleaves, interrupt casts, and leave room to pivot.", "POINT" },
+      { "emote", "sizes up %t carefully. \"Fresh mark in %t. Keep eyes peeled for surprise bursts.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "eyes %t without blinking. \"Never fought %t. Assume it kills the sloppy and play clean from second one.\"", "NOD" },
+      { "say", "Uncharted fight against %t. Stay sharp and watch the floor.", "POINT" },
+    },
+    jovial = {
+      { "emote", "points eagerly at %t. \"Brand-new challenger in %t, {pal}! Let us keep light on our feet and see what tricks it packed!\"", "POINT" },
+      { "say", "First time meeting %t! Hope it brought shiny loot to match that scary grin!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "centers the breath while observing %t. \"We meet %t for the first time. May {spirits} grant us swift insight and steady hands.\"", "NOD" },
+      { "say", "Though %t is unknown to my path, {spirits} walk beside us. Step forward with calm eyes.", "POINT" },
+    },
+  },
+}
+
+M.PLACE_LORE = {
+  veteran = {
+    honorable = {
+      { "emote", "surveys {zone} with a veteran's calm eye. \"I have walked {zone} many times over. Every corner holds a lesson earned in steel.\"", "SALUTE" },
+      { "say", "{Zone} holds few secrets from me now, {pal}. Follow steady lines and watch the familiar choke points.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "laughs warmly while glancing around {zone}. \"Haha, {zone} practically has my bootprints carved into the stone by now!\"", "CHEER" },
+      { "say", "Back in {zone} again, {pal}! I know every ambush spot and shortcut in this whole place!", "ROAR" },
+    },
+    mystic = {
+      { "emote", "traces the familiar echoes lingering across {zone}. \"Many journeys through {zone} have tuned my senses to its pulse. Nothing here surprises me.\"", "NOD" },
+      { "say", "I have walked {zone} enough times to hear its warnings before trouble even stirs.", "NOD" },
+    },
+    cunning = {
+      { "say", "Ran {zone} so many times I could map the patrols blindfolded. Stick close and we dodge every pricey mistake.", "NOD" },
+      { "emote", "glances knowingly across {zone}. \"Old stomping grounds here in {zone}. Watch the corners I still have scars from.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "scans {zone} with quiet familiarity. \"I have bled in {zone} enough times to know every trap by heart. Stay tight.\"", "NOD" },
+      { "say", "{Zone} punishes comfort, even for veterans. Keep your eyes up.", "NOD" },
+    },
+    jovial = {
+      { "emote", "gestures around {zone} like a proud tour guide. \"Welcome back to {zone}, {pal}! Practically my second home after all these visits!\"", "WAVE" },
+      { "say", "Oh, I know {zone} like the back of my hand! Stick with me and we will cruise right through!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "bows gently in quiet recognition of {zone}. \"Many steps have brought me back to {zone}. May {spirits} honor the wisdom we gathered here.\"", "BOW" },
+      { "say", "Long memory ties my path to {zone}. Walk mindfully, {pal}, and heed what these stones teach.", "NOD" },
+    },
+  },
+  blooded = {
+    honorable = {
+      { "emote", "looks down the path of {zone} with measured recall. \"I have trodden {zone} before - enough to respect its hazards and keep formation crisp.\"", "NOD" },
+      { "say", "My earlier visits to {zone} taught me not to rush. Watch our spacing, {pal}.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins as {zone} opens ahead. \"Been through {zone} a time or two already! Rough corners, good fights, and plenty of excitement!\"", "CHEER" },
+      { "say", "I remember {zone} from before, {pal} - keeps your boots busy and your weapons warm!", "ROAR" },
+    },
+    mystic = {
+      { "emote", "listens to the familiar hush of {zone}. \"I recognize the weight in {zone}'s air from earlier travels. Stay watchful as the shadows shift.\"", "NOD" },
+      { "say", "Prior steps through {zone} left sharp impressions. Keep wards ready and move deliberately.", "NOD" },
+    },
+    cunning = {
+      { "say", "Been in {zone} before - learned a couple hard lessons on those turns. Keep patrols spotted and we stay ahead.", "NOD" },
+      { "emote", "eyes the layout of {zone} carefully. \"Recognize this stretch of {zone}. Do not trust quiet corners.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "checks the flanks along {zone}. \"Walked {zone} before. It has teeth if you get careless. Keep moving clean.\"", "NOD" },
+      { "say", "I remember how fast {zone} turns ugly. Stay sharp.", "NOD" },
+    },
+    jovial = {
+      { "emote", "smiles in recognition across {zone}. \"Hey, I remember {zone}! Last time kept things lively, {pal}, so keep your eyes open!\"", "WAVE" },
+      { "say", "Back in {zone} for another tour! Already know a few of its tricks this time around!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "pauses with calm awareness inside {zone}. \"Earlier journeys through {zone} tempered my footing. May {spirits} guide us safely onward.\"", "NOD" },
+      { "say", "I remember the trials of {zone} well enough to tread gently. Stay close, {pal}.", "BOW" },
+    },
+  },
+  unproven = {
+    honorable = {
+      { "emote", "scans {zone} with keen first-time focus. \"Fresh ground lies before us in {zone}. Scout carefully and guard each flank.\"", "POINT" },
+      { "say", "My first march through {zone}, {pal}. Stay disciplined and read every turn ahead.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "looks around {zone} with eager energy. \"First time setting boot in {zone}! Let us see what kind of trouble lives here!\"", "CHEER" },
+      { "say", "Brand-new ground in {zone}, {pal}! Eyes wide and weapons ready for adventure!", "ROAR" },
+    },
+    mystic = {
+      { "emote", "studies the unfamiliar aura of {zone}. \"These stones of {zone} are new to my path. Step lightly and read every omen.\"", "NOD" },
+      { "say", "{Zone} is uncharted to my eyes. Observe closely before disturbing what sleeps here.", "POINT" },
+    },
+    cunning = {
+      { "say", "First visit to {zone} - no shortcuts memorized yet, so check corners and watch for sneaky patrols.", "POINT" },
+      { "emote", "surveys {zone} with cautious curiosity. \"New turf in {zone}. Keep exits spotted and bags ready.\"", "NOD" },
+    },
+    grim = {
+      { "emote", "eyes the unfamiliar stretches of {zone}. \"Never walked {zone} before. Assume every corner hides a blade.\"", "NOD" },
+      { "say", "Unfamiliar ground in {zone}. Stay quiet, stay sharp.", "NOD" },
+    },
+    jovial = {
+      { "emote", "gazes around {zone} with bright curiosity. \"Ooh, first time seeing {zone}, {pal}! Keep your camera spinning so we do not miss a thing!\"", "WAVE" },
+      { "say", "Fresh map to explore in {zone}! Stick together and let us see what stories wait ahead!", "CHEER" },
+    },
+    spiritual = {
+      { "emote", "bows respectfully on entering {zone}. \"New ground welcomes our footsteps in {zone}. May {spirits} light every unfamiliar turn.\"", "BOW" },
+      { "say", "I walk {zone} for the first time today. Keep open eyes and peaceful resolve, {pal}.", "NOD" },
+    },
+  },
+}
+
+local function shapePool(byVoice, who)
+  local V = type(ns) == "table" and ns.RpVoices
+  if not (V and type(byVoice) == "table") then return {} end
+  local w = type(who) == "table" and who or { voice = V.DEFAULT or "jovial", race = "plain", strength = "light" }
+  local voice = w.voice or V.DEFAULT or "jovial"
+  local vInfo = V.voice and V.voice(voice)
+  local raw = byVoice[voice] or (vInfo and vInfo.near and byVoice[vInfo.near]) or byVoice[V.DEFAULT or "jovial"]
+  if type(raw) ~= "table" or #raw == 0 then return {} end
+  local out = {}
+  for _, e in ipairs(raw) do
+    local anim = type(e[3]) == "string" and e[3] ~= "" and strupper(e[3]) or nil
+    out[#out + 1] = {
+      kind = e[1],
+      text = V.make(e[2], w.race, w.strength, w.raceName, w.spec, w.class),
+      anim = anim,
+    }
+  end
+  return out
+end
+
+function M.bossLoreLines(who, tier)
+  local byVoice = M.BOSS_LORE[tier]
+  return byVoice and shapePool(byVoice, who) or {}
+end
+
+function M.placeLoreLines(who, tier)
+  local byVoice = M.PLACE_LORE[tier]
+  return byVoice and shapePool(byVoice, who) or {}
+end
+
+-- Pure selector for /rp lore:
+--   - Enemy targeted & boss: returns lived-experience / folk_lore / scholar pool when tier ~= "unproven"
+--     (preserving RpEnemyLore's 49 iconic boss callouts & worldboss lines on first unproven encounter).
+--   - No enemy targeted & known zone: returns Place History pool for zoneTier.
+function M.loreSelection(who, enemyInfo, zoneInfo)
+  if type(enemyInfo) == "table" then
+    local EL = type(ns) == "table" and ns.RpEnemyLore
+    local matchedBoss = EL and type(EL.matchBoss) == "function" and EL.matchBoss(enemyInfo.name) or nil
+    local cls = type(enemyInfo.classification) == "string" and strlower(enemyInfo.classification) or ""
+    local isBoss = (matchedBoss ~= nil) or (cls == "worldboss") or (enemyInfo.isSkull == true) or (enemyInfo.level == -1)
+    if not isBoss then return nil end
+    local bossKey = matchedBoss or M.bossKeyOf(enemyInfo.name)
+    local tier = M.bossTier(bossKey, who, enemyInfo)
+    if tier == "veteran" or tier == "grudge" or tier == "blooded" or tier == "folk_lore" or tier == "scholar" then
+      local lines = M.bossLoreLines(who, tier)
+      if #lines > 0 then
+        return { bagKey = "@lore:mem:" .. tier, lines = lines, tier = tier, kind = "boss" }
+      end
+    end
+    return nil
+  end
+
+  if type(zoneInfo) == "table" and (safeStr(zoneInfo.zone) or safeStr(zoneInfo.key)) then
+    local zKey = M.zoneKeyOf(zoneInfo)
+    if zKey then
+      local tier = M.zoneTier(zKey, who, zoneInfo)
+      local lines = M.placeLoreLines(who, tier)
+      if #lines > 0 then
+        return { bagKey = "@lore:place:" .. zKey .. ":" .. tier, lines = lines, tier = tier, kind = "place" }
+      end
+    end
+  end
+  return nil
+end
+
+-- ============================================== LIGHTWEIGHT EVENT TRACKING ==
+
+local function isHostileFlags(flags)
+  if type(flags) ~= "number" then return true end
+  -- REACTION_FRIENDLY = 0x10; REACTION_NEUTRAL = 0x20; REACTION_HOSTILE = 0x40
+  if hasBit(flags, 0x40) or hasBit(flags, 0x20) then return true end
+  if hasBit(flags, 0x10) then return false end
+  return true
+end
+
+local function isFriendlyGroupPlayer(destFlags, destName)
+  if type(destFlags) == "number" then
+    -- AFFILIATION_MINE (0x1) | PARTY (0x2) | RAID (0x4), TYPE_PLAYER (0x400)
+    local inGrp = hasBit(destFlags, 0x1) or hasBit(destFlags, 0x2) or hasBit(destFlags, 0x4)
+    local isPlr = hasBit(destFlags, 0x400)
+    if inGrp and isPlr then return true end
+  end
+  if type(destName) == "string" and destName ~= "" then
+    local meName = safeStr(safeCall(UnitName, "player"))
+    if meName and destName == meName then return true end
+    local inRaid = (not isSecret(safeCall(IsInRaid))) and safeCall(IsInRaid) == true
+    local inGroup = inRaid or ((not isSecret(safeCall(IsInGroup))) and safeCall(IsInGroup) == true)
+    if inGroup then
+      local prefix = inRaid and "raid" or "party"
+      local limit = inRaid and 40 or 4
+      for i = 1, limit do
+        local n = safeStr(safeCall(UnitName, prefix .. i))
+        if n and n == destName then return true end
+      end
+    end
+  end
+  return false
+end
+
+local function onEvent(_, event, a1, a2, a3, a4, a5)
+  if event == "PLAYER_ENTERING_WORLD" then
+    if not M._seeded then
+      M._seeded = true
+      pcall(M.seedFromGame)
+    end
+    pcall(M.recordZoneVisit)
+    return
+  end
+
+  if event == "ZONE_CHANGED_NEW_AREA" then
+    pcall(M.recordZoneVisit)
+    return
+  end
+
+  if event == "UPDATE_FACTION" then
+    pcall(M.readReputations)
+    return
+  end
+
+  if event == "ENCOUNTER_END" then
+    local encounterName = safeStr(a2)
+    local success = (not isSecret(a5)) and (a5 == 1 or a5 == true)
+    local failed = (not isSecret(a5)) and (a5 == 0 or a5 == false)
+    if encounterName then
+      if success then
+        M.recordBossKill(encounterName, now(), "encounter")
+      elseif failed then
+        M.recordBossWipe(encounterName, now(), "encounter")
+      end
+    end
+    return
+  end
+
+  if event == "PLAYER_REGEN_DISABLED" then
+    local t = now()
+    M.lastHardFight = nil
+    M._fight = {
+      startedAt = t,
+      minSelfPct = 100,
+      minGroupPct = 100,
+      groupDeaths = 0,
+      hadBossOrElite = false,
+      foeName = nil,
+    }
+    sampleFightHealth()
+    local isHard, tName, bKey = isBossOrEliteTarget()
+    if isHard then
+      M._fight.hadBossOrElite = true
+      M._fight.foeName = tName
+    end
+    if bKey and tName then
+      M.combatBoss = { key = bKey, name = tName, at = t }
+    end
+    return
+  end
+
+  if event == "UNIT_HEALTH" or event == "UNIT_HEALTH_FREQUENT" then
+    if not M._fight then return end
+    local unit = safeStr(a1)
+    if not unit then return end
+    if unit == "player" then
+      local pct = unitHealthPct("player")
+      if pct and pct < M._fight.minSelfPct then M._fight.minSelfPct = pct end
+    elseif unit:match("^party%d+$") or unit:match("^raid%d+$") then
+      local pct = unitHealthPct(unit)
+      if pct and pct < M._fight.minGroupPct then M._fight.minGroupPct = pct end
+    end
+    return
+  end
+
+  if event == "COMBAT_LOG_EVENT_UNFILTERED" then
+    if type(CombatLogGetCurrentEventInfo) ~= "function" then return end
+    local _, subevent, _, _, srcName, srcFlags, _, _, destName, destFlags = safeCall(CombatLogGetCurrentEventInfo)
+    local sub = safeStr(subevent)
+    if not sub then return end
+    local sName = safeStr(srcName)
+    local dName = safeStr(destName)
+    local sFlags = safeNum(srcFlags, nil)
+    local dFlags = safeNum(destFlags, nil)
+    local EL = type(ns) == "table" and ns.RpEnemyLore
+    local matchBoss = EL and type(EL.matchBoss) == "function" and EL.matchBoss or nil
+    local t = now()
+
+    if sub == "UNIT_DIED" then
+      if M._fight and isFriendlyGroupPlayer(dFlags, dName) then
+        M._fight.groupDeaths = (M._fight.groupDeaths or 0) + 1
+      elseif dName and matchBoss and isHostileFlags(dFlags) then
+        local bKey = matchBoss(dName)
+        if bKey then
+          M.recordBossKill(dName, t, "cleu")
+        end
+      end
+      return
+    end
+
+    if matchBoss then
+      local bKey, bName
+      if sName and isHostileFlags(sFlags) then
+        bKey = matchBoss(sName)
+        if bKey then bName = sName end
+      end
+      if not bKey and dName and isHostileFlags(dFlags) then
+        bKey = matchBoss(dName)
+        if bKey then bName = dName end
+      end
+      if bKey and bName then
+        M.combatBoss = { key = bKey, name = bName, at = t }
+        if M._fight then
+          M._fight.hadBossOrElite = true
+          M._fight.foeName = bName
+        end
+      end
+    end
+    return
+  end
+
+  if event == "PLAYER_DEAD" then
+    local t = now()
+    pcall(M.recordZoneDeath, nil, t)
+    if M._fight then
+      M._fight.minSelfPct = 0
+      M._fight.groupDeaths = (M._fight.groupDeaths or 0) + 1
+    end
+    local cb = M.combatBoss
+    if not cb and M._lastCombatBoss and (t - M._lastCombatBoss.at) <= M.LAST_BOSS_GRACE then
+      cb = M._lastCombatBoss
+    end
+    if cb and cb.name then
+      M.recordBossWipe(cb.name, t, "dead")
+    end
+    return
+  end
+
+  if event == "PLAYER_REGEN_ENABLED" then
+    local t = now()
+    sampleFightHealth()
+    local f = M._fight
+    if f then
+      local dur = math_max(0, t - (f.startedAt or t))
+      if f.minSelfPct <= 25 or f.minGroupPct <= 15 or (f.groupDeaths or 0) >= 1 or (dur >= 45 and f.hadBossOrElite) then
+        M.lastHardFight = {
+          at = t,
+          minSelfPct = f.minSelfPct,
+          minGroupPct = f.minGroupPct,
+          groupDeaths = f.groupDeaths or 0,
+          duration = dur,
+          foe = f.foeName,
+        }
+      end
+    end
+    if M.combatBoss then
+      M._lastCombatBoss = { key = M.combatBoss.key, name = M.combatBoss.name, at = t }
+    end
+    M._fight = nil
+    M.combatBoss = nil
+    return
+  end
+end
+
+do
+  if not M.frame and type(CreateFrame) == "function" then
+    local ok, f = pcall(CreateFrame, "Frame")
+    if ok and f then
+      M.frame = f
+      for _, ev in ipairs({
+        "PLAYER_ENTERING_WORLD",
+        "ZONE_CHANGED_NEW_AREA",
+        "UPDATE_FACTION",
+        "ENCOUNTER_END",
+        "COMBAT_LOG_EVENT_UNFILTERED",
+        "PLAYER_REGEN_DISABLED",
+        "PLAYER_REGEN_ENABLED",
+        "UNIT_HEALTH",
+        "UNIT_HEALTH_FREQUENT",
+        "PLAYER_DEAD",
+      }) do
+        pcall(f.RegisterEvent, f, ev)
+      end
+      f:SetScript("OnEvent", function(self, event, ...)
+        pcall(onEvent, self, event, ...)
+      end)
+    end
+  end
+end
+
+return M

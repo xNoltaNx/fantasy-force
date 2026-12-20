@@ -160,6 +160,8 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpFlight.lua"] = true
   ADDON_FILES["@RpWheelSpells.lua"] = true
   ADDON_FILES["@RpChaseLoot.lua"] = true
+  ADDON_FILES["@RpMemory.lua"] = true
+  ADDON_FILES["@RpContextSignals.lua"] = true
   ADDON_FILES["@CharData.lua"], ADDON_FILES["@CharPanel.lua"] = true, true
   ADDON_FILES["@CharSheet.lua"], ADDON_FILES["@CharTabs.lua"] = true, true
   ADDON_FILES["@Tithe.lua"] = true
@@ -1823,6 +1825,30 @@ function FakeGame.newClient(o)
     return guild, o.rankName or "Raider", o.rankIndex or 3
   end
   env.CanEditOfficerNote = function() return guild ~= "" and (o.rankIndex or 3) <= 1 end
+  env.UnitIsInMyGuild = function(unit)
+    if unit == nil or unit == "player" then return guild ~= "" end
+    local m = client.unit(unit)
+    if not m then return false end
+    if m.inMyGuild ~= nil then return m.inMyGuild and true or false end
+    if m.guild ~= nil then return guild ~= "" and m.guild == guild end
+    return false
+  end
+  env.UnitGroupRolesAssigned = function(unit)
+    local m = client.unit(unit)
+    return (m and m.role) or "NONE"
+  end
+  client.gameTime = o.gameTime
+  env.GetGameTime = function()
+    local gt = client.gameTime
+    if type(gt) == "table" then return gt[1], gt[2] or 0 end
+    return nil
+  end
+  client.completedQuests = o.completedQuests or {}
+  env.C_QuestLog = env.C_QuestLog or {}
+  env.C_QuestLog.IsQuestFlaggedCompleted = function(id)
+    return client.completedQuests and client.completedQuests[id] == true or false
+  end
+  env.IsQuestFlaggedCompleted = env.C_QuestLog.IsQuestFlaggedCompleted
   env.CanViewOfficerNote = env.CanEditOfficerNote
   -- the roster: { name, class, level, rank, rankIndex, zone, note, officerNote, online, lastOnline = days }; a client
   -- with rosterDelay has none until the test says it arrived (client.rosterReady = true)
@@ -2208,7 +2234,13 @@ function FakeGame.newClient(o)
     local m = client.unit(unit)
     return (m and m.powerMax) or 1000
   end
-  env.UnitPowerType = function() return 0, "MANA" end
+  env.UnitPowerType = function(unit)
+    if unit and unit ~= "player" then
+      local m = client.unit(unit)
+      if m and m.powerType ~= nil then return m.powerType, m.powerToken or (m.powerType == 0 and "MANA" or "RAGE") end
+    end
+    return 0, "MANA"
+  end
   env.UnitDamage = function() return stat("dmgMin", 80), stat("dmgMax", 120), 0, 0, 0, 0, 1 end
   env.UnitAttackSpeed = function() return stat("speed", 2.6) end
   -- resistances by the game's index (1 holy, 2 fire, 3 nature, 4 frost, 5 shadow, 6 arcane): opts.stats resist2...;
@@ -4170,6 +4202,14 @@ function FakeGame.newClient(o)
         atWarWith = f.atWar and true or false, canToggleAtWar = f.canWar and true or false, isChild = f.child and true or false,
         isHeader = f.header and true or false, isHeaderWithRep = false, isCollapsed = f.collapsed and true or false,
         isWatched = f.watched and true or false, hasBonusRepGain = false, canSetInactive = not f.header, isAccountWide = false }
+    end
+    env.GetNumFactions = function() return #shownFactions() end
+    env.GetFactionInfo = function(i)
+      local d = data(at(i))
+      if not d then return nil end
+      return d.name, d.description, d.reaction, d.currentReactionThreshold, d.nextReactionThreshold,
+        d.currentStanding, d.atWarWith, d.canToggleAtWar, d.isHeader, d.isCollapsed, d.isHeaderWithRep,
+        d.isWatched, d.isChild, d.factionID
     end
     env.C_Reputation = {
       GetNumFactions = function() return #shownFactions() end,

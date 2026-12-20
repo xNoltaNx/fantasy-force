@@ -21,6 +21,8 @@ RpSpecTalkLines.lua
 RpContextLines.lua
 RpEnemyLore.lua
 RpChaseLoot.lua
+RpMemory.lua
+RpContextSignals.lua
 RpZoneLines.lua
 RpLines.lua
 FantasyForce.lua
