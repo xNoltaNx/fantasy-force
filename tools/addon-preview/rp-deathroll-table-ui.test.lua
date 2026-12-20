@@ -820,6 +820,10 @@ do
   for _, nm in ipairs(Z.env.UISpecialFrames or {}) do
     check(not tostring(nm):find("Deathroll", 1, true), "Part 4: no Deathroll frame in UISpecialFrames: " .. tostring(nm))
   end
+  check(UI.bgTex and UI.bgTex:GetTexture() == UI.BG_TEX, "Part 4: RpDrBg tavern window texture attached")
+  check(UI.crestTex and UI.crestTex:GetTexture() == UI.CREST_TEX, "Part 4: RpDrCrest medallion texture attached")
+  check(UI.topSignTex and UI.topSignTex:GetTexture() == UI.SIGN_TEX, "Part 4: RpDrTopSign topper shelf texture attached")
+  check(UI.dangleTex and UI.dangleTex:GetTexture() == UI.DANGLE_TEX, "Part 4: RpDrDangle charm cluster texture attached")
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Part 4: zero blocked & zero taint")
 end
 

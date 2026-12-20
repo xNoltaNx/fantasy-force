@@ -428,7 +428,7 @@ do
       check(emoteCount >= 1, poolKey .. "." .. v.key .. ": at least 1 emote line for Alt-click")
     end
   end
-  check(totalLines == 112, "expected 112 total lines, got " .. totalLines)
+  check(totalLines == #V.VOICES * #POOL_KEYS * 2, "expected " .. (#V.VOICES * #POOL_KEYS * 2) .. " total lines, got " .. totalLines)
 
   -- Stress render every line across all 7 voices x 6 races x light/thick x 4 chat channels
   local WORST_CTX = { opponent = "TheodoraMoonstar", cap = 10000, wager = "1000g" }

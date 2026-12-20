@@ -34,6 +34,10 @@ UI.LAYOUT_DUR = 0.22
 UI.WIN_DUR = 1.45
 UI.BUST_DUR = 0.72
 UI.MEDIA_BASE = "Interface\\AddOns\\FantasyForce\\Media\\"
+UI.BG_TEX = UI.MEDIA_BASE .. "RpDrBg"
+UI.CREST_TEX = UI.MEDIA_BASE .. "RpDrCrest"
+UI.SIGN_TEX = UI.MEDIA_BASE .. "RpDrTopSign"
+UI.DANGLE_TEX = UI.MEDIA_BASE .. "RpDrDangle"
 UI.TILE_FONT = UI.MEDIA_BASE .. "CharHeading.ttf"
 
 UI.PRESETS = {
@@ -56,7 +60,7 @@ UI.CAP_PRESETS = {
 }
 
 local STYLE = {
-  panelFill   = { 0.068, 0.052, 0.038, 1.00 },
+  panelFill   = { 0.042, 0.040, 0.028, 0.42 },
   panelEdge   = { 0.64,  0.48,  0.22,  1.00 },
   arenaFill   = { 0.045, 0.035, 0.025, 1.00 },
   arenaEdge   = { 0.76,  0.58,  0.26,  1.00 },
@@ -1728,7 +1732,48 @@ function UI.make()
   UI.frame = win or false
   if not win then return nil end
   UI._baseScale = (win.GetScale and safeCall(win.GetScale, win)) or 1
-  if ui.addDropShadow then ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 }) end
+  if ui.addDropShadow then ui.addDropShadow(win, { pad = 28, oy = -4, alpha = 0.65 }) end
+  -- Hand-painted Classic Warcraft Tavern Table 4-piece art skin (Bg, Crest, TopSign, Dangle)
+  local bgWrap = x and x.newFrame("Frame", nil, win) or CreateFrame("Frame", nil, win)
+  bgWrap:SetPoint("TOPLEFT", win, "TOPLEFT", -14, 16)
+  bgWrap:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 14, -14)
+  if bgWrap.EnableMouse then bgWrap:EnableMouse(false) end
+  local baseLvl = (win.GetFrameLevel and safeCall(win.GetFrameLevel, win)) or 20
+  if bgWrap.SetFrameLevel then safeCall(bgWrap.SetFrameLevel, bgWrap, max(1, baseLvl - 1)) end
+  local bgTex = bgWrap:CreateTexture(nil, "BACKGROUND", nil, -7)
+  bgTex:SetAllPoints(bgWrap)
+  bgTex:SetTexture(UI.BG_TEX)
+  UI.bgWrap, UI.bgTex = bgWrap, bgTex
+
+  local crestWrap = x and x.newFrame("Frame", nil, win) or CreateFrame("Frame", nil, win)
+  crestWrap:SetSize(56, 56)
+  crestWrap:SetPoint("TOPLEFT", win, "TOPLEFT", -26, 28)
+  if crestWrap.EnableMouse then crestWrap:EnableMouse(false) end
+  if crestWrap.SetFrameLevel then safeCall(crestWrap.SetFrameLevel, crestWrap, baseLvl + 8) end
+  local crestTex = crestWrap:CreateTexture(nil, "OVERLAY")
+  crestTex:SetAllPoints(crestWrap)
+  crestTex:SetTexture(UI.CREST_TEX)
+  UI.crestWrap, UI.crestTex = crestWrap, crestTex
+
+  local topSignWrap = x and x.newFrame("Frame", nil, win) or CreateFrame("Frame", nil, win)
+  topSignWrap:SetSize(216, 108)
+  topSignWrap:SetPoint("BOTTOM", win, "TOP", 0, 2)
+  if topSignWrap.EnableMouse then topSignWrap:EnableMouse(false) end
+  if topSignWrap.SetFrameLevel then safeCall(topSignWrap.SetFrameLevel, topSignWrap, baseLvl + 7) end
+  local topSignTex = topSignWrap:CreateTexture(nil, "OVERLAY")
+  topSignTex:SetAllPoints(topSignWrap)
+  topSignTex:SetTexture(UI.SIGN_TEX)
+  UI.topSignWrap, UI.topSignTex = topSignWrap, topSignTex
+
+  local dangleWrap = x and x.newFrame("Frame", nil, win) or CreateFrame("Frame", nil, win)
+  dangleWrap:SetSize(78, 78)
+  dangleWrap:SetPoint("TOPRIGHT", win, "TOPRIGHT", 30, 14)
+  if dangleWrap.EnableMouse then dangleWrap:EnableMouse(false) end
+  if dangleWrap.SetFrameLevel then safeCall(dangleWrap.SetFrameLevel, dangleWrap, baseLvl + 8) end
+  local dangleTex = dangleWrap:CreateTexture(nil, "OVERLAY")
+  dangleTex:SetAllPoints(dangleWrap)
+  dangleTex:SetTexture(UI.DANGLE_TEX)
+  UI.dangleWrap, UI.dangleTex = dangleWrap, dangleTex
   ui.closeOnEscape(win, true)
 
   local pg = (rp and type(rp.page) == "function") and rp.page(win) or win
