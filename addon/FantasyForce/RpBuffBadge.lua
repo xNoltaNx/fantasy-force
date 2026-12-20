@@ -1,0 +1,909 @@
+-- FantasyForce RP lines, smart-buff corner badge (RpBuffBadge.lua):
+-- Attaches a crisp 24x24 corner ability-icon badge + breathing class-colored rim glow + 1-click combat-safe cast
+-- onto the floating RP icon (FantasyForceRpIcon) whenever RpBuffs' smart-buff queue (B.up / B.upNow) has a needed
+-- self-buff, group buff, or conjured stone/gem. Completely hidden with ZERO idle OnUpdate when everyone is buffed.
+--
+-- 100% combat-safe: ZERO SecureActionButtonTemplate children or anchors on FantasyForceRpIcon or BB.badge.
+-- The 1-click cast overlay (FantasyForceRpBuffBadgeCast) lives strictly on UIParent via BtnSkin.attachSecureOverlay,
+-- hides cleanly on PLAYER_REGEN_DISABLED, and re-arms on PLAYER_REGEN_ENABLED. Plain Lua 5.1, zero taint, zero
+-- UISpecialFrames.
+
+local _, ns = ...
+if type(ns) ~= "table" or not ns.rp or not ns.rpWheel or not ns.rpBuffs or not ns.rpActions
+  or not ns.RpClasses or not ns.ff or not ns.ffx then return end
+
+local rp, wheel, B, A, C = ns.rp, ns.rpWheel, ns.rpBuffs, ns.rpActions, ns.RpClasses
+local R, x, BS = ns.RpLines, ns.ffx, ns.btnSkin
+local try, str, print_ = ns.try, ns.str, ns.print
+local num, initDB, newFrame, hideTooltip = x.num, x.initDB, x.newFrame, x.hideTooltip
+local type, ipairs, pairs, pcall, tostring = type, ipairs, pairs, pcall, tostring
+local sin, min, max, floor = math.sin, math.min, math.max, math.floor
+local tconcat = table.concat
+
+local BB = {
+  DEBOUNCE = 0.20,
+  PULSE_MIN = 0.45,
+  PULSE_MAX = 0.90,
+  PULSE_SPEED = 2.6,
+  BADGE_SIZE = 24,
+  ICON_SIZE = 17,
+  CROP = 0.08,
+  PILL_H = 14,
+  COMBAT_ALPHA = 0.55,
+  COMBAT_GLOW_ALPHA = 0.32,
+  OVERLAY_NAME = "FantasyForceRpBuffBadgeCast",
+  BADGE_NAME = "FantasyForceRpBuffBadge",
+}
+ns.rpBuffBadge = BB
+
+BB.CLASS_COLORS = {
+  WARRIOR = { r = 0.78, g = 0.61, b = 0.43 },
+  PALADIN = { r = 0.96, g = 0.55, b = 0.73 },
+  HUNTER  = { r = 0.67, g = 0.83, b = 0.45 },
+  ROGUE   = { r = 1.00, g = 0.96, b = 0.41 },
+  PRIEST  = { r = 1.00, g = 1.00, b = 1.00 },
+  SHAMAN  = { r = 0.00, g = 0.44, b = 0.87 },
+  MAGE    = { r = 0.25, g = 0.78, b = 0.92 },
+  WARLOCK = { r = 0.53, g = 0.53, b = 0.93 },
+  DRUID   = { r = 1.00, g = 0.49, b = 0.04 },
+}
+
+BB.CLASS_NAMES = {
+  WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue",
+  PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid",
+}
+
+-- Fallback WoW Classic icon filenames (resolved through RpLines.iconPath when live GetSpellTexture returns nil).
+BB.SPELL_ICONS = {
+  ["Arcane Intellect"] = "Spell_Holy_MagicalSentry",
+  ["Arcane Brilliance"] = "Spell_Holy_ArcaneIntellect",
+  ["Mage Armor"] = "Spell_MageArmor",
+  ["Ice Armor"] = "Spell_Frost_FrostArmor02",
+  ["Frost Armor"] = "Spell_Frost_FrostArmor02",
+  ["Inner Fire"] = "Spell_Holy_InnerFire",
+  ["Power Word: Fortitude"] = "Spell_Holy_WordFortitude",
+  ["Prayer of Fortitude"] = "Spell_Holy_PrayerOfFortitude",
+  ["Divine Spirit"] = "Spell_Holy_DivineSpirit",
+  ["Prayer of Spirit"] = "Spell_Holy_PrayerofSpirit",
+  ["Shadow Protection"] = "Spell_Shadow_AntiShadow",
+  ["Prayer of Shadow Protection"] = "Spell_Holy_PrayerofShadowProtection",
+  ["Mark of the Wild"] = "Spell_Nature_Regeneration",
+  ["Gift of the Wild"] = "Spell_Nature_GiftoftheWild",
+  ["Thorns"] = "Spell_Nature_Thorns",
+  ["Omen of Clarity"] = "Spell_Nature_CrystalBall",
+  ["Demon Armor"] = "Spell_Shadow_RagingScream",
+  ["Demon Skin"] = "Spell_Shadow_RagingScream",
+  ["Lightning Shield"] = "Spell_Nature_LightningShield",
+  ["Aspect of the Hawk"] = "Spell_Nature_RavenForm",
+  ["Devotion Aura"] = "Spell_Holy_DevotionAura",
+  ["Retribution Aura"] = "Spell_Holy_AuraOfLight",
+  ["Sanctity Aura"] = "Spell_Holy_MindVision",
+  ["Righteous Fury"] = "Spell_Holy_SealOfFury",
+  ["Blessing of Kings"] = "Spell_Magic_MageArmor",
+  ["Greater Blessing of Kings"] = "Spell_Magic_GreaterBlessingofKings",
+  ["Blessing of Wisdom"] = "Spell_Holy_SealOfWisdom",
+  ["Greater Blessing of Wisdom"] = "Spell_Holy_GreaterBlessingofWisdom",
+  ["Blessing of Might"] = "Spell_Holy_FistOfJustice",
+  ["Greater Blessing of Might"] = "Spell_Holy_GreaterBlessingofKing",
+  ["Battle Shout"] = "Ability_Warrior_BattleShout",
+  ["Conjure Mana Ruby"] = "INV_Misc_Gem_Ruby_01",
+  ["Conjure Mana Citrine"] = "INV_Misc_Gem_Ruby_01",
+  ["Conjure Mana Jade"] = "INV_Misc_Gem_Ruby_01",
+  ["Conjure Mana Agate"] = "INV_Misc_Gem_Ruby_01",
+  ["Create Healthstone (Major)"] = "INV_Stone_04",
+  ["Create Healthstone (Greater)"] = "INV_Stone_04",
+  ["Create Healthstone"] = "INV_Stone_04",
+  ["Create Healthstone (Lesser)"] = "INV_Stone_04",
+  ["Create Healthstone (Minor)"] = "INV_Stone_04",
+  ["Create Soulstone (Major)"] = "Spell_Shadow_SoulGem",
+  ["Create Soulstone (Greater)"] = "Spell_Shadow_SoulGem",
+  ["Create Soulstone"] = "Spell_Shadow_SoulGem",
+  ["Create Soulstone (Lesser)"] = "Spell_Shadow_SoulGem",
+  ["Create Soulstone (Minor)"] = "Spell_Shadow_SoulGem",
+}
+
+-- Also index any class situation/flyout spell icons defined in RpClasses.CLASSES.
+if type(C.CLASSES) == "table" then
+  local function indexSpellIcon(sp, icon)
+    if type(icon) ~= "string" or icon == "" then return end
+    if type(sp) == "string" and sp ~= "" and not BB.SPELL_ICONS[sp] then
+      BB.SPELL_ICONS[sp] = icon
+    elseif type(sp) == "table" then
+      for _, n in ipairs(sp) do
+        if type(n) == "string" and n ~= "" and not BB.SPELL_ICONS[n] then
+          BB.SPELL_ICONS[n] = icon
+        end
+      end
+    end
+  end
+  for _, list in pairs(C.CLASSES) do
+    if type(list) == "table" then
+      for _, sit in ipairs(list) do
+        if type(sit.action) == "table" then indexSpellIcon(sit.action.spell, sit.icon) end
+        for _, fly in ipairs(sit.flyout or {}) do
+          indexSpellIcon(fly.spell, fly.icon or sit.icon)
+        end
+      end
+    end
+  end
+end
+
+-- ----------------------------------------------------------------- helpers --
+
+local function secret(v)
+  if type(ns.secret) == "function" then
+    local ok, res = pcall(ns.secret, v)
+    if ok and res then return true end
+  end
+  return type(issecretvalue) == "function" and issecretvalue(v) and true or false
+end
+
+local function sstr(v)
+  if secret(v) then return "" end
+  return str(v)
+end
+
+local function sbool(v, d)
+  if secret(v) then return d end
+  return v and true or false
+end
+
+local function clamp01(v)
+  if v < 0 then return 0 end
+  if v > 1 then return 1 end
+  return v
+end
+
+function BB.inCombat()
+  return BB.combatMode or sbool(try(InCombatLockdown), false)
+end
+
+-- Persistence in FantasyForceDB.rpBuffBadge (default true).
+function BB.isEnabled()
+  local ok, db = pcall(initDB)
+  if ok and type(db) == "table" and db.rpBuffBadge == false then
+    return false
+  end
+  return true
+end
+
+function BB.setEnabled(on)
+  local ok, db = pcall(initDB)
+  if ok and type(db) == "table" then
+    db.rpBuffBadge = on and true or false
+  end
+  BB.refresh()
+  return BB.isEnabled()
+end
+
+local function getClassInfo()
+  local loc, file = try(UnitClass, "player")
+  local classFile = sstr(file):upper()
+  local className = sstr(loc)
+  if (className == "" or className == classFile) and classFile ~= "" then
+    local locMap = type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE or nil
+    local mapped = locMap and locMap[classFile] or nil
+    if not secret(mapped) and type(mapped) == "string" and mapped ~= "" then
+      className = mapped
+    else
+      className = BB.CLASS_NAMES[classFile] or (classFile:sub(1, 1) .. classFile:sub(2):lower())
+    end
+  end
+  if className == "" then className = "Adventurer" end
+
+  local src
+  if classFile ~= "" and type(RAID_CLASS_COLORS) == "table" then
+    local rc = RAID_CLASS_COLORS[classFile]
+    if not secret(rc) and type(rc) == "table"
+      and not secret(rc.r) and not secret(rc.g) and not secret(rc.b)
+      and type(rc.r) == "number" and type(rc.g) == "number" and type(rc.b) == "number" then
+      src = rc
+    end
+  end
+  if not src and classFile ~= "" then src = BB.CLASS_COLORS[classFile] end
+  if not src then src = { r = 1.00, g = 0.82, b = 0.00 } end
+  return classFile, className, { r = clamp01(src.r), g = clamp01(src.g), b = clamp01(src.b) }
+end
+
+-- Blends the player's class color with warm gold (78% class + 22% gold) so dark blues (Shaman) glow brightly.
+local function blendGlowColor(c)
+  local r = clamp01((c.r or 1) * 0.78 + 1.00 * 0.22)
+  local g = clamp01((c.g or 0.82) * 0.78 + 0.84 * 0.22)
+  local b = clamp01((c.b or 0) * 0.78 + 0.42 * 0.22)
+  return r, g, b
+end
+
+local function validTexture(tex)
+  if tex == nil or secret(tex) then return false end
+  if type(tex) == "number" then return tex ~= 0 and tex ~= 134400 end
+  if type(tex) == "string" then return tex ~= "" and tex ~= "Interface\\Icons\\INV_Misc_QuestionMark" end
+  return false
+end
+
+function BB.spellIcon(spell, baseSpell)
+  local names = {}
+  if type(spell) == "string" and spell ~= "" then names[#names + 1] = spell end
+  if type(baseSpell) == "string" and baseSpell ~= "" and baseSpell ~= spell then names[#names + 1] = baseSpell end
+
+  for _, sp in ipairs(names) do
+    if type(C_Spell) == "table" and type(C_Spell.GetSpellTexture) == "function" then
+      local tex = try(C_Spell.GetSpellTexture, sp)
+      if validTexture(tex) then return tex end
+    end
+    if type(GetSpellTexture) == "function" then
+      local tex = try(GetSpellTexture, sp)
+      if validTexture(tex) then return tex end
+    end
+  end
+
+  for _, sp in ipairs(names) do
+    local mapped = BB.SPELL_ICONS[sp]
+    if mapped then
+      if R and type(R.iconPath) == "function" then return R.iconPath(mapped) end
+      return "Interface\\Icons\\" .. mapped
+    end
+  end
+
+  if R and type(R.iconPath) == "function" then return R.iconPath(R.ICON_NONE) end
+  return "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+local function targetLabel(r)
+  if type(r) ~= "table" then return "" end
+  if r.unit == "player" then return "You" end
+  if r.realName ~= false and type(r.name) == "string" and r.name ~= "" then return r.name end
+  return tostring(r.unit or "Ally")
+end
+
+local function pickTargetLabel(pick)
+  if type(pick) ~= "table" then return "You" end
+  if pick.unit == "player" then return "You" end
+  if type(pick.name) == "string" and pick.name ~= "" then return pick.name end
+  if type(pick.who) == "string" and pick.who ~= "" then return pick.who end
+  return tostring(pick.unit or "Ally")
+end
+
+local function formatTargets(targets)
+  if type(targets) ~= "table" or #targets == 0 then return "" end
+  if #targets <= 3 then return tconcat(targets, ", ") end
+  return targets[1] .. ", " .. targets[2] .. " (+" .. tostring(#targets - 2) .. " more)"
+end
+
+-- ------------------------------------------------------------- live scanner --
+
+-- Scans FantasyForce's exact smart-buff queue (B.up / B.upNow: self-buff -> C.BUFF_UP -> C.CONJURE_UP).
+-- Returns structured summary table, or nil when everyone in reach is buffed.
+function BB.scan()
+  local combat = BB.inCombat()
+  local nextLine, nextPick
+  if not combat then
+    local ok, line, pick = pcall(B.upNow)
+    if ok then nextLine, nextPick = line, pick end
+  else
+    local ok, pick = pcall(B.up)
+    if ok and type(pick) == "table" and pick.line then
+      nextPick = pick
+      nextLine = nil
+    end
+  end
+
+  if type(nextPick) ~= "table" or type(nextPick.line) ~= "string" or nextPick.line == "" then
+    return nil
+  end
+
+  local classFile, className, classColor = getClassInfo()
+  local needs = {}
+  local missingTotal = 0
+
+  -- 1. Spec self-buff (C.SELF via B.selfPick)
+  local okSelf, selfPick = pcall(B.selfPick)
+  if okSelf and type(selfPick) == "table" and type(selfPick.line) == "string" and selfPick.line ~= "" then
+    needs[#needs + 1] = {
+      spell = selfPick.spell,
+      base = selfPick.base or selfPick.spell,
+      icon = BB.spellIcon(selfPick.spell, selfPick.base),
+      isSelf = true,
+      count = 1,
+      targets = { "You" },
+      left = selfPick.left,
+    }
+    missingTotal = missingTotal + 1
+  end
+
+  -- 2. Group buffs (C.BUFF_UP, respecting B.REFRESH, mana-user filtering, kin deduplication, and GROUP_AT upgrade)
+  local kinCovered = {}
+  for _, row in ipairs(C.BUFF_UP or {}) do
+    local okSpec, spec, baseSpell = pcall(B.spec, { spell = row.spell })
+    if okSpec and spec and baseSpell then
+      local okRowPick, rowPick = pcall(B.pick, { spell = row.spell }, row)
+      if okRowPick and type(rowPick) == "table" and type(rowPick.line) == "string" and rowPick.line ~= "" then
+        local refresh = row.refresh or B.REFRESH
+        local checkSpec = row.kin and { auras = row.kin, who = spec.who, group = spec.group } or spec
+        local okCand, list = pcall(B.candidates, checkSpec, baseSpell)
+        local covered = row.kin and kinCovered[row.kin] or nil
+        if row.kin and not covered then
+          covered = {}
+          kinCovered[row.kin] = covered
+        end
+
+        local targets = {}
+        local seenUnit = {}
+        local function addRec(r)
+          local key = r.name or r.unit
+          if not key or seenUnit[key] then return end
+          if covered and covered[key] then return end
+          seenUnit[key] = true
+          if covered then covered[key] = true end
+          targets[#targets + 1] = targetLabel(r)
+        end
+
+        if okCand and type(list) == "table" then
+          for _, r in ipairs(list) do
+            if r.need and not B.skipped(baseSpell, r) then addRec(r) end
+          end
+          for _, r in ipairs(list) do
+            if not r.need and r.left and r.left < refresh then addRec(r) end
+          end
+        end
+
+        if #targets > 0 then
+          local displaySpell = rowPick.spell or baseSpell
+          needs[#needs + 1] = {
+            spell = displaySpell,
+            base = baseSpell,
+            icon = BB.spellIcon(displaySpell, baseSpell),
+            isSelf = false,
+            group = rowPick.group and true or false,
+            count = #targets,
+            targets = targets,
+            left = rowPick.left,
+          }
+          missingTotal = missingTotal + #targets
+        end
+      end
+    end
+  end
+
+  -- 3. Missing conjured Unique stones/gems (C.CONJURE_UP)
+  local families = type(C.CONJURE_UP) == "table" and C.CONJURE_UP[classFile] or nil
+  if type(families) == "table" and not sbool(try(UnitIsDeadOrGhost, "player"), false) then
+    local playerName = sstr((try(UnitName, "player")))
+    local playerRec = { name = playerName ~= "" and playerName or "player" }
+    for _, fam in ipairs(families) do
+      local rank
+      for _, r in ipairs(fam.ranks or {}) do
+        if A.known(r.spell) then rank = r break end
+      end
+      if rank then
+        local sp = rank.spell
+        if (not fam.reagents or B.carries(fam.reagents, false))
+          and not B.carries(rank.items, true)
+          and not B.skipped(sp, playerRec) then
+          needs[#needs + 1] = {
+            spell = sp,
+            base = sp,
+            icon = BB.spellIcon(sp),
+            isSelf = true,
+            conjure = true,
+            count = 1,
+            targets = { "You" },
+          }
+          missingTotal = missingTotal + 1
+        end
+      end
+    end
+  end
+
+  -- Defensive fallback if nextPick existed but no detailed row matched
+  if #needs == 0 then
+    needs[1] = {
+      spell = nextPick.spell,
+      base = nextPick.base or nextPick.spell,
+      icon = BB.spellIcon(nextPick.spell, nextPick.base),
+      isSelf = nextPick.unit == "player",
+      count = 1,
+      targets = { pickTargetLabel(nextPick) },
+      left = nextPick.left,
+    }
+    missingTotal = 1
+  end
+
+  return {
+    nextLine = nextLine,
+    nextPick = nextPick,
+    spellName = nextPick.spell,
+    spellIcon = BB.spellIcon(nextPick.spell, nextPick.base),
+    classFile = classFile,
+    className = className,
+    classColor = classColor,
+    missingTotal = missingTotal,
+    needs = needs,
+    inCombat = combat,
+  }
+end
+
+-- ----------------------------------------------------------------- tooltip --
+
+function BB.showTooltip(owner)
+  local tt = GameTooltip
+  local st = BB.state or BB.scan()
+  if not (tt and st) then return end
+  local targetOwner = owner or BB.badge
+  if not targetOwner then return end
+
+  try(tt.SetOwner, tt, targetOwner, "ANCHOR_RIGHT")
+  local c = st.classColor or { r = 1, g = 0.82, b = 0 }
+  try(tt.SetText, tt, "Smart Buff Needed (" .. (st.className or "Class") .. ")", c.r, c.g, c.b)
+
+  for _, need in ipairs(st.needs or {}) do
+    local who = formatTargets(need.targets)
+    local line = "• " .. tostring(need.spell) .. (who ~= "" and (" — " .. who) or "")
+    try(tt.AddLine, tt, line, 0.94, 0.94, 0.94, true)
+  end
+
+  if BB.inCombat() then
+    try(tt.AddLine, tt, "Available after combat", 0.95, 0.72, 0.35, true)
+  else
+    local pick = st.nextPick
+    local spell = st.spellName or (pick and pick.spell) or "Buff"
+    if pick and pick.conjure then
+      try(tt.AddLine, tt, "Click badge to cast " .. spell, 1, 0.82, 0, true)
+    else
+      try(tt.AddLine, tt, "Click badge to cast " .. spell .. " on " .. pickTargetLabel(pick), 1, 0.82, 0, true)
+    end
+  end
+
+  local pieKey = type(rp.pieKeyText) == "function" and rp.pieKeyText()
+    or (ns.rpPie and type(ns.rpPie.keyText) == "function" and ns.rpPie.keyText())
+    or nil
+  if type(pieKey) == "string" and pieKey ~= "" then
+    try(tt.AddLine, tt, "Double-tap " .. pieKey .. " also smart-buffs", 0.72, 0.72, 0.72, true)
+  else
+    try(tt.AddLine, tt, "Double-tap Wheel key also smart-buffs", 0.72, 0.72, 0.72, true)
+  end
+
+  try(tt.Show, tt)
+end
+
+function BB.hideTooltip()
+  if type(hideTooltip) == "function" then
+    pcall(hideTooltip)
+  elseif GameTooltip then
+    try(GameTooltip.Hide, GameTooltip)
+  end
+end
+
+-- ---------------------------------------------------------- pulse & visuals --
+
+function BB.stopPulse()
+  if BB.badge then
+    BB.badge:SetScript("OnUpdate", nil)
+  end
+end
+
+local function pulseStep(_, dt)
+  local icon = BB.attachedIcon
+  if not (BB.state and BB.isEnabled() and icon and icon:IsShown() and not BB.inCombat()) then
+    BB.stopPulse()
+    return
+  end
+  BB.pulseT = (BB.pulseT or 0) + min(max(num(dt, 0), 0), 0.1)
+  local u = 0.5 + 0.5 * sin(BB.pulseT * BB.PULSE_SPEED)
+  local a = BB.PULSE_MIN + (BB.PULSE_MAX - BB.PULSE_MIN) * u
+  if BB.glow then BB.glow:SetAlpha(a) end
+  if BB.glowRing then BB.glowRing:SetAlpha(0.50 + 0.42 * u) end
+end
+
+local function startPulse()
+  if not BB.badge then return end
+  if not BB.badge:GetScript("OnUpdate") then
+    BB.pulseT = 0
+    BB.badge:SetScript("OnUpdate", pulseStep)
+  end
+end
+
+local function formatPillText(st)
+  local total = floor(num(st.missingTotal, 1))
+  if total == 1 and type(st.needs) == "table" and #st.needs == 1 and st.needs[1].isSelf then
+    return "!"
+  end
+  if total > 99 then return "99+" end
+  if total < 1 then return "1" end
+  return tostring(total)
+end
+
+function BB.applyVisual()
+  local icon = BB.attachedIcon
+  local badge = BB.badge
+  if not (icon and badge) then return end
+
+  local st = BB.state
+  local show = st ~= nil and BB.isEnabled() and icon:IsShown()
+  if not show then
+    BB.stopPulse()
+    if BB.glow then BB.glow:Hide() end
+    if BB.glowRing then BB.glowRing:Hide() end
+    if badge:IsShown() then badge:Hide() end
+    if BS and type(BS.syncSecureOverlays) == "function" and not BB.inCombat() then
+      pcall(BS.syncSecureOverlays, icon)
+    end
+    return
+  end
+
+  local gr, gg, gb = blendGlowColor(st.classColor)
+  if BB.glow then
+    try(BB.glow.SetVertexColor, BB.glow, gr, gg, gb, 1)
+    BB.glow:Show()
+  end
+  if BB.glowRing then
+    try(BB.glowRing.SetVertexColor, BB.glowRing, gr, gg, gb, 1)
+    BB.glowRing:Show()
+  end
+
+  if badge.icon then
+    badge.icon:SetTexture(st.spellIcon)
+  end
+  if badge.ring then
+    try(badge.ring.SetVertexColor, badge.ring, gr, gg, gb, 1)
+  end
+  if badge.hl then
+    try(badge.hl.SetVertexColor, badge.hl, gr, gg, gb, 1)
+  end
+
+  local pillTxt = formatPillText(st)
+  if BB.countText then
+    BB.countText:SetText(pillTxt)
+  end
+  if BB.countBadge then
+    local pw = #pillTxt >= 2 and (#pillTxt >= 3 and 22 or 18) or BB.PILL_H
+    BB.countBadge:SetSize(pw, BB.PILL_H)
+    if BB.countBadge.ring then
+      try(BB.countBadge.ring.SetVertexColor, BB.countBadge.ring, gr, gg, gb, 1)
+    end
+    BB.countBadge:Show()
+  end
+
+  local combat = BB.inCombat()
+  if combat then
+    BB.stopPulse()
+    badge:SetAlpha(BB.COMBAT_ALPHA)
+    if BB.glow then BB.glow:SetAlpha(BB.COMBAT_GLOW_ALPHA) end
+    if BB.glowRing then BB.glowRing:SetAlpha(0.28) end
+  else
+    badge:SetAlpha(1)
+    local u = 0.5 + 0.5 * sin((BB.pulseT or 0) * BB.PULSE_SPEED)
+    if BB.glow then BB.glow:SetAlpha(BB.PULSE_MIN + (BB.PULSE_MAX - BB.PULSE_MIN) * u) end
+    if BB.glowRing then BB.glowRing:SetAlpha(0.50 + 0.42 * u) end
+  end
+
+  if not badge:IsShown() then badge:Show() end
+  if not combat then
+    startPulse()
+    if BS and type(BS.syncSecureOverlays) == "function" then
+      pcall(BS.syncSecureOverlays, icon)
+    end
+  end
+end
+
+function BB.refresh()
+  if not BB.attachedIcon and type(wheel.icon) == "table" then
+    BB.attach(wheel.icon)
+  end
+  if not BB.isEnabled() then
+    BB.state = nil
+    BB.applyVisual()
+    return nil
+  end
+  BB.state = BB.scan()
+  BB.applyVisual()
+  return BB.state
+end
+
+BB.refreshPending = false
+function BB.scheduleRefresh()
+  if BB.refreshPending then return end
+  BB.refreshPending = true
+  local function fire()
+    BB.refreshPending = false
+    pcall(BB.refresh)
+  end
+  if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+    pcall(C_Timer.After, BB.DEBOUNCE, fire)
+  elseif type(ns.after) == "function" then
+    pcall(ns.after, BB.DEBOUNCE, fire)
+  else
+    fire()
+  end
+end
+
+-- ------------------------------------------------------ attach to RP icon --
+
+local function applyBadgeFont(fs)
+  if not fs or type(fs.SetFont) ~= "function" then return end
+  local ok, set = pcall(fs.SetFont, fs, "Fonts\\FRIZQT__.TTF", 11, "SLUG")
+  if not ok or set == false then
+    pcall(fs.SetFont, fs, "Fonts\\FRIZQT__.TTF", 11, "")
+  end
+  try(fs.SetShadowOffset, fs, 1, -1)
+  try(fs.SetShadowColor, fs, 0, 0, 0, 0.96)
+  try(fs.SetJustifyH, fs, "CENTER")
+  try(fs.SetJustifyV, fs, "MIDDLE")
+  try(fs.SetTextColor, fs, 1.00, 0.95, 0.72, 1)
+end
+
+-- Attaches class-colored rim glow, 24x24 corner ability-icon badge, count pill, tooltip hooks,
+-- and combat-safe UIParent secure overlay onto FantasyForceRpIcon.
+function BB.attach(icon)
+  if type(icon) ~= "table" then return nil end
+  if BB.attachedIcon == icon and BB.badge then return BB.badge end
+
+  BB.attachedIcon = icon
+
+  -- 1. Soft class-colored rim glow behind FantasyForceRpIcon
+  local glow = icon:CreateTexture(nil, "BACKGROUND", nil, -2)
+  glow:SetPoint("CENTER", icon, "CENTER", 0, 0)
+  glow:SetTexture(wheel.DISC_TEX)
+  glow:SetSize(wheel.ICON * 1.85, wheel.ICON * 1.85)
+  try(glow.SetBlendMode, glow, "ADD")
+  glow:SetAlpha(0)
+  glow:Hide()
+  BB.glow = glow
+
+  local glowRing = icon:CreateTexture(nil, "BACKGROUND", nil, -1)
+  glowRing:SetPoint("CENTER", icon, "CENTER", 0, 0)
+  glowRing:SetTexture(wheel.RING_TEX)
+  glowRing:SetSize(wheel.ICON * 1.14, wheel.ICON * 1.14)
+  try(glowRing.SetBlendMode, glowRing, "ADD")
+  glowRing:SetAlpha(0)
+  glowRing:Hide()
+  BB.glowRing = glowRing
+
+  -- 2. Crisp 24x24 corner ability-icon visual badge (plain Button, NEVER SecureActionButtonTemplate!)
+  local badge = newFrame("Button", BB.BADGE_NAME, icon)
+  if not badge then return nil end
+  BB.badge = badge
+  BB.pulseFrame = badge
+  badge.ffPieTip = true
+
+  local baseLvl = num(try(icon.GetFrameLevel, icon), 20)
+  badge:SetSize(BB.BADGE_SIZE, BB.BADGE_SIZE)
+  badge:SetPoint("CENTER", icon, "TOPRIGHT", -2, -2)
+  try(badge.SetFrameLevel, badge, baseLvl + 6)
+  badge:EnableMouse(true)
+  try(badge.RegisterForClicks, badge, "LeftButtonUp")
+
+  badge.bg = badge:CreateTexture(nil, "BACKGROUND", nil, 0)
+  badge.bg:SetPoint("CENTER", badge, "CENTER", 0, 0)
+  badge.bg:SetSize(BB.BADGE_SIZE, BB.BADGE_SIZE)
+  badge.bg:SetTexture(wheel.DISC_TEX)
+  try(badge.bg.SetVertexColor, badge.bg, 0.06, 0.04, 0.03, 0.96)
+
+  badge.icon = badge:CreateTexture(nil, "ARTWORK", nil, 1)
+  badge.icon:SetPoint("CENTER", badge, "CENTER", 0, 0)
+  badge.icon:SetSize(BB.ICON_SIZE, BB.ICON_SIZE)
+  badge.icon:SetTexCoord(BB.CROP, 1 - BB.CROP, BB.CROP, 1 - BB.CROP)
+
+  badge.ring = badge:CreateTexture(nil, "OVERLAY", nil, 1)
+  badge.ring:SetPoint("CENTER", badge, "CENTER", 0, 0)
+  badge.ring:SetSize(BB.BADGE_SIZE, BB.BADGE_SIZE)
+  badge.ring:SetTexture(wheel.RING_TEX)
+
+  badge.hl = badge:CreateTexture(nil, "HIGHLIGHT", nil, 2)
+  badge.hl:SetPoint("CENTER", badge, "CENTER", 0, 0)
+  badge.hl:SetSize(BB.BADGE_SIZE + 4, BB.BADGE_SIZE + 4)
+  badge.hl:SetTexture(wheel.DISC_TEX)
+  try(badge.hl.SetBlendMode, badge.hl, "ADD")
+  badge.hl:SetAlpha(0.38)
+
+  badge:SetScript("OnEnter", function(self) pcall(BB.showTooltip, self) end)
+  badge:SetScript("OnLeave", function() pcall(BB.hideTooltip) end)
+
+  -- 3. Crisp count pill at BOTTOMRIGHT of badge
+  local pill = newFrame("Frame", nil, badge)
+  if pill then
+    pill:EnableMouse(false)
+    pill:SetSize(BB.PILL_H, BB.PILL_H)
+    pill:SetPoint("CENTER", badge, "BOTTOMRIGHT", 1, 0)
+    try(pill.SetFrameLevel, pill, baseLvl + 10)
+
+    pill.bg = pill:CreateTexture(nil, "BACKGROUND", nil, 0)
+    pill.bg:SetAllPoints(pill)
+    pill.bg:SetTexture(wheel.DISC_TEX)
+    try(pill.bg.SetVertexColor, pill.bg, 0.05, 0.035, 0.025, 0.96)
+
+    pill.ring = pill:CreateTexture(nil, "OVERLAY", nil, 1)
+    pill.ring:SetAllPoints(pill)
+    pill.ring:SetTexture(wheel.RING_TEX)
+
+    local fs = pill:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    try(fs.SetDrawLayer, fs, "OVERLAY", 2)
+    applyBadgeFont(fs)
+    fs:SetPoint("CENTER", pill, "CENTER", 0, 0)
+
+    pill.text = fs
+    BB.countBadge = pill
+    BB.countText = fs
+  end
+
+  badge:Hide()
+
+  -- 4. Hook FantasyForceRpIcon lifecycle & tooltip (HookScript ONLY!)
+  if type(icon.HookScript) == "function" then
+    pcall(icon.HookScript, icon, "OnShow", function()
+      pcall(BB.refresh)
+    end)
+    pcall(icon.HookScript, icon, "OnHide", function()
+      BB.stopPulse()
+      if BS and type(BS.syncSecureOverlays) == "function" and not BB.inCombat() then
+        pcall(BS.syncSecureOverlays, icon)
+      end
+    end)
+    pcall(icon.HookScript, icon, "OnDragStop", function()
+      if BS and type(BS.syncSecureOverlays) == "function" and not BB.inCombat() then
+        pcall(BS.syncSecureOverlays, icon)
+      end
+    end)
+    pcall(icon.HookScript, icon, "OnEnter", function(self)
+      if wheel.isOpen or not BB.isEnabled() then return end
+      local tt = GameTooltip
+      if not (tt and try(tt.IsShown, tt) and try(tt.IsOwned, tt, self)) then return end
+      local st = BB.state or BB.scan()
+      if not (st and st.spellName) then return end
+      local c = st.classColor or { r = 1, g = 0.82, b = 0 }
+      local n = floor(num(st.missingTotal, 0))
+      local suffix = n > 1 and (" (" .. tostring(n) .. ")") or ""
+      try(tt.AddLine, tt, "Buff needed: " .. st.spellName .. suffix, c.r, c.g, c.b, true)
+      if type(st.needs) == "table" and #st.needs > 1 then
+        local extra = #st.needs - 1
+        try(tt.AddLine, tt, "+" .. tostring(extra) .. " more buff" .. (extra > 1 and "s" or "")
+          .. " needed — click the corner badge.", 1, 0.82, 0, true)
+      else
+        try(tt.AddLine, tt, "Click the corner badge to cast.", 1, 0.82, 0, true)
+      end
+      try(tt.Show, tt)
+    end)
+  end
+
+  -- 5. Combat-safe UIParent SecureActionButtonTemplate overlay (ZERO secure descendants on icon or badge!)
+  if BS and type(BS.attachSecureOverlay) == "function" then
+    local ov = BS.attachSecureOverlay(icon, badge, BB.OVERLAY_NAME, {
+      clicks = "AnyUp",
+      strata = "MEDIUM",
+      level = baseLvl + 15,
+      clearMacroOnCombat = true,
+      shouldShow = function()
+        return BB.isEnabled() and BB.state ~= nil and not BB.inCombat()
+      end,
+      onCreated = function(ov)
+        BB.overlay = ov
+      end,
+      preClick = function(self)
+        if BB.inCombat() then return end
+        local line, pick = B.upNow()
+        BB.pendingPick = pick
+        BB.pendingCast = false
+        if type(line) == "string" and line ~= "" and type(pick) == "table" then
+          try(self.SetAttribute, self, "type", "macro")
+          try(self.SetAttribute, self, "macrotext", line)
+          BB.pendingCast = true
+          B.watchStart(nil, pick)
+        else
+          try(self.SetAttribute, self, "type", nil)
+          try(self.SetAttribute, self, "macrotext", "")
+        end
+      end,
+      postClick = function(self)
+        local sent, preOom = false, false
+        if B.watching then
+          sent, preOom = B.watchStop()
+        end
+        local pick = BB.pendingPick
+        local cast = BB.pendingCast
+        BB.pendingPick = nil
+        BB.pendingCast = false
+        if pick then
+          rp.castOn = pick.line and pick or nil
+          pcall(B.upDone, pick, cast, sent, preOom)
+          rp.castOn = nil
+        end
+        if not BB.inCombat() then
+          try(self.SetAttribute, self, "type", nil)
+          try(self.SetAttribute, self, "macrotext", "")
+        end
+        pcall(BB.refresh)
+        BB.scheduleRefresh()
+      end,
+      onCombatClick = function()
+        if type(print_) == "function" then
+          print_(B.FIGHT or "Buffs wait till the fight's over.")
+        end
+      end,
+    })
+    BB.overlay = ov
+  end
+
+  pcall(BB.refresh)
+  return badge
+end
+
+-- ---------------------------------------------------------- icon hooks & events --
+
+if type(wheel.icon) == "table" then
+  pcall(BB.attach, wheel.icon)
+end
+
+if type(wheel.makeIcon) == "function" and not wheel._ffBuffBadgeMakeHook then
+  wheel._ffBuffBadgeMakeHook = true
+  local origMakeIcon = wheel.makeIcon
+  wheel.makeIcon = function(...)
+    local b = origMakeIcon(...)
+    if type(b) == "table" then pcall(BB.attach, b) end
+    return b
+  end
+end
+
+if type(rp.showIcon) == "function" and not rp._ffBuffBadgeShowHook then
+  rp._ffBuffBadgeShowHook = true
+  local origShowIcon = rp.showIcon
+  rp.showIcon = function(on, ...)
+    local res = origShowIcon(on, ...)
+    if type(wheel.icon) == "table" then pcall(BB.attach, wheel.icon) end
+    pcall(BB.refresh)
+    return res
+  end
+end
+
+local function isWatchedAuraUnit(unit)
+  if secret(unit) or type(unit) ~= "string" then return false end
+  return unit == "player" or unit == "target"
+    or unit:match("^party%d+$") ~= nil
+    or unit:match("^raid%d+$") ~= nil
+end
+
+local ev = newFrame("Frame")
+BB.eventFrame = ev
+if ev then
+  for _, e in ipairs({
+    "PLAYER_LOGIN",
+    "PLAYER_ENTERING_WORLD",
+    "UNIT_AURA",
+    "GROUP_ROSTER_UPDATE",
+    "SPELLS_CHANGED",
+    "PLAYER_SPECIALIZATION_CHANGED",
+    "PLAYER_REGEN_ENABLED",
+    "PLAYER_REGEN_DISABLED",
+    "UNIT_SPELLCAST_SUCCEEDED",
+    "ZONE_CHANGED_NEW_AREA",
+  }) do
+    pcall(ev.RegisterEvent, ev, e)
+  end
+
+  ev:SetScript("OnEvent", function(_, event, arg1)
+    if event == "UNIT_AURA" then
+      if not isWatchedAuraUnit(arg1) then return end
+      BB.scheduleRefresh()
+      return
+    end
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+      if secret(arg1) or arg1 ~= "player" then return end
+      BB.scheduleRefresh()
+      return
+    end
+    if event == "PLAYER_REGEN_DISABLED" then
+      BB.combatMode = true
+      pcall(BB.applyVisual)
+      return
+    end
+    if event == "PLAYER_REGEN_ENABLED" then
+      BB.combatMode = false
+      pcall(BB.refresh)
+      return
+    end
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+      if type(wheel.icon) == "table" then pcall(BB.attach, wheel.icon) end
+      BB.scheduleRefresh()
+      return
+    end
+    BB.scheduleRefresh()
+  end)
+end
