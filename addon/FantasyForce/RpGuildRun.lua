@@ -32,6 +32,7 @@ GR.CHANCE_ROLE = 0.25
 GR.CHANCE_CRAFTER = 0.15
 GR.CHANCE_OLD_FRIENDS = 0.25
 GR.RAPPORT_CAP = 200
+GR.RAID_ROSTER_DEBOUNCE = 2.5
 
 GR.VOICES = {
   "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim",
@@ -274,6 +275,7 @@ function GR.resetSession()
   GR._sessionSeen = {}
   GR._instanceSeen = {}
   GR._lastInstanceZone = nil
+  GR._raidRosterGen = (GR._raidRosterGen or 0) + 1
 end
 
 local function getSync()
@@ -435,6 +437,25 @@ local function scanTeammateNames()
   local prefix, limit = groupScanSpec()
   if not prefix or limit <= 0 then return nil end
   local names, seen = {}, {}
+  if prefix == "raid" and type(GetRaidRosterInfo) == "function" then
+    local rawMe = safeCall(UnitName, "player")
+    local meClean = (not GR.isSecret(rawMe)) and stripRealm(rawMe) or nil
+    local meLow = meClean and strlower(meClean) or nil
+    for i = 1, limit do
+      local ok, rawName, _, _, _, _, _, _, online = pcall(GetRaidRosterInfo, i)
+      if ok and not GR.isSecret(rawName) and type(rawName) == "string" then
+        local conn = (GR.isSecret(online) or online ~= false)
+        if conn then
+          local clean = stripRealm(rawName)
+          if clean and (not meLow or strlower(clean) ~= meLow) and not seen[clean] then
+            seen[clean] = true
+            names[#names + 1] = clean
+          end
+        end
+      end
+    end
+    return names
+  end
   for i = 1, limit do
     local u = prefix .. i
     local ex = safeCall(UnitExists, u)
@@ -481,6 +502,32 @@ function GR.rapportTier(name)
   return "stranger"
 end
 
+local function processRosterUpdate()
+  local nGroup = safeNum(safeCall(GetNumGroupMembers), nil)
+  if nGroup ~= nil and nGroup == 0 then
+    GR.resetSession()
+    return
+  end
+  local names = scanTeammateNames()
+  if not names or #names == 0 then
+    GR.resetSession()
+    return
+  end
+  local bonds = bondDB(true)
+  if not bonds then return end
+  local stamp, zone = epochNow(), currentZoneName()
+  local changed = false
+  for _, nm in ipairs(names) do
+    if not GR._sessionSeen[nm] then
+      GR._sessionSeen[nm] = true
+      local rec = ensureBondRecord(bonds, nm, stamp, zone)
+      rec.groups = rec.groups + 1
+      changed = true
+    end
+  end
+  if changed then trimBondCap(bonds) end
+end
+
 function GR.onEvent(event, a1, a2, a3, a4, a5)
   if event == "GROUP_LEFT" then
     GR.resetSession()
@@ -488,24 +535,29 @@ function GR.onEvent(event, a1, a2, a3, a4, a5)
   end
   if event == "GROUP_ROSTER_UPDATE" then
     local nGroup = safeNum(safeCall(GetNumGroupMembers), nil)
-    local names = scanTeammateNames()
-    if (nGroup ~= nil and nGroup == 0) or not names or #names == 0 then
+    if nGroup ~= nil and nGroup == 0 then
       GR.resetSession()
       return
     end
-    local bonds = bondDB(true)
-    if not bonds then return end
-    local stamp, zone = epochNow(), currentZoneName()
-    local changed = false
-    for _, nm in ipairs(names) do
-      if not GR._sessionSeen[nm] then
-        GR._sessionSeen[nm] = true
-        local rec = ensureBondRecord(bonds, nm, stamp, zone)
-        rec.groups = rec.groups + 1
-        changed = true
+    local inRaid = safeCall(IsInRaid)
+    if not GR.isSecret(inRaid) and inRaid == true then
+      GR._raidRosterGen = (GR._raidRosterGen or 0) + 1
+      local gen = GR._raidRosterGen
+      local delay = tonumber(GR.RAID_ROSTER_DEBOUNCE) or 2.5
+      local function runDebounced()
+        if gen ~= GR._raidRosterGen then return end
+        processRosterUpdate()
       end
+      if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+        pcall(C_Timer.After, delay, runDebounced)
+      elseif type(ns) == "table" and type(ns.after) == "function" then
+        pcall(ns.after, delay, runDebounced)
+      else
+        runDebounced()
+      end
+      return
     end
-    if changed then trimBondCap(bonds) end
+    processRosterUpdate()
     return
   end
   if event == "ZONE_CHANGED_NEW_AREA" then
@@ -650,28 +702,57 @@ function GR.isGoated(name, dbOverride)
   return false
 end
 
-local function mainFromGuildRosterNote(clean)
+local function buildGuildRosterNoteMap()
   local S = getSync()
   if not (S and type(S.mainFromNote) == "function") then return nil end
   if type(GetNumGuildMembers) ~= "function" or type(GetGuildRosterInfo) ~= "function" then return nil end
   local total = safeNum(safeCall(GetNumGuildMembers), 0) or 0
   if total <= 0 then return nil end
-  local names, note = {}, nil
-  local targetLow = strlower(clean)
+  local names, notes = {}, {}
   for i = 1, total do
     local ok, rawName, _, _, _, _, _, rawNote = pcall(GetGuildRosterInfo, i)
     if ok and not GR.isSecret(rawName) and type(rawName) == "string" then
       local nm = stripRealm(rawName)
       if nm then
         names[#names + 1] = nm
-        if strlower(nm) == targetLow and not GR.isSecret(rawNote) and type(rawNote) == "string" and trim(rawNote) ~= "" then
-          note = rawNote
+        if not GR.isSecret(rawNote) and type(rawNote) == "string" and trim(rawNote) ~= "" then
+          notes[strlower(nm)] = rawNote
         end
       end
     end
   end
+  return { names = names, notes = notes }
+end
+
+local function resolveMainIndex(db, cache)
+  if type(cache) == "table" then
+    if not cache.idxBuilt then
+      cache.idx = buildMainIndexRO(db)
+      cache.idxBuilt = true
+    end
+    return cache.idx
+  end
+  return buildMainIndexRO(db)
+end
+
+local function mainFromGuildRosterNote(clean, cache)
+  local S = getSync()
+  if not (S and type(S.mainFromNote) == "function") then return nil end
+  local rosterMap
+  if type(cache) == "table" then
+    if not cache.rosterBuilt then
+      cache.rosterMap = buildGuildRosterNoteMap()
+      cache.rosterBuilt = true
+    end
+    rosterMap = cache.rosterMap
+  else
+    rosterMap = buildGuildRosterNoteMap()
+  end
+  if not rosterMap then return nil end
+  local targetLow = strlower(clean)
+  local note = rosterMap.notes[targetLow]
   if not note then return nil end
-  local okM, found = pcall(S.mainFromNote, note, names, clean)
+  local okM, found = pcall(S.mainFromNote, note, rosterMap.names, clean)
   if okM and type(found) == "string" then
     local m = stripRealm(found)
     if m and m ~= "" and strlower(m) ~= targetLow then return m end
@@ -680,13 +761,13 @@ local function mainFromGuildRosterNote(clean)
 end
 
 -- Returns main character name when `name` is an alt of another main (strictly read-only), else nil.
-function GR.mainOf(name, dbOverride)
+function GR.mainOf(name, dbOverride, cache)
   if GR.isSecret(name) or type(name) ~= "string" then return nil end
   local clean = stripRealm(name)
   if not clean then return nil end
   local cleanLow = strlower(clean)
   local db = readGuildDB(dbOverride)
-  local idx = buildMainIndexRO(db)
+  local idx = resolveMainIndex(db, cache)
   local entry = lookupIndexEntry(idx, clean)
   if entry and type(entry.main) == "string" then
     local m = stripRealm(entry.main)
@@ -699,7 +780,7 @@ function GR.mainOf(name, dbOverride)
       if m and m ~= "" and strlower(m) ~= cleanLow then return m end
     end
   end
-  return mainFromGuildRosterNote(clean)
+  return mainFromGuildRosterNote(clean, cache)
 end
 
 local function extractRoleFromList(roles)
@@ -718,7 +799,7 @@ local function extractRoleFromList(roles)
 end
 
 -- Detects a guildmate's active tank or healer role via UnitGroupRolesAssigned or synced account roles (read-only).
-function GR.roleFor(name, unit, dbOverride)
+function GR.roleFor(name, unit, dbOverride, cache)
   if type(unit) == "string" and unit ~= "" and type(UnitGroupRolesAssigned) == "function" then
     local r = safeCall(UnitGroupRolesAssigned, unit)
     if not GR.isSecret(r) and type(r) == "string" then
@@ -733,7 +814,7 @@ function GR.roleFor(name, unit, dbOverride)
   if not clean then return nil end
   local db = readGuildDB(dbOverride)
   local S = getSync()
-  local idx = buildMainIndexRO(db)
+  local idx = resolveMainIndex(db, cache)
   local entry = lookupIndexEntry(idx, clean)
   if entry and type(entry.char) == "table" then
     local direct = extractRoleFromList(entry.char.roles)
@@ -791,7 +872,7 @@ local function scanProfList(list, bestName, bestSkill)
 end
 
 -- Returns a guildmate's primary crafting profession from FantasyForceDB.accounts / crafters (strictly read-only).
-function GR.professionOf(name, dbOverride)
+function GR.professionOf(name, dbOverride, cache)
   if GR.isSecret(name) or type(name) ~= "string" then return nil end
   local clean = stripRealm(name)
   if not clean then return nil end
@@ -799,7 +880,7 @@ function GR.professionOf(name, dbOverride)
   if type(db) ~= "table" then return nil end
   local bestName, bestSkill = nil, -1
 
-  local idx = buildMainIndexRO(db)
+  local idx = resolveMainIndex(db, cache)
   local entry = lookupIndexEntry(idx, clean)
   if entry and type(entry.char) == "table" then
     bestName, bestSkill = scanProfList(entry.char.profs, bestName, bestSkill)
@@ -958,12 +1039,13 @@ function GR.scanGroup(targetUnit)
 
   local altMates, guildTanks, guildHealers, crafterMates = {}, {}, {}, {}
   local tankSet, healerSet = {}, {}
+  local scanCache = {}
   for _, m in ipairs(guildMates) do
-    local mainName = GR.mainOf(m)
+    local mainName = GR.mainOf(m, nil, scanCache)
     if mainName then
       altMates[#altMates + 1] = { mate = m, main = mainName }
     end
-    local role = GR.roleFor(m, mateUnit[m])
+    local role = GR.roleFor(m, mateUnit[m], nil, scanCache)
     if role == "tank" then
       guildTanks[#guildTanks + 1] = m
       tankSet[m] = true
@@ -971,7 +1053,7 @@ function GR.scanGroup(targetUnit)
       guildHealers[#guildHealers + 1] = m
       healerSet[m] = true
     end
-    local prof = GR.professionOf(m)
+    local prof = GR.professionOf(m, nil, scanCache)
     if prof then
       crafterMates[#crafterMates + 1] = { mate = m, prof = prof }
     end
@@ -1171,7 +1253,7 @@ function GR.poolFor(sitKey, ctx)
   if ctx.isGuildMajority == true then
     local guestPool = GR.GUEST_SITS[key]
     if guestPool and ctx.hasGuests == true and ctx.targetIsHostile ~= true then
-      if hasGoated then
+      if hasGoated and guestPool == "guest_welcome" then
         return "goated_guest", GR.CHANCE_GOATED_GUEST
       end
       return guestPool, GR.CHANCE_GUEST

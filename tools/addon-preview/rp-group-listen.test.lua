@@ -185,13 +185,14 @@ do
   end
 
   -- Optional ns.RpBossLootDB lookup support
+  local origBossLootDB = Z.ns.RpBossLootDB
   Z.ns.RpBossLootDB = {
     { id = 16686, name = "Custom Arcane Diadem", zone = "scholomance", bossKey = "gandling" },
   }
   local dbRes = GL.parseMessage("hoping for custom arcane diadem tonight", "Mira", "MAGE", "Scholomance")
   check(dbRes and dbRes.wants and #dbRes.wants == 1 and dbRes.wants[1].itemName == "Custom Arcane Diadem",
     "Layer 2 resolves items from ns.RpBossLootDB when loaded")
-  Z.ns.RpBossLootDB = nil
+  Z.ns.RpBossLootDB = origBossLootDB
 end
 
 -- ================================================================ PART 4 ==
@@ -318,6 +319,27 @@ do
   check(gen and gen.wants and #gen.wants == 1, "Generic slot wish recorded when no iconic drop matches")
   check(gen.wants[1].itemName == nil and gen.wants[1].fallback == "that belt",
     "Generic slot fallback is 'that belt', got " .. tostring(gen.wants[1].fallback))
+
+  -- [MEDIUM-1] matchBossLootDB iterates BOSSES[bossKey].drops explicitly and NEVER matches boss names as items!
+  local dr = GL.parseMessage("need Deathcharger's Reins", "Grom", "WARRIOR", "Stratholme")
+  check(dr and dr.wants and #dr.wants == 1 and dr.wants[1].itemID == 13335
+    and dr.wants[1].itemName == "Deathcharger's Reins",
+    "Plain-text 'need Deathcharger's Reins' matches drop 13335 from RpBossLootDB.BOSSES.rivendare.drops")
+
+  local rb = GL.parseMessage("need Runeblade of Baron Rivendare", "Grom", "WARRIOR", "Stratholme")
+  check(rb and rb.wants and #rb.wants == 1 and rb.wants[1].itemID == 13505
+    and rb.wants[1].itemName == "Runeblade of Baron Rivendare" and rb.wants[1].bossKey == "rivendare",
+    "Plain-text RpBossLootDB-only drop 'Runeblade of Baron Rivendare' matches drop 13505 with bossKey rivendare")
+
+  local boss1 = GL.parseMessage("here for Baron Rivendare", "Grom", "WARRIOR", "Stratholme")
+  check(not (boss1 and boss1.wants and #boss1.wants > 0),
+    "Boss name 'here for Baron Rivendare' must NOT record a boss as a desired loot item, got: "
+      .. tostring(boss1 and boss1.wants and boss1.wants[1] and boss1.wants[1].itemName))
+
+  local boss2 = GL.parseMessage("need Ragnaros", "Grom", "WARRIOR", "Molten Core")
+  check(not (boss2 and boss2.wants and #boss2.wants > 0),
+    "Boss name 'need Ragnaros' must NOT record a boss as a desired loot item, got: "
+      .. tostring(boss2 and boss2.wants and boss2.wants[1] and boss2.wants[1].itemName))
 end
 
 -- ================================================================ PART 5 ==

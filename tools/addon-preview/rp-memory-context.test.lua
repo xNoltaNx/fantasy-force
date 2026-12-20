@@ -560,6 +560,15 @@ do
   C.group.members[1].far = false
   C.group.members[1].power = 4000 -- 80%
   check(CCS.lowHealerMana() == nil, "80% mana healer does not trigger lowHealerMana")
+  -- [MEDIUM-3] Explicit DAMAGER / TANK hybrid (Shadow Priest, Ret Paladin, Ele Shaman, Bear Druid) NOT flagged as healer!
+  C.group.members = {
+    { name = "Shadowkin", class = "PRIEST", role = "DAMAGER", power = 500, powerMax = 5000, powerType = 0, dead = false, far = false },
+    { name = "Bearbro", class = "DRUID", role = "TANK", power = 500, powerMax = 5000, powerType = 0, dead = false, far = false },
+  }
+  check(CCS.lowHealerMana() == nil, "explicit DAMAGER Priest / TANK Druid ignored by lowHealerMana")
+  C.group.members[3] = { name = "RealHeals", class = "PALADIN", role = "HEALER", power = 600, powerMax = 5000, powerType = 0, dead = false, far = false }
+  local hmRole = CCS.lowHealerMana()
+  check(hmRole ~= nil and hmRole.name == "RealHeals", "explicit HEALER Paladin still detected by lowHealerMana")
   C.group = nil
 
   -- Signal 4: Battle-Worn Durability (< 35%) on Rest, Comfort, Onward
@@ -631,6 +640,25 @@ do
     "dungeon at midday -> nil (no outdoor sun/time leak in dungeon)")
   check(CCS.timeClimateKey({ zone = "Elwynn Forest", key = nil, inInstance = false }, 7) == "time_dawn",
     "outdoor zone at dawn -> time_dawn")
+  -- [MEDIUM-3] Indoors shelter guard: never emit outdoor sky emotes inside inns, caves, Undercity, Ironforge
+  check(CCS.timeClimateKey({ zone = "Elwynn Forest", key = nil, inInstance = false, indoors = true }, 7) == nil,
+    "indoors zoneInfo at dawn -> nil")
+  check(CCS.timeClimateKey({ zone = "Undercity", key = nil, inInstance = false, indoors = true }, 23) == nil,
+    "indoors zoneInfo at night -> nil")
+  local origIndoors = C.env.IsIndoors
+  C.env.IsIndoors = function() return true end
+  check(CCS.timeClimateKey({ zone = "Ironforge", key = nil, inInstance = false }, 19) == nil,
+    "live IsIndoors() == true suppresses dusk sky key")
+  check(CCS.timeClimateKey({ zone = "Elwynn Forest", key = nil, inInstance = false }, 7) == nil,
+    "live IsIndoors() == true suppresses dawn sky key")
+  local SEC_IN = { __sec = true }
+  local origSec = C.env.issecretvalue
+  C.env.issecretvalue = function(v) return v == SEC_IN end
+  C.env.IsIndoors = function() return SEC_IN end
+  check(CCS.timeClimateKey({ zone = "Elwynn Forest", key = nil, inInstance = false }, 7) == "time_dawn",
+    "secret IsIndoors() fails open safely without error")
+  C.env.issecretvalue = origSec
+  C.env.IsIndoors = origIndoors
 
   -- Signal 6B: Guild vs PUG Camaraderie
   C.group = {

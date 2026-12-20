@@ -479,20 +479,32 @@ local function matchBossLootDB(padded)
   local db = type(ns) == "table" and ns.RpBossLootDB
   if type(db) ~= "table" then return nil end
   local best, bestLen = nil, 0
-  local function consider(entry)
-    if type(entry) ~= "table" or type(entry.name) ~= "string" then return end
-    local nk = GL.normText(entry.name)
+  local function consider(drop, bossKey, bossZone)
+    if type(drop) ~= "table" or type(drop.name) ~= "string" then return end
+    if type(drop.drops) == "table" then return end
+    local nk = GL.normText(drop.name)
     if #nk > bestLen and hasPhrase(padded, nk) then
-      best, bestLen = entry, #nk
+      bestLen = #nk
+      best = {
+        id = drop.id,
+        name = drop.name,
+        slot = drop.slot,
+        zone = drop.zone or bossZone,
+        bossKey = drop.bossKey or bossKey,
+      }
     end
   end
-  for _, v in pairs(db) do
-    if type(v) == "table" then
-      if type(v.name) == "string" then
-        consider(v)
-      else
-        for _, sub in pairs(v) do consider(sub) end
+  if type(db.BOSSES) == "table" then
+    for bossKey, boss in pairs(db.BOSSES) do
+      if type(boss) == "table" and type(boss.drops) == "table" then
+        for _, drop in ipairs(boss.drops) do
+          consider(drop, bossKey, boss.zone)
+        end
       end
+    end
+  else
+    for _, item in ipairs(db) do
+      consider(item)
     end
   end
   return best

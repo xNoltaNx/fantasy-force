@@ -1029,6 +1029,8 @@ function rp.locationInfo()
   local instType = (not isSecret(rawInstType) and type(rawInstType) == "string" and rawInstType ~= "") and rawInstType or "none"
   local rawRest = type(IsResting) == "function" and try(IsResting) or nil
   local resting = (not isSecret(rawRest)) and rawRest == true
+  local rawIndoors = type(IsIndoors) == "function" and try(IsIndoors) or nil
+  local indoors = (not isSecret(rawIndoors)) and rawIndoors == true
   local info = {
     zone = zone,
     subZone = subZone,
@@ -1036,6 +1038,7 @@ function rp.locationInfo()
     inInstance = inInst,
     instType = instType,
     resting = resting,
+    indoors = indoors,
   }
   local ZL = ns.RpZoneLines
   info.key = ZL and type(ZL.classify) == "function" and ZL.classify(info) or nil

@@ -195,6 +195,9 @@ function CS.lowHealerMana()
             local clsKey = safeStr(cls) and strupper(cls) or nil
             local pType = type(UnitPowerType) == "function" and safeNum(safeCall(UnitPowerType, u), nil) or nil
             local isHealer = (role == "HEALER") or (clsKey ~= nil and HEALER_CLASSES[clsKey] == true and (pType == nil or pType == 0))
+            if role == "DAMAGER" or role == "TANK" then
+              isHealer = false
+            end
             if isHealer then
               local cur = safeNum(safeCall(UnitPower, u, 0), nil)
               local mx = safeNum(safeCall(UnitPowerMax, u, 0), nil)
@@ -273,20 +276,35 @@ function CS.timeBucket(hourOverride)
   return "night"
 end
 
+local function isIndoorsNow(zoneInfo)
+  if type(zoneInfo) == "table" then
+    if zoneInfo.indoors == true then return true end
+    if zoneInfo.indoors == false then return false end
+  end
+  if type(IsIndoors) == "function" then
+    local v = safeCall(IsIndoors)
+    if not isSecret(v) and v then return true end
+  end
+  return false
+end
+
 function CS.timeClimateKey(zoneInfo, hourOverride)
   local bucket = CS.timeBucket(hourOverride)
   if not bucket then return nil end
   local inInst = type(zoneInfo) == "table" and zoneInfo.inInstance == true
+  if inInst then
+    if bucket == "night" then return "climate_late_dungeon" end
+    return nil
+  end
+  if isIndoorsNow(zoneInfo) then
+    return nil
+  end
   local zKey = type(zoneInfo) == "table" and zoneInfo.key or nil
   if not zKey and type(zoneInfo) == "table" then
     local ZL = type(ns) == "table" and ns.RpZoneLines
     zKey = ZL and type(ZL.classify) == "function" and ZL.classify(zoneInfo) or nil
   end
 
-  if inInst then
-    if bucket == "night" then return "climate_late_dungeon" end
-    return nil
-  end
   if zKey == "snow" and (bucket == "night" or bucket == "dusk") then
     return "climate_snow_night"
   end

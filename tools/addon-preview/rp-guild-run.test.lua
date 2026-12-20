@@ -1347,10 +1347,16 @@ do
     local gCtx = LGR.scanGroup()
     check(gCtx.goatedGuest == "Starlord", "scanGroup detects goatedGuest Starlord")
     local gpHello, gcHello = LGR.poolFor("hello", gCtx)
+    local gpWelc, gcWelc = LGR.poolFor("welcome", gCtx)
     local gpBye, gcBye = LGR.poolFor("bye", gCtx)
+    local gpThanks, gcThanks = LGR.poolFor("thanks", gCtx)
     local gpVic, gcVic = LGR.poolFor("victory", gCtx)
     check(gpHello == "goated_guest" and gcHello == 0.70, "goated guest upgrades hello to goated_guest at 0.70")
-    check(gpBye == "goated_guest" and gcBye == 0.70, "goated guest upgrades bye to goated_guest at 0.70")
+    check(gpWelc == "goated_guest" and gcWelc == 0.70, "goated guest upgrades welcome to goated_guest at 0.70")
+    check(gpBye == "guest_farewell" and gcBye == 0.55,
+      "goated guest keeps bye on guest_farewell at 0.50 (never start-of-run hype): got " .. tostring(gpBye))
+    check(gpThanks == "guest_farewell" and gcThanks == 0.55,
+      "goated guest keeps thanks on guest_farewell at 0.50 (never start-of-run hype): got " .. tostring(gpThanks))
     check(gpVic == "goated_guest" and gcVic == 0.70, "goated guest upgrades victory to goated_guest at 0.70")
 
     LGR.resetCooldown()
@@ -1450,6 +1456,71 @@ do
   check(serializeValue(L.env.FantasyForceDB.goated) == beforeGoated, "ZERO mutation of FantasyForceDB.goated")
   check(serializeValue(L.env.FantasyForceDB.accounts) == beforeAccounts, "ZERO mutation of FantasyForceDB.accounts")
   check(serializeValue(L.env.FantasyForceDB.crafters) == beforeCrafters, "ZERO mutation of FantasyForceDB.crafters")
+
+  -- [PERF] GR.scanGroup computes mainIndex and guild roster notes at most ONCE per call in a large guild raid!
+  do
+    local members = {}
+    for i = 1, 15 do
+      members[i] = { name = "RaidMate" .. i, class = "MAGE", inMyGuild = true, guild = "Fantasy Force" }
+    end
+    members[1] = { name = "Lilmor", class = "WARRIOR", inMyGuild = true, guild = "Fantasy Force" }
+    members[2] = { name = "NoteAlt", class = "ROGUE", inMyGuild = true, guild = "Fantasy Force" }
+    L.group = { raid = true, members = members }
+
+    local mainIdxCalls, rosterCalls = 0, 0
+    local origMainIdx = L.ns.Sync.mainIndex
+    local origGetNumGuild = L.env.GetNumGuildMembers
+    L.ns.Sync.mainIndex = function(...)
+      mainIdxCalls = mainIdxCalls + 1
+      return origMainIdx(...)
+    end
+    L.env.GetNumGuildMembers = function(...)
+      rosterCalls = rosterCalls + 1
+      return origGetNumGuild(...)
+    end
+    local okPerf, perfCtx = pcall(LGR.scanGroup)
+    L.ns.Sync.mainIndex = origMainIdx
+    L.env.GetNumGuildMembers = origGetNumGuild
+    L.group = nil
+    check(okPerf and type(perfCtx) == "table", "large raid scanGroup succeeds")
+    check(#perfCtx.altMates == 2, "large raid scanGroup still resolves both Lilmor and NoteAlt, got " .. #perfCtx.altMates)
+    check(mainIdxCalls <= 1, "GR.scanGroup must build mainIndex at most ONCE per call, got " .. mainIdxCalls)
+    check(rosterCalls <= 1, "GR.scanGroup must scan GetNumGuildMembers at most ONCE per call, got " .. rosterCalls)
+  end
+
+  -- [HIGH-2] Raid GROUP_ROSTER_UPDATE storm coalesces via trailing timer and makes ZERO UnitExists calls!
+  do
+    GR.resetSession()
+    local raidMembers = {}
+    for i = 1, 20 do
+      raidMembers[i] = { name = "RaidPal" .. i, class = "MAGE", inMyGuild = true, guild = "Fantasy Force" }
+    end
+    Z.group = { raid = true, members = raidMembers }
+    local existsCalls, raidRosterCalls = 0, 0
+    local origUE = Z.env.UnitExists
+    local origGRRI = Z.env.GetRaidRosterInfo
+    Z.env.UnitExists = function(...)
+      existsCalls = existsCalls + 1
+      return origUE(...)
+    end
+    Z.env.GetRaidRosterInfo = function(...)
+      raidRosterCalls = raidRosterCalls + 1
+      return origGRRI(...)
+    end
+    for _ = 1, 15 do
+      Z.fire("GROUP_ROSTER_UPDATE")
+      run(0.2)
+    end
+    run(5)
+    Z.env.UnitExists = origUE
+    Z.env.GetRaidRosterInfo = origGRRI
+    Z.group = nil
+    check(existsCalls == 0, "raid GROUP_ROSTER_UPDATE burst makes 0 UnitExists calls, got " .. existsCalls)
+    check(raidRosterCalls > 0 and raidRosterCalls <= 80,
+      "raid GROUP_ROSTER_UPDATE burst coalesces GetRaidRosterInfo scans (got " .. raidRosterCalls .. ")")
+    check(GR.rapportRecord("RaidPal1") ~= nil and GR.rapportRecord("RaidPal1").groups >= 1,
+      "debounced raid rapport scan still records raid teammates cleanly")
+  end
 end
 
 check(#Z.blocked == 0, "zero blocked actions")

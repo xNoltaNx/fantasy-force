@@ -583,6 +583,37 @@ do
   check(O.ns.rpBuffBadge.scan() == nil and not O.ns.rpBuffBadge.badge:IsShown(),
     "out-of-range allies leave badge cleanly hidden")
 
+  -- [HIGH-2] Hidden RP icon skips GROUP_ROSTER_UPDATE scans (0 UnitExists calls); visible icon coalesces raid bursts!
+  local H = mk("HiddenRaidMage", "MAGE", {
+    showIcon = false,
+    known = { ["Arcane Intellect"] = true },
+  })
+  H.env.IsInRaid = function() return true end
+  H.env.GetNumGroupMembers = function() return 40 end
+  local hiddenExists = 0
+  local origHUE = H.env.UnitExists
+  H.env.UnitExists = function(...) hiddenExists = hiddenExists + 1 return origHUE(...) end
+  for _ = 1, 20 do H.fire("GROUP_ROSTER_UPDATE") run(0.25) end
+  run(5)
+  H.env.UnitExists = origHUE
+  check(hiddenExists == 0, "hidden RP icon makes 0 UnitExists calls during 40-man raid roster storm, got " .. hiddenExists)
+
+  local R40 = mk("RaidBuffMage", "MAGE", {
+    showIcon = true,
+    known = { ["Arcane Intellect"] = true },
+    auras = { ["Arcane Intellect"] = 1500 },
+  })
+  R40.env.IsInRaid = function() return true end
+  R40.env.GetNumGroupMembers = function() return 40 end
+  local raidScans = 0
+  local origScan = R40.ns.rpBuffBadge.scan
+  R40.ns.rpBuffBadge.scan = function(...) raidScans = raidScans + 1 return origScan(...) end
+  for _ = 1, 20 do R40.fire("GROUP_ROSTER_UPDATE") run(0.20) end
+  run(3)
+  R40.ns.rpBuffBadge.scan = origScan
+  check(raidScans >= 1 and raidScans <= 4,
+    "visible RP icon coalesces 20 raid GROUP_ROSTER_UPDATE events over 4s to <=4 scans, got " .. raidScans)
+
   auditCleanTree(L, icon, "LateMage FantasyForceRpIcon")
   check(#FakeGame.tainted(L) == 0, "zero taint on late creation")
   check(#L.blocked == 0, "zero blocked on late creation")

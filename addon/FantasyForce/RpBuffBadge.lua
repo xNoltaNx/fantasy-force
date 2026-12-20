@@ -22,6 +22,7 @@ local tconcat = table.concat
 
 local BB = {
   DEBOUNCE = 0.20,
+  RAID_DEBOUNCE = 1.50,
   PULSE_MIN = 0.45,
   PULSE_MAX = 0.90,
   PULSE_SPEED = 2.6,
@@ -589,7 +590,8 @@ function BB.refresh()
   if not BB.attachedIcon and type(wheel.icon) == "table" then
     BB.attach(wheel.icon)
   end
-  if not BB.isEnabled() then
+  local icon = BB.attachedIcon
+  if not BB.isEnabled() or not (icon and try(icon.IsShown, icon)) then
     BB.state = nil
     BB.applyVisual()
     return nil
@@ -600,17 +602,21 @@ function BB.refresh()
 end
 
 BB.refreshPending = false
-function BB.scheduleRefresh()
+function BB.scheduleRefresh(delay)
+  if not BB.isEnabled() then return end
+  local icon = BB.attachedIcon or (type(wheel.icon) == "table" and wheel.icon or nil)
+  if not (icon and try(icon.IsShown, icon)) then return end
   if BB.refreshPending then return end
   BB.refreshPending = true
+  local wait = (type(delay) == "number" and delay > 0) and delay or BB.DEBOUNCE
   local function fire()
     BB.refreshPending = false
     pcall(BB.refresh)
   end
   if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-    pcall(C_Timer.After, BB.DEBOUNCE, fire)
+    pcall(C_Timer.After, wait, fire)
   elseif type(ns.after) == "function" then
-    pcall(ns.after, BB.DEBOUNCE, fire)
+    pcall(ns.after, wait, fire)
   else
     fire()
   end
@@ -881,7 +887,13 @@ if ev then
   ev:SetScript("OnEvent", function(_, event, arg1)
     if event == "UNIT_AURA" then
       if not isWatchedAuraUnit(arg1) then return end
-      BB.scheduleRefresh()
+      local isRaidUnit = type(arg1) == "string" and arg1:match("^raid%d+$") ~= nil
+      BB.scheduleRefresh(isRaidUnit and BB.RAID_DEBOUNCE or BB.DEBOUNCE)
+      return
+    end
+    if event == "GROUP_ROSTER_UPDATE" then
+      local inRaid = sbool(try(IsInRaid), false)
+      BB.scheduleRefresh(inRaid and BB.RAID_DEBOUNCE or BB.DEBOUNCE)
       return
     end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
