@@ -1,13 +1,15 @@
--- FantasyForce Guild-Majority Group Awareness, Guest Welcome/Thanks & Named Guildmate Banter (RpGuildRun.lua):
--- Detects when the player is in a strict guild-majority party or raid (dynamically reading the player's own live
--- guild via GetGuildInfo("player"), WoW Forever 12.0 issecretvalue-safe), distinguishes fellow guildmates from
--- non-guild guests, rotates guildmate names via a lightweight session-only shuffle bag, and supplies 312 unique
--- hand-crafted lines across all 13 RP voices x 6 pools:
---   guest_welcome, guest_farewell, guild_social, guild_battle, guild_victory, guild_farewell.
+-- FantasyForce Guild-Run Awareness, 2-FF Wingman, Periodic Cooldown, Rapport Ladder & Living Guild Signals (RpGuildRun.lua):
+-- Detects guild-majority runs, 2-FF wingman pairings, and recurring non-guild friends (dynamically reading the player's
+-- own live guild via GetGuildInfo("player"), WoW Forever 12.0 issecretvalue-safe), enforces a periodic cooldown gate
+-- (90s general / 45s guest, bypassed by manual /rp guildrun), tracks 4-tier character-to-character rapport in
+-- FantasyForceCharDB.rpGuildBond, reads FantasyForceDB.goated / accounts / crafters strictly read-only, and supplies
+-- 494 unique hand-crafted lines across all 13 RP voices x 13 pools:
+--   guest_welcome, guest_farewell, guild_social, guild_battle, guild_victory, guild_farewell,
+--   goated_guest, alt_banter, guild_tank, guild_healer, guild_crafter, familiar_friend, old_friends.
 --
 -- CRITICAL ACCENT SAFETY: Race words & race accents run FIRST via RpVoices.make while {guild}, {mate}, {mate2},
--- {mates}, and {guest} remain protected brace placeholders; exact raw names are substituted AFTER accenting so
--- guild and player names like "Fantasy Force", "Theodora", "Friend", or "Great" are never mutated.
+-- {mates}, {guest}, {main}, {tank}, {healer}, {prof}, and {ally} remain protected brace placeholders; exact raw names
+-- are substituted AFTER accenting so guild, player, main, and profession names are never mutated.
 
 local _, ns = ...
 local GR = (type(ns) == "table" and ns.RpGuildRun) or {}
@@ -15,11 +17,21 @@ if type(ns) == "table" then ns.RpGuildRun = GR end
 
 local type, ipairs, pairs, pcall, tostring, tonumber = type, ipairs, pairs, pcall, tostring, tonumber
 local floor = math.floor
+local sort = table.sort
 local strlower, strupper, strsub = string.lower, string.upper, string.sub
 
 GR.LIMIT = 253
-GR.CHANCE_GUEST = 0.50
+GR.COOLDOWN = 90
+GR.GUEST_COOLDOWN = 45
+GR.CHANCE_GUEST = 0.55
+GR.CHANCE_GOATED_GUEST = 0.70
 GR.CHANCE_BANTER = 0.38
+GR.CHANCE_WINGMAN = 0.25
+GR.CHANCE_ALT = 0.20
+GR.CHANCE_ROLE = 0.25
+GR.CHANCE_CRAFTER = 0.15
+GR.CHANCE_OLD_FRIENDS = 0.25
+GR.RAPPORT_CAP = 200
 
 GR.VOICES = {
   "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim",
@@ -28,6 +40,7 @@ GR.VOICES = {
 
 GR.POOLS = {
   "guest_welcome", "guest_farewell", "guild_social", "guild_battle", "guild_victory", "guild_farewell",
+  "goated_guest", "alt_banter", "guild_tank", "guild_healer", "guild_crafter", "familiar_friend", "old_friends",
 }
 
 GR.GUEST_SITS = {
@@ -67,9 +80,75 @@ local HOSTILE_BLOCKED_SITS = {
   victory = true,
 }
 
+local GUEST_POOLS = {
+  guest_welcome = true,
+  guest_farewell = true,
+  goated_guest = true,
+}
+
+local ALT_SITS = {
+  hello = true,
+  joke = true,
+  laugh = true,
+  comfort = true,
+  rest = true,
+  allgood = true,
+  victory = true,
+  grats = true,
+  wish = true,
+}
+
+local CRAFTER_SITS = {
+  rest = true,
+  victory = true,
+  wish = true,
+}
+
+local RAPPORT_SITS = {
+  hello = true,
+  welcome = true,
+  joke = true,
+  laugh = true,
+  comfort = true,
+  rest = true,
+  allgood = true,
+  victory = true,
+  grats = true,
+  wish = true,
+}
+
+local ROLE_SITS = {
+  onward = "tank",
+  fight = "tank",
+  taunt = "tank",
+  rest = "healer",
+  thanks = "healer",
+  victory = "either",
+  grats = "either",
+}
+
+local CRAFT_PROFS = {
+  alchemy = "Alchemy",
+  enchanting = "Enchanting",
+  blacksmithing = "Blacksmithing",
+  tailoring = "Tailoring",
+  engineering = "Engineering",
+  leatherworking = "Leatherworking",
+  cooking = "Cooking",
+}
+GR.CRAFT_PROFS = CRAFT_PROFS
+
 -- Session-only shuffle bags so repeated calls rotate naturally across guildmates and guests.
 GR._mateBag = { left = {}, last = nil }
 GR._guestBag = { left = {}, last = nil }
+GR._tankBag = { left = {}, last = nil }
+GR._healerBag = { left = {}, last = nil }
+GR._friendBag = { left = {}, last = nil }
+GR._lastAutoAt = nil
+GR._lastGuestAt = nil
+GR._sessionSeen = {}
+GR._instanceSeen = {}
+GR._lastInstanceZone = nil
 
 local function trim(s)
   if type(s) ~= "string" then return "" end
@@ -181,6 +260,572 @@ end
 function GR.resetBags()
   GR._mateBag = { left = {}, last = nil }
   GR._guestBag = { left = {}, last = nil }
+  GR._tankBag = { left = {}, last = nil }
+  GR._healerBag = { left = {}, last = nil }
+  GR._friendBag = { left = {}, last = nil }
+end
+
+function GR.resetCooldown()
+  GR._lastAutoAt = nil
+  GR._lastGuestAt = nil
+end
+
+function GR.resetSession()
+  GR._sessionSeen = {}
+  GR._instanceSeen = {}
+  GR._lastInstanceZone = nil
+end
+
+local function getSync()
+  if type(ns) == "table" then
+    return ns.Sync or ns.sync
+  end
+  return nil
+end
+
+local function nowSec()
+  return safeNum(safeCall(GetTime), 0) or 0
+end
+
+local function epochNow()
+  local t = safeNum(safeCall(time), nil)
+  if type(t) == "number" and t > 0 then return t end
+  return nowSec()
+end
+
+local function currentZoneName()
+  local z = safeCall(GetRealZoneText)
+  if not GR.isSecret(z) and type(z) == "string" and trim(z) ~= "" then return trim(z) end
+  local z2 = safeCall(GetZoneText)
+  if not GR.isSecret(z2) and type(z2) == "string" and trim(z2) ~= "" then return trim(z2) end
+  return nil
+end
+
+local function charDB(create)
+  if type(ns) == "table" and ns.rp and type(ns.rp.charDB) == "function" then
+    local ok, cdb = pcall(ns.rp.charDB)
+    if ok and type(cdb) == "table" then return cdb end
+  end
+  if type(ns) == "table" and ns.AccentChat and type(ns.AccentChat.charDB) == "function" then
+    local ok, cdb = pcall(ns.AccentChat.charDB)
+    if ok and type(cdb) == "table" then return cdb end
+  end
+  if type(FantasyForceCharDB) == "table" then return FantasyForceCharDB end
+  if create then
+    FantasyForceCharDB = {}
+    return FantasyForceCharDB
+  end
+  return nil
+end
+
+-- Opt-out toggle persisted in FantasyForceCharDB.rpGuildRun (default true unless explicitly false).
+function GR.enabled()
+  local cdb = charDB(false)
+  if type(cdb) == "table" and cdb.rpGuildRun == false then return false end
+  return true
+end
+
+function GR.setEnabled(on)
+  local cdb = charDB(true)
+  local flag = (on ~= false) and true or false
+  if type(cdb) == "table" then cdb.rpGuildRun = flag end
+  return flag
+end
+
+function GR.slashToggle(arg)
+  local sub = strlower(trim(arg))
+  if sub == "on" or sub == "1" or sub == "true" then
+    GR.setEnabled(true)
+    return "Guild-run banter is ON: periodic guild camaraderie and guest welcomes are active."
+  elseif sub == "off" or sub == "0" or sub == "false" then
+    GR.setEnabled(false)
+    return "Guild-run banter is OFF: automatic guild-run blending is paused (/rp guildrun still works on demand)."
+  elseif sub == "status" then
+    return GR.enabled()
+      and "Guild-run banter is ON: periodic guild camaraderie and guest welcomes are active."
+      or "Guild-run banter is OFF: automatic guild-run blending is paused (/rp guildrun still works on demand)."
+  end
+  return "Usage: /rp guildrun [on|off] (currently " .. (GR.enabled() and "ON" or "OFF") .. ")."
+end
+
+-- Periodic cooldown gate (90s general / 45s guest pools); manual /rp guildrun bypasses this gate.
+function GR.cooldownLeft(poolKey, t)
+  local nowT = type(t) == "number" and t or nowSec()
+  local isGuest = GUEST_POOLS[poolKey] == true
+  local cd = isGuest and (tonumber(GR.GUEST_COOLDOWN) or 45) or (tonumber(GR.COOLDOWN) or 90)
+  local last
+  if isGuest then
+    if type(GR._lastGuestAt) == "number" and type(GR._lastAutoAt) == "number" then
+      last = GR._lastGuestAt > GR._lastAutoAt and GR._lastGuestAt or GR._lastAutoAt
+    else
+      last = GR._lastGuestAt or GR._lastAutoAt
+    end
+  else
+    last = GR._lastAutoAt
+  end
+  if type(last) ~= "number" then return 0 end
+  local dt = nowT - last
+  if dt < 0 then return 0 end
+  if dt < cd then return cd - dt end
+  return 0
+end
+
+function GR.markAutoFired(poolKey, t)
+  local nowT = type(t) == "number" and t or nowSec()
+  GR._lastAutoAt = nowT
+  if GUEST_POOLS[poolKey] == true then
+    GR._lastGuestAt = nowT
+  end
+end
+
+-- ========================================================== RAPPORT LADDER ==
+-- Silently tracks character-to-character group history in FantasyForceCharDB.rpGuildBond
+-- for BOTH guildmates and recurring non-guild friends, capped at GR.RAPPORT_CAP (200) entries.
+
+local function bondDB(create)
+  local cdb = charDB(create)
+  if type(cdb) ~= "table" then return nil end
+  if type(cdb.rpGuildBond) ~= "table" then
+    if not create then return nil end
+    cdb.rpGuildBond = {}
+  end
+  return cdb.rpGuildBond
+end
+
+local function trimBondCap(bonds)
+  if type(bonds) ~= "table" then return end
+  local cap = tonumber(GR.RAPPORT_CAP) or 200
+  local keys = {}
+  for k, v in pairs(bonds) do
+    if type(k) == "string" and type(v) == "table" then
+      keys[#keys + 1] = k
+    else
+      bonds[k] = nil
+    end
+  end
+  if #keys <= cap then return end
+  sort(keys, function(a, b)
+    local ta = tonumber(bonds[a] and bonds[a].lastSeen) or 0
+    local tb = tonumber(bonds[b] and bonds[b].lastSeen) or 0
+    if ta ~= tb then return ta < tb end
+    return a < b
+  end)
+  local drop = #keys - cap
+  for i = 1, drop do
+    bonds[keys[i]] = nil
+  end
+end
+
+local function ensureBondRecord(bonds, name, stamp, zone)
+  local rec = bonds[name]
+  if type(rec) ~= "table" then
+    rec = { groups = 0, runs = 0, bosses = 0, lastSeen = stamp, lastZone = zone }
+    bonds[name] = rec
+  else
+    rec.groups = tonumber(rec.groups) or 0
+    rec.runs = tonumber(rec.runs) or 0
+    rec.bosses = tonumber(rec.bosses) or 0
+    rec.lastSeen = stamp
+    if zone then rec.lastZone = zone end
+  end
+  return rec
+end
+
+local function scanTeammateNames()
+  local prefix, limit = groupScanSpec()
+  if not prefix or limit <= 0 then return nil end
+  local names, seen = {}, {}
+  for i = 1, limit do
+    local u = prefix .. i
+    local ex = safeCall(UnitExists, u)
+    if not GR.isSecret(ex) and ex then
+      local isSelf = safeCall(UnitIsUnit, u, "player")
+      if not GR.isSecret(isSelf) and not isSelf then
+        local conn = true
+        if type(UnitIsConnected) == "function" then
+          local c = safeCall(UnitIsConnected, u)
+          if GR.isSecret(c) or c == false then conn = false end
+        end
+        if conn then
+          local rawName = safeCall(UnitName, u)
+          local clean = (not GR.isSecret(rawName)) and stripRealm(rawName) or nil
+          if clean and not seen[clean] then
+            seen[clean] = true
+            names[#names + 1] = clean
+          end
+        end
+      end
+    end
+  end
+  return names
+end
+
+function GR.rapportRecord(name)
+  if GR.isSecret(name) or type(name) ~= "string" then return nil end
+  local clean = stripRealm(name)
+  if not clean then return nil end
+  local bonds = bondDB(false)
+  if type(bonds) ~= "table" then return nil end
+  local rec = bonds[clean]
+  return type(rec) == "table" and rec or nil
+end
+
+function GR.rapportTier(name)
+  local rec = GR.rapportRecord(name)
+  if type(rec) ~= "table" then return "stranger" end
+  local g = tonumber(rec.groups) or 0
+  local b = tonumber(rec.bosses) or 0
+  if g >= 8 or b >= 15 then return "ride_or_die" end
+  if g >= 4 or b >= 6 then return "trusted" end
+  if g >= 2 or b >= 2 then return "familiar" end
+  return "stranger"
+end
+
+function GR.onEvent(event, a1, a2, a3, a4, a5)
+  if event == "GROUP_LEFT" then
+    GR.resetSession()
+    return
+  end
+  if event == "GROUP_ROSTER_UPDATE" then
+    local nGroup = safeNum(safeCall(GetNumGroupMembers), nil)
+    local names = scanTeammateNames()
+    if (nGroup ~= nil and nGroup == 0) or not names or #names == 0 then
+      GR.resetSession()
+      return
+    end
+    local bonds = bondDB(true)
+    if not bonds then return end
+    local stamp, zone = epochNow(), currentZoneName()
+    local changed = false
+    for _, nm in ipairs(names) do
+      if not GR._sessionSeen[nm] then
+        GR._sessionSeen[nm] = true
+        local rec = ensureBondRecord(bonds, nm, stamp, zone)
+        rec.groups = rec.groups + 1
+        changed = true
+      end
+    end
+    if changed then trimBondCap(bonds) end
+    return
+  end
+  if event == "ZONE_CHANGED_NEW_AREA" then
+    local inInst = safeCall(IsInInstance)
+    if GR.isSecret(inInst) or inInst ~= true then
+      GR._instanceSeen = {}
+      GR._lastInstanceZone = nil
+      return
+    end
+    local zone = currentZoneName()
+    if zone ~= GR._lastInstanceZone then
+      GR._instanceSeen = {}
+      GR._lastInstanceZone = zone
+    end
+    local names = scanTeammateNames()
+    if not names or #names == 0 then return end
+    local bonds = bondDB(true)
+    if not bonds then return end
+    local stamp = epochNow()
+    local changed = false
+    for _, nm in ipairs(names) do
+      if not GR._instanceSeen[nm] then
+        GR._instanceSeen[nm] = true
+        local rec = ensureBondRecord(bonds, nm, stamp, zone)
+        rec.runs = rec.runs + 1
+        changed = true
+      end
+    end
+    if changed then trimBondCap(bonds) end
+    return
+  end
+  if event == "ENCOUNTER_END" then
+    if GR.isSecret(a5) or (a5 ~= 1 and a5 ~= true) then return end
+    local names = scanTeammateNames()
+    if not names or #names == 0 then return end
+    local bonds = bondDB(true)
+    if not bonds then return end
+    local stamp, zone = epochNow(), currentZoneName()
+    for _, nm in ipairs(names) do
+      local rec = ensureBondRecord(bonds, nm, stamp, zone)
+      rec.bosses = rec.bosses + 1
+    end
+    trimBondCap(bonds)
+    return
+  end
+end
+
+-- Single lightweight read-only addon event frame (zero Blizzard global/frame writes, zero auto-chat).
+do
+  if not GR._eventFrame and type(CreateFrame) == "function" then
+    local ok, f = pcall(CreateFrame, "Frame")
+    if ok and f then
+      for _, ev in ipairs({ "GROUP_ROSTER_UPDATE", "GROUP_LEFT", "ZONE_CHANGED_NEW_AREA", "ENCOUNTER_END" }) do
+        pcall(f.RegisterEvent, f, ev)
+      end
+      pcall(f.SetScript, f, "OnEvent", function(_, event, a1, a2, a3, a4, a5)
+        pcall(GR.onEvent, event, a1, a2, a3, a4, a5)
+      end)
+      GR._eventFrame = f
+    end
+  end
+end
+
+-- =============================================== LIVING GUILD SIGNALS (RO) ==
+-- Strictly read-only lookups against FantasyForceDB (zero mutation of FantasyForceDB!).
+
+local function readGuildDB(dbOverride)
+  if type(dbOverride) == "table" then return dbOverride end
+  if type(FantasyForceDB) == "table" then return FantasyForceDB end
+  return nil
+end
+
+local function collectAccountsRO(db)
+  if type(db) ~= "table" then return nil end
+  local merged, any = {}, false
+  if type(db.shared) == "table" and type(db.shared.accounts) == "table" then
+    for id, a in pairs(db.shared.accounts) do
+      merged[id] = a
+      any = true
+    end
+  end
+  if type(db.accounts) == "table" then
+    for id, a in pairs(db.accounts) do
+      merged[id] = a
+      any = true
+    end
+  end
+  return any and merged or nil
+end
+
+local function lookupIndexEntry(index, clean)
+  if type(index) ~= "table" or not clean then return nil end
+  local e = index[clean]
+  if type(e) == "table" then return e end
+  local low = strlower(clean)
+  for k, v in pairs(index) do
+    if type(k) == "string" and strlower(k) == low and type(v) == "table" then return v end
+  end
+  return nil
+end
+
+local function buildMainIndexRO(db)
+  local S = getSync()
+  local accounts = collectAccountsRO(db)
+  if not accounts then return nil end
+  if S and type(S.mainIndex) == "function" then
+    local ok, idx = pcall(S.mainIndex, accounts)
+    if ok and type(idx) == "table" then return idx end
+  end
+  local idx = {}
+  for id, a in pairs(accounts) do
+    if type(a) == "table" and type(a.chars) == "table" then
+      for _, c in ipairs(a.chars) do
+        if type(c) == "table" and type(c.name) == "string" and c.name ~= "" then
+          idx[c.name] = { main = a.main, account = id, char = c }
+        end
+      end
+    end
+  end
+  return idx
+end
+
+-- True when non-guild player has an active GOATED mark in FantasyForceDB.goated (strictly read-only).
+function GR.isGoated(name, dbOverride)
+  if GR.isSecret(name) or type(name) ~= "string" then return false end
+  local clean = stripRealm(name)
+  if not clean then return false end
+  local db = readGuildDB(dbOverride)
+  if type(db) ~= "table" or type(db.goated) ~= "table" then return false end
+  local g = db.goated
+  local low = strlower(clean)
+  local S = getSync()
+  local kKey = (S and type(S.kosKey) == "function") and safeCall(S.kosKey, clean) or nil
+  local entry = g[clean]
+  if entry == nil then entry = g[low] end
+  if entry == nil and type(kKey) == "string" and kKey ~= "" then entry = g[kKey] end
+  if entry == true then return true end
+  if type(entry) == "table" then
+    local st = type(entry.state) == "string" and strlower(entry.state) or ""
+    if st == "goated" or st == "g" then return true end
+  end
+  return false
+end
+
+local function mainFromGuildRosterNote(clean)
+  local S = getSync()
+  if not (S and type(S.mainFromNote) == "function") then return nil end
+  if type(GetNumGuildMembers) ~= "function" or type(GetGuildRosterInfo) ~= "function" then return nil end
+  local total = safeNum(safeCall(GetNumGuildMembers), 0) or 0
+  if total <= 0 then return nil end
+  local names, note = {}, nil
+  local targetLow = strlower(clean)
+  for i = 1, total do
+    local ok, rawName, _, _, _, _, _, rawNote = pcall(GetGuildRosterInfo, i)
+    if ok and not GR.isSecret(rawName) and type(rawName) == "string" then
+      local nm = stripRealm(rawName)
+      if nm then
+        names[#names + 1] = nm
+        if strlower(nm) == targetLow and not GR.isSecret(rawNote) and type(rawNote) == "string" and trim(rawNote) ~= "" then
+          note = rawNote
+        end
+      end
+    end
+  end
+  if not note then return nil end
+  local okM, found = pcall(S.mainFromNote, note, names, clean)
+  if okM and type(found) == "string" then
+    local m = stripRealm(found)
+    if m and m ~= "" and strlower(m) ~= targetLow then return m end
+  end
+  return nil
+end
+
+-- Returns main character name when `name` is an alt of another main (strictly read-only), else nil.
+function GR.mainOf(name, dbOverride)
+  if GR.isSecret(name) or type(name) ~= "string" then return nil end
+  local clean = stripRealm(name)
+  if not clean then return nil end
+  local cleanLow = strlower(clean)
+  local db = readGuildDB(dbOverride)
+  local idx = buildMainIndexRO(db)
+  local entry = lookupIndexEntry(idx, clean)
+  if entry and type(entry.main) == "string" then
+    local m = stripRealm(entry.main)
+    if m and m ~= "" and strlower(m) ~= cleanLow then return m end
+  end
+  if type(db) == "table" and type(db.mainOf) == "table" then
+    local mRaw = db.mainOf[clean]
+    if type(mRaw) == "string" then
+      local m = stripRealm(mRaw)
+      if m and m ~= "" and strlower(m) ~= cleanLow then return m end
+    end
+  end
+  return mainFromGuildRosterNote(clean)
+end
+
+local function extractRoleFromList(roles)
+  if type(roles) ~= "table" then return nil end
+  local hasTank, hasHealer = false, false
+  for _, r in ipairs(roles) do
+    if type(r) == "string" then
+      local rl = strlower(r)
+      if rl == "tank" then hasTank = true
+      elseif rl == "healer" then hasHealer = true end
+    end
+  end
+  if hasTank then return "tank" end
+  if hasHealer then return "healer" end
+  return nil
+end
+
+-- Detects a guildmate's active tank or healer role via UnitGroupRolesAssigned or synced account roles (read-only).
+function GR.roleFor(name, unit, dbOverride)
+  if type(unit) == "string" and unit ~= "" and type(UnitGroupRolesAssigned) == "function" then
+    local r = safeCall(UnitGroupRolesAssigned, unit)
+    if not GR.isSecret(r) and type(r) == "string" then
+      local ru = strupper(r)
+      if ru == "TANK" then return "tank" end
+      if ru == "HEALER" then return "healer" end
+      if ru == "DAMAGER" then return nil end
+    end
+  end
+  if GR.isSecret(name) or type(name) ~= "string" then return nil end
+  local clean = stripRealm(name)
+  if not clean then return nil end
+  local db = readGuildDB(dbOverride)
+  local S = getSync()
+  local idx = buildMainIndexRO(db)
+  local entry = lookupIndexEntry(idx, clean)
+  if entry and type(entry.char) == "table" then
+    local direct = extractRoleFromList(entry.char.roles)
+    if direct then return direct end
+    if S and type(S.rolesFor) == "function" then
+      local ok, rr = pcall(S.rolesFor, entry.char)
+      if ok then
+        local derived = extractRoleFromList(rr)
+        if derived then return derived end
+      end
+    end
+  end
+  if type(db) == "table" and type(db.characters) == "table" and type(db.characters[clean]) == "table" then
+    local rec = db.characters[clean]
+    if S and type(S.rolesFor) == "function" then
+      local ok, rr = pcall(S.rolesFor, rec)
+      if ok then
+        local derived = extractRoleFromList(rr)
+        if derived then return derived end
+      end
+    end
+    local direct = extractRoleFromList(rec.roles)
+    if direct then return direct end
+  end
+  return nil
+end
+
+local function bestCraftProf(bestName, bestSkill, profName, skill)
+  if type(profName) ~= "string" then return bestName, bestSkill end
+  local canon = CRAFT_PROFS[strlower(trim(profName))]
+  if not canon then return bestName, bestSkill end
+  local sk = tonumber(skill) or 0
+  if not bestName or sk > bestSkill or (sk == bestSkill and canon < bestName) then
+    return canon, sk
+  end
+  return bestName, bestSkill
+end
+
+local function scanProfList(list, bestName, bestSkill)
+  if type(list) ~= "table" then return bestName, bestSkill end
+  for k, v in pairs(list) do
+    if type(v) == "table" then
+      if type(v.name) == "string" then
+        bestName, bestSkill = bestCraftProf(bestName, bestSkill, v.name, v.skill)
+      elseif type(k) == "string" then
+        bestName, bestSkill = bestCraftProf(bestName, bestSkill, k, v.skill)
+      end
+    elseif type(v) == "string" then
+      bestName, bestSkill = bestCraftProf(bestName, bestSkill, v, 0)
+    elseif type(k) == "string" and (type(v) == "number" or v == true) then
+      bestName, bestSkill = bestCraftProf(bestName, bestSkill, k, type(v) == "number" and v or 0)
+    end
+  end
+  return bestName, bestSkill
+end
+
+-- Returns a guildmate's primary crafting profession from FantasyForceDB.accounts / crafters (strictly read-only).
+function GR.professionOf(name, dbOverride)
+  if GR.isSecret(name) or type(name) ~= "string" then return nil end
+  local clean = stripRealm(name)
+  if not clean then return nil end
+  local db = readGuildDB(dbOverride)
+  if type(db) ~= "table" then return nil end
+  local bestName, bestSkill = nil, -1
+
+  local idx = buildMainIndexRO(db)
+  local entry = lookupIndexEntry(idx, clean)
+  if entry and type(entry.char) == "table" then
+    bestName, bestSkill = scanProfList(entry.char.profs, bestName, bestSkill)
+    bestName, bestSkill = scanProfList(entry.char.professions, bestName, bestSkill)
+  end
+
+  local function checkCrafters(tbl)
+    if type(tbl) ~= "table" then return end
+    local rec = tbl[clean]
+    if rec == nil then
+      local low = strlower(clean)
+      for k, v in pairs(tbl) do
+        if type(k) == "string" and strlower(k) == low then rec = v; break end
+      end
+    end
+    if type(rec) == "table" then
+      bestName, bestSkill = scanProfList(rec.professions or rec.profs or rec, bestName, bestSkill)
+    end
+  end
+  checkCrafters(type(db.shared) == "table" and db.shared.crafters or nil)
+  checkCrafters(db.crafters)
+
+  if type(db.characters) == "table" and type(db.characters[clean]) == "table" then
+    bestName, bestSkill = scanProfList(db.characters[clean].professions, bestName, bestSkill)
+  end
+  return bestName
 end
 
 -- Formats up to maxCount (default 3) names cleanly: "A", "A and B", or "A, B, and C".
@@ -215,7 +860,7 @@ function GR.scanGroup(targetUnit)
   end
 
   local guildMates, guests = {}, {}
-  local mateSet, guestSet, seen = {}, {}, {}
+  local mateSet, guestSet, mateUnit, seen = {}, {}, {}, {}
 
   local prefix, limit = groupScanSpec()
   if prefix and limit > 0 then
@@ -251,6 +896,7 @@ function GR.scanGroup(targetUnit)
                 if isMate then
                   guildMates[#guildMates + 1] = clean
                   mateSet[clean] = true
+                  mateUnit[clean] = u
                 else
                   guests[#guests + 1] = clean
                   guestSet[clean] = true
@@ -265,10 +911,11 @@ function GR.scanGroup(targetUnit)
 
   local totalMembers = 1 + #guildMates + #guests
   local guildCount = 1 + #guildMates
-  local isGuildMajority = (playerGuild ~= nil and playerGuild ~= ""
-    and #guildMates >= 1 and (guildCount * 2 > totalMembers)) and true or false
+  local hasGuild = (playerGuild ~= nil and playerGuild ~= "")
+  local isGuildMajority = (hasGuild and #guildMates >= 1 and (guildCount * 2 > totalMembers)) and true or false
+  local isGuildWingman = (hasGuild and #guildMates >= 1 and not isGuildMajority) and true or false
   local hasGuests = #guests >= 1
-  local allGuild = (#guildMates >= 1 and #guests == 0)
+  local allGuild = (hasGuild and #guildMates >= 1 and #guests == 0)
 
   local targetGuest, targetMate, targetIsHostile = nil, nil, false
   local tu = (type(targetUnit) == "string" and targetUnit ~= "") and targetUnit or "target"
@@ -299,6 +946,53 @@ function GR.scanGroup(targetUnit)
     end
   end
 
+  -- Living guild signals (strictly read-only)
+  local goatedGuests, goatedSet = {}, {}
+  for _, g in ipairs(guests) do
+    if GR.isGoated(g) then
+      goatedGuests[#goatedGuests + 1] = g
+      goatedSet[g] = true
+    end
+  end
+  local goatedGuest = (targetGuest and goatedSet[targetGuest]) and targetGuest or goatedGuests[1]
+
+  local altMates, guildTanks, guildHealers, crafterMates = {}, {}, {}, {}
+  local tankSet, healerSet = {}, {}
+  for _, m in ipairs(guildMates) do
+    local mainName = GR.mainOf(m)
+    if mainName then
+      altMates[#altMates + 1] = { mate = m, main = mainName }
+    end
+    local role = GR.roleFor(m, mateUnit[m])
+    if role == "tank" then
+      guildTanks[#guildTanks + 1] = m
+      tankSet[m] = true
+    elseif role == "healer" then
+      guildHealers[#guildHealers + 1] = m
+      healerSet[m] = true
+    end
+    local prof = GR.professionOf(m)
+    if prof then
+      crafterMates[#crafterMates + 1] = { mate = m, prof = prof }
+    end
+  end
+  local guildTank = (targetMate and tankSet[targetMate]) and targetMate or guildTanks[1]
+  local guildHealer = (targetMate and healerSet[targetMate]) and targetMate or guildHealers[1]
+
+  -- Rapport recognition across BOTH guildmates and recurring non-guild friends
+  local oldFriends, familiarFriends = {}, {}
+  local function checkRapport(nm)
+    local tier = GR.rapportTier(nm)
+    if tier == "trusted" or tier == "ride_or_die" then
+      oldFriends[#oldFriends + 1] = nm
+    elseif tier == "familiar" then
+      familiarFriends[#familiarFriends + 1] = nm
+    end
+  end
+  for _, m in ipairs(guildMates) do checkRapport(m) end
+  for _, g in ipairs(guests) do checkRapport(g) end
+  local hasRapport = (#oldFriends > 0 or #familiarFriends > 0)
+
   return {
     guild = playerGuild,
     guildMates = guildMates,
@@ -306,17 +1000,47 @@ function GR.scanGroup(targetUnit)
     totalMembers = totalMembers,
     guildCount = guildCount,
     isGuildMajority = isGuildMajority,
+    isGuildWingman = isGuildWingman,
     hasGuests = hasGuests,
     allGuild = allGuild,
     targetGuest = targetGuest,
     targetMate = targetMate,
     targetIsHostile = targetIsHostile,
+    goatedGuests = goatedGuests,
+    goatedGuest = goatedGuest,
+    altMates = altMates,
+    guildTanks = guildTanks,
+    guildTank = guildTank,
+    guildHealers = guildHealers,
+    guildHealer = guildHealer,
+    crafterMates = crafterMates,
+    oldFriends = oldFriends,
+    familiarFriends = familiarFriends,
+    hasRapport = hasRapport,
   }
 end
 
--- Picks rotated guildmate and guest names for a guild-run line:
---   guild, mate, mate2 (2nd distinct guildmate when #guildMates >= 2), mates (up to 3 formatted), guest.
-function GR.pickNames(ctx, rng)
+local function pickPair(pairsList, preferredMate, rng)
+  if type(pairsList) ~= "table" or #pairsList == 0 then return nil end
+  if type(preferredMate) == "string" and preferredMate ~= "" then
+    for _, item in ipairs(pairsList) do
+      if type(item) == "table" and item.mate == preferredMate then return item end
+    end
+  end
+  return pairsList[roll(rng, #pairsList)]
+end
+
+local function listContains(list, val)
+  if type(list) ~= "table" or not val then return false end
+  for _, v in ipairs(list) do
+    if v == val then return true end
+  end
+  return false
+end
+
+-- Picks rotated guildmate, guest, and living-signal names for a guild-run line:
+--   guild, mate, mate2, mates, guest, main, tank, healer, prof, ally.
+function GR.pickNames(ctx, rng, poolKey)
   if type(ctx) ~= "table" then return {} end
   local guild = (not GR.isSecret(ctx.guild) and type(ctx.guild) == "string" and trim(ctx.guild) ~= "")
     and trim(ctx.guild) or nil
@@ -349,11 +1073,73 @@ function GR.pickNames(ctx, rng)
   local mates = GR.formatList(orderedMates, 3)
 
   local guest
-  if type(ctx.targetGuest) == "string" and ctx.targetGuest ~= "" then
-    guest = ctx.targetGuest
-    GR._guestBag.last = guest
-  elseif #guestList > 0 then
-    guest = drawFromBag(GR._guestBag, guestList, rng)
+  if poolKey == "goated_guest" then
+    local ggList = type(ctx.goatedGuests) == "table" and ctx.goatedGuests or {}
+    if type(ctx.targetGuest) == "string" and listContains(ggList, ctx.targetGuest) then
+      guest = ctx.targetGuest
+    elseif #ggList > 0 then
+      guest = drawFromBag(GR._guestBag, ggList, rng)
+    elseif type(ctx.goatedGuest) == "string" and ctx.goatedGuest ~= "" then
+      guest = ctx.goatedGuest
+    end
+  end
+  if not guest then
+    if type(ctx.targetGuest) == "string" and ctx.targetGuest ~= "" then
+      guest = ctx.targetGuest
+      GR._guestBag.last = guest
+    elseif #guestList > 0 then
+      guest = drawFromBag(GR._guestBag, guestList, rng)
+    end
+  end
+
+  local altPair = pickPair(ctx.altMates, ctx.targetMate, rng)
+  local craftPair = pickPair(ctx.crafterMates, ctx.targetMate, rng)
+  local mainName = altPair and altPair.main or nil
+  local profName = craftPair and craftPair.prof or nil
+
+  local tank
+  local tankList = type(ctx.guildTanks) == "table" and ctx.guildTanks or {}
+  if type(ctx.targetMate) == "string" and listContains(tankList, ctx.targetMate) then
+    tank = ctx.targetMate
+  elseif #tankList > 0 then
+    tank = drawFromBag(GR._tankBag, tankList, rng)
+  elseif type(ctx.guildTank) == "string" and ctx.guildTank ~= "" then
+    tank = ctx.guildTank
+  end
+
+  local healer
+  local healerList = type(ctx.guildHealers) == "table" and ctx.guildHealers or {}
+  if type(ctx.targetMate) == "string" and listContains(healerList, ctx.targetMate) then
+    healer = ctx.targetMate
+  elseif #healerList > 0 then
+    healer = drawFromBag(GR._healerBag, healerList, rng)
+  elseif type(ctx.guildHealer) == "string" and ctx.guildHealer ~= "" then
+    healer = ctx.guildHealer
+  end
+
+  local ally = mate
+  if poolKey == "alt_banter" and altPair then
+    mate = altPair.mate
+    mainName = altPair.main
+    ally = mate
+  elseif poolKey == "guild_crafter" and craftPair then
+    mate = craftPair.mate
+    profName = craftPair.prof
+    ally = mate
+  elseif poolKey == "old_friends" then
+    local ofList = type(ctx.oldFriends) == "table" and ctx.oldFriends or {}
+    local pref = (ctx.targetMate and listContains(ofList, ctx.targetMate) and ctx.targetMate)
+      or (ctx.targetGuest and listContains(ofList, ctx.targetGuest) and ctx.targetGuest)
+      or nil
+    local picked = pref or (#ofList > 0 and drawFromBag(GR._friendBag, ofList, rng)) or mate
+    if picked then mate, ally = picked, picked end
+  elseif poolKey == "familiar_friend" then
+    local ffList = type(ctx.familiarFriends) == "table" and ctx.familiarFriends or {}
+    local pref = (ctx.targetMate and listContains(ffList, ctx.targetMate) and ctx.targetMate)
+      or (ctx.targetGuest and listContains(ffList, ctx.targetGuest) and ctx.targetGuest)
+      or nil
+    local picked = pref or (#ffList > 0 and drawFromBag(GR._friendBag, ffList, rng)) or mate
+    if picked then mate, ally = picked, picked end
   end
 
   return {
@@ -362,30 +1148,141 @@ function GR.pickNames(ctx, rng)
     mate2 = mate2,
     mates = mates,
     guest = guest,
+    main = mainName,
+    tank = tank,
+    healer = healer,
+    prof = profName,
+    ally = ally,
   }
 end
 
 -- Resolves which guild-run pool and blend probability apply for sitKey under ctx, or nil, 0 when inactive.
+-- Only guest_welcome / guest_farewell / goated_guest host lines require strict guild majority;
+-- 2-FF wingman groups trigger named guildmate banter at GR.CHANCE_WINGMAN (0.25), and recurring
+-- non-guild friends trigger familiar_friend / old_friends rapport recognition even in PUGs.
 function GR.poolFor(sitKey, ctx)
-  if type(sitKey) ~= "string" or type(ctx) ~= "table" or ctx.isGuildMajority ~= true then
+  if type(sitKey) ~= "string" or type(ctx) ~= "table" then
     return nil, 0
   end
   local key = strlower(sitKey)
-  local guestPool = GR.GUEST_SITS[key]
-  if guestPool and ctx.hasGuests == true and ctx.targetIsHostile ~= true then
-    return guestPool, GR.CHANCE_GUEST
-  end
-  local banterPool = GR.BANTER_SITS[key]
-  if banterPool then
-    if banterPool == "guild_farewell" and ctx.allGuild ~= true then
-      return nil, 0
+  local hasGoated = (type(ctx.goatedGuest) == "string" and ctx.goatedGuest ~= "")
+    or (type(ctx.goatedGuests) == "table" and #ctx.goatedGuests > 0)
+
+  if ctx.isGuildMajority == true then
+    local guestPool = GR.GUEST_SITS[key]
+    if guestPool and ctx.hasGuests == true and ctx.targetIsHostile ~= true then
+      if hasGoated then
+        return "goated_guest", GR.CHANCE_GOATED_GUEST
+      end
+      return guestPool, GR.CHANCE_GUEST
     end
-    if HOSTILE_BLOCKED_SITS[key] and ctx.targetIsHostile == true then
-      return nil, 0
+    local banterPool = GR.BANTER_SITS[key]
+    if banterPool then
+      if banterPool == "guild_farewell" and ctx.allGuild ~= true then
+        return nil, 0
+      end
+      if HOSTILE_BLOCKED_SITS[key] and ctx.targetIsHostile == true then
+        return nil, 0
+      end
+      if banterPool == "guild_victory" and ctx.hasGuests == true and hasGoated then
+        return "goated_guest", GR.CHANCE_GOATED_GUEST
+      end
+      return banterPool, GR.CHANCE_BANTER
     end
-    return banterPool, GR.CHANCE_BANTER
+    return nil, 0
   end
+
+  if ctx.isGuildWingman == true then
+    local banterPool = GR.BANTER_SITS[key]
+    if banterPool then
+      if banterPool == "guild_farewell" then
+        return nil, 0
+      end
+      if HOSTILE_BLOCKED_SITS[key] and ctx.targetIsHostile == true then
+        return nil, 0
+      end
+      return banterPool, GR.CHANCE_WINGMAN
+    end
+    return nil, 0
+  end
+
+  if ctx.hasRapport == true and RAPPORT_SITS[key] and ctx.targetIsHostile ~= true then
+    if type(ctx.oldFriends) == "table" and #ctx.oldFriends > 0 then
+      return "old_friends", GR.CHANCE_OLD_FRIENDS
+    end
+    if type(ctx.familiarFriends) == "table" and #ctx.familiarFriends > 0 then
+      return "familiar_friend", GR.CHANCE_OLD_FRIENDS
+    end
+  end
+
   return nil, 0
+end
+
+local function hasListOrVal(list, val)
+  return (type(list) == "table" and #list > 0) or (type(val) == "string" and val ~= "")
+end
+
+-- Optionally upgrades a base guild banter pool into one of the living guild / rapport bonus pools:
+--   old_friends / familiar_friend (25%), alt_banter (20%), guild_tank / guild_healer (25%), guild_crafter (15%).
+-- Never upgrades guest host pools (guest_welcome, guest_farewell, goated_guest).
+function GR.spicePool(sitKey, basePool, ctx, rng)
+  if type(sitKey) ~= "string" or type(basePool) ~= "string" or type(ctx) ~= "table" then
+    return basePool
+  end
+  if GUEST_POOLS[basePool] or basePool == "old_friends" or basePool == "familiar_friend" then
+    return basePool
+  end
+  local key = strlower(sitKey)
+  local cands = {}
+
+  if ctx.targetIsHostile ~= true then
+    if RAPPORT_SITS[key] then
+      if type(ctx.oldFriends) == "table" and #ctx.oldFriends > 0 then
+        cands[#cands + 1] = { pool = "old_friends", weight = GR.CHANCE_OLD_FRIENDS }
+      elseif type(ctx.familiarFriends) == "table" and #ctx.familiarFriends > 0 then
+        cands[#cands + 1] = { pool = "familiar_friend", weight = GR.CHANCE_OLD_FRIENDS }
+      end
+    end
+    if ALT_SITS[key] and type(ctx.altMates) == "table" and #ctx.altMates > 0 then
+      cands[#cands + 1] = { pool = "alt_banter", weight = GR.CHANCE_ALT }
+    end
+    if CRAFTER_SITS[key] and type(ctx.crafterMates) == "table" and #ctx.crafterMates > 0 then
+      cands[#cands + 1] = { pool = "guild_crafter", weight = GR.CHANCE_CRAFTER }
+    end
+  end
+
+  local rolePref = ROLE_SITS[key]
+  if rolePref and (not HOSTILE_BLOCKED_SITS[key] or ctx.targetIsHostile ~= true) then
+    local hasTank = hasListOrVal(ctx.guildTanks, ctx.guildTank)
+    local hasHealer = hasListOrVal(ctx.guildHealers, ctx.guildHealer)
+    local rolePool
+    if rolePref == "tank" then
+      rolePool = hasTank and "guild_tank" or (hasHealer and "guild_healer" or nil)
+    elseif rolePref == "healer" then
+      rolePool = hasHealer and "guild_healer" or (hasTank and "guild_tank" or nil)
+    else
+      if hasTank and hasHealer then
+        rolePool = (roll(rng, 2) == 1) and "guild_tank" or "guild_healer"
+      elseif hasTank then
+        rolePool = "guild_tank"
+      elseif hasHealer then
+        rolePool = "guild_healer"
+      end
+    end
+    if rolePool then
+      cands[#cands + 1] = { pool = rolePool, weight = GR.CHANCE_ROLE }
+    end
+  end
+
+  if #cands == 0 then return basePool end
+  local r = (rng or math.random)()
+  if type(r) ~= "number" then return basePool end
+  local acc = 0
+  for _, c in ipairs(cands) do
+    acc = acc + c.weight
+    if r < acc then return c.pool end
+  end
+  return basePool
 end
 
 local QUOTE = '"'
@@ -401,6 +1298,11 @@ function GR.applyNames(text, names, limit)
   local m2Raw = (not GR.isSecret(n.mate2) and type(n.mate2) == "string" and trim(n.mate2) ~= "") and trim(n.mate2) or mRaw
   local msRaw = (not GR.isSecret(n.mates) and type(n.mates) == "string" and trim(n.mates) ~= "") and trim(n.mates) or mRaw
   local guRaw = (not GR.isSecret(n.guest) and type(n.guest) == "string" and trim(n.guest) ~= "") and trim(n.guest) or "friend"
+  local mnRaw = (not GR.isSecret(n.main) and type(n.main) == "string" and trim(n.main) ~= "") and trim(n.main) or mRaw
+  local tkRaw = (not GR.isSecret(n.tank) and type(n.tank) == "string" and trim(n.tank) ~= "") and trim(n.tank) or mRaw
+  local hlRaw = (not GR.isSecret(n.healer) and type(n.healer) == "string" and trim(n.healer) ~= "") and trim(n.healer) or mRaw
+  local prRaw = (not GR.isSecret(n.prof) and type(n.prof) == "string" and trim(n.prof) ~= "") and trim(n.prof) or "craft"
+  local alRaw = (not GR.isSecret(n.ally) and type(n.ally) == "string" and trim(n.ally) ~= "") and trim(n.ally) or mRaw
 
   s = s:gsub("{guild}", function() return gRaw end)
   s = s:gsub("{Guild}", function() return gCap end)
@@ -408,6 +1310,11 @@ function GR.applyNames(text, names, limit)
   s = s:gsub("{mates}", function() return msRaw end)
   s = s:gsub("{mate}", function() return mRaw end)
   s = s:gsub("{guest}", function() return guRaw end)
+  s = s:gsub("{main}", function() return mnRaw end)
+  s = s:gsub("{tank}", function() return tkRaw end)
+  s = s:gsub("{healer}", function() return hlRaw end)
+  s = s:gsub("{prof}", function() return prRaw end)
+  s = s:gsub("{ally}", function() return alRaw end)
 
   local lim = type(limit) == "number" and limit > 0 and limit or (type(ns) == "table" and ns.RpLines and ns.RpLines.LIMIT) or GR.LIMIT
   if #s <= lim then return s end
@@ -960,6 +1867,405 @@ GR.LINES.guild_farewell = {
     { "emote", "bows softly with a warm smile. \"Thank you for such a lovely time, {mate} - see you back in {guild}!\"", "THANK" },
     { "say", "Warmest thanks to {mates}! Full {guild} runs with kind friends mean the world.", "BOW" },
     { "emote", "waves gently in farewell. \"Wishing sweet luck to {mate} and all of {guild} until next time!\"", "NOD" },
+  },
+}
+
+-- ========================================================== GOATED GUEST ==
+-- 26 lines (13 voices x 2): recognizing a GOATED-marked {guest} running with {guild}.
+GR.LINES.goated_guest = {
+  honorable = {
+    { "say", "Word of your valor precedes you across {guild}, {guest} - an honor to fight beside a proven legend!", "SALUTE" },
+    { "emote", "offers a deep salute of respect. \"All of {guild} speaks highly of {guest} - our ranks shine brighter today!\"", "BOW" },
+  },
+  boisterous = {
+    { "say", "OH YEAH! {guild} remembers how {guest} crushes dungeons - this run is already in the bag!", "CHEER" },
+    { "emote", "booms with applause and flexes. \"Look who {guild} landed today - {guest} is certified legendary!\"", "APPLAUD" },
+  },
+  mystic = {
+    { "say", "Bright renown follows {guest} through the halls of {guild} - rare harmony meets our banner today.", "BOW" },
+    { "emote", "inclines the head with luminous regard. \"{guild} holds {guest} in highest esteem; the omens approve!\"", "NOD" },
+  },
+  spiritual = {
+    { "say", "May {spirits} bless {guest} tenfold - {guild} still remembers the grace you brought to our line!", "THANK" },
+    { "emote", "presses a grateful palm to the chest. \"Every tale in {guild} praises {guest} - blessed company indeed!\"", "BOW" },
+  },
+  cunning = {
+    { "say", "Top-tier company already - {guild} keeps a short list of legends, and {guest} is right at the top!", "SALUTE" },
+    { "emote", "flashes an impressed grin. \"Relax, folks - {guild} already vetted {guest}, and the odds just spiked!\"", "CHUCKLE" },
+  },
+  grim = {
+    { "say", "{guild} does not hand out high marks lightly, {guest}. Glad to see your steel on our side again.", "NOD" },
+    { "emote", "gives a crisp, seasoned salute. \"Everyone in {guild} knows {guest} delivers when it gets ugly.\"", "SALUTE" },
+  },
+  jovial = {
+    { "say", "WHOA, {guest} is with us! Everyone in {guild} raves about running with you - this is gonna rule!", "CHEER" },
+    { "emote", "beams and claps happily. \"Instant good vibes when {guild} gets to run with a star like {guest}!\"", "APPLAUD" },
+  },
+  explorer = {
+    { "say", "Famous trailblazer alert! {guild}'s chronicles already have gold stars next to {guest}'s name!", "CHEER" },
+    { "emote", "salutes eagerly with sparkling eyes. \"Best news all day for {guild} - {guest} is back on the expedition!\"", "SALUTE" },
+  },
+  refined = {
+    { "say", "Ah, the celebrated {guest}! {guild} speaks of your exemplary form with genuine admiration.", "BOW" },
+    { "emote", "offers refined, approving applause. \"Sterling reputation across {guild}, {guest} - a privilege as always.\"", "APPLAUD" },
+  },
+  eccentric = {
+    { "say", "SOUND THE TRUMPETS! {guild}'s official Hall of Awesome has {guest} framed in pure glitter!", "CHEER" },
+    { "emote", "bounces eagerly with sparkling eyes. \"Scientific fact in {guild}: adding {guest} doubles the magic!\"", "APPLAUD" },
+  },
+  zealous = {
+    { "say", "Hail to {guest}, whose fierce deeds echo through {guild}! Together we shall blaze through every foe!", "ROAR" },
+    { "emote", "strikes a fervent salute. \"{guild} salutes a true champion in {guest} - glory rides beside us!\"", "SALUTE" },
+  },
+  grizzled = {
+    { "say", "Heard plenty of good words about {guest} back in {guild}. Solid hands make clean runs.", "NOD" },
+    { "emote", "nods with gruff veteran respect. \"Rare to earn {guild}'s gold seal, {guest} - glad you are here.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "Oh, how wonderful to run with {guest}! Everyone in {guild} says the kindest things about you!", "WAVE" },
+    { "emote", "bows with beaming admiration. \"What a blessing for {guild} to share another run with the amazing {guest}!\"", "THANK" },
+  },
+}
+
+-- ============================================================ ALT BANTER ==
+-- 26 lines (13 voices x 2): playful alt-to-main banter naming {mate}, {main}, and {guild}.
+GR.LINES.alt_banter = {
+  honorable = {
+    { "say", "Fine steel on {mate} today - though {guild} knows {main} taught those instincts well!", "SALUTE" },
+    { "emote", "chuckles warmly beneath the helm. \"Do not tell {main}, yet {mate} might steal {guild}'s spotlight tonight!\"", "CHUCKLE" },
+  },
+  boisterous = {
+    { "say", "HAHA! Good seeing {mate} stretch those legs for {guild} - do not tell {main} we are having more fun!", "LAUGH" },
+    { "emote", "roars with a wide grin. \"Look out {guild}, {mate} is out of the stables while {main} takes a nap!\"", "CHEER" },
+  },
+  mystic = {
+    { "say", "A different mask in {guild}'s weave, yet {mate} moves with the unmistakable cadence of {main}.", "CHUCKLE" },
+    { "emote", "smiles knowingly across the squad. \"New guise on {mate}, same clever spark {guild} knows from {main}.\"", "NOD" },
+  },
+  spiritual = {
+    { "say", "May {spirits} bless {mate} just as warmly as {guild} blesses {main} on every venture!", "BOW" },
+    { "emote", "smiles gently at the squad. \"Different name on {mate}, same generous heart {guild} cherishes in {main}.\"", "CHUCKLE" },
+  },
+  cunning = {
+    { "say", "Clever disguise, {mate} - though nobody in {guild} is fooled when you pull the exact tricks {main} uses!", "CHUCKLE" },
+    { "emote", "winks slyly across the party. \"Careful, {mate} - gear up too fast and {guild} will bench {main}!\"", "LAUGH" },
+  },
+  grim = {
+    { "say", "New armor on {mate}, same steady grit {guild} counts on from {main}. Works for me.", "NOD" },
+    { "emote", "lets out a dry smirk. \"Keep {mate} alive - {guild} does not want {main} grumbling later.\"", "CHUCKLE" },
+  },
+  jovial = {
+    { "say", "Yay, {mate} gets to play tonight! Shh, {guild} - nobody tell {main} who the favorite really is!", "LAUGH" },
+    { "emote", "grins cheekily at the party. \"Loving the {mate} tour for {guild} - tell {main} we said hi!\"", "WAVE" },
+  },
+  explorer = {
+    { "say", "Fresh boots on {mate}, same fearless trail sense {guild} loves whenever {main} leads the way!", "CHEER" },
+    { "emote", "chuckles while tapping a map. \"Careful, {mate} - explore too well and {guild} will promote you past {main}!\"", "CHUCKLE" },
+  },
+  refined = {
+    { "say", "What a delightful change of wardrobe, {mate} - though {guild} still detects {main}'s signature flair.", "CHUCKLE" },
+    { "emote", "offers an amused, poised nod. \"Do assure {main} that {mate} is upholding {guild}'s standards admirably.\"", "BOW" },
+  },
+  eccentric = {
+    { "say", "Plot twist in {guild}! {mate} sneaks onto the roster while {main} is totally not watching!", "LAUGH" },
+    { "emote", "giggles behind an open hand. \"Secret {guild} poll: {mate} is winning best alternate identity over {main}!\"", "CHUCKLE" },
+  },
+  zealous = {
+    { "say", "New vessel, same unyielding flame! {mate} carries the fierce spirit {guild} honors in {main}!", "SALUTE" },
+    { "emote", "salutes with blazing pride. \"Whether as {main} or {mate}, your resolve strengthens {guild}!\"", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Bringing {mate} off the bench for {guild}? Good call - keeps {main}'s gear from getting all the dents.", "NOD" },
+    { "emote", "grunts with gruff amusement. \"Different name on {mate}, same sharp habits {guild} knows from {main}.\"", "CHUCKLE" },
+  },
+  humble = {
+    { "say", "So fun seeing {mate} out on a {guild} run - {main} must be proud watching you shine!", "WAVE" },
+    { "emote", "smiles warmly at the group. \"Lucky {guild} gets both {main} and {mate} brightening our adventures!\"", "CHUCKLE" },
+  },
+}
+
+-- ============================================================ GUILD TANK ==
+-- 26 lines (13 voices x 2): guildmate tank callouts naming {tank} and {guild}.
+GR.LINES.guild_tank = {
+  honorable = {
+    { "say", "Hold the vanguard, {tank}! Behind your steadfast shield, {guild} fears no foe!", "SALUTE" },
+    { "emote", "salutes the front line firmly. \"With {tank} anchoring our wall, {guild} shall never break!\"", "NOD" },
+  },
+  boisterous = {
+    { "say", "SMASH RIGHT IN, {tank}! Let them bounce off {guild}'s toughest iron wall!", "ROAR" },
+    { "emote", "flexes with booming confidence. \"Point {tank} at the biggest monster and watch {guild} flatten the room!\"", "FLEX" },
+  },
+  mystic = {
+    { "say", "Steady anchor in the storm, {tank} - while you hold their wrath, {guild} unravels them cleanly.", "NOD" },
+    { "emote", "traces a ward of focus. \"Let {tank} draw the tempest; {guild} strikes with serene precision.\"", "SALUTE" },
+  },
+  spiritual = {
+    { "say", "May {spirits} fortify {tank}'s shield as {guild} marches unafraid into the fray!", "BOW" },
+    { "emote", "lifts a blessing hand toward the front. \"Stand strong, {tank} - {spirits} and {guild} guard your back!\"", "SALUTE" },
+  },
+  cunning = {
+    { "say", "Keep their eyes glued on you, {tank} - the rest of {guild} will handle the dirty work behind them!", "CHUCKLE" },
+    { "emote", "smirks toward the vanguard. \"Best job in {guild}: let {tank} take the punches while we collect the glory!\"", "POINT" },
+  },
+  grim = {
+    { "say", "Your pull, {tank}. Hold them steady and {guild} will put them in the dirt.", "NOD" },
+    { "emote", "checks the stance behind the vanguard. \"Clean threat from {tank}, clean finish from {guild}.\"", "SALUTE" },
+  },
+  jovial = {
+    { "say", "Lead the charge, {tank}! Nobody holds a line like {guild}'s unstoppable frontliner!", "CHEER" },
+    { "emote", "pumps a fist eagerly. \"All aboard the {tank} train - {guild} is rolling right behind you!\"", "POINT" },
+  },
+  explorer = {
+    { "say", "Blaze the trail up front, {tank}! With you on point, {guild} can chart any dungeon!", "CHEER" },
+    { "emote", "points briskly past the vanguard. \"You break the path, {tank}, and {guild} clears every corner!\"", "SALUTE" },
+  },
+  refined = {
+    { "say", "Impeccable poise on the vanguard, {tank} - do hold their attention while {guild} dismantles them.", "SALUTE" },
+    { "emote", "inclines the chin approvingly. \"With {tank} commanding the front, {guild} operates like clockwork.\"", "NOD" },
+  },
+  eccentric = {
+    { "say", "Release the mighty {tank}! Go soak the bonks while {guild} unleashes shiny mayhem!", "CHEER" },
+    { "emote", "points dramatically forward. \"Step one of {guild}'s master plan: {tank} stands tall and wins!\"", "POINT" },
+  },
+  zealous = {
+    { "say", "Unbreakable bulwark of {guild}, {tank}! Hold fast and let our righteous fury shatter them!", "ROAR" },
+    { "emote", "strikes the chest in fierce salute. \"Stand like iron, {tank} - {guild} storms forward behind you!\"", "SALUTE" },
+  },
+  grizzled = {
+    { "say", "Good positioning, {tank}. Keep them facing away and {guild} will chew right through.", "NOD" },
+    { "emote", "gives a curt nod to the front line. \"Solid steel up front from {tank} - {guild} is in safe hands.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "Thank you for keeping us safe up front, {tank} - {guild} always feels braver behind you!", "THANK" },
+    { "emote", "salutes warmly toward the vanguard. \"Watch your footing, {tank} - all of {guild} is cheering you on!\"", "CHEER" },
+  },
+}
+
+-- ========================================================== GUILD HEALER ==
+-- 26 lines (13 voices x 2): guildmate healer callouts naming {healer} and {guild}.
+GR.LINES.guild_healer = {
+  honorable = {
+    { "say", "Guard {healer} and keep their mana full - {guild} stands unbroken through their steady hand!", "SALUTE" },
+    { "emote", "bows gratefully toward the backline. \"Our deepest gratitude, {healer} - {guild} fights bold knowing you watch over us!\"", "THANK" },
+  },
+  boisterous = {
+    { "say", "NOBODY TOUCH {healer}! Keep our lifeline happy and {guild} can brawl all night!", "ROAR" },
+    { "emote", "cheers loud toward the backline. \"Big shoutout to {healer} for keeping {guild} standing through our wild pulls!\"", "CHEER" },
+  },
+  mystic = {
+    { "say", "Preserve {healer}'s clarity and {guild}'s thread shall never fray - pure balance in motion.", "BOW" },
+    { "emote", "offers a serene nod of thanks. \"Quiet mastery from {healer} keeps every pulse of {guild} aligned.\"", "THANK" },
+  },
+  spiritual = {
+    { "say", "May {spirits} replenish {healer}'s wellspring - {guild} is truly blessed by your mending!", "THANK" },
+    { "emote", "bows with heartfelt reverence. \"Every life saved by {healer} shines as grace upon {guild}.\"", "BOW" },
+  },
+  cunning = {
+    { "say", "Rule two of {guild}: tip {healer} well and never pull while they are drinking!", "CHUCKLE" },
+    { "emote", "tips a sly salute to the backline. \"Keep {healer} cozy and {guild} basically cheats mortality!\"", "SALUTE" },
+  },
+  grim = {
+    { "say", "Let {healer} drink. As long as {healer} breathes, {guild} finishes this run.", "NOD" },
+    { "emote", "offers a rare, grateful nod. \"Good saves, {healer}. You keep {guild} out of the graveyard.\"", "THANK" },
+  },
+  jovial = {
+    { "say", "Huge hugs and high fives for {healer}! Keep that mana topped and {guild} is unstoppable!", "CHEER" },
+    { "emote", "applauds brightly toward the backline. \"MVP alert - {healer} is carrying {guild}'s health bars like a pro!\"", "APPLAUD" },
+  },
+  explorer = {
+    { "say", "Give {healer} a breather whenever needed - {guild} goes twice as far with a fresh lifeline!", "SALUTE" },
+    { "emote", "waves cheerfully to the backline. \"Thanks for patching up {guild}'s scrapes on the trail, {healer}!\"", "THANK" },
+  },
+  refined = {
+    { "say", "Do afford {healer} a moment of tranquility; {guild} owes its crisp survival to their artistry.", "BOW" },
+    { "emote", "offers graceful applause. \"Exquisite triage as ever, {healer} - {guild} remains forever in your debt.\"", "APPLAUD" },
+  },
+  eccentric = {
+    { "say", "Protect {healer} at all costs! Without those sparkly mends, {guild} turns into floor confetti!", "CHEER" },
+    { "emote", "claps wildly with grateful energy. \"Gold medal to {healer} for gluing {guild} back together in record time!\"", "APPLAUD" },
+  },
+  zealous = {
+    { "say", "Honor {healer}, the lifeblood of {guild}! Let no shadow lay a finger on our mender!", "SALUTE" },
+    { "emote", "salutes fiercely toward the backline. \"Your mending fuels {guild}'s relentless crusade, {healer}!\"", "THANK" },
+  },
+  grizzled = {
+    { "say", "Check {healer}'s mana before the next pull. Keep them standing and {guild} walks out clean.", "NOD" },
+    { "emote", "gives a gruff, appreciative salute. \"Sharp heals, {healer} - you earn your keep in {guild}.\"", "THANK" },
+  },
+  humble = {
+    { "say", "Thank you so much for watching over {guild}, {healer} - please take all the mana breaks you need!", "THANK" },
+    { "emote", "bows softly with warm gratitude. \"{guild} is so lucky to have a kind, steady mender like {healer}!\"", "BOW" },
+  },
+}
+
+-- ========================================================= GUILD CRAFTER ==
+-- 26 lines (13 voices x 2): guildmate crafter shout-outs naming {mate}, {prof}, and {guild}.
+GR.LINES.guild_crafter = {
+  honorable = {
+    { "say", "Keep {mate} whole through every clash - {guild} relies on that noble {prof} craft!", "SALUTE" },
+    { "emote", "offers an admiring nod. \"May rare {prof} patterns bless {mate} and enrich all of {guild}!\"", "BOW" },
+  },
+  boisterous = {
+    { "say", "HEY, PROTECT {mate}! {guild} needs our resident {prof} master in one glorious piece!", "CHEER" },
+    { "emote", "claps loud with a huge grin. \"If a rare {prof} drop hits the floor, {guild} knows it belongs to {mate}!\"", "LAUGH" },
+  },
+  mystic = {
+    { "say", "May subtle fortunes bring rare {prof} secrets to {mate} for the greater craft of {guild}.", "BOW" },
+    { "emote", "inclines the head with quiet appreciation. \"True mastery in {prof} keeps {guild} prepared - well done, {mate}.\"", "NOD" },
+  },
+  spiritual = {
+    { "say", "May {spirits} bless {mate}'s hands in {prof} - every craft strengthens our {guild} family!", "THANK" },
+    { "emote", "smiles warmly at the artisan. \"Grateful for {mate}'s tireless {prof} gifts shared across {guild}!\"", "BOW" },
+  },
+  cunning = {
+    { "say", "Stay friendly with {mate} - smart folks in {guild} never upset their go-to {prof} specialist!", "CHUCKLE" },
+    { "emote", "winks smoothly across the squad. \"Keep {mate} alive; {guild} still needs that sweet {prof} discount!\"", "LAUGH" },
+  },
+  grim = {
+    { "say", "Keep {mate} breathing. Good {prof} work keeps {guild} armed and standing.", "NOD" },
+    { "emote", "gives a curt nod of respect. \"Solid {prof} craft pays off in blood saved, {mate} - {guild} remembers.\"", "SALUTE" },
+  },
+  jovial = {
+    { "say", "Fingers crossed for shiny {prof} drops for {mate} - {guild}'s favorite artisan deserves the best!", "CHEER" },
+    { "emote", "grins brightly at the party. \"Keep {mate} safe, everyone - {guild} runs on their {prof} magic!\"", "APPLAUD" },
+  },
+  explorer = {
+    { "say", "Eyes peeled for rare {prof} finds for {mate} - {guild}'s finest crafter keeps our expeditions rolling!", "CHEER" },
+    { "emote", "taps a pack with bright enthusiasm. \"Nothing beats adventuring alongside {guild}'s own {prof} pro, {mate}!\"", "SALUTE" },
+  },
+  refined = {
+    { "say", "Do take care of {mate} - {guild} depends upon their exquisite {prof} craftsmanship.", "BOW" },
+    { "emote", "offers poised, warm applause. \"May only the finest {prof} treasures grace {mate} and {guild} today.\"", "APPLAUD" },
+  },
+  eccentric = {
+    { "say", "Bubble-wrap {mate} immediately! {guild} cannot risk losing our brilliant {prof} mastermind!", "LAUGH" },
+    { "emote", "claps eagerly with sparkling eyes. \"Crossing fingers for wild {prof} loot for {mate} and {guild}!\"", "CHEER" },
+  },
+  zealous = {
+    { "say", "Guard {mate} fiercely - their {prof} mastery forges the might that carries {guild} to glory!", "SALUTE" },
+    { "emote", "salutes with proud fervor. \"May rare {prof} boons crown {mate}'s service to {guild}!\"", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Watch {mate}'s flank - {guild} needs a sharp {prof} hand back in town after this clear.", "NOD" },
+    { "emote", "grunts approvingly at the artisan. \"Good {prof} work keeps {guild} alive, {mate} - respect.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "Hoping the sweetest {prof} treasures drop for {mate} - you help {guild} so generously!", "THANK" },
+    { "emote", "smiles kindly toward the crafter. \"So thankful {guild} has {mate}'s wonderful {prof} talent on our side!\"", "BOW" },
+  },
+}
+
+-- ======================================================= FAMILIAR FRIEND ==
+-- 26 lines (13 voices x 2): warm "familiar" rapport tier recognition for recurring {mate} (guildmate or friend).
+GR.LINES.familiar_friend = {
+  honorable = {
+    { "say", "Good to stand beside {mate} once more - our paths cross well when steel is drawn!", "SALUTE" },
+    { "emote", "offers a warm nod of recognition. \"Always a welcome sight finding {mate} in the ranks again!\"", "NOD" },
+  },
+  boisterous = {
+    { "say", "HEY, {mate} IS BACK! Last run together was a blast - ready to top it?!", "CHEER" },
+    { "emote", "grins wide and waves heartily. \"Always good news spotting {mate} on the roster again!\"", "WAVE" },
+  },
+  mystic = {
+    { "say", "Our threads weave together once more, {mate} - a familiar cadence bodes well for this venture.", "BOW" },
+    { "emote", "inclines the head with gentle recognition. \"Good fortune brings {mate} back into our circle again.\"", "NOD" },
+  },
+  spiritual = {
+    { "say", "May {spirits} smile on this reunion, {mate} - walking beside a familiar friend lifts the heart!", "WAVE" },
+    { "emote", "bows with warm, peaceful cheer. \"What a gentle blessing to share another path with {mate}!\"", "BOW" },
+  },
+  cunning = {
+    { "say", "Look who popped back into the squad - running with {mate} again already tilts the odds!", "CHUCKLE" },
+    { "emote", "tips a friendly wink across the group. \"Good seeing {mate} again - I already know you pull your weight.\"", "SALUTE" },
+  },
+  grim = {
+    { "say", "Running with {mate} again. Good - saves me wondering if my flank will hold.", "NOD" },
+    { "emote", "offers a brief, approving nod. \"Familiar face in {mate}. Makes this job cleaner.\"", "SALUTE" },
+  },
+  jovial = {
+    { "say", "Oh awesome, {mate} is in the group again! Already know this run is gonna be smooth!", "WAVE" },
+    { "emote", "beams happily across the party. \"Love bumping into {mate} on another adventure - great sign already!\"", "CHEER" },
+  },
+  explorer = {
+    { "say", "Fancy meeting {mate} on the trail again! Ready to chart another clean clear together?", "WAVE" },
+    { "emote", "salutes with bright recognition. \"Always a treat spotting a familiar partner like {mate} in the squad!\"", "SALUTE" },
+  },
+  refined = {
+    { "say", "How pleasant to cross paths with {mate} once more - proven company always elevates the outing.", "BOW" },
+    { "emote", "offers a gracious nod of recognition. \"Delighted to run alongside {mate} again; our last venture was quite smooth.\"", "NOD" },
+  },
+  eccentric = {
+    { "say", "Ooh, a returning guest star! Seeing {mate} in the group again means bonus sparkles for everyone!", "CHEER" },
+    { "emote", "waves eagerly with a bright grin. \"Twice the runs with {mate} means twice the glorious luck!\"", "WAVE" },
+  },
+  zealous = {
+    { "say", "Well met once more, {mate}! Glad to rally beside a fierce ally I already know!", "SALUTE" },
+    { "emote", "salutes proudly in recognition. \"Stronger already with {mate} marching beside us again!\"", "CHEER" },
+  },
+  grizzled = {
+    { "say", "Good seeing {mate} in the lineup again. Nice not starting from scratch with strangers.", "NOD" },
+    { "emote", "gives a gruff nod of recognition. \"Ran with {mate} before - steady boots, zero fuss.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "Oh, how lovely running into {mate} again! Always brightens my day seeing a friendly face!", "WAVE" },
+    { "emote", "smiles warmly with gentle cheer. \"So glad we get to share another run together, {mate}!\"", "BOW" },
+  },
+}
+
+-- =========================================================== OLD FRIENDS ==
+-- 26 lines (13 voices x 2): deep "trusted" / "ride_or_die" rapport lines for veteran partner {mate} (guild or non-guild).
+GR.LINES.old_friends = {
+  honorable = {
+    { "say", "After all the battles we have weathered together, {mate}, I would trust you with my life!", "SALUTE" },
+    { "emote", "clasps a gauntleted fist over the heart. \"Never have to second-guess a pull with {mate} at my shoulder.\"", "BOW" },
+  },
+  boisterous = {
+    { "say", "LOST COUNT OF HOW MANY BOSSES WE CRUSHED TOGETHER, {mate} - STILL NEVER GETS OLD!", "ROAR" },
+    { "emote", "laughs loud and pumps a fist. \"Name a better duo than me and {mate} - I dare anybody to try!\"", "CHEER" },
+  },
+  mystic = {
+    { "say", "Countless halls and trials woven side by side, {mate} - we move in unspoken harmony now.", "BOW" },
+    { "emote", "smiles with deep, tranquil trust. \"Few bonds endure like the rhythm {mate} and I have forged.\"", "NOD" },
+  },
+  spiritual = {
+    { "say", "May {spirits} forever honor the kinship we have built across so many runs, {mate}!", "THANK" },
+    { "emote", "bows with heartfelt gratitude. \"Every dungeon we have walked together has made {mate} true family.\"", "BOW" },
+  },
+  cunning = {
+    { "say", "We have pulled off so many clean runs together, {mate}, we barely even need to call targets anymore!", "CHUCKLE" },
+    { "emote", "flashes an easy, battle-tested grin. \"Old rhythm never fades - me and {mate} read every room like a book.\"", "SALUTE" },
+  },
+  grim = {
+    { "say", "Been through enough blood and dust with {mate} to know one thing: you never fold.", "NOD" },
+    { "emote", "offers a rare, deeply steady salute. \"Would march into any pit in Azeroth if {mate} is watching my back.\"", "SALUTE" },
+  },
+  jovial = {
+    { "say", "Lost count of how many halls we have cleared together, {mate} - still would not trade this partnership for anything!", "CHEER" },
+    { "emote", "beams with pure old-friends joy. \"Absolute ride-or-die energy whenever {mate} is in the party!\"", "APPLAUD" },
+  },
+  explorer = {
+    { "say", "Half the maps in my pack have {mate}'s footprints right beside mine - here is to another legend!", "CHEER" },
+    { "emote", "salutes warmly with trail-worn pride. \"No corner of Azeroth I would rather brave than side by side with {mate}!\"", "SALUTE" },
+  },
+  refined = {
+    { "say", "Through countless excursions together, {mate}, our partnership remains utterly peerless.", "BOW" },
+    { "emote", "offers a poised, deeply sincere salute. \"There is no finer companion to share a perilous hall with than {mate}.\"", "THANK" },
+  },
+  eccentric = {
+    { "say", "After all our glorious escapades together, {mate}, we basically share one chaotic braincell!", "LAUGH" },
+    { "emote", "claps wildly with beaming affection. \"Certified lifelong adventure buddy status unlocked with {mate}!\"", "CHEER" },
+  },
+  zealous = {
+    { "say", "Forged through a dozen blazing triumphs together, {mate} - our bond stands unbreakable!", "ROAR" },
+    { "emote", "strikes a fierce, proud salute. \"Side by side through every storm, {mate} - nothing can divide our line!\"", "SALUTE" },
+  },
+  grizzled = {
+    { "say", "Enough bosses dropped between us that I do not even look back anymore, {mate} - I know you are there.", "NOD" },
+    { "emote", "gives a quiet, ironclad veteran salute. \"Rare finding a partner as solid as {mate}. Glad you are here.\"", "SALUTE" },
+  },
+  humble = {
+    { "say", "All the runs we have shared mean the world to me, {mate} - so grateful to call you a true friend!", "THANK" },
+    { "emote", "bows with genuine, beaming warmth. \"No matter how fierce the dungeon, everything feels brighter beside {mate}!\"", "BOW" },
   },
 }
 

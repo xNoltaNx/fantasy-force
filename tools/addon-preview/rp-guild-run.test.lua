@@ -1,19 +1,26 @@
--- FantasyForce Build 46 Workstream G2: Guild-Majority Group Awareness, Guest Welcome/Thanks & Named Guildmate Banter
--- (RpGuildRun.lua).
+-- FantasyForce Build 46 Workstreams G2 + G2B: Guild-Run Awareness, 2-FF Wingman, Periodic Cooldown,
+-- 4-Tier Rapport Ladder & Five Living Guild Signals (RpGuildRun.lua).
 -- Covers:
 -- 1. Module exports, relative FantasyForce.toc load order (right after RpTargetGuild.lua, before RpLines.lua),
---    constants, and /rp guildrun / squad / guildbanter / ffrun aliases (without stealing /rp guild).
--- 2. GR.scanGroup majority math (solo, 2/2, 2/3, 3/4, 3/5, 4/5, 5/5, 2/4 tie, 2/5, 1/5, raids), dynamic guild name,
---    -Realm stripping, offline/unconnected skipping, WoW Forever 12.0 issecretvalue guards, targetGuest/targetMate
---    preference, and GR._mateBag natural rotation + GR.formatList.
--- 3. Exhaustive audit of all 312 lines across all 13 RP voices x 6 pools x 6 races (light & thick) x 4 chat channels:
+--    constants (COOLDOWN=90, GUEST_COOLDOWN=45, CHANCE_GUEST=0.55, CHANCE_GOATED_GUEST=0.70, CHANCE_BANTER=0.38,
+--    CHANCE_WINGMAN=0.25), and /rp guildrun / squad / guildbanter / ffrun aliases (without stealing /rp guild).
+-- 2. GR.scanGroup majority & 2-FF wingman math (solo, 2/2, 2/3, 3/4, 3/5, 4/5, 5/5, 2/4 tie, 2/5, 1/5, raids),
+--    dynamic guild name, -Realm stripping, offline/unconnected skipping, WoW Forever 12.0 issecretvalue guards,
+--    targetGuest/targetMate preference, and GR._mateBag natural rotation + GR.formatList.
+-- 3. Exhaustive audit of all 494 lines across all 13 RP voices x 13 pools x 6 races (light & thick) x 4 chat channels:
 --    pure 7-bit ASCII, gender-neutral, indoor-safe, valid R.ANIMS only (zero TALK anims), global uniqueness across
---    the entire addon, exact post-accent preservation of "Fantasy Force", "Theodora", "Friend", "Great", <= 253B/255B.
--- 4. R.next smart blending (CHANCE_GUEST = 0.50, CHANCE_BANTER = 0.38), @guildrun:<pool> shuffle-bag dedupe across
---    rotating mate names, priority of target-guild praise on non-guild targets, and hostile-target guards.
--- 5. End-to-end /rp hello, /rp bye, /rp victory, /rp joke, /rp onward, /rp guildrun (and aliases) in guild-majority +
---    guest, all-guild, PUG-minority, and solo groups; numbered /rp hello 2 preservation; strictly <= 1 SendChatMessage,
---    zero taint, zero blocked actions, zero UISpecialFrames writes.
+--    the entire addon, exact post-accent preservation of "Fantasy Force", "Theodora", "Morwen", "Alchemy", "Friend",
+--    "Great", <= 253B/255B.
+-- 4. R.next smart blending, @guildrun:<pool> shuffle-bag dedupe across rotating mate names, priority of target-guild
+--    praise on non-guild targets, hostile-target guards, and 2-FF wingman banter (without guest_welcome host lines).
+-- 5. End-to-end /rp commands in guild-majority + guest, all-guild, 2-FF wingman, pure PUG, and solo groups; numbered
+--    /rp hello 2 preservation; strictly <= 1 SendChatMessage, zero taint, zero blocked actions, zero UISpecialFrames.
+-- 6. Periodic cooldown gate (90s general / 45s guest, manual /rp guildrun bypass) + /rp guildrun off/on opt-out toggle.
+-- 7. 4-tier character-to-character rapport ladder (FantasyForceCharDB.rpGuildBond) via GROUP_ROSTER_UPDATE,
+--    GROUP_LEFT, ZONE_CHANGED_NEW_AREA, and ENCOUNTER_END for both guildmates and recurring non-guild friends,
+--    plus 200-entry oldest-lastSeen cap and familiar_friend / old_friends blending.
+-- 8. Live read-only integration with FantasyForceDB.goated, FantasyForceDB.accounts / crafters (alt->main, roles,
+--    professions), and guild roster public notes -- verifying ZERO mutation of FantasyForceDB.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -39,6 +46,21 @@ end
 
 local function check(cond, msg)
   if not cond then error(msg, 2) end
+end
+
+local function serializeValue(v)
+  local tv = type(v)
+  if tv == "table" then
+    local keys = {}
+    for k in pairs(v) do keys[#keys + 1] = k end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    local parts = {}
+    for _, k in ipairs(keys) do
+      parts[#parts + 1] = tostring(k) .. "=" .. serializeValue(v[k])
+    end
+    return "{" .. table.concat(parts, ",") .. "}"
+  end
+  return tv .. ":" .. tostring(v)
 end
 
 local function mk(name, class, race, extra)
@@ -107,12 +129,24 @@ do
   check(type(GR.scanGroup) == "function", "GR.scanGroup exported")
   check(type(GR.pickNames) == "function", "GR.pickNames exported")
   check(type(GR.poolFor) == "function", "GR.poolFor exported")
+  check(type(GR.spicePool) == "function", "GR.spicePool exported")
   check(type(GR.applyNames) == "function", "GR.applyNames exported")
   check(type(GR.pool) == "function", "GR.pool exported")
   check(type(GR.lines) == "function", "GR.lines exported")
   check(type(GR.formatList) == "function", "GR.formatList exported")
-  check(GR.CHANCE_GUEST == 0.50, "GR.CHANCE_GUEST == 0.50, got " .. tostring(GR.CHANCE_GUEST))
+  check(type(GR.resetCooldown) == "function", "GR.resetCooldown exported")
+  check(type(GR.enabled) == "function" and type(GR.setEnabled) == "function", "GR.enabled / GR.setEnabled exported")
+  check(type(GR.rapportRecord) == "function" and type(GR.rapportTier) == "function", "GR.rapportRecord / GR.rapportTier exported")
+  check(type(GR.isGoated) == "function" and type(GR.mainOf) == "function", "GR.isGoated / GR.mainOf exported")
+  check(type(GR.roleFor) == "function" and type(GR.professionOf) == "function", "GR.roleFor / GR.professionOf exported")
+
+  check(GR.COOLDOWN == 90, "GR.COOLDOWN == 90, got " .. tostring(GR.COOLDOWN))
+  check(GR.GUEST_COOLDOWN == 45, "GR.GUEST_COOLDOWN == 45, got " .. tostring(GR.GUEST_COOLDOWN))
+  check(GR.CHANCE_GUEST == 0.55, "GR.CHANCE_GUEST == 0.55, got " .. tostring(GR.CHANCE_GUEST))
+  check(GR.CHANCE_GOATED_GUEST == 0.70, "GR.CHANCE_GOATED_GUEST == 0.70, got " .. tostring(GR.CHANCE_GOATED_GUEST))
   check(GR.CHANCE_BANTER == 0.38, "GR.CHANCE_BANTER == 0.38, got " .. tostring(GR.CHANCE_BANTER))
+  check(GR.CHANCE_WINGMAN == 0.25, "GR.CHANCE_WINGMAN == 0.25, got " .. tostring(GR.CHANCE_WINGMAN))
+  check(GR.enabled() == true, "GR.enabled() defaults to true")
 
   check(R.ALIASES.squad == "guildrun", "R.ALIASES.squad == 'guildrun'")
   check(R.ALIASES.guildbanter == "guildrun", "R.ALIASES.guildbanter == 'guildrun'")
@@ -127,30 +161,31 @@ do
 end
 
 -- ================================================================ PART 2 ==
--- GR.scanGroup majority math, realm stripping, offline/secret guards, target preference & mate rotation
+-- GR.scanGroup majority & 2-FF wingman math, realm stripping, offline/secret guards, target preference & mate rotation
 do
   -- Solo -> false
   Z.group = nil
   Z.targetName = nil
   local soloCtx = GR.scanGroup()
   check(soloCtx.guild == "Fantasy Force", "solo detects live guild")
-  check(soloCtx.isGuildMajority == false, "solo is NOT guild majority")
+  check(soloCtx.isGuildMajority == false and soloCtx.isGuildWingman == false, "solo is NOT guild majority or wingman")
   check(soloCtx.totalMembers == 1 and soloCtx.guildCount == 1, "solo counts 1/1")
   check(soloCtx.hasGuests == false and soloCtx.allGuild == false, "solo flags false")
 
-  -- Majority math matrix
+  -- Majority + Wingman math matrix
   local cases = {
-    { label = "2/2 all-guild", raid = false, mates = 1, guests = 0, maj = true,  hasG = false, allG = true },
-    { label = "2/3 majority+guest", raid = false, mates = 1, guests = 1, maj = true, hasG = true, allG = false },
-    { label = "3/4 majority+guest", raid = false, mates = 2, guests = 1, maj = true, hasG = true, allG = false },
-    { label = "3/5 majority+guests", raid = false, mates = 2, guests = 2, maj = true, hasG = true, allG = false },
-    { label = "4/5 majority+guest", raid = false, mates = 3, guests = 1, maj = true, hasG = true, allG = false },
-    { label = "5/5 all-guild", raid = false, mates = 4, guests = 0, maj = true, hasG = false, allG = true },
-    { label = "2/4 exact tie -> false", raid = false, mates = 1, guests = 2, maj = false, hasG = true, allG = false },
-    { label = "2/5 non-majority", raid = false, mates = 1, guests = 3, maj = false, hasG = true, allG = false },
-    { label = "1/5 pure PUG", raid = false, mates = 0, guests = 4, maj = false, hasG = true, allG = false },
-    { label = "7/10 raid majority", raid = true, mates = 6, guests = 3, maj = true, hasG = true, allG = false },
-    { label = "5/10 raid tie -> false", raid = true, mates = 4, guests = 5, maj = false, hasG = true, allG = false },
+    { label = "2/2 all-guild", raid = false, mates = 1, guests = 0, maj = true,  wing = false, hasG = false, allG = true },
+    { label = "2/3 majority+guest", raid = false, mates = 1, guests = 1, maj = true, wing = false, hasG = true, allG = false },
+    { label = "3/4 majority+guest", raid = false, mates = 2, guests = 1, maj = true, wing = false, hasG = true, allG = false },
+    { label = "3/5 majority+guests", raid = false, mates = 2, guests = 2, maj = true, wing = false, hasG = true, allG = false },
+    { label = "4/5 majority+guest", raid = false, mates = 3, guests = 1, maj = true, wing = false, hasG = true, allG = false },
+    { label = "5/5 all-guild", raid = false, mates = 4, guests = 0, maj = true, wing = false, hasG = false, allG = true },
+    { label = "2/4 exact tie -> wingman", raid = false, mates = 1, guests = 2, maj = false, wing = true, hasG = true, allG = false },
+    { label = "2/5 non-majority -> wingman", raid = false, mates = 1, guests = 3, maj = false, wing = true, hasG = true, allG = false },
+    { label = "1/5 pure PUG", raid = false, mates = 0, guests = 4, maj = false, wing = false, hasG = true, allG = false },
+    { label = "7/10 raid majority", raid = true, mates = 6, guests = 3, maj = true, wing = false, hasG = true, allG = false },
+    { label = "5/10 raid tie -> wingman", raid = true, mates = 4, guests = 5, maj = false, wing = true, hasG = true, allG = false },
+    { label = "2/10 raid wingman", raid = true, mates = 1, guests = 8, maj = false, wing = true, hasG = true, allG = false },
   }
   for _, tc in ipairs(cases) do
     local members = {}
@@ -165,6 +200,7 @@ do
     check(ctx.totalMembers == 1 + tc.mates + tc.guests, tc.label .. ": totalMembers")
     check(ctx.guildCount == 1 + tc.mates, tc.label .. ": guildCount")
     check(ctx.isGuildMajority == tc.maj, tc.label .. ": isGuildMajority expected " .. tostring(tc.maj))
+    check(ctx.isGuildWingman == tc.wing, tc.label .. ": isGuildWingman expected " .. tostring(tc.wing))
     check(ctx.hasGuests == tc.hasG, tc.label .. ": hasGuests expected " .. tostring(tc.hasG))
     check(ctx.allGuild == tc.allG, tc.label .. ": allGuild expected " .. tostring(tc.allG))
   end
@@ -186,14 +222,15 @@ do
     "stripped -Realm from guildmates and matched via GetGuildInfo")
   check(#altCtx.guests == 1 and altCtx.guests[1] == "Brightblade", "stripped -Realm from guest")
 
-  -- Unguilded player -> never guild majority
+  -- Unguilded player -> never guild majority or wingman
   local unguilded = mk("Drifter", "HUNTER", { "Tauren", "Tauren" }, { guild = "" })
   unguilded.group = {
     raid = false,
     members = { { name = "FriendOne", class = "MAGE", inMyGuild = true } },
   }
   local ugCtx = unguilded.ns.RpGuildRun.scanGroup()
-  check(ugCtx.guild == nil and ugCtx.isGuildMajority == false, "unguilded player never triggers guild majority")
+  check(ugCtx.guild == nil and ugCtx.isGuildMajority == false and ugCtx.isGuildWingman == false,
+    "unguilded player never triggers guild majority or wingman")
 
   -- Offline / unconnected skipping
   Z.group = {
@@ -280,7 +317,8 @@ do
   local origGuildInfo = Z.env.GetGuildInfo
   Z.env.GetGuildInfo = function(u) if u == "player" then return sec end return origGuildInfo(u) end
   local s1 = GR.scanGroup()
-  check(s1.guild == nil and s1.isGuildMajority == false, "secret GetGuildInfo('player') -> safe non-majority")
+  check(s1.guild == nil and s1.isGuildMajority == false and s1.isGuildWingman == false,
+    "secret GetGuildInfo('player') -> safe non-majority")
   Z.env.GetGuildInfo = origGuildInfo
 
   local origExists = Z.env.UnitExists
@@ -318,7 +356,7 @@ do
 end
 
 -- ================================================================ PART 3 ==
--- Exhaustive audit of all 312+ lines across all 13 voices x 6 pools x 6 races x light/thick x 4 channels
+-- Exhaustive audit of ALL 494 lines across all 13 voices x 13 pools x 6 races x light/thick x 4 channels
 do
   local VOICES = {
     "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim",
@@ -326,6 +364,14 @@ do
   }
   local POOLS = {
     "guest_welcome", "guest_farewell", "guild_social", "guild_battle", "guild_victory", "guild_farewell",
+    "goated_guest", "alt_banter", "guild_tank", "guild_healer", "guild_crafter", "familiar_friend", "old_friends",
+  }
+  local BASE_POOLS = {
+    guest_welcome = true, guest_farewell = true, guild_social = true,
+    guild_battle = true, guild_victory = true, guild_farewell = true,
+  }
+  local NO_GUILD_REQUIRED = {
+    familiar_friend = true, old_friends = true,
   }
   local RACES = { "troll", "orc", "tauren", "undead", "skyborne", "plain" }
   local ANIM_OK = {}
@@ -372,6 +418,11 @@ do
     mate2 = "Friend",
     mates = "Theodora, Silverfang, and Zuljin",
     guest = "Brightblade",
+    main = "Morwen",
+    tank = "Ironshield",
+    healer = "Mendinglight",
+    prof = "Leatherworking",
+    ally = "TheodoraMoonstar",
   }
   local ACCENT_TRAP = {
     guild = "Fantasy Force",
@@ -379,17 +430,23 @@ do
     mate2 = "Great",
     mates = "Theodora, Friend, and Great",
     guest = "Friend",
+    main = "Morwen",
+    tank = "Theodora",
+    healer = "Great",
+    prof = "Alchemy",
+    ally = "Theodora",
   }
 
   local totalLines = 0
   for _, poolKey in ipairs(POOLS) do
     local byVoice = GR.LINES[poolKey]
     check(type(byVoice) == "table", "GR.LINES." .. poolKey .. " exists")
+    local minLines = BASE_POOLS[poolKey] and 4 or 2
     for _, voice in ipairs(VOICES) do
       local list = byVoice[voice]
       local where = "GR." .. poolKey .. "." .. voice
-      check(type(list) == "table" and #list >= 4,
-        where .. ": expected >= 4 lines, got " .. tostring(list and #list))
+      check(type(list) == "table" and #list >= minLines,
+        where .. ": expected >= " .. minLines .. " lines, got " .. tostring(list and #list))
       local emoteCount, mateCount, matesCount = 0, 0, 0
       for i, e in ipairs(list) do
         totalLines = totalLines + 1
@@ -403,16 +460,33 @@ do
 
         -- Never hardcode "Fantasy Force"
         check(not text:lower():find("fantasy force", 1, true), loc .. ": must use {guild}, never hardcode Fantasy Force")
-        check(text:find("{guild}", 1, true) ~= nil, loc .. ": must include {guild}: " .. text)
+        local hasGuild = text:find("{guild}", 1, true) ~= nil
+        if not NO_GUILD_REQUIRED[poolKey] then
+          check(hasGuild, loc .. ": must include {guild}: " .. text)
+        end
 
         local hasMate = text:find("{mate}", 1, true) ~= nil
         local hasMates = text:find("{mates}", 1, true) ~= nil
         local hasGuest = text:find("{guest}", 1, true) ~= nil
+        local hasMain = text:find("{main}", 1, true) ~= nil
+        local hasTank = text:find("{tank}", 1, true) ~= nil
+        local hasHealer = text:find("{healer}", 1, true) ~= nil
+        local hasProf = text:find("{prof}", 1, true) ~= nil
         if hasMate then mateCount = mateCount + 1 end
         if hasMates then matesCount = matesCount + 1 end
 
-        if poolKey == "guest_welcome" or poolKey == "guest_farewell" then
+        if poolKey == "guest_welcome" or poolKey == "guest_farewell" or poolKey == "goated_guest" then
           check(hasGuest, loc .. ": guest pool must include {guest}: " .. text)
+        elseif poolKey == "alt_banter" then
+          check(hasMate and hasMain, loc .. ": alt_banter must include {mate} and {main}: " .. text)
+        elseif poolKey == "guild_tank" then
+          check(hasTank, loc .. ": guild_tank must include {tank}: " .. text)
+        elseif poolKey == "guild_healer" then
+          check(hasHealer, loc .. ": guild_healer must include {healer}: " .. text)
+        elseif poolKey == "guild_crafter" then
+          check(hasMate and hasProf, loc .. ": guild_crafter must include {mate} and {prof}: " .. text)
+        elseif poolKey == "familiar_friend" or poolKey == "old_friends" then
+          check(hasMate, loc .. ": rapport pool must include {mate}: " .. text)
         else
           check(hasMate or hasMates, loc .. ": guild pool must include {mate} or {mates}: " .. text)
         end
@@ -451,8 +525,10 @@ do
         for _, r in ipairs(RACES) do
           for _, strg in ipairs({ "light", "thick" }) do
             local shaped = V.make(text, r, strg, "Human")
-            check(shaped:find("{guild}", 1, true) ~= nil,
-              loc .. " (" .. r .. "/" .. strg .. "): {guild} survives V.make: " .. shaped)
+            if hasGuild then
+              check(shaped:find("{guild}", 1, true) ~= nil,
+                loc .. " (" .. r .. "/" .. strg .. "): {guild} survives V.make: " .. shaped)
+            end
             if hasMate then
               check(shaped:find("{mate}", 1, true) ~= nil, loc .. " (" .. r .. "/" .. strg .. "): {mate} survives V.make")
             end
@@ -461,6 +537,18 @@ do
             end
             if hasGuest then
               check(shaped:find("{guest}", 1, true) ~= nil, loc .. " (" .. r .. "/" .. strg .. "): {guest} survives V.make")
+            end
+            if hasMain then
+              check(shaped:find("{main}", 1, true) ~= nil, loc .. " (" .. r .. "/" .. strg .. "): {main} survives V.make")
+            end
+            if hasTank then
+              check(shaped:find("{tank}", 1, true) ~= nil, loc .. " (" .. r .. "/" .. strg .. "): {tank} survives V.make")
+            end
+            if hasHealer then
+              check(shaped:find("{healer}", 1, true) ~= nil, loc .. " (" .. r .. "/" .. strg .. "): {healer} survives V.make")
+            end
+            if hasProf then
+              check(shaped:find("{prof}", 1, true) ~= nil, loc .. " (" .. r .. "/" .. strg .. "): {prof} survives V.make")
             end
 
             local expandedLong = GR.applyNames(shaped, TRAP_NAMES, R.LIMIT)
@@ -472,8 +560,10 @@ do
             check(#expandedLong <= R.LIMIT, loc .. " (" .. r .. "/" .. strg .. "): <= 253B (got " .. #expandedLong .. "): " .. expandedLong)
 
             -- Verify exact preservation of accent-trigger names
-            check(expandedTrap:find("Fantasy Force", 1, true) ~= nil,
-              loc .. " (" .. r .. "/" .. strg .. "): exact 'Fantasy Force' preserved: " .. expandedTrap)
+            if hasGuild then
+              check(expandedTrap:find("Fantasy Force", 1, true) ~= nil,
+                loc .. " (" .. r .. "/" .. strg .. "): exact 'Fantasy Force' preserved: " .. expandedTrap)
+            end
             if hasMate then
               check(expandedTrap:find("Theodora", 1, true) ~= nil,
                 loc .. " (" .. r .. "/" .. strg .. "): exact 'Theodora' preserved: " .. expandedTrap)
@@ -485,6 +575,22 @@ do
             if hasGuest then
               check(expandedTrap:find("Friend", 1, true) ~= nil,
                 loc .. " (" .. r .. "/" .. strg .. "): exact 'Friend' preserved: " .. expandedTrap)
+            end
+            if hasMain then
+              check(expandedTrap:find("Morwen", 1, true) ~= nil,
+                loc .. " (" .. r .. "/" .. strg .. "): exact 'Morwen' preserved: " .. expandedTrap)
+            end
+            if hasTank then
+              check(expandedTrap:find("Theodora", 1, true) ~= nil,
+                loc .. " (" .. r .. "/" .. strg .. "): exact tank 'Theodora' preserved: " .. expandedTrap)
+            end
+            if hasHealer then
+              check(expandedTrap:find("Great", 1, true) ~= nil,
+                loc .. " (" .. r .. "/" .. strg .. "): exact healer 'Great' preserved: " .. expandedTrap)
+            end
+            if hasProf then
+              check(expandedTrap:find("Alchemy", 1, true) ~= nil,
+                loc .. " (" .. r .. "/" .. strg .. "): exact 'Alchemy' preserved: " .. expandedTrap)
             end
 
             for b = 1, #expandedLong do
@@ -502,8 +608,10 @@ do
                 check(#out == 1, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): strictly 1 outgoing msg")
                 local msg = out[1].text
                 check(#msg <= 255, loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): <= 255B (got " .. #msg .. ")")
-                check(msg:find("Fantasy Force", 1, true) ~= nil,
-                  loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing preserves guild name: " .. msg)
+                if hasGuild then
+                  check(msg:find("Fantasy Force", 1, true) ~= nil,
+                    loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing preserves guild name: " .. msg)
+                end
                 if hasGuest then
                   check(msg:find("Brightblade", 1, true) ~= nil,
                     loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing preserves guest name: " .. msg)
@@ -515,6 +623,22 @@ do
                 if hasMates then
                   check(msg:find("Theodora, Silverfang, and Zuljin", 1, true) ~= nil,
                     loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing preserves mates list: " .. msg)
+                end
+                if hasMain then
+                  check(msg:find("Morwen", 1, true) ~= nil,
+                    loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing preserves main name: " .. msg)
+                end
+                if hasTank then
+                  check(msg:find("Ironshield", 1, true) ~= nil,
+                    loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing preserves tank name: " .. msg)
+                end
+                if hasHealer then
+                  check(msg:find("Mendinglight", 1, true) ~= nil,
+                    loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing preserves healer name: " .. msg)
+                end
+                if hasProf then
+                  check(msg:find("Leatherworking", 1, true) ~= nil,
+                    loc .. " (" .. r .. "/" .. strg .. "/" .. chatType .. "): outgoing preserves prof name: " .. msg)
                 end
               end
             end
@@ -531,17 +655,23 @@ do
       end
     end
   end
-  check(totalLines >= 312, "expected >= 312 total guild-run lines, got " .. totalLines)
+  check(totalLines >= 494, "expected >= 494 total guild-run lines (312 base + 182 bonus), got " .. totalLines)
 
   -- Prose receives Troll thick accent while raw names stay untouched
   local trollWho = R.who({ voice = "jovial", race = "troll", strength = "thick", class = "MAGE" })
-  local rawSent = "Good to have {guest} with {guild} and {mate} on the line!"
+  local rawSent = "Good to have {guest} with {guild}, {mate}, {main}, and {prof} on the line!"
   local shaped = V.make(rawSent, trollWho.race, trollWho.strength)
-  local final = GR.applyNames(shaped, { guild = "Fantasy Force", guest = "Friend", mate = "Theodora" })
+  local final = GR.applyNames(shaped, {
+    guild = "Fantasy Force", guest = "Friend", mate = "Theodora", main = "Morwen", prof = "Alchemy",
+  })
   check(final:find("wit ", 1, true) ~= nil or final:find("da ", 1, true) ~= nil,
     "prose receives Troll thick accent: " .. final)
-  check(final:find("Fantasy Force", 1, true) ~= nil and final:find("Friend", 1, true) ~= nil and final:find("Theodora", 1, true) ~= nil,
-    "raw guild/guest/mate names untouched by Troll thick accent: " .. final)
+  check(final:find("Fantasy Force", 1, true) ~= nil
+    and final:find("Friend", 1, true) ~= nil
+    and final:find("Theodora", 1, true) ~= nil
+    and final:find("Morwen", 1, true) ~= nil
+    and final:find("Alchemy", 1, true) ~= nil,
+    "raw guild/guest/mate/main/prof names untouched by Troll thick accent: " .. final)
 
   -- Extreme-length clamping preserves <= 253B and closing quote
   local huge = string.rep("VeryLongGuildName", 20)
@@ -551,10 +681,11 @@ do
 end
 
 -- ================================================================ PART 4 ==
--- R.next smart blending, @guildrun:<pool> shuffle-bag dedupe, priority & isolation
+-- R.next smart blending, @guildrun:<pool> shuffle-bag dedupe, 2-FF wingman, priority & isolation
 do
   local rngLow = function(n) if n then return 1 end return 0.1 end
-  local rngMid = function(n) if n then return 1 end return 0.44 end
+  local rngWingMiss = function(n) if n then return 1 end return 0.30 end
+  local rngMid = function(n) if n then return 1 end return 0.48 end
   local rngHigh = function(n) if n then return 1 end return 0.9 end
   local who = R.who({ voice = "jovial", race = "troll", strength = "thick", class = "MAGE" })
   local built = R.builtin(who)
@@ -566,6 +697,7 @@ do
     totalMembers = 5,
     guildCount = 4,
     isGuildMajority = true,
+    isGuildWingman = false,
     hasGuests = true,
     allGuild = false,
     targetIsHostile = false,
@@ -577,30 +709,45 @@ do
     totalMembers = 4,
     guildCount = 4,
     isGuildMajority = true,
+    isGuildWingman = false,
     hasGuests = false,
     allGuild = true,
     targetIsHostile = false,
   }
-  local pugCtx = {
+  local wingmanCtx = {
     guild = "Fantasy Force",
     guildMates = { "Throk" },
     guests = { "Guest1", "Guest2", "Guest3" },
     totalMembers = 5,
     guildCount = 2,
     isGuildMajority = false,
+    isGuildWingman = true,
+    hasGuests = true,
+    allGuild = false,
+    targetIsHostile = false,
+  }
+  local purePugCtx = {
+    guild = "Fantasy Force",
+    guildMates = {},
+    guests = { "Guest1", "Guest2", "Guest3", "Guest4" },
+    totalMembers = 5,
+    guildCount = 1,
+    isGuildMajority = false,
+    isGuildWingman = false,
     hasGuests = true,
     allGuild = false,
     targetIsHostile = false,
   }
 
-  -- Verify guest_welcome (0.50) fires at rng = 0.44, falls back at rng = 0.90, deduplicates templates even as mate rotates!
+  -- Verify guest_welcome (0.55) fires at rng = 0.48, falls back at rng = 0.90, deduplicates templates even as mate rotates!
   local sitHello = R.find(built, "hello")
   local gwPool = {}
   for _, l in ipairs(GR.lines(who, "guest_welcome")) do gwPool[l.id] = true end
   local db, seenIds, lastId = {}, {}, nil
   for i = 1, 8 do
+    GR.resetCooldown()
     local l = R.next(db, who, sitHello, rngMid, nil, nil, nil, nil, nil, nil, nil, nil, guestCtx)
-    check(l and gwPool[l.id], "guest_welcome draw " .. i .. " fires at rng=0.44 (< 0.50)")
+    check(l and gwPool[l.id], "guest_welcome draw " .. i .. " fires at rng=0.48 (< 0.55)")
     check(l.id ~= lastId, "guest_welcome never repeats template back-to-back even as mate rotates")
     check(l.text:find("Fantasy Force", 1, true) ~= nil and l.text:find("Brightblade", 1, true) ~= nil,
       "guest_welcome substitutes exact guild and guest: " .. l.text)
@@ -613,35 +760,56 @@ do
   check(type(db.rpLines.bags[R.setKey(who)]["@guildrun:guest_welcome"]) == "table",
     "uses dedicated @guildrun:guest_welcome bag")
 
-  -- rng >= 0.50 falls back to standard pool
+  -- rng >= 0.55 falls back to standard pool
+  GR.resetCooldown()
   local stdHello = R.next(db, who, sitHello, rngHigh, nil, nil, nil, nil, nil, nil, nil, nil, guestCtx)
-  check(stdHello and not gwPool[stdHello.id or stdHello.text], "rng >= 0.50 falls back to standard hello")
+  check(stdHello and not gwPool[stdHello.id or stdHello.text], "rng >= 0.55 falls back to standard hello")
 
-  -- Banter (0.38) fires at rng = 0.10, does NOT fire at rng = 0.44
+  -- Banter (0.38) fires at rng = 0.10, does NOT fire at rng = 0.48
   local sitJoke = R.find(built, "joke")
   local gsPool = {}
   for _, l in ipairs(GR.lines(who, "guild_social")) do gsPool[l.id] = true end
+  GR.resetCooldown()
   local lJokeHit = R.next({}, who, sitJoke, rngLow, nil, nil, nil, nil, nil, nil, nil, nil, guestCtx)
   check(lJokeHit and gsPool[lJokeHit.id], "guild_social fires on joke at rng=0.10 (< 0.38)")
+  GR.resetCooldown()
   local lJokeMiss = R.next({}, who, sitJoke, rngMid, nil, nil, nil, nil, nil, nil, nil, nil, guestCtx)
-  check(lJokeMiss and not gsPool[lJokeMiss.id or lJokeMiss.text], "guild_social yields at rng=0.44 (>= 0.38)")
+  check(lJokeMiss and not gsPool[lJokeMiss.id or lJokeMiss.text], "guild_social yields at rng=0.48 (>= 0.38)")
 
   -- All-guild farewell fires on bye/thanks; guest_farewell fires when hasGuests
   local sitBye = R.find(built, "bye")
   local gfPool, gsfPool = {}, {}
   for _, l in ipairs(GR.lines(who, "guild_farewell")) do gfPool[l.id] = true end
   for _, l in ipairs(GR.lines(who, "guest_farewell")) do gsfPool[l.id] = true end
+  GR.resetCooldown()
   local lAllBye = R.next({}, who, sitBye, rngLow, nil, nil, nil, nil, nil, nil, nil, nil, allGuildCtx)
   check(lAllBye and gfPool[lAllBye.id], "allGuild bye draws from guild_farewell")
+  GR.resetCooldown()
   local lGuestBye = R.next({}, who, sitBye, rngLow, nil, nil, nil, nil, nil, nil, nil, nil, guestCtx)
   check(lGuestBye and gsfPool[lGuestBye.id], "hasGuests bye draws from guest_farewell")
 
-  -- Never fires in PUG non-majority group
-  local lPug = R.next({}, who, sitHello, rngLow, nil, nil, nil, nil, nil, nil, nil, nil, pugCtx)
+  -- 2-FF Wingman (2/5): triggers named guildmate banter at 0.25, NEVER fires guest_welcome / guest_farewell!
+  local wpHello, wcHello = GR.poolFor("hello", wingmanCtx)
+  check(wpHello == "guild_social" and wcHello == 0.25, "wingman hello -> guild_social at 0.25 (NOT guest_welcome)")
+  local wpBye, wcBye = GR.poolFor("bye", wingmanCtx)
+  check(wpBye == nil and wcBye == 0, "wingman bye -> nil (NOT guest_farewell or guild_farewell)")
+  GR.resetCooldown()
+  local lWingHit = R.next({}, who, sitHello, rngLow, nil, nil, nil, nil, nil, nil, nil, nil, wingmanCtx)
+  check(lWingHit and gsPool[lWingHit.id] and not gwPool[lWingHit.id], "wingman hello fires guild_social at rng=0.10 (< 0.25)")
+  check(lWingHit.text:find("Throk", 1, true) ~= nil and not lWingHit.text:find("Guest1", 1, true),
+    "wingman banter names guildmate Throk, never hosts Guest1: " .. lWingHit.text)
+  GR.resetCooldown()
+  local lWingMiss = R.next({}, who, sitHello, rngWingMiss, nil, nil, nil, nil, nil, nil, nil, nil, wingmanCtx)
+  check(lWingMiss and not gsPool[lWingMiss.id or lWingMiss.text], "wingman hello yields at rng=0.30 (>= 0.25)")
+
+  -- Never fires in pure PUG (0 guildmates, no rapport)
+  GR.resetCooldown()
+  local lPug = R.next({}, who, sitHello, rngLow, nil, nil, nil, nil, nil, nil, nil, nil, purePugCtx)
   check(lPug and not gwPool[lPug.id or lPug.text] and not gsPool[lPug.id or lPug.text],
-    "non-majority PUG never triggers guild-run banter")
+    "pure PUG never triggers guild-run banter")
 
   -- Priority: target-guild praise on a non-guild target (ally_guild) wins before RpGuildRun!
+  GR.resetCooldown()
   local tgAlly = { guild = "Dawnbreakers", kind = "ally_guild", name = "Brightblade" }
   local lPriority = R.next({}, who, sitHello, rngLow, "Brightblade", nil, nil, nil, nil, nil, nil, nil, tgAlly, guestCtx)
   check(lPriority and lPriority.text:find("{tguild}", 1, true) ~= nil,
@@ -651,18 +819,20 @@ do
   local hostileCtx = {}
   for k, v in pairs(guestCtx) do hostileCtx[k] = v end
   hostileCtx.targetIsHostile = true
+  GR.resetCooldown()
   local lHostileHello = R.next({}, who, sitHello, rngLow, nil, nil, nil, nil, nil, nil, nil, nil, hostileCtx)
   check(lHostileHello and not gwPool[lHostileHello.id or lHostileHello.text] and not gsPool[lHostileHello.id or lHostileHello.text],
     "hostile target suppresses guest_welcome & guild_social on hello")
   local sitOnward = R.find(built, "onward")
   local gbPool = {}
   for _, l in ipairs(GR.lines(who, "guild_battle")) do gbPool[l.id] = true end
+  GR.resetCooldown()
   local lHostileOnward = R.next({}, who, sitOnward, rngLow, nil, nil, nil, nil, nil, nil, nil, nil, hostileCtx)
   check(lHostileOnward and gbPool[lHostileOnward.id], "guild_battle still fires on onward with hostile target")
 end
 
 -- ================================================================ PART 5 ==
--- End-to-end /rp commands in guild-majority+guest, all-guild, PUG-minority, and solo groups
+-- End-to-end /rp commands in guild-majority+guest, all-guild, 2-FF wingman, pure PUG, and solo groups
 do
   local origRandom = math.random
   math.random = function(n) if n then return 1 end return 0.05 end
@@ -679,8 +849,10 @@ do
     }
     Z.targetName, Z.targetGuild, Z.targetNpc, Z.targetHostile = nil, nil, nil, nil
     GR.resetBags()
+    GR.resetCooldown()
 
     for _, cmd in ipairs({ "/rp hello", "/rp bye", "/rp victory", "/rp joke", "/rp onward" }) do
+      run(95)
       local n = #(Z.said or {})
       check(slash(Z, cmd), cmd .. " (guest group) succeeds")
       local msgs = sent(Z, n)
@@ -696,7 +868,7 @@ do
       end
     end
 
-    -- Dedicated /rp guildrun and all 3 aliases
+    -- Dedicated /rp guildrun and all 3 aliases (manual: zero cooldown block back-to-back!)
     for _, cmd in ipairs({ "/rp guildrun", "/rp squad", "/rp guildbanter", "/rp ffrun" }) do
       local n = #(Z.said or {})
       check(slash(Z, cmd), cmd .. " succeeds")
@@ -707,6 +879,7 @@ do
     end
 
     -- Numbered /rp hello 2 is NEVER overridden by guild-run blending
+    run(95)
     local nNum = #(Z.said or {})
     check(slash(Z, "/rp hello 2"), "/rp hello 2 succeeds")
     local numMsgs = sent(Z, nNum)
@@ -725,6 +898,7 @@ do
       },
     }
     for _, cmd in ipairs({ "/rp hello", "/rp bye", "/rp victory", "/rp joke", "/rp onward", "/rp guildrun" }) do
+      run(95)
       local n = #(Z.said or {})
       check(slash(Z, cmd), cmd .. " (all-guild) succeeds")
       local msgs = sent(Z, n)
@@ -736,7 +910,7 @@ do
       check(not msg:find("[{}]"), cmd .. " (all-guild) leaves zero unresolved tokens: " .. msg)
     end
 
-    -- 3. PUG-minority group (2/5): no guild-run banter; /rp guildrun prints 1-line hint & sends 0 chat
+    -- 3. 2-FF Wingman group (2/5): named guildmate banter & /rp guildrun fire cleanly, NEVER guest_welcome!
     Z.group = {
       raid = false,
       members = {
@@ -746,24 +920,51 @@ do
         { name = "Stranger3", class = "ROGUE", inMyGuild = false },
       },
     }
+    run(95)
+    local nWing = #(Z.said or {})
+    check(slash(Z, "/rp hello"), "/rp hello (2-FF wingman) succeeds")
+    local wingMsgs = sent(Z, nWing)
+    check(#wingMsgs == 1, "/rp hello (2-FF wingman) emits 1 message")
+    check(wingMsgs[1]:find("Throk", 1, true) ~= nil and wingMsgs[1]:find("Fantasy Force", 1, true) ~= nil,
+      "2-FF wingman /rp hello triggers named guildmate banter: " .. wingMsgs[1])
+    check(not wingMsgs[1]:find("Stranger1", 1, true) and not wingMsgs[1]:find("Stranger2", 1, true),
+      "2-FF wingman NEVER fires guest_welcome host lines: " .. wingMsgs[1])
+
+    local nWingManual = #(Z.said or {})
+    check(slash(Z, "/rp guildrun"), "/rp guildrun fires on demand in 2-FF wingman even immediately after auto-banter")
+    local wingManMsgs = sent(Z, nWingManual)
+    check(#wingManMsgs == 1 and wingManMsgs[1]:find("Throk", 1, true) ~= nil and not wingManMsgs[1]:find("Stranger1", 1, true),
+      "2-FF wingman /rp guildrun emits guildmate banter without guest host line: " .. tostring(wingManMsgs[1]))
+
+    -- 4. Pure PUG (1/5, 0 guildmates, no rapport): no guild banter; /rp guildrun prints hint & sends 0 chat
+    Z.group = {
+      raid = false,
+      members = {
+        { name = "Stranger1", class = "MAGE", inMyGuild = false },
+        { name = "Stranger2", class = "PRIEST", inMyGuild = false },
+        { name = "Stranger3", class = "ROGUE", inMyGuild = false },
+        { name = "Stranger4", class = "WARRIOR", inMyGuild = false },
+      },
+    }
+    run(95)
     local nPug = #(Z.said or {})
-    check(slash(Z, "/rp hello"), "/rp hello (PUG-minority) succeeds")
+    check(slash(Z, "/rp hello"), "/rp hello (pure PUG) succeeds")
     local pugMsgs = sent(Z, nPug)
-    check(#pugMsgs == 1, "/rp hello (PUG-minority) emits 1 standard message")
-    check(not pugMsgs[1]:find("Stranger1", 1, true) and not pugMsgs[1]:find("Throk", 1, true),
-      "PUG-minority does not emit guild-run banter: " .. pugMsgs[1])
+    check(#pugMsgs == 1, "/rp hello (pure PUG) emits 1 standard message")
+    check(not pugMsgs[1]:find("Stranger1", 1, true) and not pugMsgs[1]:find("Fantasy Force", 1, true),
+      "pure PUG does not emit guild-run banter: " .. pugMsgs[1])
 
     local nSaidPug, nChatPug = #(Z.said or {}), #Z.chat
-    check(slash(Z, "/rp guildrun"), "/rp guildrun runs safely in PUG-minority")
-    check(#(Z.said or {}) == nSaidPug, "/rp guildrun sends 0 chat messages in PUG-minority")
-    check(printed(Z, "guild-majority", nChatPug + 1), "/rp guildrun prints friendly 1-line hint in PUG-minority")
+    check(slash(Z, "/rp guildrun"), "/rp guildrun runs safely in pure PUG")
+    check(#(Z.said or {}) == nSaidPug, "/rp guildrun sends 0 chat messages in pure PUG")
+    check(printed(Z, "guildmate", nChatPug + 1), "/rp guildrun prints friendly 1-line hint in pure PUG")
 
-    -- 4. Solo: /rp guildrun prints hint & sends 0 chat; /rp guild still works for RpTargetGuild!
+    -- 5. Solo: /rp guildrun prints hint & sends 0 chat; /rp guild still works for RpTargetGuild!
     Z.group = nil
     local nSaidSolo, nChatSolo = #(Z.said or {}), #Z.chat
     check(slash(Z, "/rp guildrun"), "/rp guildrun runs safely when solo")
     check(#(Z.said or {}) == nSaidSolo, "/rp guildrun sends 0 chat messages when solo")
-    check(printed(Z, "guild-majority", nChatSolo + 1), "/rp guildrun prints friendly hint when solo")
+    check(printed(Z, "guildmate", nChatSolo + 1), "/rp guildrun prints friendly hint when solo")
 
     Z.targetName, Z.targetGuild, Z.targetNpc, Z.targetHostile = "Thrall", "Dawnbreakers", nil, false
     local nTg = #(Z.said or {})
@@ -776,6 +977,479 @@ do
   Z.group = nil
   Z.targetName, Z.targetGuild, Z.targetHostile = nil, nil, nil
   check(ok, tostring(err))
+end
+
+-- ================================================================ PART 6 ==
+-- Periodic Cooldown Gate (90s general / 45s guest, manual bypass) & /rp guildrun off/on Opt-Out Toggle
+do
+  local origRandom = math.random
+  math.random = function(n) if n then return 1 end return 0.05 end
+  local ok, err = pcall(function()
+    Z.group = {
+      raid = false,
+      members = {
+        { name = "Throk", class = "WARRIOR", inMyGuild = true, guild = "Fantasy Force" },
+        { name = "Vaelin", class = "PRIEST", inMyGuild = true, guild = "Fantasy Force" },
+        { name = "Brightblade", class = "ROGUE", inMyGuild = false },
+      },
+    }
+    Z.targetName, Z.targetGuild, Z.targetNpc, Z.targetHostile = nil, nil, nil, nil
+    GR.resetCooldown()
+    GR.setEnabled(true)
+
+    -- Automatic guest_welcome fires on /rp hello and starts 45s guest / 90s general cooldown
+    local n1 = #(Z.said or {})
+    check(slash(Z, "/rp hello"), "cooldown test: initial /rp hello succeeds")
+    local m1 = sent(Z, n1)
+    check(#m1 == 1 and m1[1]:find("Fantasy Force", 1, true) ~= nil and m1[1]:find("Brightblade", 1, true) ~= nil,
+      "cooldown test: initial /rp hello fires guest_welcome: " .. tostring(m1[1]))
+    local tHello = GR._lastAutoAt
+    check(type(tHello) == "number" and GR._lastGuestAt == tHello, "cooldown timestamps set on auto guest_welcome")
+
+    -- Immediate back-to-back /rp joke & /rp bye are blocked by cooldown (RpGuildRun does NOT fire!)
+    local n2 = #(Z.said or {})
+    check(slash(Z, "/rp joke"), "cooldown test: immediate /rp joke succeeds with fallback line")
+    local m2 = sent(Z, n2)
+    check(#m2 == 1 and not m2[1]:find("Throk", 1, true) and not m2[1]:find("Vaelin", 1, true) and GR._lastAutoAt == tHello,
+      "cooldown test: back-to-back /rp joke blocked by 90s cooldown: " .. tostring(m2[1]))
+
+    local n3 = #(Z.said or {})
+    check(slash(Z, "/rp bye"), "cooldown test: immediate /rp bye succeeds with fallback line")
+    local m3 = sent(Z, n3)
+    check(#m3 == 1 and not m3[1]:find("Brightblade", 1, true) and GR._lastGuestAt == tHello and GR._lastAutoAt == tHello,
+      "cooldown test: back-to-back /rp bye blocked by 45s guest cooldown: " .. tostring(m3[1]))
+
+    -- Manual /rp guildrun ALWAYS bypasses cooldown!
+    local nMan = #(Z.said or {})
+    check(slash(Z, "/rp guildrun"), "cooldown test: manual /rp guildrun bypasses cooldown")
+    local mMan = sent(Z, nMan)
+    check(#mMan == 1 and mMan[1]:find("Fantasy Force", 1, true) ~= nil and mMan[1]:find("Brightblade", 1, true) ~= nil,
+      "cooldown test: manual /rp guildrun fires during cooldown: " .. tostring(mMan[1]))
+
+    -- After +46s (> 45s guest cooldown, < 90s general cooldown): guest_farewell resumes, general banter stays blocked!
+    run(46)
+    local nMidJoke = #(Z.said or {})
+    check(slash(Z, "/rp joke"), "cooldown test: /rp joke at +46s still gated by 90s general cooldown")
+    local mMidJoke = sent(Z, nMidJoke)
+    check(#mMidJoke == 1 and not mMidJoke[1]:find("Throk", 1, true) and not mMidJoke[1]:find("Vaelin", 1, true) and GR._lastAutoAt == tHello,
+      "cooldown test: /rp joke blocked at +46s (< 90s): " .. tostring(mMidJoke[1]))
+
+    local nMidBye = #(Z.said or {})
+    check(slash(Z, "/rp bye"), "cooldown test: /rp bye at +46s (> 45s guest cooldown) resumes")
+    local mMidBye = sent(Z, nMidBye)
+    check(#mMidBye == 1 and mMidBye[1]:find("Fantasy Force", 1, true) ~= nil and mMidBye[1]:find("Brightblade", 1, true) ~= nil,
+      "cooldown test: /rp bye fires guest_farewell after >45s: " .. tostring(mMidBye[1]))
+    local tBye = GR._lastGuestAt
+    check(type(tBye) == "number" and tBye > tHello, "cooldown timestamp advances when guest_farewell fires")
+
+    -- After +91s (> 90s general cooldown): automatic guild banter resumes!
+    run(91)
+    local nRes = #(Z.said or {})
+    check(slash(Z, "/rp joke"), "cooldown test: /rp joke after >90s resumes guild banter")
+    local mRes = sent(Z, nRes)
+    check(#mRes == 1 and mRes[1]:find("Fantasy Force", 1, true) ~= nil
+      and (mRes[1]:find("Throk", 1, true) or mRes[1]:find("Vaelin", 1, true)),
+      "cooldown test: /rp joke fires guild_social after >90s: " .. tostring(mRes[1]))
+
+    -- Opt-out toggle: /rp guildrun off -> prints 1 status line, sends 0 chat, blocks auto-blending!
+    run(95)
+    GR.resetCooldown()
+    local nSaidOff, nChatOff = #(Z.said or {}), #Z.chat
+    check(slash(Z, "/rp guildrun off"), "/rp guildrun off succeeds")
+    check(#(Z.said or {}) == nSaidOff, "/rp guildrun off sends 0 chat messages")
+    check(printed(Z, "OFF", nChatOff + 1), "/rp guildrun off prints crisp OFF status")
+    check(GR.enabled() == false and Z.env.FantasyForceCharDB.rpGuildRun == false, "FantasyForceCharDB.rpGuildRun persisted false")
+
+    local nAutoOff = #(Z.said or {})
+    check(slash(Z, "/rp joke"), "/rp joke while guildrun OFF sends fallback line")
+    local mAutoOff = sent(Z, nAutoOff)
+    check(#mAutoOff == 1 and not mAutoOff[1]:find("Throk", 1, true) and not mAutoOff[1]:find("Vaelin", 1, true) and GR._lastAutoAt == nil,
+      "guildrun OFF disables automatic guild-run blending: " .. tostring(mAutoOff[1]))
+
+    -- /rp guildrun on restores automatic blending!
+    local nSaidOn, nChatOn = #(Z.said or {}), #Z.chat
+    check(slash(Z, "/rp guildrun on"), "/rp guildrun on succeeds")
+    check(#(Z.said or {}) == nSaidOn, "/rp guildrun on sends 0 chat messages")
+    check(printed(Z, "ON", nChatOn + 1), "/rp guildrun on prints crisp ON status")
+    check(GR.enabled() == true and Z.env.FantasyForceCharDB.rpGuildRun == true, "FantasyForceCharDB.rpGuildRun persisted true")
+
+    local nAutoOn = #(Z.said or {})
+    check(slash(Z, "/rp joke"), "/rp joke after /rp guildrun on restores guild banter")
+    local mAutoOn = sent(Z, nAutoOn)
+    check(#mAutoOn == 1 and mAutoOn[1]:find("Fantasy Force", 1, true) ~= nil
+      and (mAutoOn[1]:find("Throk", 1, true) or mAutoOn[1]:find("Vaelin", 1, true)) and GR._lastAutoAt ~= nil,
+      "guildrun ON restores automatic guild-run blending: " .. tostring(mAutoOn[1]))
+  end)
+  math.random = origRandom
+  Z.group = nil
+  check(ok, tostring(err))
+end
+
+-- ================================================================ PART 7 ==
+-- 4-Tier Character-to-Character Rapport Ladder (FantasyForceCharDB.rpGuildBond)
+do
+  local C = mk("Kragor", "WARRIOR", { "Orc", "Orc" })
+  local CGR = C.ns.RpGuildRun
+  CGR.resetSession()
+  CGR.resetCooldown()
+
+  check(CGR.rapportRecord("Throk") == nil and CGR.rapportTier("Throk") == "stranger", "untracked teammate is stranger")
+  check(CGR.rapportRecord("PugBuddy") == nil and CGR.rapportTier("PugBuddy") == "stranger", "untracked non-guild friend is stranger")
+
+  -- Session 1: guildmate Throk + non-guild friend PugBuddy
+  C.zone = "Scarlet Monastery"
+  C.env.GetRealZoneText = function() return C.zone end
+  C.inInstance = false
+  C.group = {
+    raid = false,
+    members = {
+      { name = "Throk-Realm", class = "WARRIOR", inMyGuild = true, guild = "Fantasy Force" },
+      { name = "PugBuddy-Realm", class = "PRIEST", inMyGuild = false, guild = "Other Guild" },
+    },
+  }
+  C.fire("GROUP_ROSTER_UPDATE")
+  -- Firing GROUP_ROSTER_UPDATE a second time in the same session MUST NOT double-count!
+  C.fire("GROUP_ROSTER_UPDATE")
+  local rT1, rP1 = CGR.rapportRecord("Throk"), CGR.rapportRecord("PugBuddy")
+  check(rT1 and rT1.groups == 1 and rT1.runs == 0 and rT1.bosses == 0, "session 1 deduped groups == 1 for guildmate")
+  check(rP1 and rP1.groups == 1 and rP1.runs == 0 and rP1.bosses == 0, "session 1 deduped groups == 1 for non-guild friend")
+  check(CGR.rapportTier("Throk") == "stranger" and CGR.rapportTier("PugBuddy") == "stranger", "1 group, 0 bosses -> stranger")
+
+  -- Enter instance -> ZONE_CHANGED_NEW_AREA increments runs once per instance entry
+  C.inInstance = true
+  C.fire("ZONE_CHANGED_NEW_AREA")
+  C.fire("ZONE_CHANGED_NEW_AREA") -- duplicate in same instance ignored
+  check(CGR.rapportRecord("Throk").runs == 1 and CGR.rapportRecord("PugBuddy").runs == 1,
+    "instance entry increments runs once per entry")
+  check(CGR.rapportRecord("Throk").lastZone == "Scarlet Monastery", "lastZone stored cleanly")
+
+  -- Wipe (success == 0) does NOT increment bosses; Kill (success == 1) DOES!
+  C.fire("ENCOUNTER_END", 101, "Herod", 1, 5, 0)
+  check(CGR.rapportRecord("Throk").bosses == 0 and CGR.rapportRecord("PugBuddy").bosses == 0, "wipe (0) does not count boss")
+  C.fire("ENCOUNTER_END", 101, "Herod", 1, 5, 1)
+  check(CGR.rapportRecord("Throk").bosses == 1 and CGR.rapportRecord("PugBuddy").bosses == 1, "kill (1) increments bosses to 1")
+  check(CGR.rapportTier("Throk") == "stranger" and CGR.rapportTier("PugBuddy") == "stranger", "1 group + 1 boss -> still stranger")
+
+  -- 2nd boss kill -> reaches "familiar" (bosses >= 2)!
+  C.fire("ENCOUNTER_END", 102, "Mograine", 1, 5, 1)
+  check(CGR.rapportTier("Throk") == "familiar" and CGR.rapportTier("PugBuddy") == "familiar", "2 bosses -> familiar")
+
+  -- Leave group (GROUP_LEFT) + rejoin -> session 2 increments groups to 2!
+  C.group = nil
+  C.inInstance = false
+  C.fire("GROUP_LEFT")
+  C.fire("ZONE_CHANGED_NEW_AREA")
+  run(10)
+  C.group = {
+    raid = false,
+    members = {
+      { name = "Throk", class = "WARRIOR", inMyGuild = true, guild = "Fantasy Force" },
+      { name = "PugBuddy", class = "PRIEST", inMyGuild = false, guild = "Other Guild" },
+      { name = "BossOnly", class = "ROGUE", inMyGuild = false, guild = "Other Guild" },
+    },
+  }
+  C.fire("GROUP_ROSTER_UPDATE")
+  check(CGR.rapportRecord("Throk").groups == 2 and CGR.rapportRecord("PugBuddy").groups == 2, "session 2 increments groups to 2")
+  check(CGR.rapportRecord("BossOnly").groups == 1 and CGR.rapportTier("BossOnly") == "stranger", "BossOnly starts stranger")
+
+  -- Pure PUG with familiar non-guild friend (0 guildmates) fires familiar_friend cleanly!
+  local origRandom = math.random
+  math.random = function(n) if n then return 1 end return 0.05 end
+  local okPugFam, errPugFam = pcall(function()
+    C.group = {
+      raid = false,
+      members = { { name = "PugBuddy", class = "PRIEST", inMyGuild = false, guild = "Other Guild" } },
+    }
+    CGR.resetCooldown()
+    local famCtx = CGR.scanGroup()
+    check(famCtx.isGuildMajority == false and famCtx.isGuildWingman == false and famCtx.hasRapport == true,
+      "pure PUG with familiar non-guild friend sets hasRapport = true")
+    local fp, fc = CGR.poolFor("hello", famCtx)
+    check(fp == "familiar_friend" and fc == 0.25, "pure PUG familiar friend -> familiar_friend at 0.25")
+    local nF = #(C.said or {})
+    check(slash(C, "/rp hello"), "/rp hello fires familiar_friend in pure PUG")
+    local mF = sent(C, nF)
+    check(#mF == 1 and mF[1]:find("PugBuddy", 1, true) ~= nil and not mF[1]:find("Fantasy Force", 1, true),
+      "familiar_friend names PugBuddy without requiring guild: " .. tostring(mF[1]))
+  end)
+  math.random = origRandom
+  check(okPugFam, tostring(errPugFam))
+
+  -- Advance to "trusted" (groups >= 4 or bosses >= 6) and "ride_or_die" (groups >= 8 or bosses >= 15)
+  C.group = {
+    raid = false,
+    members = {
+      { name = "Throk", class = "WARRIOR", inMyGuild = true, guild = "Fantasy Force" },
+      { name = "PugBuddy", class = "PRIEST", inMyGuild = false, guild = "Other Guild" },
+      { name = "BossOnly", class = "ROGUE", inMyGuild = false, guild = "Other Guild" },
+    },
+  }
+  for s = 3, 4 do
+    C.group = nil
+    C.fire("GROUP_ROSTER_UPDATE") -- solo resets session!
+    run(5)
+    C.group = {
+      raid = false,
+      members = {
+        { name = "Throk", class = "WARRIOR", inMyGuild = true, guild = "Fantasy Force" },
+        { name = "PugBuddy", class = "PRIEST", inMyGuild = false, guild = "Other Guild" },
+      },
+    }
+    C.fire("GROUP_ROSTER_UPDATE")
+  end
+  check(CGR.rapportRecord("Throk").groups == 4 and CGR.rapportTier("Throk") == "trusted", "4 groups -> trusted")
+  check(CGR.rapportRecord("PugBuddy").groups == 4 and CGR.rapportTier("PugBuddy") == "trusted", "4 groups -> non-guild trusted")
+
+  -- BossOnly reaches trusted via 6 bosses (with only 1 group) and ride_or_die via 15 bosses!
+  C.group = {
+    raid = false,
+    members = { { name = "BossOnly", class = "ROGUE", inMyGuild = false } },
+  }
+  for i = 1, 6 do C.fire("ENCOUNTER_END", 200 + i, "Boss", 1, 5, 1) end
+  check(CGR.rapportRecord("BossOnly").bosses == 6 and CGR.rapportTier("BossOnly") == "trusted", "6 bosses -> trusted")
+  for i = 7, 15 do C.fire("ENCOUNTER_END", 200 + i, "Boss", 1, 5, 1) end
+  check(CGR.rapportRecord("BossOnly").bosses == 15 and CGR.rapportTier("BossOnly") == "ride_or_die", "15 bosses -> ride_or_die")
+
+  -- Throk reaches ride_or_die via 8 groups!
+  for s = 5, 8 do
+    C.group = nil
+    C.fire("GROUP_LEFT")
+    run(5)
+    C.group = {
+      raid = false,
+      members = { { name = "Throk", class = "WARRIOR", inMyGuild = true, guild = "Fantasy Force" } },
+    }
+    C.fire("GROUP_ROSTER_UPDATE")
+  end
+  check(CGR.rapportRecord("Throk").groups == 8 and CGR.rapportTier("Throk") == "ride_or_die", "8 groups -> ride_or_die")
+
+  -- Trusted / ride_or_die triggers old_friends in pure PUG too!
+  math.random = function(n) if n then return 1 end return 0.05 end
+  local okOld, errOld = pcall(function()
+    C.group = {
+      raid = false,
+      members = { { name = "BossOnly", class = "ROGUE", inMyGuild = false } },
+    }
+    CGR.resetCooldown()
+    local oldCtx = CGR.scanGroup()
+    local op, oc = CGR.poolFor("victory", oldCtx)
+    check(op == "old_friends" and oc == 0.25, "pure PUG ride_or_die -> old_friends at 0.25")
+    local nO = #(C.said or {})
+    check(slash(C, "/rp victory"), "/rp victory fires old_friends for non-guild ride_or_die friend")
+    local mO = sent(C, nO)
+    check(#mO == 1 and mO[1]:find("BossOnly", 1, true) ~= nil,
+      "old_friends names BossOnly: " .. tostring(mO[1]))
+  end)
+  math.random = origRandom
+  check(okOld, tostring(errOld))
+
+  -- Verify 200-entry cap trims oldest lastSeen cleanly!
+  local bonds = C.env.FantasyForceCharDB.rpGuildBond
+  for i = 1, 210 do
+    bonds["OldPal" .. i] = { groups = 1, runs = 0, bosses = 0, lastSeen = 1000 + i, lastZone = "Orgrimmar" }
+  end
+  C.group = nil
+  C.fire("GROUP_LEFT")
+  run(10)
+  C.group = { raid = false, members = { { name = "FreshMate", class = "MAGE", inMyGuild = true } } }
+  C.fire("GROUP_ROSTER_UPDATE")
+  local bondCount = 0
+  for _ in pairs(C.env.FantasyForceCharDB.rpGuildBond) do bondCount = bondCount + 1 end
+  check(bondCount == 200, "rpGuildBond trimmed to exact 200-entry cap, got " .. bondCount)
+  check(C.env.FantasyForceCharDB.rpGuildBond["OldPal1"] == nil and C.env.FantasyForceCharDB.rpGuildBond["FreshMate"] ~= nil,
+    "oldest lastSeen entries trimmed while newest entries preserved")
+  C.group = nil
+end
+
+-- ================================================================ PART 8 ==
+-- Living Guild Signals (goated_guest, alt_banter, guild_tank, guild_healer, guild_crafter)
+-- & Strictly Read-Only FantasyForceDB Verification (ZERO mutation!)
+do
+  local rosterRows = {
+    { name = "Zuljin", class = "MAGE", level = 60, online = true, rank = "Member", rankIndex = 3, note = "" },
+    { name = "Morwen", class = "PRIEST", level = 60, online = true, rank = "Officer", rankIndex = 1, note = "" },
+    { name = "NoteAlt", class = "ROGUE", level = 48, online = true, rank = "Member", rankIndex = 3, note = "alt of Morwen" },
+  }
+  local L = mk("Zuljin", "MAGE", { "Troll", "Troll" }, {
+    roster = function() return rosterRows end,
+    db = {
+      goated = {
+        starlord = { name = "Starlord", state = "goated", by = "Morwen", updated = now },
+        clearedguy = { name = "Clearedguy", state = "cleared", by = "Morwen", updated = now },
+      },
+      accounts = {
+        acct1 = {
+          updated = now,
+          main = "Morwen",
+          chars = {
+            { name = "Morwen", class = "PRIEST", level = 60, roles = { "healer" }, profs = { { name = "Tailoring", skill = 300 } } },
+            { name = "Lilmor", class = "WARRIOR", level = 55, roles = { "tank" }, profs = { { name = "Herbalism", skill = 300 }, { name = "Alchemy", skill = 300 } } },
+          },
+        },
+        acct2 = {
+          updated = now,
+          main = "Krag",
+          chars = {
+            { name = "Krag", class = "DRUID", level = 60, roles = { "healer" }, profs = { { name = "Mining", skill = 300 } } },
+          },
+        },
+      },
+      crafters = {
+        Enchanto = { class = "MAGE", professions = { Enchanting = { skill = 300, recipes = {} } } },
+      },
+    },
+  })
+  -- Also include shorthand GOATED mark formats (state=='g', boolean true) post-login so pruneKos doesn't strip them
+  L.env.FantasyForceDB.goated.shortmark = { name = "Shortmark", state = "g", by = "Morwen", updated = now }
+  L.env.FantasyForceDB.goated.BoolGoat = true
+  local LGR = L.ns.RpGuildRun
+
+  -- Snapshot FantasyForceDB before ANY RpGuildRun reads/scans/commands
+  local beforeGoated = serializeValue(L.env.FantasyForceDB.goated)
+  local beforeAccounts = serializeValue(L.env.FantasyForceDB.accounts)
+  local beforeCrafters = serializeValue(L.env.FantasyForceDB.crafters)
+
+  -- 1. GOATED detection (state=="goated", state=="g", true, exact & lowercase, ignoring "cleared")
+  check(LGR.isGoated("Starlord") == true, "isGoated detects state=='goated' (lowercase key)")
+  check(LGR.isGoated("Shortmark") == true, "isGoated detects state=='g'")
+  check(LGR.isGoated("BoolGoat") == true, "isGoated detects boolean true (exact key)")
+  check(LGR.isGoated("Clearedguy") == false, "isGoated ignores cleared mark")
+  check(LGR.isGoated("Nobody") == false, "isGoated false for unmarked player")
+
+  -- 2. Alt -> Main lookup (accounts + guild roster note fallback)
+  check(LGR.mainOf("Lilmor") == "Morwen", "mainOf detects alt->main via FantasyForceDB.accounts")
+  check(LGR.mainOf("Morwen") == nil, "mainOf returns nil for the main itself")
+  check(LGR.mainOf("NoteAlt") == "Morwen", "mainOf falls back to Sync.mainFromNote on guild roster public note")
+
+  -- 3. Roles (UnitGroupRolesAssigned + synced account roles)
+  check(LGR.roleFor("Lilmor") == "tank", "roleFor detects synced tank role")
+  check(LGR.roleFor("Krag") == "healer", "roleFor detects synced healer role")
+  check(LGR.roleFor("Enchanto") == nil, "roleFor returns nil when no tank/healer role")
+
+  -- 4. Crafters (accounts + crafters, ignoring gathering profs like Herbalism / Mining)
+  check(LGR.professionOf("Lilmor") == "Alchemy", "professionOf skips Herbalism and picks Alchemy from accounts")
+  check(LGR.professionOf("Enchanto") == "Enchanting", "professionOf reads FantasyForceDB.crafters")
+  check(LGR.professionOf("Krag") == nil, "professionOf ignores pure gatherer Mining")
+
+  -- 5. Live scan + end-to-end firing of all 5 living guild bonus pools!
+  local origRandom = math.random
+  math.random = function(n) if n then return 1 end return 0.05 end
+  local okSig, errSig = pcall(function()
+    -- 5a. GOATED guest upgrades hello / bye / victory at 70%!
+    L.group = {
+      raid = false,
+      members = {
+        { name = "Lilmor", class = "WARRIOR", inMyGuild = true, guild = "Fantasy Force", role = "TANK" },
+        { name = "Krag", class = "DRUID", inMyGuild = true, guild = "Fantasy Force", role = "HEALER" },
+        { name = "Starlord", class = "ROGUE", inMyGuild = false },
+      },
+    }
+    local gCtx = LGR.scanGroup()
+    check(gCtx.goatedGuest == "Starlord", "scanGroup detects goatedGuest Starlord")
+    local gpHello, gcHello = LGR.poolFor("hello", gCtx)
+    local gpBye, gcBye = LGR.poolFor("bye", gCtx)
+    local gpVic, gcVic = LGR.poolFor("victory", gCtx)
+    check(gpHello == "goated_guest" and gcHello == 0.70, "goated guest upgrades hello to goated_guest at 0.70")
+    check(gpBye == "goated_guest" and gcBye == 0.70, "goated guest upgrades bye to goated_guest at 0.70")
+    check(gpVic == "goated_guest" and gcVic == 0.70, "goated guest upgrades victory to goated_guest at 0.70")
+
+    LGR.resetCooldown()
+    local nG = #(L.said or {})
+    check(slash(L, "/rp hello"), "/rp hello fires goated_guest")
+    local mG = sent(L, nG)
+    check(#mG == 1 and mG[1]:find("Starlord", 1, true) ~= nil and mG[1]:find("Fantasy Force", 1, true) ~= nil,
+      "goated_guest line names Starlord and Fantasy Force: " .. tostring(mG[1]))
+
+    -- 5b. Alt banter fires in BOTH /say AND /party!
+    L.group = {
+      raid = false,
+      members = {
+        { name = "NoteAlt", class = "ROGUE", inMyGuild = true, guild = "Fantasy Force", role = "DAMAGER" },
+      },
+    }
+    local altCtx = LGR.scanGroup()
+    check(#altCtx.altMates == 1 and altCtx.altMates[1].mate == "NoteAlt" and altCtx.altMates[1].main == "Morwen",
+      "scanGroup detects altMate NoteAlt -> Morwen")
+    check(LGR.spicePool("joke", "guild_social", altCtx, function() return 0.05 end) == "alt_banter",
+      "spicePool selects alt_banter at 20%")
+
+    -- /say mode
+    L.ns.rp.setChatWay("say")
+    LGR.resetCooldown()
+    local nAltSay = #(L.said or {})
+    check(slash(L, "/rp joke"), "/rp joke fires alt_banter in /say")
+    local mAltSay = sent(L, nAltSay)
+    check(#mAltSay == 1 and mAltSay[1]:find("NoteAlt", 1, true) ~= nil and mAltSay[1]:find("Morwen", 1, true) ~= nil,
+      "alt_banter in /say names both NoteAlt and Morwen: " .. tostring(mAltSay[1]))
+
+    -- /party mode
+    L.ns.rp.setChatWay("group")
+    run(95)
+    local nAltParty = #(L.said or {})
+    check(slash(L, "/rp joke"), "/rp joke fires alt_banter in /party")
+    local mAltParty = sent(L, nAltParty)
+    check(#mAltParty == 1 and mAltParty[1]:sub(1, 6) == "PARTY:"
+      and mAltParty[1]:find("NoteAlt", 1, true) ~= nil and mAltParty[1]:find("Morwen", 1, true) ~= nil,
+      "alt_banter in /party names both NoteAlt and Morwen: " .. tostring(mAltParty[1]))
+    L.ns.rp.setChatWay("say")
+
+    -- 5c. Guild Tank ONLY fires when guild tank exists; Guild Healer ONLY fires when guild healer exists!
+    L.group = {
+      raid = false,
+      members = { { name = "Shieldbro", class = "WARRIOR", inMyGuild = true, guild = "Fantasy Force", role = "TANK" } },
+    }
+    local tankCtx = LGR.scanGroup()
+    check(tankCtx.guildTank == "Shieldbro" and tankCtx.guildHealer == nil, "tank-only group has guildTank and nil guildHealer")
+    check(LGR.spicePool("onward", "guild_battle", tankCtx, function() return 0.05 end) == "guild_tank",
+      "tank-only onward spices to guild_tank")
+    LGR.resetCooldown()
+    local nTk = #(L.said or {})
+    check(slash(L, "/rp onward"), "/rp onward fires guild_tank")
+    local mTk = sent(L, nTk)
+    check(#mTk == 1 and mTk[1]:find("Shieldbro", 1, true) ~= nil and mTk[1]:find("Fantasy Force", 1, true) ~= nil,
+      "guild_tank line names Shieldbro and Fantasy Force: " .. tostring(mTk[1]))
+
+    L.group = {
+      raid = false,
+      members = { { name = "Krag", class = "DRUID", inMyGuild = true, guild = "Fantasy Force" } }, -- synced healer role!
+    }
+    local healCtx = LGR.scanGroup()
+    check(healCtx.guildHealer == "Krag" and healCtx.guildTank == nil, "healer-only group has synced guildHealer and nil guildTank")
+    check(LGR.spicePool("rest", "guild_social", healCtx, function() return 0.05 end) == "guild_healer",
+      "healer-only rest spices to guild_healer")
+    LGR.resetCooldown()
+    local nHl = #(L.said or {})
+    check(slash(L, "/rp rest"), "/rp rest fires guild_healer")
+    local mHl = sent(L, nHl)
+    check(#mHl == 1 and mHl[1]:find("Krag", 1, true) ~= nil and mHl[1]:find("Fantasy Force", 1, true) ~= nil,
+      "guild_healer line names Krag and Fantasy Force: " .. tostring(mHl[1]))
+
+    -- 5d. Guild Crafter shout-out with exact paired {mate} + {prof}
+    L.group = {
+      raid = false,
+      members = { { name = "Enchanto", class = "MAGE", inMyGuild = true, guild = "Fantasy Force", role = "DAMAGER" } },
+    }
+    local craftCtx = LGR.scanGroup()
+    check(#craftCtx.crafterMates == 1 and craftCtx.crafterMates[1].mate == "Enchanto" and craftCtx.crafterMates[1].prof == "Enchanting",
+      "scanGroup detects crafterMate Enchanto -> Enchanting")
+    check(LGR.spicePool("wish", "guild_victory", craftCtx, function() return 0.05 end) == "guild_crafter",
+      "wish spices to guild_crafter at 15%")
+    LGR.resetCooldown()
+    local nCr = #(L.said or {})
+    check(slash(L, "/rp wish"), "/rp wish fires guild_crafter")
+    local mCr = sent(L, nCr)
+    check(#mCr == 1 and mCr[1]:find("Enchanto", 1, true) ~= nil and mCr[1]:find("Enchanting", 1, true) ~= nil
+      and mCr[1]:find("Fantasy Force", 1, true) ~= nil,
+      "guild_crafter line names Enchanto, Enchanting, and Fantasy Force: " .. tostring(mCr[1]))
+  end)
+  math.random = origRandom
+  L.group = nil
+  check(okSig, tostring(errSig))
+
+  -- Prove ZERO mutation of FantasyForceDB.goated, .accounts, .crafters!
+  check(serializeValue(L.env.FantasyForceDB.goated) == beforeGoated, "ZERO mutation of FantasyForceDB.goated")
+  check(serializeValue(L.env.FantasyForceDB.accounts) == beforeAccounts, "ZERO mutation of FantasyForceDB.accounts")
+  check(serializeValue(L.env.FantasyForceDB.crafters) == beforeCrafters, "ZERO mutation of FantasyForceDB.crafters")
 end
 
 check(#Z.blocked == 0, "zero blocked actions")
