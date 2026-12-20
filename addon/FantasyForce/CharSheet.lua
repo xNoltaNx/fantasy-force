@@ -1127,6 +1127,115 @@ local function setRow(S, i)
   return r
 end
 
+local function lockedDown() return try(InCombatLockdown) and true or false end
+
+local function equipBtnProxy(script, lock)
+  return function(_, ...)
+    local S = C.setsSheet
+    local vis = S and S.equipVisual
+    if not vis then return end
+    if lock == true then try(vis.LockHighlight, vis)
+    elseif lock == false then try(vis.UnlockHighlight, vis) end
+    local fn = vis.GetScript and vis:GetScript(script)
+    if fn then pcall(fn, vis, ...) end
+  end
+end
+
+-- Secure overlay for the Sets tab's Equip button: parented and anchored strictly to UIParent (NEVER to S or C.frame),
+-- because any frame holding a SecureActionButtonTemplate child or anchor dependent cannot be hidden/closed in combat.
+function C.ensureSetsEquipButton()
+  local S = C.setsSheet
+  if not S then return nil end
+  if S.equip then return S.equip end
+  if lockedDown() then return nil end
+  local eq = x.newFrame("Button", "FantasyForceCharSetsEquip", UIParent, "SecureActionButtonTemplate")
+  if not eq then return nil end
+  eq:Hide()
+  eq:SetSize(70, 22)
+  local strata = (C.USE and C.USE.strata) or "DIALOG"
+  local level = (C.USE and C.USE.level) or 1
+  try(eq.SetFrameStrata, eq, strata)
+  try(eq.SetFrameLevel, eq, level)
+  try(eq.RegisterForClicks, eq, "AnyDown", "AnyUp")
+  eq:SetAttribute("useOnKeyDown", false)
+  eq:SetAttribute("type", "macro")
+  eq:SetAttribute("macrotext", "")
+  eq:SetScript("OnEnter", equipBtnProxy("OnEnter", true))
+  eq:SetScript("OnLeave", equipBtnProxy("OnLeave", false))
+  eq:SetScript("OnMouseDown", equipBtnProxy("OnMouseDown"))
+  eq:SetScript("OnMouseUp", equipBtnProxy("OnMouseUp"))
+  eq:SetScript("PreClick", function(_, _, down)
+    if down or not S.selected or inFight() then return end
+    if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+    pcall(C.recordCombatState)
+    if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
+      pcall(ns.fishingMode.recordCombatState)
+    end
+    if ns.fishingMode and not ns.fishingMode.isActive() and type(ns.fishingMode.isFishingSet) == "function" and ns.fishingMode.isFishingSet(S.selected) and type(ns.fishingMode.speakStart) == "function" then
+      pcall(ns.fishingMode.speakStart)
+    end
+  end)
+  eq:SetScript("PostClick", function(_, _, down)
+    if type(ns.ff) == "table" then ns.ff._inSecureClick = false end
+    if down or not S.selected then return end
+    if inFight() then
+      C.equipSet(S.selected)
+      return
+    end
+    C.pendingSet = nil
+    C.lastSet = S.selected
+    local line = C.applySetTalents(S.selected)
+    if line then C.say(nil, line) end
+    C.onSetEquipped(S.selected)
+    C.drawSetsSoon()
+  end)
+  if S.equipVisual then
+    eq:SetEnabled(S.equipVisual:IsEnabled() and true or false)
+  end
+  S.equip = eq
+  return eq
+end
+
+-- Out of combat: aligns S.equip directly over S.equipVisual in UIParent coordinates (never anchored to S.equipVisual)
+-- and shows it only while the Sets sheet is visible, no set modal covers it, and a set is equipable.
+function C.syncSetsEquip()
+  local S = C.setsSheet
+  if not S or not S.equipVisual then return end
+  if lockedDown() then return end
+  local eq = C.ensureSetsEquipButton()
+  if not eq then return end
+  local vis = S.equipVisual
+  local sheetUp = C.frame and C.frame:IsVisible() and S:IsVisible()
+  local modalUp = (S.card and S.card:IsShown()) or (S.confirm and S.confirm:IsShown())
+  local want = sheetUp and not modalUp and not C._enteringCombat and not inFight() and vis:IsEnabled()
+  if sheetUp then
+    local cx, cy = try(vis.GetCenter, vis)
+    if cx and cy then
+      local k = num(try(vis.GetEffectiveScale, vis), 1) / num(try(UIParent.GetEffectiveScale, UIParent), 1)
+      local px, py = cx * k, cy * k
+      local w, h = num(try(vis.GetWidth, vis), 70) * k, num(try(vis.GetHeight, vis), 22) * k
+      local at = floor(px + 0.5) .. ":" .. floor(py + 0.5) .. ":" .. floor(w + 0.5) .. ":" .. floor(h + 0.5)
+      if eq._at ~= at then
+        eq._at = at
+        eq:ClearAllPoints()
+        eq:SetPoint("CENTER", UIParent, "BOTTOMLEFT", px, py)
+        eq:SetSize(w, h)
+      end
+    end
+  end
+  if want then
+    if not eq:IsShown() then eq:Show() end
+  else
+    if eq:IsShown() then
+      try(vis.UnlockHighlight, vis)
+      eq:Hide()
+    end
+    if C._enteringCombat or inFight() then
+      eq:SetAttribute("macrotext", "")
+    end
+  end
+end
+
 function C.makeSetsSheet(s)
   local S = C.sheets.sets
   local P = C.SETS
@@ -1135,58 +1244,23 @@ function C.makeSetsSheet(s)
   S.title = C.text(S, "heading", 18, C.INK.gold)
   S.title:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad, -10 + C.STATS.top)
   S.title:SetText("Equipment sets")
-  -- Equip (SecureActionButtonTemplate so /equipset + /click FantasyForceLookBtn_<index> run in one secure click) and Save
-  local eq = x.newFrame("Button", "FantasyForceCharSetsEquip", S, "SecureActionButtonTemplate, UIPanelButtonTemplate")
-  if eq then
-    eq:SetText("Equip")
-  else
-    eq = x.newFrame("Button", "FantasyForceCharSetsEquip", S, "SecureActionButtonTemplate")
-    if eq then
-      eq.Text = eq:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-      eq.Text:SetPoint("CENTER", eq, "CENTER", 0, 0)
-      eq:SetText("Equip")
+  -- Non-secure visual Equip button inside S + UIParent-parented secure click-catcher S.equip overlaid out of combat
+  -- so C.frame has zero protected descendants and can always open/close freely in combat.
+  local vis = ui.button(S, 0, 0, 70, "Equip", function()
+    if not S.selected then return end
+    C.equipSet(S.selected)
+    if inFight() and not (C.noteView and C.noteView:IsShown()) then
+      C.say(nil, "Can't swap sets in combat: weapons swapped; full set goes on when the fight ends.")
     end
-  end
-  if eq then
-    eq:SetSize(70, 22)
-    try(eq.RegisterForClicks, eq, "AnyDown", "AnyUp")
-    eq:SetAttribute("useOnKeyDown", false)
-    eq:SetAttribute("type", "macro")
-    eq:SetAttribute("macrotext", "")
-    eq:SetScript("PreClick", function(_, _, down)
-      if down or not S.selected or inFight() then return end
-      if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
-      pcall(C.recordCombatState)
-      if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then
-        pcall(ns.fishingMode.recordCombatState)
-      end
-      if ns.fishingMode and not ns.fishingMode.isActive() and type(ns.fishingMode.isFishingSet) == "function" and ns.fishingMode.isFishingSet(S.selected) and type(ns.fishingMode.speakStart) == "function" then
-        pcall(ns.fishingMode.speakStart)
-      end
-    end)
-    eq:SetScript("PostClick", function(_, _, down)
-      if type(ns.ff) == "table" then ns.ff._inSecureClick = false end
-      if down or not S.selected then return end
-      if inFight() then
-        C.equipSet(S.selected)
-        return
-      end
-      C.pendingSet = nil
-      C.lastSet = S.selected
-      local line = C.applySetTalents(S.selected)
-      if line then C.say(nil, line) end
-      C.onSetEquipped(S.selected)
-      C.drawSetsSoon()
-    end)
-    ui.tip(eq, "Equip", "Put on the picked set. In a fight, its weapons now and the rest when the fight ends.")
-  end
-  S.equip = eq
+  end, "Put on the picked set. In a fight, its weapons now and the rest when the fight ends.")
+  S.equipVisual = vis
   S.save = ui.button(S, 0, 0, 70, "Save", function() C.askSaveSet() end,
     "Put what you wear now in the picked set.")
-  for i, b in ipairs({ S.equip, S.save }) do
+  for i, b in ipairs({ S.equipVisual, S.save }) do
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", s, "TOPLEFT", C.STATS.pad + (i - 1) * 74, -40 + C.STATS.top)
   end
+  C.ensureSetsEquipButton()
   local clip = x.newFrame("Frame", nil, S)
   clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, C.STATS.top + P.listTop)
   clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, C.INNER)
@@ -1214,6 +1288,17 @@ function C.makeSetsSheet(s)
   S.empty:SetText("No sets yet. Make one of what you wear now, and put it all on again in one click.")
   C.makeSetCard(S, s)
   C.makeSetConfirm(S, s)
+  local function syncNow() pcall(C.syncSetsEquip) end
+  for _, f in ipairs({ S, S.card, S.confirm }) do
+    if f and f.HookScript then
+      f:HookScript("OnShow", syncNow)
+      f:HookScript("OnHide", syncNow)
+    end
+  end
+  if C.frame and C.frame.HookScript then
+    C.frame:HookScript("OnDragStop", syncNow)
+    C.frame:HookScript("OnSizeChanged", syncNow)
+  end
   C.ensureAllLookButtons()
 end
 
@@ -1300,11 +1385,16 @@ function C.drawSets()
     end
   end
   local canEquip = (ready or talents or lookOff) and C.pendingSet ~= sel.id
-  S.equip:SetEnabled(canEquip)
-  if not inFight() then
-    S.equip:SetAttribute("macrotext", (sel and canEquip) and (C.setMacro(sel) or "") or "")
+  if S.equipVisual then S.equipVisual:SetEnabled(canEquip) end
+  local eq = S.equip or C.ensureSetsEquipButton()
+  if eq then
+    eq:SetEnabled(canEquip)
+    if not lockedDown() and not inFight() then
+      eq:SetAttribute("macrotext", (sel and canEquip) and (C.setMacro(sel) or "") or "")
+    end
   end
   S.save:SetEnabled(sel ~= nil)
+  pcall(C.syncSetsEquip)
 end
 
 function C.hideSetLayers()
@@ -2054,7 +2144,21 @@ end)
 table.insert(C.hooks.refresh, function()
   C.applyColumn()
   C.drawSetsButton()
+  pcall(C.syncSetsEquip)
 end)
+
+table.insert(C.hooks.hide, function()
+  pcall(C.syncSetsEquip)
+end)
+
+if type(C.syncUse) == "function" then
+  local origSyncUse = C.syncUse
+  C.syncUse = function(...)
+    local ok, err = pcall(origSyncUse, ...)
+    pcall(C.syncSetsEquip)
+    if not ok then error(err, 0) end
+  end
+end
 
 -- what changes the column: a pet coming or going; the sets changed (here or in the game's window), one put on; a
 -- fight's end puts on the set that waited for it
@@ -2072,19 +2176,29 @@ if C.sheetWatch then
       return
     end
     if ev == "PLAYER_REGEN_DISABLED" then
-      if not inFight() and C.setsSheet and C.setsSheet.equip then
-        C.setsSheet.equip:SetAttribute("macrotext", "")
+      C._enteringCombat = true
+      if not lockedDown() and C.setsSheet and C.setsSheet.equip then
+        local eq = C.setsSheet.equip
+        eq:SetAttribute("macrotext", "")
+        if eq:IsShown() then
+          if C.setsSheet.equipVisual then try(C.setsSheet.equipVisual.UnlockHighlight, C.setsSheet.equipVisual) end
+          eq:Hide()
+        end
+        eq._at = nil
       end
       return
     end
     if ev == "PLAYER_REGEN_ENABLED" then
+      C._enteringCombat = false
       C.ensureAllLookButtons()
+      C.ensureSetsEquipButton()
       -- the talents a set asked for in the fight, then the set that waited (its talents on their way already)
       local g = C.pendingTalents
       C.pendingTalents = nil
       if g and g ~= C.activeTalents() then C.switchTalents(g) end
       local id = C.pendingSet
       if id then C.equipSet(id) else C.drawSetsSoon() end
+      pcall(C.syncSetsEquip)
       return
     end
     if ev == "ACTIVE_TALENT_GROUP_CHANGED" then
