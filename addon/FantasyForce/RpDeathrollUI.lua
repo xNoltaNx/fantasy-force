@@ -33,8 +33,8 @@ UI.DIGIT_LOCK_DUR = 0.14
 UI.DIGIT_FINAL_TENSE_DUR = 0.24
 UI.ANIM_STEP = 0.038
 UI.LAYOUT_DUR = 0.22
-UI.WIN_DUR = 1.45
-UI.BUST_DUR = 0.72
+UI.WIN_DUR = 1.60
+UI.BUST_DUR = 1.15
 
 UI.MEDIA_BASE = "Interface\\AddOns\\FantasyForce\\Media\\"
 UI.BG_TEX = UI.MEDIA_BASE .. "RpDrBg"
@@ -45,6 +45,10 @@ UI.TABLE_STAGE_TEX = UI.MEDIA_BASE .. "RpDrTableStage"
 UI.ROLLER_FRAME_TEX = UI.MEDIA_BASE .. "RpDrRollerFrame"
 UI.TILE_TEX = UI.MEDIA_BASE .. "RpDrTile"
 UI.ROLL_BTN_TEX = UI.MEDIA_BASE .. "RpDrRollBtn"
+UI.STATUS_RIBBON_TEX = UI.MEDIA_BASE .. "RpDrStatusRibbon"
+UI.BOUNTY_PLAQUE_TEX = UI.MEDIA_BASE .. "RpDrBountyPlaque"
+UI.OUTCOME_STAMP_TEX = UI.MEDIA_BASE .. "RpDrOutcomeStamp"
+UI.COIN_SPRITE_TEX = UI.MEDIA_BASE .. "RpDrCoinSprite"
 UI.TILE_FONT = UI.MEDIA_BASE .. "CharHeading.ttf"
 
 UI.PRESETS = {
@@ -70,8 +74,8 @@ local ARENA_X = 12
 local ARENA_Y = -50
 local ARENA_W = 364
 local ARENA_H = 326
-local TILE_Y_OFF = 6
-local POT_BASE_Y = -4
+local TILE_Y_OFF = 0
+local POT_BASE_Y = -2
 
 local STYLE = {
   arenaEdge   = { 0.44,  0.30,  0.14,  0.90 },
@@ -79,10 +83,11 @@ local STYLE = {
   ribbonEdge  = { 0.68,  0.50,  0.22,  0.88 },
   plaqueFill  = { 0.06,  0.036, 0.024, 0.90 },
   plaqueEdge  = { 0.72,  0.54,  0.24,  0.92 },
-  footerFill  = { 0.05,  0.028, 0.020, 0.82 },
+  footerFill  = { 0.08,  0.042, 0.026, 0.86 },
   footerEdge  = { 0.56,  0.40,  0.18,  0.76 },
-  drawerFill  = { 0.065, 0.044, 0.030, 0.97 },
-  drawerEdge  = { 0.82,  0.64,  0.28,  1.00 },
+  drawerFill  = { 0.11,  0.068, 0.042, 0.98 },
+  drawerEdge  = { 0.54,  0.39,  0.18,  0.98 },
+  drawerInlay = { 0.78,  0.60,  0.28,  0.68 },
   dieEdge     = { 0.94,  0.76,  0.34,  0.00 },
   chipActive  = { fill = { 0.36, 0.13, 0.06, 1.00 }, edge = { 0.96, 0.74, 0.30, 1.00 }, text = { 1.00, 0.94, 0.62 } },
   chipIdle    = { fill = { 0.12, 0.082, 0.052, 1.00 }, edge = { 0.56, 0.42, 0.22, 1.00 }, text = { 0.94, 0.88, 0.78 } },
@@ -104,12 +109,13 @@ local STYLE = {
   brassInk    = { 0.12, 0.07, 0.03 },
 }
 
--- Faceted obsidian spinner dimensions tuned to RpDrTile.tga (~0.75 aspect) inside RpDrRollerFrame.tga (276x132)
+-- Faceted obsidian spinner dimensions tuned to fit strictly inside RpDrRollerFrame.tga's dark recessed
+-- drum opening (33.5px..96.5px in 276x130 diceWell) with clean 4.5-8px top/bottom clearance even on punch!
 local TILE_GEOM = {
-  [1] = { w = 60, h = 76, gap = 0,  font = 40 },
-  [2] = { w = 54, h = 70, gap = 14, font = 34 },
-  [3] = { w = 50, h = 66, gap = 10, font = 30 },
-  [4] = { w = 46, h = 60, gap = 8,  font = 26 },
+  [1] = { w = 44, h = 54, gap = 0,  font = 30, punch = 1.12 },
+  [2] = { w = 42, h = 52, gap = 12, font = 27, punch = 1.14 },
+  [3] = { w = 40, h = 50, gap = 10, font = 25, punch = 1.15 },
+  [4] = { w = 37, h = 47, gap = 8,  font = 22, punch = 1.16 },
 }
 
 local SPARK_PRESETS = {
@@ -122,6 +128,54 @@ local SPARK_PRESETS = {
   { x0 =  84, vx = -4,  vy = 62, size = 16, delay = 0.06 },
   { x0 = -18, vx = 12,  vy = 68, size = 12, delay = 0.26 },
   { x0 =  40, vx = -10, vy = 70, size = 15, delay = 0.18 },
+}
+
+-- 14 pooled tumbling gold coins for the WIN coin shower (staggered rain -> bounce near medallion -> fade)
+local WIN_COIN_PRESETS = {
+  { x0 = -126, y0 = -18, vx =  18, vy0 = -30, g = 460, floorY = -246, size = 24, delay = 0.00, spin =  5.4, flip = 6.2 },
+  { x0 =  -96, y0 = -26, vx =  14, vy0 = -10, g = 490, floorY = -258, size = 26, delay = 0.05, spin = -6.1, flip = 7.4 },
+  { x0 =  -64, y0 = -14, vx =   8, vy0 = -25, g = 470, floorY = -240, size = 22, delay = 0.10, spin =  4.8, flip = 5.8 },
+  { x0 =  -34, y0 = -22, vx =  -6, vy0 = -15, g = 510, floorY = -264, size = 28, delay = 0.02, spin = -5.2, flip = 6.8 },
+  { x0 =   -6, y0 = -16, vx =   4, vy0 = -35, g = 480, floorY = -250, size = 25, delay = 0.14, spin =  6.5, flip = 7.1 },
+  { x0 =   26, y0 = -24, vx =  -8, vy0 = -20, g = 500, floorY = -260, size = 27, delay = 0.07, spin = -4.9, flip = 6.4 },
+  { x0 =   58, y0 = -15, vx = -12, vy0 = -18, g = 475, floorY = -244, size = 23, delay = 0.12, spin =  5.8, flip = 7.6 },
+  { x0 =   92, y0 = -22, vx = -16, vy0 = -28, g = 485, floorY = -256, size = 26, delay = 0.04, spin = -6.3, flip = 5.9 },
+  { x0 =  124, y0 = -18, vx = -20, vy0 = -12, g = 465, floorY = -248, size = 24, delay = 0.16, spin =  4.6, flip = 6.7 },
+  { x0 = -108, y0 = -30, vx =  22, vy0 = -20, g = 515, floorY = -268, size = 21, delay = 0.24, spin =  7.0, flip = 8.0 },
+  { x0 =  -48, y0 = -20, vx =  10, vy0 = -14, g = 495, floorY = -254, size = 25, delay = 0.28, spin = -5.7, flip = 6.5 },
+  { x0 =   14, y0 = -28, vx =  -4, vy0 = -24, g = 505, floorY = -266, size = 23, delay = 0.21, spin =  6.2, flip = 7.3 },
+  { x0 =   72, y0 = -18, vx = -14, vy0 = -16, g = 480, floorY = -252, size = 25, delay = 0.32, spin = -6.0, flip = 6.9 },
+  { x0 =  110, y0 = -28, vx = -18, vy0 = -22, g = 510, floorY = -262, size = 22, delay = 0.36, spin =  5.3, flip = 7.8 },
+}
+
+-- 10 scattered tarnished coins bursting off the bounty medallion on BUST / LOSE
+local LOSE_COIN_PRESETS = {
+  { x0 = -18, y0 = -212, vx = -115, vy0 =  135, g = 540, size = 23, delay = 0.00, spin = -8.4, flip = 7.5 },
+  { x0 =  16, y0 = -214, vx =  128, vy0 =  145, g = 550, size = 24, delay = 0.02, spin =  8.8, flip = 8.0 },
+  { x0 =  -8, y0 = -206, vx =  -74, vy0 =  168, g = 560, size = 22, delay = 0.04, spin = -7.2, flip = 6.8 },
+  { x0 =  10, y0 = -208, vx =   86, vy0 =  160, g = 555, size = 23, delay = 0.05, spin =  7.6, flip = 7.2 },
+  { x0 = -26, y0 = -220, vx = -138, vy0 =   92, g = 520, size = 20, delay = 0.07, spin = -9.1, flip = 8.4 },
+  { x0 =  24, y0 = -222, vx =  146, vy0 =   98, g = 525, size = 21, delay = 0.08, spin =  9.4, flip = 7.9 },
+  { x0 =  -2, y0 = -216, vx =  -44, vy0 =  122, g = 530, size = 22, delay = 0.11, spin = -6.5, flip = 6.4 },
+  { x0 =   4, y0 = -218, vx =   58, vy0 =  116, g = 535, size = 21, delay = 0.13, spin =  6.9, flip = 7.1 },
+  { x0 = -14, y0 = -226, vx =  -96, vy0 =   72, g = 510, size = 19, delay = 0.16, spin = -7.8, flip = 8.2 },
+  { x0 =  20, y0 = -224, vx =  108, vy0 =   80, g = 515, size = 20, delay = 0.18, spin =  8.2, flip = 7.6 },
+}
+
+-- 12 glowing crimson embers & ash sparks scattering downward across tabletop on BUST / LOSE
+local LOSE_EMBER_PRESETS = {
+  { x0 = -105, y0 =  -84, vx = -34, vy0 = -42, g = 140, size = 16, delay = 0.00, r = 1.00, gC = 0.30, b = 0.12 },
+  { x0 =  -72, y0 =  -92, vx = -22, vy0 = -36, g = 155, size = 18, delay = 0.04, r = 1.00, gC = 0.48, b = 0.16 },
+  { x0 =  -38, y0 =  -88, vx = -14, vy0 = -50, g = 135, size = 14, delay = 0.08, r = 0.98, gC = 0.24, b = 0.10 },
+  { x0 =   -6, y0 =  -82, vx =   8, vy0 = -44, g = 160, size = 19, delay = 0.02, r = 1.00, gC = 0.36, b = 0.14 },
+  { x0 =   28, y0 =  -90, vx =  18, vy0 = -38, g = 150, size = 16, delay = 0.06, r = 1.00, gC = 0.54, b = 0.18 },
+  { x0 =   64, y0 =  -86, vx =  28, vy0 = -48, g = 145, size = 17, delay = 0.10, r = 0.96, gC = 0.22, b = 0.10 },
+  { x0 =  102, y0 =  -94, vx =  36, vy0 = -34, g = 138, size = 15, delay = 0.05, r = 1.00, gC = 0.40, b = 0.14 },
+  { x0 =  -88, y0 = -114, vx = -26, vy0 = -54, g = 128, size = 13, delay = 0.14, r = 1.00, gC = 0.28, b = 0.12 },
+  { x0 =  -24, y0 = -108, vx = -10, vy0 = -58, g = 142, size = 15, delay = 0.18, r = 1.00, gC = 0.50, b = 0.16 },
+  { x0 =   18, y0 = -112, vx =  12, vy0 = -52, g = 136, size = 14, delay = 0.16, r = 0.98, gC = 0.26, b = 0.10 },
+  { x0 =   54, y0 = -118, vx =  24, vy0 = -46, g = 148, size = 16, delay = 0.20, r = 1.00, gC = 0.38, b = 0.14 },
+  { x0 =   88, y0 = -104, vx =  30, vy0 = -40, g = 132, size = 13, delay = 0.24, r = 1.00, gC = 0.44, b = 0.16 },
 }
 
 -- -------------------------------------------------------------- lazy deps --
@@ -268,37 +322,144 @@ local function setTileFont(fs, size)
   end
 end
 
-local function applyBtnStyle(b, style, enabled)
-  if not b then return end
-  if b._isRpHeroBtn then
-    if b.artTex then
-      if enabled then
-        safeCall(b.artTex.SetVertexColor, b.artTex, 1.00, 1.00, 1.00, 1.00)
+local function isBtnEnabled(b)
+  if not b then return false end
+  if type(b.IsEnabled) == "function" then
+    local ok, en = pcall(b.IsEnabled, b)
+    if ok then return en and true or false end
+  end
+  if b._ffBtnSkin and b._ffBtnSkin.enabled == false then return false end
+  return true
+end
+
+local function refreshBtnHoverVisual(b, enabledOverride)
+  if not b or b._isRpHeroBtn then return end
+  local en = (enabledOverride ~= nil) and (enabledOverride and true or false) or isBtnEnabled(b)
+  local hov = en and (b._hovered and true or false) or false
+  local prs = en and (b._pressed and true or false) or false
+  if b.hoverGlow then
+    if hov then
+      b.hoverGlow:Show()
+      safeCall(b.hoverGlow.SetVertexColor, b.hoverGlow, 1.00, prs and 0.78 or 0.90, prs and 0.30 or 0.44, 1)
+      safeCall(b.hoverGlow.SetAlpha, b.hoverGlow, prs and 0.24 or 0.46)
+    else
+      safeCall(b.hoverGlow.SetAlpha, b.hoverGlow, 0)
+      b.hoverGlow:Hide()
+    end
+  end
+  if b.hoverEdges then
+    local edgeC = prs and { 1.00, 0.80, 0.34, 0.92 } or { 1.00, 0.92, 0.48, 0.98 }
+    for _, e in ipairs(b.hoverEdges) do
+      if hov then
+        paintTex(e, edgeC)
+        e:Show()
       else
-        safeCall(b.artTex.SetVertexColor, b.artTex, 0.58, 0.52, 0.48, 0.92)
+        e:Hide()
       end
+    end
+  end
+  if hov then
+    if b._ffBtnSkin and b._ffBtnSkin.frameSlice and b._ffBtnSkin.frameSlice.SetTint then
+      safeCall(b._ffBtnSkin.frameSlice.SetTint, b._ffBtnSkin.frameSlice, 1.00, 0.88, 0.44, 1.00)
+    elseif b.edges then
+      paintEdges(b.edges, { 1.00, 0.88, 0.44, 1.00 })
     end
     if b.labelText then
-      if enabled then
-        local c = (style and style.text) or STYLE.btnHero.text
-        b.labelText:SetTextColor(c[1], c[2], c[3])
+      b.labelText:SetTextColor(1.00, 0.99, 0.84)
+    end
+  end
+end
+
+local function applyHeroHoverVisual(b, enabled)
+  if not (b and b._isRpHeroBtn) then return end
+  local en = (enabled ~= nil) and (enabled and true or false) or isBtnEnabled(b)
+  local hov = en and (b._hovered and true or false) or false
+  local prs = en and (b._pressed and true or false) or false
+  local hT = en and (b._hoverT or (hov and 1 or 0)) or 0
+  if b.artTex then
+    if not en then
+      safeCall(b.artTex.SetVertexColor, b.artTex, 0.58, 0.52, 0.48, 0.92)
+    elseif prs then
+      safeCall(b.artTex.SetVertexColor, b.artTex, 0.94, 0.84, 0.74, 1.00)
+    else
+      safeCall(b.artTex.SetVertexColor, b.artTex, 1.00, 1.00, 1.00, 1.00)
+    end
+  end
+  if b.sheenTex then
+    if en and (hT > 0.01 or prs) then
+      b.sheenTex:Show()
+      if prs then
+        safeCall(b.sheenTex.SetVertexColor, b.sheenTex, 1.00, 0.56, 0.24, 1)
+        safeCall(b.sheenTex.SetAlpha, b.sheenTex, 0.58)
       else
-        b.labelText:SetTextColor(0.68, 0.62, 0.56)
+        safeCall(b.sheenTex.SetVertexColor, b.sheenTex, 1.00, 0.88, 0.38, 1)
+        safeCall(b.sheenTex.SetAlpha, b.sheenTex, 0.46 * hT)
+      end
+    else
+      safeCall(b.sheenTex.SetAlpha, b.sheenTex, 0)
+      b.sheenTex:Hide()
+    end
+  end
+  if b.rimGlow then
+    if en and (hT > 0.01 or prs) then
+      b.rimGlow:Show()
+      if prs then
+        safeCall(b.rimGlow.SetVertexColor, b.rimGlow, 1.00, 0.50, 0.20, 1)
+        safeCall(b.rimGlow.SetAlpha, b.rimGlow, 0.62)
+      else
+        safeCall(b.rimGlow.SetVertexColor, b.rimGlow, 1.00, 0.90, 0.42, 1)
+        safeCall(b.rimGlow.SetAlpha, b.rimGlow, 0.54 * hT)
+      end
+    else
+      safeCall(b.rimGlow.SetAlpha, b.rimGlow, 0)
+      b.rimGlow:Hide()
+    end
+  end
+  if b.labelText then
+    if not en then
+      b.labelText:SetTextColor(0.68, 0.62, 0.56)
+    elseif hov or hT > 0.25 then
+      b.labelText:SetTextColor(1.00, 0.99, 0.86)
+    else
+      local c = (b._styleOn and b._styleOn.text) or STYLE.btnHero.text
+      b.labelText:SetTextColor(c[1], c[2], c[3])
+    end
+  end
+end
+
+local function applyBtnStyle(b, style, enabled)
+  if not b then return end
+  if style then b._styleOn = style end
+  if b._isRpHeroBtn then
+    if not enabled then
+      b._hovered = false
+      b._pressed = false
+      b._hoverT = 0
+      safeCall(b.SetScale, b, 1.0)
+      if UI.frame then
+        b:ClearAllPoints()
+        b:SetPoint("CENTER", UI.frame, "BOTTOM", 0, 8)
       end
     end
+    applyHeroHoverVisual(b, enabled)
     return
   end
   local st = enabled and (style or b._styleOn or STYLE.btnBronze) or STYLE.btnDisabled
   local _, _, _, _, bs = deps()
   if b._ffBtnSkin and bs and type(bs.setButtonStyle) == "function" then
     pcall(bs.setButtonStyle, b, st, enabled and true or false)
-    return
+  else
+    paintTex(b.bg, st.fill)
+    paintEdges(b.edges, st.edge)
+    if b.labelText and st.text then
+      b.labelText:SetTextColor(st.text[1], st.text[2], st.text[3])
+    end
   end
-  paintTex(b.bg, st.fill)
-  paintEdges(b.edges, st.edge)
-  if b.labelText and st.text then
-    b.labelText:SetTextColor(st.text[1], st.text[2], st.text[3])
+  if not enabled then
+    b._hovered = false
+    b._pressed = false
   end
+  refreshBtnHoverVisual(b, enabled)
 end
 
 local function setBtnEnabled(b, on, styleOverride)
@@ -315,13 +476,29 @@ local function setBtnEnabled(b, on, styleOverride)
   applyBtnStyle(b, b._styleOn, en)
 end
 
-local function makeBtn(parent, xPos, yPos, w, h, label, styleOn, onClick, tipTitle, tipText, kind, isHero)
+local function hookOrSet(frame, script, fn)
+  if not (frame and type(fn) == "function") then return end
+  if type(frame.HookScript) == "function" then
+    local ok = pcall(frame.HookScript, frame, script, fn)
+    if ok then return end
+  end
+  local prev = frame.GetScript and safeCall(frame.GetScript, frame, script) or nil
+  frame:SetScript(script, function(self, ...)
+    if type(prev) == "function" then pcall(prev, self, ...) end
+    fn(self, ...)
+  end)
+end
+
+local function makeBtn(parent, xPos, yPos, w, h, label, styleOn, onClick, tipTitle, tipText, kind, isHero, clickCue)
   local ui, x, _, _, bs = deps()
   local b = x and x.newFrame("Button", nil, parent) or CreateFrame("Button", nil, parent)
   if not b then return nil end
   b:SetSize(w, h)
   b:SetPoint("TOPLEFT", parent, "TOPLEFT", xPos, yPos)
   b._styleOn = styleOn or STYLE.btnBronze
+  b._clickCue = clickCue or "ui_click"
+  b._hovered = false
+  b._pressed = false
   local font = isHero and "GameFontNormal" or "GameFontNormalSmall"
   local fs = b:CreateFontString(nil, "OVERLAY", font)
   fs:SetPoint("CENTER", b, "CENTER", 0, 0)
@@ -330,7 +507,14 @@ local function makeBtn(parent, xPos, yPos, w, h, label, styleOn, onClick, tipTit
   fs:SetText(label)
   b.labelText = fs
   b.Text = fs
-  if onClick then b:SetScript("OnClick", function() pcall(onClick) end) end
+  if onClick then
+    b:SetScript("OnClick", function(self)
+      if self._clickCue and self._clickCue ~= "none" then
+        playDrSound(self._clickCue, { button = label })
+      end
+      pcall(onClick)
+    end)
+  end
   if ui and ui.tip and tipTitle then ui.tip(b, tipTitle, tipText) end
   if bs and type(bs.skinButton) == "function" then
     pcall(bs.skinButton, b, {
@@ -343,11 +527,68 @@ local function makeBtn(parent, xPos, yPos, w, h, label, styleOn, onClick, tipTit
     })
   else
     b.bg, b.edges = paintPlate(b, b._styleOn.fill, b._styleOn.edge, -4)
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-    hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-    paintTex(hl, { 1.0, 0.86, 0.42, 0.20 })
   end
+
+  -- Real ARTWORK/OVERLAY hover glow + golden rim (renders in BOTH real WoW and preview renderer!)
+  local hGlow = b:CreateTexture(nil, "ARTWORK", nil, 4)
+  hGlow:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  hGlow:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  setAdditiveTex(hGlow, "BtnHoverGlow.tga")
+  b.hoverGlow = hGlow
+
+  local hTop = b:CreateTexture(nil, "OVERLAY", nil, 2)
+  hTop:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+  hTop:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+  hTop:SetHeight(1)
+  local hBot = b:CreateTexture(nil, "OVERLAY", nil, 2)
+  hBot:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+  hBot:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+  hBot:SetHeight(1)
+  local hLeft = b:CreateTexture(nil, "OVERLAY", nil, 2)
+  hLeft:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+  hLeft:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+  hLeft:SetWidth(1)
+  local hRight = b:CreateTexture(nil, "OVERLAY", nil, 2)
+  hRight:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+  hRight:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+  hRight:SetWidth(1)
+  b.hoverEdges = { hTop, hBot, hLeft, hRight }
+  for _, e in ipairs(b.hoverEdges) do e:Hide() end
+
+  hookOrSet(b, "OnEnter", function(self)
+    if not isBtnEnabled(self) then return end
+    self._hovered = true
+    refreshBtnHoverVisual(self, true)
+    playDrSound("ui_hover", { button = label })
+  end)
+  hookOrSet(b, "OnLeave", function(self)
+    self._hovered = false
+    self._pressed = false
+    applyBtnStyle(self, self._styleOn, isBtnEnabled(self))
+  end)
+  hookOrSet(b, "OnMouseDown", function(self)
+    if not isBtnEnabled(self) then return end
+    self._pressed = true
+    if not self._ffBtnSkin and self.labelText then
+      self.labelText:ClearAllPoints()
+      self.labelText:SetPoint("CENTER", self, "CENTER", 0, -1)
+    end
+    refreshBtnHoverVisual(self, true)
+  end)
+  hookOrSet(b, "OnMouseUp", function(self)
+    self._pressed = false
+    if not self._ffBtnSkin and self.labelText then
+      self.labelText:ClearAllPoints()
+      self.labelText:SetPoint("CENTER", self, "CENTER", 0, 0)
+    end
+    applyBtnStyle(self, self._styleOn, isBtnEnabled(self))
+  end)
+  hookOrSet(b, "OnHide", function(self)
+    self._hovered = false
+    self._pressed = false
+    applyBtnStyle(self, self._styleOn, isBtnEnabled(self))
+  end)
+
   return b
 end
 
@@ -526,13 +767,140 @@ UI._anim = UI._anim or {
   wellShimmer = nil,
   shake = nil,
   winBurst = nil,
+  winCoins = nil,
   bustBurst = nil,
+  loseCoins = nil,
   bannerPop = nil,
+  outcomePop = nil,
   potPop = nil,
   potMatch = nil,
   potSlide = nil,
+  rollHover = nil,
   ambientTime = 0,
 }
+
+local function setStatusGlow(mode)
+  if not UI.statusGlowTex then return end
+  if mode == "win" then
+    UI.statusGlowTex:Show()
+    safeCall(UI.statusGlowTex.SetVertexColor, UI.statusGlowTex, 0.36, 0.96, 0.54, 1)
+    safeCall(UI.statusGlowTex.SetAlpha, UI.statusGlowTex, 0.44)
+  elseif mode == "lose" then
+    UI.statusGlowTex:Show()
+    safeCall(UI.statusGlowTex.SetVertexColor, UI.statusGlowTex, 1.00, 0.24, 0.18, 1)
+    safeCall(UI.statusGlowTex.SetAlpha, UI.statusGlowTex, 0.48)
+  elseif mode == "coinflip" then
+    UI.statusGlowTex:Show()
+    safeCall(UI.statusGlowTex.SetVertexColor, UI.statusGlowTex, 1.00, 0.38, 0.14, 1)
+    safeCall(UI.statusGlowTex.SetAlpha, UI.statusGlowTex, 0.44)
+  elseif mode == "tense" then
+    UI.statusGlowTex:Show()
+    safeCall(UI.statusGlowTex.SetVertexColor, UI.statusGlowTex, 1.00, 0.72, 0.20, 1)
+    safeCall(UI.statusGlowTex.SetAlpha, UI.statusGlowTex, 0.34)
+  elseif mode == "rolling" then
+    UI.statusGlowTex:Show()
+    safeCall(UI.statusGlowTex.SetVertexColor, UI.statusGlowTex, 1.00, 0.80, 0.28, 1)
+    safeCall(UI.statusGlowTex.SetAlpha, UI.statusGlowTex, 0.30)
+  elseif mode == "waiting" then
+    UI.statusGlowTex:Show()
+    safeCall(UI.statusGlowTex.SetVertexColor, UI.statusGlowTex, 0.86, 0.78, 0.62, 1)
+    safeCall(UI.statusGlowTex.SetAlpha, UI.statusGlowTex, 0.18)
+  else
+    UI.statusGlowTex:Show()
+    safeCall(UI.statusGlowTex.SetVertexColor, UI.statusGlowTex, 1.00, 0.82, 0.32, 1)
+    safeCall(UI.statusGlowTex.SetAlpha, UI.statusGlowTex, 0.24)
+  end
+end
+
+local function hideOutcomeStamp()
+  UI._anim.outcomePop = nil
+  if UI.outcomeStamp then
+    safeCall(UI.outcomeStamp.SetAlpha, UI.outcomeStamp, 0)
+    safeCall(UI.outcomeStamp.SetScale, UI.outcomeStamp, 1)
+    UI.outcomeStamp:Hide()
+  end
+  if UI.outcomeAura then
+    safeCall(UI.outcomeAura.SetAlpha, UI.outcomeAura, 0)
+    UI.outcomeAura:Hide()
+  end
+end
+
+local function showOutcomeStamp(mode, text, animate, autoHideDur)
+  if not UI.outcomeStamp then return end
+  UI.outcomeStamp:Show()
+  safeCall(UI.outcomeStamp.SetAlpha, UI.outcomeStamp, 1)
+  if UI.outcomeTitle then
+    UI.outcomeTitle:SetText(text or "")
+  end
+  if mode == "win" then
+    if UI.outcomeBg then safeCall(UI.outcomeBg.SetVertexColor, UI.outcomeBg, 1.00, 0.94, 0.68, 1) end
+    if UI.outcomeTitle then UI.outcomeTitle:SetTextColor(1.00, 0.97, 0.68) end
+    if UI.outcomeAura then
+      UI.outcomeAura:Show()
+      safeCall(UI.outcomeAura.SetVertexColor, UI.outcomeAura, 0.56, 1.00, 0.50, 1)
+      safeCall(UI.outcomeAura.SetAlpha, UI.outcomeAura, 0.74)
+    end
+  elseif mode == "lose" then
+    if UI.outcomeBg then safeCall(UI.outcomeBg.SetVertexColor, UI.outcomeBg, 1.00, 0.50, 0.44, 1) end
+    if UI.outcomeTitle then UI.outcomeTitle:SetTextColor(1.00, 0.46, 0.36) end
+    if UI.outcomeAura then
+      UI.outcomeAura:Show()
+      safeCall(UI.outcomeAura.SetVertexColor, UI.outcomeAura, 1.00, 0.18, 0.12, 1)
+      safeCall(UI.outcomeAura.SetAlpha, UI.outcomeAura, 0.78)
+    end
+  else
+    if UI.outcomeBg then safeCall(UI.outcomeBg.SetVertexColor, UI.outcomeBg, 1.00, 0.90, 0.56, 1) end
+    if UI.outcomeTitle then UI.outcomeTitle:SetTextColor(1.00, 0.95, 0.58) end
+    if UI.outcomeAura then
+      UI.outcomeAura:Show()
+      safeCall(UI.outcomeAura.SetVertexColor, UI.outcomeAura, 1.00, 0.84, 0.28, 1)
+      safeCall(UI.outcomeAura.SetAlpha, UI.outcomeAura, 0.72)
+    end
+  end
+  if animate and UI.frame and UI.frame:IsShown() then
+    UI._anim.outcomePop = {
+      t = 0,
+      popDur = (mode == "lose") and 0.24 or 0.30,
+      autoHideDur = autoHideDur,
+      mode = mode,
+    }
+    safeCall(UI.outcomeStamp.SetScale, UI.outcomeStamp, (mode == "lose") and 1.48 or 0.60)
+    ensureUpdate()
+  else
+    UI._anim.outcomePop = nil
+    safeCall(UI.outcomeStamp.SetScale, UI.outcomeStamp, 1)
+  end
+end
+
+local function hideCoinAndEmberPools()
+  if UI.winCoins then
+    for _, c in ipairs(UI.winCoins) do
+      safeCall(c.SetAlpha, c, 0)
+      safeCall(c.SetRotation, c, 0)
+      c:Hide()
+    end
+  end
+  if UI.loseEmbers then
+    for _, em in ipairs(UI.loseEmbers) do
+      safeCall(em.SetAlpha, em, 0)
+      em:Hide()
+    end
+  end
+  if UI.flashWash then
+    safeCall(UI.flashWash.SetAlpha, UI.flashWash, 0)
+    UI.flashWash:Hide()
+  end
+  if UI.flashSolid then
+    safeCall(UI.flashSolid.SetAlpha, UI.flashSolid, 0)
+    UI.flashSolid:Hide()
+  end
+end
+
+local function triggerHeroHoverTween()
+  if not (UI.rollBtn and UI.frame and UI.frame:IsShown()) then return end
+  UI._anim.rollHover = { active = true }
+  ensureUpdate()
+end
 
 local function currentStakesMode()
   local _, _, _, DR = deps()
@@ -569,11 +937,15 @@ local function hasActiveTransientAnim()
     or (a.wellShimmer ~= nil)
     or (a.shake ~= nil)
     or (a.winBurst ~= nil)
+    or (a.winCoins ~= nil)
     or (a.bustBurst ~= nil)
+    or (a.loseCoins ~= nil)
     or (a.bannerPop ~= nil)
+    or (a.outcomePop ~= nil)
     or (a.potPop ~= nil)
     or (a.potMatch ~= nil)
     or (a.potSlide ~= nil)
+    or (a.rollHover ~= nil)
 end
 
 local function resetVisualFxToRest()
@@ -604,11 +976,12 @@ local function resetVisualFxToRest()
     safeCall(UI.emberTex.SetAlpha, UI.emberTex, 0)
     UI.emberTex:Hide()
   end
+  hideCoinAndEmberPools()
   if UI.dimOverlay then
     local _, _, _, DR = deps()
     local isLost = DR and DR.game and DR.game.state == "lost"
     if isLost then
-      paintTex(UI.dimOverlay, { 0.18, 0.02, 0.02, 0.28 })
+      paintTex(UI.dimOverlay, { 0.16, 0.015, 0.015, 0.24 })
       UI.dimOverlay:Show()
     else
       UI.dimOverlay:Hide()
@@ -630,7 +1003,7 @@ local function resetVisualFxToRest()
     safeCall(UI.potGlow.SetAlpha, UI.potGlow, 0)
     UI.potGlow:Hide()
   end
-  if UI.rollBtnGlow then
+  if UI.rollBtnGlow and not (UI.rollBtn and UI.rollBtn._hovered) then
     safeCall(UI.rollBtnGlow.SetAlpha, UI.rollBtnGlow, 0)
     UI.rollBtnGlow:Hide()
   end
@@ -669,40 +1042,56 @@ local function stopAllAnimations(keepPotSlideEnd)
   a.wellShimmer = nil
   a.shake = nil
   a.winBurst = nil
+  a.winCoins = nil
   a.bustBurst = nil
+  a.loseCoins = nil
   a.bannerPop = nil
+  a.outcomePop = nil
   a.potPop = nil
   a.potMatch = nil
   a.potSlide = nil
+  a.rollHover = nil
   UI.animating = false
   UI.animState = nil
   if UI.animHost then
     UI.animHost:SetScript("OnUpdate", nil)
   end
   resetVisualFxToRest()
-  if not keepPotSlideEnd and UI.potHolder and UI.potStage then
-    UI.potHolder:ClearAllPoints()
-    UI.potHolder:SetPoint("TOP", UI.potStage, "TOP", 0, POT_BASE_Y)
-    safeCall(UI.potHolder.SetScale, UI.potHolder, 1)
-    safeCall(UI.potHolder.SetAlpha, UI.potHolder, 1)
+  if not keepPotSlideEnd then
+    hideOutcomeStamp()
+    if UI.potHolder and UI.potStage then
+      UI.potHolder:ClearAllPoints()
+      UI.potHolder:SetPoint("TOP", UI.potStage, "TOP", 0, POT_BASE_Y)
+      safeCall(UI.potHolder.SetScale, UI.potHolder, 1)
+      safeCall(UI.potHolder.SetAlpha, UI.potHolder, 1)
+    end
   end
 end
 
 local function triggerTileLockPunch(idx, isCrimson)
+  local geom = TILE_GEOM[UI.activeTileCount or 3] or TILE_GEOM[3]
   UI._anim.tilePunches[idx] = {
     t = 0,
     punchDur = 0.16,
     glowDur = 0.30,
     ringDur = 0.32,
+    peakScale = geom.punch or 1.14,
     isCrimson = isCrimson and true or false,
   }
 end
 
 local function triggerWinPayoff()
   local a = UI._anim
+  local _, _, _, DR = deps()
+  local g = DR and DR.game or nil
+  local wagerLabel = (g and g.wager and g.wager ~= "") and ("+" .. g.wager .. " WON!") or "VICTORY!"
   a.winBurst = { t = 0, dur = UI.WIN_DUR }
-  a.bannerPop = { t = 0, dur = 0.28, from = 0.65, peak = 1.18, mode = "win" }
-  a.potSlide = { t = 0, dur = 0.55, dir = "win" }
+  a.winCoins = { t = 0, dur = 1.56 }
+  a.loseCoins = nil
+  a.bannerPop = { t = 0, dur = 0.28, from = 0.72, peak = 1.14, mode = "win" }
+  a.potSlide = { t = 0, dur = 0.50, dir = "win" }
+  setStatusGlow("win")
+  showOutcomeStamp("win", wagerLabel, true, nil)
   if UI.potMatchText then
     UI.potMatchText:SetText("POT WON!")
     UI.potMatchText:SetTextColor(STYLE.emeraldText[1], STYLE.emeraldText[2], STYLE.emeraldText[3])
@@ -711,10 +1100,17 @@ end
 
 local function triggerBustPayoff()
   local a = UI._anim
+  local _, _, _, DR = deps()
+  local g = DR and DR.game or nil
+  local bustLabel = (g and g.wager and g.wager ~= "") and "POT LOST" or "BUSTED!"
   a.bustBurst = { t = 0, dur = UI.BUST_DUR }
+  a.loseCoins = { t = 0, dur = 1.12 }
+  a.winCoins = nil
   a.shake = { t = 0, dur = 0.35, amp = 6 }
-  a.bannerPop = { t = 0, dur = 0.22, from = 1.45, peak = 1.0, mode = "bust" }
-  a.potSlide = { t = 0, dur = 0.55, dir = "lose" }
+  a.bannerPop = { t = 0, dur = 0.22, from = 1.32, peak = 1.0, mode = "bust" }
+  a.potSlide = { t = 0, dur = 0.50, dir = "lose" }
+  setStatusGlow("lose")
+  showOutcomeStamp("lose", bustLabel, true, nil)
   if UI.potMatchText then
     UI.potMatchText:SetText("POT LOST")
     UI.potMatchText:SetTextColor(STYLE.crimsonText[1], STYLE.crimsonText[2], STYLE.crimsonText[3])
@@ -724,11 +1120,13 @@ end
 local function fireOutcomeSoundAndPayoff(val, maxCap, isLoss, isWin, withVisuals)
   if isWin then
     playDrSound("win", { val = val, cap = maxCap })
+    playDrSound("win_coins", { val = val, cap = maxCap })
     if withVisuals then triggerWinPayoff() end
     return
   end
   if isLoss then
     playDrSound("lose", { val = val, cap = maxCap })
+    playDrSound("lose_coins", { val = val, cap = maxCap })
     if withVisuals then triggerBustPayoff() end
     return
   end
@@ -920,7 +1318,8 @@ local function stepAnimations(_, dt)
     if tile then
       if not donePunch then
         local u = p.t / p.punchDur
-        local s = lerp(1.24, 1.00, easeOutBack(u, 1.2))
+        local peak = p.peakScale or 1.14
+        local s = lerp(peak, 1.00, easeOutBack(u, 1.1))
         tile._curScale = s
         safeCall(tile.SetScale, tile, s)
       else
@@ -1106,6 +1505,79 @@ local function stepAnimations(_, dt)
     end
   end
 
+  -- 8b. WIN Payoff: Warm golden tabletop flash/fade wash + 14 falling/bouncing gleaming gold coins!
+  if a.winCoins then
+    a.winCoins.t = a.winCoins.t + d
+    local t = a.winCoins.t
+    local dur = a.winCoins.dur
+    local u = clamp(t / dur, 0, 1)
+    if UI.flashSolid then
+      local fu = clamp(t / 0.72, 0, 1)
+      if fu < 1 then
+        local fa = fu < 0.14 and lerp(0, 0.34, fu / 0.14) or lerp(0.34, 0, easeOutCubic((fu - 0.14) / 0.86))
+        paintTex(UI.flashSolid, { 1.00, 0.86, 0.32, fa })
+        UI.flashSolid:Show()
+      else
+        UI.flashSolid:Hide()
+      end
+    end
+    if UI.flashWash then
+      local wu = clamp(t / 1.15, 0, 1)
+      if wu < 1 then
+        local wa = wu < 0.16 and lerp(0, 0.78, wu / 0.16) or lerp(0.78, 0, easeOutCubic((wu - 0.16) / 0.84))
+        UI.flashWash:Show()
+        safeCall(UI.flashWash.SetVertexColor, UI.flashWash, 1.00, 0.88, 0.36, 1)
+        safeCall(UI.flashWash.SetAlpha, UI.flashWash, max(0, wa))
+      else
+        UI.flashWash:Hide()
+      end
+    end
+    if UI.winCoins and UI.showerLayer then
+      for i, cfg in ipairs(WIN_COIN_PRESETS) do
+        local coin = UI.winCoins[i]
+        if coin then
+          local ct = t - cfg.delay
+          local life = dur - cfg.delay
+          if ct >= 0 and ct < life then
+            local cu = ct / max(0.01, life)
+            local x = cfg.x0 + cfg.vx * ct
+            local y = cfg.y0 + cfg.vy0 * ct - 0.5 * cfg.g * ct * ct
+            local bounced = false
+            if y < cfg.floorY then
+              local dist = max(1, cfg.y0 - cfg.floorY)
+              local tHit = math.sqrt(2 * dist / cfg.g)
+              local bt = max(0, ct - tHit)
+              local vBounce = cfg.g * tHit * 0.42
+              y = cfg.floorY + vBounce * bt - 0.5 * cfg.g * bt * bt
+              if y < cfg.floorY then y = cfg.floorY end
+              bounced = (bt < 0.18)
+            end
+            local flipW = max(0.28, abs(cos(ct * cfg.flip + i * 0.7)))
+            local w = max(6, floor(cfg.size * flipW + 0.5))
+            local ca = cu < 0.08 and (cu / 0.08) or (cu > 0.74 and (1 - (cu - 0.74) / 0.26) or 1)
+            coin:Show()
+            coin:SetSize(w, cfg.size)
+            coin:ClearAllPoints()
+            coin:SetPoint("TOP", UI.showerLayer, "TOP", x, y)
+            safeCall(coin.SetRotation, coin, ct * cfg.spin)
+            if bounced then
+              safeCall(coin.SetVertexColor, coin, 1.00, 0.98, 0.72, 1)
+            else
+              safeCall(coin.SetVertexColor, coin, 1.00, 0.94, 0.68, 1)
+            end
+            safeCall(coin.SetAlpha, coin, clamp(ca, 0, 1))
+          else
+            coin:Hide()
+          end
+        end
+      end
+    end
+    if u >= 1 then
+      hideCoinAndEmberPools()
+      a.winCoins = nil
+    end
+  end
+
   -- 9. BUST / LOSE Payoff: crimson JuiceEmberBurst flash + crimson-charcoal dim-out
   if a.bustBurst then
     a.bustBurst.t = a.bustBurst.t + d
@@ -1130,6 +1602,125 @@ local function stepAnimations(_, dt)
     if u >= 1 then
       if UI.emberTex then UI.emberTex:Hide() end
       a.bustBurst = nil
+    end
+  end
+
+  -- 9b. BUST / LOSE Payoff: Crimson-ember flash/fade + scattered tumbling coins & falling glowing embers!
+  if a.loseCoins then
+    a.loseCoins.t = a.loseCoins.t + d
+    local t = a.loseCoins.t
+    local dur = a.loseCoins.dur
+    local u = clamp(t / dur, 0, 1)
+    if UI.flashSolid then
+      local fu = clamp(t / 0.78, 0, 1)
+      if fu < 1 then
+        local fa = fu < 0.14 and lerp(0, 0.36, fu / 0.14) or lerp(0.36, 0, easeOutCubic((fu - 0.14) / 0.86))
+        paintTex(UI.flashSolid, { 0.88, 0.10, 0.08, fa })
+        UI.flashSolid:Show()
+      else
+        UI.flashSolid:Hide()
+      end
+    end
+    if UI.flashWash then
+      local wu = clamp(t / 0.95, 0, 1)
+      if wu < 1 then
+        local wa = wu < 0.14 and lerp(0, 0.74, wu / 0.14) or lerp(0.74, 0, easeOutCubic((wu - 0.14) / 0.86))
+        UI.flashWash:Show()
+        safeCall(UI.flashWash.SetVertexColor, UI.flashWash, 1.00, 0.18, 0.10, 1)
+        safeCall(UI.flashWash.SetAlpha, UI.flashWash, max(0, wa))
+      else
+        UI.flashWash:Hide()
+      end
+    end
+    if UI.winCoins and UI.showerLayer then
+      for i = 1, #UI.winCoins do
+        local coin = UI.winCoins[i]
+        local cfg = LOSE_COIN_PRESETS[i]
+        if coin and cfg then
+          local ct = t - cfg.delay
+          local life = dur - cfg.delay
+          if ct >= 0 and ct < life then
+            local cu = ct / max(0.01, life)
+            local x = cfg.x0 + cfg.vx * ct
+            local y = cfg.y0 + cfg.vy0 * ct - 0.5 * cfg.g * ct * ct
+            if y < -316 then y = -316 end
+            local flipW = max(0.28, abs(cos(ct * cfg.flip + i * 0.9)))
+            local w = max(6, floor(cfg.size * flipW + 0.5))
+            local ca = cu < 0.08 and (cu / 0.08) or (cu > 0.62 and (1 - (cu - 0.62) / 0.38) or 1)
+            coin:Show()
+            coin:SetSize(w, cfg.size)
+            coin:ClearAllPoints()
+            coin:SetPoint("TOP", UI.showerLayer, "TOP", x, y)
+            safeCall(coin.SetRotation, coin, ct * cfg.spin)
+            safeCall(coin.SetVertexColor, coin, 0.78, 0.54, 0.42, 1)
+            safeCall(coin.SetAlpha, coin, clamp(ca, 0, 1))
+          else
+            coin:Hide()
+          end
+        elseif coin then
+          coin:Hide()
+        end
+      end
+    end
+    if UI.loseEmbers and UI.showerLayer then
+      for i, cfg in ipairs(LOSE_EMBER_PRESETS) do
+        local em = UI.loseEmbers[i]
+        if em then
+          local et = t - cfg.delay
+          local life = dur - cfg.delay
+          if et >= 0 and et < life then
+            local eu = et / max(0.01, life)
+            local x = cfg.x0 + cfg.vx * et + sin(et * 9 + i) * 6
+            local y = cfg.y0 + cfg.vy0 * et - 0.5 * cfg.g * et * et
+            if y < -312 then y = -312 end
+            local flicker = 0.72 + 0.28 * sin(et * 22 + i * 1.7)
+            local ea = (eu < 0.12 and (eu / 0.12) or (1 - (eu - 0.12) / 0.88)) * flicker
+            em:Show()
+            em:SetSize(cfg.size + 6, cfg.size + 6)
+            em:ClearAllPoints()
+            em:SetPoint("TOP", UI.showerLayer, "TOP", x, y)
+            safeCall(em.SetVertexColor, em, cfg.r, cfg.gC, cfg.b, 1)
+            safeCall(em.SetAlpha, em, clamp(ea * 1.15, 0, 1))
+          else
+            em:Hide()
+          end
+        end
+      end
+    end
+    if u >= 1 then
+      hideCoinAndEmberPools()
+      a.loseCoins = nil
+    end
+  end
+
+  -- 9c. High-Impact Outcome Ribbon / Seal Stamp pop & optional auto-fade (POT MATCHED!)
+  if a.outcomePop and UI.outcomeStamp then
+    a.outcomePop.t = a.outcomePop.t + d
+    local op = a.outcomePop
+    local pu = clamp(op.t / op.popDur, 0, 1)
+    local s
+    if op.mode == "lose" then
+      s = lerp(1.48, 1.00, easeOutBack(pu, 1.1))
+    else
+      if pu < 0.65 then
+        s = lerp(0.60, 1.14, easeOutCubic(pu / 0.65))
+      else
+        s = lerp(1.14, 1.00, (pu - 0.65) / 0.35)
+      end
+    end
+    safeCall(UI.outcomeStamp.SetScale, UI.outcomeStamp, s)
+    if op.autoHideDur then
+      if op.t >= op.autoHideDur then
+        hideOutcomeStamp()
+        a.outcomePop = nil
+      elseif op.t > op.autoHideDur - 0.32 then
+        local fa = clamp((op.autoHideDur - op.t) / 0.32, 0, 1)
+        safeCall(UI.outcomeStamp.SetAlpha, UI.outcomeStamp, fa)
+        if UI.outcomeAura then safeCall(UI.outcomeAura.SetAlpha, UI.outcomeAura, fa * 0.72) end
+      end
+    elseif pu >= 1 then
+      safeCall(UI.outcomeStamp.SetScale, UI.outcomeStamp, 1)
+      a.outcomePop = nil
     end
   end
 
@@ -1166,9 +1757,26 @@ local function stepAnimations(_, dt)
         UI.potGlow:Hide()
       end
     end
+    if UI.potSparks and not a.winBurst then
+      for i, sp in ipairs(UI.potSparks) do
+        local st = a.potMatch.t - (i - 1) * 0.08
+        if st >= 0 and st < 0.85 then
+          local su2 = st / 0.85
+          sp:Show()
+          sp:ClearAllPoints()
+          sp:SetPoint("CENTER", UI.potHolder, "CENTER", (i - 2.5) * 26, -10 + su2 * 56)
+          safeCall(sp.SetAlpha, sp, (1 - su2) * 0.96)
+        else
+          sp:Hide()
+        end
+      end
+    end
     if u >= 1 then
       safeCall(UI.potHolder.SetScale, UI.potHolder, 1)
       if UI.potGlow then UI.potGlow:Hide() end
+      if UI.potSparks and not a.winBurst then
+        for _, sp in ipairs(UI.potSparks) do sp:Hide() end
+      end
       a.potMatch = nil
     end
   end
@@ -1180,18 +1788,45 @@ local function stepAnimations(_, dt)
     local e = easeOutCubic(u)
     if a.potSlide.dir == "win" then
       UI.potHolder:ClearAllPoints()
-      UI.potHolder:SetPoint("TOP", UI.potStage, "TOP", lerp(0, -24, e), lerp(POT_BASE_Y, POT_BASE_Y - 8, e))
-      safeCall(UI.potHolder.SetScale, UI.potHolder, lerp(1.0, 1.09, e))
+      UI.potHolder:SetPoint("TOP", UI.potStage, "TOP", lerp(0, -14, e), lerp(POT_BASE_Y, POT_BASE_Y - 4, e))
+      safeCall(UI.potHolder.SetScale, UI.potHolder, lerp(1.0, 1.08, e))
       safeCall(UI.potHolder.SetAlpha, UI.potHolder, 1)
     else
       UI.potHolder:ClearAllPoints()
-      UI.potHolder:SetPoint("TOP", UI.potStage, "TOP", lerp(0, 24, e), lerp(POT_BASE_Y, POT_BASE_Y + 8, e))
-      safeCall(UI.potHolder.SetScale, UI.potHolder, lerp(1.0, 0.88, e))
-      safeCall(UI.potHolder.SetAlpha, UI.potHolder, lerp(1.0, 0.48, e))
+      UI.potHolder:SetPoint("TOP", UI.potStage, "TOP", lerp(0, 12, e), lerp(POT_BASE_Y, POT_BASE_Y + 3, e))
+      safeCall(UI.potHolder.SetScale, UI.potHolder, lerp(1.0, 0.92, e))
+      safeCall(UI.potHolder.SetAlpha, UI.potHolder, lerp(1.0, 0.68, e))
     end
     if u >= 1 then
       a.potSlide = nil
     end
+  end
+
+  -- 12b. Smooth Eased Hover & Press Tween for Big Hero Roll Button (0 idle CPU once settled!)
+  if a.rollHover and UI.rollBtn then
+    local rb = UI.rollBtn
+    local en = isBtnEnabled(rb)
+    local targetScale = (not en) and 1.00 or (rb._pressed and 0.95 or (rb._hovered and 1.055 or 1.00))
+    local targetHoverT = (en and (rb._hovered or rb._pressed)) and 1.0 or 0.0
+    local targetY = (en and rb._pressed) and 6 or 8
+    local curScale = rb._curScale or 1.0
+    local curHoverT = rb._hoverT or 0.0
+    local curY = rb._curY or 8
+    local k = min(1, d * 18)
+    curScale = lerp(curScale, targetScale, k)
+    curHoverT = lerp(curHoverT, targetHoverT, k)
+    curY = lerp(curY, targetY, k)
+    if abs(curScale - targetScale) < 0.002 and abs(curHoverT - targetHoverT) < 0.006 and abs(curY - targetY) < 0.08 then
+      curScale, curHoverT, curY = targetScale, targetHoverT, targetY
+      a.rollHover = nil
+    end
+    rb._curScale, rb._hoverT, rb._curY = curScale, curHoverT, curY
+    safeCall(rb.SetScale, rb, curScale)
+    if UI.frame then
+      rb:ClearAllPoints()
+      rb:SetPoint("CENTER", UI.frame, "BOTTOM", 0, curY)
+    end
+    applyHeroHoverVisual(rb, en)
   end
 
   -- 13. Escalating Stakes Ambient Atmosphere & Hero Roll Button Breathing Pulse
@@ -1227,14 +1862,30 @@ local function stepAnimations(_, dt)
     if UI.raysTex and not a.winBurst then UI.raysTex:Hide() end
   end
 
-  -- Breathing golden FavorGlow behind Hero RP Roll button when it is your turn
-  if UI.rollBtnGlow then
-    if myTurn and not UI.animating then
+  -- Radiant golden FavorGlow behind Hero RP Roll button when hovered OR breathing on your turn
+  if UI.rollBtnGlow and UI.rollBtn then
+    local rb = UI.rollBtn
+    local en = isBtnEnabled(rb)
+    local hT = en and (rb._hoverT or (rb._hovered and 1 or 0)) or 0
+    if en and hT > 0.02 then
+      local ga = 0.88 * hT
+      if rb._pressed then
+        safeCall(UI.rollBtnGlow.SetVertexColor, UI.rollBtnGlow, 1.00, 0.52, 0.18, 1)
+        ga = 0.94
+      else
+        safeCall(UI.rollBtnGlow.SetVertexColor, UI.rollBtnGlow, 1.00, 0.88, 0.36, 1)
+      end
+      UI.rollBtnGlow:SetSize(lerp(244, 272, hT), lerp(86, 98, hT))
+      UI.rollBtnGlow:Show()
+      safeCall(UI.rollBtnGlow.SetAlpha, UI.rollBtnGlow, ga)
+    elseif myTurn and not UI.animating then
       local tp = 0.32 + 0.42 * (0.5 + 0.5 * sin(a.ambientTime * 4.2))
+      UI.rollBtnGlow:SetSize(244, 86)
       UI.rollBtnGlow:Show()
       safeCall(UI.rollBtnGlow.SetVertexColor, UI.rollBtnGlow, 1.00, 0.84, 0.34, 1)
       safeCall(UI.rollBtnGlow.SetAlpha, UI.rollBtnGlow, tp)
     else
+      UI.rollBtnGlow:SetSize(244, 86)
       UI.rollBtnGlow:Hide()
     end
   end
@@ -1336,6 +1987,7 @@ function UI.animateRoll(val, cap, who, isLoss, isWin, fromEvent, isSpectator)
       UI.turnText:SetText(tostring(roller) .. " ROLLING 1-" .. tostring(maxCap) .. "...")
       UI.turnText:SetTextColor(STYLE.ivoryText[1], STYLE.ivoryText[2], STYLE.ivoryText[3])
     end
+    setStatusGlow(maxCap == 2 and "coinflip" or "rolling")
   end
   if UI.rollBtn then
     UI.rollBtn.labelText:SetText("ROLLING...")
@@ -1355,7 +2007,8 @@ function UI.triggerPotMatched()
     UI.potMatchText:SetTextColor(STYLE.goldText[1], STYLE.goldText[2], STYLE.goldText[3])
   end
   if UI.frame:IsShown() then
-    UI._anim.potMatch = { t = 0, dur = 0.90 }
+    UI._anim.potMatch = { t = 0, dur = 1.05 }
+    showOutcomeStamp("matched", "POT MATCHED!", true, 1.25)
     ensureUpdate()
   end
 end
@@ -1529,11 +2182,14 @@ local function syncMuteButton()
 end
 
 function UI.toggleMute()
-  local nextMuted = not isAudioMuted()
+  local wasMuted = isAudioMuted()
+  local nextMuted = not wasMuted
+  if not wasMuted then playDrSound("ui_click", { button = "SFX" }) end
   UI._localMuted = nextMuted
   if type(ns) == "table" and ns.RpDeathrollAudio and type(ns.RpDeathrollAudio.setMuted) == "function" then
     pcall(ns.RpDeathrollAudio.setMuted, nextMuted)
   end
+  if not nextMuted then playDrSound("ui_click", { button = "SFX" }) end
   syncMuteButton()
   return isAudioMuted()
 end
@@ -1605,6 +2261,10 @@ end
 
 local function resetPotHolderPose()
   UI._anim.potSlide = nil
+  UI._anim.winCoins = nil
+  UI._anim.loseCoins = nil
+  hideOutcomeStamp()
+  hideCoinAndEmberPools()
   if UI.potHolder and UI.potStage then
     UI.potHolder:ClearAllPoints()
     UI.potHolder:SetPoint("TOP", UI.potStage, "TOP", 0, POT_BASE_Y)
@@ -1794,6 +2454,11 @@ function UI.refresh(animateSlide, keepTiles)
       UI.turnText:SetText("YOU WIN!" .. pot)
       UI.turnText:SetTextColor(STYLE.emeraldText[1], STYLE.emeraldText[2], STYLE.emeraldText[3])
       UI.setStatus("Victory! Celebrate or click Rematch.")
+      setStatusGlow("win")
+      if UI.outcomeStamp and not UI.outcomeStamp:IsShown() then
+        local wl = (g.wager and g.wager ~= "") and ("+" .. g.wager .. " WON!") or "VICTORY!"
+        showOutcomeStamp("win", wl, false, nil)
+      end
       if not keepTiles then
         local lastV = g.lastRoll and g.lastRoll.val or 1
         local lastC = g.lastRoll and g.lastRoll.cap or 2
@@ -1803,6 +2468,11 @@ function UI.refresh(animateSlide, keepTiles)
       UI.turnText:SetText("BUST - ROLLED 1")
       UI.turnText:SetTextColor(STYLE.crimsonText[1], STYLE.crimsonText[2], STYLE.crimsonText[3])
       UI.setStatus("Busted! Pay up or click Rematch.")
+      setStatusGlow("lose")
+      if UI.outcomeStamp and not UI.outcomeStamp:IsShown() then
+        local bl = (g.wager and g.wager ~= "") and "POT LOST" or "BUSTED!"
+        showOutcomeStamp("lose", bl, false, nil)
+      end
       if not keepTiles then
         local lastC = g.lastRoll and g.lastRoll.cap or cap
         setTilesDisplay(1, lastC, STYLE.crimsonText, { 0.98, 0.34, 0.28, 0.82 }, 1, animateSlide)
@@ -1812,10 +2482,12 @@ function UI.refresh(animateSlide, keepTiles)
         UI.turnText:SetText("1-2 COINFLIP! YOUR ROLL")
         UI.turnText:SetTextColor(STYLE.coinText[1], STYLE.coinText[2], STYLE.coinText[3])
         UI.setStatus("1-2 coinflip! Roll 1 to bust, 2 to survive.")
+        setStatusGlow("coinflip")
       else
         UI.turnText:SetText("YOUR ROLL - 1-" .. tostring(cap))
         local tc = (cap <= 20) and STYLE.amberText or STYLE.goldText
         UI.turnText:SetTextColor(tc[1], tc[2], tc[3])
+        setStatusGlow((cap <= 20) and "tense" or "ready")
         if g.rolls and g.rolls > 0 then
           UI.setStatus("Your turn! Cast 1-" .. tostring(cap) .. ".")
         end
@@ -1829,6 +2501,7 @@ function UI.refresh(animateSlide, keepTiles)
       UI.turnText:SetText("WAITING ON " .. string.upper(opp) .. " (1-" .. tostring(cap) .. ")...")
       UI.turnText:SetTextColor(STYLE.ivoryText[1], STYLE.ivoryText[2], STYLE.ivoryText[3])
       UI.setStatus("Waiting on " .. opp .. " to roll 1-" .. tostring(cap) .. ".")
+      setStatusGlow(cap == 2 and "coinflip" or ((cap <= 20) and "tense" or "waiting"))
       if not keepTiles then
         local disp = g.lastRoll and g.lastRoll.val or cap
         local cText, cEdge = diceColorFor(g.lastRoll and g.lastRoll.val or cap, cap, false, false)
@@ -1896,6 +2569,8 @@ function UI.refresh(animateSlide, keepTiles)
   else
     UI.turnText:SetText("Ready for a Deathroll")
     UI.turnText:SetTextColor(STYLE.goldText[1], STYLE.goldText[2], STYLE.goldText[3])
+    setStatusGlow("ready")
+    if not UI._anim.outcomePop then hideOutcomeStamp() end
     updatePotVisual(setupWager or "", false)
     if not keepTiles then
       setTilesDisplay(setupCap, setupCap, STYLE.goldText, STYLE.dieEdge, UI.tileCountForCap(setupCap), animateSlide)
@@ -2014,7 +2689,7 @@ function UI.make()
 
   -- Header Mute Toggle Button (cleanly to the left of Close button, clear of clasp & title)
   local muteBtn = makeBtn(headerWrap, UI.W - 80, -6, 44, 18, "SFX", STYLE.chipActive, UI.toggleMute,
-    "Deathroll Sound: On", "Click to mute Deathroll dice & coin sound effects.", "pill", false)
+    "Deathroll Sound: On", "Click to mute Deathroll dice & coin sound effects.", "pill", false, "none")
   if muteBtn and muteBtn.SetFrameLevel then safeCall(muteBtn.SetFrameLevel, muteBtn, baseLvl + 7) end
   UI.muteBtn = muteBtn
 
@@ -2038,17 +2713,26 @@ function UI.make()
   animHost:SetPoint("TOPLEFT", arena, "TOPLEFT", 0, 0)
   UI.animHost = animHost
 
-  -- Turn / Outcome Ribbon Banner at top of tavern tabletop (y = -12..-33, clear of brass corner brackets!)
+  -- Sculpted Hand-Painted Primary Game Status Ribbon (RpDrStatusRibbon.tga, y = -8..-40)
   local turnRibbon = x and x.newFrame("Frame", nil, arena) or CreateFrame("Frame", nil, arena)
-  turnRibbon:SetSize(262, 22)
-  turnRibbon:SetPoint("TOP", arena, "TOP", 0, -12)
-  paintPlate(turnRibbon, STYLE.ribbonFill, STYLE.ribbonEdge, -4)
-  addCornerPips(turnRibbon, { 0.90, 0.72, 0.32, 0.90 }, 2)
+  turnRibbon:SetSize(272, 32)
+  turnRibbon:SetPoint("TOP", arena, "TOP", 0, -8)
+  if turnRibbon.SetFrameLevel then safeCall(turnRibbon.SetFrameLevel, turnRibbon, baseLvl + 6) end
+  local statusRibbonTex = turnRibbon:CreateTexture(nil, "ARTWORK", nil, 0)
+  statusRibbonTex:SetAllPoints(turnRibbon)
+  statusRibbonTex:SetTexture(UI.STATUS_RIBBON_TEX)
+  UI.statusRibbonTex = statusRibbonTex
+  local statusGlowTex = turnRibbon:CreateTexture(nil, "ARTWORK", nil, 1)
+  statusGlowTex:SetSize(226, 28)
+  statusGlowTex:SetPoint("CENTER", turnRibbon, "CENTER", 0, 0)
+  setAdditiveTex(statusGlowTex, "FavorGlow.tga")
+  UI.statusGlowTex = statusGlowTex
   UI.turnRibbon = turnRibbon
 
   local turnText = turnRibbon:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  setTileFont(turnText, 12)
   turnText:SetPoint("CENTER", turnRibbon, "CENTER", 0, 0)
-  turnText:SetSize(250, 18)
+  turnText:SetSize(222, 18)
   turnText:SetJustifyH("CENTER")
   turnText:SetJustifyV("MIDDLE")
   safeCall(turnText.SetWordWrap, turnText, false)
@@ -2058,10 +2742,10 @@ function UI.make()
   safeCall(turnText.SetShadowColor, turnText, 0, 0, 0, 0.95)
   UI.turnText = turnText
 
-  -- 1A. ORNATE MECHANICAL ROLLER HOUSING (RpDrRollerFrame.tga, 276 x 132 at y = -36..-168)
+  -- 1A. ORNATE MECHANICAL ROLLER HOUSING (RpDrRollerFrame.tga, 276 x 130 at y = -41..-171)
   local diceWell = x and x.newFrame("Frame", nil, arena) or CreateFrame("Frame", nil, arena)
-  diceWell:SetSize(276, 132)
-  diceWell:SetPoint("TOP", arena, "TOP", 0, -36)
+  diceWell:SetSize(276, 130)
+  diceWell:SetPoint("TOP", arena, "TOP", 0, -41)
   if diceWell.SetFrameLevel then safeCall(diceWell.SetFrameLevel, diceWell, baseLvl + 5) end
   UI.diceWell = diceWell
   UI.dieFrame = diceWell
@@ -2179,6 +2863,33 @@ function UI.make()
     UI.diceTiles[i] = tile
   end
 
+  -- Subtle dark top/bottom inner-track shadow strips drawn ABOVE tiles so spinners read recessed inside drum!
+  local rollerLipOverlay = x and x.newFrame("Frame", nil, diceWell) or CreateFrame("Frame", nil, diceWell)
+  rollerLipOverlay:SetAllPoints(diceWell)
+  if rollerLipOverlay.EnableMouse then rollerLipOverlay:EnableMouse(false) end
+  if rollerLipOverlay.SetFrameLevel then safeCall(rollerLipOverlay.SetFrameLevel, rollerLipOverlay, baseLvl + 7) end
+  local lipTopA = rollerLipOverlay:CreateTexture(nil, "OVERLAY", nil, 1)
+  lipTopA:SetPoint("TOPLEFT", diceWell, "TOPLEFT", 32, -33)
+  lipTopA:SetPoint("TOPRIGHT", diceWell, "TOPRIGHT", -32, -33)
+  lipTopA:SetHeight(4)
+  paintTex(lipTopA, { 0.02, 0.012, 0.008, 0.74 })
+  local lipTopB = rollerLipOverlay:CreateTexture(nil, "OVERLAY", nil, 1)
+  lipTopB:SetPoint("TOPLEFT", diceWell, "TOPLEFT", 32, -37)
+  lipTopB:SetPoint("TOPRIGHT", diceWell, "TOPRIGHT", -32, -37)
+  lipTopB:SetHeight(3)
+  paintTex(lipTopB, { 0.02, 0.012, 0.008, 0.28 })
+  local lipBotA = rollerLipOverlay:CreateTexture(nil, "OVERLAY", nil, 1)
+  lipBotA:SetPoint("BOTTOMLEFT", diceWell, "BOTTOMLEFT", 32, 33)
+  lipBotA:SetPoint("BOTTOMRIGHT", diceWell, "BOTTOMRIGHT", -32, 33)
+  lipBotA:SetHeight(4)
+  paintTex(lipBotA, { 0.02, 0.012, 0.008, 0.74 })
+  local lipBotB = rollerLipOverlay:CreateTexture(nil, "OVERLAY", nil, 1)
+  lipBotB:SetPoint("BOTTOMLEFT", diceWell, "BOTTOMLEFT", 32, 37)
+  lipBotB:SetPoint("BOTTOMRIGHT", diceWell, "BOTTOMRIGHT", -32, 37)
+  lipBotB:SetHeight(3)
+  paintTex(lipBotB, { 0.02, 0.012, 0.008, 0.28 })
+  UI.rollerLipOverlay = rollerLipOverlay
+
   -- Hidden numeric mirror FontString for crisp programmatic readout
   local diceNum = diceWell:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
   diceNum:SetPoint("CENTER", diceWell, "CENTER", 0, TILE_Y_OFF)
@@ -2199,10 +2910,10 @@ function UI.make()
   safeCall(diceRange.SetShadowColor, diceRange, 0, 0, 0, 0.95)
   UI.diceRange = diceRange
 
-  -- 1B. SEATED TABLETOP BOUNTY COIN STAGE (centered right over inlaid brass medallion, y = -170..-298!)
+  -- 1B. SEATED TABLETOP BOUNTY COIN STAGE (centered right over inlaid brass medallion, y = -173..-298!)
   local potStage = x and x.newFrame("Frame", nil, arena) or CreateFrame("Frame", nil, arena)
-  potStage:SetSize(244, 128)
-  potStage:SetPoint("TOP", arena, "TOP", 0, -170)
+  potStage:SetSize(244, 125)
+  potStage:SetPoint("TOP", arena, "TOP", 0, -173)
   if potStage.SetFrameLevel then safeCall(potStage.SetFrameLevel, potStage, baseLvl + 5) end
   UI.potStage = potStage
 
@@ -2249,9 +2960,9 @@ function UI.make()
   trayText:SetTextColor(0.98, 0.86, 0.56)
   UI.potTray = potTray
 
-  -- Large 120x120 physically seated coin pile texture
+  -- Large 116x116 physically seated coin pile texture
   local potTex = potHolder:CreateTexture(nil, "ARTWORK")
-  potTex:SetSize(120, 120)
+  potTex:SetSize(116, 116)
   potTex:SetPoint("CENTER", potHolder, "CENTER", 0, 2)
   potTex:Hide()
   UI.potTex = potTex
@@ -2266,18 +2977,20 @@ function UI.make()
     UI.potSparks[i] = sp
   end
 
-  -- Engraved Bounty Plaque tucked cleanly below the inlaid brass medallion
+  -- Sculpted Hand-Painted Bounty Nameplate Plaque (RpDrBountyPlaque.tga, 204x24 clear of corner scrollwork!)
   local potPlaque = x and x.newFrame("Frame", nil, potStage) or CreateFrame("Frame", nil, potStage)
-  potPlaque:SetSize(218, 22)
+  potPlaque:SetSize(204, 24)
   potPlaque:SetPoint("BOTTOM", potStage, "BOTTOM", 0, 0)
   if potPlaque.SetFrameLevel then safeCall(potPlaque.SetFrameLevel, potPlaque, baseLvl + 7) end
-  paintPlate(potPlaque, STYLE.plaqueFill, STYLE.plaqueEdge, -3)
-  addCornerPips(potPlaque, { 0.88, 0.70, 0.30, 0.90 }, 2)
+  local bountyPlaqueTex = potPlaque:CreateTexture(nil, "ARTWORK", nil, 0)
+  bountyPlaqueTex:SetAllPoints(potPlaque)
+  bountyPlaqueTex:SetTexture(UI.BOUNTY_PLAQUE_TEX)
+  UI.bountyPlaqueTex = bountyPlaqueTex
   UI.potPlaque = potPlaque
 
   local potLabel = potPlaque:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  potLabel:SetPoint("LEFT", potPlaque, "LEFT", 8, 0)
-  potLabel:SetSize(124, 14)
+  potLabel:SetPoint("LEFT", potPlaque, "LEFT", 9, 0)
+  potLabel:SetSize(102, 14)
   potLabel:SetJustifyH("LEFT")
   safeCall(potLabel.SetWordWrap, potLabel, false)
   potLabel:SetText("Open Stakes")
@@ -2285,13 +2998,79 @@ function UI.make()
   UI.potLabel = potLabel
 
   local potMatchText = potPlaque:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  potMatchText:SetPoint("RIGHT", potPlaque, "RIGHT", -8, 0)
-  potMatchText:SetSize(78, 14)
+  potMatchText:SetPoint("RIGHT", potPlaque, "RIGHT", -9, 0)
+  potMatchText:SetSize(84, 14)
   potMatchText:SetJustifyH("RIGHT")
   safeCall(potMatchText.SetWordWrap, potMatchText, false)
   potMatchText:SetText("Opponent Picks")
   potMatchText:SetTextColor(STYLE.mutedText[1], STYLE.mutedText[2], STYLE.mutedText[3])
   UI.potMatchText = potMatchText
+
+  -- High-Impact Sculpted Heraldic Outcome Stamp / Ribbon (WIN / POT LOST / POT MATCHED!)
+  local outcomeStamp = x and x.newFrame("Frame", nil, potStage) or CreateFrame("Frame", nil, potStage)
+  outcomeStamp:SetSize(228, 54)
+  outcomeStamp:SetPoint("CENTER", potStage, "CENTER", 0, -2)
+  if outcomeStamp.EnableMouse then outcomeStamp:EnableMouse(false) end
+  if outcomeStamp.SetFrameLevel then safeCall(outcomeStamp.SetFrameLevel, outcomeStamp, baseLvl + 9) end
+  local outcomeAura = outcomeStamp:CreateTexture(nil, "BACKGROUND", nil, -4)
+  outcomeAura:SetSize(268, 118)
+  outcomeAura:SetPoint("CENTER", outcomeStamp, "CENTER", 0, 0)
+  setAdditiveTex(outcomeAura, "FavorGlow.tga")
+  UI.outcomeAura = outcomeAura
+  local outcomeBg = outcomeStamp:CreateTexture(nil, "ARTWORK", nil, 0)
+  outcomeBg:SetAllPoints(outcomeStamp)
+  outcomeBg:SetTexture(UI.OUTCOME_STAMP_TEX)
+  UI.outcomeBg = outcomeBg
+  local outcomeTitle = outcomeStamp:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  setTileFont(outcomeTitle, 16)
+  outcomeTitle:SetPoint("CENTER", outcomeStamp, "CENTER", 0, -2)
+  outcomeTitle:SetSize(164, 24)
+  outcomeTitle:SetJustifyH("CENTER")
+  outcomeTitle:SetJustifyV("MIDDLE")
+  safeCall(outcomeTitle.SetWordWrap, outcomeTitle, false)
+  outcomeTitle:SetText("")
+  safeCall(outcomeTitle.SetShadowOffset, outcomeTitle, 1, -1)
+  safeCall(outcomeTitle.SetShadowColor, outcomeTitle, 0, 0, 0, 0.98)
+  UI.outcomeTitle = outcomeTitle
+  outcomeStamp:Hide()
+  UI.outcomeStamp = outcomeStamp
+
+  -- Tabletop Flash/Fade Wash & Pooled Falling Gold Coins / Crimson Embers Layer (0 idle CPU when hidden!)
+  local flashSolid = arena:CreateTexture(nil, "ARTWORK", nil, 2)
+  flashSolid:SetPoint("TOPLEFT", arena, "TOPLEFT", 12, -12)
+  flashSolid:SetPoint("BOTTOMRIGHT", arena, "BOTTOMRIGHT", -12, 12)
+  paintTex(flashSolid, { 1.0, 0.86, 0.32, 0 })
+  flashSolid:Hide()
+  UI.flashSolid = flashSolid
+
+  local flashWash = arena:CreateTexture(nil, "ARTWORK", nil, 3)
+  flashWash:SetAllPoints(arena)
+  setAdditiveTex(flashWash, "FavorGlow.tga")
+  UI.flashWash = flashWash
+
+  local showerLayer = x and x.newFrame("Frame", nil, arena) or CreateFrame("Frame", nil, arena)
+  showerLayer:SetAllPoints(arena)
+  if showerLayer.EnableMouse then showerLayer:EnableMouse(false) end
+  if showerLayer.SetFrameLevel then safeCall(showerLayer.SetFrameLevel, showerLayer, baseLvl + 11) end
+  UI.showerLayer = showerLayer
+
+  UI.winCoins = {}
+  for i = 1, #WIN_COIN_PRESETS do
+    local coin = showerLayer:CreateTexture(nil, "OVERLAY", nil, 3)
+    coin:SetSize(24, 24)
+    coin:SetTexture(UI.COIN_SPRITE_TEX)
+    safeCall(coin.SetAlpha, coin, 0)
+    coin:Hide()
+    UI.winCoins[i] = coin
+  end
+
+  UI.loseEmbers = {}
+  for i = 1, #LOSE_EMBER_PRESETS do
+    local em = showerLayer:CreateTexture(nil, "OVERLAY", nil, 4)
+    em:SetSize(16, 16)
+    setAdditiveTex(em, "FavorTwinkle.tga")
+    UI.loseEmbers[i] = em
+  end
 
   -- 1C. Compact Opponent + Roll Chain Bar tucked neatly along bottom edge of tabletop (y = -305..-323)
   local footerBar = x and x.newFrame("Frame", nil, arena) or CreateFrame("Frame", nil, arena)
@@ -2362,12 +3141,23 @@ function UI.make()
   rollBtn.artTex = rollBtnArt
   UI.rollBtnArt = rollBtnArt
 
-  local rollBtnHover = rollBtn:CreateTexture(nil, "HIGHLIGHT")
-  rollBtnHover:SetAllPoints(rollBtn)
-  rollBtnHover:SetTexture(UI.ROLL_BTN_TEX)
-  safeCall(rollBtnHover.SetBlendMode, rollBtnHover, "ADD")
-  safeCall(rollBtnHover.SetVertexColor, rollBtnHover, 1.00, 0.84, 0.36, 0.28)
-  rollBtn.hoverTex = rollBtnHover
+  -- Real ARTWORK additive golden sheen + rim glow (renders in BOTH real WoW & 60fps preview renderer!)
+  local rollBtnSheen = rollBtn:CreateTexture(nil, "ARTWORK", nil, 2)
+  rollBtnSheen:SetAllPoints(rollBtn)
+  rollBtnSheen:SetTexture(UI.ROLL_BTN_TEX)
+  safeCall(rollBtnSheen.SetBlendMode, rollBtnSheen, "ADD")
+  safeCall(rollBtnSheen.SetVertexColor, rollBtnSheen, 1.00, 0.88, 0.38, 1)
+  safeCall(rollBtnSheen.SetAlpha, rollBtnSheen, 0)
+  rollBtnSheen:Hide()
+  rollBtn.sheenTex = rollBtnSheen
+  UI.rollBtnSheen = rollBtnSheen
+
+  local rollBtnRimGlow = rollBtn:CreateTexture(nil, "ARTWORK", nil, 3)
+  rollBtnRimGlow:SetSize(226, 72)
+  rollBtnRimGlow:SetPoint("CENTER", rollBtn, "CENTER", 0, 0)
+  setAdditiveTex(rollBtnRimGlow, "FavorGlow.tga")
+  rollBtn.rimGlow = rollBtnRimGlow
+  UI.rollBtnRimGlow = rollBtnRimGlow
 
   local rollFs = rollBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   setTileFont(rollFs, 17)
@@ -2383,17 +3173,44 @@ function UI.make()
   rollBtn.labelText = rollFs
   rollBtn.Text = rollFs
 
+  rollBtn._hovered = false
+  rollBtn._pressed = false
+  rollBtn._curScale = 1.0
+  rollBtn._hoverT = 0.0
+  rollBtn._curY = 8
   rollBtn:SetScript("OnClick", function() pcall(UI.doHeroAction) end)
-  rollBtn:SetScript("OnMouseDown", function(self)
-    if self.IsEnabled and not self:IsEnabled() then return end
-    safeCall(self.SetScale, self, 0.96)
-  end)
-  rollBtn:SetScript("OnMouseUp", function(self)
-    safeCall(self.SetScale, self, 1.0)
-  end)
   if ui and ui.tip then
     ui.tip(rollBtn, "Deathroll Action", "Offer & Roll when idle, Roll 1-<cap> on your turn, or start a Rematch once settled.")
   end
+  hookOrSet(rollBtn, "OnEnter", function(self)
+    if not isBtnEnabled(self) then return end
+    self._hovered = true
+    playDrSound("ui_hover", { button = "roll" })
+    triggerHeroHoverTween()
+  end)
+  hookOrSet(rollBtn, "OnLeave", function(self)
+    self._hovered = false
+    self._pressed = false
+    triggerHeroHoverTween()
+  end)
+  hookOrSet(rollBtn, "OnMouseDown", function(self)
+    if not isBtnEnabled(self) then return end
+    self._pressed = true
+    playDrSound("roll_press", { button = "roll" })
+    triggerHeroHoverTween()
+  end)
+  hookOrSet(rollBtn, "OnMouseUp", function(self)
+    self._pressed = false
+    triggerHeroHoverTween()
+  end)
+  hookOrSet(rollBtn, "OnHide", function(self)
+    self._hovered = false
+    self._pressed = false
+    self._curScale = 1.0
+    self._hoverT = 0.0
+    self._curY = 8
+    applyHeroHoverVisual(self, isBtnEnabled(self))
+  end)
   UI.rollBtn = rollBtn
 
   -- 4. COLLAPSIBLE WAGER & STARTING CAP DRAWER (hidden by default; opens cleanly above utility bar!)
@@ -2402,8 +3219,23 @@ function UI.make()
   setupCard:SetPoint("BOTTOM", win, "TOPLEFT", UI.W * 0.5, -376)
   if setupCard.SetFrameLevel then safeCall(setupCard.SetFrameLevel, setupCard, baseLvl + 14) end
   if setupCard.EnableMouse then setupCard:EnableMouse(true) end
+  -- Polished warm tavern leather & double-beveled antique-bronze drawer styling
+  local drawerDrop = setupCard:CreateTexture(nil, "BACKGROUND", nil, -8)
+  drawerDrop:SetPoint("TOPLEFT", setupCard, "TOPLEFT", -3, 3)
+  drawerDrop:SetPoint("BOTTOMRIGHT", setupCard, "BOTTOMRIGHT", 3, -4)
+  paintTex(drawerDrop, { 0.02, 0.01, 0.005, 0.86 })
   paintPlate(setupCard, STYLE.drawerFill, STYLE.drawerEdge, -6)
-  addCornerPips(setupCard, { 0.96, 0.78, 0.34, 1.0 }, 3)
+  local drawerHeaderBand = setupCard:CreateTexture(nil, "BACKGROUND", nil, -5)
+  drawerHeaderBand:SetPoint("TOPLEFT", setupCard, "TOPLEFT", 2, -2)
+  drawerHeaderBand:SetPoint("TOPRIGHT", setupCard, "TOPRIGHT", -2, -2)
+  drawerHeaderBand:SetHeight(26)
+  paintTex(drawerHeaderBand, { 0.22, 0.13, 0.068, 0.72 })
+  local drawerInlay = x and x.newFrame("Frame", nil, setupCard) or CreateFrame("Frame", nil, setupCard)
+  drawerInlay:SetPoint("TOPLEFT", setupCard, "TOPLEFT", 3, -3)
+  drawerInlay:SetPoint("BOTTOMRIGHT", setupCard, "BOTTOMRIGHT", -3, 3)
+  if drawerInlay.EnableMouse then drawerInlay:EnableMouse(false) end
+  paintPlate(drawerInlay, { 0, 0, 0, 0 }, STYLE.drawerInlay, -4)
+  addCornerPips(setupCard, { 0.82, 0.64, 0.30, 0.96 }, 4)
   setupCard:Hide()
   UI.setupCard = setupCard
 
@@ -2460,7 +3292,7 @@ function UI.make()
     local py = (row == 0) and -64 or -92
     local chip = makeBtn(setupCard, px, py, 64, 24, spec.label, STYLE.chipIdle, function()
       UI.applyPreset(spec.key)
-    end, "Wager: " .. spec.label, spec.tip, "pill", false)
+    end, "Wager: " .. spec.label, spec.tip, "pill", false, "ui_coin")
     UI.presetBtns[i] = { key = spec.key, spec = spec, btn = chip }
   end
 

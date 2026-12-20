@@ -1,9 +1,10 @@
 -- FantasyForce Tavern Deathroll audio tests (RpDeathrollAudio.lua & Media/RpDr*.ogg).
--- Verifies all 19 OGG assets exist, exceed 1 KB, and begin with valid "OggS" magic bytes;
+-- Verifies all 27 OGG assets exist, exceed 1 KB, and begin with valid "OggS" magic bytes;
 -- verifies every cue plays through PlaySoundFile(..., "SFX"), multi-take cues never repeat
--- back-to-back, mute state persists in FantasyForceCharDB.rpDeathrollMuted, game SFX CVars
--- are respected, unknown cues & missing PlaySoundFile fail safely, RpDeathrollAudio.lua is
--- pure 7-bit ASCII, and zero taint or blocked actions occur.
+-- back-to-back, hover cooldown debounces rapid sweeps, mute state persists in
+-- FantasyForceCharDB.rpDeathrollMuted, game SFX CVars are respected, unknown cues & missing
+-- PlaySoundFile fail safely, RpDeathrollAudio.lua is pure 7-bit ASCII, and zero taint or
+-- blocked actions occur.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -70,10 +71,19 @@ local EXPECTED_FILES = {
   "RpDrNudge.ogg",
   "RpDrWin.ogg",
   "RpDrLose.ogg",
+  "RpDrUiClick1.ogg",
+  "RpDrUiClick2.ogg",
+  "RpDrUiCoin1.ogg",
+  "RpDrUiCoin2.ogg",
+  "RpDrUiHover.ogg",
+  "RpDrRollPress.ogg",
+  "RpDrWinCoins.ogg",
+  "RpDrLoseCoins.ogg",
 }
 
 do
   check(type(HOST_readMedia) == "function", "HOST_readMedia available")
+  check(#EXPECTED_FILES == 27, "expected 27 Deathroll OGG assets")
   for _, file in ipairs(EXPECTED_FILES) do
     local data = HOST_readMedia(file)
     check(type(data) == "string", "media file exists: " .. file)
@@ -84,7 +94,9 @@ end
 
 -- ---------------------------------------- 3. Cue playback, SFX channel & multi-take bag --
 do
+  local clock = 100.0
   local c = mk("Zuljin Dicehand")
+  c.env.GetTime = function() return clock end
   local DRA = c.ns.RpDeathrollAudio
   check(type(DRA) == "table", "ns.RpDeathrollAudio exposed")
   check(DRA.MEDIA == "Interface\\AddOns\\FantasyForce\\Media\\", "DRA.MEDIA matches addon path")
@@ -94,6 +106,8 @@ do
     "open", "close", "offer", "accept",
     "shake", "tick", "land_safe", "land_tense",
     "land_coinflip", "nudge", "win", "lose",
+    "ui_click", "ui_coin", "ui_hover", "roll_press",
+    "win_coins", "lose_coins",
   }
 
   local fileSet = {}
@@ -115,12 +129,26 @@ do
     check(fileSet[f], "expected file wired into DRA.CUES: " .. f)
   end
 
+  -- Hover cooldown check: immediate rapid hover is debounced, >65ms later plays cleanly!
+  DRA.resetCooldown()
+  local beforeH = #c.soundFiles
+  local h1, f1 = DRA.play("ui_hover")
+  check(h1 == true and f1 == "RpDrUiHover.ogg" and #c.soundFiles == beforeH + 1, "first hover plays cleanly")
+  clock = clock + 0.02
+  local h2 = DRA.play("ui_hover")
+  check(h2 == false and #c.soundFiles == beforeH + 1, "hover within 65ms cooldown is debounced")
+  clock = clock + 0.06
+  local h3, f3 = DRA.play("ui_hover")
+  check(h3 == true and f3 == "RpDrUiHover.ogg" and #c.soundFiles == beforeH + 2, "hover after cooldown plays again")
+
   -- Multi-take anti-repeat check: 60 plays per bag, never immediate back-to-back repeat, all takes covered
   local multiCues = {
     shake = 3,
     tick = 3,
     land_safe = 3,
     land_tense = 2,
+    ui_click = 2,
+    ui_coin = 2,
   }
   for cue, expectedCount in pairs(multiCues) do
     local prev
@@ -156,8 +184,10 @@ do
   check(sharedCharDB.rpDeathrollMuted == true, "persisted to FantasyForceCharDB.rpDeathrollMuted")
 
   local mark = #c1.soundFiles
-  local ok, file = DRA1.play("win")
-  check(ok == false and file == nil, "muted play returns false")
+  for _, cue in ipairs({ "win", "win_coins", "lose_coins", "ui_click", "ui_coin", "ui_hover", "roll_press" }) do
+    local ok, file = DRA1.play(cue)
+    check(ok == false and file == nil, "muted play returns false for " .. cue)
+  end
   check(#c1.soundFiles == mark, "muted play emits zero PlaySoundFile calls")
 
   -- Reload on fresh client with the same charDB: mute state persists

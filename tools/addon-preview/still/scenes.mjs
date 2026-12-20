@@ -2649,6 +2649,11 @@ export const SCENES = {
     if panel and panel.frame then panel.frame:Hide() end
     for _, c in ipairs(client.root._children) do c:Hide() end
     if rp and rp.charDB then rp.charDB().rpVoice = "boisterous" end
+    P.clock = 1000.0
+    client.env.GetTime = function() return P.clock end
+    if client.ns.RpDeathrollAudio and client.ns.RpDeathrollAudio.resetCooldown then
+      client.ns.RpDeathrollAudio.resetCooldown()
+    end
     local origUIP, origUN, origUCA, origUIU = client.env.UnitIsPlayer, client.env.UnitName, client.env.UnitCanAttack, client.env.UnitIsUnit
     client.env.UnitIsPlayer = function(u) if u == "target" then return true end return origUIP and origUIP(u) end
     client.env.UnitName = function(u) if u == "target" then return "Grukka" end return origUN and origUN(u) end
@@ -2682,41 +2687,54 @@ export const SCENES = {
     if UI.capBox then UI.capBox:SetText("500") end
     UI.refresh()
     math.randomseed(4611)
+    local evMap = {}
+    local function addClick(downF, upF, btn, lbl, afterFn)
+      evMap[downF] = { label = lbl .. "_down", fn = function()
+        if btn and btn._scripts and btn._scripts.OnMouseDown then btn._scripts.OnMouseDown(btn, "LeftButton") end
+      end }
+      evMap[upF] = { label = lbl, fn = function()
+        if btn and btn._scripts and btn._scripts.OnMouseUp then btn._scripts.OnMouseUp(btn, "LeftButton") end
+        Fake.click(client, btn, "LeftButton")
+        if afterFn then afterFn() end
+      end }
+    end
+    evMap[9] = { label = "open", fn = function() UI.open() end }
+    addClick(74, 80, bStakes, "open_stakes")
+    addClick(130, 136, b1g, "preset_1g")
+    addClick(174, 180, b50g, "preset_50g")
+    addClick(218, 224, b1000, "cap_1000")
+    addClick(262, 268, bDone, "close_stakes")
+    addClick(326, 333, bRoll, "hero_offer_roll_412", function() client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 412 (1-1000)") end)
+    evMap[434] = { label = "opp_accept_73", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 73 (1-412)") end }
+    addClick(536, 542, bRoll, "hero_roll_14", function() client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 14 (1-73)") end)
+    evMap[636] = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-14)") end }
+    addClick(732, 738, bRoll, "hero_survive_2", function() client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 2 (1-2)") end)
+    evMap[822] = { label = "opp_bust_1_win", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 1 (1-2)") end }
     P.drClip = {
       fps = 60,
+      hover = nil,
       heard = #client.soundFiles,
       keys = {
         { 0.00, pRest[1], pRest[2] }, { 0.85, pRest[1], pRest[2] },
-        { 1.15, pStakes[1], pStakes[2] }, { 1.38, pStakes[1], pStakes[2] },
-        { 1.92, p1g[1], p1g[2] }, { 2.18, p1g[1], p1g[2] },
-        { 2.62, p50g[1], p50g[2] }, { 2.88, p50g[1], p50g[2] },
-        { 3.32, p1000[1], p1000[2] }, { 3.58, p1000[1], p1000[2] },
-        { 4.10, pDone[1], pDone[2] }, { 4.34, pDone[1], pDone[2] },
-        { 4.88, pRoll[1], pRoll[2] }, { 5.20, pRoll[1], pRoll[2] },
-        { 5.65, pRest[1], pRest[2] }, { 7.80, pRest[1], pRest[2] },
-        { 8.22, pRoll[1], pRoll[2] }, { 8.48, pRoll[1], pRoll[2] },
-        { 8.85, pRest[1], pRest[2] }, { 11.00, pRest[1], pRest[2] },
-        { 11.35, pRoll[1], pRoll[2] }, { 11.62, pRoll[1], pRoll[2] },
-        { 12.05, pRest[1], pRest[2] }, { 16.50, pRest[1], pRest[2] },
+        { 1.05, pStakes[1], pStakes[2] }, { 1.42, pStakes[1], pStakes[2] },
+        { 1.85, p1g[1], p1g[2] }, { 2.34, p1g[1], p1g[2] },
+        { 2.60, p50g[1], p50g[2] }, { 3.08, p50g[1], p50g[2] },
+        { 3.32, p1000[1], p1000[2] }, { 3.82, p1000[1], p1000[2] },
+        { 4.08, pDone[1], pDone[2] }, { 4.52, pDone[1], pDone[2] },
+        { 4.82, pRoll[1], pRoll[2] }, { 5.65, pRoll[1], pRoll[2] },
+        { 6.10, pRest[1], pRest[2] }, { 8.30, pRest[1], pRest[2] },
+        { 8.62, pRoll[1], pRoll[2] }, { 9.15, pRoll[1], pRoll[2] },
+        { 9.55, pRest[1], pRest[2] }, { 11.55, pRest[1], pRest[2] },
+        { 11.88, pRoll[1], pRoll[2] }, { 12.42, pRoll[1], pRoll[2] },
+        { 12.85, pRest[1], pRest[2] }, { 16.05, pRest[1], pRest[2] },
+        { 16.45, pRoll[1], pRoll[2] }, { 17.50, pRoll[1], pRoll[2] },
       },
-      events = {
-        [9]   = { label = "open", fn = function() UI.open() end },
-        [72]  = { label = "open_stakes", fn = function() Fake.click(client, bStakes) end },
-        [126] = { label = "preset_1g", fn = function() Fake.click(client, b1g) end },
-        [168] = { label = "preset_50g", fn = function() Fake.click(client, b50g) end },
-        [210] = { label = "cap_1000", fn = function() Fake.click(client, b1000) end },
-        [258] = { label = "close_stakes", fn = function() Fake.click(client, bDone) end },
-        [306] = { label = "hero_offer_roll_412", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 412 (1-1000)") end },
-        [408] = { label = "opp_accept_73", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 73 (1-412)") end },
-        [504] = { label = "hero_roll_14", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 14 (1-73)") end },
-        [600] = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-14)") end },
-        [690] = { label = "hero_survive_2", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 2 (1-2)") end },
-        [774] = { label = "opp_bust_1_win", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 1 (1-2)") end },
-      },
+      events = evMap,
     }
-  `, 'P.drCrop', { frames: 990, each: `
-    local c = P.drClip
+  `, 'P.drCrop', { frames: 1050, each: `
+    local c, UI = P.drClip, client.ns.rpDeathrollUI
     local t = FRAME / c.fps
+    P.clock = 1000.0 + t
     local function ease(u) return u * u * (3 - 2 * u) end
     local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
     for i = 1, #c.keys - 1 do
@@ -2727,6 +2745,28 @@ export const SCENES = {
       end
     end
     P.cursor(x, client.screenH - y)
+    local over = nil
+    if UI and UI.frame and UI.frame:IsVisible() then
+      local lists = {}
+      if UI.isStakesDrawerOpen and UI.isStakesDrawerOpen() then
+        local dList = { UI.stakesDoneBtn }
+        for _, p in ipairs(UI.presetBtns or {}) do dList[#dList + 1] = p.btn end
+        for _, p in ipairs(UI.capPresetBtns or {}) do dList[#dList + 1] = p.btn end
+        lists[#lists + 1] = dList
+      end
+      lists[#lists + 1] = { UI.rollBtn, UI.stakesBtn, UI.offerBtn, UI.nudgeBtn, UI.reactBtn, UI.resetBtn, UI.muteBtn, UI.closeBtn }
+      for _, list in ipairs(lists) do
+        for _, b in ipairs(list) do
+          if b and b:IsVisible() and b:IsMouseOver() then over = b break end
+        end
+        if over then break end
+      end
+    end
+    if over ~= c.hover then
+      if c.hover and c.hover._scripts and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+      if over and over._scripts and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+      c.hover = over
+    end
     local evs = {}
     local ev = c.events[FRAME]
     if ev then
@@ -2752,6 +2792,11 @@ export const SCENES = {
     if panel and panel.frame then panel.frame:Hide() end
     for _, c in ipairs(client.root._children) do c:Hide() end
     if rp and rp.charDB then rp.charDB().rpVoice = "boisterous" end
+    P.clock = 1000.0
+    client.env.GetTime = function() return P.clock end
+    if client.ns.RpDeathrollAudio and client.ns.RpDeathrollAudio.resetCooldown then
+      client.ns.RpDeathrollAudio.resetCooldown()
+    end
     local origUIP, origUN, origUCA, origUIU = client.env.UnitIsPlayer, client.env.UnitName, client.env.UnitCanAttack, client.env.UnitIsUnit
     client.env.UnitIsPlayer = function(u) if u == "target" then return true end return origUIP and origUIP(u) end
     client.env.UnitName = function(u) if u == "target" then return "Grukka" end return origUN and origUN(u) end
@@ -2781,22 +2826,32 @@ export const SCENES = {
     client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 18 (1-54)")
     for _ = 1, 90 do P.update(1 / 60) end
     math.randomseed(4612)
+    local evMap = {}
+    evMap[84] = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-18)") end }
+    evMap[228] = { label = "hero_roll_down", fn = function()
+      if bRoll._scripts and bRoll._scripts.OnMouseDown then bRoll._scripts.OnMouseDown(bRoll, "LeftButton") end
+    end }
+    evMap[235] = { label = "player_bust_1", fn = function()
+      if bRoll._scripts and bRoll._scripts.OnMouseUp then bRoll._scripts.OnMouseUp(bRoll, "LeftButton") end
+      Fake.click(client, bRoll, "LeftButton")
+      client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 1 (1-2)")
+    end }
     P.drClip = {
       fps = 60,
+      hover = nil,
       heard = #client.soundFiles,
       keys = {
         { 0.00, pRest[1], pRest[2] }, { 2.75, pRest[1], pRest[2] },
-        { 3.45, pRoll[1], pRoll[2] }, { 3.82, pRoll[1], pRoll[2] },
-        { 4.25, pRest[1], pRest[2] }, { 8.00, pRest[1], pRest[2] },
+        { 3.18, pRoll[1], pRoll[2] }, { 4.02, pRoll[1], pRoll[2] },
+        { 4.42, pRest[1], pRest[2] }, { 7.30, pRest[1], pRest[2] },
+        { 7.75, pRoll[1], pRoll[2] }, { 9.20, pRoll[1], pRoll[2] },
       },
-      events = {
-        [84]  = { label = "opp_coinflip_2", fn = function() client.fire("CHAT_MSG_SYSTEM", "Grukka rolls 2 (1-18)") end },
-        [222] = { label = "player_bust_1", fn = function() Fake.click(client, bRoll) client.fire("CHAT_MSG_SYSTEM", "Kettle rolls 1 (1-2)") end },
-      },
+      events = evMap,
     }
-  `, 'P.drCrop', { frames: 480, each: `
-    local c = P.drClip
+  `, 'P.drCrop', { frames: 552, each: `
+    local c, UI = P.drClip, client.ns.rpDeathrollUI
     local t = FRAME / c.fps
+    P.clock = 1000.0 + t
     local function ease(u) return u * u * (3 - 2 * u) end
     local x, y = c.keys[#c.keys][2], c.keys[#c.keys][3]
     for i = 1, #c.keys - 1 do
@@ -2807,6 +2862,28 @@ export const SCENES = {
       end
     end
     P.cursor(x, client.screenH - y)
+    local over = nil
+    if UI and UI.frame and UI.frame:IsVisible() then
+      local lists = {}
+      if UI.isStakesDrawerOpen and UI.isStakesDrawerOpen() then
+        local dList = { UI.stakesDoneBtn }
+        for _, p in ipairs(UI.presetBtns or {}) do dList[#dList + 1] = p.btn end
+        for _, p in ipairs(UI.capPresetBtns or {}) do dList[#dList + 1] = p.btn end
+        lists[#lists + 1] = dList
+      end
+      lists[#lists + 1] = { UI.rollBtn, UI.stakesBtn, UI.offerBtn, UI.nudgeBtn, UI.reactBtn, UI.resetBtn, UI.muteBtn, UI.closeBtn }
+      for _, list in ipairs(lists) do
+        for _, b in ipairs(list) do
+          if b and b:IsVisible() and b:IsMouseOver() then over = b break end
+        end
+        if over then break end
+      end
+    end
+    if over ~= c.hover then
+      if c.hover and c.hover._scripts and c.hover._scripts.OnLeave then c.hover._scripts.OnLeave(c.hover) end
+      if over and over._scripts and over._scripts.OnEnter then over._scripts.OnEnter(over) end
+      c.hover = over
+    end
     local evs = {}
     local ev = c.events[FRAME]
     if ev then

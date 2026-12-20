@@ -327,6 +327,22 @@ do
     "Note 4: RpDrTile faceted obsidian spinner art wired")
   check(UI.rollBtnArt and UI.rollBtnArt:GetTexture() == UI.ROLL_BTN_TEX,
     "Note 2/3: RpDrRollBtn full-RP hero button art wired")
+  check(UI.statusRibbonTex and UI.statusRibbonTex:GetTexture() == UI.STATUS_RIBBON_TEX,
+    "R2 Note 2: RpDrStatusRibbon sculpted status banner art wired")
+  check(UI.bountyPlaqueTex and UI.bountyPlaqueTex:GetTexture() == UI.BOUNTY_PLAQUE_TEX,
+    "R2 Note 4: RpDrBountyPlaque sculpted bounty nameplate art wired")
+  check(UI.outcomeBg and UI.outcomeBg:GetTexture() == UI.OUTCOME_STAMP_TEX,
+    "R2 Note 4: RpDrOutcomeStamp heraldic outcome ribbon art wired")
+  check(UI.winCoins and #UI.winCoins >= 12 and UI.winCoins[1]:GetTexture() == UI.COIN_SPRITE_TEX,
+    "R2 Director Addition: pooled RpDrCoinSprite textures wired")
+  check(UI.loseEmbers and #UI.loseEmbers >= 10, "R2 Director Addition: pooled crimson bust embers wired")
+  if type(HOST_readMedia) == "function" then
+    for _, tga in ipairs({ "RpDrStatusRibbon.tga", "RpDrBountyPlaque.tga", "RpDrOutcomeStamp.tga", "RpDrCoinSprite.tga" }) do
+      local raw = HOST_readMedia(tga)
+      check(type(raw) == "string" and #raw > 1024, "new TGA asset exists: " .. tga)
+    end
+  end
+  check(rectOf(Z, UI.potPlaque).w <= 204, "R2 Note 4: sculpted potPlaque stays clear of tabletop corner scrollwork")
 
   -- Note 2: Collapsible Wager & Starting Cap Drawer starts hidden by default!
   check(not UI.isStakesDrawerOpen() and not UI.setupCard:IsShown(),
@@ -431,6 +447,69 @@ do
       check(not rectsOverlap(r, prev.r), it[1] .. " must not overlap " .. prev.name)
     end
     wellRects[#wellRects + 1] = { name = it[1], r = r }
+  end
+
+  -- R2 Notes 1 & 3: Every 1/2/3/4 obsidian spinner stays strictly inside RpDrRollerFrame's recessed inner channel!
+  check(UI.rollerLipOverlay and UI.rollerLipOverlay:GetFrameLevel() > UI.diceTiles[1]:GetFrameLevel(),
+    "R2 Notes 1 & 3: inner-track shadow lip overlay sits above obsidian spinner tiles")
+  for _, capCheck in ipairs({ { cap = 1000, n = 4 }, { cap = 500, n = 3 }, { cap = 50, n = 2 }, { cap = 5, n = 1 } }) do
+    UI.applyCapPreset(capCheck.cap)
+    tick(Z, 0.30)
+    check(UI.activeTileCount == capCheck.n, "cap " .. capCheck.cap .. " activates " .. capCheck.n .. " tiles")
+    local wR = rectOf(Z, UI.diceWell)
+    local topLipY = wR.t - (wR.h * 0.258)
+    local botLipY = wR.b + (wR.h * 0.258)
+    for ti = 1, capCheck.n do
+      local tR = rectOf(Z, UI.diceTiles[ti])
+      check(tR.t <= topLipY - 3.0,
+        "R2 Note 3: tile " .. ti .. " (count=" .. capCheck.n .. ") stays >=3px below upper roller lip (gap=" .. tostring(topLipY - tR.t) .. ")")
+      check(tR.b >= botLipY + 3.0,
+        "R2 Note 1: tile " .. ti .. " (count=" .. capCheck.n .. ") stays >=3px above lower roller lip (gap=" .. tostring(tR.b - botLipY) .. ")")
+    end
+  end
+  UI.applyCapPreset(1000)
+  tick(Z, 0.30)
+
+  -- R2 Notes 5 & 6: Hover + Press + Click SFX on Hero Roll, utility buttons, wager & cap chips!
+  do
+    local hovBefore = cueCount("ui_hover")
+    local pressBefore = cueCount("roll_press")
+    local clickBefore = cueCount("ui_click")
+    local coinBeforeUi = cueCount("ui_coin")
+
+    UI.rollBtn._scripts.OnEnter(UI.rollBtn)
+    tick(Z, 0.20)
+    check(UI.rollBtn._hovered == true and UI.rollBtnSheen:IsShown() and UI.rollBtnGlow:IsShown(),
+      "R2 Note 6: Hero Roll button shows real ARTWORK sheen & golden halo on hover")
+    check((UI.rollBtn:GetScale() or 1) > 1.04, "R2 Note 6: Hero Roll button lifts scale > 1.04 on hover")
+    check(cueCount("ui_hover") == hovBefore + 1, "R2 Note 5: Hero Roll hover fires ui_hover SFX")
+    UI.rollBtn._scripts.OnMouseDown(UI.rollBtn, "LeftButton")
+    tick(Z, 0.15)
+    check(cueCount("roll_press") == pressBefore + 1, "R2 Note 5: Hero Roll press fires roll_press SFX")
+    check((UI.rollBtn:GetScale() or 1) < 0.97, "R2 Note 6: Hero Roll presses inward (< 0.97) on MouseDown")
+    UI.rollBtn._scripts.OnMouseUp(UI.rollBtn, "LeftButton")
+    UI.rollBtn._scripts.OnLeave(UI.rollBtn)
+    tick(Z, 0.30)
+    check(not UI.rollBtn._hovered and not UI.rollBtnSheen:IsShown(), "R2 Note 6: Hero Roll clears hover cleanly on Leave")
+    check(UI.animHost:GetScript("OnUpdate") == nil, "R2 Note 6: 0 idle CPU after Hero Roll hover settles")
+
+    UI.stakesBtn._scripts.OnEnter(UI.stakesBtn)
+    check(UI.stakesBtn._hovered and UI.stakesBtn.hoverGlow:IsShown(),
+      "R2 Note 6: Stakes utility button shows real hover glow on OnEnter")
+    check(cueCount("ui_hover") == hovBefore + 2, "R2 Note 5: utility button hover fires ui_hover")
+    FakeGame.click(Z, UI.stakesBtn)
+    check(cueCount("ui_click") >= clickBefore + 1, "R2 Note 5: Stakes click fires ui_click SFX")
+    UI.stakesBtn._scripts.OnLeave(UI.stakesBtn)
+    check(not UI.stakesBtn._hovered and not UI.stakesBtn.hoverGlow:IsShown(), "R2 Note 6: Stakes clears hover glow on Leave")
+
+    local chip25 = UI.presetBtns[8].btn
+    chip25._scripts.OnEnter(chip25)
+    check(chip25._hovered and chip25.hoverGlow:IsShown(), "R2 Note 6: wager chip shows hover glow on OnEnter")
+    FakeGame.click(Z, chip25)
+    check(cueCount("ui_coin") >= coinBeforeUi + 1, "R2 Note 5: wager chip click fires ui_coin SFX")
+    chip25._scripts.OnLeave(chip25)
+    FakeGame.click(Z, UI.stakesDoneBtn)
+    tick(Z, 0.30)
   end
 
   -- Multi-digit tile counts & quick roll-cap chips (100 / 500 / 1000)
@@ -608,13 +687,20 @@ do
   check(not UI.turnText:GetText():find("YOU WIN", 1, true), "Bug #1: YOU WIN! is NOT spoiled before lock-in completes")
   tick(Z, 0.60)
   check(cueCount("win") == winsBefore + 1, "opponent rolling 1 fires 'win' cue")
+  check(cueCount("win_coins") >= 1, "R2 Director Addition: WIN fires 'win_coins' coin shower SFX")
+  check(UI.outcomeStamp and UI.outcomeStamp:IsShown() and UI.outcomeTitle:GetText():find("WON", 1, true) ~= nil,
+    "R2 Note 4: high-impact WIN outcome stamp shown on tabletop: " .. tostring(UI.outcomeTitle and UI.outcomeTitle:GetText()))
   check(UI.turnText:GetText():find("YOU WIN!", 1, true) ~= nil and UI.turnText:GetText():find("+25g", 1, true) ~= nil,
     "win banner shows YOU WIN! (+25g): " .. UI.turnText:GetText())
   check(UI.rollBtn:IsEnabled() and UI.rollBtn.labelText:GetText() == "REMATCH",
     "Bug #2: Hero Roll button flips cleanly to REMATCH on win (never Roll 1-1), got " .. tostring(UI.rollBtn.labelText:GetText()))
   check(UI.reactBtn:IsEnabled() and UI.reactBtn.labelText:GetText() == "Celebrate", "Celebrate button enabled on win")
   check(UI.chainText:GetText():find("500 -> 73 -> 9 -> 2 -> 1", 1, true) ~= nil, "full live roll chain displayed")
-  tick(Z, 1.35) -- let win burst & pot slide settle completely
+  tick(Z, 1.50) -- let win burst, coin shower & pot slide settle completely
+  for ci, coin in ipairs(UI.winCoins) do
+    check(not coin:IsShown(), "R2 Director Addition: pooled win coin #" .. ci .. " hides cleanly after shower")
+  end
+  check(not UI.flashWash:IsShown() and not UI.flashSolid:IsShown(), "R2 Director Addition: win flash wash hides cleanly")
   local potAfterWin = rectOf(Z, UI.potHolder)
   check(potAfterWin.l < potBeforeWin.l - 5, "on WIN, seated bounty coin-stack slides triumphantly toward player side")
   check(UI.animHost:GetScript("OnUpdate") == nil, "0 idle CPU: OnUpdate detaches cleanly after win celebration settles")
@@ -647,11 +733,20 @@ do
   check(not UI.turnText:GetText():find("BUST", 1, true), "Bug #1: BUST is NOT spoiled before lock-in completes")
   tick(Z, 0.55)
   check(cueCount("lose") == lossesBefore + 1, "rolling 1 fires 'lose' cue")
+  check(cueCount("lose_coins") >= 1, "R2 Director Addition: BUST fires 'lose_coins' coin scatter SFX")
+  check(UI.outcomeStamp and UI.outcomeStamp:IsShown() and UI.outcomeTitle:GetText() == "POT LOST",
+    "R2 Note 4: high-impact POT LOST outcome stamp shown on bust: " .. tostring(UI.outcomeTitle and UI.outcomeTitle:GetText()))
   check(UI.turnText:GetText() == "BUST - ROLLED 1", "loss banner shows BUST - ROLLED 1, got " .. tostring(UI.turnText:GetText()))
   check(UI.rollBtn:IsEnabled() and UI.rollBtn.labelText:GetText() == "REMATCH",
     "Bug #2: Hero Roll button flips cleanly to REMATCH on bust (never Roll 1-1), got " .. tostring(UI.rollBtn.labelText:GetText()))
   check(UI.reactBtn:IsEnabled() and UI.reactBtn.labelText:GetText() == "Pay Up", "reactBtn switches to Pay Up on loss")
-  tick(Z, 0.65)
+  tick(Z, 1.15)
+  for ci, coin in ipairs(UI.winCoins) do
+    check(not coin:IsShown(), "R2 Director Addition: pooled bust coin #" .. ci .. " hides cleanly after scatter")
+  end
+  for ei, em in ipairs(UI.loseEmbers) do
+    check(not em:IsShown(), "R2 Director Addition: pooled bust ember #" .. ei .. " hides cleanly after scatter")
+  end
   local potAfterLoss = rectOf(Z, UI.potHolder)
   check(potAfterLoss.l > potBeforeLoss.l + 5, "on LOSE, seated bounty coin-stack slides toward opponent side")
   check(UI.animHost:GetScript("OnUpdate") == nil, "0 idle CPU: OnUpdate detaches cleanly after bust settles")
@@ -682,6 +777,7 @@ do
   local ALL_12_CUES = {
     "open", "close", "offer", "accept", "shake", "tick",
     "land_safe", "land_tense", "land_coinflip", "nudge", "win", "lose",
+    "ui_click", "ui_coin", "ui_hover", "roll_press", "win_coins", "lose_coins",
   }
   for _, cue in ipairs(ALL_12_CUES) do
     check(cueCount(cue) >= 1, "audio cue '" .. cue .. "' must fire during playthrough")
