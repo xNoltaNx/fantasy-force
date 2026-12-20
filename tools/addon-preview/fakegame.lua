@@ -141,6 +141,10 @@ function FakeGame.newClient(o)
   local ADDON_FILES = { ["@Sync.lua"] = true, ["@Accent.lua"] = true, ["@FantasyForce.lua"] = true, ["@AccentChat.lua"] = true }
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
+  ADDON_FILES["@RpEnemyLore.lua"] = true
+  ADDON_FILES["@RpBossLootDB.lua"] = true
+  ADDON_FILES["@RpForeverBossDB.lua"] = true
+  ADDON_FILES["@RpZoneLines.lua"] = true
   ADDON_FILES["@RpLines.lua"] = true
   ADDON_FILES["@RpChat.lua"] = true
   ADDON_FILES["@RpGrats.lua"] = true
@@ -1997,7 +2001,24 @@ function FakeGame.newClient(o)
     GetItemQualityByID = function(id) local it = item(id) return it and not it.uncached and it.quality or nil end,
     -- name, link, quality, item level, required level, type, subType, stackCount, equipLoc, icon, sellPrice
     GetItemInfo = function(id)
-      if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
+      if type(id) == "string" then
+        local linkId = tonumber(id:match("item:(%d+)"))
+        if linkId then
+          id = linkId
+        elseif type(o.items) == "table" then
+          local want = id:lower()
+          id = nil
+          for k, v in pairs(o.items) do
+            local vName = type(v) == "table" and v.name or (type(v) == "string" and v or nil)
+            if vName and vName:lower() == want then
+              id = tonumber(k)
+              break
+            end
+          end
+        else
+          id = nil
+        end
+      end
       local it = item(id)
       if it and not it.uncached then
         return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0, it.type or "", it.sub or "",

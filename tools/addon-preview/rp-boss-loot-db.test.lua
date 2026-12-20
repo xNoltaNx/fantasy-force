@@ -133,7 +133,11 @@ do
     check(type(boss.drops) == "table", bossKey .. ": drops table")
     for i, d in ipairs(boss.drops) do
       local where = bossKey .. ".drops[" .. i .. "]"
-      check(type(d.id) == "number" and d.id > 0 and d.id == math.floor(d.id), where .. ": positive int itemID")
+      if boss.forever then
+        check(d.id == nil or (type(d.id) == "number" and d.id > 0 and d.id == math.floor(d.id)), where .. ": nil or positive int itemID")
+      else
+        check(type(d.id) == "number" and d.id > 0 and d.id == math.floor(d.id), where .. ": positive int itemID")
+      end
       check(type(d.name) == "string" and d.name ~= "", where .. ": non-empty item name")
       for b = 1, #d.name do
         local code = string.byte(d.name, b)
