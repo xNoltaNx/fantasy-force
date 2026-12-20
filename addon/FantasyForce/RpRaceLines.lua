@@ -1912,6 +1912,193 @@ RL.RACE_LINES.SHARED.onward = {
     },
   },
 }
+RL.RACE_LINES.SHARED.allgood = {
+  Troll = {
+    honorable = {
+      { "say", "No worries, {pal}. Sen'jin taught the Darkspear to forgive a small slip as quick as we draw a spear.", "NOD" },
+      { "emote", "touches two fingers to a tusk and nods calmly to %t. \"No harm done, {pal}. Our word stays good.\"", "NOD" },
+      { "emote", "waves an easy hand over a belt charm. \"It is alright. The Echo Isles wash away small mistakes with the tide.\"", "WAVE" },
+    },
+    boisterous = {
+      { "say", "Ha! No problem at all, {pal}! Takes way more than that to spoil a Darkspear mood!", "CHUCKLE" },
+      { "emote", "grins wide, tusks gleaming, and waves off %t. \"Forget it, {pal}! Back on the Echo Isles we laugh off twice as much!\"", "WAVE" },
+      { "emote", "slaps a knee with an easy chuckle. \"All good! Nobody lost a tusk, so we are fine!\"", "CHUCKLE" },
+    },
+    mystic = {
+      { "say", "Be at ease, {pal}. The loa drift past little stumbles like sea mist over the palms.", "NOD" },
+      { "emote", "waves a calm hand past %t as if clearing incense smoke. \"It is alright, {pal}. The juju stays smooth.\"", "WAVE" },
+      { "emote", "tilts the head with a soft chuckle. \"No worries. Even Bwonsamdi is not keeping score on that one.\"", "CHUCKLE" },
+    },
+    cunning = {
+      { "say", "No problem, {pal}. Good Darkspear juju says you only hold a grudge when gold is missing.", "CHUCKLE" },
+      { "emote", "flicks a carved knucklebone and grins at %t. \"Relax, {pal}. All good - I am not even docking your share.\"", "WAVE" },
+      { "emote", "shrugs lazily with a sly smirk. \"Do not sweat it. Sen'jin Village taught me when to let a slip slide.\"", "NOD" },
+    },
+    grim = {
+      { "say", "It is fine. The jungle hits a lot harder than that.", "NOD" },
+      { "emote", "gives %t a brief, steady wave from a tusk. \"No worries, {pal}. Still standing, still whole.\"", "WAVE" },
+      { "emote", "nods once with quiet calm. \"Forget it. The Darkspear have survived worse than a minor slip.\"", "NOD" },
+    },
+    jovial = {
+      { "say", "Aw, relax, {pal}! No worries at all - grab a hammock and breathe easy!", "WAVE" },
+      { "emote", "flashes an easygoing tusked grin at %t. \"It is totally alright, {pal}! No bad juju here!\"", "CHUCKLE" },
+      { "emote", "chuckles warmly and waves both hands. \"No problem! Island pace, friend - nothing worth stressing over!\"", "CHUCKLE" },
+    },
+    spiritual = {
+      { "say", "Let it go in peace, {pal}. The loa love a gentle, forgiving heart.", "BOW" },
+      { "emote", "bows lightly to %t with a warm smile. \"All is well, {pal}. The spirits bless our friendship, not perfection.\"", "BOW" },
+      { "emote", "rests a calm palm over a tribal charm. \"It is alright. May the tide of the Echo Isles wash every worry clean.\"", "NOD" },
+    },
+  },
+  Orc = {
+    honorable = {
+      { "say", "No harm done, {pal}. Among the clans, an honest apology settles the matter at once.", "NOD" },
+      { "emote", "gives %t a firm, reassuring nod. \"It is alright, {pal}. Honor asks for strength, and forgiving is strength.\"", "NOD" },
+      { "emote", "waves off the apology with quiet dignity. \"Think no more of it. Orgrimmar was built by folk who moved forward.\"", "WAVE" },
+    },
+    boisterous = {
+      { "say", "Hah! No worries, {pal}! A little dust in Durotar never stopped a good march!", "CHUCKLE" },
+      { "emote", "chuckles deep in the chest and waves off %t. \"No problem at all, {pal}! Buy the next grog and we call it even!\"", "WAVE" },
+      { "emote", "grins around broad tusks with an easy shrug. \"All good! In Orgrimmar that barely counts as a hiccup!\"", "CHUCKLE" },
+    },
+    mystic = {
+      { "say", "It is alright, {pal}. Red dust settles quickly once the desert wind slows.", "NOD" },
+      { "emote", "inclines the head gently to %t. \"No worries, {pal}. The ancestors look to the road ahead, not one stray step.\"", "BOW" },
+      { "emote", "waves a tranquil hand. \"Be at ease. The campfire burns just as warm as before.\"", "WAVE" },
+    },
+    cunning = {
+      { "say", "Do not sweat it, {pal}. Around the Cleft of Shadow, clean slips are forgotten before sundown.", "CHUCKLE" },
+      { "emote", "gives %t a relaxed wave and a half-grin. \"All good, {pal}. No blood spilled, no ledger opened.\"", "WAVE" },
+      { "emote", "nods smoothly with a dry chuckle. \"It is fine. Half the clans have pulled messier stunts before breakfast.\"", "CHUCKLE" },
+    },
+    grim = {
+      { "say", "Forget it. Durotar has taught us to shrug off far heavier blows.", "NOD" },
+      { "emote", "meets the gaze of %t and nods once. \"No problem, {pal}. Keep your grip and leave it behind.\"", "NOD" },
+      { "emote", "waves a weathered hand flatly. \"It is fine. Nobody fell, so there is nothing to mend.\"", "WAVE" },
+    },
+    jovial = {
+      { "say", "Ha, no problem at all, {pal}! Even Grommash Hold has a crooked timber or two!", "CHUCKLE" },
+      { "emote", "grins warmly at %t and gives a casual wave. \"No worries, {pal}! We are all good by this campfire!\"", "WAVE" },
+      { "emote", "chuckles easily, tusks flashing. \"It is alright! Shrug off the red dust and keep smiling!\"", "CHUCKLE" },
+    },
+    spiritual = {
+      { "say", "Peace, {pal}. The ancestors smile when clanmates forgive without hesitation.", "BOW" },
+      { "emote", "lays a palm over the heart and nods to %t. \"It is alright, {pal}. The spirits hold no grudge, and neither do I.\"", "NOD" },
+      { "emote", "bows the head softly. \"No worries. Earth and sky endure far more than a passing slip.\"", "BOW" },
+    },
+  },
+  Tauren = {
+    honorable = {
+      { "say", "Think nothing of it, {pal}. The tall grass of Mulgore bends for a step and stands straight again.", "NOD" },
+      { "emote", "dips the horns respectfully to %t. \"It is alright, {pal}. Between shu'halo and friends, no ill will lingers.\"", "BOW" },
+      { "emote", "offers a calm, open palm. \"No harm done. Thunder Bluff endures on patience and grace.\"", "WAVE" },
+    },
+    boisterous = {
+      { "say", "Haha! No worries at all, {pal}! A kodo barely feels a pebble under a hoof!", "CHUCKLE" },
+      { "emote", "lets out a warm, rumbling chuckle at %t. \"No problem, {pal}! Big horns, bigger patience - we are all good!\"", "CHUCKLE" },
+      { "emote", "waves a sturdy hand cheerfully. \"Do not sweat it! Mulgore is too wide for small worries!\"", "WAVE" },
+    },
+    mystic = {
+      { "say", "Be at ease, {pal}. The breeze across Thunder Bluff carries small regrets away in a heartbeat.", "WAVE" },
+      { "emote", "inclines the horned head gently toward %t. \"It is alright, {pal}. An'she shines just as kindly on us both.\"", "BOW" },
+      { "emote", "nods slowly, eyes calm. \"No worries. Even the plains shift with the seasons and stay whole.\"", "NOD" },
+    },
+    cunning = {
+      { "say", "No problem, {pal}. A tauren knows when a small stumble is not worth raising dust over.", "CHUCKLE" },
+      { "emote", "gives %t an easy wink and a relaxed wave. \"All good, {pal}. No fences broken, no kodo spooked.\"", "WAVE" },
+      { "emote", "chuckles softly and nods. \"It is fine. I have traded on tighter margins in Thunder Bluff without blinking.\"", "NOD" },
+    },
+    grim = {
+      { "say", "It is fine, {pal}. The plains are wide, and this is nothing.", "NOD" },
+      { "emote", "gives %t a slow, steady nod of the horns. \"No worries, {pal}. Leave it in the grass.\"", "NOD" },
+      { "emote", "waves a heavy hand calmly. \"No harm done. Save your breath for the trail ahead.\"", "WAVE" },
+    },
+    jovial = {
+      { "say", "Aw, no worries, {pal}! Take a slow breath of Mulgore air - everything is just fine!", "WAVE" },
+      { "emote", "beams warmly at %t with a gentle chuckle. \"It is alright, {pal}! Not a single feather or hair ruffled!\"", "CHUCKLE" },
+      { "emote", "nods happily with an easy smile. \"No problem at all! Plenty of sunny sky left over Thunder Bluff!\"", "NOD" },
+    },
+    spiritual = {
+      { "say", "Rest easy, {pal}. The Earth Mother wraps every honest heart in gentle forgiveness.", "BOW" },
+      { "emote", "lowers the horned head warmly to %t. \"All is well, {pal}. Walk lightly under An'she's light.\"", "BOW" },
+      { "emote", "extends a peaceful palm. \"No worries. Like rain on the plains, it passes and leaves only calm.\"", "WAVE" },
+    },
+  },
+  Scourge = {
+    honorable = {
+      { "say", "No harm done, {pal}. Having endured Lordaeron's fall, I do not begrudge a friend a small slip.", "NOD" },
+      { "emote", "inclines the head cleanly to %t. \"It is alright, {pal}. My respect for you remains intact.\"", "BOW" },
+      { "emote", "waves a gloved hand with dry grace. \"Think no more of it. The Forsaken value loyalty over flawless steps.\"", "WAVE" },
+    },
+    boisterous = {
+      { "say", "Hah! No worries, {pal}! You cannot rattle bones that already survived the grave!", "CHUCKLE" },
+      { "emote", "lets out a raspy, cheerful chuckle at %t. \"No problem at all, {pal}! Nothing fell off that I cannot stitch back!\"", "CHUCKLE" },
+      { "emote", "waves off the apology with a lively grin. \"All good! In Undercity we call that a smooth afternoon!\"", "WAVE" },
+    },
+    mystic = {
+      { "say", "Be at ease, {pal}. When you have all of eternity, a fleeting slip means nothing at all.", "NOD" },
+      { "emote", "gestures smoothly toward %t with a calm nod. \"It is alright, {pal}. Shadows hold no grudges over trifles.\"", "WAVE" },
+      { "emote", "bows faintly with a knowing smile. \"No worries. The Tirisfal mist softens far rougher edges than that.\"", "BOW" },
+    },
+    cunning = {
+      { "say", "No problem, {pal}. If an apothecary did not lose a vial over it, we are completely fine.", "CHUCKLE" },
+      { "emote", "gives %t a casual wave and a wry smirk. \"Relax, {pal}. All good - I am not even writing that one down.\"", "WAVE" },
+      { "emote", "chuckles dryly and nods once. \"Do not sweat it. Undercity has seen much sloppier work pass inspection.\"", "NOD" },
+    },
+    grim = {
+      { "say", "Forget it. I have died once already; this barely registers.", "NOD" },
+      { "emote", "gives %t a flat, reassuring nod. \"It is fine, {pal}. Nothing broken that matters.\"", "NOD" },
+      { "emote", "waves a bony hand once. \"No worries. Keep moving, and stop apologizing.\"", "WAVE" },
+    },
+    jovial = {
+      { "say", "Hey, no worries at all, {pal}! After Tirisfal, I am way too chill to sweat the small stuff!", "CHUCKLE" },
+      { "emote", "grins brightly at %t with a playful wave. \"It is totally alright, {pal}! No bones about it, we are good!\"", "WAVE" },
+      { "emote", "chuckles warmly, shoulders relaxed. \"No problem! We have literally forever - why rush or fuss?\"", "CHUCKLE" },
+    },
+    spiritual = {
+      { "say", "Be at peace, {pal}. Even in twilight, grace is freely given among the Forsaken.", "BOW" },
+      { "emote", "bows gently to %t with calm eyes. \"All is forgiven, {pal}. Let the shadows take that worry from you.\"", "BOW" },
+      { "emote", "nods serenely. \"It is alright. Quiet mercy outlives every mistake.\"", "NOD" },
+    },
+  },
+  Skyborne = {
+    honorable = {
+      { "say", "No harm done, {pal}. Even the finest flyers of Zephras Isle catch a stray crosswind now and then.", "NOD" },
+      { "emote", "smooths a wing-mantle and bows neatly to %t. \"It is alright, {pal}. Our wings still fly level together.\"", "BOW" },
+      { "emote", "waves a graceful hand. \"Think no more of it. Honor on the high perches prizes a steady, forgiving heart.\"", "WAVE" },
+    },
+    boisterous = {
+      { "say", "Hah! No worries, {pal}! A little crosswind never ruffled these tailfeathers for long!", "CHUCKLE" },
+      { "emote", "flashes an easy grin and waves off %t. \"No problem at all, {pal}! Just a bump in the breeze, keep flying!\"", "WAVE" },
+      { "emote", "chuckles brightly, feathers puffing in amusement. \"All good! Up over Zephras Isle we laugh off bigger gusts!\"", "CHUCKLE" },
+    },
+    mystic = {
+      { "say", "It is alright, {pal}. A passing cloud never leaves a mark on the open sky.", "NOD" },
+      { "emote", "inclines the head gently to %t. \"No worries, {pal}. The updrafts over Shadowgale Forest smooth every ripple.\"", "BOW" },
+      { "emote", "waves a serene palm like a drifting breeze. \"Be at ease. The wind already carried it past us.\"", "WAVE" },
+    },
+    cunning = {
+      { "say", "No problem, {pal}. As long as nobody clipped my feathers, we are completely fine.", "CHUCKLE" },
+      { "emote", "gives %t a breezy wave and a sly smile. \"Relax, {pal}. All good - consider the air cleared.\"", "WAVE" },
+      { "emote", "chuckles lightly and nods. \"Do not sweat it. Sharp eyes know which little slips are not worth circling back for.\"", "NOD" },
+    },
+    grim = {
+      { "say", "Forget it. High storms hit harder than that.", "NOD" },
+      { "emote", "gives %t a calm, crisp nod. \"It is fine, {pal}. Wings are whole, flight continues.\"", "NOD" },
+      { "emote", "waves a hand once without fuss. \"No worries. Shake off the wind and stay sharp.\"", "WAVE" },
+    },
+    jovial = {
+      { "say", "Aw, no worries at all, {pal}! Smooth skies and zero hard feelings from me!", "WAVE" },
+      { "emote", "beams at %t with a cheerful chuckle. \"It is totally fine, {pal}! Not even a feather out of place!\"", "CHUCKLE" },
+      { "emote", "nods warmly with an easy grin. \"No problem! Over Zephras Isle we let little slips ride right off on the breeze!\"", "NOD" },
+    },
+    spiritual = {
+      { "say", "Be at peace, {pal}. The fair winds ask us to carry grace, never grudges.", "BOW" },
+      { "emote", "bows warmly to %t with open palms. \"All is well, {pal}. May the sky lift every worry from your heart.\"", "BOW" },
+      { "emote", "waves softly with a tranquil smile. \"It is alright. Under open skies, forgiveness comes as easily as breath.\"", "WAVE" },
+    },
+  },
+}
 RL.RACE_LINES.SHARED.comfort = {
   Troll = {
     honorable = {

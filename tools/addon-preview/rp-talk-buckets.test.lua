@@ -197,7 +197,7 @@ do
   end
   check(buckets.greet and keysOfSub(buckets.greet.talkItems) == "hello,bye,welcome,thanks,yw,sorry",
     "Greetings holds 6 in exact order: " .. keysOfSub(buckets.greet and buckets.greet.talkItems))
-  check(buckets.cheer and keysOfSub(buckets.cheer.talkItems) == "grats,wish,comfort,laugh,joke",
+  check(buckets.cheer and keysOfSub(buckets.cheer.talkItems) == "grats,wish,comfort,allgood,laugh,joke",
     "Cheer & Wit holds active items in exact order: " .. keysOfSub(buckets.cheer and buckets.cheer.talkItems))
   check(buckets.pace and keysOfSub(buckets.pace.talkItems) == "onward,rest,group,recruit",
     "Group & Pace holds 4 in exact order: " .. keysOfSub(buckets.pace and buckets.pace.talkItems))
@@ -315,7 +315,7 @@ do
     if it.isTalkBucket and it.bucketKey == "cheer" then cheer = it end
     if not it.isTalkBucket and it.sit and it.sit.key == "toast" then foundToast = it end
   end
-  check(cheer and keysOfSub(cheer.talkItems) == "grats,wish,comfort,laugh,joke",
+  check(cheer and keysOfSub(cheer.talkItems) == "grats,wish,comfort,allgood,laugh,joke",
     "Cheer & Wit dynamically includes comfort & joke in exact order: " .. keysOfSub(cheer and cheer.talkItems))
   check(foundToast ~= nil and foundToast.label == "Toast",
     "custom unrecognized Talk situation (toast) preserved directly on Talk level 1")
@@ -383,7 +383,7 @@ do
   mouse(Z, centre(Z, talk))
   FakeGame.mouseClick(Z)
   tick(Z, 0.35)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 23, "flat mode restores 23-item 2-ring Talk")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 24, "flat mode restores 24-item 2-ring Talk")
 
   -- Flip buckets ON in place while pie is open -> back to bucketed single-ring Talk
   check(T.setBuckets(true) == nil, "T.setBuckets(true) succeeds out of combat")
@@ -410,7 +410,7 @@ do
   run(1)
   check(T.bucketsMode() == false, "after fight deferred flat mode activates")
   flickTalk(Z)
-  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 23, "after fight Talk opens flat")
+  check(G.isOpen() and G.cur.geo and G.cur.geo.twoRing and #level1(Z) == 24, "after fight Talk opens flat")
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.35)
   T.setBuckets(true)
@@ -633,7 +633,7 @@ do
   mouse(Z, centre(Z, cheerB))
   FakeGame.mouseClick(Z)
   tick(Z, 0.35)
-  check(G.sub ~= nil and G.sub.parentBtn == cheerB and #level2(Z) == 5, "clicking Cheer & Wit opens 5-item bubble")
+  check(G.sub ~= nil and G.sub.parentBtn == cheerB and #level2(Z) == 6, "clicking Cheer & Wit opens 6-item bubble")
   local grats = subBtnFor(Z, "grats")
   mouse(Z, centre(Z, grats))
   check(FakeGame.clickTarget(Z) == grats, "click lands directly on Grats sub-button (no secure overlay)")
