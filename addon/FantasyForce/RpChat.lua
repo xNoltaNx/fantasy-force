@@ -1120,7 +1120,11 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo)
     zoneInfo = rp.locationInfo()
   end
   for _, m in ipairs(R.outgoing(line, where, alt, cast and true or false)) do
-    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo, signalInfo), m.chatType, nil, true)
+    local sendType = m.chatType
+    if sendType == "SAY" and ns.RpAutoYell and ns.RpAutoYell.shouldYell(sit, line, sendType, zoneInfo) then
+      sendType = "YELL"
+    end
+    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle, zoneInfo, signalInfo), sendType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
   if playerTarget and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(playerTarget) end
@@ -2100,6 +2104,7 @@ rp.COMMANDS = {
   { "/rp ad [prof]", "Post an auto-curated Trade ad (/rp ad preview [prof] to inspect, /rp ad edit to customize)" },
   { "/rp fish", "Enter or exit Fishing Mode (tacklebox, best pole, fishing outfit, 2x right-click cast & catch)" },
   { "/rp chase", "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase <item>, list, remove, clear)" },
+  { "/rp autoyell [on|off]", "Auto-yell call-out lines when a target or visible teammates are beyond /say range" },
   { "/rp restore", "Back to your voice's built-in lines (it asks first)" },
 }
 
@@ -2176,6 +2181,9 @@ if type(SlashCmdList) == "table" then
       elseif p.verb == "chase" then
         if ns.RpChaseLoot and ns.RpChaseLoot.slash then said = ns.RpChaseLoot.slash(p.rest)
         else said = "Chase Loot isn't loaded here." end
+      elseif p.verb == "autoyell" then
+        if ns.RpAutoYell and ns.RpAutoYell.slash then said = ns.RpAutoYell.slash(p.rest)
+        else said = "Smart auto-yell isn't loaded here." end
       elseif p.verb == "restore" then
         if ui.confirmTyped("rprestore", "Put back the built-in lines? Your own lines and situations go.", function()
           R.restore(initDB(), rp.who())
