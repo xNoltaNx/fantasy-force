@@ -328,7 +328,7 @@ do
     check(PS.isOpen(p.key), p.prof .. " must open ProfStudio key " .. p.key)
     check(PS.activeKey() == p.key, "activeKey() == " .. p.key)
     check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, p.prof .. " hides TradeSkillFrame via hiddenHost")
-    check(c.env.TradeSkillFrame:IsVisible() == false, p.prof .. " TradeSkillFrame hidden")
+    check(PS.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0 and c.env.TradeSkillFrame:IsVisible() == true, p.prof .. " TradeSkillFrame hidden off-screen at alpha 0 without firing OnHide")
     c.closeTradeSkill()
     run(0.05)
     check(not PS.isOpen(p.key), p.prof .. " closes cleanly on TRADE_SKILL_CLOSE")
@@ -376,7 +376,7 @@ do
   check(PS.isOpen("enchanting"), "Classic CRAFT_SHOW opens Enchanter's Sanctum")
   check(PS.activeKey() == "enchanting", "activeKey is enchanting")
   check(c.env.CraftFrame:GetParent() ~= c.env.UIParent, "CraftFrame reparented to hiddenHost")
-  check(c.env.CraftFrame:IsVisible() == false, "CraftFrame hidden while overridden")
+  check(PS.isHidden(c.env.CraftFrame) and c.env.CraftFrame:GetAlpha() == 0 and c.env.CraftFrame:IsVisible() == true, "CraftFrame hidden off-screen at alpha 0 without firing OnHide -> CloseCraft")
 
   local w = PS.getWindow("enchanting")
   check(w.selectedRecipe and w.selectedRecipe.name == "Enchant Weapon - Crusader",
@@ -418,7 +418,7 @@ do
   check(PS.reopenIcon and shown(PS.reopenIcon), "Reopen icon shown beside CraftFrame")
   FakeGame.click(c, PS.reopenIcon)
   run(0.05)
-  check(PS.isOpen("enchanting") and c.env.CraftFrame:IsVisible() == false, "Reopen icon returns to Enchanter's Sanctum")
+  check(PS.isOpen("enchanting") and PS.isHidden(c.env.CraftFrame) and c.env.CraftFrame:GetAlpha() == 0, "Reopen icon returns to Enchanter's Sanctum")
 
   -- ESC closes Enchanting Craft session cleanly without UISpecialFrames
   FakeGame.pressEscape(c)
@@ -440,7 +440,7 @@ do
   cLod.loadCraftUI()
   cLod.env.CraftFrame:Show()
   run(0.1)
-  check(cLod.env.CraftFrame:GetParent() ~= cLod.env.UIParent and not cLod.env.CraftFrame:IsVisible(),
+  check(cLod.env.CraftFrame:GetParent() ~= cLod.env.UIParent and cLod.env.CraftFrame:GetAlpha() == 0,
     "ADDON_LOADED immediately hides late-loaded CraftFrame")
   check(#FakeGame.tainted(cLod) == 0, "zero taint on CraftUI Load-On-Demand race")
 
@@ -454,7 +454,7 @@ do
   c12.loadTradeSkillUI(true)
   c12.env.ProfessionsFrame:Show()
   run(0.1)
-  check(c12.env.ProfessionsFrame:GetParent() ~= c12.env.UIParent and not c12.env.ProfessionsFrame:IsVisible(),
+  check(c12.env.ProfessionsFrame:GetParent() ~= c12.env.UIParent and c12.env.ProfessionsFrame:GetAlpha() == 0,
     "12.0 ADDON_LOADED hides late-loaded ProfessionsFrame for Enchanting")
   FakeGame.click(c12, PS12.getWindow("enchanting").craftOneBtn)
   check(#c12.tradeSkillCrafts == 1 and c12.tradeSkillCrafts[1].api == "modern" and c12.tradeSkillCrafts[1].recipeID == 20034,
@@ -471,7 +471,7 @@ do
   cTsLod.loadTradeSkillUI(false)
   cTsLod.env.TradeSkillFrame:Show()
   run(0.1)
-  check(cTsLod.env.TradeSkillFrame:GetParent() ~= cTsLod.env.UIParent and not cTsLod.env.TradeSkillFrame:IsVisible(),
+  check(cTsLod.env.TradeSkillFrame:GetParent() ~= cTsLod.env.UIParent and cTsLod.env.TradeSkillFrame:GetAlpha() == 0,
     "ADDON_LOADED immediately hides late-loaded TradeSkillFrame for Alchemy")
   check(#FakeGame.tainted(cTsLod) == 0, "zero taint on TradeSkillUI Load-On-Demand race")
 end
@@ -877,4 +877,23 @@ do
   check(#FakeGame.tainted(c) == 0, "pie Enchanting open: zero taint")
   check(#c.blocked == 0, "pie Enchanting open: zero blocked actions")
   check(#(c.env.UISpecialFrames or {}) == 0, "pie Enchanting open: zero UISpecialFrames")
+end
+
+-- ------------------------------------------- 11. CraftFrame OnHide -> CloseCraft Non-Trigger Regression --
+do
+  local c = makeClient()
+  local PS = c.ns.profStudio
+  local onHideFired = 0
+  c.env.CraftFrame:HookScript("OnHide", function()
+    onHideFired = onHideFired + 1
+    c.env.CloseCraft()
+  end)
+  c.openCraft(makeEnchantingCraft(300, 300))
+  run(0.1)
+  check(onHideFired == 0, "hiding CraftFrame off-screen must NOT trigger Blizzard OnHide -> CloseCraft")
+  check(PS.isOpen("enchanting"), "Enchanter's Sanctum stays open instead of instantly closing")
+  check(PS.isHidden(c.env.CraftFrame) and c.env.CraftFrame:GetAlpha() == 0, "CraftFrame is invisible at alpha 0")
+  -- Switching to Blizzard UI restores full alpha & UIParent cleanly
+  PS.showBlizzardUI("enchanting")
+  check(c.env.CraftFrame:GetParent() == c.env.UIParent and c.env.CraftFrame:GetAlpha() == 1, "Blizzard UI restores CraftFrame alpha=1 and UIParent")
 end

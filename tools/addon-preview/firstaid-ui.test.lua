@@ -187,7 +187,7 @@ do
   run(0.1)
   check(FA.isOpen(), "First Aid opens Field Medic's Satchel")
   check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "TradeSkillFrame reparented to hiddenHost")
-  check(c.env.TradeSkillFrame:IsVisible() == false, "TradeSkillFrame hidden from view while overridden")
+  check(FA.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0 and c.env.TradeSkillFrame:IsVisible() == true, "TradeSkillFrame hidden off-screen at alpha 0 without firing OnHide")
   check(#c.env.UISpecialFrames == 0, "never touches UISpecialFrames")
   check(#FakeGame.tainted(c) == 0, "zero taint on First Aid override: " .. tostring(FakeGame.tainted(c)[1]))
   check(#c.blocked == 0, "zero blocked actions")
@@ -220,7 +220,7 @@ do
   FakeGame.click(c, FA.reopenIcon)
   run(0.05)
   check(FA.isOpen(), "reopen icon opens Field Medic's Satchel again")
-  check(c.env.TradeSkillFrame:IsVisible() == false, "reopen icon hides TradeSkillFrame again")
+  check(FA.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0, "reopen icon hides TradeSkillFrame again")
   check(not shown(FA.reopenIcon), "reopen icon hidden when Satchel is open")
 
   -- ESC closes cleanly without UISpecialFrames and closes the trade skill session
@@ -252,7 +252,7 @@ do
   FA.setReplacesFirstAid(true)
   check(FA.replacesFirstAid() == true, "replacesFirstAid back to true")
   check(FA.isOpen(), "turning back on reopens Satchel live")
-  check(c.env.TradeSkillFrame:IsVisible() == false, "turning back on hides TradeSkillFrame live")
+  check(FA.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0, "turning back on hides TradeSkillFrame live")
 
   check(#FakeGame.tainted(c) == 0, "zero taint across full override lifecycle")
   check(#c.blocked == 0, "zero blocked actions")
@@ -270,7 +270,7 @@ do
   c.env.TradeSkillFrame:Show()
   run(0.1)
   check(c.env.TradeSkillFrame:GetParent() ~= c.env.UIParent, "ADDON_LOADED immediately hides late-loaded TradeSkillFrame")
-  check(c.env.TradeSkillFrame:IsVisible() == false, "late-loaded TradeSkillFrame never pops behind Satchel")
+  check(FA.isHidden(c.env.TradeSkillFrame) and c.env.TradeSkillFrame:GetAlpha() == 0, "late-loaded TradeSkillFrame hidden off-screen at alpha 0")
   check(#FakeGame.tainted(c) == 0, "zero taint on Load-On-Demand race")
 end
 

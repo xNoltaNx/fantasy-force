@@ -246,9 +246,16 @@ function PS.matchProfession(profName)
 end
 
 -- ------------------------------------------- Zero-taint Blizzard Frame Override --
-local hiddenHost = CreateFrame and CreateFrame("Frame") or nil
-if hiddenHost then hiddenHost:Hide() end
+local hiddenHost = CreateFrame and CreateFrame("Frame", nil, UIParent) or nil
+if hiddenHost then
+  try(hiddenHost.SetSize, hiddenHost, 1, 1)
+  try(hiddenHost.SetPoint, hiddenHost, "BOTTOMRIGHT", UIParent, "TOPLEFT", -4000, 4000)
+  try(hiddenHost.SetAlpha, hiddenHost, 0)
+  try(hiddenHost.EnableMouse, hiddenHost, false)
+  try(hiddenHost.Show, hiddenHost)
+end
 local savedParents = {}
+local savedState = {}
 local hookedFrames = {}
 local reparenting = false
 
@@ -257,16 +264,66 @@ local function inPieOrSecureClick()
     or (type(ns.ff) == "table" and ns.ff._inSecureClick and true) or false
 end
 
+local function captureFrameState(frame)
+  if savedState[frame] then return end
+  local pts = {}
+  local nPts = type(frame.GetNumPoints) == "function" and floor(safeNum(try(frame.GetNumPoints, frame), 0)) or 0
+  if nPts > 0 and type(frame.GetPoint) == "function" then
+    for i = 1, nPts do
+      local p, rel, rp, xOfs, yOfs = try(frame.GetPoint, frame, i)
+      if type(p) == "string" then
+        pts[#pts + 1] = { p, rel or UIParent, rp or p, safeNum(xOfs, 0), safeNum(yOfs, 0) }
+      end
+    end
+  end
+  local alpha = type(frame.GetAlpha) == "function" and safeNum(try(frame.GetAlpha, frame), 1) or 1
+  if alpha <= 0 then alpha = 1 end
+  local clamped = type(frame.IsClampedToScreen) == "function" and (try(frame.IsClampedToScreen, frame) == true) or false
+  savedState[frame] = { alpha = alpha, clamped = clamped, points = pts }
+end
+
+local function parkOffscreen(frame)
+  try(frame.SetAlpha, frame, 0)
+  try(frame.SetClampedToScreen, frame, false)
+  if type(frame.ClearAllPoints) == "function" and type(frame.SetPoint) == "function" then
+    pcall(frame.ClearAllPoints, frame)
+    pcall(frame.SetPoint, frame, "CENTER", hiddenHost, "CENTER", 0, 0)
+  end
+end
+
+local function restoreFrameState(frame)
+  local st = savedState[frame]
+  savedState[frame] = nil
+  try(frame.SetAlpha, frame, (st and st.alpha) or 1)
+  if st and st.clamped ~= nil then try(frame.SetClampedToScreen, frame, st.clamped) end
+  if type(frame.ClearAllPoints) == "function" and type(frame.SetPoint) == "function" then
+    pcall(frame.ClearAllPoints, frame)
+    if st and type(st.points) == "table" and #st.points > 0 then
+      for _, pt in ipairs(st.points) do
+        pcall(frame.SetPoint, frame, pt[1], pt[2], pt[3], pt[4], pt[5])
+      end
+    else
+      pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "TOPLEFT", 16, -116)
+    end
+  end
+end
+
 function PS.hideBlizzard(frame)
   if type(frame) ~= "table" or not hiddenHost or inCombat() or reparenting then return false end
   local curParent = try(frame.GetParent, frame)
   if not savedParents[frame] then
     savedParents[frame] = (curParent and curParent == UIParent) and curParent or UIParent
   end
-  if curParent == hiddenHost then return true end
+  captureFrameState(frame)
+  if curParent == hiddenHost then
+    parkOffscreen(frame)
+    return true
+  end
   reparenting = true
+  -- hiddenHost is SHOWN at alpha 0 off-screen so Blizzard's OnHide -> CloseCraft()/CloseTradeSkill() NEVER fires!
   local ok = pcall(frame.SetParent, frame, hiddenHost)
   reparenting = false
+  if ok then parkOffscreen(frame) end
   return ok and true or false
 end
 
@@ -277,11 +334,18 @@ function PS.restoreBlizzard(frame)
     return false
   end
   local parent = savedParents[frame]
-  if try(frame.GetParent, frame) ~= hiddenHost then savedParents[frame] = nil return true end
+  if try(frame.GetParent, frame) ~= hiddenHost then
+    savedParents[frame] = nil
+    savedState[frame] = nil
+    return true
+  end
   reparenting = true
   local ok = pcall(frame.SetParent, frame, parent)
   reparenting = false
-  if ok then savedParents[frame] = nil end
+  if ok then
+    savedParents[frame] = nil
+    restoreFrameState(frame)
+  end
   return ok and true or false
 end
 
