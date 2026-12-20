@@ -227,9 +227,11 @@ const CUES = {
       put(bus, 0.195, -5, foley('coins-hand-jingle.wav', 1.470, 0.34, { lo: 600, hi: 7500, hold: 0.55 }), 0.28);
       // Warm inviting brass & wood tavern flourish (G -> D fifth)
       put(bus, 0.150, -6, PIZZ('G2', 0.45), -0.20);
-      put(bus, 0.165, -5, HORN('G2', 0.32), -0.25);
-      put(bus, 0.315, -4, TROMBONE('D3', 0.58), 0.25);
-      put(bus, 0.315, -6, HORN('G2', 0.58), -0.20);
+      put(bus, 0.155, -7, STACC('G1', 0.36), 0);
+      put(bus, 0.315, -4, PIZZ('D3', 0.56), 0.24);
+      put(bus, 0.315, -5, STACC('G2', 0.52), -0.20);
+      put(bus, 0.320, -7, SUS('D2', 0.54, 0, { a: 0.04, hold: 0.55 }), 0.14);
+      put(bus, 0.315, -9, timpani('timpani-g1-v1.wav', 0.50), 0);
       put(bus, 0.315, -8, PIZZ('D3', 0.52), 0.18);
     },
   },
@@ -246,9 +248,10 @@ const CUES = {
       put(bus, 0.285, 0, foley('wood-knock-door.wav', 0.868, 0.18, { semis: 2.0, lo: 80, hi: 5200, eq: [[360, 0.9, 2.5]] }), 0.12);
       // Upbeat fifth pickup (G -> D)
       put(bus, 0.155, -5, PIZZ('G2', 0.35), -0.22);
-      put(bus, 0.155, -7, HORN('G2', 0.22), -0.15);
+      put(bus, 0.155, -8, STACC('G1', 0.28), 0);
       put(bus, 0.285, -3, PIZZ('D3', 0.45), 0.22);
-      put(bus, 0.285, -5, TROMBONE('D3', 0.44), 0.20);
+      put(bus, 0.290, -6.5, SUS('D2', 0.44, 0, { a: 0.03, hold: 0.50 }), 0.18);
+      put(bus, 0.285, -10, timpani('timpani-d2-v2.wav', 0.36), 0);
       put(bus, 0.285, -7, STACC('G2', 0.42), -0.15);
     },
   },
@@ -318,19 +321,19 @@ const CUES = {
         put(bus, 0.012, -4, foley('dice-felt-5.wav', 0.138, 0.42, { semis: -0.5 + j, lo: 100, hi: 5500 }), 0.15);
         put(bus, 0.000, -7, foley('wood-med-k0.ogg', 0.000, 0.22, { semis: -2.0 + j, lo: 60, hi: 3200 }), 0);
         put(bus, 0.050, -8, PIZZ('G2', 0.48, j), -0.20);
-        put(bus, 0.055, -10, HORN('G2', 0.42, j), 0.22);
+        put(bus, 0.055, -10, STACC('G1', 0.42, j), 0.22);
       } else if (take === 2) {
         put(bus, 0.000, 0, foley('dice-table-multi.wav', 0.135, 0.52, { semis: -1.2 + j, lo: 90, hi: 6800, eq: [[420, 0.9, 2.0]] }), 0.08);
         put(bus, 0.018, -5, foley('dice-throw-k1.ogg', 0.028, 0.38, { semis: -1.0 + j, lo: 110, hi: 5800 }), -0.16);
         put(bus, 0.000, -7, foley('wood-med-k1.ogg', 0.000, 0.22, { semis: -1.5 + j, lo: 60, hi: 3200 }), 0);
         put(bus, 0.050, -8, PIZZ('D3', 0.46, j), 0.20);
-        put(bus, 0.055, -10, HORN('G2', 0.42, j), -0.20);
+        put(bus, 0.055, -10, STACC('G1', 0.42, j), -0.20);
       } else {
         put(bus, 0.000, 0, foley('dice-table-multi.wav', 2.355, 0.50, { semis: -1.8 + j, lo: 90, hi: 6800, eq: [[420, 0.9, 2.0]] }), -0.06);
         put(bus, 0.010, -5, foley('dice-board-9.wav', 0.003, 0.48, { semis: -1.0 + j, lo: 110, hi: 5800 }), 0.14);
         put(bus, 0.000, -8, foley('wood-heavy-k1.ogg', 0.000, 0.22, { semis: -2.0 + j, lo: 60, hi: 3200 }), 0);
         put(bus, 0.050, -8, PIZZ('B2', 0.46, j), -0.18);
-        put(bus, 0.055, -10, TROMBONE('G2', 0.42, j), 0.20);
+        put(bus, 0.055, -10, STACC('D2', 0.42, j), 0.20);
       }
     },
   },
@@ -403,8 +406,8 @@ const CUES = {
       put(bus, 0.000, -3, foley('mug-clink.wav', 0.008, 0.55, { lo: 350, hi: 7200, eq: [[1800, 1.0, 2.0]] }), -0.32);
       // Upbeat heroic pickup on D into the big G-major triumph at 0.21s
       put(bus, 0.000, -5, timpani('timpani-d2-v2.wav', 0.35, 0), 0);
-      put(bus, 0.000, -6, TRUMPET('D4', 0.20), -0.18);
-      put(bus, 0.000, -7, TROMBONE('D3', 0.22), 0.18);
+      put(bus, 0.000, -5, PIZZ('D3', 0.24), -0.18);
+      put(bus, 0.000, -6, STACC('G1', 0.24), 0.18);
       put(bus, 0.000, -8, STACC('D2', 0.22), 0);
 
       // Gold coins cascading & raking across the oak table!
@@ -422,23 +425,25 @@ const CUES = {
       const at = 0.210;
       put(bus, at, -1, timpani('timpani-g1-v3.wav', 1.85), 0);
       put(bus, at, -2, drum('gran-cassa-1.wav', 1.85), 0);
-      put(bus, at, -3, TROMBONE('G1', 1.75), 0);
-      put(bus, at, -6, TROMBONE('D2', 1.65), -0.18);
-      put(bus, at, -3, TROMBONE('G2', 1.65), 0.22);
-      put(bus, at, -5, HORN('D3', 1.60), -0.30);
-      put(bus, at, -3, TRUMPET('G3', 1.55), -0.25);
-      put(bus, at + 0.010, -5, TRUMPET('B3', 1.55), 0.28);
-      put(bus, at + 0.018, -6, TRUMPET('D4', 1.50), -0.12);
+      put(bus, at, -3, SUS('G1', 1.75, 0, { a: 0.04, hold: 0.60 }), 0);
+      put(bus, at, -5, SUS('D2', 1.70, 0, { a: 0.05, hold: 0.60 }), -0.18);
+      put(bus, at, -4, STACC('G2', 0.90), 0.22);
+      put(bus, at, -5, PIZZ('D3', 0.72), -0.28);
+      put(bus, at, -4, SUS('G2', 1.72, 0, { a: 0.05, hold: 0.60 }), -0.25);
+      put(bus, at + 0.010, -5, SUS('B2', 1.70, 0, { a: 0.06, hold: 0.60 }), 0.28);
+      put(bus, at + 0.018, -5.5, SUS('D3', 1.65, 0, { a: 0.06, hold: 0.58 }), -0.12);
       // Warm heroic brass peak note at 0.48s (G4!)
-      put(bus, at + 0.270, -4, TRUMPET('G4', 1.35), 0.14);
-      put(bus, at + 0.270, -8, HORN('G2', 1.30), -0.20);
+      put(bus, at + 0.270, -5, PIZZ('G3', 0.90), 0.14);
+      put(bus, at + 0.270, -6.5, SUS('G3', 1.35, 0, { a: 0.08, hold: 0.55 }), 0.16);
+      put(bus, at + 0.270, -5.5, CHOIR('G2', 1.45, 0, { a: 0.06, hold: 0.60 }), -0.18);
       // Low strings + subtle warm male tavern choir underpinning
       put(bus, at, -4, STACC('G1', 0.90), 0);
       put(bus, at, -7, SUS('G2', 1.70, 0, { a: 0.05 }), -0.22);
       put(bus, at, -8, SUS('B2', 1.70, 0, { a: 0.05 }), 0.24);
-      put(bus, at, -10, CHOIR('G2', 1.75, 0, { a: 0.06 }), 0);
-      put(bus, at, -12, CHOIR('D3', 1.75, 0, { a: 0.06 }), -0.35);
-      put(bus, at, -12, CHOIR('B2', 1.75, 0, { a: 0.06 }), 0.35);
+      put(bus, at, -5.5, CHOIR('G1', 1.75, 0, { a: 0.06, hold: 0.62 }), 0);
+      put(bus, at, -6.5, CHOIR('G2', 1.75, 0, { a: 0.06, hold: 0.62 }), 0);
+      put(bus, at, -7.0, CHOIR('D2', 1.75, 0, { a: 0.06, hold: 0.62 }), -0.32);
+      put(bus, at, -7.0, CHOIR('B1', 1.75, 0, { a: 0.06, hold: 0.62 }), 0.32);
 
       // Subtle roaring tavern cheer sparkle tucked warmly behind the brass
       put(bus, 0.240, -15, foley('crowd-cheer.wav', 0.280, 1.55, { lo: 380, hi: 4500, a: 0.12, hold: 0.55 }), 0);
