@@ -2166,3 +2166,416 @@ do
   check(#FakeGame.tainted(c) == 0, "section 11 zero Blizzard frame taint: " .. table.concat(FakeGame.tainted(c), "; "))
   check(#(c.env.UISpecialFrames or {}) == 0, "section 11 zero UISpecialFrames")
 end
+
+-- -- 12. Never Advertise BoP Items (dynamic bindType, uncached fallback, scanning, legacy picks, Picker UI) --
+do
+  -- Helper: install a WoW-accurate 14-return GetItemInfo mock with bindType support + RequestLoadItemDataByID spy
+  local function installBindTypeMock(c, itemTable)
+    local requested = {}
+    local function lookup(arg)
+      local id = arg
+      if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) or tonumber(id) end
+      local it = id and itemTable[id] or nil
+      if not it or it.uncached then return nil end
+      local link = "|cffffffff|Hitem:" .. tostring(id) .. "::::|h[" .. tostring(it.name or ("Item " .. tostring(id))) .. "]|h|r"
+      return it.name, link, it.quality or 1, it.ilvl or 60, it.level or 60,
+        it.type or "Armor", it.sub or "Cloth", it.stack or 1, it.equip or "",
+        it.icon or "Interface\\Icons\\INV_Misc_QuestionMark", it.sellPrice or 0,
+        it.classID or 4, it.subclassID or 1, it.bindType
+    end
+    c.env.C_Item.GetItemInfo = lookup
+    c.env.GetItemInfo = lookup
+    c.env.C_Item.RequestLoadItemDataByID = function(id)
+      requested[#requested + 1] = id
+    end
+    return requested
+  end
+
+  -- 12a. Exports & TA.SPOTLIGHTS audit (zero BoP items in spotlights across all 8 professions)
+  do
+    local c = mk()
+    local TA = c.ns.rpTradeAd
+    check(type(TA.isItemBoP) == "function", "TA.isItemBoP exported")
+    check(type(TA.isRecipeBoP) == "function", "TA.isRecipeBoP exported")
+    check(type(TA.BOP_PATTERNS) == "table" and #TA.BOP_PATTERNS >= 8, "TA.BOP_PATTERNS exported")
+
+    local FORBIDDEN_SPOTLIGHTS = {
+      ["runed arcanite rod"] = true,
+      ["robe of the archmage"] = true,
+      ["truefaith vestments"] = true,
+      ["robe of the void"] = true,
+      ["force reactive disk"] = true,
+      ["gnomish battle chicken"] = true,
+      ["smoking heart of the mountain"] = true,
+      ["alchemist's stone"] = true,
+      ["philosopher's stone"] = true,
+    }
+    for prof, list in pairs(TA.SPOTLIGHTS) do
+      for _, spot in ipairs(list) do
+        check(not FORBIDDEN_SPOTLIGHTS[spot.match], "TA.SPOTLIGHTS[" .. prof .. "] must not contain BoP: " .. tostring(spot.match))
+        check(not TA.isItemBoP(nil, spot.match), "TA.SPOTLIGHTS[" .. prof .. "] entry triggers isItemBoP: " .. tostring(spot.match))
+      end
+    end
+  end
+
+  -- 12b. Dynamic bindType = 0, 1, 2, 3, 4, secret values, uncached fallback, enchants, and custom WoW Forever BoP items
+  do
+    local c = mk()
+    local TA = c.ns.rpTradeAd
+    local SECRET = { _secret = true }
+    local MOCK_ITEMS = {
+      [70000] = { name = "Peacebloom Bundle", bindType = 0 },          -- None -> tradeable
+      [70001] = { name = "Forever Soulbound Sunblade", bindType = 1 }, -- BoP (custom WoW Forever item!) -> BLOCKED
+      [70002] = { name = "Bottomless Bag", bindType = 2 },             -- BoE -> tradeable
+      [70003] = { name = "Binding On Use Trinket", bindType = 3 },     -- BoU -> tradeable
+      [70004] = { name = "Ritual Quest Relic", bindType = 4 },         -- Quest item -> BLOCKED
+      [70005] = { name = "Secret Bind Relic", bindType = SECRET },     -- Secret bindType -> safe fallback (false)
+      [70006] = { name = "Runed Arcanite Rod", bindType = SECRET },    -- Secret bindType + Classic BoP name -> fallback true
+      [70010] = { name = "Runed Arcanite Rod", uncached = true },      -- Uncached Classic BoP -> RequestLoad + fallback true
+      [70011] = { name = "Uncached Tradeable Gem", uncached = true },  -- Uncached non-BoP -> RequestLoad + fallback false
+      [70012] = { name = "Forever Late-Loaded BoP", uncached = true }, -- Uncached custom BoP -> later loaded via GET_ITEM_INFO_RECEIVED
+      [16207] = { name = "Runed Arcanite Rod", bindType = 1 },
+      [11811] = { name = "Smoking Heart of the Mountain", bindType = 1 },
+    }
+    local requested = installBindTypeMock(c, MOCK_ITEMS)
+    c.env.issecretvalue = function(v) return v == SECRET end
+
+    -- All 5 WoW bindType values (0, 1, 2, 3, 4)
+    check(TA.isItemBoP(70000, "Peacebloom Bundle") == false, "bindType 0 (none) is tradeable")
+    check(TA.isItemBoP(70001, "Forever Soulbound Sunblade") == true, "bindType 1 (BoP) blocks custom WoW Forever item")
+    check(TA.isItemBoP("|cffa335ee|Hitem:70001::::|h[Forever Soulbound Sunblade]|h|r") == true, "bindType 1 works with full item hyperlink")
+    check(TA.isItemBoP(70002, "Bottomless Bag") == false, "bindType 2 (BoE) is tradeable")
+    check(TA.isItemBoP(70003, "Binding On Use Trinket") == false, "bindType 3 (BoU) is tradeable")
+    check(TA.isItemBoP(70004, "Ritual Quest Relic") == true, "bindType 4 (Quest) is blocked")
+
+    -- Secret values never error and degrade safely
+    check(TA.isItemBoP(70005, "Secret Bind Relic") == false, "secret bindType safely returns false for non-BoP name")
+    check(TA.isItemBoP(70006, "Runed Arcanite Rod") == true, "secret bindType falls back cleanly to BOP_PATTERNS")
+    check(TA.isItemBoP(SECRET, SECRET) == false, "secret linkOrID and secret name never error")
+    check(TA.isRecipeBoP(SECRET) == false, "secret recipe table never errors")
+    check(TA.isRecipeBoP({ name = SECRET, itemID = SECRET, bindType = SECRET, bop = SECRET }) == false, "secret recipe fields never error")
+
+    -- Uncached items trigger non-blocking C_Item.RequestLoadItemDataByID and check fallback patterns
+    check(TA.isItemBoP(70010, "Runed Arcanite Rod") == true, "uncached Runed Arcanite Rod blocked by fallback pattern")
+    check(TA.isItemBoP(70011, "Uncached Tradeable Gem") == false, "uncached non-BoP item allowed until bindType known")
+    local sawReq10, sawReq11 = false, false
+    for _, rid in ipairs(requested) do
+      if rid == 70010 then sawReq10 = true end
+      if rid == 70011 then sawReq11 = true end
+    end
+    check(sawReq10 and sawReq11, "uncached items trigger C_Item.RequestLoadItemDataByID")
+
+    -- Trade-window enchants (enchant: links, no itemID) STAY advertisable and NEVER trigger RequestLoadItemDataByID
+    local reqBeforeEnchant = #requested
+    local crusaderLink = "|cffffd000|Henchant:20034|h[Enchant Weapon - Crusader]|h|r"
+    check(TA.isItemBoP(crusaderLink, "Enchant Weapon - Crusader") == false, "enchant: link stays advertisable")
+    check(TA.isRecipeBoP({ id = 20034, name = "Enchant Weapon - Crusader", itemLink = crusaderLink }) == false,
+      "trade-window enchant recipe stays advertisable")
+    check(#requested == reqBeforeEnchant, "enchant: link does not call RequestLoadItemDataByID")
+
+    -- Self-only BoP Enchanting crafts ARE blocked
+    check(TA.isItemBoP(16207, "Runed Arcanite Rod") == true, "Runed Arcanite Rod (itemID 16207) blocked")
+    check(TA.isItemBoP(11811, "Smoking Heart of the Mountain") == true, "Smoking Heart of the Mountain blocked")
+    check(TA.isRecipeBoP({ id = 20219, item = 16207, name = "Runed Arcanite Rod" }) == true, "isRecipeBoP blocks Runed Arcanite Rod")
+
+    -- Classic fallback patterns: true BoP crafts blocked, verified non-BoP Classic crafts stay advertisable!
+    local TRUE_BOP_NAMES = {
+      "Runed Copper Rod", "Runed Silver Rod", "Runed Golden Rod", "Runed Truesilver Rod", "Runed Arcanite Rod",
+      "Robe of the Archmage", "Truefaith Vestments", "Robe of the Void",
+      "Smoking Heart of the Mountain", "Force Reactive Disk", "Gnomish Battle Chicken",
+      "Goblin Dragon Gun", "Gnomish Death Ray", "Dimensional Ripper - Everlook",
+      "Ultrasafe Transporter: Gadgetzan", "Alchemist's Stone", "Philosopher's Stone",
+    }
+    for _, nm in ipairs(TRUE_BOP_NAMES) do
+      check(TA.isItemBoP(nil, nm) == true, "fallback pattern blocks Classic BoP craft: " .. nm)
+    end
+    local TRADEABLE_NAMES = {
+      "Arcanite Skeleton Key", "Truesilver Skeleton Key", "Golden Skeleton Key", "Silver Skeleton Key",
+      "Goblin Mortar", "Masterwork Target Dummy", "Arcanite Dragonling",
+      "Goblin Jumper Cables XL", "Field Repair Bot 74A", "Goblin Sapper Charge",
+      "Sulfuron Hammer", "Bloodvine Vest", "Bottomless Bag", "Enchant Weapon - Crusader",
+    }
+    for _, nm in ipairs(TRADEABLE_NAMES) do
+      check(TA.isItemBoP(nil, nm) == false, "verified tradeable Classic craft NOT blocked by fallback: " .. nm)
+    end
+
+    -- GET_ITEM_INFO_RECEIVED catches previously uncached custom BoP item and stamps cached recipe
+    local rec = c.db().characters["Azujin Rimetusk"]
+    rec.recipes = {
+      Tailoring = {
+        { id = 99012, item = 70012, itemID = 70012, name = "Forever Late-Loaded BoP" },
+        { id = 18445, item = 70002, itemID = 70002, name = "Bottomless Bag" },
+      },
+    }
+    check(TA.isItemBoP(70012, "Forever Late-Loaded BoP") == false, "uncached custom BoP starts unknown")
+    MOCK_ITEMS[70012] = { name = "Forever Late-Loaded BoP", bindType = 1 }
+    c.fire("GET_ITEM_INFO_RECEIVED", 70012, true)
+    check(TA.isItemBoP(70012, "Forever Late-Loaded BoP") == true, "after GET_ITEM_INFO_RECEIVED custom BoP is blocked")
+    check(rec.recipes.Tailoring[1].bop == true, "GET_ITEM_INFO_RECEIVED stamps rec.bop = true on cached recipe")
+
+    c.env.issecretvalue = nil
+  end
+
+  -- 12c. Scanning (TradeSkill, CraftFrame, Modern) stamps rec.bop & preserves itemID/itemLink;
+  --      auto-curate, legacy saved picks, toggleRecipe, activeRecipeSet, tagRecipes, and Picker UI all block BoP!
+  do
+    local MOCK_ITEMS = {
+      [18445] = { name = "Bottomless Bag", quality = 2, bindType = 2, icon = "Interface\\Icons\\INV_Misc_Bag_13" },
+      [14152] = { name = "Robe of the Archmage", quality = 4, bindType = 1, icon = "Interface\\Icons\\INV_Chest_Cloth_38" },
+      [14154] = { name = "Truefaith Vestments", quality = 4, bindType = 1, icon = "Interface\\Icons\\INV_Chest_Cloth_31" },
+      [14153] = { name = "Robe of the Void", quality = 4, bindType = 1, icon = "Interface\\Icons\\INV_Chest_Cloth_51" },
+      [14046] = { name = "Runecloth Bag", quality = 1, bindType = 2, icon = "Interface\\Icons\\INV_Misc_Bag_19" },
+      [88801] = { name = "Void-Bound Mantle", quality = 4, bindType = 1, icon = "Interface\\Icons\\INV_Shoulder_02" }, -- custom WoW Forever BoP!
+      [16207] = { name = "Runed Arcanite Rod", quality = 3, bindType = 1, icon = "Interface\\Icons\\INV_Wand_09" },
+      [11811] = { name = "Smoking Heart of the Mountain", quality = 3, bindType = 1, icon = "Interface\\Icons\\INV_Misc_Gem_Bloodstone_01" },
+    }
+    -- Seed legacy saved FantasyForceCharDB picks that already pinned BoP items from an older build!
+    local c = mk({
+      known = with(MAGE, { Enchanting = true, Disenchant = true, Tailoring = true }),
+      profs = {
+        { name = "Enchanting", skill = 300, max = 300 },
+        { name = "Tailoring", skill = 300, max = 300 },
+      },
+      items = MOCK_ITEMS,
+      charDB = {
+        rpVoice = { voice = "mystic" },
+        accent = "auto",
+        strength = "light",
+        tradeAd = {
+          Tailoring = {
+            style = "clean",
+            pinned = {
+              ["Robe of the Archmage"] = true,
+              ["Void-Bound Mantle"] = true,
+            },
+            hidden = {
+              ["Truefaith Vestments"] = true,
+            },
+          },
+          Enchanting = {
+            style = "clean",
+            pinned = {
+              ["Runed Arcanite Rod"] = true,
+            },
+            hidden = {
+              ["Smoking Heart of the Mountain"] = true,
+            },
+          },
+        },
+      },
+      tradeskill = {
+        prof = "Tailoring",
+        skill = 300,
+        link = "|cffffd000|Htrade:Player-1:3908:300:300:TAIL|h[Tailoring]|h|r",
+        list = {
+          { id = 18455, item = 14152, name = "Robe of the Archmage", reagents = { { id = 14047, count = 12 }, { id = 14342, count = 4 } } },
+          { id = 18457, item = 14154, name = "Truefaith Vestments", reagents = { { id = 14047, count = 12 } } },
+          { id = 18456, item = 14153, name = "Robe of the Void", reagents = { { id = 14047, count = 12 } } },
+          { id = 99801, item = 88801, name = "Void-Bound Mantle", reagents = { { id = 14047, count = 20 }, { id = 14342, count = 8 } } },
+          { id = 18404, item = 14046, name = "Runecloth Bag" },
+          { id = 18445, item = 18445, name = "Bottomless Bag" },
+        },
+      },
+    })
+    installBindTypeMock(c, MOCK_ITEMS)
+    local TA = c.ns.rpTradeAd
+
+    -- 1) Classic TradeSkill scan stamps rec.bop & preserves rec.itemID / rec.itemLink
+    c.fire("TRADE_SKILL_SHOW")
+    local tailRecs = TA.recipes("Tailoring")
+    local byName = {}
+    for _, r in ipairs(tailRecs) do byName[r.name] = r end
+    check(byName["Robe of the Archmage"] and byName["Robe of the Archmage"].bop == true
+      and byName["Robe of the Archmage"].itemID == 14152 and type(byName["Robe of the Archmage"].itemLink) == "string",
+      "TradeSkill scan stamps bop=true and preserves itemID/itemLink for Robe of the Archmage")
+    check(byName["Void-Bound Mantle"] and byName["Void-Bound Mantle"].bop == true
+      and byName["Void-Bound Mantle"].itemID == 88801,
+      "TradeSkill scan stamps bop=true for custom WoW Forever BoP item")
+    check(byName["Bottomless Bag"] and not byName["Bottomless Bag"].bop and byName["Bottomless Bag"].itemID == 18445,
+      "TradeSkill scan keeps BoE Bottomless Bag non-BoP with itemID preserved")
+
+    -- 2) Classic CraftFrame scan (Enchanting): preserves itemID/itemLink, stamps BoP on rods/trinkets, keeps trade enchants!
+    c.opts.tradeskill = nil
+    c.openCraft({
+      prof = "Enchanting",
+      skill = 300,
+      max = 300,
+      list = {
+        { id = 20034, name = "Enchant Weapon - Crusader" },
+        { id = 13898, name = "Enchant Weapon - Fiery Weapon" },
+        { id = 20219, item = 16207, name = "Runed Arcanite Rod" },
+        { id = 15596, item = 11811, name = "Smoking Heart of the Mountain" },
+      },
+    })
+    local enchRecs = TA.recipes("Enchanting")
+    local eByName = {}
+    for _, r in ipairs(enchRecs) do eByName[r.name] = r end
+    check(eByName["Runed Arcanite Rod"] and eByName["Runed Arcanite Rod"].bop == true and eByName["Runed Arcanite Rod"].itemID == 16207,
+      "CraftFrame scan stamps bop=true and preserves itemID=16207 for Runed Arcanite Rod")
+    check(eByName["Smoking Heart of the Mountain"] and eByName["Smoking Heart of the Mountain"].bop == true,
+      "CraftFrame scan stamps bop=true for Smoking Heart of the Mountain")
+    check(eByName["Enchant Weapon - Crusader"] and not eByName["Enchant Weapon - Crusader"].bop,
+      "CraftFrame scan keeps trade-window enchant Crusader non-BoP")
+    c.closeCraft()
+
+    -- 3) Even when GetItemInfo later returns nil (e.g. next session before cache warms), stamped rec.bop works from saved cache!
+    local origGet = c.env.C_Item.GetItemInfo
+    c.env.C_Item.GetItemInfo = function() return nil end
+    c.env.GetItemInfo = function() return nil end
+    check(TA.isRecipeBoP(byName["Void-Bound Mantle"]) == true,
+      "saved scan cache rec.bop=true still blocks custom BoP item even before GetItemInfo caches it")
+    c.env.C_Item.GetItemInfo = origGet
+    c.env.GetItemInfo = origGet
+
+    -- 4) Auto-spotlights & legacy saved picks: ZERO BoP items in curate, format, activeRecipeSet, isInTradeAd, tagRecipes!
+    local tailAd = TA.format("Tailoring", { style = "clean" })
+    check(tailAd.text:find("Bottomless Bag", 1, true) and tailAd.text:find("Runecloth Bag", 1, true),
+      "Tailoring ad includes tradeable bags: " .. tailAd.text)
+    for _, forbidden in ipairs({ "Archmage", "Truefaith", "Void", "Void-Bound" }) do
+      check(not tailAd.text:find(forbidden, 1, true), "Tailoring ad strips BoP '" .. forbidden .. "': " .. tailAd.text)
+    end
+    check(#tailAd.curated == 2, "Tailoring curated list contains only 2 tradeable recipes, got " .. tostring(#tailAd.curated))
+    check(TA.isInTradeAd("Tailoring", "Robe of the Archmage") == false, "legacy pinned Robe of the Archmage stripped from isInTradeAd")
+    check(TA.isInTradeAd("Tailoring", "Void-Bound Mantle") == false, "legacy pinned custom BoP stripped from isInTradeAd")
+    local _, tailActiveCount = TA.activeRecipeSet("Tailoring")
+    check(tailActiveCount == 2, "Tailoring activeRecipeSet excludes legacy pinned BoP items, got " .. tostring(tailActiveCount))
+
+    local tagList = {
+      { name = "Bottomless Bag", itemID = 18445 },
+      { name = "Robe of the Archmage", itemID = 14152 },
+      { name = "Void-Bound Mantle", itemID = 88801 },
+    }
+    local taggedN = TA.tagRecipes("Tailoring", tagList)
+    check(taggedN == 1 and tagList[1].isTradeAd == true and tagList[2].isTradeAd == false and tagList[3].isTradeAd == false,
+      "TA.tagRecipes never tags BoP recipes as isTradeAd")
+
+    local enchAd = TA.format("Enchanting", { style = "clean" })
+    check(enchAd.text:find("Crusader", 1, true) and enchAd.text:find("Fiery", 1, true),
+      "Enchanting ad includes trade-window enchants: " .. enchAd.text)
+    check(not enchAd.text:find("Arcanite Rod", 1, true) and not enchAd.text:find("Smoking Heart", 1, true),
+      "Enchanting ad excludes Runed Arcanite Rod & Smoking Heart: " .. enchAd.text)
+
+    -- 5) TA.toggleRecipe refuses BoP recipes with clear message & scrubs legacy pins
+    local okBoP1, whyBoP1 = TA.toggleRecipe("Tailoring", "Robe of the Archmage")
+    check(okBoP1 == false and type(whyBoP1) == "string" and whyBoP1:lower():find("bop", 1, true),
+      "toggleRecipe refuses Robe of the Archmage with clear message: " .. tostring(whyBoP1))
+    check(not TA.prefs("Tailoring").pinned["Robe of the Archmage"], "toggleRecipe scrubs legacy pinned BoP")
+
+    local okBoP2, whyBoP2 = TA.toggleRecipe("Tailoring", "Void-Bound Mantle")
+    check(okBoP2 == false and type(whyBoP2) == "string" and whyBoP2:lower():find("bop", 1, true),
+      "toggleRecipe refuses custom WoW Forever BoP item: " .. tostring(whyBoP2))
+    check(not TA.prefs("Tailoring").pinned["Void-Bound Mantle"], "toggleRecipe scrubs legacy custom BoP pin")
+
+    local okEnch = TA.toggleRecipe("Enchanting", "Enchant Weapon - Crusader")
+    check(okEnch == true, "toggleRecipe still allows trade-window enchant Crusader")
+
+    -- 6) Trade Ad Picker UI hides ALL BoP rows (neither curated nor hidden BoP items appear!)
+    TA.openPicker("Tailoring")
+    local p = TA.picker
+    local shownNames = {}
+    for _, row in ipairs(p.rows) do
+      if row:IsShown() then shownNames[#shownNames + 1] = row.recipeName end
+    end
+    check(#shownNames == 2, "Tailoring picker displays only 2 tradeable rows (excludes 4 BoP items, even hidden ones), got " .. tostring(#shownNames))
+    for _, nm in ipairs(shownNames) do
+      check(nm == "Bottomless Bag" or nm == "Runecloth Bag", "Unexpected BoP row in Tailoring picker: " .. tostring(nm))
+    end
+    check(p.listCount:GetText() == "In ad: 2 of 2", "Tailoring picker listCount excludes BoP: " .. tostring(p.listCount:GetText()))
+
+    TA.selectProf("Enchanting")
+    local enchRows = {}
+    for _, row in ipairs(p.rows) do
+      if row:IsShown() then enchRows[#enchRows + 1] = row.recipeName end
+    end
+    check(#enchRows == 2, "Enchanting picker displays only 2 trade-window enchants (excludes Rod & Smoking Heart), got " .. tostring(#enchRows))
+    for _, nm in ipairs(enchRows) do
+      check(nm == "Enchant Weapon - Crusader" or nm == "Enchant Weapon - Fiery Weapon",
+        "Unexpected BoP row in Enchanting picker: " .. tostring(nm))
+    end
+    p.frame:Hide()
+
+    -- 7) Modern C_TradeSkillUI scan stamps rec.bop & preserves itemID/itemLink
+    local cm = mk({
+      known = with(MAGE, { Tailoring = true }),
+      profs = { { name = "Tailoring", skill = 300, max = 300 } },
+      items = MOCK_ITEMS,
+      tradeskill = {
+        prof = "Tailoring",
+        skill = 300,
+        link = "|cffffd000|Htrade:Player-1:3908:300:300:MODTAIL|h[Tailoring]|h|r",
+        list = {
+          { id = 18455, item = 14152, name = "Robe of the Archmage" },
+          { id = 99801, item = 88801, name = "Void-Bound Mantle" },
+          { id = 18445, item = 18445, name = "Bottomless Bag" },
+        },
+      },
+    })
+    -- Enable modern C_TradeSkillUI APIs
+    cm.env.C_TradeSkillUI.GetAllRecipeIDs = function() return { 18455, 99801, 18445 } end
+    cm.env.C_TradeSkillUI.GetRecipeInfo = function(rid)
+      local map = {
+        [18455] = { recipeID = 18455, name = "Robe of the Archmage", learned = true, outputItemID = 14152,
+          hyperlink = "|cffa335ee|Hitem:14152::::|h[Robe of the Archmage]|h|r" },
+        [99801] = { recipeID = 99801, name = "Void-Bound Mantle", learned = true, outputItemID = 88801,
+          hyperlink = "|cffa335ee|Hitem:88801::::|h[Void-Bound Mantle]|h|r" },
+        [18445] = { recipeID = 18445, name = "Bottomless Bag", learned = true, outputItemID = 18445,
+          hyperlink = "|cff1eff00|Hitem:18445::::|h[Bottomless Bag]|h|r" },
+      }
+      return map[rid]
+    end
+    cm.env.C_TradeSkillUI.GetRecipeSchematic = function(rid)
+      local ids = { [18455] = 14152, [99801] = 88801, [18445] = 18445 }
+      return { recipeID = rid, outputItemID = ids[rid] }
+    end
+    installBindTypeMock(cm, MOCK_ITEMS)
+    cm.fire("TRADE_SKILL_SHOW")
+    local modRecs = cm.ns.rpTradeAd.recipes("Tailoring")
+    local mByName = {}
+    for _, r in ipairs(modRecs) do mByName[r.name] = r end
+    check(mByName["Void-Bound Mantle"] and mByName["Void-Bound Mantle"].bop == true
+      and mByName["Void-Bound Mantle"].itemID == 88801 and type(mByName["Void-Bound Mantle"].itemLink) == "string",
+      "Modern C_TradeSkillUI scan stamps bop=true and preserves itemID/itemLink")
+    check(mByName["Bottomless Bag"] and not mByName["Bottomless Bag"].bop, "Modern scan keeps Bottomless Bag tradeable")
+
+    -- 8) C_TooltipInfo BoP fallback (when GetItemInfo omits bindType) & BoP-only profession empty picker state
+    cm.env.C_Item.GetItemInfo = function() return "Mystery Relic" end
+    cm.env.GetItemInfo = cm.env.C_Item.GetItemInfo
+    cm.env.C_TooltipInfo = {
+      GetItemByID = function(id)
+        if id == 88899 then return { lines = { { leftText = "Mystery Relic" }, { leftText = "Binds when picked up" } } } end
+        return { lines = { { leftText = "Tradeable Thing" } } }
+      end,
+    }
+    check(cm.ns.rpTradeAd.isItemBoP(88899, "Mystery Relic") == true, "C_TooltipInfo fallback catches BoP when GetItemInfo omits bindType")
+    check(cm.ns.rpTradeAd.isItemBoP(88900, "Tradeable Thing") == false, "C_TooltipInfo fallback allows non-BoP item")
+    cm.env.C_TooltipInfo = nil
+
+    -- BoP-only profession shows zero rows and clear no-tradeable-recipes empty text
+    local bopOnly = mk({
+      known = with(MAGE, { Engineering = true }),
+      profs = { { name = "Engineering", skill = 300, max = 300 } },
+    })
+    bopOnly.db().characters["Azujin Rimetusk"].recipes = {
+      Engineering = {
+        { id = 22793, item = 18168, name = "Force Reactive Disk" },
+        { id = 12906, item = 10725, name = "Gnomish Battle Chicken" },
+      },
+    }
+    local bopAd = bopOnly.ns.rpTradeAd.format("Engineering", { style = "clean" })
+    check(#bopAd.included == 0 and #bopAd.curated == 0, "BoP-only profession includes 0 items in ad")
+    check(not bopAd.text:find("Force Reactive", 1, true) and not bopAd.text:find("Battle Chicken", 1, true),
+      "BoP-only profession never leaks BoP into ad text: " .. bopAd.text)
+    bopOnly.ns.rpTradeAd.openPicker("Engineering")
+    local bp = bopOnly.ns.rpTradeAd.picker
+    for _, row in ipairs(bp.rows) do
+      check(not row:IsShown(), "BoP-only profession picker hides all rows")
+    end
+    check(bp.emptyText:IsShown() and bp.emptyText:GetText():find("BoP", 1, true),
+      "BoP-only profession picker shows clear BoP empty text: " .. tostring(bp.emptyText:GetText()))
+    bp.frame:Hide()
+
+    check(#(c.blocked or {}) == 0 and #(cm.blocked or {}) == 0 and #(bopOnly.blocked or {}) == 0, "section 12 zero blocked actions")
+    check(#FakeGame.tainted(c) == 0 and #FakeGame.tainted(cm) == 0 and #FakeGame.tainted(bopOnly) == 0, "section 12 zero Blizzard frame taint")
+    check(#(c.env.UISpecialFrames or {}) == 0 and #(cm.env.UISpecialFrames or {}) == 0 and #(bopOnly.env.UISpecialFrames or {}) == 0, "section 12 zero UISpecialFrames")
+  end
+end

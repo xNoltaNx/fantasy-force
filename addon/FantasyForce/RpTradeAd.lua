@@ -213,16 +213,12 @@ TA.SPOTLIGHTS = {
     { match = "cloak - dodge",                 short = "Cloak +1% Dodge" },
     { match = "arcane salvager",               short = "Arcane Salvager" },
     { match = "enchanted lute",                short = "Enchanted Lute" },
-    { match = "runed arcanite rod",            short = "Runed Arcanite Rod" },
   },
   Tailoring = {
     { match = "bottomless bag",                short = "Bottomless Bag" },
     { match = "mooncloth bag",                 short = "Mooncloth Bag" },
     { match = "core felcloth bag",             short = "Core Felcloth Bag" },
     { match = "runecloth bag",                 short = "Runecloth Bag" },
-    { match = "robe of the archmage",          short = "Robe of the Archmage" },
-    { match = "truefaith vestments",           short = "Truefaith Vestments" },
-    { match = "robe of the void",              short = "Robe of the Void" },
     { match = "bloodvine vest",                short = "Bloodvine Vest" },
     { match = "bloodvine leggings",            short = "Bloodvine Leggings" },
     { match = "bloodvine boots",               short = "Bloodvine Boots" },
@@ -283,10 +279,8 @@ TA.SPOTLIGHTS = {
   Engineering = {
     { match = "goblin jumper cables xl",       short = "Jumper Cables XL" },
     { match = "field repair bot 74a",          short = "Repair Bot 74A" },
-    { match = "force reactive disk",           short = "Force Reactive Disk" },
     { match = "biznicks 247x128 accurascope",  short = "Biznicks Scope" },
     { match = "sniper scope",                  short = "Sniper Scope" },
-    { match = "gnomish battle chicken",        short = "Battle Chicken" },
     { match = "goblin sapper charge",          short = "Sapper Charge" },
     { match = "thorium shells",                short = "Thorium Shells" },
     { match = "arcanite dragonling",           short = "Arcanite Dragonling" },
@@ -791,6 +785,377 @@ function TA.link(profName)
   return nil
 end
 
+-- ---------------------------------------- BoP detection & recipe scanning --
+-- Verified Classic WoW Bind-on-Pickup (BoP) self-crafts used as a fallback when GetItemInfo hasn't cached an item
+-- yet or an older saved scan has no itemID. Live GetItemInfo bindType (1 = BoP, 4 = Quest) dynamically catches every
+-- BoP item across Classic and custom WoW Forever content.
+TA.BOP_PATTERNS = {
+  "runed .* rod",
+  "robe of the archmage",
+  "truefaith vestments",
+  "robe of the void",
+  "smoking heart of the mountain",
+  "force reactive disk",
+  "gnomish battle chicken",
+  "goblin dragon gun",
+  "gnomish death ray",
+  "dimensional ripper",
+  "ultrasafe transporter",
+  "alchemist's stone",
+  "philosopher's stone",
+}
+
+local requestedBoPItems = {}
+
+-- Calls GetItemInfo directly with pcall so all 14+ return values (including bindType at index 14) are preserved;
+-- ns.try only forwards 11 return values.
+local function queryItemBindInfo(linkOrID)
+  local cGet = type(C_Item) == "table" and type(C_Item.GetItemInfo) == "function" and C_Item.GetItemInfo or nil
+  local gGet = type(GetItemInfo) == "function" and GetItemInfo or nil
+  local fn = cGet or gGet
+  if not fn then return nil, nil end
+  local ok, r1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, r14 = pcall(fn, linkOrID)
+  if ok and (r1 ~= nil or r14 ~= nil) then
+    return r1, r14
+  end
+  if gGet and gGet ~= fn then
+    local ok2, g1, _g2, _g3, _g4, _g5, _g6, _g7, _g8, _g9, _g10, _g11, _g12, _g13, g14 = pcall(gGet, linkOrID)
+    if ok2 and (g1 ~= nil or g14 ~= nil) then
+      return g1, g14
+    end
+  end
+  return nil, nil
+end
+
+local function tooltipReportsBoP(linkArg, itemID)
+  if type(C_TooltipInfo) ~= "table" then return nil end
+  local data
+  if type(linkArg) == "string" and type(C_TooltipInfo.GetHyperlink) == "function" then
+    data = try(C_TooltipInfo.GetHyperlink, linkArg)
+  end
+  if (not data or isSecret(data)) and itemID and type(C_TooltipInfo.GetItemByID) == "function" then
+    data = try(C_TooltipInfo.GetItemByID, itemID)
+  end
+  if isSecret(data) or type(data) ~= "table" or isSecret(data.lines) or type(data.lines) ~= "table" then
+    return nil
+  end
+  local bopText = (not isSecret(ITEM_BIND_ON_PICKUP) and type(ITEM_BIND_ON_PICKUP) == "string" and strlower(ITEM_BIND_ON_PICKUP)) or "binds when picked up"
+  local questText = (not isSecret(ITEM_BIND_QUEST) and type(ITEM_BIND_QUEST) == "string" and strlower(ITEM_BIND_QUEST)) or "quest item"
+  for _, line in ipairs(data.lines) do
+    if not isSecret(line) and type(line) == "table" and not isSecret(line.leftText) and type(line.leftText) == "string" then
+      local low = strlower(trim(line.leftText))
+      if low == bopText or low == "binds when picked up" or low == questText or low == "quest item" then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+local function matchesBoPPattern(name)
+  if isSecret(name) or type(name) ~= "string" then return false end
+  local low = strlower(trim(name))
+  if low == "" then return false end
+  low = low:gsub("^formula:%s*", ""):gsub("^pattern:%s*", ""):gsub("^plans:%s*", "")
+    :gsub("^schematic:%s*", ""):gsub("^recipe:%s*", ""):gsub("^manual:%s*", "")
+  low = trim(low)
+  if low == "" then return false end
+  for _, pat in ipairs(TA.BOP_PATTERNS) do
+    if strfind(low, pat) then return true end
+  end
+  return false
+end
+
+function TA.isItemBoP(linkOrID, name)
+  local safeLink = (not isSecret(linkOrID)) and linkOrID or nil
+  local safeName = (not isSecret(name) and type(name) == "string") and trim(name) or ""
+  local itemID, linkArg
+
+  if type(safeLink) == "number" then
+    if safeLink > 0 then
+      itemID = floor(safeLink)
+      linkArg = itemID
+    end
+  elseif type(safeLink) == "string" and safeLink ~= "" then
+    local m = safeLink:match("item:(%d+)")
+    if m then
+      itemID = tonumber(m)
+      linkArg = safeLink
+      if safeName == "" then
+        local bracket = safeLink:match("|h%[(.-)%]|h")
+        if type(bracket) == "string" then safeName = trim(bracket) end
+      end
+    elseif strfind(safeLink, "|Henchant:", 1, true) or strfind(safeLink, "^enchant:")
+      or strfind(safeLink, "|Hspell:", 1, true) or strfind(safeLink, "^spell:")
+      or strfind(safeLink, "|Htrade:", 1, true) or strfind(safeLink, "|Hprofession:", 1, true) then
+      -- Trade-window enchants / spells are NOT items; keep them advertisable while checking Classic BoP craft names.
+      if safeName == "" then
+        local bracket = safeLink:match("|h%[(.-)%]|h")
+        if type(bracket) == "string" then safeName = trim(bracket) end
+      end
+    else
+      local asNum = tonumber(safeLink)
+      if asNum and asNum > 0 then
+        itemID = floor(asNum)
+        linkArg = itemID
+      elseif safeName == "" then
+        safeName = trim(safeLink)
+      end
+    end
+  end
+
+  if linkArg ~= nil then
+    local itemName, bindType = queryItemBindInfo(linkArg)
+    if itemName == nil and bindType == nil and itemID and linkArg ~= itemID then
+      itemName, bindType = queryItemBindInfo(itemID)
+    end
+    if itemName == nil and bindType == nil and itemID and itemID > 0 then
+      if not requestedBoPItems[itemID] then
+        requestedBoPItems[itemID] = true
+        if type(C_Item) == "table" and type(C_Item.RequestLoadItemDataByID) == "function" then
+          pcall(C_Item.RequestLoadItemDataByID, itemID)
+        end
+      end
+    else
+      if not isSecret(bindType) and type(bindType) == "number" then
+        -- 1 = LE_ITEM_BIND_ON_ACQUIRE (BoP), 4 = LE_ITEM_BIND_QUEST (Quest item)
+        if bindType == 1 or bindType == 4 then return true end
+        -- 0 = none, 2 = BoE, 3 = BoU -> explicitly tradeable
+        if bindType == 0 or bindType == 2 or bindType == 3 then return false end
+      end
+      if safeName == "" and not isSecret(itemName) and type(itemName) == "string" then
+        safeName = trim(itemName)
+      end
+    end
+    local tipBoP = tooltipReportsBoP(linkArg, itemID)
+    if tipBoP == true then return true end
+  end
+
+  if safeName ~= "" and matchesBoPPattern(safeName) then
+    return true
+  end
+  return false
+end
+
+function TA.isRecipeBoP(rec)
+  if rec == nil or isSecret(rec) then return false end
+  if type(rec) == "string" then
+    return TA.isItemBoP(nil, rec)
+  end
+  if type(rec) ~= "table" then return false end
+  if not isSecret(rec.bop) and rec.bop == true then return true end
+  if not isSecret(rec.bindType) and type(rec.bindType) == "number" then
+    if rec.bindType == 1 or rec.bindType == 4 then return true end
+    if rec.bindType == 0 or rec.bindType == 2 or rec.bindType == 3 then return false end
+  end
+  local name = (not isSecret(rec.name) and type(rec.name) == "string") and rec.name or nil
+  local itemID = rec.itemID or rec.item or rec.outputItemID
+  local itemLink = rec.itemLink or rec.hyperlink or rec.link
+  if isSecret(itemID) then itemID = nil end
+  if isSecret(itemLink) then itemLink = nil end
+  local linkOrID
+  if type(itemLink) == "string" and itemLink:match("item:(%d+)") then
+    linkOrID = itemLink
+  elseif type(itemID) == "number" and itemID > 0 then
+    linkOrID = itemID
+  elseif type(itemID) == "string" and tonumber(itemID) and tonumber(itemID) > 0 then
+    linkOrID = tonumber(itemID)
+  elseif type(itemLink) == "string" and itemLink ~= "" then
+    linkOrID = itemLink
+  end
+  return TA.isItemBoP(linkOrID, name)
+end
+
+local function scanModern()
+  if not (C_TradeSkillUI and type(C_TradeSkillUI.GetAllRecipeIDs) == "function") then return nil end
+  local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
+  if isSecret(ids) or type(ids) ~= "table" then return nil end
+  local out = {}
+  for _, rid in ipairs(ids) do
+    local info = try(C_TradeSkillUI.GetRecipeInfo, rid)
+    if not isSecret(info) and type(info) == "table" and info.learned and isUsableString(info.name) then
+      local schematic = type(C_TradeSkillUI.GetRecipeSchematic) == "function" and try(C_TradeSkillUI.GetRecipeSchematic, rid, false) or nil
+      if isSecret(schematic) or type(schematic) ~= "table" then schematic = nil end
+      local itemLink = isUsableString(info.hyperlink) and info.hyperlink or nil
+      if not itemLink and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
+        local rl = try(C_TradeSkillUI.GetRecipeItemLink, rid)
+        if isUsableString(rl) then itemLink = rl end
+      end
+      local rawID = (schematic and schematic.outputItemID) or info.outputItemID or info.itemID
+      local itemID = (not isSecret(rawID) and tonumber(rawID)) or (itemLink and tonumber(itemLink:match("item:(%d+)"))) or nil
+      if itemID and itemID <= 0 then itemID = nil end
+      local nm = trim(info.name)
+      local bop = ((not isSecret(info.bop) and info.bop == true)
+        or (schematic and not isSecret(schematic.bop) and schematic.bop == true)
+        or TA.isItemBoP(itemLink or itemID, nm)) and true or nil
+      out[#out + 1] = {
+        id = not isSecret(rid) and rid or nil,
+        name = nm,
+        item = itemID,
+        itemID = itemID,
+        itemLink = itemLink,
+        bop = bop,
+      }
+    end
+  end
+  return out
+end
+
+local function scanTradeSkill()
+  if type(GetNumTradeSkills) ~= "function" then return nil end
+  local out = {}
+  for i = 1, num(try(GetNumTradeSkills), 0) do
+    local name, kind = try(GetTradeSkillInfo, i)
+    if isUsableString(name) and kind ~= "header" and kind ~= "subheader" then
+      local recipeLink = try(GetTradeSkillRecipeLink, i)
+      local itemLink = try(GetTradeSkillItemLink, i)
+      if not isUsableString(recipeLink) then recipeLink = nil end
+      if not isUsableString(itemLink) then itemLink = nil end
+      local id = recipeLink and (tonumber(recipeLink:match("enchant:(%d+)")) or tonumber(recipeLink:match("spell:(%d+)"))) or nil
+      local itemID = itemLink and tonumber(itemLink:match("item:(%d+)")) or nil
+      local nm = trim(name)
+      local bop = TA.isItemBoP(itemLink or itemID, nm) and true or nil
+      out[#out + 1] = {
+        id = id,
+        name = nm,
+        item = itemID,
+        itemID = itemID,
+        itemLink = itemLink,
+        bop = bop,
+      }
+    end
+  end
+  return out
+end
+
+local function scanCraft()
+  if type(GetNumCrafts) ~= "function" then return nil end
+  local out = {}
+  for i = 1, num(try(GetNumCrafts), 0) do
+    local name, _, kind = try(GetCraftInfo, i)
+    if isUsableString(name) and kind ~= "header" and kind ~= "subheader" then
+      local itemLink = try(GetCraftItemLink, i)
+      local recipeLink = try(GetCraftRecipeLink, i)
+      if not isUsableString(itemLink) then itemLink = nil end
+      if not isUsableString(recipeLink) then recipeLink = nil end
+      local rLink = recipeLink or itemLink
+      local id = rLink and (tonumber(rLink:match("enchant:(%d+)")) or tonumber(rLink:match("spell:(%d+)"))) or nil
+      local itemID = itemLink and tonumber(itemLink:match("item:(%d+)")) or nil
+      local nm = trim(name)
+      local bop = TA.isItemBoP(itemLink or itemID, nm) and true or nil
+      out[#out + 1] = {
+        id = id,
+        name = nm,
+        item = itemID,
+        itemID = itemID,
+        itemLink = itemLink,
+        bop = bop,
+      }
+    end
+  end
+  return out
+end
+
+local function mergeScannedIntoList(list, scanned)
+  if type(list) ~= "table" or type(scanned) ~= "table" then return end
+  local byId, byName = {}, {}
+  for _, s in ipairs(scanned) do
+    if s.id then byId[s.id] = s end
+    if type(s.name) == "string" and s.name ~= "" then byName[strlower(s.name)] = s end
+  end
+  for _, entry in ipairs(list) do
+    if type(entry) == "table" then
+      local hit = (entry.id and byId[entry.id]) or (type(entry.name) == "string" and byName[strlower(trim(entry.name))]) or nil
+      if hit then
+        local iid = entry.itemID or entry.item or hit.itemID
+        if iid then
+          entry.item = entry.item or iid
+          entry.itemID = entry.itemID or iid
+        end
+        if hit.itemLink and not entry.itemLink then
+          entry.itemLink = hit.itemLink
+        end
+        if hit.bop == true then
+          entry.bop = true
+        end
+      end
+    end
+  end
+end
+
+function TA.stampScannedRecipes(event)
+  if viewingSomeoneElse() then return nil end
+  local openName = openProfessionName(event)
+  local prof = canonicalProf(openName)
+  if not prof then return nil end
+  local scanned
+  if event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
+    scanned = scanCraft()
+  else
+    scanned = scanModern()
+    if type(scanned) ~= "table" or #scanned == 0 then scanned = scanTradeSkill() end
+    if type(scanned) ~= "table" or #scanned == 0 then scanned = scanCraft() end
+  end
+  if type(scanned) ~= "table" or #scanned == 0 then return nil end
+  local db = initDB()
+  local full, short = myNames()
+  if full == "" then return nil end
+  if type(db.characters) ~= "table" then db.characters = {} end
+  if type(db.characters[full]) ~= "table" then db.characters[full] = {} end
+  local cRec = db.characters[full]
+  if type(cRec.recipes) ~= "table" then cRec.recipes = {} end
+  if type(cRec.recipes[prof]) == "table" and #cRec.recipes[prof] > 0 then
+    mergeScannedIntoList(cRec.recipes[prof], scanned)
+  else
+    cRec.recipes[prof] = scanned
+  end
+  if openName ~= "" and openName ~= prof and type(cRec.recipes[openName]) == "table" and #cRec.recipes[openName] > 0 then
+    mergeScannedIntoList(cRec.recipes[openName], scanned)
+  end
+  if short ~= "" and short ~= full and type(db.characters[short]) == "table" and type(db.characters[short].recipes) == "table" then
+    if type(db.characters[short].recipes[prof]) == "table" then
+      mergeScannedIntoList(db.characters[short].recipes[prof], scanned)
+    end
+  end
+  if TA.picker and TA.picker.frame and TA.picker.frame:IsShown() and TA.picker.prof == prof then
+    pcall(TA.drawPicker)
+  end
+  return scanned
+end
+
+function TA.onItemInfoReceived(itemID, success)
+  if isSecret(itemID) then return end
+  local id = tonumber(itemID)
+  if not id or id <= 0 or not requestedBoPItems[id] then return end
+  requestedBoPItems[id] = nil
+  if isSecret(success) or success == false then return end
+  if TA.isItemBoP(id) ~= true then return end
+  local db = initDB()
+  local full, short = myNames()
+  local changed = false
+  for _, who in ipairs({ full, short }) do
+    local cRec = who ~= "" and type(db.characters) == "table" and type(db.characters[who]) == "table" and db.characters[who]
+    if cRec and type(cRec.recipes) == "table" then
+      for _, list in pairs(cRec.recipes) do
+        if type(list) == "table" then
+          for _, entry in ipairs(list) do
+            if type(entry) == "table" and (entry.item == id or entry.itemID == id) and entry.bop ~= true then
+              entry.bop = true
+              changed = true
+            end
+          end
+        end
+      end
+    end
+  end
+  if changed then
+    if TA.picker and TA.picker.frame and TA.picker.frame:IsShown() then
+      pcall(TA.drawPicker)
+    end
+    if type(TA.notifyProfUIs) == "function" then TA.notifyProfUIs() end
+  end
+end
+
 -- Normalizes recorded recipes from FantasyForceDB.characters[me].recipes[prof] (and fallback FantasyForceDB.crafts[me][prof]).
 function TA.recipes(profName)
   local prof = canonicalProf(profName)
@@ -810,16 +1175,28 @@ function TA.recipes(profName)
   if type(raw) ~= "table" then return {} end
   local out, seen = {}, {}
   for _, entry in ipairs(raw) do
-    local nm, id, item, reagents
+    local nm, id, item, itemLink, bop, reagents
     if type(entry) == "string" then
       nm = trim(entry)
     elseif type(entry) == "table" then
       nm = trim(entry.name)
-      id, item, reagents = entry.id, entry.item, entry.reagents
+      id = entry.id
+      item = entry.itemID or entry.item or entry.outputItemID
+      itemLink = entry.itemLink or entry.hyperlink or entry.link
+      bop = (not isSecret(entry.bop) and entry.bop == true) and true or nil
+      reagents = entry.reagents
     end
     if nm and nm ~= "" and not seen[nm] then
       seen[nm] = true
-      out[#out + 1] = { name = nm, id = id, item = item, reagents = reagents }
+      out[#out + 1] = {
+        name = nm,
+        id = id,
+        item = item,
+        itemID = item,
+        itemLink = itemLink,
+        bop = bop,
+        reagents = reagents,
+      }
     end
   end
   return out
@@ -1309,16 +1686,20 @@ function TA.curate(profName, recipes, prefs)
     local low = nm ~= "" and strlower(nm) or ""
     local nk = nm ~= "" and normalizeRecipeKey(prof, low) or nil
     local isHidden = (hiddenMap[nm] == true) or (low ~= "" and hiddenNorm[low] == true) or (nk ~= nil and hiddenNorm[nk] == true)
-    if nm ~= "" and not isHidden then
+    if nm ~= "" and not isHidden and not TA.isRecipeBoP(entry) then
       local spotIdx, spotShort = matchSpotlight(prof, nm)
       local isPinned = (pinnedMap[nm] == true) or (low ~= "" and pinnedNorm[low] == true) or (nk ~= nil and pinnedNorm[nk] == true)
       local tier = isPinned and 1 or (spotIdx and 2 or 3)
       local rCount = (type(entry) == "table" and type(entry.reagents) == "table") and #entry.reagents or 0
+      local itemID = type(entry) == "table" and (entry.itemID or entry.item or entry.outputItemID) or nil
+      local itemLink = type(entry) == "table" and (entry.itemLink or entry.hyperlink or entry.link) or nil
       rows[#rows + 1] = {
         name = nm,
         short = (spotShort and spotShort ~= "") and spotShort or stripRecipePrefix(prof, nm),
         id = type(entry) == "table" and entry.id or nil,
-        item = type(entry) == "table" and entry.item or nil,
+        item = itemID,
+        itemID = itemID,
+        itemLink = itemLink,
         reagentList = type(entry) == "table" and type(entry.reagents) == "table" and entry.reagents or nil,
         pinned = isPinned,
         spotlight = spotIdx ~= nil,
@@ -1602,6 +1983,28 @@ function TA.format(profName, opts)
   }
 end
 
+local function recipeLookupFor(prof)
+  local byKey = {}
+  for _, r in ipairs(TA.recipes(prof)) do
+    local low = strlower(trim(r.name))
+    if low ~= "" then byKey[low] = r end
+    local nk = normalizeRecipeKey(prof, low)
+    if nk and not byKey[nk] then byKey[nk] = r end
+  end
+  return byKey
+end
+
+local function isNameBoPForProf(prof, name, byKey)
+  if isSecret(name) or type(name) ~= "string" then return false end
+  local low = strlower(trim(name))
+  if low == "" then return false end
+  byKey = byKey or recipeLookupFor(prof)
+  local nk = normalizeRecipeKey(prof, low)
+  local hit = byKey[low] or (nk and byKey[nk]) or nil
+  if hit and TA.isRecipeBoP(hit) then return true end
+  return TA.isItemBoP(nil, name)
+end
+
 -- Shared active Trade Ad recipe lookup for all crafting UIs (ProfStudio, CookingUI, FirstAidUI).
 -- Combines TA.format(prof)'s active featured recipes + any explicitly prefs.pinned recipes, excluding prefs.hidden.
 -- Matches case-insensitively and strips optional "Formula: "/"Enchant " prefixes so Classic & 12.0 names match 100%.
@@ -1643,18 +2046,27 @@ function TA.activeRecipeSet(profName)
   local ad = TA.format(prof)
   if type(ad) == "table" and type(ad.included) == "table" then
     for _, item in ipairs(ad.included) do
-      if type(item) == "table" and item.name then add(item.name) end
+      if type(item) == "table" and item.name and not TA.isRecipeBoP(item) then add(item.name) end
     end
   end
+  local byKey = recipeLookupFor(prof)
   for k, v in pairs(type(prefs.pinned) == "table" and prefs.pinned or {}) do
-    if v == true then add(k) end
+    if v == true and not isNameBoPForProf(prof, k, byKey) then add(k) end
   end
   return set, count
 end
 
 function TA.isInTradeAd(profName, recipeName, cachedSet)
   local prof = canonicalProf(profName)
-  if not prof or isSecret(recipeName) or type(recipeName) ~= "string" then return false end
+  if not prof or isSecret(recipeName) then return false end
+  local recObj
+  if type(recipeName) == "table" then
+    recObj = recipeName
+    if TA.isRecipeBoP(recObj) then return false end
+    recipeName = (not isSecret(recObj.name) and type(recObj.name) == "string") and recObj.name or nil
+  end
+  if type(recipeName) ~= "string" then return false end
+  if not recObj and isNameBoPForProf(prof, recipeName) then return false end
   local low = strlower(trim(recipeName))
   if low == "" then return false end
   local set = type(cachedSet) == "table" and cachedSet or TA.activeRecipeSet(prof)
@@ -1673,7 +2085,7 @@ function TA.tagRecipes(profName, list)
   local set = TA.activeRecipeSet(prof)
   local adCount = 0
   for _, r in ipairs(list or {}) do
-    local hit = TA.isInTradeAd(prof, r.name, set) == true
+    local hit = (not TA.isRecipeBoP(r)) and (TA.isInTradeAd(prof, r.name, set) == true)
     r.isTradeAd = hit
     if hit then adCount = adCount + 1 end
   end
@@ -2563,9 +2975,27 @@ end
 
 function TA.toggleRecipe(profName, recipeName, wasActive)
   local prof = canonicalProf(profName)
-  if not prof or isSecret(recipeName) or type(recipeName) ~= "string" then return false end
+  if not prof or isSecret(recipeName) then return false end
+  local recObj
+  if type(recipeName) == "table" then
+    recObj = recipeName
+    recipeName = (not isSecret(recObj.name) and type(recObj.name) == "string") and recObj.name or nil
+  end
+  if type(recipeName) ~= "string" then return false end
   local cleanName = trim(recipeName)
   if cleanName == "" then return false end
+  if (recObj and TA.isRecipeBoP(recObj)) or isNameBoPForProf(prof, cleanName) then
+    local prefs = TA.prefs(prof)
+    local pinnedHits = findMatchingKeys(prefs.pinned, prof, cleanName)
+    if #pinnedHits > 0 then
+      for _, k in ipairs(pinnedHits) do prefs.pinned[k] = nil end
+      if TA.picker and type(TA.drawPicker) == "function" then
+        pcall(TA.drawPicker)
+      end
+      TA.notifyProfUIs(prof)
+    end
+    return false, "BoP items cannot be advertised in Trade Ads."
+  end
   if wasActive == nil then wasActive = TA.isInTradeAd(prof, cleanName) end
   local prefs = TA.prefs(prof)
   local pinnedHits = findMatchingKeys(prefs.pinned, prof, cleanName)
@@ -2836,6 +3266,10 @@ function TA.drawPicker()
   p.listTitle:SetText("Recipe Highlights (tick to pin, untick to hide)")
   -- Recipe list: curated first, then hidden ones at the bottom so user can re-enable them
   local allRecipes = TA.recipes(prof)
+  local tradeableCount = 0
+  for _, r in ipairs(allRecipes) do
+    if not TA.isRecipeBoP(r) then tradeableCount = tradeableCount + 1 end
+  end
   local inAd = {}
   for _, item in ipairs(ad.included) do inAd[item.name] = true end
   local displayRows = {}
@@ -2854,7 +3288,7 @@ function TA.drawPicker()
   end
   local hiddenList = {}
   for _, r in ipairs(allRecipes) do
-    if prefs.hidden[r.name] then
+    if not TA.isRecipeBoP(r) and prefs.hidden[r.name] then
       hiddenList[#hiddenList + 1] = {
         name = r.name,
         short = TA.shortName(prof, r.name),
@@ -2871,11 +3305,15 @@ function TA.drawPicker()
   sort(hiddenList, function(a, b) return strlower(a.name) < strlower(b.name) end)
   for _, h in ipairs(hiddenList) do displayRows[#displayRows + 1] = h end
 
-  p.listCount:SetText("In ad: " .. tostring(#ad.included) .. " of " .. tostring(#allRecipes))
+  p.listCount:SetText("In ad: " .. tostring(#ad.included) .. " of " .. tostring(tradeableCount))
   p.offset = max(0, min(p.offset or 0, max(0, #displayRows - TA.VISIBLE_ROWS)))
 
   if #displayRows == 0 then
-    p.emptyText:SetText("Open your " .. prof .. " window once so FantasyForce can read your recipes and clickable [" .. prof .. "] link.")
+    if #allRecipes > 0 then
+      p.emptyText:SetText("No tradeable " .. prof .. " recipes yet (BoP items are never advertised).")
+    else
+      p.emptyText:SetText("Open your " .. prof .. " window once so FantasyForce can read your recipes and clickable [" .. prof .. "] link.")
+    end
     p.emptyText:Show()
   else
     p.emptyText:Hide()
@@ -2963,17 +3401,22 @@ local RETRY_EVENTS = {
 local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE",
-    "TRADE_SKILL_DATA_SOURCE_CHANGED", "CRAFT_SHOW", "CRAFT_UPDATE", "PLAYER_REGEN_ENABLED" }) do
+    "TRADE_SKILL_DATA_SOURCE_CHANGED", "CRAFT_SHOW", "CRAFT_UPDATE", "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
-  ev:SetScript("OnEvent", function(_, event)
+  ev:SetScript("OnEvent", function(_, event, arg1, arg2)
+    if event == "GET_ITEM_INFO_RECEIVED" then
+      pcall(TA.onItemInfoReceived, arg1, arg2)
+      return
+    end
     if event == "PLAYER_REGEN_ENABLED" then
       if TA.postBtnDirty or TA.picker then pcall(TA.armPostBtn) end
       return
     end
     pcall(TA.captureLink, event)
+    pcall(TA.stampScannedRecipes, event)
     if RETRY_EVENTS[event] and C_Timer and type(C_Timer.After) == "function" then
-      pcall(C_Timer.After, 0.25, function() pcall(TA.captureLink, event) end)
+      pcall(C_Timer.After, 0.25, function() pcall(TA.captureLink, event) pcall(TA.stampScannedRecipes, event) end)
     end
   end)
 end
