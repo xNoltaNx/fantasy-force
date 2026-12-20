@@ -1725,6 +1725,193 @@ RL.RACE_LINES.SHARED.rest = {
     },
   },
 }
+RL.RACE_LINES.SHARED.onward = {
+  Troll = {
+    honorable = {
+      { "emote", "levels a spear down the corridor and signals the line forward. \"Darkspear vanguard moving in - stay tight, {pal}!\"", "POINT" },
+      { "say", "Mana is up and spears are steady. Push into the next room, everyone!", "SALUTE" },
+      { "emote", "touches two fingers to a tusk and salutes %t. \"Eyes front, {pal} - let us clear the next hall!\"", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "bangs a spear shaft loud against the floor, tusks flashing. \"UP AND MOVING! Next pack belongs to the Darkspear!\"", "CHEER" },
+      { "say", "HA! Mana is full - stick on my heels and let us stomp the next room, folks!", "CHEER" },
+      { "emote", "points boldly down the hallway with a huge grin at %t. \"Keep up, {pal}! Pulling the next pack!\"", "POINT" },
+    },
+    mystic = {
+      { "emote", "lifts a juju charm toward the next doorway and steps to point. \"The loa say the next hall is ready. Move in.\"", "POINT" },
+      { "say", "The spirits clear the corridor ahead, {pal}. Stay behind me and keep the pace." },
+      { "emote", "salutes %t with bright eyes toward the next archway. \"Step with the vanguard, {pal}. The room awaits.\"", "SALUTE" },
+    },
+    cunning = {
+      { "emote", "checks the corner, flicks a carved bead ahead, and signals the push. \"Patrol just passed, {pal} - push up now!\"", "POINT" },
+      { "say", "Clean Darkspear tempo wins dungeons, folks. Stay tight on point and sweep the next pack!" },
+      { "emote", "flashes %t a sharp tusked grin toward the next pull. \"Eyes on point, {pal} - let us chain this room clean.\"", "SALUTE" },
+    },
+    grim = {
+      { "emote", "steps into point with steady eyes locked on the next pack. \"Break is done. Behind me. Move.\"", "POINT" },
+      { "say", "Mana is topped off, {pal}. Next hallway will not clear itself. Push up." },
+      { "emote", "gives %t a brisk, iron salute toward the archway. \"Stay on my heels, {pal}. Pulling next.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "bounces up to the front with a wide tusked grin and waves the crew in. \"Mana is full, folks - next pull!\"", "CHEER" },
+      { "say", "Keep rolling, team! Smooth pace like a Sen'jin hunt - let us clear the next room!", "CHEER" },
+      { "emote", "grins brightly at %t and points down the corridor. \"Stay on my heels, {pal} - onward to the next pack!\"", "POINT" },
+    },
+    spiritual = {
+      { "emote", "touches the juju at the belt and raises a guiding hand at the front. \"The loa steady our vanguard. Push forward!\"", "SALUTE" },
+      { "say", "Refreshed by the loa, friends - gather behind point and advance into the next hall.", "CHEER" },
+      { "emote", "offers %t a serene salute and gestures down the passage. \"Step forward together, {pal}. The loa guard our line.\"", "POINT" },
+    },
+  },
+  Orc = {
+    honorable = {
+      { "emote", "slams a fist to the chest and gestures firmly down the corridor. \"Form on the vanguard! Next hall, {pal}!\"", "SALUTE" },
+      { "say", "Mana is full and weapons are up. Push the next pack for Orgrimmar!", "SALUTE" },
+      { "emote", "salutes %t with crisp warrior resolve. \"Eyes front, {pal} - stay at my flank as we take the next room!\"", "POINT" },
+    },
+    boisterous = {
+      { "emote", "hefts the weapon high and charges to the front with a roaring grin. \"SOUND THE WARHORN! Stay on my heels - next pull!\"", "CHEER" },
+      { "say", "HA! Loot is bagged and mana is full - let us smash through the next hall, {pal}!", "CHEER" },
+      { "emote", "claps %t on the back and points at the next pack. \"Keep up, {pal}! Let us show this room Orcish thunder!\"", "POINT" },
+    },
+    mystic = {
+      { "emote", "steps calmly to the lead as the corridor grows still. \"The ancestors call the advance, {pal}. Moving in.\"", "POINT" },
+      { "say", "The spirits steady our line for the next chamber. Gather close and press forward." },
+      { "emote", "salutes %t with quiet dignity toward the doorway. \"Walk with the vanguard, {pal}. The next pack awaits.\"", "SALUTE" },
+    },
+    cunning = {
+      { "emote", "checks the doorway, signals tight formation, and steps ahead. \"Clear lane, {pal} - push up before patrols turn!\"", "POINT" },
+      { "say", "Keep the tempo sharp like a Drag raid, crew. Stick on point and sweep the next room!" },
+      { "emote", "flashes %t a sharp grin and signals toward the next hall. \"Stay tight, {pal} - pulling clean on three.\"", "SALUTE" },
+    },
+    grim = {
+      { "emote", "straightens heavy shoulders at the front and points at the next pack. \"Mana is full. Behind me. Forward.\"", "POINT" },
+      { "say", "Durotar forged us to keep pushing, {pal}. Next room. Weapons up." },
+      { "emote", "gives %t a hard, steady salute toward the corridor. \"Hold my flank, {pal}. Pushing in.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "springs to point with a hearty laugh and waves everyone along. \"All topped off, crew? Next room is ours!\"", "CHEER" },
+      { "say", "Come on, team - fresh mana, sharp steel, and another hall to clear! Let us go!", "CHEER" },
+      { "emote", "beams a broad tusked grin at %t and points down the hall. \"Stick with me, {pal} - next pull!\"", "POINT" },
+    },
+    spiritual = {
+      { "emote", "lifts a hand at the front of the line with steady grace. \"May the ancestors guide our push into the next hall.\"", "SALUTE" },
+      { "say", "Strength renewed, friends - close ranks behind point and advance together.", "CHEER" },
+      { "emote", "offers %t a calm salute and gestures down the passage. \"Press onward beside me, {pal}. The ancestors watch.\"", "POINT" },
+    },
+  },
+  Tauren = {
+    honorable = {
+      { "emote", "lifts the horns proudly at the front of the group and gestures onward. \"Stay behind my shoulders, {pal} - moving in!\"", "SALUTE" },
+      { "say", "Breath is caught and mana is full. Form up - we push the next chamber!", "SALUTE" },
+      { "emote", "offers %t a resolute salute and points down the hall. \"Eyes front, {pal} - let us clear the next stretch together.\"", "POINT" },
+    },
+    boisterous = {
+      { "emote", "stomps a hoof that shakes the flagstones and charges to point. \"STAMPEDE! Stay on my heels - next pack is ours!\"", "CHEER" },
+      { "say", "HA! Break is done, everybody - let us bowl straight through the next room, {pal}!", "CHEER" },
+      { "emote", "waves a broad hand ahead and grins at %t. \"Keep up, {pal}! Next hall is about to feel Thunder Bluff!\"", "POINT" },
+    },
+    mystic = {
+      { "emote", "turns the horned head toward the next archway and steps forward. \"An'she lights the hall ahead. Advance with me.\"", "POINT" },
+      { "say", "The calm has done its work, {pal}. Stay close behind point as we push into the next room." },
+      { "emote", "inclines the horns with serene grace toward %t. \"Match our stride, {pal}. The next chamber awaits.\"", "SALUTE" },
+    },
+    cunning = {
+      { "emote", "steps smoothly to the doorway and signals the group up. \"Next pack is wide open, {pal} - push in before patrol resets!\"", "POINT" },
+      { "say", "A sharp Mulgore hunter keeps the momentum rolling. Stay tight on point, crew!" },
+      { "emote", "gives %t a warm, knowing grin and gestures onward. \"Stay on my flank, {pal} - clean pull coming up.\"", "SALUTE" },
+    },
+    grim = {
+      { "emote", "hefts the weapon at point like moving mesa stone. \"Mana is full. Stay behind me. Next pack.\"", "POINT" },
+      { "say", "Keep the pace steady, {pal}. We clear the next corridor now." },
+      { "emote", "dips the horns in a crisp salute to %t. \"Eyes front, {pal}. Moving in.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "chuckles warmly from the front and waves the crew down the corridor. \"Ready to roll, folks? Next room awaits!\"", "CHEER" },
+      { "say", "Keep those heels moving, team! Let us clear the next hall at a brisk Mulgore clip!", "CHEER" },
+      { "emote", "smiles broadly at %t and points down the passage. \"Stick behind me, {pal} - let us take the next pack!\"", "POINT" },
+    },
+    spiritual = {
+      { "emote", "raises open palms briefly before stepping to the vanguard. \"May the Earth Mother guard our advance into the next hall.\"", "SALUTE" },
+      { "say", "Refreshed and whole, friends - gather behind point and press forward together.", "CHEER" },
+      { "emote", "salutes %t gently and gestures ahead. \"Walk with the vanguard, {pal}. An'she lights our pace.\"", "POINT" },
+    },
+  },
+  Scourge = {
+    honorable = {
+      { "emote", "snaps a crisp Forsaken salute from point and points down the hall. \"Vanguard advancing, {pal}. Close ranks!\"", "SALUTE" },
+      { "say", "Break is concluded and mana is restored. Push into the next chamber, company!", "SALUTE" },
+      { "emote", "salutes %t with cold, steady precision. \"Eyes front, {pal} - stay on my flank for the next pull.\"", "POINT" },
+    },
+    boisterous = {
+      { "emote", "bounds to the front with a rattling laugh and pumps a fist. \"MANA IS UP! Stick on my heels - next room is ours!\"", "CHEER" },
+      { "say", "HA! Enough standing around - let us tear into the next pack before my joints stiffen, everybody!", "CHEER" },
+      { "emote", "points boldly down the hallway with a wild grin at %t. \"Keep pace, {pal}! Let us wake up the next room!\"", "POINT" },
+    },
+    mystic = {
+      { "emote", "glides to the front of the party and gestures into the gloom ahead. \"The next chamber calls. Advance in order.\"", "POINT" },
+      { "say", "Quiet has served its hour, {pal}. Gather behind point - we press into the next hall." },
+      { "emote", "salutes %t with a poised bow toward the next doorway. \"Follow the vanguard, {pal}. The mist opens before us.\"", "SALUTE" },
+    },
+    cunning = {
+      { "emote", "checks the corner, taps a vial, and jerks a thumb down the hall. \"Lane is clear, {pal} - push up and sweep!\"", "POINT" },
+      { "say", "Undercity precision means zero wasted minutes. Stick on point, crew - next pack!" },
+      { "emote", "flashes %t a crooked smirk and points at the next pull. \"Stay sharp, {pal} - pulling clean into the corner.\"", "SALUTE" },
+    },
+    grim = {
+      { "emote", "steps into point without wasted motion and points down the dark corridor. \"Rest is over. Stay behind me.\"", "POINT" },
+      { "say", "I do not tire, {pal}, and neither should our pace. Next pack. Move." },
+      { "emote", "offers %t a curt, sharp salute toward the next room. \"Eyes front, {pal}. Pushing now.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "springs to the lead with a bright, rattling grin and waves everyone on. \"Full mana, folks - let us clear the next hall!\"", "CHEER" },
+      { "say", "Come on, crew! No moss growing on these bones - stay on my heels for the next pull!", "CHEER" },
+      { "emote", "grins cheerfully at %t and points down the passage. \"Right with me, {pal} - next pack is waiting!\"", "POINT" },
+    },
+    spiritual = {
+      { "emote", "lifts a steady hand from the vanguard toward the misty archway. \"In the resolve of the Forgotten Shadow, advance!\"", "SALUTE" },
+      { "say", "Strength restored, friends - close ranks behind point and push into the next hall.", "CHEER" },
+      { "emote", "offers %t a calm salute and gestures down the corridor. \"Step forward together, {pal}. We clear the path in unity.\"", "POINT" },
+    },
+  },
+  Skyborne = {
+    honorable = {
+      { "emote", "straightens at point, feathers catching the draft, and gestures down the hall. \"Tailwind is up, {pal} - vanguard moving in!\"", "SALUTE" },
+      { "say", "Mana is full and the corridor ahead is ours. Press forward, company!", "SALUTE" },
+      { "emote", "salutes %t with crisp poise and points toward the next doorway. \"Eyes front, {pal} - let us sweep the next room!\"", "POINT" },
+    },
+    boisterous = {
+      { "emote", "fluffs the feathers and bounds to the front with a bright laugh. \"TAILWIND IS UP! Stay on my heels - next pull!\"", "CHEER" },
+      { "say", "HA! Break is done, crew - wings out, weapons up, let us blitz the next hall!", "CHEER" },
+      { "emote", "points excitedly down the corridor and grins at %t. \"Keep pace, {pal}! Let us storm the next room together!\"", "POINT" },
+    },
+    mystic = {
+      { "emote", "steps smoothly to point as a brisk draft pulls down the passage. \"The currents favor our push, {pal}. Moving in.\"", "POINT" },
+      { "say", "The air shifts toward the next chamber now. Gather behind point and advance." },
+      { "emote", "salutes %t calmly toward the next threshold. \"Move with the vanguard, {pal}. The path clears ahead.\"", "SALUTE" },
+    },
+    cunning = {
+      { "emote", "glides cleanly to the corner and signals the team up. \"Patrol turned away, {pal} - push in while the gap holds!\"", "POINT" },
+      { "say", "Good tempo beats slow pulls every day on Zephras Isle. Stay tight on point, crew!" },
+      { "emote", "gives %t a breezy wink and points at the next pack. \"Stay on my wing, {pal} - clean sweep ahead.\"", "SALUTE" },
+    },
+    grim = {
+      { "emote", "casts one sharp glance down the corridor and steps to point. \"Mana is full. Stay tight. Moving in.\"", "POINT" },
+      { "say", "No room clears itself while we stand still, {pal}. Weapons up. Next pack." },
+      { "emote", "gives %t a crisp, steady salute toward the archway. \"Hold my wing, {pal}. Pushing up.\"", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "hops up to the front on light heels and waves everyone on. \"All topped off, crew? Let us clear the next hall!\"", "CHEER" },
+      { "say", "Stay on my heels, team! Smooth breeze, full mana, and the next pack is all ours!", "CHEER" },
+      { "emote", "beams brightly at %t and gestures down the corridor. \"Eyes front, {pal} - onward to the next pull!\"", "POINT" },
+    },
+    spiritual = {
+      { "emote", "lifts open palms briefly before leading into the next passage. \"May the fair winds steady our vanguard onward!\"", "SALUTE" },
+      { "say", "Refreshed in spirit and strength, friends - gather behind point and press ahead.", "CHEER" },
+      { "emote", "salutes %t with gentle grace and points down the hall. \"Walk beside me, {pal} - we clear the next chamber as one.\"", "POINT" },
+    },
+  },
+}
 RL.RACE_LINES.SHARED.death = {
   Troll = {
     honorable = {

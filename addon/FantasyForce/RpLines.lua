@@ -23,7 +23,7 @@ R.LIMIT = 253 -- chat takes 255 letters; an emote sent to the guild goes as *it*
 -- Words /rp keeps for itself: never a situation's command.
 R.RESERVED = { edit = true, list = true, help = true, restore = true, show = true, hide = true, voice = true, ad = true, buffdebug = true, fish = true }
 -- Extra /rp words for a situation (lower case -> situation key); exact keys and labels still win.
-R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor" }
+R.ALIASES = { np = "yw", apologies = "sorry", mb = "sorry", oops = "sorry", oof = "sorry", lol = "laugh", haha = "laugh", hehe = "laugh", rofl = "laugh", yeah = "yes", yep = "yes", aye = "yes", agree = "yes", nope = "no", nah = "no", decline = "no", luck = "wish", gl = "wish", pray = "wish", goodluck = "wish", rng = "wish", ["break"] = "rest", drink = "rest", brb = "rest", relax = "rest", bio = "rest", pause = "rest", breather = "rest", go = "onward", letsgo = "onward", move = "onward", march = "onward", roll = "onward", rally = "onward", forward = "onward", ["123"] = "summoncall", summcall = "summoncall", summons = "summoncall", needsummon = "summoncall", shop = "vendor", merchant = "vendor", shopkeep = "vendor", haggle = "vendor", buy = "vendor", sell = "vendor" }
 -- Cross-race and shapeshift-form RP banter: ~35% chance on social situations, taunt, water and friendly buffs when a
 -- player target's active form or race is known, drawn from its own shuffle bag so no banter line repeats back-to-back.
 R.MANA_CLASSES = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
@@ -57,7 +57,7 @@ R.BANTER_CHANCE = 0.35
 R.FORM_BANTER_CHANCE = 0.35
 R.LEVEL_TIER_CHANCE = 0.35
 R.BANTER_KIND = {
-  hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", yes = "yes", no = "no", grats = "grats", wish = "wish", rest = "rest",
+  hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", yes = "yes", no = "no", grats = "grats", wish = "wish", rest = "rest", onward = "onward",
   taunt = "taunt",
   water = "water",
   intellect = "buff", arcaneintellect = "buff",
@@ -151,6 +151,7 @@ R.ICONS = { mage = "INV_Staff_13",
   grats = "INV_Misc_Coin_02",
   wish = "Interface\\AddOns\\FantasyForce\\Media\\RpWish.tga",
   rest = "Interface\\AddOns\\FantasyForce\\Media\\RpBreak.tga",
+  onward = "Interface\\AddOns\\FantasyForce\\Media\\RpOnward.tga",
   death = "INV_Misc_Bone_HumanSkull_01",
   welcome = "INV_Shirt_GuildTabard_01", recruit = "INV_BannerPVP_01", taunt = "Ability_Warrior_BattleShout",
   vendor = "INV_Misc_Coin_01" }

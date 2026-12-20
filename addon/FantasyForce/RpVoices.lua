@@ -206,7 +206,7 @@ end
 -- earned something (RpGrats.lua).
 V.SITUATIONS = {
   { "hello", "Hello" }, { "bye", "Bye" }, { "thanks", "Thanks" }, { "yw", "You're welcome" }, { "sorry", "Sorry" }, { "laugh", "Laugh" }, { "yes", "Yes" }, { "no", "No" }, { "group", "Group" }, { "fight", "Fight" },
-  { "victory", "Victory" }, { "grats", "Grats" }, { "wish", "Wish" }, { "rest", "Break" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
+  { "victory", "Victory" }, { "grats", "Grats" }, { "wish", "Wish" }, { "rest", "Break" }, { "onward", "Onward" }, { "death", "Death" }, { "welcome", "Welcome" }, { "recruit", "Recruit" },
   { "taunt", "Taunt" },
 }
 V.CLASS_AFTER = "no"
