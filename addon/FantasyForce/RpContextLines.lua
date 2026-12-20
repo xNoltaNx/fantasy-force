@@ -1,10 +1,12 @@
--- FantasyForce RP lines, contextual pools: Target Player Level-Tier RP lines (rookie, veteran, hero) and Custom
--- Vendor / Merchant NPC RP lines, across all 7 voices (honorable, boisterous, mystic, cunning, grim, jovial,
--- spiritual). Plain Lua 5.1 data with no game API calls; RpVoices.lua shapes them in the speaker's race words and
--- accent, and RpLines.lua / RpChat.lua select them from dedicated shuffle bags.
+-- FantasyForce RP lines, contextual pools: Target Player Level-Tier RP lines (rookie, veteran, hero), Custom
+-- Vendor / Merchant NPC RP lines, and Target Player Title-Respect RP lines (warlord, soldier, craft, general)
+-- across all 7 voices (honorable, boisterous, mystic, cunning, grim, jovial, spiritual). Plain Lua 5.1 data with
+-- no game API calls; RpVoices.lua shapes them in the speaker's race words and accent, and RpLines.lua / RpChat.lua
+-- select them from dedicated shuffle bags.
 --
---   CL.LEVEL_LINES[tier][kind][voice] = { { "say" or "emote", text, anim }, ... }   (2 %t lines each = 420 lines)
---   CL.VENDOR_LINES[kind][voice]      = { { "say" or "emote", text, anim }, ... }   (2 %t + 2 plain = 140 lines)
+--   CL.LEVEL_LINES[tier][kind][voice]   = { { "say" or "emote", text, anim }, ... } (2 %t lines each = 420 lines)
+--   CL.VENDOR_LINES[kind][voice]        = { { "say" or "emote", text, anim }, ... } (2 %t + 2 plain = 140 lines)
+--   CL.TITLE_LINES[bucket][kind][voice] = { { "say" or "emote", text, anim }, ... } (2 titled lines each = 560 lines)
 
 local _, ns = ...
 local CL = (type(ns) == "table" and ns.RpContextLines) or {}
@@ -1148,6 +1150,1228 @@ CL.VENDOR_LINES = {
       { "say", "Please mend what battle wore thin, %t, and refill my pack for the miles ahead." },
       { "emote", "counts out fair coin with calm care at the counter. \"May this gold serve your hearth as your wares serve my road.\"", "BOW" },
       { "say", "Clean bags, mended gear, and fresh water - {spirits} bless a well-kept trading post." },
+    },
+  },
+}
+
+CL.TITLE_LINES = {}
+
+-- ================================================================ WARLORD ==
+-- High military, prestige, and raid ranks: crisp salutes, battlefield awe, legendary deeds, seasoned command.
+CL.TITLE_LINES.warlord = {
+  hello = {
+    honorable = {
+      { "emote", "snaps a crisp salute. \"Honor to walk the same road as {titled}.\"", "SALUTE" },
+      { "say", "Well met, {titled}. The {title} crest commands deep respect across {home}.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "grins wide at the {title} insignia. \"Ha! Always good to have {titled} in the fight!\"", "CHEER" },
+      { "say", "Hail, {titled}! When the {title} banner shows up, the enemy starts sweating!", "SALUTE" },
+    },
+    mystic = {
+      { "emote", "inclines the head with quiet reverence. \"Legends echo wherever {titled} treads.\"", "BOW" },
+      { "say", "Greetings, {titled}. Fate itself remembers the deeds behind that {title} name." },
+    },
+    cunning = {
+      { "emote", "eyes the {title} crest with an impressed smirk. \"Well now, {titled} - smart folk stay on your good side.\"", "SALUTE" },
+      { "say", "Good seeing {titled} out here; nothing keeps trouble quiet like a famed {title}.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "gives a curt, weathered salute. \"{titled}. A title forged in ash earns my respect.\"", "SALUTE" },
+      { "say", "Well met, {titled}. Plenty claim glory, few earn the {title} rank." },
+    },
+    jovial = {
+      { "emote", "waves brightly with an upbeat salute. \"Look who it is - {titled} in the flesh!\"", "WAVE" },
+      { "say", "Always a treat crossing paths with {titled}! How fares our famed {title}, {pal}?" },
+    },
+    spiritual = {
+      { "emote", "bows deeply in calm respect. \"May {spirits} honor the path of {titled}.\"", "BOW" },
+      { "say", "Peace and strength to {titled}. The {title} mantle weighs heavy and shines bright.", "SALUTE" },
+    },
+  },
+  bye = {
+    honorable = {
+      { "emote", "renders a sharp parting salute. \"{Farewell}, {titled}. May victory follow your banner.\"", "SALUTE" },
+      { "say", "Safe march to {titled}. Carry the {title} honor well on every field.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "waves a bold farewell. \"Go crush another warfront, {titled}! Save us a tale!\"", "WAVE" },
+      { "say", "Until next battle, {titled}! Keep that {title} legend roaring loud!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "traces a ward of safe passage. \"Walk in power, {titled}; the stars mark your trail.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. May every omen favor the stride of a true {title}." },
+    },
+    cunning = {
+      { "emote", "tips two fingers in a sharp salute. \"Stay lethal, {titled}. Leave a few bounties for the rest of us.\"", "SALUTE" },
+      { "say", "See you on the next campaign, {titled}; that {title} name opens every door." },
+    },
+    grim = {
+      { "emote", "offers a brief, firm salute. \"Stay sharp, {titled}. Keep breathing out there.\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}. Do not let the {title} banner fall." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully down the road. \"Safe travels, {titled}! Come back with more war stories!\"", "WAVE" },
+      { "say", "Catch you soon, {titled}! Keep shining proud with that {title} crest, {pal}!" },
+    },
+    spiritual = {
+      { "emote", "bows softly in farewell. \"May {spirits} shield every step of {titled}.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. Walk in serene strength beneath the {title} mantle.", "WAVE" },
+    },
+  },
+  thanks = {
+    honorable = {
+      { "emote", "bows with formal gratitude. \"My deepest thanks to {titled} - true {title} caliber.\"", "BOW" },
+      { "say", "I am in your debt, {titled}. Nobility and skill match that {title} rank.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "claps loudly in admiration. \"Now THAT is why they call %t {title}! Thanks a ton!\"", "APPLAUD" },
+      { "say", "Ha! Nobody backs up a crew like {titled}! Much obliged, {pal}!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "inclines the head gratefully. \"Power lent with wisdom - my gratitude to {titled}.\"", "BOW" },
+      { "say", "Thank you, {titled}. Only a seasoned {title} reads the moment so cleanly.", "THANK" },
+    },
+    cunning = {
+      { "emote", "flashes an appreciative grin. \"Clean save, {titled}. Having a real {title} nearby pays off.\"", "CHUCKLE" },
+      { "say", "Much appreciated, {titled}; that {title} reputation is worth every copper.", "THANK" },
+    },
+    grim = {
+      { "emote", "nods once in hard-won respect. \"Solid work, {titled}. You earned that {title} name.\"", "NOD" },
+      { "say", "Thanks, {titled}. Glad you were on my side of the line.", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "beams with a lively salute. \"You are a legend, {titled}! Thanks a million, {pal}!\"", "SALUTE" },
+      { "say", "Huge thanks to {titled}! That {title} touch makes everything look effortless!", "THANK" },
+    },
+    spiritual = {
+      { "emote", "presses a palm to the heart in reverence. \"May {spirits} repay the grace of {titled}.\"", "BOW" },
+      { "say", "My warm thanks, {titled}. True {title} greatness shows in service to others.", "THANK" },
+    },
+  },
+  yw = {
+    honorable = {
+      { "emote", "salutes with steady pride. \"An honor to serve beside {titled}.\"", "SALUTE" },
+      { "say", "Think nothing of it, {titled}. Supporting a famed {title} is my privilege.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "laughs heartily and waves it off. \"Anytime for {titled}! Us legends stick together!\"", "LAUGH" },
+      { "say", "No trouble at all, {titled}! Keep that {title} banner flying high!" },
+    },
+    mystic = {
+      { "emote", "offers a calm nod. \"Gladly given to {titled}; great destinies deserve steady aid.\"", "BOW" },
+      { "say", "No thanks needed, {titled}. A true {title} repays the realm tenfold." },
+    },
+    cunning = {
+      { "emote", "winks smoothly. \"Consider it a favor banked with {titled} - smart business.\"", "CHUCKLE" },
+      { "say", "Anytime, {titled}. Keeping a famed {title} happy never hurts the odds." },
+    },
+    grim = {
+      { "emote", "gives a curt nod. \"No need, {titled}. Just keep hitting hard.\"", "NOD" },
+      { "say", "Forget it, {titled}. A proven {title} earns the backup." },
+    },
+    jovial = {
+      { "emote", "grins brightly with a friendly wave. \"Happy to help {titled} anytime, {pal}!\"", "WAVE" },
+      { "say", "My pleasure, {titled}! Always fun lending a hand to our famed {title}!" },
+    },
+    spiritual = {
+      { "emote", "bows with serene warmth. \"What {spirits} grant me, I gladly share with {titled}.\"", "BOW" },
+      { "say", "Be at peace, {titled}. It is an honor to aid the {title} path." },
+    },
+  },
+  grats = {
+    honorable = {
+      { "emote", "snaps a proud salute. \"Another triumph worthy of {titled}! Well earned!\"", "SALUTE" },
+      { "say", "Congratulations to {titled}! The {title} legend grows brighter still!", "CONGRATULATE" },
+    },
+    boisterous = {
+      { "emote", "raises a cheer that shakes the rafters. \"WOOHOO! {titled} strikes gold again!\"", "CHEER" },
+      { "say", "Hail to {titled}! Nobody racks up glory quite like our famed {title}!", "APPLAUD" },
+    },
+    mystic = {
+      { "emote", "applauds softly as sparks dance. \"Another star crowned for {titled}. Well achieved.\"", "APPLAUD" },
+      { "say", "Congratulations, {titled}. Even the {title} chronicle gains a new chapter today." },
+    },
+    cunning = {
+      { "emote", "claps twice with a sly grin. \"Show-off, {titled}! Save some glory for the rest of {home}!\"", "APPLAUD" },
+      { "say", "Grats, {titled}! Adding more luster to that {title} crest - nicely played!", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "gives a firm nod of approval. \"Well earned, {titled}. Worthy of the {title} name.\"", "NOD" },
+      { "say", "Solid victory, {titled}. You live up to that {title} rank.", "CONGRATULATE" },
+    },
+    jovial = {
+      { "emote", "cheers happily and applauds. \"Hooray for {titled}! Keep stacking those legendary wins!\"", "CHEER" },
+      { "say", "Big grats, {titled}! That {title} crown looks even shinier today, {pal}!", "APPLAUD" },
+    },
+    spiritual = {
+      { "emote", "lifts open palms in joyful praise. \"Praise {spirits} for the triumph of {titled}!\"", "CHEER" },
+      { "say", "Blessings and congratulations to {titled}, worthy bearer of the {title} name.", "BOW" },
+    },
+  },
+  wish = {
+    honorable = {
+      { "emote", "salutes with firm conviction. \"Fortune and steel to {titled}. Claim the day!\"", "SALUTE" },
+      { "say", "May glory ride beside {titled} and honor the {title} crest.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "pumps a fist with a roaring grin. \"Go tear the roof off, {titled}! Luck to the {title} banner!\"", "CHEER" },
+      { "say", "May every chest burst with spoils for {titled}! Show them true {title} thunder!" },
+    },
+    mystic = {
+      { "emote", "whispers a charm of fortune. \"May the threads of fate align behind {titled}.\"" },
+      { "say", "Good fortune to {titled}. Great omens answer the call of a famed {title}." },
+    },
+    cunning = {
+      { "emote", "flips a lucky silver coin with a grin. \"Odds look stacked in favor of {titled}. Go collect!\"", "CHUCKLE" },
+      { "say", "Best of luck, {titled}. With that {title} grit, the loot barely stands a chance." },
+    },
+    grim = {
+      { "emote", "nods once with steady gaze. \"May your edge hold and your foes drop, {titled}.\"", "NOD" },
+      { "say", "Good hunting, {titled}. Let the {title} name speak first." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully for luck. \"Fingers crossed for {titled}! Go snag the shiny loot, {pal}!\"", "CHEER" },
+      { "say", "Wishing sky-high rolls to {titled}! Bring back another {title} triumph!" },
+    },
+    spiritual = {
+      { "emote", "bows in quiet prayer. \"May {spirits} light the road and bless the hand of {titled}.\"", "BOW" },
+      { "say", "Go in the favor of {spirits}, {titled}; may peace and fortune guard your {title} quest." },
+    },
+  },
+  rest = {
+    honorable = {
+      { "emote", "gestures respectfully toward camp. \"Even {titled} deserves a breather before the next clash.\"", "NOD" },
+      { "say", "Take a moment to mend and drink, {titled}; a wise {title} paces the campaign." },
+    },
+    boisterous = {
+      { "emote", "grins and gestures to the campfire. \"Pull up a log, {titled}! Even a famed {title} needs snacks!\"", "LAUGH" },
+      { "say", "Rest those battle boots, {titled}! Recharge that {title} fury for the next pull!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "lowers the gaze in quiet stillness. \"Let the ley lines steady around {titled} for a spell.\"" },
+      { "say", "Pause and gather strength, {titled}; even the fiercest {title} honors the quiet breath." },
+    },
+    cunning = {
+      { "emote", "leans back with a relaxed smirk. \"Smart time to catch our breath, {titled} - no heroics on an empty tank.\"", "CHUCKLE" },
+      { "say", "Quick breather, {titled}. Patch the armor and let that {title} reputation cool off." },
+    },
+    grim = {
+      { "emote", "checks straps with a curt nod. \"Rest a minute, {titled}. The next fight will not wait long.\"", "NOD" },
+      { "say", "Drink up and sharpen steel, {titled}. Keep that {title} edge keen." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully toward a seat. \"Snack break time, {titled}! Even our famed {title} gets hungry!\"", "WAVE" },
+      { "say", "Take a cozy breather, {titled}! Swap a grand {title} tale while we top off, {pal}!" },
+    },
+    spiritual = {
+      { "emote", "bows gently toward the fire. \"Rest in calm gratitude, {titled}; let {spirits} restore your vigor.\"", "BOW" },
+      { "say", "Pause beside the hearth, {titled}. Stillness renews the heart of a true {title}." },
+    },
+  },
+  onward = {
+    honorable = {
+      { "emote", "snaps a sharp salute and faces forward. \"Lead the charge, {titled} - we march behind the {title} banner!\"", "SALUTE" },
+      { "say", "Forward with {titled}! Honor and steel follow a proven {title}!", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "lets out a battle cheer. \"Follow {titled}! Let's unleash some {title} thunder!\"", "CHEER" },
+      { "say", "Onward, crew! With {titled} up front, nothing on this map survives!", "SALUTE" },
+    },
+    mystic = {
+      { "emote", "raises a glowing hand toward the horizon. \"The path opens before {titled}; let us stride forth.\"" },
+      { "say", "Onward alongside {titled}. Destiny moves swiftly where a famed {title} leads." },
+    },
+    cunning = {
+      { "emote", "grins and gestures ahead. \"After you, {titled} - let that {title} aura soak the first hit!\"", "CHUCKLE" },
+      { "say", "Move out with {titled}! Follow the {title} lead and pocket the spoils." },
+    },
+    grim = {
+      { "emote", "readies weapons with a firm nod. \"Point the way, {titled}. We finish what we start.\"", "SALUTE" },
+      { "say", "March on, {titled}. Time to show them why %t holds the {title} rank." },
+    },
+    jovial = {
+      { "emote", "hops forward with a bright salute. \"Lead on, {titled}! Adventure is calling our famed {title}!\"", "CHEER" },
+      { "say", "Let us roll, {titled}! Nothing beats charging ahead with {pal} and that {title} spark!" },
+    },
+    spiritual = {
+      { "emote", "lifts a steady blessing for the march. \"Step forward in faith, {titled}; {spirits} ride with us.\"", "BOW" },
+      { "say", "Onward together with {titled}. May {spirits} clear the road before the {title} stride." },
+    },
+  },
+  welcome = {
+    honorable = {
+      { "emote", "renders a grand salute. \"Welcome to the ranks, {titled}! The {title} name brings us great honor.\"", "SALUTE" },
+      { "say", "Proud to welcome {titled} beneath our banner! A famed {title} strengthens us all.", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "cheers loudly and claps. \"WHOA! {titled} just joined the hall! Pour the good ale!\"", "CHEER" },
+      { "say", "Welcome aboard, {titled}! Having a real {title} in the guild makes every raid twice as wild!", "APPLAUD" },
+    },
+    mystic = {
+      { "emote", "bows with quiet delight. \"A bright omen brings {titled} into our circle. Welcome.\"", "BOW" },
+      { "say", "Welcome among us, {titled}. The threads of {home} grow stronger with that {title} presence." },
+    },
+    cunning = {
+      { "emote", "applauds with a pleased smirk. \"Smart recruitment - welcome, {titled}. That {title} badge raises our stock.\"", "APPLAUD" },
+      { "say", "Welcome in, {titled}! Always nice adding a proven {title} to the roster.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "gives a solid salute of welcome. \"Welcome, {titled}. Good to have {title} steel in our line.\"", "SALUTE" },
+      { "say", "Glad to have {titled} with us. Grab a spot by the fire and hold the line." },
+    },
+    jovial = {
+      { "emote", "waves warmly and cheers. \"Welcome home, {titled}! So thrilled to have our famed {title} here!\"", "CHEER" },
+      { "say", "Big warm welcome to {titled}! Pull up a chair and make yourself cozy, {pal}!", "WAVE" },
+    },
+    spiritual = {
+      { "emote", "bows in heartfelt greeting. \"Welcome to our hearth, {titled}. May {spirits} bless your stay.\"", "BOW" },
+      { "say", "Peace and welcome to {titled}. Our hall is richer for the {title} spirit you bring." },
+    },
+  },
+  buff = {
+    honorable = {
+      { "emote", "weaves a crisp ward with a salute. \"Strength to {titled} - fit for the {title} vanguard.\"", "SALUTE" },
+      { "say", "May this boon serve {titled} well and guard the {title} banner.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "grins wide as magic sparks. \"Powering up {titled}! Now watch that {title} wreck shop!\"", "CHEER" },
+      { "say", "Fresh battle power for {titled}! Go make that {title} crest proud, {pal}!" },
+    },
+    mystic = {
+      { "emote", "channels a serene sigil toward %t. \"A refined ward for {titled}, tuned to the {title} aura.\"" },
+      { "say", "Receive this charm, {titled}; may its weave bolster every {title} strike." },
+    },
+    cunning = {
+      { "emote", "flicks a neat enchantment with a wink. \"Extra edge for {titled} - gotta protect our star {title}.\"", "CHUCKLE" },
+      { "say", "Topped you off, {titled}. Make that {title} investment shine out there." },
+    },
+    grim = {
+      { "emote", "places a steady ward with a nod. \"Stay standing, {titled}. Put this boost to work.\"", "NOD" },
+      { "say", "Ward is up on {titled}. Go earn that {title} name all over again." },
+    },
+    jovial = {
+      { "emote", "sends a bright sparkle with a cheerful wave. \"Fresh buff for {titled}! Shine bright out there, {pal}!\"", "WAVE" },
+      { "say", "All buffed up, {titled}! Nothing stops a well-warded {title}!" },
+    },
+    spiritual = {
+      { "emote", "raises a gentle blessing. \"May {spirits} fortify the heart and shield of {titled}.\"", "BOW" },
+      { "say", "Receive the grace of {spirits}, {titled}, to sustain the {title} path." },
+    },
+  },
+}
+
+-- ================================================================ SOLDIER ==
+-- Junior and mid-rank military, guard, and frontline titles: camaraderie, earned stripes, steady shield-wall respect.
+CL.TITLE_LINES.soldier = {
+  hello = {
+    honorable = {
+      { "emote", "offers a crisp frontline salute. \"Well met, {titled}. Good to see the {title} ranks holding strong.\"", "SALUTE" },
+      { "say", "Greetings, {titled}. Every shield-wall in {home} rests on dependable {title} grit.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "claps a hearty greeting at the {title} badge. \"Hey there, {titled}! Ready to trade blows on the front?\"", "WAVE" },
+      { "say", "Hail, {titled}! Always glad to spot a battle-ready {title} in the squad!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "nods in quiet greeting. \"Steady resolve marks the stride of {titled}. Well met.\"", "BOW" },
+      { "say", "Greetings, {titled}. Discipline shapes the {title} oath like runes in iron." },
+    },
+    cunning = {
+      { "emote", "tips two fingers to the brow. \"Looking sharp, {titled}. Nice to have {title} muscle nearby.\"", "SALUTE" },
+      { "say", "Hey there, {titled}. Frontline {title} eyes spot ambushes before they spring.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "gives a curt nod to the {title} insignia. \"{titled}. Good to see a real soldier on watch.\"", "SALUTE" },
+      { "say", "Well met, {titled}. Boots muddy and steel ready - just how a proud {title} should be." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully with a playful salute. \"Reporting in, {titled}! How is duty treating our {title}?\"", "WAVE" },
+      { "say", "Good to see you, {titled}! Always feels safer with a friendly {title} around, {pal}!" },
+    },
+    spiritual = {
+      { "emote", "raises an open palm in serene greeting. \"Peace to your watch, {titled}. May {spirits} guard you.\"", "BOW" },
+      { "say", "Greetings, {titled}. Humble vigilance is the true strength behind the {title} badge.", "WAVE" },
+    },
+  },
+  bye = {
+    honorable = {
+      { "emote", "snaps a tidy parting salute. \"Hold the line well, {titled}. {Farewell}.\"", "SALUTE" },
+      { "say", "Safe patrol to {titled}. Carry those {title} stripes with pride.", "WAVE" },
+    },
+    boisterous = {
+      { "emote", "waves big as they part ways. \"Go show them that {title} punch, {titled}! Catch you at the tavern!\"", "WAVE" },
+      { "say", "See you on the next skirmish, {titled}! Keep racking up those {title} stripes!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "traces a quiet warding sign. \"May calm roads meet the patrol of {titled}.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. Walk steady; the {title} path still has far to climb." },
+    },
+    cunning = {
+      { "emote", "flashes a quick salute and grin. \"Stay frosty on watch, {titled}. Keep your armor cheap to fix.\"", "SALUTE" },
+      { "say", "Catch you down the trail, {titled}; leave the shiny spoils for us clever folk." },
+    },
+    grim = {
+      { "emote", "offers a terse farewell salute. \"Keep your guard up, {titled}. Watch the flanks.\"", "SALUTE" },
+      { "say", "{Farewell}, {titled}. Come back from the line with all your gear intact." },
+    },
+    jovial = {
+      { "emote", "waves warmly down the road. \"Safe marching, {titled}! Save me a bunk at camp, {pal}!\"", "WAVE" },
+      { "say", "See you soon, {titled}! Keep polishing those proud {title} boots!" },
+    },
+    spiritual = {
+      { "emote", "bows softly in farewell. \"May {spirits} watch over the camp and steps of {titled}.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. May serenity steady your {title} duty until we meet again.", "WAVE" },
+    },
+  },
+  thanks = {
+    honorable = {
+      { "emote", "salutes with genuine gratitude. \"Well stood, {titled}. That was textbook {title} discipline.\"", "SALUTE" },
+      { "say", "My sincere thanks, {titled}. You hold the {title} standard high.", "THANK" },
+    },
+    boisterous = {
+      { "emote", "cheers and claps heartily. \"Way to have my back, {titled}! Proper {title} grit right there!\"", "APPLAUD" },
+      { "say", "Ha! Give {titled} a promotion already! Thanks a bunch, {pal}!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "inclines the head in calm thanks. \"Timely aid from {titled} - steady as a shield wall.\"", "BOW" },
+      { "say", "Thank you, {titled}. Quiet reliability shines bright in every true {title}.", "THANK" },
+    },
+    cunning = {
+      { "emote", "gives a crisp approving wink. \"Smooth backup, {titled}. Worth every stripe on that {title} tabard.\"", "CHUCKLE" },
+      { "say", "Much obliged, {titled}; I owe our sharp {title} a round back in {home}.", "THANK" },
+    },
+    grim = {
+      { "emote", "nods once with quiet respect. \"You held your post, {titled}. Thanks.\"", "NOD" },
+      { "say", "Appreciate the backup, {titled}. Good soldiering.", "SALUTE" },
+    },
+    jovial = {
+      { "emote", "grins brightly and salutes. \"You saved the day, {titled}! Best {title} in {home}, hands down!\"", "SALUTE" },
+      { "say", "Big thanks, {titled}! Having a helpful {title} nearby makes every trip easier!", "THANK" },
+    },
+    spiritual = {
+      { "emote", "presses a palm to the heart warmly. \"May {spirits} bless the willing hands of {titled}.\"", "BOW" },
+      { "say", "Thank you kindly, {titled}. Steadfast care honors the {title} calling.", "THANK" },
+    },
+  },
+  yw = {
+    honorable = {
+      { "emote", "returns a firm salute. \"Gladly done, {titled}. Soldiers watch out for one another.\"", "SALUTE" },
+      { "say", "Think nothing of it, {titled}; keeping a good {title} standing is common duty.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "grins wide and laughs. \"Anytime, {titled}! Frontline buddies never leave a good {title} hanging!\"", "LAUGH" },
+      { "say", "No sweat, {titled}! Just pass the favor down the line, {pal}!" },
+    },
+    mystic = {
+      { "emote", "nods serenely. \"No thanks required, {titled}; unity strengthens every rank.\"", "BOW" },
+      { "say", "Freely given, {titled}. May your {title} watch stay clear and unbroken." },
+    },
+    cunning = {
+      { "emote", "winks lightly. \"Don't mention it, {titled} - just remember me when you grab the next promotion!\"", "CHUCKLE" },
+      { "say", "Anytime, {titled}. Keeping a reliable {title} in fighting trim is good strategy." },
+    },
+    grim = {
+      { "emote", "gives a short nod. \"Forget it, {titled}. We cover our own on the line.\"", "NOD" },
+      { "say", "No need for thanks, {titled}. Stay sharp and hold the flank." },
+    },
+    jovial = {
+      { "emote", "waves it off with a bright grin. \"Happy to pitch in, {titled}! Always got your back, {pal}!\"", "WAVE" },
+      { "say", "You bet, {titled}! Team spirit keeps every {title} marching strong!" },
+    },
+    spiritual = {
+      { "emote", "bows gently. \"Be at ease, {titled}; sharing strength is the way of {spirits}.\"", "BOW" },
+      { "say", "You are welcome, {titled}. May your {title} stride stay light and steady." },
+    },
+  },
+  grats = {
+    honorable = {
+      { "emote", "snaps a sharp salute. \"Well earned, {titled}! A victory that honors those {title} stripes!\"", "SALUTE" },
+      { "say", "Congratulations, {titled}! Keep climbing - higher honors wait ahead!", "CONGRATULATE" },
+    },
+    boisterous = {
+      { "emote", "lets out a hearty cheer and claps. \"WOO! Look at {titled} charging up the ranks!\"", "CHEER" },
+      { "say", "Way to go, {titled}! That {title} hustle is paying off big time!", "APPLAUD" },
+    },
+    mystic = {
+      { "emote", "applauds softly with a warm nod. \"A strong step forward for {titled}. Well achieved.\"", "APPLAUD" },
+      { "say", "Congratulations, {titled}. Your {title} resolve shines clearer with every trial." },
+    },
+    cunning = {
+      { "emote", "claps twice with a sly grin. \"Nice score, {titled}! Climbing fast with that {title} grit.\"", "APPLAUD" },
+      { "say", "Grats, {titled}! Keep stacking wins like that and they'll hand you command.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "gives a firm nod of approval. \"Solid milestone, {titled}. Earned the hard way.\"", "NOD" },
+      { "say", "Well done, {titled}. Good steel and steady nerve always win out.", "CONGRATULATE" },
+    },
+    jovial = {
+      { "emote", "cheers happily with a bright wave. \"Hooray for {titled}! Proud day for our favorite {title}!\"", "CHEER" },
+      { "say", "Big grats, {titled}! You earned a double mug at the tavern tonight, {pal}!", "APPLAUD" },
+    },
+    spiritual = {
+      { "emote", "raises both palms in joyful praise. \"Praise {spirits} for the growth and win of {titled}!\"", "CHEER" },
+      { "say", "Congratulations, {titled}. May every milestone deepen your {title} wisdom.", "BOW" },
+    },
+  },
+  wish = {
+    honorable = {
+      { "emote", "salutes steadily. \"Fair odds and firm steel to {titled}. Hold the {title} line proud.\"", "SALUTE" },
+      { "say", "Good fortune on your sortie, {titled}. Fight clean and return victorious.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "pumps a fist with a big grin. \"Go bash some shields, {titled}! Show them what our {title} brings!\"", "CHEER" },
+      { "say", "Best of luck, {titled}! May every drop be an upgrade for your {title} kit!" },
+    },
+    mystic = {
+      { "emote", "murmurs a quiet blessing of fortune. \"May favorable winds follow the patrol of {titled}.\"" },
+      { "say", "Good fortune to {titled}; keen {title} eyes spot the lucky turn ahead." },
+    },
+    cunning = {
+      { "emote", "flips a copper coin with a grin. \"Pull clean and roll high, {titled}. Happy hunting.\"", "CHUCKLE" },
+      { "say", "Best of luck out there, {titled}; bring back more silver than dents in that {title} gear." },
+    },
+    grim = {
+      { "emote", "nods once with quiet focus. \"Keep your shield tight and your luck steady, {titled}.\"", "NOD" },
+      { "say", "Good hunting, {titled}. Watch the patrols and hit first." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully for luck. \"Rooting for {titled}! May the dice shine on our trusty {title}!\"", "CHEER" },
+      { "say", "Fingers crossed for you, {titled}! Go snag a shiny prize out there, {pal}!" },
+    },
+    spiritual = {
+      { "emote", "bows in calm prayer. \"May {spirits} guard the path and steady the hand of {titled}.\"", "BOW" },
+      { "say", "Walk with the favor of {spirits}, {titled}, and let fortune reward your {title} devotion." },
+    },
+  },
+  rest = {
+    honorable = {
+      { "emote", "gestures toward camp with a nod. \"Stand easy a moment, {titled}. Even the sharpest {title} needs rest.\"", "NOD" },
+      { "say", "Catch your breath and check your straps, {titled}; fresh patrols fight best." },
+    },
+    boisterous = {
+      { "emote", "laughs and points at the fire. \"At ease, {titled}! Drop that {title} pack and grab a bite!\"", "LAUGH" },
+      { "say", "Quick campfire break, {titled}! Refuel before we smash the next squad, {pal}!" },
+    },
+    mystic = {
+      { "emote", "settles calmly by the fire. \"Take a quiet breath, {titled}; stillness sharpens the next strike.\"" },
+      { "say", "Rest easy for a spell, {titled}. Even iron must cool between forge blows." },
+    },
+    cunning = {
+      { "emote", "leans back with a casual smirk. \"Smart pause, {titled} - no glory in charging in winded.\"", "CHUCKLE" },
+      { "say", "Take five, {titled}. Mend the scuffs and save that {title} energy for the big pull." },
+    },
+    grim = {
+      { "emote", "nods tersely toward the fire. \"Sit and drink, {titled}. We move again soon.\"", "NOD" },
+      { "say", "Short breather, {titled}. Keep your blade near and your boots laced." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully from the campfire. \"Break time, {titled}! Even a hardworking {title} gets snacks!\"", "WAVE" },
+      { "say", "Kick your boots up for a minute, {titled}! Plenty of adventure left after tea, {pal}!" },
+    },
+    spiritual = {
+      { "emote", "bows warmly toward the hearth. \"Rest in peace a moment, {titled}; let {spirits} mend your stride.\"", "BOW" },
+      { "say", "Pause and breathe deeply, {titled}; calm restores every weary {title} heart." },
+    },
+  },
+  onward = {
+    honorable = {
+      { "emote", "snaps a crisp march salute. \"Form up on {titled}! Forward in true {title} order!\"", "SALUTE" },
+      { "say", "Boots forward beside {titled}! Let us push the front together!", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "cheers and pumps a fist. \"Double-time with {titled}! Let's show them {title} hustle!\"", "CHEER" },
+      { "say", "Move out, crew! {titled} has the point - follow that {title} charge!" },
+    },
+    mystic = {
+      { "emote", "gestures smoothly down the road. \"The trail beckons ahead of {titled}; let us press onward.\"" },
+      { "say", "Step forth with {titled}; steady {title} resolve breaks through the mist." },
+    },
+    cunning = {
+      { "emote", "grins and gestures forward. \"Lead the scout sweep, {titled} - I'll watch the loot behind you!\"", "CHUCKLE" },
+      { "say", "On the move with {titled}! Keep that {title} pace brisk and sharp." },
+    },
+    grim = {
+      { "emote", "gives a curt march salute. \"Eyes front, {titled}. Time to clear the road.\"", "SALUTE" },
+      { "say", "Forward, {titled}. Hold formation and finish the job." },
+    },
+    jovial = {
+      { "emote", "salutes with a bouncy grin. \"Marching orders from {titled}! Let's roll, {pal}!\"", "CHEER" },
+      { "say", "Onward together, {titled}! Nothing beats hitting the trail with our trusty {title}!" },
+    },
+    spiritual = {
+      { "emote", "lifts a quiet blessing for the road. \"Stride forward with {titled}; may {spirits} steady our ranks.\"", "BOW" },
+      { "say", "Let us advance in harmony with {titled}, carrying the {title} watch ahead." },
+    },
+  },
+  welcome = {
+    honorable = {
+      { "emote", "snaps a welcoming salute. \"Welcome to our banner, {titled}! Proud to stand beside a fine {title}.\"", "SALUTE" },
+      { "say", "Well met and welcome, {titled}! Dependable {title} steel always has a home here.", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "claps loudly with a booming grin. \"Fresh frontline muscle! Welcome aboard, {titled}!\"", "APPLAUD" },
+      { "say", "Welcome to the squad, {titled}! Grab a mug and show off those {title} stripes!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "bows graciously in welcome. \"Our circle greets {titled} warmly. May your path flourish here.\"", "BOW" },
+      { "say", "Welcome among us, {titled}. A steady {title} spirit anchors every fellowship." },
+    },
+    cunning = {
+      { "emote", "applauds with a sharp smile. \"Welcome to the crew, {titled}. Always smart recruiting good {title} grit.\"", "APPLAUD" },
+      { "say", "Glad you signed on, {titled}! Pull up a seat and swap a few {title} stories.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "offers a firm salute of welcome. \"Welcome, {titled}. Hold your spot in the line and you'll fit right in.\"", "SALUTE" },
+      { "say", "Good to have {titled} on the roster. Plenty of fights ahead for a willing {title}." },
+    },
+    jovial = {
+      { "emote", "waves enthusiastically and cheers. \"Welcome home, {titled}! So happy to have a cheerful {title} join us!\"", "CHEER" },
+      { "say", "Big welcome to {titled}! Kick back by the hearth and meet the crew, {pal}!", "WAVE" },
+    },
+    spiritual = {
+      { "emote", "bows with open warmth. \"Welcome to our hearth, {titled}. May {spirits} bless your fellowship.\"", "BOW" },
+      { "say", "Peace and welcome, {titled}; we are grateful for the {title} strength you share." },
+    },
+  },
+  buff = {
+    honorable = {
+      { "emote", "casts a tidy ward with a salute. \"Armor your stride, {titled} - fit for the {title} line.\"", "SALUTE" },
+      { "say", "Take this boon, {titled}; may it keep our stalwart {title} standing tall.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "grins as bright magic settles on %t. \"Fresh polish for {titled}! Go smash 'em, {pal}!\"", "CHEER" },
+      { "say", "Powered up and ready, {titled}! Take that extra kick straight to the front, {pal}!" },
+    },
+    mystic = {
+      { "emote", "weaves a crisp rune toward %t. \"A balanced ward for {titled}, steady as the {title} oath.\"" },
+      { "say", "Carry this charm, {titled}; let it reinforce every {title} stand." },
+    },
+    cunning = {
+      { "emote", "flicks a quick enchantment with a grin. \"Extra edge for {titled} - keep those repair bills tiny.\"", "CHUCKLE" },
+      { "say", "All topped off, {titled}. Go put that shiny {title} boost to good use." },
+    },
+    grim = {
+      { "emote", "places a firm ward with a brief nod. \"Stay upright, {titled}. Don't waste the magic.\"", "NOD" },
+      { "say", "Buff is up on {titled}. Hold the line." },
+    },
+    jovial = {
+      { "emote", "sends a cheerful sparkle and wave. \"Shiny buff for {titled}! Stay bouncy out there, {pal}!\"", "WAVE" },
+      { "say", "Good to go, {titled}! Nothing slows down a well-buffed {title}!" },
+    },
+    spiritual = {
+      { "emote", "lifts a gentle blessing over %t. \"May {spirits} fortify the shield and heart of {titled}.\"", "BOW" },
+      { "say", "Receive this calm blessing, {titled}, to sustain your {title} watch." },
+    },
+  },
+}
+
+-- ================================================================== CRAFT ==
+-- Cozy, civic, trade, exploration, holiday, and fun titles: warmth, worldly craft, lively charm, hearth and road.
+CL.TITLE_LINES.craft = {
+  hello = {
+    honorable = {
+      { "emote", "bows with warm courtesy. \"Well met, {titled}. Mastery beyond the blade deserves equal honor.\"", "BOW" },
+      { "say", "Greetings, {titled}. Folks across {home} speak fondly of that {title} reputation.", "WAVE" },
+    },
+    boisterous = {
+      { "emote", "laughs warmly and waves wide. \"Ha! Leave it to {titled} to keep spirits high!\"", "WAVE" },
+      { "say", "Hey there, {titled}! Best company on any road is a cheerful {title}!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "inclines the head with a fond smile. \"Worldly wisdom walks beside {titled}. Well met.\"", "BOW" },
+      { "say", "Greetings, {titled}. Many hidden wonders answer the {title} curiosity." },
+    },
+    cunning = {
+      { "emote", "gives a playful tip of the brow. \"Ah, {titled} - always the most interesting traveler in town.\"", "CHUCKLE" },
+      { "say", "Good seeing {titled}! Anyone sporting that {title} badge knows the best shortcuts.", "WAVE" },
+    },
+    grim = {
+      { "emote", "offers a dry, approving nod. \"{titled}. Good to see folk who actually enjoy the world.\"", "NOD" },
+      { "say", "Well met, {titled}. Takes real patience to earn that {title} name." },
+    },
+    jovial = {
+      { "emote", "beams brightly and waves. \"Yay, it is {titled}! Tell me the latest {title} adventure, {pal}!\"", "WAVE" },
+      { "say", "Always brightens my day spotting {titled}! Love that {title} flair!" },
+    },
+    spiritual = {
+      { "emote", "bows gently with serene warmth. \"Peace to you, {titled}. May {spirits} bless your craft and travels.\"", "BOW" },
+      { "say", "Greetings, {titled}. Joyful devotion shines through the {title} calling.", "WAVE" },
+    },
+  },
+  bye = {
+    honorable = {
+      { "emote", "offers a gracious parting bow. \"Fair roads and fine company to {titled}.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. May every town welcome the {title} banner warmly.", "WAVE" },
+    },
+    boisterous = {
+      { "emote", "waves a big merry farewell. \"Go stir up some good trouble, {titled}! See you at the feast!\"", "WAVE" },
+      { "say", "Catch you later, {titled}! Bring back a fresh {title} story next round!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "traces a gentle breeze of safe passage. \"May bright curiosities meet {titled} down the lane.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. Every corner of Azeroth holds a secret for our keen {title}." },
+    },
+    cunning = {
+      { "emote", "winks with a breezy wave. \"Keep living large, {titled}. Save me a seat at the best inn!\"", "WAVE" },
+      { "say", "See you around, {titled}; that {title} charm works better than gold." },
+    },
+    grim = {
+      { "emote", "gives a quiet parting nod. \"Safe roads, {titled}. Keep your pack light and your boots dry.\"", "NOD" },
+      { "say", "{Farewell}, {titled}. Do not wander into a dragon den chasing {title} tales." },
+    },
+    jovial = {
+      { "emote", "waves enthusiastically down the path. \"Happy trails, {titled}! Keep spreading that {title} cheer!\"", "WAVE" },
+      { "say", "Bye for now, {titled}! Cannot wait to hear what our favorite {title} gets into next!" },
+    },
+    spiritual = {
+      { "emote", "bows softly in blessing. \"May {spirits} keep every hearth warm for {titled}.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. Walk in wonder and gentle joy along the {title} road.", "WAVE" },
+    },
+  },
+  thanks = {
+    honorable = {
+      { "emote", "bows with heartfelt respect. \"My warm thanks, {titled}. Skill and kindness fit the {title} name.\"", "BOW" },
+      { "say", "I appreciate your help, {titled}. True craft shows in generous deeds.", "THANK" },
+    },
+    boisterous = {
+      { "emote", "claps and laughs with delight. \"Classic {titled} - saving the day with style! Thanks a heap!\"", "APPLAUD" },
+      { "say", "Ha! Nobody brings the good vibes like {titled}! Much obliged, {pal}!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "inclines the head graciously. \"A thoughtful gift from {titled}; my sincere gratitude.\"", "BOW" },
+      { "say", "Thank you, {titled}. Subtle {title} artistry solves what brute force cannot.", "THANK" },
+    },
+    cunning = {
+      { "emote", "flashes an impressed grin. \"Slick work, {titled}. You really do live up to that {title} flair.\"", "CHUCKLE" },
+      { "say", "Much appreciated, {titled}; clearly a clever {title} knows every trick.", "THANK" },
+    },
+    grim = {
+      { "emote", "nods with unexpected warmth. \"Helpful hand, {titled}. More useful than half the warhawks.\"", "NOD" },
+      { "say", "Thanks, {titled}. Good craft beats loud bragging every day.", "THANK" },
+    },
+    jovial = {
+      { "emote", "beams and claps happily. \"You are the absolute best, {titled}! Thanks so much, {pal}!\"", "APPLAUD" },
+      { "say", "Huge thanks to {titled}! That special {title} touch makes everything twice as fun!", "THANK" },
+    },
+    spiritual = {
+      { "emote", "presses a palm to the heart warmly. \"May {spirits} return every kindness of {titled} tenfold.\"", "BOW" },
+      { "say", "Thank you kindly, {titled}. A generous heart is the finest {title} treasure.", "THANK" },
+    },
+  },
+  yw = {
+    honorable = {
+      { "emote", "bows politely. \"Think nothing of it, {titled}. Always glad to assist a worthy {title}.\"", "BOW" },
+      { "say", "You are most welcome, {titled}; fair favors keep {home} thriving.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "waves it off with a hearty laugh. \"Anytime, {titled}! Just save me a taste of that {title} magic!\"", "LAUGH" },
+      { "say", "No trouble at all, {titled}! Always happy to help our liveliest {title}, {pal}!" },
+    },
+    mystic = {
+      { "emote", "offers a serene smile and nod. \"Gladly done for {titled}; kindness travels far.\"", "BOW" },
+      { "say", "No thanks needed, {titled}. May your {title} curiosity stay bright." },
+    },
+    cunning = {
+      { "emote", "winks playfully. \"Don't sweat it, {titled} - just share the best gossip next tavern stop!\"", "CHUCKLE" },
+      { "say", "Anytime, {titled}. Always wise to stay friendly with a savvy {title}." },
+    },
+    grim = {
+      { "emote", "gives a brief, easy nod. \"Forget it, {titled}. Glad it helped.\"", "NOD" },
+      { "say", "No need for thanks, {titled}. Keep doing that {title} work." },
+    },
+    jovial = {
+      { "emote", "grins brightly and waves. \"Happy to help {titled} any day of the week, {pal}!\"", "WAVE" },
+      { "say", "My total pleasure, {titled}! Helping out our star {title} is always a joy!" },
+    },
+    spiritual = {
+      { "emote", "bows peacefully. \"Be at ease, {titled}; joy shared multiplies under {spirits}.\"", "BOW" },
+      { "say", "You are welcome, {titled}. May your {title} hands stay blessed and untroubled." },
+    },
+  },
+  grats = {
+    honorable = {
+      { "emote", "applauds with a respectful bow. \"Splendid work, {titled}! Another feather in the {title} cap!\"", "APPLAUD" },
+      { "say", "Congratulations, {titled}! Mastery and dedication shine through that win.", "CONGRATULATE" },
+    },
+    boisterous = {
+      { "emote", "cheers loud enough to wake the inn. \"WOOHOO! {titled} nailed it! Ring the festival bells!\"", "CHEER" },
+      { "say", "Way to go, {titled}! Nobody celebrates a win like our famous {title}!", "APPLAUD" },
+    },
+    mystic = {
+      { "emote", "claps softly as warm sparks drift. \"A delightful milestone for {titled}. Well earned.\"", "APPLAUD" },
+      { "say", "Congratulations, {titled}; another rare gem added to the {title} story." },
+    },
+    cunning = {
+      { "emote", "applauds with a bright smirk. \"Look at {titled} collecting wins like rare recipes! Grats!\"", "APPLAUD" },
+      { "say", "Nice score, {titled}! That {title} hustle makes it look downright cozy.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "gives a genuine nod of approval. \"Well earned, {titled}. Patience always pays off.\"", "NOD" },
+      { "say", "Grats, {titled}. Solid milestone for a dedicated {title}.", "CONGRATULATE" },
+    },
+    jovial = {
+      { "emote", "cheers and bounces happily. \"Hooray for {titled}! Throw confetti for our favorite {title}!\"", "CHEER" },
+      { "say", "Big happy grats to {titled}! You earned every cheer and a sweet treat, {pal}!", "APPLAUD" },
+    },
+    spiritual = {
+      { "emote", "raises open palms in bright praise. \"Praise {spirits} for the joyful triumph of {titled}!\"", "CHEER" },
+      { "say", "Warm blessings and congratulations to {titled} on this fine {title} milestone.", "BOW" },
+    },
+  },
+  wish = {
+    honorable = {
+      { "emote", "bows with warm goodwill. \"Good fortune to {titled} on every road and endeavor.\"", "BOW" },
+      { "say", "May fair luck attend {titled} and reward that {title} craft.", "WAVE" },
+    },
+    boisterous = {
+      { "emote", "pumps a fist with a cheerful grin. \"Go strike gold, {titled}! Bring home the good stuff!\"", "CHEER" },
+      { "say", "Best of luck to {titled}! May rare finds leap straight into your {title} pack!" },
+    },
+    mystic = {
+      { "emote", "murmurs a playful charm of serendipity. \"May lucky winds guide the quest of {titled}.\"" },
+      { "say", "Good fortune, {titled}; wonder always favors an open-eyed {title}." },
+    },
+    cunning = {
+      { "emote", "flips a shiny silver with a wink. \"May the drops be rare and the crowds light, {titled}.\"", "CHUCKLE" },
+      { "say", "Best of luck, {titled}. With that {title} knack, fortune is already smiling." },
+    },
+    grim = {
+      { "emote", "nods once with a faint smile. \"May your luck hold better than the weather, {titled}.\"", "NOD" },
+      { "say", "Good luck out there, {titled}. Bring back something worth the walk." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully for luck. \"Crossing my fingers for {titled}! Go nab the shiny prize, {pal}!\"", "CHEER" },
+      { "say", "Sending heaps of good vibes to {titled}! May every roll smile on our {title}!" },
+    },
+    spiritual = {
+      { "emote", "bows gently in quiet blessing. \"May {spirits} brighten the path and fortune of {titled}.\"", "BOW" },
+      { "say", "Go with gentle luck and the grace of {spirits}, {titled}." },
+    },
+  },
+  rest = {
+    honorable = {
+      { "emote", "gestures warmly toward the fire. \"Sit and share the hearth a moment, {titled}.\"", "NOD" },
+      { "say", "Take a pleasant breather, {titled}; good company makes camp feel like {home}." },
+    },
+    boisterous = {
+      { "emote", "laughs heartily by the fire. \"Break time, {titled}! Tell us a wild {title} story while we eat!\"", "LAUGH" },
+      { "say", "Pull up a stool, {titled}! Camp breaks are twice as cozy with our {title} around!" },
+    },
+    mystic = {
+      { "emote", "settles serenely beside the embers. \"Share a quiet cup of tea by the fire, {titled}.\"" },
+      { "say", "Rest gently for a moment, {titled}; even the busiest {title} savors a calm pause." },
+    },
+    cunning = {
+      { "emote", "leans back with a relaxed grin. \"Best part of adventuring, {titled} - snack break with a proper {title}.\"", "CHUCKLE" },
+      { "say", "Catch your breath, {titled}. No rush when the campfire smells this good." },
+    },
+    grim = {
+      { "emote", "nods toward the warm embers. \"Take a breather, {titled}. Rest while the trail is quiet.\"", "NOD" },
+      { "say", "Sit a minute, {titled}. Eat, drink, and let the feet thaw out." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully from a campfire log. \"Cozy break time, {titled}! Who brought the good snacks, {pal}?\"", "WAVE" },
+      { "say", "Time to unwind a bit, {titled}! Every great {title} knows the joy of a warm fire!" },
+    },
+    spiritual = {
+      { "emote", "bows softly toward the hearth. \"Rest peacefully beside the flame, {titled}; let {spirits} refresh you.\"", "BOW" },
+      { "say", "Pause in gratitude, {titled}. A quiet hearth nourishes the {title} spirit." },
+    },
+  },
+  onward = {
+    honorable = {
+      { "emote", "gestures brightly toward the open road. \"Lead on, {titled} - fine adventures wait ahead!\"", "WAVE" },
+      { "say", "Forward beside {titled}! Let us see what wonders meet the {title} stride.", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "cheers and pumps a fist. \"Off we go with {titled}! Adventure loves a bold {title}!\"", "CHEER" },
+      { "say", "Time to roll, {titled}! Let's go make another wild {title} memory, {pal}!" },
+    },
+    mystic = {
+      { "emote", "traces a gentle arc toward the horizon. \"New sights await {titled}; let us step forward.\"" },
+      { "say", "Onward with {titled}. The wide world always opens gladly for a curious {title}." },
+    },
+    cunning = {
+      { "emote", "grins and gestures down the trail. \"Lead the way, {titled} - show us those secret {title} routes!\"", "CHUCKLE" },
+      { "say", "Let's move out, {titled}! Good fortune favors quick feet and {title} wit." },
+    },
+    grim = {
+      { "emote", "shoulders gear with a steady nod. \"Lead on, {titled}. Let's get moving before dark.\"", "NOD" },
+      { "say", "Onward, {titled}. Stay behind the blades if trouble jumps out." },
+    },
+    jovial = {
+      { "emote", "hops forward with a bright wave. \"Adventure time with {titled}! Let's go explore, {pal}!\"", "CHEER" },
+      { "say", "Onward and upward, {titled}! Every mile is merrier with our favorite {title}!" },
+    },
+    spiritual = {
+      { "emote", "lifts a gentle blessing for the trail. \"Step forth gladly with {titled}; {spirits} walk beside us.\"", "BOW" },
+      { "say", "Let us journey onward alongside {titled}, carrying warm {title} grace down the road." },
+    },
+  },
+  welcome = {
+    honorable = {
+      { "emote", "bows with bright hospitality. \"Welcome to our hall, {titled}! A lively {title} enriches every hearth.\"", "BOW" },
+      { "say", "Warmest welcome to {titled}! Proud to count such fine {title} spirit among us.", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "cheers and claps warmly. \"WHOA! {titled} just moved in! Break out the festival mugs!\"", "CHEER" },
+      { "say", "Welcome aboard, {titled}! Guild nights just got ten times livelier with our new {title}!", "APPLAUD" },
+    },
+    mystic = {
+      { "emote", "bows with gentle delight. \"Our circle brightens at the arrival of {titled}. Welcome home.\"", "BOW" },
+      { "say", "Welcome among us, {titled}; rare {title} artistry brings fresh harmony here." },
+    },
+    cunning = {
+      { "emote", "applauds with a pleased grin. \"Welcome in, {titled}! Smart guild keeps a talented {title} close.\"", "APPLAUD" },
+      { "say", "Glad to have {titled} on board! Pull up a chair and share your {title} wisdom.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "offers an approving welcome nod. \"Welcome, {titled}. Good to have someone with {title} craft around camp.\"", "NOD" },
+      { "say", "Glad you joined us, {titled}. Make yourself at home by the fire." },
+    },
+    jovial = {
+      { "emote", "waves both hands in a happy cheer. \"Welcome home, {titled}! So excited to have our sweet {title} here!\"", "CHEER" },
+      { "say", "Hooray and welcome, {titled}! Grab a warm seat and tell us everything, {pal}!", "WAVE" },
+    },
+    spiritual = {
+      { "emote", "bows in serene hospitality. \"Welcome to our hearth, {titled}. May {spirits} bless your company.\"", "BOW" },
+      { "say", "Peace and warm welcome to {titled}; your gentle {title} light gladdens our hall." },
+    },
+  },
+  buff = {
+    honorable = {
+      { "emote", "weaves a crisp protective charm with a bow. \"A sturdy ward for {titled} on every journey.\"", "BOW" },
+      { "say", "Take this blessing, {titled}; may it guard our valued {title} out in {land}.", "WAVE" },
+    },
+    boisterous = {
+      { "emote", "grins as bright sparks swirl around %t. \"Fresh magic sparkle for {titled}! Looking sharp, {pal}!\"", "CHEER" },
+      { "say", "Powered up and glowing, {titled}! Go dazzle the realm with that {title} style!" },
+    },
+    mystic = {
+      { "emote", "traces a delicate sigil toward %t. \"A bright enchantment for {titled}, clear as spring water.\"" },
+      { "say", "Carry this gentle charm, {titled}; may it buoy your {title} travels." },
+    },
+    cunning = {
+      { "emote", "flicks a tidy buff with a playful wink. \"A little extra sparkle for {titled} - on the house.\"", "CHUCKLE" },
+      { "say", "All topped up, {titled}. Gotta keep our favorite {title} in peak shape." },
+    },
+    grim = {
+      { "emote", "sets a solid ward with a nod. \"There you go, {titled}. Should keep the nastier bites off.\"", "NOD" },
+      { "say", "Ward is up on {titled}. Stay safe out there." },
+    },
+    jovial = {
+      { "emote", "sends a cheerful shimmer and wave. \"Fresh buff for {titled}! Keep shining bright, {pal}!\"", "WAVE" },
+      { "say", "Sparkling and ready, {titled}! Nothing dims a freshly buffed {title}!" },
+    },
+    spiritual = {
+      { "emote", "raises a serene blessing over %t. \"May {spirits} brighten and shelter the path of {titled}.\"", "BOW" },
+      { "say", "Receive the gentle grace of {spirits}, {titled}, to bless your {title} steps." },
+    },
+  },
+}
+
+-- ================================================================ GENERAL ==
+-- Universal title-respect fallback: honors any equipped title (city/faction, raid, cosmic, or custom WoW Forever).
+CL.TITLE_LINES.general = {
+  hello = {
+    honorable = {
+      { "emote", "offers a respectful bow. \"Well met, {titled}. A title earned is a story carried with pride.\"", "BOW" },
+      { "say", "Greetings, {titled}. You bear the {title} name with unmistakable dignity.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins wide and waves heartily. \"Hey, look who strolled in - {titled}! Love that {title} badge!\"", "WAVE" },
+      { "say", "Hail to {titled}! Always a blast running into someone rocking the {title} name!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "inclines the head thoughtfully. \"Names carry weight in the weave - well met, {titled}.\"", "BOW" },
+      { "say", "Greetings, {titled}. Rare deeds echo softly behind the {title} mark." },
+    },
+    cunning = {
+      { "emote", "eyes the {title} distinction with a keen smirk. \"Well met, {titled} - reputation precedes you.\"", "SALUTE" },
+      { "say", "Good seeing {titled}! Sporting that {title} title tells me you know your way around.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "gives a quiet nod of recognition. \"{titled}. Nobody hands out titles for nothing.\"", "NOD" },
+      { "say", "Well met, {titled}. Wear that {title} name like armor." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully with a big grin. \"Hey there, {titled}! Fancy title looking sharp today, {pal}!\"", "WAVE" },
+      { "say", "Always awesome seeing {titled}! That {title} title fits you like a glove!" },
+    },
+    spiritual = {
+      { "emote", "bows with serene respect. \"Peace to you, {titled}. May {spirits} honor the deeds behind your name.\"", "BOW" },
+      { "say", "Greetings, {titled}. Walk humbly and proudly beneath the {title} honor.", "WAVE" },
+    },
+  },
+  bye = {
+    honorable = {
+      { "emote", "renders a courteous parting bow. \"{Farewell}, {titled}. Carry the {title} name with honor.\"", "BOW" },
+      { "say", "Safe travels to {titled}; may every road respect the {title} crest.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "waves a big farewell. \"See you around, {titled}! Go add another tall tale to that {title} name!\"", "WAVE" },
+      { "say", "Catch you next round, {titled}! Keep flashing that {title} flair across {land}!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "traces a calm farewell ward. \"May bright paths open ahead of {titled}.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. May the {title} chronicle gain new brilliance on your road." },
+    },
+    cunning = {
+      { "emote", "tips two fingers in a sharp farewell. \"Stay slick, {titled}. Keep that {title} name turning heads.\"", "SALUTE" },
+      { "say", "Until next time, {titled}; let that {title} reputation keep the pests back." },
+    },
+    grim = {
+      { "emote", "offers a brief parting nod. \"Watch your back out there, {titled}.\"", "NOD" },
+      { "say", "{Farewell}, {titled}. Keep the {title} name standing." },
+    },
+    jovial = {
+      { "emote", "waves warmly down the trail. \"Safe travels, {titled}! Catch you at the next campfire, {pal}!\"", "WAVE" },
+      { "say", "Bye for now, {titled}! Keep shining bright with that {title} badge!" },
+    },
+    spiritual = {
+      { "emote", "bows gently in farewell. \"May {spirits} walk closely beside {titled} until we meet again.\"", "BOW" },
+      { "say", "{Farewell}, {titled}. Go in quiet grace beneath the {title} mantle.", "WAVE" },
+    },
+  },
+  thanks = {
+    honorable = {
+      { "emote", "bows in sincere gratitude. \"My thanks to {titled}; true grace backs that {title} title.\"", "BOW" },
+      { "say", "I owe you thanks, {titled}. Deeds like yours give the {title} name its shine.", "THANK" },
+    },
+    boisterous = {
+      { "emote", "claps loudly with a booming grin. \"That is the {title} magic right there! Thanks a ton, {titled}!\"", "APPLAUD" },
+      { "say", "Ha! You rock, {titled}! Living up to that {title} rep in style, {pal}!", "CHEER" },
+    },
+    mystic = {
+      { "emote", "inclines the head gratefully. \"Generosity worthy of {titled}; my warm gratitude.\"", "BOW" },
+      { "say", "Thank you, {titled}. The {title} distinction rests on worthy shoulders.", "THANK" },
+    },
+    cunning = {
+      { "emote", "flashes an impressed wink. \"Smooth move, {titled}. Clearly that {title} badge is not just for show.\"", "CHUCKLE" },
+      { "say", "Much appreciated, {titled}; I knew a bearer of the {title} mark would come through.", "THANK" },
+    },
+    grim = {
+      { "emote", "gives a rare approving nod. \"Good work, {titled}. You live up to the {title} name.\"", "NOD" },
+      { "say", "Thanks, {titled}. Reliable hands are rare out here.", "THANK" },
+    },
+    jovial = {
+      { "emote", "beams and salutes cheerfully. \"You are amazing, {titled}! Big heartfelt thanks, {pal}!\"", "SALUTE" },
+      { "say", "Thank you kindly, {titled}! That {title} charm saved the day!", "THANK" },
+    },
+    spiritual = {
+      { "emote", "presses a palm to the heart warmly. \"May {spirits} bless the kindness of {titled}.\"", "BOW" },
+      { "say", "Deep thanks to {titled}. Generosity is the truest jewel in the {title} crown.", "THANK" },
+    },
+  },
+  yw = {
+    honorable = {
+      { "emote", "bows politely with steady poise. \"Think nothing of it, {titled}. Always an honor to help.\"", "BOW" },
+      { "say", "You are welcome, {titled}; courtesy befits the {title} name.", "NOD" },
+    },
+    boisterous = {
+      { "emote", "laughs warmly and waves it off. \"Anytime, {titled}! Happy to back up that {title} banner!\"", "LAUGH" },
+      { "say", "No trouble at all, {titled}! Keep strutting that proud {title} style, {pal}!" },
+    },
+    mystic = {
+      { "emote", "offers a serene nod. \"Freely given to {titled}; good turns circle back in time.\"", "BOW" },
+      { "say", "No thanks needed, {titled}. May your {title} journey flow smoothly." },
+    },
+    cunning = {
+      { "emote", "winks smoothly. \"Forget it, {titled} - always pays to stay on good terms with the {title} crowd.\"", "CHUCKLE" },
+      { "say", "Anytime, {titled}. Chalk it up as mutual respect between savvy travelers." },
+    },
+    grim = {
+      { "emote", "gives a curt nod. \"No need, {titled}. Just keep moving.\"", "NOD" },
+      { "say", "Forget it, {titled}. Earn the next round out there." },
+    },
+    jovial = {
+      { "emote", "grins brightly and waves. \"Happy to help {titled} anytime at all, {pal}!\"", "WAVE" },
+      { "say", "My pleasure, {titled}! Always fun pitching in for someone with that {title} sparkle!" },
+    },
+    spiritual = {
+      { "emote", "bows gently. \"Be at peace, {titled}; what {spirits} offer, we pass onward.\"", "BOW" },
+      { "say", "You are most welcome, {titled}. May grace attend your {title} path." },
+    },
+  },
+  grats = {
+    honorable = {
+      { "emote", "applauds with a crisp salute. \"Well earned, {titled}! Another fine honor beside the {title} name!\"", "SALUTE" },
+      { "say", "Congratulations, {titled}! Truly fitting of the {title} distinction!", "CONGRATULATE" },
+    },
+    boisterous = {
+      { "emote", "raises a booming cheer. \"WOOHOO! {titled} does it again! Pour a round for the {title} legend!\"", "CHEER" },
+      { "say", "Huge grats to {titled}! Adding fresh shine to that {title} badge!", "APPLAUD" },
+    },
+    mystic = {
+      { "emote", "applauds softly as faint runes gleam. \"A bright achievement for {titled}. Well done.\"", "APPLAUD" },
+      { "say", "Congratulations, {titled}; another worthy line etched beside the {title} title." },
+    },
+    cunning = {
+      { "emote", "claps twice with a slick grin. \"Nice win, {titled}! Collecting accolades like silver coins.\"", "APPLAUD" },
+      { "say", "Grats, {titled}! Keeping that {title} reputation polished and pricey.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "nods firmly in respect. \"Earned cleanly, {titled}. Solid win.\"", "NOD" },
+      { "say", "Well done, {titled}. Worthy of that {title} mark.", "CONGRATULATE" },
+    },
+    jovial = {
+      { "emote", "cheers and claps happily. \"Hooray for {titled}! Big cheers for our shining {title} star!\"", "CHEER" },
+      { "say", "Awesome grats, {titled}! You make wearing the {title} name look effortless, {pal}!", "APPLAUD" },
+    },
+    spiritual = {
+      { "emote", "lifts open palms in joyful praise. \"Praise {spirits} for the worthy triumph of {titled}!\"", "CHEER" },
+      { "say", "Blessings and warm congratulations to {titled} on this bright milestone.", "BOW" },
+    },
+  },
+  wish = {
+    honorable = {
+      { "emote", "offers a steady salute. \"Good fortune to {titled}; may the day honor the {title} name.\"", "SALUTE" },
+      { "say", "May fair winds and fine spoils find {titled} out in {land}.", "BOW" },
+    },
+    boisterous = {
+      { "emote", "pumps a fist with a loud grin. \"Go crush it, {titled}! Luck loves that {title} energy!\"", "CHEER" },
+      { "say", "Best of luck to {titled}! May every chest open wide for our {title} friend!" },
+    },
+    mystic = {
+      { "emote", "whispers a quick charm of fortune. \"May kind omens gather around {titled} today.\"" },
+      { "say", "Good fortune, {titled}; the threads tilt warmly toward the {title} crest." },
+    },
+    cunning = {
+      { "emote", "flips a lucky coin with a sly smile. \"May the rolls go high and the trouble stay low, {titled}.\"", "CHUCKLE" },
+      { "say", "Best of luck, {titled}. Let that {title} name intimidate the dice." },
+    },
+    grim = {
+      { "emote", "nods once with quiet steadiness. \"May your steel hold and your luck stay true, {titled}.\"", "NOD" },
+      { "say", "Good hunting, {titled}. Return with the prize." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully for luck. \"Fingers crossed for {titled}! Go score something epic, {pal}!\"", "CHEER" },
+      { "say", "Sending top luck to {titled}! May fortune smile bright on that {title} badge!" },
+    },
+    spiritual = {
+      { "emote", "bows in quiet prayer. \"May {spirits} watch over every turn of the road for {titled}.\"", "BOW" },
+      { "say", "Go with the gentle blessing of {spirits}, {titled}; may fortune meet your stride." },
+    },
+  },
+  rest = {
+    honorable = {
+      { "emote", "gestures courteously toward camp. \"Take a brief rest by the fire, {titled}.\"", "NOD" },
+      { "say", "Pause and catch your breath, {titled}; wisdom honors the quiet moment." },
+    },
+    boisterous = {
+      { "emote", "grins and pats a log by the fire. \"Grab a snack, {titled}! Even {title} legends need fuel!\"", "LAUGH" },
+      { "say", "Short break time, {titled}! Top off and swap a story about earning that {title} title!" },
+    },
+    mystic = {
+      { "emote", "settles calmly beside the warm glow. \"Rest a moment in stillness, {titled}.\"" },
+      { "say", "Breathe easy for a spell, {titled}; calm restores every weary spirit." },
+    },
+    cunning = {
+      { "emote", "leans back with an easy smirk. \"Smart breather, {titled} - recharge now, shine later.\"", "CHUCKLE" },
+      { "say", "Take a minute, {titled}. Patch your boots and keep that {title} polish fresh." },
+    },
+    grim = {
+      { "emote", "checks gear with a short nod. \"Rest while we can, {titled}. Road gets rougher ahead.\"", "NOD" },
+      { "say", "Drink up and mend gear, {titled}. Short pause, then back at it." },
+    },
+    jovial = {
+      { "emote", "waves happily from the campfire. \"Break time, {titled}! Cozy up by the embers, {pal}!\"", "WAVE" },
+      { "say", "Catch a quick breather, {titled}! Tell us how you won that cool {title} title!" },
+    },
+    spiritual = {
+      { "emote", "bows softly toward the firelight. \"Rest in serene comfort, {titled}; let {spirits} renew you.\"", "BOW" },
+      { "say", "Pause beside the embers, {titled}; quiet gratitude mends body and mind." },
+    },
+  },
+  onward = {
+    honorable = {
+      { "emote", "salutes crisply and faces the road. \"Lead on, {titled}! We follow the {title} standard forward!\"", "SALUTE" },
+      { "say", "Onward alongside {titled}! Let us meet whatever waits ahead with pride.", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "lets out a spirited cheer. \"Time to roll with {titled}! Let's show them that {title} spirit!\"", "CHEER" },
+      { "say", "Forward march, crew! With {titled} on the trail, adventure starts now!" },
+    },
+    mystic = {
+      { "emote", "gestures smoothly toward the horizon. \"The way clears before {titled}; let us step forth.\"" },
+      { "say", "Onward beside {titled}; fresh horizons answer the {title} stride." },
+    },
+    cunning = {
+      { "emote", "grins and motions down the lane. \"After you, {titled} - let that {title} presence open the way!\"", "CHUCKLE" },
+      { "say", "Let's move, {titled}! Plenty of glory and silver waiting down the trail." },
+    },
+    grim = {
+      { "emote", "gives a curt march nod. \"Eyes ahead, {titled}. Let's move.\"", "NOD" },
+      { "say", "Onward, {titled}. No sense standing still." },
+    },
+    jovial = {
+      { "emote", "hops forward with a bright wave. \"Here we go, {titled}! Adventure waits for no one, {pal}!\"", "CHEER" },
+      { "say", "Let us roll out, {titled}! Always a great ride traveling with our {title} friend!" },
+    },
+    spiritual = {
+      { "emote", "lifts a calm blessing for the journey. \"Step forward together with {titled}; {spirits} guide our feet.\"", "BOW" },
+      { "say", "Onward in harmony beside {titled}, carrying the {title} honor ahead." },
+    },
+  },
+  welcome = {
+    honorable = {
+      { "emote", "offers a proud welcoming salute. \"Welcome to our fellowship, {titled}! The {title} name honors our hall.\"", "SALUTE" },
+      { "say", "Warmest welcome, {titled}! Proud to count the {title} crest among our own.", "CHEER" },
+    },
+    boisterous = {
+      { "emote", "cheers loudly and claps. \"HEY! {titled} just joined the party! Make room at the long table!\"", "CHEER" },
+      { "say", "Welcome aboard, {titled}! Love seeing that {title} title lighting up our roster!", "APPLAUD" },
+    },
+    mystic = {
+      { "emote", "bows with serene warmth. \"A fortunate turning brings {titled} into our circle. Welcome.\"", "BOW" },
+      { "say", "Welcome among us, {titled}; every distinct {title} thread enriches our tapestry." },
+    },
+    cunning = {
+      { "emote", "applauds with a pleased grin. \"Welcome in, {titled}. Always smart bringing that {title} prestige aboard.\"", "APPLAUD" },
+      { "say", "Glad to see {titled} join the crew! Grab a chair and settle right in.", "CHUCKLE" },
+    },
+    grim = {
+      { "emote", "gives a solid nod of welcome. \"Welcome, {titled}. Good to have proven company around the fire.\"", "NOD" },
+      { "say", "Glad you joined us, {titled}. Pull up a bench and stay sharp." },
+    },
+    jovial = {
+      { "emote", "waves cheerfully and cheers. \"Welcome home, {titled}! So happy to have our awesome {title} here!\"", "CHEER" },
+      { "say", "Big joyful welcome to {titled}! Make yourself right at home, {pal}!", "WAVE" },
+    },
+    spiritual = {
+      { "emote", "bows in open hospitality. \"Welcome to our hearth, {titled}. May {spirits} bless your stay.\"", "BOW" },
+      { "say", "Peace and welcome to {titled}; our hall shines brighter for the {title} honor you carry." },
+    },
+  },
+  buff = {
+    honorable = {
+      { "emote", "weaves a crisp protective boon with a bow. \"Strength to {titled} - worthy of the {title} name.\"", "BOW" },
+      { "say", "Take this ward, {titled}; may it guard the {title} banner on every road.", "SALUTE" },
+    },
+    boisterous = {
+      { "emote", "grins as bright magic wraps %t. \"Fresh boost for {titled}! Keep that {title} glow blazing!\"", "CHEER" },
+      { "say", "All powered up, {titled}! Go show {land} what that {title} title means, {pal}!" },
+    },
+    mystic = {
+      { "emote", "channels a clear rune toward %t. \"A steady enchantment for {titled}, tuned with care.\"" },
+      { "say", "Receive this ward, {titled}; may its weave bolster every step ahead." },
+    },
+    cunning = {
+      { "emote", "flicks a tidy charm with a wink. \"A little extra polish for {titled} - keeps the {title} badge gleaming.\"", "CHUCKLE" },
+      { "say", "Topped you up, {titled}. Go put that extra spark to clever use." },
+    },
+    grim = {
+      { "emote", "sets a sturdy ward with a curt nod. \"There, {titled}. Should keep you standing.\"", "NOD" },
+      { "say", "Ward is up on {titled}. Put it to work." },
+    },
+    jovial = {
+      { "emote", "sends a bright shimmer and cheerful wave. \"Fresh sparkle for {titled}! Go get 'em, {pal}!\"", "WAVE" },
+      { "say", "All buffed and shiny, {titled}! Nothing dims that {title} luster!" },
+    },
+    spiritual = {
+      { "emote", "raises a serene blessing over %t. \"May {spirits} fortify and shelter {titled} on the road.\"", "BOW" },
+      { "say", "Receive this quiet grace, {titled}, to sustain the {title} journey." },
     },
   },
 }

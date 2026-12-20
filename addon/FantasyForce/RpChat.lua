@@ -651,6 +651,74 @@ function rp.targetLevelTier(sit)
   return R.levelTier(myLvl, targetLvl, maxLvl)
 end
 
+local function trimTitle(s)
+  return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function cleanBareTitle(raw)
+  local t = trimTitle(raw)
+  local low = string.lower(t)
+  if low:sub(1, 7) == "of the " and #t > 7 then
+    t = trimTitle(t:sub(8))
+  elseif low:sub(1, 3) == "of " and #t > 3 then
+    t = trimTitle(t:sub(4))
+  elseif low:sub(1, 4) == "the " and #t > 4 then
+    t = trimTitle(t:sub(5))
+  end
+  return t
+end
+
+-- Extracts an active player title by comparing UnitName (name) and UnitPVPName (pvpName), supporting both prefix
+-- ("High Warlord Thrall") and suffix ("Thrall, Hand of A'dal", "Thrall of the Horde", "Thrall the Explorer",
+-- "Thrall Jenkins") formats. Returns { title, raw, titled, pos, bucket } or nil when untitled, invalid, or secret.
+function rp.extractTitle(name, pvpName)
+  if isSecret(name) or isSecret(pvpName) then return nil end
+  if type(name) ~= "string" or type(pvpName) ~= "string" then return nil end
+  local n = trimTitle(name)
+  local p = trimTitle(pvpName)
+  if n == "" or p == "" or p == n or #p <= #n then return nil end
+  local nLen = #n
+  local pos, raw
+  if p:sub(1, nLen) == n then
+    local sep = p:sub(nLen + 1, nLen + 1)
+    if sep == "," or sep == " " or sep == "\t" then
+      raw = trimTitle(p:sub(nLen + 1):gsub("^%s*,%s*", ""))
+      pos = "suffix"
+    end
+  end
+  if not pos and p:sub(-nLen) == n then
+    local sep = p:sub(#p - nLen, #p - nLen)
+    if sep == " " or sep == "\t" or sep == "," then
+      raw = trimTitle(p:sub(1, #p - nLen):gsub("%s*,%s*$", ""))
+      pos = "prefix"
+    end
+  end
+  if not pos or not raw or raw == "" then return nil end
+  local clean = cleanBareTitle(raw)
+  if clean == "" then clean = raw end
+  local bucket = R.titleBucket and R.titleBucket(clean) or "general"
+  return { title = clean, raw = raw, titled = p, pos = pos, bucket = bucket }
+end
+
+-- Active title info ({ title, raw, titled, pos, bucket }) for a friendly other player target (or smart-buffed
+-- party/raid unit); nil for untitled players, NPCs, self, enemies, missing targets, or secret values.
+function rp.targetTitleFor(sit)
+  local unit = targetUnitFor(sit)
+  if not unit then return nil end
+  local isP = try(UnitIsPlayer, unit)
+  if isSecret(isP) or not isP then return nil end
+  local isSelf = try(UnitIsUnit, unit, "player")
+  if isSecret(isSelf) or isSelf then return nil end
+  local foe = try(UnitCanAttack, "player", unit)
+  if not isSecret(foe) and foe then return nil end
+  local rawName = try(UnitName, unit)
+  if isSecret(rawName) or type(rawName) ~= "string" or rawName == "" then return nil end
+  if type(UnitPVPName) ~= "function" then return nil end
+  local rawPvp = try(UnitPVPName, unit)
+  if isSecret(rawPvp) or type(rawPvp) ~= "string" or rawPvp == "" then return nil end
+  return rp.extractTitle(rawName, rawPvp)
+end
+
 -- ------------------------------------------------------------ vendors --
 -- Vendor / merchant NPC detection: zero auto-chat on MERCHANT_SHOW, zero fields/frames attached to MerchantFrame,
 -- 20-second grace window after MERCHANT_CLOSED, and pcall+secret-guarded C_TooltipInfo subname keyword matching.
@@ -779,7 +847,7 @@ end
 -- its animation a moment after. alt: the action alone, as /e; a line of speech alone sends an action from sit instead.
 -- Every message goes from this same press. Nil when it went, else the line to print. A grats that named someone names
 -- them only once (RpGrats).
-function rp.say(line, where, alt, sit, cast)
+function rp.say(line, where, alt, sit, cast, titleInfo)
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
   local target = playerTarget or (type(vendorTarget) == "string" and vendorTarget or nil)
@@ -788,11 +856,15 @@ function rp.say(line, where, alt, sit, cast)
     line = R.actionFor(sit, nil, target)
     if not line then return "Alt sends an emote, and " .. str(sit and sit.label or "this") .. " has none." end
   end
+  local targetTitle = titleInfo
+  if targetTitle == nil and playerTarget and rp.targetTitleFor then
+    targetTitle = rp.targetTitleFor(sit)
+  end
   local inInst = try(IsInInstance)
   inInst = (not isSecret(inInst)) and inInst == true
   local single = (cast and not inInst) and true or false
   for _, m in ipairs(R.outgoing(line, where, alt, single)) do
-    local ok, why = chat.send(R.withTarget(m.text, target), m.chatType, nil, true)
+    local ok, why = chat.send(R.withTarget(m.text, target, targetTitle), m.chatType, nil, true)
     if not ok then return rp.whyNot(why) end
   end
   if playerTarget and R.named(line) and type(sit) == "table" and sit.key == "grats" and ns.RpGrats then ns.RpGrats.done(playerTarget) end
@@ -827,10 +899,11 @@ function rp.send(key, n, shift, alt, cast)
   end
   local playerTarget = rp.targetFor(sit)
   local vendorTarget = (not playerTarget) and rp.vendorTargetFor(sit) or nil
+  local targetTitle = playerTarget and rp.targetTitleFor(sit) or nil
   local levelTier = playerTarget and rp.targetLevelTier(sit) or nil
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, rp.targetRaceFor(sit), rp.targetFormFor(sit), levelTier, vendorTarget)
+  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, rp.targetRaceFor(sit), rp.targetFormFor(sit), levelTier, vendorTarget, targetTitle)
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
-  return rp.say(line, rp.channel(shift, sit), alt, sit, cast)
+  return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle)
 end
 
 function rp.shift() return try(IsShiftKeyDown) and not rp.shiftTaken and true or false end

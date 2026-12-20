@@ -417,6 +417,24 @@ function V.vendorLines(who, kind)
   return made(raw, who)
 end
 
+-- Target player title-respect RP lines (RpContextLines.lua's CL.TITLE_LINES[bucket][kind][voice]) for who speaking
+-- to a titled player in bucket ("warlord", "soldier", "craft", "general") and context kind (hello, bye, thanks, yw,
+-- grats, wish, rest, onward, welcome, buff), shaped in who's voice, race words, spec/school tokens and accent.
+-- Falls back to "general" if bucket has no entries; returns {} when none.
+function V.titleLines(who, bucket, kind)
+  local CL = type(ns) == "table" and ns.RpContextLines
+  local TL = CL and type(CL.TITLE_LINES) == "table" and CL.TITLE_LINES
+  if not (TL and type(who) == "table" and type(bucket) == "string" and type(kind) == "string") then return {} end
+  local byKind = TL[bucket] or TL.general
+  local byVoice = type(byKind) == "table" and byKind[kind]
+  local raw = inVoice(byVoice, who.voice)
+  if not raw and bucket ~= "general" and type(TL.general) == "table" then
+    raw = inVoice(TL.general[kind], who.voice)
+  end
+  if not raw then return {} end
+  return made(raw, who)
+end
+
 -- A voice's set for a character, made: who = { voice, race, strength, class, raceName, flair, faction }. Situations { key,
 -- label, icon, lines { kind, text, anim }, action, flyout } in order: the class's first ones, the shared ones with the
 -- class's others after No. A fresh copy (callers may change it). flair: the race's lines marked flair = true (the

@@ -55,6 +55,7 @@ end
 
 R.BANTER_CHANCE = 0.35
 R.FORM_BANTER_CHANCE = 0.35
+R.TITLE_CHANCE = 0.35
 R.LEVEL_TIER_CHANCE = 0.35
 R.BANTER_KIND = {
   hello = "hello", bye = "bye", thanks = "thanks", yw = "yw", sorry = "sorry", laugh = "laugh", yes = "yes", no = "no", grats = "grats", wish = "wish", rest = "rest", onward = "onward",
@@ -65,6 +66,16 @@ R.BANTER_KIND = {
   mark = "buff", thorns = "buff", innervate = "buff",
   blessing = "buff", blessings = "buff", might = "buff", wisdom = "buff", kings = "buff", protection = "buff",
   waterwalk = "buff", buff = "buff",
+}
+R.TITLE_KIND = {
+  hello = "hello", bye = "bye", thanks = "thanks", yw = "yw",
+  grats = "grats", wish = "wish", rest = "rest", onward = "onward", welcome = "welcome",
+  buff = "buff", water = "buff", food = "buff",
+  intellect = "buff", arcaneintellect = "buff",
+  fortitude = "buff", shield = "buff", spirit = "buff", shadowprot = "buff", fearward = "buff",
+  mark = "buff", motw = "buff", thorns = "buff", innervate = "buff",
+  blessing = "buff", blessings = "buff", might = "buff", wisdom = "buff", kings = "buff", protection = "buff",
+  waterwalk = "buff", portal = "buff", summon = "buff", heal = "buff", res = "buff",
 }
 R.LEVEL_TIER_KIND = {
   hello = "hello", bye = "bye", thanks = "thanks", yw = "yw",
@@ -101,6 +112,50 @@ function R.levelTier(myLvl, targetLvl, maxLvl)
     return "hero"
   end
   return nil
+end
+
+local TITLE_CRAFT_FIRST = { "flame warden", "flame keeper" }
+local TITLE_WARLORD = {
+  "high warlord", "warlord", "lieutenant general", "general", "champion of the naaru", "champion",
+  "centurion", "legionnaire", "blood guard", "stone guard", "grand marshal", "field marshal", "marshal",
+  "lieutenant commander", "commander", "knight%-champion", "knight%-captain", "scarab lord", "gladiator",
+  "conqueror", "justicar", "vanquisher", "hand of a'dal", "immortal", "undying", "kingslayer", "bane",
+  "herald", "celestial", "death's demise", "obsidian slayer", "grand crusader",
+}
+local TITLE_SOLDIER = {
+  "scout", "grunt", "senior sergeant", "first sergeant", "master sergeant", "sergeant", "private",
+  "corporal", "knight%-lieutenant", "knight", "crusader", "argent", "guardian", "warden", "sentinel",
+  "defender", "challenger", "rival", "duelist",
+}
+local TITLE_CRAFT = {
+  "chef", "salty", "jenkins", "explorer", "loremaster", "ambassador", "diplomat", "patron", "matron",
+  "noble", "merrymaker", "brewmaster", "flame warden", "flame keeper", "elder", "love fool", "hallowed",
+  "pilgrim", "professor", "artisan", "master", "assistant",
+}
+
+local function matchTitleList(padded, list)
+  for _, pat in ipairs(list) do
+    if padded:find("[^%a]" .. pat .. "[^%a]") then return true end
+  end
+  return false
+end
+
+-- Classifies an extracted player title into a conversational respect bucket:
+--   "warlord"  high military / prestige / raid ranks
+--   "soldier"  junior/mid military & guild-frontline ranks
+--   "craft"    fun / cozy / civic / trade / exploration titles
+--   "general"  universal fallback for any other title (including custom WoW Forever titles)
+--   nil        when title is missing, empty, non-string, or secret.
+function R.titleBucket(title)
+  if isSecretVal(title) or type(title) ~= "string" then return nil end
+  local t = (title:gsub("^%s+", ""):gsub("%s+$", ""))
+  if t == "" then return nil end
+  local padded = " " .. strlower(t) .. " "
+  if matchTitleList(padded, TITLE_CRAFT_FIRST) then return "craft" end
+  if matchTitleList(padded, TITLE_WARLORD) then return "warlord" end
+  if matchTitleList(padded, TITLE_SOLDIER) then return "soldier" end
+  if matchTitleList(padded, TITLE_CRAFT) then return "craft" end
+  return "general"
 end
 
 -- The game's animated emotes a line may play (DoEmote tokens), as they're shown in the editor. TALK / TALKEX / TALKQ
@@ -402,7 +457,7 @@ end
 -- with what's sent) is held by its id instead. Returns the line and its place.
 -- target: a player's name when one is targeted: the lines naming the target (%t) come from their own bag, when the
 -- situation has any; with no target such a line never comes (nil when every line names one).
-function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget)
+function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTier, vendorTarget, targetTitle)
   local V = voices()
   local vendorKind = vendorTarget and type(sit) == "table" and R.VENDOR_KIND[sit.key]
   if vendorKind and V and V.vendorLines then
@@ -431,6 +486,19 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
       return R.next(db, who, { key = sit.key .. "@banter:" .. targetRace, lines = bLines }, rng, target)
     end
   end
+  local titleBucket
+  if type(targetTitle) == "table" then
+    titleBucket = targetTitle.bucket or R.titleBucket(targetTitle.title or targetTitle.raw)
+  elseif type(targetTitle) == "string" and targetTitle ~= "" then
+    titleBucket = R.titleBucket(targetTitle)
+  end
+  local titleKind = target and titleBucket and type(sit) == "table" and R.TITLE_KIND[sit.key]
+  if titleKind and V and V.titleLines then
+    local tLines = V.titleLines(R.who(who), titleBucket, titleKind)
+    if #tLines > 0 and ((rng or math.random)() < R.TITLE_CHANCE) then
+      return R.next(db, who, { key = sit.key .. "@title:" .. titleBucket, lines = tLines }, rng, target)
+    end
+  end
   local levelKind = target and targetLevelTier and type(sit) == "table" and R.LEVEL_TIER_KIND[sit.key]
   if levelKind and V and V.levelLines then
     local lLines = V.levelLines(R.who(who), targetLevelTier, levelKind)
@@ -445,7 +513,7 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   local pick, bagKey = plain, sit.key
   if target and #named > 0 then
     local isBanter = sit.key:find("@banter:", 1, true) or sit.key:find("@form:", 1, true)
-      or sit.key:find("@tier:", 1, true) or sit.key:find("@vendor", 1, true)
+      or sit.key:find("@title:", 1, true) or sit.key:find("@tier:", 1, true) or sit.key:find("@vendor", 1, true)
     pick, bagKey = named, isBanter and sit.key or (sit.key .. "@target")
   end
   if #pick == 0 then return nil end
@@ -783,10 +851,26 @@ function R.outgoing(line, chat, alt, single)
   return out
 end
 
--- Whether a line names the target (holds %t), and its text with the target's name put in.
-function R.named(line) return type(line) == "table" and type(line.text) == "string" and line.text:find("%%t") ~= nil end
-function R.withTarget(text, name)
-  return (tostring(text or ""):gsub("%%t", function() return tostring(name or "") end))
+-- Whether a line names the target (holds %t, {titled}, or {title}), and its text with the target's name/title put in.
+function R.named(line)
+  if type(line) ~= "table" or type(line.text) ~= "string" then return false end
+  return line.text:find("%%t") ~= nil or line.text:find("{titled}", 1, true) ~= nil or line.text:find("{title}", 1, true) ~= nil
+end
+function R.withTarget(text, name, titleInfo)
+  local n = tostring(name or "")
+  local titled, title = n, ""
+  if type(titleInfo) == "table" then
+    if type(titleInfo.titled) == "string" and titleInfo.titled ~= "" then titled = titleInfo.titled end
+    if type(titleInfo.title) == "string" then title = titleInfo.title end
+  elseif type(titleInfo) == "string" and titleInfo ~= "" then
+    title = titleInfo
+    titled = n ~= "" and (titleInfo .. " " .. n) or titleInfo
+  end
+  local s = tostring(text or "")
+  s = s:gsub("{titled}", function() return titled end)
+  s = s:gsub("{title}", function() return title end)
+  s = s:gsub("%%t", function() return n end)
+  return s
 end
 
 -- A line of sit's to send with Alt (one with an action), for a speech-only line: any but those naming a target when
