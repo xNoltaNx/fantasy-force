@@ -288,6 +288,7 @@ function FA.isFirstAidOpen()
 end
 
 function FA.replacesFirstAid()
+  if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then return false end
   return not (type(FantasyForceCharDB) == "table" and FantasyForceCharDB.firstAidUiReplace == false)
 end
 
@@ -2681,6 +2682,10 @@ function FA.isOpen()
 end
 
 function FA.placeReopenIcon()
+  if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then
+    if FA.reopenIcon then FA.reopenIcon:Hide() end
+    return
+  end
   local w = FA.window
   local anchor
   if w and w.folded and FA.atFirstAid and FA.isFirstAidOpen() then
@@ -2808,7 +2813,7 @@ function FA.setReplacesFirstAid(on)
     FantasyForceCharDB.firstAidUiReplace = false
   end
   if FA.atFirstAid and FA.isFirstAidOpen() then
-    if on and not inCombat() then
+    if FA.replacesFirstAid() and not inCombat() then
       FA.blizzardFallback = false
       enforceOverride()
       FA.open()
@@ -2816,6 +2821,15 @@ function FA.setReplacesFirstAid(on)
       restoreAllBlizzard()
       FA.close()
     end
+  end
+  pcall(FA.placeReopenIcon)
+end
+
+function FA.syncGlobalProfPref()
+  if FA.atFirstAid and FA.isFirstAidOpen() and FA.replacesFirstAid() and not inCombat() then
+    FA.blizzardFallback = false
+    enforceOverride()
+    FA.open()
   end
   pcall(FA.placeReopenIcon)
 end

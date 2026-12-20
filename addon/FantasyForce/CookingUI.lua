@@ -508,6 +508,7 @@ COOK.anim = {
 }
 
 function COOK.replacesCooking()
+  if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then return false end
   return not (type(FantasyForceCharDB) == "table" and FantasyForceCharDB.cookingUiReplace == false)
 end
 
@@ -3361,6 +3362,10 @@ function COOK.isOpen()
 end
 
 function COOK.placeReopenIcon()
+  if ns.ff and ns.ff.useBlizzardProfFrames and ns.ff.useBlizzardProfFrames() then
+    if COOK.reopenIcon then COOK.reopenIcon:Hide() end
+    return
+  end
   local anchor = (COOK.atCooking and COOK.blizzardFallback) and visibleBlizzardFrame() or nil
   if not anchor then
     if COOK.reopenIcon then COOK.reopenIcon:Hide() end
@@ -3500,7 +3505,7 @@ function COOK.setReplacesCooking(on)
   if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
   if on then FantasyForceCharDB.cookingUiReplace = nil else FantasyForceCharDB.cookingUiReplace = false end
   if COOK.atCooking then
-    if on and not inCombat() then
+    if COOK.replacesCooking() and not inCombat() then
       COOK.blizzardFallback = false
       enforceOverride()
       COOK.open()
@@ -3508,6 +3513,15 @@ function COOK.setReplacesCooking(on)
       for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
       COOK.close()
     end
+  end
+  COOK.placeReopenIcon()
+end
+
+function COOK.syncGlobalProfPref()
+  if COOK.atCooking and COOK.replacesCooking() and not inCombat() then
+    COOK.blizzardFallback = false
+    enforceOverride()
+    COOK.open()
   end
   COOK.placeReopenIcon()
 end

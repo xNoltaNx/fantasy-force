@@ -6671,6 +6671,7 @@ local COMMANDS = {
   { "/ff ledger", "Trade Ledger (player mats and returns)" },
   { "/ff loot rare | epic", "Raid loot to record" },
   { "/ff minimap off | on", "Minimap button" },
+  { "/ff profui [blizzard|custom]", "Use Blizzard's or custom profession frames" },
   { "/ff scale", "Reset window size (corner grip scales it)" },
   { "/ff status", "Summary in chat" },
   { "/ff help", "This list in chat" },
@@ -6907,6 +6908,59 @@ function cmd.minimap(show)
   return show and "the minimap button is back." or "the minimap button is hidden: /ff minimap on brings it back."
 end
 
+-- Global account-wide switch: disable all custom Fantasy Force profession windows
+-- (Cooking, First Aid, and all 7 primary professions) and use Blizzard's default frames instead.
+local function useBlizzardProfFrames()
+  return initDB().useBlizzardProfFrames == true
+end
+
+local function setUseBlizzardProfFrames(on)
+  local flag = on and true or false
+  initDB().useBlizzardProfFrames = flag and true or nil
+  if flag then
+    if ns.cookingUI and ((ns.cookingUI.isOpen and ns.cookingUI.isOpen()) or ns.cookingUI.atCooking) then
+      if ns.cookingUI.showBlizzardUI then pcall(ns.cookingUI.showBlizzardUI) end
+    end
+    if ns.firstAidUI and ((ns.firstAidUI.isOpen and ns.firstAidUI.isOpen()) or ns.firstAidUI.atFirstAid) then
+      if ns.firstAidUI.showBlizzardUI then pcall(ns.firstAidUI.showBlizzardUI) end
+    end
+    if ns.profStudio and ((ns.profStudio.isOpen and ns.profStudio.isOpen())
+        or (type(ns.profStudio.session) == "table" and ns.profStudio.session.open)) then
+      if ns.profStudio.showBlizzardUI then pcall(ns.profStudio.showBlizzardUI) end
+    end
+  else
+    if ns.cookingUI and ns.cookingUI.syncGlobalProfPref then pcall(ns.cookingUI.syncGlobalProfPref) end
+    if ns.firstAidUI and ns.firstAidUI.syncGlobalProfPref then pcall(ns.firstAidUI.syncGlobalProfPref) end
+    if ns.profStudio and ns.profStudio.syncGlobalProfPref then pcall(ns.profStudio.syncGlobalProfPref) end
+  end
+  if panel.refreshOptions then pcall(panel.refreshOptions) end
+  ui.changed()
+  return flag
+end
+
+function cmd.profui(arg)
+  local a = str(arg):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if a == "" or a == "status" then
+    if useBlizzardProfFrames() then
+      return "Profession frames: using Blizzard's default frames (/ff profui custom to re-enable custom UIs)."
+    end
+    return "Profession frames: using custom Fantasy Force frames (/ff profui blizzard to use Blizzard's)."
+  elseif a == "blizzard" or a == "blizz" or a == "on" or a == "default" then
+    setUseBlizzardProfFrames(true)
+    return "Profession frames: using Blizzard's default frames (custom profession UIs disabled)."
+  elseif a == "custom" or a == "ff" or a == "off" then
+    setUseBlizzardProfFrames(false)
+    return "Profession frames: using custom Fantasy Force frames (per-profession settings active)."
+  elseif a == "toggle" then
+    local nowBlizz = setUseBlizzardProfFrames(not useBlizzardProfFrames())
+    if nowBlizz then
+      return "Profession frames: using Blizzard's default frames (custom profession UIs disabled)."
+    end
+    return "Profession frames: using custom Fantasy Force frames (per-profession settings active)."
+  end
+  return "Usage: /ff profui [blizzard|custom] (currently: " .. (useBlizzardProfFrames() and "Blizzard" or "custom") .. ")."
+end
+
 -- ----------------------------------------------------------------- window --
 -- /ff: one window, tabs along the bottom (Bank, Crafting, Guild, Website, Options). The guild's round
 -- icon sits on its top-left corner like a portrait. The header has the character's name and the commands
@@ -7141,7 +7195,7 @@ end
 
 -- The page's sections, each a charcoal panel of its own under the one before (so one that opens its More moves the
 -- rest down), with two columns of controls. Roleplay and Force Favors share the last row, each half across.
-panel.SECTION_H = { character = 106, chat = 102, roleplay = 84, favors = 84, more = 24 }
+panel.SECTION_H = { character = 130, chat = 102, roleplay = 84, favors = 84, more = 24 }
 function panel.makeOptions(page)
   local o, LEFT, RIGHT = {}, 12, 376
   panel.options = o
@@ -7206,11 +7260,11 @@ function panel.makeOptions(page)
   if ns.bankView then
     o.bankReplace = check(s, LEFT + 148, -58, "Replace in-game bank UI", function(on) ns.bankView.setReplacesBank(on) end,
       "Replaces Blizzard's Guild Bank and (for the bank alt) Bank windows with FantasyForce's sorted view out of combat. Off: shows Blizzard's window.")
-    o.bankView = check(s, RIGHT + 22, -106, "Open the Guild Bank view at the bank", function(on) ns.bankView.setOpensAtBank(on) end,
+    o.bankView = check(s, RIGHT + 22, -130, "Open the Guild Bank view at the bank", function(on) ns.bankView.setOpensAtBank(on) end,
       "At the bank, FantasyForce's sorted Guild Bank view opens automatically. Off: only Blizzard's bank window.")
   end
   if ns.bankSort then
-    o.sortOnOpen = check(s, RIGHT + 22, ns.bankView and -130 or -106, "Sort the bank when I open it",
+    o.sortOnOpen = check(s, RIGHT + 22, ns.bankView and -154 or -130, "Sort the bank when I open it",
       function(on) ns.bankSort.setSortsOnOpen(on) end,
       "Each time you open the bank, its things and your bags go into the guild bank's order.")
   end
@@ -7219,13 +7273,16 @@ function panel.makeOptions(page)
       function(on) ns.tradeLedger.setAutoOpenOnTrade(on) end,
       "Automatically open the compact Trade Ledger drawer beside the Trade window when trading.")
   end
-  o.cookingReplace = check(s, LEFT, -82, "Replace Cooking UI", function(on)
+  o.useBlizzProf = check(s, LEFT, -82, "Use Blizzard profession frames", function(on)
+    setUseBlizzardProfFrames(on)
+  end, "Global setting: disable all custom Fantasy Force profession windows (Cooking, First Aid, Alchemy, Enchanting, Engineering, Blacksmithing, Tailoring, Leatherworking, Smelting) and use Blizzard's default frames instead.")
+  o.cookingReplace = check(s, LEFT, -106, "Replace Cooking UI", function(on)
     if ns.cookingUI and ns.cookingUI.setReplacesCooking then ns.cookingUI.setReplacesCooking(on) end
   end, "Replaces Blizzard's Cooking window with Hearth & Kettle out of combat. Off: shows Blizzard's window.")
-  o.firstAidReplace = check(s, LEFT + 174, -82, "Replace First Aid UI", function(on)
+  o.firstAidReplace = check(s, LEFT + 174, -106, "Replace First Aid UI", function(on)
     if ns.firstAidUI and ns.firstAidUI.setReplacesFirstAid then ns.firstAidUI.setReplacesFirstAid(on) end
   end, "Replaces Blizzard's First Aid window with Field Medic's Satchel out of combat. Off: shows Blizzard's window.")
-  o.profReplace = check(s, RIGHT, -82, "Replace Primary Profession UIs (All 7)", function(on)
+  o.profReplace = check(s, RIGHT, -106, "Replace Primary Profession UIs (All 7)", function(on)
     if ns.profStudio and type(ns.profStudio.keys) == "function" and type(ns.profStudio.setReplaces) == "function" then
       for _, k in ipairs(ns.profStudio.keys()) do ns.profStudio.setReplaces(k, on) end
     end
@@ -7241,9 +7298,9 @@ function panel.makeOptions(page)
       ui.tip(o.combatJuice, "Combat Juice (/ff juice)", "Arcane/Fire Mage visual & audio feedback controls and live audition panel.")
     end
   end
-  o.lootLabel = line(s, LEFT, -110, 70)
+  o.lootLabel = line(s, LEFT, -134, 70)
   o.lootLabel:SetText("Raid loot")
-  o.loot = ui.choiceRow(s, 86, -106, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
+  o.loot = ui.choiceRow(s, 86, -130, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
     { "epic", "Epic", "Record epic (purple) raid loot and better." } }, function(v) cmd.loot(v == "rare") end)
 
   s = section("chat", "Chat")
@@ -7374,11 +7431,12 @@ function panel.layoutOptions(width)
     end
     place(o.bankAlt, cs, RIGHT - 4, -58)
     place(o.tradeLedger, cs, RIGHT + 106, -58)
-    place(o.cookingReplace, cs, LEFT - 4, -82)
-    place(o.firstAidReplace, cs, LEFT + floor((RIGHT - LEFT) * 0.48) - 4, -82)
-    place(o.profReplace, cs, RIGHT - 4, -82)
-    place(o.bankView, cs, RIGHT + 18, -106)
-    place(o.sortOnOpen, cs, RIGHT + 18, o.bankView and -130 or -106)
+    place(o.useBlizzProf, cs, LEFT - 4, -82)
+    place(o.cookingReplace, cs, LEFT - 4, -106)
+    place(o.firstAidReplace, cs, LEFT + floor((RIGHT - LEFT) * 0.48) - 4, -106)
+    place(o.profReplace, cs, RIGHT - 4, -106)
+    place(o.bankView, cs, RIGHT + 18, -130)
+    place(o.sortOnOpen, cs, RIGHT + 18, o.bankView and -154 or -130)
   end
   local chs = o.chatSection
   if chs then
@@ -7424,11 +7482,24 @@ function panel.refreshOptions()
   showIf(o.bankView, viewShown)
   if o.bankReplace and ns.bankView then setChecked(o.bankReplace, ns.bankView.replacesBank()) end
   if o.tradeLedger and ns.tradeLedger then setChecked(o.tradeLedger, ns.tradeLedger.autoOpenOnTrade()) end
+  local blizzProf = useBlizzardProfFrames()
+  setChecked(o.useBlizzProf, blizzProf)
+  local function setProfSubEnabled(cb, on)
+    if not cb then return end
+    try(on and cb.Enable or cb.Disable, cb)
+    if cb.label then try(cb.label.SetAlpha, cb.label, on and 1 or 0.5) end
+  end
   local cookShown = o.cookingReplace and ns.cookingUI and type(ns.cookingUI.replacesCooking) == "function"
-  if cookShown then setChecked(o.cookingReplace, ns.cookingUI.replacesCooking()) end
+  if cookShown then
+    setChecked(o.cookingReplace, ns.cookingUI.replacesCooking())
+    setProfSubEnabled(o.cookingReplace, not blizzProf)
+  end
   showIf(o.cookingReplace, cookShown)
   local aidShown = o.firstAidReplace and ns.firstAidUI and type(ns.firstAidUI.replacesFirstAid) == "function"
-  if aidShown then setChecked(o.firstAidReplace, ns.firstAidUI.replacesFirstAid()) end
+  if aidShown then
+    setChecked(o.firstAidReplace, ns.firstAidUI.replacesFirstAid())
+    setProfSubEnabled(o.firstAidReplace, not blizzProf)
+  end
   showIf(o.firstAidReplace, aidShown)
   local profShown = o.profReplace and ns.profStudio and type(ns.profStudio.keys) == "function" and type(ns.profStudio.replaces) == "function"
   if profShown then
@@ -7437,6 +7508,7 @@ function panel.refreshOptions()
       if ns.profStudio.replaces(k) then anyOn = true break end
     end
     setChecked(o.profReplace, anyOn)
+    setProfSubEnabled(o.profReplace, not blizzProf)
   end
   showIf(o.profReplace, profShown)
   local roles = {}
@@ -11262,6 +11334,8 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
       print_(cmd.tags(msg == "tags on"))
     elseif msg == "minimap on" or msg == "minimap off" then
       print_(cmd.minimap(msg == "minimap on"))
+    elseif msg == "profui" or msg:sub(1, 7) == "profui " or msg == "blizzprof" or msg:sub(1, 10) == "blizzprof " then
+      print_(cmd.profui((typed:gsub("^%S+%s*", ""))))
     else
       print_("there's no /ff " .. msg .. ": /ff help lists the commands.")
     end
@@ -11279,7 +11353,9 @@ if type(ns) == "table" then
   ns.ff = { ui = ui, panel = panel, cmd = cmd, asks = asks, names = names, kos = kos, toxic = toxic, goat = goat,
     views = { Bank = bankWindow, Crafts = craftsWindow, Guild = guildView, Kos = kosView, Site = siteView },
     -- a craft request addressed to one crafter (the character page's enchant chevrons): see asks.requestFrom
-    requestFrom = asks.requestFrom }
+    requestFrom = asks.requestFrom,
+    useBlizzardProfFrames = useBlizzardProfFrames,
+    setUseBlizzardProfFrames = setUseBlizzardProfFrames }
   -- for Tithe.lua (loaded after this file): the pieces of this one it builds on
   ns.ffx = { initDB = initDB, num = num, secret = ns.secret, readName = readName, myGuild = myGuild, isOfficer = isOfficer,
     gameColor = gameColor, classHex = classHex, ago = ago, newFrame = newFrame, hideTooltip = hideTooltip,
