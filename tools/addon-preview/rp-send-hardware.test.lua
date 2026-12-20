@@ -99,9 +99,16 @@ local function ringFor(c, key)
   for _, rb in ipairs(c.ns.rpPieRing.buttons or {}) do
     local it = rb.item
     if it and rb.p > 0 and ((it.sit and it.sit.key == key) or (it.opt and it.opt.key == key)
-      or (it.set and it.set.name == key)) then return rb end
+      or (it.set and it.set.name == key) or it.bucketKey == key) then return rb end
   end
   error("no " .. key .. " in the nested level", 2)
+end
+local function subRingFor(c, key)
+  for _, rb in ipairs(c.ns.rpPieRing.subButtons or {}) do
+    local it = rb.item
+    if it and rb.p > 0 and ((it.sit and it.sit.key == key) or (it.opt and it.opt.key == key)) then return rb end
+  end
+  error("no " .. key .. " in the 2nd-level sub-bubble", 2)
 end
 local function lastCast(c) return c.casts and c.casts[#c.casts] end
 
@@ -212,18 +219,31 @@ do
   hold(c, "talk", true)
   check(c.ns.rpPieRing.isOpen(), "past Talk: its bubble opens")
   tick(c, 0.3)
-  toward(c, ringFor(c, "hello"))
+  do
+    local G, W = c.ns.rpPieRing, c.ns.rpWheel
+    local rx, ry = G.ringCentre()
+    mouse(c, rx, ry)
+    tick(c, 0.05)
+    local bb = ringFor(c, "greet")
+    local r = (G.cur.geo and G.cur.geo.r) or G.radius(#G.cur.angles)
+    local far = r + W.BTN / 2 + 18
+    mouse(c, rx + math.sin(bb.angle) * far, ry + math.cos(bb.angle) * far)
+  end
+  tick(c, 0.3)
+  toward(c, subRingFor(c, "hello"))
   local n = #c.sends
   FakeGame.keyUp(c, "T")
-  went(c, "hello", n, "Talk's flick to Hello")
+  went(c, "hello", n, "Talk's nested flick to Greetings -> Hello")
   check(not c.ns.rpWheel.shown(), "the pie closes after")
   tick(c, 0.4)
   tap(c)
   clickOn(c, sliceFor(c, "talk"))
   tick(c, 0.4)
+  clickOn(c, ringFor(c, "greet"))
+  tick(c, 0.4)
   n = #c.sends
-  clickOn(c, ringFor(c, "hello"))
-  went(c, "hello", n, "Talk's click on Hello")
+  clickOn(c, subRingFor(c, "hello"))
+  went(c, "hello", n, "Talk's nested click on Greetings -> Hello")
   check(not c.ns.rpWheel.shown(), "the pie closes after")
 end
 

@@ -468,3 +468,48 @@ do
   end
   check(#FakeGame.tainted(Z) == 0, "zero taint: " .. table.concat(FakeGame.tainted(Z), "; "))
 end
+
+-- ------------------------------------------- DoEmote target regression (Lua ternary trap) --
+-- `target and nil or "none"` in Lua always evaluates to "none" because nil is falsy, which caused
+-- `DoEmote("THANK", "none")` -> "You thank everyone around you." even when a player was targeted.
+do
+  local calls = {}
+  local prevDoEmote = Z.env.DoEmote
+  Z.env.DoEmote = function(token, unit)
+    calls[#calls + 1] = { token = token, unit = unit }
+  end
+  local line = { kind = "say", text = "Thanks, %t.", anim = "THANK" }
+  local untargetedLine = { kind = "say", text = "Thanks.", anim = "THANK" }
+  local sitThanks = { key = "thanks", label = "Thanks", lines = { line } }
+
+  -- 1. With a friendly player targeted ("Kaelor"): DoEmote("THANK") called with nil 2nd arg (never "none")!
+  Z.targetName = "Kaelor"
+  Z.targetIsPlayer = true
+  calls = {}
+  check(Z.ns.rp.say(line, "SAY", false, sitThanks) == nil, "targeted Thanks succeeds")
+  run(1)
+  check(#calls == 1 and calls[1].token == "THANK" and calls[1].unit == nil,
+    "targeted Thanks calls DoEmote(THANK) with nil target, got: " .. tostring(calls[1] and calls[1].unit))
+
+  -- 2. With no target: DoEmote("THANK", "none") called so untargeted speech never thanks a stray mob
+  Z.targetName = nil
+  calls = {}
+  check(Z.ns.rp.say(untargetedLine, "SAY", false, sitThanks) == nil, "untargeted Thanks succeeds")
+  run(1)
+  check(#calls == 1 and calls[1].token == "THANK" and calls[1].unit == "none",
+    "untargeted Thanks calls DoEmote(THANK, 'none'), got: " .. tostring(calls[1] and calls[1].unit))
+
+  -- 3. Smart-buff castOn unit ("party2") passes that exact unit token to DoEmote
+  Z.targetName = "Ragnaros"
+  Z.targetIsPlayer = false
+  Z.ns.rp.castOn = { unit = "party2", name = "Zuljin" }
+  calls = {}
+  check(Z.ns.rp.say(line, "SAY", false, sitThanks) == nil, "smart-buff party2 Thanks succeeds")
+  run(1)
+  check(#calls == 1 and calls[1].token == "THANK" and calls[1].unit == "party2",
+    "smart-buff castOn passes party2 to DoEmote, got: " .. tostring(calls[1] and calls[1].unit))
+  Z.ns.rp.castOn = nil
+  Z.targetName = nil
+  Z.targetIsPlayer = true
+  Z.env.DoEmote = prevDoEmote
+end

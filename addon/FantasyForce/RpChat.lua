@@ -871,7 +871,23 @@ function rp.say(line, where, alt, sit, cast, titleInfo)
   rp.restFrom(sit)
   local anim = R.animOf(line)
   if anim then
-    queueAnim(anim, target and nil or "none")
+    local emoteTarget
+    if playerTarget then
+      local u = targetUnitFor(sit)
+      if u and u ~= "target" then
+        emoteTarget = u
+      elseif not u then
+        emoteTarget = "none"
+      end
+    elseif vendorTarget then
+      -- keep emoteTarget nil so DoEmote addresses the targeted merchant NPC
+    elseif type(sit) == "table" and sit.key == "taunt" then
+      local ex = try(UnitExists, "target")
+      if isSecret(ex) or not ex then emoteTarget = "none" end
+    else
+      emoteTarget = "none"
+    end
+    queueAnim(anim, emoteTarget)
   end
   return nil
 end
