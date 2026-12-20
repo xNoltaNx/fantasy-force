@@ -77,6 +77,8 @@ do
 
   check(type(DR) == "table", "ns.RpDeathroll exported")
   check(DR.TIMEOUT == 180, "DR.TIMEOUT == 180, got " .. tostring(DR.TIMEOUT))
+  check(DR.DEFAULT_CAP == 500 and DR.DEFAULT_MAX == 500, "DR.DEFAULT_CAP == 500, got " .. tostring(DR.DEFAULT_CAP))
+  check(type(DR.wagerTier) == "function", "DR.wagerTier exported")
   check(type(DR.POOLS) == "table", "DR.POOLS exported")
   check(type(DR.parseArgs) == "function", "DR.parseArgs exported")
   check(type(DR.start) == "function", "DR.start exported")
@@ -107,8 +109,11 @@ end
 -- DR.parseArgs tests
 do
   local a0 = DR.parseArgs("")
-  check(a0.cmd == "play" and a0.wagerText == "10g" and a0.startMax == 100 and not a0.explicit,
-    "empty args default to 10g / 100")
+  check(a0.cmd == "play" and a0.wagerText == "10g" and a0.startMax == 500 and not a0.explicit,
+    "empty args default to 10g / 500")
+  local ac = DR.parseArgs("50c")
+  check(ac.cmd == "play" and ac.wagerText == "50c" and ac.startMax == 500 and ac.explicit,
+    "50c -> 500")
   local a1 = DR.parseArgs("10g")
   check(a1.cmd == "play" and a1.wagerText == "10g" and a1.startMax == 100 and a1.explicit,
     "10g -> 100")
@@ -479,6 +484,72 @@ do
         trap.race .. " thick accent preserved opponent " .. trap.name .. ": " .. line.text)
     end
   end
+end
+
+-- ================================================================ PART 6 ==
+-- 10-Tier Wager Coin-Stack Classification (DR.wagerTier) & First-Opponent isAccept
+do
+  local cases = {
+    { input = nil,          tier = "none",        tex = nil,                     copper = 0 },
+    { input = "",           tier = "none",        tex = nil,                     copper = 0 },
+    { input = "   ",        tier = "none",        tex = nil,                     copper = 0 },
+    { input = "Open",       tier = "none",        tex = nil,                     copper = 0 },
+    { input = "0",          tier = "none",        tex = nil,                     copper = 0 },
+    { input = "50c",        tier = "copper",      tex = "RpDrPotCopper.tga",     copper = 50 },
+    { input = "99 copper",  tier = "copper",      tex = "RpDrPotCopper.tga",     copper = 99 },
+    { input = "1s",         tier = "silver_low",  tex = "RpDrPotSilverLow.tga",  copper = 100 },
+    { input = "100c",       tier = "silver_low",  tex = "RpDrPotSilverLow.tga",  copper = 100 },
+    { input = "10s",        tier = "silver_low",  tex = "RpDrPotSilverLow.tga",  copper = 1000 },
+    { input = "24s 99c",    tier = "silver_low",  tex = "RpDrPotSilverLow.tga",  copper = 2499 },
+    { input = "25s",        tier = "silver_high", tex = "RpDrPotSilverHigh.tga", copper = 2500 },
+    { input = "50 silver",  tier = "silver_high", tex = "RpDrPotSilverHigh.tga", copper = 5000 },
+    { input = "99s 99c",    tier = "silver_high", tex = "RpDrPotSilverHigh.tga", copper = 9999 },
+    { input = "1g",         tier = "gold_1",      tex = "RpDrPotGoldSingle.tga", copper = 10000 },
+    { input = "1g 50s",     tier = "gold_1",      tex = "RpDrPotGoldSingle.tga", copper = 15000 },
+    { input = "1",          tier = "gold_1",      tex = "RpDrPotGoldSingle.tga", copper = 10000 },
+    { input = "2g",         tier = "gold_2",      tex = "RpDrPotGoldLow.tga",    copper = 20000 },
+    { input = "4g 99s",     tier = "gold_2",      tex = "RpDrPotGoldLow.tga",    copper = 49900 },
+    { input = "5g",         tier = "gold_5",      tex = "RpDrPotGold5.tga",      copper = 50000 },
+    { input = "5",          tier = "gold_5",      tex = "RpDrPotGold5.tga",      copper = 50000 },
+    { input = "10g",        tier = "gold_10",     tex = "RpDrPotGold10.tga",     copper = 100000 },
+    { input = "24g 50s",    tier = "gold_10",     tex = "RpDrPotGold10.tga",     copper = 245000 },
+    { input = "25g",        tier = "gold_25",     tex = "RpDrPotGold25.tga",     copper = 250000 },
+    { input = "50g",        tier = "gold_50",     tex = "RpDrPotGold50.tga",     copper = 500000 },
+    { input = "100g",       tier = "hoard",       tex = "RpDrPotHoard.tga",      copper = 1000000 },
+    { input = "250 gold",   tier = "hoard",       tex = "RpDrPotHoard.tga",      copper = 2500000 },
+    { input = "150",        tier = "hoard",       tex = "RpDrPotHoard.tga",      copper = 1500000 },
+  }
+  for _, tc in ipairs(cases) do
+    local k, info = DR.wagerTier(tc.input)
+    check(k == tc.tier, "wagerTier(" .. tostring(tc.input) .. ") expected " .. tc.tier .. ", got " .. tostring(k))
+    check(type(info) == "table" and info.tex == tc.tex and info.copper == tc.copper,
+      "wagerTier(" .. tostring(tc.input) .. ") info mismatch: tex=" .. tostring(info and info.tex) .. " copper=" .. tostring(info and info.copper))
+  end
+
+  -- Secret-safe wagerTier
+  local sec = {}
+  local prevS = Z.env.issecretvalue
+  Z.env.issecretvalue = function(v) return v == sec end
+  local sk, sinfo = DR.wagerTier(sec)
+  check(sk == "none" and sinfo.copper == 0, "wagerTier handles secret values safely")
+  Z.env.issecretvalue = prevS
+
+  -- First opponent roll emits isAccept=true once only
+  local accepts = 0
+  local unsub = DR.listen(function(ev, p)
+    if ev == "roll" and type(p) == "table" and p.isAccept then accepts = accepts + 1 end
+  end)
+  DR.reset()
+  DR.start({ opponent = "Thorgar", wager = "5g", startMax = 500 }, now)
+  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 240 (1-500)")
+  check(accepts == 0, "own opening roll does not trigger isAccept")
+  Z.fire("CHAT_MSG_SYSTEM", "Thorgar rolls 88 (1-240)")
+  check(accepts == 1, "first opponent roll triggers isAccept=true")
+  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 40 (1-88)")
+  Z.fire("CHAT_MSG_SYSTEM", "Thorgar rolls 19 (1-40)")
+  check(accepts == 1, "second opponent roll does NOT re-trigger isAccept")
+  unsub()
+  DR.reset()
 end
 
 check(#(Z.blocked or {}) == 0, "Z nothing blocked")

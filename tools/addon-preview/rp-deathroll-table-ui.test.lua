@@ -1,6 +1,7 @@
--- FantasyForce Build 46 Workstream 1B: Tavern Deathroll Table UI (RpDeathrollUI.lua),
--- 13-Voice x 11-Pool (286-line) Audit, Blank Wager Support, Animated Dice Display,
--- Addon-to-Addon Live Dice Sync ("FFDR"), and Talk Pie Gamble Integration.
+-- FantasyForce Build 46 Workstream 1B & 1C: Tavern Deathroll Table UI (RpDeathrollUI.lua),
+-- 13-Voice x 11-Pool (286-line) Audit, Blank Wager Support, Multi-Digit Visual Dice Tiles,
+-- AAA Juicy Animations (0 Idle CPU), 10-Tier Wager Coin-Stack Pots, All 12 Nil-Safe Audio
+-- Cues & Header Mute Toggle, Addon-to-Addon Live Dice Sync ("FFDR"), and Talk Pie Gamble.
 -- Run by kos.test.ts.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
@@ -94,10 +95,13 @@ do
   check(type(UI) == "table", "ns.rpDeathrollUI exported")
   check(type(UI.open) == "function" and type(UI.close) == "function"
     and type(UI.toggle) == "function" and type(UI.refresh) == "function"
-    and type(UI.animateRoll) == "function", "RpDeathrollUI exports open/close/toggle/refresh/animateRoll")
+    and type(UI.animateRoll) == "function" and type(UI.tileCountForCap) == "function"
+    and type(UI.toggleMute) == "function", "RpDeathrollUI exports open/close/toggle/refresh/animateRoll/tileCountForCap/toggleMute")
   check(type(DR.offerOnly) == "function" and type(DR.listen) == "function"
     and type(DR.onAddonMessage) == "function" and type(DR.broadcastOffer) == "function"
-    and type(DR.broadcastRoll) == "function", "RpDeathroll exports offerOnly/listen/sync APIs")
+    and type(DR.broadcastRoll) == "function" and type(DR.wagerTier) == "function",
+    "RpDeathroll exports offerOnly/listen/sync/wagerTier APIs")
+  check(DR.DEFAULT_CAP == 500 and UI.DEFAULT_CAP == 500, "default starting cap is 500")
 
   local ALL_13_VOICES = {
     "honorable", "boisterous", "mystic", "spiritual", "cunning", "grim", "jovial",
@@ -195,44 +199,72 @@ do
   end
 
   -- Verify the 6 new voices return their OWN distinct lines (not falling back to jovial!)
-  local jovLines = DR.linesFor({ voice = "jovial", race = "plain", strength = "light" }, "offer_target_openwager", { opponent = "Thorgar", cap = 100 })
+  local jovLines = DR.linesFor({ voice = "jovial", race = "plain", strength = "light" }, "offer_target_openwager", { opponent = "Thorgar", cap = 500 })
   for _, vKey in ipairs({ "explorer", "refined", "eccentric", "zealous", "grizzled", "humble" }) do
-    local newLines = DR.linesFor({ voice = vKey, race = "plain", strength = "light" }, "offer_target_openwager", { opponent = "Thorgar", cap = 100 })
+    local newLines = DR.linesFor({ voice = vKey, race = "plain", strength = "light" }, "offer_target_openwager", { opponent = "Thorgar", cap = 500 })
     check(newLines[1].text ~= jovLines[1].text, vKey .. " renders its own distinct voice line, not jovial fallback")
   end
 
   -- Accent-trap name/number/wager preservation on new pools
   local trollWho = { voice = "explorer", race = "troll", strength = "thick", class = "MAGE" }
   for _, poolKey in ipairs({ "offer_target_openwager", "rematch" }) do
-    local lines = DR.linesFor(trollWho, poolKey, { opponent = "Theodora", cap = 250, wager = "25g" })
+    local lines = DR.linesFor(trollWho, poolKey, { opponent = "Theodora", cap = 500, wager = "25g" })
     for i, line in ipairs(lines) do
       check(line.text:find("Theodora", 1, true), "thick Troll accent preserved Theodora in " .. poolKey .. "[" .. i .. "]: " .. line.text)
-      check(line.text:find("1-250", 1, true), "thick Troll accent preserved 1-250 in " .. poolKey .. "[" .. i .. "]: " .. line.text)
+      check(line.text:find("1-500", 1, true), "thick Troll accent preserved 1-500 in " .. poolKey .. "[" .. i .. "]: " .. line.text)
     end
   end
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Part 1: zero blocked & zero taint")
 end
 
 -- ================================================================ PART 2 ==
--- RpDeathrollUI: Creation, Zero-Overlap Geometry, Escape Close (0 UISpecialFrames),
--- Presets, Blank Wager vs Explicit Wager, All Action Buttons, Live Chain & Dice Animation
+-- RpDeathrollUI: Creation, Zero-Overlap Geometry (368x434), Escape Close (0 UISpecialFrames),
+-- Default Cap 500, Cascading Multi-Digit Dice Tiles, 10-Tier Wager Coin-Stack Pots,
+-- AAA Juicy Animations (0 Idle CPU), All 12 Nil-Safe Audio Cues & Header Mute Toggle
 do
   local Z = mk("Zuljin Table", { "Troll", "Troll" })
   local DR, UI = Z.ns.RpDeathroll, Z.ns.rpDeathrollUI
   local uiSpecBefore = #(Z.env.UISpecialFrames or {})
 
-  -- Bare /rp gamble when idle opens RpDeathrollUI (0 chat, 0 rolls)
+  -- Install mock ns.RpDeathrollAudio to verify all 12 cues + mute toggle!
+  local soundLog = {}
+  local mockMuted = false
+  local function cueCount(name)
+    local n = 0
+    for _, e in ipairs(soundLog) do if e.cue == name then n = n + 1 end end
+    return n
+  end
+  local function lastCue(name)
+    for i = #soundLog, 1, -1 do if soundLog[i].cue == name then return soundLog[i] end end
+    return nil
+  end
+  Z.ns.RpDeathrollAudio = {
+    play = function(cue, meta)
+      soundLog[#soundLog + 1] = { cue = cue, meta = meta }
+    end,
+    isMuted = function() return mockMuted end,
+    setMuted = function(v) mockMuted = v and true or false end,
+  }
+
+  -- Bare /rp gamble when idle opens RpDeathrollUI (0 chat, 0 rolls, fires "open" & pop-in anim!)
   local nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   check(slash(Z, "/rp gamble"), "bare /rp gamble when idle succeeds")
   check(UI.frame and UI.frame:IsShown(), "bare /rp gamble when idle opens RpDeathrollUI")
   check(#(Z.said or {}) == nSaid and #(Z.rolls or {}) == nRolls, "opening UI sends 0 chat and 0 rolls")
   check(#(Z.env.UISpecialFrames or {}) == uiSpecBefore and uiSpecBefore == 0, "zero UISpecialFrames writes!")
+  check(cueCount("open") == 1, "opening table fires 'open' sound cue")
+  check(UI.animHost:GetScript("OnUpdate") ~= nil, "table open pop-in attaches OnUpdate")
+  tick(Z, 0.30)
+  check(UI.animHost:GetScript("OnUpdate") == nil and not UI.animating,
+    "0 idle CPU: OnUpdate detaches cleanly after open pop-in settles")
 
-  -- /rp gamble ui toggles closed and back open
+  -- /rp gamble ui toggles closed (fires "close") and back open (fires "open")
   check(slash(Z, "/rp gamble ui"), "/rp gamble ui toggles closed")
   check(not UI.frame:IsShown(), "closed after /rp gamble ui")
+  check(cueCount("close") == 1, "closing table fires 'close' sound cue")
   check(slash(Z, "/rp gamble ui"), "/rp gamble ui toggles open again")
   check(UI.frame:IsShown(), "re-opened after /rp gamble ui")
+  tick(Z, 0.30)
 
   -- Escape key closes cleanly with zero UISpecialFrames!
   FakeGame.keyDown(Z, "ESCAPE")
@@ -240,12 +272,27 @@ do
   check(not UI.frame:IsShown(), "Escape key closes RpDeathrollUI via override binding")
   check(#(Z.env.UISpecialFrames or {}) == 0, "still zero UISpecialFrames after Escape")
   UI.open()
+  tick(Z, 0.30)
   check(UI.frame:IsShown(), "UI.open() reopens table")
+  check(UI.animHost:GetScript("OnUpdate") == nil, "0 idle CPU at rest after reopen")
 
-  -- Zero-overlap geometry verification inside 344 x 342 window!
+  -- Header Mute Toggle Button
+  check(UI.muteBtn ~= nil, "header mute toggle button created")
+  check(UI.muteBtn.labelText:GetText() == "SFX" and not mockMuted, "mute button starts unmuted (SFX)")
+  FakeGame.click(Z, UI.muteBtn)
+  check(mockMuted == true and UI.muteBtn.labelText:GetText() == "Muted", "clicking mute button mutes audio -> Muted")
+  FakeGame.click(Z, UI.muteBtn)
+  check(mockMuted == false and UI.muteBtn.labelText:GetText() == "SFX", "clicking mute button again unmutes -> SFX")
+
+  -- Zero-overlap geometry verification inside 368 x 434 window (including 4-tile worst case!)
+  UI.applyCapPreset(1000)
+  tick(Z, 0.30)
+  check(UI.activeTileCount == 4, "cap 1000 activates 4 visual dice tiles, got " .. tostring(UI.activeTileCount))
+
   local winR = rectOf(Z, UI.frame)
-  check(winR.w == 344 and winR.h == 342, "window dimensions 344x342, got " .. winR.w .. "x" .. winR.h)
+  check(winR.w == 368 and winR.h == 434, "window dimensions 368x434, got " .. winR.w .. "x" .. winR.h)
   local sections = {
+    { "muteBtn", UI.muteBtn },
     { "arena", UI.arena },
     { "setupCard", UI.setupCard },
     { "offerBtn", UI.offerBtn },
@@ -255,6 +302,7 @@ do
     { "reactBtn", UI.reactBtn },
     { "rematchBtn", UI.rematchBtn },
     { "resetBtn", UI.resetBtn },
+    { "statusText", UI.statusText },
   }
   local sectionRects = {}
   for _, s in ipairs(sections) do
@@ -266,9 +314,13 @@ do
     end
     sectionRects[#sectionRects + 1] = { name = s[1], r = r }
   end
-  -- Check presets inside setupCard do not overlap each other or wager/cap boxes
+
+  -- Check ALL setupCard internals (wagerBox, 10 wager chips, capBox, 3 cap chips)
   local setupItems = { { "wagerBox", UI.wagerBox }, { "capBox", UI.capBox } }
+  check(#UI.presetBtns == 10, "expected 10 quick wager preset chips, got " .. #UI.presetBtns)
+  check(#UI.capPresetBtns == 3, "expected 3 quick cap preset chips (100/500/1000), got " .. #UI.capPresetBtns)
   for _, p in ipairs(UI.presetBtns) do setupItems[#setupItems + 1] = { "preset_" .. p.key, p.btn } end
+  for _, c in ipairs(UI.capPresetBtns) do setupItems[#setupItems + 1] = { "cap_" .. c.key, c.btn } end
   local setupRects = {}
   local setupCardR = rectOf(Z, UI.setupCard)
   for _, it in ipairs(setupItems) do
@@ -280,10 +332,11 @@ do
     end
     setupRects[#setupRects + 1] = { name = it[1], r = r }
   end
-  -- Check Arena internals (dieFrame vs turnText / wagerPill / targetText / chainText)
+
+  -- Check Arena internals (turnText, diceWell, potStage, targetText, wagerPill, chainText)
   local arenaItems = {
-    { "dieFrame", UI.dieFrame }, { "turnText", UI.turnText },
-    { "wagerPill", UI.wagerPill }, { "targetText", UI.targetText }, { "chainText", UI.chainText },
+    { "turnText", UI.turnText }, { "diceWell", UI.diceWell }, { "potStage", UI.potStage },
+    { "targetText", UI.targetText }, { "wagerPill", UI.wagerPill }, { "chainText", UI.chainText },
   }
   local arenaRects = {}
   local arenaR = rectOf(Z, UI.arena)
@@ -297,27 +350,82 @@ do
     arenaRects[#arenaRects + 1] = { name = it[1], r = r }
   end
 
-  -- Zero idle CPU at rest: OnUpdate script is nil before any animation!
-  check(UI.animHost:GetScript("OnUpdate") == nil and not UI.animating, "0 idle CPU: OnUpdate is nil at rest")
+  -- Check all 4 active dice tiles + diceRange inside diceWell have zero overlap!
+  local wellR = rectOf(Z, UI.diceWell)
+  local wellItems = { { "diceRange", UI.diceRange } }
+  for i = 1, 4 do wellItems[#wellItems + 1] = { "tile_" .. i, UI.diceTiles[i] } end
+  local wellRects = {}
+  for _, it in ipairs(wellItems) do
+    local r = rectOf(Z, it[2])
+    check(r.l >= wellR.l and r.r <= wellR.r and r.b >= wellR.b and r.t <= wellR.t,
+      it[1] .. " fits inside diceWell")
+    for _, prev in ipairs(wellRects) do
+      check(not rectsOverlap(r, prev.r), it[1] .. " must not overlap " .. prev.name)
+    end
+    wellRects[#wellRects + 1] = { name = it[1], r = r }
+  end
 
-  -- Presets update wagerBox & capBox cleanly; cap remains manually editable
-  FakeGame.click(Z, UI.presetBtns[1].btn) -- Ask (blank wager!)
-  check(UI.wagerBox:GetText() == "" and UI.capBox:GetText() == "100", "Ask preset clears wagerBox and sets cap 100")
+  -- Multi-digit tile counts & quick roll-cap chips (100 / 500 / 1000)
+  check(UI.tileCountForCap(1000) == 4, "1000 -> 4 tiles")
+  check(UI.tileCountForCap(500) == 3, "500 -> 3 tiles")
+  check(UI.tileCountForCap(73) == 2, "73 -> 2 tiles")
+  check(UI.tileCountForCap(7) == 1, "7 -> 1 lone oversized tile")
+  check(UI.tileCountForCap(2) == 1, "2 -> 1 lone oversized tile")
+  FakeGame.click(Z, UI.capPresetBtns[2].btn) -- 500
+  tick(Z, 0.30)
+  check(UI.capBox:GetText() == "500" and UI.activeTileCount == 3, "500 cap chip sets 3 tiles [5][0][0]")
+  check(UI.diceTiles[1].digit:GetText() == "5" and UI.diceTiles[2].digit:GetText() == "0" and UI.diceTiles[3].digit:GetText() == "0",
+    "3 tiles display 5-0-0")
+  check(not UI.diceTiles[4]:IsShown(), "4th tile hidden at cap 500")
+
+  -- 10-Tier Wager Coin-Stack Pot live texture swaps across all 11 states!
+  FakeGame.click(Z, UI.presetBtns[1].btn) -- Open (none)
+  tick(Z, 0.30)
+  check(UI.potTier == "none" and UI.potTray:IsShown() and not UI.potTex:IsShown(),
+    "Open preset shows muted brass tray and hides coin stack texture")
   check(UI.wagerHint:IsShown(), "soft hint shown when wagerBox is blank and unfocused")
   check(UI.wagerPillText:GetText():find("Open", 1, true) ~= nil, "wager pill reflects Open wager: " .. UI.wagerPillText:GetText())
 
-  -- Blank wager Offer Game (targeted) -> speaks offer_target_openwager, NO RandomRoll!
+  -- Test every coin-stack tier via custom input & preset chips
+  local potChecks = {
+    { text = "50c",   tier = "copper",      tex = "RpDrPotCopper.tga" },
+    { text = "10s",   tier = "silver_low",  tex = "RpDrPotSilverLow.tga" },
+    { text = "50s",   tier = "silver_high", tex = "RpDrPotSilverHigh.tga" },
+    { text = "1g",    tier = "gold_1",      tex = "RpDrPotGoldSingle.tga" },
+    { text = "2g",    tier = "gold_2",      tex = "RpDrPotGoldLow.tga" },
+    { text = "5g",    tier = "gold_5",      tex = "RpDrPotGold5.tga" },
+    { text = "10g",   tier = "gold_10",     tex = "RpDrPotGold10.tga" },
+    { text = "25g",   tier = "gold_25",     tex = "RpDrPotGold25.tga" },
+    { text = "50g",   tier = "gold_50",     tex = "RpDrPotGold50.tga" },
+    { text = "100g",  tier = "hoard",       tex = "RpDrPotHoard.tga" },
+  }
+  for _, pc in ipairs(potChecks) do
+    UI.wagerBox:SetText(pc.text)
+    tick(Z, 0.30)
+    local gotTex = UI.potTex:GetTexture()
+    check(UI.potTier == pc.tier and UI.potTex:IsShown() and not UI.potTray:IsShown()
+      and type(gotTex) == "string" and gotTex:find(pc.tex, 1, true) ~= nil,
+      "wager " .. pc.text .. " swaps pot to " .. pc.tex .. " (got tier=" .. tostring(UI.potTier) .. ", tex=" .. tostring(gotTex) .. ")")
+  end
+  -- Clicking quick wager chips updates wagerBox & pot cleanly
+  FakeGame.click(Z, UI.presetBtns[1].btn) -- Open
+  tick(Z, 0.30)
+  check(UI.wagerBox:GetText() == "" and UI.potTier == "none", "Open chip restores blank wager & none tier")
+
+  -- Blank wager Offer Game (targeted) -> speaks offer_target_openwager with default 1-500, NO RandomRoll, fires "offer"!
   Z.targetName, Z.targetHostile, Z.targetNpc = "Thorgar", nil, nil
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
+  local offersBefore = cueCount("offer")
   FakeGame.click(Z, UI.offerBtn)
   local outBlank = sent(Z, nSaid)
   check(#outBlank == 1, "Offer Game emits strictly 1 SendChatMessage")
-  check(outBlank[1]:find("Thorgar", 1, true) and outBlank[1]:find("1-100", 1, true),
-    "blank-wager offer names Thorgar and rules: " .. outBlank[1])
+  check(outBlank[1]:find("Thorgar", 1, true) and outBlank[1]:find("1-500", 1, true),
+    "blank-wager offer names Thorgar and default 1-500 rules: " .. outBlank[1])
   check(not outBlank[1]:find("10g", 1, true), "blank-wager offer does NOT invent 10g: " .. outBlank[1])
   check(#(Z.rolls or {}) == nRolls, "Offer Game does NOT call RandomRoll")
-  check(DR.game and DR.game.state == "opening" and DR.game.openWager == true and DR.game.wager == nil,
-    "DR.game marked opening with openWager=true, wager=nil")
+  check(cueCount("offer") == offersBefore + 1, "Offer Game fires 'offer' sound cue")
+  check(DR.game and DR.game.state == "opening" and DR.game.openWager == true and DR.game.wager == nil and DR.game.cap == 500,
+    "DR.game marked opening with openWager=true, wager=nil, cap=500")
 
   -- Blank wager Offer Game (open table) -> speaks offer_open_openwager!
   FakeGame.click(Z, UI.resetBtn)
@@ -326,69 +434,79 @@ do
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   FakeGame.click(Z, UI.offerBtn)
   local outOpenBlank = sent(Z, nSaid)
-  check(#outOpenBlank == 1 and outOpenBlank[1]:find("1-100", 1, true), "open-table blank wager offer succeeds")
+  check(#outOpenBlank == 1 and outOpenBlank[1]:find("1-500", 1, true), "open-table blank wager offer succeeds at 1-500")
   check(#(Z.rolls or {}) == nRolls, "open-table Offer Game does NOT call RandomRoll")
   FakeGame.click(Z, UI.resetBtn)
 
-  -- Presets 10g / 25g / 50g / 100g + manual cap edit
-  for _, expectP in ipairs({
-    { idx = 2, w = "10g", cap = "100" },
-    { idx = 3, w = "25g", cap = "250" },
-    { idx = 4, w = "50g", cap = "500" },
-    { idx = 5, w = "100g", cap = "1000" },
-  }) do
-    FakeGame.click(Z, UI.presetBtns[expectP.idx].btn)
-    check(UI.wagerBox:GetText() == expectP.w and UI.capBox:GetText() == expectP.cap,
-      "preset " .. expectP.w .. " sets cap " .. expectP.cap)
-    check(not UI.wagerHint:IsShown(), "hint hidden when wager populated")
-  end
-  FakeGame.click(Z, UI.presetBtns[3].btn) -- 25g / 250
+  -- Pick 25g wager + cap 500 (also verify manual cap editing!)
+  FakeGame.click(Z, UI.presetBtns[8].btn) -- 25g
+  check(UI.wagerBox:GetText() == "25g" and UI.potTier == "gold_25", "25g preset sets gold_25 pot")
   UI.capBox:Type("300")
   check(UI.capBox:GetText() == "300", "capBox stays manually editable after preset")
-  FakeGame.click(Z, UI.presetBtns[3].btn) -- back to 25g / 250
+  FakeGame.click(Z, UI.capPresetBtns[2].btn) -- back to 500
+  tick(Z, 0.30)
 
-  -- Offer & Roll -> 1 chat + RandomRoll(1, 250)
+  -- Offer & Roll -> 1 chat + RandomRoll(1, 500)
   Z.targetName = "Thorgar"
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
   FakeGame.click(Z, UI.offerRollBtn)
   local outOR = sent(Z, nSaid)
-  check(#outOR == 1 and outOR[1]:find("Thorgar", 1, true) and outOR[1]:find("25g", 1, true) and outOR[1]:find("1-250", 1, true),
-    "Offer & Roll sends 1 targeted challenge for 25g / 1-250")
-  check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 250, "Offer & Roll called RandomRoll(1, 250)")
+  check(#outOR == 1 and outOR[1]:find("Thorgar", 1, true) and outOR[1]:find("25g", 1, true) and outOR[1]:find("1-500", 1, true),
+    "Offer & Roll sends 1 targeted challenge for 25g / 1-500")
+  check(#Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 500, "Offer & Roll called RandomRoll(1, 500)")
 
-  -- System roll lands -> triggers dice tumble animation & records live history chain!
-  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 67 (1-250)")
+  -- System roll 1: Zuljin rolls 73 (1-500) -> 3 tiles -> 2 tiles sliding inward, shake -> 2 ticks -> land_safe!
+  local shakesBefore = cueCount("shake")
+  local ticksBefore = cueCount("tick")
+  local safeBefore = cueCount("land_safe")
+  local threeTile1Before = rectOf(Z, UI.diceTiles[1])
+  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 73 (1-500)")
   check(UI.animating == true and UI.animHost:GetScript("OnUpdate") ~= nil, "roll starts dice tumble OnUpdate animation")
-  local sawDifferent = false
-  local firstDisp = UI.diceNum:GetText()
-  for _ = 1, 8 do
-    tick(Z, 0.04)
-    if UI.diceNum:GetText() ~= firstDisp then sawDifferent = true end
-  end
-  check(sawDifferent, "animated dice cycles through numbers during tumble")
-  tick(Z, 0.30) -- finish past 0.45s
-  check(not UI.animating and UI.animHost:GetScript("OnUpdate") == nil, "OnUpdate stops completely at rest (0 idle CPU!)")
-  check(UI.diceNum:GetText() == "67", "dice locks onto final roll value 67, got " .. tostring(UI.diceNum:GetText()))
+  check(UI.activeTileCount == 2, "rolling 73 tightens table from 3 tiles to 2 tiles")
+  check(cueCount("shake") == shakesBefore + 1, "roll start fires 'shake' cue")
+  tick(Z, 0.90) -- finish wind-up + 2 digit locks + safe shimmer
+  local twoTile1After = rectOf(Z, UI.diceTiles[1])
+  check(twoTile1After.l > threeTile1Before.l + 5, "remaining tiles smoothly slide inward toward center on digit drop")
+  check(not UI.animating and UI.animHost:GetScript("OnUpdate") == nil,
+    "0 idle CPU: OnUpdate stops completely while waiting on opponent at safe cap 73")
+  check(UI.diceNum:GetText() == "73" and UI.diceTiles[1].digit:GetText() == "7" and UI.diceTiles[2].digit:GetText() == "3",
+    "2 tiles lock onto 7-3, got " .. tostring(UI.diceNum:GetText()))
+  check(cueCount("tick") == ticksBefore + 2, "2-digit roll fires 2 'tick' cues")
+  local lastTick = lastCue("tick")
+  check(lastTick and lastTick.meta and lastTick.meta.digitIndex == 2 and lastTick.meta.totalDigits == 2,
+    "tick cue reports { digitIndex = 2, totalDigits = 2 }")
+  check(cueCount("land_safe") == safeBefore + 1, "safe roll (73 > 20) fires 'land_safe'")
   check(UI.turnText:GetText():find("Waiting on Thorgar", 1, true) ~= nil, "turn banner shows Waiting on Thorgar")
   check(UI.nudgeBtn:IsEnabled() and not UI.rollBtn:IsEnabled() and not UI.reactBtn:IsEnabled(),
     "buttons enable/disable correctly while waiting on opponent")
 
-  -- Nudge button sends 1 chat naming Thorgar & 67
+  -- Nudge button sends 1 chat naming Thorgar & 73 + fires "nudge" cue!
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
+  local nudgesBefore = cueCount("nudge")
   FakeGame.click(Z, UI.nudgeBtn)
   local outNudge = sent(Z, nSaid)
-  check(#outNudge == 1 and outNudge[1]:find("Thorgar", 1, true) and outNudge[1]:find("67", 1, true),
-    "Nudge button speaks 1 nudge line naming Thorgar & 67")
+  check(#outNudge == 1 and outNudge[1]:find("Thorgar", 1, true) and outNudge[1]:find("73", 1, true),
+    "Nudge button speaks 1 nudge line naming Thorgar & 73")
   check(#Z.rolls == nRolls, "Nudge does not roll")
+  check(cueCount("nudge") == nudgesBefore + 1, "Nudge fires 'nudge' sound cue")
 
-  -- Opponent rolls 9 -> live roll chain updates, Roll 1-9 hero button enables!
-  Z.fire("CHAT_MSG_SYSTEM", "Thorgar rolls 9 (1-67)")
+  -- Opponent first roll: Thorgar rolls 9 (1-73) -> fires "accept", "Pot Matched!", drops to 1 lone oversized tile, fires "land_tense"!
+  local acceptsBefore = cueCount("accept")
+  local tenseBefore = cueCount("land_tense")
+  Z.fire("CHAT_MSG_SYSTEM", "Thorgar rolls 9 (1-73)")
+  check(cueCount("accept") == acceptsBefore + 1, "opponent first roll fires 'accept' sound cue")
+  check(UI.potMatchText:GetText() == "Pot Matched!", "opponent join pops 'Pot Matched!' banner")
+  check(UI.activeTileCount == 1, "rolling 9 drops to 1 lone dramatic oversized die tile")
   tick(Z, 0.55)
-  check(UI.diceNum:GetText() == "9", "dice locks onto opponent roll 9")
+  check(UI.diceNum:GetText() == "9" and UI.diceTiles[1].digit:GetText() == "9", "lone die locks onto 9")
+  local loneR = rectOf(Z, UI.diceTiles[1])
+  check(loneR.w > twoTile1After.w and loneR.h > twoTile1After.h,
+    "lone dramatic die tile is oversized compared to multi-digit tiles")
+  check(cueCount("land_tense") == tenseBefore + 1, "tense roll (9 <= 20) fires 'land_tense'")
   check(UI.turnText:GetText():find("YOUR TURN - Roll 1-9", 1, true) ~= nil, "turn banner: YOUR TURN - Roll 1-9")
   check(UI.rollBtn:IsEnabled() and UI.rollBtn.labelText:GetText() == "Roll 1-9", "Roll button updates to Roll 1-9")
-  check(UI.chainText:GetText():find("250 -> 67 -> 9", 1, true) ~= nil, "live chain shows 250 -> 67 -> 9: " .. UI.chainText:GetText())
-  check(#DR.game.history == 2 and DR.game.lastRoll.val == 9, "DR.game.history & lastRoll tracked")
+  check(UI.animHost:GetScript("OnUpdate") ~= nil, "active turn + tense stakes runs ambient pulse OnUpdate")
+  check(UI.chainText:GetText():find("500 -> 73 -> 9", 1, true) ~= nil, "live chain shows 500 -> 73 -> 9: " .. UI.chainText:GetText())
 
   -- Click Roll 1-9 -> speaks roll_tense + RandomRoll(1, 9)
   nSaid, nRolls = #(Z.said or {}), #(Z.rolls or {})
@@ -396,15 +514,27 @@ do
   check(#sent(Z, nSaid) == 1 and #Z.rolls == nRolls + 1 and Z.rolls[#Z.rolls].max == 9,
     "Roll 1-9 button sends 1 line and calls RandomRoll(1, 9)")
 
-  -- Finish match with win: Zuljin rolls 2, Thorgar rolls 1 -> YOU WON! + Celebrate button!
+  -- Coinflip (cap == 2): Zuljin rolls 2 (1-9) -> fires "land_coinflip" + rotating FavorRays!
+  local coinBefore = cueCount("land_coinflip")
   Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 2 (1-9)")
   tick(Z, 0.55)
+  check(cueCount("land_coinflip") == coinBefore + 1, "rolling 2 fires 'land_coinflip'")
+  check(UI.raysTex:IsShown(), "1-2 coinflip displays rotating FavorRays behind lone die")
+
+  -- WIN: Thorgar rolls 1 (1-2) -> fires "win", pot slides left, YOU WIN! banner + Celebrate button!
+  local winsBefore = cueCount("win")
+  local potBeforeWin = rectOf(Z, UI.potHolder)
   Z.fire("CHAT_MSG_SYSTEM", "Thorgar rolls 1 (1-2)")
-  tick(Z, 0.55)
-  check(UI.turnText:GetText():find("YOU WON!", 1, true) ~= nil and UI.turnText:GetText():find("+25g", 1, true) ~= nil,
-    "win banner shows YOU WON! (+25g): " .. UI.turnText:GetText())
+  tick(Z, 0.60)
+  check(cueCount("win") == winsBefore + 1, "opponent rolling 1 fires 'win' cue")
+  check(UI.turnText:GetText():find("YOU WIN!", 1, true) ~= nil and UI.turnText:GetText():find("+25g", 1, true) ~= nil,
+    "win banner shows YOU WIN! (+25g): " .. UI.turnText:GetText())
   check(UI.reactBtn:IsEnabled() and UI.reactBtn.labelText:GetText() == "Celebrate", "Celebrate button enabled on win")
-  check(UI.chainText:GetText():find("250 -> 67 -> 9 -> 2 -> 1", 1, true) ~= nil, "full live roll chain displayed")
+  check(UI.chainText:GetText():find("500 -> 73 -> 9 -> 2 -> 1", 1, true) ~= nil, "full live roll chain displayed")
+  tick(Z, 1.35) -- let win burst & pot slide settle completely
+  local potAfterWin = rectOf(Z, UI.potHolder)
+  check(potAfterWin.l < potBeforeWin.l - 5, "on WIN, coin-stack pot slides triumphantly toward player side")
+  check(UI.animHost:GetScript("OnUpdate") == nil, "0 idle CPU: OnUpdate detaches cleanly after win celebration settles")
 
   -- Click Celebrate -> speaks win line & resets table
   nSaid = #(Z.said or {})
@@ -424,20 +554,57 @@ do
   check(#Z.rolls == nRolls, "Rematch offers without forcing a roll")
   check(DR.game and DR.game.opponent == "Thorgar" and DR.game.wager == "25g", "Rematch restores opponent & wager")
 
-  -- Self-loss switches reactBtn label to Pay Up!
-  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 1 (1-250)")
+  -- BUST / LOSE: Zuljin rolls 1 (1-500) -> fires "lose", BUST - ROLLED 1 stamp, pot slides right!
+  local lossesBefore = cueCount("lose")
+  local potBeforeLoss = rectOf(Z, UI.potHolder)
+  Z.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 1 (1-500)")
   tick(Z, 0.55)
-  check(UI.turnText:GetText() == "ROLLED 1 - PAY UP!", "loss banner shows ROLLED 1 - PAY UP!")
+  check(cueCount("lose") == lossesBefore + 1, "rolling 1 fires 'lose' cue")
+  check(UI.turnText:GetText() == "BUST - ROLLED 1", "loss banner shows BUST - ROLLED 1, got " .. tostring(UI.turnText:GetText()))
   check(UI.reactBtn:IsEnabled() and UI.reactBtn.labelText:GetText() == "Pay Up", "reactBtn switches to Pay Up on loss")
+  tick(Z, 0.65)
+  local potAfterLoss = rectOf(Z, UI.potHolder)
+  check(potAfterLoss.l > potBeforeLoss.l + 5, "on LOSE, coin-stack pot slides toward opponent side")
+  check(UI.animHost:GetScript("OnUpdate") == nil, "0 idle CPU: OnUpdate detaches cleanly after bust settles")
+
   nSaid = #(Z.said or {})
   FakeGame.click(Z, UI.reactBtn)
   check(#sent(Z, nSaid) == 1 and DR.game == nil, "Pay Up speaks 1 lose line and resets")
 
-  -- Closing window mid-animation stops OnUpdate cleanly
-  UI.animateRoll(42, 100, "Zuljin", false)
+  -- Closing window mid-animation stops OnUpdate cleanly & fires "close"
+  UI.animateRoll(42, 500, "Zuljin", false)
   check(UI.animating and UI.animHost:GetScript("OnUpdate") ~= nil, "animation active before hide")
+  local closesBefore = cueCount("close")
   UI.close()
   check(not UI.animating and UI.animHost:GetScript("OnUpdate") == nil, "closing window stops OnUpdate cleanly")
+  check(cueCount("close") == closesBefore + 1, "closing window fires 'close' sound cue")
+
+  -- Confirm ALL 12 audio cue names fired at least once!
+  local ALL_12_CUES = {
+    "open", "close", "offer", "accept", "shake", "tick",
+    "land_safe", "land_tense", "land_coinflip", "nudge", "win", "lose",
+  }
+  for _, cue in ipairs(ALL_12_CUES) do
+    check(cueCount(cue) >= 1, "audio cue '" .. cue .. "' must fire during playthrough")
+  end
+
+  -- Verify pure 7-bit ASCII in RpDeathroll.lua, RpDeathrollUI.lua, and RpChat.lua
+  for _, srcEntry in ipairs(SOURCES) do
+    if srcEntry.name == "RpDeathroll.lua" or srcEntry.name == "RpDeathrollUI.lua" or srcEntry.name == "RpChat.lua" then
+      for b = 1, #srcEntry.src do
+        local code = string.byte(srcEntry.src, b)
+        check(code == 9 or code == 10 or code == 13 or (code >= 32 and code <= 126),
+          srcEntry.name .. " contains non-ASCII byte " .. tostring(code) .. " at offset " .. tostring(b))
+      end
+    end
+  end
+
+  -- Verify nil-safety when ns.RpDeathrollAudio is absent
+  local savedAudio = Z.ns.RpDeathrollAudio
+  Z.ns.RpDeathrollAudio = nil
+  local okNilMute = pcall(UI.toggleMute)
+  check(okNilMute, "toggleMute is 100% nil-safe when ns.RpDeathrollAudio is absent")
+  Z.ns.RpDeathrollAudio = savedAudio
 
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Part 2: zero blocked & zero taint")
 end
@@ -467,6 +634,7 @@ do
 
   -- Open Deathroll Table UI on Client B (watching/idle)
   clientB.ns.rpDeathrollUI.open()
+  tick(clientB, 0.30)
   check(clientB.ns.rpDeathrollUI.frame:IsShown(), "Client B Deathroll UI open")
 
   local bSaidBefore, bRollsBefore = #(clientB.said or {}), #(clientB.rolls or {})
@@ -484,6 +652,7 @@ do
   check(bPeerEvents == 1 and clientB.ns.RpDeathroll.remoteTable ~= nil, "Client B received peer OFFER")
   check(clientB.ns.rpDeathrollUI.turnText:GetText():find("Watching: Zuljin offered 25g", 1, true) ~= nil,
     "Client B UI shows Watching offer: " .. clientB.ns.rpDeathrollUI.turnText:GetText())
+  check(clientB.ns.rpDeathrollUI.potTier == "gold_25", "Client B displays synced gold_25 pot")
 
   -- Client A's system roll lands -> broadcasts ROLL over PARTY -> Client B animates!
   clientA.fire("CHAT_MSG_SYSTEM", "Zuljin rolls 42 (1-250)")
@@ -493,9 +662,10 @@ do
   check(aPeerEvents == 0, "Client A ignored its own echoed FFDR ROLL")
   check(bPeerEvents == 2, "Client B received peer ROLL")
   check(clientB.ns.rpDeathrollUI.animating == true, "Client B dice animation triggered by peer ROLL!")
-  tick(clientB, 0.55)
+  tick(clientB, 0.85)
   check(not clientB.ns.rpDeathrollUI.animating and clientB.ns.rpDeathrollUI.diceNum:GetText() == "42",
     "Client B dice locked onto synced value 42")
+  check(clientB.ns.rpDeathrollUI.activeTileCount == 2, "Client B slid to 2 visual dice tiles for 42")
   check(clientB.ns.rpDeathrollUI.turnText:GetText():find("Watching: Zuljin rolled 42 (1-250)", 1, true) ~= nil,
     "Client B UI shows Watching: Zuljin rolled 42 (1-250): " .. clientB.ns.rpDeathrollUI.turnText:GetText())
 

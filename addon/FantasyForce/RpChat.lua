@@ -1284,6 +1284,12 @@ function rp.sendRoll(shift, alt)
   return why
 end
 
+local function playDrSound(cue, meta)
+  if type(ns) == "table" and ns.RpDeathrollAudio and type(ns.RpDeathrollAudio.play) == "function" then
+    pcall(ns.RpDeathrollAudio.play, cue, meta)
+  end
+end
+
 -- /rp gamble [ui|wager|reset|status] (also /rp deathroll, /rp dr, /rp bet): context-driven interactive Deathroll RP.
 function rp.sendGamble(rest, shift, alt, opts)
   local DR = ns.RpDeathroll
@@ -1366,8 +1372,11 @@ function rp.sendGamble(rest, shift, alt, opts)
     if not line then return "Deathroll has no lines for this voice." end
     local drSit = { key = "gamble", label = "Deathroll", lines = allLines }
     local why = rp.say(line, rp.channel(shift, drSit), alt, drSit, false)
-    if not why and act ~= "offer_only" and act ~= "rematch" then
-      try(RandomRoll, 1, game.startMax)
+    if not why then
+      playDrSound("offer", { action = act, wager = game.wager, cap = game.startMax, opponent = game.opponent })
+      if act ~= "offer_only" and act ~= "rematch" then
+        try(RandomRoll, 1, game.startMax)
+      end
     end
     return why
   end
@@ -1382,6 +1391,8 @@ function rp.sendGamble(rest, shift, alt, opts)
   if not why then
     if act == "roll" then
       try(RandomRoll, 1, game.cap)
+    elseif act == "nudge" then
+      playDrSound("nudge", { opponent = game.opponent, cap = game.cap })
     elseif act == "win" or act == "lose" then
       DR.reset({ broadcast = true, now = t })
     end
