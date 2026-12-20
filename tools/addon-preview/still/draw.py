@@ -364,7 +364,14 @@ def text_lines(n):
                 ww = width(wd)
                 if row and roww + ww > maxw + 0.5 and wd[0][0] != " ":
                     wrapped.append(row); row, roww = [], 0
-                row += wd; roww += ww
+                if ww > maxw + 0.5 and wd[0][0] != " ":
+                    for g in wd:
+                        gw = gsize(g) if g[0].startswith("\t") else cw(g[0])
+                        if row and roww + gw > maxw + 0.5:
+                            wrapped.append(row); row, roww = [], 0
+                        row.append(g); roww += gw
+                else:
+                    row += wd; roww += ww
             wrapped.append(row)
         lines = wrapped
     elif n.get("fw"):

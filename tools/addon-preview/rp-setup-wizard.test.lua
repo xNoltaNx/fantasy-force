@@ -51,6 +51,7 @@ local MAGE_SPELLS = {
   ["Tailoring"] = true,
   ["Cooking"] = true,
   ["First Aid"] = true,
+  ["Berserking"] = true,
 }
 
 local function mk(name, extra)
@@ -114,7 +115,7 @@ end
 -- ----------------------------------------- 1. Pure 7-bit ASCII check on Lua --
 do
   for i, fname in ipairs(ADDON_FILES) do
-    if fname == "RpSetupWizard.lua" or fname == "RpWizard.lua" then
+    if fname == "RpSetupWizard.lua" or fname == "RpWizard.lua" or fname == "RpActions.lua" or fname == "RpMacroUI.lua" then
       local src = ADDON_SOURCES[i]
       for pos = 1, #src do
         local byte = string.byte(src, pos)
@@ -244,8 +245,16 @@ do
   apart(C, u.rightCard, u.doneBtn, "rightCard clear of doneBtn")
   apart(C, u.putOnBarBtn, u.attachBtn, "Put on Action Bar clear of Attach to Macro")
   apart(C, u.directKeyBtn, u.clearKeyBtn, "Direct Key clear of Clear button")
-  apart(C, u.cbStop, u.cbTrinket1, "/stopcasting clear of Trinket 1")
+  apart(C, u.cbNoChannel, u.cbStop, "No Channel clear of /stopcasting")
+  apart(C, u.cbStop, u.cbAltFocus, "/stopcasting clear of Alt=Focus")
   apart(C, u.cbTrinket1, u.cbTrinket2, "Trinket 1 clear of Trinket 2")
+  apart(C, u.cbTrinket2, u.cbRacial, "Trinket 2 clear of + Berserking")
+  apart(C, u.cbNoChannel, u.cbTrinket1, "Row 1 clear of Row 2")
+  apart(C, u.previewWell, u.cbNoChannel, "macro preview clear of Row 1")
+  apart(C, u.cbTrinket1, u.putOnBarBtn, "Row 2 clear of Put on Action Bar")
+  within(C, u.cbRacial, u.rightCard, "+ Berserking inside rightCard")
+  within(C, u.previewText, u.previewWell, "previewText inside previewWell")
+  check(u.previewText._wrap == true and u.previewText._nonSpaceWrap == true, "previewText enables word + non-space wrap")
 
   -- Hero RP Pie Keybind capture (Button4) + right-click clear
   press(C, u.pieKeyBtn)
@@ -257,22 +266,77 @@ do
   check((C.env.GetBindingKey(CMD)) == nil, "right-click clears RP Pie Key")
   check(u.pieKeyBtn:GetText() == "None", "cleared RP Pie Key displays None")
 
-  -- All 3 Quick Presets: Minimal < Balanced < Full Kit
+  -- All 3 Quick Presets: Minimal < Balanced < Full Kit + Live Test Pie Preview!
   press(C, u.presetBtns.minimal)
   local nMin = Sw.countPieSlices()
-  check(u.sliceCountText._text == tostring(nMin) .. " slices on Pie", "Minimal updates live slice counter: " .. tostring(u.sliceCountText._text))
+  check(u.sliceCountText._text == "Test Pie (" .. tostring(nMin) .. ")", "Minimal updates Test Pie count: " .. tostring(u.sliceCountText._text))
 
   press(C, u.presetBtns.balanced)
   local nBal = Sw.countPieSlices()
   check(nBal > nMin, "Balanced (" .. nBal .. ") has more slices than Minimal (" .. nMin .. ")")
-  check(u.sliceCountText._text == tostring(nBal) .. " slices on Pie", "Balanced updates live slice counter")
+  check(u.sliceCountText._text == "Test Pie (" .. tostring(nBal) .. ")", "Balanced updates Test Pie count")
 
   press(C, u.presetBtns.full)
   local nFull = Sw.countPieSlices()
   check(nFull > nBal, "Full Kit (" .. nFull .. ") enables learned extra spells (Dampen Magic) > Balanced (" .. nBal .. ")")
   check(C.env.FantasyForceCharDB.rpOff and C.env.FantasyForceCharDB.rpOff.dampen == false, "Full Kit sets dampen extra ON (rpOff.dampen = false)")
+
+  -- Open Live Test Pie preview & verify real-time sync across presets, spell toggles, hover & flyout sub-ring!
+  press(C, u.testPieBtn)
+  tick(C, 0.4)
+  check(Sw.testPieOn == true and shown(Sw.testPie) and u.testPieBtn.isActive == true, "Test Pie opens live preview")
+  within(C, Sw.testPie, C.env.UIParent, "Test Pie stays whole inside UIParent")
+  check(#Sw.testPie.list == nFull, "Test Pie renders exact Full Kit slice count (" .. tostring(#Sw.testPie.list) .. ")")
+
+  press(C, u.presetBtns.minimal)
+  tick(C, 0.4)
+  check(shown(Sw.testPie) and #Sw.testPie.list == nMin, "Test Pie stays open and shrinks live on Minimal")
+
   press(C, u.presetBtns.balanced)
+  tick(C, 0.5)
+  check(shown(Sw.testPie) and #Sw.testPie.list == nBal, "Test Pie expands live on Balanced")
+
+  -- Hovering a slice on Test Pie lights it up & shows label readout without sending any chat
+  local saidBefore = #(C.said or {})
+  local intPieSlice = Sw.testSliceFor("intellect")
+  check(intPieSlice ~= nil, "Intellect slice visible on Test Pie")
+  intPieSlice._scripts.OnEnter(intPieSlice)
+  tick(C, 0.15)
+  check(intPieSlice.hover == true and intPieSlice.h > 0.5, "hovering Test Pie slice eases hover highlight")
+  check(Sw.testPie.readoutText._text == "Intellect", "readout names hovered slice")
+  check(#(C.said or {}) == saidBefore, "hovering Test Pie sends 0 chat")
+  -- Clicking a slice on Test Pie selects it in inspector without sending chat or closing wizard
+  press(C, intPieSlice, "LeftButton")
+  check(Sw.selectedKey == "intellect" and shown(Wz.frame) and shown(Sw.testPie), "clicking Test Pie slice inspects without closing wizard")
+  check(#(C.said or {}) == saidBefore, "clicking Test Pie slice sends 0 chat")
+  intPieSlice._scripts.OnLeave(intPieSlice)
+  tick(C, 0.15)
+
+  -- Hovering a flyout slice (Portal) on Test Pie opens its sub-ring preview bubble!
+  local portalPieSlice = Sw.testSliceFor("portal")
+  check(portalPieSlice ~= nil, "Portal flyout slice visible on Test Pie")
+  portalPieSlice._scripts.OnEnter(portalPieSlice)
+  check(shown(Sw.testPie.subFrame), "hovering Portal opens Test Pie flyout sub-ring preview")
+  check(Sw.testPie.readoutText._text:find("Portal", 1, true), "readout names Portal flyout")
+  portalPieSlice._scripts.OnLeave(portalPieSlice)
+  check(not shown(Sw.testPie.subFrame), "leaving Portal hides Test Pie sub-ring preview")
+
+  -- Toggling a spell OFF in left grid updates Test Pie live!
+  local intGridSlot = Sw.slotFor("intellect")
+  press(C, intGridSlot, "LeftButton")
+  tick(C, 0.3)
+  check(shown(Sw.testPie) and #Sw.testPie.list == nBal - 1 and Sw.testSliceFor("intellect") == nil,
+    "toggling Intellect OFF removes slice from Test Pie in real time")
+  press(C, intGridSlot, "LeftButton")
+  tick(C, 0.3)
+  check(shown(Sw.testPie) and #Sw.testPie.list == nBal and Sw.testSliceFor("intellect") ~= nil,
+    "toggling Intellect ON restores slice on Test Pie in real time")
+
+  -- Toggling Test Pie OFF hides it cleanly & reaches 0 idle CPU
+  press(C, u.testPieBtn)
+  check(Sw.testPieOn == false and not shown(Sw.testPie) and u.testPieBtn.isActive == false, "second Test Pie click hides preview")
   tick(C, 0.8)
+  check(Wz.frame._scripts.OnUpdate == nil, "0 idle CPU after closing Test Pie")
 
   -- Grid contents: learned spells, known professions, Hearthstone, Gear Sets; unlearned Amplify hidden by default
   check(Sw.slotFor("water") ~= nil, "Water slot rendered")
@@ -349,16 +413,39 @@ do
   check(u.sampleCap._text:find("Explorer", 1, true), "sample caption names Explorer voice")
   check(#(u.sampleText._text or "") > 10, "live voice sample text populated")
 
-  -- Toggle /stopcasting & Trinket 1 & Trinket 2 -> live macro preview & byte counter update
+  -- Toggle No Channel, /stopcasting, Alt=Focus, Trinket 1, Trinket 2, + Berserking -> live macro preview & byte counter update
   local body0 = u.previewText._text
-  press(C, u.cbStop)
-  check(u.previewText._text:find("/stopcasting", 1, true), "/stopcasting added to live macro preview")
+  press(C, u.cbNoChannel)
+  check(u.previewText._text:find("/stopmacro [channeling]", 1, true), "No Channel (/stopmacro [channeling]) added")
   check(u.previewText._text ~= body0, "macro preview updated live")
+  press(C, u.cbStop)
+  local pNoCh = u.previewText._text:find("/stopmacro [channeling]", 1, true)
+  local pStop = u.previewText._text:find("/stopcasting", 1, true)
+  check(pNoCh and pStop and pNoCh < pStop, "/stopmacro [channeling] placed BEFORE /stopcasting")
+  press(C, u.cbAltFocus)
+  check(u.previewText._text:find("[mod:alt,@focus,help,nodead][@target,help,nodead][@player] Arcane Intellect", 1, true),
+    "Alt=Focus injects friendly @focus conditional live")
   press(C, u.cbTrinket1)
   check(u.previewText._text:find("/use 13", 1, true), "Trinket 1 (/use 13) added")
   press(C, u.cbTrinket2)
   check(u.previewText._text:find("/use 14", 1, true), "Trinket 2 (/use 14) added")
+  check(u.cbRacial:IsShown() and u.cbRacial.label._text == "+ Berserking", "+ Berserking shown for Troll")
+  press(C, u.cbRacial)
+  local pT2 = u.previewText._text:find("/use 14", 1, true)
+  local pRac = u.previewText._text:find("/cast Berserking", 1, true)
+  local pMain = u.previewText._text:find("Arcane Intellect\n/rp intellect", 1, true)
+  check(pT2 and pRac and pMain and pT2 < pRac and pRac < pMain, "/cast Berserking placed after trinkets and before main /cast")
   check(u.byteCounter._text == tostring(#u.previewText._text) .. " / 255", "byte counter matches exact preview length")
+  check(#u.previewText._text <= 255, "full 6-option Intellect macro stays <= 255 bytes (" .. tostring(#u.previewText._text) .. ")")
+
+  -- Right-column tooltips anchor ANCHOR_LEFT so they never clip off the right viewport edge
+  u.directKeyBtn._scripts.OnEnter(u.directKeyBtn)
+  check(C.tooltip._anchor == "ANCHOR_LEFT", "Direct Keybind tooltip anchors ANCHOR_LEFT")
+  u.directKeyBtn._scripts.OnLeave(u.directKeyBtn)
+
+  -- Open Test Pie before Done & Open Pie to verify Done cleanly hides Test Pie too
+  press(C, u.testPieBtn)
+  check(shown(Sw.testPie), "Test Pie open before Done")
 
   -- Put on Action Bar builds & picks up macro with all options
   C.cursorMacro = nil
@@ -421,6 +508,7 @@ do
   local mark = #C.soundFiles
   press(C, u.doneBtn)
   check(not shown(Wz.frame), "Done & Open Pie closes wizard")
+  check(not shown(Sw.testPie) and Sw.testPieOn == false, "Done & Open Pie hides Test Pie cleanly")
   check(C.ns.rpWheel.shown(), "Done & Open Pie opens RP Pie")
   local gotKeep = false
   for i = mark + 1, #C.soundFiles do

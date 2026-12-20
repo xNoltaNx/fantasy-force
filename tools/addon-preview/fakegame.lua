@@ -381,6 +381,7 @@ function FakeGame.newClient(o)
   function Frame.SetJustifyH(f, j) f._justifyH = j end
   function Frame.SetJustifyV(f, j) f._justifyV = j end
   function Frame.SetWordWrap(f, on) f._wrap = on and true or false end
+  function Frame.SetNonSpaceWrap(f, on) f._nonSpaceWrap = on and true or false end
   -- the game's text writing in (its quest text's): letters before start drawn whole, the next len fading out; true
   -- while some are still unwritten
   function Frame.SetAlphaGradient(f, start, len)
@@ -5285,6 +5286,13 @@ function FakeGame.runMacroText(client, text)
           local ok, unit = holds(client, g)
           if ok then FakeGame.cast(client, spell, unit) break end
         end
+      end
+    elseif verb == "/stopmacro" then
+      if rest == "" then return end
+      local cond = rest:match("^%[(.-)%]")
+      if cond and cond:find("channeling", 1, true) and client.channeling then
+        client.stoppedMacro = (client.stoppedMacro or 0) + 1
+        return
       end
     elseif verb == "/stopcasting" then
       client.stopCasts = (client.stopCasts or 0) + 1

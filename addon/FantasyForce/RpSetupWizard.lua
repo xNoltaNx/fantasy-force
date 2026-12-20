@@ -17,7 +17,8 @@ local ui = ff.ui
 local try, str = ns.try, ns.str
 local num, newFrame, hideTooltip = x.num, x.newFrame, x.hideTooltip
 local type, ipairs, pairs, pcall, tostring, tonumber = type, ipairs, pairs, pcall, tostring, tonumber
-local min, max, floor, sin = math.min, math.max, math.floor, math.sin
+local min, max, floor, sin, cos, sqrt, pi = math.min, math.max, math.floor, math.sin, math.cos, math.sqrt, math.pi
+local atan2 = math.atan2 or math.atan
 
 local Sw = {
   COLS = 5,
@@ -228,25 +229,28 @@ local function makeStoneButton(parent, w, h, label, onClick, fontSize)
 end
 
 -- Styled compact parchment checkbox with WoW UI-CheckBox-Up / UI-CheckBox-Check and hover highlight.
-local function makeCheck(parent, w, label, onToggle, lightText)
+local function makeCheck(parent, w, label, onToggle, lightText, fontSize)
   local b = newFrame("Button", nil, parent)
-  b:SetSize(w, 20)
+  local h = (fontSize and fontSize <= 10) and 18 or 20
+  b:SetSize(w, h)
   b.checked = false
   b.isHover = false
+  b.isDisabled = false
+  b.lightText = lightText and true or false
   b.hoverFill = Wz.tex(b, "ARTWORK", GAME.white)
   b.hoverFill:SetAllPoints()
   b.hoverFill:SetVertexColor(1, 0.82, 0.34, lightText and 0.12 or 0.16)
   b.hoverFill:SetAlpha(0)
   b.box = Wz.tex(b, "ARTWORK", CHECK_UP, 1)
-  b.box:SetSize(20, 20)
+  b.box:SetSize(h, h)
   b.box:SetPoint("LEFT", b, "LEFT", 0, 0)
   if lightText then b.box:SetVertexColor(1, 0.92, 0.72, 1) end
   b.mark = Wz.tex(b, "OVERLAY", CHECK_MARK, 1)
-  b.mark:SetSize(20, 20)
+  b.mark:SetSize(h, h)
   b.mark:SetPoint("CENTER", b.box, "CENTER", 0, 0)
   b.mark:Hide()
-  b.label = Wz.text(b, 11, "OVERLAY")
-  b.label:SetPoint("LEFT", b.box, "RIGHT", 3, 0)
+  b.label = Wz.text(b, fontSize or 11, "OVERLAY")
+  b.label:SetPoint("LEFT", b.box, "RIGHT", 2, 0)
   b.label:SetJustifyH("LEFT")
   b.label:SetText(label)
   if lightText then
@@ -257,17 +261,37 @@ local function makeCheck(parent, w, label, onToggle, lightText)
     b.label:SetTextColor(0.22, 0.12, 0.04)
     try(b.label.SetShadowOffset, b.label, 0, 0)
   end
+  try(b.SetMotionScriptsWhileDisabled, b, true)
 
   function b.setChecked(on)
     b.checked = on and true or false
     if b.checked then b.mark:Show() else b.mark:Hide() end
   end
   function b.GetChecked() return b.checked end
+  function b.setDisabledState(disabled)
+    b.isDisabled = disabled and true or false
+    if b.isDisabled then
+      try(b.Disable, b)
+      b.box:SetVertexColor(0.55, 0.50, 0.44, 0.65)
+      b.label:SetTextColor(0.52, 0.45, 0.38)
+    else
+      try(b.Enable, b)
+      if b.lightText then
+        b.box:SetVertexColor(1, 0.92, 0.72, 1)
+        b.label:SetTextColor(0.92, 0.85, 0.68)
+      else
+        b.box:SetVertexColor(1, 1, 1, 1)
+        b.label:SetTextColor(0.22, 0.12, 0.04)
+      end
+    end
+  end
 
   b:SetScript("OnEnter", function(self)
     self.isHover = true
-    self.hoverFill:SetAlpha(1)
-    playUi("hover")
+    if not self.isDisabled then
+      self.hoverFill:SetAlpha(1)
+      playUi("hover")
+    end
     if self.onHoverTip then pcall(self.onHoverTip, self) end
   end)
   b:SetScript("OnLeave", function(self)
@@ -276,6 +300,7 @@ local function makeCheck(parent, w, label, onToggle, lightText)
     hideTooltip()
   end)
   b:SetScript("OnClick", function(self)
+    if self.isDisabled then return end
     self.setChecked(not self.checked)
     playUi("click")
     pcall(onToggle, self.checked)
@@ -1088,26 +1113,45 @@ function Sw.build(view)
     u.presetBtns[pr.key] = pb
   end
 
-  -- Live Pie Slice Counter badge
-  local badge = newFrame("Frame", nil, topBar)
-  badge:SetSize(134, 24)
-  badge:SetPoint("TOPRIGHT", topBar, "TOPRIGHT", -12, -9)
-  badge.bg = Wz.tex(badge, "BACKGROUND", GAME.white)
-  badge.bg:SetAllPoints()
-  badge.bg:SetVertexColor(0.14, 0.10, 0.05, 0.94)
-  badge.edges = addBorderEdges(badge, "BORDER", 1, 1)
-  setBorderColor(badge.edges, 0.84, 0.68, 0.28, 0.85)
-  badge.star = Wz.tex(badge, "ARTWORK", GAME.star)
-  badge.star:SetSize(14, 14)
-  badge.star:SetTexCoord(0, 0.5, 0, 0.5)
-  badge.star:SetPoint("LEFT", badge, "LEFT", 7, 0)
-  badge.text = Wz.text(badge, 11, "OVERLAY")
-  badge.text:SetPoint("LEFT", badge.star, "RIGHT", 5, 0)
-  badge.text:SetTextColor(1, 0.92, 0.66)
-  try(badge.text.SetShadowColor, badge.text, 0, 0, 0, 1)
-  try(badge.text.SetShadowOffset, badge.text, 1, -1)
-  u.sliceBadge = badge
-  u.sliceCountText = badge.text
+  -- Interactive Live Test Pie Preview toggle button (replaces static slice counter)
+  local testBtn = makeStoneButton(topBar, 134, 24, "Test Pie (0)", function()
+    Sw.toggleTestPie()
+  end, 11)
+  testBtn:SetPoint("TOPRIGHT", topBar, "TOPRIGHT", -12, -9)
+  testBtn.star = Wz.tex(testBtn, "ARTWORK", GAME.star, 2)
+  testBtn.star:SetSize(13, 13)
+  testBtn.star:SetTexCoord(0, 0.5, 0, 0.5)
+  testBtn.star:SetPoint("LEFT", testBtn, "LEFT", 7, 0)
+  testBtn.label:ClearAllPoints()
+  testBtn.label:SetPoint("CENTER", testBtn, "CENTER", 7, 0)
+  testBtn:SetScript("OnMouseDown", function(self)
+    if self.isDisabled then return end
+    self.label:ClearAllPoints()
+    self.label:SetPoint("CENTER", self, "CENTER", 8, -1)
+  end)
+  testBtn:SetScript("OnMouseUp", function(self)
+    self.label:ClearAllPoints()
+    self.label:SetPoint("CENTER", self, "CENTER", 7, 0)
+  end)
+  testBtn:SetScript("OnLeave", function(self)
+    self.isHover = false
+    self.label:ClearAllPoints()
+    self.label:SetPoint("CENTER", self, "CENTER", 7, 0)
+    self.paint()
+    hideTooltip()
+  end)
+  testBtn.onHoverTip = function(self)
+    local tt = GameTooltip
+    if tt then
+      try(tt.SetOwner, tt, self, "ANCHOR_LEFT")
+      try(tt.SetText, tt, "Live Test Pie Preview")
+      try(tt.AddLine, tt, "Preview how your RP Pie looks and feels in real time as you toggle spells and presets.", 1, 0.82, 0, true)
+      try(tt.Show, tt)
+    end
+  end
+  u.testPieBtn = testBtn
+  u.sliceBadge = testBtn
+  u.sliceCountText = testBtn.label
 
   -- Right bottom row: Show unlearned check + drag hint
   u.unlearnedCheck = makeCheck(topBar, 174, "Show unlearned spells", function(on)
@@ -1274,8 +1318,8 @@ function Sw.build(view)
 
   -- Live Voice Sample Quote Box
   local quoteBox = newFrame("Frame", nil, rightCard)
-  quoteBox:SetSize(272, 56)
-  quoteBox:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -64)
+  quoteBox:SetSize(272, 48)
+  quoteBox:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -58)
   quoteBox.bg = Wz.tex(quoteBox, "BACKGROUND", GAME.white)
   quoteBox.bg:SetAllPoints()
   quoteBox.bg:SetVertexColor(0.20, 0.12, 0.04, 0.10)
@@ -1283,14 +1327,14 @@ function Sw.build(view)
   setBorderColor(quoteBox.edges, 0.46, 0.30, 0.14, 0.40)
 
   u.sampleCap = Wz.text(quoteBox, 10, "OVERLAY")
-  u.sampleCap:SetPoint("TOPLEFT", quoteBox, "TOPLEFT", 8, -5)
+  u.sampleCap:SetPoint("TOPLEFT", quoteBox, "TOPLEFT", 8, -4)
   u.sampleCap:SetTextColor(0.48, 0.14, 0.04)
   try(u.sampleCap.SetShadowOffset, u.sampleCap, 0, 0)
 
-  u.sampleText = Wz.text(quoteBox, 11, "OVERLAY")
-  u.sampleText:SetPoint("TOPLEFT", quoteBox, "TOPLEFT", 8, -19)
+  u.sampleText = Wz.text(quoteBox, 10, "OVERLAY")
+  u.sampleText:SetPoint("TOPLEFT", quoteBox, "TOPLEFT", 8, -16)
   u.sampleText:SetWidth(256)
-  u.sampleText:SetHeight(34)
+  u.sampleText:SetHeight(29)
   u.sampleText:SetJustifyH("LEFT")
   try(u.sampleText.SetJustifyV, u.sampleText, "TOP")
   try(u.sampleText.SetWordWrap, u.sampleText, true)
@@ -1300,19 +1344,19 @@ function Sw.build(view)
 
   -- Section 1: Action Bar RP Macro
   local sec1 = Wz.text(rightCard, 12, "OVERLAY")
-  sec1:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -128)
+  sec1:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -112)
   sec1:SetText("Action Bar RP Macro")
   sec1:SetTextColor(0.44, 0.10, 0.03)
   try(sec1.SetShadowOffset, sec1, 0, 0)
 
   u.byteCounter = Wz.text(rightCard, 11, "OVERLAY")
-  u.byteCounter:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -128)
+  u.byteCounter:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -112)
   u.byteCounter:SetJustifyH("RIGHT")
   try(u.byteCounter.SetShadowOffset, u.byteCounter, 0, 0)
 
   local prevWell = newFrame("Frame", nil, rightCard)
-  prevWell:SetSize(272, 74)
-  prevWell:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -146)
+  prevWell:SetSize(272, 94)
+  prevWell:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -128)
   prevWell.bg = Wz.tex(prevWell, "BACKGROUND", GAME.white)
   prevWell.bg:SetAllPoints()
   prevWell.bg:SetVertexColor(0.09, 0.07, 0.06, 0.92)
@@ -1320,38 +1364,87 @@ function Sw.build(view)
   setBorderColor(prevWell.edges, 0.60, 0.46, 0.22, 0.85)
   u.previewWell = prevWell
 
-  u.previewText = Wz.text(prevWell, 10, "OVERLAY")
-  u.previewText:SetPoint("TOPLEFT", prevWell, "TOPLEFT", 7, -6)
-  u.previewText:SetWidth(258)
-  u.previewText:SetHeight(62)
+  u.previewText = Wz.text(prevWell, 8, "OVERLAY")
+  u.previewText:SetPoint("TOPLEFT", prevWell, "TOPLEFT", 8, -5)
+  u.previewText:SetPoint("BOTTOMRIGHT", prevWell, "BOTTOMRIGHT", -8, 5)
+  u.previewText:SetWidth(256)
+  u.previewText:SetHeight(84)
   u.previewText:SetJustifyH("LEFT")
   try(u.previewText.SetJustifyV, u.previewText, "TOP")
   try(u.previewText.SetWordWrap, u.previewText, true)
+  try(u.previewText.SetNonSpaceWrap, u.previewText, true)
   u.previewText:SetTextColor(0.84, 0.93, 1.0)
   try(u.previewText.SetShadowColor, u.previewText, 0, 0, 0, 1)
   try(u.previewText.SetShadowOffset, u.previewText, 1, -1)
 
-  -- Inline Quick Macro Options checkboxes (one crisp row)
+  -- Helper: right-column tooltips always open ANCHOR_LEFT so they never clip off the right viewport edge.
+  local function bindLeftTip(widget, title, bodyFn)
+    widget.onHoverTip = function(self)
+      local tt = GameTooltip
+      if not tt then return end
+      try(tt.SetOwner, tt, self, "ANCHOR_LEFT")
+      try(tt.SetText, tt, type(title) == "function" and title(self) or title)
+      local body = type(bodyFn) == "function" and bodyFn(self) or bodyFn
+      if body and body ~= "" then try(tt.AddLine, tt, body, 1, 0.82, 0, true) end
+      try(tt.Show, tt)
+    end
+  end
+
+  -- Inline Quick Macro Options checkboxes (compact 2-row x 3-col grid)
   local function onMacroOptChange()
     local A = ns.rpActions
     local target = Sw.selectedItem and Sw.inspectTarget(Sw.selectedItem)
     if not (A and target and target.key) then return end
     local cur = A.getMacroOpts(target.key)
+    cur.nochannel = u.cbNoChannel:GetChecked()
     cur.stopcasting = u.cbStop:GetChecked()
+    cur.altFocus = u.cbAltFocus:GetChecked()
     cur.trinket1 = u.cbTrinket1:GetChecked()
     cur.trinket2 = u.cbTrinket2:GetChecked()
+    cur.racial = (not u.cbRacial.isDisabled) and u.cbRacial:GetChecked() or false
     A.setMacroOpts(target.key, cur)
     Sw.drawInspector()
   end
 
-  u.cbStop = makeCheck(rightCard, 96, "/stopcasting", onMacroOptChange, false)
-  u.cbStop:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 12, -226)
-  u.cbTrinket1 = makeCheck(rightCard, 84, "Trinket 1", onMacroOptChange, false)
-  u.cbTrinket1:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 112, -226)
-  u.cbTrinket2 = makeCheck(rightCard, 84, "Trinket 2", onMacroOptChange, false)
-  u.cbTrinket2:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 200, -226)
+  u.cbNoChannel = makeCheck(rightCard, 90, "No Channel", onMacroOptChange, false, 10)
+  u.cbNoChannel:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 12, -226)
+  bindLeftTip(u.cbNoChannel, "No Channel",
+    "Adds /stopmacro [channeling] first so pressing this macro never clips a channeled spell like Arcane Missiles or Evocation.")
 
-  u.putOnBarBtn = makeStoneButton(rightCard, 134, 26, "Put on Action Bar", function()
+  u.cbStop = makeCheck(rightCard, 94, "/stopcasting", onMacroOptChange, false, 10)
+  u.cbStop:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 104, -226)
+  bindLeftTip(u.cbStop, "/stopcasting",
+    "Adds /stopcasting right after No Channel so this spell interrupts your current cast immediately.")
+
+  u.cbAltFocus = makeCheck(rightCard, 86, "Alt=Focus", onMacroOptChange, false, 10)
+  u.cbAltFocus:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 200, -226)
+  bindLeftTip(u.cbAltFocus, "Alt=Focus",
+    "Casts at your Focus target while holding Alt ([mod:alt,@focus,...]), otherwise your normal target.")
+
+  u.cbTrinket1 = makeCheck(rightCard, 90, "Trinket 1", onMacroOptChange, false, 10)
+  u.cbTrinket1:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 12, -246)
+  bindLeftTip(u.cbTrinket1, "Trinket 1 (/use 13)",
+    "Adds /use 13 to activate your top trinket slot alongside this spell.")
+
+  u.cbTrinket2 = makeCheck(rightCard, 94, "Trinket 2", onMacroOptChange, false, 10)
+  u.cbTrinket2:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 104, -246)
+  bindLeftTip(u.cbTrinket2, "Trinket 2 (/use 14)",
+    "Adds /use 14 to activate your bottom trinket slot alongside this spell.")
+
+  u.cbRacial = makeCheck(rightCard, 88, "+ Racial", onMacroOptChange, false, 10)
+  u.cbRacial:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 200, -246)
+  bindLeftTip(u.cbRacial, function()
+    local A = ns.rpActions
+    local r = A and A.burstRacial and A.burstRacial() or nil
+    return r and ("+ " .. r) or "+ Racial"
+  end, function()
+    local A = ns.rpActions
+    local r = A and A.burstRacial and A.burstRacial() or nil
+    if r then return "Adds /cast " .. r .. " after trinkets and before your main spell." end
+    return "Available when your character knows a combat burst racial (Berserking or Blood Fury)."
+  end)
+
+  u.putOnBarBtn = makeStoneButton(rightCard, 134, 24, "Put on Action Bar", function()
     local target = Sw.selectedItem and Sw.inspectTarget(Sw.selectedItem)
     if not (target and target.key) then
       Sw.setStatus("Select a castable spell or profession first.")
@@ -1370,9 +1463,11 @@ function Sw.build(view)
     end
     Sw.drawInspector()
   end, 11)
-  u.putOnBarBtn:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -254)
+  u.putOnBarBtn:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -270)
+  bindLeftTip(u.putOnBarBtn, "Put on Action Bar",
+    "Builds this RP macro with your selected options and picks it up onto your cursor.")
 
-  u.attachBtn = makeStoneButton(rightCard, 130, 26, "Attach to Macro...", function()
+  u.attachBtn = makeStoneButton(rightCard, 130, 24, "Attach to Macro...", function()
     local target = Sw.selectedItem and Sw.inspectTarget(Sw.selectedItem)
     if not (target and target.key) then
       Sw.setStatus("Select a castable spell or profession first.")
@@ -1385,24 +1480,26 @@ function Sw.build(view)
       if why then Sw.setStatus(why) end
     end
   end, 11)
-  u.attachBtn:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -254)
+  u.attachBtn:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -270)
+  bindLeftTip(u.attachBtn, "Attach to Macro / More Options",
+    "Opens full macro options (including custom extra lines like /cast Arcane Power) or attaches /rp to any existing macro.")
 
   -- Divider between Section 1 & Section 2
   local rRule = Wz.tex(rightCard, "BORDER", GAME.white)
-  rRule:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -290)
-  rRule:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -290)
+  rRule:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -302)
+  rRule:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -302)
   rRule:SetHeight(1)
   rRule:SetVertexColor(0.45, 0.28, 0.12, 0.45)
 
   -- Section 2: Direct Keybind (Optional)
   local sec2 = Wz.text(rightCard, 12, "OVERLAY")
-  sec2:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -298)
+  sec2:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -308)
   sec2:SetText("Direct Keybind (Optional)")
   sec2:SetTextColor(0.44, 0.10, 0.03)
   try(sec2.SetShadowOffset, sec2, 0, 0)
 
   local sec2Help = Wz.text(rightCard, 10, "OVERLAY")
-  sec2Help:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -316)
+  sec2Help:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -324)
   sec2Help:SetWidth(272)
   sec2Help:SetJustifyH("LEFT")
   try(sec2Help.SetWordWrap, sec2Help, true)
@@ -1412,7 +1509,7 @@ function Sw.build(view)
 
   local dk = newFrame("Button", nil, rightCard)
   dk:SetSize(176, 28)
-  dk:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -348)
+  dk:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -356)
   dk:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   try(dk.EnableKeyboard, dk, false)
   try(dk.SetMotionScriptsWhileDisabled, dk, true)
@@ -1444,7 +1541,7 @@ function Sw.build(view)
     end
     local tt = GameTooltip
     if tt then
-      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      try(tt.SetOwner, tt, self, "ANCHOR_LEFT")
       try(tt.SetText, tt, "Direct Keybind")
       if inCombat() then
         try(tt.AddLine, tt, "Out of combat only.", 1, 0.45, 0.35, true)
@@ -1491,10 +1588,11 @@ function Sw.build(view)
       Sw.drawInspector()
     end
   end, 11)
-  u.clearKeyBtn:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -348)
+  u.clearKeyBtn:SetPoint("TOPRIGHT", rightCard, "TOPRIGHT", -14, -356)
+  bindLeftTip(u.clearKeyBtn, "Clear Direct Keybind", "Removes the direct keybind on this RP macro.")
 
   u.combatHint = Wz.text(rightCard, 10, "OVERLAY")
-  u.combatHint:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -384)
+  u.combatHint:SetPoint("TOPLEFT", rightCard, "TOPLEFT", 14, -390)
   u.combatHint:SetWidth(272)
   u.combatHint:SetJustifyH("LEFT")
   try(u.combatHint.SetShadowOffset, u.combatHint, 0, 0)
@@ -1745,12 +1843,18 @@ function Sw.drawInspector(forceCombat)
     u.previewText:SetText(mbody)
     u.byteCounter:SetText(tostring(#mbody) .. " / 255")
     u.byteCounter:SetTextColor(0.12, 0.44, 0.14)
+    u.cbNoChannel.setChecked(false)
     u.cbStop.setChecked(false)
+    u.cbAltFocus.setChecked(false)
     u.cbTrinket1.setChecked(false)
     u.cbTrinket2.setChecked(false)
+    u.cbRacial.setChecked(false)
+    u.cbNoChannel:Hide()
     u.cbStop:Hide()
+    u.cbAltFocus:Hide()
     u.cbTrinket1:Hide()
     u.cbTrinket2:Hide()
+    u.cbRacial:Hide()
     u.putOnBarBtn.setDisabledState(true)
     u.attachBtn.setDisabledState(true)
     u.directKeyBtn.disabled = true
@@ -1762,9 +1866,23 @@ function Sw.drawInspector(forceCombat)
     return
   end
 
+  u.cbNoChannel:Show()
   u.cbStop:Show()
+  u.cbAltFocus:Show()
   u.cbTrinket1:Show()
   u.cbTrinket2:Show()
+
+  local racial = A and A.burstRacial and A.burstRacial() or nil
+  if racial then
+    u.cbRacial.label:SetText("+ " .. racial)
+    u.cbRacial.setDisabledState(false)
+    u.cbRacial:Show()
+  else
+    u.cbRacial.label:SetText("+ Racial")
+    u.cbRacial.setChecked(false)
+    u.cbRacial.setDisabledState(true)
+    u.cbRacial:Hide()
+  end
 
   if item.spells and target then
     u.insSub:SetText("Macro: " .. str(target.label) .. " (click to cycle)")
@@ -1774,10 +1892,16 @@ function Sw.drawInspector(forceCombat)
     u.insSub:SetText("")
   end
 
-  local opts = (A and target and target.key) and A.getMacroOpts(target.key) or { stopcasting = false, trinket1 = false, trinket2 = false }
+  local opts = (A and target and target.key) and A.getMacroOpts(target.key) or {
+    nochannel = false, stopcasting = false, altFocus = false,
+    trinket1 = false, trinket2 = false, racial = false,
+  }
+  u.cbNoChannel.setChecked(opts.nochannel)
   u.cbStop.setChecked(opts.stopcasting)
+  u.cbAltFocus.setChecked(opts.altFocus)
   u.cbTrinket1.setChecked(opts.trinket1)
   u.cbTrinket2.setChecked(opts.trinket2)
+  u.cbRacial.setChecked(racial ~= nil and opts.racial or false)
 
   local stats = (A and target) and A.macroStats(target, opts) or { body = "", len = 0, over = false }
   u.previewText:SetText(stats.body ~= "" and stats.body or "(no macro lines)")
@@ -1840,7 +1964,11 @@ function Sw.refresh(forceCombat)
   local u = Sw.ui
   if not u then return end
   local n = Sw.countPieSlices()
-  u.sliceCountText:SetText(tostring(n) .. (n == 1 and " slice on Pie" or " slices on Pie"))
+  u.sliceCountText:SetText("Test Pie (" .. tostring(n) .. ")")
+  if u.testPieBtn then
+    u.testPieBtn.isActive = Sw.testPieOn and true or false
+    u.testPieBtn.paint()
+  end
   for k, pb in pairs(u.presetBtns) do
     pb.isActive = (Sw.activePreset == k)
     pb.paint()
@@ -1851,6 +1979,493 @@ function Sw.refresh(forceCombat)
   end
   Sw.drawGrid()
   Sw.drawInspector(forceCombat)
+  if Sw.testPieOn then
+    Sw.refreshTestPie(true)
+  end
+end
+
+-- ----------------------------------------------------- live test pie preview --
+
+local function clamp01(u) return u < 0 and 0 or (u > 1 and 1 or u) end
+
+local function testPieItemsFor(sit)
+  if type(sit) ~= "table" then return nil end
+  local G = ns.rpPieRing
+  if G and type(G.kindOf) == "function" then
+    local k = G.kindOf(sit)
+    if k and type(k.items) == "function" then
+      local ok, items = pcall(k.items, sit)
+      if ok and type(items) == "table" and #items > 0 then return items end
+    end
+  end
+  if type(sit.flyout) == "table" and #sit.flyout > 0 then
+    local out = {}
+    for _, opt in ipairs(sit.flyout) do
+      out[#out + 1] = { label = opt.label, icon = opt.icon and (R.ICON_DIR .. opt.icon) or R.iconOf(opt), opt = opt }
+    end
+    return out
+  end
+  return nil
+end
+
+function Sw.makeTestPie()
+  if Sw.testPie ~= nil then return Sw.testPie or nil end
+  local W = ns.rpWheel
+  if not W then return nil end
+  local f = newFrame("Frame", "FantasyForceRpTestPie", UIParent)
+  Sw.testPie = f or false
+  if not f then return nil end
+  try(f.SetFrameStrata, f, "HIGH")
+  try(f.SetFrameLevel, f, 25)
+  f:SetSize(240, 240)
+  f.radius = 120
+  f.slices = {}
+  f.list = {}
+  f.subButtons = {}
+
+  f.backing = f:CreateTexture(nil, "BACKGROUND")
+  f.backing:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.backing:SetTexture(W.DISC_TEX)
+  try(f.backing.SetVertexColor, f.backing, 0, 0, 0, 1)
+  f.backing:SetAlpha(0.62)
+
+  f.hubDisc = f:CreateTexture(nil, "BORDER")
+  f.hubDisc:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.hubDisc:SetTexture(W.DISC_TEX)
+  try(f.hubDisc.SetVertexColor, f.hubDisc, 0, 0, 0, 1)
+  f.hubDisc:SetSize(W.DEAD * 2, W.DEAD * 2)
+  f.hubDisc:SetAlpha(W.HUB_DARK or 0.6)
+
+  f.hub = f:CreateTexture(nil, "ARTWORK")
+  f.hub:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.hub:SetTexture(W.RING_TEX)
+  f.hub:SetSize(W.DEAD * 2, W.DEAD * 2)
+
+  -- Top gold-rimmed dark obsidian header pill
+  local titlePill = newFrame("Frame", nil, f)
+  titlePill:SetSize(166, 22)
+  titlePill:SetPoint("BOTTOM", f, "TOP", 0, 6)
+  titlePill.bg = Wz.tex(titlePill, "BACKGROUND", GAME.white)
+  titlePill.bg:SetAllPoints()
+  titlePill.bg:SetVertexColor(0.08, 0.06, 0.04, 0.94)
+  titlePill.edges = addBorderEdges(titlePill, "BORDER", 1, 1)
+  setBorderColor(titlePill.edges, 0.86, 0.70, 0.30, 0.95)
+  f.titleText = Wz.text(titlePill, 11, "OVERLAY")
+  f.titleText:SetPoint("CENTER", titlePill, "CENTER", 0, 0)
+  f.titleText:SetTextColor(1, 0.90, 0.56)
+  try(f.titleText.SetShadowColor, f.titleText, 0, 0, 0, 1)
+  try(f.titleText.SetShadowOffset, f.titleText, 1, -1)
+  f.titleText:SetText("Live Pie Preview")
+  f.titlePill = titlePill
+
+  -- Bottom gold-rimmed hover readout pill
+  local readoutPill = newFrame("Frame", nil, f)
+  readoutPill:SetSize(176, 22)
+  readoutPill:SetPoint("TOP", f, "BOTTOM", 0, -6)
+  readoutPill.bg = Wz.tex(readoutPill, "BACKGROUND", GAME.white)
+  readoutPill.bg:SetAllPoints()
+  readoutPill.bg:SetVertexColor(0.08, 0.06, 0.04, 0.94)
+  readoutPill.edges = addBorderEdges(readoutPill, "BORDER", 1, 1)
+  setBorderColor(readoutPill.edges, 0.76, 0.60, 0.26, 0.90)
+  f.readoutText = Wz.text(readoutPill, 11, "OVERLAY")
+  f.readoutText:SetPoint("CENTER", readoutPill, "CENTER", 0, 0)
+  f.readoutText:SetTextColor(0.95, 0.88, 0.68)
+  try(f.readoutText.SetShadowColor, f.readoutText, 0, 0, 0, 1)
+  try(f.readoutText.SetShadowOffset, f.readoutText, 1, -1)
+  f.readoutText:SetText("Hover slices to test feel")
+  f.readoutPill = readoutPill
+
+  -- Sub-ring flyout preview bubble (non-interactive overlay shown when hovering a flyout slice)
+  local sub = newFrame("Frame", nil, f)
+  try(sub.SetFrameLevel, sub, 42)
+  sub:EnableMouse(false)
+  sub:SetSize(110, 110)
+  sub.bg = sub:CreateTexture(nil, "BACKGROUND")
+  sub.bg:SetAllPoints()
+  sub.bg:SetTexture((ns.rpPieRing and ns.rpPieRing.B_TEX) or W.DISC_TEX)
+  sub.bg:SetAlpha(0.94)
+  sub.title = Wz.text(sub, 9, "OVERLAY")
+  sub.title:SetPoint("CENTER", sub, "CENTER", 0, 0)
+  sub.title:SetTextColor(1, 0.90, 0.56)
+  try(sub.title.SetShadowColor, sub.title, 0, 0, 0, 1)
+  try(sub.title.SetShadowOffset, sub.title, 1, -1)
+  sub:Hide()
+  f.subFrame = sub
+
+  f:Hide()
+  if Wz.frame and type(Wz.frame.HookScript) == "function" then
+    pcall(Wz.frame.HookScript, Wz.frame, "OnDragStop", function()
+      if Sw.testPieOn then Sw.placeTestPie() end
+    end)
+  end
+  return f
+end
+
+function Sw.hideTestSub()
+  local f = Sw.testPie
+  if not f or not f.subFrame then return end
+  f.subOwner = nil
+  f.subFrame:Hide()
+end
+
+function Sw.showTestSub(b)
+  local f = Sw.testPie
+  local W = ns.rpWheel
+  if not (f and f.subFrame and W and b and b.sit) then return end
+  local items = testPieItemsFor(b.sit)
+  if not items or #items == 0 then
+    Sw.hideTestSub()
+    return
+  end
+  local sub = f.subFrame
+  f.subOwner = b
+  local count = min(#items, 8)
+  local btnSz = 26
+  local ringR = max(30, floor(count * (btnSz + 5) / (2 * pi) + 0.5))
+  local bubR = ringR + btnSz / 2 + 10
+  sub:SetSize(bubR * 2, bubR * 2)
+  sub.title:SetText(shortName(b.sit.label or "", 10))
+
+  for i = 1, count do
+    local sb = f.subButtons[i]
+    if not sb then
+      sb = newFrame("Frame", nil, sub)
+      sb:EnableMouse(false)
+      W.roundButton(sb, R.ICON_DIR .. R.ICON_NONE, W.ICON_FRAC, W.CROP)
+      f.subButtons[i] = sb
+    end
+    local it = items[i]
+    local tex = it.icon or it.texture or (it.opt and R.iconOf(it.opt)) or (it.sit and R.iconOf(it.sit)) or (R.ICON_DIR .. R.ICON_NONE)
+    if sb.icon:SetTexture(tex) == false then sb.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+    local ang = (i - 1) * (2 * pi / count)
+    sb:ClearAllPoints()
+    sb:SetPoint("CENTER", sub, "CENTER", sin(ang) * ringR, cos(ang) * ringR)
+    W.sizeRound(sb, btnSz, 0)
+    sb:Show()
+  end
+  for i = count + 1, #f.subButtons do
+    f.subButtons[i]:Hide()
+  end
+
+  -- Position sub-bubble cleanly clear of the Test Pie ring, Wz.frame, and UIParent edges
+  local sw = num(try(UIParent.GetWidth, UIParent), 1440)
+  local sh = num(try(UIParent.GetHeight, UIParent), 870)
+  local fcx, fcy = f:GetCenter()
+  fcx, fcy = num(fcx, sw / 2), num(fcy, sh / 2)
+  local sx, sy = (b.curX or b.toX or 0), (b.curY or b.toY or 0)
+  local sd = sqrt(sx * sx + sy * sy)
+  local outAng = sd > 0.01 and atan2(sx, sy) or 0
+  local clearDist = max(num(f.radius, 110) + bubR - 8, sd + W.BTN * 0.55 + bubR + 4)
+  local wl, wb, ww, wh
+  if Wz.frame and Wz.frame:IsShown() then wl, wb, ww, wh = Wz.frame:GetRect() end
+  local function fits(gx, gy)
+    if gx - bubR < 6 or gx + bubR > sw - 6 or gy - bubR < 6 or gy + bubR > sh - 6 then return false end
+    if wl and ww and wb and wh then
+      if gx + bubR > wl - 4 and gx - bubR < wl + ww + 4 and gy + bubR > wb - 4 and gy - bubR < wb + wh + 4 then
+        return false
+      end
+    end
+    return true
+  end
+  local bestGx, bestGy
+  for step = 0, 12 do
+    local signs = step == 0 and { 0 } or { step, -step }
+    for _, sg in ipairs(signs) do
+      local ang = outAng + sg * (pi / 12)
+      local tx = fcx + sin(ang) * clearDist
+      local ty = fcy + cos(ang) * clearDist
+      if fits(tx, ty) then
+        bestGx, bestGy = tx, ty
+        break
+      end
+    end
+    if bestGx then break end
+  end
+  if not bestGx then
+    bestGx = max(bubR + 6, min(sw - bubR - 6, fcx + sin(outAng) * clearDist))
+    bestGy = max(bubR + 6, min(sh - bubR - 6, fcy + cos(outAng) * clearDist))
+  end
+  sub:ClearAllPoints()
+  sub:SetPoint("CENTER", f, "CENTER", floor(bestGx - fcx + 0.5), floor(bestGy - fcy + 0.5))
+  sub:Show()
+end
+
+local function makeTestSlice(f, idx)
+  local W = ns.rpWheel
+  local b = f.slices[idx]
+  if b then return b end
+  b = newFrame("Button", nil, f)
+  if not b then return nil end
+  W.roundButton(b, R.ICON_DIR .. R.ICON_NONE, W.ICON_FRAC, W.CROP)
+  W.addCount(b)
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  try(b.SetHitRectInsets, b, -4, -4, -4, -4)
+  b.p, b.h = 0, 0
+  b.curX, b.curY, b.toX, b.toY = 0, 0, 0, 0
+  b.hover = false
+  b.pressed = false
+
+  b:SetScript("OnEnter", function(self)
+    if not self.sit then return end
+    self.hover = true
+    try(self.SetFrameLevel, self, num(try(f.GetFrameLevel, f), 25) + 10)
+    playUi("hover")
+    local items = testPieItemsFor(self.sit)
+    if items and #items > 0 then
+      f.readoutText:SetText(str(self.sit.label) .. " (" .. tostring(#items) .. ")")
+      f.readoutText:SetTextColor(1, 0.94, 0.68)
+      Sw.showTestSub(self)
+    else
+      f.readoutText:SetText(str(self.sit.label))
+      f.readoutText:SetTextColor(1, 0.94, 0.68)
+      Sw.hideTestSub()
+    end
+    Wz.wake()
+  end)
+  b:SetScript("OnLeave", function(self)
+    self.hover = false
+    try(self.SetFrameLevel, self, num(try(f.GetFrameLevel, f), 25) + 2)
+    if f.subOwner == self then Sw.hideTestSub() end
+    f.readoutText:SetText("Hover slices to test feel")
+    f.readoutText:SetTextColor(0.95, 0.88, 0.68)
+    Wz.wake()
+  end)
+  b:SetScript("OnMouseDown", function(self)
+    self.pressed = true
+    Wz.wake()
+  end)
+  b:SetScript("OnMouseUp", function(self)
+    self.pressed = false
+    Wz.wake()
+  end)
+  b:SetScript("OnClick", function(self)
+    if not self.sit then return end
+    playUi("click")
+    local matchKey = self.sit.sets and "sets" or self.sit.key
+    if matchKey then
+      for _, list in ipairs({ Sw.classItems or {}, Sw.utilItems or {} }) do
+        for _, it in ipairs(list) do
+          if it.key == matchKey then
+            Sw.selectedKey = it.key
+            Sw.refresh()
+            Sw.setStatus("Previewing " .. str(self.sit.label) .. " on Pie.")
+            return
+          end
+        end
+      end
+    end
+    Sw.setStatus("Previewing " .. str(self.sit.label) .. " on Pie (no chat sent in Test Pie).")
+  end)
+
+  b:Hide()
+  f.slices[idx] = b
+  return b
+end
+
+function Sw.placeTestPie()
+  local f = Sw.testPie
+  if not f then return end
+  local sw = num(try(UIParent.GetWidth, UIParent), 1440)
+  local sh = num(try(UIParent.GetHeight, UIParent), 870)
+  local r = num(f.radius, 120)
+  local marginX, marginY = 8, 36
+  local cx, cy = sw / 2, sh / 2
+  if Wz.frame and Wz.frame:IsShown() then
+    local wl, wb, ww, wh = Wz.frame:GetRect()
+    if wl and wb and ww and wh then
+      cy = wb + wh / 2
+      local rightCx = wl + ww + 16 + r
+      local leftCx = wl - 16 - r
+      if rightCx + r + marginX <= sw then
+        cx = rightCx
+      elseif leftCx - r - marginX >= 0 then
+        cx = leftCx
+      else
+        cx = max(r + marginX, min(sw - r - marginX, rightCx))
+      end
+    end
+  end
+  cx = max(r + marginX, min(sw - r - marginX, cx))
+  cy = max(r + marginY, min(sh - r - marginY, cy))
+  f:ClearAllPoints()
+  f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", floor(cx + 0.5), floor(cy + 0.5))
+end
+
+local function drawTestSlice(f, b)
+  local W = ns.rpWheel
+  if not W then return end
+  local p = clamp01(b.p or 0)
+  if p <= 0 then
+    if b:IsShown() then b:Hide() end
+    return
+  end
+  if not b:IsShown() then b:Show() end
+  local d = W.outBack(p)
+  local s = W.BTN * (0.35 + 0.65 * W.outCubic(p)) * (1 + (W.HOVER - 1) * W.smooth(b.h or 0))
+  b:ClearAllPoints()
+  b:SetPoint("CENTER", f, "CENTER", (b.curX or 0) * d, (b.curY or 0) * d)
+  W.sizeRound(b, s, b.h or 0)
+  b:SetAlpha(W.outCubic(clamp01(p * 1.6)))
+end
+
+function Sw.refreshTestPie(animate)
+  local f = Sw.makeTestPie()
+  local W = ns.rpWheel
+  if not (f and W) then return end
+  local prevByKey = {}
+  for i = 1, #(f.list or {}) do
+    local ob = f.slices[i]
+    if ob and ob.sit and ob:IsShown() then
+      local k = ob.sit.sets and "sets" or (ob.sit.talk and "talk" or ob.sit.key)
+      if k then prevByKey[k] = { x = ob.curX, y = ob.curY, p = ob.p } end
+    end
+  end
+
+  local list = W.items(true)
+  f.list = list
+  local spots = W.layout(#list, 1e4, 1e4, 2e4, 2e4)
+  local far = 0
+  Sw.hideTestSub()
+
+  for i, s in ipairs(list) do
+    local b = makeTestSlice(f, i)
+    if not b then break end
+    local sp = spots[i] or { x = 0, y = 0 }
+    local k = s.sets and "sets" or (s.talk and "talk" or s.key)
+    local prev = animate and k and prevByKey[k] or nil
+    b.sit = s
+    b.toX, b.toY = sp.x, sp.y
+    if prev then
+      b.curX, b.curY, b.p = prev.x, prev.y, prev.p
+    else
+      b.curX, b.curY = sp.x, sp.y
+      b.p = animate and 0.01 or 1
+    end
+    b.hover, b.pressed = false, false
+    if b.icon:SetTexture(s.texture or R.iconOf(s)) == false then
+      b.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE)
+    end
+    local crop = s.crop or W.CROP
+    if b.crop ~= crop then
+      b.crop = crop
+      try(b.icon.SetTexCoord, b.icon, crop, 1 - crop, crop, 1 - crop)
+    end
+    W.setCount(b, s)
+    try(b.SetFrameLevel, b, num(try(f.GetFrameLevel, f), 25) + 2)
+    drawTestSlice(f, b)
+    far = max(far, sqrt(sp.x * sp.x + sp.y * sp.y))
+  end
+
+  for i = #list + 1, #f.slices do
+    local b = f.slices[i]
+    b.sit, b.p, b.h, b.hover = nil, 0, 0, false
+    W.setCount(b, nil)
+    b:Hide()
+  end
+
+  f.radius = max(92, floor(far + W.BTN * W.HOVER / 2 + 18 + 0.5))
+  f:SetSize(f.radius * 2, f.radius * 2)
+  f.backing:SetSize(f.radius * 2, f.radius * 2)
+  f.titleText:SetText("Live Pie Preview (" .. tostring(#list) .. ")")
+  f.readoutText:SetText("Hover slices to test feel")
+  f.readoutText:SetTextColor(0.95, 0.88, 0.68)
+  Sw.placeTestPie()
+  Wz.wake()
+end
+
+function Sw.setTestPie(on)
+  local want = on and true or false
+  Sw.testPieOn = want
+  local u = Sw.ui
+  if u and u.testPieBtn then
+    u.testPieBtn.isActive = want
+    u.testPieBtn.paint()
+  end
+  if want then
+    local f = Sw.makeTestPie()
+    if f then
+      Sw.refreshTestPie(true)
+      f:Show()
+      try(f.Raise, f)
+      Wz.wake()
+    end
+  else
+    Sw.hideTestSub()
+    if Sw.testPie then Sw.testPie:Hide() end
+  end
+end
+
+function Sw.toggleTestPie()
+  Sw.setTestPie(not Sw.testPieOn)
+  playUi("click")
+  if Sw.testPieOn then
+    local n = Sw.countPieSlices()
+    Sw.setStatus("Live Test Pie open (" .. tostring(n) .. ") - click spells or presets to preview.")
+  else
+    Sw.setStatus("Live Test Pie closed.")
+  end
+end
+
+function Sw.stepTestPie(dt)
+  local f = Sw.testPie
+  if not (Sw.testPieOn and f and f:IsShown()) then return false end
+  local W = ns.rpWheel
+  if not W then return false end
+  local busy = false
+  local posStep = min(1, dt * 14)
+  for i = 1, #(f.list or {}) do
+    local b = f.slices[i]
+    if b and b.sit then
+      local changed = false
+      if (b.p or 0) < 1 then
+        b.p = min(1, (b.p or 0) + dt / (W.OPEN_T or 0.18))
+        changed = true
+        busy = true
+      end
+      local dx = (b.toX or 0) - (b.curX or 0)
+      local dy = (b.toY or 0) - (b.curY or 0)
+      if dx * dx + dy * dy > 0.25 then
+        b.curX = (b.curX or 0) + dx * posStep
+        b.curY = (b.curY or 0) + dy * posStep
+        changed = true
+        busy = true
+      elseif dx ~= 0 or dy ~= 0 then
+        b.curX, b.curY = b.toX, b.toY
+        changed = true
+      end
+      local hWant = b.hover and 1 or 0
+      if (b.h or 0) < hWant then
+        b.h = min(hWant, (b.h or 0) + dt / (W.HOVER_T or 0.08))
+        changed = true
+        busy = true
+      elseif (b.h or 0) > hWant then
+        b.h = max(hWant, (b.h or 0) - dt / (W.HOVER_T or 0.08))
+        changed = true
+        busy = true
+      end
+      if b.pressed ~= b._drawnPressed then
+        b._drawnPressed = b.pressed
+        changed = true
+      end
+      if changed then drawTestSlice(f, b) end
+    end
+  end
+  return busy
+end
+
+-- Helper for tests and showcase scripts: find visible Test Pie slice button by key ("talk", "sets", or spell key).
+function Sw.testSliceFor(key)
+  local f = Sw.testPie
+  if not (f and f:IsShown()) then return nil end
+  for i = 1, #(f.list or {}) do
+    local b = f.slices[i]
+    if b and b:IsShown() and b.sit then
+      if key == "sets" and b.sit.sets then return b end
+      if key == "talk" and b.sit.talk then return b end
+      if b.sit.key == key then return b end
+    end
+  end
+  return nil
 end
 
 -- ---------------------------------------------------------- lifecycle & motion --
@@ -1879,12 +2494,14 @@ end
 
 function Sw.hide()
   Sw.stopAllCaptures()
+  Sw.setTestPie(false)
   if not Sw.ui then return end
   for _, f in ipairs(Sw.ui.all) do f:Hide() end
 end
 
 function Sw.onClose()
   Sw.stopAllCaptures()
+  Sw.setTestPie(false)
 end
 
 -- Per-frame animation while Setup screen is visible; returns false at rest (0 idle CPU!).
@@ -1915,12 +2532,16 @@ function Sw.step(dt)
     setBorderColor(u.directKeyBtn.pulseEdges, 1.0, 0.85, 0.25, a)
     busy = true
   end
+  if Sw.stepTestPie(dt) then
+    busy = true
+  end
   return busy
 end
 
 -- Closes the Setup Wizard with Keep fanfare and opens the RP Pie right in view!
 function Sw.doneAndOpenPie()
   Sw.stopAllCaptures()
+  Sw.setTestPie(false)
   local thenDo = Wz.thenDo
   Wz.kept, Wz.thenDo = true, nil
   if type(rp.charDB().rpVoice) ~= "table" then

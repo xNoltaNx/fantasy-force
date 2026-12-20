@@ -636,15 +636,86 @@ local function splitExtraLines(extra)
   return out, table.concat(out, "\n")
 end
 
+-- Combat burst racials supported by the + Racial macro option (Troll: Berserking, Orc: Blood Fury).
+A.BURST_RACIALS = { "Berserking", "Blood Fury" }
+
+-- Returns the character's known combat burst racial spell name, or nil.
+function A.burstRacial()
+  for _, name in ipairs(A.BURST_RACIALS) do
+    if A.known(name) then return name end
+  end
+  return nil
+end
+
+local FRIENDLY_PATTERNS = {
+  "intellect", "brilliance", "fortitude", "divine spirit", "prayer of",
+  "mark of the wild", "gift of the wild", "thorns", "blessing",
+  "resurrection", "redemption", "ancestral spirit", "rebirth", "revive",
+  "heal", "renew", "rejuvenation", "regrowth", "tranquility",
+  "flash of light", "holy light", "lay on hands", "power word: shield",
+  "innervate", "fear ward", "slow fall", "levitate", "dampen magic",
+  "amplify magic", "remove ", "dispel", "cleanse", "purify", "abolish",
+  "cure ", "conjure water", "conjure food", "unending breath",
+  "water breathing", "water walking", "detect invisibility",
+  "soulstone", "healthstone", "power infusion", "misdirection",
+  "earth shield", "riptide", "beacon of light", "sacred shield",
+}
+
+-- Whether s casts a friendly/beneficial spell (vs hostile/offensive) for Alt=Focus conditional generation.
+function A.isFriendlySpell(s, spell)
+  local e = A.entry(s)
+  if not e or e.item then return false end
+  if e.on == "friend" then return true end
+  if e.on == "enemy" then return false end
+  local sp = spell or A.known(e.spell) or shown(e)
+  if type(sp) ~= "string" or sp == "" then return false end
+  local C = ns.RpClasses
+  if type(C) == "table" and type(C.BUFFS) == "table" and C.BUFFS[sp] then return true end
+  local low = string.lower(sp)
+  for _, pat in ipairs(FRIENDLY_PATTERNS) do
+    if low:find(pat, 1, true) then return true end
+  end
+  return false
+end
+
+-- Cast line for s with optional macro options (altFocus injects [mod:alt,@focus,...] cleanly).
+function A.castLineFor(s, opts)
+  local e = A.entry(s)
+  if not e then return nil end
+  if e.item then return A.hasItem(e.item) and ("/use item:" .. e.item) or nil end
+  local spell = A.known(e.spell)
+  if not spell then return nil end
+  if type(opts) == "table" and opts.altFocus then
+    if A.isFriendlySpell(s, spell) then
+      return "/cast [mod:alt,@focus,help,nodead][@target,help,nodead][@player] " .. spell
+    end
+    return "/cast [mod:alt,@focus,harm,nodead][] " .. spell
+  end
+  if e.on == "friend" then return "/cast [@target,help,nodead][@player] " .. spell end
+  if e.on == "enemy" then return "/cast [@target,harm,nodead] " .. spell end
+  return "/cast " .. spell
+end
+
 local function normalizeOpts(opts)
   if type(opts) ~= "table" then
-    return { stopcasting = false, trinket1 = false, trinket2 = false, extra = "" }
+    return {
+      nochannel = false,
+      stopcasting = false,
+      trinket1 = false,
+      trinket2 = false,
+      altFocus = false,
+      racial = false,
+      extra = "",
+    }
   end
   local _, extraStr = splitExtraLines(opts.extra)
   return {
+    nochannel = opts.nochannel and true or false,
     stopcasting = opts.stopcasting and true or false,
     trinket1 = opts.trinket1 and true or false,
     trinket2 = opts.trinket2 and true or false,
+    altFocus = opts.altFocus and true or false,
+    racial = opts.racial and true or false,
     extra = extraStr,
   }
 end
@@ -652,7 +723,10 @@ end
 -- Whether opts has any non-default macro option enabled.
 function A.hasMacroOpts(opts)
   if type(opts) ~= "table" then return false end
-  if opts.stopcasting or opts.trinket1 or opts.trinket2 then return true end
+  if opts.nochannel or opts.stopcasting or opts.trinket1 or opts.trinket2
+    or opts.altFocus or opts.racial then
+    return true
+  end
   local lines = splitExtraLines(opts.extra)
   return #lines > 0
 end
@@ -678,9 +752,12 @@ function A.setMacroOpts(key, opts)
   else
     if type(c.rpMacroOpts) ~= "table" then c.rpMacroOpts = {} end
     c.rpMacroOpts[key] = {
+      nochannel = norm.nochannel or nil,
       stopcasting = norm.stopcasting or nil,
       trinket1 = norm.trinket1 or nil,
       trinket2 = norm.trinket2 or nil,
+      altFocus = norm.altFocus or nil,
+      racial = norm.racial or nil,
       extra = norm.extra ~= "" and norm.extra or nil,
     }
   end
@@ -710,23 +787,29 @@ local function macroHasAnyRp(body)
   return false
 end
 
--- A macro's text for s: optional #showtooltip, configured options (/stopcasting, /use 13, /use 14, extra lines),
--- its cast line (when learned/carried), then /rp <key> (unless silent).
+-- A macro's text for s: optional #showtooltip, configured options (/stopmacro [channeling], /stopcasting,
+-- /use 13, /use 14, combat burst racial, extra lines), its cast line (with optional Alt=Focus conditionals),
+-- then /rp <key> (unless silent).
 function A.macroBody(s, opts)
   if type(s) ~= "table" then return "" end
   local o = opts ~= nil and normalizeOpts(opts) or A.getMacroOpts(s.key)
   local extraLines = splitExtraLines(o.extra)
-  local hasExtra = o.stopcasting or o.trinket1 or o.trinket2 or #extraLines > 0
-  local cast = A.castLine(s)
+  local racialSpell = o.racial and A.burstRacial() or nil
+  local hasExtra = o.nochannel or o.stopcasting or o.trinket1 or o.trinket2
+    or o.altFocus or (racialSpell ~= nil) or #extraLines > 0
+  local cast = A.castLineFor(s, o)
   local lines = {}
-  local userHasTooltip = false
+  local tipLines, bodyExtra = {}, {}
   for _, ln in ipairs(extraLines) do
     if string.lower(ln):sub(1, 12) == "#showtooltip" then
-      userHasTooltip = true
-      break
+      tipLines[#tipLines + 1] = ln
+    else
+      bodyExtra[#bodyExtra + 1] = ln
     end
   end
-  if cast and (s.liveIcon or hasExtra) and not userHasTooltip then
+  if #tipLines > 0 then
+    for _, ln in ipairs(tipLines) do lines[#lines + 1] = ln end
+  elseif cast and (s.liveIcon or hasExtra) then
     local e = A.entry(s)
     local tipTarget
     if e and e.item then
@@ -736,10 +819,12 @@ function A.macroBody(s, opts)
     end
     if tipTarget then lines[#lines + 1] = "#showtooltip " .. tipTarget end
   end
+  if o.nochannel then lines[#lines + 1] = "/stopmacro [channeling]" end
   if o.stopcasting then lines[#lines + 1] = "/stopcasting" end
   if o.trinket1 then lines[#lines + 1] = "/use 13" end
   if o.trinket2 then lines[#lines + 1] = "/use 14" end
-  for _, ln in ipairs(extraLines) do lines[#lines + 1] = ln end
+  if racialSpell then lines[#lines + 1] = "/cast " .. racialSpell end
+  for _, ln in ipairs(bodyExtra) do lines[#lines + 1] = ln end
   if cast then lines[#lines + 1] = cast end
   if not s.silent and s.key then lines[#lines + 1] = "/rp " .. s.key end
   return table.concat(lines, "\n")

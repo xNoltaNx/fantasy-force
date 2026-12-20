@@ -16,7 +16,7 @@ local max, min = math.max, math.min
 
 local M = {
   W = 368,
-  H = 524,
+  H = 538,
   PAD = 8,
   MACRO_ROWS = 5,
   MACRO_ROW_H = 26,
@@ -53,9 +53,12 @@ end
 -- Reads current option values from the UI controls.
 function M.currentOpts()
   return {
+    nochannel = M.cbNoChannel and M.cbNoChannel:GetChecked() and true or false,
     stopcasting = M.cbStop and M.cbStop:GetChecked() and true or false,
     trinket1 = M.cbTrinket1 and M.cbTrinket1:GetChecked() and true or false,
     trinket2 = M.cbTrinket2 and M.cbTrinket2:GetChecked() and true or false,
+    altFocus = M.cbAltFocus and M.cbAltFocus:GetChecked() and true or false,
+    racial = M.cbRacial and M.cbRacial:GetChecked() and true or false,
     extra = M.extraBox and str(try(M.extraBox.GetText, M.extraBox)) or "",
   }
 end
@@ -203,6 +206,10 @@ function M.saveAndPutOnBar()
   if ns.rpSpells and ns.rpSpells.frame and ns.rpSpells.frame:IsShown() then
     pcall(ns.rpSpells.draw)
   end
+  if ns.rpSetupWizard and ns.rpWizard and ns.rpWizard.frame and ns.rpWizard.frame:IsShown()
+    and ns.rpWizard.screen == "setup" then
+    pcall(ns.rpSetupWizard.drawInspector)
+  end
 end
 
 function M.copyCommand()
@@ -278,7 +285,7 @@ function M.make()
   -- 2. Quick Macro Options section
   local optCard = newFrame("Frame", nil, pg)
   optCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -68)
-  optCard:SetSize(innerW, 246)
+  optCard:SetSize(innerW, 260)
   ui.panel(optCard, ui.LOOK.detail, 0)
   M.optCard = optCard
 
@@ -286,23 +293,35 @@ function M.make()
   optHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -8)
   optHeading:SetText("Quick Macro Options")
 
-  M.cbStop = ui.check(optCard, 8, -24, "Stop casting / channeling (/stopcasting)", function()
+  M.cbNoChannel = ui.check(optCard, 8, -24, "No Channel", function()
     M.updatePreview()
-  end, "Prepends /stopcasting so this ability interrupts your current cast or channel immediately.")
+  end, "Prepends /stopmacro [channeling] first so pressing this macro never clips a channeled spell.")
 
-  M.cbTrinket1 = ui.check(optCard, 8, -44, "Use Trinket 1 (/use 13)", function()
+  M.cbStop = ui.check(optCard, 178, -24, "/stopcasting", function()
+    M.updatePreview()
+  end, "Prepends /stopcasting so this ability interrupts your current cast immediately.")
+
+  M.cbTrinket1 = ui.check(optCard, 8, -44, "Trinket 1 (/use 13)", function()
     M.updatePreview()
   end, "Prepends /use 13 to fire your top trinket slot alongside this ability.")
 
-  M.cbTrinket2 = ui.check(optCard, 8, -64, "Use Trinket 2 (/use 14)", function()
+  M.cbTrinket2 = ui.check(optCard, 178, -44, "Trinket 2 (/use 14)", function()
     M.updatePreview()
   end, "Prepends /use 14 to fire your bottom trinket slot alongside this ability.")
+
+  M.cbAltFocus = ui.check(optCard, 8, -64, "Alt=Focus (@focus)", function()
+    M.updatePreview()
+  end, "Casts at your Focus target when holding Alt ([mod:alt,@focus,...]), otherwise your normal target.")
+
+  M.cbRacial = ui.check(optCard, 178, -64, "+ Racial", function()
+    M.updatePreview()
+  end, "Prepends /cast Berserking (Troll) or /cast Blood Fury (Orc) right before your main cast.")
 
   local extraLabel = ui.textIn(optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), ui.LOOK.footer)
   extraLabel:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -90)
   extraLabel:SetWidth(innerW - 20)
   extraLabel:SetJustifyH("LEFT")
-  extraLabel:SetText("Extra macro lines (e.g. /dismount, /petattack, /use [combat] ...)")
+  extraLabel:SetText("Extra macro lines (e.g. /cast Arcane Power, /dismount, /petattack)")
 
   local extraWell = newFrame("Button", nil, optCard)
   extraWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -106)
@@ -333,18 +352,20 @@ function M.make()
 
   local prevWell = newFrame("Frame", nil, optCard)
   prevWell:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -172)
-  prevWell:SetSize(innerW - 16, 44)
+  prevWell:SetSize(innerW - 16, 58)
   ui.panel(prevWell, ui.LOOK.list, 0)
   M.previewWell = prevWell
 
   M.previewText = prevWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  M.previewText:SetPoint("TOPLEFT", prevWell, "TOPLEFT", 6, -4)
-  M.previewText:SetPoint("BOTTOMRIGHT", prevWell, "BOTTOMRIGHT", -6, 4)
+  M.previewText:SetPoint("TOPLEFT", prevWell, "TOPLEFT", 8, -4)
+  M.previewText:SetPoint("BOTTOMRIGHT", prevWell, "BOTTOMRIGHT", -8, 4)
+  M.previewText:SetWidth(innerW - 32)
   M.previewText:SetJustifyH("LEFT")
   M.previewText:SetJustifyV("TOP")
   try(M.previewText.SetWordWrap, M.previewText, true)
+  try(M.previewText.SetNonSpaceWrap, M.previewText, true)
 
-  M.saveBtn = ui.button(optCard, 8, -220, 140, "Save & Put on Bar", function()
+  M.saveBtn = ui.button(optCard, 8, -234, 140, "Save & Put on Bar", function()
     M.saveAndPutOnBar()
   end)
   if M.saveBtn then
@@ -358,16 +379,16 @@ function M.make()
     end)
   end
 
-  M.copyBtn = ui.button(optCard, 154, -220, 80, "Copy /rp", function()
+  M.copyBtn = ui.button(optCard, 154, -234, 80, "Copy /rp", function()
     M.copyCommand()
   end, "Selects the /rp command so you can press Ctrl+C and paste it into any macro.")
 
-  M.copyBox = ui.copyBox(optCard, 240, -221, innerW - 248,
+  M.copyBox = ui.copyBox(optCard, 240, -235, innerW - 248,
     "Press Ctrl+C to copy this /rp slash command into any custom macro.")
 
   -- 3. Attach /rp <key> to an Existing Macro section
   local listCard = newFrame("Frame", nil, pg)
-  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -320)
+  listCard:SetPoint("TOPLEFT", pg, "TOPLEFT", M.PAD, -334)
   listCard:SetSize(innerW, 168)
   ui.panel(listCard, ui.LOOK.list, 0)
   try(listCard.EnableMouseWheel, listCard, true)
@@ -545,10 +566,32 @@ function M.open(spellKey, anchor)
   end
 
   local opts = A.getMacroOpts(s.key)
+  local racial = A.burstRacial()
   M.loading = true
+  if M.cbNoChannel then M.cbNoChannel:SetChecked(opts.nochannel) end
   if M.cbStop then M.cbStop:SetChecked(opts.stopcasting) end
   if M.cbTrinket1 then M.cbTrinket1:SetChecked(opts.trinket1) end
   if M.cbTrinket2 then M.cbTrinket2:SetChecked(opts.trinket2) end
+  if M.cbAltFocus then M.cbAltFocus:SetChecked(opts.altFocus) end
+  if M.cbRacial then
+    if racial then
+      if M.cbRacial.label then
+        M.cbRacial.label:SetText("+ " .. racial)
+        M.cbRacial.label:SetTextColor(1, 1, 1)
+      end
+      try(M.cbRacial.Enable, M.cbRacial)
+      M.cbRacial:SetChecked(opts.racial)
+      M.cbRacial:Show()
+    else
+      if M.cbRacial.label then
+        M.cbRacial.label:SetText("+ Racial (none)")
+        M.cbRacial.label:SetTextColor(0.55, 0.52, 0.48)
+      end
+      M.cbRacial:SetChecked(false)
+      try(M.cbRacial.Disable, M.cbRacial)
+      M.cbRacial:Show()
+    end
+  end
   if M.extraBox then M.extraBox:SetText(opts.extra or "") end
   if M.copyBox then
     local cmd = "/rp " .. s.key

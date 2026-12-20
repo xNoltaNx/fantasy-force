@@ -476,3 +476,115 @@ do
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Suite 4: zero blocked/taint: "
     .. table.concat(Z.blocked, "; ") .. " / " .. table.concat(FakeGame.tainted(Z), "; "))
 end
+
+-- ============================================================ 5. Real-Player Macro Options (No Channel, Alt=Focus, Racial) ==
+do
+  -- Troll Mage knowing Berserking + Arcane Blast / Arcane Missiles / Arcane Wrath / Polymorph / Arcane Intellect
+  local trollKnown = {
+    ["Berserking"] = true,
+    ["Arcane Intellect"] = true,
+    ["Conjure Water"] = true,
+    ["Polymorph"] = true,
+    ["Arcane Blast"] = true,
+    ["Arcane Missiles"] = true,
+    ["Arcane Wrath"] = true,
+    ["Arcane Power"] = true,
+  }
+  local T = mk("Zuljin Burst", "MAGE", trollKnown, { race = { "Troll", "Troll" } })
+  local A, M, rp = T.ns.rpActions, T.ns.rpMacroUI, T.ns.rp
+
+  check(A.burstRacial() == "Berserking", "Troll detects Berserking racial")
+
+  local blast = { key = "blast", label = "Arcane Blast", action = { spell = "Arcane Blast" } }
+  local missiles = { key = "missiles", label = "Arcane Missiles", action = { spell = "Arcane Missiles" } }
+  local wrath = { key = "wrath", label = "Arcane Wrath", action = { spell = "Arcane Wrath" } }
+  local poly = { key = "poly", label = "Polymorph", action = { spell = "Polymorph" } }
+  local intellect = rp.find("intellect")
+  local water = rp.find("water")
+
+  -- Note 1 & Note 6: nochannel placed FIRST right after #showtooltip, BEFORE /stopcasting
+  local body6 = A.macroBody(missiles, { nochannel = true, stopcasting = true, altFocus = true })
+  local want6 = "#showtooltip Arcane Missiles\n/stopmacro [channeling]\n/stopcasting\n/cast [mod:alt,@focus,harm,nodead][] Arcane Missiles\n/rp missiles"
+  check(body6 == want6, "Note 6 shape:\n" .. tostring(body6))
+
+  -- Note 7: Arcane Wrath with nochannel + stopcasting + altFocus
+  local body7 = A.macroBody(wrath, { nochannel = true, stopcasting = true, altFocus = true })
+  local want7 = "#showtooltip Arcane Wrath\n/stopmacro [channeling]\n/stopcasting\n/cast [mod:alt,@focus,harm,nodead][] Arcane Wrath\n/rp wrath"
+  check(body7 == want7, "Note 7 shape:\n" .. tostring(body7))
+
+  -- Note 4: Berserking + nochannel + altFocus on Arcane Blast
+  local body4 = A.macroBody(blast, { nochannel = true, racial = true, altFocus = true })
+  local want4 = "#showtooltip Arcane Blast\n/stopmacro [channeling]\n/cast Berserking\n/cast [mod:alt,@focus,harm,nodead][] Arcane Blast\n/rp blast"
+  check(body4 == want4, "Note 4 shape:\n" .. tostring(body4))
+
+  -- Note 5: altFocus alone on hostile spell
+  local body5 = A.macroBody(blast, { altFocus = true })
+  check(body5 == "#showtooltip Arcane Blast\n/cast [mod:alt,@focus,harm,nodead][] Arcane Blast\n/rp blast", "Note 5 shape:\n" .. tostring(body5))
+  local bodyPoly = A.macroBody(poly, { altFocus = true })
+  check(bodyPoly == "#showtooltip Polymorph\n/cast [mod:alt,@focus,harm,nodead][] Polymorph\n/rp poly", "hostile Polymorph altFocus:\n" .. tostring(bodyPoly))
+
+  -- Friendly spells auto-detect help conditional for altFocus
+  local bodyInt = A.macroBody(intellect, { nochannel = true, altFocus = true })
+  local wantInt = "#showtooltip Arcane Intellect\n/stopmacro [channeling]\n/cast [mod:alt,@focus,help,nodead][@target,help,nodead][@player] Arcane Intellect\n/rp intellect"
+  check(bodyInt == wantInt, "friendly Arcane Intellect altFocus:\n" .. tostring(bodyInt))
+  local bodyWater = A.macroBody(water, { altFocus = true })
+  check(bodyWater:find("[mod:alt,@focus,help,nodead][@target,help,nodead][@player] Conjure Water", 1, true),
+    "friendly Conjure Water altFocus:\n" .. tostring(bodyWater))
+
+  -- Note 8: Full stacked burst macro stays <= 255 bytes cleanly
+  local stats8 = A.macroStats(missiles, {
+    nochannel = true,
+    stopcasting = true,
+    trinket1 = true,
+    trinket2 = true,
+    racial = true,
+    extra = "#showtooltip Arcane Power\n/cast Arcane Power",
+  })
+  local want8 = "#showtooltip Arcane Power\n/stopmacro [channeling]\n/stopcasting\n/use 13\n/use 14\n/cast Berserking\n/cast Arcane Power\n/cast Arcane Missiles\n/rp missiles"
+  check(stats8.body == want8, "Note 8 stacked burst macro:\n" .. tostring(stats8.body))
+  check(stats8.len <= 255 and stats8.over == false, "Note 8 stacked macro <= 255 bytes (" .. tostring(stats8.len) .. ")")
+
+  -- Execution test: /stopmacro [channeling] stops macro when channeling, proceeds when not channeling
+  A.setMacroOpts("intellect", { nochannel = true, stopcasting = true, racial = true })
+  check(rp.toBar("intellect", true) == nil, "built intellect macro with nochannel + stopcasting + racial")
+  local iIdx = T.env.GetMacroIndexByName("RP intellect")
+  T.channeling = true
+  local sc0, c0 = T.stopCasts or 0, #(T.casts or {})
+  FakeGame.runMacro(T, iIdx)
+  check((T.stopCasts or 0) == sc0 and #(T.casts or {}) == c0, "/stopmacro [channeling] halts macro while channeling")
+  T.channeling = false
+  FakeGame.runMacro(T, iIdx)
+  check((T.stopCasts or 0) == sc0 + 1 and #(T.casts or {}) == c0 + 2, "when not channeling, runs /stopcasting + Berserking + Arcane Intellect")
+
+  -- RpMacroUI shows & syncs No Channel, Alt=Focus, and + Berserking
+  M.open("intellect")
+  check(M.cbNoChannel and M.cbNoChannel:GetChecked() == true, "RpMacroUI loads nochannel")
+  check(M.cbRacial and M.cbRacial:GetChecked() == true and M.cbRacial.label:GetText() == "+ Berserking", "RpMacroUI shows + Berserking for Troll")
+  FakeGame.click(T, M.cbAltFocus)
+  check(M.previewText:GetText():find("[mod:alt,@focus,help,nodead]", 1, true), "RpMacroUI Alt=Focus updates preview live")
+  M.close()
+
+  -- Orc Mage detects Blood Fury
+  local orcKnown = { ["Blood Fury"] = true, ["Arcane Intellect"] = true, ["Arcane Blast"] = true }
+  local O = mk("Thrall Orc", "MAGE", orcKnown, { race = { "Orc", "Orc" } })
+  check(O.ns.rpActions.burstRacial() == "Blood Fury", "Orc detects Blood Fury racial")
+  local orcBody = O.ns.rpActions.macroBody(blast, { trinket1 = true, racial = true })
+  check(orcBody == "#showtooltip Arcane Blast\n/use 13\n/cast Blood Fury\n/cast Arcane Blast\n/rp blast",
+    "Orc racial inserts /cast Blood Fury after trinkets:\n" .. tostring(orcBody))
+  O.ns.rpMacroUI.open("intellect")
+  check(O.ns.rpMacroUI.cbRacial.label:GetText() == "+ Blood Fury", "RpMacroUI shows + Blood Fury for Orc")
+  O.ns.rpMacroUI.close()
+
+  -- Human Mage (no burst racial) emits no racial line and disables + Racial cleanly
+  local humKnown = { ["Arcane Intellect"] = true, ["Arcane Blast"] = true }
+  local H = mk("Jaina Human", "MAGE", humKnown, { race = { "Human", "Human" }, faction = "Alliance" })
+  check(H.ns.rpActions.burstRacial() == nil, "Human has no combat burst racial")
+  local humBody = H.ns.rpActions.macroBody(blast, { racial = true })
+  check(humBody == "/cast Arcane Blast\n/rp blast", "no broken /cast racial line when unknown: " .. tostring(humBody))
+  H.ns.rpMacroUI.open("intellect")
+  check(not H.ns.rpMacroUI.cbRacial:IsEnabled(), "RpMacroUI disables + Racial when character has none")
+  H.ns.rpMacroUI.close()
+
+  check(#T.blocked == 0 and #FakeGame.tainted(T) == 0 and #O.blocked == 0 and #H.blocked == 0,
+    "Suite 5: zero blocked/taint")
+end

@@ -2918,7 +2918,7 @@ export const SCENES = {
       ["Conjure Water"] = true, ["Conjure Food"] = true, ["Conjure Mana Ruby"] = true,
       ["Portal: Orgrimmar"] = true, ["Portal: Undercity"] = true, ["Teleport: Orgrimmar"] = true,
       ["Arcane Intellect"] = true, ["Slow Fall"] = true, ["Ice Armor"] = true, ["Mage Armor"] = true,
-      ["Dampen Magic"] = true,
+      ["Dampen Magic"] = true, ["Berserking"] = true,
       ["Enchanting"] = true, ["Disenchant"] = true, ["Tailoring"] = true,
       ["Cooking"] = true, ["First Aid"] = true,
     }
@@ -2949,32 +2949,41 @@ export const SCENES = {
     Wz.keepAndSetup()
     settle()
     local u = Sw.ui
-    local pPieKey = at(u.pieKeyBtn)
+    local pTestPie = at(u.testPieBtn)
     local pMin = at(u.presetBtns.minimal)
     local pFull = at(u.presetBtns.full)
     local pBal = at(u.presetBtns.balanced)
-    local bEnch = Sw.slotFor("professions/enchanting")
-    local bInt = Sw.slotFor("intellect")
-    local pEnch = at(bEnch)
-    local pInt = at(bInt)
+    local pInt = at(Sw.slotFor("intellect"))
+    local pNoCh = at(u.cbNoChannel)
     local pStop = at(u.cbStop)
+    local pAltF = at(u.cbAltFocus)
+    local pRac = at(u.cbRacial)
     local pDirect = at(u.directKeyBtn)
-    local pPutBar = at(u.putOnBarBtn)
     local pDone = at(u.doneBtn)
+    -- Open Test Pie on Full Kit first to measure widest bounding box for clean zero-clip crop
+    Sw.applyPreset("full")
+    Sw.setTestPie(true)
+    settle()
+    P.crop({ Wz.frame, Sw.testPie, Sw.testPie.titlePill, Sw.testPie.readoutPill }, 36)
+    -- Measure Balanced Test Pie slice positions (Intellect & Portal)
+    Sw.applyPreset("balanced")
+    settle()
+    local pPieInt = at(Sw.testSliceFor("intellect"))
+    local pPiePortal = at(Sw.testSliceFor("portal"))
     local wl, wb, ww, wh = Wz.frame:GetRect()
     local pRest = { wl + ww - 80, wb + wh - 74 }
+    Sw.setTestPie(false)
     -- Reset cleanly back to settled Voice Result screen (Explorer) for frame 0!
     Sw.activePreset = nil
     rp.charDB().rpOff = nil
     rp.charDB().rpMacroOpts = nil
-    if P_PIE and P_PIE.setKey then P_PIE.setKey("T") P_PIE.drawSpots() end
+    if P_PIE and P_PIE.setKey then P_PIE.setKey("BUTTON4") P_PIE.drawSpots() end
     Wz.frame:Hide()
     rp.openWizard()
     Wz.voice = "explorer"
     Wz.go("result")
     settle()
     client.env.GameTooltip:Hide()
-    P.crop({ Wz.frame }, 44)
     math.randomseed(20261220)
     local evMap = {}
     local function addClick(downF, upF, getBtn, mouse, lbl, afterFn)
@@ -2990,56 +2999,50 @@ export const SCENES = {
       end }
     end
     -- Beat 1: Keep & Setup from Voice Result
-    addClick(84, 88, function() return Wz.result.keepSetup end, "LeftButton", "keep_and_setup")
-    -- Beat 2: RP Pie Key -> Button4
-    addClick(246, 250, function() return Sw.ui.pieKeyBtn end, "LeftButton", "pie_key_capture")
-    evMap[286] = { label = "pie_key_button4", fn = function()
-      local b = Sw.ui.pieKeyBtn
-      if b and b._scripts and b._scripts.OnMouseDown then b._scripts.OnMouseDown(b, "Button4") end
-    end }
-    -- Beat 3: Quick Presets (Minimal -> Full Kit -> Balanced)
-    addClick(366, 370, function() return Sw.ui.presetBtns.minimal end, "LeftButton", "preset_minimal")
-    addClick(441, 445, function() return Sw.ui.presetBtns.full end, "LeftButton", "preset_full")
-    addClick(521, 525, function() return Sw.ui.presetBtns.balanced end, "LeftButton", "preset_balanced")
-    -- Beat 4: Right-click Enchanting profession to inspect
-    addClick(636, 640, function() return Sw.slotFor("professions/enchanting") end, "RightButton", "inspect_enchanting")
-    -- Beat 5: Right-click Intellect spell to inspect
-    addClick(761, 765, function() return Sw.slotFor("intellect") end, "RightButton", "inspect_intellect")
-    -- Beat 6: Toggle /stopcasting
-    addClick(824, 828, function() return Sw.ui.cbStop end, "LeftButton", "toggle_stopcasting")
-    -- Beat 7: Direct Key -> SHIFT-F
-    addClick(876, 880, function() return Sw.ui.directKeyBtn end, "LeftButton", "direct_key_capture")
-    evMap[918] = { label = "direct_key_shift_f", fn = function()
-      client.shift = true
-      Fake.keyDown(client, "F")
-      client.shift = false
-    end }
-    -- Beat 8: Done & Open Pie
-    addClick(1058, 1062, function() return Sw.ui.doneBtn end, "LeftButton", "done_open_pie")
+    addClick(76, 80, function() return Wz.result.keepSetup end, "LeftButton", "keep_and_setup")
+    -- Beat 2: Open Live Test Pie (11)
+    addClick(194, 198, function() return Sw.ui.testPieBtn end, "LeftButton", "open_test_pie")
+    -- Beat 3: Quick Presets live-updating Test Pie (Minimal -> Full Kit -> Balanced)
+    addClick(272, 276, function() return Sw.ui.presetBtns.minimal end, "LeftButton", "preset_minimal")
+    addClick(362, 366, function() return Sw.ui.presetBtns.full end, "LeftButton", "preset_full")
+    addClick(452, 456, function() return Sw.ui.presetBtns.balanced end, "LeftButton", "preset_balanced")
+    -- Beat 4: Toggle Intellect OFF then back ON in left grid (watch Test Pie remove & restore slice live!)
+    addClick(536, 540, function() return Sw.slotFor("intellect") end, "LeftButton", "toggle_intellect_off")
+    addClick(596, 600, function() return Sw.slotFor("intellect") end, "LeftButton", "toggle_intellect_on")
+    -- Beat 5: Hover Intellect & Portal flyout on live Test Pie (handled via real mouse-over!)
+    -- Beat 6: Toggle No Channel, /stopcasting, Alt=Focus, + Berserking on Intellect macro
+    addClick(851, 855, function() return Sw.ui.cbNoChannel end, "LeftButton", "toggle_nochannel")
+    addClick(911, 915, function() return Sw.ui.cbStop end, "LeftButton", "toggle_stopcasting")
+    addClick(971, 975, function() return Sw.ui.cbAltFocus end, "LeftButton", "toggle_altfocus")
+    addClick(1031, 1035, function() return Sw.ui.cbRacial end, "LeftButton", "toggle_racial")
+    -- Beat 7: Hover Direct Keybind (proves ANCHOR_LEFT tooltip never clips!) then Done & Open Pie
+    addClick(1186, 1190, function() return Sw.ui.doneBtn end, "LeftButton", "done_open_pie")
 
     P.swClip = {
       fps = 60,
       hover = nil,
       heard = #client.soundFiles,
       keys = {
-        { 0.00, pRest[1], pRest[2] }, { 0.55, pRest[1], pRest[2] },
-        { 1.10, pKeepSetup[1], pKeepSetup[2] }, { 1.65, pKeepSetup[1], pKeepSetup[2] },
-        { 2.40, pRest[1], pRest[2] }, { 3.35, pRest[1], pRest[2] },
-        { 3.88, pPieKey[1], pPieKey[2] }, { 5.20, pPieKey[1], pPieKey[2] },
-        { 5.85, pMin[1], pMin[2] }, { 6.55, pMin[1], pMin[2] },
-        { 7.12, pFull[1], pFull[2] }, { 8.05, pFull[1], pFull[2] },
-        { 8.45, pBal[1], pBal[2] }, { 9.25, pBal[1], pBal[2] },
-        { 9.95, pEnch[1], pEnch[2] }, { 11.75, pEnch[1], pEnch[2] },
-        { 12.35, pInt[1], pInt[2] }, { 13.15, pInt[1], pInt[2] },
-        { 13.55, pStop[1], pStop[2] }, { 14.05, pStop[1], pStop[2] },
-        { 14.42, pDirect[1], pDirect[2] }, { 15.55, pDirect[1], pDirect[2] },
-        { 15.88, pPutBar[1], pPutBar[2] }, { 16.55, pPutBar[1], pPutBar[2] },
-        { 17.18, pDone[1], pDone[2] }, { 18.00, pDone[1], pDone[2] },
-        { 18.60, pRest[1], pRest[2] }, { 19.50, pRest[1], pRest[2] },
+        { 0.00, pRest[1], pRest[2] }, { 0.45, pRest[1], pRest[2] },
+        { 1.00, pKeepSetup[1], pKeepSetup[2] }, { 1.55, pKeepSetup[1], pKeepSetup[2] },
+        { 2.25, pTestPie[1], pTestPie[2] }, { 3.55, pTestPie[1], pTestPie[2] },
+        { 4.15, pMin[1], pMin[2] }, { 4.95, pMin[1], pMin[2] },
+        { 5.65, pFull[1], pFull[2] }, { 6.55, pFull[1], pFull[2] },
+        { 7.15, pBal[1], pBal[2] }, { 8.05, pBal[1], pBal[2] },
+        { 8.65, pInt[1], pInt[2] }, { 10.35, pInt[1], pInt[2] },
+        { 11.05, pPieInt[1], pPieInt[2] }, { 12.15, pPieInt[1], pPieInt[2] },
+        { 12.45, pPiePortal[1], pPiePortal[2] }, { 13.45, pPiePortal[1], pPiePortal[2] },
+        { 13.95, pNoCh[1], pNoCh[2] }, { 14.55, pNoCh[1], pNoCh[2] },
+        { 14.95, pStop[1], pStop[2] }, { 15.55, pStop[1], pStop[2] },
+        { 15.95, pAltF[1], pAltF[2] }, { 16.55, pAltF[1], pAltF[2] },
+        { 16.95, pRac[1], pRac[2] }, { 17.65, pRac[1], pRac[2] },
+        { 18.00, pDirect[1], pDirect[2] }, { 18.85, pDirect[1], pDirect[2] },
+        { 19.45, pDone[1], pDone[2] }, { 20.10, pDone[1], pDone[2] },
+        { 20.60, pRest[1], pRest[2] }, { 22.00, pRest[1], pRest[2] },
       },
       events = evMap,
     }
-  `, 'P.rpCrop', { frames: 1170, each: `
+  `, 'P.rpCrop', { frames: 1320, each: `
     local c, Wz, Sw = P.swClip, client.ns.rpWizard, client.ns.rpSetupWizard
     local t = FRAME / c.fps
     P.clock = 2000.0 + t
@@ -3054,7 +3057,13 @@ export const SCENES = {
     end
     P.cursor(x, client.screenH - y)
     local over = nil
-    if Wz.frame and Wz.frame:IsVisible() then
+    if Sw.testPie and Sw.testPie:IsVisible() then
+      for i = 1, #(Sw.testPie.list or {}) do
+        local sb = Sw.testPie.slices[i]
+        if sb and sb:IsVisible() and sb:IsMouseOver() then over = sb break end
+      end
+    end
+    if not over and Wz.frame and Wz.frame:IsVisible() then
       local lists = {}
       if Wz.screen == "result" then
         local r = Wz.result
@@ -3062,9 +3071,10 @@ export const SCENES = {
       elseif Wz.screen == "setup" and Sw.ui then
         local u = Sw.ui
         lists = {
-          { u.pieKeyBtn, u.presetBtns.minimal, u.presetBtns.balanced, u.presetBtns.full, u.unlearnedCheck },
+          { u.pieKeyBtn, u.presetBtns.minimal, u.presetBtns.balanced, u.presetBtns.full, u.testPieBtn, u.unlearnedCheck },
           u.slots,
-          { u.insPieToggle, u.cbStop, u.cbTrinket1, u.cbTrinket2, u.putOnBarBtn, u.attachBtn, u.directKeyBtn, u.clearKeyBtn },
+          { u.insPieToggle, u.cbNoChannel, u.cbStop, u.cbAltFocus, u.cbTrinket1, u.cbTrinket2, u.cbRacial,
+            u.putOnBarBtn, u.attachBtn, u.directKeyBtn, u.clearKeyBtn },
           { u.backBtn, u.doneBtn },
         }
       end
