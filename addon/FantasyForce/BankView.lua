@@ -358,6 +358,7 @@ local function makeChip(v, name, key, isAll)
   end
   b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.label:SetJustifyH("CENTER")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(b.label, "chip") end
   b.count = b.label
   b:SetScript("OnClick", function(self)
     if self.isAll then
@@ -391,6 +392,7 @@ local function makeFoldButton(v, name)
   b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
   b.label:SetJustifyH("CENTER")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(b.label, "chip") end
   b:SetScript("OnClick", function(_, button)
     if button == "RightButton" then return end
     clickSound()
@@ -648,10 +650,12 @@ local function makeLine(v, i)
   l.label = hit:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   l.label:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
   l.label:SetJustifyH("LEFT")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(l.label, "rowName") end
 
   l.sub = hit:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   l.sub:SetPoint("RIGHT", hit, "RIGHT", -8, 0)
   l.sub:SetJustifyH("RIGHT")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(l.sub, "rowSub") end
 
   l.slots = {}
   try(l.EnableMouseWheel, l, true)
@@ -739,6 +743,7 @@ function BV.new(host, opts)
   v.empty:SetPoint("CENTER", list, "CENTER", 0, 0)
   v.empty:SetWidth(math.max(120, v.width - BV.SCROLL_W - 24))
   v.empty:SetJustifyH("CENTER")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(v.empty, "body") end
 
   v.slider = ui.scrollBar(f, function(o)
     if o ~= v.offset then

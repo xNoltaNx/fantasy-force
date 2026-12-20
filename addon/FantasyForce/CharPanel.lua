@@ -1050,7 +1050,7 @@ function C.make()
   if ui and ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.64 }) end
   C.frame = f
   if f.ffPortrait then ui.setPortrait(f, MEDIA .. "Icon") end
-  C.grip = ui.sizeGrip(f, "CharPanel")
+  C.grip = (ns.btnSkin and ns.btnSkin.addResizeGrip and ns.btnSkin.addResizeGrip(f, "charpanel", { legacyWinKey = "CharPanel" })) or ui.sizeGrip(f, "CharPanel")
   local page = x.newFrame("Frame", nil, f)
   page:SetPoint("TOPLEFT", f, "TOPLEFT", 6, C.TOP)
   page:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)

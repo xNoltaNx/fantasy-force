@@ -23,12 +23,13 @@ local COOK = {}
 ns.cookingUI = COOK
 
 COOK.WIN_W, COOK.WIN_H = 764, 534
-COOK.LIST_ROWS, COOK.LIST_ROW_H, COOK.LIST_ROW_GAP = 6, 48, 4
+COOK.LIST_ROWS, COOK.LIST_ROW_H, COOK.LIST_ROW_GAP = 6, 50, 3
 COOK.MAX_REAGENTS = 5
 COOK.SAY_FOR = 4
 
 COOK.ICON = "Interface\\Icons\\INV_Misc_Food_15"
 COOK.CAMPFIRE_ICON = "Interface\\Icons\\Spell_Fire_Fire"
+COOK.FIRE_ART_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookFireArt"
 COOK.BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookBg"
 COOK.SIGN_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookSign"
 COOK.SPOON_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CookSpoon"
@@ -403,6 +404,7 @@ local function makeBadge(parent, width, height)
   f.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.label:SetPoint("CENTER", f, "CENTER", 0, 0)
   try(f.label.SetWordWrap, f.label, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(f.label, "badge") end
   return f
 end
 
@@ -829,6 +831,34 @@ local function detectModernFireTool(rid)
   return false, true
 end
 
+local function extractFireFromTools(tools)
+  if type(tools) == "table" and type(tools.list) == "table" then
+    for _, rq in ipairs(tools.list) do
+      if strfind(strlower(safeStr(rq.name)), "cooking fire", 1, true) then
+        return true, rq.met == true
+      end
+    end
+  end
+  return false, true
+end
+
+local function readCookTools(api, idxOrID)
+  if ns.btnSkin and ns.btnSkin.readTools then
+    return ns.btnSkin.readTools(api, idxOrID)
+  end
+  local nf, hf = (api == "modern") and detectModernFireTool(idxOrID) or detectFireTool(idxOrID)
+  if nf then
+    return {
+      list = { { name = "Cooking Fire", met = hf } },
+      missing = hf and {} or { "Cooking Fire" },
+      allMet = hf,
+      summary = "Cooking Fire",
+      missingSummary = hf and "" or "Cooking Fire",
+    }
+  end
+  return { list = {}, missing = {}, allMet = true, summary = "", missingSummary = "" }
+end
+
 function COOK.readRecipes()
   local list = {}
   local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
@@ -851,8 +881,11 @@ function COOK.readRecipes()
                   local need = max(1, safeNum(slot.quantityRequired, 1))
                   local have = itemBagCount(rgId)
                   local rName, rIcon = resolveCookReagent(rgId, nil, nil, #reagents + 1)
+                  local _, rLink = resolveItemInfo(rgId)
                   reagents[#reagents + 1] = {
+                    index = #reagents + 1,
                     id = rgId,
+                    link = safeStr(rLink),
                     name = rName,
                     icon = rIcon,
                     need = need,
@@ -865,7 +898,12 @@ function COOK.readRecipes()
             end
             local numAvail = info.numAvailable ~= nil and safeNum(info.numAvailable, 0) or (computedAvail or 0)
             local itemID = info.outputItemID or (schematic and schematic.outputItemID) or parseItemId(info.hyperlink)
-            local needsFire, hasFire = detectModernFireTool(rid)
+            local itemLink = safeStr(info.hyperlink)
+            if itemLink == "" and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
+              itemLink = safeStr(try(C_TradeSkillUI.GetRecipeItemLink, rid))
+            end
+            local tools = readCookTools("modern", rid)
+            local needsFire, hasFire = extractFireFromTools(tools)
             local rec = {
               api = "modern",
               recipeID = rid,
@@ -875,9 +913,10 @@ function COOK.readRecipes()
               numAvailable = numAvail,
               icon = info.icon or (schematic and schematic.icon) or COOK.ICON,
               itemID = itemID,
-              itemLink = safeStr(info.hyperlink),
+              itemLink = itemLink,
               desc = safeStr(info.description),
               reagents = reagents,
+              tools = tools,
               needsFire = needsFire,
               hasFire = hasFire,
             }
@@ -920,7 +959,8 @@ function COOK.readRecipes()
           computedAvail = computedAvail and min(computedAvail, can) or can
         end
         local avail = numAvail ~= nil and safeNum(numAvail, 0) or (computedAvail or 0)
-        local needsFire, hasFire = detectFireTool(i)
+        local tools = readCookTools("classic", i)
+        local needsFire, hasFire = extractFireFromTools(tools)
         local rec = {
           api = "classic",
           index = i,
@@ -933,6 +973,7 @@ function COOK.readRecipes()
           itemLink = itemLink,
           desc = desc,
           reagents = reagents,
+          tools = tools,
           needsFire = needsFire,
           hasFire = hasFire,
         }
@@ -1151,12 +1192,15 @@ local function updateCastStatus(w)
   if missingFire then
     local best = w.bestCampfire or COOK.bestCampfire()
     if best and best.canLight then
-      w.castText:SetText("Needs Cooking Fire · Click Light Fire above")
+      w.castText:SetText("Needs Cooking Fire · Start a Fire below")
       w.castText:SetTextColor(1.00, 0.78, 0.34)
     else
       w.castText:SetText("Needs Cooking Fire · Get Simple Wood & Flint")
       w.castText:SetTextColor(1.00, 0.56, 0.48)
     end
+  elseif sel and sel.tools and sel.tools.allMet == false then
+    w.castText:SetText("Needs " .. tostring(sel.tools.missingSummary or sel.tools.summary or "Station"))
+    w.castText:SetTextColor(1.00, 0.68, 0.34)
   elseif canCook then
     w.castText:SetText("Hearth ready · Pick quantity below")
     w.castText:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
@@ -1652,6 +1696,19 @@ local function updateCampfireButton()
   if not inCombat() then
     try(w.campfireBtn.SetAttribute, w.campfireBtn, "type", "macro")
     try(w.campfireBtn.SetAttribute, w.campfireBtn, "macrotext", best.macrotext)
+    if w.startFireBtn then
+      try(w.startFireBtn.SetAttribute, w.startFireBtn, "type", "macro")
+      try(w.startFireBtn.SetAttribute, w.startFireBtn, "macrotext", best.macrotext)
+    end
+  end
+  if w.startFireSub then
+    if best.kind == "kit" then
+      w.startFireSub:SetText(tostring(best.name) .. " (x" .. tostring(best.count or 0) .. ") · Ready")
+    elseif best.canLight then
+      w.startFireSub:SetText("Basic Campfire · Wood & Flint ready")
+    else
+      w.startFireSub:SetText(tostring(best.missingText or "Need Wood & Flint"))
+    end
   end
   if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
     ns.btnSkin.syncSecureOverlays(w.frame)
@@ -1711,14 +1768,16 @@ local function makeRecipeRow(w, idx)
   if adSt then setBadge(r.adBadge, "AD", adSt.badgeAd, 24) end
   r.adBadge:Hide()
 
-  r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -7)
+  r.name = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 42, -6)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "rowName") end
   r.name:SetWidth(rowW - 88)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
 
   r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 42, 7)
+  r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 42, 6)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.sub, "rowSub") end
   r.sub:SetWidth(rowW - 88)
   r.sub:SetJustifyH("LEFT")
   r.sub:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
@@ -1726,11 +1785,21 @@ local function makeRecipeRow(w, idx)
 
   r:SetScript("OnClick", function(self)
     if not self.recipe then return end
+    if ns.btnSkin and ns.btnSkin.handleItemClick and ns.btnSkin.handleItemClick(self.recipe.itemLink, self.recipe.name, self.recipe.itemID) then
+      return
+    end
     clickSound()
     w.pickKey = self.recipe.key
     w.qty = 1
     COOK.drawWindow()
   end)
+  r:SetScript("OnEnter", function(self)
+    if not self.recipe then return end
+    if ns.btnSkin and ns.btnSkin.showRecipeTooltip then
+      ns.btnSkin.showRecipeTooltip(self, self.recipe)
+    end
+  end)
+  r:SetScript("OnLeave", function() x.hideTooltip() end)
   r:Hide()
   return r
 end
@@ -1754,18 +1823,30 @@ local function makeReagentRow(w, idx)
 
   r.count = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.count:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.count, "badge") end
   r.count:SetJustifyH("RIGHT")
   try(r.count.SetWordWrap, r.count, false)
 
-  r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   r.name:SetPoint("LEFT", r.icon, "RIGHT", 7, 0)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "reagentName") end
   r.name:SetPoint("RIGHT", r.count, "LEFT", -8, 0)
   r.name:SetJustifyH("LEFT")
   r.name:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
   try(r.name.SetWordWrap, r.name, false)
 
+  r:SetScript("OnClick", function(self)
+    local rg = self.reagent
+    if rg and ns.btnSkin and ns.btnSkin.handleItemClick then
+      ns.btnSkin.handleItemClick(rg.link, rg.name, rg.id)
+    end
+  end)
   r:SetScript("OnEnter", function(self)
     local rg = self.reagent
+    if rg and ns.btnSkin and ns.btnSkin.showReagentTooltip then
+      ns.btnSkin.showReagentTooltip(self, rg, { recipe = w.selected })
+      return
+    end
     local tt = GameTooltip
     if not (rg and tt) then return end
     try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
@@ -1867,6 +1948,7 @@ function COOK.makeWindow()
   drag:SetScript("OnDragStart", function() f:StartMoving() end)
   drag:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
+    if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
     if ui.saveWindow then pcall(ui.saveWindow, f, "CookingUI") end
   end)
 
@@ -1977,7 +2059,8 @@ function COOK.makeWindow()
   bellTwinkle:Hide()
 
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 58, -38)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 64, -39)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(titleText, "title", { size = 18 }) end
   titleText:SetText("Hearth & Kettle")
   titleText:SetTextColor(1.00, 0.90, 0.46)
 
@@ -2269,10 +2352,21 @@ function COOK.makeWindow()
   ui.paint(bandRule, STYLE.bannerRule)
 
   -- Big 44x44 framed active recipe icon with spring-pop wrapper, sizzle burst, and 4 rising steam wisps
-  local iconFrame = x.newFrame("Frame", nil, detail)
+  local iconFrame = x.newFrame("Button", nil, detail)
   iconFrame:SetSize(44, 44)
   iconFrame:SetPoint("TOPLEFT", detail, "TOPLEFT", 10, -12)
   w.iconFrame = iconFrame
+  iconFrame:SetScript("OnEnter", function(self)
+    if w.selected and ns.btnSkin and ns.btnSkin.showRecipeTooltip then
+      ns.btnSkin.showRecipeTooltip(self, w.selected)
+    end
+  end)
+  iconFrame:SetScript("OnLeave", function() x.hideTooltip() end)
+  iconFrame:SetScript("OnClick", function()
+    if w.selected and ns.btnSkin and ns.btnSkin.handleItemClick then
+      ns.btnSkin.handleItemClick(w.selected.itemLink, w.selected.name, w.selected.itemID)
+    end
+  end)
 
   local burstGlow = iconFrame:CreateTexture(nil, "OVERLAY")
   burstGlow:SetSize(56, 56)
@@ -2353,7 +2447,8 @@ function COOK.makeWindow()
   w.toastWrap, w.toastText, w.toastEdges = toastWrap, toastText, tEdges
 
   w.activeName = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  w.activeName:SetPoint("TOPLEFT", detail, "TOPLEFT", 64, -9)
+  w.activeName:SetPoint("TOPLEFT", detail, "TOPLEFT", 64, -8)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.activeName, "heroName") end
   w.activeName:SetWidth(w.rightW - 74)
   w.activeName:SetJustifyH("LEFT")
   w.activeName:SetTextColor(1.00, 0.91, 0.50)
@@ -2370,6 +2465,7 @@ function COOK.makeWindow()
   local adBtn = makePill(detail, 78, 19, "+ Trade Ad", function()
     if w.selected and ns.rpTradeAd and type(ns.rpTradeAd.toggleRecipe) == "function" then
       clickSound()
+      if type(ns.rpTradeAd.isRecipeBoP) == "function" and ns.rpTradeAd.isRecipeBoP(w.selected) == true then return end
       ns.rpTradeAd.toggleRecipe("Cooking", w.selected.name, w.selected.isTradeAd == true)
     end
   end)
@@ -2388,13 +2484,22 @@ function COOK.makeWindow()
 
   w.activeNote = detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.activeNote:SetPoint("TOPLEFT", detail, "TOPLEFT", 64, -50)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.activeNote, "rowSub") end
   w.activeNote:SetWidth(w.rightW - 74)
   w.activeNote:SetJustifyH("LEFT")
   w.activeNote:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
   try(w.activeNote.SetWordWrap, w.activeNote, false)
 
   -- Ingredients Section Header
+  if ns.btnSkin and ns.btnSkin.makeReqStrip then
+    local reqStrip, reqText = ns.btnSkin.makeReqStrip(detail, w.rightW - 18, 22)
+    if reqStrip then
+      reqStrip:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -71)
+      w.reqStrip, w.reqText = reqStrip, reqText
+    end
+  end
   local secBand = detail:CreateTexture(nil, "BACKGROUND")
+  w.secBand = secBand
   secBand:SetPoint("TOPLEFT", detail, "TOPLEFT", 1, -72)
   secBand:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -1, -72)
   secBand:SetHeight(21)
@@ -2408,12 +2513,14 @@ function COOK.makeWindow()
   local ingTitle = detail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   ingTitle:SetPoint("LEFT", secBand, "LEFT", 9, 0)
   ingTitle:SetText("Ingredients")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(ingTitle, "section") end
   ingTitle:SetTextColor(STYLE.secTitle[1], STYLE.secTitle[2], STYLE.secTitle[3])
 
   w.canCookText = detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.canCookText:SetPoint("RIGHT", secBand, "RIGHT", -9, 0)
   w.canCookText:SetJustifyH("RIGHT")
   w.canCookText:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.canCookText, "chip") end
 
   for i = 1, COOK.MAX_REAGENTS do
     w.reagentRows[i] = makeReagentRow(w, i)
@@ -2476,6 +2583,7 @@ function COOK.makeWindow()
   local qtyLabel = qtyRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   qtyLabel:SetPoint("LEFT", qtyRow, "LEFT", 1, 0)
   qtyLabel:SetText("Quantity:")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(qtyLabel, "body") end
   qtyLabel:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
 
   w.qtyMinusBtn = makeCraftBtn(detail, 24, 22, "-", STYLE.btnBronze, function()
@@ -2551,6 +2659,85 @@ function COOK.makeWindow()
     end
   end, "Cook All", "Crafts every dish you have ingredients for.", true)
   w.cookAllBtn:SetPoint("LEFT", w.cookOneBtn, "RIGHT", 8, 0)
+
+  -- Glowing Right-Side "Start a Fire" Hero Button (shown when selected recipe needs a fire, player isn't near one, & kit/Wood+Flint ready)
+  local startFireBtn = x.newFrame("Button", nil, detail)
+  if startFireBtn then
+    startFireBtn:SetSize(w.rightW - 18, 42)
+    startFireBtn:SetPoint("TOPLEFT", detail, "TOPLEFT", 9, -296)
+    local sfGlow = startFireBtn:CreateTexture(nil, "BACKGROUND", nil, -5)
+    sfGlow:SetSize(w.rightW + 8, 66)
+    sfGlow:SetPoint("CENTER", startFireBtn, "CENTER", 0, 0)
+    sfGlow:SetTexture(COOK.GLOW_TEX)
+    try(sfGlow.SetBlendMode, sfGlow, "ADD")
+    try(sfGlow.SetVertexColor, sfGlow, 1.00, 0.50, 0.12, 1)
+    sfGlow:SetAlpha(0.38)
+    local sfArt = startFireBtn:CreateTexture(nil, "OVERLAY", nil, 3)
+    sfArt:SetSize(36, 36)
+    sfArt:SetPoint("LEFT", startFireBtn, "LEFT", 10, 0)
+    sfArt:SetTexture(COOK.FIRE_ART_TEX)
+    local sfTitle = startFireBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    sfTitle:SetPoint("TOPLEFT", startFireBtn, "TOPLEFT", 54, -6)
+    sfTitle:SetWidth(w.rightW - 84)
+    sfTitle:SetJustifyH("LEFT")
+    sfTitle:SetText("Start a Fire")
+    sfTitle:SetTextColor(1.00, 0.95, 0.60)
+    try(sfTitle.SetWordWrap, sfTitle, false)
+    local sfSub = startFireBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sfSub:SetPoint("BOTTOMLEFT", startFireBtn, "BOTTOMLEFT", 54, 6)
+    sfSub:SetWidth(w.rightW - 84)
+    sfSub:SetJustifyH("LEFT")
+    sfSub:SetText("Campfire ready")
+    sfSub:SetTextColor(1.00, 0.93, 0.78)
+    try(sfSub.SetWordWrap, sfSub, false)
+    if ns.btnSkin and ns.btnSkin.styleText then
+      ns.btnSkin.styleText(sfTitle, "heroBtn", { size = 15 })
+      ns.btnSkin.styleText(sfSub, "chip", { size = 11 })
+    end
+    startFireBtn.labelText = sfTitle
+    startFireBtn:SetScript("OnEnter", function(self)
+      local tt = GameTooltip
+      if not tt then return end
+      local best = COOK.bestCampfire()
+      try(tt.SetOwner, tt, self, "ANCHOR_RIGHT")
+      try(tt.SetText, tt, "Start a Fire", 1.00, 0.90, 0.46)
+      try(tt.AddLine, tt, "Click to light a Cooking Fire right here using your best Campfire Kit or Basic Campfire.", 0.94, 0.90, 0.80, true)
+      if best and best.kind == "kit" then
+        try(tt.AddLine, tt, "Ready: " .. tostring(best.name) .. " (x" .. tostring(best.count or 0) .. ")", 0.44, 0.96, 0.58, false)
+      elseif best and best.canLight then
+        try(tt.AddLine, tt, "Ready: Basic Campfire (Simple Wood x" .. tostring(best.woodCount or 0) .. ", Flint x" .. tostring(best.flintCount or 0) .. ")", 0.44, 0.96, 0.58, false)
+      end
+      try(tt.Show, tt)
+    end)
+    startFireBtn:SetScript("OnLeave", function() x.hideTooltip() end)
+    if ns.btnSkin then
+      ns.btnSkin.skinButton(startFireBtn, {
+        kind = "button",
+        hero = true,
+        fontSize = 15,
+        fill = { 0.24, 0.065, 0.025, 0.99 },
+        edge = { 1.00, 0.72, 0.24, 1.00 },
+        text = { 1.00, 0.95, 0.60 },
+        label = sfTitle,
+      })
+      if ns.btnSkin.attachSecureOverlay then
+        ns.btnSkin.attachSecureOverlay(f, startFireBtn, "FantasyForceCookStartFireBtn", {
+          clicks = "AnyUp",
+          attrs = { type = "macro", macrotext = "/cast Basic Campfire" },
+          postClick = function() COOK.playCampfireAnim() end,
+          shouldShow = function() return startFireBtn:IsShown() end,
+          onCombatClick = function()
+            if ns.print then ns.print("Can't light a Cooking Fire during combat.") end
+          end,
+          dragHandles = { drag, signWrap },
+        })
+      end
+    end
+    startFireBtn:Hide()
+    w.startFireBtn = startFireBtn
+    w.startFireArt = sfArt
+    w.startFireSub = sfSub
+  end
 
   -- Footer: crisp copper hairline + Riveted Recessed Session Counter Plaque
   local footRule = detail:CreateTexture(nil, "BORDER")
@@ -2653,6 +2840,9 @@ function COOK.makeWindow()
   if ui.closeOnEscape then
     ui.closeOnEscape(f, true, function() COOK.closeSession() end)
   end
+  if ns.btnSkin and ns.btnSkin.addResizeGrip then
+    ns.btnSkin.addResizeGrip(f, "cooking", { offsetX = -10, offsetY = 10 })
+  end
 
   COOK.window = w
   return w
@@ -2710,6 +2900,8 @@ function COOK.drawWindow()
     w.leftEmpty:Show()
     if w.openPrompt then w.openPrompt:Show() end
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
+    if w.reqStrip then w.reqStrip:Hide() end
+    if w.startFireBtn then w.startFireBtn:Hide() end
     if w.pills.ready then w.pills.ready.label:SetText("Ready (0)") end
     if w.pills.tradead then w.pills.tradead.label:SetText("Ad") end
     for k, p in pairs(w.pills) do stylePill(p, k == w.filter) end
@@ -2867,6 +3059,10 @@ function COOK.drawWindow()
     w.diffBadge:Hide()
     w.buffBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
+    if w.reqStrip then w.reqStrip:Hide() end
+    if w.startFireBtn then w.startFireBtn:Hide() end
+    if w.cookOneBtn then w.cookOneBtn:Show() end
+    if w.cookAllBtn then w.cookAllBtn:Show() end
     w.canCookText:SetText("")
     for i = 1, COOK.MAX_REAGENTS do w.reagentRows[i]:Hide() end
     setButtonEnabled(w.cookOneBtn, false)
@@ -2891,11 +3087,34 @@ function COOK.drawWindow()
   end
   w.activeNote:SetText(picked.buffNote or "")
   if w.tradeAdBtn then
-    if hasAd then
+    local isBoP = ns.rpTradeAd and type(ns.rpTradeAd.isRecipeBoP) == "function" and ns.rpTradeAd.isRecipeBoP(picked) == true
+    if hasAd and not isBoP then
       styleTradeAdToggle(w.tradeAdBtn, picked.isTradeAd == true)
       w.tradeAdBtn:Show()
     else
       w.tradeAdBtn:Hide()
+    end
+  end
+
+  local showReq = false
+  if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
+    showReq = ns.btnSkin.updateReqStrip(w.reqStrip, picked.tools)
+  end
+  if w.secBand then
+    local secY = showReq and -96 or -72
+    w.secBand:ClearAllPoints()
+    w.secBand:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 1, secY)
+    w.secBand:SetPoint("TOPRIGHT", w.detail, "TOPRIGHT", -1, secY)
+  end
+  local rgStartY = showReq and -120 or -97
+  local rgPitch = showReq and 22 or 26
+  local rgRowH = showReq and 21 or 24
+  for i = 1, COOK.MAX_REAGENTS do
+    local rr = w.reagentRows[i]
+    if rr then
+      rr:SetHeight(rgRowH)
+      rr:ClearAllPoints()
+      rr:SetPoint("TOPLEFT", w.detail, "TOPLEFT", 9, rgStartY - (i - 1) * rgPitch)
     end
   end
 
@@ -2929,7 +3148,25 @@ function COOK.drawWindow()
     end
   end
 
-  local canCook = avail > 0
+  local toolsMet = not (picked.tools and picked.tools.allMet == false)
+  local canCook = (avail > 0) and toolsMet
+  local missingFire = (picked.needsFire == true and picked.hasFire == false)
+  local bestCamp = w.bestCampfire or COOK.bestCampfire()
+  local showStartFire = missingFire and bestCamp and bestCamp.canLight == true and w.startFireBtn ~= nil
+  if w.startFireBtn then
+    if showStartFire then
+      w.cookOneBtn:Hide()
+      w.cookAllBtn:Hide()
+      w.startFireBtn:Show()
+    else
+      w.startFireBtn:Hide()
+      w.cookOneBtn:Show()
+      w.cookAllBtn:Show()
+    end
+    if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+      ns.btnSkin.syncSecureOverlays(w.frame)
+    end
+  end
   setQty(w, min(max(1, w.qty or 1), max(1, avail)))
   setButtonEnabled(w.cookOneBtn, canCook)
   setButtonEnabled(w.cookAllBtn, canCook)
@@ -2983,6 +3220,7 @@ function COOK.open()
   if not w then return false end
   local wasShown = w.frame:IsShown() and true or false
   w.frame:Show()
+  if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
   COOK.drawWindow()
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("cooking", true) end
@@ -3057,6 +3295,7 @@ local function watchBlizzardFrame(frame)
     if COOK.isCookingOpen() then
       COOK.atCooking = true
       if shouldOverride() then
+        COOK.hideBlizzard(self)
         if inPieOrSecureClick() or reparenting then
           after(0, function()
             if shouldOverride() then
@@ -3066,7 +3305,6 @@ local function watchBlizzardFrame(frame)
           end)
           return
         end
-        COOK.hideBlizzard(self)
         if not COOK.isOpen() then COOK.open() end
       end
     end
@@ -3152,20 +3390,14 @@ local function onTradeSkillShow()
   COOK.blizzardFallback = false
   if COOK.window then COOK.window.filterPickedByUser = false end
   if COOK.replacesCooking() and not inCombat() then
-    if true then
-      after(0, function()
-        if shouldOverride() then
-          enforceOverride()
-          if not COOK.isOpen() then COOK.open() end
-        end
-      end)
-      after(0.05, function() enforceOverride() end)
-    else
-      enforceOverride()
-      COOK.open()
-      after(0, function() enforceOverride() end)
-      after(0.05, function() enforceOverride() end)
-    end
+    enforceOverride()
+    after(0, function()
+      if shouldOverride() then
+        enforceOverride()
+        if not COOK.isOpen() then COOK.open() end
+      end
+    end)
+    after(0.05, function() enforceOverride() end)
   else
     COOK.placeReopenIcon()
   end
@@ -3287,4 +3519,5 @@ if evFrame then
       if COOK.isOpen() then COOK.drawWindow() end
     end)
   end
+  for _, bf in ipairs(activeBlizzardFrames()) do watchBlizzardFrame(bf) end
 end

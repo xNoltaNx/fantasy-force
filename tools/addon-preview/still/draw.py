@@ -243,11 +243,17 @@ def pil_font(chat, size):
 
 
 def file_font(ff, size):
-    """A font set by its file (SetFont): the game's quest-title font, Morpheus, if it's cached, else a bold serif
-    stand-in (Palatino); None for any other file (drawn in the game font)."""
-    if "arialn" in str(ff or "").lower():
+    """A font set by its file (SetFont): Morpheus, CharItemBold (Nunito), or ArialN if cached."""
+    low = str(ff or "").lower()
+    if "arialn" in low:
         return pil_font(True, size)
-    if "morpheus" not in str(ff or "").lower():
+    if "charitembold" in low:
+        k = ("charitembold", size)
+        if k not in _fonts:
+            p = os.path.join(ARGS.media, "CharItemBold.ttf")
+            _fonts[k] = ImageFont.truetype(p if os.path.exists(p) else r"C:\Windows\Fonts\arialbd.ttf", size)
+        return _fonts[k]
+    if "morpheus" not in low:
         return None
     k = ("morpheus", size)
     if k not in _fonts:

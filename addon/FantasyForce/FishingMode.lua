@@ -1792,6 +1792,7 @@ function FM.makeTacklebox()
   drag:SetScript("OnDragStart", function() f:StartMoving() end)
   drag:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
+    if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
     local point, _, relPoint, px, py = f:GetPoint(1)
     FM.db().pos = { point = point or "CENTER", relPoint = relPoint or point or "CENTER", x = num(px, 0), y = num(py, 0) }
   end)
@@ -1831,6 +1832,7 @@ function FM.makeTacklebox()
   signWrap:SetScript("OnDragStart", function() f:StartMoving() end)
   signWrap:SetScript("OnDragStop", function()
     f:StopMovingOrSizing()
+    if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
     local point, _, relPoint, px, py = f:GetPoint(1)
     FM.db().pos = { point = point or "CENTER", relPoint = relPoint or point or "CENTER", x = num(px, 0), y = num(py, 0) }
   end)
@@ -1852,9 +1854,12 @@ function FM.makeTacklebox()
 
   -- Header band: "Fishing Mode" (left of center latch) + live status pill + X button (right of center latch)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 46, -40)
+  titleText:SetPoint("LEFT", f, "TOPLEFT", 48, -40)
   titleText:SetText("Fishing Mode")
   titleText:SetTextColor(1.00, 0.88, 0.36)
+  if ns.btnSkin and ns.btnSkin.styleText then
+    ns.btnSkin.styleText(titleText, "title", { size = 14, color = { 1.00, 0.88, 0.36 } })
+  end
   FM.titleText = titleText
 
   local closeBtn = newFrame("Button", nil, f)
@@ -1948,6 +1953,7 @@ function FM.makeTacklebox()
   poleName:SetWidth(IW - 56)
   poleName:SetJustifyH("LEFT")
   try(poleName.SetWordWrap, poleName, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(poleName, "rowName") end
   FM.poleName = poleName
 
   local baitStatus = poleCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1955,6 +1961,7 @@ function FM.makeTacklebox()
   baitStatus:SetWidth(IW - 56)
   baitStatus:SetJustifyH("LEFT")
   try(baitStatus.SetWordWrap, baitStatus, false)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(baitStatus, "rowSub") end
   FM.baitStatus = baitStatus
 
   -- Section 2: Bait & Lure Supply Compartment
@@ -1962,11 +1969,13 @@ function FM.makeTacklebox()
   baitHead:SetPoint("TOPLEFT", f, "TOPLEFT", INSET_X + 2, -124)
   baitHead:SetText("Bait & Lure Supply")
   baitHead:SetTextColor(1.00, 0.86, 0.32)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(baitHead, "section", { color = { 1.00, 0.86, 0.32 } }) end
 
   local baitSub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   baitSub:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(INSET_X + 2), -124)
   baitSub:SetText("1-click to apply")
   baitSub:SetTextColor(0.84, 0.78, 0.66)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(baitSub, "rowSub") end
 
   local baitWell = newFrame("Frame", nil, f)
   baitWell:SetPoint("TOPLEFT", f, "TOPLEFT", INSET_X, -139)
@@ -1978,6 +1987,7 @@ function FM.makeTacklebox()
   emptyText:SetPoint("CENTER", baitWell, "CENTER", 0, 0)
   emptyText:SetText("No baits or lures in bags.")
   emptyText:SetTextColor(0.84, 0.78, 0.66)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(emptyText, "rowSub") end
   emptyText:Hide()
   FM.emptyText = emptyText
 
@@ -2002,6 +2012,7 @@ function FM.makeTacklebox()
   outfitText:SetJustifyH("LEFT")
   try(outfitText.SetWordWrap, outfitText, false)
   outfitText:SetTextColor(0.95, 0.91, 0.82)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(outfitText, "chip") end
   FM.outfitText = outfitText
 
   local changeBtn, changeOv = makeCraftBtn(
@@ -2053,6 +2064,7 @@ function FM.makeTacklebox()
   hintText:SetPoint("TOP", footer, "TOP", 0, -40)
   hintText:SetText("2x Right-Click: Cast & Catch")
   hintText:SetTextColor(0.86, 0.80, 0.68)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(hintText, "rowSub") end
   FM.hintText = hintText
 
   -- Floating quality-tinted "+1 <Fish Name>" catch toast (rises cleanly above Cooler slot/header)
@@ -2099,6 +2111,13 @@ function FM.makeTacklebox()
     if FM.cooler and FM.cooler:IsShown() then FM.cooler:Hide() end
   end)
   closeOnEscapeSafe(f)
+  if ns.btnSkin and ns.btnSkin.addResizeGrip then
+    ns.btnSkin.addResizeGrip(f, "fishing", {
+      offsetX = -8,
+      offsetY = 8,
+      onResize = function() FM.syncCoolerVisibility(true) end,
+    })
+  end
   FM.makeCooler(f)
   return f
 end
@@ -2206,6 +2225,9 @@ local function makeCoolerSlot(parent, idx)
   end)
   b:SetScript("OnClick", function(self)
     if not self.itemID then return end
+    if ns.btnSkin and ns.btnSkin.handleItemClick then
+      if ns.btnSkin.handleItemClick(self.itemLink, self.itemName, self.itemID) then return end
+    end
     if try(IsShiftKeyDown) and type(ChatEdit_InsertLink) == "function" then
       local link = self.itemLink
       if not (type(link) == "string" and link ~= "") then
@@ -2310,6 +2332,7 @@ function FM.makeCooler(parent)
   emptyText:SetPoint("CENTER", well, "CENTER", 0, 0)
   emptyText:SetText("Cast a line to fill the cooler.")
   emptyText:SetTextColor(0.86, 0.92, 0.96)
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(emptyText, "rowSub") end
   emptyText:Hide()
   FM.coolerEmptyText = emptyText
 
@@ -3516,6 +3539,7 @@ function FM.showTacklebox()
   local wasShown = f:IsShown() and true or false
   if FM.exitBtn then FM.exitBtn:SetText(FM.exitLabel()) end
   f:Show()
+  if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(f) end
   FM.refreshTacklebox()
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("fishing", true) end
