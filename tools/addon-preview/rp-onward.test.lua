@@ -414,8 +414,46 @@ do
   local wMain = W2.ns.rpWheel.items(true)
   check(wMain[1].talk and #wMain[1].items == 19, "a non-mage has 19 Talk items: " .. #wMain[1].items)
 
-  -- Flick T -> Talk -> Onward in 2-ring Bubble layout
+  -- Default bucketed Talk: Flick T -> Talk -> Group & Pace -> Onward
   local CX, CY = 720, 430
+  mouse(Z, CX, CY)
+  FakeGame.keyDown(Z, "T")
+  tick(Z, 0.3)
+  local talkSliceB
+  for _, b in ipairs(W.slices) do if b.sit and b.sit.key == "talk" and b.p > 0 then talkSliceB = b end end
+  check(talkSliceB, "Talk slice present for bucketed Talk")
+  local rB = sqrt(talkSliceB.spot.x ^ 2 + talkSliceB.spot.y ^ 2)
+  mouse(Z, CX + talkSliceB.spot.x * 0.5, CY + talkSliceB.spot.y * 0.5)
+  tick(Z, 1 / 60)
+  mouse(Z, CX + talkSliceB.spot.x * (rB + 12) / rB, CY + talkSliceB.spot.y * (rB + 12) / rB)
+  tick(Z, 0.3)
+  check(G.isOpen() and G.cur.layout == "bubble" and G.cur.geo and not G.cur.geo.twoRing, "bucketed Talk opens single-ring bubble")
+  local rxB, ryB = G.ringCentre()
+  mouse(Z, rxB, ryB)
+  tick(Z, 0.05)
+  local paceBtn
+  for _, rb in ipairs(G.buttons) do
+    if rb.item and rb.item.isTalkBucket and rb.item.bucketKey == "pace" and rb.p > 0 then paceBtn = rb end
+  end
+  check(paceBtn, "Group & Pace bucket present in Talk")
+  local farB = G.cur.geo.r + W.BTN / 2 + 18
+  mouse(Z, rxB + sin(paceBtn.angle) * farB, ryB + cos(paceBtn.angle) * farB)
+  tick(Z, 0.3)
+  check(G.sub ~= nil and G.sub.isTalk == true, "Group & Pace 2nd-level bubble opens")
+  local subOnward
+  for _, sb in ipairs(G.subButtons) do
+    if sb.item and sb.item.sit and sb.item.sit.key == "onward" and sb.p > 0 then subOnward = sb end
+  end
+  check(subOnward and subOnward.item.icon == ONWARD_ICON, "Onward inside Group & Pace wears RpOnward.tga")
+  mouse(Z, G.sub.rx + sin(subOnward.angle) * G.sub.geo.r, G.sub.ry + cos(subOnward.angle) * G.sub.geo.r)
+  tick(Z, 0.1)
+  local nb, castsb = #(Z.said or {}), #(Z.casts or {})
+  FakeGame.keyUp(Z, "T")
+  check(sentLine(Z, "onward", nb) and #(Z.casts or {}) == castsb, "bucketed release flick sends Onward line, casts nothing")
+  tick(Z, 0.4)
+
+  -- Flat Talk mode: Flick T -> Talk -> Onward in 2-ring Bubble layout
+  Z.ns.rpPieTalk.setBuckets(false)
   mouse(Z, CX, CY)
   FakeGame.keyDown(Z, "T")
   tick(Z, 0.3)
@@ -483,6 +521,7 @@ do
   FakeGame.keyUp(Z, "T")
   tick(Z, 0.4)
   G.setLayout("bubble")
+  Z.ns.rpPieTalk.setBuckets(true)
 end
 
 -- ------------------------------------------- edited set: + Onward migration --

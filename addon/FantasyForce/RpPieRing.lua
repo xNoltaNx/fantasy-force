@@ -275,6 +275,9 @@ end
 -- (thanks..recruit clockwise from 12:00 North, with any extra/custom Talk situations appended after recruit).
 function G.arrangeTalk(items)
   if type(items) ~= "table" or #items < 8 then return nil end
+  for _, it in ipairs(items) do
+    if it and it.isTalkBucket then return nil end
+  end
   local byKey = {}
   for _, it in ipairs(items) do
     local key = it and it.sit and it.sit.key
@@ -632,7 +635,10 @@ function G.arm(live)
   G.armedLayout = layout
   -- Talk in one bubble or not (RpPieTalk.lua): the pie's slices as the snippets know them, kept through a fight
   local talk = ns.rpPieTalk
-  if talk then G.armedTalk = talk.on() end
+  if talk then
+    G.armedTalk = talk.on()
+    if talk.bucketsOn then G.armedTalkBuckets = talk.bucketsOn() end
+  end
   local list, spots, usual, cx, cy
   if live then
     list, spots = {}, {}
@@ -729,23 +735,32 @@ function G.refresh()
           local rb = G.buttons[j]
           if rb then
             rb.item = item
-            rb.opt, rb.sit, rb.known = item.opt, item.opt or item.sit, not item.grey
+            rb.opt, rb.sit, rb.known = item.opt, item.opt or item.sit or (item.isTalkBucket and item or nil), not item.grey
             rb.label:SetText(item.label)
-            rb.subItems = G.subItemsFor(item.opt)
+            rb.subItems = G.subItemsOf(item)
             G.placeSubPip(rb)
           end
         end
         local sub = G.sub
-        if sub and sub.mode == "tap" and sub.parentBtn and sub.parentBtn.opt and sub.parentBtn.opt.isTrade then
-          local subItems = sub.parentBtn.subItems
-          if type(subItems) == "table" and #subItems == #sub.items then
-            sub.items = subItems
-            for j, kit in ipairs(subItems) do
-              local sb = G.subButtons[j]
-              if sb then
-                sb.item, sb.opt = kit, kit
-                sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit,
-                  tradeProf = kit.tradeProf, isLedger = kit.isLedger, isMageServices = kit.isMageServices }
+        if sub and sub.mode == "tap" and sub.parentBtn then
+          if sub.isTalk then
+            local subItems = sub.parentBtn.subItems
+            if type(subItems) == "table" and #subItems > 0 then
+              G.openSub("tap", sub.parentBtn, subItems, true)
+            else
+              G.foldSub(true)
+            end
+          elseif sub.parentBtn.opt and sub.parentBtn.opt.isTrade then
+            local subItems = sub.parentBtn.subItems
+            if type(subItems) == "table" and #subItems == #sub.items then
+              sub.items = subItems
+              for j, kit in ipairs(subItems) do
+                local sb = G.subButtons[j]
+                if sb then
+                  sb.item, sb.opt = kit, kit
+                  sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit,
+                    tradeProf = kit.tradeProf, isLedger = kit.isLedger, isMageServices = kit.isMageServices }
+                end
               end
             end
           end
@@ -810,20 +825,24 @@ end
 
 function G.preRelease()
   G.subRelease = nil
-  if G.sub and not inCombat() then
+  if G.sub then
+    local isTalk = G.sub.isTalk and true or false
+    if not isTalk and inCombat() then return end
     local idx = G.subPicked()
     local item = idx and G.sub.items[idx] or nil
-    G.subRelease = { item = item }
-    local b = P.button
-    if b and b:GetAttribute("ff-ring") ~= nil then b:SetAttribute("ff-ring", nil) end
-    if item and item.isLedger then
-      if b and b.castText ~= nil then P.setCast(nil) end
-    else
-      if item and (item.profSwap or item.tradeProf)
-        and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
-        pcall(ns.ff.recordCombatState)
+    G.subRelease = { item = item, isTalk = isTalk }
+    if not inCombat() then
+      local b = P.button
+      if b and b:GetAttribute("ff-ring") ~= nil then b:SetAttribute("ff-ring", nil) end
+      if item and (item.isLedger or isTalk) then
+        if b and b.castText ~= nil then P.setCast(nil) end
+      else
+        if item and (item.profSwap or item.tradeProf)
+          and type(ns.ff) == "table" and type(ns.ff.recordCombatState) == "function" then
+          pcall(ns.ff.recordCombatState)
+        end
+        P.setCast(item and item.macro or nil)
       end
-      P.setCast(item and item.macro or nil)
     end
     return
   end
@@ -853,7 +872,16 @@ end
 function G.released(sent)
   if G.subRelease then
     local item = G.subRelease.item
+    local isTalk = G.subRelease.isTalk
     G.subRelease = nil
+    if isTalk then
+      if item and item.sit then
+        local said = rp.send(item.sit.key, nil, rp.shift(), rp.alt())
+        if said then print_(said) end
+      end
+      wheel.close()
+      return
+    end
     if item and item.isLedger and ns.rpTradeAd then
       wheel.close()
       pcall(ns.rpTradeAd.openLedger)
@@ -1036,7 +1064,9 @@ function G.button(j)
   rb:SetScript("OnEnter", function(self)
     self.hover = true
     if G.cur and G.cur.mode == "tap" then
-      if self.subItems and #self.subItems > 0 and not inCombat() then
+      local canSub = self.subItems and #self.subItems > 0
+        and ((self.item and self.item.isTalkBucket) or not inCombat())
+      if canSub then
         pcall(G.openSub, "tap", self, self.subItems)
       elseif G.sub and G.sub.parentBtn ~= self then
         pcall(G.foldSub)
@@ -1129,7 +1159,7 @@ function G.open(mode, ring)
     if not rb then break end
     rb.item, rb.kind, rb.angle = item, kind, angles[j]
     -- a spell's: what RpActions' click and tooltip read; a situation's (Talk's): what the wheel's tooltip reads
-    rb.opt, rb.sit, rb.known = item.opt, item.opt or item.sit, not item.grey
+    rb.opt, rb.sit, rb.known = item.opt, item.opt or item.sit or (item.isTalkBucket and item or nil), not item.grey
     local rad = (geo and geo.radii and geo.radii[j]) or r
     rb.ringIdx = geo and geo.rings and geo.rings[j] or nil
     rb.ringFade = 1
@@ -1141,7 +1171,7 @@ function G.open(mode, ring)
     wheel.greyed(rb.ring, 0)
     rb.label:SetText(item.label)
     wheel.setCount(rb, item.opt)
-    rb.subItems = G.subItemsFor(item.opt)
+    rb.subItems = G.subItemsOf(item)
     G.placeSubPip(rb)
     rb.label:ClearAllPoints()
     if geo then
@@ -1172,7 +1202,7 @@ function G.refreshCounts()
   for _, rb in ipairs(G.buttons) do
     if rb.item then
       wheel.setCount(rb, rb.opt)
-      rb.subItems = G.subItemsFor(rb.opt)
+      rb.subItems = G.subItemsOf(rb.item)
       G.placeSubPip(rb)
     end
   end
@@ -1541,10 +1571,18 @@ function G.subItemsFor(opt)
   return nil
 end
 
+function G.subItemsOf(item)
+  if type(item) ~= "table" then return nil end
+  if item.isTalkBucket and type(item.talkItems) == "table" and #item.talkItems > 0 then
+    return item.talkItems
+  end
+  return G.subItemsFor(item.opt)
+end
+
 function G.placeSubPip(rb)
   local pip = rb and rb.subPip
   if not pip then return end
-  if rb.subItems and #rb.subItems > 0 and not inCombat() then
+  if rb.subItems and #rb.subItems > 0 and ((rb.item and rb.item.isTalkBucket) or not inCombat()) then
     local a = rb.angle or 0
     local r = wheel.BTN / 2 + 2
     pip:ClearAllPoints()
@@ -1615,6 +1653,17 @@ end
 
 function G.clickSub(sb, mouse)
   if not (sb and sb.item and G.sub and G.sub.mode == "tap") then return end
+  if G.sub.isTalk and sb.item.sit then
+    local s = sb.item.sit
+    if not wheel.isOpen then return end
+    if mouse == "RightButton" then
+      rp.togglePicker(s, sb, wheel.placePicker, function() wheel.close() end)
+      return
+    end
+    local said = rp.send(s.key, nil, rp.shift(), rp.alt())
+    if said then print_(said) else wheel.close() end
+    return
+  end
   if sb.item.isLedger and ns.rpTradeAd then
     wheel.close()
     pcall(ns.rpTradeAd.openLedger)
@@ -1639,12 +1688,15 @@ end
 
 local function subSig(items)
   local parts = {}
-  for i, it in ipairs(items or {}) do parts[i] = tostring(it.key) .. ":" .. tostring(it.item) end
+  for i, it in ipairs(items or {}) do
+    parts[i] = tostring(it.key or (it.sit and it.sit.key)) .. ":" .. tostring(it.item or it.label)
+  end
   return table.concat(parts, ",")
 end
 
 function G.openSub(mode, parentBtn, items, force)
-  if inCombat() or not G.cur or not parentBtn or type(items) ~= "table" or #items == 0 then return end
+  local isTalk = parentBtn and parentBtn.item and parentBtn.item.isTalkBucket and true or false
+  if (not isTalk and inCombat()) or not G.cur or not parentBtn or type(items) ~= "table" or #items == 0 then return end
   local sig = subSig(items)
   if not force and G.sub and G.sub.mode == mode and G.sub.parentBtn == parentBtn and G.sub.sig == sig then return end
   local cx, cy = wheel.centre()
@@ -1668,18 +1720,26 @@ function G.openSub(mode, parentBtn, items, force)
     rx, ry, angles = cookX, cookY, G.angles(#items, fitted, step)
   end
   G.sub = { mode = mode, parentBtn = parentBtn, items = items, rx = rx, ry = ry, angles = angles, geo = geo,
-    layout = geo and "bubble" or "ring", leaveT = 0, sig = sig }
+    layout = geo and "bubble" or "ring", leaveT = 0, sig = sig, isTalk = isTalk }
   local sox, soy = rx - cx, ry - cy
   local r = geo and geo.r or G.radius(#items)
   for j, kit in ipairs(items) do
     local sb = G.subButton(j)
     if not sb then break end
-    sb.item, sb.opt, sb.known, sb.angle = kit, kit, true, angles[j]
-    sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit,
-      tradeProf = kit.tradeProf, isLedger = kit.isLedger, isMageServices = kit.isMageServices }
+    sb.item, sb.known, sb.angle = kit, true, angles[j]
+    if isTalk and kit.sit then
+      sb.opt = nil
+      sb.sit = kit.sit
+    else
+      sb.opt = kit
+      sb.sit = { label = kit.label, tip = kit.tip or G.campfireTipLines, kit = kit,
+        tradeProf = kit.tradeProf, isLedger = kit.isLedger, isMageServices = kit.isMageServices }
+    end
     sb.from = { x = sox, y = soy }
     sb.spot = { x = sox + sin(angles[j]) * r, y = soy + cos(angles[j]) * r }
-    if sb.icon:SetTexture(kit.icon) == false then sb.icon:SetTexture(R.ICON_DIR .. (kit.fallbackIcon or "Spell_Fire_Fire")) end
+    if sb.icon:SetTexture(kit.icon) == false then
+      sb.icon:SetTexture(R.ICON_DIR .. (kit.fallbackIcon or (isTalk and R.ICON_NONE or "Spell_Fire_Fire")))
+    end
     sb.label:SetText(kit.label)
     wheel.setCount(sb, kit.campfire and kit or nil)
     sb.label:ClearAllPoints()
@@ -1723,7 +1783,7 @@ end
 function G.refreshSub()
   local sub = G.sub
   if not sub then return end
-  if sub.parentBtn and sub.parentBtn.opt and sub.parentBtn.opt.isTrade then return end
+  if sub.isTalk or (sub.parentBtn and sub.parentBtn.opt and sub.parentBtn.opt.isTrade) then return end
   if inCombat() then return G.foldSub(true) end
   local kits = A.campfireKits and A.campfireKits() or {}
   if #kits == 0 then return G.foldSub(true) end
@@ -1781,9 +1841,9 @@ function G.updateSubState(dt, c, aimed, mx, my)
     if G.sub then G.foldSub() end
     return
   end
-  if inCombat() then
-    if G.sub then G.foldSub(true) end
-    return
+  local fight = inCombat()
+  if fight and G.sub and not G.sub.isTalk then
+    G.foldSub(true)
   end
   if c.mode == "held" then
     if c.geo and not c.entered and mx then
@@ -1795,7 +1855,7 @@ function G.updateSubState(dt, c, aimed, mx, my)
       if (mx - c.rx) ^ 2 + (my - c.ry) ^ 2 < backR * backR then G.foldSub() end
     elseif aimed then
       local cb = G.buttons[aimed]
-      if cb and cb.item and cb.subItems and #cb.subItems > 0 then
+      if cb and cb.item and cb.subItems and #cb.subItems > 0 and (cb.item.isTalkBucket or not fight) then
         local tailBlocked = c.geo and not c.entered and c.geo.tail
           and abs((cb.angle - c.geo.tail + pi) % TAU - pi) < pi / 3
         local ux, uy = sin(cb.angle), cos(cb.angle)
@@ -1807,6 +1867,10 @@ function G.updateSubState(dt, c, aimed, mx, my)
       end
     end
   elseif G.sub and G.sub.mode == "tap" then
+    if rp.menu and rp.menu:IsShown() then
+      G.sub.leaveT = 0
+      return
+    end
     local hovered = G.sub.parentBtn and G.sub.parentBtn.hover
     if not hovered then
       for _, sb in ipairs(G.subButtons) do if sb.item and sb.hover then hovered = true break end end
@@ -2103,7 +2167,7 @@ end
 function G.event(event)
   if event == "PLAYER_REGEN_DISABLED" then
     -- the last moment our frames may change: the snippets' picture of the rings, and no gate of ours left placed
-    G.foldSub(true)
+    if G.sub and not G.sub.isTalk then G.foldSub(true) end
     if G.dirty or G.header then G.arm() end
     if not wheel.isOpen and not inCombat() then hideGates() end
   elseif event == "PLAYER_REGEN_ENABLED" then
