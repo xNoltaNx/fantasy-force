@@ -2255,11 +2255,11 @@ CL.TITLE_LINES.warlord = {
       { "say", "You are welcome, {titled}! Keep that {title} banner blazing ahead!" },
     },
     refined = {
-      { "emote", "offers a poised, courteous bow. \"Think nothing of it, {titled}. Assisting a {title} of your caliber is a pleasure.\"", "BOW" },
+      { "emote", "offers a poised, courteous bow. \"Think nothing of it, {titled}. Assisting one of {title} caliber is a pleasure.\"", "BOW" },
       { "say", "Quite welcome, {titled}. Always glad to support the {title} standard." },
     },
     eccentric = {
-      { "emote", "waves cheerfully with a wide grin. \"Anytime at all, {titled}! Backing up a {title} legend is super fun!\"", "CHEER" },
+      { "emote", "waves cheerfully with a wide grin. \"Anytime at all, {titled}! Backing up our {title} legend is super fun!\"", "CHEER" },
       { "say", "No problem, {titled}! Put my small assist in the {title} highlight reel!" },
     },
     zealous = {
@@ -2643,7 +2643,7 @@ CL.TITLE_LINES.soldier = {
     },
     eccentric = {
       { "emote", "snaps a bouncy salute with a grin. \"Reporting in, {titled}! Shiny {title} stripes looking sharp today!\"", "SALUTE" },
-      { "say", "Hey there, {titled}! Always feels extra lively patrolling beside a {title}!", "CHEER" },
+      { "say", "Hey there, {titled}! Always feels extra lively patrolling beside our {title}!", "CHEER" },
     },
     zealous = {
       { "emote", "salutes sharply at the {title} insignia. \"Hail, {titled}! Stalwart {title} shields hold our frontier unbroken!\"", "SALUTE" },
@@ -2808,7 +2808,7 @@ CL.TITLE_LINES.soldier = {
       { "say", "Anytime at all, {titled}! Just save me a front-row spot next skirmish!" },
     },
     zealous = {
-      { "emote", "salutes firmly. \"Gladly done, {titled}! Shield-wall comrades never leave a {title} standing alone!\"", "SALUTE" },
+      { "emote", "salutes firmly. \"Gladly done, {titled}! Shield-wall comrades never leave any {title} standing alone!\"", "SALUTE" },
       { "say", "No thanks needed, {titled}! Keep marching fierce for {folk}!" },
     },
     grizzled = {
@@ -3308,7 +3308,7 @@ CL.TITLE_LINES.craft = {
     },
     humble = {
       { "emote", "smiles warmly and bows. \"Thank you ever so much, {titled}! Your thoughtful {title} touch brightened my whole day!\"", "BOW" },
-      { "say", "I truly appreciate your kindness, {titled}! Thank you!", "THANK" },
+      { "say", "My warm thanks, {titled}! Your gentle {title} care means the world!", "THANK" },
     },
   },
   yw = {
@@ -3740,7 +3740,7 @@ CL.TITLE_LINES.general = {
       { "say", "Well met, {titled}! Wear the {title} honor boldly across all {land}!", "CHEER" },
     },
     grizzled = {
-      { "emote", "gives a quiet, respectful nod. \"{titled}. Nobody earns a {title} mark by sitting home.\"", "NOD" },
+      { "emote", "gives a quiet, respectful nod. \"{titled}. Nobody earns the {title} mark by sitting home.\"", "NOD" },
       { "say", "Well met, {titled}. Wear that {title} name well." },
     },
     humble = {
@@ -4052,7 +4052,7 @@ CL.TITLE_LINES.general = {
       { "say", "Take a cozy breather, {titled}; long journeys reward steady pacing." },
     },
     refined = {
-      { "emote", "gestures courteously toward the warm embers. \"Do pause and refresh yourself, {titled}. Composed pacing befits a {title}.\"", "BOW" },
+      { "emote", "gestures courteously toward the warm embers. \"Do pause and refresh yourself, {titled}. Composed pacing befits the {title} station.\"", "BOW" },
       { "say", "Rest comfortably a moment, {titled}; rushing only dulls fine form." },
     },
     eccentric = {
