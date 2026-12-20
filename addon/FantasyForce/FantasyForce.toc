@@ -23,6 +23,7 @@ RpEnemyLore.lua
 RpChaseLoot.lua
 RpMemory.lua
 RpContextSignals.lua
+RpGroupListen.lua
 RpZoneLines.lua
 RpSubZoneLines.lua
 RpLines.lua

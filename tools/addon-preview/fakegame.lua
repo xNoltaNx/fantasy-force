@@ -142,6 +142,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@FavorsFx.lua"] = true
   ADDON_FILES["@Favors.lua"] = true
   ADDON_FILES["@RpLines.lua"] = true
+  ADDON_FILES["@RpGroupListen.lua"] = true
   ADDON_FILES["@RpChat.lua"] = true
   ADDON_FILES["@RpGrats.lua"] = true
   ADDON_FILES["@RpSound.lua"] = true
@@ -2027,7 +2028,21 @@ function FakeGame.newClient(o)
     GetItemQualityByID = function(id) local it = item(id) return it and not it.uncached and it.quality or nil end,
     -- name, link, quality, item level, required level, type, subType, stackCount, equipLoc, icon, sellPrice
     GetItemInfo = function(id)
-      if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
+      if type(id) == "string" then
+        local parsed = tonumber(id:match("item:(%d+)"))
+        if parsed then
+          id = parsed
+        elseif type(o.items) == "table" then
+          local want = string.lower(id)
+          for k, v in pairs(o.items) do
+            local nm = type(v) == "string" and v or (type(v) == "table" and v.name)
+            if type(nm) == "string" and string.lower(nm) == want then
+              id = k
+              break
+            end
+          end
+        end
+      end
       local it = item(id)
       if it and not it.uncached then
         return it.name, itemLink(id), it.quality or 1, it.ilvl or 0, it.level or 0, it.type or "", it.sub or "",

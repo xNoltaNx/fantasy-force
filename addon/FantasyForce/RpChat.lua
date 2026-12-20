@@ -1007,7 +1007,10 @@ function rp.say(line, where, alt, sit, cast, titleInfo, zoneInfo, signalInfo)
   local anim = R.animOf(line)
   if anim then
     local emoteTarget
-    if type(sit) == "table" and sit.key == "lore" then
+    if type(line) == "table" and line.category == "boss_for_ally" then
+      local ex = try(UnitExists, "target")
+      if isSecret(ex) or not ex then emoteTarget = "none" end
+    elseif type(sit) == "table" and sit.key == "lore" then
       local ex = try(UnitExists, "target")
       if not playerTarget or isSecret(ex) or not ex then emoteTarget = "none" end
     elseif playerTarget then
@@ -1035,6 +1038,37 @@ end
 -- macro's /cast went before it ("macro": when its spell is known); then a random line resting (rp.restLeft) stays
 -- unsaid, the cast having answered the press, unless Ctrl is held (rp.force). Nil when it went or rests, else the line
 -- to print.
+-- Secret-safe target context for RpGroupListen (friendly player or hostile dungeon/raid boss).
+function rp.groupListenContext()
+  local ex = try(UnitExists, "target")
+  if isSecret(ex) or not ex then return nil, false, false, nil end
+  local rawName = try(UnitName, "target")
+  if isSecret(rawName) or type(rawName) ~= "string" or rawName == "" then return nil, false, false, nil end
+  local isP = try(UnitIsPlayer, "target")
+  if isSecret(isP) then isP = false end
+  local canAtk = try(UnitCanAttack, "player", "target")
+  if isSecret(canAtk) then canAtk = false end
+  local reaction
+  if type(UnitReaction) == "function" then
+    local r = try(UnitReaction, "target", "player")
+    if not isSecret(r) and type(r) == "number" then reaction = r end
+  end
+  local isHostile = (canAtk == true) or (not isP and reaction ~= nil and reaction <= 4)
+  local isBoss, bossKey = false, nil
+  if isHostile and not isP then
+    local GL = ns.RpGroupListen
+    bossKey = GL and type(GL.matchBoss) == "function" and GL.matchBoss(rawName) or nil
+    local cls = type(UnitClassification) == "function" and try(UnitClassification, "target") or nil
+    if isSecret(cls) or type(cls) ~= "string" then cls = nil end
+    local lvl = type(UnitLevel) == "function" and try(UnitLevel, "target") or nil
+    if isSecret(lvl) or type(lvl) ~= "number" then lvl = nil end
+    if bossKey or cls == "worldboss" or lvl == -1 then
+      isBoss = true
+    end
+  end
+  return rawName, isHostile, isBoss, bossKey
+end
+
 function rp.send(key, n, shift, alt, cast)
   local who = rp.who()
   -- every situation: a spell taken off the wheel still answers its /rp and its macro on a bar
@@ -1060,7 +1094,25 @@ function rp.send(key, n, shift, alt, cast)
   local chaseCtx = rp.chaseContext and rp.chaseContext(sit, enemyInfo, zoneInfo) or nil
   local signalInfo = (not n) and ns.RpContextSignals and type(ns.RpContextSignals.collect) == "function"
     and ns.RpContextSignals.collect(sit, enemyInfo, zoneInfo) or nil
-  local line = sit.lines[n] or R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo, chaseCtx)
+  local line = sit.lines[n]
+  if not line and not cast and ns.RpGroupListen and type(ns.RpGroupListen.pickLine) == "function" then
+    local glTarget, glHostile, glBoss, glBossKey = rp.groupListenContext()
+    local personalBossChase = false
+    if glHostile and glBossKey and type(chaseCtx) == "table" and type(chaseCtx.items) == "table" and #chaseCtx.items > 0
+      and ns.RpChaseLoot and type(ns.RpChaseLoot.matchingItems) == "function" then
+      local bHits = ns.RpChaseLoot.matchingItems(chaseCtx.items, glBossKey, zoneInfo and zoneInfo.key or nil)
+      personalBossChase = type(bHits) == "table" and #bHits > 0
+    end
+    if not personalBossChase then
+      line = ns.RpGroupListen.pickLine(sit.key, glTarget, glHostile, glBoss, who, {
+        zone = zoneInfo and zoneInfo.zone or nil,
+        bossKey = glBossKey,
+      })
+    end
+  end
+  if not line then
+    line = R.next(initDB(), who, sit, nil, playerTarget, (not enemyInfo) and rp.targetRaceFor(sit) or nil, (not enemyInfo) and rp.targetFormFor(sit) or nil, levelTier, vendorTarget, targetTitle, enemyInfo, zoneInfo, signalInfo, chaseCtx)
+  end
   if not line then return sit.label .. "'s lines all name a target: target a player first." end
   return rp.say(line, rp.channel(shift, sit), alt, sit, cast, targetTitle, zoneInfo, signalInfo)
 end

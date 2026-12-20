@@ -1070,7 +1070,7 @@ R.CHAT_LIMIT = 255
 local function fitChat(text)
   if type(text) ~= "string" or #text <= R.CHAT_LIMIT then return text end
   if text:find("|H", 1, true) then
-    text = text:gsub("|c%x%x%x%x%x%x%x%x|H.-|h(%[.-%])|h|r", "%1"):gsub("|H.-|h(%[.-%])|h", "%1")
+    text = text:gsub("|c[^|]+|H.-|h(%[.-%])|h|r", "%1"):gsub("|H.-|h(%[.-%])|h", "%1")
     if #text <= R.CHAT_LIMIT then return text end
   end
   local tail = text:sub(-1)
