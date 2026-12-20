@@ -499,13 +499,22 @@ do
     "rp.targetEnemyInfo reads Baron Geddon fields")
 
   -- 3. End-to-end /rp lore on Baron Geddon (hostile boss) + DoEmote aims at target (nil, NOT 'none')
+  -- First unproven check: honest first-sight lore naming Baron Geddon; then earned kill unlocks boss:geddon tactics!
+  local unpN = #(Z.said or {})
+  check(slash(Z, "/rp lore"), "unproven /rp lore on Baron Geddon runs")
+  local unpOut = table.concat(sent(Z, unpN), " / ")
+  check(unpOut:find("Baron Geddon", 1, true), "unproven /rp lore names Baron Geddon: " .. unpOut)
+  Z.ns.RpMemory.recordBossKill("Baron Geddon", now, "encounter")
   emotes = {}
   local n = #(Z.said or {})
-  check(slash(Z, "/rp lore"), "/rp lore on Baron Geddon runs")
+  local geddonPool, matchedGeddon, geddonOut = V.enemyLoreLines(rp.who(), "boss:geddon"), false, ""
+  for _ = 1, 25 do
+    n = #(Z.said or {})
+    check(slash(Z, "/rp lore"), "/rp lore on Baron Geddon runs")
   run(1)
-  local geddonOut = table.concat(sent(Z, n), " / ")
-  local geddonPool = V.enemyLoreLines(rp.who(), "boss:geddon")
-  local matchedGeddon = false
+    geddonOut = table.concat(sent(Z, n), " / ")
+
+
   for _, l in ipairs(geddonPool) do
     local _, speech = R.split(l)
     if geddonOut:find(R.withTarget(l.text, "Baron Geddon"), 1, true)
@@ -513,7 +522,9 @@ do
       matchedGeddon = true
     end
   end
-  check(matchedGeddon, "/rp lore on Baron Geddon emitted Baron Geddon lore line: " .. geddonOut)
+    if matchedGeddon then break end
+  end
+  check(matchedGeddon, "/rp lore on experienced Baron Geddon emitted Baron Geddon lore line: " .. geddonOut)
   if #emotes > 0 then
     check(emotes[1].unit == nil, "targeted boss lore DoEmote addresses target (nil), not 'none': " .. tostring(emotes[1].unit))
   end
@@ -522,10 +533,14 @@ do
   setTarget({ name = "Onyxia", npc = true, hostile = false, reaction = 4, creatureType = "Dragonkin", classification = "worldboss", level = -1 })
   check(rp.targetEnemyInfo(loreSit) ~= nil, "neutral pre-pull Onyxia (reaction 4) recognized")
   n = #(Z.said or {})
-  check(slash(Z, "/rp scout"), "/rp scout on neutral Onyxia runs")
-  local onyxOut = table.concat(sent(Z, n), " / ")
-  local onyxPool = V.enemyLoreLines(rp.who(), "boss:onyxia")
-  local matchedOnyx = false
+  Z.ns.RpMemory.recordBossKill("Onyxia", now, "encounter")
+  local onyxPool, matchedOnyx, onyxOut = V.enemyLoreLines(rp.who(), "boss:onyxia"), false, ""
+  for _ = 1, 25 do
+    n = #(Z.said or {})
+    check(slash(Z, "/rp scout"), "/rp scout on neutral Onyxia runs")
+    onyxOut = table.concat(sent(Z, n), " / ")
+
+
   for _, l in ipairs(onyxPool) do
     local _, speech = R.split(l)
     if onyxOut:find(R.withTarget(l.text, "Onyxia"), 1, true)
@@ -533,7 +548,9 @@ do
       matchedOnyx = true
     end
   end
-  check(matchedOnyx, "/rp scout on Onyxia emitted Onyxia lore line: " .. onyxOut)
+    if matchedOnyx then break end
+  end
+  check(matchedOnyx, "/rp scout on experienced Onyxia emitted Onyxia lore line: " .. onyxOut)
 
   -- 5. Dead boss still allows post-kill lore reflection!
   setTarget({ name = "Heigan the Unclean", npc = true, hostile = true, dead = true, creatureType = "Humanoid", classification = "worldboss", level = -1 })

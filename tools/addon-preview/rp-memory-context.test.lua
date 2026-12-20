@@ -432,10 +432,17 @@ do
   L.env.UnitClassification = function(u) return u == "target" and "worldboss" or "normal" end
   L.env.UnitLevel = function(u) return u == "target" and -1 or 60 end
 
-  local function testBossLore(targetName, expectTier)
+  local function testBossLore(targetName, expectTier, bossKey)
     L.targetName, L.targetNpc, L.targetHostile = targetName, true, true
     local pool = LM.bossLoreLines(Lrp.who(), expectTier)
     local lookup = poolLookup(pool, LR, targetName)
+    if bossKey then
+      local specLookup = poolLookup(L.ns.RpVoices.enemyLoreLines(Lrp.who(), "boss:" .. bossKey), LR, targetName)
+      for k, v in pairs(specLookup) do lookup[k] = v end
+    end
+    -- target & blended lookup set above
+    -- pool built above
+    -- lookup built above
     local before = #(L.said or {})
     check(slash(L, "/rp lore"), "/rp lore on " .. targetName .. " (" .. expectTier .. ") succeeds")
     local out = sent(L, before)
@@ -443,10 +450,12 @@ do
     check(matchesPool(out, lookup), "/rp lore on " .. targetName .. " spoke " .. expectTier .. " line: " .. table.concat(out, " / "))
     check(not table.concat(out, " "):find("%%t"), "no raw %t leak on " .. targetName)
   end
-  testBossLore("Ragnaros", "veteran")
-  testBossLore("Nefarian", "grudge")
-  testBossLore("Hakkar the Soulflayer", "folk_lore")
-  testBossLore("Azuregos", "scholar")
+  testBossLore("Ragnaros", "veteran", "ragnaros")
+  testBossLore("Nefarian", "grudge", "nefarian")
+  testBossLore("Hakkar the Soulflayer", "folk_lore", "hakkar")
+  testBossLore("Azuregos", "scholar", "azuregos")
+  -- Unproven iconic boss (0 kills, 0 wipes, not folk_lore, not scholar) -> honest first-sight unproven lore only!
+  testBossLore("Onyxia", "unproven", nil)
 
   -- End-to-end /rp lore with NO enemy targeted -> Place History!
   L.targetName, L.targetNpc, L.targetHostile = nil, nil, nil

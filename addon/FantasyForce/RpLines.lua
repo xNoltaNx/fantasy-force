@@ -558,17 +558,37 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
   end
   local CS = type(ns) == "table" and ns.RpContextSignals
   local M = type(ns) == "table" and ns.RpMemory
+  local RWL = type(ns) == "table" and ns.RpRaceWorldLore
   if type(sit) == "table" and sit.key == "lore" then
     if type(enemyInfo) == "table" then
       if M and type(M.loreSelection) == "function" then
-        local sel = M.loreSelection(R.who(who), enemyInfo, zoneInfo)
+        local sel = M.loreSelection(R.who(who), enemyInfo, zoneInfo, rng)
         if sel and type(sel.lines) == "table" and #sel.lines > 0 then
           local eTarget = (type(enemyInfo.name) == "string" and enemyInfo.name ~= "" and enemyInfo.name) or target
           return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, eTarget)
         end
       end
     else
-      if type(signalInfo) == "table" and signalInfo.repPride and CS and type(CS.linesFor) == "function" then
+      local whoObj = R.who(who)
+      local zKey = M and type(M.zoneKeyOf) == "function" and M.zoneKeyOf(zoneInfo) or nil
+      local zTier = nil
+      if M and type(M.zoneTier) == "function" and zKey then
+        zTier = M.zoneTier(zKey, whoObj, zoneInfo)
+      elseif RWL and type(RWL.isHomeland) == "function" and RWL.isHomeland(whoObj, zoneInfo) then
+        zTier = "blooded"
+      end
+      local isUnproven = (zTier == nil or zTier == "unproven")
+      local alienKey = RWL and type(RWL.alienKey) == "function" and RWL.alienKey(whoObj, zoneInfo) or nil
+      if alienKey and type(RWL.linesFor) == "function" then
+        local aLines = RWL.linesFor(whoObj, alienKey)
+        if type(aLines) == "table" and #aLines > 0 then
+          local aChance = isUnproven and (RWL.ALIEN_UNPROVEN_CHANCE or 0.65) or (RWL.ALIEN_EXPERIENCED_CHANCE or 0.25)
+          if ((rng or math.random)() < aChance) then
+            return R.next(db, who, { key = "@rwl:" .. alienKey, lines = aLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
+          end
+        end
+      end
+      if not isUnproven and type(signalInfo) == "table" and signalInfo.repPride and CS and type(CS.linesFor) == "function" then
         local rLines = CS.linesFor(R.who(who), "rep_pride")
         if #rLines > 0 and ((rng or math.random)() < (CS.REP_PRIDE_CHANCE or 0.40)) then
           return R.next(db, who, { key = "@ctx:rep_pride", lines = rLines }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
@@ -579,14 +599,14 @@ function R.next(db, who, sit, rng, target, targetRace, targetForm, targetLevelTi
         (type(zoneInfo.subKey) == "string" and zoneInfo.subKey ~= "" and zoneInfo.subKey)
         or (SZ0 and type(SZ0.classify) == "function" and SZ0.classify(zoneInfo))
       ) or nil
-      if loreSubKey and V and V.subZoneLines then
+      if not isUnproven and loreSubKey and V and V.subZoneLines then
         local szLore = V.subZoneLines(R.who(who), loreSubKey, R.SUBZONE_KIND.lore or "battle")
         if type(szLore) == "table" and #szLore > 0 and ((rng or math.random)() < R.SUBZONE_CHANCE) then
           return R.next(db, who, { key = "@subzone:" .. loreSubKey .. ":battle", lines = szLore }, rng, nil, nil, nil, nil, nil, nil, nil, instOnly)
         end
       end
       if M and type(M.loreSelection) == "function" then
-        local sel = M.loreSelection(R.who(who), nil, zoneInfo)
+        local sel = M.loreSelection(whoObj, nil, zoneInfo, rng)
         if sel and type(sel.lines) == "table" and #sel.lines > 0 then
           return R.next(db, who, { key = sel.bagKey, lines = sel.lines }, rng, nil)
         end

@@ -22,6 +22,7 @@ RpContextLines.lua
 RpEnemyLore.lua
 RpChaseLoot.lua
 RpMemory.lua
+RpRaceWorldLore.lua
 RpContextSignals.lua
 RpGroupListen.lua
 RpZoneLines.lua

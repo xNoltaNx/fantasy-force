@@ -590,6 +590,15 @@ do
   check(rookInfo.subKey == "ubrs_rookery", "The Rookery -> ubrs_rookery")
   local whoJ = rp.who()
   local loreSit = R.find(rp.all(), "lore")
+  local rookUnpPick = R.next({}, whoJ, loreSit, lowRng, nil, nil, nil, nil, nil, nil, nil, rookInfo)
+  local rookUnpPool = Z.ns.RpMemory.placeLoreLines(whoJ, "unproven")
+  local matchedUnpRook = false
+  for _, l in ipairs(rookUnpPool) do
+    if rookUnpPick and rookUnpPick.text == l.text then matchedUnpRook = true end
+  end
+  check(matchedUnpRook, "brand-new unproven character in The Rookery speaks unproven discovery lore: " .. tostring(rookUnpPick and rookUnpPick.text))
+  -- Seed visits=2 in Blackrock Spire -> experienced character unlocks ubrs_rookery flair!
+  Z.ns.RpMemory.db().zones.blackrock = { visits = 2, deaths = 0 }
   local rookPick = R.next({}, whoJ, loreSit, lowRng, nil, nil, nil, nil, nil, nil, nil, rookInfo)
   local rookPool = V.subZoneLines(whoJ, "ubrs_rookery", "battle")
   local matchedRook = false
@@ -600,7 +609,8 @@ do
 
   -- Targeted boss lore (General Drakkisath) still beats sub-zone flair!
   local drakEnemy = { name = "General Drakkisath", creatureType = "Dragonkin", classification = "worldboss", level = -1, isSkull = true }
-  local bossPick = R.next({}, whoJ, loreSit, lowRng, "General Drakkisath", nil, nil, nil, nil, nil, drakEnemy, rookInfo)
+  Z.ns.RpMemory.recordBossKill("General Drakkisath", now, "encounter")
+  local bossPick = R.next({}, whoJ, loreSit, function() return 0.9 end, "General Drakkisath", nil, nil, nil, nil, nil, drakEnemy, rookInfo)
   local drakPool = V.enemyLoreLines(whoJ, "boss:drakkisath")
   local matchedDrak = false
   for _, l in ipairs(drakPool) do
